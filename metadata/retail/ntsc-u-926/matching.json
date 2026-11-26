@@ -1049,6 +1049,10 @@
       "artifact": "exe",
       "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
       "start_symbol": "GhostReplay_ThTick",
+      "linked_block": {
+        "rodata_address": "0x800110a0",
+        "rodata_size": 44
+      },
       "function_rodata_addresses": {
         "GhostReplay_ThTick": "0x800110a0"
       },
@@ -2755,6 +2759,10 @@
       "compiler_flags": ["-O2", "-G8", "-msoft-float"],
       "small_data_limit": 8,
       "aspsx_version": "2.77",
+      "linked_block": {
+        "rodata_address": "0x800112a4",
+        "rodata_size": 64
+      },
       "function_rodata_addresses": {"LOAD_TenStages": "0x800112a4"}
     },
     {
@@ -3154,6 +3162,10 @@
       ],
       "small_data_limit": 8,
       "aspsx_version": "2.77",
+      "linked_block": {
+        "rodata_address": "0x800119a0",
+        "rodata_size": 144
+      },
       "function_rodata_addresses": {
         "VehPhysGeneral_SetHeldItem": "0x800119a0",
         "VehPickState_NewState": "0x800119e0"
