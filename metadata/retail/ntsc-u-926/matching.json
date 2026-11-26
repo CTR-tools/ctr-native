@@ -4858,6 +4858,21 @@
       "linked_block": {}
     },
     {
+      "name": "torch",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "start_symbol": "Torch_Main",
+      "end_symbol": "UI_SaveLapTime",
+      "symbol_prefix": "Torch_",
+      "source": "game/Torch_psx.s",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float"],
+      "small_data_limit": 0,
+      "aspsx_version": "2.77",
+      "linked_block": {}
+    },
+    {
       "name": "flare",
       "kind": "resident",
       "artifact": "exe",

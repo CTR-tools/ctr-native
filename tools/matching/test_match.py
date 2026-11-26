@@ -53,6 +53,12 @@ class ResidentDefinitionTests(unittest.TestCase):
         self.assertEqual(ctr_resident.definition_count(source, "MEMCARD_GetInfo"), 1)
         self.assertEqual(ctr_resident.definition_count(source, "OtherFunction"), 0)
 
+    def test_standalone_assembly_label_owns_function(self) -> None:
+        source = ".globl Torch_Main\n.ent Torch_Main\nTorch_Main:\n\tjr $ra\n\tnop\n.end Torch_Main\n"
+        self.assertEqual(ctr_resident.definition_count(source, "Torch_Main", assembly=True), 1)
+        self.assertEqual(ctr_resident.definition_count(source, "Torch_Subset1", assembly=True), 0)
+        self.assertEqual(ctr_resident.definition_count(source, "Torch_Main", assembly=False), 0)
+
     def test_c_definition_takes_precedence_over_conditional_assembly(self) -> None:
         source = 'void target(void) {}\n__asm__("target:\\n");'
         self.assertEqual(ctr_resident.definition_count(source, "target"), 1)

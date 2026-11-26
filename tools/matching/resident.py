@@ -139,7 +139,10 @@ def namespace_sources(config: dict[str, Any]) -> list[Path]:
     return [ctr_match.repository_path(path) for path in ctr_match.source_paths(config)]
 
 
-def definition_count(text: str, symbol: str) -> int:
+def definition_count(text: str, symbol: str, *, assembly: bool = False) -> int:
+    if assembly:
+        asm_label = re.compile(rf"(?m)^[ \t]*{re.escape(symbol)}:[ \t]*(?:#.*)?$")
+        return len(asm_label.findall(text))
     pattern = re.compile(
         rf"(?m)^[ \t]*(?:(?:[A-Za-z_][A-Za-z0-9_]*)[ \t]+)+"
         rf"(?:\*[ \t]*)*{re.escape(symbol)}[ \t]*\([^;{{}}]*\)"
@@ -196,7 +199,9 @@ def discover_function_ranges(
         candidate = resolved[symbol.name]
         owners: list[Path] = []
         for source, text in source_text.items():
-            count = definition_count(text, candidate)
+            count = definition_count(
+                text, candidate, assembly=source.suffix.lower() == ".s"
+            )
             if count > 1:
                 raise ctr_match.MatchError(
                     f"production source {source.relative_to(ctr_match.ROOT)} "
