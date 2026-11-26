@@ -945,6 +945,136 @@
       ]
     },
     {
+      "name": "psx-sdk-io-data",
+      "kind": "data",
+      "artifact": "exe",
+      "source": "game/PSX/PSX_SDK_IoData.c",
+      "include_directories": ["include"],
+      "linker_script": "tools/matching/psx-sdk-io-data.ld",
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+      "small_data_limit": 0,
+      "aspsx_version": "2.77",
+      "address_aliases": {
+        "psxCdStrSync": "0x80012244",
+        "psxCdStrNop": "0x8001223c",
+        "psxCdStrSetloc": "0x80012230",
+        "psxCdStrPlay": "0x80012228",
+        "psxCdStrForward": "0x8001221c",
+        "psxCdStrBackward": "0x80012210",
+        "psxCdStrReadN": "0x80012204",
+        "psxCdStrStandby": "0x800121f8",
+        "psxCdStrStop": "0x800121f0",
+        "psxCdStrPause": "0x800121e4",
+        "psxCdStrReset": "0x800121d8",
+        "psxCdStrMute": "0x800121d0",
+        "psxCdStrDemute": "0x800121c4",
+        "psxCdStrSetfilter": "0x800121b4",
+        "psxCdStrSetmode": "0x800121a8",
+        "psxCdStrUnknown": "0x800121a4",
+        "psxCdStrGetlocL": "0x80012198",
+        "psxCdStrGetlocP": "0x8001218c",
+        "psxCdStrGetTN": "0x80012180",
+        "psxCdStrGetTD": "0x80012174",
+        "psxCdStrSeekL": "0x80012168",
+        "psxCdStrSeekP": "0x8001215c",
+        "psxCdStrReadS": "0x80012150",
+        "psxCdStrNoIntr": "0x80012284",
+        "psxCdStrDataReady": "0x80012278",
+        "psxCdStrComplete": "0x8001226c",
+        "psxCdStrAcknowledge": "0x80012260",
+        "psxCdStrDataEnd": "0x80012258",
+        "psxCdStrDiskError": "0x8001224c",
+        "psxCdBiosIdStr": "0x80012348",
+        "CD_controllerState": "0x8008c6f8",
+        "psxCdBiosWork": "0x8009ec60",
+        "CD_com": "0x8008c439",
+        "CD_status": "0x8008c428",
+        "CD_pos": "0x8008c434",
+        "psxPadIntrCheck": "0x8007ca48",
+        "psxPadIntrHandler": "0x8007c9e0",
+        "psxPadComRecvData": "0x8007e1fc"
+      },
+      "data_ranges": [
+        {
+          "output_section": ".data.psx_sdk_spu_rev_state",
+          "symbol": "psxSdkSpuRevState",
+          "symbol_address": "0x8008c348",
+          "offset": "0x0",
+          "size": "0x14"
+        },
+        {
+          "output_section": ".data.psx_sdk_spu_voice_env",
+          "symbol": "psxSdkSpuVoiceEnv",
+          "symbol_address": "0x8008c360",
+          "offset": "0x0",
+          "size": "0x54"
+        },
+        {
+          "output_section": ".data.psx_sdk_spu_dma_regs",
+          "symbol": "psxSdkSpuDmaRegs",
+          "symbol_address": "0x8008c3b8",
+          "offset": "0x0",
+          "size": "0x18"
+        },
+        {
+          "output_section": ".data.psx_sdk_spu_mem_mode",
+          "symbol": "psxSdkSpuMemMode",
+          "symbol_address": "0x8008c3d4",
+          "offset": "0x0",
+          "size": "0x18"
+        },
+        {
+          "output_section": ".data.psx_sdk_spu_irq_cd_tag",
+          "symbol": "psxSdkSpuIrqCdTag",
+          "symbol_address": "0x8008c3f0",
+          "offset": "0x0",
+          "size": "0x2c"
+        },
+        {
+          "output_section": ".data.psx_sdk_cd_tables",
+          "symbol": "psxSdkCdTables",
+          "symbol_address": "0x8008c43c",
+          "offset": "0x0",
+          "size": "0x2a4"
+        },
+        {
+          "output_section": ".data.psx_sdk_cd_reg1",
+          "symbol": "psxSdkCdReg1",
+          "symbol_address": "0x8008c6e4",
+          "offset": "0x0",
+          "size": "0x4"
+        },
+        {
+          "output_section": ".data.psx_sdk_cd_spu_reg",
+          "symbol": "psxSdkCdSpuReg",
+          "symbol_address": "0x8008c6f4",
+          "offset": "0x0",
+          "size": "0x4"
+        },
+        {
+          "output_section": ".data.psx_sdk_cd_state_pad",
+          "symbol": "psxSdkCdStatePad",
+          "symbol_address": "0x8008c6fb",
+          "offset": "0x0",
+          "size": "0x1"
+        },
+        {
+          "output_section": ".data.psx_sdk_pad_reverb_dma",
+          "symbol": "psxSdkPadReverbDma",
+          "symbol_address": "0x8008c6fc",
+          "offset": "0x0",
+          "size": "0x870"
+        },
+        {
+          "output_section": ".data.psx_exe_sdata_tail_pad",
+          "symbol": "psxExeSdataTailPad",
+          "symbol_address": "0x8008d668",
+          "offset": "0x0",
+          "size": "0x198"
+        }
+      ]
+    },
+    {
       "name": "sdata-initialized",
       "kind": "data",
       "artifact": "exe",
