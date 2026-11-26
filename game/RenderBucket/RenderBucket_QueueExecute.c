@@ -597,41 +597,36 @@ static const u32 sRenderBucketInstanceFunc3Table8008a470[4] = {
 };
 CTR_STATIC_ASSERT(sizeof(sRenderBucketInstanceFunc3Table8008a470) == 0x10);
 
-static const u8 sRenderBucketKeyRelicBrightness8008a2c4[0x80] = {
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x02, 0x02, 0x02, 0x02,
-    0x02, 0x02, 0x02, 0x03, 0x03, 0x03, 0x03, 0x03, 0x04, 0x04, 0x04, 0x04, 0x05, 0x05, 0x05, 0x06, 0x06, 0x07, 0x07, 0x08, 0x08, 0x09, 0x09, 0x0a, 0x0b, 0x0b,
-    0x0c, 0x0d, 0x0e, 0x0f, 0x10, 0x11, 0x12, 0x13, 0x14, 0x16, 0x17, 0x19, 0x1a, 0x1c, 0x1e, 0x20, 0x22, 0x24, 0x27, 0x29, 0x2c, 0x2f, 0x32, 0x35, 0x38, 0x3c,
-    0x40, 0x44, 0x48, 0x4c, 0x51, 0x56, 0x5c, 0x62, 0x68, 0x6e, 0x75, 0x7c, 0x84, 0x8c, 0x95, 0x9e, 0xa8, 0xb3, 0xbe, 0xc9, 0xd5, 0xe3, 0xf0, 0xff,
-};
+#include "RenderBucket_Tables.c"
+#define sRenderBucketKeyRelicBrightness8008a2c4 RenderBucket_KeyRelicBrightness
 
-#define RB_RETAIL_INST_SETUP_LIGHT_COLOR     ((u32)0x8006c928U)
-#define RB_RETAIL_INST_SETUP_COLOR           ((u32)0x8006c948U)
-#define RB_RETAIL_INST_SETUP_ZERO_COLOR      ((u32)0x8006c974U)
-#define RB_RETAIL_INST_SETUP_FADE_COLOR      ((u32)0x8006c984U)
-#define RB_RETAIL_INST_PRIM_SELECT_RANGE     ((u32)0x8006ad6cU)
-#define RB_RETAIL_INST_PRIM_NORMAL           ((u32)0x8006ad88U)
-#define RB_RETAIL_INST_PRIM_DEPTH_FADE       ((u32)0x8006b968U)
-#define RB_RETAIL_INST_PRIM_KEY_TOKEN        ((u32)0x8006ae90U)
-#define RB_RETAIL_INST_PRIM_CLAMP_DEPTH      ((u32)0x8006bad0U)
-#define RB_RETAIL_INST_PRIM_LIT_TEXTURE      ((u32)0x8006c778U)
-#define RB_RETAIL_INST_PRIM_GHOST            ((u32)0x8006d670U)
-#define RB_RETAIL_INST_FUNC2_SPLIT_BOTH_MASK ((u32)0x8006d55cU)
-#define RB_RETAIL_INST_FUNC2_SPLIT_NEGATIVE  ((u32)0x8006d588U)
-#define RB_RETAIL_INST_FUNC2_SPLIT_XOR       ((u32)0x8006d59cU)
-#define RB_RETAIL_INST_FUNC2_SPLIT_DIM_XOR   ((u32)0x8006d5b8U)
+#define RB_RETAIL_INST_SETUP_LIGHT_COLOR        ((u32)0x8006c928U)
+#define RB_RETAIL_INST_SETUP_COLOR              ((u32)0x8006c948U)
+#define RB_RETAIL_INST_SETUP_ZERO_COLOR         ((u32)0x8006c974U)
+#define RB_RETAIL_INST_SETUP_FADE_COLOR         ((u32)0x8006c984U)
+#define RB_RETAIL_INST_PRIM_SELECT_RANGE        ((u32)0x8006ad6cU)
+#define RB_RETAIL_INST_PRIM_NORMAL              ((u32)0x8006ad88U)
+#define RB_RETAIL_INST_PRIM_DEPTH_FADE          ((u32)0x8006b968U)
+#define RB_RETAIL_INST_PRIM_KEY_TOKEN           ((u32)0x8006ae90U)
+#define RB_RETAIL_INST_PRIM_CLAMP_DEPTH         ((u32)0x8006bad0U)
+#define RB_RETAIL_INST_PRIM_LIT_TEXTURE         ((u32)0x8006c778U)
+#define RB_RETAIL_INST_PRIM_GHOST               ((u32)0x8006d670U)
+#define RB_RETAIL_INST_FUNC2_SPLIT_BOTH_MASK    ((u32)0x8006d55cU)
+#define RB_RETAIL_INST_FUNC2_SPLIT_NEGATIVE     ((u32)0x8006d588U)
+#define RB_RETAIL_INST_FUNC2_SPLIT_XOR          ((u32)0x8006d59cU)
+#define RB_RETAIL_INST_FUNC2_SPLIT_DIM_XOR      ((u32)0x8006d5b8U)
 
-#define RB_RETAIL_DRAWFUNC_NORMAL            ((int)0x8006a52cU)
-#define RB_RETAIL_DRAWFUNC_NORMAL_ALT        ((int)0x8006a6b8U)
-#define RB_RETAIL_DRAWFUNC_SPLIT             ((int)0x8006b030U)
-#define RB_RETAIL_DRAWFUNC_SPECIAL           ((int)0x8006bbc0U)
-#define RB_RETAIL_DRAWFUNC_REFLECTION        ((int)0x8006c9c4U)
-#define RB_RETAIL_UNCOMPRESS_NORMAL          ((int)0x8006a8e0U)
-#define RB_RETAIL_UNCOMPRESS_NEXTFRAME       ((int)0x8006b24cU)
-#define RB_RETAIL_UNCOMPRESS_SPLIT           ((int)0x8006bf30U)
-#define RB_RETAIL_UNCOMPRESS_REFLECT         ((int)0x8006cdecU)
-#define RB_INSTANCE_SKIP_OT_RANGE            0x2000000U
-#define RB_MODEL_ALWAYS_POINT_NORTH          0x1U
+#define RB_RETAIL_DRAWFUNC_NORMAL               ((int)0x8006a52cU)
+#define RB_RETAIL_DRAWFUNC_NORMAL_ALT           ((int)0x8006a6b8U)
+#define RB_RETAIL_DRAWFUNC_SPLIT                ((int)0x8006b030U)
+#define RB_RETAIL_DRAWFUNC_SPECIAL              ((int)0x8006bbc0U)
+#define RB_RETAIL_DRAWFUNC_REFLECTION           ((int)0x8006c9c4U)
+#define RB_RETAIL_UNCOMPRESS_NORMAL             ((int)0x8006a8e0U)
+#define RB_RETAIL_UNCOMPRESS_NEXTFRAME          ((int)0x8006b24cU)
+#define RB_RETAIL_UNCOMPRESS_SPLIT              ((int)0x8006bf30U)
+#define RB_RETAIL_UNCOMPRESS_REFLECT            ((int)0x8006cdecU)
+#define RB_INSTANCE_SKIP_OT_RANGE               0x2000000U
+#define RB_MODEL_ALWAYS_POINT_NORTH             0x1U
 CTR_STATIC_ASSERT(VISIBLE_DURING_GAMEPLAY == RB_INSTANCE_SKIP_OT_RANGE);
 
 #include "RenderBucket_CopyDispatchTables.c"

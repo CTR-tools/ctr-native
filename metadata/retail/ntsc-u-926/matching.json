@@ -834,6 +834,33 @@
       }
     },
     {
+      "name": "renderbucket-tables",
+      "kind": "data",
+      "artifact": "exe",
+      "source": "game/RenderBucket/RenderBucket_Tables.c",
+      "include_directories": ["include"],
+      "linker_script": "tools/matching/renderbucket-tables.ld",
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+      "small_data_limit": 0,
+      "aspsx_version": "2.77",
+      "data_ranges": [
+        {
+          "output_section": ".data.renderbucket_brightness",
+          "symbol": "RenderBucket_KeyRelicBrightness",
+          "symbol_address": "0x8008a2c4",
+          "offset": "0x0",
+          "size": "0x80"
+        },
+        {
+          "output_section": ".data.renderbucket_dispatch",
+          "symbol": "RenderBucket_DispatchTables",
+          "symbol_address": "0x8008a428",
+          "offset": "0x0",
+          "size": "0x58"
+        }
+      ]
+    },
+    {
       "name": "gte-ratan-table",
       "kind": "data",
       "artifact": "exe",
