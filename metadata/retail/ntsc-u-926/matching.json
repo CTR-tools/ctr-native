@@ -879,6 +879,72 @@
       }
     },
     {
+      "name": "psx-sdk-core-data",
+      "kind": "data",
+      "artifact": "exe",
+      "source": "game/PSX/PSX_SDK_CoreData.c",
+      "include_directories": ["include"],
+      "linker_script": "tools/matching/psx-sdk-core-data.ld",
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+      "small_data_limit": 0,
+      "aspsx_version": "2.77",
+      "address_aliases": {
+        "psxGpuSysIdStr": "0x80011c80",
+        "psxIntrIdStr": "0x80011f20",
+        "psxExeDataStart": "0x800809a0",
+        "psxExeBssStart": "0x8008da08",
+        "psxGpuSysFn0": "0x800748e8",
+        "psxGpuSysFn1": "0x8007490c",
+        "psxGpuSysAddQue": "0x8007410c",
+        "psxGpuSysFn3": "0x800747f8",
+        "psxGpuSysCwc": "0x80074830",
+        "psxGpuSysFn5": "0x80074870",
+        "psxGpuSysOtc": "0x80074578",
+        "psxGpuSysStore": "0x8007433c",
+        "psxGpuSysLoad": "0x80074bbc",
+        "psxGpuSysFn9": "0x8007481c",
+        "psxGpuSysFn10": "0x8007402c",
+        "psxGpuSysClearOTagR": "0x800748b8",
+        "psxGpuSysFn12": "0x80074e1c",
+        "psxGpuSysReset": "0x80074014",
+        "psxGpuSysSync": "0x80074f6c",
+        "psxIntrDmaCb": "0x80077588",
+        "psxIntrIrqCb": "0x800772e0",
+        "psxIntrResetCb": "0x800776d0",
+        "psxIntrVsyncCb": "0x80077770"
+      },
+      "data_ranges": [
+        {
+          "output_section": ".data.psx_sdk_ratan_pad",
+          "symbol": "psxSdkRatanTailPad",
+          "symbol_address": "0x8008ac82",
+          "offset": "0x0",
+          "size": "0x2"
+        },
+        {
+          "output_section": ".data.psx_sdk_cd_control",
+          "symbol": "psxSdkCdControlFlags",
+          "symbol_address": "0x8008ac84",
+          "offset": "0x0",
+          "size": "0x8c"
+        },
+        {
+          "output_section": ".data.psx_sdk_gpu_etc",
+          "symbol": "psxSdkGpuEtcData",
+          "symbol_address": "0x8008ad14",
+          "offset": "0x0",
+          "size": "0x13a0"
+        },
+        {
+          "output_section": ".data.psx_sdk_stream_press",
+          "symbol": "psxSdkStreamPressData",
+          "symbol_address": "0x8008c0b8",
+          "offset": "0x0",
+          "size": "0x28c"
+        }
+      ]
+    },
+    {
       "name": "sdata-initialized",
       "kind": "data",
       "artifact": "exe",
