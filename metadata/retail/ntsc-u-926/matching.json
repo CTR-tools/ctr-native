@@ -5534,6 +5534,48 @@
       }
     },
     {
+      "name": "renderbucket-kernels",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "symbol_prefix": "",
+      "source": "game/RenderBucket/RenderBucket_Kernels_psx.s",
+      "include_directories": [
+        "include"
+      ],
+      "compiler_flags": [
+        "-O2",
+        "-G0",
+        "-msoft-float"
+      ],
+      "small_data_limit": 0,
+      "aspsx_version": "2.77",
+      "linked_block": {},
+      "code_intervals": [
+        {
+          "start_symbol": "RenderBucket_DrawInstPrim_KeyRelicToken",
+          "end_symbol": "RenderBucket_DrawFunc_Split"
+        },
+        {
+          "start_symbol": "Unknown_8006b4c8",
+          "end_symbol": "RenderBucket_DrawInstPrim_DepthFade"
+        },
+        {
+          "start_symbol": "Unknown_8006c778",
+          "end_symbol": "RenderBucket_InstSetupLightColor"
+        },
+        {
+          "start_symbol": "Unknown_8006d094",
+          "end_symbol": "AnimateWater1P"
+        }
+      ],
+      "link_symbols": {
+        "RenderBucket_brightnessTable": "0x8008a2c4",
+        "rbNormalLink": "0x8006ae50",
+        "rbNormalAlphaBypass": "0x8006adc8"
+      }
+    },
+    {
       "name": "ui-cup-ranks",
       "kind": "resident",
       "artifact": "exe",
