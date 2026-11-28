@@ -22,4 +22,9 @@ struct CustomCharacterModelCache
 	bool attempted;
 };
 
+struct CustomCharacterAdventureSelection
+{
+	char identity[ADV_MULTIPLAYER_NUM_PLAYERS_MAX][sizeof(((struct CustomCharacterSelection *)0)->identity)];
+};
+
 #endif

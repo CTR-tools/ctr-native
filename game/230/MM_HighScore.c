@@ -1,4 +1,5 @@
 #include <common.h>
+#include <character_icon.h>
 #include <widescreen.h>
 
 enum
@@ -353,7 +354,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 			    FONT_SMALL, zeroValue);
 
 			// Character Icon
-			struct Icon *icon = GAME_TRACKER->ptrIcons[GAME_CHARACTER_METADATA[(s16)((struct HighScoreEntry *)displayData)[0].characterID].iconID];
+			struct Icon *icon = LOAD_GetCharacterIcon(Character_FromSavedID((s16)((struct HighScoreEntry *)displayData)[0].characterID));
 			MM_RECTMENU_DRAW_POLY_GT4(icon,
 			                          bestLapTransitions[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currX + (s16)offsetX +
 			                              MM_HighScore_IconOffset(icon, MM_HIGHSCORE_BEST_LAP_ICON_X_OFFSET, MM_HIGHSCORE_BEST_LAP_TEXT_X_OFFSET),
@@ -381,7 +382,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		CTR_PSX_KEEP_VALUE(sharedS1);
 
 		// Character Icon
-		struct Icon *icon = GAME_TRACKER->ptrIcons[GAME_CHARACTER_METADATA[(s16)rowEntry->characterID].iconID];
+		struct Icon *icon = LOAD_GetCharacterIcon(Character_FromSavedID((s16)rowEntry->characterID));
 		MM_RECTMENU_DRAW_POLY_GT4(icon,
 		                          ((struct TransitionMeta *)sharedS1)[0].currX + (s16)offsetX +
 		                              MM_HighScore_IconOffset(icon, MM_HIGHSCORE_SCORE_ICON_X_OFFSET, MM_HIGHSCORE_SCORE_NAME_X_OFFSET),

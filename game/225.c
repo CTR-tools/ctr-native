@@ -1,5 +1,5 @@
 #include <common.h>
-#include <custom-characters/character_resources.h>
+#include <character_icon.h>
 
 global_variable struct RectMenu menuVS;
 global_variable struct RectMenu menuBattle;
@@ -264,7 +264,7 @@ void VB_EndEvent_DrawMenu(void)
 							rankTextY = iconY;
 
 							VB_DRAW_POLY_FT4(
-							    LOAD_GetDriverIcon(GAME_TRACKER->battleSetup.standingsOrder[resultIndex]),
+							    LOAD_GetCharacterIcon(Character_FromDriver(GAME_TRACKER->battleSetup.standingsOrder[resultIndex])),
 							    pos.x, iconY, &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, VB_ICON_TRANSPARENCY, VB_ICON_SCALE);
 						}
 						else
@@ -285,7 +285,7 @@ void VB_EndEvent_DrawMenu(void)
 									if (GAME_TRACKER->drivers[player]->BattleHUD.teamID == GAME_TRACKER->battleSetup.standingsOrder[resultIndex])
 									{
 										iconSlotBeforeIncrement = iconSlot;
-											VB_DRAW_POLY_FT4(LOAD_GetDriverIcon(player), pos.x,
+											VB_DRAW_POLY_FT4(LOAD_GetCharacterIcon(Character_FromDriver(player)), pos.x,
 										                 battleIconY + iconSlotBeforeIncrement * VB_BATTLE_PLAYER_ICON_SPACING,
 										                 &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, VB_ICON_TRANSPARENCY,
 										                 VB_ICON_SCALE);

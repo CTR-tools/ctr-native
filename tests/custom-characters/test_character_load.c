@@ -67,6 +67,13 @@ int MainInit_GetPlayerModelMemoryReserve(struct GameTracker *tracker)
 	return s_reserve;
 }
 
+int LOAD_GetBigfileIndex(u32 level, int lod, int type)
+{
+	(void)lod;
+	(void)type;
+	return level - GEM_STONE_VALLEY;
+}
+
 void Platform_LogWarn(const char *format, ...)
 {
 	(void)format;
@@ -113,7 +120,7 @@ static void TestMultiplayerModels(const char *path, struct GameTracker *tracker)
 		memcpy(selection->modelPath, path, strlen(path) + 1);
 		selection->baseID = data.characterIDs[player] = PAPU_PAPU;
 	}
-	LOAD_FinalizeCharacterModels();
+	LOAD_FinalizeCharacterModels(NULL);
 	CTR_TEST_CHECK(s_iconPreparations > 0, "race loading prepares portraits alongside the selected character resources");
 	CTR_TEST_CHECK(s_allocations == before + (int)len(sdata->customCharacters) && s_freeBytes == s_reserve,
 	               "human and AI custom identities are admitted without spending the initialization reserve");
@@ -196,7 +203,7 @@ int main(void)
 	memcpy(sdata->customCharacters[0].modelPath, path, strlen(path) + 1);
 	s_reserve = 1024;
 	s_freeBytes = s_reserve + 104;
-	LOAD_FinalizeCharacterModels();
+	LOAD_FinalizeCharacterModels(NULL);
 	CTR_TEST_CHECK(sdata->customDriverModels[0].model != NULL && s_freeBytes == s_reserve, "race loading uses the remaining level initialization budget");
 	int preparedAllocations = s_allocations;
 	CTR_TEST_CHECK(LOAD_GetDriverModel(0, PAPU_PAPU) == sdata->customDriverModels[0].model && s_allocations == preparedAllocations,
@@ -205,10 +212,35 @@ int main(void)
 	               "another driver with the same base keeps the retail model");
 	LOAD_ResetCharacterModelCache();
 	s_freeBytes = s_reserve + 103;
-	LOAD_FinalizeCharacterModels();
+	LOAD_FinalizeCharacterModels(NULL);
 	CTR_TEST_CHECK(sdata->customDriverModels[0].model == NULL && s_freeBytes == s_reserve + 103, "an oversized model leaves the retail fallback and the arena intact");
 	CTR_TEST_CHECK(LOAD_GetDriverModel(0, PAPU_PAPU) == &s_retailModel,
 	               "the same driver resolver falls back after a rejected custom load");
+
+	CTR_TEST_SECTION("Adventure hub prepares custom models through the shared driver loader");
+	tracker.gameMode1 = ADVENTURE_MODE | ADVENTURE_ARENA;
+	LOAD_ResetCharacterModelCache();
+	struct { struct BigHeader header; struct BigEntry entries[LOAD_ADV_HUB_COUNT]; } hubFiles = {0};
+	hubFiles.header.numEntry = len(hubFiles.entries);
+	hubFiles.entries[0].size = 2049;
+	hubFiles.entries[LOAD_ADV_HUB_COUNT - 1].size = 4097;
+	int hubReserve = LOAD_ADV_ARENA_FIRST_PACK_BYTES + LOAD_ADV_ARENA_SECOND_PACK_BYTES + 6144;
+	s_freeBytes = hubReserve + 104;
+	CTR_TEST_CHECK(LOAD_CharacterModelMemoryReserve(&hubFiles.header) == hubReserve,
+	               "hub admission reserves both reusable packs and the largest sector-rounded pointer table across all hubs");
+	LOAD_FinalizeCharacterModels(&hubFiles.header);
+	CTR_TEST_CHECK(sdata->customDriverModels[0].model != NULL && s_freeBytes == hubReserve &&
+	               LOAD_GetDriverModel(0, PAPU_PAPU) == sdata->customDriverModels[0].model,
+	               "the hub prepares the common driver model before reserving its separate hub packs");
+	CTR_TEST_CHECK(LOAD_CharacterModelMemoryReserve(NULL) == s_freeBytes,
+	               "missing hub file metadata cannot admit a custom model without a safe reserve");
+	hubFiles.entries[0].size = INT_MAX;
+	CTR_TEST_CHECK(LOAD_CharacterModelMemoryReserve(&hubFiles.header) == s_freeBytes,
+	               "an overflowing pointer-table size cannot wrap into a smaller reserve");
+	hubFiles.header.numEntry = 0;
+	CTR_TEST_CHECK(LOAD_CharacterModelMemoryReserve(&hubFiles.header) == s_freeBytes,
+	               "an absent pointer-table entry cannot leave the hub packs unreserved");
+	tracker.gameMode1 = ARCADE_MODE;
 
 	CTR_TEST_SECTION("preview requests share resolution but retain a separate cache");
 	strcpy(s_character.identity, "fixture");

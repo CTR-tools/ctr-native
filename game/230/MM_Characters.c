@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/custom-characters/character_adventure.h>
 #include <custom-characters/character_resources.h>
 #include <widescreen.h>
 #include <platform/custom-characters/native_character_library.h>
@@ -111,6 +112,18 @@ static const struct NativeCharacterMetadata *MM_Characters_CustomEntry(int entry
 {
 	int index = entry - CHARACTER_SELECT_RETAIL_SLOT_COUNT;
 	return index >= 0 && index < s_characterSelectCustomCount ? s_characterSelectCustomEntries[index] : NULL;
+}
+
+struct CharacterReference MM_Characters_GetReference(int entry)
+{
+	if (entry < 0 || entry >= CHARACTER_SELECT_RETAIL_SLOT_COUNT + s_characterSelectCustomCount)
+	{
+		return Character_FromSavedID(-1);
+	}
+	const struct NativeCharacterMetadata *custom = MM_Characters_CustomEntry(entry);
+	return custom == NULL ? Character_FromSavedID(entry) : (struct CharacterReference){
+		.baseID = CustomCharacter_GetBaseID(custom->base), .identity = custom->identity,
+	};
 }
 
 static struct CharacterGrid *MM_Characters_ActiveGrid(void)
@@ -931,6 +944,7 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 					{
 						sdata->advMultiplayer.characterID2 = GAME_CHARACTER_IDS[1];
 					}
+					CustomCharacter_CaptureAdventure();
 
 					MM_DESIRED_MENU = &data.menuSubmitName;
 					SubmitName_RestoreName(0);
@@ -1252,10 +1266,9 @@ outerPlayerLoopComplete:
 				iconTransitionByteOffset += iconWork;
 				iconTransition = (struct TransitionMeta *)iconTransitionByteOffset;
 				iconPosX = MM_Characters_GridX(iconTransition->currX + preInputCharacterMeta->posX) + MM_CHARACTER_SELECT_ICON_DECAL_OFFSET_X;
-				const struct NativeCharacterMetadata *custom = MM_Characters_CustomEntry(playerIndex);
 
 				MM_RECTMENU_DRAW_POLY_GT4(
-				    LOAD_GetCharacterPreviewIcon(iconMetaTail[3], custom != NULL ? custom->identity : NULL),
+				    LOAD_GetCharacterIcon(MM_Characters_GetReference(playerIndex)),
 				    iconPosX, iconTransition->currY + iconMetaTail[0] + MM_CHARACTER_SELECT_ICON_DECAL_OFFSET_Y,
 
 				    &CTR_PSX_PAGE_LVALUE(struct GameTracker *, iconGameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)->backBuffer->primMem,

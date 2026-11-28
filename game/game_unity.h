@@ -7,6 +7,7 @@
 // for inlining. Audio, UI, vehicles and overlays are separate CMake sources.
 
 #include "LevelInfo.c"
+#include "custom-characters/character_reference.c"
 #include "custom-cups/CustomCup.c"
 
 #include "226/R226.c"

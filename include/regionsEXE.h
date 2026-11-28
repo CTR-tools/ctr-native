@@ -4137,6 +4137,8 @@ struct sData
 	bool seedAdventureGrid;
 	struct CustomCharacterSelection customCharacters[len(((struct Data *)0)->characterIDs)];
 	struct CustomCharacterSelection customCharactersBackup[LOAD_CHARACTER_ID_COUNT];
+	struct CustomCharacterAdventureSelection customCharacterAdventure;
+	struct CustomCharacterAdventureSelection customCharacterAdventureSaved[MEMCARD_ADV_PROFILE_COUNT];
 	struct CustomCharacterModelCache customDriverModels[len(((struct Data *)0)->characterIDs)];
 	struct CustomCharacterModelCache customPreviewModels[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
 	// Zero means unowned audio; positive values identify the speaking driver + 1.

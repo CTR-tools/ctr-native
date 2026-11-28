@@ -41,11 +41,20 @@ Retail icon geometry and preview sizes are preserved; with customs present,
 
 - `LOAD_GetDriverModel` / `LOAD_GetCharacterPreviewModel` return custom models
   or the context's retail fallback.
-- `LOAD_GetDriverIcon` / `LOAD_GetCharacterPreviewIcon` return ordinary `Icon`
-  descriptors, falling back independently to the retail base icon.
+- `LOAD_GetCharacterIcon`, declared in the feature-neutral `include/character_icon.h`,
+  is the only character portrait resolver. It takes a `CharacterReference`, not
+  a screen, driver, slot or profile context, and returns an ordinary `Icon`.
+  Character reference operations reconstruct the identity and compatibility ID
+  from driver/profile ownership or a recorded ID; selection provides its own
+  reference through `MM_Characters_GetReference`. Callers do not inspect custom
+  identities or choose fallbacks. Equal character references resolve the same
+  icon regardless of their origin.
 
-Driver models are prepared after track assets and before pool initialization,
+Race driver models are prepared after track assets and before pool initialization,
 preserving the aligned memory reserve for pools, clipping and visibility lists.
+Hub models are prepared in the main pack before allocating the reusable hub
+subpacks. Their reserve covers both subpacks and the largest sector-aligned hub
+pointer table, so models survive connected-hub swaps without occupying hub memory.
 Failed or over-budget loads use retail models. Previews reuse the racing model.
 Separate identity-keyed race and preview caches share models for the level
 lifetime; spawning only resolves prepared models. Cache reset precedes releasing
@@ -77,6 +86,43 @@ points save and restore custom snapshots together with retail IDs, so race AI
 assignments cannot become human selections. Backups contain resource paths, not
 borrowed library pointers or host texture handles, and are captured in native state.
 
+## Adventure profiles
+
+`game/custom-characters/character_adventure.h` owns the live Adventure identities
+and their per-profile copies. Leaving character selection captures each human's
+identity; saving a profile copies those identities rather than reconstructing them
+from current driver slots. Loading resolves installed entries by stable identity
+and rebuilds the usual driver resource snapshots, including the co-op partner.
+Resolution is independent of the eight-entry active menu roster.
+
+Missing installations use the retail ID retained in the Adventure profile. Their
+identities remain in the live profile and survive subsequent saves, allowing a
+later load to resolve a reinstalled character. Empty identities mean retail;
+neither legacy profiles nor a retail character sharing a base inherit a current
+custom selection. Deleting a profile clears its identity slots.
+
+`platform/native_memcard_adapter.c` appends a native identity trailer to the same
+SLOTS file. The original payload and checksum remain unchanged. The trailer has
+an eight-byte `CTRCHAR` tag ending in version byte 1, all four profiles' two
+256-byte identity strings, and its own two-byte card CRC. Missing, unknown,
+truncated or invalid trailers load as retail without rejecting the retail
+progress. Ghost file formats are unchanged. Card cloning includes the trailer;
+there is no separate sidecar file. Older builds can read the retail payload but
+discard the trailer if they rewrite the file.
+
+Adventure summaries and save/load/delete slot portraits use the same resolver as
+selection, race HUD, results, hub partner indicators and historical records.
+The implementation resolves the live or saved identity, including each co-op
+player. The icon owner prepares the needed resources through
+`LOAD_PrepareCharacterIcons` when opening the profile UI, after card reads and
+through ordinary icon refresh/finalization on checkpoint restore;
+drawing only resolves prepared descriptors. Identity-keyed cache entries have
+stable addresses and are not limited to the active selection roster, so profiles
+can show installed but inactive characters alongside the current selection.
+Missing installations or unreadable icons fall back independently to retail.
+Profiles and records containing only retail IDs remain retail: matching a current
+custom's base is not evidence of a saved custom identity.
+
 ## Audio ownership
 
 Explicitly speaker-owned requests resolve custom audio, then the selected voice
@@ -96,10 +142,10 @@ ownership and upload handling.
 
 ## Compatibility boundaries
 
-Custom resources cover human selection, random AI, HI racing/preview models, voices and
+Custom resources cover human selection, random AI, Adventure profiles/hub driving, HI racing/preview models, voices and
 icons in race standings, progress portraits and current-race/cup/versus/battle
 results. Race HUD names, podium models and retail-only historical records retain
-the retail base. MED/LOW loading, Adventure hub/podium integration,
+the retail base. MED/LOW loading, custom podium models,
 persistent custom records, activation management and automatic character patch
 import are outside the supported path.
 

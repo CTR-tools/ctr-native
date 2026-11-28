@@ -4,6 +4,7 @@
 #include <platform/native_external_file.h>
 #include <platform/native_log.h>
 #include <game/custom-characters/character_policy.h>
+#include <limits.h>
 
 void LOAD_ResetCharacterModelCache(void)
 {
@@ -190,11 +191,40 @@ struct Model *LOAD_GetCharacterPreviewModel(int driverID, int baseID, const char
 	return LOAD_ResolveCharacterModel(&request, true, 0);
 }
 
-void LOAD_FinalizeCharacterModels(void)
+static int LOAD_CharacterModelMemoryReserve(struct BigHeader *bigfile)
+{
+	if ((sdata->gGT->gameMode1 & ADVENTURE_ARENA) == 0)
+	{
+		return MainInit_GetPlayerModelMemoryReserve(sdata->gGT);
+	}
+	// Hub pools already exist. Models stay in the main pack, outside the two
+	// reusable hub packs, leaving enough scratch for any hub's pointer table.
+	if (bigfile == NULL) { return MEMPACK_GetFreeBytes(); }
+	int patchBytes = 0;
+	const struct BigEntry *entries = BIG_GETENTRY(bigfile);
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		int index = LOAD_GetBigfileIndex(GEM_STONE_VALLEY + hub, LOAD_LEVEL_LOD_1P, LVI_PTR);
+		if (index < 0 || index >= bigfile->numEntry || entries[index].size < 0 ||
+		    entries[index].size > INT_MAX - LOAD_CD_DATA_SECTOR_ROUND_MASK)
+		{
+			return MEMPACK_GetFreeBytes();
+		}
+		int bytes = (entries[index].size + LOAD_CD_DATA_SECTOR_ROUND_MASK) & LOAD_CD_DATA_SECTOR_ALIGN_MASK;
+		if (bytes > patchBytes) { patchBytes = bytes; }
+	}
+	if (patchBytes > INT_MAX - LOAD_ADV_ARENA_FIRST_PACK_BYTES - LOAD_ADV_ARENA_SECOND_PACK_BYTES)
+	{
+		return MEMPACK_GetFreeBytes();
+	}
+	return LOAD_ADV_ARENA_FIRST_PACK_BYTES + LOAD_ADV_ARENA_SECOND_PACK_BYTES + patchBytes;
+}
+
+void LOAD_FinalizeCharacterModels(struct BigHeader *bigfile)
 {
 	struct GameTracker *gGT = sdata->gGT;
 	if ((gGT->gameMode1 & MAIN_MENU) == 0) { LOAD_FinalizeCharacterIcons(); }
-	int reservedBytes = MainInit_GetPlayerModelMemoryReserve(gGT);
+	int reservedBytes = LOAD_CharacterModelMemoryReserve(bigfile);
 	for (int driverID = 0; driverID < (int)len(sdata->customCharacters); driverID++)
 	{
 		struct CharacterModelRequest request = LOAD_DriverModelRequest(driverID, data.characterIDs[driverID]);

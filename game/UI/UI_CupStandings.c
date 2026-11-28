@@ -1,5 +1,5 @@
 #include <common.h>
-#include <custom-characters/character_resources.h>
+#include <character_icon.h>
 #include <level_info.h>
 #include <track_text.h>
 #include "UI_CupPoints.h"
@@ -440,7 +440,7 @@ void UI_CupStandings_InputAndDraw(void)
 		}
 
 		// Draw character icon
-		struct Icon *icon = LOAD_GetDriverIcon(d->driverID);
+		struct Icon *icon = LOAD_GetCharacterIcon(Character_FromDriver(d->driverID));
 		UI_DrawDriverIcon(icon,
 
 		                  drawPos.x, drawPos.y, &gGT->backBuffer->primMem,

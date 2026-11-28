@@ -1,4 +1,5 @@
 #include <common.h>
+#include <character_icon.h>
 
 
 s16 RefreshCard_CountGhostProfilesForLEV(s16 trackID)
@@ -558,6 +559,7 @@ void RefreshCard_Unknown3(void)
 	{
 		sdata->boolMemcardDataValid = 0;
 		RefreshCard_GameProgressAndOptions();
+		LOAD_PrepareCharacterIcons();
 		RefreshCard_SetScreenText(MC_SCREEN_NULL);
 	}
 	else

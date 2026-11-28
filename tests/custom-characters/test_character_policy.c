@@ -1,11 +1,15 @@
 #include <shared/ctr_test.h>
 #include <game/custom-characters/character_policy.h>
+#include <game/custom-characters/character_adventure.h>
+#include <platform/native_memcard.h>
 
 struct sData sdata_static;
 struct Data data;
 static struct GameTracker s_tracker;
 static struct NativeCharacterMetadata s_character;
+static struct NativeCharacterMetadata s_secondCharacter;
 static bool s_hasCharacter;
+static bool s_hasSecondCharacter;
 static int s_libraryReads;
 static int s_voiceIndex;
 
@@ -19,8 +23,40 @@ const char *NativeCharacterLibrary_GetVoicePath(const char *directory, int index
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index)
 {
 	s_libraryReads++;
-	return s_hasCharacter && index == 0 ? &s_character : NULL;
+	if (s_hasCharacter && index == 0) { return &s_character; }
+	return s_hasSecondCharacter && index == 1 ? &s_secondCharacter : NULL;
 }
+
+size_t NativeCharacterLibrary_Count(void) { return s_hasCharacter ? (s_hasSecondCharacter ? 2 : 1) : 0; }
+
+// The real native adapter runs against an in-memory card, never a user's files.
+static u8 s_card[16384];
+static int s_cardSize;
+int NativeMemcard_FileExists(const char *name) { (void)name; return s_cardSize > 0; }
+int NativeMemcard_FindFirstFile(const char *pattern, char *name, int size)
+{ (void)pattern; (void)name; (void)size; return 0; }
+int NativeMemcard_FindNextFile(char *name, int size) { (void)name; (void)size; return 0; }
+enum NativeMemcardResult NativeMemcard_RemoveFile(const char *name)
+{ (void)name; s_cardSize = 0; return NATIVE_MEMCARD_OK; }
+enum NativeMemcardResult NativeMemcard_ReadSaveData(const char *name, u8 *dst, int size, int offset)
+{
+	(void)name;
+	if (offset < 0 || size < 0 || offset > s_cardSize || size > s_cardSize - offset) { return NATIVE_MEMCARD_IO_ERROR; }
+	memcpy(dst, s_card + offset, size);
+	return NATIVE_MEMCARD_OK;
+}
+enum NativeMemcardResult NativeMemcard_WriteSaveData(const char *name, const void *icon, int iconSize, const u8 *src, int size)
+{
+	(void)name;
+	if (iconSize + size > (int)sizeof(s_card)) { CtrTest_Bail("card fixture is too small"); }
+	memcpy(s_card, icon, iconSize);
+	memcpy(s_card + iconSize, src, size);
+	s_cardSize = iconSize + size;
+	return NATIVE_MEMCARD_OK;
+}
+void MEMCARD_StringSet(char *dst, int slot, char *src) { snprintf(dst, 64, "bu%d:%s", slot, src); }
+#include <game/MEMCARD/MEMCARD_Checksum.c>
+#include <platform/native_memcard_adapter.c>
 
 static void ResetSelection(void)
 {
@@ -41,7 +77,133 @@ static void ResetSelection(void)
 	strcpy(sdata->customCharacters[0].audioDirectory, "fixture-voices");
 	strcpy(s_character.base, "polar");
 	s_hasCharacter = true;
+	s_hasSecondCharacter = false;
 	s_libraryReads = 0;
+}
+
+static void TestAdventureSelections(void)
+{
+	CTR_TEST_SECTION("Adventure identities survive profile switches and missing installations");
+	ResetSelection();
+	sdata->advMultiplayer.numPlayers = ADV_MULTIPLAYER_NUM_PLAYERS_MAX;
+	strcpy(s_character.identity, "adventure-one");
+	strcpy(s_character.modelHi, "one.ctr");
+	strcpy(s_character.iconPixels, "one.bin");
+	strcpy(s_character.directory, "one-audio");
+	s_secondCharacter = s_character;
+	strcpy(s_secondCharacter.identity, "adventure-two");
+	strcpy(s_secondCharacter.modelHi, "two.ctr");
+	s_hasSecondCharacter = true;
+	for (int player = 0; player < ADV_MULTIPLAYER_NUM_PLAYERS_MAX; player++)
+	{
+		data.characterIDs[player] = POLAR;
+		CustomCharacter_Select(player, player == 0 ? &s_character : &s_secondCharacter);
+	}
+	CustomCharacter_CaptureAdventure();
+	CustomCharacter_SaveAdventure(0);
+	struct AdvProgress cardProfile = {.characterID = POLAR};
+	strcpy(sdata->customCharacterAdventure.identity[0], "live-only");
+	CTR_TEST_CHECK(strcmp(CustomCharacter_GetAdventureIdentity(&sdata->advProgress, 0, 0), "live-only") == 0 &&
+	               strcmp(CustomCharacter_GetAdventureIdentity(&cardProfile, 0, 0), "adventure-one") == 0 &&
+	               strcmp(CustomCharacter_GetAdventureIdentity(&cardProfile, 0, 1), "adventure-two") == 0,
+	               "the live summary and both portraits of a saved slot resolve their own identities even on the same base");
+	CTR_TEST_CHECK(CustomCharacter_GetAdventureIdentity(&cardProfile, -1, 0) == NULL &&
+	               CustomCharacter_GetAdventureIdentity(&cardProfile, 0, ADV_MULTIPLAYER_NUM_PLAYERS_MAX) == NULL,
+	               "invalid profile and partner indices do not borrow another portrait");
+	CustomCharacter_ClearAdventureSlot(1);
+	CustomCharacter_ClearDriversFrom(0);
+	CustomCharacter_LoadAdventure(0);
+	CTR_TEST_CHECK(strcmp(sdata->customCharacters[0].identity, "adventure-one") == 0 &&
+	               strcmp(sdata->customCharacters[1].identity, "adventure-two") == 0,
+	               "both Adventure humans restore distinct identities sharing the same retail base");
+	CTR_TEST_CHECK(strcmp(sdata->customCharacters[0].modelPath, "one.ctr") == 0 &&
+	               strcmp(sdata->customCharacters[1].modelPath, "two.ctr") == 0 &&
+	               strcmp(sdata->customCharacters[0].audioDirectory, "one-audio") == 0,
+	               "profile loading reconstructs complete resource snapshots from installed identities");
+	CustomCharacter_LoadAdventure(1);
+	CTR_TEST_CHECK(!CustomCharacter_IsSelected(0) && !CustomCharacter_IsSelected(1),
+	               "a legacy retail profile cannot inherit current customs on the same base");
+	s_hasCharacter = false;
+	CustomCharacter_LoadAdventure(0);
+	CTR_TEST_CHECK(!CustomCharacter_IsSelected(0) && data.characterIDs[0] == POLAR &&
+	               strcmp(sdata->customCharacterAdventure.identity[0], "adventure-one") == 0,
+	               "a missing installation uses the saved retail base without erasing the Adventure identity");
+	CustomCharacter_SaveAdventure(0);
+	s_hasCharacter = true;
+	CustomCharacter_LoadAdventure(0);
+	CTR_TEST_CHECK(CustomCharacter_IsSelected(0) && CustomCharacter_IsSelected(1),
+	               "saving while missing does not prevent restoration after reinstalling the characters");
+	strcpy(s_character.base, "papu");
+	CustomCharacter_LoadAdventure(0);
+	CTR_TEST_CHECK(data.characterIDs[0] == PAPU_PAPU && CustomCharacter_IsSelected(0),
+	               "stable identity resolves the installed retail compatibility base rather than a library index");
+	sdata->advMultiplayer.numPlayers = 1;
+	CustomCharacter_CaptureAdventure();
+	CTR_TEST_CHECK(sdata->customCharacterAdventure.identity[1][0] == '\0',
+	               "a solo Adventure never captures a stale second driver as a partner");
+	CustomCharacter_ClearAdventureSlot(0);
+	CustomCharacter_LoadAdventure(0);
+	CTR_TEST_CHECK(!CustomCharacter_IsSelected(0), "deleting or replacing a slot removes its old custom identity");
+	CustomCharacter_ResetAdventure();
+	CustomCharacter_ResetAdventureCard();
+	CTR_TEST_CHECK(sdata->customCharacterAdventure.identity[0][0] == '\0' &&
+	               sdata->customCharacterAdventureSaved[0].identity[0][0] == '\0',
+	               "new Adventure and new card lifecycles reset their own identity state");
+}
+
+static void TestAdventureCardStorage(void)
+{
+	CTR_TEST_SECTION("native Adventure identity trailer preserves retail card bytes");
+	sdata->ptrToMemcardBuffer1 = sdata->memcardBytes;
+	u8 *bytes = (u8 *)sdata->memcardBytes;
+	memset(bytes, 0x42, sizeof(sdata->memcardBytes));
+	memset(sdata->customCharacterAdventureSaved, 0, sizeof(sdata->customCharacterAdventureSaved));
+	for (int slot = 0; slot < MEMCARD_ADV_PROFILE_COUNT; slot++)
+	{
+		for (int player = 0; player < ADV_MULTIPLAYER_NUM_PLAYERS_MAX; player++)
+		{
+			snprintf(sdata->customCharacterAdventureSaved[slot].identity[player],
+			         sizeof(sdata->customCharacterAdventureSaved[slot].identity[player]), "slot-%d-player-%d", slot, player);
+		}
+	}
+	struct CustomCharacterAdventureSelection expected[MEMCARD_ADV_PROFILE_COUNT];
+	memcpy(expected, sdata->customCharacterAdventureSaved, sizeof(expected));
+	CTR_TEST_CHECK(MEMCARD_Save(0, "SLOTS", NULL, bytes, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE,
+	               "the native save writes retail data and all identity slots together");
+	CTR_TEST_CHECK(s_cardSize == 0x100 + MEMCARD_FILE_DATA_SIZE + (int)sizeof(struct NativeMemcardCharacterTrailer) &&
+	               memcmp(s_card + 0x100, bytes, MEMCARD_FILE_DATA_SIZE) == 0,
+	               "the original payload, padding and checksum remain byte-identical before the native trailer");
+	memset(sdata->customCharacterAdventureSaved, 0, sizeof(sdata->customCharacterAdventureSaved));
+	memset(bytes, 0, MEMCARD_FILE_DATA_SIZE);
+	CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", bytes, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
+	               memcmp(expected, sdata->customCharacterAdventureSaved, sizeof(expected)) == 0,
+	               "a cold card reload restores every profile and both human identities");
+	s_card[s_cardSize - 1] ^= 1;
+	CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", bytes, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
+	               sdata->customCharacterAdventureSaved[0].identity[0][0] == '\0',
+	               "a damaged identity checksum cannot invalidate the retail progress or leak previous identities");
+	struct NativeMemcardCharacterTrailer invalid = {0};
+	memcpy(invalid.tag, s_memcardCharacterTag, sizeof(invalid.tag));
+	memset(invalid.slots[0].identity[0], 'A', sizeof(invalid.slots[0].identity[0]));
+	MEMCARD_ChecksumSave((u8 *)&invalid, sizeof(invalid));
+	memcpy(s_card + 0x100 + MEMCARD_FILE_DATA_SIZE, &invalid, sizeof(invalid));
+	memcpy(sdata->customCharacterAdventureSaved, expected, sizeof(expected));
+	CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", bytes, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
+	               sdata->customCharacterAdventureSaved[0].identity[0][0] == '\0',
+	               "a checksummed but unterminated identity is rejected without affecting the retail save");
+	s_cardSize = 0x100 + MEMCARD_FILE_DATA_SIZE;
+	memcpy(sdata->customCharacterAdventureSaved, expected, sizeof(expected));
+	CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", bytes, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
+	               sdata->customCharacterAdventureSaved[MEMCARD_ADV_PROFILE_COUNT - 1].identity[1][0] == '\0',
+	               "an old card without a trailer loads retail identities instead of inheriting the previous card");
+	memcpy(sdata->customCharacterAdventureSaved, expected, sizeof(expected));
+	u8 ghost[64] = {0};
+	CTR_TEST_CHECK(MEMCARD_Save(0, "GHOST", NULL, ghost, sizeof(ghost), 0) == MC_RETURN_IOE &&
+	               s_cardSize == 0x100 + (int)sizeof(ghost),
+	               "ghost saves keep their existing format and never receive an Adventure trailer");
+	CTR_TEST_CHECK(MEMCARD_Load(0, "GHOST", ghost, sizeof(ghost), 0) == MC_RETURN_IOE &&
+	               memcmp(expected, sdata->customCharacterAdventureSaved, sizeof(expected)) == 0,
+	               "loading a ghost does not clear the loaded Adventure card identities");
 }
 
 static void TestSelectionBackup(void)
@@ -264,5 +426,7 @@ int main(void)
 	               !CustomCharacter_IsSelected(-1) && !CustomCharacter_IsSelected(len(sdata->customCharacters)),
 	               "out-of-range player slots cannot change a real player's selection");
 	TestSelectionBackup();
+	TestAdventureSelections();
+	TestAdventureCardStorage();
 	return CtrTest_Summary();
 }

@@ -267,6 +267,7 @@ Platform_Init("Crash Team Racing Expanded", 800, 600);
 
 	NativeTrackLibrary_Shutdown();
 	NativeCharacterLibrary_Shutdown();
+	LOAD_ResetCharacterIcons();
 	Platform_Shutdown();
 	return NativeConsole_Return(result);
 }

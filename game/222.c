@@ -1,5 +1,5 @@
 #include <common.h>
-#include <custom-characters/character_resources.h>
+#include <character_icon.h>
 #include <extended_lap_times.h>
 #include "UI/UI_ResultGrid.h"
 
@@ -491,7 +491,7 @@ void AA_EndEvent_DrawMenu(void)
 				// Draw the driver's character icon
 				UI_DrawDriverIcon(
 
-				    LOAD_GetDriverIcon(GAME_TRACKER->driversInRaceOrder[i]->driverID),
+				    LOAD_GetCharacterIcon(Character_FromDriver(GAME_TRACKER->driversInRaceOrder[i]->driverID)),
 
 				    pos.x, iconY, &GAME_TRACKER->backBuffer->primMem,
 

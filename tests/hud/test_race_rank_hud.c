@@ -20,9 +20,14 @@ void DecalFont_DrawLine(char *text, s16 x, s16 y, s16 font, s16 flags)
 	s_labels++;
 }
 
-struct Icon *LOAD_GetDriverIcon(int driverID)
+struct CharacterReference Character_FromDriver(int driver)
 {
-	CTR_TEST_CHECK_EQ(driverID, s_portraits, "rank portraits resolve the actual driver's identity");
+	return (struct CharacterReference){.baseID = driver};
+}
+
+struct Icon *LOAD_GetCharacterIcon(struct CharacterReference character)
+{
+	CTR_TEST_CHECK_EQ(character.baseID, s_portraits, "rank portraits resolve the actual driver's identity");
 	return NULL;
 }
 

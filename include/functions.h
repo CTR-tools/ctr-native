@@ -1,6 +1,8 @@
 #ifndef CTR_NATIVE_FUNCTIONS_H
 #define CTR_NATIVE_FUNCTIONS_H
 
+struct CharacterReference;
+
 // Retail overlay address labels; declared as functions to preserve existing address-taking call sites.
 void OVR_Region1(void);
 void OVR_Region2(void);
@@ -930,6 +932,7 @@ void MM_MenuProc_QuitConfirm(struct RectMenu *menu);
 struct RectMenu *MM_AdvNewLoad_GetMenuPtr(void);
 void MM_Characters_AnimateColors(u8 *colorData, s16 playerID, s16 flag);
 s32 MM_Characters_GetNextDriver(s32 direction, s16 characterID);
+struct CharacterReference MM_Characters_GetReference(int entry);
 b32 MM_Characters_boolIsInvalid(s16 *globalIconPerPlayer, s16 characterID, s32 player);
 void MM_Characters_DrawWindows(b32 boolShowDrivers);
 void MM_Characters_SetMenuLayout(void);
