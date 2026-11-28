@@ -200,7 +200,7 @@ remains a startup error.
 
 ### Local Custom Tracks
 
-Import a local **Folder** or **Xdelta patch** from **Options > Custom Tracks**.
+Import a local **Folder** or **Xdelta patch** from **Options > Custom Content > Import**.
 See the [custom tracks player guide](docs/features/CUSTOM_TRACKS.md) for
 installation, supported modes, records and troubleshooting. The
 [developer reference](docs/CUSTOM_TRACK_LIBRARY.md) describes the library and

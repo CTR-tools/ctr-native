@@ -16,11 +16,18 @@ enum CustomTracksPage
 {
 	CUSTOM_TRACKS_CLOSED,
 	CUSTOM_TRACKS_ROOT,
+	CUSTOM_CONTENT_MANAGE,
 	CUSTOM_TRACKS_AVAILABLE,
 	CUSTOM_TRACKS_DETAIL,
 	CUSTOM_TRACKS_DELETE,
 	CUSTOM_TRACKS_IMPORT,
 	CUSTOM_TRACKS_REFRESH_RESULT,
+};
+
+enum CustomContentManageRow
+{
+	CUSTOM_CONTENT_MANAGE_TRACKS,
+	CUSTOM_CONTENT_MANAGE_CHARACTERS,
 };
 
 enum
@@ -80,7 +87,9 @@ static void CustomTracks_DrawMenuRow(const void *context, int row, int y, bool s
 {
 	const char *const *labels = context;
 	(void)selected;
-	const int color = s_customTracksPage == CUSTOM_TRACKS_ROOT && row != 0 && !s_customTracksImportEnabled ? GRAY : ORANGE;
+	const bool disabled = (s_customTracksPage == CUSTOM_TRACKS_ROOT && row != 0 && !s_customTracksImportEnabled) ||
+	                      (s_customTracksPage == CUSTOM_CONTENT_MANAGE && row == CUSTOM_CONTENT_MANAGE_CHARACTERS);
+	const int color = disabled ? GRAY : ORANGE;
 	DecalFont_DrawLineOT((char *)labels[row], FULLSCREEN_MENU_LABEL_X, y, FONT_SMALL, color, ot);
 }
 
@@ -500,7 +509,12 @@ b32 MM_CustomTracks_Update(struct RectMenu *menu)
 	}
 	if (FullScreenMenu_Back((u32)pad->buttonsTapped))
 	{
-		if (s_customTracksPage == CUSTOM_TRACKS_AVAILABLE || s_customTracksPage == CUSTOM_TRACKS_IMPORT)
+		if (s_customTracksPage == CUSTOM_TRACKS_AVAILABLE)
+		{
+			menu->rowSelected = 0;
+			s_customTracksPage = CUSTOM_CONTENT_MANAGE;
+		}
+		else if (s_customTracksPage == CUSTOM_CONTENT_MANAGE || s_customTracksPage == CUSTOM_TRACKS_IMPORT)
 		{
 			menu->rowSelected = s_customTracksPage == CUSTOM_TRACKS_IMPORT ? 1 : 0;
 			s_customTracksPage = CUSTOM_TRACKS_ROOT;
@@ -518,8 +532,25 @@ b32 MM_CustomTracks_Update(struct RectMenu *menu)
 		CustomTracks_DrawAvailable(menu, pad, gGT, ot);
 		return true;
 	}
-	const char *rootItems[] = {LANG_GetString(LNG_EXPANDED_TRACKS_AVAILABLE), LANG_GetString(LNG_EXPANDED_TRACKS_IMPORT), LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH)};
+	const char *rootItems[] = {LANG_GetString(LNG_EXPANDED_CONTENT_MANAGE), LANG_GetString(LNG_EXPANDED_TRACKS_IMPORT), LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH)};
+	const char *manageItems[] = {
+		[CUSTOM_CONTENT_MANAGE_TRACKS] = LANG_GetString(LNG_EXPANDED_CONTENT_TRACKS),
+		[CUSTOM_CONTENT_MANAGE_CHARACTERS] = LANG_GetString(LNG_EXPANDED_CONTENT_CHARACTERS),
+	};
 	const char *importItems[] = {LANG_GetString(LNG_EXPANDED_TRACKS_FOLDER), LANG_GetString(LNG_EXPANDED_TRACKS_XDELTA_PATCH)};
+	if (s_customTracksPage == CUSTOM_CONTENT_MANAGE)
+	{
+		FullScreenMenu_NavScroll(pad, &s_customTracksScroll, &menu->rowSelected, len(manageItems));
+		FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CONTENT_MANAGE), 0, &s_customTracksScroll, len(manageItems),
+		                          menu->rowSelected, CustomTracks_DrawMenuRow, manageItems, gGT, ot);
+		if (menu->rowSelected == CUSTOM_CONTENT_MANAGE_TRACKS && FullScreenMenu_Confirm((u32)pad->buttonsTapped))
+		{
+			s_customTracksPage = CUSTOM_TRACKS_AVAILABLE;
+			menu->rowSelected = 0;
+			s_customTracksScroll.offset = 0;
+		}
+		return true;
+	}
 	const bool choosingImport = s_customTracksPage == CUSTOM_TRACKS_IMPORT;
 	const char *const *items = choosingImport ? importItems : rootItems;
 	const int count = choosingImport ? (int)len(importItems) : (int)len(rootItems);
@@ -562,7 +593,7 @@ b32 MM_CustomTracks_Update(struct RectMenu *menu)
 		}
 		else
 		{
-			s_customTracksPage = menu->rowSelected == 1 ? CUSTOM_TRACKS_IMPORT : CUSTOM_TRACKS_AVAILABLE;
+			s_customTracksPage = menu->rowSelected == 1 ? CUSTOM_TRACKS_IMPORT : CUSTOM_CONTENT_MANAGE;
 			menu->rowSelected = 0;
 			s_customTracksScroll.offset = 0;
 		}

@@ -1,11 +1,14 @@
 # Custom Tracks
 
+Custom content is accessed from **Options > Custom Content**. Under **Manage**,
+**Tracks** opens track management; **Characters** is visible but currently disabled.
+
 Crash Team Racing Expanded can import custom tracks from a local folder or attempt
 to load one from an xdelta patch. Tracks and patches are not included with the game.
 
 ## Import a track
 
-From the **main menu**, open **Options > Custom Tracks > Import**. 
+From the **main menu**, open **Options > Custom Content > Import**.
 
 ### From a folder
 
@@ -63,7 +66,7 @@ to discard the review. At least one track must be selected to confirm.
 
 ## Manage and play tracks
 
-Open **Options > Custom Tracks > Available Tracks** and select a track to open
+Open **Options > Custom Content > Manage > Tracks** and select a track to open
 its details. There you can change **Active**, edit its name and author, choose
 between its custom music (if available) and retail music, edit relic times, preview the selection,
 or delete the track after confirmation. Disabling a track does not delete its
@@ -75,7 +78,7 @@ active status but cannot edit or delete it. Return to track selection to choose
 an enabled track. Importing, editing, deleting and refreshing are available from
 the main menu.
 
-Use **Options > Custom Tracks > Refresh** from the main menu after adding,
+Use **Options > Custom Content > Refresh** from the main menu after adding,
 removing or changing files directly in the library. Restarting the game also
 rescans the library.
 

@@ -110,6 +110,7 @@ const char *LANG_GetString(s32 index)
 	case LNG_CANCEL: return "Cancel";
 	case LNG_EXPANDED_TRACKS_REFRESH_SUMMARY: return "TRACKS: {tracks}  REJECTED: {rejected}";
 	case LNG_EXPANDED_TRACKS_IMPORT: return "Import";
+	case LNG_EXPANDED_CONTENT_CHARACTERS: return "Characters";
 	case LNG_EXPANDED_TRACKS_AUTHOR: return "Author";
 	case LNG_EXPANDED_TRACKS_MODES: return "Modes";
 	case LNG_EXPANDED_TRACKS_UNKNOWN: return "Unknown";
@@ -145,6 +146,7 @@ static int s_allModesY;
 static int s_unknownModesY;
 static int s_emptyTracksY;
 static int s_importRowColor;
+static int s_charactersRowColor;
 static struct RectMenu *s_chaosCaller;
 
 // Count menu persistence calls without touching any real configuration file.
@@ -345,6 +347,10 @@ void DecalFont_DrawLineOT(char *text, s16 x, s16 y, s16 font, s16 flags, u32 *ot
 	if (strcmp(text, "Import") == 0 && x == FULLSCREEN_MENU_LABEL_X)
 	{
 		s_importRowColor = flags;
+	}
+	if (strcmp(text, "Characters") == 0 && x == FULLSCREEN_MENU_LABEL_X)
+	{
+		s_charactersRowColor = flags;
 	}
 	if (strcmp(text, "Modes: Unknown") == 0 && x == FULLSCREEN_MENU_LABEL_X + 12)
 	{
@@ -670,18 +676,40 @@ static void TestTrackImportMenu(void)
 	MM_ConfigMenu_Open(&s_caller, CONFIG_MENU_MAIN);
 	sdata->ptrActiveMenu = sdata->ptrDesiredMenu;
 	int customTracksSection = NavigationRow(CONFIG_SECTION_CUSTOM_TRACKS);
-	CTR_TEST_CHECK(customTracksSection >= 0, "Custom Tracks is registered in the section table");
+	CTR_TEST_CHECK(customTracksSection >= 0, "Custom Content is registered in the section table");
 	sdata->ptrActiveMenu->rowSelected = (s16)customTracksSection;
 	s_trackImportOpened = 0;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_ROOT && s_trackImportOpened == 0 && s_currentSection == -1,
-	               "the Options entry opens the custom tracks manager");
+	               "the Options entry opens the custom content manager");
 	s_trackFixtureCount = 1;
 	s_lastMenuSound = -1;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_AVAILABLE, "Available Tracks opens the installed track list");
+	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_CONTENT_MANAGE && sdata->ptrActiveMenu->rowSelected == 0,
+	               "Manage opens the content type submenu with Tracks selected");
+	sdata->ptrActiveMenu->rowSelected = 1;
+	s_lastMenuSound = -1;
+	SetInput(BTN_CROSS, 0);
+	UpdateMenu();
+	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_CONTENT_MANAGE && s_charactersRowColor == GRAY && s_lastMenuSound == -1,
+	               "Characters is visible but disabled without opening a placeholder screen or playing confirmation");
+	SetInput(BTN_CIRCLE, 0);
+	UpdateMenu();
+	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_CONTENT_MANAGE && s_lastMenuSound == -1,
+	               "the alternate confirm button also leaves Characters disabled");
+	SetInput(BTN_TRIANGLE, 0);
+	UpdateMenu();
+	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_ROOT && sdata->ptrActiveMenu->rowSelected == 0,
+	               "back from Manage restores the root Manage row");
+	SetInput(BTN_CROSS, 0);
+	UpdateMenu();
+	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_CONTENT_MANAGE && sdata->ptrActiveMenu->rowSelected == 0,
+	               "reopening Manage selects Tracks rather than retaining the disabled Characters row");
+	SetInput(BTN_CROSS, 0);
+	UpdateMenu();
+	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_AVAILABLE, "Tracks opens the installed track list");
 	CTR_TEST_CHECK(s_lastMenuSound == 1, "opening the list plays the confirm sound");
 	memset(s_trackDetailRows, 0, sizeof(s_trackDetailRows));
 	SetInput(0, 0);
@@ -774,8 +802,11 @@ static void TestTrackImportMenu(void)
 	s_lastMenuSound = -1;
 	SetInput(BTN_TRIANGLE, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_ROOT, "back returns from the track list to the manager");
+	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_CONTENT_MANAGE && sdata->ptrActiveMenu->rowSelected == 0,
+	               "back returns from the track list to the Tracks row in Manage");
 	CTR_TEST_CHECK(s_lastMenuSound == 2, "leaving the list plays the back sound");
+	SetInput(BTN_TRIANGLE, 0);
+	UpdateMenu();
 	sdata->ptrActiveMenu->rowSelected = 2;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
@@ -804,9 +835,13 @@ static void TestTrackImportMenu(void)
 	s_trackFixtureCount = 0;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
+	SetInput(BTN_CROSS, 0);
+	UpdateMenu();
 	SetInput(0, 0);
 	UpdateMenu();
 	CTR_TEST_CHECK(s_emptyTracksY == FullScreenMenu_RowY(0, 1), "an empty library uses a normal content row");
+	SetInput(BTN_TRIANGLE, 0);
+	UpdateMenu();
 	SetInput(BTN_TRIANGLE, 0);
 	UpdateMenu();
 	sdata->ptrActiveMenu->rowSelected = 1;
@@ -857,6 +892,9 @@ static void TestTrackImportMenu(void)
 	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_ROOT && s_trackImportOpened == 11 && s_lastMenuSound == -1,
 	               "neither confirm button opens import or plays a confirmation sound during a race");
 	sdata->ptrActiveMenu->rowSelected = 0;
+	SetInput(BTN_CROSS, 0);
+	UpdateMenu();
+	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_CONTENT_MANAGE, "Manage remains accessible from pause options");
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_AVAILABLE, "installed tracks remain accessible from pause options");
