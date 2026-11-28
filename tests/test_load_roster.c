@@ -14,10 +14,28 @@ const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index)
 	return index < s_characterCount ? &s_characters[index] : NULL;
 }
 
+const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
+{
+	return entry != NULL && detail == NATIVE_CHARACTER_MODEL_HI && entry->modelHi[0] != '\0' ? entry->modelHi : NULL;
+}
+
 static b32 IsUnlocked(s16 characterID)
 {
 	return characterID < 8;
 }
+
+static const struct NativeCharacterMetadata *s_active[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
+static size_t s_activeCount;
+void NativeCharacterLibrary_PrepareActive(size_t capacity, int (*resolveBase)(const char *))
+{
+	s_activeCount = 0;
+	for (size_t i = 0; i < s_characterCount && s_activeCount < capacity; i++)
+	{
+		if (s_characters[i].active && resolveBase(s_characters[i].base) >= 0) { s_active[s_activeCount++] = &s_characters[i]; }
+	}
+}
+size_t NativeCharacterLibrary_ActiveCount(void) { return s_activeCount; }
+const struct NativeCharacterMetadata *NativeCharacterLibrary_GetActive(size_t index) { return s_active[index]; }
 
 static int FindEntry(const struct LOAD_Roster *roster, int baseID, const char *identity)
 {
@@ -77,6 +95,7 @@ static void TestCustomRoster(void)
 		strcpy(s_characters[i].base, "papu");
 		strcpy(s_characters[i].modelHi, "model.ctr");
 		strcpy(s_characters[i].directory, "voices");
+		s_characters[i].active = true;
 	}
 	strcpy(s_characters[0].base, "invalid");
 	const struct NativeCharacterMetadata *active[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
@@ -110,7 +129,7 @@ static void TestCustomRoster(void)
 	int index = FindEntry(&roster, PAPU_PAPU, active[1]->identity);
 	LOAD_RosterSelectDriver(&roster.entries[index], 3);
 	CTR_TEST_CHECK(CustomCharacter_IsSelected(3) &&
-	               strcmp(sdata->customCharacters[3].modelPath, "model.ctr") == 0,
+	               strcmp(sdata->customCharacters[3].modelPaths[NATIVE_CHARACTER_MODEL_HI], "model.ctr") == 0,
 	               "assigning an AI prepares its identity and complete resource snapshot");
 	int before = roster.count;
 	CTR_TEST_CHECK(LOAD_RosterRetainDriver(&roster, 3) && roster.count == before - 1,

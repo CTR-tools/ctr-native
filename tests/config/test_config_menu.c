@@ -152,7 +152,8 @@ static struct RectMenu *s_chaosCaller;
 // Count menu persistence calls without touching any real configuration file.
 static void ConfigMenuTest_Save(void);
 #define NativeConfig_Save ConfigMenuTest_Save
-#include <game/230/custom-tracks/MM_CustomTracks.c>
+#include <game/230/custom-content/MM_CustomContent.c>
+#include <game/230/custom-characters/MM_CustomCharacters.c>
 #include <game/230/config/MM_ProfileMenu.c>
 #include <game/230/config/MM_ConfigMenu.c>
 #undef NativeConfig_Save
@@ -297,6 +298,43 @@ void MM_MenuProc_Controls(struct RectMenu *menu) { (void)menu; }
 void MM_TrackImport_Open(void) { s_trackImportOpened++; }
 void MM_TrackImport_OpenPatch(void) { s_trackImportOpened += 10; }
 void MM_TrackImport_Reset(void) {}
+static struct NativeCharacterMetadata s_characterFixture;
+static bool s_characterInstalled;
+static int s_characterIconDraws;
+static u32 *s_characterIconOT;
+static int s_characterFrameDraws;
+size_t NativeCharacterLibrary_Count(void) { return s_characterInstalled ? 1 : 0; }
+const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index) { return s_characterInstalled && index == 0 ? &s_characterFixture : NULL; }
+const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity)
+{
+	return s_characterInstalled && identity != NULL && strcmp(identity, s_characterFixture.identity) == 0 ? &s_characterFixture : NULL;
+}
+size_t NativeCharacterLibrary_IndexOf(const struct NativeCharacterMetadata *entry) { (void)entry; return 0; }
+void NativeCharacterLibrary_PrepareActive(size_t capacity, int (*resolveBase)(const char *)) { (void)capacity; (void)resolveBase; }
+size_t NativeCharacterLibrary_ActiveCount(void) { return s_characterInstalled && s_characterFixture.active ? 1 : 0; }
+const struct NativeCharacterMetadata *NativeCharacterLibrary_GetActive(size_t index) { return NativeCharacterLibrary_Get(index); }
+int NativeCharacterLibrary_SetActive(const struct NativeCharacterMetadata *entry, bool active) { (void)entry; s_characterFixture.active = active; return 1; }
+int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *entry) { s_characterFixture = *entry; return 1; }
+int NativeCharacterLibrary_SetModel(const struct NativeCharacterMetadata *entry, int detail, const char *relative) { (void)entry; (void)detail; (void)relative; return 1; }
+const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail) { (void)entry; (void)detail; return NULL; }
+struct NativeCharacterModels *NativeCharacterLibrary_ScanModels(const struct NativeCharacterMetadata *entry) { return (struct NativeCharacterModels *)entry; }
+size_t NativeCharacterModels_Count(const struct NativeCharacterModels *models) { (void)models; return 0; }
+const char *NativeCharacterModels_Get(const struct NativeCharacterModels *models, size_t index) { (void)models; (void)index; return NULL; }
+void NativeCharacterModels_Free(struct NativeCharacterModels *models) { (void)models; }
+int NativeCharacterLibrary_Delete(const struct NativeCharacterMetadata *entry) { (void)entry; s_characterInstalled = false; return 1; }
+void LOAD_PrepareCharacterIcons(void) {}
+struct Icon *LOAD_GetCharacterIcon(struct CharacterReference reference) { (void)reference; static struct Icon icon; return &icon; }
+struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *path) { (void)baseID; (void)path; return NULL; }
+void LOAD_ReleaseCharacterModelCandidate(void) {}
+void MM_Characters_ClosePreview(void) {}
+void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID) { (void)window; (void)model; (void)baseID; }
+void RECTMENU_DrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *prims, u32 *ot,
+                         Color a, Color b, Color c, Color d, s32 blend, s32 scale)
+{
+	(void)icon; (void)x; (void)y; (void)prims; (void)ot; (void)a; (void)b; (void)c; (void)d; (void)blend; (void)scale;
+	s_characterIconDraws++;
+	s_characterIconOT = ot;
+}
 int MM_TrackImport_GetReview(struct TrackImportReviewView *view) { (void)view; return 0; }
 int MM_TrackImport_Update(u32 buttons) { (void)buttons; return 0; }
 const char *MM_TrackImport_Message(void) { return ""; }
@@ -404,6 +442,7 @@ void CTR_Box_DrawClearBox(const RECT *rect, const Color *color, s32 transparency
 }
 void RECTMENU_DrawFullRect(struct RectMenu *menu, RECT *rect)
 {
+	s_characterFrameDraws++;
 	s_frameOrder = ++s_drawOrder;
 	s_frameDrawStyle = menu->drawStyle;
 	(void)rect;
@@ -681,35 +720,40 @@ static void TestTrackImportMenu(void)
 	s_trackImportOpened = 0;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_ROOT && s_trackImportOpened == 0 && s_currentSection == -1,
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && s_trackImportOpened == 0 && s_currentSection == -1,
 	               "the Options entry opens the custom content manager");
 	s_trackFixtureCount = 1;
 	s_lastMenuSound = -1;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_CONTENT_MANAGE && sdata->ptrActiveMenu->rowSelected == 0,
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_MANAGE && sdata->ptrActiveMenu->rowSelected == 0,
 	               "Manage opens the content type submenu with Tracks selected");
 	sdata->ptrActiveMenu->rowSelected = 1;
 	s_lastMenuSound = -1;
+	SetInput(0, 0);
+	UpdateMenu();
+	CTR_TEST_CHECK(s_charactersRowColor == ORANGE, "Characters is an enabled Manage row");
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_CONTENT_MANAGE && s_charactersRowColor == GRAY && s_lastMenuSound == -1,
-	               "Characters is visible but disabled without opening a placeholder screen or playing confirmation");
-	SetInput(BTN_CIRCLE, 0);
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_CHARACTERS && s_customCharactersPage == CUSTOM_CHARACTERS_LIST && s_customCharactersEditable &&
+	               s_lastMenuSound == 1,
+	               "Characters opens character management with editing allowed from the main menu");
+	MM_CustomCharacters_ResetNavigation();
+	SetInput(0, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_CONTENT_MANAGE && s_lastMenuSound == -1,
-	               "the alternate confirm button also leaves Characters disabled");
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_MANAGE && sdata->ptrActiveMenu->rowSelected == 1,
+	               "closing character management returns to its Manage row");
 	SetInput(BTN_TRIANGLE, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_ROOT && sdata->ptrActiveMenu->rowSelected == 0,
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && sdata->ptrActiveMenu->rowSelected == 0,
 	               "back from Manage restores the root Manage row");
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_CONTENT_MANAGE && sdata->ptrActiveMenu->rowSelected == 0,
-	               "reopening Manage selects Tracks rather than retaining the disabled Characters row");
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_MANAGE && sdata->ptrActiveMenu->rowSelected == 0,
+	               "reopening Manage selects Tracks first");
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_AVAILABLE, "Tracks opens the installed track list");
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_TRACKS_AVAILABLE, "Tracks opens the installed track list");
 	CTR_TEST_CHECK(s_lastMenuSound == 1, "opening the list plays the confirm sound");
 	memset(s_trackDetailRows, 0, sizeof(s_trackDetailRows));
 	SetInput(0, 0);
@@ -730,7 +774,7 @@ static void TestTrackImportMenu(void)
 	s_lastMenuSound = -1;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_DETAIL && s_trackFixtureEnabled, "confirm opens details without changing the track");
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_TRACKS_DETAIL && s_trackFixtureEnabled, "confirm opens details without changing the track");
 	CTR_TEST_CHECK(s_lastMenuSound == 1, "opening track details uses the shared confirmation sound");
 	CTR_TEST_CHECK(s_musicPreviewRequests == 1 && s_previewRetail == -1 && s_previewTrack == &s_trackFixture,
 	               "opening track details previews the selected custom music");
@@ -747,7 +791,7 @@ static void TestTrackImportMenu(void)
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customTracksEditing, "confirm opens the track name editor");
-	CTR_TEST_CHECK(s_editCharacterLimit == TRACK_REVIEW_TEXT_CHARACTERS, "installed track names are limited to 30 characters");
+	CTR_TEST_CHECK(s_editCharacterLimit == CONTENT_METADATA_TEXT_CHARACTERS, "installed track names are limited to 30 characters");
 	s_editValue = "Renamed";
 	s_editResult = NATIVE_TEXT_EDIT_ACCEPTED;
 	SetInput(0, 0);
@@ -775,16 +819,16 @@ static void TestTrackImportMenu(void)
 	sdata->ptrActiveMenu->rowSelected = TRACK_REVIEW_CONFIRM;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_DELETE && s_musicPreviewRestores == 0,
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_TRACKS_DELETE && s_musicPreviewRestores == 0,
 	               "opening delete confirmation keeps the music preview playing");
 	SetInput(BTN_TRIANGLE, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_DETAIL && s_musicPreviewRestores == 0,
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_TRACKS_DETAIL && s_musicPreviewRestores == 0,
 	               "cancelling deletion leaves the preview playing");
 	s_trackRefreshCalls = 0;
 	SetInput(BTN_TRIANGLE, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_AVAILABLE, "back returns to the track list");
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_TRACKS_AVAILABLE, "back returns to the track list");
 	CTR_TEST_CHECK(s_musicPreviewRestores == 1, "leaving track details restores menu music");
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
@@ -796,13 +840,13 @@ static void TestTrackImportMenu(void)
 	s_trackDeleteSuccess = 1;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_AVAILABLE && s_musicPreviewRestores == 2,
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_TRACKS_AVAILABLE && s_musicPreviewRestores == 2,
 	               "confirming deletion restores menu music");
 	s_trackDeleteSuccess = 0;
 	s_lastMenuSound = -1;
 	SetInput(BTN_TRIANGLE, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_CONTENT_MANAGE && sdata->ptrActiveMenu->rowSelected == 0,
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_MANAGE && sdata->ptrActiveMenu->rowSelected == 0,
 	               "back returns from the track list to the Tracks row in Manage");
 	CTR_TEST_CHECK(s_lastMenuSound == 2, "leaving the list plays the back sound");
 	SetInput(BTN_TRIANGLE, 0);
@@ -810,27 +854,27 @@ static void TestTrackImportMenu(void)
 	sdata->ptrActiveMenu->rowSelected = 2;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_trackRefreshCalls == 1 && s_customTracksPage == CUSTOM_TRACKS_REFRESH_RESULT && s_trackFixtureCount == 2 &&
-	               strcmp(s_customTracksRefreshMessage, "TRACKS: 2  REJECTED: 1") == 0,
+	CTR_TEST_CHECK(s_trackRefreshCalls == 1 && s_customContentPage == CUSTOM_CONTENT_REFRESH_RESULT && s_trackFixtureCount == 2 &&
+	               strcmp(s_customContentRefreshMessage, "TRACKS: 2  REJECTED: 1") == 0,
 	               "refresh scans the track directory and displays its result");
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_ROOT && sdata->ptrActiveMenu->rowSelected == 2,
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && sdata->ptrActiveMenu->rowSelected == 2,
 	               "closing the refresh result returns to the refresh row");
 	s_trackRefreshSuccess = 0;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_trackRefreshCalls == 2 && strcmp(s_customTracksRefreshMessage, "Refresh failed") == 0,
+	CTR_TEST_CHECK(s_trackRefreshCalls == 2 && strcmp(s_customContentRefreshMessage, "Refresh failed") == 0,
 	               "a failed refresh reports the failure");
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
 	s_trackRefreshSuccess = 1;
-	s_customTracksImportEnabled = false;
+	s_customContentEditingEnabled = false;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_trackRefreshCalls == 2 && s_customTracksPage == CUSTOM_TRACKS_ROOT,
+	CTR_TEST_CHECK(s_trackRefreshCalls == 2 && s_customContentPage == CUSTOM_CONTENT_ROOT,
 	               "refresh is unavailable during a paused game");
-	s_customTracksImportEnabled = true;
+	s_customContentEditingEnabled = true;
 	sdata->ptrActiveMenu->rowSelected = 0;
 	s_trackFixtureCount = 0;
 	SetInput(BTN_CROSS, 0);
@@ -849,7 +893,7 @@ static void TestTrackImportMenu(void)
 	SetInput(BTN_CROSS, 0);
 	previousFrame = s_frameOrder;
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_IMPORT && s_trackImportOpened == 0,
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_IMPORT && s_trackImportOpened == 0,
 	               "Import opens the local source selection");
 	CTR_TEST_CHECK(s_frameOrder > previousFrame, "opening import keeps a menu frame visible");
 	CTR_TEST_CHECK(s_lastMenuSound == 1, "opening import plays the confirm sound");
@@ -866,20 +910,20 @@ static void TestTrackImportMenu(void)
 	CTR_TEST_CHECK(s_frameOrder > previousFrame, "opening the patch dialog keeps a menu frame visible");
 	SetInput(BTN_TRIANGLE, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_ROOT && sdata->ptrActiveMenu->rowSelected == 1,
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && sdata->ptrActiveMenu->rowSelected == 1,
 	               "back restores the manager's Import row");
 	s_lastMenuSound = -1;
 	SetInput(BTN_TRIANGLE, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_CLOSED && s_lastMenuSound == 2, "leaving the manager plays the back sound");
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_CLOSED && s_lastMenuSound == 2, "leaving the manager plays the back sound");
 	CTR_TEST_CHECK(sdata->ptrActiveMenu->rowSelected == customTracksSection, "leaving the manager restores the Options entry");
 	MM_ConfigMenu_Open(&s_caller, CONFIG_MENU_PAUSE);
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_CLOSED, "opening Options resets custom track navigation");
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_CLOSED, "opening Options resets custom track navigation");
 	sdata->ptrActiveMenu = sdata->ptrDesiredMenu;
 	sdata->ptrActiveMenu->rowSelected = (s16)customTracksSection;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_ROOT, "custom tracks can be opened from pause options");
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT, "custom tracks can be opened from pause options");
 	sdata->ptrActiveMenu->rowSelected = 1;
 	SetInput(0, 0);
 	UpdateMenu();
@@ -889,15 +933,15 @@ static void TestTrackImportMenu(void)
 	UpdateMenu();
 	SetInput(BTN_CIRCLE, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_ROOT && s_trackImportOpened == 11 && s_lastMenuSound == -1,
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && s_trackImportOpened == 11 && s_lastMenuSound == -1,
 	               "neither confirm button opens import or plays a confirmation sound during a race");
 	sdata->ptrActiveMenu->rowSelected = 0;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_CONTENT_MANAGE, "Manage remains accessible from pause options");
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_MANAGE, "Manage remains accessible from pause options");
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customTracksPage == CUSTOM_TRACKS_AVAILABLE, "installed tracks remain accessible from pause options");
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_TRACKS_AVAILABLE, "installed tracks remain accessible from pause options");
 }
 
 static void TestSession(enum ConfigMenuContext context, int mode)
@@ -1457,6 +1501,69 @@ static void TestPauseEntryPoints(void)
 	CTR_TEST_CHECK(s_chaosCaller == caller, "Chaos Rules keeps its independent pause-menu entry point");
 }
 
+static void UpdateCharacterMenu(struct RectMenu *menu, u32 buttons)
+{
+	SetInput(buttons, 0);
+	MM_CustomCharacters_Update(menu, &sdata->gGamepads->gamepad[0], &s_tracker, s_buffer.otMem.uiOT);
+}
+
+void RECTMENU_DrawOuterRect_HighLevel(RECT *rect, const Color *color, s16 flags, u32 *ot)
+{
+	(void)rect; (void)color; (void)flags; (void)ot;
+}
+
+static void TestCharacterManagementMenu(void)
+{
+	CTR_TEST_SECTION("character management navigation and portraits");
+	struct RectMenu menu = {0};
+	memset(&s_characterFixture, 0, sizeof(s_characterFixture));
+	strcpy(s_characterFixture.identity, "fixture.character");
+	strcpy(s_characterFixture.name, "Character");
+	strcpy(s_characterFixture.author, "Author");
+	strcpy(s_characterFixture.base, "polar");
+	data.MetaDataCharacters[POLAR].name_Debug = "polar";
+	s_characterFixture.active = true;
+	s_characterInstalled = true;
+	s_characterIconDraws = 0;
+	MM_CustomCharacters_Open(&menu, true);
+	UpdateCharacterMenu(&menu, 0);
+	CTR_TEST_CHECK(s_characterIconDraws == 1 && CUSTOM_CHARACTERS_LIST_ITEM_HEIGHT == NATIVE_CHARACTER_ICON_HEIGHT + 5,
+	               "each installed character has a full-sized portrait in a taller list item");
+	UpdateCharacterMenu(&menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && menu.rowSelected == CUSTOM_CHARACTERS_ROW_ACTIVE,
+	               "details open with Active selected after removing the ID row");
+	CTR_TEST_CHECK(s_characterIconOT == &s_buffer.otMem.uiOT[0], "detail portrait is above the frame fill");
+	int frames = s_characterFrameDraws;
+	UpdateCharacterMenu(&menu, BTN_TRIANGLE);
+	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_LIST && s_characterFrameDraws > frames,
+	               "returning to the list draws the destination in the transition frame");
+	frames = s_characterFrameDraws;
+	UpdateCharacterMenu(&menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && s_characterFrameDraws > frames,
+	               "opening details draws the destination in the transition frame");
+	UpdateCharacterMenu(&menu, BTN_RIGHT);
+	CTR_TEST_CHECK(!s_characterFixture.active && menu.rowSelected == CUSTOM_CHARACTERS_ROW_ACTIVE,
+	               "Active is navigable and toggles directly instead of being skipped");
+	UpdateCharacterMenu(&menu, BTN_UP);
+	CTR_TEST_CHECK(menu.rowSelected == CUSTOM_CHARACTERS_ROW_BACK, "up from the first row wraps to Back");
+	UpdateCharacterMenu(&menu, BTN_DOWN);
+	CTR_TEST_CHECK(menu.rowSelected == CUSTOM_CHARACTERS_ROW_ACTIVE, "down from Back returns to Active");
+	menu.rowSelected = CUSTOM_CHARACTERS_ROW_MODELS;
+	UpdateCharacterMenu(&menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_MODELS, "the model rows are available from the main menu");
+	UpdateCharacterMenu(&menu, BTN_TRIANGLE);
+	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && menu.rowSelected == CUSTOM_CHARACTERS_ROW_MODELS,
+	               "closing the preview restores the Models row");
+	MM_CustomCharacters_Open(&menu, false);
+	UpdateCharacterMenu(&menu, BTN_CROSS);
+	menu.rowSelected = CUSTOM_CHARACTERS_ROW_MODELS;
+	UpdateCharacterMenu(&menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && !CustomCharacters_RowEnabled(CUSTOM_CHARACTERS_ROW_MODELS) &&
+	               CustomCharacters_RowEnabled(CUSTOM_CHARACTERS_ROW_ACTIVE), "pause permits activation but never opens the model preview");
+	MM_CustomCharacters_ResetNavigation();
+	s_characterInstalled = false;
+}
+
 int main(void)
 {
 	// Other unity-build menus use these shared helpers; this suite tests Config only.
@@ -1499,6 +1606,7 @@ int main(void)
 	TestProfileMenu();
 	TestNavigation();
 	TestTrackImportMenu();
+	TestCharacterManagementMenu();
 	CTR_TEST_SECTION("Main-menu session");
 	TestSession(CONFIG_MENU_MAIN, MAIN_MENU);
 	CTR_TEST_SECTION("Paused race session");

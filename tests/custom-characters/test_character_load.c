@@ -5,6 +5,7 @@
 
 struct sData sdata_static;
 struct Data data;
+NativeConfig g_config;
 static u32 s_buffer[1024];
 static int s_freeBytes;
 static int s_allocations;
@@ -26,6 +27,30 @@ size_t NativeCharacterLibrary_Count(void) { return s_characterCount; }
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index)
 {
 	return index >= s_characterCount ? NULL : index == 0 ? &s_character : &s_otherCharacters[index - 1];
+}
+
+const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity)
+{
+	for (size_t index = 0; identity != NULL && index < s_characterCount; index++)
+	{
+		if (strcmp(NativeCharacterLibrary_Get(index)->identity, identity) == 0) { return NativeCharacterLibrary_Get(index); }
+	}
+	return NULL;
+}
+
+const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
+{
+	if (entry == NULL || detail < 0 || detail >= NATIVE_CHARACTER_MODEL_DETAILS) { return NULL; }
+	const char *paths[NATIVE_CHARACTER_MODEL_DETAILS] = {entry->modelHi, entry->modelMed, entry->modelLow};
+	return paths[detail][0] != '\0' ? paths[detail] : NULL;
+}
+
+static void SetModelPaths(struct CustomCharacterSelection *selection, const char *path)
+{
+	for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
+	{
+		snprintf(selection->modelPaths[detail], sizeof(selection->modelPaths[detail]), "%s", path);
+	}
 }
 
 struct Model *LOAD_GetExtraCharacterModelByName(char *name)
@@ -106,6 +131,83 @@ static void WriteModel(const char *path, bool valid)
 	}
 }
 
+static void TestModelDetails(const char *path)
+{
+	CTR_TEST_SECTION("each driver loads the detail its level would use");
+	sdata->gGT->numPlyrCurrGame = 4;
+	struct CustomCharacterSelection *selection = &sdata->customCharacters[0];
+	SetModelPaths(selection, "");
+	snprintf(selection->modelPaths[NATIVE_CHARACTER_MODEL_LOW], sizeof(selection->modelPaths[0]), "%s", path);
+	sdata->levelLOD = LOAD_LEVEL_LOD_4P;
+	LOAD_ResetCharacterModelCache();
+	s_freeBytes = s_reserve + 104;
+	LOAD_FinalizeCharacterModels(NULL);
+	CTR_TEST_CHECK(LOAD_GetDriverModel(0, PAPU_PAPU) != &s_retailModel && LOAD_GetDriverModel(0, PAPU_PAPU) != NULL,
+	               "a four-player level loads the low-detail choice");
+	sdata->levelLOD = LOAD_LEVEL_LOD_1P;
+	sdata->gGT->numPlyrCurrGame = 1;
+	LOAD_ResetCharacterModelCache();
+	s_freeBytes = s_reserve + 104;
+	LOAD_FinalizeCharacterModels(NULL);
+	CTR_TEST_CHECK(LOAD_GetDriverModel(0, PAPU_PAPU) == &s_retailModel && s_freeBytes == s_reserve + 104,
+	               "a solo human whose high-detail choice is the fallback keeps the retail model");
+	sdata->levelLOD = 0;
+	SetModelPaths(selection, path);
+	LOAD_ResetCharacterModelCache();
+}
+
+static void TestSharedModelDetail(const char *path)
+{
+	CTR_TEST_SECTION("retail and custom models share configured detail and cache identity");
+	struct GameTracker *gGT = sdata->gGT;
+	gGT->gameMode1 = ARCADE_MODE;
+	gGT->numPlyrCurrGame = 2;
+	sdata->levelLOD = LOAD_LEVEL_LOD_2P;
+	g_config.extendedMultiplayer = false;
+	CTR_TEST_CHECK(LOAD_CharacterModelFile(0, sdata->levelLOD) == BI_RACERMODELMED &&
+	               LOAD_CharacterModelDetail(1, sdata->levelLOD) == NATIVE_CHARACTER_MODEL_MED,
+	               "ordinary two-player racers use the same MED request for both resource types");
+	sdata->highDetailSplitScreenLevel = true;
+	CTR_TEST_CHECK(LOAD_CharacterModelFile(1, sdata->levelLOD) == BI_RACERMODELHI &&
+	               LOAD_CharacterModelDetail(0, sdata->levelLOD) == NATIVE_CHARACTER_MODEL_HI,
+	               "High Detail Split Screen upgrades both custom humans as well as retail requests");
+	sdata->highDetailSplitScreenLevel = false;
+	g_config.extendedMultiplayer = true;
+	CTR_TEST_CHECK(LOAD_CharacterModelDetail(0, sdata->levelLOD) == NATIVE_CHARACTER_MODEL_HI &&
+	               LOAD_CharacterModelFile(1, sdata->levelLOD) == BI_RACERMODELMED,
+	               "an extended grid keeps the solo pack's HI first player and MED partner");
+	data.characterIDs[0] = data.characterIDs[1] = PAPU_PAPU;
+	sdata->customCharacters[1] = sdata->customCharacters[0];
+	SetModelPaths(&sdata->customCharacters[0], path);
+	SetModelPaths(&sdata->customCharacters[1], path);
+	LOAD_ResetCharacterModelCache();
+	s_freeBytes = s_reserve + 2 * 104;
+	int allocations = s_allocations;
+	LOAD_FinalizeCharacterModels(NULL);
+	CTR_TEST_CHECK(s_allocations == allocations + 2 && LOAD_GetDriverModel(0, PAPU_PAPU) != LOAD_GetDriverModel(1, PAPU_PAPU),
+	               "the same identity at HI and MED gets distinct prepared models rather than sharing the first detail");
+	CustomCharacter_Select(1, NULL);
+	g_config.extendedMultiplayer = false;
+	gGT->numPlyrCurrGame = 1;
+	sdata->levelLOD = 0;
+	LOAD_ResetCharacterModelCache();
+}
+
+static void TestModelCandidates(const char *path)
+{
+	CTR_TEST_SECTION("content management previews one candidate outside the menu arena");
+	int allocations = s_allocations;
+	struct Model *candidate = LOAD_GetCharacterModelCandidate(PAPU_PAPU, path);
+	CTR_TEST_CHECK(candidate != NULL && candidate != &s_retailModel && s_allocations == allocations,
+	               "a candidate model is loaded without spending MEMPACK");
+	CTR_TEST_CHECK(LOAD_GetCharacterModelCandidate(PAPU_PAPU, path) == candidate,
+	               "redrawing the same candidate reuses the loaded model");
+	CTR_TEST_CHECK(LOAD_GetCharacterModelCandidate(PAPU_PAPU, NULL) == &s_retailModel,
+	               "the fallback choice previews the retail base");
+	LOAD_ReleaseCharacterModelCandidate();
+	CTR_TEST_CHECK(LOAD_GetCharacterModelCandidate(-1, path) == NULL, "an invalid base has nothing to preview");
+}
+
 static void TestMultiplayerModels(const char *path, struct GameTracker *tracker)
 {
 	CTR_TEST_SECTION("independent multiplayer models and shared identity caches");
@@ -117,7 +219,7 @@ static void TestMultiplayerModels(const char *path, struct GameTracker *tracker)
 	{
 		struct CustomCharacterSelection *selection = &sdata->customCharacters[player];
 		snprintf(selection->identity, sizeof(selection->identity), "player-%d", player);
-		memcpy(selection->modelPath, path, strlen(path) + 1);
+		SetModelPaths(selection, path);
 		selection->baseID = data.characterIDs[player] = PAPU_PAPU;
 	}
 	LOAD_FinalizeCharacterModels(NULL);
@@ -196,11 +298,11 @@ int main(void)
 	sdata->customCharacters[0].baseID = PAPU_PAPU;
 	data.MetaDataCharacters[PAPU_PAPU].name_Debug = "papu";
 	strcpy(sdata->customCharacters[0].identity, "fixture");
-	if (strlen(path) >= sizeof(sdata->customCharacters[0].modelPath))
+	if (strlen(path) >= sizeof(sdata->customCharacters[0].modelPaths[0]))
 	{
 		CtrTest_Bail("scratch path does not fit in the model path field");
 	}
-	memcpy(sdata->customCharacters[0].modelPath, path, strlen(path) + 1);
+	SetModelPaths(&sdata->customCharacters[0], path);
 	s_reserve = 1024;
 	s_freeBytes = s_reserve + 104;
 	LOAD_FinalizeCharacterModels(NULL);
@@ -271,8 +373,11 @@ int main(void)
 	               sdata->customPreviewModels[0].identity[0] == '\0',
 	               "the model owner resets both cache contexts and their identities");
 	CTR_TEST_CHECK(strcmp(sdata->customCharacters[0].identity, "fixture") == 0 && sdata->customCharacters[0].baseID == PAPU_PAPU &&
-	               strcmp(sdata->customCharacters[0].modelPath, path) == 0,
+	               strcmp(sdata->customCharacters[0].modelPaths[NATIVE_CHARACTER_MODEL_HI], path) == 0,
 	               "level cache teardown preserves the selected character snapshot");
+	TestModelDetails(path);
+	TestSharedModelDetail(path);
+	TestModelCandidates(path);
 	TestMultiplayerModels(path, &tracker);
 
 	WriteModel(path, false);

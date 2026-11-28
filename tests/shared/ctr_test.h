@@ -10,7 +10,7 @@
 static int ctrTestChecks;
 static int ctrTestFailures;
 
-static void CtrTest_Fail(const char *what)
+static inline void CtrTest_Fail(const char *what)
 {
 	ctrTestFailures++;
 	printf("  FAIL: %s\n", what);

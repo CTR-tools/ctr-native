@@ -37,15 +37,8 @@ static inline void CustomCharacter_ApplyAdventure(void)
 		const struct NativeCharacterMetadata *entry = NULL;
 		if (player < sdata->advMultiplayer.numPlayers && identity[0] != '\0')
 		{
-			for (size_t index = 0; index < NativeCharacterLibrary_Count(); index++)
-			{
-				const struct NativeCharacterMetadata *candidate = CustomCharacter_GetMenuEntry(index);
-				if (candidate != NULL && strcmp(candidate->identity, identity) == 0)
-				{
-					entry = candidate;
-					break;
-				}
-			}
+			entry = NativeCharacterLibrary_Find(identity);
+			if (entry != NULL && CustomCharacter_GetBaseID(entry->base) < 0) { entry = NULL; }
 		}
 		CustomCharacter_Select(player, entry);
 		if (entry != NULL) { data.characterIDs[player] = CustomCharacter_GetBaseID(entry->base); }
@@ -88,20 +81,6 @@ static inline int CustomCharacter_GetAdventureCharacterID(const struct AdvProgre
 		settings = &((const struct MemcardData *)sdata->ptrToMemcardBuffer2)->extension.adventure[slot];
 	}
 	return SelectProfile_AdvMultiplayerPartner(settings);
-}
-
-static inline bool CustomCharacter_AdventureUsesIdentity(const char *identity)
-{
-	if (identity == NULL || identity[0] == '\0') { return false; }
-	for (size_t player = 0; player < len(sdata->customCharacterAdventure.identity); player++)
-	{
-		if (strcmp(identity, sdata->customCharacterAdventure.identity[player]) == 0) { return true; }
-		for (size_t slot = 0; slot < len(sdata->customCharacterAdventureSaved); slot++)
-		{
-			if (strcmp(identity, sdata->customCharacterAdventureSaved[slot].identity[player]) == 0) { return true; }
-		}
-	}
-	return false;
 }
 
 #endif

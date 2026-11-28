@@ -14,4 +14,9 @@ void NativeExternalFile_Close(struct NativeExternalFile *file);
 // Creates a binary stream only if the path is absent; the caller closes it.
 FILE *NativeExternalFile_CreateExclusive(const char *path);
 
+// Normalizes separators and trailing slashes before comparing; rejects "." and "..".
+int NativeExternalFile_IsImmediateChild(const char *root, const char *path);
+// Removes a file or a directory and its contents. A missing path succeeds.
+int NativeExternalFile_RemoveTree(const char *path);
+
 #endif

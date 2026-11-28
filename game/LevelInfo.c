@@ -1,6 +1,6 @@
 #include <common.h>
 #include <level_info.h>
-#include <track_text.h>
+#include <text/content_text.h>
 #include <platform/custom-tracks/native_track_library.h>
 
 struct LevelInfo LevelInfo_Lookup(int levelID)
@@ -43,6 +43,6 @@ const char *LevelInfo_DisplayTitle(int levelID, char *const *languageStrings, ch
 	if (title == NULL) { return ""; }
 	if (info.kind != LEVEL_INFO_CUSTOM) { return title; }
 	if (buffer == NULL || capacity == 0) { return ""; }
-	TrackText_Copy(buffer, capacity, title);
+	ContentText_Copy(buffer, capacity, title);
 	return buffer;
 }

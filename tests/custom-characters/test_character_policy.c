@@ -20,14 +20,64 @@ const char *NativeCharacterLibrary_GetVoicePath(const char *directory, int index
 	return directory;
 }
 
+// A larger library replaces the one or two fixtures while activation is tested.
+static struct NativeCharacterMetadata s_roster[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY + 3];
+static size_t s_rosterCount;
+
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index)
 {
 	s_libraryReads++;
+	if (s_rosterCount > 0) { return index < s_rosterCount ? &s_roster[index] : NULL; }
 	if (s_hasCharacter && index == 0) { return &s_character; }
 	return s_hasSecondCharacter && index == 1 ? &s_secondCharacter : NULL;
 }
 
-size_t NativeCharacterLibrary_Count(void) { return s_hasCharacter ? (s_hasSecondCharacter ? 2 : 1) : 0; }
+size_t NativeCharacterLibrary_Count(void)
+{
+	if (s_rosterCount > 0) { return s_rosterCount; }
+	return s_hasCharacter ? (s_hasSecondCharacter ? 2 : 1) : 0;
+}
+
+const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity)
+{
+	for (size_t i = 0; i < NativeCharacterLibrary_Count(); i++)
+	{
+		const struct NativeCharacterMetadata *entry = NativeCharacterLibrary_Get(i);
+		if (strcmp(entry->identity, identity) == 0) { return entry; }
+	}
+	return NULL;
+}
+
+const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
+{
+	if (entry == NULL || detail < 0 || detail >= NATIVE_CHARACTER_MODEL_DETAILS) { return NULL; }
+	const char *paths[NATIVE_CHARACTER_MODEL_DETAILS] = {entry->modelHi, entry->modelMed, entry->modelLow};
+	return paths[detail][0] != '\0' ? paths[detail] : NULL;
+}
+
+static int s_activationWrites;
+static const struct NativeCharacterMetadata *s_active[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
+static size_t s_activeCount;
+void NativeCharacterLibrary_PrepareActive(size_t capacity, int (*resolveBase)(const char *))
+{
+	s_activeCount = 0;
+	for (size_t item = 0; item < NativeCharacterLibrary_Count(); item++)
+	{
+		struct NativeCharacterMetadata *entry = (struct NativeCharacterMetadata *)NativeCharacterLibrary_Get(item);
+		entry->active = entry->active && resolveBase(entry->base) >= 0 && s_activeCount < capacity;
+		if (entry->active) { s_active[s_activeCount++] = entry; }
+	}
+}
+size_t NativeCharacterLibrary_ActiveCount(void) { return s_activeCount; }
+const struct NativeCharacterMetadata *NativeCharacterLibrary_GetActive(size_t index) { return s_active[index]; }
+int NativeCharacterLibrary_SetActive(const struct NativeCharacterMetadata *entry, bool active)
+{
+	if (active && (CustomCharacter_GetBaseID(entry->base) < 0 || (!entry->active && s_activeCount == len(s_active)))) { return 0; }
+	s_activationWrites++;
+	((struct NativeCharacterMetadata *)entry)->active = active;
+	NativeCharacterLibrary_PrepareActive(len(s_active), CustomCharacter_GetBaseID);
+	return 1;
+}
 
 // The real native adapter runs against an in-memory card, never a user's files.
 static u8 s_card[16384];
@@ -76,9 +126,55 @@ static void ResetSelection(void)
 	strcpy(sdata->customCharacters[0].identity, "fixture");
 	strcpy(sdata->customCharacters[0].audioDirectory, "fixture-voices");
 	strcpy(s_character.base, "polar");
+	s_character.active = true;
 	s_hasCharacter = true;
 	s_hasSecondCharacter = false;
 	s_libraryReads = 0;
+}
+
+static bool RosterContains(const struct NativeCharacterMetadata *const *entries, int count, const struct NativeCharacterMetadata *entry)
+{
+	for (int i = 0; i < count; i++)
+	{
+		if (entries[i] == entry) { return true; }
+	}
+	return false;
+}
+
+static void TestActivation(void)
+{
+	CTR_TEST_SECTION("manual activation keeps at most the selection capacity active");
+	ResetSelection();
+	enum { CAPACITY = CHARACTER_SELECT_EXTRA_SLOT_CAPACITY };
+	s_rosterCount = len(s_roster);
+	for (size_t i = 0; i < s_rosterCount; i++)
+	{
+		memset(&s_roster[i], 0, sizeof(s_roster[i]));
+		snprintf(s_roster[i].identity, sizeof(s_roster[i].identity), "roster-%zu", i);
+		strcpy(s_roster[i].base, "polar");
+		s_roster[i].active = i < CAPACITY;
+	}
+	const struct NativeCharacterMetadata *entries[CAPACITY];
+	int count = CustomCharacter_PrepareAvailableEntries(entries, len(entries));
+	CTR_TEST_CHECK(count == CAPACITY && entries[0] == &s_roster[0] && entries[CAPACITY - 1] == &s_roster[CAPACITY - 1],
+	               "the shared indexed roster is copied in library order");
+	s_activationWrites = 0;
+	CTR_TEST_CHECK(!CustomCharacter_SetActive(&s_roster[CAPACITY], true) && s_activationWrites == 0,
+	               "a full roster refuses another activation instead of displacing an active character");
+	CTR_TEST_CHECK(CustomCharacter_SetActive(&s_roster[1], false) && !CustomCharacter_IsActive(&s_roster[1]) &&
+	               CustomCharacter_ActiveCount() == CAPACITY - 1 && !CustomCharacter_IsActive(&s_roster[CAPACITY]),
+	               "disabling frees a slot without promoting characters the player left untouched");
+	CTR_TEST_CHECK(CustomCharacter_SetActive(&s_roster[CAPACITY + 2], true) && CustomCharacter_ActiveCount() == CAPACITY,
+	               "a freed slot accepts an explicit activation");
+	count = CustomCharacter_PrepareAvailableEntries(entries, len(entries));
+	CTR_TEST_CHECK(entries[0] == &s_roster[0] && entries[1] == &s_roster[2] && entries[count - 1] == &s_roster[CAPACITY + 2] &&
+	               !RosterContains(entries, count, &s_roster[1]),
+	               "the admitted roster keeps library order rather than activation order");
+	strcpy(s_roster[2].base, "invalid");
+	CustomCharacter_PrepareLibrary();
+	CTR_TEST_CHECK(!CustomCharacter_IsActive(&s_roster[2]) && !CustomCharacter_SetActive(&s_roster[2], true),
+	               "a character without a valid retail base can be neither active nor enabled");
+	s_rosterCount = 0;
 }
 
 static void TestAdventureSelections(void)
@@ -116,8 +212,8 @@ static void TestAdventureSelections(void)
 	CTR_TEST_CHECK(strcmp(sdata->customCharacters[0].identity, "adventure-one") == 0 &&
 	               strcmp(sdata->customCharacters[1].identity, "adventure-two") == 0,
 	               "both Adventure humans restore distinct identities sharing the same retail base");
-	CTR_TEST_CHECK(strcmp(sdata->customCharacters[0].modelPath, "one.ctr") == 0 &&
-	               strcmp(sdata->customCharacters[1].modelPath, "two.ctr") == 0 &&
+	CTR_TEST_CHECK(strcmp(sdata->customCharacters[0].modelPaths[NATIVE_CHARACTER_MODEL_HI], "one.ctr") == 0 &&
+	               strcmp(sdata->customCharacters[1].modelPaths[NATIVE_CHARACTER_MODEL_HI], "two.ctr") == 0 &&
 	               strcmp(sdata->customCharacters[0].audioDirectory, "one-audio") == 0,
 	               "profile loading reconstructs complete resource snapshots from installed identities");
 	CustomCharacter_LoadAdventure(1);
@@ -359,18 +455,24 @@ int main(void)
 	CTR_TEST_CHECK(strcmp(sdata->customCharacters[0].iconPixels, s_character.iconPixels) == 0 &&
 	               strcmp(sdata->customCharacters[0].iconClut, s_character.iconClut) == 0,
 	               "selection snapshots its icon and palette paths independently of future library refreshes");
-	CTR_TEST_CHECK(strcmp(sdata->customCharacters[0].modelPath, s_character.modelHi) == 0 &&
+	CTR_TEST_CHECK(strcmp(sdata->customCharacters[0].modelPaths[NATIVE_CHARACTER_MODEL_HI], s_character.modelHi) == 0 &&
 	               strcmp(sdata->customCharacters[0].audioDirectory, s_character.directory) == 0,
 	               "selection stores the model and audio resource paths together");
+	strcpy(s_character.modelLow, "fixture/models/low.ctr");
+	CustomCharacter_Select(0, &s_character);
+	CTR_TEST_CHECK(sdata->customCharacters[0].modelPaths[NATIVE_CHARACTER_MODEL_MED][0] == '\0' &&
+	               strcmp(sdata->customCharacters[0].modelPaths[NATIVE_CHARACTER_MODEL_LOW], s_character.modelLow) == 0,
+	               "each detail is snapshotted independently, with an empty path selecting the retail fallback");
+	s_character.modelLow[0] = '\0';
 	CustomCharacter_Select(0, NULL);
 	CTR_TEST_CHECK(!CustomCharacter_IsSelected(0) && sdata->customCharacters[0].baseID == -1 &&
-	               sdata->customCharacters[0].modelPath[0] == '\0' && sdata->customCharacters[0].audioDirectory[0] == '\0',
+	               sdata->customCharacters[0].modelPaths[NATIVE_CHARACTER_MODEL_HI][0] == '\0' && sdata->customCharacters[0].audioDirectory[0] == '\0',
 	               "retail selection clears the complete custom snapshot");
 	CustomCharacter_Select(0, &s_character);
 	strcpy(s_character.base, "invalid");
 	CustomCharacter_Select(0, &s_character);
 	CTR_TEST_CHECK(sdata->customCharacters[0].identity[0] == '\0' && sdata->customCharacters[0].baseID == -1 &&
-	               sdata->customCharacters[0].modelPath[0] == '\0' && sdata->customCharacters[0].audioDirectory[0] == '\0',
+	               sdata->customCharacters[0].modelPaths[NATIVE_CHARACTER_MODEL_HI][0] == '\0' && sdata->customCharacters[0].audioDirectory[0] == '\0',
 	               "an invalid retail base cannot leave stale custom resources selected");
 
 	CTR_TEST_SECTION("multiplayer selections and speaker ownership are independent");
@@ -426,6 +528,7 @@ int main(void)
 	               !CustomCharacter_IsSelected(-1) && !CustomCharacter_IsSelected(len(sdata->customCharacters)),
 	               "out-of-range player slots cannot change a real player's selection");
 	TestSelectionBackup();
+	TestActivation();
 	TestAdventureSelections();
 	TestAdventureCardStorage();
 	return CtrTest_Summary();

@@ -2,13 +2,15 @@
 #define CTR_CUSTOM_CHARACTER_TYPES_H
 
 #include <stdbool.h>
+#include <platform/custom-characters/native_character_library.h>
 
 struct Model;
 
 struct CustomCharacterSelection
 {
 	char identity[256];
-	char modelPath[1024];
+	// Indexed by NativeCharacterModelDetail; empty selects the retail base.
+	char modelPaths[NATIVE_CHARACTER_MODEL_DETAILS][1024];
 	char iconPixels[1024];
 	char iconClut[1024];
 	char audioDirectory[1024];
@@ -20,6 +22,7 @@ struct CustomCharacterModelCache
 	struct Model *model;
 	char identity[256];
 	bool attempted;
+	int detail;
 };
 
 struct CustomCharacterAdventureSelection

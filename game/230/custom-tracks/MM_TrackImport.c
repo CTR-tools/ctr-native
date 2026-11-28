@@ -344,7 +344,7 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	{
 		const char *value = s_trackReviewRow == TRACK_REVIEW_TITLE ? track->title : track->author;
 		s_trackReviewEditing = NativeTextEdit_BeginForGame(value != NULL ? value : "", 256);
-		if (s_trackReviewEditing) { NativeTextEdit_LimitCharacters(TRACK_REVIEW_TEXT_CHARACTERS); }
+		if (s_trackReviewEditing) { NativeTextEdit_LimitCharacters(CONTENT_METADATA_TEXT_CHARACTERS); }
 	}
 	else if (confirm && s_trackReviewRow == TRACK_REVIEW_RELIC_TIMES &&
 	         NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC))

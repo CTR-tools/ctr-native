@@ -5,19 +5,12 @@
 // rules, so the loader and the driver spawner cannot disagree on the field size.
 #include <race_field.h>
 #include "LOAD_Roster.h"
+#include "LOAD_CharacterDetail.h"
 
 #if defined(CTR_INTERNAL)
 #include <platform/native_checkpoint.h>
 #include <platform/config/native_config.h>
 #endif
-
-enum
-{
-	LOAD_DEFAULT_CHARACTER_COUNT = 8,
-	// Pura is the eighth base racer, so the 1P arcade MPK only carries her when
-	// the player picks her; see LOAD_RacerNeedsStandaloneModel.
-	LOAD_UNCOVERED_BASE_RACER_ID = 7,
-};
 
 // The Purple Gem Cup fields the bosses of four of its tracks instead of a normal AI
 // lineup, in this order.
@@ -184,7 +177,6 @@ static int LOAD_QueueRaceBotModels(struct BigHeader *bigfile, int playerCount, i
 	s16 standaloneCharacterIDs[RACE_FIELD_CONFIG_MAX_RACERS];
 	int standaloneDriverIDs[RACE_FIELD_CONFIG_MAX_RACERS];
 	int standaloneCharacterCount = 0;
-	int modelFileIndex = usesTwoPlayerPack ? BI_RACERMODELMED : BI_RACERMODELHI;
 
 	for (int i = playerCount; i < racerCount; i++)
 	{
@@ -202,6 +194,7 @@ static int LOAD_QueueRaceBotModels(struct BigHeader *bigfile, int playerCount, i
 		}
 	}
 
+	int modelFileIndex = standaloneCharacterCount > 0 ? LOAD_CharacterModelFile(standaloneDriverIDs[0], sdata->levelLOD) : BI_RACERMODELMED;
 	const int queued = LOAD_QueueExtraCharacterModels(bigfile, standaloneCharacterIDs, standaloneCharacterCount, modelFileIndex);
 	return queued < standaloneCharacterCount ? standaloneDriverIDs[queued] : racerCount;
 }
@@ -320,13 +313,12 @@ static int LOAD_QueueDriverMPK(struct BigHeader *bigfile, int levelLOD, void (*c
 		// AI driver slots to the 2P lineup and would replace the boss.
 		// Player 1 keeps the solo boss detail, the partner takes the detail a
 		// split-screen racer of their position has everywhere else.
-		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELHI + data.characterIDs[0], &data.driverModelExtras[0].fileBase,
+		LOAD_AppendQueue(bigfile, LT_GETADDR, LOAD_CharacterModelFile(0, levelLOD) + data.characterIDs[0], &data.driverModelExtras[0].fileBase,
 		                 LOAD_DriverMPK_SetPointer);
 
-		int partnerModelFile = sdata->highDetailSplitScreenLevel ? BI_RACERMODELHI : BI_RACERMODELMED;
 		for (i = 1; (i < gGT->numPlyrCurrGame) && (i < LOAD_DRIVER_MODEL_EXTRA_COUNT); i++)
 		{
-			LOAD_AppendQueue(bigfile, LT_GETADDR, partnerModelFile + data.characterIDs[i], &data.driverModelExtras[i].fileBase,
+			LOAD_AppendQueue(bigfile, LT_GETADDR, LOAD_CharacterModelFile(i, levelLOD) + data.characterIDs[i], &data.driverModelExtras[i].fileBase,
 			                 LOAD_DriverMPK_SetPointer);
 		}
 
@@ -341,13 +333,12 @@ static int LOAD_QueueDriverMPK(struct BigHeader *bigfile, int levelLOD, void (*c
 		// slots to a generic 2P lineup and would replace the bosses.
 		// Player 1 keeps the solo cup detail, the partner takes the detail a
 		// split-screen racer of their position has everywhere else.
-		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELHI + data.characterIDs[0], &data.driverModelExtras[0].fileBase,
+		LOAD_AppendQueue(bigfile, LT_GETADDR, LOAD_CharacterModelFile(0, levelLOD) + data.characterIDs[0], &data.driverModelExtras[0].fileBase,
 		                 LOAD_DriverMPK_SetPointer);
 
-		int partnerModelFile = sdata->highDetailSplitScreenLevel ? BI_RACERMODELHI : BI_RACERMODELMED;
 		for (i = 1; (i < gGT->numPlyrCurrGame) && (i < LOAD_DRIVER_MODEL_EXTRA_COUNT); i++)
 		{
-			LOAD_AppendQueue(bigfile, LT_GETADDR, partnerModelFile + data.characterIDs[i], &data.driverModelExtras[i].fileBase,
+			LOAD_AppendQueue(bigfile, LT_GETADDR, LOAD_CharacterModelFile(i, levelLOD) + data.characterIDs[i], &data.driverModelExtras[i].fileBase,
 			                 LOAD_DriverMPK_SetPointer);
 		}
 
@@ -364,7 +355,7 @@ static int LOAD_QueueDriverMPK(struct BigHeader *bigfile, int levelLOD, void (*c
 		// slots for P2-P4 instead of redundantly loading P1 again.
 		for (i = 1; (i < gGT->numPlyrCurrGame) && (i <= LOAD_DRIVER_MODEL_EXTRA_COUNT); i++)
 		{
-			LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELHI + data.characterIDs[i], &data.driverModelExtras[i - 1].fileBase, LOAD_DriverMPK_SetPointer);
+			LOAD_AppendQueue(bigfile, LT_GETADDR, LOAD_CharacterModelFile(i, levelLOD) + data.characterIDs[i], &data.driverModelExtras[i - 1].fileBase, LOAD_DriverMPK_SetPointer);
 		}
 
 		if (!configuredGrid && (players == 2) && (LOAD_SelectRobots2P(data.characterIDs[0], data.characterIDs[1]) < 0))
@@ -386,7 +377,7 @@ static int LOAD_QueueDriverMPK(struct BigHeader *bigfile, int levelLOD, void (*c
 			for (i = 1; i < gGT->numPlyrCurrGame; i++)
 			{
 				// low lod CTR model
-				LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELLOW + data.characterIDs[i], &data.driverModelExtras[i - 1].fileBase,
+				LOAD_AppendQueue(bigfile, LT_GETADDR, LOAD_CharacterModelFile(i, levelLOD) + data.characterIDs[i], &data.driverModelExtras[i - 1].fileBase,
 				                 LOAD_DriverMPK_SetPointer);
 			}
 
@@ -396,7 +387,7 @@ static int LOAD_QueueDriverMPK(struct BigHeader *bigfile, int levelLOD, void (*c
 		{
 			for (i = 0; i < LOAD_DRIVER_MODEL_EXTRA_COUNT; i++)
 			{
-				LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELLOW + data.characterIDs[i], &data.driverModelExtras[i].fileBase,
+				LOAD_AppendQueue(bigfile, LT_GETADDR, LOAD_CharacterModelFile(i, levelLOD) + data.characterIDs[i], &data.driverModelExtras[i].fileBase,
 				                 LOAD_DriverMPK_SetPointer);
 			}
 			// load 4P MPK of fourth player
@@ -448,7 +439,7 @@ static int LOAD_QueueDriverMPK(struct BigHeader *bigfile, int levelLOD, void (*c
 		// on Hot Air Skyway (except Crash Bandicoot)
 
 		// Load Player 1 [0]
-		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELHI + data.characterIDs[0], &data.driverModelExtras[0].fileBase, LOAD_DriverMPK_SetPointer);
+		LOAD_AppendQueue(bigfile, LT_GETADDR, LOAD_CharacterModelFile(0, levelLOD) + data.characterIDs[0], &data.driverModelExtras[0].fileBase, LOAD_DriverMPK_SetPointer);
 
 		// The relic bundle carries a single level of detail and only ever shipped a
 		// model for the first racer, so a co-op relic race has to pull the partner's
@@ -456,7 +447,7 @@ static int LOAD_QueueDriverMPK(struct BigHeader *bigfile, int levelLOD, void (*c
 		// one racer, so this loop is skipped there and its second ID stays the ghost.
 		for (i = 1; (i < gGT->numPlyrCurrGame) && (i < LOAD_DRIVER_MODEL_EXTRA_COUNT); i++)
 		{
-			LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELMED + data.characterIDs[i], &data.driverModelExtras[i].fileBase, LOAD_DriverMPK_SetPointer);
+			LOAD_AppendQueue(bigfile, LT_GETADDR, LOAD_CharacterModelFile(i, levelLOD) + data.characterIDs[i], &data.driverModelExtras[i].fileBase, LOAD_DriverMPK_SetPointer);
 		}
 
 		// Load boss or ghost [1]
@@ -470,7 +461,7 @@ static int LOAD_QueueDriverMPK(struct BigHeader *bigfile, int levelLOD, void (*c
 		{
 			// P1 and every AI model come from the 1P arcade pack. P2 keeps the
 			// normal 2P medium-detail model.
-			LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELMED + data.characterIDs[1], &data.driverModelExtras[0].fileBase,
+			LOAD_AppendQueue(bigfile, LT_GETADDR, LOAD_CharacterModelFile(1, levelLOD) + data.characterIDs[1], &data.driverModelExtras[0].fileBase,
 			                 LOAD_DriverMPK_SetPointer);
 			lastFileIndexMPK = BI_1PARCADEPACK + data.characterIDs[0];
 			goto QueueLastPack;
@@ -480,7 +471,7 @@ static int LOAD_QueueDriverMPK(struct BigHeader *bigfile, int levelLOD, void (*c
 		for (i = 0; i < LOAD_MED_LOD_DRIVER_MODEL_EXTRA_COUNT; i++)
 		{
 			// med lod CTR model
-			LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELMED + data.characterIDs[i], &data.driverModelExtras[i].fileBase, LOAD_DriverMPK_SetPointer);
+			LOAD_AppendQueue(bigfile, LT_GETADDR, LOAD_CharacterModelFile(i, levelLOD) + data.characterIDs[i], &data.driverModelExtras[i].fileBase, LOAD_DriverMPK_SetPointer);
 		}
 
 		if (configuredGrid)

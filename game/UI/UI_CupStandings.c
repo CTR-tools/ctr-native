@@ -1,7 +1,7 @@
 #include <common.h>
 #include <character_icon.h>
 #include <level_info.h>
-#include <track_text.h>
+#include <text/content_text.h>
 #include "UI_CupPoints.h"
 #include "UI_ResultGrid.h"
 
@@ -289,8 +289,8 @@ void UI_CupStandings_InputAndDraw(void)
 	if (customCup && (sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) != 0 &&
 	    gGT->cup.trackIndex != trackCount - 1)
 	{
-		TrackText_Copy(cupTitle, sizeof(cupTitle), sdata->customCupRace.name);
-		TrackText_Scroll(cupTitle, gGT->pushBuffer_UI.rect.w - 32, FONT_BIG, gGT->timer);
+		ContentText_Copy(cupTitle, sizeof(cupTitle), sdata->customCupRace.name);
+		ContentText_Scroll(cupTitle, gGT->pushBuffer_UI.rect.w - 32, FONT_BIG, gGT->timer);
 		title = cupTitle;
 	}
 	DecalFont_DrawLine((char *)title, drawPos.x, drawPos.y + UI_CUP_STANDINGS_TITLE_Y_OFFSET, FONT_BIG, JUSTIFY_CENTER | ORANGE);

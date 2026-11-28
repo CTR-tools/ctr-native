@@ -4,37 +4,56 @@
 #include <platform/native_renderer.h>
 #include <game/DecalGlobal.h>
 
-static struct CharacterIconCache
+struct CharacterIconCache
 {
 	struct Icon icon;
 	char identity[sizeof(((struct CustomCharacterSelection *)0)->identity)];
 	struct DecalIconTexture binding;
-	struct CharacterIconCache *next;
-} *s_characterIcons;
+};
+
+// Sorted pointers keep lookups logarithmic and registered icon addresses stable.
+static struct CharacterIconCache **s_characterIcons;
+static size_t s_characterIconCount;
+
+static size_t LOAD_CharacterIconIndex(const char *identity)
+{
+	size_t first = 0, end = s_characterIconCount;
+	while (first < end)
+	{
+		size_t middle = first + (end - first) / 2;
+		if (strcmp(s_characterIcons[middle]->identity, identity) < 0) { first = middle + 1; }
+		else { end = middle; }
+	}
+	return first;
+}
 
 void LOAD_ResetCharacterIcons(void)
 {
-	while (s_characterIcons != NULL)
+	for (size_t i = 0; i < s_characterIconCount; i++)
 	{
-		struct CharacterIconCache *entry = s_characterIcons;
-		s_characterIcons = entry->next;
+		struct CharacterIconCache *entry = s_characterIcons[i];
 		DecalGlobal_UnregisterIconTexture(&entry->binding);
 		free(entry);
 	}
+	free(s_characterIcons);
+	s_characterIcons = NULL;
+	s_characterIconCount = 0;
 	NativeRenderer_ClearCharacterIcons();
 }
 
 static void LOAD_PrepareCharacterIcon(const char *identity, const char *pixelPath, const char *palettePath)
 {
-	for (struct CharacterIconCache *entry = s_characterIcons; entry != NULL; entry = entry->next)
-	{
-		if (strcmp(entry->identity, identity) == 0) { return; }
-	}
+	size_t index = LOAD_CharacterIconIndex(identity);
+	if (index < s_characterIconCount && strcmp(s_characterIcons[index]->identity, identity) == 0) { return; }
 	struct CharacterIconCache *entry = calloc(1, sizeof(*entry));
 	if (entry == NULL) { return; }
+	void *table = realloc(s_characterIcons, (s_characterIconCount + 1) * sizeof(*s_characterIcons));
+	if (table == NULL) { free(entry); return; }
+	s_characterIcons = table;
 	memcpy(entry->identity, identity, sizeof(entry->identity));
-	entry->next = s_characterIcons;
-	s_characterIcons = entry;
+	memmove(&s_characterIcons[index + 1], &s_characterIcons[index], (s_characterIconCount - index) * sizeof(*s_characterIcons));
+	s_characterIcons[index] = entry;
+	s_characterIconCount++;
 	u16 pixels[NATIVE_CHARACTER_ICON_WIDTH * NATIVE_CHARACTER_ICON_HEIGHT];
 	if (NativeCharacterLibrary_ReadIconFiles(pixelPath, palettePath, pixels))
 	{
@@ -50,20 +69,13 @@ static void LOAD_PrepareCharacterIcon(const char *identity, const char *pixelPat
 void LOAD_RefreshCharacterIcons(void)
 {
 	LOAD_ResetCharacterIcons();
-	const struct NativeCharacterMetadata *entries[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
-	int count = CustomCharacter_PrepareAvailableEntries(entries, len(entries));
-	for (int slot = 0; slot < count; slot++)
-	{
-		const struct NativeCharacterMetadata *entry = entries[slot];
-		LOAD_PrepareCharacterIcon(entry->identity, entry->iconPixels, entry->iconClut);
-	}
 	LOAD_PrepareCharacterIcons();
 }
 
+// Level loading and checkpoint restore rebuild the same set as a menu refresh.
 void LOAD_FinalizeCharacterIcons(void)
 {
-	LOAD_ResetCharacterIcons();
-	LOAD_PrepareCharacterIcons();
+	LOAD_RefreshCharacterIcons();
 }
 
 void LOAD_PrepareCharacterIcons(void)
@@ -74,14 +86,12 @@ void LOAD_PrepareCharacterIcons(void)
 		const struct CustomCharacterSelection *selection = &sdata->customCharacters[driver];
 		LOAD_PrepareCharacterIcon(selection->identity, selection->iconPixels, selection->iconClut);
 	}
+	// Every installed character, active or not: saved profiles and content
+	// management resolve portraits outside the active roster.
 	for (size_t index = 0; index < NativeCharacterLibrary_Count(); index++)
 	{
 		const struct NativeCharacterMetadata *entry = CustomCharacter_GetMenuEntry(index);
-		if (entry == NULL) { continue; }
-		if (CustomCharacter_AdventureUsesIdentity(entry->identity))
-		{
-			LOAD_PrepareCharacterIcon(entry->identity, entry->iconPixels, entry->iconClut);
-		}
+		if (entry != NULL) { LOAD_PrepareCharacterIcon(entry->identity, entry->iconPixels, entry->iconClut); }
 	}
 }
 
@@ -92,8 +102,10 @@ struct Icon *LOAD_GetCharacterIcon(struct CharacterReference character)
 	if (baseID < 0 || baseID >= GAME_CHARACTER_COUNT) { return NULL; }
 	if (identity != NULL && identity[0] != '\0')
 	{
-		for (struct CharacterIconCache *entry = s_characterIcons; entry != NULL; entry = entry->next)
+		size_t index = LOAD_CharacterIconIndex(identity);
+		if (index < s_characterIconCount)
 		{
+			struct CharacterIconCache *entry = s_characterIcons[index];
 			if (entry->binding.texture != 0 && strcmp(entry->identity, identity) == 0)
 			{
 				return &entry->icon;

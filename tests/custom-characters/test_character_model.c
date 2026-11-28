@@ -86,6 +86,145 @@ static void TestCharacterMetadata(const char *directory, const char *modelPath)
 	SDL_RemovePath(characterDirectory);
 }
 
+static void WriteText(const char *path, const char *text)
+{
+	FILE *file = fopen(path, "wb");
+	if (file == NULL || fputs(text, file) < 0 || fclose(file) != 0) { CtrTest_Bail("could not write a character fixture"); }
+}
+
+static bool FileContains(const char *path, const char *text)
+{
+	char buffer[2048];
+	FILE *file = fopen(path, "rb");
+	if (file == NULL) { return false; }
+	size_t size = fread(buffer, 1, sizeof(buffer) - 1, file);
+	fclose(file);
+	buffer[size] = '\0';
+	return strstr(buffer, text) != NULL;
+}
+
+static void CreatePackage(const char *root, const char *name, const char *ini, const char *modelPath, char *iniPath, size_t size)
+{
+	char directory[1200], models[1300], model[1400];
+	snprintf(directory, sizeof(directory), "%s%s", root, name);
+	snprintf(models, sizeof(models), "%s/models", directory);
+	snprintf(model, sizeof(model), "%s/models/med.ctr", directory);
+	snprintf(iniPath, size, "%s/character.ini", directory);
+	if (!SDL_CreateDirectory(directory) || !SDL_CreateDirectory(models) || !SDL_CopyFile(modelPath, model))
+	{
+		CtrTest_Bail("could not create a character package fixture");
+	}
+	WriteText(iniPath, ini);
+}
+
+static int s_fixtureResolutions;
+static int ResolveFixtureBase(const char *base)
+{
+	s_fixtureResolutions++;
+	return strcmp(base, "polar") == 0 || strcmp(base, "crash") == 0 ? 0 : -1;
+}
+
+static void TestCharacterManagement(const char *root, const char *modelPath)
+{
+	CTR_TEST_SECTION("character management edits packages through the library owner");
+	char zedIni[1300], alphaIni[1300];
+	CreatePackage(root, "zed-package", "; kept comment\n[character]\nid=zed\nname=Zed\nbase=polar\n[audio]\nshort_00=audio/a.adpcm\n",
+	              modelPath, zedIni, sizeof(zedIni));
+	CreatePackage(root, "alpha-package", "[character]\nid=alpha\nname=Alpha\nbase=crash\n[assets]\nhi=fallback\n",
+	              modelPath, alphaIni, sizeof(alphaIni));
+	s_characterRoot = root;
+	CTR_TEST_CHECK(NativeCharacterLibrary_RefreshAssets() && NativeCharacterLibrary_Count() == 2 &&
+	               strcmp(NativeCharacterLibrary_Get(0)->identity, "alpha") == 0 && strcmp(NativeCharacterLibrary_Get(1)->identity, "zed") == 0,
+	               "the library is ordered by name, independently of directory enumeration");
+	const struct NativeCharacterMetadata *alpha = NativeCharacterLibrary_Find("alpha");
+	const struct NativeCharacterMetadata *zed = NativeCharacterLibrary_Find("zed");
+	NativeCharacterLibrary_PrepareActive(1, ResolveFixtureBase);
+	CTR_TEST_CHECK(alpha->active && !zed->active && NativeCharacterLibrary_ActiveCount() == 1 &&
+	               NativeCharacterLibrary_GetActive(0) == alpha && FileContains(alphaIni, "active = on") && FileContains(zedIni, "active = off"),
+	               "missing activation preferences become persistent ON if there is space, OFF otherwise");
+	CTR_TEST_CHECK(NativeCharacterLibrary_IndexOf(alpha) == 0 && NativeCharacterLibrary_IndexOf(zed) == 1 &&
+	               NativeCharacterLibrary_Find("missing") == NULL,
+	               "identity lookup and library positions share the prepared indexes");
+	int resolutions = s_fixtureResolutions;
+	NativeCharacterLibrary_PrepareActive(1, ResolveFixtureBase);
+	CTR_TEST_CHECK(s_fixtureResolutions == resolutions, "repeated active queries reuse the prepared table instead of scanning the library");
+	CTR_TEST_CHECK(alpha != NULL && zed != NULL && NativeCharacterLibrary_ModelPath(alpha, NATIVE_CHARACTER_MODEL_HI) == NULL &&
+	               strstr(NativeCharacterLibrary_ModelPath(zed, NATIVE_CHARACTER_MODEL_HI), "/hi.ctr") != NULL &&
+	               NativeCharacterLibrary_ModelPath(zed, NATIVE_CHARACTER_MODEL_MED) == NULL,
+	               "HI keeps its default file, an explicit fallback and unset MED/LOW select the retail base");
+
+	struct NativeCharacterMetadata edited = *zed;
+	strcpy(edited.name, "Zed Prime");
+	strcpy(edited.author, "Tests");
+	CTR_TEST_CHECK(NativeCharacterLibrary_Save(&edited) && zed == NativeCharacterLibrary_Find("zed") && strcmp(zed->name, "Zed Prime") == 0,
+	               "saving publishes in place, so borrowed entry addresses stay valid");
+	CTR_TEST_CHECK(FileContains(zedIni, "; kept comment") && FileContains(zedIni, "short_00=audio/a.adpcm") &&
+	               FileContains(zedIni, "name = Zed Prime") && FileContains(zedIni, "author = Tests") && FileContains(zedIni, "hi = hi.ctr") &&
+	               FileContains(zedIni, "med = fallback"),
+	               "character.ini keeps unrelated lines and records every model choice relative to the package");
+	strcpy(edited.name, "bad\nname");
+	CTR_TEST_CHECK(!NativeCharacterLibrary_Save(&edited) && strcmp(zed->name, "Zed Prime") == 0,
+	               "invalid text is rejected without changing the published entry");
+
+	struct NativeCharacterModels *models = NativeCharacterLibrary_ScanModels(zed);
+	CTR_TEST_CHECK(models != NULL && NativeCharacterModels_Count(models) == 1 && strcmp(NativeCharacterModels_Get(models, 0), "models/med.ctr") == 0,
+	               "model candidates are package-relative .ctr files, including subdirectories");
+	CTR_TEST_CHECK(NativeCharacterLibrary_SetModel(zed, NATIVE_CHARACTER_MODEL_LOW, NativeCharacterModels_Get(models, 0)) &&
+	               strstr(NativeCharacterLibrary_ModelPath(zed, NATIVE_CHARACTER_MODEL_LOW), "/models/med.ctr") != NULL &&
+	               FileContains(zedIni, "low = models/med.ctr"),
+	               "any candidate can be assigned to any detail");
+	CTR_TEST_CHECK(!NativeCharacterLibrary_SetModel(zed, NATIVE_CHARACTER_MODEL_MED, "../escape.ctr"),
+	               "model choices cannot leave the package");
+	CTR_TEST_CHECK(NativeCharacterLibrary_SetModel(zed, NATIVE_CHARACTER_MODEL_LOW, NULL) &&
+	               NativeCharacterLibrary_ModelPath(zed, NATIVE_CHARACTER_MODEL_LOW) == NULL,
+	               "a detail can return to the retail fallback");
+	NativeCharacterModels_Free(models);
+
+	CTR_TEST_CHECK(!NativeCharacterLibrary_SetActive(zed, true) && alpha->active && !zed->active,
+	               "enabling never evicts an admitted character when the roster is full");
+	CTR_TEST_CHECK(NativeCharacterLibrary_SetActive(alpha, false) && !alpha->active && !zed->active && NativeCharacterLibrary_ActiveCount() == 0,
+	               "disabling does not promote an already installed inactive character");
+	CTR_TEST_CHECK(NativeCharacterLibrary_SetActive(zed, true) && zed->active && !alpha->active && FileContains(zedIni, "active = on"),
+	               "the free slot can be enabled through the package manifest, without a separate file");
+	CTR_TEST_CHECK(NativeCharacterLibrary_RefreshAssets(), "a rescan accepts saved ON/OFF preferences");
+	NativeCharacterLibrary_PrepareActive(1, ResolveFixtureBase);
+	CTR_TEST_CHECK(NativeCharacterLibrary_Find("zed")->active && !NativeCharacterLibrary_Find("alpha")->active,
+	               "activation survives a rescan without promoting saved OFF entries");
+	char newcomerIni[1300], freeIni[1300];
+	CreatePackage(root, "newcomer", "[character]\nid=new\nname=Aardvark\nbase=crash\n", modelPath, newcomerIni, sizeof(newcomerIni));
+	CTR_TEST_CHECK(NativeCharacterLibrary_RefreshAssets(), "new installations can be scanned alongside saved preferences");
+	NativeCharacterLibrary_PrepareActive(1, ResolveFixtureBase);
+	CTR_TEST_CHECK(NativeCharacterLibrary_Find("zed")->active && !NativeCharacterLibrary_Find("new")->active &&
+	               FileContains(newcomerIni, "active = off"), "a new alphabetically earlier character cannot displace an existing ON choice");
+	CTR_TEST_CHECK(NativeCharacterLibrary_SetActive(NativeCharacterLibrary_Find("zed"), false) &&
+	               !NativeCharacterLibrary_Find("new")->active, "a character initialized OFF stays OFF when a slot becomes free");
+	CreatePackage(root, "free-slot", "[character]\nid=free\nname=Beta\nbase=crash\n", modelPath, freeIni, sizeof(freeIni));
+	CTR_TEST_CHECK(NativeCharacterLibrary_RefreshAssets(), "a later installation can use a free slot");
+	NativeCharacterLibrary_PrepareActive(1, ResolveFixtureBase);
+	CTR_TEST_CHECK(NativeCharacterLibrary_Find("free")->active && FileContains(freeIni, "active = on"),
+	               "a newly installed character defaults ON when there is space even after manual edits");
+	NativeCharacterLibrary_Delete(NativeCharacterLibrary_Find("free"));
+	NativeCharacterLibrary_Delete(NativeCharacterLibrary_Find("new"));
+	NativeCharacterLibrary_PrepareActive(1, ResolveFixtureBase);
+	NativeCharacterLibrary_SetActive(NativeCharacterLibrary_Find("zed"), true);
+	char moved[1400];
+	snprintf(moved, sizeof(moved), "%s.moved", zedIni);
+	if (!SDL_RenamePath(zedIni, moved)) { CtrTest_Bail("cannot move the save-failure fixture"); }
+	CTR_TEST_CHECK(!NativeCharacterLibrary_SetActive(NativeCharacterLibrary_Find("zed"), false) && NativeCharacterLibrary_Find("zed")->active,
+	               "a failed preference write preserves the published active state");
+	if (!SDL_RenamePath(moved, zedIni)) { CtrTest_Bail("cannot restore the save-failure fixture"); }
+
+	struct NativeCharacterMetadata outside = *NativeCharacterLibrary_Find("alpha");
+	strcpy(outside.directory, root);
+	CTR_TEST_CHECK(!NativeCharacterLibrary_Delete(&outside), "only an installed entry's own package can be deleted");
+	CTR_TEST_CHECK(NativeCharacterLibrary_Delete(NativeCharacterLibrary_Find("alpha")) && NativeCharacterLibrary_Count() == 1 &&
+	               NativeCharacterLibrary_Find("alpha") == NULL && !SDL_GetPathInfo(alphaIni, NULL),
+	               "deleting removes the package with its subdirectories and rescans");
+	NativeCharacterLibrary_Delete(NativeCharacterLibrary_Find("zed"));
+	s_characterRoot = NULL;
+	NativeCharacterLibrary_Shutdown();
+}
+
 int main(int argc, char **argv)
 {
 	/* Optional local check: ordinary CTest runs never need game assets. */
@@ -141,6 +280,7 @@ int main(int argc, char **argv)
 	CTR_TEST_CHECK(memcmp(model, buffer, sizeof(model)) == 0 && buffer[sizeof(buffer) - 1] == 0, "the source bytes and zero padding are preserved");
 	NativeExternalFile_Close(file);
 	TestCharacterMetadata(directory, path);
+	TestCharacterManagement(directory, path);
 	CtrTestScratch_Remove("test-character-model", "model.ctr");
 	return CtrTest_Summary();
 }

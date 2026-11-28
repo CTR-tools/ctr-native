@@ -419,10 +419,6 @@ LAB_Characters_DrawWindows_Loop:
 		}
 	}
 
-	// distanceToScreen
-	pb->distanceToScreen_CURR = MM_CHARACTER_SELECT_DISTANCE_TO_SCREEN;
-	pb->distanceToScreen_PREV = MM_CHARACTER_SELECT_DISTANCE_TO_SCREEN;
-
 	CTR_PSX_CLOBBER("$2");
 	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, RETAIL_GAME_TRACKER_ASM_NAME);
 	CTR_PSX_CLOBBER("$4");
@@ -432,48 +428,16 @@ LAB_Characters_DrawWindows_Loop:
 	dataPointer = playerWindowIndex * sizeof(loopGameTracker->drivers[0]);
 	CTR_PSX_OBSERVE_VALUE(dataPointer);
 
-	// pushBuffer pos and rot to all zero
-	pb->pos.x = 0;
-	pb->pos.y = 0;
-	pb->pos.z = 0;
-	pb->rot.x = 0;
-	pb->rot.y = 0;
-	pb->rot.z = 0;
-	CTR_PSX_DEPEND_MEMORY(&pb->rot.z, dataPointer);
-
 	// player -> instance
 	dataPointer = (u32)loopGameTracker + dataPointer;
 	driverInst = ((struct GameTracker *)dataPointer)->drivers[0]->instSelf;
 
-	// Make Visible
-	driverInst->flags &= ~HIDE_MODEL;
-
-	// if driver is off-screen
-	if ((loopGameTracker->numPlyrNextGame <= playerWindowIndex) || (boolShowDrivers == 0))
-	{
-		// invisible
-		driverInst->flags |= HIDE_MODEL;
-	}
-
 	indexOrSlideFactor = playerIndex;
-
-	// clear pushBuffer in every InstDrawPerPlayer
-	driverInst->idpp[0].pushBuffer = 0;
-	driverInst->idpp[1].pushBuffer = 0;
-	driverInst->idpp[2].pushBuffer = 0;
-	driverInst->idpp[3].pushBuffer = 0;
-
-	// set pushBuffer in InstDrawPerPlayer,
-	// so that each camera can only see one driver
-	driverInst->idpp[indexOrSlideFactor].pushBuffer = pb;
 
 	CTR_PSX_CLOBBER("$2");
 	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_CHARACTER_SELECT_CURRENT_IDS_ASM_NAME);
 	CTR_PSX_ADD_SYMBOL_LOW(dataPointer, dataPointer, MM_CHARACTER_SELECT_CURRENT_IDS_ASM_NAME, (u32)MM_CHARACTER_SELECT_CURRENT_IDS);
 	currCharacterID = (s16 *)(indexOrSlideFactor * sizeof(*currCharacterID) + dataPointer);
-
-	// CameraDC, freecam mode
-	GAME_TRACKER->cameraDC[indexOrSlideFactor].cameraMode = CAMERA_MODE_FREECAM;
 
 	// Set position of player
 	CTR_PSX_CLOBBER("$3");
@@ -558,34 +522,12 @@ LAB_Characters_DrawWindows_Loop:
 		}
 	}
 
-	VehBirth_SetWheelSizeForCharacter(loopGameTracker->drivers[indexOrSlideFactor], *currCharacterID);
-	driverInst->animFrame = 0;
-	driverInst->animIndex = 0;
 	model = LOAD_GetCharacterPreviewModel(playerIndex, *currCharacterID, MM_Characters_GetPreviewIdentity(playerIndex));
-	driverInst->model = model;
-
-	{
-		register s32 rotationY CTR_PSX_REGISTER("$6");
-		register MATRIX *driverMatrix CTR_PSX_REGISTER("$4");
-
-		// driver rotation
-		CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_CHARACTER_SELECT_DRIVER_ROT_ASM_NAME);
-		CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, dataPointer, MM_CHARACTER_SELECT_DRIVER_ROT_ASM_NAME, (u32)&MM_CHARACTER_SELECT_DRIVER_ROT);
-		dataPointer = CTR_PSX_PAGE_LVALUE(u16, dataPointer, MM_CHARACTER_SELECT_DRIVER_ROT_PAGE_OFFSET, (u16)MM_CHARACTER_SELECT_DRIVER_ROT.x);
-		rotationY = ((u16 *)transitionOffsetOrPointer)[1];
-		transitionOffsetOrPointer = ((u16 *)transitionOffsetOrPointer)[2];
-		driverMatrix = &driverInst->matrix;
-		rot.z = transitionOffsetOrPointer;
-		CTR_PSX_LOAD_SYMBOL_PAGE(transitionOffsetOrPointer, MM_CHARACTER_SELECT_ANGLE_ASM_NAME);
-		CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, transitionOffsetOrPointer, MM_CHARACTER_SELECT_ANGLE_ASM_NAME, (u32)MM_CHARACTER_SELECT_ANGLE);
-		rot.x = dataPointer;
-		rot.y = rotationY;
-		dataPointer = ((u16 *)transitionOffsetOrPointer)[playerIndex];
-		rotationY += dataPointer;
-		rot.y = rotationY;
-
-		ConvertRotToMatrix(driverMatrix, &rot);
-	}
+	SVec3 position = {(s16)driverInst->matrix.t[0], (s16)driverInst->matrix.t[1], (s16)driverInst->matrix.t[2]};
+	rot = MM_CHARACTER_SELECT_DRIVER_ROT;
+	rot.y += MM_CHARACTER_SELECT_ANGLE[playerIndex];
+	MenuModelPreview_Present(playerIndex, &pb->rect, model, *currCharacterID, &position, &rot,
+	                         MM_CHARACTER_SELECT_DISTANCE_TO_SCREEN, boolShowDrivers != 0);
 	playerIndex++;
 	CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME);
 	CTR_PSX_LOAD_WORD_FROM_PAGE(transitionOffsetOrPointer, gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME, (u32)GAME_TRACKER);
@@ -859,6 +801,108 @@ void MM_Characters_HideDrivers(void)
 	}
 
 	return;
+}
+
+// Spinning model in a framed window, presented like a 1P selection window. The
+// second viewport is used because the title scene draws only in the first one.
+// MM_Characters_ClosePreview restores the viewports and the instance's model.
+enum { MM_CHARACTER_PREVIEW_PLAYER = 1 };
+
+// Everything the preview changes, restored when it closes. The caller may then
+// release the previewed model's storage.
+static struct
+{
+	bool active;
+	u16 angle;
+	RECT rect;
+	int distanceToScreenCurr;
+	int distanceToScreenPrev;
+	SVec3 pos;
+	SVec3 rot;
+	int cameraMode;
+	u32 renderFlags;
+	u32 flags;
+	u16 wheelSize;
+	u8 animIndex;
+	s16 animFrame;
+	struct Model *model;
+	MATRIX matrix;
+	struct PushBuffer *idppPushBuffers[MM_CHARACTER_SELECT_MAX_PLAYERS];
+} s_characterPreview;
+
+void MM_Characters_ClosePreview(void)
+{
+	if (!s_characterPreview.active) { return; }
+	struct GameTracker *gGT = GAME_TRACKER;
+	struct PushBuffer *pb = &gGT->pushBuffer[MM_CHARACTER_PREVIEW_PLAYER];
+	struct Instance *inst = gGT->drivers[MM_CHARACTER_PREVIEW_PLAYER]->instSelf;
+	pb->rect = s_characterPreview.rect;
+	pb->distanceToScreen_CURR = s_characterPreview.distanceToScreenCurr;
+	pb->distanceToScreen_PREV = s_characterPreview.distanceToScreenPrev;
+	pb->pos = s_characterPreview.pos;
+	pb->rot = s_characterPreview.rot;
+	gGT->cameraDC[MM_CHARACTER_PREVIEW_PLAYER].cameraMode = s_characterPreview.cameraMode;
+	gGT->renderFlags = (gGT->renderFlags & ~RENDER_FLAG_TIRES) | (s_characterPreview.renderFlags & RENDER_FLAG_TIRES);
+	inst->flags = s_characterPreview.flags;
+	inst->model = s_characterPreview.model;
+	inst->matrix = s_characterPreview.matrix;
+	inst->animIndex = s_characterPreview.animIndex;
+	inst->animFrame = s_characterPreview.animFrame;
+	gGT->drivers[MM_CHARACTER_PREVIEW_PLAYER]->wheelSize = s_characterPreview.wheelSize;
+	for (int player = 0; player < MM_CHARACTER_SELECT_MAX_PLAYERS; player++)
+	{
+		inst->idpp[player].pushBuffer = s_characterPreview.idppPushBuffers[player];
+	}
+	s_characterPreview.active = false;
+}
+
+static void MM_Characters_OpenPreview(struct GameTracker *gGT, struct PushBuffer *pb, struct Instance *inst)
+{
+	s_characterPreview.active = true;
+	s_characterPreview.angle = MM_CHARACTER_SELECT_ANGLE_OFFSET;
+	s_characterPreview.rect = pb->rect;
+	s_characterPreview.distanceToScreenCurr = pb->distanceToScreen_CURR;
+	s_characterPreview.distanceToScreenPrev = pb->distanceToScreen_PREV;
+	s_characterPreview.pos = pb->pos;
+	s_characterPreview.rot = pb->rot;
+	s_characterPreview.cameraMode = gGT->cameraDC[MM_CHARACTER_PREVIEW_PLAYER].cameraMode;
+	s_characterPreview.renderFlags = gGT->renderFlags;
+	s_characterPreview.flags = inst->flags;
+	s_characterPreview.model = inst->model;
+	s_characterPreview.matrix = inst->matrix;
+	s_characterPreview.animIndex = inst->animIndex;
+	s_characterPreview.animFrame = inst->animFrame;
+	s_characterPreview.wheelSize = gGT->drivers[MM_CHARACTER_PREVIEW_PLAYER]->wheelSize;
+	for (int player = 0; player < MM_CHARACTER_SELECT_MAX_PLAYERS; player++)
+	{
+		s_characterPreview.idppPushBuffers[player] = inst->idpp[player].pushBuffer;
+	}
+}
+
+void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID)
+{
+	enum { PREVIEW_PLAYER = MM_CHARACTER_PREVIEW_PLAYER };
+	struct GameTracker *gGT = GAME_TRACKER;
+	struct PushBuffer *pb = &gGT->pushBuffer[PREVIEW_PLAYER];
+	struct Instance *inst = gGT->drivers[PREVIEW_PLAYER]->instSelf;
+	if (!s_characterPreview.active) { MM_Characters_OpenPreview(gGT, pb, inst); }
+
+	SVec3 position = {MM_CHARACTER_SELECT_DRIVER_POS.x,
+	                  MM_CHARACTER_SELECT_LAYOUT_DRIVER_POS_Y[MM_CHARACTER_SELECT_LAYOUT_1P],
+	                  MM_CHARACTER_SELECT_LAYOUT_DRIVER_POS_Z[MM_CHARACTER_SELECT_LAYOUT_1P]};
+	SVec3 rot = {MM_CHARACTER_SELECT_DRIVER_ROT.x, (s16)(MM_CHARACTER_SELECT_DRIVER_ROT.y + s_characterPreview.angle), MM_CHARACTER_SELECT_DRIVER_ROT.z};
+	MenuModelPreview_Present(PREVIEW_PLAYER, window, model, baseID, &position, &rot, MM_CHARACTER_SELECT_DISTANCE_TO_SCREEN, true);
+	s_characterPreview.angle += MM_CHARACTER_SELECT_SPIN_STEP;
+
+	Color color;
+	MM_Characters_AnimateColors((u8 *)&color, 0, 1);
+	MenuModelPreview_DrawFrame(window, &color);
+	MenuModelPreview_DrawBackground(PREVIEW_PLAYER, window);
+}
+
+b32 MM_Characters_PreviewActive(void)
+{
+	return s_characterPreview.active;
 }
 
 static inline u8 MM_Characters_ScaleColor(u8 color)
@@ -1494,7 +1538,7 @@ outerPlayerLoopComplete:
 		                            // flags of which characters are selected
 		                            (((int)(s16)MM_CHARACTER_SELECT_FLAGS >> menuPlayerIndex) ^ 1U) & 1U);
 
-		RECTMENU_DrawOuterRect_HighLevel(&windowRect, &animatedColor, 0, GAME_TRACKER->backBuffer->otMem.uiOT);
+		MenuModelPreview_DrawFrame(&windowRect, &animatedColor);
 
 		// if player selected a character
 		if ((((int)(s16)MM_CHARACTER_SELECT_FLAGS >> menuPlayerIndex) & 1U) != 0)
@@ -1516,17 +1560,9 @@ outerPlayerLoopComplete:
 				RECTMENU_DrawOuterRect_HighLevel(&r58, &animatedColor, 0, GAME_TRACKER->backBuffer->otMem.uiOT);
 			}
 		}
-		// Draw 2D Menu rectangle background
-		RECTMENU_DrawInnerRect(&windowRect, 9, &GAME_TRACKER->backBuffer->otMem.uiOT[3]);
 		windowPos++;
 
-		// not screen-space anymore,
-		// this is viewport-space
-		windowRect.x = 0;
-		windowRect.y = 0;
-
-		RECTMENU_DrawRwdBlueRect(&windowRect, &MM_CHARACTER_SELECT_BLUE_RECT_COLORS[0], &GAME_TRACKER->pushBuffer[playerIndex].ptrOT[0x3ff],
-		                         &GAME_TRACKER->backBuffer->primMem);
+		MenuModelPreview_DrawBackground(playerIndex, &windowRect);
 	}
 	return;
 }

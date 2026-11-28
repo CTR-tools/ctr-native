@@ -295,7 +295,7 @@ static void PatchTest_Collect(const char *root)
 	SDL_SetAtomicInt(&job.cancel, 1);
 	CTR_TEST_CHECK(TrackPatch_Collect(&job, root, &count, NULL) == LNG_EXPANDED_PATCH_CANCELLED, "cancellation stops circuit discovery");
 	SDL_SetAtomicInt(&job.cancel, 0);
-	TrackPatch_RemoveTree(prepared);
+	NativeExternalFile_RemoveTree(prepared);
 	for (int i = 0; i < 3; i++)
 	{
 		char original[PATCH_PATH_BYTES], patched[PATCH_PATH_BYTES], relative[180];
@@ -782,7 +782,7 @@ int main(int argc, char **argv)
 	}
 	char root[PATCH_PATH_BYTES];
 	CtrTestScratch_Open(root, sizeof(root), "test-track-patch", NULL);
-	TrackPatch_RemoveTree(root);
+	NativeExternalFile_RemoveTree(root);
 	SDL_CreateDirectory(root);
 	if ((argc == 4 || argc == 6) && strcmp(argv[1], "--import-patch-live") == 0)
 	{
@@ -845,7 +845,7 @@ int main(int argc, char **argv)
 		PatchTest_Process();
 		PatchTest_Music(root);
 	}
-	TrackPatch_RemoveTree(root);
+	NativeExternalFile_RemoveTree(root);
 	CtrTestScratch_Remove("test-track-patch", NULL);
 	return CtrTest_Summary();
 }

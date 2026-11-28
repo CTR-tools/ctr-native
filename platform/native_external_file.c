@@ -3,6 +3,7 @@
 #endif
 
 #include <platform/native_external_file.h>
+#include <SDL3/SDL.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
@@ -114,4 +115,60 @@ FILE *NativeExternalFile_CreateExclusive(const char *path)
 		errno = error;
 	}
 	return file;
+}
+
+enum { NATIVE_EXTERNAL_FILE_PATH_BYTES = 1024 };
+
+static int NativeExternalFile_Normalize(const char *path, char *out, size_t capacity)
+{
+	size_t written = 0;
+	for (size_t i = 0; path[i] != '\0'; i++)
+	{
+		char c = path[i] == '\\' ? '/' : path[i];
+		if (c == '/' && written > 0 && out[written - 1] == '/') { continue; }
+		if (written + 1 >= capacity) { return 0; }
+		out[written++] = c;
+	}
+	while (written > 1 && out[written - 1] == '/') { written--; }
+	out[written] = '\0';
+	return written > 0;
+}
+
+int NativeExternalFile_IsImmediateChild(const char *root, const char *path)
+{
+	char normalizedRoot[NATIVE_EXTERNAL_FILE_PATH_BYTES], normalizedPath[NATIVE_EXTERNAL_FILE_PATH_BYTES];
+	if (root == NULL || path == NULL || !NativeExternalFile_Normalize(root, normalizedRoot, sizeof(normalizedRoot)) ||
+	    !NativeExternalFile_Normalize(path, normalizedPath, sizeof(normalizedPath)))
+	{
+		return 0;
+	}
+	size_t rootLength = strlen(normalizedRoot);
+	if (strncmp(normalizedPath, normalizedRoot, rootLength) != 0 || normalizedPath[rootLength] != '/')
+	{
+		return 0;
+	}
+	const char *name = normalizedPath + rootLength + 1;
+	return name[0] != '\0' && strchr(name, '/') == NULL && strcmp(name, ".") != 0 && strcmp(name, "..") != 0;
+}
+
+static SDL_EnumerationResult SDLCALL NativeExternalFile_RemoveEntry(void *userdata, const char *directory, const char *name)
+{
+	(void)userdata;
+	char path[NATIVE_EXTERNAL_FILE_PATH_BYTES];
+	int length = SDL_snprintf(path, sizeof(path), "%s/%s", directory, name);
+	return length >= 0 && (size_t)length < sizeof(path) && NativeExternalFile_RemoveTree(path) ? SDL_ENUM_CONTINUE : SDL_ENUM_FAILURE;
+}
+
+int NativeExternalFile_RemoveTree(const char *path)
+{
+	SDL_PathInfo info;
+	if (path == NULL || !SDL_GetPathInfo(path, &info))
+	{
+		return path != NULL;
+	}
+	if (info.type == SDL_PATHTYPE_DIRECTORY && !SDL_EnumerateDirectory(path, NativeExternalFile_RemoveEntry, NULL))
+	{
+		return 0;
+	}
+	return SDL_RemovePath(path);
 }

@@ -194,7 +194,7 @@ int main(void)
 	MM_TrackImport_Update(BTN_CROSS);
 	CTR_TEST_CHECK(s_trackReviewEditing && s_editResult == NATIVE_TEXT_EDIT_ACTIVE && s_sound == 1,
 	               "name opens the keyboard editor with the shared confirmation sound");
-	CTR_TEST_CHECK(s_characterLimit == TRACK_REVIEW_TEXT_CHARACTERS, "import review limits metadata to 30 characters");
+	CTR_TEST_CHECK(s_characterLimit == CONTENT_METADATA_TEXT_CHARACTERS, "import review limits metadata to 30 characters");
 	s_editResult = NATIVE_TEXT_EDIT_CANCELLED;
 	MM_TrackImport_Update(0);
 	CTR_TEST_CHECK(!s_trackReviewEditing && s_trackImportState == TRACK_IMPORT_REVIEW, "escape cancels text editing only");

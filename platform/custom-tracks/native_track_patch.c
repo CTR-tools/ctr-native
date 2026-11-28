@@ -1,6 +1,7 @@
 #include <platform/custom-tracks/native_track_patch.h>
 #include <platform/custom-tracks/native_track_import.h>
 #include <platform/custom-tracks/native_track_library.h>
+#include <platform/native_external_file.h>
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <string.h>
@@ -55,29 +56,6 @@ static int TrackPatch_Path(char *out, const char *directory, const char *name)
 {
 	int length = SDL_snprintf(out, PATCH_PATH_BYTES, "%s/%s", directory, name);
 	return length >= 0 && length < PATCH_PATH_BYTES;
-}
-
-static SDL_EnumerationResult SDLCALL TrackPatch_RemoveEntry(void *userdata, const char *directory, const char *name);
-
-static int TrackPatch_RemoveTree(const char *path)
-{
-	SDL_PathInfo info;
-	if (!SDL_GetPathInfo(path, &info))
-	{
-		return 1;
-	}
-	if (info.type == SDL_PATHTYPE_DIRECTORY && !SDL_EnumerateDirectory(path, TrackPatch_RemoveEntry, NULL))
-	{
-		return 0;
-	}
-	return SDL_RemovePath(path);
-}
-
-static SDL_EnumerationResult SDLCALL TrackPatch_RemoveEntry(void *userdata, const char *directory, const char *name)
-{
-	(void)userdata;
-	char path[PATCH_PATH_BYTES];
-	return TrackPatch_Path(path, directory, name) && TrackPatch_RemoveTree(path) ? SDL_ENUM_CONTINUE : SDL_ENUM_FAILURE;
 }
 
 /* SDL passes an argv vector directly, including paths containing spaces. Never
@@ -599,7 +577,7 @@ static enum ExpandedLngString TrackPatch_InstallPrepared(struct TrackPatchJob *j
 	{
 		for (int i = 0; i < publish.count; i++)
 		{
-			if (!TrackPatch_RemoveTree(publish.installed[i]))
+			if (!NativeExternalFile_RemoveTree(publish.installed[i]))
 			{
 				error = LNG_EXPANDED_PATCH_ROLLBACK_FAILED;
 			}
@@ -702,7 +680,7 @@ static int SDLCALL TrackPatch_Worker(void *userdata)
 		{
 			if (error == LNG_TRACK_RESULT_OK && job->review) { error = LNG_EXPANDED_PATCH_CANCELLED; }
 			SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_CLEANUP);
-			int removed = TrackPatch_RemoveTree(work);
+			int removed = NativeExternalFile_RemoveTree(work);
 			if (!removed) { error = LNG_EXPANDED_PATCH_TEMP_CLEANUP_FAILED; }
 		}
 	}
@@ -794,7 +772,7 @@ enum ExpandedLngString NativeTrackPatch_PrepareFolder(const char *assets, const 
 	enum ExpandedLngString error = NativeTrackImport_Directory(prepared, trimmed, name);
 	if (error != LNG_TRACK_RESULT_OK)
 	{
-		if (!TrackPatch_RemoveTree(job->work)) { return LNG_EXPANDED_PATCH_TEMP_CLEANUP_FAILED; }
+		if (!NativeExternalFile_RemoveTree(job->work)) { return LNG_EXPANDED_PATCH_TEMP_CLEANUP_FAILED; }
 		job->work[0] = '\0';
 		return error;
 	}
@@ -893,7 +871,7 @@ static enum ExpandedLngString TrackPatch_Commit(struct TrackPatchJob *job, int s
 	job->reviewReady = 0;
 	if (scan) { job->replacement = NativeTrackLibrary_Scan(library, NULL); }
 	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_CLEANUP);
-	if (!TrackPatch_RemoveTree(job->work)) { return LNG_EXPANDED_PATCH_IMPORTED_CLEANUP_FAILED; }
+	if (!NativeExternalFile_RemoveTree(job->work)) { return LNG_EXPANDED_PATCH_IMPORTED_CLEANUP_FAILED; }
 	job->work[0] = '\0';
 	if (scan && job->replacement == NULL) { return LNG_EXPANDED_PATCH_IMPORTED_RESTART; }
 	return LNG_TRACK_RESULT_OK;
@@ -938,7 +916,7 @@ int NativeTrackPatch_ReviewDiscard(void)
 {
 	struct TrackPatchJob *job = &s_trackPatchJob;
 	if (job->thread != NULL || !job->reviewReady) { return 0; }
-	if (!TrackPatch_RemoveTree(job->work)) { return 0; }
+	if (!NativeExternalFile_RemoveTree(job->work)) { return 0; }
 	job->reviewReady = 0;
 	job->work[0] = '\0';
 	return 1;
@@ -947,7 +925,7 @@ int NativeTrackPatch_ReviewDiscard(void)
 static int SDLCALL TrackPatch_DiscardWorker(void *userdata)
 {
 	struct TrackPatchJob *job = userdata;
-	job->succeeded = TrackPatch_RemoveTree(job->work);
+	job->succeeded = NativeExternalFile_RemoveTree(job->work);
 	if (job->succeeded)
 	{
 		job->reviewReady = 0;

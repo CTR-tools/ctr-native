@@ -1,5 +1,6 @@
 #include <platform/custom-tracks/native_track_library.h>
 #include <platform/native_ini.h>
+#include <platform/native_external_file.h>
 
 #include <SDL3/SDL.h>
 #include <ctype.h>
@@ -466,14 +467,7 @@ int NativeTrackLibrary_Music(const struct NativeTrackMetadata *track)
 
 int NativeTrackLibrary_ValidText(const char *text, int allowEmpty)
 {
-	if (text == NULL || strlen(text) >= NATIVE_TRACK_FIELD_MAX) { return 0; }
-	int visible = 0;
-	for (const unsigned char *p = (const unsigned char *)text; *p != 0; p++)
-	{
-		if (*p < 32 || *p == 127) { return 0; }
-		if (*p != ' ') { visible = 1; }
-	}
-	return visible || (allowEmpty && text[0] == '\0');
+	return NativeIni_ValidText(text, NATIVE_TRACK_FIELD_MAX, allowEmpty != 0);
 }
 
 struct NativeTrackIniWrite
@@ -668,32 +662,13 @@ static SDL_EnumerationResult SDLCALL NativeTrackLibrary_DeleteEntry(void *userda
 
 int NativeTrackLibrary_Delete(const struct NativeTrackMetadata *track, const char *directory)
 {
-	char path[NATIVE_TRACK_PATH_MAX], root[NATIVE_TRACK_PATH_MAX];
+	char path[NATIVE_TRACK_PATH_MAX];
 	if (track == NULL || directory == NULL || !NativeTrackLibrary_TrackPath(track, "", path, sizeof(path))) { return 0; }
 	/* SDL enumeration supplies a trailing separator, sometimes with a different
-	   slash on Windows. Compare normalized paths, including older cached scans. */
-	size_t out = 0;
-	for (size_t i = 0; directory[i] != '\0' && out + 1 < sizeof(root); i++)
-	{
-		char c = directory[i] == '\\' ? '/' : directory[i];
-		if (c != '/' || out == 0 || root[out - 1] != '/') { root[out++] = c; }
-	}
-	root[out] = '\0';
-	while (out > 1 && root[out - 1] == '/') { root[--out] = '\0'; }
-	size_t written = 0;
-	for (size_t i = 0; path[i] != '\0'; i++)
-	{
-		char c = path[i] == '\\' ? '/' : path[i];
-		if (c != '/' || written == 0 || path[written - 1] != '/') { path[written++] = c; }
-	}
-	path[written] = '\0';
-	size_t rootLength = strlen(root);
-	/* Only remove an immediate child of the supplied library directory. */
-	if (rootLength == 0 || rootLength >= strlen(path) || strncmp(path, root, rootLength) != 0 || path[rootLength] != '/' ||
-	    strchr(path + rootLength + 1, '/') != path + strlen(path) - 1 ||
-	    strchr(path + rootLength + 1, '\\') != NULL || strcmp(path + rootLength + 1, "../") == 0 ||
-	    strcmp(path + rootLength + 1, "./") == 0) { return 0; }
-	path[strlen(path) - 1] = '\0';
+	   slash on Windows. Only remove an immediate child of the library directory. */
+	if (!NativeExternalFile_IsImmediateChild(directory, path)) { return 0; }
+	size_t length = strlen(path);
+	while (length > 0 && (path[length - 1] == '/' || path[length - 1] == '\\')) { path[--length] = '\0'; }
 	int removed = SDL_EnumerateDirectory(path, NativeTrackLibrary_DeleteEntry, NULL) &&
 	              SDL_EnumerateDirectory(path, NativeTrackLibrary_DeleteEntry, path) && SDL_RemovePath(path);
 	int refreshed = NativeTrackLibrary_Refresh(directory, NULL);

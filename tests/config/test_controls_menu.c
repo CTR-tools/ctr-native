@@ -222,7 +222,7 @@ static void TestDeviceNameScroll(void)
 	s_tracker.timer = 0;
 	Controls_DrawRow(&device, 0, 0, false, NULL);
 	CTR_TEST_CHECK(strcmp(s_lastValue, "1234567890123") == 0, "a long device name starts with at most thirteen characters");
-	s_tracker.timer = TRACK_TEXT_SCROLL_PAUSE_FRAMES + 3 * TRACK_TEXT_SCROLL_STEP_FRAMES;
+	s_tracker.timer = CONTENT_TEXT_SCROLL_PAUSE_FRAMES + 3 * CONTENT_TEXT_SCROLL_STEP_FRAMES;
 	Controls_DrawRow(&device, 0, 0, false, NULL);
 	CTR_TEST_CHECK(strcmp(s_lastValue, "4567890123456") == 0, "scrolling reveals the end of the device name");
 	s_gamepadName = "Gamepad";

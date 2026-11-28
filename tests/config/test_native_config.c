@@ -568,6 +568,46 @@ static void TestIniSave(void)
 	SDL_RemovePath(directory);
 }
 
+static bool IniUpdateFileEquals(const char *path, const char *expected)
+{
+	char buffer[512];
+	FILE *file = fopen(path, "rb");
+	if (file == NULL) { return false; }
+	size_t size = fread(buffer, 1, sizeof(buffer), file);
+	bool matches = !ferror(file) && size == strlen(expected) && memcmp(buffer, expected, size) == 0;
+	fclose(file);
+	return matches;
+}
+
+static void TestIniUpdate(void)
+{
+	CTR_TEST_SECTION("shared INI updates keep unrelated lines");
+	char path[512];
+	NativePath_Join(path, sizeof(path), NativeStr8_FromCString(s_testBaseDir), NATIVE_STR8_LIT("update-fixture.ini"));
+	FILE *file = fopen(path, "wb");
+	if (file == NULL || fputs("; comment\n[character]\nid = keep\nname = Old\nname = Duplicate\nauthor = Removed\n"
+	                          "[assets]\nicon_pixels = icon.bin", file) < 0 || fclose(file) != 0)
+	{
+		CtrTest_Bail("could not write the INI update fixture");
+	}
+	const struct NativeIniUpdate updates[] = {
+		{"character", "name", "New"}, {"character", "author", NULL}, {"character", "base", "polar"},
+		{"assets", "hi", "models/hi.ctr"}, {"audio", "short_00", "audio/a.adpcm"},
+	};
+	CTR_TEST_CHECK(NativeIni_Update(path, updates, sizeof(updates) / sizeof(updates[0])) &&
+	               IniUpdateFileEquals(path, "; comment\n[character]\nid = keep\nname = New\nbase = polar\n"
+	                                         "[assets]\nicon_pixels = icon.bin\nhi = models/hi.ctr\n[audio]\nshort_00 = audio/a.adpcm\n"),
+	               "updates replace the first key, drop duplicates and removals, and append missing keys and sections");
+	const struct NativeIniUpdate global = {NULL, "name", "x"};
+	CTR_TEST_CHECK(!NativeIni_Update(path, &global, 1), "keys outside a section are rejected rather than appended into the last section");
+	remove(path);
+	const struct NativeIniUpdate missing = {"character", "name", "x"};
+	CTR_TEST_CHECK(!NativeIni_Update(path, &missing, 1), "updating requires an existing file to preserve");
+	CTR_TEST_CHECK(NativeIni_ValidText("Miku", 8, false) && !NativeIni_ValidText(" ", 8, false) && NativeIni_ValidText("", 8, true) &&
+	               !NativeIni_ValidText("a\nb", 8, true) && !NativeIni_ValidText("too long", 8, true),
+	               "literal values reject control characters, overlong and blank required text");
+}
+
 static void TestCameraPreferenceSaving(void)
 {
 	CTR_TEST_SECTION("legacy camera preferences use the shared save pipeline");
@@ -652,6 +692,7 @@ int main(void)
 	CtrTestScratch_Open(s_testBaseDir, sizeof(s_testBaseDir), "config-tests", NULL);
 	TestSharedIni();
 	TestIniSave();
+	TestIniUpdate();
 	TestCameraPreferenceSaving();
 	CTR_TEST_SECTION("native_config tests");
 	TestChaosModeOption();

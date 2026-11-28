@@ -34,6 +34,10 @@ const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index)
 {
 	return index < s_characterCount ? &s_characters[index] : NULL;
 }
+const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
+{
+	return entry != NULL && detail == NATIVE_CHARACTER_MODEL_HI && entry->modelHi[0] != '\0' ? entry->modelHi : NULL;
+}
 s16 SelectProfile_AdvMultiplayerPartner(const struct AdvMultiplayerSettings *settings)
 {
 	return settings->numPlayers == ADV_MULTIPLAYER_NUM_PLAYERS_MAX ? settings->characterID2 : ADV_MULTIPLAYER_NO_CHARACTER;
@@ -181,8 +185,10 @@ static void TestCustomCharacterIcons(void)
 	int bot = len(data.characterIDs) - 1;
 	data.characterIDs[bot] = POLAR;
 	sdata->customCharacters[bot] = sdata->customCharacters[1];
+	int uploads = s_iconUploads;
 	LOAD_FinalizeCharacterIcons();
-	CTR_TEST_CHECK_EQ(s_iconUploads, 2, "race portraits deduplicate shared identities across human and AI drivers");
+	CTR_TEST_CHECK_EQ(s_iconUploads, uploads, "race portraits deduplicate shared identities across human and AI drivers");
+	CTR_TEST_CHECK_EQ(s_iconUploads, 3, "portraits cover both driver snapshots and the installed entry outside the race");
 	struct Icon *botIcon = LOAD_GetCharacterIcon(Character_FromDriver(bot));
 	CTR_TEST_CHECK(botIcon == LOAD_GetCharacterIcon(Character_FromDriver(1)) && botIcon != &s_icon,
 	               "the last expanded-grid AI slot resolves its own custom portrait");

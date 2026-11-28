@@ -1,7 +1,8 @@
 # Custom Tracks
 
 Custom content is accessed from **Options > Custom Content**. Under **Manage**,
-**Tracks** opens track management; **Characters** is visible but currently disabled.
+**Tracks** opens track management and **Characters** opens
+[character management](CUSTOM_CHARACTERS.md).
 
 Crash Team Racing Expanded can import custom tracks from a local folder or attempt
 to load one from an xdelta patch. Tracks and patches are not included with the game.

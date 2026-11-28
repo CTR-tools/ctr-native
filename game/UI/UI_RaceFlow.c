@@ -1,6 +1,6 @@
 #include <common.h>
 #include <level_info.h>
-#include <track_text.h>
+#include <text/content_text.h>
 
 enum UIRaceEndMenuOption
 {
@@ -265,8 +265,8 @@ LAB_80055930:
 			char *cupTitle = sdata->lngStrings[textID];
 			if (customCup)
 			{
-				TrackText_Copy(customCupTitle, sizeof(customCupTitle), sdata->customCupRace.name);
-				TrackText_Scroll(customCupTitle, gGT->pushBuffer[0].rect.w - UI_RACE_START_CUSTOM_TITLE_MARGIN, FONT_BIG, gGT->timer);
+				ContentText_Copy(customCupTitle, sizeof(customCupTitle), sdata->customCupRace.name);
+				ContentText_Scroll(customCupTitle, gGT->pushBuffer[0].rect.w - UI_RACE_START_CUSTOM_TITLE_MARGIN, FONT_BIG, gGT->timer);
 				cupTitle = customCupTitle;
 			}
 			DecalFont_DrawLine(cupTitle,
@@ -306,7 +306,7 @@ LAB_80055930:
 		const char *title = LevelInfo_DisplayTitle(gGT->levelID, sdata->lngStrings, customTitle, sizeof(customTitle));
 		if (title == customTitle)
 		{
-			TrackText_Trim(customTitle, gGT->pushBuffer[0].rect.w - UI_RACE_START_CUSTOM_TITLE_MARGIN, FONT_BIG);
+			ContentText_Trim(customTitle, gGT->pushBuffer[0].rect.w - UI_RACE_START_CUSTOM_TITLE_MARGIN, FONT_BIG);
 		}
 		DecalFont_DrawLine(
 		    (char *)title,

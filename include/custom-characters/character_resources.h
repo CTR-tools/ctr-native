@@ -19,6 +19,10 @@ void LOAD_FinalizeCharacterModels(struct BigHeader *bigfile);
 struct Model *LOAD_GetDriverModel(int driverID, int baseID);
 struct Model *LOAD_GetCharacterPreviewModel(int driverID, int baseID, const char *identity);
 struct Model *LOAD_GetRetailCharacterModel(const char *name);
+// Menu-only preview of one model file, or of the base when modelPath is NULL.
+// The model stays valid until the next different path or the release.
+struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *modelPath);
+void LOAD_ReleaseCharacterModelCandidate(void);
 
 
 #endif

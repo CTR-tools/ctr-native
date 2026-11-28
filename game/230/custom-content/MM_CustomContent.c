@@ -2,26 +2,27 @@
 #include <platform/native_assets.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include <platform/text/native_text_edit.h>
-#include <track_text.h>
+#include <text/content_text.h>
 #include <custom-tracks/track_import_view.h>
  #include <text/text_format.h>
 #include <stdio.h>
 
-#include "../menu-helpers/MM_FullScreenMenu.c"
+#include "../menu-helpers/MM_ContentMenu.c"
 #include "../MM_TrackRelic.c"
 
 CTR_STATIC_ASSERT((int)NATIVE_TRACK_DEFAULT_RETAIL_MUSIC == (int)CRASH_COVE);
 
-enum CustomTracksPage
+enum CustomContentPage
 {
-	CUSTOM_TRACKS_CLOSED,
-	CUSTOM_TRACKS_ROOT,
+	CUSTOM_CONTENT_CLOSED,
+	CUSTOM_CONTENT_ROOT,
 	CUSTOM_CONTENT_MANAGE,
+	CUSTOM_CONTENT_CHARACTERS,
 	CUSTOM_TRACKS_AVAILABLE,
 	CUSTOM_TRACKS_DETAIL,
 	CUSTOM_TRACKS_DELETE,
-	CUSTOM_TRACKS_IMPORT,
-	CUSTOM_TRACKS_REFRESH_RESULT,
+	CUSTOM_CONTENT_IMPORT,
+	CUSTOM_CONTENT_REFRESH_RESULT,
 };
 
 enum CustomContentManageRow
@@ -46,11 +47,11 @@ static const struct { unsigned int bit; const char *name; } s_customTrackModes[]
 
 enum { CUSTOM_TRACKS_BASE_ROWS = 3 };
 
-static enum CustomTracksPage s_customTracksPage;
-static struct FullScreenMenu_Scroll s_customTracksScroll;
-static s16 s_customTracksReturnRow;
-static b32 s_customTracksImportEnabled;
-static char s_customTracksRefreshMessage[128];
+static enum CustomContentPage s_customContentPage;
+static struct FullScreenMenu_Scroll s_customContentScroll;
+static s16 s_customContentReturnRow;
+static b32 s_customContentEditingEnabled;
+static char s_customContentRefreshMessage[128];
 static int s_customTracksIndex;
 static const char *s_customTracksMessage;
 static int s_customTracksEditing;
@@ -66,45 +67,42 @@ static void CustomTracks_CloseDetail(void)
 	if (s_customTracksPreview) { MusicPreview_Restore(); s_customTracksPreview = 0; }
 }
 
-void MM_CustomTracks_ResetNavigation(void)
+void MM_CustomContent_ResetNavigation(void)
 {
 	MM_TrackImport_Reset();
 	CustomTracks_CloseDetail();
-	s_customTracksPage = CUSTOM_TRACKS_CLOSED;
-	s_customTracksScroll.offset = 0;
+	MM_CustomCharacters_ResetNavigation();
+	s_customContentPage = CUSTOM_CONTENT_CLOSED;
+	s_customContentScroll.offset = 0;
 }
 
-void MM_CustomTracks_Open(struct RectMenu *menu, b32 allowImport)
+void MM_CustomContent_Open(struct RectMenu *menu, b32 allowImport)
 {
-	s_customTracksImportEnabled = allowImport;
-	s_customTracksReturnRow = menu->rowSelected;
-	s_customTracksPage = CUSTOM_TRACKS_ROOT;
-	s_customTracksScroll.offset = 0;
+	s_customContentEditingEnabled = allowImport;
+	s_customContentReturnRow = menu->rowSelected;
+	s_customContentPage = CUSTOM_CONTENT_ROOT;
+	s_customContentScroll.offset = 0;
 	menu->rowSelected = 0;
 }
 
-static void CustomTracks_DrawMenuRow(const void *context, int row, int y, bool selected, uint32_t *ot)
+static void CustomContent_DrawMenuRow(const void *context, int row, int y, bool selected, uint32_t *ot)
 {
 	const char *const *labels = context;
 	(void)selected;
-	const bool disabled = (s_customTracksPage == CUSTOM_TRACKS_ROOT && row != 0 && !s_customTracksImportEnabled) ||
-	                      (s_customTracksPage == CUSTOM_CONTENT_MANAGE && row == CUSTOM_CONTENT_MANAGE_CHARACTERS);
+	const bool disabled = s_customContentPage == CUSTOM_CONTENT_ROOT && row != 0 && !s_customContentEditingEnabled;
 	const int color = disabled ? GRAY : ORANGE;
 	DecalFont_DrawLineOT((char *)labels[row], FULLSCREEN_MENU_LABEL_X, y, FONT_SMALL, color, ot);
 }
 
 static void CustomTracks_FormatText(char *out, size_t capacity, const char *source, int width)
 {
-	TrackText_Copy(out, capacity, source);
-	TrackText_Trim(out, width, FONT_SMALL);
+	ContentText_Fit(out, capacity, source, width, FONT_SMALL);
 }
 
 static void CustomTracks_DrawDetail(const char *label, const char *value, int y, uint32_t *ot)
 {
-	char text[CUSTOM_TRACKS_DETAIL_BYTES], safe[CUSTOM_TRACKS_DETAIL_BYTES];
-	snprintf(text, sizeof(text), "%s: %s", label, value != NULL && value[0] != '\0' ? value : LANG_GetString(LNG_EXPANDED_TRACKS_UNKNOWN));
-	CustomTracks_FormatText(safe, sizeof(safe), text, FULLSCREEN_MENU_CONTENT_W - 2 * CUSTOM_TRACKS_DETAIL_INDENT);
-	DecalFont_DrawLineOT(safe, FULLSCREEN_MENU_LABEL_X + CUSTOM_TRACKS_DETAIL_INDENT, y, FONT_SMALL, WHITE, ot);
+	ContentMenu_DrawMetadata(label, value, FULLSCREEN_MENU_LABEL_X + CUSTOM_TRACKS_DETAIL_INDENT,
+	                         FULLSCREEN_MENU_CONTENT_W - 2 * CUSTOM_TRACKS_DETAIL_INDENT, y, ot);
 }
 
 static void CustomTracks_DrawRow(const void *context, int row, int y, bool selected, uint32_t *ot)
@@ -160,21 +158,17 @@ static void CustomTracks_DrawAvailable(struct RectMenu *menu, struct GamepadBuff
 		FullScreenMenu_DrawMessage(LANG_GetString(LNG_EXPANDED_TRACKS_AVAILABLE), LANG_GetString(LNG_EXPANDED_TRACKS_NONE_IMPORTED), gGT, ot);
 		return;
 	}
-	FullScreenMenu_NavScroll(pad, &s_customTracksScroll, &menu->rowSelected, count);
+	FullScreenMenu_NavScroll(pad, &s_customContentScroll, &menu->rowSelected, count);
 	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE + menu->rowSelected);
-	int totalRows = count * CUSTOM_TRACKS_BASE_ROWS;
-	int selectedRow = menu->rowSelected * CUSTOM_TRACKS_BASE_ROWS;
-	int selectedEnd = selectedRow + CUSTOM_TRACKS_BASE_ROWS - 1;
-	struct FullScreenMenu_Scroll scroll = {0};
-	scroll.offset = FullScreenMenu_ScrollOffsetFor(&scroll, selectedEnd, totalRows);
-	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_TRACKS_AVAILABLE), 0, &scroll, totalRows, selectedRow, CustomTracks_DrawRow, registry, gGT, ot);
+	FullScreenMenu_DrawGroupedScreen(LANG_GetString(LNG_EXPANDED_TRACKS_AVAILABLE), CUSTOM_TRACKS_BASE_ROWS, count,
+	                                 menu->rowSelected, CustomTracks_DrawRow, registry, gGT, ot);
 	if (track != NULL && FullScreenMenu_Confirm((u32)pad->buttonsTapped))
 	{
 		s_customTracksIndex = menu->rowSelected;
 		menu->rowSelected = TRACK_REVIEW_INCLUDE;
 		s_customTracksMessage = NULL;
-		s_customTracksPage = CUSTOM_TRACKS_DETAIL;
-		if (s_customTracksImportEnabled) { CustomTracks_PreviewMusic(registry, track); }
+		s_customContentPage = CUSTOM_TRACKS_DETAIL;
+		if (s_customContentEditingEnabled) { CustomTracks_PreviewMusic(registry, track); }
 	}
 }
 
@@ -187,11 +181,11 @@ static void CustomTracks_DrawImportReviewRow(const void *context, int row, int y
 	const char *label = LANG_GetString(view->installed ? installedLabels[row] : labels[row]);
 	if ((row == TRACK_REVIEW_RELIC_TIMES && !view->relicAvailable) ||
 	    (!view->installed && row == TRACK_REVIEW_CONFIRM && view->includedCount == 0) ||
-	    (view->installed && !s_customTracksImportEnabled && row >= TRACK_REVIEW_TITLE && row <= TRACK_REVIEW_CONFIRM))
+	    (view->installed && !s_customContentEditingEnabled && row >= TRACK_REVIEW_TITLE && row <= TRACK_REVIEW_CONFIRM))
 	{
-		DecalFont_DrawLineOT((char *)label, FULLSCREEN_MENU_LABEL_X, y, FONT_SMALL, GRAY, ot);
+		ContentMenu_DrawLabel(label, false, y, ot);
 	}
-	else { FullScreenMenu_DrawRowLabel(label, y, ot); }
+	else { ContentMenu_DrawLabel(label, true, y, ot); }
 	char value[CUSTOM_TRACKS_DETAIL_BYTES];
 	if (row == TRACK_REVIEW_TRACK)
 	{
@@ -203,7 +197,7 @@ static void CustomTracks_DrawImportReviewRow(const void *context, int row, int y
 		                   row == TRACK_REVIEW_TITLE ? view->title : view->author;
 		if (view->editing && view->row == row)
 		{
-			TrackText_Copy(value, sizeof(value), text != NULL ? text : "");
+			ContentText_Copy(value, sizeof(value), text != NULL ? text : "");
 			FullScreenMenu_DrawEditableValue(value, FULLSCREEN_MENU_CONTENT_W / 2, y, ot);
 			return;
 		}
@@ -257,7 +251,7 @@ static void CustomTracks_DrawRelicRow(const void *context, int row, int y, bool 
 		char value[NATIVE_TRACK_RELIC_TEXT_BYTES];
 		if (view->editing && view->row == row)
 		{
-			TrackText_Copy(value, sizeof(value), view->editingValue);
+			ContentText_Copy(value, sizeof(value), view->editingValue);
 			FullScreenMenu_DrawEditableValue(value, FULLSCREEN_MENU_CONTENT_W / 2, y, ot);
 		}
 		else
@@ -324,7 +318,7 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 	const struct NativeTrackRegistry *registry = NativeTrackLibrary_Current();
 	int count = (int)NativeTrackRegistry_Count(registry);
 	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE + s_customTracksIndex);
-	if (track == NULL) { CustomTracks_CloseDetail(); s_customTracksPage = CUSTOM_TRACKS_AVAILABLE; menu->rowSelected = 0; return; }
+	if (track == NULL) { CustomTracks_CloseDetail(); s_customContentPage = CUSTOM_TRACKS_AVAILABLE; menu->rowSelected = 0; return; }
 	u32 buttons = (u32)pad->buttonsTapped;
 	if (s_relicPage)
 	{
@@ -373,7 +367,7 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 		if (back || (confirm && menu->rowSelected == TRACK_REVIEW_CANCEL))
 		{
 			CustomTracks_CloseDetail();
-			s_customTracksPage = CUSTOM_TRACKS_AVAILABLE;
+			s_customContentPage = CUSTOM_TRACKS_AVAILABLE;
 			menu->rowSelected = s_customTracksIndex;
 			return;
 		}
@@ -382,31 +376,30 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 			if (!NativeTrackLibrary_SetEnabled(track, !NativeTrackLibrary_IsEnabled(track))) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_STATUS_FAILED); OtherFX_Play(2, 1); }
 			else { s_customTracksMessage = NULL; if (!confirm) { OtherFX_Play(0, 1); } }
 		}
-		else if (confirm && menu->rowSelected == TRACK_REVIEW_CONFIRM && s_customTracksImportEnabled)
+		else if (confirm && menu->rowSelected == TRACK_REVIEW_CONFIRM && s_customContentEditingEnabled)
 		{
-			s_customTracksPage = CUSTOM_TRACKS_DELETE;
+			s_customContentPage = CUSTOM_TRACKS_DELETE;
 			return;
 		}
-		else if (s_customTracksImportEnabled && menu->rowSelected == TRACK_REVIEW_TRACKROM_LOD && ((buttons & (BTN_LEFT | BTN_RIGHT)) || confirm))
+		else if (s_customContentEditingEnabled && menu->rowSelected == TRACK_REVIEW_TRACKROM_LOD && ((buttons & (BTN_LEFT | BTN_RIGHT)) || confirm))
 		{
 			int mode = (track->trackRomLodOverride + ((buttons & BTN_LEFT) ? NATIVE_TRACK_ROM_LOD_COUNT - 1 : 1)) % NATIVE_TRACK_ROM_LOD_COUNT;
 			if (!NativeTrackLibrary_SetTrackRomLod(track, mode)) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_SAVE_DETAILS_FAILED); }
 			else if (!CustomTracks_Rescan(track->identity)) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_DETAILS_FAILED); }
 			else { s_customTracksMessage = NULL; }
 		}
-		else if (confirm && s_customTracksImportEnabled && (menu->rowSelected == TRACK_REVIEW_TITLE || menu->rowSelected == TRACK_REVIEW_AUTHOR))
+		else if (confirm && s_customContentEditingEnabled && (menu->rowSelected == TRACK_REVIEW_TITLE || menu->rowSelected == TRACK_REVIEW_AUTHOR))
 		{
 			const char *value = menu->rowSelected == TRACK_REVIEW_TITLE ? track->title : track->author;
-			s_customTracksEditing = NativeTextEdit_BeginForGame(value != NULL ? value : "", 256);
-			if (s_customTracksEditing) { NativeTextEdit_LimitCharacters(TRACK_REVIEW_TEXT_CHARACTERS); }
+			s_customTracksEditing = ContentMenu_BeginTextEdit(value, 256);
 			if (!s_customTracksEditing) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_EDITOR_FAILED); }
 		}
-		else if (confirm && s_customTracksImportEnabled && menu->rowSelected == TRACK_REVIEW_RELIC_TIMES &&
+		else if (confirm && s_customContentEditingEnabled && menu->rowSelected == TRACK_REVIEW_RELIC_TIMES &&
 		         NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC))
 		{
 			s_relicPage = 1; s_relicRow = 0; s_relicMessage = NULL;
 		}
-		else if (s_customTracksImportEnabled && (menu->rowSelected == TRACK_REVIEW_MUSIC_SOURCE || menu->rowSelected == TRACK_REVIEW_MUSIC_TRACK) &&
+		else if (s_customContentEditingEnabled && (menu->rowSelected == TRACK_REVIEW_MUSIC_SOURCE || menu->rowSelected == TRACK_REVIEW_MUSIC_TRACK) &&
 		         ((buttons & (BTN_LEFT | BTN_RIGHT)) || confirm))
 		{
 			int custom, choice = CustomTracks_MusicChoice(registry, track, &custom);
@@ -440,7 +433,7 @@ draw:
 	registry = NativeTrackLibrary_Current();
 	count = (int)NativeTrackRegistry_Count(registry);
 	track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE + s_customTracksIndex);
-	if (track == NULL) { CustomTracks_CloseDetail(); s_customTracksPage = CUSTOM_TRACKS_AVAILABLE; menu->rowSelected = 0; return; }
+	if (track == NULL) { CustomTracks_CloseDetail(); s_customContentPage = CUSTOM_TRACKS_AVAILABLE; menu->rowSelected = 0; return; }
 	int custom, music = CustomTracks_MusicChoice(registry, track, &custom);
 	struct TrackImportReviewView view = {
 		.title = track->title, .author = track->author, .index = s_customTracksIndex, .count = count,
@@ -455,15 +448,24 @@ draw:
 }
 
 // Uses the caller's row while open, restoring it when returning to Options.
-b32 MM_CustomTracks_Update(struct RectMenu *menu)
+b32 MM_CustomContent_Update(struct RectMenu *menu)
 {
-	if (s_customTracksPage == CUSTOM_TRACKS_CLOSED)
+	if (s_customContentPage == CUSTOM_CONTENT_CLOSED)
 	{
 		return false;
 	}
 	struct GameTracker *gGT = sdata->gGT;
 	uint32_t *ot = gGT->backBuffer->otMem.uiOT;
 	struct GamepadBuffer *pad = &sdata->gGamepads->gamepad[0];
+	if (s_customContentPage == CUSTOM_CONTENT_CHARACTERS)
+	{
+		if (!MM_CustomCharacters_Update(menu, pad, gGT, ot))
+		{
+			s_customContentPage = CUSTOM_CONTENT_MANAGE;
+			menu->rowSelected = CUSTOM_CONTENT_MANAGE_CHARACTERS;
+		}
+		return true;
+	}
 	if (MM_TrackImport_Update((u32)pad->buttonsTapped))
 	{
 		struct TrackImportReviewView view;
@@ -471,27 +473,27 @@ b32 MM_CustomTracks_Update(struct RectMenu *menu)
 		else { FullScreenMenu_DrawMessage(LANG_GetString(LNG_EXPANDED_TRACKS_IMPORT_TITLE), MM_TrackImport_Message(), gGT, ot); }
 		return true;
 	}
-	if (s_customTracksPage == CUSTOM_TRACKS_REFRESH_RESULT)
+	if (s_customContentPage == CUSTOM_CONTENT_REFRESH_RESULT)
 	{
 		if (FullScreenMenu_Back((u32)pad->buttonsTapped) || FullScreenMenu_Confirm((u32)pad->buttonsTapped))
 		{
-			s_customTracksPage = CUSTOM_TRACKS_ROOT;
+			s_customContentPage = CUSTOM_CONTENT_ROOT;
 			menu->rowSelected = 2;
 		}
 		else
 		{
-			FullScreenMenu_DrawMessage(LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH), s_customTracksRefreshMessage, gGT, ot);
+			FullScreenMenu_DrawMessage(LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH), s_customContentRefreshMessage, gGT, ot);
 		}
 		return true;
 	}
-	if (s_customTracksPage == CUSTOM_TRACKS_DETAIL)
+	if (s_customContentPage == CUSTOM_TRACKS_DETAIL)
 	{
 		CustomTracks_Detail(menu, pad, gGT, ot);
 		return true;
 	}
-	if (s_customTracksPage == CUSTOM_TRACKS_DELETE)
+	if (s_customContentPage == CUSTOM_TRACKS_DELETE)
 	{
-		if (FullScreenMenu_Back((u32)pad->buttonsTapped)) { s_customTracksPage = CUSTOM_TRACKS_DETAIL; }
+		if (FullScreenMenu_Back((u32)pad->buttonsTapped)) { s_customContentPage = CUSTOM_TRACKS_DETAIL; }
 		else if (FullScreenMenu_Confirm((u32)pad->buttonsTapped))
 		{
 			CustomTracks_CloseDetail();
@@ -499,35 +501,35 @@ b32 MM_CustomTracks_Update(struct RectMenu *menu)
 			const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(NativeTrackLibrary_Current(), NATIVE_TRACK_CUSTOM_ID_BASE + s_customTracksIndex);
 			int length = snprintf(path, sizeof(path), "%s/tracks", NativeAssets_GetAssetDir());
 			int ok = length >= 0 && (size_t)length < sizeof(path) && NativeTrackLibrary_Delete(track, path);
-			s_customTracksPage = CUSTOM_TRACKS_AVAILABLE;
+			s_customContentPage = CUSTOM_TRACKS_AVAILABLE;
 			int count = (int)NativeTrackRegistry_Count(NativeTrackLibrary_Current());
 			menu->rowSelected = count > 0 && s_customTracksIndex >= count ? count - 1 : s_customTracksIndex;
-			if (!ok) { OtherFX_Play(2, 1); s_customTracksPage = CUSTOM_TRACKS_REFRESH_RESULT; snprintf(s_customTracksRefreshMessage, sizeof(s_customTracksRefreshMessage), "%.*s", (int)sizeof(s_customTracksRefreshMessage) - 1, LANG_GetString(LNG_EXPANDED_TRACKS_DELETE_FAILED)); }
+			if (!ok) { OtherFX_Play(2, 1); s_customContentPage = CUSTOM_CONTENT_REFRESH_RESULT; snprintf(s_customContentRefreshMessage, sizeof(s_customContentRefreshMessage), "%.*s", (int)sizeof(s_customContentRefreshMessage) - 1, LANG_GetString(LNG_EXPANDED_TRACKS_DELETE_FAILED)); }
 		}
 		else { FullScreenMenu_DrawMessage(LANG_GetString(LNG_EXPANDED_TRACKS_DELETE), LANG_GetString(LNG_EXPANDED_TRACKS_DELETE_PROMPT), gGT, ot); }
 		return true;
 	}
 	if (FullScreenMenu_Back((u32)pad->buttonsTapped))
 	{
-		if (s_customTracksPage == CUSTOM_TRACKS_AVAILABLE)
+		if (s_customContentPage == CUSTOM_TRACKS_AVAILABLE)
 		{
 			menu->rowSelected = 0;
-			s_customTracksPage = CUSTOM_CONTENT_MANAGE;
+			s_customContentPage = CUSTOM_CONTENT_MANAGE;
 		}
-		else if (s_customTracksPage == CUSTOM_CONTENT_MANAGE || s_customTracksPage == CUSTOM_TRACKS_IMPORT)
+		else if (s_customContentPage == CUSTOM_CONTENT_MANAGE || s_customContentPage == CUSTOM_CONTENT_IMPORT)
 		{
-			menu->rowSelected = s_customTracksPage == CUSTOM_TRACKS_IMPORT ? 1 : 0;
-			s_customTracksPage = CUSTOM_TRACKS_ROOT;
+			menu->rowSelected = s_customContentPage == CUSTOM_CONTENT_IMPORT ? 1 : 0;
+			s_customContentPage = CUSTOM_CONTENT_ROOT;
 		}
 		else
 		{
-			s_customTracksPage = CUSTOM_TRACKS_CLOSED;
-			menu->rowSelected = s_customTracksReturnRow;
+			s_customContentPage = CUSTOM_CONTENT_CLOSED;
+			menu->rowSelected = s_customContentReturnRow;
 		}
-		s_customTracksScroll.offset = 0;
+		s_customContentScroll.offset = 0;
 		return true;
 	}
-	if (s_customTracksPage == CUSTOM_TRACKS_AVAILABLE)
+	if (s_customContentPage == CUSTOM_TRACKS_AVAILABLE)
 	{
 		CustomTracks_DrawAvailable(menu, pad, gGT, ot);
 		return true;
@@ -538,26 +540,34 @@ b32 MM_CustomTracks_Update(struct RectMenu *menu)
 		[CUSTOM_CONTENT_MANAGE_CHARACTERS] = LANG_GetString(LNG_EXPANDED_CONTENT_CHARACTERS),
 	};
 	const char *importItems[] = {LANG_GetString(LNG_EXPANDED_TRACKS_FOLDER), LANG_GetString(LNG_EXPANDED_TRACKS_XDELTA_PATCH)};
-	if (s_customTracksPage == CUSTOM_CONTENT_MANAGE)
+	if (s_customContentPage == CUSTOM_CONTENT_MANAGE)
 	{
-		FullScreenMenu_NavScroll(pad, &s_customTracksScroll, &menu->rowSelected, len(manageItems));
-		FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CONTENT_MANAGE), 0, &s_customTracksScroll, len(manageItems),
-		                          menu->rowSelected, CustomTracks_DrawMenuRow, manageItems, gGT, ot);
-		if (menu->rowSelected == CUSTOM_CONTENT_MANAGE_TRACKS && FullScreenMenu_Confirm((u32)pad->buttonsTapped))
+		FullScreenMenu_NavScroll(pad, &s_customContentScroll, &menu->rowSelected, len(manageItems));
+		FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CONTENT_MANAGE), 0, &s_customContentScroll, len(manageItems),
+		                          menu->rowSelected, CustomContent_DrawMenuRow, manageItems, gGT, ot);
+		if (FullScreenMenu_Confirm((u32)pad->buttonsTapped))
 		{
-			s_customTracksPage = CUSTOM_TRACKS_AVAILABLE;
-			menu->rowSelected = 0;
-			s_customTracksScroll.offset = 0;
+			if (menu->rowSelected == CUSTOM_CONTENT_MANAGE_TRACKS)
+			{
+				s_customContentPage = CUSTOM_TRACKS_AVAILABLE;
+				menu->rowSelected = 0;
+			}
+			else
+			{
+				s_customContentPage = CUSTOM_CONTENT_CHARACTERS;
+				MM_CustomCharacters_Open(menu, s_customContentEditingEnabled);
+			}
+			s_customContentScroll.offset = 0;
 		}
 		return true;
 	}
-	const bool choosingImport = s_customTracksPage == CUSTOM_TRACKS_IMPORT;
+	const bool choosingImport = s_customContentPage == CUSTOM_CONTENT_IMPORT;
 	const char *const *items = choosingImport ? importItems : rootItems;
 	const int count = choosingImport ? (int)len(importItems) : (int)len(rootItems);
-	FullScreenMenu_NavScroll(pad, &s_customTracksScroll, &menu->rowSelected, count);
-	FullScreenMenu_DrawScreen(LANG_GetString(choosingImport ? LNG_EXPANDED_TRACKS_IMPORT : LNG_EXPANDED_CONFIG_CUSTOM_TRACKS), 0, &s_customTracksScroll, count,
-	                          menu->rowSelected, CustomTracks_DrawMenuRow, items, gGT, ot);
-	const bool canOpen = choosingImport || menu->rowSelected == 0 || s_customTracksImportEnabled;
+	FullScreenMenu_NavScroll(pad, &s_customContentScroll, &menu->rowSelected, count);
+	FullScreenMenu_DrawScreen(LANG_GetString(choosingImport ? LNG_EXPANDED_TRACKS_IMPORT : LNG_EXPANDED_CONFIG_CUSTOM_TRACKS), 0, &s_customContentScroll, count,
+	                          menu->rowSelected, CustomContent_DrawMenuRow, items, gGT, ot);
+	const bool canOpen = choosingImport || menu->rowSelected == 0 || s_customContentEditingEnabled;
 	if (canOpen && FullScreenMenu_Confirm((u32)pad->buttonsTapped))
 	{
 		if (choosingImport && menu->rowSelected == 0)
@@ -579,23 +589,23 @@ b32 MM_CustomTracks_Update(struct RectMenu *menu)
 				snprintf(tracks, sizeof(tracks), "%zu", result.installed);
 				snprintf(rejected, sizeof(rejected), "%zu", result.rejected);
 				const struct TextFormatValue values[] = {{"tracks", tracks}, {"rejected", rejected}};
-				if (!TextFormat_Apply(s_customTracksRefreshMessage, sizeof(s_customTracksRefreshMessage),
+				if (!TextFormat_Apply(s_customContentRefreshMessage, sizeof(s_customContentRefreshMessage),
 				                      LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_SUMMARY), values, len(values)))
 				{
-					s_customTracksRefreshMessage[0] = '\0';
+					s_customContentRefreshMessage[0] = '\0';
 				}
 			}
 			else
 			{
-				snprintf(s_customTracksRefreshMessage, sizeof(s_customTracksRefreshMessage), "%.*s", (int)sizeof(s_customTracksRefreshMessage) - 1, LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_FAILED));
+				snprintf(s_customContentRefreshMessage, sizeof(s_customContentRefreshMessage), "%.*s", (int)sizeof(s_customContentRefreshMessage) - 1, LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_FAILED));
 			}
-			s_customTracksPage = CUSTOM_TRACKS_REFRESH_RESULT;
+			s_customContentPage = CUSTOM_CONTENT_REFRESH_RESULT;
 		}
 		else
 		{
-			s_customTracksPage = menu->rowSelected == 1 ? CUSTOM_TRACKS_IMPORT : CUSTOM_CONTENT_MANAGE;
+			s_customContentPage = menu->rowSelected == 1 ? CUSTOM_CONTENT_IMPORT : CUSTOM_CONTENT_MANAGE;
 			menu->rowSelected = 0;
-			s_customTracksScroll.offset = 0;
+			s_customContentScroll.offset = 0;
 		}
 		return true;
 	}

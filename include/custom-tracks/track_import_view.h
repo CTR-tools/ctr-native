@@ -1,7 +1,7 @@
 #ifndef CTR_NATIVE_TRACK_IMPORT_VIEW_H
 #define CTR_NATIVE_TRACK_IMPORT_VIEW_H
 
-enum { TRACK_REVIEW_TEXT_CHARACTERS = 30 };
+#include <custom-content/content_limits.h>
 
 enum TrackImportReviewRow
 {

@@ -3,6 +3,7 @@
 
 #include <common.h>
 #include <platform/custom-characters/native_character_library.h>
+#include <stdio.h>
 #include <string.h>
 
 static inline int CustomCharacter_GetBaseID(const char *base)
@@ -22,17 +23,38 @@ static inline const struct NativeCharacterMetadata *CustomCharacter_GetMenuEntry
 	return entry != NULL && CustomCharacter_GetBaseID(entry->base) >= 0 ? entry : NULL;
 }
 
-// Shared active roster for selection, portraits and random opponents. Library
-// activation policy belongs here, not in the consumers of the prepared entries.
+// Prepare at library/roster lifecycle boundaries. Display queries only consume
+// this table; they never initialize preferences or perform file I/O.
+static inline void CustomCharacter_PrepareLibrary(void)
+{
+	NativeCharacterLibrary_PrepareActive(CHARACTER_SELECT_EXTRA_SLOT_CAPACITY, CustomCharacter_GetBaseID);
+}
+
+// Shared active roster for selection and random opponents.
 static inline int CustomCharacter_PrepareAvailableEntries(const struct NativeCharacterMetadata **entries, int capacity)
 {
-	int count = 0;
-	for (size_t index = 0; index < NativeCharacterLibrary_Count() && count < capacity && count < CHARACTER_SELECT_EXTRA_SLOT_CAPACITY; index++)
-	{
-		const struct NativeCharacterMetadata *entry = CustomCharacter_GetMenuEntry(index);
-		if (entry != NULL) { entries[count++] = entry; }
-	}
+	CustomCharacter_PrepareLibrary();
+	int count = (int)NativeCharacterLibrary_ActiveCount();
+	if (count > capacity) { count = capacity; }
+	for (int i = 0; i < count; i++) { entries[i] = NativeCharacterLibrary_GetActive((size_t)i); }
 	return count;
+}
+
+static inline bool CustomCharacter_IsActive(const struct NativeCharacterMetadata *entry)
+{
+	return entry != NULL && entry->active;
+}
+
+// Enabling requires a free slot; defaults are resolved when the library is prepared.
+static inline bool CustomCharacter_SetActive(const struct NativeCharacterMetadata *entry, bool active)
+{
+	CustomCharacter_PrepareLibrary();
+	return NativeCharacterLibrary_SetActive(entry, active);
+}
+
+static inline int CustomCharacter_ActiveCount(void)
+{
+	return (int)NativeCharacterLibrary_ActiveCount();
 }
 
 static inline void CustomCharacter_Select(int driverID, const struct NativeCharacterMetadata *entry)
@@ -49,7 +71,11 @@ static inline void CustomCharacter_Select(int driverID, const struct NativeChara
 
 	memcpy(selection->identity, entry->identity, sizeof(selection->identity));
 	selection->baseID = baseID;
-	memcpy(selection->modelPath, entry->modelHi, sizeof(selection->modelPath));
+	for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
+	{
+		const char *path = NativeCharacterLibrary_ModelPath(entry, detail);
+		snprintf(selection->modelPaths[detail], sizeof(selection->modelPaths[detail]), "%s", path != NULL ? path : "");
+	}
 	memcpy(selection->iconPixels, entry->iconPixels, sizeof(selection->iconPixels));
 	memcpy(selection->iconClut, entry->iconClut, sizeof(selection->iconClut));
 	memcpy(selection->audioDirectory, entry->directory, sizeof(selection->audioDirectory));

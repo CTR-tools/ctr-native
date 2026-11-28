@@ -5,6 +5,7 @@
 #include <platform/native_log.h>
 #include <game/custom-characters/character_policy.h>
 #include <limits.h>
+#include <game/LOAD/LOAD_CharacterDetail.h>
 
 void LOAD_ResetCharacterModelCache(void)
 {
@@ -12,7 +13,8 @@ void LOAD_ResetCharacterModelCache(void)
 	memset(sdata->customPreviewModels, 0, sizeof(sdata->customPreviewModels));
 }
 
-static struct Model *LOAD_ReadCustomCharacterModel(const char *path, int reservedBytes)
+// Reads a validated model envelope into host memory. maxBytes bounds the file size.
+static void *LOAD_ReadCustomCharacterFile(const char *path, size_t maxBytes, size_t *size)
 {
 	struct NativeExternalFile *file = NativeExternalFile_Open(path);
 	if (file == NULL)
@@ -21,34 +23,46 @@ static struct Model *LOAD_ReadCustomCharacterModel(const char *path, int reserve
 		return NULL;
 	}
 	size_t capacity = NativeExternalFile_SectorBytes(file);
-	size_t size = NativeExternalFile_Size(file);
-	size_t allocation = MEMPACK_ALIGN_SIZE(size);
-	int freeBytes = MEMPACK_GetFreeBytes();
-	if (reservedBytes < 0 || freeBytes < reservedBytes || allocation > (size_t)(freeBytes - reservedBytes))
+	*size = NativeExternalFile_Size(file);
+	void *bytes = NULL;
+	if (MEMPACK_ALIGN_SIZE(*size) > maxBytes)
 	{
-		NativeExternalFile_Close(file);
 		Platform_LogWarn("[Custom Characters] Not enough memory for %s; using the retail base\n", path);
-		return NULL;
 	}
-	void *temporary = malloc(capacity);
-	int valid = temporary != NULL && NativeCharacterModel_Read(file, temporary, capacity);
+	else
+	{
+		bytes = malloc(capacity);
+		if (bytes != NULL && !NativeCharacterModel_Read(file, bytes, capacity))
+		{
+			free(bytes);
+			bytes = NULL;
+		}
+		if (bytes == NULL) { Platform_LogWarn("[Custom Characters] Cannot load %s; using the retail base\n", path); }
+	}
 	NativeExternalFile_Close(file);
-	struct Model *model = NULL;
-	if (valid)
-	{
-		char *buffer = MEMPACK_AllocMem((int)size, "custom player model");
-		memcpy(buffer, temporary, size);
-		char *payload = buffer + sizeof(u32);
-		struct DramPointerMap *map = (struct DramPointerMap *)(payload + *(u32 *)buffer);
-		LOAD_RunPtrMap(payload, (int *)DRAM_GETOFFSETS(map), map->numBytes / sizeof(u32));
-		model = (struct Model *)payload;
-	}
+	return bytes;
+}
+
+// Resolves the model's internal offsets in place.
+static struct Model *LOAD_RelocateCustomCharacterModel(char *buffer)
+{
+	char *payload = buffer + sizeof(u32);
+	struct DramPointerMap *map = (struct DramPointerMap *)(payload + *(u32 *)buffer);
+	LOAD_RunPtrMap(payload, (int *)DRAM_GETOFFSETS(map), map->numBytes / sizeof(u32));
+	return (struct Model *)payload;
+}
+
+static struct Model *LOAD_ReadCustomCharacterModel(const char *path, int reservedBytes)
+{
+	int freeBytes = MEMPACK_GetFreeBytes();
+	size_t available = reservedBytes < 0 || freeBytes < reservedBytes ? 0 : (size_t)(freeBytes - reservedBytes);
+	size_t size;
+	void *temporary = LOAD_ReadCustomCharacterFile(path, available, &size);
+	if (temporary == NULL) { return NULL; }
+	char *buffer = MEMPACK_AllocMem((int)size, "custom player model");
+	memcpy(buffer, temporary, size);
 	free(temporary);
-	if (model == NULL)
-	{
-		Platform_LogWarn("[Custom Characters] Cannot load %s; using the retail base\n", path);
-	}
-	return model;
+	return LOAD_RelocateCustomCharacterModel(buffer);
 }
 
 enum CharacterModelContext
@@ -62,6 +76,7 @@ struct CharacterModelRequest
 	int baseID;
 	const char *identity;
 	const char *modelPath;
+	int detail;
 	enum CharacterModelContext context;
 };
 
@@ -122,12 +137,7 @@ static const char *LOAD_GetCustomModelPath(const struct CharacterModelRequest *r
 	{
 		return request->modelPath != NULL && request->modelPath[0] != '\0' ? request->modelPath : NULL;
 	}
-	for (size_t i = 0; i < NativeCharacterLibrary_Count(); i++)
-	{
-		const struct NativeCharacterMetadata *entry = NativeCharacterLibrary_Get(i);
-		if (strcmp(entry->identity, request->identity) == 0) { return entry->modelHi; }
-	}
-	return NULL;
+	return NativeCharacterLibrary_ModelPath(NativeCharacterLibrary_Find(request->identity), NATIVE_CHARACTER_MODEL_HI);
 }
 
 static struct Model *LOAD_ResolveCharacterModel(const struct CharacterModelRequest *request, bool load, int reservedBytes)
@@ -142,7 +152,7 @@ static struct Model *LOAD_ResolveCharacterModel(const struct CharacterModelReque
 		struct CustomCharacterModelCache *cached = NULL;
 		for (int index = 0; index < count; index++)
 		{
-			if (strcmp(caches[index].identity, request->identity) == 0)
+			if (caches[index].detail == request->detail && strcmp(caches[index].identity, request->identity) == 0)
 			{
 				cached = &caches[index];
 				break;
@@ -153,6 +163,7 @@ static struct Model *LOAD_ResolveCharacterModel(const struct CharacterModelReque
 		{
 			memcpy(cached->identity, request->identity, strlen(request->identity) + 1);
 			cached->attempted = true;
+			cached->detail = request->detail;
 			cached->model = LOAD_ReadCustomCharacterModel(path, reservedBytes);
 		}
 		if (cached != NULL && strcmp(cached->identity, request->identity) == 0 && cached->model != NULL) { return cached->model; }
@@ -165,10 +176,12 @@ static struct CharacterModelRequest LOAD_DriverModelRequest(int driverID, int ba
 {
 	bool menu = (sdata->gGT->gameMode1 & MAIN_MENU) != 0;
 	bool custom = !menu && CustomCharacter_IsSelected(driverID) && baseID == sdata->customCharacters[driverID].baseID;
+	int detail = LOAD_CharacterModelDetail(driverID, sdata->levelLOD);
 	return (struct CharacterModelRequest){
 		.baseID = baseID, .context = CHARACTER_MODEL_DRIVER,
 		.identity = custom ? sdata->customCharacters[driverID].identity : NULL,
-		.modelPath = custom ? sdata->customCharacters[driverID].modelPath : NULL,
+		.modelPath = custom ? sdata->customCharacters[driverID].modelPaths[detail] : NULL,
+		.detail = detail,
 	};
 }
 
@@ -189,6 +202,41 @@ struct Model *LOAD_GetCharacterPreviewModel(int driverID, int baseID, const char
 		.baseID = baseID, .identity = identity, .context = CHARACTER_MODEL_PREVIEW,
 	};
 	return LOAD_ResolveCharacterModel(&request, true, 0);
+}
+
+// One candidate at a time for content management. It lives in host memory, not
+// in the menu's MEMPACK, so browsing any number of candidates cannot exhaust it.
+static struct
+{
+	char path[NATIVE_CHARACTER_PATH_BYTES];
+	void *buffer;
+	struct Model *model;
+} s_characterModelCandidate;
+
+enum { LOAD_CHARACTER_MODEL_CANDIDATE_MAX_BYTES = 1024 * 1024 };
+
+void LOAD_ReleaseCharacterModelCandidate(void)
+{
+	free(s_characterModelCandidate.buffer);
+	memset(&s_characterModelCandidate, 0, sizeof(s_characterModelCandidate));
+}
+
+struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *modelPath)
+{
+	if (baseID < 0 || baseID >= GAME_CHARACTER_COUNT) { return NULL; }
+	if (modelPath == NULL || modelPath[0] == '\0') { return LOAD_GetRetailPreviewModel(baseID); }
+	if (strcmp(s_characterModelCandidate.path, modelPath) != 0)
+	{
+		LOAD_ReleaseCharacterModelCandidate();
+		snprintf(s_characterModelCandidate.path, sizeof(s_characterModelCandidate.path), "%s", modelPath);
+		size_t size;
+		s_characterModelCandidate.buffer = LOAD_ReadCustomCharacterFile(modelPath, LOAD_CHARACTER_MODEL_CANDIDATE_MAX_BYTES, &size);
+		if (s_characterModelCandidate.buffer != NULL)
+		{
+			s_characterModelCandidate.model = LOAD_RelocateCustomCharacterModel(s_characterModelCandidate.buffer);
+		}
+	}
+	return s_characterModelCandidate.model != NULL ? s_characterModelCandidate.model : LOAD_GetRetailPreviewModel(baseID);
 }
 
 static int LOAD_CharacterModelMemoryReserve(struct BigHeader *bigfile)

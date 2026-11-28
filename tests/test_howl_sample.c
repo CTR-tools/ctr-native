@@ -56,6 +56,13 @@ bool Chaos_ShouldFreezeAudioChannel(const struct ChannelStats *channel)
 #include <game/HOWL/HOWL_Playback.c>
 #include <game/LIST.c>
 
+const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
+{
+	(void)entry;
+	(void)detail;
+	return NULL;
+}
+
 int NativeCharacterLibrary_ReadVoice(const char *directory, int index, struct NativeCharacterVoiceSample *sample)
 {
 	s_customReads++;
