@@ -294,6 +294,11 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 		    ((g_config.disableSplitScreenLod && gGT->levelID < GEM_STONE_VALLEY) ||
 		     NativeTrackRegistry_Get(NativeTrackLibrary_Current(), gGT->levelID) != NULL);
 
+		// Retail ships no split-screen relic bundle, and its multiplayer track
+		// bundles leave out the C-T-R letters.
+		sdata->fullDetailSplitScreenLevel = (gGT->numPlyrCurrGame > 1) &&
+		    (sdata->highDetailSplitScreenLevel || (gGT->gameMode1 & RELIC_RACE) != 0 || (gGT->gameMode2 & TOKEN_RACE) != 0);
+
 		gGT->hudFlags |= HUD_FLAG_INIT_UI_INSTANCES;
 
 
@@ -556,12 +561,12 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 		// NOTE(aalhendi): Retail sets the load gate before queueing level files.
 		sdata->load_inProgress = 1;
 		// Keep the multiplayer MPK/driver LOD selection above, but use the 1P
-		// visual bundle when the native high-quality split-screen path is active.
+		// visual bundle when a split-screen game needs a full-detail LEV.
 		// The relic and time trial bundles carry the time crates, the shortcut
 		// triggers and the rest of the relic-only level content. The arcade bundles
-		// do not, so a high-detail split-screen request must not swap one out here.
+		// do not, so a full-detail split-screen request must not swap one out here.
 		int visualLevelLOD = sdata->levelLOD;
-		if (sdata->highDetailSplitScreenLevel && !(gGT->gameMode1 & (RELIC_RACE | TIME_TRIAL)) != 0)
+		if (sdata->fullDetailSplitScreenLevel && (gGT->gameMode1 & (RELIC_RACE | TIME_TRIAL)) == 0)
 		{
 			visualLevelLOD = LOAD_LEVEL_LOD_1P;
 		}

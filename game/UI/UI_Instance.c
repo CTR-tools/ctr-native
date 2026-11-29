@@ -438,7 +438,7 @@ void UI_INSTANCE_InitAll(void)
 
 	// used for multiplayer wumpa
 	sdata->ptrPushBufferUI = (int)NULL;
-	if ((gGT->numPlyrCurrGame >= 2) && !sdata->highDetailSplitScreenLevel)
+	if ((gGT->numPlyrCurrGame >= 2) && !sdata->fullDetailSplitScreenLevel)
 	{
 		sdata->ptrPushBufferUI = (int)&sdata->pushBuffer_DecalMP;
 	}

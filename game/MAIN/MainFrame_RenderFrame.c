@@ -47,7 +47,7 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 	// Retail reserves only enough decal slots for its smaller multiplayer grids.
 	// Larger fields render their kart models directly instead of overrunning them.
 	b32 useMultiplayerDecals = ((gGT->renderFlags & RENDER_FLAG_MULTIPLAYER_DECALS) != 0) &&
-	                           (gGT->numPlyrCurrGame > 1) && !sdata->highDetailSplitScreenLevel &&
+	                           (gGT->numPlyrCurrGame > 1) && !sdata->fullDetailSplitScreenLevel &&
 	                           (decalEntries <= (int)len(gGT->DecalMP));
 
 	MAINFRAME_PERF_BEGIN(NATIVE_PERF_BUCKET_MAINFRAME_SETUP);
@@ -737,7 +737,7 @@ void RenderBucket_QueueAllInstances(struct GameTracker *gGT)
 	}
 
 	lod = numPlyrCurrGame - 1;
-	if (sdata->highDetailSplitScreenLevel && (numPlyrCurrGame > 1))
+	if (sdata->fullDetailSplitScreenLevel)
 	{
 		lod = 0;
 	}
