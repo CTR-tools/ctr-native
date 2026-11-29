@@ -898,7 +898,7 @@ int main(int argc, char **argv)
 				const struct NativeCharacterMetadata *entry = NativeCharacterLibrary_Get(i);
 				printf("character=%s name=%s short_name=%s directory=%s\n", entry->identity, entry->name, entry->shortName,
 				       strrchr(entry->directory, '/') + 1);
-				printf("short_00=%s short_01=%s\n",
+				printf("boost_short=%s hurt_short=%s\n",
 				       entry->shortVoices[0][0] ? "custom" : "fallback", entry->shortVoices[1][0] ? "custom" : "fallback");
 				int lines = 0;
 				for (int line = 0; line < NATIVE_CHARACTER_XA_VOICES; line++) { lines += entry->xaVoices[line][0] != '\0'; }
@@ -914,7 +914,7 @@ int main(int argc, char **argv)
 					for (int line = 0; line < NATIVE_CHARACTER_XA_VOICES; line++)
 					{
 						char name[64];
-						SDL_snprintf(name, sizeof(name), "audio/line-%02d.xa", line);
+						SDL_snprintf(name, sizeof(name), "audio/%s.xa", NativeCharacterLibrary_VoiceKey(line, true));
 						TrackPatch_Path(expected, argv[4], name);
 						int equal = PatchTest_EqualXA(entry->xaVoices[line], expected);
 						if (!equal) { printf("XA role %d\n", line); }
@@ -923,7 +923,7 @@ int main(int argc, char **argv)
 					for (int voice = 0; voice < NATIVE_CHARACTER_SHORT_VOICES; voice++)
 					{
 						char name[64];
-						SDL_snprintf(name, sizeof(name), "audio/short-%02d.sfx", voice);
+						SDL_snprintf(name, sizeof(name), "audio/%s.sfx", NativeCharacterLibrary_VoiceKey(voice, false));
 						TrackPatch_Path(expected, argv[4], name);
 						CTR_TEST_CHECK(TrackPatch_Different(entry->shortVoices[voice], expected) == 0,
 						               "the imported short voice equals the independently extracted HOWL sample");

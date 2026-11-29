@@ -254,7 +254,7 @@ enum ExpandedLngString NativeCharacterImport_CollectResources(struct NativeChara
 			else if (next.bytes != NULL)
 			{
 				char directory[NATIVE_CHARACTER_PATH_BYTES], name[32];
-				SDL_snprintf(name, sizeof(name), "line-%02d.xa", role);
+				SDL_snprintf(name, sizeof(name), "%s.xa", NativeCharacterLibrary_VoiceKey(role, true));
 				if (!CharacterImport_Path(directory, entry->directory, "audio") || !SDL_CreateDirectory(directory) ||
 				    !CharacterImport_Path(entry->xaVoices[role], directory, name) || !CharacterImport_Write(entry->xaVoices[role], NULL, 0, next.bytes, next.size))
 				{

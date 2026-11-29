@@ -592,11 +592,11 @@ static void TestIniUpdate(void)
 	}
 	const struct NativeIniUpdate updates[] = {
 		{"character", "name", "New"}, {"character", "author", NULL}, {"character", "base", "polar"},
-		{"assets", "hi", "models/hi.ctr"}, {"audio", "short_00", "audio/a.adpcm"},
+		{"assets", "hi", "models/hi.ctr"}, {"audio", "boost_short", "audio/a.adpcm"},
 	};
 	CTR_TEST_CHECK(NativeIni_Update(path, updates, sizeof(updates) / sizeof(updates[0])) &&
 	               IniUpdateFileEquals(path, "; comment\n[character]\nid = keep\nname = New\nbase = polar\n"
-	                                         "[assets]\nicon_pixels = icon.bin\nhi = models/hi.ctr\n[audio]\nshort_00 = audio/a.adpcm\n"),
+	                                         "[assets]\nicon_pixels = icon.bin\nhi = models/hi.ctr\n[audio]\nboost_short = audio/a.adpcm\n"),
 	               "updates replace the first key, drop duplicates and removals, and append missing keys and sections");
 	const struct NativeIniUpdate global = {NULL, "name", "x"};
 	CTR_TEST_CHECK(!NativeIni_Update(path, &global, 1), "keys outside a section are rejected rather than appended into the last section");

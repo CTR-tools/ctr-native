@@ -7,7 +7,13 @@
 
 - `[character]`: stable `id`, `name`, `short_name`, `author`, retail `base` and boolean `active` (`on`/`off`).
 - `[assets]`: `hi`, `med`, `low`, `icon_pixels` and `icon_clut` file references.
-- `[audio]`: character-local `short_00`–`short_01` and `line_00`–`line_18` references.
+- `[audio]`: character-local voice references keyed by retail role (`NativeCharacterLibrary_VoiceKey`):
+  short voices `boost_short` and `hurt_short` (the two OtherFX grunts); lines `boost_1`–`2`
+  (turbo, time crate), `hurt_1`–`2` (damage, crashes), `spin_1`–`2`, `jump_1`–`2` (big jump
+  landing), `taunt_1`–`2` (mine drop, boss taunts), `protected_1`–`2` (hit blocked by a
+  shield, mask or invincibility), `overtake_1`–`2`, `attack_1`–`2` (weapon launch) and
+  `other_1`–`3` (sets without a known NTSC-U trigger). The importer names each file
+  after its key (`audio/<key>.sfx` or `.xa`).
 
 Asset paths are relative to the character directory; absolute paths and `..`
 components are rejected. Voices live directly in `audio/`. Racing models are

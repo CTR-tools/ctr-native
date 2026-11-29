@@ -45,6 +45,8 @@ void NativeCharacterLibrary_Shutdown(void);
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity);
 /* Manifest key and CTR-tools directory name of a model detail. */
 const char *NativeCharacterLibrary_ModelKey(int detail);
+/* Manifest key of a local voice, also the stem of its imported audio file. */
+const char *NativeCharacterLibrary_VoiceKey(int index, bool xa);
 /* NULL selects the retail base's model for that detail. */
 const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail);
 /* Writes an edited copy of an installed entry to its character.ini, keeping

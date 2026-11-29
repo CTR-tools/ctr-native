@@ -293,7 +293,7 @@ int NativeCharacterImport_SetShortVoice(struct NativeCharacterImport *batch, siz
 	    header == NULL || sample == NULL || size == 0 || size > SHORT_VOICE_MAX_BYTES) { return 0; }
 	struct NativeCharacterMetadata *entry = &batch->items[index].candidate.metadata;
 	char audio[NATIVE_CHARACTER_PATH_BYTES], path[NATIVE_CHARACTER_PATH_BYTES], name[32];
-	SDL_snprintf(name, sizeof(name), "short-%02d.sfx", voice);
+	SDL_snprintf(name, sizeof(name), "%s.sfx", NativeCharacterLibrary_VoiceKey(voice, false));
 	if (!CharacterImport_Path(audio, entry->directory, "audio") || !SDL_CreateDirectory(audio) ||
 	    !CharacterImport_Path(path, audio, name) || !CharacterImport_Write(path, header, SHORT_VOICE_HEADER_BYTES, sample, size))
 	{

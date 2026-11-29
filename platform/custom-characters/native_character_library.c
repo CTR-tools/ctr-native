@@ -3,7 +3,6 @@
 #include <SDL3/SDL.h>
 #include <platform/native_assets.h>
 #include <platform/native_external_file.h>
-#include <ctype.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -123,37 +122,18 @@ static int NativeCharacterLibrary_MetadataValue(struct NativeCharacterMetadata *
 
 static int NativeCharacterLibrary_AudioValue(struct NativeCharacterMetadata *metadata, const char *key, const char *value)
 {
-	const char *indexText;
-	char (*paths)[NATIVE_CHARACTER_PATH_BYTES];
-	int count;
-	if (strncmp(key, "short_", 6) == 0)
+	// Unknown keys are ignored.
+	for (int i = 0; i < NATIVE_CHARACTER_SHORT_VOICES + NATIVE_CHARACTER_XA_VOICES; i++)
 	{
-		indexText = key + 6;
-		paths = metadata->shortVoices;
-		count = NATIVE_CHARACTER_SHORT_VOICES;
+		bool xa = i >= NATIVE_CHARACTER_SHORT_VOICES;
+		int index = xa ? i - NATIVE_CHARACTER_SHORT_VOICES : i;
+		if (strcmp(key, NativeCharacterLibrary_VoiceKey(index, xa)) == 0)
+		{
+			char *path = xa ? metadata->xaVoices[index] : metadata->shortVoices[index];
+			return NativeCharacterLibrary_AssetPath(path, NATIVE_CHARACTER_PATH_BYTES, metadata->directory, value);
+		}
 	}
-	else if (strncmp(key, "line_", 5) == 0)
-	{
-		indexText = key + 5;
-		paths = metadata->xaVoices;
-		count = NATIVE_CHARACTER_XA_VOICES;
-	}
-	else
-	{
-		return 1;
-	}
-
-	// Unknown keys are ignored, including indices outside the supported range.
-	if (strlen(indexText) != 2 || !isdigit((unsigned char)indexText[0]) || !isdigit((unsigned char)indexText[1]))
-	{
-		return 1;
-	}
-	int index = (indexText[0] - '0') * 10 + indexText[1] - '0';
-	if (index >= count)
-	{
-		return 1;
-	}
-	return NativeCharacterLibrary_AssetPath(paths[index], sizeof(paths[index]), metadata->directory, value);
+	return 1;
 }
 
 static int NativeCharacterLibrary_Read(const char *directory, struct NativeCharacterMetadata *metadata, bool *activationKnown)
@@ -451,6 +431,18 @@ const char *NativeCharacterLibrary_ModelKey(int detail)
 	return detail >= 0 && detail < NATIVE_CHARACTER_MODEL_DETAILS ? keys[detail] : NULL;
 }
 
+/* Short voices follow the retail OtherFX pair; lines follow the retail voice sets. */
+const char *NativeCharacterLibrary_VoiceKey(int index, bool xa)
+{
+	static const char *const shortKeys[NATIVE_CHARACTER_SHORT_VOICES] = {"boost_short", "hurt_short"};
+	static const char *const lineKeys[NATIVE_CHARACTER_XA_VOICES] = {
+	    "boost_1", "boost_2", "hurt_1", "hurt_2", "spin_1", "spin_2", "jump_1", "jump_2", "taunt_1", "taunt_2",
+	    "protected_1", "protected_2", "overtake_1", "overtake_2", "attack_1", "attack_2", "other_1", "other_2", "other_3"};
+	int count = xa ? NATIVE_CHARACTER_XA_VOICES : NATIVE_CHARACTER_SHORT_VOICES;
+	if (index < 0 || index >= count) { return NULL; }
+	return xa ? lineKeys[index] : shortKeys[index];
+}
+
 static const char *NativeCharacterLibrary_ModelField(const struct NativeCharacterMetadata *entry, int detail)
 {
 	const char *paths[NATIVE_CHARACTER_MODEL_DETAILS] = {entry->modelHi, entry->modelMed, entry->modelLow};
@@ -518,10 +510,8 @@ static bool NativeCharacterLibrary_ImportWriter(FILE *file, const void *context)
 		int index = xa ? i - NATIVE_CHARACTER_SHORT_VOICES : i;
 		const char *path = xa ? entry->xaVoices[index] : entry->shortVoices[index];
 		if (path[0] == '\0') { continue; }
-		char key[16];
-		SDL_snprintf(key, sizeof(key), xa ? "line_%02d" : "short_%02d", index);
 		const char *relative = NativeCharacterLibrary_Relative(entry, path);
-		ok = relative != NULL && NativeIni_WriteValue(file, key, relative);
+		ok = relative != NULL && NativeIni_WriteValue(file, NativeCharacterLibrary_VoiceKey(index, xa), relative);
 	}
 	return ok;
 }

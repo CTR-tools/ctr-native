@@ -39,10 +39,10 @@ static void TestCharacterMetadata(const char *directory, const char *modelPath)
 	}
 	fputs("[character]\nid=fixture\nname=Fixture\nshort_name=FX\nauthor=Tests\nbase=polar\n"
 	      "ignored malformed line\n"
-	      "[assets]\nhi=model.ctr\n[audio]\nshort_00=audio/impact.adpcm\nline_18=audio/last.xa\n"
-	      "short_1=../ignored\nshort_02=../ignored\nline_19=../ignored\n"
-	      "[audio] trailing\nshort_00=../ignored\n[broken\nid=ignored\n"
-	      "[unknown]\nid=ignored\nline_18=../ignored\n", file);
+	      "[assets]\nhi=model.ctr\n[audio]\nboost_short=audio/impact.adpcm\nother_3=audio/last.xa\n"
+	      "short_01=../ignored\nline_18=../ignored\nother_4=../ignored\n"
+	      "[audio] trailing\nboost_short=../ignored\n[broken\nid=ignored\n"
+	      "[unknown]\nid=ignored\nother_3=../ignored\n", file);
 	if (fclose(file) != 0)
 	{
 		CtrTest_Bail("could not write the character metadata fixture");
@@ -64,16 +64,16 @@ static void TestCharacterMetadata(const char *directory, const char *modelPath)
 	CTR_TEST_CHECK(strstr(metadata->modelHi, "/model.ctr") != NULL,
 	               "the assets section resolves the character-local model path");
 	CTR_TEST_CHECK(strstr(metadata->shortVoices[0], "/audio/impact.adpcm") != NULL && metadata->shortVoices[1][0] == '\0',
-	               "short voice keys require exactly two digits and remain optional");
+	               "short voices use their role keys and remain optional");
 	CTR_TEST_CHECK(NativeCharacterLibrary_GetVoicePath(metadata->directory, 18, 1) == metadata->xaVoices[18] &&
 	               strstr(metadata->xaVoices[18], "/audio/last.xa") != NULL,
-	               "the last supported XA key resolves through the public voice lookup");
+	               "the last XA role key resolves through the public voice lookup");
 	file = fopen(iniPath, "wb");
 	if (file == NULL)
 	{
 		CtrTest_Bail("could not reopen the character metadata fixture");
 	}
-	fputs("[character]\nid=fixture\nname=Fixture\nbase=polar\n[assets]\nhi=model.ctr\n[audio]\nshort_00=../escape.adpcm\n", file);
+	fputs("[character]\nid=fixture\nname=Fixture\nbase=polar\n[assets]\nhi=model.ctr\n[audio]\nboost_short=../escape.adpcm\n", file);
 	if (fclose(file) != 0)
 	{
 		CtrTest_Bail("could not write the invalid character metadata fixture");
@@ -128,7 +128,7 @@ static void TestCharacterManagement(const char *root, const char *modelPath)
 {
 	CTR_TEST_SECTION("character management edits packages through the library owner");
 	char zedIni[1300], alphaIni[1300];
-	CreatePackage(root, "zed-package", "; kept comment\n[character]\nid=zed\nname=Zed\nbase=polar\n[audio]\nshort_00=audio/a.adpcm\n",
+	CreatePackage(root, "zed-package", "; kept comment\n[character]\nid=zed\nname=Zed\nbase=polar\n[audio]\nboost_short=audio/a.adpcm\n",
 	              modelPath, zedIni, sizeof(zedIni));
 	CreatePackage(root, "alpha-package", "[character]\nid=alpha\nname=Alpha\nbase=crash\n[assets]\nhi=fallback\n",
 	              modelPath, alphaIni, sizeof(alphaIni));
@@ -158,7 +158,7 @@ static void TestCharacterManagement(const char *root, const char *modelPath)
 	strcpy(edited.author, "Tests");
 	CTR_TEST_CHECK(NativeCharacterLibrary_Save(&edited) && zed == NativeCharacterLibrary_Find("zed") && strcmp(zed->name, "Zed Prime") == 0,
 	               "saving publishes in place, so borrowed entry addresses stay valid");
-	CTR_TEST_CHECK(FileContains(zedIni, "; kept comment") && FileContains(zedIni, "short_00=audio/a.adpcm") &&
+	CTR_TEST_CHECK(FileContains(zedIni, "; kept comment") && FileContains(zedIni, "boost_short=audio/a.adpcm") &&
 	               FileContains(zedIni, "name = Zed Prime") && FileContains(zedIni, "author = Tests") && FileContains(zedIni, "hi = hi.ctr") &&
 	               FileContains(zedIni, "med = fallback"),
 	               "character.ini keeps unrelated lines and records every model choice relative to the package");

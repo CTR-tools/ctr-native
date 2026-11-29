@@ -70,14 +70,14 @@ static void CharacterImportTest_Discovery(const char *root)
 	               "prepared manifests round trip through the library owner with explicit missing-detail fallback");
 	CharacterImport_Path(snapshot->iconPixels, snapshot->directory, "icon/pixels.bin");
 	CharacterImport_Path(snapshot->iconClut, snapshot->directory, "icon/palette.bin");
-	CharacterImport_Path(snapshot->shortVoices[1], snapshot->directory, "audio/short-01.sfx");
-	CharacterImport_Path(snapshot->xaVoices[18], snapshot->directory, "audio/line-18.xa");
+	CharacterImport_Path(snapshot->shortVoices[1], snapshot->directory, "audio/hurt_short.sfx");
+	CharacterImport_Path(snapshot->xaVoices[18], snapshot->directory, "audio/other_3.xa");
 	CTR_TEST_CHECK(NativeCharacterLibrary_WriteImportManifest(snapshot), "import manifests support optional portrait and voice resources");
 	CTR_TEST_CHECK(NativeCharacterLibrary_ReadMetadata(first->metadata.directory, snapshot) &&
 	               strstr(snapshot->iconPixels, "/icon/pixels.bin") != NULL &&
 	               strstr(snapshot->iconClut, "/icon/palette.bin") != NULL &&
-	               strstr(snapshot->shortVoices[1], "/audio/short-01.sfx") != NULL &&
-	               strstr(snapshot->xaVoices[18], "/audio/line-18.xa") != NULL,
+	               strstr(snapshot->shortVoices[1], "/audio/hurt_short.sfx") != NULL &&
+	               strstr(snapshot->xaVoices[18], "/audio/other_3.xa") != NULL,
 	               "optional portrait and voice paths round trip as package-relative resources");
 	CTR_TEST_CHECK(NativeCharacterLibrary_WriteImportManifest(&first->metadata), "the review snapshot can restore its staged metadata");
 	free(snapshot);
