@@ -99,6 +99,9 @@ PSX_BIOS_CALL_GATE(printf,
 PSX_BIOS_CALL_GATE(DeliverEvent,
                   "DeliverEvent:\n",
                   PSX_BIOS_VECTOR_B, "0x07");
+PSX_BIOS_CALL_GATE(GPU_cw,
+                  "GPU_cw:\n",
+                  PSX_BIOS_VECTOR_A, "0x49");
 PSX_BIOS_CALL_GATE(ChangeClearPAD,
                   "ChangeClearPAD:\n",
                   PSX_BIOS_VECTOR_B, "0x5b");
@@ -120,6 +123,9 @@ PSX_BIOS_CALL_GATE(ReturnFromException,
 PSX_BIOS_CALL_GATE(ResetEntryInt,
                   "ResetEntryInt:\n",
                   PSX_BIOS_VECTOR_B, "0x18");
+PSX_BIOS_CALL_GATE(InitCARD2,
+                  "InitCARD2:\n",
+                  PSX_BIOS_VECTOR_B, "0x4a");
 PSX_BIOS_CALL_GATE(StartCARD2,
                   "StartCARD2:\n",
                   PSX_BIOS_VECTOR_B, "0x4b");

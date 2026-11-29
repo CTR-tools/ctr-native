@@ -60,7 +60,7 @@ struct PsxSdkRodataCdGpuHead
 
 struct PsxSdkRodataGpuRect
 {
-	char drawSyncCall[20];
+	char alignPad[3];
 	char badRectFmt[12];
 	char rectCoordsFmt[20];
 	char labelPrefixFmt[4];
@@ -188,7 +188,7 @@ const struct PsxSdkRodataCdGpuHead psxSdkRodataCdGpuHead CTR_PSX_MATCH_SECTION("
 };
 
 const struct PsxSdkRodataGpuRect psxSdkRodataGpuRect CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_rect") = {
-    "DrawSync(%d)...\n", "%s:bad RECT", "(%d,%d)-(%d,%d)\n", "%s:", "ClearImage", "ClearImage2",
+    {0}, "%s:bad RECT", "(%d,%d)-(%d,%d)\n", "%s:", "ClearImage", "ClearImage2",
 };
 
 const struct PsxSdkRodataGpuClearOTag psxSdkRodataGpuClearOTag CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_clear_otag") = {

@@ -25,3 +25,12 @@ void SetDispMask(int mask)
 	}
 	psxGpuJtb->cwc((mask != 0) ? 0x03000000u : 0x03000001u);
 }
+
+int DrawSync(int mode)
+{
+	if (psxGpuEnv.debug >= 2)
+	{
+		psxGpuPrintf("DrawSync(%d)...\n", mode);
+	}
+	return psxGpuJtb->sync(mode);
+}

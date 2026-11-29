@@ -856,9 +856,9 @@
         {
           "output_section": ".rdata.psx_sdk_gpu_rect",
           "symbol": "psxSdkRodataGpuRect",
-          "symbol_address": "0x80011d5c",
+          "symbol_address": "0x80011d6d",
           "offset": "0x0",
-          "size": "0x50"
+          "size": "0x3f"
         },
         {
           "output_section": ".rdata.psx_sdk_gpu_clear_otag",
@@ -5978,6 +5978,10 @@
           "end_symbol": "_SpuCallback"
         },
         {
+          "start_symbol": "GPU_cw",
+          "end_symbol": "startIntrVSync"
+        },
+        {
           "start_symbol": "ChangeClearPAD",
           "end_symbol": "ChangeClearRCnt"
         },
@@ -6004,6 +6008,10 @@
         {
           "start_symbol": "ResetEntryInt",
           "end_symbol": "_patch_gte"
+        },
+        {
+          "start_symbol": "InitCARD2",
+          "end_symbol": "_patch_card_low"
         },
         {
           "start_symbol": "StartCARD2",
@@ -6856,7 +6864,7 @@
       "artifact": "exe",
       "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
       "start_symbol": "DrawSyncCallback",
-      "end_symbol": "DrawSync",
+      "end_symbol": "psxGpuCheckRect",
       "symbol_prefix": "",
       "source": "game/PSX/PSX_SDK_GpuSync.c",
       "include_directories": ["include"],
@@ -6865,11 +6873,12 @@
       "aspsx_version": "2.77",
       "linked_block": {
         "rodata_address": "0x80011d2c",
-        "rodata_size": 48
+        "rodata_size": 65
       },
       "function_rodata_addresses": {
         "DrawSyncCallback": "0x80011d2c",
-        "SetDispMask": "0x80011d2c"
+        "SetDispMask": "0x80011d2c",
+        "DrawSync": "0x80011d2c"
       },
       "link_symbols": {
         "psxGpuJtb": "0x8008ad78",
@@ -7141,6 +7150,37 @@
         "psxDmaDicr": "0x8008cb04",
         "psxDmaCallbacks": "0x8008cb08",
         "psxDmaMadrBase": "0x8008cb28"
+      }
+    },
+    {
+      "name": "psx-sdk-intr-vsync",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "symbol_prefix": "",
+      "sources": [
+        "game/PSX/PSX_SDK_IntrVSyncInit.c",
+        "game/PSX/PSX_SDK_IntrVSync.c"
+      ],
+      "code_intervals": [
+        {"start_symbol": "startIntrVSync", "end_symbol": "PSX_SDK_IntrVSync_EndOfFile"}
+      ],
+      "linker_script": "tools/matching/psx-intr-vsync.ld",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+      "source_flags": {
+        "game/PSX/PSX_SDK_IntrVSyncInit.c": ["-mframed-return-boundary=on"]
+      },
+      "small_data_limit": 0,
+      "aspsx_version": "2.77",
+      "linked_block": {},
+      "function_padding": {
+        "_clearIntrVSyncTable": 12
+      },
+      "link_symbols": {
+        "psxVSyncCallbacks": "0x8008c734",
+        "psxVSyncCount": "0x8008c754",
+        "psxVSyncReg": "0x8008c758"
       }
     }
   ]

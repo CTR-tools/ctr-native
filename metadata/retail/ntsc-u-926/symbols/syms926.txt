@@ -1192,6 +1192,7 @@
 80072ef8 DrawSyncCallback
 80072f58 SetDispMask
 80072ff0 DrawSync
+80073058 psxGpuCheckRect
 // unknown 80073058 ------ Not the same as "ClearImage" in EuroDemo53
 80073174 LoadImage
 800731d4 StoreImage
@@ -1382,6 +1383,12 @@
 8007c830 DeliverEvent
 8007c840 _SpuCallback
 8007c870 GPU_cw
+8007c880 startIntrVSync
+8007c8d8 _trapIntrVSync
+8007c944 _setIntrVSync
+8007c970 _clearIntrVSyncTable
+8007c9a0 PSX_SDK_IntrVSync_EndOfFile // Code/padding endpoint; separate SDK version metadata follows.
+8007c9a8 puts
 8007c9c0 ChangeClearPAD
 8007c9d0 ChangeClearRCnt
 8007d554 PadSetCmd
@@ -1432,6 +1439,7 @@
 8008060c InitHeap
 80080630 ReadInitPadFlag
 80080640 InitCARD2
+80080650 _patch_card_low
 800806dc _patch_card
 8008077c _patch_card2
 800807ec _copy_memcard_patch
