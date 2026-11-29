@@ -5,7 +5,10 @@
 `platform/custom-characters/` scans `assets/characters/`. Each character has a
 `character.ini` with these sections:
 
-- `[character]`: stable `id`, `name`, `short_name`, `author`, retail `base` and boolean `active` (`on`/`off`).
+- `[character]`: stable `id`, `name`, `short_name`, `author`, retail `base`, default
+  `mask` and `engine`, and boolean `active` (`on`/`off`). Storage keeps `mask` and
+  `engine` as text; `character_policy.h` owns their names and resolves a missing or
+  unknown value to the base's retail default.
 - `[assets]`: `hi`, `med`, `low`, `icon_pixels` and `icon_clut` file references.
 - `[audio]`: character-local voice references keyed by retail role (`NativeCharacterLibrary_VoiceKey`):
   short voices `boost_short` and `hurt_short` (the two OtherFX grunts); lines `boost_1`–`2`
@@ -52,8 +55,11 @@ prepared active roster.
 
 The stable identity is independent of the directory, roster position and retail
 compatibility ID. `base` resolves through `GAME_CHARACTER_METADATA[].name_Debug`
-and supplies physics and retail fallbacks. `CustomCharacter_Select` owns each
-driver's resource snapshot, including identity, base and asset paths.
+and supplies retail fallbacks. `CustomCharacter_Select` owns each driver's
+resource snapshot, including identity, base, asset paths and the resolved mask
+and engine. `character_defaults.h` serves each driver's default engine and mask
+to vehicles, engine audio, chaos, hints and character selection, falling back to
+the retail character when no custom is selected.
 Different customs may share a base or coexist with that retail character.
 Saved retail-only IDs must not be interpreted as current custom identities.
 
@@ -105,9 +111,9 @@ The detector also imports changed portraits and voice resources:
 Unsupported optional resources and wholly unchanged resource sets retain retail fallback.
 Source slot identity is stored separately from the review's editable base. As for
 installed packages, storage validates only the text; the game's base policy decides
-whether a fallback base is usable. Default
-names still derive from the patch filename and source slot; language strings are
-not extracted. Nonstandard loaders and composite model packs are outside this
+whether a fallback base is usable. The game's retail lookup also supplies the
+source slot's mask and engine names, which become the candidate's defaults.
+Nonstandard loaders and composite model packs are outside this
 detector. Track review precedes character review; inclusion is independent and only
 the final confirmation publishes either library.
 

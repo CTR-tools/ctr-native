@@ -154,7 +154,7 @@ static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharact
 	}
 	for (size_t slot = 0; slot < batch->slots; slot++)
 	{
-		struct NativeCharacterRetailSource source;
+		struct NativeCharacterRetailSource source = {0};
 		if (!batch->retail((int)slot, &source)) { return LNG_EXPANDED_PATCH_READ_PREPARED_FAILED; }
 		const char *slotName = source.fileName;
 		bool changed[NATIVE_CHARACTER_MODEL_DETAILS] = {false};
@@ -199,6 +199,8 @@ static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharact
 		else { SDL_snprintf(metadata->name, sizeof(metadata->name), "%s %s", name, slotName); }
 		if (customShort != NULL) { SDL_strlcpy(metadata->shortName, customShort, sizeof(metadata->shortName)); }
 		SDL_strlcpy(metadata->base, slotName, sizeof(metadata->base));
+		if (source.mask != NULL) { SDL_strlcpy(metadata->mask, source.mask, sizeof(metadata->mask)); }
+		if (source.engine != NULL) { SDL_strlcpy(metadata->engine, source.engine, sizeof(metadata->engine)); }
 		char modelsDirectory[NATIVE_CHARACTER_PATH_BYTES];
 		if (!CharacterImport_Path(modelsDirectory, metadata->directory, "models") || !SDL_CreateDirectory(modelsDirectory))
 		{
@@ -261,16 +263,23 @@ static int CharacterImport_FinishEdit(struct NativeCharacterImport *batch, size_
 }
 
 int NativeCharacterImport_Update(struct NativeCharacterImport *batch, size_t index,
-    const char *name, const char *shortName, const char *author, const char *base, bool included)
+    const struct NativeCharacterImportFields *fields, bool included)
 {
-	if (name == NULL || shortName == NULL || author == NULL || base == NULL) { return 0; }
+	if (fields == NULL) { return 0; }
+	const char *values[] = {fields->name, fields->shortName, fields->author, fields->base, fields->mask, fields->engine};
+	for (size_t i = 0; i < SDL_arraysize(values); i++)
+	{
+		if (values[i] == NULL) { return 0; }
+	}
 	struct NativeCharacterMetadata *edited = CharacterImport_BeginEdit(batch, index);
 	if (edited == NULL) { return 0; }
+	char *targets[] = {edited->name, edited->shortName, edited->author, edited->base, edited->mask, edited->engine};
 	/* Reject truncation here; the manifest writer validates the text itself. */
-	bool valid = SDL_strlcpy(edited->name, name, sizeof(edited->name)) < sizeof(edited->name) &&
-	             SDL_strlcpy(edited->shortName, shortName, sizeof(edited->shortName)) < sizeof(edited->shortName) &&
-	             SDL_strlcpy(edited->author, author, sizeof(edited->author)) < sizeof(edited->author) &&
-	             SDL_strlcpy(edited->base, base, sizeof(edited->base)) < sizeof(edited->base);
+	bool valid = true;
+	for (size_t i = 0; valid && i < SDL_arraysize(values); i++)
+	{
+		valid = SDL_strlcpy(targets[i], values[i], NATIVE_CHARACTER_TEXT_BYTES) < NATIVE_CHARACTER_TEXT_BYTES;
+	}
 	int ok = CharacterImport_FinishEdit(batch, index, edited, valid);
 	if (ok) { batch->items[index].candidate.included = included; }
 	return ok;

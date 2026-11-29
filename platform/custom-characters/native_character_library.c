@@ -109,6 +109,8 @@ static int NativeCharacterLibrary_MetadataValue(struct NativeCharacterMetadata *
 		{"short_name", metadata->shortName},
 		{"author", metadata->author},
 		{"base", metadata->base},
+		{"mask", metadata->mask},
+		{"engine", metadata->engine},
 	};
 	for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); i++)
 	{
@@ -474,7 +476,9 @@ static bool NativeCharacterLibrary_ValidText(const struct NativeCharacterMetadat
 	return NativeIni_ValidText(entry->name, sizeof(entry->name), false) &&
 	       NativeIni_ValidText(entry->shortName, sizeof(entry->shortName), true) &&
 	       NativeIni_ValidText(entry->author, sizeof(entry->author), true) &&
-	       NativeIni_ValidText(entry->base, sizeof(entry->base), false);
+	       NativeIni_ValidText(entry->base, sizeof(entry->base), false) &&
+	       NativeIni_ValidText(entry->mask, sizeof(entry->mask), true) &&
+	       NativeIni_ValidText(entry->engine, sizeof(entry->engine), true);
 }
 
 static bool NativeCharacterLibrary_ImportWriter(FILE *file, const void *context)
@@ -486,6 +490,8 @@ static bool NativeCharacterLibrary_ImportWriter(FILE *file, const void *context)
 	          NativeIni_WriteValue(file, "short_name", entry->shortName) &&
 	          NativeIni_WriteValue(file, "author", entry->author) &&
 	          NativeIni_WriteValue(file, "base", entry->base) &&
+	          NativeIni_WriteValue(file, "mask", entry->mask) &&
+	          NativeIni_WriteValue(file, "engine", entry->engine) &&
 	          NativeIni_WriteSection(file, "assets");
 	for (int detail = 0; ok && detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
 	{
@@ -535,12 +541,14 @@ int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *edited)
 	{
 		return 0;
 	}
-	enum { CHARACTER_FIELDS = 5 };
+	enum { CHARACTER_FIELDS = 7 };
 	struct NativeIniUpdate updates[CHARACTER_FIELDS + NATIVE_CHARACTER_MODEL_DETAILS] = {
 		{"character", "name", edited->name},
 		{"character", "short_name", edited->shortName[0] != '\0' ? edited->shortName : NULL},
 		{"character", "author", edited->author[0] != '\0' ? edited->author : NULL},
 		{"character", "base", edited->base},
+		{"character", "mask", edited->mask[0] != '\0' ? edited->mask : NULL},
+		{"character", "engine", edited->engine[0] != '\0' ? edited->engine : NULL},
 		{"character", "active", edited->active ? "on" : "off"},
 	};
 	for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)

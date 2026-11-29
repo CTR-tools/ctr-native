@@ -1,4 +1,5 @@
 #include <common.h>
+#include <character_defaults.h>
 #include <game/Vehicle/VehPhysForce.h>
 #include "RB_ChaosAudio.h"
 #include "RB_ChaosControls.h"
@@ -77,7 +78,7 @@ void Chaos_SetDrivingClass(struct Driver *driver, int next)
 {
 	struct ChaosRuntime *runtime = &sdata->chaosRuntime;
 	const int player = driver->driverID;
-	const int previous = Chaos_EngineClassForDriver(driver, GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[player]].engineID);
+	const int previous = Chaos_EngineClassForDriver(driver, Character_DriverEngine(player));
 	runtime->engineClass[player] = next;
 	runtime->engineClassChanged[player] = true;
 	VehBirth_SetConstsForClass(driver, next);
@@ -87,7 +88,7 @@ void Chaos_SetDrivingClass(struct Driver *driver, int next)
 static void Chaos_ChangeDrivingClass(struct Driver *driver)
 {
 	const int player = driver->driverID;
-	const int current = Chaos_EngineClassForDriver(driver, GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[player]].engineID);
+	const int current = Chaos_EngineClassForDriver(driver, Character_DriverEngine(player));
 	int next = ChaosEffect_NextRandom(&sdata->chaosRng) % (NUM_CLASSES - 1);
 	if (next >= current)
 	{

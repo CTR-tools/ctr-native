@@ -3,6 +3,7 @@
 
 #include <common.h>
 #include <ctr_gte_transfer.h>
+#include <character_defaults.h>
 
 // These bind vehicle call sites to the shared runtime layout. Page and
 // register arguments are inert here and exist to keep the call shapes uniform.

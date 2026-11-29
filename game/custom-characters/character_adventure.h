@@ -83,4 +83,14 @@ static inline int CustomCharacter_GetAdventureCharacterID(const struct AdvProgre
 	return SelectProfile_AdvMultiplayerPartner(settings);
 }
 
+// Default engine of an Adventure racer: its installed custom character's, otherwise its retail character's.
+static inline int CustomCharacter_GetAdventureEngine(const struct AdvProgress *profile, int slot, int player)
+{
+	const char *identity = CustomCharacter_GetAdventureIdentity(profile, slot, player);
+	const struct NativeCharacterMetadata *entry = identity != NULL && identity[0] != '\0' ? NativeCharacterLibrary_Find(identity) : NULL;
+	if (entry != NULL && CustomCharacter_GetBaseID(entry->base) >= 0) { return CustomCharacter_GetEngine(entry); }
+	int character = CustomCharacter_GetAdventureCharacterID(profile, slot, player);
+	return character >= 0 && character < GAME_CHARACTER_COUNT ? GAME_CHARACTER_METADATA[character].engineID : BALANCED;
+}
+
 #endif

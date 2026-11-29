@@ -15,6 +15,8 @@ struct CustomCharacterSelection
 	char iconClut[1024];
 	char audioDirectory[1024];
 	int baseID;
+	int engine;
+	bool maskAku;
 };
 
 struct CustomCharacterModelCache

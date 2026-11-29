@@ -20,6 +20,8 @@ static bool TestRetailSource(int id, struct NativeCharacterRetailSource *source)
 	source->fileName = s_testRetailNames[id];
 	source->longName = id * 2;
 	source->shortName = id * 2 + 1;
+	source->mask = id % 2 == 0 ? "aku" : "uka";
+	source->engine = id % 2 == 0 ? "speed" : "turn";
 	return true;
 }
 

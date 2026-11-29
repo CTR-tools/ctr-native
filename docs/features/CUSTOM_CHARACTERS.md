@@ -13,8 +13,9 @@ character models. It shows the track review when tracks are found, followed by
 **Review Characters** when characters are found; empty reviews are skipped.
 
 Use **Characters** to switch candidates and **Import** to include or exclude each
-one. Edit **Name**, **Short name** and **Author**, and choose the **Base character**
-that supplies physics and missing resources. When the patch renames the replaced
+one. Edit **Name**, **Short name** and **Author**, choose the **Base character**
+that supplies missing resources, and the default **Mask** and **Engine**, which
+start from the replaced character's. When the patch renames the replaced
 character, **Name** and **Short name** start from its new English names; otherwise
 the name combines the patch filename and the original character. Only modified
 HI/MED/LOW models are copied; a detail the patch leaves unchanged initially uses the
@@ -52,6 +53,8 @@ name = My Character
 short_name = Mine
 author = Character Creator
 base = polar
+mask = aku
+engine = turn
 
 [assets]
 hi = models/hi.ctr
@@ -62,8 +65,10 @@ icon_clut = icon/icon-clut.bin
 ```
 
 `id` must be unique and stable: saved Adventure profiles refer to it. `base`
-names the retail character providing physics and everything the package does
-not supply. File paths are relative to the character directory. `fallback`, or
+names the retail character providing everything the package does not supply.
+`mask` (`aku` or `uka`) and `engine` (`balanced`, `acceleration`, `speed`, `turn`
+or `max`) set the default mask and engine class; when omitted, the base
+character's are used. Mask modes and engine selection still apply on top. File paths are relative to the character directory. `fallback`, or
 omitting `med`/`low`, uses the base character's model for that detail. The game
 rescans the library at startup and when character selection opens.
 
@@ -87,8 +92,9 @@ Select a character to open its details, with its portrait:
 - **Active** turns the character on or off.
 - **Name**, **Short name** and **Author** open the keyboard editor
   (Enter saves, Esc cancels).
-- **Base character** changes the retail character used for physics and
-  fallbacks.
+- **Base character** changes the retail character used for fallbacks.
+- **Mask** switches the default mask between Aku Aku and Uka Uka.
+- **Engine** chooses the default engine class.
 - **Models** opens the model selector.
 - **Delete character** removes the character's directory after confirmation.
 

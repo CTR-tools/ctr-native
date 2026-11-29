@@ -1,4 +1,5 @@
 #include <common.h>
+#include <character_defaults.h>
 #include <game/Vehicle/VehPickupItem.h>
 #include <chaos/chaos_gate.h>
 #include <chaos/chaos_event.h>
@@ -208,7 +209,7 @@ void Chaos_Reset(void)
 				Chaos_ResetKartScale(driver);
 				if (i < (int)len(sdata->chaosRuntime.engineClassChanged) && sdata->chaosRuntime.engineClassChanged[i])
 				{
-					const int defaultClass = GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[driver->driverID]].engineID;
+					const int defaultClass = Character_DriverEngine(driver->driverID);
 					const int original = VehBirth_EngineClassForPlayer(driver->driverID, defaultClass);
 					VehBirth_SetConstsForClass(driver, original);
 					if (i < sdata->gGT->numPlyrCurrGame)

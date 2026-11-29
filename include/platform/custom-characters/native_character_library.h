@@ -17,6 +17,9 @@ struct NativeCharacterMetadata
 	char shortName[NATIVE_CHARACTER_TEXT_BYTES];
 	char author[NATIVE_CHARACTER_TEXT_BYTES];
 	char base[NATIVE_CHARACTER_TEXT_BYTES];
+	/* Default mask and engine names, resolved by the game; empty follows the base. */
+	char mask[NATIVE_CHARACTER_TEXT_BYTES];
+	char engine[NATIVE_CHARACTER_TEXT_BYTES];
 	char modelHi[NATIVE_CHARACTER_PATH_BYTES];
 	char modelMed[NATIVE_CHARACTER_PATH_BYTES];
 	char modelLow[NATIVE_CHARACTER_PATH_BYTES];

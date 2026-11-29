@@ -2,6 +2,7 @@
 #define CTR_CHARACTER_POLICY_H
 
 #include <common.h>
+#include <character_defaults.h>
 #include <platform/custom-characters/native_character_import.h>
 #include <platform/custom-characters/native_character_library.h>
 #include <stdio.h>
@@ -13,8 +14,20 @@ static inline const char *CustomCharacter_RetailName(int id)
 	return id >= 0 && id < GAME_CHARACTER_COUNT ? GAME_CHARACTER_METADATA[id].name_Debug : NULL;
 }
 
-// Importer lookup: the racer name matches CTR-tools' racer files, and the
-// display names index the English language file.
+// Manifest names of the default masks and engine classes.
+static inline const char *CustomCharacter_MaskName(bool aku)
+{
+	return aku ? "aku" : "uka";
+}
+
+static inline const char *CustomCharacter_EngineName(int engine)
+{
+	static const char *const names[NUM_CLASSES] = {"balanced", "acceleration", "speed", "turn", "max"};
+	return engine >= 0 && engine < NUM_CLASSES ? names[engine] : NULL;
+}
+
+// Importer lookup: the racer name matches CTR-tools' racer files, the display
+// names index the English language file, and mask and engine are the retail defaults.
 static inline bool CustomCharacter_ImportSource(int id, struct NativeCharacterRetailSource *source)
 {
 	const char *name = CustomCharacter_RetailName(id);
@@ -22,6 +35,8 @@ static inline bool CustomCharacter_ImportSource(int id, struct NativeCharacterRe
 	source->fileName = name;
 	source->longName = GAME_CHARACTER_METADATA[id].name_LNG_long;
 	source->shortName = GAME_CHARACTER_METADATA[id].name_LNG_short;
+	source->mask = CustomCharacter_MaskName(Character_RetailUsesAku(id));
+	source->engine = CustomCharacter_EngineName(GAME_CHARACTER_METADATA[id].engineID);
 	return true;
 }
 
@@ -34,6 +49,25 @@ static inline int CustomCharacter_GetBaseID(const char *base)
 		if (name != NULL && strcmp(base, name) == 0) { return i; }
 	}
 	return -1;
+}
+
+// A missing or unknown name follows the retail base.
+static inline int CustomCharacter_GetEngine(const struct NativeCharacterMetadata *entry)
+{
+	for (int engine = 0; engine < NUM_CLASSES; engine++)
+	{
+		if (strcmp(entry->engine, CustomCharacter_EngineName(engine)) == 0) { return engine; }
+	}
+	int base = CustomCharacter_GetBaseID(entry->base);
+	return base >= 0 ? GAME_CHARACTER_METADATA[base].engineID : BALANCED;
+}
+
+static inline bool CustomCharacter_UsesAku(const struct NativeCharacterMetadata *entry)
+{
+	if (strcmp(entry->mask, CustomCharacter_MaskName(true)) == 0) { return true; }
+	if (strcmp(entry->mask, CustomCharacter_MaskName(false)) == 0) { return false; }
+	int base = CustomCharacter_GetBaseID(entry->base);
+	return base >= 0 && Character_RetailUsesAku(base);
 }
 
 static inline const struct NativeCharacterMetadata *CustomCharacter_GetMenuEntry(size_t index)
@@ -90,6 +124,8 @@ static inline void CustomCharacter_Select(int driverID, const struct NativeChara
 
 	memcpy(selection->identity, entry->identity, sizeof(selection->identity));
 	selection->baseID = baseID;
+	selection->engine = CustomCharacter_GetEngine(entry);
+	selection->maskAku = CustomCharacter_UsesAku(entry);
 	for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
 	{
 		const char *path = NativeCharacterLibrary_ModelPath(entry, detail);
@@ -98,14 +134,6 @@ static inline void CustomCharacter_Select(int driverID, const struct NativeChara
 	memcpy(selection->iconPixels, entry->iconPixels, sizeof(selection->iconPixels));
 	memcpy(selection->iconClut, entry->iconClut, sizeof(selection->iconClut));
 	memcpy(selection->audioDirectory, entry->directory, sizeof(selection->audioDirectory));
-}
-
-static inline bool CustomCharacter_IsSelected(int driverID)
-{
-	if (driverID < 0 || driverID >= (int)len(sdata->customCharacters)) { return false; }
-	const struct CustomCharacterSelection *selection = &sdata->customCharacters[driverID];
-	return selection->identity[0] != '\0' && selection->baseID >= 0 &&
-	       selection->baseID < GAME_CHARACTER_COUNT && data.characterIDs[driverID] == selection->baseID;
 }
 
 static inline void CustomCharacter_ClearDriversFrom(int driverID)

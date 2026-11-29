@@ -9,7 +9,7 @@ static void SelectProfile_ApplyAdvMultiplayerCharacter(void);
 static const struct AdvMultiplayerSettings *SelectProfile_AdvSettingsToShow(const struct AdvProgress *adv, int slot);
 static b32 SelectProfile_CardSlotIsChaos(int slot);
 static enum DifficultyLevel SelectProfile_AdvDifficultyToShow(const struct AdvProgress *adv, int slot);
-static int SelectProfile_EngineToShow(const struct AdvProgress *adv, int slot, int player, int character);
+static int SelectProfile_EngineToShow(const struct AdvProgress *adv, int slot, int player, int defaultEngine);
 
 static const char *SelectProfile_DifficultyLabel(enum DifficultyLevel difficulty)
 {
@@ -145,8 +145,9 @@ static void SelectProfile_DrawEngineLabel(const struct AdvProgress *adv, int slo
 	{
 		return;
 	}
-	const int engine = SelectProfile_EngineToShow(adv, slot, player, character);
-	if (engine == GAME_CHARACTER_METADATA[character].engineID)
+	const int defaultEngine = CustomCharacter_GetAdventureEngine(adv, slot, player);
+	const int engine = SelectProfile_EngineToShow(adv, slot, player, defaultEngine);
+	if (engine == defaultEngine)
 	{
 		return;
 	}
@@ -730,7 +731,7 @@ static struct MemcardData *SelectProfile_MemcardData(void)
 	return (struct MemcardData *)sdata->ptrToMemcardBuffer2;
 }
 
-static int SelectProfile_EngineToShow(const struct AdvProgress *adv, int slot, int player, int character)
+static int SelectProfile_EngineToShow(const struct AdvProgress *adv, int slot, int player, int defaultEngine)
 {
 	u8 choice = 0;
 	if (adv == &sdata->advProgress || slot == sdata->advProfileIndex)
@@ -745,7 +746,7 @@ static int SelectProfile_EngineToShow(const struct AdvProgress *adv, int slot, i
 			choice = encoded & 0x0f;
 		}
 	}
-	return choice > 0 && choice <= NUM_CLASSES ? choice - 1 : GAME_CHARACTER_METADATA[character].engineID;
+	return choice > 0 && choice <= NUM_CLASSES ? choice - 1 : defaultEngine;
 }
 
 static struct MemcardProfile *SelectProfile_MemcardProfile(void)

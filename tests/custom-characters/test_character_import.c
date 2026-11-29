@@ -33,6 +33,9 @@ static void CharacterImportTest_Discovery(const char *root)
 	               strcmp(second->metadata.modelMed, second->metadata.modelHi) == 0 &&
 	               strcmp(second->metadata.modelLow, second->metadata.modelHi) == 0,
 	               "missing details default to the highest-quality imported model");
+	CTR_TEST_CHECK(strcmp(first->metadata.mask, "aku") == 0 && strcmp(first->metadata.engine, "speed") == 0 &&
+	               strcmp(second->metadata.mask, "aku") == 0 && strcmp(second->metadata.engine, "speed") == 0,
+	               "mask and engine start from the source character's retail defaults");
 	CTR_TEST_CHECK(strcmp(first->metadata.name, "Example crash") == 0 && first->metadata.shortName[0] == '\0' &&
 	               strncmp(first->metadata.identity, "xdelta:crash:", 13) == 0 &&
 	               strncmp(strrchr(first->metadata.directory, '/'), "/crash-", 7) == 0,
@@ -44,15 +47,20 @@ static void CharacterImportTest_Discovery(const char *root)
 	               "identity and package directory use the normalized custom short name");
 	char identity[NATIVE_CHARACTER_TEXT_BYTES];
 	SDL_strlcpy(identity, first->metadata.identity, sizeof(identity));
-	CTR_TEST_CHECK(NativeCharacterImport_Update(batch, 0, "Edited", "ED", "Author", "papu", true) &&
-	               strcmp(first->metadata.identity, identity) == 0 && strcmp(first->metadata.base, "papu") == 0 && first->sourceID == 0,
-	               "review edits the retail fallback without changing stable identity or source grouping");
-	CTR_TEST_CHECK(!NativeCharacterImport_Update(batch, 0, "Bad\nName", "", "", "polar", true) &&
-	               strcmp(first->metadata.name, "Edited") == 0, "invalid review edits preserve the prepared metadata");
+	struct NativeCharacterImportFields fields = {"Edited", "ED", "Author", "papu", "uka", "max"};
+	CTR_TEST_CHECK(NativeCharacterImport_Update(batch, 0, &fields, true) &&
+	               strcmp(first->metadata.identity, identity) == 0 && strcmp(first->metadata.base, "papu") == 0 &&
+	               strcmp(first->metadata.mask, "uka") == 0 && strcmp(first->metadata.engine, "max") == 0 && first->sourceID == 0,
+	               "review edits the retail fallback, mask and engine without changing stable identity or source grouping");
+	fields = (struct NativeCharacterImportFields){"Bad\nName", "", "", "polar", "aku", "speed"};
+	CTR_TEST_CHECK(!NativeCharacterImport_Update(batch, 0, &fields, true) &&
+	               strcmp(first->metadata.name, "Edited") == 0 && strcmp(first->metadata.mask, "uka") == 0,
+	               "invalid review edits preserve the prepared metadata");
 	char overlong[NATIVE_CHARACTER_TEXT_BYTES + 1] = {0};
 	memset(overlong, 'x', sizeof(overlong) - 1);
 	/* Proof against copying with silent truncation: the stored name must not change. */
-	CTR_TEST_CHECK(!NativeCharacterImport_Update(batch, 0, overlong, "", "", "polar", true) &&
+	fields.name = overlong;
+	CTR_TEST_CHECK(!NativeCharacterImport_Update(batch, 0, &fields, true) &&
 	               strcmp(first->metadata.name, "Edited") == 0, "review rejects text longer than the manifest field");
 	CTR_TEST_CHECK(NativeCharacterImport_SetModel(batch, 0, NATIVE_CHARACTER_MODEL_HI, "models/med.ctr") &&
 	               strcmp(first->metadata.modelHi, first->metadata.modelMed) == 0,
@@ -66,7 +74,8 @@ static void CharacterImportTest_Discovery(const char *root)
 	struct NativeCharacterMetadata *snapshot = malloc(sizeof(*snapshot));
 	if (snapshot == NULL) { CtrTest_Bail("cannot allocate metadata snapshot"); }
 	CTR_TEST_CHECK(NativeCharacterLibrary_ReadMetadata(first->metadata.directory, snapshot) &&
-	               strcmp(snapshot->name, "Edited") == 0 && snapshot->modelHi[0] == '\0' && snapshot->modelMed[0] != '\0',
+	               strcmp(snapshot->name, "Edited") == 0 && snapshot->modelHi[0] == '\0' && snapshot->modelMed[0] != '\0' &&
+	               strcmp(snapshot->mask, "uka") == 0 && strcmp(snapshot->engine, "max") == 0,
 	               "prepared manifests round trip through the library owner with explicit missing-detail fallback");
 	CharacterImport_Path(snapshot->iconPixels, snapshot->directory, "icon/pixels.bin");
 	CharacterImport_Path(snapshot->iconClut, snapshot->directory, "icon/palette.bin");

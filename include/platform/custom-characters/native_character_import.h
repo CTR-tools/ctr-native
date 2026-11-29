@@ -14,12 +14,20 @@ struct NativeCharacterImportCandidate
 	int sourceID; /* Source asset slot, never the editable fallback. */
 };
 
-/* A retail racer the importer can detect: its CTR-tools file name and the English
-   text indices of its long and short display names. The game owns the table. */
+/* A retail racer the importer can detect: its CTR-tools file name, the English
+   text indices of its long and short display names, and the manifest names of its
+   default mask and engine. The game owns the table. */
 struct NativeCharacterRetailSource
 {
 	const char *fileName;
 	int longName, shortName;
+	const char *mask, *engine;
+};
+
+/* Review-editable manifest text; every field is required. */
+struct NativeCharacterImportFields
+{
+	const char *name, *shortName, *author, *base, *mask, *engine;
 };
 
 /* Fills the source for a retail ID; false past the roster. Called from the import worker. */
@@ -35,7 +43,7 @@ size_t NativeCharacterImport_Count(const struct NativeCharacterImport *batch);
 size_t NativeCharacterImport_IncludedCount(const struct NativeCharacterImport *batch);
 const struct NativeCharacterImportCandidate *NativeCharacterImport_Get(const struct NativeCharacterImport *batch, size_t index);
 int NativeCharacterImport_Update(struct NativeCharacterImport *batch, size_t index,
-    const char *name, const char *shortName, const char *author, const char *base, bool included);
+    const struct NativeCharacterImportFields *fields, bool included);
 int NativeCharacterImport_SetShortVoice(struct NativeCharacterImport *batch, size_t index, int voice,
     const void *header, const void *sample, size_t size);
 int NativeCharacterImport_SetModel(struct NativeCharacterImport *batch, size_t index, int detail, const char *relativePath);

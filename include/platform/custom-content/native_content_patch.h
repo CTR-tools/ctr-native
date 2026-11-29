@@ -23,8 +23,7 @@ enum NativeContentPatchStage
 size_t NativeContentPatch_CharacterCount(void);
 size_t NativeContentPatch_IncludedCharacterCount(void);
 const struct NativeCharacterImportCandidate *NativeContentPatch_Character(size_t index);
-int NativeContentPatch_UpdateCharacter(size_t index, const char *name, const char *shortName,
-    const char *author, const char *base, bool included);
+int NativeContentPatch_UpdateCharacter(size_t index, const struct NativeCharacterImportFields *fields, bool included);
 int NativeContentPatch_SetCharacterModel(size_t index, int detail, const char *relativePath);
 
 /* One local import job at a time. All returned text remains owned by the job. */

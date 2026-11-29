@@ -1,4 +1,5 @@
 #include <common.h>
+#include <character_defaults.h>
 #include <game/custom-characters/character_adventure.h>
 #include <custom-characters/character_resources.h>
 #include <widescreen.h>
@@ -1109,7 +1110,7 @@ dontDrawSelectCharacter:
 			const u32 engineButtons = MM_GAME_BUTTON_TAPS[playerIndex] & (BTN_L1 | BTN_R1);
 			if (engineButtons != 0)
 			{
-				const int defaultClass = GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[playerIndex]].engineID;
+				const int defaultClass = Character_DriverEngine(playerIndex);
 				int engineClass = VehBirth_EngineClassForPlayer(playerIndex, defaultClass);
 				engineClass = (engineClass + ((engineButtons & BTN_L1) != 0 ? NUM_CLASSES - 1 : 1)) % NUM_CLASSES;
 				sdata->selectedEngineClass[playerIndex] = engineClass + 1;
@@ -1522,7 +1523,7 @@ outerPlayerLoopComplete:
 		windowRect.h = MM_CHARACTER_SELECT_WINDOW_HEIGHT;
 		if (g_config.engineSelection && MM_CHARACTER_SELECT_MENU_STATE == IN_MENU)
 		{
-			const int defaultClass = GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[playerIndex]].engineID;
+			const int defaultClass = Character_DriverEngine(playerIndex);
 			const int engine = VehBirth_EngineClassForPlayer(playerIndex, defaultClass);
 			if (windowRect.w >= 120 && windowRect.h >= 48)
 			{

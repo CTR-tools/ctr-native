@@ -37,7 +37,7 @@ static void TestCharacterMetadata(const char *directory, const char *modelPath)
 	{
 		CtrTest_Bail("could not open the character metadata fixture");
 	}
-	fputs("[character]\nid=fixture\nname=Fixture\nshort_name=FX\nauthor=Tests\nbase=polar\n"
+	fputs("[character]\nid=fixture\nname=Fixture\nshort_name=FX\nauthor=Tests\nbase=polar\nmask=uka\nengine=speed\n"
 	      "ignored malformed line\n"
 	      "[assets]\nhi=model.ctr\n[audio]\nboost_short=audio/impact.adpcm\nother_3=audio/last.xa\n"
 	      "short_01=../ignored\nline_18=../ignored\nother_4=../ignored\n"
@@ -59,7 +59,8 @@ static void TestCharacterMetadata(const char *directory, const char *modelPath)
 	CTR_TEST_CHECK(!NativeCharacterLibrary_RefreshAssets() && NativeCharacterLibrary_Get(0) == metadata,
 	               "an unavailable asset root preserves the previously prepared library");
 	CTR_TEST_CHECK(strcmp(metadata->identity, "fixture") == 0 && strcmp(metadata->name, "Fixture") == 0 &&
-	               strcmp(metadata->shortName, "FX") == 0 && strcmp(metadata->author, "Tests") == 0 && strcmp(metadata->base, "polar") == 0,
+	               strcmp(metadata->shortName, "FX") == 0 && strcmp(metadata->author, "Tests") == 0 && strcmp(metadata->base, "polar") == 0 &&
+	               strcmp(metadata->mask, "uka") == 0 && strcmp(metadata->engine, "speed") == 0,
 	               "the character section stores every supported metadata field");
 	CTR_TEST_CHECK(strstr(metadata->modelHi, "/model.ctr") != NULL,
 	               "the assets section resolves the character-local model path");
@@ -156,11 +157,14 @@ static void TestCharacterManagement(const char *root, const char *modelPath)
 	struct NativeCharacterMetadata edited = *zed;
 	strcpy(edited.name, "Zed Prime");
 	strcpy(edited.author, "Tests");
+	strcpy(edited.mask, "aku");
+	strcpy(edited.engine, "acceleration");
 	CTR_TEST_CHECK(NativeCharacterLibrary_Save(&edited) && zed == NativeCharacterLibrary_Find("zed") && strcmp(zed->name, "Zed Prime") == 0,
 	               "saving publishes in place, so borrowed entry addresses stay valid");
 	CTR_TEST_CHECK(FileContains(zedIni, "; kept comment") && FileContains(zedIni, "boost_short=audio/a.adpcm") &&
 	               FileContains(zedIni, "name = Zed Prime") && FileContains(zedIni, "author = Tests") && FileContains(zedIni, "hi = hi.ctr") &&
-	               FileContains(zedIni, "med = fallback"),
+	               FileContains(zedIni, "med = fallback") && FileContains(zedIni, "mask = aku") &&
+	               FileContains(zedIni, "engine = acceleration"),
 	               "character.ini keeps unrelated lines and records every model choice relative to the package");
 	strcpy(edited.name, "bad\nname");
 	CTR_TEST_CHECK(!NativeCharacterLibrary_Save(&edited) && strcmp(zed->name, "Zed Prime") == 0,

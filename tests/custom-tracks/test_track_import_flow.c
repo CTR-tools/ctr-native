@@ -71,10 +71,9 @@ size_t NativeContentPatch_CharacterCount(void) { return s_characterCount; }
 size_t NativeContentPatch_IncludedCharacterCount(void) { return s_characterCount != 0 && s_characterCandidate.included ? 1 : 0; }
 const struct NativeCharacterImportCandidate *NativeContentPatch_Character(size_t index)
 { return index < s_characterCount ? &s_characterCandidate : NULL; }
-int NativeContentPatch_UpdateCharacter(size_t index, const char *name, const char *shortName,
-    const char *author, const char *base, bool included)
+int NativeContentPatch_UpdateCharacter(size_t index, const struct NativeCharacterImportFields *fields, bool included)
 {
-	(void)index; (void)name; (void)shortName; (void)author; (void)base;
+	(void)index; (void)fields;
 	s_characterCandidate.included = included;
 	return 1;
 }

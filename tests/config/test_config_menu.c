@@ -306,6 +306,7 @@ static u32 *s_characterIconOT;
 static int s_characterFrameDraws;
 static size_t s_modelChoices;
 static int s_modelPrepares;
+const char *UI_EngineStats_ClassName(int engine) { (void)engine; return "ENGINE"; }
 size_t NativeCharacterLibrary_Count(void) { return s_characterInstalled ? 1 : 0; }
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index) { return s_characterInstalled && index == 0 ? &s_characterFixture : NULL; }
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity)

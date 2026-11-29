@@ -38,6 +38,9 @@ static inline const char *CharacterEdit_Value(const struct NativeCharacterMetada
 		int base = CustomCharacter_GetBaseID(entry->base);
 		return base >= 0 ? sdata->lngStrings[GAME_CHARACTER_METADATA[base].name_LNG_long] : entry->base;
 	}
+	case CHARACTER_MENU_MASK:
+		return LANG_GetString(CustomCharacter_UsesAku(entry) ? LNG_EXPANDED_CHARACTERS_MASK_AKU : LNG_EXPANDED_CHARACTERS_MASK_UKA);
+	case CHARACTER_MENU_ENGINE: return UI_EngineStats_ClassName(CustomCharacter_GetEngine(entry));
 	default: return NULL;
 	}
 }
@@ -46,7 +49,8 @@ static inline void CharacterEdit_DrawField(const struct NativeCharacterMetadata 
     const char *editing, int y, u32 *ot)
 {
 	static const int labels[] = {LNG_EXPANDED_TRACKS_NAME, LNG_EXPANDED_CHARACTERS_SHORT_NAME,
-	    LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_CHARACTERS_BASE, LNG_EXPANDED_CHARACTERS_MODELS};
+	    LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_CHARACTERS_BASE, LNG_EXPANDED_CHARACTERS_MASK,
+	    LNG_EXPANDED_CHARACTERS_ENGINE, LNG_EXPANDED_CHARACTERS_MODELS};
 	if (field < CHARACTER_MENU_NAME || field > CHARACTER_MENU_MODELS) { return; }
 	ContentMenu_DrawLabel(LANG_GetString(labels[field - CHARACTER_MENU_NAME]), enabled, y, ot);
 	if (editing != NULL)
@@ -75,11 +79,29 @@ static inline void CharacterEdit_SetText(struct NativeCharacterMetadata *entry, 
 	if (target != NULL) { snprintf(target, NATIVE_CHARACTER_TEXT_BYTES, "%s", value); }
 }
 
-static inline const char *CharacterEdit_StepBase(const struct NativeCharacterMetadata *entry, int direction)
+// Steps a choice row of an edited copy; false for the other rows.
+static inline bool CharacterEdit_Step(struct NativeCharacterMetadata *edited, int field, int direction)
 {
-	int base = CustomCharacter_GetBaseID(entry->base);
-	base = base < 0 ? 0 : (base + GAME_CHARACTER_COUNT + direction) % GAME_CHARACTER_COUNT;
-	return CustomCharacter_RetailName(base);
+	switch (field)
+	{
+	case CHARACTER_MENU_BASE:
+	{
+		int base = CustomCharacter_GetBaseID(edited->base);
+		base = base < 0 ? 0 : (base + GAME_CHARACTER_COUNT + direction) % GAME_CHARACTER_COUNT;
+		snprintf(edited->base, sizeof(edited->base), "%s", CustomCharacter_RetailName(base));
+		return true;
+	}
+	case CHARACTER_MENU_MASK:
+		snprintf(edited->mask, sizeof(edited->mask), "%s", CustomCharacter_MaskName(!CustomCharacter_UsesAku(edited)));
+		return true;
+	case CHARACTER_MENU_ENGINE:
+	{
+		int engine = (CustomCharacter_GetEngine(edited) + NUM_CLASSES + direction) % NUM_CLASSES;
+		snprintf(edited->engine, sizeof(edited->engine), "%s", CustomCharacter_EngineName(engine));
+		return true;
+	}
+	default: return false;
+	}
 }
 
 #endif

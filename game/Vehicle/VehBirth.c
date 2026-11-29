@@ -584,7 +584,7 @@ void VehBirth_EngineAudio_AllPlayers(void)
 	{
 		d = th->object;
 		driverID = d->driverID;
-		engine = GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[driverID]].engineID;
+		engine = Character_DriverEngine(driverID);
 		engine = Chaos_EngineClassForDriver(d, engine);
 		engine = EngineClass_AudioClass(engine);
 		CTR_PSX_MEMORY_BARRIER();
@@ -681,7 +681,7 @@ void VehBirth_NonGhost(struct Thread *t, int index)
 	d->terrainMeta2 = d->terrainMeta1;
 	if ((GAME_TRACKER->gameMode1 & GAME_MODE_MENU_OR_CUTSCENE_MASK) == 0 && playerIndex < GAME_TRACKER->numPlyrCurrGame)
 	{
-		const int defaultClass = GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[playerIndex]].engineID;
+		const int defaultClass = Character_DriverEngine(playerIndex);
 		VehBirth_SetConstsForClass(d, VehBirth_EngineClassForPlayer(playerIndex, defaultClass));
 	}
 	else

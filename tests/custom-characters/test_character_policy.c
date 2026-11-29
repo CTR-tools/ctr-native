@@ -302,6 +302,32 @@ static void TestAdventureCardStorage(void)
 	               "loading a ghost does not clear the loaded Adventure card identities");
 }
 
+static void TestMaskAndEngine(void)
+{
+	CTR_TEST_SECTION("selection snapshots the custom mask and engine, falling back to the base");
+	ResetSelection();
+	data.MetaDataCharacters[POLAR].engineID = TURN;
+	data.MetaDataCharacters[PAPU_PAPU].engineID = SPEED;
+	strcpy(s_character.mask, "uka");
+	strcpy(s_character.engine, "max");
+	CustomCharacter_Select(0, &s_character);
+	CTR_TEST_CHECK(!sdata->customCharacters[0].maskAku && sdata->customCharacters[0].engine == CUSTOM_MAX,
+	               "manifest names override the base's mask and engine");
+	strcpy(s_character.mask, "");
+	strcpy(s_character.engine, "unknown");
+	CustomCharacter_Select(0, &s_character);
+	CTR_TEST_CHECK(sdata->customCharacters[0].maskAku && sdata->customCharacters[0].engine == TURN,
+	               "missing or unknown names follow the retail base");
+	strcpy(s_character.base, "papu");
+	CTR_TEST_CHECK(!CustomCharacter_UsesAku(&s_character) && CustomCharacter_GetEngine(&s_character) == SPEED,
+	               "the fallback follows a changed base");
+	struct NativeCharacterRetailSource source = {0};
+	CTR_TEST_CHECK(CustomCharacter_ImportSource(POLAR, &source) && strcmp(source.mask, "aku") == 0 &&
+	               strcmp(source.engine, "turn") == 0, "the importer receives the retail mask and engine names");
+	strcpy(s_character.mask, "");
+	strcpy(s_character.engine, "");
+}
+
 static void TestSelectionBackup(void)
 {
 	CTR_TEST_SECTION("menu backup restores IDs and custom resource snapshots together");
@@ -527,6 +553,7 @@ int main(void)
 	CTR_TEST_CHECK(memcmp(&saved, &sdata->customCharacters[0], sizeof(saved)) == 0 &&
 	               !CustomCharacter_IsSelected(-1) && !CustomCharacter_IsSelected(len(sdata->customCharacters)),
 	               "out-of-range player slots cannot change a real player's selection");
+	TestMaskAndEngine();
 	TestSelectionBackup();
 	TestActivation();
 	TestAdventureSelections();

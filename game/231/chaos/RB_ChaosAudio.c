@@ -1,4 +1,5 @@
 #include <common.h>
+#include <character_defaults.h>
 #include <platform/native_audio.h>
 #include "RB_ChaosAudio.h"
 #include "RB_ChaosRuntime.h"
@@ -155,7 +156,7 @@ bool Chaos_ShouldFreezeAudioChannel(const struct ChannelStats *channel)
 		{
 			const struct Driver *driver = GAME_TRACKER->drivers[i];
 			if (driver != NULL && (driver->actionsFlagSet & ACTION_BOT) == 0 &&
-			    channel->soundID == EngineClass_AudioClass(Chaos_EngineClassForDriver(driver, GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[i]].engineID)) *
+			    channel->soundID == EngineClass_AudioClass(Chaos_EngineClassForDriver(driver, Character_DriverEngine(i))) *
 			        CHAOS_ENGINE_AUDIO_CLASS_STRIDE + i)
 			{
 				return Chaos_UsesPersonalPools() && !Chaos_PlayerHasTimeStop(i);

@@ -46,9 +46,11 @@ int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view)
 	return 1;
 }
 
-static int ContentImport_SaveCharacter(const char *name, const char *shortName, const char *author, const char *base, bool included)
+static int ContentImport_SaveCharacter(const struct NativeCharacterMetadata *edited, bool included)
 {
-	int ok = NativeContentPatch_UpdateCharacter(s_characterReviewIndex, name, shortName, author, base, included);
+	const struct NativeCharacterImportFields fields = {.name = edited->name, .shortName = edited->shortName,
+	    .author = edited->author, .base = edited->base, .mask = edited->mask, .engine = edited->engine};
+	int ok = NativeContentPatch_UpdateCharacter(s_characterReviewIndex, &fields, included);
 	s_contentImportMessage = ok ? LNG_TRACK_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
 	if (!ok) { OtherFX_Play(2, 1); }
 	return ok;
@@ -78,7 +80,7 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 		{
 			struct NativeCharacterMetadata edited = *entry;
 			CharacterEdit_SetText(&edited, s_characterReviewRow, NativeTextEdit_Value());
-			ContentImport_SaveCharacter(edited.name, edited.shortName, edited.author, edited.base, candidate->included);
+			ContentImport_SaveCharacter(&edited, candidate->included);
 		}
 		NativeTextEdit_Close();
 		s_characterReviewEditing = 0;
@@ -104,12 +106,13 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 	}
 	else if (row == CHARACTER_MENU_STATUS && change)
 	{
-		ContentImport_SaveCharacter(entry->name, entry->shortName, entry->author, entry->base, !candidate->included);
+		ContentImport_SaveCharacter(entry, !candidate->included);
 	}
-	else if (row == CHARACTER_MENU_BASE && change)
+	else if ((row == CHARACTER_MENU_BASE || row == CHARACTER_MENU_MASK || row == CHARACTER_MENU_ENGINE) && change)
 	{
-		ContentImport_SaveCharacter(entry->name, entry->shortName, entry->author,
-		    CharacterEdit_StepBase(entry, direction), candidate->included);
+		struct NativeCharacterMetadata edited = *entry;
+		CharacterEdit_Step(&edited, row, direction);
+		ContentImport_SaveCharacter(&edited, candidate->included);
 	}
 	else if (confirm && row >= CHARACTER_MENU_NAME && row <= CHARACTER_MENU_AUTHOR)
 	{

@@ -34,6 +34,8 @@ enum CustomCharactersDetailRow
 	CUSTOM_CHARACTERS_ROW_SHORT_NAME = CHARACTER_MENU_SHORT_NAME - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_AUTHOR = CHARACTER_MENU_AUTHOR - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_BASE = CHARACTER_MENU_BASE - CHARACTER_MENU_INSTALLED_OFFSET,
+	CUSTOM_CHARACTERS_ROW_MASK = CHARACTER_MENU_MASK - CHARACTER_MENU_INSTALLED_OFFSET,
+	CUSTOM_CHARACTERS_ROW_ENGINE = CHARACTER_MENU_ENGINE - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_MODELS = CHARACTER_MENU_MODELS - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_DELETE = CHARACTER_MENU_ACTION - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_BACK = CHARACTER_MENU_BACK - CHARACTER_MENU_INSTALLED_OFFSET,
@@ -249,10 +251,10 @@ static void CustomCharacters_FinishEditing(const struct NativeCharacterMetadata 
 	CustomCharacters_CloseEditor();
 }
 
-static void CustomCharacters_StepBase(const struct NativeCharacterMetadata *entry, int direction)
+static void CustomCharacters_Step(const struct NativeCharacterMetadata *entry, int row, int direction)
 {
 	struct NativeCharacterMetadata edited = *entry;
-	snprintf(edited.base, sizeof(edited.base), "%s", CharacterEdit_StepBase(entry, direction));
+	CharacterEdit_Step(&edited, row + CHARACTER_MENU_INSTALLED_OFFSET, direction);
 	CustomCharacters_Save(&edited);
 	if (s_customCharactersMessage == NULL) { OtherFX_Play(0, 1); }
 }
@@ -293,7 +295,9 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 		if (!confirm && s_customCharactersMessage == NULL) { OtherFX_Play(0, 1); }
 		break;
 	case CUSTOM_CHARACTERS_ROW_BASE:
-		CustomCharacters_StepBase(entry, direction != 0 ? direction : 1);
+	case CUSTOM_CHARACTERS_ROW_MASK:
+	case CUSTOM_CHARACTERS_ROW_ENGINE:
+		CustomCharacters_Step(entry, row, direction != 0 ? direction : 1);
 		break;
 	case CUSTOM_CHARACTERS_ROW_NAME:
 	case CUSTOM_CHARACTERS_ROW_SHORT_NAME:

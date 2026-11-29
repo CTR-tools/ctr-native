@@ -54,11 +54,10 @@ const struct NativeCharacterImportCandidate *NativeContentPatch_Character(size_t
 	return index < NativeContentPatch_CharacterCount() ? NativeCharacterImport_Get(s_trackPatchJob.characters, index) : NULL;
 }
 
-int NativeContentPatch_UpdateCharacter(size_t index, const char *name, const char *shortName,
-    const char *author, const char *base, bool included)
+int NativeContentPatch_UpdateCharacter(size_t index, const struct NativeCharacterImportFields *fields, bool included)
 {
 	return index < NativeContentPatch_CharacterCount() &&
-	       NativeCharacterImport_Update(s_trackPatchJob.characters, index, name, shortName, author, base, included);
+	       NativeCharacterImport_Update(s_trackPatchJob.characters, index, fields, included);
 }
 
 int NativeContentPatch_SetCharacterModel(size_t index, int detail, const char *relativePath)
