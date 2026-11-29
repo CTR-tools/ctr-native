@@ -1174,7 +1174,7 @@ void UI_RenderFrame_Wumpa3D_2P3P4P(struct GameTracker *gGT)
 	struct PushBuffer *wumpaPushBuffer;
 	u32 packedRect;
 
-	if (sdata->highDetailSplitScreenLevel)
+	if (sdata->fullDetailSplitScreenLevel)
 	{
 		// Full-detail multiplayer queues the original fruit models directly into
 		// pushBuffer_UI, so no VRAM-backed copy or HUD quad is needed here.

@@ -77,7 +77,7 @@ void UI_ThTick_CountPickup(struct Thread *bucket)
 
 	if (!isTimeCrate)
 	{
-		if (sdata->highDetailSplitScreenLevel)
+		if (sdata->fullDetailSplitScreenLevel)
 		{
 			fruitDriver = UI_Reward_FindFruitDriver(gGT, inst);
 			hideFinishedFruit = (fruitDriver == NULL) || ((fruitDriver->actionsFlagSet & ACTION_RACE_FINISHED) != 0) ||

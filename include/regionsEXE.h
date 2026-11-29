@@ -4089,6 +4089,9 @@ struct sData
 	// 8009AE28
 	char dataLibFiller[0x30];
 
+	// A 1P or relic LEV is loaded for a split-screen game, either through the
+	// high-quality option or because the mode has no multiplayer bundle.
+	b32 fullDetailSplitScreenLevel;
 	// Full-detail 1P rendering can retain up to 256 quadblocks. Multiplayer
 	// needs that capacity and a terminator independently for each viewport.
 	b32 highDetailSplitScreenLevel;

@@ -22,7 +22,7 @@ static void MainInit_SetRenderedQuadBlockDestinations(int numPlayers)
 		data.ptrRenderedQuadblockDestination_again[playerIndex] = retailDestination;
 	}
 
-	if (!sdata->highDetailSplitScreenLevel)
+	if (!sdata->fullDetailSplitScreenLevel)
 	{
 		return;
 	}
@@ -52,11 +52,11 @@ static void MainInit_AllocVisLists(int **lists, int numPlayers, int byteCount)
 	}
 }
 
-static void MainInit_InitHighDetailVisMem(struct VisMem *visMem, struct Level *level, int numPlayers)
+static void MainInit_InitFullDetailVisMem(struct VisMem *visMem, struct Level *level, int numPlayers)
 {
 	struct mesh_info *mesh = level->ptr_mesh_info;
 
-	if (!sdata->highDetailSplitScreenLevel || (numPlayers < 2) || (mesh == NULL))
+	if (!sdata->fullDetailSplitScreenLevel || (numPlayers < 2) || (mesh == NULL))
 	{
 		return;
 	}
@@ -129,7 +129,7 @@ void MainInit_VisMem(struct GameTracker *gGT)
 		visMem->visSCVertSrc[i] = NULL;
 	}
 
-	MainInit_InitHighDetailVisMem(visMem, level, gGT->numPlyrCurrGame);
+	MainInit_InitFullDetailVisMem(visMem, level, gGT->numPlyrCurrGame);
 	MainInit_InitVisMemBspListNodes(visMem, level->ptr_mesh_info, gGT->numPlyrCurrGame, (gGT->gameMode1 & ADVENTURE_ARENA) != 0);
 }
 
@@ -209,9 +209,9 @@ static int MainInit_GetRetailPrimMemSize(struct GameTracker *gGT)
 		if (levelID < GEM_STONE_VALLEY)
 		{
 			int retailSize = data.primMem_SizePerLEV_2P[levelID] << 10;
-			int highQualitySize = (data.primMem_SizePerLEV_1P[levelID] << 10) * 2;
+			int fullDetailSize = (data.primMem_SizePerLEV_1P[levelID] << 10) * 2;
 
-			return sdata->highDetailSplitScreenLevel && retailSize < highQualitySize ? highQualitySize : retailSize;
+			return sdata->fullDetailSplitScreenLevel && retailSize < fullDetailSize ? fullDetailSize : retailSize;
 		}
 
 		return 0x1e000;
@@ -221,9 +221,9 @@ static int MainInit_GetRetailPrimMemSize(struct GameTracker *gGT)
 		if (levelID < GEM_STONE_VALLEY)
 		{
 			int retailSize = data.primMem_SizePerLEV_4P[levelID] << 10;
-			int highQualitySize = (data.primMem_SizePerLEV_1P[levelID] << 10) * gGT->numPlyrCurrGame;
+			int fullDetailSize = (data.primMem_SizePerLEV_1P[levelID] << 10) * gGT->numPlyrCurrGame;
 
-			return sdata->highDetailSplitScreenLevel && retailSize < highQualitySize ? highQualitySize : retailSize;
+			return sdata->fullDetailSplitScreenLevel && retailSize < fullDetailSize ? fullDetailSize : retailSize;
 		}
 
 		return 0x25800;
