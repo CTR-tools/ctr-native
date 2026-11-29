@@ -1,0 +1,292 @@
+#include <ctr_compiler.h>
+#include <macros.h>
+
+// NOTE(aalhendi): Retail PsyQ 4.4 read-only string literals and compiler switch
+// jump tables across 0x80011a30..0x800123e0 (excluding ranges already owned by
+// matched PSX SDK code targets). Retail branch targets resolve via linker
+// symbols; native builds do not compile this unit.
+extern void psxVsprintfCaseL(void);
+extern void psxVsprintfCaseDefault(void);
+extern void psxVsprintfCaseXUpper(void);
+extern void psxVsprintfCaseC(void);
+extern void psxVsprintfCaseD(void);
+extern void psxVsprintfCaseH(void);
+extern void psxVsprintfCaseLong(void);
+extern void psxVsprintfCaseN(void);
+extern void psxVsprintfCaseO(void);
+extern void psxVsprintfCaseP(void);
+extern void psxVsprintfCaseS(void);
+extern void psxVsprintfCaseU(void);
+extern void psxVsprintfCaseXLower(void);
+
+extern void psxCdIntrCaseDataReady(void);
+extern void psxCdIntrCaseComplete(void);
+extern void psxCdIntrCaseAcknowledge(void);
+extern void psxCdIntrCaseDataEnd(void);
+extern void psxCdIntrCaseDiskError(void);
+
+struct PsxSdkRodataCdGpuHead
+{
+	char noneStr[16];
+	char cdInitFailed[32];
+	char spuTimeoutFmt[16];
+	char spuWaitIrqOn[16];
+	char spuWaitIrqOff[16];
+	char cdPathLevelErr[28];
+	char cdDirNotFound[24];
+	char cdSearchDiscErr[28];
+	char cdSearchFmt[32];
+	char cdFoundFmt[12];
+	char cdNotFoundFmt[16];
+	char cdNewmediaReadPvdErr[44];
+	char cdIsoMagic[8];
+	char cdNewmediaFmtErr[48];
+	char cdNewmediaPtErr[36];
+	char cdNewmediaSearchDir[32];
+	char cdNewmediaEntryFmt[20];
+	char cdNewmediaDirCount[36];
+	char cdCacheDirNotFound[32];
+	char cdCacheSearching[28];
+	char cdDot[4];
+	char cdDotDot[4];
+	char cdCacheFileFmt[28];
+	char cdCacheFileCount[36];
+	char gpuSysId[56];
+	char gpuResetGraphInfo[32];
+	char gpuResetGraphCall[20];
+	char gpuSetGraphDebug[44];
+	char gpuSetGraphQue[20];
+};
+
+struct PsxSdkRodataGpuRect
+{
+	char drawSyncCall[20];
+	char badRectFmt[12];
+	char rectCoordsFmt[20];
+	char labelPrefixFmt[4];
+	char clearImageName[12];
+	char clearImage2Name[12];
+};
+
+struct PsxSdkRodataGpuClearOTag
+{
+	char alignPad[2];
+	char clearOTagCall[24];
+};
+
+struct PsxSdkRodataGpuDispVsync
+{
+	char alignPad[3];
+	char drawOTagEnvCall[28];
+	char putDispEnvCall[24];
+	char gpuTimeoutFmt[52];
+	char loadImage2Name[12];
+	char vsyncTimeout[16];
+};
+
+struct PsxSdkRodataIoAndTables
+{
+	char padAlign[12];
+	char cdReadSectorErr[24];
+	char cdReadShellOpen[24];
+	char cdReadRetry[32];
+	char intrId[52];
+	char intrUnexpected[28];
+	char intrTimeout[32];
+	char hexUpper[20];
+	char hexLower[20];
+	const void *vsprintfJumpTable[45];
+	u32 vsprintfTablePad;
+	char cdCmdError[16];
+	char cdIsoMagic2[16];
+	char dmaStatusErr[32];
+	char mdecBadOption[28];
+	char mdecInSync[16];
+	char mdecOutSync[16];
+	char mdecTimeoutFmt[20];
+	char spuTimeoutFmt2[16];
+	char spuWaitReset[16];
+	char spuWaitWrdy[20];
+	char spuWaitDmaf[28];
+	char cdlReadS[12];
+	char cdlSeekP[12];
+	char cdlSeekL[12];
+	char cdlGetTD[12];
+	char cdlGetTN[12];
+	char cdlGetlocP[12];
+	char cdlGetlocL[12];
+	char cdlUnknown[4];
+	char cdlSetmode[12];
+	char cdlSetfilter[16];
+	char cdlDemute[12];
+	char cdlMute[8];
+	char cdlReset[12];
+	char cdlPause[12];
+	char cdlStop[8];
+	char cdlStandby[12];
+	char cdlReadN[12];
+	char cdlBackward[12];
+	char cdlForward[12];
+	char cdlPlay[8];
+	char cdlSetloc[12];
+	char cdlNop[8];
+	char cdlSync[8];
+	char cdiDiskError[12];
+	char cdiDataEnd[8];
+	char cdiAcknowledge[12];
+	char cdiComplete[12];
+	char cdiDataReady[12];
+	char cdiNoIntr[8];
+	char cdTimeoutPrefix[16];
+	char cdTimeoutFmt[28];
+	char cdDiskErrorPrefix[12];
+	char cdDiskErrorFmt[28];
+	char cdUnknownIntr[20];
+	char cdUnknownIntrArg[12];
+	const void *cdIntrJumpTable[5];
+	char cdSyncName[8];
+	char cdReadyName[12];
+	char cdEllipsisFmt[8];
+	char cdNoParamFmt[16];
+	char cdCwName[8];
+	char cdBiosId[56];
+	char cdInitLabel[12];
+	char cdAddrFmt[12];
+	char cdDatasyncName[24];
+};
+
+const struct PsxSdkRodataCdGpuHead psxSdkRodataCdGpuHead CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_gpu_head") = {
+    "none",
+    "CdInit: Init failed\n",
+    "SPU:T/O [%s]\n",
+    "wait (IRQ/ON)",
+    "wait (IRQ/OFF)",
+    "%s: path level (%d) error\n",
+    "%s: dir was not found\n",
+    "CdSearchFile: disc error\n",
+    "CdSearchFile: searching %s...\n",
+    "%s:  found\n",
+    "%s: not found\n",
+    "CD_newmedia: Read error in cd_read(PVD)\n",
+    "CD001",
+    "CD_newmedia: Disc format error in cd_read(PVD)\n",
+    "CD_newmedia: Read error (PT:%08x)\n",
+    "CD_newmedia: sarching dir..\n",
+    "\t%08x,%04x,%04x,%s\n",
+    "CD_newmedia: %d dir entries found\n",
+    "CD_cachefile: dir not found\n",
+    "CD_cachefile: searching...\n",
+    ".",
+    "..",
+    "\t(%02x:%02x:%02x) %8d %s\n",
+    "CD_cachefile: %d files found\n",
+    "$Id: sys.c,v 1.140 1998/01/12 07:52:27 noda Exp yos $",
+    "ResetGraph:jtb=%08x,env=%08x\n",
+    "ResetGraph(%d)...\n",
+    "SetGraphDebug:level:%d,type:%d reverse:%d\n",
+    "SetGrapQue(%d)...\n",
+};
+
+const struct PsxSdkRodataGpuRect psxSdkRodataGpuRect CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_rect") = {
+    "DrawSync(%d)...\n", "%s:bad RECT", "(%d,%d)-(%d,%d)\n", "%s:", "ClearImage", "ClearImage2",
+};
+
+const struct PsxSdkRodataGpuClearOTag psxSdkRodataGpuClearOTag CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_clear_otag") = {
+    {0},
+    "ClearOTag(%08x,%d)...\n",
+};
+
+const struct PsxSdkRodataGpuDispVsync psxSdkRodataGpuDispVsync CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_disp_vsync") = {
+    {0}, "DrawOTagEnv(%08x,&08x)...\n", "PutDispEnv(%08x)...\n", "GPU timeout:que=%d,stat=%08x,chcr=%08x,madr=%08x\n", "LoadImage2", "VSync: timeout\n",
+};
+
+const struct PsxSdkRodataIoAndTables psxSdkRodataIoAndTables CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_io_and_tables") = {
+    {0},
+    "CdRead: sector error\n",
+    "CdRead: Shell open...\n",
+    "CdRead: retry...\n",
+    "$Id: intr.c,v 1.75 1997/02/07 09:00:36 makoto Exp $",
+    "unexpected interrupt(%04x)\n",
+    "intr timeout(%04x:%04x)\n",
+    "0123456789ABCDEF",
+    "0123456789abcdef",
+    {
+        (const void *)psxVsprintfCaseL,       (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
+        (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
+        (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
+        (const void *)psxVsprintfCaseXUpper,  (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
+        (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
+        (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseC,
+        (const void *)psxVsprintfCaseD,       (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
+        (const void *)psxVsprintfCaseH,       (const void *)psxVsprintfCaseD,       (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
+        (const void *)psxVsprintfCaseLong,    (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseN,       (const void *)psxVsprintfCaseO,
+        (const void *)psxVsprintfCaseP,       (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseS,
+        (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseU,       (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
+        (const void *)psxVsprintfCaseXLower,
+    },
+    0,
+    "Command Error: ",
+    "CD001",
+    "DMA STATUS ERROR %x\n",
+    "MDEC_rest:bad option(%d)\n",
+    "MDEC_in_sync",
+    "MDEC_out_sync",
+    "%s timeout:\n",
+    "SPU:T/O [%s]\n",
+    "wait (reset)",
+    "wait (wrdy H -> L)",
+    "wait (dmaf clear/W)",
+    "CdlReadS",
+    "CdlSeekP",
+    "CdlSeekL",
+    "CdlGetTD",
+    "CdlGetTN",
+    "CdlGetlocP",
+    "CdlGetlocL",
+    "?",
+    "CdlSetmode",
+    "CdlSetfilter",
+    "CdlDemute",
+    "CdlMute",
+    "CdlReset",
+    "CdlPause",
+    "CdlStop",
+    "CdlStandby",
+    "CdlReadN",
+    "CdlBackward",
+    "CdlForward",
+    "CdlPlay",
+    "CdlSetloc",
+    "CdlNop",
+    "CdlSync",
+    "DiskError",
+    "DataEnd",
+    "Acknowledge",
+    "Complete",
+    "DataReady",
+    "NoIntr",
+    "CD timeout: ",
+    "%s:(%s) Sync=%s, Ready=%s\n",
+    "DiskError: ",
+    "com=%s,code=(%02x:%02x)\n",
+    "CDROM: unknown intr",
+    "(%d)\n",
+    {
+        (const void *)psxCdIntrCaseDataReady,
+        (const void *)psxCdIntrCaseComplete,
+        (const void *)psxCdIntrCaseAcknowledge,
+        (const void *)psxCdIntrCaseDataEnd,
+        (const void *)psxCdIntrCaseDiskError,
+    },
+    "CD_sync",
+    "CD_ready",
+    "%s...\n",
+    "%s: no param\n",
+    "CD_cw",
+    "$Id: bios.c,v 1.86 1997/03/28 07:42:42 makoto Exp yos $",
+    "CD_init:",
+    "addr=%08x\n",
+    "CD_datasync",
+};
+
+const u8 psxSdkRodataTailPad[5] CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_tail_pad") = {0};

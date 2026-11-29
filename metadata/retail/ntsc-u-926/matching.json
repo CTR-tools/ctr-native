@@ -816,6 +816,81 @@
       ]
     },
     {
+      "name": "psx-sdk-rodata",
+      "kind": "data",
+      "artifact": "exe",
+      "source": "game/PSX/PSX_SDK_Rodata.c",
+      "include_directories": ["include"],
+      "linker_script": "tools/matching/psx-sdk-rodata.ld",
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+      "small_data_limit": 0,
+      "aspsx_version": "2.77",
+      "address_aliases": {
+        "psxVsprintfCaseL": "0x80078624",
+        "psxVsprintfCaseDefault": "0x80078ad0",
+        "psxVsprintfCaseXUpper": "0x800788dc",
+        "psxVsprintfCaseC": "0x800789f0",
+        "psxVsprintfCaseD": "0x80078650",
+        "psxVsprintfCaseH": "0x8007860c",
+        "psxVsprintfCaseLong": "0x80078618",
+        "psxVsprintfCaseN": "0x80078a9c",
+        "psxVsprintfCaseO": "0x800787c8",
+        "psxVsprintfCaseP": "0x800788c8",
+        "psxVsprintfCaseS": "0x80078a10",
+        "psxVsprintfCaseU": "0x800786a8",
+        "psxVsprintfCaseXLower": "0x800788e8",
+        "psxCdIntrCaseDataReady": "0x8007b53c",
+        "psxCdIntrCaseComplete": "0x8007b4f0",
+        "psxCdIntrCaseAcknowledge": "0x8007b3f0",
+        "psxCdIntrCaseDataEnd": "0x8007b5bc",
+        "psxCdIntrCaseDiskError": "0x8007b63c"
+      },
+      "data_ranges": [
+        {
+          "output_section": ".rdata.psx_sdk_cd_gpu_head",
+          "symbol": "psxSdkRodataCdGpuHead",
+          "symbol_address": "0x80011a30",
+          "offset": "0x0",
+          "size": "0x2fc"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_gpu_rect",
+          "symbol": "psxSdkRodataGpuRect",
+          "symbol_address": "0x80011d5c",
+          "offset": "0x0",
+          "size": "0x50"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_gpu_clear_otag",
+          "symbol": "psxSdkRodataGpuClearOTag",
+          "symbol_address": "0x80011dce",
+          "offset": "0x0",
+          "size": "0x1a"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_gpu_disp_vsync",
+          "symbol": "psxSdkRodataGpuDispVsync",
+          "symbol_address": "0x80011e29",
+          "offset": "0x0",
+          "size": "0x87"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_io_and_tables",
+          "symbol": "psxSdkRodataIoAndTables",
+          "symbol_address": "0x80011ec4",
+          "offset": "0x0",
+          "size": "0x4ec"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_tail_pad",
+          "symbol": "psxSdkRodataTailPad",
+          "symbol_address": "0x800123db",
+          "offset": "0x0",
+          "size": "0x5"
+        }
+      ]
+    },
+    {
       "name": "data-initialized",
       "kind": "data",
       "artifact": "exe",
