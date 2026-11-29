@@ -51,8 +51,19 @@ an adventure mapping cannot be established, music is skipped rather than
 assigned from an unrelated physical slot. Extraction remains best-effort:
 unrecognized loaders and non-track groups are not fully supported. It
 also extracts author credits and compatible music where possible; executable patches,
-XA audio and arbitrary custom PS1 code are not imported. Failed multi-track
+arbitrary custom PS1 code and unrecognized audio are not imported. Failed multi-track
 imports roll back newly installed tracks and report cleanup failures.
+
+`platform/custom-content/native_content_patch.c` coordinates Xdelta jobs and the
+shared transaction. After track discovery it invokes
+`platform/custom-characters/native_character_import.c` for changed standalone
+racer models. Zero tracks is a successful detector result, not an early job error.
+Track and character candidates occupy separate staging directories. Review runs
+tracks first, then characters, skipping empty sets; publication waits until the
+last review. A track publication failure also rolls characters back to staging.
+Character recognition also extracts changed portraits, short HOWL voices and
+recognized English game XA voice roles. See the
+[character implementation reference](CUSTOM_CHARACTERS_IMPLEMENTATION.md#xdelta-import).
 
 The main-menu track details screen can update metadata and music, toggle the
 disabled marker, or delete the track directory. In the pause menu only the
@@ -72,7 +83,7 @@ Windows builds set up verified xdelta3 and CTR-tools under `assets/tools/`;
 release archives include them. See `packaging/TRACK_TOOLS.txt` and
 `scripts/setup-track-tools.ps1` for versions, licenses and manual setup.
 Other hosts must provide compatible executables at the paths expected by
-`platform/custom-tracks/native_track_patch.c`.
+`platform/custom-content/native_content_patch.c`.
 
 The automated track suites use synthetic fixtures. Optional integration
 diagnostics can inspect or import a supplied patch into disposable storage:

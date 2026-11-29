@@ -4,10 +4,12 @@
 #include <platform/text/native_text_edit.h>
 #include <text/content_text.h>
 #include <custom-tracks/track_import_view.h>
+#include <custom-content/content_import_view.h>
  #include <text/text_format.h>
 #include <stdio.h>
 
 #include "../menu-helpers/MM_ContentMenu.c"
+#include "../menu-helpers/MM_CharacterEdit.c"
 #include "../MM_TrackRelic.c"
 
 CTR_STATIC_ASSERT((int)NATIVE_TRACK_DEFAULT_RETAIL_MUSIC == (int)CRASH_COVE);
@@ -69,7 +71,7 @@ static void CustomTracks_CloseDetail(void)
 
 void MM_CustomContent_ResetNavigation(void)
 {
-	MM_TrackImport_Reset();
+	MM_ContentImport_Reset();
 	CustomTracks_CloseDetail();
 	MM_CustomCharacters_ResetNavigation();
 	s_customContentPage = CUSTOM_CONTENT_CLOSED;
@@ -179,8 +181,12 @@ static void CustomTracks_DrawImportReviewRow(const void *context, int row, int y
 	static const int labels[] = {LNG_EXPANDED_TRACKS_TRACK, LNG_EXPANDED_TRACKS_IMPORT, LNG_EXPANDED_TRACKS_NAME, LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_TRACKS_MUSIC_SOURCE, LNG_EXPANDED_TRACKS_MUSIC_TRACK, LNG_EXPANDED_TRACKS_RELIC_TIMES, LNG_EXPANDED_TRACKS_TRACKROM_LOD, LNG_EXPANDED_TRACKS_CONFIRM_IMPORT, LNG_EXPANDED_TRACKS_CANCEL_IMPORT};
 	static const int installedLabels[] = {LNG_EXPANDED_TRACKS_TRACK, LNG_EXPANDED_TRACKS_ACTIVE, LNG_EXPANDED_TRACKS_NAME, LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_TRACKS_MUSIC_SOURCE, LNG_EXPANDED_TRACKS_MUSIC_TRACK, LNG_EXPANDED_TRACKS_RELIC_TIMES, LNG_EXPANDED_TRACKS_TRACKROM_LOD, LNG_EXPANDED_TRACKS_DELETE, LNG_EXPANDED_TRACKS_BACK};
 	const char *label = LANG_GetString(view->installed ? installedLabels[row] : labels[row]);
+	if (!view->installed && row == TRACK_REVIEW_CONFIRM && view->hasCharacterReview)
+	{
+		label = LANG_GetString(LNG_EXPANDED_CONTENT_NEXT);
+	}
 	if ((row == TRACK_REVIEW_RELIC_TIMES && !view->relicAvailable) ||
-	    (!view->installed && row == TRACK_REVIEW_CONFIRM && view->includedCount == 0) ||
+	    (!view->installed && row == TRACK_REVIEW_CONFIRM && view->includedCount == 0 && !view->hasCharacterReview) ||
 	    (view->installed && !s_customContentEditingEnabled && row >= TRACK_REVIEW_TITLE && row <= TRACK_REVIEW_CONFIRM))
 	{
 		ContentMenu_DrawLabel(label, false, y, ot);
@@ -227,7 +233,7 @@ static void CustomTracks_DrawImportReviewRow(const void *context, int row, int y
 	else if (row == TRACK_REVIEW_CONFIRM && !view->installed)
 	{
 		snprintf(value, sizeof(value), "%d / %d", view->includedCount, view->count);
-		FullScreenMenu_DrawValueTextColored(value, y, view->includedCount == 0 ? GRAY : WHITE, ot);
+		FullScreenMenu_DrawValueTextColored(value, y, view->includedCount == 0 && !view->hasCharacterReview ? GRAY : WHITE, ot);
 		return;
 	}
 	else { return; }
@@ -447,6 +453,50 @@ draw:
 	CustomTracks_DrawImportReview(&view, gGT, ot);
 }
 
+static void ContentImport_DrawCharacterRow(const void *context, int row, int y, bool selected, u32 *ot)
+{
+	const struct CharacterImportReviewView *view = context;
+	const struct NativeCharacterMetadata *entry = &view->candidate->metadata;
+	if (row >= CHARACTER_MENU_NAME && row <= CHARACTER_MENU_MODELS)
+	{
+		CharacterEdit_DrawField(entry, row, true,
+		    selected && view->editing ? view->editingValue : NULL, y, ot);
+		return;
+	}
+	int label = row == CHARACTER_MENU_SELECTOR ? LNG_EXPANDED_CONTENT_CHARACTERS :
+	    row == CHARACTER_MENU_STATUS ? LNG_EXPANDED_TRACKS_IMPORT :
+	    row == CHARACTER_MENU_ACTION ? LNG_EXPANDED_TRACKS_CONFIRM_IMPORT : LNG_EXPANDED_TRACKS_CANCEL_IMPORT;
+	ContentMenu_DrawLabel(LANG_GetString(label), true, y, ot);
+	char position[32];
+	const char *value = NULL;
+	if (row == CHARACTER_MENU_SELECTOR)
+	{
+		snprintf(position, sizeof(position), "%d / %d", view->index + 1, view->count);
+		value = position;
+	}
+	else if (row == CHARACTER_MENU_STATUS) { value = LANG_GetString(view->candidate->included ? LNG_EXPANDED_TRACKS_YES : LNG_EXPANDED_TRACKS_NO); }
+	if (value != NULL) { ContentMenu_DrawValue(value, y, ot); }
+}
+
+static void ContentImport_DrawCharacters(const struct CharacterImportReviewView *view, struct GameTracker *gGT, u32 *ot)
+{
+	if (view->modelsPage != NULL)
+	{
+		MM_CharacterModels_Draw(view->modelsPage, &view->candidate->metadata, gGT, ot);
+		return;
+	}
+	struct FullScreenMenu_Scroll scroll = {0};
+	const char *prompt = view->editing ? LANG_GetString(LNG_EXPANDED_TRACKS_EDIT_PROMPT) : view->message;
+	if (prompt != NULL)
+	{
+		FullScreenMenu_DrawPrompt(prompt, ot);
+	}
+	FullScreenMenu_DrawFrameEdges(CHARACTER_MENU_ROWS, ot);
+	CharacterEdit_DrawTitleIcon(&view->candidate->metadata, CHARACTER_MENU_ROWS, gGT, ot);
+	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CONTENT_REVIEW_CHARACTERS), 0, &scroll,
+	    CHARACTER_MENU_ROWS, view->row, ContentImport_DrawCharacterRow, view, gGT, ot);
+}
+
 // Uses the caller's row while open, restoring it when returning to Options.
 b32 MM_CustomContent_Update(struct RectMenu *menu)
 {
@@ -466,11 +516,13 @@ b32 MM_CustomContent_Update(struct RectMenu *menu)
 		}
 		return true;
 	}
-	if (MM_TrackImport_Update((u32)pad->buttonsTapped))
+	if (MM_ContentImport_Update((u32)pad->buttonsTapped))
 	{
 		struct TrackImportReviewView view;
+		struct CharacterImportReviewView characterView;
 		if (MM_TrackImport_GetReview(&view)) { CustomTracks_DrawImportReview(&view, gGT, ot); }
-		else { FullScreenMenu_DrawMessage(LANG_GetString(LNG_EXPANDED_TRACKS_IMPORT_TITLE), MM_TrackImport_Message(), gGT, ot); }
+		else if (MM_ContentImport_GetCharacterReview(&characterView)) { ContentImport_DrawCharacters(&characterView, gGT, ot); }
+		else { FullScreenMenu_DrawMessage(LANG_GetString(LNG_EXPANDED_CONTENT_IMPORT_TITLE), MM_ContentImport_Message(), gGT, ot); }
 		return true;
 	}
 	if (s_customContentPage == CUSTOM_CONTENT_REFRESH_RESULT)
@@ -572,11 +624,11 @@ b32 MM_CustomContent_Update(struct RectMenu *menu)
 	{
 		if (choosingImport && menu->rowSelected == 0)
 		{
-			MM_TrackImport_Open();
+			MM_ContentImport_OpenFolder();
 		}
 		else if (choosingImport)
 		{
-			MM_TrackImport_OpenPatch();
+			MM_ContentImport_OpenPatch();
 		}
 		else if (menu->rowSelected == 2)
 		{

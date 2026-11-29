@@ -9,6 +9,9 @@ struct Model;
 struct BigHeader;
 struct OtherFX;
 struct Icon;
+struct NativeCharacterMetadata;
+/* Prepare a detached import snapshot before its menu is drawn. */
+void LOAD_PrepareCharacterMetadataIcon(const struct NativeCharacterMetadata *entry);
 
 bool Bank_CustomCharacterVoice(uint16_t soundID, struct OtherFX *meta, uint16_t *spuAddr);
 

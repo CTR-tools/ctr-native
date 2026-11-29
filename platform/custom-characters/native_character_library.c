@@ -202,12 +202,18 @@ static int NativeCharacterLibrary_Read(const char *directory, struct NativeChara
 			else { valid = NativeCharacterLibrary_MetadataValue(metadata, key, value); }
 			break;
 		case NATIVE_CHARACTER_SECTION_ASSETS:
-			if (strcmp(key, "hi") == 0)
+			if (strcmp(key, NativeCharacterLibrary_ModelKey(NATIVE_CHARACTER_MODEL_HI)) == 0)
 			{
 				valid = NativeCharacterLibrary_Copy(model, sizeof(model), value);
 			}
-			else if (strcmp(key, "med") == 0) { valid = NativeCharacterLibrary_Copy(medium, sizeof(medium), value); }
-			else if (strcmp(key, "low") == 0) { valid = NativeCharacterLibrary_Copy(low, sizeof(low), value); }
+			else if (strcmp(key, NativeCharacterLibrary_ModelKey(NATIVE_CHARACTER_MODEL_MED)) == 0)
+			{
+				valid = NativeCharacterLibrary_Copy(medium, sizeof(medium), value);
+			}
+			else if (strcmp(key, NativeCharacterLibrary_ModelKey(NATIVE_CHARACTER_MODEL_LOW)) == 0)
+			{
+				valid = NativeCharacterLibrary_Copy(low, sizeof(low), value);
+			}
 			else if (strcmp(key, "icon_pixels") == 0)
 			{
 				valid = NativeCharacterLibrary_Copy(icon, sizeof(icon), value);
@@ -256,6 +262,12 @@ static int NativeCharacterLibrary_ReadExact(const char *path, unsigned char *byt
 	int ok = fread(bytes, 1, size, file) == size && fgetc(file) == EOF && !ferror(file);
 	fclose(file);
 	return ok;
+}
+
+int NativeCharacterLibrary_ReadMetadata(const char *directory, struct NativeCharacterMetadata *entry)
+{
+	bool activationKnown;
+	return directory != NULL && entry != NULL && NativeCharacterLibrary_Read(directory, entry, &activationKnown);
 }
 
 int NativeCharacterLibrary_ReadIcon(const struct NativeCharacterMetadata *metadata, unsigned short *pixels)
@@ -433,6 +445,12 @@ size_t NativeCharacterLibrary_IndexOf(const struct NativeCharacterMetadata *entr
 	           ? (size_t)((const struct NativeCharacterEntry *)entry - s_nativeCharacterLibrary.items) : SIZE_MAX;
 }
 
+const char *NativeCharacterLibrary_ModelKey(int detail)
+{
+	static const char *const keys[NATIVE_CHARACTER_MODEL_DETAILS] = {"hi", "med", "low"};
+	return detail >= 0 && detail < NATIVE_CHARACTER_MODEL_DETAILS ? keys[detail] : NULL;
+}
+
 static const char *NativeCharacterLibrary_ModelField(const struct NativeCharacterMetadata *entry, int detail)
 {
 	const char *paths[NATIVE_CHARACTER_MODEL_DETAILS] = {entry->modelHi, entry->modelMed, entry->modelLow};
@@ -452,16 +470,77 @@ static const char *NativeCharacterLibrary_Relative(const struct NativeCharacterM
 	return strncmp(path, entry->directory, length) == 0 && path[length] == '/' ? path + length + 1 : NULL;
 }
 
+// Manifest value for a model detail: package-relative, "fallback", or NULL when outside the package.
+static const char *NativeCharacterLibrary_ModelValue(const struct NativeCharacterMetadata *entry, int detail)
+{
+	const char *model = NativeCharacterLibrary_ModelPath(entry, detail);
+	return model != NULL ? NativeCharacterLibrary_Relative(entry, model) : "fallback";
+}
+
+static bool NativeCharacterLibrary_ValidText(const struct NativeCharacterMetadata *entry)
+{
+	return NativeIni_ValidText(entry->name, sizeof(entry->name), false) &&
+	       NativeIni_ValidText(entry->shortName, sizeof(entry->shortName), true) &&
+	       NativeIni_ValidText(entry->author, sizeof(entry->author), true) &&
+	       NativeIni_ValidText(entry->base, sizeof(entry->base), false);
+}
+
+static bool NativeCharacterLibrary_ImportWriter(FILE *file, const void *context)
+{
+	const struct NativeCharacterMetadata *entry = context;
+	bool ok = NativeIni_WriteSection(file, "character") &&
+	          NativeIni_WriteValue(file, "id", entry->identity) &&
+	          NativeIni_WriteValue(file, "name", entry->name) &&
+	          NativeIni_WriteValue(file, "short_name", entry->shortName) &&
+	          NativeIni_WriteValue(file, "author", entry->author) &&
+	          NativeIni_WriteValue(file, "base", entry->base) &&
+	          NativeIni_WriteSection(file, "assets");
+	for (int detail = 0; ok && detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
+	{
+		const char *relative = NativeCharacterLibrary_ModelValue(entry, detail);
+		ok = relative != NULL && NativeIni_WriteValue(file, NativeCharacterLibrary_ModelKey(detail), relative);
+	}
+	const char *icons[] = {entry->iconPixels, entry->iconClut};
+	const char *iconKeys[] = {"icon_pixels", "icon_clut"};
+	for (size_t i = 0; ok && i < sizeof(icons) / sizeof(icons[0]); i++)
+	{
+		if (icons[i][0] == '\0') { continue; }
+		const char *relative = NativeCharacterLibrary_Relative(entry, icons[i]);
+		ok = relative != NULL && NativeIni_WriteValue(file, iconKeys[i], relative);
+	}
+	bool hasAudio = false;
+	for (int i = 0; i < NATIVE_CHARACTER_SHORT_VOICES; i++) { hasAudio = hasAudio || entry->shortVoices[i][0] != '\0'; }
+	for (int i = 0; i < NATIVE_CHARACTER_XA_VOICES; i++) { hasAudio = hasAudio || entry->xaVoices[i][0] != '\0'; }
+	if (ok && hasAudio) { ok = NativeIni_WriteSection(file, "audio"); }
+	for (int i = 0; ok && i < NATIVE_CHARACTER_SHORT_VOICES + NATIVE_CHARACTER_XA_VOICES; i++)
+	{
+		bool xa = i >= NATIVE_CHARACTER_SHORT_VOICES;
+		int index = xa ? i - NATIVE_CHARACTER_SHORT_VOICES : i;
+		const char *path = xa ? entry->xaVoices[index] : entry->shortVoices[index];
+		if (path[0] == '\0') { continue; }
+		char key[16];
+		SDL_snprintf(key, sizeof(key), xa ? "line_%02d" : "short_%02d", index);
+		const char *relative = NativeCharacterLibrary_Relative(entry, path);
+		ok = relative != NULL && NativeIni_WriteValue(file, key, relative);
+	}
+	return ok;
+}
+
+int NativeCharacterLibrary_WriteImportManifest(const struct NativeCharacterMetadata *entry)
+{
+	char path[NATIVE_CHARACTER_PATH_BYTES];
+	return entry != NULL && NativeIni_ValidText(entry->identity, sizeof(entry->identity), false) &&
+	       NativeCharacterLibrary_ValidText(entry) &&
+	       NativeCharacterLibrary_Join(path, sizeof(path), entry->directory, "character.ini") &&
+	       NativeIni_Save(path, NativeCharacterLibrary_ImportWriter, entry);
+}
+
 int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *edited)
 {
-	static const char *const modelKeys[NATIVE_CHARACTER_MODEL_DETAILS] = {"hi", "med", "low"};
 	struct NativeCharacterMetadata *live = (struct NativeCharacterMetadata *)NativeCharacterLibrary_Find(edited != NULL ? edited->identity : NULL);
 	char path[NATIVE_CHARACTER_PATH_BYTES];
 	if (live == NULL || strcmp(live->directory, edited->directory) != 0 ||
-	    !NativeIni_ValidText(edited->name, sizeof(edited->name), false) ||
-	    !NativeIni_ValidText(edited->shortName, sizeof(edited->shortName), true) ||
-	    !NativeIni_ValidText(edited->author, sizeof(edited->author), true) ||
-	    !NativeIni_ValidText(edited->base, sizeof(edited->base), false) || edited->active != live->active ||
+	    !NativeCharacterLibrary_ValidText(edited) || edited->active != live->active ||
 	    !NativeCharacterLibrary_Join(path, sizeof(path), live->directory, "character.ini"))
 	{
 		return 0;
@@ -476,10 +555,9 @@ int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *edited)
 	};
 	for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
 	{
-		const char *model = NativeCharacterLibrary_ModelPath(edited, detail);
-		const char *relative = model != NULL ? NativeCharacterLibrary_Relative(edited, model) : "fallback";
+		const char *relative = NativeCharacterLibrary_ModelValue(edited, detail);
 		if (relative == NULL) { return 0; }
-		updates[CHARACTER_FIELDS + detail] = (struct NativeIniUpdate){"assets", modelKeys[detail], relative};
+		updates[CHARACTER_FIELDS + detail] = (struct NativeIniUpdate){"assets", NativeCharacterLibrary_ModelKey(detail), relative};
 	}
 	if (!NativeIni_Update(path, updates, sizeof(updates) / sizeof(updates[0]))) { return 0; }
 	// Publish in place: addresses borrowed by menus and rosters stay valid.
@@ -562,17 +640,23 @@ int NativeCharacterLibrary_SetActive(const struct NativeCharacterMetadata *entry
 	return 1;
 }
 
-int NativeCharacterLibrary_SetModel(const struct NativeCharacterMetadata *entry, int detail, const char *relativePath)
+int NativeCharacterLibrary_AssignModel(struct NativeCharacterMetadata *entry, int detail, const char *relativePath)
 {
 	if (entry == NULL || detail < 0 || detail >= NATIVE_CHARACTER_MODEL_DETAILS) { return 0; }
-	struct NativeCharacterMetadata edited = *entry;
-	char *field = (char *)NativeCharacterLibrary_ModelField(&edited, detail);
-	field[0] = '\0';
-	if (relativePath != NULL && !NativeCharacterLibrary_AssetPath(field, NATIVE_CHARACTER_PATH_BYTES, edited.directory, relativePath))
+	char path[NATIVE_CHARACTER_PATH_BYTES] = {0};
+	if (relativePath != NULL && !NativeCharacterLibrary_AssetPath(path, sizeof(path), entry->directory, relativePath))
 	{
 		return 0;
 	}
-	return NativeCharacterLibrary_Save(&edited);
+	memcpy((char *)NativeCharacterLibrary_ModelField(entry, detail), path, sizeof(path));
+	return 1;
+}
+
+int NativeCharacterLibrary_SetModel(const struct NativeCharacterMetadata *entry, int detail, const char *relativePath)
+{
+	if (entry == NULL) { return 0; }
+	struct NativeCharacterMetadata edited = *entry;
+	return NativeCharacterLibrary_AssignModel(&edited, detail, relativePath) && NativeCharacterLibrary_Save(&edited);
 }
 
 struct NativeCharacterModels

@@ -1,0 +1,252 @@
+#include "../MM_TrackRelic.c"
+
+static struct NativeTrackRegistry *s_trackReviewRegistry;
+static int s_trackReviewIndex, s_trackReviewRow, s_trackReviewEditing;
+
+enum { TRACK_IMPORT_RETAIL_MUSIC_COUNT = TURBO_TRACK + 1 };
+
+static int MM_TrackImport_CustomMusicCount(void)
+{
+	int count = 0;
+	for (int i = 0; i < (int)NativeTrackRegistry_Count(s_trackReviewRegistry); i++)
+	{
+		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(s_trackReviewRegistry, NATIVE_TRACK_CUSTOM_ID_BASE + i);
+		if (track != NULL && track->scaPath != NULL) { count++; }
+	}
+	return count;
+}
+
+static const struct NativeTrackMetadata *MM_TrackImport_CustomMusic(int index)
+{
+	for (int i = 0; i < (int)NativeTrackRegistry_Count(s_trackReviewRegistry); i++)
+	{
+		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(s_trackReviewRegistry, NATIVE_TRACK_CUSTOM_ID_BASE + i);
+		if (track != NULL && track->scaPath != NULL && index-- == 0) { return track; }
+	}
+	return NULL;
+}
+
+static int MM_TrackImport_MusicChoice(const struct NativeTrackMetadata *track, int *custom)
+{
+	int retail = NativeTrackLibrary_Music(track);
+	const char *selected = NativeContentPatch_ReviewMusic(track->identity);
+	int count = MM_TrackImport_CustomMusicCount();
+	if (count == 0 || (selected == NULL && (retail >= 0 || track->scaPath == NULL)))
+	{ *custom = 0; return retail >= 0 ? retail : CRASH_COVE; }
+	*custom = 1;
+	const char *wanted = selected != NULL ? selected : track->identity;
+	for (int i = 0; i < count; i++)
+	{
+		if (strcmp(MM_TrackImport_CustomMusic(i)->identity, wanted) == 0) { return i; }
+	}
+	return 0;
+}
+
+static const struct NativeTrackMetadata *MM_TrackImport_ReviewTrack(void)
+{
+	return NativeTrackRegistry_Get(s_trackReviewRegistry, NATIVE_TRACK_CUSTOM_ID_BASE + s_trackReviewIndex);
+}
+
+static int MM_TrackImport_IncludedCount(void)
+{
+	int count = 0;
+	for (int i = 0; i < (int)NativeTrackRegistry_Count(s_trackReviewRegistry); i++)
+	{
+		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(s_trackReviewRegistry, NATIVE_TRACK_CUSTOM_ID_BASE + i);
+		if (track != NULL && NativeContentPatch_ReviewIncluded(track->identity)) { count++; }
+	}
+	return count;
+}
+
+static void MM_TrackImport_PreviewMusic(void)
+{
+	const struct NativeTrackMetadata *track = MM_TrackImport_ReviewTrack();
+	if (track == NULL) { return; }
+	int custom;
+	int choice = MM_TrackImport_MusicChoice(track, &custom);
+	MusicPreview_Request(custom ? -1 : choice, custom ? MM_TrackImport_CustomMusic(choice) : NULL);
+}
+
+static int TrackImportReview_Open(void)
+{
+	const char *directory = NativeContentPatch_ReviewDirectory();
+	s_trackReviewRegistry = directory != NULL ? NativeTrackLibrary_Scan(directory, NULL) : NULL;
+	if (s_trackReviewRegistry == NULL || NativeTrackRegistry_Count(s_trackReviewRegistry) == 0) { return 0; }
+	s_trackReviewIndex = s_trackReviewRow = s_trackReviewEditing = 0;
+	MM_TrackImport_PreviewMusic();
+	return 1;
+}
+
+static void TrackImportReview_Close(void)
+{
+	s_relicPage = s_relicEditing = 0;
+	MusicPreview_Restore();
+	NativeTrackRegistry_Destroy(s_trackReviewRegistry);
+	s_trackReviewRegistry = NULL;
+}
+
+static int MM_TrackImport_ReviewRescan(const char *identity)
+{
+	char saved[256];
+	snprintf(saved, sizeof(saved), "%s", identity);
+	struct NativeTrackRegistry *updated = NativeTrackLibrary_Scan(NativeContentPatch_ReviewDirectory(), NULL);
+	int level;
+	if (updated == NULL || !NativeTrackRegistry_Find(updated, saved, &level))
+	{
+		NativeTrackRegistry_Destroy(updated);
+		return 0;
+	}
+	NativeTrackRegistry_Destroy(s_trackReviewRegistry);
+	s_trackReviewRegistry = updated;
+	s_trackReviewIndex = level - NATIVE_TRACK_CUSTOM_ID_BASE;
+	return 1;
+}
+
+int MM_TrackImport_GetReview(struct TrackImportReviewView *view)
+{
+	if (view == NULL || s_contentImportState != CONTENT_IMPORT_REVIEW) { return 0; }
+	const struct NativeTrackMetadata *track = MM_TrackImport_ReviewTrack();
+	if (track == NULL) { return 0; }
+	int custom;
+	int choice = MM_TrackImport_MusicChoice(track, &custom);
+	*view = (struct TrackImportReviewView){
+	    .title = track->title, .author = track->author,
+	    .editingValue = s_trackReviewEditing ? NativeTextEdit_Value() : NULL,
+	    .message = MM_ContentImport_ResolveMessage(s_contentImportMessage), .index = s_trackReviewIndex,
+	    .count = (int)NativeTrackRegistry_Count(s_trackReviewRegistry), .row = s_trackReviewRow,
+	    .editing = s_trackReviewEditing,
+	    .musicSource = LANG_GetString(custom ? LNG_EXPANDED_TRACKS_CUSTOM : LNG_EXPANDED_TRACKS_RETAIL),
+	    .musicTrack = custom ? NULL : sdata->lngStrings[data.metaDataLEV[choice].name_LNG],
+	    .musicIndex = custom ? choice + 1 : 0,
+	    .trackRomLodOverride = track->trackRomLodOverride, .trackRomLodEnabled = NativeTrackLibrary_TrackRomLod(track),
+	    .included = NativeContentPatch_ReviewIncluded(track->identity), .includedCount = MM_TrackImport_IncludedCount(),
+	    .hasCharacterReview = NativeContentPatch_CharacterCount() != 0,
+	    .relicAvailable = NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC),
+	};
+	if (s_relicPage)
+	{
+		view->relicPage = 1;
+		view->row = s_relicRow;
+		view->editing = s_relicEditing;
+		view->editingValue = s_relicEditing ? NativeTextEdit_Value() : NULL;
+		view->message = s_relicMessage;
+		for (int i = 0; i < NATIVE_TRACK_RELIC_COUNT; i++) { view->relicTimes[i] = NativeTrackLibrary_RelicTime(track, i); }
+	}
+	return 1;
+}
+
+static void MM_TrackImport_ReviewUpdate(u32 buttons)
+{
+	const struct NativeTrackMetadata *track = MM_TrackImport_ReviewTrack();
+	if (track == NULL) { return; }
+	if (s_relicPage)
+	{
+		int result = TrackRelic_Update(track, buttons, &s_relicMessage);
+		if (result < 0) { s_relicPage = 0; s_relicMessage = NULL; }
+		else if (result > 0 && !MM_TrackImport_ReviewRescan(track->identity)) { s_contentImportMessage = LNG_EXPANDED_TRACKS_REFRESH_REVIEW_FAILED; }
+		return;
+	}
+	if (s_trackReviewEditing)
+	{
+		enum NativeTextEditResult result = NativeTextEdit_Result();
+		if (result == NATIVE_TEXT_EDIT_ACTIVE) { return; }
+		if (result == NATIVE_TEXT_EDIT_ACCEPTED)
+		{
+			const char *value = NativeTextEdit_Value();
+			enum ExpandedLngString error = NativeContentPatch_ReviewUpdate(track->identity,
+			    s_trackReviewRow == TRACK_REVIEW_TITLE ? value : track->title,
+			    s_trackReviewRow == TRACK_REVIEW_AUTHOR ? value : (track->author != NULL ? track->author : ""));
+			if (error == LNG_TRACK_RESULT_OK)
+			{
+				if (!MM_TrackImport_ReviewRescan(track->identity)) { s_contentImportMessage = LNG_EXPANDED_TRACKS_REFRESH_REVIEW_FAILED; }
+			}
+			else { s_contentImportMessage = error; OtherFX_Play(2, 1); }
+		}
+		NativeTextEdit_Close();
+		s_trackReviewEditing = 0;
+		return;
+	}
+	short selected = (short)s_trackReviewRow;
+	struct FullScreenMenu_Scroll scroll = {0};
+	FullScreenMenu_NavTapped(buttons, &scroll, &selected, TRACK_REVIEW_ROWS);
+	s_trackReviewRow = selected;
+	int back = FullScreenMenu_Back(buttons);
+	int confirm = !back && FullScreenMenu_Confirm(buttons);
+	int count = (int)NativeTrackRegistry_Count(s_trackReviewRegistry);
+	if (!back && s_trackReviewRow == TRACK_REVIEW_TRACKROM_LOD && ((buttons & (BTN_LEFT | BTN_RIGHT)) != 0 || confirm))
+	{
+		int mode = (track->trackRomLodOverride + ((buttons & BTN_LEFT) ? NATIVE_TRACK_ROM_LOD_COUNT - 1 : 1)) % NATIVE_TRACK_ROM_LOD_COUNT;
+		if (!NativeTrackLibrary_SetTrackRomLod(track, mode)) { s_contentImportMessage = LNG_EXPANDED_TRACKS_SAVE_DETAILS_FAILED; }
+		else if (!MM_TrackImport_ReviewRescan(track->identity)) { s_contentImportMessage = LNG_EXPANDED_TRACKS_REFRESH_REVIEW_FAILED; }
+		else { s_contentImportMessage = LNG_TRACK_RESULT_OK; }
+		return;
+	}
+	if (!back && s_trackReviewRow == TRACK_REVIEW_INCLUDE && ((buttons & (BTN_LEFT | BTN_RIGHT)) != 0 || confirm))
+	{
+		if (!NativeContentPatch_ReviewSetIncluded(track->identity, !NativeContentPatch_ReviewIncluded(track->identity)))
+		{
+			s_contentImportMessage = LNG_EXPANDED_TRACKS_SELECTION_FAILED;
+			OtherFX_Play(2, 1);
+		}
+		else
+		{
+			s_contentImportMessage = LNG_TRACK_RESULT_OK;
+			if (!confirm) { OtherFX_Play(0, 1); }
+		}
+	}
+	if (!back && (s_trackReviewRow == TRACK_REVIEW_MUSIC_SOURCE || s_trackReviewRow == TRACK_REVIEW_MUSIC_TRACK) &&
+	    ((buttons & (BTN_LEFT | BTN_RIGHT)) != 0 || confirm))
+	{
+		int custom;
+		int choice = MM_TrackImport_MusicChoice(track, &custom);
+		int customCount = MM_TrackImport_CustomMusicCount();
+		int direction = (buttons & BTN_LEFT) != 0 ? -1 : 1;
+		if (s_trackReviewRow == TRACK_REVIEW_MUSIC_SOURCE)
+		{
+			if (customCount == 0) { return; }
+			custom = !custom;
+			choice = custom ? 0 : CRASH_COVE;
+		}
+		else
+		{
+			int choices = custom ? customCount : TRACK_IMPORT_RETAIL_MUSIC_COUNT;
+			choice = (choice + choices + direction) % choices;
+		}
+		const struct NativeTrackMetadata *music = custom ? MM_TrackImport_CustomMusic(choice) : NULL;
+		int saved = custom ? NativeContentPatch_ReviewSetMusic(track->identity, music->identity) :
+		    NativeTrackLibrary_SetMusic(track, choice, 0) && NativeContentPatch_ReviewSetMusic(track->identity, NULL);
+		if (!saved)
+		{
+			s_contentImportMessage = LNG_EXPANDED_TRACKS_MUSIC_FAILED;
+			OtherFX_Play(2, 1);
+		}
+		else if (!custom && !MM_TrackImport_ReviewRescan(track->identity)) { s_contentImportMessage = LNG_EXPANDED_TRACKS_REFRESH_REVIEW_FAILED; }
+		else if (!confirm) { OtherFX_Play(0, 1); }
+	}
+	if (s_trackReviewRow == TRACK_REVIEW_TRACK && count > 0)
+	{
+		if (buttons & BTN_LEFT) { s_trackReviewIndex = (s_trackReviewIndex + count - 1) % count; OtherFX_Play(0, 1); }
+		if (buttons & BTN_RIGHT) { s_trackReviewIndex = (s_trackReviewIndex + 1) % count; OtherFX_Play(0, 1); }
+		if (confirm) { s_trackReviewIndex = (s_trackReviewIndex + 1) % count; }
+	}
+	if (back || (confirm && s_trackReviewRow == TRACK_REVIEW_CANCEL))
+	{
+		MM_ContentImport_Discard();
+	}
+	else if (confirm && (s_trackReviewRow == TRACK_REVIEW_TITLE || s_trackReviewRow == TRACK_REVIEW_AUTHOR))
+	{
+		const char *value = s_trackReviewRow == TRACK_REVIEW_TITLE ? track->title : track->author;
+		s_trackReviewEditing = NativeTextEdit_BeginForGame(value != NULL ? value : "", 256);
+		if (s_trackReviewEditing) { NativeTextEdit_LimitCharacters(CONTENT_METADATA_TEXT_CHARACTERS); }
+	}
+	else if (confirm && s_trackReviewRow == TRACK_REVIEW_RELIC_TIMES &&
+	         NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC))
+	{
+		s_relicPage = 1; s_relicRow = 0; s_relicMessage = NULL;
+	}
+	else if (confirm && s_trackReviewRow == TRACK_REVIEW_CONFIRM)
+	{
+		MM_ContentImport_ConfirmTracks(MM_TrackImport_IncludedCount());
+	}
+}
+

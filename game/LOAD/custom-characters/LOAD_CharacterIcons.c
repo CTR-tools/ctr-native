@@ -66,6 +66,11 @@ static void LOAD_PrepareCharacterIcon(const char *identity, const char *pixelPat
 	icon->texLayout.tpage = 0x100;
 }
 
+void LOAD_PrepareCharacterMetadataIcon(const struct NativeCharacterMetadata *entry)
+{
+	if (entry != NULL) { LOAD_PrepareCharacterIcon(entry->identity, entry->iconPixels, entry->iconClut); }
+}
+
 void LOAD_RefreshCharacterIcons(void)
 {
 	LOAD_ResetCharacterIcons();

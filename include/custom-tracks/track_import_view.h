@@ -25,6 +25,7 @@ struct TrackImportReviewView
 	int musicIndex;
 	int index, count, row, editing;
 	int included, includedCount;
+	int hasCharacterReview;
 	int installed;
 	int relicPage;
 	int relicAvailable;
@@ -32,7 +33,6 @@ struct TrackImportReviewView
 	int trackRomLodOverride, trackRomLodEnabled;
 };
 
-void MM_TrackImport_Reset(void);
 int MM_TrackImport_GetReview(struct TrackImportReviewView *view);
 
 #endif

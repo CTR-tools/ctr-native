@@ -1,8 +1,44 @@
 # Custom Characters
 
 Custom characters are added alongside the retail roster; they do not replace
-retail characters. Character files are not included with the game, and there is
-no in-game importer yet: install prepared characters manually.
+retail characters. Character files are not included with the game. You can import
+changed character models from an Xdelta patch or install prepared packages manually.
+
+## Import from an Xdelta patch
+
+From the main menu, open **Options > Custom Content > Import > Xdelta patch**.
+The [patch prerequisites](CUSTOM_TRACKS.md#from-an-xdelta-patch) are shared with
+track import. The importer searches for tracks first, then changed standalone
+character models. It shows the track review when tracks are found, followed by
+**Review Characters** when characters are found; empty reviews are skipped.
+
+Use **Characters** to switch candidates and **Import** to include or exclude each
+one. Edit **Name**, **Short name** and **Author**, and choose the **Base character**
+that supplies physics and missing resources. When the patch renames the replaced
+character, **Name** and **Short name** start from its new English names; otherwise
+the name combines the patch filename and the original character. Only modified
+HI/MED/LOW models are copied; a detail the patch leaves unchanged initially uses the
+best imported model. **Models**
+opens the same HI/MED/LOW selector and spinning preview used in character management.
+Each row can select any imported model, independently, or **Fallback**. Choosing a
+model changes only the pending import, not an already installed character.
+
+The importer also extracts a changed portrait and changed short voices. When the
+patch changes the source character's English XA voice set, all 19 recognized roles
+are included, including lines that remain unchanged within that set. A wholly
+unchanged voice set, absent resources and unsupported clips use the chosen base.
+Changing the base does not reassign imported voices or the portrait to another
+source slot. The review shows the prepared portrait without replacing retail icons.
+
+When both reviews are present, **Next** accepts the track choices without installing
+anything. **Confirm import** on the final review installs the selected content.
+At least one track or character must be included. Cancelling either review discards
+the entire pending import. Existing directories and character identities are not
+overwritten; failures roll back the newly published content where possible.
+
+Recognition is best effort. Modified model envelopes are checked, but arbitrary
+model compatibility is not guaranteed. PS1 code and composite model packs are not
+imported. Imported characters follow the normal eight-active-character limit.
 
 ## Install a character
 

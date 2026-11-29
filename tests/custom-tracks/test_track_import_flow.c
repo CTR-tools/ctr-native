@@ -3,9 +3,10 @@
 #include <common.h>
 #include <platform/native_folder_dialog.h>
 #include <platform/custom-tracks/native_track_library.h>
-#include <platform/custom-tracks/native_track_patch.h>
+#include <platform/custom-content/native_content_patch.h>
 #include <platform/text/native_text_edit.h>
 #include <custom-tracks/track_import_view.h>
+#include <custom-characters/character_model_menu.h>
 #include <platform/custom-tracks/native_track_registry.c>
 
 struct sData sdata_static;
@@ -49,20 +50,58 @@ static int s_musicRetail = -1;
 static char s_musicIdentity[256];
 static int s_musicAvailable;
 static unsigned int s_excluded;
-int NativeTrackPatch_ReviewIncluded(const char *identity)
+int NativeContentPatch_ReviewIncluded(const char *identity)
 {
 	unsigned int bit = strcmp(identity, "local:other") == 0 ? 2u : 1u;
 	return (s_excluded & bit) == 0;
 }
-int NativeTrackPatch_ReviewSetIncluded(const char *identity, int included)
+int NativeContentPatch_ReviewSetIncluded(const char *identity, int included)
 {
 	unsigned int bit = strcmp(identity, "local:other") == 0 ? 2u : 1u;
 	if (included) { s_excluded &= ~bit; } else { s_excluded |= bit; }
 	return 1;
 }
 static struct NativeTrackRegistry *s_installedRegistry;
-const char *NativeTrackPatch_ReviewMusic(const char *identity) { (void)identity; return s_musicIdentity[0] ? s_musicIdentity : NULL; }
-int NativeTrackPatch_ReviewSetMusic(const char *identity, const char *source)
+static size_t s_characterCount;
+static bool s_noTracks;
+static int s_trackScans;
+size_t NativeContentPatch_ReviewTrackCount(void) { return s_noTracks ? 0 : 1; }
+static struct NativeCharacterImportCandidate s_characterCandidate;
+size_t NativeContentPatch_CharacterCount(void) { return s_characterCount; }
+size_t NativeContentPatch_IncludedCharacterCount(void) { return s_characterCount != 0 && s_characterCandidate.included ? 1 : 0; }
+const struct NativeCharacterImportCandidate *NativeContentPatch_Character(size_t index)
+{ return index < s_characterCount ? &s_characterCandidate : NULL; }
+int NativeContentPatch_UpdateCharacter(size_t index, const char *name, const char *shortName,
+    const char *author, const char *base, bool included)
+{
+	(void)index; (void)name; (void)shortName; (void)author; (void)base;
+	s_characterCandidate.included = included;
+	return 1;
+}
+int NativeCharacterLibrary_RefreshAssets(void) { return 1; }
+void LOAD_PrepareCharacterMetadataIcon(const struct NativeCharacterMetadata *entry) { (void)entry; }
+void LOAD_RefreshCharacterIcons(void) {}
+static int s_modelChanges;
+int NativeContentPatch_SetCharacterModel(size_t index, int detail, const char *relative)
+{
+	(void)index; (void)detail; (void)relative;
+	s_modelChanges++;
+	return 1;
+}
+int MM_CharacterModels_Open(struct CharacterModelMenu *menu, const struct NativeCharacterMetadata *entry)
+{
+	(void)entry; menu->row = 0; return 1;
+}
+void MM_CharacterModels_Close(struct CharacterModelMenu *menu) { *menu = (struct CharacterModelMenu){0}; }
+int MM_CharacterModels_Update(struct CharacterModelMenu *menu, const struct NativeCharacterMetadata *entry,
+    uint32_t buttons, CharacterModelMenuSave save, void *context)
+{
+	if (buttons & BTN_TRIANGLE) { MM_CharacterModels_Close(menu); return 0; }
+	if (buttons & BTN_RIGHT) { save(entry, menu->row, "models/hi.ctr", context); }
+	return 1;
+}
+const char *NativeContentPatch_ReviewMusic(const char *identity) { (void)identity; return s_musicIdentity[0] ? s_musicIdentity : NULL; }
+int NativeContentPatch_ReviewSetMusic(const char *identity, const char *source)
 {
 	(void)identity;
 	snprintf(s_musicIdentity, sizeof(s_musicIdentity), "%s", source != NULL ? source : "");
@@ -95,23 +134,26 @@ int NativeFileDialog_OpenPatch(void) { return NativeFolderDialog_Open(); }
 enum NativeFolderDialogResult NativeFolderDialog_Result(void) { return s_dialogResult; }
 const char *NativeFolderDialog_Path(void) { return "C:/source"; }
 const char *NativeAssets_GetAssetDir(void) { return "C:/assets"; }
-enum ExpandedLngString NativeTrackPatch_PrepareFolder(const char *assets, const char *source) { (void)assets; (void)source; s_prepared++; return s_prepareError; }
-int NativeTrackPatch_StartReview(const char *assets, const char *patch) { (void)assets; (void)patch; s_patchResult = 0; return 1; }
-int NativeTrackPatch_Poll(void) { return s_patchResult; }
+enum ExpandedLngString NativeContentPatch_PrepareFolder(const char *assets, const char *source) { (void)assets; (void)source; s_prepared++; return s_prepareError; }
+int NativeContentPatch_StartReview(const char *assets, const char *patch, NativeCharacterRetailLookup retail)
+{
+	(void)assets; (void)patch; (void)retail; s_patchResult = 0; return 1;
+}
+int NativeContentPatch_Poll(void) { return s_patchResult; }
 static enum ExpandedLngString s_patchMessage = LNG_EXPANDED_IMPORT_INVALID_SOURCE;
-enum ExpandedLngString NativeTrackPatch_Message(void) { return s_patchMessage; }
-int NativeTrackPatch_ResultCount(void) { return 3; }
-int NativeTrackPatch_SkippedMusicCount(void) { return 2; }
-void NativeTrackPatch_Cancel(void) { s_cancel++; }
-void NativeTrackPatch_Shutdown(void) { s_cancel++; }
-const char *NativeTrackPatch_ReviewDirectory(void) { return "C:/staged"; }
-enum ExpandedLngString NativeTrackPatch_ReviewCommit(void) { s_commits++; return LNG_TRACK_RESULT_OK; }
-int NativeTrackPatch_ReviewCommitStart(void) { s_commits++; s_patchResult = 0; return 1; }
-struct NativeTrackRegistry *NativeTrackPatch_TakeRegistry(void) { return NativeTrackRegistry_Create(); }
+enum ExpandedLngString NativeContentPatch_Message(void) { return s_patchMessage; }
+int NativeContentPatch_ResultCount(void) { return 3; }
+int NativeContentPatch_SkippedMusicCount(void) { return 2; }
+void NativeContentPatch_Cancel(void) { s_cancel++; }
+void NativeContentPatch_Shutdown(void) { s_cancel++; }
+const char *NativeContentPatch_ReviewDirectory(void) { return "C:/staged"; }
+enum ExpandedLngString NativeContentPatch_ReviewCommit(void) { s_commits++; return LNG_TRACK_RESULT_OK; }
+int NativeContentPatch_ReviewCommitStart(void) { s_commits++; s_patchResult = 0; return 1; }
+struct NativeTrackRegistry *NativeContentPatch_TakeRegistry(void) { return NativeTrackRegistry_Create(); }
 void NativeTrackLibrary_Replace(struct NativeTrackRegistry *registry) { s_refresh++; NativeTrackRegistry_Destroy(registry); }
-int NativeTrackPatch_ReviewDiscard(void) { s_discards++; return 1; }
-int NativeTrackPatch_ReviewDiscardStart(void) { s_discards++; s_patchResult = 0; return 1; }
-enum ExpandedLngString NativeTrackPatch_ReviewUpdate(const char *identity, const char *title, const char *author)
+int NativeContentPatch_ReviewDiscard(void) { s_discards++; return 1; }
+int NativeContentPatch_ReviewDiscardStart(void) { s_discards++; s_patchResult = 0; return 1; }
+enum ExpandedLngString NativeContentPatch_ReviewUpdate(const char *identity, const char *title, const char *author)
 {
 	(void)identity;
 	snprintf(s_lastTitle, sizeof(s_lastTitle), "%s", title);
@@ -121,7 +163,9 @@ enum ExpandedLngString NativeTrackPatch_ReviewUpdate(const char *identity, const
 struct NativeTrackRegistry *NativeTrackLibrary_Scan(const char *directory, struct NativeTrackScanResult *result)
 {
 	(void)directory; (void)result;
+	s_trackScans++;
 	struct NativeTrackRegistry *registry = NativeTrackRegistry_Create();
+	if (s_noTracks) { return registry; }
 	struct NativeTrackMetadata track = {.identity = "local:track", .title = "Track", .levPath = "track.lev", .vrmPath = "track.vrm",
 	                                    .scaPath = s_musicAvailable == 1 ? "track.sca" : NULL, .author = "Author"};
 	NativeTrackRegistry_Add(registry, &track, NULL);
@@ -146,7 +190,9 @@ const char *NativeTextEdit_Value(void) { return s_editValue; }
 void NativeTextEdit_Close(void) { s_editResult = NATIVE_TEXT_EDIT_IDLE; }
 int OtherFX_Play(u32 id, int flags) { s_sound = (int)id; (void)flags; return 0; }
 
-#include <game/230/custom-tracks/MM_TrackImport.c>
+// The shared model editor is stubbed above; skip its real implementation.
+#define CTR_MM_CHARACTER_MODELS_C
+#include <game/230/custom-content/MM_ContentImport.c>
 
 int main(void)
 {
@@ -154,23 +200,23 @@ int main(void)
 	sdata->lngStrings = language;
 	data.metaDataLEV[CRASH_COVE].name_LNG = 0;
 	data.metaDataLEV[BLIZZARD_BLUFF].name_LNG = 1;
-	MM_TrackImport_Reset();
-	s_trackImportState = TRACK_IMPORT_PATCHING;
+	MM_ContentImport_Reset();
+	s_contentImportState = CONTENT_IMPORT_PATCHING;
 	s_patchMessage = LNG_EXPANDED_TRACKS_APPLY_PATCH;
-	CTR_TEST_CHECK(strcmp(MM_TrackImport_Message(), "LOCALIZED PATCH STAGE") == 0, "a running stage resolves its localization key");
+	CTR_TEST_CHECK(strcmp(MM_ContentImport_Message(), "LOCALIZED PATCH STAGE") == 0, "a running stage resolves its localization key");
 	s_patchMessage = LNG_EXPANDED_IMPORT_INVALID_SOURCE;
-	CTR_TEST_CHECK(strcmp(MM_TrackImport_Message(), "LOCALIZED SOURCE ERROR") == 0, "a finished job shows its result before the next poll");
-	s_trackImportState = TRACK_IMPORT_RESULT;
-	s_trackImportMessage = LNG_EXPANDED_IMPORT_INVALID_SOURCE;
-	CTR_TEST_CHECK(strcmp(MM_TrackImport_Message(), "LOCALIZED SOURCE ERROR") == 0, "platform error keys are localized when displayed");
-	s_trackImportMessage = LNG_TRACK_RESULT_SKIPPED;
-	CTR_TEST_CHECK(strcmp(MM_TrackImport_Message(), "2 SKIPPED; 3 IMPORTED") == 0, "translations can reorder import counts");
-	s_trackImportState = TRACK_IMPORT_CLOSED;
+	CTR_TEST_CHECK(strcmp(MM_ContentImport_Message(), "LOCALIZED SOURCE ERROR") == 0, "a finished job shows its result before the next poll");
+	s_contentImportState = CONTENT_IMPORT_RESULT;
+	s_contentImportMessage = LNG_EXPANDED_IMPORT_INVALID_SOURCE;
+	CTR_TEST_CHECK(strcmp(MM_ContentImport_Message(), "LOCALIZED SOURCE ERROR") == 0, "platform error keys are localized when displayed");
+	s_contentImportMessage = LNG_TRACK_RESULT_SKIPPED;
+	CTR_TEST_CHECK(strcmp(MM_ContentImport_Message(), "2 SKIPPED; 3 IMPORTED") == 0, "translations can reorder import counts");
+	s_contentImportState = CONTENT_IMPORT_CLOSED;
 	CTR_TEST_SECTION("folder review and cancellation");
-	MM_TrackImport_Open();
+	MM_ContentImport_OpenFolder();
 	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
-	MM_TrackImport_Update(0);
-	CTR_TEST_CHECK(s_prepared == 1 && s_commits == 0 && s_refresh == 0 && s_trackImportState == TRACK_IMPORT_REVIEW,
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_prepared == 1 && s_commits == 0 && s_refresh == 0 && s_contentImportState == CONTENT_IMPORT_REVIEW,
 	               "selecting a folder prepares review without publishing");
 	struct TrackImportReviewView view;
 	MM_TrackImport_GetReview(&view);
@@ -178,56 +224,56 @@ int main(void)
 	CTR_TEST_CHECK(s_previewRetail == CRASH_COVE && s_previewIdentity[0] == '\0', "opening review previews the selected retail music");
 	CTR_TEST_CHECK(strcmp(view.musicTrack, "localized crash") == 0, "retail music uses the localized level metadata");
 	s_trackReviewRow = TRACK_REVIEW_MUSIC_SOURCE;
-	MM_TrackImport_Update(BTN_RIGHT);
+	MM_ContentImport_Update(BTN_RIGHT);
 	MM_TrackImport_GetReview(&view);
 	CTR_TEST_CHECK(strcmp(view.musicSource, "Retail") == 0, "custom source cannot be selected without custom audio");
 	s_trackReviewRow = TRACK_REVIEW_MUSIC_TRACK;
-	MM_TrackImport_Update(BTN_LEFT);
+	MM_ContentImport_Update(BTN_LEFT);
 	CTR_TEST_CHECK(s_musicRetail == CRASH_COVE - 1, "retail music scrolls backwards");
 	CTR_TEST_CHECK(s_previewRetail == CRASH_COVE - 1, "changing the retail selection updates the preview");
 	MM_TrackImport_GetReview(&view);
 	CTR_TEST_CHECK(strcmp(view.musicTrack, "localized blizzard") == 0, "scrolling resolves the selected level's localized name");
 	s_trackReviewRow = TRACK_REVIEW_TRACK;
-	MM_TrackImport_Update(BTN_DOWN);
+	MM_ContentImport_Update(BTN_DOWN);
 	CTR_TEST_CHECK(s_sound == 0, "review navigation uses the shared menu navigation sound");
-	MM_TrackImport_Update(BTN_DOWN);
-	MM_TrackImport_Update(BTN_CROSS);
+	MM_ContentImport_Update(BTN_DOWN);
+	MM_ContentImport_Update(BTN_CROSS);
 	CTR_TEST_CHECK(s_trackReviewEditing && s_editResult == NATIVE_TEXT_EDIT_ACTIVE && s_sound == 1,
 	               "name opens the keyboard editor with the shared confirmation sound");
 	CTR_TEST_CHECK(s_characterLimit == CONTENT_METADATA_TEXT_CHARACTERS, "import review limits metadata to 30 characters");
 	s_editResult = NATIVE_TEXT_EDIT_CANCELLED;
-	MM_TrackImport_Update(0);
-	CTR_TEST_CHECK(!s_trackReviewEditing && s_trackImportState == TRACK_IMPORT_REVIEW, "escape cancels text editing only");
-	MM_TrackImport_Update(BTN_CROSS);
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(!s_trackReviewEditing && s_contentImportState == CONTENT_IMPORT_REVIEW, "escape cancels text editing only");
+	MM_ContentImport_Update(BTN_CROSS);
 	s_editValue = "New Name";
 	s_editResult = NATIVE_TEXT_EDIT_ACCEPTED;
-	MM_TrackImport_Update(0);
+	MM_ContentImport_Update(0);
 	CTR_TEST_CHECK(strcmp(s_lastTitle, "New Name") == 0 && strcmp(s_lastAuthor, "Author") == 0,
 	               "enter saves the edited name without changing attribution");
-	MM_TrackImport_Update(BTN_TRIANGLE);
+	MM_ContentImport_Update(BTN_TRIANGLE);
 	CTR_TEST_CHECK(s_discards == 1 && s_commits == 0 && s_refresh == 0 && s_sound == 2 &&
-	               s_trackImportState == TRACK_IMPORT_DISCARDING,
+	               s_contentImportState == CONTENT_IMPORT_DISCARDING,
 	               "back starts asynchronous cleanup with the shared back sound");
 	CTR_TEST_CHECK(s_previewRestores > 0, "leaving review restores the menu music");
-	MM_TrackImport_Update(0);
-	CTR_TEST_CHECK(s_trackImportState == TRACK_IMPORT_DISCARDING, "review cleanup remains responsive while pending");
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_DISCARDING, "review cleanup remains responsive while pending");
 	s_patchResult = -1;
-	MM_TrackImport_Update(0);
-	CTR_TEST_CHECK(s_trackImportState == TRACK_IMPORT_DISCARD_FAILED && s_trackImportMessage == LNG_EXPANDED_TRACKS_CLEANUP_FAILED,
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_DISCARD_FAILED && s_contentImportMessage == LNG_EXPANDED_TRACKS_CLEANUP_FAILED,
 	               "failed cleanup offers a retry even if staged files were partially removed");
-	MM_TrackImport_Update(BTN_CROSS);
-	CTR_TEST_CHECK(s_trackImportState == TRACK_IMPORT_DISCARDING && s_discards == 2, "cleanup can be retried after a failure");
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_DISCARDING && s_discards == 2, "cleanup can be retried after a failure");
 	s_patchResult = 1;
-	MM_TrackImport_Update(0);
-	CTR_TEST_CHECK(s_trackImportState == TRACK_IMPORT_RESULT, "completed cleanup displays its result");
-	MM_TrackImport_Update(BTN_CROSS);
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT, "completed cleanup displays its result");
+	MM_ContentImport_Update(BTN_CROSS);
 	s_prepareError = LNG_EXPANDED_IMPORT_INVALID_FILES;
-	MM_TrackImport_Open();
+	MM_ContentImport_OpenFolder();
 	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
-	MM_TrackImport_Update(0);
-	CTR_TEST_CHECK(s_trackImportState == TRACK_IMPORT_RESULT && s_trackImportMessage == s_prepareError &&
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT && s_contentImportMessage == s_prepareError &&
 	               s_commits == 0 && s_refresh == 0, "an invalid folder reports its error without publishing");
-	MM_TrackImport_Update(BTN_CROSS);
+	MM_ContentImport_Update(BTN_CROSS);
 	s_prepareError = LNG_TRACK_RESULT_OK;
 	s_musicAvailable = 1;
 	s_musicRetail = -1;
@@ -237,24 +283,24 @@ int main(void)
 	                                        .vrmPath = "installed.vrm", .scaPath = "installed.sca"};
 	NativeTrackRegistry_Add(s_installedRegistry, &installed, NULL);
 	CTR_TEST_SECTION("patch review and confirmation");
-	MM_TrackImport_OpenPatch();
+	MM_ContentImport_OpenPatch();
 	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
-	MM_TrackImport_Update(0);
-	MM_TrackImport_Update(BTN_TRIANGLE);
+	MM_ContentImport_Update(0);
+	MM_ContentImport_Update(BTN_TRIANGLE);
 	CTR_TEST_CHECK(s_cancel == 1 && s_commits == 0, "back requests cancellation of a running patch");
 	s_patchResult = -1;
-	MM_TrackImport_Update(0);
-	MM_TrackImport_Update(BTN_CROSS);
-	MM_TrackImport_OpenPatch();
+	MM_ContentImport_Update(0);
+	MM_ContentImport_Update(BTN_CROSS);
+	MM_ContentImport_OpenPatch();
 	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
-	MM_TrackImport_Update(0);
+	MM_ContentImport_Update(0);
 	s_patchResult = 1;
-	MM_TrackImport_Update(0);
-	CTR_TEST_CHECK(s_trackImportState == TRACK_IMPORT_REVIEW && s_commits == 0, "a prepared patch opens review before publication");
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_REVIEW && s_commits == 0, "a prepared patch opens review before publication");
 	s_trackReviewRow = TRACK_REVIEW_RELIC_TIMES;
 	MM_TrackImport_GetReview(&view);
 	CTR_TEST_CHECK(!view.relicAvailable, "unknown relic compatibility disables the relic time row");
-	MM_TrackImport_Update(BTN_CROSS);
+	MM_ContentImport_Update(BTN_CROSS);
 	CTR_TEST_CHECK(!s_relicPage, "a track without detected relic support cannot open relic time editing");
 	struct NativeTrackRegistry *relicRegistry = NativeTrackRegistry_Create();
 	struct NativeTrackMetadata relicTrack = {.identity = "local:relic", .title = "Relic", .levPath = "relic.lev", .vrmPath = "relic.vrm",
@@ -264,9 +310,9 @@ int main(void)
 	s_trackReviewRegistry = relicRegistry;
 	MM_TrackImport_GetReview(&view);
 	CTR_TEST_CHECK(view.relicAvailable, "detected relic support enables the relic time row");
-	MM_TrackImport_Update(BTN_CROSS);
+	MM_ContentImport_Update(BTN_CROSS);
 	CTR_TEST_CHECK(s_relicPage, "a track with relic support can open relic time editing");
-	MM_TrackImport_Update(BTN_TRIANGLE);
+	MM_ContentImport_Update(BTN_TRIANGLE);
 	NativeTrackRegistry_Destroy(relicRegistry);
 	s_trackReviewRegistry = originalReview;
 	s_trackReviewRow = TRACK_REVIEW_TRACK;
@@ -275,28 +321,28 @@ int main(void)
 	               "an imported custom song is selected by default");
  	CTR_TEST_CHECK(view.included && view.includedCount == 2, "all imported tracks are selected initially");
 	s_trackReviewRow = TRACK_REVIEW_INCLUDE;
-	MM_TrackImport_Update(BTN_CROSS);
+	MM_ContentImport_Update(BTN_CROSS);
 	MM_TrackImport_GetReview(&view);
 	CTR_TEST_CHECK(!view.included && view.includedCount == 1, "a track can be excluded without removing it from review");
 	s_trackReviewIndex = 1;
-	MM_TrackImport_Update(BTN_CROSS);
+	MM_ContentImport_Update(BTN_CROSS);
 	MM_TrackImport_GetReview(&view);
 	CTR_TEST_CHECK(!view.included && view.includedCount == 0, "every candidate can be excluded");
 	s_trackReviewRow = TRACK_REVIEW_CONFIRM;
-	MM_TrackImport_Update(BTN_CROSS);
-	CTR_TEST_CHECK(s_commits == 0 && s_trackImportState == TRACK_IMPORT_REVIEW, "an empty selection cannot be confirmed");
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_commits == 0 && s_contentImportState == CONTENT_IMPORT_REVIEW, "an empty selection cannot be confirmed");
 	s_trackReviewRow = TRACK_REVIEW_INCLUDE;
-	MM_TrackImport_Update(BTN_CROSS);
+	MM_ContentImport_Update(BTN_CROSS);
 	MM_TrackImport_GetReview(&view);
 	CTR_TEST_CHECK(view.included && view.includedCount == 1, "an excluded track can be restored");
 	s_trackReviewIndex = 0;
 	s_trackReviewRow = TRACK_REVIEW_MUSIC_TRACK;
-	MM_TrackImport_Update(BTN_RIGHT);
+	MM_ContentImport_Update(BTN_RIGHT);
 	MM_TrackImport_GetReview(&view);
 	CTR_TEST_CHECK(view.musicIndex == 2 && strcmp(s_musicIdentity, "local:other") == 0,
 	               "custom music can select another track in the current import");
 	CTR_TEST_CHECK(strcmp(s_previewIdentity, "local:other") == 0, "the selected staged music is previewed");
-	MM_TrackImport_Update(BTN_RIGHT);
+	MM_ContentImport_Update(BTN_RIGHT);
 	MM_TrackImport_GetReview(&view);
 	CTR_TEST_CHECK(view.musicIndex == 1 && strcmp(s_musicIdentity, "local:track") == 0,
 	               "custom choices wrap within this import and exclude installed tracks");
@@ -307,7 +353,7 @@ int main(void)
 	s_musicIdentity[0] = '\0';
 	s_musicRetail = -1;
 	s_trackReviewRow = TRACK_REVIEW_MUSIC_SOURCE;
-	MM_TrackImport_Update(BTN_RIGHT);
+	MM_ContentImport_Update(BTN_RIGHT);
 	MM_TrackImport_GetReview(&view);
 	CTR_TEST_CHECK(strcmp(view.musicSource, "Custom") == 0 && strcmp(s_musicIdentity, "local:other") == 0 &&
 	               strcmp(s_previewIdentity, "local:other") == 0,
@@ -315,15 +361,93 @@ int main(void)
 	s_trackReviewRow = TRACK_REVIEW_TRACK;
 	for (int row = TRACK_REVIEW_TRACK; row < TRACK_REVIEW_CONFIRM; row++)
 	{
-		MM_TrackImport_Update(BTN_DOWN);
+		MM_ContentImport_Update(BTN_DOWN);
 	}
-	MM_TrackImport_Update(BTN_CROSS);
-	CTR_TEST_CHECK(s_commits == 1 && s_refresh == 0 && s_trackImportState == TRACK_IMPORT_INSTALLING,
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_commits == 1 && s_refresh == 0 && s_contentImportState == CONTENT_IMPORT_INSTALLING,
 	               "confirm starts installation without blocking for completion");
 	s_patchResult = 1;
-	MM_TrackImport_Update(0);
-	CTR_TEST_CHECK(s_commits == 1 && s_refresh == 1 && s_trackImportState == TRACK_IMPORT_RESULT,
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_commits == 1 && s_refresh == 1 && s_contentImportState == CONTENT_IMPORT_RESULT,
 	               "confirm publishes the reviewed patch and refreshes the library");
+	CTR_TEST_SECTION("ordered track and character reviews");
+	MM_ContentImport_Reset();
+	s_excluded = 0;
+	s_characterCount = 1;
+	s_characterCandidate.included = true;
+	MM_ContentImport_ReviewOpen();
+	struct CharacterImportReviewView characterView;
+	CTR_TEST_CHECK(MM_TrackImport_GetReview(&view) && view.hasCharacterReview &&
+	               !MM_ContentImport_GetCharacterReview(&characterView), "mixed imports first show only the track review");
+	int commitsBefore = s_commits;
+	s_trackReviewRow = TRACK_REVIEW_CONFIRM;
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_commits == commitsBefore && MM_ContentImport_GetCharacterReview(&characterView) &&
+	               !MM_TrackImport_GetReview(&view), "confirming tracks advances to characters without installing either library");
+	CTR_TEST_CHECK(characterView.row == CHARACTER_MENU_SELECTOR && characterView.index == 0,
+	               "the transition does not reprocess confirm on the destination character page");
+	s_characterReviewRow = CHARACTER_MENU_MODELS;
+	MM_ContentImport_Update(BTN_CROSS);
+	MM_ContentImport_GetCharacterReview(&characterView);
+	CTR_TEST_CHECK(characterView.modelsPage != NULL && s_modelChanges == 0 && s_commits == commitsBefore,
+	               "review opens the shared model editor without publishing or reusing its opening confirm");
+	MM_ContentImport_Update(BTN_RIGHT);
+	CTR_TEST_CHECK(s_modelChanges == 1, "model changes in the shared import editor go to the staged candidate owner");
+	int modelDiscards = s_discards;
+	MM_ContentImport_Update(BTN_TRIANGLE);
+	MM_ContentImport_GetCharacterReview(&characterView);
+	CTR_TEST_CHECK(characterView.modelsPage == NULL && characterView.row == CHARACTER_MENU_MODELS && s_discards == modelDiscards,
+	               "back from model editing returns to review without cancelling the batch");
+	s_characterReviewRow = CHARACTER_MENU_STATUS;
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(!s_characterCandidate.included, "character inclusion is independent of the track selection");
+	s_characterReviewRow = CHARACTER_MENU_ACTION;
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_commits == commitsBefore + 1 && s_contentImportState == CONTENT_IMPORT_INSTALLING,
+	               "selected tracks may be imported even when every character is excluded");
+	s_patchResult = -1;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW,
+	               "a mixed publication failure returns to the final review with the staged selections intact");
+	MM_ContentImport_Reset();
+	s_noTracks = true;
+	s_characterCandidate.included = true;
+	int scansBefore = s_trackScans;
+	MM_ContentImport_ReviewOpen();
+	CTR_TEST_CHECK(MM_ContentImport_GetCharacterReview(&characterView) && !MM_TrackImport_GetReview(&view),
+	               "character-only patches skip the empty track review");
+	CTR_TEST_CHECK(s_trackScans == scansBefore, "opening a character-only review does not scan a track registry");
+	s_characterReviewRow = CHARACTER_MENU_STATUS;
+	MM_ContentImport_Update(BTN_CROSS);
+	s_characterReviewRow = CHARACTER_MENU_ACTION;
+	commitsBefore = s_commits;
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_commits == commitsBefore && s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW,
+	               "an entirely excluded character-only batch cannot be published");
+	s_characterReviewRow = CHARACTER_MENU_STATUS;
+	MM_ContentImport_Update(BTN_CROSS);
+	s_characterReviewRow = CHARACTER_MENU_ACTION;
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_commits == commitsBefore + 1 && s_contentImportState == CONTENT_IMPORT_INSTALLING,
+	               "character-only patches can confirm without selecting a track");
+	s_patchResult = 1;
+	MM_ContentImport_Update(0);
+	MM_ContentImport_Reset();
+	s_noTracks = false;
+	MM_ContentImport_ReviewOpen();
+	s_excluded = 3;
+	s_trackReviewRow = TRACK_REVIEW_CONFIRM;
+	commitsBefore = s_commits;
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_commits == commitsBefore && s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW,
+	               "all tracks can be excluded before advancing to an available character review");
+	int discardsBefore = s_discards;
+	MM_ContentImport_Update(BTN_TRIANGLE);
+	CTR_TEST_CHECK(s_discards == discardsBefore + 1 && s_contentImportState == CONTENT_IMPORT_DISCARDING,
+	               "cancelling the final review discards the complete staged import");
+	s_patchResult = 1;
+	MM_ContentImport_Update(0);
+	MM_ContentImport_Reset();
 	NativeTrackRegistry_Destroy(s_installedRegistry);
 	return CtrTest_Summary();
 }

@@ -34,7 +34,8 @@ Windows release packages include the required tools. CTR-tools also requires
 builds set up the tools automatically. Patch import runs locally and can be
 canceled with Triangle or Start. It never modifies the original disc image.
 
-A patch can add more than one entry. The importer extracts changed race-track
+A patch can add more than one entry, including [character models](CUSTOM_CHARACTERS.md#import-from-an-xdelta-patch).
+The importer extracts changed race-track
 assets, not arbitrary PS1 code, arena or hub modifications. Compatible music is
 imported when possible; otherwise the game uses its normal audio fallback.
 This way of importing is a best-effort hack, and is not guaranteed to work with
@@ -62,8 +63,10 @@ textures are incorrect. Auto detects likely cases from the LEV; choose Yes or
 No to override detection. It currently affects single-player rendering only
 and may increase geometry and rendering cost.
 
-Choose **Confirm import** to install the selected tracks, or **Cancel import**
-to discard the review. At least one track must be selected to confirm.
+If characters were also found, **Next** opens their review without installing
+anything yet. Otherwise, choose **Confirm import** to install the selected tracks.
+**Cancel import** discards the whole pending import. At least one track or character
+must be selected on the final review to confirm.
 
 ## Manage and play tracks
 

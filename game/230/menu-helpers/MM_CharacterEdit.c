@@ -1,0 +1,85 @@
+#ifndef CTR_MM_CHARACTER_EDIT_C
+#define CTR_MM_CHARACTER_EDIT_C
+
+#include <game/custom-characters/character_policy.h>
+#include <custom-characters/character_edit_rows.h>
+#include <platform/custom-characters/native_character_library.h>
+#include <character_icon.h>
+#include "MM_ContentMenu.c"
+
+enum { CHARACTER_EDIT_ICON_MARGIN = 8, CHARACTER_EDIT_ICON_OFFSET_Y = 4, CHARACTER_EDIT_ICON_SCALE = 0x1000 };
+
+static inline void CharacterEdit_DrawIcon(const struct NativeCharacterMetadata *entry, int x, int y, struct GameTracker *gGT, u32 *ot)
+{
+	struct CharacterReference reference = {.baseID = CustomCharacter_GetBaseID(entry->base), .identity = entry->identity};
+	struct Icon *icon = LOAD_GetCharacterIcon(reference);
+	if (icon == NULL) { return; }
+	Color color;
+	ColorCode_SetPacked(&color, (u32)sdata->ghostIconColor);
+	RECTMENU_DrawPolyGT4(icon, x, y, &gGT->backBuffer->primMem, ot, color, color, color, color, TRANS_50_DECAL, CHARACTER_EDIT_ICON_SCALE);
+}
+
+// Portrait beside the title of a detail screen with the given row count.
+static inline void CharacterEdit_DrawTitleIcon(const struct NativeCharacterMetadata *entry, int rows, struct GameTracker *gGT, u32 *ot)
+{
+	int x = FULLSCREEN_MENU_CONTENT_X + FULLSCREEN_MENU_CONTENT_W - NATIVE_CHARACTER_ICON_WIDTH - CHARACTER_EDIT_ICON_MARGIN;
+	CharacterEdit_DrawIcon(entry, x, FullScreenMenu_TitleY(rows) - CHARACTER_EDIT_ICON_OFFSET_Y, gGT, ot);
+}
+
+static inline const char *CharacterEdit_Value(const struct NativeCharacterMetadata *entry, int field)
+{
+	switch (field)
+	{
+	case CHARACTER_MENU_NAME: return entry->name;
+	case CHARACTER_MENU_SHORT_NAME: return entry->shortName;
+	case CHARACTER_MENU_AUTHOR: return entry->author;
+	case CHARACTER_MENU_BASE:
+	{
+		int base = CustomCharacter_GetBaseID(entry->base);
+		return base >= 0 ? sdata->lngStrings[GAME_CHARACTER_METADATA[base].name_LNG_long] : entry->base;
+	}
+	default: return NULL;
+	}
+}
+
+static inline void CharacterEdit_DrawField(const struct NativeCharacterMetadata *entry, int field, bool enabled,
+    const char *editing, int y, u32 *ot)
+{
+	static const int labels[] = {LNG_EXPANDED_TRACKS_NAME, LNG_EXPANDED_CHARACTERS_SHORT_NAME,
+	    LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_CHARACTERS_BASE, LNG_EXPANDED_CHARACTERS_MODELS};
+	if (field < CHARACTER_MENU_NAME || field > CHARACTER_MENU_MODELS) { return; }
+	ContentMenu_DrawLabel(LANG_GetString(labels[field - CHARACTER_MENU_NAME]), enabled, y, ot);
+	if (editing != NULL)
+	{
+		char safe[NATIVE_CHARACTER_TEXT_BYTES];
+		ContentText_Copy(safe, sizeof(safe), editing);
+		FullScreenMenu_DrawEditableValue(safe, FULLSCREEN_MENU_CONTENT_W / 2, y, ot);
+	}
+	else
+	{
+		const char *value = CharacterEdit_Value(entry, field);
+		if (value != NULL) { ContentMenu_DrawValue(value, y, ot); }
+	}
+}
+
+static inline int CharacterEdit_BeginText(const struct NativeCharacterMetadata *entry, int field)
+{
+	return field >= CHARACTER_MENU_NAME && field <= CHARACTER_MENU_AUTHOR &&
+	       ContentMenu_BeginTextEdit(CharacterEdit_Value(entry, field), NATIVE_CHARACTER_TEXT_BYTES);
+}
+
+static inline void CharacterEdit_SetText(struct NativeCharacterMetadata *entry, int field, const char *value)
+{
+	char *target = field == CHARACTER_MENU_NAME ? entry->name : field == CHARACTER_MENU_SHORT_NAME ? entry->shortName :
+	               field == CHARACTER_MENU_AUTHOR ? entry->author : NULL;
+	if (target != NULL) { snprintf(target, NATIVE_CHARACTER_TEXT_BYTES, "%s", value); }
+}
+
+static inline const char *CharacterEdit_StepBase(const struct NativeCharacterMetadata *entry, int direction)
+{
+	int base = CustomCharacter_GetBaseID(entry->base);
+	base = base < 0 ? 0 : (base + GAME_CHARACTER_COUNT + direction) % GAME_CHARACTER_COUNT;
+	return CustomCharacter_RetailName(base);
+}
+
+#endif

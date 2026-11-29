@@ -55,12 +55,6 @@
 #define NATIVE_AUDIO_REVERB_FIR_TAPS         39
 
 #define XA_NUM_TYPES                         3
-#define XA_HEADER_SIZE                       0x44
-#define XA_NUM_XAS_TOTAL_OFFSET              0x0c
-#define XA_NUM_TRACKS_TOTAL_OFFSET           0x10
-#define XA_NUM_SONGS_OFFSET                  0x2c
-#define XA_FIRST_SONG_INDEX_OFFSET           0x38
-#define XA_SIZE_ENTRY_BYTES                  4
 #define XA_FORM2_SECTOR_SIZE                 2336
 #define XA_FULL_SECTOR_SIZE                  2352
 #define XA_FRAMES_PER_SECTOR                 18
@@ -1306,11 +1300,6 @@ internal void NativeAudio_DecodePackedAdsrToFields(struct NativeAudioVoice *voic
 	}
 }
 
-internal int NativeAudio_ReadLE32(const u8 *bytes)
-{
-	return (int)((u32)bytes[0] | ((u32)bytes[1] << 8) | ((u32)bytes[2] << 16) | ((u32)bytes[3] << 24));
-}
-
 internal int NativeAudio_ReadLE16Signed(const u8 *bytes)
 {
 	return (s16)((u16)bytes[0] | ((u16)bytes[1] << 8));
@@ -1668,6 +1657,8 @@ internal int NativeAudio_BuildXAPath(char *path, size_t pathSize, int categoryID
 	return (written > 0) && ((size_t)written < pathSize);
 }
 
+#include <platform/native_xa_table.h>
+
 internal int NativeAudio_LookupXATrackInfo(int categoryID, int xaID, int language, struct NativeAudioXaTrackInfo *info)
 {
 	struct NativeAudioByteBuffer xnf;
@@ -1685,57 +1676,12 @@ internal int NativeAudio_LookupXATrackInfo(int categoryID, int xaID, int languag
 		return 0;
 	}
 
-	if (xnf.size < XA_HEADER_SIZE)
+	const u8 *entry = NativeXA_TrackEntry(xnf.data, xnf.size, categoryID, xaID);
+	if (entry == NULL)
 	{
 		NativeAudio_FreeByteBuffer(&xnf);
 		return 0;
 	}
-
-	if ((NativeAudio_ReadLE32(&xnf.data[0]) != 0x464e4958) || (NativeAudio_ReadLE32(&xnf.data[4]) != 102) ||
-	    (NativeAudio_ReadLE32(&xnf.data[8]) != XA_NUM_TYPES))
-	{
-		NativeAudio_FreeByteBuffer(&xnf);
-		return 0;
-	}
-
-	int numXasTotal = NativeAudio_ReadLE32(&xnf.data[XA_NUM_XAS_TOTAL_OFFSET]);
-	int numTracksTotal = NativeAudio_ReadLE32(&xnf.data[XA_NUM_TRACKS_TOTAL_OFFSET]);
-	if ((numXasTotal < 0) || (numTracksTotal < 0) || (numXasTotal > ((INT_MAX - XA_HEADER_SIZE) / 4)))
-	{
-		NativeAudio_FreeByteBuffer(&xnf);
-		return 0;
-	}
-
-	int xaSizeOffset = XA_HEADER_SIZE + numXasTotal * 4;
-	if (numTracksTotal > ((INT_MAX - xaSizeOffset) / XA_SIZE_ENTRY_BYTES))
-	{
-		NativeAudio_FreeByteBuffer(&xnf);
-		return 0;
-	}
-
-	int xaSizeEnd = xaSizeOffset + numTracksTotal * XA_SIZE_ENTRY_BYTES;
-	if ((xaSizeEnd < xaSizeOffset) || (xaSizeEnd > xnf.size))
-	{
-		NativeAudio_FreeByteBuffer(&xnf);
-		return 0;
-	}
-
-	int numSongs = NativeAudio_ReadLE32(&xnf.data[XA_NUM_SONGS_OFFSET + categoryID * 4]);
-	int firstSongIndex = NativeAudio_ReadLE32(&xnf.data[XA_FIRST_SONG_INDEX_OFFSET + categoryID * 4]);
-	if (xaID >= numSongs)
-	{
-		NativeAudio_FreeByteBuffer(&xnf);
-		return 0;
-	}
-
-	int entryIndex = firstSongIndex + xaID;
-	if ((entryIndex < 0) || (entryIndex >= numTracksTotal))
-	{
-		NativeAudio_FreeByteBuffer(&xnf);
-		return 0;
-	}
-
-	const u8 *entry = &xnf.data[xaSizeOffset + entryIndex * XA_SIZE_ENTRY_BYTES];
 	info->channelFilter = entry[0];
 	info->fileNumber = entry[1];
 	info->numSectors = NativeAudio_ReadLE16Signed(entry + 2);

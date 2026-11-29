@@ -51,6 +51,68 @@ driver's resource snapshot, including identity, base and asset paths.
 Different customs may share a base or coexist with that retail character.
 Saved retail-only IDs must not be interpreted as current custom identities.
 
+## Xdelta import
+
+`platform/custom-content/native_content_patch.c` owns the worker, temporary disc
+images, extraction, ordered track/character discovery and the shared publication
+lifecycle. `platform/custom-characters/native_character_import.c` owns character
+candidate grouping, edited snapshots, package preparation, conflicts and rollback.
+It compares CTR-tools' standalone racer files by source slot and HI/MED/LOW role.
+Source slots are retail IDs. When the job starts, the game supplies
+`CustomCharacter_ImportSource`: each slot's racer name, which matches the racer file
+names, and the indices of its long and short display names in `lang/en.lng`. A
+display name differing from retail and valid as manifest text becomes `name` or
+`short_name`; otherwise the name combines the patch filename and slot.
+Changed models must pass `NativeCharacterModel_Read`; this checks the envelope,
+not all nested geometry, texture or animation data. Unchanged variants are not
+copied; they default to the highest-quality imported variant, never to retail
+fallback, which review can still select explicitly.
+
+Candidate identity is `xdelta:<key>:<hash>` and its package directory `<key>-<hash>`.
+The key is the custom short name, lowercased with each run of other characters
+replaced by `-`, or the slot name when the patch keeps the retail short name. The
+hash is a deterministic FNV-1a fingerprint of the slot and its three source variants,
+independent of patch filename and chosen fallback. It is not a cryptographic
+integrity guarantee.
+`NativeCharacterLibrary_WriteImportManifest` owns manifest serialization, leaving
+activation unset for normal capacity preparation after installation.
+`NativeCharacterLibrary_ReadMetadata` reads a detached snapshot without publishing
+or refreshing the installed library. Review state never replaces the live library.
+
+The detector also imports changed portraits and voice resources:
+
+- Portrait descriptors are uniquely identified in each disc's `shared.mpk` by the
+  retail source icon ID and expected 44x26, 4-bpp layout. Pixel and CLUT coordinates
+  sample bounded image blocks in `shared.vrm`; only the character's packed pixels
+  and 16-word palette are copied. No shared VRAM image is installed globally.
+- Short voices resolve the source slot's two OtherFX records through validated
+  HOWL banks and compare metadata/sample bytes with retail.
+- All 19 game XA roles follow retail semantic order, including Roo's repeated and
+  non-linear IDs. `XA/ENG.XNF` identifies file/channel/raw-sector limits separately
+  on each disc. Extracted clips contain only that channel within those bounds;
+  MSF disc timestamps are canonicalized. Set comparisons ignore non-audio padding
+  and channel placement. If any voice audio changed, all recognized roles from the
+  patched set are preserved, including unchanged lines, independently of the chosen
+  fallback base. A wholly unchanged set is not bundled. `native_xa_table.h` owns
+  the bounds/schema shared with playback.
+
+Unsupported optional resources and wholly unchanged resource sets retain retail fallback.
+Source slot identity is stored separately from the review's editable base. As for
+installed packages, storage validates only the text; the game's base policy decides
+whether a fallback base is usable. Default
+names still derive from the patch filename and source slot; language strings are
+not extracted. Nonstandard loaders and composite model packs are outside this
+detector. Track review precedes character review; inclusion is independent and only
+the final confirmation publishes either library.
+
+`game/230/menu-helpers/MM_CharacterModels.c` is the common Models editor for both
+installed packages and pending imports. It owns candidate-list and preview
+lifetime, independent detail choices, rendering and navigation. The caller supplies
+the owning save operation (installed library or staged batch). Files and previews
+are prepared while opening/updating, not while drawing. Review portraits use the
+same prepared icon cache and `LOAD_GetCharacterIcon` resolver as management, with
+cache restoration when the review closes.
+
 ## Selection and resource loading
 
 `CustomCharacter_PrepareAvailableEntries` supplies the same active roster (up to

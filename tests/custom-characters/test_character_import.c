@@ -1,0 +1,249 @@
+#include <shared/ctr_test_scratch.h>
+#include <platform/custom-characters/native_character_model.c>
+#include <platform/custom-characters/native_character_library.c>
+#include <platform/custom-characters/native_character_import.c>
+#include "character_import_fixture.h"
+
+static void CharacterImportTest_Discovery(const char *root)
+{
+	CTR_TEST_SECTION("character detection, review and publication");
+	char work[NATIVE_CHARACTER_PATH_BYTES], assets[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterImport_Path(work, root, "character-work");
+	CharacterImport_Path(assets, root, "character-assets");
+	SDL_CreateDirectory(work);
+	SDL_CreateDirectory(assets);
+	CharacterImportFixture_WriteRetail(work);
+	SDL_AtomicInt cancel = {0};
+	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_Discover(batch, work, "Unchanged", &cancel) == LNG_TRACK_RESULT_OK &&
+	               NativeCharacterImport_Count(batch) == 0, "unchanged models produce no custom characters and do not block other detectors");
+	NativeCharacterImport_Destroy(batch);
+	CharacterImportFixture_WriteChanged(work);
+	batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_Discover(batch, work, "Example", &cancel) == LNG_TRACK_RESULT_OK &&
+	               NativeCharacterImport_Count(batch) == 2, "changed variants are grouped by source character, independent of track discovery");
+	const struct NativeCharacterImportCandidate *first = NativeCharacterImport_Get(batch, 0);
+	const struct NativeCharacterImportCandidate *second = NativeCharacterImport_Get(batch, 1);
+	if (first == NULL || second == NULL) { CtrTest_Bail("character fixtures were not discovered"); }
+	CTR_TEST_CHECK(strcmp(first->metadata.base, "crash") == 0 && strstr(first->metadata.modelMed, "/models/med.ctr") != NULL &&
+	               strcmp(first->metadata.modelHi, first->metadata.modelMed) == 0 &&
+	               strcmp(first->metadata.modelLow, first->metadata.modelMed) == 0,
+	               "a MED-only replacement uses MED for HI and LOW rather than the retail fallback");
+	CTR_TEST_CHECK(strcmp(second->metadata.base, "polar") == 0 && strstr(second->metadata.modelHi, "/models/hi.ctr") != NULL &&
+	               strcmp(second->metadata.modelMed, second->metadata.modelHi) == 0 &&
+	               strcmp(second->metadata.modelLow, second->metadata.modelHi) == 0,
+	               "missing details default to the highest-quality imported model");
+	CTR_TEST_CHECK(strcmp(first->metadata.name, "Example crash") == 0 && first->metadata.shortName[0] == '\0' &&
+	               strncmp(first->metadata.identity, "xdelta:crash:", 13) == 0 &&
+	               strncmp(strrchr(first->metadata.directory, '/'), "/crash-", 7) == 0,
+	               "an unrenamed character keeps the default name and is keyed by its source slot");
+	CTR_TEST_CHECK(strcmp(second->metadata.name, "HATSUNE MIKU") == 0 && strcmp(second->metadata.shortName, "N. MIKU!") == 0,
+	               "renamed display names are taken from the patched language file");
+	CTR_TEST_CHECK(strncmp(second->metadata.identity, "xdelta:n-miku:", 14) == 0 &&
+	               strncmp(strrchr(second->metadata.directory, '/'), "/n-miku-", 8) == 0,
+	               "identity and package directory use the normalized custom short name");
+	char identity[NATIVE_CHARACTER_TEXT_BYTES];
+	SDL_strlcpy(identity, first->metadata.identity, sizeof(identity));
+	CTR_TEST_CHECK(NativeCharacterImport_Update(batch, 0, "Edited", "ED", "Author", "papu", true) &&
+	               strcmp(first->metadata.identity, identity) == 0 && strcmp(first->metadata.base, "papu") == 0 && first->sourceID == 0,
+	               "review edits the retail fallback without changing stable identity or source grouping");
+	CTR_TEST_CHECK(!NativeCharacterImport_Update(batch, 0, "Bad\nName", "", "", "polar", true) &&
+	               strcmp(first->metadata.name, "Edited") == 0, "invalid review edits preserve the prepared metadata");
+	char overlong[NATIVE_CHARACTER_TEXT_BYTES + 1] = {0};
+	memset(overlong, 'x', sizeof(overlong) - 1);
+	/* Proof against copying with silent truncation: the stored name must not change. */
+	CTR_TEST_CHECK(!NativeCharacterImport_Update(batch, 0, overlong, "", "", "polar", true) &&
+	               strcmp(first->metadata.name, "Edited") == 0, "review rejects text longer than the manifest field");
+	CTR_TEST_CHECK(NativeCharacterImport_SetModel(batch, 0, NATIVE_CHARACTER_MODEL_HI, "models/med.ctr") &&
+	               strcmp(first->metadata.modelHi, first->metadata.modelMed) == 0,
+	               "import review can assign one available model to independent detail levels");
+	CTR_TEST_CHECK(!NativeCharacterImport_SetModel(batch, 0, NATIVE_CHARACTER_MODEL_HI, "../outside.ctr") &&
+	               !NativeCharacterImport_SetModel(batch, 0, NATIVE_CHARACTER_MODEL_HI, "missing.ctr") &&
+	               strcmp(first->metadata.modelHi, first->metadata.modelMed) == 0,
+	               "invalid review model choices preserve the existing selection");
+	CTR_TEST_CHECK(NativeCharacterImport_SetModel(batch, 0, NATIVE_CHARACTER_MODEL_HI, NULL) && first->metadata.modelHi[0] == '\0',
+	               "import review can independently restore the retail fallback");
+	struct NativeCharacterMetadata *snapshot = malloc(sizeof(*snapshot));
+	if (snapshot == NULL) { CtrTest_Bail("cannot allocate metadata snapshot"); }
+	CTR_TEST_CHECK(NativeCharacterLibrary_ReadMetadata(first->metadata.directory, snapshot) &&
+	               strcmp(snapshot->name, "Edited") == 0 && snapshot->modelHi[0] == '\0' && snapshot->modelMed[0] != '\0',
+	               "prepared manifests round trip through the library owner with explicit missing-detail fallback");
+	CharacterImport_Path(snapshot->iconPixels, snapshot->directory, "icon/pixels.bin");
+	CharacterImport_Path(snapshot->iconClut, snapshot->directory, "icon/palette.bin");
+	CharacterImport_Path(snapshot->shortVoices[1], snapshot->directory, "audio/short-01.sfx");
+	CharacterImport_Path(snapshot->xaVoices[18], snapshot->directory, "audio/line-18.xa");
+	CTR_TEST_CHECK(NativeCharacterLibrary_WriteImportManifest(snapshot), "import manifests support optional portrait and voice resources");
+	CTR_TEST_CHECK(NativeCharacterLibrary_ReadMetadata(first->metadata.directory, snapshot) &&
+	               strstr(snapshot->iconPixels, "/icon/pixels.bin") != NULL &&
+	               strstr(snapshot->iconClut, "/icon/palette.bin") != NULL &&
+	               strstr(snapshot->shortVoices[1], "/audio/short-01.sfx") != NULL &&
+	               strstr(snapshot->xaVoices[18], "/audio/line-18.xa") != NULL,
+	               "optional portrait and voice paths round trip as package-relative resources");
+	CTR_TEST_CHECK(NativeCharacterLibrary_WriteImportManifest(&first->metadata), "the review snapshot can restore its staged metadata");
+	free(snapshot);
+	CTR_TEST_CHECK(NativeCharacterImport_Preflight(batch, assets) == LNG_TRACK_RESULT_OK &&
+	               NativeCharacterImport_Publish(batch, &cancel) == LNG_TRACK_RESULT_OK,
+	               "character-only publication does not require a selected track");
+	CTR_TEST_CHECK(NativeCharacterImport_Preflight(batch, assets) == LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT,
+	               "an existing character destination cannot be overwritten");
+	CTR_TEST_CHECK(NativeCharacterImport_Rollback(batch), "character rollback returns published packages to review staging");
+	char relocated[NATIVE_CHARACTER_PATH_BYTES], manifest[NATIVE_CHARACTER_PATH_BYTES], duplicateManifest[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterImport_Path(relocated, assets, "characters/renamed-installation");
+	SDL_CreateDirectory(relocated);
+	CharacterImport_Path(manifest, first->metadata.directory, "character.ini");
+	CharacterImport_Path(duplicateManifest, relocated, "character.ini");
+	CTR_TEST_CHECK(SDL_CopyFile(manifest, duplicateManifest) &&
+	               NativeCharacterImport_Preflight(batch, assets) == LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT,
+	               "identity collisions are rejected even when an installed package has a different directory name");
+	NativeExternalFile_RemoveTree(relocated);
+	SDL_SetAtomicInt(&cancel, 1);
+	CTR_TEST_CHECK(NativeCharacterImport_Publish(batch, &cancel) == LNG_EXPANDED_PATCH_CANCELLED &&
+	               NativeCharacterImport_Rollback(batch), "cancellation before publication preserves the staged character packages");
+	SDL_SetAtomicInt(&cancel, 0);
+	struct NativeCharacterImport *again = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_Discover(again, work, "Renamed Patch", &cancel) == LNG_TRACK_RESULT_OK &&
+	               strcmp(NativeCharacterImport_Get(again, 0)->metadata.identity, identity) == 0,
+	               "renaming the patch file does not change a detected character's identity");
+	NativeCharacterImport_Destroy(again);
+	char changed[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterImport_Path(changed, work, "patched/models/racers/hi/polar.ctr");
+	CtrTest_WriteFile(changed, "invalid", 7);
+	again = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_Discover(again, work, "Broken", &cancel) == LNG_EXPANDED_IMPORT_INVALID_FILES,
+	               "changed model envelopes are validated before becoming import candidates");
+	NativeCharacterImport_Destroy(again);
+	NativeCharacterImport_Destroy(batch);
+}
+
+static void CharacterImportTest_Record(unsigned char *out, const char *name, uint32_t sector, uint32_t size, bool directory)
+{
+	size_t length = strlen(name);
+	out[0] = (unsigned char)(34 + length + (length % 2 == 0));
+	out[25] = directory ? 2 : 0;
+	out[32] = (unsigned char)length;
+	memcpy(out + 33, name, length);
+	CtrTest_PutLE32(out + 2, sector); CtrTest_PutLE32(out + 10, size);
+}
+
+static void CharacterImportTest_CharacterResources(const char *root)
+{
+	CTR_TEST_SECTION("portrait bounds and channel-isolated character XA");
+	unsigned char icon[64] = {0}, pixels[CHARACTER_IMPORT_ICON_BYTES], palette[CHARACTER_IMPORT_PALETTE_BYTES];
+	CtrTest_PutLE32(icon + 16, 32);
+	icon[24] = icon[30] = NATIVE_CHARACTER_ICON_WIDTH - 1;
+	icon[29] = icon[31] = NATIVE_CHARACTER_ICON_HEIGHT - 1;
+	icon[22] = 0x80; icon[23] = 6; /* CLUT at (0,26). */
+	enum { WIDTH = 32, HEIGHT = 27, BLOCK = 20 + WIDTH * HEIGHT * 2 };
+	unsigned char vrm[4 + 4 + BLOCK + 4] = {0};
+	CtrTest_PutLE32(vrm, 0x20); CtrTest_PutLE32(vrm + 4, BLOCK);
+	vrm[8 + 16] = WIDTH; vrm[8 + 18] = HEIGHT;
+	vrm[28] = 0x12; vrm[28 + 26 * WIDTH * 2] = 0x34;
+	CTR_TEST_CHECK(CharacterResource_ReadIcon(icon, 32, vrm, sizeof(vrm), 0, pixels, palette) && pixels[0] == 0x12 && palette[0] == 0x34,
+	               "portrait pixels and palette are read through descriptor coordinates rather than global byte differences");
+	memcpy(icon + 32, icon, 32);
+	CTR_TEST_CHECK(CharacterResource_Icon(icon, sizeof(icon), 0) == NULL,
+	               "ambiguous portrait descriptors are not guessed");
+	vrm[8 + 16] = 4;
+	CTR_TEST_CHECK(!CharacterResource_ReadIcon(icon, 32, vrm, sizeof(vrm), 0, pixels, palette),
+	               "portraits extending beyond a VRM image are rejected");
+	vrm[8 + 16] = WIDTH;
+	CTR_TEST_CHECK(!CharacterResource_ReadIcon(icon, 32, vrm, sizeof(vrm) - 8, 0, pixels, palette),
+	               "truncated VRM images cannot be sampled");
+	CTR_TEST_CHECK(CharacterResource_VoiceID(10, 0) == 200 && CharacterResource_VoiceID(10, 2) == 192 &&
+	               CharacterResource_VoiceID(10, 16) == 206 && CharacterResource_VoiceID(6, 18) == 132,
+	               "XA roles retain Roo's non-linear order and the final unpadded role");
+	unsigned char image[28 * PATCH_DISC_RAW_BYTES] = {0};
+	for (int sector = 0; sector < 28; sector++)
+	{
+		unsigned char *p = image + sector * PATCH_DISC_RAW_BYTES;
+		memset(p + 1, 255, 10); p[15] = 2;
+	}
+	unsigned char *pvd = image + 16 * PATCH_DISC_RAW_BYTES + PATCH_DISC_DATA_OFFSET;
+	pvd[0] = 1; pvd[6] = 1; memcpy(pvd + 1, "CD001", 5);
+	CharacterImportTest_Record(pvd + 156, "", 20, PATCH_DISC_DATA_BYTES, true);
+	CharacterImportTest_Record(image + 20 * PATCH_DISC_RAW_BYTES + PATCH_DISC_DATA_OFFSET, "XA", 21, PATCH_DISC_DATA_BYTES, true);
+	CharacterImportTest_Record(image + 21 * PATCH_DISC_RAW_BYTES + PATCH_DISC_DATA_OFFSET, "ENG", 22, PATCH_DISC_DATA_BYTES, true);
+	CharacterImportTest_Record(image + 22 * PATCH_DISC_RAW_BYTES + PATCH_DISC_DATA_OFFSET, "GAME", 23, PATCH_DISC_DATA_BYTES, true);
+	CharacterImportTest_Record(image + 23 * PATCH_DISC_RAW_BYTES + PATCH_DISC_DATA_OFFSET, "S01.XA;1", 24, 4 * 2336, false);
+	for (int sector = 24; sector < 28; sector++)
+	{
+		unsigned char *p = image + sector * PATCH_DISC_RAW_BYTES;
+		p[16] = p[20] = 1; p[17] = p[21] = (unsigned char)(sector % 2 + 1);
+		p[18] = p[22] = 0x64; p[24] = (unsigned char)sector;
+	}
+	char disc[NATIVE_CHARACTER_PATH_BYTES]; CharacterImport_Path(disc, root, "character-xa.bin");
+	CtrTest_WriteFile(disc, image, sizeof(image));
+	unsigned char xnf[76] = {0};
+	memcpy(xnf, "XINF", 4); CtrTest_PutLE32(xnf + 4, 102); CtrTest_PutLE32(xnf + 8, 3);
+	CtrTest_PutLE32(xnf + 12, 1); CtrTest_PutLE32(xnf + 16, 1); CtrTest_PutLE32(xnf + 52, 1);
+	xnf[72] = 1; xnf[73] = 1; xnf[74] = 3;
+	SDL_AtomicInt cancel = {0};
+	struct CharacterResourceXA clip = CharacterResource_ReadXA(disc, xnf, sizeof(xnf), 0, &cancel);
+	CTR_TEST_CHECK(clip.size == 2 * PATCH_DISC_RAW_BYTES && clip.bytes[24] == 24 && clip.bytes[PATCH_DISC_RAW_BYTES + 24] == 26,
+	               "XA import isolates the selected channel and obeys the XNF raw-sector limit");
+	if (clip.bytes == NULL) { CtrTest_Bail("XA fixture was not admitted"); }
+	struct CharacterResourceXA relocated = {.size = clip.size + PATCH_DISC_RAW_BYTES};
+	relocated.bytes = calloc(1, relocated.size);
+	if (relocated.bytes == NULL) { CtrTest_Bail("cannot allocate relocated XA fixture"); }
+	memcpy(relocated.bytes, clip.bytes, clip.size);
+	relocated.bytes[12] = 17; relocated.bytes[17] = 3; relocated.bytes[21] = 3;
+	CTR_TEST_CHECK(CharacterResource_XAEqual(&clip, &relocated),
+	               "unchanged voice content is not imported just because its disc position, channel or trailing padding changed");
+	relocated.bytes[24] ^= 1;
+	CTR_TEST_CHECK(!CharacterResource_XAEqual(&clip, &relocated), "changed audio content is detected independently of padding");
+	free(relocated.bytes);
+	free(clip.bytes);
+	CTR_TEST_CHECK(NativeXA_TrackEntry(xnf, 75, 2, 0) == NULL && NativeXA_TrackEntry(xnf, sizeof(xnf), 2, 1) == NULL,
+	               "runtime and importer reject truncated and out-of-range XNF entries");
+	struct NativeXATable table;
+	uint32_t first, count;
+	CTR_TEST_CHECK(NativeXA_Parse(xnf, sizeof(xnf), &table) == NATIVE_XA_OK &&
+	               NativeXA_Category(&table, 2, &first, &count) == NATIVE_XA_OK && first == 0 && count == 1,
+	               "shared XNF parser supplies the validated category to asset checks");
+	CtrTest_PutLE32(xnf + 64, UINT32_MAX);
+	CTR_TEST_CHECK(NativeXA_Category(&table, 2, &first, &count) == NATIVE_XA_RANGE &&
+	               NativeXA_TrackEntry(xnf, sizeof(xnf), 2, 0) == NULL,
+	               "asset validation and playback reject an overflowing category range");
+	CtrTest_PutLE32(xnf + 64, 0);
+	CtrTest_PutLE32(xnf + 12, UINT32_MAX);
+	CTR_TEST_CHECK(NativeXA_Parse(xnf, sizeof(xnf), &table) == NATIVE_XA_POSITIONS,
+	               "the shared parser identifies a truncated position table");
+	CtrTest_PutLE32(xnf + 12, 1);
+	CTR_TEST_CHECK(NativeXA_Parse(xnf, sizeof(xnf) - 1, &table) == NATIVE_XA_ENTRIES,
+	               "the shared parser identifies a truncated track table");
+	xnf[74] = 5;
+	clip = CharacterResource_ReadXA(disc, xnf, sizeof(xnf), 0, &cancel);
+	CTR_TEST_CHECK(clip.bytes == NULL, "XA import does not read beyond the referenced ISO file");
+	xnf[74] = 3; SDL_SetAtomicInt(&cancel, 1);
+	clip = CharacterResource_ReadXA(disc, xnf, sizeof(xnf), 0, &cancel);
+	CTR_TEST_CHECK(clip.bytes == NULL, "cancellation releases a partially extracted XA voice");
+	SDL_SetAtomicInt(&cancel, 0);
+	struct CharacterResourceXACache cache[NATIVE_CHARACTER_XA_VOICES] = {0};
+	CTR_TEST_CHECK(CharacterResource_VoicesChanged(disc, disc, xnf, sizeof(xnf), xnf, sizeof(xnf), 0, &cancel, cache) == 0,
+	               "an unchanged voice set retains retail fallback instead of bundling an unrelated source voice");
+	CharacterResource_FreeXACache(cache);
+	memset(cache, 0, sizeof(cache));
+	char patchedDisc[NATIVE_CHARACTER_PATH_BYTES]; CharacterImport_Path(patchedDisc, root, "character-xa-patched.bin");
+	image[24 * PATCH_DISC_RAW_BYTES + 24] ^= 1;
+	CtrTest_WriteFile(patchedDisc, image, sizeof(image));
+	CTR_TEST_CHECK(CharacterResource_VoicesChanged(disc, patchedDisc, xnf, sizeof(xnf), xnf, sizeof(xnf), 0, &cancel, cache) == 1,
+	               "one changed audio role admits the voice set for complete semantic-role extraction");
+	CTR_TEST_CHECK(cache[0].read && cache[0].clip.bytes != NULL && cache[0].clip.bytes[24] == (unsigned char)(24 ^ 1),
+	               "the changed patched clip is retained for publication rather than read twice");
+	CharacterResource_FreeXACache(cache);
+}
+
+int main(void)
+{
+	/* Shared disc reader: the content patch job extracts BIGFILE, this suite does not. */
+	(void)PatchDisc_ExtractBig;
+	char root[NATIVE_CHARACTER_PATH_BYTES];
+	CtrTestScratch_Open(root, sizeof(root), "test-character-import", NULL);
+	NativeExternalFile_RemoveTree(root);
+	SDL_CreateDirectory(root);
+	CharacterImportTest_Discovery(root);
+	CharacterImportTest_CharacterResources(root);
+	NativeExternalFile_RemoveTree(root);
+	CtrTestScratch_Remove("test-character-import", NULL);
+	return CtrTest_Summary();
+}

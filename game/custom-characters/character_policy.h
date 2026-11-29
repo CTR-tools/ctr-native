@@ -2,16 +2,35 @@
 #define CTR_CHARACTER_POLICY_H
 
 #include <common.h>
+#include <platform/custom-characters/native_character_import.h>
 #include <platform/custom-characters/native_character_library.h>
 #include <stdio.h>
 #include <string.h>
+
+// Retail racer name by retail ID, NULL past the roster.
+static inline const char *CustomCharacter_RetailName(int id)
+{
+	return id >= 0 && id < GAME_CHARACTER_COUNT ? GAME_CHARACTER_METADATA[id].name_Debug : NULL;
+}
+
+// Importer lookup: the racer name matches CTR-tools' racer files, and the
+// display names index the English language file.
+static inline bool CustomCharacter_ImportSource(int id, struct NativeCharacterRetailSource *source)
+{
+	const char *name = CustomCharacter_RetailName(id);
+	if (name == NULL) { return false; }
+	source->fileName = name;
+	source->longName = GAME_CHARACTER_METADATA[id].name_LNG_long;
+	source->shortName = GAME_CHARACTER_METADATA[id].name_LNG_short;
+	return true;
+}
 
 static inline int CustomCharacter_GetBaseID(const char *base)
 {
 	if (base == NULL) { return -1; }
 	for (int i = 0; i < GAME_CHARACTER_COUNT; i++)
 	{
-		const char *name = GAME_CHARACTER_METADATA[i].name_Debug;
+		const char *name = CustomCharacter_RetailName(i);
 		if (name != NULL && strcmp(base, name) == 0) { return i; }
 	}
 	return -1;

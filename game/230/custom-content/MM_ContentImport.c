@@ -1,0 +1,288 @@
+#include <common.h>
+#include <platform/native_assets.h>
+#include <platform/native_folder_dialog.h>
+#include <platform/custom-tracks/native_track_import.h>
+#include <platform/custom-tracks/native_track_library.h>
+#include <platform/custom-content/native_content_patch.h>
+#include <platform/text/native_text_edit.h>
+#include <custom-tracks/track_import_view.h>
+#include <custom-content/content_import_view.h>
+#include <custom-characters/character_resources.h>
+#include <text/text_format.h>
+#include <stdio.h>
+
+#include "../menu-helpers/MM_ContentMenu.c"
+#include "../menu-helpers/MM_CharacterEdit.c"
+#include "../menu-helpers/MM_CharacterModels.c"
+
+enum ContentImportState { CONTENT_IMPORT_CLOSED, CONTENT_IMPORT_CHOOSING, CONTENT_IMPORT_PATCHING, CONTENT_IMPORT_REVIEW, CONTENT_IMPORT_CHARACTER_REVIEW, CONTENT_IMPORT_INSTALLING, CONTENT_IMPORT_DISCARDING, CONTENT_IMPORT_DISCARD_FAILED, CONTENT_IMPORT_RESULT };
+static enum ContentImportState s_contentImportState;
+static enum ExpandedLngString s_contentImportMessage;
+static bool s_contentImportIsPatch;
+static void MM_ContentImport_ReviewClose(void);
+static const char *MM_ContentImport_ResolveMessage(enum ExpandedLngString message);
+static void MM_ContentImport_Discard(void);
+static void MM_ContentImport_ConfirmTracks(int included);
+static void MM_ContentImport_ConfirmCharacters(void);
+
+#include "../custom-characters/MM_CharacterImportReview.c"
+#include "../custom-tracks/MM_TrackImportReview.c"
+
+static void MM_ContentImport_ReviewClose(void)
+{
+	CharacterImportReview_Close();
+	TrackImportReview_Close();
+	NativeTextEdit_Close();
+}
+
+void MM_ContentImport_Reset(void)
+{
+	if (s_contentImportState == CONTENT_IMPORT_REVIEW || s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW)
+	{
+		MM_ContentImport_ReviewClose();
+		NativeContentPatch_ReviewDiscard();
+	}
+	else if (s_contentImportState == CONTENT_IMPORT_PATCHING || s_contentImportState == CONTENT_IMPORT_INSTALLING || s_contentImportState == CONTENT_IMPORT_DISCARDING)
+	{
+		NativeContentPatch_Shutdown();
+		MM_ContentImport_ReviewClose();
+	}
+	s_contentImportState = CONTENT_IMPORT_CLOSED;
+}
+
+static const char *MM_ContentImport_ResolveMessage(enum ExpandedLngString message)
+{
+	if (message == LNG_TRACK_RESULT_OK) { return NULL; }
+	if (message == LNG_EXPANDED_PATCH_READY_COUNT || message == LNG_EXPANDED_PATCH_IMPORTED_MUSIC_COUNT ||
+	    message == LNG_TRACK_RESULT_SKIPPED)
+	{
+		static char result[256];
+		char tracks[32], skipped[32];
+		snprintf(tracks, sizeof(tracks), "%d", NativeContentPatch_ResultCount());
+		snprintf(skipped, sizeof(skipped), "%d", NativeContentPatch_SkippedMusicCount());
+		const struct TextFormatValue values[] = {{"tracks", tracks}, {"skipped_music", skipped}};
+		int key = message == LNG_TRACK_RESULT_SKIPPED ? LNG_EXPANDED_PATCH_IMPORTED_SKIPPED : message;
+		if (!TextFormat_Apply(result, sizeof(result), LANG_GetString(key), values, len(values)))
+		{
+			return LANG_GetString(key);
+		}
+		return result;
+	}
+	return LANG_GetString(message);
+}
+
+static void MM_ContentImport_OpenCharacterReview(void)
+{
+	CharacterImportReview_Open();
+	s_contentImportMessage = LNG_TRACK_RESULT_OK;
+	s_contentImportState = CONTENT_IMPORT_CHARACTER_REVIEW;
+}
+
+static void MM_ContentImport_ReviewOpen(void)
+{
+	CharacterImportReview_Prepare();
+	if (NativeContentPatch_ReviewTrackCount() == 0 && NativeContentPatch_CharacterCount() != 0)
+	{
+		MM_ContentImport_OpenCharacterReview();
+		return;
+	}
+	if (!TrackImportReview_Open())
+	{
+		MM_ContentImport_ReviewClose();
+		NativeContentPatch_ReviewDiscard();
+		s_contentImportMessage = LNG_EXPANDED_TRACKS_REVIEW_FAILED;
+		s_contentImportState = CONTENT_IMPORT_RESULT;
+		return;
+	}
+	s_contentImportMessage = LNG_TRACK_RESULT_OK;
+	s_contentImportState = CONTENT_IMPORT_REVIEW;
+}
+
+static void MM_ContentImport_Discard(void)
+{
+	if (NativeContentPatch_ReviewDiscardStart())
+	{
+		MM_ContentImport_ReviewClose();
+		s_contentImportState = CONTENT_IMPORT_DISCARDING;
+	}
+	else { s_contentImportMessage = LNG_EXPANDED_TRACKS_DISCARD_FAILED; }
+}
+
+static void MM_ContentImport_ConfirmTracks(int included)
+{
+	if (NativeContentPatch_CharacterCount() != 0)
+	{
+		MusicPreview_Restore();
+		MM_ContentImport_OpenCharacterReview();
+	}
+	else if (included == 0) { s_contentImportMessage = LNG_EXPANDED_TRACKS_SELECT_ONE; OtherFX_Play(2, 1); }
+	else if (NativeContentPatch_ReviewCommitStart()) { MusicPreview_Restore(); s_contentImportState = CONTENT_IMPORT_INSTALLING; }
+	else { s_contentImportMessage = LNG_EXPANDED_TRACKS_START_FAILED; }
+}
+
+static void MM_ContentImport_ConfirmCharacters(void)
+{
+	if (NativeContentPatch_IncludedCharacterCount() == 0 && MM_TrackImport_IncludedCount() == 0) { s_contentImportMessage = LNG_EXPANDED_CONTENT_SELECT_ONE; OtherFX_Play(2, 1); }
+	else if (NativeContentPatch_ReviewCommitStart()) { s_contentImportState = CONTENT_IMPORT_INSTALLING; }
+	else { s_contentImportMessage = LNG_EXPANDED_TRACKS_START_FAILED; }
+}
+
+void MM_ContentImport_OpenFolder(void)
+{
+	s_contentImportIsPatch = false;
+	if (NativeFolderDialog_Open())
+	{
+		s_contentImportState = CONTENT_IMPORT_CHOOSING;
+	}
+	else
+	{
+		s_contentImportState = CONTENT_IMPORT_RESULT;
+		s_contentImportMessage = LNG_EXPANDED_TRACKS_FOLDER_DIALOG_FAILED;
+	}
+}
+
+void MM_ContentImport_OpenPatch(void)
+{
+	s_contentImportIsPatch = true;
+	if (NativeFileDialog_OpenPatch())
+	{
+		s_contentImportState = CONTENT_IMPORT_CHOOSING;
+	}
+	else
+	{
+		s_contentImportState = CONTENT_IMPORT_RESULT;
+		s_contentImportMessage = LNG_EXPANDED_TRACKS_PATCH_DIALOG_FAILED;
+	}
+}
+
+static void MM_ContentImport_PrepareFolder(const char *path)
+{
+	enum ExpandedLngString error = NativeContentPatch_PrepareFolder(NativeAssets_GetAssetDir(), path);
+	if (error == LNG_TRACK_RESULT_OK) { MM_ContentImport_ReviewOpen(); }
+	else { s_contentImportMessage = error; s_contentImportState = CONTENT_IMPORT_RESULT; }
+}
+
+int MM_ContentImport_Update(u32 buttons)
+{
+	if (s_contentImportState == CONTENT_IMPORT_CLOSED)
+	{
+		return 0;
+	}
+	if (s_contentImportState == CONTENT_IMPORT_CHOOSING)
+	{
+		enum NativeFolderDialogResult result = NativeFolderDialog_Result();
+		if (result == NATIVE_FOLDER_DIALOG_SELECTED)
+		{
+			if (s_contentImportIsPatch)
+			{
+				if (NativeContentPatch_StartReview(NativeAssets_GetAssetDir(), NativeFolderDialog_Path(), CustomCharacter_ImportSource))
+				{
+					s_contentImportState = CONTENT_IMPORT_PATCHING;
+				}
+				else
+				{
+					s_contentImportState = CONTENT_IMPORT_RESULT;
+					s_contentImportMessage = LNG_EXPANDED_TRACKS_START_PATCH_FAILED;
+				}
+			}
+			else
+			{
+				MM_ContentImport_PrepareFolder(NativeFolderDialog_Path());
+			}
+		}
+		else if (result == NATIVE_FOLDER_DIALOG_CANCELLED)
+		{
+			s_contentImportState = CONTENT_IMPORT_CLOSED;
+			OtherFX_Play(2, 1);
+		}
+		else if (result == NATIVE_FOLDER_DIALOG_ERROR)
+		{
+			s_contentImportState = CONTENT_IMPORT_RESULT;
+			s_contentImportMessage = LNG_EXPANDED_TRACKS_DIALOG_FAILED;
+		}
+	}
+	else if (s_contentImportState == CONTENT_IMPORT_PATCHING)
+	{
+		if ((buttons & (BTN_TRIANGLE | BTN_START)) != 0)
+		{
+			NativeContentPatch_Cancel();
+		}
+		int result = NativeContentPatch_Poll();
+		if (result != 0)
+		{
+			s_contentImportMessage = NativeContentPatch_Message();
+			if (result > 0)
+			{
+				MM_ContentImport_ReviewOpen();
+				return 1;
+			}
+			s_contentImportState = CONTENT_IMPORT_RESULT;
+		}
+	}
+	else if (s_contentImportState == CONTENT_IMPORT_REVIEW)
+	{
+		MM_TrackImport_ReviewUpdate(buttons);
+		if (s_contentImportState == CONTENT_IMPORT_REVIEW) { MM_TrackImport_PreviewMusic(); }
+	}
+	else if (s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW)
+	{
+		ContentImport_UpdateCharacter(buttons);
+	}
+	else if (s_contentImportState == CONTENT_IMPORT_INSTALLING)
+	{
+		int result = NativeContentPatch_Poll();
+		if (result != 0)
+		{
+			s_contentImportMessage = NativeContentPatch_Message();
+			if (result < 0 && NativeContentPatch_ReviewDirectory() != NULL)
+			{
+				s_contentImportState = NativeContentPatch_CharacterCount() != 0 ? CONTENT_IMPORT_CHARACTER_REVIEW : CONTENT_IMPORT_REVIEW;
+			}
+			else
+			{
+				struct NativeTrackRegistry *replacement = NativeContentPatch_TakeRegistry();
+				if (replacement != NULL) { NativeTrackLibrary_Replace(replacement); }
+				if (result > 0) { CharacterImportReview_RefreshInstalled(); }
+				MM_ContentImport_ReviewClose();
+				s_contentImportState = CONTENT_IMPORT_RESULT;
+			}
+		}
+	}
+	else if (s_contentImportState == CONTENT_IMPORT_DISCARDING)
+	{
+		int result = NativeContentPatch_Poll();
+		if (result < 0 && NativeContentPatch_ReviewDirectory() != NULL)
+		{
+			s_contentImportMessage = LNG_EXPANDED_TRACKS_CLEANUP_FAILED;
+			s_contentImportState = CONTENT_IMPORT_DISCARD_FAILED;
+		}
+		else if (result != 0)
+		{
+			s_contentImportMessage = NativeContentPatch_Message();
+			s_contentImportState = CONTENT_IMPORT_RESULT;
+		}
+	}
+	else if (s_contentImportState == CONTENT_IMPORT_DISCARD_FAILED)
+	{
+		if (FullScreenMenu_Confirm(buttons) && NativeContentPatch_ReviewDiscardStart())
+		{
+			s_contentImportState = CONTENT_IMPORT_DISCARDING;
+		}
+	}
+	else if (!MusicPreview_Busy() && (buttons & (BTN_CROSS | BTN_CIRCLE | BTN_TRIANGLE | BTN_START)) != 0)
+	{
+		OtherFX_Play((buttons & (BTN_TRIANGLE | BTN_START)) != 0 ? 2 : 1, 1);
+		s_contentImportState = CONTENT_IMPORT_CLOSED;
+	}
+	return 1;
+}
+
+const char *MM_ContentImport_Message(void)
+{
+	if (s_contentImportState == CONTENT_IMPORT_PATCHING || s_contentImportState == CONTENT_IMPORT_INSTALLING || s_contentImportState == CONTENT_IMPORT_DISCARDING)
+	{
+		return MM_ContentImport_ResolveMessage(NativeContentPatch_Message());
+	}
+	return s_contentImportState == CONTENT_IMPORT_CHOOSING ? LANG_GetString(s_contentImportIsPatch ? LNG_EXPANDED_TRACKS_CHOOSE_PATCH : LNG_EXPANDED_TRACKS_CHOOSE_FOLDER) :
+	       (s_contentImportState == CONTENT_IMPORT_RESULT || s_contentImportState == CONTENT_IMPORT_DISCARD_FAILED) ? MM_ContentImport_ResolveMessage(s_contentImportMessage) : "";
+}

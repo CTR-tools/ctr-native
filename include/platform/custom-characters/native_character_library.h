@@ -43,11 +43,19 @@ size_t NativeCharacterLibrary_Count(void);
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index);
 void NativeCharacterLibrary_Shutdown(void);
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity);
+/* Manifest key and CTR-tools directory name of a model detail. */
+const char *NativeCharacterLibrary_ModelKey(int detail);
 /* NULL selects the retail base's model for that detail. */
 const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail);
 /* Writes an edited copy of an installed entry to its character.ini, keeping
    unrelated lines, then publishes it in place: borrowed addresses stay valid. */
 int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *edited);
+/* Writes a new import package manifest without publishing or refreshing the
+   installed library. Empty model paths explicitly select retail fallback.
+   Activation is left unset for the game's normal capacity preparation. */
+int NativeCharacterLibrary_WriteImportManifest(const struct NativeCharacterMetadata *entry);
+/* Read a package snapshot without replacing the installed library. */
+int NativeCharacterLibrary_ReadMetadata(const char *directory, struct NativeCharacterMetadata *entry);
 /* Resolves missing activation preferences once, then exposes an indexed roster.
    The game supplies capacity and retail-base validation, not the storage layer. */
 void NativeCharacterLibrary_PrepareActive(size_t capacity, int (*resolveBase)(const char *));
@@ -57,6 +65,8 @@ size_t NativeCharacterLibrary_IndexOf(const struct NativeCharacterMetadata *entr
 int NativeCharacterLibrary_SetActive(const struct NativeCharacterMetadata *entry, bool active);
 /* relativePath names a file inside the package; NULL selects the fallback. */
 int NativeCharacterLibrary_SetModel(const struct NativeCharacterMetadata *entry, int detail, const char *relativePath);
+/* Applies a validated package-relative selection to a detached snapshot. */
+int NativeCharacterLibrary_AssignModel(struct NativeCharacterMetadata *entry, int detail, const char *relativePath);
 /* Removes the package directory and rescans, invalidating every entry pointer. */
 int NativeCharacterLibrary_Delete(const struct NativeCharacterMetadata *entry);
 

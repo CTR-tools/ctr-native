@@ -1,0 +1,383 @@
+#include <platform/custom-characters/native_character_import.h>
+#include <platform/custom-characters/native_character_model.h>
+#include <platform/native_external_file.h>
+#include <platform/native_ini.h>
+#include <platform/text/native_language_disc.h>
+#include <SDL3/SDL.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+struct CharacterImportItem
+{
+	struct NativeCharacterImportCandidate candidate;
+	char target[NATIVE_CHARACTER_PATH_BYTES];
+	bool published;
+};
+
+/* Source slots are retail IDs. A slot only groups changed variants; the user may
+   choose a different retail fallback in review, validated by the game's base policy. */
+struct NativeCharacterImport
+{
+	NativeCharacterRetailLookup retail;
+	size_t slots, count;
+	struct CharacterImportItem items[];
+};
+
+static int CharacterImport_Path(char *out, const char *directory, const char *name)
+{
+	int n = SDL_snprintf(out, NATIVE_CHARACTER_PATH_BYTES, "%s/%s", directory, name);
+	return n >= 0 && n < NATIVE_CHARACTER_PATH_BYTES;
+}
+
+/* Writes an optional prefix and a body as one file, removing it on failure. */
+static int CharacterImport_Write(const char *path, const void *prefix, size_t prefixSize, const void *bytes, size_t size)
+{
+	FILE *file = fopen(path, "wb");
+	if (file == NULL) { return 0; }
+	int ok = (prefixSize == 0 || fwrite(prefix, 1, prefixSize, file) == prefixSize) && fwrite(bytes, 1, size, file) == size;
+	if (fclose(file) != 0) { ok = 0; }
+	if (!ok) { SDL_RemovePath(path); }
+	return ok;
+}
+
+/* English display names in CTR-tools' extraction; optional for detection. */
+struct CharacterImportText
+{
+	unsigned char *original, *patched;
+	size_t originalSize, patchedSize;
+};
+
+struct NativeCharacterImport *NativeCharacterImport_Create(NativeCharacterRetailLookup retail)
+{
+	size_t slots = 0;
+	struct NativeCharacterRetailSource source;
+	while (retail != NULL && retail((int)slots, &source)) { slots++; }
+	struct NativeCharacterImport *batch = slots != 0 ? calloc(1, sizeof(*batch) + slots * sizeof(batch->items[0])) : NULL;
+	if (batch != NULL)
+	{
+		batch->retail = retail;
+		batch->slots = slots;
+	}
+	return batch;
+}
+void NativeCharacterImport_Destroy(struct NativeCharacterImport *batch) { free(batch); }
+size_t NativeCharacterImport_Count(const struct NativeCharacterImport *batch) { return batch != NULL ? batch->count : 0; }
+size_t NativeCharacterImport_IncludedCount(const struct NativeCharacterImport *batch)
+{
+	size_t included = 0;
+	for (size_t i = 0; batch != NULL && i < batch->count; i++)
+	{
+		if (batch->items[i].candidate.included) { included++; }
+	}
+	return included;
+}
+const struct NativeCharacterImportCandidate *NativeCharacterImport_Get(const struct NativeCharacterImport *batch, size_t index)
+{
+	return batch != NULL && index < batch->count ? &batch->items[index].candidate : NULL;
+}
+
+/* A missing/unreadable comparison is not evidence of a modified character. */
+static int CharacterImport_Compare(const char *original, const char *patched, uint64_t *hash, SDL_AtomicInt *cancel)
+{
+	FILE *a = fopen(original, "rb"), *b = fopen(patched, "rb");
+	int different = 0, ok = a != NULL && b != NULL;
+	unsigned char left[8192], right[8192];
+	while (ok)
+	{
+		if (SDL_GetAtomicInt(cancel)) { ok = 0; break; }
+		size_t na = fread(left, 1, sizeof(left), a), nb = fread(right, 1, sizeof(right), b);
+		if (ferror(a) || ferror(b)) { ok = 0; break; }
+		if (na != nb || memcmp(left, right, na < nb ? na : nb) != 0) { different = 1; }
+		for (size_t i = 0; i < nb; i++) { *hash = (*hash ^ right[i]) * UINT64_C(1099511628211); }
+		if (na < sizeof(left) && nb < sizeof(right)) { break; }
+	}
+	if (a != NULL) { fclose(a); }
+	if (b != NULL) { fclose(b); }
+	return ok ? different : -1;
+}
+
+static int CharacterImport_ValidModel(const char *path)
+{
+	enum { MODEL_IMPORT_MAX_BYTES = 16 * 1024 * 1024 };
+	struct NativeExternalFile *file = NativeExternalFile_Open(path);
+	size_t size = file != NULL ? NativeExternalFile_Size(file) : 0;
+	size_t capacity = file != NULL ? NativeExternalFile_SectorBytes(file) : 0;
+	void *bytes = size > 0 && size <= MODEL_IMPORT_MAX_BYTES ? malloc(capacity) : NULL;
+	int ok = bytes != NULL && NativeCharacterModel_Read(file, bytes, capacity);
+	free(bytes);
+	NativeExternalFile_Close(file);
+	return ok;
+}
+
+/* The patched display name, when it differs from retail and is valid manifest text. */
+static const char *CharacterImport_CustomText(const struct CharacterImportText *text, int index)
+{
+	const char *original = NativeLanguageDisc_TextString(text->original, (u32)text->originalSize, index);
+	const char *patched = NativeLanguageDisc_TextString(text->patched, (u32)text->patchedSize, index);
+	return original != NULL && patched != NULL && strcmp(original, patched) != 0 &&
+	       NativeIni_ValidText(patched, NATIVE_CHARACTER_TEXT_BYTES, false) ? patched : NULL;
+}
+
+/* Lowercase ASCII letters and digits; every other run becomes one '-'. */
+static void CharacterImport_Key(char *out, size_t size, const char *text)
+{
+	size_t n = 0;
+	bool separator = false;
+	for (; *text != '\0' && n + 1 < size; text++)
+	{
+		unsigned char c = (unsigned char)*text;
+		if (c >= 128 || !SDL_isalnum(c))
+		{
+			separator = true;
+			continue;
+		}
+		if (separator && n > 0)
+		{
+			if (n + 2 >= size) { break; }
+			out[n++] = '-';
+		}
+		separator = false;
+		out[n++] = (char)SDL_tolower(c);
+	}
+	out[n] = '\0';
+}
+
+static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharacterImport *batch,
+    const char *work, const char *name, const struct CharacterImportText *text, SDL_AtomicInt *cancel)
+{
+	char prepared[NATIVE_CHARACTER_PATH_BYTES];
+	if (!CharacterImport_Path(prepared, work, "characters") || !SDL_CreateDirectory(prepared))
+	{
+		return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
+	}
+	for (size_t slot = 0; slot < batch->slots; slot++)
+	{
+		struct NativeCharacterRetailSource source;
+		if (!batch->retail((int)slot, &source)) { return LNG_EXPANDED_PATCH_READ_PREPARED_FAILED; }
+		const char *slotName = source.fileName;
+		bool changed[NATIVE_CHARACTER_MODEL_DETAILS] = {false};
+		char sources[NATIVE_CHARACTER_MODEL_DETAILS][NATIVE_CHARACTER_PATH_BYTES];
+		/* The slot keeps identities distinct when custom short names collide. */
+		uint64_t hash = (UINT64_C(14695981039346656037) ^ slot) * UINT64_C(1099511628211);
+		bool any = false;
+		for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
+		{
+			if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
+			char relative[128], original[NATIVE_CHARACTER_PATH_BYTES];
+			SDL_snprintf(relative, sizeof(relative), "original/models/racers/%s/%s.ctr", NativeCharacterLibrary_ModelKey(detail), slotName);
+			if (!CharacterImport_Path(original, work, relative)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
+			SDL_snprintf(relative, sizeof(relative), "patched/models/racers/%s/%s.ctr", NativeCharacterLibrary_ModelKey(detail), slotName);
+			if (!CharacterImport_Path(sources[detail], work, relative)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
+			/* Include the role even when two variants have identical bytes. */
+			hash = (hash ^ (unsigned int)detail) * UINT64_C(1099511628211);
+			int different = CharacterImport_Compare(original, sources[detail], &hash, cancel);
+			if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
+			if (different < 0) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
+			if (different && !CharacterImport_ValidModel(sources[detail])) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
+			changed[detail] = different != 0;
+			any = any || changed[detail];
+		}
+		if (!any) { continue; }
+		struct CharacterImportItem *item = &batch->items[batch->count];
+		struct NativeCharacterMetadata *metadata = &item->candidate.metadata;
+		const char *customName = CharacterImport_CustomText(text, source.longName);
+		const char *customShort = CharacterImport_CustomText(text, source.shortName);
+		/* Leaves room for the "xdelta:" prefix and the ":<hash>" suffix in the identity. */
+		char key[NATIVE_CHARACTER_TEXT_BYTES - 32] = "";
+		if (customShort != NULL) { CharacterImport_Key(key, sizeof(key), customShort); }
+		if (key[0] == '\0') { SDL_strlcpy(key, slotName, sizeof(key)); }
+		char directoryName[NATIVE_CHARACTER_TEXT_BYTES];
+		SDL_snprintf(directoryName, sizeof(directoryName), "%s-%016llx", key, (unsigned long long)hash);
+		if (!CharacterImport_Path(metadata->directory, prepared, directoryName) || !SDL_CreateDirectory(metadata->directory))
+		{
+			return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
+		}
+		SDL_snprintf(metadata->identity, sizeof(metadata->identity), "xdelta:%s:%016llx", key, (unsigned long long)hash);
+		if (customName != NULL) { SDL_strlcpy(metadata->name, customName, sizeof(metadata->name)); }
+		else { SDL_snprintf(metadata->name, sizeof(metadata->name), "%s %s", name, slotName); }
+		if (customShort != NULL) { SDL_strlcpy(metadata->shortName, customShort, sizeof(metadata->shortName)); }
+		SDL_strlcpy(metadata->base, slotName, sizeof(metadata->base));
+		char modelsDirectory[NATIVE_CHARACTER_PATH_BYTES];
+		if (!CharacterImport_Path(modelsDirectory, metadata->directory, "models") || !SDL_CreateDirectory(modelsDirectory))
+		{
+			return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
+		}
+		char *models[] = {metadata->modelHi, metadata->modelMed, metadata->modelLow};
+		const char *best = NULL;
+		for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
+		{
+			if (!changed[detail]) { continue; }
+			char file[32];
+			SDL_snprintf(file, sizeof(file), "%s.ctr", NativeCharacterLibrary_ModelKey(detail));
+			if (!CharacterImport_Path(models[detail], modelsDirectory, file) || !SDL_CopyFile(sources[detail], models[detail]))
+			{
+				return LNG_EXPANDED_IMPORT_INVALID_FILES;
+			}
+			if (best == NULL) { best = models[detail]; }
+		}
+		/* Details run from highest quality; unchanged ones reuse the best imported model, never the retail fallback. */
+		for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
+		{
+			if (!changed[detail]) { SDL_strlcpy(models[detail], best, NATIVE_CHARACTER_PATH_BYTES); }
+		}
+		if (!NativeCharacterLibrary_WriteImportManifest(metadata)) { return LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED; }
+		item->candidate.included = true;
+		item->candidate.sourceID = (int)slot;
+		batch->count++;
+	}
+	return LNG_TRACK_RESULT_OK;
+}
+
+enum ExpandedLngString NativeCharacterImport_Discover(struct NativeCharacterImport *batch,
+    const char *work, const char *name, SDL_AtomicInt *cancel)
+{
+	if (batch == NULL || batch->count != 0) { return LNG_EXPANDED_PATCH_READ_PREPARED_FAILED; }
+	struct CharacterImportText text = {0};
+	char path[NATIVE_CHARACTER_PATH_BYTES];
+	if (CharacterImport_Path(path, work, "original/lang/en.lng")) { text.original = SDL_LoadFile(path, &text.originalSize); }
+	if (CharacterImport_Path(path, work, "patched/lang/en.lng")) { text.patched = SDL_LoadFile(path, &text.patchedSize); }
+	enum ExpandedLngString result = CharacterImport_DiscoverSlots(batch, work, name, &text, cancel);
+	SDL_free(text.original);
+	SDL_free(text.patched);
+	return result;
+}
+
+static struct NativeCharacterMetadata *CharacterImport_BeginEdit(const struct NativeCharacterImport *batch, size_t index)
+{
+	struct NativeCharacterMetadata *edited = batch != NULL && index < batch->count ? malloc(sizeof(*edited)) : NULL;
+	if (edited != NULL) { *edited = batch->items[index].candidate.metadata; }
+	return edited;
+}
+
+/* Keeps the edited snapshot only once its manifest is written; frees the copy. */
+static int CharacterImport_FinishEdit(struct NativeCharacterImport *batch, size_t index, struct NativeCharacterMetadata *edited, bool valid)
+{
+	int ok = valid && NativeCharacterLibrary_WriteImportManifest(edited);
+	if (ok) { batch->items[index].candidate.metadata = *edited; }
+	free(edited);
+	return ok;
+}
+
+int NativeCharacterImport_Update(struct NativeCharacterImport *batch, size_t index,
+    const char *name, const char *shortName, const char *author, const char *base, bool included)
+{
+	if (name == NULL || shortName == NULL || author == NULL || base == NULL) { return 0; }
+	struct NativeCharacterMetadata *edited = CharacterImport_BeginEdit(batch, index);
+	if (edited == NULL) { return 0; }
+	/* Reject truncation here; the manifest writer validates the text itself. */
+	bool valid = SDL_strlcpy(edited->name, name, sizeof(edited->name)) < sizeof(edited->name) &&
+	             SDL_strlcpy(edited->shortName, shortName, sizeof(edited->shortName)) < sizeof(edited->shortName) &&
+	             SDL_strlcpy(edited->author, author, sizeof(edited->author)) < sizeof(edited->author) &&
+	             SDL_strlcpy(edited->base, base, sizeof(edited->base)) < sizeof(edited->base);
+	int ok = CharacterImport_FinishEdit(batch, index, edited, valid);
+	if (ok) { batch->items[index].candidate.included = included; }
+	return ok;
+}
+
+int NativeCharacterImport_SetModel(struct NativeCharacterImport *batch, size_t index, int detail, const char *relativePath)
+{
+	struct NativeCharacterMetadata *edited = CharacterImport_BeginEdit(batch, index);
+	if (edited == NULL) { return 0; }
+	bool valid = NativeCharacterLibrary_AssignModel(edited, detail, relativePath);
+	const char *path = valid ? NativeCharacterLibrary_ModelPath(edited, detail) : NULL;
+	return CharacterImport_FinishEdit(batch, index, edited, valid && (path == NULL || CharacterImport_ValidModel(path)));
+}
+
+int NativeCharacterImport_SetShortVoice(struct NativeCharacterImport *batch, size_t index, int voice,
+    const void *header, const void *sample, size_t size)
+{
+	enum { SHORT_VOICE_HEADER_BYTES = 8, SHORT_VOICE_MAX_BYTES = 1024 * 1024 };
+	if (batch == NULL || index >= batch->count || voice < 0 || voice >= NATIVE_CHARACTER_SHORT_VOICES ||
+	    header == NULL || sample == NULL || size == 0 || size > SHORT_VOICE_MAX_BYTES) { return 0; }
+	struct NativeCharacterMetadata *entry = &batch->items[index].candidate.metadata;
+	char audio[NATIVE_CHARACTER_PATH_BYTES], path[NATIVE_CHARACTER_PATH_BYTES], name[32];
+	SDL_snprintf(name, sizeof(name), "short-%02d.sfx", voice);
+	if (!CharacterImport_Path(audio, entry->directory, "audio") || !SDL_CreateDirectory(audio) ||
+	    !CharacterImport_Path(path, audio, name) || !CharacterImport_Write(path, header, SHORT_VOICE_HEADER_BYTES, sample, size))
+	{
+		return 0;
+	}
+	SDL_strlcpy(entry->shortVoices[voice], path, sizeof(entry->shortVoices[voice]));
+	return NativeCharacterLibrary_WriteImportManifest(entry);
+}
+
+/* Check manifests on disk without replacing the installed library or retaining
+   pointers into it. Directory names alone are not sufficient identity checks. */
+struct CharacterImportConflict { const char *identity; bool conflict, failed; };
+static SDL_EnumerationResult SDLCALL CharacterImport_CheckIdentity(void *context, const char *directory, const char *name)
+{
+	struct CharacterImportConflict *check = context;
+	char package[NATIVE_CHARACTER_PATH_BYTES];
+	SDL_PathInfo info;
+	if (!CharacterImport_Path(package, directory, name))
+	{
+		check->failed = true; return SDL_ENUM_FAILURE;
+	}
+	if (!SDL_GetPathInfo(package, &info) || info.type != SDL_PATHTYPE_DIRECTORY) { return SDL_ENUM_CONTINUE; }
+	struct NativeCharacterMetadata *entry = malloc(sizeof(*entry));
+	if (entry == NULL) { check->failed = true; return SDL_ENUM_FAILURE; }
+	if (NativeCharacterLibrary_ReadMetadata(package, entry) && strcmp(entry->identity, check->identity) == 0) { check->conflict = true; }
+	free(entry);
+	return check->failed ? SDL_ENUM_FAILURE : SDL_ENUM_CONTINUE;
+}
+
+enum ExpandedLngString NativeCharacterImport_Preflight(struct NativeCharacterImport *batch, const char *assets)
+{
+	if (batch == NULL) { return LNG_TRACK_RESULT_OK; }
+	char library[NATIVE_CHARACTER_PATH_BYTES];
+	if (!CharacterImport_Path(library, assets, "characters") || !SDL_CreateDirectory(library)) { return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED; }
+	for (size_t i = 0; i < batch->count; i++)
+	{
+		struct CharacterImportItem *item = &batch->items[i];
+		if (!item->candidate.included) { continue; }
+		const char *name = strrchr(item->candidate.metadata.directory, '/');
+		SDL_PathInfo info;
+		if (name == NULL || !CharacterImport_Path(item->target, library, name + 1)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
+		if (SDL_GetPathInfo(item->target, &info)) { return LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT; }
+		for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
+		{
+			const char *model = NativeCharacterLibrary_ModelPath(&item->candidate.metadata, detail);
+			if (model != NULL && !CharacterImport_ValidModel(model)) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
+		}
+		struct CharacterImportConflict check = {.identity = item->candidate.metadata.identity};
+		if (!SDL_EnumerateDirectory(library, CharacterImport_CheckIdentity, &check) || check.failed || check.conflict)
+		{
+			return LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT;
+		}
+	}
+	return LNG_TRACK_RESULT_OK;
+}
+
+enum ExpandedLngString NativeCharacterImport_Publish(struct NativeCharacterImport *batch, SDL_AtomicInt *cancel)
+{
+	for (size_t i = 0; batch != NULL && i < batch->count; i++)
+	{
+		struct CharacterImportItem *item = &batch->items[i];
+		if (!item->candidate.included) { continue; }
+		if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
+		SDL_PathInfo info;
+		if (item->target[0] == '\0' || SDL_GetPathInfo(item->target, &info) ||
+		    !SDL_RenamePath(item->candidate.metadata.directory, item->target)) { return LNG_EXPANDED_IMPORT_INVALID_SOURCE; }
+		item->published = true;
+	}
+	return LNG_TRACK_RESULT_OK;
+}
+
+int NativeCharacterImport_Rollback(struct NativeCharacterImport *batch)
+{
+	int ok = 1;
+	for (size_t i = 0; batch != NULL && i < batch->count; i++)
+	{
+		struct CharacterImportItem *item = &batch->items[i];
+		if (item->published)
+		{
+			if (SDL_RenamePath(item->target, item->candidate.metadata.directory)) { item->published = false; }
+			else { ok = 0; }
+		}
+	}
+	return ok;
+}
+
+#include "native_character_import_resources.c"

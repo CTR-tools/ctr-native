@@ -10,6 +10,8 @@
 #include <stdio.h>
 
 #include "../menu-helpers/MM_ContentMenu.c"
+#include "../menu-helpers/MM_CharacterModels.c"
+#include "../menu-helpers/MM_CharacterEdit.c"
 
 // Custom Content > Manage > Characters. Pages follow the custom track screens:
 // a list, a detail page whose rows save as soon as they change, and confirmations.
@@ -24,17 +26,18 @@ enum CustomCharactersPage
 	CUSTOM_CHARACTERS_DELETE,
 };
 
+// Installed rows are the shared edit rows without the import selector.
 enum CustomCharactersDetailRow
 {
-	CUSTOM_CHARACTERS_ROW_ACTIVE,
-	CUSTOM_CHARACTERS_ROW_NAME,
-	CUSTOM_CHARACTERS_ROW_SHORT_NAME,
-	CUSTOM_CHARACTERS_ROW_AUTHOR,
-	CUSTOM_CHARACTERS_ROW_BASE,
-	CUSTOM_CHARACTERS_ROW_MODELS,
-	CUSTOM_CHARACTERS_ROW_DELETE,
-	CUSTOM_CHARACTERS_ROW_BACK,
-	CUSTOM_CHARACTERS_DETAIL_ROWS,
+	CUSTOM_CHARACTERS_ROW_ACTIVE = CHARACTER_MENU_STATUS - CHARACTER_MENU_INSTALLED_OFFSET,
+	CUSTOM_CHARACTERS_ROW_NAME = CHARACTER_MENU_NAME - CHARACTER_MENU_INSTALLED_OFFSET,
+	CUSTOM_CHARACTERS_ROW_SHORT_NAME = CHARACTER_MENU_SHORT_NAME - CHARACTER_MENU_INSTALLED_OFFSET,
+	CUSTOM_CHARACTERS_ROW_AUTHOR = CHARACTER_MENU_AUTHOR - CHARACTER_MENU_INSTALLED_OFFSET,
+	CUSTOM_CHARACTERS_ROW_BASE = CHARACTER_MENU_BASE - CHARACTER_MENU_INSTALLED_OFFSET,
+	CUSTOM_CHARACTERS_ROW_MODELS = CHARACTER_MENU_MODELS - CHARACTER_MENU_INSTALLED_OFFSET,
+	CUSTOM_CHARACTERS_ROW_DELETE = CHARACTER_MENU_ACTION - CHARACTER_MENU_INSTALLED_OFFSET,
+	CUSTOM_CHARACTERS_ROW_BACK = CHARACTER_MENU_BACK - CHARACTER_MENU_INSTALLED_OFFSET,
+	CUSTOM_CHARACTERS_DETAIL_ROWS = CHARACTER_MENU_ROWS - CHARACTER_MENU_INSTALLED_OFFSET,
 };
 
 enum
@@ -44,20 +47,6 @@ enum
 	CUSTOM_CHARACTERS_TEXT_BYTES = 256,
 	CUSTOM_CHARACTERS_TOGGLE_WIDTH = 70,
 	CUSTOM_CHARACTERS_MESSAGE_BYTES = 128,
-	CUSTOM_CHARACTERS_ICON_MARGIN = 8,
-	CUSTOM_CHARACTERS_ICON_OFFSET_Y = 4,
-	CUSTOM_CHARACTERS_ICON_SCALE = 0x1000,
-	// The model rows sit above the preview window, which uses the 1P selection size.
-	CUSTOM_CHARACTERS_MODELS_CENTER_Y = 0x40,
-	CUSTOM_CHARACTERS_PREVIEW_W = 0xF6,
-	CUSTOM_CHARACTERS_PREVIEW_H = 0x50,
-	CUSTOM_CHARACTERS_PREVIEW_BOTTOM_GAP = 24,
-	// Candidate index meaning "use the retail base".
-	CUSTOM_CHARACTERS_MODEL_FALLBACK = -1,
-};
-
-static const int s_customCharactersModelLabels[NATIVE_CHARACTER_MODEL_DETAILS] = {
-	LNG_EXPANDED_CHARACTERS_MODEL_HI, LNG_EXPANDED_CHARACTERS_MODEL_MED, LNG_EXPANDED_CHARACTERS_MODEL_LOW,
 };
 
 static enum CustomCharactersPage s_customCharactersPage;
@@ -66,7 +55,7 @@ static char s_customCharactersIdentity[NATIVE_CHARACTER_TEXT_BYTES];
 static const char *s_customCharactersMessage;
 static char s_customCharactersMessageBuffer[CUSTOM_CHARACTERS_MESSAGE_BYTES];
 static int s_customCharactersEditing;
-static struct NativeCharacterModels *s_customCharactersModels;
+static struct CharacterModelMenu s_customCharactersModelMenu;
 
 static const struct NativeCharacterMetadata *CustomCharacters_Current(void)
 {
@@ -80,10 +69,7 @@ static int CustomCharacters_IndexOf(const struct NativeCharacterMetadata *entry)
 
 static void CustomCharacters_CloseModels(void)
 {
-	MM_Characters_ClosePreview();
-	LOAD_ReleaseCharacterModelCandidate();
-	NativeCharacterModels_Free(s_customCharactersModels);
-	s_customCharactersModels = NULL;
+	MM_CharacterModels_Close(&s_customCharactersModelMenu);
 }
 
 static void CustomCharacters_CloseEditor(void)
@@ -154,15 +140,9 @@ static void CustomCharacters_Save(const struct NativeCharacterMetadata *edited)
 
 // ================= shared drawing =================
 
-static const char *CustomCharacters_BaseName(const char *base)
-{
-	int baseID = CustomCharacter_GetBaseID(base);
-	return baseID >= 0 ? sdata->lngStrings[GAME_CHARACTER_METADATA[baseID].name_LNG_long] : base;
-}
-
 static void CustomCharacters_DrawDetailLine(const char *label, const char *value, int y, uint32_t *ot)
 {
-	int indent = NATIVE_CHARACTER_ICON_WIDTH + CUSTOM_CHARACTERS_ICON_MARGIN;
+	int indent = NATIVE_CHARACTER_ICON_WIDTH + CHARACTER_EDIT_ICON_MARGIN;
 	ContentMenu_DrawMetadata(label, value, FULLSCREEN_MENU_LABEL_X + indent, FULLSCREEN_MENU_CONTENT_W - indent, y, ot);
 }
 
@@ -174,16 +154,6 @@ static void CustomCharacters_DrawPrompt(const char *fallback, uint32_t *ot)
 
 // ================= list =================
 
-static void CustomCharacters_DrawIconAt(const struct NativeCharacterMetadata *entry, int x, int y, struct GameTracker *gGT, u32 *ot)
-{
-	struct CharacterReference reference = {.baseID = CustomCharacter_GetBaseID(entry->base), .identity = entry->identity};
-	struct Icon *icon = LOAD_GetCharacterIcon(reference);
-	if (icon == NULL) { return; }
-	Color color;
-	ColorCode_SetPacked(&color, (u32)sdata->ghostIconColor);
-	RECTMENU_DrawPolyGT4(icon, x, y, &gGT->backBuffer->primMem, ot, color, color, color, color, TRANS_50_DECAL, CUSTOM_CHARACTERS_ICON_SCALE);
-}
-
 static void CustomCharacters_DrawListRow(const void *context, int row, int y, bool selected, uint32_t *ot)
 {
 	(void)selected;
@@ -192,10 +162,10 @@ static void CustomCharacters_DrawListRow(const void *context, int row, int y, bo
 	if (row % CUSTOM_CHARACTERS_LIST_ROWS_PER_ITEM == 0)
 	{
 		char title[CUSTOM_CHARACTERS_TEXT_BYTES];
-		int indent = NATIVE_CHARACTER_ICON_WIDTH + CUSTOM_CHARACTERS_ICON_MARGIN;
+		int indent = NATIVE_CHARACTER_ICON_WIDTH + CHARACTER_EDIT_ICON_MARGIN;
 		ContentText_Fit(title, sizeof(title), entry->name, FULLSCREEN_MENU_CONTENT_W - CUSTOM_CHARACTERS_TOGGLE_WIDTH - indent, FONT_SMALL);
 		DecalFont_DrawLineOT(title, FULLSCREEN_MENU_LABEL_X + indent, y, FONT_SMALL, ORANGE, ot);
-		CustomCharacters_DrawIconAt(entry, FULLSCREEN_MENU_LABEL_X, y, (struct GameTracker *)context, ot);
+		CharacterEdit_DrawIcon(entry, FULLSCREEN_MENU_LABEL_X, y, (struct GameTracker *)context, ot);
 		FullScreenMenu_DrawOnOff(CustomCharacter_IsActive(entry), y, ot);
 		return;
 	}
@@ -251,46 +221,18 @@ static bool CustomCharacters_RowEnabled(int row)
 static void CustomCharacters_DrawDetailRow(const void *context, int row, int y, bool selected, uint32_t *ot)
 {
 	const struct NativeCharacterMetadata *entry = context;
-	static const int labels[CUSTOM_CHARACTERS_DETAIL_ROWS] = {
-		LNG_EXPANDED_TRACKS_ACTIVE, LNG_EXPANDED_TRACKS_NAME, LNG_EXPANDED_CHARACTERS_SHORT_NAME,
-		LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_CHARACTERS_BASE, LNG_EXPANDED_CHARACTERS_MODELS, LNG_EXPANDED_CHARACTERS_DELETE,
-		LNG_EXPANDED_TRACKS_BACK,
-	};
-	ContentMenu_DrawLabel(LANG_GetString(labels[row]), CustomCharacters_RowEnabled(row), y, ot);
-	const char *fields[CUSTOM_CHARACTERS_DETAIL_ROWS] = {
-		[CUSTOM_CHARACTERS_ROW_NAME] = entry->name,
-		[CUSTOM_CHARACTERS_ROW_SHORT_NAME] = entry->shortName,
-		[CUSTOM_CHARACTERS_ROW_AUTHOR] = entry->author,
-		[CUSTOM_CHARACTERS_ROW_BASE] = CustomCharacters_BaseName(entry->base),
-	};
+	if (row >= CUSTOM_CHARACTERS_ROW_NAME && row <= CUSTOM_CHARACTERS_ROW_MODELS)
+	{
+		CharacterEdit_DrawField(entry, row + CHARACTER_MENU_INSTALLED_OFFSET, CustomCharacters_RowEnabled(row),
+		    selected && s_customCharactersEditing ? NativeTextEdit_Value() : NULL, y, ot);
+		return;
+	}
+	int label = row == CUSTOM_CHARACTERS_ROW_ACTIVE ? LNG_EXPANDED_TRACKS_ACTIVE :
+	    row == CUSTOM_CHARACTERS_ROW_DELETE ? LNG_EXPANDED_CHARACTERS_DELETE : LNG_EXPANDED_TRACKS_BACK;
+	ContentMenu_DrawLabel(LANG_GetString(label), CustomCharacters_RowEnabled(row), y, ot);
 	if (row == CUSTOM_CHARACTERS_ROW_ACTIVE)
 	{
 		FullScreenMenu_DrawOnOff(CustomCharacter_IsActive(entry), y, ot);
-	}
-	else if (selected && s_customCharactersEditing)
-	{
-		char value[CUSTOM_CHARACTERS_TEXT_BYTES];
-		ContentText_Copy(value, sizeof(value), NativeTextEdit_Value());
-		FullScreenMenu_DrawEditableValue(value, FULLSCREEN_MENU_CONTENT_W / 2, y, ot);
-	}
-	else if (fields[row] != NULL)
-	{
-		ContentMenu_DrawValue(fields[row], y, ot);
-	}
-}
-
-static char *CustomCharacters_TextField(struct NativeCharacterMetadata *entry, int row)
-{
-	switch (row)
-	{
-	case CUSTOM_CHARACTERS_ROW_NAME:
-		return entry->name;
-	case CUSTOM_CHARACTERS_ROW_SHORT_NAME:
-		return entry->shortName;
-	case CUSTOM_CHARACTERS_ROW_AUTHOR:
-		return entry->author;
-	default:
-		return NULL;
 	}
 }
 
@@ -301,8 +243,7 @@ static void CustomCharacters_FinishEditing(const struct NativeCharacterMetadata 
 	if (result == NATIVE_TEXT_EDIT_ACCEPTED)
 	{
 		struct NativeCharacterMetadata edited = *entry;
-		char *field = CustomCharacters_TextField(&edited, row);
-		snprintf(field, NATIVE_CHARACTER_TEXT_BYTES, "%s", NativeTextEdit_Value());
+		CharacterEdit_SetText(&edited, row + CHARACTER_MENU_INSTALLED_OFFSET, NativeTextEdit_Value());
 		CustomCharacters_Save(&edited);
 	}
 	CustomCharacters_CloseEditor();
@@ -310,18 +251,15 @@ static void CustomCharacters_FinishEditing(const struct NativeCharacterMetadata 
 
 static void CustomCharacters_StepBase(const struct NativeCharacterMetadata *entry, int direction)
 {
-	int baseID = CustomCharacter_GetBaseID(entry->base);
-	baseID = baseID < 0 ? 0 : (baseID + GAME_CHARACTER_COUNT + direction) % GAME_CHARACTER_COUNT;
 	struct NativeCharacterMetadata edited = *entry;
-	snprintf(edited.base, sizeof(edited.base), "%s", GAME_CHARACTER_METADATA[baseID].name_Debug);
+	snprintf(edited.base, sizeof(edited.base), "%s", CharacterEdit_StepBase(entry, direction));
 	CustomCharacters_Save(&edited);
 	if (s_customCharactersMessage == NULL) { OtherFX_Play(0, 1); }
 }
 
 static void CustomCharacters_OpenModels(struct RectMenu *menu, const struct NativeCharacterMetadata *entry)
 {
-	s_customCharactersModels = NativeCharacterLibrary_ScanModels(entry);
-	if (s_customCharactersModels == NULL)
+	if (!MM_CharacterModels_Open(&s_customCharactersModelMenu, entry))
 	{
 		s_customCharactersMessage = LANG_GetString(LNG_EXPANDED_CHARACTERS_MODELS_FAILED);
 		OtherFX_Play(2, 1);
@@ -361,8 +299,7 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 	case CUSTOM_CHARACTERS_ROW_SHORT_NAME:
 	case CUSTOM_CHARACTERS_ROW_AUTHOR:
 		if (!confirm) { break; }
-		s_customCharactersEditing = ContentMenu_BeginTextEdit(CustomCharacters_TextField((struct NativeCharacterMetadata *)entry, row),
-		                                                        NATIVE_CHARACTER_TEXT_BYTES);
+		s_customCharactersEditing = CharacterEdit_BeginText(entry, row + CHARACTER_MENU_INSTALLED_OFFSET);
 		if (!s_customCharactersEditing) { s_customCharactersMessage = LANG_GetString(LNG_EXPANDED_TRACKS_EDITOR_FAILED); }
 		break;
 	case CUSTOM_CHARACTERS_ROW_MODELS:
@@ -374,13 +311,6 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 	default:
 		break;
 	}
-}
-
-static void CustomCharacters_DrawIcon(const struct NativeCharacterMetadata *entry, struct GameTracker *gGT, uint32_t *ot)
-{
-	int x = FULLSCREEN_MENU_CONTENT_X + FULLSCREEN_MENU_CONTENT_W - NATIVE_CHARACTER_ICON_WIDTH - CUSTOM_CHARACTERS_ICON_MARGIN;
-	int y = FullScreenMenu_TitleY(CUSTOM_CHARACTERS_DETAIL_ROWS) - CUSTOM_CHARACTERS_ICON_OFFSET_Y;
-	CustomCharacters_DrawIconAt(entry, x, y, gGT, ot);
 }
 
 static void CustomCharacters_UpdateDetail(struct RectMenu *menu, struct GamepadBuffer *pad, struct GameTracker *gGT, uint32_t *ot)
@@ -399,7 +329,7 @@ static void CustomCharacters_UpdateDetail(struct RectMenu *menu, struct GamepadB
 	}
 	CustomCharacters_DrawPrompt(s_customCharactersEditing ? LANG_GetString(LNG_EXPANDED_TRACKS_EDIT_PROMPT) : NULL, ot);
 	FullScreenMenu_DrawFrameEdges(CUSTOM_CHARACTERS_DETAIL_ROWS, ot);
-	CustomCharacters_DrawIcon(entry, gGT, ot);
+	CharacterEdit_DrawTitleIcon(entry, CUSTOM_CHARACTERS_DETAIL_ROWS, gGT, ot);
 	const struct FullScreenMenu_Scroll scroll = {0};
 	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CHARACTERS_DETAILS), 0, &scroll, CUSTOM_CHARACTERS_DETAIL_ROWS, menu->rowSelected,
 	                          CustomCharacters_DrawDetailRow, entry, gGT, ot);
@@ -407,86 +337,25 @@ static void CustomCharacters_UpdateDetail(struct RectMenu *menu, struct GamepadB
 
 // ================= models =================
 
-static int CustomCharacters_ModelChoice(const struct NativeCharacterMetadata *entry, int detail)
+static int CustomCharacters_SaveModel(const struct NativeCharacterMetadata *entry, int detail, const char *relative, void *context)
 {
-	const char *path = NativeCharacterLibrary_ModelPath(entry, detail);
-	char candidate[NATIVE_CHARACTER_PATH_BYTES];
-	for (size_t index = 0; path != NULL && index < NativeCharacterModels_Count(s_customCharactersModels); index++)
-	{
-		int length = snprintf(candidate, sizeof(candidate), "%s/%s", entry->directory, NativeCharacterModels_Get(s_customCharactersModels, index));
-		if (length >= 0 && (size_t)length < sizeof(candidate) && strcmp(candidate, path) == 0) { return (int)index; }
-	}
-	return CUSTOM_CHARACTERS_MODEL_FALLBACK;
-}
-
-static void CustomCharacters_DrawModelRow(const void *context, int row, int y, bool selected, uint32_t *ot)
-{
-	(void)selected;
-	const struct NativeCharacterMetadata *entry = context;
-	FullScreenMenu_DrawRowLabel(LANG_GetString(s_customCharactersModelLabels[row]), y, ot);
-	int choice = CustomCharacters_ModelChoice(entry, row);
-	const char *path = NativeCharacterLibrary_ModelPath(entry, row);
-	if (choice != CUSTOM_CHARACTERS_MODEL_FALLBACK)
-	{
-		ContentMenu_DrawValue(NativeCharacterModels_Get(s_customCharactersModels, (size_t)choice), y, ot);
-		return;
-	}
-	if (path != NULL)
-	{
-		// A configured file that is no longer in the package; loading falls back.
-		ContentMenu_DrawValue(path + strlen(entry->directory) + 1, y, ot);
-		return;
-	}
-	ContentMenu_DrawValue(LANG_GetString(LNG_EXPANDED_CHARACTERS_FALLBACK), y, ot);
-}
-
-static void CustomCharacters_StepModel(const struct NativeCharacterMetadata *entry, int detail, int direction)
-{
-	int count = (int)NativeCharacterModels_Count(s_customCharactersModels);
-	// Choices are the fallback followed by every candidate, wrapping at either end.
-	int choice = CustomCharacters_ModelChoice(entry, detail) + 1;
-	choice = (choice + count + 1 + direction) % (count + 1) - 1;
-	const char *relative = choice == CUSTOM_CHARACTERS_MODEL_FALLBACK ? NULL : NativeCharacterModels_Get(s_customCharactersModels, (size_t)choice);
-	if (!NativeCharacterLibrary_SetModel(entry, detail, relative))
-	{
-		s_customCharactersMessage = LANG_GetString(LNG_EXPANDED_CHARACTERS_SAVE_FAILED);
-		OtherFX_Play(2, 1);
-		return;
-	}
-	s_customCharactersMessage = NULL;
-	OtherFX_Play(0, 1);
+	(void)context;
+	return NativeCharacterLibrary_SetModel(entry, detail, relative);
 }
 
 static void CustomCharacters_UpdateModels(struct RectMenu *menu, struct GamepadBuffer *pad, struct GameTracker *gGT, uint32_t *ot)
 {
 	const struct NativeCharacterMetadata *entry = CustomCharacters_Current();
-	u32 buttons = (u32)pad->buttonsTapped;
-	if (entry == NULL || FullScreenMenu_Back(buttons))
+	s_customCharactersModelMenu.row = menu->rowSelected;
+	if (!MM_CharacterModels_Update(&s_customCharactersModelMenu, entry, (u32)pad->buttonsTapped, CustomCharacters_SaveModel, NULL))
 	{
-		CustomCharacters_CloseModels();
 		s_customCharactersPage = entry != NULL ? CUSTOM_CHARACTERS_DETAIL : CUSTOM_CHARACTERS_LIST;
 		s_customCharactersMessage = NULL;
 		menu->rowSelected = entry != NULL ? CUSTOM_CHARACTERS_ROW_MODELS : 0;
 		return;
 	}
-	struct FullScreenMenu_Scroll scroll = {0};
-	FullScreenMenu_NavTapped(buttons, &scroll, &menu->rowSelected, NATIVE_CHARACTER_MODEL_DETAILS);
-	int direction = (buttons & BTN_LEFT) != 0 ? -1 : (buttons & (BTN_RIGHT | BTN_CROSS | BTN_CIRCLE)) != 0 ? 1 : 0;
-	if (direction != 0) { CustomCharacters_StepModel(entry, menu->rowSelected, direction); }
-
-	int baseID = CustomCharacter_GetBaseID(entry->base);
-	RECT window = {
-		(SCREEN_WIDTH - CUSTOM_CHARACTERS_PREVIEW_W) / 2,
-		SCREEN_HEIGHT - CUSTOM_CHARACTERS_PREVIEW_H - CUSTOM_CHARACTERS_PREVIEW_BOTTOM_GAP,
-		CUSTOM_CHARACTERS_PREVIEW_W,
-		CUSTOM_CHARACTERS_PREVIEW_H,
-	};
-	MM_Characters_DrawPreview(&window, LOAD_GetCharacterModelCandidate(baseID, NativeCharacterLibrary_ModelPath(entry, menu->rowSelected)), baseID);
-	CustomCharacters_DrawPrompt(NULL, ot);
-	FullScreenMenu_SetCenterY(CUSTOM_CHARACTERS_MODELS_CENTER_Y);
-	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CHARACTERS_MODELS), 0, &scroll, NATIVE_CHARACTER_MODEL_DETAILS, menu->rowSelected,
-	                          CustomCharacters_DrawModelRow, entry, gGT, ot);
-	FullScreenMenu_SetCenterY(FULLSCREEN_MENU_CENTER_Y);
+	menu->rowSelected = s_customCharactersModelMenu.row;
+	MM_CharacterModels_Draw(&s_customCharactersModelMenu, entry, gGT, ot);
 }
 
 // ================= delete =================

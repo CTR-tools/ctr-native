@@ -1,0 +1,19 @@
+#ifndef CTR_CONTENT_IMPORT_VIEW_H
+#define CTR_CONTENT_IMPORT_VIEW_H
+
+#include <platform/custom-characters/native_character_import.h>
+#include <custom-characters/character_model_menu.h>
+#include <custom-characters/character_edit_rows.h>
+
+struct CharacterImportReviewView
+{
+	const struct NativeCharacterImportCandidate *candidate;
+	const char *editingValue, *message;
+	int index, count, row, editing;
+	const struct CharacterModelMenu *modelsPage;
+};
+
+void MM_ContentImport_Reset(void);
+int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view);
+
+#endif

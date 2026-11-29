@@ -1,6 +1,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <platform/native_bytes.h>
 
 #include "native_track_patch_audio_map.c"
 
@@ -28,11 +29,6 @@ struct PatchMusic
 	int available, skipped, generated;
 };
 
-static unsigned int PatchMusic_U16(const unsigned char *p)
-{
-	return p[0] | (unsigned int)p[1] << 8;
-}
-
 static int PatchMusic_Range(size_t size, size_t offset, size_t length)
 {
 	return offset <= size && length <= size - offset;
@@ -43,10 +39,10 @@ static int PatchMusic_Howl(struct PatchHowl *h)
 	const unsigned char *p = h->bytes.data;
 	size_t n = h->bytes.size;
 	if (n < 40 || memcmp(p, "HOWL", 4) != 0) { return 0; }
-	h->samples = PatchDisc_Read32(p + 16);
-	uint32_t fx = PatchDisc_Read32(p + 20), engines = PatchDisc_Read32(p + 24);
-	h->banks = PatchDisc_Read32(p + 28);
-	h->songs = PatchDisc_Read32(p + 32);
+	h->samples = NativeBytes_ReadLE32(p + 16);
+	uint32_t fx = NativeBytes_ReadLE32(p + 20), engines = NativeBytes_ReadLE32(p + 24);
+	h->banks = NativeBytes_ReadLE32(p + 28);
+	h->songs = NativeBytes_ReadLE32(p + 32);
 	if (h->samples == 0 || h->samples > 4096 || fx > 4096 || engines > 4096 ||
 	    h->banks == 0 || h->banks > 4096 || h->songs == 0 || h->songs > 4096) { return 0; }
 	h->offsets = 40 + (size_t)h->samples * 4 + ((size_t)fx + engines) * 8;
@@ -57,20 +53,20 @@ static int PatchMusic_Bank(const struct PatchHowl *h, unsigned int id, struct Pa
 {
 	if (id >= h->banks) { return 0; }
 	const unsigned char *p = h->bytes.data;
-	size_t offset = (size_t)PatchMusic_U16(p + h->offsets + id * 2) * PATCH_SCA_SECTOR;
+	size_t offset = (size_t)NativeBytes_ReadLE16(p + h->offsets + id * 2) * PATCH_SCA_SECTOR;
 	if (!PatchMusic_Range(h->bytes.size, offset, PATCH_SCA_SECTOR)) { return 0; }
-	unsigned int count = PatchMusic_U16(p + offset);
+	unsigned int count = NativeBytes_ReadLE16(p + offset);
 	if (count == 0 || count > PATCH_SCA_SAMPLES) { return 0; }
 	size_t size = PATCH_SCA_SECTOR;
 	for (unsigned int i = 0; i < count; i++)
 	{
-		unsigned int sample = PatchMusic_U16(p + offset + 2 + i * 2);
+		unsigned int sample = NativeBytes_ReadLE16(p + offset + 2 + i * 2);
 		if (sample >= h->samples) { return 0; }
-		unsigned int units = PatchMusic_U16(p + 40 + sample * 4 + 2);
+		unsigned int units = NativeBytes_ReadLE16(p + 40 + sample * 4 + 2);
 		if (units == 0 || (units & 1) != 0) { return 0; }
 		for (unsigned int j = 0; j < i; j++)
 		{
-			if (PatchMusic_U16(p + offset + 2 + j * 2) == sample) { return 0; }
+			if (NativeBytes_ReadLE16(p + offset + 2 + j * 2) == sample) { return 0; }
 		}
 		size += (size_t)units * 8;
 	}
@@ -85,7 +81,7 @@ static int PatchMusic_InBank(const struct PatchHowl *h, const struct PatchBank *
 {
 	for (unsigned int i = 0; i < b->count; i++)
 	{
-		if (PatchMusic_U16(h->bytes.data + b->offset + 2 + i * 2) == sample) { return 1; }
+		if (NativeBytes_ReadLE16(h->bytes.data + b->offset + 2 + i * 2) == sample) { return 1; }
 	}
 	return 0;
 }
@@ -96,8 +92,8 @@ static const unsigned char *PatchMusic_Sample(const struct PatchHowl *h, const s
 	size_t offset = b->offset + PATCH_SCA_SECTOR;
 	for (unsigned int i = 0; i < b->count; i++)
 	{
-		unsigned int id = PatchMusic_U16(h->bytes.data + b->offset + 2 + i * 2);
-		size_t length = (size_t)PatchMusic_U16(h->bytes.data + 42 + id * 4) * 8;
+		unsigned int id = NativeBytes_ReadLE16(h->bytes.data + b->offset + 2 + i * 2);
+		size_t length = (size_t)NativeBytes_ReadLE16(h->bytes.data + 42 + id * 4) * 8;
 		if (id == sample) { *size = length; return h->bytes.data + offset; }
 		offset += length;
 	}
@@ -118,22 +114,22 @@ static int PatchMusic_Compatible(const struct PatchHowl *base, const struct Patc
 		if (!PatchMusic_Bank(base, b, &other)) { return 0; }
 		for (unsigned int i = 0; i < track->count; i++)
 		{
-			unsigned int sample = PatchMusic_U16(patched->bytes.data + track->offset + 2 + i * 2);
+			unsigned int sample = NativeBytes_ReadLE16(patched->bytes.data + track->offset + 2 + i * 2);
 			if (sample >= base->samples) { return 0; }
 			if (PatchMusic_InBank(base, &other, sample) &&
-			    PatchMusic_U16(base->bytes.data + 42 + sample * 4) !=
-			    PatchMusic_U16(patched->bytes.data + 42 + sample * 4)) { return 0; }
+			    NativeBytes_ReadLE16(base->bytes.data + 42 + sample * 4) !=
+			    NativeBytes_ReadLE16(patched->bytes.data + 42 + sample * 4)) { return 0; }
 		}
 	}
 	if (songSize < 8) { return 0; }
-	size_t longs = song[4], shorts = song[5], songs = PatchMusic_U16(song + 6);
+	size_t longs = song[4], shorts = song[5], songs = NativeBytes_ReadLE16(song + 6);
 	size_t tables = 8 + longs * 12 + shorts * 8 + songs * 2;
 	if (songs == 0 || tables >= songSize) { return 0; }
 	size_t songTable = 8 + longs * 12 + shorts * 8;
 	size_t songData = (tables + 3) & ~(size_t)3;
 	for (size_t i = 0; i < songs; i++)
 	{
-		int offset = (int16_t)PatchMusic_U16(song + songTable + i * 2);
+		int offset = (int16_t)NativeBytes_ReadLE16(song + songTable + i * 2);
 		if (offset < 0 || !PatchMusic_Range(songSize, songData + (size_t)offset, 6)) { return 0; }
 		size_t header = songData + (size_t)offset;
 		unsigned int sequences = song[header + 1];
@@ -141,14 +137,14 @@ static int PatchMusic_Compatible(const struct PatchHowl *base, const struct Patc
 		if (!PatchMusic_Range(songSize, header + 6, sequences * 2) || notes > songSize) { return 0; }
 		for (unsigned int j = 0; j < sequences; j++)
 		{
-			size_t note = notes + PatchMusic_U16(song + header + 6 + j * 2);
+			size_t note = notes + NativeBytes_ReadLE16(song + header + 6 + j * 2);
 			if (!PatchMusic_Range(songSize, note, 2)) { return 0; }
 		}
 	}
 	for (size_t i = 0; i < longs + shorts; i++)
 	{
 		size_t at = i < longs ? 8 + i * 12 + 6 : 8 + longs * 12 + (i - longs) * 8 + 4;
-		unsigned int sample = PatchMusic_U16(song + at);
+		unsigned int sample = NativeBytes_ReadLE16(song + at);
 		if (sample >= base->samples || (!PatchMusic_InBank(patched, track, sample) &&
 		    !PatchMusic_InBank(base, &common, sample))) { return 0; }
 		if (PatchMusic_InBank(base, &common, sample))
@@ -176,9 +172,9 @@ static unsigned char *PatchMusic_BuildSca(const struct PatchMusic *m, int level,
 	unsigned int songID = m->exe.data[PATCH_MUSIC_SONG_TABLE + level];
 	struct PatchBank bank;
 	if (!PatchMusic_Bank(h, bankID, &bank) || songID >= h->songs) { return NULL; }
-	size_t songOffset = (size_t)PatchMusic_U16(h->bytes.data + h->offsets + (h->banks + songID) * 2) * PATCH_SCA_SECTOR;
+	size_t songOffset = (size_t)NativeBytes_ReadLE16(h->bytes.data + h->offsets + (h->banks + songID) * 2) * PATCH_SCA_SECTOR;
 	if (!PatchMusic_Range(h->bytes.size, songOffset, 8)) { return NULL; }
-	size_t songSize = PatchDisc_Read32(h->bytes.data + songOffset);
+	size_t songSize = NativeBytes_ReadLE32(h->bytes.data + songOffset);
 	if (songSize < 8 || songSize > 65536 || !PatchMusic_Range(h->bytes.size, songOffset, songSize) ||
 	    !PatchMusic_Compatible(&m->original, h, &bank, h->bytes.data + songOffset, songSize)) { return NULL; }
 	size_t bankEnd = (12 + bank.size + 3) & ~(size_t)3;
@@ -197,7 +193,7 @@ static unsigned char *PatchMusic_BuildSca(const struct PatchMusic *m, int level,
 	PatchMusic_Write32(out + songEnd + 4, bank.count * 2);
 	for (unsigned int i = 0; i < bank.count; i++)
 	{
-		unsigned int id = PatchMusic_U16(h->bytes.data + bank.offset + 2 + i * 2);
+		unsigned int id = NativeBytes_ReadLE16(h->bytes.data + bank.offset + 2 + i * 2);
 		memcpy(out + songEnd + 8 + i * 2, h->bytes.data + 42 + id * 4, 2);
 	}
 	*size = total;
@@ -254,10 +250,10 @@ static struct PatchMusicBytes PatchMusic_Menu(const char *disc, SDL_AtomicInt *c
 	uint32_t lba, bytes;
 	unsigned char sector[PATCH_DISC_DATA_BYTES];
 	if (file != NULL && PatchDisc_FindBig(file, &lba, &bytes) && PatchDisc_Sector(file, lba, sector) &&
-	    PatchDisc_Read32(sector + 4) > 230)
+	    NativeBytes_ReadLE32(sector + 4) > 230)
 	{
-		uint32_t offset = PatchDisc_Read32(sector + 8 + 230 * 8);
-		uint32_t size = PatchDisc_Read32(sector + 12 + 230 * 8);
+		uint32_t offset = NativeBytes_ReadLE32(sector + 8 + 230 * 8);
+		uint32_t size = NativeBytes_ReadLE32(sector + 12 + 230 * 8);
 		if (size != 0 && size <= PATCH_MENU_LIMIT && (uint64_t)offset * PATCH_DISC_DATA_BYTES + size <= bytes)
 		{
 			result.data = SDL_malloc(size);

@@ -2,6 +2,7 @@
 #include <common.h>
 #include <platform/custom-tracks/native_track_registry.h>
 #include <platform/text/native_text_edit.h>
+#include <custom-content/content_import_view.h>
 #include <platform/config/native_profile.h>
 
 struct sData sdata_static;
@@ -295,14 +296,16 @@ void OptionsMenu_TestSound(s32 row, b32 playing)
 	s_previewPlaying = playing;
 }
 void MM_MenuProc_Controls(struct RectMenu *menu) { (void)menu; }
-void MM_TrackImport_Open(void) { s_trackImportOpened++; }
-void MM_TrackImport_OpenPatch(void) { s_trackImportOpened += 10; }
-void MM_TrackImport_Reset(void) {}
+void MM_ContentImport_OpenFolder(void) { s_trackImportOpened++; }
+void MM_ContentImport_OpenPatch(void) { s_trackImportOpened += 10; }
+void MM_ContentImport_Reset(void) {}
 static struct NativeCharacterMetadata s_characterFixture;
 static bool s_characterInstalled;
 static int s_characterIconDraws;
 static u32 *s_characterIconOT;
 static int s_characterFrameDraws;
+static size_t s_modelChoices;
+static int s_modelPrepares;
 size_t NativeCharacterLibrary_Count(void) { return s_characterInstalled ? 1 : 0; }
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index) { return s_characterInstalled && index == 0 ? &s_characterFixture : NULL; }
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity)
@@ -316,15 +319,19 @@ const struct NativeCharacterMetadata *NativeCharacterLibrary_GetActive(size_t in
 int NativeCharacterLibrary_SetActive(const struct NativeCharacterMetadata *entry, bool active) { (void)entry; s_characterFixture.active = active; return 1; }
 int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *entry) { s_characterFixture = *entry; return 1; }
 int NativeCharacterLibrary_SetModel(const struct NativeCharacterMetadata *entry, int detail, const char *relative) { (void)entry; (void)detail; (void)relative; return 1; }
-const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail) { (void)entry; (void)detail; return NULL; }
+const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
+{
+	const char *paths[] = {entry->modelHi, entry->modelMed, entry->modelLow};
+	return detail >= 0 && detail < NATIVE_CHARACTER_MODEL_DETAILS && paths[detail][0] != '\0' ? paths[detail] : NULL;
+}
 struct NativeCharacterModels *NativeCharacterLibrary_ScanModels(const struct NativeCharacterMetadata *entry) { return (struct NativeCharacterModels *)entry; }
-size_t NativeCharacterModels_Count(const struct NativeCharacterModels *models) { (void)models; return 0; }
-const char *NativeCharacterModels_Get(const struct NativeCharacterModels *models, size_t index) { (void)models; (void)index; return NULL; }
+size_t NativeCharacterModels_Count(const struct NativeCharacterModels *models) { (void)models; return s_modelChoices; }
+const char *NativeCharacterModels_Get(const struct NativeCharacterModels *models, size_t index) { (void)models; return index < s_modelChoices ? (index == 0 ? "models/hi.ctr" : "models/med.ctr") : NULL; }
 void NativeCharacterModels_Free(struct NativeCharacterModels *models) { (void)models; }
 int NativeCharacterLibrary_Delete(const struct NativeCharacterMetadata *entry) { (void)entry; s_characterInstalled = false; return 1; }
 void LOAD_PrepareCharacterIcons(void) {}
 struct Icon *LOAD_GetCharacterIcon(struct CharacterReference reference) { (void)reference; static struct Icon icon; return &icon; }
-struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *path) { (void)baseID; (void)path; return NULL; }
+struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *path) { (void)baseID; (void)path; s_modelPrepares++; return NULL; }
 void LOAD_ReleaseCharacterModelCandidate(void) {}
 void MM_Characters_ClosePreview(void) {}
 void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID) { (void)window; (void)model; (void)baseID; }
@@ -336,8 +343,9 @@ void RECTMENU_DrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *prims
 	s_characterIconOT = ot;
 }
 int MM_TrackImport_GetReview(struct TrackImportReviewView *view) { (void)view; return 0; }
-int MM_TrackImport_Update(u32 buttons) { (void)buttons; return 0; }
-const char *MM_TrackImport_Message(void) { return ""; }
+int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view) { (void)view; return 0; }
+int MM_ContentImport_Update(u32 buttons) { (void)buttons; return 0; }
+const char *MM_ContentImport_Message(void) { return ""; }
 const struct NativeTrackRegistry *NativeTrackLibrary_Current(void) { return NULL; }
 size_t NativeTrackRegistry_Count(const struct NativeTrackRegistry *registry) { (void)registry; return (size_t)s_trackFixtureCount; }
 const struct NativeTrackMetadata *NativeTrackRegistry_Get(const struct NativeTrackRegistry *registry, int levelID)
@@ -1521,6 +1529,12 @@ static void TestCharacterManagementMenu(void)
 	strcpy(s_characterFixture.name, "Character");
 	strcpy(s_characterFixture.author, "Author");
 	strcpy(s_characterFixture.base, "polar");
+	strcpy(s_characterFixture.shortName, "Short");
+	struct NativeCharacterMetadata edited = s_characterFixture;
+	CharacterEdit_SetText(&edited, CHARACTER_MENU_SHORT_NAME, "New short");
+	CTR_TEST_CHECK(strcmp(CharacterEdit_Value(&edited, CHARACTER_MENU_SHORT_NAME), "New short") == 0 &&
+	               strcmp(edited.name, "Character") == 0 && strcmp(edited.author, "Author") == 0,
+	               "the shared character editor changes only the selected text field");
 	data.MetaDataCharacters[POLAR].name_Debug = "polar";
 	s_characterFixture.active = true;
 	s_characterInstalled = true;
@@ -1530,7 +1544,7 @@ static void TestCharacterManagementMenu(void)
 	CTR_TEST_CHECK(s_characterIconDraws == 1 && CUSTOM_CHARACTERS_LIST_ITEM_HEIGHT == NATIVE_CHARACTER_ICON_HEIGHT + 5,
 	               "each installed character has a full-sized portrait in a taller list item");
 	UpdateCharacterMenu(&menu, BTN_CROSS);
-	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && menu.rowSelected == CUSTOM_CHARACTERS_ROW_ACTIVE,
+	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && menu.rowSelected == (CHARACTER_MENU_STATUS - CHARACTER_MENU_INSTALLED_OFFSET),
 	               "details open with Active selected after removing the ID row");
 	CTR_TEST_CHECK(s_characterIconOT == &s_buffer.otMem.uiOT[0], "detail portrait is above the frame fill");
 	int frames = s_characterFrameDraws;
@@ -1542,26 +1556,69 @@ static void TestCharacterManagementMenu(void)
 	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && s_characterFrameDraws > frames,
 	               "opening details draws the destination in the transition frame");
 	UpdateCharacterMenu(&menu, BTN_RIGHT);
-	CTR_TEST_CHECK(!s_characterFixture.active && menu.rowSelected == CUSTOM_CHARACTERS_ROW_ACTIVE,
+	CTR_TEST_CHECK(!s_characterFixture.active && menu.rowSelected == (CHARACTER_MENU_STATUS - CHARACTER_MENU_INSTALLED_OFFSET),
 	               "Active is navigable and toggles directly instead of being skipped");
 	UpdateCharacterMenu(&menu, BTN_UP);
-	CTR_TEST_CHECK(menu.rowSelected == CUSTOM_CHARACTERS_ROW_BACK, "up from the first row wraps to Back");
+	CTR_TEST_CHECK(menu.rowSelected == (CHARACTER_MENU_BACK - CHARACTER_MENU_INSTALLED_OFFSET), "up from the first row wraps to Back");
 	UpdateCharacterMenu(&menu, BTN_DOWN);
-	CTR_TEST_CHECK(menu.rowSelected == CUSTOM_CHARACTERS_ROW_ACTIVE, "down from Back returns to Active");
-	menu.rowSelected = CUSTOM_CHARACTERS_ROW_MODELS;
+	CTR_TEST_CHECK(menu.rowSelected == (CHARACTER_MENU_STATUS - CHARACTER_MENU_INSTALLED_OFFSET), "down from Back returns to Active");
+	menu.rowSelected = (CHARACTER_MENU_MODELS - CHARACTER_MENU_INSTALLED_OFFSET);
 	UpdateCharacterMenu(&menu, BTN_CROSS);
 	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_MODELS, "the model rows are available from the main menu");
 	UpdateCharacterMenu(&menu, BTN_TRIANGLE);
-	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && menu.rowSelected == CUSTOM_CHARACTERS_ROW_MODELS,
+	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && menu.rowSelected == (CHARACTER_MENU_MODELS - CHARACTER_MENU_INSTALLED_OFFSET),
 	               "closing the preview restores the Models row");
 	MM_CustomCharacters_Open(&menu, false);
 	UpdateCharacterMenu(&menu, BTN_CROSS);
-	menu.rowSelected = CUSTOM_CHARACTERS_ROW_MODELS;
+	menu.rowSelected = (CHARACTER_MENU_MODELS - CHARACTER_MENU_INSTALLED_OFFSET);
 	UpdateCharacterMenu(&menu, BTN_CROSS);
-	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && !CustomCharacters_RowEnabled(CUSTOM_CHARACTERS_ROW_MODELS) &&
-	               CustomCharacters_RowEnabled(CUSTOM_CHARACTERS_ROW_ACTIVE), "pause permits activation but never opens the model preview");
+	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && !CustomCharacters_RowEnabled((CHARACTER_MENU_MODELS - CHARACTER_MENU_INSTALLED_OFFSET)) &&
+	               CustomCharacters_RowEnabled((CHARACTER_MENU_STATUS - CHARACTER_MENU_INSTALLED_OFFSET)), "pause permits activation but never opens the model preview");
 	MM_CustomCharacters_ResetNavigation();
 	s_characterInstalled = false;
+}
+
+static int TestModelSave(const struct NativeCharacterMetadata *entry, int detail, const char *relative, void *context)
+{
+	(void)context;
+	struct NativeCharacterMetadata *edited = (struct NativeCharacterMetadata *)entry;
+	char *paths[] = {edited->modelHi, edited->modelMed, edited->modelLow};
+	if (relative == NULL) { paths[detail][0] = '\0'; }
+	else
+	{
+		size_t prefix = strlen(edited->directory), length = strlen(relative);
+		if (prefix + length + 2 > NATIVE_CHARACTER_PATH_BYTES) { return 0; }
+		memcpy(paths[detail], edited->directory, prefix);
+		paths[detail][prefix] = '/';
+		memcpy(paths[detail] + prefix + 1, relative, length + 1);
+	}
+	return 1;
+}
+
+static void TestSharedCharacterModelMenu(void)
+{
+	CTR_TEST_SECTION("shared installed and import character model editor");
+	struct CharacterModelMenu menu = {0};
+	struct NativeCharacterMetadata *entry = calloc(1, sizeof(*entry));
+	if (entry == NULL) { CtrTest_Bail("cannot allocate model menu snapshot"); }
+	snprintf(entry->base, sizeof(entry->base), "polar");
+	snprintf(entry->directory, sizeof(entry->directory), "prepared/character");
+	s_modelChoices = 2;
+	CTR_TEST_CHECK(MM_CharacterModels_Open(&menu, entry), "the shared model menu scans the staged package independently of the installed library");
+	MM_CharacterModels_Update(&menu, entry, BTN_RIGHT, TestModelSave, NULL);
+	CTR_TEST_CHECK(strstr(entry->modelHi, "models/hi.ctr") != NULL, "right from fallback selects the first available model");
+	MM_CharacterModels_Update(&menu, entry, BTN_DOWN, TestModelSave, NULL);
+	MM_CharacterModels_Update(&menu, entry, BTN_RIGHT, TestModelSave, NULL);
+	CTR_TEST_CHECK(strcmp(entry->modelHi, entry->modelMed) == 0, "the same available model can be selected independently for MED");
+	MM_CharacterModels_Update(&menu, entry, BTN_LEFT, TestModelSave, NULL);
+	CTR_TEST_CHECK(entry->modelHi[0] != '\0' && entry->modelMed[0] == '\0', "changing MED to fallback preserves HI");
+	int prepares = s_modelPrepares;
+	MM_CharacterModels_Draw(&menu, entry, &s_tracker, s_buffer.otMem.uiOT);
+	CTR_TEST_CHECK(s_modelPrepares == prepares, "drawing uses the preview prepared during input and performs no model discovery or loading");
+	CTR_TEST_CHECK(!MM_CharacterModels_Update(&menu, entry, BTN_TRIANGLE, TestModelSave, NULL) && menu.models == NULL,
+	               "back releases shared model and viewport resources");
+	s_modelChoices = 0;
+	free(entry);
 }
 
 int main(void)
@@ -1607,6 +1664,7 @@ int main(void)
 	TestNavigation();
 	TestTrackImportMenu();
 	TestCharacterManagementMenu();
+	TestSharedCharacterModelMenu();
 	CTR_TEST_SECTION("Main-menu session");
 	TestSession(CONFIG_MENU_MAIN, MAIN_MENU);
 	CTR_TEST_SECTION("Paused race session");

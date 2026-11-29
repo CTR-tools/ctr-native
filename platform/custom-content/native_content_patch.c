@@ -1,13 +1,14 @@
-#include <platform/custom-tracks/native_track_patch.h>
+#include <platform/custom-content/native_content_patch.h>
 #include <platform/custom-tracks/native_track_import.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include <platform/native_external_file.h>
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <string.h>
+#include <platform/custom-characters/native_character_import.h>
 
-#include "native_track_patch_disc.c"
-#include "native_track_patch_audio.c"
+#include "native_patch_disc.c"
+#include "../custom-tracks/native_track_patch_audio.c"
 
 enum { PATCH_PATH_BYTES = 1024, PATCH_NAME_BYTES = 200, PATCH_TRACK_COUNT = 18, PATCH_TRACK_LIMIT = 64,
        PATCH_TRACK_GROUPS = 25, PATCH_FILES_PER_GROUP = 8 };
@@ -17,6 +18,7 @@ struct TrackPatchMusicChoice { char track[256], source[256]; };
 
 struct TrackPatchJob
 {
+	bool installedTracks;
 	SDL_Thread *thread;
 	SDL_AtomicInt done, cancel, stage;
 	int succeeded;
@@ -30,9 +32,39 @@ struct TrackPatchJob
 	int musicChoiceCount;
 	char excluded[PATCH_TRACK_LIMIT][256];
 	int excludedCount;
+	NativeCharacterRetailLookup retail;
+	struct NativeCharacterImport *characters;
+	size_t characterCount;
 };
 
 static struct TrackPatchJob s_trackPatchJob;
+
+size_t NativeContentPatch_CharacterCount(void)
+{
+	return s_trackPatchJob.thread == NULL && s_trackPatchJob.reviewReady ? NativeCharacterImport_Count(s_trackPatchJob.characters) : 0;
+}
+
+size_t NativeContentPatch_IncludedCharacterCount(void)
+{
+	return NativeContentPatch_CharacterCount() != 0 ? NativeCharacterImport_IncludedCount(s_trackPatchJob.characters) : 0;
+}
+
+const struct NativeCharacterImportCandidate *NativeContentPatch_Character(size_t index)
+{
+	return index < NativeContentPatch_CharacterCount() ? NativeCharacterImport_Get(s_trackPatchJob.characters, index) : NULL;
+}
+
+int NativeContentPatch_UpdateCharacter(size_t index, const char *name, const char *shortName,
+    const char *author, const char *base, bool included)
+{
+	return index < NativeContentPatch_CharacterCount() &&
+	       NativeCharacterImport_Update(s_trackPatchJob.characters, index, name, shortName, author, base, included);
+}
+
+int NativeContentPatch_SetCharacterModel(size_t index, int detail, const char *relativePath)
+{
+	return index < NativeContentPatch_CharacterCount() && NativeCharacterImport_SetModel(s_trackPatchJob.characters, index, detail, relativePath);
+}
 
 static int TrackPatch_Included(const struct TrackPatchJob *job, const char *identity)
 {
@@ -358,13 +390,6 @@ static enum ExpandedLngString TrackPatch_Collect(struct TrackPatchJob *job, cons
 		}
 		accepted[(*count)++] = i;
 	}
-	if (*count == 0)
-	{
-		if (!adventureLoader)
-		{
-			return LNG_EXPANDED_PATCH_NO_MODIFIED_CIRCUITS;
-		}
-	}
 	/* A global menu credit cannot be attributed to one of several circuits. */
 	return *count == 1 && music != NULL ? TrackPatch_WriteAuthor(prepared, singleName, music) : LNG_TRACK_RESULT_OK;
 }
@@ -375,9 +400,9 @@ static int TrackPatch_BigEntry(const char *big, unsigned int index, const char *
 	FILE *in = fopen(big, "rb");
 	if (in == NULL) { return 0; }
 	unsigned char header[8], entry[8], buffer[8192];
-	int ok = fread(header, 1, sizeof(header), in) == sizeof(header) && index < PatchDisc_Read32(header + 4) &&
+	int ok = fread(header, 1, sizeof(header), in) == sizeof(header) && index < NativeBytes_ReadLE32(header + 4) &&
 	         index < 4096 && fseek(in, 8 + (long)index * 8, SEEK_SET) == 0 && fread(entry, 1, sizeof(entry), in) == sizeof(entry);
-	uint32_t sector = ok ? PatchDisc_Read32(entry) : 0, size = ok ? PatchDisc_Read32(entry + 4) : 0;
+	uint32_t sector = ok ? NativeBytes_ReadLE32(entry) : 0, size = ok ? NativeBytes_ReadLE32(entry + 4) : 0;
 	uint64_t start = (uint64_t)sector * PATCH_DISC_DATA_BYTES;
 	if (size == 0 || size > 64 * 1024 * 1024 || start > INT32_MAX ||
 	    fseek(in, 0, SEEK_END) != 0) { ok = 0; }
@@ -587,6 +612,79 @@ static enum ExpandedLngString TrackPatch_InstallPrepared(struct TrackPatchJob *j
 	return error;
 }
 
+static enum ExpandedLngString ContentPatch_Install(struct TrackPatchJob *job, const char *prepared, const char *library)
+{
+	int selectedTracks = 0;
+	size_t selectedCharacters = NativeCharacterImport_IncludedCount(job->characters);
+	if (job->resultCount != 0)
+	{
+		struct NativeTrackRegistry *tracks = NativeTrackLibrary_Scan(prepared, NULL);
+		if (tracks == NULL) { return LNG_EXPANDED_PATCH_READ_PREPARED_FAILED; }
+		for (size_t i = 0; i < NativeTrackRegistry_Count(tracks); i++)
+		{
+			const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(tracks, NATIVE_TRACK_CUSTOM_ID_BASE + (int)i);
+			if (track != NULL && TrackPatch_Included(job, track->identity)) { selectedTracks++; }
+		}
+		NativeTrackRegistry_Destroy(tracks);
+	}
+	if (selectedTracks == 0 && selectedCharacters == 0) { return LNG_EXPANDED_PATCH_NONE_SELECTED; }
+	enum ExpandedLngString error = selectedCharacters != 0 ? NativeCharacterImport_Preflight(job->characters, job->assets) : LNG_TRACK_RESULT_OK;
+	if (error == LNG_TRACK_RESULT_OK && selectedCharacters != 0) { error = NativeCharacterImport_Publish(job->characters, &job->cancel); }
+	if (error == LNG_TRACK_RESULT_OK && selectedTracks != 0) { error = TrackPatch_InstallPrepared(job, prepared, library); }
+	if (error == LNG_TRACK_RESULT_OK && selectedTracks == 0 && SDL_GetAtomicInt(&job->cancel)) { error = LNG_EXPANDED_PATCH_CANCELLED; }
+	if (error != LNG_TRACK_RESULT_OK && !NativeCharacterImport_Rollback(job->characters)) { error = LNG_EXPANDED_PATCH_ROLLBACK_FAILED; }
+	if (error == LNG_TRACK_RESULT_OK) { job->installedTracks = selectedTracks != 0; }
+	return error;
+}
+
+/* The source retail ID, not the user-selected fallback, determines the two
+   OtherFX records. Resolve samples through HOWL banks rather than offsets from
+   the patched file's unrelated sample sizes. */
+static const unsigned char *ContentPatch_VoiceSample(const struct PatchHowl *howl, unsigned int effect,
+    const unsigned char **header, size_t *size)
+{
+	size_t offset = 40 + (size_t)howl->samples * 4 + (size_t)effect * 8;
+	if (effect >= NativeBytes_ReadLE32(howl->bytes.data + 20) || !PatchMusic_Range(howl->bytes.size, offset, 8) || offset + 8 > howl->offsets) { return NULL; }
+	*header = howl->bytes.data + offset;
+	unsigned int id = NativeBytes_ReadLE16(*header + 4);
+	for (unsigned int i = 0; i < howl->banks; i++)
+	{
+		struct PatchBank bank;
+		if (PatchMusic_Bank(howl, i, &bank) && PatchMusic_InBank(howl, &bank, id))
+		{
+			return PatchMusic_Sample(howl, &bank, id, size);
+		}
+	}
+	return NULL;
+}
+
+static enum ExpandedLngString ContentPatch_CollectShortVoices(struct TrackPatchJob *job, const struct PatchMusic *music)
+{
+	enum { CHARACTER_FIRST_SHORT_FX = 28, CHARACTER_SECOND_SHORT_FX = 44 };
+	if (!music->available) { return LNG_TRACK_RESULT_OK; }
+	for (size_t i = 0; i < NativeCharacterImport_Count(job->characters); i++)
+	{
+		const struct NativeCharacterImportCandidate *candidate = NativeCharacterImport_Get(job->characters, i);
+		int id = candidate->sourceID;
+		for (int voice = 0; voice < NATIVE_CHARACTER_SHORT_VOICES; voice++)
+		{
+			if (SDL_GetAtomicInt(&job->cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
+			unsigned int effect = (unsigned int)(CHARACTER_FIRST_SHORT_FX + id + voice * (CHARACTER_SECOND_SHORT_FX - CHARACTER_FIRST_SHORT_FX));
+			const unsigned char *oldHeader = NULL, *newHeader = NULL;
+			size_t oldSize = 0, newSize = 0;
+			const unsigned char *oldSample = ContentPatch_VoiceSample(&music->original, effect, &oldHeader, &oldSize);
+			const unsigned char *newSample = ContentPatch_VoiceSample(&music->patched, effect, &newHeader, &newSize);
+			if (oldSample == NULL || newSample == NULL) { continue; }
+			if (oldSize == newSize && memcmp(oldHeader, newHeader, 8) == 0 && memcmp(oldSample, newSample, oldSize) == 0) { continue; }
+			if (!NativeCharacterImport_SetShortVoice(job->characters, i, voice, newHeader, newSample, newSize))
+			{
+				return LNG_EXPANDED_IMPORT_COPY_FAILED;
+			}
+		}
+	}
+	return LNG_TRACK_RESULT_OK;
+}
+
 static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const char *work, int *count)
 {
 	/* Work only on temporary images: decode, extract both BIGFILEs, discover
@@ -617,12 +715,12 @@ static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const ch
 	{
 		return LNG_EXPANDED_PATCH_MISSING_XDELTA;
 	}
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_COPY);
+	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_PATCH_COPY);
 	if (!TrackPatch_Copy(job, base, copy)) { return TrackPatch_Error(job, LNG_EXPANDED_PATCH_COPY_ROM_FAILED); }
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_APPLY);
+	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_PATCH_APPLY);
 	const char *decode[] = {tool, "-d", "-s", copy, job->patch, patched, NULL};
 	if (!TrackPatch_Process(job, decode)) { return TrackPatch_Error(job, LNG_EXPANDED_PATCH_APPLY_FAILED); }
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_EXTRACT);
+	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_PATCH_EXTRACT);
 	if (!PatchDisc_ExtractBig(copy, originalBig, &job->cancel) ||
 	    !PatchDisc_ExtractBig(patched, patchedBig, &job->cancel))
 	{
@@ -643,20 +741,33 @@ static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const ch
 		PatchMusic_Close(&music);
 		return TrackPatch_Error(job, LNG_EXPANDED_PATCH_BIGTOOL_FAILED);
 	}
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_COMPARE);
+	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_PATCH_TRACKS);
 	*count = 0;
+	if (!SDL_CreateDirectory(prepared)) { PatchMusic_Close(&music); return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED; }
 	enum ExpandedLngString error = extracted ? TrackPatch_Collect(job, work, count, &music) : LNG_TRACK_RESULT_OK;
 	/* Try the loader-specific strategy in addition to the generic scan. Both
 	 * prepare validated pairs before publication; failures leave the library untouched. */
 	if (error == LNG_TRACK_RESULT_OK) { error = TrackPatch_CollectAdventure(job, work, count, &music); }
-	if (error == LNG_TRACK_RESULT_OK && *count == 0) { error = LNG_EXPANDED_PATCH_NO_MODIFIED_CIRCUITS; }
+	/* Phase two is independent of track discovery, including an empty track set.
+	   Only named extraction can currently identify standalone racer resources. */
+	if (error == LNG_TRACK_RESULT_OK && extracted)
+	{
+		SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_PATCH_CHARACTERS);
+		job->characters = NativeCharacterImport_Create(job->retail);
+		error = job->characters != NULL ? NativeCharacterImport_Discover(job->characters, work, job->name, &job->cancel) : LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
+		job->characterCount = NativeCharacterImport_Count(job->characters);
+		if (error == LNG_TRACK_RESULT_OK) { error = ContentPatch_CollectShortVoices(job, &music); }
+		if (error == LNG_TRACK_RESULT_OK) { error = NativeCharacterImport_CollectResources(job->characters, work, &job->cancel); }
+	}
+	if (error == LNG_TRACK_RESULT_OK && *count == 0 && job->characterCount == 0) { error = LNG_EXPANDED_CONTENT_NO_CANDIDATES; }
 	job->musicGenerated = music.generated;
 	job->musicSkipped = music.skipped;
 	PatchMusic_Close(&music);
 	if (error != LNG_TRACK_RESULT_OK) { return error; }
 	if (job->review) { return LNG_TRACK_RESULT_OK; }
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_INSTALL);
-	return TrackPatch_InstallPrepared(job, prepared, library);
+	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_PATCH_INSTALL);
+	job->resultCount = *count;
+	return ContentPatch_Install(job, prepared, library);
 }
 
 static int SDLCALL TrackPatch_Worker(void *userdata)
@@ -679,9 +790,11 @@ static int SDLCALL TrackPatch_Worker(void *userdata)
 		else
 		{
 			if (error == LNG_TRACK_RESULT_OK && job->review) { error = LNG_EXPANDED_PATCH_CANCELLED; }
-			SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_CLEANUP);
+			SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_PATCH_CLEANUP);
 			int removed = NativeExternalFile_RemoveTree(work);
 			if (!removed) { error = LNG_EXPANDED_PATCH_TEMP_CLEANUP_FAILED; }
+			NativeCharacterImport_Destroy(job->characters);
+			job->characters = NULL;
 		}
 	}
 	job->succeeded = error == LNG_TRACK_RESULT_OK;
@@ -689,8 +802,9 @@ static int SDLCALL TrackPatch_Worker(void *userdata)
 	if (error != LNG_TRACK_RESULT_OK) { job->result = error; }
 	else if (job->reviewReady)
 	{
-		job->result = LNG_EXPANDED_PATCH_READY_COUNT;
+		job->result = job->characterCount != 0 ? LNG_EXPANDED_CONTENT_READY : LNG_EXPANDED_PATCH_READY_COUNT;
 	}
+	else if (job->characterCount != 0) { job->result = LNG_EXPANDED_CONTENT_IMPORTED; }
 	else if (job->musicSkipped != 0)
 	{
 		job->result = LNG_TRACK_RESULT_SKIPPED;
@@ -700,7 +814,7 @@ static int SDLCALL TrackPatch_Worker(void *userdata)
 	return 0;
 }
 
-static int TrackPatch_Start(const char *assets, const char *patch, int review)
+static int TrackPatch_Start(const char *assets, const char *patch, int review, NativeCharacterRetailLookup retail)
 {
 	struct TrackPatchJob *job = &s_trackPatchJob;
 	if (job->thread != NULL || job->reviewReady || assets == NULL || patch == NULL || strlen(assets) >= sizeof(job->assets) ||
@@ -710,6 +824,7 @@ static int TrackPatch_Start(const char *assets, const char *patch, int review)
 	}
 	memset(job, 0, sizeof(*job));
 	job->review = review;
+	job->retail = retail;
 	SDL_strlcpy(job->assets, assets, sizeof(job->assets));
 	SDL_strlcpy(job->patch, patch, sizeof(job->patch));
 	const char *name = patch;
@@ -728,21 +843,21 @@ static int TrackPatch_Start(const char *assets, const char *patch, int review)
 	{
 		if ((unsigned char)*p < 32 || strchr(":<>\"|?*", *p) != NULL || (p == job->name && *p == '.')) { *p = '_'; }
 	}
-	job->thread = SDL_CreateThread(TrackPatch_Worker, "track-xdelta", job);
+	job->thread = SDL_CreateThread(TrackPatch_Worker, "content-xdelta", job);
 	return job->thread != NULL;
 }
 
-int NativeTrackPatch_Start(const char *assets, const char *patch)
+int NativeContentPatch_Start(const char *assets, const char *patch, NativeCharacterRetailLookup retail)
 {
-	return TrackPatch_Start(assets, patch, 0);
+	return TrackPatch_Start(assets, patch, 0, retail);
 }
 
-int NativeTrackPatch_StartReview(const char *assets, const char *patch)
+int NativeContentPatch_StartReview(const char *assets, const char *patch, NativeCharacterRetailLookup retail)
 {
-	return TrackPatch_Start(assets, patch, 1);
+	return TrackPatch_Start(assets, patch, 1, retail);
 }
 
-enum ExpandedLngString NativeTrackPatch_PrepareFolder(const char *assets, const char *source)
+enum ExpandedLngString NativeContentPatch_PrepareFolder(const char *assets, const char *source)
 {
 	struct TrackPatchJob *job = &s_trackPatchJob;
 	if (job->thread != NULL || job->reviewReady) { return LNG_EXPANDED_PATCH_ALREADY_ACTIVE; }
@@ -777,27 +892,33 @@ enum ExpandedLngString NativeTrackPatch_PrepareFolder(const char *assets, const 
 		return error;
 	}
 	job->reviewReady = 1;
+	job->resultCount = 1;
 	return LNG_TRACK_RESULT_OK;
 }
 
-const char *NativeTrackPatch_ReviewDirectory(void)
+size_t NativeContentPatch_ReviewTrackCount(void)
+{
+	return s_trackPatchJob.thread == NULL && s_trackPatchJob.reviewReady ? (size_t)s_trackPatchJob.resultCount : 0;
+}
+
+const char *NativeContentPatch_ReviewDirectory(void)
 {
 	static char prepared[PATCH_PATH_BYTES];
 	struct TrackPatchJob *job = &s_trackPatchJob;
 	return job->thread == NULL && job->reviewReady && TrackPatch_Path(prepared, job->work, "prepared") ? prepared : NULL;
 }
 
-const char *NativeTrackPatch_ReviewMusic(const char *identity)
+const char *NativeContentPatch_ReviewMusic(const char *identity)
 {
 	return TrackPatch_MusicChoice(&s_trackPatchJob, identity);
 }
 
-int NativeTrackPatch_ReviewIncluded(const char *identity)
+int NativeContentPatch_ReviewIncluded(const char *identity)
 {
 	return TrackPatch_Included(&s_trackPatchJob, identity);
 }
 
-int NativeTrackPatch_ReviewSetIncluded(const char *identity, int included)
+int NativeContentPatch_ReviewSetIncluded(const char *identity, int included)
 {
 	struct TrackPatchJob *job = &s_trackPatchJob;
 	if (!job->reviewReady || job->thread != NULL || identity == NULL || identity[0] == '\0' || strlen(identity) >= 256) { return 0; }
@@ -817,7 +938,7 @@ int NativeTrackPatch_ReviewSetIncluded(const char *identity, int included)
 	return 1;
 }
 
-int NativeTrackPatch_ReviewSetMusic(const char *identity, const char *source)
+int NativeContentPatch_ReviewSetMusic(const char *identity, const char *source)
 {
 	struct TrackPatchJob *job = &s_trackPatchJob;
 	if (!job->reviewReady || job->thread != NULL || identity == NULL || identity[0] == '\0' || strlen(identity) >= 256 ||
@@ -839,9 +960,9 @@ int NativeTrackPatch_ReviewSetMusic(const char *identity, const char *source)
 	return 1;
 }
 
-enum ExpandedLngString NativeTrackPatch_ReviewUpdate(const char *identity, const char *title, const char *author)
+enum ExpandedLngString NativeContentPatch_ReviewUpdate(const char *identity, const char *title, const char *author)
 {
-	const char *prepared = NativeTrackPatch_ReviewDirectory();
+	const char *prepared = NativeContentPatch_ReviewDirectory();
 	if (prepared == NULL) { return LNG_EXPANDED_PATCH_NO_REVIEW; }
 	if (!NativeTrackLibrary_ValidText(identity, 0) || !NativeTrackLibrary_ValidText(title, 0) ||
 	    !NativeTrackLibrary_ValidText(author, 1)) { return LNG_EXPANDED_PATCH_INVALID_METADATA; }
@@ -865,21 +986,23 @@ static enum ExpandedLngString TrackPatch_Commit(struct TrackPatchJob *job, int s
 {
 	char prepared[PATCH_PATH_BYTES], library[PATCH_PATH_BYTES];
 	if (!TrackPatch_Path(prepared, job->work, "prepared") || !TrackPatch_Path(library, job->assets, "tracks")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_INSTALL);
-	enum ExpandedLngString error = TrackPatch_InstallPrepared(job, prepared, library);
+	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_PATCH_INSTALL);
+	enum ExpandedLngString error = ContentPatch_Install(job, prepared, library);
 	if (error != LNG_TRACK_RESULT_OK) { return error; }
 	job->reviewReady = 0;
-	if (scan) { job->replacement = NativeTrackLibrary_Scan(library, NULL); }
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_CLEANUP);
+	NativeCharacterImport_Destroy(job->characters);
+	job->characters = NULL;
+	if (scan && job->installedTracks) { job->replacement = NativeTrackLibrary_Scan(library, NULL); }
+	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_PATCH_CLEANUP);
 	if (!NativeExternalFile_RemoveTree(job->work)) { return LNG_EXPANDED_PATCH_IMPORTED_CLEANUP_FAILED; }
 	job->work[0] = '\0';
-	if (scan && job->replacement == NULL) { return LNG_EXPANDED_PATCH_IMPORTED_RESTART; }
+	if (scan && job->installedTracks && job->replacement == NULL) { return LNG_EXPANDED_PATCH_IMPORTED_RESTART; }
 	return LNG_TRACK_RESULT_OK;
 }
 
-enum ExpandedLngString NativeTrackPatch_ReviewCommit(void)
+enum ExpandedLngString NativeContentPatch_ReviewCommit(void)
 {
-	if (NativeTrackPatch_ReviewDirectory() == NULL) { return LNG_EXPANDED_PATCH_NO_CONFIRM; }
+	if (NativeContentPatch_ReviewDirectory() == NULL) { return LNG_EXPANDED_PATCH_NO_CONFIRM; }
 	return TrackPatch_Commit(&s_trackPatchJob, 0);
 }
 
@@ -888,23 +1011,23 @@ static int SDLCALL TrackPatch_CommitWorker(void *userdata)
 	struct TrackPatchJob *job = userdata;
 	enum ExpandedLngString error = TrackPatch_Commit(job, 1);
 	job->succeeded = error == LNG_TRACK_RESULT_OK || !job->reviewReady;
-	job->result = error != LNG_TRACK_RESULT_OK ? error : LNG_EXPANDED_PATCH_IMPORTED;
+	job->result = error != LNG_TRACK_RESULT_OK ? error : LNG_EXPANDED_CONTENT_IMPORTED;
 	SDL_SetAtomicInt(&job->done, 1);
 	return 0;
 }
 
-int NativeTrackPatch_ReviewCommitStart(void)
+int NativeContentPatch_ReviewCommitStart(void)
 {
 	struct TrackPatchJob *job = &s_trackPatchJob;
 	if (job->thread != NULL || !job->reviewReady) { return 0; }
 	SDL_SetAtomicInt(&job->done, 0);
 	SDL_SetAtomicInt(&job->cancel, 0);
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_INSTALL);
+	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_PATCH_INSTALL);
 	job->thread = SDL_CreateThread(TrackPatch_CommitWorker, "track-install", job);
 	return job->thread != NULL;
 }
 
-struct NativeTrackRegistry *NativeTrackPatch_TakeRegistry(void)
+struct NativeTrackRegistry *NativeContentPatch_TakeRegistry(void)
 {
 	if (s_trackPatchJob.thread != NULL) { return NULL; }
 	struct NativeTrackRegistry *registry = s_trackPatchJob.replacement;
@@ -912,13 +1035,15 @@ struct NativeTrackRegistry *NativeTrackPatch_TakeRegistry(void)
 	return registry;
 }
 
-int NativeTrackPatch_ReviewDiscard(void)
+int NativeContentPatch_ReviewDiscard(void)
 {
 	struct TrackPatchJob *job = &s_trackPatchJob;
 	if (job->thread != NULL || !job->reviewReady) { return 0; }
 	if (!NativeExternalFile_RemoveTree(job->work)) { return 0; }
 	job->reviewReady = 0;
 	job->work[0] = '\0';
+	NativeCharacterImport_Destroy(job->characters);
+	job->characters = NULL;
 	return 1;
 }
 
@@ -930,24 +1055,26 @@ static int SDLCALL TrackPatch_DiscardWorker(void *userdata)
 	{
 		job->reviewReady = 0;
 		job->work[0] = '\0';
+		NativeCharacterImport_Destroy(job->characters);
+		job->characters = NULL;
 	}
 	job->result = job->succeeded ? LNG_EXPANDED_PATCH_CANCELLED : LNG_EXPANDED_TRACKS_DISCARD_FAILED;
 	SDL_SetAtomicInt(&job->done, 1);
 	return 0;
 }
 
-int NativeTrackPatch_ReviewDiscardStart(void)
+int NativeContentPatch_ReviewDiscardStart(void)
 {
 	struct TrackPatchJob *job = &s_trackPatchJob;
 	if (job->thread != NULL || !job->reviewReady) { return 0; }
 	SDL_SetAtomicInt(&job->done, 0);
 	SDL_SetAtomicInt(&job->cancel, 0);
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_CLEANUP);
+	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_PATCH_CLEANUP);
 	job->thread = SDL_CreateThread(TrackPatch_DiscardWorker, "track-discard", job);
 	return job->thread != NULL;
 }
 
-int NativeTrackPatch_Poll(void)
+int NativeContentPatch_Poll(void)
 {
 	if (s_trackPatchJob.thread == NULL) { return s_trackPatchJob.succeeded ? 1 : -1; }
 	if (!SDL_GetAtomicInt(&s_trackPatchJob.done)) { return 0; }
@@ -956,32 +1083,35 @@ int NativeTrackPatch_Poll(void)
 	return s_trackPatchJob.succeeded ? 1 : -1;
 }
 
-enum ExpandedLngString NativeTrackPatch_Message(void)
+enum ExpandedLngString NativeContentPatch_Message(void)
 {
 	static const enum ExpandedLngString stages[] = {LNG_EXPANDED_TRACKS_COPY_ROM, LNG_EXPANDED_TRACKS_APPLY_PATCH, LNG_EXPANDED_TRACKS_EXTRACT_ROM,
-	                                     LNG_EXPANDED_TRACKS_FIND_CIRCUITS, LNG_EXPANDED_TRACKS_INSTALL_CIRCUITS, LNG_EXPANDED_TRACKS_REMOVE_TEMP};
+	                                     LNG_EXPANDED_TRACKS_FIND_CIRCUITS, LNG_EXPANDED_CONTENT_FIND_CHARACTERS,
+	                                     LNG_EXPANDED_CONTENT_INSTALLING, LNG_EXPANDED_TRACKS_REMOVE_TEMP};
 	if (SDL_GetAtomicInt(&s_trackPatchJob.done)) { return s_trackPatchJob.result; }
 	if (SDL_GetAtomicInt(&s_trackPatchJob.cancel)) { return LNG_EXPANDED_TRACKS_CANCELLING; }
 	return stages[SDL_GetAtomicInt(&s_trackPatchJob.stage)];
 }
 
-int NativeTrackPatch_ResultCount(void) { return s_trackPatchJob.resultCount; }
-int NativeTrackPatch_SkippedMusicCount(void) { return s_trackPatchJob.musicSkipped; }
+int NativeContentPatch_ResultCount(void) { return s_trackPatchJob.resultCount; }
+int NativeContentPatch_SkippedMusicCount(void) { return s_trackPatchJob.musicSkipped; }
 
-void NativeTrackPatch_Cancel(void)
+void NativeContentPatch_Cancel(void)
 {
 	SDL_SetAtomicInt(&s_trackPatchJob.cancel, 1);
 }
 
-void NativeTrackPatch_Shutdown(void)
+void NativeContentPatch_Shutdown(void)
 {
-	NativeTrackPatch_Cancel();
+	NativeContentPatch_Cancel();
 	if (s_trackPatchJob.thread != NULL)
 	{
 		SDL_WaitThread(s_trackPatchJob.thread, NULL);
 		s_trackPatchJob.thread = NULL;
 	}
-	if (s_trackPatchJob.reviewReady) { NativeTrackPatch_ReviewDiscard(); }
+	if (s_trackPatchJob.reviewReady) { NativeContentPatch_ReviewDiscard(); }
 	NativeTrackRegistry_Destroy(s_trackPatchJob.replacement);
 	s_trackPatchJob.replacement = NULL;
+	NativeCharacterImport_Destroy(s_trackPatchJob.characters);
+	s_trackPatchJob.characters = NULL;
 }
