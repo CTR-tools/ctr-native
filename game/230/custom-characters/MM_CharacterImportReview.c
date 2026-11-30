@@ -62,6 +62,12 @@ static int ContentImport_SaveModel(const struct NativeCharacterMetadata *entry, 
 	return NativeContentPatch_SetCharacterModel(s_characterReviewIndex, detail, relative);
 }
 
+static int ContentImport_SaveAnimation(const struct NativeCharacterMetadata *entry, int animation, int source, void *context)
+{
+	(void)entry; (void)context;
+	return NativeContentPatch_SetCharacterAnimation(s_characterReviewIndex, animation, source);
+}
+
 static void ContentImport_UpdateCharacter(u32 buttons)
 {
 	const struct NativeCharacterImportCandidate *candidate = NativeContentPatch_Character(s_characterReviewIndex);
@@ -69,7 +75,8 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 	const struct NativeCharacterMetadata *entry = &candidate->metadata;
 	if (s_characterReviewModelsOpen)
 	{
-		s_characterReviewModelsOpen = MM_CharacterModels_Update(&s_characterReviewModels, entry, buttons, ContentImport_SaveModel, NULL) != 0;
+		static const struct CharacterModelMenuSave save = {ContentImport_SaveModel, ContentImport_SaveAnimation, NULL};
+		s_characterReviewModelsOpen = MM_CharacterModels_Update(&s_characterReviewModels, entry, buttons, &save) != 0;
 		return;
 	}
 	if (s_characterReviewEditing)
@@ -118,9 +125,10 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 	{
 		s_characterReviewEditing = CharacterEdit_BeginText(entry, row);
 	}
-	else if (confirm && row == CHARACTER_MENU_MODELS)
+	else if (confirm && (row == CHARACTER_MENU_MODELS || row == CHARACTER_MENU_ANIMATIONS))
 	{
-		s_characterReviewModelsOpen = MM_CharacterModels_Open(&s_characterReviewModels, entry) != 0;
+		enum CharacterModelMenuPage page = row == CHARACTER_MENU_MODELS ? CHARACTER_MODEL_MENU_MODELS : CHARACTER_MODEL_MENU_ANIMATIONS;
+		s_characterReviewModelsOpen = MM_CharacterModels_Open(&s_characterReviewModels, entry, page) != 0;
 		if (!s_characterReviewModelsOpen) { s_contentImportMessage = LNG_EXPANDED_CHARACTERS_MODELS_FAILED; }
 	}
 	else if (confirm && row == CHARACTER_MENU_ACTION)

@@ -320,6 +320,7 @@ const struct NativeCharacterMetadata *NativeCharacterLibrary_GetActive(size_t in
 int NativeCharacterLibrary_SetActive(const struct NativeCharacterMetadata *entry, bool active) { (void)entry; s_characterFixture.active = active; return 1; }
 int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *entry) { s_characterFixture = *entry; return 1; }
 int NativeCharacterLibrary_SetModel(const struct NativeCharacterMetadata *entry, int detail, const char *relative) { (void)entry; (void)detail; (void)relative; return 1; }
+int NativeCharacterLibrary_SetAnimation(const struct NativeCharacterMetadata *entry, int animation, int source) { (void)entry; (void)animation; (void)source; return 1; }
 const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
 {
 	return detail >= 0 && detail < NATIVE_CHARACTER_MODEL_DETAILS && entry->models[detail][0] != '\0' ? entry->models[detail] : NULL;
@@ -332,10 +333,17 @@ void NativeCharacterModels_Free(struct NativeCharacterModels *models) { (void)mo
 int NativeCharacterLibrary_Delete(const struct NativeCharacterMetadata *entry) { (void)entry; s_characterInstalled = false; return 1; }
 void LOAD_PrepareCharacterIcons(void) {}
 struct Icon *LOAD_GetCharacterIcon(struct CharacterReference reference) { (void)reference; static struct Icon icon; return &icon; }
-struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *path) { (void)baseID; (void)path; s_modelPrepares++; return NULL; }
+struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *path, const unsigned char *animations)
+{
+	(void)baseID; (void)path; (void)animations; s_modelPrepares++; return NULL;
+}
+int NativeCharacterModel_AnimationCount(const char *path) { (void)path; return 0; }
 void LOAD_ReleaseCharacterModelCandidate(void) {}
 void MM_Characters_ClosePreview(void) {}
-void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID, bool wheels) { (void)window; (void)model; (void)baseID; (void)wheels; }
+void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID, bool wheels, int animation)
+{
+	(void)window; (void)model; (void)baseID; (void)wheels; (void)animation;
+}
 void RECTMENU_DrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *prims, u32 *ot,
                          Color a, Color b, Color c, Color d, s32 blend, s32 scale)
 {
@@ -1595,6 +1603,13 @@ static int TestModelSave(const struct NativeCharacterMetadata *entry, int detail
 	return 1;
 }
 
+static int TestAnimationSave(const struct NativeCharacterMetadata *entry, int animation, int source, void *context)
+{
+	(void)context;
+	((struct NativeCharacterMetadata *)entry)->animations[animation] = (unsigned char)source;
+	return 1;
+}
+
 static void TestSharedCharacterModelMenu(void)
 {
 	CTR_TEST_SECTION("shared installed and import character model editor");
@@ -1604,19 +1619,35 @@ static void TestSharedCharacterModelMenu(void)
 	snprintf(entry->base, sizeof(entry->base), "polar");
 	snprintf(entry->directory, sizeof(entry->directory), "prepared/character");
 	s_modelChoices = 2;
-	CTR_TEST_CHECK(MM_CharacterModels_Open(&menu, entry), "the shared model menu scans the staged package independently of the installed library");
-	MM_CharacterModels_Update(&menu, entry, BTN_RIGHT, TestModelSave, NULL);
+	const struct CharacterModelMenuSave save = {TestModelSave, TestAnimationSave, NULL};
+	CTR_TEST_CHECK(MM_CharacterModels_Open(&menu, entry, CHARACTER_MODEL_MENU_MODELS),
+	               "the shared model menu scans the staged package independently of the installed library");
+	MM_CharacterModels_Update(&menu, entry, BTN_RIGHT, &save);
 	CTR_TEST_CHECK(strstr(entry->models[NATIVE_CHARACTER_MODEL_HI], "models/hi.ctr") != NULL, "right from fallback selects the first available model");
-	MM_CharacterModels_Update(&menu, entry, BTN_DOWN, TestModelSave, NULL);
-	MM_CharacterModels_Update(&menu, entry, BTN_RIGHT, TestModelSave, NULL);
+	MM_CharacterModels_Update(&menu, entry, BTN_DOWN, &save);
+	MM_CharacterModels_Update(&menu, entry, BTN_RIGHT, &save);
 	CTR_TEST_CHECK(strcmp(entry->models[NATIVE_CHARACTER_MODEL_HI], entry->models[NATIVE_CHARACTER_MODEL_MED]) == 0, "the same available model can be selected independently for MED");
-	MM_CharacterModels_Update(&menu, entry, BTN_LEFT, TestModelSave, NULL);
+	MM_CharacterModels_Update(&menu, entry, BTN_LEFT, &save);
 	CTR_TEST_CHECK(entry->models[NATIVE_CHARACTER_MODEL_HI][0] != '\0' && entry->models[NATIVE_CHARACTER_MODEL_MED][0] == '\0', "changing MED to fallback preserves HI");
 	int prepares = s_modelPrepares;
 	MM_CharacterModels_Draw(&menu, entry, &s_tracker, s_buffer.otMem.uiOT);
 	CTR_TEST_CHECK(s_modelPrepares == prepares, "drawing uses the preview prepared during input and performs no model discovery or loading");
-	CTR_TEST_CHECK(!MM_CharacterModels_Update(&menu, entry, BTN_TRIANGLE, TestModelSave, NULL) && menu.models == NULL,
+	CTR_TEST_CHECK(!MM_CharacterModels_Update(&menu, entry, BTN_TRIANGLE, &save) && menu.models == NULL,
 	               "back releases shared model and viewport resources");
+	CTR_TEST_CHECK(MM_CharacterModels_Open(&menu, entry, CHARACTER_MODEL_MENU_ANIMATIONS), "the animation page opens over the same package");
+	MM_CharacterModels_Update(&menu, entry, BTN_RIGHT, &save);
+	CTR_TEST_CHECK(entry->animations[NATIVE_CHARACTER_ANIMATION_TURN] == NATIVE_CHARACTER_ANIMATION_FALLBACK,
+	               "a model without its own frames steps from off to fallback, skipping custom");
+	MM_CharacterModels_Update(&menu, entry, BTN_RIGHT, &save);
+	CTR_TEST_CHECK(entry->animations[NATIVE_CHARACTER_ANIMATION_TURN] == NATIVE_CHARACTER_ANIMATION_OFF,
+	               "custom is not offered without the model's own frames");
+	MM_CharacterModels_Update(&menu, entry, BTN_DOWN, &save);
+	MM_CharacterModels_Update(&menu, entry, BTN_LEFT, &save);
+	CTR_TEST_CHECK(entry->animations[NATIVE_CHARACTER_ANIMATION_REVERSE] == NATIVE_CHARACTER_ANIMATION_FALLBACK &&
+	               entry->animations[NATIVE_CHARACTER_ANIMATION_TURN] == NATIVE_CHARACTER_ANIMATION_OFF &&
+	               menu.previewAnimation == NATIVE_CHARACTER_ANIMATION_REVERSE,
+	               "each animation keeps its own source and the preview plays the selected one");
+	MM_CharacterModels_Close(&menu);
 	s_modelChoices = 0;
 	free(entry);
 }

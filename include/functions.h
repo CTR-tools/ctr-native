@@ -767,6 +767,7 @@ void VehEmitter_Sparks_Wall(struct Driver *driver, struct ParticleEmitter *emSet
 void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driver);
 int VehFrameInst_GetStartFrame(int animIndex, int numFrames);
 u32 VehFrameInst_GetNumAnimFrames(struct Instance *inst, int animIndex);
+int VehFrameInst_GetRestFrame(struct Instance *inst);
 struct MaskHeadWeapon *VehPickupItem_MaskUseWeapon(struct Driver *driver, b32 boolPlaySound);
 struct MaskHeadWeapon *VehPickupItem_MaskCreateRescue(struct Driver *driver);
 
@@ -950,7 +951,8 @@ void MM_Characters_PreventOverlap(void);
 void MM_Characters_RestoreIDs(void);
 void MM_Characters_HideDrivers(void);
 // Racer models show their wheels; podium poses have no kart to put them on.
-void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID, bool wheels);
+// animation plays one racing animation; -1 shows the straight pose.
+void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID, bool wheels, int animation);
 void MM_Characters_ClosePreview(void);
 b32 MM_Characters_PreviewActive(void);
 void MM_Characters_MenuProc(struct RectMenu *unused);

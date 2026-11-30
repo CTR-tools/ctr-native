@@ -98,6 +98,13 @@ int LOAD_GetBigfileIndex(u32 level, int lod, int type)
 	return level - GEM_STONE_VALLEY;
 }
 
+void *LOAD_ReadFile_ex(struct BigHeader *bigfile, u32 loadType, int subfileIndex, void *ptrDst, u32 *sizePtr,
+                       void (*callback)(struct LoadQueueSlot *))
+{
+	(void)bigfile; (void)loadType; (void)subfileIndex; (void)ptrDst; (void)sizePtr; (void)callback;
+	return NULL;
+}
+
 void Platform_LogWarn(const char *format, ...)
 {
 	(void)format;
@@ -196,15 +203,15 @@ static void TestModelCandidates(const char *path)
 {
 	CTR_TEST_SECTION("content management previews one candidate outside the menu arena");
 	int allocations = s_allocations;
-	struct Model *candidate = LOAD_GetCharacterModelCandidate(PAPU_PAPU, path);
+	struct Model *candidate = LOAD_GetCharacterModelCandidate(PAPU_PAPU, path, NULL);
 	CTR_TEST_CHECK(candidate != NULL && candidate != &s_retailModel && s_allocations == allocations,
 	               "a candidate model is loaded without spending MEMPACK");
-	CTR_TEST_CHECK(LOAD_GetCharacterModelCandidate(PAPU_PAPU, path) == candidate,
+	CTR_TEST_CHECK(LOAD_GetCharacterModelCandidate(PAPU_PAPU, path, NULL) == candidate,
 	               "redrawing the same candidate reuses the loaded model");
-	CTR_TEST_CHECK(LOAD_GetCharacterModelCandidate(PAPU_PAPU, NULL) == &s_retailModel,
+	CTR_TEST_CHECK(LOAD_GetCharacterModelCandidate(PAPU_PAPU, NULL, NULL) == &s_retailModel,
 	               "the fallback choice previews the retail base");
 	LOAD_ReleaseCharacterModelCandidate();
-	CTR_TEST_CHECK(LOAD_GetCharacterModelCandidate(-1, path) == NULL, "an invalid base has nothing to preview");
+	CTR_TEST_CHECK(LOAD_GetCharacterModelCandidate(-1, path, NULL) == NULL, "an invalid base has nothing to preview");
 }
 
 static void TestMultiplayerModels(const char *path, struct GameTracker *tracker)
@@ -263,6 +270,131 @@ static void TestMultiplayerModels(const char *path, struct GameTracker *tracker)
 		               sdata->customPreviewModels[index].model && s_allocations == prepared,
 		               "switching identities between viewports reuses cached previews without thrashing");
 	}
+}
+
+enum { TEST_ANIM_WORDS = 256, TEST_ANIM_RETAIL_SHIFT = 10, TEST_ANIM_RETAIL_FRAMES = 2 };
+
+// A detail drawing count vertices, each read once, from uncompressed frames.
+struct TestAnimDetail
+{
+	struct Model model;
+	struct ModelHeader header;
+	u32 commands[8];
+	u32 frames[TEST_ANIM_WORDS];
+	struct ModelAnim *table[NATIVE_CHARACTER_ANIMATIONS];
+};
+
+// Stored bytes are X, depth and height above a zero origin.
+static void TestAnim_WriteFrame(struct ModelFrame *frame, const u8 (*vertices)[3], int count, int shift)
+{
+	memset(frame, 0, sizeof(*frame));
+	frame->vertexOffset = sizeof(*frame);
+	u8 *bytes = (u8 *)frame + sizeof(*frame);
+	for (int i = 0; i < count; i++)
+	{
+		bytes[i * 3] = (u8)(vertices[i][0] + shift);
+		bytes[i * 3 + 1] = vertices[i][2];
+		bytes[i * 3 + 2] = vertices[i][1];
+	}
+}
+
+static void TestAnim_Init(struct TestAnimDetail *detail, int count, s16 scale)
+{
+	memset(detail, 0, sizeof(*detail));
+	detail->model.numHeaders = 1;
+	detail->model.headers = &detail->header;
+	detail->header.scale = (SVec3){scale, scale, scale};
+	detail->commands[0] = 0;
+	for (int i = 0; i < count; i++) { detail->commands[1 + i] = 1u << 16; }
+	detail->commands[1 + count] = 0xffffffffu;
+	detail->header.ptrCommandList = (u32)(uintptr_t)detail->commands;
+}
+
+// Retail: four vertices, every animation moving them all along X by its second frame.
+static void TestAnim_BuildRetail(struct TestAnimDetail *retail)
+{
+	static const u8 vertices[4][3] = {{0, 0, 0}, {100, 0, 0}, {0, 100, 0}, {0, 0, 100}};
+	TestAnim_Init(retail, 4, 16);
+	int frameBytes = MEMPACK_ALIGN_SIZE((int)sizeof(struct ModelFrame) + 4 * 3);
+	int animBytes = (int)sizeof(struct ModelAnim) + TEST_ANIM_RETAIL_FRAMES * frameBytes;
+	for (int a = 0; a < NATIVE_CHARACTER_ANIMATIONS; a++)
+	{
+		struct ModelAnim *anim = (struct ModelAnim *)((u8 *)retail->frames + a * animBytes);
+		memset(anim, 0, sizeof(*anim));
+		anim->numFrames = TEST_ANIM_RETAIL_FRAMES;
+		anim->frameSize = (s16)frameBytes;
+		for (int f = 0; f < TEST_ANIM_RETAIL_FRAMES; f++)
+		{
+			TestAnim_WriteFrame(CharacterAnim_Frame(anim, f), vertices, 4, f * TEST_ANIM_RETAIL_SHIFT);
+		}
+		retail->table[a] = anim;
+	}
+	retail->header.numAnimations = NATIVE_CHARACTER_ANIMATIONS;
+	retail->header.ptrAnimations = retail->table;
+}
+
+// Custom: three vertices at retail positions, in a coarser scale, with no animations.
+static void TestAnim_BuildCustom(struct TestAnimDetail *custom)
+{
+	static const u8 vertices[3][3] = {{0, 0, 0}, {50, 0, 0}, {0, 50, 0}};
+	TestAnim_Init(custom, 3, 32);
+	struct ModelFrame *rest = (struct ModelFrame *)custom->frames;
+	TestAnim_WriteFrame(rest, vertices, 3, 0);
+	custom->header.ptrFrameData = rest;
+}
+
+static void TestAnimationTransfer(void)
+{
+	CTR_TEST_SECTION("racing animations rebuilt from custom, fallback and off sources");
+	static struct TestAnimDetail retail, custom;
+	static u32 destination[1024];
+	TestAnim_BuildRetail(&retail);
+	TestAnim_BuildCustom(&custom);
+	unsigned char choices[NATIVE_CHARACTER_ANIMATIONS] = {0};
+	CTR_TEST_CHECK(LOAD_CharacterAnimationBytes(&custom.model, &retail.model, choices) == 0,
+	               "custom choices on a model without frames leave it unchanged");
+	choices[NATIVE_CHARACTER_ANIMATION_TURN] = NATIVE_CHARACTER_ANIMATION_FALLBACK;
+	CTR_TEST_CHECK(LOAD_CharacterAnimationBytes(&custom.model, NULL, choices) == 0,
+	               "a fallback without the base's model plays nothing new");
+	choices[NATIVE_CHARACTER_ANIMATION_REVERSE] = NATIVE_CHARACTER_ANIMATION_OFF;
+	int bytes = LOAD_CharacterAnimationBytes(&custom.model, &retail.model, choices);
+	CTR_TEST_CHECK(bytes > 0 && bytes <= (int)sizeof(destination) &&
+	               LOAD_BuildCharacterAnimations(&custom.model, &retail.model, choices, destination),
+	               "a transferred animation rebuilds the detail into the supplied memory");
+	const struct ModelAnim *turn = CharacterAnim_Get(&custom.header, NATIVE_CHARACTER_ANIMATION_TURN);
+	const struct ModelAnim *reverse = CharacterAnim_Get(&custom.header, NATIVE_CHARACTER_ANIMATION_REVERSE);
+	CTR_TEST_CHECK(custom.header.numAnimations == NATIVE_CHARACTER_ANIMATIONS && turn != NULL && reverse != NULL &&
+	               turn->numFrames == TEST_ANIM_RETAIL_FRAMES && reverse->numFrames == 1 && turn->ptrDeltaArray == NULL,
+	               "fallback keeps the base's frame count; off and unavailable custom hold one frame");
+	struct CharacterAnimPoint first[3], moved[3];
+	CharacterAnim_Decode(CharacterAnim_Frame(turn, 0), NULL, 3, &custom.header.scale, first);
+	CharacterAnim_Decode(CharacterAnim_Frame(turn, 1), NULL, 3, &custom.header.scale, moved);
+	bool follows = true;
+	for (int i = 0; i < 3; i++)
+	{
+		follows = follows && moved[i].axis[0] - first[i].axis[0] == TEST_ANIM_RETAIL_SHIFT * 16 &&
+		          moved[i].axis[1] == first[i].axis[1] && moved[i].axis[2] == first[i].axis[2];
+	}
+	CTR_TEST_CHECK(follows && moved[1].axis[0] == 50 * 32 && moved[2].axis[1] == 50 * 32,
+	               "custom vertices follow the displacement of the base's vertices in model space");
+	CTR_TEST_CHECK(LOAD_CharacterAnimationsUseFallback(choices) && !LOAD_CharacterAnimationsUseFallback((unsigned char[4]){0}),
+	               "only fallback choices need the base's model");
+
+	// One delta-compressed vertex: three full-width fields, stored most significant bit first.
+	static u32 compressed[16];
+	struct ModelFrame *frame = (struct ModelFrame *)compressed;
+	memset(compressed, 0, sizeof(compressed));
+	frame->vertexOffset = sizeof(*frame);
+	u8 *stream = (u8 *)frame + sizeof(*frame);
+	stream[3] = 5;
+	stream[2] = 6;
+	stream[1] = 7;
+	const u32 temporal = 7u << 6 | 7u << 3 | 7u;
+	const SVec3 unit = {1, 1, 1};
+	struct CharacterAnimPoint point;
+	CharacterAnim_Decode(frame, &temporal, 1, &unit, &point);
+	CTR_TEST_CHECK(point.axis[0] == 5 && point.axis[1] == 6 && point.axis[2] == 7,
+	               "delta frames decode as the renderer reads them");
 }
 
 int main(void)
@@ -377,6 +509,7 @@ int main(void)
 	TestModelDetails(path);
 	TestSharedModelDetail(path);
 	TestModelCandidates(path);
+	TestAnimationTransfer();
 	TestMultiplayerModels(path, &tracker);
 
 	WriteModel(path, false);

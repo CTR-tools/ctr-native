@@ -826,6 +826,8 @@ static struct
 	u16 wheelSize;
 	u8 animIndex;
 	s16 animFrame;
+	int playing;
+	int clock;
 	struct Model *model;
 	MATRIX matrix;
 	struct PushBuffer *idppPushBuffers[MM_CHARACTER_SELECT_MAX_PLAYERS];
@@ -861,6 +863,8 @@ static void MM_Characters_OpenPreview(struct GameTracker *gGT, struct PushBuffer
 {
 	s_characterPreview.active = true;
 	s_characterPreview.angle = MM_CHARACTER_SELECT_ANGLE_OFFSET;
+	s_characterPreview.playing = -1;
+	s_characterPreview.clock = 0;
 	s_characterPreview.rect = pb->rect;
 	s_characterPreview.distanceToScreenCurr = pb->distanceToScreen_CURR;
 	s_characterPreview.distanceToScreenPrev = pb->distanceToScreen_PREV;
@@ -880,7 +884,34 @@ static void MM_Characters_OpenPreview(struct GameTracker *gGT, struct PushBuffer
 	}
 }
 
-void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID, bool wheels)
+enum
+{
+	MM_CHARACTER_PREVIEW_HOLD_FRAMES = 2 * CTR_FRAMES_PER_SECOND,
+	MM_CHARACTER_PREVIEW_PAUSE_FRAMES = CTR_FRAMES_PER_SECOND / 2,
+};
+
+// Plays an animation on the preview: forward, holding the last frame, then back to the
+// first, which it holds briefly before repeating. Another animation restarts the clock.
+static void MM_Characters_PlayPreview(struct Instance *inst, int animation)
+{
+	if (animation != s_characterPreview.playing)
+	{
+		s_characterPreview.playing = animation;
+		s_characterPreview.clock = 0;
+	}
+	if (animation < 0) { return; }
+	int frames = (int)VehFrameInst_GetNumAnimFrames(inst, animation);
+	if (frames <= 1) { return; }
+	int last = frames - 1;
+	int held = last + MM_CHARACTER_PREVIEW_HOLD_FRAMES;
+	int returned = held + last;
+	int time = s_characterPreview.clock++ % (returned + MM_CHARACTER_PREVIEW_PAUSE_FRAMES);
+	int frame = time < last ? time : time < held ? last : time < returned ? returned - time : 0;
+	inst->animIndex = (u8)animation;
+	inst->animFrame = (s16)frame;
+}
+
+void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID, bool wheels, int animation)
 {
 	enum { PREVIEW_PLAYER = MM_CHARACTER_PREVIEW_PLAYER };
 	struct GameTracker *gGT = GAME_TRACKER;
@@ -894,6 +925,7 @@ void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int base
 	SVec3 rot = {MM_CHARACTER_SELECT_DRIVER_ROT.x, (s16)(MM_CHARACTER_SELECT_DRIVER_ROT.y + s_characterPreview.angle), MM_CHARACTER_SELECT_DRIVER_ROT.z};
 	MenuModelPreview_Present(PREVIEW_PLAYER, window, model, baseID, &position, &rot, MM_CHARACTER_SELECT_DISTANCE_TO_SCREEN, true);
 	if (!wheels) { gGT->drivers[PREVIEW_PLAYER]->wheelSize = 0; }
+	MM_Characters_PlayPreview(inst, animation);
 	s_characterPreview.angle += MM_CHARACTER_SELECT_SPIN_STEP;
 
 	Color color;

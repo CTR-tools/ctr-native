@@ -18,4 +18,7 @@ int NativeCharacterModel_CheckEnvelope(const void *data, size_t size);
    unreadable file counts as a racer model and fails when it is loaded. */
 bool NativeCharacterModel_IsPodiumPose(const char *path);
 
+/* Animations of the model's first detail; 0 when it has none or cannot be read. */
+int NativeCharacterModel_AnimationCount(const char *path);
+
 #endif

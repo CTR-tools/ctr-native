@@ -38,6 +38,7 @@ enum NativeCharacterSection
 	NATIVE_CHARACTER_SECTION_CHARACTER,
 	NATIVE_CHARACTER_SECTION_ASSETS,
 	NATIVE_CHARACTER_SECTION_AUDIO,
+	NATIVE_CHARACTER_SECTION_ANIMATIONS,
 };
 
 static int NativeCharacterLibrary_Copy(char *dst, size_t size, const char *value)
@@ -95,6 +96,10 @@ static enum NativeCharacterSection NativeCharacterLibrary_Section(const struct N
 	{
 		return NATIVE_CHARACTER_SECTION_AUDIO;
 	}
+	if (strcmp(line->section, "animations") == 0)
+	{
+		return NATIVE_CHARACTER_SECTION_ANIMATIONS;
+	}
 	return NATIVE_CHARACTER_SECTION_UNKNOWN;
 }
 
@@ -135,6 +140,25 @@ static int NativeCharacterLibrary_AudioValue(struct NativeCharacterMetadata *met
 			char *path = xa ? metadata->xaVoices[index] : metadata->shortVoices[index];
 			return NativeCharacterLibrary_AssetPath(path, NATIVE_CHARACTER_PATH_BYTES, metadata->directory, value);
 		}
+	}
+	return 1;
+}
+
+// Unknown animations are ignored; an unknown source is invalid.
+static int NativeCharacterLibrary_AnimationValue(struct NativeCharacterMetadata *metadata, const char *key, const char *value)
+{
+	for (int animation = 0; animation < NATIVE_CHARACTER_ANIMATIONS; animation++)
+	{
+		if (strcmp(key, NativeCharacterLibrary_AnimationKey(animation)) != 0) { continue; }
+		for (int source = 0; source < NATIVE_CHARACTER_ANIMATION_SOURCES; source++)
+		{
+			if (strcmp(value, NativeCharacterLibrary_AnimationSourceKey(source)) == 0)
+			{
+				metadata->animations[animation] = (unsigned char)source;
+				return 1;
+			}
+		}
+		return 0;
 	}
 	return 1;
 }
@@ -211,6 +235,9 @@ static int NativeCharacterLibrary_Read(const char *directory, struct NativeChara
 		}
 		case NATIVE_CHARACTER_SECTION_AUDIO:
 			valid = NativeCharacterLibrary_AudioValue(metadata, key, value);
+			break;
+		case NATIVE_CHARACTER_SECTION_ANIMATIONS:
+			valid = NativeCharacterLibrary_AnimationValue(metadata, key, value);
 			break;
 		case NATIVE_CHARACTER_SECTION_UNKNOWN:
 			break;
@@ -436,6 +463,18 @@ const char *NativeCharacterLibrary_ModelKey(int detail)
 	return detail >= 0 && detail < NATIVE_CHARACTER_MODEL_DETAILS ? keys[detail] : NULL;
 }
 
+const char *NativeCharacterLibrary_AnimationKey(int animation)
+{
+	static const char *const keys[NATIVE_CHARACTER_ANIMATIONS] = {"turn", "reverse", "bump", "jump"};
+	return animation >= 0 && animation < NATIVE_CHARACTER_ANIMATIONS ? keys[animation] : NULL;
+}
+
+const char *NativeCharacterLibrary_AnimationSourceKey(int source)
+{
+	static const char *const keys[NATIVE_CHARACTER_ANIMATION_SOURCES] = {"custom", "fallback", "off"};
+	return source >= 0 && source < NATIVE_CHARACTER_ANIMATION_SOURCES ? keys[source] : NULL;
+}
+
 /* Short voices follow the retail OtherFX pair; lines follow the retail voice sets. */
 const char *NativeCharacterLibrary_VoiceKey(int index, bool xa)
 {
@@ -503,6 +542,12 @@ static bool NativeCharacterLibrary_ImportWriter(FILE *file, const void *context)
 		const char *relative = NativeCharacterLibrary_Relative(entry, icons[i]);
 		ok = relative != NULL && NativeIni_WriteValue(file, iconKeys[i], relative);
 	}
+	ok = ok && NativeIni_WriteSection(file, "animations");
+	for (int animation = 0; ok && animation < NATIVE_CHARACTER_ANIMATIONS; animation++)
+	{
+		const char *source = NativeCharacterLibrary_AnimationSourceKey(entry->animations[animation]);
+		ok = source != NULL && NativeIni_WriteValue(file, NativeCharacterLibrary_AnimationKey(animation), source);
+	}
 	bool hasAudio = false;
 	for (int i = 0; i < NATIVE_CHARACTER_SHORT_VOICES; i++) { hasAudio = hasAudio || entry->shortVoices[i][0] != '\0'; }
 	for (int i = 0; i < NATIVE_CHARACTER_XA_VOICES; i++) { hasAudio = hasAudio || entry->xaVoices[i][0] != '\0'; }
@@ -539,7 +584,7 @@ int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *edited)
 		return 0;
 	}
 	enum { CHARACTER_FIELDS = 7 };
-	struct NativeIniUpdate updates[CHARACTER_FIELDS + NATIVE_CHARACTER_MODEL_DETAILS] = {
+	struct NativeIniUpdate updates[CHARACTER_FIELDS + NATIVE_CHARACTER_MODEL_DETAILS + NATIVE_CHARACTER_ANIMATIONS] = {
 		{"character", "name", edited->name},
 		{"character", "short_name", edited->shortName[0] != '\0' ? edited->shortName : NULL},
 		{"character", "author", edited->author[0] != '\0' ? edited->author : NULL},
@@ -553,6 +598,13 @@ int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *edited)
 		const char *relative = NativeCharacterLibrary_ModelValue(edited, detail);
 		if (relative == NULL) { return 0; }
 		updates[CHARACTER_FIELDS + detail] = (struct NativeIniUpdate){"assets", NativeCharacterLibrary_ModelKey(detail), relative};
+	}
+	for (int animation = 0; animation < NATIVE_CHARACTER_ANIMATIONS; animation++)
+	{
+		const char *source = NativeCharacterLibrary_AnimationSourceKey(edited->animations[animation]);
+		if (source == NULL) { return 0; }
+		updates[CHARACTER_FIELDS + NATIVE_CHARACTER_MODEL_DETAILS + animation] =
+		    (struct NativeIniUpdate){"animations", NativeCharacterLibrary_AnimationKey(animation), source};
 	}
 	if (!NativeIni_Update(path, updates, sizeof(updates) / sizeof(updates[0]))) { return 0; }
 	// Publish in place: addresses borrowed by menus and rosters stay valid.
@@ -653,6 +705,15 @@ int NativeCharacterLibrary_SetModel(const struct NativeCharacterMetadata *entry,
 	if (entry == NULL) { return 0; }
 	struct NativeCharacterMetadata edited = *entry;
 	return NativeCharacterLibrary_AssignModel(&edited, detail, relativePath) && NativeCharacterLibrary_Save(&edited);
+}
+
+int NativeCharacterLibrary_SetAnimation(const struct NativeCharacterMetadata *entry, int animation, int source)
+{
+	if (entry == NULL || animation < 0 || animation >= NATIVE_CHARACTER_ANIMATIONS ||
+	    source < 0 || source >= NATIVE_CHARACTER_ANIMATION_SOURCES) { return 0; }
+	struct NativeCharacterMetadata edited = *entry;
+	edited.animations[animation] = (unsigned char)source;
+	return NativeCharacterLibrary_Save(&edited);
 }
 
 struct NativeCharacterModelCandidate

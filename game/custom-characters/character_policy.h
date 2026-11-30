@@ -131,6 +131,7 @@ static inline void CustomCharacter_Select(int driverID, const struct NativeChara
 		const char *path = NativeCharacterLibrary_ModelPath(entry, detail);
 		snprintf(selection->modelPaths[detail], sizeof(selection->modelPaths[detail]), "%s", path != NULL ? path : "");
 	}
+	memcpy(selection->animations, entry->animations, sizeof(selection->animations));
 	memcpy(selection->iconPixels, entry->iconPixels, sizeof(selection->iconPixels));
 	memcpy(selection->iconClut, entry->iconClut, sizeof(selection->iconClut));
 	memcpy(selection->audioDirectory, entry->directory, sizeof(selection->audioDirectory));

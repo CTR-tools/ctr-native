@@ -10,6 +10,9 @@
   `engine` as text; `character_policy.h` owns their names and resolves a missing or
   unknown value to the base's retail default.
 - `[assets]`: `hi`, `med`, `low`, `icon_pixels` and `icon_clut` file references.
+- `[animations]`: `turn`, `reverse`, `bump` and `jump`, each `custom`, `fallback` or
+  `off` (`NativeCharacterAnimationSource`), shared by every racing detail. Missing keys
+  are `custom`; an unknown source rejects the manifest.
 - `[audio]`: character-local voice references keyed by retail role (`NativeCharacterLibrary_VoiceKey`):
   short voices `boost_short` and `hurt_short` (the two OtherFX grunts); lines `boost_1`–`2`
   (turbo, time crate), `hurt_1`–`2` (damage, crashes), `spin_1`–`2`, `jump_1`–`2` (big jump
@@ -192,6 +195,23 @@ owns the detail policy used by both retail model-file requests and custom model
 resolution, including High Detail Split Screen, extended grids, special races
 and standalone AI models. An empty path loads the base's retail model.
 Failed or over-budget loads use retail models. Selection previews use HI.
+
+`LOAD_CharacterAnimations.c` rebuilds a loaded custom model's animations from the
+`[animations]` choices; it only processes models, and `LOAD_CharacterModels.c`
+supplies the memory and, for fallback, the base's retail racer model of the same
+detail, read synchronously from the bigfile into host memory. Frames store every
+vertex in command-list order, so the base's frames cannot play on another mesh.
+Each custom vertex instead follows the inverse-distance-weighted displacement of
+its four nearest base vertices, matched in the straight pose (the middle of the
+driving animation, or the static frame). Decoding follows
+`RenderBucket_UncompressAnimationFrame`, including delta-compressed frames. The
+result is written uncompressed with the source's frame count, one frame for off;
+each axis's scale widens only when a frame would not fit a vertex byte. A detail
+is rebuilt only when it plays fallback frames or turns its own off, so default
+choices leave models untouched. Driver and selection-preview models are rebuilt in
+the pack beyond the reserve, and keep their own animations when they do not fit;
+the management candidate is rebuilt in host memory. `LOAD_FreezeCharacterModel`
+uses the same straight pose for the podium fallback.
 Separate identity-and-detail-keyed race and preview caches share models for the level
 lifetime; spawning only resolves prepared models. Cache reset precedes releasing
 level allocations and preserves selection snapshots.
@@ -230,7 +250,12 @@ model pose, wheel size and frame rendering, preserving selection's transitions
 and layout while giving content management the same presentation.
 `LOAD_GetCharacterModelCandidate` keeps one candidate in host memory, not in the
 menu MEMPACK, so browsing cannot exhaust the arena; fallback rows show the base's
-menu preview model.
+menu preview model. The candidate is keyed by path, base and animation choices.
+`MM_CharacterModels.c` serves both the model and the animation pages through
+`CharacterModelMenuSave`; the animation page previews the HI model with the pending
+choices and `MM_Characters_DrawPreview` plays the highlighted animation forward,
+holds its last frame for two seconds, plays it back and pauses briefly. Previews otherwise show the straight pose
+(`VehFrameInst_GetRestFrame`).
 
 ## Random opponents
 

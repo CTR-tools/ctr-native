@@ -18,6 +18,26 @@ enum NativeCharacterModelDetail
 	NATIVE_CHARACTER_MODEL_DETAILS,
 };
 
+/* Racer animations in retail order, and where a custom character takes each from. */
+enum NativeCharacterAnimation
+{
+	NATIVE_CHARACTER_ANIMATION_TURN,
+	NATIVE_CHARACTER_ANIMATION_REVERSE,
+	NATIVE_CHARACTER_ANIMATION_BUMP,
+	NATIVE_CHARACTER_ANIMATION_JUMP,
+	NATIVE_CHARACTER_ANIMATIONS,
+};
+
+/* Custom plays the model's own frames, fallback the retail base's transferred onto
+   the model, and off holds the straight pose. Custom without frames is off. */
+enum NativeCharacterAnimationSource
+{
+	NATIVE_CHARACTER_ANIMATION_CUSTOM,
+	NATIVE_CHARACTER_ANIMATION_FALLBACK,
+	NATIVE_CHARACTER_ANIMATION_OFF,
+	NATIVE_CHARACTER_ANIMATION_SOURCES,
+};
+
 enum { NATIVE_CHARACTER_TEXT_BYTES = 256, NATIVE_CHARACTER_PATH_BYTES = 1024,
        NATIVE_CHARACTER_SHORT_VOICES = 2, NATIVE_CHARACTER_XA_VOICES = 19,
        NATIVE_CHARACTER_ICON_WIDTH = 44, NATIVE_CHARACTER_ICON_HEIGHT = 26 };
@@ -33,6 +53,8 @@ struct NativeCharacterMetadata
 	char mask[NATIVE_CHARACTER_TEXT_BYTES];
 	char engine[NATIVE_CHARACTER_TEXT_BYTES];
 	char models[NATIVE_CHARACTER_MODEL_DETAILS][NATIVE_CHARACTER_PATH_BYTES];
+	/* NativeCharacterAnimationSource for each racing animation, shared by every detail. */
+	unsigned char animations[NATIVE_CHARACTER_ANIMATIONS];
 	bool active;
 	char iconPixels[NATIVE_CHARACTER_PATH_BYTES];
 	char iconClut[NATIVE_CHARACTER_PATH_BYTES];
@@ -58,6 +80,9 @@ void NativeCharacterLibrary_Shutdown(void);
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity);
 /* Manifest key of a model role; racing keys are also CTR-tools directory names. */
 const char *NativeCharacterLibrary_ModelKey(int detail);
+/* Manifest key of a racing animation, and the manifest value of an animation source. */
+const char *NativeCharacterLibrary_AnimationKey(int animation);
+const char *NativeCharacterLibrary_AnimationSourceKey(int source);
 /* Manifest key of a local voice, also the stem of its imported audio file. */
 const char *NativeCharacterLibrary_VoiceKey(int index, bool xa);
 /* NULL selects the retail base's model for a racing detail; the game resolves podium poses. */
@@ -84,6 +109,7 @@ int NativeCharacterLibrary_SetActive(const struct NativeCharacterMetadata *entry
 int NativeCharacterLibrary_SetModel(const struct NativeCharacterMetadata *entry, int detail, const char *relativePath);
 /* Applies a validated package-relative selection to a detached snapshot. */
 int NativeCharacterLibrary_AssignModel(struct NativeCharacterMetadata *entry, int detail, const char *relativePath);
+int NativeCharacterLibrary_SetAnimation(const struct NativeCharacterMetadata *entry, int animation, int source);
 /* Removes the package directory and rescans, invalidating every entry pointer. */
 int NativeCharacterLibrary_Delete(const struct NativeCharacterMetadata *entry);
 

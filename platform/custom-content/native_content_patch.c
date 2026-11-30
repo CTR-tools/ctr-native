@@ -65,6 +65,12 @@ int NativeContentPatch_SetCharacterModel(size_t index, int detail, const char *r
 	return index < NativeContentPatch_CharacterCount() && NativeCharacterImport_SetModel(s_trackPatchJob.characters, index, detail, relativePath);
 }
 
+int NativeContentPatch_SetCharacterAnimation(size_t index, int animation, int source)
+{
+	return index < NativeContentPatch_CharacterCount() &&
+	       NativeCharacterImport_SetAnimation(s_trackPatchJob.characters, index, animation, source);
+}
+
 static int TrackPatch_Included(const struct TrackPatchJob *job, const char *identity)
 {
 	for (int i = 0; identity != NULL && i < job->excludedCount; i++)

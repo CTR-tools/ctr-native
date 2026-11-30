@@ -87,11 +87,18 @@ static void CharacterImportTest_Discovery(const char *root)
 	               !NativeCharacterImport_SetModel(batch, 1, NATIVE_CHARACTER_MODEL_PODIUM_LOSE, "models/hi.ctr") &&
 	               NativeCharacterImport_SetModel(batch, 1, NATIVE_CHARACTER_MODEL_PODIUM_LOSE, "models/podium_win.ctr"),
 	               "racing details take racer models and podium roles take podium poses");
+	CTR_TEST_CHECK(NativeCharacterImport_SetAnimation(batch, 0, NATIVE_CHARACTER_ANIMATION_JUMP, NATIVE_CHARACTER_ANIMATION_FALLBACK) &&
+	               !NativeCharacterImport_SetAnimation(batch, 0, NATIVE_CHARACTER_ANIMATION_TURN, NATIVE_CHARACTER_ANIMATION_SOURCES) &&
+	               first->metadata.animations[NATIVE_CHARACTER_ANIMATION_JUMP] == NATIVE_CHARACTER_ANIMATION_FALLBACK &&
+	               first->metadata.animations[NATIVE_CHARACTER_ANIMATION_TURN] == NATIVE_CHARACTER_ANIMATION_CUSTOM,
+	               "import review chooses each animation's source and rejects unknown sources");
 	struct NativeCharacterMetadata *snapshot = malloc(sizeof(*snapshot));
 	if (snapshot == NULL) { CtrTest_Bail("cannot allocate metadata snapshot"); }
 	CTR_TEST_CHECK(NativeCharacterLibrary_ReadMetadata(first->metadata.directory, snapshot) &&
 	               strcmp(snapshot->name, "Edited") == 0 && snapshot->models[NATIVE_CHARACTER_MODEL_HI][0] == '\0' && snapshot->models[NATIVE_CHARACTER_MODEL_MED][0] != '\0' &&
-	               strcmp(snapshot->mask, "uka") == 0 && strcmp(snapshot->engine, "max") == 0,
+	               strcmp(snapshot->mask, "uka") == 0 && strcmp(snapshot->engine, "max") == 0 &&
+	               snapshot->animations[NATIVE_CHARACTER_ANIMATION_JUMP] == NATIVE_CHARACTER_ANIMATION_FALLBACK &&
+	               snapshot->animations[NATIVE_CHARACTER_ANIMATION_BUMP] == NATIVE_CHARACTER_ANIMATION_CUSTOM,
 	               "prepared manifests round trip through the library owner with explicit missing-detail fallback");
 	CharacterImport_Path(snapshot->iconPixels, snapshot->directory, "icon/pixels.bin");
 	CharacterImport_Path(snapshot->iconClut, snapshot->directory, "icon/palette.bin");

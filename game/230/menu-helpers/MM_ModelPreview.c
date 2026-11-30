@@ -25,9 +25,9 @@ static void MenuModelPreview_Present(int player, const RECT *window, struct Mode
 	inst->matrix.t[1] = position->y;
 	inst->matrix.t[2] = position->z;
 	if (baseID >= 0 && baseID < GAME_CHARACTER_COUNT) { VehBirth_SetWheelSizeForCharacter(driver, baseID); }
-	inst->animFrame = 0;
 	inst->animIndex = 0;
 	inst->model = model;
+	inst->animFrame = (s16)VehFrameInst_GetRestFrame(inst);
 	ConvertRotToMatrix(&inst->matrix, (SVec3 *)rotation);
 }
 

@@ -11,6 +11,8 @@ struct CustomCharacterSelection
 	char identity[256];
 	// Indexed by NativeCharacterModelDetail; empty selects the retail base.
 	char modelPaths[NATIVE_CHARACTER_MODEL_DETAILS][1024];
+	// NativeCharacterAnimationSource for each racing animation.
+	unsigned char animations[NATIVE_CHARACTER_ANIMATIONS];
 	char iconPixels[1024];
 	char iconClut[1024];
 	char audioDirectory[1024];

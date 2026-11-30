@@ -6,6 +6,7 @@
 #include <game/custom-characters/character_policy.h>
 #include <limits.h>
 #include <game/LOAD/LOAD_CharacterDetail.h>
+#include "LOAD_CharacterAnimations.c"
 
 void LOAD_ResetCharacterModelCache(void)
 {
@@ -72,25 +73,66 @@ static struct Model *LOAD_ReadCustomCharacterModel(const char *path, int reserve
 	return buffer != NULL ? LOAD_RelocateCustomCharacterModel(buffer) : NULL;
 }
 
-// Replaces a racer model's animations with the middle frame of its driving
-// animation, the straight pose racing shows, so cutscene scripts cannot play them.
+// Replaces a racer model's animations with its straight pose, so cutscene scripts cannot play them.
 static void LOAD_FreezeCharacterModel(struct Model *model)
 {
-	enum { CHARACTER_DRIVE_ANIM = 0, CHARACTER_ANIM_FRAME_COUNT_MASK = 0x7fff };
 	for (int i = 0; i < model->numHeaders; i++)
 	{
 		struct ModelHeader *header = &model->headers[i];
-		if (header->numAnimations <= CHARACTER_DRIVE_ANIM || header->ptrAnimations == NULL) { continue; }
-		struct ModelAnim *drive = header->ptrAnimations[CHARACTER_DRIVE_ANIM];
-		if (drive == NULL || (drive->numFrames & CHARACTER_ANIM_FRAME_COUNT_MASK) == 0) { continue; }
-		int frame = (drive->numFrames & CHARACTER_ANIM_FRAME_COUNT_MASK) >> 1;
-		// Interpolated animations store every other frame.
-		if ((s16)drive->numFrames < 0) { frame >>= 1; }
-		header->ptrFrameData = (struct ModelFrame *)((u8 *)drive + sizeof(*drive) + frame * (u16)drive->frameSize);
-		header->unk3 = (u32)(uintptr_t)drive->ptrDeltaArray;
+		if (CharacterAnim_Get(header, NATIVE_CHARACTER_ANIMATION_TURN) == NULL) { continue; }
+		const u32 *deltas;
+		header->ptrFrameData = CharacterAnim_RestFrame(header, &deltas);
+		header->unk3 = (u32)(uintptr_t)deltas;
 		header->numAnimations = 0;
 		header->ptrAnimations = NULL;
 	}
+}
+
+// Host copy of the base's retail racer model for a detail, read synchronously from the
+// bigfile; NULL when it cannot be read. *model points into the returned buffer.
+static void *LOAD_ReadRetailCharacterModel(int baseID, int detail, struct Model **model)
+{
+	static const int files[NATIVE_CHARACTER_RACER_DETAILS] = {BI_RACERMODELHI, BI_RACERMODELMED, BI_RACERMODELLOW};
+	struct BigHeader *bigfile = sdata->ptrBigfile1;
+	int index = detail >= 0 && detail < NATIVE_CHARACTER_RACER_DETAILS ? files[detail] + baseID : -1;
+	int bytes = bigfile != NULL && index >= 0 ? LOAD_GetBigfileEntryBytes(bigfile, index) : -1;
+	char *buffer = bytes > 0 ? malloc((size_t)bytes) : NULL;
+	u32 size = 0;
+	if (buffer == NULL || LOAD_ReadFile_ex(bigfile, LT_GETADDR, index, buffer, &size, NULL) == NULL ||
+	    !NativeCharacterModel_CheckEnvelope(buffer, size))
+	{
+		free(buffer);
+		return NULL;
+	}
+	*model = LOAD_RelocateCustomCharacterModel(buffer);
+	return buffer;
+}
+
+// Rebuilds a loaded model's animations as chosen. Memory comes from the current pack
+// beyond reservedBytes, or from the host when host is set; the host block is returned
+// for its owner to free. A model that cannot be rebuilt keeps its own animations.
+static void *LOAD_AnimateCharacterModel(struct Model *model, int baseID, int detail, const unsigned char *choices,
+                                        bool host, int reservedBytes)
+{
+	if (model == NULL || choices == NULL) { return NULL; }
+	struct Model *retail = NULL;
+	void *retailFile = LOAD_CharacterAnimationsUseFallback(choices) ? LOAD_ReadRetailCharacterModel(baseID, detail, &retail) : NULL;
+	int bytes = LOAD_CharacterAnimationBytes(model, retail, choices);
+	void *destination = NULL;
+	if (bytes > 0)
+	{
+		if (host) { destination = malloc((size_t)bytes); }
+		else if (reservedBytes >= 0 && MEMPACK_GetFreeBytes() - reservedBytes >= MEMPACK_ALIGN_SIZE(bytes))
+		{
+			destination = MEMPACK_AllocMem(bytes, "custom player animations");
+		}
+		if (destination == NULL || !LOAD_BuildCharacterAnimations(model, retail, choices, destination))
+		{
+			Platform_LogWarn("[Custom Characters] Cannot build the animations of %.16s; keeping its own\n", model->name);
+		}
+	}
+	free(retailFile);
+	return host ? destination : NULL;
 }
 
 void *LOAD_ReadCustomPodiumModel(const char *path, int modelID, bool racer, int reservedBytes)
@@ -114,6 +156,7 @@ struct CharacterModelRequest
 	int baseID;
 	const char *identity;
 	const char *modelPath;
+	const unsigned char *animations;
 	int detail;
 	enum CharacterModelContext context;
 };
@@ -178,6 +221,13 @@ static const char *LOAD_GetCustomModelPath(const struct CharacterModelRequest *r
 	return NativeCharacterLibrary_ModelPath(NativeCharacterLibrary_Find(request->identity), NATIVE_CHARACTER_MODEL_HI);
 }
 
+static const unsigned char *LOAD_CharacterModelAnimations(const struct CharacterModelRequest *request)
+{
+	if (request->context == CHARACTER_MODEL_DRIVER) { return request->animations; }
+	const struct NativeCharacterMetadata *entry = NativeCharacterLibrary_Find(request->identity);
+	return entry != NULL ? entry->animations : NULL;
+}
+
 static struct Model *LOAD_ResolveCharacterModel(const struct CharacterModelRequest *request, bool load, int reservedBytes)
 {
 	if (request->baseID < 0 || request->baseID >= GAME_CHARACTER_COUNT) { return NULL; }
@@ -203,6 +253,8 @@ static struct Model *LOAD_ResolveCharacterModel(const struct CharacterModelReque
 			cached->attempted = true;
 			cached->detail = request->detail;
 			cached->model = LOAD_ReadCustomCharacterModel(path, reservedBytes);
+			LOAD_AnimateCharacterModel(cached->model, request->baseID, preview ? NATIVE_CHARACTER_MODEL_HI : request->detail,
+			                           LOAD_CharacterModelAnimations(request), false, reservedBytes);
 		}
 		if (cached != NULL && strcmp(cached->identity, request->identity) == 0 && cached->model != NULL) { return cached->model; }
 	}
@@ -219,6 +271,7 @@ static struct CharacterModelRequest LOAD_DriverModelRequest(int driverID, int ba
 		.baseID = baseID, .context = CHARACTER_MODEL_DRIVER,
 		.identity = custom ? sdata->customCharacters[driverID].identity : NULL,
 		.modelPath = custom ? sdata->customCharacters[driverID].modelPaths[detail] : NULL,
+		.animations = custom ? sdata->customCharacters[driverID].animations : NULL,
 		.detail = detail,
 	};
 }
@@ -247,7 +300,11 @@ struct Model *LOAD_GetCharacterPreviewModel(int driverID, int baseID, const char
 static struct
 {
 	char path[NATIVE_CHARACTER_PATH_BYTES];
+	int baseID;
+	unsigned char animations[NATIVE_CHARACTER_ANIMATIONS];
+	bool animated;
 	void *buffer;
+	void *animationBuffer;
 	struct Model *model;
 } s_characterModelCandidate;
 
@@ -256,22 +313,37 @@ enum { LOAD_CHARACTER_MODEL_CANDIDATE_MAX_BYTES = 1024 * 1024 };
 void LOAD_ReleaseCharacterModelCandidate(void)
 {
 	free(s_characterModelCandidate.buffer);
+	free(s_characterModelCandidate.animationBuffer);
 	memset(&s_characterModelCandidate, 0, sizeof(s_characterModelCandidate));
 }
 
-struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *modelPath)
+// The candidate is reloaded when its file, base or animation choices change.
+static bool LOAD_CharacterModelCandidateMatches(int baseID, const char *modelPath, const unsigned char *animations)
+{
+	bool animated = animations != NULL;
+	return strcmp(s_characterModelCandidate.path, modelPath) == 0 && s_characterModelCandidate.animated == animated &&
+	       (!animated || (s_characterModelCandidate.baseID == baseID &&
+	                      memcmp(s_characterModelCandidate.animations, animations, sizeof(s_characterModelCandidate.animations)) == 0));
+}
+
+struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *modelPath, const unsigned char *animations)
 {
 	if (baseID < 0 || baseID >= GAME_CHARACTER_COUNT) { return NULL; }
 	if (modelPath == NULL || modelPath[0] == '\0') { return LOAD_GetRetailPreviewModel(baseID); }
-	if (strcmp(s_characterModelCandidate.path, modelPath) != 0)
+	if (!LOAD_CharacterModelCandidateMatches(baseID, modelPath, animations))
 	{
 		LOAD_ReleaseCharacterModelCandidate();
 		snprintf(s_characterModelCandidate.path, sizeof(s_characterModelCandidate.path), "%s", modelPath);
+		s_characterModelCandidate.baseID = baseID;
+		s_characterModelCandidate.animated = animations != NULL;
+		if (animations != NULL) { memcpy(s_characterModelCandidate.animations, animations, sizeof(s_characterModelCandidate.animations)); }
 		size_t size;
 		s_characterModelCandidate.buffer = LOAD_ReadCustomCharacterFile(modelPath, LOAD_CHARACTER_MODEL_CANDIDATE_MAX_BYTES, &size);
 		if (s_characterModelCandidate.buffer != NULL)
 		{
 			s_characterModelCandidate.model = LOAD_RelocateCustomCharacterModel(s_characterModelCandidate.buffer);
+			s_characterModelCandidate.animationBuffer = LOAD_AnimateCharacterModel(s_characterModelCandidate.model, baseID,
+			    NATIVE_CHARACTER_MODEL_HI, animations, true, 0);
 		}
 	}
 	return s_characterModelCandidate.model != NULL ? s_characterModelCandidate.model : LOAD_GetRetailPreviewModel(baseID);

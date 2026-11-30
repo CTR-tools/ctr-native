@@ -457,7 +457,7 @@ static void ContentImport_DrawCharacterRow(const void *context, int row, int y, 
 {
 	const struct CharacterImportReviewView *view = context;
 	const struct NativeCharacterMetadata *entry = &view->candidate->metadata;
-	if (row >= CHARACTER_MENU_NAME && row <= CHARACTER_MENU_MODELS)
+	if (row >= CHARACTER_MENU_NAME && row <= CHARACTER_MENU_ANIMATIONS)
 	{
 		CharacterEdit_DrawField(entry, row, true,
 		    selected && view->editing ? view->editingValue : NULL, y, ot);

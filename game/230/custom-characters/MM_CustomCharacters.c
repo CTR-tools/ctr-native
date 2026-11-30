@@ -37,6 +37,7 @@ enum CustomCharactersDetailRow
 	CUSTOM_CHARACTERS_ROW_MASK = CHARACTER_MENU_MASK - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_ENGINE = CHARACTER_MENU_ENGINE - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_MODELS = CHARACTER_MENU_MODELS - CHARACTER_MENU_INSTALLED_OFFSET,
+	CUSTOM_CHARACTERS_ROW_ANIMATIONS = CHARACTER_MENU_ANIMATIONS - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_DELETE = CHARACTER_MENU_ACTION - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_BACK = CHARACTER_MENU_BACK - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_DETAIL_ROWS = CHARACTER_MENU_ROWS - CHARACTER_MENU_INSTALLED_OFFSET,
@@ -223,7 +224,7 @@ static bool CustomCharacters_RowEnabled(int row)
 static void CustomCharacters_DrawDetailRow(const void *context, int row, int y, bool selected, uint32_t *ot)
 {
 	const struct NativeCharacterMetadata *entry = context;
-	if (row >= CUSTOM_CHARACTERS_ROW_NAME && row <= CUSTOM_CHARACTERS_ROW_MODELS)
+	if (row >= CUSTOM_CHARACTERS_ROW_NAME && row <= CUSTOM_CHARACTERS_ROW_ANIMATIONS)
 	{
 		CharacterEdit_DrawField(entry, row + CHARACTER_MENU_INSTALLED_OFFSET, CustomCharacters_RowEnabled(row),
 		    selected && s_customCharactersEditing ? NativeTextEdit_Value() : NULL, y, ot);
@@ -259,9 +260,9 @@ static void CustomCharacters_Step(const struct NativeCharacterMetadata *entry, i
 	if (s_customCharactersMessage == NULL) { OtherFX_Play(0, 1); }
 }
 
-static void CustomCharacters_OpenModels(struct RectMenu *menu, const struct NativeCharacterMetadata *entry)
+static void CustomCharacters_OpenModels(struct RectMenu *menu, const struct NativeCharacterMetadata *entry, enum CharacterModelMenuPage page)
 {
-	if (!MM_CharacterModels_Open(&s_customCharactersModelMenu, entry))
+	if (!MM_CharacterModels_Open(&s_customCharactersModelMenu, entry, page))
 	{
 		s_customCharactersMessage = LANG_GetString(LNG_EXPANDED_CHARACTERS_MODELS_FAILED);
 		OtherFX_Play(2, 1);
@@ -269,7 +270,7 @@ static void CustomCharacters_OpenModels(struct RectMenu *menu, const struct Nati
 	}
 	s_customCharactersMessage = NULL;
 	s_customCharactersPage = CUSTOM_CHARACTERS_MODELS;
-	menu->rowSelected = NATIVE_CHARACTER_MODEL_HI;
+	menu->rowSelected = 0;
 }
 
 static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const struct NativeCharacterMetadata *entry, u32 buttons)
@@ -307,7 +308,10 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 		if (!s_customCharactersEditing) { s_customCharactersMessage = LANG_GetString(LNG_EXPANDED_TRACKS_EDITOR_FAILED); }
 		break;
 	case CUSTOM_CHARACTERS_ROW_MODELS:
-		if (confirm) { CustomCharacters_OpenModels(menu, entry); }
+		if (confirm) { CustomCharacters_OpenModels(menu, entry, CHARACTER_MODEL_MENU_MODELS); }
+		break;
+	case CUSTOM_CHARACTERS_ROW_ANIMATIONS:
+		if (confirm) { CustomCharacters_OpenModels(menu, entry, CHARACTER_MODEL_MENU_ANIMATIONS); }
 		break;
 	case CUSTOM_CHARACTERS_ROW_DELETE:
 		if (confirm) { s_customCharactersPage = CUSTOM_CHARACTERS_DELETE; }
@@ -347,15 +351,23 @@ static int CustomCharacters_SaveModel(const struct NativeCharacterMetadata *entr
 	return NativeCharacterLibrary_SetModel(entry, detail, relative);
 }
 
+static int CustomCharacters_SaveAnimation(const struct NativeCharacterMetadata *entry, int animation, int source, void *context)
+{
+	(void)context;
+	return NativeCharacterLibrary_SetAnimation(entry, animation, source);
+}
+
 static void CustomCharacters_UpdateModels(struct RectMenu *menu, struct GamepadBuffer *pad, struct GameTracker *gGT, uint32_t *ot)
 {
+	static const struct CharacterModelMenuSave save = {CustomCharacters_SaveModel, CustomCharacters_SaveAnimation, NULL};
 	const struct NativeCharacterMetadata *entry = CustomCharacters_Current();
+	bool animations = s_customCharactersModelMenu.page == CHARACTER_MODEL_MENU_ANIMATIONS;
 	s_customCharactersModelMenu.row = menu->rowSelected;
-	if (!MM_CharacterModels_Update(&s_customCharactersModelMenu, entry, (u32)pad->buttonsTapped, CustomCharacters_SaveModel, NULL))
+	if (!MM_CharacterModels_Update(&s_customCharactersModelMenu, entry, (u32)pad->buttonsTapped, &save))
 	{
 		s_customCharactersPage = entry != NULL ? CUSTOM_CHARACTERS_DETAIL : CUSTOM_CHARACTERS_LIST;
 		s_customCharactersMessage = NULL;
-		menu->rowSelected = entry != NULL ? CUSTOM_CHARACTERS_ROW_MODELS : 0;
+		menu->rowSelected = entry == NULL ? 0 : animations ? CUSTOM_CHARACTERS_ROW_ANIMATIONS : CUSTOM_CHARACTERS_ROW_MODELS;
 		return;
 	}
 	menu->rowSelected = s_customCharactersModelMenu.row;

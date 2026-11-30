@@ -22,9 +22,10 @@ void LOAD_FinalizeCharacterModels(struct BigHeader *bigfile);
 struct Model *LOAD_GetDriverModel(int driverID, int baseID);
 struct Model *LOAD_GetCharacterPreviewModel(int driverID, int baseID, const char *identity);
 struct Model *LOAD_GetRetailCharacterModel(const char *name);
-// Menu-only preview of one model file, or of the base when modelPath is NULL.
-// The model stays valid until the next different path or the release.
-struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *modelPath);
+// Menu-only preview of one model file, or of the base when modelPath is NULL, with its
+// racing animations rebuilt as chosen; NULL choices keep the file's own. The model
+// stays valid until the next different request or the release.
+struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *modelPath, const unsigned char *animations);
 void LOAD_ReleaseCharacterModelCandidate(void);
 // Loads a custom podium model into the current pack, keeping the file header as
 // retail podium entries do, and gives it the dance model ID the podium scene uses.

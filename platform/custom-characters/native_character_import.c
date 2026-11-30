@@ -367,6 +367,15 @@ int NativeCharacterImport_SetModel(struct NativeCharacterImport *batch, size_t i
 	return CharacterImport_FinishEdit(batch, index, edited, valid && (path == NULL || CharacterImport_ValidModel(path)));
 }
 
+int NativeCharacterImport_SetAnimation(struct NativeCharacterImport *batch, size_t index, int animation, int source)
+{
+	struct NativeCharacterMetadata *edited = CharacterImport_BeginEdit(batch, index);
+	if (edited == NULL) { return 0; }
+	bool valid = animation >= 0 && animation < NATIVE_CHARACTER_ANIMATIONS && source >= 0 && source < NATIVE_CHARACTER_ANIMATION_SOURCES;
+	if (valid) { edited->animations[animation] = (unsigned char)source; }
+	return CharacterImport_FinishEdit(batch, index, edited, valid);
+}
+
 int NativeCharacterImport_SetShortVoice(struct NativeCharacterImport *batch, size_t index, int voice,
     const void *header, const void *sample, size_t size)
 {

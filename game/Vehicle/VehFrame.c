@@ -86,6 +86,12 @@ u32 VehFrameInst_GetNumAnimFrames(struct Instance *inst, int animIndex)
 	return anim->numFrames & VEH_FRAME_NUM_FRAMES_MASK;
 }
 
+// The straight pose racing starts from, for previews outside a race.
+int VehFrameInst_GetRestFrame(struct Instance *inst)
+{
+	return VehFrameInst_GetStartFrame(VEH_FRAME_ANIM_DRIVE, (int)VehFrameInst_GetNumAnimFrames(inst, VEH_FRAME_ANIM_DRIVE));
+}
+
 static inline void VehFrameProc_Driving_SpawnBurnSmoke(struct Driver *d)
 {
 	struct Particle *p = Particle_Init(0, GAME_TRACKER->iconGroup[VEH_FRAME_BURN_SMOKE_ICON_GROUP], &data.emSet_BurnSmoke[0]);

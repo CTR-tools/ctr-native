@@ -23,8 +23,9 @@ best imported model. Identical models are copied only once. Changed Adventure po
 of the game's podium texture variants) are imported too, unless the patch also
 changes the podium textures. **Models** opens the same selector and spinning
 preview used in character management. Each row can select any imported model,
-independently, or its fallback. Choosing a model changes only the pending import,
-not an already installed character.
+independently, or its fallback. **Animations** chooses each racing animation's
+source, as in character management. Choosing a model or an animation changes only
+the pending import, not an already installed character.
 
 The importer also extracts a changed portrait and changed short voices. When the
 patch changes the source character's English XA voice set, all 19 recognized roles
@@ -65,6 +66,12 @@ low = fallback
 podium_win = models/podium_win.ctr
 icon_pixels = icon/icon-4bpp.bin
 icon_clut = icon/icon-clut.bin
+
+[animations]
+turn = fallback
+reverse = fallback
+bump = off
+jump = custom
 ```
 
 `id` must be unique and stable: saved Adventure profiles refer to it. `base`
@@ -78,6 +85,10 @@ Adventure podium poses for the two podium texture variants. A missing variant us
 the other one and a missing losing pose uses the winning one; without any pose the
 character stands still on the podium as its HI model, kart and wheels included. Racing details
 accept only racer models and podium roles only podium poses.
+`[animations]` sets where each racing animation (`turn`, `reverse`, `bump` and
+`jump`) comes from: `custom` plays the model's own frames, `fallback` the base
+character's adapted to the model, and `off` holds the straight driving pose.
+A missing key is `custom`, and `custom` on a model without its own frames is `off`.
 The game
 rescans the library at startup and when character selection opens.
 
@@ -105,10 +116,29 @@ Select a character to open its details, with its portrait:
 - **Mask** switches the default mask between Aku Aku and Uka Uka.
 - **Engine** chooses the default engine class.
 - **Models** opens the model selector.
+- **Animations** opens the animation selector.
 - **Delete character** removes the character's directory after confirmation.
 
 Changes are saved immediately, as in track management. From the pause menu, only
 **Active** can be changed; it affects the next races, not the current one.
+
+### Animations
+
+Most character packs replace a model with one that has no animations, so the
+character stays still while turning, reversing, bumping or jumping. The animation
+selector has a row for each of these animations, and applies to every racing detail:
+
+- **Custom** plays the model's own animation. It is offered only when the
+  high-detail model has one.
+- **Fallback** adapts the base character's animation: each part of the model follows
+  the nearest parts of the base character. The result depends on how closely the
+  model's shape matches the base: hair, tails or very different proportions may
+  move oddly.
+- **Off** keeps the straight driving pose.
+
+The window below plays the highlighted animation on the high-detail model, so it
+can be checked before racing. Adapted animations take more memory than the model
+itself; a character that does not fit races with its own animations.
 
 ### Models
 

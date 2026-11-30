@@ -14,6 +14,7 @@ enum
 	CHARACTER_MODEL_NO_ID = 0xffff,
 	CHARACTER_MODEL_COUNT_OFFSET = 18,
 	CHARACTER_MODEL_HEADERS_OFFSET = 20,
+	CHARACTER_MODEL_ANIMATION_COUNT_OFFSET = 0x34,
 };
 
 int NativeCharacterModel_CheckEnvelope(const void *data, size_t size)
@@ -51,6 +52,21 @@ int NativeCharacterModel_Read(struct NativeExternalFile *file, void *destination
 {
 	return NativeExternalFile_Read(file, destination, capacity) &&
 	       NativeCharacterModel_CheckEnvelope(destination, NativeExternalFile_Size(file));
+}
+
+int NativeCharacterModel_AnimationCount(const char *path)
+{
+	unsigned char word[4];
+	SDL_IOStream *stream = SDL_IOFromFile(path, "rb");
+	if (stream == NULL) { return 0; }
+	bool read = SDL_SeekIO(stream, CHARACTER_MODEL_FILE_PREFIX_BYTES + CHARACTER_MODEL_HEADERS_OFFSET, SDL_IO_SEEK_SET) >= 0 &&
+	            SDL_ReadIO(stream, word, sizeof(word)) == sizeof(word);
+	uint32_t headers = read ? NativeDramValidate_Read32(word) : 0;
+	read = read && SDL_SeekIO(stream, CHARACTER_MODEL_FILE_PREFIX_BYTES + (Sint64)headers + CHARACTER_MODEL_ANIMATION_COUNT_OFFSET,
+	                          SDL_IO_SEEK_SET) >= 0 && SDL_ReadIO(stream, word, sizeof(word)) == sizeof(word);
+	SDL_CloseIO(stream);
+	uint32_t count = read ? NativeDramValidate_Read32(word) : 0;
+	return count <= INT16_MAX ? (int)count : 0;
 }
 
 bool NativeCharacterModel_IsPodiumPose(const char *path)

@@ -81,22 +81,23 @@ int NativeCharacterLibrary_RefreshAssets(void) { return 1; }
 void LOAD_PrepareCharacterMetadataIcon(const struct NativeCharacterMetadata *entry) { (void)entry; }
 void LOAD_RefreshCharacterIcons(void) {}
 static int s_modelChanges;
+int NativeContentPatch_SetCharacterAnimation(size_t index, int animation, int source) { (void)index; (void)animation; (void)source; return 1; }
 int NativeContentPatch_SetCharacterModel(size_t index, int detail, const char *relative)
 {
 	(void)index; (void)detail; (void)relative;
 	s_modelChanges++;
 	return 1;
 }
-int MM_CharacterModels_Open(struct CharacterModelMenu *menu, const struct NativeCharacterMetadata *entry)
+int MM_CharacterModels_Open(struct CharacterModelMenu *menu, const struct NativeCharacterMetadata *entry, enum CharacterModelMenuPage page)
 {
-	(void)entry; menu->row = 0; return 1;
+	(void)entry; menu->row = 0; menu->page = page; return 1;
 }
 void MM_CharacterModels_Close(struct CharacterModelMenu *menu) { *menu = (struct CharacterModelMenu){0}; }
 int MM_CharacterModels_Update(struct CharacterModelMenu *menu, const struct NativeCharacterMetadata *entry,
-    uint32_t buttons, CharacterModelMenuSave save, void *context)
+    uint32_t buttons, const struct CharacterModelMenuSave *save)
 {
 	if (buttons & BTN_TRIANGLE) { MM_CharacterModels_Close(menu); return 0; }
-	if (buttons & BTN_RIGHT) { save(entry, menu->row, "models/hi.ctr", context); }
+	if (buttons & BTN_RIGHT) { save->model(entry, menu->row, "models/hi.ctr", save->context); }
 	return 1;
 }
 const char *NativeContentPatch_ReviewMusic(const char *identity) { (void)identity; return s_musicIdentity[0] ? s_musicIdentity : NULL; }
