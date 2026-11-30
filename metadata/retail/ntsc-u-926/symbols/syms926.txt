@@ -1202,7 +1202,7 @@
 80073408 PutDrawEnv
 800734c8 PutDispEnv
 800739c0 SetDrawEnv
-// unknown 80073bb8 ------ called by PutDrawEnv
+80073bb8 psxGpuBuildDrawEnv
 80073e28 psxGpuGetMode
 80073e48 psxGpuGetClipStart
 80073ee0 psxGpuGetClipEnd
@@ -1210,9 +1210,9 @@
 80073f94 psxGpuGetTexWin
 80074014 psxGpuGetStatus
 8007402c psxGpuOtc
-// unknown 8007410c ------ not called by EXE (maybe overlays)
-// unknown 8007433c ------ called by lib funcs
-// unknown 80074578 ------ called by lib funcs
+8007410c psxGpuClearImage
+8007433c psxGpuLoadImage
+80074578 psxGpuStoreImage
 800747f8 psxGpuSetParam
 8007481c psxGpuGetParam
 80074830 psxGpuWriteBuf

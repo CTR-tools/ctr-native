@@ -1,6 +1,6 @@
 #include "PSX_SDK_GpuInternal.h"
 
-s32 psxGpuDmaSend(void *fn, void *arg1, void *arg3)
+s32 psxGpuDmaSend(void (*fn)(void *, s32), void *arg1, s32 arg3)
 {
 	return psxGpuAddQue(fn, arg1, 0, arg3);
 }

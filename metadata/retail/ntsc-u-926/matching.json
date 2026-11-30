@@ -7107,10 +7107,8 @@
       "artifact": "exe",
       "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
       "code_intervals": [
-        {"start_symbol": "psxGpuGetMode", "end_symbol": "psxGpuGetTexWin"},
-        {"start_symbol": "psxGpuGetStatus", "end_symbol": "psxGpuOtc"},
-        {"start_symbol": "psxGpuSetParam", "end_symbol": "psxGpuAddQue"},
-        {"start_symbol": "psxGpuDmaIntr", "end_symbol": "psxGpuDetectVersion"},
+        {"start_symbol": "SetDrawEnv", "end_symbol": "psxGpuGetTexWin"},
+        {"start_symbol": "psxGpuGetStatus", "end_symbol": "psxGpuDetectVersion"},
         {"start_symbol": "psxGpuHookDma", "end_symbol": "AddPrim"}
       ],
       "symbol_prefix": "",
@@ -7145,13 +7143,19 @@
         "psxGpuDmaMadr": "0x8008ae8c",
         "psxGpuDmaBcr": "0x8008ae90",
         "psxGpuDmaChcr": "0x8008ae94",
+        "psxGpuOtcMadr": "0x8008ae98",
+        "psxGpuOtcBcr": "0x8008ae9c",
+        "psxGpuOtcChcr": "0x8008aea0",
         "psxGpuDpcr": "0x8008aea4",
         "psxGpuQueHead": "0x8008aea8",
         "psxGpuQueTail": "0x8008aeac",
+        "psxGpuSavedMaskQue": "0x8008aeb0",
         "psxGpuSavedMaskDint": "0x8008aeb4",
         "psxGpuSavedMask": "0x8008aeb8",
         "psxGpuTimeoutLimit": "0x8008aebc",
         "psxGpuTimeoutCount": "0x8008aec0",
+        "psxGpuClearBuf1": "0x8009d25c",
+        "psxGpuClearBuf2": "0x8009d284",
         "psxGpuParamBuf": "0x8009d2a4",
         "psxGpuQue": "0x8009d3ac"
       }

@@ -86,6 +86,8 @@ struct PsxGpuQueEntry
 	u32 data[21];
 };
 
+typedef u32 PsxGpuWord CTR_MAY_ALIAS;
+
 extern struct PsxGpuJumpTable psxGpuJtbTable;
 extern struct PsxGpuJumpTable *psxGpuJtb;
 extern s32 (*psxGpuPrintf)(const char *fmt, ...);
@@ -106,13 +108,19 @@ extern u32 *psxGpuStatReg;
 extern volatile u32 *psxGpuDmaMadr;
 extern volatile u32 *psxGpuDmaBcr;
 extern volatile u32 *psxGpuDmaChcr;
+extern volatile u32 *psxGpuOtcMadr;
+extern volatile u32 *psxGpuOtcBcr;
+extern volatile u32 *psxGpuOtcChcr;
 extern volatile u32 *psxGpuDpcr;
 extern volatile s32 psxGpuQueHead;
 extern volatile s32 psxGpuQueTail;
+extern u32 psxGpuSavedMaskQue;
 extern u32 psxGpuSavedMaskDint;
 extern u32 psxGpuSavedMask;
 extern s32 psxGpuTimeoutLimit;
 extern s32 psxGpuTimeoutCount;
+extern u32 psxGpuClearBuf1[10];
+extern u32 psxGpuClearBuf2[4];
 extern u8 psxGpuParamBuf[];
 extern struct PsxGpuQueEntry psxGpuQue[64];
 
@@ -123,10 +131,17 @@ extern s32 psxGpuResetCore(s32 mode);
 extern void psxGpuFillBytes(void *dst, s32 val, s32 n);
 extern void psxGpuCheckRect(const char *name, RECT16 *rect);
 extern void psxGpuBuildDrawEnv(DR_ENV *drEnv, DRAWENV *env);
+extern u32 psxGpuGetMode(s32 dfe, s32 dtd, u16 tpage);
+extern u32 psxGpuGetClipStart(s16 x, s16 y);
+extern u32 psxGpuGetClipEnd(s16 x, s16 y);
+extern u32 psxGpuGetOffset(s16 x, s16 y);
+extern u32 psxGpuGetTexWin(RECT16 *tw);
+extern u32 psxGpuGetInfo(u32 idx);
+extern void psxGpuStartDmaList(void *ot);
 extern int GetVideoMode(void);
 extern u32 SetIntrMask(u32 mask);
 extern void *DMACallback(s32 dma, void *func);
-extern s32 psxGpuAddQue(void *fn, void *arg1, s32 size, void *arg3);
+extern s32 psxGpuAddQue(void (*fn)(void *, s32), void *arg1, s32 size, s32 arg3);
 extern s32 psxGpuDmaIntr(void);
 extern void psxGpuResetTimeout(void);
 extern s32 psxGpuCheckTimeout(void);
