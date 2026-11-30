@@ -910,11 +910,25 @@
           "size": "0x43"
         },
         {
-          "output_section": ".rdata.psx_sdk_io_head",
-          "symbol": "psxSdkRodataIoHead",
+          "output_section": ".rdata.psx_sdk_cd_read_intr_id",
+          "symbol": "psxSdkRodataCdReadIntrId",
           "symbol_address": "0x80011ec4",
           "offset": "0x0",
-          "size": "0x1ec"
+          "size": "0x90"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_intr_pad",
+          "symbol": "psxSdkRodataIntrPad",
+          "symbol_address": "0x80011f89",
+          "offset": "0x0",
+          "size": "0x7"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_vsprintf_dma",
+          "symbol": "psxSdkRodataVsprintfDma",
+          "symbol_address": "0x80011f90",
+          "offset": "0x0",
+          "size": "0x120"
         },
         {
           "output_section": ".rdata.psx_sdk_mdec_pad",
@@ -7411,6 +7425,43 @@
         "psxSpuSdkRegs": "0x8008c3b4",
         "psxSpuMemModePlus": "0x8008c3dc",
         "psxSpuMemList": "0x8008cb64"
+      }
+    },
+    {
+      "name": "psx-sdk-intr-core",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "start_symbol": "StopCallback",
+      "end_symbol": "LoadExec",
+      "symbol_prefix": "",
+      "sources": [
+        "game/PSX/PSX_SDK_IntrStop.c",
+        "game/PSX/PSX_SDK_IntrSet.c",
+        "game/PSX/PSX_SDK_IntrCore.c"
+      ],
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+      "source_flags": {
+        "game/PSX/PSX_SDK_IntrStop.c": ["-mframed-return-boundary=on"],
+        "game/PSX/PSX_SDK_IntrSet.c": ["-fno-schedule-insns"]
+      },
+      "small_data_limit": 0,
+      "assembler": "gnu-as",
+      "linked_block": {
+        "rodata_address": "0x80011f54",
+        "rodata_size": 53
+      },
+      "function_rodata_addresses": {
+        "trapIntr": "0x80011f54"
+      },
+      "link_symbols": {
+        "psxIntrJtb": "0x8008c020",
+        "psxIntrStatReg": "0x8008c024",
+        "psxIntrMaskReg": "0x8008c028",
+        "psxIntrDpcrReg": "0x8008c02c",
+        "psxIntrTimeoutCount": "0x8008c030",
+        "psxIntrEnv": "0x8008af98"
       }
     },
     {

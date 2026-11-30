@@ -1272,14 +1272,14 @@
 80077224 DMACallback
 80077254 VSyncCallback
 80077288 StopCallback
-// unknown 800772b8 ------
-// unknown 800772c8 ------ called by lib funcs
-// unknown 800772e0 ------ called by lib funcs
-// unknown 800773b8 ------ called by lib funcs
-// unknown 80077588 ------ called by lib funcs
-// unknown 800776d0 ------ called by lib funcs
-// unknown 80077770 ------ not called by EXE (maybe overlay)
-// unknown 800777e8 ------ called by lib funcs
+800772b8 CheckCallback
+800772c8 SetIntrMask
+800772e0 startIntr
+800773b8 trapIntr
+80077588 setIntr
+800776d0 stopIntr
+80077770 restartIntr
+800777e8 psxIntrZeroWords
 8007780c LoadExec
 8007781c SetGeomScreen
 8007782c SetGeomOffset

@@ -96,15 +96,22 @@ struct PsxSdkRodataGpuTimeout
 	char loadImage2Name[12];
 };
 
-struct PsxSdkRodataIoHead
+struct PsxSdkRodataCdReadIntrId
 {
 	char padAlign[12];
 	char cdReadSectorErr[24];
 	char cdReadShellOpen[24];
 	char cdReadRetry[32];
 	char intrId[52];
-	char intrUnexpected[28];
-	char intrTimeout[32];
+};
+
+struct PsxSdkRodataIntrPad
+{
+	char alignPad[7];
+};
+
+struct PsxSdkRodataVsprintfDma
+{
 	char hexUpper[20];
 	char hexLower[20];
 	const void *vsprintfJumpTable[45];
@@ -231,14 +238,15 @@ const struct PsxSdkRodataGpuTimeout psxSdkRodataGpuTimeout CTR_PSX_MATCH_SECTION
     "LoadImage2",
 };
 
-const struct PsxSdkRodataIoHead psxSdkRodataIoHead CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_io_head") = {
+const struct PsxSdkRodataCdReadIntrId psxSdkRodataCdReadIntrId CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_read_intr_id") = {
+    {0}, "CdRead: sector error\n", "CdRead: Shell open...\n", "CdRead: retry...\n", "$Id: intr.c,v 1.75 1997/02/07 09:00:36 makoto Exp $",
+};
+
+const struct PsxSdkRodataIntrPad psxSdkRodataIntrPad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_intr_pad") = {
     {0},
-    "CdRead: sector error\n",
-    "CdRead: Shell open...\n",
-    "CdRead: retry...\n",
-    "$Id: intr.c,v 1.75 1997/02/07 09:00:36 makoto Exp $",
-    "unexpected interrupt(%04x)\n",
-    "intr timeout(%04x:%04x)\n",
+};
+
+const struct PsxSdkRodataVsprintfDma psxSdkRodataVsprintfDma CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_vsprintf_dma") = {
     "0123456789ABCDEF",
     "0123456789abcdef",
     {
