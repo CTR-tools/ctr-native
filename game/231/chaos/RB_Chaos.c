@@ -3,6 +3,7 @@
 #include <game/Vehicle/VehPickupItem.h>
 #include <chaos/chaos_gate.h>
 #include <chaos/chaos_event.h>
+#include <game/custom-characters/character_policy.h>
 #include <platform/native_audio.h>
 #include "RB_ChaosAudio.h"
 #include "RB_ChaosControls.h"
@@ -199,8 +200,7 @@ void Chaos_Reset(void)
 			{
 				if (i < (int)len(sdata->chaosRuntime.identity) && sdata->chaosRuntime.identity[i].changed)
 				{
-					const struct ChaosIdentity *identity = &sdata->chaosRuntime.identity[i];
-					Chaos_SetCharacterModel(driver, identity->originalCharacter, identity->originalModel);
+					Chaos_RestoreIdentity(driver, &sdata->chaosRuntime.identity[i]);
 				}
 				if (i < (int)len(sdata->chaosRuntime.restart))
 				{
@@ -223,14 +223,26 @@ void Chaos_Reset(void)
 	memset(&sdata->chaosRuntime, 0, sizeof(sdata->chaosRuntime));
 }
 
-void Chaos_LoadCharacterModels(struct GameTracker *gGT, struct BigHeader *bigfile)
+static bool Chaos_UsesIdentityCrisis(const struct GameTracker *gGT)
 {
 	const struct ChaosSettings *settings = &sdata->chaosSettings;
-	if (!gGT->boolDemoMode && settings->armed && settings->effects[CHAOS_EFFECT_IDENTITY_CRISIS] &&
-	    ChaosGate_IsRaceEligible(gGT->gameMode1 & ~(PAUSE_ALL | LOADING),
-	                             OVERLAY_INDEX_RACING_OR_BATTLE, true))
+	return !gGT->boolDemoMode && settings->armed && settings->effects[CHAOS_EFFECT_IDENTITY_CRISIS] &&
+	       ChaosGate_IsRaceEligible(gGT->gameMode1 & ~(PAUSE_ALL | LOADING), OVERLAY_INDEX_RACING_OR_BATTLE, true);
+}
+
+void Chaos_LoadCharacterModels(struct GameTracker *gGT, struct BigHeader *bigfile)
+{
+	if (Chaos_UsesIdentityCrisis(gGT))
 	{
 		Chaos_PreloadCharacterModels(bigfile);
+	}
+}
+
+void Chaos_LoadCustomCharacterModels(struct GameTracker *gGT, struct BigHeader *bigfile)
+{
+	if (Chaos_UsesIdentityCrisis(gGT))
+	{
+		Chaos_PreloadCustomCharacterModels(bigfile);
 	}
 }
 
@@ -385,7 +397,7 @@ bool Chaos_ActivateForPlayer(ChaosEffectId effect, s32 durationMS, int player)
 	if (!Chaos_IsRunning(gGT) || durationMS <= 0 || player < 0 || player >= Chaos_PlayerPoolCount() ||
 	    !Chaos_HasEnabledPlayer() ||
 	    !ChaosEffect_IsEnabled(sdata->chaosSettings.effects, effect) ||
-	    !ChaosEvent_EffectFits(effect, gGT->gameMode1, gGT->numPlyrCurrGame, gGT->numBotsNextGame))
+	    !ChaosEvent_EffectFits(effect, gGT->gameMode1, gGT->numPlyrCurrGame, gGT->numBotsNextGame, CustomCharacter_RosterCount()))
 	{
 		return false;
 	}

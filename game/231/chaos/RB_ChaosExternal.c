@@ -1,5 +1,6 @@
 #include <common.h>
 #include <chaos/chaos_event.h>
+#include <game/custom-characters/character_policy.h>
 #include <chaos/chaos_gate.h>
 #include <platform/chaos/native_chaos_ipc.h>
 #include <platform/native_log.h>
@@ -17,8 +18,8 @@ void Chaos_PublishEffects(void)
 	                             gGT->overlayIndex_Threads, true) && Chaos_HasEnabledPlayer();
 	for (int i = 0; settings->armed && eligibleRace && i < CHAOS_EFFECT_COUNT; i++)
 	{
-		if (settings->effects[i] && ChaosEvent_EffectFits((ChaosEffectId)i, gGT->gameMode1,
-		                                               gGT->numPlyrCurrGame, gGT->numBotsNextGame))
+		if (settings->effects[i] && ChaosEvent_EffectFits((ChaosEffectId)i, gGT->gameMode1, gGT->numPlyrCurrGame,
+		                                               gGT->numBotsNextGame, CustomCharacter_RosterCount()))
 		{
 			const char *slug = ChaosEffect_Def((ChaosEffectId)i)->slug;
 			const size_t length = strlen(slug);

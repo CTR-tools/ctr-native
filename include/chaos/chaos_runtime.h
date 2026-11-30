@@ -2,6 +2,7 @@
 #define CTR_NATIVE_CHAOS_RUNTIME_H
 
 #include <chaos/chaos_effect.h>
+#include <custom-characters/character_types.h>
 #include <race_field.h>
 
 enum ChaosRuntimeConstants
@@ -79,9 +80,12 @@ struct ChaosRestart
 struct ChaosIdentity
 {
 	struct Model *originalModel;
+	struct CustomCharacterSelection originalSelection;
 	s16 originalCharacter;
 	bool changed;
+	// A retail character ID, or the active custom character's index when pendingCustom.
 	s16 pendingCharacter;
+	bool pendingCustom;
 	s32 transformRemainingMS;
 };
 

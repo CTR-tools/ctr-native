@@ -1,5 +1,6 @@
 #include <common.h>
 #include <chaos/chaos_event.h>
+#include <game/custom-characters/character_policy.h>
 #include "RB_ChaosExternal.h"
 #include "RB_ChaosRuntime.h"
 #include "RB_ChaosScheduler.h"
@@ -19,8 +20,9 @@ static ChaosEffectId Chaos_PickEventEffect(void)
 	int enabledCount = ChaosEffect_CountEnabled(effects);
 	for (int i = 0; i < CHAOS_EFFECT_COUNT; i++)
 	{
-		if (ChaosEffect_IsEnabled(effects, (ChaosEffectId)i) && !ChaosEvent_EffectFits((ChaosEffectId)i, gGT->gameMode1,
-		                                                                                  gGT->numPlyrCurrGame, gGT->numBotsNextGame))
+		if (ChaosEffect_IsEnabled(effects, (ChaosEffectId)i) &&
+		    !ChaosEvent_EffectFits((ChaosEffectId)i, gGT->gameMode1, gGT->numPlyrCurrGame, gGT->numBotsNextGame,
+		                           CustomCharacter_RosterCount()))
 		{
 			effects[i] = false;
 			enabledCount--;

@@ -10,6 +10,7 @@ struct BigHeader;
 struct OtherFX;
 struct Icon;
 struct NativeCharacterMetadata;
+struct CustomCharacterSelection;
 /* Prepare a detached import snapshot before its menu is drawn. */
 void LOAD_PrepareCharacterMetadataIcon(const struct NativeCharacterMetadata *entry);
 
@@ -20,6 +21,10 @@ void LOAD_FinalizeExtraCharacterModels(void);
 void LOAD_ResetCharacterModelCache(void);
 void LOAD_FinalizeCharacterModels(struct BigHeader *bigfile);
 struct Model *LOAD_GetDriverModel(int driverID, int baseID);
+// A selection's own model at a detail, outside any driver: preparing loads it into
+// the race pack after the drivers' models; the lookup is NULL without one.
+void LOAD_PrepareCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail, struct BigHeader *bigfile);
+struct Model *LOAD_GetCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail);
 struct Model *LOAD_GetCharacterPreviewModel(int driverID, int baseID, const char *identity);
 struct Model *LOAD_GetRetailCharacterModel(const char *name);
 // Menu-only preview of one model file, or of the base when modelPath is NULL, with its

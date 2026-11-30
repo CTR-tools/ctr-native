@@ -110,10 +110,15 @@ static inline int CustomCharacter_ActiveCount(void)
 	return (int)NativeCharacterLibrary_ActiveCount();
 }
 
-static inline void CustomCharacter_Select(int driverID, const struct NativeCharacterMetadata *entry)
+// Retail characters plus the active custom ones: the identities a race can field.
+static inline int CustomCharacter_RosterCount(void)
 {
-	if (driverID < 0 || driverID >= (int)len(sdata->customCharacters)) { return; }
-	struct CustomCharacterSelection *selection = &sdata->customCharacters[driverID];
+	return GAME_CHARACTER_COUNT + CustomCharacter_ActiveCount();
+}
+
+// Snapshot of an entry's racing resources; no entry, or one without a valid base, clears it.
+static inline void CustomCharacter_MakeSelection(struct CustomCharacterSelection *selection, const struct NativeCharacterMetadata *entry)
+{
 	int baseID = entry != NULL ? CustomCharacter_GetBaseID(entry->base) : -1;
 	if (baseID < 0)
 	{
@@ -137,6 +142,12 @@ static inline void CustomCharacter_Select(int driverID, const struct NativeChara
 	memcpy(selection->iconPixels, entry->iconPixels, sizeof(selection->iconPixels));
 	memcpy(selection->iconClut, entry->iconClut, sizeof(selection->iconClut));
 	memcpy(selection->audioDirectory, entry->directory, sizeof(selection->audioDirectory));
+}
+
+static inline void CustomCharacter_Select(int driverID, const struct NativeCharacterMetadata *entry)
+{
+	if (driverID < 0 || driverID >= (int)len(sdata->customCharacters)) { return; }
+	CustomCharacter_MakeSelection(&sdata->customCharacters[driverID], entry);
 }
 
 static inline void CustomCharacter_ClearDriversFrom(int driverID)

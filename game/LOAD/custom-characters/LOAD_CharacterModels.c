@@ -228,38 +228,52 @@ static const unsigned char *LOAD_CharacterModelAnimations(const struct Character
 	return entry != NULL ? entry->animations : NULL;
 }
 
+// The request's own model from its cache, loading it once when load is set; NULL
+// when it has none or it could not be loaded.
+static struct Model *LOAD_ResolveCustomCharacterModel(const struct CharacterModelRequest *request, bool load, int reservedBytes)
+{
+	const char *path = LOAD_GetCustomModelPath(request);
+	if (path == NULL) { return NULL; }
+	bool preview = request->context == CHARACTER_MODEL_PREVIEW;
+	struct CustomCharacterModelCache *caches = preview ? sdata->customPreviewModels : sdata->customDriverModels;
+	int count = preview ? (int)len(sdata->customPreviewModels) : (int)len(sdata->customDriverModels);
+	struct CustomCharacterModelCache *cached = NULL;
+	for (int index = 0; index < count; index++)
+	{
+		if (caches[index].detail == request->detail && strcmp(caches[index].identity, request->identity) == 0)
+		{
+			cached = &caches[index];
+			break;
+		}
+		if (cached == NULL && caches[index].identity[0] == '\0') { cached = &caches[index]; }
+	}
+	if (cached != NULL && load && !cached->attempted)
+	{
+		memcpy(cached->identity, request->identity, strlen(request->identity) + 1);
+		cached->attempted = true;
+		cached->detail = request->detail;
+		cached->model = LOAD_ReadCustomCharacterModel(path, reservedBytes);
+		LOAD_AnimateCharacterModel(cached->model, request->baseID, preview ? NATIVE_CHARACTER_MODEL_HI : request->detail,
+		                           LOAD_CharacterModelAnimations(request), false, reservedBytes);
+	}
+	return cached != NULL && strcmp(cached->identity, request->identity) == 0 ? cached->model : NULL;
+}
+
 static struct Model *LOAD_ResolveCharacterModel(const struct CharacterModelRequest *request, bool load, int reservedBytes)
 {
 	if (request->baseID < 0 || request->baseID >= GAME_CHARACTER_COUNT) { return NULL; }
-	const char *path = LOAD_GetCustomModelPath(request);
-	if (path != NULL)
-	{
-		bool preview = request->context == CHARACTER_MODEL_PREVIEW;
-		struct CustomCharacterModelCache *caches = preview ? sdata->customPreviewModels : sdata->customDriverModels;
-		int count = preview ? (int)len(sdata->customPreviewModels) : (int)len(sdata->customDriverModels);
-		struct CustomCharacterModelCache *cached = NULL;
-		for (int index = 0; index < count; index++)
-		{
-			if (caches[index].detail == request->detail && strcmp(caches[index].identity, request->identity) == 0)
-			{
-				cached = &caches[index];
-				break;
-			}
-			if (cached == NULL && caches[index].identity[0] == '\0') { cached = &caches[index]; }
-		}
-		if (cached != NULL && load && !cached->attempted)
-		{
-			memcpy(cached->identity, request->identity, strlen(request->identity) + 1);
-			cached->attempted = true;
-			cached->detail = request->detail;
-			cached->model = LOAD_ReadCustomCharacterModel(path, reservedBytes);
-			LOAD_AnimateCharacterModel(cached->model, request->baseID, preview ? NATIVE_CHARACTER_MODEL_HI : request->detail,
-			                           LOAD_CharacterModelAnimations(request), false, reservedBytes);
-		}
-		if (cached != NULL && strcmp(cached->identity, request->identity) == 0 && cached->model != NULL) { return cached->model; }
-	}
+	struct Model *model = LOAD_ResolveCustomCharacterModel(request, load, reservedBytes);
+	if (model != NULL) { return model; }
 	return request->context == CHARACTER_MODEL_PREVIEW ? LOAD_GetRetailPreviewModel(request->baseID) :
 	       LOAD_GetRetailCharacterModel(GAME_CHARACTER_METADATA[request->baseID].name_Debug);
+}
+
+static struct CharacterModelRequest LOAD_SelectionModelRequest(const struct CustomCharacterSelection *selection, int detail)
+{
+	return (struct CharacterModelRequest){
+		.baseID = selection->baseID, .context = CHARACTER_MODEL_DRIVER, .identity = selection->identity,
+		.modelPath = selection->modelPaths[detail], .animations = selection->animations, .detail = detail,
+	};
 }
 
 static struct CharacterModelRequest LOAD_DriverModelRequest(int driverID, int baseID)
@@ -267,13 +281,8 @@ static struct CharacterModelRequest LOAD_DriverModelRequest(int driverID, int ba
 	bool menu = (sdata->gGT->gameMode1 & MAIN_MENU) != 0;
 	bool custom = !menu && CustomCharacter_IsSelected(driverID) && baseID == sdata->customCharacters[driverID].baseID;
 	int detail = LOAD_CharacterModelDetail(driverID, sdata->levelLOD);
-	return (struct CharacterModelRequest){
-		.baseID = baseID, .context = CHARACTER_MODEL_DRIVER,
-		.identity = custom ? sdata->customCharacters[driverID].identity : NULL,
-		.modelPath = custom ? sdata->customCharacters[driverID].modelPaths[detail] : NULL,
-		.animations = custom ? sdata->customCharacters[driverID].animations : NULL,
-		.detail = detail,
-	};
+	if (custom) { return LOAD_SelectionModelRequest(&sdata->customCharacters[driverID], detail); }
+	return (struct CharacterModelRequest){.baseID = baseID, .context = CHARACTER_MODEL_DRIVER, .detail = detail};
 }
 
 struct Model *LOAD_GetDriverModel(int driverID, int baseID)
@@ -370,6 +379,18 @@ static int LOAD_CharacterModelMemoryReserve(struct BigHeader *bigfile)
 		return MEMPACK_GetFreeBytes();
 	}
 	return LOAD_ADV_ARENA_FIRST_PACK_BYTES + LOAD_ADV_ARENA_SECOND_PACK_BYTES + patchBytes;
+}
+
+void LOAD_PrepareCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail, struct BigHeader *bigfile)
+{
+	const struct CharacterModelRequest request = LOAD_SelectionModelRequest(selection, detail);
+	LOAD_ResolveCustomCharacterModel(&request, true, LOAD_CharacterModelMemoryReserve(bigfile));
+}
+
+struct Model *LOAD_GetCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail)
+{
+	const struct CharacterModelRequest request = LOAD_SelectionModelRequest(selection, detail);
+	return LOAD_ResolveCustomCharacterModel(&request, false, 0);
 }
 
 void LOAD_FinalizeCharacterModels(struct BigHeader *bigfile)

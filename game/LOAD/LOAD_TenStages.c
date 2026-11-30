@@ -679,6 +679,7 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 		if (((gGT->gameMode1 & (GAME_CUTSCENE | ADVENTURE_ARENA)) == 0) && ((gGT->gameMode2 & CREDITS) == 0))
 		{
 			LOAD_FinalizeCharacterModels(bigfile);
+			Chaos_LoadCustomCharacterModels(gGT, bigfile);
 			MainInit_JitPoolsNew(gGT);
 			return loadingStage + 1;
 		}

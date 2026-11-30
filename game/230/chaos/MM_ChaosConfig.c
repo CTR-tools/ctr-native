@@ -1,5 +1,6 @@
 #include <common.h>
 #include <chaos/chaos_event.h>
+#include <game/custom-characters/character_policy.h>
 #include "MM_ChaosTestRace.h"
 #include "../menu-helpers/MM_FullScreenMenu.c"
 
@@ -232,7 +233,7 @@ static bool Chaos_EffectIsAvailable(ChaosEffectId effect)
 	const int mode = (tracker->gameMode1 & ADVENTURE_MODE) != 0
 	                     ? ADVENTURE_MODE : tracker->gameMode1 & ~MAIN_MENU;
 	const int bots = LOAD_PredictRaceFieldSize(mode, tracker->cup.cupID, players) - players;
-	return ChaosEvent_EffectFits(effect, mode, players, bots);
+	return ChaosEvent_EffectFits(effect, mode, players, bots, CustomCharacter_RosterCount());
 }
 
 static bool Chaos_CanConfirm(void)

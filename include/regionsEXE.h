@@ -4144,7 +4144,8 @@ struct sData
 	bool customPodiumShowsKart[PODIUM_RANK_COUNT];
 	struct CustomCharacterAdventureSelection customCharacterAdventure;
 	struct CustomCharacterAdventureSelection customCharacterAdventureSaved[MEMCARD_ADV_PROFILE_COUNT];
-	struct CustomCharacterModelCache customDriverModels[len(((struct Data *)0)->characterIDs)];
+	// The drivers' models, then those Identity Crisis can turn a driver into.
+	struct CustomCharacterModelCache customDriverModels[len(((struct Data *)0)->characterIDs) + CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
 	struct CustomCharacterModelCache customPreviewModels[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
 	// Zero means unowned audio; positive values identify the speaking driver + 1.
 	int customCharacterAudioDriver;

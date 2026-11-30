@@ -480,8 +480,16 @@ through `VehBirth_GetModelByName` and preload missing high-detail models at load
 stage 6 through the synchronous relocating DRAM loader;
 the models live below the race-retry MEMPACK bookmark. SDATA stores their pointers
 and each human's first original model/character; checkpoint restoration relocates
-these pointers. Activation uses Chaos RNG to select a resident character absent
-from live driver slots and pending transformations. Eight growing retail burn-smoke
+these pointers. After the drivers' own models, `Chaos_LoadCustomCharacterModels`
+prepares the high-detail model of every active custom character through
+`LOAD_PrepareCustomCharacterModel`, within the drivers' memory reserve; one without
+its own model wears its base's retail model. Activation uses Chaos RNG to select a
+retail or active custom character absent from live driver slots and pending
+transformations: custom drivers count by identity, the others by retail ID.
+`ChaosEvent_EffectFits` offers the effect while the field is smaller than
+`CustomCharacter_RosterCount`. The transformed driver takes the target's selection
+(or none for a retail target), so portraits, voices and mask follow it; the
+first original selection is restored with the character and model. Eight growing retail burn-smoke
 particles follow each kart in all viewports, scaled through `VehPhysForce_ScaleParticle`.
 After 100 ms of eligible race time, the existing instance, animation bounds and
 tires switch to the pending character. The retail emitter owns smoke fade/lifetime

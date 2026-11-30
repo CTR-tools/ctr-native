@@ -45,6 +45,8 @@ bool Chaos_ShouldFreezeAudioChannel(const struct ChannelStats *channel);
 bool Chaos_IsMenuPreviewSong(const struct Song *song);
 void Chaos_UpdateTimeStopAudio(void);
 void Chaos_LoadCharacterModels(struct GameTracker *gGT, struct BigHeader *bigfile);
+// After the drivers' own models, so transformation targets never displace them.
+void Chaos_LoadCustomCharacterModels(struct GameTracker *gGT, struct BigHeader *bigfile);
 void Chaos_Update(struct GameTracker *gGT);
 void Chaos_PublishEffects(void);
 bool Chaos_Activate(ChaosEffectId effect, s32 durationMS);
