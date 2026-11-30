@@ -1167,10 +1167,10 @@
 80071f68 CdPosToInt
 80071fe8 CdInit
 
-// unknown 80072078 ------ (called by CdInit)
-// unknown 800720b4 ------ (funcPtr in CdInit)
-// unknown 800720dc ------ (funcPtr in CdInit)
-// unknown 80072104 ------ (funcPtr in CdInit)
+80072078 psxCdInitStep
+800720b4 psxCdSyncEventCb
+800720dc psxCdReadyEventCb
+80072104 psxCdDataEventCb
 
 80072138 SpuSetIRQ
 80072278 SpuSetIRQCallback
@@ -1227,7 +1227,7 @@
 // unknown 800752e8 ------ called by lib funcs
 80075310 AddPrim
 80075350 VSync
-// unknown 800754c8 ------ called by lib funcs, involves VSync timeout
+800754c8 psxVsyncWait
 80075560 SetLightMatrix
 80075590 PadGetState
 80075660 PadInitMtap

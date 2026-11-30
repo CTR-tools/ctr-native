@@ -78,9 +78,12 @@ struct PsxGpuHRange
 	u16 max;
 };
 
+extern struct PsxGpuJumpTable psxGpuJtbTable;
 extern struct PsxGpuJumpTable *psxGpuJtb;
 extern s32 (*psxGpuPrintf)(const char *fmt, ...);
 extern struct PsxGpuEnv psxGpuEnv;
+extern s32 psxGpuVramW[];
+extern s32 psxGpuVramH[];
 extern struct PsxGpuMovePrim psxGpuMovePrim;
 extern u32 psxGpuOtTail;
 extern u32 psxGpuOtHead;
@@ -88,6 +91,9 @@ extern struct PsxGpuHRange psxGpuHRange[2][5];
 extern u8 psxGpuDotClock[5];
 
 extern void *memcpy(void *dst, const void *src, u32 n);
+extern int printf(const char *fmt, ...);
+extern void GPU_cw(u32 cmd);
+extern s32 psxGpuResetCore(s32 mode);
 extern void psxGpuFillBytes(void *dst, s32 val, s32 n);
 extern void psxGpuCheckRect(const char *name, RECT16 *rect);
 extern void psxGpuBuildDrawEnv(DR_ENV *drEnv, DRAWENV *env);

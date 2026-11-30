@@ -25,13 +25,19 @@ extern void psxCdIntrCaseAcknowledge(void);
 extern void psxCdIntrCaseDataEnd(void);
 extern void psxCdIntrCaseDiskError(void);
 
-struct PsxSdkRodataCdGpuHead
+struct PsxSdkRodataCdNone
 {
 	char noneStr[16];
-	char cdInitFailed[32];
-	char spuTimeoutFmt[16];
-	char spuWaitIrqOn[16];
-	char spuWaitIrqOff[16];
+};
+
+struct PsxSdkRodataCdInitPad
+{
+	char alignPad[11];
+};
+
+struct PsxSdkRodataCdGpuMid
+{
+	char alignPad[1];
 	char cdPathLevelErr[28];
 	char cdDirNotFound[24];
 	char cdSearchDiscErr[28];
@@ -52,8 +58,6 @@ struct PsxSdkRodataCdGpuHead
 	char cdCacheFileFmt[28];
 	char cdCacheFileCount[36];
 	char gpuSysId[56];
-	char gpuResetGraphInfo[32];
-	char gpuResetGraphCall[20];
 };
 
 struct PsxSdkRodataGpuSetQue
@@ -62,12 +66,13 @@ struct PsxSdkRodataGpuSetQue
 	char gpuSetGraphQue[20];
 };
 
-struct PsxSdkRodataGpuRect
+struct PsxSdkRodataGpuSyncTailPad
 {
 	char alignPad[3];
-	char badRectFmt[12];
-	char rectCoordsFmt[20];
-	char labelPrefixFmt[4];
+};
+
+struct PsxSdkRodataGpuClearImage
+{
 	char clearImageName[12];
 	char clearImage2Name[12];
 };
@@ -84,12 +89,11 @@ struct PsxSdkRodataGpuDrawOTagEnv
 	char drawOTagEnvCall[28];
 };
 
-struct PsxSdkRodataGpuTimeoutVsync
+struct PsxSdkRodataGpuTimeout
 {
 	char alignPad[3];
 	char gpuTimeoutFmt[52];
 	char loadImage2Name[12];
-	char vsyncTimeout[16];
 };
 
 struct PsxSdkRodataIoAndTables
@@ -163,12 +167,16 @@ struct PsxSdkRodataIoAndTables
 	char cdDatasyncName[24];
 };
 
-const struct PsxSdkRodataCdGpuHead psxSdkRodataCdGpuHead CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_gpu_head") = {
+const struct PsxSdkRodataCdNone psxSdkRodataCdNone CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_none") = {
     "none",
-    "CdInit: Init failed\n",
-    "SPU:T/O [%s]\n",
-    "wait (IRQ/ON)",
-    "wait (IRQ/OFF)",
+};
+
+const struct PsxSdkRodataCdInitPad psxSdkRodataCdInitPad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_init_pad") = {
+    {0},
+};
+
+const struct PsxSdkRodataCdGpuMid psxSdkRodataCdGpuMid CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_gpu_mid") = {
+    {0},
     "%s: path level (%d) error\n",
     "%s: dir was not found\n",
     "CdSearchFile: disc error\n",
@@ -189,8 +197,6 @@ const struct PsxSdkRodataCdGpuHead psxSdkRodataCdGpuHead CTR_PSX_MATCH_SECTION("
     "\t(%02x:%02x:%02x) %8d %s\n",
     "CD_cachefile: %d files found\n",
     "$Id: sys.c,v 1.140 1998/01/12 07:52:27 noda Exp yos $",
-    "ResetGraph:jtb=%08x,env=%08x\n",
-    "ResetGraph(%d)...\n",
 };
 
 const struct PsxSdkRodataGpuSetQue psxSdkRodataGpuSetQue CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_set_que") = {
@@ -198,8 +204,13 @@ const struct PsxSdkRodataGpuSetQue psxSdkRodataGpuSetQue CTR_PSX_MATCH_SECTION("
     "SetGrapQue(%d)...\n",
 };
 
-const struct PsxSdkRodataGpuRect psxSdkRodataGpuRect CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_rect") = {
-    {0}, "%s:bad RECT", "(%d,%d)-(%d,%d)\n", "%s:", "ClearImage", "ClearImage2",
+const struct PsxSdkRodataGpuSyncTailPad psxSdkRodataGpuSyncTailPad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_sync_tail_pad") = {
+    {0},
+};
+
+const struct PsxSdkRodataGpuClearImage psxSdkRodataGpuClearImage CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_clear_image") = {
+    "ClearImage",
+    "ClearImage2",
 };
 
 const struct PsxSdkRodataGpuClearOTag psxSdkRodataGpuClearOTag CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_clear_otag") = {
@@ -212,11 +223,10 @@ const struct PsxSdkRodataGpuDrawOTagEnv psxSdkRodataGpuDrawOTagEnv CTR_PSX_MATCH
     "DrawOTagEnv(%08x,&08x)...\n",
 };
 
-const struct PsxSdkRodataGpuTimeoutVsync psxSdkRodataGpuTimeoutVsync CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_timeout_vsync") = {
+const struct PsxSdkRodataGpuTimeout psxSdkRodataGpuTimeout CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_timeout") = {
     {0},
     "GPU timeout:que=%d,stat=%08x,chcr=%08x,madr=%08x\n",
     "LoadImage2",
-    "VSync: timeout\n",
 };
 
 const struct PsxSdkRodataIoAndTables psxSdkRodataIoAndTables CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_io_and_tables") = {

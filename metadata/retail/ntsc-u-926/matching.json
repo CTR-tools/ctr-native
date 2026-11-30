@@ -847,11 +847,25 @@
       },
       "data_ranges": [
         {
-          "output_section": ".rdata.psx_sdk_cd_gpu_head",
-          "symbol": "psxSdkRodataCdGpuHead",
+          "output_section": ".rdata.psx_sdk_cd_none",
+          "symbol": "psxSdkRodataCdNone",
           "symbol_address": "0x80011a30",
           "offset": "0x0",
-          "size": "0x2bc"
+          "size": "0x10"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_cd_init_pad",
+          "symbol": "psxSdkRodataCdInitPad",
+          "symbol_address": "0x80011a55",
+          "offset": "0x0",
+          "size": "0xb"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_cd_gpu_mid",
+          "symbol": "psxSdkRodataCdGpuMid",
+          "symbol_address": "0x80011a8f",
+          "offset": "0x0",
+          "size": "0x229"
         },
         {
           "output_section": ".rdata.psx_sdk_gpu_set_que",
@@ -861,11 +875,18 @@
           "size": "0x15"
         },
         {
-          "output_section": ".rdata.psx_sdk_gpu_rect",
-          "symbol": "psxSdkRodataGpuRect",
+          "output_section": ".rdata.psx_sdk_gpu_sync_tail_pad",
+          "symbol": "psxSdkRodataGpuSyncTailPad",
           "symbol_address": "0x80011d6d",
           "offset": "0x0",
-          "size": "0x3f"
+          "size": "0x3"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_gpu_clear_image",
+          "symbol": "psxSdkRodataGpuClearImage",
+          "symbol_address": "0x80011d94",
+          "offset": "0x0",
+          "size": "0x18"
         },
         {
           "output_section": ".rdata.psx_sdk_gpu_clear_otag",
@@ -882,11 +903,11 @@
           "size": "0x1f"
         },
         {
-          "output_section": ".rdata.psx_sdk_gpu_timeout_vsync",
-          "symbol": "psxSdkRodataGpuTimeoutVsync",
+          "output_section": ".rdata.psx_sdk_gpu_timeout",
+          "symbol": "psxSdkRodataGpuTimeout",
           "symbol_address": "0x80011e5d",
           "offset": "0x0",
-          "size": "0x53"
+          "size": "0x43"
         },
         {
           "output_section": ".rdata.psx_sdk_io_and_tables",
@@ -6877,7 +6898,7 @@
       "kind": "resident",
       "artifact": "exe",
       "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
-      "start_symbol": "SetGraphDebug",
+      "start_symbol": "ResetGraph",
       "end_symbol": "DrawSyncCallback",
       "symbol_prefix": "",
       "source": "game/PSX/PSX_SDK_GpuDebug.c",
@@ -6886,15 +6907,22 @@
       "small_data_limit": 0,
       "assembler": "gnu-as",
       "linked_block": {
-        "rodata_address": "0x80011cec",
-        "rodata_size": 43
+        "rodata_address": "0x80011cb8",
+        "rodata_size": 95
       },
       "function_rodata_addresses": {
-        "SetGraphDebug": "0x80011cec"
+        "ResetGraph": "0x80011cb8",
+        "SetGraphDebug": "0x80011cb8"
       },
       "link_symbols": {
+        "psxGpuJtbTable": "0x8008ad38",
+        "psxGpuJtb": "0x8008ad78",
         "psxGpuPrintf": "0x8008ad7c",
-        "psxGpuEnv": "0x8008ad80"
+        "psxGpuEnv": "0x8008ad80",
+        "psxGpuVramW": "0x8008ae00",
+        "psxGpuVramH": "0x8008ae0c",
+        "psxGpuResetCore": "0x80074e1c",
+        "psxGpuFillBytes": "0x800752e8"
       }
     },
     {
@@ -6924,6 +6952,31 @@
         "psxGpuPrintf": "0x8008ad7c",
         "psxGpuEnv": "0x8008ad80",
         "psxGpuFillBytes": "0x800752e8"
+      }
+    },
+    {
+      "name": "psx-sdk-gpu-rect",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "start_symbol": "psxGpuCheckRect",
+      "end_symbol": "LoadImage",
+      "symbol_prefix": "",
+      "source": "game/PSX/PSX_SDK_GpuRect.c",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+      "small_data_limit": 0,
+      "assembler": "gnu-as",
+      "linked_block": {
+        "rodata_address": "0x80011d70",
+        "rodata_size": 36
+      },
+      "function_rodata_addresses": {
+        "psxGpuCheckRect": "0x80011d70"
+      },
+      "link_symbols": {
+        "psxGpuPrintf": "0x8008ad7c",
+        "psxGpuEnv": "0x8008ad80"
       }
     },
     {
@@ -7011,6 +7064,96 @@
         "psxGpuEnv": "0x8008ad80",
         "psxGpuHRange": "0x8008ae54",
         "psxGpuDotClock": "0x8008ae7c"
+      }
+    },
+    {
+      "name": "psx-sdk-vsync",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "start_symbol": "VSync",
+      "end_symbol": "SetLightMatrix",
+      "symbol_prefix": "",
+      "source": "game/PSX/PSX_SDK_VSync.c",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses", "-mframed-return-boundary=on"],
+      "small_data_limit": 0,
+      "assembler": "gnu-as",
+      "linked_block": {
+        "rodata_address": "0x80011ea0",
+        "rodata_size": 16
+      },
+      "function_rodata_addresses": {
+        "VSync": "0x80011ea0",
+        "psxVsyncWait": "0x80011ea0"
+      },
+      "link_symbols": {
+        "psxVsyncGpuStat": "0x8008aed8",
+        "psxVsyncHCount": "0x8008aedc",
+        "psxVsyncLastHCount": "0x8008aee0",
+        "psxVsyncLastTick": "0x8008aee4",
+        "psxVsyncTick": "0x8008c754"
+      }
+    },
+    {
+      "name": "psx-sdk-cd-init",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "code_intervals": [
+        {"start_symbol": "CdInit", "end_symbol": "SpuSetIRQ"}
+      ],
+      "symbol_prefix": "",
+      "source": "game/PSX/PSX_SDK_CdInit.c",
+      "linker_script": "tools/matching/psx-cd-init.ld",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-fno-loop-optimize", "-G0", "-msoft-float", "-mno-split-addresses", "-mframed-return-boundary=on"],
+      "small_data_limit": 0,
+      "assembler": "gnu-as",
+      "linked_block": {
+        "rodata_address": "0x80011a40",
+        "rodata_size": 21
+      },
+      "function_rodata_addresses": {
+        "CdInit": "0x80011a40"
+      },
+      "function_padding": {
+        "psxCdDataEventCb": 12
+      },
+      "link_symbols": {
+        "psxCdSyncCb": "0x8008c41c",
+        "psxCdReadyCb": "0x8008c420",
+        "psxCdDataCb": "0x8008ad10",
+        "psxCdInitFlag": "0x8008ad14"
+      }
+    },
+    {
+      "name": "psx-sdk-spu-irq",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "code_intervals": [
+        {"start_symbol": "SpuSetIRQ", "end_symbol": "SpuSetIRQCallback"}
+      ],
+      "symbol_prefix": "",
+      "source": "game/PSX/PSX_SDK_SpuIrq.c",
+      "linker_script": "tools/matching/psx-spu-irq.ld",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses", "-mframed-return-boundary=on"],
+      "small_data_limit": 0,
+      "assembler": "gnu-as",
+      "linked_block": {
+        "rodata_address": "0x80011a60",
+        "rodata_size": 47
+      },
+      "function_rodata_addresses": {
+        "SpuSetIRQ": "0x80011a60"
+      },
+      "function_padding": {
+        "SpuSetIRQ": 4
+      },
+      "link_symbols": {
+        "psxSpuRegs": "0x8008c3b4"
       }
     },
     {
