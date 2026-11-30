@@ -2,6 +2,7 @@
 #define CTR_NATIVE_REGIONSEXE_H
 #include <custom-cups/custom_cup.h>
 #include <custom-characters/character_types.h>
+#include <game/Podium.h>
 
 
 enum
@@ -4137,6 +4138,10 @@ struct sData
 	bool seedAdventureGrid;
 	struct CustomCharacterSelection customCharacters[len(((struct Data *)0)->characterIDs)];
 	struct CustomCharacterSelection customCharactersBackup[LOAD_CHARACTER_ID_COUNT];
+	// Custom selections standing on the podium, by rank.
+	struct CustomCharacterSelection customPodium[PODIUM_RANK_COUNT];
+	// Ranks whose loaded podium model is the HI racer model standing in for a pose.
+	bool customPodiumShowsKart[PODIUM_RANK_COUNT];
 	struct CustomCharacterAdventureSelection customCharacterAdventure;
 	struct CustomCharacterAdventureSelection customCharacterAdventureSaved[MEMCARD_ADV_PROFILE_COUNT];
 	struct CustomCharacterModelCache customDriverModels[len(((struct Data *)0)->characterIDs)];

@@ -41,8 +41,7 @@ const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *id
 const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
 {
 	if (entry == NULL || detail < 0 || detail >= NATIVE_CHARACTER_MODEL_DETAILS) { return NULL; }
-	const char *paths[NATIVE_CHARACTER_MODEL_DETAILS] = {entry->modelHi, entry->modelMed, entry->modelLow};
-	return paths[detail][0] != '\0' ? paths[detail] : NULL;
+	return entry->models[detail][0] != '\0' ? entry->models[detail] : NULL;
 }
 
 static void SetModelPaths(struct CustomCharacterSelection *selection, const char *path)
@@ -250,7 +249,7 @@ static void TestMultiplayerModels(const char *path, struct GameTracker *tracker)
 	{
 		struct NativeCharacterMetadata *entry = index == 0 ? &s_character : &s_otherCharacters[index - 1];
 		snprintf(entry->identity, sizeof(entry->identity), "preview-%u", (unsigned int)index);
-		memcpy(entry->modelHi, path, strlen(path) + 1);
+		memcpy(entry->models[NATIVE_CHARACTER_MODEL_HI], path, strlen(path) + 1);
 		CTR_TEST_CHECK(LOAD_GetCharacterPreviewModel(index % len(tracker->pushBuffer), PAPU_PAPU, entry->identity) != &s_retailModel,
 		               "every viewport can load each custom preview");
 	}
@@ -346,7 +345,7 @@ int main(void)
 
 	CTR_TEST_SECTION("preview requests share resolution but retain a separate cache");
 	strcpy(s_character.identity, "fixture");
-	memcpy(s_character.modelHi, path, strlen(path) + 1);
+	memcpy(s_character.models[NATIVE_CHARACTER_MODEL_HI], path, strlen(path) + 1);
 	strcpy(s_retailModel.name, "papu");
 	struct Model *previewModels[] = {&s_retailModel, NULL};
 	struct Level menu = {.ptrModelsPtrArray = previewModels};

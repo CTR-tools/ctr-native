@@ -1,4 +1,5 @@
 #include <platform/custom-characters/native_character_library.h>
+#include <platform/custom-characters/native_character_model.h>
 #include <platform/native_ini.h>
 #include <SDL3/SDL.h>
 #include <platform/native_assets.h>
@@ -138,11 +139,19 @@ static int NativeCharacterLibrary_AudioValue(struct NativeCharacterMetadata *met
 	return 1;
 }
 
+static int NativeCharacterLibrary_ModelRole(const char *key)
+{
+	for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
+	{
+		if (strcmp(key, NativeCharacterLibrary_ModelKey(detail)) == 0) { return detail; }
+	}
+	return -1;
+}
+
 static int NativeCharacterLibrary_Read(const char *directory, struct NativeCharacterMetadata *metadata, bool *activationKnown)
 {
 	char path[NATIVE_CHARACTER_PATH_BYTES];
-	char model[NATIVE_CHARACTER_TEXT_BYTES] = "hi.ctr";
-	char medium[NATIVE_CHARACTER_PATH_BYTES] = "", low[NATIVE_CHARACTER_PATH_BYTES] = "";
+	char selected[NATIVE_CHARACTER_MODEL_DETAILS][NATIVE_CHARACTER_PATH_BYTES] = {[NATIVE_CHARACTER_MODEL_HI] = "hi.ctr"};
 	char icon[NATIVE_CHARACTER_TEXT_BYTES] = "icon-4bpp.bin";
 	char clut[NATIVE_CHARACTER_TEXT_BYTES] = "icon-clut.bin";
 	if (!NativeCharacterLibrary_Join(path, sizeof(path), directory, "character.ini")) { return 0; }
@@ -184,17 +193,11 @@ static int NativeCharacterLibrary_Read(const char *directory, struct NativeChara
 			else { valid = NativeCharacterLibrary_MetadataValue(metadata, key, value); }
 			break;
 		case NATIVE_CHARACTER_SECTION_ASSETS:
-			if (strcmp(key, NativeCharacterLibrary_ModelKey(NATIVE_CHARACTER_MODEL_HI)) == 0)
+		{
+			int role = NativeCharacterLibrary_ModelRole(key);
+			if (role >= 0)
 			{
-				valid = NativeCharacterLibrary_Copy(model, sizeof(model), value);
-			}
-			else if (strcmp(key, NativeCharacterLibrary_ModelKey(NATIVE_CHARACTER_MODEL_MED)) == 0)
-			{
-				valid = NativeCharacterLibrary_Copy(medium, sizeof(medium), value);
-			}
-			else if (strcmp(key, NativeCharacterLibrary_ModelKey(NATIVE_CHARACTER_MODEL_LOW)) == 0)
-			{
-				valid = NativeCharacterLibrary_Copy(low, sizeof(low), value);
+				valid = NativeCharacterLibrary_Copy(selected[role], NATIVE_CHARACTER_PATH_BYTES, value);
 			}
 			else if (strcmp(key, "icon_pixels") == 0)
 			{
@@ -205,6 +208,7 @@ static int NativeCharacterLibrary_Read(const char *directory, struct NativeChara
 				valid = NativeCharacterLibrary_Copy(clut, sizeof(clut), value);
 			}
 			break;
+		}
 		case NATIVE_CHARACTER_SECTION_AUDIO:
 			valid = NativeCharacterLibrary_AudioValue(metadata, key, value);
 			break;
@@ -222,12 +226,10 @@ static int NativeCharacterLibrary_Read(const char *directory, struct NativeChara
 	{
 		return 0;
 	}
-	const char *selected[] = {model, medium, low};
-	char *destinations[] = {metadata->modelHi, metadata->modelMed, metadata->modelLow};
-	for (size_t i = 0; i < sizeof(selected) / sizeof(selected[0]); i++)
+	for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
 	{
-		if (selected[i][0] && strcmp(selected[i], "fallback") != 0 &&
-		    !NativeCharacterLibrary_AssetPath(destinations[i], NATIVE_CHARACTER_PATH_BYTES, directory, selected[i])) { return 0; }
+		if (selected[detail][0] && strcmp(selected[detail], "fallback") != 0 &&
+		    !NativeCharacterLibrary_AssetPath(metadata->models[detail], NATIVE_CHARACTER_PATH_BYTES, directory, selected[detail])) { return 0; }
 	}
 	if (icon[0] && clut[0])
 	{
@@ -429,7 +431,8 @@ size_t NativeCharacterLibrary_IndexOf(const struct NativeCharacterMetadata *entr
 
 const char *NativeCharacterLibrary_ModelKey(int detail)
 {
-	static const char *const keys[NATIVE_CHARACTER_MODEL_DETAILS] = {"hi", "med", "low"};
+	static const char *const keys[NATIVE_CHARACTER_MODEL_DETAILS] = {
+	    "hi", "med", "low", "podium_win", "podium_win_2", "podium_lose", "podium_lose_2"};
 	return detail >= 0 && detail < NATIVE_CHARACTER_MODEL_DETAILS ? keys[detail] : NULL;
 }
 
@@ -445,16 +448,10 @@ const char *NativeCharacterLibrary_VoiceKey(int index, bool xa)
 	return xa ? lineKeys[index] : shortKeys[index];
 }
 
-static const char *NativeCharacterLibrary_ModelField(const struct NativeCharacterMetadata *entry, int detail)
-{
-	const char *paths[NATIVE_CHARACTER_MODEL_DETAILS] = {entry->modelHi, entry->modelMed, entry->modelLow};
-	return detail >= 0 && detail < NATIVE_CHARACTER_MODEL_DETAILS ? paths[detail] : NULL;
-}
-
 const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
 {
-	const char *path = entry != NULL ? NativeCharacterLibrary_ModelField(entry, detail) : NULL;
-	return path != NULL && path[0] != '\0' ? path : NULL;
+	bool valid = entry != NULL && detail >= 0 && detail < NATIVE_CHARACTER_MODEL_DETAILS;
+	return valid && entry->models[detail][0] != '\0' ? entry->models[detail] : NULL;
 }
 
 // Package-relative form of a path produced by NativeCharacterLibrary_AssetPath.
@@ -646,7 +643,8 @@ int NativeCharacterLibrary_AssignModel(struct NativeCharacterMetadata *entry, in
 	{
 		return 0;
 	}
-	memcpy((char *)NativeCharacterLibrary_ModelField(entry, detail), path, sizeof(path));
+	if (relativePath != NULL && NativeCharacterModel_IsPodiumPose(path) != (detail >= NATIVE_CHARACTER_RACER_DETAILS)) { return 0; }
+	memcpy(entry->models[detail], path, sizeof(path));
 	return 1;
 }
 
@@ -657,9 +655,15 @@ int NativeCharacterLibrary_SetModel(const struct NativeCharacterMetadata *entry,
 	return NativeCharacterLibrary_AssignModel(&edited, detail, relativePath) && NativeCharacterLibrary_Save(&edited);
 }
 
+struct NativeCharacterModelCandidate
+{
+	char path[NATIVE_CHARACTER_PATH_BYTES];
+	bool podium;
+};
+
 struct NativeCharacterModels
 {
-	char (*paths)[NATIVE_CHARACTER_PATH_BYTES];
+	struct NativeCharacterModelCandidate *items;
 	size_t count;
 	size_t prefix;
 	int depth;
@@ -695,11 +699,13 @@ static SDL_EnumerationResult SDLCALL NativeCharacterLibrary_VisitModel(void *use
 	{
 		return SDL_ENUM_CONTINUE;
 	}
-	void *next = realloc(models->paths, (models->count + 1) * sizeof(*models->paths));
+	void *next = realloc(models->items, (models->count + 1) * sizeof(*models->items));
 	if (next == NULL) { models->failed = 1; return SDL_ENUM_FAILURE; }
-	models->paths = next;
+	models->items = next;
+	struct NativeCharacterModelCandidate *candidate = &models->items[models->count++];
+	candidate->podium = NativeCharacterModel_IsPodiumPose(path);
 	// Store with forward slashes and without duplicated separators, as written to character.ini.
-	char *out = models->paths[models->count++];
+	char *out = candidate->path;
 	size_t written = 0;
 	for (const char *p = path + models->prefix; *p != '\0'; p++)
 	{
@@ -713,7 +719,7 @@ static SDL_EnumerationResult SDLCALL NativeCharacterLibrary_VisitModel(void *use
 
 static int NativeCharacterLibrary_ComparePaths(const void *a, const void *b)
 {
-	return SDL_strcasecmp(a, b);
+	return SDL_strcasecmp(((const struct NativeCharacterModelCandidate *)a)->path, ((const struct NativeCharacterModelCandidate *)b)->path);
 }
 
 struct NativeCharacterModels *NativeCharacterLibrary_ScanModels(const struct NativeCharacterMetadata *entry)
@@ -726,7 +732,7 @@ struct NativeCharacterModels *NativeCharacterLibrary_ScanModels(const struct Nat
 		NativeCharacterModels_Free(models);
 		return NULL;
 	}
-	if (models->count > 1) { qsort(models->paths, models->count, sizeof(*models->paths), NativeCharacterLibrary_ComparePaths); }
+	if (models->count > 1) { qsort(models->items, models->count, sizeof(*models->items), NativeCharacterLibrary_ComparePaths); }
 	return models;
 }
 
@@ -734,12 +740,17 @@ size_t NativeCharacterModels_Count(const struct NativeCharacterModels *models) {
 
 const char *NativeCharacterModels_Get(const struct NativeCharacterModels *models, size_t index)
 {
-	return models != NULL && index < models->count ? models->paths[index] : NULL;
+	return models != NULL && index < models->count ? models->items[index].path : NULL;
+}
+
+bool NativeCharacterModels_IsPodium(const struct NativeCharacterModels *models, size_t index)
+{
+	return models != NULL && index < models->count && models->items[index].podium;
 }
 
 void NativeCharacterModels_Free(struct NativeCharacterModels *models)
 {
-	if (models != NULL) { free(models->paths); }
+	if (models != NULL) { free(models->items); }
 	free(models);
 }
 

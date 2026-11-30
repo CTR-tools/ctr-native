@@ -1,4 +1,5 @@
 #include <shared/ctr_test_scratch.h>
+#include "character_model_fixture.h"
 #include <platform/custom-characters/native_character_model.h>
 #include <platform/custom-characters/native_character_library.h>
 #include <platform/native_external_file.h>
@@ -11,14 +12,6 @@ int NativeAssets_BuildPath(const char *relativePath, char *dst, size_t size)
 	if (strcmp(relativePath, "characters") != 0 || s_characterRoot == NULL || strlen(s_characterRoot) >= size) { return 0; }
 	memcpy(dst, s_characterRoot, strlen(s_characterRoot) + 1);
 	return 1;
-}
-
-static void Write32(unsigned char *p, uint32_t value)
-{
-	p[0] = (unsigned char)value;
-	p[1] = (unsigned char)(value >> 8);
-	p[2] = (unsigned char)(value >> 16);
-	p[3] = (unsigned char)(value >> 24);
 }
 
 static void TestCharacterMetadata(const char *directory, const char *modelPath)
@@ -39,7 +32,7 @@ static void TestCharacterMetadata(const char *directory, const char *modelPath)
 	}
 	fputs("[character]\nid=fixture\nname=Fixture\nshort_name=FX\nauthor=Tests\nbase=polar\nmask=uka\nengine=speed\n"
 	      "ignored malformed line\n"
-	      "[assets]\nhi=model.ctr\n[audio]\nboost_short=audio/impact.adpcm\nother_3=audio/last.xa\n"
+	      "[assets]\nhi=model.ctr\npodium_win_2=pose.ctr\n[audio]\nboost_short=audio/impact.adpcm\nother_3=audio/last.xa\n"
 	      "short_01=../ignored\nline_18=../ignored\nother_4=../ignored\n"
 	      "[audio] trailing\nboost_short=../ignored\n[broken\nid=ignored\n"
 	      "[unknown]\nid=ignored\nother_3=../ignored\n", file);
@@ -62,8 +55,11 @@ static void TestCharacterMetadata(const char *directory, const char *modelPath)
 	               strcmp(metadata->shortName, "FX") == 0 && strcmp(metadata->author, "Tests") == 0 && strcmp(metadata->base, "polar") == 0 &&
 	               strcmp(metadata->mask, "uka") == 0 && strcmp(metadata->engine, "speed") == 0,
 	               "the character section stores every supported metadata field");
-	CTR_TEST_CHECK(strstr(metadata->modelHi, "/model.ctr") != NULL,
+	CTR_TEST_CHECK(strstr(metadata->models[NATIVE_CHARACTER_MODEL_HI], "/model.ctr") != NULL,
 	               "the assets section resolves the character-local model path");
+	CTR_TEST_CHECK(strstr(metadata->models[NATIVE_CHARACTER_MODEL_PODIUM_WIN_2], "/pose.ctr") != NULL &&
+	               metadata->models[NATIVE_CHARACTER_MODEL_PODIUM_WIN][0] == '\0',
+	               "podium poses are optional per-variant model keys");
 	CTR_TEST_CHECK(strstr(metadata->shortVoices[0], "/audio/impact.adpcm") != NULL && metadata->shortVoices[1][0] == '\0',
 	               "short voices use their role keys and remain optional");
 	CTR_TEST_CHECK(NativeCharacterLibrary_GetVoicePath(metadata->directory, 18, 1) == metadata->xaVoices[18] &&
@@ -176,7 +172,11 @@ static void TestCharacterManagement(const char *root, const char *modelPath)
 	CTR_TEST_CHECK(NativeCharacterLibrary_SetModel(zed, NATIVE_CHARACTER_MODEL_LOW, NativeCharacterModels_Get(models, 0)) &&
 	               strstr(NativeCharacterLibrary_ModelPath(zed, NATIVE_CHARACTER_MODEL_LOW), "/models/med.ctr") != NULL &&
 	               FileContains(zedIni, "low = models/med.ctr"),
-	               "any candidate can be assigned to any detail");
+	               "any racer model can be assigned to any racing detail");
+	CTR_TEST_CHECK(!NativeCharacterModels_IsPodium(models, 0) &&
+	               !NativeCharacterLibrary_SetModel(zed, NATIVE_CHARACTER_MODEL_PODIUM_WIN, NativeCharacterModels_Get(models, 0)) &&
+	               NativeCharacterLibrary_ModelPath(zed, NATIVE_CHARACTER_MODEL_PODIUM_WIN) == NULL,
+	               "racer models cannot be assigned to podium roles, whose fallback is the HI model");
 	CTR_TEST_CHECK(!NativeCharacterLibrary_SetModel(zed, NATIVE_CHARACTER_MODEL_MED, "../escape.ctr"),
 	               "model choices cannot leave the package");
 	CTR_TEST_CHECK(NativeCharacterLibrary_SetModel(zed, NATIVE_CHARACTER_MODEL_LOW, NULL) &&
@@ -229,6 +229,21 @@ static void TestCharacterManagement(const char *root, const char *modelPath)
 	NativeCharacterLibrary_Shutdown();
 }
 
+static void TestModelRole(const char *directory)
+{
+	char racerPath[1200], posePath[1200];
+	unsigned char pose[CHARACTER_FIXTURE_MODEL_BYTES];
+	snprintf(racerPath, sizeof(racerPath), "%smodel.ctr", directory);
+	snprintf(posePath, sizeof(posePath), "%spose.ctr", directory);
+	CharacterModelFixture_Build(pose, 0, true);
+	CtrTest_WriteFile(posePath, pose, sizeof(pose));
+	CTR_TEST_CHECK(!NativeCharacterModel_IsPodiumPose(racerPath) && NativeCharacterModel_IsPodiumPose(posePath),
+	               "racer models carry no model ID while podium poses keep their dance model's");
+	remove(posePath);
+	snprintf(posePath, sizeof(posePath), "%smissing.ctr", directory);
+	CTR_TEST_CHECK(!NativeCharacterModel_IsPodiumPose(posePath), "an unreadable file is not a podium pose");
+}
+
 int main(int argc, char **argv)
 {
 	/* Optional local check: ordinary CTest runs never need game assets. */
@@ -247,12 +262,8 @@ int main(int argc, char **argv)
 		return CtrTest_Summary();
 	}
 	CTR_TEST_SECTION("character model envelope");
-	unsigned char model[4 + 24 + 64 + 8] = {0};
-	Write32(model, 24 + 64);
-	model[4 + 18] = 1;
-	Write32(model + 4 + 20, 24);
-	Write32(model + 4 + 24 + 64, 4);
-	Write32(model + 8 + 24 + 64, 20);
+	unsigned char model[CHARACTER_FIXTURE_MODEL_BYTES];
+	CharacterModelFixture_Build(model, 0, false);
 	CTR_TEST_CHECK(NativeCharacterModel_CheckEnvelope(model, sizeof(model)), "a bounded group and relocated header are accepted");
 	CTR_TEST_CHECK(!NativeCharacterModel_CheckEnvelope(model, sizeof(model) - 1), "a truncated relocation table is rejected");
 	model[4 + 18] = 0;
@@ -260,17 +271,17 @@ int main(int argc, char **argv)
 	model[4 + 18] = 2;
 	CTR_TEST_CHECK(!NativeCharacterModel_CheckEnvelope(model, sizeof(model)), "headers extending into the pointer map are rejected");
 	model[4 + 18] = 1;
-	Write32(model + 4 + 20, 25);
+	CtrTest_PutLE32(model + 4 + 20, 25);
 	CTR_TEST_CHECK(!NativeCharacterModel_CheckEnvelope(model, sizeof(model)), "unaligned headers are rejected");
-	Write32(model + 4 + 20, 24);
-	Write32(model + 8 + 24 + 64, 0);
+	CtrTest_PutLE32(model + 4 + 20, 24);
+	CtrTest_PutLE32(model + 8 + 24 + 64, 0);
 	CTR_TEST_CHECK(!NativeCharacterModel_CheckEnvelope(model, sizeof(model)), "the header pointer must be included in the relocation table");
 
 	CTR_TEST_SECTION("character model file");
 	char directory[1024], path[1200];
 	CtrTestScratch_Open(directory, sizeof(directory), "test-character-model", "model.ctr");
 	snprintf(path, sizeof(path), "%smodel.ctr", directory);
-	Write32(model + 8 + 24 + 64, 20);
+	CtrTest_PutLE32(model + 8 + 24 + 64, 20);
 	FILE *stream = fopen(path, "wb");
 	if (stream == NULL || fwrite(model, 1, sizeof(model), stream) != sizeof(model) || fclose(stream) != 0)
 	{
@@ -283,6 +294,7 @@ int main(int argc, char **argv)
 	CTR_TEST_CHECK(NativeCharacterModel_Read(file, buffer, sizeof(buffer)), "a model with a valid envelope can be read");
 	CTR_TEST_CHECK(memcmp(model, buffer, sizeof(model)) == 0 && buffer[sizeof(buffer) - 1] == 0, "the source bytes and zero padding are preserved");
 	NativeExternalFile_Close(file);
+	TestModelRole(directory);
 	TestCharacterMetadata(directory, path);
 	TestCharacterManagement(directory, path);
 	CtrTestScratch_Remove("test-character-model", "model.ctr");

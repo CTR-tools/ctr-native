@@ -1,13 +1,21 @@
 #include <common.h>
+#include <game/Podium.h>
+#include <game/custom-characters/character_podium.h>
 
-enum PodiumConstants
+bool Podium_RankCelebrates(const struct GameTracker *gGT, int rank)
 {
-	PODIUM_DRIVER_COUNT = 8,
-	PODIUM_RANK_FIRST = 0,
-	PODIUM_RANK_SECOND = 1,
-	PODIUM_RANK_THIRD = 2,
-};
+	return rank == PODIUM_RANK_FIRST || (rank == PODIUM_RANK_SECOND && gGT->podium_secondPlaceCelebrates);
+}
 
+int Podium_RankModelID(const struct GameTracker *gGT, int rank)
+{
+	return rank >= 0 && rank < PODIUM_RANK_COUNT ? (&gGT->podium_modelIndex_First)[rank] : 0;
+}
+
+struct Model *Podium_RankModel(int rank)
+{
+	return rank >= 0 && rank < PODIUM_RANK_COUNT ? (&data.podiumModel_firstPlace)[rank] : NULL;
+}
 
 void Podium_InitModels(struct GameTracker *gGT)
 {
@@ -15,6 +23,7 @@ void Podium_InitModels(struct GameTracker *gGT)
 	gGT->podium_modelIndex_Second = 0;
 	gGT->podium_modelIndex_Third = 0;
 	gGT->podium_modelIndex_tawna = STATIC_TAWNA1;
+	CustomCharacter_ClearPodium();
 
 	// This is the last point where the finishing order is still readable: by the time
 	// the podium overlay runs the racers have been replaced by the hub's single player.
@@ -22,7 +31,7 @@ void Podium_InitModels(struct GameTracker *gGT)
 
 	u8 *podiumModelIndexArr = &gGT->podium_modelIndex_First;
 
-	for (int i = 0; i < PODIUM_DRIVER_COUNT; i++)
+	for (int i = 0; i < (int)len(gGT->drivers); i++)
 	{
 		struct Driver *driver = gGT->drivers[i];
 
@@ -41,6 +50,7 @@ void Podium_InitModels(struct GameTracker *gGT)
 		{
 			u8 characterID = data.characterIDs[driver->driverID];
 			podiumModelIndexArr[rank] = characterID + STATIC_CRASHDANCE;
+			CustomCharacter_CapturePodium(rank, driver->driverID);
 
 			if (rank != PODIUM_RANK_FIRST)
 			{

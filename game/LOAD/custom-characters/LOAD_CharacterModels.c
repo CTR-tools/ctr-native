@@ -52,17 +52,55 @@ static struct Model *LOAD_RelocateCustomCharacterModel(char *buffer)
 	return (struct Model *)payload;
 }
 
-static struct Model *LOAD_ReadCustomCharacterModel(const char *path, int reservedBytes)
+// Copies a validated model file into the current pack, leaving reservedBytes free.
+static char *LOAD_ReadCustomCharacterBuffer(const char *path, int reservedBytes, const char *label)
 {
 	int freeBytes = MEMPACK_GetFreeBytes();
 	size_t available = reservedBytes < 0 || freeBytes < reservedBytes ? 0 : (size_t)(freeBytes - reservedBytes);
 	size_t size;
 	void *temporary = LOAD_ReadCustomCharacterFile(path, available, &size);
 	if (temporary == NULL) { return NULL; }
-	char *buffer = MEMPACK_AllocMem((int)size, "custom player model");
+	char *buffer = MEMPACK_AllocMem((int)size, (char *)label);
 	memcpy(buffer, temporary, size);
 	free(temporary);
-	return LOAD_RelocateCustomCharacterModel(buffer);
+	return buffer;
+}
+
+static struct Model *LOAD_ReadCustomCharacterModel(const char *path, int reservedBytes)
+{
+	char *buffer = LOAD_ReadCustomCharacterBuffer(path, reservedBytes, "custom player model");
+	return buffer != NULL ? LOAD_RelocateCustomCharacterModel(buffer) : NULL;
+}
+
+// Replaces a racer model's animations with the middle frame of its driving
+// animation, the straight pose racing shows, so cutscene scripts cannot play them.
+static void LOAD_FreezeCharacterModel(struct Model *model)
+{
+	enum { CHARACTER_DRIVE_ANIM = 0, CHARACTER_ANIM_FRAME_COUNT_MASK = 0x7fff };
+	for (int i = 0; i < model->numHeaders; i++)
+	{
+		struct ModelHeader *header = &model->headers[i];
+		if (header->numAnimations <= CHARACTER_DRIVE_ANIM || header->ptrAnimations == NULL) { continue; }
+		struct ModelAnim *drive = header->ptrAnimations[CHARACTER_DRIVE_ANIM];
+		if (drive == NULL || (drive->numFrames & CHARACTER_ANIM_FRAME_COUNT_MASK) == 0) { continue; }
+		int frame = (drive->numFrames & CHARACTER_ANIM_FRAME_COUNT_MASK) >> 1;
+		// Interpolated animations store every other frame.
+		if ((s16)drive->numFrames < 0) { frame >>= 1; }
+		header->ptrFrameData = (struct ModelFrame *)((u8 *)drive + sizeof(*drive) + frame * (u16)drive->frameSize);
+		header->unk3 = (u32)(uintptr_t)drive->ptrDeltaArray;
+		header->numAnimations = 0;
+		header->ptrAnimations = NULL;
+	}
+}
+
+void *LOAD_ReadCustomPodiumModel(const char *path, int modelID, bool racer, int reservedBytes)
+{
+	char *buffer = path != NULL ? LOAD_ReadCustomCharacterBuffer(path, reservedBytes, "custom podium model") : NULL;
+	if (buffer == NULL) { return NULL; }
+	struct Model *model = LOAD_RelocateCustomCharacterModel(buffer);
+	model->id = (s16)modelID;
+	if (racer) { LOAD_FreezeCharacterModel(model); }
+	return buffer;
 }
 
 enum CharacterModelContext
@@ -249,16 +287,10 @@ static int LOAD_CharacterModelMemoryReserve(struct BigHeader *bigfile)
 	// reusable hub packs, leaving enough scratch for any hub's pointer table.
 	if (bigfile == NULL) { return MEMPACK_GetFreeBytes(); }
 	int patchBytes = 0;
-	const struct BigEntry *entries = BIG_GETENTRY(bigfile);
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
-		int index = LOAD_GetBigfileIndex(GEM_STONE_VALLEY + hub, LOAD_LEVEL_LOD_1P, LVI_PTR);
-		if (index < 0 || index >= bigfile->numEntry || entries[index].size < 0 ||
-		    entries[index].size > INT_MAX - LOAD_CD_DATA_SECTOR_ROUND_MASK)
-		{
-			return MEMPACK_GetFreeBytes();
-		}
-		int bytes = (entries[index].size + LOAD_CD_DATA_SECTOR_ROUND_MASK) & LOAD_CD_DATA_SECTOR_ALIGN_MASK;
+		int bytes = LOAD_GetBigfileEntryBytes(bigfile, LOAD_GetBigfileIndex(GEM_STONE_VALLEY + hub, LOAD_LEVEL_LOD_1P, LVI_PTR));
+		if (bytes < 0) { return MEMPACK_GetFreeBytes(); }
 		if (bytes > patchBytes) { patchBytes = bytes; }
 	}
 	if (patchBytes > INT_MAX - LOAD_ADV_ARENA_FIRST_PACK_BYTES - LOAD_ADV_ARENA_SECOND_PACK_BYTES)

@@ -4,7 +4,19 @@
 #include <stddef.h>
 #include <stdbool.h>
 
-enum NativeCharacterModelDetail { NATIVE_CHARACTER_MODEL_HI, NATIVE_CHARACTER_MODEL_MED, NATIVE_CHARACTER_MODEL_LOW, NATIVE_CHARACTER_MODEL_DETAILS };
+/* Model roles: racing details, then podium poses for each hub VRAM variant. */
+enum NativeCharacterModelDetail
+{
+	NATIVE_CHARACTER_MODEL_HI,
+	NATIVE_CHARACTER_MODEL_MED,
+	NATIVE_CHARACTER_MODEL_LOW,
+	NATIVE_CHARACTER_RACER_DETAILS,
+	NATIVE_CHARACTER_MODEL_PODIUM_WIN = NATIVE_CHARACTER_RACER_DETAILS,
+	NATIVE_CHARACTER_MODEL_PODIUM_WIN_2,
+	NATIVE_CHARACTER_MODEL_PODIUM_LOSE,
+	NATIVE_CHARACTER_MODEL_PODIUM_LOSE_2,
+	NATIVE_CHARACTER_MODEL_DETAILS,
+};
 
 enum { NATIVE_CHARACTER_TEXT_BYTES = 256, NATIVE_CHARACTER_PATH_BYTES = 1024,
        NATIVE_CHARACTER_SHORT_VOICES = 2, NATIVE_CHARACTER_XA_VOICES = 19,
@@ -20,9 +32,7 @@ struct NativeCharacterMetadata
 	/* Default mask and engine names, resolved by the game; empty follows the base. */
 	char mask[NATIVE_CHARACTER_TEXT_BYTES];
 	char engine[NATIVE_CHARACTER_TEXT_BYTES];
-	char modelHi[NATIVE_CHARACTER_PATH_BYTES];
-	char modelMed[NATIVE_CHARACTER_PATH_BYTES];
-	char modelLow[NATIVE_CHARACTER_PATH_BYTES];
+	char models[NATIVE_CHARACTER_MODEL_DETAILS][NATIVE_CHARACTER_PATH_BYTES];
 	bool active;
 	char iconPixels[NATIVE_CHARACTER_PATH_BYTES];
 	char iconClut[NATIVE_CHARACTER_PATH_BYTES];
@@ -46,11 +56,11 @@ size_t NativeCharacterLibrary_Count(void);
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index);
 void NativeCharacterLibrary_Shutdown(void);
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity);
-/* Manifest key and CTR-tools directory name of a model detail. */
+/* Manifest key of a model role; racing keys are also CTR-tools directory names. */
 const char *NativeCharacterLibrary_ModelKey(int detail);
 /* Manifest key of a local voice, also the stem of its imported audio file. */
 const char *NativeCharacterLibrary_VoiceKey(int index, bool xa);
-/* NULL selects the retail base's model for that detail. */
+/* NULL selects the retail base's model for a racing detail; the game resolves podium poses. */
 const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail);
 /* Writes an edited copy of an installed entry to its character.ini, keeping
    unrelated lines, then publishes it in place: borrowed addresses stay valid. */
@@ -68,18 +78,21 @@ size_t NativeCharacterLibrary_ActiveCount(void);
 const struct NativeCharacterMetadata *NativeCharacterLibrary_GetActive(size_t index);
 size_t NativeCharacterLibrary_IndexOf(const struct NativeCharacterMetadata *entry);
 int NativeCharacterLibrary_SetActive(const struct NativeCharacterMetadata *entry, bool active);
-/* relativePath names a file inside the package; NULL selects the fallback. */
+/* relativePath names a file inside the package; NULL selects the fallback, which
+   for podium roles is the HI model. Racing details take racer models and podium
+   roles take podium poses. */
 int NativeCharacterLibrary_SetModel(const struct NativeCharacterMetadata *entry, int detail, const char *relativePath);
 /* Applies a validated package-relative selection to a detached snapshot. */
 int NativeCharacterLibrary_AssignModel(struct NativeCharacterMetadata *entry, int detail, const char *relativePath);
 /* Removes the package directory and rescans, invalidating every entry pointer. */
 int NativeCharacterLibrary_Delete(const struct NativeCharacterMetadata *entry);
 
-/* Model files (.ctr) in a package, sorted, as package-relative paths. */
+/* Model files (.ctr) in a package, sorted, as package-relative paths, with their role. */
 struct NativeCharacterModels;
 struct NativeCharacterModels *NativeCharacterLibrary_ScanModels(const struct NativeCharacterMetadata *entry);
 size_t NativeCharacterModels_Count(const struct NativeCharacterModels *models);
 const char *NativeCharacterModels_Get(const struct NativeCharacterModels *models, size_t index);
+bool NativeCharacterModels_IsPodium(const struct NativeCharacterModels *models, size_t index);
 void NativeCharacterModels_Free(struct NativeCharacterModels *models);
 int NativeCharacterLibrary_ReadIcon(const struct NativeCharacterMetadata *metadata, unsigned short *pixels);
 int NativeCharacterLibrary_ReadIconFiles(const char *pixelPath, const char *palettePath, unsigned short *pixels);

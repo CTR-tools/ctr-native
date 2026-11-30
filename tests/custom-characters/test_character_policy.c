@@ -1,6 +1,7 @@
 #include <shared/ctr_test.h>
 #include <game/custom-characters/character_policy.h>
 #include <game/custom-characters/character_adventure.h>
+#include <game/custom-characters/character_podium.h>
 #include <platform/native_memcard.h>
 
 struct sData sdata_static;
@@ -51,8 +52,7 @@ const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *id
 const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
 {
 	if (entry == NULL || detail < 0 || detail >= NATIVE_CHARACTER_MODEL_DETAILS) { return NULL; }
-	const char *paths[NATIVE_CHARACTER_MODEL_DETAILS] = {entry->modelHi, entry->modelMed, entry->modelLow};
-	return paths[detail][0] != '\0' ? paths[detail] : NULL;
+	return entry->models[detail][0] != '\0' ? entry->models[detail] : NULL;
 }
 
 static int s_activationWrites;
@@ -183,12 +183,12 @@ static void TestAdventureSelections(void)
 	ResetSelection();
 	sdata->advMultiplayer.numPlayers = ADV_MULTIPLAYER_NUM_PLAYERS_MAX;
 	strcpy(s_character.identity, "adventure-one");
-	strcpy(s_character.modelHi, "one.ctr");
+	strcpy(s_character.models[NATIVE_CHARACTER_MODEL_HI], "one.ctr");
 	strcpy(s_character.iconPixels, "one.bin");
 	strcpy(s_character.directory, "one-audio");
 	s_secondCharacter = s_character;
 	strcpy(s_secondCharacter.identity, "adventure-two");
-	strcpy(s_secondCharacter.modelHi, "two.ctr");
+	strcpy(s_secondCharacter.models[NATIVE_CHARACTER_MODEL_HI], "two.ctr");
 	s_hasSecondCharacter = true;
 	for (int player = 0; player < ADV_MULTIPLAYER_NUM_PLAYERS_MAX; player++)
 	{
@@ -328,6 +328,41 @@ static void TestMaskAndEngine(void)
 	strcpy(s_character.engine, "");
 }
 
+static void TestPodium(void)
+{
+	CTR_TEST_SECTION("podium ranks resolve custom poses, then the HI model");
+	ResetSelection();
+	memset(s_character.models, 0, sizeof(s_character.models));
+	strcpy(s_character.identity, "fixture");
+	strcpy(s_character.models[NATIVE_CHARACTER_MODEL_HI], "hi.ctr");
+	CustomCharacter_Select(0, &s_character);
+	CustomCharacter_ClearPodium();
+	CustomCharacter_CapturePodium(0, 0);
+	CustomCharacter_CapturePodium(1, 1);
+	bool pose = true;
+	const char *path = CustomCharacter_PodiumModelPath(0, true, 1, &pose);
+	CTR_TEST_CHECK(path != NULL && strcmp(path, "hi.ctr") == 0 && !pose, "a custom without poses stands on the podium as its HI model");
+	CTR_TEST_CHECK(CustomCharacter_PodiumModelPath(1, false, 0, &pose) == NULL && !pose,
+	               "a retail racer on the podium keeps its retail dance");
+	strcpy(s_character.models[NATIVE_CHARACTER_MODEL_PODIUM_WIN_2], "win2.ctr");
+	CustomCharacter_Select(0, &s_character);
+	CustomCharacter_CapturePodium(2, 0);
+	path = CustomCharacter_PodiumModelPath(2, false, 0, &pose);
+	CTR_TEST_CHECK(path != NULL && strcmp(path, "win2.ctr") == 0 && pose,
+	               "a missing loss pose uses the win pose, from the other VRAM variant when needed");
+	strcpy(s_character.models[NATIVE_CHARACTER_MODEL_PODIUM_LOSE], "lose.ctr");
+	CustomCharacter_Select(0, &s_character);
+	CustomCharacter_CapturePodium(2, 0);
+	path = CustomCharacter_PodiumModelPath(2, false, 1, &pose);
+	CTR_TEST_CHECK(path != NULL && strcmp(path, "lose.ctr") == 0 && pose, "losing ranks prefer the loss pose");
+	data.characterIDs[0] = CRASH_BANDICOOT;
+	CustomCharacter_ClearPodium();
+	CustomCharacter_CapturePodium(0, 0);
+	CTR_TEST_CHECK(CustomCharacter_PodiumModelPath(0, true, 0, &pose) == NULL,
+	               "clearing the podium, or a driver no longer racing as its base, keeps retail models");
+	memset(s_character.models, 0, sizeof(s_character.models));
+}
+
 static void TestSelectionBackup(void)
 {
 	CTR_TEST_SECTION("menu backup restores IDs and custom resource snapshots together");
@@ -338,7 +373,7 @@ static void TestSelectionBackup(void)
 		data.characterIDs[driver] = PAPU_PAPU;
 		strcpy(s_character.base, "papu");
 		snprintf(s_character.identity, sizeof(s_character.identity), "human-%d", driver);
-		snprintf(s_character.modelHi, sizeof(s_character.modelHi), "model-%d.ctr", driver);
+		snprintf(s_character.models[NATIVE_CHARACTER_MODEL_HI], sizeof(s_character.models[NATIVE_CHARACTER_MODEL_HI]), "model-%d.ctr", driver);
 		snprintf(s_character.iconPixels, sizeof(s_character.iconPixels), "pixels-%d.bin", driver);
 		snprintf(s_character.iconClut, sizeof(s_character.iconClut), "palette-%d.bin", driver);
 		snprintf(s_character.directory, sizeof(s_character.directory), "voices-%d", driver);
@@ -347,7 +382,7 @@ static void TestSelectionBackup(void)
 	}
 	CustomCharacter_BackupSelections();
 	strcpy(s_character.identity, "opponent");
-	strcpy(s_character.modelHi, "opponent.ctr");
+	strcpy(s_character.models[NATIVE_CHARACTER_MODEL_HI], "opponent.ctr");
 	strcpy(s_character.directory, "opponent-voices");
 	for (int driver = 0; driver < (int)len(sdata->customCharacters); driver++)
 	{
@@ -469,7 +504,7 @@ int main(void)
 	CTR_TEST_SECTION("selection owns the complete resource snapshot");
 	strcpy(s_character.identity, "selected-character");
 	strcpy(s_character.base, "papu");
-	strcpy(s_character.modelHi, "fixture/models/hi.ctr");
+	strcpy(s_character.models[NATIVE_CHARACTER_MODEL_HI], "fixture/models/hi.ctr");
 	strcpy(s_character.iconPixels, "fixture/icon/pixels.bin");
 	strcpy(s_character.iconClut, "fixture/icon/palette.bin");
 	strcpy(s_character.directory, "fixture/character");
@@ -481,15 +516,15 @@ int main(void)
 	CTR_TEST_CHECK(strcmp(sdata->customCharacters[0].iconPixels, s_character.iconPixels) == 0 &&
 	               strcmp(sdata->customCharacters[0].iconClut, s_character.iconClut) == 0,
 	               "selection snapshots its icon and palette paths independently of future library refreshes");
-	CTR_TEST_CHECK(strcmp(sdata->customCharacters[0].modelPaths[NATIVE_CHARACTER_MODEL_HI], s_character.modelHi) == 0 &&
+	CTR_TEST_CHECK(strcmp(sdata->customCharacters[0].modelPaths[NATIVE_CHARACTER_MODEL_HI], s_character.models[NATIVE_CHARACTER_MODEL_HI]) == 0 &&
 	               strcmp(sdata->customCharacters[0].audioDirectory, s_character.directory) == 0,
 	               "selection stores the model and audio resource paths together");
-	strcpy(s_character.modelLow, "fixture/models/low.ctr");
+	strcpy(s_character.models[NATIVE_CHARACTER_MODEL_LOW], "fixture/models/low.ctr");
 	CustomCharacter_Select(0, &s_character);
 	CTR_TEST_CHECK(sdata->customCharacters[0].modelPaths[NATIVE_CHARACTER_MODEL_MED][0] == '\0' &&
-	               strcmp(sdata->customCharacters[0].modelPaths[NATIVE_CHARACTER_MODEL_LOW], s_character.modelLow) == 0,
+	               strcmp(sdata->customCharacters[0].modelPaths[NATIVE_CHARACTER_MODEL_LOW], s_character.models[NATIVE_CHARACTER_MODEL_LOW]) == 0,
 	               "each detail is snapshotted independently, with an empty path selecting the retail fallback");
-	s_character.modelLow[0] = '\0';
+	s_character.models[NATIVE_CHARACTER_MODEL_LOW][0] = '\0';
 	CustomCharacter_Select(0, NULL);
 	CTR_TEST_CHECK(!CustomCharacter_IsSelected(0) && sdata->customCharacters[0].baseID == -1 &&
 	               sdata->customCharacters[0].modelPaths[NATIVE_CHARACTER_MODEL_HI][0] == '\0' && sdata->customCharacters[0].audioDirectory[0] == '\0',
@@ -554,6 +589,7 @@ int main(void)
 	               !CustomCharacter_IsSelected(-1) && !CustomCharacter_IsSelected(len(sdata->customCharacters)),
 	               "out-of-range player slots cannot change a real player's selection");
 	TestMaskAndEngine();
+	TestPodium();
 	TestSelectionBackup();
 	TestActivation();
 	TestAdventureSelections();

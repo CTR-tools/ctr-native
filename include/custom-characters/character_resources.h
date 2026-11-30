@@ -26,6 +26,10 @@ struct Model *LOAD_GetRetailCharacterModel(const char *name);
 // The model stays valid until the next different path or the release.
 struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *modelPath);
 void LOAD_ReleaseCharacterModelCandidate(void);
+// Loads a custom podium model into the current pack, keeping the file header as
+// retail podium entries do, and gives it the dance model ID the podium scene uses.
+// A racer model stands still in its straight driving pose. NULL when it does not fit.
+void *LOAD_ReadCustomPodiumModel(const char *path, int modelID, bool racer, int reservedBytes);
 
 
 #endif

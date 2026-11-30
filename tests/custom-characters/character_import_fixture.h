@@ -3,7 +3,7 @@
 
 // CTR-tools racer extraction fixtures shared by the character import and
 // content patch suites. Include after native_character_import.c.
-#include <shared/ctr_test_files.h>
+#include "character_model_fixture.h"
 
 /* Stands in for the game's retail roster (GAME_CHARACTER_METADATA name_Debug). */
 static const char *const s_testRetailNames[] = {
@@ -31,27 +31,23 @@ int NativeAssets_BuildPath(const char *relative, char *out, size_t size)
 	return 0;
 }
 
-enum { CHARACTER_FIXTURE_MODEL_BYTES = 4 + 24 + 64 + 8 };
-
-/* Smallest model envelope accepted by NativeCharacterModel_Read; tag varies its content. */
-static void CharacterImportFixture_Model(unsigned char *model, unsigned char tag)
+static void CharacterImportFixture_WriteFile(const char *work, const char *relative, unsigned char tag, bool pose)
 {
-	memset(model, 0, CHARACTER_FIXTURE_MODEL_BYTES);
-	CtrTest_PutLE32(model, 24 + 64);
-	model[4] = tag;
-	model[4 + 18] = 1;
-	CtrTest_PutLE32(model + 4 + 20, 24);
-	CtrTest_PutLE32(model + 4 + 24 + 64, 4);
-	CtrTest_PutLE32(model + 8 + 24 + 64, 20);
+	unsigned char model[CHARACTER_FIXTURE_MODEL_BYTES];
+	char path[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterModelFixture_Build(model, tag, pose);
+	if (!CharacterImport_Path(path, work, relative)) { CtrTest_Bail("character fixture path is too long"); }
+	CtrTest_WriteFile(path, model, sizeof(model));
 }
 
 static void CharacterImportFixture_WriteModel(const char *work, const char *relative, unsigned char tag)
 {
-	unsigned char model[CHARACTER_FIXTURE_MODEL_BYTES];
-	char path[NATIVE_CHARACTER_PATH_BYTES];
-	CharacterImportFixture_Model(model, tag);
-	if (!CharacterImport_Path(path, work, relative)) { CtrTest_Bail("character fixture path is too long"); }
-	CtrTest_WriteFile(path, model, sizeof(model));
+	CharacterImportFixture_WriteFile(work, relative, tag, false);
+}
+
+static void CharacterImportFixture_WritePose(const char *work, const char *relative, unsigned char tag)
+{
+	CharacterImportFixture_WriteFile(work, relative, tag, true);
 }
 
 /* Writes a retail-format language file: count, table offset, strings, table. */
@@ -100,6 +96,39 @@ static void CharacterImportFixture_WriteNames(const char *work, const char *rela
 	CharacterImportFixture_WriteText(work, relative, strings);
 }
 
+/* Creates the directory of a fixture file below work. */
+static void CharacterImportFixture_Directory(const char *work, const char *relative)
+{
+	char path[NATIVE_CHARACTER_PATH_BYTES];
+	if (!CharacterImport_Path(path, work, relative)) { CtrTest_Bail("character fixture path is too long"); }
+	*strrchr(path, '/') = '\0';
+	if (!SDL_CreateDirectory(path)) { CtrTest_Bail("cannot create character fixture directory"); }
+}
+
+/* Retail podium poses for every slot, and the cutscene VRAM pages they draw from. */
+static void CharacterImportFixture_WritePodium(const char *work, const char *side)
+{
+	static const char *const poses[] = {"trophy_win/%sdance", "trophy_win/%sdance2", "trophy_lose/%slose", "trophy_lose/%slose2"};
+	for (size_t slot = 0; slot < SDL_arraysize(s_testRetailNames); slot++)
+	{
+		for (size_t pose = 0; pose < SDL_arraysize(poses); pose++)
+		{
+			char file[64], relative[180];
+			SDL_snprintf(file, sizeof(file), poses[pose], s_testRetailNames[slot]);
+			SDL_snprintf(relative, sizeof(relative), "%s/models/%s.ctr", side, file);
+			CharacterImportFixture_Directory(work, relative);
+			CharacterImportFixture_WritePose(work, relative, 0);
+		}
+	}
+	for (int page = 1; page <= 2; page++)
+	{
+		char relative[180], path[NATIVE_CHARACTER_PATH_BYTES];
+		SDL_snprintf(relative, sizeof(relative), "%s/models/cutscenes%d.vrm", side, page);
+		if (!CharacterImport_Path(path, work, relative)) { CtrTest_Bail("character fixture path is too long"); }
+		CtrTest_WriteFile(path, "VRAM", 4);
+	}
+}
+
 /* Identical original and patched HI/MED/LOW models and names for every retail slot. */
 static void CharacterImportFixture_WriteRetail(const char *work)
 {
@@ -107,7 +136,7 @@ static void CharacterImportFixture_WriteRetail(const char *work)
 	{
 		for (size_t slot = 0; slot < SDL_arraysize(s_testRetailNames); slot++)
 		{
-			for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
+			for (int detail = 0; detail < NATIVE_CHARACTER_RACER_DETAILS; detail++)
 			{
 				char directory[NATIVE_CHARACTER_PATH_BYTES], relative[180];
 				SDL_snprintf(relative, sizeof(relative), "%s/models/racers/%s", side ? "patched" : "original", NativeCharacterLibrary_ModelKey(detail));
@@ -123,13 +152,21 @@ static void CharacterImportFixture_WriteRetail(const char *work)
 	}
 	CharacterImportFixture_WriteNames(work, "original/lang/en.lng", false);
 	CharacterImportFixture_WriteNames(work, "patched/lang/en.lng", false);
+	CharacterImportFixture_WritePodium(work, "original");
+	CharacterImportFixture_WritePodium(work, "patched");
 }
 
-/* Replaces Polar's HI and Crash's MED, yielding candidates for crash then polar.
-   Only Polar is renamed. */
+/* Replaces Polar's HI and LOW with the same bytes, both winning poses with different
+   ones, both losing poses with the same ones, and Crash's MED, yielding candidates
+   for crash then polar. Only Polar is renamed. */
 static void CharacterImportFixture_WriteChanged(const char *work)
 {
 	CharacterImportFixture_WriteModel(work, "patched/models/racers/hi/polar.ctr", 'X');
+	CharacterImportFixture_WriteModel(work, "patched/models/racers/low/polar.ctr", 'X');
+	CharacterImportFixture_WritePose(work, "patched/models/trophy_win/polardance.ctr", 'P');
+	CharacterImportFixture_WritePose(work, "patched/models/trophy_win/polardance2.ctr", 'Q');
+	CharacterImportFixture_WritePose(work, "patched/models/trophy_lose/polarlose.ctr", 'R');
+	CharacterImportFixture_WritePose(work, "patched/models/trophy_lose/polarlose2.ctr", 'R');
 	CharacterImportFixture_WriteModel(work, "patched/models/racers/med/crash.ctr", 'Y');
 	CharacterImportFixture_WriteNames(work, "patched/lang/en.lng", true);
 }

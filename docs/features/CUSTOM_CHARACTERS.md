@@ -19,10 +19,12 @@ start from the replaced character's. When the patch renames the replaced
 character, **Name** and **Short name** start from its new English names; otherwise
 the name combines the patch filename and the original character. Only modified
 HI/MED/LOW models are copied; a detail the patch leaves unchanged initially uses the
-best imported model. **Models**
-opens the same HI/MED/LOW selector and spinning preview used in character management.
-Each row can select any imported model, independently, or **Fallback**. Choosing a
-model changes only the pending import, not an already installed character.
+best imported model. Identical models are copied only once. Changed Adventure podium poses (winning and losing, for both
+of the game's podium texture variants) are imported too, unless the patch also
+changes the podium textures. **Models** opens the same selector and spinning
+preview used in character management. Each row can select any imported model,
+independently, or its fallback. Choosing a model changes only the pending import,
+not an already installed character.
 
 The importer also extracts a changed portrait and changed short voices. When the
 patch changes the source character's English XA voice set, all 19 recognized roles
@@ -60,6 +62,7 @@ engine = turn
 hi = models/hi.ctr
 med = fallback
 low = fallback
+podium_win = models/podium_win.ctr
 icon_pixels = icon/icon-4bpp.bin
 icon_clut = icon/icon-clut.bin
 ```
@@ -69,7 +72,13 @@ names the retail character providing everything the package does not supply.
 `mask` (`aku` or `uka`) and `engine` (`balanced`, `acceleration`, `speed`, `turn`
 or `max`) set the default mask and engine class; when omitted, the base
 character's are used. Mask modes and engine selection still apply on top. File paths are relative to the character directory. `fallback`, or
-omitting `med`/`low`, uses the base character's model for that detail. The game
+omitting `med`/`low`, uses the base character's model for that detail.
+`podium_win`, `podium_win_2`, `podium_lose` and `podium_lose_2` are optional
+Adventure podium poses for the two podium texture variants. A missing variant uses
+the other one and a missing losing pose uses the winning one; without any pose the
+character stands still on the podium as its HI model, kart and wheels included. Racing details
+accept only racer models and podium roles only podium poses.
+The game
 rescans the library at startup and when character selection opens.
 
 ## Manage characters
@@ -104,7 +113,11 @@ Changes are saved immediately, as in track management. From the pause menu, only
 ### Models
 
 The model selector has a row for each detail level: high (single-player), medium
-(two-player and opponents) and low (three and four players). Graphics and grid
+(two-player and opponents) and low (three and four players), followed by the
+winning and losing Adventure podium poses for each of the two podium texture
+variants. Racing rows list only racer models and podium rows only podium poses.
+A podium row on **Fallback** uses the model assigned to high detail, which stands
+still on the podium. The preview shows wheels only for racer models. Graphics and grid
 options use the same detail rules for custom and retail characters: for example,
 High Detail Split Screen uses high-detail models for the human racers. Use Left and Right
 to choose any model file in the character's directory, or the fallback to the

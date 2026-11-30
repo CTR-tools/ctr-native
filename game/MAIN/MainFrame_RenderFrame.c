@@ -875,6 +875,13 @@ void RenderAllTires(struct GameTracker *gGT)
 		DrawTires_Solid(gGT->threadBuckets[GHOST].thread, gGT_primMem, numPlyrCurrGame);
 		DrawTires_Reflection(gGT->threadBuckets[GHOST].thread, gGT_primMem, numPlyrCurrGame);
 	}
+
+	struct Thread *standIns = DrawTires_GetStandIns();
+	if (standIns != NULL)
+	{
+		DrawTires_Solid(standIns, gGT_primMem, numPlyrCurrGame);
+		DrawTires_Reflection(standIns, gGT_primMem, numPlyrCurrGame);
+	}
 }
 
 void RenderAllShadows(struct GameTracker *gGT)

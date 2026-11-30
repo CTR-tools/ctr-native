@@ -322,12 +322,12 @@ int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *entry) { s
 int NativeCharacterLibrary_SetModel(const struct NativeCharacterMetadata *entry, int detail, const char *relative) { (void)entry; (void)detail; (void)relative; return 1; }
 const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
 {
-	const char *paths[] = {entry->modelHi, entry->modelMed, entry->modelLow};
-	return detail >= 0 && detail < NATIVE_CHARACTER_MODEL_DETAILS && paths[detail][0] != '\0' ? paths[detail] : NULL;
+	return detail >= 0 && detail < NATIVE_CHARACTER_MODEL_DETAILS && entry->models[detail][0] != '\0' ? entry->models[detail] : NULL;
 }
 struct NativeCharacterModels *NativeCharacterLibrary_ScanModels(const struct NativeCharacterMetadata *entry) { return (struct NativeCharacterModels *)entry; }
 size_t NativeCharacterModels_Count(const struct NativeCharacterModels *models) { (void)models; return s_modelChoices; }
 const char *NativeCharacterModels_Get(const struct NativeCharacterModels *models, size_t index) { (void)models; return index < s_modelChoices ? (index == 0 ? "models/hi.ctr" : "models/med.ctr") : NULL; }
+bool NativeCharacterModels_IsPodium(const struct NativeCharacterModels *models, size_t index) { (void)models; (void)index; return false; }
 void NativeCharacterModels_Free(struct NativeCharacterModels *models) { (void)models; }
 int NativeCharacterLibrary_Delete(const struct NativeCharacterMetadata *entry) { (void)entry; s_characterInstalled = false; return 1; }
 void LOAD_PrepareCharacterIcons(void) {}
@@ -335,7 +335,7 @@ struct Icon *LOAD_GetCharacterIcon(struct CharacterReference reference) { (void)
 struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *path) { (void)baseID; (void)path; s_modelPrepares++; return NULL; }
 void LOAD_ReleaseCharacterModelCandidate(void) {}
 void MM_Characters_ClosePreview(void) {}
-void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID) { (void)window; (void)model; (void)baseID; }
+void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID, bool wheels) { (void)window; (void)model; (void)baseID; (void)wheels; }
 void RECTMENU_DrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *prims, u32 *ot,
                          Color a, Color b, Color c, Color d, s32 blend, s32 scale)
 {
@@ -1583,15 +1583,14 @@ static int TestModelSave(const struct NativeCharacterMetadata *entry, int detail
 {
 	(void)context;
 	struct NativeCharacterMetadata *edited = (struct NativeCharacterMetadata *)entry;
-	char *paths[] = {edited->modelHi, edited->modelMed, edited->modelLow};
-	if (relative == NULL) { paths[detail][0] = '\0'; }
+	if (relative == NULL) { edited->models[detail][0] = '\0'; }
 	else
 	{
 		size_t prefix = strlen(edited->directory), length = strlen(relative);
 		if (prefix + length + 2 > NATIVE_CHARACTER_PATH_BYTES) { return 0; }
-		memcpy(paths[detail], edited->directory, prefix);
-		paths[detail][prefix] = '/';
-		memcpy(paths[detail] + prefix + 1, relative, length + 1);
+		memcpy(edited->models[detail], edited->directory, prefix);
+		edited->models[detail][prefix] = '/';
+		memcpy(edited->models[detail] + prefix + 1, relative, length + 1);
 	}
 	return 1;
 }
@@ -1607,12 +1606,12 @@ static void TestSharedCharacterModelMenu(void)
 	s_modelChoices = 2;
 	CTR_TEST_CHECK(MM_CharacterModels_Open(&menu, entry), "the shared model menu scans the staged package independently of the installed library");
 	MM_CharacterModels_Update(&menu, entry, BTN_RIGHT, TestModelSave, NULL);
-	CTR_TEST_CHECK(strstr(entry->modelHi, "models/hi.ctr") != NULL, "right from fallback selects the first available model");
+	CTR_TEST_CHECK(strstr(entry->models[NATIVE_CHARACTER_MODEL_HI], "models/hi.ctr") != NULL, "right from fallback selects the first available model");
 	MM_CharacterModels_Update(&menu, entry, BTN_DOWN, TestModelSave, NULL);
 	MM_CharacterModels_Update(&menu, entry, BTN_RIGHT, TestModelSave, NULL);
-	CTR_TEST_CHECK(strcmp(entry->modelHi, entry->modelMed) == 0, "the same available model can be selected independently for MED");
+	CTR_TEST_CHECK(strcmp(entry->models[NATIVE_CHARACTER_MODEL_HI], entry->models[NATIVE_CHARACTER_MODEL_MED]) == 0, "the same available model can be selected independently for MED");
 	MM_CharacterModels_Update(&menu, entry, BTN_LEFT, TestModelSave, NULL);
-	CTR_TEST_CHECK(entry->modelHi[0] != '\0' && entry->modelMed[0] == '\0', "changing MED to fallback preserves HI");
+	CTR_TEST_CHECK(entry->models[NATIVE_CHARACTER_MODEL_HI][0] != '\0' && entry->models[NATIVE_CHARACTER_MODEL_MED][0] == '\0', "changing MED to fallback preserves HI");
 	int prepares = s_modelPrepares;
 	MM_CharacterModels_Draw(&menu, entry, &s_tracker, s_buffer.otMem.uiOT);
 	CTR_TEST_CHECK(s_modelPrepares == prepares, "drawing uses the preview prepared during input and performs no model discovery or loading");

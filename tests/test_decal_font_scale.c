@@ -36,7 +36,7 @@ const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index)
 }
 const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
 {
-	return entry != NULL && detail == NATIVE_CHARACTER_MODEL_HI && entry->modelHi[0] != '\0' ? entry->modelHi : NULL;
+	return entry != NULL && detail == NATIVE_CHARACTER_MODEL_HI && entry->models[NATIVE_CHARACTER_MODEL_HI][0] != '\0' ? entry->models[NATIVE_CHARACTER_MODEL_HI] : NULL;
 }
 s16 SelectProfile_AdvMultiplayerPartner(const struct AdvMultiplayerSettings *settings)
 {

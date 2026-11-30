@@ -902,6 +902,12 @@ int main(int argc, char **argv)
 				       entry->shortVoices[0][0] ? "custom" : "fallback", entry->shortVoices[1][0] ? "custom" : "fallback");
 				int lines = 0;
 				for (int line = 0; line < NATIVE_CHARACTER_XA_VOICES; line++) { lines += entry->xaVoices[line][0] != '\0'; }
+				for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
+				{
+					const char *model = NativeCharacterLibrary_ModelPath(entry, detail);
+					printf("%s=%s%s", NativeCharacterLibrary_ModelKey(detail), model != NULL ? strrchr(model, '/') + 1 : "fallback",
+					       detail + 1 < NATIVE_CHARACTER_MODEL_DETAILS ? " " : "\n");
+				}
 				printf("icon=%s XA=%d\n", entry->iconPixels[0] && strstr(entry->iconPixels, "/icon/pixels.bin") != NULL ? "custom" : "fallback", lines);
 				if (argc == 5)
 				{

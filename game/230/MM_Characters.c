@@ -880,7 +880,7 @@ static void MM_Characters_OpenPreview(struct GameTracker *gGT, struct PushBuffer
 	}
 }
 
-void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID)
+void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID, bool wheels)
 {
 	enum { PREVIEW_PLAYER = MM_CHARACTER_PREVIEW_PLAYER };
 	struct GameTracker *gGT = GAME_TRACKER;
@@ -893,6 +893,7 @@ void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int base
 	                  MM_CHARACTER_SELECT_LAYOUT_DRIVER_POS_Z[MM_CHARACTER_SELECT_LAYOUT_1P]};
 	SVec3 rot = {MM_CHARACTER_SELECT_DRIVER_ROT.x, (s16)(MM_CHARACTER_SELECT_DRIVER_ROT.y + s_characterPreview.angle), MM_CHARACTER_SELECT_DRIVER_ROT.z};
 	MenuModelPreview_Present(PREVIEW_PLAYER, window, model, baseID, &position, &rot, MM_CHARACTER_SELECT_DISTANCE_TO_SCREEN, true);
+	if (!wheels) { gGT->drivers[PREVIEW_PLAYER]->wheelSize = 0; }
 	s_characterPreview.angle += MM_CHARACTER_SELECT_SPIN_STEP;
 
 	Color color;

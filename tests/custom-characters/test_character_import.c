@@ -25,14 +25,26 @@ static void CharacterImportTest_Discovery(const char *root)
 	const struct NativeCharacterImportCandidate *first = NativeCharacterImport_Get(batch, 0);
 	const struct NativeCharacterImportCandidate *second = NativeCharacterImport_Get(batch, 1);
 	if (first == NULL || second == NULL) { CtrTest_Bail("character fixtures were not discovered"); }
-	CTR_TEST_CHECK(strcmp(first->metadata.base, "crash") == 0 && strstr(first->metadata.modelMed, "/models/med.ctr") != NULL &&
-	               strcmp(first->metadata.modelHi, first->metadata.modelMed) == 0 &&
-	               strcmp(first->metadata.modelLow, first->metadata.modelMed) == 0,
+	CTR_TEST_CHECK(strcmp(first->metadata.base, "crash") == 0 && strstr(first->metadata.models[NATIVE_CHARACTER_MODEL_MED], "/models/med.ctr") != NULL &&
+	               strcmp(first->metadata.models[NATIVE_CHARACTER_MODEL_HI], first->metadata.models[NATIVE_CHARACTER_MODEL_MED]) == 0 &&
+	               strcmp(first->metadata.models[NATIVE_CHARACTER_MODEL_LOW], first->metadata.models[NATIVE_CHARACTER_MODEL_MED]) == 0,
 	               "a MED-only replacement uses MED for HI and LOW rather than the retail fallback");
-	CTR_TEST_CHECK(strcmp(second->metadata.base, "polar") == 0 && strstr(second->metadata.modelHi, "/models/hi.ctr") != NULL &&
-	               strcmp(second->metadata.modelMed, second->metadata.modelHi) == 0 &&
-	               strcmp(second->metadata.modelLow, second->metadata.modelHi) == 0,
+	CTR_TEST_CHECK(strcmp(second->metadata.base, "polar") == 0 && strstr(second->metadata.models[NATIVE_CHARACTER_MODEL_HI], "/models/hi.ctr") != NULL &&
+	               strcmp(second->metadata.models[NATIVE_CHARACTER_MODEL_MED], second->metadata.models[NATIVE_CHARACTER_MODEL_HI]) == 0 &&
+	               strcmp(second->metadata.models[NATIVE_CHARACTER_MODEL_LOW], second->metadata.models[NATIVE_CHARACTER_MODEL_HI]) == 0,
 	               "missing details default to the highest-quality imported model");
+	CTR_TEST_CHECK(strstr(second->metadata.models[NATIVE_CHARACTER_MODEL_PODIUM_WIN], "/models/podium_win.ctr") != NULL &&
+	               strstr(second->metadata.models[NATIVE_CHARACTER_MODEL_PODIUM_WIN_2], "/models/podium_win_2.ctr") != NULL &&
+	               first->metadata.models[NATIVE_CHARACTER_MODEL_PODIUM_WIN][0] == '\0',
+	               "changed podium poses are imported for each VRAM variant; unchanged ones fall back to HI");
+	char duplicate[2][NATIVE_CHARACTER_PATH_BYTES];
+	SDL_PathInfo duplicateInfo;
+	CharacterImport_Path(duplicate[0], second->metadata.directory, "models/low.ctr");
+	CharacterImport_Path(duplicate[1], second->metadata.directory, "models/podium_lose_2.ctr");
+	CTR_TEST_CHECK(strstr(second->metadata.models[NATIVE_CHARACTER_MODEL_PODIUM_LOSE], "/models/podium_lose.ctr") != NULL &&
+	               strcmp(second->metadata.models[NATIVE_CHARACTER_MODEL_PODIUM_LOSE_2], second->metadata.models[NATIVE_CHARACTER_MODEL_PODIUM_LOSE]) == 0 &&
+	               !SDL_GetPathInfo(duplicate[0], &duplicateInfo) && !SDL_GetPathInfo(duplicate[1], &duplicateInfo),
+	               "byte-identical racing and podium variants share one imported file");
 	CTR_TEST_CHECK(strcmp(first->metadata.mask, "aku") == 0 && strcmp(first->metadata.engine, "speed") == 0 &&
 	               strcmp(second->metadata.mask, "aku") == 0 && strcmp(second->metadata.engine, "speed") == 0,
 	               "mask and engine start from the source character's retail defaults");
@@ -63,18 +75,22 @@ static void CharacterImportTest_Discovery(const char *root)
 	CTR_TEST_CHECK(!NativeCharacterImport_Update(batch, 0, &fields, true) &&
 	               strcmp(first->metadata.name, "Edited") == 0, "review rejects text longer than the manifest field");
 	CTR_TEST_CHECK(NativeCharacterImport_SetModel(batch, 0, NATIVE_CHARACTER_MODEL_HI, "models/med.ctr") &&
-	               strcmp(first->metadata.modelHi, first->metadata.modelMed) == 0,
+	               strcmp(first->metadata.models[NATIVE_CHARACTER_MODEL_HI], first->metadata.models[NATIVE_CHARACTER_MODEL_MED]) == 0,
 	               "import review can assign one available model to independent detail levels");
 	CTR_TEST_CHECK(!NativeCharacterImport_SetModel(batch, 0, NATIVE_CHARACTER_MODEL_HI, "../outside.ctr") &&
 	               !NativeCharacterImport_SetModel(batch, 0, NATIVE_CHARACTER_MODEL_HI, "missing.ctr") &&
-	               strcmp(first->metadata.modelHi, first->metadata.modelMed) == 0,
+	               strcmp(first->metadata.models[NATIVE_CHARACTER_MODEL_HI], first->metadata.models[NATIVE_CHARACTER_MODEL_MED]) == 0,
 	               "invalid review model choices preserve the existing selection");
-	CTR_TEST_CHECK(NativeCharacterImport_SetModel(batch, 0, NATIVE_CHARACTER_MODEL_HI, NULL) && first->metadata.modelHi[0] == '\0',
+	CTR_TEST_CHECK(NativeCharacterImport_SetModel(batch, 0, NATIVE_CHARACTER_MODEL_HI, NULL) && first->metadata.models[NATIVE_CHARACTER_MODEL_HI][0] == '\0',
 	               "import review can independently restore the retail fallback");
+	CTR_TEST_CHECK(!NativeCharacterImport_SetModel(batch, 1, NATIVE_CHARACTER_MODEL_HI, "models/podium_win.ctr") &&
+	               !NativeCharacterImport_SetModel(batch, 1, NATIVE_CHARACTER_MODEL_PODIUM_LOSE, "models/hi.ctr") &&
+	               NativeCharacterImport_SetModel(batch, 1, NATIVE_CHARACTER_MODEL_PODIUM_LOSE, "models/podium_win.ctr"),
+	               "racing details take racer models and podium roles take podium poses");
 	struct NativeCharacterMetadata *snapshot = malloc(sizeof(*snapshot));
 	if (snapshot == NULL) { CtrTest_Bail("cannot allocate metadata snapshot"); }
 	CTR_TEST_CHECK(NativeCharacterLibrary_ReadMetadata(first->metadata.directory, snapshot) &&
-	               strcmp(snapshot->name, "Edited") == 0 && snapshot->modelHi[0] == '\0' && snapshot->modelMed[0] != '\0' &&
+	               strcmp(snapshot->name, "Edited") == 0 && snapshot->models[NATIVE_CHARACTER_MODEL_HI][0] == '\0' && snapshot->models[NATIVE_CHARACTER_MODEL_MED][0] != '\0' &&
 	               strcmp(snapshot->mask, "uka") == 0 && strcmp(snapshot->engine, "max") == 0,
 	               "prepared manifests round trip through the library owner with explicit missing-detail fallback");
 	CharacterImport_Path(snapshot->iconPixels, snapshot->directory, "icon/pixels.bin");
@@ -115,6 +131,14 @@ static void CharacterImportTest_Discovery(const char *root)
 	               "renaming the patch file does not change a detected character's identity");
 	NativeCharacterImport_Destroy(again);
 	char changed[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterImport_Path(changed, work, "patched/models/cutscenes2.vrm");
+	CtrTest_WriteFile(changed, "RETEXTURED", 10);
+	again = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_Discover(again, work, "Retextured", &cancel) == LNG_TRACK_RESULT_OK &&
+	               NativeCharacterImport_Count(again) == 2 &&
+	               NativeCharacterImport_Get(again, 1)->metadata.models[NATIVE_CHARACTER_MODEL_PODIUM_WIN][0] == '\0',
+	               "podium poses are not imported when the patch retextures the cutscene VRAM");
+	NativeCharacterImport_Destroy(again);
 	CharacterImport_Path(changed, work, "patched/models/racers/hi/polar.ctr");
 	CtrTest_WriteFile(changed, "invalid", 7);
 	again = NativeCharacterImport_Create(TestRetailSource);

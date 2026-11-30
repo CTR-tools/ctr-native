@@ -13,6 +13,7 @@ struct CharacterModelMenu
 	const char *message;
 	struct Model *preview;
 	int previewBase;
+	bool previewWheels;
 };
 typedef int (*CharacterModelMenuSave)(const struct NativeCharacterMetadata *, int, const char *, void *);
 int MM_CharacterModels_Open(struct CharacterModelMenu *menu, const struct NativeCharacterMetadata *entry);

@@ -616,6 +616,7 @@ void MainInit_FinalizeInit(struct GameTracker *gGT)
 		CS_Cutscene_Start();
 	}
 
+	DrawTires_SetStandIns(NULL);
 	if ((gGT->gameMode1 & ADVENTURE_ARENA) != 0)
 	{
 		// 0

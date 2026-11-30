@@ -431,6 +431,9 @@ void *RenderBucket_QueueNonLevInstances(struct Item *item, struct OTMem *otMem, 
 void RenderBucket_Execute(void *param_1, struct PrimMem *param_2);
 void DrawTires_Solid(struct Thread *thread, struct PrimMem *primMem, u8 numPlyr);
 void DrawTires_Reflection(struct Thread *thread, struct PrimMem *primMem, u8 numPlyr);
+// Extra tire threads drawn with the drivers'; level initialization clears them.
+void DrawTires_SetStandIns(struct Thread *threads);
+struct Thread *DrawTires_GetStandIns(void);
 void Torch_Main(void *particleList_heatWarp, struct PushBuffer *pb, struct PrimMem *primMem, u8 numPlyr, int swapchainIndex);
 void AnimateWater1P(int timer, int numWaterVertices, struct WaterVert *waterVert, const struct TextureLayout *waterEnvMap, int *visOVertList);
 void AnimateQuad(int timer, int numSCVert, struct SCVert *scVert, int *visSCVertList);
@@ -750,6 +753,8 @@ int VehBirth_EngineClassForPlayer(int player, int defaultClass);
 void VehBirth_EngineAudio_AllPlayers(void);
 void VehBirth_TireSprites(struct Thread *t);
 void VehBirth_SetWheelSizeForCharacter(struct Driver *driver, int character);
+// Default tire sprites, wheel size and color, without any other driver state.
+void VehBirth_SetTireAppearance(struct Driver *driver);
 void VehBirth_NonGhost(struct Thread *t, int index);
 struct Driver *VehBirth_Player(int index);
 
@@ -944,7 +949,8 @@ void MM_Characters_BackupIDs(void);
 void MM_Characters_PreventOverlap(void);
 void MM_Characters_RestoreIDs(void);
 void MM_Characters_HideDrivers(void);
-void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID);
+// Racer models show their wheels; podium poses have no kart to put them on.
+void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID, bool wheels);
 void MM_Characters_ClosePreview(void);
 b32 MM_Characters_PreviewActive(void);
 void MM_Characters_MenuProc(struct RectMenu *unused);
@@ -1205,6 +1211,9 @@ void CS_Thread_Particles(struct Thread *t);
 void CS_Thread_InterpolateFramesMS(struct Thread *t);
 void CS_Thread_ThTick(struct Thread *t);
 struct Thread *CS_Thread_Init(s32 modelID, const char *name, struct CsThreadInitData *initData, s16 yawOffset, struct Thread *parent);
+// Gives a podium rank its own model, which may share its ID with another rank's. A model
+// without animations stands still; the dance follows the rank rather than the shared ID.
+void CS_Thread_SetPodiumModel(struct Thread *t, struct Model *model, b32 celebrates);
 void CS_Podium_Prize_ThDestroy(struct Thread *t);
 void CS_Podium_Prize_Spin(struct Instance *inst, struct Prize *prize);
 void CS_Podium_Prize_ThTick1(struct Thread *th);
@@ -1214,6 +1223,8 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 void CS_Podium_Stand_ThTick(struct Thread *t);
 void CS_Podium_Stand_Init(struct CsThreadInitData *podiumData);
 void CS_Podium_FullScene_Init(void);
+// Hides the top two ranks while the camera pan would draw them over the podium columns.
+void CS_Podium_UpdateRankVisibility(struct Instance *inst);
 void CS_DestroyPodium_StartDriving(void);
 void CS_Credits_Init(void);
 char *CS_Credits_GetNextString(char *str);

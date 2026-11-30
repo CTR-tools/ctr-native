@@ -16,7 +16,7 @@ const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index)
 
 const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
 {
-	return entry != NULL && detail == NATIVE_CHARACTER_MODEL_HI && entry->modelHi[0] != '\0' ? entry->modelHi : NULL;
+	return entry != NULL && detail == NATIVE_CHARACTER_MODEL_HI && entry->models[NATIVE_CHARACTER_MODEL_HI][0] != '\0' ? entry->models[NATIVE_CHARACTER_MODEL_HI] : NULL;
 }
 
 static b32 IsUnlocked(s16 characterID)
@@ -93,7 +93,7 @@ static void TestCustomRoster(void)
 	{
 		snprintf(s_characters[i].identity, sizeof(s_characters[i].identity), "custom-%u", (unsigned)i);
 		strcpy(s_characters[i].base, "papu");
-		strcpy(s_characters[i].modelHi, "model.ctr");
+		strcpy(s_characters[i].models[NATIVE_CHARACTER_MODEL_HI], "model.ctr");
 		strcpy(s_characters[i].directory, "voices");
 		s_characters[i].active = true;
 	}

@@ -1,6 +1,7 @@
 #include <platform/custom-characters/native_character_model.h>
 #include <platform/native_dram_validate.h>
 #include <platform/native_external_file.h>
+#include <SDL3/SDL.h>
 
 #include <stdint.h>
 
@@ -9,6 +10,8 @@ enum
 	CHARACTER_MODEL_FILE_PREFIX_BYTES = 4,
 	CHARACTER_MODEL_GROUP_BYTES = 24,
 	CHARACTER_MODEL_HEADER_BYTES = 64,
+	CHARACTER_MODEL_ID_OFFSET = 16,
+	CHARACTER_MODEL_NO_ID = 0xffff,
 	CHARACTER_MODEL_COUNT_OFFSET = 18,
 	CHARACTER_MODEL_HEADERS_OFFSET = 20,
 };
@@ -48,4 +51,15 @@ int NativeCharacterModel_Read(struct NativeExternalFile *file, void *destination
 {
 	return NativeExternalFile_Read(file, destination, capacity) &&
 	       NativeCharacterModel_CheckEnvelope(destination, NativeExternalFile_Size(file));
+}
+
+bool NativeCharacterModel_IsPodiumPose(const char *path)
+{
+	unsigned char id[2];
+	SDL_IOStream *stream = SDL_IOFromFile(path, "rb");
+	if (stream == NULL) { return false; }
+	bool read = SDL_SeekIO(stream, CHARACTER_MODEL_FILE_PREFIX_BYTES + CHARACTER_MODEL_ID_OFFSET, SDL_IO_SEEK_SET) >= 0 &&
+	            SDL_ReadIO(stream, id, sizeof(id)) == sizeof(id);
+	SDL_CloseIO(stream);
+	return read && ((unsigned int)id[0] | (unsigned int)id[1] << 8) != CHARACTER_MODEL_NO_ID;
 }

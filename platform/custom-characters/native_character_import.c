@@ -144,6 +144,60 @@ static void CharacterImport_Key(char *out, size_t size, const char *text)
 	out[n] = '\0';
 }
 
+/* CTR-tools file of a model role for one side ("original" or "patched") of the patch. */
+static bool CharacterImport_SourcePath(char *out, const char *work, const char *side, const char *slot, int role)
+{
+	static const char *const podiumDirectories[] = {"trophy_win", "trophy_win", "trophy_lose", "trophy_lose"};
+	static const char *const podiumSuffixes[] = {"dance", "dance2", "lose", "lose2"};
+	char relative[160];
+	if (role < NATIVE_CHARACTER_RACER_DETAILS)
+	{
+		SDL_snprintf(relative, sizeof(relative), "%s/models/racers/%s/%s.ctr", side, NativeCharacterLibrary_ModelKey(role), slot);
+	}
+	else
+	{
+		int pose = role - NATIVE_CHARACTER_RACER_DETAILS;
+		SDL_snprintf(relative, sizeof(relative), "%s/models/%s/%s%s.ctr", side, podiumDirectories[pose], slot, podiumSuffixes[pose]);
+	}
+	return CharacterImport_Path(out, work, relative);
+}
+
+/* Podium poses draw from the cutscene VRAM pages; poses of a patch that retextures
+   them are not imported. Unreadable pages count as changed. */
+static bool CharacterImport_PodiumTexturesChanged(const char *work, SDL_AtomicInt *cancel)
+{
+	static const char *const pages[] = {"models/cutscenes1.vrm", "models/cutscenes2.vrm"};
+	for (size_t i = 0; i < SDL_arraysize(pages); i++)
+	{
+		char relative[64], original[NATIVE_CHARACTER_PATH_BYTES], patched[NATIVE_CHARACTER_PATH_BYTES];
+		uint64_t unused = 0;
+		SDL_snprintf(relative, sizeof(relative), "original/%s", pages[i]);
+		if (!CharacterImport_Path(original, work, relative)) { return true; }
+		SDL_snprintf(relative, sizeof(relative), "patched/%s", pages[i]);
+		if (!CharacterImport_Path(patched, work, relative) || CharacterImport_Compare(original, patched, &unused, cancel) != 0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+/* The file already imported for an earlier role with the same bytes, so identical
+   variants share one copy. */
+static const char *CharacterImport_SharedModel(const struct NativeCharacterMetadata *metadata, const bool *changed,
+    char (*sources)[NATIVE_CHARACTER_PATH_BYTES], int detail, SDL_AtomicInt *cancel)
+{
+	for (int earlier = 0; earlier < detail; earlier++)
+	{
+		uint64_t unused = 0;
+		if (changed[earlier] && CharacterImport_Compare(sources[earlier], sources[detail], &unused, cancel) == 0)
+		{
+			return metadata->models[earlier];
+		}
+	}
+	return NULL;
+}
+
 static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharacterImport *batch,
     const char *work, const char *name, const struct CharacterImportText *text, SDL_AtomicInt *cancel)
 {
@@ -152,6 +206,8 @@ static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharact
 	{
 		return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
 	}
+	int roles = CharacterImport_PodiumTexturesChanged(work, cancel) ? NATIVE_CHARACTER_RACER_DETAILS : NATIVE_CHARACTER_MODEL_DETAILS;
+	if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
 	for (size_t slot = 0; slot < batch->slots; slot++)
 	{
 		struct NativeCharacterRetailSource source = {0};
@@ -162,14 +218,21 @@ static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharact
 		/* The slot keeps identities distinct when custom short names collide. */
 		uint64_t hash = (UINT64_C(14695981039346656037) ^ slot) * UINT64_C(1099511628211);
 		bool any = false;
-		for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
+		for (int detail = 0; detail < roles; detail++)
 		{
 			if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
-			char relative[128], original[NATIVE_CHARACTER_PATH_BYTES];
-			SDL_snprintf(relative, sizeof(relative), "original/models/racers/%s/%s.ctr", NativeCharacterLibrary_ModelKey(detail), slotName);
-			if (!CharacterImport_Path(original, work, relative)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-			SDL_snprintf(relative, sizeof(relative), "patched/models/racers/%s/%s.ctr", NativeCharacterLibrary_ModelKey(detail), slotName);
-			if (!CharacterImport_Path(sources[detail], work, relative)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
+			char original[NATIVE_CHARACTER_PATH_BYTES];
+			if (!CharacterImport_SourcePath(original, work, "original", slotName, detail) ||
+			    !CharacterImport_SourcePath(sources[detail], work, "patched", slotName, detail))
+			{
+				return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
+			}
+			/* Podium poses are optional extraction results; racing models are required. */
+			SDL_PathInfo info;
+			if (detail >= NATIVE_CHARACTER_RACER_DETAILS && (!SDL_GetPathInfo(original, &info) || !SDL_GetPathInfo(sources[detail], &info)))
+			{
+				continue;
+			}
 			/* Include the role even when two variants have identical bytes. */
 			hash = (hash ^ (unsigned int)detail) * UINT64_C(1099511628211);
 			int different = CharacterImport_Compare(original, sources[detail], &hash, cancel);
@@ -206,23 +269,33 @@ static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharact
 		{
 			return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
 		}
-		char *models[] = {metadata->modelHi, metadata->modelMed, metadata->modelLow};
 		const char *best = NULL;
 		for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
 		{
 			if (!changed[detail]) { continue; }
-			char file[32];
-			SDL_snprintf(file, sizeof(file), "%s.ctr", NativeCharacterLibrary_ModelKey(detail));
-			if (!CharacterImport_Path(models[detail], modelsDirectory, file) || !SDL_CopyFile(sources[detail], models[detail]))
+			const char *shared = CharacterImport_SharedModel(metadata, changed, sources, detail, cancel);
+			if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
+			if (shared != NULL)
 			{
-				return LNG_EXPANDED_IMPORT_INVALID_FILES;
+				SDL_strlcpy(metadata->models[detail], shared, NATIVE_CHARACTER_PATH_BYTES);
 			}
-			if (best == NULL) { best = models[detail]; }
+			else
+			{
+				char file[32];
+				SDL_snprintf(file, sizeof(file), "%s.ctr", NativeCharacterLibrary_ModelKey(detail));
+				if (!CharacterImport_Path(metadata->models[detail], modelsDirectory, file) ||
+				    !SDL_CopyFile(sources[detail], metadata->models[detail]))
+				{
+					return LNG_EXPANDED_IMPORT_INVALID_FILES;
+				}
+			}
+			if (best == NULL && detail < NATIVE_CHARACTER_RACER_DETAILS) { best = metadata->models[detail]; }
 		}
-		/* Details run from highest quality; unchanged ones reuse the best imported model, never the retail fallback. */
-		for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
+		/* Racing details run from highest quality; unchanged ones reuse the best imported model,
+		   never the retail fallback. Unchanged podium poses stay empty and show the HI model. */
+		for (int detail = 0; best != NULL && detail < NATIVE_CHARACTER_RACER_DETAILS; detail++)
 		{
-			if (!changed[detail]) { SDL_strlcpy(models[detail], best, NATIVE_CHARACTER_PATH_BYTES); }
+			if (!changed[detail]) { SDL_strlcpy(metadata->models[detail], best, NATIVE_CHARACTER_PATH_BYTES); }
 		}
 		if (!NativeCharacterLibrary_WriteImportManifest(metadata)) { return LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED; }
 		item->candidate.included = true;

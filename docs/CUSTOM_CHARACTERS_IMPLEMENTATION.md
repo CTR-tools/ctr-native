@@ -33,8 +33,12 @@ model file is not a scan error: loading falls back per detail.
 The library owns edits. `NativeCharacterLibrary_Save` validates an edited copy,
 rewrites `character.ini` through `NativeIni_Update` (which keeps comments, audio
 and unknown keys) and publishes the entry in place, so borrowed entry addresses
-stay valid. `NativeCharacterLibrary_SetModel` assigns any package `.ctr` file, as
-listed by `NativeCharacterLibrary_ScanModels`, to one detail. `Delete` removes only
+stay valid. `NativeCharacterLibrary_SetModel` assigns a package `.ctr` file, as
+listed by `NativeCharacterLibrary_ScanModels`, to one role. `NativeCharacterModel_IsPodiumPose`
+tells the roles apart by the model ID in the file: racer models carry none (-1), while podium
+poses keep their dance model's. Racing details accept only racer models and podium roles only
+poses; the model menu skips files of the other role. A podium role left on its fallback uses
+the HI model. `Delete` removes only
 an immediate child of the library root (`NativeExternalFile_IsImmediateChild`,
 `NativeExternalFile_RemoveTree`, shared with track import) and rescans, which
 invalidates entry pointers; the menu therefore navigates by identity.
@@ -75,10 +79,17 @@ Source slots are retail IDs. When the job starts, the game supplies
 names, and the indices of its long and short display names in `lang/en.lng`. A
 display name differing from retail and valid as manifest text becomes `name` or
 `short_name`; otherwise the name combines the patch filename and slot.
+Podium poses compare `models/trophy_win/<slot>dance{,2}.ctr` and
+`models/trophy_lose/<slot>lose{,2}.ctr`; only changed variants are copied, and
+unchanged ones stay empty to show the HI model. They are skipped when
+`models/cutscenes1.vrm` or `cutscenes2.vrm` changed, since poses drawing from those
+retextured pages would show retail textures. A podium-only change still yields a
+candidate, with retail racing models. Every compared role contributes to the identity hash.
 Changed models must pass `NativeCharacterModel_Read`; this checks the envelope,
 not all nested geometry, texture or animation data. Unchanged variants are not
 copied; they default to the highest-quality imported variant, never to retail
-fallback, which review can still select explicitly.
+fallback, which review can still select explicitly. Changed variants with identical
+bytes are copied once and share that file.
 
 Candidate identity is `xdelta:<key>:<hash>` and its package directory `<key>-<hash>`.
 The key is the custom short name, lowercased with each run of other characters
@@ -155,7 +166,28 @@ preserving the aligned memory reserve for pools, clipping and visibility lists.
 Hub models are prepared in the main pack before allocating the reusable hub
 subpacks. Their reserve covers both subpacks and the largest sector-aligned hub
 pointer table, so models survive connected-hub swaps without occupying hub memory.
-Driver snapshots keep one path per detail. `game/LOAD/LOAD_CharacterDetail.h`
+Driver snapshots keep one path per model role. `Podium_InitModels` copies the
+snapshots of custom racers on the podium into `sdata->customPodium`, because the hub
+replaces the racers before the podium loads. `character_podium.h` resolves each
+rank's file for the hub's VRAM variant: the matching pose, the other variant, the
+winning pose for a missing losing pose, then the HI model. The podium load stage
+reads that file into the swapped hub pack, reserving room for every retail podium
+file still to be queued, and gives it the dance model ID the cutscene scripts use;
+a rank whose file does not fit keeps its retail dance. A HI model replaces its
+animations with the middle frame of its driving animation. Ranks spawn by model ID,
+and racers with the same base share it, so `CS_Podium_FullScene_Init` hands each
+rank the model loaded for it through `CS_Thread_SetPodiumModel`. That also picks
+the rank's dance by its position rather than by the shared ID, and gives a model
+without animations the default script, so it stands still instead of turning with
+the dance; custom poses are often static models too. Only drivers draw wheels, so
+each rank the loader recorded in `sdata->customPodiumShowsKart` as showing the HI
+model also gets a tire stand-in: a thread whose Driver holds the base's wheel size, the tire sprites and
+the instance's scale. `DrawTires_SetStandIns` hands the list to `RenderAllTires`;
+the podium clears it when it ends and level initialization clears it too. The
+model menu previews podium poses without wheels. Retail hides the top two ranks for part of the camera pan,
+where they would be drawn over the podium columns, matching them by model ID.
+`CS_Podium_UpdateRankVisibility` matches each rank by its own model instead, so ranks
+sharing a base do not hide each other, and shows them again once the pan ends. `game/LOAD/LOAD_CharacterDetail.h`
 owns the detail policy used by both retail model-file requests and custom model
 resolution, including High Detail Split Screen, extended grids, special races
 and standalone AI models. An empty path loads the base's retail model.
@@ -277,9 +309,9 @@ ownership and upload handling.
 
 Custom resources cover human selection, random AI, Adventure profiles/hub driving, HI/MED/LOW racing models, HI previews, voices and
 icons in race standings, progress portraits and current-race/cup/versus/battle
-results. Race HUD names, podium models and retail-only historical records retain
-the retail base. Custom podium models, persistent custom records and automatic
-character patch import are outside the supported path. MED/LOW models may
+results, and Adventure podium models. Race HUD names, podium music and trophy girl,
+and retail-only historical records retain the retail base. Persistent custom
+records are outside the supported path. MED/LOW models may
 reference textures the menu preview does not load.
 
 Model admission checks the outer envelope and relocation table, not every nested
