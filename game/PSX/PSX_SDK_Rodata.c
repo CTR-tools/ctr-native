@@ -54,7 +54,11 @@ struct PsxSdkRodataCdGpuHead
 	char gpuSysId[56];
 	char gpuResetGraphInfo[32];
 	char gpuResetGraphCall[20];
-	char gpuSetGraphDebug[44];
+};
+
+struct PsxSdkRodataGpuSetQue
+{
+	char alignPad[1];
 	char gpuSetGraphQue[20];
 };
 
@@ -74,11 +78,15 @@ struct PsxSdkRodataGpuClearOTag
 	char clearOTagCall[24];
 };
 
-struct PsxSdkRodataGpuDispVsync
+struct PsxSdkRodataGpuDrawOTagEnv
 {
 	char alignPad[3];
 	char drawOTagEnvCall[28];
-	char putDispEnvCall[24];
+};
+
+struct PsxSdkRodataGpuTimeoutVsync
+{
+	char alignPad[3];
 	char gpuTimeoutFmt[52];
 	char loadImage2Name[12];
 	char vsyncTimeout[16];
@@ -183,7 +191,10 @@ const struct PsxSdkRodataCdGpuHead psxSdkRodataCdGpuHead CTR_PSX_MATCH_SECTION("
     "$Id: sys.c,v 1.140 1998/01/12 07:52:27 noda Exp yos $",
     "ResetGraph:jtb=%08x,env=%08x\n",
     "ResetGraph(%d)...\n",
-    "SetGraphDebug:level:%d,type:%d reverse:%d\n",
+};
+
+const struct PsxSdkRodataGpuSetQue psxSdkRodataGpuSetQue CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_set_que") = {
+    {0},
     "SetGrapQue(%d)...\n",
 };
 
@@ -196,8 +207,16 @@ const struct PsxSdkRodataGpuClearOTag psxSdkRodataGpuClearOTag CTR_PSX_MATCH_SEC
     "ClearOTag(%08x,%d)...\n",
 };
 
-const struct PsxSdkRodataGpuDispVsync psxSdkRodataGpuDispVsync CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_disp_vsync") = {
-    {0}, "DrawOTagEnv(%08x,&08x)...\n", "PutDispEnv(%08x)...\n", "GPU timeout:que=%d,stat=%08x,chcr=%08x,madr=%08x\n", "LoadImage2", "VSync: timeout\n",
+const struct PsxSdkRodataGpuDrawOTagEnv psxSdkRodataGpuDrawOTagEnv CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_draw_otag_env") = {
+    {0},
+    "DrawOTagEnv(%08x,&08x)...\n",
+};
+
+const struct PsxSdkRodataGpuTimeoutVsync psxSdkRodataGpuTimeoutVsync CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_timeout_vsync") = {
+    {0},
+    "GPU timeout:que=%d,stat=%08x,chcr=%08x,madr=%08x\n",
+    "LoadImage2",
+    "VSync: timeout\n",
 };
 
 const struct PsxSdkRodataIoAndTables psxSdkRodataIoAndTables CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_io_and_tables") = {

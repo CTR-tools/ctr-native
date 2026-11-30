@@ -30,9 +30,28 @@ struct PsxGpuJumpTable
 	s32 (*sync)(s32 mode);
 };
 
+struct PsxGpuU16Rect
+{
+	volatile u16 x;
+	volatile u16 y;
+	volatile u16 w;
+	volatile u16 h;
+};
+
+union PsxGpuDispEnvStorage
+{
+	DISPENV env;
+	struct
+	{
+		struct PsxGpuU16Rect disp;
+		struct PsxGpuU16Rect screen;
+		u32 flagsWord;
+	} raw;
+};
+
 struct PsxGpuEnv
 {
-	volatile u8 version;
+	u8 version;
 	u8 isque;
 	u8 debug;
 	u8 reverse;
@@ -41,7 +60,7 @@ struct PsxGpuEnv
 	u32 pad8;
 	void (*drawSyncCb)(void);
 	DRAWENV drawEnv;
-	DISPENV dispEnv;
+	union PsxGpuDispEnvStorage dispEnv;
 };
 
 struct PsxGpuMovePrim
@@ -53,16 +72,25 @@ struct PsxGpuMovePrim
 	u32 wh;
 };
 
+struct PsxGpuHRange
+{
+	u16 min;
+	u16 max;
+};
+
 extern struct PsxGpuJumpTable *psxGpuJtb;
 extern s32 (*psxGpuPrintf)(const char *fmt, ...);
 extern struct PsxGpuEnv psxGpuEnv;
 extern struct PsxGpuMovePrim psxGpuMovePrim;
 extern u32 psxGpuOtTail;
 extern u32 psxGpuOtHead;
+extern struct PsxGpuHRange psxGpuHRange[2][5];
+extern u8 psxGpuDotClock[5];
 
 extern void *memcpy(void *dst, const void *src, u32 n);
 extern void psxGpuFillBytes(void *dst, s32 val, s32 n);
 extern void psxGpuCheckRect(const char *name, RECT16 *rect);
 extern void psxGpuBuildDrawEnv(DR_ENV *drEnv, DRAWENV *env);
+extern int GetVideoMode(void);
 
 #endif

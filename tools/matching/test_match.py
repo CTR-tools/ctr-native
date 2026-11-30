@@ -1421,6 +1421,125 @@ class EvidenceTests(unittest.TestCase):
                 del changed["source_compiler_flags"]
                 self.assertFalse(ctr_match.result_is_current(manifest, config, changed))
 
+    def test_assembler_and_source_assemblers_validation_dispatch_and_evidence(self) -> None:
+        config = {
+            "name": "psx-sdk-pad",
+            "kind": "resident",
+            "artifact": "exe",
+            "sources": ["core.c", "gas.c"],
+            "source_assemblers": {"gas.c": "gnu-as"},
+            "compiler_flags": ["-O2", "-G0"],
+            "small_data_limit": 0,
+        }
+        manifest = {
+            "target": "test",
+            "artifacts": [{"id": "exe"}],
+            "toolchain": {
+                "compiler": {"directory": "gcc", "sha256": {}},
+                "maspsx": {"directory": "maspsx", "sha256": {}, "aspsx_version": "2.77"},
+                "binutils": {"prefix": "mips-", "sha256": {}},
+            },
+        }
+        tools = SimpleNamespace(
+            compiler_banner="test",
+            compiler_hashes={},
+            default_aspsx_version="2.77",
+            maspsx_commit="pinned",
+            maspsx_hashes={},
+            assembler_banner="test",
+            binutils_hashes={},
+            config_hash=ctr_match.sha256_json(manifest["toolchain"]),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name in (*config["sources"], "symbols.txt"):
+                (root / name).write_text("input")
+            (root / "candidate.bin").write_bytes(b"code")
+            with (
+                mock.patch.object(ctr_match, "ROOT", root),
+                mock.patch.object(ctr_match, "SYMBOL_FILE", root / "symbols.txt"),
+            ):
+                self.assertEqual(ctr_match.effective_assembler(config), "maspsx")
+                self.assertEqual(ctr_match.effective_assembler(config, "core.c"), "maspsx")
+                self.assertEqual(ctr_match.effective_assembler(config, "gas.c"), "gnu-as")
+                self.assertEqual(
+                    ctr_match.source_assemblers(config),
+                    {"core.c": "maspsx", "gas.c": "gnu-as"},
+                )
+                with self.assertRaises(ctr_match.MatchError):
+                    ctr_match.effective_assembler({**config, "assembler": "invalid"})
+                with self.assertRaises(ctr_match.MatchError):
+                    ctr_match.effective_assembler(
+                        {**config, "source_assemblers": {"missing.c": "gnu-as"}}
+                    )
+                with self.assertRaises(ctr_match.MatchError):
+                    ctr_match.effective_assembler(
+                        {**config, "kind": "probe", "source_assemblers": {"gas.c": "gnu-as"}}
+                    )
+
+                def fake_compile(_tc, _src, asm, _flags, _inc, _fi, dep):
+                    asm.write_text("\t.text\n")
+                    dep.write_text("x.o: core.c\n")
+
+                with (
+                    mock.patch.object(ctr_match, "compile_c", side_effect=fake_compile),
+                    mock.patch.object(ctr_match, "assemble_compiler_output") as mock_maspsx,
+                    mock.patch.object(ctr_match, "assemble_compiler_output_gnu_as") as mock_gas,
+                ):
+                    ctr_match.build_object(tools, config, root / "core.c", root / "out_core")
+                    ctr_match.build_object(tools, config, root / "gas.c", root / "out_gas")
+                    self.assertEqual(mock_maspsx.call_count, 1)
+                    self.assertEqual(mock_gas.call_count, 1)
+
+                result = {
+                    **ctr_match.build_evidence(manifest, tools, config, config["sources"]),
+                    "functions": [
+                        {
+                            "name": "PadStartCom",
+                            "candidate": "candidate.bin",
+                            "candidate_sha256": ctr_match.sha256_file(root / "candidate.bin"),
+                        }
+                    ],
+                    "selected_function_count": 1,
+                    "function_count": 1,
+                    "complete": True,
+                }
+                self.assertNotIn("assembler", result)
+                self.assertEqual(
+                    result["source_assemblers"], {"core.c": "maspsx", "gas.c": "gnu-as"}
+                )
+                self.assertTrue(ctr_match.result_is_current(manifest, config, result))
+                changed = copy.deepcopy(result)
+                changed["source_assemblers"]["gas.c"] = "maspsx"
+                self.assertFalse(ctr_match.result_is_current(manifest, config, changed))
+
+                target_gas = {
+                    "name": "psx-sdk-gpu-disp",
+                    "kind": "resident",
+                    "artifact": "exe",
+                    "source": "gas.c",
+                    "assembler": "gnu-as",
+                    "compiler_flags": ["-O2", "-G0"],
+                    "small_data_limit": 0,
+                }
+                result_gas = {
+                    **ctr_match.build_evidence(manifest, tools, target_gas, ["gas.c"]),
+                    "functions": [
+                        {
+                            "name": "PutDispEnv",
+                            "candidate": "candidate.bin",
+                            "candidate_sha256": ctr_match.sha256_file(root / "candidate.bin"),
+                        }
+                    ],
+                    "selected_function_count": 1,
+                    "function_count": 1,
+                    "complete": True,
+                }
+                self.assertEqual(result_gas["assembler"], "gnu-as")
+                self.assertTrue(ctr_match.result_is_current(manifest, target_gas, result_gas))
+                result_gas["assembler"] = "maspsx"
+                self.assertFalse(ctr_match.result_is_current(manifest, target_gas, result_gas))
+
     def test_partial_resident_result_is_reported_as_partial(self) -> None:
         config = {"name": "vehicle", "kind": "resident"}
         result = {

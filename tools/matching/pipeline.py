@@ -503,6 +503,10 @@ def compile_c(
     run_checked(command)
 
 
+VALID_ASSEMBLERS = ("maspsx", "gnu-as")
+GNU_AS_MOVE_PROLOGUE = ".macro move dst, src\n\taddu \\dst, \\src, $0\n.endm\n"
+
+
 def assemble_compiler_output(
     toolchain: Toolchain,
     assembly: Path,
@@ -524,6 +528,29 @@ def assemble_compiler_output(
             str(object_file),
         ],
         stdin_path=assembly,
+    )
+
+
+def assemble_compiler_output_gnu_as(
+    toolchain: Toolchain,
+    assembly: Path,
+    object_file: Path,
+    small_data_limit: int,
+) -> None:
+    gas_assembly = assembly.with_suffix(".gas.s")
+    gas_assembly.write_text(GNU_AS_MOVE_PROLOGUE + assembly.read_text())
+    run_checked(
+        [
+            str(toolchain.binutils["as"]),
+            "-EL",
+            "-march=r3000",
+            "-mtune=r3000",
+            f"-G{small_data_limit}",
+            "-no-pad-sections",
+            "-o",
+            str(object_file),
+            str(gas_assembly),
+        ]
     )
 
 
@@ -838,7 +865,44 @@ def source_paths(config: dict[str, Any]) -> list[str]:
             raise MatchError(f"source_flags path {path!r} must be repository-relative and canonical")
         if not isinstance(flags, list) or not all(isinstance(flag, str) for flag in flags):
             raise MatchError(f"source_flags entry {path!r} must be a flag list")
+    assembler = config.get("assembler", "maspsx")
+    if not isinstance(assembler, str) or assembler not in VALID_ASSEMBLERS:
+        raise MatchError(f"unsupported assembler {assembler!r}; expected one of {', '.join(VALID_ASSEMBLERS)}")
+    asm_overrides = config.get("source_assemblers", {})
+    if not isinstance(asm_overrides, dict):
+        raise MatchError("source_assemblers must map C source paths to assembler names")
+    if asm_overrides and config["kind"] == "probe":
+        raise MatchError("source_assemblers apply to complete C inputs, not extracted probes")
+    for path, name in asm_overrides.items():
+        if path not in sources or Path(path).suffix.lower() != ".c":
+            raise MatchError(f"source_assemblers entry {path!r} is not a declared C input")
+        if path != str(repository_path(path).relative_to(ROOT)):
+            raise MatchError(f"source_assemblers path {path!r} must be repository-relative and canonical")
+        if not isinstance(name, str) or name not in VALID_ASSEMBLERS:
+            raise MatchError(f"source_assemblers entry {path!r} has unsupported assembler {name!r}")
     return list(sources)
+
+
+def effective_assembler(config: dict[str, Any], source: str | None = None) -> str:
+    if "assembler" in config or "source_assemblers" in config:
+        source_paths(config)
+    default = config.get("assembler", "maspsx")
+    if source is not None and "source_assemblers" in config:
+        return config["source_assemblers"].get(source, default)
+    return default
+
+
+def source_assemblers(config: dict[str, Any]) -> dict[str, str] | None:
+    if "source_assemblers" not in config:
+        return None
+    sources = source_paths(config)
+    if not config["source_assemblers"]:
+        return None
+    return {
+        source: effective_assembler(config, source)
+        for source in sources
+        if Path(source).suffix.lower() == ".c"
+    }
 
 
 def effective_flags(config: dict[str, Any], source: str | None = None) -> list[str]:
@@ -933,6 +997,12 @@ def build_evidence(
     source_flags = source_compiler_flags(config)
     if source_flags is not None:
         evidence["source_compiler_flags"] = source_flags
+    assembler = effective_assembler(config)
+    if assembler != "maspsx":
+        evidence["assembler"] = assembler
+    source_asm = source_assemblers(config)
+    if source_asm is not None:
+        evidence["source_assemblers"] = source_asm
     return evidence
 
 
@@ -961,6 +1031,8 @@ def result_is_current(
         if not required.issubset(inputs):
             return False
         source_flags = source_compiler_flags(config)
+        assembler = effective_assembler(config)
+        source_asm = source_assemblers(config)
         if (
             result["schema_version"] != 2
             or result["name"] != config["name"]
@@ -970,6 +1042,8 @@ def result_is_current(
             or result["toolchain_config_sha256"] != sha256_json(manifest["toolchain"])
             or result["compiler_flags"] != effective_flags(config)
             or result.get("source_compiler_flags") != source_flags
+            or result.get("assembler", "maspsx") != assembler
+            or result.get("source_assemblers") != source_asm
             or (
                 config["kind"] == "data"
                 and (
@@ -1148,13 +1222,22 @@ def build_object(
         )
         if config["kind"] == "resident":
             normalize_compiler_directives(assembly)
-        assemble_compiler_output(
-            toolchain,
-            assembly,
-            object_file,
-            config.get("aspsx_version", toolchain.default_aspsx_version),
-            config["small_data_limit"],
-        )
+        assembler = effective_assembler(config, str(source.relative_to(ROOT)))
+        if assembler == "gnu-as":
+            assemble_compiler_output_gnu_as(
+                toolchain,
+                assembly,
+                object_file,
+                config["small_data_limit"],
+            )
+        else:
+            assemble_compiler_output(
+                toolchain,
+                assembly,
+                object_file,
+                config.get("aspsx_version", toolchain.default_aspsx_version),
+                config["small_data_limit"],
+            )
     elif source.suffix.lower() == ".s":
         assemble_mips_source(
             toolchain,

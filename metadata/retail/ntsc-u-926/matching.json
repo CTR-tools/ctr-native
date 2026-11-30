@@ -851,7 +851,14 @@
           "symbol": "psxSdkRodataCdGpuHead",
           "symbol_address": "0x80011a30",
           "offset": "0x0",
-          "size": "0x2fc"
+          "size": "0x2bc"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_gpu_set_que",
+          "symbol": "psxSdkRodataGpuSetQue",
+          "symbol_address": "0x80011d17",
+          "offset": "0x0",
+          "size": "0x15"
         },
         {
           "output_section": ".rdata.psx_sdk_gpu_rect",
@@ -868,11 +875,18 @@
           "size": "0x1a"
         },
         {
-          "output_section": ".rdata.psx_sdk_gpu_disp_vsync",
-          "symbol": "psxSdkRodataGpuDispVsync",
+          "output_section": ".rdata.psx_sdk_gpu_draw_otag_env",
+          "symbol": "psxSdkRodataGpuDrawOTagEnv",
           "symbol_address": "0x80011e29",
           "offset": "0x0",
-          "size": "0x87"
+          "size": "0x1f"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_gpu_timeout_vsync",
+          "symbol": "psxSdkRodataGpuTimeoutVsync",
+          "symbol_address": "0x80011e5d",
+          "offset": "0x0",
+          "size": "0x53"
         },
         {
           "output_section": ".rdata.psx_sdk_io_and_tables",
@@ -6859,6 +6873,31 @@
       }
     },
     {
+      "name": "psx-sdk-gpu-debug",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "start_symbol": "SetGraphDebug",
+      "end_symbol": "DrawSyncCallback",
+      "symbol_prefix": "",
+      "source": "game/PSX/PSX_SDK_GpuDebug.c",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+      "small_data_limit": 0,
+      "assembler": "gnu-as",
+      "linked_block": {
+        "rodata_address": "0x80011cec",
+        "rodata_size": 43
+      },
+      "function_rodata_addresses": {
+        "SetGraphDebug": "0x80011cec"
+      },
+      "link_symbols": {
+        "psxGpuPrintf": "0x8008ad7c",
+        "psxGpuEnv": "0x8008ad80"
+      }
+    },
+    {
       "name": "psx-sdk-gpu-sync",
       "kind": "resident",
       "artifact": "exe",
@@ -6947,6 +6986,34 @@
       }
     },
     {
+      "name": "psx-sdk-gpu-disp",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "start_symbol": "PutDispEnv",
+      "end_symbol": "SetDrawEnv",
+      "symbol_prefix": "",
+      "source": "game/PSX/PSX_SDK_GpuDisp.c",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses", "-fno-builtin"],
+      "small_data_limit": 0,
+      "assembler": "gnu-as",
+      "linked_block": {
+        "rodata_address": "0x80011e48",
+        "rodata_size": 21
+      },
+      "function_rodata_addresses": {
+        "PutDispEnv": "0x80011e48"
+      },
+      "link_symbols": {
+        "psxGpuJtb": "0x8008ad78",
+        "psxGpuPrintf": "0x8008ad7c",
+        "psxGpuEnv": "0x8008ad80",
+        "psxGpuHRange": "0x8008ae54",
+        "psxGpuDotClock": "0x8008ae7c"
+      }
+    },
+    {
       "name": "psx-sdk-pad",
       "kind": "resident",
       "artifact": "exe",
@@ -6954,13 +7021,13 @@
       "symbol_prefix": "",
       "sources": [
         "game/PSX/PSX_SDK_PadState.c",
-        "game/PSX/PSX_SDK_PadCore.c"
+        "game/PSX/PSX_SDK_PadCore.c",
+        "game/PSX/PSX_SDK_PadGas.c"
       ],
       "code_intervals": [
         {"start_symbol": "PadGetState", "end_symbol": "PadInitMtap"},
-        {"start_symbol": "PadStopCom", "end_symbol": "strcpy"},
-        {"start_symbol": "_padSendAtLoadInfo", "end_symbol": "_padStartWait"},
-        {"start_symbol": "_padCheckWait", "end_symbol": "_padComRecvHeader"},
+        {"start_symbol": "PadStartCom", "end_symbol": "strcpy"},
+        {"start_symbol": "_padSendAtLoadInfo", "end_symbol": "_padComRecvHeader"},
         {"start_symbol": "_mtapInit", "end_symbol": "_mtapHeaderCb"},
         {"start_symbol": "_mtapResolvePort", "end_symbol": "_mtapRecvAuto"},
         {"start_symbol": "_mtapFailAuto", "end_symbol": "SysDeqIntRP"},
@@ -6971,6 +7038,9 @@
       "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
       "source_flags": {
         "game/PSX/PSX_SDK_PadState.c": ["-mframed-return-boundary=on"]
+      },
+      "source_assemblers": {
+        "game/PSX/PSX_SDK_PadGas.c": "gnu-as"
       },
       "small_data_limit": 0,
       "aspsx_version": "2.77",
@@ -7001,6 +7071,7 @@
         "psxPadPollCb2": "0x8008c798",
         "psxPadPollCb1": "0x8008c79c",
         "psxPadRootSlots": "0x8008c7a0",
+        "psxPadComActive": "0x8008c7a4",
         "psxPadPollPending": "0x8008c7a8",
         "psxPadPollCur": "0x8008c7ac",
         "psxPadPortBusy": "0x8008c7b0",
@@ -7014,9 +7085,11 @@
         "psxPadPortStatus": "0x8008c814",
         "psxPadSioRegs": "0x8008c81c",
         "psxInitPadFlag": "0x8008cb3c",
+        "psxIntrRegBase": "0x8008aef0",
         "psxPadCombCursor": "0x8009ec94",
         "psxPadWaitStart": "0x8009ec98",
         "psxPadWaitLimit": "0x8009ec9c",
+        "psxPadPollState": "0x8009eca4",
         "psxPadSlots": "0x8009ecac",
         "psxPadSubSlots": "0x8009ee8c",
         "psxPadRxBufs": "0x8009f60c",
