@@ -1,7 +1,12 @@
 OUTPUT_ARCH(mips)
 SECTIONS
 {
-    .resident_block_0 0x80076f10 : SUBALIGN(4) {
+    .rodata 0x80011ed0 : SUBALIGN(4) { *(.rodata) *(.rodata.*) }
+    .resident_block_0 0x800769b0 : SUBALIGN(4) {
+        KEEP(*(.psxCdReadSyncCb))
+        KEEP(*(.psxCdReadReadyCb))
+        KEEP(*(.psxCdReadDataCb))
+        KEEP(*(.CD_read_retry))
         KEEP(*(.CdRead))
         KEEP(*(.CdReadSync))
     } = 0

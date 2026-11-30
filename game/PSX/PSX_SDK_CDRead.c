@@ -1,30 +1,4 @@
-#include <ctr_compiler.h>
-#include <macros.h>
-#include <psx/libcd.h>
-#include <psx/libetc.h>
-
-// NOTE(aalhendi): Retail libcd owns this 52-byte transfer state block at
-// 0x8008af00; these declarations name existing storage only.
-struct PsxCdReadState
-{
-	s32 sectors;
-	u32 *volatile buf;
-	s32 unk8;
-	volatile s32 mode;
-	s32 sectorWords;
-	volatile s32 leftSectors;
-	volatile s32 lastTick;
-	volatile s32 startTick;
-	s32 unk20;
-	volatile s32 active;
-	CdlCB savedSyncCb;
-	volatile CdlCB savedReadyCb;
-	void (*savedDataCb)(void);
-};
-
-extern struct PsxCdReadState CD_readState;
-extern s32 CD_dataMode;
-extern s32 CD_read_retry(s32 mode);
+#include "PSX_SDK_CdReadInternal.h"
 
 int CdRead(int sectors, u32 *buf, int mode)
 {

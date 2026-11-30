@@ -33,6 +33,9 @@ PSX_BIOS_CALL_GATE(strncpy,
 PSX_BIOS_CALL_GATE(strcpy,
                   "strcpy:\n",
                   PSX_BIOS_VECTOR_A, "0x19");
+PSX_BIOS_CALL_GATE(strncmp,
+                  "strncmp:\n",
+                  PSX_BIOS_VECTOR_A, "0x18");
 PSX_BIOS_CALL_GATE(LoadExec,
                   "LoadExec:\n",
                   PSX_BIOS_VECTOR_A, "0x51");

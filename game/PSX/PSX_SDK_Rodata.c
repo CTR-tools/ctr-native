@@ -100,12 +100,14 @@ struct PsxSdkRodataGpuLoadImage2
 	char loadImage2Name[12];
 };
 
-struct PsxSdkRodataCdReadIntrId
+struct PsxSdkRodataCdReadPrePad
 {
 	char padAlign[12];
-	char cdReadSectorErr[24];
-	char cdReadShellOpen[24];
-	char cdReadRetry[32];
+};
+
+struct PsxSdkRodataIntrId
+{
+	char padAlign[14];
 	char intrId[52];
 };
 
@@ -245,8 +247,13 @@ const struct PsxSdkRodataGpuLoadImage2 psxSdkRodataGpuLoadImage2 CTR_PSX_MATCH_S
     "LoadImage2",
 };
 
-const struct PsxSdkRodataCdReadIntrId psxSdkRodataCdReadIntrId CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_read_intr_id") = {
-    {0}, "CdRead: sector error\n", "CdRead: Shell open...\n", "CdRead: retry...\n", "$Id: intr.c,v 1.75 1997/02/07 09:00:36 makoto Exp $",
+const struct PsxSdkRodataCdReadPrePad psxSdkRodataCdReadPrePad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_read_pre_pad") = {
+    {0},
+};
+
+const struct PsxSdkRodataIntrId psxSdkRodataIntrId CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_intr_id") = {
+    {0},
+    "$Id: intr.c,v 1.75 1997/02/07 09:00:36 makoto Exp $",
 };
 
 const struct PsxSdkRodataIntrPad psxSdkRodataIntrPad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_intr_pad") = {

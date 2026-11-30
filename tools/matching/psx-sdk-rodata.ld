@@ -12,7 +12,8 @@ SECTIONS
     .rdata.psx_sdk_gpu_draw_otag_env 0x80011e29 : SUBALIGN(1) { KEEP(*(.rdata.psx_sdk_gpu_draw_otag_env)) }
     .rdata.psx_sdk_gpu_timeout_pre_pad 0x80011e5d : SUBALIGN(1) { KEEP(*(.rdata.psx_sdk_gpu_timeout_pre_pad)) }
     .rdata.psx_sdk_gpu_load_image2 0x80011e92 : SUBALIGN(1) { KEEP(*(.rdata.psx_sdk_gpu_load_image2)) }
-    .rdata.psx_sdk_cd_read_intr_id 0x80011ec4 : SUBALIGN(4) { KEEP(*(.rdata.psx_sdk_cd_read_intr_id)) }
+    .rdata.psx_sdk_cd_read_pre_pad 0x80011ec4 : SUBALIGN(4) { KEEP(*(.rdata.psx_sdk_cd_read_pre_pad)) }
+    .rdata.psx_sdk_intr_id 0x80011f12 : SUBALIGN(1) { KEEP(*(.rdata.psx_sdk_intr_id)) }
     .rdata.psx_sdk_intr_pad 0x80011f89 : SUBALIGN(1) { KEEP(*(.rdata.psx_sdk_intr_pad)) }
     .rdata.psx_sdk_vsprintf_dma 0x80011f90 : SUBALIGN(4) { KEEP(*(.rdata.psx_sdk_vsprintf_dma)) }
     .rdata.psx_sdk_mdec_pad 0x800120f9 : SUBALIGN(1) { KEEP(*(.rdata.psx_sdk_mdec_pad)) }
@@ -37,7 +38,8 @@ ASSERT(ADDR(.rdata.psx_sdk_gpu_clear_otag) == 0x80011dce && SIZEOF(.rdata.psx_sd
 ASSERT(ADDR(.rdata.psx_sdk_gpu_draw_otag_env) == 0x80011e29 && SIZEOF(.rdata.psx_sdk_gpu_draw_otag_env) == 0x1f, "SDK GPU DrawOTagEnv rodata mismatch")
 ASSERT(ADDR(.rdata.psx_sdk_gpu_timeout_pre_pad) == 0x80011e5d && SIZEOF(.rdata.psx_sdk_gpu_timeout_pre_pad) == 0x3, "SDK GPU timeout pre-pad rodata mismatch")
 ASSERT(ADDR(.rdata.psx_sdk_gpu_load_image2) == 0x80011e92 && SIZEOF(.rdata.psx_sdk_gpu_load_image2) == 0xe, "SDK GPU LoadImage2 rodata mismatch")
-ASSERT(ADDR(.rdata.psx_sdk_cd_read_intr_id) == 0x80011ec4 && SIZEOF(.rdata.psx_sdk_cd_read_intr_id) == 0x90, "SDK CD read/intr id rodata mismatch")
+ASSERT(ADDR(.rdata.psx_sdk_cd_read_pre_pad) == 0x80011ec4 && SIZEOF(.rdata.psx_sdk_cd_read_pre_pad) == 0xc, "SDK CD read pre-pad rodata mismatch")
+ASSERT(ADDR(.rdata.psx_sdk_intr_id) == 0x80011f12 && SIZEOF(.rdata.psx_sdk_intr_id) == 0x42, "SDK intr id rodata mismatch")
 ASSERT(ADDR(.rdata.psx_sdk_intr_pad) == 0x80011f89 && SIZEOF(.rdata.psx_sdk_intr_pad) == 0x7, "SDK intr pad rodata mismatch")
 ASSERT(ADDR(.rdata.psx_sdk_vsprintf_dma) == 0x80011f90 && SIZEOF(.rdata.psx_sdk_vsprintf_dma) == 0x120, "SDK vsprintf/DMA rodata mismatch")
 ASSERT(ADDR(.rdata.psx_sdk_mdec_pad) == 0x800120f9 && SIZEOF(.rdata.psx_sdk_mdec_pad) == 0x7, "SDK MDEC pad rodata mismatch")

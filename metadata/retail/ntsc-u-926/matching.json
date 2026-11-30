@@ -917,11 +917,18 @@
           "size": "0xe"
         },
         {
-          "output_section": ".rdata.psx_sdk_cd_read_intr_id",
-          "symbol": "psxSdkRodataCdReadIntrId",
+          "output_section": ".rdata.psx_sdk_cd_read_pre_pad",
+          "symbol": "psxSdkRodataCdReadPrePad",
           "symbol_address": "0x80011ec4",
           "offset": "0x0",
-          "size": "0x90"
+          "size": "0xc"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_intr_id",
+          "symbol": "psxSdkRodataIntrId",
+          "symbol_address": "0x80011f12",
+          "offset": "0x0",
+          "size": "0x42"
         },
         {
           "output_section": ".rdata.psx_sdk_intr_pad",
@@ -5960,6 +5967,10 @@
           "end_symbol": "SpuSetReverbModeParam"
         },
         {
+          "start_symbol": "strncmp",
+          "end_symbol": "psxCdReadSyncCb"
+        },
+        {
           "start_symbol": "LoadExec",
           "end_symbol": "SetGeomScreen"
         },
@@ -6907,13 +6918,14 @@
       "kind": "resident",
       "artifact": "exe",
       "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
-      "symbol_prefix": "Cd",
+      "symbol_prefix": "",
       "sources": [
+        "game/PSX/PSX_SDK_CDReadCb.c",
         "game/PSX/PSX_SDK_CDRead.c",
         "game/PSX/PSX_SDK_CDDiskReady.c"
       ],
       "code_intervals": [
-        {"start_symbol": "CdRead", "end_symbol": "CdReadCallback"},
+        {"start_symbol": "psxCdReadSyncCb", "end_symbol": "CdReadCallback"},
         {"start_symbol": "CdDiskReady", "end_symbol": "StCdInterrupt"}
       ],
       "linker_script": "tools/matching/psx-cd-read.ld",
@@ -6921,11 +6933,23 @@
       "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
       "small_data_limit": 0,
       "aspsx_version": "2.77",
-      "linked_block": {},
+      "source_assemblers": {
+        "game/PSX/PSX_SDK_CDReadCb.c": "gnu-as"
+      },
+      "linked_block": {
+        "rodata_address": "0x80011ed0",
+        "rodata_size": 66
+      },
+      "function_rodata_addresses": {
+        "psxCdReadReadyCb": "0x80011ed0",
+        "CD_read_retry": "0x80011ee8"
+      },
       "link_symbols": {
+        "CD_readCb": "0x8008ad10",
         "CD_dataMode": "0x8008ad14",
         "CD_readState": "0x8008af00",
-        "CD_read_retry": "0x80076d28"
+        "psxCdFlush": "0x800719a8",
+        "psxCdPrintf": "0x8007c9a8"
       }
     },
     {

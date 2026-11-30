@@ -1264,9 +1264,10 @@
 80076910 SpuSetVoiceStartAddr
 80076990 EnterCriticalSection
 800769a0 strncmp
-// unknown 800769e4 ------ called by lib funcs
-// unknown 80076c58 ------ called by lib funcs
-// unknown 80076d28 ------ called by lib funcs
+800769b0 psxCdReadSyncCb
+800769e4 psxCdReadReadyCb
+80076c58 psxCdReadDataCb
+80076d28 CD_read_retry
 80076f10 CdRead
 800770ac CdReadSync
 800771b0 CdReadCallback
