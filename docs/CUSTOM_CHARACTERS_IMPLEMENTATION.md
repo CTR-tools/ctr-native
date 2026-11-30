@@ -222,7 +222,9 @@ valid base, so profiles and management can show inactive characters. Drawing per
 the generic `DecalGlobal` registry: providers own and unregister their bindings
 before releasing textures, without affecting other providers. A sorted pointer
 table indexes icon identities without relocating registered icons. `DecalHUD` has no
-character-loading policy. Checkpoint restoration repairs model pointers and
+character-loading policy. Icons keep the requested transparency: the upload gives texels
+without STP a slightly lower alpha, so semi-transparent draws blend only STP texels,
+such as the portrait background, as retail VRAM icons do. Checkpoint restoration repairs model pointers and
 rebuilds icon textures instead of serializing OpenGL handles.
 
 ## Content management

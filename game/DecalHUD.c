@@ -53,7 +53,6 @@ void DecalHUD_DrawPolyFT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem 
 
 	u32 texture;
 	if (!DecalHUD_BeginIcon(icon, primMem, ot, sizeof(POLY_FT4), &texture)) { return; }
-	if (texture != 0) { transparency = 0; }
 	uvTopRight = CTR_ReadU32LE(&icon->texLayout.u1);
 	uvTopLeft = CTR_ReadU32LE(&icon->texLayout.u0);
 	width = (s32)(((uvTopRight & 0xff) - (uvTopLeft & 0xff)) * scale) >> 12;
@@ -226,7 +225,6 @@ void DecalHUD_DrawPolyGT4(struct Icon *icon, s32 posX, s32 inputY, struct PrimMe
 
 	u32 texture;
 	if (!DecalHUD_BeginIcon(icon, primMem, ot, sizeof(POLY_GT4), &texture)) { return; }
-	if (texture != 0) { transparency = 0; }
 
 	uv1 = CTR_ReadU32LE(&icon->texLayout.u1);
 	uv0 = CTR_ReadU32LE(&icon->texLayout.u0);

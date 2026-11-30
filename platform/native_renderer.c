@@ -45,6 +45,13 @@ extern SDL_Window *g_window;
 #define MAX_NUM_VERTEX_BUFFERS          (2)
 #define PSX_SCREEN_ASPECT               (240.0f / 320.0f) // PSX screen is mapped always to this aspect
 
+enum
+{
+	NATIVE_RENDERER_STP_BIT = 0x8000,
+	// Alpha of host texels without STP; full alpha marks STP texels (gte_shader_32_rgba).
+	NATIVE_RENDERER_RGBA_OPAQUE_ALPHA = 254,
+};
+
 #if defined(CTR_INTERNAL)
 #ifndef GL_TIME_ELAPSED
 #define GL_TIME_ELAPSED 0x88BF
@@ -968,13 +975,18 @@ global_variable const char *gpu_shader_common = "	varying vec4 v_texcoord;\n"
 const char *gte_shader_4 = GPU_FRAGMENT_SAMPLE_SHADER(4);
 const char *gte_shader_8 = GPU_FRAGMENT_SAMPLE_SHADER(8);
 const char *gte_shader_16 = GPU_FRAGMENT_SAMPLE_SHADER(16);
+// Host textures mark texels without STP with NATIVE_RENDERER_RGBA_OPAQUE_ALPHA: they stay
+// opaque in semi-transparent draws, as on the PS1, while full alpha blends.
 const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
                                  "	uniform int psxDrawMaskSet;\n"
+                                 "	uniform int psxSemiTransPass;\n"
                                  "	uniform vec2 texelSize;\n"
                                  "	void main() {\n"
                                  "		vec2 tc = v_texcoord.xy * texelSize + texelSize * 0.5;\n"
                                  "		vec4 color = texture2D(s_texture, tc);\n"
                                  "		if (color.a == 0.0) discard;\n"
+                                 "		bool stp = color.a > 254.5 / 255.0;\n"
+                                 "		if ((psxSemiTransPass == 1 && stp) || (psxSemiTransPass == 2 && !stp)) discard;\n"
                                  "		fragColor = dither(color * v_color);\n"
                                  "		fragColor.a = float(psxDrawMaskSet);\n"
                                  "	}\n";
@@ -1226,7 +1238,7 @@ u32 NativeRenderer_UploadCharacterIcon(const u16 *pixels)
 		rgba[i * 4] = (u8)((pixel & 31) * 255 / 31);
 		rgba[i * 4 + 1] = (u8)(((pixel >> 5) & 31) * 255 / 31);
 		rgba[i * 4 + 2] = (u8)(((pixel >> 10) & 31) * 255 / 31);
-		rgba[i * 4 + 3] = pixel == 0 ? 0 : 255;
+		rgba[i * 4 + 3] = pixel == 0 ? 0 : (pixel & NATIVE_RENDERER_STP_BIT) != 0 ? 255 : NATIVE_RENDERER_RGBA_OPAQUE_ALPHA;
 	}
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, texture);
