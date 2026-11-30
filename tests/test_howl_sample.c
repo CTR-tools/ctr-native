@@ -63,8 +63,21 @@ const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadat
 	return NULL;
 }
 
-int NativeCharacterLibrary_ReadVoice(const char *directory, int index, struct NativeCharacterVoiceSample *sample)
+// Each fixture directory has only its first short voice; its path is the directory.
+const char *NativeCharacterLibrary_GetVoicePath(const char *directory, int index, int xa)
 {
+	return !xa && index == 0 ? directory : NULL;
+}
+
+const char *NativeCharacterLibrary_VoicePath(const struct NativeCharacterMetadata *entry, int index, bool xa)
+{
+	(void)entry; (void)index; (void)xa;
+	return NULL;
+}
+
+int NativeCharacterLibrary_ReadVoiceFile(const char *directory, struct NativeCharacterVoiceSample *sample)
+{
+	enum { index = 0 };
 	s_customReads++;
 	bool secondPlayer = strcmp(directory, "fixture-voices-2") == 0;
 	if (!s_customAvailable || (!secondPlayer && strcmp(directory, "fixture-voices") != 0) || index != 0)

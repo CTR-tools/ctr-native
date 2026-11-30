@@ -48,6 +48,7 @@ int NativeCharacterImport_SetShortVoice(struct NativeCharacterImport *batch, siz
     const void *header, const void *sample, size_t size);
 int NativeCharacterImport_SetModel(struct NativeCharacterImport *batch, size_t index, int detail, const char *relativePath);
 int NativeCharacterImport_SetAnimation(struct NativeCharacterImport *batch, size_t index, int animation, int source);
+int NativeCharacterImport_SetVoices(struct NativeCharacterImport *batch, size_t index, int source, bool muteMissing);
 enum ExpandedLngString NativeCharacterImport_CollectResources(struct NativeCharacterImport *batch,
     const char *work, struct SDL_AtomicInt *cancel);
 /* Validate all selected destinations/identities before publication. Publish uses

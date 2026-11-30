@@ -457,7 +457,7 @@ static void ContentImport_DrawCharacterRow(const void *context, int row, int y, 
 {
 	const struct CharacterImportReviewView *view = context;
 	const struct NativeCharacterMetadata *entry = &view->candidate->metadata;
-	if (row >= CHARACTER_MENU_NAME && row <= CHARACTER_MENU_ANIMATIONS)
+	if (row >= CHARACTER_MENU_NAME && row <= CHARACTER_MENU_VOICES)
 	{
 		CharacterEdit_DrawField(entry, row, true,
 		    selected && view->editing ? view->editingValue : NULL, y, ot);
@@ -485,7 +485,12 @@ static void ContentImport_DrawCharacters(const struct CharacterImportReviewView 
 		MM_CharacterModels_Draw(view->modelsPage, &view->candidate->metadata, gGT, ot);
 		return;
 	}
-	struct FullScreenMenu_Scroll scroll = {0};
+	if (view->voicesPage != NULL)
+	{
+		MM_CharacterVoices_Draw(view->voicesPage, &view->candidate->metadata, gGT, ot);
+		return;
+	}
+	struct FullScreenMenu_Scroll scroll = CharacterEdit_Scroll(view->row, CHARACTER_MENU_ROWS);
 	const char *prompt = view->editing ? LANG_GetString(LNG_EXPANDED_TRACKS_EDIT_PROMPT) : view->message;
 	if (prompt != NULL)
 	{

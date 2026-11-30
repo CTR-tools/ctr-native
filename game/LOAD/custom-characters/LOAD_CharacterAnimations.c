@@ -205,8 +205,8 @@ static bool CharacterAnim_CountFits(int count)
 static enum CharacterAnimSource CharacterAnim_Resolve(const struct ModelHeader *header, const struct ModelHeader *retail,
                                                       int animation, int choice)
 {
-	if (choice == NATIVE_CHARACTER_ANIMATION_CUSTOM && CharacterAnim_Get(header, animation) != NULL) { return CHARACTER_ANIM_CUSTOM; }
-	if (choice == NATIVE_CHARACTER_ANIMATION_FALLBACK && CharacterAnim_Get(retail, animation) != NULL &&
+	if (choice == NATIVE_CHARACTER_SOURCE_CUSTOM && CharacterAnim_Get(header, animation) != NULL) { return CHARACTER_ANIM_CUSTOM; }
+	if (choice == NATIVE_CHARACTER_SOURCE_FALLBACK && CharacterAnim_Get(retail, animation) != NULL &&
 	    CharacterAnim_CountFits(CharacterAnim_VertexCount(retail))) { return CHARACTER_ANIM_FALLBACK; }
 	return CHARACTER_ANIM_OFF;
 }
@@ -471,7 +471,7 @@ bool LOAD_CharacterAnimationsUseFallback(const unsigned char *choices)
 {
 	for (int animation = 0; animation < NATIVE_CHARACTER_ANIMATIONS; animation++)
 	{
-		if (choices[animation] == NATIVE_CHARACTER_ANIMATION_FALLBACK) { return true; }
+		if (choices[animation] == NATIVE_CHARACTER_SOURCE_FALLBACK) { return true; }
 	}
 	return false;
 }

@@ -26,6 +26,7 @@ const struct NativeCharacterImportCandidate *NativeContentPatch_Character(size_t
 int NativeContentPatch_UpdateCharacter(size_t index, const struct NativeCharacterImportFields *fields, bool included);
 int NativeContentPatch_SetCharacterModel(size_t index, int detail, const char *relativePath);
 int NativeContentPatch_SetCharacterAnimation(size_t index, int animation, int source);
+int NativeContentPatch_SetCharacterVoices(size_t index, int source, bool muteMissing);
 
 /* One local import job at a time. All returned text remains owned by the job. */
 int NativeContentPatch_Start(const char *assets, const char *patch, NativeCharacterRetailLookup retail);

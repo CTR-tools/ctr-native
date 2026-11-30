@@ -14,6 +14,7 @@
 #include "../menu-helpers/MM_ContentMenu.c"
 #include "../menu-helpers/MM_CharacterEdit.c"
 #include "../menu-helpers/MM_CharacterModels.c"
+#include "../menu-helpers/MM_CharacterVoices.c"
 
 enum ContentImportState { CONTENT_IMPORT_CLOSED, CONTENT_IMPORT_CHOOSING, CONTENT_IMPORT_PATCHING, CONTENT_IMPORT_REVIEW, CONTENT_IMPORT_CHARACTER_REVIEW, CONTENT_IMPORT_INSTALLING, CONTENT_IMPORT_DISCARDING, CONTENT_IMPORT_DISCARD_FAILED, CONTENT_IMPORT_RESULT };
 static enum ContentImportState s_contentImportState;

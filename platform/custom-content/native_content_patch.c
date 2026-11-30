@@ -71,6 +71,12 @@ int NativeContentPatch_SetCharacterAnimation(size_t index, int animation, int so
 	       NativeCharacterImport_SetAnimation(s_trackPatchJob.characters, index, animation, source);
 }
 
+int NativeContentPatch_SetCharacterVoices(size_t index, int source, bool muteMissing)
+{
+	return index < NativeContentPatch_CharacterCount() &&
+	       NativeCharacterImport_SetVoices(s_trackPatchJob.characters, index, source, muteMissing);
+}
+
 static int TrackPatch_Included(const struct TrackPatchJob *job, const char *identity)
 {
 	for (int i = 0; identity != NULL && i < job->excludedCount; i++)

@@ -132,6 +132,8 @@ static inline void CustomCharacter_Select(int driverID, const struct NativeChara
 		snprintf(selection->modelPaths[detail], sizeof(selection->modelPaths[detail]), "%s", path != NULL ? path : "");
 	}
 	memcpy(selection->animations, entry->animations, sizeof(selection->animations));
+	selection->voices = entry->voices;
+	selection->muteMissingVoices = entry->muteMissingVoices;
 	memcpy(selection->iconPixels, entry->iconPixels, sizeof(selection->iconPixels));
 	memcpy(selection->iconClut, entry->iconClut, sizeof(selection->iconClut));
 	memcpy(selection->audioDirectory, entry->directory, sizeof(selection->audioDirectory));
@@ -175,43 +177,163 @@ static inline int CustomCharacter_GetAudioDriver(int baseID)
 	return CustomCharacter_IsSelected(driver) && sdata->customCharacters[driver].baseID == baseID ? driver : -1;
 }
 
+// What one of a custom character's voices plays.
+enum CustomCharacterVoice
+{
+	CUSTOM_CHARACTER_VOICE_RETAIL,
+	CUSTOM_CHARACTER_VOICE_CUSTOM,
+	CUSTOM_CHARACTER_VOICE_MUTE,
+};
+
+// Applies the voice choices to whether the package has the voice.
+static inline enum CustomCharacterVoice CustomCharacter_VoiceChoice(int source, bool muteMissing, bool present)
+{
+	if (source == NATIVE_CHARACTER_SOURCE_CUSTOM && present) { return CUSTOM_CHARACTER_VOICE_CUSTOM; }
+	bool mute = source == NATIVE_CHARACTER_SOURCE_CUSTOM ? muteMissing : source == NATIVE_CHARACTER_SOURCE_OFF;
+	return mute ? CUSTOM_CHARACTER_VOICE_MUTE : CUSTOM_CHARACTER_VOICE_RETAIL;
+}
+
+// Short voices of the menu preview cache apart from every driver's.
+enum { CUSTOM_CHARACTER_VOICE_PREVIEW_SLOT = len(((struct sData *)0)->customCharacters),
+       CUSTOM_CHARACTER_VOICE_SLOTS };
+
+// Whose voices a base speaks with: the entry a menu previews, or the custom
+// character of the driver owning the request.
+struct CustomCharacterVoiceOwner
+{
+	const struct NativeCharacterMetadata *entry;
+	const char *directory;
+	int source;
+	bool muteMissing;
+	int slot;
+};
+
+static inline bool CustomCharacter_VoiceOwner(int baseID, struct CustomCharacterVoiceOwner *owner)
+{
+	const struct NativeCharacterMetadata *preview = sdata->customCharacterVoicePreview;
+	if (preview != NULL && CustomCharacter_GetBaseID(preview->base) == baseID)
+	{
+		*owner = (struct CustomCharacterVoiceOwner){preview, preview->directory, preview->voices, preview->muteMissingVoices,
+		                                            CUSTOM_CHARACTER_VOICE_PREVIEW_SLOT};
+		return true;
+	}
+	int driver = CustomCharacter_GetAudioDriver(baseID);
+	const char *directory = CustomCharacter_GetAudioDirectory(driver);
+	if (directory == NULL) { return false; }
+	const struct CustomCharacterSelection *selection = &sdata->customCharacters[driver];
+	*owner = (struct CustomCharacterVoiceOwner){NULL, directory, selection->voices, selection->muteMissingVoices, driver};
+	return true;
+}
+
+// The owner's voice for a character-local index; *path is its file when custom.
+static inline enum CustomCharacterVoice CustomCharacter_OwnerVoice(const struct CustomCharacterVoiceOwner *owner, int index, bool xa,
+                                                                  const char **path)
+{
+	const char *file = owner->entry != NULL ? NativeCharacterLibrary_VoicePath(owner->entry, index, xa) :
+	                                          NativeCharacterLibrary_GetVoicePath(owner->directory, index, xa);
+	enum CustomCharacterVoice voice = CustomCharacter_VoiceChoice(owner->source, owner->muteMissing, file != NULL);
+	*path = voice == CUSTOM_CHARACTER_VOICE_CUSTOM ? file : NULL;
+	return voice;
+}
+
+enum { CUSTOM_CHARACTER_FIRST_SHORT_VOICE = 28, CUSTOM_CHARACTER_SECOND_SHORT_VOICE = 44 };
+
+// Retail sound of a base's short voice.
+static inline int CustomCharacter_ShortVoiceSound(int baseID, int index)
+{
+	return (index != 0 ? CUSTOM_CHARACTER_SECOND_SHORT_VOICE : CUSTOM_CHARACTER_FIRST_SHORT_VOICE) + baseID;
+}
+
+// A short voice sound's base and local index, or -1 for any other sound.
+static inline int CustomCharacter_ShortVoiceIndex(int soundID, int *baseID)
+{
+	int index = soundID >= CUSTOM_CHARACTER_SECOND_SHORT_VOICE ? 1 : 0;
+	*baseID = soundID - CustomCharacter_ShortVoiceSound(0, index);
+	return *baseID >= 0 && *baseID < GAME_CHARACTER_COUNT ? index : -1;
+}
+
 static inline int CustomCharacter_GetShortVoiceIndex(int soundID)
 {
-	enum { FIRST_VOICE = 28, SECOND_VOICE = 44 };
-	int index = soundID >= SECOND_VOICE ? 1 : 0;
-	int baseID = soundID - (index != 0 ? SECOND_VOICE : FIRST_VOICE);
-	return baseID >= 0 && baseID < GAME_CHARACTER_COUNT && CustomCharacter_GetAudioDriver(baseID) >= 0 ? index : -1;
+	int baseID;
+	struct CustomCharacterVoiceOwner owner;
+	int index = CustomCharacter_ShortVoiceIndex(soundID, &baseID);
+	return index >= 0 && CustomCharacter_VoiceOwner(baseID, &owner) ? index : -1;
+}
+
+// What a short voice sound plays for its owner; retail when it has none.
+static inline enum CustomCharacterVoice CustomCharacter_ShortVoice(int soundID, struct CustomCharacterVoiceOwner *owner, const char **path)
+{
+	int baseID;
+	int index = CustomCharacter_ShortVoiceIndex(soundID, &baseID);
+	*path = NULL;
+	if (index < 0 || !CustomCharacter_VoiceOwner(baseID, owner)) { return CUSTOM_CHARACTER_VOICE_RETAIL; }
+	return CustomCharacter_OwnerVoice(owner, index, false, path);
+}
+
+static inline bool CustomCharacter_ShortVoiceMuted(int soundID)
+{
+	struct CustomCharacterVoiceOwner owner;
+	const char *path;
+	return CustomCharacter_ShortVoice(soundID, &owner, &path) == CUSTOM_CHARACTER_VOICE_MUTE;
+}
+
+// Character-local index of a retail XA voice in a base's sets, or -1. Retail does
+// not order every character's XA IDs alike.
+static inline int CustomCharacter_XAVoiceIndex(int baseID, int xaID)
+{
+	int localIndex = 0;
+	for (size_t set = 0; set < len(data.voiceData[baseID].voiceSet); set++)
+	{
+		const s16 *ids = data.voiceData[baseID].voiceSet[set].ptr;
+		int count = data.voiceData[baseID].voiceSet[set].num;
+		for (int i = 0; ids != NULL && i < count; i++)
+		{
+			if (ids[i] == xaID) { return localIndex + i; }
+		}
+		localIndex += count;
+	}
+	return -1;
+}
+
+// Retail XA voice at a base's character-local index, or -1.
+static inline int CustomCharacter_XAVoiceID(int baseID, int index)
+{
+	for (size_t set = 0; index >= 0 && set < len(data.voiceData[baseID].voiceSet); set++)
+	{
+		const s16 *ids = data.voiceData[baseID].voiceSet[set].ptr;
+		int count = data.voiceData[baseID].voiceSet[set].num;
+		if (index < count) { return ids != NULL ? ids[index] : -1; }
+		index -= count;
+	}
+	return -1;
+}
+
+// What a game XA voice plays for the owner of its character; retail when none owns it.
+static inline enum CustomCharacterVoice CustomCharacter_XAVoice(int categoryID, int xaID, const char **path)
+{
+	enum { GAME_VOICES = 2 };
+	*path = NULL;
+	if (categoryID != GAME_VOICES || xaID < 0) { return CUSTOM_CHARACTER_VOICE_RETAIL; }
+	for (int baseID = 0; baseID < GAME_CHARACTER_COUNT; baseID++)
+	{
+		struct CustomCharacterVoiceOwner owner;
+		int index = CustomCharacter_XAVoiceIndex(baseID, xaID);
+		if (index >= 0 && CustomCharacter_VoiceOwner(baseID, &owner)) { return CustomCharacter_OwnerVoice(&owner, index, true, path); }
+	}
+	return CUSTOM_CHARACTER_VOICE_RETAIL;
 }
 
 static inline const char *CustomCharacter_ResolveXAVoice(int categoryID, int xaID)
 {
-	enum { GAME_VOICES = 2 };
-	if (categoryID != GAME_VOICES || xaID < 0)
-	{
-		return NULL;
-	}
-	for (int baseID = 0; baseID < GAME_CHARACTER_COUNT; baseID++)
-	{
-		int driver = CustomCharacter_GetAudioDriver(baseID);
-		const char *directory = CustomCharacter_GetAudioDirectory(driver);
-		if (directory == NULL) { continue; }
-		int localIndex = 0;
-		// Retail does not order every character's XA IDs alike.
-		for (size_t set = 0; set < len(data.voiceData[baseID].voiceSet); set++)
-		{
-			const s16 *ids = data.voiceData[baseID].voiceSet[set].ptr;
-			int count = data.voiceData[baseID].voiceSet[set].num;
-			for (int i = 0; ids != NULL && i < count; i++)
-			{
-				if (ids[i] == xaID)
-				{
-					return NativeCharacterLibrary_GetVoicePath(directory, localIndex + i, 1);
-				}
-			}
-			localIndex += count;
-		}
-	}
-	return NULL;
+	const char *path;
+	CustomCharacter_XAVoice(categoryID, xaID, &path);
+	return path;
+}
+
+static inline bool CustomCharacter_XAVoiceMuted(int categoryID, int xaID)
+{
+	const char *path;
+	return CustomCharacter_XAVoice(categoryID, xaID, &path) == CUSTOM_CHARACTER_VOICE_MUTE;
 }
 
 #endif

@@ -40,8 +40,8 @@ struct BankCachedVoice
 };
 
 static struct BankCachedVoice s_bankLocalizedVoices[LOCAL_VOICE_LANGUAGES][LOCAL_VOICE_COUNT];
-static struct BankCachedVoice s_bankCustomVoices[len(sdata->customCharacters)][NATIVE_CHARACTER_SHORT_VOICES];
-static char s_bankCustomVoiceDirectory[len(sdata->customCharacters)][NATIVE_CHARACTER_PATH_BYTES];
+static struct BankCachedVoice s_bankCustomVoices[CUSTOM_CHARACTER_VOICE_SLOTS][NATIVE_CHARACTER_SHORT_VOICES];
+static char s_bankCustomVoiceDirectory[CUSTOM_CHARACTER_VOICE_SLOTS][NATIVE_CHARACTER_PATH_BYTES];
 
 static u16 Bank_UploadVoiceSample(const unsigned char *bytes, size_t size)
 {
@@ -134,28 +134,25 @@ bool Bank_LocalizedVoice(u16 soundID, struct OtherFX *meta, u16 *spuAddr)
 
 bool Bank_CustomCharacterVoice(u16 soundID, struct OtherFX *meta, u16 *spuAddr)
 {
-	int index = CustomCharacter_GetShortVoiceIndex(soundID);
-	if (index < 0 || meta == NULL || spuAddr == NULL || !sdata->boolAudioEnabled)
+	struct CustomCharacterVoiceOwner owner;
+	const char *path;
+	if (meta == NULL || spuAddr == NULL || !sdata->boolAudioEnabled ||
+	    CustomCharacter_ShortVoice(soundID, &owner, &path) != CUSTOM_CHARACTER_VOICE_CUSTOM)
 	{
 		return false;
 	}
-	int baseID = soundID - (index == 0 ? LOCAL_VOICE_FIRST : LOCAL_VOICE_FIRST + GAME_CHARACTER_COUNT);
-	int driver = CustomCharacter_GetAudioDriver(baseID);
-	const char *directory = CustomCharacter_GetAudioDirectory(driver);
-	if (directory == NULL)
+	int baseID;
+	int index = CustomCharacter_ShortVoiceIndex(soundID, &baseID);
+	if (strcmp(s_bankCustomVoiceDirectory[owner.slot], owner.directory) != 0)
 	{
-		return false;
+		memset(s_bankCustomVoices[owner.slot], 0, sizeof(s_bankCustomVoices[owner.slot]));
+		snprintf(s_bankCustomVoiceDirectory[owner.slot], sizeof(s_bankCustomVoiceDirectory[owner.slot]), "%s", owner.directory);
 	}
-	if (strcmp(s_bankCustomVoiceDirectory[driver], directory) != 0)
-	{
-		memset(s_bankCustomVoices[driver], 0, sizeof(s_bankCustomVoices[driver]));
-		memcpy(s_bankCustomVoiceDirectory[driver], directory, sizeof(s_bankCustomVoiceDirectory[driver]));
-	}
-	struct BankCachedVoice *cached = &s_bankCustomVoices[driver][index];
+	struct BankCachedVoice *cached = &s_bankCustomVoices[owner.slot][index];
 	if (cached->addr == 0)
 	{
 		struct NativeCharacterVoiceSample sample;
-		if (!Bank_CacheCanAllocate() || !NativeCharacterLibrary_ReadVoice(s_bankCustomVoiceDirectory[driver], index, &sample))
+		if (!Bank_CacheCanAllocate() || !NativeCharacterLibrary_ReadVoiceFile(path, &sample))
 		{
 			return false;
 		}

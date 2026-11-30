@@ -353,10 +353,10 @@ static void TestAnimationTransfer(void)
 	unsigned char choices[NATIVE_CHARACTER_ANIMATIONS] = {0};
 	CTR_TEST_CHECK(LOAD_CharacterAnimationBytes(&custom.model, &retail.model, choices) == 0,
 	               "custom choices on a model without frames leave it unchanged");
-	choices[NATIVE_CHARACTER_ANIMATION_TURN] = NATIVE_CHARACTER_ANIMATION_FALLBACK;
+	choices[NATIVE_CHARACTER_ANIMATION_TURN] = NATIVE_CHARACTER_SOURCE_FALLBACK;
 	CTR_TEST_CHECK(LOAD_CharacterAnimationBytes(&custom.model, NULL, choices) == 0,
 	               "a fallback without the base's model plays nothing new");
-	choices[NATIVE_CHARACTER_ANIMATION_REVERSE] = NATIVE_CHARACTER_ANIMATION_OFF;
+	choices[NATIVE_CHARACTER_ANIMATION_REVERSE] = NATIVE_CHARACTER_SOURCE_OFF;
 	int bytes = LOAD_CharacterAnimationBytes(&custom.model, &retail.model, choices);
 	CTR_TEST_CHECK(bytes > 0 && bytes <= (int)sizeof(destination) &&
 	               LOAD_BuildCharacterAnimations(&custom.model, &retail.model, choices, destination),

@@ -24,8 +24,9 @@ of the game's podium texture variants) are imported too, unless the patch also
 changes the podium textures. **Models** opens the same selector and spinning
 preview used in character management. Each row can select any imported model,
 independently, or its fallback. **Animations** chooses each racing animation's
-source, as in character management. Choosing a model or an animation changes only
-the pending import, not an already installed character.
+source and **Voices** where the voices come from, as in character management.
+Choosing a model, an animation or the voices changes only the pending import, not
+an already installed character.
 
 The importer also extracts a changed portrait and changed short voices. When the
 patch changes the source character's English XA voice set, all 19 recognized roles
@@ -72,6 +73,10 @@ turn = fallback
 reverse = fallback
 bump = off
 jump = custom
+
+[audio]
+voices = custom
+missing_voices = fallback
 ```
 
 `id` must be unique and stable: saved Adventure profiles refer to it. `base`
@@ -89,6 +94,10 @@ accept only racer models and podium roles only podium poses.
 `jump`) comes from: `custom` plays the model's own frames, `fallback` the base
 character's adapted to the model, and `off` holds the straight driving pose.
 A missing key is `custom`, and `custom` on a model without its own frames is `off`.
+In `[audio]`, `voices` chooses `custom` (the package's own voices), `fallback` (the
+base character's) or `off` (silent); `missing_voices` chooses `fallback` or `off`
+for the voices a `custom` package lacks. They default to `custom` and `fallback`.
+The other `[audio]` keys name the imported voice files.
 The game
 rescans the library at startup and when character selection opens.
 
@@ -117,6 +126,7 @@ Select a character to open its details, with its portrait:
 - **Engine** chooses the default engine class.
 - **Models** opens the model selector.
 - **Animations** opens the animation selector.
+- **Voices** opens the voice selector.
 - **Delete character** removes the character's directory after confirmation.
 
 Changes are saved immediately, as in track management. From the pause menu, only
@@ -139,6 +149,19 @@ selector has a row for each of these animations, and applies to every racing det
 The window below plays the highlighted animation on the high-detail model, so it
 can be checked before racing. Adapted animations take more memory than the model
 itself; a character that does not fit races with its own animations.
+
+### Voices
+
+The voice selector chooses where the character's voices come from:
+
+- **Source**: **Custom** plays the package's own voices and is offered only when it
+  has some; **Fallback** plays the base character's; **Mute** silences the
+  character.
+- **Missing**: with custom voices, **Fallback** or **Mute** for the voices the
+  package lacks. It is greyed out when every voice, or none, is present.
+
+Below, every voice is listed with what it plays: voices the package lacks are grey.
+Confirming a voice plays it as a race would, so choices can be checked before racing.
 
 ### Models
 

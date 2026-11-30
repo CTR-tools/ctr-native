@@ -11,9 +11,12 @@
   unknown value to the base's retail default.
 - `[assets]`: `hi`, `med`, `low`, `icon_pixels` and `icon_clut` file references.
 - `[animations]`: `turn`, `reverse`, `bump` and `jump`, each `custom`, `fallback` or
-  `off` (`NativeCharacterAnimationSource`), shared by every racing detail. Missing keys
+  `off` (`NativeCharacterSource`), shared by every racing detail. Missing keys
   are `custom`; an unknown source rejects the manifest.
-- `[audio]`: character-local voice references keyed by retail role (`NativeCharacterLibrary_VoiceKey`):
+- `[audio]`: `voices` (a `NativeCharacterSource`, default `custom`) and
+  `missing_voices` (`fallback` or `off`, default `fallback`, stored as
+  `muteMissingVoices`); an unknown choice rejects the manifest. Then
+  character-local voice references keyed by retail role (`NativeCharacterLibrary_VoiceKey`):
   short voices `boost_short` and `hurt_short` (the two OtherFX grunts); lines `boost_1`–`2`
   (turbo, time crate), `hurt_1`–`2` (damage, crashes), `spin_1`–`2`, `jump_1`–`2` (big jump
   landing), `taunt_1`–`2` (mine drop, boss taunts), `protected_1`–`2` (hit blocked by a
@@ -326,6 +329,15 @@ local short-voice indices and XA voice-set order to local line indices. Shared
 XA tracks use the first matching local index, not retail-ID subtraction.
 Speaker context follows immediate and queued playback; short-voice caches are
 per driver. Options voice previews use the followed driver and restore context.
+
+`CustomCharacter_VoiceChoice` applies the voice choices, snapshotted with the
+selection, to whether the package has a voice: its own file, the base's voice, or
+silence. A muted short voice makes `OtherFX_Play` play nothing; a muted line ends
+the voiceline as a clip that fails to play. `MM_CharacterVoices.c` serves the voice
+page of both management and import review through `CharacterVoiceMenuSave`. It
+previews a voice by setting `sdata->customCharacterVoicePreview` only around the
+play call, so the entry speaks for its base through the same resolution as a race,
+with its own short-voice cache slot.
 
 `NativeAudio` uses the registered source resolver for playback and length,
 without reading game state. Audio snapshots retain their source so restoration

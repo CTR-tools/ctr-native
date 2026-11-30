@@ -1,6 +1,8 @@
 static int s_characterReviewIndex, s_characterReviewRow, s_characterReviewEditing;
 static struct CharacterModelMenu s_characterReviewModels;
 static bool s_characterReviewModelsOpen;
+static struct CharacterVoiceMenu s_characterReviewVoices;
+static bool s_characterReviewVoicesOpen;
 static bool s_characterReviewPrepared;
 
 static void CharacterImportReview_Prepare(void)
@@ -27,6 +29,8 @@ static void CharacterImportReview_Close(void)
 	if (!s_characterReviewPrepared) { return; }
 	MM_CharacterModels_Close(&s_characterReviewModels);
 	s_characterReviewModelsOpen = false;
+	if (s_characterReviewVoicesOpen) { MM_CharacterVoices_Close(&s_characterReviewVoices); }
+	s_characterReviewVoicesOpen = false;
 	s_characterReviewEditing = 0;
 	LOAD_RefreshCharacterIcons();
 	s_characterReviewPrepared = false;
@@ -42,7 +46,8 @@ int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view)
 	    .message = MM_ContentImport_ResolveMessage(s_contentImportMessage),
 	    .index = s_characterReviewIndex, .count = (int)NativeContentPatch_CharacterCount(),
 	    .row = s_characterReviewRow, .editing = s_characterReviewEditing,
-	    .modelsPage = s_characterReviewModelsOpen ? &s_characterReviewModels : NULL};
+	    .modelsPage = s_characterReviewModelsOpen ? &s_characterReviewModels : NULL,
+	    .voicesPage = s_characterReviewVoicesOpen ? &s_characterReviewVoices : NULL};
 	return 1;
 }
 
@@ -68,6 +73,12 @@ static int ContentImport_SaveAnimation(const struct NativeCharacterMetadata *ent
 	return NativeContentPatch_SetCharacterAnimation(s_characterReviewIndex, animation, source);
 }
 
+static int ContentImport_SaveVoices(const struct NativeCharacterMetadata *entry, int source, bool muteMissing, void *context)
+{
+	(void)entry; (void)context;
+	return NativeContentPatch_SetCharacterVoices(s_characterReviewIndex, source, muteMissing);
+}
+
 static void ContentImport_UpdateCharacter(u32 buttons)
 {
 	const struct NativeCharacterImportCandidate *candidate = NativeContentPatch_Character(s_characterReviewIndex);
@@ -77,6 +88,12 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 	{
 		static const struct CharacterModelMenuSave save = {ContentImport_SaveModel, ContentImport_SaveAnimation, NULL};
 		s_characterReviewModelsOpen = MM_CharacterModels_Update(&s_characterReviewModels, entry, buttons, &save) != 0;
+		return;
+	}
+	if (s_characterReviewVoicesOpen)
+	{
+		static const struct CharacterVoiceMenuSave save = {ContentImport_SaveVoices, NULL};
+		s_characterReviewVoicesOpen = MM_CharacterVoices_Update(&s_characterReviewVoices, entry, buttons, &save) != 0;
 		return;
 	}
 	if (s_characterReviewEditing)
@@ -130,6 +147,11 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 		enum CharacterModelMenuPage page = row == CHARACTER_MENU_MODELS ? CHARACTER_MODEL_MENU_MODELS : CHARACTER_MODEL_MENU_ANIMATIONS;
 		s_characterReviewModelsOpen = MM_CharacterModels_Open(&s_characterReviewModels, entry, page) != 0;
 		if (!s_characterReviewModelsOpen) { s_contentImportMessage = LNG_EXPANDED_CHARACTERS_MODELS_FAILED; }
+	}
+	else if (confirm && row == CHARACTER_MENU_VOICES)
+	{
+		MM_CharacterVoices_Open(&s_characterReviewVoices);
+		s_characterReviewVoicesOpen = true;
 	}
 	else if (confirm && row == CHARACTER_MENU_ACTION)
 	{

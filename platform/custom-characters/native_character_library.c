@@ -128,9 +128,30 @@ static int NativeCharacterLibrary_MetadataValue(struct NativeCharacterMetadata *
 	return 1;
 }
 
+static int NativeCharacterLibrary_SourceValue(const char *value)
+{
+	for (int source = 0; source < NATIVE_CHARACTER_SOURCES; source++)
+	{
+		if (strcmp(value, NativeCharacterLibrary_SourceKey(source)) == 0) { return source; }
+	}
+	return -1;
+}
+
 static int NativeCharacterLibrary_AudioValue(struct NativeCharacterMetadata *metadata, const char *key, const char *value)
 {
-	// Unknown keys are ignored.
+	// Unknown keys are ignored; an unknown choice is invalid.
+	if (strcmp(key, "voices") == 0)
+	{
+		int source = NativeCharacterLibrary_SourceValue(value);
+		metadata->voices = (unsigned char)source;
+		return source >= 0;
+	}
+	if (strcmp(key, "missing_voices") == 0)
+	{
+		int source = NativeCharacterLibrary_SourceValue(value);
+		metadata->muteMissingVoices = source == NATIVE_CHARACTER_SOURCE_OFF;
+		return source == NATIVE_CHARACTER_SOURCE_FALLBACK || source == NATIVE_CHARACTER_SOURCE_OFF;
+	}
 	for (int i = 0; i < NATIVE_CHARACTER_SHORT_VOICES + NATIVE_CHARACTER_XA_VOICES; i++)
 	{
 		bool xa = i >= NATIVE_CHARACTER_SHORT_VOICES;
@@ -150,15 +171,9 @@ static int NativeCharacterLibrary_AnimationValue(struct NativeCharacterMetadata 
 	for (int animation = 0; animation < NATIVE_CHARACTER_ANIMATIONS; animation++)
 	{
 		if (strcmp(key, NativeCharacterLibrary_AnimationKey(animation)) != 0) { continue; }
-		for (int source = 0; source < NATIVE_CHARACTER_ANIMATION_SOURCES; source++)
-		{
-			if (strcmp(value, NativeCharacterLibrary_AnimationSourceKey(source)) == 0)
-			{
-				metadata->animations[animation] = (unsigned char)source;
-				return 1;
-			}
-		}
-		return 0;
+		int source = NativeCharacterLibrary_SourceValue(value);
+		metadata->animations[animation] = (unsigned char)source;
+		return source >= 0;
 	}
 	return 1;
 }
@@ -318,16 +333,25 @@ static const struct NativeCharacterMetadata *NativeCharacterLibrary_Lookup(
 const char *NativeCharacterLibrary_GetVoicePath(const char *directory, int index, int xa)
 {
 	if (directory == NULL || index < 0 || index >= (xa ? NATIVE_CHARACTER_XA_VOICES : NATIVE_CHARACTER_SHORT_VOICES)) { return NULL; }
-	const struct NativeCharacterMetadata *item = NativeCharacterLibrary_Lookup(s_nativeCharacterLibrary.byDirectory, directory, true);
-	const char *path = item != NULL ? (xa ? item->xaVoices[index] : item->shortVoices[index]) : NULL;
-	return path != NULL && path[0] != '\0' ? path : NULL;
+	return NativeCharacterLibrary_VoicePath(NativeCharacterLibrary_Lookup(s_nativeCharacterLibrary.byDirectory, directory, true), index, xa);
+}
+
+const char *NativeCharacterLibrary_VoicePath(const struct NativeCharacterMetadata *entry, int index, bool xa)
+{
+	if (entry == NULL || index < 0 || index >= (xa ? NATIVE_CHARACTER_XA_VOICES : NATIVE_CHARACTER_SHORT_VOICES)) { return NULL; }
+	const char *path = xa ? entry->xaVoices[index] : entry->shortVoices[index];
+	return path[0] != '\0' ? path : NULL;
 }
 
 int NativeCharacterLibrary_ReadVoice(const char *directory, int index, struct NativeCharacterVoiceSample *sample)
 {
+	return NativeCharacterLibrary_ReadVoiceFile(NativeCharacterLibrary_GetVoicePath(directory, index, 0), sample);
+}
+
+int NativeCharacterLibrary_ReadVoiceFile(const char *path, struct NativeCharacterVoiceSample *sample)
+{
 	if (sample == NULL) { return 0; }
 	memset(sample, 0, sizeof(*sample));
-	const char *path = NativeCharacterLibrary_GetVoicePath(directory, index, 0);
 	if (path == NULL) { return 0; }
 	SDL_PathInfo info;
 	if (!SDL_GetPathInfo(path, &info) || info.type != SDL_PATHTYPE_FILE || info.size <= 8 || info.size > 512 * 1024 || (info.size - 8) % 16 != 0) { return 0; }
@@ -469,10 +493,10 @@ const char *NativeCharacterLibrary_AnimationKey(int animation)
 	return animation >= 0 && animation < NATIVE_CHARACTER_ANIMATIONS ? keys[animation] : NULL;
 }
 
-const char *NativeCharacterLibrary_AnimationSourceKey(int source)
+const char *NativeCharacterLibrary_SourceKey(int source)
 {
-	static const char *const keys[NATIVE_CHARACTER_ANIMATION_SOURCES] = {"custom", "fallback", "off"};
-	return source >= 0 && source < NATIVE_CHARACTER_ANIMATION_SOURCES ? keys[source] : NULL;
+	static const char *const keys[NATIVE_CHARACTER_SOURCES] = {"custom", "fallback", "off"};
+	return source >= 0 && source < NATIVE_CHARACTER_SOURCES ? keys[source] : NULL;
 }
 
 /* Short voices follow the retail OtherFX pair; lines follow the retail voice sets. */
@@ -505,6 +529,11 @@ static const char *NativeCharacterLibrary_ModelValue(const struct NativeCharacte
 {
 	const char *model = NativeCharacterLibrary_ModelPath(entry, detail);
 	return model != NULL ? NativeCharacterLibrary_Relative(entry, model) : "fallback";
+}
+
+static const char *NativeCharacterLibrary_MissingVoicesValue(const struct NativeCharacterMetadata *entry)
+{
+	return NativeCharacterLibrary_SourceKey(entry->muteMissingVoices ? NATIVE_CHARACTER_SOURCE_OFF : NATIVE_CHARACTER_SOURCE_FALLBACK);
 }
 
 static bool NativeCharacterLibrary_ValidText(const struct NativeCharacterMetadata *entry)
@@ -545,13 +574,12 @@ static bool NativeCharacterLibrary_ImportWriter(FILE *file, const void *context)
 	ok = ok && NativeIni_WriteSection(file, "animations");
 	for (int animation = 0; ok && animation < NATIVE_CHARACTER_ANIMATIONS; animation++)
 	{
-		const char *source = NativeCharacterLibrary_AnimationSourceKey(entry->animations[animation]);
+		const char *source = NativeCharacterLibrary_SourceKey(entry->animations[animation]);
 		ok = source != NULL && NativeIni_WriteValue(file, NativeCharacterLibrary_AnimationKey(animation), source);
 	}
-	bool hasAudio = false;
-	for (int i = 0; i < NATIVE_CHARACTER_SHORT_VOICES; i++) { hasAudio = hasAudio || entry->shortVoices[i][0] != '\0'; }
-	for (int i = 0; i < NATIVE_CHARACTER_XA_VOICES; i++) { hasAudio = hasAudio || entry->xaVoices[i][0] != '\0'; }
-	if (ok && hasAudio) { ok = NativeIni_WriteSection(file, "audio"); }
+	const char *voices = NativeCharacterLibrary_SourceKey(entry->voices);
+	ok = ok && voices != NULL && NativeIni_WriteSection(file, "audio") && NativeIni_WriteValue(file, "voices", voices) &&
+	     NativeIni_WriteValue(file, "missing_voices", NativeCharacterLibrary_MissingVoicesValue(entry));
 	for (int i = 0; ok && i < NATIVE_CHARACTER_SHORT_VOICES + NATIVE_CHARACTER_XA_VOICES; i++)
 	{
 		bool xa = i >= NATIVE_CHARACTER_SHORT_VOICES;
@@ -583,8 +611,10 @@ int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *edited)
 	{
 		return 0;
 	}
-	enum { CHARACTER_FIELDS = 7 };
-	struct NativeIniUpdate updates[CHARACTER_FIELDS + NATIVE_CHARACTER_MODEL_DETAILS + NATIVE_CHARACTER_ANIMATIONS] = {
+	enum { CHARACTER_FIELDS = 7, VOICE_FIELDS = 2 };
+	const char *voices = NativeCharacterLibrary_SourceKey(edited->voices);
+	if (voices == NULL) { return 0; }
+	struct NativeIniUpdate updates[CHARACTER_FIELDS + NATIVE_CHARACTER_MODEL_DETAILS + NATIVE_CHARACTER_ANIMATIONS + VOICE_FIELDS] = {
 		{"character", "name", edited->name},
 		{"character", "short_name", edited->shortName[0] != '\0' ? edited->shortName : NULL},
 		{"character", "author", edited->author[0] != '\0' ? edited->author : NULL},
@@ -601,11 +631,14 @@ int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *edited)
 	}
 	for (int animation = 0; animation < NATIVE_CHARACTER_ANIMATIONS; animation++)
 	{
-		const char *source = NativeCharacterLibrary_AnimationSourceKey(edited->animations[animation]);
+		const char *source = NativeCharacterLibrary_SourceKey(edited->animations[animation]);
 		if (source == NULL) { return 0; }
 		updates[CHARACTER_FIELDS + NATIVE_CHARACTER_MODEL_DETAILS + animation] =
 		    (struct NativeIniUpdate){"animations", NativeCharacterLibrary_AnimationKey(animation), source};
 	}
+	struct NativeIniUpdate *voiceUpdates = &updates[CHARACTER_FIELDS + NATIVE_CHARACTER_MODEL_DETAILS + NATIVE_CHARACTER_ANIMATIONS];
+	voiceUpdates[0] = (struct NativeIniUpdate){"audio", "voices", voices};
+	voiceUpdates[1] = (struct NativeIniUpdate){"audio", "missing_voices", NativeCharacterLibrary_MissingVoicesValue(edited)};
 	if (!NativeIni_Update(path, updates, sizeof(updates) / sizeof(updates[0]))) { return 0; }
 	// Publish in place: addresses borrowed by menus and rosters stay valid.
 	memcpy(live, edited, sizeof(*live));
@@ -710,9 +743,18 @@ int NativeCharacterLibrary_SetModel(const struct NativeCharacterMetadata *entry,
 int NativeCharacterLibrary_SetAnimation(const struct NativeCharacterMetadata *entry, int animation, int source)
 {
 	if (entry == NULL || animation < 0 || animation >= NATIVE_CHARACTER_ANIMATIONS ||
-	    source < 0 || source >= NATIVE_CHARACTER_ANIMATION_SOURCES) { return 0; }
+	    source < 0 || source >= NATIVE_CHARACTER_SOURCES) { return 0; }
 	struct NativeCharacterMetadata edited = *entry;
 	edited.animations[animation] = (unsigned char)source;
+	return NativeCharacterLibrary_Save(&edited);
+}
+
+int NativeCharacterLibrary_SetVoices(const struct NativeCharacterMetadata *entry, int source, bool muteMissing)
+{
+	if (entry == NULL || source < 0 || source >= NATIVE_CHARACTER_SOURCES) { return 0; }
+	struct NativeCharacterMetadata edited = *entry;
+	edited.voices = (unsigned char)source;
+	edited.muteMissingVoices = muteMissing;
 	return NativeCharacterLibrary_Save(&edited);
 }
 

@@ -50,7 +50,7 @@ static int CharacterModels_Choice(const struct CharacterModelMenu *menu, const s
 static int CharacterModels_AnimationSource(const struct CharacterModelMenu *menu, const struct NativeCharacterMetadata *entry, int animation)
 {
 	int source = entry->animations[animation];
-	return source == NATIVE_CHARACTER_ANIMATION_CUSTOM && !menu->customAnimations[animation] ? NATIVE_CHARACTER_ANIMATION_OFF : source;
+	return source == NATIVE_CHARACTER_SOURCE_CUSTOM && !menu->customAnimations[animation] ? NATIVE_CHARACTER_SOURCE_OFF : source;
 }
 
 static void CharacterModels_Prepare(struct CharacterModelMenu *menu, const struct NativeCharacterMetadata *entry)
@@ -101,8 +101,8 @@ static int CharacterModels_StepAnimation(const struct CharacterModelMenu *menu, 
 {
 	do
 	{
-		source = (source + NATIVE_CHARACTER_ANIMATION_SOURCES + direction) % NATIVE_CHARACTER_ANIMATION_SOURCES;
-	} while (source == NATIVE_CHARACTER_ANIMATION_CUSTOM && !menu->customAnimations[menu->row]);
+		source = (source + NATIVE_CHARACTER_SOURCES + direction) % NATIVE_CHARACTER_SOURCES;
+	} while (source == NATIVE_CHARACTER_SOURCE_CUSTOM && !menu->customAnimations[menu->row]);
 	return source;
 }
 
@@ -158,7 +158,7 @@ static void CharacterModels_DrawAnimationRow(const struct CharacterModelsDraw *v
 {
 	static const int labels[NATIVE_CHARACTER_ANIMATIONS] = {LNG_EXPANDED_CHARACTERS_ANIMATION_TURN,
 	    LNG_EXPANDED_CHARACTERS_ANIMATION_REVERSE, LNG_EXPANDED_CHARACTERS_ANIMATION_BUMP, LNG_EXPANDED_CHARACTERS_ANIMATION_JUMP};
-	static const int values[NATIVE_CHARACTER_ANIMATION_SOURCES] = {LNG_EXPANDED_CHARACTERS_ANIMATION_CUSTOM,
+	static const int values[NATIVE_CHARACTER_SOURCES] = {LNG_EXPANDED_CHARACTERS_SOURCE_CUSTOM,
 	    LNG_EXPANDED_CHARACTERS_FALLBACK, LNG_EXPANDED_OFF};
 	FullScreenMenu_DrawRowLabel(LANG_GetString(labels[row]), y, ot);
 	ContentMenu_DrawValue(LANG_GetString(values[CharacterModels_AnimationSource(view->menu, view->entry, row)]), y, ot);

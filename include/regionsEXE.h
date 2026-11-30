@@ -4148,6 +4148,9 @@ struct sData
 	struct CustomCharacterModelCache customPreviewModels[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
 	// Zero means unowned audio; positive values identify the speaking driver + 1.
 	int customCharacterAudioDriver;
+	// A menu sets this only while it plays one of the entry's voices; it takes
+	// precedence over the driver for the entry's base.
+	const struct NativeCharacterMetadata *customCharacterVoicePreview;
 	int customCharacterVoiceDrivers[HOWL_VOICELINE_POOL_CAPACITY];
 
 	// after dataLibFiller is 8009AE58,

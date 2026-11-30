@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/custom-characters/character_policy.h>
 
 // does not really touch voiceline
 void Voiceline_PoolInit(void)
@@ -339,7 +340,7 @@ static void Voiceline_StartPlayForSpeaker(struct Item *voiceLine)
 		{
 			s16 *palVoiceIDs = data.voiceData[characterID].voiceSet[0].ptr;
 			u32 candidate = (u16)palVoiceIDs[rng % palCount];
-			if (CDSYS_XAPlayLocalized(CDSYS_XA_TYPE_GAME, candidate))
+			if (!CustomCharacter_XAVoiceMuted(CDSYS_XA_TYPE_GAME, (int)candidate) && CDSYS_XAPlayLocalized(CDSYS_XA_TYPE_GAME, candidate))
 			{
 				xaID = candidate;
 				played = true;
@@ -347,7 +348,8 @@ static void Voiceline_StartPlayForSpeaker(struct Item *voiceLine)
 		}
 	}
 
-	if (!played && CDSYS_XAPlay(CDSYS_XA_TYPE_GAME, xaID) == 0)
+	// A muted custom voice is silent, as a clip that fails to play.
+	if (!played && (CustomCharacter_XAVoiceMuted(CDSYS_XA_TYPE_GAME, (int)xaID) || CDSYS_XAPlay(CDSYS_XA_TYPE_GAME, xaID) == 0))
 	{
 		sdata->voicelineCooldown = 0x1e;
 		return;

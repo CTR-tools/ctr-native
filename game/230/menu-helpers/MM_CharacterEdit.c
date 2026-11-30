@@ -26,6 +26,13 @@ static inline void CharacterEdit_DrawTitleIcon(const struct NativeCharacterMetad
 	CharacterEdit_DrawIcon(entry, x, FullScreenMenu_TitleY(rows) - CHARACTER_EDIT_ICON_OFFSET_Y, gGT, ot);
 }
 
+// Scroll of a detail screen that keeps the selected row visible.
+static inline struct FullScreenMenu_Scroll CharacterEdit_Scroll(int row, int rows)
+{
+	const struct FullScreenMenu_Scroll top = {0};
+	return (struct FullScreenMenu_Scroll){FullScreenMenu_ScrollOffsetFor(&top, row, rows)};
+}
+
 static inline const char *CharacterEdit_Value(const struct NativeCharacterMetadata *entry, int field)
 {
 	switch (field)
@@ -50,8 +57,9 @@ static inline void CharacterEdit_DrawField(const struct NativeCharacterMetadata 
 {
 	static const int labels[] = {LNG_EXPANDED_TRACKS_NAME, LNG_EXPANDED_CHARACTERS_SHORT_NAME,
 	    LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_CHARACTERS_BASE, LNG_EXPANDED_CHARACTERS_MASK,
-	    LNG_EXPANDED_CHARACTERS_ENGINE, LNG_EXPANDED_CHARACTERS_MODELS, LNG_EXPANDED_CHARACTERS_ANIMATIONS};
-	if (field < CHARACTER_MENU_NAME || field > CHARACTER_MENU_ANIMATIONS) { return; }
+	    LNG_EXPANDED_CHARACTERS_ENGINE, LNG_EXPANDED_CHARACTERS_MODELS, LNG_EXPANDED_CHARACTERS_ANIMATIONS,
+	    LNG_EXPANDED_CHARACTERS_VOICES};
+	if (field < CHARACTER_MENU_NAME || field > CHARACTER_MENU_VOICES) { return; }
 	ContentMenu_DrawLabel(LANG_GetString(labels[field - CHARACTER_MENU_NAME]), enabled, y, ot);
 	if (editing != NULL)
 	{

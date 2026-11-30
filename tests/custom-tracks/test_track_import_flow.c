@@ -82,6 +82,14 @@ void LOAD_PrepareCharacterMetadataIcon(const struct NativeCharacterMetadata *ent
 void LOAD_RefreshCharacterIcons(void) {}
 static int s_modelChanges;
 int NativeContentPatch_SetCharacterAnimation(size_t index, int animation, int source) { (void)index; (void)animation; (void)source; return 1; }
+int NativeContentPatch_SetCharacterVoices(size_t index, int source, bool muteMissing) { (void)index; (void)source; (void)muteMissing; return 1; }
+const char *NativeCharacterLibrary_GetVoicePath(const char *directory, int index, int xa) { (void)directory; (void)index; (void)xa; return NULL; }
+const char *NativeCharacterLibrary_VoicePath(const struct NativeCharacterMetadata *entry, int index, bool xa) { (void)entry; (void)index; (void)xa; return NULL; }
+void CDSYS_XAPauseForce(void) {}
+int CDSYS_XAPlay(int category, int voice) { (void)category; (void)voice; return 1; }
+s32 DecalFont_DrawMultiLine(char *text, s16 x, s16 y, s16 width, s16 font, s16 flags) { (void)text; (void)x; (void)y; (void)width; (void)font; (void)flags; return 8; }
+s32 DecalFont_GetLineWidth(char *text, s16 font) { (void)font; return (s32)strlen(text) * 8; }
+void RECTMENU_DrawInnerRect(RECT *rect, int inset, u32 *ot) { (void)rect; (void)inset; (void)ot; }
 int NativeContentPatch_SetCharacterModel(size_t index, int detail, const char *relative)
 {
 	(void)index; (void)detail; (void)relative;

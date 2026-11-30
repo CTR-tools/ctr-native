@@ -321,6 +321,15 @@ int NativeCharacterLibrary_SetActive(const struct NativeCharacterMetadata *entry
 int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *entry) { s_characterFixture = *entry; return 1; }
 int NativeCharacterLibrary_SetModel(const struct NativeCharacterMetadata *entry, int detail, const char *relative) { (void)entry; (void)detail; (void)relative; return 1; }
 int NativeCharacterLibrary_SetAnimation(const struct NativeCharacterMetadata *entry, int animation, int source) { (void)entry; (void)animation; (void)source; return 1; }
+int NativeCharacterLibrary_SetVoices(const struct NativeCharacterMetadata *entry, int source, bool muteMissing) { (void)entry; (void)source; (void)muteMissing; return 1; }
+const char *NativeCharacterLibrary_GetVoicePath(const char *directory, int index, int xa) { (void)directory; (void)index; (void)xa; return NULL; }
+const char *NativeCharacterLibrary_VoicePath(const struct NativeCharacterMetadata *entry, int index, bool xa)
+{
+	const char *path = xa ? entry->xaVoices[index] : entry->shortVoices[index];
+	return path[0] != '\0' ? path : NULL;
+}
+void CDSYS_XAPauseForce(void) {}
+int CDSYS_XAPlay(int category, int voice) { (void)category; (void)voice; return 1; }
 const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
 {
 	return detail >= 0 && detail < NATIVE_CHARACTER_MODEL_DETAILS && entry->models[detail][0] != '\0' ? entry->models[detail] : NULL;
@@ -1636,19 +1645,61 @@ static void TestSharedCharacterModelMenu(void)
 	               "back releases shared model and viewport resources");
 	CTR_TEST_CHECK(MM_CharacterModels_Open(&menu, entry, CHARACTER_MODEL_MENU_ANIMATIONS), "the animation page opens over the same package");
 	MM_CharacterModels_Update(&menu, entry, BTN_RIGHT, &save);
-	CTR_TEST_CHECK(entry->animations[NATIVE_CHARACTER_ANIMATION_TURN] == NATIVE_CHARACTER_ANIMATION_FALLBACK,
+	CTR_TEST_CHECK(entry->animations[NATIVE_CHARACTER_ANIMATION_TURN] == NATIVE_CHARACTER_SOURCE_FALLBACK,
 	               "a model without its own frames steps from off to fallback, skipping custom");
 	MM_CharacterModels_Update(&menu, entry, BTN_RIGHT, &save);
-	CTR_TEST_CHECK(entry->animations[NATIVE_CHARACTER_ANIMATION_TURN] == NATIVE_CHARACTER_ANIMATION_OFF,
+	CTR_TEST_CHECK(entry->animations[NATIVE_CHARACTER_ANIMATION_TURN] == NATIVE_CHARACTER_SOURCE_OFF,
 	               "custom is not offered without the model's own frames");
 	MM_CharacterModels_Update(&menu, entry, BTN_DOWN, &save);
 	MM_CharacterModels_Update(&menu, entry, BTN_LEFT, &save);
-	CTR_TEST_CHECK(entry->animations[NATIVE_CHARACTER_ANIMATION_REVERSE] == NATIVE_CHARACTER_ANIMATION_FALLBACK &&
-	               entry->animations[NATIVE_CHARACTER_ANIMATION_TURN] == NATIVE_CHARACTER_ANIMATION_OFF &&
+	CTR_TEST_CHECK(entry->animations[NATIVE_CHARACTER_ANIMATION_REVERSE] == NATIVE_CHARACTER_SOURCE_FALLBACK &&
+	               entry->animations[NATIVE_CHARACTER_ANIMATION_TURN] == NATIVE_CHARACTER_SOURCE_OFF &&
 	               menu.previewAnimation == NATIVE_CHARACTER_ANIMATION_REVERSE,
 	               "each animation keeps its own source and the preview plays the selected one");
 	MM_CharacterModels_Close(&menu);
 	s_modelChoices = 0;
+	free(entry);
+}
+
+static int TestVoicesSave(const struct NativeCharacterMetadata *entry, int source, bool muteMissing, void *context)
+{
+	(void)context;
+	((struct NativeCharacterMetadata *)entry)->voices = (unsigned char)source;
+	((struct NativeCharacterMetadata *)entry)->muteMissingVoices = muteMissing;
+	return 1;
+}
+
+static void TestSharedCharacterVoiceMenu(void)
+{
+	CTR_TEST_SECTION("shared installed and import character voice page");
+	struct CharacterVoiceMenu menu;
+	struct NativeCharacterMetadata *entry = calloc(1, sizeof(*entry));
+	if (entry == NULL) { CtrTest_Bail("cannot allocate voice menu snapshot"); }
+	snprintf(entry->base, sizeof(entry->base), "polar");
+	const struct CharacterVoiceMenuSave save = {TestVoicesSave, NULL};
+	MM_CharacterVoices_Open(&menu);
+	MM_CharacterVoices_Update(&menu, entry, BTN_RIGHT, &save);
+	CTR_TEST_CHECK(entry->voices == NATIVE_CHARACTER_SOURCE_OFF, "a package without voices plays custom as fallback and steps on to off");
+	MM_CharacterVoices_Update(&menu, entry, BTN_RIGHT, &save);
+	CTR_TEST_CHECK(entry->voices == NATIVE_CHARACTER_SOURCE_FALLBACK, "custom is not offered without the package's own voices");
+	snprintf(entry->xaVoices[0], sizeof(entry->xaVoices[0]), "prepared/voices/boost_1.xa");
+	MM_CharacterVoices_Update(&menu, entry, BTN_LEFT, &save);
+	CTR_TEST_CHECK(entry->voices == NATIVE_CHARACTER_SOURCE_CUSTOM, "custom returns once the package has a voice");
+	MM_CharacterVoices_Update(&menu, entry, BTN_DOWN, &save);
+	MM_CharacterVoices_Update(&menu, entry, BTN_RIGHT, &save);
+	CTR_TEST_CHECK(menu.row == CHARACTER_VOICE_MENU_MISSING && entry->muteMissingVoices && entry->voices == NATIVE_CHARACTER_SOURCE_CUSTOM,
+	               "an incomplete custom set chooses silence for its missing voices");
+	entry->voices = NATIVE_CHARACTER_SOURCE_FALLBACK;
+	MM_CharacterVoices_Update(&menu, entry, BTN_RIGHT, &save);
+	CTR_TEST_CHECK(entry->muteMissingVoices, "the missing choice is locked unless custom voices are incomplete");
+	MM_CharacterVoices_Update(&menu, entry, BTN_DOWN, &save);
+	MM_CharacterVoices_Update(&menu, entry, BTN_CROSS, &save);
+	CTR_TEST_CHECK(s_lastMenuSound == CustomCharacter_ShortVoiceSound(POLAR, 0) && sdata->customCharacterVoicePreview == NULL,
+	               "confirming a voice plays the base's sound with the entry speaking only for that call");
+	for (int i = 0; i < CHARACTER_VOICE_MENU_ROWS; i++) { MM_CharacterVoices_Update(&menu, entry, BTN_DOWN, &save); }
+	MM_CharacterVoices_Draw(&menu, entry, &s_tracker, s_buffer.otMem.uiOT);
+	CTR_TEST_CHECK(menu.row == CHARACTER_VOICE_MENU_FIRST_VOICE && menu.scroll == 0, "the voice list scrolls and wraps through every voice");
+	CTR_TEST_CHECK(!MM_CharacterVoices_Update(&menu, entry, BTN_TRIANGLE, &save), "back leaves the voice page");
 	free(entry);
 }
 
@@ -1696,6 +1747,7 @@ int main(void)
 	TestTrackImportMenu();
 	TestCharacterManagementMenu();
 	TestSharedCharacterModelMenu();
+	TestSharedCharacterVoiceMenu();
 	CTR_TEST_SECTION("Main-menu session");
 	TestSession(CONFIG_MENU_MAIN, MAIN_MENU);
 	CTR_TEST_SECTION("Paused race session");

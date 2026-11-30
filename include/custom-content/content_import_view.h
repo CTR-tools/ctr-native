@@ -3,6 +3,7 @@
 
 #include <platform/custom-characters/native_character_import.h>
 #include <custom-characters/character_model_menu.h>
+#include <custom-characters/character_voice_menu.h>
 #include <custom-characters/character_edit_rows.h>
 
 struct CharacterImportReviewView
@@ -11,6 +12,7 @@ struct CharacterImportReviewView
 	const char *editingValue, *message;
 	int index, count, row, editing;
 	const struct CharacterModelMenu *modelsPage;
+	const struct CharacterVoiceMenu *voicesPage;
 };
 
 void MM_ContentImport_Reset(void);

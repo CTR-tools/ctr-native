@@ -11,6 +11,7 @@
 
 #include "../menu-helpers/MM_ContentMenu.c"
 #include "../menu-helpers/MM_CharacterModels.c"
+#include "../menu-helpers/MM_CharacterVoices.c"
 #include "../menu-helpers/MM_CharacterEdit.c"
 
 // Custom Content > Manage > Characters. Pages follow the custom track screens:
@@ -23,6 +24,7 @@ enum CustomCharactersPage
 	CUSTOM_CHARACTERS_LIST,
 	CUSTOM_CHARACTERS_DETAIL,
 	CUSTOM_CHARACTERS_MODELS,
+	CUSTOM_CHARACTERS_VOICES,
 	CUSTOM_CHARACTERS_DELETE,
 };
 
@@ -38,6 +40,7 @@ enum CustomCharactersDetailRow
 	CUSTOM_CHARACTERS_ROW_ENGINE = CHARACTER_MENU_ENGINE - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_MODELS = CHARACTER_MENU_MODELS - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_ANIMATIONS = CHARACTER_MENU_ANIMATIONS - CHARACTER_MENU_INSTALLED_OFFSET,
+	CUSTOM_CHARACTERS_ROW_VOICES = CHARACTER_MENU_VOICES - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_DELETE = CHARACTER_MENU_ACTION - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_BACK = CHARACTER_MENU_BACK - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_DETAIL_ROWS = CHARACTER_MENU_ROWS - CHARACTER_MENU_INSTALLED_OFFSET,
@@ -59,6 +62,7 @@ static const char *s_customCharactersMessage;
 static char s_customCharactersMessageBuffer[CUSTOM_CHARACTERS_MESSAGE_BYTES];
 static int s_customCharactersEditing;
 static struct CharacterModelMenu s_customCharactersModelMenu;
+static struct CharacterVoiceMenu s_customCharactersVoiceMenu;
 
 static const struct NativeCharacterMetadata *CustomCharacters_Current(void)
 {
@@ -85,6 +89,7 @@ void MM_CustomCharacters_ResetNavigation(void)
 {
 	CustomCharacters_CloseEditor();
 	CustomCharacters_CloseModels();
+	if (s_customCharactersPage == CUSTOM_CHARACTERS_VOICES) { MM_CharacterVoices_Close(&s_customCharactersVoiceMenu); }
 	s_customCharactersPage = CUSTOM_CHARACTERS_CLOSED;
 	s_customCharactersMessage = NULL;
 }
@@ -224,7 +229,7 @@ static bool CustomCharacters_RowEnabled(int row)
 static void CustomCharacters_DrawDetailRow(const void *context, int row, int y, bool selected, uint32_t *ot)
 {
 	const struct NativeCharacterMetadata *entry = context;
-	if (row >= CUSTOM_CHARACTERS_ROW_NAME && row <= CUSTOM_CHARACTERS_ROW_ANIMATIONS)
+	if (row >= CUSTOM_CHARACTERS_ROW_NAME && row <= CUSTOM_CHARACTERS_ROW_VOICES)
 	{
 		CharacterEdit_DrawField(entry, row + CHARACTER_MENU_INSTALLED_OFFSET, CustomCharacters_RowEnabled(row),
 		    selected && s_customCharactersEditing ? NativeTextEdit_Value() : NULL, y, ot);
@@ -313,6 +318,12 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 	case CUSTOM_CHARACTERS_ROW_ANIMATIONS:
 		if (confirm) { CustomCharacters_OpenModels(menu, entry, CHARACTER_MODEL_MENU_ANIMATIONS); }
 		break;
+	case CUSTOM_CHARACTERS_ROW_VOICES:
+		if (!confirm) { break; }
+		MM_CharacterVoices_Open(&s_customCharactersVoiceMenu);
+		s_customCharactersMessage = NULL;
+		s_customCharactersPage = CUSTOM_CHARACTERS_VOICES;
+		break;
 	case CUSTOM_CHARACTERS_ROW_DELETE:
 		if (confirm) { s_customCharactersPage = CUSTOM_CHARACTERS_DELETE; }
 		break;
@@ -338,7 +349,7 @@ static void CustomCharacters_UpdateDetail(struct RectMenu *menu, struct GamepadB
 	CustomCharacters_DrawPrompt(s_customCharactersEditing ? LANG_GetString(LNG_EXPANDED_TRACKS_EDIT_PROMPT) : NULL, ot);
 	FullScreenMenu_DrawFrameEdges(CUSTOM_CHARACTERS_DETAIL_ROWS, ot);
 	CharacterEdit_DrawTitleIcon(entry, CUSTOM_CHARACTERS_DETAIL_ROWS, gGT, ot);
-	const struct FullScreenMenu_Scroll scroll = {0};
+	const struct FullScreenMenu_Scroll scroll = CharacterEdit_Scroll(menu->rowSelected, CUSTOM_CHARACTERS_DETAIL_ROWS);
 	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CHARACTERS_DETAILS), 0, &scroll, CUSTOM_CHARACTERS_DETAIL_ROWS, menu->rowSelected,
 	                          CustomCharacters_DrawDetailRow, entry, gGT, ot);
 }
@@ -372,6 +383,28 @@ static void CustomCharacters_UpdateModels(struct RectMenu *menu, struct GamepadB
 	}
 	menu->rowSelected = s_customCharactersModelMenu.row;
 	MM_CharacterModels_Draw(&s_customCharactersModelMenu, entry, gGT, ot);
+}
+
+// ================= voices =================
+
+static int CustomCharacters_SaveVoices(const struct NativeCharacterMetadata *entry, int source, bool muteMissing, void *context)
+{
+	(void)context;
+	return NativeCharacterLibrary_SetVoices(entry, source, muteMissing);
+}
+
+static void CustomCharacters_UpdateVoices(struct RectMenu *menu, struct GamepadBuffer *pad, struct GameTracker *gGT, uint32_t *ot)
+{
+	static const struct CharacterVoiceMenuSave save = {CustomCharacters_SaveVoices, NULL};
+	const struct NativeCharacterMetadata *entry = CustomCharacters_Current();
+	if (!MM_CharacterVoices_Update(&s_customCharactersVoiceMenu, entry, (u32)pad->buttonsTapped, &save))
+	{
+		s_customCharactersPage = entry != NULL ? CUSTOM_CHARACTERS_DETAIL : CUSTOM_CHARACTERS_LIST;
+		s_customCharactersMessage = NULL;
+		menu->rowSelected = entry != NULL ? CUSTOM_CHARACTERS_ROW_VOICES : 0;
+		return;
+	}
+	MM_CharacterVoices_Draw(&s_customCharactersVoiceMenu, entry, gGT, ot);
 }
 
 // ================= delete =================
@@ -421,6 +454,9 @@ b32 MM_CustomCharacters_Update(struct RectMenu *menu, struct GamepadBuffer *pad,
 		break;
 	case CUSTOM_CHARACTERS_MODELS:
 		CustomCharacters_UpdateModels(menu, pad, gGT, ot);
+		break;
+	case CUSTOM_CHARACTERS_VOICES:
+		CustomCharacters_UpdateVoices(menu, pad, gGT, ot);
 		break;
 	case CUSTOM_CHARACTERS_DELETE:
 		CustomCharacters_UpdateDelete(menu, pad, gGT, ot);

@@ -28,14 +28,16 @@ enum NativeCharacterAnimation
 	NATIVE_CHARACTER_ANIMATIONS,
 };
 
-/* Custom plays the model's own frames, fallback the retail base's transferred onto
-   the model, and off holds the straight pose. Custom without frames is off. */
-enum NativeCharacterAnimationSource
+/* Where a custom character takes an animation or its voices from: custom uses its own,
+   fallback the retail base's and off none. For animations, fallback transfers the
+   base's frames onto the model and off holds the straight pose; custom without frames
+   is off. For voices, off is silent. */
+enum NativeCharacterSource
 {
-	NATIVE_CHARACTER_ANIMATION_CUSTOM,
-	NATIVE_CHARACTER_ANIMATION_FALLBACK,
-	NATIVE_CHARACTER_ANIMATION_OFF,
-	NATIVE_CHARACTER_ANIMATION_SOURCES,
+	NATIVE_CHARACTER_SOURCE_CUSTOM,
+	NATIVE_CHARACTER_SOURCE_FALLBACK,
+	NATIVE_CHARACTER_SOURCE_OFF,
+	NATIVE_CHARACTER_SOURCES,
 };
 
 enum { NATIVE_CHARACTER_TEXT_BYTES = 256, NATIVE_CHARACTER_PATH_BYTES = 1024,
@@ -53,8 +55,12 @@ struct NativeCharacterMetadata
 	char mask[NATIVE_CHARACTER_TEXT_BYTES];
 	char engine[NATIVE_CHARACTER_TEXT_BYTES];
 	char models[NATIVE_CHARACTER_MODEL_DETAILS][NATIVE_CHARACTER_PATH_BYTES];
-	/* NativeCharacterAnimationSource for each racing animation, shared by every detail. */
+	/* NativeCharacterSource for each racing animation, shared by every detail. */
 	unsigned char animations[NATIVE_CHARACTER_ANIMATIONS];
+	/* NativeCharacterSource of the voices; a custom choice plays the base's voice, or
+	   none when muteMissingVoices is set, for each voice the package lacks. */
+	unsigned char voices;
+	bool muteMissingVoices;
 	bool active;
 	char iconPixels[NATIVE_CHARACTER_PATH_BYTES];
 	char iconClut[NATIVE_CHARACTER_PATH_BYTES];
@@ -82,7 +88,7 @@ const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *id
 const char *NativeCharacterLibrary_ModelKey(int detail);
 /* Manifest key of a racing animation, and the manifest value of an animation source. */
 const char *NativeCharacterLibrary_AnimationKey(int animation);
-const char *NativeCharacterLibrary_AnimationSourceKey(int source);
+const char *NativeCharacterLibrary_SourceKey(int source);
 /* Manifest key of a local voice, also the stem of its imported audio file. */
 const char *NativeCharacterLibrary_VoiceKey(int index, bool xa);
 /* NULL selects the retail base's model for a racing detail; the game resolves podium poses. */
@@ -110,6 +116,7 @@ int NativeCharacterLibrary_SetModel(const struct NativeCharacterMetadata *entry,
 /* Applies a validated package-relative selection to a detached snapshot. */
 int NativeCharacterLibrary_AssignModel(struct NativeCharacterMetadata *entry, int detail, const char *relativePath);
 int NativeCharacterLibrary_SetAnimation(const struct NativeCharacterMetadata *entry, int animation, int source);
+int NativeCharacterLibrary_SetVoices(const struct NativeCharacterMetadata *entry, int source, bool muteMissing);
 /* Removes the package directory and rescans, invalidating every entry pointer. */
 int NativeCharacterLibrary_Delete(const struct NativeCharacterMetadata *entry);
 
@@ -124,6 +131,9 @@ int NativeCharacterLibrary_ReadIcon(const struct NativeCharacterMetadata *metada
 int NativeCharacterLibrary_ReadIconFiles(const char *pixelPath, const char *palettePath, unsigned short *pixels);
 /* Audio indices are character-local, not retail sound IDs. Returned paths live until refresh. */
 int NativeCharacterLibrary_ReadVoice(const char *directory, int index, struct NativeCharacterVoiceSample *sample);
+int NativeCharacterLibrary_ReadVoiceFile(const char *path, struct NativeCharacterVoiceSample *sample);
 const char *NativeCharacterLibrary_GetVoicePath(const char *directory, int index, int xa);
+/* An entry's own voice file, or NULL when the package lacks it. */
+const char *NativeCharacterLibrary_VoicePath(const struct NativeCharacterMetadata *entry, int index, bool xa);
 
 #endif

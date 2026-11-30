@@ -21,6 +21,12 @@ const char *NativeCharacterLibrary_GetVoicePath(const char *directory, int index
 	return directory;
 }
 
+const char *NativeCharacterLibrary_VoicePath(const struct NativeCharacterMetadata *entry, int index, bool xa)
+{
+	const char *path = xa ? entry->xaVoices[index] : entry->shortVoices[index];
+	return path[0] != '\0' ? path : NULL;
+}
+
 // A larger library replaces the one or two fixtures while activation is tested.
 static struct NativeCharacterMetadata s_roster[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY + 3];
 static size_t s_rosterCount;
@@ -413,6 +419,37 @@ static void TestSelectionBackup(void)
 	               "a later backup replaces an earlier custom choice with the newly selected retail character");
 }
 
+static void TestVoiceChoices(void)
+{
+	CTR_TEST_SECTION("voice choices decide custom, retail or silent voices");
+	CTR_TEST_CHECK(CustomCharacter_VoiceChoice(NATIVE_CHARACTER_SOURCE_CUSTOM, false, true) == CUSTOM_CHARACTER_VOICE_CUSTOM &&
+	               CustomCharacter_VoiceChoice(NATIVE_CHARACTER_SOURCE_CUSTOM, false, false) == CUSTOM_CHARACTER_VOICE_RETAIL &&
+	               CustomCharacter_VoiceChoice(NATIVE_CHARACTER_SOURCE_CUSTOM, true, false) == CUSTOM_CHARACTER_VOICE_MUTE,
+	               "a custom source plays its own voices and the missing choice for the rest");
+	CTR_TEST_CHECK(CustomCharacter_VoiceChoice(NATIVE_CHARACTER_SOURCE_FALLBACK, true, true) == CUSTOM_CHARACTER_VOICE_RETAIL &&
+	               CustomCharacter_VoiceChoice(NATIVE_CHARACTER_SOURCE_OFF, false, true) == CUSTOM_CHARACTER_VOICE_MUTE,
+	               "fallback and off ignore the package's voices");
+	// The speaking driver's snapshot decides: the selected Ripper Roo mutes its voices.
+	sdata->customCharacters[0].voices = NATIVE_CHARACTER_SOURCE_OFF;
+	CTR_TEST_CHECK(CustomCharacter_XAVoiceMuted(2, 200) && CustomCharacter_ResolveXAVoice(2, 200) == NULL &&
+	               CustomCharacter_ShortVoiceMuted(28 + RIPPER_ROO) && !CustomCharacter_ShortVoiceMuted(28 + POLAR),
+	               "muted voices are silent only for the custom character's base");
+	sdata->customCharacters[0].voices = NATIVE_CHARACTER_SOURCE_CUSTOM;
+	// A previewed entry speaks for its base, with only its first voice line.
+	static struct NativeCharacterMetadata preview;
+	memset(&preview, 0, sizeof(preview));
+	strcpy(preview.base, "roo");
+	strcpy(preview.directory, "preview");
+	strcpy(preview.xaVoices[0], "preview/voices/boost_1.xa");
+	preview.muteMissingVoices = true;
+	sdata->customCharacterVoicePreview = &preview;
+	CTR_TEST_CHECK(strcmp(CustomCharacter_ResolveXAVoice(2, 200), preview.xaVoices[0]) == 0 && CustomCharacter_XAVoiceMuted(2, 192),
+	               "a menu preview resolves the entry's own voices and choices before any driver's");
+	sdata->customCharacterVoicePreview = NULL;
+	CTR_TEST_CHECK(CustomCharacter_ResolveXAVoice(2, 200) != NULL && s_voiceIndex == 0 && !CustomCharacter_XAVoiceMuted(2, 192),
+	               "the driver's voices return once the preview ends");
+}
+
 int main(void)
 {
 	CTR_TEST_SECTION("character availability is independent of mode and player count");
@@ -500,6 +537,10 @@ int main(void)
 	               "Ripper Roo's out-of-order XA IDs map by voice role, not ID subtraction");
 	CTR_TEST_CHECK(CustomCharacter_ResolveXAVoice(2, 192) != NULL && s_voiceIndex == 2,
 	               "local indices continue across voice sets");
+	CTR_TEST_CHECK(CustomCharacter_XAVoiceID(RIPPER_ROO, 2) == 192 && CustomCharacter_XAVoiceID(RIPPER_ROO, 0) == 200 &&
+	               CustomCharacter_XAVoiceID(RIPPER_ROO, 4) == -1,
+	               "a local index maps back to its retail XA voice for previews");
+	TestVoiceChoices();
 
 	CTR_TEST_SECTION("selection owns the complete resource snapshot");
 	strcpy(s_character.identity, "selected-character");

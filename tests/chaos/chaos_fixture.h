@@ -301,6 +301,9 @@ b32 VehPickupItem_MaskBoolGoodGuy(struct Driver *driver)
 	return driver->driverID == 0;
 }
 
+const char *NativeCharacterLibrary_GetVoicePath(const char *directory, int index, int xa) { (void)directory; (void)index; (void)xa; return NULL; }
+const char *NativeCharacterLibrary_VoicePath(const struct NativeCharacterMetadata *entry, int index, bool xa) { (void)entry; (void)index; (void)xa; return NULL; }
+
 int CDSYS_XAPlay(int category, int voice)
 {
 	if (category == CDSYS_XA_TYPE_GAME)
