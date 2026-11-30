@@ -392,6 +392,8 @@ int main(void)
 	MM_ContentImport_Update(BTN_CROSS);
 	CTR_TEST_CHECK(s_commits == commitsBefore && MM_ContentImport_GetCharacterReview(&characterView) &&
 	               !MM_TrackImport_GetReview(&view), "confirming tracks advances to characters without installing either library");
+	CTR_TEST_CHECK(characterView.includedCount == 1 && characterView.count == 1 && characterView.tracksIncluded,
+	               "the character confirm row counts selected characters like the track review");
 	CTR_TEST_CHECK(characterView.row == CHARACTER_MENU_SELECTOR && characterView.index == 0,
 	               "the transition does not reprocess confirm on the destination character page");
 	s_characterReviewRow = CHARACTER_MENU_MODELS;

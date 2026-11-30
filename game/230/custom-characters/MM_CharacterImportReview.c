@@ -46,6 +46,7 @@ int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view)
 	    .message = MM_ContentImport_ResolveMessage(s_contentImportMessage),
 	    .index = s_characterReviewIndex, .count = (int)NativeContentPatch_CharacterCount(),
 	    .row = s_characterReviewRow, .editing = s_characterReviewEditing,
+	    .includedCount = (int)NativeContentPatch_IncludedCharacterCount(), .tracksIncluded = MM_TrackImport_IncludedCount() != 0,
 	    .modelsPage = s_characterReviewModelsOpen ? &s_characterReviewModels : NULL,
 	    .voicesPage = s_characterReviewVoicesOpen ? &s_characterReviewVoices : NULL};
 	return 1;

@@ -25,6 +25,7 @@ static const char *MM_ContentImport_ResolveMessage(enum ExpandedLngString messag
 static void MM_ContentImport_Discard(void);
 static void MM_ContentImport_ConfirmTracks(int included);
 static void MM_ContentImport_ConfirmCharacters(void);
+static int MM_TrackImport_IncludedCount(void);
 
 #include "../custom-characters/MM_CharacterImportReview.c"
 #include "../custom-tracks/MM_TrackImportReview.c"

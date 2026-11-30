@@ -11,6 +11,8 @@ struct CharacterImportReviewView
 	const struct NativeCharacterImportCandidate *candidate;
 	const char *editingValue, *message;
 	int index, count, row, editing;
+	int includedCount;
+	bool tracksIncluded;
 	const struct CharacterModelMenu *modelsPage;
 	const struct CharacterVoiceMenu *voicesPage;
 };

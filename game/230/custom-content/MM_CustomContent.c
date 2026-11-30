@@ -466,13 +466,20 @@ static void ContentImport_DrawCharacterRow(const void *context, int row, int y, 
 	int label = row == CHARACTER_MENU_SELECTOR ? LNG_EXPANDED_CONTENT_CHARACTERS :
 	    row == CHARACTER_MENU_STATUS ? LNG_EXPANDED_TRACKS_IMPORT :
 	    row == CHARACTER_MENU_ACTION ? LNG_EXPANDED_TRACKS_CONFIRM_IMPORT : LNG_EXPANDED_TRACKS_CANCEL_IMPORT;
-	ContentMenu_DrawLabel(LANG_GetString(label), true, y, ot);
+	bool nothingSelected = view->includedCount == 0 && !view->tracksIncluded;
+	ContentMenu_DrawLabel(LANG_GetString(label), row != CHARACTER_MENU_ACTION || !nothingSelected, y, ot);
 	char position[32];
 	const char *value = NULL;
 	if (row == CHARACTER_MENU_SELECTOR)
 	{
 		snprintf(position, sizeof(position), "%d / %d", view->index + 1, view->count);
 		value = position;
+	}
+	else if (row == CHARACTER_MENU_ACTION)
+	{
+		snprintf(position, sizeof(position), "%d / %d", view->includedCount, view->count);
+		FullScreenMenu_DrawValueTextColored(position, y, nothingSelected ? GRAY : WHITE, ot);
+		return;
 	}
 	else if (row == CHARACTER_MENU_STATUS) { value = LANG_GetString(view->candidate->included ? LNG_EXPANDED_TRACKS_YES : LNG_EXPANDED_TRACKS_NO); }
 	if (value != NULL) { ContentMenu_DrawValue(value, y, ot); }
