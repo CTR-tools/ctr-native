@@ -4,6 +4,7 @@
 
 // MainInit_Drivers spawns one driver per racer counted here.
 #include <race_field.h>
+#include <custom-characters/character_resources.h>
 
 #if defined(CTR_INTERNAL)
 #include <platform/native_checkpoint.h>
@@ -368,8 +369,9 @@ void MainInit_Drivers(struct GameTracker *gGT)
 		// that's characterIDs[1] from the MPK
 		// humanGhost = *humanPlyrDriverModel,
 
-		// then replace with intended P1 model
-		*humanPlyrDriverModel = data.driverModelExtras[0].model;
+		// then replace with intended P1 model: the standalone high detail model,
+		// or P1's custom character model
+		*humanPlyrDriverModel = LOAD_GetDriverModel(0, data.characterIDs[0]);
 	}
 }
 
