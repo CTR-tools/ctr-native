@@ -903,11 +903,18 @@
           "size": "0x1f"
         },
         {
-          "output_section": ".rdata.psx_sdk_gpu_timeout",
-          "symbol": "psxSdkRodataGpuTimeout",
+          "output_section": ".rdata.psx_sdk_gpu_timeout_pre_pad",
+          "symbol": "psxSdkRodataGpuTimeoutPrePad",
           "symbol_address": "0x80011e5d",
           "offset": "0x0",
-          "size": "0x43"
+          "size": "0x3"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_gpu_load_image2",
+          "symbol": "psxSdkRodataGpuLoadImage2",
+          "symbol_address": "0x80011e92",
+          "offset": "0x0",
+          "size": "0xe"
         },
         {
           "output_section": ".rdata.psx_sdk_cd_read_intr_id",
@@ -7092,6 +7099,61 @@
         "psxGpuEnv": "0x8008ad80",
         "psxGpuHRange": "0x8008ae54",
         "psxGpuDotClock": "0x8008ae7c"
+      }
+    },
+    {
+      "name": "psx-sdk-gpu-sys",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "code_intervals": [
+        {"start_symbol": "psxGpuGetMode", "end_symbol": "psxGpuGetTexWin"},
+        {"start_symbol": "psxGpuGetStatus", "end_symbol": "psxGpuOtc"},
+        {"start_symbol": "psxGpuSetParam", "end_symbol": "psxGpuAddQue"},
+        {"start_symbol": "psxGpuDmaIntr", "end_symbol": "psxGpuDetectVersion"},
+        {"start_symbol": "psxGpuHookDma", "end_symbol": "AddPrim"}
+      ],
+      "symbol_prefix": "",
+      "sources": [
+        "game/PSX/PSX_SDK_GpuSys.c",
+        "game/PSX/PSX_SDK_GpuSysFramed.c",
+        "game/PSX/PSX_SDK_GpuSysThunks.c"
+      ],
+      "linker_script": "tools/matching/psx-gpu-sys.ld",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+      "source_flags": {
+        "game/PSX/PSX_SDK_GpuSysFramed.c": ["-mframed-return-boundary=on"],
+        "game/PSX/PSX_SDK_GpuSysThunks.c": ["-fno-schedule-insns2", "-mframed-return-boundary=on"]
+      },
+      "small_data_limit": 0,
+      "assembler": "gnu-as",
+      "linked_block": {
+        "rodata_address": "0x80011e60",
+        "rodata_size": 50
+      },
+      "function_rodata_addresses": {
+        "psxGpuCheckTimeout": "0x80011e60"
+      },
+      "function_padding": {
+        "psxGpuFillBytes": 4
+      },
+      "link_symbols": {
+        "psxGpuEnv": "0x8008ad80",
+        "psxGpuDataReg": "0x8008ae84",
+        "psxGpuStatReg": "0x8008ae88",
+        "psxGpuDmaMadr": "0x8008ae8c",
+        "psxGpuDmaBcr": "0x8008ae90",
+        "psxGpuDmaChcr": "0x8008ae94",
+        "psxGpuDpcr": "0x8008aea4",
+        "psxGpuQueHead": "0x8008aea8",
+        "psxGpuQueTail": "0x8008aeac",
+        "psxGpuSavedMaskDint": "0x8008aeb4",
+        "psxGpuSavedMask": "0x8008aeb8",
+        "psxGpuTimeoutLimit": "0x8008aebc",
+        "psxGpuTimeoutCount": "0x8008aec0",
+        "psxGpuParamBuf": "0x8009d2a4",
+        "psxGpuQue": "0x8009d3ac"
       }
     },
     {

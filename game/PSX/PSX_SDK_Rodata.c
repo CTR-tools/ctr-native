@@ -89,10 +89,14 @@ struct PsxSdkRodataGpuDrawOTagEnv
 	char drawOTagEnvCall[28];
 };
 
-struct PsxSdkRodataGpuTimeout
+struct PsxSdkRodataGpuTimeoutPrePad
 {
 	char alignPad[3];
-	char gpuTimeoutFmt[52];
+};
+
+struct PsxSdkRodataGpuLoadImage2
+{
+	char alignPad[2];
 	char loadImage2Name[12];
 };
 
@@ -232,9 +236,12 @@ const struct PsxSdkRodataGpuDrawOTagEnv psxSdkRodataGpuDrawOTagEnv CTR_PSX_MATCH
     "DrawOTagEnv(%08x,&08x)...\n",
 };
 
-const struct PsxSdkRodataGpuTimeout psxSdkRodataGpuTimeout CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_timeout") = {
+const struct PsxSdkRodataGpuTimeoutPrePad psxSdkRodataGpuTimeoutPrePad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_timeout_pre_pad") = {
     {0},
-    "GPU timeout:que=%d,stat=%08x,chcr=%08x,madr=%08x\n",
+};
+
+const struct PsxSdkRodataGpuLoadImage2 psxSdkRodataGpuLoadImage2 CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_gpu_load_image2") = {
+    {0},
     "LoadImage2",
 };
 

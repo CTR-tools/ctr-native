@@ -1203,28 +1203,31 @@
 800734c8 PutDispEnv
 800739c0 SetDrawEnv
 // unknown 80073bb8 ------ called by PutDrawEnv
-// unknown 80073e28 ------ called by SetDrawEnv
-// unknown 80073e48 ------ called by lib funcs
-// unknown 80073ee0 ------ called by lib funcs
-// unknown 80073f78 ------ called by lib funcs
-// unknown 80073f94 ------ called by lib funcs
-// unknown 8007402c ------ called by lib funcs
+80073e28 psxGpuGetMode
+80073e48 psxGpuGetClipStart
+80073ee0 psxGpuGetClipEnd
+80073f78 psxGpuGetOffset
+80073f94 psxGpuGetTexWin
+80074014 psxGpuGetStatus
+8007402c psxGpuOtc
 // unknown 8007410c ------ not called by EXE (maybe overlays)
 // unknown 8007433c ------ called by lib funcs
 // unknown 80074578 ------ called by lib funcs
-// unknown 800747f8 ------ called by lib funcs
-// unknown 80074870 ------ called by lib funcs
-// unknown 800748b8 ------ called by lib funcs
-// unknown 800748e8 ------ not called by EXE (maybe overlays)
-// unknown 8007490c ------ called by lib funcs
-// unknown 80074bbc ------ called by lib funcs
-// unknown 80074e1c ------ called by lib funcs
-// unknown 80075f6c ------ called by lib funcs
-// unknown 800750a8 ------ called by lib funcs
-// unknown 800750dc ------ called by lib funcs
-// unknown 80075220 ------ called by lib funcs, has string "GPU Timeout"
-// unknown 800752c0 ------ not called by EXE (maybe overlays)
-// unknown 800752e8 ------ called by lib funcs
+800747f8 psxGpuSetParam
+8007481c psxGpuGetParam
+80074830 psxGpuWriteBuf
+80074870 psxGpuStartDmaList
+800748b8 psxGpuGetInfo
+800748e8 psxGpuDmaSend
+8007490c psxGpuAddQue
+80074bbc psxGpuDmaIntr
+80074e1c psxGpuResetCore
+80074f6c psxGpuSyncCore
+800750a8 psxGpuResetTimeout
+800750dc psxGpuCheckTimeout
+80075220 psxGpuDetectVersion
+800752c0 psxGpuHookDma
+800752e8 psxGpuFillBytes
 80075310 AddPrim
 80075350 VSync
 800754c8 psxVsyncWait
