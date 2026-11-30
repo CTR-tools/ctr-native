@@ -7,6 +7,8 @@
 #include <platform/native_assets.h>
 #include "character_select_grid.h"
 #include <game/custom-characters/character_policy.h>
+#include <text/content_text.h>
+#include <text/text_format.h>
 
 enum
 {
@@ -68,6 +70,9 @@ enum
 	MM_CHARACTER_SELECT_SELECTED_BORDER_SHRINK_W = 6,
 	MM_CHARACTER_SELECT_SELECTED_BORDER_SHRINK_H = 4,
 	MM_CHARACTER_SELECT_4P_NAME_BOTTOM_OFFSET = -6,
+	MM_CHARACTER_SELECT_AUTHOR_MARGIN_X = 4,
+	// Room for the text around the author in its credit line.
+	MM_CHARACTER_SELECT_AUTHOR_CREDIT_BYTES = 64,
 	MM_CHARACTER_SELECT_COLOR_PHASE_FRAME_STEP = 0x100,
 	MM_CHARACTER_SELECT_COLOR_PHASE_PLAYER_STEP = 0x400,
 	MM_CHARACTER_SELECT_COLOR_TRIG_MASK = 0x3ff,
@@ -113,6 +118,23 @@ static const struct NativeCharacterMetadata *MM_Characters_CustomEntry(int entry
 {
 	int index = entry - CHARACTER_SELECT_RETAIL_SLOT_COUNT;
 	return index >= 0 && index < s_characterSelectCustomCount ? s_characterSelectCustomEntries[index] : NULL;
+}
+
+// A custom character's author in the small font, mirrored from its name about the
+// middle of the preview window, so it sits on the opposite border.
+static void MM_Characters_DrawAuthor(const struct NativeCharacterMetadata *entry, int x, int windowY, int nameY, int nameFont)
+{
+	if (entry == NULL || entry->author[0] == '\0') { return; }
+	char credit[sizeof(entry->author) + MM_CHARACTER_SELECT_AUTHOR_CREDIT_BYTES];
+	const struct TextFormatValue values[] = {{"author", entry->author}};
+	if (!TextFormat_Apply(credit, sizeof(credit), LANG_GetString(LNG_EXPANDED_CHARACTERS_AUTHOR_CREDIT), values, len(values))) { return; }
+	char author[sizeof(credit)];
+	ContentText_Fit(author, sizeof(author), credit,
+	                MM_CHARACTER_SELECT_WINDOW_WIDTH - 2 * MM_CHARACTER_SELECT_AUTHOR_MARGIN_X, FONT_SMALL);
+	const int nameHeight = data.font_charPixHeight[nameFont];
+	const int authorHeight = data.font_charPixHeight[FONT_SMALL];
+	const int authorY = (2 * (2 * windowY + MM_CHARACTER_SELECT_WINDOW_HEIGHT - nameY) - nameHeight - authorHeight) / 2;
+	DecalFont_DrawLine(author, x, authorY, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
 }
 
 struct CharacterReference MM_Characters_GetReference(int entry)
@@ -1507,6 +1529,7 @@ outerPlayerLoopComplete:
 				// draw string
 				const struct NativeCharacterMetadata *customName = MM_Characters_CustomEntry(playerIcon);
 				DecalFont_DrawLine(customName != NULL ? (char *)customName->name : *characterNameSlot, namePosX, namePosY, fontType, (JUSTIFY_CENTER | ORANGE));
+				MM_Characters_DrawAuthor(customName, namePosX, nameBaseY, namePosY, fontType);
 			}
 
 			// spin the character

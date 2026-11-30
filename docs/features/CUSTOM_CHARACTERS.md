@@ -105,7 +105,8 @@ installed character with its portrait, author and whether it is active, plus the
 active characters.
 
 Up to eight characters can be active. Active characters appear in character
-selection and among random opponents. A newly installed character starts active
+selection and among random opponents; in selection, the author, when set, is shown
+as "by: author" in small text on the preview window's border opposite the name. A newly installed character starts active
 if there is room, inactive otherwise; new characters are admitted in alphabetical
 order without displacing existing active characters. The ON/OFF preference is
 saved as `active = on` or `active = off` in its `character.ini`. An inactive
