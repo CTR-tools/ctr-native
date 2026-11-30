@@ -910,11 +910,25 @@
           "size": "0x43"
         },
         {
-          "output_section": ".rdata.psx_sdk_io_and_tables",
-          "symbol": "psxSdkRodataIoAndTables",
+          "output_section": ".rdata.psx_sdk_io_head",
+          "symbol": "psxSdkRodataIoHead",
           "symbol_address": "0x80011ec4",
           "offset": "0x0",
-          "size": "0x4ec"
+          "size": "0x1ec"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_mdec_pad",
+          "symbol": "psxSdkRodataMdecPad",
+          "symbol_address": "0x800120f9",
+          "offset": "0x0",
+          "size": "0x7"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_cd_tables",
+          "symbol": "psxSdkRodataCdTables",
+          "symbol_address": "0x80012148",
+          "offset": "0x0",
+          "size": "0x268"
         },
         {
           "output_section": ".rdata.psx_sdk_tail_pad",
@@ -7274,9 +7288,47 @@
         "psxSpuDmaDir": "0x8008c404",
         "psxSpuDmaAddr": "0x8008c408",
         "psxSpuDmaBlocks": "0x8008c40c",
-        "psxSpuWriteByIO": "0x8007a974",
         "psxSpuSetDmaWriteMode": "0x8007b0dc",
         "psxSpuSetDmaReadMode": "0x8007b104",
+        "psxSpuWaitReady": "0x8007b12c"
+      }
+    },
+    {
+      "name": "psx-sdk-spu-init",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "start_symbol": "_spu_init",
+      "end_symbol": "_spu_FiDMA",
+      "symbol_prefix": "",
+      "source": "game/PSX/PSX_SDK_SpuInitHw.c",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+      "small_data_limit": 0,
+      "assembler": "gnu-as",
+      "linked_block": {
+        "rodata_address": "0x80012100",
+        "rodata_size": 72
+      },
+      "function_rodata_addresses": {
+        "_spu_init": "0x80012100",
+        "psxSpuWriteByIO": "0x80012100"
+      },
+      "link_symbols": {
+        "psxSpuRegs": "0x8008c3b4",
+        "psxSpuDmaDpcr": "0x8008c3c4",
+        "psxSpuTsa": "0x8008c3cc",
+        "psxSpuRevVoiceHw": "0x8008c3d0",
+        "psxSpuKeyOnHw": "0x8008c3d4",
+        "psxSpuTransferMode": "0x8008c3d8",
+        "psxSpuMemMode": "0x8008c3dc",
+        "psxSpuMemModePlus": "0x8008c3e0",
+        "psxSpuMemModeUnit": "0x8008c3e4",
+        "psxSpuInited": "0x8008c3e8",
+        "psxSpuEnvHw": "0x8008c3ec",
+        "psxSpuIsTransferHw": "0x8008c3f0",
+        "psxSpuInitSilence": "0x8008c3f4",
+        "psxSpuRqTable": "0x8009ec4c",
         "psxSpuWaitReady": "0x8007b12c"
       }
     },
@@ -7288,22 +7340,52 @@
       "symbol_prefix": "",
       "sources": [
         "game/PSX/PSX_SDK_PressReset.c",
-        "game/PSX/PSX_SDK_PressCore.c"
+        "game/PSX/PSX_SDK_PressCore.c",
+        "game/PSX/PSX_SDK_PressCallback.c",
+        "game/PSX/PSX_SDK_PressHw.c"
       ],
-      "start_symbol": "DecDCTReset",
-      "end_symbol": "DecDCToutCallback",
+      "code_intervals": [
+        {"start_symbol": "DecDCTReset", "end_symbol": "CdRead2"}
+      ],
+      "linker_script": "tools/matching/psx-press.ld",
       "include_directories": ["include"],
       "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
       "source_flags": {
-        "game/PSX/PSX_SDK_PressCore.c": ["-mframed-return-boundary=on"]
+        "game/PSX/PSX_SDK_PressCore.c": ["-mframed-return-boundary=on"],
+        "game/PSX/PSX_SDK_PressCallback.c": ["-fno-schedule-insns2", "-mframed-return-boundary=on"],
+        "game/PSX/PSX_SDK_PressHw.c": ["-mframed-return-boundary=on"]
+      },
+      "source_assemblers": {
+        "game/PSX/PSX_SDK_PressCallback.c": "gnu-as",
+        "game/PSX/PSX_SDK_PressHw.c": "gnu-as"
       },
       "small_data_limit": 0,
       "aspsx_version": "2.77",
-      "linked_block": {},
+      "linked_block": {
+        "rodata_address": "0x800120b0",
+        "rodata_size": 73
+      },
+      "function_rodata_addresses": {
+        "psxDctResetHw": "0x800120b0",
+        "psxDctInSyncHw": "0x800120b0",
+        "psxDctOutSyncHw": "0x800120b0",
+        "psxDctTimeoutHw": "0x800120b0"
+      },
+      "function_padding": {
+        "psxDctTimeoutHw": 8
+      },
       "link_symbols": {
-        "psxDctResetHw": "0x80079984",
-        "psxDctInHw": "0x80079a74",
-        "psxDctOutHw": "0x80079b04"
+        "psxDma0Madr": "0x8008c254",
+        "psxDma0Bcr": "0x8008c258",
+        "psxDma0Chcr": "0x8008c25c",
+        "psxDma1Madr": "0x8008c260",
+        "psxDma1Bcr": "0x8008c264",
+        "psxDma1Chcr": "0x8008c268",
+        "psxMdecCmd": "0x8008c284",
+        "psxMdecCtrl": "0x8008c288",
+        "psxDmaDpcr": "0x8008c28c",
+        "psxMdecQTable": "0x8008c144",
+        "psxMdecIdctTable": "0x8008c1c8"
       }
     },
     {

@@ -96,7 +96,7 @@ struct PsxSdkRodataGpuTimeout
 	char loadImage2Name[12];
 };
 
-struct PsxSdkRodataIoAndTables
+struct PsxSdkRodataIoHead
 {
 	char padAlign[12];
 	char cdReadSectorErr[24];
@@ -112,14 +112,16 @@ struct PsxSdkRodataIoAndTables
 	char cdCmdError[16];
 	char cdIsoMagic2[16];
 	char dmaStatusErr[32];
-	char mdecBadOption[28];
-	char mdecInSync[16];
-	char mdecOutSync[16];
-	char mdecTimeoutFmt[20];
-	char spuTimeoutFmt2[16];
-	char spuWaitReset[16];
-	char spuWaitWrdy[20];
-	char spuWaitDmaf[28];
+};
+
+struct PsxSdkRodataMdecPad
+{
+	char alignPad[7];
+};
+
+struct PsxSdkRodataCdTables
+{
+	char alignPad[8];
 	char cdlReadS[12];
 	char cdlSeekP[12];
 	char cdlSeekL[12];
@@ -229,7 +231,7 @@ const struct PsxSdkRodataGpuTimeout psxSdkRodataGpuTimeout CTR_PSX_MATCH_SECTION
     "LoadImage2",
 };
 
-const struct PsxSdkRodataIoAndTables psxSdkRodataIoAndTables CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_io_and_tables") = {
+const struct PsxSdkRodataIoHead psxSdkRodataIoHead CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_io_head") = {
     {0},
     "CdRead: sector error\n",
     "CdRead: Shell open...\n",
@@ -257,14 +259,14 @@ const struct PsxSdkRodataIoAndTables psxSdkRodataIoAndTables CTR_PSX_MATCH_SECTI
     "Command Error: ",
     "CD001",
     "DMA STATUS ERROR %x\n",
-    "MDEC_rest:bad option(%d)\n",
-    "MDEC_in_sync",
-    "MDEC_out_sync",
-    "%s timeout:\n",
-    "SPU:T/O [%s]\n",
-    "wait (reset)",
-    "wait (wrdy H -> L)",
-    "wait (dmaf clear/W)",
+};
+
+const struct PsxSdkRodataMdecPad psxSdkRodataMdecPad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_mdec_pad") = {
+    {0},
+};
+
+const struct PsxSdkRodataCdTables psxSdkRodataCdTables CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_tables") = {
+    {0},
     "CdlReadS",
     "CdlSeekP",
     "CdlSeekL",

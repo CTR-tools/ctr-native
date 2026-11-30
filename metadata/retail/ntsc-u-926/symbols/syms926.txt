@@ -1340,11 +1340,13 @@
 800798c4 DecDCTin
 80079940 DecDCTout			// These are all MDEC
 80079960 DecDCToutCallback
-// unknown 80079a74 ------ not called by exe
-// unknown 80079b04 ------ called by lib funcs
-// unknown 80079b90 ------ called by lib funcs
-// unknown 80079c24 ------ called by lib funcs
-// unknown 80079cd0 ------ called by lib funcs
+80079984 psxDctResetHw
+80079a74 psxDctInHw
+80079b04 psxDctOutHw
+80079b90 psxDctInSyncHw
+80079c24 psxDctOutSyncHw
+80079cb8 psxDctStatusHw
+80079cd0 psxDctTimeoutHw
 80079d54 CdRead2
 80079dd8 St_cdready_callback
 80079e04 DecDCTvlcSize2
@@ -1360,8 +1362,7 @@
 8007a594 _SpuInit // --- not "SpuInit", notice the underscore
 8007a67c SpuStart
 8007a6f4 _spu_init
-// unknown 8007a974 ------
-8007aa74 CD_datasync
+8007a974 psxSpuWriteByIO
 8007ab34 _spu_FiDMA
 8007abf0 _spu_Fr_
 8007ac98 _spu_t

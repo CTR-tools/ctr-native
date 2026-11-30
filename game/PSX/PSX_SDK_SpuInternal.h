@@ -48,8 +48,20 @@ extern s32 psxSpuDmaDir;
 extern u32 psxSpuDmaAddr;
 extern u32 psxSpuDmaBlocks;
 
+extern volatile u16 *psxSpuRegs;
+extern volatile u32 *psxSpuDmaDpcr;
+extern u32 psxSpuRevVoiceHw;
+extern u32 psxSpuKeyOnHw;
+extern s32 psxSpuMemMode;
+extern s32 psxSpuMemModeUnit;
+extern s32 psxSpuInited;
+extern s32 psxSpuEnvHw;
+extern s32 psxSpuIsTransferHw;
+extern u8 psxSpuInitSilence[];
+extern u16 psxSpuRqTable[];
+
 extern void _SpuInit(s32 mode);
-extern void _spu_init(s32 mode);
+extern s32 _spu_init(s32 mode);
 extern void _spu_FsetRXX(s32 l_c, u32 addr, s32 flag);
 extern u32 _spu_FsetRXXa(s32 l_c, u32 addr);
 extern u32 _spu_Fr(u8 *addr, u32 size);
