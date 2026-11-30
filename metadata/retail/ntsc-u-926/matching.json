@@ -7156,6 +7156,68 @@
       }
     },
     {
+      "name": "psx-sdk-cd-dma",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "start_symbol": "CD_ReadSectorController",
+      "end_symbol": "printf",
+      "symbol_prefix": "",
+      "sources": [
+        "game/PSX/PSX_SDK_CdDma.c"
+      ],
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+      "small_data_limit": 0,
+      "assembler": "gnu-as",
+      "linked_block": {},
+      "link_symbols": {
+        "psxCdReg0": "0x8008c6e0",
+        "psxCdReg3": "0x8008c6ec",
+        "psxCdBiosComDelay": "0x8008c6f0",
+        "psxCdBiosDmaDelay": "0x8008c714",
+        "psxCdBiosDpcr": "0x8008c718",
+        "psxCdBiosDmaMadr": "0x8008c71c",
+        "psxCdBiosDmaBcr": "0x8008c720",
+        "psxCdBiosDmaChcr": "0x8008c724",
+        "psxCdBiosSyncState": "0x8008c6f8",
+        "psxCdBiosSyncCb": "0x8008c41c",
+        "psxCdBiosReadyCb": "0x8008c420",
+        "psxCdBiosDataCb": "0x8008c6c4",
+        "psxCdBiosSyncResult": "0x8009ec60",
+        "psxCdBiosReadyResult": "0x8009ec68",
+        "CD_PollController": "0x8007b194"
+      }
+    },
+    {
+      "name": "psx-sdk-spu-any-voice",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "code_intervals": [
+        {"start_symbol": "_SpuSetAnyVoice", "end_symbol": "setjmp"}
+      ],
+      "symbol_prefix": "",
+      "sources": [
+        "game/PSX/PSX_SDK_SpuAnyVoice.c"
+      ],
+      "linker_script": "tools/matching/psx-spu-any-voice.ld",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+      "small_data_limit": 0,
+      "assembler": "gnu-as",
+      "linked_block": {},
+      "function_padding": {
+        "_SpuSetAnyVoice": 4
+      },
+      "link_symbols": {
+        "psxSpuRegs": "0x8008c3b4",
+        "psxSpuEnv": "0x8008c3a0",
+        "psxSpuRQMask": "0x8008c36c",
+        "psxSpuShadowRegs": "0x8009eac4"
+      }
+    },
+    {
       "name": "psx-sdk-spu-irq",
       "kind": "resident",
       "artifact": "exe",
@@ -7196,8 +7258,7 @@
         "game/PSX/PSX_SDK_PadGas.c"
       ],
       "code_intervals": [
-        {"start_symbol": "PadGetState", "end_symbol": "PadInitMtap"},
-        {"start_symbol": "PadStartCom", "end_symbol": "strcpy"},
+        {"start_symbol": "PadGetState", "end_symbol": "strcpy"},
         {"start_symbol": "_padSendAtLoadInfo", "end_symbol": "_padComRecvHeader"},
         {"start_symbol": "_mtapInit", "end_symbol": "_mtapHeaderCb"},
         {"start_symbol": "_mtapResolvePort", "end_symbol": "_mtapRecvAuto"},
@@ -7224,6 +7285,7 @@
       },
       "function_padding": {
         "PadGetState": 4,
+        "PadInitMtap": 12,
         "_padRecvActAlign": 4,
         "_padRecvMainMode": 12,
         "PadInfoAct": 12,

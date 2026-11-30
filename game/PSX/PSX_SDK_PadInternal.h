@@ -49,7 +49,7 @@ struct PsxPadSlot
 	u8 flag57;
 	u8 unk3a;
 	u8 unk3b;
-	u8 *volatile rxBuf;
+	u8 *rxBuf;
 	u8 *txBuf;
 	u8 recvBufLen;
 	u8 txIdx;

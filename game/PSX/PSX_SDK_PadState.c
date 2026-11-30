@@ -138,7 +138,7 @@ s32 _mtapPreCom(struct PsxPadSlot *slotArg)
 	{
 		// NOTE(aalhendi): Preserve the retail rxBuf[0] == 0xf3 check and barrier
 		// so GCC 2.8.1 keeps both checks without caching 0xf3 across the inner test.
-		register u8 *rxBuf CTR_PSX_REGISTER("$2") = slot->rxBuf;
+		register u8 *rxBuf CTR_PSX_REGISTER("$2") = *(u8 *const volatile *)&slot->rxBuf;
 		register u32 rx0 CTR_PSX_REGISTER("$3");
 		register u32 tag CTR_PSX_REGISTER("$2");
 
@@ -154,7 +154,7 @@ s32 _mtapPreCom(struct PsxPadSlot *slotArg)
 				goto exit_para;
 			}
 			CTR_PSX_MEMORY_BARRIER();
-			if (slot->rxBuf[0] == 0xf3 && slot->state == 2 && slot->mtapType != 8)
+			if ((*(u8 *const volatile *)&slot->rxBuf)[0] == 0xf3 && slot->state == 2 && slot->mtapType != 8)
 			{
 				psxPadResetSlot(slot);
 				return 0;

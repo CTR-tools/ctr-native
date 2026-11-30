@@ -171,11 +171,13 @@ s32 _padRecvAtLoadInfo(struct PsxPadSlot *slot)
 		{
 			slot->verifyVal = 0xffff;
 		}
-		slot->numModes = slot->rxBuf[3];
-		slot->curMode = slot->rxBuf[4];
+		// NOTE(aalhendi): Read rxBuf through a volatile-qualified lvalue so GCC
+		// reloads the slot pointer per field store matching retail libpad.
+		slot->numModes = (*(u8 *const volatile *)&slot->rxBuf)[3];
+		slot->curMode = (*(u8 *const volatile *)&slot->rxBuf)[4];
 		slot->modeId = 0;
-		slot->numAct = slot->rxBuf[5];
-		slot->numComb = slot->rxBuf[6];
+		slot->numAct = (*(u8 *const volatile *)&slot->rxBuf)[5];
+		slot->numComb = (*(u8 *const volatile *)&slot->rxBuf)[6];
 		slot->extraSize = 0;
 		if (slot->verifyVal != 0)
 		{
@@ -375,11 +377,13 @@ s32 _padRecvLoadActInfo(struct PsxPadSlot *slot)
 			{
 				slot->verifyVal = 0xffff;
 			}
-			info->func = slot->rxBuf[4];
-			info->sub = slot->rxBuf[5] & 0x7f;
-			info->size = slot->rxBuf[6];
-			info->curr = slot->rxBuf[7];
-			b5 = slot->rxBuf[5];
+			// NOTE(aalhendi): Read rxBuf through a volatile-qualified lvalue so
+			// GCC reloads the slot pointer across actuator info stores matching retail.
+			info->func = (*(u8 *const volatile *)&slot->rxBuf)[4];
+			info->sub = (*(u8 *const volatile *)&slot->rxBuf)[5] & 0x7f;
+			info->size = (*(u8 *const volatile *)&slot->rxBuf)[6];
+			info->curr = (*(u8 *const volatile *)&slot->rxBuf)[7];
+			b5 = (*(u8 *const volatile *)&slot->rxBuf)[5];
 			CTR_PSX_FORGET_VALUE(b5);
 			info->sign = (u8)(b5 >> 7);
 		}
