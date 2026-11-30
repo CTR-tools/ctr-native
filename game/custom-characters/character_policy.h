@@ -278,7 +278,8 @@ static inline bool CustomCharacter_ShortVoiceMuted(int soundID)
 }
 
 // Character-local index of a retail XA voice in a base's sets, or -1. Retail does
-// not order every character's XA IDs alike.
+// not order every character's XA IDs alike. The unused race placement lines
+// after the custom roles stay retail.
 static inline int CustomCharacter_XAVoiceIndex(int baseID, int xaID)
 {
 	int localIndex = 0;
@@ -288,7 +289,7 @@ static inline int CustomCharacter_XAVoiceIndex(int baseID, int xaID)
 		int count = data.voiceData[baseID].voiceSet[set].num;
 		for (int i = 0; ids != NULL && i < count; i++)
 		{
-			if (ids[i] == xaID) { return localIndex + i; }
+			if (ids[i] == xaID) { return localIndex + i < NATIVE_CHARACTER_XA_VOICES ? localIndex + i : -1; }
 		}
 		localIndex += count;
 	}

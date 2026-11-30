@@ -108,13 +108,13 @@ static void CharacterImportTest_Discovery(const char *root)
 	CharacterImport_Path(snapshot->iconPixels, snapshot->directory, "icon/pixels.bin");
 	CharacterImport_Path(snapshot->iconClut, snapshot->directory, "icon/palette.bin");
 	CharacterImport_Path(snapshot->shortVoices[1], snapshot->directory, "audio/hurt_short.sfx");
-	CharacterImport_Path(snapshot->xaVoices[18], snapshot->directory, "audio/other_3.xa");
+	CharacterImport_Path(snapshot->xaVoices[NATIVE_CHARACTER_XA_VOICES - 1], snapshot->directory, "audio/attack_2.xa");
 	CTR_TEST_CHECK(NativeCharacterLibrary_WriteImportManifest(snapshot), "import manifests support optional portrait and voice resources");
 	CTR_TEST_CHECK(NativeCharacterLibrary_ReadMetadata(first->metadata.directory, snapshot) &&
 	               strstr(snapshot->iconPixels, "/icon/pixels.bin") != NULL &&
 	               strstr(snapshot->iconClut, "/icon/palette.bin") != NULL &&
 	               strstr(snapshot->shortVoices[1], "/audio/hurt_short.sfx") != NULL &&
-	               strstr(snapshot->xaVoices[18], "/audio/other_3.xa") != NULL,
+	               strstr(snapshot->xaVoices[NATIVE_CHARACTER_XA_VOICES - 1], "/audio/attack_2.xa") != NULL,
 	               "optional portrait and voice paths round trip as package-relative resources");
 	CTR_TEST_CHECK(NativeCharacterLibrary_WriteImportManifest(&first->metadata), "the review snapshot can restore its staged metadata");
 	free(snapshot);
@@ -195,8 +195,9 @@ static void CharacterImportTest_CharacterResources(const char *root)
 	CTR_TEST_CHECK(!CharacterResource_ReadIcon(icon, 32, vrm, sizeof(vrm) - 8, 0, pixels, palette),
 	               "truncated VRM images cannot be sampled");
 	CTR_TEST_CHECK(CharacterResource_VoiceID(10, 0) == 200 && CharacterResource_VoiceID(10, 2) == 192 &&
-	               CharacterResource_VoiceID(10, 16) == 206 && CharacterResource_VoiceID(6, 18) == 132,
-	               "XA roles retain Roo's non-linear order and the final unpadded role");
+	               CharacterResource_VoiceID(10, 15) == 205 && CharacterResource_VoiceID(6, 15) == 129 &&
+	               CharacterResource_VoiceID(7, 0) == 133 && CharacterResource_VoiceID(6, NATIVE_CHARACTER_XA_VOICES) < 0,
+	               "XA roles retain Roo's non-linear order and skip the unused placement lines");
 	unsigned char image[28 * PATCH_DISC_RAW_BYTES] = {0};
 	for (int sector = 0; sector < 28; sector++)
 	{

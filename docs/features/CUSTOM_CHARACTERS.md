@@ -29,8 +29,9 @@ Choosing a model, an animation or the voices changes only the pending import, no
 an already installed character.
 
 The importer also extracts a changed portrait and changed short voices. When the
-patch changes the source character's English XA voice set, all 19 recognized roles
-are included, including lines that remain unchanged within that set. A wholly
+patch changes the source character's English XA voice set, all 16 recognized roles
+are included, including lines that remain unchanged within that set. The unused
+race placement lines are not imported. A wholly
 unchanged voice set, absent resources and unsupported clips use the chosen base.
 Changing the base does not reassign imported voices or the portrait to another
 source slot. The review shows the prepared portrait without replacing retail icons.

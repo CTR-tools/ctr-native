@@ -114,13 +114,15 @@ static int CharacterResource_CollectIcons(struct NativeCharacterImport *batch, c
 }
 
 /* Same semantic order as the retail voice sets, including Roo's repeated and
-   out-of-order IDs. The last three roles skip padding in the retail index array.
-   The XNF lookup bounds the resulting ID. */
+   out-of-order IDs. Each retail character owns a block of XA IDs whose last
+   lines, the unused race placements, are not imported. The XNF lookup bounds
+   the resulting ID. */
 static int CharacterResource_VoiceID(int source, int role)
 {
-	static const int roo[NATIVE_CHARACTER_XA_VOICES] = {200, 201, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208};
+	enum { RETAIL_CHARACTER_XA_VOICES = 19 };
+	static const int roo[NATIVE_CHARACTER_XA_VOICES] = {200, 201, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205};
 	if (source < 0 || role < 0 || role >= NATIVE_CHARACTER_XA_VOICES) { return -1; }
-	return source == CHARACTER_IMPORT_ROO_SOURCE ? roo[role] : source * NATIVE_CHARACTER_XA_VOICES + role;
+	return source == CHARACTER_IMPORT_ROO_SOURCE ? roo[role] : source * RETAIL_CHARACTER_XA_VOICES + role;
 }
 
 struct CharacterResourceXA { unsigned char *bytes; size_t size, capacity; };

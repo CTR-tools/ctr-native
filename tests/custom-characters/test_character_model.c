@@ -32,8 +32,8 @@ static void TestCharacterMetadata(const char *directory, const char *modelPath)
 	}
 	fputs("[character]\nid=fixture\nname=Fixture\nshort_name=FX\nauthor=Tests\nbase=polar\nmask=uka\nengine=speed\n"
 	      "ignored malformed line\n"
-	      "[assets]\nhi=model.ctr\npodium_win_2=pose.ctr\n[audio]\nboost_short=audio/impact.adpcm\nother_3=audio/last.xa\n"
-	      "short_01=../ignored\nline_18=../ignored\nother_4=../ignored\n"
+	      "[assets]\nhi=model.ctr\npodium_win_2=pose.ctr\n[audio]\nboost_short=audio/impact.adpcm\nattack_2=audio/last.xa\n"
+	      "short_01=../ignored\nline_18=../ignored\nother_3=../ignored\n"
 	      "[audio] trailing\nboost_short=../ignored\n[broken\nid=ignored\n"
 	      "[unknown]\nid=ignored\nother_3=../ignored\n", file);
 	if (fclose(file) != 0)
@@ -62,8 +62,9 @@ static void TestCharacterMetadata(const char *directory, const char *modelPath)
 	               "podium poses are optional per-variant model keys");
 	CTR_TEST_CHECK(strstr(metadata->shortVoices[0], "/audio/impact.adpcm") != NULL && metadata->shortVoices[1][0] == '\0',
 	               "short voices use their role keys and remain optional");
-	CTR_TEST_CHECK(NativeCharacterLibrary_GetVoicePath(metadata->directory, 18, 1) == metadata->xaVoices[18] &&
-	               strstr(metadata->xaVoices[18], "/audio/last.xa") != NULL,
+	enum { LAST_XA_VOICE = NATIVE_CHARACTER_XA_VOICES - 1 };
+	CTR_TEST_CHECK(NativeCharacterLibrary_GetVoicePath(metadata->directory, LAST_XA_VOICE, 1) == metadata->xaVoices[LAST_XA_VOICE] &&
+	               strstr(metadata->xaVoices[LAST_XA_VOICE], "/audio/last.xa") != NULL,
 	               "the last XA role key resolves through the public voice lookup");
 	file = fopen(iniPath, "wb");
 	if (file == NULL)

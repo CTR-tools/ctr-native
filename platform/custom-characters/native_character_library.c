@@ -505,7 +505,7 @@ const char *NativeCharacterLibrary_VoiceKey(int index, bool xa)
 	static const char *const shortKeys[NATIVE_CHARACTER_SHORT_VOICES] = {"boost_short", "hurt_short"};
 	static const char *const lineKeys[NATIVE_CHARACTER_XA_VOICES] = {
 	    "boost_1", "boost_2", "hurt_1", "hurt_2", "spin_1", "spin_2", "jump_1", "jump_2", "taunt_1", "taunt_2",
-	    "protected_1", "protected_2", "overtake_1", "overtake_2", "attack_1", "attack_2", "other_1", "other_2", "other_3"};
+	    "protected_1", "protected_2", "overtake_1", "overtake_2", "attack_1", "attack_2"};
 	int count = xa ? NATIVE_CHARACTER_XA_VOICES : NATIVE_CHARACTER_SHORT_VOICES;
 	if (index < 0 || index >= count) { return NULL; }
 	return xa ? lineKeys[index] : shortKeys[index];
