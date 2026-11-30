@@ -6962,7 +6962,7 @@
         {"start_symbol": "_padSendAtLoadInfo", "end_symbol": "_padStartWait"},
         {"start_symbol": "_padCheckWait", "end_symbol": "_padComRecvHeader"},
         {"start_symbol": "_mtapInit", "end_symbol": "_mtapHeaderCb"},
-        {"start_symbol": "_mtapResolvePort", "end_symbol": "_mtapPreCom"},
+        {"start_symbol": "_mtapResolvePort", "end_symbol": "_mtapRecvAuto"},
         {"start_symbol": "_mtapFailAuto", "end_symbol": "SysDeqIntRP"},
         {"start_symbol": "ReadInitPadFlag", "end_symbol": "InitCARD2"}
       ],

@@ -45,6 +45,7 @@ SECTIONS
     } = 0
     .resident_block_5 0x8007edb4 : SUBALIGN(4) {
         KEEP(*(._mtapResolvePort))
+        KEEP(*(._mtapPreCom))
     } = 0
     .resident_block_6 0x8007f47c : SUBALIGN(4) {
         KEEP(*(._mtapFailAuto))
