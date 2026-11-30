@@ -7,10 +7,9 @@ changed character models from an Xdelta patch or install prepared packages manua
 ## Import from an Xdelta patch
 
 From the main menu, open **Options > Custom Content > Import > Xdelta patch**.
-The [patch prerequisites](CUSTOM_TRACKS.md#from-an-xdelta-patch) are shared with
-track import. The importer searches for tracks first, then changed standalone
-character models. It shows the track review when tracks are found, followed by
-**Review Characters** when characters are found; empty reviews are skipped.
+The [requirements](CUSTOM_CONTENT.md#requirements) are shared with track import.
+After the tracks, the importer searches for changed standalone character models and
+shows them in **Review Characters**, after the track review if there is one.
 
 Use **Characters** to switch candidates and **Import** to include or exclude each
 one. Edit **Name**, **Short name** and **Author**, choose the **Base character**
@@ -36,11 +35,8 @@ unchanged voice set, absent resources and unsupported clips use the chosen base.
 Changing the base does not reassign imported voices or the portrait to another
 source slot. The review shows the prepared portrait without replacing retail icons.
 
-When both reviews are present, **Next** accepts the track choices without installing
-anything. **Confirm import** on the final review installs the selected content.
-At least one track or character must be included. Cancelling either review discards
-the entire pending import. Existing directories and character identities are not
-overwritten; failures roll back the newly published content where possible.
+**Confirm import** shows how many characters are selected and installs them; see
+[review and confirm](CUSTOM_CONTENT.md#review-and-confirm).
 
 Recognition is best effort. Modified model envelopes are checked, but arbitrary
 model compatibility is not guaranteed. PS1 code and composite model packs are not
@@ -131,7 +127,7 @@ Select a character to open its details, with its portrait:
 - **Delete character** removes the character's directory after confirmation.
 
 Changes are saved immediately, as in track management. From the pause menu, only
-**Active** can be changed; it affects the next races, not the current one.
+**Active** can be changed.
 
 ### Animations
 

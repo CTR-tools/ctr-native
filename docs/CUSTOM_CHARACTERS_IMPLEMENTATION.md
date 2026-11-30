@@ -1,5 +1,10 @@
 # Custom characters: developer reference
 
+For packages, management and troubleshooting as players see them, read the
+[player guide](features/CUSTOM_CHARACTERS.md). The Custom Content menu, the Xdelta
+job and transaction shared with tracks and the shared menu helpers are in the
+[custom content reference](CUSTOM_CONTENT.md).
+
 ## Library and identity
 
 `platform/custom-characters/` scans `assets/characters/`. Each character has a
@@ -75,9 +80,9 @@ Saved retail-only IDs must not be interpreted as current custom identities.
 
 ## Xdelta import
 
-`platform/custom-content/native_content_patch.c` owns the worker, temporary disc
-images, extraction, ordered track/character discovery and the shared publication
-lifecycle. `platform/custom-characters/native_character_import.c` owns character
+The shared job runs this detector after the tracks
+([custom content reference](CUSTOM_CONTENT.md#xdelta-import)).
+`platform/custom-characters/native_character_import.c` owns character
 candidate grouping, edited snapshots, package preparation, conflicts and rollback.
 It compares CTR-tools' standalone racer files by source slot and HI/MED/LOW role.
 Source slots are retail IDs. When the job starts, the game supplies
@@ -116,8 +121,9 @@ The detector also imports changed portraits and voice resources:
   and 16-word palette are copied. No shared VRAM image is installed globally.
 - Short voices resolve the source slot's two OtherFX records through validated
   HOWL banks and compare metadata/sample bytes with retail.
-- All 19 game XA roles follow retail semantic order, including Roo's repeated and
-  non-linear IDs. `XA/ENG.XNF` identifies file/channel/raw-sector limits separately
+- The 16 used game XA roles follow retail semantic order, including Roo's repeated
+  and non-linear IDs; the three unused race placement lines that end each retail set
+  are skipped. `XA/ENG.XNF` identifies file/channel/raw-sector limits separately
   on each disc. Extracted clips contain only that channel within those bounds;
   MSF disc timestamps are canonicalized. Set comparisons ignore non-audio padding
   and channel placement. If any voice audio changed, all recognized roles from the
@@ -131,8 +137,7 @@ installed packages, storage validates only the text; the game's base policy deci
 whether a fallback base is usable. The game's retail lookup also supplies the
 source slot's mask and engine names, which become the candidate's defaults.
 Nonstandard loaders and composite model packs are outside this
-detector. Track review precedes character review; inclusion is independent and only
-the final confirmation publishes either library.
+detector.
 
 `game/230/menu-helpers/MM_CharacterModels.c` is the common Models editor for both
 installed packages and pending imports. It owns candidate-list and preview
@@ -234,16 +239,11 @@ rebuilds icon textures instead of serializing OpenGL handles.
 
 `game/230/custom-characters/MM_CustomCharacters.c` implements
 **Custom Content > Manage > Characters**, opened and closed by the Custom Content
-root in `game/230/custom-content/MM_CustomContent.c`. It mirrors track management: rows save on change,
-text uses the shared game text editor, and from pause only activation is
-editable. It calls library and policy operations; it does not decide
-eligibility, persistence or fallbacks.
-
-`MM_ContentMenu.c` shares metadata drawing and text-editor setup between tracks
-and characters. `include/text/content_text.h` owns display-safe text conversion,
-fitting and scrolling; metadata limits live in `include/custom-content/content_limits.h`.
-Grouped lists keep complete items visible and highlight the whole item; the
-character list reserves the portrait height plus five pixels per item.
+root ([custom content reference](CUSTOM_CONTENT.md#menu)). It mirrors track
+management: rows save on change and text uses the shared game text editor. It calls
+library and policy operations; it does not decide eligibility, persistence or
+fallbacks. Grouped lists keep complete items visible and highlight the whole item;
+the character list reserves the portrait height plus five pixels per item.
 
 The Models page moves its frame up with `FullScreenMenu_SetCenterY` and shows
 the highlighted detail through `MM_Characters_DrawPreview`, which presents a model

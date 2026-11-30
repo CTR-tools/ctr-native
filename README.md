@@ -198,13 +198,15 @@ streamed audio or Scrapbook video. Files available in `ctr-u.bin` still provide
 the fallback for missing extracted files. A present but invalid XA manifest
 remains a startup error.
 
-### Local Custom Tracks
+### Custom Content
 
-Import a local **Folder** or **Xdelta patch** from **Options > Custom Content > Import**.
-See the [custom tracks player guide](docs/features/CUSTOM_TRACKS.md) for
-installation, supported modes, records and troubleshooting. The
-[developer reference](docs/CUSTOM_TRACK_LIBRARY.md) describes the library and
-importer internals.
+Import custom tracks and characters from a local **Folder** or **Xdelta patch** in
+**Options > Custom Content > Import**. The [custom content guide](docs/features/CUSTOM_CONTENT.md)
+covers the menu and patch import; the [custom tracks](docs/features/CUSTOM_TRACKS.md)
+and [custom characters](docs/features/CUSTOM_CHARACTERS.md) guides cover installation,
+management and troubleshooting. Developer references describe the
+[shared import](docs/CUSTOM_CONTENT.md), the [track library](docs/CUSTOM_TRACK_LIBRARY.md)
+and the [character library](docs/CUSTOM_CHARACTERS_IMPLEMENTATION.md).
 
 ## Configuration
 

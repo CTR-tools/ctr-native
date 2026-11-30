@@ -1,11 +1,9 @@
 # Custom Tracks
 
-Custom content is accessed from **Options > Custom Content**. Under **Manage**,
-**Tracks** opens track management and **Characters** opens
-[character management](CUSTOM_CHARACTERS.md).
-
 Crash Team Racing Expanded can import custom tracks from a local folder or attempt
-to load one from an xdelta patch. Tracks and patches are not included with the game.
+to load them from an xdelta patch. Tracks and patches are not included with the game.
+The **Custom Content** menu and the patch import shared with custom characters are
+described in [Custom Content](CUSTOM_CONTENT.md).
 
 ## Import a track
 
@@ -24,22 +22,13 @@ does not overwrite an existing track or accept a duplicate track identity.
 
 ### From an xdelta patch
 
-Choose **Xdelta patch** and select a local `.xdelta` file. You need your own
-NTSC-U retail disc image at `assets/ctr-u.bin`, in the raw MODE2/2352 format
-used by the game. The patch must target that base revision. Keep enough free
-disk space for temporary copies and extracted files.
-
-Windows release packages include the required tools. CTR-tools also requires
-**.NET Framework 4.6.2 or later**; the game does not install it. Windows source
-builds set up the tools automatically. Patch import runs locally and can be
-canceled with Triangle or Start. It never modifies the original disc image.
-
-A patch can add more than one entry, including [character models](CUSTOM_CHARACTERS.md#import-from-an-xdelta-patch).
-The importer extracts changed race-track
-assets, not arbitrary PS1 code, arena or hub modifications. Compatible music is
-imported when possible; otherwise the game uses its normal audio fallback.
-This way of importing is a best-effort hack, and is not guaranteed to work with
-any xdelta game patch.
+Choose **Xdelta patch** and select a local `.xdelta` file; the
+[requirements](CUSTOM_CONTENT.md#requirements) are shared with character import.
+A patch can add more than one track, and
+[characters](CUSTOM_CHARACTERS.md#import-from-an-xdelta-patch) too. The importer
+extracts changed race tracks; compatible music is imported when possible, otherwise
+the game uses its normal audio fallback. This way of importing is a best-effort
+hack, and is not guaranteed to work with any xdelta game patch.
 
 ### Review the import
 
@@ -64,9 +53,10 @@ No to override detection. It currently affects single-player rendering only
 and may increase geometry and rendering cost.
 
 If characters were also found, **Next** opens their review without installing
-anything yet. Otherwise, choose **Confirm import** to install the selected tracks.
-**Cancel import** discards the whole pending import. At least one track or character
-must be selected on the final review to confirm.
+anything yet. Otherwise, choose **Confirm import** to install the selected tracks;
+the row shows how many are selected. **Cancel import** discards the whole pending
+import. See [review and confirm](CUSTOM_CONTENT.md#review-and-confirm) for how the
+two reviews combine.
 
 ## Manage and play tracks
 
@@ -79,8 +69,7 @@ ghosts are stored separately.
 
 The list is also available from the pause menu, where you can change a track's
 active status but cannot edit or delete it. Return to track selection to choose
-an enabled track. Importing, editing, deleting and refreshing are available from
-the main menu.
+an enabled track.
 
 Use **Options > Custom Content > Refresh** from the main menu after adding,
 removing or changing files directly in the library. Restarting the game also
@@ -149,9 +138,7 @@ from the track files. Neither is required to race.
 - **Track missing from the list:** check the required files, enable the track in
   Available Tracks and refresh from the main menu. Check mode compatibility
   above and any import error message.
-- **Patch import fails:** check the disc revision and format, required tools,
-  .NET installation on Windows, free disk space and whether the destination or
-  identity already exists.
+- **Patch import fails:** see [troubleshooting patch import](CUSTOM_CONTENT.md#troubleshooting-patch-import).
 - **Track crashes, is incomplete or runs poorly:** not every custom track is
   compatible with the port. Try disabling **Options > System > Graphics >
   Increase Draw Distance**. Import checks cannot guarantee playability.

@@ -1,7 +1,9 @@
 # Custom track library: developer reference
 
 For installation, supported modes and troubleshooting, see the
-[player guide](features/CUSTOM_TRACKS.md).
+[player guide](features/CUSTOM_TRACKS.md). The Custom Content menu, the Xdelta job and
+transaction shared with characters, the patch tools and the live diagnostics are in
+the [custom content reference](CUSTOM_CONTENT.md).
 
 ## Library and identity
 
@@ -40,8 +42,8 @@ Folder and xdelta imports prepare validated candidates in a temporary review
 directory. The review allows users to edit title and author, select music, and
 include or exclude candidates before committing; cancellation discards the
 temporary import. Selected tracks are checked for duplicate destinations and
-identities before publication. The xdelta importer uses a temporary copy of the
-NTSC-U disc, compares the 18 retail 1P
+identities before publication. The xdelta track detector compares, on the shared
+temporary copy of the NTSC-U disc, the 18 retail 1P
 circuit LEV/VRM pairs and installs changed pairs through the same importer.
 For recognized adventure loaders it also follows their BIGFILE index arrays to
 changed pairs across the circuit and arena groups; these LOD slots can hold
@@ -54,17 +56,6 @@ also extracts author credits and compatible music where possible; executable pat
 arbitrary custom PS1 code and unrecognized audio are not imported. Failed multi-track
 imports roll back newly installed tracks and report cleanup failures.
 
-`platform/custom-content/native_content_patch.c` coordinates Xdelta jobs and the
-shared transaction. After track discovery it invokes
-`platform/custom-characters/native_character_import.c` for changed standalone
-racer models. Zero tracks is a successful detector result, not an early job error.
-Track and character candidates occupy separate staging directories. Review runs
-tracks first, then characters, skipping empty sets; publication waits until the
-last review. A track publication failure also rolls characters back to staging.
-Character recognition also extracts changed portraits, short HOWL voices and
-recognized English game XA voice roles. See the
-[character implementation reference](CUSTOM_CHARACTERS_IMPLEMENTATION.md#xdelta-import).
-
 The main-menu track details screen can update metadata and music, toggle the
 disabled marker, or delete the track directory. In the pause menu only the
 enabled state can be changed. Records and ghosts are stored separately from the
@@ -76,26 +67,3 @@ callbacks. Split-screen uses the imported 1P assets. Custom music is loaded
 from optional SCA files with runtime SPU and sample compatibility checks; an
 incompatible or missing bank falls back to game audio. Preview and minimap
 decoding are independent and optional.
-
-## Tools and tests
-
-Windows builds set up verified xdelta3 and CTR-tools under `assets/tools/`;
-release archives include them. See `packaging/TRACK_TOOLS.txt` and
-`scripts/setup-track-tools.ps1` for versions, licenses and manual setup.
-Other hosts must provide compatible executables at the paths expected by
-`platform/custom-content/native_content_patch.c`.
-
-The automated track suites use synthetic fixtures. Optional integration
-diagnostics can inspect or import a supplied patch into disposable storage:
-
-```text
-build/tests/test_track_patch.exe --inspect-loader <base-bin> <patched-bin>
-build/tests/test_track_patch.exe --import-patch-live <absolute-assets-path> <absolute-patch-path>
-```
-
-An optional integration
-check uses a supplied retail image and installed tools in a disposable library:
-
-```text
-build/tests/test_track_patch.exe --retail-live <absolute-assets-path>
-```
