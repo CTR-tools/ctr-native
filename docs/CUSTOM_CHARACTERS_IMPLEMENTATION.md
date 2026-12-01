@@ -198,13 +198,17 @@ driving animation, or the static frame). Decoding follows
 result is written uncompressed with the source's frame count, one frame for off;
 each axis's scale widens only when a frame would not fit a vertex byte. A detail
 is rebuilt only when it plays fallback frames or turns its own off, so default
-choices leave models untouched. Driver and selection-preview models are rebuilt in
-the pack beyond the reserve, and keep their own animations when they do not fit;
-the management candidate is rebuilt in host memory. `LOAD_FreezeCharacterModel`
-uses the same straight pose for the podium fallback.
-Separate identity-and-detail-keyed race and preview caches share models for the level
-lifetime; spawning only resolves prepared models. Cache reset precedes releasing
-level allocations and preserves selection snapshots.
+choices leave models untouched. Driver models are rebuilt in the pack beyond the
+reserve, and keep their own animations when they do not fit; selection previews and
+the management candidate are read and rebuilt in host memory.
+`LOAD_FreezeCharacterModel` uses the same straight pose for the podium fallback.
+An identity-and-detail-keyed race cache in `sdata` shares driver models for the
+level lifetime; spawning only resolves prepared models. Selection previews use a
+separate host cache of `LOAD_CHARACTER_PREVIEW_CACHE_COUNT` (twice the viewports)
+identities that evicts the least recently shown one, so browsing any number of
+characters never touches the menu's pack; every viewport requests its preview each
+frame, so an evicted model is never still displayed. Cache reset precedes releasing
+level allocations, frees the previews and preserves selection snapshots.
 
 Icons are prepared on opening selection or from driver snapshots during level
 loading, for the driver snapshots and every installed entry with a valid base, so

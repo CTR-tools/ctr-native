@@ -14,7 +14,9 @@ static int s_warnings;
 static int s_reserve;
 unsigned char oxideModel[128];
 static struct NativeCharacterMetadata s_character;
-static struct NativeCharacterMetadata s_otherCharacters[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY - 1];
+// More preview identities than the preview cache holds, so browsing them must evict.
+enum { TEST_PREVIEW_CHARACTER_COUNT = 12 };
+static struct NativeCharacterMetadata s_otherCharacters[TEST_PREVIEW_CHARACTER_COUNT - 1];
 static size_t s_characterCount = 1;
 static size_t s_bufferUsed;
 static struct Model s_retailModel;
@@ -112,6 +114,8 @@ void Platform_LogWarn(const char *format, ...)
 }
 
 #include <game/LOAD/custom-characters/LOAD_CharacterModels.c>
+
+CTR_STATIC_ASSERT((int)TEST_PREVIEW_CHARACTER_COUNT > (int)LOAD_CHARACTER_PREVIEW_CACHE_COUNT);
 
 static void Write32(unsigned char *bytes, u32 value)
 {
@@ -249,27 +253,37 @@ static void TestMultiplayerModels(const char *path, struct GameTracker *tracker)
 	               "retail humans and AI sharing a custom base keep the retail model");
 
 	LOAD_ResetCharacterModelCache();
-	s_characterCount = CHARACTER_SELECT_EXTRA_SLOT_CAPACITY;
-	s_freeBytes = (int)s_characterCount * 104;
+	s_characterCount = TEST_PREVIEW_CHARACTER_COUNT;
+	s_freeBytes = 0;
 	before = s_allocations;
+	struct Model *previews[TEST_PREVIEW_CHARACTER_COUNT];
 	for (size_t index = 0; index < s_characterCount; index++)
 	{
 		struct NativeCharacterMetadata *entry = index == 0 ? &s_character : &s_otherCharacters[index - 1];
 		snprintf(entry->identity, sizeof(entry->identity), "preview-%u", (unsigned int)index);
 		memcpy(entry->models[NATIVE_CHARACTER_MODEL_HI], path, strlen(path) + 1);
-		CTR_TEST_CHECK(LOAD_GetCharacterPreviewModel(index % len(tracker->pushBuffer), PAPU_PAPU, entry->identity) != &s_retailModel,
+		previews[index] = LOAD_GetCharacterPreviewModel(index % len(tracker->pushBuffer), PAPU_PAPU, entry->identity);
+		CTR_TEST_CHECK(previews[index] != NULL && previews[index] != &s_retailModel,
 		               "every viewport can load each custom preview");
 	}
-	CTR_TEST_CHECK(s_allocations == before + (int)s_characterCount && s_freeBytes == 0,
-	               "eight distinct preview identities occupy eight model allocations");
-	prepared = s_allocations;
-	for (size_t index = 0; index < s_characterCount; index++)
+	CTR_TEST_CHECK(s_allocations == before, "previews live in host memory, never in the menu's pack");
+	const size_t newest = s_characterCount - LOAD_CHARACTER_PREVIEW_CACHE_COUNT;
+	for (size_t index = newest; index < s_characterCount; index++)
 	{
 		const struct NativeCharacterMetadata *entry = NativeCharacterLibrary_Get(index);
-		CTR_TEST_CHECK(LOAD_GetCharacterPreviewModel((index + 1) % len(tracker->pushBuffer), PAPU_PAPU, entry->identity) ==
-		               sdata->customPreviewModels[index].model && s_allocations == prepared,
-		               "switching identities between viewports reuses cached previews without thrashing");
+		CTR_TEST_CHECK(LOAD_GetCharacterPreviewModel((index + 1) % len(tracker->pushBuffer), PAPU_PAPU, entry->identity) == previews[index],
+		               "the most recently shown previews stay cached, also when another viewport asks for them");
 	}
+	CTR_TEST_CHECK(LOAD_GetCharacterPreviewModel(0, PAPU_PAPU, NativeCharacterLibrary_Get(0)->identity) != NULL,
+	               "an evicted preview is read again when it is shown");
+	bool recentKept = true;
+	for (size_t index = newest + 1; index < s_characterCount; index++)
+	{
+		const struct NativeCharacterMetadata *entry = NativeCharacterLibrary_Get(index);
+		recentKept = recentKept && LOAD_GetCharacterPreviewModel(0, PAPU_PAPU, entry->identity) == previews[index];
+	}
+	CTR_TEST_CHECK(recentKept, "reloading one preview evicts only the least recently used entry");
+	LOAD_ResetCharacterModelCache();
 }
 
 enum { TEST_ANIM_WORDS = 256, TEST_ANIM_RETAIL_SHIFT = 10, TEST_ANIM_RETAIL_FRAMES = 2 };
@@ -482,10 +496,10 @@ int main(void)
 	struct Model *previewModels[] = {&s_retailModel, NULL};
 	struct Level menu = {.ptrModelsPtrArray = previewModels};
 	tracker.level1 = &menu;
-	s_freeBytes = 104;
+	s_freeBytes = 0;
 	struct Model *preview = LOAD_GetCharacterPreviewModel(0, PAPU_PAPU, "fixture");
-	CTR_TEST_CHECK(preview != NULL && preview != &s_retailModel && s_freeBytes == 0,
-	               "a preview uses the same custom reader without a race reserve");
+	CTR_TEST_CHECK(preview != NULL && preview != &s_retailModel,
+	               "a preview uses the same custom reader without the menu's pack");
 	preparedAllocations = s_allocations;
 	CTR_TEST_CHECK(LOAD_GetCharacterPreviewModel(0, PAPU_PAPU, "fixture") == preview && s_allocations == preparedAllocations,
 	               "repeated preview requests reuse the identity's model");
@@ -499,9 +513,8 @@ int main(void)
 	sdata->customDriverModels[0].model = preview;
 	strcpy(sdata->customDriverModels[0].identity, "fixture");
 	LOAD_ResetCharacterModelCache();
-	CTR_TEST_CHECK(sdata->customDriverModels[0].model == NULL && sdata->customPreviewModels[0].model == NULL &&
-	               !sdata->customPreviewModels[0].attempted && sdata->customDriverModels[0].identity[0] == '\0' &&
-	               sdata->customPreviewModels[0].identity[0] == '\0',
+	CTR_TEST_CHECK(sdata->customDriverModels[0].model == NULL && sdata->customDriverModels[0].identity[0] == '\0' &&
+	               s_characterPreviews[0].model == NULL && s_characterPreviews[0].identity[0] == '\0',
 	               "the model owner resets both cache contexts and their identities");
 	CTR_TEST_CHECK(strcmp(sdata->customCharacters[0].identity, "fixture") == 0 && sdata->customCharacters[0].baseID == PAPU_PAPU &&
 	               strcmp(sdata->customCharacters[0].modelPaths[NATIVE_CHARACTER_MODEL_HI], path) == 0,

@@ -8,10 +8,42 @@
 #include <game/LOAD/LOAD_CharacterDetail.h>
 #include "LOAD_CharacterAnimations.c"
 
+// Largest model file read into host memory, for previews and candidates.
+enum { LOAD_CHARACTER_MODEL_HOST_MAX_BYTES = 1024 * 1024 };
+
+// Custom previews live in host memory, so browsing any number of characters cannot
+// exhaust the menu's pack. Every viewport requests its current preview each frame,
+// so with more entries than viewports the least recently used one is never shown.
+enum { LOAD_CHARACTER_PREVIEW_CACHE_COUNT = 2 * len(((struct GameTracker *)0)->pushBuffer) };
+
+struct LOAD_CharacterPreview
+{
+	char identity[NATIVE_CHARACTER_TEXT_BYTES];
+	void *buffer;
+	void *animationBuffer;
+	// NULL when the model could not be loaded: the retail base is shown instead.
+	struct Model *model;
+	u32 lastUse;
+};
+
+static struct LOAD_CharacterPreview s_characterPreviews[LOAD_CHARACTER_PREVIEW_CACHE_COUNT];
+static u32 s_characterPreviewClock;
+
+static void LOAD_ReleaseCharacterPreview(struct LOAD_CharacterPreview *preview)
+{
+	free(preview->buffer);
+	free(preview->animationBuffer);
+	memset(preview, 0, sizeof(*preview));
+}
+
 void LOAD_ResetCharacterModelCache(void)
 {
 	memset(sdata->customDriverModels, 0, sizeof(sdata->customDriverModels));
-	memset(sdata->customPreviewModels, 0, sizeof(sdata->customPreviewModels));
+	for (size_t index = 0; index < len(s_characterPreviews); index++)
+	{
+		LOAD_ReleaseCharacterPreview(&s_characterPreviews[index]);
+	}
+	s_characterPreviewClock = 0;
 }
 
 // Reads a validated model envelope into host memory. maxBytes bounds the file size.
@@ -234,9 +266,8 @@ static struct Model *LOAD_ResolveCustomCharacterModel(const struct CharacterMode
 {
 	const char *path = LOAD_GetCustomModelPath(request);
 	if (path == NULL) { return NULL; }
-	bool preview = request->context == CHARACTER_MODEL_PREVIEW;
-	struct CustomCharacterModelCache *caches = preview ? sdata->customPreviewModels : sdata->customDriverModels;
-	int count = preview ? (int)len(sdata->customPreviewModels) : (int)len(sdata->customDriverModels);
+	struct CustomCharacterModelCache *caches = sdata->customDriverModels;
+	int count = (int)len(sdata->customDriverModels);
 	struct CustomCharacterModelCache *cached = NULL;
 	for (int index = 0; index < count; index++)
 	{
@@ -253,7 +284,7 @@ static struct Model *LOAD_ResolveCustomCharacterModel(const struct CharacterMode
 		cached->attempted = true;
 		cached->detail = request->detail;
 		cached->model = LOAD_ReadCustomCharacterModel(path, reservedBytes);
-		LOAD_AnimateCharacterModel(cached->model, request->baseID, preview ? NATIVE_CHARACTER_MODEL_HI : request->detail,
+		LOAD_AnimateCharacterModel(cached->model, request->baseID, request->detail,
 		                           LOAD_CharacterModelAnimations(request), false, reservedBytes);
 	}
 	return cached != NULL && strcmp(cached->identity, request->identity) == 0 ? cached->model : NULL;
@@ -263,9 +294,7 @@ static struct Model *LOAD_ResolveCharacterModel(const struct CharacterModelReque
 {
 	if (request->baseID < 0 || request->baseID >= GAME_CHARACTER_COUNT) { return NULL; }
 	struct Model *model = LOAD_ResolveCustomCharacterModel(request, load, reservedBytes);
-	if (model != NULL) { return model; }
-	return request->context == CHARACTER_MODEL_PREVIEW ? LOAD_GetRetailPreviewModel(request->baseID) :
-	       LOAD_GetRetailCharacterModel(GAME_CHARACTER_METADATA[request->baseID].name_Debug);
+	return model != NULL ? model : LOAD_GetRetailCharacterModel(GAME_CHARACTER_METADATA[request->baseID].name_Debug);
 }
 
 static struct CharacterModelRequest LOAD_SelectionModelRequest(const struct CustomCharacterSelection *selection, int detail)
@@ -292,16 +321,54 @@ struct Model *LOAD_GetDriverModel(int driverID, int baseID)
 	return LOAD_ResolveCharacterModel(&request, false, 0);
 }
 
+// One read attempt per cached identity; a failure is remembered as a NULL model.
+static struct LOAD_CharacterPreview *LOAD_LoadCharacterPreview(const struct CharacterModelRequest *request, const char *path)
+{
+	struct LOAD_CharacterPreview *slot = &s_characterPreviews[0];
+	for (size_t index = 1; index < len(s_characterPreviews) && slot->identity[0] != '\0'; index++)
+	{
+		struct LOAD_CharacterPreview *candidate = &s_characterPreviews[index];
+		if (candidate->identity[0] == '\0' || candidate->lastUse < slot->lastUse) { slot = candidate; }
+	}
+	LOAD_ReleaseCharacterPreview(slot);
+	snprintf(slot->identity, sizeof(slot->identity), "%s", request->identity);
+	size_t size;
+	slot->buffer = LOAD_ReadCustomCharacterFile(path, LOAD_CHARACTER_MODEL_HOST_MAX_BYTES, &size);
+	if (slot->buffer != NULL)
+	{
+		slot->model = LOAD_RelocateCustomCharacterModel(slot->buffer);
+		slot->animationBuffer = LOAD_AnimateCharacterModel(slot->model, request->baseID, NATIVE_CHARACTER_MODEL_HI,
+		                                                   LOAD_CharacterModelAnimations(request), true, 0);
+	}
+	return slot;
+}
+
+static struct Model *LOAD_GetCustomPreviewModel(const struct CharacterModelRequest *request)
+{
+	const char *path = LOAD_GetCustomModelPath(request);
+	if (path == NULL) { return NULL; }
+	struct LOAD_CharacterPreview *preview = NULL;
+	for (size_t index = 0; index < len(s_characterPreviews) && preview == NULL; index++)
+	{
+		if (strcmp(s_characterPreviews[index].identity, request->identity) == 0) { preview = &s_characterPreviews[index]; }
+	}
+	if (preview == NULL) { preview = LOAD_LoadCharacterPreview(request, path); }
+	preview->lastUse = ++s_characterPreviewClock;
+	return preview->model;
+}
+
 struct Model *LOAD_GetCharacterPreviewModel(int driverID, int baseID, const char *identity)
 {
 	if (driverID < 0 || driverID >= (int)len(sdata->gGT->pushBuffer))
 	{
 		return NULL;
 	}
+	if (baseID < 0 || baseID >= GAME_CHARACTER_COUNT) { return NULL; }
 	const struct CharacterModelRequest request = {
 		.baseID = baseID, .identity = identity, .context = CHARACTER_MODEL_PREVIEW,
 	};
-	return LOAD_ResolveCharacterModel(&request, true, 0);
+	struct Model *model = LOAD_GetCustomPreviewModel(&request);
+	return model != NULL ? model : LOAD_GetRetailPreviewModel(baseID);
 }
 
 // One candidate at a time for content management. It lives in host memory, not
@@ -317,7 +384,6 @@ static struct
 	struct Model *model;
 } s_characterModelCandidate;
 
-enum { LOAD_CHARACTER_MODEL_CANDIDATE_MAX_BYTES = 1024 * 1024 };
 
 void LOAD_ReleaseCharacterModelCandidate(void)
 {
@@ -347,7 +413,7 @@ struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *modelPath,
 		s_characterModelCandidate.animated = animations != NULL;
 		if (animations != NULL) { memcpy(s_characterModelCandidate.animations, animations, sizeof(s_characterModelCandidate.animations)); }
 		size_t size;
-		s_characterModelCandidate.buffer = LOAD_ReadCustomCharacterFile(modelPath, LOAD_CHARACTER_MODEL_CANDIDATE_MAX_BYTES, &size);
+		s_characterModelCandidate.buffer = LOAD_ReadCustomCharacterFile(modelPath, LOAD_CHARACTER_MODEL_HOST_MAX_BYTES, &size);
 		if (s_characterModelCandidate.buffer != NULL)
 		{
 			s_characterModelCandidate.model = LOAD_RelocateCustomCharacterModel(s_characterModelCandidate.buffer);

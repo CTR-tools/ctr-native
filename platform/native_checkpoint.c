@@ -1447,10 +1447,6 @@ internal void NativeCheckpoint_RelocateBotModels(const struct NativeCheckpointHe
 	{
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.customDriverModels[index].model);
 	}
-	for (size_t index = 0; index < len(sdata_static.customPreviewModels); index++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.customPreviewModels[index].model);
-	}
 	struct LoadBotModelSlot *slots = sdata_static.standaloneBotModels;
 	const unsigned int count = sdata_static.standaloneBotModelCount;
 	u32 offset = 0;
