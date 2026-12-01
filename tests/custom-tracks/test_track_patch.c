@@ -281,7 +281,7 @@ static void PatchTest_Collect(const char *root)
 	int count = 0;
 	unsigned char credits[] = "created by Example Author";
 	struct PatchMusic music = {.menu = {credits, sizeof(credits)}};
-	enum ExpandedLngString error = TrackPatch_Collect(&job, root, &count, &music);
+	enum ExpandedLngString error = TrackPatch_Collect(job.name, &job.cancel, root, &count, &music);
 	if (error != LNG_TRACK_RESULT_OK) { printf("Discovery error: %d\n", error); }
 	CTR_TEST_CHECK(error == LNG_TRACK_RESULT_OK && count == 2, "identical LEV/VRM pairs are imported once while distinct pairs remain separate");
 	char prepared[PATCH_PATH_BYTES];
@@ -303,7 +303,7 @@ static void PatchTest_Collect(const char *root)
 	TrackPatch_Path(source, prepared, "Example-proto9");
 	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "Example-proto9") == LNG_TRACK_RESULT_OK,
 	               "the publication conflict fixture is installed");
-	CTR_TEST_CHECK(TrackPatch_InstallPrepared(&job, prepared, library) != LNG_TRACK_RESULT_OK,
+	CTR_TEST_CHECK(TrackPatch_InstallPrepared(&job.tracks, &job.cancel, prepared, library) != LNG_TRACK_RESULT_OK,
 	               "an import cannot overwrite an installed circuit");
 	registry = NativeTrackLibrary_Scan(library, &scan);
 	CTR_TEST_CHECK(registry != NULL && scan.installed == 1 &&
@@ -311,7 +311,7 @@ static void PatchTest_Collect(const char *root)
 	               "a multi-circuit conflict preserves existing content and rolls back newly published tracks");
 	NativeTrackRegistry_Destroy(registry);
 	SDL_SetAtomicInt(&job.cancel, 1);
-	CTR_TEST_CHECK(TrackPatch_Collect(&job, root, &count, NULL) == LNG_EXPANDED_PATCH_CANCELLED, "cancellation stops circuit discovery");
+	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL) == LNG_EXPANDED_PATCH_CANCELLED, "cancellation stops circuit discovery");
 	SDL_SetAtomicInt(&job.cancel, 0);
 	NativeExternalFile_RemoveTree(prepared);
 	for (int i = 0; i < 3; i++)
@@ -323,12 +323,12 @@ static void PatchTest_Collect(const char *root)
 		TrackPatch_Path(patched, root, relative);
 		SDL_CopyFile(original, patched);
 	}
-	CTR_TEST_CHECK(TrackPatch_Collect(&job, root, &count, NULL) == LNG_TRACK_RESULT_OK && count == 0,
+	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL) == LNG_TRACK_RESULT_OK && count == 0,
 	               "unchanged circuits produce no candidates without preventing other detectors from running");
 	char missing[PATCH_PATH_BYTES];
 	TrackPatch_Path(missing, root, "patched/levels/tracks/proto8/1P/data.vrm");
 	SDL_RemovePath(missing);
-	CTR_TEST_CHECK(TrackPatch_Collect(&job, root, &count, NULL) != LNG_TRACK_RESULT_OK, "an incomplete extracted pair is an error, not a guessed match");
+	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL) != LNG_TRACK_RESULT_OK, "an incomplete extracted pair is an error, not a guessed match");
 }
 
 static void PatchTest_MixedCharacters(const char *root)
@@ -368,15 +368,15 @@ static void PatchTest_MixedCharacters(const char *root)
 	CTR_TEST_CHECK(SDL_GetPathInfo(first->metadata.directory, &info) && info.type == SDL_PATHTYPE_DIRECTORY &&
 	               !batch->items[0].published && !batch->items[1].published,
 	               "track publication failure rolls characters back to an editable review, not just out of the installed library");
-	SDL_strlcpy(job.excluded[0], "local:Mixed", sizeof(job.excluded[0]));
-	job.excludedCount = 1;
+	SDL_strlcpy(job.tracks.excluded[0], "local:Mixed", sizeof(job.tracks.excluded[0]));
+	job.tracks.excludedCount = 1;
 	CTR_TEST_CHECK(ContentPatch_Install(&job, prepared, library) == LNG_TRACK_RESULT_OK,
 	               "excluding all tracks still allows the selected characters to be imported");
 	CTR_TEST_CHECK(NativeCharacterImport_Rollback(batch), "test publication is returned to staging before checking stable detection");
 	char mixed[PATCH_PATH_BYTES];
 	TrackPatch_Path(mixed, library, "Mixed");
 	NativeExternalFile_RemoveTree(mixed);
-	job.excludedCount = 0;
+	job.tracks.excludedCount = 0;
 	CTR_TEST_CHECK(ContentPatch_Install(&job, prepared, library) == LNG_TRACK_RESULT_OK &&
 	               SDL_GetPathInfo(mixed, &info) && batch->items[0].published && batch->items[1].published,
 	               "a successful mixed transaction publishes both the selected track and character packages");
@@ -474,11 +474,11 @@ static void PatchTest_Process(void)
 #endif
 	TrackPatch_Path(executable, SDL_GetBasePath(), name);
 	const char *args[] = {executable, "--child", "path with spaces & symbols", NULL};
-	CTR_TEST_CHECK(TrackPatch_Process(&job, args), "external tools receive a literal argv vector, including spaces and shell metacharacters");
+	CTR_TEST_CHECK(TrackPatch_Process(&job.cancel, args), "external tools receive a literal argv vector, including spaces and shell metacharacters");
 	const char *wait[] = {executable, "--wait-child", NULL};
 	SDL_SetAtomicInt(&job.cancel, 1);
 	Uint64 start = SDL_GetTicks();
-	CTR_TEST_CHECK(!TrackPatch_Process(&job, wait) && SDL_GetTicks() - start < 3000,
+	CTR_TEST_CHECK(!TrackPatch_Process(&job.cancel, wait) && SDL_GetTicks() - start < 3000,
 	               "cancelling kills and reaps a running tool before temporary cleanup");
 }
 
@@ -776,9 +776,9 @@ static void PatchTest_RetailLive(const char *root, const char *assets)
 	struct TrackPatchJob job = {0};
 	if (!PatchDisc_ExtractBig(original, bigfile, &job.cancel)) { CtrTest_Bail("cannot extract the retail BIGFILE"); }
 	const char *extract[] = {bigtool, bigfile, NULL};
-	if (!TrackPatch_Process(&job, extract)) { CtrTest_Bail("cannot extract the retail track fixtures with CTR-tools"); }
+	if (!TrackPatch_Process(&job.cancel, extract)) { CtrTest_Bail("cannot extract the retail track fixtures with CTR-tools"); }
 	const char *encode[] = {xdelta, "-e", "-s", original, target, patch, NULL};
-	if (!TrackPatch_Process(&job, encode)) { CtrTest_Bail("cannot generate the retail-only xdelta fixture"); }
+	if (!TrackPatch_Process(&job.cancel, encode)) { CtrTest_Bail("cannot generate the retail-only xdelta fixture"); }
 	CTR_TEST_CHECK(NativeContentPatch_Start(root, patch, TestRetailSource), "a patch generated entirely from retail tracks starts");
 	int result;
 	do { result = NativeContentPatch_Poll(); if (result == 0) { SDL_Delay(20); } } while (result == 0);

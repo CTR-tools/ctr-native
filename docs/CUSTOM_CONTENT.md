@@ -31,13 +31,36 @@ Shared menu pieces:
 ## Xdelta import
 
 `platform/custom-content/native_content_patch.c` (API in
-`include/platform/custom-content/native_content_patch.h`) owns the worker, the
-temporary disc images, extraction and the shared transaction. It copies, patches
-and extracts the disc once, then runs the track detector and
-`platform/custom-characters/native_character_import.c` in that order. Zero
+`include/platform/custom-content/native_content_patch.h`) coordinates the job: the
+worker, the review state and the shared transaction. It includes its modules,
+which take explicit inputs and never see the job:
+
+- `platform/custom-content/native_patch_extract.c` copies the retail image, applies
+  the patch and extracts both BIGFILEs with CTR-tools. bigtool names entries only
+  for the retail entry count; the game reads the BIGFILE by index, so entries of a
+  patch that appends some are renamed after the retail entry at the same index.
+- `platform/custom-tracks/native_track_patch.c` detects tracks in the extraction,
+  owns the review's track choices (`struct TrackPatchSelection`) and publishes them.
+- `platform/custom-characters/native_character_patch_voices.c` collects the short
+  voices a patch changed in its HOWL banks.
+
+The disc is extracted once, then the track detector and
+`platform/custom-characters/native_character_import.c` run in that order. Zero
 candidates is a successful detector result, so one empty detector never stops the
-other. Track and character candidates are prepared in separate staging
-directories.
+other. A failed track search discards its partial tracks and the character search
+still runs; the character review reports it. Track and character candidates are
+prepared in separate staging directories.
+
+## Folder import
+
+`Import > Folder` asks whether the folder holds a track or a character. A track
+folder goes through `NativeTrackImport_Directory`. A character folder
+(`NativeCharacterImport_AddFolder`) needs at least one valid model in `models/`;
+its `character.ini`, if present, must be valid. Without one, review starts from
+defaults: the folder name, the first retail base, `models/<role>.ctr` for each
+role (the first racer model as HI otherwise), and voices at
+`audio/<key>.sfx|.xa`. The package is copied to staging, so the source folder is
+never changed, and the review and publication are those of the Xdelta import.
 
 `game/230/custom-content/MM_ContentImport.c` is the review controller. The track
 review (`game/230/custom-tracks/MM_TrackImportReview.c`) and the character review
@@ -63,7 +86,7 @@ Windows builds set up verified xdelta3 and CTR-tools under `assets/tools/`; rele
 archives include them. See `packaging/TRACK_TOOLS.txt` and
 `scripts/setup-track-tools.ps1` for versions, licenses and manual setup. Other
 hosts must provide compatible executables at the paths expected by
-`platform/custom-content/native_content_patch.c`.
+`platform/custom-content/native_patch_extract.c`.
 
 The automated suites use synthetic fixtures. Optional integration diagnostics in
 `tests/custom-tracks/test_track_patch.c` work on a supplied retail image or patch
