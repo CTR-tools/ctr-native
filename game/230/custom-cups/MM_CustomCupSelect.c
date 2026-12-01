@@ -2,7 +2,7 @@
 #include <level_info.h>
 #include <platform/custom-cups/native_custom_cup_storage.h>
 #include <platform/custom-tracks/native_track_library.h>
-#include <track_text.h>
+#include <text/content_text.h>
 #include "../menu-helpers/MM_FullScreenMenu.c"
 
 enum CustomCupSelectPage
@@ -299,7 +299,7 @@ static void MM_CustomCupSelect_DrawPreview(struct GameTracker *gGT, int offsetY)
 		snprintf(text, sizeof(text), "%s", name);
 		snprintf(position, sizeof(position), "%d", i + 1);
 		snprintf(laps, sizeof(laps), "%d", s_cupSelectPreview->laps[i]);
-		TrackText_Scroll(text, titleWidth, FONT_SMALL, gGT->timer);
+		ContentText_Scroll(text, titleWidth, FONT_SMALL, gGT->timer);
 		int y = CUSTOM_CUP_SELECT_PREVIEW_Y + offsetY + i * CUSTOM_CUP_SELECT_PREVIEW_STEP;
 		DecalFont_DrawLineOT(position, positionX + numberWidth, y, FONT_SMALL, JUSTIFY_RIGHT | ORANGE, ot);
 		DecalFont_DrawLineOT(text, titleX, y, FONT_SMALL, ORANGE, ot);
@@ -396,8 +396,8 @@ static void MM_CustomCupSelect_DrawActions(struct GameTracker *gGT, const char *
 	int rowsY = deleting ? actionY + rowHeight + 12 : actionY;
 	int centerX = CUSTOM_CUP_SELECT_MENU_X + CUSTOM_CUP_SELECT_MENU_WIDTH / 2;
 	char title[CUSTOM_CUP_NAME_BYTES];
-	TrackText_Copy(title, sizeof(title), s_cupSelectPreview->name);
-	TrackText_Scroll(title, CUSTOM_CUP_SELECT_MENU_WIDTH - 2 * CUSTOM_CUP_SELECT_MENU_PADDING,
+	ContentText_Copy(title, sizeof(title), s_cupSelectPreview->name);
+	ContentText_Scroll(title, CUSTOM_CUP_SELECT_MENU_WIDTH - 2 * CUSTOM_CUP_SELECT_MENU_PADDING,
 	                 FONT_BIG, gGT->timer);
 	DecalFont_DrawLineOT(title, centerX, menuY + 2, FONT_BIG, JUSTIFY_CENTER | ORANGE, ot);
 	if (deleting)

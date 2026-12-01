@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/custom-characters/character_records.h>
 
 void GhostTape_Start(void)
 {
@@ -12,6 +13,7 @@ void GhostTape_Start(void)
 	gh->version = GHOST_TAPE_VERSION_RETAIL;
 	gh->levelID = gGT->levelID;
 	gh->characterID = data.characterIDs[d->driverID];
+	CustomCharacter_WriteGhostIdentity(gh, d->driverID);
 
 	sdata->GhostRecording.VelX = 0;
 	sdata->GhostRecording.VelY = 0;

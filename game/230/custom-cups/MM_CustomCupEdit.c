@@ -97,7 +97,7 @@ static void MM_CustomCupEdit_DrawRow(const void *context, int row, int y, bool s
 		const char *name = CustomCup_ResolveTrack(s_editCup.tracks[row], NativeTrackLibrary_Current(), &level)
 		                       ? LevelInfo_DisplayTitle(level, sdata->lngStrings, title, sizeof(title)) : LANG_GetString(LNG_EXPANDED_CUPS_TRACK_UNAVAILABLE);
 		snprintf(text, sizeof(text), "%s", name);
-		TrackText_Scroll(text, FULLSCREEN_MENU_CONTENT_W - 120, FONT_SMALL, selected ? GAME_TRACKER->timer : 0);
+		ContentText_Scroll(text, FULLSCREEN_MENU_CONTENT_W - 120, FONT_SMALL, selected ? GAME_TRACKER->timer : 0);
 		snprintf(label, sizeof(label), "%d. %s", row + 1, text);
 		snprintf(laps, sizeof(laps), "%d %s", s_editCup.laps[row], LANG_GetString(LNG_LAPS));
 		FullScreenMenu_DrawRowLabel(label, y, ot);
@@ -116,9 +116,9 @@ static void MM_CustomCupEdit_DrawList(struct GameTracker *gGT)
 {
 	char title[CUSTOM_CUP_NAME_BYTES];
 	bool editingName = s_editPage == CUP_EDIT_NAME;
-	TrackText_Copy(title, sizeof(title), editingName ? NativeTextEdit_Value() :
+	ContentText_Copy(title, sizeof(title), editingName ? NativeTextEdit_Value() :
 	               s_editCup.name[0] != '\0' ? s_editCup.name : LANG_GetString(LNG_EXPANDED_CUPS_NEW));
-	if (!editingName) { TrackText_Scroll(title, FULLSCREEN_MENU_CONTENT_W - 2 * FULLSCREEN_MENU_ROW_PADDING, FONT_BIG, gGT->timer); }
+	if (!editingName) { ContentText_Scroll(title, FULLSCREEN_MENU_CONTENT_W - 2 * FULLSCREEN_MENU_ROW_PADDING, FONT_BIG, gGT->timer); }
 	bool shaded = s_frameDrawStyle == FULLSCREEN_MENU_DRAW_STYLE_SHADED;
 	FullScreenMenu_SetShadedFrame(true);
 	int rows = s_editCup.trackCount + 3;
@@ -301,7 +301,7 @@ static bool MM_CustomCupEdit_Update(u32 tapped, struct GameTracker *gGT)
 			                       ? LevelInfo_DisplayTitle(level, sdata->lngStrings, title, sizeof(title)) : LANG_GetString(LNG_EXPANDED_CUPS_TRACK_UNAVAILABLE);
 			char display[160];
 			snprintf(display, sizeof(display), "%s", name);
-			TrackText_Scroll(display, FULLSCREEN_MENU_CONTENT_W - 2 * FULLSCREEN_MENU_ROW_PADDING, FONT_BIG, gGT->timer);
+			ContentText_Scroll(display, FULLSCREEN_MENU_CONTENT_W - 2 * FULLSCREEN_MENU_ROW_PADDING, FONT_BIG, gGT->timer);
 			FullScreenMenu_DrawScreen(display, 0, scroll, count, *row, MM_CustomCupEdit_DrawActionRow, actionLabels, gGT, ot);
 		}
 		return false;

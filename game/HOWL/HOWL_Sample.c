@@ -1,7 +1,10 @@
 #include <common.h>
+#include <custom-characters/character_resources.h>
 #include <platform/native_cd.h>
 #include <platform/native_spu_memory.h>
 #include <platform/text/native_language_disc.h>
+#include <platform/custom-characters/native_character_library.h>
+#include <game/custom-characters/character_policy.h>
 
 enum { HOWL_SAMPLE_SPU_UNIT = 8 };
 
@@ -30,27 +33,65 @@ static void Bank_CacheCommit(u32 allocation)
 	sdata->bank[sdata->numAudioBanks - 1].max += CTR_SPU_UNITS(allocation);
 }
 
-struct BankLocalizedVoice
+struct BankCachedVoice
 {
 	struct OtherFX meta;
 	u16 addr;
 };
 
-static struct BankLocalizedVoice s_bankLocalizedVoices[LOCAL_VOICE_LANGUAGES][LOCAL_VOICE_COUNT];
+static struct BankCachedVoice s_bankLocalizedVoices[LOCAL_VOICE_LANGUAGES][LOCAL_VOICE_COUNT];
+static struct BankCachedVoice s_bankCustomVoices[CUSTOM_CHARACTER_VOICE_SLOTS][NATIVE_CHARACTER_SHORT_VOICES];
+static char s_bankCustomVoiceDirectory[CUSTOM_CHARACTER_VOICE_SLOTS][NATIVE_CHARACTER_PATH_BYTES];
+
+static u16 Bank_UploadVoiceSample(const unsigned char *bytes, size_t size)
+{
+	if (!Bank_CacheCanAllocate()) { return 0; }
+	u32 destination = CTR_SPU_BYTES_AT((u32)sdata->audioAllocPtr);
+	u32 allocation = (u32)((size + (1u << CTR_SPU_ADDR_SHIFT) - 1) & ~((1u << CTR_SPU_ADDR_SHIFT) - 1));
+	if (size == 0 || size > CTR_SPU_CEILING || size % HOWL_SAMPLE_SPU_UNIT != 0 || destination + allocation >= CTR_SPU_CEILING) { return 0; }
+	SpuSetTransferStartAddr(destination);
+	if (SpuWrite((u8 *)bytes, (u32)size) != size) { return 0; }
+	while (!SpuIsTransferCompleted(SPU_TRANSFER_PEEK)) {}
+	u16 address = sdata->audioAllocPtr;
+	Bank_CacheCommit(allocation);
+	return address;
+}
+
+static bool Bank_CacheVoiceSample(struct BankCachedVoice *cached, unsigned char *bytes, size_t size, struct OtherFX metadata)
+{
+	cached->addr = Bank_UploadVoiceSample(bytes, size);
+	free(bytes);
+	if (cached->addr == 0)
+	{
+		return false;
+	}
+	cached->meta = metadata;
+	return true;
+}
 
 void Bank_InvalidateLocalizedVoices(void)
 {
 	memset(s_bankLocalizedVoices, 0, sizeof(s_bankLocalizedVoices));
+	memset(s_bankCustomVoices, 0, sizeof(s_bankCustomVoices));
+	memset(s_bankCustomVoiceDirectory, 0, sizeof(s_bankCustomVoiceDirectory));
 }
 
 void Bank_ClearLocalizedVoices(u16 min, u16 size)
 {
 	u32 end = (u32)min + size;
+	for (size_t i = 0; i < len(s_bankCustomVoices); i++)
+	{
+		for (size_t voice = 0; voice < len(s_bankCustomVoices[i]); voice++)
+		{
+			struct BankCachedVoice *cached = &s_bankCustomVoices[i][voice];
+			if (cached->addr >= min && cached->addr < end) { cached->addr = 0; }
+		}
+	}
 	for (int language = 0; language < LOCAL_VOICE_LANGUAGES; language++)
 	{
 		for (int i = 0; i < LOCAL_VOICE_COUNT; i++)
 		{
-			struct BankLocalizedVoice *voice = &s_bankLocalizedVoices[language][i];
+			struct BankCachedVoice *voice = &s_bankLocalizedVoices[language][i];
 			if (voice->addr >= min && voice->addr < end)
 			{
 				voice->addr = 0;
@@ -68,7 +109,7 @@ bool Bank_LocalizedVoice(u16 soundID, struct OtherFX *meta, u16 *spuAddr)
 	{
 		return false;
 	}
-	struct BankLocalizedVoice *cached = &s_bankLocalizedVoices[language][index];
+	struct BankCachedVoice *cached = &s_bankLocalizedVoices[language][index];
 	if (cached->addr == 0)
 	{
 		if (!Bank_CacheCanAllocate())
@@ -80,24 +121,46 @@ bool Bank_LocalizedVoice(u16 soundID, struct OtherFX *meta, u16 *spuAddr)
 		{
 			return false;
 		}
-		u32 destination = CTR_SPU_BYTES_AT((u32)sdata->audioAllocPtr);
-		u32 allocation = (sample.size + (1u << CTR_SPU_ADDR_SHIFT) - 1) & ~((1u << CTR_SPU_ADDR_SHIFT) - 1);
-		if (sample.size == 0 || sample.size % HOWL_SAMPLE_SPU_UNIT != 0 || destination + allocation >= CTR_SPU_CEILING)
-		{
-			free(sample.data);
-			return false;
-		}
-		SpuSetTransferStartAddr(destination);
-		u32 written = SpuWrite(sample.data, sample.size);
-		free(sample.data);
-		if (written != sample.size)
+		if (!Bank_CacheVoiceSample(cached, sample.data, sample.size,
+		                          (struct OtherFX){.flags = sample.flags, .volume = sample.volume, .pitch = sample.pitch, .duration = sample.duration}))
 		{
 			return false;
 		}
-		while (!SpuIsTransferCompleted(SPU_TRANSFER_PEEK)) {}
-		cached->addr = sdata->audioAllocPtr;
-		cached->meta = (struct OtherFX){.flags = sample.flags, .volume = sample.volume, .pitch = sample.pitch, .duration = sample.duration};
-		Bank_CacheCommit(allocation);
+	}
+	*meta = cached->meta;
+	*spuAddr = cached->addr;
+	return true;
+}
+
+bool Bank_CustomCharacterVoice(u16 soundID, struct OtherFX *meta, u16 *spuAddr)
+{
+	struct CustomCharacterVoiceOwner owner;
+	const char *path;
+	if (meta == NULL || spuAddr == NULL || !sdata->boolAudioEnabled ||
+	    CustomCharacter_ShortVoice(soundID, &owner, &path) != CUSTOM_CHARACTER_VOICE_CUSTOM)
+	{
+		return false;
+	}
+	int baseID;
+	int index = CustomCharacter_ShortVoiceIndex(soundID, &baseID);
+	if (strcmp(s_bankCustomVoiceDirectory[owner.slot], owner.directory) != 0)
+	{
+		memset(s_bankCustomVoices[owner.slot], 0, sizeof(s_bankCustomVoices[owner.slot]));
+		snprintf(s_bankCustomVoiceDirectory[owner.slot], sizeof(s_bankCustomVoiceDirectory[owner.slot]), "%s", owner.directory);
+	}
+	struct BankCachedVoice *cached = &s_bankCustomVoices[owner.slot][index];
+	if (cached->addr == 0)
+	{
+		struct NativeCharacterVoiceSample sample;
+		if (!Bank_CacheCanAllocate() || !NativeCharacterLibrary_ReadVoiceFile(path, &sample))
+		{
+			return false;
+		}
+		if (!Bank_CacheVoiceSample(cached, sample.data, sample.size,
+		                          (struct OtherFX){.flags = sample.flags, .volume = sample.volume, .pitch = sample.pitch, .duration = sample.duration}))
+		{
+			return false;
+		}
 	}
 	*meta = cached->meta;
 	*spuAddr = cached->addr;

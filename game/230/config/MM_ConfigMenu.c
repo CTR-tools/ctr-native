@@ -178,7 +178,7 @@ void MM_ConfigMenu_Open(struct RectMenu *returnMenu, enum ConfigMenuContext cont
 	s_configGroup = NULL;
 	s_configRootRow = 0;
 	s_configGroupRow = 0;
-	MM_CustomTracks_ResetNavigation();
+	MM_CustomContent_ResetNavigation();
 	s_configScroll.offset = 0;
 	g_configMenu.rowSelected = 0;
 	BuildSectionMap();
@@ -405,7 +405,7 @@ static void MM_MenuProc_Config(struct RectMenu *menu)
 	struct GameTracker *gGT = sdata->gGT;
 	uint32_t *ot = gGT->backBuffer->otMem.uiOT;
 	struct GamepadBuffer *pad = &sdata->gGamepads->gamepad[0];
-	if (MM_CustomTracks_Update(menu))
+	if (MM_CustomContent_Update(menu))
 	{
 		RECTMENU_ClearInputAndTaps();
 		return;
@@ -575,7 +575,7 @@ static void MM_MenuProc_Config(struct RectMenu *menu)
 			}
 			if (strcmp(selected->key, CONFIG_SECTION_CUSTOM_TRACKS) == 0)
 			{
-				MM_CustomTracks_Open(menu, s_configSession.context == CONFIG_MENU_MAIN);
+				MM_CustomContent_Open(menu, s_configSession.context == CONFIG_MENU_MAIN);
 				RECTMENU_ClearInputAndTaps();
 				return;
 			}

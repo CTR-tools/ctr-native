@@ -1,6 +1,6 @@
 #include <common.h>
 #include <text/text_format.h>
-#include <track_text.h>
+#include <text/content_text.h>
 
 #include <platform/config/native_controls.h>
 
@@ -515,7 +515,7 @@ static void Controls_DrawValue(int device, const struct ControlsRow *row, int y,
 		{
 			// Use the width of the final window so scrolling can always reveal the end.
 			int width = DecalFont_GetLineWidth(s_safeBuffer + length - CONTROLS_DEVICE_VISIBLE_CHARS, FONT_SMALL);
-			TrackText_Scroll(s_safeBuffer, width, FONT_SMALL, GAME_TRACKER->timer);
+			ContentText_Scroll(s_safeBuffer, width, FONT_SMALL, GAME_TRACKER->timer);
 			if (strlen(s_safeBuffer) > CONTROLS_DEVICE_VISIBLE_CHARS)
 			{
 				s_safeBuffer[CONTROLS_DEVICE_VISIBLE_CHARS] = '\0';

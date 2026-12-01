@@ -765,6 +765,70 @@ static void SetupRacers(struct RacerWorld *world, int humans, int bots)
 	}
 }
 
+// One human and one bot; only Polar has a transformation model, and a single custom
+// character based on Polar is active.
+static void SetupCustomIdentityRace(struct RacerWorld *world)
+{
+	static char names[GAME_CHARACTER_COUNT][16];
+	static struct Model originalModels[2];
+	SetupRacers(world, 1, 1);
+	for (int i = 0; i < (int)len(originalModels); i++) { world->instances[i].model = &originalModels[i]; }
+	for (int character = 0; character < GAME_CHARACTER_COUNT; character++)
+	{
+		snprintf(names[character], sizeof(names[character]), "racer%d", character);
+		data.MetaDataCharacters[character].name_Debug = names[character];
+	}
+	sdata->chaosSettings.effects[CHAOS_EFFECT_IDENTITY_CRISIS] = true;
+	sdata->chaosSettings.enabledCount++;
+	memset(sdata->chaosCharacterModels, 0, sizeof(sdata->chaosCharacterModels));
+	sdata->chaosCharacterModels[POLAR] = &s_characterModelFiles[POLAR].model;
+	struct NativeCharacterMetadata *entry = &s_activeCharacters[0];
+	memset(entry, 0, sizeof(*entry));
+	snprintf(entry->identity, sizeof(entry->identity), "miku");
+	snprintf(entry->base, sizeof(entry->base), "%s", names[POLAR]);
+	snprintf(entry->engine, sizeof(entry->engine), "speed");
+	snprintf(entry->models[NATIVE_CHARACTER_MODEL_HI], sizeof(entry->models[NATIVE_CHARACTER_MODEL_HI]), "miku/hi.ctr");
+	s_activeCharacterCount = 1;
+	CustomCharacter_ClearDriversFrom(0);
+}
+
+static void TestIdentityCrisisCustomCharacters(void)
+{
+	CTR_TEST_SECTION("Identity Crisis turns humans into active custom characters and restores them");
+	static struct RacerWorld world;
+	SetupCustomIdentityRace(&world);
+	s_customModelPreparations = 0;
+	Chaos_LoadCustomCharacterModels(&s_tracker, NULL);
+	CTR_TEST_CHECK_EQ(s_customModelPreparations, 1, "every active custom character prepares its transformation model");
+	data.characterIDs[0] = CRASH_BANDICOOT;
+	data.characterIDs[1] = POLAR;
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_IDENTITY_CRISIS, 1000), "a custom character is a target once every retail one is taken");
+	Tick(CHAOS_TRANSFORM_DELAY_MS);
+	CTR_TEST_CHECK(CustomCharacter_IsSelected(0) && strcmp(sdata->customCharacters[0].identity, "miku") == 0 &&
+	               data.characterIDs[0] == POLAR && world.instances[0].model == &s_customCharacterModel,
+	               "the human takes the custom character's selection and model, beside a retail driver of its base");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.engineClass[0], CustomCharacter_GetEngine(&s_activeCharacters[0]),
+	                  "the custom character supplies its own driving class");
+	Chaos_Reset();
+	CTR_TEST_CHECK(!CustomCharacter_IsSelected(0) && data.characterIDs[0] == CRASH_BANDICOOT,
+	               "race teardown restores the retail identity without the custom selection");
+
+	SetupCustomIdentityRace(&world);
+	CustomCharacter_Select(0, &s_activeCharacters[0]);
+	data.characterIDs[0] = POLAR;
+	data.characterIDs[1] = NITROS_OXIDE;
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_IDENTITY_CRISIS, 1000), "a custom driver can transform");
+	Tick(CHAOS_TRANSFORM_DELAY_MS);
+	CTR_TEST_CHECK(!CustomCharacter_IsSelected(0) && data.characterIDs[0] == POLAR &&
+	               world.instances[0].model == sdata->chaosCharacterModels[POLAR],
+	               "a custom driver becomes the retail character of its own base, dropping its selection");
+	Chaos_Reset();
+	CTR_TEST_CHECK(CustomCharacter_IsSelected(0) && strcmp(sdata->customCharacters[0].identity, "miku") == 0,
+	               "race teardown restores the original custom selection");
+	CustomCharacter_ClearDriversFrom(0);
+	s_activeCharacterCount = 0;
+}
+
 static void SetupPersonalRacers(struct RacerWorld *world, int humans, int bots)
 {
 	SetupRacers(world, humans, bots);
@@ -2035,6 +2099,9 @@ static void TestPersonalQueuedVoices(void)
 	enum ChaosAudioOwner previous = Chaos_SetThreadAudio(&world.threads[0]);
 	Voiceline_RequestPlayOwned(0, 0, 0, &world.drivers[1]);
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.audioOwner, CHAOS_AUDIO_PLAYER_1, "requesting another driver's voice restores the enclosing thread's context");
+	CTR_TEST_CHECK(sdata->customCharacterAudioDriver == 0 && sdata->Voiceline2.first != NULL &&
+	               sdata->customCharacterVoiceDrivers[(struct VoicelineItem *)sdata->Voiceline2.first - sdata->voicelinePool] == 2,
+	               "a queued custom voice retains the speaking driver and restores the enclosing audio context");
 	Chaos_SetAudioOwner(previous);
 	previous = Chaos_SetThreadAudio(&world.threads[1]);
 	Voiceline_RequestPlayOwned(1, 0, 0, &world.drivers[0]);
@@ -2052,6 +2119,14 @@ static void TestPersonalQueuedVoices(void)
 	Tick(1000);
 	Voiceline_Update();
 	CTR_TEST_CHECK(sdata->Voiceline2.first == NULL && sdata->chaosRuntime.xaOwner == CHAOS_AUDIO_PLAYER_1, "the other controller's queued request resumes after time stop expires");
+	Voiceline_PoolClear();
+	sdata->boolCanPlayVoicelines = true;
+	s_tracker.frameTimer_MainFrame_ResetDB = 100;
+	Voiceline_RequestPlayOwned(0, 0, 0, &world.drivers[0]);
+	Voiceline_RequestPlayOwned(0, 0, 0, &world.drivers[1]);
+	CTR_TEST_CHECK(sdata->Voiceline2.first != NULL && sdata->Voiceline2.first->next != NULL,
+	               "the same event for two speakers sharing a retail base is not mistaken for one duplicate request");
+	Voiceline_PoolClear();
 	data.voiceData[0].voiceSet[2].ptr = NULL;
 	data.voiceData[0].voiceSet[2].num = 0;
 
@@ -4327,6 +4402,7 @@ int main(void)
 	TestWhoBoundThis();
 	TestTrySomethingNew();
 	TestIdentityCrisis();
+	TestIdentityCrisisCustomCharacters();
 	TestParticipantSpecialEffects();
 	TestAdventureParticipantEffects();
 	TestTeleport();

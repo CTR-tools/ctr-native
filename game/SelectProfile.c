@@ -1,13 +1,16 @@
 #include <common.h>
 #include <chaos/chaos_save.h>
 #include <adventure_difficulty_save.h>
+#include <game/custom-characters/character_adventure.h>
+#include <game/custom-characters/character_records.h>
+#include <character_icon.h>
 
 // Defined with the profile load and save helpers further down.
 static void SelectProfile_ApplyAdvMultiplayerCharacter(void);
 static const struct AdvMultiplayerSettings *SelectProfile_AdvSettingsToShow(const struct AdvProgress *adv, int slot);
 static b32 SelectProfile_CardSlotIsChaos(int slot);
 static enum DifficultyLevel SelectProfile_AdvDifficultyToShow(const struct AdvProgress *adv, int slot);
-static int SelectProfile_EngineToShow(const struct AdvProgress *adv, int slot, int player, int character);
+static int SelectProfile_EngineToShow(const struct AdvProgress *adv, int slot, int player, int defaultEngine);
 
 static const char *SelectProfile_DifficultyLabel(enum DifficultyLevel difficulty)
 {
@@ -32,6 +35,7 @@ void SelectProfile_QueueLoadHub_MenuProc(struct RectMenu *menu)
 
 	data.characterIDs[0] = sdata->advProgress.characterID;
 	SelectProfile_ApplyAdvMultiplayerCharacter();
+	CustomCharacter_ApplyAdventure();
 	MainRaceTrack_RequestLoad(gGT->currLEV);
 	RECTMENU_Hide(menu);
 	return;
@@ -129,11 +133,10 @@ static void SelectProfile_DrawAdvProfile_UpdateIcon(struct SelectProfileLoadSave
 
 // A racer avatar is drawn at the size of its own texture, which is what the
 // 0x1000 scale means for the decal draw helpers.
-static void SelectProfile_DrawRacerIcon(struct GameTracker *gGT, int characterID, Color color, int posX, int posY)
+static void SelectProfile_DrawRacerIcon(struct GameTracker *gGT, const struct AdvProgress *profile, int slot, int player, Color color, int posX, int posY)
 {
-	int iconID = data.MetaDataCharacters[characterID].iconID;
-
-	RECTMENU_DrawPolyGT4(gGT->ptrIcons[iconID], posX, posY, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT,
+	struct Icon *icon = LOAD_GetCharacterIcon(Character_FromAdventure(profile, slot, player));
+	RECTMENU_DrawPolyGT4(icon, posX, posY, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT,
 		color, color, color, color, 1, 0x1000);
 }
 
@@ -143,13 +146,14 @@ static void SelectProfile_DrawEngineLabel(const struct AdvProgress *adv, int slo
 	{
 		return;
 	}
-	const int engine = SelectProfile_EngineToShow(adv, slot, player, character);
-	if (engine == GAME_CHARACTER_METADATA[character].engineID)
+	const int defaultEngine = CustomCharacter_GetAdventureEngine(adv, slot, player);
+	const int engine = SelectProfile_EngineToShow(adv, slot, player, defaultEngine);
+	if (engine == defaultEngine)
 	{
 		return;
 	}
 	const char *name = UI_EngineStats_ClassAbbreviation(engine);
-	const struct Icon *icon = sdata->gGT->ptrIcons[GAME_CHARACTER_METADATA[character].iconID];
+	const struct Icon *icon = LOAD_GetCharacterIcon(Character_FromAdventure(adv, slot, player));
 	if (name != NULL && icon != NULL)
 	{
 		const int width = icon->texLayout.u1 - icon->texLayout.u0;
@@ -215,12 +219,12 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 			firstIconY -= 2;
 			int characterID2 = SelectProfile_AdvMultiplayerPartner(SelectProfile_AdvSettingsToShow(adv, profileSlot));
 			SelectProfile_DrawEngineLabel(adv, profileSlot, 1, characterID2, firstIconX, firstIconY + 28, numberColor);
-			SelectProfile_DrawRacerIcon(gGT, characterID2, iconColor, firstIconX, firstIconY + 28);
+			SelectProfile_DrawRacerIcon(gGT, adv, profileSlot, 1, iconColor, firstIconX, firstIconY + 28);
 		}
 
 		int characterID = adv->characterID;
 		SelectProfile_DrawEngineLabel(adv, profileSlot, 0, characterID, firstIconX, firstIconY, numberColor);
-		SelectProfile_DrawRacerIcon(gGT, characterID, iconColor, firstIconX, firstIconY);
+		SelectProfile_DrawRacerIcon(gGT, adv, profileSlot, 0, iconColor, firstIconX, firstIconY);
 
 		DecalFont_DrawLine(adv->name, posX + 0x6c, posY + 0x29, FONT_BIG, JUSTIFY_CENTER | nameColor);
 
@@ -316,6 +320,7 @@ void SelectProfile_Init(u16 flags)
 
 	if (obj == NULL)
 	{
+		LOAD_PrepareCharacterIcons();
 		char *threadName = &s_SelectProfileThreadName[0];
 
 		t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct SelectProfileLoadSaveObj), NONE, SMALL, OTHER), SelectProfile_ThTick, threadName,
@@ -503,13 +508,12 @@ void SelectProfile_DrawGhostProfile(struct GhostProfile *profile, int posX, int 
 	{
 		Color iconColor;
 		struct MetaDataLEV *mdLev = &data.metaDataLEV[profile->trackID];
-		int iconID = data.MetaDataCharacters[profile->characterID].iconID;
 
 		ColorCode_SetPacked(&iconColor, (u32)sdata->ghostIconColor);
 
 		DecalFont_DrawLine(sdata->lngStrings[mdLev->name_LNG], posX + 0x64, posY + 0x1e, FONT_SMALL, JUSTIFY_CENTER | LIGHT_GREEN);
 		DecalFont_DrawLine(RECTMENU_DrawTime(profile->trackTime), posX + 0x78, posY + 10, FONT_BIG, JUSTIFY_CENTER | PERIWINKLE);
-		RECTMENU_DrawPolyGT4(gGT->ptrIcons[iconID], posX + 8, posY + 5, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT, iconColor, iconColor, iconColor,
+		RECTMENU_DrawPolyGT4(LOAD_GetCharacterIcon(Character_FromGhostProfile(profile)), posX + 8, posY + 5, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT, iconColor, iconColor, iconColor,
 		                     iconColor, TRANS_50_DECAL, 0x1000);
 	}
 	else
@@ -728,7 +732,7 @@ static struct MemcardData *SelectProfile_MemcardData(void)
 	return (struct MemcardData *)sdata->ptrToMemcardBuffer2;
 }
 
-static int SelectProfile_EngineToShow(const struct AdvProgress *adv, int slot, int player, int character)
+static int SelectProfile_EngineToShow(const struct AdvProgress *adv, int slot, int player, int defaultEngine)
 {
 	u8 choice = 0;
 	if (adv == &sdata->advProgress || slot == sdata->advProfileIndex)
@@ -743,7 +747,7 @@ static int SelectProfile_EngineToShow(const struct AdvProgress *adv, int slot, i
 			choice = encoded & 0x0f;
 		}
 	}
-	return choice > 0 && choice <= NUM_CLASSES ? choice - 1 : GAME_CHARACTER_METADATA[character].engineID;
+	return choice > 0 && choice <= NUM_CLASSES ? choice - 1 : defaultEngine;
 }
 
 static struct MemcardProfile *SelectProfile_MemcardProfile(void)
@@ -769,6 +773,7 @@ static void SelectProfile_CopyGameProgressToCard(void)
 	GAMEPROG_SaveCupProgress();
 	GAMEPROG_SyncGameAndCard(&memcard->gameSave.progress, &sdata->gameSave.progress);
 	memcpy(&memcard->gameSave, &sdata->gameSave, sizeof(struct GameSave));
+	memcpy(sdata->customRecordIdentitiesSaved, sdata->customRecordIdentities, sizeof(sdata->customRecordIdentitiesSaved));
 }
 
 static int SelectProfile_IsValidCharacterID(s16 characterID)
@@ -924,6 +929,7 @@ static void SelectProfile_LoadAdvProfile(int slot)
 	sdata->advDifficulty = AdvDifficultySave_Decode(SelectProfile_MemcardData()->extension.difficulty[slot]);
 	data.characterIDs[0] = sdata->advProgress.characterID;
 	SelectProfile_ApplyAdvMultiplayerCharacter();
+	CustomCharacter_LoadAdventure(slot);
 	memmove(gGT->prevNameEntered, sdata->advProgress.name, sizeof(gGT->prevNameEntered));
 }
 
@@ -935,6 +941,7 @@ static void SelectProfile_SaveAdvProfile(int slot)
 	SelectProfile_CopyGameProgressToCard();
 	memcard->advProgress[slot] = sdata->advProgress;
 	SelectProfile_SaveAdvMultiplayer(slot);
+	CustomCharacter_SaveAdventure(slot);
 	SelectProfile_SaveChaosSettings(slot);
 	SelectProfile_MemcardData()->extension.difficulty[slot] = AdvDifficultySave_Encode(sdata->advDifficulty);
 	MEMCARD_SetIcon(0);
@@ -1356,6 +1363,7 @@ static int SelectProfile_HandleSelection(struct RectMenu *menu, int rowCount)
 	{
 		GAMEPROG_NewProfile_InsideAdv(&SelectProfile_MemcardProfile()->advProgress[menu->rowSelected]);
 		SelectProfile_ClearAdvMultiplayer(menu->rowSelected);
+		CustomCharacter_ClearAdventureSlot(menu->rowSelected);
 		SelectProfile_ClearChaosSettings(menu->rowSelected);
 		SelectProfile_MemcardData()->extension.difficulty[menu->rowSelected] = DIFFICULTY_NORMAL;
 		MEMCARD_SetIcon(0);
@@ -1588,7 +1596,7 @@ static void SelectProfile_FinalizeGhost(struct RectMenu *menu)
 
 	if (sdata->ptrGhostTapePlaying != NULL)
 	{
-		data.characterIDs[1] = sdata->ptrGhostTapePlaying->characterID;
+		CustomCharacter_SelectGhost(sdata->ptrGhostTapePlaying);
 	}
 
 	sdata->ptrDesiredMenu = QueueLoadTrack_GetMenuPtr();
@@ -1635,6 +1643,7 @@ static void SelectProfile_FinalizeAdventure(struct RectMenu *menu)
 		sdata->advProfileIndex = menu->rowSelected;
 		// NOTE(aalhendi): Retail 0x8004a75c-0x8004a778 queues new Adventure through currLEV.
 		gGT->currLEV = N_SANITY_BEACH;
+		CustomCharacter_ApplyAdventure();
 		Garage_Leave();
 		sdata->ptrDesiredMenu = QueueLoadTrack_GetMenuPtr();
 		return;

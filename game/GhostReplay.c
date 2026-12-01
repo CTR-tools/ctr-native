@@ -1,5 +1,6 @@
 #include <common.h>
 #include <platform/custom-tracks/native_track_library.h>
+#include <custom-characters/character_resources.h>
 
 internal s16 Ghost_LerpRot12(s16 curr, s16 next, u16 t)
 {
@@ -399,7 +400,7 @@ void GhostReplay_Init1(void)
 		ghostDriver->ghostTape = sdata->ptrGhostTape[i];
 
 		s32 charID = data.characterIDs[i + 1];
-		struct Model *model = VehBirth_GetModelByName(data.MetaDataCharacters[charID].name_Debug);
+		struct Model *model = LOAD_GetDriverModel(i + 1, charID);
 		struct Instance *inst = INSTANCE_Birth3D(model, model->name, t);
 		t->inst = inst;
 
@@ -491,7 +492,7 @@ void GhostReplay_Init2(void)
 		}
 
 		s32 characterID = data.characterIDs[characterIndex];
-		struct Model *model = VehBirth_GetModelByName(data.MetaDataCharacters[characterID].name_Debug);
+		struct Model *model = LOAD_GetDriverModel(characterIndex, characterID);
 
 		driver->wheelSize = (characterID != NITROS_OXIDE) ? 0xccc : 0;
 

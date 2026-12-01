@@ -1,4 +1,5 @@
 #include <common.h>
+#include <character_icon.h>
 
 enum TimeTrialEndMenuConstants
 {
@@ -183,7 +184,7 @@ void TT_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 		DecalFont_DrawLine(rankString, iconX + 0x20, currentY - 1, FONT_SMALL, WHITE);
 
 		// Draw Character Icon
-		TT_DRAW_POLY_GT4(GAME_TRACKER->ptrIcons[GAME_CHARACTER_METADATA[(s16)scoreEntry->characterID].iconID], iconX, iconYBase + (s16)rowOffsetYCopy,
+		TT_DRAW_POLY_GT4(LOAD_GetCharacterIcon(Character_FromHighScore(scoreEntry)), iconX, iconYBase + (s16)rowOffsetYCopy,
 		                 &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
 		                 // color of each corner
 		                 s_highScoreIconColor224, s_highScoreIconColor224, s_highScoreIconColor224, s_highScoreIconColor224, TT_HIGH_SCORE_ICON_TRANSPARENCY,

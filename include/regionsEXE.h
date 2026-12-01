@@ -1,6 +1,8 @@
 #ifndef CTR_NATIVE_REGIONSEXE_H
 #define CTR_NATIVE_REGIONSEXE_H
 #include <custom-cups/custom_cup.h>
+#include <custom-characters/character_types.h>
+#include <game/Podium.h>
 
 
 enum
@@ -3964,7 +3966,7 @@ struct sData
 	s16 battleSettings[6];
 
 	// 8009A980
-	s16 characterIDs_backup[8];
+	s16 characterIDs_backup[LOAD_CHARACTER_ID_COUNT];
 
 	// 8009A990
 	u32 buttonTapPerPlayer[4];
@@ -4037,7 +4039,7 @@ struct sData
 	int numGhostProfilesSaved;
 
 	// 8009aa60
-	struct GhostProfile ghostProfile_memcard[7];
+	struct GhostProfile ghostProfile_memcard[MEMCARD_GHOST_PROFILE_COUNT];
 
 	// 8009ABCC
 	struct GhostProfile ghostProfile_current;
@@ -4134,6 +4136,34 @@ struct sData
 	int loadedRaceFieldSize;
 	// A warp pad requested the first load of this Adventure event.
 	bool seedAdventureGrid;
+	struct CustomCharacterSelection customCharacters[len(((struct Data *)0)->characterIDs)];
+	struct CustomCharacterSelection customCharactersBackup[LOAD_CHARACTER_ID_COUNT];
+	// Custom selections standing on the podium, by rank.
+	struct CustomCharacterSelection customPodium[PODIUM_RANK_COUNT];
+	// Ranks whose loaded podium model is the HI racer model standing in for a pose.
+	bool customPodiumShowsKart[PODIUM_RANK_COUNT];
+	struct CustomCharacterAdventureSelection customCharacterAdventure;
+	struct CustomCharacterAdventureSelection customCharacterAdventureSaved[MEMCARD_ADV_PROFILE_COUNT];
+	// Custom character identities of the retail tracks' records, parallel to their
+	// entries (zero is retail): live, then the card's copy.
+	uint64_t customRecordIdentities[MEMCARD_HIGH_SCORE_TRACK_COUNT][MEMCARD_HIGH_SCORE_MODE_COUNT][MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE];
+	uint64_t customRecordIdentitiesSaved[MEMCARD_HIGH_SCORE_TRACK_COUNT][MEMCARD_HIGH_SCORE_MODE_COUNT][MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE];
+	// Custom character identities of the card's listed ghosts, then of the ghost
+	// being saved, by file name: the name itself only holds the retail ID.
+	struct
+	{
+		char fileName[sizeof(((struct GhostProfile *)0)->profile_name)];
+		uint64_t identity;
+	} customGhostProfileIdentities[MEMCARD_GHOST_PROFILE_COUNT + 1];
+	// The drivers' models, then those Identity Crisis can turn a driver into.
+	struct CustomCharacterModelCache customDriverModels[len(((struct Data *)0)->characterIDs) + CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
+	struct CustomCharacterModelCache customPreviewModels[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
+	// Zero means unowned audio; positive values identify the speaking driver + 1.
+	int customCharacterAudioDriver;
+	// A menu sets this only while it plays one of the entry's voices; it takes
+	// precedence over the driver for the entry's base.
+	const struct NativeCharacterMetadata *customCharacterVoicePreview;
+	int customCharacterVoiceDrivers[HOWL_VOICELINE_POOL_CAPACITY];
 
 	// after dataLibFiller is 8009AE58,
 	// where psyq allocates globals

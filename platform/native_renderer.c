@@ -14,6 +14,7 @@
 #include "platform/native_perf.h"
 #include "platform/native_renderer.h"
 #include "platform/custom-tracks/native_track_map.h"
+#include "platform/custom-characters/native_character_library.h"
 #include "platform/graphics/native_render_scale.h"
 #include "platform/config/native_config.h"
 
@@ -43,6 +44,13 @@ extern SDL_Window *g_window;
 
 #define MAX_NUM_VERTEX_BUFFERS          (2)
 #define PSX_SCREEN_ASPECT               (240.0f / 320.0f) // PSX screen is mapped always to this aspect
+
+enum
+{
+	NATIVE_RENDERER_STP_BIT = 0x8000,
+	// Alpha of host texels without STP; full alpha marks STP texels (gte_shader_32_rgba).
+	NATIVE_RENDERER_RGBA_OPAQUE_ALPHA = 254,
+};
 
 #if defined(CTR_INTERNAL)
 #ifndef GL_TIME_ELAPSED
@@ -75,6 +83,8 @@ global_variable ShaderID s_previousShader = (ShaderID)-1;
 
 global_variable TextureID s_rgLutTexture = (TextureID)-1;
 global_variable TextureID s_trackMapTexture = (TextureID)-1;
+global_variable TextureID *s_characterIconTextures;
+global_variable size_t s_characterIconTextureCount;
 // NOTE(penta3): Single persistent VRAM texture, matching real PS1's single
 // 1MB VRAM. PS1 page-flips two windows *inside* one VRAM; it never keeps two
 // full copies. The old double buffer existed only to orphan the texture on the
@@ -291,6 +301,7 @@ void NativeRenderer_Shutdown(void)
 	NativeRenderer_DestroyTexture(s_whiteTexture);
 	NativeRenderer_DestroyTexture(s_rgLutTexture);
 	NativeRenderer_DestroyTexture(s_trackMapTexture);
+	NativeRenderer_ClearCharacterIcons();
 	glDeleteProgram(s_packShader);
 	glDeleteProgram(s_presentVramShader);
 	glDeleteVertexArrays(1, &s_vramQuadVAO);
@@ -964,13 +975,18 @@ global_variable const char *gpu_shader_common = "	varying vec4 v_texcoord;\n"
 const char *gte_shader_4 = GPU_FRAGMENT_SAMPLE_SHADER(4);
 const char *gte_shader_8 = GPU_FRAGMENT_SAMPLE_SHADER(8);
 const char *gte_shader_16 = GPU_FRAGMENT_SAMPLE_SHADER(16);
+// Host textures mark texels without STP with NATIVE_RENDERER_RGBA_OPAQUE_ALPHA: they stay
+// opaque in semi-transparent draws, as on the PS1, while full alpha blends.
 const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
                                  "	uniform int psxDrawMaskSet;\n"
+                                 "	uniform int psxSemiTransPass;\n"
                                  "	uniform vec2 texelSize;\n"
                                  "	void main() {\n"
                                  "		vec2 tc = v_texcoord.xy * texelSize + texelSize * 0.5;\n"
                                  "		vec4 color = texture2D(s_texture, tc);\n"
                                  "		if (color.a == 0.0) discard;\n"
+                                 "		bool stp = color.a > 254.5 / 255.0;\n"
+                                 "		if ((psxSemiTransPass == 1 && stp) || (psxSemiTransPass == 2 && !stp)) discard;\n"
                                  "		fragColor = dither(color * v_color);\n"
                                  "		fragColor.a = float(psxDrawMaskSet);\n"
                                  "	}\n";
@@ -1186,6 +1202,54 @@ internal void NativeRenderer_GenerateCommonTextures(void)
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, NATIVE_TRACK_MAP_TEXTURE_SIZE, NATIVE_TRACK_MAP_TEXTURE_SIZE,
 	             0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
 	glBindTexture(GL_TEXTURE_2D, 0);
+}
+
+void NativeRenderer_ClearCharacterIcons(void)
+{
+	for (size_t index = 0; index < s_characterIconTextureCount; index++)
+	{
+		NativeRenderer_DestroyTexture(s_characterIconTextures[index]);
+	}
+	SDL_free(s_characterIconTextures);
+	s_characterIconTextures = NULL;
+	s_characterIconTextureCount = 0;
+	s_lastBoundTexture = (TextureID)-1;
+}
+
+u32 NativeRenderer_UploadCharacterIcon(const u16 *pixels)
+{
+	if (pixels == NULL) { return 0; }
+	TextureID *textures = SDL_realloc(s_characterIconTextures, (s_characterIconTextureCount + 1) * sizeof(*textures));
+	if (textures == NULL) { return 0; }
+	s_characterIconTextures = textures;
+	TextureID texture = 0;
+	glGenTextures(1, &texture);
+	// DR_PSYX_TEX stores the host texture handle in 24 bits.
+	if (texture == 0 || texture > 0xffffff)
+	{
+		NativeRenderer_DestroyTexture(texture);
+		return 0;
+	}
+	s_characterIconTextures[s_characterIconTextureCount++] = texture;
+	u8 rgba[NATIVE_CHARACTER_ICON_WIDTH * NATIVE_CHARACTER_ICON_HEIGHT * 4];
+	for (int i = 0; i < NATIVE_CHARACTER_ICON_WIDTH * NATIVE_CHARACTER_ICON_HEIGHT; i++)
+	{
+		u16 pixel = pixels[i];
+		rgba[i * 4] = (u8)((pixel & 31) * 255 / 31);
+		rgba[i * 4 + 1] = (u8)(((pixel >> 5) & 31) * 255 / 31);
+		rgba[i * 4 + 2] = (u8)(((pixel >> 10) & 31) * 255 / 31);
+		rgba[i * 4 + 3] = pixel == 0 ? 0 : (pixel & NATIVE_RENDERER_STP_BIT) != 0 ? 255 : NATIVE_RENDERER_RGBA_OPAQUE_ALPHA;
+	}
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, texture);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, NATIVE_CHARACTER_ICON_WIDTH, NATIVE_CHARACTER_ICON_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+	s_lastBoundTexture = (TextureID)-1;
+	return texture;
 }
 
 u32 NativeRenderer_UploadTrackMap(const u16 *pixels)

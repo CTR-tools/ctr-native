@@ -52,8 +52,11 @@
 #include "platform/custom-tracks/native_track_library.c"
 #include "platform/custom-tracks/native_track_file.c"
 #include "platform/custom-tracks/native_track_validate.c"
+#include "platform/custom-characters/native_character_model.c"
+#include "platform/custom-characters/native_character_library.c"
+#include "platform/custom-characters/native_character_import.c"
 #include "platform/custom-tracks/native_track_import.c"
-#include "platform/custom-tracks/native_track_patch.c"
+#include "platform/custom-content/native_content_patch.c"
 #include "platform/custom-tracks/native_track_records.c"
 #include "platform/custom-cups/native_custom_cup_storage.c"
 #include "platform/custom-tracks/native_track_preview.c"
@@ -260,9 +263,12 @@ Platform_Init("Crash Team Racing Expanded", 800, 600);
 		fprintf(stderr, "[Custom Tracks] Asset path is too long.\n");
 	}
 
+	NativeCharacterLibrary_RefreshAssets();
 	const int result = CTR_Main();
 
 	NativeTrackLibrary_Shutdown();
+	NativeCharacterLibrary_Shutdown();
+	LOAD_ResetCharacterIcons();
 	Platform_Shutdown();
 	return NativeConsole_Return(result);
 }

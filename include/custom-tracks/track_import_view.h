@@ -1,7 +1,7 @@
 #ifndef CTR_NATIVE_TRACK_IMPORT_VIEW_H
 #define CTR_NATIVE_TRACK_IMPORT_VIEW_H
 
-enum { TRACK_REVIEW_TEXT_CHARACTERS = 30 };
+#include <custom-content/content_limits.h>
 
 enum TrackImportReviewRow
 {
@@ -25,6 +25,7 @@ struct TrackImportReviewView
 	int musicIndex;
 	int index, count, row, editing;
 	int included, includedCount;
+	int hasCharacterReview;
 	int installed;
 	int relicPage;
 	int relicAvailable;
@@ -32,7 +33,6 @@ struct TrackImportReviewView
 	int trackRomLodOverride, trackRomLodEnabled;
 };
 
-void MM_TrackImport_Reset(void);
 int MM_TrackImport_GetReview(struct TrackImportReviewView *view);
 
 #endif

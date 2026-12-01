@@ -63,6 +63,6 @@ void VehBirth_SetConstsForClass(struct Driver *driver, int engineID)
 
 void VehBirth_SetConsts(struct Driver *driver)
 {
-	const int engineID = GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[driver->driverID]].engineID;
+	const int engineID = Character_DriverEngine(driver->driverID);
 	VehBirth_SetConstsForClass(driver, engineID);
 }

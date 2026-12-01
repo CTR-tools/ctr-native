@@ -24,6 +24,9 @@ static int s_testLevel;
 static int s_sessionFinishes;
 static int s_sessionReturns;
 
+// No custom characters are active in setup tests.
+size_t NativeCharacterLibrary_ActiveCount(void) { return 0; }
+
 int LOAD_PredictRaceFieldSize(int gameMode1, s32 cupID, int players)
 {
 	return RaceField_RacerCount(gameMode1, cupID, players, g_config.extendedMultiplayer);

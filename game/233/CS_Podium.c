@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/Podium.h>
 
 enum PodiumDanceModelOffset
 {
@@ -88,12 +89,45 @@ enum PodiumPrizeConstants
 	PODIUM_MUSIC_TINY = 0xc,
 };
 
+// A racer model standing in for a missing pose shows its kart, whose wheels only
+// drivers draw: each such rank gets tire appearance for the tire renderer.
+static struct
+{
+	struct Thread threads[PODIUM_RANK_COUNT];
+	struct Driver drivers[PODIUM_RANK_COUNT];
+	struct Thread *list;
+} s_podiumTires;
+
+static void CS_Podium_ClearTires(void)
+{
+	DrawTires_SetStandIns(NULL);
+	s_podiumTires.list = NULL;
+}
+
+static void CS_Podium_AddTires(int rank, int baseID, struct Instance *inst)
+{
+	struct Driver *driver = &s_podiumTires.drivers[rank];
+	struct Thread *thread = &s_podiumTires.threads[rank];
+	memset(driver, 0, sizeof(*driver));
+	memset(thread, 0, sizeof(*thread));
+	VehBirth_SetTireAppearance(driver);
+	VehBirth_SetWheelSizeForCharacter(driver, baseID);
+	driver->kartScale = (float)inst->scale.x / FP_ONE;
+	thread->object = driver;
+	thread->inst = inst;
+	thread->siblingThread = s_podiumTires.list;
+	s_podiumTires.list = thread;
+	DrawTires_SetStandIns(s_podiumTires.list);
+}
+
 void CS_DestroyPodium_StartDriving(void)
 {
 	struct Instance *inst;
 	struct Driver *d;
 	struct GameTracker *gGT;
 	struct Thread *t;
+
+	CS_Podium_ClearTires();
 
 	// enable HUD
 	GAME_TRACKER->hudFlags |= HUD_FLAG_RACE_HUD;
@@ -645,6 +679,57 @@ static void CS_Podium_CreateCamera(void)
 	}
 }
 
+// Camera frames of the pan in which a rank would be drawn over the podium columns,
+// and the depth bias it takes when it reappears. The third rank is never hidden.
+static const struct
+{
+	s16 startFrame;
+	s16 frameCount;
+	s16 depthBias;
+} PODIUM_RANK_HIDE[PODIUM_RANK_COUNT] = {
+    {0x83, 0x69, 6},
+    {0x65, 0x87, 2},
+    {0, 0, 0},
+};
+
+// Ranks are told apart by their own models, since racers with the same base share
+// a model ID. Once the pan ends the frame stops advancing, so every rank shows again.
+void CS_Podium_UpdateRankVisibility(struct Instance *inst)
+{
+	if ((GAME_TRACKER->gameMode2 & VEH_FREEZE_PODIUM) == 0) { return; }
+	for (int rank = 0; rank < PODIUM_RANK_COUNT; rank++)
+	{
+		if (inst->model != Podium_RankModel(rank) || PODIUM_RANK_HIDE[rank].frameCount == 0) { continue; }
+		bool hidden = CS_PHASE == CS_CAMERA_PAN &&
+		              (u32)(CS_PODIUM_CAMERA_FRAME - PODIUM_RANK_HIDE[rank].startFrame) < (u32)PODIUM_RANK_HIDE[rank].frameCount;
+		if (hidden)
+		{
+			inst->flags |= HIDE_MODEL;
+		}
+		else if ((inst->flags & HIDE_MODEL) != 0)
+		{
+			inst->depthBiasNormal -= PODIUM_RANK_HIDE[rank].depthBias;
+			inst->depthBiasSecondary -= PODIUM_RANK_HIDE[rank].depthBias;
+			inst->flags &= ~HIDE_MODEL;
+		}
+		return;
+	}
+}
+
+// Ranks spawn by model ID, but racers with the same base share it: each rank keeps
+// the model loaded for it.
+static void CS_Podium_Racer_Init(int rank, const char *name, struct CsThreadInitData *init, s16 yawOffset)
+{
+	struct GameTracker *gGT = GAME_TRACKER;
+	int modelID = Podium_RankModelID(gGT, rank);
+	struct Thread *t = CS_Thread_Init(modelID, name, init, yawOffset, 0);
+	CS_Thread_SetPodiumModel(t, Podium_RankModel(rank), Podium_RankCelebrates(gGT, rank));
+	if (t != NULL && sdata->customPodiumShowsKart[rank])
+	{
+		CS_Podium_AddTires(rank, modelID - STATIC_CRASHDANCE, t->inst);
+	}
+}
+
 void CS_Podium_FullScene_Init(void)
 {
 	struct Instance *driverInstSelf;
@@ -678,6 +763,7 @@ void CS_Podium_FullScene_Init(void)
 
 	CS_PRIZE_DROP_READY = 0;
 	CS_PODIUM_CAMERA_FRAME = 0;
+	CS_Podium_ClearTires();
 
 	if (g_config.skipPodiumCeremonies)
 	{
@@ -751,7 +837,7 @@ void CS_Podium_FullScene_Init(void)
 		init->characterPos.z = PODIUM_THIRD_POS_Z;
 
 		// create thread for "third"
-		CS_Thread_Init(gGT->podium_modelIndex_Third, &csPodiumNames.s_third[0], init, PODIUM_THIRD_YAW_OFFSET, 0);
+		CS_Podium_Racer_Init(PODIUM_RANK_THIRD, &csPodiumNames.s_third[0], init, PODIUM_THIRD_YAW_OFFSET);
 	}
 
 	// if someone placed second
@@ -765,7 +851,7 @@ void CS_Podium_FullScene_Init(void)
 			init->characterPos.z = PODIUM_SECOND_POS_Z;
 
 			// create thread for "second"
-			CS_Thread_Init(gtSecond->podium_modelIndex_Second, &csPodiumNames.s_second[0], init, PODIUM_SECOND_YAW_OFFSET, 0);
+			CS_Podium_Racer_Init(PODIUM_RANK_SECOND, &csPodiumNames.s_second[0], init, PODIUM_SECOND_YAW_OFFSET);
 		}
 	}
 	init->characterPos.x = PODIUM_FIRST_POS_X;
@@ -773,7 +859,7 @@ void CS_Podium_FullScene_Init(void)
 	init->characterPos.z = PODIUM_FIRST_POS_Z;
 
 	// create thread for "first"
-	CS_Thread_Init(GAME_TRACKER->podium_modelIndex_First, CS_PODIUM_FIRST_NAME, init, 0, 0);
+	CS_Podium_Racer_Init(PODIUM_RANK_FIRST, CS_PODIUM_FIRST_NAME, init, 0);
 
 	init->characterPos.x = PODIUM_TAWNA_POS_X;
 	init->characterPos.y = PODIUM_TAWNA_POS_Y;

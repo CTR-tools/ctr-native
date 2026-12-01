@@ -50,8 +50,13 @@ static void TestSessionModes(void)
 				               "the effect targets every human including players three and four");
 			}
 			CTR_TEST_CHECK(!ChaosEvent_EffectFits(CHAOS_EFFECT_ARENA_CHAMPIONS, s_tracker.gameMode1,
-			                                     players, s_tracker.numBotsNextGame),
+			                                     players, s_tracker.numBotsNextGame, GAME_CHARACTER_COUNT),
 			               "bot-only effects are excluded whenever the event has no spawned bots");
+			CTR_TEST_CHECK(!ChaosEvent_EffectFits(CHAOS_EFFECT_IDENTITY_CRISIS, ARCADE_MODE, players, RACE_FIELD_CONFIG_MAX_RACERS - players,
+			                                      GAME_CHARACTER_COUNT) &&
+			               ChaosEvent_EffectFits(CHAOS_EFFECT_IDENTITY_CRISIS, ARCADE_MODE, players, RACE_FIELD_CONFIG_MAX_RACERS - players,
+			                                     GAME_CHARACTER_COUNT + 1),
+			               "a full grid leaves Identity Crisis a target only through an active custom character");
 			sdata->chaosSettings.trigger = CHAOS_TRIGGER_PICKUP;
 			Tick(1);
 			Chaos_OnTurboPadContact(&humans[players - 1], true);

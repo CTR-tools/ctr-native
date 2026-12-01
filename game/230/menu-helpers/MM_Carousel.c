@@ -1,6 +1,6 @@
 #include <common.h>
 #include "MM_Carousel.h"
-#include <track_text.h>
+#include <text/content_text.h>
 
 enum { MM_CAROUSEL_CENTER_ROW = 4, MM_CAROUSEL_CHANGE_FRAMES = 3 };
 
@@ -158,8 +158,8 @@ void MM_Carousel_Draw(const struct MM_Carousel *carousel, const struct MM_Carous
 		if (text == NULL) { text = ""; }
 		if (source->labelIsFontEncoded == NULL || !source->labelIsFontEncoded(source->context, index))
 		{
-			if (text != label) { TrackText_Copy(label, sizeof(label), text); }
-			TrackText_Scroll(label, MM_CAROUSEL_WIDTH - LABEL_MARGIN, FONT_BIG, scrollFrame);
+			if (text != label) { ContentText_Copy(label, sizeof(label), text); }
+			ContentText_Scroll(label, MM_CAROUSEL_WIDTH - LABEL_MARGIN, FONT_BIG, scrollFrame);
 			text = label;
 		}
 		if (source->decorate != NULL) { source->decorate(source->context, index, &row, selected, scrollFrame); }

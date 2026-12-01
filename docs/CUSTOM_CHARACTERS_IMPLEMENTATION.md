@@ -1,0 +1,400 @@
+# Custom characters: developer reference
+
+For packages, management and troubleshooting as players see them, read the
+[player guide](features/CUSTOM_CHARACTERS.md). The Custom Content menu, the Xdelta
+job and transaction shared with tracks and the shared menu helpers are in the
+[custom content reference](CUSTOM_CONTENT.md).
+
+## Library and identity
+
+`platform/custom-characters/` scans `assets/characters/`. Each character has a
+`character.ini` with these sections:
+
+- `[character]`: stable `id`, `name`, `short_name`, `author`, retail `base`, default
+  `mask` and `engine`, and boolean `active` (`on`/`off`). Storage keeps `mask` and
+  `engine` as text; `character_policy.h` owns their names and resolves a missing or
+  unknown value to the base's retail default.
+- `[assets]`: `hi`, `med`, `low`, `podium_win`, `podium_win_2`, `podium_lose`,
+  `podium_lose_2`, `icon_pixels` and `icon_clut` file references.
+- `[animations]`: `turn`, `reverse`, `bump` and `jump`, each `custom`, `fallback` or
+  `off` (`NativeCharacterSource`), shared by every racing detail. Missing keys
+  are `custom`; an unknown source rejects the manifest.
+- `[audio]`: `voices` (a `NativeCharacterSource`, default `custom`) and
+  `missing_voices` (`fallback` or `off`, default `fallback`, stored as
+  `muteMissingVoices`); an unknown choice rejects the manifest. Then
+  character-local voice references keyed by retail role (`NativeCharacterLibrary_VoiceKey`):
+  short voices `boost_short` and `hurt_short` (the two OtherFX grunts); lines `boost_1`–`2`
+  (turbo, time crate), `hurt_1`–`2` (damage, crashes), `spin_1`–`2`, `jump_1`–`2` (big jump
+  landing), `taunt_1`–`2` (mine drop, boss taunts), `protected_1`–`2` (hit blocked by a
+  shield, mask or invincibility), `overtake_1`–`2` and `attack_1`–`2` (weapon launch).
+  The three unused race placement lines that end each retail set are not imported and
+  always play retail. The importer names each file after its key (`audio/<key>.sfx` or `.xa`).
+
+Asset paths are relative to the character directory; absolute paths and `..`
+components are rejected. Voices live directly in `audio/`. Racing models are
+standalone CTR files. Icons contain 44×26 indexed pixels, low nibble first, and
+16 little-endian PS1 palette words. Short voices contain eight bytes of HOWL
+OtherFX metadata followed by SPU ADPCM; voice lines are channel-isolated XA clips.
+
+`NativeCharacterLibrary_RefreshAssets` scans at startup and on entering character
+selection, so random opponents do not require visiting selection first. Entries
+are sorted by name, then identity. `hi` defaults to `hi.ctr`; `med` and `low`
+default to the retail fallback, also written explicitly as `fallback`. A missing
+model file is not a scan error: loading falls back per detail.
+
+The library owns edits. `NativeCharacterLibrary_Save` validates an edited copy,
+rewrites `character.ini` through `NativeIni_Update` (which keeps comments, audio
+and unknown keys) and publishes the entry in place, so borrowed entry addresses
+stay valid. `NativeCharacterLibrary_SetModel` assigns a package `.ctr` file, as
+listed by `NativeCharacterLibrary_ScanModels`, to one role. `NativeCharacterModel_IsPodiumPose`
+tells the roles apart by the model ID in the file: racer models carry none (-1), while podium
+poses keep their dance model's. Racing details accept only racer models and podium roles only
+poses; the model menu skips files of the other role. A podium role left on its fallback uses
+the HI model. `Delete` removes only
+an immediate child of the library root (`NativeExternalFile_IsImmediateChild`,
+`NativeExternalFile_RemoveTree`, shared with track import) and rescans, which
+invalidates entry pointers; the menu therefore navigates by identity.
+
+Activation is a boolean in each package's `character.ini`; no separate activation
+file is used. `NativeCharacterLibrary_PrepareActive` receives the authoritative
+capacity (`CHARACTER_SELECT_EXTRA_SLOT_CAPACITY`) and base resolver from game
+policy. It preserves saved choices, initializes missing preferences ON if there
+is space and OFF otherwise, and persists the resolved boolean. Invalid bases and
+excess ON entries are normalized OFF. Disabling never promotes an installed OFF
+entry; enabling requires a free slot.
+
+Scanning builds sorted identity and directory indexes, and scanning or editing
+builds the active roster, so queries do not scan the library. Entry addresses
+stay stable until a rescan; edits invalidate only the active roster.
+
+The stable identity is independent of the directory, roster position and retail
+compatibility ID. `base` resolves through `GAME_CHARACTER_METADATA[].name_Debug`
+and supplies retail fallbacks. `CustomCharacter_Select` owns each driver's
+resource snapshot, including identity, base, asset paths and the resolved mask
+and engine. `character_defaults.h` serves each driver's default engine and mask
+to vehicles, engine audio, chaos, hints and character selection, falling back to
+the retail character when no custom is selected.
+Different customs may share a base or coexist with that retail character.
+Saved retail-only IDs must not be interpreted as current custom identities.
+
+## Import
+
+Folder import and the shared Xdelta job, which runs this detector after the
+tracks, are described in the [custom content reference](CUSTOM_CONTENT.md#xdelta-import).
+`platform/custom-characters/native_character_import.c` owns character
+candidate grouping, edited snapshots, package preparation, conflicts and rollback.
+It compares CTR-tools' standalone racer files by source slot and HI/MED/LOW role.
+Source slots are retail IDs. When the job starts, the game supplies
+`CustomCharacter_ImportSource`: each slot's racer name, which matches the racer file
+names, and the indices of its long and short display names in `lang/en.lng`. A
+display name differing from retail and valid as manifest text becomes `name` or
+`short_name`; otherwise the name combines the patch filename and slot.
+Podium poses compare `models/trophy_win/<slot>dance{,2}.ctr` and
+`models/trophy_lose/<slot>lose{,2}.ctr`; only changed variants are copied, and
+unchanged ones stay empty to show the HI model. They are skipped when
+`models/cutscenes1.vrm` or `cutscenes2.vrm` changed, since poses drawing from those
+retextured pages would show retail textures. A podium-only change still yields a
+candidate, with retail racing models. Every compared role contributes to the identity hash.
+Changed models must pass `NativeCharacterModel_Read` (see [model
+validation](#model-validation)). Unchanged variants are not
+copied; they default to the highest-quality imported variant, never to retail
+fallback, which review can still select explicitly. Changed variants with identical
+bytes are copied once and share that file.
+
+Candidate identity is `xdelta:<key>:<hash>` and its package directory `<key>-<hash>`.
+The key is the custom short name, lowercased with each run of other characters
+replaced by `-`, or the slot name when the patch keeps the retail short name. The
+hash is a deterministic FNV-1a fingerprint of the slot and its three source variants,
+independent of patch filename and chosen fallback. It is not a cryptographic
+integrity guarantee.
+`NativeCharacterLibrary_WriteImportManifest` owns manifest serialization, leaving
+activation unset for normal capacity preparation after installation.
+`NativeCharacterLibrary_ReadMetadata` reads a detached snapshot without publishing
+or refreshing the installed library. Review state never replaces the live library.
+
+The detector also imports changed portraits and voice resources:
+
+- Portrait descriptors are uniquely identified in each disc's `shared.mpk` by the
+  retail source icon ID and expected 44x26, 4-bpp layout. Pixel and CLUT coordinates
+  sample bounded image blocks in `shared.vrm`; only the character's packed pixels
+  and 16-word palette are copied. No shared VRAM image is installed globally.
+- Short voices resolve the source slot's two OtherFX records through validated
+  HOWL banks and compare metadata/sample bytes with retail.
+- The 16 used game XA roles follow retail semantic order, including Roo's repeated
+  and non-linear IDs; the three unused race placement lines that end each retail set
+  are skipped. `XA/ENG.XNF` identifies file/channel/raw-sector limits separately
+  on each disc. Extracted clips contain only that channel within those bounds;
+  MSF disc timestamps are canonicalized. Set comparisons ignore non-audio padding
+  and channel placement. If any voice audio changed, all recognized roles from the
+  patched set are preserved, including unchanged lines, independently of the chosen
+  fallback base. A wholly unchanged set is not bundled. `native_xa_table.h` owns
+  the bounds/schema shared with playback.
+
+Unsupported optional resources and wholly unchanged resource sets retain retail fallback.
+Source slot identity is stored separately from the review's editable base. As for
+installed packages, storage validates only the text; the game's base policy decides
+whether a fallback base is usable. The game's retail lookup also supplies the
+source slot's mask and engine names, which become the candidate's defaults.
+Nonstandard loaders and composite model packs are outside this
+detector.
+
+`game/230/menu-helpers/MM_CharacterModels.c` is the common Models editor for both
+installed packages and pending imports. It owns candidate-list and preview
+lifetime, independent detail choices, rendering and navigation. The caller supplies
+the owning save operation (installed library or staged batch). Files and previews
+are prepared while opening/updating, not while drawing. Review portraits use the
+same prepared icon cache and `LOAD_GetCharacterIcon` resolver as management, with
+cache restoration when the review closes.
+
+## Selection and resource loading
+
+`CustomCharacter_PrepareAvailableEntries` supplies the same active roster (up to
+eight valid active entries, see above) to selection and opponent preparation.
+`D230.characterSelectGrids` contains roster references, EMPTY (-1) or
+UNUSABLE (-2) cells. Only EMPTY cells accept custom entries. Navigation stays
+on the requested axis without wrapping; cursors are restored by identity.
+Preview transitions track roster entries separately from retail bases.
+Retail icon geometry and preview sizes are preserved; with customs present,
+3P/4P rows use Y=3,39,75,111,147,183.
+
+`game/LOAD/custom-characters/` owns model and icon resolution through
+`include/custom-characters/character_resources.h`:
+
+- `LOAD_GetDriverModel` / `LOAD_GetCharacterPreviewModel` return custom models
+  or the context's retail fallback.
+- `LOAD_GetCharacterIcon`, declared in the feature-neutral `include/character_icon.h`,
+  is the only character portrait resolver. It takes a `CharacterReference`, not
+  a screen, driver, slot or profile context, and returns an ordinary `Icon`.
+  Character reference operations reconstruct the identity and compatibility ID
+  from driver/profile ownership or a recorded ID; selection provides its own
+  reference through `MM_Characters_GetReference`. Callers do not inspect custom
+  identities or choose fallbacks. Equal character references resolve the same
+  icon regardless of their origin.
+
+Race driver models are prepared after track assets and before pool initialization,
+preserving the aligned memory reserve for pools, clipping and visibility lists.
+Hub models are prepared in the main pack before allocating the reusable hub
+subpacks. Their reserve covers both subpacks and the largest sector-aligned hub
+pointer table, so models survive connected-hub swaps without occupying hub memory.
+Driver snapshots keep one path per model role. `game/LOAD/LOAD_CharacterDetail.h`
+owns the detail policy used by both retail model-file requests and custom model
+resolution, including High Detail Split Screen, extended grids, special races
+and standalone AI models. An empty path loads the base's retail model.
+Failed, invalid or over-budget loads use retail models. Selection previews use HI.
+
+`LOAD_CharacterAnimations.c` rebuilds a loaded custom model's animations from the
+`[animations]` choices; it only processes models, and `LOAD_CharacterModels.c`
+supplies the memory and, for fallback, the base's retail racer model of the same
+detail, read synchronously from the bigfile into host memory. Frames store every
+vertex in command-list order, so the base's frames cannot play on another mesh.
+Each custom vertex instead follows the inverse-distance-weighted displacement of
+its four nearest base vertices, matched in the straight pose (the middle of the
+driving animation, or the static frame). Decoding follows
+`RenderBucket_UncompressAnimationFrame`, including delta-compressed frames. The
+result is written uncompressed with the source's frame count, one frame for off;
+each axis's scale widens only when a frame would not fit a vertex byte. A detail
+is rebuilt only when it plays fallback frames or turns its own off, so default
+choices leave models untouched. Driver and selection-preview models are rebuilt in
+the pack beyond the reserve, and keep their own animations when they do not fit;
+the management candidate is rebuilt in host memory. `LOAD_FreezeCharacterModel`
+uses the same straight pose for the podium fallback.
+Separate identity-and-detail-keyed race and preview caches share models for the level
+lifetime; spawning only resolves prepared models. Cache reset precedes releasing
+level allocations and preserves selection snapshots.
+
+Icons are prepared on opening selection or from driver snapshots during level
+loading, for the driver snapshots and every installed entry with a valid base, so
+profiles and management can show inactive characters; drawing performs no file
+reads or uploads. Host texture bindings use the generic `DecalGlobal` registry:
+providers own and unregister their bindings before releasing textures. A sorted
+pointer table indexes icon identities without relocating registered icons, and
+`DecalHUD` has no character-loading policy. The upload gives texels without STP a
+slightly lower alpha, so semi-transparent draws blend only STP texels, such as the
+portrait background, as retail VRAM icons do. Checkpoint restoration repairs model
+pointers and rebuilds icon textures instead of serializing OpenGL handles.
+
+### Podium
+
+`Podium_InitModels` copies the snapshots of custom racers on the podium into
+`sdata->customPodium`, because the hub replaces the racers before the podium loads.
+`character_podium.h` resolves each rank's file for the hub's VRAM variant: the
+matching pose, the other variant, the winning pose for a missing losing pose, then
+the HI model, whose animations are replaced by its straight pose. The podium load
+stage reads the file into the swapped hub pack, reserving room for the retail podium
+files still to be queued, and gives it the dance model ID the cutscene scripts use;
+a rank whose file does not fit keeps its retail dance.
+
+Racers with the same base share a model ID, so `CS_Podium_FullScene_Init` hands each
+rank its own model through `CS_Thread_SetPodiumModel`, which also picks the dance by
+position and gives a model without animations the default script, so it stands
+still. `CS_Podium_UpdateRankVisibility` likewise matches ranks by model when hiding
+the top two during the camera pan. Only drivers draw wheels, so each rank recorded
+in `sdata->customPodiumShowsKart` as showing the HI model gets a tire stand-in
+thread with the base's wheel size; `DrawTires_SetStandIns` hands the list to
+`RenderAllTires` until the podium ends or the level initializes.
+
+## Content management
+
+`game/230/custom-characters/MM_CustomCharacters.c` implements
+**Custom Content > Manage > Characters**, opened and closed by the Custom Content
+root ([custom content reference](CUSTOM_CONTENT.md#menu)). It mirrors track
+management: rows save on change and text uses the shared game text editor. It calls
+library and policy operations; it does not decide eligibility, persistence or
+fallbacks. Grouped lists keep complete items visible and highlight the whole item;
+the character list reserves the portrait height plus five pixels per item.
+
+The Models page moves its frame up with `FullScreenMenu_SetCenterY` and shows
+the highlighted detail through `MM_Characters_DrawPreview`, which presents a model
+like a 1P selection window in the second viewport (the title scene only draws in
+the first). `MM_Characters_ClosePreview` restores the viewports and the driver
+instance's previous model before the candidate is released.
+Both preview callers use `menu-helpers/MM_ModelPreview.c` for viewport setup,
+model pose, wheel size and frame rendering, preserving selection's transitions
+and layout while giving content management the same presentation.
+`LOAD_GetCharacterModelCandidate` keeps one candidate in host memory, not in the
+menu MEMPACK, so browsing cannot exhaust the arena; fallback rows show the base's
+menu preview model. The candidate is keyed by path, base and animation choices.
+`MM_CharacterModels.c` serves both the model and the animation pages through
+`CharacterModelMenuSave`; the animation page previews the HI model with the pending
+choices and `MM_Characters_DrawPreview` plays the highlighted animation forward,
+holds its last frame for two seconds, plays it back and pauses briefly. Previews otherwise show the straight pose
+(`VehFrameInst_GetRestFrame`).
+
+## Random opponents
+
+`game/LOAD/LOAD_Roster.h` prepares eligible entries for both field-size prediction
+and AI selection. Random All includes retail and active custom characters;
+Random Unlocked filters retail unlocks but treats customs as always unlocked.
+Human selections and retained cup opponents are excluded by identity, not base.
+Vanilla uses retail candidates; boss races and the Purple Gem Cup retain their
+managed rosters.
+
+Assignment snapshots custom resources per driver, including expanded-grid AI
+slots, using the same model, icon and voice resolvers as humans. Retail fallback
+models are queued once per base. Later cup rounds retain eligible opponents.
+`LOAD_RosterFinalize` publishes the admitted field and prunes unused snapshots
+once, after driver requests are queued; managed rosters retain only human custom
+resources. The existing menu backup/restore entry
+points save and restore custom snapshots together with retail IDs, so race AI
+assignments cannot become human selections. Backups contain resource paths, not
+borrowed library pointers or host texture handles, and are captured in native state.
+
+## Adventure profiles
+
+`game/custom-characters/character_adventure.h` owns the live Adventure identities
+and their per-profile copies. Leaving character selection captures each human's
+identity; saving a profile copies those identities rather than reconstructing them
+from current driver slots. Loading resolves installed entries by stable identity
+and rebuilds the usual driver resource snapshots, including the co-op partner.
+Resolution is independent of the eight-entry active menu roster.
+
+Missing installations use the retail ID retained in the Adventure profile. Their
+identities remain in the live profile and survive subsequent saves, allowing a
+later load to resolve a reinstalled character. Empty identities mean retail;
+neither legacy profiles nor a retail character sharing a base inherit a current
+custom selection. Deleting a profile clears its identity slots.
+
+`platform/native_memcard_adapter.c` appends a native identity trailer to the same
+SLOTS file. The original payload and checksum remain unchanged. The trailer has
+an eight-byte `CTRCHAR` tag ending in a version byte, all four profiles' two
+256-byte identity strings, then, from version 2, the record identities
+(`sdata->customRecordIdentitiesSaved`), and its own two-byte card CRC. Version 1
+trailers still load, with retail records. Missing, unknown, truncated or invalid
+trailers load as retail without rejecting the retail progress. Card cloning
+includes the trailer; there is no separate sidecar file. Older builds can read the
+retail payload but discard the trailer if they rewrite the file.
+
+## Records and ghosts
+
+`game/custom-characters/character_records.h` owns the identities of Time Trial and
+Relic Race records and of ghosts. Each keeps the retail ID of the base, which
+retail and older builds read, plus a 64-bit FNV-1a hash of the custom identity;
+zero is retail. `CustomCharacter_FindRecordIdentity` resolves a hash among the
+installed characters with a usable base, so a missing character shows its saved
+base and reinstalling it restores the identity.
+
+- Records: `sdata->customRecordIdentities` parallels the retail tracks' entries,
+  and each custom track's table in `GAMEPROG.c` holds its own.
+  `GAMEPROG_HighScoreIdentity` maps an entry to its slot, so `MainGameEnd` shifts
+  and writes identities with the entries, and `Character_FromHighScore` gives
+  record screens the portrait. The card copy moves with the progress in
+  `RefreshCard_GameProgressAndOptions` and `SelectProfile_CopyGameProgressToCard`.
+  Custom track record files append the identities to the entries; files without
+  them still load, as retail.
+- Ghosts: `CustomCharacter_WriteGhostIdentity` stores the hash behind a `CCH`
+  tag in the header bytes retail leaves unused, so the ghost format and size are
+  unchanged. `CustomCharacter_SelectGhost` makes the human ghost driver (driver 1)
+  the installed character, on its current base, wherever the game chose the
+  ghost's character. `LOAD_DriverMPK` keeps that selection, the ghost gets the HI
+  detail, and `GhostReplay.c` resolves its model through `LOAD_GetDriverModel`.
+  A ghost's card file name holds only the retail ID, so the ghost list reads each
+  header with `MEMCARD_ReadPrefix` into `sdata->customGhostProfileIdentities`, and
+  `Character_FromGhostProfile` gives the list its portrait.
+
+Adventure summaries and save/load/delete slot portraits use the same resolver as
+selection, race HUD, results, hub partner indicators and historical records.
+The implementation resolves the live or saved identity, including each co-op
+player. The icon owner prepares the needed resources through
+`LOAD_PrepareCharacterIcons` when opening the profile UI, after card reads and
+through ordinary icon refresh/finalization on checkpoint restore;
+drawing only resolves prepared descriptors. Identity-keyed cache entries have
+stable addresses and are not limited to the active selection roster, so profiles
+can show installed but inactive characters alongside the current selection.
+Missing installations or unreadable icons fall back independently to retail.
+Profiles and records containing only retail IDs remain retail: matching a current
+custom's base is not evidence of a saved custom identity.
+
+## Audio ownership
+
+Explicitly speaker-owned requests resolve custom audio, then the selected voice
+language, then retail audio. Unowned requests and retail speakers use normal
+language/retail fallback, even when sharing a custom character's base.
+
+`game/custom-characters/character_policy.h` maps the base's two OtherFX IDs to
+local short-voice indices and XA voice-set order to local line indices. Shared
+XA tracks use the first matching local index, not retail-ID subtraction.
+Speaker context follows immediate and queued playback; short-voice caches are
+per driver. Options voice previews use the followed driver and restore context.
+
+`CustomCharacter_VoiceChoice` applies the voice choices, snapshotted with the
+selection, to whether the package has a voice: its own file, the base's voice, or
+silence. A muted short voice makes `OtherFX_Play` play nothing; a muted line ends
+the voiceline as a clip that fails to play. `MM_CharacterVoices.c` serves the voice
+page of both management and import review through `CharacterVoiceMenuSave`. It
+previews a voice by setting `sdata->customCharacterVoicePreview` only around the
+play call, so the entry speaks for its base through the same resolution as a race,
+with its own short-voice cache slot.
+
+`NativeAudio` uses the registered source resolver for playback and length,
+without reading game state. Audio snapshots retain their source so restoration
+does not apply a newly selected character's overrides. HOWL retains SPU cache
+ownership and upload handling.
+
+## Compatibility boundaries
+
+Custom resources cover human selection, random AI, Adventure profiles/hub driving, HI/MED/LOW racing models, HI previews, voices and
+icons in race standings, progress portraits and current-race/cup/versus/battle
+results, Adventure podium models, records and human ghosts. Race HUD names, podium
+music and trophy girl, record names, ghost descriptions on the card and retail-only
+historical records retain the retail base. MED/LOW models may
+reference textures the menu preview does not load.
+
+## Model validation
+
+`NativeCharacterModel_Validate` (`platform/custom-characters/native_character_model.c`)
+checks every model before import and before each load, against what
+`game/RenderBucket/RenderBucket_QueueExecute.c` and the animation rebuild read:
+
+- the relocation table, and every pointer the draw follows: listed in the table and
+  inside the payload, or null;
+- each header's terminated command list; its color count fits the scratch color cache;
+- the colors and texture layouts its commands index, and the animation table its
+  count implies;
+- each frame and its vertex stream (packed vertices, or the delta bits of each
+  vertex), including the frame an even interpolated animation reads after its last.
+
+An invalid model fails the import with an error; at load time the racer falls back to
+the retail base. Commands address 256 stack entries, more than the PS1 scratchpad
+holds, so the native scratchpad extends past it (`include/render_bucket_scratch.h`).
+Validation keeps drawing in bounds; it does not make a model look right, such as one
+whose textures or palettes the patch changed in `packs/shared.vrm`.

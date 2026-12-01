@@ -1,6 +1,7 @@
 #include <common.h>
 #include <extended_lap_times.h>
 #include <platform/custom-tracks/native_track_library.h>
+#include <game/custom-characters/character_records.h>
 
 enum
 {
@@ -147,6 +148,8 @@ void MainGameEnd_SoloRaceSaveHighScore(void)
 	gGT->gameModeEnd = gameModeEnd | HIGH_SCORE_SAVED;
 
 	struct HighScoreEntry *entry = sdata->ptrActiveHighScoreEntry;
+	uint64_t *identities = GAMEPROG_HighScoreIdentity(entry);
+	const uint64_t identity = CustomCharacter_DriverRecordIdentity((u8)player->driverID);
 
 	if ((gameModeEnd & NEW_BEST_LAP) != 0)
 	{
@@ -154,6 +157,7 @@ void MainGameEnd_SoloRaceSaveHighScore(void)
 		entry[0].name[0] = 0;
 		entry[0].characterID = data.characterIDs[(u8)player->driverID];
 		memmove(entry[0].name, gGT->prevNameEntered, 0x11);
+		if (identities != NULL) { identities[0] = identity; }
 	}
 
 	int highScoreIndex = (s8)gGT->newHighScoreIndex;
@@ -172,12 +176,17 @@ void MainGameEnd_SoloRaceSaveHighScore(void)
 	if (highScoreIndex < 4)
 	{
 		memmove(&entry[1], entry, (4 - highScoreIndex) * sizeof(struct HighScoreEntry));
+		if (identities != NULL)
+		{
+			memmove(&identities[highScoreIndex + 2], &identities[highScoreIndex + 1], (4 - highScoreIndex) * sizeof(*identities));
+		}
 	}
 
 	entry->time = player->timeElapsedInRace;
 	entry->name[0] = 0;
 	entry->characterID = data.characterIDs[(u8)player->driverID];
 	memmove(entry->name, gGT->prevNameEntered, 0x11);
+	if (identities != NULL) { identities[highScoreIndex + 1] = identity; }
 	if ((gGT->gameMode1 & TIME_TRIAL) != 0)
 	{
 		GAMEPROG_CustomSaveHighScore(gGT->levelID);

@@ -1,5 +1,6 @@
 #include <platform.h>
 #include "ctr_scratchpad.h"
+#include "render_bucket_scratch.h"
 #include "platform/native_memory.h"
 #if defined(CTR_INTERNAL)
 #include "platform/native_checkpoint.h"
@@ -21,11 +22,11 @@ CTR_STATIC_ASSERT(CTR_NATIVE_MEMPACK_START_OFFSET + CTR_NATIVE_MEMPACK_SIZE + ME
 
 union NativeScratchpadStorage
 {
-	u8 bytes[CTR_SCRATCHPAD_SIZE];
-	u32 words[CTR_SCRATCHPAD_SIZE / sizeof(u32)];
+	u8 bytes[RENDER_BUCKET_SCRATCH_END];
+	u32 words[RENDER_BUCKET_SCRATCH_END / sizeof(u32)];
 };
 
-CTR_STATIC_ASSERT(sizeof(union NativeScratchpadStorage) == CTR_SCRATCHPAD_SIZE);
+CTR_STATIC_ASSERT(sizeof(union NativeScratchpadStorage) >= CTR_SCRATCHPAD_SIZE);
 
 global_variable char s_mempackMemory[CTR_NATIVE_MEMPACK_BUFFER_SIZE];
 global_variable struct PlatformMempackArena s_mempackArena;

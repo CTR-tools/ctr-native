@@ -1,181 +1,86 @@
-#include <platform/custom-tracks/native_track_patch.h>
-#include <platform/custom-tracks/native_track_import.h>
-#include <platform/custom-tracks/native_track_library.h>
-#include <SDL3/SDL.h>
-#include <stdio.h>
-#include <string.h>
+#ifndef CTR_NATIVE_TRACK_PATCH_C
+#define CTR_NATIVE_TRACK_PATCH_C
+/* Tracks of an extracted patch: discovery into a prepared directory, the review's
+ * choices and publication to the library. Included by native_content_patch.c
+ * after native_patch_extract.c. */
 
-#include "native_track_patch_disc.c"
-#include "native_track_patch_audio.c"
+enum { TRACK_PATCH_IDENTITY_BYTES = 256 };
 
-enum { PATCH_PATH_BYTES = 1024, PATCH_NAME_BYTES = 200, PATCH_TRACK_COUNT = 18, PATCH_TRACK_LIMIT = 64,
-       PATCH_TRACK_GROUPS = 25, PATCH_FILES_PER_GROUP = 8 };
-enum { PATCH_AUTHOR_BYTES = 256, PATCH_AUTHOR_FILE_LIMIT = 16 * 1024 * 1024 };
+struct TrackPatchMusicChoice { char track[TRACK_PATCH_IDENTITY_BYTES], source[TRACK_PATCH_IDENTITY_BYTES]; };
 
-struct TrackPatchMusicChoice { char track[256], source[256]; };
-
-struct TrackPatchJob
+/* Review choices by stable track identity: tracks left out and chosen music. */
+struct TrackPatchSelection
 {
-	SDL_Thread *thread;
-	SDL_AtomicInt done, cancel, stage;
-	int succeeded;
-	int review, reviewReady;
-	int musicGenerated, musicSkipped, resultCount;
-	struct NativeTrackRegistry *replacement;
-	char assets[PATCH_PATH_BYTES], patch[PATCH_PATH_BYTES], name[PATCH_NAME_BYTES];
-	char work[PATCH_PATH_BYTES];
-	enum ExpandedLngString result;
 	struct TrackPatchMusicChoice musicChoices[PATCH_TRACK_LIMIT];
 	int musicChoiceCount;
-	char excluded[PATCH_TRACK_LIMIT][256];
+	char excluded[PATCH_TRACK_LIMIT][TRACK_PATCH_IDENTITY_BYTES];
 	int excludedCount;
 };
 
-static struct TrackPatchJob s_trackPatchJob;
-
-static int TrackPatch_Included(const struct TrackPatchJob *job, const char *identity)
+static int TrackPatch_Included(const struct TrackPatchSelection *selection, const char *identity)
 {
-	for (int i = 0; identity != NULL && i < job->excludedCount; i++)
+	for (int i = 0; identity != NULL && i < selection->excludedCount; i++)
 	{
-		if (strcmp(job->excluded[i], identity) == 0) { return 0; }
+		if (strcmp(selection->excluded[i], identity) == 0) { return 0; }
 	}
 	return 1;
 }
 
-static const char *TrackPatch_MusicChoice(const struct TrackPatchJob *job, const char *identity)
+static const char *TrackPatch_MusicChoice(const struct TrackPatchSelection *selection, const char *identity)
 {
-	for (int i = 0; identity != NULL && i < job->musicChoiceCount; i++)
+	for (int i = 0; identity != NULL && i < selection->musicChoiceCount; i++)
 	{
-		if (strcmp(job->musicChoices[i].track, identity) == 0) { return job->musicChoices[i].source; }
+		if (strcmp(selection->musicChoices[i].track, identity) == 0) { return selection->musicChoices[i].source; }
 	}
 	return NULL;
 }
 
-static int TrackPatch_Path(char *out, const char *directory, const char *name)
+static bool TrackPatch_ValidIdentity(const char *identity)
 {
-	int length = SDL_snprintf(out, PATCH_PATH_BYTES, "%s/%s", directory, name);
-	return length >= 0 && length < PATCH_PATH_BYTES;
+	return identity != NULL && identity[0] != '\0' && strlen(identity) < TRACK_PATCH_IDENTITY_BYTES;
 }
 
-static SDL_EnumerationResult SDLCALL TrackPatch_RemoveEntry(void *userdata, const char *directory, const char *name);
-
-static int TrackPatch_RemoveTree(const char *path)
+static int TrackPatch_SetIncluded(struct TrackPatchSelection *selection, const char *identity, int included)
 {
-	SDL_PathInfo info;
-	if (!SDL_GetPathInfo(path, &info))
+	if (!TrackPatch_ValidIdentity(identity)) { return 0; }
+	int i = 0;
+	while (i < selection->excludedCount && strcmp(selection->excluded[i], identity) != 0) { i++; }
+	if (included)
 	{
+		if (i < selection->excludedCount)
+		{
+			memcpy(selection->excluded[i], selection->excluded[--selection->excludedCount], sizeof(selection->excluded[i]));
+		}
 		return 1;
 	}
-	if (info.type == SDL_PATHTYPE_DIRECTORY && !SDL_EnumerateDirectory(path, TrackPatch_RemoveEntry, NULL))
+	if (i == selection->excludedCount)
 	{
-		return 0;
+		if (i == PATCH_TRACK_LIMIT) { return 0; }
+		SDL_strlcpy(selection->excluded[i], identity, sizeof(selection->excluded[i]));
+		selection->excludedCount++;
 	}
-	return SDL_RemovePath(path);
+	return 1;
 }
 
-static SDL_EnumerationResult SDLCALL TrackPatch_RemoveEntry(void *userdata, const char *directory, const char *name)
+/* A NULL source clears the choice. */
+static int TrackPatch_SetMusic(struct TrackPatchSelection *selection, const char *identity, const char *source)
 {
-	(void)userdata;
-	char path[PATCH_PATH_BYTES];
-	return TrackPatch_Path(path, directory, name) && TrackPatch_RemoveTree(path) ? SDL_ENUM_CONTINUE : SDL_ENUM_FAILURE;
-}
-
-/* SDL passes an argv vector directly, including paths containing spaces. Never
- * invoke a command shell for user-selected patch paths. */
-static int TrackPatch_Process(struct TrackPatchJob *job, const char *const *args)
-{
-	SDL_PropertiesID props = SDL_CreateProperties();
-	SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, (void *)args);
-	SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_NULL);
-	SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_NULL);
-	SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_NUMBER, SDL_PROCESS_STDIO_NULL);
-	SDL_Process *process = SDL_CreateProcessWithProperties(props);
-	SDL_DestroyProperties(props);
-	if (process == NULL)
+	if (!TrackPatch_ValidIdentity(identity) || (source != NULL && !TrackPatch_ValidIdentity(source))) { return 0; }
+	int i = 0;
+	while (i < selection->musicChoiceCount && strcmp(selection->musicChoices[i].track, identity) != 0) { i++; }
+	if (source == NULL)
 	{
-		return 0;
+		if (i < selection->musicChoiceCount) { selection->musicChoices[i] = selection->musicChoices[--selection->musicChoiceCount]; }
+		return 1;
 	}
-	int code = -1;
-	while (!SDL_WaitProcess(process, false, &code))
+	if (i == selection->musicChoiceCount)
 	{
-		if (SDL_GetAtomicInt(&job->cancel))
-		{
-			SDL_KillProcess(process, true);
-			SDL_WaitProcess(process, true, &code);
-			break;
-		}
-		SDL_Delay(20);
+		if (i == PATCH_TRACK_LIMIT) { return 0; }
+		selection->musicChoiceCount++;
 	}
-	SDL_DestroyProcess(process);
-	return code == 0 && !SDL_GetAtomicInt(&job->cancel);
-}
-
-static int TrackPatch_Copy(struct TrackPatchJob *job, const char *source, const char *target)
-{
-	FILE *in = fopen(source, "rb");
-	if (in == NULL)
-	{
-		return 0;
-	}
-	FILE *out = fopen(target, "wb");
-	unsigned char buffer[64 * 1024];
-	int ok = out != NULL;
-	while (ok)
-	{
-		size_t bytes = fread(buffer, 1, sizeof(buffer), in);
-		if (SDL_GetAtomicInt(&job->cancel) || ferror(in) || fwrite(buffer, 1, bytes, out) != bytes)
-		{
-			ok = 0;
-			break;
-		}
-		if (bytes != sizeof(buffer))
-		{
-			break;
-		}
-	}
-	if (out != NULL && fclose(out) != 0)
-	{
-		ok = 0;
-	}
-	fclose(in);
-	return ok;
-}
-
-static enum ExpandedLngString TrackPatch_Error(struct TrackPatchJob *job, enum ExpandedLngString error)
-{
-	return SDL_GetAtomicInt(&job->cancel) ? LNG_EXPANDED_PATCH_CANCELLED : error;
-}
-
-/* Return -1 for unreadable files rather than misidentifying them as changes. */
-static int TrackPatch_Different(const char *a, const char *b)
-{
-	FILE *left = fopen(a, "rb"), *right = fopen(b, "rb");
-	int result = -1;
-	if (left != NULL && right != NULL)
-	{
-		unsigned char x[8192], y[8192];
-		do
-		{
-			size_t nx = fread(x, 1, sizeof(x), left), ny = fread(y, 1, sizeof(y), right);
-			if (ferror(left) || ferror(right))
-			{
-				break;
-			}
-			if (nx != ny || memcmp(x, y, nx) != 0)
-			{
-				result = 1;
-				break;
-			}
-			if (nx < sizeof(x))
-			{
-				result = 0;
-				break;
-			}
-		} while (1);
-	}
-	if (left != NULL) { fclose(left); }
-	if (right != NULL) { fclose(right); }
-	return result;
+	SDL_strlcpy(selection->musicChoices[i].track, identity, sizeof(selection->musicChoices[i].track));
+	SDL_strlcpy(selection->musicChoices[i].source, source, sizeof(selection->musicChoices[i].source));
+	return 1;
 }
 
 /* CTR-tools r14's NTSC-U BIGFILE names, in retail level order. Only the 1P
@@ -304,7 +209,8 @@ static int TrackPatch_WriteRetailMusic(const char *directory, const char *name, 
 
 /* Generic strategy: compare bigtool's 18 named 1P pairs against retail. This
  * also handles single-track patches without knowing their custom loader. */
-static enum ExpandedLngString TrackPatch_Collect(struct TrackPatchJob *job, const char *work, int *count, struct PatchMusic *music)
+static enum ExpandedLngString TrackPatch_Collect(const char *patchName, SDL_AtomicInt *cancel, const char *work, int *count,
+    struct PatchMusic *music)
 {
 	char original[PATCH_PATH_BYTES], patched[PATCH_PATH_BYTES], prepared[PATCH_PATH_BYTES];
 	if (!TrackPatch_Path(original, work, "original/levels/tracks") ||
@@ -320,7 +226,7 @@ static enum ExpandedLngString TrackPatch_Collect(struct TrackPatchJob *job, cons
 	char singleName[PATCH_NAME_BYTES] = {0};
 	for (int i = 0; i < PATCH_TRACK_COUNT; i++)
 	{
-		if (SDL_GetAtomicInt(&job->cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
+		if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
 		char relative[128], a[PATCH_PATH_BYTES], b[PATCH_PATH_BYTES];
 		SDL_snprintf(relative, sizeof(relative), "%s/1P/data.lev", s_patchTrackSlots[i]);
 		if (!TrackPatch_Path(a, original, relative) || !TrackPatch_Path(b, patched, relative))
@@ -348,7 +254,7 @@ static enum ExpandedLngString TrackPatch_Collect(struct TrackPatchJob *job, cons
 		char source[PATCH_PATH_BYTES], name[PATCH_NAME_BYTES];
 		SDL_snprintf(relative, sizeof(relative), "%s/1P", s_patchTrackSlots[i]);
 		if (!TrackPatch_Path(source, patched, relative)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-		SDL_snprintf(name, sizeof(name), "%s-%s", job->name, s_patchTrackSlots[i]);
+		SDL_snprintf(name, sizeof(name), "%s-%s", patchName, s_patchTrackSlots[i]);
 		SDL_strlcpy(singleName, name, sizeof(singleName));
 		enum ExpandedLngString error = NativeTrackImport_Directory(prepared, source, name);
 		if (error != LNG_TRACK_RESULT_OK)
@@ -380,13 +286,6 @@ static enum ExpandedLngString TrackPatch_Collect(struct TrackPatchJob *job, cons
 		}
 		accepted[(*count)++] = i;
 	}
-	if (*count == 0)
-	{
-		if (!adventureLoader)
-		{
-			return LNG_EXPANDED_PATCH_NO_MODIFIED_CIRCUITS;
-		}
-	}
 	/* A global menu credit cannot be attributed to one of several circuits. */
 	return *count == 1 && music != NULL ? TrackPatch_WriteAuthor(prepared, singleName, music) : LNG_TRACK_RESULT_OK;
 }
@@ -397,9 +296,9 @@ static int TrackPatch_BigEntry(const char *big, unsigned int index, const char *
 	FILE *in = fopen(big, "rb");
 	if (in == NULL) { return 0; }
 	unsigned char header[8], entry[8], buffer[8192];
-	int ok = fread(header, 1, sizeof(header), in) == sizeof(header) && index < PatchDisc_Read32(header + 4) &&
+	int ok = fread(header, 1, sizeof(header), in) == sizeof(header) && index < NativeBytes_ReadLE32(header + 4) &&
 	         index < 4096 && fseek(in, 8 + (long)index * 8, SEEK_SET) == 0 && fread(entry, 1, sizeof(entry), in) == sizeof(entry);
-	uint32_t sector = ok ? PatchDisc_Read32(entry) : 0, size = ok ? PatchDisc_Read32(entry + 4) : 0;
+	uint32_t sector = ok ? NativeBytes_ReadLE32(entry) : 0, size = ok ? NativeBytes_ReadLE32(entry + 4) : 0;
 	uint64_t start = (uint64_t)sector * PATCH_DISC_DATA_BYTES;
 	if (size == 0 || size > 64 * 1024 * 1024 || start > INT32_MAX ||
 	    fseek(in, 0, SEEK_END) != 0) { ok = 0; }
@@ -439,7 +338,7 @@ static SDL_EnumerationResult SDLCALL TrackPatch_CheckPreparedPair(void *userdata
 /* Supplemental strategy: a recognized adventure loader names BIGFILE entries
  * directly. Different LODs of one retail slot can contain different tracks.
  * Unknown loaders return without adding anything, not a guessed LOD mapping. */
-static enum ExpandedLngString TrackPatch_CollectAdventure(struct TrackPatchJob *job, const char *work, int *count,
+static enum ExpandedLngString TrackPatch_CollectAdventure(const char *patchName, SDL_AtomicInt *cancel, const char *work, int *count,
                                                struct PatchMusic *music)
 {
 	unsigned char vrm[27], lev[27];
@@ -458,7 +357,7 @@ static enum ExpandedLngString TrackPatch_CollectAdventure(struct TrackPatchJob *
 	}
 	for (int i = 0; i < 27; i++)
 	{
-		if (SDL_GetAtomicInt(&job->cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
+		if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
 		unsigned int id = vrm[i];
 		/* Adventure loaders also store tracks in the seven arena groups. Other
 		 * BIGFILE groups are not necessarily LEV/VRM track pairs. */
@@ -486,11 +385,11 @@ static enum ExpandedLngString TrackPatch_CollectAdventure(struct TrackPatchJob *
 		unsigned int group = id / PATCH_FILES_PER_GROUP;
 		if (group < PATCH_TRACK_COUNT)
 		{
-			SDL_snprintf(name, sizeof(name), "%s-%s-lod%u", job->name, s_patchTrackSlots[group], id & 7);
+			SDL_snprintf(name, sizeof(name), "%s-%s-lod%u", patchName, s_patchTrackSlots[group], id & 7);
 		}
 		else
 		{
-			SDL_snprintf(name, sizeof(name), "%s-slot%u-lod%u", job->name, group, id & 7);
+			SDL_snprintf(name, sizeof(name), "%s-slot%u-lod%u", patchName, group, id & 7);
 		}
 		enum ExpandedLngString error = NativeTrackImport_Directory(prepared, newDir, name);
 		if (error != LNG_TRACK_RESULT_OK)
@@ -513,7 +412,8 @@ static enum ExpandedLngString TrackPatch_CollectAdventure(struct TrackPatchJob *
 
 struct TrackPatchPublish
 {
-	struct TrackPatchJob *job;
+	const struct TrackPatchSelection *selection;
+	SDL_AtomicInt *cancel;
 	struct NativeTrackRegistry *prepared;
 	const char *library;
 	enum ExpandedLngString error;
@@ -525,7 +425,7 @@ static SDL_EnumerationResult SDLCALL TrackPatch_Publish(void *userdata, const ch
 {
 	struct TrackPatchPublish *publish = userdata;
 	char source[PATCH_PATH_BYTES], target[PATCH_PATH_BYTES];
-	if (SDL_GetAtomicInt(&publish->job->cancel))
+	if (SDL_GetAtomicInt(publish->cancel))
 	{
 		publish->error = LNG_EXPANDED_PATCH_CANCELLED;
 	}
@@ -547,7 +447,7 @@ static SDL_EnumerationResult SDLCALL TrackPatch_Publish(void *userdata, const ch
 			}
 		}
 		if (preparedTrack == NULL) { publish->error = LNG_EXPANDED_PATCH_READ_PREPARED_FAILED; return SDL_ENUM_FAILURE; }
-		if (!TrackPatch_Included(publish->job, preparedTrack->identity)) { return SDL_ENUM_CONTINUE; }
+		if (!TrackPatch_Included(publish->selection, preparedTrack->identity)) { return SDL_ENUM_CONTINUE; }
 		publish->error = NativeTrackImport_Directory(publish->library, source, name);
 		if (publish->error == LNG_TRACK_RESULT_OK)
 		{
@@ -560,7 +460,7 @@ static SDL_EnumerationResult SDLCALL TrackPatch_Publish(void *userdata, const ch
 			else
 			{
 				const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(candidate, NATIVE_TRACK_CUSTOM_ID_BASE);
-				const char *selected = TrackPatch_MusicChoice(publish->job, track->identity);
+				const char *selected = TrackPatch_MusicChoice(publish->selection, track->identity);
 				if (selected != NULL)
 				{
 					int level;
@@ -581,16 +481,17 @@ static SDL_EnumerationResult SDLCALL TrackPatch_Publish(void *userdata, const ch
 	return publish->error == LNG_TRACK_RESULT_OK ? SDL_ENUM_CONTINUE : SDL_ENUM_FAILURE;
 }
 
-static enum ExpandedLngString TrackPatch_InstallPrepared(struct TrackPatchJob *job, const char *prepared, const char *library)
+static enum ExpandedLngString TrackPatch_InstallPrepared(const struct TrackPatchSelection *selection, SDL_AtomicInt *cancel,
+    const char *prepared, const char *library)
 {
-	struct TrackPatchPublish publish = {.job = job, .library = library, .prepared = NativeTrackLibrary_Scan(prepared, NULL)};
+	struct TrackPatchPublish publish = {.selection = selection, .cancel = cancel, .library = library, .prepared = NativeTrackLibrary_Scan(prepared, NULL)};
 	if (publish.prepared == NULL) { return LNG_EXPANDED_PATCH_READ_PREPARED_FAILED; }
 	enum ExpandedLngString error = LNG_TRACK_RESULT_OK;
 	if (!SDL_EnumerateDirectory(prepared, TrackPatch_Publish, &publish))
 	{
 		error = publish.error != LNG_TRACK_RESULT_OK ? publish.error : LNG_EXPANDED_PATCH_READ_PREPARED_FAILED;
 	}
-	if (SDL_GetAtomicInt(&job->cancel))
+	if (SDL_GetAtomicInt(cancel))
 	{
 		error = LNG_EXPANDED_PATCH_CANCELLED;
 	}
@@ -599,7 +500,7 @@ static enum ExpandedLngString TrackPatch_InstallPrepared(struct TrackPatchJob *j
 	{
 		for (int i = 0; i < publish.count; i++)
 		{
-			if (!TrackPatch_RemoveTree(publish.installed[i]))
+			if (!NativeExternalFile_RemoveTree(publish.installed[i]))
 			{
 				error = LNG_EXPANDED_PATCH_ROLLBACK_FAILED;
 			}
@@ -609,401 +510,4 @@ static enum ExpandedLngString TrackPatch_InstallPrepared(struct TrackPatchJob *j
 	return error;
 }
 
-static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const char *work, int *count)
-{
-	/* Work only on temporary images: decode, extract both BIGFILEs, discover
-	 * and validate candidates in prepared, then publish the whole batch. */
-	char base[PATCH_PATH_BYTES], copy[PATCH_PATH_BYTES], patched[PATCH_PATH_BYTES];
-	char originalBig[PATCH_PATH_BYTES], patchedBig[PATCH_PATH_BYTES], tool[PATCH_PATH_BYTES];
-	char prepared[PATCH_PATH_BYTES], library[PATCH_PATH_BYTES];
-	if (!TrackPatch_Path(base, job->assets, "ctr-u.bin") || !TrackPatch_Path(copy, work, "source.bin") ||
-	    !TrackPatch_Path(patched, work, "patched.bin") || !TrackPatch_Path(originalBig, work, "original.big") ||
-	    !TrackPatch_Path(patchedBig, work, "patched.big") || !TrackPatch_Path(prepared, work, "prepared") ||
-	    !TrackPatch_Path(library, job->assets, "tracks"))
-	{
-		return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
-	}
-#if defined(_WIN32)
-	const char *xdelta = "tools/xdelta3.exe", *bigtool = "tools/bigtool.exe";
-#else
-	const char *xdelta = "tools/xdelta3", *bigtool = "tools/bigtool";
 #endif
-	SDL_PathInfo toolInfo;
-	if (!TrackPatch_Path(tool, job->assets, bigtool)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-	if (!SDL_GetPathInfo(tool, &toolInfo) || toolInfo.type != SDL_PATHTYPE_FILE)
-	{
-		return LNG_EXPANDED_PATCH_MISSING_BIGTOOL;
-	}
-	if (!TrackPatch_Path(tool, job->assets, xdelta)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-	if (!SDL_GetPathInfo(tool, &toolInfo) || toolInfo.type != SDL_PATHTYPE_FILE)
-	{
-		return LNG_EXPANDED_PATCH_MISSING_XDELTA;
-	}
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_COPY);
-	if (!TrackPatch_Copy(job, base, copy)) { return TrackPatch_Error(job, LNG_EXPANDED_PATCH_COPY_ROM_FAILED); }
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_APPLY);
-	const char *decode[] = {tool, "-d", "-s", copy, job->patch, patched, NULL};
-	if (!TrackPatch_Process(job, decode)) { return TrackPatch_Error(job, LNG_EXPANDED_PATCH_APPLY_FAILED); }
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_EXTRACT);
-	if (!PatchDisc_ExtractBig(copy, originalBig, &job->cancel) ||
-	    !PatchDisc_ExtractBig(patched, patchedBig, &job->cancel))
-	{
-		return TrackPatch_Error(job, LNG_EXPANDED_PATCH_EXTRACT_BIGFILE_FAILED);
-	}
-	if (!TrackPatch_Path(tool, job->assets, bigtool)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-	const char *extractOriginal[] = {tool, originalBig, NULL};
-	const char *extractPatched[] = {tool, patchedBig, NULL};
-	struct PatchMusic music;
-	PatchMusic_Open(&music, copy, patched, &job->cancel);
-	unsigned char vrm[27], lev[27];
-	int adventureLoader = PatchMusic_AdventureFiles(&music.exe, vrm, lev);
-	int extracted = TrackPatch_Process(job, extractOriginal) && TrackPatch_Process(job, extractPatched);
-	/* bigtool supplies named 1P folders for the generic strategy. A recognized
-	 * adventure can still use direct BIGFILE indices if that extraction fails. */
-	if (!extracted && (!adventureLoader || SDL_GetAtomicInt(&job->cancel)))
-	{
-		PatchMusic_Close(&music);
-		return TrackPatch_Error(job, LNG_EXPANDED_PATCH_BIGTOOL_FAILED);
-	}
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_COMPARE);
-	*count = 0;
-	enum ExpandedLngString error = extracted ? TrackPatch_Collect(job, work, count, &music) : LNG_TRACK_RESULT_OK;
-	/* Try the loader-specific strategy in addition to the generic scan. Both
-	 * prepare validated pairs before publication; failures leave the library untouched. */
-	if (error == LNG_TRACK_RESULT_OK) { error = TrackPatch_CollectAdventure(job, work, count, &music); }
-	if (error == LNG_TRACK_RESULT_OK && *count == 0) { error = LNG_EXPANDED_PATCH_NO_MODIFIED_CIRCUITS; }
-	job->musicGenerated = music.generated;
-	job->musicSkipped = music.skipped;
-	PatchMusic_Close(&music);
-	if (error != LNG_TRACK_RESULT_OK) { return error; }
-	if (job->review) { return LNG_TRACK_RESULT_OK; }
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_INSTALL);
-	return TrackPatch_InstallPrepared(job, prepared, library);
-}
-
-static int SDLCALL TrackPatch_Worker(void *userdata)
-{
-	struct TrackPatchJob *job = userdata;
-	char work[PATCH_PATH_BYTES];
-	int length = SDL_snprintf(work, sizeof(work), "%s/.import-xdelta-%llu", job->assets,
-	                          (unsigned long long)SDL_GetTicksNS());
-	SDL_PathInfo info;
-	enum ExpandedLngString error = LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
-	int count = 0;
-	if (length >= 0 && length < (int)sizeof(work) && !SDL_GetPathInfo(work, &info) && SDL_CreateDirectory(work))
-	{
-		error = TrackPatch_Run(job, work, &count);
-		if (error == LNG_TRACK_RESULT_OK && job->review && !SDL_GetAtomicInt(&job->cancel))
-		{
-			SDL_strlcpy(job->work, work, sizeof(job->work));
-			job->reviewReady = 1;
-		}
-		else
-		{
-			if (error == LNG_TRACK_RESULT_OK && job->review) { error = LNG_EXPANDED_PATCH_CANCELLED; }
-			SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_CLEANUP);
-			int removed = TrackPatch_RemoveTree(work);
-			if (!removed) { error = LNG_EXPANDED_PATCH_TEMP_CLEANUP_FAILED; }
-		}
-	}
-	job->succeeded = error == LNG_TRACK_RESULT_OK;
-	job->resultCount = count;
-	if (error != LNG_TRACK_RESULT_OK) { job->result = error; }
-	else if (job->reviewReady)
-	{
-		job->result = LNG_EXPANDED_PATCH_READY_COUNT;
-	}
-	else if (job->musicSkipped != 0)
-	{
-		job->result = LNG_TRACK_RESULT_SKIPPED;
-	}
-	else { job->result = LNG_EXPANDED_PATCH_IMPORTED_MUSIC_COUNT; }
-	SDL_SetAtomicInt(&job->done, 1);
-	return 0;
-}
-
-static int TrackPatch_Start(const char *assets, const char *patch, int review)
-{
-	struct TrackPatchJob *job = &s_trackPatchJob;
-	if (job->thread != NULL || job->reviewReady || assets == NULL || patch == NULL || strlen(assets) >= sizeof(job->assets) ||
-	    strlen(patch) >= sizeof(job->patch))
-	{
-		return 0;
-	}
-	memset(job, 0, sizeof(*job));
-	job->review = review;
-	SDL_strlcpy(job->assets, assets, sizeof(job->assets));
-	SDL_strlcpy(job->patch, patch, sizeof(job->patch));
-	const char *name = patch;
-	for (const char *p = patch; *p; p++)
-	{
-		if (*p == '/' || *p == '\\') { name = p + 1; }
-	}
-	size_t length = strlen(name);
-	if (length <= 7 || SDL_strcasecmp(name + length - 7, ".xdelta") != 0 || length - 7 > sizeof(job->name) - 24)
-	{
-		return 0;
-	}
-	memcpy(job->name, name, length - 7);
-	/* Keep display-independent directory/identity names valid for local import. */
-	for (char *p = job->name; *p; p++)
-	{
-		if ((unsigned char)*p < 32 || strchr(":<>\"|?*", *p) != NULL || (p == job->name && *p == '.')) { *p = '_'; }
-	}
-	job->thread = SDL_CreateThread(TrackPatch_Worker, "track-xdelta", job);
-	return job->thread != NULL;
-}
-
-int NativeTrackPatch_Start(const char *assets, const char *patch)
-{
-	return TrackPatch_Start(assets, patch, 0);
-}
-
-int NativeTrackPatch_StartReview(const char *assets, const char *patch)
-{
-	return TrackPatch_Start(assets, patch, 1);
-}
-
-enum ExpandedLngString NativeTrackPatch_PrepareFolder(const char *assets, const char *source)
-{
-	struct TrackPatchJob *job = &s_trackPatchJob;
-	if (job->thread != NULL || job->reviewReady) { return LNG_EXPANDED_PATCH_ALREADY_ACTIVE; }
-	if (assets == NULL || source == NULL || strlen(assets) >= sizeof(job->assets) || strlen(source) >= PATCH_PATH_BYTES)
-	{
-		return LNG_EXPANDED_PATCH_INVALID_PATH;
-	}
-	char trimmed[PATCH_PATH_BYTES];
-	SDL_strlcpy(trimmed, source, sizeof(trimmed));
-	size_t length = strlen(trimmed);
-	while (length > 0 && (trimmed[length - 1] == '/' || trimmed[length - 1] == '\\')) { trimmed[--length] = '\0'; }
-	const char *name = trimmed + length;
-	while (name > trimmed && name[-1] != '/' && name[-1] != '\\') { name--; }
-	if (*name == '\0') { return LNG_EXPANDED_IMPORT_INVALID_SOURCE; }
-	memset(job, 0, sizeof(*job));
-	SDL_strlcpy(job->assets, assets, sizeof(job->assets));
-	int n = SDL_snprintf(job->work, sizeof(job->work), "%s/.import-folder-%llu", assets,
-	                     (unsigned long long)SDL_GetTicksNS());
-	char prepared[PATCH_PATH_BYTES];
-	SDL_PathInfo info;
-	if (n < 0 || (size_t)n >= sizeof(job->work) || !TrackPatch_Path(prepared, job->work, "prepared") ||
-	    SDL_GetPathInfo(job->work, &info) || !SDL_CreateDirectory(job->work))
-	{
-		job->work[0] = '\0';
-		return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
-	}
-	enum ExpandedLngString error = NativeTrackImport_Directory(prepared, trimmed, name);
-	if (error != LNG_TRACK_RESULT_OK)
-	{
-		if (!TrackPatch_RemoveTree(job->work)) { return LNG_EXPANDED_PATCH_TEMP_CLEANUP_FAILED; }
-		job->work[0] = '\0';
-		return error;
-	}
-	job->reviewReady = 1;
-	return LNG_TRACK_RESULT_OK;
-}
-
-const char *NativeTrackPatch_ReviewDirectory(void)
-{
-	static char prepared[PATCH_PATH_BYTES];
-	struct TrackPatchJob *job = &s_trackPatchJob;
-	return job->thread == NULL && job->reviewReady && TrackPatch_Path(prepared, job->work, "prepared") ? prepared : NULL;
-}
-
-const char *NativeTrackPatch_ReviewMusic(const char *identity)
-{
-	return TrackPatch_MusicChoice(&s_trackPatchJob, identity);
-}
-
-int NativeTrackPatch_ReviewIncluded(const char *identity)
-{
-	return TrackPatch_Included(&s_trackPatchJob, identity);
-}
-
-int NativeTrackPatch_ReviewSetIncluded(const char *identity, int included)
-{
-	struct TrackPatchJob *job = &s_trackPatchJob;
-	if (!job->reviewReady || job->thread != NULL || identity == NULL || identity[0] == '\0' || strlen(identity) >= 256) { return 0; }
-	int i = 0;
-	while (i < job->excludedCount && strcmp(job->excluded[i], identity) != 0) { i++; }
-	if (included)
-	{
-		if (i < job->excludedCount) { memcpy(job->excluded[i], job->excluded[--job->excludedCount], sizeof(job->excluded[i])); }
-		return 1;
-	}
-	if (i == job->excludedCount)
-	{
-		if (i == PATCH_TRACK_LIMIT) { return 0; }
-		SDL_strlcpy(job->excluded[i], identity, sizeof(job->excluded[i]));
-		job->excludedCount++;
-	}
-	return 1;
-}
-
-int NativeTrackPatch_ReviewSetMusic(const char *identity, const char *source)
-{
-	struct TrackPatchJob *job = &s_trackPatchJob;
-	if (!job->reviewReady || job->thread != NULL || identity == NULL || identity[0] == '\0' || strlen(identity) >= 256 ||
-	    (source != NULL && (source[0] == '\0' || strlen(source) >= 256))) { return 0; }
-	int i = 0;
-	while (i < job->musicChoiceCount && strcmp(job->musicChoices[i].track, identity) != 0) { i++; }
-	if (source == NULL)
-	{
-		if (i < job->musicChoiceCount) { job->musicChoices[i] = job->musicChoices[--job->musicChoiceCount]; }
-		return 1;
-	}
-	if (i == job->musicChoiceCount)
-	{
-		if (i == PATCH_TRACK_LIMIT) { return 0; }
-		job->musicChoiceCount++;
-	}
-	SDL_strlcpy(job->musicChoices[i].track, identity, sizeof(job->musicChoices[i].track));
-	SDL_strlcpy(job->musicChoices[i].source, source, sizeof(job->musicChoices[i].source));
-	return 1;
-}
-
-enum ExpandedLngString NativeTrackPatch_ReviewUpdate(const char *identity, const char *title, const char *author)
-{
-	const char *prepared = NativeTrackPatch_ReviewDirectory();
-	if (prepared == NULL) { return LNG_EXPANDED_PATCH_NO_REVIEW; }
-	if (!NativeTrackLibrary_ValidText(identity, 0) || !NativeTrackLibrary_ValidText(title, 0) ||
-	    !NativeTrackLibrary_ValidText(author, 1)) { return LNG_EXPANDED_PATCH_INVALID_METADATA; }
-	struct NativeTrackRegistry *registry = NativeTrackLibrary_Scan(prepared, NULL);
-	int level;
-	if (registry == NULL || !NativeTrackRegistry_Find(registry, identity, &level))
-	{
-		NativeTrackRegistry_Destroy(registry);
-		return LNG_EXPANDED_PATCH_TRACK_NOT_FOUND;
-	}
-	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, level);
-	int retailMusic = NativeTrackLibrary_Music(track);
-	int custom = retailMusic < 0 && track->scaPath != NULL;
-	if (retailMusic < 0 && !custom && track->music != NULL) { retailMusic = NATIVE_TRACK_DEFAULT_RETAIL_MUSIC; }
-	int ok = NativeTrackLibrary_WriteMetadata(track, title, author, retailMusic, custom);
-	NativeTrackRegistry_Destroy(registry);
-	return ok ? LNG_TRACK_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
-}
-
-static enum ExpandedLngString TrackPatch_Commit(struct TrackPatchJob *job, int scan)
-{
-	char prepared[PATCH_PATH_BYTES], library[PATCH_PATH_BYTES];
-	if (!TrackPatch_Path(prepared, job->work, "prepared") || !TrackPatch_Path(library, job->assets, "tracks")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_INSTALL);
-	enum ExpandedLngString error = TrackPatch_InstallPrepared(job, prepared, library);
-	if (error != LNG_TRACK_RESULT_OK) { return error; }
-	job->reviewReady = 0;
-	if (scan) { job->replacement = NativeTrackLibrary_Scan(library, NULL); }
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_CLEANUP);
-	if (!TrackPatch_RemoveTree(job->work)) { return LNG_EXPANDED_PATCH_IMPORTED_CLEANUP_FAILED; }
-	job->work[0] = '\0';
-	if (scan && job->replacement == NULL) { return LNG_EXPANDED_PATCH_IMPORTED_RESTART; }
-	return LNG_TRACK_RESULT_OK;
-}
-
-enum ExpandedLngString NativeTrackPatch_ReviewCommit(void)
-{
-	if (NativeTrackPatch_ReviewDirectory() == NULL) { return LNG_EXPANDED_PATCH_NO_CONFIRM; }
-	return TrackPatch_Commit(&s_trackPatchJob, 0);
-}
-
-static int SDLCALL TrackPatch_CommitWorker(void *userdata)
-{
-	struct TrackPatchJob *job = userdata;
-	enum ExpandedLngString error = TrackPatch_Commit(job, 1);
-	job->succeeded = error == LNG_TRACK_RESULT_OK || !job->reviewReady;
-	job->result = error != LNG_TRACK_RESULT_OK ? error : LNG_EXPANDED_PATCH_IMPORTED;
-	SDL_SetAtomicInt(&job->done, 1);
-	return 0;
-}
-
-int NativeTrackPatch_ReviewCommitStart(void)
-{
-	struct TrackPatchJob *job = &s_trackPatchJob;
-	if (job->thread != NULL || !job->reviewReady) { return 0; }
-	SDL_SetAtomicInt(&job->done, 0);
-	SDL_SetAtomicInt(&job->cancel, 0);
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_INSTALL);
-	job->thread = SDL_CreateThread(TrackPatch_CommitWorker, "track-install", job);
-	return job->thread != NULL;
-}
-
-struct NativeTrackRegistry *NativeTrackPatch_TakeRegistry(void)
-{
-	if (s_trackPatchJob.thread != NULL) { return NULL; }
-	struct NativeTrackRegistry *registry = s_trackPatchJob.replacement;
-	s_trackPatchJob.replacement = NULL;
-	return registry;
-}
-
-int NativeTrackPatch_ReviewDiscard(void)
-{
-	struct TrackPatchJob *job = &s_trackPatchJob;
-	if (job->thread != NULL || !job->reviewReady) { return 0; }
-	if (!TrackPatch_RemoveTree(job->work)) { return 0; }
-	job->reviewReady = 0;
-	job->work[0] = '\0';
-	return 1;
-}
-
-static int SDLCALL TrackPatch_DiscardWorker(void *userdata)
-{
-	struct TrackPatchJob *job = userdata;
-	job->succeeded = TrackPatch_RemoveTree(job->work);
-	if (job->succeeded)
-	{
-		job->reviewReady = 0;
-		job->work[0] = '\0';
-	}
-	job->result = job->succeeded ? LNG_EXPANDED_PATCH_CANCELLED : LNG_EXPANDED_TRACKS_DISCARD_FAILED;
-	SDL_SetAtomicInt(&job->done, 1);
-	return 0;
-}
-
-int NativeTrackPatch_ReviewDiscardStart(void)
-{
-	struct TrackPatchJob *job = &s_trackPatchJob;
-	if (job->thread != NULL || !job->reviewReady) { return 0; }
-	SDL_SetAtomicInt(&job->done, 0);
-	SDL_SetAtomicInt(&job->cancel, 0);
-	SDL_SetAtomicInt(&job->stage, NATIVE_TRACK_PATCH_CLEANUP);
-	job->thread = SDL_CreateThread(TrackPatch_DiscardWorker, "track-discard", job);
-	return job->thread != NULL;
-}
-
-int NativeTrackPatch_Poll(void)
-{
-	if (s_trackPatchJob.thread == NULL) { return s_trackPatchJob.succeeded ? 1 : -1; }
-	if (!SDL_GetAtomicInt(&s_trackPatchJob.done)) { return 0; }
-	SDL_WaitThread(s_trackPatchJob.thread, NULL);
-	s_trackPatchJob.thread = NULL;
-	return s_trackPatchJob.succeeded ? 1 : -1;
-}
-
-enum ExpandedLngString NativeTrackPatch_Message(void)
-{
-	static const enum ExpandedLngString stages[] = {LNG_EXPANDED_TRACKS_COPY_ROM, LNG_EXPANDED_TRACKS_APPLY_PATCH, LNG_EXPANDED_TRACKS_EXTRACT_ROM,
-	                                     LNG_EXPANDED_TRACKS_FIND_CIRCUITS, LNG_EXPANDED_TRACKS_INSTALL_CIRCUITS, LNG_EXPANDED_TRACKS_REMOVE_TEMP};
-	if (SDL_GetAtomicInt(&s_trackPatchJob.done)) { return s_trackPatchJob.result; }
-	if (SDL_GetAtomicInt(&s_trackPatchJob.cancel)) { return LNG_EXPANDED_TRACKS_CANCELLING; }
-	return stages[SDL_GetAtomicInt(&s_trackPatchJob.stage)];
-}
-
-int NativeTrackPatch_ResultCount(void) { return s_trackPatchJob.resultCount; }
-int NativeTrackPatch_SkippedMusicCount(void) { return s_trackPatchJob.musicSkipped; }
-
-void NativeTrackPatch_Cancel(void)
-{
-	SDL_SetAtomicInt(&s_trackPatchJob.cancel, 1);
-}
-
-void NativeTrackPatch_Shutdown(void)
-{
-	NativeTrackPatch_Cancel();
-	if (s_trackPatchJob.thread != NULL)
-	{
-		SDL_WaitThread(s_trackPatchJob.thread, NULL);
-		s_trackPatchJob.thread = NULL;
-	}
-	if (s_trackPatchJob.reviewReady) { NativeTrackPatch_ReviewDiscard(); }
-	NativeTrackRegistry_Destroy(s_trackPatchJob.replacement);
-	s_trackPatchJob.replacement = NULL;
-}

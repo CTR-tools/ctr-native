@@ -905,7 +905,7 @@ internal void AddSplit(bool semiTrans, bool textured, bool framebufferFeedback)
 	BlendMode blendMode = semiTrans ? GET_TPAGE_BLEND(tpage) : BM_NONE;
 	TexFormat texFormat = GetTPageFormat(tpage);
 	TextureID textureId = textured ? NativeRenderer_GetVRAMTexture() : NativeRenderer_GetWhiteTexture();
-	bool psxTexturedSemiTrans = semiTrans && textured && s_gpu.overrideTexture == 0;
+	bool psxTexturedSemiTrans = semiTrans && textured;
 	// NOTE(aalhendi): PS1 framebuffer bit 15 follows sampled texture STP for
 	// textured draws unless E6 forces it. Recursive screen-copy effects depend
 	// on this bit surviving after the blended textured pass.
@@ -917,7 +917,6 @@ internal void AddSplit(bool semiTrans, bool textured, bool framebufferFeedback)
 		// override texture format, zero tpage
 		texFormat = TF_32_BIT_RGBA;
 		textureId = s_gpu.overrideTexture;
-		psxTexturedSemiTrans = false;
 	}
 
 	// FIXME: compare drawing environment too?

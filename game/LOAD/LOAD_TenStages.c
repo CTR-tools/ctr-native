@@ -1,4 +1,7 @@
 #include <common.h>
+#include <custom-characters/character_resources.h>
+#include <game/Podium.h>
+#include <game/custom-characters/character_podium.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include <platform/native_cd.h>
 
@@ -108,6 +111,44 @@ static void LOAD_NativeAudio_SetStateAfterBankReload(u32 state)
 	Audio_SetState_Safe(state);
 }
 
+// Retail dance file of each podium rank, or -1 when the rank loads none.
+static void LOAD_PodiumRankFiles(const struct GameTracker *gGT, int variant, int *files)
+{
+	for (int rank = 0; rank < PODIUM_RANK_COUNT; rank++)
+	{
+		int modelID = Podium_RankModelID(gGT, rank);
+		// Oxide has no winning dance.
+		bool loads = modelID != 0 && (rank != PODIUM_RANK_FIRST || modelID != STATIC_OXIDEDANCE);
+		int first = Podium_RankCelebrates(gGT, rank) ? BI_DANCEMODELWIN : BI_DANCEMODELLOSE;
+		files[rank] = loads ? first + variant + (modelID - STATIC_CRASHDANCE) * LOAD_PODIUM_MODEL_FILE_STRIDE : -1;
+	}
+}
+
+// Loads custom podium models synchronously, leaving room for every retail file the
+// podium may still queue. A rank whose model does not fit keeps its retail file.
+static void LOAD_PodiumCustomModels(struct BigHeader *bigfile, const struct GameTracker *gGT, int variant,
+                                    const int *rankFiles, int tawnaFile, struct Model **models)
+{
+	const int retailFiles[] = {tawnaFile, BI_PODIUM + variant, BI_DINGOFIRE + variant,
+	                           rankFiles[PODIUM_RANK_FIRST], rankFiles[PODIUM_RANK_SECOND], rankFiles[PODIUM_RANK_THIRD]};
+	int reserve = 0;
+	for (size_t i = 0; i < len(retailFiles); i++)
+	{
+		int bytes = LOAD_GetBigfileEntryBytes(bigfile, retailFiles[i]);
+		if (bytes > 0) { reserve += bytes; }
+	}
+	for (int rank = 0; rank < PODIUM_RANK_COUNT; rank++)
+	{
+		int modelID = Podium_RankModelID(gGT, rank);
+		sdata->customPodiumShowsKart[rank] = false;
+		if (modelID == 0) { continue; }
+		bool pose;
+		const char *path = CustomCharacter_PodiumModelPath(rank, Podium_RankCelebrates(gGT, rank), variant, &pose);
+		models[rank] = LOAD_ReadCustomPodiumModel(path, modelID, !pose, reserve);
+		sdata->customPodiumShowsKart[rank] = models[rank] != NULL && !pose;
+	}
+}
+
 int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *bigfile)
 {
 	int levelID;
@@ -176,6 +217,7 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 
 			// erase all memory loaded after first boot
 			LOAD_ResetExtraCharacterModels();
+			LOAD_ResetCharacterModelCache();
 			MEMPACK_PopToState(sdata->bookmarkID);
 		}
 
@@ -504,6 +546,7 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 				// Adv Arena Packs
 				firstSubpackSize = LOAD_ADV_ARENA_FIRST_PACK_BYTES;
 				secondSubpackSize = LOAD_ADV_ARENA_SECOND_PACK_BYTES;
+				LOAD_FinalizeCharacterModels(bigfile);
 			}
 
 			// Allocate room for LEV swapping
@@ -635,6 +678,8 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 
 		if (((gGT->gameMode1 & (GAME_CUTSCENE | ADVENTURE_ARENA)) == 0) && ((gGT->gameMode2 & CREDITS) == 0))
 		{
+			LOAD_FinalizeCharacterModels(bigfile);
+			Chaos_LoadCustomCharacterModels(gGT, bigfile);
 			MainInit_JitPoolsNew(gGT);
 			return loadingStage + 1;
 		}
@@ -667,40 +712,24 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 		// VRAM for podium and all related models
 		LOAD_AppendQueue(bigfile, LT_VRAM, BI_PODIUMVRMS + podiumFileVariant, NULL, NULL);
 
-		int fileIndex;
-		u8 *ptrIndexArr = &gGT->podium_modelIndex_First;
 		struct Model **ptrModelPtrArr = podiumModels;
 		void (*setPtrCb)(struct LoadQueueSlot *) = LOAD_QUEUE_CALLBACK_SET_POINTER;
 
-		// podium first place
-		if ((ptrIndexArr[0] != 0) && (ptrIndexArr[0] != STATIC_OXIDEDANCE))
+		// Retail dance files by rank; custom characters replace theirs when the model fits.
+		int rankFiles[PODIUM_RANK_COUNT];
+		LOAD_PodiumRankFiles(gGT, podiumFileVariant, rankFiles);
+		int tawnaFile = BI_DANCETAWNAGIRL + podiumFileVariant + (gGT->podium_modelIndex_tawna - STATIC_TAWNA1) * LOAD_PODIUM_MODEL_FILE_STRIDE;
+		LOAD_PodiumCustomModels(bigfile, gGT, podiumFileVariant, rankFiles, tawnaFile, ptrModelPtrArr);
+		for (int rank = 0; rank < PODIUM_RANK_COUNT; rank++)
 		{
-			fileIndex = BI_DANCEMODELWIN + podiumFileVariant + (ptrIndexArr[0] - STATIC_CRASHDANCE) * LOAD_PODIUM_MODEL_FILE_STRIDE;
-			LOAD_AppendQueue(bigfile, LT_GETADDR, fileIndex, &ptrModelPtrArr[0], setPtrCb);
+			if (rankFiles[rank] >= 0 && ptrModelPtrArr[rank] == NULL)
+			{
+				LOAD_AppendQueue(bigfile, LT_GETADDR, rankFiles[rank], &ptrModelPtrArr[rank], setPtrCb);
+			}
 		}
-
-		// podium second place
-		if (ptrIndexArr[1] != 0)
-		{
-			// A co-op team that won the round shares the winner's model with the
-			// racer on the second step, so both have a celebration to play.
-			int secondPlaceModel = gGT->podium_secondPlaceCelebrates ? BI_DANCEMODELWIN : BI_DANCEMODELLOSE;
-			fileIndex = secondPlaceModel + podiumFileVariant + (ptrIndexArr[1] - STATIC_CRASHDANCE) * LOAD_PODIUM_MODEL_FILE_STRIDE;
-			LOAD_AppendQueue(bigfile, LT_GETADDR, fileIndex, &ptrModelPtrArr[1], setPtrCb);
-		}
-
-		// podium third place
-		if (ptrIndexArr[2] != 0)
-		{
-			fileIndex = BI_DANCEMODELLOSE + podiumFileVariant + (ptrIndexArr[2] - STATIC_CRASHDANCE) * LOAD_PODIUM_MODEL_FILE_STRIDE;
-			LOAD_AppendQueue(bigfile, LT_GETADDR, fileIndex, &ptrModelPtrArr[2], setPtrCb);
-		}
-
-		// TAWNA
-		fileIndex = BI_DANCETAWNAGIRL + podiumFileVariant + (gGT->podium_modelIndex_tawna - STATIC_TAWNA1) * LOAD_PODIUM_MODEL_FILE_STRIDE;
 
 		// add TAWNA to loading queue
-		LOAD_AppendQueue(bigfile, LT_GETADDR, fileIndex, (void *)&data.podiumModel_tawna, setPtrCb);
+		LOAD_AppendQueue(bigfile, LT_GETADDR, tawnaFile, (void *)&data.podiumModel_tawna, setPtrCb);
 
 		// if 0x7e+5 (dingo)
 		if (gGT->podium_modelIndex_First == STATIC_DINGODANCE)

@@ -17,10 +17,62 @@ static u32 s_targetOT[5];
 
 #include <platform/native_gpu_links.c>
 #include <game/widescreen.c>
+#include <game/DecalGlobal.c>
+#include <game/custom-characters/character_reference.c>
+#include <game/LOAD/custom-characters/LOAD_CharacterIcons.c>
 #include <game/DecalHUD.c>
 #include <game/DecalFont.c>
 #include <game/UI/UI_Icon.c>
 #include <game/DotLights.c>
+
+static struct NativeCharacterMetadata s_characters[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY + 1];
+static size_t s_characterCount = 3;
+static int s_iconUploads;
+
+size_t NativeCharacterLibrary_Count(void) { return s_characterCount; }
+
+// One record table: the entries and their custom character identities.
+static struct HighScoreEntry s_records[2];
+static uint64_t s_recordIdentities[2];
+uint64_t *GAMEPROG_HighScoreIdentity(const struct HighScoreEntry *entry)
+{
+	for (size_t index = 0; index < len(s_records); index++)
+	{
+		if (entry == &s_records[index]) { return &s_recordIdentities[index]; }
+	}
+	return NULL;
+}
+const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index)
+{
+	return index < s_characterCount ? &s_characters[index] : NULL;
+}
+const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
+{
+	return entry != NULL && detail == NATIVE_CHARACTER_MODEL_HI && entry->models[NATIVE_CHARACTER_MODEL_HI][0] != '\0' ? entry->models[NATIVE_CHARACTER_MODEL_HI] : NULL;
+}
+s16 SelectProfile_AdvMultiplayerPartner(const struct AdvMultiplayerSettings *settings)
+{
+	return settings->numPlayers == ADV_MULTIPLAYER_NUM_PLAYERS_MAX ? settings->characterID2 : ADV_MULTIPLAYER_NO_CHARACTER;
+}
+int NativeCharacterLibrary_ReadIconFiles(const char *pixelPath, const char *palettePath, unsigned short *pixels)
+{
+	(void)palettePath;
+	if (strcmp(pixelPath, "icon-2") == 0) { return 0; }
+	pixels[0] = strcmp(pixelPath, "icon-0") == 0 ? 1 : 2;
+	return 1;
+}
+void NativeRenderer_ClearCharacterIcons(void) { s_iconUploads = 0; }
+u32 NativeRenderer_UploadCharacterIcon(const u16 *pixels)
+{
+	s_iconUploads++;
+	return 100 + pixels[0];
+}
+void SetPsyXTexture(DR_PSYX_TEX *p, u32 texture, int width, int height)
+{
+	p->code[0] = 0xb1000000 | texture;
+	p->code[1] = (u32)width | ((u32)height << 16);
+	setlen(p, 2);
+}
 
 int OtherFX_Play(u32 soundID, int flags)
 {
@@ -75,6 +127,233 @@ static void ResetDrawing(void)
 static int GlyphWidth(int index)
 {
 	return s_glyphs[index].x1 - s_glyphs[index].x0;
+}
+
+static void TestCustomCharacterIcons(void)
+{
+	CTR_TEST_SECTION("race portraits follow driver identity rather than the shared retail base");
+	g_config.aspectRatio = 0;
+	s_tracker.numPlyrCurrGame = len(s_tracker.pushBuffer);
+	data.MetaDataCharacters[POLAR].name_Debug = "polar";
+	data.MetaDataCharacters[POLAR].iconID = 0;
+	s_tracker.ptrIcons[0] = &s_icon;
+	for (size_t index = 0; index < s_characterCount; index++)
+	{
+		snprintf(s_characters[index].identity, sizeof(s_characters[index].identity), "custom-%u", (unsigned int)index);
+		strcpy(s_characters[index].base, "polar");
+		snprintf(s_characters[index].iconPixels, sizeof(s_characters[index].iconPixels), "icon-%u", (unsigned int)index);
+	}
+	LOAD_RefreshCharacterIcons();
+	CTR_TEST_CHECK_EQ(s_iconUploads, 2, "each readable icon is uploaded once before drawing");
+	for (int driver = 0; driver < 5; driver++)
+	{
+		data.characterIDs[driver] = POLAR;
+		if (driver < 2) { CustomCharacter_Select(driver, &s_characters[driver]); }
+		if (driver == 3) { CustomCharacter_Select(driver, &s_characters[2]); }
+		ResetDrawing();
+		s_buffer.primMem.guardEnd = (char *)s_glyphs + sizeof(s_glyphs);
+		UI_DrawDriverIcon(LOAD_GetCharacterIcon(Character_FromDriver(driver)), 100, 40, &s_buffer.primMem, s_originalOT, 1, FP(1), 0x808080);
+		if (driver < 2)
+		{
+			DR_PSYX_TEX *bind = NativeGpuLinks_ToHostPointer(s_originalOT[0]);
+			POLY_FT4 *quad = NativeGpuLinks_ToHostPointer(bind->tag & 0xffffff);
+			DR_PSYX_TEX *reset = NativeGpuLinks_ToHostPointer(quad->tag & 0xffffff);
+			CTR_TEST_CHECK_EQ(bind->code[0] & 0xffffff, 101u + (u32)driver, "each human's portrait binds its own custom texture");
+			CTR_TEST_CHECK(quad->x0 == 100 && quad->y0 == 40 && quad->x1 - quad->x0 == 43 && quad->y2 - quad->y0 == 25,
+			               "custom portraits retain the requested geometry and retail dimensions");
+			CTR_TEST_CHECK_EQ(reset->code[0] & 0xffffff, 0, "the next retail primitive is not left bound to the custom texture");
+		}
+		else
+		{
+			CTR_TEST_CHECK(s_buffer.primMem.cursor == (char *)s_glyphs + sizeof(POLY_FT4),
+			               "retail, missing-icon and AI drivers sharing Polar emit only the retail portrait");
+		}
+	}
+	ResetDrawing();
+	Color color = {.r = 128, .g = 128, .b = 128};
+	DecalHUD_DrawPolyGT4(LOAD_GetCharacterIcon(Character_FromDriver(1)), 100, 40, &s_buffer.primMem, s_originalOT, color, color, color, color, 1, FP(0.5));
+	DR_PSYX_TEX *bind = NativeGpuLinks_ToHostPointer(s_originalOT[0]);
+	POLY_GT4 *quad = NativeGpuLinks_ToHostPointer(bind->tag & 0xffffff);
+	CTR_TEST_CHECK_EQ(bind->code[0] & 0xffffff, 102, "multiplayer progress portraits also resolve the custom driver");
+	CTR_TEST_CHECK_EQ(quad->x1 - quad->x0, 21, "multiplayer portraits preserve the caller's scale");
+	CTR_TEST_CHECK_EQ(s_iconUploads, 2, "drawing across race and results paths performs no new uploads");
+	ResetDrawing();
+	DecalHUD_DrawPolyFT4(LOAD_GetCharacterIcon(Character_FromDriver(0)), 100, 40, &s_buffer.primMem, s_originalOT, 1, FP(1));
+	bind = NativeGpuLinks_ToHostPointer(s_originalOT[0]);
+	CTR_TEST_CHECK_EQ(bind->code[0] & 0xffffff, 101, "versus and battle result portraits share the same identity resolver");
+	ResetDrawing();
+	s_buffer.primMem.guardEnd = s_glyphs;
+	UI_DrawDriverIcon(LOAD_GetCharacterIcon(Character_FromDriver(0)), 100, 40, &s_buffer.primMem, s_originalOT, 1, FP(1), 0x808080);
+	CTR_TEST_CHECK(s_buffer.primMem.cursor == s_glyphs && s_originalOT[0] == NATIVE_GPU_LINK_TERMINATOR,
+	               "an exhausted primitive buffer emits neither a portrait nor partial texture commands");
+	LOAD_RefreshCharacterIcons();
+	struct CharacterReference selected = {.baseID = POLAR, .identity = s_characters[1].identity};
+	CTR_TEST_CHECK_EQ(DecalGlobal_GetIconTexture(LOAD_GetCharacterIcon(selected)), 102,
+	                  "refreshing the menu rebuilds the shared identity lookup for the next race");
+	strcpy(s_characters[0].identity, "changed-library-entry");
+	LOAD_FinalizeCharacterIcons();
+	CTR_TEST_CHECK_EQ(DecalGlobal_GetIconTexture(LOAD_GetCharacterIcon(Character_FromDriver(0))), 101,
+	                  "level loading and checkpoint restore rebuild portraits from the selected snapshot, not mutable library positions");
+	int bot = len(data.characterIDs) - 1;
+	data.characterIDs[bot] = POLAR;
+	sdata->customCharacters[bot] = sdata->customCharacters[1];
+	int uploads = s_iconUploads;
+	LOAD_FinalizeCharacterIcons();
+	CTR_TEST_CHECK_EQ(s_iconUploads, uploads, "race portraits deduplicate shared identities across human and AI drivers");
+	CTR_TEST_CHECK_EQ(s_iconUploads, 3, "portraits cover both driver snapshots and the installed entry outside the race");
+	struct Icon *botIcon = LOAD_GetCharacterIcon(Character_FromDriver(bot));
+	CTR_TEST_CHECK(botIcon == LOAD_GetCharacterIcon(Character_FromDriver(1)) && botIcon != &s_icon,
+	               "the last expanded-grid AI slot resolves its own custom portrait");
+	ResetDrawing();
+	s_buffer.primMem.guardEnd = (char *)s_glyphs + sizeof(s_glyphs);
+	UI_DrawDriverIcon(LOAD_GetCharacterIcon(Character_FromDriver(bot)), 100, 40, &s_buffer.primMem, s_originalOT, 1, FP(1), 0x808080);
+	bind = NativeGpuLinks_ToHostPointer(s_originalOT[0]);
+	CTR_TEST_CHECK_EQ(bind->code[0] & 0xffffff, 102, "AI portraits use the same generic host-texture drawing path");
+	CustomCharacter_Select(bot, NULL);
+	CTR_TEST_CHECK(LOAD_GetCharacterIcon(Character_FromDriver(bot)) == &s_icon, "a retail AI on the same base does not borrow the custom portrait");
+}
+
+static void TestRecordCharacterIcons(void)
+{
+	CTR_TEST_SECTION("records show the custom character that set them while it is installed");
+	LOAD_ResetCharacterIcons();
+	CustomCharacter_ClearDriversFrom(0);
+	s_characterCount = 1;
+	snprintf(s_characters[0].identity, sizeof(s_characters[0].identity), "record-holder");
+	strcpy(s_characters[0].base, "polar");
+	strcpy(s_characters[0].iconPixels, "icon-0");
+	LOAD_PrepareCharacterIcons();
+	data.characterIDs[0] = POLAR;
+	CustomCharacter_Select(0, &s_characters[0]);
+	s_records[0].characterID = POLAR;
+	s_records[1].characterID = POLAR;
+	s_recordIdentities[0] = CustomCharacter_DriverRecordIdentity(0);
+	s_recordIdentities[1] = CUSTOM_CHARACTER_RECORD_RETAIL;
+	struct Icon *custom = LOAD_GetCharacterIcon(Character_FromHighScore(&s_records[0]));
+	CTR_TEST_CHECK(custom == LOAD_GetCharacterIcon(Character_FromDriver(0)) && custom != &s_icon,
+	               "a record keeps the portrait of the custom character that set it");
+	CTR_TEST_CHECK(LOAD_GetCharacterIcon(Character_FromHighScore(&s_records[1])) == &s_icon,
+	               "a retail record on the same base keeps the retail portrait");
+	strcpy(s_characters[0].identity, "uninstalled");
+	CTR_TEST_CHECK(Character_FromHighScore(&s_records[0]).identity == NULL && Character_FromHighScore(&s_records[0]).baseID == POLAR,
+	               "a record of a missing character falls back to its saved base");
+	strcpy(s_characters[0].identity, "record-holder");
+	CTR_TEST_CHECK(Character_FromHighScore(&s_records[0]).identity == s_characters[0].identity,
+	               "reinstalling the character restores the record's identity");
+	CustomCharacter_Select(0, NULL);
+}
+
+static void TestAdventureCharacterIcons(void)
+{
+	CTR_TEST_SECTION("Adventure portraits use saved identities outside the active menu roster");
+	LOAD_ResetCharacterIcons();
+	CustomCharacter_ResetAdventureCard();
+	CustomCharacter_ResetAdventure();
+	CustomCharacter_ClearDriversFrom(0);
+	sdata->advProgress.characterID = POLAR;
+	struct AdvProgress cardProfile = {.characterID = POLAR};
+	static struct MemcardData card;
+	sdata->ptrToMemcardBuffer2 = &card;
+	card.extension.adventure[0].numPlayers = ADV_MULTIPLAYER_NUM_PLAYERS_MAX;
+	card.extension.adventure[0].characterID2 = POLAR;
+	s_characterCount = len(s_characters);
+	for (size_t index = 0; index < s_characterCount; index++)
+	{
+		snprintf(s_characters[index].identity, sizeof(s_characters[index].identity), "adventure-%u", (unsigned int)index);
+		strcpy(s_characters[index].base, "polar");
+		strcpy(s_characters[index].iconPixels, "icon-0");
+		if (index < CHARACTER_SELECT_EXTRA_SLOT_CAPACITY)
+		{
+			size_t players = len(sdata->customCharacterAdventureSaved[0].identity);
+			strcpy(sdata->customCharacterAdventureSaved[index / players].identity[index % players], s_characters[index].identity);
+		}
+		else { strcpy(sdata->customCharacterAdventure.identity[0], s_characters[index].identity); }
+	}
+	LOAD_PrepareCharacterIcons();
+	CTR_TEST_CHECK_EQ(s_iconUploads, (int)s_characterCount,
+	                  "all saved portraits and the new live selection are prepared even when they exceed eight active slots");
+	struct Icon *first = LOAD_GetCharacterIcon(Character_FromAdventure(&cardProfile, 0, 0));
+	struct Icon *last = LOAD_GetCharacterIcon(Character_FromAdventure(&sdata->advProgress, 0, 0));
+	CTR_TEST_CHECK(first != &s_icon && last != &s_icon && first != last,
+	               "saved and live profiles sharing a base resolve their own portrait descriptors");
+	struct Icon *partner = LOAD_GetCharacterIcon(Character_FromAdventure(&cardProfile, 0, 1));
+	CTR_TEST_CHECK(partner != &s_icon && partner != first && partner != last,
+	               "the same resolver identifies a saved co-op partner without borrowing the live driver's choice");
+	data.characterIDs[0] = POLAR;
+	CustomCharacter_Select(0, &s_characters[0]);
+	CTR_TEST_CHECK(LOAD_GetCharacterIcon(Character_FromDriver(0)) == first,
+	               "the same character reference resolves the same icon regardless of whether it came from a driver or a saved profile");
+	CustomCharacter_Select(0, NULL);
+	CTR_TEST_CHECK(LOAD_GetCharacterIcon(Character_FromDriver(-1)) == NULL &&
+	               LOAD_GetCharacterIcon(Character_FromSavedID(GAME_CHARACTER_COUNT)) == NULL,
+	               "invalid character references cannot resolve another character's icon");
+	LOAD_PrepareCharacterIcons();
+	CTR_TEST_CHECK_EQ(s_iconUploads, (int)s_characterCount, "repeated profile preparation deduplicates identities and retains existing icon addresses");
+	CTR_TEST_CHECK(first == LOAD_GetCharacterIcon(Character_FromAdventure(&cardProfile, 0, 0)), "adding profile portraits never relocates registered icons");
+	ResetDrawing();
+	s_buffer.primMem.guardEnd = (char *)s_glyphs + sizeof(s_glyphs);
+	Color color = {.r = 128, .g = 128, .b = 128};
+	DecalHUD_DrawPolyGT4(last, 100, 40, &s_buffer.primMem, s_originalOT, color, color, color, color, 1, FP(1));
+	DR_PSYX_TEX *bind = NativeGpuLinks_ToHostPointer(s_originalOT[0]);
+	POLY_GT4 *quad = NativeGpuLinks_ToHostPointer(bind->tag & 0xffffff);
+	CTR_TEST_CHECK_EQ(bind->code[0] & 0xffffff, 101, "the save screen's GT4 drawing path binds the prepared custom portrait");
+	CTR_TEST_CHECK(quad->x0 == 100 && quad->y0 == 40 && quad->x1 - quad->x0 == 43 && quad->y2 - quad->y0 == 25,
+	               "save portraits preserve retail position, scale and icon dimensions");
+	strcpy(sdata->customCharacterAdventureSaved[0].identity[0], "missing");
+	data.characterIDs[0] = POLAR;
+	CustomCharacter_Select(0, &s_characters[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY]);
+	CTR_TEST_CHECK(LOAD_GetCharacterIcon(Character_FromSavedID(POLAR)) == &s_icon &&
+	               LOAD_GetCharacterIcon(Character_FromAdventure(&cardProfile, 0, 0)) == &s_icon,
+	               "legacy profiles and missing custom installations keep the retail portrait");
+	strcpy(sdata->customCharacterAdventureSaved[0].identity[0], "");
+	CTR_TEST_CHECK(LOAD_GetCharacterIcon(Character_FromAdventure(&cardProfile, 0, 0)) == &s_icon &&
+	               LOAD_GetCharacterIcon(Character_FromDriver(0)) == last,
+	               "an older retail-only Adventure does not become the currently selected custom on the same base");
+	CTR_TEST_CHECK_EQ(s_iconUploads, (int)s_characterCount, "profile rendering never loads or uploads another portrait");
+	LOAD_ResetCharacterIcons();
+	strcpy(sdata->customCharacterAdventureSaved[0].identity[0], "adventure-0");
+	strcpy(s_characters[0].iconPixels, "icon-2");
+	LOAD_PrepareCharacterIcons();
+	CTR_TEST_CHECK(LOAD_GetCharacterIcon(Character_FromAdventure(&cardProfile, 0, 0)) == &s_icon &&
+	               LOAD_GetCharacterIcon(Character_FromAdventure(&cardProfile, 1, 0)) != &s_icon,
+	               "one unreadable profile icon falls back independently of the other saved characters");
+	CustomCharacter_ResetAdventureCard();
+	CustomCharacter_ResetAdventure();
+	CustomCharacter_ClearDriversFrom(0);
+}
+
+static void TestHostIconTextures(void)
+{
+	CTR_TEST_SECTION("host icon textures are independent of character loading");
+	struct Icon icon = {0};
+	icon.texLayout.u1 = icon.texLayout.u3 = 7;
+	icon.texLayout.v2 = icon.texLayout.v3 = 9;
+	struct DecalIconTexture binding = {0};
+	struct DecalIconTexture unrelated = {0};
+	DecalGlobal_RegisterIconTexture(&binding, &icon, 701);
+	DecalGlobal_RegisterIconTexture(&unrelated, &s_icon, 702);
+	CTR_TEST_CHECK_EQ(DecalGlobal_GetIconTexture(&icon), 701, "an arbitrary icon can use a host texture without a character identity");
+	ResetDrawing();
+	s_buffer.primMem.guardEnd = (char *)s_glyphs + sizeof(s_glyphs);
+	DecalHUD_DrawPolyFT4(&icon, 100, 40, &s_buffer.primMem, s_originalOT, 1, FP(1));
+	DR_PSYX_TEX *bind = NativeGpuLinks_ToHostPointer(s_originalOT[0]);
+	POLY_FT4 *quad = NativeGpuLinks_ToHostPointer(bind->tag & 0xffffff);
+	DR_PSYX_TEX *reset = NativeGpuLinks_ToHostPointer(quad->tag & 0xffffff);
+	CTR_TEST_CHECK_EQ(bind->code[0] & 0xffffff, 701, "the generic decal path binds the registered host texture");
+	CTR_TEST_CHECK_EQ(bind->code[1], 8u | (10u << 16), "host texture dimensions come from the arbitrary icon, not the character format");
+	CTR_TEST_CHECK(quad->x1 - quad->x0 == 7 && quad->y2 - quad->y0 == 9, "generic host icons retain their own dimensions");
+	CTR_TEST_CHECK_EQ(reset->code[0] & 0xffffff, 0, "generic host icons restore normal texture sampling after the draw");
+	LOAD_RefreshCharacterIcons();
+	CTR_TEST_CHECK_EQ(DecalGlobal_GetIconTexture(&icon), 701, "refreshing character resources preserves unrelated host icon bindings");
+	DecalGlobal_RegisterIconTexture(&binding, &icon, 703);
+	CTR_TEST_CHECK_EQ(DecalGlobal_GetIconTexture(&icon), 703, "re-registering a binding replaces its texture without duplicating the registry entry");
+	DecalGlobal_UnregisterIconTexture(&unrelated);
+	CTR_TEST_CHECK_EQ(DecalGlobal_GetIconTexture(&s_icon), 0, "unregistering an icon restores its normal retail sampling");
+	CTR_TEST_CHECK_EQ(DecalGlobal_GetIconTexture(&icon), 703, "removing another binding does not invalidate a retained texture");
+	DecalGlobal_RegisterIconTexture(&binding, &icon, 0);
+	CTR_TEST_CHECK_EQ(DecalGlobal_GetIconTexture(&icon), 0, "registering texture zero removes the host override");
+	DecalGlobal_UnregisterIconTexture(&binding);
+	CTR_TEST_CHECK_EQ(DecalGlobal_GetIconTexture(&icon), 0, "unregistering an already removed binding is harmless");
 }
 
 int main(void)
@@ -384,5 +663,9 @@ int main(void)
 			               "the light group remains centered in its viewport");
 		}
 	}
+	TestCustomCharacterIcons();
+	TestRecordCharacterIcons();
+	TestAdventureCharacterIcons();
+	TestHostIconTextures();
 	return CtrTest_Summary();
 }

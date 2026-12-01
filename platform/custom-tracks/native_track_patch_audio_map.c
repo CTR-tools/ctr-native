@@ -25,7 +25,7 @@ static int64_t PatchMusic_Register(const struct PatchMusicBytes *code, size_t be
 	for (size_t at = before; at >= start + 4;)
 	{
 		at -= 4;
-		uint32_t w = PatchDisc_Read32(code->data + at);
+		uint32_t w = NativeBytes_ReadLE32(code->data + at);
 		unsigned int op = w >> 26, rs = w >> 21 & 31, rt = w >> 16 & 31, rd = w >> 11 & 31;
 		int imm = (int16_t)w;
 		if (op == 3)
@@ -63,7 +63,7 @@ static int PatchMusic_ConfigLevel(const struct PatchMusicBytes *menu, uint32_t a
 	int level = -1;
 	for (size_t at = 0; at + 4 <= menu->size; at += 4)
 	{
-		uint32_t w = PatchDisc_Read32(menu->data + at);
+		uint32_t w = NativeBytes_ReadLE32(menu->data + at);
 		if (w >> 26 != 40) { continue; } /* sb value, offset(base) */
 		int64_t base = PatchMusic_Register(menu, at, w >> 21 & 31, 0);
 		if (base < 0 || base + (int16_t)w != address) { continue; }
@@ -84,7 +84,7 @@ static int PatchMusic_ComparedLevel(const struct PatchMusicBytes *exe, const str
 	for (size_t at = branch; at >= 4 && branch - at < 32;)
 	{
 		at -= 4;
-		uint32_t w = PatchDisc_Read32(exe->data + at);
+		uint32_t w = NativeBytes_ReadLE32(exe->data + at);
 		if ((w >> 16 & 31) != reg) { continue; }
 		if (w >> 26 == 36)
 		{
@@ -100,8 +100,8 @@ static int PatchMusic_ComparedLevel(const struct PatchMusicBytes *exe, const str
 static int PatchMusic_ExeValid(const struct PatchMusicBytes *exe)
 {
 	return exe->size > PATCH_MUSIC_SONG_TABLE + 18 && memcmp(exe->data, "PS-X EXE", 8) == 0 &&
-	       PatchDisc_Read32(exe->data + 24) == UINT32_C(0x80010000) &&
-	       PatchDisc_Read32(exe->data + 28) <= exe->size - PATCH_MUSIC_EXE_HEADER;
+	       NativeBytes_ReadLE32(exe->data + 24) == UINT32_C(0x80010000) &&
+	       NativeBytes_ReadLE32(exe->data + 28) <= exe->size - PATCH_MUSIC_EXE_HEADER;
 }
 
 /* Adventure loaders copy two 27/28-byte BIGFILE index arrays to the stack,
@@ -115,29 +115,29 @@ static int PatchMusic_AdventureFiles(const struct PatchMusicBytes *exe, unsigned
 	for (size_t at = 0x23e00; at + 20 < 0x23f80; at += 4)
 	{
 		const unsigned char *p = exe->data + at;
-		uint32_t size = PatchDisc_Read32(p + 4), address = PatchDisc_Read32(p + 8);
-		if (PatchDisc_Read32(p) != UINT32_C(0x3c058003) ||
+		uint32_t size = NativeBytes_ReadLE32(p + 4), address = NativeBytes_ReadLE32(p + 8);
+		if (NativeBytes_ReadLE32(p) != UINT32_C(0x3c058003) ||
 		    (size != UINT32_C(0x2406001b) && size != UINT32_C(0x2406001c)) ||
 		    (address & UINT32_C(0xffff0000)) != UINT32_C(0x24a50000) ||
-		    PatchDisc_Read32(p + 12) != UINT32_C(0x0c01df2e) ||
-		    PatchDisc_Read32(p + 16) != UINT32_C(0x27a40018)) { continue; }
+		    NativeBytes_ReadLE32(p + 12) != UINT32_C(0x0c01df2e) ||
+		    NativeBytes_ReadLE32(p + 16) != UINT32_C(0x27a40018)) { continue; }
 		int count = size & 0xffff;
 		uint32_t levAddr = UINT32_C(0x80030000) + (int16_t)address;
 		uint32_t vrmAddr = levAddr - (count == 27 ? 28 : 32);
 		int previous = 0, load = 0;
 		for (size_t i = at >= 64 ? at - 64 : 0; i < at; i += 4)
 		{
-			uint32_t w = PatchDisc_Read32(exe->data + i);
+			uint32_t w = NativeBytes_ReadLE32(exe->data + i);
 			if ((w & UINT32_C(0xffff0000)) == UINT32_C(0x24a50000) &&
 			    UINT32_C(0x80030000) + (int16_t)w == vrmAddr) { previous = 1; }
 		}
 		for (size_t i = PATCH_MUSIC_LOADER_START; i + 24 < PATCH_MUSIC_LOADER_END; i += 4)
 		{
-			uint32_t w = PatchDisc_Read32(exe->data + i);
+			uint32_t w = NativeBytes_ReadLE32(exe->data + i);
 			if ((w >> 26) != 36 || ((w >> 16) & 31) != 6 || (w & 0xffff) != 28) { continue; }
 			for (size_t j = i + 4; j <= i + 20; j += 4)
 			{
-				if (PatchDisc_Read32(exe->data + j) == UINT32_C(0x0c00cb4c)) { load = 1; }
+				if (NativeBytes_ReadLE32(exe->data + j) == UINT32_C(0x0c00cb4c)) { load = 1; }
 			}
 		}
 		if (!previous || !load || vrmAddr < UINT32_C(0x80010000) || levAddr < UINT32_C(0x80010000)) { continue; }
@@ -168,14 +168,14 @@ static int PatchMusic_AdventureTitle(const struct PatchMusicBytes *exe, const st
 	for (size_t at = PATCH_MUSIC_EXE_HEADER; at + 28 <= exe->size; at += 4)
 	{
 		const unsigned char *p = exe->data + at;
-		uint32_t upper = PatchDisc_Read32(p), lower = PatchDisc_Read32(p + 12);
+		uint32_t upper = NativeBytes_ReadLE32(p), lower = NativeBytes_ReadLE32(p + 12);
 		if ((upper & UINT32_C(0xffff0000)) != UINT32_C(0x3c020000) ||
-		    PatchDisc_Read32(p + 4) != upper + UINT32_C(0x00030000) ||
-		    PatchDisc_Read32(p + 8) != UINT32_C(0x27a40020) ||
+		    NativeBytes_ReadLE32(p + 4) != upper + UINT32_C(0x00030000) ||
+		    NativeBytes_ReadLE32(p + 8) != UINT32_C(0x27a40020) ||
 		    (lower & UINT32_C(0xffff0000)) != UINT32_C(0x24420000) ||
-		    PatchDisc_Read32(p + 16) != UINT32_C(0x00001825) ||
-		    (PatchDisc_Read32(p + 20) & UINT32_C(0xffff0000)) != UINT32_C(0x24a50000) ||
-		    PatchDisc_Read32(p + 24) != UINT32_C(0x2408001b)) { continue; }
+		    NativeBytes_ReadLE32(p + 16) != UINT32_C(0x00001825) ||
+		    (NativeBytes_ReadLE32(p + 20) & UINT32_C(0xffff0000)) != UINT32_C(0x24a50000) ||
+		    NativeBytes_ReadLE32(p + 24) != UINT32_C(0x2408001b)) { continue; }
 		uint32_t address = ((upper & 0xffff) << 16) + (int16_t)lower;
 		if (address < base || (uint64_t)address - base + 27 * 4 > adventure->size || table != SIZE_MAX) { return 0; }
 		table = address - base;
@@ -183,10 +183,10 @@ static int PatchMusic_AdventureTitle(const struct PatchMusicBytes *exe, const st
 	if (table == SIZE_MAX) { return 0; }
 	for (int i = 0; i < 27; i++)
 	{
-		uint32_t address = PatchDisc_Read32(adventure->data + table + i * 4);
+		uint32_t address = NativeBytes_ReadLE32(adventure->data + table + i * 4);
 		if (address < base || (uint64_t)address - base >= adventure->size) { return 0; }
 	}
-	uint32_t address = PatchDisc_Read32(adventure->data + table + index * 4);
+	uint32_t address = NativeBytes_ReadLE32(adventure->data + table + index * 4);
 	size_t offset = address - base, n = 0;
 	while (offset + n < adventure->size && n + 1 < capacity && adventure->data[offset + n] >= 32 &&
 	       adventure->data[offset + n] <= 126 && adventure->data[offset + n] != '=' &&
@@ -209,14 +209,14 @@ static int PatchMusic_AllBinTrack(const struct PatchMusicBytes *exe, const struc
 	for (size_t at = 0; at + 32 <= all->size; at += 4)
 	{
 		const unsigned char *p = all->data + at;
-		uint32_t a = PatchDisc_Read32(p), b = PatchDisc_Read32(p + 4);
-		uint32_t c = PatchDisc_Read32(p + 8), d = PatchDisc_Read32(p + 12);
+		uint32_t a = NativeBytes_ReadLE32(p), b = NativeBytes_ReadLE32(p + 4);
+		uint32_t c = NativeBytes_ReadLE32(p + 8), d = NativeBytes_ReadLE32(p + 12);
 		if (a == UINT32_C(0x2c820013) && (b & UINT32_C(0xffff0000)) == UINT32_C(0x10400000) &&
 		    (c & UINT32_C(0xffff0000)) == UINT32_C(0x3c020000) &&
 		    (d & UINT32_C(0xffff0000)) == UINT32_C(0x24420000) &&
-		    PatchDisc_Read32(p + 16) == UINT32_C(0x00a22821) &&
-		    PatchDisc_Read32(p + 20) == UINT32_C(0x90a30000) &&
-		    PatchDisc_Read32(p + 28) == UINT32_C(0x2c620012))
+		    NativeBytes_ReadLE32(p + 16) == UINT32_C(0x00a22821) &&
+		    NativeBytes_ReadLE32(p + 20) == UINT32_C(0x90a30000) &&
+		    NativeBytes_ReadLE32(p + 28) == UINT32_C(0x2c620012))
 		{
 			uint32_t address = ((c & 0xffff) << 16) + (int16_t)d;
 			if (address < base || (uint64_t)address - base + 18 > all->size || musicTable != SIZE_MAX) { return -1; }
@@ -225,23 +225,23 @@ static int PatchMusic_AllBinTrack(const struct PatchMusicBytes *exe, const struc
 			int found = 0;
 			for (size_t i = PATCH_MUSIC_EXE_HEADER; i + 4 <= exe->size; i += 4)
 			{
-				if (PatchDisc_Read32(exe->data + i) == call) { found = 1; break; }
+				if (NativeBytes_ReadLE32(exe->data + i) == call) { found = 1; break; }
 			}
 			/* Some builds invoke the routine from ALL.BIN instead. */
 			for (size_t i = 0; !found && i + 4 <= all->size; i += 4)
 			{
-				if (PatchDisc_Read32(all->data + i) == call) { found = 1; }
+				if (NativeBytes_ReadLE32(all->data + i) == call) { found = 1; }
 			}
 			if (!found) { return -1; }
 			musicTable = address - base;
 		}
 		if (a == UINT32_C(0x90830003) && (b & UINT32_C(0xffff0000)) == UINT32_C(0x3c020000) &&
 		    c == UINT32_C(0x2c640012) && (d & UINT32_C(0xffff0000)) == UINT32_C(0x14800000) &&
-		    (PatchDisc_Read32(p + 16) & UINT32_C(0xffff0000)) == UINT32_C(0x24420000) &&
-		    PatchDisc_Read32(p + 20) == UINT32_C(0x8c420048) &&
-		    PatchDisc_Read32(p + 24) == UINT32_C(0x03e00008))
+		    (NativeBytes_ReadLE32(p + 16) & UINT32_C(0xffff0000)) == UINT32_C(0x24420000) &&
+		    NativeBytes_ReadLE32(p + 20) == UINT32_C(0x8c420048) &&
+		    NativeBytes_ReadLE32(p + 24) == UINT32_C(0x03e00008))
 		{
-			uint32_t address = ((b & 0xffff) << 16) + (int16_t)PatchDisc_Read32(p + 16);
+			uint32_t address = ((b & 0xffff) << 16) + (int16_t)NativeBytes_ReadLE32(p + 16);
 			if (address < base || (uint64_t)address - base + 19 * 4 > all->size || titleTable != SIZE_MAX) { return -1; }
 			titleTable = address - base;
 		}
@@ -250,7 +250,7 @@ static int PatchMusic_AllBinTrack(const struct PatchMusicBytes *exe, const struc
 	if (title != NULL && titleSize != 0)
 	{
 		title[0] = '\0';
-		uint32_t address = PatchDisc_Read32(all->data + titleTable + slot * 4);
+		uint32_t address = NativeBytes_ReadLE32(all->data + titleTable + slot * 4);
 		if (address >= base && (uint64_t)address - base < all->size)
 		{
 			size_t offset = address - base, n = 0;
@@ -286,21 +286,21 @@ static int PatchMusic_Level(const struct PatchMusicBytes *original, const struct
 	int level = -1, matches = 0;
 	for (size_t at = PATCH_MUSIC_LOADER_START; at + 64 < PATCH_MUSIC_LOADER_END; at += 4)
 	{
-		if (PatchDisc_Read32(exe->data + at) != (UINT32_C(0x24060000) | (unsigned int)slot * 8)) { continue; }
+		if (NativeBytes_ReadLE32(exe->data + at) != (UINT32_C(0x24060000) | (unsigned int)slot * 8)) { continue; }
 		/* addiu a2,zero,VRM; addiu a1,zero,3; jal LOAD_AppendQueue */
-		if (PatchDisc_Read32(exe->data + at + 4) != UINT32_C(0x24050003) ||
-		    PatchDisc_Read32(exe->data + at + 8) != UINT32_C(0x0c00cb4c)) { continue; }
+		if (NativeBytes_ReadLE32(exe->data + at + 4) != UINT32_C(0x24050003) ||
+		    NativeBytes_ReadLE32(exe->data + at + 8) != UINT32_C(0x0c00cb4c)) { continue; }
 		size_t lev = at + 4;
 		for (; lev < at + 48; lev += 4)
 		{
-			if (PatchDisc_Read32(exe->data + lev) == (UINT32_C(0x24060000) | ((unsigned int)slot * 8 + 1)) &&
-			    PatchDisc_Read32(exe->data + lev + 4) == UINT32_C(0x24050002) &&
-			    PatchDisc_Read32(exe->data + lev + 8) == UINT32_C(0x0c00cb4c)) { break; }
+			if (NativeBytes_ReadLE32(exe->data + lev) == (UINT32_C(0x24060000) | ((unsigned int)slot * 8 + 1)) &&
+			    NativeBytes_ReadLE32(exe->data + lev + 4) == UINT32_C(0x24050002) &&
+			    NativeBytes_ReadLE32(exe->data + lev + 8) == UINT32_C(0x0c00cb4c)) { break; }
 		}
 		if (lev == at + 48) { continue; }
 		for (size_t branch = at - 4; branch + 64 >= at; branch -= 4)
 		{
-			uint32_t w = PatchDisc_Read32(exe->data + branch);
+			uint32_t w = NativeBytes_ReadLE32(exe->data + branch);
 			if (w >> 26 != 5) { continue; }
 			int target = (int)branch + 4 + (int16_t)w * 4;
 			if (target <= (int)lev + 12 || target > (int)at + 256) { continue; }
@@ -330,11 +330,11 @@ static int PatchMusic_AllBinLevel(const struct PatchMusicBytes *exe, const struc
 	int level = -1;
 	for (size_t at = PATCH_MUSIC_EXE_HEADER; at + 20 <= exe->size; at += 4)
 	{
-		uint32_t index = PatchDisc_Read32(exe->data + at);
-		uint32_t upper = PatchDisc_Read32(exe->data + at + 4);
-		uint32_t lower = PatchDisc_Read32(exe->data + at + 8);
-		uint32_t add = PatchDisc_Read32(exe->data + at + 12);
-		uint32_t load = PatchDisc_Read32(exe->data + at + 16);
+		uint32_t index = NativeBytes_ReadLE32(exe->data + at);
+		uint32_t upper = NativeBytes_ReadLE32(exe->data + at + 4);
+		uint32_t lower = NativeBytes_ReadLE32(exe->data + at + 8);
+		uint32_t add = NativeBytes_ReadLE32(exe->data + at + 12);
+		uint32_t load = NativeBytes_ReadLE32(exe->data + at + 16);
 		unsigned int indexReg = index >> 16 & 31, tableReg = upper >> 16 & 31;
 		if (index >> 26 != MIPS_LBU || upper >> 26 != MIPS_LUI || lower >> 26 != MIPS_ADDIU ||
 		    (lower >> 21 & 31) != tableReg || (lower >> 16 & 31) != tableReg ||

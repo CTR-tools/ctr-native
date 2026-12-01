@@ -135,16 +135,7 @@ CTR_STATIC_ASSERT((u32)INVISIBILITY_CLEAR_DRAW_FLAGS == 0xfff8ffffu);
 
 b32 VehPickupItem_MaskBoolGoodGuy(struct Driver *d)
 {
-	s32 charID = GAME_CHARACTER_IDS[d->driverID];
-	b32 isGoodGuy = false;
-
-	// Crash, Coco, Pura, Polar, Penta
-	if ((charID == CRASH_BANDICOOT) || (charID == COCO_BANDICOOT) || (charID == POLAR) || (charID == PURA) || (charID == PENTA_PENGUIN))
-	{
-		isGoodGuy = true;
-	}
-
-	return isGoodGuy;
+	return Character_DriverUsesAku(d->driverID);
 }
 
 b32 VehPickupItem_ApplyMaskMode(struct Driver *driver)

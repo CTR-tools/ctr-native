@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/custom-characters/character_policy.h>
 
 // does not really touch voiceline
 void Voiceline_PoolInit(void)
@@ -95,6 +96,7 @@ void Voiceline_PoolClear(void)
 	// put them all on free list
 	LIST_Init(&sdata->Voiceline1, &sdata->voicelinePool[0].item, sizeof(struct VoicelineItem), HOWL_VOICELINE_POOL_CAPACITY);
 	memset(sdata->chaosVoicelines, 0, sizeof(sdata->chaosVoicelines));
+	memset(sdata->customCharacterVoiceDrivers, 0, sizeof(sdata->customCharacterVoiceDrivers));
 
 	Voiceline_ClearTimeStamp();
 }
@@ -250,7 +252,8 @@ queueVoiceline:
 	{
 		struct VoicelineItem *voiceLine = (struct VoicelineItem *)item;
 
-		if ((voiceID == (u32)voiceLine->voiceID) && (characterID == voiceLine->characterID))
+		if ((voiceID == (u32)voiceLine->voiceID) && (characterID == voiceLine->characterID) &&
+		    sdata->customCharacterVoiceDrivers[voiceLine - sdata->voicelinePool] == sdata->customCharacterAudioDriver)
 		{
 			return;
 		}
@@ -279,6 +282,7 @@ queueVoiceline:
 		voiceLine->secondaryCharacterID = characterID2;
 		voiceLine->voiceID = voiceID;
 		voiceLine->startFrame = sdata->gGT->timer;
+		sdata->customCharacterVoiceDrivers[voiceLine - sdata->voicelinePool] = sdata->customCharacterAudioDriver;
 		Chaos_TagVoiceline(voiceLine);
 	}
 }
@@ -286,11 +290,14 @@ queueVoiceline:
 void Voiceline_RequestPlayOwned(u32 voiceID, u32 characterID, u32 characterID2, const struct Driver *speaker)
 {
 	const enum ChaosAudioOwner previous = Chaos_SetDriverAudio(speaker);
+	int previousDriver = sdata->customCharacterAudioDriver;
+	sdata->customCharacterAudioDriver = speaker != NULL ? speaker->driverID + 1 : 0;
 	Voiceline_RequestPlay(voiceID, characterID, characterID2);
+	sdata->customCharacterAudioDriver = previousDriver;
 	Chaos_SetAudioOwner(previous);
 }
 
-void Voiceline_StartPlay(struct Item *voiceLine)
+static void Voiceline_StartPlayForSpeaker(struct Item *voiceLine)
 {
 	struct VoicelineItem *voiceLineItem = (struct VoicelineItem *)voiceLine;
 	u32 voiceID = (u16)voiceLineItem->voiceID;
@@ -333,7 +340,7 @@ void Voiceline_StartPlay(struct Item *voiceLine)
 		{
 			s16 *palVoiceIDs = data.voiceData[characterID].voiceSet[0].ptr;
 			u32 candidate = (u16)palVoiceIDs[rng % palCount];
-			if (CDSYS_XAPlayLocalized(CDSYS_XA_TYPE_GAME, candidate))
+			if (!CustomCharacter_XAVoiceMuted(CDSYS_XA_TYPE_GAME, (int)candidate) && CDSYS_XAPlayLocalized(CDSYS_XA_TYPE_GAME, candidate))
 			{
 				xaID = candidate;
 				played = true;
@@ -341,7 +348,8 @@ void Voiceline_StartPlay(struct Item *voiceLine)
 		}
 	}
 
-	if (!played && CDSYS_XAPlay(CDSYS_XA_TYPE_GAME, xaID) == 0)
+	// A muted custom voice is silent, as a clip that fails to play.
+	if (!played && (CustomCharacter_XAVoiceMuted(CDSYS_XA_TYPE_GAME, (int)xaID) || CDSYS_XAPlay(CDSYS_XA_TYPE_GAME, xaID) == 0))
 	{
 		sdata->voicelineCooldown = 0x1e;
 		return;
@@ -349,6 +357,23 @@ void Voiceline_StartPlay(struct Item *voiceLine)
 
 	sdata->voicelineCooldown = (s16)(CDSYS_XAGetTrackLength(CDSYS_XA_TYPE_GAME, xaID) / 5) + 0x1e;
 	Chaos_SetVoicelineXA(voiceLineItem);
+}
+
+void Voiceline_StartPlay(struct Item *voiceLine)
+{
+	struct VoicelineItem *item = (struct VoicelineItem *)voiceLine;
+	int previousDriver = sdata->customCharacterAudioDriver;
+	sdata->customCharacterAudioDriver = 0;
+	for (size_t index = 0; index < len(sdata->voicelinePool); index++)
+	{
+		if (item == &sdata->voicelinePool[index])
+		{
+			sdata->customCharacterAudioDriver = sdata->customCharacterVoiceDrivers[index];
+			break;
+		}
+	}
+	Voiceline_StartPlayForSpeaker(voiceLine);
+	sdata->customCharacterAudioDriver = previousDriver;
 }
 
 void Voiceline_PlayWrongWay(struct Driver *driver)

@@ -1,6 +1,8 @@
 #ifndef CTR_NATIVE_NAMESPACE_LOAD_H
 #define CTR_NATIVE_NAMESPACE_LOAD_H
 
+#include <limits.h>
+
 enum BigIndex
 {
 	// 1p, 2p, 4p, relic
@@ -108,6 +110,17 @@ enum LoadCdSectorConstants
 };
 
 CTR_STATIC_ASSERT((u32)LOAD_CD_DATA_SECTOR_ALIGN_MASK == 0xfffff800u);
+
+// Sector-aligned bytes a bigfile entry occupies once loaded, or -1 for an invalid entry.
+static inline int LOAD_GetBigfileEntryBytes(const struct BigHeader *bigfile, int index)
+{
+	const struct BigEntry *entries = BIG_GETENTRY(bigfile);
+	if (index < 0 || index >= bigfile->numEntry || entries[index].size < 0 || entries[index].size > INT_MAX - LOAD_CD_DATA_SECTOR_ROUND_MASK)
+	{
+		return -1;
+	}
+	return (entries[index].size + LOAD_CD_DATA_SECTOR_ROUND_MASK) & LOAD_CD_DATA_SECTOR_ALIGN_MASK;
+}
 
 enum LoadCharacterConstants
 {

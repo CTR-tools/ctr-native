@@ -1,5 +1,19 @@
 #include <common.h>
 
+// Threads whose object is a Driver holding only tire appearance, for instances that
+// show a kart without being a driver. Owners clear the list before the instances die.
+static struct Thread *s_drawTiresStandIns;
+
+void DrawTires_SetStandIns(struct Thread *threads)
+{
+	s_drawTiresStandIns = threads;
+}
+
+struct Thread *DrawTires_GetStandIns(void)
+{
+	return s_drawTiresStandIns;
+}
+
 static const u32 sDrawTiresSolidJumpTable[8] = {
     0x8006ed7c, 0x8006ed98, 0x8006edb4, 0x8006edcc, 0x8006ede4, 0x8006ee00, 0x8006ee1c, 0x8006ee3c,
 };

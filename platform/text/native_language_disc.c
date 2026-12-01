@@ -14,7 +14,6 @@ enum
 	NATIVE_LANGUAGE_DISC_FIRST_ENTRY = 234,
 	NATIVE_LANGUAGE_DISC_FIRST_SLOT = NATIVE_LANGUAGE_FRENCH,
 	NATIVE_LANGUAGE_DISC_LAST_SLOT = NATIVE_LANGUAGE_DUTCH,
-	NATIVE_LANGUAGE_DISC_FILE_HEADER_SIZE = 8,
 	NATIVE_LANGUAGE_DISC_MAX_TEXT_SIZE = 1024 * 1024,
 	NATIVE_LANGUAGE_DISC_US_STRINGS = 588,
 	NATIVE_LANGUAGE_DISC_PAL_INSERT_FIRST = 547,
@@ -123,7 +122,7 @@ int NativeLanguageDisc_ReadText(int slot, u8 **bytesOut, u32 *sizeOut)
 	const u8 *entry = &header[NATIVE_LANGUAGE_DISC_BIG_HEADER_SIZE + index * NATIVE_LANGUAGE_DISC_BIG_ENTRY_SIZE];
 	offset = NativeLanguageDisc_ReadLE32(entry);
 	size = NativeLanguageDisc_ReadLE32(entry + 4);
-	if (size < NATIVE_LANGUAGE_DISC_FILE_HEADER_SIZE || size > NATIVE_LANGUAGE_DISC_MAX_TEXT_SIZE || size > bigfile.size ||
+	if (size < NATIVE_LANGUAGE_TEXT_HEADER_BYTES || size > NATIVE_LANGUAGE_DISC_MAX_TEXT_SIZE || size > bigfile.size ||
 	    (u64)offset * NATIVE_LANGUAGE_DISC_SECTOR_SIZE + size > bigfile.size)
 	{
 		return 0;
@@ -141,7 +140,7 @@ int NativeLanguageDisc_ReadText(int slot, u8 **bytesOut, u32 *sizeOut)
 	}
 	u32 count = NativeLanguageDisc_ReadLE32(bytes);
 	u32 table = NativeLanguageDisc_ReadLE32(bytes + 4);
-	if (count == 0 || table < NATIVE_LANGUAGE_DISC_FILE_HEADER_SIZE || table > size || count > (size - table) / 4)
+	if (count == 0 || table < NATIVE_LANGUAGE_TEXT_HEADER_BYTES || table > size || count > (size - table) / 4)
 	{
 		free(bytes);
 		return 0;
@@ -149,7 +148,7 @@ int NativeLanguageDisc_ReadText(int slot, u8 **bytesOut, u32 *sizeOut)
 	for (u32 i = 0; i < count; i++)
 	{
 		u32 stringOffset = NativeLanguageDisc_ReadLE32(bytes + table + i * 4);
-		if (stringOffset < NATIVE_LANGUAGE_DISC_FILE_HEADER_SIZE || stringOffset >= table ||
+		if (stringOffset < NATIVE_LANGUAGE_TEXT_HEADER_BYTES || stringOffset >= table ||
 		    memchr(bytes + stringOffset, 0, table - stringOffset) == NULL)
 		{
 			free(bytes);
@@ -194,26 +193,6 @@ int NativeLanguageDisc_HasAnyText(void)
 		if (NativeLanguageDisc_HasText(slot)) { return 1; }
 	}
 	return 0;
-}
-
-const char *NativeLanguageDisc_TextString(const u8 *bytes, u32 size, int index)
-{
-	if (bytes == NULL || size < NATIVE_LANGUAGE_DISC_FILE_HEADER_SIZE || index < 0)
-	{
-		return NULL;
-	}
-	u32 count = NativeLanguageDisc_ReadLE32(bytes);
-	u32 table = NativeLanguageDisc_ReadLE32(bytes + 4);
-	if ((u32)index >= count || table < NATIVE_LANGUAGE_DISC_FILE_HEADER_SIZE || table > size || count > (size - table) / 4)
-	{
-		return NULL;
-	}
-	u32 offset = NativeLanguageDisc_ReadLE32(bytes + table + (u32)index * 4);
-	if (offset < NATIVE_LANGUAGE_DISC_FILE_HEADER_SIZE || offset >= table || memchr(bytes + offset, 0, table - offset) == NULL)
-	{
-		return NULL;
-	}
-	return (const char *)bytes + offset;
 }
 
 const char *NativeLanguageDisc_SelfName(int slot)

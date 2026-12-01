@@ -52,6 +52,15 @@ static inline void FullScreenMenu_SetShadedFrame(bool shaded)
 	s_frameDrawStyle = shaded ? FULLSCREEN_MENU_DRAW_STYLE_SHADED : FULLSCREEN_MENU_DRAW_STYLE_FLAT;
 }
 
+// Vertical centre of content-sized frames. A screen that reserves part of the
+// display for something else moves its frame, then restores the default.
+static int s_frameCenterY = FULLSCREEN_MENU_CENTER_Y;
+
+static inline void FullScreenMenu_SetCenterY(int centerY)
+{
+	s_frameCenterY = centerY;
+}
+
 // Background, separator and the highlighted row. Shared so that every screen of this kind
 // sits in the same box, whichever menu it belongs to.
 //
@@ -310,7 +319,7 @@ static int FullScreenMenu_Height(int numRows)
 // Title centred vertically inside the content-sized frame. Row Ys start right below it.
 static int FullScreenMenu_TitleY(int numRows)
 {
-	return FULLSCREEN_MENU_CENTER_Y - FullScreenMenu_Height(numRows) / 2 + 4;
+	return s_frameCenterY - FullScreenMenu_Height(numRows) / 2 + 4;
 }
 
 // Y of the row at visible index `i`, counted from the top of the list.
@@ -592,15 +601,50 @@ static inline void FullScreenMenu_DrawMessage(const char *title, const char *mes
 }
 
 // Keep each selectable row together with its informational subrows while scrolling.
+static inline void FullScreenMenu_DrawGroupedScreenSized(const char *title, int rowsPerItem, int itemHeight, int numItems, int selected,
+                                                    FullScreenMenu_DrawRow drawRow, const void *context,
+                                                    struct GameTracker *gGT, uint32_t *ot)
+{
+	int visibleItems = FULLSCREEN_MENU_MAX_VISIBLE_ROWS * FULLSCREEN_MENU_ROW_SPACING / itemHeight;
+	if (visibleItems > numItems) { visibleItems = numItems; }
+	int first = selected >= visibleItems ? selected - visibleItems + 1 : 0;
+	int visibleRows = (visibleItems * itemHeight + FULLSCREEN_MENU_ROW_SPACING - 1) / FULLSCREEN_MENU_ROW_SPACING;
+	FullScreenMenu_DrawTitle(title, visibleRows, 0, ot);
+	for (int item = first; item < first + visibleItems; item++)
+	{
+		int y = FullScreenMenu_RowY(0, visibleRows) + (item - first) * itemHeight;
+		for (int subrow = 0; subrow < rowsPerItem; subrow++)
+		{
+			drawRow(context, item * rowsPerItem + subrow, y + subrow * FULLSCREEN_MENU_ROW_SPACING, item == selected, ot);
+		}
+		if (item == selected)
+		{
+			RECT highlight = {FULLSCREEN_MENU_CONTENT_X, y - 2, FULLSCREEN_MENU_CONTENT_W, itemHeight};
+			CTR_Box_DrawClearBox(&highlight, &sdata->menuRowHighlight_Normal, TRANS_50_DECAL, ot, &gGT->backBuffer->primMem);
+		}
+	}
+	FullScreenMenu_DrawFrame(visibleRows);
+}
+
+// Submit before an overlapping portrait: OT insertion reverses the draw order,
+// so these edges land above it while the normal frame fill remains behind it.
+static inline void FullScreenMenu_DrawFrameEdges(int numRows, u32 *ot)
+{
+	RECT bounds = {FULLSCREEN_MENU_CONTENT_X - 6, FullScreenMenu_TitleY(numRows) - 4,
+	               FULLSCREEN_MENU_CONTENT_W + 12, FullScreenMenu_Height(numRows)};
+	Color color;
+	ColorCode_SetPacked(&color, sdata->battleSetup_Color_UI_1);
+	RECT separator = {bounds.x + 3, bounds.y + 6 + data.font_charPixHeight[FONT_BIG], bounds.w - 6, 2};
+	RECTMENU_DrawOuterRect_Edge(&separator, &color, s_frameDrawStyle | 0x20, ot);
+	RECTMENU_DrawOuterRect_HighLevel(&bounds, &color, s_frameDrawStyle | 0x20, ot);
+}
+
 static inline void FullScreenMenu_DrawGroupedScreen(const char *title, int rowsPerItem, int numItems, int selected,
                                                     FullScreenMenu_DrawRow drawRow, const void *context,
                                                     struct GameTracker *gGT, uint32_t *ot)
 {
-	int numRows = numItems * rowsPerItem;
-	int lastRow = selected * rowsPerItem + rowsPerItem - 1;
-	struct FullScreenMenu_Scroll scroll = {0};
-	scroll.offset = FullScreenMenu_ScrollOffsetFor(&scroll, lastRow, numRows);
-	FullScreenMenu_DrawScreen(title, 0, &scroll, numRows, selected * rowsPerItem, drawRow, context, gGT, ot);
+	FullScreenMenu_DrawGroupedScreenSized(title, rowsPerItem, rowsPerItem * FULLSCREEN_MENU_ROW_SPACING,
+	                                     numItems, selected, drawRow, context, gGT, ot);
 }
 
 #endif // CTR_NATIVE_MM_FULLSCREEN_MENU_C

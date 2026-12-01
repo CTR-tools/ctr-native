@@ -1,4 +1,5 @@
 #include <common.h>
+#include <character_icon.h>
 #include <widescreen.h>
 
 enum AHMapIconID
@@ -688,7 +689,7 @@ static void AH_Map_DrawMultiplayer(void)
 	// layer: everything else must stay on top of it.
 	u32 *ot = &gGT->pushBuffer_UI.ptrOT[UI_HUD_ORDERING_SLOT_LOWEST];
 
-	struct Icon *icon = gGT->ptrIcons[data.MetaDataCharacters[characterID2].iconID];
+	struct Icon *icon = LOAD_GetCharacterIcon(Character_FromAdventure(&sdata->advProgress, sdata->advProfileIndex, 1));
 	int iconX = AH_MAP_MULTIPLAYER_LABEL_X + DecalFont_GetLineWidth(label, FONT_BIG) + Widescreen_ScaleWidth(AH_MAP_MULTIPLAYER_ICON_GAP_X);
 	if (icon != NULL)
 	{

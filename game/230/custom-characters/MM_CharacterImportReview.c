@@ -1,0 +1,162 @@
+static int s_characterReviewIndex, s_characterReviewRow, s_characterReviewEditing;
+static struct CharacterModelMenu s_characterReviewModels;
+static bool s_characterReviewModelsOpen;
+static struct CharacterVoiceMenu s_characterReviewVoices;
+static bool s_characterReviewVoicesOpen;
+static bool s_characterReviewPrepared;
+
+static void CharacterImportReview_Prepare(void)
+{
+	s_characterReviewPrepared = NativeContentPatch_CharacterCount() != 0;
+	for (size_t i = 0; i < NativeContentPatch_CharacterCount(); i++)
+	{
+		LOAD_PrepareCharacterMetadataIcon(&NativeContentPatch_Character(i)->metadata);
+	}
+}
+
+static void CharacterImportReview_Open(void)
+{
+	s_characterReviewIndex = s_characterReviewRow = s_characterReviewEditing = 0;
+}
+
+static void CharacterImportReview_RefreshInstalled(void)
+{
+	if (s_characterReviewPrepared) { NativeCharacterLibrary_RefreshAssets(); }
+}
+
+static void CharacterImportReview_Close(void)
+{
+	if (!s_characterReviewPrepared) { return; }
+	MM_CharacterModels_Close(&s_characterReviewModels);
+	s_characterReviewModelsOpen = false;
+	if (s_characterReviewVoicesOpen) { MM_CharacterVoices_Close(&s_characterReviewVoices); }
+	s_characterReviewVoicesOpen = false;
+	s_characterReviewEditing = 0;
+	LOAD_RefreshCharacterIcons();
+	s_characterReviewPrepared = false;
+}
+
+int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view)
+{
+	if (view == NULL || s_contentImportState != CONTENT_IMPORT_CHARACTER_REVIEW) { return 0; }
+	const struct NativeCharacterImportCandidate *candidate = NativeContentPatch_Character(s_characterReviewIndex);
+	if (candidate == NULL) { return 0; }
+	*view = (struct CharacterImportReviewView){.candidate = candidate,
+	    .editingValue = s_characterReviewEditing ? NativeTextEdit_Value() : NULL,
+	    .message = MM_ContentImport_ResolveMessage(s_contentImportMessage),
+	    .index = s_characterReviewIndex, .count = (int)NativeContentPatch_CharacterCount(),
+	    .row = s_characterReviewRow, .editing = s_characterReviewEditing,
+	    .includedCount = (int)NativeContentPatch_IncludedCharacterCount(), .tracksIncluded = MM_TrackImport_IncludedCount() != 0,
+	    .modelsPage = s_characterReviewModelsOpen ? &s_characterReviewModels : NULL,
+	    .voicesPage = s_characterReviewVoicesOpen ? &s_characterReviewVoices : NULL};
+	return 1;
+}
+
+static int ContentImport_SaveCharacter(const struct NativeCharacterMetadata *edited, bool included)
+{
+	const struct NativeCharacterImportFields fields = {.name = edited->name, .shortName = edited->shortName,
+	    .author = edited->author, .base = edited->base, .mask = edited->mask, .engine = edited->engine};
+	int ok = NativeContentPatch_UpdateCharacter(s_characterReviewIndex, &fields, included);
+	s_contentImportMessage = ok ? LNG_TRACK_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
+	if (!ok) { OtherFX_Play(2, 1); }
+	return ok;
+}
+
+static int ContentImport_SaveModel(const struct NativeCharacterMetadata *entry, int detail, const char *relative, void *context)
+{
+	(void)entry; (void)context;
+	return NativeContentPatch_SetCharacterModel(s_characterReviewIndex, detail, relative);
+}
+
+static int ContentImport_SaveAnimation(const struct NativeCharacterMetadata *entry, int animation, int source, void *context)
+{
+	(void)entry; (void)context;
+	return NativeContentPatch_SetCharacterAnimation(s_characterReviewIndex, animation, source);
+}
+
+static int ContentImport_SaveVoices(const struct NativeCharacterMetadata *entry, int source, bool muteMissing, void *context)
+{
+	(void)entry; (void)context;
+	return NativeContentPatch_SetCharacterVoices(s_characterReviewIndex, source, muteMissing);
+}
+
+static void ContentImport_UpdateCharacter(u32 buttons)
+{
+	const struct NativeCharacterImportCandidate *candidate = NativeContentPatch_Character(s_characterReviewIndex);
+	if (candidate == NULL) { return; }
+	const struct NativeCharacterMetadata *entry = &candidate->metadata;
+	if (s_characterReviewModelsOpen)
+	{
+		static const struct CharacterModelMenuSave save = {ContentImport_SaveModel, ContentImport_SaveAnimation, NULL};
+		s_characterReviewModelsOpen = MM_CharacterModels_Update(&s_characterReviewModels, entry, buttons, &save) != 0;
+		return;
+	}
+	if (s_characterReviewVoicesOpen)
+	{
+		static const struct CharacterVoiceMenuSave save = {ContentImport_SaveVoices, NULL};
+		s_characterReviewVoicesOpen = MM_CharacterVoices_Update(&s_characterReviewVoices, entry, buttons, &save) != 0;
+		return;
+	}
+	if (s_characterReviewEditing)
+	{
+		enum NativeTextEditResult result = NativeTextEdit_Result();
+		if (result == NATIVE_TEXT_EDIT_ACTIVE) { return; }
+		if (result == NATIVE_TEXT_EDIT_ACCEPTED)
+		{
+			struct NativeCharacterMetadata edited = *entry;
+			CharacterEdit_SetText(&edited, s_characterReviewRow, NativeTextEdit_Value());
+			ContentImport_SaveCharacter(&edited, candidate->included);
+		}
+		NativeTextEdit_Close();
+		s_characterReviewEditing = 0;
+		return;
+	}
+	short row = (short)s_characterReviewRow;
+	struct FullScreenMenu_Scroll scroll = {0};
+	FullScreenMenu_NavTapped(buttons, &scroll, &row, CHARACTER_MENU_ROWS);
+	s_characterReviewRow = row;
+	bool back = FullScreenMenu_Back(buttons);
+	bool confirm = !back && FullScreenMenu_Confirm(buttons);
+	if (back || (confirm && row == CHARACTER_MENU_BACK))
+	{
+		MM_ContentImport_Discard();
+		return;
+	}
+	int direction = (buttons & BTN_LEFT) != 0 ? -1 : 1;
+	bool change = confirm || (buttons & (BTN_LEFT | BTN_RIGHT)) != 0;
+	if (row == CHARACTER_MENU_SELECTOR && change)
+	{
+		int count = (int)NativeContentPatch_CharacterCount();
+		s_characterReviewIndex = (s_characterReviewIndex + count + direction) % count;
+	}
+	else if (row == CHARACTER_MENU_STATUS && change)
+	{
+		ContentImport_SaveCharacter(entry, !candidate->included);
+	}
+	else if ((row == CHARACTER_MENU_BASE || row == CHARACTER_MENU_MASK || row == CHARACTER_MENU_ENGINE) && change)
+	{
+		struct NativeCharacterMetadata edited = *entry;
+		CharacterEdit_Step(&edited, row, direction);
+		ContentImport_SaveCharacter(&edited, candidate->included);
+	}
+	else if (confirm && row >= CHARACTER_MENU_NAME && row <= CHARACTER_MENU_AUTHOR)
+	{
+		s_characterReviewEditing = CharacterEdit_BeginText(entry, row);
+	}
+	else if (confirm && (row == CHARACTER_MENU_MODELS || row == CHARACTER_MENU_ANIMATIONS))
+	{
+		enum CharacterModelMenuPage page = row == CHARACTER_MENU_MODELS ? CHARACTER_MODEL_MENU_MODELS : CHARACTER_MODEL_MENU_ANIMATIONS;
+		s_characterReviewModelsOpen = MM_CharacterModels_Open(&s_characterReviewModels, entry, page) != 0;
+		if (!s_characterReviewModelsOpen) { s_contentImportMessage = LNG_EXPANDED_CHARACTERS_MODELS_FAILED; }
+	}
+	else if (confirm && row == CHARACTER_MENU_VOICES)
+	{
+		MM_CharacterVoices_Open(&s_characterReviewVoices);
+		s_characterReviewVoicesOpen = true;
+	}
+	else if (confirm && row == CHARACTER_MENU_ACTION)
+	{
+		MM_ContentImport_ConfirmCharacters();
+	}
+}
+

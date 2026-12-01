@@ -22,12 +22,6 @@ enum CsPathModelKind
 
 enum CsThreadConstants
 {
-	CS_PODIUM_SECOND_HIDE_START_FRAME = 0x65,
-	CS_PODIUM_SECOND_HIDE_FRAME_COUNT = 0x87,
-	CS_PODIUM_SECOND_DEPTH_BIAS_RESTORE = 2,
-	CS_PODIUM_FIRST_HIDE_START_FRAME = 0x83,
-	CS_PODIUM_FIRST_HIDE_FRAME_COUNT = 0x69,
-	CS_PODIUM_FIRST_DEPTH_BIAS_RESTORE = 6,
 	CS_FADE_FROM_BLACK_CURRENT = 0x1fff,
 	CS_FADE_FROM_BLACK_TARGET = FP_ONE,
 	CS_FADE_FROM_BLACK_STEP = -0x2aa,
@@ -145,43 +139,7 @@ int CS_Thread_UseOpcode(struct Instance *instance, struct CutsceneObj *cs)
 			instance->vertSplit = CS_VERT_SPLIT;
 		}
 
-		if ((s32)instance->model->id == (s32)(u8)gGT->podium_modelIndex_Second)
-		{
-			if ((u32)(CS_PODIUM_CAMERA_FRAME - CS_PODIUM_SECOND_HIDE_START_FRAME) < CS_PODIUM_SECOND_HIDE_FRAME_COUNT)
-			{
-				instance->flags |= HIDE_MODEL;
-			}
-			else
-			{
-				if ((instance->flags & HIDE_MODEL) == 0)
-				{
-					goto afterPodiumSecondModelCheck;
-				}
-				instance->depthBiasNormal -= CS_PODIUM_SECOND_DEPTH_BIAS_RESTORE;
-				instance->depthBiasSecondary -= CS_PODIUM_SECOND_DEPTH_BIAS_RESTORE;
-				instance->flags &= ~HIDE_MODEL;
-			}
-		}
-	afterPodiumSecondModelCheck:
-
-		if ((s32)instance->model->id == (s32)(u8)gGT->podium_modelIndex_First)
-		{
-			if ((u32)(CS_PODIUM_CAMERA_FRAME - CS_PODIUM_FIRST_HIDE_START_FRAME) < CS_PODIUM_FIRST_HIDE_FRAME_COUNT)
-			{
-				instance->flags |= HIDE_MODEL;
-			}
-			else
-			{
-				if ((instance->flags & HIDE_MODEL) == 0)
-				{
-					goto afterPodiumFirstModelCheck;
-				}
-				instance->depthBiasNormal -= CS_PODIUM_FIRST_DEPTH_BIAS_RESTORE;
-				instance->depthBiasSecondary -= CS_PODIUM_FIRST_DEPTH_BIAS_RESTORE;
-				instance->flags &= ~HIDE_MODEL;
-			}
-		}
-	afterPodiumFirstModelCheck:
+		CS_Podium_UpdateRankVisibility(instance);
 
 		if ((cs->flags & CS_FLAG_ADV_CHAR_SELECT_LOGIC) != 0)
 		{
@@ -1630,6 +1588,61 @@ thTick_subtitles:
 	}
 }
 
+// Only the top step gets the victory dance. A co-op team that won shares it with
+// the racer on the second step, who is a teammate rather than a loser.
+static b32 CS_Thread_DanceCelebrates(s32 modelID)
+{
+	return modelID == GAME_TRACKER->podium_modelIndex_First ||
+	       (GAME_TRACKER->podium_secondPlaceCelebrates && modelID == GAME_TRACKER->podium_modelIndex_Second);
+}
+
+static char *CS_Thread_DanceScript(s32 dance, b32 celebrates)
+{
+	return celebrates ? CS_SCRIPT(danceFirstScripts)[dance] : CS_SCRIPT(danceOtherScripts)[dance];
+}
+
+// Starts the decoded opcode with an inclusive random duration from its short bounds.
+static void CS_Thread_BeginOpcode(struct CutsceneObj *cs)
+{
+	cs->animFrame32 = cs->metadataMeta->arg0.i;
+	s32 random = MixRNG_Scramble();
+	struct CsOpcodeMeta *meta = cs->metadataMeta;
+	cs->opcodeDuration =
+	    meta->frameStart +
+	    (s16)((((random >> CS_RANDOM_DURATION_SHIFT) & CS_RANDOM_DURATION_MASK) * ((meta->frameEnd - meta->frameStart) + 1)) >> FRACTIONAL_BITS);
+}
+
+static b32 CS_Thread_ModelAnimates(const struct Model *model)
+{
+	for (s32 i = 0; i < model->numHeaders; i++)
+	{
+		if (model->headers[i].numAnimations != 0) { return true; }
+	}
+	return false;
+}
+
+void CS_Thread_SetPodiumModel(struct Thread *t, struct Model *model, b32 celebrates)
+{
+	if (t == NULL || t->inst == NULL || model == NULL) { return; }
+	struct CutsceneObj *cs = t->object;
+	s32 modelID = t->inst->model->id;
+	u32 dance = (u32)(modelID - STATIC_CRASHDANCE);
+	t->inst->model = model;
+	if (!CS_Thread_ModelAnimates(model))
+	{
+		CS_ScriptCmd_OpcodeAt(cs, CS_SCRIPT(script_default));
+	}
+	else if (dance < CS_DANCE_MODEL_SCRIPT_COUNT && celebrates != CS_Thread_DanceCelebrates(modelID))
+	{
+		CS_ScriptCmd_OpcodeAt(cs, CS_Thread_DanceScript((s32)dance, celebrates));
+	}
+	else
+	{
+		return;
+	}
+	CS_Thread_BeginOpcode(cs);
+}
+
 struct Thread *CS_Thread_Init(s32 modelID, const char *name, struct CsThreadInitData *initData, s16 yawOffset, struct Thread *parent)
 {
 	struct CutsceneObj *cs;
@@ -1637,9 +1650,7 @@ struct Thread *CS_Thread_Init(s32 modelID, const char *name, struct CsThreadInit
 	struct Thread *t;
 	char *scriptPtr;
 	u32 bucket;
-	struct CsOpcodeMeta *meta;
 	s32 value;
-	s32 random;
 
 	if (modelID == NOFUNC)
 	{
@@ -1759,34 +1770,14 @@ struct Thread *CS_Thread_Init(s32 modelID, const char *name, struct CsThreadInit
 		}
 		else
 		{
-			// Only the top step gets the victory dance. A co-op team that won shares
-			// it with the racer on the second step, who is a teammate rather than a
-			// loser.
-			b32 isWinner = (modelID == GAME_TRACKER->podium_modelIndex_First) ||
-			              (GAME_TRACKER->podium_secondPlaceCelebrates && (modelID == GAME_TRACKER->podium_modelIndex_Second));
-
-			if (isWinner)
-			{
-				CS_ScriptCmd_OpcodeAt(cs, CS_SCRIPT(danceFirstScripts)[value]);
-			}
-			else
-			{
-				CS_ScriptCmd_OpcodeAt(cs, CS_SCRIPT(danceOtherScripts)[value]);
-			}
+			CS_ScriptCmd_OpcodeAt(cs, CS_Thread_DanceScript(value, CS_Thread_DanceCelebrates(modelID)));
 		}
 	}
 
 
 after_opcode:
 
-	cs->animFrame32 = cs->metadataMeta->arg0.i;
-
-	// Select an inclusive random duration from the decoded opcode's short bounds.
-	random = MixRNG_Scramble();
-	meta = cs->metadataMeta;
-	cs->opcodeDuration =
-	    meta->frameStart +
-	    (s16)((((random >> CS_RANDOM_DURATION_SHIFT) & CS_RANDOM_DURATION_MASK) * ((meta->frameEnd - meta->frameStart) + 1)) >> FRACTIONAL_BITS);
+	CS_Thread_BeginOpcode(cs);
 
 	if (inst != NULL)
 	{

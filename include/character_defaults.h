@@ -1,0 +1,37 @@
+#ifndef CTR_CHARACTER_DEFAULTS_H
+#define CTR_CHARACTER_DEFAULTS_H
+
+#include <common.h>
+
+// Retail default mask: Aku Aku for the heroes, Uka Uka for everyone else.
+static inline bool Character_RetailUsesAku(int character)
+{
+	return character == CRASH_BANDICOOT || character == COCO_BANDICOOT || character == POLAR || character == PURA ||
+	       character == PENTA_PENGUIN;
+}
+
+// A custom selection applies only while the driver still races as its base.
+static inline bool CustomCharacter_IsSelected(int driverID)
+{
+	if (driverID < 0 || driverID >= (int)len(sdata->customCharacters)) { return false; }
+	const struct CustomCharacterSelection *selection = &sdata->customCharacters[driverID];
+	return selection->identity[0] != '\0' && selection->baseID >= 0 &&
+	       selection->baseID < GAME_CHARACTER_COUNT && data.characterIDs[driverID] == selection->baseID;
+}
+
+// Defaults before engine selection and mask modes: a selected custom character's
+// own, otherwise its retail character's.
+static inline int Character_DriverEngine(int driver)
+{
+	if (CustomCharacter_IsSelected(driver)) { return sdata->customCharacters[driver].engine; }
+	int character = driver >= 0 && driver < (int)len(data.characterIDs) ? data.characterIDs[driver] : -1;
+	return character >= 0 && character < GAME_CHARACTER_COUNT ? GAME_CHARACTER_METADATA[character].engineID : BALANCED;
+}
+
+static inline bool Character_DriverUsesAku(int driver)
+{
+	if (CustomCharacter_IsSelected(driver)) { return sdata->customCharacters[driver].maskAku; }
+	return driver >= 0 && driver < (int)len(data.characterIDs) && Character_RetailUsesAku(data.characterIDs[driver]);
+}
+
+#endif

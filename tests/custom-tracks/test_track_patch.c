@@ -4,24 +4,12 @@
 #include <platform/custom-tracks/native_track_validate.c>
 #include <platform/custom-tracks/native_track_file.c>
 #include <platform/custom-tracks/native_track_import.c>
-#include <platform/custom-tracks/native_track_patch.c>
+#include <platform/custom-characters/native_character_model.c>
+#include <platform/custom-characters/native_character_library.c>
+#include <platform/custom-characters/native_character_import.c>
+#include <platform/custom-content/native_content_patch.c>
+#include <custom-characters/character_import_fixture.h>
 
-static void PatchTest_Write(const char *path, const void *data, size_t size)
-{
-	FILE *file = fopen(path, "wb");
-	if (file == NULL || fwrite(data, 1, size, file) != size || fclose(file) != 0)
-	{
-		CtrTest_Bail("cannot write patch fixture");
-	}
-}
-
-static void PatchTest_U32(unsigned char *out, uint32_t value)
-{
-	for (int i = 0; i < 4; i++)
-	{
-		out[i] = (unsigned char)(value >> (8 * i));
-	}
-}
 
 static void PatchTest_Disc(const char *root)
 {
@@ -38,20 +26,20 @@ static void PatchTest_Disc(const char *root)
 	memcpy(pvd + 1, "CD001", 5);
 	pvd[156] = 34;
 	pvd[181] = 2;
-	PatchTest_U32(pvd + 158, 20);
-	PatchTest_U32(pvd + 166, PATCH_DISC_DATA_BYTES);
+	CtrTest_PutLE32(pvd + 158, 20);
+	CtrTest_PutLE32(pvd + 166, PATCH_DISC_DATA_BYTES);
 	unsigned char *record = image + 20 * PATCH_DISC_RAW_BYTES + PATCH_DISC_DATA_OFFSET;
 	record[0] = 46;
 	record[32] = 13;
 	memcpy(record + 33, "BIGFILE.BIG;1", 13);
-	PatchTest_U32(record + 2, 21);
-	PatchTest_U32(record + 10, 3000);
+	CtrTest_PutLE32(record + 2, 21);
+	CtrTest_PutLE32(record + 10, 3000);
 	memset(image + 21 * PATCH_DISC_RAW_BYTES + PATCH_DISC_DATA_OFFSET, 42, PATCH_DISC_DATA_BYTES);
 	memset(image + 22 * PATCH_DISC_RAW_BYTES + PATCH_DISC_DATA_OFFSET, 43, PATCH_DISC_DATA_BYTES);
 	char disc[PATCH_PATH_BYTES], output[PATCH_PATH_BYTES];
 	TrackPatch_Path(disc, root, "fixture.bin");
 	TrackPatch_Path(output, root, "extracted.big");
-	PatchTest_Write(disc, image, sizeof(image));
+	CtrTest_WriteFile(disc, image, sizeof(image));
 	SDL_AtomicInt cancel = {0};
 	CTR_TEST_CHECK(PatchDisc_ExtractBig(disc, output, &cancel), "a raw MODE2 image yields its BIGFILE without mounting the game CD");
 	unsigned char extracted[3001] = {0};
@@ -64,14 +52,14 @@ static void PatchTest_Disc(const char *root)
 	CTR_TEST_CHECK(!PatchDisc_ExtractBig(disc, output, &cancel), "ROM extraction observes cancellation");
 	SDL_SetAtomicInt(&cancel, 0);
 	record[32] = 200;
-	PatchTest_Write(disc, image, sizeof(image));
+	CtrTest_WriteFile(disc, image, sizeof(image));
 	CTR_TEST_CHECK(!PatchDisc_ExtractBig(disc, output, &cancel), "an out-of-bounds ISO name is refused");
 	unsigned char big[PATCH_DISC_DATA_BYTES * 2] = {0};
-	PatchTest_U32(big + 4, 1);
-	PatchTest_U32(big + 8, 1);
-	PatchTest_U32(big + 12, 3);
+	CtrTest_PutLE32(big + 4, 1);
+	CtrTest_PutLE32(big + 8, 1);
+	CtrTest_PutLE32(big + 12, 3);
 	memcpy(big + PATCH_DISC_DATA_BYTES, "LOD", 3);
-	PatchTest_Write(disc, big, sizeof(big));
+	CtrTest_WriteFile(disc, big, sizeof(big));
 	CTR_TEST_CHECK(TrackPatch_BigEntry(disc, 0, output), "a referenced BIGFILE entry can be extracted independently of its LOD name");
 	size_t size = 0;
 	char *data = SDL_LoadFile(output, &size);
@@ -79,9 +67,37 @@ static void PatchTest_Disc(const char *root)
 	               "BIGFILE entry extraction respects its exact length");
 	SDL_free(data);
 	CTR_TEST_CHECK(!TrackPatch_BigEntry(disc, 1, output), "a BIGFILE index outside the table is rejected");
-	PatchTest_U32(big + 12, PATCH_DISC_DATA_BYTES + 1);
-	PatchTest_Write(disc, big, sizeof(big));
+	CtrTest_PutLE32(big + 12, PATCH_DISC_DATA_BYTES + 1);
+	CtrTest_WriteFile(disc, big, sizeof(big));
 	CTR_TEST_CHECK(!TrackPatch_BigEntry(disc, 0, output), "a BIGFILE entry outside the archive is rejected");
+}
+
+static void PatchTest_RetailNames(const char *root)
+{
+	CTR_TEST_SECTION("retail names for an extended BIGFILE");
+	char work[PATCH_PATH_BYTES], path[PATCH_PATH_BYTES];
+	SDL_PathInfo info;
+	TrackPatch_Path(work, root, "retail-names");
+	TrackPatch_Path(path, work, "patched");
+	SDL_CreateDirectory(path);
+	static const char original[] = "levels\\a\\data.lev\r\nempty.bin\r\nmodels\\b.ctr\r\n";
+	static const char patched[] = "file_0000.bin\r\nfile_0001.bin\r\nfile_0002.bin\r\nfile_0003.bin\r\n";
+	TrackPatch_Path(path, work, "original.txt");
+	CtrTest_WriteFile(path, original, sizeof(original) - 1);
+	TrackPatch_Path(path, work, "patched.txt");
+	CtrTest_WriteFile(path, patched, sizeof(patched) - 1);
+	const char *written[] = {"patched/file_0000.bin", "patched/file_0002.bin", "patched/file_0003.bin"};
+	for (size_t i = 0; i < SDL_arraysize(written); i++)
+	{
+		TrackPatch_Path(path, work, written[i]);
+		CtrTest_WriteFile(path, "x", 1);
+	}
+	CTR_TEST_CHECK(ContentPatch_NameRetailEntries(work), "unnamed entries of an extended BIGFILE are named by retail index");
+	CTR_TEST_CHECK(TrackPatch_Path(path, work, "patched/levels/a/data.lev") && SDL_GetPathInfo(path, &info) &&
+	               TrackPatch_Path(path, work, "patched/models/b.ctr") && SDL_GetPathInfo(path, &info),
+	               "retail indices take their retail paths, skipping entries bigtool left unwritten");
+	CTR_TEST_CHECK(TrackPatch_Path(path, work, "patched/file_0003.bin") && SDL_GetPathInfo(path, &info),
+	               "entries the patch appended keep bigtool's name");
 }
 
 static void PatchTest_Review(const char *root, const char *source)
@@ -97,12 +113,13 @@ static void PatchTest_Review(const char *root, const char *source)
 	               "a validated candidate can be prepared outside the live library");
 	memset(&s_trackPatchJob, 0, sizeof(s_trackPatchJob));
 	s_trackPatchJob.reviewReady = 1;
+	s_trackPatchJob.resultCount = 1;
 	SDL_strlcpy(s_trackPatchJob.assets, assets, sizeof(s_trackPatchJob.assets));
 	SDL_strlcpy(s_trackPatchJob.work, work, sizeof(s_trackPatchJob.work));
 	SDL_PathInfo info;
-	CTR_TEST_CHECK(NativeTrackPatch_ReviewDirectory() != NULL && !SDL_GetPathInfo(library, &info),
+	CTR_TEST_CHECK(NativeContentPatch_ReviewDirectory() != NULL && !SDL_GetPathInfo(library, &info),
 	               "prepared candidates are visible to review but not installed");
-	CTR_TEST_CHECK(NativeTrackPatch_ReviewDiscard() && !SDL_GetPathInfo(work, &info) && !SDL_GetPathInfo(library, &info),
+	CTR_TEST_CHECK(NativeContentPatch_ReviewDiscard() && !SDL_GetPathInfo(work, &info) && !SDL_GetPathInfo(library, &info),
 	               "discard removes only the temporary import and does not create the library");
 	SDL_CreateDirectory(prepared);
 	CTR_TEST_CHECK(NativeTrackImport_Directory(prepared, source, "candidate") == LNG_TRACK_RESULT_OK,
@@ -113,24 +130,25 @@ static void PatchTest_Review(const char *root, const char *source)
 	               "a third candidate can be excluded while retaining its music");
 	char sca[PATCH_PATH_BYTES];
 	TrackPatch_Path(sca, prepared, "candidate/track.sca");
-	PatchTest_Write(sca, "first", 5);
+	CtrTest_WriteFile(sca, "first", 5);
 	TrackPatch_Path(sca, prepared, "other/track.sca");
-	PatchTest_Write(sca, "second", 6);
+	CtrTest_WriteFile(sca, "second", 6);
 	TrackPatch_Path(sca, prepared, "discard/track.sca");
-	PatchTest_Write(sca, "excluded music", 14);
+	CtrTest_WriteFile(sca, "excluded music", 14);
 	s_trackPatchJob.reviewReady = 1;
+	s_trackPatchJob.resultCount = 3;
 	SDL_strlcpy(s_trackPatchJob.work, work, sizeof(s_trackPatchJob.work));
-	CTR_TEST_CHECK(NativeTrackPatch_ReviewSetMusic("local:candidate", "local:discard") &&
-	               NativeTrackPatch_ReviewSetMusic("local:other", "local:candidate"),
+	CTR_TEST_CHECK(NativeContentPatch_ReviewSetMusic("local:candidate", "local:discard") &&
+	               NativeContentPatch_ReviewSetMusic("local:other", "local:candidate"),
 	               "review can select music from other candidates");
-	CTR_TEST_CHECK(NativeTrackPatch_ReviewSetIncluded("local:discard", 0) &&
-	               !NativeTrackPatch_ReviewIncluded("local:discard"), "a candidate can be excluded without deleting its files");
-	CTR_TEST_CHECK(NativeTrackPatch_ReviewSetIncluded("local:candidate", 0) && NativeTrackPatch_ReviewSetIncluded("local:other", 0) &&
-	               NativeTrackPatch_ReviewCommit() != LNG_TRACK_RESULT_OK && NativeTrackPatch_ReviewDirectory() != NULL,
+	CTR_TEST_CHECK(NativeContentPatch_ReviewSetIncluded("local:discard", 0) &&
+	               !NativeContentPatch_ReviewIncluded("local:discard"), "a candidate can be excluded without deleting its files");
+	CTR_TEST_CHECK(NativeContentPatch_ReviewSetIncluded("local:candidate", 0) && NativeContentPatch_ReviewSetIncluded("local:other", 0) &&
+	               NativeContentPatch_ReviewCommit() != LNG_TRACK_RESULT_OK && NativeContentPatch_ReviewDirectory() != NULL,
 	               "publishing no tracks fails while retaining the review");
-	CTR_TEST_CHECK(NativeTrackPatch_ReviewSetIncluded("local:candidate", 1) && NativeTrackPatch_ReviewSetIncluded("local:other", 1),
+	CTR_TEST_CHECK(NativeContentPatch_ReviewSetIncluded("local:candidate", 1) && NativeContentPatch_ReviewSetIncluded("local:other", 1),
 	               "excluded candidates can be reselected");
-	CTR_TEST_CHECK(NativeTrackPatch_ReviewCommit() == LNG_TRACK_RESULT_OK && SDL_GetPathInfo(library, &info) && !SDL_GetPathInfo(work, &info),
+	CTR_TEST_CHECK(NativeContentPatch_ReviewCommit() == LNG_TRACK_RESULT_OK && SDL_GetPathInfo(library, &info) && !SDL_GetPathInfo(work, &info),
 	               "confirm publishes the candidate and removes the temporary import");
 	TrackPatch_Path(sca, library, "candidate/track.sca");
 	size_t musicSize = 0;
@@ -152,29 +170,29 @@ static void PatchTest_Review(const char *root, const char *source)
 	CTR_TEST_CHECK(candidate != NULL && candidate->music != NULL && strcmp(candidate->music, "custom") == 0,
 	               "the installed manifest stores only custom, not the source identity");
 	NativeTrackRegistry_Destroy(published);
-	CTR_TEST_CHECK(NativeTrackPatch_ReviewDirectory() == NULL, "a committed review cannot be committed twice");
+	CTR_TEST_CHECK(NativeContentPatch_ReviewDirectory() == NULL, "a committed review cannot be committed twice");
 	memset(&s_trackPatchJob, 0, sizeof(s_trackPatchJob));
 	TrackPatch_Path(assets, root, "folder-review-assets");
 	SDL_CreateDirectory(assets);
 	TrackPatch_Path(library, assets, "tracks");
-	CTR_TEST_CHECK(NativeTrackPatch_PrepareFolder(assets, source) == LNG_TRACK_RESULT_OK && NativeTrackPatch_ReviewDirectory() != NULL &&
+	CTR_TEST_CHECK(NativeContentPatch_PrepareFolder(assets, source) == LNG_TRACK_RESULT_OK && NativeContentPatch_ReviewDirectory() != NULL &&
 	               !SDL_GetPathInfo(library, &info), "folder imports also prepare without publishing");
-	CTR_TEST_CHECK(NativeTrackPatch_ReviewDiscardStart(), "discarding a folder import starts background cleanup");
+	CTR_TEST_CHECK(NativeContentPatch_ReviewDiscardStart(), "discarding a folder import starts background cleanup");
 	int discardResult;
-	while ((discardResult = NativeTrackPatch_Poll()) == 0) { SDL_Delay(1); }
-	CTR_TEST_CHECK(discardResult == 1 && NativeTrackPatch_ReviewDirectory() == NULL &&
+	while ((discardResult = NativeContentPatch_Poll()) == 0) { SDL_Delay(1); }
+	CTR_TEST_CHECK(discardResult == 1 && NativeContentPatch_ReviewDirectory() == NULL &&
 	               SDL_GetPathInfo(source, &info) && !SDL_GetPathInfo(library, &info),
 	               "background cleanup removes the review and preserves the user's source");
-	CTR_TEST_CHECK(NativeTrackPatch_PrepareFolder(assets, source) == LNG_TRACK_RESULT_OK, "a discarded folder can be prepared again");
-	struct NativeTrackRegistry *registry = NativeTrackLibrary_Scan(NativeTrackPatch_ReviewDirectory(), NULL);
+	CTR_TEST_CHECK(NativeContentPatch_PrepareFolder(assets, source) == LNG_TRACK_RESULT_OK, "a discarded folder can be prepared again");
+	struct NativeTrackRegistry *registry = NativeTrackLibrary_Scan(NativeContentPatch_ReviewDirectory(), NULL);
 	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE);
 	CTR_TEST_CHECK(NativeTrackLibrary_SetMusic(track, -1, 1), "review saves music in the candidate manifest");
 	char identity[256];
 	SDL_strlcpy(identity, track != NULL ? track->identity : "", sizeof(identity));
 	NativeTrackRegistry_Destroy(registry);
-	CTR_TEST_CHECK(NativeTrackPatch_ReviewUpdate(identity, "Edited Circuit", "Example Author") == LNG_TRACK_RESULT_OK,
+	CTR_TEST_CHECK(NativeContentPatch_ReviewUpdate(identity, "Edited Circuit", "Example Author") == LNG_TRACK_RESULT_OK,
 	               "review can edit candidate title and attribution");
-	registry = NativeTrackLibrary_Scan(NativeTrackPatch_ReviewDirectory(), NULL);
+	registry = NativeTrackLibrary_Scan(NativeContentPatch_ReviewDirectory(), NULL);
 	track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE);
 	CTR_TEST_CHECK(track != NULL && NativeTrackLibrary_Music(track) == NATIVE_TRACK_DEFAULT_RETAIL_MUSIC,
 	               "editing metadata repairs custom music when the candidate has no SCA");
@@ -182,27 +200,27 @@ static void PatchTest_Review(const char *root, const char *source)
 	               track->author != NULL && strcmp(track->author, "Example Author") == 0,
 	               "editing preserves identity and persists both values in the staged metadata");
 	NativeTrackRegistry_Destroy(registry);
-	CTR_TEST_CHECK(NativeTrackPatch_ReviewUpdate(identity, "Renamed Circuit", "") == LNG_TRACK_RESULT_OK,
+	CTR_TEST_CHECK(NativeContentPatch_ReviewUpdate(identity, "Renamed Circuit", "") == LNG_TRACK_RESULT_OK,
 	               "editing again replaces the staged metadata and may clear the author");
-	registry = NativeTrackLibrary_Scan(NativeTrackPatch_ReviewDirectory(), NULL);
+	registry = NativeTrackLibrary_Scan(NativeContentPatch_ReviewDirectory(), NULL);
 	track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE);
 	CTR_TEST_CHECK(track != NULL && strcmp(track->title, "Renamed Circuit") == 0 && track->author == NULL,
 	               "replacement keeps the manifest readable without an author");
 	NativeTrackRegistry_Destroy(registry);
-	CTR_TEST_CHECK(NativeTrackPatch_ReviewUpdate(identity, "Invalid\nTitle", "") != LNG_TRACK_RESULT_OK,
+	CTR_TEST_CHECK(NativeContentPatch_ReviewUpdate(identity, "Invalid\nTitle", "") != LNG_TRACK_RESULT_OK,
 	               "metadata cannot inject extra manifest lines");
-	CTR_TEST_CHECK(NativeTrackPatch_ReviewUpdate(identity, "Title", "   ") != LNG_TRACK_RESULT_OK,
+	CTR_TEST_CHECK(NativeContentPatch_ReviewUpdate(identity, "Title", "   ") != LNG_TRACK_RESULT_OK,
 	               "whitespace-only attribution cannot produce an invalid manifest");
-	CTR_TEST_CHECK(NativeTrackPatch_ReviewCommitStart(), "confirmation starts a background installation");
+	CTR_TEST_CHECK(NativeContentPatch_ReviewCommitStart(), "confirmation starts a background installation");
 	int result;
-	while ((result = NativeTrackPatch_Poll()) == 0) { SDL_Delay(1); }
-	struct NativeTrackRegistry *installed = NativeTrackPatch_TakeRegistry();
+	while ((result = NativeContentPatch_Poll()) == 0) { SDL_Delay(1); }
+	struct NativeTrackRegistry *installed = NativeContentPatch_TakeRegistry();
 	CTR_TEST_CHECK(result == 1 && installed != NULL && NativeTrackRegistry_Count(installed) == 1 &&
 	               SDL_GetPathInfo(library, &info), "background confirmation publishes and scans the folder import");
 	NativeTrackRegistry_Destroy(installed);
-	CTR_TEST_CHECK(NativeTrackPatch_PrepareFolder(assets, source) == LNG_TRACK_RESULT_OK,
+	CTR_TEST_CHECK(NativeContentPatch_PrepareFolder(assets, source) == LNG_TRACK_RESULT_OK,
 	               "another folder import can be reviewed after installation");
-	const char *reviewDirectory = NativeTrackPatch_ReviewDirectory();
+	const char *reviewDirectory = NativeContentPatch_ReviewDirectory();
 	registry = NativeTrackLibrary_Scan(reviewDirectory, NULL);
 	track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE);
 	CTR_TEST_CHECK(track != NULL && NativeTrackRegistry_Count(registry) == 1 &&
@@ -210,7 +228,7 @@ static void PatchTest_Review(const char *root, const char *source)
 	               strcmp(track->title, "Renamed Circuit") != 0,
 	               "a later review scans the new temporary import, not the previously installed library");
 	NativeTrackRegistry_Destroy(registry);
-	CTR_TEST_CHECK(NativeTrackPatch_ReviewDiscard(), "the later review can be discarded independently");
+	CTR_TEST_CHECK(NativeContentPatch_ReviewDiscard(), "the later review can be discarded independently");
 	memset(&s_trackPatchJob, 0, sizeof(s_trackPatchJob));
 }
 
@@ -238,9 +256,9 @@ static void PatchTest_Collect(const char *root)
 			if (side && i == 0) { lev[8] = 17; }
 			if (side && i == 1) { vrm[28] = 77; }
 			TrackPatch_Path(path, directory, "data.lev");
-			PatchTest_Write(path, lev, sizeof(lev));
+			CtrTest_WriteFile(path, lev, sizeof(lev));
 			TrackPatch_Path(path, directory, "data.vrm");
-			PatchTest_Write(path, vrm, sizeof(vrm));
+			CtrTest_WriteFile(path, vrm, sizeof(vrm));
 		}
 	}
 	char cloneSource[PATCH_PATH_BYTES], cloneTarget[PATCH_PATH_BYTES];
@@ -257,13 +275,13 @@ static void PatchTest_Collect(const char *root)
 	CTR_TEST_CHECK(TrackPatch_DuplicatePair(patchedRoot, 2, accepted, 1) == 1, "matching LEV and VRM are detected as duplicates");
 	TrackPatch_Path(cloneTarget, root, "patched/levels/tracks/desert2/1P/data.vrm");
 	unsigned char differentVrm[] = {1, 2, 3};
-	PatchTest_Write(cloneTarget, differentVrm, sizeof(differentVrm));
+	CtrTest_WriteFile(cloneTarget, differentVrm, sizeof(differentVrm));
 	CTR_TEST_CHECK(TrackPatch_DuplicatePair(patchedRoot, 2, accepted, 1) == 0, "matching geometry with different textures remains distinct");
 	CTR_TEST_CHECK(SDL_CopyFile(cloneSource, cloneTarget), "duplicate fixture restores the matching VRM");
 	int count = 0;
 	unsigned char credits[] = "created by Example Author";
 	struct PatchMusic music = {.menu = {credits, sizeof(credits)}};
-	enum ExpandedLngString error = TrackPatch_Collect(&job, root, &count, &music);
+	enum ExpandedLngString error = TrackPatch_Collect(job.name, &job.cancel, root, &count, &music);
 	if (error != LNG_TRACK_RESULT_OK) { printf("Discovery error: %d\n", error); }
 	CTR_TEST_CHECK(error == LNG_TRACK_RESULT_OK && count == 2, "identical LEV/VRM pairs are imported once while distinct pairs remain separate");
 	char prepared[PATCH_PATH_BYTES];
@@ -285,7 +303,7 @@ static void PatchTest_Collect(const char *root)
 	TrackPatch_Path(source, prepared, "Example-proto9");
 	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "Example-proto9") == LNG_TRACK_RESULT_OK,
 	               "the publication conflict fixture is installed");
-	CTR_TEST_CHECK(TrackPatch_InstallPrepared(&job, prepared, library) != LNG_TRACK_RESULT_OK,
+	CTR_TEST_CHECK(TrackPatch_InstallPrepared(&job.tracks, &job.cancel, prepared, library) != LNG_TRACK_RESULT_OK,
 	               "an import cannot overwrite an installed circuit");
 	registry = NativeTrackLibrary_Scan(library, &scan);
 	CTR_TEST_CHECK(registry != NULL && scan.installed == 1 &&
@@ -293,9 +311,9 @@ static void PatchTest_Collect(const char *root)
 	               "a multi-circuit conflict preserves existing content and rolls back newly published tracks");
 	NativeTrackRegistry_Destroy(registry);
 	SDL_SetAtomicInt(&job.cancel, 1);
-	CTR_TEST_CHECK(TrackPatch_Collect(&job, root, &count, NULL) == LNG_EXPANDED_PATCH_CANCELLED, "cancellation stops circuit discovery");
+	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL) == LNG_EXPANDED_PATCH_CANCELLED, "cancellation stops circuit discovery");
 	SDL_SetAtomicInt(&job.cancel, 0);
-	TrackPatch_RemoveTree(prepared);
+	NativeExternalFile_RemoveTree(prepared);
 	for (int i = 0; i < 3; i++)
 	{
 		char original[PATCH_PATH_BYTES], patched[PATCH_PATH_BYTES], relative[180];
@@ -305,12 +323,65 @@ static void PatchTest_Collect(const char *root)
 		TrackPatch_Path(patched, root, relative);
 		SDL_CopyFile(original, patched);
 	}
-	CTR_TEST_CHECK(TrackPatch_Collect(&job, root, &count, NULL) != LNG_TRACK_RESULT_OK && count == 0,
-	               "an unchanged ROM never installs retail circuits as custom content");
+	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL) == LNG_TRACK_RESULT_OK && count == 0,
+	               "unchanged circuits produce no candidates without preventing other detectors from running");
 	char missing[PATCH_PATH_BYTES];
 	TrackPatch_Path(missing, root, "patched/levels/tracks/proto8/1P/data.vrm");
 	SDL_RemovePath(missing);
-	CTR_TEST_CHECK(TrackPatch_Collect(&job, root, &count, NULL) != LNG_TRACK_RESULT_OK, "an incomplete extracted pair is an error, not a guessed match");
+	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL) != LNG_TRACK_RESULT_OK, "an incomplete extracted pair is an error, not a guessed match");
+}
+
+static void PatchTest_MixedCharacters(const char *root)
+{
+	CTR_TEST_SECTION("mixed track and character publication");
+	char work[PATCH_PATH_BYTES], assets[PATCH_PATH_BYTES], prepared[PATCH_PATH_BYTES], library[PATCH_PATH_BYTES];
+	char source[PATCH_PATH_BYTES];
+	TrackPatch_Path(work, root, "character-work");
+	TrackPatch_Path(assets, root, "character-assets");
+	TrackPatch_Path(prepared, work, "prepared");
+	TrackPatch_Path(library, assets, "tracks");
+	SDL_CreateDirectory(prepared);
+	SDL_CreateDirectory(assets);
+	CharacterImportFixture_WriteRetail(work);
+	CharacterImportFixture_WriteChanged(work);
+	SDL_AtomicInt cancel = {0};
+	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
+	if (NativeCharacterImport_Discover(batch, work, "Example", &cancel) != LNG_TRACK_RESULT_OK || NativeCharacterImport_Count(batch) != 2)
+	{
+		CtrTest_Bail("character fixtures were not discovered");
+	}
+	const struct NativeCharacterImportCandidate *first = NativeCharacterImport_Get(batch, 0);
+	TrackPatch_Path(source, root, "installed/Example-proto9");
+	CTR_TEST_CHECK(NativeTrackImport_Directory(prepared, source, "Mixed") == LNG_TRACK_RESULT_OK,
+	               "a mixed review can contain a validated track alongside character packages");
+	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "Mixed") == LNG_TRACK_RESULT_OK,
+	               "the mixed transaction conflict fixture is installed independently");
+	struct TrackPatchJob job = {.characters = batch};
+	SDL_strlcpy(job.assets, assets, sizeof(job.assets));
+	CTR_TEST_CHECK(ContentPatch_Install(&job, "missing-track-directory", library) == LNG_TRACK_RESULT_OK &&
+	               !job.installedTracks && NativeCharacterImport_Rollback(batch),
+	               "character-only publication does not scan or depend on the prepared track directory");
+	job.resultCount = 1;
+	CTR_TEST_CHECK(ContentPatch_Install(&job, prepared, library) != LNG_TRACK_RESULT_OK,
+	               "a track conflict rejects the mixed transaction");
+	SDL_PathInfo info;
+	CTR_TEST_CHECK(SDL_GetPathInfo(first->metadata.directory, &info) && info.type == SDL_PATHTYPE_DIRECTORY &&
+	               !batch->items[0].published && !batch->items[1].published,
+	               "track publication failure rolls characters back to an editable review, not just out of the installed library");
+	SDL_strlcpy(job.tracks.excluded[0], "local:Mixed", sizeof(job.tracks.excluded[0]));
+	job.tracks.excludedCount = 1;
+	CTR_TEST_CHECK(ContentPatch_Install(&job, prepared, library) == LNG_TRACK_RESULT_OK,
+	               "excluding all tracks still allows the selected characters to be imported");
+	CTR_TEST_CHECK(NativeCharacterImport_Rollback(batch), "test publication is returned to staging before checking stable detection");
+	char mixed[PATCH_PATH_BYTES];
+	TrackPatch_Path(mixed, library, "Mixed");
+	NativeExternalFile_RemoveTree(mixed);
+	job.tracks.excludedCount = 0;
+	CTR_TEST_CHECK(ContentPatch_Install(&job, prepared, library) == LNG_TRACK_RESULT_OK &&
+	               SDL_GetPathInfo(mixed, &info) && batch->items[0].published && batch->items[1].published,
+	               "a successful mixed transaction publishes both the selected track and character packages");
+	CTR_TEST_CHECK(NativeCharacterImport_Rollback(batch), "mixed test characters can be returned to staging for the next discovery check");
+	NativeCharacterImport_Destroy(batch);
 }
 
 static void PatchTest_Author(const char *root)
@@ -335,10 +406,10 @@ static void PatchTest_Author(const char *root)
 	SDL_CreateDirectory(directory);
 	char levPath[PATCH_PATH_BYTES];
 	TrackPatch_Path(levPath, directory, "track.lev");
-	PatchTest_Write(levPath, "LEV", 3);
+	CtrTest_WriteFile(levPath, "LEV", 3);
 	char vrmPath[PATCH_PATH_BYTES];
 	TrackPatch_Path(vrmPath, directory, "track.vrm");
-	PatchTest_Write(vrmPath, "VRM", 3);
+	CtrTest_WriteFile(vrmPath, "VRM", 3);
 	TrackPatch_Path(manifest, directory, "track.ini");
 	struct PatchMusic noCredit = {.menu = {(unsigned char *)absent, sizeof(absent)}};
 	SDL_PathInfo info;
@@ -351,13 +422,13 @@ static void PatchTest_Author(const char *root)
 	CTR_TEST_CHECK(content != NULL && strstr(content, "author = Example Author\n") != NULL,
 	               "the generated manifest contains the detected author");
 	SDL_free(content);
-	PatchTest_Write(manifest, "title = Detected Title\n", strlen("title = Detected Title\n"));
+	CtrTest_WriteFile(manifest, "title = Detected Title\n", strlen("title = Detected Title\n"));
 	CTR_TEST_CHECK(TrackPatch_WriteAuthor(root, "author-track", &music) == LNG_TRACK_RESULT_OK, "a detected author can be added to a detected title");
 	content = SDL_LoadFile(manifest, &size);
 	CTR_TEST_CHECK(content != NULL && strstr(content, "title = Detected Title\n") != NULL &&
 	               strstr(content, "author = Example Author\n") != NULL, "both detected metadata fields survive");
 	SDL_free(content);
-	PatchTest_Write(manifest, "author = Existing\n", strlen("author = Existing\n"));
+	CtrTest_WriteFile(manifest, "author = Existing\n", strlen("author = Existing\n"));
 	CTR_TEST_CHECK(TrackPatch_WriteAuthor(root, "author-track", &music) == LNG_TRACK_RESULT_OK, "existing metadata is preserved");
 	content = SDL_LoadFile(manifest, &size);
 	CTR_TEST_CHECK(content != NULL && strcmp(content, "author = Existing\n") == 0,
@@ -377,18 +448,18 @@ static void PatchTest_Worker(const char *root)
 	CTR_TEST_SECTION("background failure and cleanup");
 	char patch[PATCH_PATH_BYTES];
 	TrackPatch_Path(patch, root, "bad.xdelta");
-	PatchTest_Write(patch, "bad", 3);
-	CTR_TEST_CHECK(NativeTrackPatch_Start(root, patch), "a selected local patch starts a background job");
-	CTR_TEST_CHECK(!NativeTrackPatch_Start(root, patch), "a second job cannot overwrite an active job");
+	CtrTest_WriteFile(patch, "bad", 3);
+	CTR_TEST_CHECK(NativeContentPatch_Start(root, patch, TestRetailSource), "a selected local patch starts a background job");
+	CTR_TEST_CHECK(!NativeContentPatch_Start(root, patch, TestRetailSource), "a second job cannot overwrite an active job");
 	int result;
-	do { result = NativeTrackPatch_Poll(); if (result == 0) { SDL_Delay(1); } } while (result == 0);
-	CTR_TEST_CHECK(result < 0 && NativeTrackPatch_Message() == LNG_EXPANDED_PATCH_MISSING_BIGTOOL,
+	do { result = NativeContentPatch_Poll(); if (result == 0) { SDL_Delay(1); } } while (result == 0);
+	CTR_TEST_CHECK(result < 0 && NativeContentPatch_Message() == LNG_EXPANDED_PATCH_MISSING_BIGTOOL,
 	               "missing local tool dependencies are reported");
 	int cleaned = 1;
 	SDL_EnumerateDirectory(root, PatchTest_NoTemporary, &cleaned);
 	CTR_TEST_CHECK(cleaned, "a failed worker removes its entire temporary directory");
-	CTR_TEST_CHECK(!NativeTrackPatch_Start(root, "wrong.zip"), "only an actual xdelta selection is accepted");
-	NativeTrackPatch_Shutdown();
+	CTR_TEST_CHECK(!NativeContentPatch_Start(root, "wrong.zip", TestRetailSource), "only an actual xdelta selection is accepted");
+	NativeContentPatch_Shutdown();
 }
 
 static void PatchTest_Process(void)
@@ -403,11 +474,11 @@ static void PatchTest_Process(void)
 #endif
 	TrackPatch_Path(executable, SDL_GetBasePath(), name);
 	const char *args[] = {executable, "--child", "path with spaces & symbols", NULL};
-	CTR_TEST_CHECK(TrackPatch_Process(&job, args), "external tools receive a literal argv vector, including spaces and shell metacharacters");
+	CTR_TEST_CHECK(TrackPatch_Process(&job.cancel, args), "external tools receive a literal argv vector, including spaces and shell metacharacters");
 	const char *wait[] = {executable, "--wait-child", NULL};
 	SDL_SetAtomicInt(&job.cancel, 1);
 	Uint64 start = SDL_GetTicks();
-	CTR_TEST_CHECK(!TrackPatch_Process(&job, wait) && SDL_GetTicks() - start < 3000,
+	CTR_TEST_CHECK(!TrackPatch_Process(&job.cancel, wait) && SDL_GetTicks() - start < 3000,
 	               "cancelling kills and reaps a running tool before temporary cleanup");
 }
 
@@ -418,18 +489,18 @@ static void PatchTest_Music(const char *root)
 	struct PatchHowl howl = {.bytes = {bytes, sizeof(bytes)}};
 	CTR_TEST_CHECK(!PatchMusic_Howl(&howl), "unrecognized HWL headers are rejected");
 	memcpy(bytes, "HOWL", 4);
-	PatchTest_U32(bytes + 16, UINT32_MAX);
+	CtrTest_PutLE32(bytes + 16, UINT32_MAX);
 	CTR_TEST_CHECK(!PatchMusic_Howl(&howl), "oversized HWL tables are rejected without overflow");
 	unsigned char code[256] = {0};
 	struct PatchMusicBytes menu = {code, sizeof(code)};
 	/* lui s2,0x8001; addiu v0,zero,3; sb v0,0xab4(s2). */
-	PatchTest_U32(code, UINT32_C(0x3c128001));
-	PatchTest_U32(code + 4, UINT32_C(0x24020003));
-	PatchTest_U32(code + 8, UINT32_C(0xa2420ab4));
+	CtrTest_PutLE32(code, UINT32_C(0x3c128001));
+	CtrTest_PutLE32(code + 4, UINT32_C(0x24020003));
+	CtrTest_PutLE32(code + 8, UINT32_C(0xa2420ab4));
 	CTR_TEST_CHECK(PatchMusic_ConfigLevel(&menu, UINT32_C(0x80010ab4)) == 3,
 	               "the menu's explicit configuration write supplies the runtime level");
-	PatchTest_U32(code + 12, UINT32_C(0x24020002));
-	PatchTest_U32(code + 16, UINT32_C(0xa2420ab4));
+	CtrTest_PutLE32(code + 12, UINT32_C(0x24020002));
+	CtrTest_PutLE32(code + 16, UINT32_C(0xa2420ab4));
 	CTR_TEST_CHECK(PatchMusic_ConfigLevel(&menu, UINT32_C(0x80010ab4)) < 0,
 	               "conflicting runtime level writes are ambiguous rather than guessed");
 
@@ -437,22 +508,22 @@ static void PatchTest_Music(const char *root)
 	unsigned char *retail = calloc(1, exeSize), *modified = calloc(1, exeSize);
 	if (retail == NULL || modified == NULL) { CtrTest_Bail("cannot allocate executable fixture"); }
 	memcpy(retail, "PS-X EXE", 8);
-	PatchTest_U32(retail + 24, UINT32_C(0x80010000));
-	PatchTest_U32(retail + 28, (uint32_t)exeSize - PATCH_MUSIC_EXE_HEADER);
+	CtrTest_PutLE32(retail + 24, UINT32_C(0x80010000));
+	CtrTest_PutLE32(retail + 28, (uint32_t)exeSize - PATCH_MUSIC_EXE_HEADER);
 	memcpy(modified, retail, exeSize);
 	struct PatchMusicBytes originalExe = {retail, exeSize}, modifiedExe = {modified, exeSize};
 	CTR_TEST_CHECK(PatchMusic_Level(&originalExe, &modifiedExe, &menu, 3) == 3,
 	               "an unchanged retail loader uses the physical circuit level");
 	size_t branch = PATCH_MUSIC_LOADER_START + 64;
-	PatchTest_U32(modified + branch - 8, UINT32_C(0x8e041a10)); /* lw a0,levelID(s0) */
-	PatchTest_U32(modified + branch - 4, UINT32_C(0x2403000e)); /* addiu v1,zero,14 */
-	PatchTest_U32(modified + branch, UINT32_C(0x14830010)); /* bne a0,v1,after */
-	PatchTest_U32(modified + branch + 8, UINT32_C(0x24060018));
-	PatchTest_U32(modified + branch + 12, UINT32_C(0x24050003));
-	PatchTest_U32(modified + branch + 16, UINT32_C(0x0c00cb4c));
-	PatchTest_U32(modified + branch + 24, UINT32_C(0x24060019));
-	PatchTest_U32(modified + branch + 28, UINT32_C(0x24050002));
-	PatchTest_U32(modified + branch + 32, UINT32_C(0x0c00cb4c));
+	CtrTest_PutLE32(modified + branch - 8, UINT32_C(0x8e041a10)); /* lw a0,levelID(s0) */
+	CtrTest_PutLE32(modified + branch - 4, UINT32_C(0x2403000e)); /* addiu v1,zero,14 */
+	CtrTest_PutLE32(modified + branch, UINT32_C(0x14830010)); /* bne a0,v1,after */
+	CtrTest_PutLE32(modified + branch + 8, UINT32_C(0x24060018));
+	CtrTest_PutLE32(modified + branch + 12, UINT32_C(0x24050003));
+	CtrTest_PutLE32(modified + branch + 16, UINT32_C(0x0c00cb4c));
+	CtrTest_PutLE32(modified + branch + 24, UINT32_C(0x24060019));
+	CtrTest_PutLE32(modified + branch + 28, UINT32_C(0x24050002));
+	CtrTest_PutLE32(modified + branch + 32, UINT32_C(0x0c00cb4c));
 	CTR_TEST_CHECK(PatchMusic_Level(&originalExe, &modifiedExe, &menu, 3) == 14,
 	               "an explicit TrackROM pair uses the compared logical level, not its storage slot");
 	modified[0x1deec + 2048] = 1;
@@ -466,7 +537,7 @@ static void PatchTest_Music(const char *root)
 	selection.all = (struct PatchMusicBytes){allBytes, sizeof(allBytes)};
 	/* lbu index; lui/addiu table; addu address; lbu mapped level. */
 	static const uint32_t mapping[] = {0x9222f320, 0x3c038080, 0x2463f224, 0x00431021, 0x90440000};
-	for (size_t i = 0; i < SDL_arraysize(mapping); i++) { PatchTest_U32(modified + 0x3436c + i * 4, mapping[i]); }
+	for (size_t i = 0; i < SDL_arraysize(mapping); i++) { CtrTest_PutLE32(modified + 0x3436c + i * 4, mapping[i]); }
 	allBytes[0x1224 + 3] = 1;
 	CTR_TEST_CHECK(PatchMusic_SelectLevel(&selection, 3) == 1, "recognized ALL.BIN mapping overrides the physical slot");
 	allBytes[0x1224 + 3] = 18;
@@ -482,11 +553,11 @@ static void PatchTest_Music(const char *root)
 	                                      0x00a22821, 0x90a30000, 0, 0x2c620012};
 	static const uint32_t titleCode[] = {0x90830003, 0x3c02807f, 0x2c640012, 0x14800004,
 	                                      0x24421100, 0x8c420048, 0x03e00008, 0};
-	for (size_t i = 0; i < SDL_arraysize(musicCode); i++) { PatchTest_U32(all + 0x100 + i * 4, musicCode[i]); }
-	for (size_t i = 0; i < SDL_arraysize(titleCode); i++) { PatchTest_U32(all + 0x200 + i * 4, titleCode[i]); }
-	PatchTest_U32(all + 0x300, UINT32_C(0x0c1fc040)); /* jal 807f0100 */
+	for (size_t i = 0; i < SDL_arraysize(musicCode); i++) { CtrTest_PutLE32(all + 0x100 + i * 4, musicCode[i]); }
+	for (size_t i = 0; i < SDL_arraysize(titleCode); i++) { CtrTest_PutLE32(all + 0x200 + i * 4, titleCode[i]); }
+	CtrTest_PutLE32(all + 0x300, UINT32_C(0x0c1fc040)); /* jal 807f0100 */
 	all[0x1000 + 3] = 14;
-	PatchTest_U32(all + 0x1100 + 3 * 4, UINT32_C(0x807f1200));
+	CtrTest_PutLE32(all + 0x1100 + 3 * 4, UINT32_C(0x807f1200));
 	memcpy(all + 0x1200, "Custom Circuit", 15);
 	struct PatchMusicBytes allLoader = {all, 0x2000};
 	char title[64];
@@ -502,28 +573,28 @@ static void PatchTest_Music(const char *root)
 
 	memset(modified + PATCH_MUSIC_LOADER_START, 0, PATCH_MUSIC_LOADER_END - PATCH_MUSIC_LOADER_START);
 	size_t init = 0x23e40, arrays = 0x24000;
-	PatchTest_U32(modified + init, UINT32_C(0x24a53800));
-	PatchTest_U32(modified + init + 16, UINT32_C(0x3c058003));
-	PatchTest_U32(modified + init + 20, UINT32_C(0x2406001c));
-	PatchTest_U32(modified + init + 24, UINT32_C(0x24a53820));
-	PatchTest_U32(modified + init + 28, UINT32_C(0x0c01df2e));
-	PatchTest_U32(modified + init + 32, UINT32_C(0x27a40018));
-	PatchTest_U32(modified + PATCH_MUSIC_LOADER_START + 8, UINT32_C(0x9046001c));
-	PatchTest_U32(modified + PATCH_MUSIC_LOADER_START + 16, UINT32_C(0x0c00cb4c));
+	CtrTest_PutLE32(modified + init, UINT32_C(0x24a53800));
+	CtrTest_PutLE32(modified + init + 16, UINT32_C(0x3c058003));
+	CtrTest_PutLE32(modified + init + 20, UINT32_C(0x2406001c));
+	CtrTest_PutLE32(modified + init + 24, UINT32_C(0x24a53820));
+	CtrTest_PutLE32(modified + init + 28, UINT32_C(0x0c01df2e));
+	CtrTest_PutLE32(modified + init + 32, UINT32_C(0x27a40018));
+	CtrTest_PutLE32(modified + PATCH_MUSIC_LOADER_START + 8, UINT32_C(0x9046001c));
+	CtrTest_PutLE32(modified + PATCH_MUSIC_LOADER_START + 16, UINT32_C(0x0c00cb4c));
 	for (int i = 0; i < 27; i++) { modified[arrays + i] = i * 2; modified[arrays + 32 + i] = i * 2 + 1; }
 	unsigned char vrmIDs[27], levIDs[27];
 	CTR_TEST_CHECK(PatchMusic_AdventureFiles(&modifiedExe, vrmIDs, levIDs) && vrmIDs[3] == 6 && levIDs[3] == 7,
 	               "a recognized adventure loader exposes its actual BIGFILE pairs");
 	static const uint32_t titleLoader[] = {0x3c02807f, 0x3c05807f, 0x27a40020, 0x24421200,
 	                                       0x00001825, 0x24a51300, 0x2408001b};
-	for (size_t i = 0; i < SDL_arraysize(titleLoader); i++) { PatchTest_U32(modified + 0x1000 + i * 4, titleLoader[i]); }
+	for (size_t i = 0; i < SDL_arraysize(titleLoader); i++) { CtrTest_PutLE32(modified + 0x1000 + i * 4, titleLoader[i]); }
 	unsigned char adventure[0x400] = {0};
-	for (int i = 0; i < 27; i++) { PatchTest_U32(adventure + 0x200 + i * 4, UINT32_C(0x807f1300)); }
+	for (int i = 0; i < 27; i++) { CtrTest_PutLE32(adventure + 0x200 + i * 4, UINT32_C(0x807f1300)); }
 	memcpy(adventure + 0x300, "Imperial Grand Prix", sizeof("Imperial Grand Prix"));
 	struct PatchMusicBytes advBytes = {adventure, sizeof(adventure)};
 	CTR_TEST_CHECK(PatchMusic_AdventureTitle(&modifiedExe, &advBytes, 3, title, sizeof(title)) &&
 	               strcmp(title, "Imperial Grand Prix") == 0, "a matched adventure title follows the selected pair index");
-	PatchTest_U32(adventure + 0x200 + 4, UINT32_C(0x807f0000));
+	CtrTest_PutLE32(adventure + 0x200 + 4, UINT32_C(0x807f0000));
 	CTR_TEST_CHECK(!PatchMusic_AdventureTitle(&modifiedExe, &advBytes, 3, title, sizeof(title)),
 	               "an out-of-range title pointer rejects the table");
 	modified[arrays + 32 + 3] = 8;
@@ -534,14 +605,14 @@ static void PatchTest_Music(const char *root)
 
 	unsigned char original[8192] = {0}, patched[8192] = {0}, exe[PATCH_MUSIC_SONG_TABLE + 18] = {0};
 	memcpy(original, "HOWL", 4);
-	PatchTest_U32(original + 16, 1);
-	PatchTest_U32(original + 28, 1);
-	PatchTest_U32(original + 32, 1);
+	CtrTest_PutLE32(original + 16, 1);
+	CtrTest_PutLE32(original + 28, 1);
+	CtrTest_PutLE32(original + 32, 1);
 	original[42] = 2; /* sample size, in eight-byte units */
 	original[44] = 1; /* bank sector */
 	original[46] = 3; /* song sector */
 	original[2048] = 1; /* one sample, ID zero */
-	PatchTest_U32(original + 6144, 32);
+	CtrTest_PutLE32(original + 6144, 32);
 	original[6148] = 1; /* one melodic instrument */
 	original[6150] = 1; /* one song */
 	memcpy(patched, original, sizeof(original));
@@ -614,10 +685,10 @@ static void PatchTest_ImportAudioLive(const char *root, const char *assets, cons
 		TrackPatch_Path(to, root, relative);
 		if (!SDL_CopyFile(from, to)) { CtrTest_Bail("cannot copy test tools"); }
 	}
-	CTR_TEST_CHECK(NativeTrackPatch_Start(root, patch), "the local patch starts");
+	CTR_TEST_CHECK(NativeContentPatch_Start(root, patch, TestRetailSource), "the local patch starts");
 	int result;
-	do { result = NativeTrackPatch_Poll(); if (result == 0) { SDL_Delay(20); } } while (result == 0);
-	printf("%d\n", NativeTrackPatch_Message());
+	do { result = NativeContentPatch_Poll(); if (result == 0) { SDL_Delay(20); } } while (result == 0);
+	printf("%d\n", NativeContentPatch_Message());
 	CTR_TEST_CHECK(result > 0 && s_trackPatchJob.musicGenerated == 1 && s_trackPatchJob.musicSkipped == 0,
 	               "the complete import generates a custom music file");
 	char relative[PATCH_NAME_BYTES + 40];
@@ -637,7 +708,7 @@ static void PatchTest_ImportAudioLive(const char *root, const char *assets, cons
 	int clean = 1;
 	SDL_EnumerateDirectory(root, PatchTest_NoTemporary, &clean);
 	CTR_TEST_CHECK(clean, "temporary disc images and extracted files are removed");
-	NativeTrackPatch_Shutdown();
+	NativeContentPatch_Shutdown();
 }
 
 /* Swap the two retail 1P pairs by exchanging their BIGFILE extents. Only the
@@ -649,7 +720,7 @@ static void PatchTest_SwapRetailPairs(const char *image)
 	uint32_t lba, bytes;
 	unsigned char index[PATCH_DISC_DATA_BYTES], entry[8];
 	if (file == NULL || !PatchDisc_FindBig(file, &lba, &bytes) || !PatchDisc_Sector(file, lba, index) ||
-	    PatchDisc_Read32(index) != 0 || PatchDisc_Read32(index + 4) <= 9)
+	    NativeBytes_ReadLE32(index) != 0 || NativeBytes_ReadLE32(index + 4) <= 9)
 	{
 		CtrTest_Bail("cannot read the retail BIGFILE index");
 	}
@@ -705,13 +776,13 @@ static void PatchTest_RetailLive(const char *root, const char *assets)
 	struct TrackPatchJob job = {0};
 	if (!PatchDisc_ExtractBig(original, bigfile, &job.cancel)) { CtrTest_Bail("cannot extract the retail BIGFILE"); }
 	const char *extract[] = {bigtool, bigfile, NULL};
-	if (!TrackPatch_Process(&job, extract)) { CtrTest_Bail("cannot extract the retail track fixtures with CTR-tools"); }
+	if (!TrackPatch_Process(&job.cancel, extract)) { CtrTest_Bail("cannot extract the retail track fixtures with CTR-tools"); }
 	const char *encode[] = {xdelta, "-e", "-s", original, target, patch, NULL};
-	if (!TrackPatch_Process(&job, encode)) { CtrTest_Bail("cannot generate the retail-only xdelta fixture"); }
-	CTR_TEST_CHECK(NativeTrackPatch_Start(root, patch), "a patch generated entirely from retail tracks starts");
+	if (!TrackPatch_Process(&job.cancel, encode)) { CtrTest_Bail("cannot generate the retail-only xdelta fixture"); }
+	CTR_TEST_CHECK(NativeContentPatch_Start(root, patch, TestRetailSource), "a patch generated entirely from retail tracks starts");
 	int result;
-	do { result = NativeTrackPatch_Poll(); if (result == 0) { SDL_Delay(20); } } while (result == 0);
-	printf("%d\n", NativeTrackPatch_Message());
+	do { result = NativeContentPatch_Poll(); if (result == 0) { SDL_Delay(20); } } while (result == 0);
+	printf("%d\n", NativeContentPatch_Message());
 	CTR_TEST_CHECK(result > 0, "the generated retail patch is applied, extracted and installed");
 	TrackPatch_Path(to, root, "tracks");
 	struct NativeTrackScanResult scan;
@@ -739,7 +810,34 @@ static void PatchTest_RetailLive(const char *root, const char *assets)
 	int cleaned = 1;
 	SDL_EnumerateDirectory(root, PatchTest_NoTemporary, &cleaned);
 	CTR_TEST_CHECK(cleaned, "the complete real import removes all temporary images and extraction output");
-	NativeTrackPatch_Shutdown();
+	NativeContentPatch_Shutdown();
+}
+
+/* Live patches use the retail NTSC-U English text indices (GAME_CHARACTER_METADATA);
+   Oxide precedes Penta Penguin and Fake Crash in the language file. */
+static bool PatchTest_LiveRetailSource(int id, struct NativeCharacterRetailSource *source)
+{
+	enum { LONG_NAMES = 44, SHORT_NAMES = 60, PEN = 13, OXIDE = 15 };
+	if (!TestRetailSource(id, source)) { return false; }
+	int text = id < PEN ? id : id == OXIDE ? PEN : id + 1;
+	source->longName = LONG_NAMES + text;
+	source->shortName = SHORT_NAMES + text;
+	return true;
+}
+
+static int PatchTest_EqualXA(const char *left, const char *right)
+{
+	size_t aSize = 0, bSize = 0;
+	unsigned char *a = SDL_LoadFile(left, &aSize), *b = SDL_LoadFile(right, &bSize);
+	int equal = a != NULL && b != NULL && aSize == bSize && aSize % PATCH_DISC_RAW_BYTES == 0;
+	if (!equal) { printf("XA size mismatch: %zu / %zu\n", aSize, bSize); }
+	for (size_t at = 0; equal && at < aSize; at += PATCH_DISC_RAW_BYTES)
+	{
+		memset(a + at + 12, 0, 3); memset(b + at + 12, 0, 3);
+		if (memcmp(a + at, b + at, PATCH_DISC_RAW_BYTES) != 0) { printf("XA differs in sector %zu\n", at / PATCH_DISC_RAW_BYTES); equal = 0; }
+	}
+	SDL_free(a); SDL_free(b);
+	return equal;
 }
 
 int main(int argc, char **argv)
@@ -782,9 +880,10 @@ int main(int argc, char **argv)
 	}
 	char root[PATCH_PATH_BYTES];
 	CtrTestScratch_Open(root, sizeof(root), "test-track-patch", NULL);
-	TrackPatch_RemoveTree(root);
+	NativeExternalFile_RemoveTree(root);
 	SDL_CreateDirectory(root);
-	if ((argc == 4 || argc == 6) && strcmp(argv[1], "--import-patch-live") == 0)
+	if (((argc == 4 || argc == 6) && strcmp(argv[1], "--import-patch-live") == 0) ||
+	    (argc == 5 && strcmp(argv[1], "--character-patch-live") == 0))
 	{
 		char source[PATCH_PATH_BYTES], target[PATCH_PATH_BYTES], tools[PATCH_PATH_BYTES], work[PATCH_PATH_BYTES];
 		TrackPatch_Path(source, argv[2], "ctr-u.bin");
@@ -808,14 +907,74 @@ int main(int argc, char **argv)
 		}
 		TrackPatch_Path(work, root, "work");
 		SDL_CreateDirectory(work);
-		struct TrackPatchJob job = {0};
+		struct TrackPatchJob job = {.retail = PatchTest_LiveRetailSource};
 		SDL_strlcpy(job.assets, root, sizeof(job.assets));
 		SDL_strlcpy(job.patch, argv[3], sizeof(job.patch));
 		SDL_strlcpy(job.name, "live", sizeof(job.name));
 		int count = 0;
 		enum ExpandedLngString error = TrackPatch_Run(&job, work, &count);
-		printf("imported=%d music=%d skipped=%d error=%d\n", count, job.musicGenerated, job.musicSkipped, error);
-		CTR_TEST_CHECK(error == LNG_TRACK_RESULT_OK && count > 0, "a supplied patch imports into a disposable library");
+		printf("tracks=%d characters=%zu music=%d skipped=%d error=%d\n", count, job.characterCount, job.musicGenerated, job.musicSkipped, error);
+		CTR_TEST_CHECK(error == LNG_TRACK_RESULT_OK && (count > 0 || job.characterCount > 0),
+		               "a supplied patch imports recognized content into a disposable library");
+		if (job.characterCount != 0)
+		{
+			TrackPatch_Path(target, root, "characters");
+			CTR_TEST_CHECK(NativeCharacterLibrary_Refresh(target) && NativeCharacterLibrary_Count() == job.characterCount,
+			               "real imported characters are admitted by the runtime library");
+			for (size_t i = 0; i < NativeCharacterLibrary_Count(); i++)
+			{
+				const struct NativeCharacterMetadata *entry = NativeCharacterLibrary_Get(i);
+				printf("character=%s name=%s short_name=%s directory=%s\n", entry->identity, entry->name, entry->shortName,
+				       strrchr(entry->directory, '/') + 1);
+				printf("boost_short=%s hurt_short=%s\n",
+				       entry->shortVoices[0][0] ? "custom" : "fallback", entry->shortVoices[1][0] ? "custom" : "fallback");
+				int lines = 0;
+				for (int line = 0; line < NATIVE_CHARACTER_XA_VOICES; line++) { lines += entry->xaVoices[line][0] != '\0'; }
+				for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
+				{
+					const char *model = NativeCharacterLibrary_ModelPath(entry, detail);
+					printf("%s=%s%s", NativeCharacterLibrary_ModelKey(detail), model != NULL ? strrchr(model, '/') + 1 : "fallback",
+					       detail + 1 < NATIVE_CHARACTER_MODEL_DETAILS ? " " : "\n");
+				}
+				printf("icon=%s XA=%d\n", entry->iconPixels[0] && strstr(entry->iconPixels, "/icon/pixels.bin") != NULL ? "custom" : "fallback", lines);
+				if (argc == 5)
+				{
+					char expected[PATCH_PATH_BYTES];
+					TrackPatch_Path(expected, argv[4], "icon/pixels.bin");
+					CTR_TEST_CHECK(TrackPatch_Different(entry->iconPixels, expected) == 0, "the imported icon pixels equal the independently extracted fixture");
+					TrackPatch_Path(expected, argv[4], "icon/palette.bin");
+					CTR_TEST_CHECK(TrackPatch_Different(entry->iconClut, expected) == 0, "the imported icon palette equals the independently extracted fixture");
+					CTR_TEST_CHECK(lines == NATIVE_CHARACTER_XA_VOICES, "all expected changed XA voice roles are imported");
+					for (int line = 0; line < NATIVE_CHARACTER_XA_VOICES; line++)
+					{
+						char name[64];
+						SDL_snprintf(name, sizeof(name), "audio/%s.xa", NativeCharacterLibrary_VoiceKey(line, true));
+						TrackPatch_Path(expected, argv[4], name);
+						int equal = PatchTest_EqualXA(entry->xaVoices[line], expected);
+						if (!equal) { printf("XA role %d\n", line); }
+						CTR_TEST_CHECK(equal, "the imported voice matches the independently isolated XA channel");
+					}
+					for (int voice = 0; voice < NATIVE_CHARACTER_SHORT_VOICES; voice++)
+					{
+						char name[64];
+						SDL_snprintf(name, sizeof(name), "audio/%s.sfx", NativeCharacterLibrary_VoiceKey(voice, false));
+						TrackPatch_Path(expected, argv[4], name);
+						CTR_TEST_CHECK(TrackPatch_Different(entry->shortVoices[voice], expected) == 0,
+						               "the imported short voice equals the independently extracted HOWL sample");
+					}
+				}
+				for (int voice = 0; voice < NATIVE_CHARACTER_SHORT_VOICES; voice++)
+				{
+					if (entry->shortVoices[voice][0] == '\0') { continue; }
+					struct NativeCharacterVoiceSample sample = {0};
+					CTR_TEST_CHECK(NativeCharacterLibrary_ReadVoice(entry->directory, voice, &sample),
+					               "the runtime reads each imported short voice");
+					free(sample.data);
+				}
+			}
+			NativeCharacterLibrary_Shutdown();
+		}
+		NativeCharacterImport_Destroy(job.characters);
 		if (argc == 6)
 		{
 			char relative[PATCH_PATH_BYTES];
@@ -839,13 +998,15 @@ int main(int argc, char **argv)
 	else
 	{
 		PatchTest_Disc(root);
+		PatchTest_RetailNames(root);
 		PatchTest_Collect(root);
+		PatchTest_MixedCharacters(root);
 		PatchTest_Author(root);
 		PatchTest_Worker(root);
 		PatchTest_Process();
 		PatchTest_Music(root);
 	}
-	TrackPatch_RemoveTree(root);
+	NativeExternalFile_RemoveTree(root);
 	CtrTestScratch_Remove("test-track-patch", NULL);
 	return CtrTest_Summary();
 }

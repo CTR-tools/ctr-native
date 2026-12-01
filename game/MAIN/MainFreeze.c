@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/custom-characters/character_records.h>
 #include "MainFreeze_Chaos.c"
 
 void MainFreeze_MenuPtrQuit(struct RectMenu *menu)
@@ -194,7 +195,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 
 		// Make P2 the character that is saved in the header of the
 		// ghost that you will see in the race
-		data.characterIDs[1] = sdata->ptrGhostTapePlaying->characterID;
+		CustomCharacter_SelectGhost(sdata->ptrGhostTapePlaying);
 		return;
 
 	// stringID 2: "RESUME"

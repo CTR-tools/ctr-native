@@ -1,4 +1,5 @@
 #include <common.h>
+#include <character_icon.h>
 #include <widescreen.h>
 
 void MM_Battle_DrawIcon_Character(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, u8 transparency, s16 scale)
@@ -954,7 +955,7 @@ LAB_Battle_ValidSetup:
 				{
 					s32 shiftedIconX = ((u32)playerIconX) << 16;
 					playerIconX = playerIconX + BATTLE_TEAM_PLAYER_WIDTH;
-					MM_Battle_DrawIcon_Character(GAME_TRACKER->ptrIcons[GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[playerIndex]].iconID],
+					MM_Battle_DrawIcon_Character(LOAD_GetCharacterIcon(Character_FromDriver(playerIndex)),
 					                             ((int)MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currX) + (shiftedIconX >> 16),
 					                             (((int)MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currY) + ((int)afterLengthY)) +
 					                                 BATTLE_TEAM_PLAYER_ICON_Y_OFFSET,

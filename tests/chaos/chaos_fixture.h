@@ -301,6 +301,35 @@ b32 VehPickupItem_MaskBoolGoodGuy(struct Driver *driver)
 	return driver->driverID == 0;
 }
 
+const char *NativeCharacterLibrary_GetVoicePath(const char *directory, int index, int xa) { (void)directory; (void)index; (void)xa; return NULL; }
+const char *NativeCharacterLibrary_VoicePath(const struct NativeCharacterMetadata *entry, int index, bool xa) { (void)entry; (void)index; (void)xa; return NULL; }
+
+// Active custom roster and the models prepared for its transformations.
+static struct NativeCharacterMetadata s_activeCharacters[2];
+static size_t s_activeCharacterCount;
+static struct Model s_customCharacterModel;
+static int s_customModelPreparations;
+size_t NativeCharacterLibrary_ActiveCount(void) { return s_activeCharacterCount; }
+const struct NativeCharacterMetadata *NativeCharacterLibrary_GetActive(size_t index)
+{
+	return index < s_activeCharacterCount ? &s_activeCharacters[index] : NULL;
+}
+const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail)
+{
+	return entry->models[detail][0] != '\0' ? entry->models[detail] : NULL;
+}
+void LOAD_PrepareCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail, struct BigHeader *bigfile)
+{
+	(void)bigfile;
+	CTR_TEST_CHECK(detail == NATIVE_CHARACTER_MODEL_HI && selection->baseID >= 0, "transformation targets prepare their high detail model");
+	s_customModelPreparations++;
+}
+struct Model *LOAD_GetCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail)
+{
+	(void)detail;
+	return selection->modelPaths[NATIVE_CHARACTER_MODEL_HI][0] != '\0' ? &s_customCharacterModel : NULL;
+}
+
 int CDSYS_XAPlay(int category, int voice)
 {
 	if (category == CDSYS_XA_TYPE_GAME)

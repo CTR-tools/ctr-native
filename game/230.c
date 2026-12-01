@@ -4,7 +4,6 @@
 #define MM_REQUEST_LEVEL                                  MainRaceTrack_RequestLoad
 #define MM_BIGFILE_HEADER                                 (sdata_static.ptrBigfileCdPos_2)
 #define MM_GAME_UNLOCKS                                   (sdata->gameSave.progress.unlocks)
-#define MM_CHARACTER_IDS_BACKUP                           (sdata->characterIDs_backup)
 #define MM_DEFAULT_CHARACTER_ID_WORDS                     (R230.packedDefaultCharacterIDWords)
 #define MM_TITLE_OBJECT                                   (D230.titleObj)
 #define MM_TITLE_INTRO_FRAME                              (D230.titleIntroFrame)
@@ -81,9 +80,7 @@
 #define MM_CHARACTER_SELECT_ANGLE_ASM_NAME                ""
 #define MM_CHARACTER_SELECT_ROSTER_EXPANDED               (D230.characterSelectRosterExpanded)
 #define MM_CHARACTER_SELECT_LAYOUT_INDEX                  (D230.characterSelectLayoutIndex)
-#define MM_CHARACTER_SELECT_META_1P2P                     (D230.characterSelectMeta1P2P)
 #define MM_CHARACTER_SELECT_WINDOW_POS_BY_LAYOUT          (D230.characterSelectWindowPosByLayout)
-#define MM_CHARACTER_SELECT_META_BY_LAYOUT                (D230.characterSelectMetaByLayout)
 #define MM_CHARACTER_SELECT_LAYOUT_WINDOW_W               (D230.characterSelectLayout.windowW)
 #define MM_CHARACTER_SELECT_LAYOUT_WINDOW_H               (D230.characterSelectLayout.windowH)
 #define MM_CHARACTER_SELECT_LAYOUT_DRIVER_POS_Z           (D230.characterSelectLayout.driverPosZ)
@@ -103,14 +100,9 @@
 #define MM_CHARACTER_SELECT_FLAGS                         (sdata->characterSelectFlags)
 #define MM_CHARACTER_SELECT_TRANSITION_FRAME              (D230.characterSelectTransitionFrame)
 #define MM_CHARACTER_SELECT_MENU_STATE                    (D230.characterSelectMenuState)
-#define MM_CHARACTER_MENU_ID                              (D230.characterMenuID)
 #define MM_CHARACTER_SELECT_EXITS_FORWARD                 (D230.characterSelectExitsForward)
 #define MM_MENU_CUP_SELECT                                (D230.menuCupSelect)
 #define MM_MENU_TRACK_SELECT                              (D230.menuTrackSelect)
-#define MM_CHARACTER_SELECT_FALLBACK_1                    (D230.characterSelectFallbackDirection1)
-#define MM_CHARACTER_SELECT_FALLBACK_2                    (D230.characterSelectFallbackDirection2)
-#define MM_CHARACTER_SELECT_FALLBACK_1_REPEAT             (D230.characterSelectFallbackDirection1)
-#define MM_CHARACTER_SELECT_FALLBACK_2_REPEAT             (D230.characterSelectFallbackDirection2)
 #define MM_PLAYER_NUMBER_STRINGS                          (D230.playerNumberStrings)
 #define MM_CHARACTER_SELECT_OUTLINE_COLOR                 (D230.characterSelect_Outline)
 #define MM_CHARACTER_SELECT_NEUTRAL_COLOR                 (D230.characterSelect_NeutralColor)
@@ -239,8 +231,9 @@
 #include "230/R230.c"
 #include "230/D230.c"
 #include "230/MM_Battle.c"
-#include "230/custom-tracks/MM_TrackImport.c"
-#include "230/custom-tracks/MM_CustomTracks.c"
+#include "230/custom-content/MM_ContentImport.c"
+#include "230/custom-content/MM_CustomContent.c"
+#include "230/custom-characters/MM_CustomCharacters.c"
 #include "230/config/MM_ProfileMenu.c"
 #include "230/config/MM_ConfigMenu.c"
 #include "230/MM_AudioConfig.c"
@@ -253,6 +246,7 @@
 #include "230/MM_Title.c"
 #include "230/MM_CheatCodes.c"
 #include "230/MM_OxideModel.c"
+#include "230/menu-helpers/MM_ModelPreview.c"
 #include "230/MM_Characters.c"
 #include "230/menu-helpers/MM_Carousel.c"
 #include "230/MM_TrackSelect.c"
