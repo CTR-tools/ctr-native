@@ -15,6 +15,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pipeline as ctr_match
 import resident as ctr_resident
+import exe_link as ctr_exe_link
 import match as cli
 
 
@@ -1697,6 +1698,176 @@ class StoragePaddingTests(unittest.TestCase):
         for value in (None, [], "state"):
             with self.subTest(legacy=value), self.assertRaises(ctr_match.MatchError):
                 ctr_match.data_ranges({"data_range": value, "output_section": ".data"})
+
+
+class ExeLinkTests(unittest.TestCase):
+    def test_build_psx_exe_header_matches_contract_and_validates_bounds(self) -> None:
+        artifact = {
+            "id": "exe",
+            "load_address": "0x80010000",
+            "mapped_file_offset": "0x800",
+            "mapped_size": "0x7d800",
+            "header": {
+                "entrypoint": "0x8007793c",
+                "global_pointer": "0x00000000",
+                "stack_pointer": "0x801ffff0",
+                "region_marker": "Sony Computer Entertainment Inc. for North America area",
+            },
+        }
+        header = ctr_exe_link.build_psx_exe_header(artifact, 0x7D800)
+        self.assertEqual(len(header), 0x800)
+        self.assertTrue(
+            header[0x4C:].startswith(
+                b"Sony Computer Entertainment Inc. for North America area\x00"
+            )
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "SCUS_944.26"
+            path.write_bytes(header)
+            self.assertEqual(ctr_match.check_psx_exe_header(path, artifact), [])
+
+        with self.assertRaises(ctr_match.MatchError):
+            ctr_exe_link.build_psx_exe_header(artifact, 0x7D804)
+        with self.assertRaises(ctr_match.MatchError):
+            ctr_exe_link.build_psx_exe_header(
+                {**artifact, "mapped_file_offset": "0x400"}, 0x7D800
+            )
+        with self.assertRaises(ctr_match.MatchError):
+            ctr_exe_link.build_psx_exe_header(
+                {
+                    **artifact,
+                    "header": {**artifact["header"], "region_marker": "A" * 0x800},
+                },
+                0x7D800,
+            )
+
+    def test_collect_provided_symbols_rejects_cross_target_conflicts(self) -> None:
+        base = {"sdata_static": 0x8008CF6C, "shared": 0x8008C3D8}
+        merged = ctr_exe_link.collect_provided_symbols(
+            [
+                {"name": "t1", "kind": "resident", "link_symbols": {"shared": "0x8008c3d8", "extra": "0x8008c3dc"}},
+                {"name": "t2", "kind": "resident", "link_symbols": {"extra": "0x8008c3dc"}},
+            ],
+            base,
+        )
+        self.assertEqual(merged["_gp"], 0x8008CF6C)
+        self.assertEqual(merged["extra"], 0x8008C3DC)
+
+        with self.assertRaisesRegex(ctr_match.MatchError, "conflicting address"):
+            ctr_exe_link.collect_provided_symbols(
+                [
+                    {"name": "t1", "kind": "resident", "link_symbols": {"foo": "0x8008c3d8"}},
+                    {"name": "t2", "kind": "resident", "link_symbols": {"foo": "0x8008c3dc"}},
+                ],
+                base,
+            )
+
+    def test_rodata_pairs_honors_linker_script_order(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "order.ld").write_text(
+                "SECTIONS { .rodata 0x8001228c : { *(.rodata.first) *B*(.rodata*) *A*(.rodata*) } }\n"
+            )
+            obj_a = root / "A.o"
+            obj_b = root / "B.o"
+            sections = {
+                obj_a: {".rodata": 16, ".rodata.first": 8},
+                obj_b: {".rodata": 12, ".rdata": 4},
+            }
+            with mock.patch.object(ctr_match, "ROOT", root):
+                pairs = ctr_exe_link.rodata_pairs_for_target(
+                    {"linker_script": "order.ld"},
+                    [obj_a, obj_b],
+                    sections.__getitem__,
+                )
+            self.assertEqual(
+                pairs,
+                [
+                    (obj_a, ".rodata.first"),
+                    (obj_b, ".rodata"),
+                    (obj_a, ".rodata"),
+                    (obj_b, ".rdata"),
+                ],
+            )
+
+    def test_obj_global_definitions_captures_typed_and_untyped_strong_globals(
+        self,
+    ) -> None:
+        sample = "\n".join(
+            [
+                "SYMBOL TABLE:",
+                "00000000 l    d  .text\t00000000 .text",
+                "00000000 l     F .text\t00000010 local_fn",
+                "00000000 g     F .foo\t00000020 typed_fn",
+                "00000000 g     O .data\t00000004 typed_obj",
+                "00000000 g       .data.untyped\t00000000 untyped_data",
+                "00000000 g       .text\t00000000 .hidden hidden_sym",
+                "00000000  w    F .bar\t00000010 weak_fn",
+                "00000000 g       *ABS*\t00000000 abs_sym",
+                "00000000         *UND*\t00000000 ext_sym",
+            ]
+        )
+        with mock.patch.object(ctr_match, "command_output", return_value=sample):
+            defs = ctr_exe_link._obj_global_definitions(Path("objdump"), Path("a.o"))
+        self.assertEqual(
+            defs,
+            {
+                "typed_fn": ".foo",
+                "typed_obj": ".data",
+                "untyped_data": ".data.untyped",
+                "hidden_sym": ".text",
+            },
+        )
+
+    def test_validate_placements_checks_bounds_size_and_overlaps(self) -> None:
+        base = 0x80010000
+        size = 0x100
+        ctr_exe_link.validate_placements(
+            [
+                (base, 0x40, [], "t1", "text"),
+                (base + 0x40, 0xC0, [], "t2", "data"),
+            ],
+            base,
+            size,
+        )
+        for bad in (
+            [(base - 4, 8, [], "lo", "text")],
+            [(base + size - 4, 8, [], "hi", "text")],
+            [(base, 0, [], "zero", "text")],
+            [(base, 0x20, [], "a", "text"), (base + 0x10, 0x20, [], "b", "text")],
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ctr_match.MatchError):
+                ctr_exe_link.validate_placements(bad, base, size)
+
+    def test_cmd_link_exe_dispatches_and_reports_match_and_diff(self) -> None:
+        args = cli.build_parser().parse_args(["link-exe", "--skip-build"])
+        self.assertTrue(args.skip_build)
+        ok_result = {
+            "output_path": "build/matching/ntsc-u-926/reconstructed/SCUS_944.26",
+            "candidate_size": 516096,
+            "expected_size": 516096,
+            "candidate_sha256": "7b4aac0bf2f6" + "0" * 52,
+            "object_count": 342,
+            "placement_count": 1331,
+            "exact": True,
+            "first_mismatch_offsets": [],
+        }
+        diff_result = {**ok_result, "exact": False, "first_mismatch_offsets": [0x800]}
+        for payload, expected_rc in ((ok_result, 0), (diff_result, 1)):
+            output = io.StringIO()
+            with (
+                mock.patch.object(cli, "load_json", return_value={"target": "test"}),
+                mock.patch.object(cli, "resolve_toolchain", return_value=SimpleNamespace()),
+                mock.patch.object(cli, "print_toolchain"),
+                mock.patch.object(cli, "reference_root", return_value=Path("assets")),
+                mock.patch.object(cli, "verify_references", return_value=[]),
+                mock.patch.object(cli, "print_verification", return_value=True),
+                mock.patch.object(cli, "link_full_exe", return_value=payload),
+                redirect_stdout(output),
+            ):
+                self.assertEqual(cli.cmd_link_exe(args), expected_rc)
+            self.assertIn("MATCH" if expected_rc == 0 else "DIFF", output.getvalue())
+
 
 if __name__ == "__main__":
     unittest.main()

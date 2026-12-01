@@ -63,6 +63,7 @@ extern u32 psxSpuRevVoiceHw;
 extern u32 psxSpuKeyOnHw;
 extern s32 psxSpuMemMode;
 extern s32 psxSpuMemModeUnit;
+extern s32 psxSpuMemModeUnitM;
 extern s32 psxSpuInited;
 extern s32 psxSpuEnvHw;
 extern s32 psxSpuIsTransferHw;

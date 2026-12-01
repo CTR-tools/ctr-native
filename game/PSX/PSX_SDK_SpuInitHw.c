@@ -32,10 +32,10 @@ s32 _spu_init(s32 cold)
 			break;
 		}
 	}
-	psxSpuTransferMode = 2;
-	psxSpuMemMode = 3;
-	psxSpuMemModePlus = 8;
-	psxSpuMemModeUnit = 7;
+	psxSpuMemMode = 2;
+	psxSpuMemModePlus = 3;
+	psxSpuMemModeUnit = 8;
+	psxSpuMemModeUnitM = 7;
 	psxSpuRegs[214] = 4;
 	psxSpuRegs[194] = 0;
 	psxSpuRegs[195] = 0;

@@ -35,6 +35,7 @@ from resident import (
     parse_symbols,
     selected_functions,
 )
+from exe_link import link_full_exe
 
 
 def print_verification(results: Iterable[dict[str, Any]]) -> bool:
@@ -321,6 +322,29 @@ def cmd_matrix(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_link_exe(args: argparse.Namespace) -> int:
+    manifest = load_json(Path(args.manifest))
+    toolchain = resolve_toolchain(manifest)
+    print_toolchain(toolchain)
+    references = reference_root(manifest, args.reference_root)
+    if not print_verification(verify_references(manifest, references, {"exe"})):
+        return 1
+    result = link_full_exe(
+        manifest, toolchain, references, skip_build=args.skip_build
+    )
+    status = "MATCH" if result["exact"] else "DIFF"
+    print(
+        f"{status:<7} exe ({result['output_path']}): "
+        f"{result['candidate_size']}/{result['expected_size']} bytes "
+        f"{result['candidate_sha256'][:12]} "
+        f"({result['object_count']} objects, {result['placement_count']} placements)"
+    )
+    if not result["exact"] and result.get("first_mismatch_offsets"):
+        offsets = ", ".join(f"0x{off:x}" for off in result["first_mismatch_offsets"][:8])
+        print(f"        first mismatch offsets: {offsets}")
+    return 0 if result["exact"] else 1
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     manifest = load_json(Path(args.manifest))
     print(f"target: {manifest['target']}")
@@ -416,6 +440,18 @@ def build_parser() -> argparse.ArgumentParser:
     matrix.add_argument("--optimization", action="append", choices=("0", "1", "2", "3"))
     matrix.add_argument("--all-optimizations", action="store_true")
     matrix.set_defaults(func=cmd_matrix)
+
+    link_exe = subparsers.add_parser(
+        "link-exe",
+        help="jointly link all EXE objects into SCUS_944.26 and verify exact SHA-256",
+    )
+    link_exe.add_argument("--reference-root")
+    link_exe.add_argument(
+        "--skip-build",
+        action="store_true",
+        help="reuse already-compiled objects without re-running prerequisite checks",
+    )
+    link_exe.set_defaults(func=cmd_link_exe)
 
     status = subparsers.add_parser(
         "status", help="show evidence without upgrading unproven progress"

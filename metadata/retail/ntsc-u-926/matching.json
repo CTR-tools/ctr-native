@@ -57,7 +57,8 @@
       "header": {
         "entrypoint": "0x8007793c",
         "global_pointer": "0x00000000",
-        "stack_pointer": "0x801ffff0"
+        "stack_pointer": "0x801ffff0",
+        "region_marker": "Sony Computer Entertainment Inc. for North America area"
       }
     },
     {
@@ -7759,10 +7760,10 @@
         "psxSpuTsa": "0x8008c3cc",
         "psxSpuRevVoiceHw": "0x8008c3d0",
         "psxSpuKeyOnHw": "0x8008c3d4",
-        "psxSpuTransferMode": "0x8008c3d8",
-        "psxSpuMemMode": "0x8008c3dc",
-        "psxSpuMemModePlus": "0x8008c3e0",
-        "psxSpuMemModeUnit": "0x8008c3e4",
+        "psxSpuMemMode": "0x8008c3d8",
+        "psxSpuMemModePlus": "0x8008c3dc",
+        "psxSpuMemModeUnit": "0x8008c3e0",
+        "psxSpuMemModeUnitM": "0x8008c3e4",
         "psxSpuInited": "0x8008c3e8",
         "psxSpuEnvHw": "0x8008c3ec",
         "psxSpuIsTransferHw": "0x8008c3f0",
