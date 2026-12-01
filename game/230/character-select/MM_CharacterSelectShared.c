@@ -110,7 +110,7 @@ static void MM_Characters_HandleButtons(int playerIndex, u32 button, bool select
 	}
 }
 
-// The player's character name, and a custom character's author, once its preview has settled.
+// The player's character name, skin name and author once its preview has settled.
 static void MM_Characters_DrawName(s32 menuPlayerIndex, s16 playerIcon)
 {
 	if ((MM_CHARACTER_SELECT_MOVE_TIMERS[menuPlayerIndex] == 0) &&
@@ -178,9 +178,25 @@ static void MM_Characters_DrawName(s32 menuPlayerIndex, s16 playerIcon)
 		namePosY = namePosYWord >> 16;
 		CTR_PSX_OBSERVE_VALUE(namePosY);
 
-		// draw string
+		// A skin keeps its own preview and author, but is labelled under its parent.
 		const struct NativeCharacterMetadata *customName = MM_Characters_CustomEntry(playerIcon);
-		DecalFont_DrawLine(customName != NULL ? (char *)customName->name : *characterNameSlot, namePosX, namePosY, fontType, (JUSTIFY_CENTER | ORANGE));
+		const struct NativeCharacterMetadata *parent = NULL;
+		int retailParent = -1;
+		bool isSkin = customName != NULL && NativeCharacterLibrary_SkinParent(customName, &retailParent, &parent);
+		const char *name = customName != NULL ? customName->name : *characterNameSlot;
+		if (isSkin)
+		{
+			name = parent != NULL ? parent->name : localizedStrings[GAME_CHARACTER_METADATA[retailParent].name_LNG_long];
+			const int skinScale = numPlyrNextGame >= 3 ? FP(0.75) : FP(1.0);
+			char skinName[sizeof(customName->name)];
+			ContentText_Fit(skinName, sizeof(skinName), customName->name,
+			                (MM_CHARACTER_SELECT_WINDOW_WIDTH - 2 * MM_CHARACTER_SELECT_AUTHOR_MARGIN_X) * FP(1.0) / skinScale,
+			                FONT_SMALL);
+			int skinY = namePosY - (data.font_charPixHeight[FONT_SMALL] * skinScale / FP(1.0));
+			DecalFont_DrawLineScaledOT(skinName, namePosX, skinY, FONT_SMALL, JUSTIFY_CENTER | ORANGE,
+			                           skinScale, GAME_TRACKER->pushBuffer_UI.ptrOT);
+		}
+		DecalFont_DrawLine((char *)name, namePosX, namePosY, fontType, (JUSTIFY_CENTER | ORANGE));
 		MM_Characters_DrawAuthor(customName, namePosX, nameBaseY, namePosY, fontType);
 	}
 }
