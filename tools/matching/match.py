@@ -36,6 +36,7 @@ from resident import (
     selected_functions,
 )
 from exe_link import link_full_exe
+from disc_pack import pack_bigfile, pack_disc
 
 
 def print_verification(results: Iterable[dict[str, Any]]) -> bool:
@@ -345,6 +346,51 @@ def cmd_link_exe(args: argparse.Namespace) -> int:
     return 0 if result["exact"] else 1
 
 
+def cmd_pack_bigfile(args: argparse.Namespace) -> int:
+    manifest = load_json(Path(args.manifest))
+    toolchain = None if args.skip_build else resolve_toolchain(manifest)
+    if toolchain is not None:
+        print_toolchain(toolchain)
+    references = reference_root(manifest, args.reference_root)
+    overlay_ids = {
+        a["id"] for a in manifest["artifacts"] if a["kind"] == "overlay"
+    }
+    if not print_verification(verify_references(manifest, references, overlay_ids)):
+        return 1
+    result = pack_bigfile(
+        manifest, toolchain, references, skip_build=args.skip_build
+    )
+    status = "MATCH" if result["exact"] else "DIFF"
+    print(
+        f"{status:<7} bigfile ({result['output_path']}): "
+        f"{result['candidate_size']}/{result['expected_size']} bytes "
+        f"{result['candidate_sha256'][:12]} "
+        f"({result['entry_count']} entries, {result['reconstructed_overlays']} reconstructed overlays)"
+    )
+    return 0 if result["exact"] else 1
+
+
+def cmd_pack_disc(args: argparse.Namespace) -> int:
+    manifest = load_json(Path(args.manifest))
+    toolchain = None if args.skip_build else resolve_toolchain(manifest)
+    if toolchain is not None:
+        print_toolchain(toolchain)
+    references = reference_root(manifest, args.reference_root)
+    if not print_verification(verify_references(manifest, references)):
+        return 1
+    result = pack_disc(
+        manifest, toolchain, references, skip_build=args.skip_build
+    )
+    status = "MATCH" if result["exact"] else "DIFF"
+    print(
+        f"{status:<7} disc ({result['output_path']}): "
+        f"{result['candidate_size']}/{result['expected_size']} bytes "
+        f"{result['candidate_sha256'][:12]} "
+        f"({result['sector_count']} sectors, {result['accelerator']})"
+    )
+    return 0 if result["exact"] else 1
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     manifest = load_json(Path(args.manifest))
     print(f"target: {manifest['target']}")
@@ -452,6 +498,30 @@ def build_parser() -> argparse.ArgumentParser:
         help="reuse already-compiled objects without re-running prerequisite checks",
     )
     link_exe.set_defaults(func=cmd_link_exe)
+
+    pack_bf = subparsers.add_parser(
+        "pack-bigfile",
+        help="pack BIGFILe.bIg with reconstructed overlays and verify exact SHA-256",
+    )
+    pack_bf.add_argument("--reference-root")
+    pack_bf.add_argument(
+        "--skip-build",
+        action="store_true",
+        help="reuse already-reconstructed overlays (still verifying their SHA-256)",
+    )
+    pack_bf.set_defaults(func=cmd_pack_bigfile)
+
+    pack_d = subparsers.add_parser(
+        "pack-disc",
+        help="pack the complete PlayStation CD-ROM XA image (ctr-u.bin) and verify exact SHA-256",
+    )
+    pack_d.add_argument("--reference-root")
+    pack_d.add_argument(
+        "--skip-build",
+        action="store_true",
+        help="reuse already-reconstructed EXE and BIGFILE (still verifying their SHA-256)",
+    )
+    pack_d.set_defaults(func=cmd_pack_disc)
 
     status = subparsers.add_parser(
         "status", help="show evidence without upgrading unproven progress"

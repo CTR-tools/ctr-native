@@ -1,0 +1,2526 @@
+{
+  "schema_version": 1,
+  "target": "ntsc-u-926",
+  "bigfile": {
+    "path": "BIGFILe.bIg",
+    "size": 270360576,
+    "sha256": "98779a7990f395fe3620481a1b5478149c88ff17fffa64905369f3e46368fce7",
+    "header_sectors": 3,
+    "entries": [
+      {
+        "path": "levels/tracks/proto8/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/proto8/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/proto8/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/proto8/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/proto8/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/proto8/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/proto8/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/proto8/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/proto9/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/proto9/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/proto9/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/proto9/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/proto9/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/proto9/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/proto9/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/proto9/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/desert2/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/desert2/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/desert2/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/desert2/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/desert2/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/desert2/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/desert2/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/desert2/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/island1/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/island1/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/island1/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/island1/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/island1/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/island1/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/island1/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/island1/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/temple1/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/temple1/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/temple1/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/temple1/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/temple1/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/temple1/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/temple1/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/temple1/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/temple2/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/temple2/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/temple2/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/temple2/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/temple2/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/temple2/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/temple2/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/temple2/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/tube1/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/tube1/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/tube1/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/tube1/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/tube1/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/tube1/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/tube1/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/tube1/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/blimp1/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/blimp1/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/blimp1/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/blimp1/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/blimp1/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/blimp1/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/blimp1/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/blimp1/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/sewer1/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/sewer1/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/sewer1/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/sewer1/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/sewer1/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/sewer1/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/sewer1/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/sewer1/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/cave1/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/cave1/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/cave1/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/cave1/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/cave1/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/cave1/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/cave1/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/cave1/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/castle1/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/castle1/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/castle1/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/castle1/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/castle1/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/castle1/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/castle1/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/castle1/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/labs1/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/labs1/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/labs1/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/labs1/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/labs1/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/labs1/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/labs1/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/labs1/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/ice1/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/ice1/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/ice1/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/ice1/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/ice1/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/ice1/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/ice1/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/ice1/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/space/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/space/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/space/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/space/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/space/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/space/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/space/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/space/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/coco1/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/coco1/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/coco1/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/coco1/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/coco1/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/coco1/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/coco1/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/coco1/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/arena2/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/arena2/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/arena2/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/arena2/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/arena2/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/arena2/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/arena2/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/arena2/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/secret1/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/secret1/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/secret1/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/secret1/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/secret1/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/secret1/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/secret1/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/secret1/relic/data.lev"
+      },
+      {
+        "path": "levels/tracks/secret2/1P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/secret2/1P/data.lev"
+      },
+      {
+        "path": "levels/tracks/secret2/2P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/secret2/2P/data.lev"
+      },
+      {
+        "path": "levels/tracks/secret2/4P/data.vrm"
+      },
+      {
+        "path": "levels/tracks/secret2/4P/data.lev"
+      },
+      {
+        "path": "levels/tracks/secret2/relic/data.vrm"
+      },
+      {
+        "path": "levels/tracks/secret2/relic/data.lev"
+      },
+      {
+        "path": "levels/battle/nitro_court/1/data.vrm"
+      },
+      {
+        "path": "levels/battle/nitro_court/1/data.lev"
+      },
+      {
+        "path": "levels/battle/nitro_court/2/data.vrm"
+      },
+      {
+        "path": "levels/battle/nitro_court/2/data.lev"
+      },
+      {
+        "path": "levels/battle/nitro_court/3/data.vrm"
+      },
+      {
+        "path": "levels/battle/nitro_court/3/data.lev"
+      },
+      {
+        "path": "levels/battle/nitro_court/4/data.vrm"
+      },
+      {
+        "path": "levels/battle/nitro_court/4/data.lev"
+      },
+      {
+        "path": "levels/battle/rampage_ruins/1/data.vrm"
+      },
+      {
+        "path": "levels/battle/rampage_ruins/1/data.lev"
+      },
+      {
+        "path": "levels/battle/rampage_ruins/2/data.vrm"
+      },
+      {
+        "path": "levels/battle/rampage_ruins/2/data.lev"
+      },
+      {
+        "path": "levels/battle/rampage_ruins/3/data.vrm"
+      },
+      {
+        "path": "levels/battle/rampage_ruins/3/data.lev"
+      },
+      {
+        "path": "levels/battle/rampage_ruins/4/data.vrm"
+      },
+      {
+        "path": "levels/battle/rampage_ruins/4/data.lev"
+      },
+      {
+        "path": "levels/battle/parking_lot/1/data.vrm"
+      },
+      {
+        "path": "levels/battle/parking_lot/1/data.lev"
+      },
+      {
+        "path": "levels/battle/parking_lot/2/data.vrm"
+      },
+      {
+        "path": "levels/battle/parking_lot/2/data.lev"
+      },
+      {
+        "path": "levels/battle/parking_lot/3/data.vrm"
+      },
+      {
+        "path": "levels/battle/parking_lot/3/data.lev"
+      },
+      {
+        "path": "levels/battle/parking_lot/4/data.vrm"
+      },
+      {
+        "path": "levels/battle/parking_lot/4/data.lev"
+      },
+      {
+        "path": "levels/battle/skull_rock/1/data.vrm"
+      },
+      {
+        "path": "levels/battle/skull_rock/1/data.lev"
+      },
+      {
+        "path": "levels/battle/skull_rock/2/data.vrm"
+      },
+      {
+        "path": "levels/battle/skull_rock/2/data.lev"
+      },
+      {
+        "path": "levels/battle/skull_rock/3/data.vrm"
+      },
+      {
+        "path": "levels/battle/skull_rock/3/data.lev"
+      },
+      {
+        "path": "levels/battle/skull_rock/4/data.vrm"
+      },
+      {
+        "path": "levels/battle/skull_rock/4/data.lev"
+      },
+      {
+        "path": "levels/battle/north_bowl/1/data.vrm"
+      },
+      {
+        "path": "levels/battle/north_bowl/1/data.lev"
+      },
+      {
+        "path": "levels/battle/north_bowl/2/data.vrm"
+      },
+      {
+        "path": "levels/battle/north_bowl/2/data.lev"
+      },
+      {
+        "path": "levels/battle/north_bowl/3/data.vrm"
+      },
+      {
+        "path": "levels/battle/north_bowl/3/data.lev"
+      },
+      {
+        "path": "levels/battle/north_bowl/4/data.vrm"
+      },
+      {
+        "path": "levels/battle/north_bowl/4/data.lev"
+      },
+      {
+        "path": "levels/battle/rocky_road/1/data.vrm"
+      },
+      {
+        "path": "levels/battle/rocky_road/1/data.lev"
+      },
+      {
+        "path": "levels/battle/rocky_road/2/data.vrm"
+      },
+      {
+        "path": "levels/battle/rocky_road/2/data.lev"
+      },
+      {
+        "path": "levels/battle/rocky_road/3/data.vrm"
+      },
+      {
+        "path": "levels/battle/rocky_road/3/data.lev"
+      },
+      {
+        "path": "levels/battle/rocky_road/4/data.vrm"
+      },
+      {
+        "path": "levels/battle/rocky_road/4/data.lev"
+      },
+      {
+        "path": "levels/battle/lab_basement/1/data.vrm"
+      },
+      {
+        "path": "levels/battle/lab_basement/1/data.lev"
+      },
+      {
+        "path": "levels/battle/lab_basement/2/data.vrm"
+      },
+      {
+        "path": "levels/battle/lab_basement/2/data.lev"
+      },
+      {
+        "path": "levels/battle/lab_basement/3/data.vrm"
+      },
+      {
+        "path": "levels/battle/lab_basement/3/data.lev"
+      },
+      {
+        "path": "levels/battle/lab_basement/4/data.vrm"
+      },
+      {
+        "path": "levels/battle/lab_basement/4/data.lev"
+      },
+      {
+        "path": "levels/adventure/gem_valley/data.vrm"
+      },
+      {
+        "path": "levels/adventure/gem_valley/data.lev"
+      },
+      {
+        "path": "levels/adventure/gem_valley/data.ptr"
+      },
+      {
+        "path": "levels/adventure/nsanity_beach/data.vrm"
+      },
+      {
+        "path": "levels/adventure/nsanity_beach/data.lev"
+      },
+      {
+        "path": "levels/adventure/nsanity_beach/data.ptr"
+      },
+      {
+        "path": "levels/adventure/lost_ruins/data.vrm"
+      },
+      {
+        "path": "levels/adventure/lost_ruins/data.lev"
+      },
+      {
+        "path": "levels/adventure/lost_ruins/data.ptr"
+      },
+      {
+        "path": "levels/adventure/glacier_park/data.vrm"
+      },
+      {
+        "path": "levels/adventure/glacier_park/data.lev"
+      },
+      {
+        "path": "levels/adventure/glacier_park/data.ptr"
+      },
+      {
+        "path": "levels/adventure/citadel_city/data.vrm"
+      },
+      {
+        "path": "levels/adventure/citadel_city/data.lev"
+      },
+      {
+        "path": "levels/adventure/citadel_city/data.ptr"
+      },
+      {
+        "path": "levels/menu_models/data.vrm"
+      },
+      {
+        "path": "levels/menu_models/data.lev"
+      },
+      {
+        "path": "levels/adv_player_select/data.vrm"
+      },
+      {
+        "path": "levels/adv_player_select/data.lev"
+      },
+      {
+        "path": "packs/jpnfont.vrm"
+      },
+      {
+        "path": "packs/jpnfont.mpk"
+      },
+      {
+        "path": "overlays/221_EndRaceMenu_CrystalChallenge.bin",
+        "overlay": "221"
+      },
+      {
+        "path": "overlays/222_EndRaceMenu_ArcadeAdventure.bin",
+        "overlay": "222"
+      },
+      {
+        "path": "overlays/223_EndRaceMenu_Relic.bin",
+        "overlay": "223"
+      },
+      {
+        "path": "overlays/224_EndRaceMenu_TimeTrial.bin",
+        "overlay": "224"
+      },
+      {
+        "path": "overlays/225_EndRaceMenu_BattleVS.bin",
+        "overlay": "225"
+      },
+      {
+        "path": "overlays/226_Quadblock_1P.bin",
+        "overlay": "226"
+      },
+      {
+        "path": "overlays/227_Quadblock_2P.bin",
+        "overlay": "227"
+      },
+      {
+        "path": "overlays/228_Quadblock_3P.bin",
+        "overlay": "228"
+      },
+      {
+        "path": "overlays/229_Quadblock_4P.bin",
+        "overlay": "229"
+      },
+      {
+        "path": "overlays/230_Threads_MainMenu.bin",
+        "overlay": "230"
+      },
+      {
+        "path": "overlays/231_Threads_Racing.bin",
+        "overlay": "231"
+      },
+      {
+        "path": "overlays/232_Threads_AdvHub.bin",
+        "overlay": "232"
+      },
+      {
+        "path": "overlays/233_Threads_Cutscene.bin",
+        "overlay": "233"
+      },
+      {
+        "path": "lang/ja.lng"
+      },
+      {
+        "path": "lang/en.lng"
+      },
+      {
+        "path": "lang/uk.lng"
+      },
+      {
+        "path": "lang/fr.lng"
+      },
+      {
+        "path": "lang/de.lng"
+      },
+      {
+        "path": "lang/it.lng"
+      },
+      {
+        "path": "lang/es.lng"
+      },
+      {
+        "path": "lang/ne.lng"
+      },
+      {
+        "path": "models/racers/hi/crash.ctr"
+      },
+      {
+        "path": "models/racers/hi/cortex.ctr"
+      },
+      {
+        "path": "models/racers/hi/tiny.ctr"
+      },
+      {
+        "path": "models/racers/hi/coco.ctr"
+      },
+      {
+        "path": "models/racers/hi/ngin.ctr"
+      },
+      {
+        "path": "models/racers/hi/dingo.ctr"
+      },
+      {
+        "path": "models/racers/hi/polar.ctr"
+      },
+      {
+        "path": "models/racers/hi/pura.ctr"
+      },
+      {
+        "path": "models/racers/hi/pinstripe.ctr"
+      },
+      {
+        "path": "models/racers/hi/papu.ctr"
+      },
+      {
+        "path": "models/racers/hi/roo.ctr"
+      },
+      {
+        "path": "models/racers/hi/joe.ctr"
+      },
+      {
+        "path": "models/racers/hi/ntropy.ctr"
+      },
+      {
+        "path": "models/racers/hi/pen.ctr"
+      },
+      {
+        "path": "models/racers/hi/fake.ctr"
+      },
+      {
+        "path": "models/racers/hi/oxide.ctr"
+      },
+      {
+        "path": "packs/shared.vrm"
+      },
+      {
+        "path": "packs/shared.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/crash.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/cortex.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/tiny.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/coco.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/ngin.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/dingo.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/polar.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/pura.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/pinstripe.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/papu.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/roo.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/joe.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/ntropy.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/pen.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/fake.mpk"
+      },
+      {
+        "path": "packs/1P_arcade/oxide.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/crash.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/cortex.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/tiny.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/coco.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/ngin.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/dingo.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/polar.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/pura.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/pinstripe.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/papu.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/roo.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/joe.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/ntropy.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/pen.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/fake.mpk"
+      },
+      {
+        "path": "packs/1P_adventure/oxide.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/crash.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/cortex.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/tiny.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/coco.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/ngin.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/dingo.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/polar.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/pura.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/pinstripe.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/papu.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/roo.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/joe.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/ntropy.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/pen.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/fake.mpk"
+      },
+      {
+        "path": "packs/1P_timetrial/oxide.mpk"
+      },
+      {
+        "path": "models/racers/med/crash.ctr"
+      },
+      {
+        "path": "models/racers/med/cortex.ctr"
+      },
+      {
+        "path": "models/racers/med/tiny.ctr"
+      },
+      {
+        "path": "models/racers/med/coco.ctr"
+      },
+      {
+        "path": "models/racers/med/ngin.ctr"
+      },
+      {
+        "path": "models/racers/med/dingo.ctr"
+      },
+      {
+        "path": "models/racers/med/polar.ctr"
+      },
+      {
+        "path": "models/racers/med/pura.ctr"
+      },
+      {
+        "path": "models/racers/med/pinstripe.ctr"
+      },
+      {
+        "path": "models/racers/med/papu.ctr"
+      },
+      {
+        "path": "models/racers/med/roo.ctr"
+      },
+      {
+        "path": "models/racers/med/joe.ctr"
+      },
+      {
+        "path": "models/racers/med/ntropy.ctr"
+      },
+      {
+        "path": "models/racers/med/pen.ctr"
+      },
+      {
+        "path": "models/racers/med/fake.ctr"
+      },
+      {
+        "path": "models/racers/med/oxide.ctr"
+      },
+      {
+        "path": "packs/2P/bots1.mpk"
+      },
+      {
+        "path": "packs/2P/bots2.mpk"
+      },
+      {
+        "path": "packs/2P/bots3.mpk"
+      },
+      {
+        "path": "packs/2P/bots4.mpk"
+      },
+      {
+        "path": "packs/2P/bots5.mpk"
+      },
+      {
+        "path": "packs/2P/bots6.mpk"
+      },
+      {
+        "path": "packs/2P/bots7.mpk"
+      },
+      {
+        "path": "packs/gem_bosses.mpk"
+      },
+      {
+        "path": "models/racers/low/crash.ctr"
+      },
+      {
+        "path": "models/racers/low/cortex.ctr"
+      },
+      {
+        "path": "models/racers/low/tiny.ctr"
+      },
+      {
+        "path": "models/racers/low/coco.ctr"
+      },
+      {
+        "path": "models/racers/low/ngin.ctr"
+      },
+      {
+        "path": "models/racers/low/dingo.ctr"
+      },
+      {
+        "path": "models/racers/low/polar.ctr"
+      },
+      {
+        "path": "models/racers/low/pura.ctr"
+      },
+      {
+        "path": "models/racers/low/pinstripe.ctr"
+      },
+      {
+        "path": "models/racers/low/papu.ctr"
+      },
+      {
+        "path": "models/racers/low/roo.ctr"
+      },
+      {
+        "path": "models/racers/low/joe.ctr"
+      },
+      {
+        "path": "models/racers/low/ntropy.ctr"
+      },
+      {
+        "path": "models/racers/low/pen.ctr"
+      },
+      {
+        "path": "models/racers/low/fake.ctr"
+      },
+      {
+        "path": "models/racers/low/oxide.ctr"
+      },
+      {
+        "path": "packs/4P/crash.mpk"
+      },
+      {
+        "path": "packs/4P/cortex.mpk"
+      },
+      {
+        "path": "packs/4P/tiny.mpk"
+      },
+      {
+        "path": "packs/4P/coco.mpk"
+      },
+      {
+        "path": "packs/4P/ngin.mpk"
+      },
+      {
+        "path": "packs/4P/dingo.mpk"
+      },
+      {
+        "path": "packs/4P/polar.mpk"
+      },
+      {
+        "path": "packs/4P/pura.mpk"
+      },
+      {
+        "path": "packs/4P/pinstripe.mpk"
+      },
+      {
+        "path": "packs/4P/papu.mpk"
+      },
+      {
+        "path": "packs/4P/roo.mpk"
+      },
+      {
+        "path": "packs/4P/joe.mpk"
+      },
+      {
+        "path": "packs/4P/ntropy.mpk"
+      },
+      {
+        "path": "packs/4P/pen.mpk"
+      },
+      {
+        "path": "packs/4P/fake.mpk"
+      },
+      {
+        "path": "packs/4P/oxide.mpk"
+      },
+      {
+        "path": "models/cutscenes1.vrm"
+      },
+      {
+        "path": "models/cutscenes2.vrm"
+      },
+      {
+        "path": "models/trophy_win/crashdance.ctr"
+      },
+      {
+        "path": "models/trophy_win/crashdance2.ctr"
+      },
+      {
+        "path": "models/trophy_win/cortexdance.ctr"
+      },
+      {
+        "path": "models/trophy_win/cortexdance2.ctr"
+      },
+      {
+        "path": "models/trophy_win/tinydance.ctr"
+      },
+      {
+        "path": "models/trophy_win/tinydance2.ctr"
+      },
+      {
+        "path": "models/trophy_win/cocodance.ctr"
+      },
+      {
+        "path": "models/trophy_win/cocodance2.ctr"
+      },
+      {
+        "path": "models/trophy_win/ngindance.ctr"
+      },
+      {
+        "path": "models/trophy_win/ngindance2.ctr"
+      },
+      {
+        "path": "models/trophy_win/dingodance.ctr"
+      },
+      {
+        "path": "models/trophy_win/dingodance2.ctr"
+      },
+      {
+        "path": "models/trophy_win/polardance.ctr"
+      },
+      {
+        "path": "models/trophy_win/polardance2.ctr"
+      },
+      {
+        "path": "models/trophy_win/puradance.ctr"
+      },
+      {
+        "path": "models/trophy_win/puradance2.ctr"
+      },
+      {
+        "path": "models/trophy_win/pinstripedance.ctr"
+      },
+      {
+        "path": "models/trophy_win/pinstripedance2.ctr"
+      },
+      {
+        "path": "models/trophy_win/papudance.ctr"
+      },
+      {
+        "path": "models/trophy_win/papudance2.ctr"
+      },
+      {
+        "path": "models/trophy_win/roodance.ctr"
+      },
+      {
+        "path": "models/trophy_win/roodance2.ctr"
+      },
+      {
+        "path": "models/trophy_win/joedance.ctr"
+      },
+      {
+        "path": "models/trophy_win/joedance2.ctr"
+      },
+      {
+        "path": "models/trophy_win/ntropydance.ctr"
+      },
+      {
+        "path": "models/trophy_win/ntropydance2.ctr"
+      },
+      {
+        "path": "models/trophy_win/pendance.ctr"
+      },
+      {
+        "path": "models/trophy_win/pendance2.ctr"
+      },
+      {
+        "path": "models/trophy_win/fakedance.ctr"
+      },
+      {
+        "path": "models/trophy_win/fakedance2.ctr"
+      },
+      {
+        "path": "models/trophy_win/oxidedance.ctr",
+        "empty": true
+      },
+      {
+        "path": "models/trophy_win/oxidedance2.ctr",
+        "empty": true
+      },
+      {
+        "path": "models/trophy_lose/crashlose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/crashlose2.ctr"
+      },
+      {
+        "path": "models/trophy_lose/cortexlose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/cortexlose2.ctr"
+      },
+      {
+        "path": "models/trophy_lose/tinylose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/tinylose2.ctr"
+      },
+      {
+        "path": "models/trophy_lose/cocolose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/cocolose2.ctr"
+      },
+      {
+        "path": "models/trophy_lose/nginlose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/nginlose2.ctr"
+      },
+      {
+        "path": "models/trophy_lose/dingolose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/dingolose2.ctr"
+      },
+      {
+        "path": "models/trophy_lose/polarlose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/polarlose2.ctr"
+      },
+      {
+        "path": "models/trophy_lose/puralose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/puralose2.ctr"
+      },
+      {
+        "path": "models/trophy_lose/pinstripelose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/pinstripelose2.ctr"
+      },
+      {
+        "path": "models/trophy_lose/papulose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/papulose2.ctr"
+      },
+      {
+        "path": "models/trophy_lose/roolose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/roolose2.ctr"
+      },
+      {
+        "path": "models/trophy_lose/joelose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/joelose2.ctr"
+      },
+      {
+        "path": "models/trophy_lose/ntropylose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/ntropylose2.ctr"
+      },
+      {
+        "path": "models/trophy_lose/penlose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/penlose2.ctr"
+      },
+      {
+        "path": "models/trophy_lose/fakelose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/fakelose2.ctr"
+      },
+      {
+        "path": "models/trophy_lose/oxidelose.ctr"
+      },
+      {
+        "path": "models/trophy_lose/oxidelose2.ctr"
+      },
+      {
+        "path": "models/trophy_girl/amidance1.ctr"
+      },
+      {
+        "path": "models/trophy_girl/amidance2.ctr"
+      },
+      {
+        "path": "models/trophy_girl/isabelladance1.ctr"
+      },
+      {
+        "path": "models/trophy_girl/isabelladance2.ctr"
+      },
+      {
+        "path": "models/trophy_girl/lizdance1.ctr"
+      },
+      {
+        "path": "models/trophy_girl/lizdance2.ctr"
+      },
+      {
+        "path": "models/trophy_girl/megumidance1.ctr"
+      },
+      {
+        "path": "models/trophy_girl/megumidance2.ctr"
+      },
+      {
+        "path": "models/misc/aku1.vrm"
+      },
+      {
+        "path": "models/misc/aku1.ctr"
+      },
+      {
+        "path": "models/misc/aku2.vrm"
+      },
+      {
+        "path": "models/misc/aku2.ctr"
+      },
+      {
+        "path": "models/misc/uka1.vrm"
+      },
+      {
+        "path": "models/misc/uka1.ctr"
+      },
+      {
+        "path": "models/misc/uka2.vrm"
+      },
+      {
+        "path": "models/misc/uka2.ctr"
+      },
+      {
+        "path": "models/misc/dingofire1.ctr"
+      },
+      {
+        "path": "models/misc/dingofire2.ctr"
+      },
+      {
+        "path": "models/misc/podium1.ctr"
+      },
+      {
+        "path": "models/misc/podium2.ctr"
+      },
+      {
+        "path": "models/boss_head/roohead1.ctr"
+      },
+      {
+        "path": "models/boss_head/roohead2.ctr"
+      },
+      {
+        "path": "models/boss_head/joehead1.ctr"
+      },
+      {
+        "path": "models/boss_head/joehead2.ctr"
+      },
+      {
+        "path": "models/boss_head/pinstripehead1.ctr"
+      },
+      {
+        "path": "models/boss_head/pinstripehead2.ctr"
+      },
+      {
+        "path": "models/boss_head/papuhead1.ctr"
+      },
+      {
+        "path": "models/boss_head/papuhead2.ctr"
+      },
+      {
+        "path": "models/boss_head/noxidehead1.ctr"
+      },
+      {
+        "path": "models/boss_head/noxidehead2.ctr"
+      },
+      {
+        "path": "models/boss_headlose/rooheadlose1.ctr"
+      },
+      {
+        "path": "models/boss_headlose/rooheadlose2.ctr"
+      },
+      {
+        "path": "models/boss_headlose/joeheadlose1.ctr"
+      },
+      {
+        "path": "models/boss_headlose/joeheadlose2.ctr"
+      },
+      {
+        "path": "models/boss_headlose/pinstripeheadlose1.ctr"
+      },
+      {
+        "path": "models/boss_headlose/pinstripeheadlose2.ctr"
+      },
+      {
+        "path": "models/boss_headlose/papuheadlose1.ctr"
+      },
+      {
+        "path": "models/boss_headlose/papuheadlose2.ctr"
+      },
+      {
+        "path": "models/boss_headlose/noxideheadlose1.ctr"
+      },
+      {
+        "path": "models/boss_headlose/noxideheadlose2.ctr"
+      },
+      {
+        "path": "models/boss_body/roobody1.ctr"
+      },
+      {
+        "path": "models/boss_body/roobody2.ctr"
+      },
+      {
+        "path": "models/boss_body/joebody1.ctr"
+      },
+      {
+        "path": "models/boss_body/joebody2.ctr"
+      },
+      {
+        "path": "models/boss_body/pinstripebody1.ctr"
+      },
+      {
+        "path": "models/boss_body/pinstripebody2.ctr"
+      },
+      {
+        "path": "models/boss_body/papubody1.ctr"
+      },
+      {
+        "path": "models/boss_body/papubody2.ctr"
+      },
+      {
+        "path": "models/boss_body/noxidebody1.ctr"
+      },
+      {
+        "path": "models/boss_body/noxidebody2.ctr"
+      },
+      {
+        "path": "VlcTable.bin"
+      },
+      {
+        "path": "thumbs/proto8.str"
+      },
+      {
+        "path": "thumbs/proto9.str"
+      },
+      {
+        "path": "thumbs/desert2.str"
+      },
+      {
+        "path": "thumbs/island1.str"
+      },
+      {
+        "path": "thumbs/temple1.str"
+      },
+      {
+        "path": "thumbs/temple2.str"
+      },
+      {
+        "path": "thumbs/blimp1.str"
+      },
+      {
+        "path": "thumbs/sewer1.str"
+      },
+      {
+        "path": "thumbs/cave1.str"
+      },
+      {
+        "path": "thumbs/castle1.str"
+      },
+      {
+        "path": "thumbs/labs1.str"
+      },
+      {
+        "path": "thumbs/ice1.str"
+      },
+      {
+        "path": "thumbs/space.str"
+      },
+      {
+        "path": "thumbs/coco1.str"
+      },
+      {
+        "path": "thumbs/arena2.str"
+      },
+      {
+        "path": "thumbs/secret1.str"
+      },
+      {
+        "path": "thumbs/secret2.str"
+      },
+      {
+        "path": "thumbs/battle1.str"
+      },
+      {
+        "path": "thumbs/battle2.str"
+      },
+      {
+        "path": "thumbs/battle3.str"
+      },
+      {
+        "path": "thumbs/battle4.str"
+      },
+      {
+        "path": "thumbs/battle5.str"
+      },
+      {
+        "path": "thumbs/battle6.str"
+      },
+      {
+        "path": "thumbs/battle7.str"
+      },
+      {
+        "path": "thumbs/null.str",
+        "empty": true
+      },
+      {
+        "path": "thumbs/tube1.str"
+      },
+      {
+        "path": "screen/title01_jpn.tim"
+      },
+      {
+        "path": "screen/title01_pal.tim"
+      },
+      {
+        "path": "screen/title01_usa.tim"
+      },
+      {
+        "path": "screen/title02_usa.tim"
+      },
+      {
+        "path": "screen/title02_pal.tim"
+      },
+      {
+        "path": "screen/title02_jpn.tim"
+      },
+      {
+        "path": "cutscenes/intro_box/data.vrm"
+      },
+      {
+        "path": "cutscenes/intro_box/data.lev"
+      },
+      {
+        "path": "cutscenes/race_today/data.vrm"
+      },
+      {
+        "path": "cutscenes/race_today/data.lev"
+      },
+      {
+        "path": "cutscenes/race_today/data.ptr"
+      },
+      {
+        "path": "cutscenes/canyon_coco/data.vrm"
+      },
+      {
+        "path": "cutscenes/canyon_coco/data.lev"
+      },
+      {
+        "path": "cutscenes/canyon_coco/data.ptr"
+      },
+      {
+        "path": "cutscenes/pass_tiny/data.vrm"
+      },
+      {
+        "path": "cutscenes/pass_tiny/data.lev"
+      },
+      {
+        "path": "cutscenes/pass_tiny/data.ptr"
+      },
+      {
+        "path": "cutscenes/temple_polar/data.vrm"
+      },
+      {
+        "path": "cutscenes/temple_polar/data.lev"
+      },
+      {
+        "path": "cutscenes/temple_polar/data.ptr"
+      },
+      {
+        "path": "cutscenes/skyway_dingodile/data.vrm"
+      },
+      {
+        "path": "cutscenes/skyway_dingodile/data.lev"
+      },
+      {
+        "path": "cutscenes/skyway_dingodile/data.ptr"
+      },
+      {
+        "path": "cutscenes/sewer_cortex/data.vrm"
+      },
+      {
+        "path": "cutscenes/sewer_cortex/data.lev"
+      },
+      {
+        "path": "cutscenes/sewer_cortex/data.ptr"
+      },
+      {
+        "path": "cutscenes/oxide/data.vrm"
+      },
+      {
+        "path": "cutscenes/oxide/data.lev"
+      },
+      {
+        "path": "cutscenes/oxide/data.ptr"
+      },
+      {
+        "path": "cutscenes/sleeping_crash/data.vrm"
+      },
+      {
+        "path": "cutscenes/sleeping_crash/data.lev"
+      },
+      {
+        "path": "cutscenes/sleeping_crash/data.ptr"
+      },
+      {
+        "path": "cutscenes/last_oxide_intro/data.vrm"
+      },
+      {
+        "path": "cutscenes/last_oxide_intro/data.lev"
+      },
+      {
+        "path": "cutscenes/last_oxide_intro/data.ptr"
+      },
+      {
+        "path": "cutscenes/oxide01/data.vrm"
+      },
+      {
+        "path": "cutscenes/oxide01/data.lev"
+      },
+      {
+        "path": "cutscenes/oxide02/data.vrm"
+      },
+      {
+        "path": "cutscenes/oxide02/data.lev"
+      },
+      {
+        "path": "credits/crashdance/data.vrm"
+      },
+      {
+        "path": "credits/crashdance/data.lev"
+      },
+      {
+        "path": "credits/crashdance/data.ptr"
+      },
+      {
+        "path": "credits/cortexdance/data.vrm"
+      },
+      {
+        "path": "credits/cortexdance/data.lev"
+      },
+      {
+        "path": "credits/cortexdance/data.ptr"
+      },
+      {
+        "path": "credits/tinydance/data.vrm"
+      },
+      {
+        "path": "credits/tinydance/data.lev"
+      },
+      {
+        "path": "credits/tinydance/data.ptr"
+      },
+      {
+        "path": "credits/cocodance/data.vrm"
+      },
+      {
+        "path": "credits/cocodance/data.lev"
+      },
+      {
+        "path": "credits/cocodance/data.ptr"
+      },
+      {
+        "path": "credits/ngindance/data.vrm"
+      },
+      {
+        "path": "credits/ngindance/data.lev"
+      },
+      {
+        "path": "credits/ngindance/data.ptr"
+      },
+      {
+        "path": "credits/dingodance/data.vrm"
+      },
+      {
+        "path": "credits/dingodance/data.lev"
+      },
+      {
+        "path": "credits/dingodance/data.ptr"
+      },
+      {
+        "path": "credits/polardance/data.vrm"
+      },
+      {
+        "path": "credits/polardance/data.lev"
+      },
+      {
+        "path": "credits/polardance/data.ptr"
+      },
+      {
+        "path": "credits/puradance/data.vrm"
+      },
+      {
+        "path": "credits/puradance/data.lev"
+      },
+      {
+        "path": "credits/puradance/data.ptr"
+      },
+      {
+        "path": "credits/pinstripedance/data.vrm"
+      },
+      {
+        "path": "credits/pinstripedance/data.lev"
+      },
+      {
+        "path": "credits/pinstripedance/data.ptr"
+      },
+      {
+        "path": "credits/papudance/data.vrm"
+      },
+      {
+        "path": "credits/papudance/data.lev"
+      },
+      {
+        "path": "credits/papudance/data.ptr"
+      },
+      {
+        "path": "credits/roodance/data.vrm"
+      },
+      {
+        "path": "credits/roodance/data.lev"
+      },
+      {
+        "path": "credits/roodance/data.ptr"
+      },
+      {
+        "path": "credits/joedance/data.vrm"
+      },
+      {
+        "path": "credits/joedance/data.lev"
+      },
+      {
+        "path": "credits/joedance/data.ptr"
+      },
+      {
+        "path": "credits/ntropydance/data.vrm"
+      },
+      {
+        "path": "credits/ntropydance/data.lev"
+      },
+      {
+        "path": "credits/ntropydance/data.ptr"
+      },
+      {
+        "path": "credits/pendance/data.vrm"
+      },
+      {
+        "path": "credits/pendance/data.lev"
+      },
+      {
+        "path": "credits/pendance/data.ptr"
+      },
+      {
+        "path": "credits/fakedance/data.vrm"
+      },
+      {
+        "path": "credits/fakedance/data.lev"
+      },
+      {
+        "path": "credits/fakedance/data.ptr"
+      },
+      {
+        "path": "credits/oxidelose/data.vrm"
+      },
+      {
+        "path": "credits/oxidelose/data.lev"
+      },
+      {
+        "path": "credits/oxidelose/data.ptr"
+      },
+      {
+        "path": "credits/amidance/data.vrm"
+      },
+      {
+        "path": "credits/amidance/data.lev"
+      },
+      {
+        "path": "credits/amidance/data.ptr"
+      },
+      {
+        "path": "credits/isabelladance/data.vrm"
+      },
+      {
+        "path": "credits/isabelladance/data.lev"
+      },
+      {
+        "path": "credits/isabelladance/data.ptr"
+      },
+      {
+        "path": "credits/lizdance/data.vrm"
+      },
+      {
+        "path": "credits/lizdance/data.lev"
+      },
+      {
+        "path": "credits/lizdance/data.ptr"
+      },
+      {
+        "path": "credits/megumidance/data.vrm"
+      },
+      {
+        "path": "credits/megumidance/data.lev"
+      },
+      {
+        "path": "credits/megumidance/data.ptr"
+      },
+      {
+        "path": "null.vrm"
+      },
+      {
+        "path": "null.lev"
+      }
+    ]
+  },
+  "iso9660": {
+    "system_id": "PLAYSTATION",
+    "volume_id": "SCUS-94426",
+    "publisher_id": "SCEA",
+    "application_id": "PLAYSTATION",
+    "copyright_file_id": "SCEAI/NDI/UIS",
+    "creation_date": "1999092701000000",
+    "creation_tz": 0,
+    "root_date": [
+      99,
+      9,
+      27,
+      1,
+      0,
+      0,
+      0
+    ],
+    "license_path": "license_data.dat",
+    "empty_system_sectors": 4,
+    "postgap_sectors": 150,
+    "layout": [
+      {
+        "path": "SYSTEM.CNF",
+        "type": "m2f1",
+        "date": [
+          99,
+          2,
+          23,
+          17,
+          26,
+          4,
+          36
+        ],
+        "source": "asset:SYSTEM.CNF"
+      },
+      {
+        "path": "SCUS_944.26",
+        "type": "m2f1",
+        "date": [
+          99,
+          9,
+          7,
+          18,
+          39,
+          48,
+          36
+        ],
+        "source": "reconstructed:exe"
+      },
+      {
+        "path": "BIGFILE.BIG",
+        "type": "m2f1",
+        "date": [
+          99,
+          8,
+          17,
+          21,
+          25,
+          44,
+          36
+        ],
+        "source": "reconstructed:bigfile"
+      },
+      {
+        "path": "SOUNDS",
+        "type": "dir",
+        "date": [
+          99,
+          8,
+          18,
+          1,
+          48,
+          46,
+          36
+        ]
+      },
+      {
+        "path": "SOUNDS/KART.HWL",
+        "type": "m2f1",
+        "date": [
+          99,
+          8,
+          17,
+          21,
+          23,
+          4,
+          36
+        ],
+        "source": "asset:SOUNDS/KART.HWL"
+      },
+      {
+        "path": "SPYRO2.EXE",
+        "type": "m2f1",
+        "date": [
+          99,
+          8,
+          7,
+          15,
+          50,
+          26,
+          36
+        ],
+        "source": "asset:SPYRO2.EXE"
+      },
+      {
+        "path": "XA",
+        "type": "dir",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          56,
+          8,
+          36
+        ]
+      },
+      {
+        "path": "XA/ENG.XNF",
+        "type": "m2f1",
+        "date": [
+          99,
+          9,
+          2,
+          15,
+          40,
+          0,
+          36
+        ],
+        "source": "asset:XA/ENG.XNF"
+      },
+      {
+        "path": "XA/ENG",
+        "type": "dir",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          56,
+          8,
+          36
+        ]
+      },
+      {
+        "path": "XA/ENG/EXTRA",
+        "type": "dir",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          56,
+          42,
+          36
+        ]
+      },
+      {
+        "path": "XA/ENG/EXTRA/S00.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          45,
+          26,
+          36
+        ],
+        "source": "asset:XA/ENG/EXTRA/S00.XA"
+      },
+      {
+        "path": "XA/ENG/EXTRA/S01.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          45,
+          36,
+          36
+        ],
+        "source": "asset:XA/ENG/EXTRA/S01.XA"
+      },
+      {
+        "path": "XA/ENG/EXTRA/S02.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          45,
+          50,
+          36
+        ],
+        "source": "asset:XA/ENG/EXTRA/S02.XA"
+      },
+      {
+        "path": "XA/ENG/EXTRA/S03.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          46,
+          8,
+          36
+        ],
+        "source": "asset:XA/ENG/EXTRA/S03.XA"
+      },
+      {
+        "path": "XA/ENG/EXTRA/S04.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          46,
+          30,
+          36
+        ],
+        "source": "asset:XA/ENG/EXTRA/S04.XA"
+      },
+      {
+        "path": "XA/ENG/EXTRA/S05.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          47,
+          2,
+          36
+        ],
+        "source": "asset:XA/ENG/EXTRA/S05.XA"
+      },
+      {
+        "path": "XA/ENG/GAME",
+        "type": "dir",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          56,
+          10,
+          36
+        ]
+      },
+      {
+        "path": "XA/ENG/GAME/S00.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          48,
+          40,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S00.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S01.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          49,
+          0,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S01.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S02.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          49,
+          24,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S02.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S03.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          49,
+          50,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S03.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S04.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          49,
+          54,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S04.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S05.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          49,
+          58,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S05.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S06.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          50,
+          2,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S06.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S07.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          50,
+          6,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S07.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S08.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          50,
+          10,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S08.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S09.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          50,
+          12,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S09.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S10.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          50,
+          16,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S10.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S11.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          50,
+          22,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S11.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S12.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          50,
+          26,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S12.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S13.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          50,
+          30,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S13.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S14.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          50,
+          36,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S14.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S15.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          50,
+          40,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S15.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S16.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          50,
+          44,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S16.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S17.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          50,
+          48,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S17.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S18.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          50,
+          56,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S18.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S19.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          51,
+          4,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S19.XA"
+      },
+      {
+        "path": "XA/ENG/GAME/S20.XA",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          51,
+          44,
+          36
+        ],
+        "source": "asset:XA/ENG/GAME/S20.XA"
+      },
+      {
+        "path": "XA/MUSIC",
+        "type": "dir",
+        "date": [
+          99,
+          9,
+          2,
+          16,
+          56,
+          42,
+          36
+        ]
+      },
+      {
+        "path": "XA/MUSIC/S00.XA",
+        "type": "xa",
+        "date": [
+          99,
+          8,
+          28,
+          20,
+          22,
+          32,
+          36
+        ],
+        "source": "asset:XA/MUSIC/S00.XA"
+      },
+      {
+        "path": "XA/MUSIC/S01.XA",
+        "type": "xa",
+        "date": [
+          99,
+          8,
+          28,
+          20,
+          22,
+          44,
+          36
+        ],
+        "source": "asset:XA/MUSIC/S01.XA"
+      },
+      {
+        "path": "TEST.STR",
+        "type": "xa",
+        "date": [
+          99,
+          9,
+          17,
+          19,
+          58,
+          18,
+          36
+        ],
+        "source": "asset:TEST.STR"
+      },
+      {
+        "path": "SPYRO2",
+        "type": "dir",
+        "date": [
+          99,
+          8,
+          29,
+          17,
+          25,
+          10,
+          36
+        ]
+      },
+      {
+        "path": "SPYRO2/DEMO2.STR",
+        "type": "xa",
+        "date": [
+          99,
+          8,
+          25,
+          8,
+          9,
+          42,
+          36
+        ],
+        "source": "asset:SPYRO2/DEMO2.STR"
+      },
+      {
+        "path": "SPYRO2/SOURCE.TRD",
+        "type": "m2f1",
+        "date": [
+          98,
+          8,
+          14,
+          16,
+          59,
+          26,
+          36
+        ],
+        "source": "asset:SPYRO2/SOURCE.TRD"
+      },
+      {
+        "path": "SPYRO2/WAD.WAD",
+        "type": "m2f1",
+        "date": [
+          99,
+          8,
+          7,
+          15,
+          51,
+          52,
+          36
+        ],
+        "source": "asset:SPYRO2/WAD.WAD"
+      },
+      {
+        "path": "LAST.BIN",
+        "type": "m2f1",
+        "date": [
+          99,
+          7,
+          16,
+          15,
+          1,
+          26,
+          36
+        ],
+        "source": "asset:LAST.BIN"
+      }
+    ]
+  }
+}

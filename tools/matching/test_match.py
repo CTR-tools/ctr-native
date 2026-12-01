@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pipeline as ctr_match
 import resident as ctr_resident
 import exe_link as ctr_exe_link
+import disc_pack as ctr_disc_pack
 import match as cli
 
 
@@ -1867,6 +1868,384 @@ class ExeLinkTests(unittest.TestCase):
             ):
                 self.assertEqual(cli.cmd_link_exe(args), expected_rc)
             self.assertIn("MATCH" if expected_rc == 0 else "DIFF", output.getvalue())
+
+
+class DiscPackTests(unittest.TestCase):
+    def test_msf_bcd_header_encodes_pregap_and_bounds(self) -> None:
+        self.assertEqual(
+            ctr_disc_pack.msf_bcd_header(0)[12:16], bytes([0x00, 0x02, 0x00, 0x02])
+        )
+        self.assertEqual(
+            ctr_disc_pack.msf_bcd_header(75)[12:16], bytes([0x00, 0x03, 0x00, 0x02])
+        )
+        self.assertEqual(
+            ctr_disc_pack.msf_bcd_header(4350)[12:16], bytes([0x01, 0x00, 0x00, 0x02])
+        )
+        with self.assertRaises(ctr_match.MatchError):
+            ctr_disc_pack.msf_bcd_header(-1)
+        with self.assertRaises(ctr_match.MatchError):
+            ctr_disc_pack.msf_bcd_header(100 * 60 * 75)
+
+    def test_c_accelerator_matches_python_reference_sector_encoding(self) -> None:
+        import ctypes
+
+        with tempfile.TemporaryDirectory() as directory:
+            lib = ctr_disc_pack.load_cdxa_accelerator(Path(directory))
+            if lib is None:
+                self.skipTest("no host C compiler available")
+            subs = ctr_disc_pack.SUB_DATA + ctr_disc_pack.SUB_EOF_EOR
+            user0 = bytes((i * 37 + 13) & 0xFF for i in range(2048))
+            user1 = bytes((i * 91 + 7) & 0xFF for i in range(2048))
+            out_buf = (ctypes.c_ubyte * (2 * 2352))()
+            lib.cdxa_encode_m2f1_batch(24, 2, subs, user0 + user1, out_buf)
+            c_out = memoryview(out_buf).tobytes()
+            py_out = ctr_disc_pack.encode_m2f1_sector(
+                24, ctr_disc_pack.SUB_DATA, user0
+            ) + ctr_disc_pack.encode_m2f1_sector(
+                25, ctr_disc_pack.SUB_EOF_EOR, user1
+            )
+            self.assertEqual(c_out, py_out)
+
+            raw2336 = bytes((i * 19 + 3) & 0xFF for i in range(2336))
+            wrap_buf = (ctypes.c_ubyte * 2352)()
+            lib.cdxa_wrap_2336_batch(138441, 1, raw2336, wrap_buf)
+            self.assertEqual(
+                memoryview(wrap_buf).tobytes(),
+                ctr_disc_pack.wrap_2336_sector(138441, raw2336),
+            )
+
+    def test_iso9660_dir_record_and_path_table_structure(self) -> None:
+        rec = ctr_disc_pack.build_iso_dir_record(
+            22, 2048, [99, 9, 27, 1, 0, 0, 0], 2, b"\x00", ctr_disc_pack.XA_ATTR_DIR
+        )
+        self.assertEqual(len(rec), 0x30)
+        self.assertEqual(rec[0], 0x30)
+        self.assertEqual(rec[-14:], bytes.fromhex("000000008d555841000000000000"))
+
+        l_sec, m_sec, pt_size = ctr_disc_pack.build_path_tables(
+            [("", 22, 1), ("XA", 100, 1)]
+        )
+        self.assertEqual(len(l_sec), 2048)
+        self.assertEqual(len(m_sec), 2048)
+        self.assertEqual(pt_size, 20)
+        self.assertEqual(struct.unpack_from("<I", l_sec, 2)[0], 22)
+        self.assertEqual(struct.unpack_from(">I", m_sec, 2)[0], 22)
+        self.assertEqual(struct.unpack_from("<I", l_sec, 12)[0], 100)
+        self.assertEqual(struct.unpack_from(">I", m_sec, 12)[0], 100)
+
+    def test_pack_bigfile_packs_reconstructed_overlays_and_checks_sha256(self) -> None:
+        import hashlib
+        import json
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            refs = root / "assets"
+            build = root / "build"
+            (refs / "bigfile" / "levels").mkdir(parents=True)
+            (build / "reconstructed" / "bigfile" / "overlays").mkdir(parents=True)
+
+            level_bytes = b"LVL!" + b"\x11" * 100
+            ovl_bytes = b"OVL!" + b"\x22" * 2050
+            (refs / "bigfile" / "levels" / "a.lev").write_bytes(level_bytes)
+            ovl_path = build / "reconstructed" / "bigfile" / "overlays" / "221.bin"
+            ovl_path.write_bytes(ovl_bytes)
+            ovl_sha = hashlib.sha256(ovl_bytes).hexdigest()
+
+            expected_hdr = bytearray(2048)
+            struct.pack_into("<II", expected_hdr, 0, 0, 3)
+            struct.pack_into("<II", expected_hdr, 8, 1, len(level_bytes))
+            struct.pack_into("<II", expected_hdr, 16, 2, 0)
+            struct.pack_into("<II", expected_hdr, 24, 2, len(ovl_bytes))
+            expected_blob = (
+                bytes(expected_hdr)
+                + level_bytes
+                + b"\x00" * (2048 - len(level_bytes))
+                + ovl_bytes
+                + b"\x00" * (4096 - len(ovl_bytes))
+            )
+            expected_sha = hashlib.sha256(expected_blob).hexdigest()
+
+            manifest = {
+                "target": "test",
+                "artifacts": [
+                    {
+                        "id": "221",
+                        "kind": "overlay",
+                        "path": "bigfile/overlays/221.bin",
+                        "size": len(ovl_bytes),
+                        "sha256": ovl_sha,
+                    }
+                ],
+                "targets": [],
+            }
+            layout_path = root / "disc_layout.json"
+            layout_path.write_text(
+                json.dumps(
+                    {
+                        "bigfile": {
+                            "path": "BIGFILe.bIg",
+                            "size": len(expected_blob),
+                            "sha256": expected_sha,
+                            "header_sectors": 1,
+                            "entries": [
+                                {"path": "levels/a.lev"},
+                                {"path": "empty.bin", "empty": True},
+                                {"path": "overlays/221.bin", "overlay": "221"},
+                            ],
+                        }
+                    }
+                )
+            )
+            with (
+                mock.patch.object(ctr_match, "ROOT", root),
+                mock.patch.object(ctr_match, "BUILD", build),
+            ):
+                result = ctr_disc_pack.pack_bigfile(
+                    manifest, None, refs, layout_path=layout_path, skip_build=True
+                )
+                self.assertTrue(result["exact"])
+                self.assertEqual(result["reconstructed_overlays"], 1)
+                self.assertEqual(
+                    (build / "reconstructed" / "BIGFILe.bIg").read_bytes(),
+                    expected_blob,
+                )
+
+                # Tampering with reconstructed overlay must fail before packing.
+                ovl_path.write_bytes(b"X" * len(ovl_bytes))
+                with self.assertRaisesRegex(ctr_match.MatchError, "checksum"):
+                    ctr_disc_pack.pack_bigfile(
+                        manifest, None, refs, layout_path=layout_path, skip_build=True
+                    )
+
+                # Invalid header_sectors must raise MatchError.
+                bad_layout = root / "bad_bigfile.json"
+                bad_layout.write_text(
+                    json.dumps(
+                        {
+                            "bigfile": {
+                                "path": "BIGFILe.bIg",
+                                "size": 0,
+                                "sha256": expected_sha,
+                                "header_sectors": -1,
+                                "entries": [],
+                            }
+                        }
+                    )
+                )
+                ovl_path.write_bytes(ovl_bytes)
+                with self.assertRaisesRegex(ctr_match.MatchError, "header_sectors"):
+                    ctr_disc_pack.pack_bigfile(
+                        manifest, None, refs, layout_path=bad_layout, skip_build=True
+                    )
+
+    def test_iso9660_pvd_vdst_zero_sector_and_input_validation(self) -> None:
+        iso_meta = {
+            "system_id": "PLAYSTATION",
+            "volume_id": "SCUS-94426",
+            "publisher_id": "SCEA",
+            "application_id": "PLAYSTATION",
+            "copyright_file_id": "SCEAI/NDI/UIS",
+            "creation_date": "1999092701000000",
+            "creation_tz": -16,
+            "root_date": [99, 9, 27, 1, 0, 0, 0],
+        }
+        pvd = ctr_disc_pack.build_iso_pvd(iso_meta, 100, 20, 22, 2048)
+        self.assertEqual(len(pvd), 2048)
+        self.assertEqual(pvd[0:6], b"\x01CD001")
+        self.assertEqual(pvd[829], 0xF0)
+        self.assertEqual(pvd[1024:1032], b"CD-XA001")
+
+        vdst = ctr_disc_pack.build_iso_vdst()
+        self.assertEqual(len(vdst), 2048)
+        self.assertEqual(vdst[0:7], b"\xffCD001\x01")
+
+        zsec = ctr_disc_pack.encode_zero_mode2_sector(12, ctr_disc_pack.SUB_EMPTY_M2F2)
+        self.assertEqual(len(zsec), 2352)
+        self.assertEqual(zsec[16:24], ctr_disc_pack.SUB_EMPTY_M2F2 * 2)
+        self.assertEqual(zsec[24:], b"\x00" * (2352 - 24))
+
+        for bad_meta in (
+            {**iso_meta, "root_date": [99, 9, 27]},
+            {**iso_meta, "root_date": [99, 9, 27, 1, 0, 0, 300]},
+            {**iso_meta, "creation_tz": 300},
+            {**iso_meta, "creation_tz": True},
+            {**iso_meta, "volume_id": "NON\u00e9ASCII"},
+            {**iso_meta, "creation_date": "1999"},
+        ):
+            with self.subTest(bad_meta=bad_meta), self.assertRaises(ctr_match.MatchError):
+                ctr_disc_pack.build_iso_pvd(bad_meta, 100, 20, 22, 2048)
+
+        with self.assertRaises(ctr_match.MatchError):
+            ctr_disc_pack._validate_lba_range(100 * 60 * 75 - 150, 1)
+        with self.assertRaises(ctr_match.MatchError):
+            ctr_disc_pack._validate_lba_range(-1, 2)
+
+    def test_pack_disc_synthetic_end_to_end_and_checksum_guards(self) -> None:
+        import hashlib
+        import json
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            refs = root / "assets"
+            build = root / "build"
+            (refs / "XA").mkdir(parents=True)
+            (build / "reconstructed").mkdir(parents=True)
+
+            lic_bytes = bytes((i * 17) & 0xFF for i in range(12 * 2336))
+            (refs / "license_data.dat").write_bytes(lic_bytes)
+            (refs / "SYSTEM.CNF").write_bytes(b"BOOT = cdrom:\\SCUS_944.26;1\r\n")
+            xa_bytes = bytes((i * 29 + 5) & 0xFF for i in range(2 * 2336))
+            (refs / "XA" / "S00.XA").write_bytes(xa_bytes)
+
+            exe_bytes = b"PS-X EXE" + b"\x00" * (4096 - 8)
+            bf_bytes = b"BIG!" + b"\x33" * (2048 - 4)
+            exe_path = build / "reconstructed" / "SCUS_944.26"
+            bf_path = build / "reconstructed" / "BIGFILe.bIg"
+            exe_path.write_bytes(exe_bytes)
+            bf_path.write_bytes(bf_bytes)
+
+            exe_sha = hashlib.sha256(exe_bytes).hexdigest()
+            bf_sha = hashlib.sha256(bf_bytes).hexdigest()
+            # 16 sys + 7 iso + 1 cnf + 2 exe + 1 bf + 1 dir(XA) + 2 xa + 2 postgap = 32 sectors
+            total_secs = 32
+            expected_disc_size = total_secs * 2352
+
+            layout_data = {
+                "bigfile": {
+                    "path": "BIGFILe.bIg",
+                    "size": len(bf_bytes),
+                    "sha256": bf_sha,
+                    "header_sectors": 1,
+                    "entries": [],
+                },
+                "iso9660": {
+                    "system_id": "PLAYSTATION",
+                    "volume_id": "TEST-DISC",
+                    "publisher_id": "TEST",
+                    "application_id": "PLAYSTATION",
+                    "copyright_file_id": "TEST",
+                    "creation_date": "1999092701000000",
+                    "creation_tz": 0,
+                    "root_date": [99, 9, 27, 1, 0, 0, 0],
+                    "license_path": "license_data.dat",
+                    "empty_system_sectors": 4,
+                    "postgap_sectors": 2,
+                    "layout": [
+                        {"path": "SYSTEM.CNF", "type": "m2f1", "date": [99, 2, 23, 17, 26, 4, 36], "source": "asset:SYSTEM.CNF"},
+                        {"path": "SCUS_944.26", "type": "m2f1", "date": [99, 9, 7, 18, 39, 48, 36], "source": "reconstructed:exe"},
+                        {"path": "BIGFILE.BIG", "type": "m2f1", "date": [99, 8, 17, 21, 25, 44, 36], "source": "reconstructed:bigfile"},
+                        {"path": "XA", "type": "dir", "date": [99, 9, 2, 16, 56, 8, 36]},
+                        {"path": "XA/S00.XA", "type": "xa", "date": [99, 9, 2, 16, 45, 26, 36], "source": "asset:XA/S00.XA"},
+                    ],
+                },
+            }
+            layout_path = root / "disc_layout.json"
+            layout_path.write_text(json.dumps(layout_data))
+
+            manifest = {
+                "target": "test",
+                "artifacts": [
+                    {"id": "exe", "kind": "ps-x-exe", "path": "SCUS_944.26", "size": len(exe_bytes), "sha256": exe_sha},
+                    {"id": "disc", "kind": "disc-image", "path": "ctr-u.bin", "size": expected_disc_size, "sha256": ""},
+                ],
+                "targets": [],
+            }
+
+            with (
+                mock.patch.object(ctr_match, "ROOT", root),
+                mock.patch.object(ctr_match, "BUILD", build),
+            ):
+                # Pack using pure Python fallback first to get the reference image.
+                with mock.patch.object(ctr_disc_pack, "load_cdxa_accelerator", return_value=None):
+                    py_res = ctr_disc_pack.pack_disc(
+                        manifest, None, refs, layout_path=layout_path, skip_build=True
+                    )
+                self.assertEqual(py_res["accelerator"], "python")
+                self.assertEqual(py_res["candidate_size"], expected_disc_size)
+                py_bytes = (build / "reconstructed" / "ctr-u.bin").read_bytes()
+
+                # Set expected disc sha256 to the Python reference and verify C accelerator matches bit-for-bit.
+                manifest["artifacts"][1]["sha256"] = py_res["candidate_sha256"]
+                c_res = ctr_disc_pack.pack_disc(
+                    manifest, None, refs, layout_path=layout_path, skip_build=True
+                )
+                self.assertTrue(c_res["exact"])
+                self.assertEqual((build / "reconstructed" / "ctr-u.bin").read_bytes(), py_bytes)
+
+                # Tampered reconstructed EXE must raise MatchError under --skip-build.
+                exe_path.write_bytes(b"X" * len(exe_bytes))
+                with self.assertRaisesRegex(ctr_match.MatchError, "SCUS_944.26"):
+                    ctr_disc_pack.pack_disc(
+                        manifest, None, refs, layout_path=layout_path, skip_build=True
+                    )
+                exe_path.write_bytes(exe_bytes)
+
+                # Tampered reconstructed BIGFILE must raise MatchError under --skip-build.
+                bf_path.write_bytes(b"Y" * len(bf_bytes))
+                with self.assertRaisesRegex(ctr_match.MatchError, "BIGFILe.bIg"):
+                    ctr_disc_pack.pack_disc(
+                        manifest, None, refs, layout_path=layout_path, skip_build=True
+                    )
+                bf_path.write_bytes(bf_bytes)
+
+                # Duplicate path or missing parent directory must raise MatchError.
+                dup_layout = copy.deepcopy(layout_data)
+                dup_layout["iso9660"]["layout"].append(dup_layout["iso9660"]["layout"][0])
+                dup_path = root / "dup.json"
+                dup_path.write_text(json.dumps(dup_layout))
+                with self.assertRaisesRegex(ctr_match.MatchError, "duplicate"):
+                    ctr_disc_pack.pack_disc(
+                        manifest, None, refs, layout_path=dup_path, skip_build=True
+                    )
+
+                orphan_layout = copy.deepcopy(layout_data)
+                orphan_layout["iso9660"]["layout"].append(
+                    {"path": "NOPE/F.BIN", "type": "m2f1", "date": [99, 9, 2, 16, 45, 26, 36], "source": "asset:SYSTEM.CNF"}
+                )
+                orphan_path = root / "orphan.json"
+                orphan_path.write_text(json.dumps(orphan_layout))
+                with self.assertRaisesRegex(ctr_match.MatchError, "missing parent"):
+                    ctr_disc_pack.pack_disc(
+                        manifest, None, refs, layout_path=orphan_path, skip_build=True
+                    )
+
+    def test_cmd_pack_bigfile_and_pack_disc_cli_dispatch(self) -> None:
+        bf_args = cli.build_parser().parse_args(["pack-bigfile", "--skip-build"])
+        disc_args = cli.build_parser().parse_args(["pack-disc", "--skip-build"])
+        bf_res = {
+            "output_path": "build/matching/ntsc-u-926/reconstructed/BIGFILe.bIg",
+            "candidate_size": 100,
+            "expected_size": 100,
+            "candidate_sha256": "a" * 64,
+            "entry_count": 608,
+            "reconstructed_overlays": 13,
+            "exact": True,
+        }
+        disc_res = {
+            "output_path": "build/matching/ntsc-u-926/reconstructed/ctr-u.bin",
+            "candidate_size": 200,
+            "expected_size": 200,
+            "candidate_sha256": "b" * 64,
+            "sector_count": 257525,
+            "accelerator": "cdxa_sector.c",
+            "exact": True,
+        }
+        manifest_stub = {"target": "test", "artifacts": [{"id": "221", "kind": "overlay"}]}
+        for fn, args, patch_name, res in (
+            (cli.cmd_pack_bigfile, bf_args, "pack_bigfile", bf_res),
+            (cli.cmd_pack_disc, disc_args, "pack_disc", disc_res),
+        ):
+            out = io.StringIO()
+            with (
+                mock.patch.object(cli, "load_json", return_value=manifest_stub),
+                mock.patch.object(cli, "reference_root", return_value=Path("assets")),
+                mock.patch.object(cli, "verify_references", return_value=[]),
+                mock.patch.object(cli, "print_verification", return_value=True),
+                mock.patch.object(cli, patch_name, return_value=res),
+                redirect_stdout(out),
+            ):
+                self.assertEqual(fn(args), 0)
+            self.assertIn("MATCH", out.getvalue())
 
 
 if __name__ == "__main__":
