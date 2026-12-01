@@ -5,12 +5,10 @@ SECTIONS
     .resident_block_0 0x800722b8 : SUBALIGN(4) {
         KEEP(*(.CdSearchFile))
         KEEP(*(.psxCdCompareName))
-    } = 0
-    .resident_block_1 0x80072874 : SUBALIGN(4) {
+        KEEP(*(.CD_newmedia))
         KEEP(*(.CD_searchdir))
-    } = 0
-    .resident_block_2 0x80072bb4 : SUBALIGN(4) {
-        KEEP(*(.cd_read)) . = 0x74;
+        KEEP(*(.CD_cachefile))
+        KEEP(*(.cd_read)) . = 0x970;
     } = 0
     /DISCARD/ : { *(.reginfo) *(.MIPS.abiflags) *(.pdr) *(.gnu.attributes) *(.comment) }
 }

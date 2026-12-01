@@ -51,15 +51,14 @@ SECTIONS
         KEEP(*(._mtapEndCom))
         KEEP(*(._mtapShiftFlags))
         KEEP(*(._mtapTxByte))
-    } = 0
-    .resident_block_3 0x8007edb4 : SUBALIGN(4) {
+        KEEP(*(._mtapHeaderCb))
         KEEP(*(._mtapResolvePort))
         KEEP(*(._mtapPreCom))
         KEEP(*(._mtapRecvAuto))
         KEEP(*(._mtapFailAuto))
-        KEEP(*(._mtapCanExecCmd)) . = 0xacc;
+        KEEP(*(._mtapCanExecCmd)) . = 0x231c;
     } = 0
-    .resident_block_4 0x80080630 : SUBALIGN(4) {
+    .resident_block_3 0x80080630 : SUBALIGN(4) {
         KEEP(*(.ReadInitPadFlag))
     } = 0
     /DISCARD/ : { *(.reginfo) *(.MIPS.abiflags) *(.pdr) *(.gnu.attributes) *(.comment) }

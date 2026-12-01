@@ -3,8 +3,8 @@ SECTIONS
 {
     .resident_block_0 0x8007170c : SUBALIGN(4)
     {
-        KEEP(*(.RotTrans))
-        . = 0x30;
+        KEEP(*(.RotTrans)) . = 0x30;
+        KEEP(*(.ratan2)) . = 0x1b0;
     } = 0
     .resident_block_1 0x800718dc : SUBALIGN(4)
     {
