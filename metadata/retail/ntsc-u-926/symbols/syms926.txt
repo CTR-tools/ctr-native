@@ -1175,12 +1175,11 @@
 80072138 SpuSetIRQ
 80072278 SpuSetIRQCallback
 800722b8 CdSearchFile
-
-// unknown 80072590 ------ (called by CdSearchFile)
-// unknown 800725b0 ------ (called by lib func, debug strings suggest "CD_newmedia" but can't find that func
-// unknown 80072874 ------ (called by lib func)
-// unknown 80072918 ------ (called by lib func, debug strings say "CD_cachefile" but can't find that func
-// unknown 80072bb4 ------ (called by lib func)
+80072590 psxCdCompareName
+800725b0 CD_newmedia
+80072874 CD_searchdir
+80072918 CD_cachefile
+80072bb4 cd_read
 
 80072c28 SpuSetTransferCallback
 80072c58 SpuSetIRQAddr

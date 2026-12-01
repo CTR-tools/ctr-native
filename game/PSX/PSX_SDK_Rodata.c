@@ -15,15 +15,14 @@ struct PsxSdkRodataCdInitPad
 	char alignPad[11];
 };
 
+struct PsxSdkRodataCdSearchPrePad
+{
+	char alignPad[1];
+};
+
 struct PsxSdkRodataCdGpuMid
 {
 	char alignPad[1];
-	char cdPathLevelErr[28];
-	char cdDirNotFound[24];
-	char cdSearchDiscErr[28];
-	char cdSearchFmt[32];
-	char cdFoundFmt[12];
-	char cdNotFoundFmt[16];
 	char cdNewmediaReadPvdErr[44];
 	char cdIsoMagic[8];
 	char cdNewmediaFmtErr[48];
@@ -154,14 +153,12 @@ const struct PsxSdkRodataCdInitPad psxSdkRodataCdInitPad CTR_PSX_MATCH_SECTION("
     {0},
 };
 
+const struct PsxSdkRodataCdSearchPrePad psxSdkRodataCdSearchPrePad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_search_pre_pad") = {
+    {0},
+};
+
 const struct PsxSdkRodataCdGpuMid psxSdkRodataCdGpuMid CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_gpu_mid") = {
     {0},
-    "%s: path level (%d) error\n",
-    "%s: dir was not found\n",
-    "CdSearchFile: disc error\n",
-    "CdSearchFile: searching %s...\n",
-    "%s:  found\n",
-    "%s: not found\n",
     "CD_newmedia: Read error in cd_read(PVD)\n",
     "CD001",
     "CD_newmedia: Disc format error in cd_read(PVD)\n",

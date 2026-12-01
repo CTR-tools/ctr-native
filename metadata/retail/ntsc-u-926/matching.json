@@ -841,11 +841,18 @@
           "size": "0xb"
         },
         {
-          "output_section": ".rdata.psx_sdk_cd_gpu_mid",
-          "symbol": "psxSdkRodataCdGpuMid",
+          "output_section": ".rdata.psx_sdk_cd_search_pre_pad",
+          "symbol": "psxSdkRodataCdSearchPrePad",
           "symbol_address": "0x80011a8f",
           "offset": "0x0",
-          "size": "0x229"
+          "size": "0x1"
+        },
+        {
+          "output_section": ".rdata.psx_sdk_cd_gpu_mid",
+          "symbol": "psxSdkRodataCdGpuMid",
+          "symbol_address": "0x80011b1b",
+          "offset": "0x0",
+          "size": "0x19d"
         },
         {
           "output_section": ".rdata.psx_sdk_gpu_set_que",
@@ -7375,6 +7382,43 @@
       }
     },
     {
+      "name": "psx-sdk-cd-search",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "symbol_prefix": "",
+      "sources": [
+        "game/PSX/PSX_SDK_CdSearch.c"
+      ],
+      "code_intervals": [
+        {"start_symbol": "CdSearchFile", "end_symbol": "CD_newmedia"},
+        {"start_symbol": "CD_searchdir", "end_symbol": "CD_cachefile"},
+        {"start_symbol": "cd_read", "end_symbol": "SpuSetTransferCallback"}
+      ],
+      "linker_script": "tools/matching/psx-cd-search.ld",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+      "small_data_limit": 0,
+      "assembler": "gnu-as",
+      "linked_block": {
+        "rodata_address": "0x80011a90",
+        "rodata_size": 139
+      },
+      "function_rodata_addresses": {
+        "CdSearchFile": "0x80011a90"
+      },
+      "function_padding": {
+        "cd_read": 12
+      },
+      "link_symbols": {
+        "CD_debug": "0x8008c424",
+        "CD_nopen": "0x8008c430",
+        "psxCdMediaId": "0x8008ad24",
+        "psxCdFileTable": "0x8009ae58",
+        "psxCdDirTable": "0x8009b458"
+      }
+    },
+    {
       "name": "psx-sdk-cd-dma",
       "kind": "resident",
       "artifact": "exe",
@@ -7477,14 +7521,14 @@
         "game/PSX/PSX_SDK_PadGas.c",
         "game/PSX/PSX_SDK_PadPortFramed.c",
         "game/PSX/PSX_SDK_PadPort.c",
-        "game/PSX/PSX_SDK_PadComRecv.c"
+        "game/PSX/PSX_SDK_PadComRecv.c",
+        "game/PSX/PSX_SDK_PadMtapRecv.c"
       ],
       "code_intervals": [
         {"start_symbol": "PadGetState", "end_symbol": "strcpy"},
         {"start_symbol": "psxPadIntrHandler", "end_symbol": "PadSetCmd"},
         {"start_symbol": "_padSendAtLoadInfo", "end_symbol": "_mtapHeaderCb"},
-        {"start_symbol": "_mtapResolvePort", "end_symbol": "_mtapRecvAuto"},
-        {"start_symbol": "_mtapFailAuto", "end_symbol": "SysDeqIntRP"},
+        {"start_symbol": "_mtapResolvePort", "end_symbol": "SysDeqIntRP"},
         {"start_symbol": "ReadInitPadFlag", "end_symbol": "InitCARD2"}
       ],
       "linker_script": "tools/matching/psx-pad.ld",
@@ -7498,7 +7542,8 @@
         "game/PSX/PSX_SDK_PadGas.c": "gnu-as",
         "game/PSX/PSX_SDK_PadPortFramed.c": "gnu-as",
         "game/PSX/PSX_SDK_PadPort.c": "gnu-as",
-        "game/PSX/PSX_SDK_PadComRecv.c": "gnu-as"
+        "game/PSX/PSX_SDK_PadComRecv.c": "gnu-as",
+        "game/PSX/PSX_SDK_PadMtapRecv.c": "gnu-as"
       },
       "small_data_limit": 0,
       "aspsx_version": "2.77",
@@ -7711,22 +7756,34 @@
       "artifact": "exe",
       "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
       "symbol_prefix": "",
-      "sources": ["game/PSX/PSX_SDK_SpuReverb.c"],
+      "sources": [
+        "game/PSX/PSX_SDK_SpuReverbMode.c",
+        "game/PSX/PSX_SDK_SpuReverb.c"
+      ],
       "code_intervals": [
+        {"start_symbol": "SpuSetReverbModeParam", "end_symbol": "SpuSetReverbModeDepth"},
         {"start_symbol": "_SpuIsInAllocateArea_", "end_symbol": "SpuClearReverbWorkArea"}
       ],
       "linker_script": "tools/matching/psx-spu-reverb.ld",
       "include_directories": ["include"],
       "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+      "source_assemblers": {
+        "game/PSX/PSX_SDK_SpuReverbMode.c": "gnu-as"
+      },
       "small_data_limit": 0,
       "aspsx_version": "2.77",
       "linked_block": {},
       "function_padding": {
+        "SpuSetReverbModeParam": 12,
         "_SpuIsInAllocateArea_": 4
       },
       "link_symbols": {
+        "psxSpuRevOffsetAddr": "0x8008c350",
+        "psxSpuRevAttr": "0x8008c358",
         "psxSpuSdkRegs": "0x8008c3b4",
         "psxSpuMemModePlus": "0x8008c3dc",
+        "psxSpuRevStartAddr": "0x8008c824",
+        "psxSpuRevParam": "0x8008c854",
         "psxSpuMemList": "0x8008cb64"
       }
     },

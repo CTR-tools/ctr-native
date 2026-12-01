@@ -1,11 +1,5 @@
 #include "PSX_SDK_SpuInternal.h"
 
-struct PsxSpuReverbRegs
-{
-	u32 mask;
-	u16 reg[32];
-};
-
 s32 _SpuIsInAllocateArea_(u32 addr)
 {
 	u32 *list;

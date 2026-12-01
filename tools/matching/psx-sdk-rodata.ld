@@ -4,7 +4,8 @@ SECTIONS
 {
     .rdata.psx_sdk_cd_none 0x80011a30 : SUBALIGN(4) { KEEP(*(.rdata.psx_sdk_cd_none)) }
     .rdata.psx_sdk_cd_init_pad 0x80011a55 : SUBALIGN(1) { KEEP(*(.rdata.psx_sdk_cd_init_pad)) }
-    .rdata.psx_sdk_cd_gpu_mid 0x80011a8f : SUBALIGN(1) { KEEP(*(.rdata.psx_sdk_cd_gpu_mid)) }
+    .rdata.psx_sdk_cd_search_pre_pad 0x80011a8f : SUBALIGN(1) { KEEP(*(.rdata.psx_sdk_cd_search_pre_pad)) }
+    .rdata.psx_sdk_cd_gpu_mid 0x80011b1b : SUBALIGN(1) { KEEP(*(.rdata.psx_sdk_cd_gpu_mid)) }
     .rdata.psx_sdk_gpu_set_que 0x80011d17 : SUBALIGN(1) { KEEP(*(.rdata.psx_sdk_gpu_set_que)) }
     .rdata.psx_sdk_gpu_sync_tail_pad 0x80011d6d : SUBALIGN(1) { KEEP(*(.rdata.psx_sdk_gpu_sync_tail_pad)) }
     .rdata.psx_sdk_gpu_clear_image 0x80011d94 : SUBALIGN(4) { KEEP(*(.rdata.psx_sdk_gpu_clear_image)) }
@@ -31,7 +32,8 @@ SECTIONS
 
 ASSERT(ADDR(.rdata.psx_sdk_cd_none) == 0x80011a30 && SIZEOF(.rdata.psx_sdk_cd_none) == 0x10, "SDK CD none rodata mismatch")
 ASSERT(ADDR(.rdata.psx_sdk_cd_init_pad) == 0x80011a55 && SIZEOF(.rdata.psx_sdk_cd_init_pad) == 0xb, "SDK CdInit pad rodata mismatch")
-ASSERT(ADDR(.rdata.psx_sdk_cd_gpu_mid) == 0x80011a8f && SIZEOF(.rdata.psx_sdk_cd_gpu_mid) == 0x229, "SDK CD/GPU mid rodata mismatch")
+ASSERT(ADDR(.rdata.psx_sdk_cd_search_pre_pad) == 0x80011a8f && SIZEOF(.rdata.psx_sdk_cd_search_pre_pad) == 0x1, "SDK CdSearch pre-pad rodata mismatch")
+ASSERT(ADDR(.rdata.psx_sdk_cd_gpu_mid) == 0x80011b1b && SIZEOF(.rdata.psx_sdk_cd_gpu_mid) == 0x19d, "SDK CD/GPU mid rodata mismatch")
 ASSERT(ADDR(.rdata.psx_sdk_gpu_set_que) == 0x80011d17 && SIZEOF(.rdata.psx_sdk_gpu_set_que) == 0x15, "SDK GPU SetGrapQue rodata mismatch")
 ASSERT(ADDR(.rdata.psx_sdk_gpu_sync_tail_pad) == 0x80011d6d && SIZEOF(.rdata.psx_sdk_gpu_sync_tail_pad) == 0x3, "SDK GPU sync tail pad mismatch")
 ASSERT(ADDR(.rdata.psx_sdk_gpu_clear_image) == 0x80011d94 && SIZEOF(.rdata.psx_sdk_gpu_clear_image) == 0x18, "SDK GPU ClearImage rodata mismatch")

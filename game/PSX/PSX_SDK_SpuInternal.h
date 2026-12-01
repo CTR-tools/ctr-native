@@ -18,6 +18,14 @@ struct PsxSpuRevAttrState
 	s32 feedback;
 };
 
+struct PsxSpuReverbRegs
+{
+	u32 mask;
+	u16 reg[32];
+};
+
+extern struct PsxSpuReverbRegs psxSpuRevParam[];
+
 extern u32 psxSpuEvDma;
 extern u32 psxSpuKeyStat;
 extern s32 psxSpuTransferModeRaw;
@@ -76,6 +84,7 @@ extern void psxSpuSetDmaWriteMode(void);
 extern void psxSpuSetDmaReadMode(void);
 extern void psxSpuWriteByIO(u8 *addr, u32 size);
 extern s32 _SpuIsInAllocateArea_(u32 addr);
+extern void _spu_setReverbAttr(struct PsxSpuReverbRegs *attr);
 extern u32 _SpuSetAnyVoice(s32 on_off, u32 voice_bit, s32 regLo, s32 regHi);
 extern void _SpuCallback(SpuIRQCallbackProc func);
 extern void _SpuDataCallback(void (*func)(void));

@@ -166,6 +166,7 @@ extern s32 psxPadWaitAck(void);
 extern void psxPadWaitRxRdy(void);
 extern s32 _padComRecvHeader(struct PsxPadSlot *slot);
 extern s32 psxPadComRecvData(struct PsxPadSlot *slot);
+extern s32 _padRecvAtLoadInfo(struct PsxPadSlot *slot);
 extern s32 _padGetActSize(struct PsxPadSlot *slot);
 extern s32 _padLoadActInfo(struct PsxPadSlot *slot, u8 *buf);
 extern void _padSendLoadActInfo(struct PsxPadSlot *slot);

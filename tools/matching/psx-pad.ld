@@ -55,12 +55,11 @@ SECTIONS
     .resident_block_3 0x8007edb4 : SUBALIGN(4) {
         KEEP(*(._mtapResolvePort))
         KEEP(*(._mtapPreCom))
-    } = 0
-    .resident_block_4 0x8007f47c : SUBALIGN(4) {
+        KEEP(*(._mtapRecvAuto))
         KEEP(*(._mtapFailAuto))
-        KEEP(*(._mtapCanExecCmd)) . = 0x404;
+        KEEP(*(._mtapCanExecCmd)) . = 0xacc;
     } = 0
-    .resident_block_5 0x80080630 : SUBALIGN(4) {
+    .resident_block_4 0x80080630 : SUBALIGN(4) {
         KEEP(*(.ReadInitPadFlag))
     } = 0
     /DISCARD/ : { *(.reginfo) *(.MIPS.abiflags) *(.pdr) *(.gnu.attributes) *(.comment) }
