@@ -466,7 +466,7 @@ static void ContentImport_DrawCharacterRow(const void *context, int row, int y, 
 	const struct NativeCharacterMetadata *entry = &view->candidate->metadata;
 	if (row >= CHARACTER_MENU_NAME && row <= CHARACTER_MENU_VOICES)
 	{
-		CharacterEdit_DrawField(entry, row, true,
+		CharacterEdit_DrawField(entry, row, row != CHARACTER_MENU_SKIN,
 		    selected && view->editing ? view->editingValue : NULL, y, ot);
 		return;
 	}

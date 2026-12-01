@@ -45,6 +45,17 @@ static inline const char *CharacterEdit_Value(const struct NativeCharacterMetada
 		int base = CustomCharacter_GetBaseID(entry->base);
 		return base >= 0 ? sdata->lngStrings[GAME_CHARACTER_METADATA[base].name_LNG_long] : entry->base;
 	}
+	case CHARACTER_MENU_SKIN:
+	{
+		if (entry->skinOf[0] == '\0') { return LANG_GetString(LNG_EXPANDED_CHARACTERS_STANDALONE); }
+		int retailID;
+		const struct NativeCharacterMetadata *parent;
+		if (NativeCharacterLibrary_SkinParent(entry, &retailID, &parent))
+		{
+			return parent != NULL ? parent->name : sdata->lngStrings[GAME_CHARACTER_METADATA[retailID].name_LNG_long];
+		}
+		return entry->active ? LANG_GetString(LNG_EXPANDED_CHARACTERS_SKIN_UNAVAILABLE) : entry->skinOf;
+	}
 	case CHARACTER_MENU_MASK:
 		return LANG_GetString(CustomCharacter_UsesAku(entry) ? LNG_EXPANDED_CHARACTERS_MASK_AKU : LNG_EXPANDED_CHARACTERS_MASK_UKA);
 	case CHARACTER_MENU_ENGINE: return UI_EngineStats_ClassName(CustomCharacter_GetEngine(entry));
@@ -56,7 +67,7 @@ static inline void CharacterEdit_DrawField(const struct NativeCharacterMetadata 
     const char *editing, int y, u32 *ot)
 {
 	static const int labels[] = {LNG_EXPANDED_TRACKS_NAME, LNG_EXPANDED_CHARACTERS_SHORT_NAME,
-	    LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_CHARACTERS_BASE, LNG_EXPANDED_CHARACTERS_MASK,
+	    LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_CHARACTERS_BASE, LNG_EXPANDED_CHARACTERS_SKIN, LNG_EXPANDED_CHARACTERS_MASK,
 	    LNG_EXPANDED_CHARACTERS_ENGINE, LNG_EXPANDED_CHARACTERS_MODELS, LNG_EXPANDED_CHARACTERS_ANIMATIONS,
 	    LNG_EXPANDED_CHARACTERS_VOICES};
 	if (field < CHARACTER_MENU_NAME || field > CHARACTER_MENU_VOICES) { return; }

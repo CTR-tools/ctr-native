@@ -23,6 +23,7 @@ enum CustomCharactersPage
 	CUSTOM_CHARACTERS_CLOSED,
 	CUSTOM_CHARACTERS_LIST,
 	CUSTOM_CHARACTERS_DETAIL,
+	CUSTOM_CHARACTERS_SKIN,
 	CUSTOM_CHARACTERS_MODELS,
 	CUSTOM_CHARACTERS_VOICES,
 	CUSTOM_CHARACTERS_DELETE,
@@ -36,6 +37,7 @@ enum CustomCharactersDetailRow
 	CUSTOM_CHARACTERS_ROW_SHORT_NAME = CHARACTER_MENU_SHORT_NAME - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_AUTHOR = CHARACTER_MENU_AUTHOR - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_BASE = CHARACTER_MENU_BASE - CHARACTER_MENU_INSTALLED_OFFSET,
+	CUSTOM_CHARACTERS_ROW_SKIN = CHARACTER_MENU_SKIN - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_MASK = CHARACTER_MENU_MASK - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_ENGINE = CHARACTER_MENU_ENGINE - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_MODELS = CHARACTER_MENU_MODELS - CHARACTER_MENU_INSTALLED_OFFSET,
@@ -71,6 +73,43 @@ static const struct NativeCharacterMetadata *CustomCharacters_Current(void)
 static int CustomCharacters_IndexOf(const struct NativeCharacterMetadata *entry)
 {
 	return (int)NativeCharacterLibrary_IndexOf(entry);
+}
+
+// Picker indices map to standalone, retail names, then eligible installed customs.
+static const char *CustomCharacters_SkinChoice(const struct NativeCharacterMetadata *entry, int index, bool label)
+{
+	if (index-- == 0) { return label ? LANG_GetString(LNG_EXPANDED_CHARACTERS_STANDALONE) : ""; }
+	for (int id = 0; id < GAME_CHARACTER_COUNT; id++)
+	{
+		const char *name = CustomCharacter_RetailName(id);
+		// Custom identities take precedence in the library resolver.
+		if (NativeCharacterLibrary_Find(name) != NULL) { continue; }
+		if (index-- == 0) { return label ? sdata->lngStrings[GAME_CHARACTER_METADATA[id].name_LNG_long] : name; }
+	}
+	for (size_t i = 0; i < NativeCharacterLibrary_Count(); i++)
+	{
+		const struct NativeCharacterMetadata *candidate = NativeCharacterLibrary_Get(i);
+		if (candidate == entry || !candidate->active || candidate->skinOf[0] != '\0') { continue; }
+		if (index-- == 0) { return label ? candidate->name : candidate->identity; }
+	}
+	return NULL;
+}
+
+static int CustomCharacters_SkinChoiceCount(const struct NativeCharacterMetadata *entry)
+{
+	int count = 0;
+	while (CustomCharacters_SkinChoice(entry, count, false) != NULL) { count++; }
+	return count;
+}
+
+static bool CustomCharacters_HasSkinChildren(const struct NativeCharacterMetadata *entry)
+{
+	for (size_t i = 0; i < NativeCharacterLibrary_Count(); i++)
+	{
+		const struct NativeCharacterMetadata *candidate = NativeCharacterLibrary_Get(i);
+		if (candidate != entry && strcmp(candidate->skinOf, entry->identity) == 0) { return true; }
+	}
+	return false;
 }
 
 static void CustomCharacters_CloseModels(void)
@@ -287,6 +326,21 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 	case CUSTOM_CHARACTERS_ROW_ENGINE:
 		CustomCharacters_Step(entry, row, direction != 0 ? direction : 1);
 		break;
+	case CUSTOM_CHARACTERS_ROW_SKIN:
+		if (CustomCharacters_HasSkinChildren(entry))
+		{
+			s_customCharactersMessage = LANG_GetString(LNG_EXPANDED_CHARACTERS_SKIN_HAS_CHILDREN);
+			OtherFX_Play(2, 1);
+			break;
+		}
+		menu->rowSelected = 0;
+		for (int i = 0; i < CustomCharacters_SkinChoiceCount(entry); i++)
+		{
+			if (strcmp(CustomCharacters_SkinChoice(entry, i, false), entry->skinOf) == 0) { menu->rowSelected = i; break; }
+		}
+		s_customCharactersMessage = NULL;
+		s_customCharactersPage = CUSTOM_CHARACTERS_SKIN;
+		break;
 	case CUSTOM_CHARACTERS_ROW_NAME:
 	case CUSTOM_CHARACTERS_ROW_SHORT_NAME:
 	case CUSTOM_CHARACTERS_ROW_AUTHOR:
@@ -312,6 +366,43 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 	default:
 		break;
 	}
+}
+
+static void CustomCharacters_DrawSkinRow(const void *context, int row, int y, bool selected, uint32_t *ot)
+{
+	(void)selected;
+	ContentMenu_DrawLabel(CustomCharacters_SkinChoice(context, row, true), true, y, ot);
+}
+
+static void CustomCharacters_UpdateSkin(struct RectMenu *menu, struct GamepadBuffer *pad, struct GameTracker *gGT, uint32_t *ot)
+{
+	const struct NativeCharacterMetadata *entry = CustomCharacters_Current();
+	if (entry == NULL)
+	{
+		s_customCharactersPage = CUSTOM_CHARACTERS_LIST;
+		menu->rowSelected = 0;
+		return;
+	}
+	int count = CustomCharacters_SkinChoiceCount(entry);
+	struct FullScreenMenu_Scroll scroll = {0};
+	u32 buttons = (u32)pad->buttonsTapped;
+	FullScreenMenu_NavTapped(buttons, &scroll, &menu->rowSelected, count);
+	bool back = FullScreenMenu_Back(buttons);
+	if (back || FullScreenMenu_Confirm(buttons))
+	{
+		if (!back)
+		{
+			struct NativeCharacterMetadata edited = *entry;
+			snprintf(edited.skinOf, sizeof(edited.skinOf), "%s", CustomCharacters_SkinChoice(entry, menu->rowSelected, false));
+			CustomCharacters_Save(&edited);
+		}
+		s_customCharactersPage = CUSTOM_CHARACTERS_DETAIL;
+		menu->rowSelected = CUSTOM_CHARACTERS_ROW_SKIN;
+		return;
+	}
+	scroll.offset = FullScreenMenu_ScrollOffsetFor(&scroll, menu->rowSelected, count);
+	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CHARACTERS_SKIN), 0, &scroll, count, menu->rowSelected,
+	                          CustomCharacters_DrawSkinRow, entry, gGT, ot);
 }
 
 static void CustomCharacters_UpdateDetail(struct RectMenu *menu, struct GamepadBuffer *pad, struct GameTracker *gGT, uint32_t *ot)
@@ -433,6 +524,9 @@ b32 MM_CustomCharacters_Update(struct RectMenu *menu, struct GamepadBuffer *pad,
 		break;
 	case CUSTOM_CHARACTERS_DETAIL:
 		CustomCharacters_UpdateDetail(menu, pad, gGT, ot);
+		break;
+	case CUSTOM_CHARACTERS_SKIN:
+		CustomCharacters_UpdateSkin(menu, pad, gGT, ot);
 		break;
 	case CUSTOM_CHARACTERS_MODELS:
 		CustomCharacters_UpdateModels(menu, pad, gGT, ot);

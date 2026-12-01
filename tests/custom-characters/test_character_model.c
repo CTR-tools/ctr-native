@@ -295,6 +295,12 @@ static void TestCharacterManagement(const char *root, const char *modelPath)
 	const struct NativeCharacterMetadata *newcomer = NativeCharacterLibrary_Find("new");
 	const struct NativeCharacterMetadata *parent;
 	int retailID;
+	CTR_TEST_CHECK(NativeCharacterLibrary_SetSkin(newcomer, "new") &&
+	               !NativeCharacterLibrary_SkinParent(newcomer, &retailID, &parent),
+	               "a character cannot be its own parent");
+	CTR_TEST_CHECK(NativeCharacterLibrary_SetSkin(newcomer, "missing-parent") &&
+	               !NativeCharacterLibrary_SkinParent(newcomer, &retailID, &parent) && FileContains(newcomerIni, "skin = missing-parent"),
+	               "a missing parent leaves the saved preference unresolved");
 	CTR_TEST_CHECK(NativeCharacterLibrary_SetSkin(newcomer, "zed") && FileContains(newcomerIni, "skin = zed") &&
 	               NativeCharacterLibrary_SkinParent(newcomer, &retailID, &parent) && parent == NativeCharacterLibrary_Find("zed") &&
 	               retailID < 0,

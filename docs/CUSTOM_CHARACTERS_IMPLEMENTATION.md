@@ -13,7 +13,8 @@ job and transaction shared with tracks and the shared menu helpers are in the
 - `[character]`: stable `id`, `name`, `short_name`, `author`, retail `base`, default
   `mask` and `engine`, and boolean `active` (`on`/`off`). Storage keeps `mask` and
   `engine` as text; `character_policy.h` owns their names and resolves a missing or
-  unknown value to the base's retail default.
+  unknown value to the base's retail default. Optional `skin` names a retail
+  character or a standalone custom identity; it is independent of `base`.
 - `[assets]`: `hi`, `med`, `low`, `podium_win`, `podium_win_2`, `podium_lose`,
   `podium_lose_2`, `icon_pixels` and `icon_clut` file references.
 - `[animations]`: `turn`, `reverse`, `bump` and `jump`, each `custom`, `fallback` or
@@ -54,6 +55,15 @@ the HI model. `Delete` removes only
 an immediate child of the library root (`NativeExternalFile_IsImmediateChild`,
 `NativeExternalFile_RemoveTree`, shared with track import) and rescans, which
 invalidates entry pointers; the menu therefore navigates by identity.
+
+`NativeCharacterLibrary_PrepareActive` resolves skin parents after activation;
+custom identities take precedence over retail names. Missing, inactive, self or
+skin parents leave the entry standalone without changing the saved key. Family
+queries in `character_skins.h` derive members from the prepared active roster.
+The expanded character select snapshots parents and skins and opens a per-player
+member list. `LOAD_Roster.h` prepares one candidate per family and consumes a
+family when a human or retained cup opponent uses any member; random selection
+chooses a member afterward. Chaos Identity Crisis uses the same family policy.
 
 Activation is a boolean in each package's `character.ini`; no separate activation
 file is used. `NativeCharacterLibrary_PrepareActive` receives the base resolver

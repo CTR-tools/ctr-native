@@ -316,6 +316,11 @@ const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *id
 }
 size_t NativeCharacterLibrary_IndexOf(const struct NativeCharacterMetadata *entry) { (void)entry; return 0; }
 void NativeCharacterLibrary_PrepareActive(int (*resolveBase)(const char *)) { (void)resolveBase; }
+bool NativeCharacterLibrary_SkinParent(const struct NativeCharacterMetadata *entry, int *retailID, const struct NativeCharacterMetadata **parent)
+{
+	(void)entry; (void)retailID; (void)parent;
+	return false;
+}
 size_t NativeCharacterLibrary_ActiveCount(void) { return s_characterInstalled && s_characterFixture.active ? 1 : 0; }
 const struct NativeCharacterMetadata *NativeCharacterLibrary_GetActive(size_t index) { return NativeCharacterLibrary_Get(index); }
 int NativeCharacterLibrary_SetActive(const struct NativeCharacterMetadata *entry, bool active) { (void)entry; s_characterFixture.active = active; return 1; }
@@ -1599,6 +1604,30 @@ static void TestCharacterManagementMenu(void)
 	UpdateCharacterMenu(&menu, BTN_TRIANGLE);
 	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && menu.rowSelected == (CHARACTER_MENU_MODELS - CHARACTER_MENU_INSTALLED_OFFSET),
 	               "closing the preview restores the Models row");
+	char *oldNames[GAME_CHARACTER_COUNT];
+	char *oldString = s_strings[0];
+	s_strings[0] = "POLAR";
+	for (int i = 0; i < GAME_CHARACTER_COUNT; i++)
+	{
+		oldNames[i] = data.MetaDataCharacters[i].name_Debug;
+		data.MetaDataCharacters[i].name_Debug = "polar";
+	}
+	menu.rowSelected = CUSTOM_CHARACTERS_ROW_SKIN;
+	frames = s_characterFrameDraws;
+	UpdateCharacterMenu(&menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_SKIN && s_characterFrameDraws > frames,
+	               "the skin choices open as a full-screen menu in the same frame");
+	UpdateCharacterMenu(&menu, BTN_DOWN);
+	UpdateCharacterMenu(&menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && menu.rowSelected == CUSTOM_CHARACTERS_ROW_SKIN &&
+	               strcmp(s_characterFixture.skinOf, "polar") == 0,
+	               "confirming a skin parent saves it and returns to the skin row");
+	UpdateCharacterMenu(&menu, BTN_CROSS);
+	UpdateCharacterMenu(&menu, BTN_TRIANGLE);
+	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && strcmp(s_characterFixture.skinOf, "polar") == 0,
+	               "back closes the skin menu without changing the saved parent");
+	for (int i = 0; i < GAME_CHARACTER_COUNT; i++) { data.MetaDataCharacters[i].name_Debug = oldNames[i]; }
+	s_strings[0] = oldString;
 	MM_CustomCharacters_Open(&menu, false);
 	UpdateCharacterMenu(&menu, BTN_CROSS);
 	menu.rowSelected = (CHARACTER_MENU_MODELS - CHARACTER_MENU_INSTALLED_OFFSET);
