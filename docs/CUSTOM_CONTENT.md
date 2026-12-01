@@ -58,9 +58,13 @@ folder goes through `NativeTrackImport_Directory`. A character folder
 (`NativeCharacterImport_AddFolder`) needs at least one valid model in `models/`;
 its `character.ini`, if present, must be valid. Without one, review starts from
 defaults: the folder name, the first retail base, `models/<role>.ctr` for each
-role (the first racer model as HI otherwise), and voices at
-`audio/<key>.sfx|.xa`. The package is copied to staging, so the source folder is
-never changed, and the review and publication are those of the Xdelta import.
+role (the first racer model as HI otherwise, reused by missing racer details),
+voices at `audio/<key>.sfx|.xa`, and an identity `folder:<key>:<hash>` from the
+folder name and HI model bytes. The package is copied to staging within fixed
+depth, file-count and size limits, so the source folder is never changed. Review
+and publication are those of the Xdelta import.
+
+## Review and publication
 
 `game/230/custom-content/MM_ContentImport.c` is the review controller. The track
 review (`game/230/custom-tracks/MM_TrackImportReview.c`) and the character review

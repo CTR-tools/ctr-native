@@ -203,7 +203,7 @@ remains a startup error.
 Import custom tracks and characters from a local **Folder** or **Xdelta patch** in
 **Options > Custom Content > Import**. The [custom content guide](docs/features/CUSTOM_CONTENT.md)
 covers the menu and patch import; the [custom tracks](docs/features/CUSTOM_TRACKS.md)
-and [custom characters](docs/features/CUSTOM_CHARACTERS.md) guides cover installation,
+and [custom characters](docs/features/CUSTOM_CHARACTERS.md) guides cover folder import,
 management and troubleshooting. Developer references describe the
 [shared import](docs/CUSTOM_CONTENT.md), the [track library](docs/CUSTOM_TRACK_LIBRARY.md)
 and the [character library](docs/CUSTOM_CHARACTERS_IMPLEMENTATION.md).

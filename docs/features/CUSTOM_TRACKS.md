@@ -1,7 +1,7 @@
 # Custom Tracks
 
 Crash Team Racing Expanded can import custom tracks from a local folder or attempt
-to load them from an xdelta patch. Tracks and patches are not included with the game.
+to load them from an xdelta patch. 
 The **Custom Content** menu and the patch import shared with custom characters are
 described in [Custom Content](CUSTOM_CONTENT.md).
 
@@ -11,11 +11,19 @@ From the **main menu**, open **Options > Custom Content > Import**.
 
 ### From a folder
 
-Choose **Folder** and select the folder containing the track files. It must
+Choose **Folder > Track** and select the folder containing the track files. It must
 contain exactly one `.lev` and one `.vrm` file. It can also contain one `.sca`
-music file, one `.jpg` or `.jpeg` preview and an optional `track.ini` metadata
-file. The files may have different names; if there is more than one file of
-the same type, the importer asks you to resolve the ambiguity.
+music file, one `.jpg` or `.jpeg` preview and a `track.ini`. The files may have
+any name; if there is more than one file of the same type, the importer asks you to
+resolve the ambiguity. `track.ini` can set a stable `id`, `title` and `author`:
+
+```ini
+id = example:my-track
+title = My Track
+author = Track Creator
+```
+
+IDs must be unique, and unknown or duplicate keys make the file invalid.
 
 The game prepares the files for review before adding them to its library. It
 does not overwrite an existing track or accept a duplicate track identity.
@@ -25,10 +33,9 @@ does not overwrite an existing track or accept a duplicate track identity.
 Choose **Xdelta patch** and select a local `.xdelta` file; the
 [requirements](CUSTOM_CONTENT.md#requirements) are shared with character import.
 A patch can add more than one track, and
-[characters](CUSTOM_CHARACTERS.md#import-from-an-xdelta-patch) too. The importer
-extracts changed race tracks; compatible music is imported when possible, otherwise
-the game uses its normal audio fallback. This way of importing is a best-effort
-hack, and is not guaranteed to work with any xdelta game patch.
+[characters](CUSTOM_CHARACTERS.md#from-an-xdelta-patch) too. The importer
+extracts the changed race tracks; compatible music is imported when possible,
+otherwise the game uses its normal audio fallback.
 
 ### Review the import
 
@@ -36,9 +43,7 @@ Before importing, the **Review Import** screen lets you inspect each detected
 track. Use **Track** to switch between candidates and **Import** to include or
 exclude each one. You can edit its **Name** and **Author** with the keyboard
 (Enter saves, Esc cancels), and choose a **Music source** and **Music track**.
-Music is previewed as you browse. The custom music choices are numbered and
-drawn from the available audio in the import; retail choices use the game's
-original music. Custom music is only offered when available.
+Music is previewed as you browse.
 
 **Relic times** opens an editor for the sapphire, gold and platinum targets.
 It is available when the track is detected as supporting Relic races; tracks
@@ -71,57 +76,18 @@ The list is also available from the pause menu, where you can change a track's
 active status but cannot edit or delete it. Return to track selection to choose
 an enabled track.
 
-Use **Options > Custom Content > Refresh** from the main menu after adding,
-removing or changing files directly in the library. Restarting the game also
-rescans the library.
+Enabled tracks appear alongside retail tracks in the single-race selectors of the
+modes they support:
 
-Enabled tracks appear alongside retail tracks in the compatible single-race
-selectors:
+- **VS** and **Time Trial:** every track.
+- **Arcade:** tracks with a detected bot path.
+- **CTR Challenge:** tracks with detected CTR letters and bot paths.
+- **Relic Race** and **Crystal Challenge:** tracks where that mode is detected.
 
-- **VS:** available for every installed track.
-- **Arcade:** requires a detected bot path. Tracks whose mode detection is
-  unknown are not offered in Arcade.
-- **Time Trial:** available for every installed track.
-- **CTR Challenge:** requires detected CTR letters and bot paths.
-- **Relic Race and Crystal Challenge:** require detection of the corresponding
-  mode. Tracks whose mode detection is unknown are not offered in these modes
-  or CTR Challenge.
-
-The manager displays detected mode hints: TT (Time Trial), ARC (Arcade), VS,
-CTR, REL (Relic) and CRY (Crystal). These are best-effort hints, not a
-guarantee that the track works. Custom tracks are not added to cups or Adventure mode.
-
-## Manual installation
-
-As an alternative to the Folder importer, place each prepared track in its own
-directory under `assets/tracks/`:
-
-```text
-assets/tracks/My Track/
-  track.lev       required
-  track.vrm       required
-  track.sca       optional music
-  preview.jpg     optional image
-  track.ini       optional metadata
-```
-
-Then refresh the library or restart the game. Without `track.ini`, the folder name is 
-the displayed title and identifies the track. Renaming that folder changes its identity, so
-existing Time Trial records and ghosts will no longer be associated with it.
-
-The optional metadata file can specify a stable ID and display information:
-
-```ini
-id = example:my-track
-title = My Track
-author = Track Creator
-```
-
-All fields are optional. IDs must be unique. Unknown or duplicate keys make the
-manifest invalid. The game may also write a `music` field when you choose music
-in the track details; use the in-game menu to change that selection.
-The optional `trackrom_lod = on` or `trackrom_lod = off` overrides automatic
-detection; omitting it restores Auto.
+A track whose detection is unknown is offered only in VS and Time Trial. The manager
+shows the detected modes as TT, ARC, VS, CTR, REL and CRY; they are best-effort
+hints, not a guarantee that the track works. Custom tracks are not added to cups or
+Adventure mode.
 
 ## Records, previews and troubleshooting
 
@@ -135,9 +101,8 @@ An optional `preview.jpg` is displayed in track selection; missing or unreadable
 previews show **NO PREVIEW** instead. The game also tries to extract a minimap
 from the track files. Neither is required to race.
 
-- **Track missing from the list:** check the required files, enable the track in
-  Available Tracks and refresh from the main menu. Check mode compatibility
-  above and any import error message.
+- **Track missing from the list:** enable the track in **Manage > Tracks** and
+  check the supported modes above.
 - **Patch import fails:** see [troubleshooting patch import](CUSTOM_CONTENT.md#troubleshooting-patch-import).
 - **Track crashes, is incomplete or runs poorly:** not every custom track is
   compatible with the port. Try disabling **Options > System > Graphics >

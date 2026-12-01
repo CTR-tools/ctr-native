@@ -12,8 +12,9 @@ the [custom content reference](CUSTOM_CONTENT.md).
 `preview.jpg` and `track.ini` are optional. Missing metadata falls back to the
 directory name for the title and `local:<directory name>` for the identity.
 The manifest accepts `id`, `title`, `author`, `music`, `relic_sapphire`,
-`relic_gold` and `relic_platinum` once each; unknown or
-duplicate keys are rejected. `music` is `custom` for the track's local SCA or
+`relic_gold`, `relic_platinum` and `trackrom_lod` (`on`/`off`, absent for Auto;
+the older `high_detail` is read as an alias) once each; unknown or duplicate keys
+are rejected. `music` is `custom` for the track's local SCA or
 `retail:<level ID>` for one of the 18 retail music selections. Missing or invalid
 selections fall back to the local SCA when present, otherwise Crash Cove; invalid
 explicit selections are corrected when the registry is published. Mode hints
@@ -39,23 +40,20 @@ not comprehensive gameplay or asset validation.
 
 ## Import and runtime
 
-Folder and xdelta imports prepare validated candidates in a temporary review
-directory. The review allows users to edit title and author, select music, and
-include or exclude candidates before committing; cancellation discards the
-temporary import. Selected tracks are checked for duplicate destinations and
-identities before publication. The xdelta track detector compares, on the shared
-temporary copy of the NTSC-U disc, the 18 retail 1P
-circuit LEV/VRM pairs and installs changed pairs through the same importer.
-For recognized adventure loaders it also follows their BIGFILE index arrays to
-changed pairs across the circuit and arena groups; these LOD slots can hold
-independent tracks. Byte-identical pairs are deduplicated within each patch.
-Recognized loader signatures can also supply titles and music mappings; when
-an adventure mapping cannot be established, music is skipped rather than
-assigned from an unrelated physical slot. Extraction remains best-effort:
-unrecognized loaders and non-track groups are not fully supported. It
-also extracts author credits and compatible music where possible; executable patches,
-arbitrary custom PS1 code and unrecognized audio are not imported. Failed multi-track
-imports roll back newly installed tracks and report cleanup failures.
+`NativeTrackImport_Directory` (`platform/custom-tracks/native_track_import.c`)
+validates a folder and prepares it as a candidate; folder and Xdelta imports then
+share the review and transaction of the
+[custom content reference](CUSTOM_CONTENT.md#xdelta-import).
+
+The Xdelta detector (`platform/custom-tracks/native_track_patch.c`) compares the
+18 retail 1P circuit LEV/VRM pairs of the extracted discs and prepares changed pairs
+through the same importer. For recognized adventure loaders it also follows their
+BIGFILE index arrays to changed pairs in the circuit and arena groups, whose LOD
+slots can hold independent tracks. Byte-identical pairs are prepared once.
+Recognized loader signatures also supply titles, author credits and music
+mappings; when an adventure mapping cannot be established, music is skipped rather
+than taken from an unrelated slot. Tracks that a patch's own code loads from other
+BIGFILE entries or disc files are not found.
 
 The main-menu track details screen can update metadata and music, toggle the
 disabled marker, or delete the track directory. In the pause menu only the

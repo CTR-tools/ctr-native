@@ -14,7 +14,8 @@ job and transaction shared with tracks and the shared menu helpers are in the
   `mask` and `engine`, and boolean `active` (`on`/`off`). Storage keeps `mask` and
   `engine` as text; `character_policy.h` owns their names and resolves a missing or
   unknown value to the base's retail default.
-- `[assets]`: `hi`, `med`, `low`, `icon_pixels` and `icon_clut` file references.
+- `[assets]`: `hi`, `med`, `low`, `podium_win`, `podium_win_2`, `podium_lose`,
+  `podium_lose_2`, `icon_pixels` and `icon_clut` file references.
 - `[animations]`: `turn`, `reverse`, `bump` and `jump`, each `custom`, `fallback` or
   `off` (`NativeCharacterSource`), shared by every racing detail. Missing keys
   are `custom`; an unknown source rejects the manifest.
@@ -62,11 +63,9 @@ is space and OFF otherwise, and persists the resolved boolean. Invalid bases and
 excess ON entries are normalized OFF. Disabling never promotes an installed OFF
 entry; enabling requires a free slot.
 
-The library builds sorted identity/directory indexes after scanning and an
-indexed active roster after scanning or editing. Identity, voice-directory,
-active-state and active-count queries no longer scan the installed library on
-each call. Addresses remain stable until a rescan; edits invalidate only the
-prepared active roster.
+Scanning builds sorted identity and directory indexes, and scanning or editing
+builds the active roster, so queries do not scan the library. Entry addresses
+stay stable until a rescan; edits invalidate only the active roster.
 
 The stable identity is independent of the directory, roster position and retail
 compatibility ID. `base` resolves through `GAME_CHARACTER_METADATA[].name_Debug`
@@ -78,10 +77,10 @@ the retail character when no custom is selected.
 Different customs may share a base or coexist with that retail character.
 Saved retail-only IDs must not be interpreted as current custom identities.
 
-## Xdelta import
+## Import
 
-The shared job runs this detector after the tracks
-([custom content reference](CUSTOM_CONTENT.md#xdelta-import)).
+Folder import and the shared Xdelta job, which runs this detector after the
+tracks, are described in the [custom content reference](CUSTOM_CONTENT.md#xdelta-import).
 `platform/custom-characters/native_character_import.c` owns character
 candidate grouping, edited snapshots, package preparation, conflicts and rollback.
 It compares CTR-tools' standalone racer files by source slot and HI/MED/LOW role.
@@ -177,32 +176,11 @@ preserving the aligned memory reserve for pools, clipping and visibility lists.
 Hub models are prepared in the main pack before allocating the reusable hub
 subpacks. Their reserve covers both subpacks and the largest sector-aligned hub
 pointer table, so models survive connected-hub swaps without occupying hub memory.
-Driver snapshots keep one path per model role. `Podium_InitModels` copies the
-snapshots of custom racers on the podium into `sdata->customPodium`, because the hub
-replaces the racers before the podium loads. `character_podium.h` resolves each
-rank's file for the hub's VRAM variant: the matching pose, the other variant, the
-winning pose for a missing losing pose, then the HI model. The podium load stage
-reads that file into the swapped hub pack, reserving room for every retail podium
-file still to be queued, and gives it the dance model ID the cutscene scripts use;
-a rank whose file does not fit keeps its retail dance. A HI model replaces its
-animations with the middle frame of its driving animation. Ranks spawn by model ID,
-and racers with the same base share it, so `CS_Podium_FullScene_Init` hands each
-rank the model loaded for it through `CS_Thread_SetPodiumModel`. That also picks
-the rank's dance by its position rather than by the shared ID, and gives a model
-without animations the default script, so it stands still instead of turning with
-the dance; custom poses are often static models too. Only drivers draw wheels, so
-each rank the loader recorded in `sdata->customPodiumShowsKart` as showing the HI
-model also gets a tire stand-in: a thread whose Driver holds the base's wheel size, the tire sprites and
-the instance's scale. `DrawTires_SetStandIns` hands the list to `RenderAllTires`;
-the podium clears it when it ends and level initialization clears it too. The
-model menu previews podium poses without wheels. Retail hides the top two ranks for part of the camera pan,
-where they would be drawn over the podium columns, matching them by model ID.
-`CS_Podium_UpdateRankVisibility` matches each rank by its own model instead, so ranks
-sharing a base do not hide each other, and shows them again once the pan ends. `game/LOAD/LOAD_CharacterDetail.h`
+Driver snapshots keep one path per model role. `game/LOAD/LOAD_CharacterDetail.h`
 owns the detail policy used by both retail model-file requests and custom model
 resolution, including High Detail Split Screen, extended grids, special races
 and standalone AI models. An empty path loads the base's retail model.
-Failed or over-budget loads use retail models. Selection previews use HI.
+Failed, invalid or over-budget loads use retail models. Selection previews use HI.
 
 `LOAD_CharacterAnimations.c` rebuilds a loaded custom model's animations from the
 `[animations]` choices; it only processes models, and `LOAD_CharacterModels.c`
@@ -225,15 +203,35 @@ lifetime; spawning only resolves prepared models. Cache reset precedes releasing
 level allocations and preserves selection snapshots.
 
 Icons are prepared on opening selection or from driver snapshots during level
-loading; preparation covers driver snapshots and every installed entry with a
-valid base, so profiles and management can show inactive characters. Drawing performs no file reads or uploads. Host texture bindings use
-the generic `DecalGlobal` registry: providers own and unregister their bindings
-before releasing textures, without affecting other providers. A sorted pointer
-table indexes icon identities without relocating registered icons. `DecalHUD` has no
-character-loading policy. Icons keep the requested transparency: the upload gives texels
-without STP a slightly lower alpha, so semi-transparent draws blend only STP texels,
-such as the portrait background, as retail VRAM icons do. Checkpoint restoration repairs model pointers and
-rebuilds icon textures instead of serializing OpenGL handles.
+loading, for the driver snapshots and every installed entry with a valid base, so
+profiles and management can show inactive characters; drawing performs no file
+reads or uploads. Host texture bindings use the generic `DecalGlobal` registry:
+providers own and unregister their bindings before releasing textures. A sorted
+pointer table indexes icon identities without relocating registered icons, and
+`DecalHUD` has no character-loading policy. The upload gives texels without STP a
+slightly lower alpha, so semi-transparent draws blend only STP texels, such as the
+portrait background, as retail VRAM icons do. Checkpoint restoration repairs model
+pointers and rebuilds icon textures instead of serializing OpenGL handles.
+
+### Podium
+
+`Podium_InitModels` copies the snapshots of custom racers on the podium into
+`sdata->customPodium`, because the hub replaces the racers before the podium loads.
+`character_podium.h` resolves each rank's file for the hub's VRAM variant: the
+matching pose, the other variant, the winning pose for a missing losing pose, then
+the HI model, whose animations are replaced by its straight pose. The podium load
+stage reads the file into the swapped hub pack, reserving room for the retail podium
+files still to be queued, and gives it the dance model ID the cutscene scripts use;
+a rank whose file does not fit keeps its retail dance.
+
+Racers with the same base share a model ID, so `CS_Podium_FullScene_Init` hands each
+rank its own model through `CS_Thread_SetPodiumModel`, which also picks the dance by
+position and gives a model without animations the default script, so it stands
+still. `CS_Podium_UpdateRankVisibility` likewise matches ranks by model when hiding
+the top two during the camera pan. Only drivers draw wheels, so each rank recorded
+in `sdata->customPodiumShowsKart` as showing the HI model gets a tire stand-in
+thread with the base's wheel size; `DrawTires_SetStandIns` hands the list to
+`RenderAllTires` until the podium ends or the level initializes.
 
 ## Content management
 
@@ -329,6 +327,9 @@ base and reinstalling it restores the identity.
   the installed character, on its current base, wherever the game chose the
   ghost's character. `LOAD_DriverMPK` keeps that selection, the ghost gets the HI
   detail, and `GhostReplay.c` resolves its model through `LOAD_GetDriverModel`.
+  A ghost's card file name holds only the retail ID, so the ghost list reads each
+  header with `MEMCARD_ReadPrefix` into `sdata->customGhostProfileIdentities`, and
+  `Character_FromGhostProfile` gives the list its portrait.
 
 Adventure summaries and save/load/delete slot portraits use the same resolver as
 selection, race HUD, results, hub partner indicators and historical records.
@@ -378,7 +379,7 @@ music and trophy girl, record names, ghost descriptions on the card and retail-o
 historical records retain the retail base. MED/LOW models may
 reference textures the menu preview does not load.
 
-### Model validation
+## Model validation
 
 `NativeCharacterModel_Validate` (`platform/custom-characters/native_character_model.c`)
 checks every model before import and before each load, against what
@@ -396,5 +397,4 @@ An invalid model fails the import with an error; at load time the racer falls ba
 the retail base. Commands address 256 stack entries, more than the PS1 scratchpad
 holds, so the native scratchpad extends past it (`include/render_bucket_scratch.h`).
 Validation keeps drawing in bounds; it does not make a model look right, such as one
-whose textures or palettes the patch changed in `packs/shared.vrm`. Custom meshes must
-not inherit retail animations without compatibility validation.
+whose textures or palettes the patch changed in `packs/shared.vrm`.
