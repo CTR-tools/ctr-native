@@ -279,6 +279,96 @@ static void CharacterImportTest_CharacterResources(const char *root)
 	CharacterResource_FreeXACache(cache);
 }
 
+static void CharacterImportTest_WritePackage(const char *package, bool manifest, bool model)
+{
+	static const char ini[] = "[character]\nid = folder:test\nname = Folder Racer\nbase = crash\n[assets]\nhi = models/hi.ctr\n";
+	char path[NATIVE_CHARACTER_PATH_BYTES];
+	SDL_CreateDirectory(package);
+	if (manifest && CharacterImport_Path(path, package, "character.ini")) { CtrTest_WriteFile(path, ini, sizeof(ini) - 1); }
+	if (model)
+	{
+		CharacterImport_Path(path, package, "models");
+		SDL_CreateDirectory(path);
+		CharacterImportFixture_WriteModel(package, "models/hi.ctr", 7);
+	}
+	CharacterImport_Path(path, package, "audio");
+	SDL_CreateDirectory(path);
+	CharacterImport_Path(path, package, "audio/notes.txt");
+	CtrTest_WriteFile(path, "x", 1);
+}
+
+static void CharacterImportTest_Folder(const char *root)
+{
+	CTR_TEST_SECTION("character folder packages");
+	char work[NATIVE_CHARACTER_PATH_BYTES], assets[NATIVE_CHARACTER_PATH_BYTES], package[NATIVE_CHARACTER_PATH_BYTES];
+	char path[NATIVE_CHARACTER_PATH_BYTES];
+	SDL_AtomicInt cancel = {0};
+	SDL_PathInfo info;
+	CharacterImport_Path(work, root, "folder-work");
+	CharacterImport_Path(assets, root, "folder-assets");
+	CharacterImport_Path(package, root, "folder-racer");
+	SDL_CreateDirectory(work);
+	SDL_CreateDirectory(assets);
+	CharacterImportTest_WritePackage(package, true, true);
+	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_AddFolder(batch, work, package, "folder-racer", &cancel) == LNG_TRACK_RESULT_OK &&
+	               NativeCharacterImport_Count(batch) == 1, "a package with a manifest and a model in models/ is staged for review");
+	const struct NativeCharacterImportCandidate *candidate = NativeCharacterImport_Get(batch, 0);
+	CTR_TEST_CHECK(candidate != NULL && strcmp(candidate->metadata.name, "Folder Racer") == 0 &&
+	               strstr(candidate->metadata.directory, "folder-work/characters/folder-racer") != NULL &&
+	               candidate->sourceID == NATIVE_CHARACTER_IMPORT_NO_SOURCE,
+	               "the staged copy keeps the manifest metadata and has no disc source");
+	CTR_TEST_CHECK(CharacterImport_Path(path, work, "characters/folder-racer/audio/notes.txt") && SDL_GetPathInfo(path, &info),
+	               "the whole package tree is copied, not only its models");
+	CTR_TEST_CHECK(NativeCharacterImport_Preflight(batch, assets) == LNG_TRACK_RESULT_OK &&
+	               NativeCharacterImport_Publish(batch, &cancel) == LNG_TRACK_RESULT_OK &&
+	               CharacterImport_Path(path, assets, "characters/folder-racer/character.ini") && SDL_GetPathInfo(path, &info) &&
+	               CharacterImport_Path(path, package, "character.ini") && SDL_GetPathInfo(path, &info),
+	               "publication installs the staged copy and leaves the source folder in place");
+	NativeCharacterImport_Destroy(batch);
+
+	char missing[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterImport_Path(missing, root, "folder-no-model");
+	CharacterImportTest_WritePackage(missing, true, false);
+	batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_AddFolder(batch, work, missing, "folder-no-model", &cancel) == LNG_EXPANDED_IMPORT_MISSING_FILES &&
+	               NativeCharacterImport_Count(batch) == 0, "a package without a model in models/ is rejected");
+	NativeCharacterImport_Destroy(batch);
+	CharacterImport_Path(missing, root, "Plain Racer");
+	CharacterImportTest_WritePackage(missing, false, true);
+	CharacterImport_Path(path, missing, "audio/boost_short.sfx");
+	CtrTest_WriteFile(path, "sfx", 3);
+	CharacterImport_Path(path, missing, "audio/taunt_1.xa");
+	CtrTest_WriteFile(path, "xa", 2);
+	batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_AddFolder(batch, work, missing, "Plain Racer", &cancel) == LNG_TRACK_RESULT_OK &&
+	               NativeCharacterImport_Count(batch) == 1, "a package without character.ini is staged with default metadata");
+	candidate = NativeCharacterImport_Get(batch, 0);
+	CTR_TEST_CHECK(candidate != NULL && strcmp(candidate->metadata.name, "Plain Racer") == 0 && strcmp(candidate->metadata.base, "crash") == 0 &&
+	               strncmp(candidate->metadata.identity, "folder:plain-racer:", 19) == 0,
+	               "defaults take the folder name, the first retail base and a folder identity");
+	CTR_TEST_CHECK(candidate != NULL && strstr(candidate->metadata.models[NATIVE_CHARACTER_MODEL_HI], "/models/hi.ctr") != NULL &&
+	               strcmp(candidate->metadata.models[NATIVE_CHARACTER_MODEL_MED], candidate->metadata.models[NATIVE_CHARACTER_MODEL_HI]) == 0 &&
+	               strcmp(candidate->metadata.models[NATIVE_CHARACTER_MODEL_LOW], candidate->metadata.models[NATIVE_CHARACTER_MODEL_HI]) == 0,
+	               "models/hi.ctr becomes HI and the missing racer details reuse it");
+	CTR_TEST_CHECK(candidate != NULL && strstr(candidate->metadata.shortVoices[0], "/audio/boost_short.sfx") != NULL &&
+	               strstr(candidate->metadata.xaVoices[8], "/audio/taunt_1.xa") != NULL &&
+	               candidate->metadata.shortVoices[1][0] == '\0' && candidate->metadata.xaVoices[0][0] == '\0',
+	               "voices at the imported audio paths are assigned; missing ones stay empty");
+	CTR_TEST_CHECK(CharacterImport_Path(path, work, "characters/Plain Racer/character.ini") && SDL_GetPathInfo(path, &info) &&
+	               CharacterImport_Path(path, missing, "character.ini") && !SDL_GetPathInfo(path, &info),
+	               "the manifest is written to the staged copy only, never the source folder");
+	NativeCharacterImport_Destroy(batch);
+	CharacterImport_Path(missing, root, "folder-bad-manifest");
+	CharacterImportTest_WritePackage(missing, false, true);
+	CharacterImport_Path(path, missing, "character.ini");
+	CtrTest_WriteFile(path, "[character]\nname = No Identity\n", 31);
+	batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_AddFolder(batch, work, missing, "folder-bad-manifest", &cancel) == LNG_EXPANDED_IMPORT_INVALID_METADATA_FILES,
+	               "an existing but invalid character.ini is still rejected");
+	NativeCharacterImport_Destroy(batch);
+}
+
 int main(void)
 {
 	/* Shared disc reader: the content patch job extracts BIGFILE, this suite does not. */
@@ -289,6 +379,7 @@ int main(void)
 	SDL_CreateDirectory(root);
 	CharacterImportTest_Discovery(root);
 	CharacterImportTest_CharacterResources(root);
+	CharacterImportTest_Folder(root);
 	NativeExternalFile_RemoveTree(root);
 	CtrTestScratch_Remove("test-character-import", NULL);
 	return CtrTest_Summary();

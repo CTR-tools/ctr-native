@@ -24,6 +24,7 @@ enum CustomContentPage
 	CUSTOM_TRACKS_DETAIL,
 	CUSTOM_TRACKS_DELETE,
 	CUSTOM_CONTENT_IMPORT,
+	CUSTOM_CONTENT_IMPORT_FOLDER,
 	CUSTOM_CONTENT_REFRESH_RESULT,
 };
 
@@ -31,6 +32,12 @@ enum CustomContentManageRow
 {
 	CUSTOM_CONTENT_MANAGE_TRACKS,
 	CUSTOM_CONTENT_MANAGE_CHARACTERS,
+};
+
+enum CustomContentImportRow
+{
+	CUSTOM_CONTENT_IMPORT_FOLDER_ROW,
+	CUSTOM_CONTENT_IMPORT_PATCH_ROW,
 };
 
 enum
@@ -580,6 +587,11 @@ b32 MM_CustomContent_Update(struct RectMenu *menu)
 			menu->rowSelected = 0;
 			s_customContentPage = CUSTOM_CONTENT_MANAGE;
 		}
+		else if (s_customContentPage == CUSTOM_CONTENT_IMPORT_FOLDER)
+		{
+			menu->rowSelected = CUSTOM_CONTENT_IMPORT_FOLDER_ROW;
+			s_customContentPage = CUSTOM_CONTENT_IMPORT;
+		}
 		else if (s_customContentPage == CUSTOM_CONTENT_MANAGE || s_customContentPage == CUSTOM_CONTENT_IMPORT)
 		{
 			menu->rowSelected = s_customContentPage == CUSTOM_CONTENT_IMPORT ? 1 : 0;
@@ -603,13 +615,26 @@ b32 MM_CustomContent_Update(struct RectMenu *menu)
 		[CUSTOM_CONTENT_MANAGE_TRACKS] = LANG_GetString(LNG_EXPANDED_CONTENT_TRACKS),
 		[CUSTOM_CONTENT_MANAGE_CHARACTERS] = LANG_GetString(LNG_EXPANDED_CONTENT_CHARACTERS),
 	};
-	const char *importItems[] = {LANG_GetString(LNG_EXPANDED_TRACKS_FOLDER), LANG_GetString(LNG_EXPANDED_TRACKS_XDELTA_PATCH)};
-	if (s_customContentPage == CUSTOM_CONTENT_MANAGE)
+	// A folder holds one track or one character.
+	const char *folderItems[] = {
+		[CONTENT_IMPORT_FOLDER_TRACK] = LANG_GetString(LNG_EXPANDED_CONTENT_TRACK),
+		[CONTENT_IMPORT_FOLDER_CHARACTER] = LANG_GetString(LNG_EXPANDED_CONTENT_CHARACTER),
+	};
+	const char *importItems[] = {
+		[CUSTOM_CONTENT_IMPORT_FOLDER_ROW] = LANG_GetString(LNG_EXPANDED_TRACKS_FOLDER),
+		[CUSTOM_CONTENT_IMPORT_PATCH_ROW] = LANG_GetString(LNG_EXPANDED_TRACKS_XDELTA_PATCH),
+	};
+	if (s_customContentPage == CUSTOM_CONTENT_MANAGE || s_customContentPage == CUSTOM_CONTENT_IMPORT_FOLDER)
 	{
+		const bool folder = s_customContentPage == CUSTOM_CONTENT_IMPORT_FOLDER;
 		FullScreenMenu_NavScroll(pad, &s_customContentScroll, &menu->rowSelected, len(manageItems));
-		FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CONTENT_MANAGE), 0, &s_customContentScroll, len(manageItems),
-		                          menu->rowSelected, CustomContent_DrawMenuRow, manageItems, gGT, ot);
-		if (FullScreenMenu_Confirm((u32)pad->buttonsTapped))
+		FullScreenMenu_DrawScreen(LANG_GetString(folder ? LNG_EXPANDED_TRACKS_FOLDER : LNG_EXPANDED_CONTENT_MANAGE), 0, &s_customContentScroll,
+		                          len(manageItems), menu->rowSelected, CustomContent_DrawMenuRow, folder ? folderItems : manageItems, gGT, ot);
+		if (folder && FullScreenMenu_Confirm((u32)pad->buttonsTapped))
+		{
+			MM_ContentImport_OpenFolder((enum ContentImportFolder)menu->rowSelected);
+		}
+		else if (FullScreenMenu_Confirm((u32)pad->buttonsTapped))
 		{
 			if (menu->rowSelected == CUSTOM_CONTENT_MANAGE_TRACKS)
 			{
@@ -634,9 +659,11 @@ b32 MM_CustomContent_Update(struct RectMenu *menu)
 	const bool canOpen = choosingImport || menu->rowSelected == 0 || s_customContentEditingEnabled;
 	if (canOpen && FullScreenMenu_Confirm((u32)pad->buttonsTapped))
 	{
-		if (choosingImport && menu->rowSelected == 0)
+		if (choosingImport && menu->rowSelected == CUSTOM_CONTENT_IMPORT_FOLDER_ROW)
 		{
-			MM_ContentImport_OpenFolder();
+			s_customContentPage = CUSTOM_CONTENT_IMPORT_FOLDER;
+			menu->rowSelected = 0;
+			s_customContentScroll.offset = 0;
 		}
 		else if (choosingImport)
 		{

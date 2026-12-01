@@ -34,6 +34,9 @@ int NativeContentPatch_Start(const char *assets, const char *patch, NativeCharac
 int NativeContentPatch_StartReview(const char *assets, const char *patch, NativeCharacterRetailLookup retail);
 /* Folder imports use the same temporary review and publication transaction. */
 enum ExpandedLngString NativeContentPatch_PrepareFolder(const char *assets, const char *source);
+enum ExpandedLngString NativeContentPatch_PrepareCharacterFolder(const char *assets, const char *source, NativeCharacterRetailLookup retail);
+/* The track search error of a review that kept only its characters, or OK. */
+enum ExpandedLngString NativeContentPatch_TrackError(void);
 const char *NativeContentPatch_ReviewDirectory(void);
 size_t NativeContentPatch_ReviewTrackCount(void);
 /* identity is the candidate's stable registry identity, not its transient ID. */

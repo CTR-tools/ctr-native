@@ -14,6 +14,9 @@ struct NativeCharacterImportCandidate
 	int sourceID; /* Source asset slot, never the editable fallback. */
 };
 
+/* A folder package has no source slot of a patched disc. */
+enum { NATIVE_CHARACTER_IMPORT_NO_SOURCE = -1 };
+
 /* A retail racer the importer can detect: its CTR-tools file name, the English
    text indices of its long and short display names, and the manifest names of its
    default mask and engine. The game owns the table. */
@@ -39,6 +42,10 @@ struct NativeCharacterImport *NativeCharacterImport_Create(NativeCharacterRetail
 void NativeCharacterImport_Destroy(struct NativeCharacterImport *batch);
 enum ExpandedLngString NativeCharacterImport_Discover(struct NativeCharacterImport *batch,
     const char *work, const char *name, struct SDL_AtomicInt *cancel);
+/* Stages a package in the library format: a valid character.ini, every model it
+   names valid and at least one valid model in models/. */
+enum ExpandedLngString NativeCharacterImport_AddFolder(struct NativeCharacterImport *batch,
+    const char *work, const char *source, const char *name, struct SDL_AtomicInt *cancel);
 size_t NativeCharacterImport_Count(const struct NativeCharacterImport *batch);
 size_t NativeCharacterImport_IncludedCount(const struct NativeCharacterImport *batch);
 const struct NativeCharacterImportCandidate *NativeCharacterImport_Get(const struct NativeCharacterImport *batch, size_t index);

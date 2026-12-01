@@ -143,6 +143,13 @@ enum NativeFolderDialogResult NativeFolderDialog_Result(void) { return s_dialogR
 const char *NativeFolderDialog_Path(void) { return "C:/source"; }
 const char *NativeAssets_GetAssetDir(void) { return "C:/assets"; }
 enum ExpandedLngString NativeContentPatch_PrepareFolder(const char *assets, const char *source) { (void)assets; (void)source; s_prepared++; return s_prepareError; }
+static int s_preparedCharacters;
+static enum ExpandedLngString s_trackError = LNG_TRACK_RESULT_OK;
+enum ExpandedLngString NativeContentPatch_PrepareCharacterFolder(const char *assets, const char *source, NativeCharacterRetailLookup retail)
+{
+	(void)assets; (void)source; (void)retail; s_preparedCharacters++; return s_prepareError;
+}
+enum ExpandedLngString NativeContentPatch_TrackError(void) { return s_trackError; }
 int NativeContentPatch_StartReview(const char *assets, const char *patch, NativeCharacterRetailLookup retail)
 {
 	(void)assets; (void)patch; (void)retail; s_patchResult = 0; return 1;
@@ -221,7 +228,7 @@ int main(void)
 	CTR_TEST_CHECK(strcmp(MM_ContentImport_Message(), "2 SKIPPED; 3 IMPORTED") == 0, "translations can reorder import counts");
 	s_contentImportState = CONTENT_IMPORT_CLOSED;
 	CTR_TEST_SECTION("folder review and cancellation");
-	MM_ContentImport_OpenFolder();
+	MM_ContentImport_OpenFolder(CONTENT_IMPORT_FOLDER_TRACK);
 	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
 	MM_ContentImport_Update(0);
 	CTR_TEST_CHECK(s_prepared == 1 && s_commits == 0 && s_refresh == 0 && s_contentImportState == CONTENT_IMPORT_REVIEW,
@@ -276,11 +283,17 @@ int main(void)
 	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT, "completed cleanup displays its result");
 	MM_ContentImport_Update(BTN_CROSS);
 	s_prepareError = LNG_EXPANDED_IMPORT_INVALID_FILES;
-	MM_ContentImport_OpenFolder();
+	MM_ContentImport_OpenFolder(CONTENT_IMPORT_FOLDER_TRACK);
 	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
 	MM_ContentImport_Update(0);
 	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT && s_contentImportMessage == s_prepareError &&
 	               s_commits == 0 && s_refresh == 0, "an invalid folder reports its error without publishing");
+	MM_ContentImport_Update(BTN_CROSS);
+	MM_ContentImport_OpenFolder(CONTENT_IMPORT_FOLDER_CHARACTER);
+	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_preparedCharacters == 1 && s_prepared == 2 && s_contentImportState == CONTENT_IMPORT_RESULT,
+	               "a character folder is prepared by the character importer, not the track importer");
 	MM_ContentImport_Update(BTN_CROSS);
 	s_prepareError = LNG_TRACK_RESULT_OK;
 	s_musicAvailable = 1;

@@ -17,7 +17,10 @@ struct CharacterImportReviewView
 	const struct CharacterVoiceMenu *voicesPage;
 };
 
+enum ContentImportFolder { CONTENT_IMPORT_FOLDER_TRACK, CONTENT_IMPORT_FOLDER_CHARACTER };
+
 void MM_ContentImport_Reset(void);
+void MM_ContentImport_OpenFolder(enum ContentImportFolder folder);
 int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view);
 
 #endif

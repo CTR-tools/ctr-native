@@ -28,6 +28,8 @@ struct TrackPatchJob
 	char assets[PATCH_PATH_BYTES], patch[PATCH_PATH_BYTES], name[PATCH_NAME_BYTES];
 	char work[PATCH_PATH_BYTES];
 	enum ExpandedLngString result;
+	/* A failed track search that left the character search to complete. */
+	enum ExpandedLngString trackError;
 	struct TrackPatchMusicChoice musicChoices[PATCH_TRACK_LIMIT];
 	int musicChoiceCount;
 	char excluded[PATCH_TRACK_LIMIT][256];
@@ -696,6 +698,17 @@ static enum ExpandedLngString ContentPatch_CollectShortVoices(struct TrackPatchJ
 	return LNG_TRACK_RESULT_OK;
 }
 
+/* A failed track search keeps no partial tracks; characters are still searched. */
+static enum ExpandedLngString ContentPatch_DropTracks(struct TrackPatchJob *job, const char *prepared, int *count,
+    struct PatchMusic *music, enum ExpandedLngString error)
+{
+	job->trackError = error;
+	*count = 0;
+	music->generated = music->skipped = 0;
+	if (!NativeExternalFile_RemoveTree(prepared) || !SDL_CreateDirectory(prepared)) { return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED; }
+	return LNG_TRACK_RESULT_OK;
+}
+
 static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const char *work, int *count)
 {
 	/* Work only on temporary images: decode, extract both BIGFILEs, discover
@@ -759,6 +772,10 @@ static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const ch
 	/* Try the loader-specific strategy in addition to the generic scan. Both
 	 * prepare validated pairs before publication; failures leave the library untouched. */
 	if (error == LNG_TRACK_RESULT_OK) { error = TrackPatch_CollectAdventure(job, work, count, &music); }
+	if (error != LNG_TRACK_RESULT_OK && error != LNG_EXPANDED_PATCH_CANCELLED && extracted)
+	{
+		error = ContentPatch_DropTracks(job, prepared, count, &music, error);
+	}
 	/* Phase two is independent of track discovery, including an empty track set.
 	   Only named extraction can currently identify standalone racer resources. */
 	if (error == LNG_TRACK_RESULT_OK && extracted)
@@ -770,7 +787,10 @@ static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const ch
 		if (error == LNG_TRACK_RESULT_OK) { error = ContentPatch_CollectShortVoices(job, &music); }
 		if (error == LNG_TRACK_RESULT_OK) { error = NativeCharacterImport_CollectResources(job->characters, work, &job->cancel); }
 	}
-	if (error == LNG_TRACK_RESULT_OK && *count == 0 && job->characterCount == 0) { error = LNG_EXPANDED_CONTENT_NO_CANDIDATES; }
+	if (error == LNG_TRACK_RESULT_OK && *count == 0 && job->characterCount == 0)
+	{
+		error = job->trackError != LNG_TRACK_RESULT_OK ? job->trackError : LNG_EXPANDED_CONTENT_NO_CANDIDATES;
+	}
 	job->musicGenerated = music.generated;
 	job->musicSkipped = music.skipped;
 	PatchMusic_Close(&music);
@@ -868,43 +888,79 @@ int NativeContentPatch_StartReview(const char *assets, const char *patch, Native
 	return TrackPatch_Start(assets, patch, 1, retail);
 }
 
-enum ExpandedLngString NativeContentPatch_PrepareFolder(const char *assets, const char *source)
+/* Opens a folder review job with its temporary directory; name is the folder's last component. */
+static enum ExpandedLngString ContentPatch_BeginFolder(struct TrackPatchJob *job, const char *assets, const char *source,
+    char trimmed[PATCH_PATH_BYTES], const char **name)
 {
-	struct TrackPatchJob *job = &s_trackPatchJob;
 	if (job->thread != NULL || job->reviewReady) { return LNG_EXPANDED_PATCH_ALREADY_ACTIVE; }
 	if (assets == NULL || source == NULL || strlen(assets) >= sizeof(job->assets) || strlen(source) >= PATCH_PATH_BYTES)
 	{
 		return LNG_EXPANDED_PATCH_INVALID_PATH;
 	}
-	char trimmed[PATCH_PATH_BYTES];
-	SDL_strlcpy(trimmed, source, sizeof(trimmed));
+	SDL_strlcpy(trimmed, source, PATCH_PATH_BYTES);
 	size_t length = strlen(trimmed);
 	while (length > 0 && (trimmed[length - 1] == '/' || trimmed[length - 1] == '\\')) { trimmed[--length] = '\0'; }
-	const char *name = trimmed + length;
-	while (name > trimmed && name[-1] != '/' && name[-1] != '\\') { name--; }
-	if (*name == '\0') { return LNG_EXPANDED_IMPORT_INVALID_SOURCE; }
+	*name = trimmed + length;
+	while (*name > trimmed && (*name)[-1] != '/' && (*name)[-1] != '\\') { (*name)--; }
+	if (**name == '\0') { return LNG_EXPANDED_IMPORT_INVALID_SOURCE; }
 	memset(job, 0, sizeof(*job));
 	SDL_strlcpy(job->assets, assets, sizeof(job->assets));
 	int n = SDL_snprintf(job->work, sizeof(job->work), "%s/.import-folder-%llu", assets,
 	                     (unsigned long long)SDL_GetTicksNS());
-	char prepared[PATCH_PATH_BYTES];
 	SDL_PathInfo info;
-	if (n < 0 || (size_t)n >= sizeof(job->work) || !TrackPatch_Path(prepared, job->work, "prepared") ||
-	    SDL_GetPathInfo(job->work, &info) || !SDL_CreateDirectory(job->work))
+	if (n < 0 || (size_t)n >= sizeof(job->work) || SDL_GetPathInfo(job->work, &info) || !SDL_CreateDirectory(job->work))
 	{
 		job->work[0] = '\0';
 		return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
 	}
-	enum ExpandedLngString error = NativeTrackImport_Directory(prepared, trimmed, name);
+	return LNG_TRACK_RESULT_OK;
+}
+
+/* Publishes the prepared folder for review, or removes it with its error. */
+static enum ExpandedLngString ContentPatch_FinishFolder(struct TrackPatchJob *job, enum ExpandedLngString error)
+{
 	if (error != LNG_TRACK_RESULT_OK)
 	{
+		NativeCharacterImport_Destroy(job->characters);
+		job->characters = NULL;
 		if (!NativeExternalFile_RemoveTree(job->work)) { return LNG_EXPANDED_PATCH_TEMP_CLEANUP_FAILED; }
 		job->work[0] = '\0';
 		return error;
 	}
 	job->reviewReady = 1;
-	job->resultCount = 1;
 	return LNG_TRACK_RESULT_OK;
+}
+
+enum ExpandedLngString NativeContentPatch_PrepareFolder(const char *assets, const char *source)
+{
+	struct TrackPatchJob *job = &s_trackPatchJob;
+	char trimmed[PATCH_PATH_BYTES], prepared[PATCH_PATH_BYTES];
+	const char *name;
+	enum ExpandedLngString error = ContentPatch_BeginFolder(job, assets, source, trimmed, &name);
+	if (error != LNG_TRACK_RESULT_OK) { return error; }
+	error = TrackPatch_Path(prepared, job->work, "prepared") ? NativeTrackImport_Directory(prepared, trimmed, name) : LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
+	job->resultCount = 1;
+	return ContentPatch_FinishFolder(job, error);
+}
+
+enum ExpandedLngString NativeContentPatch_PrepareCharacterFolder(const char *assets, const char *source, NativeCharacterRetailLookup retail)
+{
+	struct TrackPatchJob *job = &s_trackPatchJob;
+	char trimmed[PATCH_PATH_BYTES];
+	const char *name;
+	enum ExpandedLngString error = ContentPatch_BeginFolder(job, assets, source, trimmed, &name);
+	if (error != LNG_TRACK_RESULT_OK) { return error; }
+	job->characters = NativeCharacterImport_Create(retail);
+	error = job->characters != NULL ? NativeCharacterImport_AddFolder(job->characters, job->work, trimmed, name, &job->cancel)
+	                                : LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
+	job->characterCount = NativeCharacterImport_Count(job->characters);
+	return ContentPatch_FinishFolder(job, error);
+}
+
+enum ExpandedLngString NativeContentPatch_TrackError(void)
+{
+	bool failed = s_trackPatchJob.thread == NULL && s_trackPatchJob.trackError != LNG_TRACK_RESULT_OK;
+	return failed ? LNG_EXPANDED_CONTENT_TRACK_SEARCH_FAILED : LNG_TRACK_RESULT_OK;
 }
 
 size_t NativeContentPatch_ReviewTrackCount(void)

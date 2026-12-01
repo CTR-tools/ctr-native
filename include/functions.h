@@ -908,7 +908,6 @@ b32 MM_CustomContent_Update(struct RectMenu *menu);
 void MM_CustomCharacters_Open(struct RectMenu *menu, b32 allowEditing);
 void MM_CustomCharacters_ResetNavigation(void);
 b32 MM_CustomCharacters_Update(struct RectMenu *menu, struct GamepadBuffer *pad, struct GameTracker *gGT, uint32_t *ot);
-void MM_ContentImport_OpenFolder(void);
 void MM_ContentImport_OpenPatch(void);
 int MM_ContentImport_Update(u32 buttons);
 const char *MM_ContentImport_Message(void);

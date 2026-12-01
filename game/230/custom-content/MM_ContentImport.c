@@ -20,6 +20,7 @@ enum ContentImportState { CONTENT_IMPORT_CLOSED, CONTENT_IMPORT_CHOOSING, CONTEN
 static enum ContentImportState s_contentImportState;
 static enum ExpandedLngString s_contentImportMessage;
 static bool s_contentImportIsPatch;
+static enum ContentImportFolder s_contentImportFolder;
 static void MM_ContentImport_ReviewClose(void);
 static const char *MM_ContentImport_ResolveMessage(enum ExpandedLngString message);
 static void MM_ContentImport_Discard(void);
@@ -76,7 +77,7 @@ static const char *MM_ContentImport_ResolveMessage(enum ExpandedLngString messag
 static void MM_ContentImport_OpenCharacterReview(void)
 {
 	CharacterImportReview_Open();
-	s_contentImportMessage = LNG_TRACK_RESULT_OK;
+	s_contentImportMessage = NativeContentPatch_TrackError();
 	s_contentImportState = CONTENT_IMPORT_CHARACTER_REVIEW;
 }
 
@@ -129,9 +130,10 @@ static void MM_ContentImport_ConfirmCharacters(void)
 	else { s_contentImportMessage = LNG_EXPANDED_TRACKS_START_FAILED; }
 }
 
-void MM_ContentImport_OpenFolder(void)
+void MM_ContentImport_OpenFolder(enum ContentImportFolder folder)
 {
 	s_contentImportIsPatch = false;
+	s_contentImportFolder = folder;
 	if (NativeFolderDialog_Open())
 	{
 		s_contentImportState = CONTENT_IMPORT_CHOOSING;
@@ -159,7 +161,9 @@ void MM_ContentImport_OpenPatch(void)
 
 static void MM_ContentImport_PrepareFolder(const char *path)
 {
-	enum ExpandedLngString error = NativeContentPatch_PrepareFolder(NativeAssets_GetAssetDir(), path);
+	enum ExpandedLngString error = s_contentImportFolder == CONTENT_IMPORT_FOLDER_CHARACTER ?
+	    NativeContentPatch_PrepareCharacterFolder(NativeAssets_GetAssetDir(), path, CustomCharacter_ImportSource) :
+	    NativeContentPatch_PrepareFolder(NativeAssets_GetAssetDir(), path);
 	if (error == LNG_TRACK_RESULT_OK) { MM_ContentImport_ReviewOpen(); }
 	else { s_contentImportMessage = error; s_contentImportState = CONTENT_IMPORT_RESULT; }
 }
@@ -285,6 +289,8 @@ const char *MM_ContentImport_Message(void)
 	{
 		return MM_ContentImport_ResolveMessage(NativeContentPatch_Message());
 	}
-	return s_contentImportState == CONTENT_IMPORT_CHOOSING ? LANG_GetString(s_contentImportIsPatch ? LNG_EXPANDED_TRACKS_CHOOSE_PATCH : LNG_EXPANDED_TRACKS_CHOOSE_FOLDER) :
+	const int choose = s_contentImportIsPatch ? LNG_EXPANDED_TRACKS_CHOOSE_PATCH :
+	                   s_contentImportFolder == CONTENT_IMPORT_FOLDER_CHARACTER ? LNG_EXPANDED_CONTENT_CHOOSE_CHARACTER_FOLDER : LNG_EXPANDED_TRACKS_CHOOSE_FOLDER;
+	return s_contentImportState == CONTENT_IMPORT_CHOOSING ? LANG_GetString(choose) :
 	       (s_contentImportState == CONTENT_IMPORT_RESULT || s_contentImportState == CONTENT_IMPORT_DISCARD_FAILED) ? MM_ContentImport_ResolveMessage(s_contentImportMessage) : "";
 }

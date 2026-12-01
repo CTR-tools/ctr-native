@@ -296,7 +296,8 @@ void OptionsMenu_TestSound(s32 row, b32 playing)
 	s_previewPlaying = playing;
 }
 void MM_MenuProc_Controls(struct RectMenu *menu) { (void)menu; }
-void MM_ContentImport_OpenFolder(void) { s_trackImportOpened++; }
+static enum ContentImportFolder s_importFolder;
+void MM_ContentImport_OpenFolder(enum ContentImportFolder folder) { s_trackImportOpened++; s_importFolder = folder; }
 void MM_ContentImport_OpenPatch(void) { s_trackImportOpened += 10; }
 void MM_ContentImport_Reset(void) {}
 static struct NativeCharacterMetadata s_characterFixture;
@@ -924,15 +925,27 @@ static void TestTrackImportMenu(void)
 	CTR_TEST_CHECK(s_frameOrder > previousFrame, "opening import keeps a menu frame visible");
 	CTR_TEST_CHECK(s_lastMenuSound == 1, "opening import plays the confirm sound");
 	SetInput(BTN_CROSS, 0);
+	UpdateMenu();
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_IMPORT_FOLDER && s_trackImportOpened == 0,
+	               "Folder asks whether to import tracks or characters");
+	SetInput(BTN_CROSS, 0);
 	previousFrame = s_frameOrder;
 	UpdateMenu();
-	CTR_TEST_CHECK(s_trackImportOpened == 1, "Folder opens the directory importer");
+	CTR_TEST_CHECK(s_trackImportOpened == 1 && s_importFolder == CONTENT_IMPORT_FOLDER_TRACK, "Tracks opens the track folder importer");
 	CTR_TEST_CHECK(s_frameOrder > previousFrame, "opening the folder dialog keeps a menu frame visible");
+	sdata->ptrActiveMenu->rowSelected = 1;
+	SetInput(BTN_CROSS, 0);
+	UpdateMenu();
+	CTR_TEST_CHECK(s_trackImportOpened == 2 && s_importFolder == CONTENT_IMPORT_FOLDER_CHARACTER, "Characters opens the character folder importer");
+	SetInput(BTN_TRIANGLE, 0);
+	UpdateMenu();
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_IMPORT && sdata->ptrActiveMenu->rowSelected == 0,
+	               "back from the folder choice restores the Folder row");
 	sdata->ptrActiveMenu->rowSelected = 1;
 	SetInput(BTN_CROSS, 0);
 	previousFrame = s_frameOrder;
 	UpdateMenu();
-	CTR_TEST_CHECK(s_trackImportOpened == 11, "Xdelta patch opens the patch importer");
+	CTR_TEST_CHECK(s_trackImportOpened == 12, "Xdelta patch opens the patch importer");
 	CTR_TEST_CHECK(s_frameOrder > previousFrame, "opening the patch dialog keeps a menu frame visible");
 	SetInput(BTN_TRIANGLE, 0);
 	UpdateMenu();
@@ -959,7 +972,7 @@ static void TestTrackImportMenu(void)
 	UpdateMenu();
 	SetInput(BTN_CIRCLE, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && s_trackImportOpened == 11 && s_lastMenuSound == -1,
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && s_trackImportOpened == 12 && s_lastMenuSound == -1,
 	               "neither confirm button opens import or plays a confirmation sound during a race");
 	sdata->ptrActiveMenu->rowSelected = 0;
 	SetInput(BTN_CROSS, 0);
