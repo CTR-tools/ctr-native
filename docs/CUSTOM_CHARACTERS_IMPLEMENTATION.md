@@ -180,8 +180,9 @@ cursor and a scroll position over that list, below their own preview window.
 no drawing or I/O. `_Move` wraps within the row or column and skips entries that
 are not selectable. `_NearestSelectable` and `_ScrollTo` handle the rest of the
 navigation. A character confirmed by one player is dimmed and not selectable for
-the others. Hovering blocks nothing, so this screen does not run
-`MM_Characters_PreventOverlap`: uniqueness is enforced on confirm, and
+the others. Hovering blocks nothing, so this screen runs
+`MM_Characters_PreventOverlap` only on entry, not every frame: uniqueness is
+enforced on confirm, and
 `MM_CharactersExpanded_ReleaseTaken` moves cursors off a character another player
 has just confirmed. Each grid follows its player's window transition and draws
 whole rows only. Cursors are restored by identity on entry.

@@ -131,10 +131,11 @@ static void Chaos_ApplyTransformation(const struct ChaosIdentity *identity, stru
 	const struct NativeCharacterMetadata *entry = Chaos_TargetCustom(target);
 	CustomCharacter_Select(player, entry);
 	const struct CustomCharacterSelection *selection = &sdata->customCharacters[player];
+	// A custom target that no longer resolves, as after restoring a state recorded with
+	// another library, wears its base: only targets whose base model is loaded are drawn.
 	if (selection->baseID < 0)
 	{
-		const int character = target->identity[0] != '\0' ? data.characterIDs[player] : target->baseID;
-		Chaos_SetCharacterModel(driver, character, sdata->chaosCharacterModels[character]);
+		Chaos_SetCharacterModel(driver, target->baseID, sdata->chaosCharacterModels[target->baseID]);
 		return;
 	}
 	struct Model *model = LOAD_GetCustomCharacterModel(selection, NATIVE_CHARACTER_MODEL_HI);
