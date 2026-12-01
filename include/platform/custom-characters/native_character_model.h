@@ -19,11 +19,6 @@ int NativeCharacterModel_Validate(const void *data, size_t size);
    unreadable file counts as a racer model and fails when it is loaded. */
 bool NativeCharacterModel_IsPodiumPose(const char *path);
 
-enum { NATIVE_CHARACTER_MODEL_NAME_BYTES = 16 };
-
-/* The model's name, NUL-terminated in name; false when the file cannot be read. */
-bool NativeCharacterModel_ReadName(const char *path, char name[NATIVE_CHARACTER_MODEL_NAME_BYTES + 1]);
-
 /* Animations of the model's first detail; 0 when it has none or cannot be read. */
 int NativeCharacterModel_AnimationCount(const char *path);
 

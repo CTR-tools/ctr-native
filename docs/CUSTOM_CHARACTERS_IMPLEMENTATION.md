@@ -94,14 +94,17 @@ unchanged ones stay empty to show the HI model. They are skipped when
 `models/cutscenes1.vrm` or `cutscenes2.vrm` changed, since poses drawing from those
 retextured pages would show retail textures. A podium-only change still yields a
 candidate, with retail racing models. Every compared role contributes to the identity hash.
+A role counts as changed only when its patched file equals no retail model of the
+original extraction, of any character or role: patches can write retail bytes into
+roles they did not replace. Discovery fingerprints those models once (size and
+64-bit FNV-1a) and confirms a matching fingerprint byte for byte. A slot without
+changed roles is not a candidate. Display names come from `lang/en.lng`, so they
+do not depend on this comparison.
 Changed models must pass `NativeCharacterModel_Read` (see [model
 validation](#model-validation)). Unchanged variants are not
 copied; they default to the highest-quality imported variant, never to retail
-fallback, which review can still select explicitly. When HI was renamed, a MED or
-LOW whose bytes changed but whose model name (`NativeCharacterModel_ReadName`)
-still matches the retail one counts as unchanged too: patches that touch details
-they did not replace would otherwise show the retail character in races. Changed
-variants with identical bytes are copied once and share that file.
+fallback, which review can still select explicitly. Changed variants with identical
+bytes are copied once and share that file.
 
 Candidate identity is `xdelta:<key>:<hash>` and its package directory `<key>-<hash>`.
 The key is the custom short name, lowercased with each run of other characters

@@ -13,7 +13,7 @@ enum
 	CHARACTER_MODEL_FILE_PREFIX_BYTES = 4,
 	CHARACTER_MODEL_GROUP_BYTES = 24,
 	CHARACTER_MODEL_HEADER_BYTES = 64,
-	CHARACTER_MODEL_ID_OFFSET = NATIVE_CHARACTER_MODEL_NAME_BYTES,
+	CHARACTER_MODEL_ID_OFFSET = 16,
 	CHARACTER_MODEL_NO_ID = 0xffff,
 	CHARACTER_MODEL_COUNT_OFFSET = 18,
 	CHARACTER_MODEL_HEADERS_OFFSET = 20,
@@ -341,17 +341,6 @@ int NativeCharacterModel_AnimationCount(const char *path)
 	SDL_CloseIO(stream);
 	uint32_t count = read ? NativeDramValidate_Read32(word) : 0;
 	return count <= INT16_MAX ? (int)count : 0;
-}
-
-bool NativeCharacterModel_ReadName(const char *path, char name[NATIVE_CHARACTER_MODEL_NAME_BYTES + 1])
-{
-	SDL_IOStream *stream = SDL_IOFromFile(path, "rb");
-	if (stream == NULL) { return false; }
-	bool read = SDL_SeekIO(stream, CHARACTER_MODEL_FILE_PREFIX_BYTES, SDL_IO_SEEK_SET) >= 0 &&
-	            SDL_ReadIO(stream, name, NATIVE_CHARACTER_MODEL_NAME_BYTES) == NATIVE_CHARACTER_MODEL_NAME_BYTES;
-	SDL_CloseIO(stream);
-	name[read ? NATIVE_CHARACTER_MODEL_NAME_BYTES : 0] = 0;
-	return read;
 }
 
 bool NativeCharacterModel_IsPodiumPose(const char *path)
