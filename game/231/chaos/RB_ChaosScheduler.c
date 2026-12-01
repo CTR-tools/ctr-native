@@ -1,6 +1,6 @@
 #include <common.h>
 #include <chaos/chaos_event.h>
-#include <game/custom-characters/character_policy.h>
+#include <game/custom-characters/character_skins.h>
 #include "RB_ChaosExternal.h"
 #include "RB_ChaosRuntime.h"
 #include "RB_ChaosScheduler.h"

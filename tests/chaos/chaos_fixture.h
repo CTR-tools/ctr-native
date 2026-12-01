@@ -318,6 +318,24 @@ const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *id
 	}
 	return NULL;
 }
+const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index)
+{
+	return index < s_activeCharacterCount ? &s_activeCharacters[index] : NULL;
+}
+size_t NativeCharacterLibrary_IndexOf(const struct NativeCharacterMetadata *entry)
+{
+	return entry != NULL && entry >= s_activeCharacters && entry < s_activeCharacters + s_activeCharacterCount
+	           ? (size_t)(entry - s_activeCharacters) : SIZE_MAX;
+}
+// Every fixture character is standalone.
+bool NativeCharacterLibrary_SkinParent(const struct NativeCharacterMetadata *entry, int *retailID,
+                                       const struct NativeCharacterMetadata **custom)
+{
+	(void)entry;
+	*retailID = -1;
+	*custom = NULL;
+	return false;
+}
 // The racers occupying driver slots while a race loads.
 int MainInit_ConfiguredDriverCount(struct GameTracker *gGT) { return gGT->numPlyrCurrGame + gGT->numBotsNextGame; }
 size_t NativeCharacterLibrary_ActiveCount(void) { return s_activeCharacterCount; }

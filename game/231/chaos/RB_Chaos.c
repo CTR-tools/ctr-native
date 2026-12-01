@@ -3,7 +3,7 @@
 #include <game/Vehicle/VehPickupItem.h>
 #include <chaos/chaos_gate.h>
 #include <chaos/chaos_event.h>
-#include <game/custom-characters/character_policy.h>
+#include <game/custom-characters/character_skins.h>
 #include <platform/native_audio.h>
 #include "RB_ChaosAudio.h"
 #include "RB_ChaosControls.h"

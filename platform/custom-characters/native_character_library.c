@@ -13,6 +13,9 @@ struct NativeCharacterEntry
 {
 	struct NativeCharacterMetadata metadata;
 	bool activationKnown;
+	/* Resolved skin parent, prepared with the active roster. */
+	int skinRetailID;
+	const struct NativeCharacterMetadata *skinCustom;
 };
 
 struct NativeCharacterScan
@@ -114,6 +117,7 @@ static int NativeCharacterLibrary_MetadataValue(struct NativeCharacterMetadata *
 		{"short_name", metadata->shortName},
 		{"author", metadata->author},
 		{"base", metadata->base},
+		{"skin", metadata->skinOf},
 		{"mask", metadata->mask},
 		{"engine", metadata->engine},
 	};
@@ -541,6 +545,7 @@ static bool NativeCharacterLibrary_ValidText(const struct NativeCharacterMetadat
 	       NativeIni_ValidText(entry->shortName, sizeof(entry->shortName), true) &&
 	       NativeIni_ValidText(entry->author, sizeof(entry->author), true) &&
 	       NativeIni_ValidText(entry->base, sizeof(entry->base), false) &&
+	       NativeIni_ValidText(entry->skinOf, sizeof(entry->skinOf), true) &&
 	       NativeIni_ValidText(entry->mask, sizeof(entry->mask), true) &&
 	       NativeIni_ValidText(entry->engine, sizeof(entry->engine), true);
 }
@@ -554,6 +559,7 @@ static bool NativeCharacterLibrary_ImportWriter(FILE *file, const void *context)
 	          NativeIni_WriteValue(file, "short_name", entry->shortName) &&
 	          NativeIni_WriteValue(file, "author", entry->author) &&
 	          NativeIni_WriteValue(file, "base", entry->base) &&
+	          (entry->skinOf[0] == '\0' || NativeIni_WriteValue(file, "skin", entry->skinOf)) &&
 	          NativeIni_WriteValue(file, "mask", entry->mask) &&
 	          NativeIni_WriteValue(file, "engine", entry->engine) &&
 	          NativeIni_WriteSection(file, "assets");
@@ -610,7 +616,7 @@ int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *edited)
 	{
 		return 0;
 	}
-	enum { CHARACTER_FIELDS = 7, VOICE_FIELDS = 2 };
+	enum { CHARACTER_FIELDS = 8, VOICE_FIELDS = 2 };
 	const char *voices = NativeCharacterLibrary_SourceKey(edited->voices);
 	if (voices == NULL) { return 0; }
 	struct NativeIniUpdate updates[CHARACTER_FIELDS + NATIVE_CHARACTER_MODEL_DETAILS + NATIVE_CHARACTER_ANIMATIONS + VOICE_FIELDS] = {
@@ -618,6 +624,7 @@ int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *edited)
 		{"character", "short_name", edited->shortName[0] != '\0' ? edited->shortName : NULL},
 		{"character", "author", edited->author[0] != '\0' ? edited->author : NULL},
 		{"character", "base", edited->base},
+		{"character", "skin", edited->skinOf[0] != '\0' ? edited->skinOf : NULL},
 		{"character", "mask", edited->mask[0] != '\0' ? edited->mask : NULL},
 		{"character", "engine", edited->engine[0] != '\0' ? edited->engine : NULL},
 		{"character", "active", edited->active ? "on" : "off"},
@@ -650,6 +657,23 @@ int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *edited)
 	return 1;
 }
 
+// A parent must be active and standalone by its own manifest, so skins never chain;
+// a custom identity takes precedence over a retail name.
+static void NativeCharacterLibrary_ResolveSkin(struct NativeCharacterScan *scan, struct NativeCharacterEntry *item)
+{
+	const char *parent = item->metadata.skinOf;
+	item->skinRetailID = -1;
+	item->skinCustom = NULL;
+	if (!item->metadata.active || parent[0] == '\0') { return; }
+	const struct NativeCharacterMetadata *custom = NativeCharacterLibrary_Find(parent);
+	if (custom != NULL)
+	{
+		if (custom != &item->metadata && custom->active && custom->skinOf[0] == '\0') { item->skinCustom = custom; }
+		return;
+	}
+	item->skinRetailID = scan->resolveBase(parent);
+}
+
 // Rebuilt only after a scan or edit, never for each menu row or opponent query.
 void NativeCharacterLibrary_PrepareActive(int (*resolveBase)(const char *))
 {
@@ -679,6 +703,10 @@ void NativeCharacterLibrary_PrepareActive(int (*resolveBase)(const char *))
 			item->metadata.active = active;
 		}
 		if (active) { scan->active[admitted++] = &item->metadata; }
+	}
+	for (size_t i = 0; i < scan->count; i++)
+	{
+		NativeCharacterLibrary_ResolveSkin(scan, &scan->items[i]);
 	}
 	scan->activeCount = admitted;
 	scan->prepared = true;
@@ -734,6 +762,26 @@ int NativeCharacterLibrary_SetAnimation(const struct NativeCharacterMetadata *en
 	struct NativeCharacterMetadata edited = *entry;
 	edited.animations[animation] = (unsigned char)source;
 	return NativeCharacterLibrary_Save(&edited);
+}
+
+int NativeCharacterLibrary_SetSkin(const struct NativeCharacterMetadata *entry, const char *skinOf)
+{
+	if (entry == NULL || skinOf == NULL) { return 0; }
+	struct NativeCharacterMetadata edited = *entry;
+	return NativeCharacterLibrary_Copy(edited.skinOf, sizeof(edited.skinOf), skinOf) && NativeCharacterLibrary_Save(&edited);
+}
+
+bool NativeCharacterLibrary_SkinParent(const struct NativeCharacterMetadata *entry, int *retailID,
+                                       const struct NativeCharacterMetadata **custom)
+{
+	const struct NativeCharacterScan *scan = &s_nativeCharacterLibrary;
+	*retailID = -1;
+	*custom = NULL;
+	if (entry == NULL || !scan->prepared || NativeCharacterLibrary_Find(entry->identity) != entry) { return false; }
+	const struct NativeCharacterEntry *item = &scan->items[NativeCharacterLibrary_IndexOf(entry)];
+	*retailID = item->skinRetailID;
+	*custom = item->skinCustom;
+	return *retailID >= 0 || *custom != NULL;
 }
 
 int NativeCharacterLibrary_SetVoices(const struct NativeCharacterMetadata *entry, int source, bool muteMissing)

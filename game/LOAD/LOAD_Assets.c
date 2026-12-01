@@ -22,22 +22,7 @@ static const s16 LOAD_PurpleGemCupBosses[LOAD_2P_AI_SET_RACER_COUNT] = {
 	PINSTRIPE,
 };
 
-static b32 LOAD_IsRandomBotSelectionEnabled(void)
-{
-	int mode = g_config.botSelectionMode;
-	return mode == BOT_SELECTION_RANDOM_UNLOCKED || mode == BOT_SELECTION_RANDOM_ALL;
-}
-
-static void LOAD_ShuffleRoster(struct LOAD_Roster *roster)
-{
-	for (int i = roster->count - 1; i > 0; i--)
-	{
-		int swapIndex = (u32)RngDeadCoed(&sdata->advRng) % (i + 1);
-		struct LOAD_RosterEntry entry = roster->entries[i];
-		roster->entries[i] = roster->entries[swapIndex];
-		roster->entries[swapIndex] = entry;
-	}
-}
+#include "LOAD_RaceBots.c"
 
 // The hub keeps the Adventure co-op partner in driver slot 1 while the tracker
 // still counts a single player, so the human drivers are not always the players
@@ -130,14 +115,6 @@ int LOAD_PredictRaceFieldSize(int gameMode1, s32 cupID, int playerCount)
 	return racers;
 }
 
-static b32 LOAD_ShouldPreserveRandomBotRoster(void)
-{
-	struct GameTracker *gGT = sdata->gGT;
-	b32 cupRace = (gGT->gameMode1 & ADVENTURE_CUP) != 0 || (gGT->gameMode2 & CUP_ANY_KIND) != 0;
-
-	return cupRace && gGT->cup.trackIndex > 0;
-}
-
 // The 1P arcade MPK carries eight driver models: the player plus a fixed
 // seven-racer AI set drawn from the base roster. When the player is a base racer
 // that set is the other seven base racers, so the pack covers all eight. When
@@ -151,35 +128,6 @@ static b32 LOAD_RacerNeedsStandaloneModel(s16 characterID)
 	}
 
 	return (characterID == LOAD_UNCOVERED_BASE_RACER_ID) && (data.characterIDs[0] >= LOAD_DEFAULT_CHARACTER_COUNT);
-}
-
-static int LOAD_SelectRaceBots(int playerCount, int racerCount, int previousCount)
-{
-	struct LOAD_Roster roster;
-	const b32 random = LOAD_IsRandomBotSelectionEnabled();
-	const b32 unlockedOnly = g_config.botSelectionMode == BOT_SELECTION_RANDOM_UNLOCKED;
-	LOAD_RosterPrepareAvailable(&roster, playerCount, random, unlockedOnly, MM_Characters_IsCharacterUnlocked);
-	int next = playerCount;
-	// Keep the eligible prefix in later cup rounds so points remain attached to
-	// the same racers. A restart reuses the loaded models without selecting again.
-	if (random && LOAD_ShouldPreserveRandomBotRoster())
-	{
-		while (next < racerCount && next < previousCount && LOAD_RosterRetainDriver(&roster, next))
-		{
-			next++;
-		}
-	}
-	if (random && next < racerCount)
-	{
-		LOAD_ShuffleRoster(&roster);
-	}
-
-	for (int i = 0; i < roster.count && next < racerCount; i++)
-	{
-		LOAD_RosterSelectDriver(&roster.entries[i], next++);
-	}
-	LOAD_RosterRelease(&roster);
-	return next;
 }
 
 static int LOAD_QueueRaceBotModels(struct BigHeader *bigfile, int playerCount, int racerCount, b32 usesTwoPlayerPack)

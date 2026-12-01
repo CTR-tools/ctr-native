@@ -1,6 +1,6 @@
 #include <common.h>
 #include <chaos/chaos_event.h>
-#include <game/custom-characters/character_policy.h>
+#include <game/custom-characters/character_skins.h>
 #include <chaos/chaos_gate.h>
 #include <platform/chaos/native_chaos_ipc.h>
 #include <platform/native_log.h>

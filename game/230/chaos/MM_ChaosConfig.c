@@ -1,6 +1,6 @@
 #include <common.h>
 #include <chaos/chaos_event.h>
-#include <game/custom-characters/character_policy.h>
+#include <game/custom-characters/character_skins.h>
 #include "MM_ChaosTestRace.h"
 #include "../menu-helpers/MM_FullScreenMenu.c"
 

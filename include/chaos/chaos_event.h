@@ -2,7 +2,7 @@
 #define CTR_NATIVE_CHAOS_EVENT_H
 
 // Setup supplies a prediction; runtime supplies the number of spawned bots.
-// characters counts every identity a racer can take, custom ones included.
+// characters counts the character families a racer can take, custom ones included.
 static inline bool ChaosEvent_EffectFits(ChaosEffectId effect, int gameMode1, int players, int bots, int characters)
 {
 	const ChaosEffectDef *def = ChaosEffect_Def(effect);

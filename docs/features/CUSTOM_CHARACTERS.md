@@ -121,6 +121,16 @@ Select a character to open its details, with its portrait:
 - **Voices** opens the voice selector.
 - **Delete character** removes the character's directory after confirmation.
 
+### Skins
+
+In a character's details, **Skin of** assigns it to a retail character or an
+active standalone custom character, or makes it **Standalone** again. Imports
+start standalone; configure skins after installation. The parent only controls
+where the character appears: the skin keeps its own base, models, icon, audio,
+mask and engine. A character with skins cannot itself become a skin. If its
+parent is deleted or deactivated, the skin appears as standalone until that
+parent returns; its saved choice is retained.
+
 ### Animations
 
 Most character packs replace a model with one that has no animations, so the

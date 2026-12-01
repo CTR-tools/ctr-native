@@ -51,6 +51,9 @@ struct NativeCharacterMetadata
 	char shortName[NATIVE_CHARACTER_TEXT_BYTES];
 	char author[NATIVE_CHARACTER_TEXT_BYTES];
 	char base[NATIVE_CHARACTER_TEXT_BYTES];
+	/* Character this one is a skin of: a retail racer name, as for base, or a custom
+	   identity. Empty for a standalone character. */
+	char skinOf[NATIVE_CHARACTER_TEXT_BYTES];
 	/* Default mask and engine names, resolved by the game; empty follows the base. */
 	char mask[NATIVE_CHARACTER_TEXT_BYTES];
 	char engine[NATIVE_CHARACTER_TEXT_BYTES];
@@ -116,6 +119,13 @@ int NativeCharacterLibrary_SetModel(const struct NativeCharacterMetadata *entry,
 /* Applies a validated package-relative selection to a detached snapshot. */
 int NativeCharacterLibrary_AssignModel(struct NativeCharacterMetadata *entry, int detail, const char *relativePath);
 int NativeCharacterLibrary_SetAnimation(const struct NativeCharacterMetadata *entry, int animation, int source);
+/* An empty skinOf makes the entry standalone. */
+int NativeCharacterLibrary_SetSkin(const struct NativeCharacterMetadata *entry, const char *skinOf);
+/* The parent an active skin is listed under: *retailID through the base resolver, or
+   *custom, an active character that is not a skin. False for standalone characters,
+   including skins whose parent is unavailable. */
+bool NativeCharacterLibrary_SkinParent(const struct NativeCharacterMetadata *entry, int *retailID,
+                                       const struct NativeCharacterMetadata **custom);
 int NativeCharacterLibrary_SetVoices(const struct NativeCharacterMetadata *entry, int source, bool muteMissing);
 /* Removes the package directory and rescans, invalidating every entry pointer. */
 int NativeCharacterLibrary_Delete(const struct NativeCharacterMetadata *entry);

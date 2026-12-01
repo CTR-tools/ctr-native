@@ -113,12 +113,6 @@ static inline int CustomCharacter_ActiveCount(void)
 	return (int)NativeCharacterLibrary_ActiveCount();
 }
 
-// Retail characters plus the active custom ones: the identities a race can field.
-static inline int CustomCharacter_RosterCount(void)
-{
-	return GAME_CHARACTER_COUNT + CustomCharacter_ActiveCount();
-}
-
 // Snapshot of an entry's racing resources; no entry, or one without a valid base, clears it.
 static inline void CustomCharacter_MakeSelection(struct CustomCharacterSelection *selection, const struct NativeCharacterMetadata *entry)
 {

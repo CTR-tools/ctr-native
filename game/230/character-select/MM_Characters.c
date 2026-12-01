@@ -6,7 +6,7 @@
 #include <platform/custom-characters/native_character_library.h>
 #include <platform/native_assets.h>
 #include "character_select_grid.h"
-#include <game/custom-characters/character_policy.h>
+#include <game/custom-characters/character_skins.h>
 #include <text/content_text.h>
 #include <text/text_format.h>
 
@@ -111,21 +111,35 @@ static int MM_Characters_GridX(int x)
 		(transitionY) += (metadataY);                                                  \
 	} while (0)
 
-// Snapshot of the active roster, rebuilt each time the screen is entered.
+// Snapshot of the active roster, rebuilt each time the screen is entered: the
+// standalone characters, then the skins, each in library order.
 static const struct NativeCharacterMetadata **s_characterSelectCustomEntries;
 static int s_characterSelectCustomCount;
+static int s_characterSelectSkinCount;
+
+// Appends the active entries that are, or are not, skins after the first written.
+static int MM_Characters_AppendCustomEntries(int count, bool skins, int written)
+{
+	for (int index = 0; index < count; index++)
+	{
+		const struct NativeCharacterMetadata *entry = CustomCharacter_AvailableEntry(index);
+		if (CustomCharacter_IsSkin(entry) == skins) { s_characterSelectCustomEntries[written++] = entry; }
+	}
+	return written;
+}
 
 static void MM_Characters_PrepareCustomEntries(void)
 {
 	free(s_characterSelectCustomEntries);
 	s_characterSelectCustomEntries = NULL;
 	s_characterSelectCustomCount = 0;
+	s_characterSelectSkinCount = 0;
 	int count = CustomCharacter_PrepareAvailableCount();
 	if (count == 0) { return; }
 	s_characterSelectCustomEntries = malloc((size_t)count * sizeof(*s_characterSelectCustomEntries));
 	if (s_characterSelectCustomEntries == NULL) { return; }
-	for (int index = 0; index < count; index++) { s_characterSelectCustomEntries[index] = CustomCharacter_AvailableEntry(index); }
-	s_characterSelectCustomCount = count;
+	s_characterSelectCustomCount = MM_Characters_AppendCustomEntries(count, false, 0);
+	s_characterSelectSkinCount = MM_Characters_AppendCustomEntries(count, true, s_characterSelectCustomCount) - s_characterSelectCustomCount;
 }
 
 // Custom entries the retail grid has slots for.
@@ -138,12 +152,19 @@ static int MM_Characters_GridCustomCount(void)
 static const struct NativeCharacterMetadata *MM_Characters_CustomEntry(int entry)
 {
 	int index = entry - CHARACTER_SELECT_RETAIL_SLOT_COUNT;
-	return index >= 0 && index < s_characterSelectCustomCount ? s_characterSelectCustomEntries[index] : NULL;
+	return index >= 0 && index < s_characterSelectCustomCount + s_characterSelectSkinCount ? s_characterSelectCustomEntries[index] : NULL;
+}
+
+// The family of a roster entry; see character_skins.h.
+static int MM_Characters_EntryFamily(int entry)
+{
+	const struct NativeCharacterMetadata *custom = MM_Characters_CustomEntry(entry);
+	return custom != NULL ? CustomCharacter_CustomFamily(custom) : entry;
 }
 
 struct CharacterReference MM_Characters_GetReference(int entry)
 {
-	if (entry < 0 || entry >= CHARACTER_SELECT_RETAIL_SLOT_COUNT + s_characterSelectCustomCount)
+	if (entry < 0 || entry >= CHARACTER_SELECT_RETAIL_SLOT_COUNT + s_characterSelectCustomCount + s_characterSelectSkinCount)
 	{
 		return Character_FromSavedID(-1);
 	}
@@ -160,8 +181,8 @@ static struct CharacterGrid *MM_Characters_ActiveGrid(void)
 	return &D230.characterSelectGrids[grid];
 }
 
-// The expanded list replaces the retail grid when there are more custom characters
-// than its slots; see MM_CharactersExpanded.c.
+// The expanded list replaces the retail grid when there are more standalone custom
+// characters than its slots, or skins to choose from; see MM_CharactersExpanded.c.
 static bool MM_CharactersExpanded_IsActive(void);
 static void MM_CharactersExpanded_Prepare(void);
 static void MM_CharactersExpanded_SetMenuLayout(void);
