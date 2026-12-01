@@ -1,6 +1,6 @@
 #include <shared/ctr_test.h>
 #include <common.h>
-#include <game/230/character_select_list.h>
+#include <game/230/character-select/character_select_list.h>
 
 enum
 {

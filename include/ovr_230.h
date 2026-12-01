@@ -265,7 +265,7 @@ struct MainMenu_LevelRow
 	// Complete 0x10-byte structure
 };
 
-#include <game/230/character_grid_types.h>
+#include <game/230/character-select/character_grid_types.h>
 
 struct CharacterSelectMeta
 {
