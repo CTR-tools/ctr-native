@@ -154,15 +154,37 @@ cache restoration when the review closes.
 supply the same active roster (every valid active entry, see above) to selection
 and opponent preparation. Character selection snapshots it into an array it
 allocates on entry; `LOAD_RosterPrepareAvailable` allocates the opponent pool,
-which `LOAD_RosterRelease` frees. The retail selection grid has
-`CHARACTER_SELECT_EXTRA_SLOT_CAPACITY` (8) custom slots and shows the first
-entries that fit.
+which `LOAD_RosterRelease` frees. `MM_Characters_RestoreIDs` chooses the screen
+once per entry, after the snapshot. With up to
+`CHARACTER_SELECT_EXTRA_SLOT_CAPACITY` (8) active customs it uses the retail grid;
+with more it uses the expanded screen. `MM_Characters_GetReference` converts a
+roster entry to a character on both screens.
+
+The retail grid places the customs in its free cells.
 `D230.characterSelectGrids` contains roster references, EMPTY (-1) or
 UNUSABLE (-2) cells. Only EMPTY cells accept custom entries. Navigation stays
 on the requested axis without wrapping; cursors are restored by identity.
 Preview transitions track roster entries separately from retail bases.
 Retail icon geometry and preview sizes are preserved; with customs present,
 3P/4P rows use Y=3,39,75,111,147,183.
+
+`game/230/character-select/MM_CharactersExpanded.c` is the expanded screen. It
+is included by `MM_Characters.c` after the helpers it shares with the retail
+grid in `MM_CharacterSelectShared.c`: menu state and exits, engine input,
+confirm/back, names and window frames. Its list holds the unlocked retail
+characters by ID, then the active customs in library order. Each player has a
+cursor and a scroll position over that list, below their own preview window.
+1P keeps the retail layout with 8 columns. 2P gives each half 5 columns at
+`FP(0.75)`. 3P/4P give each player a quadrant with 7 columns at `FP(0.5)`.
+`game/230/character-select/character_select_list.h` is the pure list model, with
+no drawing or I/O. `_Move` wraps within the row or column and skips entries that
+are not selectable. `_NearestSelectable` and `_ScrollTo` handle the rest of the
+navigation. A character confirmed by one player is dimmed and not selectable for
+the others. Hovering blocks nothing, so this screen does not run
+`MM_Characters_PreventOverlap`: uniqueness is enforced on confirm, and
+`MM_CharactersExpanded_ReleaseTaken` moves cursors off a character another player
+has just confirmed. Each grid follows its player's window transition and draws
+whole rows only. Cursors are restored by identity on entry.
 
 `game/LOAD/custom-characters/` owns model and icon resolution through
 `include/custom-characters/character_resources.h`:
@@ -202,11 +224,15 @@ result is written uncompressed with the source's frame count, one frame for off;
 each axis's scale widens only when a frame would not fit a vertex byte. A detail
 is rebuilt only when it plays fallback frames or turns its own off, so default
 choices leave models untouched. Driver models are rebuilt in the pack beyond the
-reserve, and keep their own animations when they do not fit; selection previews and
-the management candidate are read and rebuilt in host memory.
+reserve, and keep their own animations when they do not fit. The management
+candidate is read and rebuilt in host memory. Selection previews are read into
+host memory but not rebuilt: they show only the straight pose, and a rebuild
+leaves that pose unchanged.
 `LOAD_FreezeCharacterModel` uses the same straight pose for the podium fallback.
 An identity-and-detail-keyed race cache in `sdata` shares driver models for the
-level lifetime; spawning only resolves prepared models. Selection previews use a
+level lifetime; spawning only resolves prepared models. Beyond the drivers it
+holds the custom Identity Crisis targets; see
+[the Chaos implementation](CHAOS_IMPLEMENTATION.md). Selection previews use a
 separate host cache of `LOAD_CHARACTER_PREVIEW_CACHE_COUNT` (twice the viewports)
 identities that evicts the least recently shown one, so browsing any number of
 characters never touches the menu's pack; every viewport requests its preview each
