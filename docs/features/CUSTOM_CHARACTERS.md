@@ -38,8 +38,9 @@ source slot. The review shows the prepared portrait without replacing retail ico
 **Confirm import** shows how many characters are selected and installs them; see
 [review and confirm](CUSTOM_CONTENT.md#review-and-confirm).
 
-Recognition is best effort. Modified model envelopes are checked, but arbitrary
-model compatibility is not guaranteed. PS1 code and composite model packs are not
+Recognition is best effort. Damaged models are refused with an error instead of
+being installed, but a valid model can still look wrong, for example when the patch
+also changed its textures. PS1 code and composite model packs are not
 imported. Imported characters follow the normal eight-active-character limit.
 
 ## Install a character

@@ -96,8 +96,8 @@ unchanged ones stay empty to show the HI model. They are skipped when
 `models/cutscenes1.vrm` or `cutscenes2.vrm` changed, since poses drawing from those
 retextured pages would show retail textures. A podium-only change still yields a
 candidate, with retail racing models. Every compared role contributes to the identity hash.
-Changed models must pass `NativeCharacterModel_Read`; this checks the envelope,
-not all nested geometry, texture or animation data. Unchanged variants are not
+Changed models must pass `NativeCharacterModel_Read` (see [model
+validation](#model-validation)). Unchanged variants are not
 copied; they default to the highest-quality imported variant, never to retail
 fallback, which review can still select explicitly. Changed variants with identical
 bytes are copied once and share that file.
@@ -378,7 +378,23 @@ music and trophy girl, record names, ghost descriptions on the card and retail-o
 historical records retain the retail base. MED/LOW models may
 reference textures the menu preview does not load.
 
-Model admission checks the outer envelope and relocation table, not every nested
-mesh or animation structure. It does not establish arbitrary model compatibility;
-untrusted models are unsafe. Custom meshes must not inherit retail animations
-without compatibility validation.
+### Model validation
+
+`NativeCharacterModel_Validate` (`platform/custom-characters/native_character_model.c`)
+checks every model before import and before each load, against what
+`game/RenderBucket/RenderBucket_QueueExecute.c` and the animation rebuild read:
+
+- the relocation table, and every pointer the draw follows: listed in the table and
+  inside the payload, or null;
+- each header's terminated command list; its color count fits the scratch color cache;
+- the colors and texture layouts its commands index, and the animation table its
+  count implies;
+- each frame and its vertex stream (packed vertices, or the delta bits of each
+  vertex), including the frame an even interpolated animation reads after its last.
+
+An invalid model fails the import with an error; at load time the racer falls back to
+the retail base. Commands address 256 stack entries, more than the PS1 scratchpad
+holds, so the native scratchpad extends past it (`include/render_bucket_scratch.h`).
+Validation keeps drawing in bounds; it does not make a model look right, such as one
+whose textures or palettes the patch changed in `packs/shared.vrm`. Custom meshes must
+not inherit retail animations without compatibility validation.

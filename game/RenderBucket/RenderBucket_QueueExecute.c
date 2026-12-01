@@ -1,6 +1,7 @@
 #include <common.h>
 #include <platform/config/native_config.h>
 #include <platform/graphics/native_draw_distance.h>
+#include <render_bucket_scratch.h>
 #include "RenderBucket_PgxpTranslation.h"
 
 
@@ -152,12 +153,7 @@ struct RenderBucketExecuteScratch
 	};
 };
 
-enum
-{
-	RENDER_BUCKET_PAYLOAD_SCRATCH_OFFSET = 0x140,
-};
-
-CTR_STATIC_ASSERT(sizeof(struct RenderBucketPackedVertex) == 0x8);
+CTR_STATIC_ASSERT(sizeof(struct RenderBucketPackedVertex) == RENDER_BUCKET_PACKED_VERTEX_BYTES);
 CTR_STATIC_ASSERT(sizeof(struct RenderBucketFrameOriginScratch) == 0x8);
 CTR_STATIC_ASSERT(offsetof(struct RenderBucketFrameOriginScratch, xy) == 0x00);
 CTR_STATIC_ASSERT(offsetof(struct RenderBucketFrameOriginScratch, z) == 0x04);
@@ -366,8 +362,8 @@ struct RenderBucketDrawContext
 	struct RenderBucketSplitVertex tempSplit[4];
 	struct RenderBucketProjectedRegs specialMirrorRegs;
 	int tempColor[4];
-	RenderBucketVertex stack[256];
-	struct RenderBucketPackedVertex packedStack[256];
+	RenderBucketVertex stack[RENDER_BUCKET_STACK_ENTRIES];
+	struct RenderBucketPackedVertex packedStack[RENDER_BUCKET_STACK_ENTRIES];
 	int bitIndex;
 	int nextBitIndex;
 	int x_alu;

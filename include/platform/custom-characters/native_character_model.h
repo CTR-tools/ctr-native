@@ -6,13 +6,14 @@
 
 struct NativeExternalFile;
 
-/* Read a model into caller-owned, sector-rounded storage. The read
-   checks the envelope but does not make nested model data safe to render. */
+/* Read and validate a model into caller-owned, sector-rounded storage. */
 int NativeCharacterModel_Read(struct NativeExternalFile *file, void *destination, size_t capacity);
 
-/* Check the outer model group and relocation table only. Nested mesh,
-   animation and texture data still need validation before runtime loading. */
-int NativeCharacterModel_CheckEnvelope(const void *data, size_t size);
+/* Check that drawing and animating the model stays inside its file and the draw's
+   scratch buffers: the relocation table, every pointer the renderer follows, command
+   lists, color and texture indices, frames and vertex streams. It does not judge
+   whether the model looks right or suits the retail base. */
+int NativeCharacterModel_Validate(const void *data, size_t size);
 
 /* Racer models carry no model ID; podium poses keep their dance model's. An
    unreadable file counts as a racer model and fails when it is loaded. */

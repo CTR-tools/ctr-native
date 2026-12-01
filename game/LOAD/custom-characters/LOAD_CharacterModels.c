@@ -99,7 +99,7 @@ static void *LOAD_ReadRetailCharacterModel(int baseID, int detail, struct Model 
 	char *buffer = bytes > 0 ? malloc((size_t)bytes) : NULL;
 	u32 size = 0;
 	if (buffer == NULL || LOAD_ReadFile_ex(bigfile, LT_GETADDR, index, buffer, &size, NULL) == NULL ||
-	    !NativeCharacterModel_CheckEnvelope(buffer, size))
+	    !NativeCharacterModel_Validate(buffer, size))
 	{
 		free(buffer);
 		return NULL;

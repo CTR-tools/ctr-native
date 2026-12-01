@@ -14,6 +14,94 @@ int NativeAssets_BuildPath(const char *relativePath, char *dst, size_t size)
 	return 1;
 }
 
+/* One drawable header: three vertices in a strip, two colors, one texture layout and a
+   static frame. Offsets are payload offsets; every pointer field is relocated. */
+enum
+{
+	DRAWABLE_HEADER = 24,
+	DRAWABLE_COMMANDS = 88,
+	DRAWABLE_COLORS = 108,
+	DRAWABLE_TEXTURES = 116,
+	DRAWABLE_LAYOUT = 120,
+	DRAWABLE_FRAME = 132,
+	DRAWABLE_PAYLOAD = 172,
+	DRAWABLE_POINTERS = 6,
+	DRAWABLE_BYTES = 4 + DRAWABLE_PAYLOAD + 4 + DRAWABLE_POINTERS * 4,
+	DRAWABLE_VERTICES = 3,
+	DRAWABLE_STRIP_START = 0x80,
+	DRAWABLE_COLOR_FIELD_SHIFT = 7,
+	DRAWABLE_FRAME_HEADER = 0x1c,
+};
+
+static uint32_t DrawableCommand(unsigned int stack, unsigned int colorOffset, unsigned int texture)
+{
+	return (uint32_t)DRAWABLE_STRIP_START << 24 | (uint32_t)stack << 16 | (uint32_t)colorOffset << DRAWABLE_COLOR_FIELD_SHIFT | texture;
+}
+
+static void BuildDrawableModel(unsigned char *model)
+{
+	unsigned char *payload = model + 4;
+	memset(model, 0, DRAWABLE_BYTES);
+	CtrTest_PutLE32(model, DRAWABLE_PAYLOAD);
+	payload[18] = 1;
+	CtrTest_PutLE32(payload + 20, DRAWABLE_HEADER);
+	const uint32_t fields[][2] = {{0x20, DRAWABLE_COMMANDS}, {0x24, DRAWABLE_FRAME}, {0x28, DRAWABLE_TEXTURES}, {0x2c, DRAWABLE_COLORS}};
+	for (size_t i = 0; i < SDL_arraysize(fields); i++) { CtrTest_PutLE32(payload + DRAWABLE_HEADER + fields[i][0], fields[i][1]); }
+	CtrTest_PutLE32(payload + DRAWABLE_COMMANDS, 2);
+	for (unsigned int i = 0; i < DRAWABLE_VERTICES; i++) { CtrTest_PutLE32(payload + DRAWABLE_COMMANDS + 4 + i * 4, DrawableCommand(i, 4, 1)); }
+	CtrTest_PutLE32(payload + DRAWABLE_COMMANDS + 4 + DRAWABLE_VERTICES * 4, 0xffffffffu);
+	CtrTest_PutLE32(payload + DRAWABLE_COLORS, 0x00808080);
+	CtrTest_PutLE32(payload + DRAWABLE_COLORS + 4, 0x00404040);
+	CtrTest_PutLE32(payload + DRAWABLE_TEXTURES, DRAWABLE_LAYOUT);
+	memset(payload + DRAWABLE_LAYOUT, 0x11, 12);
+	CtrTest_PutLE32(payload + DRAWABLE_FRAME + 0x18, DRAWABLE_FRAME_HEADER);
+	unsigned char *map = payload + DRAWABLE_PAYLOAD;
+	const uint32_t slots[DRAWABLE_POINTERS] = {20, DRAWABLE_HEADER + 0x20, DRAWABLE_HEADER + 0x24, DRAWABLE_HEADER + 0x28,
+	                                           DRAWABLE_HEADER + 0x2c, DRAWABLE_TEXTURES};
+	CtrTest_PutLE32(map, DRAWABLE_POINTERS * 4);
+	for (int i = 0; i < DRAWABLE_POINTERS; i++) { CtrTest_PutLE32(map + 4 + i * 4, slots[i]); }
+}
+
+static void TestModelData(void)
+{
+	CTR_TEST_SECTION("character model data the renderer reads");
+	unsigned char model[DRAWABLE_BYTES];
+	unsigned char *payload = model + 4;
+	BuildDrawableModel(model);
+	CTR_TEST_CHECK(NativeCharacterModel_Validate(model, sizeof(model)), "a drawable model inside its bounds is accepted");
+	CtrTest_PutLE32(payload + DRAWABLE_COMMANDS + 4, DrawableCommand(0xff, 4, 1));
+	CTR_TEST_CHECK(NativeCharacterModel_Validate(model, sizeof(model)), "every 8-bit stack index fits the native scratch stack");
+
+	BuildDrawableModel(model);
+	CtrTest_PutLE32(payload + DRAWABLE_COMMANDS, 0x10000);
+	CTR_TEST_CHECK(!NativeCharacterModel_Validate(model, sizeof(model)), "a color count larger than the scratch cache is rejected");
+	BuildDrawableModel(model);
+	CtrTest_PutLE32(payload + DRAWABLE_COMMANDS + 4 + DRAWABLE_VERTICES * 4, DrawableCommand(0, 4, 1));
+	memset(payload + DRAWABLE_COLORS, 0x22, DRAWABLE_PAYLOAD - DRAWABLE_COLORS);
+	CTR_TEST_CHECK(!NativeCharacterModel_Validate(model, sizeof(model)), "a command list without terminator is rejected");
+	BuildDrawableModel(model);
+	CtrTest_PutLE32(payload + DRAWABLE_COMMANDS + 4, DrawableCommand(0, 0x1fc, 1));
+	CTR_TEST_CHECK(!NativeCharacterModel_Validate(model, sizeof(model)), "a color past the loaded file is rejected");
+	BuildDrawableModel(model);
+	CtrTest_PutLE32(payload + DRAWABLE_COMMANDS + 4, DrawableCommand(0, 4, 2));
+	CTR_TEST_CHECK(!NativeCharacterModel_Validate(model, sizeof(model)), "a texture index past the layout table is rejected");
+	BuildDrawableModel(model);
+	CtrTest_PutLE32(payload + DRAWABLE_TEXTURES, DRAWABLE_PAYLOAD - 4);
+	CTR_TEST_CHECK(!NativeCharacterModel_Validate(model, sizeof(model)), "a texture layout past the payload is rejected");
+	BuildDrawableModel(model);
+	CtrTest_PutLE32(payload + DRAWABLE_FRAME + 0x18, DRAWABLE_PAYLOAD);
+	CTR_TEST_CHECK(!NativeCharacterModel_Validate(model, sizeof(model)), "a vertex stream past the payload is rejected");
+	BuildDrawableModel(model);
+	CtrTest_PutLE32(payload + DRAWABLE_HEADER + 0x34, 1);
+	CTR_TEST_CHECK(!NativeCharacterModel_Validate(model, sizeof(model)), "an animation count without a table is rejected");
+	BuildDrawableModel(model);
+	CtrTest_PutLE32(payload + DRAWABLE_HEADER + 0x30, DRAWABLE_COLORS);
+	CTR_TEST_CHECK(!NativeCharacterModel_Validate(model, sizeof(model)), "a pointer missing from the relocation table is rejected");
+	BuildDrawableModel(model);
+	CtrTest_PutLE32(payload + DRAWABLE_HEADER + 0x20, DRAWABLE_PAYLOAD + 4);
+	CTR_TEST_CHECK(!NativeCharacterModel_Validate(model, sizeof(model)), "a command list outside the payload is rejected");
+}
+
 static void TestCharacterMetadata(const char *directory, const char *modelPath)
 {
 	CTR_TEST_SECTION("character metadata sections and local audio keys");
@@ -257,7 +345,7 @@ int main(int argc, char **argv)
 		}
 		size_t capacity = NativeExternalFile_SectorBytes(file);
 		void *buffer = malloc(capacity);
-		CTR_TEST_CHECK(buffer != NULL && NativeCharacterModel_Read(file, buffer, capacity), "the requested model has a valid envelope");
+		CTR_TEST_CHECK(buffer != NULL && NativeCharacterModel_Read(file, buffer, capacity), "the requested model is valid");
 		free(buffer);
 		NativeExternalFile_Close(file);
 		return CtrTest_Summary();
@@ -265,18 +353,20 @@ int main(int argc, char **argv)
 	CTR_TEST_SECTION("character model envelope");
 	unsigned char model[CHARACTER_FIXTURE_MODEL_BYTES];
 	CharacterModelFixture_Build(model, 0, false);
-	CTR_TEST_CHECK(NativeCharacterModel_CheckEnvelope(model, sizeof(model)), "a bounded group and relocated header are accepted");
-	CTR_TEST_CHECK(!NativeCharacterModel_CheckEnvelope(model, sizeof(model) - 1), "a truncated relocation table is rejected");
+	CTR_TEST_CHECK(NativeCharacterModel_Validate(model, sizeof(model)), "a bounded group and relocated header are accepted");
+	CTR_TEST_CHECK(!NativeCharacterModel_Validate(model, sizeof(model) - 1), "a truncated relocation table is rejected");
 	model[4 + 18] = 0;
-	CTR_TEST_CHECK(!NativeCharacterModel_CheckEnvelope(model, sizeof(model)), "a model without headers is rejected");
+	CTR_TEST_CHECK(!NativeCharacterModel_Validate(model, sizeof(model)), "a model without headers is rejected");
 	model[4 + 18] = 2;
-	CTR_TEST_CHECK(!NativeCharacterModel_CheckEnvelope(model, sizeof(model)), "headers extending into the pointer map are rejected");
+	CTR_TEST_CHECK(!NativeCharacterModel_Validate(model, sizeof(model)), "headers extending into the pointer map are rejected");
 	model[4 + 18] = 1;
 	CtrTest_PutLE32(model + 4 + 20, 25);
-	CTR_TEST_CHECK(!NativeCharacterModel_CheckEnvelope(model, sizeof(model)), "unaligned headers are rejected");
+	CTR_TEST_CHECK(!NativeCharacterModel_Validate(model, sizeof(model)), "unaligned headers are rejected");
 	CtrTest_PutLE32(model + 4 + 20, 24);
 	CtrTest_PutLE32(model + 8 + 24 + 64, 0);
-	CTR_TEST_CHECK(!NativeCharacterModel_CheckEnvelope(model, sizeof(model)), "the header pointer must be included in the relocation table");
+	CTR_TEST_CHECK(!NativeCharacterModel_Validate(model, sizeof(model)), "the header pointer must be included in the relocation table");
+
+	TestModelData();
 
 	CTR_TEST_SECTION("character model file");
 	char directory[1024], path[1200];
@@ -292,7 +382,7 @@ int main(int argc, char **argv)
 	unsigned char buffer[2048];
 	CTR_TEST_CHECK(file != NULL && NativeExternalFile_Size(file) == sizeof(model), "a model can be opened from a local directory");
 	CTR_TEST_CHECK(!NativeCharacterModel_Read(file, buffer, sizeof(buffer) - 1), "an undersized destination is rejected");
-	CTR_TEST_CHECK(NativeCharacterModel_Read(file, buffer, sizeof(buffer)), "a model with a valid envelope can be read");
+	CTR_TEST_CHECK(NativeCharacterModel_Read(file, buffer, sizeof(buffer)), "a valid model can be read");
 	CTR_TEST_CHECK(memcmp(model, buffer, sizeof(model)) == 0 && buffer[sizeof(buffer) - 1] == 0, "the source bytes and zero padding are preserved");
 	NativeExternalFile_Close(file);
 	TestModelRole(directory);
