@@ -20,7 +20,6 @@ struct LOAD_CharacterPreview
 {
 	char identity[NATIVE_CHARACTER_TEXT_BYTES];
 	void *buffer;
-	void *animationBuffer;
 	// NULL when the model could not be loaded: the retail base is shown instead.
 	struct Model *model;
 	u32 lastUse;
@@ -32,7 +31,6 @@ static u32 s_characterPreviewClock;
 static void LOAD_ReleaseCharacterPreview(struct LOAD_CharacterPreview *preview)
 {
 	free(preview->buffer);
-	free(preview->animationBuffer);
 	memset(preview, 0, sizeof(*preview));
 }
 
@@ -253,13 +251,6 @@ static const char *LOAD_GetCustomModelPath(const struct CharacterModelRequest *r
 	return NativeCharacterLibrary_ModelPath(NativeCharacterLibrary_Find(request->identity), NATIVE_CHARACTER_MODEL_HI);
 }
 
-static const unsigned char *LOAD_CharacterModelAnimations(const struct CharacterModelRequest *request)
-{
-	if (request->context == CHARACTER_MODEL_DRIVER) { return request->animations; }
-	const struct NativeCharacterMetadata *entry = NativeCharacterLibrary_Find(request->identity);
-	return entry != NULL ? entry->animations : NULL;
-}
-
 // The request's own model from its cache, loading it once when load is set; NULL
 // when it has none or it could not be loaded.
 static struct Model *LOAD_ResolveCustomCharacterModel(const struct CharacterModelRequest *request, bool load, int reservedBytes)
@@ -284,8 +275,7 @@ static struct Model *LOAD_ResolveCustomCharacterModel(const struct CharacterMode
 		cached->attempted = true;
 		cached->detail = request->detail;
 		cached->model = LOAD_ReadCustomCharacterModel(path, reservedBytes);
-		LOAD_AnimateCharacterModel(cached->model, request->baseID, request->detail,
-		                           LOAD_CharacterModelAnimations(request), false, reservedBytes);
+		LOAD_AnimateCharacterModel(cached->model, request->baseID, request->detail, request->animations, false, reservedBytes);
 	}
 	return cached != NULL && strcmp(cached->identity, request->identity) == 0 ? cached->model : NULL;
 }
@@ -333,13 +323,9 @@ static struct LOAD_CharacterPreview *LOAD_LoadCharacterPreview(const struct Char
 	LOAD_ReleaseCharacterPreview(slot);
 	snprintf(slot->identity, sizeof(slot->identity), "%s", request->identity);
 	size_t size;
+	// Previews hold the rest pose, which rebuilt animations leave unchanged.
 	slot->buffer = LOAD_ReadCustomCharacterFile(path, LOAD_CHARACTER_MODEL_HOST_MAX_BYTES, &size);
-	if (slot->buffer != NULL)
-	{
-		slot->model = LOAD_RelocateCustomCharacterModel(slot->buffer);
-		slot->animationBuffer = LOAD_AnimateCharacterModel(slot->model, request->baseID, NATIVE_CHARACTER_MODEL_HI,
-		                                                   LOAD_CharacterModelAnimations(request), true, 0);
-	}
+	if (slot->buffer != NULL) { slot->model = LOAD_RelocateCustomCharacterModel(slot->buffer); }
 	return slot;
 }
 
