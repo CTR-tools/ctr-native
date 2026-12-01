@@ -13,6 +13,8 @@ struct CharacterImportReviewView
 	int index, count, row, editing;
 	int includedCount;
 	bool tracksIncluded;
+	bool skinOpen;
+	int skinRow;
 	const struct CharacterModelMenu *modelsPage;
 	const struct CharacterVoiceMenu *voicesPage;
 };

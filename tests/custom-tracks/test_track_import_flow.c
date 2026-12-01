@@ -73,11 +73,18 @@ const struct NativeCharacterImportCandidate *NativeContentPatch_Character(size_t
 { return index < s_characterCount ? &s_characterCandidate : NULL; }
 int NativeContentPatch_UpdateCharacter(size_t index, const struct NativeCharacterImportFields *fields, bool included)
 {
-	(void)index; (void)fields;
+	(void)index;
+	char skin[NATIVE_CHARACTER_TEXT_BYTES];
+	snprintf(skin, sizeof(skin), "%s", fields->skinOf);
+	memcpy(s_characterCandidate.metadata.skinOf, skin, sizeof(skin));
 	s_characterCandidate.included = included;
 	return 1;
 }
 int NativeCharacterLibrary_RefreshAssets(void) { return 1; }
+void NativeCharacterLibrary_PrepareActive(int (*resolveBase)(const char *)) { (void)resolveBase; }
+size_t NativeCharacterLibrary_Count(void) { return 0; }
+const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index) { (void)index; return NULL; }
+const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity) { (void)identity; return NULL; }
 void LOAD_PrepareCharacterMetadataIcon(const struct NativeCharacterMetadata *entry) { (void)entry; }
 void LOAD_RefreshCharacterIcons(void) {}
 static int s_modelChanges;
@@ -409,6 +416,23 @@ int main(void)
 	               "the character confirm row counts selected characters like the track review");
 	CTR_TEST_CHECK(characterView.row == CHARACTER_MENU_SELECTOR && characterView.index == 0,
 	               "the transition does not reprocess confirm on the destination character page");
+	for (int i = 0; i < GAME_CHARACTER_COUNT; i++) { data.MetaDataCharacters[i].name_Debug = "polar"; }
+	s_characterReviewRow = CHARACTER_MENU_SKIN;
+	MM_ContentImport_Update(BTN_CROSS);
+	MM_ContentImport_GetCharacterReview(&characterView);
+	CTR_TEST_CHECK(characterView.skinOpen && characterView.skinRow == 0,
+	               "skin selection opens in review without reusing its opening confirm");
+	MM_ContentImport_Update(BTN_DOWN);
+	MM_ContentImport_Update(BTN_CROSS);
+	MM_ContentImport_GetCharacterReview(&characterView);
+	CTR_TEST_CHECK(!characterView.skinOpen && characterView.row == CHARACTER_MENU_SKIN &&
+	               strcmp(s_characterCandidate.metadata.skinOf, "polar") == 0 && s_commits == commitsBefore,
+	               "confirming a parent saves it to the staged candidate without publishing");
+	MM_ContentImport_Update(BTN_CROSS);
+	MM_ContentImport_Update(BTN_UP);
+	MM_ContentImport_Update(BTN_TRIANGLE);
+	CTR_TEST_CHECK(!s_characterReviewSkinOpen && strcmp(s_characterCandidate.metadata.skinOf, "polar") == 0,
+	               "back closes the skin choices without changing the staged parent");
 	s_characterReviewRow = CHARACTER_MENU_MODELS;
 	MM_ContentImport_Update(BTN_CROSS);
 	MM_ContentImport_GetCharacterReview(&characterView);

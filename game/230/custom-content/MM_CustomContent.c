@@ -466,7 +466,7 @@ static void ContentImport_DrawCharacterRow(const void *context, int row, int y, 
 	const struct NativeCharacterMetadata *entry = &view->candidate->metadata;
 	if (row >= CHARACTER_MENU_NAME && row <= CHARACTER_MENU_VOICES)
 	{
-		CharacterEdit_DrawField(entry, row, row != CHARACTER_MENU_SKIN,
+		CharacterEdit_DrawField(entry, row, true,
 		    selected && view->editing ? view->editingValue : NULL, y, ot);
 		return;
 	}
@@ -494,6 +494,11 @@ static void ContentImport_DrawCharacterRow(const void *context, int row, int y, 
 
 static void ContentImport_DrawCharacters(const struct CharacterImportReviewView *view, struct GameTracker *gGT, u32 *ot)
 {
+	if (view->skinOpen)
+	{
+		CharacterEdit_DrawSkinChoices(&view->candidate->metadata, view->skinRow, gGT, ot);
+		return;
+	}
 	if (view->modelsPage != NULL)
 	{
 		MM_CharacterModels_Draw(view->modelsPage, &view->candidate->metadata, gGT, ot);

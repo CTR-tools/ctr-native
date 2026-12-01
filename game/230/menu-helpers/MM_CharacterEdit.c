@@ -9,6 +9,66 @@
 
 enum { CHARACTER_EDIT_ICON_MARGIN = 8, CHARACTER_EDIT_ICON_OFFSET_Y = 4, CHARACTER_EDIT_ICON_SCALE = 0x1000 };
 
+// Choices are standalone, retail characters, then active standalone customs.
+static inline const char *CharacterEdit_SkinChoice(const struct NativeCharacterMetadata *entry, int index, bool label)
+{
+	if (index-- == 0) { return label ? LANG_GetString(LNG_EXPANDED_CHARACTERS_STANDALONE) : ""; }
+	for (int id = 0; id < GAME_CHARACTER_COUNT; id++)
+	{
+		const char *name = CustomCharacter_RetailName(id);
+		if (strcmp(name, entry->identity) == 0 || NativeCharacterLibrary_Find(name) != NULL) { continue; }
+		if (index-- == 0) { return label ? sdata->lngStrings[GAME_CHARACTER_METADATA[id].name_LNG_long] : name; }
+	}
+	for (size_t i = 0; i < NativeCharacterLibrary_Count(); i++)
+	{
+		const struct NativeCharacterMetadata *candidate = NativeCharacterLibrary_Get(i);
+		if (strcmp(candidate->identity, entry->identity) == 0 || !candidate->active || candidate->skinOf[0] != '\0') { continue; }
+		if (index-- == 0) { return label ? candidate->name : candidate->identity; }
+	}
+	return NULL;
+}
+
+static inline int CharacterEdit_SkinChoiceCount(const struct NativeCharacterMetadata *entry)
+{
+	int count = 0;
+	while (CharacterEdit_SkinChoice(entry, count, false) != NULL) { count++; }
+	return count;
+}
+
+static inline int CharacterEdit_SkinChoiceIndex(const struct NativeCharacterMetadata *entry)
+{
+	for (int i = 0; i < CharacterEdit_SkinChoiceCount(entry); i++)
+	{
+		if (strcmp(CharacterEdit_SkinChoice(entry, i, false), entry->skinOf) == 0) { return i; }
+	}
+	return 0;
+}
+
+static inline bool CharacterEdit_HasSkinChildren(const struct NativeCharacterMetadata *entry)
+{
+	for (size_t i = 0; i < NativeCharacterLibrary_Count(); i++)
+	{
+		const struct NativeCharacterMetadata *candidate = NativeCharacterLibrary_Get(i);
+		if (strcmp(candidate->identity, entry->identity) != 0 && strcmp(candidate->skinOf, entry->identity) == 0) { return true; }
+	}
+	return false;
+}
+
+static inline void CharacterEdit_DrawSkinRow(const void *context, int row, int y, bool selected, u32 *ot)
+{
+	(void)selected;
+	ContentMenu_DrawLabel(CharacterEdit_SkinChoice(context, row, true), true, y, ot);
+}
+
+static inline void CharacterEdit_DrawSkinChoices(const struct NativeCharacterMetadata *entry, int row, struct GameTracker *gGT, u32 *ot)
+{
+	int count = CharacterEdit_SkinChoiceCount(entry);
+	struct FullScreenMenu_Scroll scroll = {0};
+	scroll.offset = FullScreenMenu_ScrollOffsetFor(&scroll, row, count);
+	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CHARACTERS_SKIN), 0, &scroll, count, row,
+	                          CharacterEdit_DrawSkinRow, entry, gGT, ot);
+}
+
 static inline void CharacterEdit_DrawIcon(const struct NativeCharacterMetadata *entry, int x, int y, struct GameTracker *gGT, u32 *ot)
 {
 	struct CharacterReference reference = {.baseID = CustomCharacter_GetBaseID(entry->base), .identity = entry->identity};
@@ -53,6 +113,12 @@ static inline const char *CharacterEdit_Value(const struct NativeCharacterMetada
 		if (NativeCharacterLibrary_SkinParent(entry, &retailID, &parent))
 		{
 			return parent != NULL ? parent->name : sdata->lngStrings[GAME_CHARACTER_METADATA[retailID].name_LNG_long];
+		}
+		// Import review edits a staged copy, not an installed library entry.
+		if (NativeCharacterLibrary_Find(entry->identity) != entry)
+		{
+			int choice = CharacterEdit_SkinChoiceIndex(entry);
+			if (choice != 0) { return CharacterEdit_SkinChoice(entry, choice, true); }
 		}
 		return entry->active ? LANG_GetString(LNG_EXPANDED_CHARACTERS_SKIN_UNAVAILABLE) : entry->skinOf;
 	}

@@ -650,14 +650,14 @@ int NativeCharacterImport_Update(struct NativeCharacterImport *batch, size_t ind
     const struct NativeCharacterImportFields *fields, bool included)
 {
 	if (fields == NULL) { return 0; }
-	const char *values[] = {fields->name, fields->shortName, fields->author, fields->base, fields->mask, fields->engine};
+	const char *values[] = {fields->name, fields->shortName, fields->author, fields->base, fields->mask, fields->engine, fields->skinOf};
 	for (size_t i = 0; i < SDL_arraysize(values); i++)
 	{
 		if (values[i] == NULL) { return 0; }
 	}
 	struct NativeCharacterMetadata *edited = CharacterImport_BeginEdit(batch, index);
 	if (edited == NULL) { return 0; }
-	char *targets[] = {edited->name, edited->shortName, edited->author, edited->base, edited->mask, edited->engine};
+	char *targets[] = {edited->name, edited->shortName, edited->author, edited->base, edited->mask, edited->engine, edited->skinOf};
 	/* Reject truncation here; the manifest writer validates the text itself. */
 	bool valid = true;
 	for (size_t i = 0; valid && i < SDL_arraysize(values); i++)

@@ -4,10 +4,13 @@ static bool s_characterReviewModelsOpen;
 static struct CharacterVoiceMenu s_characterReviewVoices;
 static bool s_characterReviewVoicesOpen;
 static bool s_characterReviewPrepared;
+static bool s_characterReviewSkinOpen;
+static short s_characterReviewSkinRow;
 
 static void CharacterImportReview_Prepare(void)
 {
 	s_characterReviewPrepared = NativeContentPatch_CharacterCount() != 0;
+	CustomCharacter_PrepareLibrary();
 	for (size_t i = 0; i < NativeContentPatch_CharacterCount(); i++)
 	{
 		LOAD_PrepareCharacterMetadataIcon(&NativeContentPatch_Character(i)->metadata);
@@ -17,6 +20,7 @@ static void CharacterImportReview_Prepare(void)
 static void CharacterImportReview_Open(void)
 {
 	s_characterReviewIndex = s_characterReviewRow = s_characterReviewEditing = 0;
+	s_characterReviewSkinOpen = false;
 }
 
 static void CharacterImportReview_RefreshInstalled(void)
@@ -32,6 +36,7 @@ static void CharacterImportReview_Close(void)
 	if (s_characterReviewVoicesOpen) { MM_CharacterVoices_Close(&s_characterReviewVoices); }
 	s_characterReviewVoicesOpen = false;
 	s_characterReviewEditing = 0;
+	s_characterReviewSkinOpen = false;
 	LOAD_RefreshCharacterIcons();
 	s_characterReviewPrepared = false;
 }
@@ -48,14 +53,15 @@ int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view)
 	    .row = s_characterReviewRow, .editing = s_characterReviewEditing,
 	    .includedCount = (int)NativeContentPatch_IncludedCharacterCount(), .tracksIncluded = MM_TrackImport_IncludedCount() != 0,
 	    .modelsPage = s_characterReviewModelsOpen ? &s_characterReviewModels : NULL,
-	    .voicesPage = s_characterReviewVoicesOpen ? &s_characterReviewVoices : NULL};
+	    .voicesPage = s_characterReviewVoicesOpen ? &s_characterReviewVoices : NULL,
+	    .skinOpen = s_characterReviewSkinOpen, .skinRow = s_characterReviewSkinRow};
 	return 1;
 }
 
 static int ContentImport_SaveCharacter(const struct NativeCharacterMetadata *edited, bool included)
 {
 	const struct NativeCharacterImportFields fields = {.name = edited->name, .shortName = edited->shortName,
-	    .author = edited->author, .base = edited->base, .mask = edited->mask, .engine = edited->engine};
+	    .author = edited->author, .base = edited->base, .mask = edited->mask, .engine = edited->engine, .skinOf = edited->skinOf};
 	int ok = NativeContentPatch_UpdateCharacter(s_characterReviewIndex, &fields, included);
 	s_contentImportMessage = ok ? LNG_TRACK_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
 	if (!ok) { OtherFX_Play(2, 1); }
@@ -85,6 +91,23 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 	const struct NativeCharacterImportCandidate *candidate = NativeContentPatch_Character(s_characterReviewIndex);
 	if (candidate == NULL) { return; }
 	const struct NativeCharacterMetadata *entry = &candidate->metadata;
+	if (s_characterReviewSkinOpen)
+	{
+		struct FullScreenMenu_Scroll scroll = {0};
+		FullScreenMenu_NavTapped(buttons, &scroll, &s_characterReviewSkinRow, CharacterEdit_SkinChoiceCount(entry));
+		bool back = FullScreenMenu_Back(buttons);
+		if (back || FullScreenMenu_Confirm(buttons))
+		{
+			if (!back)
+			{
+				struct NativeCharacterMetadata edited = *entry;
+				snprintf(edited.skinOf, sizeof(edited.skinOf), "%s", CharacterEdit_SkinChoice(entry, s_characterReviewSkinRow, false));
+				ContentImport_SaveCharacter(&edited, candidate->included);
+			}
+			s_characterReviewSkinOpen = false;
+		}
+		return;
+	}
 	if (s_characterReviewModelsOpen)
 	{
 		static const struct CharacterModelMenuSave save = {ContentImport_SaveModel, ContentImport_SaveAnimation, NULL};
@@ -132,6 +155,20 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 	else if (row == CHARACTER_MENU_STATUS && change)
 	{
 		ContentImport_SaveCharacter(entry, !candidate->included);
+	}
+	else if (row == CHARACTER_MENU_SKIN && change)
+	{
+		if (CharacterEdit_HasSkinChildren(entry))
+		{
+			s_contentImportMessage = LNG_EXPANDED_CHARACTERS_SKIN_HAS_CHILDREN;
+			OtherFX_Play(2, 1);
+		}
+		else
+		{
+			s_characterReviewSkinRow = CharacterEdit_SkinChoiceIndex(entry);
+			s_characterReviewSkinOpen = true;
+			s_contentImportMessage = LNG_TRACK_RESULT_OK;
+		}
 	}
 	else if ((row == CHARACTER_MENU_BASE || row == CHARACTER_MENU_MASK || row == CHARACTER_MENU_ENGINE) && change)
 	{

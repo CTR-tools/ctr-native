@@ -75,43 +75,6 @@ static int CustomCharacters_IndexOf(const struct NativeCharacterMetadata *entry)
 	return (int)NativeCharacterLibrary_IndexOf(entry);
 }
 
-// Picker indices map to standalone, retail names, then eligible installed customs.
-static const char *CustomCharacters_SkinChoice(const struct NativeCharacterMetadata *entry, int index, bool label)
-{
-	if (index-- == 0) { return label ? LANG_GetString(LNG_EXPANDED_CHARACTERS_STANDALONE) : ""; }
-	for (int id = 0; id < GAME_CHARACTER_COUNT; id++)
-	{
-		const char *name = CustomCharacter_RetailName(id);
-		// Custom identities take precedence in the library resolver.
-		if (NativeCharacterLibrary_Find(name) != NULL) { continue; }
-		if (index-- == 0) { return label ? sdata->lngStrings[GAME_CHARACTER_METADATA[id].name_LNG_long] : name; }
-	}
-	for (size_t i = 0; i < NativeCharacterLibrary_Count(); i++)
-	{
-		const struct NativeCharacterMetadata *candidate = NativeCharacterLibrary_Get(i);
-		if (candidate == entry || !candidate->active || candidate->skinOf[0] != '\0') { continue; }
-		if (index-- == 0) { return label ? candidate->name : candidate->identity; }
-	}
-	return NULL;
-}
-
-static int CustomCharacters_SkinChoiceCount(const struct NativeCharacterMetadata *entry)
-{
-	int count = 0;
-	while (CustomCharacters_SkinChoice(entry, count, false) != NULL) { count++; }
-	return count;
-}
-
-static bool CustomCharacters_HasSkinChildren(const struct NativeCharacterMetadata *entry)
-{
-	for (size_t i = 0; i < NativeCharacterLibrary_Count(); i++)
-	{
-		const struct NativeCharacterMetadata *candidate = NativeCharacterLibrary_Get(i);
-		if (candidate != entry && strcmp(candidate->skinOf, entry->identity) == 0) { return true; }
-	}
-	return false;
-}
-
 static void CustomCharacters_CloseModels(void)
 {
 	MM_CharacterModels_Close(&s_customCharactersModelMenu);
@@ -327,17 +290,13 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 		CustomCharacters_Step(entry, row, direction != 0 ? direction : 1);
 		break;
 	case CUSTOM_CHARACTERS_ROW_SKIN:
-		if (CustomCharacters_HasSkinChildren(entry))
+		if (CharacterEdit_HasSkinChildren(entry))
 		{
 			s_customCharactersMessage = LANG_GetString(LNG_EXPANDED_CHARACTERS_SKIN_HAS_CHILDREN);
 			OtherFX_Play(2, 1);
 			break;
 		}
-		menu->rowSelected = 0;
-		for (int i = 0; i < CustomCharacters_SkinChoiceCount(entry); i++)
-		{
-			if (strcmp(CustomCharacters_SkinChoice(entry, i, false), entry->skinOf) == 0) { menu->rowSelected = i; break; }
-		}
+		menu->rowSelected = CharacterEdit_SkinChoiceIndex(entry);
 		s_customCharactersMessage = NULL;
 		s_customCharactersPage = CUSTOM_CHARACTERS_SKIN;
 		break;
@@ -368,12 +327,6 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 	}
 }
 
-static void CustomCharacters_DrawSkinRow(const void *context, int row, int y, bool selected, uint32_t *ot)
-{
-	(void)selected;
-	ContentMenu_DrawLabel(CustomCharacters_SkinChoice(context, row, true), true, y, ot);
-}
-
 static void CustomCharacters_UpdateSkin(struct RectMenu *menu, struct GamepadBuffer *pad, struct GameTracker *gGT, uint32_t *ot)
 {
 	const struct NativeCharacterMetadata *entry = CustomCharacters_Current();
@@ -383,7 +336,7 @@ static void CustomCharacters_UpdateSkin(struct RectMenu *menu, struct GamepadBuf
 		menu->rowSelected = 0;
 		return;
 	}
-	int count = CustomCharacters_SkinChoiceCount(entry);
+	int count = CharacterEdit_SkinChoiceCount(entry);
 	struct FullScreenMenu_Scroll scroll = {0};
 	u32 buttons = (u32)pad->buttonsTapped;
 	FullScreenMenu_NavTapped(buttons, &scroll, &menu->rowSelected, count);
@@ -393,16 +346,14 @@ static void CustomCharacters_UpdateSkin(struct RectMenu *menu, struct GamepadBuf
 		if (!back)
 		{
 			struct NativeCharacterMetadata edited = *entry;
-			snprintf(edited.skinOf, sizeof(edited.skinOf), "%s", CustomCharacters_SkinChoice(entry, menu->rowSelected, false));
+			snprintf(edited.skinOf, sizeof(edited.skinOf), "%s", CharacterEdit_SkinChoice(entry, menu->rowSelected, false));
 			CustomCharacters_Save(&edited);
 		}
 		s_customCharactersPage = CUSTOM_CHARACTERS_DETAIL;
 		menu->rowSelected = CUSTOM_CHARACTERS_ROW_SKIN;
 		return;
 	}
-	scroll.offset = FullScreenMenu_ScrollOffsetFor(&scroll, menu->rowSelected, count);
-	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CHARACTERS_SKIN), 0, &scroll, count, menu->rowSelected,
-	                          CustomCharacters_DrawSkinRow, entry, gGT, ot);
+	CharacterEdit_DrawSkinChoices(entry, menu->rowSelected, gGT, ot);
 }
 
 static void CustomCharacters_UpdateDetail(struct RectMenu *menu, struct GamepadBuffer *pad, struct GameTracker *gGT, uint32_t *ot)
