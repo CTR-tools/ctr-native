@@ -19,6 +19,18 @@ static void MM_Characters_DrawAuthor(const struct NativeCharacterMetadata *entry
 	DecalFont_DrawLine(author, x, authorY, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
 }
 
+static bool MM_Characters_IsConfirmed(int playerIndex)
+{
+	return ((MM_CHARACTER_SELECT_FLAGS >> playerIndex) & 1) != 0;
+}
+
+// The retail 4P layout puts the lower players' windows at the bottom of the screen,
+// with their name above the window and engine stats at its bottom edge.
+static bool MM_Characters_WindowAtScreenBottom(int playerIndex)
+{
+	return !MM_CharactersExpanded_IsActive() && GAME_TRACKER->numPlyrNextGame == 4 && playerIndex >= 2;
+}
+
 // L1/R1 cycle an unconfirmed player's engine class when engine selection is enabled.
 static void MM_Characters_HandleEngineInput(int playerIndex)
 {
@@ -149,7 +161,7 @@ static void MM_Characters_DrawName(s32 menuPlayerIndex, s16 playerIcon)
 		nameBaseY = driverWindowTransition->currY + MM_ACTIVE_CHARACTER_SELECT_WINDOW_POS[menuPlayerIndex].y;
 		signedNameYOffset = (s16)nameYOffset;
 
-		if ((numPlyrNextGame != 4) || (menuPlayerIndex < 2))
+		if (!MM_Characters_WindowAtScreenBottom(menuPlayerIndex))
 		{
 			s32 nameTextY;
 
@@ -200,7 +212,7 @@ static void MM_Characters_DrawWindowFrames(void)
 			const int engine = VehBirth_EngineClassForPlayer(playerIndex, defaultClass);
 			if (windowRect.w >= 120 && windowRect.h >= 48)
 			{
-				const int overlayY = MM_CHARACTER_SELECT_LAYOUT_INDEX == MM_CHARACTER_SELECT_LAYOUT_4P && playerIndex >= 2
+				const int overlayY = MM_Characters_WindowAtScreenBottom(playerIndex)
 				                         ? windowRect.y + windowRect.h - 36
 				                         : windowRect.y + 2;
 				UI_EngineStats_Draw(windowRect.x + 4, overlayY, engine, ENGINE_STATS_SMALL, false);

@@ -160,9 +160,19 @@ static struct CharacterGrid *MM_Characters_ActiveGrid(void)
 	return &D230.characterSelectGrids[grid];
 }
 
-// The roster entry under the player's cursor; negative for a cell without one.
+// The expanded list replaces the retail grid when there are more custom characters
+// than its slots; see MM_CharactersExpanded.c.
+static bool MM_CharactersExpanded_IsActive(void);
+static void MM_CharactersExpanded_Prepare(void);
+static void MM_CharactersExpanded_SetMenuLayout(void);
+static void MM_CharactersExpanded_ResetCursors(void);
+static void MM_CharactersExpanded_RestoreCursor(int playerIndex);
+static int MM_CharactersExpanded_HoveredEntry(int playerIndex);
+
+// The roster entry under the player's cursor; negative for a grid cell without one.
 static int MM_Characters_HoveredEntry(int playerIndex)
 {
+	if (MM_CharactersExpanded_IsActive()) { return MM_CharactersExpanded_HoveredEntry(playerIndex); }
 	return CharacterSelectGrid_At(MM_Characters_ActiveGrid(), D230.nativeCharacterCursor[playerIndex]);
 }
 
@@ -574,6 +584,12 @@ LAB_Characters_DrawWindows_End:
 }
 void MM_Characters_SetMenuLayout(void)
 {
+	if (MM_CharactersExpanded_IsActive())
+	{
+		MM_CharactersExpanded_SetMenuLayout();
+		return;
+	}
+
 	b16 expandRoster;
 	s16 layoutIndex;
 
@@ -720,6 +736,7 @@ void MM_Characters_RestoreIDs(void)
 	MM_ACTIVE_CHARACTER_SELECT_META = NULL;
 	LOAD_RefreshCharacterIcons();
 	MM_Characters_PrepareCustomEntries();
+	MM_CharactersExpanded_Prepare();
 
 	memset(sdata->selectedEngineClass, 0, sizeof(sdata->selectedEngineClass));
 
@@ -787,6 +804,7 @@ void MM_Characters_RestoreIDs(void)
 		D230.nativeCharacterPreviewCurrent[playerIndex] = CRASH_BANDICOOT;
 		D230.nativeCharacterPreviewDesired[playerIndex] = CRASH_BANDICOOT;
 	}
+	MM_CharactersExpanded_ResetCursors();
 
 	for (playerIndex = 0; playerIndex < GAME_TRACKER->numPlyrNextGame; playerIndex++)
 	{
@@ -803,7 +821,11 @@ void MM_Characters_RestoreIDs(void)
 		// rotation of each driver, 90 degrees difference
 		MM_CHARACTER_SELECT_ANGLE[playerIndex] = (playerIndex * MM_CHARACTER_SELECT_ANGLE_STEP) + MM_CHARACTER_SELECT_ANGLE_OFFSET;
 		D230.nativeCharacterCursor[playerIndex] = CharacterSelectGrid_Find(MM_Characters_ActiveGrid(), GAME_CHARACTER_IDS[playerIndex]);
-		if (CustomCharacter_IsSelected(playerIndex))
+		if (MM_CharactersExpanded_IsActive())
+		{
+			MM_CharactersExpanded_RestoreCursor(playerIndex);
+		}
+		else if (CustomCharacter_IsSelected(playerIndex))
 		{
 			for (int index = 0; index < MM_Characters_GridCustomCount(); index++)
 			{
@@ -978,6 +1000,7 @@ static inline u8 MM_Characters_ScaleColor(u8 color)
 }
 
 #include "MM_CharacterSelectShared.c"
+#include "MM_CharactersExpanded.c"
 
 void MM_Characters_MenuProc(struct RectMenu *unused)
 {
@@ -1002,6 +1025,11 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 	}
 
 	if (!MM_Characters_UpdateMenuState()) { return; }
+	if (MM_CharactersExpanded_IsActive())
+	{
+		MM_CharactersExpanded_Update();
+		return;
+	}
 
 	switch (MM_CHARACTER_SELECT_LAYOUT_INDEX)
 	{
