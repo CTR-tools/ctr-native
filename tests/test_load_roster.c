@@ -5,7 +5,8 @@
 
 struct sData sdata_static;
 struct Data data;
-static struct NativeCharacterMetadata s_characters[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY + 2];
+// More than the retail grid shows, so the roster is visibly not capped by it.
+static struct NativeCharacterMetadata s_characters[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY + 4];
 static size_t s_characterCount;
 
 size_t NativeCharacterLibrary_Count(void) { return s_characterCount; }
@@ -24,18 +25,25 @@ static b32 IsUnlocked(s16 characterID)
 	return characterID < 8;
 }
 
-static const struct NativeCharacterMetadata *s_active[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
+static const struct NativeCharacterMetadata *s_active[len(s_characters)];
 static size_t s_activeCount;
-void NativeCharacterLibrary_PrepareActive(size_t capacity, int (*resolveBase)(const char *))
+void NativeCharacterLibrary_PrepareActive(int (*resolveBase)(const char *))
 {
 	s_activeCount = 0;
-	for (size_t i = 0; i < s_characterCount && s_activeCount < capacity; i++)
+	for (size_t i = 0; i < s_characterCount; i++)
 	{
 		if (s_characters[i].active && resolveBase(s_characters[i].base) >= 0) { s_active[s_activeCount++] = &s_characters[i]; }
 	}
 }
 size_t NativeCharacterLibrary_ActiveCount(void) { return s_activeCount; }
 const struct NativeCharacterMetadata *NativeCharacterLibrary_GetActive(size_t index) { return s_active[index]; }
+
+// Each preparation allocates its entries, so release the previous ones first.
+static void PrepareRoster(struct LOAD_Roster *roster, int occupiedDrivers, bool includeCustom, bool unlockedOnly, b32 (*isUnlocked)(s16))
+{
+	LOAD_RosterRelease(roster);
+	LOAD_RosterPrepareAvailable(roster, occupiedDrivers, includeCustom, unlockedOnly, isUnlocked);
+}
 
 static int FindEntry(const struct LOAD_Roster *roster, int baseID, const char *identity)
 {
@@ -53,14 +61,14 @@ static void TestRetailRoster(void)
 	CTR_TEST_SECTION("retail roster availability and field prediction");
 	const s16 humans[] = {0, 7, 12, 12};
 	memcpy(data.characterIDs, humans, sizeof(humans));
-	struct LOAD_Roster roster;
-	LOAD_RosterPrepareAvailable(&roster, len(humans), true, false, IsUnlocked);
+	struct LOAD_Roster roster = {0};
+	PrepareRoster(&roster, len(humans), true, false, IsUnlocked);
 	CTR_TEST_CHECK_EQ(roster.count, 13, "duplicate human selections exclude only one retail candidate");
 	CTR_TEST_CHECK(FindEntry(&roster, 0, NULL) < 0 && FindEntry(&roster, 12, NULL) < 0,
 	               "human characters are unavailable to bots");
 	CTR_TEST_CHECK(FindEntry(&roster, 9, NULL) >= 0, "Random All permits locked retail characters");
 	int allBots = roster.count;
-	LOAD_RosterPrepareAvailable(&roster, len(humans), true, true, IsUnlocked);
+	PrepareRoster(&roster, len(humans), true, true, IsUnlocked);
 	CTR_TEST_CHECK_EQ(roster.count, 6, "locked humans do not reduce the unlocked pool");
 	CTR_TEST_CHECK(FindEntry(&roster, 9, NULL) < 0 && FindEntry(&roster, 1, NULL) >= 0,
 	               "Random Unlocked filters only locked characters");
@@ -71,15 +79,16 @@ static void TestRetailRoster(void)
 	                  "the full roster fills the configured field");
 	CTR_TEST_CHECK_EQ(RaceField_ConfiguredRacerCount(ARCADE_MODE, 0, 4, false, 16, allBots), 4,
 	                  "retail four-player races remain bot-free");
-	LOAD_RosterPrepareAvailable(&roster, 2, true, true, IsUnlocked);
+	PrepareRoster(&roster, 2, true, true, IsUnlocked);
 	CTR_TEST_CHECK_EQ(RaceField_ConfiguredRacerCount(ADVENTURE_MODE, 0, 2, true, 16, roster.count), 8,
 	                  "the available pool also limits Adventure fields");
 	CTR_TEST_CHECK_EQ(RaceField_ConfiguredRacerCount(ADVENTURE_MODE, 0, 2, false, 16, roster.count), 6,
 	                  "the retail two-player cap remains unchanged");
-	LOAD_RosterPrepareAvailable(&roster, 0, true, true, IsUnlocked);
+	PrepareRoster(&roster, 0, true, true, IsUnlocked);
 	CTR_TEST_CHECK_EQ(roster.count, 8, "all unlocked characters are available without humans");
 	CTR_TEST_CHECK_EQ(RaceField_ConfiguredRacerCount(ARCADE_MODE, 0, 1, true, 16, 0), 1,
 	                  "a player is retained when the pool supplies no bots");
+	LOAD_RosterRelease(&roster);
 }
 
 static void TestCustomRoster(void)
@@ -98,13 +107,13 @@ static void TestCustomRoster(void)
 		s_characters[i].active = true;
 	}
 	strcpy(s_characters[0].base, "invalid");
-	const struct NativeCharacterMetadata *active[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
-	CTR_TEST_CHECK_EQ(CustomCharacter_PrepareAvailableEntries(active, len(active)), len(active),
-	                  "invalid bases are skipped before applying the active roster capacity");
+	const struct NativeCharacterMetadata *active[len(s_characters) - 1];
+	CTR_TEST_CHECK_EQ(CustomCharacter_PrepareAvailableCount(), len(active), "invalid bases are skipped from the active roster");
+	for (size_t i = 0; i < len(active); i++) { active[i] = CustomCharacter_AvailableEntry((int)i); }
 	CTR_TEST_CHECK(active[0] == &s_characters[1] && active[len(active) - 1] == &s_characters[len(active)],
-	               "menu and opponents share the first eight valid entries, not every installed character");
-	struct LOAD_Roster roster;
-	LOAD_RosterPrepareAvailable(&roster, 0, true, true, IsUnlocked);
+	               "menu and opponents share every valid active entry, without a capacity");
+	struct LOAD_Roster roster = {0};
+	PrepareRoster(&roster, 0, true, true, IsUnlocked);
 	CTR_TEST_CHECK_EQ(roster.count, 8 + len(active), "all active customs are unlocked even with a locked retail base");
 	CTR_TEST_CHECK(FindEntry(&roster, PAPU_PAPU, NULL) < 0 && FindEntry(&roster, PAPU_PAPU, active[0]->identity) >= 0,
 	               "custom unlock eligibility does not inherit the base's locked state");
@@ -113,13 +122,13 @@ static void TestCustomRoster(void)
 	data.characterIDs[1] = POLAR;
 	data.characterIDs[2] = PAPU_PAPU;
 	CustomCharacter_Select(2, active[0]);
-	LOAD_RosterPrepareAvailable(&roster, 3, true, false, IsUnlocked);
+	PrepareRoster(&roster, 3, true, false, IsUnlocked);
 	CTR_TEST_CHECK_EQ(roster.count, GAME_CHARACTER_COUNT - 1 + len(active) - 1,
 	                  "duplicate human customs exclude one identity, not their retail base");
 	CTR_TEST_CHECK(FindEntry(&roster, PAPU_PAPU, NULL) >= 0 && FindEntry(&roster, PAPU_PAPU, active[0]->identity) < 0 &&
 	               FindEntry(&roster, PAPU_PAPU, active[1]->identity) >= 0,
 	               "retail bases and different customs sharing a base coexist in the pool");
-	LOAD_RosterPrepareAvailable(&roster, 3, true, true, IsUnlocked);
+	PrepareRoster(&roster, 3, true, true, IsUnlocked);
 	CTR_TEST_CHECK_EQ(roster.count, 7 + len(active) - 1, "Random Unlocked excludes human customs by identity too");
 	CTR_TEST_CHECK_EQ(RaceField_ConfiguredRacerCount(ARCADE_MODE, 0, 3, true, 16, roster.count), 16,
 	                  "field prediction includes custom opponents instead of shrinking to the retail pool");
@@ -138,7 +147,7 @@ static void TestCustomRoster(void)
 	CustomCharacter_RestoreSelections();
 	CTR_TEST_CHECK(!CustomCharacter_IsSelected(3) && CustomCharacter_IsSelected(0) && CustomCharacter_IsSelected(2),
 	               "returning to selection restores the backed-up human choices instead of AI assignments");
-	LOAD_RosterPrepareAvailable(&roster, 3, false, false, IsUnlocked);
+	PrepareRoster(&roster, 3, false, false, IsUnlocked);
 	CTR_TEST_CHECK_EQ(roster.count, GAME_CHARACTER_COUNT - 1, "Vanilla never adds custom opponents");
 	for (int i = 0; i < roster.count; i++)
 	{
@@ -174,6 +183,7 @@ static void TestCustomRoster(void)
 	LOAD_RosterFinalize(2, 0);
 	CTR_TEST_CHECK(sdata->loadedRaceFieldSize == 0 && CustomCharacter_IsSelected(0) && !CustomCharacter_IsSelected(2),
 	               "unconfigured modes preserve their explicit human count, including co-op hub slots");
+	LOAD_RosterRelease(&roster);
 }
 
 int main(void)

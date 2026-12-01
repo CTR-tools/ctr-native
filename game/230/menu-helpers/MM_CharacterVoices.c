@@ -130,7 +130,7 @@ int MM_CharacterVoices_Update(struct CharacterVoiceMenu *menu, const struct Nati
     uint32_t buttons, const struct CharacterVoiceMenuSave *save)
 {
 	if (entry == NULL || FullScreenMenu_Back(buttons)) { MM_CharacterVoices_Close(menu); return 0; }
-	struct FullScreenMenu_Scroll scroll = {menu->scroll};
+	struct FullScreenMenu_Scroll scroll = {.offset = menu->scroll};
 	FullScreenMenu_NavTapped(buttons, &scroll, &menu->row, CHARACTER_VOICE_MENU_ROWS);
 	menu->scroll = scroll.offset;
 	bool confirm = FullScreenMenu_Confirm(buttons);
@@ -195,7 +195,7 @@ void MM_CharacterVoices_Draw(const struct CharacterVoiceMenu *menu, const struct
     struct GameTracker *gGT, uint32_t *ot)
 {
 	if (menu->message != NULL) { FullScreenMenu_DrawPrompt(menu->message, ot); }
-	const struct FullScreenMenu_Scroll scroll = {menu->scroll};
+	const struct FullScreenMenu_Scroll scroll = {.offset = menu->scroll};
 	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CHARACTERS_VOICES), 0, &scroll, CHARACTER_VOICE_MENU_ROWS,
 	    menu->row, CharacterVoices_DrawRow, entry, gGT, ot);
 }

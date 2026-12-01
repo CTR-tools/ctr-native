@@ -242,23 +242,36 @@ static bool FullScreenMenu_OptionStep(int *value, int direction, int min, int ma
 
 // ================= shared list navigation =================
 
+static int FullScreenMenu_ScrollLimit(const struct FullScreenMenu_Scroll *scroll)
+{
+	return scroll->visibleRows > 0 ? scroll->visibleRows : FULLSCREEN_MENU_MAX_VISIBLE_ROWS;
+}
+
+// Rows the list shows at once, which also size its frame.
+static int FullScreenMenu_ScrollRows(const struct FullScreenMenu_Scroll *scroll, int numRows)
+{
+	const int limit = FullScreenMenu_ScrollLimit(scroll);
+	return numRows < limit ? numRows : limit;
+}
+
 // First visible row, given the current selection and how many rows there are.
 static int FullScreenMenu_ScrollOffsetFor(const struct FullScreenMenu_Scroll *scroll, int selected, int numRows)
 {
+	const int limit = FullScreenMenu_ScrollLimit(scroll);
 	int offset = scroll->offset;
 
 	if (selected < offset)
 	{
 		offset = selected;
 	}
-	else if (selected >= offset + FULLSCREEN_MENU_MAX_VISIBLE_ROWS)
+	else if (selected >= offset + limit)
 	{
-		offset = selected - FULLSCREEN_MENU_MAX_VISIBLE_ROWS + 1;
+		offset = selected - limit + 1;
 	}
 
-	if (offset > numRows - FULLSCREEN_MENU_MAX_VISIBLE_ROWS)
+	if (offset > numRows - limit)
 	{
-		offset = numRows - FULLSCREEN_MENU_MAX_VISIBLE_ROWS;
+		offset = numRows - limit;
 	}
 
 	if (offset < 0)
@@ -295,7 +308,7 @@ static int FullScreenMenu_ClampRow(int selected, int numRows)
 // a short list does not report rows that are not there.
 static int FullScreenMenu_VisibleEnd(const struct FullScreenMenu_Scroll *scroll, int numRows)
 {
-	int end = scroll->offset + FULLSCREEN_MENU_MAX_VISIBLE_ROWS;
+	int end = scroll->offset + FullScreenMenu_ScrollLimit(scroll);
 
 	if (end > numRows)
 	{
@@ -520,10 +533,11 @@ static void FullScreenMenu_DrawRows(const struct FullScreenMenu_Scroll *scroll, 
                                    struct GameTracker *gGT, uint32_t *ot)
 {
 	const int visibleEnd = FullScreenMenu_VisibleEnd(scroll, numRows);
+	const int layoutRows = FullScreenMenu_ScrollRows(scroll, numRows);
 
 	for (int i = scroll->offset; i < visibleEnd; i++)
 	{
-		const int y = FullScreenMenu_RowY(i - scroll->offset, numRows);
+		const int y = FullScreenMenu_RowY(i - scroll->offset, layoutRows);
 
 		drawRow(context, i, y, i == selected, ot);
 
@@ -538,9 +552,10 @@ static void FullScreenMenu_DrawScreen(const char *title, int nudgeY, const struc
                                      int numRows, int selected, FullScreenMenu_DrawRow drawRow, const void *context,
                                      struct GameTracker *gGT, uint32_t *ot)
 {
-	FullScreenMenu_DrawTitle(title, numRows, nudgeY, ot);
+	const int layoutRows = FullScreenMenu_ScrollRows(scroll, numRows);
+	FullScreenMenu_DrawTitle(title, layoutRows, nudgeY, ot);
 	FullScreenMenu_DrawRows(scroll, numRows, selected, drawRow, context, gGT, ot);
-	FullScreenMenu_DrawFrame(numRows);
+	FullScreenMenu_DrawFrame(layoutRows);
 }
 
 // Large, content-sized section list: title menus sit right, pause menus centre.

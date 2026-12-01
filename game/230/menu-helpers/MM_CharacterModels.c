@@ -8,8 +8,10 @@
 #include <text/text_format.h>
 #include "MM_ContentMenu.c"
 
-// The list of every model role sits centred above the preview window.
-enum { CHARACTER_MODEL_MENU_FALLBACK = -1, CHARACTER_MODEL_MENU_WIDTH = 0xf6, CHARACTER_MODEL_MENU_HEIGHT = 0x40,
+// The list sits centred above the preview window and scrolls, so both pages show
+// as many rows as the animation page has and leave the same room to the preview.
+enum { CHARACTER_MODEL_MENU_FALLBACK = -1, CHARACTER_MODEL_MENU_WIDTH = 0xf6, CHARACTER_MODEL_MENU_HEIGHT = 0x68,
+       CHARACTER_MODEL_MENU_VISIBLE_ROWS = NATIVE_CHARACTER_ANIMATIONS,
        CHARACTER_MODEL_MENU_BOTTOM_GAP = 8,
        CHARACTER_MODEL_MENU_CENTER_Y = (SCREEN_HEIGHT - CHARACTER_MODEL_MENU_HEIGHT - CHARACTER_MODEL_MENU_BOTTOM_GAP) / 2,
        CHARACTER_MODEL_MENU_LABEL_BYTES = 64, CHARACTER_MODEL_MENU_REST = -1 };
@@ -24,6 +26,11 @@ static const char *CharacterModels_PreviewPath(const struct NativeCharacterMetad
 static int CharacterModels_Rows(const struct CharacterModelMenu *menu)
 {
 	return menu->page == CHARACTER_MODEL_MENU_ANIMATIONS ? NATIVE_CHARACTER_ANIMATIONS : NATIVE_CHARACTER_MODEL_DETAILS;
+}
+
+static struct FullScreenMenu_Scroll CharacterModels_Scroll(const struct CharacterModelMenu *menu)
+{
+	return (struct FullScreenMenu_Scroll){.offset = menu->firstRow, .visibleRows = CHARACTER_MODEL_MENU_VISIBLE_ROWS};
 }
 
 void MM_CharacterModels_Close(struct CharacterModelMenu *menu)
@@ -123,8 +130,9 @@ int MM_CharacterModels_Update(struct CharacterModelMenu *menu, const struct Nati
     uint32_t buttons, const struct CharacterModelMenuSave *save)
 {
 	if (entry == NULL || FullScreenMenu_Back(buttons)) { MM_CharacterModels_Close(menu); return 0; }
-	struct FullScreenMenu_Scroll scroll = {0};
+	struct FullScreenMenu_Scroll scroll = CharacterModels_Scroll(menu);
 	FullScreenMenu_NavTapped(buttons, &scroll, &menu->row, CharacterModels_Rows(menu));
+	menu->firstRow = scroll.offset;
 	int direction = (buttons & BTN_LEFT) != 0 ? -1 : (buttons & (BTN_RIGHT | BTN_CROSS | BTN_CIRCLE)) != 0 ? 1 : 0;
 	if (direction != 0)
 	{
@@ -180,7 +188,7 @@ void MM_CharacterModels_Draw(const struct CharacterModelMenu *menu, const struct
 	    CHARACTER_MODEL_MENU_WIDTH, CHARACTER_MODEL_MENU_HEIGHT};
 	MM_Characters_DrawPreview(&window, menu->preview, menu->previewBase, menu->previewWheels, menu->previewAnimation);
 	if (menu->message != NULL) { FullScreenMenu_DrawPrompt(menu->message, ot); }
-	const struct FullScreenMenu_Scroll scroll = {0};
+	const struct FullScreenMenu_Scroll scroll = CharacterModels_Scroll(menu);
 	const struct CharacterModelsDraw view = {menu, entry};
 	int title = menu->page == CHARACTER_MODEL_MENU_ANIMATIONS ? LNG_EXPANDED_CHARACTERS_ANIMATIONS : LNG_EXPANDED_CHARACTERS_MODELS;
 	FullScreenMenu_SetCenterY(CHARACTER_MODEL_MENU_CENTER_Y);

@@ -28,7 +28,8 @@ const char *NativeCharacterLibrary_VoicePath(const struct NativeCharacterMetadat
 	return path[0] != '\0' ? path : NULL;
 }
 
-// A larger library replaces the one or two fixtures while activation is tested.
+// A library larger than the retail grid's custom slots replaces the one or two
+// fixtures while activation is tested.
 static struct NativeCharacterMetadata s_roster[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY + 3];
 static size_t s_rosterCount;
 
@@ -63,15 +64,15 @@ const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadat
 }
 
 static int s_activationWrites;
-static const struct NativeCharacterMetadata *s_active[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
+static const struct NativeCharacterMetadata *s_active[len(s_roster)];
 static size_t s_activeCount;
-void NativeCharacterLibrary_PrepareActive(size_t capacity, int (*resolveBase)(const char *))
+void NativeCharacterLibrary_PrepareActive(int (*resolveBase)(const char *))
 {
 	s_activeCount = 0;
 	for (size_t item = 0; item < NativeCharacterLibrary_Count(); item++)
 	{
 		struct NativeCharacterMetadata *entry = (struct NativeCharacterMetadata *)NativeCharacterLibrary_Get(item);
-		entry->active = entry->active && resolveBase(entry->base) >= 0 && s_activeCount < capacity;
+		entry->active = entry->active && resolveBase(entry->base) >= 0;
 		if (entry->active) { s_active[s_activeCount++] = entry; }
 	}
 }
@@ -79,10 +80,10 @@ size_t NativeCharacterLibrary_ActiveCount(void) { return s_activeCount; }
 const struct NativeCharacterMetadata *NativeCharacterLibrary_GetActive(size_t index) { return s_active[index]; }
 int NativeCharacterLibrary_SetActive(const struct NativeCharacterMetadata *entry, bool active)
 {
-	if (active && (CustomCharacter_GetBaseID(entry->base) < 0 || (!entry->active && s_activeCount == len(s_active)))) { return 0; }
+	if (active && CustomCharacter_GetBaseID(entry->base) < 0) { return 0; }
 	s_activationWrites++;
 	((struct NativeCharacterMetadata *)entry)->active = active;
-	NativeCharacterLibrary_PrepareActive(len(s_active), CustomCharacter_GetBaseID);
+	NativeCharacterLibrary_PrepareActive(CustomCharacter_GetBaseID);
 	return 1;
 }
 
@@ -150,31 +151,32 @@ static bool RosterContains(const struct NativeCharacterMetadata *const *entries,
 
 static void TestActivation(void)
 {
-	CTR_TEST_SECTION("manual activation keeps at most the selection capacity active");
+	CTR_TEST_SECTION("manual activation has no capacity and keeps library order");
 	ResetSelection();
-	enum { CAPACITY = CHARACTER_SELECT_EXTRA_SLOT_CAPACITY };
-	s_rosterCount = len(s_roster);
+	enum { COUNT = len(s_roster) };
+	s_rosterCount = COUNT;
 	for (size_t i = 0; i < s_rosterCount; i++)
 	{
 		memset(&s_roster[i], 0, sizeof(s_roster[i]));
 		snprintf(s_roster[i].identity, sizeof(s_roster[i].identity), "roster-%zu", i);
 		strcpy(s_roster[i].base, "polar");
-		s_roster[i].active = i < CAPACITY;
+		s_roster[i].active = i < COUNT - 1;
 	}
-	const struct NativeCharacterMetadata *entries[CAPACITY];
-	int count = CustomCharacter_PrepareAvailableEntries(entries, len(entries));
-	CTR_TEST_CHECK(count == CAPACITY && entries[0] == &s_roster[0] && entries[CAPACITY - 1] == &s_roster[CAPACITY - 1],
-	               "the shared indexed roster is copied in library order");
+	int count = CustomCharacter_PrepareAvailableCount();
+	CTR_TEST_CHECK(count == COUNT - 1 && CustomCharacter_AvailableEntry(0) == &s_roster[0] &&
+	               CustomCharacter_AvailableEntry(count - 1) == &s_roster[COUNT - 2],
+	               "the shared indexed roster follows library order past the retail grid's custom slots");
 	s_activationWrites = 0;
-	CTR_TEST_CHECK(!CustomCharacter_SetActive(&s_roster[CAPACITY], true) && s_activationWrites == 0,
-	               "a full roster refuses another activation instead of displacing an active character");
+	CTR_TEST_CHECK(CustomCharacter_SetActive(&s_roster[COUNT - 1], true) && s_activationWrites == 1 &&
+	               CustomCharacter_ActiveCount() == COUNT,
+	               "an installed character can always be enabled");
 	CTR_TEST_CHECK(CustomCharacter_SetActive(&s_roster[1], false) && !CustomCharacter_IsActive(&s_roster[1]) &&
-	               CustomCharacter_ActiveCount() == CAPACITY - 1 && !CustomCharacter_IsActive(&s_roster[CAPACITY]),
-	               "disabling frees a slot without promoting characters the player left untouched");
-	CTR_TEST_CHECK(CustomCharacter_SetActive(&s_roster[CAPACITY + 2], true) && CustomCharacter_ActiveCount() == CAPACITY,
-	               "a freed slot accepts an explicit activation");
-	count = CustomCharacter_PrepareAvailableEntries(entries, len(entries));
-	CTR_TEST_CHECK(entries[0] == &s_roster[0] && entries[1] == &s_roster[2] && entries[count - 1] == &s_roster[CAPACITY + 2] &&
+	               CustomCharacter_ActiveCount() == COUNT - 1,
+	               "disabling removes only that character");
+	const struct NativeCharacterMetadata *entries[COUNT];
+	count = CustomCharacter_PrepareAvailableCount();
+	for (int i = 0; i < count; i++) { entries[i] = CustomCharacter_AvailableEntry(i); }
+	CTR_TEST_CHECK(entries[0] == &s_roster[0] && entries[1] == &s_roster[2] && entries[count - 1] == &s_roster[COUNT - 1] &&
 	               !RosterContains(entries, count, &s_roster[1]),
 	               "the admitted roster keeps library order rather than activation order");
 	strcpy(s_roster[2].base, "invalid");

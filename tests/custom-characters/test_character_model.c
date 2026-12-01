@@ -224,15 +224,16 @@ static void TestCharacterManagement(const char *root, const char *modelPath)
 	               "the library is ordered by name, independently of directory enumeration");
 	const struct NativeCharacterMetadata *alpha = NativeCharacterLibrary_Find("alpha");
 	const struct NativeCharacterMetadata *zed = NativeCharacterLibrary_Find("zed");
-	NativeCharacterLibrary_PrepareActive(1, ResolveFixtureBase);
-	CTR_TEST_CHECK(alpha->active && !zed->active && NativeCharacterLibrary_ActiveCount() == 1 &&
-	               NativeCharacterLibrary_GetActive(0) == alpha && FileContains(alphaIni, "active = on") && FileContains(zedIni, "active = off"),
-	               "missing activation preferences become persistent ON if there is space, OFF otherwise");
+	NativeCharacterLibrary_PrepareActive(ResolveFixtureBase);
+	CTR_TEST_CHECK(alpha->active && zed->active && NativeCharacterLibrary_ActiveCount() == 2 &&
+	               NativeCharacterLibrary_GetActive(0) == alpha && NativeCharacterLibrary_GetActive(1) == zed &&
+	               FileContains(alphaIni, "active = on") && FileContains(zedIni, "active = on"),
+	               "missing activation preferences become persistent ON, in library order");
 	CTR_TEST_CHECK(NativeCharacterLibrary_IndexOf(alpha) == 0 && NativeCharacterLibrary_IndexOf(zed) == 1 &&
 	               NativeCharacterLibrary_Find("missing") == NULL,
 	               "identity lookup and library positions share the prepared indexes");
 	int resolutions = s_fixtureResolutions;
-	NativeCharacterLibrary_PrepareActive(1, ResolveFixtureBase);
+	NativeCharacterLibrary_PrepareActive(ResolveFixtureBase);
 	CTR_TEST_CHECK(s_fixtureResolutions == resolutions, "repeated active queries reuse the prepared table instead of scanning the library");
 	CTR_TEST_CHECK(alpha != NULL && zed != NULL && NativeCharacterLibrary_ModelPath(alpha, NATIVE_CHARACTER_MODEL_HI) == NULL &&
 	               strstr(NativeCharacterLibrary_ModelPath(zed, NATIVE_CHARACTER_MODEL_HI), "/hi.ctr") != NULL &&
@@ -273,32 +274,25 @@ static void TestCharacterManagement(const char *root, const char *modelPath)
 	               "a detail can return to the retail fallback");
 	NativeCharacterModels_Free(models);
 
-	CTR_TEST_CHECK(!NativeCharacterLibrary_SetActive(zed, true) && alpha->active && !zed->active,
-	               "enabling never evicts an admitted character when the roster is full");
-	CTR_TEST_CHECK(NativeCharacterLibrary_SetActive(alpha, false) && !alpha->active && !zed->active && NativeCharacterLibrary_ActiveCount() == 0,
-	               "disabling does not promote an already installed inactive character");
-	CTR_TEST_CHECK(NativeCharacterLibrary_SetActive(zed, true) && zed->active && !alpha->active && FileContains(zedIni, "active = on"),
-	               "the free slot can be enabled through the package manifest, without a separate file");
+	CTR_TEST_CHECK(NativeCharacterLibrary_SetActive(alpha, false) && !alpha->active && zed->active &&
+	               NativeCharacterLibrary_ActiveCount() == 1 && FileContains(alphaIni, "active = off"),
+	               "disabling persists OFF in the package manifest without touching other characters");
 	CTR_TEST_CHECK(NativeCharacterLibrary_RefreshAssets(), "a rescan accepts saved ON/OFF preferences");
-	NativeCharacterLibrary_PrepareActive(1, ResolveFixtureBase);
+	NativeCharacterLibrary_PrepareActive(ResolveFixtureBase);
 	CTR_TEST_CHECK(NativeCharacterLibrary_Find("zed")->active && !NativeCharacterLibrary_Find("alpha")->active,
 	               "activation survives a rescan without promoting saved OFF entries");
-	char newcomerIni[1300], freeIni[1300];
+	char newcomerIni[1300];
 	CreatePackage(root, "newcomer", "[character]\nid=new\nname=Aardvark\nbase=crash\n", modelPath, newcomerIni, sizeof(newcomerIni));
 	CTR_TEST_CHECK(NativeCharacterLibrary_RefreshAssets(), "new installations can be scanned alongside saved preferences");
-	NativeCharacterLibrary_PrepareActive(1, ResolveFixtureBase);
-	CTR_TEST_CHECK(NativeCharacterLibrary_Find("zed")->active && !NativeCharacterLibrary_Find("new")->active &&
-	               FileContains(newcomerIni, "active = off"), "a new alphabetically earlier character cannot displace an existing ON choice");
-	CTR_TEST_CHECK(NativeCharacterLibrary_SetActive(NativeCharacterLibrary_Find("zed"), false) &&
-	               !NativeCharacterLibrary_Find("new")->active, "a character initialized OFF stays OFF when a slot becomes free");
-	CreatePackage(root, "free-slot", "[character]\nid=free\nname=Beta\nbase=crash\n", modelPath, freeIni, sizeof(freeIni));
-	CTR_TEST_CHECK(NativeCharacterLibrary_RefreshAssets(), "a later installation can use a free slot");
-	NativeCharacterLibrary_PrepareActive(1, ResolveFixtureBase);
-	CTR_TEST_CHECK(NativeCharacterLibrary_Find("free")->active && FileContains(freeIni, "active = on"),
-	               "a newly installed character defaults ON when there is space even after manual edits");
-	NativeCharacterLibrary_Delete(NativeCharacterLibrary_Find("free"));
+	NativeCharacterLibrary_PrepareActive(ResolveFixtureBase);
+	CTR_TEST_CHECK(NativeCharacterLibrary_Find("new")->active && NativeCharacterLibrary_Find("zed")->active &&
+	               !NativeCharacterLibrary_Find("alpha")->active && NativeCharacterLibrary_ActiveCount() == 2 &&
+	               FileContains(newcomerIni, "active = on"),
+	               "a newly installed character defaults ON without changing saved choices");
+	CTR_TEST_CHECK(NativeCharacterLibrary_SetActive(NativeCharacterLibrary_Find("alpha"), true) && NativeCharacterLibrary_ActiveCount() == 3,
+	               "any number of characters can be enabled");
 	NativeCharacterLibrary_Delete(NativeCharacterLibrary_Find("new"));
-	NativeCharacterLibrary_PrepareActive(1, ResolveFixtureBase);
+	NativeCharacterLibrary_PrepareActive(ResolveFixtureBase);
 	NativeCharacterLibrary_SetActive(NativeCharacterLibrary_Find("zed"), true);
 	char moved[1400];
 	snprintf(moved, sizeof(moved), "%s.moved", zedIni);

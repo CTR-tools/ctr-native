@@ -615,17 +615,29 @@ static void TestIdentityCrisis(void)
 		snprintf(s_characterModelFiles[character].model.name, sizeof(s_characterModelFiles[character].model.name), "racer%d", character);
 		data.MetaDataCharacters[character].name_Debug = s_characterModelFiles[character].model.name;
 	}
-	s_residentCharacterModels[CRASH_BANDICOOT] = &s_characterModelFiles[CRASH_BANDICOOT].model;
+	enum { LOADED_RACERS = 2 };
+	data.characterIDs[0] = CRASH_BANDICOOT;
+	data.characterIDs[1] = COCO_BANDICOOT;
+	s_tracker.numBotsNextGame = 0;
+	s_residentCharacterModels[N_GIN] = &s_characterModelFiles[N_GIN].model;
 	const u32 rng = sdata->chaosRng;
 	Chaos_LoadCharacterModels(&s_tracker, NULL);
-	CTR_TEST_CHECK_EQ(s_characterModelReads, GAME_CHARACTER_COUNT - 1, "only missing playable models are loaded regardless of unlocks");
-	CTR_TEST_CHECK(sdata->chaosCharacterModels[CRASH_BANDICOOT] == s_residentCharacterModels[CRASH_BANDICOOT],
+	const int expectedReads = GAME_CHARACTER_COUNT - LOADED_RACERS - 1;
+	CTR_TEST_CHECK_EQ(sdata->chaosIdentityTargets.count, GAME_CHARACTER_COUNT - LOADED_RACERS,
+	                  "every retail character not already racing is a target, locked or not");
+	CTR_TEST_CHECK_EQ(s_characterModelReads, expectedReads, "only missing target models are loaded");
+	CTR_TEST_CHECK(sdata->chaosCharacterModels[N_GIN] == s_residentCharacterModels[N_GIN],
 	               "an already resident character model is reused");
+	CTR_TEST_CHECK(sdata->chaosCharacterModels[CRASH_BANDICOOT] == NULL && sdata->chaosCharacterModels[COCO_BANDICOOT] == NULL,
+	               "characters already racing are not transformation targets");
 	CTR_TEST_CHECK_EQ(sdata->chaosRng, rng, "resource preparation leaves effect selection deterministic");
 	for (int i = 0; i < GAME_CHARACTER_COUNT; i++)
 	{
-		CTR_TEST_CHECK(sdata->chaosCharacterModels[i] == &s_characterModelFiles[i].model,
-		               "the resident model excludes the relocatable file header");
+		if (i != CRASH_BANDICOOT && i != COCO_BANDICOOT)
+		{
+			CTR_TEST_CHECK(sdata->chaosCharacterModels[i] == &s_characterModelFiles[i].model,
+			               "the resident model excludes the relocatable file header");
+		}
 		data.MetaDataCharacters[i].engineID = i % CUSTOM_MAX;
 	}
 	data.metaPhys[0] = (struct MetaPhys){.offset = SPEED_CLASS_STAT_OFFSET, .size = 2, .value = {10000, 12000, 14000, 8000}};
@@ -675,7 +687,7 @@ static void TestIdentityCrisis(void)
 	CTR_TEST_CHECK(human.heldItemID == HELD_ITEM_POTION && human.reserves == 500 && human.speed == 10000 &&
 	               human.posCurr.x == 10 && human.posCurr.y == 20 && human.posCurr.z == 30 && human.kartState == KS_SPINNING,
 	               "identity and class changes preserve inventory, motion, reserves and damage state");
-	CTR_TEST_CHECK_EQ(s_characterModelReads, GAME_CHARACTER_COUNT - 1, "activations perform no further asset reads");
+	CTR_TEST_CHECK_EQ(s_characterModelReads, expectedReads, "activations perform no further asset reads");
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "transformations preserve the timed effect without taking a slot");
 	CTR_TEST_CHECK_EQ(s_transformationSmokeCount, 20 * CHAOS_TRANSFORM_SMOKE_COUNT * 2, "each human receives a complete smoke cloud");
 	human.kartScale = 2.0f;
@@ -790,6 +802,42 @@ static void SetupCustomIdentityRace(struct RacerWorld *world)
 	snprintf(entry->models[NATIVE_CHARACTER_MODEL_HI], sizeof(entry->models[NATIVE_CHARACTER_MODEL_HI]), "miku/hi.ctr");
 	s_activeCharacterCount = 1;
 	CustomCharacter_ClearDriversFrom(0);
+	Chaos_DrawIdentityTargets();
+}
+
+static bool SameTarget(const struct ChaosIdentityTarget *a, const struct ChaosIdentityTarget *b)
+{
+	return a->baseID == b->baseID && strcmp(a->identity, b->identity) == 0;
+}
+
+static void TestIdentityCrisisTargets(void)
+{
+	CTR_TEST_SECTION("Identity Crisis draws at most sixteen targets reproducibly, without the Chaos RNG");
+	static struct RacerWorld world;
+	SetupCustomIdentityRace(&world);
+	s_activeCharacters[1] = s_activeCharacters[0];
+	snprintf(s_activeCharacters[1].identity, sizeof(s_activeCharacters[1].identity), "rin");
+	s_activeCharacterCount = 2;
+	s_tracker.numBotsNextGame = 0;
+	data.characterIDs[0] = CRASH_BANDICOOT;
+	const u32 rng = sdata->chaosRng;
+	Chaos_DrawIdentityTargets();
+	const struct ChaosIdentityTargets first = sdata->chaosIdentityTargets;
+	CTR_TEST_CHECK_EQ(first.count, CHAOS_IDENTITY_TARGET_COUNT, "a pool of seventeen characters fills every target");
+	CTR_TEST_CHECK_EQ(sdata->chaosRng, rng, "drawing targets leaves the effect sequence untouched");
+	bool distinct = true;
+	bool racerExcluded = true;
+	for (int i = 0; i < first.count; i++)
+	{
+		racerExcluded = racerExcluded && !(first.targets[i].baseID == CRASH_BANDICOOT && first.targets[i].identity[0] == '\0');
+		for (int j = i + 1; j < first.count; j++) { distinct = distinct && !SameTarget(&first.targets[i], &first.targets[j]); }
+	}
+	CTR_TEST_CHECK(distinct, "every target is a different character");
+	CTR_TEST_CHECK(racerExcluded, "the racing retail character is never drawn");
+	Chaos_DrawIdentityTargets();
+	CTR_TEST_CHECK(memcmp(&first, &sdata->chaosIdentityTargets, sizeof(first)) == 0, "the same Chaos state draws the same targets");
+	CustomCharacter_ClearDriversFrom(0);
+	s_activeCharacterCount = 0;
 }
 
 static void TestIdentityCrisisCustomCharacters(void)
@@ -4403,6 +4451,7 @@ int main(void)
 	TestTrySomethingNew();
 	TestIdentityCrisis();
 	TestIdentityCrisisCustomCharacters();
+	TestIdentityCrisisTargets();
 	TestParticipantSpecialEffects();
 	TestAdventureParticipantEffects();
 	TestTeleport();

@@ -309,6 +309,17 @@ static struct NativeCharacterMetadata s_activeCharacters[2];
 static size_t s_activeCharacterCount;
 static struct Model s_customCharacterModel;
 static int s_customModelPreparations;
+void NativeCharacterLibrary_PrepareActive(int (*resolveBase)(const char *)) { (void)resolveBase; }
+const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity)
+{
+	for (size_t index = 0; index < s_activeCharacterCount; index++)
+	{
+		if (strcmp(s_activeCharacters[index].identity, identity) == 0) { return &s_activeCharacters[index]; }
+	}
+	return NULL;
+}
+// The racers occupying driver slots while a race loads.
+int MainInit_ConfiguredDriverCount(struct GameTracker *gGT) { return gGT->numPlyrCurrGame + gGT->numBotsNextGame; }
 size_t NativeCharacterLibrary_ActiveCount(void) { return s_activeCharacterCount; }
 const struct NativeCharacterMetadata *NativeCharacterLibrary_GetActive(size_t index)
 {

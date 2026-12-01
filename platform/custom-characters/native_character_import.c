@@ -25,6 +25,14 @@ struct NativeCharacterImport
 	struct CharacterImportItem items[];
 };
 
+/* 64-bit FNV-1a, for package identities and retail model fingerprints. */
+static const uint64_t CHARACTER_IMPORT_HASH_SEED = UINT64_C(14695981039346656037);
+
+static uint64_t CharacterImport_HashByte(uint64_t hash, unsigned int byte)
+{
+	return (hash ^ byte) * UINT64_C(1099511628211);
+}
+
 static int CharacterImport_Path(char *out, const char *directory, const char *name)
 {
 	int n = SDL_snprintf(out, NATIVE_CHARACTER_PATH_BYTES, "%s/%s", directory, name);
@@ -90,7 +98,7 @@ static int CharacterImport_Compare(const char *original, const char *patched, ui
 		size_t na = fread(left, 1, sizeof(left), a), nb = fread(right, 1, sizeof(right), b);
 		if (ferror(a) || ferror(b)) { ok = 0; break; }
 		if (na != nb || memcmp(left, right, na < nb ? na : nb) != 0) { different = 1; }
-		for (size_t i = 0; i < nb; i++) { *hash = (*hash ^ right[i]) * UINT64_C(1099511628211); }
+		for (size_t i = 0; i < nb; i++) { *hash = CharacterImport_HashByte(*hash, right[i]); }
 		if (na < sizeof(left) && nb < sizeof(right)) { break; }
 	}
 	if (a != NULL) { fclose(a); }
@@ -198,8 +206,88 @@ static const char *CharacterImport_SharedModel(const struct NativeCharacterMetad
 	return NULL;
 }
 
-static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharacterImport *batch,
-    const char *work, const char *name, const struct CharacterImportText *text, SDL_AtomicInt *cancel)
+/* Every retail model in the original extraction, of any character and role. Patches
+   can write retail bytes into a role they did not replace, possibly another
+   character's or detail's, so only models equal to none of these are imported. */
+struct CharacterImportRetailModel
+{
+	char path[NATIVE_CHARACTER_PATH_BYTES];
+	uint64_t size, hash;
+};
+
+struct CharacterImportRetailModels
+{
+	struct CharacterImportRetailModel *models;
+	size_t count;
+};
+
+/* Size and FNV-1a hash of a file; false when it cannot be read or the import is cancelled. */
+static bool CharacterImport_Fingerprint(const char *path, uint64_t *size, uint64_t *hash, SDL_AtomicInt *cancel)
+{
+	FILE *file = fopen(path, "rb");
+	if (file == NULL) { return false; }
+	unsigned char bytes[8192];
+	bool ok = true;
+	*size = 0;
+	*hash = CHARACTER_IMPORT_HASH_SEED;
+	for (size_t n = sizeof(bytes); ok && n == sizeof(bytes);)
+	{
+		n = fread(bytes, 1, sizeof(bytes), file);
+		ok = !ferror(file) && !SDL_GetAtomicInt(cancel);
+		*size += n;
+		for (size_t i = 0; i < n; i++) { *hash = CharacterImport_HashByte(*hash, bytes[i]); }
+	}
+	fclose(file);
+	return ok;
+}
+
+static void CharacterImport_FreeRetailModels(struct CharacterImportRetailModels *retail)
+{
+	free(retail->models);
+	*retail = (struct CharacterImportRetailModels){0};
+}
+
+/* Roles the extraction lacks, such as podium poses, are skipped. */
+static bool CharacterImport_PrepareRetailModels(struct CharacterImportRetailModels *retail, const struct NativeCharacterImport *batch,
+    const char *work, SDL_AtomicInt *cancel)
+{
+	*retail = (struct CharacterImportRetailModels){0};
+	retail->models = malloc(batch->slots * NATIVE_CHARACTER_MODEL_DETAILS * sizeof(*retail->models));
+	if (retail->models == NULL) { return false; }
+	for (size_t slot = 0; slot < batch->slots; slot++)
+	{
+		struct NativeCharacterRetailSource source = {0};
+		if (!batch->retail((int)slot, &source)) { return false; }
+		for (int role = 0; role < NATIVE_CHARACTER_MODEL_DETAILS; role++)
+		{
+			struct CharacterImportRetailModel *model = &retail->models[retail->count];
+			if (!CharacterImport_SourcePath(model->path, work, "original", source.fileName, role)) { return false; }
+			if (CharacterImport_Fingerprint(model->path, &model->size, &model->hash, cancel)) { retail->count++; }
+			if (SDL_GetAtomicInt(cancel)) { return false; }
+		}
+	}
+	return true;
+}
+
+/* 1 when the file equals a retail model, 0 when not, -1 when unreadable or cancelled. */
+static int CharacterImport_IsRetailModel(const struct CharacterImportRetailModels *retail, const char *path, SDL_AtomicInt *cancel)
+{
+	uint64_t size, hash;
+	if (!CharacterImport_Fingerprint(path, &size, &hash, cancel)) { return -1; }
+	for (size_t i = 0; i < retail->count; i++)
+	{
+		const struct CharacterImportRetailModel *model = &retail->models[i];
+		uint64_t unused = 0;
+		if (model->size == size && model->hash == hash && CharacterImport_Compare(model->path, path, &unused, cancel) == 0)
+		{
+			return 1;
+		}
+	}
+	return SDL_GetAtomicInt(cancel) ? -1 : 0;
+}
+
+static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharacterImport *batch, const char *work, const char *name,
+    const struct CharacterImportText *text, const struct CharacterImportRetailModels *retail, SDL_AtomicInt *cancel)
 {
 	char prepared[NATIVE_CHARACTER_PATH_BYTES];
 	if (!CharacterImport_Path(prepared, work, "characters") || !SDL_CreateDirectory(prepared))
@@ -216,7 +304,7 @@ static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharact
 		bool changed[NATIVE_CHARACTER_MODEL_DETAILS] = {false};
 		char sources[NATIVE_CHARACTER_MODEL_DETAILS][NATIVE_CHARACTER_PATH_BYTES];
 		/* The slot keeps identities distinct when custom short names collide. */
-		uint64_t hash = (UINT64_C(14695981039346656037) ^ slot) * UINT64_C(1099511628211);
+		uint64_t hash = CharacterImport_HashByte(CHARACTER_IMPORT_HASH_SEED, (unsigned int)slot);
 		bool any = false;
 		for (int detail = 0; detail < roles; detail++)
 		{
@@ -234,14 +322,16 @@ static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharact
 				continue;
 			}
 			/* Include the role even when two variants have identical bytes. */
-			hash = (hash ^ (unsigned int)detail) * UINT64_C(1099511628211);
+			hash = CharacterImport_HashByte(hash, (unsigned int)detail);
 			int different = CharacterImport_Compare(original, sources[detail], &hash, cancel);
+			int retailModel = different > 0 ? CharacterImport_IsRetailModel(retail, sources[detail], cancel) : 1;
 			if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
-			if (different < 0) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
-			if (different && !CharacterImport_ValidModel(sources[detail])) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
-			changed[detail] = different != 0;
+			if (different < 0 || retailModel < 0) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
+			changed[detail] = retailModel == 0;
+			if (changed[detail] && !CharacterImport_ValidModel(sources[detail])) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
 			any = any || changed[detail];
 		}
+		/* A slot whose models all equal retail ones is not a custom character. */
 		if (!any) { continue; }
 		struct CharacterImportItem *item = &batch->items[batch->count];
 		struct NativeCharacterMetadata *metadata = &item->candidate.metadata;
@@ -313,7 +403,17 @@ enum ExpandedLngString NativeCharacterImport_Discover(struct NativeCharacterImpo
 	char path[NATIVE_CHARACTER_PATH_BYTES];
 	if (CharacterImport_Path(path, work, "original/lang/en.lng")) { text.original = SDL_LoadFile(path, &text.originalSize); }
 	if (CharacterImport_Path(path, work, "patched/lang/en.lng")) { text.patched = SDL_LoadFile(path, &text.patchedSize); }
-	enum ExpandedLngString result = CharacterImport_DiscoverSlots(batch, work, name, &text, cancel);
+	struct CharacterImportRetailModels retail;
+	enum ExpandedLngString result = LNG_EXPANDED_PATCH_READ_PREPARED_FAILED;
+	if (CharacterImport_PrepareRetailModels(&retail, batch, work, cancel))
+	{
+		result = CharacterImport_DiscoverSlots(batch, work, name, &text, &retail, cancel);
+	}
+	else if (SDL_GetAtomicInt(cancel))
+	{
+		result = LNG_EXPANDED_PATCH_CANCELLED;
+	}
+	CharacterImport_FreeRetailModels(&retail);
 	SDL_free(text.original);
 	SDL_free(text.patched);
 	return result;
@@ -481,8 +581,8 @@ static enum ExpandedLngString CharacterImport_DefaultPackage(const struct Native
 	char key[NATIVE_CHARACTER_TEXT_BYTES - 32];
 	CharacterImport_Key(key, sizeof(key), metadata->name);
 	if (key[0] == '\0') { SDL_strlcpy(key, source.fileName, sizeof(key)); }
-	uint64_t hash = UINT64_C(14695981039346656037);
-	for (const char *c = key; *c != '\0'; c++) { hash = (hash ^ (unsigned char)*c) * UINT64_C(1099511628211); }
+	uint64_t hash = CHARACTER_IMPORT_HASH_SEED;
+	for (const char *c = key; *c != '\0'; c++) { hash = CharacterImport_HashByte(hash, (unsigned char)*c); }
 	/* Comparing the model with itself hashes its bytes. */
 	if (CharacterImport_Compare(hi, hi, &hash, cancel) < 0) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
 	SDL_snprintf(metadata->identity, sizeof(metadata->identity), "folder:%s:%016llx", key, (unsigned long long)hash);

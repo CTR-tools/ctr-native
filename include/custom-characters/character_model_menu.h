@@ -19,6 +19,8 @@ struct CharacterModelMenu
 	struct NativeCharacterModels *models;
 	enum CharacterModelMenuPage page;
 	short row;
+	// First row of the scrolled list.
+	int firstRow;
 	const char *message;
 	struct Model *preview;
 	int previewBase;

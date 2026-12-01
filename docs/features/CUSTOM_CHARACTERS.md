@@ -42,7 +42,7 @@ import only.
 
 Damaged models are refused with an error. A valid model can still look wrong, for
 example when a patch also changed its textures, which are not imported. Imported
-characters follow the normal eight-active-character limit.
+characters start active.
 
 ## Character folder layout
 
@@ -106,7 +106,7 @@ Open **Options > Custom Content > Manage > Characters**. The list shows every
 installed character with its portrait, author and whether it is active, plus the number of
 active characters.
 
-Up to eight characters can be active. A newly installed character starts active if there is room.
+Any number of characters can be active. A newly installed character starts active.
 
 Select a character to open its details, with its portrait:
 

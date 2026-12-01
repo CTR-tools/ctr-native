@@ -247,7 +247,7 @@
 #include "230/MM_CheatCodes.c"
 #include "230/MM_OxideModel.c"
 #include "230/menu-helpers/MM_ModelPreview.c"
-#include "230/MM_Characters.c"
+#include "230/character-select/MM_Characters.c"
 #include "230/menu-helpers/MM_Carousel.c"
 #include "230/MM_TrackSelect.c"
 #include "230/MM_CupSelect.c"

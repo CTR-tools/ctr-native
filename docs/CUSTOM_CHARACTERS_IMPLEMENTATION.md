@@ -56,12 +56,11 @@ an immediate child of the library root (`NativeExternalFile_IsImmediateChild`,
 invalidates entry pointers; the menu therefore navigates by identity.
 
 Activation is a boolean in each package's `character.ini`; no separate activation
-file is used. `NativeCharacterLibrary_PrepareActive` receives the authoritative
-capacity (`CHARACTER_SELECT_EXTRA_SLOT_CAPACITY`) and base resolver from game
-policy. It preserves saved choices, initializes missing preferences ON if there
-is space and OFF otherwise, and persists the resolved boolean. Invalid bases and
-excess ON entries are normalized OFF. Disabling never promotes an installed OFF
-entry; enabling requires a free slot.
+file is used. `NativeCharacterLibrary_PrepareActive` receives the base resolver
+from game policy. It preserves saved choices, initializes missing preferences ON,
+and persists the resolved boolean. Invalid bases are normalized OFF. There is no
+active capacity: disabling never promotes another entry, and any entry with a
+valid base can be enabled.
 
 Scanning builds sorted identity and directory indexes, and scanning or editing
 builds the active roster, so queries do not scan the library. Entry addresses
@@ -95,6 +94,12 @@ unchanged ones stay empty to show the HI model. They are skipped when
 `models/cutscenes1.vrm` or `cutscenes2.vrm` changed, since poses drawing from those
 retextured pages would show retail textures. A podium-only change still yields a
 candidate, with retail racing models. Every compared role contributes to the identity hash.
+A role counts as changed only when its patched file equals no retail model of the
+original extraction, of any character or role: patches can write retail bytes into
+roles they did not replace. Discovery fingerprints those models once (size and
+64-bit FNV-1a) and confirms a matching fingerprint byte for byte. A slot without
+changed roles is not a candidate. Display names come from `lang/en.lng`, so they
+do not depend on this comparison.
 Changed models must pass `NativeCharacterModel_Read` (see [model
 validation](#model-validation)). Unchanged variants are not
 copied; they default to the highest-quality imported variant, never to retail
@@ -108,7 +113,7 @@ hash is a deterministic FNV-1a fingerprint of the slot and its three source vari
 independent of patch filename and chosen fallback. It is not a cryptographic
 integrity guarantee.
 `NativeCharacterLibrary_WriteImportManifest` owns manifest serialization, leaving
-activation unset for normal capacity preparation after installation.
+activation unset, so the next preparation makes the new character active.
 `NativeCharacterLibrary_ReadMetadata` reads a detached snapshot without publishing
 or refreshing the installed library. Review state never replaces the live library.
 
@@ -148,14 +153,42 @@ cache restoration when the review closes.
 
 ## Selection and resource loading
 
-`CustomCharacter_PrepareAvailableEntries` supplies the same active roster (up to
-eight valid active entries, see above) to selection and opponent preparation.
+`CustomCharacter_PrepareAvailableCount` and `CustomCharacter_AvailableEntry`
+supply the same active roster (every valid active entry, see above) to selection
+and opponent preparation. Character selection snapshots it into an array it
+allocates on entry; `LOAD_RosterPrepareAvailable` allocates the opponent pool,
+which `LOAD_RosterRelease` frees. `MM_Characters_RestoreIDs` chooses the screen
+once per entry, after the snapshot. With up to
+`CHARACTER_SELECT_EXTRA_SLOT_CAPACITY` (8) active customs it uses the retail grid;
+with more it uses the expanded screen. `MM_Characters_GetReference` converts a
+roster entry to a character on both screens.
+
+The retail grid places the customs in its free cells.
 `D230.characterSelectGrids` contains roster references, EMPTY (-1) or
 UNUSABLE (-2) cells. Only EMPTY cells accept custom entries. Navigation stays
 on the requested axis without wrapping; cursors are restored by identity.
 Preview transitions track roster entries separately from retail bases.
 Retail icon geometry and preview sizes are preserved; with customs present,
 3P/4P rows use Y=3,39,75,111,147,183.
+
+`game/230/character-select/MM_CharactersExpanded.c` is the expanded screen. It
+is included by `MM_Characters.c` after the helpers it shares with the retail
+grid in `MM_CharacterSelectShared.c`: menu state and exits, engine input,
+confirm/back, names and window frames. Its list holds the unlocked retail
+characters by ID, then the active customs in library order. Each player has a
+cursor and a scroll position over that list, below their own preview window.
+1P keeps the retail layout with 8 columns. 2P gives each half 5 columns at
+`FP(0.75)`. 3P/4P give each player a quadrant with 7 columns at `FP(0.5)`.
+`game/230/character-select/character_select_list.h` is the pure list model, with
+no drawing or I/O. `_Move` wraps within the row or column and skips entries that
+are not selectable. `_NearestSelectable` and `_ScrollTo` handle the rest of the
+navigation. A character confirmed by one player is dimmed and not selectable for
+the others. Hovering blocks nothing, so this screen runs
+`MM_Characters_PreventOverlap` only on entry, not every frame: uniqueness is
+enforced on confirm, and
+`MM_CharactersExpanded_ReleaseTaken` moves cursors off a character another player
+has just confirmed. Each grid follows its player's window transition and draws
+whole rows only. Cursors are restored by identity on entry.
 
 `game/LOAD/custom-characters/` owns model and icon resolution through
 `include/custom-characters/character_resources.h`:
@@ -194,13 +227,21 @@ driving animation, or the static frame). Decoding follows
 result is written uncompressed with the source's frame count, one frame for off;
 each axis's scale widens only when a frame would not fit a vertex byte. A detail
 is rebuilt only when it plays fallback frames or turns its own off, so default
-choices leave models untouched. Driver and selection-preview models are rebuilt in
-the pack beyond the reserve, and keep their own animations when they do not fit;
-the management candidate is rebuilt in host memory. `LOAD_FreezeCharacterModel`
-uses the same straight pose for the podium fallback.
-Separate identity-and-detail-keyed race and preview caches share models for the level
-lifetime; spawning only resolves prepared models. Cache reset precedes releasing
-level allocations and preserves selection snapshots.
+choices leave models untouched. Driver models are rebuilt in the pack beyond the
+reserve, and keep their own animations when they do not fit. The management
+candidate is read and rebuilt in host memory. Selection previews are read into
+host memory but not rebuilt: they show only the straight pose, and a rebuild
+leaves that pose unchanged.
+`LOAD_FreezeCharacterModel` uses the same straight pose for the podium fallback.
+An identity-and-detail-keyed race cache in `sdata` shares driver models for the
+level lifetime; spawning only resolves prepared models. Beyond the drivers it
+holds the custom Identity Crisis targets; see
+[the Chaos implementation](CHAOS_IMPLEMENTATION.md). Selection previews use a
+separate host cache of `LOAD_CHARACTER_PREVIEW_CACHE_COUNT` (twice the viewports)
+identities that evicts the least recently shown one, so browsing any number of
+characters never touches the menu's pack; every viewport requests its preview each
+frame, so an evicted model is never still displayed. Cache reset precedes releasing
+level allocations, frees the previews and preserves selection snapshots.
 
 Icons are prepared on opening selection or from driver snapshots during level
 loading, for the driver snapshots and every installed entry with a valid base, so
@@ -286,7 +327,7 @@ and their per-profile copies. Leaving character selection captures each human's
 identity; saving a profile copies those identities rather than reconstructing them
 from current driver slots. Loading resolves installed entries by stable identity
 and rebuilds the usual driver resource snapshots, including the co-op partner.
-Resolution is independent of the eight-entry active menu roster.
+Resolution is independent of the active menu roster.
 
 Missing installations use the retail ID retained in the Adventure profile. Their
 identities remain in the live profile and survive subsequent saves, allowing a

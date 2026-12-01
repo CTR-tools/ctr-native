@@ -59,7 +59,6 @@ static enum CustomCharactersPage s_customCharactersPage;
 static b32 s_customCharactersEditable;
 static char s_customCharactersIdentity[NATIVE_CHARACTER_TEXT_BYTES];
 static const char *s_customCharactersMessage;
-static char s_customCharactersMessageBuffer[CUSTOM_CHARACTERS_MESSAGE_BYTES];
 static int s_customCharactersEditing;
 static struct CharacterModelMenu s_customCharactersModelMenu;
 static struct CharacterVoiceMenu s_customCharactersVoiceMenu;
@@ -105,25 +104,9 @@ void MM_CustomCharacters_Open(struct RectMenu *menu, b32 allowEditing)
 	LOAD_PrepareCharacterIcons();
 }
 
-static void CustomCharacters_ShowActiveLimit(void)
-{
-	char capacity[16];
-	snprintf(capacity, sizeof(capacity), "%d", CHARACTER_SELECT_EXTRA_SLOT_CAPACITY);
-	const struct TextFormatValue values[] = {{"capacity", capacity}};
-	s_customCharactersMessage = TextFormat_Apply(s_customCharactersMessageBuffer, sizeof(s_customCharactersMessageBuffer),
-	                                             LANG_GetString(LNG_EXPANDED_CHARACTERS_LIMIT), values, len(values))
-	                                ? s_customCharactersMessageBuffer : NULL;
-	OtherFX_Play(2, 1);
-}
-
 static void CustomCharacters_ToggleActive(const struct NativeCharacterMetadata *entry)
 {
 	bool active = CustomCharacter_IsActive(entry);
-	if (!active && CustomCharacter_ActiveCount() >= CHARACTER_SELECT_EXTRA_SLOT_CAPACITY)
-	{
-		CustomCharacters_ShowActiveLimit();
-		return;
-	}
 	if (!CustomCharacter_SetActive(entry, !active))
 	{
 		s_customCharactersMessage = LANG_GetString(LNG_EXPANDED_CHARACTERS_STATUS_FAILED);
@@ -202,10 +185,9 @@ static void CustomCharacters_UpdateList(struct RectMenu *menu, struct GamepadBuf
 		menu->rowSelected = CUSTOM_CHARACTERS_ROW_ACTIVE;
 		return;
 	}
-	char active[16], capacity[16], prompt[CUSTOM_CHARACTERS_MESSAGE_BYTES];
+	char active[16], prompt[CUSTOM_CHARACTERS_MESSAGE_BYTES];
 	snprintf(active, sizeof(active), "%d", CustomCharacter_ActiveCount());
-	snprintf(capacity, sizeof(capacity), "%d", CHARACTER_SELECT_EXTRA_SLOT_CAPACITY);
-	const struct TextFormatValue values[] = {{"active", active}, {"capacity", capacity}};
+	const struct TextFormatValue values[] = {{"active", active}};
 	bool formatted = TextFormat_Apply(prompt, sizeof(prompt), LANG_GetString(LNG_EXPANDED_CHARACTERS_ACTIVE_COUNT), values, len(values));
 	CustomCharacters_DrawPrompt(formatted ? prompt : NULL, ot);
 	FullScreenMenu_DrawGroupedScreenSized(LANG_GetString(LNG_EXPANDED_CHARACTERS_AVAILABLE), CUSTOM_CHARACTERS_LIST_ROWS_PER_ITEM, CUSTOM_CHARACTERS_LIST_ITEM_HEIGHT, count,

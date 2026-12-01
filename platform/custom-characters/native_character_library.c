@@ -22,7 +22,6 @@ struct NativeCharacterScan
 	const struct NativeCharacterMetadata **byDirectory;
 	const struct NativeCharacterMetadata **active;
 	size_t activeCount;
-	size_t capacity;
 	int (*resolveBase)(const char *);
 	bool prepared;
 	size_t count;
@@ -646,36 +645,24 @@ int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *edited)
 	s_nativeCharacterLibrary.prepared = false;
 	if (s_nativeCharacterLibrary.resolveBase != NULL)
 	{
-		NativeCharacterLibrary_PrepareActive(s_nativeCharacterLibrary.capacity, s_nativeCharacterLibrary.resolveBase);
+		NativeCharacterLibrary_PrepareActive(s_nativeCharacterLibrary.resolveBase);
 	}
 	return 1;
 }
 
 // Rebuilt only after a scan or edit, never for each menu row or opponent query.
-void NativeCharacterLibrary_PrepareActive(size_t capacity, int (*resolveBase)(const char *))
+void NativeCharacterLibrary_PrepareActive(int (*resolveBase)(const char *))
 {
 	struct NativeCharacterScan *scan = &s_nativeCharacterLibrary;
-	if (resolveBase == NULL || (scan->prepared && scan->capacity == capacity)) { return; }
-	scan->capacity = capacity;
+	if (resolveBase == NULL || (scan->prepared && scan->resolveBase == resolveBase)) { return; }
 	scan->resolveBase = resolveBase;
-	scan->activeCount = 0;
-	// Saved ON entries reserve their slots before initializing newly installed ones.
-	for (size_t i = 0; i < scan->count; i++)
-	{
-		struct NativeCharacterEntry *item = &scan->items[i];
-		if (item->activationKnown && item->metadata.active && resolveBase(item->metadata.base) >= 0 && scan->activeCount < capacity)
-		{
-			scan->activeCount++;
-		}
-	}
 	size_t admitted = 0;
 	for (size_t i = 0; i < scan->count; i++)
 	{
 		struct NativeCharacterEntry *item = &scan->items[i];
+		// Newly installed characters start active; invalid bases are never active.
 		bool valid = resolveBase(item->metadata.base) >= 0;
-		bool active = item->activationKnown ? item->metadata.active && valid && admitted < capacity
-		                                  : valid && scan->activeCount < capacity;
-		if (!item->activationKnown && active) { scan->activeCount++; }
+		bool active = valid && (!item->activationKnown || item->metadata.active);
 		if (!item->activationKnown || item->metadata.active != active)
 		{
 			char path[NATIVE_CHARACTER_PATH_BYTES];
@@ -708,15 +695,15 @@ int NativeCharacterLibrary_SetActive(const struct NativeCharacterMetadata *entry
 {
 	struct NativeCharacterScan *scan = &s_nativeCharacterLibrary;
 	if (entry == NULL || NativeCharacterLibrary_Find(entry->identity) != entry || scan->resolveBase == NULL) { return 0; }
-	NativeCharacterLibrary_PrepareActive(scan->capacity, scan->resolveBase);
-	if (active && (scan->resolveBase(entry->base) < 0 || (!entry->active && scan->activeCount >= scan->capacity))) { return 0; }
+	NativeCharacterLibrary_PrepareActive(scan->resolveBase);
+	if (active && scan->resolveBase(entry->base) < 0) { return 0; }
 	char path[NATIVE_CHARACTER_PATH_BYTES];
 	const struct NativeIniUpdate update = {"character", "active", active ? "on" : "off"};
 	if (!NativeCharacterLibrary_Join(path, sizeof(path), entry->directory, "character.ini") || !NativeIni_Update(path, &update, 1)) { return 0; }
 	((struct NativeCharacterMetadata *)entry)->active = active;
 	scan->items[NativeCharacterLibrary_IndexOf(entry)].activationKnown = true;
 	scan->prepared = false;
-	NativeCharacterLibrary_PrepareActive(scan->capacity, scan->resolveBase);
+	NativeCharacterLibrary_PrepareActive(scan->resolveBase);
 	return 1;
 }
 
