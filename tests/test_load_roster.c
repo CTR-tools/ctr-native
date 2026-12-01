@@ -2,9 +2,11 @@
 #include <common.h>
 #include <game/LOAD/LOAD_Roster.h>
 #include <race_field.h>
+#include <platform/config/native_config.h>
 
 struct sData sdata_static;
 struct Data data;
+NativeConfig g_config;
 // More than the retail grid shows, so the roster is visibly not capped by it.
 static struct NativeCharacterMetadata s_characters[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY + 4];
 static size_t s_characterCount;
@@ -65,6 +67,13 @@ bool NativeCharacterLibrary_SkinParent(const struct NativeCharacterMetadata *ent
 	*retailID = CustomCharacter_GetBaseID(entry->skinOf);
 	return *retailID >= 0;
 }
+
+static int s_randomCalls;
+s32 RngDeadCoed(struct RngDeadCoedState *state) { (void)state; s_randomCalls++; return 0; }
+b32 MM_Characters_IsCharacterUnlocked(s16 characterID) { return IsUnlocked(characterID); }
+
+// Exercise the actual loader selection loop, not a copy of its roster logic.
+#include <game/LOAD/LOAD_RaceBots.c>
 
 // Each preparation allocates its entries, so release the previous ones first.
 static void PrepareRoster(struct LOAD_Roster *roster, int occupiedDrivers, bool includeCustom, bool unlockedOnly, b32 (*isUnlocked)(s16))
@@ -220,21 +229,27 @@ static void TestSkinRoster(void)
 	memset(sdata->customCharacters, 0, sizeof(sdata->customCharacters));
 	struct NativeCharacterMetadata *polarSkin = &s_characters[2], *customSkin = &s_characters[3];
 	struct NativeCharacterMetadata *chained = &s_characters[4], *parent = &s_characters[1];
+	struct NativeCharacterMetadata *secondPolarSkin = &s_characters[5];
 	strcpy(polarSkin->skinOf, "polar");
 	strcpy(customSkin->skinOf, parent->identity);
 	strcpy(chained->skinOf, customSkin->identity);
+	strcpy(secondPolarSkin->skinOf, "polar");
 	int active = CustomCharacter_PrepareAvailableCount();
 	struct LOAD_Roster roster = {0};
 	PrepareRoster(&roster, 0, true, false, IsUnlocked);
-	CTR_TEST_CHECK_EQ(roster.count, GAME_CHARACTER_COUNT + active - 2, "skins are not families of their own");
+	CTR_TEST_CHECK_EQ(roster.count, GAME_CHARACTER_COUNT + active - 3, "skins are not families of their own");
 	CTR_TEST_CHECK_EQ(CustomCharacter_RosterCount(), roster.count, "the roster count counts families");
 	CTR_TEST_CHECK(FindEntry(&roster, PAPU_PAPU, chained->identity) >= 0, "a skin of a skin is standalone");
 	int polar = FindEntry(&roster, POLAR, NULL);
-	CTR_TEST_CHECK(polar >= 0 && LOAD_RosterMemberCount(&roster.entries[polar]) == 2, "a retail family lists its skin");
+	CTR_TEST_CHECK(polar >= 0 && LOAD_RosterMemberCount(&roster.entries[polar]) == 3, "a retail family lists its skins");
 	struct LOAD_RosterEntry member = LOAD_RosterMember(&roster.entries[polar], 1);
 	CTR_TEST_CHECK(member.custom == polarSkin && member.baseID == PAPU_PAPU, "a skin member keeps its own base");
 	member = LOAD_RosterMember(&roster.entries[polar], 0);
 	CTR_TEST_CHECK(member.custom == NULL && member.baseID == POLAR, "member 0 is the parent");
+	CTR_TEST_CHECK(LOAD_RosterMember(&roster.entries[polar], 1).custom == polarSkin &&
+	               LOAD_RosterMember(&roster.entries[polar], 2).custom == secondPolarSkin &&
+	               CustomCharacter_FamilySkin(POLAR, 2) == NULL,
+	               "family members follow the parent in active library order");
 	int custom = FindEntry(&roster, PAPU_PAPU, parent->identity);
 	CTR_TEST_CHECK(custom >= 0 && LOAD_RosterMember(&roster.entries[custom], 1).custom == customSkin,
 	               "a custom family lists its skin");
@@ -248,16 +263,44 @@ static void TestSkinRoster(void)
 	CTR_TEST_CHECK(FindEntry(&roster, POLAR, NULL) < 0, "Random Unlocked also excludes the family");
 	data.characterIDs[3] = PAPU_PAPU;
 	CustomCharacter_Select(3, customSkin);
+	struct CustomCharacterSelection retained = sdata->customCharacters[3];
 	int before = roster.count;
 	CTR_TEST_CHECK(LOAD_RosterRetainDriver(&roster, 3) && roster.count == before - 1 &&
 	               FindEntry(&roster, PAPU_PAPU, parent->identity) < 0,
 	               "a retained skin consumes its family");
+	CTR_TEST_CHECK(memcmp(&retained, &sdata->customCharacters[3], sizeof(retained)) == 0 &&
+	               strcmp(sdata->customCharacters[3].identity, customSkin->identity) == 0 && data.characterIDs[3] == PAPU_PAPU,
+	               "cup retention preserves the exact skin and its resource snapshot");
+
+	PrepareRoster(&roster, 1, false, false, IsUnlocked);
+	CTR_TEST_CHECK(FindEntry(&roster, POLAR, NULL) < 0 && roster.count == GAME_CHARACTER_COUNT - 1,
+	               "the retail-only pool excludes the human's whole family even with skins installed");
+	for (int i = 0; i < roster.count; i++)
+	{
+		CTR_TEST_CHECK(roster.entries[i].custom == NULL, "the predetermined pool contains only retail candidates");
+	}
+	struct GameTracker tracker = {0};
+	sdata->gGT = &tracker;
+	g_config.botSelectionMode = BOT_SELECTION_PREDETERMINED;
+	s_randomCalls = 0;
+	CustomCharacter_Select(1, customSkin);
+	int selected = LOAD_SelectRaceBots(1, 5, 0);
+	CTR_TEST_CHECK(selected == 5 && s_randomCalls == 0,
+	               "predetermined selection fills the field without drawing random family members");
+	for (int driver = 1; driver < selected; driver++)
+	{
+		CTR_TEST_CHECK(!CustomCharacter_IsSelected(driver) && data.characterIDs[driver] == driver - 1,
+		               "predetermined selection assigns retail racers in roster order and clears stale skins");
+	}
+	CTR_TEST_CHECK(strcmp(sdata->customCharacters[0].identity, polarSkin->identity) == 0,
+	               "predetermined opponents do not change the human's selected skin");
+	sdata->gGT = NULL;
 
 	parent->active = false;
 	CustomCharacter_PrepareAvailableCount();
 	CTR_TEST_CHECK(!CustomCharacter_IsSkin(customSkin), "a skin of an inactive parent is standalone");
 	parent->active = true;
-	polarSkin->skinOf[0] = customSkin->skinOf[0] = chained->skinOf[0] = '\0';
+	polarSkin->skinOf[0] = customSkin->skinOf[0] = chained->skinOf[0] = secondPolarSkin->skinOf[0] = '\0';
 	LOAD_RosterRelease(&roster);
 }
 

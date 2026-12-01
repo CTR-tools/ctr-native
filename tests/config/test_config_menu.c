@@ -301,18 +301,26 @@ void MM_ContentImport_OpenFolder(enum ContentImportFolder folder) { s_trackImpor
 void MM_ContentImport_OpenPatch(void) { s_trackImportOpened += 10; }
 void MM_ContentImport_Reset(void) {}
 static struct NativeCharacterMetadata s_characterFixture;
+static struct NativeCharacterMetadata s_characterChild;
 static bool s_characterInstalled;
+static bool s_characterChildInstalled;
 static int s_characterIconDraws;
 static u32 *s_characterIconOT;
 static int s_characterFrameDraws;
 static size_t s_modelChoices;
 static int s_modelPrepares;
 const char *UI_EngineStats_ClassName(int engine) { (void)engine; return "ENGINE"; }
-size_t NativeCharacterLibrary_Count(void) { return s_characterInstalled ? 1 : 0; }
-const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index) { return s_characterInstalled && index == 0 ? &s_characterFixture : NULL; }
+size_t NativeCharacterLibrary_Count(void) { return (s_characterInstalled ? 1 : 0) + (s_characterChildInstalled ? 1 : 0); }
+const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index)
+{
+	if (s_characterInstalled && index-- == 0) { return &s_characterFixture; }
+	return s_characterChildInstalled && index == 0 ? &s_characterChild : NULL;
+}
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity)
 {
-	return s_characterInstalled && identity != NULL && strcmp(identity, s_characterFixture.identity) == 0 ? &s_characterFixture : NULL;
+	if (identity == NULL) { return NULL; }
+	if (s_characterInstalled && strcmp(identity, s_characterFixture.identity) == 0) { return &s_characterFixture; }
+	return s_characterChildInstalled && strcmp(identity, s_characterChild.identity) == 0 ? &s_characterChild : NULL;
 }
 size_t NativeCharacterLibrary_IndexOf(const struct NativeCharacterMetadata *entry) { (void)entry; return 0; }
 void NativeCharacterLibrary_PrepareActive(int (*resolveBase)(const char *)) { (void)resolveBase; }
@@ -1626,6 +1634,22 @@ static void TestCharacterManagementMenu(void)
 	UpdateCharacterMenu(&menu, BTN_TRIANGLE);
 	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && strcmp(s_characterFixture.skinOf, "polar") == 0,
 	               "back closes the skin menu without changing the saved parent");
+	s_characterFixture.active = true;
+	strcpy(s_characterFixture.skinOf, "missing-parent");
+	CTR_TEST_CHECK(strcmp(CharacterEdit_Value(&s_characterFixture, CHARACTER_MENU_SKIN),
+	                      LANG_GetString(LNG_EXPANDED_CHARACTERS_SKIN_UNAVAILABLE)) == 0 &&
+	               strcmp(s_characterFixture.skinOf, "missing-parent") == 0,
+	               "an unavailable parent is shown without discarding its saved identity");
+	memset(&s_characterChild, 0, sizeof(s_characterChild));
+	strcpy(s_characterChild.identity, "fixture.child");
+	strcpy(s_characterChild.skinOf, s_characterFixture.identity);
+	s_characterChildInstalled = true;
+	s_characterFixture.skinOf[0] = '\0';
+	UpdateCharacterMenu(&menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && s_characterFixture.skinOf[0] == '\0' &&
+	               s_customCharactersMessage == LANG_GetString(LNG_EXPANDED_CHARACTERS_SKIN_HAS_CHILDREN),
+	               "a parent with an installed inactive skin cannot become a skin and explains why");
+	s_characterChildInstalled = false;
 	for (int i = 0; i < GAME_CHARACTER_COUNT; i++) { data.MetaDataCharacters[i].name_Debug = oldNames[i]; }
 	s_strings[0] = oldString;
 	MM_CustomCharacters_Open(&menu, false);
