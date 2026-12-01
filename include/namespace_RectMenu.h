@@ -137,6 +137,7 @@ struct MenuRow
 struct FullScreenMenu_Scroll
 {
 	int offset; // first visible row
+	int visibleRows; // rows shown at once; 0 for the shared default
 };
 
 struct RectMenu
