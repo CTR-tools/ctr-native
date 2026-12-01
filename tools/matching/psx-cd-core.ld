@@ -17,7 +17,13 @@ SECTIONS
     .resident_block_4 0x800719a8 : SUBALIGN(4) { KEEP(*(.CdReset)) }
     .resident_block_5 0x800719c8 : SUBALIGN(4) { KEEP(*(.CdSetDebug)) }
     .resident_block_6 0x800719fc : SUBALIGN(4) { KEEP(*(.CdSyncCallback)) }
-    .resident_block_7 0x80071a10 : SUBALIGN(4) { KEEP(*(.CdReadyCallback)) }
+    .resident_block_7 0x80071a10 : SUBALIGN(4)
+    {
+        KEEP(*(.CdReadyCallback))
+        KEEP(*(.CdControl))
+        KEEP(*(.CdControlF))
+        KEEP(*(.CdControlB))
+    } = 0
     .resident_block_8 0x80071e64 : SUBALIGN(4) { KEEP(*(.CdIntToPos)) }
     .resident_block_9 0x80071f68 : SUBALIGN(4) { KEEP(*(.CdPosToInt)) }
     .resident_block_10 0x8007b194 : SUBALIGN(4)

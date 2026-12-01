@@ -144,9 +144,6 @@ struct PsxSdkRodataCdTables
 struct PsxSdkRodataCdBiosTail
 {
 	char cdBiosId[56];
-	char cdInitLabel[12];
-	char cdAddrFmt[12];
-	char cdDatasyncName[24];
 };
 
 const struct PsxSdkRodataCdNone psxSdkRodataCdNone CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_none") = {
@@ -244,9 +241,6 @@ const struct PsxSdkRodataCdTables psxSdkRodataCdTables CTR_PSX_MATCH_SECTION(".r
 
 const struct PsxSdkRodataCdBiosTail psxSdkRodataCdBiosTail CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_bios_tail") = {
     "$Id: bios.c,v 1.86 1997/03/28 07:42:42 makoto Exp yos $",
-    "CD_init:",
-    "addr=%08x\n",
-    "CD_datasync",
 };
 
 const u8 psxSdkRodataTailPad[5] CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_tail_pad") = {0};

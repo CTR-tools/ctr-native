@@ -226,6 +226,8 @@
 #include "PSX/PSX_SDK_CdInit.c"
 #include "PSX/PSX_SDK_CdBiosIntr.c"
 #include "PSX/PSX_SDK_CdBios.c"
+#include "PSX/PSX_SDK_CdBiosInit.c"
+#include "PSX/PSX_SDK_CdControl.c"
 #include "PSX/PSX_SDK_CdDma.c"
 #include "PSX/PSX_SDK_SpuIrq.c"
 #include "PSX/PSX_SDK_SpuAnyVoice.c"

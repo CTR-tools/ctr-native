@@ -45,5 +45,5 @@ ASSERT(ADDR(.rdata.psx_sdk_intr_pad) == 0x80011f89 && SIZEOF(.rdata.psx_sdk_intr
 ASSERT(ADDR(.rdata.psx_sdk_cd_err) == 0x80012070 && SIZEOF(.rdata.psx_sdk_cd_err) == 0x20, "SDK CD error rodata mismatch")
 ASSERT(ADDR(.rdata.psx_sdk_mdec_pad) == 0x800120f9 && SIZEOF(.rdata.psx_sdk_mdec_pad) == 0x7, "SDK MDEC pad rodata mismatch")
 ASSERT(ADDR(.rdata.psx_sdk_cd_tables) == 0x80012148 && SIZEOF(.rdata.psx_sdk_cd_tables) == 0x144, "SDK CD tables rodata mismatch")
-ASSERT(ADDR(.rdata.psx_sdk_cd_bios_tail) == 0x80012348 && SIZEOF(.rdata.psx_sdk_cd_bios_tail) == 0x68, "SDK CD bios tail rodata mismatch")
+ASSERT(ADDR(.rdata.psx_sdk_cd_bios_tail) == 0x80012348 && SIZEOF(.rdata.psx_sdk_cd_bios_tail) == 0x38, "SDK CD bios tail rodata mismatch")
 ASSERT(ADDR(.rdata.psx_sdk_tail_pad) == 0x800123db && SIZEOF(.rdata.psx_sdk_tail_pad) == 0x5, "SDK rodata tail pad mismatch")

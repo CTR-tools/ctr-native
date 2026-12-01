@@ -943,7 +943,7 @@
           "symbol": "psxSdkRodataCdBiosTail",
           "symbol_address": "0x80012348",
           "offset": "0x0",
-          "size": "0x68"
+          "size": "0x38"
         },
         {
           "output_section": ".rdata.psx_sdk_tail_pad",
@@ -6190,16 +6190,19 @@
         "game/PSX/PSX_SDK_CDState.c",
         "game/PSX/PSX_SDK_CdReset.c",
         "game/PSX/PSX_SDK_CdBiosIntr.c",
-        "game/PSX/PSX_SDK_CdBios.c"
+        "game/PSX/PSX_SDK_CdBios.c",
+        "game/PSX/PSX_SDK_CdControl.c"
       ],
       "source_flags": {
         "game/PSX/PSX_SDK_CdReset.c": ["-fno-delayed-branch"],
         "game/PSX/PSX_SDK_CdBiosIntr.c": ["-mno-split-addresses"],
-        "game/PSX/PSX_SDK_CdBios.c": ["-mno-split-addresses"]
+        "game/PSX/PSX_SDK_CdBios.c": ["-mno-split-addresses"],
+        "game/PSX/PSX_SDK_CdControl.c": ["-mno-split-addresses", "-mframed-return-boundary=on", "-fno-schedule-insns"]
       },
       "source_assemblers": {
         "game/PSX/PSX_SDK_CdBiosIntr.c": "gnu-as",
-        "game/PSX/PSX_SDK_CdBios.c": "gnu-as"
+        "game/PSX/PSX_SDK_CdBios.c": "gnu-as",
+        "game/PSX/PSX_SDK_CdControl.c": "gnu-as"
       },
       "code_intervals": [
         {"start_symbol": "CdStatus", "end_symbol": "CdMode"},
@@ -6209,7 +6212,7 @@
         {"start_symbol": "CdReset", "end_symbol": "CdSetDebug"},
         {"start_symbol": "CdSetDebug", "end_symbol": "CdReady"},
         {"start_symbol": "CdSyncCallback", "end_symbol": "CdReadyCallback"},
-        {"start_symbol": "CdReadyCallback", "end_symbol": "CdControl"},
+        {"start_symbol": "CdReadyCallback", "end_symbol": "CdGetSector"},
         {"start_symbol": "CdIntToPos", "end_symbol": "CdPosToInt"},
         {"start_symbol": "CdPosToInt", "end_symbol": "CdInit"},
         {"start_symbol": "psxCdBiosIntr", "end_symbol": "LOAD_InitCDvol"}
@@ -6250,7 +6253,50 @@
         "psxCdDataEndResult": "0x8009ec70",
         "psxCdAlarmVSync": "0x8009ec78",
         "psxCdAlarmCount": "0x8009ec7c",
-        "psxCdAlarmTag": "0x8009ec80"
+        "psxCdAlarmTag": "0x8009ec80",
+        "psxCdCmdNeedsLoc": "0x8008ac90"
+      }
+    },
+    {
+      "name": "psx-sdk-cd-bios-init",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "symbol_prefix": "",
+      "source": "game/PSX/PSX_SDK_CdBiosInit.c",
+      "code_intervals": [
+        {"start_symbol": "CD_init", "end_symbol": "CD_ReadSectorController"}
+      ],
+      "linker_script": "tools/matching/psx-cd-bios-init.ld",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses", "-mframed-return-boundary=on"],
+      "small_data_limit": 0,
+      "assembler": "gnu-as",
+      "linked_block": {
+        "rodata_address": "0x80012380",
+        "rodata_size": 48
+      },
+      "link_symbols": {
+        "CD_cbsync": "0x8008c41c",
+        "CD_cbready": "0x8008c420",
+        "CD_status": "0x8008c428",
+        "CD_status1": "0x8008c42c",
+        "CD_mode": "0x8008c438",
+        "CD_com": "0x8008c439",
+        "psxCdComStr": "0x8008c440",
+        "psxCdIntStr": "0x8008c4c0",
+        "psxCdReg0": "0x8008c6e0",
+        "psxCdReg2": "0x8008c6e8",
+        "psxCdReg3": "0x8008c6ec",
+        "CD_resetWordReg": "0x8008c6f0",
+        "CD_controllerState": "0x8008c6f8",
+        "psxCdDebugAddrs": "0x8008c6fc",
+        "psxCdDmaChcr": "0x8008c724",
+        "psxCdAlarmVSync": "0x8009ec78",
+        "psxCdAlarmCount": "0x8009ec7c",
+        "psxCdAlarmTag": "0x8009ec80",
+        "psxCdTimeoutPrefix": "0x8001228c",
+        "psxCdTimeoutFmt": "0x8001229c"
       }
     },
     {

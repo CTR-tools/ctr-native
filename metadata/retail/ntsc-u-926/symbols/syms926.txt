@@ -1385,6 +1385,7 @@
 8007c044 CD_ResetController
 8007c118 LOAD_InitCDvol
 8007c208 CD_init // PSYQ libcd internal; debug string "CD_init:"; not gameplay LOAD_InitCD
+8007c3e8 CD_datasync
 8007c550 CD_ReadSectorController
 8007c650 CD_ReadSectorAsyncController
 8007c73c CD_SetDataCallback
