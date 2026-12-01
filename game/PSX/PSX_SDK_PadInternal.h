@@ -87,12 +87,13 @@ struct PsxPadSioHw
 	volatile u16 stat;
 	u16 pad6;
 	volatile u16 mode;
-	// NOTE(aalhendi): Keep ctrl non-volatile so psxPadIntrCheck places its
-	// reset store in the early-exit jump delay slot; polling and read-modify-
-	// write sites qualify accesses via *(volatile u16 *)&sio->ctrl.
+	// NOTE(aalhendi): Keep ctrl and baud non-volatile so psxPadIntrCheck places
+	// its reset store in the early-exit delay slot and psxPadComRecvData folds
+	// its baud check into lhu without redundant masking; hardware write/poll
+	// sites qualify accesses via *(volatile u16 *)&sio->{ctrl,baud}.
 	u16 ctrl;
 	u16 padc;
-	volatile u16 baud;
+	u16 baud;
 };
 
 extern void (*psxPadEndComCb)(s32 status);
@@ -123,6 +124,7 @@ extern volatile u32 *psxPadIrqRegs;
 extern struct PsxPadSioHw *psxPadSioBase;
 extern s32 psxPadRecvBytes;
 extern s32 psxPadComState;
+extern s32 psxPadMtapActive;
 extern s32 (*psxPadStepTable[5])(struct PsxPadSlot *);
 extern s32 psxPadPortStatus[2];
 extern volatile u16 *psxPadSioRegs;
@@ -162,6 +164,8 @@ extern s32 psxPadTransStart(struct PsxPadSlot *slot, s32 val);
 extern s32 psxPadTransByte(struct PsxPadSlot *slot, s32 byte);
 extern s32 psxPadWaitAck(void);
 extern void psxPadWaitRxRdy(void);
+extern s32 _padComRecvHeader(struct PsxPadSlot *slot);
+extern s32 psxPadComRecvData(struct PsxPadSlot *slot);
 extern s32 _padGetActSize(struct PsxPadSlot *slot);
 extern s32 _padLoadActInfo(struct PsxPadSlot *slot, u8 *buf);
 extern void _padSendLoadActInfo(struct PsxPadSlot *slot);

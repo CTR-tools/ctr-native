@@ -50,7 +50,7 @@ s32 psxPadIntrCheck(void)
 				{
 					psxPadStepPort(&psxPadRootSlots[psxPadPollCur]);
 				}
-				psxPadSioBase->baud = 0x88u;
+				*(volatile u16 *)&psxPadSioBase->baud = 0x88u;
 			}
 		}
 	}
@@ -62,7 +62,7 @@ s32 psxPadStartPort(struct PsxPadSlot *slot)
 	*(volatile u16 *)&psxPadSioBase->ctrl = 0x40u;
 	*(volatile u16 *)&psxPadSioBase->ctrl = 0;
 	psxPadSioBase->mode = 0x0du;
-	psxPadSioBase->baud = 0x88u;
+	*(volatile u16 *)&psxPadSioBase->baud = 0x88u;
 	_padStartWait(slot->mtapType == 8 ? 80u : 145u);
 	{
 		// NOTE(aalhendi): Pin the SIO base pointer in $a0 so the port-select
@@ -289,7 +289,7 @@ s32 psxPadTransStart(struct PsxPadSlot *slot, s32 txByte)
 		irq = psxPadIrqRegs;
 		CTR_PSX_ORDER_VALUES(sio, irq);
 		raw = sio->data;
-		sio->baud = (u16)baud;
+		*(volatile u16 *)&sio->baud = (u16)baud;
 		CTR_PSX_KEEP_VALUE(raw);
 		if ((*irq & 0x80u) == 0)
 		{
@@ -373,11 +373,11 @@ s32 psxPadTransByte(struct PsxPadSlot *slot, s32 txByte)
 		rx = raw & 0xff;
 		if (rlen != 0 || (rx >> 4) != 8)
 		{
-			sio->baud = (u16)baud;
+			*(volatile u16 *)&sio->baud = (u16)baud;
 		}
 		else
 		{
-			sio->baud = 0x22u;
+			*(volatile u16 *)&sio->baud = 0x22u;
 		}
 	}
 	{

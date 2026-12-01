@@ -1328,7 +1328,7 @@
 80078068 TestEvent
 80078078 open
 80078088 firstfile
-80078224 ------ called by firstfile
+80078224 psxFirstFileHook
 80078328 CloseEvent
 80078338 _card_load
 80078348 sprintf
@@ -1398,6 +1398,7 @@
 8007c970 _clearIntrVSyncTable
 8007c9a0 PSX_SDK_IntrVSync_EndOfFile // Code/padding endpoint; separate SDK version metadata follows.
 8007c9a8 puts
+8007c9b8 PSX_BIOS_Puts_EndOfFile // 16-byte alignment padding before ChangeClearPAD.
 8007c9c0 ChangeClearPAD
 8007c9d0 ChangeClearRCnt
 8007c9e0 psxPadIntrHandler
@@ -1427,6 +1428,7 @@
 8007dfb4 _padComSendCmd
 8007e08c _padComRecvId
 8007e138 _padComRecvHeader
+8007e1fc psxPadComRecvData
 8007e740 _mtapInit
 8007e858 _mtapResetSlot
 8007e8cc _mtapEndCom

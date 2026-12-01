@@ -6063,6 +6063,10 @@
           "end_symbol": "startIntrVSync"
         },
         {
+          "start_symbol": "puts",
+          "end_symbol": "PSX_BIOS_Puts_EndOfFile"
+        },
+        {
           "start_symbol": "ChangeClearPAD",
           "end_symbol": "ChangeClearRCnt"
         },
@@ -6894,11 +6898,13 @@
       "symbol_prefix": "",
       "sources": [
         "game/PSX/PSX_SDK_CardInit.c",
-        "game/PSX/PSX_SDK_CardControl.c"
+        "game/PSX/PSX_SDK_CardControl.c",
+        "game/PSX/PSX_SDK_FirstFile.c"
       ],
       "code_intervals": [
         {"start_symbol": "InitCARD", "end_symbol": "write"},
-        {"start_symbol": "_card_clear", "end_symbol": "format"}
+        {"start_symbol": "_card_clear", "end_symbol": "format"},
+        {"start_symbol": "firstfile", "end_symbol": "CloseEvent"}
       ],
       "linker_script": "tools/matching/psx-card.ld",
       "include_directories": ["include"],
@@ -6906,15 +6912,21 @@
       "source_flags": {
         "game/PSX/PSX_SDK_CardControl.c": ["-mframed-return-boundary=on"]
       },
+      "source_assemblers": {
+        "game/PSX/PSX_SDK_FirstFile.c": "gnu-as"
+      },
       "small_data_limit": 0,
       "aspsx_version": "2.77",
       "linked_block": {},
       "function_padding": {
         "StopCARD": 4,
-        "_card_clear": 12
+        "_card_clear": 12,
+        "psxFirstFileHook": 4
       },
       "link_symbols": {
-        "_patch_card_entry": "0x800806e8"
+        "_patch_card_entry": "0x800806e8",
+        "psxFirstFileOrigCb": "0x8009ebac",
+        "psxFirstFileDevName": "0x8009ebb4"
       }
     },
     {
@@ -7351,13 +7363,13 @@
         "game/PSX/PSX_SDK_PadCore.c",
         "game/PSX/PSX_SDK_PadGas.c",
         "game/PSX/PSX_SDK_PadPortFramed.c",
-        "game/PSX/PSX_SDK_PadPort.c"
+        "game/PSX/PSX_SDK_PadPort.c",
+        "game/PSX/PSX_SDK_PadComRecv.c"
       ],
       "code_intervals": [
         {"start_symbol": "PadGetState", "end_symbol": "strcpy"},
         {"start_symbol": "psxPadIntrHandler", "end_symbol": "PadSetCmd"},
-        {"start_symbol": "_padSendAtLoadInfo", "end_symbol": "_padComRecvHeader"},
-        {"start_symbol": "_mtapInit", "end_symbol": "_mtapHeaderCb"},
+        {"start_symbol": "_padSendAtLoadInfo", "end_symbol": "_mtapHeaderCb"},
         {"start_symbol": "_mtapResolvePort", "end_symbol": "_mtapRecvAuto"},
         {"start_symbol": "_mtapFailAuto", "end_symbol": "SysDeqIntRP"},
         {"start_symbol": "ReadInitPadFlag", "end_symbol": "InitCARD2"}
@@ -7372,7 +7384,8 @@
       "source_assemblers": {
         "game/PSX/PSX_SDK_PadGas.c": "gnu-as",
         "game/PSX/PSX_SDK_PadPortFramed.c": "gnu-as",
-        "game/PSX/PSX_SDK_PadPort.c": "gnu-as"
+        "game/PSX/PSX_SDK_PadPort.c": "gnu-as",
+        "game/PSX/PSX_SDK_PadComRecv.c": "gnu-as"
       },
       "small_data_limit": 0,
       "aspsx_version": "2.77",
@@ -7389,6 +7402,7 @@
         "_padRecvActAlign": 4,
         "_padRecvMainMode": 12,
         "PadInfoAct": 12,
+        "psxPadComRecvData": 8,
         "_mtapCanExecCmd": 12
       },
       "link_symbols": {
@@ -7420,6 +7434,7 @@
         "psxPadSioBase": "0x8008c7e4",
         "psxPadRecvBytes": "0x8008c7e8",
         "psxPadComState": "0x8008c7ec",
+        "psxPadMtapActive": "0x8008c7f0",
         "psxPadStepTable": "0x8008c7f4",
         "psxPadPortStatus": "0x8008c814",
         "psxPadSioRegs": "0x8008c81c",

@@ -105,6 +105,9 @@ PSX_BIOS_CALL_GATE(DeliverEvent,
 PSX_BIOS_CALL_GATE(GPU_cw,
                   "GPU_cw:\n",
                   PSX_BIOS_VECTOR_A, "0x49");
+PSX_BIOS_CALL_GATE(puts,
+                  "puts:\n",
+                  PSX_BIOS_VECTOR_B, "0x3f");
 PSX_BIOS_CALL_GATE(ChangeClearPAD,
                   "ChangeClearPAD:\n",
                   PSX_BIOS_VECTOR_B, "0x5b");
