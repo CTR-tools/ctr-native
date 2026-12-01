@@ -45,6 +45,9 @@ PSX_BIOS_CALL_GATE(memcpy,
 PSX_BIOS_CALL_GATE(strlen,
                   "strlen:\n",
                   PSX_BIOS_VECTOR_A, "0x1b");
+PSX_BIOS_CALL_GATE(_96_remove,
+                  "_96_remove:\n",
+                  PSX_BIOS_VECTOR_A, "0x72");
 PSX_BIOS_CALL_GATE(_96_init,
                   "_96_init:\n",
                   PSX_BIOS_VECTOR_A, "0x71");

@@ -1306,6 +1306,7 @@
 80077cec GetVideoMode
 80077d08 PSX_SDK_VideoMode_EndOfFile // Code/padding endpoint; separate SDK version metadata follows.
 80077d10 _96_remove
+80077d20 PSX_BIOS_96Remove_EndOfFile // 8-byte alignment padding before _96_init.
 80077d28 _96_init
 80077d38 SetDefDrawEnv
 80077df8 SetDefDispEnv

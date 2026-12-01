@@ -825,21 +825,6 @@
       "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
       "small_data_limit": 0,
       "aspsx_version": "2.77",
-      "address_aliases": {
-        "psxVsprintfCaseL": "0x80078624",
-        "psxVsprintfCaseDefault": "0x80078ad0",
-        "psxVsprintfCaseXUpper": "0x800788dc",
-        "psxVsprintfCaseC": "0x800789f0",
-        "psxVsprintfCaseD": "0x80078650",
-        "psxVsprintfCaseH": "0x8007860c",
-        "psxVsprintfCaseLong": "0x80078618",
-        "psxVsprintfCaseN": "0x80078a9c",
-        "psxVsprintfCaseO": "0x800787c8",
-        "psxVsprintfCaseP": "0x800788c8",
-        "psxVsprintfCaseS": "0x80078a10",
-        "psxVsprintfCaseU": "0x800786a8",
-        "psxVsprintfCaseXLower": "0x800788e8"
-      },
       "data_ranges": [
         {
           "output_section": ".rdata.psx_sdk_cd_none",
@@ -933,11 +918,11 @@
           "size": "0x7"
         },
         {
-          "output_section": ".rdata.psx_sdk_vsprintf_dma",
-          "symbol": "psxSdkRodataVsprintfDma",
-          "symbol_address": "0x80011f90",
+          "output_section": ".rdata.psx_sdk_cd_dma_err",
+          "symbol": "psxSdkRodataCdDmaErr",
+          "symbol_address": "0x80012070",
           "offset": "0x0",
-          "size": "0x120"
+          "size": "0x40"
         },
         {
           "output_section": ".rdata.psx_sdk_mdec_pad",
@@ -5985,6 +5970,10 @@
           "end_symbol": "SetVideoMode"
         },
         {
+          "start_symbol": "_96_remove",
+          "end_symbol": "PSX_BIOS_96Remove_EndOfFile"
+        },
+        {
           "start_symbol": "_96_init",
           "end_symbol": "SetDefDrawEnv"
         },
@@ -6771,19 +6760,32 @@
       "artifact": "exe",
       "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
       "symbol_prefix": "Spu",
-      "source": "game/PSX/PSX_SDK_SpuVoice.c",
+      "sources": [
+        "game/PSX/PSX_SDK_SpuVoice.c",
+        "game/PSX/PSX_SDK_SpuVoiceStartAddr.c"
+      ],
       "code_intervals": [
         {"start_symbol": "SpuSetVoicePitch", "end_symbol": "SpuSetCommonCDMix"},
-        {"start_symbol": "SpuSetVoiceVolume", "end_symbol": "SpuSetVoiceStartAddr"}
+        {"start_symbol": "SpuSetVoiceVolume", "end_symbol": "EnterCriticalSection"}
       ],
       "linker_script": "tools/matching/psx-spu-voice.ld",
       "include_directories": ["include"],
       "forced_includes": ["tools/matching/namespaces/psx-spu-setters/retail_symbols.h"],
-      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses", "-mprivate-frame-sw-jump=on"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+      "source_flags": {
+        "game/PSX/PSX_SDK_SpuVoice.c": ["-mprivate-frame-sw-jump=on"],
+        "game/PSX/PSX_SDK_SpuVoiceStartAddr.c": ["-mframed-return-boundary=on"]
+      },
+      "source_assemblers": {
+        "game/PSX/PSX_SDK_SpuVoiceStartAddr.c": "gnu-as"
+      },
       "small_data_limit": 0,
       "aspsx_version": "2.77",
       "linked_block": {},
-      "function_padding": {"SpuSetVoiceVolume": 4}
+      "function_padding": {
+        "SpuSetVoiceVolume": 4,
+        "SpuSetVoiceStartAddr": 12
+      }
     },
     {
       "name": "psx-sdk-spu-transfer-state",
@@ -6885,12 +6887,14 @@
         "game/PSX/PSX_SDK_Callback.c",
         "game/PSX/PSX_SDK_GpuDma.c",
         "game/PSX/PSX_SDK_RCnt.c",
-        "game/PSX/PSX_SDK_MemMove.c"
+        "game/PSX/PSX_SDK_MemMove.c",
+        "game/PSX/PSX_SDK_Sprintf.c"
       ],
       "code_intervals": [
         {"start_symbol": "ResetCallback", "end_symbol": "StopCallback"},
         {"start_symbol": "BreakDraw", "end_symbol": "memcpy"},
-        {"start_symbol": "memmove", "end_symbol": "_card_info"}
+        {"start_symbol": "memmove", "end_symbol": "_card_info"},
+        {"start_symbol": "sprintf", "end_symbol": "strcat"}
       ],
       "linker_script": "tools/matching/psx-system.ld",
       "include_directories": ["include"],
@@ -6898,12 +6902,19 @@
       "source_flags": {
         "game/PSX/PSX_SDK_Callback.c": ["-mframed-return-boundary=on"]
       },
+      "source_assemblers": {
+        "game/PSX/PSX_SDK_Sprintf.c": "gnu-as"
+      },
       "small_data_limit": 0,
       "aspsx_version": "2.77",
-      "linked_block": {},
+      "linked_block": {
+        "rodata_address": "0x80011f90",
+        "rodata_size": 224
+      },
       "function_padding": {
         "ResetRCnt": 4,
-        "memmove": 4
+        "memmove": 4,
+        "sprintf": 12
       },
       "link_symbols": {
         "psxCallbackDispatch": "0x8008c020",
@@ -6912,7 +6923,8 @@
         "psxGpuStat": "0x8008c084",
         "psxIntReg": "0x8008c094",
         "psxRCntRegs": "0x8008c098",
-        "psxRCntIrqMasks": "0x8008c09c"
+        "psxRCntIrqMasks": "0x8008c09c",
+        "psxFmtDefault": "0x8008c0d4"
       }
     },
     {

@@ -1,6 +1,10 @@
 OUTPUT_ARCH(mips)
 SECTIONS
 {
+    .rodata 0x80011f90 : SUBALIGN(4) {
+        *(.rodata) *(.rodata.*)
+        . = 0xe0;
+    } = 0
     .resident_block_0 0x800771c4 : SUBALIGN(4) {
         KEEP(*(.ResetCallback))
         KEEP(*(.InterruptCallback))
@@ -18,6 +22,9 @@ SECTIONS
     } = 0
     .resident_block_2 0x80077e38 : SUBALIGN(4) {
         KEEP(*(.memmove)) . = 0x70;
+    } = 0
+    .resident_block_3 0x80078348 : SUBALIGN(4) {
+        KEEP(*(.sprintf)) . = 0x890;
     } = 0
     /DISCARD/ : { *(.reginfo) *(.MIPS.abiflags) *(.pdr) *(.gnu.attributes) *(.comment) }
 }

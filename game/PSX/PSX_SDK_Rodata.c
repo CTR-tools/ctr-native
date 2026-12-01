@@ -1,23 +1,9 @@
 #include <ctr_compiler.h>
 #include <macros.h>
 
-// NOTE(aalhendi): Retail PsyQ 4.4 read-only string literals and compiler switch
-// jump tables across 0x80011a30..0x800123e0 (excluding ranges already owned by
-// matched PSX SDK code targets). Retail branch targets resolve via linker
-// symbols; native builds do not compile this unit.
-extern void psxVsprintfCaseL(void);
-extern void psxVsprintfCaseDefault(void);
-extern void psxVsprintfCaseXUpper(void);
-extern void psxVsprintfCaseC(void);
-extern void psxVsprintfCaseD(void);
-extern void psxVsprintfCaseH(void);
-extern void psxVsprintfCaseLong(void);
-extern void psxVsprintfCaseN(void);
-extern void psxVsprintfCaseO(void);
-extern void psxVsprintfCaseP(void);
-extern void psxVsprintfCaseS(void);
-extern void psxVsprintfCaseU(void);
-extern void psxVsprintfCaseXLower(void);
+// NOTE(aalhendi): Retail PsyQ 4.4 read-only string literals across
+// 0x80011a30..0x800123e0 (excluding ranges already owned by matched PSX SDK
+// code targets). Native builds do not compile this unit.
 
 struct PsxSdkRodataCdNone
 {
@@ -110,12 +96,8 @@ struct PsxSdkRodataIntrPad
 	char alignPad[7];
 };
 
-struct PsxSdkRodataVsprintfDma
+struct PsxSdkRodataCdDmaErr
 {
-	char hexUpper[20];
-	char hexLower[20];
-	const void *vsprintfJumpTable[45];
-	u32 vsprintfTablePad;
 	char cdCmdError[16];
 	char cdIsoMagic2[16];
 	char dmaStatusErr[32];
@@ -246,24 +228,7 @@ const struct PsxSdkRodataIntrPad psxSdkRodataIntrPad CTR_PSX_MATCH_SECTION(".rda
     {0},
 };
 
-const struct PsxSdkRodataVsprintfDma psxSdkRodataVsprintfDma CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_vsprintf_dma") = {
-    "0123456789ABCDEF",
-    "0123456789abcdef",
-    {
-        (const void *)psxVsprintfCaseL,       (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
-        (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
-        (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
-        (const void *)psxVsprintfCaseXUpper,  (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
-        (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
-        (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseC,
-        (const void *)psxVsprintfCaseD,       (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
-        (const void *)psxVsprintfCaseH,       (const void *)psxVsprintfCaseD,       (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
-        (const void *)psxVsprintfCaseLong,    (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseN,       (const void *)psxVsprintfCaseO,
-        (const void *)psxVsprintfCaseP,       (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseS,
-        (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseU,       (const void *)psxVsprintfCaseDefault, (const void *)psxVsprintfCaseDefault,
-        (const void *)psxVsprintfCaseXLower,
-    },
-    0,
+const struct PsxSdkRodataCdDmaErr psxSdkRodataCdDmaErr CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_dma_err") = {
     "Command Error: ",
     "CD001",
     "DMA STATUS ERROR %x\n",
