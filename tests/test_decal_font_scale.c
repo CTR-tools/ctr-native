@@ -30,6 +30,18 @@ static size_t s_characterCount = 3;
 static int s_iconUploads;
 
 size_t NativeCharacterLibrary_Count(void) { return s_characterCount; }
+
+// One record table: the entries and their custom character identities.
+static struct HighScoreEntry s_records[2];
+static uint64_t s_recordIdentities[2];
+uint64_t *GAMEPROG_HighScoreIdentity(const struct HighScoreEntry *entry)
+{
+	for (size_t index = 0; index < len(s_records); index++)
+	{
+		if (entry == &s_records[index]) { return &s_recordIdentities[index]; }
+	}
+	return NULL;
+}
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Get(size_t index)
 {
 	return index < s_characterCount ? &s_characters[index] : NULL;
@@ -199,6 +211,36 @@ static void TestCustomCharacterIcons(void)
 	CTR_TEST_CHECK_EQ(bind->code[0] & 0xffffff, 102, "AI portraits use the same generic host-texture drawing path");
 	CustomCharacter_Select(bot, NULL);
 	CTR_TEST_CHECK(LOAD_GetCharacterIcon(Character_FromDriver(bot)) == &s_icon, "a retail AI on the same base does not borrow the custom portrait");
+}
+
+static void TestRecordCharacterIcons(void)
+{
+	CTR_TEST_SECTION("records show the custom character that set them while it is installed");
+	LOAD_ResetCharacterIcons();
+	CustomCharacter_ClearDriversFrom(0);
+	s_characterCount = 1;
+	snprintf(s_characters[0].identity, sizeof(s_characters[0].identity), "record-holder");
+	strcpy(s_characters[0].base, "polar");
+	strcpy(s_characters[0].iconPixels, "icon-0");
+	LOAD_PrepareCharacterIcons();
+	data.characterIDs[0] = POLAR;
+	CustomCharacter_Select(0, &s_characters[0]);
+	s_records[0].characterID = POLAR;
+	s_records[1].characterID = POLAR;
+	s_recordIdentities[0] = CustomCharacter_DriverRecordIdentity(0);
+	s_recordIdentities[1] = CUSTOM_CHARACTER_RECORD_RETAIL;
+	struct Icon *custom = LOAD_GetCharacterIcon(Character_FromHighScore(&s_records[0]));
+	CTR_TEST_CHECK(custom == LOAD_GetCharacterIcon(Character_FromDriver(0)) && custom != &s_icon,
+	               "a record keeps the portrait of the custom character that set it");
+	CTR_TEST_CHECK(LOAD_GetCharacterIcon(Character_FromHighScore(&s_records[1])) == &s_icon,
+	               "a retail record on the same base keeps the retail portrait");
+	strcpy(s_characters[0].identity, "uninstalled");
+	CTR_TEST_CHECK(Character_FromHighScore(&s_records[0]).identity == NULL && Character_FromHighScore(&s_records[0]).baseID == POLAR,
+	               "a record of a missing character falls back to its saved base");
+	strcpy(s_characters[0].identity, "record-holder");
+	CTR_TEST_CHECK(Character_FromHighScore(&s_records[0]).identity == s_characters[0].identity,
+	               "reinstalling the character restores the record's identity");
+	CustomCharacter_Select(0, NULL);
 }
 
 static void TestAdventureCharacterIcons(void)
@@ -622,6 +664,7 @@ int main(void)
 		}
 	}
 	TestCustomCharacterIcons();
+	TestRecordCharacterIcons();
 	TestAdventureCharacterIcons();
 	TestHostIconTextures();
 	return CtrTest_Summary();

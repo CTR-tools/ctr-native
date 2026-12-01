@@ -569,6 +569,8 @@ struct GhostProfile
 	// 0x34 -- size of struct
 };
 
+enum { MEMCARD_GHOST_PROFILE_COUNT = 7 };
+
 enum GameOptionsVolume
 {
 	GAME_OPTIONS_VOLUME_FX,

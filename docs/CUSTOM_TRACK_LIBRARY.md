@@ -29,7 +29,8 @@ from it are invalid after refresh; runtime IDs are assigned in scan order and
 must not be persisted or used as retail table indices. Custom IDs range from
 `0x100` to `0x7fff`. High scores and ghosts use the stable identity plus hashes
 of both LEV and VRM, not the runtime ID. One-lap debug races do not persist
-three-lap records.
+three-lap records. Record files also store the custom character of each entry
+([character references](CUSTOM_CHARACTERS_IMPLEMENTATION.md#records-and-ghosts)).
 
 The scan checks file presence and derives mode hints from the LEV, but does not
 certify that a track is playable. Folder import and on-demand reads check LEV

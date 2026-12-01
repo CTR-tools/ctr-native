@@ -126,6 +126,8 @@ void GAMEPROG_AdvPercent(struct AdvProgress *adv);
 void GAMEPROG_NewGame_OnBoot(void);
 void GAMEPROG_GetPtrHighScoreTrack(void);
 struct HighScoreTrack *GAMEPROG_CustomHighScoreTrack(int levelID);
+// The custom character identity slot of a record entry, NULL when the entry is not a record.
+uint64_t *GAMEPROG_HighScoreIdentity(const struct HighScoreEntry *entry);
 void GAMEPROG_CustomBeginLevel(int levelID);
 void GAMEPROG_CustomSaveHighScore(int levelID);
 int GAMEPROG_CustomLoadGhost(int levelID, struct GhostHeader *ghost);
@@ -530,6 +532,7 @@ u8 MEMCARD_EraseFile(int slotIdx, char *srcString);
 int MEMCARD_HandleEvent(void);
 u8 MEMCARD_WaitForHwEvent(void);
 u8 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int memcardFileSize, u32 loadFlags);
+bool MEMCARD_ReadPrefix(int slotIdx, const char *name, u8 *dst, int byteCount);
 u8 MEMCARD_Save(int slotIdx, char *name, char *icon, u8 *ptrMemcard, int memcardFileSize, u32 saveFlags);
 
 void RaceConfig_LoadGameOptions(void);

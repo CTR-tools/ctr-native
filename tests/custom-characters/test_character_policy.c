@@ -2,6 +2,7 @@
 #include <game/custom-characters/character_policy.h>
 #include <game/custom-characters/character_adventure.h>
 #include <game/custom-characters/character_podium.h>
+#include <game/custom-characters/character_records.h>
 #include <platform/native_memcard.h>
 
 struct sData sdata_static;
@@ -450,6 +451,61 @@ static void TestVoiceChoices(void)
 	               "the driver's voices return once the preview ends");
 }
 
+static void TestRecordCardStorage(void)
+{
+	CTR_TEST_SECTION("record identities travel in the card trailer and old trailers still load");
+	sdata->ptrToMemcardBuffer1 = sdata->memcardBytes;
+	u8 *bytes = (u8 *)sdata->memcardBytes;
+	memset(bytes, 0x42, sizeof(sdata->memcardBytes));
+	memset(sdata->customCharacterAdventureSaved, 0, sizeof(sdata->customCharacterAdventureSaved));
+	strcpy(sdata->customCharacterAdventureSaved[0].identity[0], "adventurer");
+	memset(sdata->customRecordIdentitiesSaved, 0, sizeof(sdata->customRecordIdentitiesSaved));
+	sdata->customRecordIdentitiesSaved[MEMCARD_HIGH_SCORE_TRACK_COUNT - 1][1][MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE - 1] = 0x1234;
+	MEMCARD_Save(0, "SLOTS", NULL, bytes, MEMCARD_FILE_DATA_SIZE, 0);
+	memset(sdata->customRecordIdentitiesSaved, 0, sizeof(sdata->customRecordIdentitiesSaved));
+	CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", bytes, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
+	               sdata->customRecordIdentitiesSaved[MEMCARD_HIGH_SCORE_TRACK_COUNT - 1][1][MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE - 1] == 0x1234,
+	               "a card reload restores every record identity");
+	struct NativeMemcardCharacterTrailerV1 legacy = {0};
+	memcpy(legacy.tag, s_memcardCharacterTag, sizeof(legacy.tag));
+	legacy.tag[MEMCARD_CHARACTER_TAG_VERSION_BYTE] = MEMCARD_CHARACTER_TRAILER_ADVENTURE;
+	strcpy(legacy.slots[0].identity[0], "older-build");
+	MEMCARD_ChecksumSave((u8 *)&legacy, sizeof(legacy));
+	memcpy(s_card + 0x100 + MEMCARD_FILE_DATA_SIZE, &legacy, sizeof(legacy));
+	s_cardSize = 0x100 + MEMCARD_FILE_DATA_SIZE + (int)sizeof(legacy);
+	CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", bytes, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
+	               strcmp(sdata->customCharacterAdventureSaved[0].identity[0], "older-build") == 0 &&
+	               sdata->customRecordIdentitiesSaved[MEMCARD_HIGH_SCORE_TRACK_COUNT - 1][1][MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE - 1] == 0,
+	               "a version 1 trailer keeps its Adventure identities and loads retail records");
+}
+
+static void TestGhostIdentity(void)
+{
+	CTR_TEST_SECTION("ghosts replay as the custom character that recorded them");
+	ResetSelection();
+	s_hasCharacter = true;
+	data.characterIDs[0] = POLAR;
+	CustomCharacter_Select(0, &s_character);
+	struct GhostHeader ghost = {.characterID = POLAR};
+	memset(ghost.emptyPadding, 0x5a, sizeof(ghost.emptyPadding));
+	CustomCharacter_WriteGhostIdentity(&ghost, 0);
+	CustomCharacter_Select(CUSTOM_CHARACTER_GHOST_DRIVER, NULL);
+	CustomCharacter_SelectGhost(&ghost);
+	CTR_TEST_CHECK(CustomCharacter_IsSelected(CUSTOM_CHARACTER_GHOST_DRIVER) &&
+	               strcmp(sdata->customCharacters[CUSTOM_CHARACTER_GHOST_DRIVER].identity, s_character.identity) == 0,
+	               "the human ghost driver takes the recording character's selection");
+	s_hasCharacter = false;
+	CustomCharacter_SelectGhost(&ghost);
+	CTR_TEST_CHECK(!CustomCharacter_IsSelected(CUSTOM_CHARACTER_GHOST_DRIVER) && data.characterIDs[CUSTOM_CHARACTER_GHOST_DRIVER] == POLAR &&
+	               CustomCharacter_GhostIdentity(&ghost) != CUSTOM_CHARACTER_RECORD_RETAIL,
+	               "a ghost of a missing character shows its base but keeps the identity");
+	CustomCharacter_Select(0, NULL);
+	CustomCharacter_WriteGhostIdentity(&ghost, 0);
+	CTR_TEST_CHECK(CustomCharacter_GhostIdentity(&ghost) == CUSTOM_CHARACTER_RECORD_RETAIL && ghost.emptyPadding[0] == 0,
+	               "a retail ghost leaves the header bytes cleared, as retail writes them");
+	s_hasCharacter = true;
+}
+
 int main(void)
 {
 	CTR_TEST_SECTION("character availability is independent of mode and player count");
@@ -635,5 +691,7 @@ int main(void)
 	TestActivation();
 	TestAdventureSelections();
 	TestAdventureCardStorage();
+	TestRecordCardStorage();
+	TestGhostIdentity();
 	return CtrTest_Summary();
 }

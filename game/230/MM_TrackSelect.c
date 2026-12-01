@@ -7,6 +7,7 @@
 #include <level_info.h>
 #include <widescreen.h>
 #include <stdlib.h>
+#include <game/custom-characters/character_records.h>
 
 enum TrackSelectVideoState
 {
@@ -787,7 +788,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 							MM_REPLAY_HUMAN_GHOST = GAMEPROG_CustomLoadGhost(GAME_TRACKER->currLEV, MM_GHOST_TAPE_PLAYING);
 							if (MM_REPLAY_HUMAN_GHOST)
 							{
-								data.characterIDs[1] = MM_GHOST_TAPE_PLAYING->characterID;
+								CustomCharacter_SelectGhost(MM_GHOST_TAPE_PLAYING);
 							}
 						}
 						else

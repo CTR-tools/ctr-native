@@ -6,6 +6,7 @@
 #include <race_field.h>
 #include "LOAD_Roster.h"
 #include "LOAD_CharacterDetail.h"
+#include <game/custom-characters/character_records.h>
 
 #if defined(CTR_INTERNAL)
 #include <platform/native_checkpoint.h>
@@ -41,6 +42,12 @@ static void LOAD_ShuffleRoster(struct LOAD_Roster *roster)
 // The hub keeps the Adventure co-op partner in driver slot 1 while the tracker
 // still counts a single player, so the human drivers are not always the players
 // of the current game.
+// A Time Trial against the human ghost keeps its custom character, as driver 1.
+static bool LOAD_RacesHumanGhost(void)
+{
+	return (sdata->gGT->gameMode1 & TIME_TRIAL) != 0 && sdata->boolReplayHumanGhost && sdata->ptrGhostTapePlaying != NULL;
+}
+
 static int LOAD_HumanDriverSlotCount(void)
 {
 	struct GameTracker *gGT = sdata->gGT;
@@ -499,7 +506,8 @@ QueueLastPack:
 int LOAD_DriverMPK(struct BigHeader *bigfile, int levelLOD, void (*callback)(struct LoadQueueSlot *))
 {
 	int racerCount = LOAD_QueueDriverMPK(bigfile, levelLOD, callback);
-	LOAD_RosterFinalize(LOAD_HumanDriverSlotCount(), racerCount);
+	int humans = LOAD_HumanDriverSlotCount();
+	LOAD_RosterFinalize(LOAD_RacesHumanGhost() && humans <= CUSTOM_CHARACTER_GHOST_DRIVER ? CUSTOM_CHARACTER_GHOST_DRIVER + 1 : humans, racerCount);
 	return sdata->ptrMPK;
 }
 

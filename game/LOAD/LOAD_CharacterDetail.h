@@ -16,6 +16,8 @@ static inline int LOAD_CharacterModelDetail(int driverID, int levelLOD)
 {
 	const struct GameTracker *gGT = sdata->gGT;
 	bool human = driverID < gGT->numPlyrCurrGame;
+	// The human ghost of a Time Trial, as detailed as its player.
+	if (driverID == 1 && (gGT->gameMode1 & TIME_TRIAL) != 0 && !human) { return NATIVE_CHARACTER_MODEL_HI; }
 	bool extended = RaceField_UsesExtendedGrid(gGT->gameMode1, gGT->cup.cupID, g_config.extendedMultiplayer);
 	bool special = (gGT->gameMode1 & ADVENTURE_BOSS) != 0 || RaceField_IsPurpleGemCupRace(gGT->gameMode1, gGT->cup.cupID);
 	if (human)

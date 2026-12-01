@@ -2,6 +2,7 @@
 #include <chaos/chaos_save.h>
 #include <adventure_difficulty_save.h>
 #include <game/custom-characters/character_adventure.h>
+#include <game/custom-characters/character_records.h>
 #include <character_icon.h>
 
 // Defined with the profile load and save helpers further down.
@@ -512,7 +513,7 @@ void SelectProfile_DrawGhostProfile(struct GhostProfile *profile, int posX, int 
 
 		DecalFont_DrawLine(sdata->lngStrings[mdLev->name_LNG], posX + 0x64, posY + 0x1e, FONT_SMALL, JUSTIFY_CENTER | LIGHT_GREEN);
 		DecalFont_DrawLine(RECTMENU_DrawTime(profile->trackTime), posX + 0x78, posY + 10, FONT_BIG, JUSTIFY_CENTER | PERIWINKLE);
-		RECTMENU_DrawPolyGT4(LOAD_GetCharacterIcon(Character_FromSavedID(profile->characterID)), posX + 8, posY + 5, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT, iconColor, iconColor, iconColor,
+		RECTMENU_DrawPolyGT4(LOAD_GetCharacterIcon(Character_FromGhostProfile(profile)), posX + 8, posY + 5, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT, iconColor, iconColor, iconColor,
 		                     iconColor, TRANS_50_DECAL, 0x1000);
 	}
 	else
@@ -772,6 +773,7 @@ static void SelectProfile_CopyGameProgressToCard(void)
 	GAMEPROG_SaveCupProgress();
 	GAMEPROG_SyncGameAndCard(&memcard->gameSave.progress, &sdata->gameSave.progress);
 	memcpy(&memcard->gameSave, &sdata->gameSave, sizeof(struct GameSave));
+	memcpy(sdata->customRecordIdentitiesSaved, sdata->customRecordIdentities, sizeof(sdata->customRecordIdentitiesSaved));
 }
 
 static int SelectProfile_IsValidCharacterID(s16 characterID)
@@ -1594,7 +1596,7 @@ static void SelectProfile_FinalizeGhost(struct RectMenu *menu)
 
 	if (sdata->ptrGhostTapePlaying != NULL)
 	{
-		data.characterIDs[1] = sdata->ptrGhostTapePlaying->characterID;
+		CustomCharacter_SelectGhost(sdata->ptrGhostTapePlaying);
 	}
 
 	sdata->ptrDesiredMenu = QueueLoadTrack_GetMenuPtr();

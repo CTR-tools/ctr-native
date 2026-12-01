@@ -113,6 +113,8 @@ saved as `active = on` or `active = off` in its `character.ini`. An inactive
 character stays inactive until you enable it, even if a slot becomes free. A
 ninth character cannot be enabled until another is disabled. Disabling a
 character does not delete it: Adventure profiles that use it keep using it.
+Time Trial and Relic Race records keep the portrait of the character that set them,
+and a Time Trial ghost races as the character that recorded it.
 
 Select a character to open its details, with its portrait:
 
@@ -182,5 +184,7 @@ for lower details may look different from in a race.
   names a retail character. Characters with an invalid base stay inactive.
 - **Retail model or portrait shown instead:** the file is missing, unreadable or
   too large; the game falls back to the base character.
+- **A record or ghost shows the base character:** the character that set it is not
+  installed. Reinstalling it restores its portrait and ghost model.
 - Model checks are limited to the file structure. They cannot guarantee that a
   model renders or animates correctly.

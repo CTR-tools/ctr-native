@@ -1,5 +1,6 @@
 #include <common.h>
 #include <game/custom-characters/character_adventure.h>
+#include <game/custom-characters/character_records.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include <platform/custom-tracks/native_track_records.h>
 #include <platform/native_log.h>
@@ -11,7 +12,16 @@ struct CustomHighScoreNode
 	struct HighScoreTrack track;
 	struct NativeTrackRecordKey key;
 	int hasKey;
+	uint64_t characterIdentities[MEMCARD_HIGH_SCORE_MODE_COUNT][MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE];
 	char identity[];
+};
+
+// The saved Time Trial table with its custom character identities. Files written
+// before identities were recorded hold the entries alone.
+struct CustomHighScoreFile
+{
+	struct HighScoreEntry entries[MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE];
+	uint64_t characterIdentities[MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE];
 };
 
 static struct CustomHighScoreNode *s_customHighScores;
@@ -64,22 +74,22 @@ struct HighScoreTrack *GAMEPROG_CustomHighScoreTrack(int levelID)
 	}
 	if (node->hasKey)
 	{
-		struct HighScoreEntry saved[MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE];
-		if (NativeTrackRecords_LoadCurrent(NATIVE_TRACK_RECORD_SCORES, metadata, &node->key, saved, sizeof(saved)))
+		struct CustomHighScoreFile saved = {0};
+		bool loaded = NativeTrackRecords_LoadCurrent(NATIVE_TRACK_RECORD_SCORES, metadata, &node->key, &saved, sizeof(saved));
+		if (!loaded)
 		{
-			int valid = 1;
-			for (int i = 0; i < MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE; i++)
-			{
-				if (saved[i].characterID >= GAME_CHARACTER_COUNT || memchr(saved[i].name, '\0', sizeof(saved[i].name)) == NULL)
-				{
-					valid = 0;
-					break;
-				}
-			}
-			if (valid)
-			{
-				memcpy(node->track.scoreEntry[0], saved, sizeof(saved));
-			}
+			memset(&saved, 0, sizeof(saved));
+			loaded = NativeTrackRecords_LoadCurrent(NATIVE_TRACK_RECORD_SCORES, metadata, &node->key, saved.entries, sizeof(saved.entries));
+		}
+		int valid = loaded;
+		for (int i = 0; valid && i < MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE; i++)
+		{
+			valid = saved.entries[i].characterID < GAME_CHARACTER_COUNT && memchr(saved.entries[i].name, '\0', sizeof(saved.entries[i].name)) != NULL;
+		}
+		if (valid)
+		{
+			memcpy(node->track.scoreEntry[0], saved.entries, sizeof(saved.entries));
+			memcpy(node->characterIdentities[0], saved.characterIdentities, sizeof(saved.characterIdentities));
 		}
 	}
 	node->next = s_customHighScores;
@@ -95,10 +105,40 @@ void GAMEPROG_CustomSaveHighScore(int levelID)
 		return;
 	}
 	struct HighScoreTrack *track = GAMEPROG_CustomHighScoreTrack(levelID);
-	if (!NativeTrackRecords_SaveCurrent(NATIVE_TRACK_RECORD_SCORES, metadata, &s_customRecordKey, track->scoreEntry[0], sizeof(track->scoreEntry[0])))
+	struct CustomHighScoreFile saved;
+	memcpy(saved.entries, track->scoreEntry[0], sizeof(saved.entries));
+	memcpy(saved.characterIdentities, GAMEPROG_HighScoreIdentity(track->scoreEntry[0]), sizeof(saved.characterIdentities));
+	if (!NativeTrackRecords_SaveCurrent(NATIVE_TRACK_RECORD_SCORES, metadata, &s_customRecordKey, &saved, sizeof(saved)))
 	{
 		Platform_LogWarn("[CUSTOM TRACK] Could not save time trial records for %s\n", metadata->identity);
 	}
+}
+
+static uint64_t *GAMEPROG_TableIdentity(const struct HighScoreTrack *track, uint64_t *identities, const struct HighScoreEntry *entry)
+{
+	for (int mode = 0; mode < MEMCARD_HIGH_SCORE_MODE_COUNT; mode++)
+	{
+		for (int index = 0; index < MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE; index++)
+		{
+			if (&track->scoreEntry[mode][index] == entry) { return &identities[mode * MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE + index]; }
+		}
+	}
+	return NULL;
+}
+
+uint64_t *GAMEPROG_HighScoreIdentity(const struct HighScoreEntry *entry)
+{
+	for (int track = 0; track < MEMCARD_HIGH_SCORE_TRACK_COUNT; track++)
+	{
+		uint64_t *identity = GAMEPROG_TableIdentity(&GAME_PROGRESS.highScoreTracks[track], sdata->customRecordIdentities[track][0], entry);
+		if (identity != NULL) { return identity; }
+	}
+	for (struct CustomHighScoreNode *node = s_customHighScores; node != NULL; node = node->next)
+	{
+		uint64_t *identity = GAMEPROG_TableIdentity(&node->track, node->characterIdentities[0], entry);
+		if (identity != NULL) { return identity; }
+	}
+	return NULL;
 }
 
 /* Ghost data is untrusted on disk: bound packet reads and the 33-entry cache. */
@@ -397,6 +437,7 @@ void GAMEPROG_NewProfile_OutsideAdv(struct GameSave *save)
 {
 	memset(save, 0, sizeof(*save));
 	GAMEPROG_ResetHighScores(&save->progress);
+	if (save == &GAME_SAVE) { memset(sdata->customRecordIdentities, 0, sizeof(sdata->customRecordIdentities)); }
 }
 
 
@@ -408,6 +449,7 @@ void GAMEPROG_InitFullMemcard(struct MemcardData *mcd)
 	// clear, this port's extension included
 	memset(mcd, 0, sizeof(struct MemcardData));
 	CustomCharacter_ResetAdventureCard();
+	memset(sdata->customRecordIdentitiesSaved, 0, sizeof(sdata->customRecordIdentitiesSaved));
 	GAMEPROG_NewProfile_OutsideAdv(save);
 	i = 0;
 

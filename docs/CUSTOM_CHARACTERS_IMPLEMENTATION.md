@@ -298,12 +298,37 @@ custom selection. Deleting a profile clears its identity slots.
 
 `platform/native_memcard_adapter.c` appends a native identity trailer to the same
 SLOTS file. The original payload and checksum remain unchanged. The trailer has
-an eight-byte `CTRCHAR` tag ending in version byte 1, all four profiles' two
-256-byte identity strings, and its own two-byte card CRC. Missing, unknown,
-truncated or invalid trailers load as retail without rejecting the retail
-progress. Ghost file formats are unchanged. Card cloning includes the trailer;
-there is no separate sidecar file. Older builds can read the retail payload but
-discard the trailer if they rewrite the file.
+an eight-byte `CTRCHAR` tag ending in a version byte, all four profiles' two
+256-byte identity strings, then, from version 2, the record identities
+(`sdata->customRecordIdentitiesSaved`), and its own two-byte card CRC. Version 1
+trailers still load, with retail records. Missing, unknown, truncated or invalid
+trailers load as retail without rejecting the retail progress. Card cloning
+includes the trailer; there is no separate sidecar file. Older builds can read the
+retail payload but discard the trailer if they rewrite the file.
+
+## Records and ghosts
+
+`game/custom-characters/character_records.h` owns the identities of Time Trial and
+Relic Race records and of ghosts. Each keeps the retail ID of the base, which
+retail and older builds read, plus a 64-bit FNV-1a hash of the custom identity;
+zero is retail. `CustomCharacter_FindRecordIdentity` resolves a hash among the
+installed characters with a usable base, so a missing character shows its saved
+base and reinstalling it restores the identity.
+
+- Records: `sdata->customRecordIdentities` parallels the retail tracks' entries,
+  and each custom track's table in `GAMEPROG.c` holds its own.
+  `GAMEPROG_HighScoreIdentity` maps an entry to its slot, so `MainGameEnd` shifts
+  and writes identities with the entries, and `Character_FromHighScore` gives
+  record screens the portrait. The card copy moves with the progress in
+  `RefreshCard_GameProgressAndOptions` and `SelectProfile_CopyGameProgressToCard`.
+  Custom track record files append the identities to the entries; files without
+  them still load, as retail.
+- Ghosts: `CustomCharacter_WriteGhostIdentity` stores the hash behind a `CCH`
+  tag in the header bytes retail leaves unused, so the ghost format and size are
+  unchanged. `CustomCharacter_SelectGhost` makes the human ghost driver (driver 1)
+  the installed character, on its current base, wherever the game chose the
+  ghost's character. `LOAD_DriverMPK` keeps that selection, the ghost gets the HI
+  detail, and `GhostReplay.c` resolves its model through `LOAD_GetDriverModel`.
 
 Adventure summaries and save/load/delete slot portraits use the same resolver as
 selection, race HUD, results, hub partner indicators and historical records.
@@ -348,9 +373,9 @@ ownership and upload handling.
 
 Custom resources cover human selection, random AI, Adventure profiles/hub driving, HI/MED/LOW racing models, HI previews, voices and
 icons in race standings, progress portraits and current-race/cup/versus/battle
-results, and Adventure podium models. Race HUD names, podium music and trophy girl,
-and retail-only historical records retain the retail base. Persistent custom
-records are outside the supported path. MED/LOW models may
+results, Adventure podium models, records and human ghosts. Race HUD names, podium
+music and trophy girl, record names, ghost descriptions on the card and retail-only
+historical records retain the retail base. MED/LOW models may
 reference textures the menu preview does not load.
 
 Model admission checks the outer envelope and relocation table, not every nested

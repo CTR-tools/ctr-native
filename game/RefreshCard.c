@@ -1,5 +1,6 @@
 #include <common.h>
 #include <character_icon.h>
+#include <game/custom-characters/character_records.h>
 
 
 s16 RefreshCard_CountGhostProfilesForLEV(s16 trackID)
@@ -162,6 +163,8 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, u16 characterID, u16 levelID,
 
 	struct GhostProfile *profile = &sdata->ghostProfile_current;
 	memcpy(profile->profile_name, data.s_BASCUS_94426G_Question, sizeof(data.s_BASCUS_94426G_Question));
+	CustomCharacter_SetGhostProfile(CUSTOM_CHARACTER_GHOST_PROFILE_SAVING, profile->profile_name,
+	                                CustomCharacter_GhostIdentity(sdata->GhostRecording.ptrGhost));
 	profile->profile_name[sizeof(data.s_BASCUS_94426G_Question)] = data.s_BASCUS_94426G_Star[0];
 
 	memcpy(profile->SubmitName_name, name, sizeof(profile->SubmitName_name));
@@ -201,6 +204,14 @@ int RefreshCard_GhostDecodeByte(int value)
 	return (s16)(byte - 0x3d);
 }
 
+
+// The file name only holds the retail ID; the custom character is in the ghost's header.
+static void RefreshCard_ReadGhostProfileIdentity(int index, const char *fileName)
+{
+	struct GhostHeader header;
+	bool read = MEMCARD_ReadPrefix(sdata->frame1_memcardSlot, fileName, (u8 *)&header, sizeof(header));
+	CustomCharacter_SetGhostProfile(index, fileName, read ? CustomCharacter_GhostIdentity(&header) : CUSTOM_CHARACTER_RECORD_RETAIL);
+}
 
 void RefreshCard_GhostDecodeProfile(struct GhostProfile *profile, char *fileName)
 {
@@ -277,6 +288,7 @@ void RefreshCard_GameProgressAndOptions(void)
 
 	GAMEPROG_SyncGameAndCard(&memcard->gameSave.progress, &sdata->gameSave.progress);
 	memcpy(&sdata->gameSave, &memcard->gameSave, sizeof(struct GameSave));
+	memcpy(sdata->customRecordIdentities, sdata->customRecordIdentitiesSaved, sizeof(sdata->customRecordIdentities));
 	RaceConfig_LoadGameOptions();
 }
 
@@ -633,13 +645,15 @@ void RefreshCard_Unknown4(void)
 		int totalGhosts = 0;
 
 		sdata->numGhostProfilesSaved = 0;
+		CustomCharacter_ClearListedGhostProfiles();
 		fileName = MEMCARD_FindFirstGhost(sdata->frame1_memcardSlot, data.s_BASCUS_94426G_Star);
 
 		while (fileName != NULL)
 		{
-			if (totalGhosts < 7)
+			if (totalGhosts < MEMCARD_GHOST_PROFILE_COUNT)
 			{
 				RefreshCard_GhostDecodeProfile(&sdata->ghostProfile_memcard[totalGhosts], fileName);
+				RefreshCard_ReadGhostProfileIdentity(totalGhosts, fileName);
 				sdata->numGhostProfilesSaved++;
 			}
 
