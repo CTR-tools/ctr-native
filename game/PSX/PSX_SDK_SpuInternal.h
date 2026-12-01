@@ -50,6 +50,7 @@ extern u32 psxSpuDmaBlocks;
 
 extern volatile u16 *psxSpuRegs;
 extern volatile u32 *psxSpuDmaDpcr;
+extern volatile u32 *psxSpuDelayReg;
 extern u32 psxSpuRevVoiceHw;
 extern u32 psxSpuKeyOnHw;
 extern s32 psxSpuMemMode;
@@ -69,6 +70,7 @@ extern u32 _spu_Fr(u8 *addr, u32 size);
 extern void _spu_Fr_(void *addr, u16 offset, u16 size);
 extern void _spu_FiDMA(void);
 extern s32 _spu_t(s32 op, ...);
+extern void psxSpuSetDmaPriority(s32 mode);
 extern void psxSpuWaitReady(void);
 extern void psxSpuSetDmaWriteMode(void);
 extern void psxSpuSetDmaReadMode(void);

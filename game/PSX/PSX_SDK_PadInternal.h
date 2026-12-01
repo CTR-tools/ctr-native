@@ -80,6 +80,21 @@ struct PsxPadSlot
 	u16 verifyVal;
 };
 
+struct PsxPadSioHw
+{
+	volatile u8 data;
+	u8 pad1[3];
+	volatile u16 stat;
+	u16 pad6;
+	volatile u16 mode;
+	// NOTE(aalhendi): Keep ctrl non-volatile so psxPadIntrCheck places its
+	// reset store in the early-exit jump delay slot; polling and read-modify-
+	// write sites qualify accesses via *(volatile u16 *)&sio->ctrl.
+	u16 ctrl;
+	u16 padc;
+	volatile u16 baud;
+};
+
 extern void (*psxPadEndComCb)(s32 status);
 extern void (*psxPadResetSlot)(struct PsxPadSlot *slot);
 extern s32 (*psxPadTxByteCb)(struct PsxPadSlot *slot, s32 mtapActive);
@@ -89,6 +104,7 @@ extern s32 (*psxPadPreComCb)(struct PsxPadSlot *slot);
 extern s32 (*psxPadCanExecCmd)(struct PsxPadSlot *slot);
 extern void (*psxPadRecvAutoCb)(struct PsxPadSlot *slot);
 extern void (*psxPadShiftFlagsCb)(struct PsxPadSlot *slot);
+extern void (*psxPadVsyncUserCb)(void);
 extern void (*psxPadPollCb1)(void);
 extern void (*psxPadPollCb2)(void);
 extern struct PsxPadSlot *psxPadRootSlots;
@@ -96,13 +112,18 @@ extern s32 psxPadComActive;
 extern s32 psxPadPollPending;
 extern s32 psxPadPollCur;
 extern s32 psxPadPortBusy;
+extern s32 psxPadStepState;
 extern s32 psxPadMtapMode;
 extern s32 psxPadPollTarget;
 extern s32 psxPadPortMax;
 extern s32 psxPadPortSubCount[2];
 extern u8 psxPadIntrNode[];
+extern s32 psxPadVSyncSeen;
+extern volatile u32 *psxPadIrqRegs;
+extern struct PsxPadSioHw *psxPadSioBase;
 extern s32 psxPadRecvBytes;
 extern s32 psxPadComState;
+extern s32 (*psxPadStepTable[5])(struct PsxPadSlot *);
 extern s32 psxPadPortStatus[2];
 extern volatile u16 *psxPadSioRegs;
 extern s32 psxInitPadFlag;
@@ -110,6 +131,7 @@ extern volatile u32 *psxIntrRegBase;
 extern u8 *psxPadCombCursor;
 extern s32 psxPadWaitStart;
 extern s32 psxPadWaitLimit;
+extern s32 psxPadWaitMode;
 extern s32 psxPadPollState[2];
 extern struct PsxPadSlot psxPadSlots[2];
 extern struct PsxPadSlot psxPadSubSlots[8];
@@ -132,9 +154,14 @@ extern s32 _padCheckWait(void);
 extern s32 _padComInit(struct PsxPadSlot *slot);
 extern s32 _padComSendCmd(struct PsxPadSlot *slot);
 extern s32 _padComRecvId(struct PsxPadSlot *slot);
+extern s32 psxPadIntrHandler(void);
+extern s32 psxPadIntrCheck(void);
 extern s32 psxPadStartPort(struct PsxPadSlot *slot);
+extern void psxPadStepPort(struct PsxPadSlot *slot);
 extern s32 psxPadTransStart(struct PsxPadSlot *slot, s32 val);
 extern s32 psxPadTransByte(struct PsxPadSlot *slot, s32 byte);
+extern s32 psxPadWaitAck(void);
+extern void psxPadWaitRxRdy(void);
 extern s32 _padGetActSize(struct PsxPadSlot *slot);
 extern s32 _padLoadActInfo(struct PsxPadSlot *slot, u8 *buf);
 extern void _padSendLoadActInfo(struct PsxPadSlot *slot);

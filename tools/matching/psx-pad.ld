@@ -16,7 +16,17 @@ SECTIONS
         KEEP(*(.PadSetAct))
         KEEP(*(.PadInfoAct)) . = 0x730;
     } = 0
-    .resident_block_1 0x8007d564 : SUBALIGN(4) {
+    .resident_block_1 0x8007c9e0 : SUBALIGN(4) {
+        KEEP(*(.psxPadIntrHandler))
+        KEEP(*(.psxPadIntrCheck))
+        KEEP(*(.psxPadStartPort))
+        KEEP(*(.psxPadStepPort))
+        KEEP(*(.psxPadTransStart))
+        KEEP(*(.psxPadTransByte))
+        KEEP(*(.psxPadWaitAck))
+        KEEP(*(.psxPadWaitRxRdy))
+    } = 0
+    .resident_block_2 0x8007d564 : SUBALIGN(4) {
         KEEP(*(._padSendAtLoadInfo))
         KEEP(*(._padRecvAtLoadInfo))
         KEEP(*(._padGetActSize))
@@ -35,22 +45,22 @@ SECTIONS
         KEEP(*(._padComSendCmd))
         KEEP(*(._padComRecvId))
     } = 0
-    .resident_block_2 0x8007e740 : SUBALIGN(4) {
+    .resident_block_3 0x8007e740 : SUBALIGN(4) {
         KEEP(*(._mtapInit))
         KEEP(*(._mtapResetSlot))
         KEEP(*(._mtapEndCom))
         KEEP(*(._mtapShiftFlags))
         KEEP(*(._mtapTxByte))
     } = 0
-    .resident_block_3 0x8007edb4 : SUBALIGN(4) {
+    .resident_block_4 0x8007edb4 : SUBALIGN(4) {
         KEEP(*(._mtapResolvePort))
         KEEP(*(._mtapPreCom))
     } = 0
-    .resident_block_4 0x8007f47c : SUBALIGN(4) {
+    .resident_block_5 0x8007f47c : SUBALIGN(4) {
         KEEP(*(._mtapFailAuto))
         KEEP(*(._mtapCanExecCmd)) . = 0x404;
     } = 0
-    .resident_block_5 0x80080630 : SUBALIGN(4) {
+    .resident_block_6 0x80080630 : SUBALIGN(4) {
         KEEP(*(.ReadInitPadFlag))
     } = 0
     /DISCARD/ : { *(.reginfo) *(.MIPS.abiflags) *(.pdr) *(.gnu.attributes) *(.comment) }

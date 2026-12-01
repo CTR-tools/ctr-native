@@ -1373,9 +1373,11 @@
 8007af18 _spu_Fr
 8007af9c _spu_FsetRXX
 8007afe0 _spu_FsetRXXa
-// unknown 8007b0dc ------
-// unknown 8007b12c ------
-// unknown 8007b194 ------
+8007b084 psxSpuSetDmaPriority
+8007b0dc psxSpuSetDmaWriteMode
+8007b104 psxSpuSetDmaReadMode
+8007b12c psxSpuWaitReady
+8007b194 psxCdBiosIntr
 // unknown 8007b6f0 ------
 // unknown 8007b970 ------
 // unknown 8007bc38 ------
@@ -1398,6 +1400,14 @@
 8007c9a8 puts
 8007c9c0 ChangeClearPAD
 8007c9d0 ChangeClearRCnt
+8007c9e0 psxPadIntrHandler
+8007ca48 psxPadIntrCheck
+8007cbd8 psxPadStartPort
+8007cf0c psxPadStepPort
+8007cffc psxPadTransStart
+8007d220 psxPadTransByte
+8007d49c psxPadWaitAck
+8007d52c psxPadWaitRxRdy
 8007d554 PadSetCmd
 8007d564 _padSendAtLoadInfo
 8007d5e8 _padRecvAtLoadInfo

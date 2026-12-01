@@ -108,6 +108,9 @@ PSX_BIOS_CALL_GATE(GPU_cw,
 PSX_BIOS_CALL_GATE(ChangeClearPAD,
                   "ChangeClearPAD:\n",
                   PSX_BIOS_VECTOR_B, "0x5b");
+PSX_BIOS_CALL_GATE(ChangeClearRCnt,
+                  "ChangeClearRCnt:\n",
+                  PSX_BIOS_VECTOR_C, "0x0a");
 PSX_BIOS_CALL_GATE(SysDeqIntRP,
                   "SysDeqIntRP:\n",
                   PSX_BIOS_VECTOR_C, "0x03");
