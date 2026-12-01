@@ -6097,6 +6097,10 @@
           "end_symbol": "_patch_gte"
         },
         {
+          "start_symbol": "InitHeap",
+          "end_symbol": "ReadInitPadFlag"
+        },
+        {
           "start_symbol": "InitCARD2",
           "end_symbol": "_patch_card_low"
         },
@@ -6712,7 +6716,7 @@
       "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
       "code_intervals": [
         {
-          "end_symbol": "PSX_SDK_VideoMode_EndOfFile",
+          "end_symbol": "PSX_SDK_LibApiTag",
           "start_symbol": "SetVideoMode"
         },
         {
@@ -6795,10 +6799,10 @@
       "symbol_prefix": "",
       "source": "platform/gte_matrix.c",
       "code_intervals": [
-        {"start_symbol": "RotTrans", "end_symbol": "PSX_SDK_RotTrans_CodeEnd"},
+        {"start_symbol": "RotTrans", "end_symbol": "ratan2"},
         {"start_symbol": "SetTransMatrix", "end_symbol": "strncpy"},
         {"start_symbol": "SetLightMatrix", "end_symbol": "PadGetState"},
-        {"start_symbol": "SetGeomOffset", "end_symbol": "PSX_SDK_GeomOffset_EndOfFile"}
+        {"start_symbol": "SetGeomOffset", "end_symbol": "PSX_SDK_LibGteTag"}
       ],
       "linker_script": "tools/matching/psx-gte-matrix.ld",
       "include_directories": ["include"],
@@ -6806,7 +6810,7 @@
       "small_data_limit": 8,
       "aspsx_version": "2.77",
       "linked_block": {},
-      "function_padding": {"SetGeomOffset": 8}
+      "function_padding": {"RotTrans": 8, "SetGeomOffset": 8}
     },
     {
       "name": "psx-sdk-spu-transfer",
@@ -7046,7 +7050,6 @@
         "psxFirstFileHook": 4
       },
       "link_symbols": {
-        "_patch_card_entry": "0x800806e8",
         "psxFirstFileOrigCb": "0x8009ebac",
         "psxFirstFileDevName": "0x8009ebb4"
       }
@@ -7872,7 +7875,7 @@
         "game/PSX/PSX_SDK_IntrVSync.c"
       ],
       "code_intervals": [
-        {"start_symbol": "startIntrVSync", "end_symbol": "PSX_SDK_IntrVSync_EndOfFile"}
+        {"start_symbol": "startIntrVSync", "end_symbol": "PSX_SDK_LibCTag"}
       ],
       "linker_script": "tools/matching/psx-intr-vsync.ld",
       "include_directories": ["include"],
@@ -7890,6 +7893,92 @@
         "psxVSyncCallbacks": "0x8008c734",
         "psxVSyncCount": "0x8008c754",
         "psxVSyncReg": "0x8008c758"
+      }
+    },
+    {
+      "name": "psx-sdk-crt0",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "symbol_prefix": "",
+      "source": "game/PSX/PSX_SDK_Crt0_psx.s",
+      "code_intervals": [
+        {"start_symbol": "start", "end_symbol": "BreakDraw"}
+      ],
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float"],
+      "small_data_limit": 0,
+      "aspsx_version": "2.77",
+      "linked_block": {},
+      "link_symbols": {
+        "_bss_start": "0x8008d668",
+        "_bss_end": "0x8009f6fc",
+        "_ramsize": "0x8008cb38",
+        "_stacksize": "0x8008cb34",
+        "__heapbase": "0x8008c054",
+        "__heapsize": "0x8008c058",
+        "psxCrt0SavedRa": "0x8008da04",
+        "_gp": "0x8008cf6c",
+        "__initialized": "0x8008c050",
+        "__CTOR_LIST__": "0x8008d668",
+        "__ctor_count": "0x0"
+      }
+    },
+    {
+      "name": "psx-sdk-press-vlc",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "symbol_prefix": "",
+      "source": "game/PSX/PSX_SDK_PressVlc_psx.s",
+      "code_intervals": [
+        {"start_symbol": "DecDCTvlcSize2", "end_symbol": "StSetStream"}
+      ],
+      "linker_script": "tools/matching/psx-press-vlc.ld",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float"],
+      "small_data_limit": 0,
+      "aspsx_version": "2.77",
+      "linked_block": {},
+      "function_padding": {
+        "DecDCTvlc2": 4
+      },
+      "link_symbols": {
+        "psxVlcBufLimit": "0x8008c294",
+        "psxVlcState": "0x8008c298",
+        "psxVlcOutEnd": "0x8008c2bc"
+      }
+    },
+    {
+      "name": "psx-sdk-bios-patch",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "symbol_prefix": "",
+      "source": "game/PSX/PSX_SDK_BiosPatch_psx.s",
+      "code_intervals": [
+        {"start_symbol": "PSX_SDK_LibGteTag", "end_symbol": "SetDrawMove"},
+        {"start_symbol": "PSX_SDK_LibApiTag", "end_symbol": "_96_remove"},
+        {"start_symbol": "PSX_SDK_LibCTag", "end_symbol": "puts"},
+        {"start_symbol": "_patch_gte", "end_symbol": "InitHeap"},
+        {"start_symbol": "_patch_card_low", "end_symbol": "StartCARD2"},
+        {"start_symbol": "_ExitCard", "end_symbol": "_new_card"}
+      ],
+      "linker_script": "tools/matching/psx-bios-patch.ld",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float"],
+      "small_data_limit": 0,
+      "aspsx_version": "2.77",
+      "linked_block": {},
+      "function_padding": {
+        "InitGeom": 8,
+        "_ExitCard": 4
+      },
+      "link_symbols": {
+        "psxGteInitSavedRa": "0x8008c040",
+        "psxPatchGteSavedRa": "0x8009f69c",
+        "psxPatchCardSavedRa": "0x8009f6bc",
+        "psxExitCardSavedRa": "0x8009f6cc"
       }
     }
   ]

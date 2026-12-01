@@ -6,7 +6,7 @@ extern void ExitCriticalSection(void);
 extern s32 ReadInitPadFlag(void);
 extern void InitCARD2(s32 val);
 extern void _copy_memcard_patch(void);
-extern void _patch_card_entry(void);
+extern void _patch_card(void);
 extern void _patch_card2(void);
 extern void _new_card(void);
 extern void _card_write(s32 chan, s32 block, void *buf);
@@ -21,7 +21,7 @@ void InitCARD(s32 val)
 	}
 	InitCARD2(val);
 	_copy_memcard_patch();
-	_patch_card_entry();
+	_patch_card();
 	_patch_card2();
 	ExitCriticalSection();
 }

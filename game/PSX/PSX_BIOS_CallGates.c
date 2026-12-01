@@ -135,6 +135,9 @@ PSX_BIOS_CALL_GATE(ReturnFromException,
 PSX_BIOS_CALL_GATE(ResetEntryInt,
                   "ResetEntryInt:\n",
                   PSX_BIOS_VECTOR_B, "0x18");
+PSX_BIOS_CALL_GATE(InitHeap,
+                  "InitHeap:\n",
+                  PSX_BIOS_VECTOR_A, "0x39");
 PSX_BIOS_CALL_GATE(InitCARD2,
                   "InitCARD2:\n",
                   PSX_BIOS_VECTOR_B, "0x4a");
