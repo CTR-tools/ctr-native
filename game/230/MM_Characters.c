@@ -111,8 +111,29 @@ static int MM_Characters_GridX(int x)
 		(transitionY) += (metadataY);                                                  \
 	} while (0)
 
-static const struct NativeCharacterMetadata *s_characterSelectCustomEntries[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
+// Snapshot of the active roster, rebuilt each time the screen is entered.
+static const struct NativeCharacterMetadata **s_characterSelectCustomEntries;
 static int s_characterSelectCustomCount;
+
+static void MM_Characters_PrepareCustomEntries(void)
+{
+	free(s_characterSelectCustomEntries);
+	s_characterSelectCustomEntries = NULL;
+	s_characterSelectCustomCount = 0;
+	int count = CustomCharacter_PrepareAvailableCount();
+	if (count == 0) { return; }
+	s_characterSelectCustomEntries = malloc((size_t)count * sizeof(*s_characterSelectCustomEntries));
+	if (s_characterSelectCustomEntries == NULL) { return; }
+	for (int index = 0; index < count; index++) { s_characterSelectCustomEntries[index] = CustomCharacter_AvailableEntry(index); }
+	s_characterSelectCustomCount = count;
+}
+
+// Custom entries the retail grid has slots for.
+static int MM_Characters_GridCustomCount(void)
+{
+	return s_characterSelectCustomCount < CHARACTER_SELECT_EXTRA_SLOT_CAPACITY ? s_characterSelectCustomCount
+	                                                                          : CHARACTER_SELECT_EXTRA_SLOT_CAPACITY;
+}
 
 static const struct NativeCharacterMetadata *MM_Characters_CustomEntry(int entry)
 {
@@ -567,7 +588,8 @@ void MM_Characters_SetMenuLayout(void)
 	b16 expandRoster;
 	s16 layoutIndex;
 
-	expandRoster = s_characterSelectCustomCount > 0;
+	const int customCount = MM_Characters_GridCustomCount();
+	expandRoster = customCount > 0;
 
 	layoutIndex = GAME_TRACKER->numPlyrNextGame - 1;
 	// By default, draw "Select character" in 3P menu
@@ -600,10 +622,10 @@ void MM_Characters_SetMenuLayout(void)
 
 	MM_ACTIVE_CHARACTER_SELECT_WINDOW_POS = MM_CHARACTER_SELECT_WINDOW_POS_BY_LAYOUT[layoutIndex];
 	MM_ACTIVE_CHARACTER_SELECT_META = D230.characterSelectEntries;
-	D230.nativeCharacterSlotCount = CHARACTER_SELECT_RETAIL_SLOT_COUNT + s_characterSelectCustomCount;
+	D230.nativeCharacterSlotCount = CHARACTER_SELECT_RETAIL_SLOT_COUNT + customCount;
 	struct CharacterGrid *grid = MM_Characters_ActiveGrid();
-	CharacterSelectGrid_FillCustom(grid, s_characterSelectCustomCount);
-	bool uniformCustomRows = s_characterSelectCustomCount > 0 &&
+	CharacterSelectGrid_FillCustom(grid, customCount);
+	bool uniformCustomRows = customCount > 0 &&
 	                         (layoutIndex == MM_CHARACTER_SELECT_LAYOUT_3P || layoutIndex == MM_CHARACTER_SELECT_LAYOUT_4P);
 	for (int entry = 0; entry < D230.nativeCharacterSlotCount; entry++)
 	{
@@ -708,7 +730,7 @@ void MM_Characters_RestoreIDs(void)
 	NativeCharacterLibrary_RefreshAssets();
 	MM_ACTIVE_CHARACTER_SELECT_META = NULL;
 	LOAD_RefreshCharacterIcons();
-	s_characterSelectCustomCount = CustomCharacter_PrepareAvailableEntries(s_characterSelectCustomEntries, len(s_characterSelectCustomEntries));
+	MM_Characters_PrepareCustomEntries();
 
 	memset(sdata->selectedEngineClass, 0, sizeof(sdata->selectedEngineClass));
 
@@ -794,7 +816,7 @@ void MM_Characters_RestoreIDs(void)
 		D230.nativeCharacterCursor[playerIndex] = CharacterSelectGrid_Find(MM_Characters_ActiveGrid(), GAME_CHARACTER_IDS[playerIndex]);
 		if (CustomCharacter_IsSelected(playerIndex))
 		{
-			for (int index = 0; index < s_characterSelectCustomCount; index++)
+			for (int index = 0; index < MM_Characters_GridCustomCount(); index++)
 			{
 				if (strcmp(sdata->customCharacters[playerIndex].identity, s_characterSelectCustomEntries[index]->identity) == 0)
 				{

@@ -80,17 +80,20 @@ static inline const struct NativeCharacterMetadata *CustomCharacter_GetMenuEntry
 // this table; they never initialize preferences or perform file I/O.
 static inline void CustomCharacter_PrepareLibrary(void)
 {
-	NativeCharacterLibrary_PrepareActive(CHARACTER_SELECT_EXTRA_SLOT_CAPACITY, CustomCharacter_GetBaseID);
+	NativeCharacterLibrary_PrepareActive(CustomCharacter_GetBaseID);
 }
 
-// Shared active roster for selection and random opponents.
-static inline int CustomCharacter_PrepareAvailableEntries(const struct NativeCharacterMetadata **entries, int capacity)
+// Shared active roster for selection and random opponents, in library order:
+// prepare it, then read the entries by index.
+static inline int CustomCharacter_PrepareAvailableCount(void)
 {
 	CustomCharacter_PrepareLibrary();
-	int count = (int)NativeCharacterLibrary_ActiveCount();
-	if (count > capacity) { count = capacity; }
-	for (int i = 0; i < count; i++) { entries[i] = NativeCharacterLibrary_GetActive((size_t)i); }
-	return count;
+	return (int)NativeCharacterLibrary_ActiveCount();
+}
+
+static inline const struct NativeCharacterMetadata *CustomCharacter_AvailableEntry(int index)
+{
+	return NativeCharacterLibrary_GetActive((size_t)index);
 }
 
 static inline bool CustomCharacter_IsActive(const struct NativeCharacterMetadata *entry)
@@ -98,7 +101,7 @@ static inline bool CustomCharacter_IsActive(const struct NativeCharacterMetadata
 	return entry != NULL && entry->active;
 }
 
-// Enabling requires a free slot; defaults are resolved when the library is prepared.
+// Defaults are resolved when the library is prepared.
 static inline bool CustomCharacter_SetActive(const struct NativeCharacterMetadata *entry, bool active)
 {
 	CustomCharacter_PrepareLibrary();

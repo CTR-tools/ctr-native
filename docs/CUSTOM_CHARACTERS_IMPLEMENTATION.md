@@ -56,12 +56,11 @@ an immediate child of the library root (`NativeExternalFile_IsImmediateChild`,
 invalidates entry pointers; the menu therefore navigates by identity.
 
 Activation is a boolean in each package's `character.ini`; no separate activation
-file is used. `NativeCharacterLibrary_PrepareActive` receives the authoritative
-capacity (`CHARACTER_SELECT_EXTRA_SLOT_CAPACITY`) and base resolver from game
-policy. It preserves saved choices, initializes missing preferences ON if there
-is space and OFF otherwise, and persists the resolved boolean. Invalid bases and
-excess ON entries are normalized OFF. Disabling never promotes an installed OFF
-entry; enabling requires a free slot.
+file is used. `NativeCharacterLibrary_PrepareActive` receives the base resolver
+from game policy. It preserves saved choices, initializes missing preferences ON,
+and persists the resolved boolean. Invalid bases are normalized OFF. There is no
+active capacity: disabling never promotes another entry, and any entry with a
+valid base can be enabled.
 
 Scanning builds sorted identity and directory indexes, and scanning or editing
 builds the active roster, so queries do not scan the library. Entry addresses
@@ -108,7 +107,7 @@ hash is a deterministic FNV-1a fingerprint of the slot and its three source vari
 independent of patch filename and chosen fallback. It is not a cryptographic
 integrity guarantee.
 `NativeCharacterLibrary_WriteImportManifest` owns manifest serialization, leaving
-activation unset for normal capacity preparation after installation.
+activation unset, so the next preparation makes the new character active.
 `NativeCharacterLibrary_ReadMetadata` reads a detached snapshot without publishing
 or refreshing the installed library. Review state never replaces the live library.
 
@@ -148,8 +147,13 @@ cache restoration when the review closes.
 
 ## Selection and resource loading
 
-`CustomCharacter_PrepareAvailableEntries` supplies the same active roster (up to
-eight valid active entries, see above) to selection and opponent preparation.
+`CustomCharacter_PrepareAvailableCount` and `CustomCharacter_AvailableEntry`
+supply the same active roster (every valid active entry, see above) to selection
+and opponent preparation. Character selection snapshots it into an array it
+allocates on entry; `LOAD_RosterPrepareAvailable` allocates the opponent pool,
+which `LOAD_RosterRelease` frees. The retail selection grid has
+`CHARACTER_SELECT_EXTRA_SLOT_CAPACITY` (8) custom slots and shows the first
+entries that fit.
 `D230.characterSelectGrids` contains roster references, EMPTY (-1) or
 UNUSABLE (-2) cells. Only EMPTY cells accept custom entries. Navigation stays
 on the requested axis without wrapping; cursors are restored by identity.
@@ -286,7 +290,7 @@ and their per-profile copies. Leaving character selection captures each human's
 identity; saving a profile copies those identities rather than reconstructing them
 from current driver slots. Loading resolves installed entries by stable identity
 and rebuilds the usual driver resource snapshots, including the co-op partner.
-Resolution is independent of the eight-entry active menu roster.
+Resolution is independent of the active menu roster.
 
 Missing installations use the retail ID retained in the Adventure profile. Their
 identities remain in the live profile and survive subsequent saves, allowing a

@@ -98,13 +98,13 @@ const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadat
 int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *edited);
 /* Writes a new import package manifest without publishing or refreshing the
    installed library. Empty model paths explicitly select retail fallback.
-   Activation is left unset for the game's normal capacity preparation. */
+   Activation is left unset, so the next preparation makes it active. */
 int NativeCharacterLibrary_WriteImportManifest(const struct NativeCharacterMetadata *entry);
 /* Read a package snapshot without replacing the installed library. */
 int NativeCharacterLibrary_ReadMetadata(const char *directory, struct NativeCharacterMetadata *entry);
-/* Resolves missing activation preferences once, then exposes an indexed roster.
-   The game supplies capacity and retail-base validation, not the storage layer. */
-void NativeCharacterLibrary_PrepareActive(size_t capacity, int (*resolveBase)(const char *));
+/* Resolves missing activation preferences once (ON when the base is valid), then
+   exposes an indexed roster. The game supplies retail-base validation. */
+void NativeCharacterLibrary_PrepareActive(int (*resolveBase)(const char *));
 size_t NativeCharacterLibrary_ActiveCount(void);
 const struct NativeCharacterMetadata *NativeCharacterLibrary_GetActive(size_t index);
 size_t NativeCharacterLibrary_IndexOf(const struct NativeCharacterMetadata *entry);

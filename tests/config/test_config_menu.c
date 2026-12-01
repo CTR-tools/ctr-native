@@ -315,7 +315,7 @@ const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *id
 	return s_characterInstalled && identity != NULL && strcmp(identity, s_characterFixture.identity) == 0 ? &s_characterFixture : NULL;
 }
 size_t NativeCharacterLibrary_IndexOf(const struct NativeCharacterMetadata *entry) { (void)entry; return 0; }
-void NativeCharacterLibrary_PrepareActive(size_t capacity, int (*resolveBase)(const char *)) { (void)capacity; (void)resolveBase; }
+void NativeCharacterLibrary_PrepareActive(int (*resolveBase)(const char *)) { (void)resolveBase; }
 size_t NativeCharacterLibrary_ActiveCount(void) { return s_characterInstalled && s_characterFixture.active ? 1 : 0; }
 const struct NativeCharacterMetadata *NativeCharacterLibrary_GetActive(size_t index) { return NativeCharacterLibrary_Get(index); }
 int NativeCharacterLibrary_SetActive(const struct NativeCharacterMetadata *entry, bool active) { (void)entry; s_characterFixture.active = active; return 1; }

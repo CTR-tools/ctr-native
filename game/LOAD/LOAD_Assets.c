@@ -124,8 +124,10 @@ int LOAD_PredictRaceFieldSize(int gameMode1, s32 cupID, int playerCount)
 	struct LOAD_Roster roster;
 	LOAD_RosterPrepareAvailable(&roster, playerCount, LOAD_IsRandomBotSelectionEnabled(),
 	                            g_config.botSelectionMode == BOT_SELECTION_RANDOM_UNLOCKED, MM_Characters_IsCharacterUnlocked);
-	return RaceField_ConfiguredRacerCount(gameMode1, cupID, playerCount, g_config.extendedMultiplayer,
-	                                     g_config.raceKartCount, roster.count);
+	int racers = RaceField_ConfiguredRacerCount(gameMode1, cupID, playerCount, g_config.extendedMultiplayer,
+	                                            g_config.raceKartCount, roster.count);
+	LOAD_RosterRelease(&roster);
+	return racers;
 }
 
 static b32 LOAD_ShouldPreserveRandomBotRoster(void)
@@ -176,6 +178,7 @@ static int LOAD_SelectRaceBots(int playerCount, int racerCount, int previousCoun
 	{
 		LOAD_RosterSelectDriver(&roster.entries[i], next++);
 	}
+	LOAD_RosterRelease(&roster);
 	return next;
 }
 

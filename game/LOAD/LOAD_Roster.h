@@ -9,9 +9,10 @@ struct LOAD_RosterEntry
 	const struct NativeCharacterMetadata *custom;
 };
 
+// Prepared with LOAD_RosterPrepareAvailable and freed with LOAD_RosterRelease.
 struct LOAD_Roster
 {
-	struct LOAD_RosterEntry entries[GAME_CHARACTER_COUNT + CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
+	struct LOAD_RosterEntry *entries;
 	int count;
 };
 
@@ -32,11 +33,15 @@ static inline void LOAD_RosterAddAvailable(struct LOAD_Roster *roster, struct LO
 }
 
 // Retail unlock rules never apply to customs. Exclusion is by identity, so a
-// custom and its compatibility base remain independent candidates.
+// custom and its compatibility base remain independent candidates. An allocation
+// failure leaves the roster empty.
 static inline void LOAD_RosterPrepareAvailable(struct LOAD_Roster *roster, int occupiedDrivers,
                                                bool includeCustom, bool unlockedOnly, b32 (*isUnlocked)(s16))
 {
+	int customCount = includeCustom ? CustomCharacter_PrepareAvailableCount() : 0;
 	roster->count = 0;
+	roster->entries = malloc((size_t)(GAME_CHARACTER_COUNT + customCount) * sizeof(*roster->entries));
+	if (roster->entries == NULL) { return; }
 	for (int id = 0; id < GAME_CHARACTER_COUNT; id++)
 	{
 		if (!unlockedOnly || isUnlocked(id))
@@ -44,17 +49,20 @@ static inline void LOAD_RosterPrepareAvailable(struct LOAD_Roster *roster, int o
 			LOAD_RosterAddAvailable(roster, (struct LOAD_RosterEntry){.baseID = id}, occupiedDrivers);
 		}
 	}
-	if (includeCustom)
+	for (int index = 0; index < customCount; index++)
 	{
-		const struct NativeCharacterMetadata *customs[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
-		int count = CustomCharacter_PrepareAvailableEntries(customs, len(customs));
-		for (int index = 0; index < count; index++)
-		{
-			LOAD_RosterAddAvailable(roster, (struct LOAD_RosterEntry){
-				.baseID = CustomCharacter_GetBaseID(customs[index]->base), .custom = customs[index],
-			}, occupiedDrivers);
-		}
+		const struct NativeCharacterMetadata *custom = CustomCharacter_AvailableEntry(index);
+		LOAD_RosterAddAvailable(roster, (struct LOAD_RosterEntry){
+			.baseID = CustomCharacter_GetBaseID(custom->base), .custom = custom,
+		}, occupiedDrivers);
 	}
+}
+
+static inline void LOAD_RosterRelease(struct LOAD_Roster *roster)
+{
+	free(roster->entries);
+	roster->entries = NULL;
+	roster->count = 0;
 }
 
 // Consume an existing cup opponent without reassigning its resource snapshot.
