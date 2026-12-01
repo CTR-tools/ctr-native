@@ -59,12 +59,21 @@ static void CharacterImportTest_Discovery(const char *root)
 	               "identity and package directory use the normalized custom short name");
 	char identity[NATIVE_CHARACTER_TEXT_BYTES];
 	SDL_strlcpy(identity, first->metadata.identity, sizeof(identity));
-	struct NativeCharacterImportFields fields = {"Edited", "ED", "Author", "papu", "uka", "max"};
+	struct NativeCharacterImportFields fields = {"Edited", "ED", "Author", "papu", "uka", "max", "polar"};
 	CTR_TEST_CHECK(NativeCharacterImport_Update(batch, 0, &fields, true) &&
 	               strcmp(first->metadata.identity, identity) == 0 && strcmp(first->metadata.base, "papu") == 0 &&
-	               strcmp(first->metadata.mask, "uka") == 0 && strcmp(first->metadata.engine, "max") == 0 && first->sourceID == 0,
-	               "review edits the retail fallback, mask and engine without changing stable identity or source grouping");
-	fields = (struct NativeCharacterImportFields){"Bad\nName", "", "", "polar", "aku", "speed"};
+	               strcmp(first->metadata.mask, "uka") == 0 && strcmp(first->metadata.engine, "max") == 0 &&
+	               strcmp(first->metadata.skinOf, "polar") == 0 && first->sourceID == 0,
+	               "review saves the skin and other fields without changing stable identity or source grouping");
+	fields.skinOf = "custom:parent";
+	CTR_TEST_CHECK(NativeCharacterImport_Update(batch, 0, &fields, true) && strcmp(first->metadata.skinOf, "custom:parent") == 0,
+	               "review accepts a custom parent identity");
+	fields.skinOf = "";
+	CTR_TEST_CHECK(NativeCharacterImport_Update(batch, 0, &fields, true) && first->metadata.skinOf[0] == '\0',
+	               "review can make a skin standalone again");
+	fields.skinOf = "polar";
+	CTR_TEST_CHECK(NativeCharacterImport_Update(batch, 0, &fields, true), "review can restore the retail parent");
+	fields = (struct NativeCharacterImportFields){"Bad\nName", "", "", "polar", "aku", "speed", ""};
 	CTR_TEST_CHECK(!NativeCharacterImport_Update(batch, 0, &fields, true) &&
 	               strcmp(first->metadata.name, "Edited") == 0 && strcmp(first->metadata.mask, "uka") == 0,
 	               "invalid review edits preserve the prepared metadata");
@@ -100,7 +109,7 @@ static void CharacterImportTest_Discovery(const char *root)
 	if (snapshot == NULL) { CtrTest_Bail("cannot allocate metadata snapshot"); }
 	CTR_TEST_CHECK(NativeCharacterLibrary_ReadMetadata(first->metadata.directory, snapshot) &&
 	               strcmp(snapshot->name, "Edited") == 0 && snapshot->models[NATIVE_CHARACTER_MODEL_HI][0] == '\0' && snapshot->models[NATIVE_CHARACTER_MODEL_MED][0] != '\0' &&
-	               strcmp(snapshot->mask, "uka") == 0 && strcmp(snapshot->engine, "max") == 0 &&
+	               strcmp(snapshot->mask, "uka") == 0 && strcmp(snapshot->engine, "max") == 0 && strcmp(snapshot->skinOf, "polar") == 0 &&
 	               snapshot->animations[NATIVE_CHARACTER_ANIMATION_JUMP] == NATIVE_CHARACTER_SOURCE_FALLBACK &&
 	               snapshot->animations[NATIVE_CHARACTER_ANIMATION_BUMP] == NATIVE_CHARACTER_SOURCE_CUSTOM &&
 	               snapshot->voices == NATIVE_CHARACTER_SOURCE_CUSTOM && snapshot->muteMissingVoices,
