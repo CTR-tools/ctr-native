@@ -4123,6 +4123,7 @@ struct sData
 	enum ChaosAudioOwner chaosPausedAudioChannels[NUM_SFX_CHANNELS];
 	enum ChaosAudioOwner chaosVoicelines[HOWL_VOICELINE_POOL_CAPACITY];
 	struct Model *chaosCharacterModels[len(((struct Data *)0)->MetaDataCharacters)];
+	struct ChaosIdentityTargets chaosIdentityTargets;
 
 	struct NewLoadState newLoad;
 	struct ChaosMenuState chaosMenu;
@@ -4156,7 +4157,7 @@ struct sData
 		uint64_t identity;
 	} customGhostProfileIdentities[MEMCARD_GHOST_PROFILE_COUNT + 1];
 	// The drivers' models, then those Identity Crisis can turn a driver into.
-	struct CustomCharacterModelCache customDriverModels[len(((struct Data *)0)->characterIDs) + CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
+	struct CustomCharacterModelCache customDriverModels[len(((struct Data *)0)->characterIDs) + CHAOS_IDENTITY_TARGET_COUNT];
 	// Zero means unowned audio; positive values identify the speaking driver + 1.
 	int customCharacterAudioDriver;
 	// A menu sets this only while it plays one of the entry's voices; it takes

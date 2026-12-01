@@ -284,14 +284,24 @@ void MainInit_OTMem(struct GameTracker *gGT)
 	gGT->otSwapchainDB[1] = MEMPACK_AllocMem(size, NULL); // "ot2"
 }
 
+// Racers the loaded field holds, players included, before dropping bots whose model is missing.
+int MainInit_ConfiguredDriverCount(struct GameTracker *gGT)
+{
+	const int numPlyrCurrGame = gGT->numPlyrCurrGame;
+	if (sdata->loadedRaceFieldSize >= numPlyrCurrGame && sdata->loadedRaceFieldSize > 0)
+	{
+		return sdata->loadedRaceFieldSize;
+	}
+	return RaceField_RacerCount(gGT->gameMode1, gGT->cup.cupID, numPlyrCurrGame, g_config.extendedMultiplayer);
+}
+
 void MainInit_Drivers(struct GameTracker *gGT)
 {
 	u8 numPlyrCurrGame = gGT->numPlyrCurrGame;
 	int gameMode = gGT->gameMode1;
-	int numDrivers = RaceField_RacerCount(gameMode, gGT->cup.cupID, numPlyrCurrGame, g_config.extendedMultiplayer);
+	int numDrivers = MainInit_ConfiguredDriverCount(gGT);
 	if (sdata->loadedRaceFieldSize >= numPlyrCurrGame && sdata->loadedRaceFieldSize > 0)
 	{
-		numDrivers = sdata->loadedRaceFieldSize;
 		for (int i = numPlyrCurrGame; i < numDrivers; i++)
 		{
 			if (VehBirth_GetModelByName(GAME_CHARACTER_METADATA[data.characterIDs[i]].name_Debug) == NULL)

@@ -2,6 +2,7 @@
 #include <game/Vehicle/VehPhysForce.h>
 #include <custom-characters/character_resources.h>
 #include <game/custom-characters/character_policy.h>
+#include <game/LOAD/LOAD_Roster.h>
 #include "RB_ChaosEffects.h"
 #include "RB_ChaosIdentity.h"
 
@@ -12,57 +13,74 @@ enum
 	CHAOS_TRANSFORM_SMOKE_ICON_GROUP = 1,
 	CHAOS_TRANSFORM_SMOKE_SCALE = 0x2000,
 	CHAOS_TRANSFORM_SMOKE_GROWTH = 0x200,
+	// Mixed into a copy of the Chaos RNG for the target draw, so loading consumes
+	// none of the effect sequence while staying reproducible.
+	CHAOS_IDENTITY_DRAW_SALT = 0x1D3A7C15,
 };
 
+static const struct NativeCharacterMetadata *Chaos_TargetCustom(const struct ChaosIdentityTarget *target)
+{
+	return target->identity[0] != '\0' ? NativeCharacterLibrary_Find(target->identity) : NULL;
+}
+
+// Up to CHAOS_IDENTITY_TARGET_COUNT retail and active custom characters, none of them
+// already racing: the first entries of a shuffled pool. Retail locks do not apply.
+static void Chaos_DrawIdentityTargets(void)
+{
+	struct ChaosIdentityTargets *targets = &sdata->chaosIdentityTargets;
+	memset(targets, 0, sizeof(*targets));
+	struct LOAD_Roster roster;
+	LOAD_RosterPrepareAvailable(&roster, MainInit_ConfiguredDriverCount(sdata->gGT), true, false, NULL);
+	u32 rng = sdata->chaosRng ^ CHAOS_IDENTITY_DRAW_SALT;
+	for (int i = 0; i < roster.count && targets->count < CHAOS_IDENTITY_TARGET_COUNT; i++)
+	{
+		const int pick = i + (int)(ChaosEffect_NextRandom(&rng) % (u32)(roster.count - i));
+		const struct LOAD_RosterEntry entry = roster.entries[pick];
+		roster.entries[pick] = roster.entries[i];
+		struct ChaosIdentityTarget *target = &targets->targets[targets->count++];
+		target->baseID = entry.baseID;
+		if (entry.custom != NULL) { snprintf(target->identity, sizeof(target->identity), "%s", entry.custom->identity); }
+	}
+	LOAD_RosterRelease(&roster);
+}
+
+static void Chaos_PreloadCharacterModel(struct BigHeader *bigfile, int character)
+{
+	if (sdata->chaosCharacterModels[character] != NULL) { return; }
+	struct Model *model = VehBirth_GetModelByName(GAME_CHARACTER_METADATA[character].name_Debug);
+	if (model != NULL)
+	{
+		sdata->chaosCharacterModels[character] = model;
+		return;
+	}
+	u32 size;
+	u8 *file = LOAD_DramFile(bigfile, BI_RACERMODELHI + character, NULL, &size, -1);
+	if (file != NULL)
+	{
+		sdata->chaosCharacterModels[character] = (struct Model *)(file + LOAD_MODEL_FILE_HEADER_BYTES);
+	}
+}
+
+// Draws the targets, then loads the retail model of each, which a custom target
+// without a model of its own also wears.
 void Chaos_PreloadCharacterModels(struct BigHeader *bigfile)
 {
-	for (int character = 0; character < GAME_CHARACTER_COUNT; character++)
+	Chaos_DrawIdentityTargets();
+	for (int index = 0; index < sdata->chaosIdentityTargets.count; index++)
 	{
-		struct Model *model = VehBirth_GetModelByName(GAME_CHARACTER_METADATA[character].name_Debug);
-		if (model != NULL)
-		{
-			sdata->chaosCharacterModels[character] = model;
-			continue;
-		}
-		u32 size;
-		u8 *file = LOAD_DramFile(bigfile, BI_RACERMODELHI + character, NULL, &size, -1);
-		if (file != NULL)
-		{
-			sdata->chaosCharacterModels[character] = (struct Model *)(file + LOAD_MODEL_FILE_HEADER_BYTES);
-		}
+		Chaos_PreloadCharacterModel(bigfile, sdata->chaosIdentityTargets.targets[index].baseID);
 	}
-}
-
-// Active custom characters join the retail ones as transformation targets.
-static int Chaos_CustomTargetCount(void)
-{
-	int count = CustomCharacter_ActiveCount();
-	return count < CHARACTER_SELECT_EXTRA_SLOT_CAPACITY ? count : CHARACTER_SELECT_EXTRA_SLOT_CAPACITY;
-}
-
-static const struct NativeCharacterMetadata *Chaos_CustomTarget(int index)
-{
-	const struct NativeCharacterMetadata *entry = NativeCharacterLibrary_GetActive((size_t)index);
-	return entry != NULL && CustomCharacter_GetBaseID(entry->base) >= 0 ? entry : NULL;
-}
-
-static int Chaos_FindCustomTarget(const char *identity)
-{
-	for (int index = 0; index < Chaos_CustomTargetCount(); index++)
-	{
-		const struct NativeCharacterMetadata *entry = Chaos_CustomTarget(index);
-		if (entry != NULL && strcmp(entry->identity, identity) == 0) { return index; }
-	}
-	return -1;
 }
 
 // Transformations use the high detail, as the retail targets do.
 void Chaos_PreloadCustomCharacterModels(struct BigHeader *bigfile)
 {
-	for (int index = 0; index < Chaos_CustomTargetCount(); index++)
+	for (int index = 0; index < sdata->chaosIdentityTargets.count; index++)
 	{
+		const struct NativeCharacterMetadata *entry = Chaos_TargetCustom(&sdata->chaosIdentityTargets.targets[index]);
+		if (entry == NULL) { continue; }
 		struct CustomCharacterSelection selection;
-		CustomCharacter_MakeSelection(&selection, Chaos_CustomTarget(index));
+		CustomCharacter_MakeSelection(&selection, entry);
 		if (selection.baseID >= 0) { LOAD_PrepareCustomCharacterModel(&selection, NATIVE_CHARACTER_MODEL_HI, bigfile); }
 	}
 }
@@ -109,12 +127,13 @@ static void Chaos_SpawnTransformationSmoke(struct Driver *driver)
 static void Chaos_ApplyTransformation(const struct ChaosIdentity *identity, struct Driver *driver)
 {
 	const int player = driver->driverID;
-	const struct NativeCharacterMetadata *entry = identity->pendingCustom ? Chaos_CustomTarget(identity->pendingCharacter) : NULL;
+	const struct ChaosIdentityTarget *target = &sdata->chaosIdentityTargets.targets[identity->pendingTarget];
+	const struct NativeCharacterMetadata *entry = Chaos_TargetCustom(target);
 	CustomCharacter_Select(player, entry);
 	const struct CustomCharacterSelection *selection = &sdata->customCharacters[player];
 	if (selection->baseID < 0)
 	{
-		const int character = identity->pendingCustom ? data.characterIDs[player] : identity->pendingCharacter;
+		const int character = target->identity[0] != '\0' ? data.characterIDs[player] : target->baseID;
 		Chaos_SetCharacterModel(driver, character, sdata->chaosCharacterModels[character]);
 		return;
 	}
@@ -163,51 +182,34 @@ void Chaos_UpdateTransformations(struct GameTracker *gGT)
 	}
 }
 
-struct ChaosCharacterChoice
+// A target is present when a racer already has it or a transformation is about to.
+static bool Chaos_TargetIsPresent(int index)
 {
-	s16 character;
-	bool custom;
-};
-
-// Characters racing or about to: custom drivers by identity, the others by retail ID.
-static void Chaos_MarkPresentCharacters(bool *present, bool *customPresent)
-{
+	const struct ChaosIdentityTarget *target = &sdata->chaosIdentityTargets.targets[index];
+	const struct LOAD_RosterEntry entry = {.baseID = target->baseID, .custom = Chaos_TargetCustom(target)};
 	for (int i = 0; i < (int)len(GAME_CHARACTER_IDS); i++)
 	{
-		if (GAME_TRACKER->drivers[i] == NULL) { continue; }
-		int custom = CustomCharacter_IsSelected(i) ? Chaos_FindCustomTarget(sdata->customCharacters[i].identity) : -1;
-		if (custom >= 0) { customPresent[custom] = true; }
-		else if (!CustomCharacter_IsSelected(i)) { present[GAME_CHARACTER_IDS[i]] = true; }
+		if (GAME_TRACKER->drivers[i] != NULL && LOAD_RosterEntryMatchesDriver(&entry, i)) { return true; }
 	}
 	for (int i = 0; i < (int)len(sdata->chaosRuntime.identity); i++)
 	{
 		const struct ChaosIdentity *identity = &sdata->chaosRuntime.identity[i];
-		if (identity->transformRemainingMS <= 0) { continue; }
-		if (identity->pendingCustom) { customPresent[identity->pendingCharacter] = true; }
-		else { present[identity->pendingCharacter] = true; }
+		if (identity->transformRemainingMS > 0 && identity->pendingTarget == index) { return true; }
 	}
+	return false;
 }
 
-static int Chaos_CharacterChoices(struct ChaosCharacterChoice *choices)
+// Targets whose model is ready: a custom target without its own model wears its base's.
+static int Chaos_CharacterChoices(s16 *choices)
 {
-	bool present[GAME_CHARACTER_COUNT] = {0};
-	bool customPresent[CHARACTER_SELECT_EXTRA_SLOT_CAPACITY] = {0};
-	Chaos_MarkPresentCharacters(present, customPresent);
 	int count = 0;
-	for (int character = 0; character < GAME_CHARACTER_COUNT; character++)
+	for (int index = 0; index < sdata->chaosIdentityTargets.count; index++)
 	{
-		if (!present[character] && sdata->chaosCharacterModels[character] != NULL)
+		const struct ChaosIdentityTarget *target = &sdata->chaosIdentityTargets.targets[index];
+		const bool installed = target->identity[0] == '\0' || Chaos_TargetCustom(target) != NULL;
+		if (installed && sdata->chaosCharacterModels[target->baseID] != NULL && !Chaos_TargetIsPresent(index))
 		{
-			choices[count++] = (struct ChaosCharacterChoice){(s16)character, false};
-		}
-	}
-	// A custom target without its own model wears its base's.
-	for (int index = 0; index < Chaos_CustomTargetCount(); index++)
-	{
-		const struct NativeCharacterMetadata *entry = Chaos_CustomTarget(index);
-		if (!customPresent[index] && entry != NULL && sdata->chaosCharacterModels[CustomCharacter_GetBaseID(entry->base)] != NULL)
-		{
-			choices[count++] = (struct ChaosCharacterChoice){(s16)index, true};
+			choices[count++] = (s16)index;
 		}
 	}
 	return count;
@@ -215,14 +217,14 @@ static int Chaos_CharacterChoices(struct ChaosCharacterChoice *choices)
 
 void Chaos_ChangeIdentity(struct Driver *driver)
 {
-	struct ChaosCharacterChoice choices[GAME_CHARACTER_COUNT + CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
+	s16 choices[CHAOS_IDENTITY_TARGET_COUNT];
 	int count = Chaos_CharacterChoices(choices);
 	if (count == 0)
 	{
 		return;
 	}
 	const int player = driver->driverID;
-	const struct ChaosCharacterChoice choice = choices[ChaosEffect_NextRandom(&sdata->chaosRng) % count];
+	const int choice = choices[ChaosEffect_NextRandom(&sdata->chaosRng) % count];
 	struct ChaosIdentity *identity = &sdata->chaosRuntime.identity[player];
 	if (!identity->changed)
 	{
@@ -231,12 +233,11 @@ void Chaos_ChangeIdentity(struct Driver *driver)
 		identity->originalSelection = sdata->customCharacters[player];
 		identity->changed = true;
 	}
-	const struct NativeCharacterMetadata *entry = choice.custom ? Chaos_CustomTarget(choice.character) : NULL;
-	const int engine = entry != NULL ? CustomCharacter_GetEngine(entry) : GAME_CHARACTER_METADATA[choice.character].engineID;
+	const struct ChaosIdentityTarget *target = &sdata->chaosIdentityTargets.targets[choice];
+	const struct NativeCharacterMetadata *entry = Chaos_TargetCustom(target);
+	const int engine = entry != NULL ? CustomCharacter_GetEngine(entry) : GAME_CHARACTER_METADATA[target->baseID].engineID;
 	Chaos_SetDrivingClass(driver, engine);
-	identity->pendingCharacter = choice.character;
-	identity->pendingCustom = choice.custom;
+	identity->pendingTarget = (s16)choice;
 	identity->transformRemainingMS = CHAOS_TRANSFORM_DELAY_MS;
 	Chaos_SpawnTransformationSmoke(driver);
 }
-

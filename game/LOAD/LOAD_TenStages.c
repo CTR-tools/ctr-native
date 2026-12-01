@@ -172,6 +172,7 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 	{
 		Chaos_Reset();
 		memset(sdata->chaosCharacterModels, 0, sizeof(sdata->chaosCharacterModels));
+		memset(&sdata->chaosIdentityTargets, 0, sizeof(sdata->chaosIdentityTargets));
 		if (!boolPlayMusicDuringLoading)
 		{
 			Cutscene_VolumeBackup();

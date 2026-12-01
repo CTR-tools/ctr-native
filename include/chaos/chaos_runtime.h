@@ -77,15 +77,32 @@ struct ChaosRestart
 	struct MaskHeadWeapon *mask;
 };
 
+enum { CHAOS_IDENTITY_TARGET_COUNT = 16 };
+
+// A character Identity Crisis can turn a driver into.
+struct ChaosIdentityTarget
+{
+	s16 baseID;
+	// A custom character's stable identity; empty for a retail character.
+	char identity[sizeof(((struct CustomCharacterSelection *)0)->identity)];
+};
+
+// Drawn once per race load, before the transformation models are preloaded, so
+// preparation and transformations use the same characters.
+struct ChaosIdentityTargets
+{
+	struct ChaosIdentityTarget targets[CHAOS_IDENTITY_TARGET_COUNT];
+	int count;
+};
+
 struct ChaosIdentity
 {
 	struct Model *originalModel;
 	struct CustomCharacterSelection originalSelection;
 	s16 originalCharacter;
 	bool changed;
-	// A retail character ID, or the active custom character's index when pendingCustom.
-	s16 pendingCharacter;
-	bool pendingCustom;
+	// Index into sdata->chaosIdentityTargets.
+	s16 pendingTarget;
 	s32 transformRemainingMS;
 };
 

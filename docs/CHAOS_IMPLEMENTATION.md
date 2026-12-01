@@ -475,17 +475,27 @@ ID. Reset restores character constants and the human engine loop before clearing
 the override.
 
 Identity Crisis (ID 34, `identity-crisis`) changes human identities once until
-race end. Eligible races with the effect enabled reuse resident character models
-through `VehBirth_GetModelByName` and preload missing high-detail models at load
-stage 6 through the synchronous relocating DRAM loader;
+race end. At load stage 6, eligible races with the effect enabled first draw up to
+`CHAOS_IDENTITY_TARGET_COUNT` (16) targets into `sdata->chaosIdentityTargets`:
+the first entries of a shuffled `LOAD_RosterPrepareAvailable` pool of every retail
+character, locked or not, and every active custom one, excluding the configured
+field's racers (`MainInit_ConfiguredDriverCount`) by identity. The shuffle uses a
+salted copy of the Chaos RNG, so loading stays reproducible without consuming the
+effect sequence. Targets store the retail base and a custom character's stable
+identity, never a library index; stage 0 clears them with the preloaded models,
+and checkpoints capture them as plain SDATA.
+Only the targets' retail models are then reused through `VehBirth_GetModelByName`
+or loaded in high detail through the synchronous relocating DRAM loader;
 the models live below the race-retry MEMPACK bookmark. SDATA stores their pointers
 and each human's first original model/character; checkpoint restoration relocates
 these pointers. After the drivers' own models, `Chaos_LoadCustomCharacterModels`
-prepares the high-detail model of every active custom character through
-`LOAD_PrepareCustomCharacterModel`, within the drivers' memory reserve; one without
-its own model wears its base's retail model. Activation uses Chaos RNG to select a
-retail or active custom character absent from live driver slots and pending
-transformations: custom drivers count by identity, the others by retail ID.
+prepares the high-detail model of each custom target through
+`LOAD_PrepareCustomCharacterModel`, within the drivers' memory reserve, so
+`customDriverModels` holds the drivers plus at most 16 targets; one without its
+own model wears its base's retail model. Activation uses Chaos RNG to select a
+target absent from live driver slots and pending transformations
+(`LOAD_RosterEntryMatchesDriver`: custom drivers count by identity, the others by
+retail ID); `ChaosIdentity.pendingTarget` indexes the target table.
 `ChaosEvent_EffectFits` offers the effect while the field is smaller than
 `CustomCharacter_RosterCount`. The transformed driver takes the target's selection
 (or none for a retail target), so portraits, voices and mask follow it; the
