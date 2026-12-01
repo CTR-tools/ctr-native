@@ -198,6 +198,28 @@ static const char *CharacterImport_SharedModel(const struct NativeCharacterMetad
 	return NULL;
 }
 
+/* Some patches change the bytes of lower details they did not replace, which then
+   still carry the retail character's name. Once HI has been renamed, such a detail
+   reuses the imported model instead of showing the retail character in races. */
+static void CharacterImport_KeepRetailNamedDetails(char (*originals)[NATIVE_CHARACTER_PATH_BYTES],
+    char (*sources)[NATIVE_CHARACTER_PATH_BYTES], bool *changed)
+{
+	char original[NATIVE_CHARACTER_MODEL_NAME_BYTES + 1], patched[NATIVE_CHARACTER_MODEL_NAME_BYTES + 1];
+	if (!changed[NATIVE_CHARACTER_MODEL_HI] || !NativeCharacterModel_ReadName(originals[NATIVE_CHARACTER_MODEL_HI], original) ||
+	    !NativeCharacterModel_ReadName(sources[NATIVE_CHARACTER_MODEL_HI], patched) || strcmp(original, patched) == 0)
+	{
+		return;
+	}
+	for (int detail = NATIVE_CHARACTER_MODEL_HI + 1; detail < NATIVE_CHARACTER_RACER_DETAILS; detail++)
+	{
+		if (changed[detail] && NativeCharacterModel_ReadName(originals[detail], original) &&
+		    NativeCharacterModel_ReadName(sources[detail], patched) && strcmp(original, patched) == 0)
+		{
+			changed[detail] = false;
+		}
+	}
+}
+
 static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharacterImport *batch,
     const char *work, const char *name, const struct CharacterImportText *text, SDL_AtomicInt *cancel)
 {
@@ -215,13 +237,14 @@ static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharact
 		const char *slotName = source.fileName;
 		bool changed[NATIVE_CHARACTER_MODEL_DETAILS] = {false};
 		char sources[NATIVE_CHARACTER_MODEL_DETAILS][NATIVE_CHARACTER_PATH_BYTES];
+		char originals[NATIVE_CHARACTER_MODEL_DETAILS][NATIVE_CHARACTER_PATH_BYTES];
 		/* The slot keeps identities distinct when custom short names collide. */
 		uint64_t hash = (UINT64_C(14695981039346656037) ^ slot) * UINT64_C(1099511628211);
 		bool any = false;
 		for (int detail = 0; detail < roles; detail++)
 		{
 			if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
-			char original[NATIVE_CHARACTER_PATH_BYTES];
+			char *original = originals[detail];
 			if (!CharacterImport_SourcePath(original, work, "original", slotName, detail) ||
 			    !CharacterImport_SourcePath(sources[detail], work, "patched", slotName, detail))
 			{
@@ -243,6 +266,7 @@ static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharact
 			any = any || changed[detail];
 		}
 		if (!any) { continue; }
+		CharacterImport_KeepRetailNamedDetails(originals, sources, changed);
 		struct CharacterImportItem *item = &batch->items[batch->count];
 		struct NativeCharacterMetadata *metadata = &item->candidate.metadata;
 		const char *customName = CharacterImport_CustomText(text, source.longName);

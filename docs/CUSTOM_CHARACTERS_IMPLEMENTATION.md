@@ -97,8 +97,11 @@ candidate, with retail racing models. Every compared role contributes to the ide
 Changed models must pass `NativeCharacterModel_Read` (see [model
 validation](#model-validation)). Unchanged variants are not
 copied; they default to the highest-quality imported variant, never to retail
-fallback, which review can still select explicitly. Changed variants with identical
-bytes are copied once and share that file.
+fallback, which review can still select explicitly. When HI was renamed, a MED or
+LOW whose bytes changed but whose model name (`NativeCharacterModel_ReadName`)
+still matches the retail one counts as unchanged too: patches that touch details
+they did not replace would otherwise show the retail character in races. Changed
+variants with identical bytes are copied once and share that file.
 
 Candidate identity is `xdelta:<key>:<hash>` and its package directory `<key>-<hash>`.
 The key is the custom short name, lowercased with each run of other characters

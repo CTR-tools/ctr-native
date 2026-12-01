@@ -369,6 +369,52 @@ static void CharacterImportTest_Folder(const char *root)
 	NativeCharacterImport_Destroy(batch);
 }
 
+// A racer model keeping the retail name while its bytes differ past the name's terminator.
+static void CharacterImportTest_WriteRetailNamedModel(const char *work, const char *relative)
+{
+	unsigned char model[CHARACTER_FIXTURE_MODEL_BYTES];
+	char path[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterModelFixture_Build(model, 0, false);
+	model[4 + 2] = 'Z';
+	if (!CharacterImport_Path(path, work, relative)) { CtrTest_Bail("character fixture path is too long"); }
+	CtrTest_WriteFile(path, model, sizeof(model));
+}
+
+static void CharacterImportTest_RetailNamedDetails(const char *root)
+{
+	CTR_TEST_SECTION("lower details still named after the retail character reuse the renamed HI");
+	char work[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterImport_Path(work, root, "character-retail-named");
+	SDL_CreateDirectory(work);
+	CharacterImportFixture_WriteRetail(work);
+	CharacterImportFixture_WriteModel(work, "patched/models/racers/hi/joe.ctr", 'K');
+	CharacterImportTest_WriteRetailNamedModel(work, "patched/models/racers/med/joe.ctr");
+	CharacterImportFixture_WriteModel(work, "patched/models/racers/hi/ngin.ctr", 'N');
+	CharacterImportFixture_WriteModel(work, "patched/models/racers/med/ngin.ctr", 'O');
+	CharacterImportTest_WriteRetailNamedModel(work, "patched/models/racers/med/dingo.ctr");
+	SDL_AtomicInt cancel = {0};
+	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_Discover(batch, work, "Named", &cancel) == LNG_TRACK_RESULT_OK &&
+	               NativeCharacterImport_Count(batch) == 3, "each slot with changed bytes is still discovered");
+	const struct NativeCharacterMetadata *ngin = NULL, *dingo = NULL, *joe = NULL;
+	for (size_t i = 0; i < NativeCharacterImport_Count(batch); i++)
+	{
+		const struct NativeCharacterMetadata *metadata = &NativeCharacterImport_Get(batch, i)->metadata;
+		if (strcmp(metadata->base, "ngin") == 0) { ngin = metadata; }
+		if (strcmp(metadata->base, "dingo") == 0) { dingo = metadata; }
+		if (strcmp(metadata->base, "joe") == 0) { joe = metadata; }
+	}
+	if (ngin == NULL || dingo == NULL || joe == NULL) { CtrTest_Bail("retail-named fixtures were not discovered"); }
+	CTR_TEST_CHECK(strstr(joe->models[NATIVE_CHARACTER_MODEL_HI], "/models/hi.ctr") != NULL &&
+	               strcmp(joe->models[NATIVE_CHARACTER_MODEL_MED], joe->models[NATIVE_CHARACTER_MODEL_HI]) == 0,
+	               "a changed MED keeping the retail name uses the renamed HI");
+	CTR_TEST_CHECK(strstr(ngin->models[NATIVE_CHARACTER_MODEL_MED], "/models/med.ctr") != NULL,
+	               "a renamed MED stays its own model");
+	CTR_TEST_CHECK(strstr(dingo->models[NATIVE_CHARACTER_MODEL_MED], "/models/med.ctr") != NULL,
+	               "without a renamed HI, a changed MED is imported as it is");
+	NativeCharacterImport_Destroy(batch);
+}
+
 int main(void)
 {
 	/* Shared disc reader: the content patch job extracts BIGFILE, this suite does not. */
@@ -378,6 +424,7 @@ int main(void)
 	NativeExternalFile_RemoveTree(root);
 	SDL_CreateDirectory(root);
 	CharacterImportTest_Discovery(root);
+	CharacterImportTest_RetailNamedDetails(root);
 	CharacterImportTest_CharacterResources(root);
 	CharacterImportTest_Folder(root);
 	NativeExternalFile_RemoveTree(root);
