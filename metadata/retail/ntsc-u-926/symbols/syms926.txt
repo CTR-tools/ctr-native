@@ -1337,8 +1337,8 @@
 80078be8 rand
 80078bf8 CdDiskReady // NEW Mar29
 80078d34 StCdInterrupt
-// unknown 80079650 ------ called by lib funcs
-// unknown 8007967c ------ called by lib funcs
+80079650 psxStCopyWords
+8007967c psxStStartDma
 80079824 StClearRing
 80079884 DecDCTReset
 800798b8 DecDCTBufSize // NEW Mar29

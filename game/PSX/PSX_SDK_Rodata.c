@@ -96,11 +96,10 @@ struct PsxSdkRodataIntrPad
 	char alignPad[7];
 };
 
-struct PsxSdkRodataCdDmaErr
+struct PsxSdkRodataCdErr
 {
 	char cdCmdError[16];
 	char cdIsoMagic2[16];
-	char dmaStatusErr[32];
 };
 
 struct PsxSdkRodataMdecPad
@@ -228,10 +227,9 @@ const struct PsxSdkRodataIntrPad psxSdkRodataIntrPad CTR_PSX_MATCH_SECTION(".rda
     {0},
 };
 
-const struct PsxSdkRodataCdDmaErr psxSdkRodataCdDmaErr CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_dma_err") = {
+const struct PsxSdkRodataCdErr psxSdkRodataCdErr CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_err") = {
     "Command Error: ",
     "CD001",
-    "DMA STATUS ERROR %x\n",
 };
 
 const struct PsxSdkRodataMdecPad psxSdkRodataMdecPad CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_mdec_pad") = {

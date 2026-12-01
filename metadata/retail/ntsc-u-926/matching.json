@@ -918,11 +918,11 @@
           "size": "0x7"
         },
         {
-          "output_section": ".rdata.psx_sdk_cd_dma_err",
-          "symbol": "psxSdkRodataCdDmaErr",
+          "output_section": ".rdata.psx_sdk_cd_err",
+          "symbol": "psxSdkRodataCdErr",
           "symbol_address": "0x80012070",
           "offset": "0x0",
-          "size": "0x40"
+          "size": "0x20"
         },
         {
           "output_section": ".rdata.psx_sdk_mdec_pad",
@@ -6511,6 +6511,31 @@
       }
     },
     {
+      "name": "psx-sdk-stream-dma",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "code_intervals": [
+        {"start_symbol": "psxStCopyWords", "end_symbol": "StClearRing"}
+      ],
+      "symbol_prefix": "",
+      "source": "game/PSX/PSX_SDK_StreamDma.c",
+      "linker_script": "tools/matching/psx-stream-dma.ld",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses", "-mframed-return-boundary=on"],
+      "small_data_limit": 0,
+      "assembler": "gnu-as",
+      "linked_block": {
+        "rodata_address": "0x80012090",
+        "rodata_size": 32
+      },
+      "link_symbols": {
+        "psxStCdReg0": "0x8008c0e4",
+        "psxStDpcr": "0x8008c0fc",
+        "psxStDicr": "0x8008c100"
+      }
+    },
+    {
       "name": "ui-cup-standings",
       "kind": "resident",
       "artifact": "exe",
@@ -6813,13 +6838,15 @@
         "game/PSX/PSX_SDK_SpuControl.c",
         "game/PSX/PSX_SDK_SpuLifecycle.c",
         "game/PSX/PSX_SDK_SpuStart.c",
-        "game/PSX/PSX_SDK_SpuDispatch.c"
+        "game/PSX/PSX_SDK_SpuDispatch.c",
+        "game/PSX/PSX_SDK_SpuKey.c"
       ],
       "code_intervals": [
         {"start_symbol": "SpuSetIRQCallback", "end_symbol": "CdSearchFile"},
         {"start_symbol": "SpuSetIRQAddr", "end_symbol": "SpuSetCommonCDVolume"},
         {"start_symbol": "SpuReadDecodedData", "end_symbol": "ResetGraph"},
         {"start_symbol": "SpuSetReverb", "end_symbol": "SpuSetVoiceADSRAttr"},
+        {"start_symbol": "SpuSetKey", "end_symbol": "ExitCriticalSection"},
         {"start_symbol": "SpuSetReverbVoice", "end_symbol": "SpuSetVoiceVolume"},
         {"start_symbol": "_SpuInit", "end_symbol": "_spu_init"},
         {"start_symbol": "_SpuCallback", "end_symbol": "GPU_cw"},
@@ -6835,6 +6862,9 @@
         "game/PSX/PSX_SDK_SpuStart.c": ["-msplit-addresses", "-mframed-return-boundary=on"],
         "game/PSX/PSX_SDK_SpuDispatch.c": ["-fno-schedule-insns", "-fno-schedule-insns2", "-mframed-return-boundary=on"]
       },
+      "source_assemblers": {
+        "game/PSX/PSX_SDK_SpuKey.c": "gnu-as"
+      },
       "small_data_limit": 0,
       "aspsx_version": "2.77",
       "linked_block": {},
@@ -6845,6 +6875,7 @@
         "SpuSetTransferStartAddr": 4,
         "SpuWrite": 4,
         "SpuIsTransferCompleted": 12,
+        "SpuSetKey": 4,
         "SpuSetReverbVoice": 12,
         "SpuStart": 8,
         "_SpuCallback": 12,
@@ -6874,7 +6905,8 @@
         "psxSpuMemListSize": "0x8008cb5c",
         "psxSpuMemListCount": "0x8008cb60",
         "psxSpuMemList": "0x8008cb64",
-        "psxSpuZeroBuf": "0x8008cb6c"
+        "psxSpuZeroBuf": "0x8008cb6c",
+        "psxSpuRqTable": "0x8009ec4c"
       }
     },
     {
@@ -7184,9 +7216,7 @@
       "artifact": "exe",
       "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
       "code_intervals": [
-        {"start_symbol": "SetDrawEnv", "end_symbol": "psxGpuGetTexWin"},
-        {"start_symbol": "psxGpuGetStatus", "end_symbol": "psxGpuDetectVersion"},
-        {"start_symbol": "psxGpuHookDma", "end_symbol": "AddPrim"}
+        {"start_symbol": "SetDrawEnv", "end_symbol": "AddPrim"}
       ],
       "symbol_prefix": "",
       "sources": [

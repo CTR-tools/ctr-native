@@ -116,6 +116,61 @@ u32 psxGpuGetOffset(s16 x, s16 y)
 	return 0xe5000000u | (((u32)y & 0x7ffu) << 11) | ((u32)x & 0x7ffu);
 }
 
+u32 psxGpuGetTexWin(RECT16 *tw)
+{
+	// NOTE(aalhendi): Retail libgpu stages the four 32-bit texture-window
+	// fields in a 16-byte stack frame while computing the GPU 0xe2 command word
+	// and uses signed right shifts after masking -w/-h to 8 bits.
+	u32 win[4];
+	volatile u32 *wp = win;
+	register u32 xv CTR_PSX_REGISTER("$5");
+	register s32 wv CTR_PSX_REGISTER("$6");
+	register u32 yv CTR_PSX_REGISTER("$2");
+	register s32 hv CTR_PSX_REGISTER("$3");
+	u32 ret;
+
+	if (tw == NULL)
+	{
+		ret = 0;
+		goto done;
+	}
+	xv = (u32)(u8)tw->x >> 3;
+	wp[0] = xv;
+	CTR_PSX_MEMORY_BARRIER();
+	wv = (-(s32)tw->w) & 0xff;
+	CTR_PSX_KEEP_VALUE(wv);
+	wv >>= 3;
+	wp[2] = (u32)wv;
+	CTR_PSX_MEMORY_BARRIER();
+	yv = (u32)(u8)tw->y;
+	CTR_PSX_ORDER_VALUES(yv, xv);
+	xv <<= 10;
+	yv >>= 3;
+	wp[1] = yv;
+	CTR_PSX_MEMORY_BARRIER();
+	yv <<= 15;
+	hv = tw->h;
+	CTR_PSX_KEEP_VALUE(hv);
+	{
+		// NOTE(aalhendi): Stage 0xe2000000 in $a0 after loading tw->h so the
+		// shift/or schedule matches retail libgpu.
+		register u32 cmd CTR_PSX_REGISTER("$4") = 0xe2000000u;
+
+		CTR_PSX_ORDER_VALUES(hv, cmd);
+		xv |= cmd;
+	}
+	yv |= xv;
+	CTR_PSX_ORDER_VALUES(yv, hv);
+	hv = (-hv) & 0xff;
+	CTR_PSX_KEEP_VALUE(hv);
+	hv >>= 3;
+	ret = yv | ((u32)hv << 5) | (u32)wv;
+	wp[3] = (u32)hv;
+done:
+	CTR_PSX_KEEP_VALUE(ret);
+	return ret;
+}
+
 u32 psxGpuGetStatus(void)
 {
 	return *psxGpuStatReg;
@@ -443,6 +498,34 @@ s32 psxGpuSyncCore(s32 mode)
 		}
 		return 1;
 	}
+}
+
+s32 psxGpuDetectVersion(s32 flags)
+{
+	volatile u32 *data;
+	// NOTE(aalhendi): Pin the shared return value in $v0 so all three version
+	// branches join at the single jr $ra epilogue matching retail libgpu.
+	register s32 ret CTR_PSX_REGISTER("$2");
+
+	*(volatile u32 *)psxGpuStatReg = 0x10000007u;
+	data = psxGpuDataReg;
+	if ((*data & 0x00ffffffu) != 2u)
+	{
+		*data = (*(volatile u32 *)psxGpuStatReg & 0x3fffu) | 0xe1001000u;
+		(void)*psxGpuDataReg;
+		ret = 0;
+	}
+	else if ((flags & 8) != 0)
+	{
+		*(volatile u32 *)psxGpuStatReg = 0x09000001u;
+		ret = 2;
+	}
+	else
+	{
+		ret = 1;
+	}
+	CTR_PSX_KEEP_VALUE(ret);
+	return ret;
 }
 
 void psxGpuFillBytes(void *dst, s32 val, s32 n)

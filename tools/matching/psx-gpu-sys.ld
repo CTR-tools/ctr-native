@@ -9,8 +9,7 @@ SECTIONS
         KEEP(*(.psxGpuGetClipStart))
         KEEP(*(.psxGpuGetClipEnd))
         KEEP(*(.psxGpuGetOffset))
-    } = 0
-    .resident_block_1 0x80074014 : SUBALIGN(4) {
+        KEEP(*(.psxGpuGetTexWin))
         KEEP(*(.psxGpuGetStatus))
         KEEP(*(.psxGpuOtc))
         KEEP(*(.psxGpuClearImage))
@@ -28,10 +27,9 @@ SECTIONS
         KEEP(*(.psxGpuSyncCore))
         KEEP(*(.psxGpuResetTimeout))
         KEEP(*(.psxGpuCheckTimeout))
-    } = 0
-    .resident_block_2 0x800752c0 : SUBALIGN(4) {
+        KEEP(*(.psxGpuDetectVersion))
         KEEP(*(.psxGpuHookDma))
-        KEEP(*(.psxGpuFillBytes)) . = 0x50;
+        KEEP(*(.psxGpuFillBytes)) . = 0x1950;
     } = 0
     /DISCARD/ : { *(.reginfo) *(.MIPS.abiflags) *(.pdr) *(.gnu.attributes) *(.comment) }
 }
