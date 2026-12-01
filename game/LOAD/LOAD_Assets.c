@@ -174,9 +174,15 @@ static int LOAD_SelectRaceBots(int playerCount, int racerCount, int previousCoun
 		LOAD_ShuffleRoster(&roster);
 	}
 
+	// A random draw races any member of each family; predetermined bots stay retail.
 	for (int i = 0; i < roster.count && next < racerCount; i++)
 	{
-		LOAD_RosterSelectDriver(&roster.entries[i], next++);
+		struct LOAD_RosterEntry entry = roster.entries[i];
+		if (random)
+		{
+			entry = LOAD_RosterMember(&entry, (int)((u32)RngDeadCoed(&sdata->advRng) % (u32)LOAD_RosterMemberCount(&entry)));
+		}
+		LOAD_RosterSelectDriver(&entry, next++);
 	}
 	LOAD_RosterRelease(&roster);
 	return next;

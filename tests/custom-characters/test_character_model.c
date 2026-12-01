@@ -291,6 +291,34 @@ static void TestCharacterManagement(const char *root, const char *modelPath)
 	               "a newly installed character defaults ON without changing saved choices");
 	CTR_TEST_CHECK(NativeCharacterLibrary_SetActive(NativeCharacterLibrary_Find("alpha"), true) && NativeCharacterLibrary_ActiveCount() == 3,
 	               "any number of characters can be enabled");
+
+	const struct NativeCharacterMetadata *newcomer = NativeCharacterLibrary_Find("new");
+	const struct NativeCharacterMetadata *parent;
+	int retailID;
+	CTR_TEST_CHECK(NativeCharacterLibrary_SetSkin(newcomer, "zed") && FileContains(newcomerIni, "skin = zed") &&
+	               NativeCharacterLibrary_SkinParent(newcomer, &retailID, &parent) && parent == NativeCharacterLibrary_Find("zed") &&
+	               retailID < 0,
+	               "a skin of an active custom resolves to it and persists its identity");
+	CTR_TEST_CHECK(NativeCharacterLibrary_SetSkin(NativeCharacterLibrary_Find("alpha"), "new") &&
+	               !NativeCharacterLibrary_SkinParent(NativeCharacterLibrary_Find("alpha"), &retailID, &parent),
+	               "a skin of a skin is standalone");
+	CTR_TEST_CHECK(NativeCharacterLibrary_SetActive(NativeCharacterLibrary_Find("zed"), false) &&
+	               !NativeCharacterLibrary_SkinParent(newcomer, &retailID, &parent) &&
+	               NativeCharacterLibrary_SetActive(NativeCharacterLibrary_Find("zed"), true) &&
+	               NativeCharacterLibrary_SkinParent(newcomer, &retailID, &parent),
+	               "a skin of an inactive parent is standalone until the parent returns");
+	CTR_TEST_CHECK(NativeCharacterLibrary_SetSkin(newcomer, "polar") && NativeCharacterLibrary_SkinParent(newcomer, &retailID, &parent) &&
+	               retailID == 0 && parent == NULL,
+	               "a retail name resolves through the base resolver");
+	CTR_TEST_CHECK(NativeCharacterLibrary_RefreshAssets(), "skins can be rescanned");
+	NativeCharacterLibrary_PrepareActive(ResolveFixtureBase);
+	newcomer = NativeCharacterLibrary_Find("new");
+	CTR_TEST_CHECK(strcmp(newcomer->skinOf, "polar") == 0 && NativeCharacterLibrary_SkinParent(newcomer, &retailID, &parent),
+	               "the skin choice survives a rescan");
+	CTR_TEST_CHECK(NativeCharacterLibrary_SetSkin(newcomer, "") && !FileContains(newcomerIni, "skin =") &&
+	               !NativeCharacterLibrary_SkinParent(newcomer, &retailID, &parent) &&
+	               NativeCharacterLibrary_SetSkin(NativeCharacterLibrary_Find("alpha"), ""),
+	               "an empty choice makes the character standalone and drops the key");
 	NativeCharacterLibrary_Delete(NativeCharacterLibrary_Find("new"));
 	NativeCharacterLibrary_PrepareActive(ResolveFixtureBase);
 	NativeCharacterLibrary_SetActive(NativeCharacterLibrary_Find("zed"), true);

@@ -23,8 +23,8 @@ static const struct NativeCharacterMetadata *Chaos_TargetCustom(const struct Cha
 	return target->identity[0] != '\0' ? NativeCharacterLibrary_Find(target->identity) : NULL;
 }
 
-// Up to CHAOS_IDENTITY_TARGET_COUNT retail and active custom characters, none of them
-// already racing: the first entries of a shuffled pool. Retail locks do not apply.
+// Up to CHAOS_IDENTITY_TARGET_COUNT families, none of them already racing: the first
+// entries of a shuffled pool, each with a random member. Retail locks do not apply.
 static void Chaos_DrawIdentityTargets(void)
 {
 	struct ChaosIdentityTargets *targets = &sdata->chaosIdentityTargets;
@@ -35,8 +35,10 @@ static void Chaos_DrawIdentityTargets(void)
 	for (int i = 0; i < roster.count && targets->count < CHAOS_IDENTITY_TARGET_COUNT; i++)
 	{
 		const int pick = i + (int)(ChaosEffect_NextRandom(&rng) % (u32)(roster.count - i));
-		const struct LOAD_RosterEntry entry = roster.entries[pick];
+		const struct LOAD_RosterEntry family = roster.entries[pick];
 		roster.entries[pick] = roster.entries[i];
+		const struct LOAD_RosterEntry entry =
+		    LOAD_RosterMember(&family, (int)(ChaosEffect_NextRandom(&rng) % (u32)LOAD_RosterMemberCount(&family)));
 		struct ChaosIdentityTarget *target = &targets->targets[targets->count++];
 		target->baseID = entry.baseID;
 		if (entry.custom != NULL) { snprintf(target->identity, sizeof(target->identity), "%s", entry.custom->identity); }
