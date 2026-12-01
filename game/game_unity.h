@@ -222,6 +222,8 @@
 #include "PSX/PSX_SDK_GpuSysThunks.c"
 #include "PSX/PSX_SDK_VSync.c"
 #include "PSX/PSX_SDK_CdInit.c"
+#include "PSX/PSX_SDK_CdBiosIntr.c"
+#include "PSX/PSX_SDK_CdBios.c"
 #include "PSX/PSX_SDK_CdDma.c"
 #include "PSX/PSX_SDK_SpuIrq.c"
 #include "PSX/PSX_SDK_SpuAnyVoice.c"

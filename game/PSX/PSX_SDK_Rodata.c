@@ -19,12 +19,6 @@ extern void psxVsprintfCaseS(void);
 extern void psxVsprintfCaseU(void);
 extern void psxVsprintfCaseXLower(void);
 
-extern void psxCdIntrCaseDataReady(void);
-extern void psxCdIntrCaseComplete(void);
-extern void psxCdIntrCaseAcknowledge(void);
-extern void psxCdIntrCaseDataEnd(void);
-extern void psxCdIntrCaseDiskError(void);
-
 struct PsxSdkRodataCdNone
 {
 	char noneStr[16];
@@ -164,18 +158,10 @@ struct PsxSdkRodataCdTables
 	char cdiComplete[12];
 	char cdiDataReady[12];
 	char cdiNoIntr[8];
-	char cdTimeoutPrefix[16];
-	char cdTimeoutFmt[28];
-	char cdDiskErrorPrefix[12];
-	char cdDiskErrorFmt[28];
-	char cdUnknownIntr[20];
-	char cdUnknownIntrArg[12];
-	const void *cdIntrJumpTable[5];
-	char cdSyncName[8];
-	char cdReadyName[12];
-	char cdEllipsisFmt[8];
-	char cdNoParamFmt[16];
-	char cdCwName[8];
+};
+
+struct PsxSdkRodataCdBiosTail
+{
 	char cdBiosId[56];
 	char cdInitLabel[12];
 	char cdAddrFmt[12];
@@ -288,54 +274,12 @@ const struct PsxSdkRodataMdecPad psxSdkRodataMdecPad CTR_PSX_MATCH_SECTION(".rda
 };
 
 const struct PsxSdkRodataCdTables psxSdkRodataCdTables CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_tables") = {
-    {0},
-    "CdlReadS",
-    "CdlSeekP",
-    "CdlSeekL",
-    "CdlGetTD",
-    "CdlGetTN",
-    "CdlGetlocP",
-    "CdlGetlocL",
-    "?",
-    "CdlSetmode",
-    "CdlSetfilter",
-    "CdlDemute",
-    "CdlMute",
-    "CdlReset",
-    "CdlPause",
-    "CdlStop",
-    "CdlStandby",
-    "CdlReadN",
-    "CdlBackward",
-    "CdlForward",
-    "CdlPlay",
-    "CdlSetloc",
-    "CdlNop",
-    "CdlSync",
-    "DiskError",
-    "DataEnd",
-    "Acknowledge",
-    "Complete",
-    "DataReady",
-    "NoIntr",
-    "CD timeout: ",
-    "%s:(%s) Sync=%s, Ready=%s\n",
-    "DiskError: ",
-    "com=%s,code=(%02x:%02x)\n",
-    "CDROM: unknown intr",
-    "(%d)\n",
-    {
-        (const void *)psxCdIntrCaseDataReady,
-        (const void *)psxCdIntrCaseComplete,
-        (const void *)psxCdIntrCaseAcknowledge,
-        (const void *)psxCdIntrCaseDataEnd,
-        (const void *)psxCdIntrCaseDiskError,
-    },
-    "CD_sync",
-    "CD_ready",
-    "%s...\n",
-    "%s: no param\n",
-    "CD_cw",
+    {0},         "CdlReadS", "CdlSeekP",  "CdlSeekL", "CdlGetTD",    "CdlGetTN",   "CdlGetlocP", "CdlGetlocL",  "?",          "CdlSetmode", "CdlSetfilter",
+    "CdlDemute", "CdlMute",  "CdlReset",  "CdlPause", "CdlStop",     "CdlStandby", "CdlReadN",   "CdlBackward", "CdlForward", "CdlPlay",    "CdlSetloc",
+    "CdlNop",    "CdlSync",  "DiskError", "DataEnd",  "Acknowledge", "Complete",   "DataReady",  "NoIntr",
+};
+
+const struct PsxSdkRodataCdBiosTail psxSdkRodataCdBiosTail CTR_PSX_MATCH_SECTION(".rdata.psx_sdk_cd_bios_tail") = {
     "$Id: bios.c,v 1.86 1997/03/28 07:42:42 makoto Exp yos $",
     "CD_init:",
     "addr=%08x\n",

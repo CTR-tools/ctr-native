@@ -1378,9 +1378,9 @@
 8007b104 psxSpuSetDmaReadMode
 8007b12c psxSpuWaitReady
 8007b194 psxCdBiosIntr
-// unknown 8007b6f0 ------
-// unknown 8007b970 ------
-// unknown 8007bc38 ------
+8007b6f0 CD_sync
+8007b970 CD_ReadyController
+8007bc38 CD_cw
 8007c044 CD_ResetController
 8007c118 LOAD_InitCDvol
 8007c208 CD_init // PSYQ libcd internal; debug string "CD_init:"; not gameplay LOAD_InitCD

@@ -2,6 +2,14 @@ OUTPUT_ARCH(mips)
 
 SECTIONS
 {
+    .rodata 0x8001228c : SUBALIGN(4)
+    {
+        *(.rodata.cd_timeout)
+        *PSX_SDK_CdBiosIntr*(.rodata .rodata.*)
+        *PSX_SDK_CdBios*(.rodata .rodata.*)
+        . = 0xbc;
+    } = 0
+
     .resident_block_0 0x8007196c : SUBALIGN(4) { KEEP(*(.CdStatus)) }
     .resident_block_1 0x8007197c : SUBALIGN(4) { KEEP(*(.CdMode)) }
     .resident_block_2 0x8007198c : SUBALIGN(4) { KEEP(*(.CdLastCom)) }
@@ -12,7 +20,14 @@ SECTIONS
     .resident_block_7 0x80071a10 : SUBALIGN(4) { KEEP(*(.CdReadyCallback)) }
     .resident_block_8 0x80071e64 : SUBALIGN(4) { KEEP(*(.CdIntToPos)) }
     .resident_block_9 0x80071f68 : SUBALIGN(4) { KEEP(*(.CdPosToInt)) }
-    .resident_block_10 0x8007c044 : SUBALIGN(4) { KEEP(*(.CD_ResetController)) }
+    .resident_block_10 0x8007b194 : SUBALIGN(4)
+    {
+        KEEP(*(.psxCdBiosIntr))
+        KEEP(*(.CD_sync))
+        KEEP(*(.CD_ReadyController))
+        KEEP(*(.CD_cw))
+        KEEP(*(.CD_ResetController))
+    } = 0
 
     /* NOTE(aalhendi): Byte owners follow words without GCC's section padding. */
     .data.sdk_cd_core 0x8008c41c : SUBALIGN(1)
