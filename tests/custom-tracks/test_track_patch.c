@@ -72,6 +72,34 @@ static void PatchTest_Disc(const char *root)
 	CTR_TEST_CHECK(!TrackPatch_BigEntry(disc, 0, output), "a BIGFILE entry outside the archive is rejected");
 }
 
+static void PatchTest_RetailNames(const char *root)
+{
+	CTR_TEST_SECTION("retail names for an extended BIGFILE");
+	char work[PATCH_PATH_BYTES], path[PATCH_PATH_BYTES];
+	SDL_PathInfo info;
+	TrackPatch_Path(work, root, "retail-names");
+	TrackPatch_Path(path, work, "patched");
+	SDL_CreateDirectory(path);
+	static const char original[] = "levels\\a\\data.lev\r\nempty.bin\r\nmodels\\b.ctr\r\n";
+	static const char patched[] = "file_0000.bin\r\nfile_0001.bin\r\nfile_0002.bin\r\nfile_0003.bin\r\n";
+	TrackPatch_Path(path, work, "original.txt");
+	CtrTest_WriteFile(path, original, sizeof(original) - 1);
+	TrackPatch_Path(path, work, "patched.txt");
+	CtrTest_WriteFile(path, patched, sizeof(patched) - 1);
+	const char *written[] = {"patched/file_0000.bin", "patched/file_0002.bin", "patched/file_0003.bin"};
+	for (size_t i = 0; i < SDL_arraysize(written); i++)
+	{
+		TrackPatch_Path(path, work, written[i]);
+		CtrTest_WriteFile(path, "x", 1);
+	}
+	CTR_TEST_CHECK(ContentPatch_NameRetailEntries(work), "unnamed entries of an extended BIGFILE are named by retail index");
+	CTR_TEST_CHECK(TrackPatch_Path(path, work, "patched/levels/a/data.lev") && SDL_GetPathInfo(path, &info) &&
+	               TrackPatch_Path(path, work, "patched/models/b.ctr") && SDL_GetPathInfo(path, &info),
+	               "retail indices take their retail paths, skipping entries bigtool left unwritten");
+	CTR_TEST_CHECK(TrackPatch_Path(path, work, "patched/file_0003.bin") && SDL_GetPathInfo(path, &info),
+	               "entries the patch appended keep bigtool's name");
+}
+
 static void PatchTest_Review(const char *root, const char *source)
 {
 	CTR_TEST_SECTION("prepared patch review transaction");
@@ -970,6 +998,7 @@ int main(int argc, char **argv)
 	else
 	{
 		PatchTest_Disc(root);
+		PatchTest_RetailNames(root);
 		PatchTest_Collect(root);
 		PatchTest_MixedCharacters(root);
 		PatchTest_Author(root);

@@ -698,6 +698,54 @@ static enum ExpandedLngString ContentPatch_CollectShortVoices(struct TrackPatchJ
 	return LNG_TRACK_RESULT_OK;
 }
 
+/* Ends the list line at line, returning the next one or NULL past the last. */
+static char *ContentPatch_ListLine(char *line)
+{
+	char *end = strchr(line, '\n');
+	if (end == NULL) { return NULL; }
+	*end = '\0';
+	if (end > line && end[-1] == '\r') { end[-1] = '\0'; }
+	for (char *c = line; *c != '\0'; c++) { if (*c == '\\') { *c = '/'; } }
+	return end + 1;
+}
+
+static int ContentPatch_MoveEntry(const char *root, const char *from, const char *to)
+{
+	char source[PATCH_PATH_BYTES], target[PATCH_PATH_BYTES];
+	SDL_PathInfo info;
+	if (!TrackPatch_Path(source, root, from) || !TrackPatch_Path(target, root, to)) { return 0; }
+	/* bigtool lists empty entries without writing them. */
+	if (!SDL_GetPathInfo(source, &info)) { return 1; }
+	if (SDL_GetPathInfo(target, &info)) { return 0; }
+	char *parent = strrchr(target, '/');
+	*parent = '\0';
+	int created = SDL_CreateDirectory(target);
+	*parent = '/';
+	return created && SDL_RenamePath(source, target);
+}
+
+/* bigtool names entries only when the count is retail. The game reads the BIGFILE
+   by index, so a patch that appends entries keeps the retail name of each retail index. */
+static int ContentPatch_NameRetailEntries(const char *work)
+{
+	char originalList[PATCH_PATH_BYTES], patchedList[PATCH_PATH_BYTES], root[PATCH_PATH_BYTES];
+	if (!TrackPatch_Path(originalList, work, "original.txt") || !TrackPatch_Path(patchedList, work, "patched.txt") ||
+	    !TrackPatch_Path(root, work, "patched")) { return 0; }
+	char *original = SDL_LoadFile(originalList, NULL), *patched = SDL_LoadFile(patchedList, NULL);
+	int ok = original != NULL && patched != NULL;
+	for (char *a = original, *b = patched; ok && a != NULL && b != NULL;)
+	{
+		char *nextA = ContentPatch_ListLine(a), *nextB = ContentPatch_ListLine(b);
+		if (nextA == NULL || nextB == NULL) { break; }
+		if (strcmp(a, b) != 0) { ok = ContentPatch_MoveEntry(root, b, a); }
+		a = nextA;
+		b = nextB;
+	}
+	SDL_free(original);
+	SDL_free(patched);
+	return ok;
+}
+
 /* A failed track search keeps no partial tracks; characters are still searched. */
 static enum ExpandedLngString ContentPatch_DropTracks(struct TrackPatchJob *job, const char *prepared, int *count,
     struct PatchMusic *music, enum ExpandedLngString error)
@@ -757,7 +805,8 @@ static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const ch
 	PatchMusic_Open(&music, copy, patched, &job->cancel);
 	unsigned char vrm[27], lev[27];
 	int adventureLoader = PatchMusic_AdventureFiles(&music.exe, vrm, lev);
-	int extracted = TrackPatch_Process(job, extractOriginal) && TrackPatch_Process(job, extractPatched);
+	int extracted = TrackPatch_Process(job, extractOriginal) && TrackPatch_Process(job, extractPatched) &&
+	                ContentPatch_NameRetailEntries(work);
 	/* bigtool supplies named 1P folders for the generic strategy. A recognized
 	 * adventure can still use direct BIGFILE indices if that extraction fails. */
 	if (!extracted && (!adventureLoader || SDL_GetAtomicInt(&job->cancel)))
