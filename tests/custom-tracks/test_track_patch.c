@@ -232,6 +232,30 @@ static void PatchTest_Review(const char *root, const char *source)
 	memset(&s_trackPatchJob, 0, sizeof(s_trackPatchJob));
 }
 
+/* The fixture's custom circuit stored in an arena slot, as CTR Unlimited does (skull_rock LOD 3). */
+enum { PATCH_TEST_ARENA_CIRCUIT = PATCH_TRACK_COUNT + 2 };
+
+/* A minimal valid LEV/VRM pair. */
+static void PatchTest_WritePair(const char *directory, unsigned char levVariant, unsigned char vrmVariant)
+{
+	unsigned char lev[4 + NATIVE_TRACK_LEV_HEADER_MIN_BYTES + 8] = {0};
+	unsigned char *payload = lev + 4;
+	CtrTest_PutLE32(lev, NATIVE_TRACK_LEV_HEADER_MIN_BYTES);
+	payload[0] = 4;
+	payload[4] = levVariant;
+	payload[NATIVE_TRACK_LEV_HEADER_MIN_BYTES] = 4;
+	unsigned char vrm[36] = {0x20, 0, 0, 0, 24};
+	vrm[24] = 2;
+	vrm[26] = 1;
+	vrm[28] = vrmVariant;
+	char path[PATCH_PATH_BYTES];
+	SDL_CreateDirectory(directory);
+	TrackPatch_Path(path, directory, "data.lev");
+	CtrTest_WriteFile(path, lev, sizeof(lev));
+	TrackPatch_Path(path, directory, "data.vrm");
+	CtrTest_WriteFile(path, vrm, sizeof(vrm));
+}
+
 static void PatchTest_Collect(const char *root)
 {
 	CTR_TEST_SECTION("detect only modified single-player circuit pairs");
@@ -239,26 +263,19 @@ static void PatchTest_Collect(const char *root)
 	SDL_strlcpy(job.name, "Example", sizeof(job.name));
 	for (int side = 0; side < 2; side++)
 	{
-		for (int i = 0; i < PATCH_TRACK_COUNT; i++)
+		for (int i = 0; i < PATCH_PAIR_COUNT; i++)
 		{
-			char path[PATCH_PATH_BYTES], relative[180], directory[PATCH_PATH_BYTES];
-			SDL_snprintf(relative, sizeof(relative), "%s/levels/tracks/%s/1P", side ? "patched" : "original", s_patchTrackSlots[i]);
+			char relative[180], directory[PATCH_PATH_BYTES], pairDirectory[96], name[64];
+			TrackPatch_PairNames(i, pairDirectory, sizeof(pairDirectory), name, sizeof(name));
+			SDL_snprintf(relative, sizeof(relative), "%s/levels/%s", side ? "patched" : "original", pairDirectory);
 			TrackPatch_Path(directory, root, relative);
-			SDL_CreateDirectory(directory);
-			unsigned char lev[4 + NATIVE_TRACK_LEV_HEADER_MIN_BYTES + 8] = {0};
-			lev[0] = (unsigned char)NATIVE_TRACK_LEV_HEADER_MIN_BYTES;
-			lev[1] = (unsigned char)(NATIVE_TRACK_LEV_HEADER_MIN_BYTES >> 8);
-			lev[4] = 4;
-			lev[4 + NATIVE_TRACK_LEV_HEADER_MIN_BYTES] = 4;
-			unsigned char vrm[36] = {0x20, 0, 0, 0, 24};
-			vrm[24] = 2;
-			vrm[26] = 1;
-			if (side && i == 0) { lev[8] = 17; }
-			if (side && i == 1) { vrm[28] = 77; }
-			TrackPatch_Path(path, directory, "data.lev");
-			CtrTest_WriteFile(path, lev, sizeof(lev));
-			TrackPatch_Path(path, directory, "data.vrm");
-			CtrTest_WriteFile(path, vrm, sizeof(vrm));
+			unsigned char lev = 0, vrm = 0;
+			if (side && i == 0) { lev = 17; }
+			if (side && i == 1) { lev = 29; vrm = 77; }
+			/* island1 is only retextured. */
+			if (side && i == 3) { vrm = 91; }
+			if (side && i == PATCH_TEST_ARENA_CIRCUIT) { lev = 43; }
+			PatchTest_WritePair(directory, lev, vrm);
 		}
 	}
 	char cloneSource[PATCH_PATH_BYTES], cloneTarget[PATCH_PATH_BYTES];
@@ -271,7 +288,7 @@ static void PatchTest_Collect(const char *root)
 	int accepted[] = {0};
 	CTR_TEST_CHECK(TrackPatch_DuplicatePair("", 2, accepted, 1) < 0, "unreadable comparisons are reported as errors");
 	char patchedRoot[PATCH_PATH_BYTES];
-	TrackPatch_Path(patchedRoot, root, "patched/levels/tracks");
+	TrackPatch_Path(patchedRoot, root, "patched/levels");
 	CTR_TEST_CHECK(TrackPatch_DuplicatePair(patchedRoot, 2, accepted, 1) == 1, "matching LEV and VRM are detected as duplicates");
 	TrackPatch_Path(cloneTarget, root, "patched/levels/tracks/desert2/1P/data.vrm");
 	unsigned char differentVrm[] = {1, 2, 3};
@@ -283,7 +300,13 @@ static void PatchTest_Collect(const char *root)
 	struct PatchMusic music = {.menu = {credits, sizeof(credits)}};
 	enum ExpandedLngString error = TrackPatch_Collect(job.name, &job.cancel, root, &count, &music);
 	if (error != LNG_TRACK_RESULT_OK) { printf("Discovery error: %d\n", error); }
-	CTR_TEST_CHECK(error == LNG_TRACK_RESULT_OK && count == 2, "identical LEV/VRM pairs are imported once while distinct pairs remain separate");
+	CTR_TEST_CHECK(error == LNG_TRACK_RESULT_OK && count == 3, "identical LEV/VRM pairs are imported once while distinct pairs remain separate");
+	char candidate[PATCH_PATH_BYTES];
+	SDL_PathInfo candidateInfo;
+	TrackPatch_Path(candidate, root, "prepared/Example-island1");
+	CTR_TEST_CHECK(!SDL_GetPathInfo(candidate, &candidateInfo), "a circuit with only a changed VRM is a retexture, not a track");
+	TrackPatch_Path(candidate, root, "prepared/Example-skull_rock-lod3");
+	CTR_TEST_CHECK(SDL_GetPathInfo(candidate, &candidateInfo), "a changed LEV in an arena LOD slot is a track candidate");
 	char prepared[PATCH_PATH_BYTES];
 	TrackPatch_Path(prepared, root, "prepared");
 	char reviewSource[PATCH_PATH_BYTES];
@@ -295,7 +318,7 @@ static void PatchTest_Collect(const char *root)
 	CTR_TEST_CHECK(!SDL_GetPathInfo(manifest, &manifestInfo), "global credits are not attributed to multiple imported circuits");
 	struct NativeTrackScanResult scan;
 	struct NativeTrackRegistry *registry = NativeTrackLibrary_Scan(prepared, &scan);
-	CTR_TEST_CHECK(registry != NULL && scan.installed == 2 && scan.rejected == 0,
+	CTR_TEST_CHECK(registry != NULL && scan.installed == 3 && scan.rejected == 0,
 	               "detected pairs pass through the existing validated local importer");
 	NativeTrackRegistry_Destroy(registry);
 	char library[PATCH_PATH_BYTES], source[PATCH_PATH_BYTES];
@@ -314,14 +337,17 @@ static void PatchTest_Collect(const char *root)
 	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL) == LNG_EXPANDED_PATCH_CANCELLED, "cancellation stops circuit discovery");
 	SDL_SetAtomicInt(&job.cancel, 0);
 	NativeExternalFile_RemoveTree(prepared);
-	for (int i = 0; i < 3; i++)
+	char originalLevels[PATCH_PATH_BYTES];
+	TrackPatch_Path(originalLevels, root, "original/levels");
+	for (int i = 0; i < PATCH_PAIR_COUNT; i++)
 	{
-		char original[PATCH_PATH_BYTES], patched[PATCH_PATH_BYTES], relative[180];
-		SDL_snprintf(relative, sizeof(relative), "original/levels/tracks/%s/1P/data.%s", s_patchTrackSlots[i], i == 1 ? "vrm" : "lev");
-		TrackPatch_Path(original, root, relative);
-		SDL_snprintf(relative, sizeof(relative), "patched/levels/tracks/%s/1P/data.%s", s_patchTrackSlots[i], i == 1 ? "vrm" : "lev");
-		TrackPatch_Path(patched, root, relative);
-		SDL_CopyFile(original, patched);
+		for (int role = 0; role < 2; role++)
+		{
+			char original[PATCH_PATH_BYTES], patched[PATCH_PATH_BYTES];
+			TrackPatch_PairFile(original, originalLevels, i, role ? "data.vrm" : "data.lev");
+			TrackPatch_PairFile(patched, patchedRoot, i, role ? "data.vrm" : "data.lev");
+			SDL_CopyFile(original, patched);
+		}
 	}
 	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL) == LNG_TRACK_RESULT_OK && count == 0,
 	               "unchanged circuits produce no candidates without preventing other detectors from running");
