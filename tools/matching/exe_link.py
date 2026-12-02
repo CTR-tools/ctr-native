@@ -1,4 +1,4 @@
-"""Jointly link all compiled resident, data, and probe objects into SCUS_944.26."""
+"""Jointly link all compiled resident and data objects into SCUS_944.26."""
 
 from __future__ import annotations
 
@@ -211,9 +211,6 @@ def collect_provided_symbols(
                     except ValueError:
                         continue
                     record(sym, addr, owner)
-        if config.get("kind") == "probe":
-            for sym, raw_val in ((config.get("link") or {}).get("symbols") or {}).items():
-                record(sym, parse_int(raw_val), owner)
         if "linker_script" in config:
             ltxt = ctr_match.repository_path(config["linker_script"]).read_text()
             for match in re.finditer(
@@ -228,37 +225,17 @@ def collect_provided_symbols(
     return provided
 
 
-def _contributing_exe_targets(
-    manifest: dict[str, Any],
-    symbols: list[Any],
-    load_address: int,
-    mapped_size: int,
-) -> list[dict[str, Any]]:
+def _contributing_exe_targets(manifest: dict[str, Any]) -> list[dict[str, Any]]:
     data_targets: list[dict[str, Any]] = []
     resident_targets: list[dict[str, Any]] = []
-    probe_targets: list[dict[str, Any]] = []
     for config in ctr_match.configured_targets(manifest):
-        kind = config["kind"]
-        if config.get("artifact") == "exe" and kind == "data":
+        if config.get("artifact") != "exe":
+            continue
+        if config["kind"] == "data":
             data_targets.append(config)
-        elif config.get("artifact") == "exe" and kind == "resident":
+        elif config["kind"] == "resident":
             resident_targets.append(config)
-        elif kind == "probe":
-            addr = parse_int(config["address"])
-            if load_address <= addr < load_address + mapped_size:
-                probe_targets.append(config)
-
-    resident_addrs: set[int] = set()
-    for config in resident_targets:
-        for fn in ctr_resident.discover_function_ranges(config, symbols):
-            resident_addrs.add(fn.address)
-
-    uncovered_probes = [
-        config
-        for config in probe_targets
-        if parse_int(config["address"]) not in resident_addrs
-    ]
-    return data_targets + uncovered_probes + resident_targets
+    return data_targets + resident_targets
 
 
 def _ensure_exe_objects(
@@ -275,14 +252,6 @@ def _ensure_exe_objects(
             )
         elif kind == "data":
             result = ctr_match.build_artifact(manifest, toolchain, config, references)
-        elif kind == "probe":
-            result = ctr_match.build_probe(
-                manifest,
-                toolchain,
-                config,
-                config.get("aspsx_version", toolchain.default_aspsx_version),
-                references,
-            )
         else:
             continue
         if not result.get("exact"):
@@ -302,13 +271,12 @@ def link_full_exe(
     exe_artifact = ctr_match.artifact_by_id(manifest, "exe")
     load_address = parse_int(exe_artifact["load_address"])
     mapped_size = parse_int(exe_artifact["mapped_size"])
+    contributing = _contributing_exe_targets(manifest)
     resident_with_syms = next(
         (
             t
-            for t in ctr_match.configured_targets(manifest)
-            if t.get("artifact") == "exe"
-            and t["kind"] == "resident"
-            and "symbol_file" in t
+            for t in contributing
+            if t["kind"] == "resident" and "symbol_file" in t
         ),
         None,
     )
@@ -319,9 +287,6 @@ def link_full_exe(
     )
     sym_addrs = {sym.name: sym.address for sym in symbols}
 
-    contributing = _contributing_exe_targets(
-        manifest, symbols, load_address, mapped_size
-    )
     if not skip_build:
         _ensure_exe_objects(manifest, toolchain, references, contributing)
 
@@ -382,23 +347,7 @@ def link_full_exe(
                     )
             placements.append((vma, size, [(obj, sec)], config["name"], "data"))
 
-    # 2. Single-function probe targets covering standalone EXE functions
-    for config in contributing:
-        if config["kind"] != "probe":
-            continue
-        tdir = target_root / "probes" / config["name"]
-        aspsx_ver = config.get("aspsx_version", toolchain.default_aspsx_version)
-        objs = sorted(tdir.rglob("*.o"))
-        if not objs:
-            raise MatchError(f"missing compiled object for probe {config['name']!r}")
-        obj = canon_obj(next((o for o in objs if aspsx_ver in o.name), objs[0]))
-        vma = parse_int(config["address"])
-        size = parse_int(config["size"])
-        secs = get_secs(obj)
-        sec = f".{config['symbol']}" if f".{config['symbol']}" in secs else ".text"
-        placements.append((vma, size, [(obj, sec)], config["name"], "text"))
-
-    # 3. Resident targets (sorted so combined/rodata-owning targets claim first)
+    # 2. Resident targets (sorted so combined/rodata-owning targets claim first)
     resident_targets = [c for c in contributing if c["kind"] == "resident"]
 
     def target_weight(config: dict[str, Any]) -> tuple[int, int, str]:

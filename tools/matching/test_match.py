@@ -2477,6 +2477,72 @@ class DiscPackTests(unittest.TestCase):
                     io.BytesIO(), hashlib.sha256(), 23, iter([b"short"]), 1, None
                 )
 
+    def test_cue_sheet_generation_and_status_reconstructed_summary(self) -> None:
+        import hashlib
+        import json
+
+        cue = ctr_disc_pack.build_cue_sheet("ctr-u.bin")
+        self.assertEqual(
+            cue,
+            'FILE "ctr-u.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n',
+        )
+        for bad_name in ("", 'bad"name.bin', "bad\nname.bin"):
+            with self.subTest(bad_name=bad_name), self.assertRaises(ctr_match.MatchError):
+                ctr_disc_pack.build_cue_sheet(bad_name)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            build = root / "build"
+            recon = build / "reconstructed"
+            recon.mkdir(parents=True)
+            exe_bytes = b"EXE!"
+            bf_bytes = b"BIG!"
+            (recon / "SCUS_944.26").write_bytes(exe_bytes)
+            (recon / "BIGFILe.bIg").write_bytes(b"DIFF")
+
+            layout_path = root / "metadata" / "retail" / "test" / "disc_layout.json"
+            layout_path.parent.mkdir(parents=True)
+            layout_path.write_text(
+                json.dumps(
+                    {
+                        "bigfile": {
+                            "path": "BIGFILe.bIg",
+                            "size": len(bf_bytes),
+                            "sha256": hashlib.sha256(bf_bytes).hexdigest(),
+                        }
+                    }
+                )
+            )
+            manifest = {
+                "target": "test",
+                "artifacts": [
+                    {
+                        "id": "exe",
+                        "kind": "ps-x-exe",
+                        "path": "SCUS_944.26",
+                        "size": len(exe_bytes),
+                        "sha256": hashlib.sha256(exe_bytes).hexdigest(),
+                    },
+                    {
+                        "id": "disc",
+                        "kind": "raw-disc",
+                        "path": "ctr-u.bin",
+                        "size": 2352,
+                        "sha256": "0" * 64,
+                    },
+                ],
+                "targets": [],
+            }
+            with (
+                mock.patch.object(ctr_match, "ROOT", root),
+                mock.patch.object(ctr_match, "BUILD", build),
+            ):
+                rows = cli.reconstructed_output_status(manifest)
+            self.assertEqual(
+                [(r["name"], r["status"]) for r in rows],
+                [("exe", "MATCH"), ("bigfile", "DIFF"), ("disc", "MISSING")],
+            )
+
     def test_cmd_pack_bigfile_and_pack_disc_cli_dispatch(self) -> None:
         bf_args = cli.build_parser().parse_args(["pack-bigfile", "--skip-build"])
         disc_args = cli.build_parser().parse_args(["pack-disc", "--skip-build"])

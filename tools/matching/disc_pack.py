@@ -231,6 +231,17 @@ def load_cdxa_accelerator(build_dir: Path | None = None) -> ctypes.CDLL | None:
     return lib
 
 
+def build_cue_sheet(bin_filename: str) -> str:
+    """Build a standard single-track PlayStation MODE2/2352 CUE sheet."""
+    if not bin_filename or any(ch in bin_filename for ch in ('"', "\n", "\r")):
+        raise MatchError(f"invalid CUE target filename {bin_filename!r}")
+    return (
+        f'FILE "{bin_filename}" BINARY\n'
+        "  TRACK 01 MODE2/2352\n"
+        "    INDEX 01 00:00:00\n"
+    )
+
+
 def default_disc_layout_path(manifest: dict[str, Any]) -> Path:
     return ctr_match.ROOT / "metadata" / "retail" / manifest["target"] / "disc_layout.json"
 
@@ -1112,6 +1123,9 @@ def pack_disc(
         raise MatchError(
             f"disc sector count drift: wrote {written}, expected {total_sectors}"
         )
+    cue_path = out_path.with_suffix(".cue")
+    cue_path.write_text(build_cue_sheet(out_path.name))
+
     cand_size = written * SECTOR_RAW_SIZE
     cand_sha = digest.hexdigest()
     expected_size = int(disc_artifact["size"])
@@ -1121,6 +1135,7 @@ def pack_disc(
     result = {
         "artifact": "disc",
         "output_path": str(out_path.relative_to(ctr_match.ROOT)),
+        "cue_path": str(cue_path.relative_to(ctr_match.ROOT)),
         "sector_count": total_sectors,
         "expected_size": expected_size,
         "candidate_size": cand_size,

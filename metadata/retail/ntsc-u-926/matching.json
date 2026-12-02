@@ -2517,6 +2517,21 @@
       "aspsx_version": "2.77"
     },
     {
+      "name": "math-fast-sqrt",
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "start_symbol": "MATH_FastSqrt",
+      "end_symbol": "MATH_HitboxMatrix",
+      "symbol_prefix": "MATH_FastSqrt",
+      "source": "game/MATH/MATH_2_FastSqrt.c",
+      "include_directories": ["include"],
+      "compiler_flags": ["-O2", "-G8", "-msoft-float"],
+      "small_data_limit": 8,
+      "aspsx_version": "2.77",
+      "linked_block": {}
+    },
+    {
       "name": "math-hitbox-matrix",
       "kind": "resident",
       "artifact": "exe",
@@ -2585,18 +2600,19 @@
       "linked_block": {}
     },
     {
-      "name": "ui-convert-y",
+      "name": "ui-convert",
       "kind": "resident",
       "artifact": "exe",
       "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
-      "start_symbol": "UI_ConvertY_2",
+      "start_symbol": "UI_ConvertX_2",
       "end_symbol": "UI_INSTANCE_BirthWithThread",
-      "symbol_prefix": "UI_ConvertY_2",
+      "symbol_prefix": "UI_Convert",
       "source": "game/UI/UI_Convert.c",
       "include_directories": ["include"],
       "compiler_flags": ["-O2", "-G8", "-msoft-float"],
       "small_data_limit": 8,
-      "aspsx_version": "2.77"
+      "aspsx_version": "2.77",
+      "linked_block": {}
     },
     {
       "name": "thread-tick-runtime",
@@ -3602,18 +3618,20 @@
     },
     {
       "name": "coll-levmodel-meta",
-      "kind": "probe",
-      "symbol": "COLL_LevModelMeta",
-      "source": "game/COLL.c",
-      "region": "exe",
-      "address": "0x8001d094",
-      "size": 48,
+      "kind": "resident",
+      "artifact": "exe",
+      "symbol_file": "metadata/retail/ntsc-u-926/symbols/syms926.txt",
+      "start_symbol": "COLL_LevModelMeta",
+      "end_symbol": "COLL_FIXED_INSTANC_TestPoint",
+      "symbol_prefix": "COLL_LevModelMeta",
+      "source": "game/COLL/COLL_LevModelMeta.c",
       "include_directories": ["include"],
       "forced_includes": ["tools/matching/retail_bindings.h"],
       "compiler_flags": ["-O2", "-G8", "-msoft-float"],
       "small_data_limit": 8,
-      "aspsx_versions": ["2.77"],
-      "link": {"text_address": "0x8001d094", "symbols": {"data": "0x800809a0"}}
+      "aspsx_version": "2.77",
+      "linked_block": {},
+      "link_symbols": {"data": "0x800809a0"}
     },
     {
       "name": "UI_ConvertX_2",

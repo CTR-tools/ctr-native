@@ -10,6 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Any, Iterable
 
+import pipeline as ctr_match
 from pipeline import (
     BUILD,
     DEFAULT_MANIFEST,
@@ -25,6 +26,7 @@ from pipeline import (
     resolve_toolchain,
     result_is_current,
     result_path,
+    sha256_file,
     target_by_name,
     verify_references,
     repository_path,
@@ -36,7 +38,7 @@ from resident import (
     selected_functions,
 )
 from exe_link import link_full_exe
-from disc_pack import pack_bigfile, pack_disc
+from disc_pack import default_disc_layout_path, pack_bigfile, pack_disc
 
 
 def print_verification(results: Iterable[dict[str, Any]]) -> bool:
@@ -391,6 +393,53 @@ def cmd_pack_disc(args: argparse.Namespace) -> int:
     return 0 if result["exact"] else 1
 
 
+def reconstructed_output_status(manifest: dict[str, Any]) -> list[dict[str, Any]]:
+    """Inspect reconstructed whole-image outputs (exe, bigfile, disc) against manifest oracles."""
+    artifacts = {a["id"]: a for a in manifest.get("artifacts", [])}
+    specs: list[tuple[str, str, int, str]] = []
+    if "exe" in artifacts:
+        exe = artifacts["exe"]
+        specs.append(("exe", exe["path"], int(exe["size"]), exe["sha256"]))
+    if manifest.get("target"):
+        layout_path = default_disc_layout_path(manifest)
+        if layout_path.is_file():
+            try:
+                bf = load_json(layout_path).get("bigfile")
+            except MatchError:
+                bf = None
+            if bf and "path" in bf and "size" in bf and "sha256" in bf:
+                specs.append(
+                    ("bigfile", bf["path"], int(bf["size"]), bf["sha256"])
+                )
+    if "disc" in artifacts:
+        disc = artifacts["disc"]
+        specs.append(("disc", disc["path"], int(disc["size"]), disc["sha256"]))
+
+    rows: list[dict[str, Any]] = []
+    for name, rel_path, expected_size, expected_sha in specs:
+        out_path = ctr_match.BUILD / "reconstructed" / rel_path
+        if not out_path.is_file():
+            rows.append(
+                {
+                    "name": name,
+                    "status": "MISSING",
+                    "detail": "not built",
+                }
+            )
+            continue
+        actual_size = out_path.stat().st_size
+        actual_sha = sha256_file(out_path)
+        exact = actual_size == expected_size and actual_sha == expected_sha
+        rows.append(
+            {
+                "name": name,
+                "status": "MATCH" if exact else "DIFF",
+                "detail": f"{actual_size}/{expected_size} bytes {actual_sha[:12]}",
+            }
+        )
+    return rows
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     manifest = load_json(Path(args.manifest))
     ref_override = getattr(args, "reference_root", None)
@@ -421,6 +470,11 @@ def cmd_status(args: argparse.Namespace) -> int:
                     f" ({result['exact_function_count']}/{result['function_count']})"
                 )
         print(f"{status:<7} {config['name']:<32} {detail}")
+    reconstructed_rows = reconstructed_output_status(manifest)
+    if reconstructed_rows:
+        print("reconstructed outputs:")
+        for row in reconstructed_rows:
+            print(f"{row['status']:<7} {row['name']:<32} {row['detail']}")
     print(
         "Function ranges do not prove a complete EXE; complete artifacts do not prove a reconstructed disc."
     )
