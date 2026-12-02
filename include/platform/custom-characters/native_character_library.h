@@ -57,6 +57,8 @@ struct NativeCharacterMetadata
 	/* Default mask and engine names, resolved by the game; empty follows the base. */
 	char mask[NATIVE_CHARACTER_TEXT_BYTES];
 	char engine[NATIVE_CHARACTER_TEXT_BYTES];
+	/* "on" or "off" draws or hides the kart's wheels; empty follows the base. */
+	char wheels[NATIVE_CHARACTER_TEXT_BYTES];
 	char models[NATIVE_CHARACTER_MODEL_DETAILS][NATIVE_CHARACTER_PATH_BYTES];
 	/* NativeCharacterSource for each racing animation, shared by every detail. */
 	unsigned char animations[NATIVE_CHARACTER_ANIMATIONS];

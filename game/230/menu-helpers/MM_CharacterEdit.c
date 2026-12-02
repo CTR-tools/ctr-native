@@ -125,6 +125,7 @@ static inline const char *CharacterEdit_Value(const struct NativeCharacterMetada
 	case CHARACTER_MENU_MASK:
 		return LANG_GetString(CustomCharacter_UsesAku(entry) ? LNG_EXPANDED_CHARACTERS_MASK_AKU : LNG_EXPANDED_CHARACTERS_MASK_UKA);
 	case CHARACTER_MENU_ENGINE: return UI_EngineStats_ClassName(CustomCharacter_GetEngine(entry));
+	case CHARACTER_MENU_WHEELS: return LANG_GetString(CustomCharacter_HasWheels(entry) ? LNG_EXPANDED_ON : LNG_EXPANDED_OFF);
 	default: return NULL;
 	}
 }
@@ -134,7 +135,7 @@ static inline void CharacterEdit_DrawField(const struct NativeCharacterMetadata 
 {
 	static const int labels[] = {LNG_EXPANDED_TRACKS_NAME, LNG_EXPANDED_CHARACTERS_SHORT_NAME,
 	    LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_CHARACTERS_BASE, LNG_EXPANDED_CHARACTERS_SKIN, LNG_EXPANDED_CHARACTERS_MASK,
-	    LNG_EXPANDED_CHARACTERS_ENGINE, LNG_EXPANDED_CHARACTERS_MODELS, LNG_EXPANDED_CHARACTERS_ANIMATIONS,
+	    LNG_EXPANDED_CHARACTERS_ENGINE, LNG_EXPANDED_CHARACTERS_WHEELS, LNG_EXPANDED_CHARACTERS_MODELS, LNG_EXPANDED_CHARACTERS_ANIMATIONS,
 	    LNG_EXPANDED_CHARACTERS_VOICES};
 	if (field < CHARACTER_MENU_NAME || field > CHARACTER_MENU_VOICES) { return; }
 	ContentMenu_DrawLabel(LANG_GetString(labels[field - CHARACTER_MENU_NAME]), enabled, y, ot);
@@ -185,6 +186,9 @@ static inline bool CharacterEdit_Step(struct NativeCharacterMetadata *edited, in
 		snprintf(edited->engine, sizeof(edited->engine), "%s", CustomCharacter_EngineName(engine));
 		return true;
 	}
+	case CHARACTER_MENU_WHEELS:
+		snprintf(edited->wheels, sizeof(edited->wheels), "%s", CustomCharacter_WheelsName(!CustomCharacter_HasWheels(edited)));
+		return true;
 	default: return false;
 	}
 }

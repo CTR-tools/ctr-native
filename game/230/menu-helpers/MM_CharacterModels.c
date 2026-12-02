@@ -67,13 +67,14 @@ static void CharacterModels_Prepare(struct CharacterModelMenu *menu, const struc
 	{
 		menu->preview = LOAD_GetCharacterModelCandidate(menu->previewBase,
 		    NativeCharacterLibrary_ModelPath(entry, NATIVE_CHARACTER_MODEL_HI), entry->animations);
-		menu->previewWheels = true;
+		menu->previewWheels = CustomCharacter_HasWheels(entry);
 		menu->previewAnimation = menu->row;
 		return;
 	}
 	menu->preview = LOAD_GetCharacterModelCandidate(menu->previewBase, CharacterModels_PreviewPath(entry, menu->row), NULL);
 	int choice = CharacterModels_Choice(menu, entry, menu->row);
-	menu->previewWheels = choice == CHARACTER_MODEL_MENU_FALLBACK || !NativeCharacterModels_IsPodium(menu->models, (size_t)choice);
+	menu->previewWheels = CustomCharacter_HasWheels(entry) &&
+	    (choice == CHARACTER_MODEL_MENU_FALLBACK || !NativeCharacterModels_IsPodium(menu->models, (size_t)choice));
 	menu->previewAnimation = CHARACTER_MODEL_MENU_REST;
 }
 
@@ -186,7 +187,7 @@ void MM_CharacterModels_Draw(const struct CharacterModelMenu *menu, const struct
 	RECT window = {(SCREEN_WIDTH - CHARACTER_MODEL_MENU_WIDTH) / 2,
 	    SCREEN_HEIGHT - CHARACTER_MODEL_MENU_HEIGHT - CHARACTER_MODEL_MENU_BOTTOM_GAP,
 	    CHARACTER_MODEL_MENU_WIDTH, CHARACTER_MODEL_MENU_HEIGHT};
-	MM_Characters_DrawPreview(&window, menu->preview, menu->previewBase, menu->previewWheels, menu->previewAnimation);
+	MM_Characters_DrawPreview(&window, menu->preview, menu->previewWheels, menu->previewAnimation);
 	if (menu->message != NULL) { FullScreenMenu_DrawPrompt(menu->message, ot); }
 	const struct FullScreenMenu_Scroll scroll = CharacterModels_Scroll(menu);
 	const struct CharacterModelsDraw view = {menu, entry};

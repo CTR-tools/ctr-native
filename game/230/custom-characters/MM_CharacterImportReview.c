@@ -61,7 +61,7 @@ int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view)
 static int ContentImport_SaveCharacter(const struct NativeCharacterMetadata *edited, bool included)
 {
 	const struct NativeCharacterImportFields fields = {.name = edited->name, .shortName = edited->shortName,
-	    .author = edited->author, .base = edited->base, .mask = edited->mask, .engine = edited->engine, .skinOf = edited->skinOf};
+	    .author = edited->author, .base = edited->base, .mask = edited->mask, .engine = edited->engine, .wheels = edited->wheels, .skinOf = edited->skinOf};
 	int ok = NativeContentPatch_UpdateCharacter(s_characterReviewIndex, &fields, included);
 	s_contentImportMessage = ok ? LNG_TRACK_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
 	if (!ok) { OtherFX_Play(2, 1); }
@@ -170,7 +170,7 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 			s_contentImportMessage = LNG_TRACK_RESULT_OK;
 		}
 	}
-	else if ((row == CHARACTER_MENU_BASE || row == CHARACTER_MENU_MASK || row == CHARACTER_MENU_ENGINE) && change)
+	else if ((row == CHARACTER_MENU_BASE || row == CHARACTER_MENU_MASK || row == CHARACTER_MENU_ENGINE || row == CHARACTER_MENU_WHEELS) && change)
 	{
 		struct NativeCharacterMetadata edited = *entry;
 		CharacterEdit_Step(&edited, row, direction);

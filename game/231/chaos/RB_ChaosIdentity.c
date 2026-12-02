@@ -105,7 +105,7 @@ void Chaos_SetCharacterModel(struct Driver *driver, int character, struct Model 
 	}
 	driver->matrixArray = BAKED_GTE_MATRIX_NONE;
 	driver->matrixIndex = 0;
-	VehBirth_SetWheelSizeForCharacter(driver, character);
+	VehBirth_SetWheels(driver, Character_DriverHasWheels(driver->driverID));
 }
 
 static void Chaos_SpawnTransformationSmoke(struct Driver *driver)

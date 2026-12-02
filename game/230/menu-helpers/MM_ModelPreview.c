@@ -3,7 +3,7 @@
 
 // Presentation only: both character selection and content management supply
 // their resolved model, position and rotation. This helper owns viewport setup.
-static void MenuModelPreview_Present(int player, const RECT *window, struct Model *model, int baseID,
+static void MenuModelPreview_Present(int player, const RECT *window, struct Model *model, bool wheels,
                                      const SVec3 *position, const SVec3 *rotation, int projection, bool visible)
 {
 	struct GameTracker *gGT = sdata->gGT;
@@ -24,7 +24,7 @@ static void MenuModelPreview_Present(int player, const RECT *window, struct Mode
 	inst->matrix.t[0] = position->x;
 	inst->matrix.t[1] = position->y;
 	inst->matrix.t[2] = position->z;
-	if (baseID >= 0 && baseID < GAME_CHARACTER_COUNT) { VehBirth_SetWheelSizeForCharacter(driver, baseID); }
+	VehBirth_SetWheels(driver, wheels);
 	inst->animIndex = 0;
 	inst->model = model;
 	inst->animFrame = (s16)VehFrameInst_GetRestFrame(inst);

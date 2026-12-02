@@ -59,7 +59,7 @@ static void CharacterImportTest_Discovery(const char *root)
 	               "identity and package directory use the normalized custom short name");
 	char identity[NATIVE_CHARACTER_TEXT_BYTES];
 	SDL_strlcpy(identity, first->metadata.identity, sizeof(identity));
-	struct NativeCharacterImportFields fields = {"Edited", "ED", "Author", "papu", "uka", "max", "polar"};
+	struct NativeCharacterImportFields fields = {"Edited", "ED", "Author", "papu", "uka", "max", "off", "polar"};
 	CTR_TEST_CHECK(NativeCharacterImport_Update(batch, 0, &fields, true) &&
 	               strcmp(first->metadata.identity, identity) == 0 && strcmp(first->metadata.base, "papu") == 0 &&
 	               strcmp(first->metadata.mask, "uka") == 0 && strcmp(first->metadata.engine, "max") == 0 &&

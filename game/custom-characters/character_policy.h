@@ -20,6 +20,11 @@ static inline const char *CustomCharacter_MaskName(bool aku)
 	return aku ? "aku" : "uka";
 }
 
+static inline const char *CustomCharacter_WheelsName(bool wheels)
+{
+	return wheels ? "on" : "off";
+}
+
 static inline const char *CustomCharacter_EngineName(int engine)
 {
 	static const char *const names[NUM_CLASSES] = {"balanced", "acceleration", "speed", "turn", "max"};
@@ -60,6 +65,14 @@ static inline int CustomCharacter_GetEngine(const struct NativeCharacterMetadata
 	}
 	int base = CustomCharacter_GetBaseID(entry->base);
 	return base >= 0 ? GAME_CHARACTER_METADATA[base].engineID : BALANCED;
+}
+
+// A missing or unknown value follows the retail base.
+static inline bool CustomCharacter_HasWheels(const struct NativeCharacterMetadata *entry)
+{
+	if (strcmp(entry->wheels, CustomCharacter_WheelsName(true)) == 0) { return true; }
+	if (strcmp(entry->wheels, CustomCharacter_WheelsName(false)) == 0) { return false; }
+	return CustomCharacter_GetBaseID(entry->base) != NITROS_OXIDE;
 }
 
 static inline bool CustomCharacter_UsesAku(const struct NativeCharacterMetadata *entry)
@@ -128,6 +141,7 @@ static inline void CustomCharacter_MakeSelection(struct CustomCharacterSelection
 	selection->baseID = baseID;
 	selection->engine = CustomCharacter_GetEngine(entry);
 	selection->maskAku = CustomCharacter_UsesAku(entry);
+	selection->wheels = CustomCharacter_HasWheels(entry);
 	for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
 	{
 		const char *path = NativeCharacterLibrary_ModelPath(entry, detail);

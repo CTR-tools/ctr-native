@@ -23,6 +23,7 @@ struct CustomCharacterSelection
 	int baseID;
 	int engine;
 	bool maskAku;
+	bool wheels;
 };
 
 struct CustomCharacterModelCache

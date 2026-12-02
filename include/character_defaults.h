@@ -34,4 +34,12 @@ static inline bool Character_DriverUsesAku(int driver)
 	return driver >= 0 && driver < (int)len(data.characterIDs) && Character_RetailUsesAku(data.characterIDs[driver]);
 }
 
+// Whether the driver's kart draws wheels: a selected custom character's own choice,
+// otherwise its retail character's (Nitros Oxide's kart floats).
+static inline bool Character_DriverHasWheels(int driver)
+{
+	if (CustomCharacter_IsSelected(driver)) { return sdata->customCharacters[driver].wheels; }
+	return !(driver >= 0 && driver < (int)len(data.characterIDs) && data.characterIDs[driver] == NITROS_OXIDE);
+}
+
 #endif
