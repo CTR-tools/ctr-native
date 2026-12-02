@@ -393,12 +393,18 @@ def cmd_pack_disc(args: argparse.Namespace) -> int:
 
 def cmd_status(args: argparse.Namespace) -> int:
     manifest = load_json(Path(args.manifest))
+    ref_override = getattr(args, "reference_root", None)
+    references = reference_root(manifest, ref_override) if ref_override else None
     print(f"target: {manifest['target']}")
     for config in configured_targets(manifest):
         path = result_path(manifest, config)
         try:
             result = load_json(path)
-            current = result_is_current(manifest, config, result)
+            current = (
+                result_is_current(manifest, config, result, references)
+                if references is not None
+                else result_is_current(manifest, config, result)
+            )
         except MatchError:
             current = False
         if not current:
@@ -526,6 +532,7 @@ def build_parser() -> argparse.ArgumentParser:
     status = subparsers.add_parser(
         "status", help="show evidence without upgrading unproven progress"
     )
+    status.add_argument("--reference-root")
     status.set_defaults(func=cmd_status)
 
     return parser

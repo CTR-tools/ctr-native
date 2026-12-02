@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pipeline as ctr_match
 import resident as ctr_resident
 import exe_link as ctr_exe_link
+import disc_reader as ctr_disc_reader
 import disc_pack as ctr_disc_pack
 import match as cli
 
@@ -2198,6 +2199,7 @@ class DiscPackTests(unittest.TestCase):
                         manifest, None, refs, layout_path=dup_path, skip_build=True
                     )
 
+                # Orphaned entry must raise MatchError.
                 orphan_layout = copy.deepcopy(layout_data)
                 orphan_layout["iso9660"]["layout"].append(
                     {"path": "NOPE/F.BIN", "type": "m2f1", "date": [99, 9, 2, 16, 45, 26, 36], "source": "asset:SYSTEM.CNF"}
@@ -2208,6 +2210,272 @@ class DiscPackTests(unittest.TestCase):
                     ctr_disc_pack.pack_disc(
                         manifest, None, refs, layout_path=orphan_path, skip_build=True
                     )
+
+    def test_single_file_disc_image_round_trip_without_extracted_assets(self) -> None:
+        import hashlib
+        import json
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            refs = root / "assets"
+            build = root / "build"
+            (refs / "bigfile" / "levels").mkdir(parents=True)
+            (refs / "XA").mkdir(parents=True)
+            (build / "reconstructed" / "bigfile" / "overlays").mkdir(parents=True)
+
+            # Build a complete synthetic disc (including a real BIGFILE containing an overlay).
+            lic_bytes = bytes((i * 17 + 1) & 0xFF for i in range(12 * 2336))
+            (refs / "license_data.dat").write_bytes(lic_bytes)
+            cnf_bytes = b"BOOT = cdrom:\\SCUS_944.26;1\r\n"
+            (refs / "SYSTEM.CNF").write_bytes(cnf_bytes)
+            xa_bytes = bytes((i * 29 + 5) & 0xFF for i in range(2 * 2336))
+            (refs / "XA" / "S00.XA").write_bytes(xa_bytes)
+            lvl_bytes = b"LVL!" + bytes((i * 11) & 0xFF for i in range(300))
+            (refs / "bigfile" / "levels" / "a.lev").write_bytes(lvl_bytes)
+
+            ovl_bytes = b"OVL!" + bytes((i * 7) & 0xFF for i in range(2100))
+            ovl_path = build / "reconstructed" / "bigfile" / "overlays" / "221.bin"
+            ovl_path.write_bytes(ovl_bytes)
+            ovl_sha = hashlib.sha256(ovl_bytes).hexdigest()
+
+            exe_hdr = bytearray(0x800)
+            exe_hdr[:8] = b"PS-X EXE"
+            struct.pack_into(
+                "<10I", exe_hdr, 0x10, 0x80010000, 0, 0x80010000, 0x800, 0, 0, 0, 0, 0x801FFFF0, 0
+            )
+            exe_body = b"CODE" + bytes((i * 3) & 0xFF for i in range(0x800 - 4))
+            exe_bytes = bytes(exe_hdr) + exe_body
+            exe_path = build / "reconstructed" / "SCUS_944.26"
+            exe_path.write_bytes(exe_bytes)
+            exe_sha = hashlib.sha256(exe_bytes).hexdigest()
+
+            bf_hdr = bytearray(2048)
+            struct.pack_into("<II", bf_hdr, 0, 0, 3)
+            struct.pack_into("<II", bf_hdr, 8, 1, len(lvl_bytes))
+            struct.pack_into("<II", bf_hdr, 16, 2, 0)
+            struct.pack_into("<II", bf_hdr, 24, 2, len(ovl_bytes))
+            bf_bytes = (
+                bytes(bf_hdr)
+                + lvl_bytes
+                + b"\x00" * (2048 - len(lvl_bytes))
+                + ovl_bytes
+                + b"\x00" * (4096 - len(ovl_bytes))
+            )
+            bf_sha = hashlib.sha256(bf_bytes).hexdigest()
+            bf_path = build / "reconstructed" / "BIGFILe.bIg"
+            bf_path.write_bytes(bf_bytes)
+
+            # 16 sys + 7 iso + 1 cnf + 2 exe + 4 bf + 1 dir(XA) + 2 xa + 2 postgap = 35 secs
+            disc_size = 35 * 2352
+            layout_data = {
+                "bigfile": {
+                    "path": "BIGFILe.bIg",
+                    "size": len(bf_bytes),
+                    "sha256": bf_sha,
+                    "header_sectors": 1,
+                    "entries": [
+                        {"path": "levels/a.lev"},
+                        {"path": "empty.bin", "empty": True},
+                        {"path": "overlays/221.bin", "overlay": "221"},
+                    ],
+                },
+                "iso9660": {
+                    "system_id": "PLAYSTATION",
+                    "volume_id": "SINGLE-TEST",
+                    "publisher_id": "TEST",
+                    "application_id": "PLAYSTATION",
+                    "copyright_file_id": "TEST",
+                    "creation_date": "1999092701000000",
+                    "creation_tz": 0,
+                    "root_date": [99, 9, 27, 1, 0, 0, 0],
+                    "license_path": "license_data.dat",
+                    "empty_system_sectors": 4,
+                    "postgap_sectors": 2,
+                    "layout": [
+                        {"path": "SYSTEM.CNF", "type": "m2f1", "date": [99, 2, 23, 17, 26, 4, 36], "source": "asset:SYSTEM.CNF"},
+                        {"path": "SCUS_944.26", "type": "m2f1", "date": [99, 9, 7, 18, 39, 48, 36], "source": "reconstructed:exe"},
+                        {"path": "BIGFILE.BIG", "type": "m2f1", "date": [99, 8, 17, 21, 25, 44, 36], "source": "reconstructed:bigfile"},
+                        {"path": "XA", "type": "dir", "date": [99, 9, 2, 16, 56, 8, 36]},
+                        {"path": "XA/S00.XA", "type": "xa", "date": [99, 9, 2, 16, 45, 26, 36], "source": "asset:XA/S00.XA"},
+                    ],
+                },
+            }
+            layout_path = root / "metadata" / "retail" / "test" / "disc_layout.json"
+            layout_path.parent.mkdir(parents=True)
+            layout_path.write_text(json.dumps(layout_data))
+
+            manifest = {
+                "target": "test",
+                "artifacts": [
+                    {"id": "disc", "kind": "raw-disc", "path": "ctr-u.bin", "size": disc_size, "sha256": ""},
+                    {
+                        "id": "exe",
+                        "kind": "ps-x-exe",
+                        "path": "SCUS_944.26",
+                        "size": len(exe_bytes),
+                        "sha256": exe_sha,
+                        "load_address": "0x80010000",
+                        "mapped_file_offset": "0x800",
+                        "mapped_size": "0x800",
+                        "header": {
+                            "entrypoint": "0x80010000",
+                            "global_pointer": "0x0",
+                            "stack_pointer": "0x801ffff0",
+                        },
+                    },
+                    {
+                        "id": "221",
+                        "kind": "overlay",
+                        "path": "bigfile/overlays/221.bin",
+                        "size": len(ovl_bytes),
+                        "sha256": ovl_sha,
+                        "load_address": "0x80020000",
+                        "mapped_file_offset": "0x0",
+                        "mapped_size": hex(len(ovl_bytes)),
+                    },
+                ],
+                "targets": [],
+            }
+
+            with (
+                mock.patch.object(ctr_match, "ROOT", root),
+                mock.patch.object(ctr_match, "BUILD", build),
+            ):
+                seed_res = ctr_disc_pack.pack_disc(
+                    manifest, None, refs, layout_path=layout_path, skip_build=True
+                )
+                disc_sha = seed_res["candidate_sha256"]
+                manifest["artifacts"][0]["sha256"] = disc_sha
+                seed_disc_bytes = (build / "reconstructed" / "ctr-u.bin").read_bytes()
+
+                # Place ONLY ctr-u.bin into a fresh directory (zero extracted files).
+                single_dir = root / "single_only"
+                single_dir.mkdir()
+                single_disc = single_dir / "ctr-u.bin"
+                single_disc.write_bytes(seed_disc_bytes)
+
+                # Test DiscImageReader directly.
+                reader = ctr_disc_reader.DiscImageReader(single_disc)
+                self.assertEqual(reader.read_iso_file_bytes("SCUS_944.26"), exe_bytes)
+                self.assertEqual(reader.read_bigfile_entry_bytes(0), lvl_bytes)
+                self.assertEqual(reader.read_bigfile_entry_bytes(2), ovl_bytes)
+                with self.assertRaises(ctr_disc_reader.DiscReadError):
+                    reader.find_file("DOES_NOT_EXIST.BIN")
+
+                # Verify references, reference_bytes, pack_bigfile, and pack_disc from BOTH
+                # the single-disc directory and direct file path.
+                for ref_arg in (single_dir, single_disc):
+                    ver = ctr_match.verify_references(manifest, ref_arg)
+                    self.assertEqual([item["errors"] for item in ver], [[], [], []])
+                    sliced = ctr_match.reference_bytes(
+                        manifest,
+                        ref_arg,
+                        {"region": "exe", "symbol": "s", "address": "0x80010000", "size": 4},
+                    )
+                    self.assertEqual(sliced, b"CODE")
+
+                    bf_path.unlink()
+                    bf_res = ctr_disc_pack.pack_bigfile(
+                        manifest, None, ref_arg, layout_path=layout_path, skip_build=True
+                    )
+                    self.assertTrue(bf_res["exact"])
+                    self.assertEqual(bf_path.read_bytes(), bf_bytes)
+
+                    rebuilt_disc = build / "reconstructed" / "ctr-u.bin"
+                    rebuilt_disc.unlink()
+                    disc_res = ctr_disc_pack.pack_disc(
+                        manifest, None, ref_arg, layout_path=layout_path, skip_build=True
+                    )
+                    self.assertTrue(disc_res["exact"])
+                    self.assertEqual(rebuilt_disc.read_bytes(), seed_disc_bytes)
+
+                # Self-overwrite guard when reference disc == reconstructed output path.
+                with self.assertRaisesRegex(ctr_match.MatchError, "identical"):
+                    ctr_disc_pack.pack_disc(
+                        manifest,
+                        None,
+                        build / "reconstructed" / "ctr-u.bin",
+                        layout_path=layout_path,
+                        skip_build=True,
+                    )
+
+                # Corrupt disc image reports errors cleanly in verify_references.
+                bad_disc = root / "bad.bin"
+                bad_disc.write_bytes(b"\x00" * 100)
+                bad_ver = ctr_match.verify_references(manifest, bad_disc, {"exe"})
+                self.assertTrue(bad_ver[0]["errors"])
+
+    def test_disc_reader_and_stream_writers_reject_corrupt_inputs(self) -> None:
+        import hashlib
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+
+            # 1. Corrupt PVD (missing CD001 signature)
+            bad_pvd = root / "bad_pvd.bin"
+            bad_pvd.write_bytes(b"\x00" * (23 * 2352))
+            with self.assertRaisesRegex(ctr_disc_reader.DiscReadError, "PVD"):
+                ctr_disc_reader.DiscImageReader(bad_pvd)
+
+            # Helper to build a minimal 24-sector disc with custom root dir bytes
+            def write_minimal_disc(path: Path, root_dir: bytes, extra_secs: dict[int, bytes] | None = None) -> None:
+                buf = bytearray(24 * 2352)
+                pvd = bytearray(2048)
+                pvd[0] = 1
+                pvd[1:6] = b"CD001"
+                pvd[6] = 1
+                struct.pack_into("<I", pvd, 156 + 2, 22)
+                struct.pack_into("<I", pvd, 156 + 10, 2048)
+                buf[16 * 2352 + 24 : 16 * 2352 + 24 + 2048] = pvd
+                buf[22 * 2352 + 24 : 22 * 2352 + 24 + len(root_dir)] = root_dir
+                for lba, data in (extra_secs or {}).items():
+                    buf[lba * 2352 + 24 : lba * 2352 + 24 + len(data)] = data
+                path.write_bytes(bytes(buf))
+
+            # 2. Directory record with nlen > rec_len - 33
+            bad_nlen_rec = bytearray(36)
+            bad_nlen_rec[0] = 36
+            bad_nlen_rec[32] = 10
+            bad_nlen = root / "bad_nlen.bin"
+            write_minimal_disc(bad_nlen, bytes(bad_nlen_rec))
+            with self.assertRaisesRegex(ctr_disc_reader.DiscReadError, "name length"):
+                ctr_disc_reader.DiscImageReader(bad_nlen)
+
+            # 3. Cyclic directory entry pointing back to root LBA 22
+            cyc_rec = ctr_disc_pack.build_iso_dir_record(
+                22, 2048, [99, 9, 27, 1, 0, 0, 0], 2, b"LOOP", ctr_disc_pack.XA_ATTR_DIR
+            )
+            cyc_disc = root / "cyclic.bin"
+            write_minimal_disc(cyc_disc, cyc_rec)
+            with self.assertRaisesRegex(ctr_disc_reader.DiscReadError, "cyclic"):
+                ctr_disc_reader.DiscImageReader(cyc_disc)
+
+            # 4. BIGFILE header count overflowing BIGFILE sectors
+            bf_rec = ctr_disc_pack.build_iso_dir_record(
+                23, 2048, [99, 9, 27, 1, 0, 0, 0], 0, b"BIGFILE.BIG;1", ctr_disc_pack.XA_ATTR_M2F1
+            )
+            bf_bad_hdr = struct.pack("<II", 0, 1000)
+            bf_disc = root / "bad_bf.bin"
+            write_minimal_disc(bf_disc, bf_rec, {23: bf_bad_hdr})
+            reader = ctr_disc_reader.DiscImageReader(bf_disc)
+            with self.assertRaisesRegex(ctr_disc_reader.DiscReadError, "BIGFILE"):
+                reader.bigfile_entries()
+
+            # 5. Out-of-bounds LBA reads
+            with self.assertRaisesRegex(ctr_disc_reader.DiscReadError, "bounds"):
+                list(reader.iter_m2f1_user_chunks(23, 4096))
+            with self.assertRaisesRegex(ctr_disc_reader.DiscReadError, "bounds"):
+                list(reader.iter_2336_chunks(23, 2))
+
+            # 6. Non-aligned M2F1 intermediate chunk and 2336 chunk
+            with self.assertRaisesRegex(ctr_match.MatchError, "sector-aligned"):
+                ctr_disc_pack._write_m2f1_chunks(
+                    io.BytesIO(), hashlib.sha256(), 23, iter([b"abc", b"x" * 2048]), 4096, None
+                )
+            with self.assertRaisesRegex(ctr_match.MatchError, "non-multiple"):
+                ctr_disc_pack._write_2336_chunks(
+                    io.BytesIO(), hashlib.sha256(), 23, iter([b"short"]), 1, None
+                )
 
     def test_cmd_pack_bigfile_and_pack_disc_cli_dispatch(self) -> None:
         bf_args = cli.build_parser().parse_args(["pack-bigfile", "--skip-build"])

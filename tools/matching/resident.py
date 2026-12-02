@@ -969,7 +969,11 @@ def error_result(
 
 
 def validate_layout_result(
-    manifest: dict[str, Any], config: dict[str, Any], result: dict[str, Any],
+    manifest: dict[str, Any],
+    config: dict[str, Any],
+    result: dict[str, Any],
+    *,
+    references: Path | None = None,
 ) -> None:
     """Read-only replay of new ownership proofs against actual ELF/oracle bytes."""
     ctr_match.validate_layout_config(config)
@@ -1046,8 +1050,9 @@ def validate_layout_result(
                 or not owner.get("section", "").startswith(".")):
             raise ctr_match.MatchError("joint input is not a unique real OBJECT definition")
     artifact = ctr_match.artifact_by_id(manifest, config["artifact"])
-    references = ctr_match.reference_root(manifest, None)
-    if ctr_match.sha256_file(references / artifact["path"]) != artifact["sha256"]:
+    ref_root = references if references is not None else ctr_match.reference_root(manifest, None)
+    artifact_path = ctr_match.resolve_reference_artifact(manifest, ref_root, artifact)
+    if artifact_path is None or ctr_match.sha256_file(artifact_path) != artifact["sha256"]:
         raise ctr_match.MatchError("retail oracle changed")
     by_name = {item["name"]: item for item in result["functions"]}
     if (set(by_name) - {function.name for function in inventory}
@@ -1064,7 +1069,7 @@ def validate_layout_result(
         section = sections[span["section"]]
         actual = ctr_match.elf_section_contents(elf, span["section"])
         address = ctr_match.parse_int(span["address"])
-        expected = ctr_match.reference_bytes(manifest, references, {"region": config["artifact"], "address": address, "size": span["size"]})
+        expected = ctr_match.reference_bytes(manifest, ref_root, {"region": config["artifact"], "address": address, "size": span["size"]})
         if (section["elf_type"] != 1 or section["elf_flags"] != 6 or section["address"] != address
                 or section["size"] != span["size"] or ctr_match.repository_path(span["candidate"]).read_bytes() != actual):
             raise ctr_match.MatchError("joint interval is not the sealed ELF/oracle view")
@@ -1114,7 +1119,7 @@ def validate_layout_result(
         rodata_section = sections[".rodata"]
         actual_rodata = ctr_match.elf_section_contents(elf, ".rodata")
         expected_rodata = ctr_match.reference_bytes(
-            manifest, references, {"region": config["artifact"], "address": rodata_address, "size": rodata_size}
+            manifest, ref_root, {"region": config["artifact"], "address": rodata_address, "size": rodata_size}
         )
         rodata_exact = actual_rodata == expected_rodata
         if (rodata_section["elf_type"] != 1 or rodata_section["elf_flags"] != 2

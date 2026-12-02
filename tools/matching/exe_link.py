@@ -604,7 +604,13 @@ def link_full_exe(
     if header_errors:
         raise MatchError("; ".join(header_errors))
 
-    reference_path = references / exe_artifact["path"]
+    reference_path = ctr_match.resolve_reference_artifact(
+        manifest, references, exe_artifact
+    )
+    if reference_path is None or not reference_path.is_file():
+        raise MatchError(
+            f"reference EXE artifact is missing: {references / exe_artifact['path']}"
+        )
     candidate_bytes = header + body
     comparison = ctr_match.binary_comparison(
         reference_path.read_bytes(), candidate_bytes

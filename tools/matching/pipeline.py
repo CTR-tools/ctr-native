@@ -6,10 +6,12 @@ from __future__ import annotations
 import difflib
 import hashlib
 import json
+import os
 import re
 import struct
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
@@ -18,7 +20,7 @@ from typing import Any, Iterable
 ROOT = Path(__file__).resolve().parents[2]
 PIPELINE_FILES = tuple(
     Path(__file__).with_name(name)
-    for name in ("match.py", "pipeline.py", "resident.py")
+    for name in ("disc_reader.py", "match.py", "pipeline.py", "resident.py")
 )
 METADATA = ROOT / "metadata" / "retail" / "ntsc-u-926"
 DEFAULT_MANIFEST = METADATA / "matching.json"
@@ -132,6 +134,97 @@ def reference_root(manifest: dict[str, Any], override: str | None) -> Path:
     return ROOT / manifest["reference_root"]
 
 
+def _is_disc_artifact(artifact: dict[str, Any]) -> bool:
+    return artifact.get("id") == "disc" or artifact.get("kind") in (
+        "raw-disc",
+        "disc-image",
+    )
+
+
+def locate_disc_image(manifest: dict[str, Any], root: Path) -> Path | None:
+    """Locate the raw Mode 2 disc image given either a directory or a direct file path."""
+    if root.is_file():
+        return root
+    if root.is_dir():
+        disc_artifact = next(
+            (a for a in manifest.get("artifacts", []) if _is_disc_artifact(a)),
+            None,
+        )
+        if disc_artifact is not None:
+            candidate = root / disc_artifact["path"]
+            if candidate.is_file():
+                return candidate
+    return None
+
+
+def _overlay_bigfile_index(manifest: dict[str, Any], artifact: dict[str, Any]) -> int:
+    layout_path = ROOT / "metadata" / "retail" / manifest["target"] / "disc_layout.json"
+    if layout_path.is_file():
+        layout = load_json(layout_path)
+        for idx, entry in enumerate(layout.get("bigfile", {}).get("entries", [])):
+            if str(entry.get("overlay", "")) == str(artifact["id"]):
+                return idx
+    if str(artifact["id"]).isdigit():
+        return int(artifact["id"])
+    raise MatchError(f"cannot map overlay {artifact['id']!r} to a BIGFILE index")
+
+
+def _disc_cache_key(disc_path: Path) -> str:
+    st = disc_path.stat()
+    if st.st_size <= 16 * 1024 * 1024:
+        return sha256_file(disc_path)[:16]
+    return f"{st.st_size}_{st.st_mtime_ns}_{st.st_ino}"
+
+
+def resolve_reference_artifact(
+    manifest: dict[str, Any], root: Path, artifact: dict[str, Any]
+) -> Path | None:
+    """Resolve a reference artifact from extracted files or directly from ctr-u.bin."""
+    if root.is_dir():
+        direct = root / artifact["path"]
+        if direct.is_file():
+            return direct
+    disc_path = locate_disc_image(manifest, root)
+    if disc_path is None:
+        return None
+    kind = artifact.get("kind")
+    if _is_disc_artifact(artifact):
+        return disc_path
+    if kind not in ("ps-x-exe", "overlay"):
+        return None
+
+    cached = BUILD / "disc_cache" / _disc_cache_key(disc_path) / artifact["path"]
+    if cached.is_file():
+        return cached
+
+    from disc_reader import DiscImageReader, DiscReadError
+
+    try:
+        reader = DiscImageReader(disc_path)
+        if kind == "ps-x-exe":
+            data = reader.read_iso_file_bytes(artifact["path"])
+        else:
+            idx = _overlay_bigfile_index(manifest, artifact)
+            data = reader.read_bigfile_entry_bytes(idx)
+    except DiscReadError as exc:
+        raise MatchError(str(exc)) from exc
+
+    cached.parent.mkdir(parents=True, exist_ok=True)
+    tmp_name: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            dir=cached.parent, prefix=f".{cached.name}.", suffix=".tmp", delete=False
+        ) as handle:
+            tmp_name = handle.name
+            handle.write(data)
+        os.replace(tmp_name, cached)
+    except Exception:
+        if tmp_name is not None:
+            Path(tmp_name).unlink(missing_ok=True)
+        raise
+    return cached
+
+
 def check_psx_exe_header(path: Path, artifact: dict[str, Any]) -> list[str]:
     header = path.read_bytes()[:0x800]
     errors: list[str] = []
@@ -170,18 +263,25 @@ def verify_references(
     for artifact in manifest["artifacts"]:
         if selected is not None and artifact["id"] not in selected:
             continue
-        path = root / artifact["path"]
+        default_path = root if (root.is_file() and _is_disc_artifact(artifact)) else root / artifact["path"]
         result = {
             "id": artifact["id"],
-            "path": str(path),
+            "path": str(default_path),
             "expected_size": artifact["size"],
             "expected_sha256": artifact["sha256"],
             "errors": [],
         }
-        if not path.is_file():
+        try:
+            path = resolve_reference_artifact(manifest, root, artifact)
+        except MatchError as exc:
+            result["errors"].append(str(exc))
+            results.append(result)
+            continue
+        if path is None or not path.is_file():
             result["errors"].append("missing")
             results.append(result)
             continue
+        result["path"] = str(path)
 
         actual_size = path.stat().st_size
         actual_hash = sha256_file(path)
@@ -239,15 +339,27 @@ def compare_artifacts(
     for artifact in manifest["artifacts"]:
         if selected is not None and artifact["id"] not in selected:
             continue
-        expected = expected_root / artifact["path"]
+        try:
+            expected = resolve_reference_artifact(manifest, expected_root, artifact)
+        except MatchError as exc:
+            results.append(
+                {
+                    "id": artifact["id"],
+                    "expected": str(expected_root / artifact["path"]),
+                    "candidate": str(candidate_root / artifact["path"]),
+                    "exact": False,
+                    "error": str(exc),
+                }
+            )
+            continue
         actual = candidate_root / artifact["path"]
         result: dict[str, Any] = {
             "id": artifact["id"],
-            "expected": str(expected),
+            "expected": str(expected if expected is not None else expected_root / artifact["path"]),
             "candidate": str(actual),
             "exact": False,
         }
-        if not expected.is_file():
+        if expected is None or not expected.is_file():
             result["error"] = "reference missing"
         elif not actual.is_file():
             result["error"] = "candidate missing"
@@ -439,9 +551,9 @@ def reference_bytes(
     offset = file_offset + address - load_address
     if offset < 0:
         raise MatchError(f"{probe['symbol']} precedes {artifact['id']} load address")
-    path = root / artifact["path"]
-    if not path.is_file():
-        raise MatchError(f"reference artifact is missing: {path}")
+    path = resolve_reference_artifact(manifest, root, artifact)
+    if path is None or not path.is_file():
+        raise MatchError(f"reference artifact is missing: {root / artifact['path']}")
     if (
         path.stat().st_size != artifact["size"]
         or sha256_file(path) != artifact["sha256"]
@@ -1020,6 +1132,7 @@ def result_is_current(
     manifest: dict[str, Any],
     config: dict[str, Any],
     result: dict[str, Any],
+    references: Path | None = None,
 ) -> bool:
     try:
         validate_layout_config(config)
@@ -1154,7 +1267,7 @@ def result_is_current(
             # New ownership proofs are checked against the sealed actual ELF,
             # not accepted solely because cached descriptor JSON is consistent.
             from resident import validate_layout_result
-            validate_layout_result(manifest, config, result)
+            validate_layout_result(manifest, config, result, references=references)
         return all(
             item.get("error")
             or (
@@ -1624,7 +1737,9 @@ def build_artifact(
     actual = candidate_binary.read_bytes()
     load_address = parse_int(artifact["load_address"])
     symbols = linked_symbols(toolchain.binutils["objdump"], linked_object, load_address)
-    expected_path = references / artifact["path"]
+    expected_path = resolve_reference_artifact(manifest, references, artifact)
+    if expected_path is None or not expected_path.is_file():
+        raise MatchError(f"reference artifact is missing: {references / artifact['path']}")
     expected = expected_path.read_bytes()
     shared_sections = verify_shared_sections(
         toolchain, linked_object, build["output_section"], load_address, actual

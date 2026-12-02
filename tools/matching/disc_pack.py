@@ -8,8 +8,9 @@ import json
 import shutil
 import struct
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterator
 
+from disc_reader import DiscImageReader, DiscReadError
 import exe_link as ctr_exe_link
 import pipeline as ctr_match
 from pipeline import MatchError, Toolchain
@@ -410,6 +411,18 @@ def _ensure_overlays_reconstructed(
     return paths
 
 
+def _open_disc_reader(manifest: dict[str, Any], references: Path) -> DiscImageReader:
+    disc_path = ctr_match.locate_disc_image(manifest, references)
+    if disc_path is None:
+        raise MatchError(
+            f"missing extracted asset and no disc image found at {references}"
+        )
+    try:
+        return DiscImageReader(disc_path)
+    except DiscReadError as exc:
+        raise MatchError(str(exc)) from exc
+
+
 def pack_bigfile(
     manifest: dict[str, Any],
     toolchain: Toolchain | None,
@@ -436,32 +449,55 @@ def pack_bigfile(
         manifest, toolchain, references, skip_build=skip_build
     )
 
-    resolved: list[tuple[Path | None, int, int]] = []
+    reader: DiscImageReader | None = None
+    disc_bf_entries: list[tuple[int, int]] | None = None
+
+    def get_disc_bf_entries() -> tuple[DiscImageReader, list[tuple[int, int]]]:
+        nonlocal reader, disc_bf_entries
+        if reader is None or disc_bf_entries is None:
+            reader = _open_disc_reader(manifest, references)
+            try:
+                disc_bf_entries = reader.bigfile_entries()
+            except DiscReadError as exc:
+                raise MatchError(str(exc)) from exc
+            if len(disc_bf_entries) != len(entries):
+                raise MatchError(
+                    f"disc BIGFILE entry count {len(disc_bf_entries)} does not match "
+                    f"layout count {len(entries)}"
+                )
+        return reader, disc_bf_entries
+
+    resolved: list[tuple[str, Any, int, int]] = []
     cur_sector = header_sectors
     overlay_count = 0
-    for entry in entries:
+    for idx, entry in enumerate(entries):
         if entry.get("empty"):
-            resolved.append((None, cur_sector, 0))
+            resolved.append(("empty", None, cur_sector, 0))
             continue
         if "overlay" in entry:
             oid = str(entry["overlay"])
             if oid not in overlay_paths:
                 raise MatchError(f"BIGFILE references unknown overlay {oid!r}")
             src_path = overlay_paths[oid]
+            size = src_path.stat().st_size
+            resolved.append(("file", src_path, cur_sector, size))
             overlay_count += 1
         else:
-            src_path = references / "bigfile" / entry["path"]
-            if not src_path.is_file():
-                raise MatchError(f"missing BIGFILE input asset: {src_path}")
-        size = src_path.stat().st_size
-        resolved.append((src_path, cur_sector, size))
+            direct = references / "bigfile" / entry["path"] if references.is_dir() else None
+            if direct is not None and direct.is_file():
+                size = direct.stat().st_size
+                resolved.append(("file", direct, cur_sector, size))
+            else:
+                _, bf_table = get_disc_bf_entries()
+                abs_lba, size = bf_table[idx]
+                resolved.append(("disc", abs_lba, cur_sector, size))
         cur_sector += (size + SECTOR_USER_SIZE - 1) // SECTOR_USER_SIZE
 
     header_bytes = bytearray(header_sectors * SECTOR_USER_SIZE)
     if 8 + len(entries) * 8 > len(header_bytes):
         raise MatchError("BIGFILE entry table exceeds header_sectors")
     struct.pack_into("<II", header_bytes, 0, 0, len(entries))
-    for idx, (_src, sec, size) in enumerate(resolved):
+    for idx, (_kind, _src, sec, size) in enumerate(resolved):
         struct.pack_into("<II", header_bytes, 8 + idx * 8, sec, size)
 
     out_path = ctr_match.BUILD / "reconstructed" / bf_meta["path"]
@@ -473,19 +509,29 @@ def pack_bigfile(
         digest.update(header_bytes)
         total_written += len(header_bytes)
 
-        for src_path, _sec, size in resolved:
-            if src_path is None or size == 0:
+        for kind, src, _sec, size in resolved:
+            if kind == "empty" or size == 0:
                 continue
-            with src_path.open("rb") as in_f:
-                remaining = size
-                while remaining > 0:
-                    chunk = in_f.read(min(ctr_match.CHUNK_SIZE, remaining))
-                    if not chunk:
-                        raise MatchError(f"unexpected EOF reading {src_path}")
-                    out_f.write(chunk)
-                    digest.update(chunk)
-                    total_written += len(chunk)
-                    remaining -= len(chunk)
+            if kind == "file":
+                with src.open("rb") as in_f:
+                    remaining = size
+                    while remaining > 0:
+                        chunk = in_f.read(min(ctr_match.CHUNK_SIZE, remaining))
+                        if not chunk:
+                            raise MatchError(f"unexpected EOF reading {src}")
+                        out_f.write(chunk)
+                        digest.update(chunk)
+                        total_written += len(chunk)
+                        remaining -= len(chunk)
+            else:
+                disc_reader, _ = get_disc_bf_entries()
+                try:
+                    for chunk in disc_reader.iter_m2f1_user_chunks(src, size):
+                        out_f.write(chunk)
+                        digest.update(chunk)
+                        total_written += len(chunk)
+                except DiscReadError as exc:
+                    raise MatchError(str(exc)) from exc
             rem = size % SECTOR_USER_SIZE
             if rem:
                 pad = b"\x00" * (SECTOR_USER_SIZE - rem)
@@ -515,11 +561,23 @@ def pack_bigfile(
     return result
 
 
-def _write_m2f1_stream(
+def _iter_file_chunks(src_path: Path, total_bytes: int, chunk_bytes: int) -> Iterator[bytes]:
+    remaining = total_bytes
+    with src_path.open("rb") as in_f:
+        while remaining > 0:
+            want = min(chunk_bytes, remaining)
+            chunk = in_f.read(want)
+            if len(chunk) != want:
+                raise MatchError(f"unexpected EOF reading {src_path}")
+            yield chunk
+            remaining -= want
+
+
+def _write_m2f1_chunks(
     out_f: Any,
     digest: Any,
     start_lba: int,
-    src_path: Path,
+    chunks: Iterator[bytes],
     file_size: int,
     lib: ctypes.CDLL | None,
 ) -> int:
@@ -528,13 +586,20 @@ def _write_m2f1_stream(
     if total_secs == 0:
         return 0
     written_secs = 0
-    with src_path.open("rb") as in_f:
-        while written_secs < total_secs:
-            batch = min(BATCH_SECTORS, total_secs - written_secs)
-            want_bytes = min(batch * SECTOR_USER_SIZE, file_size - written_secs * SECTOR_USER_SIZE)
-            raw_chunk = in_f.read(want_bytes)
-            if len(raw_chunk) != want_bytes:
-                raise MatchError(f"unexpected EOF reading {src_path}")
+    try:
+        for raw_chunk in chunks:
+            if not raw_chunk:
+                continue
+            batch = (len(raw_chunk) + SECTOR_USER_SIZE - 1) // SECTOR_USER_SIZE
+            if written_secs + batch > total_secs:
+                raise MatchError("M2F1 input stream exceeded expected sector count")
+            if (
+                len(raw_chunk) % SECTOR_USER_SIZE != 0
+                and written_secs + batch != total_secs
+            ):
+                raise MatchError(
+                    f"non-final M2F1 chunk length {len(raw_chunk)} is not sector-aligned"
+                )
             padded_len = batch * SECTOR_USER_SIZE
             if len(raw_chunk) < padded_len:
                 raw_chunk = raw_chunk + b"\x00" * (padded_len - len(raw_chunk))
@@ -568,30 +633,54 @@ def _write_m2f1_stream(
             out_f.write(out_bytes)
             digest.update(out_bytes)
             written_secs += batch
+    except DiscReadError as exc:
+        raise MatchError(str(exc)) from exc
+    if written_secs != total_secs:
+        raise MatchError(
+            f"M2F1 stream wrote {written_secs} sectors, expected {total_secs}"
+        )
     return total_secs
 
 
-def _write_2336_stream(
+def _write_m2f1_stream(
     out_f: Any,
     digest: Any,
     start_lba: int,
     src_path: Path,
+    file_size: int,
     lib: ctypes.CDLL | None,
 ) -> int:
-    file_size = src_path.stat().st_size
-    if file_size % SECTOR_2336_SIZE != 0:
-        raise MatchError(
-            f"2336-byte sector file {src_path} has non-multiple size {file_size}"
-        )
-    total_secs = file_size // SECTOR_2336_SIZE
+    return _write_m2f1_chunks(
+        out_f,
+        digest,
+        start_lba,
+        _iter_file_chunks(src_path, file_size, BATCH_SECTORS * SECTOR_USER_SIZE),
+        file_size,
+        lib,
+    )
+
+
+def _write_2336_chunks(
+    out_f: Any,
+    digest: Any,
+    start_lba: int,
+    chunks: Iterator[bytes],
+    total_secs: int,
+    lib: ctypes.CDLL | None,
+) -> int:
     _validate_lba_range(start_lba, total_secs)
     written_secs = 0
-    with src_path.open("rb") as in_f:
-        while written_secs < total_secs:
-            batch = min(BATCH_SECTORS, total_secs - written_secs)
-            chunk = in_f.read(batch * SECTOR_2336_SIZE)
-            if len(chunk) != batch * SECTOR_2336_SIZE:
-                raise MatchError(f"unexpected EOF reading {src_path}")
+    try:
+        for chunk in chunks:
+            if not chunk:
+                continue
+            if len(chunk) % SECTOR_2336_SIZE != 0:
+                raise MatchError(
+                    f"2336-byte sector chunk has non-multiple size {len(chunk)}"
+                )
+            batch = len(chunk) // SECTOR_2336_SIZE
+            if written_secs + batch > total_secs:
+                raise MatchError("2336-byte sector stream exceeded expected sector count")
             if lib is not None:
                 out_buf = (ctypes.c_ubyte * (batch * SECTOR_RAW_SIZE))()
                 lib.cdxa_wrap_2336_batch(
@@ -613,7 +702,36 @@ def _write_2336_stream(
             out_f.write(out_bytes)
             digest.update(out_bytes)
             written_secs += batch
+    except DiscReadError as exc:
+        raise MatchError(str(exc)) from exc
+    if written_secs != total_secs:
+        raise MatchError(
+            f"2336-byte sector stream wrote {written_secs} sectors, expected {total_secs}"
+        )
     return total_secs
+
+
+def _write_2336_stream(
+    out_f: Any,
+    digest: Any,
+    start_lba: int,
+    src_path: Path,
+    lib: ctypes.CDLL | None,
+) -> int:
+    file_size = src_path.stat().st_size
+    if file_size % SECTOR_2336_SIZE != 0:
+        raise MatchError(
+            f"2336-byte sector file {src_path} has non-multiple size {file_size}"
+        )
+    total_secs = file_size // SECTOR_2336_SIZE
+    return _write_2336_chunks(
+        out_f,
+        digest,
+        start_lba,
+        _iter_file_chunks(src_path, file_size, BATCH_SECTORS * SECTOR_2336_SIZE),
+        total_secs,
+        lib,
+    )
 
 
 def _ensure_reconstructed_exe_and_bigfile(
@@ -680,15 +798,40 @@ def pack_disc(
     exe_path, bf_path = _ensure_reconstructed_exe_and_bigfile(
         manifest, toolchain, references, layout, layout_file, skip_build=skip_build
     )
-    license_path = references / iso_meta["license_path"]
-    if not license_path.is_file():
-        raise MatchError(f"missing license sector input: {license_path}")
-    license_size = license_path.stat().st_size
-    if license_size % SECTOR_2336_SIZE != 0:
-        raise MatchError(f"invalid license_data.dat size {license_size}")
-    license_secs = license_size // SECTOR_2336_SIZE
+
+    out_path = ctr_match.BUILD / "reconstructed" / disc_artifact["path"]
+    disc_input_path = ctr_match.locate_disc_image(manifest, references)
+    if (
+        disc_input_path is not None
+        and disc_input_path.resolve() == out_path.resolve()
+    ):
+        raise MatchError(
+            f"reference disc image and output path are identical: {out_path}"
+        )
+
+    reader: DiscImageReader | None = None
+
+    def get_reader() -> DiscImageReader:
+        nonlocal reader
+        if reader is None:
+            reader = _open_disc_reader(manifest, references)
+        return reader
+
     empty_sys_secs = int(iso_meta["empty_system_sectors"])
-    if empty_sys_secs < 0 or license_secs + empty_sys_secs != 16:
+    license_direct = (
+        references / iso_meta["license_path"] if references.is_dir() else None
+    )
+    license_path: Path | None = None
+    if license_direct is not None and license_direct.is_file():
+        license_path = license_direct
+        license_size = license_path.stat().st_size
+        if license_size % SECTOR_2336_SIZE != 0:
+            raise MatchError(f"invalid license_data.dat size {license_size}")
+        license_secs = license_size // SECTOR_2336_SIZE
+    else:
+        get_reader()
+        license_secs = 16 - empty_sys_secs
+    if empty_sys_secs < 0 or license_secs <= 0 or license_secs + empty_sys_secs != 16:
         raise MatchError(
             f"system area must be 16 sectors, got {license_secs} + {empty_sys_secs}"
         )
@@ -726,32 +869,53 @@ def pack_disc(
             rec["sectors"] = 1
         else:
             source = entry["source"]
+            src_path: Path | None = None
+            src_disc_lba: int | None = None
             if source == "reconstructed:exe":
                 src_path = exe_path
             elif source == "reconstructed:bigfile":
                 src_path = bf_path
             elif source.startswith("asset:"):
-                src_path = references / source[len("asset:") :]
-                if not src_path.is_file():
-                    raise MatchError(f"missing disc media asset: {src_path}")
+                rel_asset = source[len("asset:") :]
+                direct = references / rel_asset if references.is_dir() else None
+                if direct is not None and direct.is_file():
+                    src_path = direct
+                else:
+                    try:
+                        iso_entry = get_reader().find_file(rel_asset)
+                    except DiscReadError as exc:
+                        raise MatchError(str(exc)) from exc
+                    src_disc_lba = iso_entry.lba
+                    if etype == "xa":
+                        rec["src_disc_lba"] = src_disc_lba
+                        rec["sectors"] = iso_entry.sectors
+                        rec["iso_size"] = iso_entry.sectors * SECTOR_USER_SIZE
+                    elif etype == "m2f1":
+                        rec["src_disc_lba"] = src_disc_lba
+                        rec["sectors"] = iso_entry.sectors
+                        rec["iso_size"] = iso_entry.size
+                    else:
+                        raise MatchError(f"unsupported disc layout entry type {etype!r}")
             else:
                 raise MatchError(f"unsupported disc source {source!r}")
-            rec["src_path"] = src_path
-            fsize = src_path.stat().st_size
-            if etype == "xa":
-                if fsize % SECTOR_2336_SIZE != 0:
-                    raise MatchError(
-                        f"XA/STR file {src_path} size {fsize} is not a multiple of 2336"
-                    )
-                nsecs = fsize // SECTOR_2336_SIZE
-                rec["sectors"] = nsecs
-                rec["iso_size"] = nsecs * SECTOR_USER_SIZE
-            elif etype == "m2f1":
-                nsecs = (fsize + SECTOR_USER_SIZE - 1) // SECTOR_USER_SIZE
-                rec["sectors"] = nsecs
-                rec["iso_size"] = fsize
-            else:
-                raise MatchError(f"unsupported disc layout entry type {etype!r}")
+
+            if src_path is not None:
+                rec["src_path"] = src_path
+                fsize = src_path.stat().st_size
+                if etype == "xa":
+                    if fsize % SECTOR_2336_SIZE != 0:
+                        raise MatchError(
+                            f"XA/STR file {src_path} size {fsize} is not a multiple of 2336"
+                        )
+                    nsecs = fsize // SECTOR_2336_SIZE
+                    rec["sectors"] = nsecs
+                    rec["iso_size"] = nsecs * SECTOR_USER_SIZE
+                elif etype == "m2f1":
+                    nsecs = (fsize + SECTOR_USER_SIZE - 1) // SECTOR_USER_SIZE
+                    rec["sectors"] = nsecs
+                    rec["iso_size"] = fsize
+                else:
+                    raise MatchError(f"unsupported disc layout entry type {etype!r}")
         cur_lba += rec["sectors"]
         placed.append(rec)
         by_path[epath] = rec
@@ -856,7 +1020,6 @@ def pack_disc(
     work.mkdir(parents=True, exist_ok=True)
     lib = load_cdxa_accelerator(work)
 
-    out_path = ctr_match.BUILD / "reconstructed" / disc_artifact["path"]
     out_path.parent.mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256()
 
@@ -866,7 +1029,17 @@ def pack_disc(
 
     with out_path.open("wb") as out_f:
         # LBA 0..11: License sectors
-        written = _write_2336_stream(out_f, digest, 0, license_path, lib)
+        if license_path is not None:
+            written = _write_2336_stream(out_f, digest, 0, license_path, lib)
+        else:
+            written = _write_2336_chunks(
+                out_f,
+                digest,
+                0,
+                get_reader().iter_2336_chunks(0, license_secs, BATCH_SECTORS),
+                license_secs,
+                lib,
+            )
         # LBA 12..15: Empty Mode 2 Form 2 system sectors
         for i in range(empty_sys_secs):
             write_raw(encode_zero_mode2_sector(written + i, SUB_EMPTY_M2F2))
@@ -898,13 +1071,37 @@ def pack_disc(
                 write_raw(encode_m2f1_sector(written, SUB_EOF_EOR, dir_sectors[rec["path"]]))
                 written += 1
             elif rec["type"] == "xa":
-                written += _write_2336_stream(
-                    out_f, digest, written, rec["src_path"], lib
-                )
+                if "src_path" in rec:
+                    written += _write_2336_stream(
+                        out_f, digest, written, rec["src_path"], lib
+                    )
+                else:
+                    written += _write_2336_chunks(
+                        out_f,
+                        digest,
+                        written,
+                        get_reader().iter_2336_chunks(
+                            rec["src_disc_lba"], rec["sectors"], BATCH_SECTORS
+                        ),
+                        rec["sectors"],
+                        lib,
+                    )
             else:
-                written += _write_m2f1_stream(
-                    out_f, digest, written, rec["src_path"], rec["iso_size"], lib
-                )
+                if "src_path" in rec:
+                    written += _write_m2f1_stream(
+                        out_f, digest, written, rec["src_path"], rec["iso_size"], lib
+                    )
+                else:
+                    written += _write_m2f1_chunks(
+                        out_f,
+                        digest,
+                        written,
+                        get_reader().iter_m2f1_user_chunks(
+                            rec["src_disc_lba"], rec["iso_size"], BATCH_SECTORS
+                        ),
+                        rec["iso_size"],
+                        lib,
+                    )
 
         # Postgap sectors
         for i in range(postgap_secs):
