@@ -23,6 +23,10 @@ struct CustomCharacterSelection
 	int baseID;
 	int engine;
 	bool maskAku;
+	bool wheels;
+	// Minimap dot colour as 0xRRGGBB, when the character sets one.
+	bool hasMapColor;
+	unsigned mapColor;
 };
 
 struct CustomCharacterModelCache

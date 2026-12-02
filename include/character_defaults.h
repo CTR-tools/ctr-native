@@ -34,4 +34,31 @@ static inline bool Character_DriverUsesAku(int driver)
 	return driver >= 0 && driver < (int)len(data.characterIDs) && Character_RetailUsesAku(data.characterIDs[driver]);
 }
 
+// Colours of custom characters are 0xRRGGBB.
+static inline Color Character_RgbToColor(u32 rgb)
+{
+	return (Color){.r = (u8)(rgb >> 16), .g = (u8)(rgb >> 8), .b = (u8)rgb};
+}
+
+static inline u32 Character_ColorToRgb(Color color)
+{
+	return (u32)color.r << 16 | (u32)color.g << 8 | color.b;
+}
+
+// A selected custom character's own minimap dot colour as 0xRRGGBB; false follows the retail character's.
+static inline bool Character_DriverMapColor(int driver, u32 *rgb)
+{
+	if (!CustomCharacter_IsSelected(driver) || !sdata->customCharacters[driver].hasMapColor) { return false; }
+	*rgb = sdata->customCharacters[driver].mapColor;
+	return true;
+}
+
+// Whether the driver's kart draws wheels: a selected custom character's own choice,
+// otherwise its retail character's (Nitros Oxide's kart floats).
+static inline bool Character_DriverHasWheels(int driver)
+{
+	if (CustomCharacter_IsSelected(driver)) { return sdata->customCharacters[driver].wheels; }
+	return !(driver >= 0 && driver < (int)len(data.characterIDs) && data.characterIDs[driver] == NITROS_OXIDE);
+}
+
 #endif

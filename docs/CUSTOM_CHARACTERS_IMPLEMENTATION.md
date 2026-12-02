@@ -11,9 +11,9 @@ job and transaction shared with tracks and the shared menu helpers are in the
 `character.ini` with these sections:
 
 - `[character]`: stable `id`, `name`, `short_name`, `author`, retail `base`, default
-  `mask` and `engine`, and boolean `active` (`on`/`off`). Storage keeps `mask` and
-  `engine` as text; `character_policy.h` owns their names and resolves a missing or
-  unknown value to the base's retail default. Optional `skin` names a retail
+  `mask`, `engine`, `wheels` (`on`/`off`) and `map_color` (minimap dot colour as `RRGGBB`; missing or malformed follows the base, picked in a submenu with RGB sliders and a hex field), and boolean `active` (`on`/`off`). Storage keeps `mask`, `engine` and
+  `wheels` as text; `character_policy.h` owns their names and resolves a missing or
+  unknown value to the base's retail default (wheels: every base but Nitros Oxide). Optional `skin` names a retail
   character or a standalone custom identity; it is independent of `base`.
 - `[assets]`: `hi`, `med`, `low`, `podium_win`, `podium_win_2`, `podium_lose`,
   `podium_lose_2`, `icon_pixels` and `icon_clut` file references.
@@ -449,3 +449,8 @@ the retail base. Commands address 256 stack entries, more than the PS1 scratchpa
 holds, so the native scratchpad extends past it (`include/render_bucket_scratch.h`).
 Validation keeps drawing in bounds; it does not make a model look right, such as one
 whose textures or palettes the patch changed in `packs/shared.vrm`.
+
+Karts without wheels (`driver->wheelSize == 0`) cast a ground shadow shaped like their model
+instead of the retail texture, which has wheels baked in: `LOAD_GetModelFootprint` measures the
+model's detail (a racer model holds the one its level picked) from above and `VehGroundShadowFootprint.c`
+draws it. Outlines are cached per model and dropped with the character model cache when a level loads.

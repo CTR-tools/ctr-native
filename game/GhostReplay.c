@@ -494,7 +494,7 @@ void GhostReplay_Init2(void)
 		s32 characterID = data.characterIDs[characterIndex];
 		struct Model *model = LOAD_GetDriverModel(characterIndex, characterID);
 
-		driver->wheelSize = (characterID != NITROS_OXIDE) ? 0xccc : 0;
+		VehBirth_SetWheels(driver, Character_DriverHasWheels(characterIndex));
 
 		struct Instance *inst = driver->instSelf;
 		char *name = (ghostID != 0) ? sdata->s_ghost1 : sdata->s_ghost0;

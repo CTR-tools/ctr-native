@@ -24,6 +24,7 @@ enum CustomCharactersPage
 	CUSTOM_CHARACTERS_LIST,
 	CUSTOM_CHARACTERS_DETAIL,
 	CUSTOM_CHARACTERS_SKIN,
+	CUSTOM_CHARACTERS_COLOR,
 	CUSTOM_CHARACTERS_MODELS,
 	CUSTOM_CHARACTERS_VOICES,
 	CUSTOM_CHARACTERS_DELETE,
@@ -40,6 +41,8 @@ enum CustomCharactersDetailRow
 	CUSTOM_CHARACTERS_ROW_SKIN = CHARACTER_MENU_SKIN - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_MASK = CHARACTER_MENU_MASK - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_ENGINE = CHARACTER_MENU_ENGINE - CHARACTER_MENU_INSTALLED_OFFSET,
+	CUSTOM_CHARACTERS_ROW_WHEELS = CHARACTER_MENU_WHEELS - CHARACTER_MENU_INSTALLED_OFFSET,
+	CUSTOM_CHARACTERS_ROW_MAP_COLOR = CHARACTER_MENU_MAP_COLOR - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_MODELS = CHARACTER_MENU_MODELS - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_ANIMATIONS = CHARACTER_MENU_ANIMATIONS - CHARACTER_MENU_INSTALLED_OFFSET,
 	CUSTOM_CHARACTERS_ROW_VOICES = CHARACTER_MENU_VOICES - CHARACTER_MENU_INSTALLED_OFFSET,
@@ -64,6 +67,7 @@ static const char *s_customCharactersMessage;
 static int s_customCharactersEditing;
 static struct CharacterModelMenu s_customCharactersModelMenu;
 static struct CharacterVoiceMenu s_customCharactersVoiceMenu;
+static struct CharacterColorMenu s_customCharactersColorMenu;
 
 static const struct NativeCharacterMetadata *CustomCharacters_Current(void)
 {
@@ -90,6 +94,7 @@ void MM_CustomCharacters_ResetNavigation(void)
 {
 	CustomCharacters_CloseEditor();
 	CustomCharacters_CloseModels();
+	MM_CharacterColor_Close(&s_customCharactersColorMenu);
 	if (s_customCharactersPage == CUSTOM_CHARACTERS_VOICES) { MM_CharacterVoices_Close(&s_customCharactersVoiceMenu); }
 	s_customCharactersPage = CUSTOM_CHARACTERS_CLOSED;
 	s_customCharactersMessage = NULL;
@@ -287,7 +292,15 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 	case CUSTOM_CHARACTERS_ROW_BASE:
 	case CUSTOM_CHARACTERS_ROW_MASK:
 	case CUSTOM_CHARACTERS_ROW_ENGINE:
+	case CUSTOM_CHARACTERS_ROW_WHEELS:
 		CustomCharacters_Step(entry, row, direction != 0 ? direction : 1);
+		break;
+	case CUSTOM_CHARACTERS_ROW_MAP_COLOR:
+		if (!confirm) { break; }
+		MM_CharacterColor_Open(&s_customCharactersColorMenu, entry);
+		s_customCharactersMessage = NULL;
+		s_customCharactersPage = CUSTOM_CHARACTERS_COLOR;
+		menu->rowSelected = 0;
 		break;
 	case CUSTOM_CHARACTERS_ROW_SKIN:
 		if (CharacterEdit_HasSkinChildren(entry))
@@ -376,6 +389,31 @@ static void CustomCharacters_UpdateDetail(struct RectMenu *menu, struct GamepadB
 	const struct FullScreenMenu_Scroll scroll = CharacterEdit_Scroll(menu->rowSelected, CUSTOM_CHARACTERS_DETAIL_ROWS);
 	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CHARACTERS_DETAILS), 0, &scroll, CUSTOM_CHARACTERS_DETAIL_ROWS, menu->rowSelected,
 	                          CustomCharacters_DrawDetailRow, entry, gGT, ot);
+}
+
+// ================= colour =================
+
+static int CustomCharacters_SaveColor(const struct NativeCharacterMetadata *entry, const char *hex)
+{
+	struct NativeCharacterMetadata edited = *entry;
+	snprintf(edited.mapColor, sizeof(edited.mapColor), "%s", hex);
+	CustomCharacters_Save(&edited);
+	return s_customCharactersMessage == NULL;
+}
+
+static void CustomCharacters_UpdateColor(struct RectMenu *menu, struct GamepadBuffer *pad, struct GameTracker *gGT, uint32_t *ot)
+{
+	static const struct CharacterColorMenuSave save = {CustomCharacters_SaveColor};
+	const struct NativeCharacterMetadata *entry = CustomCharacters_Current();
+	s_customCharactersColorMenu.row = menu->rowSelected;
+	if (!MM_CharacterColor_Update(&s_customCharactersColorMenu, entry, (u32)pad->buttonsTapped, &save))
+	{
+		s_customCharactersPage = entry != NULL ? CUSTOM_CHARACTERS_DETAIL : CUSTOM_CHARACTERS_LIST;
+		menu->rowSelected = entry != NULL ? CUSTOM_CHARACTERS_ROW_MAP_COLOR : 0;
+		return;
+	}
+	menu->rowSelected = s_customCharactersColorMenu.row;
+	MM_CharacterColor_Draw(&s_customCharactersColorMenu, gGT, ot);
 }
 
 // ================= models =================
@@ -478,6 +516,9 @@ b32 MM_CustomCharacters_Update(struct RectMenu *menu, struct GamepadBuffer *pad,
 		break;
 	case CUSTOM_CHARACTERS_SKIN:
 		CustomCharacters_UpdateSkin(menu, pad, gGT, ot);
+		break;
+	case CUSTOM_CHARACTERS_COLOR:
+		CustomCharacters_UpdateColor(menu, pad, gGT, ot);
 		break;
 	case CUSTOM_CHARACTERS_MODELS:
 		CustomCharacters_UpdateModels(menu, pad, gGT, ot);

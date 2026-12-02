@@ -6,6 +6,7 @@
 #include <platform/custom-characters/native_character_library.h>
 #include <character_icon.h>
 #include "MM_ContentMenu.c"
+#include "MM_CharacterColor.c"
 
 enum { CHARACTER_EDIT_ICON_MARGIN = 8, CHARACTER_EDIT_ICON_OFFSET_Y = 4, CHARACTER_EDIT_ICON_SCALE = 0x1000 };
 
@@ -125,8 +126,31 @@ static inline const char *CharacterEdit_Value(const struct NativeCharacterMetada
 	case CHARACTER_MENU_MASK:
 		return LANG_GetString(CustomCharacter_UsesAku(entry) ? LNG_EXPANDED_CHARACTERS_MASK_AKU : LNG_EXPANDED_CHARACTERS_MASK_UKA);
 	case CHARACTER_MENU_ENGINE: return UI_EngineStats_ClassName(CustomCharacter_GetEngine(entry));
+	case CHARACTER_MENU_WHEELS: return LANG_GetString(CustomCharacter_HasWheels(entry) ? LNG_EXPANDED_ON : LNG_EXPANDED_OFF);
+	case CHARACTER_MENU_MAP_COLOR:
+	{
+		static char hex[CUSTOM_CHARACTER_MAP_COLOR_BYTES];
+		u32 rgb;
+		if (!CustomCharacter_GetMapColor(entry, &rgb)) { return LANG_GetString(LNG_EXPANDED_CHARACTERS_COLOR_DEFAULT); }
+		CustomCharacter_FormatMapColor(hex, rgb);
+		return hex;
+	}
 	default: return NULL;
 	}
+}
+
+// The minimap dot's colour as a square left of the value text, so it can be judged while choosing.
+static inline void CharacterEdit_DrawColorSwatch(const struct NativeCharacterMetadata *entry, const char *value, int y, u32 *ot)
+{
+	enum { COLOR_SWATCH_GAP = 4 };
+	if (value == NULL) { return; }
+	char valueText[NATIVE_CHARACTER_TEXT_BYTES];
+	ContentText_Copy(valueText, sizeof(valueText), value);
+	const int size = data.font_charPixHeight[FONT_SMALL];
+	const Color color = Character_RgbToColor(CharacterColor_Current(entry));
+	RECT rect = {.x = (s16)(FULLSCREEN_MENU_VALUE_X - DecalFont_GetLineWidth(valueText, FONT_SMALL) - COLOR_SWATCH_GAP - size),
+	             .y = (s16)y, .w = (s16)size, .h = (s16)size};
+	CTR_Box_DrawSolidBox(&rect, &color, ot, &sdata->gGT->backBuffer->primMem);
 }
 
 static inline void CharacterEdit_DrawField(const struct NativeCharacterMetadata *entry, int field, bool enabled,
@@ -134,8 +158,8 @@ static inline void CharacterEdit_DrawField(const struct NativeCharacterMetadata 
 {
 	static const int labels[] = {LNG_EXPANDED_TRACKS_NAME, LNG_EXPANDED_CHARACTERS_SHORT_NAME,
 	    LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_CHARACTERS_BASE, LNG_EXPANDED_CHARACTERS_SKIN, LNG_EXPANDED_CHARACTERS_MASK,
-	    LNG_EXPANDED_CHARACTERS_ENGINE, LNG_EXPANDED_CHARACTERS_MODELS, LNG_EXPANDED_CHARACTERS_ANIMATIONS,
-	    LNG_EXPANDED_CHARACTERS_VOICES};
+	    LNG_EXPANDED_CHARACTERS_ENGINE, LNG_EXPANDED_CHARACTERS_WHEELS, LNG_EXPANDED_CHARACTERS_MAP_COLOR,
+	    LNG_EXPANDED_CHARACTERS_MODELS, LNG_EXPANDED_CHARACTERS_ANIMATIONS, LNG_EXPANDED_CHARACTERS_VOICES};
 	if (field < CHARACTER_MENU_NAME || field > CHARACTER_MENU_VOICES) { return; }
 	ContentMenu_DrawLabel(LANG_GetString(labels[field - CHARACTER_MENU_NAME]), enabled, y, ot);
 	if (editing != NULL)
@@ -148,6 +172,7 @@ static inline void CharacterEdit_DrawField(const struct NativeCharacterMetadata 
 	{
 		const char *value = CharacterEdit_Value(entry, field);
 		if (value != NULL) { ContentMenu_DrawValue(value, y, ot); }
+		if (field == CHARACTER_MENU_MAP_COLOR) { CharacterEdit_DrawColorSwatch(entry, value, y, ot); }
 	}
 }
 
@@ -185,6 +210,9 @@ static inline bool CharacterEdit_Step(struct NativeCharacterMetadata *edited, in
 		snprintf(edited->engine, sizeof(edited->engine), "%s", CustomCharacter_EngineName(engine));
 		return true;
 	}
+	case CHARACTER_MENU_WHEELS:
+		snprintf(edited->wheels, sizeof(edited->wheels), "%s", CustomCharacter_WheelsName(!CustomCharacter_HasWheels(edited)));
+		return true;
 	default: return false;
 	}
 }

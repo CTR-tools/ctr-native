@@ -363,9 +363,9 @@ struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *path, cons
 int NativeCharacterModel_AnimationCount(const char *path) { (void)path; return 0; }
 void LOAD_ReleaseCharacterModelCandidate(void) {}
 void MM_Characters_ClosePreview(void) {}
-void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID, bool wheels, int animation)
+void MM_Characters_DrawPreview(const RECT *window, struct Model *model, bool wheels, int animation)
 {
-	(void)window; (void)model; (void)baseID; (void)wheels; (void)animation;
+	(void)window; (void)model; (void)wheels; (void)animation;
 }
 void RECTMENU_DrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *prims, u32 *ot,
                          Color a, Color b, Color c, Color d, s32 blend, s32 scale)

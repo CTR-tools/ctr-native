@@ -197,6 +197,17 @@ static int MM_Characters_HoveredEntry(int playerIndex)
 	return CharacterSelectGrid_At(MM_Characters_ActiveGrid(), D230.nativeCharacterCursor[playerIndex]);
 }
 
+// A retail preview follows its character; a custom one, its own wheels choice.
+static bool MM_Characters_PreviewHasWheels(int playerIndex, int characterID)
+{
+	if (D230.nativeCharacterPreviewCurrent[playerIndex] >= CHARACTER_SELECT_RETAIL_SLOT_COUNT)
+	{
+		const struct NativeCharacterMetadata *entry = MM_Characters_CustomEntry(D230.nativeCharacterPreviewCurrent[playerIndex]);
+		if (entry != NULL) { return CustomCharacter_HasWheels(entry); }
+	}
+	return characterID != NITROS_OXIDE;
+}
+
 static const char *MM_Characters_GetPreviewIdentity(int playerIndex)
 {
 	if (D230.nativeCharacterPreviewCurrent[playerIndex] < CHARACTER_SELECT_RETAIL_SLOT_COUNT)
@@ -590,7 +601,7 @@ LAB_Characters_DrawWindows_Loop:
 	SVec3 position = {(s16)driverInst->matrix.t[0], (s16)driverInst->matrix.t[1], (s16)driverInst->matrix.t[2]};
 	rot = MM_CHARACTER_SELECT_DRIVER_ROT;
 	rot.y += MM_CHARACTER_SELECT_ANGLE[playerIndex];
-	MenuModelPreview_Present(playerIndex, &pb->rect, model, *currCharacterID, &position, &rot,
+	MenuModelPreview_Present(playerIndex, &pb->rect, model, MM_Characters_PreviewHasWheels(playerIndex, *currCharacterID), &position, &rot,
 	                         MM_CHARACTER_SELECT_DISTANCE_TO_SCREEN, boolShowDrivers != 0);
 	playerIndex++;
 	CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME);
@@ -987,7 +998,7 @@ static void MM_Characters_PlayPreview(struct Instance *inst, int animation)
 	inst->animFrame = (s16)frame;
 }
 
-void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int baseID, bool wheels, int animation)
+void MM_Characters_DrawPreview(const RECT *window, struct Model *model, bool wheels, int animation)
 {
 	enum { PREVIEW_PLAYER = MM_CHARACTER_PREVIEW_PLAYER };
 	struct GameTracker *gGT = GAME_TRACKER;
@@ -999,8 +1010,7 @@ void MM_Characters_DrawPreview(const RECT *window, struct Model *model, int base
 	                  MM_CHARACTER_SELECT_LAYOUT_DRIVER_POS_Y[MM_CHARACTER_SELECT_LAYOUT_1P],
 	                  MM_CHARACTER_SELECT_LAYOUT_DRIVER_POS_Z[MM_CHARACTER_SELECT_LAYOUT_1P]};
 	SVec3 rot = {MM_CHARACTER_SELECT_DRIVER_ROT.x, (s16)(MM_CHARACTER_SELECT_DRIVER_ROT.y + s_characterPreview.angle), MM_CHARACTER_SELECT_DRIVER_ROT.z};
-	MenuModelPreview_Present(PREVIEW_PLAYER, window, model, baseID, &position, &rot, MM_CHARACTER_SELECT_DISTANCE_TO_SCREEN, true);
-	if (!wheels) { gGT->drivers[PREVIEW_PLAYER]->wheelSize = 0; }
+	MenuModelPreview_Present(PREVIEW_PLAYER, window, model, wheels, &position, &rot, MM_CHARACTER_SELECT_DISTANCE_TO_SCREEN, true);
 	MM_Characters_PlayPreview(inst, animation);
 	s_characterPreview.angle += MM_CHARACTER_SELECT_SPIN_STEP;
 

@@ -1494,7 +1494,10 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 
 	skidPlayerAudioDone:;
 	}
-	VehEmitter_Skidmarks(inst, d, VEH_EMITTER_TERRAIN_FLAGS_ARG(terrainFlags), skidFlags);
+	if (Character_DriverHasWheels(d->driverID))
+	{
+		VehEmitter_Skidmarks(inst, d, VEH_EMITTER_TERRAIN_FLAGS_ARG(terrainFlags), skidFlags);
+	}
 	goto skidAudioDone;
 
 eraseSkidAudio:

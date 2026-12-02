@@ -20,6 +20,11 @@ static inline const char *CustomCharacter_MaskName(bool aku)
 	return aku ? "aku" : "uka";
 }
 
+static inline const char *CustomCharacter_WheelsName(bool wheels)
+{
+	return wheels ? "on" : "off";
+}
+
 static inline const char *CustomCharacter_EngineName(int engine)
 {
 	static const char *const names[NUM_CLASSES] = {"balanced", "acceleration", "speed", "turn", "max"};
@@ -60,6 +65,44 @@ static inline int CustomCharacter_GetEngine(const struct NativeCharacterMetadata
 	}
 	int base = CustomCharacter_GetBaseID(entry->base);
 	return base >= 0 ? GAME_CHARACTER_METADATA[base].engineID : BALANCED;
+}
+
+// A missing or unknown value follows the retail base.
+static inline bool CustomCharacter_HasWheels(const struct NativeCharacterMetadata *entry)
+{
+	if (strcmp(entry->wheels, CustomCharacter_WheelsName(true)) == 0) { return true; }
+	if (strcmp(entry->wheels, CustomCharacter_WheelsName(false)) == 0) { return false; }
+	return CustomCharacter_GetBaseID(entry->base) != NITROS_OXIDE;
+}
+
+enum { CUSTOM_CHARACTER_MAP_COLOR_DIGITS = 6, CUSTOM_CHARACTER_MAP_COLOR_BYTES = CUSTOM_CHARACTER_MAP_COLOR_DIGITS + 1 };
+
+// Exactly six hex digits, as 0xRRGGBB.
+static inline bool CustomCharacter_ParseMapColor(const char *text, u32 *rgb)
+{
+	if (strlen(text) != CUSTOM_CHARACTER_MAP_COLOR_DIGITS) { return false; }
+	u32 value = 0;
+	for (int i = 0; i < CUSTOM_CHARACTER_MAP_COLOR_DIGITS; i++)
+	{
+		const char digit = text[i];
+		const int nibble = digit >= '0' && digit <= '9' ? digit - '0' : digit >= 'a' && digit <= 'f' ? digit - 'a' + 10 :
+		                   digit >= 'A' && digit <= 'F' ? digit - 'A' + 10 : -1;
+		if (nibble < 0) { return false; }
+		value = value << 4 | (u32)nibble;
+	}
+	*rgb = value;
+	return true;
+}
+
+static inline void CustomCharacter_FormatMapColor(char out[CUSTOM_CHARACTER_MAP_COLOR_BYTES], u32 rgb)
+{
+	snprintf(out, CUSTOM_CHARACTER_MAP_COLOR_BYTES, "%06X", (unsigned)(rgb & 0xffffffu));
+}
+
+// The entry's own minimap dot colour; false when missing or malformed, which follows the base.
+static inline bool CustomCharacter_GetMapColor(const struct NativeCharacterMetadata *entry, u32 *rgb)
+{
+	return CustomCharacter_ParseMapColor(entry->mapColor, rgb);
 }
 
 static inline bool CustomCharacter_UsesAku(const struct NativeCharacterMetadata *entry)
@@ -128,6 +171,8 @@ static inline void CustomCharacter_MakeSelection(struct CustomCharacterSelection
 	selection->baseID = baseID;
 	selection->engine = CustomCharacter_GetEngine(entry);
 	selection->maskAku = CustomCharacter_UsesAku(entry);
+	selection->wheels = CustomCharacter_HasWheels(entry);
+	selection->hasMapColor = CustomCharacter_GetMapColor(entry, &selection->mapColor);
 	for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
 	{
 		const char *path = NativeCharacterLibrary_ModelPath(entry, detail);

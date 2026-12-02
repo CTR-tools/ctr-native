@@ -1,4 +1,5 @@
 #include "VehCommon.h"
+#include <model_footprint.h>
 
 enum
 {
@@ -16,6 +17,11 @@ enum
 	VEH_GROUND_SHADOW_COLOR_PREFIX = 0x2e000000u,
 	VEH_GROUND_SHADOW_LARGE_COLOR = 0x2e1f1f1f,
 	VEH_GROUND_SHADOW_ICON_RIGHT = 1,
+
+	// Small-screen distance fade: full strength below FADE_START, none from FADE_END.
+	VEH_GROUND_SHADOW_FADE_START = 0x180,
+	VEH_GROUND_SHADOW_FADE_END = 0x200,
+	VEH_GROUND_SHADOW_FADE_SHIFT = 7,
 };
 
 typedef u32 VehGroundShadowWord CTR_MAY_ALIAS;
@@ -78,6 +84,8 @@ static inline void VehGroundShadow_LoadGteRotMatrix(const MATRIX *m)
 	CTC2(VehGroundShadow_ReadWord(m, 0x0c), 3);
 	CTC2(VehGroundShadow_ReadWord(m, 0x10), 4);
 }
+
+#include "VehGroundShadowFootprint.c"
 
 void VehGroundShadow_Main(void)
 {
@@ -280,18 +288,20 @@ void VehGroundShadow_Main(void)
 
 			if (isSmallScreen)
 			{
-				if ((s32)colorOrDistance < 0x180)
+				// The footprint shadow starts fading later and fades more slowly than the retail one.
+				int fadeShift = driver->wheelSize == 0 ? VEH_GROUND_SHADOW_FOOTPRINT_FADE_SHIFT : 0;
+				if ((s32)colorOrDistance < (VEH_GROUND_SHADOW_FADE_START << fadeShift))
 					colorOrDistance = 0x1f;
 				else
 				{
-					v0Value = 0x200 - colorOrDistance;
+					v0Value = (VEH_GROUND_SHADOW_FADE_END << fadeShift) - colorOrDistance;
 					v1Value = v0Value << 5;
 					v0Value = v1Value - v0Value;
-					colorOrDistance = (s32)v0Value >> 7;
+					colorOrDistance = (s32)v0Value >> (VEH_GROUND_SHADOW_FADE_SHIFT + fadeShift);
 					if ((s32)v0Value < 0)
 					{
-						v0Value += 0x7f;
-						colorOrDistance = (s32)v0Value >> 7;
+						v0Value += (1 << (VEH_GROUND_SHADOW_FADE_SHIFT + fadeShift)) - 1;
+						colorOrDistance = (s32)v0Value >> (VEH_GROUND_SHADOW_FADE_SHIFT + fadeShift);
 					}
 					if ((s32)colorOrDistance < 1)
 						goto next_driver;
@@ -405,6 +415,13 @@ void VehGroundShadow_Main(void)
 				y = (s32)v1Value >> 16;
 				z <<= 16;
 				z = (s32)z >> 16;
+			}
+
+			if (driver->wheelSize == 0)
+			{
+				const struct VehGroundShadowFootprint footprint = {driver, (s16)x, (s16)y, (s16)z, colorOrDistance,
+				    VEH_GROUND_SHADOW_SIGNED_BYTE(entryCursor, -1), (const u32 *)(scratch + 0x224), (u32 *)VEH_GROUND_SHADOW_WORD(scratch, 0x23c), (const MATRIX *)(scratch + 0x50)};
+				if (VehGroundShadow_DrawFootprint(&footprint, &prim)) { goto next_driver; }
 			}
 
 			VEH_GROUND_SHADOW_HALF(scratch, 0x20c) = (u16)x;

@@ -337,6 +337,59 @@ static void TestMaskAndEngine(void)
 	strcpy(s_character.engine, "");
 }
 
+static void TestWheels(void)
+{
+	CTR_TEST_SECTION("selection snapshots the custom wheels, falling back to the base");
+	ResetSelection();
+	strcpy(s_character.wheels, "");
+	CustomCharacter_Select(0, &s_character);
+	CTR_TEST_CHECK(sdata->customCharacters[0].wheels && Character_DriverHasWheels(0),
+	               "a missing value gives a retail base's wheels");
+	strcpy(s_character.wheels, "off");
+	CustomCharacter_Select(0, &s_character);
+	CTR_TEST_CHECK(!sdata->customCharacters[0].wheels && !Character_DriverHasWheels(0),
+	               "a custom character can hide the wheels of a base that has them");
+	data.MetaDataCharacters[NITROS_OXIDE].name_Debug = "oxide";
+	data.characterIDs[0] = NITROS_OXIDE;
+	strcpy(s_character.base, "oxide");
+	strcpy(s_character.wheels, "");
+	CTR_TEST_CHECK(!CustomCharacter_HasWheels(&s_character), "a missing value follows Oxide's floating kart");
+	strcpy(s_character.wheels, "on");
+	CustomCharacter_Select(0, &s_character);
+	CTR_TEST_CHECK(CustomCharacter_HasWheels(&s_character) && Character_DriverHasWheels(0),
+	               "a custom character on Oxide's base can draw wheels");
+	strcpy(s_character.wheels, "");
+	data.characterIDs[0] = POLAR;
+}
+
+static void TestMapColor(void)
+{
+	CTR_TEST_SECTION("selection snapshots the minimap colour, following the base when unset");
+	ResetSelection();
+	unsigned rgb = 0;
+	strcpy(s_character.mapColor, "");
+	CustomCharacter_Select(0, &s_character);
+	CTR_TEST_CHECK(!sdata->customCharacters[0].hasMapColor && !Character_DriverMapColor(0, &rgb), "a missing value follows the base");
+	strcpy(s_character.mapColor, "FF8000");
+	CustomCharacter_Select(0, &s_character);
+	CTR_TEST_CHECK(Character_DriverMapColor(0, &rgb) && rgb == 0xff8000u, "a custom character wears its own colour");
+	strcpy(s_character.mapColor, "0a0B0c");
+	CTR_TEST_CHECK(CustomCharacter_GetMapColor(&s_character, &rgb) && rgb == 0x0a0b0cu, "digits are accepted in either case");
+	const char *malformed[] = {"FF80", "FF80000", "GG0000", "#FF8000"};
+	for (size_t i = 0; i < len(malformed); i++)
+	{
+		strcpy(s_character.mapColor, malformed[i]);
+		CTR_TEST_CHECK(!CustomCharacter_GetMapColor(&s_character, &rgb), "a malformed value follows the base");
+	}
+	char text[CUSTOM_CHARACTER_MAP_COLOR_BYTES];
+	CustomCharacter_FormatMapColor(text, 0x00ab12u);
+	CTR_TEST_CHECK(strcmp(text, "00AB12") == 0, "the colour is written as six digits");
+	const Color color = Character_RgbToColor(0x00ab12u);
+	CTR_TEST_CHECK(color.r == 0x00 && color.g == 0xab && color.b == 0x12 && Character_ColorToRgb(color) == 0x00ab12u,
+	               "the colour converts to the draw colour and back");
+	strcpy(s_character.mapColor, "");
+}
+
 static void TestPodium(void)
 {
 	CTR_TEST_SECTION("podium ranks resolve custom poses, then the HI model");
@@ -688,6 +741,8 @@ int main(void)
 	               !CustomCharacter_IsSelected(-1) && !CustomCharacter_IsSelected(len(sdata->customCharacters)),
 	               "out-of-range player slots cannot change a real player's selection");
 	TestMaskAndEngine();
+	TestWheels();
+	TestMapColor();
 	TestPodium();
 	TestSelectionBackup();
 	TestActivation();

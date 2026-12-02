@@ -9,9 +9,14 @@ enum
 	VEH_BIRTH_QUIP_NONE = -1,
 };
 
+void VehBirth_SetWheels(struct Driver *driver, bool wheels)
+{
+	driver->wheelSize = wheels ? VEH_BIRTH_WHEEL_SIZE : 0;
+}
+
 void VehBirth_SetWheelSizeForCharacter(struct Driver *driver, int character)
 {
-	driver->wheelSize = character == NITROS_OXIDE ? 0 : VEH_BIRTH_WHEEL_SIZE;
+	VehBirth_SetWheels(driver, character != NITROS_OXIDE);
 }
 
 void VehBirth_SetTireAppearance(struct Driver *driver)
@@ -35,7 +40,7 @@ void VehBirth_TireSprites(struct Thread *t)
 	// Menu birth keeps the default wheels until the selected character is shown.
 	if (GAME_TRACKER->levelID != MAIN_MENU_LEVEL)
 	{
-		VehBirth_SetWheelSizeForCharacter(d, GAME_CHARACTER_IDS[driverID]);
+		VehBirth_SetWheels(d, Character_DriverHasWheels(driverID));
 	}
 	d->tireColorCycleTimer = DRIVER_TIRE_COLOR_TIMER_INITIAL;
 	d->heldItemID = HELD_ITEM_NONE;

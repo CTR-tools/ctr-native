@@ -3,6 +3,8 @@ static struct CharacterModelMenu s_characterReviewModels;
 static bool s_characterReviewModelsOpen;
 static struct CharacterVoiceMenu s_characterReviewVoices;
 static bool s_characterReviewVoicesOpen;
+static struct CharacterColorMenu s_characterReviewColor;
+static bool s_characterReviewColorOpen;
 static bool s_characterReviewPrepared;
 static bool s_characterReviewSkinOpen;
 static short s_characterReviewSkinRow;
@@ -35,6 +37,8 @@ static void CharacterImportReview_Close(void)
 	s_characterReviewModelsOpen = false;
 	if (s_characterReviewVoicesOpen) { MM_CharacterVoices_Close(&s_characterReviewVoices); }
 	s_characterReviewVoicesOpen = false;
+	MM_CharacterColor_Close(&s_characterReviewColor);
+	s_characterReviewColorOpen = false;
 	s_characterReviewEditing = 0;
 	s_characterReviewSkinOpen = false;
 	LOAD_RefreshCharacterIcons();
@@ -54,6 +58,7 @@ int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view)
 	    .includedCount = (int)NativeContentPatch_IncludedCharacterCount(), .tracksIncluded = MM_TrackImport_IncludedCount() != 0,
 	    .modelsPage = s_characterReviewModelsOpen ? &s_characterReviewModels : NULL,
 	    .voicesPage = s_characterReviewVoicesOpen ? &s_characterReviewVoices : NULL,
+	    .colorPage = s_characterReviewColorOpen ? &s_characterReviewColor : NULL,
 	    .skinOpen = s_characterReviewSkinOpen, .skinRow = s_characterReviewSkinRow};
 	return 1;
 }
@@ -61,7 +66,8 @@ int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view)
 static int ContentImport_SaveCharacter(const struct NativeCharacterMetadata *edited, bool included)
 {
 	const struct NativeCharacterImportFields fields = {.name = edited->name, .shortName = edited->shortName,
-	    .author = edited->author, .base = edited->base, .mask = edited->mask, .engine = edited->engine, .skinOf = edited->skinOf};
+	    .author = edited->author, .base = edited->base, .mask = edited->mask, .engine = edited->engine,
+	    .wheels = edited->wheels, .mapColor = edited->mapColor, .skinOf = edited->skinOf};
 	int ok = NativeContentPatch_UpdateCharacter(s_characterReviewIndex, &fields, included);
 	s_contentImportMessage = ok ? LNG_TRACK_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
 	if (!ok) { OtherFX_Play(2, 1); }
@@ -84,6 +90,13 @@ static int ContentImport_SaveVoices(const struct NativeCharacterMetadata *entry,
 {
 	(void)entry; (void)context;
 	return NativeContentPatch_SetCharacterVoices(s_characterReviewIndex, source, muteMissing);
+}
+
+static int ContentImport_SaveColor(const struct NativeCharacterMetadata *entry, const char *hex)
+{
+	struct NativeCharacterMetadata edited = *entry;
+	snprintf(edited.mapColor, sizeof(edited.mapColor), "%s", hex);
+	return ContentImport_SaveCharacter(&edited, NativeContentPatch_Character(s_characterReviewIndex)->included);
 }
 
 static void ContentImport_UpdateCharacter(u32 buttons)
@@ -112,6 +125,14 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 	{
 		static const struct CharacterModelMenuSave save = {ContentImport_SaveModel, ContentImport_SaveAnimation, NULL};
 		s_characterReviewModelsOpen = MM_CharacterModels_Update(&s_characterReviewModels, entry, buttons, &save) != 0;
+		return;
+	}
+	if (s_characterReviewColorOpen)
+	{
+		static const struct CharacterColorMenuSave save = {ContentImport_SaveColor};
+		s_characterReviewColor.row = (short)s_characterReviewRow;
+		s_characterReviewColorOpen = MM_CharacterColor_Update(&s_characterReviewColor, entry, buttons, &save) != 0;
+		s_characterReviewRow = s_characterReviewColorOpen ? s_characterReviewColor.row : CHARACTER_MENU_MAP_COLOR;
 		return;
 	}
 	if (s_characterReviewVoicesOpen)
@@ -170,11 +191,17 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 			s_contentImportMessage = LNG_TRACK_RESULT_OK;
 		}
 	}
-	else if ((row == CHARACTER_MENU_BASE || row == CHARACTER_MENU_MASK || row == CHARACTER_MENU_ENGINE) && change)
+	else if ((row == CHARACTER_MENU_BASE || row == CHARACTER_MENU_MASK || row == CHARACTER_MENU_ENGINE || row == CHARACTER_MENU_WHEELS) && change)
 	{
 		struct NativeCharacterMetadata edited = *entry;
 		CharacterEdit_Step(&edited, row, direction);
 		ContentImport_SaveCharacter(&edited, candidate->included);
+	}
+	else if (confirm && row == CHARACTER_MENU_MAP_COLOR)
+	{
+		MM_CharacterColor_Open(&s_characterReviewColor, entry);
+		s_characterReviewRow = 0;
+		s_characterReviewColorOpen = true;
 	}
 	else if (confirm && row >= CHARACTER_MENU_NAME && row <= CHARACTER_MENU_AUTHOR)
 	{

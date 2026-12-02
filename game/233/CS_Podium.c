@@ -104,14 +104,14 @@ static void CS_Podium_ClearTires(void)
 	s_podiumTires.list = NULL;
 }
 
-static void CS_Podium_AddTires(int rank, int baseID, struct Instance *inst)
+static void CS_Podium_AddTires(int rank, bool wheels, struct Instance *inst)
 {
 	struct Driver *driver = &s_podiumTires.drivers[rank];
 	struct Thread *thread = &s_podiumTires.threads[rank];
 	memset(driver, 0, sizeof(*driver));
 	memset(thread, 0, sizeof(*thread));
 	VehBirth_SetTireAppearance(driver);
-	VehBirth_SetWheelSizeForCharacter(driver, baseID);
+	VehBirth_SetWheels(driver, wheels);
 	driver->kartScale = (float)inst->scale.x / FP_ONE;
 	thread->object = driver;
 	thread->inst = inst;
@@ -726,7 +726,9 @@ static void CS_Podium_Racer_Init(int rank, const char *name, struct CsThreadInit
 	CS_Thread_SetPodiumModel(t, Podium_RankModel(rank), Podium_RankCelebrates(gGT, rank));
 	if (t != NULL && sdata->customPodiumShowsKart[rank])
 	{
-		CS_Podium_AddTires(rank, modelID - STATIC_CRASHDANCE, t->inst);
+		bool custom = sdata->customPodium[rank].identity[0] != '\0';
+		bool wheels = custom ? sdata->customPodium[rank].wheels : modelID - STATIC_CRASHDANCE != NITROS_OXIDE;
+		CS_Podium_AddTires(rank, wheels, t->inst);
 	}
 }
 

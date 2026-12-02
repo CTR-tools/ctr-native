@@ -2,21 +2,20 @@
 // confirmation, menu transitions and the per-player window decorations.
 // Included by MM_Characters.c after the helpers and layout state it relies on.
 
-// A custom character's author in the small font, mirrored from its name about the
-// middle of the preview window, so it sits on the opposite border.
-static void MM_Characters_DrawAuthor(const struct NativeCharacterMetadata *entry, int x, int windowY, int nameY, int nameFont)
+// A custom character's author in the small font, scrolling when too long for the
+// window. The row ends at bottomY, above the name rows.
+static void MM_Characters_DrawAuthor(const struct NativeCharacterMetadata *entry, int x, int bottomY, int scale)
 {
 	if (entry == NULL || entry->author[0] == '\0') { return; }
 	char credit[sizeof(entry->author) + MM_CHARACTER_SELECT_AUTHOR_CREDIT_BYTES];
 	const struct TextFormatValue values[] = {{"author", entry->author}};
 	if (!TextFormat_Apply(credit, sizeof(credit), LANG_GetString(LNG_EXPANDED_CHARACTERS_AUTHOR_CREDIT), values, len(values))) { return; }
 	char author[sizeof(credit)];
-	ContentText_Fit(author, sizeof(author), credit,
-	                MM_CHARACTER_SELECT_WINDOW_WIDTH - 2 * MM_CHARACTER_SELECT_AUTHOR_MARGIN_X, FONT_SMALL);
-	const int nameHeight = data.font_charPixHeight[nameFont];
-	const int authorHeight = data.font_charPixHeight[FONT_SMALL];
-	const int authorY = (2 * (2 * windowY + MM_CHARACTER_SELECT_WINDOW_HEIGHT - nameY) - nameHeight - authorHeight) / 2;
-	DecalFont_DrawLine(author, x, authorY, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
+	ContentText_Copy(author, sizeof(author), credit);
+	ContentText_Scroll(author, (MM_CHARACTER_SELECT_WINDOW_WIDTH - 2 * MM_CHARACTER_SELECT_AUTHOR_MARGIN_X) * FP(1.0) / scale,
+	                   FONT_SMALL, GAME_TRACKER->timer);
+	const int authorY = bottomY - data.font_charPixHeight[FONT_SMALL] * scale / FP(1.0);
+	DecalFont_DrawLineScaledOT(author, x, authorY, FONT_SMALL, JUSTIFY_CENTER | ORANGE, scale, GAME_TRACKER->pushBuffer_UI.ptrOT);
 }
 
 static bool MM_Characters_IsConfirmed(int playerIndex)
@@ -183,21 +182,24 @@ static void MM_Characters_DrawName(s32 menuPlayerIndex, s16 playerIcon)
 		const struct NativeCharacterMetadata *parent = NULL;
 		int retailParent = -1;
 		bool isSkin = customName != NULL && NativeCharacterLibrary_SkinParent(customName, &retailParent, &parent);
+		const int rowScale = numPlyrNextGame >= 3 ? FP(0.75) : FP(1.0);
+		const int authorNameScale = numPlyrNextGame >= 3 ? FP(0.5) : FP(0.75);
+		int aboveNameY = namePosY;
 		const char *name = customName != NULL ? customName->name : *characterNameSlot;
 		if (isSkin)
 		{
 			name = parent != NULL ? parent->name : localizedStrings[GAME_CHARACTER_METADATA[retailParent].name_LNG_long];
-			const int skinScale = numPlyrNextGame >= 3 ? FP(0.75) : FP(1.0);
 			char skinName[sizeof(customName->name)];
 			ContentText_Fit(skinName, sizeof(skinName), customName->name,
-			                (MM_CHARACTER_SELECT_WINDOW_WIDTH - 2 * MM_CHARACTER_SELECT_AUTHOR_MARGIN_X) * FP(1.0) / skinScale,
+			                (MM_CHARACTER_SELECT_WINDOW_WIDTH - 2 * MM_CHARACTER_SELECT_AUTHOR_MARGIN_X) * FP(1.0) / rowScale,
 			                FONT_SMALL);
-			int skinY = namePosY - (data.font_charPixHeight[FONT_SMALL] * skinScale / FP(1.0));
+			int skinY = namePosY - (data.font_charPixHeight[FONT_SMALL] * rowScale / FP(1.0));
 			DecalFont_DrawLineScaledOT(skinName, namePosX, skinY, FONT_SMALL, JUSTIFY_CENTER | ORANGE,
-			                           skinScale, GAME_TRACKER->pushBuffer_UI.ptrOT);
+			                           rowScale, GAME_TRACKER->pushBuffer_UI.ptrOT);
+			aboveNameY = skinY;
 		}
 		DecalFont_DrawLine((char *)name, namePosX, namePosY, fontType, (JUSTIFY_CENTER | ORANGE));
-		MM_Characters_DrawAuthor(customName, namePosX, nameBaseY, namePosY, fontType);
+		MM_Characters_DrawAuthor(customName, namePosX, aboveNameY, authorNameScale);
 	}
 }
 

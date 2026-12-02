@@ -59,7 +59,7 @@ static void CharacterImportTest_Discovery(const char *root)
 	               "identity and package directory use the normalized custom short name");
 	char identity[NATIVE_CHARACTER_TEXT_BYTES];
 	SDL_strlcpy(identity, first->metadata.identity, sizeof(identity));
-	struct NativeCharacterImportFields fields = {"Edited", "ED", "Author", "papu", "uka", "max", "polar"};
+	struct NativeCharacterImportFields fields = {"Edited", "ED", "Author", "papu", "uka", "max", "off", "FF8000", "polar"};
 	CTR_TEST_CHECK(NativeCharacterImport_Update(batch, 0, &fields, true) &&
 	               strcmp(first->metadata.identity, identity) == 0 && strcmp(first->metadata.base, "papu") == 0 &&
 	               strcmp(first->metadata.mask, "uka") == 0 && strcmp(first->metadata.engine, "max") == 0 &&
@@ -73,7 +73,7 @@ static void CharacterImportTest_Discovery(const char *root)
 	               "review can make a skin standalone again");
 	fields.skinOf = "polar";
 	CTR_TEST_CHECK(NativeCharacterImport_Update(batch, 0, &fields, true), "review can restore the retail parent");
-	fields = (struct NativeCharacterImportFields){"Bad\nName", "", "", "polar", "aku", "speed", ""};
+	fields = (struct NativeCharacterImportFields){"Bad\nName", "", "", "polar", "aku", "speed", "", "", ""};
 	CTR_TEST_CHECK(!NativeCharacterImport_Update(batch, 0, &fields, true) &&
 	               strcmp(first->metadata.name, "Edited") == 0 && strcmp(first->metadata.mask, "uka") == 0,
 	               "invalid review edits preserve the prepared metadata");
@@ -114,6 +114,8 @@ static void CharacterImportTest_Discovery(const char *root)
 	               snapshot->animations[NATIVE_CHARACTER_ANIMATION_BUMP] == NATIVE_CHARACTER_SOURCE_CUSTOM &&
 	               snapshot->voices == NATIVE_CHARACTER_SOURCE_CUSTOM && snapshot->muteMissingVoices,
 	               "prepared manifests round trip through the library owner with explicit missing-detail fallback");
+	CTR_TEST_CHECK(strcmp(snapshot->wheels, "off") == 0 && strcmp(snapshot->mapColor, "FF8000") == 0,
+	               "the reviewed wheels and minimap colour are written to the manifest and read back");
 	CharacterImport_Path(snapshot->iconPixels, snapshot->directory, "icon/pixels.bin");
 	CharacterImport_Path(snapshot->iconClut, snapshot->directory, "icon/palette.bin");
 	CharacterImport_Path(snapshot->shortVoices[1], snapshot->directory, "audio/hurt_short.sfx");

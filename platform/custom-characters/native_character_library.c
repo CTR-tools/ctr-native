@@ -120,6 +120,8 @@ static int NativeCharacterLibrary_MetadataValue(struct NativeCharacterMetadata *
 		{"skin", metadata->skinOf},
 		{"mask", metadata->mask},
 		{"engine", metadata->engine},
+		{"wheels", metadata->wheels},
+		{"map_color", metadata->mapColor},
 	};
 	for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); i++)
 	{
@@ -547,7 +549,9 @@ static bool NativeCharacterLibrary_ValidText(const struct NativeCharacterMetadat
 	       NativeIni_ValidText(entry->base, sizeof(entry->base), false) &&
 	       NativeIni_ValidText(entry->skinOf, sizeof(entry->skinOf), true) &&
 	       NativeIni_ValidText(entry->mask, sizeof(entry->mask), true) &&
-	       NativeIni_ValidText(entry->engine, sizeof(entry->engine), true);
+	       NativeIni_ValidText(entry->engine, sizeof(entry->engine), true) &&
+	       NativeIni_ValidText(entry->wheels, sizeof(entry->wheels), true) &&
+	       NativeIni_ValidText(entry->mapColor, sizeof(entry->mapColor), true);
 }
 
 static bool NativeCharacterLibrary_ImportWriter(FILE *file, const void *context)
@@ -562,6 +566,8 @@ static bool NativeCharacterLibrary_ImportWriter(FILE *file, const void *context)
 	          (entry->skinOf[0] == '\0' || NativeIni_WriteValue(file, "skin", entry->skinOf)) &&
 	          NativeIni_WriteValue(file, "mask", entry->mask) &&
 	          NativeIni_WriteValue(file, "engine", entry->engine) &&
+	          (entry->wheels[0] == '\0' || NativeIni_WriteValue(file, "wheels", entry->wheels)) &&
+	          (entry->mapColor[0] == '\0' || NativeIni_WriteValue(file, "map_color", entry->mapColor)) &&
 	          NativeIni_WriteSection(file, "assets");
 	for (int detail = 0; ok && detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
 	{
@@ -616,7 +622,7 @@ int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *edited)
 	{
 		return 0;
 	}
-	enum { CHARACTER_FIELDS = 8, VOICE_FIELDS = 2 };
+	enum { CHARACTER_FIELDS = 10, VOICE_FIELDS = 2 };
 	const char *voices = NativeCharacterLibrary_SourceKey(edited->voices);
 	if (voices == NULL) { return 0; }
 	struct NativeIniUpdate updates[CHARACTER_FIELDS + NATIVE_CHARACTER_MODEL_DETAILS + NATIVE_CHARACTER_ANIMATIONS + VOICE_FIELDS] = {
@@ -627,6 +633,8 @@ int NativeCharacterLibrary_Save(const struct NativeCharacterMetadata *edited)
 		{"character", "skin", edited->skinOf[0] != '\0' ? edited->skinOf : NULL},
 		{"character", "mask", edited->mask[0] != '\0' ? edited->mask : NULL},
 		{"character", "engine", edited->engine[0] != '\0' ? edited->engine : NULL},
+		{"character", "wheels", edited->wheels[0] != '\0' ? edited->wheels : NULL},
+		{"character", "map_color", edited->mapColor[0] != '\0' ? edited->mapColor : NULL},
 		{"character", "active", edited->active ? "on" : "off"},
 	};
 	for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)

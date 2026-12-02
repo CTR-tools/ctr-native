@@ -4,6 +4,7 @@
 #include <platform/custom-characters/native_character_import.h>
 #include <custom-characters/character_model_menu.h>
 #include <custom-characters/character_voice_menu.h>
+#include <custom-characters/character_color_menu.h>
 #include <custom-characters/character_edit_rows.h>
 
 struct CharacterImportReviewView
@@ -17,6 +18,7 @@ struct CharacterImportReviewView
 	int skinRow;
 	const struct CharacterModelMenu *modelsPage;
 	const struct CharacterVoiceMenu *voicesPage;
+	const struct CharacterColorMenu *colorPage;
 };
 
 enum ContentImportFolder { CONTENT_IMPORT_FOLDER_TRACK, CONTENT_IMPORT_FOLDER_CHARACTER };
