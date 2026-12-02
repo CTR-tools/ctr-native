@@ -6,6 +6,8 @@
 
 /* Retail level ID of Crash Cove, the fallback when no local SCA exists. */
 enum { NATIVE_TRACK_DEFAULT_RETAIL_MUSIC = 3 };
+/* Retail level IDs with their own music: the circuits, then the battle arenas. */
+enum { NATIVE_TRACK_RETAIL_MUSIC_COUNT = 25 };
 enum { NATIVE_TRACK_RELIC_COUNT = 3, NATIVE_TRACK_RELIC_TEXT_BYTES = 9 };
 
 struct NativeTrackScanResult

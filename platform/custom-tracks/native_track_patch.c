@@ -85,29 +85,61 @@ static int TrackPatch_SetMusic(struct TrackPatchSelection *selection, const char
 
 /* CTR-tools r14's NTSC-U BIGFILE names, in retail level order. Only the 1P
  * circuit pair belongs in the current Time Trial library, not relic, split
- * screen, arenas, hubs, overlays or modified executable code. */
+ * screen, hubs, overlays or modified executable code. */
 static const char *const s_patchTrackSlots[PATCH_TRACK_COUNT] = {
 	"proto8", "proto9", "desert2", "island1", "temple1", "temple2",
 	"tube1", "blimp1", "sewer1", "cave1", "castle1", "labs1",
 	"ice1", "space", "coco1", "arena2", "secret1", "secret2"
 };
 
+/* Battle arenas and their LOD folders. Patches such as CTR Unlimited store
+ * custom circuits in these slots. Nothing in a LEV reliably tells a circuit from
+ * an arena (retail arenas have bot paths, custom circuits often lack them), so a
+ * changed arena pair is offered for review like any other candidate. */
+enum { PATCH_ARENA_COUNT = 7, PATCH_ARENA_LODS = 4, PATCH_PAIR_COUNT = PATCH_TRACK_COUNT + PATCH_ARENA_COUNT * PATCH_ARENA_LODS };
+/* In retail level order: arena n is level PATCH_TRACK_COUNT + n. */
+static const char *const s_patchArenaSlots[PATCH_ARENA_COUNT] = {
+	"nitro_court", "rampage_ruins", "parking_lot", "skull_rock", "north_bowl", "rocky_road", "lab_basement"
+};
+
+#include "native_track_patch_unlimited.c"
+
+static bool TrackPatch_ArenaPair(int pair) { return pair >= PATCH_TRACK_COUNT; }
+
+/* A candidate pair's folder under levels/ and its name in the patch: the 1P
+ * circuits first, then every arena LOD. */
+static void TrackPatch_PairNames(int pair, char *directory, size_t directorySize, char *name, size_t nameSize)
+{
+	if (!TrackPatch_ArenaPair(pair))
+	{
+		SDL_snprintf(directory, directorySize, "tracks/%s/1P", s_patchTrackSlots[pair]);
+		SDL_strlcpy(name, s_patchTrackSlots[pair], nameSize);
+		return;
+	}
+	int arena = (pair - PATCH_TRACK_COUNT) / PATCH_ARENA_LODS, lod = (pair - PATCH_TRACK_COUNT) % PATCH_ARENA_LODS + 1;
+	SDL_snprintf(directory, directorySize, "battle/%s/%d", s_patchArenaSlots[arena], lod);
+	SDL_snprintf(name, nameSize, "%s-lod%d", s_patchArenaSlots[arena], lod);
+}
+
+static bool TrackPatch_PairFile(char out[PATCH_PATH_BYTES], const char *levels, int pair, const char *file)
+{
+	char directory[96], name[64], relative[128];
+	TrackPatch_PairNames(pair, directory, sizeof(directory), name, sizeof(name));
+	SDL_snprintf(relative, sizeof(relative), "%s/%s", directory, file);
+	return TrackPatch_Path(out, levels, relative);
+}
+
 /* Only merge exact LEV/VRM pairs within this patch; an existing library entry
  * may have its own metadata, music, records or intended identity. */
-static int TrackPatch_DuplicatePair(const char *patched, int slot, const int *accepted, int acceptedCount)
+static int TrackPatch_DuplicatePair(const char *patched, int pair, const int *accepted, int acceptedCount)
 {
-	char currentLev[PATCH_PATH_BYTES], currentVrm[PATCH_PATH_BYTES], relative[128];
-	SDL_snprintf(relative, sizeof(relative), "%s/1P/data.lev", s_patchTrackSlots[slot]);
-	if (!TrackPatch_Path(currentLev, patched, relative)) { return -1; }
-	SDL_snprintf(relative, sizeof(relative), "%s/1P/data.vrm", s_patchTrackSlots[slot]);
-	if (!TrackPatch_Path(currentVrm, patched, relative)) { return -1; }
+	char currentLev[PATCH_PATH_BYTES], currentVrm[PATCH_PATH_BYTES];
+	if (!TrackPatch_PairFile(currentLev, patched, pair, "data.lev") || !TrackPatch_PairFile(currentVrm, patched, pair, "data.vrm")) { return -1; }
 	for (int i = 0; i < acceptedCount; i++)
 	{
 		char otherLev[PATCH_PATH_BYTES], otherVrm[PATCH_PATH_BYTES];
-		SDL_snprintf(relative, sizeof(relative), "%s/1P/data.lev", s_patchTrackSlots[accepted[i]]);
-		if (!TrackPatch_Path(otherLev, patched, relative)) { return -1; }
-		SDL_snprintf(relative, sizeof(relative), "%s/1P/data.vrm", s_patchTrackSlots[accepted[i]]);
-		if (!TrackPatch_Path(otherVrm, patched, relative)) { return -1; }
+		if (!TrackPatch_PairFile(otherLev, patched, accepted[i], "data.lev") ||
+		    !TrackPatch_PairFile(otherVrm, patched, accepted[i], "data.vrm")) { return -1; }
 		int lev = TrackPatch_Different(currentLev, otherLev);
 		int vrm = TrackPatch_Different(currentVrm, otherVrm);
 		if (lev < 0 || vrm < 0) { return -1; }
@@ -207,14 +239,40 @@ static int TrackPatch_WriteRetailMusic(const char *directory, const char *name, 
 	return ok;
 }
 
-/* Generic strategy: compare bigtool's 18 named 1P pairs against retail. This
- * also handles single-track patches without knowing their custom loader. */
+/* Title and music of a prepared pair; an arena slot plays its arena's song. */
+static enum ExpandedLngString TrackPatch_PrepareMusic(const char *prepared, const char *name, int pair, struct PatchMusic *music,
+                                                      const struct TrackPatchUnlimited *unlimited)
+{
+	char directory[PATCH_PATH_BYTES], sca[PATCH_PATH_BYTES], title[256];
+	if (!TrackPatch_Path(directory, prepared, name) || !TrackPatch_Path(sca, directory, "track.sca")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
+	bool arena = TrackPatch_ArenaPair(pair);
+	int arenaIndex = (pair - PATCH_TRACK_COUNT) / PATCH_ARENA_LODS;
+	bool titled = arena ? TrackPatchUnlimited_Title(unlimited, arenaIndex, title, sizeof(title))
+	                    : PatchMusic_AllBinTrack(&music->exe, &music->all, pair, title, sizeof(title)) >= 0 && title[0] != '\0';
+	if (titled)
+	{
+		enum ExpandedLngString error = TrackPatch_WriteTitle(prepared, name, title);
+		if (error != LNG_TRACK_RESULT_OK) { return error; }
+	}
+	int level = arena ? PATCH_TRACK_COUNT + arenaIndex : PatchMusic_SelectLevel(music, pair);
+	int retail = level >= 0 ? PatchMusic_RetailMatch(music, level) : -1;
+	if (retail >= 0)
+	{
+		if (!TrackPatch_WriteRetailMusic(directory, name, retail)) { return LNG_EXPANDED_PATCH_SAVE_RETAIL_MUSIC_FAILED; }
+	}
+	else if (level >= 0 && PatchMusic_WriteSca(music, level, sca)) { music->generated++; }
+	else { music->skipped++; }
+	return LNG_TRACK_RESULT_OK;
+}
+
+/* Generic strategy: compare bigtool's named 1P circuit and arena LOD pairs against
+ * retail. This also handles single-track patches without knowing their custom loader. */
 static enum ExpandedLngString TrackPatch_Collect(const char *patchName, SDL_AtomicInt *cancel, const char *work, int *count,
-    struct PatchMusic *music)
+    struct PatchMusic *music, const struct TrackPatchUnlimited *unlimited)
 {
 	char original[PATCH_PATH_BYTES], patched[PATCH_PATH_BYTES], prepared[PATCH_PATH_BYTES];
-	if (!TrackPatch_Path(original, work, "original/levels/tracks") ||
-	    !TrackPatch_Path(patched, work, "patched/levels/tracks") ||
+	if (!TrackPatch_Path(original, work, "original/levels") ||
+	    !TrackPatch_Path(patched, work, "patched/levels") ||
 	    !TrackPatch_Path(prepared, work, "prepared"))
 	{
 		return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
@@ -222,20 +280,18 @@ static enum ExpandedLngString TrackPatch_Collect(const char *patchName, SDL_Atom
 	*count = 0;
 	unsigned char adventureVrm[27], adventureLev[27];
 	int adventureLoader = music != NULL && PatchMusic_AdventureFiles(&music->exe, adventureVrm, adventureLev);
-	int accepted[PATCH_TRACK_COUNT];
+	int accepted[PATCH_PAIR_COUNT];
 	char singleName[PATCH_NAME_BYTES] = {0};
-	for (int i = 0; i < PATCH_TRACK_COUNT; i++)
+	for (int i = 0; i < PATCH_PAIR_COUNT; i++)
 	{
 		if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
-		char relative[128], a[PATCH_PATH_BYTES], b[PATCH_PATH_BYTES];
-		SDL_snprintf(relative, sizeof(relative), "%s/1P/data.lev", s_patchTrackSlots[i]);
-		if (!TrackPatch_Path(a, original, relative) || !TrackPatch_Path(b, patched, relative))
+		char a[PATCH_PATH_BYTES], b[PATCH_PATH_BYTES];
+		if (!TrackPatch_PairFile(a, original, i, "data.lev") || !TrackPatch_PairFile(b, patched, i, "data.lev"))
 		{
 			return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
 		}
 		int changedLev = TrackPatch_Different(a, b);
-		SDL_snprintf(relative, sizeof(relative), "%s/1P/data.vrm", s_patchTrackSlots[i]);
-		if (!TrackPatch_Path(a, original, relative) || !TrackPatch_Path(b, patched, relative))
+		if (!TrackPatch_PairFile(a, original, i, "data.vrm") || !TrackPatch_PairFile(b, patched, i, "data.vrm"))
 		{
 			return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
 		}
@@ -247,42 +303,27 @@ static enum ExpandedLngString TrackPatch_Collect(const char *patchName, SDL_Atom
 			if (adventureLoader) { continue; }
 			return LNG_EXPANDED_PATCH_MISSING_CIRCUITS;
 		}
-		if (!changedLev && !changedVrm) { continue; }
+		/* A changed VRM alone retextures the retail circuit; only new geometry is a track. */
+		if (!changedLev) { continue; }
 		int duplicate = TrackPatch_DuplicatePair(patched, i, accepted, *count);
 		if (duplicate < 0) { return LNG_EXPANDED_PATCH_COMPARE_CIRCUITS_FAILED; }
 		if (duplicate) { continue; }
-		char source[PATCH_PATH_BYTES], name[PATCH_NAME_BYTES];
-		SDL_snprintf(relative, sizeof(relative), "%s/1P", s_patchTrackSlots[i]);
+		char relative[96], slot[64], source[PATCH_PATH_BYTES], name[PATCH_NAME_BYTES];
+		TrackPatch_PairNames(i, relative, sizeof(relative), slot, sizeof(slot));
 		if (!TrackPatch_Path(source, patched, relative)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-		SDL_snprintf(name, sizeof(name), "%s-%s", patchName, s_patchTrackSlots[i]);
-		SDL_strlcpy(singleName, name, sizeof(singleName));
+		SDL_snprintf(name, sizeof(name), "%s-%s", patchName, slot);
 		enum ExpandedLngString error = NativeTrackImport_Directory(prepared, source, name);
 		if (error != LNG_TRACK_RESULT_OK)
 		{
-			if (adventureLoader && (error == LNG_EXPANDED_IMPORT_INVALID_FILES || error == LNG_EXPANDED_IMPORT_INVALID_METADATA_FILES)) { continue; }
+			bool tolerated = adventureLoader || TrackPatch_ArenaPair(i);
+			if (tolerated && (error == LNG_EXPANDED_IMPORT_INVALID_FILES || error == LNG_EXPANDED_IMPORT_INVALID_METADATA_FILES)) { continue; }
 			return error;
 		}
+		SDL_strlcpy(singleName, name, sizeof(singleName));
 		if (music != NULL)
 		{
-			char directory[PATCH_PATH_BYTES], sca[PATCH_PATH_BYTES];
-			if (!TrackPatch_Path(directory, prepared, name) || !TrackPatch_Path(sca, directory, "track.sca"))
-			{
-				return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
-			}
-			char title[256];
-			if (PatchMusic_AllBinTrack(&music->exe, &music->all, i, title, sizeof(title)) >= 0 && title[0] != '\0')
-			{
-				enum ExpandedLngString titleError = TrackPatch_WriteTitle(prepared, name, title);
-				if (titleError != LNG_TRACK_RESULT_OK) { return titleError; }
-			}
-			int level = PatchMusic_SelectLevel(music, i);
-			int retail = level >= 0 ? PatchMusic_RetailMatch(music, level) : -1;
-			if (retail >= 0)
-			{
-				if (!TrackPatch_WriteRetailMusic(directory, name, retail)) { return LNG_EXPANDED_PATCH_SAVE_RETAIL_MUSIC_FAILED; }
-			}
-			else if (level >= 0 && PatchMusic_WriteSca(music, level, sca)) { music->generated++; }
-			else { music->skipped++; }
+			error = TrackPatch_PrepareMusic(prepared, name, i, music, unlimited);
+			if (error != LNG_TRACK_RESULT_OK) { return error; }
 		}
 		accepted[(*count)++] = i;
 	}
@@ -372,7 +413,7 @@ static enum ExpandedLngString TrackPatch_CollectAdventure(const char *patchName,
 		}
 		int changedLev = TrackPatch_Different(oldLev, newLev), changedVrm = TrackPatch_Different(oldVrm, newVrm);
 		if (changedLev < 0 || changedVrm < 0) { return LNG_EXPANDED_PATCH_COMPARE_EXTRA_FAILED; }
-		if (!changedLev && !changedVrm) { continue; }
+		if (!changedLev) { continue; }
 		/* The generic 1P scan or another loader entry may already have installed
 		 * this exact pair in prepared; only merge duplicates within this patch. */
 		struct TrackPatchPairCheck check = {newLev, newVrm, 0, 0};

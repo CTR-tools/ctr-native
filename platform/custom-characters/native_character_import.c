@@ -327,8 +327,8 @@ static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharact
 			int retailModel = different > 0 ? CharacterImport_IsRetailModel(retail, sources[detail], cancel) : 1;
 			if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
 			if (different < 0 || retailModel < 0) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
-			changed[detail] = retailModel == 0;
-			if (changed[detail] && !CharacterImport_ValidModel(sources[detail])) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
+			// A changed model the game cannot load keeps its fallback rather than failing
+			changed[detail] = retailModel == 0 && CharacterImport_ValidModel(sources[detail]);
 			any = any || changed[detail];
 		}
 		/* A slot whose models all equal retail ones is not a custom character. */

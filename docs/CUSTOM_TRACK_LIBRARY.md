@@ -46,9 +46,21 @@ share the review and transaction of the
 [custom content reference](CUSTOM_CONTENT.md#xdelta-import).
 
 The Xdelta detector (`platform/custom-tracks/native_track_patch.c`) compares the
-18 retail 1P circuit LEV/VRM pairs of the extracted discs and prepares changed pairs
-through the same importer. For recognized adventure loaders it also follows their
-BIGFILE index arrays to changed pairs in the circuit and arena groups, whose LOD
+18 retail 1P circuit LEV/VRM pairs and the four LOD pairs of each battle arena in
+the extracted discs, and prepares pairs with a changed LEV through the same
+importer; a changed VRM alone only retextures the retail level. Patches such as
+CTR Unlimited store custom circuits in arena slots. Nothing in a LEV reliably
+separates a circuit from an arena, so a modified arena is also offered and can be
+excluded in review. An arena candidate plays its arena's song: retail when it
+matches a retail song, otherwise a generated SCA. Retail music therefore covers
+the battle arenas as well as the circuits. CTR Unlimited and mods built on it add
+a non-retail `HOOKSC.BIN` to the disc
+(`platform/custom-tracks/native_track_patch_unlimited.c`); its seven-pointer table titles the arena
+candidates, which stay untitled when the file is missing. That
+mod adds bot paths and item crates at runtime from each level's restart points;
+its LEVs hold neither, so imported tracks have no bots or crates. For recognized
+adventure loaders it also follows their
+BIGFILE index arrays to such pairs in the circuit and arena groups, whose LOD
 slots can hold independent tracks. Byte-identical pairs are prepared once.
 Recognized loader signatures also supply titles, author credits and music
 mappings; when an adventure mapping cannot be established, music is skipped rather

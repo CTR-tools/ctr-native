@@ -163,8 +163,10 @@ static void CharacterImportTest_Discovery(const char *root)
 	CharacterImport_Path(changed, work, "patched/models/racers/hi/polar.ctr");
 	CtrTest_WriteFile(changed, "invalid", 7);
 	again = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_Discover(again, work, "Broken", &cancel) == LNG_EXPANDED_IMPORT_INVALID_FILES,
-	               "changed model envelopes are validated before becoming import candidates");
+	CTR_TEST_CHECK(NativeCharacterImport_Discover(again, work, "Broken", &cancel) == LNG_TRACK_RESULT_OK &&
+	               NativeCharacterImport_Count(again) == 2 &&
+	               strstr(NativeCharacterImport_Get(again, 1)->metadata.models[NATIVE_CHARACTER_MODEL_HI], "/models/low.ctr") != NULL,
+	               "an invalid changed model is not imported; its role reuses the character's best valid model");
 	NativeCharacterImport_Destroy(again);
 	NativeCharacterImport_Destroy(batch);
 }

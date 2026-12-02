@@ -34,8 +34,11 @@ Choose **Xdelta patch** and select a local `.xdelta` file; the
 [requirements](CUSTOM_CONTENT.md#requirements) are shared with character import.
 A patch can add more than one track, and
 [characters](CUSTOM_CHARACTERS.md#from-an-xdelta-patch) too. The importer
-extracts the changed race tracks; compatible music is imported when possible,
-otherwise the game uses its normal audio fallback.
+extracts the changed race tracks, including those that mods such as CTR Unlimited
+store in battle arena slots; compatible music is imported when possible,
+otherwise the game uses its normal audio fallback. A patch that only retextures a
+track is not imported as a new track, while a modified battle arena may be
+offered: exclude it in review.
 
 ### Review the import
 

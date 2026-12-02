@@ -166,7 +166,7 @@ static void PatchMusic_Write32(unsigned char *p, size_t n)
 static unsigned char *PatchMusic_BuildSca(const struct PatchMusic *m, int level, size_t *size)
 {
 	*size = 0;
-	if (level < 0 || level >= 18 || m->exe.data == NULL || m->exe.size < PATCH_MUSIC_SONG_TABLE + 18) { return NULL; }
+	if (level < 0 || level >= NATIVE_TRACK_RETAIL_MUSIC_COUNT || m->exe.data == NULL || m->exe.size < PATCH_MUSIC_SONG_TABLE + NATIVE_TRACK_RETAIL_MUSIC_COUNT) { return NULL; }
 	const struct PatchHowl *h = &m->patched;
 	unsigned int bankID = m->exe.data[PATCH_MUSIC_BANK_TABLE + level];
 	unsigned int songID = m->exe.data[PATCH_MUSIC_SONG_TABLE + level];
@@ -213,8 +213,73 @@ static int PatchMusic_WriteSca(const struct PatchMusic *m, int level, const char
 	return ok;
 }
 
-/* Compare the complete playable SCA, not the whole HWL: unrelated banks may
- * change while this track still uses unmodified retail music. */
+/* Bytes each CSEQ opcode occupies, as data.opcodeOffset; opcode 3 ends or restarts
+ * its sequence. Events follow the two-byte SongNoteHeader (flags, unk). */
+enum { PATCH_CSEQ_OPCODES = 11, PATCH_CSEQ_END = 3, PATCH_CSEQ_DELTA_MORE = 0x80, PATCH_CSEQ_NOTE_HEADER = 2 };
+static const unsigned char s_patchCseqOpcodeBytes[PATCH_CSEQ_OPCODES] = {1, 2, 2, 1, 2, 3, 2, 2, 2, 2, 2};
+
+/* Bytes of the sequence at start, its note header included, up to and including
+ * its end opcode, or 0 when malformed. */
+static size_t PatchMusic_SequenceLength(const unsigned char *song, size_t songSize, size_t start)
+{
+	if (start >= songSize || songSize - start <= PATCH_CSEQ_NOTE_HEADER) { return 0; }
+	size_t at = start + PATCH_CSEQ_NOTE_HEADER;
+	for (;;)
+	{
+		while (at < songSize && (song[at] & PATCH_CSEQ_DELTA_MORE) != 0) { at++; }
+		at++;
+		if (at >= songSize || song[at] >= PATCH_CSEQ_OPCODES) { return 0; }
+		unsigned char opcode = song[at];
+		at += s_patchCseqOpcodeBytes[opcode];
+		if (at > songSize) { return 0; }
+		if (opcode == PATCH_CSEQ_END) { return at - start; }
+	}
+}
+
+/* Whether two CSEQ songs play the same: equal tables, song headers and sequence
+ * events. Alignment padding and bytes after an end opcode are never read, and
+ * patchers such as CTR Unlimited's leave them nonzero. */
+static int PatchMusic_SamePlayback(const unsigned char *a, size_t aSize, const unsigned char *b, size_t bSize)
+{
+	if (aSize < 8 || bSize < 8) { return 0; }
+	size_t longs = a[4], shorts = a[5], songs = NativeBytes_ReadLE16(a + 6);
+	size_t songTable = 8 + longs * 12 + shorts * 8, tables = songTable + songs * 2;
+	if (tables > aSize || tables > bSize || memcmp(a + 4, b + 4, tables - 4) != 0) { return 0; }
+	size_t songData = (tables + 3) & ~(size_t)3;
+	for (size_t i = 0; i < songs; i++)
+	{
+		int offset = (int16_t)NativeBytes_ReadLE16(a + songTable + i * 2);
+		if (offset < 0) { return 0; }
+		size_t header = songData + (size_t)offset;
+		if (!PatchMusic_Range(aSize, header, 6)) { return 0; }
+		size_t sequences = a[header + 1], headerSize = 6 + sequences * 2;
+		if (!PatchMusic_Range(aSize, header, headerSize) || !PatchMusic_Range(bSize, header, headerSize) ||
+		    memcmp(a + header, b + header, headerSize) != 0) { return 0; }
+		size_t notes = (header + headerSize + 3) & ~(size_t)3;
+		for (size_t j = 0; j < sequences; j++)
+		{
+			size_t start = notes + NativeBytes_ReadLE16(a + header + 6 + j * 2);
+			size_t length = PatchMusic_SequenceLength(a, aSize, start);
+			if (length == 0 || length != PatchMusic_SequenceLength(b, bSize, start) ||
+			    memcmp(a + start, b + start, length) != 0) { return 0; }
+		}
+	}
+	return 1;
+}
+
+/* Whether two SCAs built by PatchMusic_BuildSca play the same music. */
+static int PatchMusic_SameSca(const unsigned char *a, size_t aSize, const unsigned char *b, size_t bSize)
+{
+	size_t bankEnd = (12 + NativeBytes_ReadLE32(a + 8) + 3) & ~(size_t)3;
+	if (bSize < bankEnd + 8 || memcmp(a, b, bankEnd) != 0) { return 0; }
+	size_t aSong = NativeBytes_ReadLE32(a + bankEnd + 4), bSong = NativeBytes_ReadLE32(b + bankEnd + 4);
+	size_t aEnd = (bankEnd + 8 + aSong + 3) & ~(size_t)3, bEnd = (bankEnd + 8 + bSong + 3) & ~(size_t)3;
+	return aSize - aEnd == bSize - bEnd && memcmp(a + aEnd, b + bEnd, aSize - aEnd) == 0 &&
+	       PatchMusic_SamePlayback(a + bankEnd + 8, aSong, b + bankEnd + 8, bSong);
+}
+
+/* Compare the playable SCA, not the whole HWL: unrelated banks may change while
+ * this track still uses unmodified retail music. */
 static int PatchMusic_RetailMatch(const struct PatchMusic *m, int level)
 {
 	size_t size;
@@ -222,13 +287,13 @@ static int PatchMusic_RetailMatch(const struct PatchMusic *m, int level)
 	if (candidate == NULL) { return -1; }
 	struct PatchMusic retail = {.original = m->original, .patched = m->original, .exe = m->originalExe};
 	int match = -1;
-	for (int i = -1; i < 18; i++)
+	for (int i = -1; i < NATIVE_TRACK_RETAIL_MUSIC_COUNT; i++)
 	{
 		int current = i < 0 ? level : i;
 		if (i == level) { continue; }
 		size_t retailSize;
 		unsigned char *reference = PatchMusic_BuildSca(&retail, current, &retailSize);
-		int equal = reference != NULL && size == retailSize && memcmp(candidate, reference, size) == 0;
+		int equal = reference != NULL && PatchMusic_SameSca(candidate, size, reference, retailSize);
 		free(reference);
 		if (equal) { match = current; break; }
 	}

@@ -155,6 +155,25 @@ static int PatchMusic_AdventureFiles(const struct PatchMusicBytes *exe, unsigned
 	return matches == 1;
 }
 
+/* Length of a NUL-terminated manifest-safe title at offset, or 0. */
+static size_t PatchMusic_TitleLength(const struct PatchMusicBytes *bytes, size_t offset)
+{
+	size_t n = 0;
+	while (offset + n < bytes->size && bytes->data[offset + n] >= 32 && bytes->data[offset + n] <= 126 &&
+	       bytes->data[offset + n] != '=' && bytes->data[offset + n] != ';' && bytes->data[offset + n] != '#') { n++; }
+	return n != 0 && offset + n < bytes->size && bytes->data[offset + n] == 0 ? n : 0;
+}
+
+/* Copies the manifest-safe title at offset; fails when there is none or it does not fit. */
+static int PatchMusic_CopyTitle(const struct PatchMusicBytes *bytes, size_t offset, char *title, size_t capacity)
+{
+	size_t n = PatchMusic_TitleLength(bytes, offset);
+	if (n == 0 || n + 1 > capacity) { return 0; }
+	memcpy(title, bytes->data + offset, n);
+	title[n] = '\0';
+	return 1;
+}
+
 /* The LEGO-style menu copies 27 title pointers in the same selection order as
  * its BIGFILE arrays. Refuse unknown loading addresses and invalid pointers. */
 static int PatchMusic_AdventureTitle(const struct PatchMusicBytes *exe, const struct PatchMusicBytes *adventure,
@@ -187,14 +206,7 @@ static int PatchMusic_AdventureTitle(const struct PatchMusicBytes *exe, const st
 		if (address < base || (uint64_t)address - base >= adventure->size) { return 0; }
 	}
 	uint32_t address = NativeBytes_ReadLE32(adventure->data + table + index * 4);
-	size_t offset = address - base, n = 0;
-	while (offset + n < adventure->size && n + 1 < capacity && adventure->data[offset + n] >= 32 &&
-	       adventure->data[offset + n] <= 126 && adventure->data[offset + n] != '=' &&
-	       adventure->data[offset + n] != ';' && adventure->data[offset + n] != '#') { n++; }
-	if (n == 0 || offset + n >= adventure->size || adventure->data[offset + n] != 0) { return 0; }
-	memcpy(title, adventure->data + offset, n);
-	title[n] = '\0';
-	return 1;
+	return PatchMusic_CopyTitle(adventure, address - base, title, capacity);
 }
 
 /* One multi-track loader keeps its code, music map and title pointers in an
@@ -253,15 +265,7 @@ static int PatchMusic_AllBinTrack(const struct PatchMusicBytes *exe, const struc
 		uint32_t address = NativeBytes_ReadLE32(all->data + titleTable + slot * 4);
 		if (address >= base && (uint64_t)address - base < all->size)
 		{
-			size_t offset = address - base, n = 0;
-			while (offset + n < all->size && n + 1 < titleSize && all->data[offset + n] >= 32 &&
-			       all->data[offset + n] <= 126 && all->data[offset + n] != '=' && all->data[offset + n] != ';' &&
-			       all->data[offset + n] != '#') { n++; }
-			if (n != 0 && offset + n < all->size && all->data[offset + n] == 0)
-			{
-				memcpy(title, all->data + offset, n);
-				title[n] = '\0';
-			}
+			PatchMusic_CopyTitle(all, address - base, title, titleSize);
 		}
 	}
 	return all->data[musicTable + slot];

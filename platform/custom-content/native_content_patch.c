@@ -142,7 +142,13 @@ static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const ch
 	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_PATCH_TRACKS);
 	*count = 0;
 	if (!SDL_CreateDirectory(prepared)) { PatchMusic_Close(&music); return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED; }
-	error = extracted ? TrackPatch_Collect(job->name, &job->cancel, work, count, &music) : LNG_TRACK_RESULT_OK;
+	if (extracted)
+	{
+		struct TrackPatchUnlimited unlimited;
+		TrackPatchUnlimited_Open(&unlimited, patched, &job->cancel);
+		error = TrackPatch_Collect(job->name, &job->cancel, work, count, &music, &unlimited);
+		TrackPatchUnlimited_Close(&unlimited);
+	}
 	/* Try the loader-specific strategy in addition to the generic scan. Both
 	 * prepare validated pairs before publication; failures leave the library untouched. */
 	if (error == LNG_TRACK_RESULT_OK) { error = TrackPatch_CollectAdventure(job->name, &job->cancel, work, count, &music); }
