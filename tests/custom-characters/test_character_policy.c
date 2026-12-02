@@ -384,6 +384,9 @@ static void TestMapColor(void)
 	char text[CUSTOM_CHARACTER_MAP_COLOR_BYTES];
 	CustomCharacter_FormatMapColor(text, 0x00ab12u);
 	CTR_TEST_CHECK(strcmp(text, "00AB12") == 0, "the colour is written as six digits");
+	const Color color = Character_RgbToColor(0x00ab12u);
+	CTR_TEST_CHECK(color.r == 0x00 && color.g == 0xab && color.b == 0x12 && Character_ColorToRgb(color) == 0x00ab12u,
+	               "the colour converts to the draw colour and back");
 	strcpy(s_character.mapColor, "");
 }
 

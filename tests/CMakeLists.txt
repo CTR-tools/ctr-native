@@ -377,5 +377,9 @@ if(UNIX)
     target_link_libraries(test_draw_tires PRIVATE m)
 endif()
 
+ctr_add_test_suite(test_veh_ground_shadow_footprint
+    SOURCES test_veh_ground_shadow_footprint.c
+)
+
 # Builds the suites without the game, for when only they are in need.
 add_custom_target(tests DEPENDS ${CTR_TEST_SUITES})

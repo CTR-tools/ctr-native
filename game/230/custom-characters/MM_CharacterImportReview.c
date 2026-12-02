@@ -66,7 +66,8 @@ int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view)
 static int ContentImport_SaveCharacter(const struct NativeCharacterMetadata *edited, bool included)
 {
 	const struct NativeCharacterImportFields fields = {.name = edited->name, .shortName = edited->shortName,
-	    .author = edited->author, .base = edited->base, .mask = edited->mask, .engine = edited->engine, .wheels = edited->wheels, .mapColor = edited->mapColor, .skinOf = edited->skinOf};
+	    .author = edited->author, .base = edited->base, .mask = edited->mask, .engine = edited->engine,
+	    .wheels = edited->wheels, .mapColor = edited->mapColor, .skinOf = edited->skinOf};
 	int ok = NativeContentPatch_UpdateCharacter(s_characterReviewIndex, &fields, included);
 	s_contentImportMessage = ok ? LNG_TRACK_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
 	if (!ok) { OtherFX_Play(2, 1); }

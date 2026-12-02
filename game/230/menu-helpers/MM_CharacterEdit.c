@@ -147,7 +147,7 @@ static inline void CharacterEdit_DrawColorSwatch(const struct NativeCharacterMet
 	char valueText[NATIVE_CHARACTER_TEXT_BYTES];
 	ContentText_Copy(valueText, sizeof(valueText), value);
 	const int size = data.font_charPixHeight[FONT_SMALL];
-	const Color color = CharacterColor_ToColor(CharacterColor_Current(entry));
+	const Color color = Character_RgbToColor(CharacterColor_Current(entry));
 	RECT rect = {.x = (s16)(FULLSCREEN_MENU_VALUE_X - DecalFont_GetLineWidth(valueText, FONT_SMALL) - COLOR_SWATCH_GAP - size),
 	             .y = (s16)y, .w = (s16)size, .h = (s16)size};
 	CTR_Box_DrawSolidBox(&rect, &color, ot, &sdata->gGT->backBuffer->primMem);
@@ -158,8 +158,8 @@ static inline void CharacterEdit_DrawField(const struct NativeCharacterMetadata 
 {
 	static const int labels[] = {LNG_EXPANDED_TRACKS_NAME, LNG_EXPANDED_CHARACTERS_SHORT_NAME,
 	    LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_CHARACTERS_BASE, LNG_EXPANDED_CHARACTERS_SKIN, LNG_EXPANDED_CHARACTERS_MASK,
-	    LNG_EXPANDED_CHARACTERS_ENGINE, LNG_EXPANDED_CHARACTERS_WHEELS, LNG_EXPANDED_CHARACTERS_MAP_COLOR, LNG_EXPANDED_CHARACTERS_MODELS, LNG_EXPANDED_CHARACTERS_ANIMATIONS,
-	    LNG_EXPANDED_CHARACTERS_VOICES};
+	    LNG_EXPANDED_CHARACTERS_ENGINE, LNG_EXPANDED_CHARACTERS_WHEELS, LNG_EXPANDED_CHARACTERS_MAP_COLOR,
+	    LNG_EXPANDED_CHARACTERS_MODELS, LNG_EXPANDED_CHARACTERS_ANIMATIONS, LNG_EXPANDED_CHARACTERS_VOICES};
 	if (field < CHARACTER_MENU_NAME || field > CHARACTER_MENU_VOICES) { return; }
 	ContentMenu_DrawLabel(LANG_GetString(labels[field - CHARACTER_MENU_NAME]), enabled, y, ot);
 	if (editing != NULL)

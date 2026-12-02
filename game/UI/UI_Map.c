@@ -268,7 +268,7 @@ void UI_Map_DrawRawIcon(struct UIMap *map, const s32 worldPos[3], int iconID, in
 // Draw icon on map in a flat 0xRRGGBB colour
 static void UI_Map_DrawRgbIcon(struct UIMap *map, const s32 worldPos[3], int iconID, u32 rgb, s16 scale)
 {
-	const Color color = {.r = (u8)(rgb >> 16), .g = (u8)(rgb >> 8), .b = (u8)rgb};
+	const Color color = Character_RgbToColor(rgb);
 	const Color colors[4] = {color, color, color, color};
 
 	UI_Map_DrawIconColors(map, worldPos, iconID, colors, scale);

@@ -15,6 +15,8 @@ enum
 	MODEL_FOOTPRINT_FORWARD_AXIS = 2,
 	// Strips also take in their neighbours, so sparse vertices leave no gaps.
 	MODEL_FOOTPRINT_NEIGHBOURS = 1,
+	// Models measured per race: the racers' own, with room for a chaos transformation.
+	MODEL_FOOTPRINT_CACHE_ENTRIES = 16,
 };
 
 struct ModelFootprintStrip
@@ -24,7 +26,17 @@ struct ModelFootprintStrip
 	bool filled;
 };
 
+// A measured model, or one found to have no outline.
+struct ModelFootprintCacheEntry
+{
+	const struct Model *model;
+	bool found;
+	struct ModelFootprint footprint;
+};
+
 static struct CharacterAnimPoint s_footprintVertices[MODEL_FOOTPRINT_MAX_VERTICES];
+static struct ModelFootprintCacheEntry s_footprintCache[MODEL_FOOTPRINT_CACHE_ENTRIES];
+static int s_footprintCacheNext;
 
 static void ModelFootprint_Include(struct ModelFootprintStrip *strip, int x)
 {
@@ -70,7 +82,7 @@ static void ModelFootprint_Interpolate(struct ModelFootprintStrip *strips)
 	}
 }
 
-bool LOAD_GetModelFootprint(const struct Model *model, struct ModelFootprint *out)
+static bool ModelFootprint_Measure(const struct Model *model, struct ModelFootprint *out)
 {
 	if (model == NULL || model->numHeaders <= 0) { return false; }
 	const struct ModelHeader *header = &model->headers[0];
@@ -111,6 +123,31 @@ bool LOAD_GetModelFootprint(const struct Model *model, struct ModelFootprint *ou
 		out->forward[row] = (s16)z;
 	}
 	return true;
+}
+
+void LOAD_ResetModelFootprints(void)
+{
+	memset(s_footprintCache, 0, sizeof(s_footprintCache));
+	s_footprintCacheNext = 0;
+}
+
+bool LOAD_GetModelFootprint(const struct Model *model, struct ModelFootprint *out)
+{
+	if (model == NULL) { return false; }
+	for (int i = 0; i < MODEL_FOOTPRINT_CACHE_ENTRIES; i++)
+	{
+		if (s_footprintCache[i].model == model)
+		{
+			*out = s_footprintCache[i].footprint;
+			return s_footprintCache[i].found;
+		}
+	}
+	struct ModelFootprintCacheEntry *entry = &s_footprintCache[s_footprintCacheNext];
+	s_footprintCacheNext = (s_footprintCacheNext + 1) % MODEL_FOOTPRINT_CACHE_ENTRIES;
+	entry->model = model;
+	entry->found = ModelFootprint_Measure(model, &entry->footprint);
+	*out = entry->footprint;
+	return entry->found;
 }
 
 #endif

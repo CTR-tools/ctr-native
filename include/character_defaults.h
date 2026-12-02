@@ -34,6 +34,17 @@ static inline bool Character_DriverUsesAku(int driver)
 	return driver >= 0 && driver < (int)len(data.characterIDs) && Character_RetailUsesAku(data.characterIDs[driver]);
 }
 
+// Colours of custom characters are 0xRRGGBB.
+static inline Color Character_RgbToColor(u32 rgb)
+{
+	return (Color){.r = (u8)(rgb >> 16), .g = (u8)(rgb >> 8), .b = (u8)rgb};
+}
+
+static inline u32 Character_ColorToRgb(Color color)
+{
+	return (u32)color.r << 16 | (u32)color.g << 8 | color.b;
+}
+
 // A selected custom character's own minimap dot colour as 0xRRGGBB; false follows the retail character's.
 static inline bool Character_DriverMapColor(int driver, u32 *rgb)
 {

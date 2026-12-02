@@ -16,7 +16,10 @@ struct ModelFootprint
 	s16 forward[MODEL_FOOTPRINT_MAX_ROWS];
 };
 
-// Outline of the model's most detailed level in its straight pose, rear to front; false when it has none.
+// Outline of the model's detail (a racer model holds the one its level picked) in its
+// straight pose, rear to front; false when it has none. Measured once per model.
 bool LOAD_GetModelFootprint(const struct Model *model, struct ModelFootprint *out);
+// Forgets the measured outlines; models are reloaded, maybe at the same addresses.
+void LOAD_ResetModelFootprints(void);
 
 #endif

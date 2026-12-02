@@ -17,6 +17,11 @@ enum
 	VEH_GROUND_SHADOW_COLOR_PREFIX = 0x2e000000u,
 	VEH_GROUND_SHADOW_LARGE_COLOR = 0x2e1f1f1f,
 	VEH_GROUND_SHADOW_ICON_RIGHT = 1,
+
+	// Small-screen distance fade: full strength below FADE_START, none from FADE_END.
+	VEH_GROUND_SHADOW_FADE_START = 0x180,
+	VEH_GROUND_SHADOW_FADE_END = 0x200,
+	VEH_GROUND_SHADOW_FADE_SHIFT = 7,
 };
 
 typedef u32 VehGroundShadowWord CTR_MAY_ALIAS;
@@ -285,18 +290,18 @@ void VehGroundShadow_Main(void)
 			{
 				// The footprint shadow starts fading later and fades more slowly than the retail one.
 				int fadeShift = driver->wheelSize == 0 ? VEH_GROUND_SHADOW_FOOTPRINT_FADE_SHIFT : 0;
-				if ((s32)colorOrDistance < (0x180 << fadeShift))
+				if ((s32)colorOrDistance < (VEH_GROUND_SHADOW_FADE_START << fadeShift))
 					colorOrDistance = 0x1f;
 				else
 				{
-					v0Value = (0x200 << fadeShift) - colorOrDistance;
+					v0Value = (VEH_GROUND_SHADOW_FADE_END << fadeShift) - colorOrDistance;
 					v1Value = v0Value << 5;
 					v0Value = v1Value - v0Value;
-					colorOrDistance = (s32)v0Value >> (7 + fadeShift);
+					colorOrDistance = (s32)v0Value >> (VEH_GROUND_SHADOW_FADE_SHIFT + fadeShift);
 					if ((s32)v0Value < 0)
 					{
-						v0Value += (1 << (7 + fadeShift)) - 1;
-						colorOrDistance = (s32)v0Value >> (7 + fadeShift);
+						v0Value += (1 << (VEH_GROUND_SHADOW_FADE_SHIFT + fadeShift)) - 1;
+						colorOrDistance = (s32)v0Value >> (VEH_GROUND_SHADOW_FADE_SHIFT + fadeShift);
 					}
 					if ((s32)colorOrDistance < 1)
 						goto next_driver;

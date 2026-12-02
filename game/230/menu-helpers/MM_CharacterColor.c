@@ -11,6 +11,7 @@ enum
 	CHARACTER_COLOR_CHANNEL_MAX = 255,
 	CHARACTER_COLOR_FINE_STEP = 1,
 	CHARACTER_COLOR_COARSE_STEP = 10,
+	CHARACTER_COLOR_HOLD_DELAY_FRAMES = 15,
 	CHARACTER_COLOR_BITS_PER_CHANNEL = 8,
 	CHARACTER_COLOR_BAR_WIDTH = 96,
 	CHARACTER_COLOR_BAR_HEIGHT = 6,
@@ -41,11 +42,6 @@ static void CharacterColor_SetRgb(struct CharacterColorMenu *menu, u32 rgb)
 	}
 }
 
-static Color CharacterColor_ToColor(u32 rgb)
-{
-	return (Color){.r = (u8)(rgb >> 16), .g = (u8)(rgb >> 8), .b = (u8)rgb};
-}
-
 // The colour the dot has now: the entry's own, else its base character's.
 static u32 CharacterColor_Current(const struct NativeCharacterMetadata *entry)
 {
@@ -53,8 +49,7 @@ static u32 CharacterColor_Current(const struct NativeCharacterMetadata *entry)
 	if (CustomCharacter_GetMapColor(entry, &rgb)) { return rgb; }
 	const int base = CustomCharacter_GetBaseID(entry->base);
 	if (base < 0) { return 0; }
-	const Color retail = ColorCode_Load(&data.ptrColor[base + CHARACTER_COLOR_PALETTE_OFFSET][0]);
-	return (u32)retail.r << 16 | (u32)retail.g << 8 | retail.b;
+	return Character_ColorToRgb(ColorCode_Load(&data.ptrColor[base + CHARACTER_COLOR_PALETTE_OFFSET][0]));
 }
 
 void MM_CharacterColor_Open(struct CharacterColorMenu *menu, const struct NativeCharacterMetadata *entry)
@@ -69,10 +64,12 @@ void MM_CharacterColor_Close(struct CharacterColorMenu *menu)
 	menu->editing = 0;
 }
 
-// A tap steps at once; a held button repeats like the options menu's sliders.
-static bool CharacterColor_StepDue(u32 tapped, u32 held, u32 button)
+// A tap steps at once; a button held past the delay repeats at the options menu's pace.
+static bool CharacterColor_StepDue(const struct CharacterColorMenu *menu, u32 tapped, u32 held, u32 button)
 {
-	return (tapped & button) != 0 || ((held & button) != 0 && sdata->frameCounter % FULLSCREEN_MENU_STEP_REPEAT_FRAMES == 0);
+	if ((tapped & button) != 0) { return true; }
+	return (held & button) != 0 && menu->holdFrames > CHARACTER_COLOR_HOLD_DELAY_FRAMES &&
+	       sdata->frameCounter % FULLSCREEN_MENU_STEP_REPEAT_FRAMES == 0;
 }
 
 static void CharacterColor_UpdateSlider(struct CharacterColorMenu *menu, u32 tapped, u32 held)
@@ -84,9 +81,15 @@ static void CharacterColor_UpdateSlider(struct CharacterColorMenu *menu, u32 tap
 		int step;
 	} steps[] = {{BTN_LEFT, -1, CHARACTER_COLOR_FINE_STEP}, {BTN_RIGHT, 1, CHARACTER_COLOR_FINE_STEP},
 	             {BTN_L1, -1, CHARACTER_COLOR_COARSE_STEP}, {BTN_R1, 1, CHARACTER_COLOR_COARSE_STEP}};
+	bool anyHeld = false;
 	for (size_t i = 0; i < len(steps); i++)
 	{
-		if (CharacterColor_StepDue(tapped, held, steps[i].button) &&
+		anyHeld = anyHeld || (held & steps[i].button) != 0;
+	}
+	menu->holdFrames = anyHeld ? menu->holdFrames + 1 : 0;
+	for (size_t i = 0; i < len(steps); i++)
+	{
+		if (CharacterColor_StepDue(menu, tapped, held, steps[i].button) &&
 		    FullScreenMenu_OptionStep(&menu->channel[menu->row], steps[i].direction, 0, CHARACTER_COLOR_CHANNEL_MAX, steps[i].step))
 		{
 			menu->changed = true;
@@ -162,8 +165,8 @@ static void CharacterColor_DrawBar(int value, u32 fillColor, int y, uint32_t *ot
 	const int top = y + (data.font_charPixHeight[FONT_SMALL] - CHARACTER_COLOR_BAR_HEIGHT) / 2;
 	RECT fill = {.x = (s16)left, .y = (s16)top, .w = (s16)filled, .h = CHARACTER_COLOR_BAR_HEIGHT};
 	RECT rest = {.x = (s16)(left + filled), .y = (s16)top, .w = (s16)(CHARACTER_COLOR_BAR_WIDTH - filled), .h = CHARACTER_COLOR_BAR_HEIGHT};
-	const Color fillRgb = CharacterColor_ToColor(fillColor);
-	const Color restRgb = CharacterColor_ToColor(CHARACTER_COLOR_BAR_EMPTY);
+	const Color fillRgb = Character_RgbToColor(fillColor);
+	const Color restRgb = Character_RgbToColor(CHARACTER_COLOR_BAR_EMPTY);
 	if (fill.w > 0) { CTR_Box_DrawSolidBox(&fill, &fillRgb, ot, primMem); }
 	if (rest.w > 0) { CTR_Box_DrawSolidBox(&rest, &restRgb, ot, primMem); }
 }
@@ -196,7 +199,7 @@ void MM_CharacterColor_Draw(const struct CharacterColorMenu *menu, struct GameTr
 	if (menu->editing) { FullScreenMenu_DrawPrompt(LANG_GetString(LNG_EXPANDED_TRACKS_EDIT_PROMPT), ot); }
 	FullScreenMenu_DrawFrameEdges(CHARACTER_COLOR_MENU_ROWS, ot);
 	// The colour takes the portrait's place beside the title.
-	const Color color = CharacterColor_ToColor(CharacterColor_Rgb(menu));
+	const Color color = Character_RgbToColor(CharacterColor_Rgb(menu));
 	RECT swatch = {.x = (s16)(FULLSCREEN_MENU_CONTENT_X + FULLSCREEN_MENU_CONTENT_W - NATIVE_CHARACTER_ICON_WIDTH - CHARACTER_COLOR_SWATCH_MARGIN),
 	               .y = (s16)(FullScreenMenu_TitleY(CHARACTER_COLOR_MENU_ROWS) - CHARACTER_COLOR_SWATCH_OFFSET_Y),
 	               .w = NATIVE_CHARACTER_ICON_WIDTH, .h = NATIVE_CHARACTER_ICON_HEIGHT};

@@ -245,6 +245,8 @@ static void TestCharacterManagement(const char *root, const char *modelPath)
 	strcpy(edited.author, "Tests");
 	strcpy(edited.mask, "aku");
 	strcpy(edited.engine, "acceleration");
+	strcpy(edited.wheels, "off");
+	strcpy(edited.mapColor, "FF8000");
 	CTR_TEST_CHECK(NativeCharacterLibrary_Save(&edited) && zed == NativeCharacterLibrary_Find("zed") && strcmp(zed->name, "Zed Prime") == 0,
 	               "saving publishes in place, so borrowed entry addresses stay valid");
 	CTR_TEST_CHECK(FileContains(zedIni, "; kept comment") && FileContains(zedIni, "boost_short=audio/a.adpcm") &&
@@ -252,6 +254,12 @@ static void TestCharacterManagement(const char *root, const char *modelPath)
 	               FileContains(zedIni, "med = fallback") && FileContains(zedIni, "mask = aku") &&
 	               FileContains(zedIni, "engine = acceleration"),
 	               "character.ini keeps unrelated lines and records every model choice relative to the package");
+	CTR_TEST_CHECK(FileContains(zedIni, "wheels = off") && FileContains(zedIni, "map_color = FF8000") &&
+	               strcmp(zed->wheels, "off") == 0 && strcmp(zed->mapColor, "FF8000") == 0,
+	               "wheels and the minimap colour are saved and published");
+	edited.mapColor[0] = '\0';
+	CTR_TEST_CHECK(NativeCharacterLibrary_Save(&edited) && !FileContains(zedIni, "map_color") && zed->mapColor[0] == '\0',
+	               "an emptied minimap colour is removed to follow the base again");
 	strcpy(edited.name, "bad\nname");
 	CTR_TEST_CHECK(!NativeCharacterLibrary_Save(&edited) && strcmp(zed->name, "Zed Prime") == 0,
 	               "invalid text is rejected without changing the published entry");

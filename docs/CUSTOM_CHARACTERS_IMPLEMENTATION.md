@@ -452,4 +452,5 @@ whose textures or palettes the patch changed in `packs/shared.vrm`.
 
 Karts without wheels (`driver->wheelSize == 0`) cast a ground shadow shaped like their model
 instead of the retail texture, which has wheels baked in: `LOAD_GetModelFootprint` measures the
-model's lowest detail from above and `VehGroundShadowFootprint.c` draws it.
+model's detail (a racer model holds the one its level picked) from above and `VehGroundShadowFootprint.c`
+draws it. Outlines are cached per model and dropped with the character model cache when a level loads.

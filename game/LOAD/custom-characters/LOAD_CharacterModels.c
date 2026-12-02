@@ -38,6 +38,7 @@ static void LOAD_ReleaseCharacterPreview(struct LOAD_CharacterPreview *preview)
 void LOAD_ResetCharacterModelCache(void)
 {
 	memset(sdata->customDriverModels, 0, sizeof(sdata->customDriverModels));
+	LOAD_ResetModelFootprints();
 	for (size_t index = 0; index < len(s_characterPreviews); index++)
 	{
 		LOAD_ReleaseCharacterPreview(&s_characterPreviews[index]);

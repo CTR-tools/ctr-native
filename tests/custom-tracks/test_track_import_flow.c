@@ -228,6 +228,99 @@ int OtherFX_Play(u32 id, int flags) { s_sound = (int)id; (void)flags; return 0; 
 #define CTR_MM_CHARACTER_MODELS_C
 #include <game/230/custom-content/MM_ContentImport.c>
 
+static char s_savedColor[CUSTOM_CHARACTER_MAP_COLOR_BYTES];
+static int s_colorSaves;
+static int TestColor_Save(const struct NativeCharacterMetadata *entry, const char *hex)
+{
+	(void)entry;
+	snprintf(s_savedColor, sizeof(s_savedColor), "%s", hex);
+	s_colorSaves++;
+	return 1;
+}
+
+static void TestColor_Hold(struct CharacterColorMenu *menu, const struct NativeCharacterMetadata *entry, u32 button, int frames, int *steps)
+{
+	static const struct CharacterColorMenuSave save = {TestColor_Save};
+	sdata->gGamepads->gamepad[0].buttonsHeldCurrFrame = button;
+	for (int frame = 0; frame < frames; frame++)
+	{
+		const int before = menu->channel[menu->row];
+		sdata->frameCounter++;
+		MM_CharacterColor_Update(menu, entry, frame == 0 ? button : 0, &save);
+		*steps += menu->channel[menu->row] != before;
+	}
+	sdata->gGamepads->gamepad[0].buttonsHeldCurrFrame = 0;
+}
+
+static void TestCharacterColor(void)
+{
+	CTR_TEST_SECTION("minimap colour picker");
+	static const struct CharacterColorMenuSave save = {TestColor_Save};
+	static u32 retailColor = 0x00ff8010;
+	sdata->gGamepads = &sdata->gamepadSystem;
+	data.MetaDataCharacters[CRASH_BANDICOOT].name_Debug = "crash";
+	data.ptrColor[CRASH_BANDICOOT + CHARACTER_COLOR_PALETTE_OFFSET] = &retailColor;
+	struct NativeCharacterMetadata entry = {.base = "crash"};
+	struct CharacterColorMenu menu;
+	MM_CharacterColor_Open(&menu, &entry);
+	CTR_TEST_CHECK(CharacterColor_Rgb(&menu) == 0x1080ff, "a character without a colour starts from its base's dot colour");
+	strcpy(entry.mapColor, "102030");
+	MM_CharacterColor_Open(&menu, &entry);
+	CTR_TEST_CHECK(menu.channel[0] == 0x10 && menu.channel[1] == 0x20 && menu.channel[2] == 0x30 && !menu.changed,
+	               "its own colour splits into the red, green and blue sliders");
+
+	menu.row = CHARACTER_COLOR_MENU_GREEN;
+	MM_CharacterColor_Update(&menu, &entry, BTN_RIGHT, &save);
+	CTR_TEST_CHECK(menu.channel[1] == 0x21 && menu.changed, "right raises a slider by one");
+	MM_CharacterColor_Update(&menu, &entry, BTN_L1, &save);
+	CTR_TEST_CHECK(menu.channel[1] == 0x21 - CHARACTER_COLOR_COARSE_STEP, "L1 lowers it by ten");
+	menu.channel[1] = CHARACTER_COLOR_CHANNEL_MAX - 1;
+	MM_CharacterColor_Update(&menu, &entry, BTN_R1, &save);
+	CTR_TEST_CHECK(menu.channel[1] == CHARACTER_COLOR_CHANNEL_MAX, "sliders stop at 255");
+	menu.channel[1] = 1;
+	MM_CharacterColor_Update(&menu, &entry, BTN_L1, &save);
+	CTR_TEST_CHECK(menu.channel[1] == 0, "and at 0");
+
+	menu.channel[1] = 0x20;
+	int steps = 0;
+	TestColor_Hold(&menu, &entry, BTN_RIGHT, CHARACTER_COLOR_HOLD_DELAY_FRAMES, &steps);
+	CTR_TEST_CHECK(steps == 1, "a button held through the delay steps only once, for the tap");
+	steps = 0;
+	menu.holdFrames = 0;
+	TestColor_Hold(&menu, &entry, BTN_RIGHT, CHARACTER_COLOR_HOLD_DELAY_FRAMES + FULLSCREEN_MENU_STEP_REPEAT_FRAMES * 4, &steps);
+	CTR_TEST_CHECK(steps > 1 && steps <= 1 + 4 + 1, "held past the delay it repeats at the options menu's pace");
+
+	menu.row = CHARACTER_COLOR_MENU_HEX;
+	MM_CharacterColor_Update(&menu, &entry, BTN_CROSS, &save);
+	CTR_TEST_CHECK(menu.editing && s_characterLimit == CUSTOM_CHARACTER_MAP_COLOR_DIGITS,
+	               "the RGB row opens the keyboard editor limited to six digits");
+	s_editValue = "A0B0C0";
+	s_editResult = NATIVE_TEXT_EDIT_ACCEPTED;
+	MM_CharacterColor_Update(&menu, &entry, 0, &save);
+	CTR_TEST_CHECK(!menu.editing && menu.channel[0] == 0xa0 && menu.channel[1] == 0xb0 && menu.channel[2] == 0xc0,
+	               "an accepted RGB value moves the sliders");
+	MM_CharacterColor_Update(&menu, &entry, BTN_CROSS, &save);
+	s_editValue = "XYZ";
+	s_editResult = NATIVE_TEXT_EDIT_ACCEPTED;
+	s_sound = -1;
+	MM_CharacterColor_Update(&menu, &entry, 0, &save);
+	CTR_TEST_CHECK(!menu.editing && menu.channel[0] == 0xa0 && s_sound == 2, "a malformed value is refused and leaves the sliders alone");
+	MM_CharacterColor_Update(&menu, &entry, BTN_CROSS, &save);
+	s_editResult = NATIVE_TEXT_EDIT_CANCELLED;
+	MM_CharacterColor_Update(&menu, &entry, 0, &save);
+	CTR_TEST_CHECK(!menu.editing && menu.channel[0] == 0xa0, "escape leaves the sliders alone");
+
+	s_colorSaves = 0;
+	CTR_TEST_CHECK(!MM_CharacterColor_Update(&menu, &entry, BTN_TRIANGLE, &save) && s_colorSaves == 1 && strcmp(s_savedColor, "A0B0C0") == 0,
+	               "leaving saves a changed colour as RRGGBB");
+	MM_CharacterColor_Open(&menu, &entry);
+	s_colorSaves = 0;
+	CTR_TEST_CHECK(!MM_CharacterColor_Update(&menu, &entry, BTN_TRIANGLE, &save) && s_colorSaves == 0, "leaving without a change saves nothing");
+	menu.row = CHARACTER_COLOR_MENU_RESET;
+	CTR_TEST_CHECK(!MM_CharacterColor_Update(&menu, &entry, BTN_CROSS, &save) && s_colorSaves == 1 && s_savedColor[0] == '\0',
+	               "restore default saves an empty colour, which follows the base again and leaves the page");
+}
+
 int main(void)
 {
 	static char *language[] = {"localized crash", "localized blizzard"};
@@ -508,5 +601,6 @@ int main(void)
 	MM_ContentImport_Update(0);
 	MM_ContentImport_Reset();
 	NativeTrackRegistry_Destroy(s_installedRegistry);
+	TestCharacterColor();
 	return CtrTest_Summary();
 }

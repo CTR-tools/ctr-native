@@ -25,7 +25,20 @@ enum
 	VEH_GROUND_SHADOW_FOOTPRINT_MIN_DEPTH = 0x20,
 	VEH_GROUND_SHADOW_FOOTPRINT_MAX_SPAN = 0x3ff,
 	VEH_GROUND_SHADOW_FOOTPRINT_UV_CORNERS = 4,
+	// The sampled texel is 3 parts the shared corner and 1 part the texture's centre.
+	VEH_GROUND_SHADOW_FOOTPRINT_TEXEL_CORNER_PARTS = 3,
+	VEH_GROUND_SHADOW_FOOTPRINT_TEXEL_PARTS = 4,
+	VEH_GROUND_SHADOW_FOOTPRINT_COLOR_BITS = 8,
+	VEH_GROUND_SHADOW_FOOTPRINT_COLOR_CHANNELS = 3,
+	VEH_GROUND_SHADOW_FOOTPRINT_PERCENT = 100,
+	// Two quads (either side of the middle) of two triangles in each strip.
+	VEH_GROUND_SHADOW_FOOTPRINT_TRIANGLES_PER_STRIP = 4,
+	VEH_GROUND_SHADOW_FOOTPRINT_SIDES = 2,
 };
+
+static const u32 VEH_GROUND_SHADOW_FOOTPRINT_TEXTURE_PAGE_MASK = 0xffff0000u;
+static const u32 VEH_GROUND_SHADOW_FOOTPRINT_COLOR_MASK = 0x00ffffffu;
+static const u32 VEH_GROUND_SHADOW_FOOTPRINT_CHANNEL_MASK = 0xffu;
 
 // What one kart's footprint shadow needs from the shadow pass.
 struct VehGroundShadowFootprint
@@ -59,7 +72,9 @@ static u32 VehGroundShadow_FootprintTexel(const u32 *texture)
 	u32 centerV = v / VEH_GROUND_SHADOW_FOOTPRINT_UV_CORNERS;
 	u32 cornerU = texture[1] & 0xff;
 	u32 cornerV = (texture[1] >> 8) & 0xff;
-	return ((cornerU * 3 + centerU) / 4) | ((cornerV * 3 + centerV) / 4) << 8;
+	const u32 corner = VEH_GROUND_SHADOW_FOOTPRINT_TEXEL_CORNER_PARTS;
+	const u32 parts = VEH_GROUND_SHADOW_FOOTPRINT_TEXEL_PARTS;
+	return ((cornerU * corner + centerU) / parts) | ((cornerV * corner + centerV) / parts) << 8;
 }
 
 // Projects the point at a local offset from the ground point; false behind the camera.
@@ -91,9 +106,11 @@ struct VehGroundShadowFootprintVertex
 static u32 VehGroundShadow_ScaleColor(u32 color, int percent)
 {
 	u32 scaled = 0;
-	for (int shift = 0; shift < 24; shift += 8)
+	for (int channel = 0; channel < VEH_GROUND_SHADOW_FOOTPRINT_COLOR_CHANNELS; channel++)
 	{
-		scaled |= ((((color >> shift) & 0xff) * (u32)percent) / 100) << shift;
+		const int shift = channel * VEH_GROUND_SHADOW_FOOTPRINT_COLOR_BITS;
+		const u32 value = (color >> shift) & VEH_GROUND_SHADOW_FOOTPRINT_CHANNEL_MASK;
+		scaled |= value * (u32)percent / VEH_GROUND_SHADOW_FOOTPRINT_PERCENT << shift;
 	}
 	return scaled;
 }
@@ -104,10 +121,10 @@ static u32 *VehGroundShadow_EmitFootprintTriangle(u32 *prim, u32 *ot, u32 texel,
 {
 	prim[1] = corners[0].color | VEH_GROUND_SHADOW_FOOTPRINT_CODE_GT3_SEMI;
 	prim[2] = corners[0].screen;
-	prim[3] = texel | (texture[0] & 0xffff0000u);
+	prim[3] = texel | (texture[0] & VEH_GROUND_SHADOW_FOOTPRINT_TEXTURE_PAGE_MASK);
 	prim[4] = corners[1].color;
 	prim[5] = corners[1].screen;
-	prim[6] = texel | (texture[1] & 0xffff0000u);
+	prim[6] = texel | (texture[1] & VEH_GROUND_SHADOW_FOOTPRINT_TEXTURE_PAGE_MASK);
 	prim[7] = corners[2].color;
 	prim[8] = corners[2].screen;
 	prim[9] = texel;
@@ -141,10 +158,10 @@ static bool VehGroundShadow_DrawFootprint(const struct VehGroundShadowFootprint 
 	depthIndex = depthIndex < 0 ? 0 : depthIndex > VEH_GROUND_SHADOW_OT_MAX ? VEH_GROUND_SHADOW_OT_MAX : depthIndex;
 
 	// The ends fade out completely; between them only the sides do.
-	const u32 middleColor = VehGroundShadow_ScaleColor(draw->color & 0x00ffffffu, VEH_GROUND_SHADOW_FOOTPRINT_MIDDLE_PERCENT);
+	const u32 middleColor = VehGroundShadow_ScaleColor(draw->color & VEH_GROUND_SHADOW_FOOTPRINT_COLOR_MASK, VEH_GROUND_SHADOW_FOOTPRINT_MIDDLE_PERCENT);
 	const u32 edgeColor = VehGroundShadow_ScaleColor(middleColor, VEH_GROUND_SHADOW_FOOTPRINT_EDGE_PERCENT);
 	const int sizeScale = height * VEH_GROUND_SHADOW_FOOTPRINT_SIZE_PERCENT;
-	const int sizeDivisor = VEH_GROUND_SHADOW_FOOTPRINT_FULL_HEIGHT * 100;
+	const int sizeDivisor = VEH_GROUND_SHADOW_FOOTPRINT_FULL_HEIGHT * VEH_GROUND_SHADOW_FOOTPRINT_PERCENT;
 	struct VehGroundShadowFootprintVertex vertices[MODEL_FOOTPRINT_MAX_ROWS][VEH_GROUND_SHADOW_FOOTPRINT_COLUMNS];
 	int minX = INT_MAX;
 	int maxX = INT_MIN;
@@ -175,17 +192,16 @@ static bool VehGroundShadow_DrawFootprint(const struct VehGroundShadowFootprint 
 	if (maxX - minX > VEH_GROUND_SHADOW_FOOTPRINT_MAX_SPAN || maxY - minY > VEH_GROUND_SHADOW_FOOTPRINT_MAX_SPAN) { return true; }
 
 	u32 *prim = *primCursor;
-	// Each strip has a quad on either side of the middle, two triangles each.
-	int triangles = 4 * (footprint.count - 1);
+	int triangles = VEH_GROUND_SHADOW_FOOTPRINT_TRIANGLES_PER_STRIP * (footprint.count - 1);
 	if (prim + triangles * VEH_GROUND_SHADOW_FOOTPRINT_TRIANGLE_WORDS >= (u32 *)GAME_TRACKER->backBuffer->primMem.guardEnd) { return true; }
 	u32 texel = VehGroundShadow_FootprintTexel(draw->texture);
 	u32 *ot = draw->ot + depthIndex;
 	for (int row = 0; row + 1 < footprint.count; row++)
 	{
-		for (int side = 0; side < 2; side++)
+		for (int side = 0; side < VEH_GROUND_SHADOW_FOOTPRINT_SIDES; side++)
 		{
 			// Neighbouring triangles share edges, so no pixel is darkened twice.
-			const int outer = side * 2;
+			const int outer = side * (VEH_GROUND_SHADOW_FOOTPRINT_COLUMNS - 1);
 			const struct VehGroundShadowFootprintVertex first[3] = {vertices[row][outer], vertices[row][VEH_GROUND_SHADOW_FOOTPRINT_MIDDLE],
 			                                                      vertices[row + 1][outer]};
 			const struct VehGroundShadowFootprintVertex second[3] = {vertices[row][VEH_GROUND_SHADOW_FOOTPRINT_MIDDLE],

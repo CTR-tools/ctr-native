@@ -59,7 +59,7 @@ struct NativeCharacterMetadata
 	char engine[NATIVE_CHARACTER_TEXT_BYTES];
 	/* "on" or "off" draws or hides the kart's wheels; empty follows the base. */
 	char wheels[NATIVE_CHARACTER_TEXT_BYTES];
-	/* Retail racer whose minimap dot colour the character wears; empty follows the base. */
+	/* Minimap dot colour as RRGGBB hex digits; empty follows the base. */
 	char mapColor[NATIVE_CHARACTER_TEXT_BYTES];
 	char models[NATIVE_CHARACTER_MODEL_DETAILS][NATIVE_CHARACTER_PATH_BYTES];
 	/* NativeCharacterSource for each racing animation, shared by every detail. */
