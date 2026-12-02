@@ -357,6 +357,31 @@ static void TestAnim_BuildCustom(struct TestAnimDetail *custom)
 	custom->header.ptrFrameData = rest;
 }
 
+static void TestModelFootprint(void)
+{
+	CTR_TEST_SECTION("a model's footprint follows its outline seen from above");
+	// A tapered body: narrow at the rear (z 0), wide at the front (z 100); height is ignored.
+	static const u8 vertices[4][3] = {{40, 5, 0}, {60, 9, 0}, {0, 3, 100}, {100, 1, 100}};
+	static struct TestAnimDetail detail;
+	struct ModelFootprint footprint;
+	// A scale of 1024 keeps model units, so the outline can be read off the vertices.
+	TestAnim_Init(&detail, 4, 1 << MODEL_FOOTPRINT_SCALE_SHIFT);
+	TestAnim_WriteFrame((struct ModelFrame *)detail.frames, vertices, 4, 0);
+	detail.header.ptrFrameData = (struct ModelFrame *)detail.frames;
+	CTR_TEST_CHECK(LOAD_GetModelFootprint(&detail.model, &footprint) && footprint.count == MODEL_FOOTPRINT_MAX_ROWS,
+	               "a model gives rows from rear to front");
+	int last = footprint.count - 1;
+	int middle = footprint.count / 2;
+	int rearWidth = footprint.right[0] - footprint.left[0];
+	int middleWidth = footprint.right[middle] - footprint.left[middle];
+	int frontWidth = footprint.right[last] - footprint.left[last];
+	CTR_TEST_CHECK(footprint.forward[0] == 0 && footprint.forward[last] == 100 && rearWidth < middleWidth && middleWidth < frontWidth,
+	               "the outline widens from the narrow rear to the wide front instead of boxing the model");
+	detail.model.numHeaders = 0;
+	CTR_TEST_CHECK(!LOAD_GetModelFootprint(&detail.model, &footprint) && !LOAD_GetModelFootprint(NULL, &footprint),
+	               "a model without details has no footprint, so the retail shadow stays");
+}
+
 static void TestAnimationTransfer(void)
 {
 	CTR_TEST_SECTION("racing animations rebuilt from custom, fallback and off sources");
@@ -523,6 +548,7 @@ int main(void)
 	TestSharedModelDetail(path);
 	TestModelCandidates(path);
 	TestAnimationTransfer();
+	TestModelFootprint();
 	TestMultiplayerModels(path, &tracker);
 
 	WriteModel(path, false);

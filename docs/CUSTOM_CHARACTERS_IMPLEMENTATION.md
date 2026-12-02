@@ -449,3 +449,7 @@ the retail base. Commands address 256 stack entries, more than the PS1 scratchpa
 holds, so the native scratchpad extends past it (`include/render_bucket_scratch.h`).
 Validation keeps drawing in bounds; it does not make a model look right, such as one
 whose textures or palettes the patch changed in `packs/shared.vrm`.
+
+Karts without wheels (`driver->wheelSize == 0`) cast a ground shadow shaped like their model
+instead of the retail texture, which has wheels baked in: `LOAD_GetModelFootprint` measures the
+model's lowest detail from above and `VehGroundShadowFootprint.c` draws it.

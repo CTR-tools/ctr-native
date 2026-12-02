@@ -7,6 +7,7 @@
 #include <limits.h>
 #include <game/LOAD/LOAD_CharacterDetail.h>
 #include "LOAD_CharacterAnimations.c"
+#include "../LOAD_ModelFootprint.c"
 
 // Largest model file read into host memory, for previews and candidates.
 enum { LOAD_CHARACTER_MODEL_HOST_MAX_BYTES = 1024 * 1024 };
