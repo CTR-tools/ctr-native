@@ -59,7 +59,7 @@ static void CharacterImportTest_Discovery(const char *root)
 	               "identity and package directory use the normalized custom short name");
 	char identity[NATIVE_CHARACTER_TEXT_BYTES];
 	SDL_strlcpy(identity, first->metadata.identity, sizeof(identity));
-	struct NativeCharacterImportFields fields = {"Edited", "ED", "Author", "papu", "uka", "max", "off", "polar"};
+	struct NativeCharacterImportFields fields = {"Edited", "ED", "Author", "papu", "uka", "max", "off", "", "polar"};
 	CTR_TEST_CHECK(NativeCharacterImport_Update(batch, 0, &fields, true) &&
 	               strcmp(first->metadata.identity, identity) == 0 && strcmp(first->metadata.base, "papu") == 0 &&
 	               strcmp(first->metadata.mask, "uka") == 0 && strcmp(first->metadata.engine, "max") == 0 &&
@@ -73,7 +73,7 @@ static void CharacterImportTest_Discovery(const char *root)
 	               "review can make a skin standalone again");
 	fields.skinOf = "polar";
 	CTR_TEST_CHECK(NativeCharacterImport_Update(batch, 0, &fields, true), "review can restore the retail parent");
-	fields = (struct NativeCharacterImportFields){"Bad\nName", "", "", "polar", "aku", "speed", ""};
+	fields = (struct NativeCharacterImportFields){"Bad\nName", "", "", "polar", "aku", "speed", "", "", ""};
 	CTR_TEST_CHECK(!NativeCharacterImport_Update(batch, 0, &fields, true) &&
 	               strcmp(first->metadata.name, "Edited") == 0 && strcmp(first->metadata.mask, "uka") == 0,
 	               "invalid review edits preserve the prepared metadata");

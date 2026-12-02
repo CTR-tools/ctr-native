@@ -34,6 +34,14 @@ static inline bool Character_DriverUsesAku(int driver)
 	return driver >= 0 && driver < (int)len(data.characterIDs) && Character_RetailUsesAku(data.characterIDs[driver]);
 }
 
+// A selected custom character's own minimap dot colour as 0xRRGGBB; false follows the retail character's.
+static inline bool Character_DriverMapColor(int driver, u32 *rgb)
+{
+	if (!CustomCharacter_IsSelected(driver) || !sdata->customCharacters[driver].hasMapColor) { return false; }
+	*rgb = sdata->customCharacters[driver].mapColor;
+	return true;
+}
+
 // Whether the driver's kart draws wheels: a selected custom character's own choice,
 // otherwise its retail character's (Nitros Oxide's kart floats).
 static inline bool Character_DriverHasWheels(int driver)

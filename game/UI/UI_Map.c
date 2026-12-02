@@ -1,4 +1,5 @@
 #include <common.h>
+#include <character_defaults.h>
 
 enum UIMapConstants
 {
@@ -228,22 +229,16 @@ void UI_Map_DrawAdvPlayer(struct UIMap *map, const s32 worldPos[3], int unused1,
 	return;
 }
 
-// Draw icon on map
-void UI_Map_DrawRawIcon(struct UIMap *map, const s32 worldPos[3], int iconID, int colorID, int unused, s16 scale)
+static void UI_Map_DrawIconColors(struct UIMap *map, const s32 worldPos[3], int iconID, const Color colors[4], s16 scale)
 {
 	int posX;
 	int posY;
-	u32 *ptrColor;
 	struct GameTracker *gGT = sdata->gGT;
-
-	(void)unused;
 
 	posX = worldPos[0];
 	posY = worldPos[2];
 
 	UI_Map_GetIconPos(map, &posX, &posY);
-
-	ptrColor = data.ptrColor[colorID];
 
 	struct Icon **iconPtrArray = ICONGROUP_GETICONS(sdata->gGT->iconGroup[UI_MAP_ICON_GROUP]);
 	struct Icon *icon = iconPtrArray[iconID];
@@ -255,10 +250,28 @@ void UI_Map_DrawRawIcon(struct UIMap *map, const s32 worldPos[3], int iconID, in
 		posX -= Widescreen_CenteredEdgeShift(width);
 	}
 
-	DecalHUD_DrawPolyGT4(icon, posX, posY, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT, ColorCode_Load(&ptrColor[0]),
-	                     ColorCode_Load(&ptrColor[1]), ColorCode_Load(&ptrColor[2]), ColorCode_Load(&ptrColor[3]), 0, (int)scale);
+	DecalHUD_DrawPolyGT4(icon, posX, posY, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT, colors[0], colors[1], colors[2], colors[3], 0,
+	                     (int)scale);
+}
 
-	return;
+// Draw icon on map
+void UI_Map_DrawRawIcon(struct UIMap *map, const s32 worldPos[3], int iconID, int colorID, int unused, s16 scale)
+{
+	const u32 *ptrColor = data.ptrColor[colorID];
+	const Color colors[4] = {ColorCode_Load(&ptrColor[0]), ColorCode_Load(&ptrColor[1]), ColorCode_Load(&ptrColor[2]), ColorCode_Load(&ptrColor[3])};
+
+	(void)unused;
+
+	UI_Map_DrawIconColors(map, worldPos, iconID, colors, scale);
+}
+
+// Draw icon on map in a flat 0xRRGGBB colour
+static void UI_Map_DrawRgbIcon(struct UIMap *map, const s32 worldPos[3], int iconID, u32 rgb, s16 scale)
+{
+	const Color color = {.r = (u8)(rgb >> 16), .g = (u8)(rgb >> 8), .b = (u8)rgb};
+	const Color colors[4] = {color, color, color, color};
+
+	UI_Map_DrawIconColors(map, worldPos, iconID, colors, scale);
 }
 
 void UI_Map_DrawDrivers(struct UIMap *map, struct Thread *bucket, s16 *driverIconCounter)
@@ -312,6 +325,12 @@ void UI_Map_DrawDrivers(struct UIMap *map, struct Thread *bucket, s16 *driverIco
 			iconID = UI_MAP_PLAYER_ICON_HUMAN;
 		}
 
+		u32 customColor;
+		if (kartColor != WHITE && Character_DriverMapColor(d->driverID, &customColor))
+		{
+			UI_Map_DrawRgbIcon(map, &bucket->inst->matrix.t[0], iconID, customColor, UI_MAP_ICON_SCALE);
+			continue;
+		}
 		UI_Map_DrawRawIcon(map, &bucket->inst->matrix.t[0], iconID, (s16)kartColor, 0, UI_MAP_ICON_SCALE);
 	}
 	return;

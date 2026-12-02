@@ -505,6 +505,11 @@ static void ContentImport_DrawCharacters(const struct CharacterImportReviewView 
 		MM_CharacterModels_Draw(view->modelsPage, &view->candidate->metadata, gGT, ot);
 		return;
 	}
+	if (view->colorPage != NULL)
+	{
+		MM_CharacterColor_Draw(view->colorPage, gGT, ot);
+		return;
+	}
 	if (view->voicesPage != NULL)
 	{
 		MM_CharacterVoices_Draw(view->voicesPage, &view->candidate->metadata, gGT, ot);

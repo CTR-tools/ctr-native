@@ -11,7 +11,7 @@ job and transaction shared with tracks and the shared menu helpers are in the
 `character.ini` with these sections:
 
 - `[character]`: stable `id`, `name`, `short_name`, `author`, retail `base`, default
-  `mask`, `engine` and `wheels` (`on`/`off`), and boolean `active` (`on`/`off`). Storage keeps `mask`, `engine` and
+  `mask`, `engine`, `wheels` (`on`/`off`) and `map_color` (minimap dot colour as `RRGGBB`; missing or malformed follows the base, picked in a submenu with RGB sliders and a hex field), and boolean `active` (`on`/`off`). Storage keeps `mask`, `engine` and
   `wheels` as text; `character_policy.h` owns their names and resolves a missing or
   unknown value to the base's retail default (wheels: every base but Nitros Oxide). Optional `skin` names a retail
   character or a standalone custom identity; it is independent of `base`.

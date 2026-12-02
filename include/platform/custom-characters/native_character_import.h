@@ -30,7 +30,7 @@ struct NativeCharacterRetailSource
 /* Review-editable manifest text; every field is required. */
 struct NativeCharacterImportFields
 {
-	const char *name, *shortName, *author, *base, *mask, *engine, *wheels, *skinOf;
+	const char *name, *shortName, *author, *base, *mask, *engine, *wheels, *mapColor, *skinOf;
 };
 
 /* Fills the source for a retail ID; false past the roster. Called from the import worker. */

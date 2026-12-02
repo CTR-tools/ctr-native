@@ -362,6 +362,31 @@ static void TestWheels(void)
 	data.characterIDs[0] = POLAR;
 }
 
+static void TestMapColor(void)
+{
+	CTR_TEST_SECTION("selection snapshots the minimap colour, following the base when unset");
+	ResetSelection();
+	unsigned rgb = 0;
+	strcpy(s_character.mapColor, "");
+	CustomCharacter_Select(0, &s_character);
+	CTR_TEST_CHECK(!sdata->customCharacters[0].hasMapColor && !Character_DriverMapColor(0, &rgb), "a missing value follows the base");
+	strcpy(s_character.mapColor, "FF8000");
+	CustomCharacter_Select(0, &s_character);
+	CTR_TEST_CHECK(Character_DriverMapColor(0, &rgb) && rgb == 0xff8000u, "a custom character wears its own colour");
+	strcpy(s_character.mapColor, "0a0B0c");
+	CTR_TEST_CHECK(CustomCharacter_GetMapColor(&s_character, &rgb) && rgb == 0x0a0b0cu, "digits are accepted in either case");
+	const char *malformed[] = {"FF80", "FF80000", "GG0000", "#FF8000"};
+	for (size_t i = 0; i < len(malformed); i++)
+	{
+		strcpy(s_character.mapColor, malformed[i]);
+		CTR_TEST_CHECK(!CustomCharacter_GetMapColor(&s_character, &rgb), "a malformed value follows the base");
+	}
+	char text[CUSTOM_CHARACTER_MAP_COLOR_BYTES];
+	CustomCharacter_FormatMapColor(text, 0x00ab12u);
+	CTR_TEST_CHECK(strcmp(text, "00AB12") == 0, "the colour is written as six digits");
+	strcpy(s_character.mapColor, "");
+}
+
 static void TestPodium(void)
 {
 	CTR_TEST_SECTION("podium ranks resolve custom poses, then the HI model");
@@ -714,6 +739,7 @@ int main(void)
 	               "out-of-range player slots cannot change a real player's selection");
 	TestMaskAndEngine();
 	TestWheels();
+	TestMapColor();
 	TestPodium();
 	TestSelectionBackup();
 	TestActivation();

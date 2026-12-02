@@ -25,6 +25,18 @@ void CTR_Box_DrawClearBox(const RECT *rect, const Color *color, s32 transparency
 {
 	(void)rect; (void)color; (void)transparency; (void)ot; (void)prims;
 }
+void CTR_Box_DrawSolidBox(RECT *rect, const Color *color, u32 *ot, struct PrimMem *prims)
+{
+	(void)rect; (void)color; (void)ot; (void)prims;
+}
+void RECTMENU_DrawOuterRect_Edge(RECT *rect, const Color *color, u32 flags, u32 *ot)
+{
+	(void)rect; (void)color; (void)flags; (void)ot;
+}
+void RECTMENU_DrawOuterRect_HighLevel(RECT *rect, const Color *color, s16 flags, u32 *ot)
+{
+	(void)rect; (void)color; (void)flags; (void)ot;
+}
 void DecalFont_DrawLineOT(char *text, s16 x, s16 y, s16 font, s16 flags, u32 *ot)
 {
 	(void)text; (void)x; (void)y; (void)font; (void)flags; (void)ot;
