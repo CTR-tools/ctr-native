@@ -18,6 +18,7 @@ import resident as ctr_resident
 import exe_link as ctr_exe_link
 import disc_reader as ctr_disc_reader
 import disc_pack as ctr_disc_pack
+import psx_build as ctr_psx_build
 import match as cli
 
 
@@ -2542,6 +2543,175 @@ class DiscPackTests(unittest.TestCase):
                 [(r["name"], r["status"]) for r in rows],
                 [("exe", "MATCH"), ("bigfile", "DIFF"), ("disc", "MISSING")],
             )
+
+
+class PsxBuildTests(unittest.TestCase):
+    def test_compile_deduplication_incremental_cache_and_zero_reference_build(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            build = root / "build"
+            (root / "game").mkdir()
+            (root / "include").mkdir()
+            hdr = root / "include" / "shared.h"
+            src = root / "game" / "unit.c"
+            hdr.write_text("#define VAL 1\n")
+            src.write_text('#include "shared.h"\nint f(void) { return VAL; }\n')
+
+            manifest = {
+                "target": "test",
+                "toolchain": {"compiler": {"version": "2.8.1"}},
+                "artifacts": [
+                    {
+                        "id": "exe",
+                        "kind": "ps-x-exe",
+                        "path": "SCUS_944.26",
+                        "size": 4,
+                        "sha256": "a" * 64,
+                        "load_address": "0x80010000",
+                        "mapped_file_offset": "0x800",
+                        "mapped_size": "0x800",
+                    }
+                ],
+                "targets": [
+                    {
+                        "name": "res-a",
+                        "kind": "resident",
+                        "artifact": "exe",
+                        "source": "game/unit.c",
+                        "include_directories": ["include"],
+                        "compiler_flags": ["-O2", "-G8", "-msoft-float"],
+                        "small_data_limit": 8,
+                    },
+                    {
+                        "name": "res-b",
+                        "kind": "resident",
+                        "artifact": "exe",
+                        "source": "game/unit.c",
+                        "include_directories": ["include"],
+                        "compiler_flags": ["-O2", "-G8", "-msoft-float"],
+                        "small_data_limit": 8,
+                    },
+                ],
+            }
+            tc = SimpleNamespace(default_aspsx_version="2.77")
+            compile_calls: list[Path] = []
+
+            def fake_build_object(_tc, _cfg, source_path: Path, out_stem: Path):
+                compile_calls.append(out_stem)
+                obj = out_stem.with_suffix(".o")
+                obj.parent.mkdir(parents=True, exist_ok=True)
+                obj.write_bytes(b"OBJ:" + hdr.read_bytes())
+                return obj, ["game/unit.c", "include/shared.h"]
+
+            fake_exe = {
+                "artifact": "exe",
+                "output_path": "build/reconstructed/SCUS_944.26",
+                "expected_size": 4,
+                "candidate_size": 4,
+                "expected_sha256": "a" * 64,
+                "candidate_sha256": "a" * 64,
+                "exact": True,
+            }
+
+            with (
+                mock.patch.object(ctr_match, "ROOT", root),
+                mock.patch.object(ctr_match, "BUILD", build),
+                mock.patch.object(ctr_match, "build_object", side_effect=fake_build_object),
+                mock.patch.object(
+                    ctr_match,
+                    "reference_root",
+                    side_effect=AssertionError("build_psx must not touch retail references"),
+                ),
+                mock.patch.object(
+                    ctr_exe_link, "link_full_exe", return_value=fake_exe
+                ) as link_mock,
+            ):
+                # 1. Cold build deduplicates res-a and res-b into 1 compile call and copies .o.
+                r1 = ctr_psx_build.build_psx(manifest, tc, jobs=2, exe_only=True)
+                self.assertTrue(r1["exact"])
+                self.assertEqual(r1["unique_units"], 1)
+                self.assertEqual(r1["compiled_units"], 1)
+                self.assertEqual(r1["cached_units"], 0)
+                self.assertEqual(len(compile_calls), 1)
+                self.assertEqual(link_mock.call_args.kwargs["references"], None)
+                self.assertTrue(link_mock.call_args.kwargs["skip_build"])
+
+                obj_a = build / "namespaces/res-a/sources/game/unit/unit.o"
+                obj_b = build / "namespaces/res-b/sources/game/unit/unit.o"
+                self.assertEqual(obj_a.read_bytes(), obj_b.read_bytes())
+
+                # 2. Second build hits incremental cache (0 compiles).
+                r2 = ctr_psx_build.build_psx(manifest, tc, jobs=2, exe_only=True)
+                self.assertEqual(r2["compiled_units"], 0)
+                self.assertEqual(r2["cached_units"], 1)
+                self.assertEqual(len(compile_calls), 1)
+
+                # 3. Editing a tracked header invalidates cache and propagates to sibling .o.
+                hdr.write_text("#define VAL 2\n")
+                r3 = ctr_psx_build.build_psx(manifest, tc, jobs=2, exe_only=True)
+                self.assertEqual(r3["compiled_units"], 1)
+                self.assertEqual(len(compile_calls), 2)
+                self.assertEqual(obj_a.read_bytes(), obj_b.read_bytes())
+                self.assertIn(b"VAL 2", obj_b.read_bytes())
+
+                # 4. Changing pipeline_hash() invalidates cached objects.
+                with mock.patch.object(ctr_match, "pipeline_hash", return_value="new-pipe-hash"):
+                    r4 = ctr_psx_build.build_psx(manifest, tc, jobs=2, exe_only=True)
+                self.assertEqual(r4["compiled_units"], 1)
+                self.assertEqual(len(compile_calls), 3)
+
+                # 5. Distinct .c and .s sources mapping to the same .o path raise MatchError.
+                (root / "game" / "unit.s").write_text(".text\n")
+                clash_manifest = copy.deepcopy(manifest)
+                clash_manifest["targets"][0]["sources"] = ["game/unit.c", "game/unit.s"]
+                clash_manifest["targets"][0].pop("source")
+                with self.assertRaisesRegex(ctr_match.MatchError, "conflicting output object"):
+                    ctr_psx_build.build_psx(clash_manifest, tc, jobs=2, exe_only=True)
+
+                # 6. Invalid --jobs raises MatchError.
+                with self.assertRaises(ctr_match.MatchError):
+                    ctr_psx_build.build_psx(manifest, tc, jobs=0, exe_only=True)
+
+    def test_cmd_build_psx_cli_flags_and_dispatch(self) -> None:
+        args = cli.build_parser().parse_args(["build-psx", "-j", "4", "--exe-only"])
+        self.assertEqual(args.jobs, 4)
+        self.assertTrue(args.exe_only)
+        self.assertIsNone(args.disc)
+
+        bad_args = cli.build_parser().parse_args(["build-psx", "--exe-only", "--disc"])
+        with (
+            mock.patch.object(cli, "load_json", return_value={"target": "test"}),
+            mock.patch.object(cli, "resolve_toolchain", return_value=SimpleNamespace()),
+            mock.patch.object(cli, "print_toolchain"),
+            self.assertRaisesRegex(ctr_match.MatchError, "--exe-only"),
+        ):
+            cli.cmd_build_psx(bad_args)
+
+        ok_payload = {
+            "workers": 4,
+            "unique_units": 10,
+            "compiled_units": 2,
+            "cached_units": 8,
+            "exe": {
+                "output_path": "build/matching/ntsc-u-926/reconstructed/SCUS_944.26",
+                "candidate_size": 516096,
+                "expected_size": 516096,
+                "candidate_sha256": "7b4aac0bf2f6" + "0" * 52,
+                "exact": True,
+            },
+            "overlays": [],
+            "exact": True,
+        }
+        output = io.StringIO()
+        with (
+            mock.patch.object(cli, "load_json", return_value={"target": "test"}),
+            mock.patch.object(cli, "resolve_toolchain", return_value=SimpleNamespace()),
+            mock.patch.object(cli, "print_toolchain"),
+            mock.patch.object(cli, "build_psx", return_value=ok_payload),
+            redirect_stdout(output),
+        ):
+            self.assertEqual(cli.cmd_build_psx(args), 0)
+        self.assertIn("Build succeeded", output.getvalue())
 
     def test_cmd_pack_bigfile_and_pack_disc_cli_dispatch(self) -> None:
         bf_args = cli.build_parser().parse_args(["pack-bigfile", "--skip-build"])

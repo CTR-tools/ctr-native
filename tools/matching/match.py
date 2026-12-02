@@ -39,6 +39,7 @@ from resident import (
 )
 from exe_link import link_full_exe
 from disc_pack import default_disc_layout_path, pack_bigfile, pack_disc
+from psx_build import build_psx
 
 
 def print_verification(results: Iterable[dict[str, Any]]) -> bool:
@@ -325,6 +326,68 @@ def cmd_matrix(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_build_psx(args: argparse.Namespace) -> int:
+    manifest = load_json(Path(args.manifest))
+    toolchain = resolve_toolchain(manifest)
+    print_toolchain(toolchain)
+    if args.exe_only and args.disc is not None:
+        raise MatchError("--disc requires overlays and cannot be combined with --exe-only")
+    result = build_psx(
+        manifest,
+        toolchain,
+        jobs=args.jobs,
+        exe_only=args.exe_only,
+        clean=args.clean,
+    )
+    print(
+        f"BUILD   {result['compiled_units']} compiled, {result['cached_units']} cached "
+        f"({result['unique_units']} unique units, {result['workers']} workers)"
+    )
+    exe = result["exe"]
+    exe_status = "MATCH" if exe["exact"] else "DIFF"
+    print(
+        f"{exe_status:<7} exe ({exe['output_path']}): "
+        f"{exe['candidate_size']}/{exe['expected_size']} bytes "
+        f"{exe['candidate_sha256'][:12]}"
+    )
+    for ovl in result["overlays"]:
+        ovl_status = "MATCH" if ovl["exact"] else "DIFF"
+        print(
+            f"{ovl_status:<7} {ovl['id']} ({ovl['output_path']}): "
+            f"{ovl['candidate_size']}/{ovl['expected_size']} bytes "
+            f"{ovl['candidate_sha256'][:12]}"
+        )
+    if not result["exact"]:
+        return 1
+
+    if args.disc is not None:
+        disc_override = args.disc if args.disc != "" else None
+        references = reference_root(manifest, disc_override)
+        bf = pack_bigfile(manifest, toolchain, references, skip_build=True)
+        bf_status = "MATCH" if bf["exact"] else "DIFF"
+        print(
+            f"{bf_status:<7} bigfile ({bf['output_path']}): "
+            f"{bf['candidate_size']}/{bf['expected_size']} bytes "
+            f"{bf['candidate_sha256'][:12]}"
+        )
+        if not bf["exact"]:
+            return 1
+        disc = pack_disc(manifest, toolchain, references, skip_build=True)
+        disc_status = "MATCH" if disc["exact"] else "DIFF"
+        print(
+            f"{disc_status:<7} disc ({disc['output_path']}): "
+            f"{disc['candidate_size']}/{disc['expected_size']} bytes "
+            f"{disc['candidate_sha256'][:12]} "
+            f"({disc['sector_count']} sectors, {disc['accelerator']})"
+        )
+        if not disc["exact"]:
+            return 1
+
+    ovl_note = f" (+ {len(result['overlays'])} overlays)" if result["overlays"] else ""
+    print(f"Build succeeded: {exe['output_path']}{ovl_note}")
+    return 0
+
+
 def cmd_link_exe(args: argparse.Namespace) -> int:
     manifest = load_json(Path(args.manifest))
     toolchain = resolve_toolchain(manifest)
@@ -546,6 +609,31 @@ def build_parser() -> argparse.ArgumentParser:
     matrix.add_argument("--optimization", action="append", choices=("0", "1", "2", "3"))
     matrix.add_argument("--all-optimizations", action="store_true")
     matrix.set_defaults(func=cmd_matrix)
+
+    psx = subparsers.add_parser(
+        "build-psx",
+        help="compile and link SCUS_944.26 and overlays in parallel with zero retail files",
+    )
+    psx.add_argument("-j", "--jobs", type=int, help="number of parallel compile workers")
+    psx.add_argument(
+        "--exe-only",
+        action="store_true",
+        help="build SCUS_944.26 only (skip overlays 221-233)",
+    )
+    psx.add_argument(
+        "--clean",
+        action="store_true",
+        help="force recompilation of all PSX object files",
+    )
+    psx.add_argument(
+        "--disc",
+        nargs="?",
+        const="",
+        default=None,
+        metavar="PATH",
+        help="also pack BIGFILe.bIg and ctr-u.bin using PATH (or default assets/ctr-u.bin)",
+    )
+    psx.set_defaults(func=cmd_build_psx)
 
     link_exe = subparsers.add_parser(
         "link-exe",

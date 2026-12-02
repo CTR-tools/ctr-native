@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import fnmatch
 import json
+import os
 import re
 import struct
 from pathlib import Path
@@ -263,11 +265,12 @@ def _ensure_exe_objects(
 def link_full_exe(
     manifest: dict[str, Any],
     toolchain: Toolchain,
-    references: Path,
+    references: Path | None = None,
     *,
     skip_build: bool = False,
+    jobs: int | None = None,
 ) -> dict[str, Any]:
-    """Compile/verify all EXE contributors, jointly link SCUS_944.26, and compare to retail."""
+    """Compile/verify all EXE contributors, jointly link SCUS_944.26, and verify against manifest/retail."""
     exe_artifact = ctr_match.artifact_by_id(manifest, "exe")
     load_address = parse_int(exe_artifact["load_address"])
     mapped_size = parse_int(exe_artifact["mapped_size"])
@@ -288,6 +291,10 @@ def link_full_exe(
     sym_addrs = {sym.name: sym.address for sym in symbols}
 
     if not skip_build:
+        if references is None:
+            raise MatchError(
+                "references path is required when skip_build is False; use build-psx for asset-free builds"
+            )
         _ensure_exe_objects(manifest, toolchain, references, contributing)
 
     target_root = ctr_match.BUILD
@@ -456,10 +463,16 @@ def link_full_exe(
     for _, _, obj, sec, _ in bss_placements:
         obj_kept_secs.setdefault(obj, set()).add(sec)
 
+    workers = jobs if (jobs is not None and jobs > 0) else max(1, os.cpu_count() or 1)
+    kept_objs = sorted(obj_kept_secs, key=str)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+        gmaps = list(
+            pool.map(lambda o: _obj_global_definitions(objdump, o), kept_objs)
+        )
+
     raw_defs: dict[str, list[tuple[Path, str]]] = {}
     obj_gmap: dict[Path, dict[str, str]] = {}
-    for obj in obj_kept_secs:
-        gmap = _obj_global_definitions(objdump, obj)
+    for obj, gmap in zip(kept_objs, gmaps):
         obj_gmap[obj] = gmap
         for sym, sec in gmap.items():
             raw_defs.setdefault(sym, []).append((obj, sec))
@@ -486,9 +499,24 @@ def link_full_exe(
                 continue
         obj_map[obj] = obj
 
+    # Only re-scan objects that were rewritten by objcopy; reuse obj_gmap for unchanged ones.
+    rewritten = [obj for obj, linked in obj_map.items() if linked != obj]
+    rewritten_gmaps: dict[Path, dict[str, str]] = {}
+    if rewritten:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
+            for obj, gmap in zip(
+                rewritten,
+                pool.map(
+                    lambda o: _obj_global_definitions(objdump, obj_map[o]), rewritten
+                ),
+            ):
+                rewritten_gmaps[obj] = gmap
+
     strong_defs: dict[str, list[tuple[Path, str]]] = {}
-    for obj, linked_obj in obj_map.items():
-        for sym, sec in _obj_global_definitions(objdump, linked_obj).items():
+    for obj in kept_objs:
+        linked_obj = obj_map[obj]
+        gmap = rewritten_gmaps.get(obj, obj_gmap[obj])
+        for sym, sec in gmap.items():
             strong_defs.setdefault(sym, []).append((linked_obj, sec))
     dup_strong = {sym: lst for sym, lst in strong_defs.items() if len(lst) > 1}
     if dup_strong:
@@ -553,30 +581,40 @@ def link_full_exe(
     if header_errors:
         raise MatchError("; ".join(header_errors))
 
-    reference_path = ctr_match.resolve_reference_artifact(
-        manifest, references, exe_artifact
-    )
-    if reference_path is None or not reference_path.is_file():
-        raise MatchError(
-            f"reference EXE artifact is missing: {references / exe_artifact['path']}"
-        )
     candidate_bytes = header + body
-    comparison = ctr_match.binary_comparison(
-        reference_path.read_bytes(), candidate_bytes
-    )
-    first_mismatch = comparison["first_mismatch_offsets"]
+    candidate_sha = ctr_match.sha256_bytes(candidate_bytes)
+    expected_size = int(exe_artifact["size"])
+    expected_sha = exe_artifact["sha256"]
+    exact = len(candidate_bytes) == expected_size and candidate_sha == expected_sha
+    matching_bytes = len(candidate_bytes) if exact else None
+    first_mismatch: list[int] = []
+
+    if references is not None:
+        reference_path = ctr_match.resolve_reference_artifact(
+            manifest, references, exe_artifact
+        )
+        if reference_path is None or not reference_path.is_file():
+            raise MatchError(
+                f"reference EXE artifact is missing: {references / exe_artifact['path']}"
+            )
+        comparison = ctr_match.binary_comparison(
+            reference_path.read_bytes(), candidate_bytes
+        )
+        matching_bytes = comparison["matching_bytes"]
+        first_mismatch = comparison["first_mismatch_offsets"]
+        exact = exact and comparison["exact"]
+
     result = {
         "artifact": "exe",
         "output_path": str(reconstructed_path.relative_to(ctr_match.ROOT)),
         "object_count": len(obj_map),
         "placement_count": len(placements),
-        "expected_sha256": exe_artifact["sha256"],
-        "candidate_sha256": comparison["candidate_sha256"],
-        "expected_size": exe_artifact["size"],
-        "candidate_size": comparison["candidate_size"],
-        "matching_bytes": comparison["matching_bytes"],
-        "exact": comparison["exact"]
-        and comparison["candidate_sha256"] == exe_artifact["sha256"],
+        "expected_sha256": expected_sha,
+        "candidate_sha256": candidate_sha,
+        "expected_size": expected_size,
+        "candidate_size": len(candidate_bytes),
+        "matching_bytes": matching_bytes,
+        "exact": exact,
         "first_mismatch_offsets": first_mismatch,
     }
     (work / "result.json").write_text(json.dumps(result, indent=2) + "\n")
