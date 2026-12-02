@@ -13,6 +13,7 @@
 #include "../MM_TrackRelic.c"
 
 CTR_STATIC_ASSERT((int)NATIVE_TRACK_DEFAULT_RETAIL_MUSIC == (int)CRASH_COVE);
+CTR_STATIC_ASSERT((int)NATIVE_TRACK_RETAIL_MUSIC_COUNT == (int)LAB_BASEMENT + 1);
 
 enum CustomContentPage
 {
@@ -425,7 +426,7 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 			else
 			{
 				if (custom) { goto draw; }
-				int choices = TURBO_TRACK + 1;
+				int choices = NATIVE_TRACK_RETAIL_MUSIC_COUNT;
 				choice = (choice + choices + ((buttons & BTN_LEFT) ? -1 : 1)) % choices;
 			}
 			int ok = NativeTrackLibrary_SetMusic(track, custom ? -1 : choice, custom);

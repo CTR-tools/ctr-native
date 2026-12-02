@@ -197,6 +197,15 @@ static int PatchMusic_AdventureTitle(const struct PatchMusicBytes *exe, const st
 	return 1;
 }
 
+/* Length of a NUL-terminated manifest-safe title at offset, or 0. */
+static size_t PatchMusic_TitleLength(const struct PatchMusicBytes *bytes, size_t offset)
+{
+	size_t n = 0;
+	while (offset + n < bytes->size && bytes->data[offset + n] >= 32 && bytes->data[offset + n] <= 126 &&
+	       bytes->data[offset + n] != '=' && bytes->data[offset + n] != ';' && bytes->data[offset + n] != '#') { n++; }
+	return n != 0 && offset + n < bytes->size && bytes->data[offset + n] == 0 ? n : 0;
+}
+
 /* One multi-track loader keeps its code, music map and title pointers in an
  * ALL.BIN loaded at 807f0000. Recognize the actual lookup instructions, not
  * the positions of its tables, which vary with the mod's build. */

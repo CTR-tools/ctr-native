@@ -173,6 +173,11 @@ int main(void)
 	struct NativeTrackRegistry *withMusic = NativeTrackLibrary_Scan(root, NULL);
 	const struct NativeTrackMetadata *saved = NativeTrackRegistry_Get(withMusic, NATIVE_TRACK_CUSTOM_ID_BASE);
 	CTR_TEST_CHECK(NativeTrackLibrary_Music(saved) == 7, "retail selection is read from the refreshed registry");
+	CTR_TEST_CHECK(NativeTrackLibrary_SetMusic(saved, NATIVE_TRACK_RETAIL_MUSIC_COUNT - 1, 0), "a battle arena's retail music is written");
+	NativeTrackRegistry_Destroy(withMusic);
+	withMusic = NativeTrackLibrary_Scan(root, NULL);
+	saved = NativeTrackRegistry_Get(withMusic, NATIVE_TRACK_CUSTOM_ID_BASE);
+	CTR_TEST_CHECK(NativeTrackLibrary_Music(saved) == NATIVE_TRACK_RETAIL_MUSIC_COUNT - 1, "arena music is read as retail, not custom");
 	CTR_TEST_CHECK(NativeTrackLibrary_SetMusic(saved, -1, 1), "custom selection replaces retail");
 	NativeTrackRegistry_Destroy(withMusic);
 	withMusic = NativeTrackLibrary_Scan(root, NULL);
@@ -182,7 +187,7 @@ int main(void)
 	               saved->music != NULL && strcmp(saved->music, "custom") == 0,
 	               "music is stored in a valid manifest without losing the track metadata");
 	NativeTrackRegistry_Destroy(withMusic);
-	CTR_TEST_CHECK(!NativeTrackLibrary_SetMusic(metadata, 18, 0), "invalid retail selection is rejected");
+	CTR_TEST_CHECK(!NativeTrackLibrary_SetMusic(metadata, NATIVE_TRACK_RETAIL_MUSIC_COUNT, 0), "invalid retail selection is rejected");
 	CTR_TEST_CHECK(metadata != NULL && strcmp(metadata->identity, "test:track") == 0 &&
 	               strcmp(metadata->title, "Test Track") == 0 && strcmp(metadata->author, "Track Author") == 0,
 	               "cached catalog metadata overrides local defaults");
@@ -230,7 +235,7 @@ int main(void)
 	CTR_TEST_CHECK(NativeTrackLibrary_SetEnabled(metadata, 1) && NativeTrackLibrary_IsEnabled(metadata), "a disabled track can be re-enabled");
 	NativeTrackRegistry_Destroy(registry);
 	CTR_TEST_SECTION("unrecognized music fallback");
-	const char *invalidMusic[] = {"unknown", "retail:18", "retail:abc", ""};
+	const char *invalidMusic[] = {"unknown", "retail:25", "retail:abc", ""};
 	for (size_t i = 0; i < SDL_arraysize(invalidMusic); i++)
 	{
 		char manifest[128];

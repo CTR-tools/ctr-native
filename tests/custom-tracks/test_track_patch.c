@@ -233,7 +233,7 @@ static void PatchTest_Review(const char *root, const char *source)
 }
 
 /* The fixture's custom circuit stored in an arena slot, as CTR Unlimited does (skull_rock LOD 3). */
-enum { PATCH_TEST_ARENA_CIRCUIT = PATCH_TRACK_COUNT + 2 };
+enum { PATCH_TEST_ARENA_CIRCUIT = PATCH_TRACK_COUNT + 3 * PATCH_ARENA_LODS + 2 };
 
 /* A minimal valid LEV/VRM pair. */
 static void PatchTest_WritePair(const char *directory, unsigned char levVariant, unsigned char vrmVariant)
@@ -298,7 +298,7 @@ static void PatchTest_Collect(const char *root)
 	int count = 0;
 	unsigned char credits[] = "created by Example Author";
 	struct PatchMusic music = {.menu = {credits, sizeof(credits)}};
-	enum ExpandedLngString error = TrackPatch_Collect(job.name, &job.cancel, root, &count, &music);
+	enum ExpandedLngString error = TrackPatch_Collect(job.name, &job.cancel, root, &count, &music, NULL);
 	if (error != LNG_TRACK_RESULT_OK) { printf("Discovery error: %d\n", error); }
 	CTR_TEST_CHECK(error == LNG_TRACK_RESULT_OK && count == 3, "identical LEV/VRM pairs are imported once while distinct pairs remain separate");
 	char candidate[PATCH_PATH_BYTES];
@@ -334,7 +334,7 @@ static void PatchTest_Collect(const char *root)
 	               "a multi-circuit conflict preserves existing content and rolls back newly published tracks");
 	NativeTrackRegistry_Destroy(registry);
 	SDL_SetAtomicInt(&job.cancel, 1);
-	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL) == LNG_EXPANDED_PATCH_CANCELLED, "cancellation stops circuit discovery");
+	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL, NULL) == LNG_EXPANDED_PATCH_CANCELLED, "cancellation stops circuit discovery");
 	SDL_SetAtomicInt(&job.cancel, 0);
 	NativeExternalFile_RemoveTree(prepared);
 	char originalLevels[PATCH_PATH_BYTES];
@@ -349,12 +349,12 @@ static void PatchTest_Collect(const char *root)
 			SDL_CopyFile(original, patched);
 		}
 	}
-	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL) == LNG_TRACK_RESULT_OK && count == 0,
+	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL, NULL) == LNG_TRACK_RESULT_OK && count == 0,
 	               "unchanged circuits produce no candidates without preventing other detectors from running");
 	char missing[PATCH_PATH_BYTES];
 	TrackPatch_Path(missing, root, "patched/levels/tracks/proto8/1P/data.vrm");
 	SDL_RemovePath(missing);
-	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL) != LNG_TRACK_RESULT_OK, "an incomplete extracted pair is an error, not a guessed match");
+	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL, NULL) != LNG_TRACK_RESULT_OK, "an incomplete extracted pair is an error, not a guessed match");
 }
 
 static void PatchTest_MixedCharacters(const char *root)
@@ -508,6 +508,30 @@ static void PatchTest_Process(void)
 	               "cancelling kills and reaps a running tool before temporary cleanup");
 }
 
+/* A HOOKSC.BIN image loaded at 0x80700000: a three-entry menu, then the seven arena titles. */
+static void PatchTest_UnlimitedTitles(void)
+{
+	CTR_TEST_SECTION("CTR Unlimited arena titles");
+	enum { STRINGS = 0x100, MENU = 0x10, TABLE = 0x40, ENTRY = 0x10 };
+	unsigned char image[STRINGS + 10 * ENTRY] = {0};
+	for (int i = 0; i < 10; i++)
+	{
+		SDL_snprintf((char *)image + STRINGS + i * ENTRY, ENTRY, "TITLE %d", i);
+		size_t slot = i < 3 ? MENU + (size_t)i * 4 : TABLE + (size_t)(i - 3) * 4;
+		CtrTest_PutLE32(image + slot, UINT32_C(0x80700000) + STRINGS + (uint32_t)i * ENTRY);
+	}
+	struct TrackPatchUnlimited hooks = {{image, sizeof(image)}};
+	char title[32];
+	CTR_TEST_CHECK(TrackPatchUnlimited_Title(&hooks, 5, title, sizeof(title)) && strcmp(title, "TITLE 8") == 0,
+	               "the seven-pointer table names arenas in level order, ignoring other title runs");
+	CTR_TEST_CHECK(!TrackPatchUnlimited_Title(&hooks, PATCH_ARENA_COUNT, title, sizeof(title)), "only the seven arenas have titles");
+	CtrTest_PutLE32(image + TABLE + PATCH_ARENA_COUNT * 4, UINT32_C(0x80700000) + STRINGS);
+	CTR_TEST_CHECK(!TrackPatchUnlimited_Title(&hooks, 0, title, sizeof(title)), "a longer pointer run is not the arena table");
+	struct TrackPatchUnlimited missing = {0};
+	CTR_TEST_CHECK(!TrackPatchUnlimited_Title(&missing, 0, title, sizeof(title)) && !TrackPatchUnlimited_Title(NULL, 0, title, sizeof(title)),
+	               "a patch without HOOKSC.BIN has no arena titles");
+}
+
 static void PatchTest_Music(const char *root)
 {
 	CTR_TEST_SECTION("bounded patch music parsing");
@@ -629,7 +653,7 @@ static void PatchTest_Music(const char *root)
 	free(retail);
 	free(modified);
 
-	unsigned char original[8192] = {0}, patched[8192] = {0}, exe[PATCH_MUSIC_SONG_TABLE + 18] = {0};
+	unsigned char original[8192] = {0}, patched[8192] = {0}, exe[PATCH_MUSIC_SONG_TABLE + NATIVE_TRACK_RETAIL_MUSIC_COUNT] = {0};
 	memcpy(original, "HOWL", 4);
 	CtrTest_PutLE32(original + 16, 1);
 	CtrTest_PutLE32(original + 28, 1);
@@ -651,6 +675,24 @@ static void PatchTest_Music(const char *root)
 	               "bounded HWL tables can be parsed");
 	CTR_TEST_CHECK(PatchMusic_WriteSca(&music, 0, output), "a compatible bank and CSEQ produce an SCA");
 	CTR_TEST_CHECK(PatchMusic_RetailMatch(&music, 3) == 3, "unchanged audio selects the matching retail level instead of custom SCA");
+	CTR_TEST_CHECK(PatchMusic_RetailMatch(&music, NATIVE_TRACK_RETAIL_MUSIC_COUNT - 1) == NATIVE_TRACK_RETAIL_MUSIC_COUNT - 1,
+	               "an unchanged battle arena song is retail music, not custom");
+	/* One sequence holding a single end event; the bytes after it and the alignment
+	   padding are never played. */
+	const unsigned char endEvent[] = {0, PATCH_CSEQ_END};
+	for (int disc = 0; disc < 2; disc++)
+	{
+		unsigned char *song = (disc == 0 ? original : patched) + 6144;
+		CtrTest_PutLE32(song, 40);
+		song[25] = 1;
+		memcpy(song + 32, endEvent, sizeof(endEvent));
+	}
+	patched[6144 + 22] = 0x55;
+	patched[6144 + 34] = 0x66;
+	CTR_TEST_CHECK(PatchMusic_RetailMatch(&music, 3) == 3, "unplayed padding and bytes after the end opcode keep retail music");
+	patched[6144 + 32] = 1; /* the end event's delta time */
+	CTR_TEST_CHECK(PatchMusic_RetailMatch(&music, 3) == -1, "a changed sequence event is custom music");
+	memcpy(patched, original, sizeof(original));
 	unsigned char *retailExe = calloc(1, sizeof(exe));
 	if (retailExe == NULL) { CtrTest_Bail("cannot allocate retail music fixture"); }
 	memset(retailExe + PATCH_MUSIC_BANK_TABLE, 255, 18);
@@ -888,6 +930,14 @@ int main(int argc, char **argv)
 			int found = PatchMusic_AdventureTitle(&music.exe, &music.adventure, 0, title, sizeof(title));
 			printf("first pair: %u/%u title=%s\n", vrm[0], lev[0], found ? title : "-");
 		}
+		struct TrackPatchUnlimited unlimited;
+		TrackPatchUnlimited_Open(&unlimited, argv[3], &cancel);
+		for (int arena = 0; arena < PATCH_ARENA_COUNT; arena++)
+		{
+			int found = TrackPatchUnlimited_Title(&unlimited, arena, title, sizeof(title));
+			printf("arena %d title=%s retail-music=%d\n", arena, found ? title : "-", PatchMusic_RetailMatch(&music, PATCH_TRACK_COUNT + arena));
+		}
+		TrackPatchUnlimited_Close(&unlimited);
 		PatchMusic_Close(&music);
 		return 0;
 	}
@@ -940,6 +990,15 @@ int main(int argc, char **argv)
 		int count = 0;
 		enum ExpandedLngString error = TrackPatch_Run(&job, work, &count);
 		printf("tracks=%d characters=%zu music=%d skipped=%d error=%d\n", count, job.characterCount, job.musicGenerated, job.musicSkipped, error);
+		char preparedTracks[PATCH_PATH_BYTES];
+		TrackPatch_Path(preparedTracks, work, "prepared");
+		struct NativeTrackRegistry *tracks = NativeTrackLibrary_Scan(preparedTracks, NULL);
+		for (size_t i = 0; i < NativeTrackRegistry_Count(tracks); i++)
+		{
+			const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(tracks, NATIVE_TRACK_CUSTOM_ID_BASE + (int)i);
+			printf("track=%s title=%s music=%s\n", track->identity, track->title, track->scaPath != NULL ? "custom" : track->music != NULL ? track->music : "fallback");
+		}
+		NativeTrackRegistry_Destroy(tracks);
 		CTR_TEST_CHECK(error == LNG_TRACK_RESULT_OK && (count > 0 || job.characterCount > 0),
 		               "a supplied patch imports recognized content into a disposable library");
 		if (job.characterCount != 0)
@@ -1030,6 +1089,7 @@ int main(int argc, char **argv)
 		PatchTest_Author(root);
 		PatchTest_Worker(root);
 		PatchTest_Process();
+		PatchTest_UnlimitedTitles();
 		PatchTest_Music(root);
 	}
 	NativeExternalFile_RemoveTree(root);

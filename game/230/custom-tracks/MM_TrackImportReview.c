@@ -3,7 +3,7 @@
 static struct NativeTrackRegistry *s_trackReviewRegistry;
 static int s_trackReviewIndex, s_trackReviewRow, s_trackReviewEditing;
 
-enum { TRACK_IMPORT_RETAIL_MUSIC_COUNT = TURBO_TRACK + 1 };
+CTR_STATIC_ASSERT((int)NATIVE_TRACK_RETAIL_MUSIC_COUNT == (int)LAB_BASEMENT + 1);
 
 static int MM_TrackImport_CustomMusicCount(void)
 {
@@ -209,7 +209,7 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 		}
 		else
 		{
-			int choices = custom ? customCount : TRACK_IMPORT_RETAIL_MUSIC_COUNT;
+			int choices = custom ? customCount : NATIVE_TRACK_RETAIL_MUSIC_COUNT;
 			choice = (choice + choices + direction) % choices;
 		}
 		const struct NativeTrackMetadata *music = custom ? MM_TrackImport_CustomMusic(choice) : NULL;

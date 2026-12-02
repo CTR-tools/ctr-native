@@ -97,9 +97,12 @@ static const char *const s_patchTrackSlots[PATCH_TRACK_COUNT] = {
  * an arena (retail arenas have bot paths, custom circuits often lack them), so a
  * changed arena pair is offered for review like any other candidate. */
 enum { PATCH_ARENA_COUNT = 7, PATCH_ARENA_LODS = 4, PATCH_PAIR_COUNT = PATCH_TRACK_COUNT + PATCH_ARENA_COUNT * PATCH_ARENA_LODS };
+/* In retail level order: arena n is level PATCH_TRACK_COUNT + n. */
 static const char *const s_patchArenaSlots[PATCH_ARENA_COUNT] = {
-	"skull_rock", "rampage_ruins", "rocky_road", "nitro_court", "parking_lot", "north_bowl", "lab_basement"
+	"nitro_court", "rampage_ruins", "parking_lot", "skull_rock", "north_bowl", "rocky_road", "lab_basement"
 };
+
+#include "native_track_patch_unlimited.c"
 
 static bool TrackPatch_ArenaPair(int pair) { return pair >= PATCH_TRACK_COUNT; }
 
@@ -236,22 +239,22 @@ static int TrackPatch_WriteRetailMusic(const char *directory, const char *name, 
 	return ok;
 }
 
-/* Title and music of a prepared pair. Arena slots have no circuit mapping, so their music is skipped. */
-static enum ExpandedLngString TrackPatch_PrepareMusic(const char *prepared, const char *name, int pair, struct PatchMusic *music)
+/* Title and music of a prepared pair; an arena slot plays its arena's song. */
+static enum ExpandedLngString TrackPatch_PrepareMusic(const char *prepared, const char *name, int pair, struct PatchMusic *music,
+                                                      const struct TrackPatchUnlimited *unlimited)
 {
-	if (TrackPatch_ArenaPair(pair))
-	{
-		music->skipped++;
-		return LNG_TRACK_RESULT_OK;
-	}
 	char directory[PATCH_PATH_BYTES], sca[PATCH_PATH_BYTES], title[256];
 	if (!TrackPatch_Path(directory, prepared, name) || !TrackPatch_Path(sca, directory, "track.sca")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-	if (PatchMusic_AllBinTrack(&music->exe, &music->all, pair, title, sizeof(title)) >= 0 && title[0] != '\0')
+	bool arena = TrackPatch_ArenaPair(pair);
+	int arenaIndex = (pair - PATCH_TRACK_COUNT) / PATCH_ARENA_LODS;
+	bool titled = arena ? TrackPatchUnlimited_Title(unlimited, arenaIndex, title, sizeof(title))
+	                    : PatchMusic_AllBinTrack(&music->exe, &music->all, pair, title, sizeof(title)) >= 0 && title[0] != '\0';
+	if (titled)
 	{
 		enum ExpandedLngString error = TrackPatch_WriteTitle(prepared, name, title);
 		if (error != LNG_TRACK_RESULT_OK) { return error; }
 	}
-	int level = PatchMusic_SelectLevel(music, pair);
+	int level = arena ? PATCH_TRACK_COUNT + arenaIndex : PatchMusic_SelectLevel(music, pair);
 	int retail = level >= 0 ? PatchMusic_RetailMatch(music, level) : -1;
 	if (retail >= 0)
 	{
@@ -265,7 +268,7 @@ static enum ExpandedLngString TrackPatch_PrepareMusic(const char *prepared, cons
 /* Generic strategy: compare bigtool's named 1P circuit and arena LOD pairs against
  * retail. This also handles single-track patches without knowing their custom loader. */
 static enum ExpandedLngString TrackPatch_Collect(const char *patchName, SDL_AtomicInt *cancel, const char *work, int *count,
-    struct PatchMusic *music)
+    struct PatchMusic *music, const struct TrackPatchUnlimited *unlimited)
 {
 	char original[PATCH_PATH_BYTES], patched[PATCH_PATH_BYTES], prepared[PATCH_PATH_BYTES];
 	if (!TrackPatch_Path(original, work, "original/levels") ||
@@ -319,7 +322,7 @@ static enum ExpandedLngString TrackPatch_Collect(const char *patchName, SDL_Atom
 		SDL_strlcpy(singleName, name, sizeof(singleName));
 		if (music != NULL)
 		{
-			error = TrackPatch_PrepareMusic(prepared, name, i, music);
+			error = TrackPatch_PrepareMusic(prepared, name, i, music, unlimited);
 			if (error != LNG_TRACK_RESULT_OK) { return error; }
 		}
 		accepted[(*count)++] = i;

@@ -460,7 +460,7 @@ int NativeTrackLibrary_Music(const struct NativeTrackMetadata *track)
 	{
 		char *end;
 		long level = strtol(line + 7, &end, 10);
-		if (end != line + 7 && *end == '\0' && level >= 0 && level < 18) { return (int)level; }
+		if (end != line + 7 && *end == '\0' && level >= 0 && level < NATIVE_TRACK_RETAIL_MUSIC_COUNT) { return (int)level; }
 	}
 	return -1;
 }
@@ -536,7 +536,7 @@ int NativeTrackLibrary_SetDetails(const struct NativeTrackMetadata *track, const
 int NativeTrackLibrary_WriteMetadata(const struct NativeTrackMetadata *track, const char *title, const char *author,
 	                                     int retail, int custom)
 {
-	if (track == NULL || retail >= 18) { return 0; }
+	if (track == NULL || retail >= NATIVE_TRACK_RETAIL_MUSIC_COUNT) { return 0; }
 	char music[32];
 	if (retail >= 0) { snprintf(music, sizeof(music), "retail:%d", retail); }
 	else { snprintf(music, sizeof(music), "%s", custom ? "custom" : ""); }
