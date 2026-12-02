@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterator
 
-import exe_link as ctr_exe_link
 import pipeline as ctr_match
 from pipeline import MatchError, Toolchain
 
@@ -613,18 +612,15 @@ def _ensure_overlays_reconstructed(
     *,
     skip_build: bool,
 ) -> dict[str, Path]:
-    overlay_targets = [
-        t for t in ctr_match.configured_targets(manifest) if t["kind"] == "artifact"
-    ]
+    del references
     if not skip_build:
         if toolchain is None:
             raise MatchError("toolchain is required when skip_build is False")
-        for config in overlay_targets:
-            result = ctr_match.build_artifact(manifest, toolchain, config, references)
-            if not result.get("exact"):
-                raise MatchError(
-                    f"cannot pack BIGFILE: overlay target {config['name']!r} is not exact"
-                )
+        import psx_build as ctr_psx_build
+
+        res = ctr_psx_build.build_psx(manifest, toolchain)
+        if not res.get("exact"):
+            raise MatchError("cannot pack BIGFILE: reconstructed overlays are not exact")
 
     paths: dict[str, Path] = {}
     for artifact in manifest["artifacts"]:
@@ -634,7 +630,7 @@ def _ensure_overlays_reconstructed(
         if not reconstructed.is_file():
             raise MatchError(
                 f"missing reconstructed overlay {artifact['id']} at {reconstructed}; "
-                "run without --skip-build first"
+                "run ./build-psx.sh first"
             )
         actual_size = reconstructed.stat().st_size
         actual_sha = ctr_match.sha256_file(reconstructed)
@@ -987,18 +983,20 @@ def _ensure_reconstructed_exe_and_bigfile(
     if not skip_build:
         if toolchain is None:
             raise MatchError("toolchain is required when skip_build is False")
-        exe_res = ctr_exe_link.link_full_exe(manifest, toolchain, references)
-        if not exe_res.get("exact"):
-            raise MatchError("cannot pack disc: reconstructed SCUS_944.26 is not exact")
+        import psx_build as ctr_psx_build
+
+        build_res = ctr_psx_build.build_psx(manifest, toolchain)
+        if not build_res.get("exact"):
+            raise MatchError("cannot pack disc: reconstructed EXE or overlays are not exact")
         bf_res = pack_bigfile(
-            manifest, toolchain, references, layout_path=layout_file, skip_build=False
+            manifest, toolchain, references, layout_path=layout_file, skip_build=True
         )
         if not bf_res.get("exact"):
             raise MatchError("cannot pack disc: reconstructed BIGFILe.bIg is not exact")
     else:
         if not exe_path.is_file():
             raise MatchError(
-                f"missing reconstructed EXE at {exe_path}; run link-exe or omit --skip-build"
+                f"missing reconstructed EXE at {exe_path}; run ./build-psx.sh first"
             )
         if (
             exe_path.stat().st_size != exe_artifact["size"]
@@ -1007,7 +1005,7 @@ def _ensure_reconstructed_exe_and_bigfile(
             raise MatchError("reconstructed SCUS_944.26 failed checksum verification")
         if not bf_path.is_file():
             raise MatchError(
-                f"missing reconstructed BIGFILE at {bf_path}; run pack-bigfile or omit --skip-build"
+                f"missing reconstructed BIGFILE at {bf_path}; run ./build-psx.sh --disc first"
             )
         if (
             bf_path.stat().st_size != bf_meta["size"]

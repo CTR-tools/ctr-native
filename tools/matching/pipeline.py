@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic byte-matching pipeline for CTR NTSC-U 926."""
+"""Core toolchain, compilation, oracle resolution, and diff helpers for CTR PS1 builds."""
 
 from __future__ import annotations
 
@@ -16,17 +16,18 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
-
 ROOT = Path(__file__).resolve().parents[2]
 PIPELINE_FILES = tuple(
     Path(__file__).with_name(name)
-    for name in ("disc.py", "match.py", "pipeline.py", "resident.py")
+    for name in ("disc.py", "exe_link.py", "match.py", "pipeline.py", "psx_build.py")
 )
 METADATA = ROOT / "metadata" / "retail" / "ntsc-u-926"
 DEFAULT_MANIFEST = METADATA / "matching.json"
 SYMBOL_FILE = METADATA / "symbols" / "syms926.txt"
 BUILD = ROOT / "build" / "matching" / "ntsc-u-926"
 CHUNK_SIZE = 1024 * 1024
+VALID_ASSEMBLERS = ("maspsx", "gnu-as")
+GNU_AS_MOVE_PROLOGUE = ".macro move dst, src\n\taddu \\dst, \\src, $0\n.endm\n"
 
 
 class MatchError(RuntimeError):
@@ -51,21 +52,18 @@ class Toolchain:
 
 
 def parse_int(value: int | str) -> int:
+    if isinstance(value, bool):
+        raise MatchError(f"expected integer, got bool {value!r}")
     if isinstance(value, int):
         return value
-    return int(value, 0)
-
-
-def load_json(path: Path) -> dict[str, Any]:
     try:
-        value = json.loads(path.read_text())
-    except FileNotFoundError as exc:
-        raise MatchError(f"missing file: {path}") from exc
-    except json.JSONDecodeError as exc:
-        raise MatchError(f"invalid JSON in {path}: {exc}") from exc
-    if not isinstance(value, dict):
-        raise MatchError(f"expected an object in {path}")
-    return value
+        return int(value, 0)
+    except ValueError as exc:
+        raise MatchError(f"invalid integer literal {value!r}") from exc
+
+
+def sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
 
 
 def sha256_file(path: Path) -> str:
@@ -76,49 +74,124 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def sha256_bytes(value: bytes) -> str:
-    return hashlib.sha256(value).hexdigest()
-
-
 def sha256_json(value: Any) -> str:
-    encoded = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
-    return sha256_bytes(encoded)
+    return sha256_bytes(json.dumps(value, sort_keys=True, separators=(",", ":")).encode())
+
+
+def load_json(path: Path) -> dict[str, Any]:
+    try:
+        return json.loads(path.read_text())
+    except FileNotFoundError as exc:
+        raise MatchError(f"missing JSON file: {path}") from exc
+    except json.JSONDecodeError as exc:
+        raise MatchError(f"invalid JSON in {path}: {exc}") from exc
+
+
+def repository_path(value: str) -> Path:
+    path = (ROOT / value).resolve()
+    try:
+        path.relative_to(ROOT)
+    except ValueError as exc:
+        raise MatchError(f"path escapes the repository: {value}") from exc
+    return path
+
+
+def pipeline_hash() -> str:
+    return sha256_json({path.name: sha256_file(path) for path in PIPELINE_FILES})
 
 
 def artifact_by_id(manifest: dict[str, Any], artifact_id: str) -> dict[str, Any]:
     for artifact in manifest["artifacts"]:
         if artifact["id"] == artifact_id:
             return artifact
-    raise MatchError(f"manifest has no artifact named {artifact_id!r}")
+    raise MatchError(f"unknown artifact id {artifact_id!r}")
 
 
-def configured_targets(
-    manifest: dict[str, Any], kind: str | None = None
-) -> list[dict[str, Any]]:
-    targets = manifest.get("targets")
-    if not isinstance(targets, list):
-        raise MatchError("matching manifest requires a targets list (schema 2)")
-    names: set[str] = set()
-    for target in targets:
-        name = target["name"]
-        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name) or name in names:
-            raise MatchError(f"invalid or duplicate target name: {name!r}")
-        if target["kind"] not in ("artifact", "data", "resident"):
-            raise MatchError(f"unknown build kind for {name!r}: {target['kind']!r}")
-        if "owned_symbols" in target and target["kind"] != "resident":
-            raise MatchError("owned_symbols is only supported for resident targets")
-        if "code_intervals" in target and target["kind"] != "resident":
-            raise MatchError("code_intervals is only supported for resident targets")
-        validate_layout_config(target)
-        names.add(name)
-    return [target for target in targets if kind is None or target["kind"] == kind]
+def overlay_targets(manifest: dict[str, Any]) -> list[dict[str, Any]]:
+    overlays = manifest.get("overlays")
+    if not isinstance(overlays, list):
+        raise MatchError("manifest requires an overlays list")
+    return overlays
 
 
-def target_by_name(manifest: dict[str, Any], name: str) -> dict[str, Any]:
-    for target in configured_targets(manifest):
-        if target["name"] == name:
-            return target
-    raise MatchError(f"unknown matching target {name!r}")
+def overlay_by_id(manifest: dict[str, Any], overlay_id: str) -> dict[str, Any]:
+    for cfg in overlay_targets(manifest):
+        if cfg["name"] == overlay_id or cfg.get("artifact") == overlay_id:
+            return cfg
+    raise MatchError(f"unknown overlay {overlay_id!r}")
+
+
+def resolve_exe_units(manifest: dict[str, Any]) -> list[dict[str, Any]]:
+    """Expand manifest['exe']['units'] with exe defaults into normalized compile-unit specs."""
+    exe = manifest.get("exe")
+    if not isinstance(exe, dict) or not isinstance(exe.get("units"), list):
+        raise MatchError("manifest requires an exe.units list")
+    defaults = exe.get("defaults", {})
+    units: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    for raw in exe["units"]:
+        if isinstance(raw, str):
+            entry: dict[str, Any] = {"source": raw}
+        elif isinstance(raw, dict):
+            entry = dict(raw)
+        else:
+            raise MatchError(f"invalid exe unit entry: {raw!r}")
+        if not isinstance(entry.get("source"), str) or not entry["source"]:
+            raise MatchError(f"invalid exe unit entry: {raw!r}")
+        uid = entry.get("id", entry["source"])
+        if uid in seen_ids:
+            raise MatchError(f"duplicate exe unit id {uid!r}")
+        seen_ids.add(uid)
+        is_c = entry["source"].lower().endswith(".c")
+        assembler = entry.get("assembler", defaults.get("assembler", "maspsx")) if is_c else "gas"
+        if is_c and assembler not in VALID_ASSEMBLERS:
+            raise MatchError(f"unsupported assembler {assembler!r} for unit {uid!r}")
+        units.append(
+            {
+                "id": uid,
+                "source": entry["source"],
+                "include_directories": list(
+                    entry.get("include_directories", defaults.get("include_directories", ["include"]))
+                ),
+                "forced_includes": list(entry.get("forced_includes", [])) if is_c else [],
+                "compiler_flags": list(
+                    entry.get("compiler_flags", defaults.get("compiler_flags", []))
+                )
+                if is_c
+                else [],
+                "small_data_limit": int(
+                    entry.get("small_data_limit", defaults.get("small_data_limit", 8))
+                ),
+                "assembler": assembler,
+                "aspsx_version": entry.get(
+                    "aspsx_version", defaults.get("aspsx_version", "2.77")
+                )
+                if is_c
+                else "",
+                "normalize_directives": bool(
+                    entry.get(
+                        "normalize_directives",
+                        defaults.get("normalize_directives", True),
+                    )
+                )
+                if is_c
+                else False,
+            }
+        )
+    return units
+
+
+def overlay_source_paths(config: dict[str, Any]) -> list[str]:
+    sources = config.get("sources")
+    if isinstance(sources, dict):
+        directory = repository_path(sources["directory"])
+        paths = sorted(directory.glob(sources["glob"]))
+        sources = [str(path.relative_to(ROOT)) for path in paths]
+    if not sources:
+        sources = [config["source"]] if "source" in config else []
+    if not sources:
+        raise MatchError(f"overlay {config['name']!r} has no sources")
+    return list(sources)
 
 
 def reference_root(manifest: dict[str, Any], override: str | None) -> Path:
@@ -256,8 +329,10 @@ def verify_references(
     for artifact in manifest["artifacts"]:
         if selected is not None and artifact["id"] not in selected:
             continue
-        default_path = root if (root.is_file() and _is_disc_artifact(artifact)) else root / artifact["path"]
-        result = {
+        default_path = (
+            root if (root.is_file() and _is_disc_artifact(artifact)) else root / artifact["path"]
+        )
+        result: dict[str, Any] = {
             "id": artifact["id"],
             "path": str(default_path),
             "expected_size": artifact["size"],
@@ -294,28 +369,32 @@ def verify_references(
     return results
 
 
-def mismatch_location(artifact: dict[str, Any], file_offset: int) -> str:
-    mapped_offset = parse_int(artifact.get("mapped_file_offset", 0))
-    if "load_address" in artifact and file_offset >= mapped_offset:
-        address = parse_int(artifact["load_address"]) + file_offset - mapped_offset
-        return f"file+0x{file_offset:x} / vram 0x{address:08x}"
-    return f"file+0x{file_offset:x}"
-
-
 def command_output(command: list[str]) -> str:
-    result = subprocess.run(
-        command, check=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
-    )
+    try:
+        result = subprocess.run(
+            command, check=True, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT
+        )
+    except subprocess.CalledProcessError as exc:
+        rendered = " ".join(command)
+        details = (exc.stdout or "").strip()
+        suffix = f"\n{details}" if details else ""
+        raise MatchError(f"command failed ({exc.returncode}): {rendered}{suffix}") from exc
     return result.stdout.strip()
 
 
-def repository_path(value: str) -> Path:
-    path = (ROOT / value).resolve()
-    try:
-        path.relative_to(ROOT)
-    except ValueError as exc:
-        raise MatchError(f"path escapes the repository: {value}") from exc
-    return path
+def run_checked(command: list[str], stdin_path: Path | None = None) -> None:
+    if stdin_path is None:
+        result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    else:
+        with stdin_path.open("rb") as stream:
+            result = subprocess.run(
+                command, stdin=stream, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+            )
+    if result.returncode != 0:
+        rendered = " ".join(command)
+        details = result.stderr.decode(errors="replace").strip()
+        suffix = f"\n{details}" if details else ""
+        raise MatchError(f"command failed ({result.returncode}): {rendered}{suffix}")
 
 
 def require_tool(path: Path, description: str, expected_hash: str) -> Path:
@@ -333,47 +412,36 @@ def resolve_toolchain(manifest: dict[str, Any]) -> Toolchain:
     config = manifest["toolchain"]
     compiler = config["compiler"]
     gcc_dir = repository_path(compiler["directory"])
-    compiler_tools = {}
-    for name, expected_hash in compiler["sha256"].items():
-        compiler_tools[name] = require_tool(
-            gcc_dir / name,
-            f"GCC {compiler['version']} {name}",
-            expected_hash,
-        )
+    compiler_tools = {
+        name: require_tool(gcc_dir / name, f"GCC {compiler['version']} {name}", expected)
+        for name, expected in compiler["sha256"].items()
+    }
     gcc = compiler_tools[compiler["executable"]]
 
     maspsx_config = config["maspsx"]
     maspsx_dir = repository_path(maspsx_config["directory"])
-    maspsx_files = {}
-    for name, expected_hash in maspsx_config["sha256"].items():
-        maspsx_files[name] = require_tool(
-            maspsx_dir / name,
-            f"maspsx {name}",
-            expected_hash,
-        )
+    maspsx_files = {
+        name: require_tool(maspsx_dir / name, f"maspsx {name}", expected)
+        for name, expected in maspsx_config["sha256"].items()
+    }
     maspsx = maspsx_files[maspsx_config["entrypoint"]]
 
     binutils = config["binutils"]
     prefix = repository_path(binutils["prefix"])
-    tools = {}
-    for name, expected_hash in binutils["sha256"].items():
-        tools[name] = require_tool(
-            Path(f"{prefix}{name}"),
-            f"GNU binutils {name}",
-            expected_hash,
-        )
+    tools = {
+        name: require_tool(Path(f"{prefix}{name}"), f"GNU binutils {name}", expected)
+        for name, expected in binutils["sha256"].items()
+    }
 
     compiler_banner = command_output([str(gcc), "--version"]).splitlines()[0]
     if compiler_banner != compiler["version"]:
         raise MatchError(
             f"vendored GCC reports {compiler_banner}, expected {compiler['version']}"
         )
-
     assembler_banner = command_output([str(tools["as"]), "--version"]).splitlines()[0]
     if binutils["version"] not in assembler_banner:
         raise MatchError(
-            f"vendored assembler reports {assembler_banner}, "
-            f"expected binutils {binutils['version']}"
+            f"vendored assembler reports {assembler_banner}, expected binutils {binutils['version']}"
         )
 
     return Toolchain(
@@ -391,52 +459,6 @@ def resolve_toolchain(manifest: dict[str, Any]) -> Toolchain:
         binutils_hashes=binutils["sha256"],
         config_hash=sha256_json(config),
     )
-
-
-def reference_bytes(
-    manifest: dict[str, Any], root: Path, probe: dict[str, Any]
-) -> bytes:
-    artifact = artifact_by_id(manifest, probe["region"])
-    address = parse_int(probe["address"])
-    load_address = parse_int(artifact["load_address"])
-    file_offset = parse_int(artifact.get("mapped_file_offset", 0))
-    offset = file_offset + address - load_address
-    if offset < 0:
-        raise MatchError(f"{probe['symbol']} precedes {artifact['id']} load address")
-    path = resolve_reference_artifact(manifest, root, artifact)
-    if path is None or not path.is_file():
-        raise MatchError(f"reference artifact is missing: {root / artifact['path']}")
-    if (
-        path.stat().st_size != artifact["size"]
-        or sha256_file(path) != artifact["sha256"]
-    ):
-        raise MatchError(
-            f"reference artifact does not match the committed oracle: {path}"
-        )
-    with path.open("rb") as stream:
-        stream.seek(offset)
-        value = stream.read(probe["size"])
-    if len(value) != probe["size"]:
-        raise MatchError(
-            f"reference slice for {probe['symbol']} is {len(value)} bytes, "
-            f"expected {probe['size']}"
-        )
-    return value
-
-
-def run_checked(command: list[str], stdin_path: Path | None = None) -> None:
-    if stdin_path is None:
-        result = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    else:
-        with stdin_path.open("rb") as stream:
-            result = subprocess.run(
-                command, stdin=stream, stdout=subprocess.PIPE, stderr=subprocess.PIPE
-            )
-    if result.returncode != 0:
-        rendered = " ".join(command)
-        details = result.stderr.decode(errors="replace").strip()
-        suffix = f"\n{details}" if details else ""
-        raise MatchError(f"command failed ({result.returncode}): {rendered}{suffix}")
 
 
 def compile_c(
@@ -467,8 +489,25 @@ def compile_c(
     run_checked(command)
 
 
-VALID_ASSEMBLERS = ("maspsx", "gnu-as")
-GNU_AS_MOVE_PROLOGUE = ".macro move dst, src\n\taddu \\dst, \\src, $0\n.endm\n"
+def normalize_compiler_directives(assembly: Path) -> None:
+    """Normalize GCC directives that maspsx cannot pass to GNU as."""
+    lines: list[str] = []
+    in_small_data = False
+    for line in assembly.read_text().splitlines(keepends=True):
+        directive = line.strip()
+        if re.fullmatch(r"\.extern\s+[^,]+[+-]\d+\s*,\s*\d+", directive) or re.fullmatch(
+            r"\.extern\s+[+-]?\d+\(\$(?:28|gp)\)\s*,\s*\d+", directive
+        ):
+            continue
+        if directive == ".sdata":
+            in_small_data = True
+        elif in_small_data and directive.startswith(".section "):
+            lines.append("\t.text\n")
+            in_small_data = False
+        elif directive in (".text", ".data", ".rdata", ".rodata"):
+            in_small_data = False
+        lines.append(line)
+    assembly.write_text("".join(lines))
 
 
 def assemble_compiler_output(
@@ -526,15 +565,79 @@ def assemble_mips_source(
     include_directories: Iterable[Path] = (),
     dependency_file: Path | None = None,
 ) -> None:
-    command = [
-        str(toolchain.binutils["as"]),
-        f"-G{small_data_limit}",
-    ]
+    command = [str(toolchain.binutils["as"]), f"-G{small_data_limit}"]
     command.extend(f"-I{path}" for path in include_directories)
     if dependency_file is not None:
         command.extend(["--MD", str(dependency_file)])
     command.extend(["-o", str(object_file), str(source)])
     run_checked(command)
+
+
+def dependency_inputs(path: Path) -> list[str]:
+    text = path.read_text().replace("\\\n", " ")
+    try:
+        _, values = text.split(":", 1)
+    except ValueError as exc:
+        raise MatchError(f"invalid dependency file: {path}") from exc
+    return [str(repository_path(v).relative_to(ROOT)) for v in values.split()]
+
+
+def build_object(
+    toolchain: Toolchain,
+    unit: dict[str, Any],
+    source: Path,
+    output: Path,
+) -> tuple[Path, list[str]]:
+    output.parent.mkdir(parents=True, exist_ok=True)
+    object_file = output.with_suffix(".o")
+    dependency_file = output.with_suffix(".d")
+    includes = [repository_path(path) for path in unit.get("include_directories", [])]
+    if source.suffix.lower() == ".c":
+        assembly = output.with_suffix(".s")
+        flags = list(unit.get("compiler_flags", []))
+        rel = str(source.relative_to(ROOT))
+        if "source_flags" in unit:
+            flags.extend(unit["source_flags"].get(rel, []))
+        compile_c(
+            toolchain,
+            source,
+            assembly,
+            flags,
+            includes,
+            [repository_path(path) for path in unit.get("forced_includes", [])],
+            dependency_file,
+        )
+        if unit.get("normalize_directives", False):
+            normalize_compiler_directives(assembly)
+        assembler = unit.get("assembler", "maspsx")
+        if "source_assemblers" in unit:
+            assembler = unit["source_assemblers"].get(rel, assembler)
+        if assembler == "gnu-as":
+            assemble_compiler_output_gnu_as(
+                toolchain, assembly, object_file, int(unit["small_data_limit"])
+            )
+        elif assembler == "maspsx":
+            assemble_compiler_output(
+                toolchain,
+                assembly,
+                object_file,
+                unit.get("aspsx_version", toolchain.default_aspsx_version),
+                int(unit["small_data_limit"]),
+            )
+        else:
+            raise MatchError(f"unsupported assembler {assembler!r}")
+    elif source.suffix.lower() == ".s":
+        assemble_mips_source(
+            toolchain,
+            source,
+            object_file,
+            int(unit["small_data_limit"]),
+            includes,
+            dependency_file,
+        )
+    else:
+        raise MatchError(f"unsupported source: {source}")
+    return object_file, dependency_inputs(dependency_file)
 
 
 def extract_binary_section(
@@ -554,200 +657,6 @@ def extract_binary_section(
             str(output),
         ]
     )
-
-
-def mismatch_offsets(expected: bytes, actual: bytes, limit: int = 16) -> list[int]:
-    offsets = [
-        index
-        for index, (left, right) in enumerate(zip(expected, actual))
-        if left != right
-    ]
-    if len(actual) != len(expected):
-        offsets.extend(
-            range(min(len(actual), len(expected)), max(len(actual), len(expected)))
-        )
-    return offsets[:limit]
-
-
-def range_comparison(
-    expected: bytes,
-    actual: bytes,
-    ranges: list[dict[str, Any]],
-    symbols: dict[str, dict[str, int]] | None = None,
-) -> list[dict[str, Any]]:
-    results: list[dict[str, Any]] = []
-    symbols = symbols or {}
-    for item in ranges:
-        offset = parse_int(item["offset"])
-        size = parse_int(item["size"])
-        candidate_offset = offset
-        candidate_size = size
-        if symbol_name := item.get("candidate_symbol"):
-            if symbol_name not in symbols:
-                raise MatchError(f"linked artifact has no symbol named {symbol_name!r}")
-            candidate_offset = symbols[symbol_name]["offset"]
-            symbol_size = symbols[symbol_name]["size"]
-            if symbol_size:
-                candidate_size = min(size, symbol_size)
-        expected_slice = expected[offset : offset + size]
-        actual_slice = actual[candidate_offset : candidate_offset + candidate_size]
-        matching_bytes = sum(
-            left == right for left, right in zip(expected_slice, actual_slice)
-        )
-        result = {
-            **item,
-            "offset": offset,
-            "size": size,
-            "candidate_offset": candidate_offset,
-            "candidate_size": len(actual_slice),
-            "placement_delta": candidate_offset - offset,
-            "matching_bytes": matching_bytes,
-            "expected_sha256": sha256_bytes(expected_slice),
-            "candidate_sha256": sha256_bytes(actual_slice),
-            "content_exact": actual_slice == expected_slice,
-            "placement_exact": candidate_offset == offset,
-            "exact": candidate_offset == offset and actual_slice == expected_slice,
-        }
-        if item["kind"] == "code":
-            matching_words = sum(
-                actual_slice[index : index + 4] == expected_slice[index : index + 4]
-                for index in range(0, len(expected_slice), 4)
-                if len(actual_slice[index : index + 4]) == 4
-            )
-            result["matching_words"] = matching_words
-            result["total_words"] = len(expected_slice) // 4
-        results.append(result)
-    return results
-
-
-def linked_symbols(
-    objdump: Path, linked_object: Path, load_address: int
-) -> dict[str, dict[str, Any]]:
-    output = command_output([str(objdump), "-t", str(linked_object)])
-    symbols: dict[str, dict[str, Any]] = {}
-    for line in output.splitlines():
-        parts = line.split()
-        visibility = "DEFAULT"
-        if len(parts) >= 3 and parts[-2] in (".hidden", ".protected", ".internal"):
-            visibility = parts.pop(-2)[1:].upper()
-        if (
-            len(parts) >= 3
-            and re.fullmatch(r"[0-9a-fA-F]{8}", parts[0])
-            and re.fullmatch(r"[0-9a-fA-F]{8}", parts[-2])
-        ):
-            address = int(parts[0], 16)
-            flags = parts[1:-3]
-            name = parts[-1]
-            symbols[parts[-1]] = {
-                "address": address,
-                "offset": address - load_address,
-                "size": int(parts[-2], 16),
-                "section": parts[-3],
-                "kind": "code" if "F" in flags else "data",
-                "type": "FUNC" if "F" in flags else "OBJECT" if "O" in flags else "NOTYPE",
-                "binding": "WEAK" if "w" in flags or "v" in flags else "GLOBAL" if "g" in flags else "LOCAL",
-                "visibility": visibility,
-                "count": symbols.get(name, {}).get("count", 0) + 1,
-            }
-    return symbols
-
-
-def linked_section(objdump: Path, linked_object: Path, name: str) -> dict[str, int]:
-    headers = command_output([str(objdump), "-h", str(linked_object)])
-    match = re.search(
-        rf"(?m)^\s*\d+\s+{re.escape(name)}\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)\s+",
-        headers,
-    )
-    if match is None:
-        raise MatchError(f"linked artifact has no section named {name!r}")
-    return {"size": int(match[1], 16), "address": int(match[2], 16)}
-
-
-def normalized_objdump(command: list[str]) -> str:
-    output = command_output(command)
-    instruction = re.compile(r"^[0-9a-f]+:\s")
-    lines = [line.rstrip() for line in output.splitlines() if instruction.match(line)]
-    return "\n".join(lines) + "\n"
-
-
-def compare_binary_files(
-    toolchain: Toolchain,
-    expected_path: Path,
-    candidate_path: Path,
-    load_address: int,
-    output: Path,
-    expected_label: str,
-    candidate_label: str,
-) -> dict[str, Any]:
-    expected = expected_path.read_bytes()
-    actual = candidate_path.read_bytes()
-    objdump_base = [
-        str(toolchain.binutils["objdump"]),
-        "-D",
-        "-b",
-        "binary",
-        "-m",
-        "mips:3000",
-        "-EL",
-        f"--adjust-vma=0x{load_address:08x}",
-    ]
-    expected_disassembly = normalized_objdump([*objdump_base, str(expected_path)])
-    candidate_disassembly = normalized_objdump([*objdump_base, str(candidate_path)])
-    expected_objdump = output / "retail.objdump"
-    candidate_objdump = output / "candidate.objdump"
-    diff_path = output / "objdump.diff"
-    expected_objdump.write_text(expected_disassembly)
-    candidate_objdump.write_text(candidate_disassembly)
-    diff_path.write_text(
-        "".join(
-            difflib.unified_diff(
-                expected_disassembly.splitlines(keepends=True),
-                candidate_disassembly.splitlines(keepends=True),
-                fromfile=expected_label,
-                tofile=candidate_label,
-            )
-        )
-    )
-
-    return {**binary_comparison(expected, actual), "objdump_diff": str(diff_path.relative_to(ROOT))}
-
-
-def binary_comparison(expected: bytes, actual: bytes) -> dict[str, Any]:
-    """Pure measurement shared by fresh builds and read-only proof replay."""
-    matching_bytes = sum(left == right for left, right in zip(expected, actual))
-    compared_size = max(len(expected), len(actual))
-    matching_words = sum(
-        actual[index : index + 4] == expected[index : index + 4]
-        for index in range(0, len(expected), 4)
-        if len(actual[index : index + 4]) == 4
-    )
-    return {
-        "expected_size": len(expected),
-        "candidate_size": len(actual),
-        "matching_bytes": matching_bytes,
-        "matching_words": matching_words,
-        "total_words": len(expected) // 4,
-        "matching_byte_percent": matching_bytes * 100 / compared_size
-        if compared_size
-        else 100.0,
-        "expected_sha256": sha256_bytes(expected),
-        "candidate_sha256": sha256_bytes(actual),
-        "first_mismatch_offsets": mismatch_offsets(expected, actual),
-        "exact": actual == expected,
-    }
-
-
-def dependency_inputs(path: Path) -> list[str]:
-    text = path.read_text().replace("\\\n", " ")
-    try:
-        _, values = text.split(":", 1)
-    except ValueError as exc:
-        raise MatchError(f"invalid dependency file: {path}") from exc
-    inputs: list[str] = []
-    for value in values.split():
-        dependency = repository_path(value)
-        inputs.append(str(dependency.relative_to(ROOT)))
-    return inputs
 
 
 def load_symbol_file(path: Path) -> dict[str, int]:
@@ -778,845 +687,82 @@ def write_symbol_script(source: Path, destination: Path) -> None:
     )
 
 
-def artifact_ranges(
-    build: dict[str, Any],
-    load_address: int,
-    linked: dict[str, dict[str, Any]],
-) -> list[dict[str, Any]]:
-    ranges = list(build.get("ranges", []))
-    retail = load_symbol_file(SYMBOL_FILE)
-    reported = {value.get("candidate_symbol", value["name"]) for value in ranges}
-    for name, symbol in linked.items():
-        if (
-            name not in reported
-            and name in retail
-            and symbol["kind"] == "code"
-            and symbol["section"] == build["output_section"]
-            and symbol["size"] > 0
-        ):
-            ranges.append(
-                {
-                    "name": name,
-                    "kind": "code",
-                    "candidate_symbol": name,
-                    "offset": f"0x{retail[name] - load_address:x}",
-                    "size": f"0x{symbol['size']:x}",
-                }
-            )
-
-    return sorted(ranges, key=lambda value: parse_int(value["offset"]))
-
-
-def source_paths(config: dict[str, Any]) -> list[str]:
-    sources = config.get("sources")
-    if isinstance(sources, dict):
-        directory = repository_path(sources["directory"])
-        paths = sorted(directory.glob(sources["glob"]))
-        sources = [str(path.relative_to(ROOT)) for path in paths]
-    if not sources:
-        sources = [config["source"]] if "source" in config else []
-    if not sources:
-        raise MatchError(f"target {config['name']!r} has no production sources")
-    overrides = config.get("source_flags", {})
-    if not isinstance(overrides, dict):
-        raise MatchError("source_flags must map C source paths to flag lists")
-    for path, flags in overrides.items():
-        if path not in sources or Path(path).suffix.lower() != ".c":
-            raise MatchError(f"source_flags entry {path!r} is not a declared C input")
-        if path != str(repository_path(path).relative_to(ROOT)):
-            raise MatchError(f"source_flags path {path!r} must be repository-relative and canonical")
-        if not isinstance(flags, list) or not all(isinstance(flag, str) for flag in flags):
-            raise MatchError(f"source_flags entry {path!r} must be a flag list")
-    assembler = config.get("assembler", "maspsx")
-    if not isinstance(assembler, str) or assembler not in VALID_ASSEMBLERS:
-        raise MatchError(f"unsupported assembler {assembler!r}; expected one of {', '.join(VALID_ASSEMBLERS)}")
-    asm_overrides = config.get("source_assemblers", {})
-    if not isinstance(asm_overrides, dict):
-        raise MatchError("source_assemblers must map C source paths to assembler names")
-    for path, name in asm_overrides.items():
-        if path not in sources or Path(path).suffix.lower() != ".c":
-            raise MatchError(f"source_assemblers entry {path!r} is not a declared C input")
-        if path != str(repository_path(path).relative_to(ROOT)):
-            raise MatchError(f"source_assemblers path {path!r} must be repository-relative and canonical")
-        if not isinstance(name, str) or name not in VALID_ASSEMBLERS:
-            raise MatchError(f"source_assemblers entry {path!r} has unsupported assembler {name!r}")
-    return list(sources)
-
-
-def effective_assembler(config: dict[str, Any], source: str | None = None) -> str:
-    if "assembler" in config or "source_assemblers" in config:
-        source_paths(config)
-    default = config.get("assembler", "maspsx")
-    if source is not None and "source_assemblers" in config:
-        return config["source_assemblers"].get(source, default)
-    return default
-
-
-def source_assemblers(config: dict[str, Any]) -> dict[str, str] | None:
-    if "source_assemblers" not in config:
-        return None
-    sources = source_paths(config)
-    if not config["source_assemblers"]:
-        return None
-    return {
-        source: effective_assembler(config, source)
-        for source in sources
-        if Path(source).suffix.lower() == ".c"
-    }
-
-
-def effective_flags(config: dict[str, Any], source: str | None = None) -> list[str]:
-    flags = list(config["compiler_flags"])
-    if "source_flags" in config:
-        source_paths(config)
-        flags.extend(config["source_flags"].get(source, []))
-    if config["kind"] == "resident" and "-ffunction-sections" not in flags:
-        flags.append("-ffunction-sections")
-    return flags
-
-
-def source_compiler_flags(config: dict[str, Any]) -> dict[str, list[str]] | None:
-    if "source_flags" not in config:
-        return None
-    sources = source_paths(config)
-    if not config["source_flags"]:
-        return None
-    return {source: effective_flags(config, source) for source in sources
-            if Path(source).suffix.lower() == ".c"}
-
-
-def declared_inputs(config: dict[str, Any]) -> set[str]:
-    paths = set(source_paths(config)) | set(config.get("forced_includes", []))
-    paths.add(
-        config["symbol_file"]
-        if "symbol_file" in config
-        else str(SYMBOL_FILE.relative_to(ROOT))
-    )
-    if "linker_script" in config:
-        paths.add(config["linker_script"])
-    return paths
-
-
-def input_hashes(paths: Iterable[str]) -> dict[str, str]:
-    return {path: sha256_file(repository_path(path)) for path in sorted(set(paths))}
-
-
-def pipeline_hash() -> str:
-    return sha256_json({path.name: sha256_file(path) for path in PIPELINE_FILES})
-
-
-def tool_inputs(manifest: dict[str, Any]) -> dict[str, str]:
-    tools = manifest["toolchain"]
-    return {
-        **{
-            f"{tools['compiler']['directory']}/{name}": digest
-            for name, digest in tools["compiler"]["sha256"].items()
-        },
-        **{
-            f"{tools['maspsx']['directory']}/{name}": digest
-            for name, digest in tools["maspsx"]["sha256"].items()
-        },
-        **{
-            f"{tools['binutils']['prefix']}{name}": digest
-            for name, digest in tools["binutils"]["sha256"].items()
-        },
-    }
-
-
-def build_evidence(
-    manifest: dict[str, Any],
-    toolchain: Toolchain,
-    config: dict[str, Any],
-    dependencies: Iterable[str],
-) -> dict[str, Any]:
-    artifact = artifact_by_id(manifest, config.get("artifact", config.get("region")))
-    inputs = input_hashes(declared_inputs(config) | set(dependencies))
-    inputs.update(tool_inputs(manifest))
-    evidence = {
-        "schema_version": 2,
-        "target": manifest["target"],
-        "name": config["name"],
-        "kind": config["kind"],
-        "scope": {
-            "artifact": "whole-artifact",
-            "data": "initialized-data-ranges",
-            "resident": "function-ranges",
-        }[config["kind"]],
-        "config_sha256": sha256_json(config),
-        "reference_config_sha256": sha256_json(artifact),
-        "pipeline_sha256": pipeline_hash(),
-        "build_input_sha256": inputs,
-        "compiler_version": toolchain.compiler_banner,
-        "compiler_sha256": toolchain.compiler_hashes,
-        "compiler_flags": effective_flags(config),
-        "aspsx_version": config.get("aspsx_version", toolchain.default_aspsx_version),
-        "maspsx_commit": toolchain.maspsx_commit,
-        "maspsx_sha256": toolchain.maspsx_hashes,
-        "binutils_version": toolchain.assembler_banner,
-        "binutils_sha256": toolchain.binutils_hashes,
-        "toolchain_config_sha256": toolchain.config_hash,
-    }
-    source_flags = source_compiler_flags(config)
-    if source_flags is not None:
-        evidence["source_compiler_flags"] = source_flags
-    assembler = effective_assembler(config)
-    if assembler != "maspsx":
-        evidence["assembler"] = assembler
-    source_asm = source_assemblers(config)
-    if source_asm is not None:
-        evidence["source_assemblers"] = source_asm
-    return evidence
-
-
-def result_path(manifest: dict[str, Any], config: dict[str, Any]) -> Path:
-    directory = "artifacts" if config["kind"] in ("artifact", "data") else "namespaces"
-    return BUILD / directory / config["name"] / "result.json"
-
-
-def result_is_current(
-    manifest: dict[str, Any],
-    config: dict[str, Any],
-    result: dict[str, Any],
-    references: Path | None = None,
-) -> bool:
-    try:
-        validate_layout_config(config)
-        artifact = artifact_by_id(
-            manifest, config.get("artifact", config.get("region"))
-        )
-        inputs = result["build_input_sha256"]
-        required = declared_inputs(config) | set(tool_inputs(manifest))
-        if not required.issubset(inputs):
-            return False
-        source_flags = source_compiler_flags(config)
-        assembler = effective_assembler(config)
-        source_asm = source_assemblers(config)
-        if (
-            result["schema_version"] != 2
-            or result["name"] != config["name"]
-            or result["config_sha256"] != sha256_json(config)
-            or result["reference_config_sha256"] != sha256_json(artifact)
-            or result["pipeline_sha256"] != pipeline_hash()
-            or result["toolchain_config_sha256"] != sha256_json(manifest["toolchain"])
-            or result["compiler_flags"] != effective_flags(config)
-            or result.get("source_compiler_flags") != source_flags
-            or result.get("assembler", "maspsx") != assembler
-            or result.get("source_assemblers") != source_asm
-            or (
-                config["kind"] == "data"
-                and (
-                    result.get("kind") != "data"
-                    or result.get("scope") != "initialized-data-ranges"
-                )
-            )
-            or result["aspsx_version"]
-            != config.get(
-                "aspsx_version", manifest["toolchain"]["maspsx"]["aspsx_version"]
-            )
-            or inputs != input_hashes(inputs)
-        ):
-            return False
-        owned = config.get("owned_symbols", {})
-        candidates = (
-            result["functions"] if config["kind"] == "resident"
-            else result["ranges"] if config["kind"] == "data"
-            else [result]
-        )
-        if config["kind"] == "data" and (
-            [item["data_range"] for item in candidates] != data_ranges(config)
-            or any(item.get("error") for item in candidates)
-        ):
-            return False
-        if config["kind"] == "resident" and (
-            len(candidates) != result["selected_function_count"]
-            or result["complete"] != (len(candidates) == result["function_count"])
-            or len({item["name"] for item in candidates}) != len(candidates)
-            or not isinstance(owned, dict)
-            or any(
-                item.get("candidate_symbol", item["name"])
-                != owned.get(item["name"], item["name"])
-                or ("candidate_symbol" in item)
-                != (owned.get(item["name"], item["name"]) != item["name"])
-                for item in candidates
-            )
-        ):
-            return False
-        if "code_intervals" in config:
-            block = result.get("linked_block")
-            if not isinstance(block, dict):
-                return False
-            if any(key in config for key in ("data_ranges", "bss_ranges", "function_padding")) and block.get("error") and (
-                result.get("exact") or result.get("selected_exact") or result.get("exact_function_count")
-                or any(item.get("exact") for item in candidates)
-            ):
-                return False
-            if not block.get("error"):
-                symbols = load_symbol_file(repository_path(config["symbol_file"]))
-                intervals = block["code_intervals"]
-                if len(intervals) != len(config["code_intervals"]):
-                    return False
-                for index, (specification, interval) in enumerate(
-                    zip(config["code_intervals"], intervals)
-                ):
-                    start = symbols[specification["start_symbol"]]
-                    end = symbols[specification["end_symbol"]]
-                    if (
-                        interval["start_symbol"] != specification["start_symbol"]
-                        or interval["end_symbol"] != specification["end_symbol"]
-                        or interval["section"] != f".resident_block_{index}"
-                        or interval["address"] != f"0x{start:08x}"
-                        or interval["size"] != end - start
-                        or sha256_file(repository_path(interval["candidate"]))
-                        != interval["candidate_sha256"]
-                    ):
-                        return False
-                if sha256_file(repository_path(block["elf"])) != block["elf_sha256"]:
-                    return False
-                if "data_ranges" in config:
-                    ranges = block["data_ranges"]
-                    if [item["data_range"] for item in ranges] != data_ranges(config):
-                        return False
-                    sections = {}
-                    symbols = {}
-                    for item in ranges:
-                        specification = item["data_range"]
-                        section = item["section"]
-                        name = specification["output_section"]
-                        size = parse_int(specification["size"])
-                        if (item.get("error") or item["name"] != specification["symbol"]
-                                or item["kind"] != "data" or section["name"] != name
-                                or item["address"] != f"0x{parse_int(specification['symbol_address']):08x}"
-                                or item["size"] != size or item["expected_size"] != size
-                                or item["candidate_size"] != size
-                                or sha256_file(repository_path(item["candidate"])) != item["candidate_sha256"]
-                                or (name in sections and sections[name] != section)):
-                            return False
-                        sections[name] = section
-                        symbols[item["name"]] = item["owner"]
-                    verify_initialized_owners(data_ranges(config), sections, symbols)
-                    if block["data"] != {
-                        "matching_bytes": sum(item["matching_bytes"] for item in ranges),
-                        "expected_size": sum(item["expected_size"] for item in ranges),
-                        "exact": all(item["exact"] for item in ranges),
-                    }:
-                        return False
-                    for item in candidates:
-                        owner = item["owner"]
-                        if (owner["type"] != "FUNC" or owner["binding"] != "GLOBAL"
-                                or owner["visibility"] != "DEFAULT" or owner["count"] != 1
-                                or owner["address"] != parse_int(item["address"])
-                                or owner["size"] != item.get("body_size", item["size"])
-                                or owner["section"] not in {span["section"] for span in intervals}):
-                            return False
-        if any(key in config for key in ("bss_ranges", "function_padding")):
-            # New ownership proofs are checked against the sealed actual ELF,
-            # not accepted solely because cached descriptor JSON is consistent.
-            from resident import validate_layout_result
-            validate_layout_result(manifest, config, result, references=references)
-        return all(
-            item.get("error")
-            or (
-                sha256_file(repository_path(item["candidate"]))
-                == item["candidate_sha256"]
-            )
-            for item in candidates
-        )
-    except (KeyError, TypeError, ValueError, OSError, MatchError):
-        return False
-
-
-def normalize_compiler_directives(assembly: Path) -> None:
-    """Normalize GCC directives that maspsx cannot pass to GNU as.
-
-    This only removes redundant expression-named extern declarations and
-    closes GCC's small-data state before custom function sections. It never
-    changes instructions or injects candidate bytes.
-    """
-    lines: list[str] = []
-    in_small_data = False
-    for line in assembly.read_text().splitlines(keepends=True):
-        directive = line.strip()
-        if re.fullmatch(r"\.extern\s+[^,]+[+-]\d+\s*,\s*\d+", directive) or re.fullmatch(
-            r"\.extern\s+[+-]?\d+\(\$(?:28|gp)\)\s*,\s*\d+", directive
-        ):
-            # GCC emits invalid .extern directives for declarations bound to
-            # a linker expression or a gp-relative slot. The load/store still
-            # carries that exact address, so the declaration is redundant.
-            continue
-        if directive == ".sdata":
-            in_small_data = True
-        elif in_small_data and directive.startswith(".section "):
-            # maspsx parses directives as small-data values until a standard
-            # section switch closes that state. GCC 2.8 emits the custom
-            # function section directly, so make the implied switch explicit.
-            lines.append("\t.text\n")
-            in_small_data = False
-        elif directive in (".text", ".data", ".rdata", ".rodata"):
-            in_small_data = False
-        lines.append(line)
-    assembly.write_text("".join(lines))
-
-
-def build_object(
-    toolchain: Toolchain,
-    config: dict[str, Any],
-    source: Path,
-    output: Path,
-) -> tuple[Path, list[str]]:
-    output.parent.mkdir(parents=True, exist_ok=True)
-    object_file = output.with_suffix(".o")
-    dependency_file = output.with_suffix(".d")
-    includes = [repository_path(path) for path in config.get("include_directories", [])]
-    if source.suffix.lower() == ".c":
-        assembly = output.with_suffix(".s")
-        compile_c(
-            toolchain,
-            source,
-            assembly,
-            effective_flags(config, str(source.relative_to(ROOT))),
-            includes,
-            [repository_path(path) for path in config.get("forced_includes", [])],
-            dependency_file,
-        )
-        if config["kind"] == "resident":
-            normalize_compiler_directives(assembly)
-        assembler = effective_assembler(config, str(source.relative_to(ROOT)))
-        if assembler == "gnu-as":
-            assemble_compiler_output_gnu_as(
-                toolchain,
-                assembly,
-                object_file,
-                config["small_data_limit"],
-            )
-        else:
-            assemble_compiler_output(
-                toolchain,
-                assembly,
-                object_file,
-                config.get("aspsx_version", toolchain.default_aspsx_version),
-                config["small_data_limit"],
-            )
-    elif source.suffix.lower() == ".s":
-        assemble_mips_source(
-            toolchain,
-            source,
-            object_file,
-            config["small_data_limit"],
-            includes,
-            dependency_file,
-        )
-    else:
-        raise MatchError(f"unsupported source: {source}")
-    return object_file, dependency_inputs(dependency_file)
-
-
-def allocated_sections(
-    toolchain: Toolchain, linked: Path, *, elf_metadata: bool = False,
-) -> dict[str, dict[str, Any]]:
-    """Keep initialized bytes distinct from allocated-only storage such as BSS."""
-    headers = command_output([str(toolchain.binutils["objdump"]), "-h", str(linked)])
-    sections = {}
-    pattern = r"^\s*\d+\s+(\S+)\s+([0-9a-fA-F]+)\s+([0-9a-fA-F]+)[^\n]*\n\s+([^\n]+)"
-    for name, size_hex, address_hex, flags in re.findall(pattern, headers, re.MULTILINE):
-        size, address = int(size_hex, 16), int(address_hex, 16)
-        attributes = {flag.strip() for flag in flags.split(",")}
-        if size and "ALLOC" in attributes:
-            if elf_metadata and name in sections:
-                raise MatchError("joint ELF has duplicate allocated section names")
-            sections[name] = {"size": size, "address": address, "initialized": "CONTENTS" in attributes}
-            if elf_metadata:
-                sections[name]["flags"] = sorted(attributes)
-    if elf_metadata:
-        # objdump's BFD flags do not expose literal ELF section types/SHF bits.
-        # Read only the bounded ELF32/MIPS section table for this joint audit.
-        actual = linked.read_bytes()
-        if (len(actual) < 52 or actual[:6] != b"\x7fELF\x01\x01"
-                or struct.unpack_from("<HH", actual, 16) != (2, 8)):
-            raise MatchError("joint output is not an executable little-endian MIPS ELF32")
-        offset = struct.unpack_from("<I", actual, 32)[0]
-        width, count, names_index = struct.unpack_from("<HHH", actual, 46)
-        if width != 40 or not count or names_index >= count or offset + width * count > len(actual):
-            raise MatchError("joint ELF section table is incomplete")
-        headers = [struct.unpack_from("<10I", actual, offset + index * width) for index in range(count)]
-        names_header = headers[names_index]
-        names = actual[names_header[4]:names_header[4] + names_header[5]]
-        if len(names) != names_header[5]:
-            raise MatchError("joint ELF section names are incomplete")
-        allocated = set()
-        for header in headers:
-            name_end = names.find(b"\0", header[0])
-            if name_end < 0:
-                raise MatchError("joint ELF section name is invalid")
-            name = names[header[0]:name_end].decode("ascii", errors="replace")
-            if header[1] in (4, 9) and header[5]:
-                raise MatchError("joint ELF retains relocations")
-            if not header[5] or not header[2] & 2:
-                continue
-            if name in allocated:
-                raise MatchError("joint ELF has duplicate allocated section names")
-            allocated.add(name)
-            entry = sections.get(name)
-            if entry is None or (entry["address"], entry["size"]) != (header[3], header[5]):
-                raise MatchError("joint ELF allocated section metadata disagrees with objdump")
-            entry.update({"elf_type": header[1], "elf_flags": header[2]})
-            if header[1] == 1 and header[4] + header[5] > len(actual):
-                raise MatchError("joint ELF initialized section is incomplete")
-        if allocated != set(sections):
-            raise MatchError("joint ELF allocated section metadata disagrees with objdump")
-    return sections
-
-
-def verify_shared_sections(
-    toolchain: Toolchain, linked: Path, output_section: str, load_address: int, actual: bytes,
-) -> list[dict[str, Any]]:
-    """Every additional initialized section must agree with its artifact view."""
-    views = []
-    for name, section in allocated_sections(toolchain, linked).items():
-        if name == output_section or not section["initialized"]:
-            continue
-        size, address = section["size"], section["address"]
-        offset = address - load_address
-        if offset < 0 or offset + size > len(actual):
-            raise MatchError(f"initialized section {name} lies outside {output_section}")
-        section_binary = linked.with_name(f"shared-{len(views)}.bin")
-        extract_binary_section(toolchain, linked, name, section_binary)
-        if section_binary.read_bytes() != actual[offset:offset + size]:
-            raise MatchError(f"shared section {name} disagrees with {output_section} at 0x{offset:x}")
-        views.append({"section": name, "offset": offset, "size": size})
-    return views
-
-
-def data_ranges(build: dict[str, Any]) -> list[dict[str, Any]]:
-    """Normalize the legacy single view at the data module's entry point."""
-    if "data_ranges" not in build:
-        try:
-            intervals = [{**build["data_range"], "output_section": build["output_section"]}]
-        except (KeyError, TypeError) as exc:
-            raise MatchError("data target requires a complete range descriptor") from exc
-        return validated_range_list(intervals)
-    intervals = build["data_ranges"]
-    if "data_range" in build or not isinstance(intervals, list) or not intervals:
-        raise MatchError("data target requires one nonempty range list")
-    return validated_range_list(intervals)
-
-
-def validated_range_list(value: Any, *, complete_owner: bool = False) -> list[dict[str, Any]]:
-    """One bounded descriptor parser for data views and complete storage owners."""
-    required = {"output_section", "symbol", "symbol_address", "offset", "size"}
-    if not isinstance(value, list) or not value:
-        raise MatchError("storage ranges require a nonempty descriptor list")
-    for item in value:
-        try:
-            if not isinstance(item, dict) or not required.issubset(item):
-                raise ValueError("missing descriptor fields")
-            if any(not isinstance(item[key], str) or not item[key] for key in ("output_section", "symbol")):
-                raise ValueError("invalid owner/section names")
-            if any(type(item[key]) not in (int, str) for key in ("symbol_address", "offset", "size")):
-                raise ValueError("invalid numeric descriptor fields")
-            address, offset, size = (parse_int(item[key]) for key in ("symbol_address", "offset", "size"))
-            if (address < 0 or offset < 0 or size <= 0 or address + offset + size > 0x100000000
-                    or (complete_owner and offset != 0)):
-                raise ValueError("invalid range bounds")
-        except (KeyError, TypeError, ValueError) as exc:
-            raise MatchError("storage range descriptor requires named storage and bounded positive size/offset") from exc
-    return value
-
-
-def bss_ranges(build: dict[str, Any]) -> list[dict[str, Any]]:
-    return validated_range_list(build["bss_ranges"], complete_owner=True) if "bss_ranges" in build else []
-
-
-def validate_layout_config(config: dict[str, Any]) -> None:
-    if not any(key in config for key in ("bss_ranges", "function_padding")):
-        return
-    if (config.get("kind") != "resident" or "code_intervals" not in config
-            or "linker_script" not in config or not isinstance(config.get("linked_block"), dict)):
-        raise MatchError("BSS/padding ownership requires a resident joint linked interval target")
-    block = config["linked_block"]
-    if any(key in config for key in ("data_ranges", "data_range")) or (
-            "bss_ranges" in config and any(key in block for key in ("rodata_address", "rodata_size"))):
-        raise MatchError("BSS/padding ownership does not support mixed initialized DATA or BSS+rodata")
-    if ("rodata_address" in block) != ("rodata_size" in block):
-        raise MatchError("linked block needs both rodata address and size")
-    bss_ranges(config)
-
-
-def initialized_data_range(
-    interval: dict[str, Any],
-    section: dict[str, int],
-    symbols: dict[str, dict[str, Any]],
-    actual: bytes,
-) -> tuple[int, bytes]:
-    """Select a bounded initialized view only after proving its symbol placement."""
-    name = interval["symbol"]
-    address = parse_int(interval["symbol_address"])
-    offset = parse_int(interval["offset"])
-    size = parse_int(interval["size"])
-    symbol = symbols.get(name)
-    if (
-        symbol is None
-        or symbol["address"] != address
-        or symbol["section"] != interval["output_section"]
-    ):
-        raise MatchError(f"initialized data symbol {name!r} is missing or misplaced")
-    if len(actual) != section["size"]:
-        raise MatchError("initialized section extraction is incomplete")
-    start = address - section["address"] + offset
-    if offset < 0 or size <= 0 or start < 0 or start + size > len(actual):
-        raise MatchError("initialized data range lies outside its emitted section")
-    return address + offset, actual[start : start + size]
-
-
-def reject_overlapping_ranges(ranges: Iterable[dict[str, Any]], description: str) -> None:
-    spans = sorted((parse_int(item["address"]), parse_int(item["address"]) + item["size"]) for item in ranges)
-    if any(left[1] > right[0] for left, right in zip(spans, spans[1:])):
-        raise MatchError(f"{description} overlap")
-
-
-def verify_storage_owners(
-    intervals: list[dict[str, Any]], sections: dict[str, dict[str, Any]],
-    symbols: dict[str, dict[str, Any]], *, initialized: bool,
-) -> None:
-    """Joint resident ranges own whole real objects and complete mutable sections."""
-    label = "initialized" if initialized else "BSS"
-    intervals = validated_range_list(intervals, complete_owner=True)
-    names = {interval["symbol"] for interval in intervals}
-    if len(names) != len(intervals):
-        raise MatchError("joint initialized owners are duplicated")
-    declared = {interval["output_section"] for interval in intervals}
-    for interval in intervals:
-        name = interval["symbol"]
-        owner = symbols.get(name, {})
-        if (owner.get("type") != "OBJECT" or owner.get("binding") != "GLOBAL"
-                or owner.get("visibility") != "DEFAULT" or owner.get("count") != 1
-                or owner.get("section") != interval["output_section"]
-                or owner.get("address") != parse_int(interval["symbol_address"])
-                or owner.get("size") != parse_int(interval["size"])):
-            raise MatchError(f"joint {label} owner {name!r} is not one complete GLOBAL DEFAULT OBJECT")
-    for name in declared:
-        section = sections[name]
-        flags = set(section.get("flags", []))
-        valid_flags = ({"CONTENTS", "ALLOC", "LOAD", "DATA"}.issubset(flags)
-                       and not {"READONLY", "CODE"}.intersection(flags)) if initialized else (
-                           "ALLOC" in flags and not {"CONTENTS", "LOAD", "READONLY", "CODE"}.intersection(flags))
-        if (section.get("elf_type") != (1 if initialized else 8) or section.get("elf_flags") != 3
-                or section.get("initialized") != initialized or not valid_flags):
-            raise MatchError(f"joint {label} section {name!r} is not mutable AW {'PROGBITS' if initialized else 'NOBITS'}")
-        group = sorted((symbols[item["symbol"]] for item in intervals if item["output_section"] == name),
-                       key=lambda owner: owner["address"])
-        cursor = section["address"]
-        for owner in group:
-            if owner["address"] != cursor:
-                raise MatchError("joint initialized owners overlap or leave a gap")
-            cursor += owner["size"]
-        if cursor != section["address"] + section["size"]:
-            raise MatchError("joint initialized owners do not cover their complete section")
-    if {name for name, owner in symbols.items() if owner["section"] in declared and owner["type"] == "OBJECT"} != names:
-        raise MatchError("joint initialized section contains an undeclared object or alias")
-    if not initialized and any(owner["section"] in declared and name not in names
-                               and not (name == owner["section"] and owner["size"] == 0
-                                        and owner["binding"] == "LOCAL" and owner["type"] == "NOTYPE")
-                               for name, owner in symbols.items()):
-        raise MatchError("joint BSS section contains an undeclared symbol or alias")
-
-
-def verify_initialized_owners(
-    intervals: list[dict[str, Any]], sections: dict[str, dict[str, Any]],
-    symbols: dict[str, dict[str, Any]],
-) -> None:
-    verify_storage_owners(intervals, sections, symbols, initialized=True)
-
-
-def verify_bss_owners(
-    intervals: list[dict[str, Any]], sections: dict[str, dict[str, Any]],
-    symbols: dict[str, dict[str, Any]],
-) -> None:
-    verify_storage_owners(intervals, sections, symbols, initialized=False)
-
-
-def elf_section_contents(linked: Path, section: str) -> bytes:
-    """Read PROGBITS after allocated_sections has verified the joint ELF table."""
-    actual = linked.read_bytes()
-    offset = struct.unpack_from("<I", actual, 32)[0]
-    width, count, names_index = struct.unpack_from("<HHH", actual, 46)
-    headers = [struct.unpack_from("<10I", actual, offset + index * width) for index in range(count)]
-    names_header = headers[names_index]
-    names = actual[names_header[4]:names_header[4] + names_header[5]]
-    for header in headers:
-        end = names.find(b"\0", header[0])
-        if names[header[0]:end].decode("ascii", errors="replace") == section:
-            if header[1] != 1 or header[4] + header[5] > len(actual):
-                raise MatchError("expected complete PROGBITS section")
-            return actual[header[4]:header[4] + header[5]]
-    raise MatchError(f"missing joint section {section!r}")
-
-
-def compare_initialized_ranges(
-    manifest: dict[str, Any], toolchain: Toolchain, build: dict[str, Any], references: Path,
-    linked: Path, sections: dict[str, dict[str, Any]], symbols: dict[str, dict[str, Any]],
-) -> list[dict[str, Any]]:
-    """Compare bounded emitted views in an already linked ELF."""
-    intervals = data_ranges(build)
-    output = linked.parent
-    artifact = artifact_by_id(manifest, build["artifact"])
-    load_address = parse_int(artifact["load_address"])
-    emitted = {}
-    ranges = []
-    for index, interval in enumerate(intervals):
-        name = interval["output_section"]
-        directory = output / "data-ranges" / str(index)
-        directory.mkdir(parents=True, exist_ok=True)
-        if name not in emitted:
-            extracted = directory / "section.bin"
-            extract_binary_section(toolchain, linked, name, extracted)
-            emitted[name] = extracted.read_bytes()
-        address, actual = initialized_data_range(interval, sections[name], symbols, emitted[name])
-        candidate = directory / "candidate.bin"
-        expected_path = directory / "retail.bin"
-        candidate.write_bytes(actual)
-        expected_path.write_bytes(reference_bytes(manifest, references, {
-            "region": artifact["id"], "address": address, "size": len(actual),
-            "symbol": interval["symbol"],
-        }))
-        comparison = compare_binary_files(
-            toolchain, expected_path, candidate, address, directory,
-            f"retail/{interval['symbol']}", f"candidate/{interval['symbol']}",
-        )
-        mismatch = comparison["first_mismatch_offsets"][:1]
-        file_offset = address - load_address + parse_int(artifact.get("mapped_file_offset", 0))
-        ranges.append({
-            **comparison, "name": interval["symbol"], "kind": "data", "size": len(actual),
-            "address": f"0x{address:08x}", "placement_delta": 0,
-            "section": {"name": name, **sections[name]}, "data_range": interval,
-            "candidate": str(candidate.relative_to(ROOT)),
-            "first_mismatch_location": mismatch_location(artifact, file_offset + mismatch[0]) if mismatch else None,
-        })
-    reject_overlapping_ranges(ranges, "initialized data ranges")
-    return ranges
-
-
-def compare_initialized_data(
-    manifest: dict[str, Any], toolchain: Toolchain, build: dict[str, Any],
-    references: Path, linked: Path, dependencies: Iterable[str],
-) -> dict[str, Any]:
-    """Verify owned section views without turning intervening gaps into output."""
-    artifact = artifact_by_id(manifest, build["artifact"])
-    symbols = linked_symbols(toolchain.binutils["objdump"], linked, parse_int(artifact["load_address"]))
-    sections = allocated_sections(toolchain, linked)
-    declared = {interval["output_section"] for interval in data_ranges(build)}
-    if declared != set(sections) or any(not section["initialized"] for section in sections.values()):
-        raise MatchError("data target has a missing, unowned or uninitialized allocated section")
-    reject_overlapping_ranges(sections.values(), "allocated data sections")
-    ranges = compare_initialized_ranges(manifest, toolchain, build, references, linked, sections, symbols)
-    size = sum(item["expected_size"] for item in ranges)
-    matching = sum(item["matching_bytes"] for item in ranges)
-    result = {
-        **build_evidence(manifest, toolchain, build, dependencies),
-        "artifact": artifact["id"], "ranges": ranges,
-        "candidate_size": sum(item["candidate_size"] for item in ranges), "expected_size": size,
-        "matching_bytes": matching, "matching_byte_percent": matching * 100 / size,
-        "exact": all(item["exact"] for item in ranges),
-        "first_mismatch_location": next((item["first_mismatch_location"] for item in ranges if not item["exact"]), None),
-    }
-    (linked.parent / "result.json").write_text(json.dumps(result, indent=2) + "\n")
-    return result
-
-
-def build_artifact(
-    manifest: dict[str, Any],
-    toolchain: Toolchain,
-    build: dict[str, Any],
-    references: Path,
-) -> dict[str, Any]:
-    artifact = artifact_by_id(manifest, build["artifact"])
-    verification = verify_references(manifest, references, {artifact["id"]})[0]
-    if verification["errors"]:
-        raise MatchError(
-            f"reference artifact {artifact['id']} failed verification: "
-            f"{'; '.join(verification['errors'])}"
-        )
-
-    sources = [repository_path(path) for path in source_paths(build)]
-    linker_script = repository_path(build["linker_script"])
-    output = result_path(manifest, build).parent
-    output.mkdir(parents=True, exist_ok=True)
-    linked_object = output / f"{artifact['id']}.elf"
-    candidate_binary = output / f"{artifact['id']}.bin"
-
-    object_files: list[Path] = []
-    dependencies: list[str] = []
-    for source in sources:
-        object_file, inputs = build_object(
-            toolchain, build, source, output / "objects" / source.relative_to(ROOT)
-        )
-        object_files.append(object_file)
-        dependencies.extend(inputs)
-
-    link_command = [
-        str(toolchain.binutils["ld"]),
-        "-T",
-        str(linker_script),
-        "-o",
-        str(linked_object),
-        f"--defsym=__overlay_load_address={artifact['load_address']}",
-        *build.get("linker_flags", []),
+def mismatch_offsets(expected: bytes, actual: bytes, limit: int = 16) -> list[int]:
+    offsets = [
+        index
+        for index, (left, right) in enumerate(zip(expected, actual))
+        if left != right
     ]
-    if "overlay_id" in build:
-        link_command.append(f"--defsym=__overlay_id={build['overlay_id']}")
-    symbol_script = output / "retail-symbols.ld"
-    write_symbol_script(SYMBOL_FILE, symbol_script)
-    link_command.extend(("-T", str(symbol_script)))
-    for symbol, address in build.get("address_aliases", {}).items():
-        link_command.append(f"--defsym={symbol}={address}")
-    link_command.extend(str(object_file) for object_file in object_files)
-    run_checked(link_command)
-    if build["kind"] == "data":
-        return compare_initialized_data(manifest, toolchain, build, references, linked_object, dependencies)
-    extract_binary_section(
-        toolchain,
-        linked_object,
-        build["output_section"],
-        candidate_binary,
-    )
+    if len(actual) != len(expected):
+        offsets.extend(
+            range(min(len(actual), len(expected)), max(len(actual), len(expected)))
+        )
+    return offsets[:limit]
 
-    actual = candidate_binary.read_bytes()
-    load_address = parse_int(artifact["load_address"])
-    symbols = linked_symbols(toolchain.binutils["objdump"], linked_object, load_address)
-    expected_path = resolve_reference_artifact(manifest, references, artifact)
-    if expected_path is None or not expected_path.is_file():
-        raise MatchError(f"reference artifact is missing: {references / artifact['path']}")
-    expected = expected_path.read_bytes()
-    shared_sections = verify_shared_sections(
-        toolchain, linked_object, build["output_section"], load_address, actual
-    )
-    reconstructed = BUILD / "reconstructed" / artifact["path"]
-    reconstructed.parent.mkdir(parents=True, exist_ok=True)
-    reconstructed.write_bytes(actual)
-    ranges = artifact_ranges(build, load_address, symbols)
 
-    comparison = compare_binary_files(
-        toolchain,
-        expected_path,
-        candidate_binary,
-        load_address,
-        output,
-        f"retail/{build['name']}",
-        f"candidate/{build['name']}",
+def binary_comparison(expected: bytes, actual: bytes) -> dict[str, Any]:
+    matching_bytes = sum(left == right for left, right in zip(expected, actual))
+    compared_size = max(len(expected), len(actual))
+    matching_words = sum(
+        actual[index : index + 4] == expected[index : index + 4]
+        for index in range(0, len(expected), 4)
+        if len(actual[index : index + 4]) == 4
     )
-    first_mismatch = comparison["first_mismatch_offsets"][:1]
-    result = {
-        **build_evidence(manifest, toolchain, build, dependencies),
-        "artifact": artifact["id"],
-        "shared_sections": shared_sections,
-        **comparison,
-        "first_mismatch_offset": first_mismatch[0] if first_mismatch else None,
-        "first_mismatch_location": (
-            mismatch_location(artifact, first_mismatch[0])
-            if first_mismatch
-            else None
-        ),
-        "ranges": range_comparison(expected, actual, ranges, symbols),
-        "candidate": str(candidate_binary.relative_to(ROOT)),
+    return {
+        "expected_size": len(expected),
+        "candidate_size": len(actual),
+        "matching_bytes": matching_bytes,
+        "matching_words": matching_words,
+        "total_words": len(expected) // 4,
+        "matching_byte_percent": matching_bytes * 100 / compared_size
+        if compared_size
+        else 100.0,
+        "expected_sha256": sha256_bytes(expected),
+        "candidate_sha256": sha256_bytes(actual),
+        "first_mismatch_offsets": mismatch_offsets(expected, actual),
+        "exact": actual == expected,
     }
-    (output / "result.json").write_text(json.dumps(result, indent=2) + "\n")
-    return result
+
+
+def normalized_objdump(command: list[str]) -> str:
+    output = command_output(command)
+    instruction = re.compile(r"^[0-9a-f]+:\s")
+    lines = [line.rstrip() for line in output.splitlines() if instruction.match(line)]
+    return "\n".join(lines) + "\n"
+
+
+def diff_disassembly(
+    toolchain: Toolchain,
+    expected_bytes: bytes,
+    candidate_bytes: bytes,
+    load_address: int,
+    expected_label: str,
+    candidate_label: str,
+) -> str:
+    """Return a unified MIPS3000 disassembly diff between expected and candidate bytes."""
+    with tempfile.TemporaryDirectory() as tmpdir:
+        tmp = Path(tmpdir)
+        exp_path = tmp / "expected.bin"
+        cand_path = tmp / "candidate.bin"
+        exp_path.write_bytes(expected_bytes)
+        cand_path.write_bytes(candidate_bytes)
+        base_cmd = [
+            str(toolchain.binutils["objdump"]),
+            "-D",
+            "-b",
+            "binary",
+            "-m",
+            "mips:3000",
+            "-EL",
+            f"--adjust-vma=0x{load_address:08x}",
+        ]
+        exp_asm = normalized_objdump([*base_cmd, str(exp_path)])
+        cand_asm = normalized_objdump([*base_cmd, str(cand_path)])
+        return "".join(
+            difflib.unified_diff(
+                exp_asm.splitlines(keepends=True),
+                cand_asm.splitlines(keepends=True),
+                fromfile=expected_label,
+                tofile=candidate_label,
+            )
+        )

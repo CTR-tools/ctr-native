@@ -112,13 +112,13 @@ On Linux x86_64, the vendored MIPS compiler, `maspsx`, and binutils are included
 
 Outputs are written to `build/matching/ntsc-u-926/reconstructed/` and verified against the committed retail SHA-256 hashes.
 
-For per-function byte-matching diagnostics while modifying shared game code:
+For byte-matching verification and MIPS disassembly diffs while modifying shared game code:
 
 ```
 ./match.sh verify                 # Verify your retail disc image
-./match.sh check [target...]      # Run per-target matching proofs
-./match.sh build <target> --function <name>
-./match.sh status [--all]         # Summarize target and reconstructed output status
+./match.sh check                  # Build and verify all 14 PS1 binaries against retail
+./match.sh diff [symbol|id]       # List diffs, or disassemble a specific function / overlay
+./match.sh status                 # Check SHA-256 status of reconstructed outputs
 ```
 
 ## Running

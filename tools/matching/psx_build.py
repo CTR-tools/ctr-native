@@ -18,13 +18,12 @@ from typing import Any
 import disc as ctr_disc
 import exe_link as ctr_exe_link
 import pipeline as ctr_match
-import resident as ctr_resident
 from pipeline import MatchError, Toolchain
 
 
 @dataclass(frozen=True)
 class CompileJob:
-    config: dict[str, Any]
+    unit: dict[str, Any]
     source: Path
     output_stem: Path
 
@@ -32,22 +31,28 @@ class CompileJob:
 def compile_signature(
     manifest: dict[str, Any],
     toolchain: Toolchain,
-    config: dict[str, Any],
+    unit: dict[str, Any],
     source: Path,
     pipeline_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Return a deterministic compile-parameter signature for deduplication and caching."""
     rel = str(source.relative_to(ctr_match.ROOT))
     is_c = source.suffix.lower() == ".c"
+    flags = list(unit.get("compiler_flags", [])) if is_c else []
+    if is_c and "source_flags" in unit:
+        flags.extend(unit["source_flags"].get(rel, []))
+    assembler = unit.get("assembler", "maspsx") if is_c else "gas"
+    if is_c and "source_assemblers" in unit:
+        assembler = unit["source_assemblers"].get(rel, assembler)
     return {
         "source": rel,
-        "kind_resident": config["kind"] == "resident",
-        "flags": ctr_match.effective_flags(config, rel) if is_c else [],
-        "includes": list(config.get("include_directories", [])),
-        "forced_includes": list(config.get("forced_includes", [])) if is_c else [],
-        "small_data_limit": int(config["small_data_limit"]),
-        "assembler": ctr_match.effective_assembler(config, rel) if is_c else "gas",
-        "aspsx_version": config.get("aspsx_version", toolchain.default_aspsx_version)
+        "normalize_directives": bool(unit.get("normalize_directives", False)) if is_c else False,
+        "flags": flags,
+        "includes": list(unit.get("include_directories", [])),
+        "forced_includes": list(unit.get("forced_includes", [])) if is_c else [],
+        "small_data_limit": int(unit["small_data_limit"]),
+        "assembler": assembler,
+        "aspsx_version": unit.get("aspsx_version", toolchain.default_aspsx_version)
         if is_c
         else "",
         "toolchain_sha256": ctr_match.sha256_json(manifest["toolchain"]),
@@ -99,10 +104,6 @@ def _atomic_copy(src: Path, dest: Path) -> None:
         raise
 
 
-def _meta_path_for_object(obj_path: Path) -> Path:
-    return obj_path.with_suffix(".psx_build.json")
-
-
 class _MemoizedHasher:
     """Thread-safe per-build SHA-256 cache for shared source/header inputs."""
 
@@ -119,6 +120,10 @@ class _MemoizedHasher:
         with self._lock:
             self._cache[path] = value
         return value
+
+
+def _meta_path_for_object(obj_path: Path) -> Path:
+    return obj_path.with_suffix(".psx_build.json")
 
 
 def _object_is_fresh(obj_path: Path, sig_hash: str, hasher: _MemoizedHasher) -> bool:
@@ -161,57 +166,42 @@ def _write_object_meta(
     )
 
 
-def _target_output_stem(config: dict[str, Any], source: Path) -> Path:
+def _overlay_output_stem(config: dict[str, Any], source: Path) -> Path:
     rel = source.relative_to(ctr_match.ROOT)
-    if config["kind"] == "resident":
-        return (
-            ctr_match.BUILD
-            / "namespaces"
-            / config["name"]
-            / "sources"
-            / rel.with_suffix("")
-            / source.name
-        )
-    return ctr_match.BUILD / "artifacts" / config["name"] / "objects" / rel
+    return ctr_match.BUILD / "overlays" / config["name"] / "objects" / rel
 
 
 def _collect_compile_jobs(
     manifest: dict[str, Any], *, exe_only: bool
 ) -> tuple[list[dict[str, Any]], list[CompileJob]]:
-    overlay_targets: list[dict[str, Any]] = []
     jobs: list[CompileJob] = []
     seen_objects: dict[Path, Path] = {}
 
-    for config in ctr_match.configured_targets(manifest):
-        kind = config["kind"]
-        if config.get("artifact") == "exe" and kind in ("data", "resident"):
-            sources = (
-                ctr_resident.namespace_sources(config)
-                if kind == "resident"
-                else [ctr_match.repository_path(p) for p in ctr_match.source_paths(config)]
-            )
-        elif not exe_only and kind == "artifact":
-            overlay_targets.append(config)
-            sources = [
-                ctr_match.repository_path(p) for p in ctr_match.source_paths(config)
-            ]
-        else:
-            continue
+    def add_job(unit: dict[str, Any], src: Path, out_stem: Path) -> None:
+        obj_path = out_stem.with_suffix(".o")
+        prev = seen_objects.get(obj_path)
+        if prev is not None:
+            if prev != src:
+                raise MatchError(
+                    f"conflicting output object path {obj_path}: {prev} vs {src}"
+                )
+            return
+        seen_objects[obj_path] = src
+        jobs.append(CompileJob(unit=unit, source=src, output_stem=out_stem))
 
-        for src in sources:
-            out_stem = _target_output_stem(config, src)
-            obj_path = out_stem.with_suffix(".o")
-            prev = seen_objects.get(obj_path)
-            if prev is not None:
-                if prev != src:
-                    raise MatchError(
-                        f"conflicting output object path {obj_path}: {prev} vs {src}"
-                    )
-                continue
-            seen_objects[obj_path] = src
-            jobs.append(CompileJob(config=config, source=src, output_stem=out_stem))
+    for unit in ctr_match.resolve_exe_units(manifest):
+        src = ctr_match.repository_path(unit["source"])
+        add_job(unit, src, ctr_exe_link.unit_output_stem(unit))
 
-    return overlay_targets, jobs
+    overlays: list[dict[str, Any]] = []
+    if not exe_only:
+        overlays = ctr_match.overlay_targets(manifest)
+        for cfg in overlays:
+            for rel_src in ctr_match.overlay_source_paths(cfg):
+                src = ctr_match.repository_path(rel_src)
+                add_job(cfg, src, _overlay_output_stem(cfg, src))
+
+    return overlays, jobs
 
 
 def _compile_unique_group(
@@ -227,7 +217,7 @@ def _compile_unique_group(
     rebuilt = False
     if clean or not _object_is_fresh(primary_obj, sig_hash, hasher):
         obj_file, deps = ctr_match.build_object(
-            toolchain, primary.config, primary.source, primary.output_stem
+            toolchain, primary.unit, primary.source, primary.output_stem
         )
         _write_object_meta(obj_file, sig_hash, deps, hasher)
         rebuilt = True
@@ -244,22 +234,24 @@ def _compile_unique_group(
     return rebuilt, len(group)
 
 
-def _link_overlay_asset_free(
+def _link_overlay(
     manifest: dict[str, Any],
     toolchain: Toolchain,
     config: dict[str, Any],
 ) -> dict[str, Any]:
     artifact = ctr_match.artifact_by_id(manifest, config["artifact"])
-    sources = [ctr_match.repository_path(p) for p in ctr_match.source_paths(config)]
+    sources = [
+        ctr_match.repository_path(p) for p in ctr_match.overlay_source_paths(config)
+    ]
     object_files = [
-        _target_output_stem(config, src).with_suffix(".o") for src in sources
+        _overlay_output_stem(config, src).with_suffix(".o") for src in sources
     ]
     for obj in object_files:
         if not obj.is_file():
             raise MatchError(f"missing compiled overlay object {obj}")
 
     linker_script = ctr_match.repository_path(config["linker_script"])
-    output = ctr_match.BUILD / "artifacts" / config["name"]
+    output = ctr_match.BUILD / "overlays" / config["name"]
     output.mkdir(parents=True, exist_ok=True)
     linked_elf = output / f"{artifact['id']}.elf"
     candidate_bin = output / f"{artifact['id']}.bin"
@@ -299,6 +291,7 @@ def _link_overlay_asset_free(
         "id": artifact["id"],
         "name": config["name"],
         "output_path": str(reconstructed.relative_to(ctr_match.ROOT)),
+        "elf_path": str(linked_elf.relative_to(ctr_match.ROOT)),
         "expected_size": expected_size,
         "candidate_size": len(actual),
         "expected_sha256": expected_sha,
@@ -320,14 +313,13 @@ def build_psx(
         raise MatchError(f"invalid worker count {jobs!r}; expected a positive integer")
     workers = jobs or max(1, os.cpu_count() or 1)
 
-    overlay_targets, compile_jobs = _collect_compile_jobs(manifest, exe_only=exe_only)
+    overlays, compile_jobs = _collect_compile_jobs(manifest, exe_only=exe_only)
 
-    # Deduplicate identical compile units so shared sources compile once.
     pipe_sha = ctr_match.pipeline_hash()
     groups: dict[str, list[CompileJob]] = {}
     for job in compile_jobs:
         sig_hash = ctr_match.sha256_json(
-            compile_signature(manifest, toolchain, job.config, job.source, pipe_sha)
+            compile_signature(manifest, toolchain, job.unit, job.source, pipe_sha)
         )
         groups.setdefault(sig_hash, []).append(job)
 
@@ -348,18 +340,16 @@ def build_psx(
             else:
                 cached_count += 1
 
-    # Link SCUS_944.26 with zero retail-file dependency (verifying header + SHA-256).
     exe_result = ctr_exe_link.link_full_exe(
-        manifest, toolchain, references=None, skip_build=True, jobs=workers
+        manifest, toolchain, references=None, jobs=workers
     )
 
-    # Link all 13 overlays in parallel (verifying each SHA-256 against manifest).
     overlay_results: list[dict[str, Any]] = []
-    if overlay_targets:
+    if overlays:
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
             ovl_futures = [
-                pool.submit(_link_overlay_asset_free, manifest, toolchain, cfg)
-                for cfg in overlay_targets
+                pool.submit(_link_overlay, manifest, toolchain, cfg)
+                for cfg in overlays
             ]
             overlay_results = [f.result() for f in ovl_futures]
         overlay_results.sort(key=lambda item: item["id"])

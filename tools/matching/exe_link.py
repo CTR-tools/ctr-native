@@ -1,9 +1,8 @@
-"""Jointly link all compiled resident and data objects into SCUS_944.26."""
+"""Jointly link all compiled EXE objects into SCUS_944.26 from exe_layout.json."""
 
 from __future__ import annotations
 
 import concurrent.futures
-import fnmatch
 import json
 import os
 import re
@@ -12,7 +11,6 @@ from pathlib import Path
 from typing import Any
 
 import pipeline as ctr_match
-import resident as ctr_resident
 from pipeline import MatchError, Toolchain, parse_int
 
 PSX_EXE_MAGIC = b"PS-X EXE"
@@ -66,18 +64,14 @@ def build_psx_exe_header(artifact: dict[str, Any], body_size: int) -> bytes:
     return bytes(header)
 
 
-def _list_obj_sections(
-    objdump: Path, obj_path: Path, cache: dict[Path, dict[str, int]]
-) -> dict[str, int]:
-    if obj_path not in cache:
-        stdout = ctr_match.command_output([str(objdump), "-h", str(obj_path)])
-        secs: dict[str, int] = {}
-        for line in stdout.splitlines():
-            match = re.match(r"^\s*\d+\s+(\S+)\s+([0-9a-f]+)\s+", line)
-            if match:
-                secs[match.group(1)] = int(match.group(2), 16)
-        cache[obj_path] = secs
-    return cache[obj_path]
+def unit_output_stem(unit: dict[str, Any]) -> Path:
+    """Return the canonical build output stem for an EXE compile unit."""
+    rel = Path(unit["source"]).with_suffix("")
+    uid = unit["id"]
+    if "#" in uid:
+        suffix = uid.split("#", 1)[1]
+        return ctr_match.BUILD / "exe_objects" / rel.parent / f"{rel.name}__v{suffix}"
+    return ctr_match.BUILD / "exe_objects" / rel
 
 
 def _obj_global_definitions(objdump: Path, obj_path: Path) -> dict[str, str]:
@@ -97,169 +91,49 @@ def _obj_global_definitions(objdump: Path, obj_path: Path) -> dict[str, str]:
 
 
 def validate_placements(
-    placements: list[tuple[int, int, list[tuple[Path, str]], str, str]],
+    placements: list[tuple[int, int, list[tuple[Path, str]], str]],
     load_address: int,
     mapped_size: int,
 ) -> None:
     """Validate that every placement is non-empty, within the mapped image, and disjoint."""
     image_end = load_address + mapped_size
-    for vma, size, _pairs, target_name, kind in placements:
+    for vma, size, _pairs, kind in placements:
         if size <= 0:
             raise MatchError(
-                f"invalid non-positive EXE placement size {size} for {target_name}/{kind} at 0x{vma:08x}"
+                f"invalid non-positive EXE placement size {size} ({kind}) at 0x{vma:08x}"
             )
         if vma < load_address or vma + size > image_end:
             raise MatchError(
-                f"EXE placement 0x{vma:08x}..0x{vma + size:08x} ({target_name}/{kind}) "
+                f"EXE placement 0x{vma:08x}..0x{vma + size:08x} ({kind}) "
                 f"outside mapped image 0x{load_address:08x}..0x{image_end:08x}"
             )
     ordered = sorted(placements, key=lambda item: item[0])
     for idx in range(len(ordered) - 1):
-        v1, s1, _, t1, k1 = ordered[idx]
-        v2, s2, _, t2, k2 = ordered[idx + 1]
+        v1, s1, _, k1 = ordered[idx]
+        v2, s2, _, k2 = ordered[idx + 1]
         if v1 + s1 > v2:
             raise MatchError(
-                f"overlapping EXE placements: 0x{v1:08x}..0x{v1 + s1:08x} ({t1}/{k1}) "
-                f"vs 0x{v2:08x}..0x{v2 + s2:08x} ({t2}/{k2})"
+                f"overlapping EXE placements: 0x{v1:08x}..0x{v1 + s1:08x} ({k1}) "
+                f"vs 0x{v2:08x}..0x{v2 + s2:08x} ({k2})"
             )
 
 
-def _live_obj_for_source(target_dir: Path, src_path: Path) -> Path:
-    rel = src_path.relative_to(ctr_match.ROOT).with_suffix("")
-    resident_obj = target_dir / "sources" / rel / f"{src_path.stem}.o"
-    if resident_obj.is_file():
-        return resident_obj
-    artifact_obj = target_dir / "objects" / f"{rel}.o"
-    if artifact_obj.is_file():
-        return artifact_obj
-    raise MatchError(f"missing compiled object for {src_path} in {target_dir}")
-
-
-def _is_rodata_section(name: str) -> bool:
-    return (
-        name in (".rodata", ".rdata")
-        or name.startswith(".rodata.")
-        or name.startswith(".rdata.")
-    )
-
-
-def rodata_pairs_for_target(
-    config: dict[str, Any],
-    objs: list[Path],
-    sec_fn: Any,
-) -> list[tuple[Path, str]]:
-    """Return (obj, section) pairs for a target's owned rodata in link order."""
-    ordered: list[tuple[Path, str]] = []
-    seen: set[tuple[Path, str]] = set()
-    if "linker_script" in config:
-        ltxt = ctr_match.repository_path(config["linker_script"]).read_text()
-        match_ro = re.search(r"\.rodata\b[^{]*\{([^}]*)\}", ltxt, re.S)
-        if match_ro:
-            for match in re.finditer(
-                r"([^\s({;]+)\s*\(([^)]+)\)", match_ro.group(1)
-            ):
-                obj_pat, sec_pats = match.group(1), match.group(2).split()
-                for obj in objs:
-                    if not (
-                        fnmatch.fnmatch(str(obj), obj_pat)
-                        or fnmatch.fnmatch(obj.name, obj_pat)
-                    ):
-                        continue
-                    for sec_pat in sec_pats:
-                        for sec_name, sec_size in sec_fn(obj).items():
-                            if (
-                                sec_size > 0
-                                and fnmatch.fnmatch(sec_name, sec_pat)
-                                and (obj, sec_name) not in seen
-                            ):
-                                ordered.append((obj, sec_name))
-                                seen.add((obj, sec_name))
-    for obj in objs:
-        for sec_name, sec_size in sec_fn(obj).items():
-            if (
-                sec_size > 0
-                and _is_rodata_section(sec_name)
-                and (obj, sec_name) not in seen
-            ):
-                ordered.append((obj, sec_name))
-                seen.add((obj, sec_name))
-    return ordered
-
-
-def collect_provided_symbols(
-    targets: list[dict[str, Any]],
-    base_symbols: dict[str, int],
-) -> dict[str, int]:
-    """Merge symbol-to-address bindings and fail on any cross-target conflict."""
-    provided: dict[str, int] = dict(base_symbols)
-    owners: dict[str, str] = {name: "syms" for name in base_symbols}
-
-    def record(sym: str, addr: int, owner: str) -> None:
-        if sym in provided and provided[sym] != addr:
-            raise MatchError(
-                f"conflicting address for symbol {sym!r}: "
-                f"0x{provided[sym]:08x} ({owners[sym]}) vs 0x{addr:08x} ({owner})"
-            )
-        provided[sym] = addr
-        owners[sym] = owner
-
-    for config in targets:
-        owner = config["name"]
-        for key in ("link_symbols", "address_aliases", "symbol_aliases"):
-            for sym, raw_val in (config.get(key) or {}).items():
-                if isinstance(raw_val, (int, str)):
-                    try:
-                        addr = parse_int(raw_val)
-                    except ValueError:
-                        continue
-                    record(sym, addr, owner)
-        if "linker_script" in config:
-            ltxt = ctr_match.repository_path(config["linker_script"]).read_text()
-            for match in re.finditer(
-                r"\b([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(0x[0-9a-fA-F]+)\s*;", ltxt
-            ):
-                sym = match.group(1)
-                if sym not in provided:
-                    record(sym, int(match.group(2), 16), owner)
-
-    if "sdata_static" in provided:
-        provided.setdefault("_gp", provided["sdata_static"])
-    return provided
-
-
-def _contributing_exe_targets(manifest: dict[str, Any]) -> list[dict[str, Any]]:
-    data_targets: list[dict[str, Any]] = []
-    resident_targets: list[dict[str, Any]] = []
-    for config in ctr_match.configured_targets(manifest):
-        if config.get("artifact") != "exe":
-            continue
-        if config["kind"] == "data":
-            data_targets.append(config)
-        elif config["kind"] == "resident":
-            resident_targets.append(config)
-    return data_targets + resident_targets
-
-
-def _ensure_exe_objects(
-    manifest: dict[str, Any],
-    toolchain: Toolchain,
-    references: Path,
-    targets: list[dict[str, Any]],
-) -> None:
-    for config in targets:
-        kind = config["kind"]
-        if kind == "resident":
-            result = ctr_resident.build_resident(
-                manifest, toolchain, config, references
-            )
-        elif kind == "data":
-            result = ctr_match.build_artifact(manifest, toolchain, config, references)
-        else:
-            continue
-        if not result.get("exact"):
-            raise MatchError(
-                f"cannot jointly link EXE: prerequisite target {config['name']!r} is not exact"
-            )
+def load_provided_symbols(exe_cfg: dict[str, Any]) -> dict[str, int]:
+    """Load symbol-to-address bindings from syms926.txt and exe_extra_syms.txt."""
+    base = ctr_match.load_symbol_file(ctr_match.repository_path(exe_cfg["symbol_file"]))
+    extra_file = exe_cfg.get("extra_symbols_file")
+    if extra_file:
+        extra = ctr_match.load_symbol_file(ctr_match.repository_path(extra_file))
+        for sym, addr in extra.items():
+            if sym in base and base[sym] != addr:
+                raise MatchError(
+                    f"conflicting address for symbol {sym!r}: "
+                    f"0x{base[sym]:08x} vs 0x{addr:08x}"
+                )
+            base[sym] = addr
+    if "sdata_static" in base:
+        base.setdefault("_gp", base["sdata_static"])
+    return base
 
 
 def link_full_exe(
@@ -267,38 +141,50 @@ def link_full_exe(
     toolchain: Toolchain,
     references: Path | None = None,
     *,
-    skip_build: bool = False,
     jobs: int | None = None,
 ) -> dict[str, Any]:
-    """Compile/verify all EXE contributors, jointly link SCUS_944.26, and verify against manifest/retail."""
+    """Jointly link all compiled EXE objects into SCUS_944.26 and verify header + SHA-256."""
     exe_artifact = ctr_match.artifact_by_id(manifest, "exe")
+    exe_cfg = manifest["exe"]
     load_address = parse_int(exe_artifact["load_address"])
     mapped_size = parse_int(exe_artifact["mapped_size"])
-    contributing = _contributing_exe_targets(manifest)
-    resident_with_syms = next(
-        (
-            t
-            for t in contributing
-            if t["kind"] == "resident" and "symbol_file" in t
-        ),
-        None,
-    )
-    if resident_with_syms is None:
-        raise MatchError("manifest has no resident EXE target with symbol_file")
-    symbols = ctr_resident.parse_symbols(
-        ctr_match.repository_path(resident_with_syms["symbol_file"])
-    )
-    sym_addrs = {sym.name: sym.address for sym in symbols}
 
-    if not skip_build:
-        if references is None:
+    units = ctr_match.resolve_exe_units(manifest)
+    unit_objs: dict[str, Path] = {}
+    for unit in units:
+        obj_path = unit_output_stem(unit).with_suffix(".o")
+        if not obj_path.is_file():
             raise MatchError(
-                "references path is required when skip_build is False; use build-psx for asset-free builds"
+                f"missing compiled EXE object {obj_path} for unit {unit['id']!r}; run ./build-psx.sh"
             )
-        _ensure_exe_objects(manifest, toolchain, references, contributing)
+        unit_objs[unit["id"]] = obj_path
 
-    target_root = ctr_match.BUILD
-    work = target_root / "exe_link"
+    layout = ctr_match.load_json(ctr_match.repository_path(exe_cfg["layout_file"]))
+    placements: list[tuple[int, int, list[tuple[Path, str]], str]] = []
+    for entry in layout["placements"]:
+        vma = parse_int(entry["address"])
+        size = parse_int(entry["size"])
+        kind = entry["kind"]
+        pairs: list[tuple[Path, str]] = []
+        for uid, sec in entry["sections"]:
+            if uid not in unit_objs:
+                raise MatchError(f"exe_layout.json references unknown unit {uid!r}")
+            pairs.append((unit_objs[uid], sec))
+        placements.append((vma, size, pairs, kind))
+
+    bss_placements: list[tuple[int, int, Path, str]] = []
+    for entry in layout.get("bss", []):
+        uid = entry["unit"]
+        if uid not in unit_objs:
+            raise MatchError(f"exe_layout.json bss references unknown unit {uid!r}")
+        bss_placements.append(
+            (parse_int(entry["address"]), parse_int(entry["size"]), unit_objs[uid], entry["section"])
+        )
+
+    placements.sort(key=lambda item: item[0])
+    validate_placements(placements, load_address, mapped_size)
+
+    work = ctr_match.BUILD / "exe_link"
     trim_dir = work / "weakened_objects"
     trim_dir.mkdir(parents=True, exist_ok=True)
     for stale in trim_dir.glob("*.o"):
@@ -308,167 +194,19 @@ def link_full_exe(
     ld_bin = toolchain.binutils["ld"]
     objcopy = toolchain.binutils["objcopy"]
 
-    sec_cache: dict[Path, dict[str, int]] = {}
-
-    def get_secs(obj_path: Path) -> dict[str, int]:
-        return _list_obj_sections(objdump, obj_path, sec_cache)
-
-    sha_to_obj: dict[str, Path] = {}
-
-    def canon_obj(obj_path: Path) -> Path:
-        digest = ctr_match.sha256_file(obj_path)
-        return sha_to_obj.setdefault(digest, obj_path)
-
-    provided_syms = collect_provided_symbols(contributing, sym_addrs)
-
-    placements: list[tuple[int, int, list[tuple[Path, str]], str, str]] = []
-    bss_placements: list[tuple[int, int, Path, str, str]] = []
-
-    # 1. Data targets
-    for config in contributing:
-        if config["kind"] != "data":
-            continue
-        tdir = target_root / "artifacts" / config["name"]
-        obj = canon_obj(
-            _live_obj_for_source(tdir, ctr_match.repository_path(config["source"]))
-        )
-        secs = get_secs(obj)
-        drs = list(config.get("data_ranges") or [])
-        if "data_range" in config:
-            drs.append(config["data_range"])
-        for dr in drs:
-            sec = dr.get("output_section") or config.get("output_section")
-            vma = parse_int(dr["symbol_address"]) + parse_int(dr.get("offset", 0))
-            size = parse_int(dr["size"])
-            if sec not in secs:
-                sym_sec = f".data.{dr['symbol']}"
-                if sym_sec in secs:
-                    sec = sym_sec
-                elif ".data" in secs and secs[".data"] > 0:
-                    sec = ".data"
-                elif ".sdata" in secs and secs[".sdata"] > 0:
-                    sec = ".sdata"
-                else:
-                    raise MatchError(
-                        f"data target {config['name']!r} missing section {sec!r} in {obj}"
-                    )
-            placements.append((vma, size, [(obj, sec)], config["name"], "data"))
-
-    # 2. Resident targets (sorted so combined/rodata-owning targets claim first)
-    resident_targets = [c for c in contributing if c["kind"] == "resident"]
-
-    def target_weight(config: dict[str, Any]) -> tuple[int, int, str]:
-        ivs = config.get("code_intervals") or (
-            [
-                {
-                    "start_symbol": config["start_symbol"],
-                    "end_symbol": config["end_symbol"],
-                }
-            ]
-            if "start_symbol" in config
-            else []
-        )
-        total = sum(
-            sym_addrs[iv["end_symbol"]] - sym_addrs[iv["start_symbol"]] for iv in ivs
-        )
-        has_ro = 1 if (config.get("linked_block") or {}).get("rodata_address") else 0
-        return (has_ro, total, config["name"])
-
-    resident_targets.sort(key=target_weight, reverse=True)
-
-    claimed_text: dict[int, str] = {}
-    claimed_rodata: set[tuple[int, int]] = set()
-    claimed_data: set[tuple[int, int]] = set()
-    claimed_bss: set[tuple[int, int]] = set()
-
-    for config in resident_targets:
-        tname = config["name"]
-        tdir = target_root / "namespaces" / tname
-        objs = [
-            canon_obj(_live_obj_for_source(tdir, src))
-            for src in ctr_resident.namespace_sources(config)
-        ]
-        sec_to_obj: dict[str, list[tuple[Path, int]]] = {}
-        for obj in objs:
-            for sname, ssz in get_secs(obj).items():
-                if ssz > 0:
-                    sec_to_obj.setdefault(sname, []).append((obj, ssz))
-
-        for fn in ctr_resident.discover_function_ranges(config, symbols):
-            if fn.address in claimed_text:
-                continue
-            sec = f".{fn.emitted_name}"
-            if sec not in sec_to_obj:
-                raise MatchError(
-                    f"resident target {tname!r} missing code section {sec!r} at 0x{fn.address:08x}"
-                )
-            placements.append(
-                (fn.address, fn.size, [(sec_to_obj[sec][0][0], sec)], tname, "text")
-            )
-            claimed_text[fn.address] = tname
-
-        lb = config.get("linked_block") or {}
-        if "rodata_address" in lb and "rodata_size" in lb:
-            rlo = parse_int(lb["rodata_address"])
-            rsz = parse_int(lb["rodata_size"])
-            if (rlo, rsz) not in claimed_rodata:
-                ro_pairs = rodata_pairs_for_target(config, objs, get_secs)
-                if not ro_pairs:
-                    raise MatchError(
-                        f"resident target {tname!r} claims rodata at 0x{rlo:08x} but emits none"
-                    )
-                placements.append((rlo, rsz, ro_pairs, tname, "rodata"))
-                claimed_rodata.add((rlo, rsz))
-
-        for dr in config.get("data_ranges") or []:
-            sec = (
-                dr["output_section"]
-                if dr["output_section"] in sec_to_obj
-                else f".data.{dr['symbol']}"
-            )
-            if sec not in sec_to_obj:
-                raise MatchError(
-                    f"resident target {tname!r} missing data section {sec!r} for {dr['symbol']!r}"
-                )
-            dlo = parse_int(dr["symbol_address"]) + parse_int(dr.get("offset", 0))
-            dsz = parse_int(dr["size"])
-            if (dlo, dsz) not in claimed_data:
-                placements.append(
-                    (dlo, dsz, [(sec_to_obj[sec][0][0], sec)], tname, "data")
-                )
-                claimed_data.add((dlo, dsz))
-
-        for br in config.get("bss_ranges") or []:
-            sec = (
-                br["output_section"]
-                if br["output_section"] in sec_to_obj
-                else f".bss.{br['symbol']}"
-            )
-            blo = parse_int(br["symbol_address"]) + parse_int(br.get("offset", 0))
-            bsz = parse_int(br["size"])
-            if (blo, bsz) not in claimed_bss and sec in sec_to_obj:
-                bss_placements.append((blo, bsz, sec_to_obj[sec][0][0], sec, tname))
-                claimed_bss.add((blo, bsz))
-
-    # Validate bounds and zero placement overlaps across the entire mapped EXE image.
-    placements.sort(key=lambda item: item[0])
-    validate_placements(placements, load_address, mapped_size)
-
-    # Track kept sections per unique object and weaken symbols in discarded sections
-    # of objects that share a multi-target source file.
+    # Track kept sections per object and weaken symbols in discarded sections
+    # of objects that share a multi-variant source file.
     obj_kept_secs: dict[Path, set[str]] = {}
-    for _, _, pairs, _, _ in placements:
+    for _, _, pairs, _ in placements:
         for obj, sec in pairs:
             obj_kept_secs.setdefault(obj, set()).add(sec)
-    for _, _, obj, sec, _ in bss_placements:
+    for _, _, obj, sec in bss_placements:
         obj_kept_secs.setdefault(obj, set()).add(sec)
 
     workers = jobs if (jobs is not None and jobs > 0) else max(1, os.cpu_count() or 1)
     kept_objs = sorted(obj_kept_secs, key=str)
     with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
-        gmaps = list(
-            pool.map(lambda o: _obj_global_definitions(objdump, o), kept_objs)
-        )
+        gmaps = list(pool.map(lambda o: _obj_global_definitions(objdump, o), kept_objs))
 
     raw_defs: dict[str, list[tuple[Path, str]]] = {}
     obj_gmap: dict[Path, dict[str, str]] = {}
@@ -499,16 +237,13 @@ def link_full_exe(
                 continue
         obj_map[obj] = obj
 
-    # Only re-scan objects that were rewritten by objcopy; reuse obj_gmap for unchanged ones.
     rewritten = [obj for obj, linked in obj_map.items() if linked != obj]
     rewritten_gmaps: dict[Path, dict[str, str]] = {}
     if rewritten:
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
             for obj, gmap in zip(
                 rewritten,
-                pool.map(
-                    lambda o: _obj_global_definitions(objdump, obj_map[o]), rewritten
-                ),
+                pool.map(lambda o: _obj_global_definitions(objdump, obj_map[o]), rewritten),
             ):
                 rewritten_gmaps[obj] = gmap
 
@@ -523,36 +258,21 @@ def link_full_exe(
         sample = ", ".join(sorted(dup_strong)[:5])
         raise MatchError(f"duplicate strong symbols remain in joint EXE link: {sample}")
 
-    # Emit joint linker script.
+    provided_syms = load_provided_symbols(exe_cfg)
     bss_placements.sort(key=lambda item: item[0])
-    ld_lines = [
-        "OUTPUT_ARCH(mips)",
-        "ENTRY(start)",
-        "",
-    ]
+    ld_lines = ["OUTPUT_ARCH(mips)", "ENTRY(start)", ""]
     for sym, addr in sorted(provided_syms.items()):
         if sym not in strong_defs:
             ld_lines.append(f"PROVIDE({sym} = 0x{addr:08x});")
 
-    ld_lines.extend(
-        [
-            "",
-            "SECTIONS {",
-            f"  .image 0x{load_address:08x} : SUBALIGN(1) {{",
-        ]
-    )
-    for vma, _size, pairs, tname, kind in placements:
+    ld_lines.extend(["", "SECTIONS {", f"  .image 0x{load_address:08x} : SUBALIGN(1) {{"])
+    for vma, _size, pairs, kind in placements:
         off = vma - load_address
-        ld_lines.append(f"    . = 0x{off:x}; /* {tname} ({kind}) */")
+        ld_lines.append(f"    . = 0x{off:x}; /* {kind} */")
         for obj, sec in pairs:
             ld_lines.append(f"    KEEP({obj_map[obj]}({sec}))")
-    ld_lines.extend(
-        [
-            f"    . = 0x{mapped_size:x};",
-            "  } = 0",
-        ]
-    )
-    for idx, (blo, _bsz, obj, sec, _tname) in enumerate(bss_placements):
+    ld_lines.extend([f"    . = 0x{mapped_size:x};", "  } = 0"])
+    for idx, (blo, _bsz, obj, sec) in enumerate(bss_placements):
         ld_lines.append(
             f"  .bss_slot_{idx} 0x{blo:08x} (NOLOAD) : SUBALIGN(1) "
             f"{{ KEEP({obj_map[obj]}({sec})) }}"
@@ -565,7 +285,7 @@ def link_full_exe(
     body_path = work / "SCUS_944.26.body.bin"
 
     ld_cmd = [str(ld_bin), "-EL", "-T", str(ld_path), "-o", str(elf_path)] + [
-        str(obj_map[o]) for o in sorted(obj_map, key=lambda x: str(x))
+        str(obj_map[o]) for o in sorted(obj_map, key=str)
     ]
     ctr_match.run_checked(ld_cmd)
     ctr_match.run_checked(
@@ -574,14 +294,14 @@ def link_full_exe(
 
     body = body_path.read_bytes()
     header = build_psx_exe_header(exe_artifact, len(body))
-    reconstructed_path = target_root / "reconstructed" / exe_artifact["path"]
+    reconstructed_path = ctr_match.BUILD / "reconstructed" / exe_artifact["path"]
     reconstructed_path.parent.mkdir(parents=True, exist_ok=True)
-    reconstructed_path.write_bytes(header + body)
+    candidate_bytes = header + body
+    reconstructed_path.write_bytes(candidate_bytes)
     header_errors = ctr_match.check_psx_exe_header(reconstructed_path, exe_artifact)
     if header_errors:
         raise MatchError("; ".join(header_errors))
 
-    candidate_bytes = header + body
     candidate_sha = ctr_match.sha256_bytes(candidate_bytes)
     expected_size = int(exe_artifact["size"])
     expected_sha = exe_artifact["sha256"]
@@ -607,6 +327,7 @@ def link_full_exe(
     result = {
         "artifact": "exe",
         "output_path": str(reconstructed_path.relative_to(ctr_match.ROOT)),
+        "elf_path": str(elf_path.relative_to(ctr_match.ROOT)),
         "object_count": len(obj_map),
         "placement_count": len(placements),
         "expected_sha256": expected_sha,
