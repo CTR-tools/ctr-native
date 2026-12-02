@@ -213,15 +213,17 @@ static int PatchMusic_WriteSca(const struct PatchMusic *m, int level, const char
 	return ok;
 }
 
-/* Bytes each CSEQ opcode occupies, as in the game's data.opcodeFunc dispatch;
- * opcode 3 ends or restarts its sequence. */
-enum { PATCH_CSEQ_OPCODES = 11, PATCH_CSEQ_END = 3, PATCH_CSEQ_DELTA_MORE = 0x80 };
+/* Bytes each CSEQ opcode occupies, as data.opcodeOffset; opcode 3 ends or restarts
+ * its sequence. Events follow the two-byte SongNoteHeader (flags, unk). */
+enum { PATCH_CSEQ_OPCODES = 11, PATCH_CSEQ_END = 3, PATCH_CSEQ_DELTA_MORE = 0x80, PATCH_CSEQ_NOTE_HEADER = 2 };
 static const unsigned char s_patchCseqOpcodeBytes[PATCH_CSEQ_OPCODES] = {1, 2, 2, 1, 2, 3, 2, 2, 2, 2, 2};
 
-/* Bytes of the sequence at start up to and including its end opcode, or 0 when malformed. */
+/* Bytes of the sequence at start, its note header included, up to and including
+ * its end opcode, or 0 when malformed. */
 static size_t PatchMusic_SequenceLength(const unsigned char *song, size_t songSize, size_t start)
 {
-	size_t at = start;
+	if (start >= songSize || songSize - start <= PATCH_CSEQ_NOTE_HEADER) { return 0; }
+	size_t at = start + PATCH_CSEQ_NOTE_HEADER;
 	for (;;)
 	{
 		while (at < songSize && (song[at] & PATCH_CSEQ_DELTA_MORE) != 0) { at++; }

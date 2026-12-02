@@ -520,14 +520,18 @@ static void PatchTest_UnlimitedTitles(void)
 		size_t slot = i < 3 ? MENU + (size_t)i * 4 : TABLE + (size_t)(i - 3) * 4;
 		CtrTest_PutLE32(image + slot, UINT32_C(0x80700000) + STRINGS + (uint32_t)i * ENTRY);
 	}
-	struct TrackPatchUnlimited hooks = {{image, sizeof(image)}};
+	struct TrackPatchUnlimited hooks;
+	TrackPatchUnlimited_Init(&hooks, (struct PatchMusicBytes){image, sizeof(image)});
 	char title[32];
 	CTR_TEST_CHECK(TrackPatchUnlimited_Title(&hooks, 5, title, sizeof(title)) && strcmp(title, "TITLE 8") == 0,
 	               "the seven-pointer table names arenas in level order, ignoring other title runs");
 	CTR_TEST_CHECK(!TrackPatchUnlimited_Title(&hooks, PATCH_ARENA_COUNT, title, sizeof(title)), "only the seven arenas have titles");
+	CTR_TEST_CHECK(!TrackPatchUnlimited_Title(&hooks, 0, title, 4), "a title longer than the buffer is refused");
 	CtrTest_PutLE32(image + TABLE + PATCH_ARENA_COUNT * 4, UINT32_C(0x80700000) + STRINGS);
+	TrackPatchUnlimited_Init(&hooks, (struct PatchMusicBytes){image, sizeof(image)});
 	CTR_TEST_CHECK(!TrackPatchUnlimited_Title(&hooks, 0, title, sizeof(title)), "a longer pointer run is not the arena table");
-	struct TrackPatchUnlimited missing = {0};
+	struct TrackPatchUnlimited missing;
+	TrackPatchUnlimited_Init(&missing, (struct PatchMusicBytes){0});
 	CTR_TEST_CHECK(!TrackPatchUnlimited_Title(&missing, 0, title, sizeof(title)) && !TrackPatchUnlimited_Title(NULL, 0, title, sizeof(title)),
 	               "a patch without HOOKSC.BIN has no arena titles");
 }
@@ -677,22 +681,48 @@ static void PatchTest_Music(const char *root)
 	CTR_TEST_CHECK(PatchMusic_RetailMatch(&music, 3) == 3, "unchanged audio selects the matching retail level instead of custom SCA");
 	CTR_TEST_CHECK(PatchMusic_RetailMatch(&music, NATIVE_TRACK_RETAIL_MUSIC_COUNT - 1) == NATIVE_TRACK_RETAIL_MUSIC_COUNT - 1,
 	               "an unchanged battle arena song is retail music, not custom");
-	/* One sequence holding a single end event; the bytes after it and the alignment
-	   padding are never played. */
-	const unsigned char endEvent[] = {0, PATCH_CSEQ_END};
+	/* One sequence: its note header (flags, unk), then a single end event after a
+	   two-byte delta. The bytes after it and the alignment padding are never played. */
+	enum { SEQUENCE = 6144 + 32, END_EVENT = SEQUENCE + PATCH_CSEQ_NOTE_HEADER + 2 };
+	const unsigned char sequence[] = {0x80, 0x0b, 0x81, 0x00, PATCH_CSEQ_END};
 	for (int disc = 0; disc < 2; disc++)
 	{
 		unsigned char *song = (disc == 0 ? original : patched) + 6144;
 		CtrTest_PutLE32(song, 40);
 		song[25] = 1;
-		memcpy(song + 32, endEvent, sizeof(endEvent));
+		memcpy(song + SEQUENCE - 6144, sequence, sizeof(sequence));
 	}
 	patched[6144 + 22] = 0x55;
-	patched[6144 + 34] = 0x66;
-	CTR_TEST_CHECK(PatchMusic_RetailMatch(&music, 3) == 3, "unplayed padding and bytes after the end opcode keep retail music");
-	patched[6144 + 32] = 1; /* the end event's delta time */
-	CTR_TEST_CHECK(PatchMusic_RetailMatch(&music, 3) == -1, "a changed sequence event is custom music");
+	patched[END_EVENT + 1] = 0x66;
+	CTR_TEST_CHECK(PatchMusic_RetailMatch(&music, 3) == 3,
+	               "a note header outside the event range, unplayed padding and bytes after the end opcode keep retail music");
+	patched[END_EVENT - 1] = 1;
+	CTR_TEST_CHECK(PatchMusic_RetailMatch(&music, 3) == -1, "a changed multi-byte delta is custom music");
+	patched[END_EVENT - 1] = 0;
+	patched[SEQUENCE + 1] = 0;
+	CTR_TEST_CHECK(PatchMusic_RetailMatch(&music, 3) == -1, "a changed note header is custom music");
 	memcpy(patched, original, sizeof(original));
+
+	CTR_TEST_SECTION("arena candidate music");
+	char arenaPrepared[PATCH_PATH_BYTES], arenaTrack[PATCH_PATH_BYTES], arenaFile[PATCH_PATH_BYTES];
+	TrackPatch_Path(arenaPrepared, root, "arena-prepared");
+	TrackPatch_Path(arenaTrack, arenaPrepared, "arena");
+	CTR_TEST_CHECK(SDL_CreateDirectory(arenaTrack), "arena candidate fixture is created");
+	const char *arenaFiles[] = {"track.lev", "track.vrm"};
+	for (size_t i = 0; i < SDL_arraysize(arenaFiles); i++)
+	{
+		TrackPatch_Path(arenaFile, arenaTrack, arenaFiles[i]);
+		CtrTest_WriteFile(arenaFile, sequence, sizeof(sequence));
+	}
+	CTR_TEST_CHECK(TrackPatch_PrepareMusic(arenaPrepared, "arena", PATCH_TEST_ARENA_CIRCUIT, &music, NULL) == LNG_TRACK_RESULT_OK,
+	               "an arena candidate's music is prepared");
+	struct NativeTrackRegistry *arenaRegistry = NativeTrackRegistry_Create();
+	const struct NativeTrackMetadata *arenaMetadata = arenaRegistry != NULL && NativeTrackLibrary_ReadDirectory(arenaRegistry, arenaTrack, "arena") ?
+	    NativeTrackRegistry_Get(arenaRegistry, NATIVE_TRACK_CUSTOM_ID_BASE) : NULL;
+	TrackPatch_Path(arenaFile, arenaTrack, "track.sca");
+	CTR_TEST_CHECK(arenaMetadata != NULL && NativeTrackLibrary_Music(arenaMetadata) == PATCH_TRACK_COUNT + 3 && !SDL_GetPathInfo(arenaFile, NULL),
+	               "an unchanged arena song is stored as that arena's retail music without an SCA");
+	NativeTrackRegistry_Destroy(arenaRegistry);
 	unsigned char *retailExe = calloc(1, sizeof(exe));
 	if (retailExe == NULL) { CtrTest_Bail("cannot allocate retail music fixture"); }
 	memset(retailExe + PATCH_MUSIC_BANK_TABLE, 255, 18);
