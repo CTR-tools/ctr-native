@@ -3596,27 +3596,6 @@
       "link_symbols": {"_gp": "0x8008cf6c", "ctr_mainDrawCbGameTracker": "0x8008d2ac"}
     },
     {
-      "name": "BOTS_EmptyFunc",
-      "kind": "probe",
-      "symbol": "BOTS_EmptyFunc",
-      "source": "game/BOTS.c",
-      "region": "exe",
-      "address": "0x80012560",
-      "size": 8,
-      "compiler_flags": [
-        "-O2",
-        "-G8",
-        "-msoft-float"
-      ],
-      "small_data_limit": 8,
-      "aspsx_versions": [
-        "2.67",
-        "2.77",
-        "2.81"
-      ],
-      "purpose": "Smoke-test the source extraction, old GCC, maspsx, GNU assembler, object extraction, and retail-byte oracle. This trivial function cannot identify the original compiler."
-    },
-    {
       "name": "coll-levmodel-meta",
       "kind": "resident",
       "artifact": "exe",
@@ -3632,104 +3611,6 @@
       "aspsx_version": "2.77",
       "linked_block": {},
       "link_symbols": {"data": "0x800809a0"}
-    },
-    {
-      "name": "UI_ConvertX_2",
-      "kind": "probe",
-      "symbol": "UI_ConvertX_2",
-      "source": "game/UI/UI_Convert.c",
-      "region": "exe",
-      "address": "0x8004caa8",
-      "size": 32,
-      "compiler_flags": [
-        "-O2",
-        "-G8",
-        "-msoft-float",
-        "-DUI_CONVERT_CENTER_X=0x100",
-        "-DUI_CONVERT_NEGATIVE_ROUND_BIAS=0xff",
-        "-DUI_CONVERT_FIXED_SHIFT=8"
-      ],
-      "small_data_limit": 8,
-      "aspsx_versions": [
-        "2.67",
-        "2.77",
-        "2.81"
-      ],
-      "purpose": "Exercise arithmetic lowering, multiplication, a signed branch, delay-slot scheduling, and negative fixed-point rounding from production source."
-    },
-    {
-      "name": "MATH_FastSqrt",
-      "kind": "probe",
-      "symbol": "MATH_FastSqrt",
-      "source": "game/MATH/MATH_2_FastSqrt.c",
-      "region": "exe",
-      "address": "0x8003d214",
-      "size": 80,
-      "compiler_flags": [
-        "-O2",
-        "-G8",
-        "-msoft-float",
-        "-Ds32=int",
-        "-Du32=unsigned int"
-      ],
-      "small_data_limit": 8,
-      "aspsx_versions": [
-        "2.67",
-        "2.77",
-        "2.81"
-      ],
-      "purpose": "Exercise a non-trivial loop, shifts, signed and unsigned comparisons, multiplication, induction-variable lowering, and register allocation."
-    },
-    {
-      "name": "RaceFlag_GetCanDraw",
-      "kind": "probe",
-      "symbol": "RaceFlag_GetCanDraw",
-      "source": "game/RaceFlag.c",
-      "region": "exe",
-      "address": "0x80044094",
-      "size": 12,
-      "compile_prelude": "typedef int s32;\ntypedef short s16;\nstruct MatchSData { unsigned char before_RaceFlag_CanDraw[0x4dc]; s16 RaceFlag_CanDraw; };\nregister struct MatchSData *sdata asm(\"$28\");\n",
-      "compiler_flags": [
-        "-O2",
-        "-G8",
-        "-msoft-float"
-      ],
-      "small_data_limit": 8,
-      "aspsx_versions": [
-        "2.67",
-        "2.77",
-        "2.81"
-      ],
-      "purpose": "Exercise the retail global-pointer contract and a signed halfword load at the disassembly-verified sData offset 0x4dc."
-    },
-    {
-      "name": "AH_MaskHint_boolCanSpawn",
-      "kind": "probe",
-      "symbol": "AH_MaskHint_boolCanSpawn",
-      "source": "game/232/AH_MaskHint.c",
-      "region": "232",
-      "address": "0x800b3f88",
-      "size": 16,
-      "compile_prelude": "typedef int b32;\nstruct MatchSData { unsigned char before_AkuAkuHintState[0x908]; short AkuAkuHintState; };\nextern struct MatchSData sdata_static;\n#define sdata (&sdata_static)\n",
-      "compiler_flags": [
-        "-O2",
-        "-G8",
-        "-msoft-float"
-      ],
-      "small_data_limit": 8,
-      "aspsx_versions": [
-        "2.56",
-        "2.67",
-        "2.77",
-        "2.81"
-      ],
-      "link": {
-        "text_address": "0x800b3f88",
-        "symbols": {
-          "sdata_static": "0x8008cf6c"
-        }
-      },
-      "purpose": "Exercise an overlay's absolute relocation to sData, signed halfword load, branchless equality lowering, exact link address, and ASPSX compatibility behavior."
     },
     {
       "name": "howl-level-audio",

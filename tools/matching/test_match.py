@@ -16,39 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pipeline as ctr_match
 import resident as ctr_resident
 import exe_link as ctr_exe_link
-import disc_reader as ctr_disc_reader
-import disc_pack as ctr_disc_pack
+import disc as ctr_disc
 import psx_build as ctr_psx_build
 import match as cli
-
-
-class ExtractFunctionTests(unittest.TestCase):
-    def test_extracts_only_named_function(self) -> None:
-        source = """
-void before(void) {}
-// Keep this comment outside the generated source.
-void target(void)
-{
-    const char *brace = "}";
-    /* { ignored } */
-}
-void after(void) {}
-"""
-        self.assertEqual(
-            ctr_match.extract_function(source, "target"),
-            'void target(void)\n{\n    const char *brace = "}";\n    /* { ignored } */\n}\n',
-        )
-
-    def test_rejects_ambiguous_definition(self) -> None:
-        with self.assertRaises(ctr_match.MatchError):
-            ctr_match.extract_function("void nope(void) {}\n", "target")
-
-    def test_manifest_probes_extract_from_production_source(self) -> None:
-        manifest = ctr_match.load_json(ctr_match.DEFAULT_MANIFEST)
-        for probe in ctr_match.configured_targets(manifest, "probe"):
-            source = ctr_match.ROOT / probe["source"]
-            extracted = ctr_match.extract_function(source.read_text(), probe["symbol"])
-            self.assertIn(probe["symbol"], extracted)
 
 
 class ResidentDefinitionTests(unittest.TestCase):
@@ -154,33 +124,6 @@ class ComparisonTests(unittest.TestCase):
         manifest = {"artifacts": [{"id": "exe"}]}
         with self.assertRaises(ctr_match.MatchError):
             cli.parse_selected(manifest, ["typo"])
-
-    def test_first_difference(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            expected = root / "expected.bin"
-            actual = root / "actual.bin"
-            expected.write_bytes(b"abcdef")
-            actual.write_bytes(b"abcxef")
-            self.assertEqual(ctr_match.first_file_difference(expected, actual), 3)
-
-    def test_length_difference(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            expected = root / "expected.bin"
-            actual = root / "actual.bin"
-            expected.write_bytes(b"abcdef")
-            actual.write_bytes(b"abc")
-            self.assertEqual(ctr_match.first_file_difference(expected, actual), 3)
-
-    def test_exact_files_have_no_difference(self) -> None:
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            expected = root / "expected.bin"
-            actual = root / "actual.bin"
-            expected.write_bytes(b"same")
-            actual.write_bytes(b"same")
-            self.assertIsNone(ctr_match.first_file_difference(expected, actual))
 
     def test_range_comparison_counts_same_offset_words(self) -> None:
         expected = bytes.fromhex("01020304 05060708 090a0b0c")
@@ -288,15 +231,13 @@ class ToolchainTests(unittest.TestCase):
                         ctr_match.build_object(tools, invalid, root / "core.c", root / "invalid")
                     compile_c.assert_not_called()
                 with self.assertRaises(ctr_match.MatchError):
-                    ctr_match.source_paths({**config, "kind": "probe"})
-                with self.assertRaises(ctr_match.MatchError):
                     ctr_match.source_paths({**config, "sources": ["entry.s"],
                                             "source_flags": {"entry.s": ["-O0"]}})
 
 
 class ResidentNamespaceTests(unittest.TestCase):
     def test_resident_ownership_options_reject_other_target_kinds(self) -> None:
-        for kind in ("artifact", "data", "probe"):
+        for kind in ("artifact", "data"):
             for option in ("owned_symbols", "code_intervals"):
                 with self.subTest(kind=kind, option=option), self.assertRaises(ctr_match.MatchError):
                     ctr_match.configured_targets({"targets": [{"name": "sample", "kind": kind, option: {}}]})
@@ -791,11 +732,10 @@ class CheckTests(unittest.TestCase):
             {"name": "221", "kind": "artifact"},
             {"name": "data", "kind": "data"},
             {"name": "vehicle", "kind": "resident"},
-            {"name": "probe", "kind": "probe"},
         ]
         manifest = {"targets": targets}
         args = cli.build_parser().parse_args(["check"])
-        for failed in (None, "221", "data", "vehicle", "probe"):
+        for failed in (None, "221", "data", "vehicle"):
             with (
                 self.subTest(failed=failed),
                 mock.patch.object(cli, "load_json", return_value=manifest),
@@ -815,7 +755,7 @@ class CheckTests(unittest.TestCase):
                 self.assertEqual(cli.cmd_check(args), int(failed is not None))
                 self.assertEqual(
                     [call.args[2]["name"] for call in build.call_args_list],
-                    ["221", "data", "vehicle", "probe"],
+                    ["221", "data", "vehicle"],
                 )
 
     def test_target_inventory_rejects_duplicates_and_unknown_names(self) -> None:
@@ -825,11 +765,10 @@ class CheckTests(unittest.TestCase):
         with self.assertRaises(ctr_match.MatchError):
             ctr_match.target_by_name({"targets": [config]}, "typo")
 
-    def test_existing_build_commands_use_the_same_entry_point(self) -> None:
-        for command in ("build", "artifact", "namespace"):
-            args = cli.build_parser().parse_args([command, "vehicle"])
-            self.assertIs(args.func, cli.cmd_build)
-            self.assertEqual(args.target, "vehicle")
+    def test_build_command_parses_target(self) -> None:
+        args = cli.build_parser().parse_args(["build", "vehicle"])
+        self.assertIs(args.func, cli.cmd_build)
+        self.assertEqual(args.target, "vehicle")
 
 
 class JointResidentTests(unittest.TestCase):
@@ -1335,15 +1274,18 @@ class EvidenceTests(unittest.TestCase):
             root = Path(directory)
             source = root / "source.c"
             header = root / "header.h"
+            syms = root / "syms.txt"
             candidate = root / "candidate.bin"
             source.write_text("source")
             header.write_text("header")
+            syms.write_text("80010000 start\n")
             candidate.write_bytes(b"code")
             config = {
                 "name": "test",
-                "kind": "probe",
+                "kind": "artifact",
                 "source": "source.c",
-                "region": "exe",
+                "artifact": "exe",
+                "symbol_file": "syms.txt",
                 "compiler_flags": [],
             }
             manifest = {
@@ -1475,10 +1417,6 @@ class EvidenceTests(unittest.TestCase):
                 with self.assertRaises(ctr_match.MatchError):
                     ctr_match.effective_assembler(
                         {**config, "source_assemblers": {"missing.c": "gnu-as"}}
-                    )
-                with self.assertRaises(ctr_match.MatchError):
-                    ctr_match.effective_assembler(
-                        {**config, "kind": "probe", "source_assemblers": {"gas.c": "gnu-as"}}
                     )
 
                 def fake_compile(_tc, _src, asm, _flags, _inc, _fi, dep):
@@ -1842,69 +1780,40 @@ class ExeLinkTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ctr_match.MatchError):
                 ctr_exe_link.validate_placements(bad, base, size)
 
-    def test_cmd_link_exe_dispatches_and_reports_match_and_diff(self) -> None:
-        args = cli.build_parser().parse_args(["link-exe", "--skip-build"])
-        self.assertTrue(args.skip_build)
-        ok_result = {
-            "output_path": "build/matching/ntsc-u-926/reconstructed/SCUS_944.26",
-            "candidate_size": 516096,
-            "expected_size": 516096,
-            "candidate_sha256": "7b4aac0bf2f6" + "0" * 52,
-            "object_count": 342,
-            "placement_count": 1331,
-            "exact": True,
-            "first_mismatch_offsets": [],
-        }
-        diff_result = {**ok_result, "exact": False, "first_mismatch_offsets": [0x800]}
-        for payload, expected_rc in ((ok_result, 0), (diff_result, 1)):
-            output = io.StringIO()
-            with (
-                mock.patch.object(cli, "load_json", return_value={"target": "test"}),
-                mock.patch.object(cli, "resolve_toolchain", return_value=SimpleNamespace()),
-                mock.patch.object(cli, "print_toolchain"),
-                mock.patch.object(cli, "reference_root", return_value=Path("assets")),
-                mock.patch.object(cli, "verify_references", return_value=[]),
-                mock.patch.object(cli, "print_verification", return_value=True),
-                mock.patch.object(cli, "link_full_exe", return_value=payload),
-                redirect_stdout(output),
-            ):
-                self.assertEqual(cli.cmd_link_exe(args), expected_rc)
-            self.assertIn("MATCH" if expected_rc == 0 else "DIFF", output.getvalue())
-
 
 class DiscPackTests(unittest.TestCase):
     def test_msf_bcd_header_encodes_pregap_and_bounds(self) -> None:
         self.assertEqual(
-            ctr_disc_pack.msf_bcd_header(0)[12:16], bytes([0x00, 0x02, 0x00, 0x02])
+            ctr_disc.msf_bcd_header(0)[12:16], bytes([0x00, 0x02, 0x00, 0x02])
         )
         self.assertEqual(
-            ctr_disc_pack.msf_bcd_header(75)[12:16], bytes([0x00, 0x03, 0x00, 0x02])
+            ctr_disc.msf_bcd_header(75)[12:16], bytes([0x00, 0x03, 0x00, 0x02])
         )
         self.assertEqual(
-            ctr_disc_pack.msf_bcd_header(4350)[12:16], bytes([0x01, 0x00, 0x00, 0x02])
+            ctr_disc.msf_bcd_header(4350)[12:16], bytes([0x01, 0x00, 0x00, 0x02])
         )
         with self.assertRaises(ctr_match.MatchError):
-            ctr_disc_pack.msf_bcd_header(-1)
+            ctr_disc.msf_bcd_header(-1)
         with self.assertRaises(ctr_match.MatchError):
-            ctr_disc_pack.msf_bcd_header(100 * 60 * 75)
+            ctr_disc.msf_bcd_header(100 * 60 * 75)
 
     def test_c_accelerator_matches_python_reference_sector_encoding(self) -> None:
         import ctypes
 
         with tempfile.TemporaryDirectory() as directory:
-            lib = ctr_disc_pack.load_cdxa_accelerator(Path(directory))
+            lib = ctr_disc.load_cdxa_accelerator(Path(directory))
             if lib is None:
                 self.skipTest("no host C compiler available")
-            subs = ctr_disc_pack.SUB_DATA + ctr_disc_pack.SUB_EOF_EOR
+            subs = ctr_disc.SUB_DATA + ctr_disc.SUB_EOF_EOR
             user0 = bytes((i * 37 + 13) & 0xFF for i in range(2048))
             user1 = bytes((i * 91 + 7) & 0xFF for i in range(2048))
             out_buf = (ctypes.c_ubyte * (2 * 2352))()
             lib.cdxa_encode_m2f1_batch(24, 2, subs, user0 + user1, out_buf)
             c_out = memoryview(out_buf).tobytes()
-            py_out = ctr_disc_pack.encode_m2f1_sector(
-                24, ctr_disc_pack.SUB_DATA, user0
-            ) + ctr_disc_pack.encode_m2f1_sector(
-                25, ctr_disc_pack.SUB_EOF_EOR, user1
+            py_out = ctr_disc.encode_m2f1_sector(
+                24, ctr_disc.SUB_DATA, user0
+            ) + ctr_disc.encode_m2f1_sector(
+                25, ctr_disc.SUB_EOF_EOR, user1
             )
             self.assertEqual(c_out, py_out)
 
@@ -1913,18 +1822,18 @@ class DiscPackTests(unittest.TestCase):
             lib.cdxa_wrap_2336_batch(138441, 1, raw2336, wrap_buf)
             self.assertEqual(
                 memoryview(wrap_buf).tobytes(),
-                ctr_disc_pack.wrap_2336_sector(138441, raw2336),
+                ctr_disc.wrap_2336_sector(138441, raw2336),
             )
 
     def test_iso9660_dir_record_and_path_table_structure(self) -> None:
-        rec = ctr_disc_pack.build_iso_dir_record(
-            22, 2048, [99, 9, 27, 1, 0, 0, 0], 2, b"\x00", ctr_disc_pack.XA_ATTR_DIR
+        rec = ctr_disc.build_iso_dir_record(
+            22, 2048, [99, 9, 27, 1, 0, 0, 0], 2, b"\x00", ctr_disc.XA_ATTR_DIR
         )
         self.assertEqual(len(rec), 0x30)
         self.assertEqual(rec[0], 0x30)
         self.assertEqual(rec[-14:], bytes.fromhex("000000008d555841000000000000"))
 
-        l_sec, m_sec, pt_size = ctr_disc_pack.build_path_tables(
+        l_sec, m_sec, pt_size = ctr_disc.build_path_tables(
             [("", 22, 1), ("XA", 100, 1)]
         )
         self.assertEqual(len(l_sec), 2048)
@@ -2002,7 +1911,7 @@ class DiscPackTests(unittest.TestCase):
                 mock.patch.object(ctr_match, "ROOT", root),
                 mock.patch.object(ctr_match, "BUILD", build),
             ):
-                result = ctr_disc_pack.pack_bigfile(
+                result = ctr_disc.pack_bigfile(
                     manifest, None, refs, layout_path=layout_path, skip_build=True
                 )
                 self.assertTrue(result["exact"])
@@ -2015,7 +1924,7 @@ class DiscPackTests(unittest.TestCase):
                 # Tampering with reconstructed overlay must fail before packing.
                 ovl_path.write_bytes(b"X" * len(ovl_bytes))
                 with self.assertRaisesRegex(ctr_match.MatchError, "checksum"):
-                    ctr_disc_pack.pack_bigfile(
+                    ctr_disc.pack_bigfile(
                         manifest, None, refs, layout_path=layout_path, skip_build=True
                     )
 
@@ -2036,7 +1945,7 @@ class DiscPackTests(unittest.TestCase):
                 )
                 ovl_path.write_bytes(ovl_bytes)
                 with self.assertRaisesRegex(ctr_match.MatchError, "header_sectors"):
-                    ctr_disc_pack.pack_bigfile(
+                    ctr_disc.pack_bigfile(
                         manifest, None, refs, layout_path=bad_layout, skip_build=True
                     )
 
@@ -2051,19 +1960,19 @@ class DiscPackTests(unittest.TestCase):
             "creation_tz": -16,
             "root_date": [99, 9, 27, 1, 0, 0, 0],
         }
-        pvd = ctr_disc_pack.build_iso_pvd(iso_meta, 100, 20, 22, 2048)
+        pvd = ctr_disc.build_iso_pvd(iso_meta, 100, 20, 22, 2048)
         self.assertEqual(len(pvd), 2048)
         self.assertEqual(pvd[0:6], b"\x01CD001")
         self.assertEqual(pvd[829], 0xF0)
         self.assertEqual(pvd[1024:1032], b"CD-XA001")
 
-        vdst = ctr_disc_pack.build_iso_vdst()
+        vdst = ctr_disc.build_iso_vdst()
         self.assertEqual(len(vdst), 2048)
         self.assertEqual(vdst[0:7], b"\xffCD001\x01")
 
-        zsec = ctr_disc_pack.encode_zero_mode2_sector(12, ctr_disc_pack.SUB_EMPTY_M2F2)
+        zsec = ctr_disc.encode_zero_mode2_sector(12, ctr_disc.SUB_EMPTY_M2F2)
         self.assertEqual(len(zsec), 2352)
-        self.assertEqual(zsec[16:24], ctr_disc_pack.SUB_EMPTY_M2F2 * 2)
+        self.assertEqual(zsec[16:24], ctr_disc.SUB_EMPTY_M2F2 * 2)
         self.assertEqual(zsec[24:], b"\x00" * (2352 - 24))
 
         for bad_meta in (
@@ -2075,12 +1984,12 @@ class DiscPackTests(unittest.TestCase):
             {**iso_meta, "creation_date": "1999"},
         ):
             with self.subTest(bad_meta=bad_meta), self.assertRaises(ctr_match.MatchError):
-                ctr_disc_pack.build_iso_pvd(bad_meta, 100, 20, 22, 2048)
+                ctr_disc.build_iso_pvd(bad_meta, 100, 20, 22, 2048)
 
         with self.assertRaises(ctr_match.MatchError):
-            ctr_disc_pack._validate_lba_range(100 * 60 * 75 - 150, 1)
+            ctr_disc._validate_lba_range(100 * 60 * 75 - 150, 1)
         with self.assertRaises(ctr_match.MatchError):
-            ctr_disc_pack._validate_lba_range(-1, 2)
+            ctr_disc._validate_lba_range(-1, 2)
 
     def test_pack_disc_synthetic_end_to_end_and_checksum_guards(self) -> None:
         import hashlib
@@ -2158,8 +2067,8 @@ class DiscPackTests(unittest.TestCase):
                 mock.patch.object(ctr_match, "BUILD", build),
             ):
                 # Pack using pure Python fallback first to get the reference image.
-                with mock.patch.object(ctr_disc_pack, "load_cdxa_accelerator", return_value=None):
-                    py_res = ctr_disc_pack.pack_disc(
+                with mock.patch.object(ctr_disc, "load_cdxa_accelerator", return_value=None):
+                    py_res = ctr_disc.pack_disc(
                         manifest, None, refs, layout_path=layout_path, skip_build=True
                     )
                 self.assertEqual(py_res["accelerator"], "python")
@@ -2168,7 +2077,7 @@ class DiscPackTests(unittest.TestCase):
 
                 # Set expected disc sha256 to the Python reference and verify C accelerator matches bit-for-bit.
                 manifest["artifacts"][1]["sha256"] = py_res["candidate_sha256"]
-                c_res = ctr_disc_pack.pack_disc(
+                c_res = ctr_disc.pack_disc(
                     manifest, None, refs, layout_path=layout_path, skip_build=True
                 )
                 self.assertTrue(c_res["exact"])
@@ -2177,7 +2086,7 @@ class DiscPackTests(unittest.TestCase):
                 # Tampered reconstructed EXE must raise MatchError under --skip-build.
                 exe_path.write_bytes(b"X" * len(exe_bytes))
                 with self.assertRaisesRegex(ctr_match.MatchError, "SCUS_944.26"):
-                    ctr_disc_pack.pack_disc(
+                    ctr_disc.pack_disc(
                         manifest, None, refs, layout_path=layout_path, skip_build=True
                     )
                 exe_path.write_bytes(exe_bytes)
@@ -2185,7 +2094,7 @@ class DiscPackTests(unittest.TestCase):
                 # Tampered reconstructed BIGFILE must raise MatchError under --skip-build.
                 bf_path.write_bytes(b"Y" * len(bf_bytes))
                 with self.assertRaisesRegex(ctr_match.MatchError, "BIGFILe.bIg"):
-                    ctr_disc_pack.pack_disc(
+                    ctr_disc.pack_disc(
                         manifest, None, refs, layout_path=layout_path, skip_build=True
                     )
                 bf_path.write_bytes(bf_bytes)
@@ -2196,7 +2105,7 @@ class DiscPackTests(unittest.TestCase):
                 dup_path = root / "dup.json"
                 dup_path.write_text(json.dumps(dup_layout))
                 with self.assertRaisesRegex(ctr_match.MatchError, "duplicate"):
-                    ctr_disc_pack.pack_disc(
+                    ctr_disc.pack_disc(
                         manifest, None, refs, layout_path=dup_path, skip_build=True
                     )
 
@@ -2208,7 +2117,7 @@ class DiscPackTests(unittest.TestCase):
                 orphan_path = root / "orphan.json"
                 orphan_path.write_text(json.dumps(orphan_layout))
                 with self.assertRaisesRegex(ctr_match.MatchError, "missing parent"):
-                    ctr_disc_pack.pack_disc(
+                    ctr_disc.pack_disc(
                         manifest, None, refs, layout_path=orphan_path, skip_build=True
                     )
 
@@ -2342,7 +2251,7 @@ class DiscPackTests(unittest.TestCase):
                 mock.patch.object(ctr_match, "ROOT", root),
                 mock.patch.object(ctr_match, "BUILD", build),
             ):
-                seed_res = ctr_disc_pack.pack_disc(
+                seed_res = ctr_disc.pack_disc(
                     manifest, None, refs, layout_path=layout_path, skip_build=True
                 )
                 disc_sha = seed_res["candidate_sha256"]
@@ -2356,11 +2265,11 @@ class DiscPackTests(unittest.TestCase):
                 single_disc.write_bytes(seed_disc_bytes)
 
                 # Test DiscImageReader directly.
-                reader = ctr_disc_reader.DiscImageReader(single_disc)
+                reader = ctr_disc.DiscImageReader(single_disc)
                 self.assertEqual(reader.read_iso_file_bytes("SCUS_944.26"), exe_bytes)
                 self.assertEqual(reader.read_bigfile_entry_bytes(0), lvl_bytes)
                 self.assertEqual(reader.read_bigfile_entry_bytes(2), ovl_bytes)
-                with self.assertRaises(ctr_disc_reader.DiscReadError):
+                with self.assertRaises(ctr_disc.DiscReadError):
                     reader.find_file("DOES_NOT_EXIST.BIN")
 
                 # Verify references, reference_bytes, pack_bigfile, and pack_disc from BOTH
@@ -2376,7 +2285,7 @@ class DiscPackTests(unittest.TestCase):
                     self.assertEqual(sliced, b"CODE")
 
                     bf_path.unlink()
-                    bf_res = ctr_disc_pack.pack_bigfile(
+                    bf_res = ctr_disc.pack_bigfile(
                         manifest, None, ref_arg, layout_path=layout_path, skip_build=True
                     )
                     self.assertTrue(bf_res["exact"])
@@ -2384,7 +2293,7 @@ class DiscPackTests(unittest.TestCase):
 
                     rebuilt_disc = build / "reconstructed" / "ctr-u.bin"
                     rebuilt_disc.unlink()
-                    disc_res = ctr_disc_pack.pack_disc(
+                    disc_res = ctr_disc.pack_disc(
                         manifest, None, ref_arg, layout_path=layout_path, skip_build=True
                     )
                     self.assertTrue(disc_res["exact"])
@@ -2392,7 +2301,7 @@ class DiscPackTests(unittest.TestCase):
 
                 # Self-overwrite guard when reference disc == reconstructed output path.
                 with self.assertRaisesRegex(ctr_match.MatchError, "identical"):
-                    ctr_disc_pack.pack_disc(
+                    ctr_disc.pack_disc(
                         manifest,
                         None,
                         build / "reconstructed" / "ctr-u.bin",
@@ -2415,8 +2324,8 @@ class DiscPackTests(unittest.TestCase):
             # 1. Corrupt PVD (missing CD001 signature)
             bad_pvd = root / "bad_pvd.bin"
             bad_pvd.write_bytes(b"\x00" * (23 * 2352))
-            with self.assertRaisesRegex(ctr_disc_reader.DiscReadError, "PVD"):
-                ctr_disc_reader.DiscImageReader(bad_pvd)
+            with self.assertRaisesRegex(ctr_disc.DiscReadError, "PVD"):
+                ctr_disc.DiscImageReader(bad_pvd)
 
             # Helper to build a minimal 24-sector disc with custom root dir bytes
             def write_minimal_disc(path: Path, root_dir: bytes, extra_secs: dict[int, bytes] | None = None) -> None:
@@ -2439,42 +2348,42 @@ class DiscPackTests(unittest.TestCase):
             bad_nlen_rec[32] = 10
             bad_nlen = root / "bad_nlen.bin"
             write_minimal_disc(bad_nlen, bytes(bad_nlen_rec))
-            with self.assertRaisesRegex(ctr_disc_reader.DiscReadError, "name length"):
-                ctr_disc_reader.DiscImageReader(bad_nlen)
+            with self.assertRaisesRegex(ctr_disc.DiscReadError, "name length"):
+                ctr_disc.DiscImageReader(bad_nlen)
 
             # 3. Cyclic directory entry pointing back to root LBA 22
-            cyc_rec = ctr_disc_pack.build_iso_dir_record(
-                22, 2048, [99, 9, 27, 1, 0, 0, 0], 2, b"LOOP", ctr_disc_pack.XA_ATTR_DIR
+            cyc_rec = ctr_disc.build_iso_dir_record(
+                22, 2048, [99, 9, 27, 1, 0, 0, 0], 2, b"LOOP", ctr_disc.XA_ATTR_DIR
             )
             cyc_disc = root / "cyclic.bin"
             write_minimal_disc(cyc_disc, cyc_rec)
-            with self.assertRaisesRegex(ctr_disc_reader.DiscReadError, "cyclic"):
-                ctr_disc_reader.DiscImageReader(cyc_disc)
+            with self.assertRaisesRegex(ctr_disc.DiscReadError, "cyclic"):
+                ctr_disc.DiscImageReader(cyc_disc)
 
             # 4. BIGFILE header count overflowing BIGFILE sectors
-            bf_rec = ctr_disc_pack.build_iso_dir_record(
-                23, 2048, [99, 9, 27, 1, 0, 0, 0], 0, b"BIGFILE.BIG;1", ctr_disc_pack.XA_ATTR_M2F1
+            bf_rec = ctr_disc.build_iso_dir_record(
+                23, 2048, [99, 9, 27, 1, 0, 0, 0], 0, b"BIGFILE.BIG;1", ctr_disc.XA_ATTR_M2F1
             )
             bf_bad_hdr = struct.pack("<II", 0, 1000)
             bf_disc = root / "bad_bf.bin"
             write_minimal_disc(bf_disc, bf_rec, {23: bf_bad_hdr})
-            reader = ctr_disc_reader.DiscImageReader(bf_disc)
-            with self.assertRaisesRegex(ctr_disc_reader.DiscReadError, "BIGFILE"):
+            reader = ctr_disc.DiscImageReader(bf_disc)
+            with self.assertRaisesRegex(ctr_disc.DiscReadError, "BIGFILE"):
                 reader.bigfile_entries()
 
             # 5. Out-of-bounds LBA reads
-            with self.assertRaisesRegex(ctr_disc_reader.DiscReadError, "bounds"):
+            with self.assertRaisesRegex(ctr_disc.DiscReadError, "bounds"):
                 list(reader.iter_m2f1_user_chunks(23, 4096))
-            with self.assertRaisesRegex(ctr_disc_reader.DiscReadError, "bounds"):
+            with self.assertRaisesRegex(ctr_disc.DiscReadError, "bounds"):
                 list(reader.iter_2336_chunks(23, 2))
 
             # 6. Non-aligned M2F1 intermediate chunk and 2336 chunk
             with self.assertRaisesRegex(ctr_match.MatchError, "sector-aligned"):
-                ctr_disc_pack._write_m2f1_chunks(
+                ctr_disc._write_m2f1_chunks(
                     io.BytesIO(), hashlib.sha256(), 23, iter([b"abc", b"x" * 2048]), 4096, None
                 )
             with self.assertRaisesRegex(ctr_match.MatchError, "non-multiple"):
-                ctr_disc_pack._write_2336_chunks(
+                ctr_disc._write_2336_chunks(
                     io.BytesIO(), hashlib.sha256(), 23, iter([b"short"]), 1, None
                 )
 
@@ -2482,14 +2391,14 @@ class DiscPackTests(unittest.TestCase):
         import hashlib
         import json
 
-        cue = ctr_disc_pack.build_cue_sheet("ctr-u.bin")
+        cue = ctr_disc.build_cue_sheet("ctr-u.bin")
         self.assertEqual(
             cue,
             'FILE "ctr-u.bin" BINARY\n  TRACK 01 MODE2/2352\n    INDEX 01 00:00:00\n',
         )
         for bad_name in ("", 'bad"name.bin', "bad\nname.bin"):
             with self.subTest(bad_name=bad_name), self.assertRaises(ctr_match.MatchError):
-                ctr_disc_pack.build_cue_sheet(bad_name)
+                ctr_disc.build_cue_sheet(bad_name)
 
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -2672,20 +2581,28 @@ class PsxBuildTests(unittest.TestCase):
                 with self.assertRaises(ctr_match.MatchError):
                     ctr_psx_build.build_psx(manifest, tc, jobs=0, exe_only=True)
 
-    def test_cmd_build_psx_cli_flags_and_dispatch(self) -> None:
-        args = cli.build_parser().parse_args(["build-psx", "-j", "4", "--exe-only"])
+    def test_psx_build_cli_flags_and_dispatch(self) -> None:
+        args = ctr_psx_build.build_parser().parse_args(["-j", "4", "--exe-only"])
         self.assertEqual(args.jobs, 4)
         self.assertTrue(args.exe_only)
         self.assertIsNone(args.disc)
 
-        bad_args = cli.build_parser().parse_args(["build-psx", "--exe-only", "--disc"])
+        tc_stub = SimpleNamespace(
+            compiler_banner="2.8.1",
+            compiler_hashes={"gcc": "0" * 64},
+            maspsx_commit="1" * 40,
+            maspsx_hashes={"maspsx.py": "2" * 64},
+            assembler_banner="2.40",
+            binutils_hashes={"as": "3" * 64},
+        )
+        bad_args = ctr_psx_build.build_parser().parse_args(["--exe-only", "--disc"])
         with (
-            mock.patch.object(cli, "load_json", return_value={"target": "test"}),
-            mock.patch.object(cli, "resolve_toolchain", return_value=SimpleNamespace()),
-            mock.patch.object(cli, "print_toolchain"),
+            mock.patch.object(ctr_match, "load_json", return_value={"target": "test"}),
+            mock.patch.object(ctr_match, "resolve_toolchain", return_value=tc_stub),
+            redirect_stdout(io.StringIO()),
             self.assertRaisesRegex(ctr_match.MatchError, "--exe-only"),
         ):
-            cli.cmd_build_psx(bad_args)
+            ctr_psx_build.run_cli(bad_args)
 
         ok_payload = {
             "workers": 4,
@@ -2704,29 +2621,25 @@ class PsxBuildTests(unittest.TestCase):
         }
         output = io.StringIO()
         with (
-            mock.patch.object(cli, "load_json", return_value={"target": "test"}),
-            mock.patch.object(cli, "resolve_toolchain", return_value=SimpleNamespace()),
-            mock.patch.object(cli, "print_toolchain"),
-            mock.patch.object(cli, "build_psx", return_value=ok_payload),
+            mock.patch.object(ctr_match, "load_json", return_value={"target": "test"}),
+            mock.patch.object(ctr_match, "resolve_toolchain", return_value=tc_stub),
+            mock.patch.object(ctr_psx_build, "build_psx", return_value=ok_payload),
             redirect_stdout(output),
         ):
-            self.assertEqual(cli.cmd_build_psx(args), 0)
+            self.assertEqual(ctr_psx_build.run_cli(args), 0)
         self.assertIn("Build succeeded", output.getvalue())
 
-    def test_cmd_pack_bigfile_and_pack_disc_cli_dispatch(self) -> None:
-        bf_args = cli.build_parser().parse_args(["pack-bigfile", "--skip-build"])
-        disc_args = cli.build_parser().parse_args(["pack-disc", "--skip-build"])
+        disc_args = ctr_psx_build.build_parser().parse_args(["--disc", "/tmp/backup.bin"])
         bf_res = {
             "output_path": "build/matching/ntsc-u-926/reconstructed/BIGFILe.bIg",
             "candidate_size": 100,
             "expected_size": 100,
             "candidate_sha256": "a" * 64,
-            "entry_count": 608,
-            "reconstructed_overlays": 13,
             "exact": True,
         }
         disc_res = {
             "output_path": "build/matching/ntsc-u-926/reconstructed/ctr-u.bin",
+            "cue_path": "build/matching/ntsc-u-926/reconstructed/ctr-u.cue",
             "candidate_size": 200,
             "expected_size": 200,
             "candidate_sha256": "b" * 64,
@@ -2734,22 +2647,44 @@ class PsxBuildTests(unittest.TestCase):
             "accelerator": "cdxa_sector.c",
             "exact": True,
         }
-        manifest_stub = {"target": "test", "artifacts": [{"id": "221", "kind": "overlay"}]}
-        for fn, args, patch_name, res in (
-            (cli.cmd_pack_bigfile, bf_args, "pack_bigfile", bf_res),
-            (cli.cmd_pack_disc, disc_args, "pack_disc", disc_res),
+        disc_out = io.StringIO()
+        with (
+            mock.patch.object(ctr_match, "load_json", return_value={"target": "test"}),
+            mock.patch.object(ctr_match, "resolve_toolchain", return_value=tc_stub),
+            mock.patch.object(ctr_match, "reference_root", return_value=Path("/tmp/backup.bin")),
+            mock.patch.object(ctr_psx_build, "build_psx", return_value=ok_payload),
+            mock.patch.object(ctr_disc, "pack_bigfile", return_value=bf_res),
+            mock.patch.object(ctr_disc, "pack_disc", return_value=disc_res),
+            redirect_stdout(disc_out),
         ):
+            self.assertEqual(ctr_psx_build.run_cli(disc_args), 0)
+        self.assertIn("ctr-u.cue", disc_out.getvalue())
+
+    def test_status_summary_is_concise_by_default_and_all_lists_every_target(self) -> None:
+        manifest = {
+            "target": "test",
+            "targets": [
+                {"name": "t1", "kind": "artifact"},
+                {"name": "t2", "kind": "artifact"},
+            ],
+        }
+        exact_res = {"exact": True, "scope": "whole-artifact"}
+        concise_args = cli.build_parser().parse_args(["status"])
+        all_args = cli.build_parser().parse_args(["status", "--all"])
+        for args, expect_t1 in ((concise_args, False), (all_args, True)):
             out = io.StringIO()
             with (
-                mock.patch.object(cli, "load_json", return_value=manifest_stub),
-                mock.patch.object(cli, "reference_root", return_value=Path("assets")),
-                mock.patch.object(cli, "verify_references", return_value=[]),
-                mock.patch.object(cli, "print_verification", return_value=True),
-                mock.patch.object(cli, patch_name, return_value=res),
+                mock.patch.object(cli, "load_json", side_effect=[manifest, exact_res, exact_res]),
+                mock.patch.object(cli, "result_path", return_value=Path("result.json")),
+                mock.patch.object(cli, "result_is_current", return_value=True),
+                mock.patch.object(cli, "reconstructed_output_status", return_value=[]),
                 redirect_stdout(out),
             ):
-                self.assertEqual(fn(args), 0)
-            self.assertIn("MATCH", out.getvalue())
+                self.assertEqual(cli.cmd_status(args), 0)
+            text = out.getvalue()
+            self.assertEqual("t1" in text, expect_t1)
+            if not expect_t1:
+                self.assertIn("targets: 2/2 exact", text)
 
 
 if __name__ == "__main__":

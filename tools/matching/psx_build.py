@@ -1,17 +1,21 @@
+#!/usr/bin/env python3
 """Parallel, zero-retail-asset PlayStation (PS1) build for SCUS_944.26 and overlays."""
 
 from __future__ import annotations
 
+import argparse
 import concurrent.futures
 import json
 import os
 import shutil
+import sys
 import tempfile
 import threading
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import disc as ctr_disc
 import exe_link as ctr_exe_link
 import pipeline as ctr_match
 import resident as ctr_resident
@@ -372,3 +376,112 @@ def build_psx(
         "overlays": overlay_results,
         "exact": all_exact,
     }
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="build-psx.sh",
+        description="Build PlayStation SCUS_944.26 and overlays 221-233 directly from source.",
+    )
+    parser.add_argument("--manifest", default=str(ctr_match.DEFAULT_MANIFEST))
+    parser.add_argument("-j", "--jobs", type=int, help="number of parallel compile workers")
+    parser.add_argument(
+        "--exe-only",
+        action="store_true",
+        help="build SCUS_944.26 only (skip overlays 221-233)",
+    )
+    parser.add_argument(
+        "--clean",
+        action="store_true",
+        help="force recompilation of all PSX object files",
+    )
+    parser.add_argument(
+        "--disc",
+        nargs="?",
+        const="",
+        default=None,
+        metavar="PATH",
+        help="also pack BIGFILe.bIg, ctr-u.bin, and ctr-u.cue using PATH (or default assets/ctr-u.bin)",
+    )
+    return parser
+
+
+def run_cli(args: argparse.Namespace) -> int:
+    manifest = ctr_match.load_json(Path(args.manifest))
+    toolchain = ctr_match.resolve_toolchain(manifest)
+    print(f"OK      GCC {toolchain.compiler_banner}: {toolchain.compiler_hashes['gcc'][:12]}")
+    print(f"OK      maspsx {toolchain.maspsx_commit[:12]}: {toolchain.maspsx_hashes['maspsx.py'][:12]}")
+    print(f"OK      {toolchain.assembler_banner}: {toolchain.binutils_hashes['as'][:12]}")
+    if args.exe_only and args.disc is not None:
+        raise MatchError("--disc requires overlays and cannot be combined with --exe-only")
+
+    result = build_psx(
+        manifest,
+        toolchain,
+        jobs=args.jobs,
+        exe_only=args.exe_only,
+        clean=args.clean,
+    )
+    print(
+        f"BUILD   {result['compiled_units']} compiled, {result['cached_units']} cached "
+        f"({result['unique_units']} unique units, {result['workers']} workers)"
+    )
+    exe = result["exe"]
+    exe_status = "MATCH" if exe["exact"] else "DIFF"
+    print(
+        f"{exe_status:<7} exe ({exe['output_path']}): "
+        f"{exe['candidate_size']}/{exe['expected_size']} bytes "
+        f"{exe['candidate_sha256'][:12]}"
+    )
+    for ovl in result["overlays"]:
+        ovl_status = "MATCH" if ovl["exact"] else "DIFF"
+        print(
+            f"{ovl_status:<7} {ovl['id']} ({ovl['output_path']}): "
+            f"{ovl['candidate_size']}/{ovl['expected_size']} bytes "
+            f"{ovl['candidate_sha256'][:12]}"
+        )
+    if not result["exact"]:
+        return 1
+
+    if args.disc is not None:
+        disc_override = args.disc if args.disc != "" else None
+        references = ctr_match.reference_root(manifest, disc_override)
+        bf = ctr_disc.pack_bigfile(manifest, toolchain, references, skip_build=True)
+        bf_status = "MATCH" if bf["exact"] else "DIFF"
+        print(
+            f"{bf_status:<7} bigfile ({bf['output_path']}): "
+            f"{bf['candidate_size']}/{bf['expected_size']} bytes "
+            f"{bf['candidate_sha256'][:12]}"
+        )
+        if not bf["exact"]:
+            return 1
+        disc_res = ctr_disc.pack_disc(manifest, toolchain, references, skip_build=True)
+        disc_status = "MATCH" if disc_res["exact"] else "DIFF"
+        print(
+            f"{disc_status:<7} disc ({disc_res['output_path']}): "
+            f"{disc_res['candidate_size']}/{disc_res['expected_size']} bytes "
+            f"{disc_res['candidate_sha256'][:12]} "
+            f"({disc_res['sector_count']} sectors, {disc_res['accelerator']})"
+        )
+        if not disc_res["exact"]:
+            return 1
+        print(f"Build succeeded: {disc_res['output_path']} (+ {disc_res['cue_path']})")
+        return 0
+
+    ovl_note = f" (+ {len(result['overlays'])} overlays)" if result["overlays"] else ""
+    print(f"Build succeeded: {exe['output_path']}{ovl_note}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        return run_cli(args)
+    except MatchError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

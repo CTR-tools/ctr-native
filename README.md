@@ -19,6 +19,8 @@ ctr_native/
   build-msvc.bat      Windows build (MSVC x86)
   build.bat           Windows build (MinGW i686)
   build.sh            Linux build
+  build-psx.sh        PlayStation (PS1 NTSC-U 926) build (Linux x86_64)
+  match.sh            PS1 byte-matching verification and diff diagnostics
   CMakePresets.json   Shared CLion/command-line CMake configurations
   README.md           This file
   game/               Our copies of all decompiled game source (943 files)
@@ -96,6 +98,27 @@ build-msvc.bat       # Windows MSVC: rebuild everything
 
 rm -rf build/        # Linux: delete cached libraries
 ./build.sh           # Linux: rebuild everything
+```
+
+### PlayStation (PS1 NTSC-U 926)
+
+On Linux x86_64, the vendored MIPS compiler, `maspsx`, and binutils are included in `externals/` (only `python3` is required):
+
+```
+./build-psx.sh                    # Build SCUS_944.26 + overlays 221-233 (no retail disc needed)
+./build-psx.sh --disc             # Also pack BIGFILe.bIg, ctr-u.bin, and ctr-u.cue using assets/ctr-u.bin
+./build-psx.sh --disc /path/ctr-u.bin
+```
+
+Outputs are written to `build/matching/ntsc-u-926/reconstructed/` and verified against the committed retail SHA-256 hashes.
+
+For per-function byte-matching diagnostics while modifying shared game code:
+
+```
+./match.sh verify                 # Verify your retail disc image
+./match.sh check [target...]      # Run per-target matching proofs
+./match.sh build <target> --function <name>
+./match.sh status [--all]         # Summarize target and reconstructed output status
 ```
 
 ## Running

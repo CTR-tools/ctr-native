@@ -20,7 +20,7 @@ from typing import Any, Iterable
 ROOT = Path(__file__).resolve().parents[2]
 PIPELINE_FILES = tuple(
     Path(__file__).with_name(name)
-    for name in ("disc_reader.py", "match.py", "pipeline.py", "resident.py")
+    for name in ("disc.py", "match.py", "pipeline.py", "resident.py")
 )
 METADATA = ROOT / "metadata" / "retail" / "ntsc-u-926"
 DEFAULT_MANIFEST = METADATA / "matching.json"
@@ -103,7 +103,7 @@ def configured_targets(
         name = target["name"]
         if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", name) or name in names:
             raise MatchError(f"invalid or duplicate target name: {name!r}")
-        if target["kind"] not in ("artifact", "data", "resident", "probe"):
+        if target["kind"] not in ("artifact", "data", "resident"):
             raise MatchError(f"unknown build kind for {name!r}: {target['kind']!r}")
         if "owned_symbols" in target and target["kind"] != "resident":
             raise MatchError("owned_symbols is only supported for resident targets")
@@ -119,13 +119,6 @@ def target_by_name(manifest: dict[str, Any], name: str) -> dict[str, Any]:
         if target["name"] == name:
             return target
     raise MatchError(f"unknown matching target {name!r}")
-
-
-def probe_by_symbol(manifest: dict[str, Any], symbol: str) -> dict[str, Any]:
-    target = target_by_name(manifest, symbol)
-    if target["kind"] != "probe":
-        raise MatchError(f"{symbol!r} is not a compiler probe")
-    return target
 
 
 def reference_root(manifest: dict[str, Any], override: str | None) -> Path:
@@ -197,7 +190,7 @@ def resolve_reference_artifact(
     if cached.is_file():
         return cached
 
-    from disc_reader import DiscImageReader, DiscReadError
+    from disc import DiscImageReader, DiscReadError
 
     try:
         reader = DiscImageReader(disc_path)
@@ -301,153 +294,12 @@ def verify_references(
     return results
 
 
-def first_file_difference(expected: Path, actual: Path) -> int | None:
-    offset = 0
-    with expected.open("rb") as lhs, actual.open("rb") as rhs:
-        while True:
-            left = lhs.read(CHUNK_SIZE)
-            right = rhs.read(CHUNK_SIZE)
-            common = min(len(left), len(right))
-            if left[:common] != right[:common]:
-                for index, (left_byte, right_byte) in enumerate(
-                    zip(left[:common], right[:common])
-                ):
-                    if left_byte != right_byte:
-                        return offset + index
-            if len(left) != len(right):
-                return offset + common
-            if not left:
-                return None
-            offset += len(left)
-
-
 def mismatch_location(artifact: dict[str, Any], file_offset: int) -> str:
     mapped_offset = parse_int(artifact.get("mapped_file_offset", 0))
     if "load_address" in artifact and file_offset >= mapped_offset:
         address = parse_int(artifact["load_address"]) + file_offset - mapped_offset
         return f"file+0x{file_offset:x} / vram 0x{address:08x}"
     return f"file+0x{file_offset:x}"
-
-
-def compare_artifacts(
-    manifest: dict[str, Any],
-    expected_root: Path,
-    candidate_root: Path,
-    selected: set[str] | None = None,
-) -> list[dict[str, Any]]:
-    results: list[dict[str, Any]] = []
-    for artifact in manifest["artifacts"]:
-        if selected is not None and artifact["id"] not in selected:
-            continue
-        try:
-            expected = resolve_reference_artifact(manifest, expected_root, artifact)
-        except MatchError as exc:
-            results.append(
-                {
-                    "id": artifact["id"],
-                    "expected": str(expected_root / artifact["path"]),
-                    "candidate": str(candidate_root / artifact["path"]),
-                    "exact": False,
-                    "error": str(exc),
-                }
-            )
-            continue
-        actual = candidate_root / artifact["path"]
-        result: dict[str, Any] = {
-            "id": artifact["id"],
-            "expected": str(expected if expected is not None else expected_root / artifact["path"]),
-            "candidate": str(actual),
-            "exact": False,
-        }
-        if expected is None or not expected.is_file():
-            result["error"] = "reference missing"
-        elif not actual.is_file():
-            result["error"] = "candidate missing"
-        else:
-            result["expected_size"] = expected.stat().st_size
-            result["candidate_size"] = actual.stat().st_size
-            result["expected_sha256"] = sha256_file(expected)
-            result["candidate_sha256"] = sha256_file(actual)
-            if (
-                result["expected_size"] != artifact["size"]
-                or result["expected_sha256"] != artifact["sha256"]
-            ):
-                result["error"] = "reference does not match the committed oracle"
-                results.append(result)
-                continue
-            result["exact"] = (
-                result["expected_size"] == result["candidate_size"]
-                and result["expected_sha256"] == result["candidate_sha256"]
-            )
-            if not result["exact"]:
-                difference = first_file_difference(expected, actual)
-                if difference is not None:
-                    result["first_difference"] = difference
-                    result["first_difference_location"] = mismatch_location(
-                        artifact, difference
-                    )
-        results.append(result)
-    return results
-
-
-def _scan_balanced_body(text: str, opening_brace: int) -> int:
-    depth = 0
-    state = "code"
-    index = opening_brace
-    while index < len(text):
-        char = text[index]
-        following = text[index + 1] if index + 1 < len(text) else ""
-        if state == "code":
-            if char == "/" and following == "/":
-                state = "line-comment"
-                index += 2
-                continue
-            if char == "/" and following == "*":
-                state = "block-comment"
-                index += 2
-                continue
-            if char == '"':
-                state = "string"
-            elif char == "'":
-                state = "character"
-            elif char == "{":
-                depth += 1
-            elif char == "}":
-                depth -= 1
-                if depth == 0:
-                    return index + 1
-        elif state == "line-comment":
-            if char == "\n":
-                state = "code"
-        elif state == "block-comment":
-            if char == "*" and following == "/":
-                state = "code"
-                index += 2
-                continue
-        elif state in {"string", "character"}:
-            if char == "\\":
-                index += 2
-                continue
-            if (state == "string" and char == '"') or (
-                state == "character" and char == "'"
-            ):
-                state = "code"
-        index += 1
-    raise MatchError("unterminated function body")
-
-
-def extract_function(text: str, symbol: str) -> str:
-    pattern = re.compile(
-        rf"(?m)^[ \t]*[^\n;{{}}]*\b{re.escape(symbol)}[ \t]*\([^;{{}}]*\)"
-        rf"[ \t]*(?:\n[ \t]*)?\{{"
-    )
-    matches = list(pattern.finditer(text))
-    if len(matches) != 1:
-        raise MatchError(f"expected one definition of {symbol}, found {len(matches)}")
-    match = matches[0]
-    opening_brace = text.find("{", match.start(), match.end())
-    end = _scan_balanced_body(text, opening_brace)
-    return text[match.start() : end].strip() + "\n"
 
 
 def command_output(command: list[str]) -> str:
@@ -968,8 +820,6 @@ def source_paths(config: dict[str, Any]) -> list[str]:
     overrides = config.get("source_flags", {})
     if not isinstance(overrides, dict):
         raise MatchError("source_flags must map C source paths to flag lists")
-    if overrides and config["kind"] == "probe":
-        raise MatchError("source_flags apply to complete C inputs, not extracted probes")
     for path, flags in overrides.items():
         if path not in sources or Path(path).suffix.lower() != ".c":
             raise MatchError(f"source_flags entry {path!r} is not a declared C input")
@@ -983,8 +833,6 @@ def source_paths(config: dict[str, Any]) -> list[str]:
     asm_overrides = config.get("source_assemblers", {})
     if not isinstance(asm_overrides, dict):
         raise MatchError("source_assemblers must map C source paths to assembler names")
-    if asm_overrides and config["kind"] == "probe":
-        raise MatchError("source_assemblers apply to complete C inputs, not extracted probes")
     for path, name in asm_overrides.items():
         if path not in sources or Path(path).suffix.lower() != ".c":
             raise MatchError(f"source_assemblers entry {path!r} is not a declared C input")
@@ -1039,8 +887,11 @@ def source_compiler_flags(config: dict[str, Any]) -> dict[str, list[str]] | None
 
 def declared_inputs(config: dict[str, Any]) -> set[str]:
     paths = set(source_paths(config)) | set(config.get("forced_includes", []))
-    if config["kind"] != "probe":
-        paths.add(config.get("symbol_file", str(SYMBOL_FILE.relative_to(ROOT))))
+    paths.add(
+        config["symbol_file"]
+        if "symbol_file" in config
+        else str(SYMBOL_FILE.relative_to(ROOT))
+    )
     if "linker_script" in config:
         paths.add(config["linker_script"])
     return paths
@@ -1090,7 +941,6 @@ def build_evidence(
             "artifact": "whole-artifact",
             "data": "initialized-data-ranges",
             "resident": "function-ranges",
-            "probe": "extracted-function",
         }[config["kind"]],
         "config_sha256": sha256_json(config),
         "reference_config_sha256": sha256_json(artifact),
@@ -1119,11 +969,6 @@ def build_evidence(
 
 
 def result_path(manifest: dict[str, Any], config: dict[str, Any]) -> Path:
-    if config["kind"] == "probe":
-        tools = manifest["toolchain"]
-        version = config.get("aspsx_version", tools["maspsx"]["aspsx_version"])
-        variant = f"gcc-{tools['compiler']['version']}-aspsx-{version}"
-        return BUILD / "probes" / config["name"] / variant / "result.json"
     directory = "artifacts" if config["kind"] in ("artifact", "data") else "namespaces"
     return BUILD / directory / config["name"] / "result.json"
 
@@ -1771,97 +1616,6 @@ def build_artifact(
             else None
         ),
         "ranges": range_comparison(expected, actual, ranges, symbols),
-        "candidate": str(candidate_binary.relative_to(ROOT)),
-    }
-    (output / "result.json").write_text(json.dumps(result, indent=2) + "\n")
-    return result
-
-
-def compiler_flags(probe: dict[str, Any], optimization: str | None) -> list[str]:
-    flags = list(probe["compiler_flags"])
-    if optimization is None:
-        return flags
-    flags = [flag for flag in flags if not re.fullmatch(r"-O(?:[0-3s]|fast)?", flag)]
-    flags.insert(0, f"-O{optimization}")
-    return flags
-
-
-def build_probe(
-    manifest: dict[str, Any],
-    toolchain: Toolchain,
-    probe: dict[str, Any],
-    aspsx_version: str,
-    references: Path,
-    optimization: str | None = None,
-) -> dict[str, Any]:
-    compiler = toolchain.compiler_version
-    linker = toolchain.binutils["ld"]
-
-    output = result_path(manifest, {**probe, "aspsx_version": aspsx_version}).parent
-    if optimization is not None:
-        output = output.with_name(
-            f"gcc-{compiler}-O{optimization}-aspsx-{aspsx_version}"
-        )
-    output.mkdir(parents=True, exist_ok=True)
-    source_path = ROOT / probe["source"]
-    source_text = probe.get("compile_prelude", "")
-    if source_text and not source_text.endswith("\n"):
-        source_text += "\n"
-    source_text += extract_function(source_path.read_text(), probe["symbol"])
-    extracted_source = output / f"{probe['symbol']}.c"
-    linked_object = output / f"{probe['symbol']}.elf"
-    candidate_binary = output / f"{probe['symbol']}.bin"
-    extracted_source.write_text(source_text)
-
-    flags = compiler_flags(probe, optimization)
-    object_file, dependencies = build_object(
-        toolchain,
-        {**probe, "compiler_flags": flags, "aspsx_version": aspsx_version},
-        extracted_source,
-        output / probe["symbol"],
-    )
-    binary_input = object_file
-    if link := probe.get("link"):
-        link_command = [
-            linker,
-            f"-Ttext={link['text_address']}",
-            "-e",
-            probe["symbol"],
-            "-o",
-            str(linked_object),
-        ]
-        for symbol, address in link.get("symbols", {}).items():
-            link_command.append(f"--defsym={symbol}={address}")
-        link_command.append(str(object_file))
-        run_checked(link_command)
-        binary_input = linked_object
-    extract_binary_section(toolchain, binary_input, ".text", candidate_binary)
-
-    expected = reference_bytes(manifest, references, probe)
-    expected_path = output / "retail.bin"
-    expected_path.write_bytes(expected)
-    comparison = compare_binary_files(
-        toolchain,
-        expected_path,
-        candidate_binary,
-        parse_int(probe["address"]),
-        output,
-        f"retail/{probe['symbol']}",
-        f"candidate/{probe['symbol']}",
-    )
-    result = {
-        **build_evidence(manifest, toolchain, probe, dependencies),
-        "symbol": probe["symbol"],
-        "source": probe["source"],
-        "source_sha256": sha256_file(source_path),
-        "extracted_source_sha256": sha256_bytes(source_text.encode()),
-        "region": probe["region"],
-        "address": probe["address"],
-        **comparison,
-        "compiler": compiler,
-        "compiler_flags": flags,
-        "optimization": optimization,
-        "aspsx_version": aspsx_version,
         "candidate": str(candidate_binary.relative_to(ROOT)),
     }
     (output / "result.json").write_text(json.dumps(result, indent=2) + "\n")
