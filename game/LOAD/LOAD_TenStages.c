@@ -8,10 +8,10 @@ enum
 
 static void LOAD_NativeAudio_SetStateAfterBankReload(u32 state)
 {
-	int isSameLatchedState = sdata->audioState == (s16)state;
+	int isSameLatchedState = audioState == (s16)state;
 	int isStoppedSong0State = (state == AUDIO_STOP_ALL) || (state == AUDIO_ADV_HUB) || (state == AUDIO_GARAGE_ENTRY);
 
-	if ((sdata->cseqBoolPlay == 0) && isSameLatchedState && isStoppedSong0State)
+	if ((cseqBoolPlay == 0) && isSameLatchedState && isStoppedSong0State)
 	{
 		// NOTE(aalhendi): Native can arrive here after LOAD_TenStages
 		// stopped song-0 CSEQ music for a bank reload while the retail
@@ -19,7 +19,7 @@ static void LOAD_NativeAudio_SetStateAfterBankReload(u32 state)
 		// so post-load menu/hub music is started again.
 		Voiceline_EmptyFunc();
 		Audio_SetState(state);
-		sdata->audioState = (s16)state;
+		audioState = (s16)state;
 		return;
 	}
 

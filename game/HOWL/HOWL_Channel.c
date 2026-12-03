@@ -1,9 +1,8 @@
 #include <common.h>
 
-// NOTE(aalhendi): The resident entry load uses a scalar binding; native keeps canonical storage.
-#ifndef HOWL_CHANNEL_CRITICAL_INITIAL
-#define HOWL_CHANNEL_CRITICAL_INITIAL (sdata->criticalSectionCount)
-#endif
+s32 criticalSectionCount CTR_PSX_MATCH_SECTION(".sbss.criticalSectionCount") = 0;
+// NOTE(aalhendi): HOWL_Channel shared the retail HOWL_Load TU, so ptrCseqHeader uses $gp.
+extern struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss");
 
 #ifndef HOWL_CHANNEL_AUDIO_INITIAL
 #define HOWL_CHANNEL_AUDIO_INITIAL  (sdata->boolAudioEnabled)
@@ -14,7 +13,7 @@
 
 void Smart_EnterCriticalSection(void)
 {
-	int count = HOWL_CHANNEL_CRITICAL_INITIAL;
+	int count = criticalSectionCount;
 	int previous;
 
 	previous = count;
@@ -22,7 +21,7 @@ void Smart_EnterCriticalSection(void)
 	CTR_PSX_KEEP_VALUE_RELAXED(count);
 
 	count = CTR_MipsAddLo(count, 1);
-	sdata->criticalSectionCount = count;
+	criticalSectionCount = count;
 	// Complete the store before testing whether to enter or leave the SDK section.
 	CTR_PSX_MEMORY_BARRIER();
 
@@ -34,7 +33,7 @@ void Smart_EnterCriticalSection(void)
 
 void Smart_ExitCriticalSection(void)
 {
-	int count = HOWL_CHANNEL_CRITICAL_INITIAL;
+	int count = criticalSectionCount;
 
 	if (count == 0)
 	{
@@ -42,7 +41,7 @@ void Smart_ExitCriticalSection(void)
 	}
 
 	count = CTR_MipsSubLo(count, 1);
-	sdata->criticalSectionCount = count;
+	criticalSectionCount = count;
 	// Complete the store before testing whether to enter or leave the SDK section.
 	CTR_PSX_MEMORY_BARRIER();
 
@@ -59,7 +58,7 @@ void Channel_SetVolume(struct ChannelAttr *attr, int volume, int LR)
 		volume = 0x3fff;
 	}
 
-	if (sdata->boolStereoEnabled == 1)
+	if (boolStereoEnabled == 1)
 	{
 		// NOTE(aalhendi): The clamp makes volume nonnegative; retail shifts the products logically.
 		attr->audioL = (u32)(volume * GAME_VOLUME_LR[0xFF - LR]) >> 8;
@@ -339,7 +338,7 @@ void Channel_ParseSongToChannels(void)
 
 	if (HOWL_CHANNEL_AUDIO_INITIAL == 0)
 		return;
-	if (sdata->ptrCseqHeader == 0)
+	if (ptrCseqHeader == 0)
 		return;
 	boolVolumeChange = 0;
 	for (songIndex = 0; songIndex < 2; songIndex++)

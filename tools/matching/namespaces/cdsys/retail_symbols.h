@@ -13,8 +13,6 @@
 #define CDSYS_DISC_ENABLED           cdsysUseDisc
 #define CDSYS_FINISHED               cdsysFinished
 #define CDSYS_CLEAR_INITIAL_STATUS() (cdsysInitialStatus[0] = 0)
-#define CDSYS_MUSIC_VOLUME           (cdsysMusicVolume[0])
-#define CDSYS_VOICE_VOLUME           (cdsysVoiceVolume[0])
 #define CDSYS_XNF_NAME               cdsysXnfName
 #define CDSYS_EXTRA_NAME             cdsysExtraName
 #define CDSYS_GAME_NAME              cdsysGameName
@@ -55,8 +53,6 @@ extern s32 cdsysUseDisc;
 extern s32 cdsysFinished;
 // Remaining arrays retain absolute addresses for status, settings and XA data.
 extern s16 cdsysInitialStatus[] asm("sdata_static+5564");
-extern u8 cdsysMusicVolume[] asm("sdata_static+2124");
-extern u8 cdsysVoiceVolume[] asm("sdata_static+2128");
 extern s32 cdsysLoadInProgress[] asm("sdata_static+312");
 extern char cdsysXnfName[16] asm("data+1628");
 extern char cdsysExtraName[24] asm("data+1664");

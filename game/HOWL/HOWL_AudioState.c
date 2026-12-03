@@ -1,26 +1,27 @@
 #include <common.h>
 
-#ifndef GAME_AUDIO_STATE
-#define GAME_AUDIO_STATE        (sdata->audioState)
-#define GAME_ADV_HUB_SONG_SET   (&sdata->advHubSongSet)
-#define GAME_REVERB_BOSS        (sdata->reverbModeBossID)
-#define GAME_REVERB_LEVEL       (data.reverbMode)
-#define GAME_SOUND_FADE_0       (sdata->SoundFadeInput[0])
-#define GAME_SOUND_FADE_1       (sdata->SoundFadeInput[1])
-#define GAME_AUDIO_DEFAULT_0    (sdata->audioDefaults[0])
-#define GAME_AUDIO_DEFAULT_1    (sdata->audioDefaults[1])
-#define GAME_AUDIO_DEFAULT_2    (sdata->audioDefaults[2])
-#define GAME_AUDIO_DEFAULT_3    (sdata->audioDefaults[3])
-#define GAME_AUDIO_DEFAULT_4    (sdata->audioDefaults[4])
-#define GAME_AUDIO_DEFAULT_5    (sdata->audioDefaults[5])
-#define GAME_AUDIO_DEFAULT_6    (sdata->audioDefaults[6])
-#define GAME_AUDIO_DEFAULT_7    (*(u8 *)&sdata->audioDefaults[7])
-#define GAME_AUDIO_DEFAULT_8    (sdata->audioDefaults[8])
-#define GAME_XA_CATEGORY        (sdata->XA_Playing_Category)
-#define GAME_XA_PAUSE_FRAME     (sdata->XA_PauseFrame)
-#define GAME_XA_OFFSET          (sdata->XA_CurrOffset)
-#define GAME_NTROPY_XA          (data.nTropyXA)
-#define GAME_NTROPY_VOICE_COUNT (sdata->nTropyVoiceCount)
+AudioState audioState CTR_PSX_MATCH_SECTION(".sbss.audioState") = AUDIO_NONE;
+s16 nTropyVoiceCount CTR_PSX_MATCH_SECTION(".sbss.nTropyVoiceCount") = 0;
+
+#ifndef GAME_ADV_HUB_SONG_SET
+#define GAME_ADV_HUB_SONG_SET (&sdata->advHubSongSet)
+#define GAME_REVERB_BOSS      (sdata->reverbModeBossID)
+#define GAME_REVERB_LEVEL     (data.reverbMode)
+#define GAME_SOUND_FADE_0     (sdata->SoundFadeInput[0])
+#define GAME_SOUND_FADE_1     (sdata->SoundFadeInput[1])
+#define GAME_AUDIO_DEFAULT_0  (sdata->audioDefaults[0])
+#define GAME_AUDIO_DEFAULT_1  (sdata->audioDefaults[1])
+#define GAME_AUDIO_DEFAULT_2  (sdata->audioDefaults[2])
+#define GAME_AUDIO_DEFAULT_3  (sdata->audioDefaults[3])
+#define GAME_AUDIO_DEFAULT_4  (sdata->audioDefaults[4])
+#define GAME_AUDIO_DEFAULT_5  (sdata->audioDefaults[5])
+#define GAME_AUDIO_DEFAULT_6  (sdata->audioDefaults[6])
+#define GAME_AUDIO_DEFAULT_7  (*(u8 *)&sdata->audioDefaults[7])
+#define GAME_AUDIO_DEFAULT_8  (sdata->audioDefaults[8])
+#define GAME_XA_CATEGORY      (sdata->XA_Playing_Category)
+#define GAME_XA_PAUSE_FRAME   (sdata->XA_PauseFrame)
+#define GAME_XA_OFFSET        (sdata->XA_CurrOffset)
+#define GAME_NTROPY_XA        (data.nTropyXA)
 #endif
 
 void Audio_SetState(u32 state)
@@ -111,18 +112,18 @@ void Audio_SetState_Safe(int state)
 	s32 savedState = state;
 	// NOTE(aalhendi): Load the old state in a0 while preserving the input across calls.
 	register s32 currentState CTR_PSX_REGISTER("$4");
-	currentState = GAME_AUDIO_STATE;
+	currentState = audioState;
 	if (savedState != currentState)
 	{
 		Voiceline_EmptyFunc();
 		Audio_SetState(savedState);
-		GAME_AUDIO_STATE = savedState;
+		audioState = savedState;
 	}
 }
 
 void Audio_AdvHub_SwapSong(int levelID)
 {
-	if ((GAME_AUDIO_STATE == AUDIO_ADV_HUB) && ((u32)levelID - GEM_STONE_VALLEY < 5))
+	if ((audioState == AUDIO_ADV_HUB) && ((u32)levelID - GEM_STONE_VALLEY < 5))
 	{
 		CseqMusic_AdvHubSwap(0, GAME_ADV_HUB_SONG_SET, 1 << ((u32)levelID - GEM_STONE_VALLEY));
 	}
@@ -198,7 +199,7 @@ void Audio_Update1(void)
 	struct GameTracker *entryGT = GAME_TRACKER;
 #endif
 
-	switch ((s16)((u16)GAME_AUDIO_STATE - 1))
+	switch ((s16)((u16)audioState - 1))
 	{
 	// NOTE(aalhendi): These idle cases retain the retail state interval.
 	case AUDIO_LOADING - 1:
@@ -463,17 +464,17 @@ void Audio_Update1(void)
 					s16 selectedXA;
 					b32 voiceCountInRange;
 					OtherFX_Play(0x5f, 0);
-					voiceLineIndex = GAME_NTROPY_VOICE_COUNT;
+					voiceLineIndex = nTropyVoiceCount;
 					selectedXA = GAME_NTROPY_XA[voiceLineIndex];
-					GAME_NTROPY_VOICE_COUNT += 1;
-					voiceCountInRange = GAME_NTROPY_VOICE_COUNT < 6;
+					nTropyVoiceCount += 1;
+					voiceCountInRange = nTropyVoiceCount < 6;
 					sdata->desiredXA_RaceEndIndex = selectedXA;
 					// NOTE(aalhendi): Retail stores the line before branching to
 					// reset the rotating counter; keep that halfword observable.
 					CTR_PSX_OBSERVE_MEMORY(sdata->desiredXA_RaceEndIndex);
 					if (!voiceCountInRange)
 					{
-						GAME_NTROPY_VOICE_COUNT = 0;
+						nTropyVoiceCount = 0;
 					}
 					goto FINISHED;
 				}

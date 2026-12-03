@@ -616,4 +616,31 @@ CTR_STATIC_ASSERT(OFFSETOF(struct GarageFX, soundIDCount) == 0x8);
 CTR_STATIC_ASSERT(sizeof(struct SongSeq) == 0x1C);
 CTR_STATIC_ASSERT(sizeof(struct Song) == 0x7C);
 
+extern u8 numAudioBanks;
+extern u8 bankLoadStage;
+extern s32 criticalSectionCount;
+extern s32 numBackup_ChannelStats;
+extern s32 OptionSlider_BoolPlay;
+extern s32 OptionSlider_Index;
+extern u32 OptionSlider_soundID;
+extern u8 songLoadStage;
+extern u8 boolStereoEnabled;
+extern u8 boolCanPlayVoicelines;
+extern AudioState audioState;
+extern s16 nTropyVoiceCount;
+extern s32 cseqBoolPlay;
+extern s32 howlChainState;
+
+// NOTE(aalhendi): External callers address these HOWL volume and table slots
+// absolutely on PSX; HOWL_Load and sibling HOWL units override to .sbss.
+extern u8 vol_FX CTR_PSX_MATCH_SECTION(".bss");
+extern struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".bss");
+extern u8 vol_Music CTR_PSX_MATCH_SECTION(".bss");
+extern u8 vol_Voice CTR_PSX_MATCH_SECTION(".bss");
+extern struct HowlHeader *ptrHowlHeader CTR_PSX_MATCH_SECTION(".bss");
+extern struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".bss");
+extern struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".bss");
+extern struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".bss");
+extern u16 *howl_bankOffsets CTR_PSX_MATCH_SECTION(".bss");
+
 #endif

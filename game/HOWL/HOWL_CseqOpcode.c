@@ -1,9 +1,9 @@
 #include <common.h>
 
-// NOTE(aalhendi): The resident unit binds the initial music-volume byte as a small-data scalar.
-#ifndef HOWL_CSEQ_MUSIC_VOLUME_INITIAL
-#define HOWL_CSEQ_MUSIC_VOLUME_INITIAL (sdata->vol_Music)
-#endif
+// NOTE(aalhendi): HOWL_CseqOpcode shared the retail HOWL_Load TU, so vol_Music
+// and howl_spuAddrs use $gp here.
+extern u8 vol_Music CTR_PSX_MATCH_SECTION(".sbss");
+extern struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".sbss");
 
 void cseq_opcode01_noteoff(struct SongSeq *seq)
 {
@@ -104,11 +104,13 @@ void howl_InitChannelAttr_Music(struct SongSeq *seq, struct ChannelAttr *attr, i
 			pitch = (u16)shortSample->pitch;
 		}
 
-		attr->spuStartAddr = (void *)(sdata->howl_spuAddrs[(u16)shortSample->spuIndex].spuAddr << 3);
+		attr->spuStartAddr = (void *)(howl_spuAddrs[(u16)shortSample->spuIndex].spuAddr << 3);
 		ad = 0x80ff;
 		attr->ad = ad;
 		attr->sr = 0x1fc2;
-		master = sdata->vol_Music;
+		// NOTE(aalhendi): Keep the music-volume load after the SPU attribute stores.
+		CTR_PSX_MEMORY_BARRIER();
+		master = vol_Music;
 		level = song->vol_Curr;
 		gain = master * level;
 		level = seq->vol_Curr;
@@ -134,8 +136,8 @@ void howl_InitChannelAttr_Music(struct SongSeq *seq, struct ChannelAttr *attr, i
 
 		// NOTE(aalhendi): The pitch call precedes volume sampling.
 		result = howl_InstrumentPitch(longSample->basePitch, index, seq->distort);
-		sampleAddr = sdata->howl_spuAddrs[(u16)longSample->spuIndex].spuAddr;
-		master = sdata->vol_Music;
+		sampleAddr = howl_spuAddrs[(u16)longSample->spuIndex].spuAddr;
+		master = vol_Music;
 		attr->spuStartAddr = (void *)(sampleAddr << 3);
 		attr->ad = longSample->ad;
 		attr->sr = longSample->sr;
@@ -185,7 +187,7 @@ void cseq_opcode_from06and07(struct SongSeq *seq)
 		}
 
 		// NOTE(aalhendi): Retail samples the current song volume for each matching channel.
-		sampleVol = CTR_MipsMulLo(CTR_MipsMulLo(sdata->vol_Music, GAME_SONG_POOL[seq->songPoolIndex].vol_Curr), seq->vol_Curr);
+		sampleVol = CTR_MipsMulLo(CTR_MipsMulLo(vol_Music, GAME_SONG_POOL[seq->songPoolIndex].vol_Curr), seq->vol_Curr);
 		Channel_SetVolume(&GAME_CHANNEL_ATTR_NEW[curr->channelID], CTR_MipsSra(CTR_MipsMulLo(sampleVol, curr->vol), 18), seq->LR);
 
 		// update volume
@@ -201,7 +203,7 @@ void cseq_opcode05_noteon(struct SongSeq *seq)
 	struct ChannelStats *stats;
 	struct ChannelAttr attr;
 
-	if (HOWL_CSEQ_MUSIC_VOLUME_INITIAL == 0)
+	if (vol_Music == 0)
 	{
 		return;
 	}

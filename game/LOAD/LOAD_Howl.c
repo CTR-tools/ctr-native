@@ -1,5 +1,7 @@
 #include <common.h>
 
+s32 howlChainState CTR_PSX_MATCH_SECTION(".sbss.howlChainState") = 0;
+
 int LOAD_HowlHeaderSectors(CdlFILE *cdlFileHWL, void *ptrDestination, int firstSector, int numSector)
 {
 	CdlLOC loc;
@@ -42,13 +44,13 @@ void LOAD_HowlCallback(u8 result, u8 *unk)
 
 	if (result == CdlComplete)
 	{
-		sdata->howlChainState = 0;
+		howlChainState = 0;
 		// NOTE(aalhendi): Retail does not move this store into the following jump's delay slot.
 		CTR_PSX_MEMORY_BARRIER();
 	}
 	else
 	{
-		sdata->howlChainState = -1;
+		howlChainState = -1;
 	}
 }
 
@@ -84,26 +86,22 @@ int LOAD_HowlSectorChainStart(CdlFILE *cdlFileHWL, void *ptrDestination, int fir
 
 	CdControl(CdlSetloc, (u8 *)&loc, buf);
 
-	sdata->howlChainState = 1;
+	howlChainState = 1;
 
 	CdReadCallback(LOAD_HowlCallback);
 	return (CdRead(numSector, ptrDestination, CdlModeSpeed) != 0);
 }
 
-#ifndef LOAD_HOWL_CHAIN_STATE_INITIAL
-#define LOAD_HOWL_CHAIN_STATE_INITIAL (sdata->howlChainState)
-#endif
-
 int LOAD_HowlSectorChainEnd(void)
 {
-	int howlChainState = LOAD_HOWL_CHAIN_STATE_INITIAL;
+	int state = howlChainState;
 
-	if (howlChainState == -1)
+	if (state == -1)
 	{
 		LOAD_HowlSectorChainStart((CdlFILE *)sdata->howlChainParams[0], (void *)sdata->howlChainParams[1], sdata->howlChainParams[2],
 		                          sdata->howlChainParams[3]);
 		return 0;
 	}
 
-	return (howlChainState == 0);
+	return (state == 0);
 }

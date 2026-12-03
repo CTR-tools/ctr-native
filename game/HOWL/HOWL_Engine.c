@@ -1,8 +1,6 @@
 #include <common.h>
 
-#ifndef GAME_ENGINE_FX_METADATA
-#define GAME_ENGINE_FX_METADATA       (sdata->howl_metaEngineFX)
-#define GAME_ENGINE_VOLUME_FX         (sdata->vol_FX)
+#ifndef GAME_ENGINE_DISTORTIONS
 #define GAME_ENGINE_DISTORTIONS       (data.distortConst_Engine)
 #define GAME_ENGINE_AUDIO_DEFAULTS    (sdata->audioDefaults)
 #define GAME_ENGINE_DISTANCE_DEFAULTS (&sdata->audioDefaults[2])
@@ -25,12 +23,12 @@ b32 EngineAudio_InitOnce(u32 soundID, u32 flags)
 		return 0;
 	}
 	id = soundID & 0xffff;
-	if (id >= (u32)GAME_HOWL_HEADER->numEngineFX)
+	if (id >= (u32)ptrHowlHeader->numEngineFX)
 	{
 		return 0;
 	}
-	ptrEngineFX = &GAME_ENGINE_FX_METADATA[id];
-	if (GAME_HOWL_SPU_ADDRS[ptrEngineFX->spuIndex].spuAddr == 0)
+	ptrEngineFX = &howl_metaEngineFX[id];
+	if (howl_spuAddrs[ptrEngineFX->spuIndex].spuAddr == 0)
 	{
 		return 0;
 	}
@@ -74,12 +72,12 @@ s16 EngineAudio_Recalculate(u32 soundID, u32 sfx)
 		return 0;
 	}
 	id = soundID & 0xffff;
-	if ((u32)GAME_HOWL_HEADER->numEngineFX <= id)
+	if ((u32)ptrHowlHeader->numEngineFX <= id)
 	{
 		return 0;
 	}
 	volume = HowlSfx_Volume(sfx);
-	ptrEngineFX = &GAME_ENGINE_FX_METADATA[id];
+	ptrEngineFX = &howl_metaEngineFX[id];
 	echo = HowlSfx_Echo(sfx);
 	distortion = HowlSfx_Distortion(sfx);
 	gGT = GAME_TRACKER;
@@ -92,7 +90,7 @@ s16 EngineAudio_Recalculate(u32 soundID, u32 sfx)
 	{
 		volume = (volume * 0x2d << 2) >> 8;
 	}
-	Channel_SetVolume(&channelAttr, GAME_ENGINE_VOLUME_FX * ptrEngineFX->volume * volume >> 10, LR);
+	Channel_SetVolume(&channelAttr, vol_FX * ptrEngineFX->volume * volume >> 10, LR);
 	if (distortion != HOWL_SFX_DISTORTION_NONE)
 	{
 		channelAttr.pitch = (u32)ptrEngineFX->pitch * (u32)GAME_ENGINE_DISTORTIONS[distortion] >> 0x10;
@@ -728,7 +726,7 @@ void EngineAudio_Stop(u32 soundID)
 	}
 
 	id = soundID & 0xffff;
-	if ((u32)GAME_HOWL_HEADER->numEngineFX <= id)
+	if ((u32)ptrHowlHeader->numEngineFX <= id)
 	{
 		return;
 	}

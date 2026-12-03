@@ -80,10 +80,6 @@
 #define GAME_CHANNEL_FREE            (sdata->channelFree)
 #define GAME_HOWL_CD_FILE            (sdata->KartHWL_CdFile)
 #define GAME_AUDIO_ENABLED           (sdata->boolAudioEnabled)
-#define GAME_HOWL_BANK_OFFSETS       (sdata->howl_bankOffsets)
-#define GAME_HOWL_HEADER             (sdata->ptrHowlHeader)
-#define GAME_CSEQ_HEADER             (sdata->ptrCseqHeader)
-#define GAME_HOWL_SPU_ADDRS          (sdata->howl_spuAddrs)
 #define GAME_GARAGE_SOUND_POOL       (sdata->garageSoundPool)
 #define GAME_MEMCARD_STATE           (sdata->memcard)
 #define GAME_MEMCARD_DIR_HEADER      (sdata->s_memcardDirHeader)
@@ -93,7 +89,6 @@
 #define GAME_MEMCARD_ICON_GHOST      (data.memcardIcon_Ghost)
 #define GAME_MEMCARD_ICON_HAND       (data.memcardIcon_PsyqHand)
 #define GAME_AUDIO_BANKS             (sdata->bank)
-#define GAME_AUDIO_BANK_COUNT        (sdata->numAudioBanks)
 #define GAME_HOWL_SAMPLE_BLOCK_NAME  (rdata.s_LoadSampleBlock)
 #endif
 
@@ -116,10 +111,6 @@
 #ifndef GAME_WUMPA_HUD_VIEWPORT_2P
 #define GAME_WUMPA_HUD_VIEWPORT_2P   (sdata->multiplayerWumpaHudData[0])
 #define GAME_WUMPA_HUD_VIEWPORT_3P4P (sdata->multiplayerWumpaHudData[1])
-#endif
-
-#ifndef GAME_MUSIC_PLAYING_INITIAL
-#define GAME_MUSIC_PLAYING_INITIAL (sdata->cseqBoolPlay)
 #endif
 
 #ifndef GAME_MUSIC_LOAD_STAGE_INITIAL
@@ -176,9 +167,6 @@
 // PSX while Timer.c overrides to .sbss.
 extern s32 rcntTotalUnits CTR_PSX_MATCH_SECTION(".bss");
 extern b16 boolHasLoadedOptions;
-#ifndef GAME_BANK_LOAD_STAGE_INITIAL
-#define GAME_BANK_LOAD_STAGE_INITIAL (sdata->bankLoadStage)
-#endif
 
 #ifndef GAME_BATTLE_CAMERA_HEIGHTS
 #define GAME_BATTLE_CAMERA_HEIGHTS (data.Spin360_heightOffset_cameraPos)
@@ -201,7 +189,7 @@ extern b16 boolHasLoadedOptions;
 #define GAME_AUDIO_BANK_COUNT_LOAD_AFTER(result, dependency) \
 	do                                                       \
 	{                                                        \
-		(result) = GAME_AUDIO_BANK_COUNT;                    \
+		(result) = numAudioBanks;                            \
 		(void)(dependency);                                  \
 	} while (0)
 #endif

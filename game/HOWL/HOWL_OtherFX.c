@@ -1,11 +1,5 @@
 #include <common.h>
 
-#ifndef HOWL_OTHER_FX_METADATA
-#define HOWL_OTHER_FX_METADATA     (sdata->howl_metaOtherFX)
-#define HOWL_OTHER_FX_VOLUME       (sdata->vol_FX)
-#define HOWL_OTHER_FX_VOICE_VOLUME (sdata->vol_Voice)
-#endif
-
 int CountSounds(void)
 {
 	// watch it increase when scrolling in main menu
@@ -54,10 +48,10 @@ int OtherFX_Play_LowLevel(u32 incomingSound, u8 incomingAntiSpam, u32 flags)
 	if (GAME_AUDIO_ENABLED == 0)
 		return 0;
 	id = soundID & 0xffff;
-	if (id >= (u32)GAME_HOWL_HEADER->numOtherFX)
+	if (id >= (u32)ptrHowlHeader->numOtherFX)
 		return 0;
-	ptrOtherFX = &HOWL_OTHER_FX_METADATA[id];
-	if (GAME_HOWL_SPU_ADDRS[ptrOtherFX->spuIndex].spuAddr == 0)
+	ptrOtherFX = &howl_metaOtherFX[id];
+	if (howl_spuAddrs[ptrOtherFX->spuIndex].spuAddr == 0)
 		return 0;
 
 	volume = HowlSfx_Volume(flags);
@@ -124,19 +118,19 @@ u32 OtherFX_Modify(u32 soundId, u32 flags)
 		return 0;
 
 	id = soundId & 0xffff;
-	if (id >= (u32)GAME_HOWL_HEADER->numOtherFX)
+	if (id >= (u32)ptrHowlHeader->numOtherFX)
 		return 0;
 
-	ptrOtherFX = &HOWL_OTHER_FX_METADATA[id];
+	ptrOtherFX = &howl_metaOtherFX[id];
 	volume = HowlSfx_Volume(flags);
 	distort = HowlSfx_Distortion(flags);
 	echo = (u16)HowlSfx_Echo(flags);
 	LR = (u16)HowlSfx_LR(flags);
 
 	if ((ptrOtherFX->flags & 4) != 0)
-		modify = HOWL_OTHER_FX_VOICE_VOLUME;
+		modify = vol_Voice;
 	else
-		modify = HOWL_OTHER_FX_VOLUME;
+		modify = vol_FX;
 
 	gain = ptrOtherFX->volume;
 	product = modify * gain;

@@ -1,5 +1,7 @@
 #include <common.h>
 
+s32 cseqBoolPlay CTR_PSX_MATCH_SECTION(".sbss.cseqBoolPlay") = 0;
+
 void Music_SetIntro(void)
 {
 	struct Bank thisBank;
@@ -369,7 +371,7 @@ PARSE_FINISH:
 void Music_SetDefaults(void)
 {
 	// no music playing
-	sdata->cseqBoolPlay = false;
+	cseqBoolPlay = false;
 	sdata->cseqHighestIndex = -1;
 	sdata->cseqTempo = 0;
 	// NOTE(aalhendi): Retail leaves the return delay slot empty after these stores.
@@ -387,7 +389,7 @@ void Music_Adjust(u32 songID, s32 newTempo, struct SongSet *set, u32 songSetActi
 	register u32 rawSong CTR_PSX_REGISTER("$16") = songID;
 
 	// NOTE(aalhendi): The entry binding keeps the playing-state load before the stack frame.
-	if (GAME_MUSIC_PLAYING_INITIAL != 0)
+	if (cseqBoolPlay != 0)
 	{
 		u32 currentSong = sdata->cseqHighestIndex;
 		if (currentSong != (u16)rawSong)
@@ -405,7 +407,7 @@ void Music_Adjust(u32 songID, s32 newTempo, struct SongSet *set, u32 songSetActi
 	if (sdata->cseqHighestIndex != selectedSong)
 	{
 		CseqMusic_Start(selectedSong, newTempo, set, songSetActiveBits, 1);
-		sdata->cseqBoolPlay = true;
+		cseqBoolPlay = true;
 		sdata->cseqHighestIndex = selectedSong;
 		sdata->cseqTempo = newTempo;
 	}
@@ -414,7 +416,7 @@ void Music_Adjust(u32 songID, s32 newTempo, struct SongSet *set, u32 songSetActi
 // happens during "FINAL LAP!"
 void Music_LowerVolume(void)
 {
-	if (GAME_MUSIC_PLAYING_INITIAL != 0)
+	if (cseqBoolPlay != 0)
 	{
 		// NOTE(aalhendi): Retail loads the song argument in each volume arm before their shared call.
 		if ((sdata->cseqHighestIndex - 1u) < 2u)
@@ -431,7 +433,7 @@ void Music_LowerVolume(void)
 // after "FINAL LAP!" is done
 void Music_RaiseVolume(void)
 {
-	if (GAME_MUSIC_PLAYING_INITIAL != 0)
+	if (cseqBoolPlay != 0)
 	{
 		if ((sdata->cseqHighestIndex - 1u) < 2u)
 		{
@@ -447,7 +449,7 @@ void Music_RaiseVolume(void)
 void Music_Restart(void)
 {
 	// if cseq music is playing
-	if (GAME_MUSIC_PLAYING_INITIAL != 0)
+	if (cseqBoolPlay != 0)
 	{
 		CseqMusic_Restart(sdata->cseqHighestIndex, 8);
 	}
@@ -456,20 +458,20 @@ void Music_Restart(void)
 void Music_Stop(void)
 {
 	// quit if no music is playing
-	if (GAME_MUSIC_PLAYING_INITIAL == 0)
+	if (cseqBoolPlay == 0)
 	{
 		return;
 	}
 
 	CseqMusic_Stop(sdata->cseqHighestIndex & 0xffff);
 
-	sdata->cseqBoolPlay = 0;
+	cseqBoolPlay = 0;
 	sdata->cseqHighestIndex = -1;
 }
 
 void Music_Start(u32 songID)
 {
-	sdata->cseqBoolPlay = true;
+	cseqBoolPlay = true;
 
 	// set highest song index
 	sdata->cseqHighestIndex = songID & 0xffff;
@@ -479,7 +481,7 @@ void Music_Start(u32 songID)
 
 void Music_End(void)
 {
-	sdata->cseqBoolPlay = false;
+	cseqBoolPlay = false;
 
 	// no songs are playing
 	sdata->cseqHighestIndex = -1;

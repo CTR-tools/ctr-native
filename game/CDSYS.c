@@ -12,12 +12,6 @@
 #ifndef CDSYS_CLEAR_INITIAL_STATUS
 #define CDSYS_CLEAR_INITIAL_STATUS() CTR_WriteU16LE(&sdata->unused400[0], 0)
 #endif
-#ifndef CDSYS_MUSIC_VOLUME
-#define CDSYS_MUSIC_VOLUME (sdata->vol_Music)
-#endif
-#ifndef CDSYS_VOICE_VOLUME
-#define CDSYS_VOICE_VOLUME (sdata->vol_Voice)
-#endif
 #ifndef CDSYS_XNF_NAME
 #define CDSYS_XNF_NAME   (data.s_XA_ENG_XNF)
 #define CDSYS_EXTRA_NAME (data.s_XA_ENG_EXTRA)
@@ -833,7 +827,7 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 	if (CDSYS_DISC_ENABLED == 0)
 	{
 #if defined(CTR_NATIVE)
-		int nativeVol = (categoryID == CDSYS_XA_TYPE_MUSIC) ? sdata->vol_Music : sdata->vol_Voice;
+		int nativeVol = (categoryID == CDSYS_XA_TYPE_MUSIC) ? vol_Music : vol_Voice;
 
 		// NOTE(aalhendi): Native CD has no CD-XA IRQ stream. Feed extracted
 		// XA assets to the native audio backend and synthesize the minimal
@@ -899,12 +893,12 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 	if (categoryID == CDSYS_XA_TYPE_MUSIC)
 	{
 		CTR_PSX_CLOBBER("$2");
-		vol = CDSYS_MUSIC_VOLUME << CDSYS_XA_VOLUME_SHIFT;
+		vol = vol_Music << CDSYS_XA_VOLUME_SHIFT;
 	}
 	else
 	{
 		CTR_PSX_CLOBBER("$2");
-		vol = CDSYS_VOICE_VOLUME << CDSYS_XA_VOLUME_SHIFT;
+		vol = vol_Voice << CDSYS_XA_VOLUME_SHIFT;
 	}
 
 	CDSYS_CALLBACK_STATE->XA_VolumeBitshift = vol;

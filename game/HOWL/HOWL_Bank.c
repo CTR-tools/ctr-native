@@ -1,11 +1,14 @@
 #include <common.h>
 
+u8 numAudioBanks CTR_PSX_MATCH_SECTION(".sbss.numAudioBanks") = 0;
+u8 bankLoadStage CTR_PSX_MATCH_SECTION(".sbss.bankLoadStage") = 0;
+
 void Bank_ResetAllocator()
 {
-	sdata->numAudioBanks = 0;
+	numAudioBanks = 0;
 	sdata->audioAllocPtr = 0x202;
-	sdata->bankLoadStage = 4; // Stage 4: Finished
-	CTR_PSX_OBSERVE_MEMORY(sdata->bankLoadStage);
+	bankLoadStage = 4; // Stage 4: Finished
+	CTR_PSX_OBSERVE_MEMORY(bankLoadStage);
 }
 
 int Bank_Alloc(int bankID, struct Bank *ptrBank)
@@ -17,7 +20,7 @@ int Bank_Alloc(int bankID, struct Bank *ptrBank)
 	if (GAME_AUDIO_ENABLED == 0)
 	{
 		// Stage 4: Complete
-		sdata->bankLoadStage = 4;
+		bankLoadStage = 4;
 		return 1;
 	}
 
@@ -33,7 +36,7 @@ int Bank_Alloc(int bankID, struct Bank *ptrBank)
 		sdata->bankFlags = 0;
 	}
 
-	bankOffset = GAME_HOWL_BANK_OFFSETS[bankID & 0xffff];
+	bankOffset = howl_bankOffsets[bankID & 0xffff];
 	sdata->ptrLastBank = ptrBank;
 	sdata->bankSectorOffset = bankOffset;
 	// NOTE(aalhendi): Retail publishes the sector offset before pushing the allocator state.
@@ -58,7 +61,7 @@ int Bank_Alloc(int bankID, struct Bank *ptrBank)
 	// NOTE(aalhendi): Keep success in v0 for the allocation-failure branch slot.
 	CTR_PSX_OBSERVE_VALUE(result);
 	sdata->ptrSampleBlock1 = sampleBlock;
-	sdata->bankLoadStage = 0;
+	bankLoadStage = 0;
 	// NOTE(aalhendi): Finish the stage write before the return jump.
 	CTR_PSX_MEMORY_BARRIER();
 	return result;
@@ -80,14 +83,16 @@ int Bank_AssignSpuAddrs()
 	register s32 stageDone CTR_PSX_REGISTER("$17") = 4;
 
 	// if Stage 4: Complete
-	if (GAME_BANK_LOAD_STAGE_INITIAL == stageDone)
+	if (bankLoadStage == stageDone)
 	{
 		return 1;
 	}
 
 	// NOTE(aalhendi): Explicit dispatch keeps the saved stage-one comparison in retail order.
 	{
-		s32 stage = sdata->bankLoadStage;
+		s32 stage;
+		CTR_PSX_RELOAD(bankLoadStage);
+		stage = bankLoadStage;
 		stageOne = 1;
 		if (stage == stageOne)
 			goto stage1;
@@ -114,8 +119,8 @@ stage0:
 	if (ret != 0)
 	{
 		// go to next stage
-		sdata->bankLoadStage = stageOne;
-		CTR_PSX_OBSERVE_MEMORY(sdata->bankLoadStage);
+		bankLoadStage = stageOne;
+		CTR_PSX_OBSERVE_MEMORY(bankLoadStage);
 	}
 
 	goto stageExit;
@@ -151,7 +156,7 @@ stage1:
 			sampleIndex = sampleEntry[1];
 			count = sampleBlock->numSamples;
 			// NOTE(aalhendi): Both targets use 32-bit pointers; offset-first addition preserves retail operands.
-			entry = (struct SpuAddrEntry *)(((u32)sampleIndex << 2) + (u32)GAME_HOWL_SPU_ADDRS);
+			entry = (struct SpuAddrEntry *)(((u32)sampleIndex << 2) + (u32)howl_spuAddrs);
 			count = i < count;
 			// NOTE(aalhendi): Retail compares the next index before reading the sample size.
 			CTR_PSX_DEPEND_VALUE(entry, count);
@@ -174,8 +179,8 @@ stage1:
 		if ((u32)sdata->ptrLastBank->max < (u32)sdata->audioAllocSize)
 		{
 			// Stage 4: Complete
-			sdata->bankLoadStage = 4;
-			CTR_PSX_OBSERVE_MEMORY(sdata->bankLoadStage);
+			bankLoadStage = 4;
+			CTR_PSX_OBSERVE_MEMORY(bankLoadStage);
 			return 1;
 		}
 	}
@@ -222,7 +227,7 @@ stage1:
 		if (loopHeader->numSamples != 0)
 		{
 			u32 more;
-			spuBase = GAME_HOWL_SPU_ADDRS;
+			spuBase = howl_spuAddrs;
 			do
 			{
 				u16 *spuIndexArr = SBHEADER_GETARR(loopHeader);
@@ -242,8 +247,8 @@ stage1:
 		}
 	}
 
-	sdata->bankLoadStage = 2;
-	CTR_PSX_OBSERVE_MEMORY(sdata->bankLoadStage);
+	bankLoadStage = 2;
+	CTR_PSX_OBSERVE_MEMORY(bankLoadStage);
 
 	goto stageExit;
 
@@ -265,8 +270,8 @@ stage2:
 		SpuWrite((u8 *)((int)sdata->ptrSampleBlock2 + 0x800), (u32)sdata->audioAllocSize);
 	}
 
-	sdata->bankLoadStage = 3;
-	CTR_PSX_OBSERVE_MEMORY(sdata->bankLoadStage);
+	bankLoadStage = 3;
+	CTR_PSX_OBSERVE_MEMORY(bankLoadStage);
 
 	goto stageExit;
 
@@ -288,11 +293,11 @@ stage3:
 	// SPU Transfer done, remove bank from RAM
 	MEMPACK_PopState();
 
-	sdata->bankLoadStage = stageDone;
+	bankLoadStage = stageDone;
 	goto stageExit;
 
 stageExit:
-	return sdata->bankLoadStage == 4;
+	return bankLoadStage == 4;
 }
 
 void Bank_Destroy(struct Bank *ptrLastBank)
@@ -328,7 +333,7 @@ void Bank_ClearInRange(u16 min, u16 max)
 	register u32 upper CTR_PSX_REGISTER("$4");
 	register u32 sum CTR_PSX_REGISTER("$5");
 
-	header = GAME_HOWL_HEADER;
+	header = ptrHowlHeader;
 	// NOTE(aalhendi): Retail loads the header before adding these bounds in order.
 	CTR_PSX_ADD_U32(sum, min, max);
 	CTR_PSX_DEPEND_VALUE(sum, header);
@@ -340,7 +345,7 @@ void Bank_ClearInRange(u16 min, u16 max)
 	lower = (u16)min;
 	upper = (u16)sum;
 	loopHeader = header;
-	sae = GAME_HOWL_SPU_ADDRS;
+	sae = howl_spuAddrs;
 	do
 	{
 		if (sae->spuAddr >= lower && sae->spuAddr < upper)
@@ -373,8 +378,8 @@ int Bank_Load(int bankID, struct Bank *ptrBank)
 		return 0;
 	}
 	// NOTE(aalhendi): Retail rereads the count after checking capacity.
-	CTR_PSX_RELOAD(sdata->numAudioBanks);
-	numBanks = GAME_AUDIO_BANK_COUNT;
+	CTR_PSX_RELOAD(numAudioBanks);
+	numBanks = numAudioBanks;
 	bankBase = GAME_AUDIO_BANKS;
 	bankBase[numBanks].bankID = bankID & 0xffff;
 	if ((bankBase[numBanks].flags & 3) != 0)
@@ -386,18 +391,18 @@ int Bank_Load(int bankID, struct Bank *ptrBank)
 		return 0;
 	}
 	// NOTE(aalhendi): Retail returns the bank index in the first byte only.
-	*(u8 *)ptrBank = GAME_AUDIO_BANK_COUNT++;
+	*(u8 *)ptrBank = numAudioBanks++;
 	return 1;
 }
 
 int Bank_DestroyLast()
 {
-	u8 count = GAME_AUDIO_BANK_COUNT;
+	u8 count = numAudioBanks;
 
 	if (count != 0)
 	{
 		count--;
-		GAME_AUDIO_BANK_COUNT = count;
+		numAudioBanks = count;
 		Bank_Destroy(&GAME_AUDIO_BANKS[count]);
 		return 1;
 	}
@@ -410,9 +415,9 @@ void Bank_DestroyUntilIndex(int index)
 	u16 bankID = index;
 	u32 slot;
 
-	while (GAME_AUDIO_BANK_COUNT != 0)
+	while (numAudioBanks != 0)
 	{
-		slot = GAME_AUDIO_BANK_COUNT;
+		slot = numAudioBanks;
 		slot--;
 		// NOTE(aalhendi): Keep the decrement before the shift instead of folding it into the array base.
 		CTR_PSX_OBSERVE_VALUE(slot);
@@ -429,7 +434,7 @@ void Bank_DestroyUntilIndex(int index)
 
 void Bank_DestroyAll()
 {
-	u8 count = GAME_AUDIO_BANK_COUNT;
+	u8 count = numAudioBanks;
 
 	if (count == 0)
 	{
@@ -438,6 +443,6 @@ void Bank_DestroyAll()
 	do
 	{
 		Bank_DestroyLast();
-		count = GAME_AUDIO_BANK_COUNT;
+		count = numAudioBanks;
 	} while (count != 0);
 }

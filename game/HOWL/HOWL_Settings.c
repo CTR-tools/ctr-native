@@ -1,19 +1,25 @@
 #include <common.h>
 
+s32 OptionSlider_BoolPlay CTR_PSX_MATCH_SECTION(".sbss.OptionSlider_BoolPlay") = 0;
+s32 OptionSlider_Index CTR_PSX_MATCH_SECTION(".sbss.OptionSlider_Index") = 0;
+u32 OptionSlider_soundID CTR_PSX_MATCH_SECTION(".sbss.OptionSlider_soundID") = 0;
+u8 boolStereoEnabled CTR_PSX_MATCH_SECTION(".sbss.boolStereoEnabled") = 0;
+
+// NOTE(aalhendi): HOWL_Settings shared the retail HOWL_Load TU, so these five
+// volume and metadata globals use $gp here.
+extern u8 vol_FX CTR_PSX_MATCH_SECTION(".sbss");
+extern u8 vol_Music CTR_PSX_MATCH_SECTION(".sbss");
+extern u8 vol_Voice CTR_PSX_MATCH_SECTION(".sbss");
+extern struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".sbss");
+extern struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".sbss");
+
 #ifndef HOWL_AUDIO_ENABLED
 #define HOWL_AUDIO_ENABLED   sdata->boolAudioEnabled
-#define HOWL_STEREO          sdata->boolStereoEnabled
-#define HOWL_VOLUME_FX       sdata->vol_FX
-#define HOWL_VOLUME_MUSIC    sdata->vol_Music
-#define HOWL_VOLUME_VOICE    sdata->vol_Voice
 #define HOWL_CHANNELS        sdata->channelTaken
 #define HOWL_CHANNEL_UPDATES sdata->ChannelUpdateFlags
 #define HOWL_CHANNEL_ATTRS   sdata->channelAttrNew
 #define HOWL_SONG_SEQUENCES  sdata->songSeq
 #define HOWL_SONGS           sdata->songPool
-#define HOWL_SLIDER_PLAYING  sdata->OptionSlider_BoolPlay
-#define HOWL_SLIDER_ROW      sdata->OptionSlider_Index
-#define HOWL_SLIDER_SOUND    sdata->OptionSlider_soundID
 #endif
 
 b32 howl_Disable(void)
@@ -29,7 +35,7 @@ b32 howl_Disable(void)
 
 void UpdateChannelVol_EngineFX(struct EngineFX *engineFX, struct ChannelAttr *attr, u32 vol, s32 LR)
 {
-	u32 fxVolume = HOWL_VOLUME_FX;
+	u32 fxVolume = vol_FX;
 	Channel_SetVolume(attr, (fxVolume * engineFX->volume * vol) >> 10, LR);
 }
 
@@ -41,11 +47,11 @@ void UpdateChannelVol_OtherFX(struct OtherFX *otherFX, struct ChannelAttr *attr,
 
 	if ((otherFX->flags & 4) != 0)
 	{
-		otherVol = HOWL_VOLUME_VOICE;
+		otherVol = vol_Voice;
 	}
 	else
 	{
-		otherVol = HOWL_VOLUME_FX;
+		otherVol = vol_FX;
 	}
 
 	// NOTE(aalhendi): Retail finishes the wrapping gain before preparing call arguments.
@@ -72,7 +78,7 @@ void UpdateChannelVol_Music(struct SongSeq *seq, struct ChannelAttr *attr, s32 i
 		register s32 level CTR_PSX_REGISTER("$2");
 		register struct SampleDrums *sample CTR_PSX_REGISTER("$2");
 
-		master = HOWL_VOLUME_MUSIC;
+		master = vol_Music;
 		level = song->vol_Curr;
 		product = master * level;
 		level = seq->vol_Curr;
@@ -91,7 +97,7 @@ void UpdateChannelVol_Music(struct SongSeq *seq, struct ChannelAttr *attr, s32 i
 		register s32 offset CTR_PSX_REGISTER("$2");
 		register s32 instrument CTR_PSX_REGISTER("$3");
 
-		master = HOWL_VOLUME_MUSIC;
+		master = vol_Music;
 		level = song->vol_Curr;
 		product = master * level;
 		level = seq->vol_Curr;
@@ -126,12 +132,12 @@ void UpdateChannelVol_EngineFX_All(void)
 		if (curr->type == HOWL_CHANNEL_TYPE_ENGINE_FX)
 		{
 			HOWL_CHANNEL_UPDATES[curr->channelID] |= HOWL_CHANNEL_UPDATE_VOLUME;
-			UpdateChannelVol_EngineFX(&sdata->howl_metaEngineFX[curr->soundID & 0xffff], &HOWL_CHANNEL_ATTRS[curr->channelID], curr->vol, curr->LR);
+			UpdateChannelVol_EngineFX(&howl_metaEngineFX[curr->soundID & 0xffff], &HOWL_CHANNEL_ATTRS[curr->channelID], curr->vol, curr->LR);
 		}
 		else if (curr->type == HOWL_CHANNEL_TYPE_OTHER_FX)
 		{
 			HOWL_CHANNEL_UPDATES[curr->channelID] |= HOWL_CHANNEL_UPDATE_VOLUME;
-			UpdateChannelVol_OtherFX(&sdata->howl_metaOtherFX[curr->soundID & 0xffff], &HOWL_CHANNEL_ATTRS[curr->channelID], curr->vol, curr->LR);
+			UpdateChannelVol_OtherFX(&howl_metaOtherFX[curr->soundID & 0xffff], &HOWL_CHANNEL_ATTRS[curr->channelID], curr->vol, curr->LR);
 		}
 	}
 }
@@ -172,7 +178,7 @@ void UpdateChannelVol_OtherFX_All(void)
 		HOWL_CHANNEL_UPDATES[curr->channelID] |= HOWL_CHANNEL_UPDATE_VOLUME;
 
 		attr = &HOWL_CHANNEL_ATTRS[curr->channelID];
-		UpdateChannelVol_OtherFX(&sdata->howl_metaOtherFX[curr->soundID & 0xffff], attr, curr->vol, curr->LR);
+		UpdateChannelVol_OtherFX(&howl_metaOtherFX[curr->soundID & 0xffff], attr, curr->vol, curr->LR);
 	}
 }
 
@@ -183,15 +189,15 @@ s32 howl_VolumeGet(s32 type)
 	{
 	case HOWL_VOLUME_TYPE_FX:
 	{
-		return HOWL_VOLUME_FX;
+		return vol_FX;
 	}
 	case HOWL_VOLUME_TYPE_MUSIC:
 	{
-		return HOWL_VOLUME_MUSIC;
+		return vol_Music;
 	}
 	case HOWL_VOLUME_TYPE_VOICE:
 	{
-		return HOWL_VOLUME_VOICE;
+		return vol_Voice;
 	}
 	}
 	return 0;
@@ -205,33 +211,33 @@ void howl_VolumeSet(s32 type, u8 vol)
 	{
 	case HOWL_VOLUME_TYPE_FX:
 	{
-		if (HOWL_VOLUME_FX == vol)
+		if (vol_FX == vol)
 		{
 			return;
 		}
-		HOWL_VOLUME_FX = vol;
+		vol_FX = vol;
 		Smart_EnterCriticalSection();
 		UpdateChannelVol_EngineFX_All();
 		break;
 	}
 	case HOWL_VOLUME_TYPE_MUSIC:
 	{
-		if (HOWL_VOLUME_MUSIC == vol)
+		if (vol_Music == vol)
 		{
 			return;
 		}
-		HOWL_VOLUME_MUSIC = vol;
+		vol_Music = vol;
 		Smart_EnterCriticalSection();
 		UpdateChannelVol_Music_All();
 		break;
 	}
 	case HOWL_VOLUME_TYPE_VOICE:
 	{
-		if (HOWL_VOLUME_VOICE == vol)
+		if (vol_Voice == vol)
 		{
 			return;
 		}
-		HOWL_VOLUME_VOICE = vol;
+		vol_Voice = vol;
 		Smart_EnterCriticalSection();
 		UpdateChannelVol_OtherFX_All();
 		break;
@@ -247,20 +253,20 @@ void howl_VolumeSet(s32 type, u8 vol)
 
 s32 howl_ModeGet(void)
 {
-	return HOWL_STEREO;
+	return boolStereoEnabled;
 }
 
 void howl_ModeSet(s32 newMode)
 {
-	HOWL_STEREO = newMode;
+	boolStereoEnabled = newMode;
 }
 
 void OptionsMenu_TestSound(s32 newRow, b32 newBoolPlay)
 {
 	// Stop the previous row's preview before changing the slider selection.
-	if (HOWL_SLIDER_PLAYING && newRow != HOWL_SLIDER_ROW)
+	if (OptionSlider_BoolPlay && newRow != OptionSlider_Index)
 	{
-		switch (HOWL_SLIDER_ROW)
+		switch (OptionSlider_Index)
 		{
 		case HOWL_VOLUME_TYPE_FX:
 		{
@@ -281,10 +287,10 @@ void OptionsMenu_TestSound(s32 newRow, b32 newBoolPlay)
 		}
 		case HOWL_VOLUME_TYPE_VOICE:
 		{
-			if (HOWL_SLIDER_SOUND)
+			if (OptionSlider_soundID)
 			{
-				OtherFX_Stop1(HOWL_SLIDER_SOUND);
-				HOWL_SLIDER_SOUND = 0;
+				OtherFX_Stop1(OptionSlider_soundID);
+				OptionSlider_soundID = 0;
 			}
 			break;
 		}
@@ -292,7 +298,7 @@ void OptionsMenu_TestSound(s32 newRow, b32 newBoolPlay)
 	}
 	// NOTE(aalhendi): Re-read preview state after stop calls; retail does not
 	// cache the playing flag or selected row across those calls.
-	if (newBoolPlay != HOWL_SLIDER_PLAYING || newRow != HOWL_SLIDER_ROW)
+	if (newBoolPlay != OptionSlider_BoolPlay || newRow != OptionSlider_Index)
 	{
 		if (newBoolPlay)
 		{
@@ -319,7 +325,7 @@ void OptionsMenu_TestSound(s32 newRow, b32 newBoolPlay)
 		}
 		else
 		{
-			switch (HOWL_SLIDER_ROW)
+			switch (OptionSlider_Index)
 			{
 			case HOWL_VOLUME_TYPE_FX:
 			{
@@ -340,20 +346,20 @@ void OptionsMenu_TestSound(s32 newRow, b32 newBoolPlay)
 			}
 			case HOWL_VOLUME_TYPE_VOICE:
 			{
-				if (HOWL_SLIDER_SOUND)
+				if (OptionSlider_soundID)
 				{
-					OtherFX_Stop1(HOWL_SLIDER_SOUND);
-					HOWL_SLIDER_SOUND = 0;
+					OtherFX_Stop1(OptionSlider_soundID);
+					OptionSlider_soundID = 0;
 				}
 				break;
 			}
 			}
 		}
-		HOWL_SLIDER_PLAYING = newBoolPlay;
-		HOWL_SLIDER_ROW = newRow;
+		OptionSlider_BoolPlay = newBoolPlay;
+		OptionSlider_Index = newRow;
 	}
 	// Voice preview alternates the followed driver's clips every 25 frames.
-	if (HOWL_SLIDER_PLAYING && HOWL_SLIDER_ROW == HOWL_VOLUME_TYPE_VOICE)
+	if (OptionSlider_BoolPlay && OptionSlider_Index == HOWL_VOLUME_TYPE_VOICE)
 	{
 		struct GameTracker *gGT = GAME_TRACKER;
 		u32 frames = gGT->frameTimer_MainFrame_ResetDB;
@@ -361,11 +367,11 @@ void OptionsMenu_TestSound(s32 newRow, b32 newBoolPlay)
 		{
 			if (frames == (frames / 50) * 50)
 			{
-				HOWL_SLIDER_SOUND = OtherFX_Play((u16)((u16)GAME_CHARACTER_IDS[gGT->cameraDC[0].driverToFollow->driverID] + 0x1c), 0);
+				OptionSlider_soundID = OtherFX_Play((u16)((u16)GAME_CHARACTER_IDS[gGT->cameraDC[0].driverToFollow->driverID] + 0x1c), 0);
 			}
 			else
 			{
-				HOWL_SLIDER_SOUND = OtherFX_Play((u16)((u16)GAME_CHARACTER_IDS[gGT->cameraDC[0].driverToFollow->driverID] + 0x2c), 0);
+				OptionSlider_soundID = OtherFX_Play((u16)((u16)GAME_CHARACTER_IDS[gGT->cameraDC[0].driverToFollow->driverID] + 0x2c), 0);
 			}
 		}
 	}

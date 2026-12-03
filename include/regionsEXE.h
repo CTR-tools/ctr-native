@@ -3183,17 +3183,15 @@ struct sData
 	// 8008d768
 	int numAudioSectors;
 
-	// 8008d76c
-	u8 numAudioBanks;
-	u8 _pad_numAudioBanks[3];
+	// 8008d76c: extracted to HOWL_Bank.c numAudioBanks
+	u8 pad_8008d76c_numAudioBanks[4];
 
 	// 8008d770
 	// spu address of some type
 	int audioAllocPtr;
 
-	// 8008d774
-	u8 bankLoadStage;
-	u8 _pad_bankLoadStage[3];
+	// 8008d774: extracted to HOWL_Bank.c bankLoadStage
+	u8 pad_8008d774_bankLoadStage[4];
 
 	// 8008d778
 	int bankSectorOffset;
@@ -3210,15 +3208,8 @@ struct sData
 	// 8008d788
 	struct SampleBlockHeader *ptrSampleBlock2;
 
-	// 8008d78c
-	int criticalSectionCount;
-
-	// 8008d790
-	int numBackup_ChannelStats;
-
-	// 8008d794 -- both OptionsSliders related
-	int OptionSlider_BoolPlay;
-	int OptionSlider_Index;
+	// 8008d78c..8008d79b: extracted to HOWL_Channel.c / HOWL_Playback.c / HOWL_Settings.c
+	u8 pad_8008d78c_howlChannelSliders[0x10];
 
 	// 8008d79c
 	s16 currentVolume;
@@ -3229,36 +3220,20 @@ struct sData
 	// 8008d79f
 	char boolStoringVolume;
 
-	// 8008d7a0
-	int OptionSlider_soundID;
-
-	// 8008d7a4
-	u8 songLoadStage;
-	u8 _pad_songLoadStage[3];
+	// 8008d7a0..8008d7a7: extracted to HOWL_Settings.c / HOWL_Load.c
+	u8 pad_8008d7a0_howlSliderLoad[8];
 
 	// 8008d7a8
 	int songSectorOffset;
 
-	// 8008d7ac
-	u8 vol_FX;
-	u8 _pad_vol_FX[3];
-
-	// 8008d7b0
-	struct CseqHeader *ptrCseqHeader;
+	// 8008d7ac..8008d7b3: extracted to HOWL_Load.c vol_FX / ptrCseqHeader
+	u8 pad_8008d7ac_howlFxCseq[8];
 
 	// 8008d7b4
 	s16 *ptrCseqSongStartOffset;
 
-	// 8008d7b8
-	u8 vol_Music;
-	u8 padding_afterVolMusic[3];
-
-	// 8008d7bc
-	u8 vol_Voice;
-	u8 _pad_vol_Voice[3];
-
-	// 8008d7c0
-	struct HowlHeader *ptrHowlHeader;
+	// 8008d7b8..8008d7c3: extracted to HOWL_Load.c vol_Music / vol_Voice / ptrHowlHeader
+	u8 pad_8008d7b8_howlVolHeader[0xc];
 
 	// 8008d7c4
 	struct SampleDrums *ptrCseqShortSamples;
@@ -3268,33 +3243,26 @@ struct sData
 	// Indexed by ptrCseqSongStartOffset[] (byte offsets), then cast to CseqSongHeader* at use sites.
 	char *ptrCseqSongData;
 
-	// 8008d7cc
-	u8 boolStereoEnabled;
-	u8 _pad_boolStereoEnabled[3];
-
-	// 8008d7d0
-	struct EngineFX *howl_metaEngineFX;
+	// 8008d7cc..8008d7d3: extracted to HOWL_Settings.c / HOWL_Load.c
+	u8 pad_8008d7cc_howlStereoEngine[8];
 
 	// 8008d7d4
 	int howl_endOfHowl;
 
-	// 8008d7d8
-	struct OtherFX *howl_metaOtherFX;
-
-	// 8008d7dc
-	struct SpuAddrEntry *howl_spuAddrs;
+	// 8008d7d8..8008d7df: extracted to HOWL_Load.c howl_metaOtherFX / howl_spuAddrs
+	u8 pad_8008d7d8_howlOtherSpu[8];
 
 	// 8008d7e0
 	u16 *howl_songOffsets;
 
-	// 8008d7e4
-	u16 *howl_bankOffsets;
+	// 8008d7e4: extracted to HOWL_Load.c howl_bankOffsets
+	u8 pad_8008d7e4_howl_bankOffsets[4];
 
 	// 8008d7e8
 	struct SampleInstrument *ptrCseqLongSamples;
 
-	// 8008d7ec
-	char boolCanPlayVoicelines;
+	// 8008d7ec: extracted to HOWL_Voiceline.c boolCanPlayVoicelines
+	u8 pad_8008d7ec_boolCanPlayVoicelines;
 
 	// 8008d7ed
 	char boolCanPlayWrongWaySFX;
@@ -3302,8 +3270,8 @@ struct sData
 	// 8008d7ee
 	s16 voicelineCooldown;
 
-	// 8008d7f0
-	AudioState audioState;
+	// 8008d7f0: extracted to HOWL_AudioState.c audioState
+	u8 pad_8008d7f0_audioState[2];
 
 	// 8008d7f2
 	s16 desiredXA_RaceIntroIndex;
@@ -3316,8 +3284,8 @@ struct sData
 	// 8008d7f8
 	s16 desiredXA_RaceEndIndex;
 
-	// 8008d7fa
-	s16 nTropyVoiceCount;
+	// 8008d7fa: extracted to HOWL_AudioState.c nTropyVoiceCount
+	u8 pad_8008d7fa_nTropyVoiceCount[2];
 
 	// 8008d7fc
 	u8 boolNeedXASeek;
@@ -3334,8 +3302,8 @@ struct sData
 	u8 bankLoad54;
 	u8 _pad_bankLoad54[3];
 
-	// 8008d80c
-	int cseqBoolPlay;
+	// 8008d80c: extracted to HOWL_Music.c cseqBoolPlay
+	u8 pad_8008d80c_cseqBoolPlay[4];
 
 	// 8008d810
 	// definitely unsigned, we can tell from assembly
@@ -3365,9 +3333,8 @@ struct sData
 	s16 levelLOD;
 	s16 levelID;
 
-	// 8008d840
-	// need to rename, can be -1, 0, 1
-	int howlChainState;
+	// 8008d840: extracted to LOAD_Howl.c howlChainState
+	u8 pad_8008d840_howlChainState[4];
 
 	// 8008d844
 	// save parameters so you can

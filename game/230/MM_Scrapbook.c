@@ -89,7 +89,7 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 		{
 			// NOTE(aalhendi): Native video decoding skips interleaved XA records;
 			// play the Scrapbook CD-XA channel from the same raw STR file.
-			if (NativeAudio_PlayXAFile(SCRAPBOOK_NATIVE_XA_PATH, SCRAPBOOK_NATIVE_XA_CHANNEL, sdata_static.vol_Music << 7, sdata_static.vol_Music << 7) == 0)
+			if (NativeAudio_PlayXAFile(SCRAPBOOK_NATIVE_XA_PATH, SCRAPBOOK_NATIVE_XA_CHANNEL, vol_Music << 7, vol_Music << 7) == 0)
 			{
 				NativeSTR_Stop();
 				goto GO_BACK;
@@ -103,7 +103,7 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 		// if file was found
 		if (CdSearchFile(&cdlFile, R230.s_teststr1) != 0)
 		{
-			SpuSetCommonCDVolume(sdata_static.vol_Music << 7, sdata_static.vol_Music << 7);
+			SpuSetCommonCDVolume(vol_Music << 7, vol_Music << 7);
 
 			// Alloc memory to store Scrapbook
 			MM_Video_AllocMem(SCRAPBOOK_VIDEO_WIDTH, SCRAPBOOK_VIDEO_HEIGHT, MM_VIDEO_FLAG_HAS_XA_AUDIO | MM_VIDEO_FLAG_SCRAPBOOK,

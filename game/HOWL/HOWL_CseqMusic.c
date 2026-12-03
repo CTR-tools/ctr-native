@@ -10,12 +10,12 @@ int CseqMusic_Start(u16 songID, s32 deltaBPM, struct SongSet *songSet, int songS
 	{
 		return started;
 	}
-	if (GAME_CSEQ_HEADER == 0)
+	if (ptrCseqHeader == 0)
 	{
 		return started;
 	}
 
-	if (GAME_CSEQ_HEADER->numSongs <= songID)
+	if (ptrCseqHeader->numSongs <= songID)
 	{
 		return started;
 	}
@@ -50,7 +50,7 @@ void CseqMusic_Pause()
 	{
 		return;
 	}
-	if (GAME_CSEQ_HEADER == 0)
+	if (ptrCseqHeader == 0)
 	{
 		return;
 	}
@@ -82,7 +82,7 @@ void CseqMusic_Resume()
 	{
 		return;
 	}
-	if (GAME_CSEQ_HEADER == 0)
+	if (ptrCseqHeader == 0)
 	{
 		return;
 	}
@@ -117,11 +117,11 @@ void CseqMusic_ChangeVolume(u16 songID, int newVol, int newStep)
 	{
 		return;
 	}
-	if (GAME_CSEQ_HEADER == 0)
+	if (ptrCseqHeader == 0)
 	{
 		return;
 	}
-	if (GAME_CSEQ_HEADER->numSongs <= id)
+	if (ptrCseqHeader->numSongs <= id)
 	{
 		return;
 	}
@@ -154,11 +154,11 @@ void CseqMusic_Restart(u16 songID, int newStep)
 	{
 		return;
 	}
-	if (GAME_CSEQ_HEADER == 0)
+	if (ptrCseqHeader == 0)
 	{
 		return;
 	}
-	if (GAME_CSEQ_HEADER->numSongs <= id)
+	if (ptrCseqHeader->numSongs <= id)
 	{
 		return;
 	}
@@ -192,11 +192,11 @@ void CseqMusic_ChangeTempo(u16 songID, s32 deltaBPM)
 	{
 		return;
 	}
-	if (GAME_CSEQ_HEADER == 0)
+	if (ptrCseqHeader == 0)
 	{
 		return;
 	}
-	if (GAME_CSEQ_HEADER->numSongs <= id)
+	if (ptrCseqHeader->numSongs <= id)
 	{
 		return;
 	}
@@ -226,11 +226,11 @@ void CseqMusic_AdvHubSwap(u16 songID, struct SongSet *songSet, int songSetActive
 	{
 		return;
 	}
-	if (GAME_CSEQ_HEADER == 0)
+	if (ptrCseqHeader == 0)
 	{
 		return;
 	}
-	if (GAME_CSEQ_HEADER->numSongs <= songID)
+	if (ptrCseqHeader->numSongs <= songID)
 	{
 		return;
 	}
@@ -263,11 +263,11 @@ void CseqMusic_Stop(u16 songID)
 	{
 		return;
 	}
-	if (GAME_CSEQ_HEADER == 0)
+	if (ptrCseqHeader == 0)
 	{
 		return;
 	}
-	if (GAME_CSEQ_HEADER->numSongs <= songID)
+	if (ptrCseqHeader->numSongs <= songID)
 	{
 		return;
 	}
@@ -297,7 +297,7 @@ void CseqMusic_StopAll()
 	{
 		return;
 	}
-	if (GAME_CSEQ_HEADER == 0)
+	if (ptrCseqHeader == 0)
 	{
 		return;
 	}

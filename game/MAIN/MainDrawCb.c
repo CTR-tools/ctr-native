@@ -53,7 +53,7 @@ void MainDrawCb_Vsync()
 #ifdef CTR_NATIVE
 	// NOTE(aalhendi): Retail calls HOWL unconditionally. Native skips only while
 	// channel lists are mid-edit.
-	if (sdata->criticalSectionCount == 0)
+	if (criticalSectionCount == 0)
 #endif
 	{
 		howl_PlayAudio_Update();

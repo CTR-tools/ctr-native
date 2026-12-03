@@ -124,10 +124,6 @@
 #define GAME_CHANNEL_FREE                                    ctr_channelFree
 #define GAME_HOWL_CD_FILE                                    ctr_howlCdFile
 #define GAME_AUDIO_ENABLED                                   ctr_audioEnabled
-#define GAME_HOWL_BANK_OFFSETS                               ctr_howlBankOffsets
-#define GAME_HOWL_HEADER                                     ctr_howlHeader
-#define GAME_CSEQ_HEADER                                     ctr_cseqHeader
-#define GAME_HOWL_SPU_ADDRS                                  ctr_howlSpuAddrs
 #define GAME_GARAGE_SOUND_POOL                               ctr_garageSoundPool
 #define GAME_MEMCARD_STATE                                   ctr_memcardState
 #define GAME_MEMCARD_DIR_HEADER                              ctr_memcardDirHeader
@@ -136,10 +132,9 @@
 #define GAME_MEMCARD_ICON_CRASH                              ctr_memcardIconCrash
 #define GAME_MEMCARD_ICON_GHOST                              ctr_memcardIconGhost
 #define GAME_AUDIO_BANKS                                     ctr_audioBanks
-#define GAME_AUDIO_BANK_COUNT                                ctr_audioBankCount
 
 // NOTE(aalhendi): Count is at 2048($gp); keep that ABI displacement out of game source.
-#define GAME_AUDIO_BANK_COUNT_LOAD_AFTER(result, dependency) CTR_PSX_LOAD_GP_UNSIGNED_BYTE_AFTER(result, 2048, GAME_AUDIO_BANK_COUNT, dependency)
+#define GAME_AUDIO_BANK_COUNT_LOAD_AFTER(result, dependency) CTR_PSX_LOAD_GP_UNSIGNED_BYTE_AFTER(result, 2048, numAudioBanks, dependency)
 
 #define GAME_HOWL_SAMPLE_BLOCK_NAME                          ctr_howlLoadSampleBlockName
 
@@ -153,11 +148,6 @@
 
 
 // Consolidated resident matching bindings.
-// --- bank-assign-spu-addrs/retail_symbols.h ---
-// NOTE(aalhendi): This is the same byte as sdata->bankLoadStage. Treating the
-// entry read as a small external lets GCC schedule it before the stack frame.
-#define GAME_BANK_LOAD_STAGE_INITIAL ctr_bankLoadStageInitial
-
 // --- bots-init-difficulty/retail_symbols.h ---
 // NOTE(aalhendi): Typed aliases name measured resident storage and define no data.
 #define BOT_NAV_HEADERS         ctr_botsNavHeaders
@@ -199,7 +189,6 @@
 
 // --- howl-audio-state/retail_symbols.h ---
 // Private linkage aliases retain the canonical field widths and retail addresses.
-#define GAME_AUDIO_STATE        ctr_audioState
 #define GAME_ADV_HUB_SONG_SET   (&ctr_audioAdvHubSongSet)
 #define GAME_REVERB_BOSS        ctr_reverbBoss
 #define GAME_REVERB_LEVEL       ctr_reverbLevel
@@ -218,22 +207,15 @@
 #define GAME_XA_PAUSE_FRAME     ctr_audioXAPauseFrame
 #define GAME_XA_OFFSET          ctr_audioXAOffset
 #define GAME_NTROPY_XA          ctr_audioNTropyXA
-#define GAME_NTROPY_VOICE_COUNT ctr_audioNTropyVoiceCount
 
 // --- howl-channel/retail_symbols.h ---
 // Named entry scalars allow their loads before the resident prologues.
-#define HOWL_CHANNEL_CRITICAL_INITIAL ctr_channelCriticalInitial
 #define HOWL_CHANNEL_AUDIO_INITIAL    ctr_channelAudioInitial
 #define HOWL_CHANNEL_ATTR_CUR         ctr_channelAttrCur
 #define HOWL_CHANNEL_OPCODE_FUNCS     ctr_channelOpcodeFuncs
 #define HOWL_CHANNEL_OPCODE_OFFSETS   ctr_channelOpcodeOffsets
 
-// --- howl-cseq-opcode/retail_symbols.h ---
-#define HOWL_CSEQ_MUSIC_VOLUME_INITIAL ctr_cseqMusicVolumeInitial
-
 // --- howl-engine/retail_symbols.h ---
-#define GAME_ENGINE_FX_METADATA       ctr_engineFxMetadata
-#define GAME_ENGINE_VOLUME_FX         ctr_engineVolumeFx
 #define GAME_ENGINE_DISTORTIONS       ctr_engineDistortions
 #define GAME_ENGINE_AUDIO_DEFAULTS    ctr_engineAudioDefaults
 #define GAME_ENGINE_DISTANCE_DEFAULTS ctr_engineDistanceDefaults
@@ -271,7 +253,6 @@
 // NOTE(aalhendi): Named scalars permit the resident entry loads before the prologue.
 // Their linker addresses alias the canonical sData fields; the buffer uses an absolute address.
 #define HOWL_LOAD_AUDIO_ENABLED_INITIAL ctr_howlLoadAudioEnabledInitial
-#define HOWL_LOAD_STAGE_INITIAL         ctr_howlLoadStageInitial
 
 #define HOWL_LOAD_SONG_BUFFER           ctr_howlLoadSongBuffer
 
@@ -279,22 +260,13 @@
 // NOTE(aalhendi): Name the resident audio fields individually so small scalar
 // accesses use $gp; native uses the same storage through the canonical sData.
 #define HOWL_AUDIO_ENABLED   howlEnabled
-#define HOWL_STEREO          howlStereo
-#define HOWL_VOLUME_FX       howlVolumeFX
-#define HOWL_VOLUME_MUSIC    howlVolumeMusic
-#define HOWL_VOLUME_VOICE    howlVolumeVoice
 #define HOWL_CHANNELS        howlChannels
 #define HOWL_CHANNEL_UPDATES howlChannelUpdates
 #define HOWL_CHANNEL_ATTRS   howlChannelAttrs
 #define HOWL_SONG_SEQUENCES  howlSongSequences
 #define HOWL_SONGS           howlSongs
-#define HOWL_SLIDER_PLAYING  howlSliderPlaying
-#define HOWL_SLIDER_ROW      howlSliderRow
-#define HOWL_SLIDER_SOUND    howlSliderSound
 
 // --- howl-voiceline/retail_symbols.h ---
-// The named enable scalar permits the retail prologue and epilogue scheduling.
-#define HOWL_VOICE_ENABLED  ctr_voiceEnabled
 #define HOWL_VOICE_STATS    ctr_voiceStats
 #define HOWL_VOICE_ATTR_CUR ctr_voiceAttrCur
 #define HOWL_VOICE_TIMES1   ctr_voicePlayed
@@ -306,9 +278,6 @@
 #define HOWL_VOICE_RNG      ctr_voiceRng
 #define HOWL_VOICE_TYPES    ctr_voiceTypes
 #define HOWL_VOICE_SETS     ctr_voiceSets
-
-// --- load-howl/retail_symbols.h ---
-#define LOAD_HOWL_CHAIN_STATE_INITIAL ctr_loadHowlChainStateInitial
 
 // --- main-entry/retail_symbols.h ---
 #define MAIN_GAME_STATE     ctr_main_gameState
@@ -362,17 +331,10 @@
 #define MEMPACK_ACTIVE mempackActive
 
 // --- music/retail_symbols.h ---
-#define GAME_MUSIC_PLAYING_INITIAL    ctr_musicPlayingInitial
 #define GAME_MUSIC_LOAD_STAGE_INITIAL ctr_musicLoadStageInitial
 #define GAME_LEVEL_FX_BANKS           ctr_levelFxBanks
 #define GAME_LEVEL_SONG_BANKS         ctr_levelSongBanks
 #define GAME_BOSS_FX_BANKS            ctr_bossFxBanks
-
-// --- other-fx/retail_symbols.h ---
-// Resident OtherFX uses absolute addresses for these sdata fields.
-#define HOWL_OTHER_FX_METADATA     ctr_otherFxMetadata
-#define HOWL_OTHER_FX_VOLUME       ctr_otherFxVolume
-#define HOWL_OTHER_FX_VOICE_VOLUME ctr_otherFxVoiceVolume
 
 // --- raceflag/retail_symbols.h ---
 #define RACE_FLAG_LOADING_STAGE raceFlagLoadingStage
@@ -783,10 +745,6 @@ extern struct LinkedList ctr_channelTaken asm("sdata_static+13824");
 extern struct LinkedList ctr_channelFree asm("sdata_static+13836");
 extern CdlFILE ctr_howlCdFile asm("sdata_static+36624");
 extern u8 ctr_audioEnabled asm("sdata_static+240");
-extern u16 *ctr_howlBankOffsets asm("sdata_static+2168");
-extern struct HowlHeader *ctr_howlHeader asm("sdata_static+2132");
-extern struct CseqHeader *ctr_cseqHeader asm("sdata_static+2116");
-extern struct SpuAddrEntry *ctr_howlSpuAddrs asm("sdata_static+2160");
 extern struct GarageFX ctr_garageSoundPool[8] asm("sdata_static+37752");
 extern struct MemcardState ctr_memcardState asm(RETAIL_MEMCARD_STATE_ASM_NAME);
 extern char ctr_memcardDirHeader[8] asm("sdata_static+1192");
@@ -797,15 +755,10 @@ extern int ctr_memcardHwIOE;
 extern int ctr_memcardIconCrash[0x40] asm("data+19456");
 extern int ctr_memcardIconGhost[0x40] asm("data+19712");
 extern struct Bank ctr_audioBanks[8] asm("sdata_static+11456");
-// NOTE(aalhendi): The lifecycle namespace resolves this byte and _gp together for GP-relative loads.
-extern u8 ctr_audioBankCount;
 extern char ctr_howlLoadSampleBlockName[] asm("rdata+4300");
 
 
 // Consolidated resident extern declarations.
-// --- bank-assign-spu-addrs/retail_symbols.h ---
-extern u8 ctr_bankLoadStageInitial;
-
 // --- bots-init-difficulty/retail_symbols.h ---
 extern struct NavHeader *ctr_botsNavHeaders[3] asm("sdata_static+2944");
 extern struct NavFrame *ctr_botsNavFrames[3] asm("sdata_static+2932");
@@ -851,7 +804,6 @@ extern char ghostNameStaff[] asm("sdata_static+220");
 extern char ghostNameHuman[] asm("sdata_static+228");
 
 // --- howl-audio-state/retail_symbols.h ---
-extern AudioState ctr_audioState;
 extern struct SongSet ctr_audioAdvHubSongSet asm("sdata_static+252");
 extern char ctr_reverbBoss[] asm("sdata_static+260");
 extern char ctr_reverbLevel[] asm("data+12148");
@@ -870,22 +822,14 @@ extern s32 ctr_audioXACategory asm("sdata_static+1912");
 extern s32 ctr_audioXAPauseFrame asm("sdata_static+1920");
 extern s32 ctr_audioXAOffset asm("sdata_static+1932");
 extern s16 ctr_audioNTropyXA[] asm("data+12136");
-extern s16 ctr_audioNTropyVoiceCount;
 
 // --- howl-channel/retail_symbols.h ---
-extern s32 ctr_channelCriticalInitial;
 extern u8 ctr_channelAudioInitial;
 extern struct ChannelAttr ctr_channelAttrCur[NUM_SFX_CHANNELS] asm("sdata_static+12000");
 extern void (*ctr_channelOpcodeFuncs[11])(struct SongSeq *) asm("data+9828");
 extern s32 ctr_channelOpcodeOffsets[11] asm("data+9872");
 
-// --- howl-cseq-opcode/retail_symbols.h ---
-// NOTE(aalhendi): A plain small-data byte preserves the entry load before the stack frame.
-extern u8 ctr_cseqMusicVolumeInitial;
-
 // --- howl-engine/retail_symbols.h ---
-extern struct EngineFX *ctr_engineFxMetadata asm("sdata_static+2148");
-extern u8 ctr_engineVolumeFx asm("sdata_static+2112");
 extern s32 ctr_engineDistortions[] asm("data+7180");
 // Retail loads these three defaults regions through separate bases.
 extern s32 ctr_engineAudioDefaults[9] asm("sdata_static+2220");
@@ -905,23 +849,15 @@ extern s32 ctr_levelAudioInvalidSpawn asm("2244($28)");
 
 // --- howl-load/retail_symbols.h ---
 extern u8 ctr_howlLoadAudioEnabledInitial;
-extern u8 ctr_howlLoadStageInitial;
 extern char ctr_howlLoadSongBuffer[0x800];
 
 // --- howl-settings/retail_symbols.h ---
 extern u8 howlEnabled;
-extern u8 howlStereo;
-extern u8 howlVolumeFX;
-extern u8 howlVolumeMusic;
-extern u8 howlVolumeVoice;
 extern struct LinkedList howlChannels;
 extern u32 howlChannelUpdates[NUM_SFX_CHANNELS];
 extern struct ChannelAttr howlChannelAttrs[NUM_SFX_CHANNELS];
 extern struct SongSeq howlSongSequences[NUM_SFX_CHANNELS];
 extern struct Song howlSongs[2];
-extern s32 howlSliderPlaying;
-extern s32 howlSliderRow;
-extern u32 howlSliderSound;
 
 // --- howl-voiceline/retail_symbols.h ---
 extern struct ChannelStats ctr_voiceStats[NUM_SFX_CHANNELS] asm("sdata_static+36648");
@@ -931,15 +867,10 @@ extern s32 ctr_voiceTimes[16] asm("sdata_static+37656");
 extern struct LinkedList ctr_voiceFree asm("sdata_static+37432");
 extern struct LinkedList ctr_voiceTaken asm("sdata_static+37448");
 extern struct VoicelineItem ctr_voicePool[8] asm("sdata_static+37464");
-extern u8 ctr_voiceEnabled;
 extern s32 ctr_voiceBackup[4] asm("sdata_static+37416");
 extern u32 ctr_voiceRng asm("sdata_static+236");
 extern u8 ctr_voiceTypes[24] asm("data+12092");
 extern s32 ctr_voiceSets[16] asm("data+12028");
-
-// --- load-howl/retail_symbols.h ---
-// NOTE(aalhendi): The named initial read aliases the canonical signed chain state.
-extern s32 ctr_loadHowlChainStateInitial;
 
 // --- main-entry/retail_symbols.h ---
 // NOTE(aalhendi): Retail main imports these resident GP-relative small-data
@@ -1011,16 +942,10 @@ extern struct Mempack mempackPools[4] asm("sdata_static+49528");
 extern struct Mempack *mempackActive;
 
 // --- music/retail_symbols.h ---
-extern s32 ctr_musicPlayingInitial;
 extern u8 ctr_musicLoadStageInitial;
 extern u8 ctr_levelFxBanks[0x20] asm("data+12204");
 extern u8 ctr_levelSongBanks[0x20] asm("data+12236");
 extern u8 ctr_bossFxBanks[8] asm("sdata_static+268");
-
-// --- other-fx/retail_symbols.h ---
-extern struct OtherFX *ctr_otherFxMetadata asm("sdata_static+2156");
-extern u8 ctr_otherFxVolume asm("sdata_static+2112");
-extern u8 ctr_otherFxVoiceVolume asm("sdata_static+2128");
 
 // --- psx-spu-setters/retail_symbols.h ---
 // NOTE(aalhendi): SDK setters and CD initialization own distinct stored register pointers.

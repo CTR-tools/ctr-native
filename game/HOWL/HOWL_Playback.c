@@ -1,13 +1,18 @@
 #include <common.h>
 
-#ifndef GAME_PLAYBACK_VOLUME_FX
-#define GAME_PLAYBACK_VOLUME_FX          (sdata->vol_FX)
-#define GAME_PLAYBACK_VOLUME_VOICE       (sdata->vol_Voice)
+s32 numBackup_ChannelStats CTR_PSX_MATCH_SECTION(".sbss.numBackup_ChannelStats") = 0;
+
+// NOTE(aalhendi): HOWL_Playback shared the retail HOWL_Load TU, so these five
+// volume and metadata pointers use $gp here.
+extern u8 vol_FX CTR_PSX_MATCH_SECTION(".sbss");
+extern u8 vol_Voice CTR_PSX_MATCH_SECTION(".sbss");
+extern struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".sbss");
+extern struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".sbss");
+extern struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".sbss");
+
+#ifndef GAME_PLAYBACK_ENGINE_DISTORTIONS
 #define GAME_PLAYBACK_ENGINE_DISTORTIONS (data.distortConst_Engine)
-#define GAME_PLAYBACK_ENGINE_FX_METADATA (sdata->howl_metaEngineFX)
-#define GAME_PLAYBACK_OTHER_FX_METADATA  (sdata->howl_metaOtherFX)
 #define GAME_PLAYBACK_CHANNEL_BACKUPS    (sdata->channelStatsCurr)
-#define GAME_PLAYBACK_BACKUP_COUNT       (sdata->numBackup_ChannelStats)
 #endif
 
 void Cutscene_VolumeBackup(void)
@@ -69,12 +74,12 @@ void howl_PlayAudio_Update(void)
 				// NOTE(aalhendi): Retail reloads the low byte. PSX and native i686
 				// use little-endian storage, and unsigned-char access may alias it.
 				int currentVolume = *(u8 *)&sdata->currentVolume;
-				sdata->criticalSectionCount = 1;
+				criticalSectionCount = 1;
 				// NOTE(aalhendi): Keep the critical-section store before the call.
-				CTR_PSX_OBSERVE_MEMORY(sdata->criticalSectionCount);
+				CTR_PSX_OBSERVE_MEMORY(criticalSectionCount);
 				howl_VolumeSet(0, currentVolume);
 			}
-			sdata->criticalSectionCount = 0;
+			criticalSectionCount = 0;
 		}
 		for (curr = (struct ChannelStats *)GAME_CHANNEL_TAKEN.first; curr != NULL; curr = backupNext)
 		{
@@ -107,7 +112,7 @@ void howl_InitChannelAttr_EngineFX(struct EngineFX *engineFX, struct ChannelAttr
 {
 	register struct EngineFX *source CTR_PSX_REGISTER("$17") = engineFX;
 	register struct ChannelAttr *output CTR_PSX_REGISTER("$18") = attr;
-	u32 volume = GAME_PLAYBACK_VOLUME_FX;
+	u32 volume = vol_FX;
 	register u32 pitch CTR_PSX_REGISTER("$2");
 
 	// Retail reads pitch after the volume callback through the captured metadata pointer.
@@ -124,7 +129,7 @@ void howl_InitChannelAttr_EngineFX(struct EngineFX *engineFX, struct ChannelAttr
 
 	output->pitch = pitch;
 	{
-		u32 sampleAddr = GAME_HOWL_SPU_ADDRS[source->spuIndex].spuAddr;
+		u32 sampleAddr = howl_spuAddrs[source->spuIndex].spuAddr;
 		u32 ad;
 		ad = 0x80ff;
 		output->ad = ad;
@@ -145,11 +150,11 @@ void howl_InitChannelAttr_OtherFX(struct OtherFX *otherFX, struct ChannelAttr *a
 
 	if ((source->flags & 4) != 0)
 	{
-		master = GAME_PLAYBACK_VOLUME_VOICE;
+		master = vol_Voice;
 	}
 	else
 	{
-		master = GAME_PLAYBACK_VOLUME_FX;
+		master = vol_FX;
 	}
 	{
 		register u32 sampleVolume CTR_PSX_REGISTER("$2") = source->volume;
@@ -185,7 +190,7 @@ void howl_InitChannelAttr_OtherFX(struct OtherFX *otherFX, struct ChannelAttr *a
 	Channel_SetVolume(output, volume, LR);
 	output->pitch = pitch;
 	{
-		u32 sampleAddr = GAME_HOWL_SPU_ADDRS[source->spuIndex].spuAddr;
+		u32 sampleAddr = howl_spuAddrs[source->spuIndex].spuAddr;
 		u32 ad;
 		ad = 0x80ff;
 		output->ad = ad;
@@ -198,7 +203,7 @@ void howl_PauseAudio(void)
 {
 	struct ChannelStats *curr, *backupNext;
 	CDSYS_XAPauseRequest();
-	if (GAME_PLAYBACK_BACKUP_COUNT != 0)
+	if (numBackup_ChannelStats != 0)
 	{
 		return;
 	}
@@ -223,11 +228,11 @@ void howl_PauseAudio(void)
 		backupNext = curr->link.links.next;
 		*updateFlags |= HOWL_CHANNEL_UPDATE_OFF;
 		clearMask = ~HOWL_CHANNEL_UPDATE_KEY_ON;
-		oldCount = GAME_PLAYBACK_BACKUP_COUNT;
+		oldCount = numBackup_ChannelStats;
 		pendingFlags = &GAME_CHANNEL_UPDATE_FLAGS[curr->channelID];
 		backupIndex = oldCount;
 		oldCount++;
-		GAME_PLAYBACK_BACKUP_COUNT = oldCount;
+		numBackup_ChannelStats = oldCount;
 		snapshot = &GAME_PLAYBACK_CHANNEL_BACKUPS[backupIndex];
 		// NOTE(aalhendi): Retain the second indexed flag read before the snapshot.
 		*(volatile u32 *)pendingFlags &= clearMask;
@@ -249,10 +254,10 @@ void howl_UnPauseChannel(struct ChannelStats *stats)
 	switch (stats->type)
 	{
 	case HOWL_CHANNEL_TYPE_OTHER_FX:
-		howl_InitChannelAttr_OtherFX(&GAME_PLAYBACK_OTHER_FX_METADATA[(u16)stats->soundID], &attr, stats->vol, stats->LR, stats->distort);
+		howl_InitChannelAttr_OtherFX(&howl_metaOtherFX[(u16)stats->soundID], &attr, stats->vol, stats->LR, stats->distort);
 		break;
 	case HOWL_CHANNEL_TYPE_ENGINE_FX:
-		howl_InitChannelAttr_EngineFX(&GAME_PLAYBACK_ENGINE_FX_METADATA[(u16)stats->soundID], &attr, stats->vol, stats->LR, stats->distort);
+		howl_InitChannelAttr_EngineFX(&howl_metaEngineFX[(u16)stats->soundID], &attr, stats->vol, stats->LR, stats->distort);
 		break;
 	case HOWL_CHANNEL_TYPE_MUSIC:
 		howl_InitChannelAttr_Music(&GAME_SONG_SEQUENCES[stats->soundID], &attr, stats->drumIndex_pitchIndex, stats->vol);
@@ -270,14 +275,14 @@ void howl_UnPauseAudio(void)
 	register int i CTR_PSX_REGISTER("$18");
 	struct ChannelStats *curr, *backupNext;
 	struct ChannelStats *snapshot;
-	if (GAME_PLAYBACK_BACKUP_COUNT == 0)
+	if (numBackup_ChannelStats == 0)
 	{
 		return;
 	}
 	i = 0;
 	Smart_EnterCriticalSection();
 	curr = (struct ChannelStats *)GAME_CHANNEL_FREE.first;
-	if (GAME_PLAYBACK_BACKUP_COUNT > 0)
+	if (numBackup_ChannelStats > 0)
 	{
 		snapshot = GAME_PLAYBACK_CHANNEL_BACKUPS;
 		do
@@ -316,11 +321,11 @@ void howl_UnPauseAudio(void)
 			}
 			howl_UnPauseChannel(curr);
 			curr = backupNext;
-		} while (i < GAME_PLAYBACK_BACKUP_COUNT);
+		} while (i < numBackup_ChannelStats);
 	}
 	Smart_ExitCriticalSection();
 	CseqMusic_Resume();
-	GAME_PLAYBACK_BACKUP_COUNT = 0;
+	numBackup_ChannelStats = 0;
 }
 
 void howl_StopAudio(b32 boolErasePauseBackup, b32 boolEraseMusic, b32 boolDestroyAllFX)
@@ -336,6 +341,6 @@ void howl_StopAudio(b32 boolErasePauseBackup, b32 boolEraseMusic, b32 boolDestro
 
 	if (boolErasePauseBackup != 0)
 	{
-		sdata->numBackup_ChannelStats = 0;
+		numBackup_ChannelStats = 0;
 	}
 }

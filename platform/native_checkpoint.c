@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            8u
+#define NATIVE_CHECKPOINT_VERSION            9u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  19u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -161,6 +161,29 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {ghostStrTrackTime, (u32)sizeof(ghostStrTrackTime)},
     {buttonHeldPerPlayer, (u32)sizeof(buttonHeldPerPlayer)},
     {buttonTapPerPlayer, (u32)sizeof(buttonTapPerPlayer)},
+    {&numAudioBanks, (u32)sizeof(numAudioBanks)},
+    {&bankLoadStage, (u32)sizeof(bankLoadStage)},
+    {&criticalSectionCount, (u32)sizeof(criticalSectionCount)},
+    {&numBackup_ChannelStats, (u32)sizeof(numBackup_ChannelStats)},
+    {&OptionSlider_BoolPlay, (u32)sizeof(OptionSlider_BoolPlay)},
+    {&OptionSlider_Index, (u32)sizeof(OptionSlider_Index)},
+    {&OptionSlider_soundID, (u32)sizeof(OptionSlider_soundID)},
+    {&songLoadStage, (u32)sizeof(songLoadStage)},
+    {&vol_FX, (u32)sizeof(vol_FX)},
+    {&ptrCseqHeader, (u32)sizeof(ptrCseqHeader)},
+    {&vol_Music, (u32)sizeof(vol_Music)},
+    {&vol_Voice, (u32)sizeof(vol_Voice)},
+    {&ptrHowlHeader, (u32)sizeof(ptrHowlHeader)},
+    {&boolStereoEnabled, (u32)sizeof(boolStereoEnabled)},
+    {&howl_metaEngineFX, (u32)sizeof(howl_metaEngineFX)},
+    {&howl_metaOtherFX, (u32)sizeof(howl_metaOtherFX)},
+    {&howl_spuAddrs, (u32)sizeof(howl_spuAddrs)},
+    {&howl_bankOffsets, (u32)sizeof(howl_bankOffsets)},
+    {&boolCanPlayVoicelines, (u32)sizeof(boolCanPlayVoicelines)},
+    {&audioState, (u32)sizeof(audioState)},
+    {&nTropyVoiceCount, (u32)sizeof(nTropyVoiceCount)},
+    {&cseqBoolPlay, (u32)sizeof(cseqBoolPlay)},
+    {&howlChainState, (u32)sizeof(howlChainState)},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -1609,16 +1632,16 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrLastBank);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrSampleBlock1);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrSampleBlock2);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrCseqHeader);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrCseqHeader);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrCseqSongStartOffset);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrHowlHeader);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrHowlHeader);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrCseqShortSamples);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrCseqSongData);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howl_metaEngineFX);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howl_metaOtherFX);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howl_spuAddrs);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howl_metaEngineFX);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howl_metaOtherFX);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howl_spuAddrs);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howl_songOffsets);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howl_bankOffsets);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howl_bankOffsets);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrCseqLongSamples);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howlChainParams[0]);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howlChainParams[1]);

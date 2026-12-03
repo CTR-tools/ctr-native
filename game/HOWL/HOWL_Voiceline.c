@@ -1,7 +1,8 @@
 #include <common.h>
-#ifndef HOWL_VOICE_ENABLED
-#define HOWL_VOICE_ENABLED (sdata->boolCanPlayVoicelines)
-#endif
+
+u8 boolCanPlayVoicelines CTR_PSX_MATCH_SECTION(".sbss.boolCanPlayVoicelines") = 0;
+// NOTE(aalhendi): HOWL_Voiceline shared the retail HOWL_Load TU, so ptrCseqHeader uses $gp.
+extern struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss");
 
 #ifndef HOWL_VOICE_STATS
 #define HOWL_VOICE_STATS (sdata->channelStatsPrev)
@@ -49,11 +50,11 @@ void Voiceline_PoolInit(void)
 {
 	s32 index;
 
-	sdata->criticalSectionCount = 0;
+	criticalSectionCount = 0;
 
-	sdata->numBackup_ChannelStats = 0;
+	numBackup_ChannelStats = 0;
 
-	sdata->ptrCseqHeader = 0;
+	ptrCseqHeader = 0;
 	// NOTE(aalhendi): Retail resets these fields before preparing the free list.
 	CTR_PSX_MEMORY_BARRIER();
 
@@ -137,7 +138,7 @@ void Voiceline_PoolClear(void)
 
 	sdata->voicelineCooldown = 0;
 
-	sdata->boolCanPlayVoicelines = false;
+	boolCanPlayVoicelines = false;
 	// NOTE(aalhendi): Keep the state resets before the first list call.
 	CTR_PSX_MEMORY_BARRIER();
 
@@ -173,7 +174,7 @@ void Voiceline_ToggleEnable(int toggle)
 
 		Voiceline_StopAll();
 	}
-	HOWL_VOICE_ENABLED = toggle;
+	boolCanPlayVoicelines = toggle;
 }
 
 static inline u32 Voiceline_RequestPlay_NextAudioRNG(void)
@@ -246,7 +247,7 @@ void Voiceline_RequestPlay(u32 voiceID, u32 characterID, u32 characterID2)
 		canImmediate = voiceType < 2;
 	}
 
-	if (HOWL_VOICE_ENABLED == 0 || (sdata->voicelineCooldown != 0 && ((u8 *)HOWL_VOICE_BACKUP)[0xa] == characterID) || elapsedFrames < 0x3c)
+	if (boolCanPlayVoicelines == 0 || (sdata->voicelineCooldown != 0 && ((u8 *)HOWL_VOICE_BACKUP)[0xa] == characterID) || elapsedFrames < 0x3c)
 	{
 		canQueue = 0;
 	}
@@ -393,7 +394,7 @@ void Voiceline_StartPlay(struct Item *voiceLine)
 
 void Voiceline_Update(void)
 {
-	if (HOWL_VOICE_ENABLED == 0)
+	if (boolCanPlayVoicelines == 0)
 	{
 		return;
 	}
@@ -475,14 +476,14 @@ void Voiceline_EmptyFunc(void)
 
 void Voiceline_SetDefaults(void)
 {
-	sdata->audioState = AUDIO_NONE;
+	audioState = AUDIO_NONE;
 	sdata->desiredXA_FinalLapIndex = 0;
 	sdata->desiredXA_RaceIntroIndex = 0;
 
 	WrongWayDirection_bool = false;
 
 	framesDrivingSameDirection = 0;
-	sdata->nTropyVoiceCount = 0;
+	nTropyVoiceCount = 0;
 	sdata->boolNeedXASeek = 0;
 	// NOTE(aalhendi): Retail stores the seek flag before calling music defaults.
 	CTR_PSX_MEMORY_BARRIER();
