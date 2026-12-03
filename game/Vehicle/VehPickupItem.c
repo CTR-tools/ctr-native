@@ -1,5 +1,6 @@
 #include "VehCommon.h"
 #include "VehPickupItem.h"
+#include "VehPickupItem_Clock.c"
 
 typedef s16 VehPickupItemSignedHalfword CTR_MAY_ALIAS;
 
@@ -94,12 +95,8 @@ enum
 	SHIELD_HIGHLIGHT_ROT_Y = 0xc00,
 	SHIELD_DURATION_NORMAL = 0x2d00,
 	SHIELD_ALPHA_SCALE = 0x400,
-	CLOCK_HURT_DURATION_NORMAL = 0x1e00,
-	CLOCK_HURT_DURATION_JUICED = 0x2d00,
-	CLOCK_FLASH_FRAMES = 4,
 	CLOCK_SELF_SEND_FRAMES = 0x1e,
 	CLOCK_DRIVER_COUNT = RACE_FIELD_CONFIG_MAX_RACERS,
-	CLOCK_HURT_REASON = 1,
 	WARPBALL_MODEL = DYNAMIC_WARPBALL,
 	WARPBALL_MATRIX_IDENTITY_SCALE = FP(1.0),
 	WARPBALL_POS_SHIFT = 8,
@@ -798,19 +795,13 @@ static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flag
 			{
 				continue;
 			}
-		        victim->clockFlash = CLOCK_FLASH_FRAMES;
 			if (victim != d)
 			{
-				if (RB_Hazard_HurtDriver(victim, CLOCK_HURT_REASON, 0, 0) != 0)
-				{
-				    int duration =
-                                        d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT? CLOCK_HURT_DURATION_JUICED : CLOCK_HURT_DURATION_NORMAL;
-
-				    victim->clockReceive = duration * g_config.clockDurationMultiplier / 100;
-				}
+				VehPickupItem_ApplyClockHit(victim, d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT);
 			}
 			else
 			{
+				victim->clockFlash = CLOCK_FLASH_FRAMES;
 				d->clockSend = CLOCK_SELF_SEND_FRAMES;
 			}
 		}

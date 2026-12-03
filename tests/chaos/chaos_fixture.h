@@ -535,6 +535,7 @@ enum { VEH_PHYS_PROC_SPIN_INITIAL_RATE = 300 };
 #include <game/Vehicle/VehPickState.c>
 #include <game/Vehicle/VehPhysGeneral.c>
 #include <game/Vehicle/VehPhysProc_Items.c>
+#include <game/Vehicle/VehPickupItem_Clock.c>
 // Keep the damage-path guard double while exercising real Wumpa crediting.
 #define RB_Player_KillPlayer RB_Player_KillPlayer_Unused
 #include <game/231/RB_Player.c>

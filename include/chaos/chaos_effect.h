@@ -140,7 +140,8 @@ static inline bool ChaosEffect_IsInstant(ChaosEffectId id)
 	       id == CHAOS_EFFECT_RESERVE_INJECTION || id == CHAOS_EFFECT_MY_PLANET_NEEDS_ME ||
 	       id == CHAOS_EFFECT_TRY_SOMETHING_NEW || id == CHAOS_EFFECT_YOUVE_GOT_MAIL ||
 	       id == CHAOS_EFFECT_FRESH_START || id == CHAOS_EFFECT_IDENTITY_CRISIS ||
-	       id == CHAOS_EFFECT_YARDRAT_TRAINING || id == CHAOS_EFFECT_DEFECTIVE_TELEPORT || id == CHAOS_EFFECT_KING_CRIMSON;
+	       id == CHAOS_EFFECT_YARDRAT_TRAINING || id == CHAOS_EFFECT_DEFECTIVE_TELEPORT || id == CHAOS_EFFECT_KING_CRIMSON ||
+	       id == CHAOS_EFFECT_CLOCKBLOCKED;
 }
 
 static inline const ChaosEffectDef *ChaosEffect_Def(ChaosEffectId id)

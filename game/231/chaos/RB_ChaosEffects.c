@@ -233,7 +233,7 @@ void Chaos_ApplyOneOff(const struct ChaosActivation *chaosActivation, int player
 					Chaos_DefectiveTeleportDriver(driver);
 					break;
 				case CHAOS_EFFECT_CLOCKBLOCKED:
-					Chaos_ApplyClockCurse(driver, chaosActivation->remainingMS);
+					VehPickupItem_ApplyClockHit(driver, true);
 					break;
 				default:
 					break;

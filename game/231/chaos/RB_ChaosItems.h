@@ -12,7 +12,6 @@ void Chaos_GiveMask(struct Driver *driver);
 void Chaos_GiveShield(struct Driver *driver);
 void Chaos_GiveReserves(struct Driver *driver);
 void Chaos_UpgradeTurbo(struct Driver *driver);
-void Chaos_ApplyClockCurse(struct Driver *driver, int durationMS);
 void Chaos_ExplodeCrate(struct Driver *driver, struct Instance *crateInst);
 void Chaos_TickWumpaDrain(int elapsedMS, struct Driver *driver);
 

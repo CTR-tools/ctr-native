@@ -136,12 +136,6 @@ void Chaos_UpgradeTurbo(struct Driver *driver)
 	}
 }
 
-void Chaos_ApplyClockCurse(struct Driver *driver, s32 durationMS)
-{
-	VehPickState_ForceDamage(driver, VEH_PICK_DAMAGE_SPIN);
-	driver->clockReceive = durationMS;
-}
-
 void Chaos_ExplodeCrate(struct Driver *driver, struct Instance *crateInst)
 {
 	RB_Burst_InitVisual(crateInst);

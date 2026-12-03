@@ -4082,11 +4082,12 @@ static void TestClassicGTA(void)
 
 static void TestClockCurse(void)
 {
-	CTR_TEST_SECTION("Clock Curse sets the received clock once and bypasses protection");
+	CTR_TEST_SECTION("Clockblocked is an ordinary clock hit and respects protection");
 	SetupRace(CHAOS_TRIGGER_EXTERNAL);
 	sdata->chaosSettings.effects[CHAOS_EFFECT_CLOCKBLOCKED] = true;
 	sdata->chaosSettings.enabledCount++;
 	g_config.maskProtectsFromDamage = true;
+	g_config.clockDurationMultiplier = 100;
 	struct Shield shieldObject = {0};
 	struct Thread shieldThread = {.object = &shieldObject};
 	struct Instance shield = {.thread = &shieldThread};
@@ -4095,141 +4096,73 @@ static void TestClockCurse(void)
 	struct Instance humanInst = {.thread = &humanThread};
 	struct Instance partnerInst = {.thread = &partnerThread};
 	struct Driver human = {
-		.driverID = 0, .actionsFlagSet = ACTION_MASK_WEAPON | ACTION_JUMP_BUTTON_HELD,
-		.invincibleTimer = 1000, .numWumpas = 10, .reserves = 2000, .baseSpeed = 12000,
-		.instSelf = &humanInst,
+		.driverID = 0, .actionsFlagSet = ACTION_MASK_WEAPON, .invincibleTimer = 1000,
+		.numWumpas = 10, .reserves = 2000, .instSelf = &humanInst,
 	};
 	struct Driver partner = {.driverID = 1, .instBubbleHold = &shield, .instSelf = &partnerInst};
 	struct Driver bot = {.driverID = 2, .actionsFlagSet = ACTION_BOT, .clockReceive = 3000};
 	s_tracker.drivers[0] = &human;
 	s_tracker.drivers[1] = &partner;
-	struct GamepadBuffer pad = {.stickLX = 128};
-	int steering = pad.stickLX;
 	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "inactive Clock Curse does not introduce a received clock");
-	CTR_TEST_CHECK_EQ(VehPickState_NewState(&human, 1, NULL, 0), 0, "ordinary damage still respects mask and invincibility protection");
-	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 1000);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 1000, "activation immediately assigns the full clock duration");
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehPhysProc_SpinFirst_Init, "the initial clock spin bypasses mask and invincibility");
-	CTR_TEST_CHECK(partner.funcPtrs[DRIVER_FUNC_INIT] == VehPhysProc_SpinFirst_Init, "the initial clock spin bypasses shields");
+	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "inactive Clockblocked does not introduce a received clock");
+
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 1000), "Clockblocked activates");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "Clockblocked is instant and takes no timed slot");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numInstantNotices, 1, "Clockblocked announces itself like other instant effects");
+	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] != VehPhysProc_SpinFirst_Init, "a masked, invincible human is not spun");
+	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "a protected human receives no clock");
+	CTR_TEST_CHECK(human.actionsFlagSet == ACTION_MASK_WEAPON, "the protecting mask is left in place");
+	CTR_TEST_CHECK_EQ(human.reserves, 2000, "protection also preserves reserves");
+	CTR_TEST_CHECK(partner.instBubbleHold == NULL, "a shield absorbs the clock hit and is consumed");
+	CTR_TEST_CHECK((shieldObject.flags & SHIELD_FLAG_POP_ON_DAMAGE) != 0, "the shield pops through ordinary damage handling");
+	CTR_TEST_CHECK_EQ(partner.clockReceive, 0, "a shielded human receives no clock");
 	CTR_TEST_CHECK_EQ(s_clockSounds, 1, "activation plays the clock sound once for all humans");
-	CTR_TEST_CHECK_EQ(s_squishSounds, 0, "Clock Curse does not use the Giant Karts squish sound");
-	human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == NULL, "continuous slowdown does not repeat the initial hit");
-	CTR_TEST_CHECK_EQ(s_clockSounds, 1, "continuous slowdown does not repeat the clock sound");
-	CTR_TEST_CHECK_EQ(human.clockReceive, 968, "the curse sets the received clock to the remaining Chaos duration");
-	CTR_TEST_CHECK(partner.clockReceive > 32, "the curse also reaches a co-op partner protected by a shield");
-	CTR_TEST_CHECK_EQ(human.actionsFlagSet, ACTION_MASK_WEAPON | ACTION_JUMP_BUTTON_HELD, "bypassing mask protection does not remove the mask or alter jump input");
-	CTR_TEST_CHECK(partner.instBubbleHold == &shield, "bypassing a shield does not consume or detach it");
-	CTR_TEST_CHECK_EQ(shieldObject.flags, 0, "the initial clock hit does not request a shield pop");
-	CTR_TEST_CHECK_EQ(human.invincibleTimer, 1000, "the curse bypasses invincibility without changing its timer");
-	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "the retail spin setup leaves fruit loss to the spin state");
-	CTR_TEST_CHECK_EQ(human.reserves, 0, "the initial clock hit clears reserves through retail damage handling");
-	CTR_TEST_CHECK_EQ(human.baseSpeed, 12000, "Clock Curse leaves speed calculations to the retail clock consumers");
-	CTR_TEST_CHECK_EQ(human.clockFlash, 0, "continuous application does not repeat the weapon's initial flash");
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 936, "the received clock follows the remaining effect time on subsequent frames");
-	partner.clockReceive = 4000;
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(partner.clockReceive, 3968, "a later retail clock counts down without being overwritten by Chaos");
+	CTR_TEST_CHECK_EQ(s_squishSounds, 0, "Clockblocked does not use the Giant Karts squish sound");
+
+	CTR_TEST_SECTION("an unprotected human receives the juiced retail clock");
+	human.actionsFlagSet = 0;
+	human.invincibleTimer = 0;
+	partner.instBubbleHold = NULL;
+	partner.invincibleTimer = 0;
+	partner.funcPtrs[DRIVER_FUNC_INIT] = NULL;
+	g_config.clockDurationMultiplier = 50;
+	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 1000);
+	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehPhysProc_SpinFirst_Init, "an unprotected human spins");
+	CTR_TEST_CHECK_EQ(human.clockReceive, 0x2d00 * 50 / 100, "the clock lasts the juiced duration scaled by the configured multiplier");
+	CTR_TEST_CHECK_EQ(human.clockFlash, 4, "the retail flash is requested");
+	CTR_TEST_CHECK(partner.funcPtrs[DRIVER_FUNC_INIT] == VehPhysProc_SpinFirst_Init, "an unshielded partner spins as well");
+	CTR_TEST_CHECK_EQ(human.reserves, 0, "the hit clears reserves through retail damage handling");
+
+	CTR_TEST_SECTION("Chaos does not own the clock afterwards");
 	human.clockReceive = 9000;
+	TickAndApplyDrivers(32);
+	CTR_TEST_CHECK_EQ(human.clockReceive, 9000 - 32, "only the retail countdown touches the received clock");
 	TickAndApplyDrivers(1000);
-	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_CLOCKBLOCKED), "the curse expires on its independent Chaos timer");
-	CTR_TEST_CHECK_EQ(human.clockReceive, 8000, "curse expiry preserves a longer clock received during the effect");
-	CTR_TEST_CHECK_EQ(partner.clockReceive, 2968, "Chaos expiry leaves a later retail clock intact");
+	CTR_TEST_CHECK_EQ(human.clockReceive, 9000 - 32 - 1000, "Chaos neither rewrites nor restores the clock when its notice expires");
+	TickAndApplyDrivers(CHAOS_ACTIVATION_NOTICE_MS);
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numInstantNotices, 0, "the notice expires on its own");
 
-	CTR_TEST_SECTION("reactivated curses replace the clock and remove earlier timers");
-	Chaos_BeginRace(&s_tracker);
+	CTR_TEST_SECTION("Clockblocked respects race gates and driver scope");
+	s_tracker.drivers[2] = &bot;
 	human.clockReceive = 0;
-	partner.clockReceive = 0;
-	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 256);
-	TickAndApplyDrivers(32);
-	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 64);
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 32, "the replacement assigns its own remaining duration");
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "the shorter replacement curse leaves no old entry behind");
-	for (int i = 0; i < 4; i++)
-	{
-		TickAndApplyDrivers(32);
-		CTR_TEST_CHECK_EQ(human.clockReceive, 0, "the superseded activation cannot resume the overwritten clock");
-	}
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_CLOCKBLOCKED), "the last curse expires without a separate restoration step");
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "the received clock reaches zero with the final curse timer");
-	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 60000);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 60000, "a one-off activation stores the full sixty-second duration");
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 59968, "the received clock retains durations above the signed 16-bit range");
-	TickAndApplyDrivers(32000);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 27968, "the full clock counts down across the old signed 16-bit boundary");
-	TickAndApplyDrivers(27968);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "long curses also reach zero at final expiry");
-
-	CTR_TEST_SECTION("Clock Curse respects race gates and driver scope without a separate baseline snapshot");
-	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 5000);
-	s_tracker.elapsedTimeMS = 32;
-	PreparedDriver(&bot, &pad, &steering, bot.actionsFlagSet);
-	CTR_TEST_CHECK_EQ(bot.clockReceive, 3000, "Clock Curse does not change bot clocks");
-	human.clockReceive = 0;
+	partner.actionsFlagSet |= ACTION_RACE_FINISHED;
 	human.actionsFlagSet |= ACTION_RACE_FINISHED;
-	PreparedDriver(&human, &pad, &steering, human.actionsFlagSet);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "finished humans do not receive the curse");
+	human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
+	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 1000);
+	CTR_TEST_CHECK_EQ(bot.clockReceive, 3000, "Clockblocked does not change bot clocks");
+	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "finished humans do not receive the clock");
 	human.actionsFlagSet &= ~ACTION_RACE_FINISHED;
+	partner.actionsFlagSet &= ~ACTION_RACE_FINISHED;
 	s_tracker.gameMode1 |= PAUSE_1;
-	const struct ChaosRuntime saved = sdata->chaosRuntime;
-	TickAndApplyDrivers(5000);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "pause cannot reapply one-off clock damage");
-	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 5000), "pause blocks a new one-off activation");
-	CTR_TEST_CHECK(memcmp(&saved, &sdata->chaosRuntime, sizeof(saved)) == 0, "pause freezes curse lifetimes");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 5000), "pause blocks a new activation");
 	s_tracker.gameMode1 &= ~PAUSE_1;
 	s_tracker.gameMode1 |= ADVENTURE_ARENA;
-	TickAndApplyDrivers(5000);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "Adventure hubs do not receive Clock Curse");
-	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 5000), "Adventure hubs block a new one-off activation");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 5000), "Adventure hubs block a new activation");
 	s_tracker.gameMode1 &= ~ADVENTURE_ARENA;
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "reopening the race gate does not repeat a one-off activation");
-	sdata->chaosRuntime = saved;
-	human.clockReceive = 0;
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "restoring only Chaos runtime does not replay a one-off activation");
-	human.clockReceive = 4000;
-	const int clockBeforeReset = human.clockReceive;
-	Chaos_Reset();
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(human.clockReceive, clockBeforeReset - 32, "runtime reset leaves the existing received clock to its ordinary countdown");
-
-	CTR_TEST_SECTION("initial Clock Curse damage and audio occur only on successful activations");
-	Chaos_BeginRace(&s_tracker);
-	human.actionsFlagSet |= ACTION_RACE_FINISHED;
-	partner.actionsFlagSet |= ACTION_RACE_FINISHED;
-	human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
-	partner.funcPtrs[DRIVER_FUNC_INIT] = NULL;
-	s_tracker.drivers[2] = &bot;
-	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 1000);
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == NULL && partner.funcPtrs[DRIVER_FUNC_INIT] == NULL, "the initial hit skips finished humans");
-	CTR_TEST_CHECK(bot.funcPtrs[DRIVER_FUNC_INIT] == NULL, "the initial hit skips bots");
-	human.actionsFlagSet &= ~ACTION_RACE_FINISHED;
-	for (int i = 1; i < CHAOS_MAX_ACTIVATIONS; i++)
-	{
-		human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
-		Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 1000);
-		CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehPhysProc_SpinFirst_Init, "each successful reactivation delivers a new initial hit");
-	}
-	human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
+	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "rejected activations cannot inflict a clock");
 	const int clockSounds = s_clockSounds;
-	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 1000), "reactivation accepts another curse");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "repeated curses still occupy only one slot");
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehPhysProc_SpinFirst_Init, "reactivation repeats the one-off clock hit");
-	CTR_TEST_CHECK_EQ(s_clockSounds, clockSounds + 1, "reactivation replays the clock sound once");
-	human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
-	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 0), "invalid reactivation rejects another curse");
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == NULL, "rejected activations cannot inflict clock damage");
-	CTR_TEST_CHECK_EQ(s_clockSounds, clockSounds + 1, "rejected activations cannot play clock audio");
-	CTR_TEST_CHECK_EQ(VehPickState_NewState(&partner, 1, NULL, 0), 0, "ordinary damage still respects shield protection");
-	CTR_TEST_CHECK((shieldObject.flags & SHIELD_FLAG_POP_ON_DAMAGE) != 0, "ordinary damage retains retail shield consumption");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 0), "an invalid duration is rejected");
+	CTR_TEST_CHECK_EQ(s_clockSounds, clockSounds, "rejected activations cannot play clock audio");
 }
 
 static void TestHopInputAndCloudOwnership(void)
