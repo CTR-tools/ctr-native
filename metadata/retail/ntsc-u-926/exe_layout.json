@@ -1331,9 +1331,16 @@
     {"address": "0x8008c6fb", "size": 1, "kind": "data", "sections": [["game/PSX/PSX_SDK_IoData.c", ".data.psx_sdk_cd_state_pad"]]},
     {"address": "0x8008c6fc", "size": 2160, "kind": "data", "sections": [["game/PSX/PSX_SDK_IoData.c", ".data.psx_sdk_pad_reverb_dma"]]},
     {"address": "0x8008cf6c", "size": 1788, "kind": "data", "sections": [["game/zGlobal_SDATA.c", ".data"]]},
-    {"address": "0x8008d668", "size": 408, "kind": "data", "sections": [["game/PSX/PSX_SDK_IoData.c", ".data.psx_exe_sdata_tail_pad"]]}
+    {"address": "0x8008d740", "size": 2, "kind": "data", "sections": [["game/GhostReplay.c", ".sbss.boolGhostsDrawing"]]},
+    {"address": "0x8008d744", "size": 2, "kind": "data", "sections": [["game/GhostTape.c", ".sbss.boolGhostTooBigToSave"]]},
+    {"address": "0x8008d748", "size": 2, "kind": "data", "sections": [["game/GhostTape.c", ".sbss.ghostOverflowTextTimer"]]},
+    {"address": "0x8008d74c", "size": 8, "kind": "data", "sections": [["game/GhostReplay.c", ".bss.ptrGhostTape"]]},
+    {"address": "0x8008d754", "size": 4, "kind": "data", "sections": [["game/GhostTape.c", ".sbss.ptrGhostTapePlaying"]]},
+    {"address": "0x8008d758", "size": 2, "kind": "data", "sections": [["game/GhostTape.c", ".sbss.boolCanSaveGhost"]]}
   ],
   "bss": [
+    {"address": "0x8008d958", "size": 2, "unit": "game/RefreshCard.c", "section": ".sbss.boolReplayHumanGhost"},
+    {"address": "0x8008fbf4", "size": 56, "unit": "game/GhostTape.c", "section": ".bss.GhostRecording"},
     {"address": "0x8009ebec", "size": 4, "unit": "game/PSX/PSX_SDK_StreamState.c", "section": ".bss.St_streamCallback1"},
     {"address": "0x8009ebf0", "size": 4, "unit": "game/PSX/PSX_SDK_StreamState.c", "section": ".bss.St_streamCallback2"},
     {"address": "0x8009ebf4", "size": 4, "unit": "game/PSX/PSX_SDK_StreamState.c", "section": ".bss.St_state8009ebf4"},

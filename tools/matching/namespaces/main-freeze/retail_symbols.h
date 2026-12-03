@@ -64,10 +64,6 @@ extern u16 ctr_mainFreezeNamcoCenterY;
 extern s32 ctr_mainFreezeWheelCenterY;
 extern s32 ctr_mainFreezeDisplayValue;
 
-#undef GHOST_REPLAY_HUMAN
-#define GHOST_REPLAY_HUMAN ctr_mainFreezeReplayHuman
-#undef GHOST_PLAYING
-#define GHOST_PLAYING ctr_mainFreezeGhostPlaying
 #undef GAME_ANY_PLAYER_TAP
 #define GAME_ANY_PLAYER_TAP ctr_mainFreezeAnyPlayerTap
 
@@ -83,8 +79,6 @@ extern u32 ctr_mainFreezeOptionsEdgeColor asm("sdata_static+1228");
 extern struct RectMenu *ctr_mainFreezeDesiredMenu asm("sdata_static+2488");
 extern MainMenuState ctr_mainFreezeMainMenuState asm("sdata_static+2576");
 extern u16 ctr_mainFreezeFrameCounterLow asm("sdata_static+2564");
-extern b16 ctr_mainFreezeReplayHuman asm("sdata_static+2540");
-extern struct GhostHeader *ctr_mainFreezeGhostPlaying asm("sdata_static+2024");
 extern u32 ctr_mainFreezeAnyPlayerTap asm("sdata_static+2532");
 extern struct RacingWheelData ctr_mainFreezeWheelData[4] asm("data+14428");
 extern struct RaceWheelConfigOption ctr_mainFreezeDeadZoneOptions[4] asm("data+14520");

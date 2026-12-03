@@ -22,12 +22,6 @@ extern u32 ctr_mainGameEndOxideFlash asm("data+15272");
 
 extern s8 ctr_mainGameEndKartSpawnOrder[8] asm("sdata_static+1840");
 #define MAIN_KART_SPAWN_ORDER ctr_mainGameEndKartSpawnOrder
-extern s16 ctr_mainGameEndReplayHumanGhost asm("sdata_static+2540");
-#define MAIN_REPLAY_HUMAN_GHOST ctr_mainGameEndReplayHumanGhost
-extern s16 ctr_mainGameEndGhostTooBig asm("sdata_static+2008");
-#define MAIN_GHOST_TOO_BIG ctr_mainGameEndGhostTooBig
-extern struct GhostHeader *ctr_mainGameEndPlayingGhost asm("sdata_static+2024");
-#define MAIN_PLAYING_GHOST ctr_mainGameEndPlayingGhost
 
 // NOTE(aalhendi): Read-only view of the canonical eight-byte SDATA seed.
 // Native uses the source-local constant instead of mutable wheel state.

@@ -85,19 +85,19 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 			break;
 		}
 
-		GAME_SDATA_NAME(boolReplayHumanGhost) = 1;
+		boolReplayHumanGhost = 1;
 
 		// NOTE(aalhendi): Byte views retain memcpy's aligned and unaligned paths.
 		{
-			char *source = (char *)GAME_SDATA_NAME(GhostRecording).ptrGhost;
-			char *destination = (char *)GAME_SDATA_NAME(ptrGhostTapePlaying);
+			char *source = (char *)GhostRecording.ptrGhost;
+			char *destination = (char *)ptrGhostTapePlaying;
 			memcpy(destination, source, GHOST_RECORD_BUFFER_SIZE);
 		}
 
 		// Make P2 the character that is saved in the
 		// header of the ghost that you will see in the race
-		GAME_SDATA_NAME(boolGhostsDrawing) = 0;
-		data.characterIDs[1] = GAME_SDATA_NAME(ptrGhostTapePlaying)->characterID;
+		boolGhostsDrawing = 0;
+		data.characterIDs[1] = ptrGhostTapePlaying->characterID;
 
 		break;
 	}

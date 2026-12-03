@@ -677,12 +677,47 @@ def load_symbol_file(path: Path) -> dict[str, int]:
     return symbols
 
 
-def write_symbol_script(source: Path, destination: Path) -> None:
+def extract_elf_global_symbols(objdump: Path, elf_path: Path) -> dict[str, int]:
+    """Return all strong defined global symbol addresses from a linked ELF."""
+    stdout = command_output([str(objdump), "-t", str(elf_path)])
+    symbols: dict[str, int] = {}
+    for line in stdout.splitlines():
+        match = re.match(
+            r"^([0-9a-f]{8}) (.{7}) (\S+)\s+[0-9a-f]+\s+(?:\.\S+\s+)?(\S+)\s*$",
+            line,
+        )
+        if not match:
+            continue
+        addr_hex, flags, section, name = (
+            match.group(1),
+            match.group(2),
+            match.group(3),
+            match.group(4),
+        )
+        if flags[0] == "g" and flags[1] != "w" and section not in ("*UND*", "*ABS*"):
+            symbols[name] = int(addr_hex, 16)
+    return symbols
+
+
+def write_symbol_script(
+    source: Path,
+    destination: Path,
+    extra_symbols: dict[str, int] | None = None,
+) -> None:
     """Expose retail addresses only for names the artifact does not define."""
     symbols = load_symbol_file(source)
+    if extra_symbols:
+        for name, address in extra_symbols.items():
+            if name in symbols and symbols[name] != address:
+                raise MatchError(
+                    f"conflicting address for overlay symbol {name!r}: "
+                    f"0x{symbols[name]:08x} vs 0x{address:08x}"
+                )
+            symbols[name] = address
     destination.write_text(
         "".join(
-            f"PROVIDE({name} = 0x{address:08x});\n" for name, address in symbols.items()
+            f"PROVIDE({name} = 0x{address:08x});\n"
+            for name, address in sorted(symbols.items())
         )
     )
 

@@ -1,5 +1,6 @@
 #include <common.h>
 
+b16 boolReplayHumanGhost CTR_PSX_MATCH_SECTION(".sbss.boolReplayHumanGhost") = 0;
 
 s16 RefreshCard_CountGhostProfilesForLEV(s16 trackID)
 {
@@ -548,9 +549,6 @@ __asm__(".section .RefreshCard_GameProgressAndOptions,\"ax\",@progbits\n"
 #ifndef REFRESHCARD_UNK_8008D928
 #define REFRESHCARD_UNK_8008D928 sdata->unk_memcardRelated_8008d928
 #endif
-#ifndef REFRESHCARD_HUMAN_GHOST
-#define REFRESHCARD_HUMAN_GHOST sdata->boolReplayHumanGhost
-#endif
 #ifndef REFRESHCARD_UNK_8008D964
 #define REFRESHCARD_UNK_8008D964 sdata->unk8008d964
 #endif
@@ -583,14 +581,13 @@ static __inline__ void RefreshCard_QueueMainSave(void)
 
 static __inline__ void RefreshCard_QueueGhostSave(void)
 {
-	RefreshCard_NextMemcardAction(0, MC_ACTION_Save, data.s_BASCUS_94426G_Question, sdata_static.memcardIcon_HeaderGHOST, sdata_static.GhostRecording.ptrGhost,
-	                              0x3e00);
+	RefreshCard_NextMemcardAction(0, MC_ACTION_Save, data.s_BASCUS_94426G_Question, sdata_static.memcardIcon_HeaderGHOST, GhostRecording.ptrGhost, 0x3e00);
 }
 
 static __inline__ void RefreshCard_QueueGhostLoad(void)
 {
 	RefreshCard_NextMemcardAction(0, MC_ACTION_Load, GAME_MEMCARD_STATE.ghostProfile_memcard[GAME_MEMCARD_STATE.ghostProfile_indexLoad].profile_name, NULL,
-	                              sdata_static.ptrGhostTapePlaying, 0x3e00);
+	                              ptrGhostTapePlaying, 0x3e00);
 }
 
 static __inline__ void RefreshCard_SetScreenAndPoll(s32 screenText)
@@ -821,7 +818,7 @@ void RefreshCard_Unknown3(void)
 	{
 		if (REFRESHCARD_MC_START == 5)
 		{
-			REFRESHCARD_HUMAN_GHOST = 1;
+			boolReplayHumanGhost = 1;
 			REFRESHCARD_UNK_8008D964 = 1;
 			RefreshCard_SetScreenText(MC_SCREEN_NULL);
 		}

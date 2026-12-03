@@ -844,6 +844,47 @@ class PsxBuildAndCliTests(unittest.TestCase):
                 with self.assertRaisesRegex(ctr_match.MatchError, "unknown EXE symbol"):
                     cli._exe_symbol_range(manifest, "no_such_sym")
 
+    def test_write_symbol_script_merges_and_rejects_conflicts(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            syms = root / "syms.txt"
+            dest = root / "out.ld"
+            syms.write_text("80010000 fn_a\n8008d740 boolGhostsDrawing\n")
+            ctr_match.write_symbol_script(
+                syms,
+                dest,
+                {"boolGhostsDrawing": 0x8008D740, "GhostRecording": 0x8008FBF4},
+            )
+            text = dest.read_text()
+            self.assertIn("PROVIDE(GhostRecording = 0x8008fbf4);\n", text)
+            self.assertIn("PROVIDE(boolGhostsDrawing = 0x8008d740);\n", text)
+            self.assertIn("PROVIDE(fn_a = 0x80010000);\n", text)
+            with self.assertRaisesRegex(ctr_match.MatchError, "conflicting address"):
+                ctr_match.write_symbol_script(
+                    syms, dest, {"boolGhostsDrawing": 0x8008D744}
+                )
+
+    def test_extract_elf_global_symbols_filters_strong_defined_sections(self) -> None:
+        fake_objdump = "\n".join(
+            [
+                "8008d740 g     O .image\t00000002 boolGhostsDrawing",
+                "8008fbf4 g     O .bss_slot_1\t00000038 GhostRecording",
+                "8008a480 g       *ABS*\t00000000 abs_alias",
+                "00000000         *UND*\t00000000 extern_undef",
+                "80010000 l     F .image\t00000010 local_helper",
+                "80010010  w    F .image\t00000010 weak_helper",
+            ]
+        )
+        with mock.patch.object(ctr_match, "command_output", return_value=fake_objdump):
+            got = ctr_match.extract_elf_global_symbols(Path("objdump"), Path("exe.elf"))
+        self.assertEqual(
+            got,
+            {
+                "boolGhostsDrawing": 0x8008D740,
+                "GhostRecording": 0x8008FBF4,
+            },
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

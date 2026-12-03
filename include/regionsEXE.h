@@ -3166,27 +3166,8 @@ struct sData
 	// 8008d73C
 	int unk_8008d73C_relatedToRowHighlighted;
 
-	// 8008d740
-	b16 boolGhostsDrawing;
-	u16 padGhostsDrawing;
-
-	// 8008d744
-	b16 boolGhostTooBigToSave;
-	u16 padGhostTooBigToSave;
-
-	// 8008d748
-	s16 ghostOverflowTextTimer;
-	u16 padGhostOverflowTextTimer;
-
-	// 8008d74c
-	struct GhostTape *ptrGhostTape[2];
-
-	// 8008d754
-	struct GhostHeader *ptrGhostTapePlaying;
-
-	// 8008d758
-	b16 boolCanSaveGhost;
-	u16 padCanSaveGhost;
+	// 8008d740..8008d75b: extracted to GhostReplay.c / GhostTape.c globals
+	u8 pad_8008d740_ghostState[0x1c];
 
 	// 8008d75c
 	u16 countSounds;
@@ -3621,9 +3602,8 @@ struct sData
 	// 8008d954
 	struct RectMenu *activeSubMenu;
 
-	// 8008d958
-	b16 boolReplayHumanGhost;
-	s16 padding_8008d95a;
+	// 8008d958: extracted to RefreshCard.c boolReplayHumanGhost
+	u8 pad_8008d958_boolReplayHumanGhost[4];
 
 	// 8008d95c
 	b16 unk8008d95c;
@@ -3815,63 +3795,8 @@ struct sData
 	// Adv Profile system
 	struct AdvProgress advProgress;
 
-	// 8008fbf4
-	// Ghost system
-	struct GhostRecording
-	{
-		// 8008fbf4
-		// Start of entire ghost,
-		// first byte of header
-		struct GhostHeader *ptrGhost;
-
-		// 8008fbf8
-		// beginning of recording buffer,
-		// after ghost header
-		char *ptrStartOffset;
-
-		// 8008fbfc
-		// max address a ghost can record to
-		char *ptrEndOffset;
-
-		// 8008fc00
-		// current "end", where you append buffer
-		char *ptrCurrOffset;
-
-		// DAT_8008fc04
-		// Emit a movement sample every eight frames.
-		s32 frameCount;
-
-		// DAT_8008fc08
-		// Emit an absolute position at least every 32 movement samples.
-		s32 sampleCount;
-
-		// 8008fc0c
-		s32 lastPositionPacketTimeMS;
-
-		// 8008fc10
-		s32 timeElapsedInRace;
-
-		// 8008fc14
-		s32 turboPadBoostCooldownFrames;
-
-		// 8008fc18
-		s16 lastSampledPositionX;
-
-		// 8008fc1a
-		s16 lastSampledPositionY;
-
-		// 8008fc1C
-		s16 lastSampledPositionZ;
-
-		// 8008fc1e
-		s16 unk_8fc1e;
-
-		// 8008fc20
-		s32 animFrame;
-		s32 animIndex;
-		u32 instanceFlags;
-
-	} GhostRecording;
+	// 8008fbf4: extracted to GhostTape.c GhostRecording
+	u8 pad_8008fbf4_GhostRecording[0x38];
 
 	// 8008fc2C
 	struct Bank bank[8];

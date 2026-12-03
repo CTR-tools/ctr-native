@@ -335,11 +335,6 @@
 8008d6f4 cdsysHistoryMax
 8008d6f8 cdsysCurrentOffset
 8008d714 cdsysMaxSample
-8008d740 ghostDrawing
-8008d744 ghostTooBig
-8008d748 ghostOverflowTimer
-8008d754 ghostPlaying
-8008d758 ghostCanSave
 8008d76c ctr_audioBankCount
 8008d774 ctr_bankLoadStageInitial
 8008d78c ctr_channelCriticalInitial

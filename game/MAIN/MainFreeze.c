@@ -1438,7 +1438,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 			RaceFlag_BeginTransition(1);
 		}
 
-		replayHuman = GHOST_REPLAY_HUMAN;
+		replayHuman = boolReplayHumanGhost;
 		CTR_PSX_KEEP_VALUE_RELAXED(replayHuman);
 		// restart race
 		sdata->Loading.stage = LOAD_RESTART;
@@ -1451,14 +1451,14 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 		}
 
 		// If the ghost playing buffer is nullptr
-		if (GHOST_PLAYING == 0)
+		if (ptrGhostTapePlaying == 0)
 		{
 			return;
 		}
 
 		// Make P2 the character that is saved in the header of the
 		// ghost that you will see in the race
-		data.characterIDs[1] = GHOST_PLAYING->characterID;
+		data.characterIDs[1] = ptrGhostTapePlaying->characterID;
 		return;
 	}
 

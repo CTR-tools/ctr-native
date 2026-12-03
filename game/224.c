@@ -39,8 +39,7 @@ extern struct RectMenu menu224;
 extern struct RectMenu menu224NoSave;
 
 #ifndef TT_FLAGS
-#define TT_FLAGS         (sdata->flags_timeTrialEndOfRace)
-#define TT_GHOST_TOO_BIG (sdata->boolGhostTooBigToSave)
+#define TT_FLAGS (sdata->flags_timeTrialEndOfRace)
 #endif
 
 #ifndef TT_DRAW_POLY_GT4
@@ -447,7 +446,7 @@ show_menu:
 		GAME_MENU_READY = (GAME_MENU_READY | TT_MENU_READY_SHOW_MENU) & ~TT_MENU_READY_HIGH_SCORE_EXIT;
 		TT_FLAGS = 0;
 
-		if (TT_GHOST_TOO_BIG == 0)
+		if (boolGhostTooBigToSave == 0)
 		{
 			RECTMENU_Show(&menu224);
 		}

@@ -17,10 +17,7 @@
 
 
 #ifndef MAIN_KART_SPAWN_ORDER
-#define MAIN_KART_SPAWN_ORDER   (sdata->kartSpawnOrderArray)
-#define MAIN_REPLAY_HUMAN_GHOST (sdata->boolReplayHumanGhost)
-#define MAIN_GHOST_TOO_BIG      (sdata->boolGhostTooBigToSave)
-#define MAIN_PLAYING_GHOST      (sdata->ptrGhostTapePlaying)
+#define MAIN_KART_SPAWN_ORDER (sdata->kartSpawnOrderArray)
 #endif
 
 struct MainGameEndTieSlots
@@ -769,7 +766,7 @@ void MainGameEnd_Initialize(void)
 			{
 				RR_EndEvent_UnlockAward();
 			}
-			else if (!((MAIN_REPLAY_HUMAN_GHOST != 0) && ((MAIN_GHOST_TOO_BIG != 0) || (player->timeElapsedInRace >= MAIN_PLAYING_GHOST->timeElapsedInRace))))
+			else if (!((boolReplayHumanGhost != 0) && ((boolGhostTooBigToSave != 0) || (player->timeElapsedInRace >= ptrGhostTapePlaying->timeElapsedInRace))))
 			{
 				GhostTape_End();
 				GAME_TRACKER->gameModeEnd |= PLAYER_GHOST_BEAT;

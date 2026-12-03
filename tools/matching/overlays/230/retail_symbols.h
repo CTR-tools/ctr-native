@@ -299,9 +299,7 @@
 #define MM_LEVEL_METADATA_PAGE_OFFSET_ASM "0x3a80"
 #define MM_ARCADE_CUPS mm_arcadeCups
 #define MM_ARCADE_CUPS_ASM_NAME "data+14248"
-#define MM_REPLAY_HUMAN_GHOST mm_replayHumanGhost
 #define MM_ERROR_MESSAGE_POS_INDEX mm_errorMessagePosIndex
-#define MM_GHOST_TAPE_PLAYING mm_ghostTapePlaying
 #define MM_USELESS_LAP_ROW_COPY mm_uselessLapRowCopy
 #define MM_MENU_ROW_HIGHLIGHT_NORMAL_PAGE_OFFSET -0x26b4
 #define MM_DECALHUD_DRAW_POLY_GT4 mm_decalHudDrawPolyGT4
@@ -566,9 +564,7 @@ extern struct RectMenu mm_menuQueueLoadTrack asm("data+20724");
 extern char mm_loadedGhostData[0x18] asm("R230+84");
 extern struct MetaDataLEV mm_levelMetadata[0x41] asm("data+12512");
 extern __typeof__(data.ArcadeCups) mm_arcadeCups asm("data+14248");
-extern b16 mm_replayHumanGhost asm("sdata_static+2540");
 extern s16 mm_errorMessagePosIndex asm("sdata_static+2336");
-extern struct GhostHeader *mm_ghostTapePlaying asm("sdata_static+2024");
 extern u16 mm_uselessLapRowCopy asm("sdata_static+2484");
 // NOTE(aalhendi): These retail call sites prepare full-width scalar arguments.
 // The callee consumes their low 16 bits; this alias prevents caller-side

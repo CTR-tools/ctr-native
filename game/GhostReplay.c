@@ -1,5 +1,14 @@
 #include <common.h>
 
+b16 boolGhostsDrawing CTR_PSX_MATCH_SECTION(".sbss.boolGhostsDrawing") = 0;
+struct GhostTape *ptrGhostTape[2] CTR_PSX_MATCH_SECTION(".bss.ptrGhostTape") = {0};
+
+// NOTE(aalhendi): GhostReplay.c and GhostTape.c shared one retail translation
+// unit, so GhostReplay accesses these three GhostTape globals via $gp.
+extern s16 ghostOverflowTextTimer CTR_PSX_MATCH_SECTION(".sbss");
+extern struct GhostHeader *ptrGhostTapePlaying CTR_PSX_MATCH_SECTION(".sbss");
+extern b16 boolCanSaveGhost CTR_PSX_MATCH_SECTION(".sbss");
+
 #if defined(CTR_NATIVE)
 // NOTE(aalhendi): Allocation labels live in resident read-only data on PSX;
 // native does not load that executable region as live string storage.
@@ -58,19 +67,19 @@ void GhostReplay_ThTick(struct Thread *t)
 	inst->scale.x = inst->scale.y = inst->scale.z = 0xccc;
 
 	// The human replay thread also owns the six-second recording warning.
-	if (GHOST_OVERFLOW_TIMER != 0 && d->ghostID == 0)
+	if (ghostOverflowTextTimer != 0 && d->ghostID == 0)
 	{
 		s16 color = 0x8004;
-		if (GHOST_OVERFLOW_TIMER & 1)
+		if (ghostOverflowTextTimer & 1)
 		{
 			color = 0x8003;
 		}
 		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_GHOST_DATA_OVERFLOW], 0x100, 0x28, 2, color);
 		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_CAN_NOT_SAVE_GHOST_DATA], 0x100, 0x32, 2, color);
-		GHOST_OVERFLOW_TIMER--;
+		ghostOverflowTextTimer--;
 	}
 
-	if (!GHOST_DRAWING || (GAME_TRACKER->gameMode1 & DEBUG_MENU) || d == NULL || d->ghostTape->ptrEnd == d->ghostTape->ptrStart || !d->ghostBoolInit)
+	if (!boolGhostsDrawing || (GAME_TRACKER->gameMode1 & DEBUG_MENU) || d == NULL || d->ghostTape->ptrEnd == d->ghostTape->ptrStart || !d->ghostBoolInit)
 	{
 		goto hidden;
 	}
@@ -323,8 +332,8 @@ void GhostReplay_Init1(void)
 {
 	s16 i;
 
-	GHOST_CAN_SAVE = 0;
-	GHOST_DRAWING = 0;
+	boolCanSaveGhost = 0;
+	boolGhostsDrawing = 0;
 
 	// Only a time trial allocates recording and replay storage.
 	if ((GAME_TRACKER->gameMode1 & GAME_MODE_TIME_TRIAL_GAMEPLAY_MASK) != TIME_TRIAL)
@@ -332,21 +341,21 @@ void GhostReplay_Init1(void)
 		return;
 	}
 
-	GHOST_RECORDING.ptrGhost = MEMPACK_AllocMem(GHOST_RECORD_BUFFER_SIZE, GHOST_RECORD_BUFFER_NAME);
-	GHOST_RECORDING.ptrStartOffset = GHOSTHEADER_GETRECORDBUFFER(GHOST_RECORDING.ptrGhost);
-	GHOST_RECORDING.ptrEndOffset = (char *)GHOST_RECORDING.ptrGhost + 0x3dfc;
+	GhostRecording.ptrGhost = MEMPACK_AllocMem(GHOST_RECORD_BUFFER_SIZE, GHOST_RECORD_BUFFER_NAME);
+	GhostRecording.ptrStartOffset = GHOSTHEADER_GETRECORDBUFFER(GhostRecording.ptrGhost);
+	GhostRecording.ptrEndOffset = (char *)GhostRecording.ptrGhost + 0x3dfc;
 
 	// Human and staff replay objects exist even when their tape is empty.
 	for (i = 0; i < 2; i++)
 	{
 		struct GhostTape *tape;
-		GHOST_TAPES[i] = MEMPACK_AllocMem(sizeof(struct GhostTape), GHOST_TAPE_NAME);
-		tape = GHOST_TAPES[i];
+		ptrGhostTape[i] = MEMPACK_AllocMem(sizeof(struct GhostTape), GHOST_TAPE_NAME);
+		tape = ptrGhostTape[i];
 
 		switch (i)
 		{
 		case 0:
-			tape->selectedHeader = GHOST_PLAYING;
+			tape->selectedHeader = ptrGhostTapePlaying;
 			break;
 		case 1:
 			if (GAME_SAVE.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_BEATEN)
@@ -410,7 +419,7 @@ void GhostReplay_Init1(void)
 
 		ghostDriver = t->object;
 		memset(ghostDriver, 0, sizeof(*ghostDriver));
-		tape = GHOST_TAPES[i];
+		tape = ptrGhostTape[i];
 		ghostDriver->ghostID = i;
 		ghostDriver->ghostBoolInit = 0;
 		ghostDriver->ghostTape = tape;
@@ -487,7 +496,7 @@ void GhostReplay_Init2(void)
 			continue;
 		}
 
-		if (!((driver->ghostID == 0 && GHOST_REPLAY_HUMAN) ||
+		if (!((driver->ghostID == 0 && boolReplayHumanGhost) ||
 		      (driver->ghostID == 1 && (GAME_SAVE.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_OPEN))))
 		{
 			continue;
@@ -502,7 +511,7 @@ void GhostReplay_Init2(void)
 		tape->timeInPacket01 = 0;
 		tape->ptrCurr = tape->ptrStart;
 
-		GHOST_DRAWING = 1;
+		boolGhostsDrawing = 1;
 		driver->ghostBoolInit = 1;
 		driver->ghostBoolStarted = 0;
 

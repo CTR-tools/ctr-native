@@ -721,9 +721,6 @@ extern struct RectMenu menu224NoSave;
 #ifndef SELECT_PROFILE_MESSAGE_RECT_BYTES
 #define SELECT_PROFILE_MESSAGE_RECT_BYTES sdata->unk_BeforeTokenMenu
 #endif
-#ifndef SELECT_PROFILE_GHOST_TAPE
-#define SELECT_PROFILE_GHOST_TAPE sdata->ptrGhostTapePlaying
-#endif
 #ifndef SELECT_PROFILE_FREE_BYTES
 #define SELECT_PROFILE_FREE_BYTES sdata->memoryCard_SizeRemaining
 #endif
@@ -1179,10 +1176,10 @@ static __inline__ void SelectProfile_StartLoadGhost(struct RectMenu *menu, s16 r
 		*SelectProfile_AllProfiles_ActionDone() = 1;
 #if defined(CTR_NATIVE)
 		// NOTE(aalhendi): Native menu-only loads may have no Ghost tape to clear.
-		if (SELECT_PROFILE_GHOST_TAPE != NULL)
+		if (ptrGhostTapePlaying != NULL)
 #endif
 		{
-			memset(SELECT_PROFILE_GHOST_TAPE, 0, 0x28);
+			memset(ptrGhostTapePlaying, 0, 0x28);
 		}
 
 #if defined(CTR_NATIVE)
@@ -1522,10 +1519,10 @@ static __inline__ void SelectProfile_Finalize(struct RectMenu *menu)
 		}
 #if defined(CTR_NATIVE)
 		// NOTE(aalhendi): Native can finish an empty-ghost selection without a tape.
-		if (SELECT_PROFILE_GHOST_TAPE != NULL)
+		if (ptrGhostTapePlaying != NULL)
 #endif
 		{
-			GAME_CHARACTER_IDS[1] = SELECT_PROFILE_GHOST_TAPE->characterID;
+			GAME_CHARACTER_IDS[1] = ptrGhostTapePlaying->characterID;
 		}
 		SELECT_PROFILE_DESIRED_MENU = QueueLoadTrack_GetMenuPtr();
 		return;

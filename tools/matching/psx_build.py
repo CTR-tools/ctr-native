@@ -238,6 +238,7 @@ def _link_overlay(
     manifest: dict[str, Any],
     toolchain: Toolchain,
     config: dict[str, Any],
+    exe_symbols: dict[str, int] | None = None,
 ) -> dict[str, Any]:
     artifact = ctr_match.artifact_by_id(manifest, config["artifact"])
     sources = [
@@ -257,7 +258,7 @@ def _link_overlay(
     candidate_bin = output / f"{artifact['id']}.bin"
 
     symbol_script = output / "retail-symbols.ld"
-    ctr_match.write_symbol_script(ctr_match.SYMBOL_FILE, symbol_script)
+    ctr_match.write_symbol_script(ctr_match.SYMBOL_FILE, symbol_script, exe_symbols)
     link_command = [
         str(toolchain.binutils["ld"]),
         "-T",
@@ -346,9 +347,13 @@ def build_psx(
 
     overlay_results: list[dict[str, Any]] = []
     if overlays:
+        exe_elf = ctr_match.ROOT / exe_result["elf_path"]
+        exe_symbols = ctr_match.extract_elf_global_symbols(
+            toolchain.binutils["objdump"], exe_elf
+        )
         with concurrent.futures.ThreadPoolExecutor(max_workers=workers) as pool:
             ovl_futures = [
-                pool.submit(_link_overlay, manifest, toolchain, cfg)
+                pool.submit(_link_overlay, manifest, toolchain, cfg, exe_symbols)
                 for cfg in overlays
             ]
             overlay_results = [f.result() for f in ovl_futures]

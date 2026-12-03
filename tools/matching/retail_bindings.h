@@ -203,14 +203,6 @@
 #define GAMEPAD_WHEEL_DATA gamepadWheelData
 
 // --- ghost/retail_symbols.h ---
-#define GHOST_RECORDING      ghostRecording
-#define GHOST_PLAYING        ghostPlaying
-#define GHOST_CAN_SAVE       ghostCanSave
-#define GHOST_TOO_BIG        ghostTooBig
-#define GHOST_OVERFLOW_TIMER ghostOverflowTimer
-#define GHOST_DRAWING        ghostDrawing
-#define GHOST_TAPES          ghostTapes
-#define GHOST_REPLAY_HUMAN   ghostReplayHuman
 #define GHOST_NAME           ghostName
 #define GHOST_NAME_STAFF     ghostNameStaff
 #define GHOST_NAME_HUMAN     ghostNameHuman
@@ -429,7 +421,6 @@
 #define REFRESHCARD_DATA_OUTDATED    ctr_refreshCardDataOutdated
 #define REFRESHCARD_ACTION_MODE      ctr_refreshCardAction
 #define REFRESHCARD_UNK_8008D928     ctr_refreshCardUnk8008d928
-#define REFRESHCARD_HUMAN_GHOST      ctr_refreshCardHumanGhost
 #define REFRESHCARD_UNK_8008D964     ctr_refreshCardUnk8008d964
 #define REFRESHCARD_UNK_8008D95C     ctr_refreshCardUnk8008d95c
 #define REFRESHCARD_PROFILES_CHECKED ctr_refreshCardProfilesChecked
@@ -439,7 +430,6 @@
 // --- select-profile-all/retail_symbols.h ---
 #define SELECT_PROFILE_MEMCARD_BUFFER       ctr_selectProfileMemcardBuffer
 #define SELECT_PROFILE_MESSAGE_RECT_BYTES   ctr_selectProfileMessageRectBytes
-#define SELECT_PROFILE_GHOST_TAPE           ctr_selectProfileGhostTape
 #define SELECT_PROFILE_FREE_BYTES           ctr_selectProfileFreeBytes
 #define SELECT_PROFILE_SAVE_CUP             ctr_selectProfileSaveCup
 #define SELECT_PROFILE_UNK_8008D928         ctr_selectProfileUnk8008d928
@@ -636,10 +626,6 @@ extern u8 ctr_sdata_matrixToRotInitialAxis[8] asm("sdata_static+152");
 extern u8 ctr_sdata_matrixToRotNextAxis[8] asm("sdata_static+160");
 extern char *ctr_sdata_PausePtrsVRAM[6] asm("sdata_static+172");
 extern s16 ctr_sdata_pause_state;
-extern struct GhostRecording ctr_sdata_GhostRecording asm("sdata_static+11400");
-extern struct GhostHeader *ctr_sdata_ptrGhostTapePlaying asm("sdata_static+2024");
-extern b16 ctr_sdata_boolReplayHumanGhost asm("sdata_static+2540");
-extern b16 ctr_sdata_boolGhostsDrawing asm("sdata_static+2004");
 extern struct RectMenu *ctr_sdata_ptrDesiredMenu asm("sdata_static+2488");
 extern u32 ctr_sdata_battleSetup_Color_UI_1 asm("sdata_static+1228");
 extern u8 ctr_matrixTableBaked asm("1572($28)");
@@ -920,14 +906,6 @@ extern struct GamepadButtonMap gamepadButtonMap[20] asm("data+6920");
 extern struct RacingWheelData gamepadWheelData[4] asm("data+14428");
 
 // --- ghost/retail_symbols.h ---
-extern struct GhostRecording ghostRecording asm("sdata_static+11400");
-extern struct GhostHeader *ghostPlaying;
-extern b16 ghostCanSave;
-extern b16 ghostTooBig;
-extern s16 ghostOverflowTimer;
-extern b16 ghostDrawing;
-extern struct GhostTape *ghostTapes[2] asm("sdata_static+2016");
-extern b16 ghostReplayHuman asm("sdata_static+2540");
 extern char ghostName[8] asm("sdata_static+212");
 extern char ghostNameStaff[] asm("sdata_static+220");
 extern char ghostNameHuman[] asm("sdata_static+228");
@@ -1155,7 +1133,6 @@ extern b16 ctr_refreshCardError asm("2584($28)");
 extern b16 ctr_refreshCardDataOutdated asm("2520($28)");
 extern s16 ctr_refreshCardAction asm("2572($28)");
 extern b16 ctr_refreshCardUnk8008d928 asm("2492($28)");
-extern b16 ctr_refreshCardHumanGhost asm("2540($28)");
 extern b16 ctr_refreshCardUnk8008d964 asm("2552($28)");
 extern b16 ctr_refreshCardUnk8008d95c asm("2544($28)");
 extern b16 ctr_refreshCardProfilesChecked asm("2556($28)");
@@ -1166,7 +1143,6 @@ extern char ctr_refreshCardFinalName[0x20] asm("sdata_static+49944");
 // NOTE(aalhendi): These typed aliases name canonical storage and define no data.
 extern void *ctr_selectProfileMemcardBuffer asm("1288($28)");
 extern char ctr_selectProfileMessageRectBytes[] asm("sdata_static+1336");
-extern struct GhostHeader *ctr_selectProfileGhostTape asm("sdata_static+2024");
 extern s32 ctr_selectProfileFreeBytes asm("sdata_static+2368");
 extern b16 ctr_selectProfileSaveCup asm("2476($28)");
 extern b16 ctr_selectProfileUnk8008d928 asm("2492($28)");

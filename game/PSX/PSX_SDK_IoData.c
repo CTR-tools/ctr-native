@@ -1,8 +1,8 @@
 #include <ctr_compiler.h>
 #include <macros.h>
 
-// NOTE(aalhendi): Retail PsyQ 4.4 libspu, libcd, libpad, libetc DMA, and
-// trailing .sdata sector-pad initialized data blocks across 0x8008c348..0x8008d800.
+// NOTE(aalhendi): Retail PsyQ 4.4 libspu, libcd, libpad, and libetc DMA
+// initialized data blocks across 0x8008c348..0x8008cf6c.
 // Retail code, data, and read-only string pointers resolve through linker
 // symbols; 0x1f80xxxx addresses are PlayStation hardware MMIO registers.
 extern const char psxCdStrSync[];
@@ -417,5 +417,3 @@ struct PsxSdkPadReverbDmaData psxSdkPadReverbDma CTR_PSX_MATCH_SECTION(".data.ps
     {0},
     {0},
 };
-
-u8 psxExeSdataTailPad[408] CTR_PSX_MATCH_SECTION(".data.psx_exe_sdata_tail_pad") = {0};

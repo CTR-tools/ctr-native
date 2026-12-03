@@ -297,9 +297,7 @@
 #define MM_LEVEL_METADATA_PAGE_OFFSET_ASM                ""
 #define MM_ARCADE_CUPS                                   (data.ArcadeCups)
 #define MM_ARCADE_CUPS_ASM_NAME                          ""
-#define MM_REPLAY_HUMAN_GHOST                            (sdata_static.boolReplayHumanGhost)
 #define MM_ERROR_MESSAGE_POS_INDEX                       (sdata_static.errorMessagePosIndex)
-#define MM_GHOST_TAPE_PLAYING                            (sdata_static.ptrGhostTapePlaying)
 #define MM_USELESS_LAP_ROW_COPY                          (sdata_static.uselessLapRowCopy)
 #define MM_MENU_ROW_HIGHLIGHT_NORMAL_PAGE_OFFSET         0
 #define MM_DECALHUD_DRAW_POLY_GT4(icon, x, y, primMem, ot, c0, c1, c2, c3, transparency, scale)                                                         \
