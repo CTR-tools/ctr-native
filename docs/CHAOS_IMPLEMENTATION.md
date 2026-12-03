@@ -361,7 +361,7 @@ guarantee teardown.
 | Sunday Driver / Gotta Go Fast | Scale the resolved forward target to 70% without a class-based cap / double forward target and positive acceleration. Sunday Driver also reduces gravity to 80% and raises jump force to 120%. Preserve reverse and the retail `0x6400` target limit. |
 | Hole in the Tank | Clear both fuel timers in the driver-input hook; later retail grants survive until the next application. |
 | Fair Mode | Clear inventory, pending launch and roulette before item processing; deployed effects remain active. |
-| Wumpa Tax | Remove one credited fruit per crossed game second, at most once per frame; preserve pending HUD awards and stop at zero. No pulse at activation or expiry. |
+| Wumpa Tax | Remove one credited fruit per crossed two-second period, at most once per frame; preserve pending HUD awards and stop at zero. No pulse at activation or expiry. |
 | Clockblocked | One-off spin and clock audio bypass protection without consuming it; assign full duration to 32-bit `clockReceive`. Retail countdown owns it thereafter, even after a Chaos-only reset. |
 | Brown Fire | Subtract twice the live fire-speed bonus while reserves remain, clamping the forward target to zero; retain ordinary fuel/fire bookkeeping. |
 | Anxious Mask               | Physical slowing terrain requests retail rescue before checkpoint progress; retail eligibility, destination and penalties remain authoritative.                                         |
