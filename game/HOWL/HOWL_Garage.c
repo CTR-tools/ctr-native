@@ -1,5 +1,7 @@
 #include <common.h>
 
+struct GarageFX garageSoundPool[8] CTR_PSX_MATCH_SECTION(".bss.garageSoundPool") = {{0}};
+
 #ifndef HOWL_GARAGE_SOUND_IDS
 #define HOWL_GARAGE_SOUND_IDS (sdata->garageSoundIDs)
 #endif
@@ -20,7 +22,7 @@ void Garage_Init(void)
 
 	for (i = 0; i < 8; i++)
 	{
-		garageSounds = &GAME_GARAGE_SOUND_POOL[i];
+		garageSounds = &garageSoundPool[i];
 		garageSounds->gsp_curr = GSP_GONE;
 		garageSounds->gsp_prev = GSP_GONE;
 		garageSounds->volume = 0;
@@ -57,7 +59,7 @@ void Garage_Enter(int charId)
 		charRight = 0;
 	i = 0;
 	gone = GSP_GONE;
-	garageBase = GAME_GARAGE_SOUND_POOL;
+	garageBase = garageSoundPool;
 	garageSounds = garageBase;
 	soundIDs = HOWL_GARAGE_SOUND_IDS;
 	// NOTE(aalhendi): Retain the independent ID iterator and its absolute address construction.
@@ -136,8 +138,8 @@ void Garage_PlayFX(u32 soundId, int charId)
 			HOWL_GARAGE_RNG_WRITE = rng;
 			soundId = (rng % 3) + 0xf3;
 		}
-		volumeFlags = (u32)(u8)GAME_GARAGE_SOUND_POOL[charId].volume << 16;
-		lrFlags = (u8)GAME_GARAGE_SOUND_POOL[charId].LR | 0x8000;
+		volumeFlags = (u32)(u8)garageSoundPool[charId].volume << 16;
+		lrFlags = (u8)garageSoundPool[charId].LR | 0x8000;
 		OtherFX_Play_LowLevel(soundId & 0xffff, 1, volumeFlags | lrFlags);
 	}
 }
@@ -145,7 +147,7 @@ void Garage_PlayFX(u32 soundId, int charId)
 void Garage_LerpFX(void)
 {
 	int i = 0;
-	struct GarageFX *base = GAME_GARAGE_SOUND_POOL;
+	struct GarageFX *base = garageSoundPool;
 	struct GarageFX *garageSounds;
 	struct GarageFX *soundHandleEntry;
 	register u32 *soundIDCountRef CTR_PSX_REGISTER("$19");
@@ -268,7 +270,7 @@ void Garage_MoveLR(int desiredId)
 		charRight = 0;
 	for (i = 0; i < 8; i++)
 	{
-		garageSounds = &GAME_GARAGE_SOUND_POOL[i];
+		garageSounds = &garageSoundPool[i];
 		if (i == desiredId)
 			garageSounds->gsp_curr = GSP_CENTER;
 		else if (i == charLeft)
@@ -299,7 +301,7 @@ void Garage_MoveLR(int desiredId)
 void Garage_Leave(void)
 {
 	int i;
-	struct GarageFX *garageSounds = GAME_GARAGE_SOUND_POOL;
+	struct GarageFX *garageSounds = garageSoundPool;
 
 	for (i = 0; i < 8; i++)
 	{

@@ -7,8 +7,6 @@ s16 nTropyVoiceCount CTR_PSX_MATCH_SECTION(".sbss.nTropyVoiceCount") = 0;
 #define GAME_ADV_HUB_SONG_SET (&sdata->advHubSongSet)
 #define GAME_REVERB_BOSS      (sdata->reverbModeBossID)
 #define GAME_REVERB_LEVEL     (data.reverbMode)
-#define GAME_SOUND_FADE_0     (sdata->SoundFadeInput[0])
-#define GAME_SOUND_FADE_1     (sdata->SoundFadeInput[1])
 #define GAME_AUDIO_DEFAULT_0  (sdata->audioDefaults[0])
 #define GAME_AUDIO_DEFAULT_1  (sdata->audioDefaults[1])
 #define GAME_AUDIO_DEFAULT_2  (sdata->audioDefaults[2])
@@ -510,14 +508,14 @@ void Audio_Update1(void)
 
 void Audio_SetDefaults(void)
 {
-	GAME_SOUND_FADE_0.unk = 0;
-	GAME_SOUND_FADE_0.desiredVolume = 0;
-	GAME_SOUND_FADE_0.currentVolume = 0;
-	GAME_SOUND_FADE_0.soundID_soundCount = 0;
-	GAME_SOUND_FADE_1.unk = 0;
-	GAME_SOUND_FADE_1.desiredVolume = 0;
-	GAME_SOUND_FADE_1.currentVolume = 0;
-	GAME_SOUND_FADE_1.soundID_soundCount = 0;
+	soundFadeInput0.unk = 0;
+	soundFadeInput0.desiredVolume = 0;
+	soundFadeInput0.currentVolume = 0;
+	soundFadeInput0.soundID_soundCount = 0;
+	soundFadeInput1.unk = 0;
+	soundFadeInput1.desiredVolume = 0;
+	soundFadeInput1.currentVolume = 0;
+	soundFadeInput1.soundID_soundCount = 0;
 	GAME_AUDIO_DEFAULT_6 = 0;
 	GAME_AUDIO_DEFAULT_0 = 0;
 	GAME_AUDIO_DEFAULT_1 = 0;

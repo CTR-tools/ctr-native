@@ -1,6 +1,7 @@
 #include <common.h>
 
 s32 numBackup_ChannelStats CTR_PSX_MATCH_SECTION(".sbss.numBackup_ChannelStats") = 0;
+struct ChannelStats channelStatsCurr[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.channelStatsCurr") = {0};
 
 // NOTE(aalhendi): HOWL_Playback shared the retail HOWL_Load TU, so these five
 // volume and metadata pointers use $gp here.
@@ -12,7 +13,6 @@ extern struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".sbss");
 
 #ifndef GAME_PLAYBACK_ENGINE_DISTORTIONS
 #define GAME_PLAYBACK_ENGINE_DISTORTIONS (data.distortConst_Engine)
-#define GAME_PLAYBACK_CHANNEL_BACKUPS    (sdata->channelStatsCurr)
 #endif
 
 void Cutscene_VolumeBackup(void)
@@ -81,7 +81,7 @@ void howl_PlayAudio_Update(void)
 			}
 			criticalSectionCount = 0;
 		}
-		for (curr = (struct ChannelStats *)GAME_CHANNEL_TAKEN.first; curr != NULL; curr = backupNext)
+		for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = backupNext)
 		{
 			backupNext = curr->link.links.next;
 			if ((curr->flags & 4) != 0)
@@ -96,12 +96,12 @@ void howl_PlayAudio_Update(void)
 					continue;
 				}
 			}
-			GAME_CHANNEL_UPDATE_FLAGS[curr->channelID] |= HOWL_CHANNEL_UPDATE_OFF;
+			ChannelUpdateFlags[curr->channelID] |= HOWL_CHANNEL_UPDATE_OFF;
 			// NOTE(aalhendi): Retail performs separate indexed OFF and KEY_ON updates.
-			*(volatile u32 *)&GAME_CHANNEL_UPDATE_FLAGS[curr->channelID] &= ~HOWL_CHANNEL_UPDATE_KEY_ON;
+			*(volatile u32 *)&ChannelUpdateFlags[curr->channelID] &= ~HOWL_CHANNEL_UPDATE_KEY_ON;
 			curr->flags &= (u8)~1;
-			LIST_RemoveMember(&GAME_CHANNEL_TAKEN, (struct Item *)curr);
-			LIST_AddBack(&GAME_CHANNEL_FREE, (struct Item *)curr);
+			LIST_RemoveMember(&channelTaken, (struct Item *)curr);
+			LIST_AddBack(&channelFree, (struct Item *)curr);
 		}
 		Channel_ParseSongToChannels();
 	}
@@ -209,9 +209,9 @@ void howl_PauseAudio(void)
 	}
 	CseqMusic_Pause();
 	Smart_EnterCriticalSection();
-	for (curr = (struct ChannelStats *)GAME_CHANNEL_TAKEN.first; curr != NULL; curr = backupNext)
+	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = backupNext)
 	{
-		struct LinkedList *takenList = &GAME_CHANNEL_TAKEN;
+		struct LinkedList *takenList = &channelTaken;
 		struct Item *member;
 		// NOTE(aalhendi): The clear mask reuses the retail channel-ID scratch.
 		register u32 clearMask CTR_PSX_REGISTER("$3");
@@ -224,21 +224,21 @@ void howl_PauseAudio(void)
 		register int channelID CTR_PSX_REGISTER("$3");
 		channelID = curr->channelID;
 		member = (struct Item *)curr;
-		updateFlags = &GAME_CHANNEL_UPDATE_FLAGS[channelID];
+		updateFlags = &ChannelUpdateFlags[channelID];
 		backupNext = curr->link.links.next;
 		*updateFlags |= HOWL_CHANNEL_UPDATE_OFF;
 		clearMask = ~HOWL_CHANNEL_UPDATE_KEY_ON;
 		oldCount = numBackup_ChannelStats;
-		pendingFlags = &GAME_CHANNEL_UPDATE_FLAGS[curr->channelID];
+		pendingFlags = &ChannelUpdateFlags[curr->channelID];
 		backupIndex = oldCount;
 		oldCount++;
 		numBackup_ChannelStats = oldCount;
-		snapshot = &GAME_PLAYBACK_CHANNEL_BACKUPS[backupIndex];
+		snapshot = &channelStatsCurr[backupIndex];
 		// NOTE(aalhendi): Retain the second indexed flag read before the snapshot.
 		*(volatile u32 *)pendingFlags &= clearMask;
 		*snapshot = *curr;
 		LIST_RemoveMember(takenList, member);
-		LIST_AddBack(&GAME_CHANNEL_FREE, (struct Item *)curr);
+		LIST_AddBack(&channelFree, (struct Item *)curr);
 	}
 	Smart_ExitCriticalSection();
 }
@@ -260,13 +260,13 @@ void howl_UnPauseChannel(struct ChannelStats *stats)
 		howl_InitChannelAttr_EngineFX(&howl_metaEngineFX[(u16)stats->soundID], &attr, stats->vol, stats->LR, stats->distort);
 		break;
 	case HOWL_CHANNEL_TYPE_MUSIC:
-		howl_InitChannelAttr_Music(&GAME_SONG_SEQUENCES[stats->soundID], &attr, stats->drumIndex_pitchIndex, stats->vol);
+		howl_InitChannelAttr_Music(&songSeq[stats->soundID], &attr, stats->drumIndex_pitchIndex, stats->vol);
 		break;
 	default:
 		return;
 	}
-	GAME_CHANNEL_UPDATE_FLAGS[stats->channelID] |= HOWL_CHANNEL_UPDATE_RESUME;
-	GAME_CHANNEL_ATTR_NEW[stats->channelID] = attr;
+	ChannelUpdateFlags[stats->channelID] |= HOWL_CHANNEL_UPDATE_RESUME;
+	channelAttrNew[stats->channelID] = attr;
 }
 
 void howl_UnPauseAudio(void)
@@ -281,10 +281,10 @@ void howl_UnPauseAudio(void)
 	}
 	i = 0;
 	Smart_EnterCriticalSection();
-	curr = (struct ChannelStats *)GAME_CHANNEL_FREE.first;
+	curr = (struct ChannelStats *)channelFree.first;
 	if (numBackup_ChannelStats > 0)
 	{
-		snapshot = GAME_PLAYBACK_CHANNEL_BACKUPS;
+		snapshot = channelStatsCurr;
 		do
 		{
 			struct Item savedLinks;
@@ -297,7 +297,7 @@ void howl_UnPauseAudio(void)
 			{
 				break;
 			}
-			freeList = &GAME_CHANNEL_FREE;
+			freeList = &channelFree;
 			backupNext = curr->link.links.next;
 			savedID = curr->channelID;
 			// NOTE(aalhendi): Save the channel ID before preparing the list member.
@@ -315,7 +315,7 @@ void howl_UnPauseAudio(void)
 			LIST_RemoveMember(freeList, member);
 			{
 				// NOTE(aalhendi): Rematerialize the list argument after the callback.
-				register struct LinkedList *takenList CTR_PSX_REGISTER("$4") = &GAME_CHANNEL_TAKEN;
+				register struct LinkedList *takenList CTR_PSX_REGISTER("$4") = &channelTaken;
 				CTR_PSX_KEEP_VALUE_RELAXED(takenList);
 				LIST_AddBack(takenList, (struct Item *)curr);
 			}

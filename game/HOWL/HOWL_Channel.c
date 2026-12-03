@@ -1,12 +1,16 @@
 #include <common.h>
 
 s32 criticalSectionCount CTR_PSX_MATCH_SECTION(".sbss.criticalSectionCount") = 0;
+u32 ChannelUpdateFlags[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.ChannelUpdateFlags") = {0};
+struct ChannelAttr channelAttrNew[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.channelAttrNew") = {{0}};
+struct ChannelAttr channelAttrCur[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.channelAttrCur") = {{0}};
+struct LinkedList channelTaken CTR_PSX_MATCH_SECTION(".bss.channelTaken") = {0};
+struct LinkedList channelFree CTR_PSX_MATCH_SECTION(".bss.channelFree") = {0};
 // NOTE(aalhendi): HOWL_Channel shared the retail HOWL_Load TU, so ptrCseqHeader uses $gp.
 extern struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss");
 
 #ifndef HOWL_CHANNEL_AUDIO_INITIAL
 #define HOWL_CHANNEL_AUDIO_INITIAL  (sdata->boolAudioEnabled)
-#define HOWL_CHANNEL_ATTR_CUR       (sdata->channelAttrCur)
 #define HOWL_CHANNEL_OPCODE_FUNCS   (data.opcodeFunc)
 #define HOWL_CHANNEL_OPCODE_OFFSETS (data.opcodeOffset)
 #endif
@@ -75,7 +79,7 @@ int Channel_FindSound(int soundID)
 {
 	struct ChannelStats *curr, *backupNext;
 
-	for (curr = (struct ChannelStats *)GAME_CHANNEL_TAKEN.first; curr != NULL; curr = backupNext)
+	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = backupNext)
 	{
 		backupNext = curr->link.links.next;
 
@@ -98,14 +102,14 @@ inline void Channel_DestroySelf(struct ChannelStats *stats)
 {
 	// NOTE(aalhendi): Retail performs separate flag updates and reloads the channel index.
 	// Set the channel to OFF, then remove the PLAYING bit.
-	GAME_CHANNEL_UPDATE_FLAGS[stats->channelID] |= HOWL_CHANNEL_UPDATE_OFF;
-	GAME_CHANNEL_UPDATE_FLAGS[stats->channelID] &= ~HOWL_CHANNEL_UPDATE_KEY_ON;
+	ChannelUpdateFlags[stats->channelID] |= HOWL_CHANNEL_UPDATE_OFF;
+	ChannelUpdateFlags[stats->channelID] &= ~HOWL_CHANNEL_UPDATE_KEY_ON;
 
 	stats->flags &= ~(1);
 
 	// recycle
-	LIST_RemoveMember(&GAME_CHANNEL_TAKEN, (struct Item *)stats);
-	LIST_AddBack(&GAME_CHANNEL_FREE, (struct Item *)stats);
+	LIST_RemoveMember(&channelTaken, (struct Item *)stats);
+	LIST_AddBack(&channelFree, (struct Item *)stats);
 }
 
 inline struct ChannelStats *Channel_AllocSlot(int flags, struct ChannelAttr *attr)
@@ -118,7 +122,7 @@ inline struct ChannelStats *Channel_AllocSlot(int flags, struct ChannelAttr *att
 	struct ChannelStats *stats;
 
 	// get free slot
-	stats = (struct ChannelStats *)GAME_CHANNEL_FREE.first;
+	stats = (struct ChannelStats *)channelFree.first;
 
 	// NOTE(aalhendi): The shared return preserves retail's null-path branch layout.
 	if (stats == NULL)
@@ -128,16 +132,16 @@ inline struct ChannelStats *Channel_AllocSlot(int flags, struct ChannelAttr *att
 	else
 	{
 		// allocate
-		LIST_RemoveMember(&GAME_CHANNEL_FREE, (struct Item *)stats);
-		LIST_AddBack(&GAME_CHANNEL_TAKEN, (struct Item *)stats);
+		LIST_RemoveMember(&channelFree, (struct Item *)stats);
+		LIST_AddBack(&channelTaken, (struct Item *)stats);
 
 		// start playing
-		GAME_CHANNEL_UPDATE_FLAGS[stats->channelID] |= (flags | HOWL_CHANNEL_UPDATE_KEY_ON);
+		ChannelUpdateFlags[stats->channelID] |= (flags | HOWL_CHANNEL_UPDATE_KEY_ON);
 
 		result = stats;
 
 		// NOTE(aalhendi): A separate attribute base preserves retail's address evaluation order.
-		attrBase = GAME_CHANNEL_ATTR_NEW;
+		attrBase = channelAttrNew;
 		newAttr = &attrBase[result->channelID];
 
 		// NOTE(aalhendi): Retail copies four ChannelAttr words; keep the native
@@ -163,7 +167,7 @@ struct ChannelStats *Channel_AllocSlot_AntiSpam(u16 soundID, u8 boolUseAntiSpam,
 	{
 		// NOTE(aalhendi): Retail snapshots the frame before traversing the list.
 		u32 frame = GAME_TRACKER->frameTimer_MainFrame_ResetDB;
-		for (curr = (struct ChannelStats *)GAME_CHANNEL_TAKEN.first; curr != NULL; curr = backupNext)
+		for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = backupNext)
 		{
 			backupNext = curr->link.links.next;
 
@@ -193,7 +197,7 @@ struct ChannelStats *Channel_SearchFX_EditAttr(int type, int soundID, int update
 
 	struct ChannelStats *curr;
 
-	for (curr = (struct ChannelStats *)GAME_CHANNEL_TAKEN.first; curr != NULL; curr = curr->link.links.next)
+	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = curr->link.links.next)
 	{
 		if (
 		    // matching type
@@ -203,10 +207,10 @@ struct ChannelStats *Channel_SearchFX_EditAttr(int type, int soundID, int update
 		    (curr->soundID == soundID))
 		{
 			// update flags
-			GAME_CHANNEL_UPDATE_FLAGS[curr->channelID] |= updateFlags;
+			ChannelUpdateFlags[curr->channelID] |= updateFlags;
 
 			// edit ChannelAttr
-			editAttr = &GAME_CHANNEL_ATTR_NEW[curr->channelID];
+			editAttr = &channelAttrNew[curr->channelID];
 
 			// change in spu addr
 			if ((updateFlags & HOWL_CHANNEL_UPDATE_SPU_ADDR) != 0)
@@ -263,7 +267,7 @@ struct ChannelStats *Channel_SearchFX_Destroy(int type, int soundID, int flags)
 {
 	struct ChannelStats *curr, *backupNext;
 
-	for (curr = (struct ChannelStats *)GAME_CHANNEL_TAKEN.first; curr != NULL; curr = backupNext)
+	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = backupNext)
 	{
 		backupNext = curr->link.links.next;
 
@@ -297,7 +301,7 @@ void Channel_DestroyAll_LowLevel(int opt1, b32 boolKeepMusic, u8 type)
 {
 	struct ChannelStats *curr, *backupNext;
 
-	for (curr = (struct ChannelStats *)GAME_CHANNEL_TAKEN.first; curr != NULL; curr = backupNext)
+	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = backupNext)
 	{
 		backupNext = curr->link.links.next;
 
@@ -346,7 +350,7 @@ void Channel_ParseSongToChannels(void)
 		register u32 total CTR_PSX_REGISTER("$3");
 		u32 played;
 		register u32 low CTR_PSX_REGISTER("$4");
-		song = &GAME_SONG_POOL[songIndex];
+		song = &songPool[songIndex];
 		if ((song->flags & 1) == 0)
 			continue;
 		if ((song->flags & 2) != 0)
@@ -469,7 +473,7 @@ void Channel_UpdateChannels(void)
 	vNum = voiceBits;
 	voiceBit = 1u;
 	keepFlags = ~HOWL_CHANNEL_UPDATE_OFF;
-	for (firstFlag = GAME_CHANNEL_UPDATE_FLAGS; vNum < NUM_SFX_CHANNELS; vNum++, firstFlag++)
+	for (firstFlag = ChannelUpdateFlags; vNum < NUM_SFX_CHANNELS; vNum++, firstFlag++)
 	{
 		updateFlags = *firstFlag;
 		if (updateFlags == 0)
@@ -485,7 +489,7 @@ void Channel_UpdateChannels(void)
 	}
 	SpuSetKey(0, voiceBits);
 	vNum = voiceBits = 0;
-	flagsBase = GAME_CHANNEL_UPDATE_FLAGS;
+	flagsBase = ChannelUpdateFlags;
 	for (; vNum < NUM_SFX_CHANNELS; vNum++)
 	{
 		register u32 *entry CTR_PSX_REGISTER("$2");
@@ -495,8 +499,8 @@ void Channel_UpdateChannels(void)
 		updateFlags = *entry;
 		if (updateFlags == 0)
 			continue;
-		cur = &HOWL_CHANNEL_ATTR_CUR[vNum];
-		new = &GAME_CHANNEL_ATTR_NEW[vNum];
+		cur = &channelAttrCur[vNum];
+		new = &channelAttrNew[vNum];
 		if ((updateFlags & HOWL_CHANNEL_UPDATE_KEY_ON) != 0)
 			voiceBits |= 1u << vNum;
 		if ((updateFlags & HOWL_CHANNEL_UPDATE_SPU_ADDR) != 0)

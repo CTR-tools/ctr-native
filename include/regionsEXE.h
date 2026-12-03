@@ -69,16 +69,6 @@ CTR_STATIC_ASSERT(offsetof(MatrixNDAuthored, authoredRot) == 0x8);
 CTR_STATIC_ASSERT(offsetof(MatrixNDAuthored, authoredScale) == 0x10);
 CTR_STATIC_ASSERT(MATRIX_ND_BAKED_MATRIX_OFFSET == offsetof(MatrixNDAuthored, authoredRot));
 
-struct SoundFadeInput
-{
-	int unk;
-	int desiredVolume;
-	int currentVolume;
-	int soundID_soundCount;
-};
-
-CTR_STATIC_ASSERT(sizeof(struct SoundFadeInput) == 0x10);
-
 typedef union DriverModelExtraSlot
 {
 	void *fileBase;
@@ -3692,99 +3682,8 @@ struct sData
 	// 8008fbf4: extracted to GhostTape.c GhostRecording
 	u8 pad_8008fbf4_GhostRecording[0x38];
 
-	// 8008fc2C
-	struct Bank bank[8];
-
-#define NUM_SFX_CHANNELS 24
-
-	// 8008fc6c
-	// & 0x01 - set status to OFF
-	// & 0x02 - set status to ON
-	// & 0x04 - startAddr
-	// & 0x08 - ADSR
-	// & 0x10 - pitch
-	// & 0x20 - reverb voice
-	// & 0x40 - volume
-	u32 ChannelUpdateFlags[NUM_SFX_CHANNELS];
-
-	// 8008fccc
-	// backed up every time Curr changes
-	struct ChannelAttr channelAttrNew[NUM_SFX_CHANNELS];
-
-	// 8008fe4c
-	// backed up every time Curr changes
-	struct ChannelAttr channelAttrCur[NUM_SFX_CHANNELS];
-
-	// 8008FFCC
-	// backed up during pause
-	struct ChannelStats channelStatsCurr[NUM_SFX_CHANNELS];
-
-	// 800902cc
-	struct SongSeq songSeq[NUM_SFX_CHANNELS];
-
-	// 8009056C
-	// ChannelStats (allocates to prev?)
-	struct LinkedList channelTaken;
-
-	// 80090578
-	// ChannelStats (allocates to prev?)
-	struct LinkedList channelFree;
-
-	// 80090584
-	// destinations for loading HWL
-	// exactly 1 SampleBlock here
-	char sampleBlock1[0x800];
-
-	// 80090d84, 0x5000 bytes
-	char tenSampleBlocks[10 * 0x800];
-
-	// 80095D84
-	// one for each cseq song, each can be
-	// in either slot, always check SongType
-	// - level song / game aku
-	// - menu aku song
-	struct Song songPool[2];
-
-	// 80095e7c
-	CdlFILE KartHWL_CdFile;
-
-	// 80095e94
-	// backed up during pause
-	struct ChannelStats channelStatsPrev[NUM_SFX_CHANNELS];
-
-	// ==================================
-
-	// 80096194 -- next variable
-	int backupParams_FUN_8002cf28[4];
-
-	// 800961a4
-	struct LinkedList Voiceline1;
-
-	// 800961b0
-	int unk_hole1;
-
-	// 800961b4
-	struct LinkedList Voiceline2;
-
-	// 800961c0
-	int unk_hole2;
-
-	// 800961c4
-	// eight members, 0x10 each
-	struct VoicelineItem voicelinePool[8];
-
-	// 80096244
-	int timeSet1[0x10];
-
-	// 80096284
-	int timeSet2[0x10];
-
-	// 800962c4 and 800962d4
-	struct SoundFadeInput SoundFadeInput[2];
-
-	// 800962E4
-	// eight members, each 0xc
-	struct GarageFX garageSoundPool[8];
+	// 8008fc2c..80096343: extracted to HOWL_*.c BSS buffers and pools
+	u8 pad_8008fc2c_howlBss[0x6718];
 
 	// 80096344
 	struct LoadQueueSlot queueSlots[LOAD_QUEUE_SLOT_COUNT];

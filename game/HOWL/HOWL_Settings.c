@@ -14,12 +14,7 @@ extern struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".sbss");
 extern struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".sbss");
 
 #ifndef HOWL_AUDIO_ENABLED
-#define HOWL_AUDIO_ENABLED   sdata->boolAudioEnabled
-#define HOWL_CHANNELS        sdata->channelTaken
-#define HOWL_CHANNEL_UPDATES sdata->ChannelUpdateFlags
-#define HOWL_CHANNEL_ATTRS   sdata->channelAttrNew
-#define HOWL_SONG_SEQUENCES  sdata->songSeq
-#define HOWL_SONGS           sdata->songPool
+#define HOWL_AUDIO_ENABLED sdata->boolAudioEnabled
 #endif
 
 b32 howl_Disable(void)
@@ -63,7 +58,7 @@ void UpdateChannelVol_OtherFX(struct OtherFX *otherFX, struct ChannelAttr *attr,
 void UpdateChannelVol_Music(struct SongSeq *seq, struct ChannelAttr *attr, s32 index, u32 vol)
 {
 	register struct ChannelAttr *output CTR_PSX_REGISTER("$9") = attr;
-	struct Song *song = &HOWL_SONGS[seq->songPoolIndex];
+	struct Song *song = &songPool[seq->songPoolIndex];
 	register u32 product CTR_PSX_REGISTER("$10");
 	register s32 mix CTR_PSX_REGISTER("$5");
 	s32 sampleVol;
@@ -127,17 +122,17 @@ void UpdateChannelVol_EngineFX_All(void)
 {
 	struct ChannelStats *curr;
 
-	for (curr = (struct ChannelStats *)HOWL_CHANNELS.first; curr != NULL; curr = curr->link.links.next)
+	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = curr->link.links.next)
 	{
 		if (curr->type == HOWL_CHANNEL_TYPE_ENGINE_FX)
 		{
-			HOWL_CHANNEL_UPDATES[curr->channelID] |= HOWL_CHANNEL_UPDATE_VOLUME;
-			UpdateChannelVol_EngineFX(&howl_metaEngineFX[curr->soundID & 0xffff], &HOWL_CHANNEL_ATTRS[curr->channelID], curr->vol, curr->LR);
+			ChannelUpdateFlags[curr->channelID] |= HOWL_CHANNEL_UPDATE_VOLUME;
+			UpdateChannelVol_EngineFX(&howl_metaEngineFX[curr->soundID & 0xffff], &channelAttrNew[curr->channelID], curr->vol, curr->LR);
 		}
 		else if (curr->type == HOWL_CHANNEL_TYPE_OTHER_FX)
 		{
-			HOWL_CHANNEL_UPDATES[curr->channelID] |= HOWL_CHANNEL_UPDATE_VOLUME;
-			UpdateChannelVol_OtherFX(&howl_metaOtherFX[curr->soundID & 0xffff], &HOWL_CHANNEL_ATTRS[curr->channelID], curr->vol, curr->LR);
+			ChannelUpdateFlags[curr->channelID] |= HOWL_CHANNEL_UPDATE_VOLUME;
+			UpdateChannelVol_OtherFX(&howl_metaOtherFX[curr->soundID & 0xffff], &channelAttrNew[curr->channelID], curr->vol, curr->LR);
 		}
 	}
 }
@@ -147,7 +142,7 @@ void UpdateChannelVol_Music_All(void)
 	struct ChannelStats *curr;
 	struct ChannelAttr *attr;
 
-	for (curr = (struct ChannelStats *)HOWL_CHANNELS.first; curr != NULL; curr = curr->link.links.next)
+	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = curr->link.links.next)
 	{
 		if (curr->type != HOWL_CHANNEL_TYPE_MUSIC)
 		{
@@ -155,10 +150,10 @@ void UpdateChannelVol_Music_All(void)
 		}
 
 		// update volume
-		HOWL_CHANNEL_UPDATES[curr->channelID] |= HOWL_CHANNEL_UPDATE_VOLUME;
+		ChannelUpdateFlags[curr->channelID] |= HOWL_CHANNEL_UPDATE_VOLUME;
 
-		attr = &HOWL_CHANNEL_ATTRS[curr->channelID];
-		UpdateChannelVol_Music(&HOWL_SONG_SEQUENCES[curr->soundID], attr, curr->drumIndex_pitchIndex, curr->vol);
+		attr = &channelAttrNew[curr->channelID];
+		UpdateChannelVol_Music(&songSeq[curr->soundID], attr, curr->drumIndex_pitchIndex, curr->vol);
 	}
 }
 
@@ -167,7 +162,7 @@ void UpdateChannelVol_OtherFX_All(void)
 	struct ChannelStats *curr;
 	struct ChannelAttr *attr;
 
-	for (curr = (struct ChannelStats *)HOWL_CHANNELS.first; curr != NULL; curr = curr->link.links.next)
+	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = curr->link.links.next)
 	{
 		if (curr->type != HOWL_CHANNEL_TYPE_OTHER_FX)
 		{
@@ -175,9 +170,9 @@ void UpdateChannelVol_OtherFX_All(void)
 		}
 
 		// update volume
-		HOWL_CHANNEL_UPDATES[curr->channelID] |= HOWL_CHANNEL_UPDATE_VOLUME;
+		ChannelUpdateFlags[curr->channelID] |= HOWL_CHANNEL_UPDATE_VOLUME;
 
-		attr = &HOWL_CHANNEL_ATTRS[curr->channelID];
+		attr = &channelAttrNew[curr->channelID];
 		UpdateChannelVol_OtherFX(&howl_metaOtherFX[curr->soundID & 0xffff], attr, curr->vol, curr->LR);
 	}
 }

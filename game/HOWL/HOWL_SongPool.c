@@ -1,5 +1,8 @@
 #include <common.h>
 
+struct SongSeq songSeq[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.songSeq") = {{0}};
+struct Song songPool[2] CTR_PSX_MATCH_SECTION(".bss.songPool") = {{0}};
+
 // NOTE(aalhendi): Retail reads the song offset unsigned before adding it to the data base.
 static inline struct CseqSongHeader *GetCseqSongHeader(u16 songID)
 {
@@ -13,7 +16,7 @@ struct SongSeq *SongPool_FindFreeChannel(void)
 
 	for (i = 0; i < NUM_SFX_CHANNELS; i++)
 	{
-		seq = &GAME_SONG_SEQUENCES[i];
+		seq = &songSeq[i];
 		// if seq is not playing
 		if ((seq->flags & 1) == 0)
 		{
@@ -270,7 +273,7 @@ void SongPool_StopCseq(struct SongSeq *seq)
 {
 	struct ChannelStats *curr, *backupNext;
 
-	for (curr = (struct ChannelStats *)GAME_CHANNEL_TAKEN.first; curr != NULL; curr = backupNext)
+	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = backupNext)
 	{
 		backupNext = curr->link.links.next;
 
@@ -285,15 +288,15 @@ void SongPool_StopCseq(struct SongSeq *seq)
 		}
 
 		// enable OFF flag, disable ON flag
-		GAME_CHANNEL_UPDATE_FLAGS[curr->channelID] |= HOWL_CHANNEL_UPDATE_OFF;
+		ChannelUpdateFlags[curr->channelID] |= HOWL_CHANNEL_UPDATE_OFF;
 		// NOTE(aalhendi): Retail rereads the flag word for the second update.
-		*(volatile u32 *)&GAME_CHANNEL_UPDATE_FLAGS[curr->channelID] &= ~HOWL_CHANNEL_UPDATE_KEY_ON;
+		*(volatile u32 *)&ChannelUpdateFlags[curr->channelID] &= ~HOWL_CHANNEL_UPDATE_KEY_ON;
 
 		curr->flags &= (u8)~1;
 
 		// recycle: remove from taken, put on free
-		LIST_RemoveMember(&GAME_CHANNEL_TAKEN, (struct Item *)curr);
-		LIST_AddBack(&GAME_CHANNEL_FREE, (struct Item *)curr);
+		LIST_RemoveMember(&channelTaken, (struct Item *)curr);
+		LIST_AddBack(&channelFree, (struct Item *)curr);
 	}
 
 	// not playing

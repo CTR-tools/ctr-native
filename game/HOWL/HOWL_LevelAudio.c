@@ -1,11 +1,11 @@
 #include <common.h>
 #include <ctr_gte_transfer.h>
 
+struct SoundFadeInput soundFadeInput0 CTR_PSX_MATCH_SECTION(".bss.soundFadeInput0") = {0};
+struct SoundFadeInput soundFadeInput1 CTR_PSX_MATCH_SECTION(".bss.soundFadeInput1") = {0};
+
 #ifndef GAME_LEVEL_AUDIO_TRACKER
 #define GAME_LEVEL_AUDIO_TRACKER (sdata->gGT)
-#endif
-#ifndef GAME_LEVEL_AUDIO_FADES
-#define GAME_LEVEL_AUDIO_FADES (sdata->SoundFadeInput)
 #endif
 #ifndef GAME_LEVEL_AUDIO_RNG
 #define GAME_LEVEL_AUDIO_RNG (sdata->audioRNG)
@@ -132,7 +132,7 @@ void CalculateVolumeFromDistance(u32 *soundIDCount, u32 soundID, int distance)
 
 void PlayWarppadSound(u32 distance)
 {
-	CalculateVolumeFromDistance((u32 *)&GAME_LEVEL_AUDIO_FADES[0].soundID_soundCount, 0x98, distance);
+	CalculateVolumeFromDistance((u32 *)&soundFadeInput0.soundID_soundCount, 0x98, distance);
 }
 
 void Level_SoundLoopSet(int *soundIDCount, u32 soundID, u32 volume)
@@ -278,15 +278,15 @@ void Level_AmbientSound(void)
 		}
 		if (playDrops)
 		{
-			Level_RandomFX(&GAME_LEVEL_AUDIO_FADES[0].unk, 0x86, 6, 0x5a, 0xff);
+			Level_RandomFX(&soundFadeInput0.unk, 0x86, 6, 0x5a, 0xff);
 		}
 		if (playLoop)
 		{
-			Level_SoundLoopFade(&GAME_LEVEL_AUDIO_FADES[1], 0x87, 0xff, 8);
+			Level_SoundLoopFade(&soundFadeInput1, 0x87, 0xff, 8);
 		}
 		else
 		{
-			Level_SoundLoopFade(&GAME_LEVEL_AUDIO_FADES[1], 0x87, 0, 8);
+			Level_SoundLoopFade(&soundFadeInput1, 0x87, 0, 8);
 		}
 		return;
 	}
@@ -314,19 +314,19 @@ void Level_AmbientSound(void)
 		}
 		if (playFirstLoop)
 		{
-			Level_SoundLoopFade(&GAME_LEVEL_AUDIO_FADES[0], 0x88, 0xff, 8);
+			Level_SoundLoopFade(&soundFadeInput0, 0x88, 0xff, 8);
 		}
 		else
 		{
-			Level_SoundLoopFade(&GAME_LEVEL_AUDIO_FADES[0], 0x88, 0, 8);
+			Level_SoundLoopFade(&soundFadeInput0, 0x88, 0, 8);
 		}
 		if (playSecondLoop)
 		{
-			Level_SoundLoopFade(&GAME_LEVEL_AUDIO_FADES[1], 0x8b, 0xff, 4);
+			Level_SoundLoopFade(&soundFadeInput1, 0x8b, 0xff, 4);
 		}
 		else
 		{
-			Level_SoundLoopFade(&GAME_LEVEL_AUDIO_FADES[1], 0x8b, 0, 4);
+			Level_SoundLoopFade(&soundFadeInput1, 0x8b, 0, 4);
 		}
 		return;
 	}
@@ -379,21 +379,21 @@ void Level_AmbientSound(void)
 					if (levelID == 9)
 					{
 						s32 volume = VehCalc_MapToRange(distance, 300, 6000, 0xff, 0);
-						Level_RandomFX(&GAME_LEVEL_AUDIO_FADES[0].unk, 0x86, 6, 0x5a, volume);
+						Level_RandomFX(&soundFadeInput0.unk, 0x86, 6, 0x5a, volume);
 					}
 					else
 					{
-						CalculateVolumeFromDistance((u32 *)&GAME_LEVEL_AUDIO_FADES[0].soundID_soundCount, soundID, distance);
+						CalculateVolumeFromDistance((u32 *)&soundFadeInput0.soundID_soundCount, soundID, distance);
 					}
 				}
 				else if (levelID == 3)
 				{
 					s32 volume = VehCalc_MapToRange(distance, 300, 6000, 0xff, 0);
-					Level_RandomFX(&GAME_LEVEL_AUDIO_FADES[1].unk, 0x85, 6, 0x5a, volume);
+					Level_RandomFX(&soundFadeInput1.unk, 0x85, 6, 0x5a, volume);
 				}
 				else
 				{
-					CalculateVolumeFromDistance((u32 *)&GAME_LEVEL_AUDIO_FADES[1].soundID_soundCount, soundID, distance);
+					CalculateVolumeFromDistance((u32 *)&soundFadeInput1.soundID_soundCount, soundID, distance);
 				}
 			}
 		}

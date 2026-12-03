@@ -10,14 +10,13 @@ struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".sbss.howl_metaEngineF
 struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".sbss.howl_metaOtherFX") = NULL;
 struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".sbss.howl_spuAddrs") = NULL;
 u16 *howl_bankOffsets CTR_PSX_MATCH_SECTION(".sbss.howl_bankOffsets") = NULL;
+char howlSongBuffer[11 * 0x800] CTR_PSX_MATCH_SECTION(".bss.howlSongBuffer") = {0};
+CdlFILE KartHWL_CdFile CTR_PSX_MATCH_SECTION(".bss.KartHWL_CdFile") = {0};
 
 // NOTE(aalhendi): Resident bindings distinguish the entry scalar load from
-// later aggregate accesses and name the song buffer; native uses canonical storage.
+// later aggregate accesses; native uses canonical storage.
 #ifndef HOWL_LOAD_AUDIO_ENABLED_INITIAL
 #define HOWL_LOAD_AUDIO_ENABLED_INITIAL (sdata->boolAudioEnabled)
-#endif
-#ifndef HOWL_LOAD_SONG_BUFFER
-#define HOWL_LOAD_SONG_BUFFER (sdata->sampleBlock1)
 #endif
 
 u32 howl_InstrumentPitch(int basePitch, int pitchIndex, u32 distort)
@@ -163,7 +162,7 @@ int howl_LoadHeader(char *filename)
 	u32 headerMagic;
 	u32 expectedMagic;
 
-	if (LOAD_FindFile(filename, &GAME_HOWL_CD_FILE) == 0)
+	if (LOAD_FindFile(filename, &KartHWL_CdFile) == 0)
 	{
 		return 0;
 	}
@@ -176,7 +175,7 @@ int howl_LoadHeader(char *filename)
 	if (alloc != 0)
 	{
 		// read sector #1 of HOWL, just for header
-		ret = LOAD_HowlHeaderSectors(&GAME_HOWL_CD_FILE, alloc, 0, 1);
+		ret = LOAD_HowlHeaderSectors(&KartHWL_CdFile, alloc, 0, 1);
 		header = alloc;
 
 		if (ret != 0)
@@ -196,7 +195,7 @@ int howl_LoadHeader(char *filename)
 			MEMPACK_ReallocMem(numSector << 0xb);
 
 			// One sector suffices, or the remaining sectors must load successfully.
-			if (numSector < 2 || LOAD_HowlHeaderSectors(&GAME_HOWL_CD_FILE, (void *)((int)header + 0x800), 1, numSector - 1) != 0)
+			if (numSector < 2 || LOAD_HowlHeaderSectors(&KartHWL_CdFile, (void *)((int)header + 0x800), 1, numSector - 1) != 0)
 				goto headerLoaded;
 		}
 	}
@@ -279,7 +278,7 @@ int howl_LoadSong(void)
 	}
 
 stage0:
-	ret = LOAD_HowlSectorChainStart(&GAME_HOWL_CD_FILE, HOWL_LOAD_SONG_BUFFER, sdata->songSectorOffset, 1);
+	ret = LOAD_HowlSectorChainStart(&KartHWL_CdFile, howlSongBuffer, sdata->songSectorOffset, 1);
 	if (ret != 0)
 	{
 		songLoadStage = stageOne;
@@ -292,13 +291,13 @@ stage1:
 		goto stageExit;
 
 	// NOTE(aalhendi): Form the CD-file and buffer arguments before reading the size.
-	// Native names the following array directly; retail adds one sector to the base.
-	file = &GAME_HOWL_CD_FILE;
-	remaining = HOWL_LOAD_SONG_BUFFER;
+	// Native addresses the payload offset directly; retail adds one sector to the base.
+	file = &KartHWL_CdFile;
+	remaining = howlSongBuffer;
 	CTR_PSX_ORDER_VALUES(file, remaining);
-	CTR_PSX_ADD_POINTER_IMMEDIATE(remaining, remaining, 0x800, sdata->tenSampleBlocks);
+	CTR_PSX_ADD_POINTER_IMMEDIATE(remaining, remaining, 0x800, &howlSongBuffer[0x800]);
 	// Round with 32-bit wrap, then retain zero or negative remaining-sector counts.
-	numSectors = (CTR_ReadU32AlignedLE(HOWL_LOAD_SONG_BUFFER) + 0x7ffu) >> 11;
+	numSectors = (CTR_ReadU32AlignedLE(howlSongBuffer) + 0x7ffu) >> 11;
 	ret = LOAD_HowlSectorChainStart(file, remaining, CTR_MipsAddLo(sdata->songSectorOffset, 1), numSectors - 1);
 	if (ret != 0)
 	{
@@ -311,7 +310,7 @@ stage2:
 	if (LOAD_HowlSectorChainEnd() == 0)
 		goto stageExit;
 
-	howl_ParseCseqHeader((struct CseqHeader *)HOWL_LOAD_SONG_BUFFER);
+	howl_ParseCseqHeader((struct CseqHeader *)howlSongBuffer);
 	songLoadStage = stageDone;
 
 stageExit:

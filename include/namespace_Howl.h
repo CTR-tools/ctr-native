@@ -613,6 +613,18 @@ CTR_STATIC_ASSERT(sizeof(struct ChannelStats) == 0x20);
 CTR_STATIC_ASSERT(sizeof(struct GarageFX) == 0xC);
 CTR_STATIC_ASSERT(OFFSETOF(struct GarageFX, LR) == 0x4);
 CTR_STATIC_ASSERT(OFFSETOF(struct GarageFX, soundIDCount) == 0x8);
+#define NUM_SFX_CHANNELS 24
+
+struct SoundFadeInput
+{
+	int unk;
+	int desiredVolume;
+	int currentVolume;
+	int soundID_soundCount;
+};
+
+CTR_STATIC_ASSERT(sizeof(struct SoundFadeInput) == 0x10);
+
 CTR_STATIC_ASSERT(sizeof(struct SongSeq) == 0x1C);
 CTR_STATIC_ASSERT(sizeof(struct Song) == 0x7C);
 
@@ -642,5 +654,28 @@ extern struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".bss");
 extern struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".bss");
 extern struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".bss");
 extern u16 *howl_bankOffsets CTR_PSX_MATCH_SECTION(".bss");
+
+extern struct Bank howlBanks[8];
+extern u32 ChannelUpdateFlags[NUM_SFX_CHANNELS];
+extern struct ChannelAttr channelAttrNew[NUM_SFX_CHANNELS];
+extern struct ChannelAttr channelAttrCur[NUM_SFX_CHANNELS];
+extern struct ChannelStats channelStatsCurr[NUM_SFX_CHANNELS];
+extern struct SongSeq songSeq[NUM_SFX_CHANNELS];
+extern struct LinkedList channelTaken;
+extern struct LinkedList channelFree;
+// NOTE(aalhendi): Contiguous 11-sector CSEQ staging buffer (header sector plus ten payload sectors).
+extern char howlSongBuffer[11 * 0x800];
+extern struct Song songPool[2];
+extern CdlFILE KartHWL_CdFile;
+extern struct ChannelStats channelStatsPrev[NUM_SFX_CHANNELS];
+extern s32 voicelineBackup[4];
+extern struct LinkedList Voiceline1;
+extern struct LinkedList Voiceline2;
+extern struct VoicelineItem voicelinePool[8];
+extern s32 timeSet1[0x10];
+extern s32 timeSet2[0x10];
+extern struct SoundFadeInput soundFadeInput0;
+extern struct SoundFadeInput soundFadeInput1;
+extern struct GarageFX garageSoundPool[8];
 
 #endif

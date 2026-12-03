@@ -1,34 +1,16 @@
 #include <common.h>
 
 u8 boolCanPlayVoicelines CTR_PSX_MATCH_SECTION(".sbss.boolCanPlayVoicelines") = 0;
+struct ChannelStats channelStatsPrev[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.channelStatsPrev") = {0};
+s32 voicelineBackup[4] CTR_PSX_MATCH_SECTION(".bss.voicelineBackup") = {0};
+struct LinkedList Voiceline1 CTR_PSX_MATCH_SECTION(".bss.Voiceline1") = {0};
+struct LinkedList Voiceline2 CTR_PSX_MATCH_SECTION(".bss.Voiceline2") = {0};
+struct VoicelineItem voicelinePool[8] CTR_PSX_MATCH_SECTION(".bss.voicelinePool") = {0};
+s32 timeSet1[0x10] CTR_PSX_MATCH_SECTION(".bss.timeSet1") = {0};
+s32 timeSet2[0x10] CTR_PSX_MATCH_SECTION(".bss.timeSet2") = {0};
 // NOTE(aalhendi): HOWL_Voiceline shared the retail HOWL_Load TU, so ptrCseqHeader uses $gp.
 extern struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss");
 
-#ifndef HOWL_VOICE_STATS
-#define HOWL_VOICE_STATS (sdata->channelStatsPrev)
-#endif
-#ifndef HOWL_VOICE_ATTR_CUR
-#define HOWL_VOICE_ATTR_CUR (sdata->channelAttrCur)
-#endif
-#ifndef HOWL_VOICE_TIMES1
-#define HOWL_VOICE_TIMES1 (sdata->timeSet1)
-#endif
-#ifndef HOWL_VOICE_TIMES2
-#define HOWL_VOICE_TIMES2 (sdata->timeSet2)
-#endif
-#ifndef HOWL_VOICE_FREE
-#define HOWL_VOICE_FREE (sdata->Voiceline1)
-#endif
-#ifndef HOWL_VOICE_TAKEN
-#define HOWL_VOICE_TAKEN (sdata->Voiceline2)
-#endif
-#ifndef HOWL_VOICE_POOL
-#define HOWL_VOICE_POOL (sdata->voicelinePool)
-#endif
-
-#ifndef HOWL_VOICE_BACKUP
-#define HOWL_VOICE_BACKUP (sdata->backupParams_FUN_8002cf28)
-#endif
 #ifndef HOWL_VOICE_RNG
 #define HOWL_VOICE_RNG (sdata->audioRNG)
 #endif
@@ -62,18 +44,18 @@ void Voiceline_PoolInit(void)
 
 	Audio_SetDefaults();
 
-	LIST_Clear(&GAME_CHANNEL_FREE);
-	LIST_Clear(&GAME_CHANNEL_TAKEN);
+	LIST_Clear(&channelFree);
+	LIST_Clear(&channelTaken);
 
-	LIST_Init(&GAME_CHANNEL_FREE, &HOWL_VOICE_STATS[0].link.item, 0x20, 0x18);
+	LIST_Init(&channelFree, &channelStatsPrev[0].link.item, 0x20, 0x18);
 
 	SpuSetReverbVoice(0, 0xffffff);
 
 	// initialize all members in sound list
 	for (index = 0; index < 24; index++)
 	{
-		struct ChannelStats *stats = &HOWL_VOICE_STATS[index];
-		struct ChannelAttr *curr = &HOWL_VOICE_ATTR_CUR[index];
+		struct ChannelStats *stats = &channelStatsPrev[index];
+		struct ChannelAttr *curr = &channelAttrCur[index];
 
 		SpuSetVoiceADSRAttr(index, 0, 0xf, 0x7f, 2, 0xf, 5, 1, 3);
 
@@ -84,7 +66,7 @@ void Voiceline_PoolInit(void)
 		*(u16 *)&stats->ad = 0x80ff;
 		stats->sr = 0x1fc2;
 
-		GAME_CHANNEL_UPDATE_FLAGS[index] = 0;
+		ChannelUpdateFlags[index] = 0;
 
 		curr->spuStartAddr = (void *)-1;
 
@@ -99,7 +81,7 @@ void Voiceline_PoolInit(void)
 
 	for (index = 0; index < 2; index++)
 	{
-		struct Song *pool = &GAME_SONG_POOL[index];
+		struct Song *pool = &songPool[index];
 
 		// not playing
 		pool->flags = 0;
@@ -109,7 +91,7 @@ void Voiceline_PoolInit(void)
 
 	for (index = 0; index < 24; index++)
 	{
-		struct SongSeq *seq = &GAME_SONG_SEQUENCES[index];
+		struct SongSeq *seq = &songSeq[index];
 
 		// not playing
 		seq->flags = 0;
@@ -125,14 +107,14 @@ void Voiceline_ClearTimeStamp(void)
 	for (i = 0; i < 16; i++)
 	{
 		// Clear audio timestamps arrays
-		HOWL_VOICE_TIMES1[i] = 0;
-		HOWL_VOICE_TIMES2[i] = 0;
+		timeSet1[i] = 0;
+		timeSet2[i] = 0;
 	}
 }
 
 void Voiceline_PoolClear(void)
 {
-	struct LinkedList *freeList = &HOWL_VOICE_FREE;
+	struct LinkedList *freeList = &Voiceline1;
 
 	sdata->boolCanPlayWrongWaySFX = false;
 
@@ -144,10 +126,10 @@ void Voiceline_PoolClear(void)
 
 	LIST_Clear(freeList);
 
-	LIST_Clear(&HOWL_VOICE_TAKEN);
+	LIST_Clear(&Voiceline2);
 
 	// put them all on free list
-	LIST_Init(freeList, &HOWL_VOICE_POOL[0].item, sizeof(struct VoicelineItem), 8);
+	LIST_Init(freeList, &voicelinePool[0].item, sizeof(struct VoicelineItem), 8);
 
 	Voiceline_ClearTimeStamp();
 }
@@ -156,10 +138,10 @@ void Voiceline_StopAll(void)
 {
 	struct Item *voiceLine;
 
-	while ((voiceLine = HOWL_VOICE_TAKEN.last) != 0)
+	while ((voiceLine = Voiceline2.last) != 0)
 	{
-		LIST_RemoveMember(&HOWL_VOICE_TAKEN, voiceLine);
-		LIST_AddFront(&HOWL_VOICE_FREE, voiceLine);
+		LIST_RemoveMember(&Voiceline2, voiceLine);
+		LIST_AddFront(&Voiceline1, voiceLine);
 	}
 }
 
@@ -217,7 +199,7 @@ void Voiceline_RequestPlay(u32 voiceID, u32 characterID, u32 characterID2)
 
 	if ((s32)voiceID >= 8)
 	{
-		u32 alreadyPlayed = HOWL_VOICE_TIMES1[characterID] & (1u << voiceID);
+		u32 alreadyPlayed = timeSet1[characterID] & (1u << voiceID);
 		u32 rng;
 
 		// NOTE(aalhendi): Keep separate RNG stores for the two retail masking branches.
@@ -240,14 +222,14 @@ void Voiceline_RequestPlay(u32 voiceID, u32 characterID, u32 characterID2)
 		}
 	}
 
-	elapsedFrames = (u32)GAME_TRACKER->frameTimer_MainFrame_ResetDB - (u32)HOWL_VOICE_TIMES2[characterID];
+	elapsedFrames = (u32)GAME_TRACKER->frameTimer_MainFrame_ResetDB - (u32)timeSet2[characterID];
 	canImmediate = 0;
 	if (elapsedFrames >= 0x3d)
 	{
 		canImmediate = voiceType < 2;
 	}
 
-	if (boolCanPlayVoicelines == 0 || (sdata->voicelineCooldown != 0 && ((u8 *)HOWL_VOICE_BACKUP)[0xa] == characterID) || elapsedFrames < 0x3c)
+	if (boolCanPlayVoicelines == 0 || (sdata->voicelineCooldown != 0 && ((u8 *)voicelineBackup)[0xa] == characterID) || elapsedFrames < 0x3c)
 	{
 		canQueue = 0;
 	}
@@ -289,7 +271,7 @@ playImmediate:
 		OtherFX_Play((characterID + 0x2c) & 0xffff, 2);
 	}
 
-	HOWL_VOICE_TIMES2[characterID] = GAME_TRACKER->frameTimer_MainFrame_ResetDB;
+	timeSet2[characterID] = GAME_TRACKER->frameTimer_MainFrame_ResetDB;
 	return;
 
 queueVoiceline:
@@ -298,9 +280,9 @@ queueVoiceline:
 		return;
 	}
 
-	HOWL_VOICE_TIMES1[characterID] |= 1u << voiceID;
+	timeSet1[characterID] |= 1u << voiceID;
 
-	for (item = HOWL_VOICE_TAKEN.first; item != NULL;)
+	for (item = Voiceline2.first; item != NULL;)
 	{
 		// NOTE(aalhendi): Retail shares this traversal value with the parameter-store register.
 		register struct VoicelineItem *voiceLine CTR_PSX_REGISTER("$5") = (struct VoicelineItem *)item;
@@ -314,22 +296,22 @@ queueVoiceline:
 	}
 
 	// NOTE(aalhendi): Separate insertion paths preserve the retail address scheduling.
-	item = HOWL_VOICE_FREE.first;
+	item = Voiceline1.first;
 	if (item != NULL)
 	{
-		LIST_RemoveMember(&HOWL_VOICE_FREE, item);
-		LIST_AddFront(&HOWL_VOICE_TAKEN, item);
+		LIST_RemoveMember(&Voiceline1, item);
+		LIST_AddFront(&Voiceline2, item);
 	}
 	else
 	{
-		struct LinkedList *taken = &HOWL_VOICE_TAKEN;
+		struct LinkedList *taken = &Voiceline2;
 		item = taken->last;
 		if (item != NULL)
 		{
 			LIST_RemoveMember(taken, item);
 			// NOTE(aalhendi): Keep the recycled list address live through removal.
 			CTR_PSX_OBSERVE_VALUE(taken);
-			LIST_AddFront(&HOWL_VOICE_TAKEN, item);
+			LIST_AddFront(&Voiceline2, item);
 		}
 		else
 		{
@@ -358,7 +340,7 @@ void Voiceline_StartPlay(struct Item *voiceLine)
 	__typeof__(data.voiceData[0].voiceSet[0]) *voiceSet;
 	u32 voiceIndex;
 	u32 numVoiceIDs;
-	*(struct VoicelineBackup *)HOWL_VOICE_BACKUP = *(struct VoicelineBackup *)voiceLine;
+	*(struct VoicelineBackup *)voicelineBackup = *(struct VoicelineBackup *)voiceLine;
 	if (IS_BOSS_RACE(gGT->gameMode1) && (u32)((u16)voiceLineItem->voiceID - 10) < 6 &&
 	    ((u32)(voiceLineItem->characterID - 8) < 4 || voiceLineItem->characterID == 15))
 	{
@@ -461,11 +443,11 @@ void Voiceline_Update(void)
 		sdata->boolCanPlayWrongWaySFX = 1;
 	}
 playQueuedVoice:
-	if (HOWL_VOICE_TAKEN.first != NULL)
+	if (Voiceline2.first != NULL)
 	{
-		struct Item *first = HOWL_VOICE_TAKEN.first;
-		LIST_RemoveMember(&HOWL_VOICE_TAKEN, first);
-		LIST_AddBack(&HOWL_VOICE_FREE, first);
+		struct Item *first = Voiceline2.first;
+		LIST_RemoveMember(&Voiceline2, first);
+		LIST_AddBack(&Voiceline1, first);
 		Voiceline_StartPlay(first);
 	}
 }

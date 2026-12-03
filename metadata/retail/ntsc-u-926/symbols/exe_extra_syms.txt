@@ -360,12 +360,6 @@
 8008da00 veh_talkMaskDead
 8008da04 psxCrt0SavedRa
 8008da08 psxExeBssStart
-8008fc6c howlChannelUpdates
-8008fccc howlChannelAttrs
-800902cc howlSongSequences
-8009056c howlChannels
-80090584 ctr_howlLoadSongBuffer
-80095d84 howlSongs
 8009ae28 veh_physCrashForward
 8009ae38 veh_physCrashMatrix
 8009ae58 psxCdFileTable

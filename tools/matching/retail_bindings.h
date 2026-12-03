@@ -111,27 +111,18 @@
 #define GAME_DOOR_ACCESS_FLAGS                               ctr_doorAccessFlags
 #define GAME_DRIVER_MODEL_EXTRAS                             ctr_driverModelExtras
 #define GAME_PLAYER_OBJECT_LIST                              ctr_playerObjectList
-#define GAME_SONG_SEQUENCES                                  ctr_songSequences
-#define GAME_SONG_POOL                                       ctr_songPool
 #define GAME_NOTE_FREQUENCY                                  ctr_noteFrequency
 #define GAME_DISTORT_CONST_MUSIC                             ctr_distortConstMusic
-#define GAME_CHANNEL_UPDATE_FLAGS                            ctr_channelUpdateFlags
-#define GAME_CHANNEL_ATTR_NEW                                ctr_channelAttrNew
 #define GAME_VOLUME_LR                                       ctr_volumeLR
 #define GAME_DISTORT_CONST_OTHER_FX                          ctr_distortConstOtherFX
 #define GAME_HOWL_REVERB_PARAMS                              ctr_howlReverbParams
-#define GAME_CHANNEL_TAKEN                                   ctr_channelTaken
-#define GAME_CHANNEL_FREE                                    ctr_channelFree
-#define GAME_HOWL_CD_FILE                                    ctr_howlCdFile
 #define GAME_AUDIO_ENABLED                                   ctr_audioEnabled
-#define GAME_GARAGE_SOUND_POOL                               ctr_garageSoundPool
 #define GAME_MEMCARD_STATE                                   ctr_memcardState
 #define GAME_MEMCARD_DIR_HEADER                              ctr_memcardDirHeader
 #define GAME_MEMCARD_SW_IOE                                  ctr_memcardSwIOE
 #define GAME_MEMCARD_HW_IOE                                  ctr_memcardHwIOE
 #define GAME_MEMCARD_ICON_CRASH                              ctr_memcardIconCrash
 #define GAME_MEMCARD_ICON_GHOST                              ctr_memcardIconGhost
-#define GAME_AUDIO_BANKS                                     ctr_audioBanks
 
 // NOTE(aalhendi): Count is at 2048($gp); keep that ABI displacement out of game source.
 #define GAME_AUDIO_BANK_COUNT_LOAD_AFTER(result, dependency) CTR_PSX_LOAD_GP_UNSIGNED_BYTE_AFTER(result, 2048, numAudioBanks, dependency)
@@ -192,8 +183,6 @@
 #define GAME_ADV_HUB_SONG_SET   (&ctr_audioAdvHubSongSet)
 #define GAME_REVERB_BOSS        ctr_reverbBoss
 #define GAME_REVERB_LEVEL       ctr_reverbLevel
-#define GAME_SOUND_FADE_0       ctr_soundFade0
-#define GAME_SOUND_FADE_1       ctr_soundFade1
 #define GAME_AUDIO_DEFAULT_0    ctr_audioDefault0
 #define GAME_AUDIO_DEFAULT_1    ctr_audioDefault1
 #define GAME_AUDIO_DEFAULT_2    ctr_audioDefault2
@@ -211,7 +200,6 @@
 // --- howl-channel/retail_symbols.h ---
 // Named entry scalars allow their loads before the resident prologues.
 #define HOWL_CHANNEL_AUDIO_INITIAL    ctr_channelAudioInitial
-#define HOWL_CHANNEL_ATTR_CUR         ctr_channelAttrCur
 #define HOWL_CHANNEL_OPCODE_FUNCS     ctr_channelOpcodeFuncs
 #define HOWL_CHANNEL_OPCODE_OFFSETS   ctr_channelOpcodeOffsets
 
@@ -228,7 +216,6 @@
 
 // --- howl-level-audio/retail_symbols.h ---
 #define GAME_LEVEL_AUDIO_TRACKER        ctr_gameTrackerPtr
-#define GAME_LEVEL_AUDIO_FADES          ctr_levelAudioFades
 #define GAME_LEVEL_AUDIO_RNG            ctr_levelAudioRng
 #define GAME_LEVEL_AUDIO_AMBIENT_SOUNDS ctr_levelAudioAmbientSounds
 #define GAME_LEVEL_AUDIO_INVALID_SPAWN  ctr_levelAudioInvalidSpawn
@@ -251,30 +238,13 @@
 
 // --- howl-load/retail_symbols.h ---
 // NOTE(aalhendi): Named scalars permit the resident entry loads before the prologue.
-// Their linker addresses alias the canonical sData fields; the buffer uses an absolute address.
 #define HOWL_LOAD_AUDIO_ENABLED_INITIAL ctr_howlLoadAudioEnabledInitial
 
-#define HOWL_LOAD_SONG_BUFFER           ctr_howlLoadSongBuffer
-
 // --- howl-settings/retail_symbols.h ---
-// NOTE(aalhendi): Name the resident audio fields individually so small scalar
-// accesses use $gp; native uses the same storage through the canonical sData.
+// NOTE(aalhendi): Name the resident audio enable scalar so accesses use $gp.
 #define HOWL_AUDIO_ENABLED   howlEnabled
-#define HOWL_CHANNELS        howlChannels
-#define HOWL_CHANNEL_UPDATES howlChannelUpdates
-#define HOWL_CHANNEL_ATTRS   howlChannelAttrs
-#define HOWL_SONG_SEQUENCES  howlSongSequences
-#define HOWL_SONGS           howlSongs
 
 // --- howl-voiceline/retail_symbols.h ---
-#define HOWL_VOICE_STATS    ctr_voiceStats
-#define HOWL_VOICE_ATTR_CUR ctr_voiceAttrCur
-#define HOWL_VOICE_TIMES1   ctr_voicePlayed
-#define HOWL_VOICE_TIMES2   ctr_voiceTimes
-#define HOWL_VOICE_FREE     ctr_voiceFree
-#define HOWL_VOICE_TAKEN    ctr_voiceTaken
-#define HOWL_VOICE_POOL     ctr_voicePool
-#define HOWL_VOICE_BACKUP   ctr_voiceBackup
 #define HOWL_VOICE_RNG      ctr_voiceRng
 #define HOWL_VOICE_TYPES    ctr_voiceTypes
 #define HOWL_VOICE_SETS     ctr_voiceSets
@@ -732,20 +702,12 @@ extern u32 ctr_removeConfig8 asm("sdata_static+416");
 extern u32 ctr_doorAccessFlags asm("sdata_static+1980");
 extern DriverModelExtraSlot ctr_driverModelExtras[LOAD_DRIVER_MODEL_EXTRA_COUNT] asm("data+12400");
 extern struct Model **ctr_playerObjectList asm("sdata_static+2308");
-extern struct SongSeq ctr_songSequences[NUM_SFX_CHANNELS] asm("sdata_static+13152");
-extern struct Song ctr_songPool[2] asm("sdata_static+36376");
 extern u16 ctr_noteFrequency[0x6c] asm("data+9484");
 extern u16 ctr_distortConstMusic[0x40] asm("data+9700");
-extern u32 ctr_channelUpdateFlags[NUM_SFX_CHANNELS] asm("sdata_static+11520");
-extern struct ChannelAttr ctr_channelAttrNew[NUM_SFX_CHANNELS] asm("sdata_static+11616");
 extern u8 ctr_volumeLR[0x100] asm("data+9228");
 extern s32 ctr_distortConstOtherFX[0x100] asm("data+8204");
 extern SpuReverbAttr ctr_howlReverbParams[5] asm("data+7080");
-extern struct LinkedList ctr_channelTaken asm("sdata_static+13824");
-extern struct LinkedList ctr_channelFree asm("sdata_static+13836");
-extern CdlFILE ctr_howlCdFile asm("sdata_static+36624");
 extern u8 ctr_audioEnabled asm("sdata_static+240");
-extern struct GarageFX ctr_garageSoundPool[8] asm("sdata_static+37752");
 extern struct MemcardState ctr_memcardState asm(RETAIL_MEMCARD_STATE_ASM_NAME);
 extern char ctr_memcardDirHeader[8] asm("sdata_static+1192");
 // NOTE(aalhendi): Link these as plain small-data symbols so GCC emits the
@@ -754,7 +716,6 @@ extern int ctr_memcardSwIOE;
 extern int ctr_memcardHwIOE;
 extern int ctr_memcardIconCrash[0x40] asm("data+19456");
 extern int ctr_memcardIconGhost[0x40] asm("data+19712");
-extern struct Bank ctr_audioBanks[8] asm("sdata_static+11456");
 extern char ctr_howlLoadSampleBlockName[] asm("rdata+4300");
 
 
@@ -807,8 +768,6 @@ extern char ghostNameHuman[] asm("sdata_static+228");
 extern struct SongSet ctr_audioAdvHubSongSet asm("sdata_static+252");
 extern char ctr_reverbBoss[] asm("sdata_static+260");
 extern char ctr_reverbLevel[] asm("data+12148");
-extern struct SoundFadeInput ctr_soundFade0 asm("sdata_static+37720");
-extern struct SoundFadeInput ctr_soundFade1 asm("sdata_static+37736");
 extern s32 ctr_audioDefault0;
 extern s32 ctr_audioDefault1;
 extern s32 ctr_audioDefault2;
@@ -825,7 +784,6 @@ extern s16 ctr_audioNTropyXA[] asm("data+12136");
 
 // --- howl-channel/retail_symbols.h ---
 extern u8 ctr_channelAudioInitial;
-extern struct ChannelAttr ctr_channelAttrCur[NUM_SFX_CHANNELS] asm("sdata_static+12000");
 extern void (*ctr_channelOpcodeFuncs[11])(struct SongSeq *) asm("data+9828");
 extern s32 ctr_channelOpcodeOffsets[11] asm("data+9872");
 
@@ -842,32 +800,17 @@ extern u8 ctr_garageSoundIDs[8] asm("sdata_static+276");
 extern u32 ctr_garageRngRead asm("sdata_static+236");
 
 // --- howl-level-audio/retail_symbols.h ---
-extern struct SoundFadeInput ctr_levelAudioFades[2] asm("sdata_static+37720");
 extern u32 ctr_levelAudioRng asm("sdata_static+236");
 extern u8 ctr_levelAudioAmbientSounds[0x84] asm("data+12268");
 extern s32 ctr_levelAudioInvalidSpawn asm("2244($28)");
 
 // --- howl-load/retail_symbols.h ---
 extern u8 ctr_howlLoadAudioEnabledInitial;
-extern char ctr_howlLoadSongBuffer[0x800];
 
 // --- howl-settings/retail_symbols.h ---
 extern u8 howlEnabled;
-extern struct LinkedList howlChannels;
-extern u32 howlChannelUpdates[NUM_SFX_CHANNELS];
-extern struct ChannelAttr howlChannelAttrs[NUM_SFX_CHANNELS];
-extern struct SongSeq howlSongSequences[NUM_SFX_CHANNELS];
-extern struct Song howlSongs[2];
 
 // --- howl-voiceline/retail_symbols.h ---
-extern struct ChannelStats ctr_voiceStats[NUM_SFX_CHANNELS] asm("sdata_static+36648");
-extern struct ChannelAttr ctr_voiceAttrCur[NUM_SFX_CHANNELS] asm("sdata_static+12000");
-extern s32 ctr_voicePlayed[16] asm("sdata_static+37592");
-extern s32 ctr_voiceTimes[16] asm("sdata_static+37656");
-extern struct LinkedList ctr_voiceFree asm("sdata_static+37432");
-extern struct LinkedList ctr_voiceTaken asm("sdata_static+37448");
-extern struct VoicelineItem ctr_voicePool[8] asm("sdata_static+37464");
-extern s32 ctr_voiceBackup[4] asm("sdata_static+37416");
 extern u32 ctr_voiceRng asm("sdata_static+236");
 extern u8 ctr_voiceTypes[24] asm("data+12092");
 extern s32 ctr_voiceSets[16] asm("data+12028");

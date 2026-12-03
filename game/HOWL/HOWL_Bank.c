@@ -2,6 +2,7 @@
 
 u8 numAudioBanks CTR_PSX_MATCH_SECTION(".sbss.numAudioBanks") = 0;
 u8 bankLoadStage CTR_PSX_MATCH_SECTION(".sbss.bankLoadStage") = 0;
+struct Bank howlBanks[8] CTR_PSX_MATCH_SECTION(".bss.howlBanks") = {{0}};
 
 void Bank_ResetAllocator()
 {
@@ -110,7 +111,7 @@ int Bank_AssignSpuAddrs()
 	}
 // Stage 0: Load to RAM (1/2)
 stage0:
-	ret = LOAD_HowlSectorChainStart(&GAME_HOWL_CD_FILE,             // CdLoc of HOWL
+	ret = LOAD_HowlSectorChainStart(&KartHWL_CdFile,                // CdLoc of HOWL
 	                                (void *)sdata->ptrSampleBlock2, // destination in RAM for banks
 	                                sdata->bankSectorOffset,        // bank offset on disc, from CdLoc
 	                                1                               // one sector
@@ -194,7 +195,7 @@ stage1:
 
 	MEMPACK_ReallocMem(roundedSize + 0x800);
 
-	ret = LOAD_HowlSectorChainStart(&GAME_HOWL_CD_FILE,                            // CdLoc of HOWL
+	ret = LOAD_HowlSectorChainStart(&KartHWL_CdFile,                               // CdLoc of HOWL
 	                                (void *)((int)sdata->ptrSampleBlock2 + 0x800), // destination
 	                                sdata->bankSectorOffset + 1,                   // offset of howl
 	                                sdata->numAudioSectors                         // number of sectors
@@ -380,7 +381,7 @@ int Bank_Load(int bankID, struct Bank *ptrBank)
 	// NOTE(aalhendi): Retail rereads the count after checking capacity.
 	CTR_PSX_RELOAD(numAudioBanks);
 	numBanks = numAudioBanks;
-	bankBase = GAME_AUDIO_BANKS;
+	bankBase = howlBanks;
 	bankBase[numBanks].bankID = bankID & 0xffff;
 	if ((bankBase[numBanks].flags & 3) != 0)
 	{
@@ -403,7 +404,7 @@ int Bank_DestroyLast()
 	{
 		count--;
 		numAudioBanks = count;
-		Bank_Destroy(&GAME_AUDIO_BANKS[count]);
+		Bank_Destroy(&howlBanks[count]);
 		return 1;
 	}
 	return 0;
@@ -421,7 +422,7 @@ void Bank_DestroyUntilIndex(int index)
 		slot--;
 		// NOTE(aalhendi): Keep the decrement before the shift instead of folding it into the array base.
 		CTR_PSX_OBSERVE_VALUE(slot);
-		ptrLastBank = &GAME_AUDIO_BANKS[slot];
+		ptrLastBank = &howlBanks[slot];
 
 		if ((u16)ptrLastBank->bankID == bankID)
 		{

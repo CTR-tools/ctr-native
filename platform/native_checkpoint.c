@@ -16,8 +16,8 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            9u
-#define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  19u
+#define NATIVE_CHECKPOINT_VERSION            10u
+#define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
 #define NATIVE_CHECKPOINT_LNG_STRING_CAP     4096u
@@ -111,79 +111,103 @@ struct NativeCheckpointGlobalSlot
 {
 	void *ptr;
 	u32 size;
+	u32 rangeKind;
 };
 
 // NOTE(aalhendi): Standalone C globals extracted out of monolithic sdata/data
 // aggregates are serialized sequentially into NATIVE_CHECKPOINT_REGION_GLOB.
+// Entries that can be pointed into also supply a FourCC rangeKind so pointer
+// relocation tracks them across ASLR runs.
 local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[] = {
-    {&boolGhostsDrawing, (u32)sizeof(boolGhostsDrawing)},
-    {&boolGhostTooBigToSave, (u32)sizeof(boolGhostTooBigToSave)},
-    {&ghostOverflowTextTimer, (u32)sizeof(ghostOverflowTextTimer)},
-    {ptrGhostTape, (u32)sizeof(ptrGhostTape)},
-    {&ptrGhostTapePlaying, (u32)sizeof(ptrGhostTapePlaying)},
-    {&boolCanSaveGhost, (u32)sizeof(boolCanSaveGhost)},
-    {&boolReplayHumanGhost, (u32)sizeof(boolReplayHumanGhost)},
-    {&GhostRecording, (u32)sizeof(GhostRecording)},
-    {&wumpaShineTheta, (u32)sizeof(wumpaShineTheta)},
-    {&wumpaShineResult, (u32)sizeof(wumpaShineResult)},
-    {wumpaShineColor1, (u32)sizeof(wumpaShineColor1)},
-    {wumpaShineColor2, (u32)sizeof(wumpaShineColor2)},
-    {&relicTime_1min, (u32)sizeof(relicTime_1min)},
-    {&ptrRelic, (u32)sizeof(ptrRelic)},
-    {&relicTime_1ms, (u32)sizeof(relicTime_1ms)},
-    {&ptrHudCrystal, (u32)sizeof(ptrHudCrystal)},
-    {&ptrMenuCrystal, (u32)sizeof(ptrMenuCrystal)},
-    {&ptrHudT, (u32)sizeof(ptrHudT)},
-    {&ptrHudR, (u32)sizeof(ptrHudR)},
-    {&ptrHudC, (u32)sizeof(ptrHudC)},
-    {&ptrToken, (u32)sizeof(ptrToken)},
-    {&relicTime_10ms, (u32)sizeof(relicTime_10ms)},
-    {&ptrTimebox1, (u32)sizeof(ptrTimebox1)},
-    {&WrongWayDirection_bool, (u32)sizeof(WrongWayDirection_bool)},
-    {&relicTime_10sec, (u32)sizeof(relicTime_10sec)},
-    {&framesDrivingSameDirection, (u32)sizeof(framesDrivingSameDirection)},
-    {&relicTime_1sec, (u32)sizeof(relicTime_1sec)},
-    {lapMinuteUnits, (u32)sizeof(lapMinuteUnits)},
-    {lapCentisecondTens, (u32)sizeof(lapCentisecondTens)},
-    {lapCentisecondUnits, (u32)sizeof(lapCentisecondUnits)},
-    {lapSecondTens, (u32)sizeof(lapSecondTens)},
-    {lapSecondUnits, (u32)sizeof(lapSecondUnits)},
-    {&rcntTotalUnits, (u32)sizeof(rcntTotalUnits)},
-    {&boolHasLoadedOptions, (u32)sizeof(boolHasLoadedOptions)},
-    {&boolSaveCupProgress, (u32)sizeof(boolSaveCupProgress)},
-    {&stringIndexSaveCupProgress, (u32)sizeof(stringIndexSaveCupProgress)},
-    {&framesRemainingInMenu, (u32)sizeof(framesRemainingInMenu)},
-    {&menuRowHighlight_Green, (u32)sizeof(menuRowHighlight_Green)},
-    {&menuRowHighlight_Normal, (u32)sizeof(menuRowHighlight_Normal)},
-    {&AnyPlayerTap, (u32)sizeof(AnyPlayerTap)},
-    {&activeSubMenu, (u32)sizeof(activeSubMenu)},
-    {&AnyPlayerHold, (u32)sizeof(AnyPlayerHold)},
-    {ghostStrTrackTime, (u32)sizeof(ghostStrTrackTime)},
-    {buttonHeldPerPlayer, (u32)sizeof(buttonHeldPerPlayer)},
-    {buttonTapPerPlayer, (u32)sizeof(buttonTapPerPlayer)},
-    {&numAudioBanks, (u32)sizeof(numAudioBanks)},
-    {&bankLoadStage, (u32)sizeof(bankLoadStage)},
-    {&criticalSectionCount, (u32)sizeof(criticalSectionCount)},
-    {&numBackup_ChannelStats, (u32)sizeof(numBackup_ChannelStats)},
-    {&OptionSlider_BoolPlay, (u32)sizeof(OptionSlider_BoolPlay)},
-    {&OptionSlider_Index, (u32)sizeof(OptionSlider_Index)},
-    {&OptionSlider_soundID, (u32)sizeof(OptionSlider_soundID)},
-    {&songLoadStage, (u32)sizeof(songLoadStage)},
-    {&vol_FX, (u32)sizeof(vol_FX)},
-    {&ptrCseqHeader, (u32)sizeof(ptrCseqHeader)},
-    {&vol_Music, (u32)sizeof(vol_Music)},
-    {&vol_Voice, (u32)sizeof(vol_Voice)},
-    {&ptrHowlHeader, (u32)sizeof(ptrHowlHeader)},
-    {&boolStereoEnabled, (u32)sizeof(boolStereoEnabled)},
-    {&howl_metaEngineFX, (u32)sizeof(howl_metaEngineFX)},
-    {&howl_metaOtherFX, (u32)sizeof(howl_metaOtherFX)},
-    {&howl_spuAddrs, (u32)sizeof(howl_spuAddrs)},
-    {&howl_bankOffsets, (u32)sizeof(howl_bankOffsets)},
-    {&boolCanPlayVoicelines, (u32)sizeof(boolCanPlayVoicelines)},
-    {&audioState, (u32)sizeof(audioState)},
-    {&nTropyVoiceCount, (u32)sizeof(nTropyVoiceCount)},
-    {&cseqBoolPlay, (u32)sizeof(cseqBoolPlay)},
-    {&howlChainState, (u32)sizeof(howlChainState)},
+    {&boolGhostsDrawing, (u32)sizeof(boolGhostsDrawing), 0u},
+    {&boolGhostTooBigToSave, (u32)sizeof(boolGhostTooBigToSave), 0u},
+    {&ghostOverflowTextTimer, (u32)sizeof(ghostOverflowTextTimer), 0u},
+    {ptrGhostTape, (u32)sizeof(ptrGhostTape), 0u},
+    {&ptrGhostTapePlaying, (u32)sizeof(ptrGhostTapePlaying), 0u},
+    {&boolCanSaveGhost, (u32)sizeof(boolCanSaveGhost), 0u},
+    {&boolReplayHumanGhost, (u32)sizeof(boolReplayHumanGhost), 0u},
+    {&GhostRecording, (u32)sizeof(GhostRecording), 0u},
+    {&wumpaShineTheta, (u32)sizeof(wumpaShineTheta), 0u},
+    {&wumpaShineResult, (u32)sizeof(wumpaShineResult), 0u},
+    {wumpaShineColor1, (u32)sizeof(wumpaShineColor1), 0u},
+    {wumpaShineColor2, (u32)sizeof(wumpaShineColor2), 0u},
+    {&relicTime_1min, (u32)sizeof(relicTime_1min), 0u},
+    {&ptrRelic, (u32)sizeof(ptrRelic), 0u},
+    {&relicTime_1ms, (u32)sizeof(relicTime_1ms), 0u},
+    {&ptrHudCrystal, (u32)sizeof(ptrHudCrystal), 0u},
+    {&ptrMenuCrystal, (u32)sizeof(ptrMenuCrystal), 0u},
+    {&ptrHudT, (u32)sizeof(ptrHudT), 0u},
+    {&ptrHudR, (u32)sizeof(ptrHudR), 0u},
+    {&ptrHudC, (u32)sizeof(ptrHudC), 0u},
+    {&ptrToken, (u32)sizeof(ptrToken), 0u},
+    {&relicTime_10ms, (u32)sizeof(relicTime_10ms), 0u},
+    {&ptrTimebox1, (u32)sizeof(ptrTimebox1), 0u},
+    {&WrongWayDirection_bool, (u32)sizeof(WrongWayDirection_bool), 0u},
+    {&relicTime_10sec, (u32)sizeof(relicTime_10sec), 0u},
+    {&framesDrivingSameDirection, (u32)sizeof(framesDrivingSameDirection), 0u},
+    {&relicTime_1sec, (u32)sizeof(relicTime_1sec), 0u},
+    {lapMinuteUnits, (u32)sizeof(lapMinuteUnits), 0u},
+    {lapCentisecondTens, (u32)sizeof(lapCentisecondTens), 0u},
+    {lapCentisecondUnits, (u32)sizeof(lapCentisecondUnits), 0u},
+    {lapSecondTens, (u32)sizeof(lapSecondTens), 0u},
+    {lapSecondUnits, (u32)sizeof(lapSecondUnits), 0u},
+    {&rcntTotalUnits, (u32)sizeof(rcntTotalUnits), 0u},
+    {&boolHasLoadedOptions, (u32)sizeof(boolHasLoadedOptions), 0u},
+    {&boolSaveCupProgress, (u32)sizeof(boolSaveCupProgress), 0u},
+    {&stringIndexSaveCupProgress, (u32)sizeof(stringIndexSaveCupProgress), 0u},
+    {&framesRemainingInMenu, (u32)sizeof(framesRemainingInMenu), 0u},
+    {&menuRowHighlight_Green, (u32)sizeof(menuRowHighlight_Green), 0u},
+    {&menuRowHighlight_Normal, (u32)sizeof(menuRowHighlight_Normal), 0u},
+    {&AnyPlayerTap, (u32)sizeof(AnyPlayerTap), 0u},
+    {&activeSubMenu, (u32)sizeof(activeSubMenu), 0u},
+    {&AnyPlayerHold, (u32)sizeof(AnyPlayerHold), 0u},
+    {ghostStrTrackTime, (u32)sizeof(ghostStrTrackTime), 0u},
+    {buttonHeldPerPlayer, (u32)sizeof(buttonHeldPerPlayer), 0u},
+    {buttonTapPerPlayer, (u32)sizeof(buttonTapPerPlayer), 0u},
+    {&numAudioBanks, (u32)sizeof(numAudioBanks), 0u},
+    {&bankLoadStage, (u32)sizeof(bankLoadStage), 0u},
+    {&criticalSectionCount, (u32)sizeof(criticalSectionCount), 0u},
+    {&numBackup_ChannelStats, (u32)sizeof(numBackup_ChannelStats), 0u},
+    {&OptionSlider_BoolPlay, (u32)sizeof(OptionSlider_BoolPlay), 0u},
+    {&OptionSlider_Index, (u32)sizeof(OptionSlider_Index), 0u},
+    {&OptionSlider_soundID, (u32)sizeof(OptionSlider_soundID), 0u},
+    {&songLoadStage, (u32)sizeof(songLoadStage), 0u},
+    {&vol_FX, (u32)sizeof(vol_FX), 0u},
+    {&ptrCseqHeader, (u32)sizeof(ptrCseqHeader), 0u},
+    {&vol_Music, (u32)sizeof(vol_Music), 0u},
+    {&vol_Voice, (u32)sizeof(vol_Voice), 0u},
+    {&ptrHowlHeader, (u32)sizeof(ptrHowlHeader), 0u},
+    {&boolStereoEnabled, (u32)sizeof(boolStereoEnabled), 0u},
+    {&howl_metaEngineFX, (u32)sizeof(howl_metaEngineFX), 0u},
+    {&howl_metaOtherFX, (u32)sizeof(howl_metaOtherFX), 0u},
+    {&howl_spuAddrs, (u32)sizeof(howl_spuAddrs), 0u},
+    {&howl_bankOffsets, (u32)sizeof(howl_bankOffsets), 0u},
+    {&boolCanPlayVoicelines, (u32)sizeof(boolCanPlayVoicelines), 0u},
+    {&audioState, (u32)sizeof(audioState), 0u},
+    {&nTropyVoiceCount, (u32)sizeof(nTropyVoiceCount), 0u},
+    {&cseqBoolPlay, (u32)sizeof(cseqBoolPlay), 0u},
+    {&howlChainState, (u32)sizeof(howlChainState), 0u},
+    {howlBanks, (u32)sizeof(howlBanks), NATIVE_CHECKPOINT_FOURCC('H', 'B', 'N', 'K')},
+    {ChannelUpdateFlags, (u32)sizeof(ChannelUpdateFlags), 0u},
+    {channelAttrNew, (u32)sizeof(channelAttrNew), 0u},
+    {channelAttrCur, (u32)sizeof(channelAttrCur), 0u},
+    {channelStatsCurr, (u32)sizeof(channelStatsCurr), 0u},
+    {songSeq, (u32)sizeof(songSeq), NATIVE_CHECKPOINT_FOURCC('H', 'S', 'E', 'Q')},
+    {&channelTaken, (u32)sizeof(channelTaken), 0u},
+    {&channelFree, (u32)sizeof(channelFree), 0u},
+    {howlSongBuffer, (u32)sizeof(howlSongBuffer), NATIVE_CHECKPOINT_FOURCC('H', 'S', 'B', 'F')},
+    {songPool, (u32)sizeof(songPool), 0u},
+    {&KartHWL_CdFile, (u32)sizeof(KartHWL_CdFile), NATIVE_CHECKPOINT_FOURCC('H', 'C', 'D', 'F')},
+    {channelStatsPrev, (u32)sizeof(channelStatsPrev), NATIVE_CHECKPOINT_FOURCC('H', 'C', 'S', 'P')},
+    {voicelineBackup, (u32)sizeof(voicelineBackup), 0u},
+    {&Voiceline1, (u32)sizeof(Voiceline1), 0u},
+    {&Voiceline2, (u32)sizeof(Voiceline2), 0u},
+    {voicelinePool, (u32)sizeof(voicelinePool), NATIVE_CHECKPOINT_FOURCC('H', 'V', 'P', 'L')},
+    {timeSet1, (u32)sizeof(timeSet1), 0u},
+    {timeSet2, (u32)sizeof(timeSet2), 0u},
+    {&soundFadeInput0, (u32)sizeof(soundFadeInput0), 0u},
+    {&soundFadeInput1, (u32)sizeof(soundFadeInput1), 0u},
+    {garageSoundPool, (u32)sizeof(garageSoundPool), 0u},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -422,13 +446,11 @@ internal void *NativeCheckpoint_GetRegionPtr(u32 kind)
 	return NULL;
 }
 
-internal int NativeCheckpoint_AddAddressRange(struct NativeCheckpointHeader *header, u32 kind)
+internal int NativeCheckpoint_AddAddressRangeSpan(struct NativeCheckpointHeader *header, u32 kind, const void *ptr, u32 size)
 {
-	void *ptr = NativeCheckpoint_GetRegionPtr(kind);
-	int size = NativeCheckpoint_GetRegionSize(kind);
 	u32 start;
 
-	if ((header == NULL) || (ptr == NULL) || (size <= 0))
+	if ((header == NULL) || (ptr == NULL) || (size == 0u))
 	{
 		return 0;
 	}
@@ -440,7 +462,7 @@ internal int NativeCheckpoint_AddAddressRange(struct NativeCheckpointHeader *hea
 	{
 		return 0;
 	}
-	if (start + (u32)size < start)
+	if (start + size < start)
 	{
 		return 0;
 	}
@@ -448,8 +470,21 @@ internal int NativeCheckpoint_AddAddressRange(struct NativeCheckpointHeader *hea
 	struct NativeCheckpointAddressRange *range = &header->addressRanges[header->addressRangeCount++];
 	range->kind = kind;
 	range->start = start;
-	range->size = (u32)size;
+	range->size = size;
 	return 1;
+}
+
+internal int NativeCheckpoint_AddAddressRange(struct NativeCheckpointHeader *header, u32 kind)
+{
+	void *ptr = NativeCheckpoint_GetRegionPtr(kind);
+	int size = NativeCheckpoint_GetRegionSize(kind);
+
+	if (size <= 0)
+	{
+		return 0;
+	}
+
+	return NativeCheckpoint_AddAddressRangeSpan(header, kind, ptr, (u32)size);
 }
 
 internal int NativeCheckpoint_FillAddressRanges(struct NativeCheckpointHeader *header)
@@ -473,6 +508,17 @@ internal int NativeCheckpoint_FillAddressRanges(struct NativeCheckpointHeader *h
 		if (!NativeCheckpoint_AddAddressRange(header, rangeKinds[i]))
 		{
 			return 0;
+		}
+	}
+	for (u32 i = 0; i < len(s_nativeCheckpointGlobals); i++)
+	{
+		if (s_nativeCheckpointGlobals[i].rangeKind != 0u)
+		{
+			if (!NativeCheckpoint_AddAddressRangeSpan(header, s_nativeCheckpointGlobals[i].rangeKind, s_nativeCheckpointGlobals[i].ptr,
+			                                          s_nativeCheckpointGlobals[i].size))
+			{
+				return 0;
+			}
 		}
 	}
 
@@ -1574,18 +1620,30 @@ internal void NativeCheckpoint_RelocateGhostRecording(const struct NativeCheckpo
 
 internal void NativeCheckpoint_RelocateHowlLists(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &sdata_static.channelTaken);
-	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &sdata_static.channelFree);
-	for (u32 i = 0; i < len(sdata_static.channelStatsPrev); i++)
+	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &channelTaken);
+	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &channelFree);
+	for (u32 i = 0; i < len(channelStatsPrev); i++)
 	{
-		NativeCheckpoint_RelocateItemLinks(oldHeader, liveHeader, &sdata_static.channelStatsPrev[i].link.item);
+		NativeCheckpoint_RelocateItemLinks(oldHeader, liveHeader, &channelStatsPrev[i].link.item);
+	}
+	for (u32 i = 0; i < len(songSeq); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &songSeq[i].firstNote);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &songSeq[i].currNote);
+	}
+	for (u32 i = 0; i < len(songPool); i++)
+	{
+		for (u32 j = 0; j < len(songPool[i].CseqSequences); j++)
+		{
+			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &songPool[i].CseqSequences[j]);
+		}
 	}
 
-	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &sdata_static.Voiceline1);
-	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &sdata_static.Voiceline2);
-	for (u32 i = 0; i < len(sdata_static.voicelinePool); i++)
+	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &Voiceline1);
+	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &Voiceline2);
+	for (u32 i = 0; i < len(voicelinePool); i++)
 	{
-		NativeCheckpoint_RelocateItemLinks(oldHeader, liveHeader, &sdata_static.voicelinePool[i].item);
+		NativeCheckpoint_RelocateItemLinks(oldHeader, liveHeader, &voicelinePool[i].item);
 	}
 }
 

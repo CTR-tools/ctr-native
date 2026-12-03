@@ -24,7 +24,7 @@ int CseqMusic_Start(u16 songID, s32 deltaBPM, struct SongSet *songSet, int songS
 
 	for (i = 0; i < 2; i++)
 	{
-		song = &GAME_SONG_POOL[i];
+		song = &songPool[i];
 
 		// if pool is free
 		if ((song->flags & 1) == 0)
@@ -59,7 +59,7 @@ void CseqMusic_Pause()
 
 	for (i = 0; i < 2; i++)
 	{
-		song = &GAME_SONG_POOL[i];
+		song = &songPool[i];
 
 		// if pool is taken
 		if ((song->flags & 1) != 0)
@@ -91,7 +91,7 @@ void CseqMusic_Resume()
 
 	for (i = 0; i < 2; i++)
 	{
-		song = &GAME_SONG_POOL[i];
+		song = &songPool[i];
 
 		// if pool is taken
 		if ((song->flags & 1) != 0)
@@ -130,7 +130,7 @@ void CseqMusic_ChangeVolume(u16 songID, int newVol, int newStep)
 
 	for (i = 0; i < 2; i++)
 	{
-		song = &GAME_SONG_POOL[i];
+		song = &songPool[i];
 
 		// if pool is taken
 		if (((song->flags & 1) != 0) && (song->id == id))
@@ -167,7 +167,7 @@ void CseqMusic_Restart(u16 songID, int newStep)
 
 	for (i = 0; i < 2; i++)
 	{
-		song = &GAME_SONG_POOL[i];
+		song = &songPool[i];
 
 		// if pool is taken
 		if (((song->flags & 1) != 0) && (song->id == id))
@@ -205,7 +205,7 @@ void CseqMusic_ChangeTempo(u16 songID, s32 deltaBPM)
 
 	for (i = 0; i < 2; i++)
 	{
-		song = &GAME_SONG_POOL[i];
+		song = &songPool[i];
 
 		// if pool is taken
 		if (((song->flags & 1) != 0) && (song->id == id))
@@ -239,7 +239,7 @@ void CseqMusic_AdvHubSwap(u16 songID, struct SongSet *songSet, int songSetActive
 
 	for (i = 0; i < 2; i++)
 	{
-		song = &GAME_SONG_POOL[i];
+		song = &songPool[i];
 
 		// if song is playing
 		if (song->flags & 1)
@@ -276,7 +276,7 @@ void CseqMusic_Stop(u16 songID)
 
 	for (i = 0; i < 2; i++)
 	{
-		song = &GAME_SONG_POOL[i];
+		song = &songPool[i];
 
 		// if pool is taken
 		if (((song->flags & 1) != 0) && (song->id == songID))
@@ -306,7 +306,7 @@ void CseqMusic_StopAll()
 
 	for (i = 0; i < 2; i++)
 	{
-		song = &GAME_SONG_POOL[i];
+		song = &songPool[i];
 
 		// if pool is taken
 		if ((song->flags & 1) != 0)
