@@ -430,7 +430,7 @@ static void TestGlobalEffectsAcrossPools(void)
 	CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_ARENA_CHAMPIONS, 1000, 2), "player three can trigger a bot effect");
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[2].numActive, 1, "the bot effect occupies the triggering player's pool");
 	CTR_TEST_CHECK(Chaos_IsActive(CHAOS_EFFECT_ARENA_CHAMPIONS), "the global active query searches beyond the first pool");
-	CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&bot, 100), 175, "a bot receives a global effect triggered from a later pool");
+	CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&bot, 100), 150, "a bot receives a global effect triggered from a later pool");
 	CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&s_humans[2], 100), 100, "the triggering player does not inherit a bot effect");
 	CTR_TEST_CHECK(!Chaos_ActivateForPlayer(CHAOS_EFFECT_ARENA_CHAMPIONS, 2000, 3), "another player cannot refresh a running bot effect");
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[2].numActive, 1, "rejection preserves the original bot activation");

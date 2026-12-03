@@ -924,7 +924,7 @@ static void TestParticipantSpecialEffects(void)
 		sdata->chaosSettings.effects[CHAOS_EFFECT_ARENA_CHAMPIONS] = true;
 		sdata->chaosSettings.effects[CHAOS_EFFECT_ZA_WARUDO] = true;
 		CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_ARENA_CHAMPIONS, 2000, owner), "an enabled recipient can still originate a bot effect");
-		CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&world.drivers[4], 100), 175, "participant exclusions never filter the bot grid");
+		CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&world.drivers[4], 100), 150, "participant exclusions never filter the bot grid");
 		CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_ZA_WARUDO, 1000, owner), "an enabled recipient can still stop global time");
 		CTR_TEST_CHECK(Chaos_ShouldFreezeThread(&world.threads[4]), "time stop continues to freeze the bot world");
 		for (int player = 0; player < 4; player++)
@@ -934,7 +934,7 @@ static void TestParticipantSpecialEffects(void)
 		}
 		Tick(1000);
 		CTR_TEST_CHECK(!Chaos_IsTimeStopped(), "time stop expires normally despite participant exclusions");
-		CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&world.drivers[4], 100), 175, "bot effects remain globally active after the time-stop suspension");
+		CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&world.drivers[4], 100), 150, "bot effects remain globally active after the time-stop suspension");
 	}
 }
 
@@ -3893,7 +3893,7 @@ static void TestYouveGotMail(void)
 
 static void TestArenaChampions(void)
 {
-	CTR_TEST_SECTION("Arena Champions scales bot motion to 175 percent without compounding AI state");
+	CTR_TEST_SECTION("Arena Champions scales bot motion to 150 percent without compounding AI state");
 	SetupRace(CHAOS_TRIGGER_EXTERNAL);
 	sdata->chaosSettings.effects[CHAOS_EFFECT_ARENA_CHAMPIONS] = true;
 	sdata->chaosSettings.enabledCount++;
@@ -3921,22 +3921,22 @@ static void TestArenaChampions(void)
 	{
 		bot.botData.aiPhysics.speedLinear = nominalSpeeds[i];
 		const int actualSpeed = Chaos_SpeedForDriver(&bot, bot.botData.aiPhysics.speedLinear);
-		CTR_TEST_CHECK_EQ(actualSpeed, nominalSpeeds[i] * 175 / 100, "bot motion scales to 175 percent through the full retail speed range, including boosted speeds");
-		CTR_TEST_CHECK_EQ(actualSpeed - previousActualSpeed, (nominalSpeeds[i] - previousNominalSpeed) * 175 / 100,
-		                  "the same AI acceleration produces 175 percent of the change in physical speed");
+		CTR_TEST_CHECK_EQ(actualSpeed, nominalSpeeds[i] * 150 / 100, "bot motion scales to 150 percent through the full retail speed range, including boosted speeds");
+		CTR_TEST_CHECK_EQ(actualSpeed - previousActualSpeed, (nominalSpeeds[i] - previousNominalSpeed) * 150 / 100,
+		                  "the same AI acceleration produces 150 percent of the change in physical speed");
 		CTR_TEST_CHECK_EQ(bot.botData.aiPhysics.speedLinear, nominalSpeeds[i], "motion scaling leaves persistent AI speed in retail units");
 		CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&bot, bot.botData.aiPhysics.speedLinear), actualSpeed,
 		                  "repeated motion queries never compound the speed multiplier");
 		previousActualSpeed = actualSpeed;
 		previousNominalSpeed = nominalSpeeds[i];
 	}
-	CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&bot, 501), 876, "fractional bot speeds use the full 175-percent multiplier before truncation");
+	CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&bot, 501), 751, "fractional bot speeds use the full 150-percent multiplier before truncation");
 	CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(human, 9000), 9000, "human driving speed remains unchanged");
 	sdata->chaosSettings.effects[CHAOS_EFFECT_GOTTA_GO_FAST] = true;
 	sdata->chaosSettings.enabledCount++;
 	Chaos_Activate(CHAOS_EFFECT_GOTTA_GO_FAST, 1000);
 	CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(human, 9000), 18000, "human Super Speed can coexist with bot Arena Champions");
-	CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&bot, 9000), 15750, "human Gotta Go Fast leaves the bot's independent 175-percent multiplier intact");
+	CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&bot, 9000), 13500, "human Gotta Go Fast leaves the bot's independent 150-percent multiplier intact");
 	human->actionsFlagSet |= ACTION_BOT;
 	CTR_TEST_CHECK(!Chaos_IsActiveForDriver(CHAOS_EFFECT_ARENA_CHAMPIONS, human), "a human-owned slot on autopilot does not become an Arena Champions target");
 	human->actionsFlagSet &= ~ACTION_BOT;

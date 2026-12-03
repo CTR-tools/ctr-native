@@ -612,7 +612,7 @@ or shared flags, and do not require checkpoint-owned camera state.
 
 Arena Champions (ID 30, `arena-champions`) uses bots-only scope. Normal
 rank/distance/leader-stat rubber-banding, boost, terrain and damage rules still
-run. `Chaos_SpeedForDriver` applies a 175% multiplier to the final navigation
+run. `Chaos_SpeedForDriver` applies a 150% multiplier to the final navigation
 speed and horizontal velocity. AI dynamics stay in retail
 units: scaling the output scales actual acceleration too, keeps existing caps
 and airborne square calculations valid, and avoids accumulating multipliers.
