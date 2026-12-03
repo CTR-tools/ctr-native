@@ -11,6 +11,7 @@ static struct Driver *s_collector;
 static bool s_hardCrates;
 
 #include <game/231/RB_Crate.c>
+#include <game/231/RB_CrateCollision.c>
 #include <game/231/RB_Fruit.c>
 #include <game/231/RB_Crystal.c>
 #include <game/231/RB_CtrLetter.c>

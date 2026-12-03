@@ -34,6 +34,7 @@
 #include "RB_Blade.c"
 #include "RB_Bubbles.c"
 #include "RB_Crate.c"
+#include "RB_CrateCollision.c"
 #include "RB_Crystal.c"
 #include "RB_Default.c"
 #include "RB_CtrLetter.c"
