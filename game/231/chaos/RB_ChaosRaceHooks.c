@@ -7,6 +7,7 @@
 enum
 {
 	CHAOS_PERCENT_SCALE = 100,
+	CHAOS_HARD_CRATE_RADIUS_PERCENT = 90,
 	CHAOS_LOW_GRAVITY_DIVISOR = 4,
 	CHAOS_HEAVY_GRAVITY_MULTIPLIER = 2,
 	CHAOS_GROUNDED_GRAVITY_PERCENT = 70,
@@ -197,11 +198,40 @@ void Chaos_ApplyCrateRules(struct Driver *driver, struct Instance *crateInst)
 	}
 }
 
-bool Chaos_IsHardCrateForDriver(const struct Instance *crateInst, const struct Thread *collidingTh,
-                               const struct ScratchpadStruct *sps)
+// The retail contact reaches the crate's radius plus the kart's; Unbreakable only turns the contact
+// into a wall once the kart's path this step comes within a reduced share of the crate's own radius.
+static bool Chaos_IsWithinHardCrateReach(const struct ScratchpadStruct *sps)
 {
-	return crateInst->scale.x == 0x1000 && sps->Input1.modelID == DYNAMIC_PLAYER &&
-	       Chaos_IsActiveForDriver(CHAOS_EFFECT_UNBREAKABLE, collidingTh->object);
+	const struct BSP *hitbox = sps->bspHitbox;
+	const SVec3 *start = &sps->Union.QuadBlockColl.pos;
+	const s64 reach = sps->Input1.hitRadius +
+	    hitbox->data.hitbox.radius * CHAOS_HARD_CRATE_RADIUS_PERCENT / CHAOS_PERCENT_SCALE;
+	const s64 pathX = sps->Input1.pos.x - start->x;
+	const s64 pathZ = sps->Input1.pos.z - start->z;
+	s64 offsetX = hitbox->data.hitbox.center.x - start->x;
+	s64 offsetZ = hitbox->data.hitbox.center.z - start->z;
+	const s64 pathLengthSquared = pathX * pathX + pathZ * pathZ;
+	const s64 along = offsetX * pathX + offsetZ * pathZ;
+	if (pathLengthSquared > 0 && along > 0)
+	{
+		// Closest point on the path to the crate's center.
+		const s64 closest = along < pathLengthSquared ? along : pathLengthSquared;
+		offsetX -= pathX * closest / pathLengthSquared;
+		offsetZ -= pathZ * closest / pathLengthSquared;
+	}
+	return offsetX * offsetX + offsetZ * offsetZ <= reach * reach;
+}
+
+int Chaos_HardCrateResponse(const struct Instance *crateInst, const struct Thread *collidingTh,
+                            const struct ScratchpadStruct *sps)
+{
+	if (crateInst->scale.x != 0x1000 || sps->Input1.modelID != DYNAMIC_PLAYER ||
+	    !Chaos_IsActiveForDriver(CHAOS_EFFECT_UNBREAKABLE, collidingTh->object))
+	{
+		return CHAOS_HARD_CRATE_NONE;
+	}
+	// Outside the reduced reach the crate neither breaks nor blocks.
+	return Chaos_IsWithinHardCrateReach(sps) ? COLL_HITBOX_FORCE_SOLID : COLL_HITBOX_IGNORE;
 }
 
 void Chaos_ApplyItemRules(struct Driver *driver)

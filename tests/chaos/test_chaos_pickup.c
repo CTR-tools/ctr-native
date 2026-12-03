@@ -22,10 +22,10 @@ bool Chaos_OnPickup(struct Driver *driver)
 	s_collector = driver;
 	return true;
 }
-bool Chaos_IsHardCrateForDriver(const struct Instance *inst, const struct Thread *thread, const struct ScratchpadStruct *sps)
+int Chaos_HardCrateResponse(const struct Instance *inst, const struct Thread *thread, const struct ScratchpadStruct *sps)
 {
 	(void)thread;
-	return s_hardCrates && inst->scale.x == 0x1000 && sps->Input1.modelID == DYNAMIC_PLAYER;
+	return s_hardCrates && inst->scale.x == 0x1000 && sps->Input1.modelID == DYNAMIC_PLAYER ? COLL_HITBOX_FORCE_SOLID : CHAOS_HARD_CRATE_NONE;
 }
 void Chaos_ApplyCrateRules(struct Driver *driver, struct Instance *inst)
 {

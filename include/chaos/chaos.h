@@ -76,8 +76,10 @@ bool Chaos_HideCameraQuadBlock(const struct PushBuffer *pushBuffer, const struct
 bool Chaos_HideCameraInstance(const struct PushBuffer *pushBuffer, const struct Instance *instance, int nearestDepth, bool coversKart);
 void Chaos_ApplyItemRules(struct Driver *driver);
 void Chaos_ApplyCrateRules(struct Driver *driver, struct Instance *crateInst);
-bool Chaos_IsHardCrateForDriver(const struct Instance *crateInst, const struct Thread *collidingTh,
-                               const struct ScratchpadStruct *sps);
+// Hitbox response for a driver touching a full-size crate, or CHAOS_HARD_CRATE_NONE to leave the crate to retail.
+enum { CHAOS_HARD_CRATE_NONE = -1 };
+int Chaos_HardCrateResponse(const struct Instance *crateInst, const struct Thread *collidingTh,
+                            const struct ScratchpadStruct *sps);
 void Chaos_ApplyRescueRules(struct Driver *driver);
 void Chaos_ApplyInputRules(const struct Driver *driver, struct GamepadBuffer *pad);
 u32 Chaos_ApplyDriver(struct Driver *driver, u32 actions);
