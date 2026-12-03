@@ -119,8 +119,6 @@
 #define GAME_AUDIO_ENABLED                                   ctr_audioEnabled
 #define GAME_MEMCARD_STATE                                   ctr_memcardState
 #define GAME_MEMCARD_DIR_HEADER                              ctr_memcardDirHeader
-#define GAME_MEMCARD_SW_IOE                                  ctr_memcardSwIOE
-#define GAME_MEMCARD_HW_IOE                                  ctr_memcardHwIOE
 #define GAME_MEMCARD_ICON_CRASH                              ctr_memcardIconCrash
 #define GAME_MEMCARD_ICON_GHOST                              ctr_memcardIconGhost
 
@@ -286,18 +284,15 @@
 #define MEMCARD_FILEIO_RETRIES ctr_fileioRetries
 #define MEMCARD_FILEIO_SIZE ctr_fileioSize
 #define MEMCARD_FILEIO_SLOT ctr_fileioSlot
-#define MEMCARD_FILEIO_PATH ctr_fileioPath
 
 // --- memcard-transfer/retail_symbols.h ---
 #define MEMCARD_TRANSFER_STAGE ctr_transferStage
 #define MEMCARD_TRANSFER_FD ctr_transferFd
 #define MEMCARD_TRANSFER_STATUS ctr_transferStatus
 #define MEMCARD_TRANSFER_ICON_SIZE ctr_transferIconSize
-#define MEMCARD_TRANSFER_PATH ctr_transferPath
 #define MEMCARD_TRANSFER_ICON_HAND ctr_transferIconHand
 
 // --- mempack/retail_symbols.h ---
-#define MEMPACK_POOLS  mempackPools
 #define MEMPACK_ACTIVE mempackActive
 
 // --- music/retail_symbols.h ---
@@ -328,27 +323,13 @@
 // --- refresh-card-unknown3/retail_symbols.h ---
 #define REFRESHCARD_SCREEN_TEXT      ctr_refreshCardScreenText
 #define REFRESHCARD_MC_START         ctr_refreshCardStart
-#define REFRESHCARD_ERROR_FLAG       ctr_refreshCardError
-#define REFRESHCARD_DATA_OUTDATED    ctr_refreshCardDataOutdated
-#define REFRESHCARD_ACTION_MODE      ctr_refreshCardAction
-#define REFRESHCARD_UNK_8008D928     ctr_refreshCardUnk8008d928
-#define REFRESHCARD_UNK_8008D964     ctr_refreshCardUnk8008d964
-#define REFRESHCARD_UNK_8008D95C     ctr_refreshCardUnk8008d95c
-#define REFRESHCARD_PROFILES_CHECKED ctr_refreshCardProfilesChecked
 #define REFRESHCARD_SLOTS_ICON       ctr_refreshCardSlotsIcon
-#define REFRESHCARD_GHOST_FILENAME   ctr_refreshCardFinalName
 
 // --- select-profile-all/retail_symbols.h ---
 #define SELECT_PROFILE_MEMCARD_BUFFER       ctr_selectProfileMemcardBuffer
 #define SELECT_PROFILE_MESSAGE_RECT_BYTES   ctr_selectProfileMessageRectBytes
 #define SELECT_PROFILE_FREE_BYTES           ctr_selectProfileFreeBytes
-#define SELECT_PROFILE_UNK_8008D928         ctr_selectProfileUnk8008d928
-#define SELECT_PROFILE_DATA_OUTDATED        ctr_selectProfileDataOutdated
-#define SELECT_PROFILE_UNK_8008D95C         ctr_selectProfileUnk8008d95c
-#define SELECT_PROFILE_UNK_8008D964         ctr_selectProfileUnk8008d964
-#define SELECT_PROFILE_ADV_INDEX            ctr_selectProfileAdvIndex
 #define SELECT_PROFILE_FRAME_COUNTER        ctr_selectProfileFrameCounter
-#define SELECT_PROFILE_ERROR_FLAG           ctr_selectProfileErrorFlag
 #define SELECT_PROFILE_FONT_HEIGHT          ctr_selectProfileFontHeight
 #define SELECT_PROFILE_MESSAGE_SCREENS      ctr_selectProfileMessageScreens
 #define SELECT_PROFILE_GHOST_TEXT           ctr_selectProfileGhostText
@@ -364,10 +345,7 @@
 #define SELECT_PROFILE_SPIN_RATE            ctr_selectProfileSpinRate
 #define SELECT_PROFILE_LOAD_SAVE_META       ctr_selectProfileLoadSaveMeta
 #define SELECT_PROFILE_MENU_GREEN_LOAD_SAVE ctr_selectProfileMenuGreenLoadSave
-#define SELECT_PROFILE_LOAD_SAVE_OBJECT     ctr_selectProfileLoadSaveObject
-#define SELECT_PROFILE_LOAD_SAVE_ICONS      ctr_selectProfileLoadSaveIcons
 #define SELECT_PROFILE_SPIN_OFFSET          ctr_selectProfileSpinOffset
-#define SELECT_PROFILE_DESIRED_MENU         ctr_selectProfileDesiredMenu
 #define SELECT_PROFILE_INSTANCE_NAME        ctr_selectProfileInstanceName
 #define SELECT_PROFILE_RED_COLOR            ctr_selectProfileRedColor
 #define SELECT_PROFILE_GHOST_COLOR          ctr_selectProfileGhostColor
@@ -378,25 +356,13 @@
 #define SELECT_PROFILE_MENU_GHOST           ctr_selectProfileMenuGhost
 #define SELECT_PROFILE_MENU_WARNING         ctr_selectProfileMenuWarning
 #define SELECT_PROFILE_MENU_OVERWRITE       ctr_selectProfileMenuOverwrite
-#define SELECT_PROFILE_MODE                 ctr_selectProfileMode
-#define SELECT_PROFILE_ACTION_ACTIVE        ctr_selectProfileActionActive
-#define SELECT_PROFILE_EXIT_TO_PREVIOUS     ctr_selectProfileExitToPrevious
-#define SELECT_PROFILE_ACTION_DONE          ctr_selectProfileActionDone
-#define SELECT_PROFILE_OVERWRITE_PROMPT     ctr_selectProfileOverwritePrompt
-#define SELECT_PROFILE_TIMEOUT_PROMPT       ctr_selectProfileTimeoutPrompt
-#define SELECT_PROFILE_TIMER_SAVE_COMPLETE  ctr_selectProfileTimerSaveComplete
-#define SELECT_PROFILE_ACTION               ctr_selectProfileAction
 #define SELECT_PROFILE_SCREEN_TEXT          ctr_selectProfileScreenText
-#define SELECT_PROFILE_ROW_BACKUP           ctr_selectProfileRowBackup
 
 // --- submit-name/retail_symbols.h ---
-#define SUBMIT_NAME_TYPE_TIMER     ctr_submitNameTypeTimer
-#define SUBMIT_NAME_MODE           ctr_submitNameMode
 #define SUBMIT_NAME_UNICODE        ctr_submitNameUnicode
 #define SUBMIT_NAME_SOUND_INDEX    ctr_submitNameSoundIndex
 #define SUBMIT_NAME_EDGE_COLOR     ctr_submitNameEdgeColor
 #define SUBMIT_NAME_UNDERSCORE     ctr_submitNameUnderscore
-#define SUBMIT_NAME_DESIRED_MENU   ctr_submitNameDesiredMenu
 #define SUBMIT_NAME_MENU_GHOST     ctr_submitNameMenuGhost
 #define SUBMIT_NAME_MENU_ADVENTURE ctr_submitNameMenuAdventure
 
@@ -525,7 +491,6 @@ extern u8 ctr_sdata_matrixToRotInitialAxis[8] asm("sdata_static+152");
 extern u8 ctr_sdata_matrixToRotNextAxis[8] asm("sdata_static+160");
 extern char *ctr_sdata_PausePtrsVRAM[6] asm("sdata_static+172");
 extern s16 ctr_sdata_pause_state;
-extern struct RectMenu *ctr_sdata_ptrDesiredMenu asm("sdata_static+2488");
 extern u32 ctr_sdata_battleSetup_Color_UI_1 asm("sdata_static+1228");
 extern u8 ctr_matrixTableBaked asm("1572($28)");
 extern b8 ctr_loadQueueReady asm("308($28)");
@@ -710,10 +675,6 @@ extern SpuReverbAttr ctr_howlReverbParams[5] asm("data+7080");
 extern u8 ctr_audioEnabled asm("sdata_static+240");
 extern struct MemcardState ctr_memcardState asm(RETAIL_MEMCARD_STATE_ASM_NAME);
 extern char ctr_memcardDirHeader[8] asm("sdata_static+1192");
-// NOTE(aalhendi): Link these as plain small-data symbols so GCC emits the
-// retail GP-relative event-handle loads before the stack frame is opened.
-extern int ctr_memcardSwIOE;
-extern int ctr_memcardHwIOE;
 extern int ctr_memcardIconCrash[0x40] asm("data+19456");
 extern int ctr_memcardIconGhost[0x40] asm("data+19712");
 extern char ctr_howlLoadSampleBlockName[] asm("rdata+4300");
@@ -867,7 +828,6 @@ extern __typeof__(sdata->memcard_fd) ctr_fileioFd asm("1184($28)");
 extern __typeof__(sdata->memcard_remainingAttempts) ctr_fileioRetries asm("1188($28)");
 extern __typeof__(sdata->memcardFileSize) ctr_fileioSize asm("2364($28)");
 extern __typeof__(sdata->memcardSlot) ctr_fileioSlot asm("2380($28)");
-extern __typeof__(sdata->s_memcardFileCurr) ctr_fileioPath asm("sdata_static+49464");
 
 // --- memcard-transfer/retail_symbols.h ---
 // NOTE(aalhendi): Typed aliases name canonical resident storage and define no data.
@@ -875,13 +835,11 @@ extern __typeof__(sdata->memcard_stage) ctr_transferStage asm("1176($28)");
 extern __typeof__(sdata->memcard_fd) ctr_transferFd asm("1184($28)");
 extern __typeof__(sdata->memcardStatusFlags) ctr_transferStatus asm("2400($28)");
 extern __typeof__(sdata->memcardIconSize) ctr_transferIconSize asm("2412($28)");
-extern __typeof__(sdata->s_memcardFileCurr) ctr_transferPath asm("sdata_static+49464");
 extern __typeof__(data.memcardIcon_PsyqHand) ctr_transferIconHand asm("data+19968");
 
 // --- mempack/retail_symbols.h ---
-// NOTE(aalhendi): Retail addresses the pool array absolutely and the active pointer
-// as an individual small-data global. The latter also preserves GCC's alias analysis.
-extern struct Mempack mempackPools[4] asm("sdata_static+49528");
+// NOTE(aalhendi): Retail addresses the active pointer as an individual
+// small-data global, preserving GCC's alias analysis.
 extern struct Mempack *mempackActive;
 
 // --- music/retail_symbols.h ---
@@ -921,30 +879,15 @@ extern void rectMenuDrawGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMe
 // NOTE(aalhendi): Individual resident symbols preserve GCC 2.8.1 GP scheduling.
 // These aliases use the shared storage widths; they define no new storage.
 extern s16 ctr_refreshCardScreenText asm("1294($28)");
-
 extern s16 ctr_refreshCardStart asm("1292($28)");
-extern b16 ctr_refreshCardError asm("2584($28)");
-extern b16 ctr_refreshCardDataOutdated asm("2520($28)");
-extern s16 ctr_refreshCardAction asm("2572($28)");
-extern b16 ctr_refreshCardUnk8008d928 asm("2492($28)");
-extern b16 ctr_refreshCardUnk8008d964 asm("2552($28)");
-extern b16 ctr_refreshCardUnk8008d95c asm("2544($28)");
-extern b16 ctr_refreshCardProfilesChecked asm("2556($28)");
 extern u8 ctr_refreshCardSlotsIcon[0x38] asm("data+20568");
-extern char ctr_refreshCardFinalName[0x20] asm("sdata_static+49944");
 
 // --- select-profile-all/retail_symbols.h ---
 // NOTE(aalhendi): These typed aliases name canonical storage and define no data.
 extern void *ctr_selectProfileMemcardBuffer asm("1288($28)");
 extern char ctr_selectProfileMessageRectBytes[] asm("sdata_static+1336");
 extern s32 ctr_selectProfileFreeBytes asm("sdata_static+2368");
-extern b16 ctr_selectProfileUnk8008d928 asm("2492($28)");
-extern b16 ctr_selectProfileDataOutdated asm("2520($28)");
-extern b16 ctr_selectProfileUnk8008d95c asm("2544($28)");
-extern b16 ctr_selectProfileUnk8008d964 asm("2552($28)");
-extern s16 ctr_selectProfileAdvIndex asm("2560($28)");
 extern s32 ctr_selectProfileFrameCounter asm("2564($28)");
-extern b16 ctr_selectProfileErrorFlag asm("2584($28)");
 extern s16 ctr_selectProfileFontHeight[4] asm("data+6600");
 extern s32 ctr_selectProfileMessageScreens[10] asm("data+20836");
 extern s16 ctr_selectProfileGhostText[4] asm("data+21364");
@@ -966,10 +909,7 @@ extern struct RectMenu ctr_selectProfileMenuGreenLoadSave asm("data+20924");
 // NOTE(aalhendi): Incomplete bounds expose address high/low scheduling to GCC;
 // canonical storage remains char[16] for the name and s16[4] for the spin offsets.
 extern char ctr_selectProfileInstanceName[] asm("rdata+5696");
-extern s32 ctr_selectProfileLoadSaveObject asm("2440($28)");
-extern struct SelectProfileLoadSaveIcon ctr_selectProfileLoadSaveIcons[12] asm("sdata_static+55860");
 extern s16 ctr_selectProfileSpinOffset[] asm("data+21356");
-extern struct RectMenu *ctr_selectProfileDesiredMenu asm("2488($28)");
 extern s32 ctr_selectProfileRedColor asm("sdata_static+1328");
 extern s32 ctr_selectProfileGhostColor asm("sdata_static+1332");
 extern s32 ctr_selectProfileGreyColor asm("sdata_static+1316");
@@ -981,27 +921,15 @@ extern struct RectMenu ctr_selectProfileMenuAdventure asm("data+20968");
 extern struct RectMenu ctr_selectProfileMenuGhost asm("data+21012");
 extern struct RectMenu ctr_selectProfileMenuWarning asm("data+21056");
 extern struct RectMenu ctr_selectProfileMenuOverwrite asm("data+21392");
-extern s16 ctr_selectProfileMode asm("2444($28)");
-extern s16 ctr_selectProfileActionActive asm("2446($28)");
-extern s16 ctr_selectProfileExitToPrevious asm("2448($28)");
-extern s16 ctr_selectProfileActionDone asm("2450($28)");
-extern s16 ctr_selectProfileOverwritePrompt asm("2452($28)");
-extern s16 ctr_selectProfileTimeoutPrompt asm("2454($28)");
-extern s16 ctr_selectProfileTimerSaveComplete asm("2456($28)");
-extern s16 ctr_selectProfileAction asm("2572($28)");
 extern s16 ctr_selectProfileScreenText asm("1294($28)");
-extern s32 ctr_selectProfileRowBackup asm("sdata_static+2000");
 
 // --- submit-name/retail_symbols.h ---
 // NOTE(aalhendi): These aliases name canonical resident storage and define no data.
-extern __typeof__(sdata->typeTimer) ctr_submitNameTypeTimer asm("2438($28)");
-extern __typeof__(sdata->selectProfileState.submitNameMode) ctr_submitNameMode asm("2458($28)");
 extern __typeof__(data.unicodeAscii) ctr_submitNameUnicode asm("data+21492");
 extern __typeof__(data.soundIndexArray) ctr_submitNameSoundIndex asm("data+21572");
 extern __typeof__(sdata->battleSetup_Color_UI_1) ctr_submitNameEdgeColor asm("sdata_static+1228");
 // NOTE(aalhendi): Incomplete bounds preserve the address scheduling of this char[4] field.
 extern char ctr_submitNameUnderscore[] asm("sdata_static+1344");
-extern __typeof__(sdata->ptrDesiredMenu) ctr_submitNameDesiredMenu asm("2488($28)");
 extern __typeof__(data.menuGhostSelection) ctr_submitNameMenuGhost asm("data+21012");
 extern __typeof__(data.menuFourAdvProfiles) ctr_submitNameMenuAdventure asm("data+20968");
 

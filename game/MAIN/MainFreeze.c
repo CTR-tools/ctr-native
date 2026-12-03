@@ -1208,7 +1208,7 @@ MeasureAudioLabels:
 		OtherFX_Play(1, 1);
 		OptionsMenu_TestSound(0, 0);
 		RECTMENU_ClearInput();
-		GAME_DESIRED_MENU = MainFreeze_GetMenuPtr();
+		ptrDesiredMenu = MainFreeze_GetMenuPtr();
 	}
 }
 
@@ -1239,7 +1239,7 @@ void MainFreeze_MenuPtrQuit(struct RectMenu *menu)
 	case 1:
 	case -1:
 	{
-		GAME_DESIRED_MENU = MainFreeze_GetMenuPtr();
+		ptrDesiredMenu = MainFreeze_GetMenuPtr();
 		break;
 	}
 	case 0:
@@ -1374,7 +1374,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 	if (signedStringID == optionsID)
 	{
 		// Set Menu to Options
-		GAME_DESIRED_MENU = &data.menuRacingWheelConfig;
+		ptrDesiredMenu = &data.menuRacingWheelConfig;
 
 		data.menuRacingWheelConfig.rowSelected = 8;
 		return;
@@ -1385,7 +1385,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 	if ((u16)(stringID - 11) < 2)
 	{
 		// Set Menu to Hints
-		GAME_DESIRED_MENU = &D232.menuHintMenu; // in 232
+		ptrDesiredMenu = &D232.menuHintMenu; // in 232
 		return;
 	}
 
@@ -1395,7 +1395,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 		// Set Menu to Quit
 		quitMenu = &data.menuQuit;
 		quitMenu->rowSelected = 1;
-		GAME_DESIRED_MENU = quitMenu;
+		ptrDesiredMenu = quitMenu;
 		return;
 	}
 

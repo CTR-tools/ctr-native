@@ -1,4 +1,10 @@
 #include <common.h>
+
+u16 typeTimer CTR_PSX_MATCH_SECTION(".sbss.typeTimer") = 0;
+s16 selectProfileSubmitNameMode CTR_PSX_MATCH_SECTION(".sbss.selectProfileSubmitNameMode") = 0;
+// NOTE(aalhendi): SubmitName accesses ptrDesiredMenu via $gp in retail.
+extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss");
+
 // NOTE(aalhendi): Each mask excludes only dead caller registers at its binding site.
 #define SUBMIT_NAME_SAVE_SCRATCHES     "$2", "$3", "$4", "$8"
 #define SUBMIT_NAME_Y_SCRATCHES        "$2", "$3", "$7"
@@ -6,14 +12,11 @@
 #define SUBMIT_NAME_KEYCOUNT_SCRATCHES "$2", "$3", "$4", "$5", "$6", "$7", "$8"
 #define SUBMIT_NAME_WIDTH_SCRATCHES    "$2", "$3", "$6", "$7", "$8"
 
-#ifndef SUBMIT_NAME_TYPE_TIMER
-#define SUBMIT_NAME_TYPE_TIMER     sdata->typeTimer
-#define SUBMIT_NAME_MODE           sdata->selectProfileState.submitNameMode
+#ifndef SUBMIT_NAME_UNICODE
 #define SUBMIT_NAME_UNICODE        data.unicodeAscii
 #define SUBMIT_NAME_SOUND_INDEX    data.soundIndexArray
 #define SUBMIT_NAME_EDGE_COLOR     sdata->battleSetup_Color_UI_1
 #define SUBMIT_NAME_UNDERSCORE     sdata->str_underscore
-#define SUBMIT_NAME_DESIRED_MENU   sdata->ptrDesiredMenu
 #define SUBMIT_NAME_MENU_GHOST     data.menuGhostSelection
 #define SUBMIT_NAME_MENU_ADVENTURE data.menuFourAdvProfiles
 #endif
@@ -26,7 +29,7 @@
 #define SUBMIT_NAME_ACTION_CURSOR(value, rendered) (value)
 #else
 #define SUBMIT_NAME_FRAME_TRACKER(cachedTracker)   GAME_TRACKER
-#define SUBMIT_NAME_FRAME_BLINK(cachedBlink)       ((SUBMIT_NAME_TYPE_TIMER & 1) << 2)
+#define SUBMIT_NAME_FRAME_BLINK(cachedBlink)       ((typeTimer & 1) << 2)
 #define SUBMIT_NAME_CURSOR_VIEW(value)             ((s16)(value))
 #define SUBMIT_NAME_ACTION_CURSOR(value, rendered) (rendered)
 #endif
@@ -86,7 +89,7 @@ void SubmitName_RestoreName(s16 submitNameMode)
 	s16 cursor;
 
 	// Time Trial or Adventure
-	SUBMIT_NAME_MODE = submitNameMode;
+	selectProfileSubmitNameMode = submitNameMode;
 
 	// copy the last string you typed the last time you were in
 	// the OSK menu, back into the menu, avoid typing a second time
@@ -201,12 +204,12 @@ s16 SubmitName_DrawMenu(u16 string)
 	}
 
 	{
-		u32 timer = SUBMIT_NAME_TYPE_TIMER;
+		u32 timer = typeTimer;
 		CTR_PSX_KEEP_VALUE_RELAXED(timer);
 		CTR_PSX_LOAD_IMMEDIATE(rowGuard, SUBMIT_NAME_KEYBOARD_ROWS);
-		SUBMIT_NAME_TYPE_TIMER = timer + 1;
+		typeTimer = timer + 1;
 	}
-	blinkWhite = (SUBMIT_NAME_TYPE_TIMER & 1) << 2;
+	blinkWhite = (typeTimer & 1) << 2;
 
 	// grid of letters, 13x3
 	{
@@ -270,7 +273,7 @@ s16 SubmitName_DrawMenu(u16 string)
 #if defined(CTR_NATIVE)
 									keyBlink = blinkWhite;
 #else
-									register u32 timerBits CTR_PSX_REGISTER("$2") = SUBMIT_NAME_TYPE_TIMER;
+									register u32 timerBits CTR_PSX_REGISTER("$2") = typeTimer;
 									timerBits &= 1;
 									CTR_PSX_KEEP_VALUE_RELAXED(timerBits);
 									keyBlink = timerBits << 2;
@@ -359,7 +362,7 @@ s16 SubmitName_DrawMenu(u16 string)
 	// player name
 	DecalFont_DrawLine(SUBMIT_NAME_FRAME_TRACKER(gGT)->currNameEntered, SUBMIT_NAME_TYPED_NAME_X, SUBMIT_NAME_TYPED_NAME_Y, FONT_BIG, WHITE);
 
-	if (((SUBMIT_NAME_TYPE_TIMER & 2) != 0) && ((s16)currNameLength < SUBMIT_NAME_BUFFER_SIZE - 1))
+	if (((typeTimer & 2) != 0) && ((s16)currNameLength < SUBMIT_NAME_BUFFER_SIZE - 1))
 	{
 		int currNameWidth = DecalFont_GetLineWidth(SUBMIT_NAME_FRAME_TRACKER(gGT)->currNameEntered, FONT_BIG);
 
@@ -794,7 +797,7 @@ void SubmitName_MenuProc(struct RectMenu *menu)
 		return;
 	}
 	// NOTE(aalhendi): Retail dispatch checks the upper mode bound before the Adventure zero case.
-	mode = SUBMIT_NAME_MODE;
+	mode = selectProfileSubmitNameMode;
 	if (mode != SUBMIT_NAME_MODE_TIME_TRIAL)
 	{
 		if (mode > SUBMIT_NAME_MODE_TIME_TRIAL)
@@ -807,7 +810,7 @@ void SubmitName_MenuProc(struct RectMenu *menu)
 		}
 		if (selection < 0)
 		{
-			SUBMIT_NAME_DESIRED_MENU = CS_Garage_GetMenuPtr();
+			ptrDesiredMenu = CS_Garage_GetMenuPtr();
 			CS_Garage_ZoomOut(1);
 		}
 		else
@@ -817,7 +820,7 @@ void SubmitName_MenuProc(struct RectMenu *menu)
 #endif
 			memcpy(GAME_ADV_PROGRESS.name, gGT->prevNameEntered, sizeof(gGT->prevNameEntered));
 			SelectProfile_ToggleMode(SELECT_PROFILE_MODE_ADV_SAVE);
-			SUBMIT_NAME_DESIRED_MENU = &SUBMIT_NAME_MENU_ADVENTURE;
+			ptrDesiredMenu = &SUBMIT_NAME_MENU_ADVENTURE;
 		}
 	}
 	else
@@ -825,12 +828,12 @@ void SubmitName_MenuProc(struct RectMenu *menu)
 		if (selection < 0)
 		{
 			extern struct RectMenu menu224;
-			SUBMIT_NAME_DESIRED_MENU = &menu224;
+			ptrDesiredMenu = &menu224;
 		}
 		else
 		{
 			SelectProfile_ToggleMode(SELECT_PROFILE_MODE_GHOST_SAVE);
-			SUBMIT_NAME_DESIRED_MENU = &SUBMIT_NAME_MENU_GHOST;
+			ptrDesiredMenu = &SUBMIT_NAME_MENU_GHOST;
 		}
 	}
 }

@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            10u
+#define NATIVE_CHECKPOINT_VERSION            11u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -208,6 +208,32 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {&soundFadeInput0, (u32)sizeof(soundFadeInput0), 0u},
     {&soundFadeInput1, (u32)sizeof(soundFadeInput1), 0u},
     {garageSoundPool, (u32)sizeof(garageSoundPool), 0u},
+    {&unk_8008d73C_relatedToRowHighlighted, (u32)sizeof(unk_8008d73C_relatedToRowHighlighted), 0u},
+    {&HwCARD_EvSpIOE, (u32)sizeof(HwCARD_EvSpIOE), 0u},
+    {&SwCARD_EvSpIOE, (u32)sizeof(SwCARD_EvSpIOE), 0u},
+    {&typeTimer, (u32)sizeof(typeTimer), 0u},
+    {&ptrLoadSaveObj, (u32)sizeof(ptrLoadSaveObj), 0u},
+    {&selectProfileMode, (u32)sizeof(selectProfileMode), 0u},
+    {&selectProfileActionActive, (u32)sizeof(selectProfileActionActive), 0u},
+    {&selectProfileExitToPrevious, (u32)sizeof(selectProfileExitToPrevious), 0u},
+    {&selectProfileActionDone, (u32)sizeof(selectProfileActionDone), 0u},
+    {&selectProfileOverwritePrompt, (u32)sizeof(selectProfileOverwritePrompt), 0u},
+    {&selectProfileTimeoutPrompt, (u32)sizeof(selectProfileTimeoutPrompt), 0u},
+    {&selectProfileTimerSaveComplete, (u32)sizeof(selectProfileTimerSaveComplete), 0u},
+    {&selectProfileSubmitNameMode, (u32)sizeof(selectProfileSubmitNameMode), 0u},
+    {&ptrDesiredMenu, (u32)sizeof(ptrDesiredMenu), 0u},
+    {&unk_memcardRelated_8008d928, (u32)sizeof(unk_memcardRelated_8008d928), 0u},
+    {&boolMemcardDataOutdated, (u32)sizeof(boolMemcardDataOutdated), 0u},
+    {&unk8008d95c, (u32)sizeof(unk8008d95c), 0u},
+    {&unk8008d964, (u32)sizeof(unk8008d964), 0u},
+    {&boolAdvProfilesChecked, (u32)sizeof(boolAdvProfilesChecked), 0u},
+    {&advProfileIndex, (u32)sizeof(advProfileIndex), 0u},
+    {&memcardAction, (u32)sizeof(memcardAction), 0u},
+    {&boolError, (u32)sizeof(boolError), 0u},
+    {s_memcardFileCurr, (u32)sizeof(s_memcardFileCurr), 0u},
+    {mempack, (u32)sizeof(mempack), NATIVE_CHECKPOINT_FOURCC('M', 'P', 'K', 'P')},
+    {ghostFileNameFinal, (u32)sizeof(ghostFileNameFinal), NATIVE_CHECKPOINT_FOURCC('G', 'F', 'N', 'M')},
+    {LoadSaveData, (u32)sizeof(LoadSaveData), NATIVE_CHECKPOINT_FOURCC('L', 'S', 'I', 'C')},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -332,7 +358,7 @@ internal int NativeCheckpoint_GetActiveMempackIndex(void)
 {
 	for (int i = 0; i < 4; i++)
 	{
-		if (sdata_static.PtrMempack == &sdata_static.mempack[i])
+		if (sdata_static.PtrMempack == &mempack[i])
 		{
 			return i;
 		}
@@ -1712,9 +1738,9 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrBigfile1);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.PLYROBJECTLIST);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.bossWeaponMeta);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrLoadSaveObj);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrLoadSaveObj);
 	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &sdata_static.ptrActiveMenu);
-	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &sdata_static.ptrDesiredMenu);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &ptrDesiredMenu);
 	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &activeSubMenu);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrPushBufferUI);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrFruitDisp);
@@ -2144,19 +2170,19 @@ internal int NativeCheckpoint_ApplyPointerSlotState(const struct NativeCheckpoin
 
 internal void NativeCheckpoint_RelocateMempackPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	for (u32 i = 0; i < len(sdata_static.mempack); i++)
+	for (u32 i = 0; i < len(mempack); i++)
 	{
-		struct Mempack *mempack = &sdata_static.mempack[i];
+		struct Mempack *pack = &mempack[i];
 
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mempack->start);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mempack->lastFreeByte);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mempack->endOfAllocator);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mempack->endOfMemory);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mempack->firstFreeByte);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &pack->start);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &pack->lastFreeByte);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &pack->endOfAllocator);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &pack->endOfMemory);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &pack->firstFreeByte);
 
-		for (u32 bookmarkIndex = 0; bookmarkIndex < len(mempack->bookmarks); bookmarkIndex++)
+		for (u32 bookmarkIndex = 0; bookmarkIndex < len(pack->bookmarks); bookmarkIndex++)
 		{
-			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mempack->bookmarks[bookmarkIndex]);
+			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &pack->bookmarks[bookmarkIndex]);
 		}
 	}
 }

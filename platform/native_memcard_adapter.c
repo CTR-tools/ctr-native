@@ -84,9 +84,9 @@ char *MEMCARD_FindFirstGhost(int slotIdx, char *srcString)
 		return NULL;
 	}
 
-	MEMCARD_StringSet(sdata->s_memcardFileCurr, slotIdx, srcString);
+	MEMCARD_StringSet(s_memcardFileCurr, slotIdx, srcString);
 
-	if (NativeMemcard_FindFirstFile(sdata->s_memcardFileCurr, &sdata->s_memcardFindGhostFile[0], sizeof(sdata->s_memcardFindGhostFile)) == 0)
+	if (NativeMemcard_FindFirstFile(s_memcardFileCurr, &sdata->s_memcardFindGhostFile[0], sizeof(sdata->s_memcardFindGhostFile)) == 0)
 	{
 		return NULL;
 	}
@@ -132,19 +132,19 @@ int MEMCARD_HandleEvent(void)
 void MEMCARD_InitCard(void)
 {
 	EnterCriticalSection();
-	sdata->SwCARD_EvSpIOE = OpenEvent(SwCARD, EvSpIOE, EvMdNOINTR, NULL);
+	SwCARD_EvSpIOE = OpenEvent(SwCARD, EvSpIOE, EvMdNOINTR, NULL);
 	sdata->SwCARD_EvSpERROR = OpenEvent(SwCARD, EvSpERROR, EvMdNOINTR, NULL);
 	sdata->SwCARD_EvSpTIMOUT = OpenEvent(SwCARD, EvSpTIMOUT, EvMdNOINTR, NULL);
 	sdata->SwCARD_EvSpNEW = OpenEvent(SwCARD, EvSpNEW, EvMdNOINTR, NULL);
-	sdata->HwCARD_EvSpIOE = OpenEvent(HwCARD, EvSpIOE, EvMdNOINTR, NULL);
+	HwCARD_EvSpIOE = OpenEvent(HwCARD, EvSpIOE, EvMdNOINTR, NULL);
 	sdata->HwCARD_EvSpERROR = OpenEvent(HwCARD, EvSpERROR, EvMdNOINTR, NULL);
 	sdata->HwCARD_EvSpTIMOUT = OpenEvent(HwCARD, EvSpTIMOUT, EvMdNOINTR, NULL);
 	sdata->HwCARD_EvSpNEW = OpenEvent(HwCARD, EvSpNEW, EvMdNOINTR, NULL);
-	EnableEvent(sdata->SwCARD_EvSpIOE);
+	EnableEvent(SwCARD_EvSpIOE);
 	EnableEvent(sdata->SwCARD_EvSpERROR);
 	EnableEvent(sdata->SwCARD_EvSpTIMOUT);
 	EnableEvent(sdata->SwCARD_EvSpNEW);
-	EnableEvent(sdata->HwCARD_EvSpIOE);
+	EnableEvent(HwCARD_EvSpIOE);
 	EnableEvent(sdata->HwCARD_EvSpERROR);
 	EnableEvent(sdata->HwCARD_EvSpTIMOUT);
 	EnableEvent(sdata->HwCARD_EvSpNEW);

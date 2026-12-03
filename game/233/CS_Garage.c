@@ -364,7 +364,7 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 				case 1:
 				{
 					// Confirm again to open the name-entry menu.
-					CS_DESIRED_MENU = &data.menuSubmitName;
+					ptrDesiredMenu = &data.menuSubmitName;
 
 					{
 						s16 character = CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT];
@@ -433,7 +433,7 @@ update_garage_camera:
 		    (GARAGE_OSK_DELAY_FRAMES <= CS_GARAGE_DELAY) || ((GAME_TRACKER->gameMode2 & GARAGE_OSK) != 0))
 		{
 			// set desiredMenu to OSK (on-screen keyboard)
-			CS_DESIRED_MENU = &data.menuSubmitName;
+			ptrDesiredMenu = &data.menuSubmitName;
 
 			{
 				s16 character = CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT];
@@ -451,7 +451,7 @@ update_garage_camera:
 	}
 
 #ifdef CTR_NATIVE
-	if (CS_DESIRED_MENU == &data.menuSubmitName)
+	if (ptrDesiredMenu == &data.menuSubmitName)
 	{
 		// NOTE(aalhendi): Flush a pending native Enter press so it cannot
 		// submit the name immediately when the keyboard opens.

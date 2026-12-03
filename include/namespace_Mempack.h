@@ -22,10 +22,6 @@ enum MempackConstants
 #define MEMPACK_ACTIVE sdata->PtrMempack
 #endif
 
-#ifndef MEMPACK_POOLS
-#define MEMPACK_POOLS sdata->mempack
-#endif
-
 struct Mempack
 {
 	// 0x0
@@ -68,5 +64,7 @@ CTR_STATIC_ASSERT(OFFSETOF(struct Mempack, sizeOfPrevAllocation) == 0x18);
 CTR_STATIC_ASSERT(OFFSETOF(struct Mempack, numBookmarks) == 0x1c);
 CTR_STATIC_ASSERT(OFFSETOF(struct Mempack, bookmarks) == 0x20);
 CTR_STATIC_ASSERT(sizeof(struct Mempack) == 0x60);
+
+extern struct Mempack mempack[4];
 
 #endif

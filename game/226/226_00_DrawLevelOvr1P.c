@@ -411,14 +411,14 @@ static const struct Mempack *DrawLevelOvr1P_FindMempackContaining(u32 ptr)
 	// PtrMempack can point at inactive mask/podium loads while level1 renders.
 	if ((gGT == NULL) || ((gGT->gameMode2 & LEV_SWAP) == 0))
 	{
-		const struct Mempack *mainPack = &sdata->mempack[0];
+		const struct Mempack *mainPack = &mempack[0];
 
 		return DrawLevelOvr1P_MempackContains(mainPack, ptr, NULL) ? mainPack : NULL;
 	}
 
 	for (s32 packIndex = 0; packIndex < 4; packIndex++)
 	{
-		const struct Mempack *pack = &sdata->mempack[packIndex];
+		const struct Mempack *pack = &mempack[packIndex];
 		u32 span;
 
 		if (DrawLevelOvr1P_MempackContains(pack, ptr, &span))

@@ -103,12 +103,12 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 				GAME_TRACKER->currLEV = MM_ARCADE_CUPS[GAME_TRACKER->cup.cupID].CupTrack[GAME_TRACKER->cup.trackIndex].trackID;
 
 				// passthrough Menu for the function
-				MM_DESIRED_MENU = &MM_MENU_QUEUE_LOAD_TRACK;
+				ptrDesiredMenu = &MM_MENU_QUEUE_LOAD_TRACK;
 				return;
 			}
 
 			// return to character selection
-			MM_DESIRED_MENU = &MM_MENU_CHARACTER_SELECT;
+			ptrDesiredMenu = &MM_MENU_CHARACTER_SELECT;
 
 			MM_Characters_RestoreIDs();
 			return;

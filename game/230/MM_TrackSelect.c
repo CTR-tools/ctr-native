@@ -517,7 +517,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 			{
 				if ((GAME_TRACKER->gameMode1 & BATTLE_MODE) != 0)
 				{
-					MM_DESIRED_MENU = &MM_MENU_BATTLE_WEAPONS;
+					ptrDesiredMenu = &MM_MENU_BATTLE_WEAPONS;
 					MM_Battle_Init();
 					return;
 				}
@@ -527,13 +527,13 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 					memset(ptrGhostTapePlaying, 0, MM_TRACK_SELECT_GHOST_TAPE_CLEAR_SIZE);
 					boolReplayHumanGhost = 0;
 					SelectProfile_ToggleMode(SELECT_PROFILE_SCREEN_GHOST);
-					MM_DESIRED_MENU = &MM_MENU_GHOST_SELECTION;
+					ptrDesiredMenu = &MM_MENU_GHOST_SELECTION;
 					return;
 				}
-				MM_DESIRED_MENU = &MM_MENU_QUEUE_LOAD_TRACK;
+				ptrDesiredMenu = &MM_MENU_QUEUE_LOAD_TRACK;
 				return;
 			}
-			MM_DESIRED_MENU = &MM_MENU_CHARACTER_SELECT;
+			ptrDesiredMenu = &MM_MENU_CHARACTER_SELECT;
 			MM_Characters_RestoreIDs();
 			return;
 		}

@@ -2,6 +2,8 @@
 
 b16 boolSaveCupProgress CTR_PSX_MATCH_SECTION(".sbss.boolSaveCupProgress") = 0;
 s16 stringIndexSaveCupProgress CTR_PSX_MATCH_SECTION(".sbss.stringIndexSaveCupProgress") = 0;
+// NOTE(aalhendi): TakeCupProgress accesses ptrDesiredMenu via $gp in retail.
+extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss");
 
 void TakeCupProgress_Activate(s16 stringIndex)
 {
@@ -38,7 +40,7 @@ void TakeCupProgress_MenuProc(struct RectMenu *menu)
 	{
 		boolSaveCupProgress = 1;
 		SelectProfile_ToggleMode(SELECT_PROFILE_MODE_SLOT_SAVE);
-		sdata->ptrDesiredMenu = &data.menuWarning2;
+		ptrDesiredMenu = &data.menuWarning2;
 		break;
 	}
 	}

@@ -12,9 +12,6 @@
 #ifndef MEMCARD_TRANSFER_ICON_SIZE
 #define MEMCARD_TRANSFER_ICON_SIZE sdata->memcardIconSize
 #endif
-#ifndef MEMCARD_TRANSFER_PATH
-#define MEMCARD_TRANSFER_PATH sdata->s_memcardFileCurr
-#endif
 #ifndef MEMCARD_TRANSFER_ICON_HAND
 #define MEMCARD_TRANSFER_ICON_HAND data.memcardIcon_PsyqHand
 #endif
@@ -33,7 +30,7 @@ s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int memcardFileSize, u
 	if (MEMCARD_TRANSFER_STAGE != MC_STAGE_IDLE || MEMCARD_NewTask(slotIdx, name, ptrMemcard, memcardFileSize) != 0)
 		return MC_RETURN_TIMEOUT;
 
-	MEMCARD_TRANSFER_FD = open(MEMCARD_TRANSFER_PATH, MEMCARD_TRANSFER_SDK_ASYNC | MEMCARD_TRANSFER_SDK_READ);
+	MEMCARD_TRANSFER_FD = open(s_memcardFileCurr, MEMCARD_TRANSFER_SDK_ASYNC | MEMCARD_TRANSFER_SDK_READ);
 	if (MEMCARD_TRANSFER_FD == -1)
 	{
 		MEMCARD_CloseFile();
@@ -110,8 +107,8 @@ s32 MEMCARD_Save(int slotIdx, char *name, char *title, u8 *ptrMemcard, int memca
 
 	MEMCARD_ChecksumSave(payload, fileSize);
 	// NOTE(aalhendi): Form the canonical path through v0 before binding it to s1.
-	CTR_PSX_LOAD_SYMBOL_PAGE(pathPage, "sdata_static+49464");
-	CTR_PSX_ADD_SYMBOL_LOW(cardPath, pathPage, "sdata_static+49464", MEMCARD_TRANSFER_PATH);
+	CTR_PSX_LOAD_SYMBOL_PAGE(pathPage, "s_memcardFileCurr");
+	CTR_PSX_ADD_SYMBOL_LOW(cardPath, pathPage, "s_memcardFileCurr", s_memcardFileCurr);
 	MEMCARD_TRANSFER_FD = open(cardPath, ((u32)icon[3] << 16) | MEMCARD_TRANSFER_SDK_CREATE);
 	invalidFd = -1;
 	if (MEMCARD_TRANSFER_FD != invalidFd)

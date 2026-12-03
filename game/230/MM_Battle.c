@@ -349,11 +349,11 @@ LAB_Battle_ExitMenu:
 	{
 		if (MM_BATTLE_TRANSITION_START_AFTER_EXIT != 0)
 		{
-			MM_DESIRED_MENU = &MM_MENU_QUEUE_LOAD_TRACK;
+			ptrDesiredMenu = &MM_MENU_QUEUE_LOAD_TRACK;
 			return;
 		}
 		MM_TrackSelect_Init();
-		MM_DESIRED_MENU = &MM_MENU_TRACK_SELECT;
+		ptrDesiredMenu = &MM_MENU_TRACK_SELECT;
 		return;
 	}
 LAB_Battle_DrawMenu:

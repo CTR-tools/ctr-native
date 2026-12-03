@@ -1,6 +1,14 @@
 #include <common.h>
 
 b16 boolReplayHumanGhost CTR_PSX_MATCH_SECTION(".sbss.boolReplayHumanGhost") = 0;
+b16 unk_memcardRelated_8008d928 CTR_PSX_MATCH_SECTION(".sbss.unk_memcardRelated_8008d928") = 0;
+b16 boolMemcardDataOutdated CTR_PSX_MATCH_SECTION(".sbss.boolMemcardDataOutdated") = 0;
+b16 unk8008d95c CTR_PSX_MATCH_SECTION(".sbss.unk8008d95c") = 0;
+b16 unk8008d964 CTR_PSX_MATCH_SECTION(".sbss.unk8008d964") = 0;
+b16 boolAdvProfilesChecked CTR_PSX_MATCH_SECTION(".sbss.boolAdvProfilesChecked") = 0;
+s16 memcardAction CTR_PSX_MATCH_SECTION(".sbss.memcardAction") = 0;
+b16 boolError CTR_PSX_MATCH_SECTION(".sbss.boolError") = 0;
+char ghostFileNameFinal[0x20] CTR_PSX_MATCH_SECTION(".bss.ghostFileNameFinal") = {0};
 
 s16 RefreshCard_CountGhostProfilesForLEV(s16 trackID)
 {
@@ -383,15 +391,15 @@ void RefreshCard_GhostDecodeProfile(struct GhostProfile *profile, char *fileName
 void RefreshCard_StartMemcardAction(int action)
 {
 	sdata->mcStart = action;
-	sdata->boolError = 0;
-	sdata->unk8008d964 = 0;
+	boolError = 0;
+	unk8008d964 = 0;
 	CTR_PSX_MEMORY_BARRIER();
 }
 
 
 void RefreshCard_StopMemcardAction(void)
 {
-	sdata->unk8008d964 = 1;
+	unk8008d964 = 1;
 	sdata->mcStart = 2;
 	CTR_PSX_MEMORY_BARRIER();
 }
@@ -408,14 +416,14 @@ void RefreshCard_SetScreenText(int screenText)
 #ifdef CTR_NATIVE
 void RefreshCard_Unknown2(void)
 {
-	if (sdata->boolAdvProfilesChecked == 0)
+	if (boolAdvProfilesChecked == 0)
 	{
 		GAMEPROG_InitFullMemcard((struct MemcardProfile *)sdata->ptrToMemcardBuffer2);
-		sdata->boolAdvProfilesChecked = 1;
+		boolAdvProfilesChecked = 1;
 	}
 
-	sdata->unk8008d95c = 1;
-	sdata->unk_memcardRelated_8008d928 = 0;
+	unk8008d95c = 1;
+	unk_memcardRelated_8008d928 = 0;
 }
 #else
 // NOTE(aalhendi): Retail checks the halfword before the stack prologue and
@@ -459,9 +467,9 @@ void RefreshCard_GameProgressAndOptions(void)
 {
 	struct MemcardProfile *memcard;
 
-	sdata->unk8008d95c = 1;
-	sdata->unk_memcardRelated_8008d928 = 1;
-	sdata->advProfileIndex = -1;
+	unk8008d95c = 1;
+	unk_memcardRelated_8008d928 = 1;
+	advProfileIndex = -1;
 
 	GAMEPROG_SyncGameAndCard(&((struct MemcardProfile *)sdata->ptrToMemcardBuffer2)->gameSave.progress, &GAME_SAVE.progress);
 	memcard = (struct MemcardProfile *)sdata->ptrToMemcardBuffer2;
@@ -531,32 +539,8 @@ __asm__(".section .RefreshCard_GameProgressAndOptions,\"ax\",@progbits\n"
 #ifndef REFRESHCARD_SLOTS_ICON
 #define REFRESHCARD_SLOTS_ICON data.memcardIcon_HeaderSLOTS
 #endif
-#ifndef REFRESHCARD_GHOST_FILENAME
-#define REFRESHCARD_GHOST_FILENAME sdata_static.ghostFileNameFinal
-#endif
 #ifndef REFRESHCARD_MC_START
 #define REFRESHCARD_MC_START sdata->mcStart
-#endif
-#ifndef REFRESHCARD_ERROR_FLAG
-#define REFRESHCARD_ERROR_FLAG sdata->boolError
-#endif
-#ifndef REFRESHCARD_DATA_OUTDATED
-#define REFRESHCARD_DATA_OUTDATED sdata->boolMemcardDataOutdated
-#endif
-#ifndef REFRESHCARD_ACTION_MODE
-#define REFRESHCARD_ACTION_MODE sdata->memcardAction
-#endif
-#ifndef REFRESHCARD_UNK_8008D928
-#define REFRESHCARD_UNK_8008D928 sdata->unk_memcardRelated_8008d928
-#endif
-#ifndef REFRESHCARD_UNK_8008D964
-#define REFRESHCARD_UNK_8008D964 sdata->unk8008d964
-#endif
-#ifndef REFRESHCARD_UNK_8008D95C
-#define REFRESHCARD_UNK_8008D95C sdata->unk8008d95c
-#endif
-#ifndef REFRESHCARD_PROFILES_CHECKED
-#define REFRESHCARD_PROFILES_CHECKED sdata->boolAdvProfilesChecked
 #endif
 #ifndef REFRESHCARD_SCREEN_TEXT
 #define REFRESHCARD_SCREEN_TEXT sdata->mcScreenText
@@ -594,7 +578,7 @@ static __inline__ void RefreshCard_SetScreenAndPoll(s32 screenText)
 {
 	RefreshCard_SetScreenText(screenText);
 	RefreshCard_QueueGetInfo();
-	REFRESHCARD_ERROR_FLAG = 1;
+	boolError = 1;
 }
 
 
@@ -614,7 +598,7 @@ void RefreshCard_Unknown3(void)
 		// NOTE(aalhendi): The no-card stores remain separate from the shared error tail.
 		CTR_PSX_OBSERVE_MEMORY(REFRESHCARD_MC_START);
 		CTR_PSX_COPY_VALUE(error, keepPolling);
-		REFRESHCARD_ERROR_FLAG = error;
+		boolError = error;
 		CTR_PSX_MEMORY_BARRIER();
 		break;
 	}
@@ -625,7 +609,7 @@ void RefreshCard_Unknown3(void)
 			REFRESHCARD_MC_START = 2;
 			RefreshCard_SetScreenText(MC_SCREEN_FORMATTING);
 			RefreshCard_NextMemcardAction(0, MC_ACTION_Format, data.s_BASCUS_94426_SLOTS, NULL, NULL, 0);
-			REFRESHCARD_ERROR_FLAG = 0;
+			boolError = 0;
 		}
 		else
 		{
@@ -648,7 +632,7 @@ void RefreshCard_Unknown3(void)
 			REFRESHCARD_MC_START = 2;
 			RefreshCard_SetScreenText(MC_SCREEN_SAVING);
 			RefreshCard_QueueMainSave();
-			REFRESHCARD_ERROR_FLAG = 0;
+			boolError = 0;
 			break;
 		case 6:
 		{
@@ -660,14 +644,14 @@ void RefreshCard_Unknown3(void)
 				s32 count;
 				s32 row;
 				char *profileName;
-				register char *finalName CTR_PSX_REGISTER("$16") = REFRESHCARD_GHOST_FILENAME;
+				register char *finalName CTR_PSX_REGISTER("$16") = ghostFileNameFinal;
 				profiles = card->ghostProfile_memcard;
 				profileName = (char *)(card->ghostProfile_rowSelect * sizeof(struct GhostProfile) + (u32)profiles);
 
 				memcpy(finalName, profileName, sizeof(card->ghostProfile_memcard[0].profile_name));
 				RefreshCard_SetScreenText(MC_SCREEN_SAVING);
 				RefreshCard_NextMemcardAction(0, MC_ACTION_Erase, finalName, NULL, NULL, 0);
-				REFRESHCARD_ERROR_FLAG = 0;
+				boolError = 0;
 
 				count = card->numGhostProfilesSaved;
 				row = card->ghostProfile_rowSelect;
@@ -688,20 +672,20 @@ void RefreshCard_Unknown3(void)
 
 			RefreshCard_SetScreenText(MC_SCREEN_SAVING);
 			RefreshCard_QueueGhostSave();
-			REFRESHCARD_ERROR_FLAG = 0;
+			boolError = 0;
 			break;
 		}
 
 		case 5:
 			RefreshCard_SetScreenText(MC_SCREEN_LOADING);
 			RefreshCard_QueueGhostLoad();
-			REFRESHCARD_ERROR_FLAG = 0;
+			boolError = 0;
 			// NOTE(aalhendi): Ghost loading deliberately resumes error polling.
 			// fall through
 		default:
 		pollError:
 			keepPolling = true;
-			CTR_PSX_STORE_HALF(REFRESHCARD_ERROR_FLAG, keepPolling);
+			CTR_PSX_STORE_HALF(boolError, keepPolling);
 			break;
 		}
 		break;
@@ -740,11 +724,11 @@ void RefreshCard_Unknown3(void)
 
 	if (RefreshCard_GetResult(MC_RESULT_ERROR_NODATA))
 	{
-		REFRESHCARD_DATA_OUTDATED = 0;
+		boolMemcardDataOutdated = 0;
 		RefreshCard_Unknown2();
-		REFRESHCARD_ERROR_FLAG = 1;
+		boolError = 1;
 
-		switch (REFRESHCARD_ACTION_MODE)
+		switch (memcardAction)
 		{
 		case 0:
 			RefreshCard_SetScreenText(MC_SCREEN_ERROR_NODATA);
@@ -764,11 +748,11 @@ void RefreshCard_Unknown3(void)
 	if (RefreshCard_GetResult(MC_RESULT_READY_LOAD))
 	{
 		RefreshCard_Unknown2();
-		REFRESHCARD_UNK_8008D95C = 0;
-		REFRESHCARD_PROFILES_CHECKED = 0;
+		unk8008d95c = 0;
+		boolAdvProfilesChecked = 0;
 		RefreshCard_SetScreenText(MC_SCREEN_LOADING);
 		RefreshCard_QueueMainLoad();
-		REFRESHCARD_ERROR_FLAG = 0;
+		boolError = 0;
 		keepPolling = false;
 		goto done;
 	}
@@ -787,7 +771,7 @@ void RefreshCard_Unknown3(void)
 		goto done;
 	}
 
-	REFRESHCARD_ERROR_FLAG = 1;
+	boolError = 1;
 
 	switch (REFRESHCARD_SCREEN_TEXT)
 	{
@@ -795,12 +779,12 @@ void RefreshCard_Unknown3(void)
 	{
 		RefreshCard_GetNumGhostsTotal();
 		RefreshCard_Unknown2();
-		REFRESHCARD_UNK_8008D928 = 1;
+		unk_memcardRelated_8008d928 = 1;
 
-		switch (REFRESHCARD_ACTION_MODE)
+		switch (memcardAction)
 		{
 		case 2:
-			REFRESHCARD_ERROR_FLAG = 1;
+			boolError = 1;
 			break;
 		case 0:
 		case 1:
@@ -819,18 +803,18 @@ void RefreshCard_Unknown3(void)
 		if (REFRESHCARD_MC_START == 5)
 		{
 			boolReplayHumanGhost = 1;
-			REFRESHCARD_UNK_8008D964 = 1;
+			unk8008d964 = 1;
 			RefreshCard_SetScreenText(MC_SCREEN_NULL);
 		}
 		else if (CTR_ReadU32LE(sdata->ptrToMemcardBuffer2) != 0x1600ffee)
 		{
-			REFRESHCARD_DATA_OUTDATED = 1;
+			boolMemcardDataOutdated = 1;
 			RefreshCard_Unknown2();
 			RefreshCard_SetScreenText(MC_SCREEN_ERROR_NODATA);
 		}
 		else
 		{
-			REFRESHCARD_DATA_OUTDATED = 0;
+			boolMemcardDataOutdated = 0;
 			RefreshCard_GameProgressAndOptions();
 			RefreshCard_SetScreenText(MC_SCREEN_NULL);
 		}
@@ -852,7 +836,7 @@ void RefreshCard_Unknown3(void)
 				card->ghostProfile_rowSelect = -1;
 				RefreshCard_SetScreenText(MC_SCREEN_SAVING);
 				RefreshCard_QueueGhostSave();
-				REFRESHCARD_ERROR_FLAG = 0;
+				boolError = 0;
 				keepPolling = false;
 				goto done;
 			}
@@ -885,15 +869,15 @@ void RefreshCard_Unknown3(void)
 					screenText = MC_SCREEN_NULL;
 				}
 			}
-			REFRESHCARD_UNK_8008D964 = 1;
-			REFRESHCARD_ERROR_FLAG = 1;
+			unk8008d964 = 1;
+			boolError = 1;
 			REFRESHCARD_MC_START = 2;
 		}
 		else
 		{
 			screenText = MC_SCREEN_NULL;
-			REFRESHCARD_UNK_8008D964 = 1;
-			REFRESHCARD_ERROR_FLAG = 1;
+			unk8008d964 = 1;
+			boolError = 1;
 			REFRESHCARD_MC_START = 2;
 		}
 		RefreshCard_SetScreenText(screenText);
@@ -905,11 +889,11 @@ void RefreshCard_Unknown3(void)
 	{
 		RefreshCard_GetNumGhostsTotal();
 		RefreshCard_Unknown2();
-		REFRESHCARD_UNK_8008D95C = 0;
-		REFRESHCARD_PROFILES_CHECKED = 0;
+		unk8008d95c = 0;
+		boolAdvProfilesChecked = 0;
 		RefreshCard_SetScreenText(MC_SCREEN_LOADING);
 		RefreshCard_QueueMainLoad();
-		REFRESHCARD_ERROR_FLAG = 0;
+		boolError = 0;
 		keepPolling = false;
 		break;
 	}

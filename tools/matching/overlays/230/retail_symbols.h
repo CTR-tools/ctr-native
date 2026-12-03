@@ -44,10 +44,8 @@
 #define MM_ARCADE_TRACKS_PAGE_OFFSET   0x53b0
 #define MM_DESIRED_MENU_INDEX          mm_desiredMenuIndex
 #define MM_TITLE_MENU_TRANSITION_FRAME mm_titleMenuTransitionFrame
-#define MM_ADV_PROFILE_INDEX           mm_advProfileIndex
 #define MM_MAIN_MENU_STATE             mm_mainMenuState
 #define MM_DEMO_MODE_INDEX             mm_demoModeIndex
-#define MM_DESIRED_MENU                mm_desiredMenu
 #define MM_ACTIVE_MENU                 mm_activeMenu
 #define MM_MENU_FOUR_ADV_PROFILES      mm_menuFourAdvProfiles
 #define MM_CHEATS                      mm_cheats
@@ -389,10 +387,8 @@ extern struct TransitionMeta mm_titleTransitions[TITLE_TRANSITION_COUNT] asm("D2
 extern struct MainMenu_LevelRow mm_arcadeTracks[0x12] asm("D230+3788");
 extern s16 mm_desiredMenuIndex asm("D230+5372");
 extern s16 mm_titleMenuTransitionFrame asm("D230+5468");
-extern s16 mm_advProfileIndex asm("sdata_static+2560");
 extern MainMenuState mm_mainMenuState asm("sdata_static+2576");
 extern s16 mm_demoModeIndex asm("sdata_static+2580");
-extern struct RectMenu *mm_desiredMenu asm("sdata_static+2488");
 extern struct RectMenu *mm_activeMenu asm("sdata_static+2460");
 extern struct RectMenu mm_menuFourAdvProfiles asm("data+20968");
 extern struct MainMenuCheatCode mm_cheats[MM_CHEAT_COUNT] asm("D230+1024");

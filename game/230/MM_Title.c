@@ -99,7 +99,7 @@ HANDLE_EXITING:
 
 		GAMEPROG_NewProfile_InsideAdv(&GAME_ADV_PROGRESS);
 
-		MM_ADV_PROFILE_INDEX = 0xffff;
+		advProfileIndex = 0xffff;
 
 		// go to adventure character select screen
 		MM_MAIN_MENU_STATE = MAIN_MENU_ADVENTURE;
@@ -113,7 +113,7 @@ HANDLE_EXITING:
 	case MM_EXIT_ROUTE_ADV_LOAD:
 
 		// Go to save/load
-		MM_DESIRED_MENU = &MM_MENU_FOUR_ADV_PROFILES;
+		ptrDesiredMenu = &MM_MENU_FOUR_ADV_PROFILES;
 
 		MM_Title_CameraReset();
 		SelectProfile_ToggleMode(SELECT_PROFILE_SCREEN_ADV_LOAD);
@@ -126,7 +126,7 @@ HANDLE_EXITING:
 		MM_Title_KillThread();
 
 		// return to character selection
-		MM_DESIRED_MENU = &MM_MENU_CHARACTER_SELECT;
+		ptrDesiredMenu = &MM_MENU_CHARACTER_SELECT;
 
 		MM_Characters_RestoreIDs();
 		break;
@@ -138,7 +138,7 @@ HANDLE_EXITING:
 		MM_HighScore_Init();
 
 		// Go to high score menu
-		MM_DESIRED_MENU = &MM_MENU_HIGH_SCORES;
+		ptrDesiredMenu = &MM_MENU_HIGH_SCORES;
 		break;
 
 	// demo mode

@@ -281,11 +281,7 @@ struct sData sdata_static = {.langBufferSize = 0x3F04,
                              .s_memcardDirHeader = "bu00:",
                              .s_AnyFile = "*",
 
-#if NO_BSS
-                             .PtrMempack = (struct Mempack *)0x800990E4,
-#else
-                             .PtrMempack = &sdata_static.mempack[0],
-#endif
+                             .PtrMempack = &mempack[0],
 
                              .randomNumber = 100,
                              .bossPathRequestTimer = 0,

@@ -636,4 +636,17 @@ CTR_STATIC_ASSERT(OFFSETOF(struct GameOptions, audioMode) == 0x24);
 CTR_STATIC_ASSERT(sizeof(struct GameOptions) == 0x28);
 CTR_STATIC_ASSERT(OFFSETOF(struct GameSave, options) == 0x1494);
 
+extern s32 HwCARD_EvSpIOE;
+extern s32 SwCARD_EvSpIOE;
+extern b16 unk_memcardRelated_8008d928;
+extern b16 boolMemcardDataOutdated;
+extern b16 unk8008d95c;
+extern b16 unk8008d964;
+extern b16 boolAdvProfilesChecked;
+extern s16 advProfileIndex;
+extern s16 memcardAction;
+extern b16 boolError;
+extern char s_memcardFileCurr[0x20];
+extern char ghostFileNameFinal[0x20];
+
 #endif

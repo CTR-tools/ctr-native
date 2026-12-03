@@ -40,10 +40,8 @@
 #define MM_ARCADE_TRACKS_PAGE_OFFSET                      0
 #define MM_DESIRED_MENU_INDEX                             (D230.desiredMenuIndex)
 #define MM_TITLE_MENU_TRANSITION_FRAME                    (D230.titleMenuTransitionFrame)
-#define MM_ADV_PROFILE_INDEX                              (sdata->advProfileIndex)
 #define MM_MAIN_MENU_STATE                                (sdata->mainMenuState)
 #define MM_DEMO_MODE_INDEX                                (sdata->demoModeIndex)
-#define MM_DESIRED_MENU                                   (sdata->ptrDesiredMenu)
 #define MM_ACTIVE_MENU                                    (sdata_static.ptrActiveMenu)
 #define MM_MENU_FOUR_ADV_PROFILES                         (data.menuFourAdvProfiles)
 #define MM_CHEATS                                         (D230.cheats)

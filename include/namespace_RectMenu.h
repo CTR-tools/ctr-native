@@ -202,8 +202,9 @@ extern s16 framesRemainingInMenu;
 extern struct RectMenu *activeSubMenu;
 extern s16 stringIndexSaveCupProgress;
 // NOTE(aalhendi): External callers address these small globals absolutely on
-// PSX; the owning units override tap, hold, and cup-save flags to .sbss.
+// PSX; the owning units override tap, hold, cup-save, and desired-menu slots to .sbss.
 extern b16 boolSaveCupProgress CTR_PSX_MATCH_SECTION(".bss");
+extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".bss");
 extern Color menuRowHighlight_Green CTR_PSX_MATCH_SECTION(".bss");
 extern Color menuRowHighlight_Normal CTR_PSX_MATCH_SECTION(".bss");
 extern s32 AnyPlayerTap CTR_PSX_MATCH_SECTION(".bss");

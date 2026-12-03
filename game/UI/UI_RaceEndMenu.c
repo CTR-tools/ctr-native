@@ -190,7 +190,7 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 		SelectProfile_ToggleMode(SELECT_PROFILE_MODE_GHOST_SAVE);
 
 		// Change active Menu to GhostSelection
-		GAME_SDATA_NAME(ptrDesiredMenu) = &data.menuGhostSelection;
+		ptrDesiredMenu = &data.menuGhostSelection;
 		break;
 	}
 	}

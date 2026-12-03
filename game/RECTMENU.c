@@ -9,6 +9,8 @@ s32 AnyPlayerHold CTR_PSX_MATCH_SECTION(".sbss.AnyPlayerHold") = 0;
 char ghostStrTrackTime[0x20] CTR_PSX_MATCH_SECTION(".bss.ghostStrTrackTime") = {0};
 s32 buttonHeldPerPlayer[4] CTR_PSX_MATCH_SECTION(".bss.buttonHeldPerPlayer") = {0};
 u32 buttonTapPerPlayer[4] CTR_PSX_MATCH_SECTION(".bss.buttonTapPerPlayer") = {0};
+// NOTE(aalhendi): RECTMENU accesses ptrDesiredMenu via $gp in retail.
+extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss");
 
 #ifndef RECTMENU_FONT_HEIGHT
 #define RECTMENU_FONT_HEIGHT   data.font_charPixHeight
@@ -734,19 +736,22 @@ void RECTMENU_ProcessState(void)
 	{
 		framesRemainingInMenu = remaining - 1;
 	}
-	if (sdata->ptrDesiredMenu)
 	{
-		u32 state;
-		currMenu = sdata->ptrDesiredMenu;
-		state = currMenu->state;
-		sdata->ptrActiveMenu = currMenu;
-		sdata->ptrDesiredMenu = NULL;
-		currMenu->state = state & ~NEEDS_TO_CLOSE;
-		while (currMenu->state & DRAW_NEXT_MENU_IN_HIERARCHY)
+		register struct RectMenu *desired CTR_PSX_REGISTER("$2") = ptrDesiredMenu;
+		if (desired)
 		{
-			currMenu = currMenu->ptrNextBox_InHierarchy;
+			u32 state;
+			currMenu = desired;
+			state = currMenu->state;
+			sdata->ptrActiveMenu = currMenu;
+			ptrDesiredMenu = NULL;
+			currMenu->state = state & ~NEEDS_TO_CLOSE;
+			while (currMenu->state & DRAW_NEXT_MENU_IN_HIERARCHY)
+			{
+				currMenu = currMenu->ptrNextBox_InHierarchy;
+			}
+			currMenu->state &= ~ONLY_DRAW_TITLE;
 		}
-		currMenu->state &= ~ONLY_DRAW_TITLE;
 	}
 	currMenu = sdata->ptrActiveMenu;
 	if (currMenu->state & (EXECUTE_FUNCPTR | DISABLE_INPUT_ALLOW_FUNCPTRS))

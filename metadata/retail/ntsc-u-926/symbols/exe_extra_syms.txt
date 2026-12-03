@@ -354,8 +354,6 @@
 8008d89c ctr_mainFrameVideoDstX
 8008d8a0 ctr_mainFrameVideoDstY
 8008d8a4 ctr_main_boolSoundPaused
-8008d8c8 ctr_memcardHwIOE
-8008d8d4 ctr_memcardSwIOE
 8008d9ec veh_botCrashNavRotArg
 8008da00 veh_talkMaskDead
 8008da04 psxCrt0SavedRa

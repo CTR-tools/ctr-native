@@ -908,13 +908,13 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 				// if you are in a cup
 				if ((GAME_TRACKER->gameMode2 & CUP_ANY_KIND) != 0)
 				{
-					MM_DESIRED_MENU = &MM_MENU_CUP_SELECT;
+					ptrDesiredMenu = &MM_MENU_CUP_SELECT;
 					MM_CupSelect_Init();
 					return;
 				}
 
 				// if going to track selection
-				MM_DESIRED_MENU = &MM_MENU_TRACK_SELECT;
+				ptrDesiredMenu = &MM_MENU_TRACK_SELECT;
 				MM_TrackSelect_Init();
 				return;
 			}

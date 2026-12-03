@@ -75,8 +75,6 @@
 #define GAME_AUDIO_ENABLED           (sdata->boolAudioEnabled)
 #define GAME_MEMCARD_STATE           (sdata->memcard)
 #define GAME_MEMCARD_DIR_HEADER      (sdata->s_memcardDirHeader)
-#define GAME_MEMCARD_SW_IOE          (sdata->SwCARD_EvSpIOE)
-#define GAME_MEMCARD_HW_IOE          (sdata->HwCARD_EvSpIOE)
 #define GAME_MEMCARD_ICON_CRASH      (data.memcardIcon_CrashHead)
 #define GAME_MEMCARD_ICON_GHOST      (data.memcardIcon_Ghost)
 #define GAME_MEMCARD_ICON_HAND       (data.memcardIcon_PsyqHand)
@@ -118,9 +116,6 @@
 #define GAME_BOSS_FX_BANKS (sdata->songBankBossID)
 #endif
 
-#ifndef GAME_DESIRED_MENU
-#define GAME_DESIRED_MENU (sdata->ptrDesiredMenu)
-#endif
 #ifndef GAME_SPU_DECODED_BUFFER
 #define GAME_SPU_DECODED_BUFFER (sdata->SpuDecodedBuf)
 #endif

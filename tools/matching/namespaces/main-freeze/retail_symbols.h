@@ -4,9 +4,8 @@
 // NOTE(aalhendi): The linker places this scalar at _gp+832 so GCC can emit
 // and schedule the retail gp-relative tracker load before the call frame.
 #define GAME_TRACKER                      ctr_mainFreezeGameTracker
-// NOTE(aalhendi): The menu stores and low-half frame-counter read use absolute
+// NOTE(aalhendi): The menu state and low-half frame-counter read use absolute
 // pages in retail, not gp-relative offsets.
-#define GAME_DESIRED_MENU                 ctr_mainFreezeDesiredMenu
 #define GAME_MAIN_MENU_STATE              ctr_mainFreezeMainMenuState
 #define GAME_FRAME_COUNTER_LOW            ctr_mainFreezeFrameCounterLow
 #define GAMEPADS                          ctr_mainFreezeGamepads
@@ -68,7 +67,6 @@ extern __typeof__(data.Options_StringIDs_Gamepads) ctr_mainFreezeOptionsPadLabel
 extern __typeof__(data.gGT_gameMode1_VibPerPlayer) ctr_mainFreezeOptionsVibrationMasks asm("data+14700");
 extern __typeof__(data.Options_VolumeSlider_Colors) ctr_mainFreezeOptionsSliderColors asm("data+14736");
 extern u32 ctr_mainFreezeOptionsEdgeColor asm("sdata_static+1228");
-extern struct RectMenu *ctr_mainFreezeDesiredMenu asm("sdata_static+2488");
 extern MainMenuState ctr_mainFreezeMainMenuState asm("sdata_static+2576");
 extern u16 ctr_mainFreezeFrameCounterLow asm("sdata_static+2564");
 extern struct RacingWheelData ctr_mainFreezeWheelData[4] asm("data+14428");

@@ -3153,8 +3153,8 @@ struct sData
 	// 8008d738
 	struct HighScoreEntry *ptrActiveHighScoreEntry;
 
-	// 8008d73C
-	int unk_8008d73C_relatedToRowHighlighted;
+	// 8008d73c: extracted to SelectProfile.c unk_8008d73C_relatedToRowHighlighted
+	u8 pad_8008d73c_rowHighlighted[4];
 
 	// 8008d740..8008d75b: extracted to GhostReplay.c / GhostTape.c globals
 	u8 pad_8008d740_ghostState[0x1c];
@@ -3438,8 +3438,8 @@ struct sData
 	// 8008d8c4
 	int SwCARD_EvSpERROR;
 
-	// 8008d8c8
-	int HwCARD_EvSpIOE;
+	// 8008d8c8: extracted to MEMCARD_Events.c HwCARD_EvSpIOE
+	u8 pad_8008d8c8_HwCARD_EvSpIOE[4];
 
 	// 8008d8cc
 	u32 memcardStatusFlags;
@@ -3447,8 +3447,8 @@ struct sData
 	// 8008d8d0
 	int crc16_checkpoint_status;
 
-	// 8008d8d4
-	int SwCARD_EvSpIOE;
+	// 8008d8d4: extracted to MEMCARD_Events.c SwCARD_EvSpIOE
+	u8 pad_8008d8d4_SwCARD_EvSpIOE[4];
 
 	// 8008d8d8
 	// always 256
@@ -3470,22 +3470,8 @@ struct sData
 	struct MetaDataBOSS *bossWeaponMeta;
 	char data10_aaaaa[4];
 
-	// 8008d8f0: extracted to RaceConfig.c boolHasLoadedOptions
-	u16 pad_8008d8f0_boolHasLoadedOptions;
-
-	u16 typeTimer;
-
-	// 8008d8f4
-	int ptrLoadSaveObj;
-
-	// 8008d8f8
-
-	// ---
-	// 8008d904 - timerSaveComplete
-	// 8008d906 - submitNameMode
-	// --
-
-	struct SelectProfileRuntimeState selectProfileState;
+	// 8008d8f0..8008d907: extracted to RaceConfig.c / SubmitName.c / SelectProfile.c
+	u8 pad_8008d8f0_profileSubmitState[0x18];
 
 	// 8008d908
 	struct RectMenu *ptrActiveMenu;
@@ -3511,13 +3497,8 @@ struct sData
 	u16 uselessLapRowCopy;
 	s16 padding_8008d922;
 
-	// 8008d924
-	// Becomes nullptr after ptrActiveMenu is set
-	struct RectMenu *ptrDesiredMenu;
-
-	// 8008d928
-	b16 unk_memcardRelated_8008d928;
-	char padding_8008d92a[0x6];
+	// 8008d924..8008d92f: extracted to SelectProfile.c / RefreshCard.c
+	u8 pad_8008d924_desiredMenuMemcard[0xc];
 
 	// 8008d930
 	u16 trackSelBackup;
@@ -3534,35 +3515,14 @@ struct sData
 	// 8008d93c
 	int unk_lala[2];
 
-	// 8008d944
-	// Nonzero when the saved header is from an incompatible version.
-	b16 boolMemcardDataOutdated;
-	u16 padding_8008d946;
-
-	// 8008d948..8008d957: extracted to RECTMENU.c menu/input globals
-	u8 pad_8008d948_rectMenuState[0x10];
-
-	// 8008d958: extracted to RefreshCard.c boolReplayHumanGhost
-	u8 pad_8008d958_boolReplayHumanGhost[4];
-
-	// 8008d95c
-	b16 unk8008d95c;
-	s16 padding_8008d95e;
+	// 8008d944..8008d95f: extracted to RefreshCard.c / RECTMENU.c
+	u8 pad_8008d944_memcardRectMenuState[0x1c];
 
 	// 8008d960
 	s8 teamOfEachPlayer[4];
 
-	// 8008d964
-	b16 unk8008d964;
-	s16 padding_8008d966;
-
-	// 8008d968
-	b16 boolAdvProfilesChecked;
-	s16 padding_8008d96a;
-
-	// 8008d96c
-	s16 advProfileIndex;
-	s16 padding_8008d96e;
+	// 8008d964..8008d96f: extracted to RefreshCard.c / SelectProfile.c
+	u8 pad_8008d964_memcardProfileFlags[0xc];
 
 	// 8008d970
 	// frame timer for color animation:
@@ -3572,13 +3532,8 @@ struct sData
 	//	etc
 	int frameCounter;
 
-	// 8008d974: extracted to RECTMENU.c AnyPlayerHold
-	u8 pad_8008d974_AnyPlayerHold[4];
-
-	// 8008d978
-	// saving, loading, or deleting
-	s16 memcardAction;
-	u16 padding_8008d97a;
+	// 8008d974..8008d97b: extracted to RECTMENU.c / RefreshCard.c
+	u8 pad_8008d974_holdMemcardAction[8];
 
 	// 8008d97C
 	MainMenuState mainMenuState;
@@ -3587,12 +3542,8 @@ struct sData
 	// 0 - 7
 	int demoModeIndex;
 
-	// 8008d984
-	b16 boolError;
-	s16 padding_8008d986;
-
-	// 8008d988: extracted to Timer.c rcntTotalUnits
-	u8 pad_8008d988_rcntTotalUnits[4];
+	// 8008d984..8008d98b: extracted to RefreshCard.c / Timer.c
+	u8 pad_8008d984_errorTimer[8];
 
 	// 8008d98C
 	u32 flags_timeTrialEndOfRace;
@@ -3702,20 +3653,14 @@ struct sData
 	// 80096b20
 	struct GameTracker gameTracker;
 
-	// 800990A4
-	char s_memcardFileCurr[0x20];
+	// 800990A4: extracted to MEMCARD_FileIO.c s_memcardFileCurr
+	u8 pad_800990a4_s_memcardFileCurr[0x20];
 
 	// 800990c4
 	char s_memcardFindGhostFile[0x20];
 
-	// 800990E4
-	struct Mempack mempack[4]; // each is 0x60 bytes
-
-	// 80099264: extracted to RECTMENU.c ghostStrTrackTime
-	u8 pad_80099264_ghostStrTrackTime[0x20];
-
-	// 80099284
-	char ghostFileNameFinal[0x20];
+	// 800990E4..800992a3: extracted to MEMPACK.c / RECTMENU.c / RefreshCard.c
+	u8 pad_800990e4_mempackGhostFile[0x1c0];
 
 	// 800992a4
 	char memcardIcon_HeaderGHOST[0x40];
@@ -3734,12 +3679,8 @@ struct sData
 	// 8009A980
 	s16 characterIDs_backup[8];
 
-	// 8009A990: extracted to RECTMENU.c buttonTapPerPlayer
-	u8 pad_8009a990_buttonTapPerPlayer[0x10];
-
-	// 8009A9A0
-	// 4 profiles, 3 instances per profile, 0x90 bytes total
-	struct SelectProfileLoadSaveIcon LoadSaveData[12];
+	// 8009A990..8009aa2f: extracted to RECTMENU.c / SelectProfile.c
+	u8 pad_8009a990_tapsLoadSaveIcons[0xa0];
 
 	// 0x8009aa30..0x8009ac00
 	struct MemcardState memcard;

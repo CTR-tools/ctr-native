@@ -1,5 +1,6 @@
 #include <common.h>
 
+struct Mempack mempack[4] CTR_PSX_MATCH_SECTION(".bss.mempack") = {0};
 
 void MEMPACK_Init(s32 ramSize)
 {
@@ -78,7 +79,7 @@ void MEMPACK_Init(s32 ramSize)
 
 void MEMPACK_SwapPacks(s32 index)
 {
-	MEMPACK_ACTIVE = &MEMPACK_POOLS[index];
+	MEMPACK_ACTIVE = &mempack[index];
 	// NOTE(aalhendi): Retail publishes the active pack before the return delay slot.
 	CTR_PSX_OBSERVE_MEMORY(MEMPACK_ACTIVE);
 }

@@ -7,11 +7,11 @@ void MEMCARD_CloseCard(void)
 
 	StopCARD();
 	EnterCriticalSection();
-	CloseEvent(sdata->SwCARD_EvSpIOE);
+	CloseEvent(SwCARD_EvSpIOE);
 	CloseEvent(sdata->SwCARD_EvSpERROR);
 	CloseEvent(sdata->SwCARD_EvSpTIMOUT);
 	CloseEvent(sdata->SwCARD_EvSpNEW);
-	CloseEvent(sdata->HwCARD_EvSpIOE);
+	CloseEvent(HwCARD_EvSpIOE);
 	CloseEvent(sdata->HwCARD_EvSpERROR);
 	CloseEvent(sdata->HwCARD_EvSpTIMOUT);
 	CloseEvent(sdata->HwCARD_EvSpNEW);
