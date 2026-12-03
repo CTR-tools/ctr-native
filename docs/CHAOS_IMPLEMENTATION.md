@@ -362,11 +362,11 @@ guarantee teardown.
 | Hole in the Tank | Clear both fuel timers in the driver-input hook; later retail grants survive until the next application. |
 | Fair Mode | Clear inventory, pending launch and roulette before item processing; deployed effects remain active. |
 | Wumpa Tax | Remove one credited fruit per crossed two-second period, at most once per frame; preserve pending HUD awards and stop at zero. No pulse at activation or expiry. |
-| Clockblocked | One-off spin and clock audio bypass protection without consuming it; assign full duration to 32-bit `clockReceive`. Retail countdown owns it thereafter, even after a Chaos-only reset. |
+| Clockblocked | Instant. Calls `VehPickupItem_ApplyClockHit` as a juiced clock (the retail clock branch uses the same helper): ordinary protection rules apply and the retail countdown owns `clockReceive` thereafter, scaled by `clockDurationMultiplier`. |
 | Brown Fire | Subtract twice the live fire-speed bonus while reserves remain, clamping the forward target to zero; retain ordinary fuel/fire bookkeeping. |
-| Anxious Mask               | Physical slowing terrain requests retail rescue before checkpoint progress; retail eligibility, destination and penalties remain authoritative.                                         |
-| Unboxing Gone Wrong | Direct human contact with a consumed item/Wumpa/time crate creates the retail burst and protection-bypassing damage; retain rewards and weapon-hit behavior. |
-| Unbreakable | Full-size item/Wumpa/time crates return the solid-hitbox response before breaking or granting rewards; retain weapon/bot/regrowth behavior. |
+| Anxious Mask               | After `CHAOS_ANXIOUS_MASK_GRACE_MS` of continuous contact with slowing terrain (`VehPhysForce_IsOnSlowTerrain`, per-human `slowTerrainContactMS`) a retail rescue is requested before checkpoint progress; other terrain resets the timer, and retail eligibility, destination and penalties remain authoritative. |
+| Unboxing Gone Wrong | Direct human contact with a consumed item/Wumpa/time crate creates the retail burst and a blast through `VehPickState_NewState`, so mask, invincibility and shield apply; retain rewards and weapon-hit behavior. |
+| Unbreakable | `Chaos_HardCrateResponse` (called from `RB_CrateCollision.c`) lets full-size item/Wumpa/time crates return `COLL_HITBOX_FORCE_SOLID` before breaking or granting rewards when the kart's path this step comes within the kart radius plus `CHAOS_HARD_CRATE_RADIUS_PERCENT` of the crate radius; otherwise it returns `COLL_HITBOX_IGNORE`. Retain weapon/bot/regrowth behavior. |
 | Big Kart Energy | Target `Driver.kartScale = 2`; double models, tires and lateral collision radii, retain ground clearance, add 30% forward speed/jump force. Restore target 1 on deactivation/reset. |
 
 Scale calculations belong in `VehPhysForce.c`; Chaos sets driver targets. Retail
@@ -410,7 +410,9 @@ writing the reward directly, preserving larger balances and using `VehFire_Incre
 at third-drift-boost fire level if no boost remains. Reserve losses share
 `VehFire_SetReserves`, whose single Chaos hook protects depletion, damage,
 U-turn and rescue resets. `COLL_MOVED_ScrubImpact` skips clearing reserves and
-`turbo_outsideTimer` for drivers protected by Too Boosted To Fail.
+`turbo_outsideTimer` for drivers protected by Too Boosted To Fail. While braking off a
+turbo pad, `Chaos_UpdateBrakeReserves` sets the reserves aside in `reservesSetAside`
+and restores them on release or when the effect ends; a reset discards them.
 `VehFire_Increment` applies the original reserve grants directly, without
 checking Chaos protection.
 
