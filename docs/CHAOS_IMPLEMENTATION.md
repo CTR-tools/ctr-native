@@ -74,7 +74,7 @@ replace each other; pending time-stop impacts resolve before bot relocation.
 
 ## Time stop
 
-Za Warudo (ID 38, `za-warudo`) is timed and capped at 10,000 ms.
+Za Warudo (ID 38, `za-warudo`) is timed and capped at 10,000 ms by the catalogue's `maxDurationMS`.
 Shared distribution exempts all humans; personal distribution exempts only its
 recipient controller and forbids concurrent time stops. The rules below describe
 human exemptions collectively for Shared; personal exemptions use exact ownership.
@@ -457,8 +457,10 @@ Who Bound This? (ID 26, `who-bound-this`) keeps independent per-human permutatio
 and analog edge history in `ChaosRuntime`. `Chaos_ApplyInputRules` remaps fresh
 local pad copies before applying Mirror, Mirror / Totally Sober and Sabotage. Driving
 physics, drift entry and drift updates all use the same logical controls;
-shared pad/menu input remains unchanged. Analog throttle/reverse become mapped
-button actions while the effect is active. Grounded/Hydraulics stay in
+shared pad/menu input remains unchanged. Throttle (Cross and the analog throttle half
+of `stickRY`) is not shuffled; four actions (brake, item, both hops) are permuted and the analog
+reverse becomes a mapped button action while the effect is active. The effect's duration is capped
+by the catalogue's `maxDurationMS` (10,000 ms), which `Chaos_ActivateForPlayer` applies to any effect that sets it. Grounded/Hydraulics stay in
 `Chaos_ApplyDriver`, after normal jump-input resolution.
 
 Try Something New (ID 27, `try-something-new`) is a one-off class change lasting

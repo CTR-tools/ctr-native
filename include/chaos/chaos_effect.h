@@ -82,11 +82,19 @@ enum ChaosEffectScope
 	CHAOS_SCOPE_BOTS,
 };
 
+enum
+{
+	CHAOS_TIME_STOP_MAX_MS = 10000,
+	CHAOS_CONTROL_SHUFFLE_MAX_MS = 10000,
+};
+
 typedef struct
 {
 	const char *slug; // stable across releases; the IPC protocol names effects by it
 	const char *label; // what the settings menu draws
 	u8 scope;
+	// Longest duration an activation may have; zero leaves the requested duration alone.
+	s32 maxDurationMS;
 } ChaosEffectDef;
 
 static const ChaosEffectDef g_chaosEffectDefs[CHAOS_EFFECT_COUNT] =
@@ -117,7 +125,7 @@ static const ChaosEffectDef g_chaosEffectDefs[CHAOS_EFFECT_COUNT] =
 	[CHAOS_EFFECT_THIS_IS_FIRE] = { "this-is-fire", "This Is Fire", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_HYDRAULICS] = { "hydraulics", "Hydraulics", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_MY_PLANET_NEEDS_ME] = { "my-planet-needs-me", "My Planet Needs Me", CHAOS_SCOPE_HUMANS },
-	[CHAOS_EFFECT_WHO_BOUND_THIS] = { "who-bound-this", "Who Bound This?", CHAOS_SCOPE_HUMANS },
+	[CHAOS_EFFECT_WHO_BOUND_THIS] = { "who-bound-this", "Who Bound This?", CHAOS_SCOPE_HUMANS, CHAOS_CONTROL_SHUFFLE_MAX_MS },
 	[CHAOS_EFFECT_TRY_SOMETHING_NEW] = { "try-something-new", "Try Something New", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_SMALL_KART_ENERGY] = { "small-kart-energy", "Small Kart Energy", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_CLASSIC_GTA] = { "classic-gta", "Classic GTA", CHAOS_SCOPE_HUMANS },
@@ -128,7 +136,7 @@ static const ChaosEffectDef g_chaosEffectDefs[CHAOS_EFFECT_COUNT] =
 	[CHAOS_EFFECT_IDENTITY_CRISIS] = { "identity-crisis", "Identity Crisis", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_YARDRAT_TRAINING] = { "yardrat-training", "Yardrat Training", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_DEFECTIVE_TELEPORT] = { "defective-teleport", "Defective Teleport", CHAOS_SCOPE_HUMANS },
-	[CHAOS_EFFECT_ZA_WARUDO] = { "za-warudo", "Za Warudo", CHAOS_SCOPE_ALL },
+	[CHAOS_EFFECT_ZA_WARUDO] = { "za-warudo", "Za Warudo", CHAOS_SCOPE_ALL, CHAOS_TIME_STOP_MAX_MS },
 	[CHAOS_EFFECT_KING_CRIMSON] = { "king-crimson", "King Crimson", CHAOS_SCOPE_BOTS },
 	[CHAOS_EFFECT_ARENA_CHUMPS] = { "arena-chumps", "Arena Chumps", CHAOS_SCOPE_BOTS }
 };

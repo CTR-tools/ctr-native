@@ -12,16 +12,14 @@ enum
 };
 
 static const u32 s_chaosControlButtons[CHAOS_CONTROL_COUNT] = {
-	BTN_CROSS_one, BTN_SQUARE_one, BTN_CIRCLE, BTN_L1, BTN_R1,
+	BTN_SQUARE_one, BTN_CIRCLE, BTN_L1, BTN_R1,
 };
+
+static const u32 s_chaosControlMask = BTN_SQUARE_one | BTN_CIRCLE | BTN_L1 | BTN_R1;
 
 static u32 Chaos_AnalogActions(const struct GamepadBuffer *pad)
 {
 	u32 actions = 0;
-	if (pad->stickRY < CHAOS_STICK_CENTER - CHAOS_ANALOG_ACTION_DEAD_ZONE)
-	{
-		actions |= BTN_CROSS_one;
-	}
 	if (pad->stickRY > CHAOS_STICK_CENTER + CHAOS_ANALOG_ACTION_DEAD_ZONE ||
 	    pad->stickLY > CHAOS_STICK_CENTER + CHAOS_ANALOG_ACTION_DEAD_ZONE)
 	{
@@ -71,8 +69,7 @@ void Chaos_ShuffleControls(struct ChaosControlShuffle *controls, const struct Ga
 
 static u32 Chaos_RemapButtons(const struct ChaosControlShuffle *controls, u32 buttons)
 {
-	const u32 mask = BTN_CROSS_one | BTN_SQUARE_one | BTN_CIRCLE | BTN_L1 | BTN_R1;
-	u32 remapped = buttons & ~mask;
+	u32 remapped = buttons & ~s_chaosControlMask;
 	for (int i = 0; i < CHAOS_CONTROL_COUNT; i++)
 	{
 		if ((buttons & s_chaosControlButtons[i]) != 0)
@@ -85,14 +82,18 @@ static u32 Chaos_RemapButtons(const struct ChaosControlShuffle *controls, u32 bu
 
 static void Chaos_RemapControls(const struct ChaosControlShuffle *controls, struct GamepadBuffer *pad)
 {
-	const u32 mask = BTN_CROSS_one | BTN_SQUARE_one | BTN_CIRCLE | BTN_L1 | BTN_R1;
+	const u32 mask = s_chaosControlMask;
 	const u32 held = pad->buttonsHeldCurrFrame | controls->analogHeld;
 	const u32 previous = pad->buttonsHeldPrevFrame | controls->analogPrev;
 	pad->buttonsHeldCurrFrame = Chaos_RemapButtons(controls, held);
 	pad->buttonsHeldPrevFrame = Chaos_RemapButtons(controls, previous);
 	pad->buttonsTapped = Chaos_RemapButtons(controls, (pad->buttonsTapped & ~mask) | (held & ~previous & mask));
 	pad->buttonsReleased = Chaos_RemapButtons(controls, (pad->buttonsReleased & ~mask) | (previous & ~held & mask));
-	pad->stickRY = CHAOS_STICK_CENTER;
+	// Only the reverse half of the right stick is shuffled; the throttle half stays live.
+	if (pad->stickRY > CHAOS_STICK_CENTER)
+	{
+		pad->stickRY = CHAOS_STICK_CENTER;
+	}
 	if (pad->stickLY > CHAOS_STICK_CENTER)
 	{
 		pad->stickLY = CHAOS_STICK_CENTER;

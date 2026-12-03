@@ -15,7 +15,6 @@
 
 enum
 {
-	CHAOS_TIME_STOP_MAX_MS = 10000,
 	CHAOS_BOT_COOLDOWN_MS = 30000,
 	CHAOS_BOT_EFFECT_COOLDOWN_MS = 60000,
 	CHAOS_TIME_SKIP_PALETTE_MS = 500,
@@ -411,9 +410,10 @@ bool Chaos_ActivateForPlayer(ChaosEffectId effect, s32 durationMS, int player)
 		return false;
 	}
 	Chaos_RemoveReplacedEffects(effect, player);
-	if (effect == CHAOS_EFFECT_ZA_WARUDO && durationMS > CHAOS_TIME_STOP_MAX_MS)
+	const s32 maxDurationMS = ChaosEffect_Def(effect)->maxDurationMS;
+	if (maxDurationMS > 0 && durationMS > maxDurationMS)
 	{
-		durationMS = CHAOS_TIME_STOP_MAX_MS;
+		durationMS = maxDurationMS;
 	}
 	const bool instant = ChaosEffect_IsInstant(effect);
 	struct ChaosPlayerRuntime *pool = &sdata->chaosRuntime.players[player];

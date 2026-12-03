@@ -385,6 +385,8 @@ static void TestWhoBoundThis(void)
 	sdata->chaosSettings.effects[CHAOS_EFFECT_WHO_BOUND_THIS] = true;
 	sdata->chaosSettings.enabledCount++;
 	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_WHO_BOUND_THIS, 1000), "the control shuffle activates as a timed effect");
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_WHO_BOUND_THIS, 3 * CHAOS_CONTROL_SHUFFLE_MAX_MS), "a longer request is accepted");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, CHAOS_CONTROL_SHUFFLE_MAX_MS, "the catalogue caps the shuffle duration");
 	for (int player = 0; player < 2; player++)
 	{
 		unsigned int seen = 0;
@@ -395,25 +397,23 @@ static void TestWhoBoundThis(void)
 			seen |= 1u << destination;
 			changed |= destination != action;
 		}
-		CTR_TEST_CHECK_EQ(seen, (1u << CHAOS_CONTROL_COUNT) - 1, "each human receives every driving action exactly once");
+		CTR_TEST_CHECK_EQ(seen, (1u << CHAOS_CONTROL_COUNT) - 1, "each human receives every shuffled action exactly once");
 		CTR_TEST_CHECK(changed, "a complete identity permutation is rerolled");
 	}
 	struct Driver human = {.driverID = 0};
 	struct Driver partner = {.driverID = 1};
 	struct Driver bot = {.driverID = 2, .actionsFlagSet = ACTION_BOT};
-	// Cross -> item, Square -> R1, Circle -> L1, L1 -> throttle, R1 -> brake.
-	sdata->chaosRuntime.controls[0].destination[CHAOS_CONTROL_THROTTLE] = CHAOS_CONTROL_ITEM;
+	// Square -> R1, Circle -> L1, L1 -> Circle, R1 -> Square; Cross is not shuffled.
 	sdata->chaosRuntime.controls[0].destination[CHAOS_CONTROL_BRAKE] = CHAOS_CONTROL_HOP_RIGHT;
 	sdata->chaosRuntime.controls[0].destination[CHAOS_CONTROL_ITEM] = CHAOS_CONTROL_HOP_LEFT;
-	sdata->chaosRuntime.controls[0].destination[CHAOS_CONTROL_HOP_LEFT] = CHAOS_CONTROL_THROTTLE;
+	sdata->chaosRuntime.controls[0].destination[CHAOS_CONTROL_HOP_LEFT] = CHAOS_CONTROL_ITEM;
 	sdata->chaosRuntime.controls[0].destination[CHAOS_CONTROL_HOP_RIGHT] = CHAOS_CONTROL_BRAKE;
-	sdata->chaosRuntime.controls[1].destination[CHAOS_CONTROL_THROTTLE] = CHAOS_CONTROL_BRAKE;
 	sdata->chaosRuntime.controls[1].destination[CHAOS_CONTROL_BRAKE] = CHAOS_CONTROL_ITEM;
-	sdata->chaosRuntime.controls[1].destination[CHAOS_CONTROL_ITEM] = CHAOS_CONTROL_THROTTLE;
+	sdata->chaosRuntime.controls[1].destination[CHAOS_CONTROL_ITEM] = CHAOS_CONTROL_BRAKE;
 	sdata->chaosRuntime.controls[1].destination[CHAOS_CONTROL_HOP_LEFT] = CHAOS_CONTROL_HOP_RIGHT;
 	sdata->chaosRuntime.controls[1].destination[CHAOS_CONTROL_HOP_RIGHT] = CHAOS_CONTROL_HOP_LEFT;
-	const u32 inputs[] = {BTN_CROSS_one, BTN_SQUARE_one, BTN_CIRCLE, BTN_L1, BTN_R1};
-	const u32 outputs[] = {BTN_CIRCLE, BTN_R1, BTN_L1, BTN_CROSS_one, BTN_SQUARE_one};
+	const u32 inputs[] = {BTN_SQUARE_one, BTN_CIRCLE, BTN_L1, BTN_R1};
+	const u32 outputs[] = {BTN_R1, BTN_L1, BTN_CIRCLE, BTN_SQUARE_one};
 	const u32 untouched = BTN_START | BTN_SELECT | BTN_LEFT | BTN_R2;
 	for (size_t i = 0; i < len(inputs); i++)
 	{
@@ -423,7 +423,7 @@ static void TestWhoBoundThis(void)
 			.buttonsTapped = inputs[i] | BTN_START,
 		};
 		struct GamepadBuffer pad = ShuffledPad(&human, &raw);
-		CTR_TEST_CHECK_EQ((u32)pad.buttonsHeldCurrFrame, outputs[i] | untouched, "only the five gameplay buttons are permuted");
+		CTR_TEST_CHECK_EQ((u32)pad.buttonsHeldCurrFrame, outputs[i] | untouched, "only the four shuffled gameplay buttons are permuted");
 		CTR_TEST_CHECK_EQ((u32)pad.buttonsTapped, outputs[i] | BTN_START, "tap edges follow the mapped action without changing pause");
 		CTR_TEST_CHECK_EQ(pad.stickLX, 42, "left-stick steering is unchanged");
 		struct GamepadBuffer released = raw;
@@ -437,11 +437,17 @@ static void TestWhoBoundThis(void)
 	}
 	const struct GamepadBuffer raw = {
 		.stickLX = 42, .stickLY = CHAOS_STICK_CENTER, .stickRY = CHAOS_STICK_CENTER,
-		.buttonsHeldCurrFrame = BTN_CROSS_one, .buttonsTapped = BTN_CROSS_one,
+		.buttonsHeldCurrFrame = BTN_SQUARE_one, .buttonsTapped = BTN_SQUARE_one,
 	};
 	const struct GamepadBuffer original = raw;
 	struct GamepadBuffer pad = ShuffledPad(&partner, &raw);
-	CTR_TEST_CHECK_EQ(pad.buttonsHeldCurrFrame, BTN_SQUARE_one, "player two uses their own permutation");
+	CTR_TEST_CHECK_EQ(pad.buttonsHeldCurrFrame, BTN_CIRCLE, "player two uses their own permutation");
+	struct GamepadBuffer throttle = raw;
+	throttle.buttonsHeldCurrFrame = BTN_CROSS_one | BTN_START;
+	throttle.buttonsTapped = BTN_CROSS_one;
+	throttle.stickRY = 0;
+	pad = ShuffledPad(&human, &throttle);
+	CTR_TEST_CHECK(memcmp(&pad, &throttle, sizeof(pad)) == 0, "Cross and the analog throttle keep their retail meaning");
 	pad = ShuffledPad(&bot, &raw);
 	CTR_TEST_CHECK(memcmp(&pad, &raw, sizeof(pad)) == 0, "bots retain ordinary controls");
 	human.actionsFlagSet = ACTION_RACE_FINISHED;
@@ -463,23 +469,27 @@ static void TestWhoBoundThis(void)
 	CTR_TEST_CHECK(sdata->chaosRng != rng, "reactivation rolls a fresh set of per-human mappings");
 	sdata->chaosRuntime = saved;
 	pad = ShuffledPad(&human, &raw);
-	CTR_TEST_CHECK_EQ(pad.buttonsHeldCurrFrame, BTN_CIRCLE, "resident restoration restores the exact previous mapping");
+	CTR_TEST_CHECK_EQ(pad.buttonsHeldCurrFrame, BTN_R1, "resident restoration restores the exact previous mapping");
 
-	CTR_TEST_SECTION("analog throttle and reverse follow the shuffle with coherent press and release edges");
+	CTR_TEST_SECTION("analog reverse follows the shuffle with coherent press and release edges while the throttle stays live");
 	s_gamepads.gamepad[0].stickRY = 0;
 	Tick(32);
 	pad = ShuffledPad(&human, &s_gamepads.gamepad[0]);
-	CTR_TEST_CHECK(pad.buttonsHeldCurrFrame == BTN_CIRCLE && pad.buttonsTapped == BTN_CIRCLE,
-	               "analog throttle fires its mapped action on entry");
-	CTR_TEST_CHECK_EQ(pad.stickRY, CHAOS_STICK_CENTER, "the original analog throttle path is neutralized");
+	CTR_TEST_CHECK(pad.buttonsHeldCurrFrame == 0 && pad.buttonsTapped == 0 && pad.stickRY == 0, "the analog throttle is neither mapped nor neutralized");
+	s_gamepads.gamepad[0].stickRY = 255;
 	Tick(32);
 	pad = ShuffledPad(&human, &s_gamepads.gamepad[0]);
-	CTR_TEST_CHECK(pad.buttonsHeldCurrFrame == BTN_CIRCLE && pad.buttonsTapped == 0, "holding an axis does not repeat item or hop taps");
-	s_gamepads.gamepad[0].buttonsHeldCurrFrame = BTN_CROSS_one;
+	CTR_TEST_CHECK(pad.buttonsHeldCurrFrame == BTN_R1 && pad.buttonsTapped == BTN_R1,
+	               "analog reverse fires its mapped action on entry");
+	CTR_TEST_CHECK_EQ(pad.stickRY, CHAOS_STICK_CENTER, "the original analog reverse path is neutralized");
+	Tick(32);
+	pad = ShuffledPad(&human, &s_gamepads.gamepad[0]);
+	CTR_TEST_CHECK(pad.buttonsHeldCurrFrame == BTN_R1 && pad.buttonsTapped == 0, "holding an axis does not repeat item or hop taps");
+	s_gamepads.gamepad[0].buttonsHeldCurrFrame = BTN_SQUARE_one;
 	Tick(32);
 	pad = ShuffledPad(&human, &s_gamepads.gamepad[0]);
 	CTR_TEST_CHECK_EQ(pad.buttonsTapped, 0, "pressing a digital source already held by its analog axis does not duplicate the action");
-	s_gamepads.gamepad[0].buttonsHeldPrevFrame = BTN_CROSS_one;
+	s_gamepads.gamepad[0].buttonsHeldPrevFrame = BTN_SQUARE_one;
 	s_gamepads.gamepad[0].stickRY = CHAOS_STICK_CENTER;
 	Tick(32);
 	pad = ShuffledPad(&human, &s_gamepads.gamepad[0]);
@@ -491,7 +501,7 @@ static void TestWhoBoundThis(void)
 	pad = ShuffledPad(&human, &s_gamepads.gamepad[0]);
 	CTR_TEST_CHECK((pad.buttonsHeldCurrFrame & BTN_R1) != 0 && pad.stickLY == CHAOS_STICK_CENTER,
 	               "left-stick reverse triggers the remapped brake action without an unmapped reverse bypass");
-	Tick(1000);
+	Tick(CHAOS_CONTROL_SHUFFLE_MAX_MS);
 	pad = ShuffledPad(&human, &s_gamepads.gamepad[0]);
 	CTR_TEST_CHECK(memcmp(&pad, &s_gamepads.gamepad[0], sizeof(pad)) == 0, "expiry immediately returns the complete live pad");
 }

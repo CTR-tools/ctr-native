@@ -49,9 +49,9 @@ struct ChaosActivation
 	s32 elapsedMS;
 };
 
+// Throttle is not shuffled: Cross and the analog throttle keep their retail meaning.
 enum ChaosControlAction
 {
-	CHAOS_CONTROL_THROTTLE,
 	CHAOS_CONTROL_BRAKE,
 	CHAOS_CONTROL_ITEM,
 	CHAOS_CONTROL_HOP_LEFT,
