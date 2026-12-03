@@ -59,6 +59,7 @@ int Chaos_SpeedForDriver(const struct Driver *driver, int speed);
 int Chaos_JumpForceForDriver(const struct Driver *driver, int force);
 int Chaos_AccelerationForDriver(const struct Driver *driver, int acceleration);
 int Chaos_ReservesForDriver(const struct Driver *driver, int reserves);
+void Chaos_UpdateBrakeReserves(struct Driver *driver, bool braking);
 int Chaos_FireLevelForDriver(const struct Driver *driver, int fireLevel);
 int Chaos_EngineClassForDriver(const struct Driver *driver, int engineClass);
 int Chaos_StartTimerForDriver(const struct Driver *driver);

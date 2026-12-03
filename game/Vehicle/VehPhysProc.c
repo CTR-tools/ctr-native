@@ -842,16 +842,18 @@ CheckJumpButtonsReady:
 	actionsFlagSetCopy = Chaos_ApplyDriver(driver, actionsFlagSetCopy);
 	CTR_PSX_OBSERVE_VALUE(buttonsHeld);
 	CTR_PSX_LOAD_WORD(approximateSpeedRaw, square);
-	if (
+	const bool brakingOffTurboPad =
 	    // If you are holding Square
 	    (approximateSpeedRaw != 0) &&
 
 	    // if you're not on any turbo pad
-	    ((driver->stepFlagSet & COLL_STEP_TRIGGER_TURBO_PAD_MASK) == 0))
+	    ((driver->stepFlagSet & COLL_STEP_TRIGGER_TURBO_PAD_MASK) == 0);
+	if (brakingOffTurboPad)
 	{
 		// Set Reserves to zero
 		VehFire_SetReserves(driver, 0);
 	}
+	Chaos_UpdateBrakeReserves(driver, brakingOffTurboPad);
 
 	if (
 	    // If Reserves are not zero

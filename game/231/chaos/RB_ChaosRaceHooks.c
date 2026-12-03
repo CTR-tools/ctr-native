@@ -177,6 +177,29 @@ int Chaos_ReservesForDriver(const struct Driver *driver, int reserves)
 	return reserves;
 }
 
+// Braking sets the frozen reserves aside so the brake works; they return once it is released or the effect ends.
+void Chaos_UpdateBrakeReserves(struct Driver *driver, bool braking)
+{
+	if (driver->driverID >= (int)len(sdata->chaosRuntime.reservesSetAside))
+	{
+		return;
+	}
+	s16 *setAside = &sdata->chaosRuntime.reservesSetAside[driver->driverID];
+	if (braking && Chaos_IsActiveForDriver(CHAOS_EFFECT_TOO_BOOSTED_TO_FAIL, driver))
+	{
+		if (driver->reserves > 0)
+		{
+			*setAside = driver->reserves;
+			driver->reserves = 0;
+		}
+	}
+	else if (*setAside != 0)
+	{
+		driver->reserves = (s16)Chaos_KeepReserves(driver, *setAside);
+		*setAside = 0;
+	}
+}
+
 int Chaos_FireLevelForDriver(const struct Driver *driver, int fireLevel)
 {
 	return Chaos_IsActiveForDriver(CHAOS_EFFECT_THIS_IS_FIRE, driver) ? VEH_PHYS_FORCE_SUPER_TURBO_PAD_FIRE_LEVEL : fireLevel;
