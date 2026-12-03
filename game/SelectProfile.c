@@ -1,5 +1,8 @@
 #include <common.h>
 
+// NOTE(aalhendi): SelectProfile accesses boolSaveCupProgress via $gp in retail.
+extern b16 boolSaveCupProgress CTR_PSX_MATCH_SECTION(".sbss");
+
 // NOTE(aalhendi): Resident bindings name the same canonical native storage.
 #ifndef SELECT_PROFILE_SPIN_RATE
 #define SELECT_PROFILE_SPIN_RATE sdata->LoadSave_SpinRateY
@@ -24,12 +27,6 @@
 #endif
 #ifndef SELECT_PROFILE_PERCENT_TEXT
 #define SELECT_PROFILE_PERCENT_TEXT ((char *)&sdata->s_percent_sign)
-#endif
-#ifndef SELECT_PROFILE_HIGHLIGHT_NORMAL
-#define SELECT_PROFILE_HIGHLIGHT_NORMAL sdata->menuRowHighlight_Normal
-#endif
-#ifndef SELECT_PROFILE_HIGHLIGHT_GREEN
-#define SELECT_PROFILE_HIGHLIGHT_GREEN sdata->menuRowHighlight_Green
 #endif
 #ifndef SELECT_PROFILE_INSTANCE_NAME
 #define SELECT_PROFILE_INSTANCE_NAME rdata.s_loadsave
@@ -90,9 +87,6 @@
 #endif
 #ifndef SELECT_PROFILE_SCREEN_TEXT
 #define SELECT_PROFILE_SCREEN_TEXT sdata->mcScreenText
-#endif
-#ifndef SELECT_PROFILE_BUTTON_TAP
-#define SELECT_PROFILE_BUTTON_TAP sdata->buttonTapPerPlayer[0]
 #endif
 #ifndef SELECT_PROFILE_ROW_BACKUP
 #define SELECT_PROFILE_ROW_BACKUP sdata->unk_8008d73C_relatedToRowHighlighted
@@ -276,9 +270,9 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 	if (isHighlighted != 0)
 	{
 		RECT highlightRect;
-		Color *highlightColor = &SELECT_PROFILE_HIGHLIGHT_NORMAL;
+		Color *highlightColor = &menuRowHighlight_Normal;
 		if (menuFlag & SELECT_PROFILE_DRAW_STYLE_GREEN)
-			highlightColor = &SELECT_PROFILE_HIGHLIGHT_GREEN;
+			highlightColor = &menuRowHighlight_Green;
 
 		highlightRect.x = x + 6;
 		highlightRect.y = y + 4;
@@ -551,9 +545,9 @@ void SelectProfile_DrawGhostProfile(struct GhostProfile *profile, int posX, int 
 
 	if (highlighted != 0)
 	{
-		Color *highlight = &SELECT_PROFILE_HIGHLIGHT_NORMAL;
+		Color *highlight = &menuRowHighlight_Normal;
 		if ((menuFlag & SELECT_PROFILE_DRAW_STYLE_GREEN) != 0)
-			highlight = &SELECT_PROFILE_HIGHLIGHT_GREEN;
+			highlight = &menuRowHighlight_Green;
 		CTR_Box_DrawClearBox(&innerRect, highlight, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
 	}
 
@@ -628,7 +622,7 @@ u32 SelectProfile_InputLogic(struct RectMenu *menu, s16 numRows, u32 confirmFlag
 	u32 handled = 0;
 
 	// D-Pad, Cross, Square, Triangle, Circle
-	if ((SELECT_PROFILE_BUTTON_TAP & SELECT_PROFILE_INPUT_NAV_CONFIRM) == 0)
+	if ((buttonTapPerPlayer[0] & SELECT_PROFILE_INPUT_NAV_CONFIRM) == 0)
 	{
 		return 0;
 	}
@@ -637,19 +631,19 @@ u32 SelectProfile_InputLogic(struct RectMenu *menu, s16 numRows, u32 confirmFlag
 	{
 		u16 oldRow = menu->rowSelected;
 
-		if ((SELECT_PROFILE_BUTTON_TAP & BTN_UP) != 0)
+		if ((buttonTapPerPlayer[0] & BTN_UP) != 0)
 		{
 			menu->rowSelected = oldRow - 2;
 		}
 		else
 		{
-			if ((SELECT_PROFILE_BUTTON_TAP & BTN_DOWN) != 0)
+			if ((buttonTapPerPlayer[0] & BTN_DOWN) != 0)
 			{
 				menu->rowSelected = oldRow + 2;
 			}
 			else
 			{
-				if ((SELECT_PROFILE_BUTTON_TAP & (BTN_LEFT | BTN_RIGHT)) != 0)
+				if ((buttonTapPerPlayer[0] & (BTN_LEFT | BTN_RIGHT)) != 0)
 				{
 					menu->rowSelected = oldRow ^ 1;
 				}
@@ -671,7 +665,7 @@ u32 SelectProfile_InputLogic(struct RectMenu *menu, s16 numRows, u32 confirmFlag
 			OtherFX_Play(0, 1);
 		}
 
-		if (((SELECT_PROFILE_BUTTON_TAP & (BTN_CROSS_one | BTN_CIRCLE)) != 0) && ((numRows != 0) || (SELECT_PROFILE_ACTION == SELECT_PROFILE_ACTION_SAVE)))
+		if (((buttonTapPerPlayer[0] & (BTN_CROSS_one | BTN_CIRCLE)) != 0) && ((numRows != 0) || (SELECT_PROFILE_ACTION == SELECT_PROFILE_ACTION_SAVE)))
 		{
 			OtherFX_Play(1, 1);
 
@@ -683,7 +677,7 @@ u32 SelectProfile_InputLogic(struct RectMenu *menu, s16 numRows, u32 confirmFlag
 		}
 		else
 		{
-			if ((SELECT_PROFILE_BUTTON_TAP & (BTN_TRIANGLE | BTN_SQUARE_one)) != 0)
+			if ((buttonTapPerPlayer[0] & (BTN_TRIANGLE | BTN_SQUARE_one)) != 0)
 			{
 				OtherFX_Play(2, 1);
 				handled = 1;
@@ -693,14 +687,14 @@ u32 SelectProfile_InputLogic(struct RectMenu *menu, s16 numRows, u32 confirmFlag
 	}
 	else
 	{
-		if ((SELECT_PROFILE_BUTTON_TAP & (BTN_TRIANGLE | BTN_SQUARE_one)) != 0)
+		if ((buttonTapPerPlayer[0] & (BTN_TRIANGLE | BTN_SQUARE_one)) != 0)
 		{
 			OtherFX_Play(2, 1);
 			handled = 1;
 			menu->rowSelected = -1;
 		}
 
-		if (((confirmFlags & 2) != 0) && ((SELECT_PROFILE_BUTTON_TAP & (BTN_CROSS_one | BTN_CIRCLE)) != 0))
+		if (((confirmFlags & 2) != 0) && ((buttonTapPerPlayer[0] & (BTN_CROSS_one | BTN_CIRCLE)) != 0))
 		{
 			OtherFX_Play(1, 1);
 			handled = 1;
@@ -723,9 +717,6 @@ extern struct RectMenu menu224NoSave;
 #endif
 #ifndef SELECT_PROFILE_FREE_BYTES
 #define SELECT_PROFILE_FREE_BYTES sdata->memoryCard_SizeRemaining
-#endif
-#ifndef SELECT_PROFILE_SAVE_CUP
-#define SELECT_PROFILE_SAVE_CUP sdata->boolSaveCupProgress
 #endif
 #ifndef SELECT_PROFILE_UNK_8008D928
 #define SELECT_PROFILE_UNK_8008D928 sdata->unk_memcardRelated_8008d928
@@ -1529,7 +1520,7 @@ static __inline__ void SelectProfile_Finalize(struct RectMenu *menu)
 
 	case SELECT_PROFILE_SCREEN_SLOT_SELECTED:
 		SelectProfile_Destroy();
-		if (SELECT_PROFILE_SAVE_CUP != 0)
+		if (boolSaveCupProgress != 0)
 		{
 			if (*SelectProfile_AllProfiles_ExitToPrevious() != 0)
 			{
@@ -1585,7 +1576,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 
 	if (*SelectProfile_AllProfiles_OverwritePrompt() != 0)
 	{
-		u32 tap = SELECT_PROFILE_BUTTON_TAP;
+		u32 tap = buttonTapPerPlayer[0];
 		if ((tap & SELECT_PROFILE_INPUT_NAV_CONFIRM) != 0)
 		{
 			if ((tap & BTN_UP) != 0)
@@ -1666,10 +1657,10 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 		{
 			if (SELECT_PROFILE_SCREEN_TEXT == MC_SCREEN_WARNING_NOCARD)
 			{
-				if ((SELECT_PROFILE_BUTTON_TAP & (BTN_CROSS_one | BTN_CIRCLE)) != 0)
+				if ((buttonTapPerPlayer[0] & (BTN_CROSS_one | BTN_CIRCLE)) != 0)
 				{
 					OtherFX_Play(1, 1);
-					if (SELECT_PROFILE_SAVE_CUP == 0)
+					if (boolSaveCupProgress == 0)
 					{
 						MainGameEnd_SoloRaceSaveHighScore();
 					}
@@ -1685,7 +1676,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 			}
 			else if (SELECT_PROFILE_SCREEN_TEXT == MC_SCREEN_WARNING_UNFORMATTED)
 			{
-				if ((SELECT_PROFILE_BUTTON_TAP & BTN_CIRCLE) != 0)
+				if ((buttonTapPerPlayer[0] & BTN_CIRCLE) != 0)
 				{
 					RECTMENU_ClearInput();
 					OtherFX_Play(1, 1);
@@ -1696,7 +1687,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 			          (SELECT_PROFILE_ACTION != SELECT_PROFILE_ACTION_SAVE)) &&
 			         ((SELECT_PROFILE_UNK_8008D95C != 0) || (SELECT_PROFILE_UNK_8008D928 != 0)))
 			{
-				if (SELECT_PROFILE_SAVE_CUP == 0)
+				if (boolSaveCupProgress == 0)
 				{
 					MainGameEnd_SoloRaceSaveHighScore();
 				}

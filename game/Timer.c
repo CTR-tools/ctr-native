@@ -1,10 +1,8 @@
 #include <common.h>
 
-#define TIMER_RCNT RCntCNT1
+s32 rcntTotalUnits CTR_PSX_MATCH_SECTION(".sbss.rcntTotalUnits") = 0;
 
-#ifndef TIMER_TOTAL_UNITS
-#define TIMER_TOTAL_UNITS sdata->rcntTotalUnits
-#endif
+#define TIMER_RCNT RCntCNT1
 
 enum TimerConstants
 {
@@ -37,7 +35,7 @@ s32 Timer_GetTime_Total(void)
 	u32 sysClock;
 	s32 rcnt;
 
-	sysClock = TIMER_TOTAL_UNITS;
+	sysClock = rcntTotalUnits;
 	rcnt = GetRCnt(TIMER_RCNT);
 
 	sysClock += rcnt;
@@ -45,7 +43,7 @@ s32 Timer_GetTime_Total(void)
 	if (rcnt < TIMER_RCNT_LOW_RECHECK_THRESHOLD)
 	{
 		// VSync may have accumulated and reset the counter during GetRCnt.
-		sysClock = TIMER_TOTAL_UNITS;
+		sysClock = rcntTotalUnits;
 		sysClock += rcnt;
 	}
 

@@ -288,7 +288,7 @@ void CC_EndEvent_DrawMenu()
 			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 			// if still waiting to press X/O, quit function
-			if ((GAME_ANY_PLAYER_TAP & CC_CONFIRM_BUTTON_MASK) == 0)
+			if ((AnyPlayerTap & CC_CONFIRM_BUTTON_MASK) == 0)
 			{
 				return;
 			}
@@ -327,7 +327,7 @@ void CC_EndEvent_DrawMenu()
 
 		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
-		if ((GAME_ANY_PLAYER_TAP & CC_CONFIRM_BUTTON_MASK) == 0)
+		if ((AnyPlayerTap & CC_CONFIRM_BUTTON_MASK) == 0)
 		{
 			return;
 		}

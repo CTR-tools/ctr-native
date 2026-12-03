@@ -24,7 +24,6 @@
 #define CS_GARAGE_CURRENT         cs_garageCurrent
 #define CS_GARAGE_PREVIOUS        cs_garagePrevious
 #define CS_FRAME_COUNTER_LOW      cs_frameCounterLow
-#define CS_BUTTONS_HOLD           cs_buttonsHold
 #define CS_DESIRED_MENU           cs_desiredMenu
 
 #define CS_OPCODE_META_TABLE      cs_opcodeMetaTable
@@ -171,7 +170,6 @@ extern __typeof__(sdata_static.advCharSelectIndex_curr) cs_garageCurrent asm("sd
 extern __typeof__(sdata_static.advCharSelectIndex_prev) cs_garagePrevious asm("sdata_static+2480");
 // Only the low half of the full frame counter is read here.
 extern u16 cs_frameCounterLow asm("sdata_static+2564");
-extern __typeof__(sdata_static.AnyPlayerHold) cs_buttonsHold asm("sdata_static+2568");
 extern __typeof__(sdata_static.ptrDesiredMenu) cs_desiredMenu asm("sdata_static+2488");
 
 extern __typeof__(D233.bossModels) cs_bossModels asm("R233+48520");

@@ -620,7 +620,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 					inputMask = MM_OVERLAY_PAGE_VALUE;
 					CTR_PSX_KEEP_VALUE(inputMask);
 					inputMask = MM_TRACK_SELECT_INPUT;
-					buttonTap = MM_GAME_BUTTON_TAPS[0];
+					buttonTap = buttonTapPerPlayer[0];
 					{
 						u32 downPressed = buttonTap & BTN_DOWN;
 						if ((buttonTap & inputMask) != 0)
@@ -1196,7 +1196,7 @@ trackSelectionMenuDone:
 					highlightTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 					highlightRect.h = rowRect.h - MM_TRACK_SELECT_HIGHLIGHT_H_SHRINK;
 					MM_DRAW_CLEAR_BOX(clearRectArg,
-					                  &CTR_PSX_PAGE_LVALUE(Color, highlightColorPage, MM_MENU_ROW_HIGHLIGHT_NORMAL_PAGE_OFFSET, GAME_MENU_HIGHLIGHT),
+					                  &CTR_PSX_PAGE_LVALUE(Color, highlightColorPage, MM_MENU_ROW_HIGHLIGHT_NORMAL_PAGE_OFFSET, menuRowHighlight_Normal),
 					                  TRANS_50_DECAL, highlightTracker->backBuffer->otMem.uiOT, &highlightTracker->backBuffer->primMem);
 					rowDrawRectArg = &rowRect;
 				}

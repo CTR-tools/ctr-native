@@ -208,7 +208,7 @@ void TT_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 			box.h = 0x1a;
 
 			// Draw a rectangle to highlight your time on the "Best Times" list
-			TT_DRAW_CLEAR_BOX(&box, &GAME_MENU_HIGHLIGHT, TRANS_50_DECAL, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
+			TT_DRAW_CLEAR_BOX(&box, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 		}
 	}
 
@@ -382,7 +382,7 @@ draw_result_time:
 	TT_EndEvent_DisplayTime(pos.x, pos.y, TT_FLAGS);
 	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 
-	if ((GAME_ANY_PLAYER_TAP & TT_CONFIRM_BUTTON_MASK) != 0)
+	if ((AnyPlayerTap & TT_CONFIRM_BUTTON_MASK) != 0)
 	{
 		GAME_FRAMES_SINCE_RACE_ENDED = TT_HIGH_SCORE_MENU_START_FRAME;
 	}
@@ -433,7 +433,7 @@ draw_high_scores:
 		TT_EndEvent_DisplayTime(pos.x, pos.y, TT_FLAGS);
 		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 
-		if (((GAME_ANY_PLAYER_TAP & TT_CONFIRM_BUTTON_MASK) != 0) && (GAME_FRAMES_SINCE_RACE_ENDED < TT_HIGH_SCORE_EXIT_START_FRAME + 1))
+		if (((AnyPlayerTap & TT_CONFIRM_BUTTON_MASK) != 0) && (GAME_FRAMES_SINCE_RACE_ENDED < TT_HIGH_SCORE_EXIT_START_FRAME + 1))
 		{
 			GAME_FRAMES_SINCE_RACE_ENDED = TT_HIGH_SCORE_EXIT_START_FRAME;
 			GAME_MENU_READY |= TT_MENU_READY_HIGH_SCORE_EXIT;

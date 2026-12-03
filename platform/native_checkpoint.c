@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            7u
+#define NATIVE_CHECKPOINT_VERSION            8u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  19u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -148,6 +148,19 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {lapCentisecondUnits, (u32)sizeof(lapCentisecondUnits)},
     {lapSecondTens, (u32)sizeof(lapSecondTens)},
     {lapSecondUnits, (u32)sizeof(lapSecondUnits)},
+    {&rcntTotalUnits, (u32)sizeof(rcntTotalUnits)},
+    {&boolHasLoadedOptions, (u32)sizeof(boolHasLoadedOptions)},
+    {&boolSaveCupProgress, (u32)sizeof(boolSaveCupProgress)},
+    {&stringIndexSaveCupProgress, (u32)sizeof(stringIndexSaveCupProgress)},
+    {&framesRemainingInMenu, (u32)sizeof(framesRemainingInMenu)},
+    {&menuRowHighlight_Green, (u32)sizeof(menuRowHighlight_Green)},
+    {&menuRowHighlight_Normal, (u32)sizeof(menuRowHighlight_Normal)},
+    {&AnyPlayerTap, (u32)sizeof(AnyPlayerTap)},
+    {&activeSubMenu, (u32)sizeof(activeSubMenu)},
+    {&AnyPlayerHold, (u32)sizeof(AnyPlayerHold)},
+    {ghostStrTrackTime, (u32)sizeof(ghostStrTrackTime)},
+    {buttonHeldPerPlayer, (u32)sizeof(buttonHeldPerPlayer)},
+    {buttonTapPerPlayer, (u32)sizeof(buttonTapPerPlayer)},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -1621,7 +1634,7 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrLoadSaveObj);
 	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &sdata_static.ptrActiveMenu);
 	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &sdata_static.ptrDesiredMenu);
-	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &sdata_static.activeSubMenu);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &activeSubMenu);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrPushBufferUI);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrFruitDisp);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrRelic);

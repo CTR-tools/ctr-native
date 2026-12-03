@@ -447,7 +447,7 @@ u16 MM_Title_ThTick(struct Thread *title)
 	ptrTitle = (struct Title *)title->object;
 
 	// If you press Cross, Circle, Triangle, or Square
-	if ((MM_GAME_BUTTON_TAPS[0] & TITLE_INTRO_SKIP_INPUT) != 0)
+	if ((buttonTapPerPlayer[0] & TITLE_INTRO_SKIP_INPUT) != 0)
 	{
 		// clear gamepad input (for menus)
 		RECTMENU_ClearInput();

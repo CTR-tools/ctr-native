@@ -7,8 +7,6 @@
 
 #ifndef MAIN_FRAME_PULSE_COUNTER
 #define MAIN_FRAME_PULSE_COUNTER ((s16)GAME_FRAME_COUNTER_LOW)
-#define MAIN_FRAME_PULSE_NORMAL  (sdata->menuRowHighlight_Normal)
-#define MAIN_FRAME_PULSE_GREEN   (sdata->menuRowHighlight_Green)
 #define MAIN_FRAME_BORDER_COLORS (data.ptrColor)
 #endif
 
@@ -80,8 +78,8 @@ static __inline__ void MenuHighlight(void)
 	trig = CTR_MipsSra(CTR_MipsSll(trig, 6), 12);
 
 	// sine curve of green, plus base color
-	ColorCode_SetPacked(&MAIN_FRAME_PULSE_NORMAL, ((trig + 0x40) * 0x100) | 0x80);
-	ColorCode_SetPacked(&MAIN_FRAME_PULSE_GREEN, ((trig + 0xA0) * 0x100) | 0x400040);
+	ColorCode_SetPacked(&menuRowHighlight_Normal, ((trig + 0x40) * 0x100) | 0x80);
+	ColorCode_SetPacked(&menuRowHighlight_Green, ((trig + 0xA0) * 0x100) | 0x400040);
 }
 
 static __inline__ void RenderAllWeather(struct GameTracker *gGT)

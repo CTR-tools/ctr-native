@@ -2,8 +2,6 @@
 
 #ifndef MAIN_FRAME_ACTIVE_MENU
 #define MAIN_FRAME_ACTIVE_MENU (sdata->ptrActiveMenu)
-#define MAIN_FRAME_ANY_TAP     (sdata->AnyPlayerTap)
-#define MAIN_FRAME_SAVE_CUP    (sdata->boolSaveCupProgress)
 #endif
 
 #ifndef MAIN_FRAME_BOTS_UPDATE
@@ -373,7 +371,7 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 						// if SAVE
 						if (sVar2 == 1)
 						{
-							MAIN_FRAME_SAVE_CUP = 0;
+							boolSaveCupProgress = 0;
 
 							SelectProfile_ToggleMode(SELECT_PROFILE_MODE_SLOT_SAVE);
 
@@ -420,7 +418,7 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 			{
 				if (((MAIN_FRAME_ACTIVE_MENU != &data.menuRacingWheelConfig) && (MAIN_FRAME_ACTIVE_MENU != &D232.menuHintMenu) // in 232
 				     ) &&
-				    ((MAIN_FRAME_ANY_TAP & BTN_START) != 0))
+				    ((AnyPlayerTap & BTN_START) != 0))
 				{
 					RECTMENU_ClearInput();
 					GAME_TRACKER->gameMode1 &= ~PAUSE_1;

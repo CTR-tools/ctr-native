@@ -3,14 +3,10 @@
 
 #include "../../retail_bindings.h"
 
-// NOTE(aalhendi): The tracker load is gp-relative before the frame setup;
-// the root-counter total uses an absolute page in this retail callback.
+// NOTE(aalhendi): The tracker load is gp-relative before the frame setup.
 #undef GAME_TRACKER
 #define GAME_TRACKER ctr_mainDrawCbGameTracker
-#undef GAME_RCNT_TOTAL_UNITS
-#define GAME_RCNT_TOTAL_UNITS ctr_mainDrawCbRcntTotalUnits
 
 extern struct GameTracker *ctr_mainDrawCbGameTracker;
-extern s32 ctr_mainDrawCbRcntTotalUnits asm("sdata_static+2588");
 
 #endif

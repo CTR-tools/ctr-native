@@ -1,24 +1,26 @@
 #include <common.h>
 
-#ifndef RECTMENU_TIME_BUFFER
-#define RECTMENU_TIME_BUFFER      sdata->ghostStrTrackTime
-#define RECTMENU_PLAYER_TAP       sdata->buttonTapPerPlayer
-#define RECTMENU_PLAYER_HOLD      sdata->buttonHeldPerPlayer
-#define RECTMENU_FONT_HEIGHT      data.font_charPixHeight
-#define RECTMENU_QUIP_PARAMS      data.PlayerCommentBoxParams
-#define RECTMENU_QUIP_Y           (data.PlayerCommentBoxParams + 4)
-#define RECTMENU_BORDER_NORMAL    sdata->battleSetup_Color_UI_1
-#define RECTMENU_BORDER_ALT       sdata->battleSetup_Color_UI_2
-#define RECTMENU_BOX_COLOR_0      sdata->DrawSolidBoxData[0]
-#define RECTMENU_BOX_COLOR_1      sdata->DrawSolidBoxData[1]
-#define RECTMENU_BOX_COLOR_2      sdata->DrawSolidBoxData[2]
-#define RECTMENU_HIGHLIGHT_GREEN  sdata->menuRowHighlight_Green
-#define RECTMENU_ANY_TAP          sdata->AnyPlayerTap
-#define RECTMENU_ANY_HOLD         sdata->AnyPlayerHold
-#define RECTMENU_ACTIVE_SUBMENU   sdata->activeSubMenu
-#define RECTMENU_FRAMES_REMAINING sdata->framesRemainingInMenu
-#define RECTMENU_ADV_RNG          sdata->advRng
-#define RECTMENU_DRAW_GT4         DecalHUD_DrawPolyGT4
+s16 framesRemainingInMenu CTR_PSX_MATCH_SECTION(".sbss.framesRemainingInMenu") = 0;
+Color menuRowHighlight_Green CTR_PSX_MATCH_SECTION(".bss.menuRowHighlight_Green") = {0};
+Color menuRowHighlight_Normal CTR_PSX_MATCH_SECTION(".bss.menuRowHighlight_Normal") = {0};
+s32 AnyPlayerTap CTR_PSX_MATCH_SECTION(".sbss.AnyPlayerTap") = 0;
+struct RectMenu *activeSubMenu CTR_PSX_MATCH_SECTION(".sbss.activeSubMenu") = NULL;
+s32 AnyPlayerHold CTR_PSX_MATCH_SECTION(".sbss.AnyPlayerHold") = 0;
+char ghostStrTrackTime[0x20] CTR_PSX_MATCH_SECTION(".bss.ghostStrTrackTime") = {0};
+s32 buttonHeldPerPlayer[4] CTR_PSX_MATCH_SECTION(".bss.buttonHeldPerPlayer") = {0};
+u32 buttonTapPerPlayer[4] CTR_PSX_MATCH_SECTION(".bss.buttonTapPerPlayer") = {0};
+
+#ifndef RECTMENU_FONT_HEIGHT
+#define RECTMENU_FONT_HEIGHT   data.font_charPixHeight
+#define RECTMENU_QUIP_PARAMS   data.PlayerCommentBoxParams
+#define RECTMENU_QUIP_Y        (data.PlayerCommentBoxParams + 4)
+#define RECTMENU_BORDER_NORMAL sdata->battleSetup_Color_UI_1
+#define RECTMENU_BORDER_ALT    sdata->battleSetup_Color_UI_2
+#define RECTMENU_BOX_COLOR_0   sdata->DrawSolidBoxData[0]
+#define RECTMENU_BOX_COLOR_1   sdata->DrawSolidBoxData[1]
+#define RECTMENU_BOX_COLOR_2   sdata->DrawSolidBoxData[2]
+#define RECTMENU_ADV_RNG       sdata->advRng
+#define RECTMENU_DRAW_GT4      DecalHUD_DrawPolyGT4
 #endif
 
 
@@ -51,7 +53,7 @@ static const char s_rectMenuTimeFormat[] = "%ld:%ld%ld:%ld%ld";
 
 char *RECTMENU_DrawTime(s32 ticks)
 {
-	char *str = &RECTMENU_TIME_BUFFER[0];
+	char *str = &ghostStrTrackTime[0];
 	// NOTE(aalhendi): The timer runs at 960 ticks/second. Unsigned products retain
 	// MIPS word wrapping before the signed divisions, including long races.
 	sprintf(str, RECTMENU_TIME_FORMAT, CTR_PRINTF_PSX_LONG(ticks / 0xe100), CTR_PRINTF_PSX_LONG((ticks / 0x2580) % 6),
@@ -545,10 +547,10 @@ void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth)
 		{
 			background.y = titleHeight + (s16)(background.y + 6);
 		}
-		highlight = &GAME_MENU_HIGHLIGHT;
+		highlight = &menuRowHighlight_Normal;
 		if (menu->drawStyle & 0x10)
 		{
-			highlight = &RECTMENU_HIGHLIGHT_GREEN;
+			highlight = &menuRowHighlight_Green;
 		}
 		CTR_Box_DrawClearBox(&background, highlight, 1, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
 	}
@@ -584,13 +586,13 @@ void RECTMENU_ClearInput(void)
 {
 	s16 i;
 
-	sdata->AnyPlayerTap = 0;
-	sdata->AnyPlayerHold = 0;
+	AnyPlayerTap = 0;
+	AnyPlayerHold = 0;
 
 	for (i = 0; i < 4; i++)
 	{
-		RECTMENU_PLAYER_TAP[i] = 0;
-		RECTMENU_PLAYER_HOLD[i] = 0;
+		buttonTapPerPlayer[i] = 0;
+		buttonHeldPerPlayer[i] = 0;
 	}
 }
 
@@ -599,16 +601,16 @@ void RECTMENU_CollectInput(void)
 {
 	s16 i;
 	s16 numListen;
-	struct RectMenu *activeSub = sdata->activeSubMenu;
-	RECTMENU_ANY_TAP = 0;
-	RECTMENU_ANY_HOLD = 0;
+	struct RectMenu *activeSub = activeSubMenu;
+	AnyPlayerTap = 0;
+	AnyPlayerHold = 0;
 	numListen = (activeSub && (activeSub->state & ALL_PLAYERS_USE_MENU)) ? 4 : GAME_TRACKER->numPlyrNextGame;
 	for (i = 0; i < numListen; ++i)
 	{
-		RECTMENU_PLAYER_TAP[i] = GAMEPADS->gamepad[i].buttonsTapped;
-		RECTMENU_PLAYER_HOLD[i] = GAMEPADS->gamepad[i].buttonsHeldCurrFrame;
-		RECTMENU_ANY_TAP |= RECTMENU_PLAYER_TAP[i];
-		RECTMENU_ANY_HOLD |= RECTMENU_PLAYER_HOLD[i];
+		buttonTapPerPlayer[i] = GAMEPADS->gamepad[i].buttonsTapped;
+		buttonHeldPerPlayer[i] = GAMEPADS->gamepad[i].buttonsHeldCurrFrame;
+		AnyPlayerTap |= buttonTapPerPlayer[i];
+		AnyPlayerHold |= buttonHeldPerPlayer[i];
 	}
 }
 
@@ -625,9 +627,9 @@ s32 RECTMENU_ProcessInput(struct RectMenu *m)
 	{
 		selected = m->rowSelected;
 		row = &m->rows[m->rowSelected];
-		if (RECTMENU_ACTIVE_SUBMENU != m)
+		if (activeSubMenu != m)
 		{
-			RECTMENU_ACTIVE_SUBMENU = m;
+			activeSubMenu = m;
 			if (!(m->state & KEEP_INPUTS_IN_SUBMENU))
 			{
 				RECTMENU_ClearInput();
@@ -635,13 +637,13 @@ s32 RECTMENU_ProcessInput(struct RectMenu *m)
 		}
 		if (!(m->state & ALL_PLAYERS_USE_MENU))
 		{
-			button = RECTMENU_PLAYER_TAP[0];
+			button = buttonTapPerPlayer[0];
 		}
 		else
 		{
-			button = sdata->AnyPlayerTap;
+			button = AnyPlayerTap;
 		}
-		if (!(RECTMENU_PLAYER_HOLD[0] & (BTN_L1 | BTN_R1)))
+		if (!(buttonHeldPerPlayer[0] & (BTN_L1 | BTN_R1)))
 		{
 			if (button & RECTMENU_INPUT_MENU)
 			{
@@ -727,10 +729,10 @@ void RECTMENU_ProcessState(void)
 {
 	struct RectMenu *currMenu;
 	s16 width;
-	s16 remaining = RECTMENU_FRAMES_REMAINING;
+	s16 remaining = framesRemainingInMenu;
 	if (remaining)
 	{
-		RECTMENU_FRAMES_REMAINING = remaining - 1;
+		framesRemainingInMenu = remaining - 1;
 	}
 	if (sdata->ptrDesiredMenu)
 	{

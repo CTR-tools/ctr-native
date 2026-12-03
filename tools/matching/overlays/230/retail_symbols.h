@@ -24,7 +24,6 @@
 #define MM_TITLE_SOUNDS               mm_titleSounds
 #define MM_TITLE_INSTANCES            mm_titleInstances
 #define MM_MENU_MAIN                  mm_menuMain
-#define MM_GAME_BUTTON_TAPS           mm_gameButtonTaps
 #define MM_TITLE_MENU_STATE           mm_titleMenuState
 #define MM_TITLE_OBJECT_NAME          mm_titleObjectName
 #define MM_MENU_PLAYERS_1P2P          mm_menuPlayers1P2P
@@ -372,7 +371,6 @@ extern struct TitleCameraPathFrame *mm_titleCameraPath asm("D230+5456");
 extern struct TitleSoundCue mm_titleSounds[TITLE_SOUND_COUNT] asm("D230+992");
 extern struct TitleInstanceMeta mm_titleInstances[TITLE_INSTANCE_COUNT] asm("D230+796");
 extern struct RectMenu mm_menuMain asm("D230+92");
-extern u32 mm_gameButtonTaps[4] asm("sdata_static+55844");
 extern s16 mm_titleMenuState asm("D230+5432");
 extern const char mm_titleObjectName[8] asm("R230+28");
 extern struct RectMenu mm_menuPlayers1P2P asm("D230+156");

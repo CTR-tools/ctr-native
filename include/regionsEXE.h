@@ -3513,8 +3513,8 @@ struct sData
 	struct MetaDataBOSS *bossWeaponMeta;
 	char data10_aaaaa[4];
 
-	// 8008d8f0
-	b16 boolHasLoadedOptions;
+	// 8008d8f0: extracted to RaceConfig.c boolHasLoadedOptions
+	u16 pad_8008d8f0_boolHasLoadedOptions;
 
 	u16 typeTimer;
 
@@ -3533,10 +3533,8 @@ struct sData
 	// 8008d908
 	struct RectMenu *ptrActiveMenu;
 
-	// 8008d90c
-	// Never used to detect dead menu
-	s16 framesRemainingInMenu;
-	s16 padding_8008d90e;
+	// 8008d90c: extracted to RECTMENU.c framesRemainingInMenu
+	u8 pad_8008d90c_framesRemainingInMenu[4];
 
 	// 8008d910
 	int unk_8008d910;
@@ -3545,9 +3543,8 @@ struct sData
 	s16 advCharSelectIndex_curr;
 	s16 padding_8008d916;
 
-	// 8008d918
-	b16 boolSaveCupProgress;
-	s16 _pad_boolSaveCupProgress;
+	// 8008d918: extracted to TakeCupProgress.c boolSaveCupProgress
+	u8 pad_8008d918_boolSaveCupProgress[4];
 
 	// 8008d91c
 	s16 advCharSelectIndex_prev;
@@ -3574,13 +3571,8 @@ struct sData
 	// pressed X to select a character
 	u32 characterSelectFlags;
 
-	// 8008d938
-	// next is 0x236 or 0x237
-	// Must be some unused placeholder,
-	// both 0x236 and 0x237 are the same
-	// "Save your cup progress?"
-	s16 stringIndexSaveCupProgress;
-	s16 _pad_stringIndexSaveCupProgress;
+	// 8008d938: extracted to TakeCupProgress.c stringIndexSaveCupProgress
+	u8 pad_8008d938_stringIndexSaveCupProgress[4];
 
 	// 8008d93c
 	int unk_lala[2];
@@ -3590,17 +3582,8 @@ struct sData
 	b16 boolMemcardDataOutdated;
 	u16 padding_8008d946;
 
-	// 8008d948
-	Color menuRowHighlight_Green;
-
-	// 8008d94c
-	Color menuRowHighlight_Normal;
-
-	// 8008d950
-	int AnyPlayerTap;
-
-	// 8008d954
-	struct RectMenu *activeSubMenu;
+	// 8008d948..8008d957: extracted to RECTMENU.c menu/input globals
+	u8 pad_8008d948_rectMenuState[0x10];
 
 	// 8008d958: extracted to RefreshCard.c boolReplayHumanGhost
 	u8 pad_8008d958_boolReplayHumanGhost[4];
@@ -3632,8 +3615,8 @@ struct sData
 	//	etc
 	int frameCounter;
 
-	// 8008d974
-	int AnyPlayerHold;
+	// 8008d974: extracted to RECTMENU.c AnyPlayerHold
+	u8 pad_8008d974_AnyPlayerHold[4];
 
 	// 8008d978
 	// saving, loading, or deleting
@@ -3651,9 +3634,8 @@ struct sData
 	b16 boolError;
 	s16 padding_8008d986;
 
-	// 8008d988
-	// root counter
-	int rcntTotalUnits;
+	// 8008d988: extracted to Timer.c rcntTotalUnits
+	u8 pad_8008d988_rcntTotalUnits[4];
 
 	// 8008d98C
 	u32 flags_timeTrialEndOfRace;
@@ -3863,8 +3845,8 @@ struct sData
 	// 800990E4
 	struct Mempack mempack[4]; // each is 0x60 bytes
 
-	// 80099264 (time string at end of time trial race)
-	char ghostStrTrackTime[0x20];
+	// 80099264: extracted to RECTMENU.c ghostStrTrackTime
+	u8 pad_80099264_ghostStrTrackTime[0x20];
 
 	// 80099284
 	char ghostFileNameFinal[0x20];
@@ -3877,8 +3859,8 @@ struct sData
 	// dumped into RAM, right here
 	char memcardBytes[0x1680];
 
-	// 8009A964
-	int buttonHeldPerPlayer[4];
+	// 8009A964: extracted to RECTMENU.c buttonHeldPerPlayer
+	u8 pad_8009a964_buttonHeldPerPlayer[0x10];
 
 	// 8009A974
 	s16 battleSettings[6];
@@ -3886,8 +3868,8 @@ struct sData
 	// 8009A980
 	s16 characterIDs_backup[8];
 
-	// 8009A990
-	u32 buttonTapPerPlayer[4];
+	// 8009A990: extracted to RECTMENU.c buttonTapPerPlayer
+	u8 pad_8009a990_buttonTapPerPlayer[0x10];
 
 	// 8009A9A0
 	// 4 profiles, 3 instances per profile, 0x90 bytes total

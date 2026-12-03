@@ -1,20 +1,18 @@
 #include <common.h>
 
-#ifndef RACECONFIG_OPTIONS_LOADED
-#define RACECONFIG_OPTIONS_LOADED sdata->boolHasLoadedOptions
-#endif
+b16 boolHasLoadedOptions CTR_PSX_MATCH_SECTION(".sbss.boolHasLoadedOptions") = 0;
 
 void RaceConfig_LoadGameOptions(void)
 {
 	struct GameSave *save;
 	s16 i;
 
-	if (RACECONFIG_OPTIONS_LOADED != 0)
+	if (boolHasLoadedOptions != 0)
 	{
 		return;
 	}
 
-	RACECONFIG_OPTIONS_LOADED = 1;
+	boolHasLoadedOptions = 1;
 	i = 0;
 	save = &GAME_SAVE;
 

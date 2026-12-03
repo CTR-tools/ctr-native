@@ -11,7 +11,6 @@
 #define SUBMIT_NAME_MODE           sdata->selectProfileState.submitNameMode
 #define SUBMIT_NAME_UNICODE        data.unicodeAscii
 #define SUBMIT_NAME_SOUND_INDEX    data.soundIndexArray
-#define SUBMIT_NAME_TAPS           sdata->buttonTapPerPlayer
 #define SUBMIT_NAME_EDGE_COLOR     sdata->battleSetup_Color_UI_1
 #define SUBMIT_NAME_UNDERSCORE     sdata->str_underscore
 #define SUBMIT_NAME_DESIRED_MENU   sdata->ptrDesiredMenu
@@ -458,7 +457,7 @@ s16 SubmitName_DrawMenu(u16 string)
 	r.h = SUBMIT_NAME_PANEL_H;
 	RECTMENU_DrawInnerRect(&r, 0, SUBMIT_NAME_FRAME_TRACKER(gGT)->backBuffer->otMem.uiOT);
 
-	tap = SUBMIT_NAME_TAPS[0];
+	tap = buttonTapPerPlayer[0];
 
 #ifdef CTR_NATIVE
 	// NOTE(aalhendi): native keyboard shortcut; retail input remains gamepad-driven.

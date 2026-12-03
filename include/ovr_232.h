@@ -774,7 +774,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_PAUSE_PREVIOUS_PAGE     D232.pausePagePrev
 #define AH_PAUSE_CURRENT_PAGE      D232.pausePageCurr
 #define AH_PAUSE_FLIP_DIRECTION    D232.pausePageDir_dup
-#define AH_PAUSE_BUTTON_TAP        sdata->buttonTapPerPlayer[0]
 #define AH_PAUSE_THREAD_NAME       R232.s_PAUSE
 #define AH_PAUSE_INSTANCE_NAME     R232.s_pause
 #define AH_PAUSE_TOTAL_FORMAT      R232.s_format

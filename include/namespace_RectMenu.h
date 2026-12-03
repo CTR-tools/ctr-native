@@ -198,4 +198,18 @@ struct RectMenu
 CTR_STATIC_ASSERT(sizeof(struct MenuRow) == 6);
 CTR_STATIC_ASSERT(sizeof(struct RectMenu) == 0x2C);
 
+extern s16 framesRemainingInMenu;
+extern struct RectMenu *activeSubMenu;
+extern s16 stringIndexSaveCupProgress;
+// NOTE(aalhendi): External callers address these small globals absolutely on
+// PSX; the owning units override tap, hold, and cup-save flags to .sbss.
+extern b16 boolSaveCupProgress CTR_PSX_MATCH_SECTION(".bss");
+extern Color menuRowHighlight_Green CTR_PSX_MATCH_SECTION(".bss");
+extern Color menuRowHighlight_Normal CTR_PSX_MATCH_SECTION(".bss");
+extern s32 AnyPlayerTap CTR_PSX_MATCH_SECTION(".bss");
+extern s32 AnyPlayerHold CTR_PSX_MATCH_SECTION(".bss");
+extern char ghostStrTrackTime[0x20];
+extern s32 buttonHeldPerPlayer[4];
+extern u32 buttonTapPerPlayer[4];
+
 #endif

@@ -85,7 +85,7 @@ void AH_HintMenu_MenuProc(struct RectMenu *inputMenu)
 
 	if (!AH_HINT_MENU_VIEW)
 	{
-		u32 tapP1 = AH_PAUSE_BUTTON_TAP;
+		u32 tapP1 = buttonTapPerPlayer[0];
 		char **title;
 		s16 menuHeight;
 		s16 totalHeight;
@@ -193,7 +193,7 @@ void AH_HintMenu_MenuProc(struct RectMenu *inputMenu)
 		box.w = 0x21c;
 		box.y = (menu->rowSelected - AH_HINT_MENU_SCROLL) * 0x10 + 0x4f;
 		box.h = 0x11;
-		CTR_Box_DrawClearBox(&box, &GAME_MENU_HIGHLIGHT, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
+		CTR_Box_DrawClearBox(&box, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
 		// NOTE(aalhendi): Keep the frame arguments live through rectangle setup.
 		edgeRect = &box;
 		left = -0x14;
@@ -212,7 +212,7 @@ void AH_HintMenu_MenuProc(struct RectMenu *inputMenu)
 		box.w = 0x228;
 		box.h = totalHeight + 0x1b;
 		RECTMENU_DrawInnerRect(&box, 4, GAME_TRACKER->backBuffer->otMem.uiOT);
-		if (shouldClose || (AH_PAUSE_BUTTON_TAP & AH_HINTMENU_INPUT_CLOSE))
+		if (shouldClose || (buttonTapPerPlayer[0] & AH_HINTMENU_INPUT_CLOSE))
 		{
 			RECTMENU_ClearInput();
 			sdata->ptrDesiredMenu = MainFreeze_GetMenuPtr();
@@ -226,7 +226,7 @@ void AH_HintMenu_MenuProc(struct RectMenu *inputMenu)
 		AH_HintMenu_MaskPosRot();
 		if (AH_MASK_COOLDOWN > 0)
 			AH_MASK_COOLDOWN--;
-		if ((AH_PAUSE_BUTTON_TAP & AH_HINTMENU_INPUT_VIEW_EXIT) && ((s16)VehTalkMask_boolNoXA() || AH_MASK_COOLDOWN == 0))
+		if ((buttonTapPerPlayer[0] & AH_HINTMENU_INPUT_VIEW_EXIT) && ((s16)VehTalkMask_boolNoXA() || AH_MASK_COOLDOWN == 0))
 		{
 			AH_HINT_MENU_VIEW = false;
 			RECTMENU_ClearInput();
@@ -240,7 +240,7 @@ void AH_HintMenu_MenuProc(struct RectMenu *inputMenu)
 		box.w = exitBoxWidth;
 		box.y = textHeight + 0x4e;
 		box.h = 0x11;
-		CTR_Box_DrawClearBox(&box, &GAME_MENU_HIGHLIGHT, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
+		CTR_Box_DrawClearBox(&box, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
 		edgeRect = &box;
 		left = -0xe;
 		CTR_PSX_ORDER_VALUES(edgeRect, left);

@@ -513,7 +513,7 @@ void AH_Pause_Update(void)
 		}
 	}
 
-	tap = AH_PAUSE_BUTTON_TAP;
+	tap = buttonTapPerPlayer[0];
 
 	if ((tap & (BTN_RIGHT | BTN_LEFT)) != 0)
 	{

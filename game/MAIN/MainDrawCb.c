@@ -45,7 +45,7 @@ void MainDrawCb_Vsync()
 
 	// NOTE(aalhendi): Accumulate root-counter 1 units between VSync callbacks;
 	// Timer_GetTime_Total converts them through the retail 0x147e divisor.
-	GAME_RCNT_TOTAL_UNITS += GetRCnt(rootCounter);
+	rcntTotalUnits += GetRCnt(rootCounter);
 	rootCounter = 0xf2000001;
 	CTR_PSX_OBSERVE_VALUE(rootCounter);
 	ResetRCnt(rootCounter);

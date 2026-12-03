@@ -403,23 +403,23 @@ LAB_Battle_ValidSetup:
 	{
 		if (MM_BATTLE_ROW_HIGHLIGHTED == BATTLE_ROW_TEAMS)
 		{
-			if ((MM_GAME_BUTTON_TAPS[playerIndex] & BTN_LEFT) != 0)
+			if ((buttonTapPerPlayer[playerIndex] & BTN_LEFT) != 0)
 			{
 				if (BATTLE_VALID_TEAM_MIN < GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex])
 				{
 					OtherFX_Play(0, 1);
 					GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex]--;
 				}
-				MM_GAME_BUTTON_TAPS[playerIndex] = 0;
+				buttonTapPerPlayer[playerIndex] = 0;
 			}
-			if ((MM_GAME_BUTTON_TAPS[playerIndex] & BTN_RIGHT) != 0)
+			if ((buttonTapPerPlayer[playerIndex] & BTN_RIGHT) != 0)
 			{
 				if (GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex] < BATTLE_VALID_TEAM_MAX)
 				{
 					OtherFX_Play(0, 1);
 					GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex]++;
 				}
-				MM_GAME_BUTTON_TAPS[playerIndex] = 0;
+				buttonTapPerPlayer[playerIndex] = 0;
 			}
 		}
 	}
@@ -427,11 +427,11 @@ LAB_Battle_ValidSetup:
 
 	CTR_PSX_CLOBBER("$18");
 	// Process navigation only while the menu is fully in focus.
-	if ((MM_BATTLE_TRANSITION_STATE == IN_MENU) && ((MM_GAME_BUTTON_TAPS[0] & BATTLE_MENU_INPUT) != 0))
+	if ((MM_BATTLE_TRANSITION_STATE == IN_MENU) && ((buttonTapPerPlayer[0] & BATTLE_MENU_INPUT) != 0))
 	{
 		if (((s16)MM_BATTLE_EXPAND_MENU) < 0)
 		{
-			int buttonTapP1 = MM_GAME_BUTTON_TAPS[0];
+			int buttonTapP1 = buttonTapPerPlayer[0];
 			register u16 previousHighlightedRow CTR_PSX_REGISTER("$20") = MM_BATTLE_ROW_HIGHLIGHTED;
 			if ((buttonTapP1 & BTN_UP) != 0)
 			{
@@ -616,9 +616,9 @@ LAB_Battle_ValidSetup:
 							MM_BATTLE_TEAM_OF_EACH_PLAYER[playerIndex] = GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex];
 						}
 
-						MM_GAME_BUTTON_TAPS[1] = 0;
-						MM_GAME_BUTTON_TAPS[2] = 0;
-						MM_GAME_BUTTON_TAPS[3] = 0;
+						buttonTapPerPlayer[1] = 0;
+						buttonTapPerPlayer[2] = 0;
+						buttonTapPerPlayer[3] = 0;
 					}
 				}
 			}
@@ -999,8 +999,8 @@ LAB_Battle_ValidSetup:
 			teamHighlightRect.h = BATTLE_TEAM_HIGHLIGHT_H;
 			teamHighlightRect.x = MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currX + BATTLE_MENU_X_OFFSET;
 			teamHighlightRect.y = (MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_HIGHLIGHT_Y_OFFSET;
-			MM_DRAW_CLEAR_BOX(&teamHighlightRect, &GAME_MENU_HIGHLIGHT, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT,
-			                  &GAME_TRACKER->backBuffer->primMem);
+			MM_DRAW_CLEAR_BOX(&teamHighlightRect, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT,
+				              &GAME_TRACKER->backBuffer->primMem);
 		}
 		menuPanelRect.w = BATTLE_TEAM_PANEL_W;
 		menuPanelRect.h = BATTLE_TEAM_PANEL_H;
@@ -1148,7 +1148,7 @@ LAB_Battle_ValidSetup:
 					teamWidthScratch.weaponHighlightRect.x = weaponHighlightRectX;
 					teamWidthScratch.weaponHighlightRect.y =
 					    (menuPanelRect.y + ((signedHighlightedRow - BATTLE_ROW_WEAPON_TOP) * BATTLE_WEAPON_GRID_Y_STEP)) + BATTLE_WEAPON_HIGHLIGHT_Y_OFFSET;
-					MM_DRAW_CLEAR_BOX(&teamWidthScratch.weaponHighlightRect, &GAME_MENU_HIGHLIGHT, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT,
+					MM_DRAW_CLEAR_BOX(&teamWidthScratch.weaponHighlightRect, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT,
 					                  &GAME_TRACKER->backBuffer->primMem);
 				}
 			}

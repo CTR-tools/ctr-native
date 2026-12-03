@@ -25,7 +25,6 @@
 #define MAIN_FREEZE_NAMCO_ICON_OFFSETS    ctr_mainFreezeNamcoIconOffsets
 #define MAIN_FREEZE_NAMCO_ROWS            ctr_mainFreezeNamcoRows
 #define MAIN_FREEZE_NAMCO_ICON_COLORS     ctr_mainFreezeNamcoIconColors
-#define MAIN_FREEZE_BUTTON_TAPS           ctr_mainFreezeButtonTaps
 #define MAIN_FREEZE_MULTILINE_Y           ctr_mainFreezeMultilineY
 #define MAIN_FREEZE_ARROW_Y               ctr_mainFreezeArrowY
 #define MAIN_FREEZE_LOAD_TRIG_BASE(page, base, offset)                                            \
@@ -51,12 +50,10 @@
 #define MAIN_FREEZE_DISPLAY_VALUE    ctr_mainFreezeDisplayValue
 #define MAIN_FREEZE_LANGUAGE_STRINGS ctr_mainFreezeLanguageStrings
 #define MAIN_FREEZE_NAMCO_CENTER_Y   ctr_mainFreezeNamcoCenterY
-#define MAIN_FREEZE_OPTIONS_HOLD            ctr_mainFreezeOptionsHold
 #define MAIN_FREEZE_OPTIONS_HIGHLIGHTS      ctr_mainFreezeOptionsHighlights
 #define MAIN_FREEZE_OPTIONS_PAD_LABELS      ctr_mainFreezeOptionsPadLabels
 #define MAIN_FREEZE_OPTIONS_VIBRATION_MASKS ctr_mainFreezeOptionsVibrationMasks
 #define MAIN_FREEZE_OPTIONS_SLIDER_COLORS   ctr_mainFreezeOptionsSliderColors
-#define MAIN_FREEZE_OPTIONS_HIGHLIGHT_COLOR ctr_mainFreezeOptionsHighlightColor
 #define MAIN_FREEZE_OPTIONS_EDGE_COLOR      ctr_mainFreezeOptionsEdgeColor
 #include <common.h>
 extern char **ctr_mainFreezeLanguageStrings;
@@ -64,22 +61,16 @@ extern u16 ctr_mainFreezeNamcoCenterY;
 extern s32 ctr_mainFreezeWheelCenterY;
 extern s32 ctr_mainFreezeDisplayValue;
 
-#undef GAME_ANY_PLAYER_TAP
-#define GAME_ANY_PLAYER_TAP ctr_mainFreezeAnyPlayerTap
-
 extern struct GameTracker *ctr_mainFreezeGameTracker;
 extern struct GamepadSystem *ctr_mainFreezeGamepads;
-extern u32 ctr_mainFreezeOptionsHold asm("sdata_static+2568");
 extern __typeof__(data.Options_HighlightBar) ctr_mainFreezeOptionsHighlights asm("data+14756");
 extern __typeof__(data.Options_StringIDs_Gamepads) ctr_mainFreezeOptionsPadLabels asm("data+14716");
 extern __typeof__(data.gGT_gameMode1_VibPerPlayer) ctr_mainFreezeOptionsVibrationMasks asm("data+14700");
 extern __typeof__(data.Options_VolumeSlider_Colors) ctr_mainFreezeOptionsSliderColors asm("data+14736");
-extern Color ctr_mainFreezeOptionsHighlightColor asm("sdata_static+2528");
 extern u32 ctr_mainFreezeOptionsEdgeColor asm("sdata_static+1228");
 extern struct RectMenu *ctr_mainFreezeDesiredMenu asm("sdata_static+2488");
 extern MainMenuState ctr_mainFreezeMainMenuState asm("sdata_static+2576");
 extern u16 ctr_mainFreezeFrameCounterLow asm("sdata_static+2564");
-extern u32 ctr_mainFreezeAnyPlayerTap asm("sdata_static+2532");
 extern struct RacingWheelData ctr_mainFreezeWheelData[4] asm("data+14428");
 extern struct RaceWheelConfigOption ctr_mainFreezeDeadZoneOptions[4] asm("data+14520");
 extern struct RaceWheelConfigOption ctr_mainFreezeRangeOptions[5] asm("data+14544");
@@ -91,7 +82,6 @@ extern s16 ctr_mainFreezeNamcoGeometry[0x18] asm("data+14652");
 extern s16 ctr_mainFreezeNamcoIconOffsets[6] asm("data+14688");
 extern s16 ctr_mainFreezeNamcoRows[6] asm("data+14664");
 extern s16 ctr_mainFreezeNamcoIconColors[6] asm("data+14676");
-extern u32 ctr_mainFreezeButtonTaps[4] asm("sdata_static+55844");
 extern s16 ctr_mainFreezeMultilineY[4] asm("sdata_static+884");
 extern s16 ctr_mainFreezeArrowY[4] asm("sdata_static+892");
 extern struct TrigTable ctr_mainFreezeTrigTable[0x400] asm("data+15360");

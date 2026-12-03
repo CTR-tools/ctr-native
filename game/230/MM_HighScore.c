@@ -1221,25 +1221,25 @@ LAB_HIGHSCORE_TRANSITION_DONE:
 	}
 
 LAB_HIGHSCORE_PROCESS_INPUT:
-	if ((MM_GAME_BUTTON_TAPS[0] & BTN_UP) != 0)
+	if ((buttonTapPerPlayer[0] & BTN_UP) != 0)
 	{
 		if (MM_HIGHSCORE_MENU.rowSelected == 1)
 		{
 			videoResetRequested = true;
 		}
 	}
-	else if (((MM_GAME_BUTTON_TAPS[0] & BTN_DOWN) != 0) && (MM_HIGHSCORE_MENU.rowSelected < 1))
+	else if (((buttonTapPerPlayer[0] & BTN_DOWN) != 0) && (MM_HIGHSCORE_MENU.rowSelected < 1))
 	{
 		videoResetRequested = true;
 	}
 
-	if ((MM_GAME_BUTTON_TAPS[0] & (BTN_SQUARE_one | BTN_TRIANGLE)) != 0)
+	if ((buttonTapPerPlayer[0] & (BTN_SQUARE_one | BTN_TRIANGLE)) != 0)
 	{
 		videoResetRequested = true;
 		OtherFX_Play(2, 1);
 		MM_HIGHSCORE_TRANSITION_STATE = EXITING_MENU;
 	}
-	else if ((MM_GAME_BUTTON_TAPS[0] & BTN_LEFT) != 0)
+	else if ((buttonTapPerPlayer[0] & BTN_LEFT) != 0)
 	{
 		b32 trackOpen;
 		videoResetRequested = true;
@@ -1255,7 +1255,7 @@ LAB_HIGHSCORE_PROCESS_INPUT:
 			trackOpen = MM_TrackSelect_boolTrackOpen(MM_ARCADE_TRACKS + MM_HIGHSCORE_TARGET_TRACK);
 		} while (!trackOpen);
 	}
-	else if ((MM_GAME_BUTTON_TAPS[0] & BTN_RIGHT) != 0)
+	else if ((buttonTapPerPlayer[0] & BTN_RIGHT) != 0)
 	{
 		b32 trackOpen;
 		videoResetRequested = true;

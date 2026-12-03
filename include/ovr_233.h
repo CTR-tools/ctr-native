@@ -668,7 +668,6 @@ extern struct OverlayDATA_233 D233;
 #define CS_GARAGE_CURRENT      (sdata->advCharSelectIndex_curr)
 #define CS_GARAGE_PREVIOUS     (sdata->advCharSelectIndex_prev)
 #define CS_FRAME_COUNTER_LOW   ((u16)sdata->frameCounter)
-#define CS_BUTTONS_HOLD        (sdata->AnyPlayerHold)
 #define CS_DESIRED_MENU        (sdata->ptrDesiredMenu)
 #endif
 

@@ -307,12 +307,12 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 		                     ((Color *)CS_COLOR_POINTERS[arrowColor])[2], ((Color *)CS_COLOR_POINTERS[arrowColor])[3], 0, GARAGE_CHARACTER_ARROW_SCALE, 0);
 
 		if (((GAME_TRACKER->renderFlags & RENDER_FLAG_CHECKERED_FLAG) != 0) ||
-		    (((GAME_ANY_PLAYER_TAP & GARAGE_INPUT_MENU) == 0) && ((CS_BUTTONS_HOLD & GARAGE_INPUT_HORIZONTAL) == 0)))
+		    (((AnyPlayerTap & GARAGE_INPUT_MENU) == 0) && ((AnyPlayerHold & GARAGE_INPUT_HORIZONTAL) == 0)))
 		{
 			goto update_garage_camera;
 		}
 
-		if ((CS_BUTTONS_HOLD & GARAGE_INPUT_HORIZONTAL) != 0)
+		if ((AnyPlayerHold & GARAGE_INPUT_HORIZONTAL) != 0)
 		{
 			// erase animated bars
 
@@ -325,13 +325,13 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 			// Play Sound
 			OtherFX_Play(0, 1);
 
-			if (CS_BUTTONS_HOLD & BTN_LEFT)
+			if (AnyPlayerHold & BTN_LEFT)
 			{
 				CS_GARAGE_PREVIOUS = CS_GARAGE_CURRENT;
 				CS_GARAGE_CURRENT = (CS_GARAGE_CURRENT - 1) & 7;
 				Garage_MoveLR(CS_GARAGE_CURRENT);
 			}
-			else if (CS_BUTTONS_HOLD & BTN_RIGHT)
+			else if (AnyPlayerHold & BTN_RIGHT)
 			{
 				CS_GARAGE_PREVIOUS = CS_GARAGE_CURRENT;
 				CS_GARAGE_CURRENT = (CS_GARAGE_CURRENT + 1) & 7;
@@ -351,7 +351,7 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 		}
 		else
 		{
-			if ((GAME_ANY_PLAYER_TAP & GARAGE_INPUT_CONFIRM) != 0)
+			if ((AnyPlayerTap & GARAGE_INPUT_CONFIRM) != 0)
 			{
 				// First confirm selects the character; a second confirm skips the wait.
 				switch (CS_GARAGE_SELECTED)
@@ -381,7 +381,7 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 			else
 			{
 				// If you press Triangle or Square
-				if ((GAME_ANY_PLAYER_TAP & GARAGE_INPUT_BACK) != 0)
+				if ((AnyPlayerTap & GARAGE_INPUT_BACK) != 0)
 				{
 					// Play Sound
 					OtherFX_Play(2, 1);

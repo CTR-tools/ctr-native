@@ -163,7 +163,7 @@ void UI_CupStandings_InputAndDraw(void)
 	if ((sdata->framesSinceRaceEnded < UI_CUP_STANDINGS_QUICK_SKIP_FRAME) &&
 
 	    // If you press Cross or Circle
-	    ((GAME_ANY_PLAYER_TAP & UI_CUP_STANDINGS_CONFIRM_BUTTONS) != 0))
+	    ((AnyPlayerTap & UI_CUP_STANDINGS_CONFIRM_BUTTONS) != 0))
 	{
 		sdata->framesSinceRaceEnded = UI_CUP_STANDINGS_QUICK_SKIP_FRAME;
 		sdata->numIconsEOR = GAME_TRACKER->numPlyrCurrGame + GAME_TRACKER->numBotsNextGame;
@@ -714,7 +714,7 @@ void UI_CupStandings_InputAndDraw(void)
 			                        JUSTIFY_CENTER | ORANGE),
 
 			     // If you press Cross or Circle
-			     (GAME_ANY_PLAYER_TAP & UI_CUP_STANDINGS_CONFIRM_BUTTONS) != 0))
+			     (AnyPlayerTap & UI_CUP_STANDINGS_CONFIRM_BUTTONS) != 0))
 			{
 				// Timer
 				sdata->framesSinceRaceEnded = UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME;

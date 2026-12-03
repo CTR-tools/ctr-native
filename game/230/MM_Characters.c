@@ -1021,7 +1021,7 @@ dontDrawSelectCharacter:
 
 		if ((MM_CHARACTER_SELECT_MENU_STATE == IN_MENU) &&
 		    // If you press the D-Pad, or Cross, Square, Triangle, Circle
-		    (((button = MM_GAME_BUTTON_TAPS[playerIndex]) & (MM_CHARACTER_SELECT_INPUT_DPAD | MM_CHARACTER_SELECT_INPUT_MENU)) != 0))
+		    (((button = buttonTapPerPlayer[playerIndex]) & (MM_CHARACTER_SELECT_INPUT_DPAD | MM_CHARACTER_SELECT_INPUT_MENU)) != 0))
 		{
 			playerSelectedBeforeInput = (((int)(s16)MM_CHARACTER_SELECT_FLAGS >> playerIndex) & 1U) != 0;
 
@@ -1206,7 +1206,7 @@ dontDrawSelectCharacter:
 				}
 
 				// If this player pressed Cross or Circle
-				if ((MM_GAME_BUTTON_TAPS[playerIndex] & MM_CHARACTER_SELECT_INPUT_CONFIRM) != 0)
+				if ((buttonTapPerPlayer[playerIndex] & MM_CHARACTER_SELECT_INPUT_CONFIRM) != 0)
 				{
 					u8 numPlyrNextGame;
 					u32 selectedPlayerMask;
@@ -1234,7 +1234,7 @@ dontDrawSelectCharacter:
 				    (playerIndex == 0) &&
 
 				    // if you press Square or Triangle
-				    ((MM_GAME_BUTTON_TAPS[0] & MM_CHARACTER_SELECT_INPUT_BACK) != 0))
+				    ((buttonTapPerPlayer[0] & MM_CHARACTER_SELECT_INPUT_BACK) != 0))
 				{
 					// return to main menu
 					MM_CHARACTER_SELECT_EXITS_FORWARD = 0;
@@ -1255,7 +1255,7 @@ dontDrawSelectCharacter:
 			}
 
 			// clear input
-			MM_GAME_BUTTON_TAPS[playerIndex] = 0;
+			buttonTapPerPlayer[playerIndex] = 0;
 		}
 
 		candidateIconIndex = (s16)candidateIcon;

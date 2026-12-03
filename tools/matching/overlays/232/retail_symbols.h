@@ -17,7 +17,6 @@
 #define AH_PAUSE_PREVIOUS_PAGE     ah_pausePreviousPage
 #define AH_PAUSE_CURRENT_PAGE      ah_pauseCurrentPage
 #define AH_PAUSE_FLIP_DIRECTION    ah_pauseFlipDirection
-#define AH_PAUSE_BUTTON_TAP        ah_pauseButtonTap
 #define AH_PAUSE_THREAD_NAME       ah_pauseThreadName
 #define AH_PAUSE_INSTANCE_NAME     ah_pauseInstanceName
 #define AH_PAUSE_TOTAL_FORMAT      ah_pauseTotalFormat
@@ -129,7 +128,6 @@ extern __typeof__(D232.pausePageTimer) ah_pauseTimer asm("D232+1906");
 extern __typeof__(D232.pausePagePrev) ah_pausePreviousPage asm("D232+1908");
 extern __typeof__(D232.pausePageCurr) ah_pauseCurrentPage asm("D232+1910");
 extern __typeof__(D232.pausePageDir_dup) ah_pauseFlipDirection asm("D232+1912");
-extern __typeof__(sdata->buttonTapPerPlayer[0]) ah_pauseButtonTap asm("sdata_static+55844");
 extern __typeof__(R232.s_PAUSE) ah_pauseThreadName asm("R232+144");
 extern __typeof__(R232.s_pause) ah_pauseInstanceName asm("R232+152");
 extern __typeof__(R232.s_format) ah_pauseTotalFormat asm("R232+136");

@@ -482,7 +482,7 @@ void AA_EndEvent_DrawMenu(void)
 		}
 
 		// If you do not "Press X to continue"
-		if ((GAME_ANY_PLAYER_TAP & AA_CONFIRM_BUTTON_MASK) == 0)
+		if ((AnyPlayerTap & AA_CONFIRM_BUTTON_MASK) == 0)
 		{
 			return;
 		}
@@ -543,7 +543,7 @@ void AA_EndEvent_DrawMenu(void)
 
 race_won:
 	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
-	if ((GAME_ANY_PLAYER_TAP & AA_CONFIRM_BUTTON_MASK) == 0)
+	if ((AnyPlayerTap & AA_CONFIRM_BUTTON_MASK) == 0)
 	{
 		return;
 	}
@@ -646,7 +646,7 @@ race_lost:
 	{
 		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
-		if ((GAME_ANY_PLAYER_TAP & AA_CONFIRM_BUTTON_MASK) != 0)
+		if ((AnyPlayerTap & AA_CONFIRM_BUTTON_MASK) != 0)
 		{
 			RECTMENU_ClearInput();
 			RECTMENU_Show(&gameMenuRetryExit);
@@ -715,7 +715,7 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 	    (driver->framesSinceRaceEnded_forThisDriver < AA_TIME_DISPLAY_SKIP_FRAME) &&
 
 	    // If you press Cross or Circle
-	    ((GAME_ANY_PLAYER_TAP & AA_CONFIRM_BUTTON_MASK) != 0) &&
+	    ((AnyPlayerTap & AA_CONFIRM_BUTTON_MASK) != 0) &&
 
 	    // only one player
 	    (gGT->numPlyrCurrGame == 1))

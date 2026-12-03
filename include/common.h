@@ -55,13 +55,11 @@
 #define GAME_BOSS_WEAPON_METADATA    (data.bossWeaponMetaPtr)
 #define GAME_FRAMES_SINCE_RACE_ENDED (sdata->framesSinceRaceEnded)
 #define GAME_MENU_READY              (sdata->menuReadyToPass)
-#define GAME_ANY_PLAYER_TAP          (sdata->AnyPlayerTap)
 #define GAME_ADV_PROGRESS            (sdata->advProgress)
 #define GAME_ADV_RNG                 (sdata->advRng)
 #define GAME_SAVE                    (sdata->gameSave)
 #define GAME_PROGRESS                (GAME_SAVE.progress)
 #define GAMEPADS                     (sdata->gGamepads)
-#define GAME_MENU_HIGHLIGHT          (sdata->menuRowHighlight_Normal)
 #define GAME_ADD_CONFIG_0            (sdata->Loading.OnBegin.AddBitsConfig0)
 #define GAME_REMOVE_CONFIG_0         (sdata->Loading.OnBegin.RemBitsConfig0)
 #define GAME_ADD_CONFIG_8            (sdata->Loading.OnBegin.AddBitsConfig8)
@@ -174,9 +172,10 @@
 #ifndef GAME_FRAME_COUNTER_LOW
 #define GAME_FRAME_COUNTER_LOW ((u16)sdata->frameCounter)
 #endif
-#ifndef GAME_RCNT_TOTAL_UNITS
-#define GAME_RCNT_TOTAL_UNITS (sdata->rcntTotalUnits)
-#endif
+// NOTE(aalhendi): MainDrawCb addresses the root-counter total absolutely on
+// PSX while Timer.c overrides to .sbss.
+extern s32 rcntTotalUnits CTR_PSX_MATCH_SECTION(".bss");
+extern b16 boolHasLoadedOptions;
 #ifndef GAME_BANK_LOAD_STAGE_INITIAL
 #define GAME_BANK_LOAD_STAGE_INITIAL (sdata->bankLoadStage)
 #endif

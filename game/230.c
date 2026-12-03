@@ -20,7 +20,6 @@
 #define MM_TITLE_SOUNDS                                   (D230.titleSounds)
 #define MM_TITLE_INSTANCES                                (D230.titleInstances)
 #define MM_MENU_MAIN                                      (D230.menuMainMenu)
-#define MM_GAME_BUTTON_TAPS                               (sdata->buttonTapPerPlayer)
 #define MM_TITLE_MENU_STATE                               (D230.titleMenuState)
 #define MM_TITLE_OBJECT_NAME                              (R230.s_title)
 #define MM_MENU_PLAYERS_1P2P                              (D230.menuPlayers1P2P)

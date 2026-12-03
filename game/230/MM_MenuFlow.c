@@ -671,7 +671,7 @@ void MM_ResetAllMenus(void)
 	}
 
 	// unused
-	sdata_static.framesRemainingInMenu = MM_MENU_RESET_DONE_FRAMES;
+	framesRemainingInMenu = MM_MENU_RESET_DONE_FRAMES;
 }
 
 void MM_JumpTo_Title_Returning(void)

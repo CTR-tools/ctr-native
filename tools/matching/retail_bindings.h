@@ -99,13 +99,11 @@
 #define GAME_BOSS_WEAPON_METADATA                            ctr_bossWeaponMetaPtr
 #define GAME_FRAMES_SINCE_RACE_ENDED                         ctr_framesSinceRaceEnded
 #define GAME_MENU_READY                                      ctr_menuReady
-#define GAME_ANY_PLAYER_TAP                                  ctr_anyPlayerTap
 #define GAME_ADV_PROGRESS                                    ctr_advProgress
 #define GAME_ADV_RNG                                         ctr_advRng
 #define GAME_SAVE                                            ctr_gameSave
 #define GAME_PROGRESS                                        (GAME_SAVE.progress)
 #define GAMEPADS                                             ctr_gamepads
-#define GAME_MENU_HIGHLIGHT                                  ctr_menuHighlight
 #define GAME_ADD_CONFIG_0                                    ctr_addConfig0
 #define GAME_REMOVE_CONFIG_0                                 ctr_removeConfig0
 #define GAME_ADD_CONFIG_8                                    ctr_addConfig8
@@ -376,9 +374,6 @@
 #define HOWL_OTHER_FX_VOLUME       ctr_otherFxVolume
 #define HOWL_OTHER_FX_VOICE_VOLUME ctr_otherFxVoiceVolume
 
-// --- raceconfig/retail_symbols.h ---
-#define RACECONFIG_OPTIONS_LOADED raceConfigOptionsLoaded
-
 // --- raceflag/retail_symbols.h ---
 #define RACE_FLAG_LOADING_STAGE raceFlagLoadingStage
 #define RACE_FLAG_CAN_DRAW      raceFlagCanDraw
@@ -387,9 +382,6 @@
 #define RACE_FLAG_TRIG          raceFlagTrig
 
 // --- rectmenu/retail_symbols.h ---
-#define RECTMENU_TIME_BUFFER      rectMenuTimeBuffer
-#define RECTMENU_PLAYER_TAP       rectMenuPlayerTap
-#define RECTMENU_PLAYER_HOLD      rectMenuPlayerHold
 #define RECTMENU_FONT_HEIGHT      rectMenuFontHeight
 #define RECTMENU_QUIP_PARAMS      rectMenuQuipParams
 #define RECTMENU_QUIP_Y           rectMenuQuipY
@@ -398,11 +390,6 @@
 #define RECTMENU_BOX_COLOR_0      rectMenuBoxColor0
 #define RECTMENU_BOX_COLOR_1      rectMenuBoxColor1
 #define RECTMENU_BOX_COLOR_2      rectMenuBoxColor2
-#define RECTMENU_HIGHLIGHT_GREEN  rectMenuHighlightGreen
-#define RECTMENU_ANY_TAP          rectMenuAnyTap
-#define RECTMENU_ANY_HOLD         rectMenuAnyHold
-#define RECTMENU_ACTIVE_SUBMENU   rectMenuActiveSub
-#define RECTMENU_FRAMES_REMAINING rectMenuFramesRemaining
 #define RECTMENU_ADV_RNG          rectMenuAdvRng
 #define RECTMENU_DRAW_GT4         rectMenuDrawGT4
 
@@ -423,7 +410,6 @@
 #define SELECT_PROFILE_MEMCARD_BUFFER       ctr_selectProfileMemcardBuffer
 #define SELECT_PROFILE_MESSAGE_RECT_BYTES   ctr_selectProfileMessageRectBytes
 #define SELECT_PROFILE_FREE_BYTES           ctr_selectProfileFreeBytes
-#define SELECT_PROFILE_SAVE_CUP             ctr_selectProfileSaveCup
 #define SELECT_PROFILE_UNK_8008D928         ctr_selectProfileUnk8008d928
 #define SELECT_PROFILE_DATA_OUTDATED        ctr_selectProfileDataOutdated
 #define SELECT_PROFILE_UNK_8008D95C         ctr_selectProfileUnk8008d95c
@@ -453,8 +439,6 @@
 #define SELECT_PROFILE_INSTANCE_NAME        ctr_selectProfileInstanceName
 #define SELECT_PROFILE_RED_COLOR            ctr_selectProfileRedColor
 #define SELECT_PROFILE_GHOST_COLOR          ctr_selectProfileGhostColor
-#define SELECT_PROFILE_HIGHLIGHT_NORMAL     ctr_selectProfileHighlightNormal
-#define SELECT_PROFILE_HIGHLIGHT_GREEN      ctr_selectProfileHighlightGreen
 #define SELECT_PROFILE_GREY_COLOR           ctr_selectProfileGreyColor
 #define SELECT_PROFILE_GREEN_COLOR          ctr_selectProfileGreenColor
 #define SELECT_PROFILE_PERCENT_TEXT         ((char *)&ctr_selectProfilePercentText)
@@ -471,7 +455,6 @@
 #define SELECT_PROFILE_TIMER_SAVE_COMPLETE  ctr_selectProfileTimerSaveComplete
 #define SELECT_PROFILE_ACTION               ctr_selectProfileAction
 #define SELECT_PROFILE_SCREEN_TEXT          ctr_selectProfileScreenText
-#define SELECT_PROFILE_BUTTON_TAP           (ctr_selectProfileButtonTap[0])
 #define SELECT_PROFILE_ROW_BACKUP           ctr_selectProfileRowBackup
 
 // --- submit-name/retail_symbols.h ---
@@ -479,19 +462,11 @@
 #define SUBMIT_NAME_MODE           ctr_submitNameMode
 #define SUBMIT_NAME_UNICODE        ctr_submitNameUnicode
 #define SUBMIT_NAME_SOUND_INDEX    ctr_submitNameSoundIndex
-#define SUBMIT_NAME_TAPS           ctr_submitNameTaps
 #define SUBMIT_NAME_EDGE_COLOR     ctr_submitNameEdgeColor
 #define SUBMIT_NAME_UNDERSCORE     ctr_submitNameUnderscore
 #define SUBMIT_NAME_DESIRED_MENU   ctr_submitNameDesiredMenu
 #define SUBMIT_NAME_MENU_GHOST     ctr_submitNameMenuGhost
 #define SUBMIT_NAME_MENU_ADVENTURE ctr_submitNameMenuAdventure
-
-// --- take-cup-progress/retail_symbols.h ---
-#define CUP_PROGRESS_STRING cupProgressString
-#define CUP_PROGRESS_SAVE   cupProgressSave
-
-// --- timer/retail_symbols.h ---
-#define TIMER_TOTAL_UNITS timerTotalUnits
 
 // --- ui-cup-standings/retail_symbols.h ---
 #define GAME_CUP_TRACK_FORMAT ctr_cupTrackFormat
@@ -784,12 +759,10 @@ extern struct MetaDataBOSS *ctr_bossWeaponMetaPtr[5] asm(RETAIL_BOSS_WEAPON_META
 
 extern s32 ctr_framesSinceRaceEnded asm("sdata_static+1472");
 extern s32 ctr_menuReady asm("sdata_static+1360");
-extern s32 ctr_anyPlayerTap asm("sdata_static+2532");
 extern struct AdvProgress ctr_advProgress asm("sdata_static+11320");
 extern struct RngDeadCoedState ctr_advRng asm("sdata_static+1788");
 extern struct GameSave ctr_gameSave asm(RETAIL_GAME_SAVE_ASM_NAME);
 extern struct GamepadSystem *ctr_gamepads asm("sdata_static+836");
-extern Color ctr_menuHighlight asm("sdata_static+2528");
 extern u32 ctr_addConfig0 asm(RETAIL_ADD_CONFIG_0_ASM_NAME);
 extern u32 ctr_removeConfig0 asm("sdata_static+408");
 extern u32 ctr_addConfig8 asm("sdata_static+412");
@@ -1053,9 +1026,6 @@ extern u8 ctr_otherFxVoiceVolume asm("sdata_static+2128");
 // NOTE(aalhendi): SDK setters and CD initialization own distinct stored register pointers.
 extern volatile u16 *psxSpuSdkRegs asm("data+47636");
 
-// --- raceconfig/retail_symbols.h ---
-extern b16 raceConfigOptionsLoaded;
-
 // --- raceflag/retail_symbols.h ---
 extern s32 raceFlagLoadingStage asm("sdata_static+396");
 extern b16 raceFlagCanDraw;
@@ -1064,9 +1034,6 @@ extern s32 raceFlagWave[5] asm("data+20800");
 extern struct TrigTable raceFlagTrig[0x400] asm("data+15360");
 
 // --- rectmenu/retail_symbols.h ---
-extern char rectMenuTimeBuffer[32] asm("sdata_static+49912");
-extern u32 rectMenuPlayerTap[4] asm("sdata_static+55844");
-extern s32 rectMenuPlayerHold[4] asm("sdata_static+55800");
 extern s16 rectMenuFontHeight[FONT_NUM] asm("data+6600");
 extern s16 rectMenuQuipParams[8] asm("data+20820");
 extern s16 rectMenuQuipY[4] asm("data+20828");
@@ -1076,14 +1043,6 @@ extern Color rectMenuBoxColor0 asm("sdata_static+1268");
 extern Color rectMenuBoxColor1 asm("sdata_static+1272");
 extern Color rectMenuBoxColor2 asm("sdata_static+1276");
 extern struct RngDeadCoedState rectMenuAdvRng asm("sdata_static+1788");
-extern Color rectMenuHighlightGreen asm("sdata_static+2524");
-
-// NOTE(aalhendi): The resident callers use these small symbols through $gp;
-// their addresses are supplied by the matching target, without new storage.
-extern s16 rectMenuFramesRemaining;
-extern s32 rectMenuAnyTap;
-extern s32 rectMenuAnyHold;
-extern struct RectMenu *rectMenuActiveSub;
 
 // NOTE(aalhendi): This wrapper zero-extends the byte transparency and sign-extends
 // the short scale into caller-wide arguments; DecalHUD consumes their low bits.
@@ -1111,7 +1070,6 @@ extern char ctr_refreshCardFinalName[0x20] asm("sdata_static+49944");
 extern void *ctr_selectProfileMemcardBuffer asm("1288($28)");
 extern char ctr_selectProfileMessageRectBytes[] asm("sdata_static+1336");
 extern s32 ctr_selectProfileFreeBytes asm("sdata_static+2368");
-extern b16 ctr_selectProfileSaveCup asm("2476($28)");
 extern b16 ctr_selectProfileUnk8008d928 asm("2492($28)");
 extern b16 ctr_selectProfileDataOutdated asm("2520($28)");
 extern b16 ctr_selectProfileUnk8008d95c asm("2544($28)");
@@ -1146,8 +1104,6 @@ extern s16 ctr_selectProfileSpinOffset[] asm("data+21356");
 extern struct RectMenu *ctr_selectProfileDesiredMenu asm("2488($28)");
 extern s32 ctr_selectProfileRedColor asm("sdata_static+1328");
 extern s32 ctr_selectProfileGhostColor asm("sdata_static+1332");
-extern Color ctr_selectProfileHighlightNormal asm("sdata_static+2528");
-extern Color ctr_selectProfileHighlightGreen asm("sdata_static+2524");
 extern s32 ctr_selectProfileGreyColor asm("sdata_static+1316");
 extern s32 ctr_selectProfileGreenColor asm("sdata_static+1320");
 extern s32 ctr_selectProfilePercentText asm("sdata_static+1324");
@@ -1166,8 +1122,6 @@ extern s16 ctr_selectProfileTimeoutPrompt asm("2454($28)");
 extern s16 ctr_selectProfileTimerSaveComplete asm("2456($28)");
 extern s16 ctr_selectProfileAction asm("2572($28)");
 extern s16 ctr_selectProfileScreenText asm("1294($28)");
-// NOTE(aalhendi): Preserve the array shape so GCC retains its address across calls.
-extern u32 ctr_selectProfileButtonTap[4] asm("sdata_static+55844");
 extern s32 ctr_selectProfileRowBackup asm("sdata_static+2000");
 
 // --- submit-name/retail_symbols.h ---
@@ -1176,21 +1130,12 @@ extern __typeof__(sdata->typeTimer) ctr_submitNameTypeTimer asm("2438($28)");
 extern __typeof__(sdata->selectProfileState.submitNameMode) ctr_submitNameMode asm("2458($28)");
 extern __typeof__(data.unicodeAscii) ctr_submitNameUnicode asm("data+21492");
 extern __typeof__(data.soundIndexArray) ctr_submitNameSoundIndex asm("data+21572");
-extern __typeof__(sdata->buttonTapPerPlayer) ctr_submitNameTaps asm("sdata_static+55844");
 extern __typeof__(sdata->battleSetup_Color_UI_1) ctr_submitNameEdgeColor asm("sdata_static+1228");
 // NOTE(aalhendi): Incomplete bounds preserve the address scheduling of this char[4] field.
 extern char ctr_submitNameUnderscore[] asm("sdata_static+1344");
 extern __typeof__(sdata->ptrDesiredMenu) ctr_submitNameDesiredMenu asm("2488($28)");
 extern __typeof__(data.menuGhostSelection) ctr_submitNameMenuGhost asm("data+21012");
 extern __typeof__(data.menuFourAdvProfiles) ctr_submitNameMenuAdventure asm("data+20968");
-
-// --- take-cup-progress/retail_symbols.h ---
-extern s16 cupProgressString;
-extern b16 cupProgressSave;
-
-// --- timer/retail_symbols.h ---
-// NOTE(aalhendi): The counter accumulator is an individual small-data global.
-extern s32 timerTotalUnits;
 
 // --- ui-cup-standings/retail_symbols.h ---
 // NOTE(aalhendi): This format is the existing nine-byte UI_RaceStart owner,

@@ -23,12 +23,6 @@
 #ifndef MAIN_FREEZE_OPTIONS_SLIDER_COLORS
 #define MAIN_FREEZE_OPTIONS_SLIDER_COLORS data.Options_VolumeSlider_Colors
 #endif
-#ifndef MAIN_FREEZE_OPTIONS_HOLD
-#define MAIN_FREEZE_OPTIONS_HOLD sdata->AnyPlayerHold
-#endif
-#ifndef MAIN_FREEZE_OPTIONS_HIGHLIGHT_COLOR
-#define MAIN_FREEZE_OPTIONS_HIGHLIGHT_COLOR sdata->menuRowHighlight_Normal
-#endif
 #ifndef MAIN_FREEZE_OPTIONS_EDGE_COLOR
 #define MAIN_FREEZE_OPTIONS_EDGE_COLOR sdata->battleSetup_Color_UI_1
 #endif
@@ -311,9 +305,6 @@ static inline int MainFreeze_ConfigSin(u32 angle)
 #ifndef MAIN_FREEZE_RANGE_OPTIONS
 #define MAIN_FREEZE_RANGE_OPTIONS data.raceConfig_Range
 #endif
-#ifndef MAIN_FREEZE_BUTTON_TAPS
-#define MAIN_FREEZE_BUTTON_TAPS sdata->buttonTapPerPlayer
-#endif
 #ifndef MAIN_FREEZE_MULTILINE_Y
 #define MAIN_FREEZE_MULTILINE_Y sdata->posY_MultiLine
 #endif
@@ -343,7 +334,7 @@ void MainFreeze_ConfigSetupEntry(void)
 	s16 pageIndex;
 	u16 pageRaw;
 
-	if ((GAME_ANY_PLAYER_TAP & (BTN_TRIANGLE | BTN_SQUARE_one)) != 0)
+	if ((AnyPlayerTap & (BTN_TRIANGLE | BTN_SQUARE_one)) != 0)
 	{
 		*(volatile b16 *)&sdata->boolOpenWheelConfig = false;
 		return;
@@ -384,7 +375,7 @@ void MainFreeze_ConfigSetupEntry(void)
 		DecalFont_DrawMultiLine(strings[LNG_CENTER_THE_CONTROLLER_AND_PRESS_BUTTON], textX, textY, 0x1cc, FONT_BIG, JUSTIFY_CENTER);
 
 		ownerIndex = sdata->gamepadID_OwnerRaceWheelConfig;
-		if ((MAIN_FREEZE_BUTTON_TAPS[ownerIndex] & (BTN_CIRCLE | BTN_CROSS_one)) != 0)
+		if ((buttonTapPerPlayer[ownerIndex] & (BTN_CIRCLE | BTN_CROSS_one)) != 0)
 		{
 			(*(volatile s16 *)&sdata->raceWheelConfigPageIndex)++;
 			if (namcoIndex)
@@ -404,7 +395,7 @@ void MainFreeze_ConfigSetupEntry(void)
 	break;
 	case 1:
 	{
-		u32 tap = MAIN_FREEZE_BUTTON_TAPS[gamepadID];
+		u32 tap = buttonTapPerPlayer[gamepadID];
 		s16 option;
 
 		if ((tap & (BTN_UP | BTN_LEFT)) != 0)
@@ -448,7 +439,7 @@ void MainFreeze_ConfigSetupEntry(void)
 	break;
 	case 2:
 	{
-		u32 tap = MAIN_FREEZE_BUTTON_TAPS[gamepadID];
+		u32 tap = buttonTapPerPlayer[gamepadID];
 		s16 option;
 		u16 optionRaw;
 		int maxOption;
@@ -1002,7 +993,7 @@ void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 		if (GAME_TRACKER->numPlyrCurrGame > 2)
 			activeMenu->drawStyle = style | RECTMENU_DRAW_STYLE_3P4P_LAYOUT;
 	}
-	if (GAME_ANY_PLAYER_TAP & BTN_UP)
+	if (AnyPlayerTap & BTN_UP)
 	{
 		s16 row;
 		OtherFX_Play(0, 1);
@@ -1013,7 +1004,7 @@ void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 		else if (row == 7)
 			menu->rowSelected = GAME_TRACKER->numPlyrCurrGame + 3;
 	}
-	else if (GAME_ANY_PLAYER_TAP & BTN_DOWN)
+	else if (AnyPlayerTap & BTN_DOWN)
 	{
 		s16 row;
 		OtherFX_Play(0, 1);
@@ -1033,7 +1024,7 @@ void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 		case 2:
 			selected = menu->rowSelected;
 			OptionsMenu_TestSound(selected, 1);
-			if (MAIN_FREEZE_OPTIONS_HOLD & BTN_LEFT)
+			if (AnyPlayerHold & BTN_LEFT)
 			{
 				s32 branchVolume;
 				branchVolume = (howl_VolumeGet(selected) & 0xff) - 4;
@@ -1041,7 +1032,7 @@ void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 					branchVolume = 0;
 				howl_VolumeSet(selected, branchVolume);
 			}
-			else if (MAIN_FREEZE_OPTIONS_HOLD & BTN_RIGHT)
+			else if (AnyPlayerHold & BTN_RIGHT)
 			{
 				s32 branchVolume;
 				branchVolume = howl_VolumeGet(selected);
@@ -1054,7 +1045,7 @@ void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 			break;
 		case 3:
 			OptionsMenu_TestSound(0, 0);
-			if (GAME_ANY_PLAYER_TAP & (BTN_CIRCLE | BTN_CROSS_one))
+			if (AnyPlayerTap & (BTN_CIRCLE | BTN_CROSS_one))
 			{
 				OtherFX_Play(1, 1);
 				howl_ModeSet((u8)howl_ModeGet() == 0);
@@ -1065,7 +1056,7 @@ void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 		case 6:
 		case 7:
 			OptionsMenu_TestSound(0, 0);
-			if (GAME_ANY_PLAYER_TAP & (BTN_CIRCLE | BTN_CROSS_one))
+			if (AnyPlayerTap & (BTN_CIRCLE | BTN_CROSS_one))
 			{
 				selected = menu->rowSelected - 4;
 				OtherFX_Play(1, 1);
@@ -1085,7 +1076,7 @@ void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 			break;
 		case 8:
 			OptionsMenu_TestSound(0, 0);
-			if (GAME_ANY_PLAYER_TAP & (BTN_CIRCLE | BTN_CROSS_one))
+			if (AnyPlayerTap & (BTN_CIRCLE | BTN_CROSS_one))
 			{
 				OtherFX_Play(1, 1);
 				exitMenu = true;
@@ -1192,7 +1183,7 @@ MeasureAudioLabels:
 	rect.w = 364;
 	rect.y = MAIN_FREEZE_OPTIONS_HIGHLIGHTS[menu->rowSelected].posY + innerY;
 	rect.h = MAIN_FREEZE_OPTIONS_HIGHLIGHTS[menu->rowSelected].sizeY;
-	CTR_Box_DrawClearBox(&rect, &MAIN_FREEZE_OPTIONS_HIGHLIGHT_COLOR, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
+	CTR_Box_DrawClearBox(&rect, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
 	rect.x = 66;
 	rect.y = halfPadding + 43;
 	rect.w = 380;
@@ -1212,7 +1203,7 @@ MeasureAudioLabels:
 	rect.w = 400;
 	rect.h = 135 - rowPadding;
 	RECTMENU_DrawInnerRect(&rect, 4, GAME_TRACKER->backBuffer->otMem.uiOT);
-	if (exitMenu || (GAME_ANY_PLAYER_TAP & (BTN_TRIANGLE | BTN_START | BTN_SQUARE_one)))
+	if (exitMenu || (AnyPlayerTap & (BTN_TRIANGLE | BTN_START | BTN_SQUARE_one)))
 	{
 		OtherFX_Play(1, 1);
 		OptionsMenu_TestSound(0, 0);
