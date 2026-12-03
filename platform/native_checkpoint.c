@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            6u
+#define NATIVE_CHECKPOINT_VERSION            7u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  19u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -116,10 +116,38 @@ struct NativeCheckpointGlobalSlot
 // NOTE(aalhendi): Standalone C globals extracted out of monolithic sdata/data
 // aggregates are serialized sequentially into NATIVE_CHECKPOINT_REGION_GLOB.
 local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[] = {
-    {&boolGhostsDrawing, (u32)sizeof(boolGhostsDrawing)},           {&boolGhostTooBigToSave, (u32)sizeof(boolGhostTooBigToSave)},
-    {&ghostOverflowTextTimer, (u32)sizeof(ghostOverflowTextTimer)}, {ptrGhostTape, (u32)sizeof(ptrGhostTape)},
-    {&ptrGhostTapePlaying, (u32)sizeof(ptrGhostTapePlaying)},       {&boolCanSaveGhost, (u32)sizeof(boolCanSaveGhost)},
-    {&boolReplayHumanGhost, (u32)sizeof(boolReplayHumanGhost)},     {&GhostRecording, (u32)sizeof(GhostRecording)},
+    {&boolGhostsDrawing, (u32)sizeof(boolGhostsDrawing)},
+    {&boolGhostTooBigToSave, (u32)sizeof(boolGhostTooBigToSave)},
+    {&ghostOverflowTextTimer, (u32)sizeof(ghostOverflowTextTimer)},
+    {ptrGhostTape, (u32)sizeof(ptrGhostTape)},
+    {&ptrGhostTapePlaying, (u32)sizeof(ptrGhostTapePlaying)},
+    {&boolCanSaveGhost, (u32)sizeof(boolCanSaveGhost)},
+    {&boolReplayHumanGhost, (u32)sizeof(boolReplayHumanGhost)},
+    {&GhostRecording, (u32)sizeof(GhostRecording)},
+    {&wumpaShineTheta, (u32)sizeof(wumpaShineTheta)},
+    {&wumpaShineResult, (u32)sizeof(wumpaShineResult)},
+    {wumpaShineColor1, (u32)sizeof(wumpaShineColor1)},
+    {wumpaShineColor2, (u32)sizeof(wumpaShineColor2)},
+    {&relicTime_1min, (u32)sizeof(relicTime_1min)},
+    {&ptrRelic, (u32)sizeof(ptrRelic)},
+    {&relicTime_1ms, (u32)sizeof(relicTime_1ms)},
+    {&ptrHudCrystal, (u32)sizeof(ptrHudCrystal)},
+    {&ptrMenuCrystal, (u32)sizeof(ptrMenuCrystal)},
+    {&ptrHudT, (u32)sizeof(ptrHudT)},
+    {&ptrHudR, (u32)sizeof(ptrHudR)},
+    {&ptrHudC, (u32)sizeof(ptrHudC)},
+    {&ptrToken, (u32)sizeof(ptrToken)},
+    {&relicTime_10ms, (u32)sizeof(relicTime_10ms)},
+    {&ptrTimebox1, (u32)sizeof(ptrTimebox1)},
+    {&WrongWayDirection_bool, (u32)sizeof(WrongWayDirection_bool)},
+    {&relicTime_10sec, (u32)sizeof(relicTime_10sec)},
+    {&framesDrivingSameDirection, (u32)sizeof(framesDrivingSameDirection)},
+    {&relicTime_1sec, (u32)sizeof(relicTime_1sec)},
+    {lapMinuteUnits, (u32)sizeof(lapMinuteUnits)},
+    {lapCentisecondTens, (u32)sizeof(lapCentisecondTens)},
+    {lapCentisecondUnits, (u32)sizeof(lapCentisecondUnits)},
+    {lapSecondTens, (u32)sizeof(lapSecondTens)},
+    {lapSecondUnits, (u32)sizeof(lapSecondUnits)},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -1596,14 +1624,14 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &sdata_static.activeSubMenu);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrPushBufferUI);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrFruitDisp);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrRelic);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrHudCrystal);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrMenuCrystal);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrHudT);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrHudR);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrHudC);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrToken);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrTimebox1);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrRelic);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrHudCrystal);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrMenuCrystal);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrHudT);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrHudR);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrHudC);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrToken);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrTimebox1);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.blank_NavHeader.last);
 
 	for (u32 i = 0; i < len(sdata_static.NavPath_ptrNavFrameArray); i++)

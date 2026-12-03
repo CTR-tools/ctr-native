@@ -19,10 +19,10 @@ void UI_Weapon_DrawBG(s16 posX, s16 posY, s16 scale, struct Driver *d)
 
 	// NOTE(aalhendi): Retail advances only the phase word's low half.
 	// Sample and promote the first X coordinate before publishing that phase.
-	nextPhase = *(CtrPackedU16 *)&sdata->wumpaShineTheta;
+	nextPhase = *(CtrPackedU16 *)&wumpaShineTheta;
 	firstPosX = position.x;
 	nextPhase += UI_WEAPON_BG_SHINE_THETA_STEP;
-	*(CtrPackedU16 *)&sdata->wumpaShineTheta = nextPhase;
+	*(CtrPackedU16 *)&wumpaShineTheta = nextPhase;
 
 	UI_WeaponBG_DrawShine(GAME_TRACKER->ptrIcons[UI_WEAPON_BG_SHINE_ICON_INDEX], firstPosX, position.y, &GAME_TRACKER->backBuffer->primMem,
 	                      GAME_TRACKER->pushBuffer[d->driverID].ptrOT, UI_WEAPON_BG_SHINE_TRANSPARENCY_BASE, scale, (s16)shineScale,

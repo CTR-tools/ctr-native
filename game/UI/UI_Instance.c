@@ -1,5 +1,19 @@
 #include <common.h>
 
+s32 relicTime_1min CTR_PSX_MATCH_SECTION(".sbss.relicTime_1min") = 0;
+struct Instance *ptrRelic CTR_PSX_MATCH_SECTION(".sbss.ptrRelic") = NULL;
+s32 relicTime_1ms CTR_PSX_MATCH_SECTION(".sbss.relicTime_1ms") = 0;
+struct Instance *ptrHudCrystal CTR_PSX_MATCH_SECTION(".sbss.ptrHudCrystal") = NULL;
+struct Instance *ptrMenuCrystal CTR_PSX_MATCH_SECTION(".sbss.ptrMenuCrystal") = NULL;
+struct Instance *ptrHudT CTR_PSX_MATCH_SECTION(".sbss.ptrHudT") = NULL;
+struct Instance *ptrHudR CTR_PSX_MATCH_SECTION(".sbss.ptrHudR") = NULL;
+struct Instance *ptrHudC CTR_PSX_MATCH_SECTION(".sbss.ptrHudC") = NULL;
+struct Instance *ptrToken CTR_PSX_MATCH_SECTION(".sbss.ptrToken") = NULL;
+s32 relicTime_10ms CTR_PSX_MATCH_SECTION(".sbss.relicTime_10ms") = 0;
+struct Instance *ptrTimebox1 CTR_PSX_MATCH_SECTION(".sbss.ptrTimebox1") = NULL;
+s32 relicTime_10sec CTR_PSX_MATCH_SECTION(".sbss.relicTime_10sec") = 0;
+s32 relicTime_1sec CTR_PSX_MATCH_SECTION(".sbss.relicTime_1sec") = 0;
+
 enum UIInstanceConstants
 {
 	UI_INSTANCE_MENU_READY_SHOW_MENU = 1,
@@ -258,15 +272,12 @@ void UI_INSTANCE_InitAll(void)
 	// If you're in Crystal Challenge
 	if ((gameMode1 & CRYSTAL_CHALLENGE) != 0)
 	{
-		GAME_SDATA_NAME(ptrMenuCrystal) =
-		    UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (s32)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (s32)GAME_RDATA_NAME(s_crystal1));
-		GAME_SDATA_NAME(ptrHudCrystal) =
-		    UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (s32)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (s32)GAME_RDATA_NAME(s_crystal1));
+		ptrMenuCrystal = UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (s32)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (s32)GAME_RDATA_NAME(s_crystal1));
+		ptrHudCrystal = UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (s32)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (s32)GAME_RDATA_NAME(s_crystal1));
 
 		// Make a token
-		GAME_SDATA_NAME(ptrToken) =
-		    UI_INSTANCE_BirthWithThread(STATIC_TOKEN, (s32)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)GAME_SDATA_NAME(s_token));
-		hide = GAME_SDATA_NAME(ptrHudCrystal);
+		ptrToken = UI_INSTANCE_BirthWithThread(STATIC_TOKEN, (s32)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)GAME_SDATA_NAME(s_token));
+		hide = ptrHudCrystal;
 
 		// make Crystal invisible
 #if defined(CTR_NATIVE)
@@ -279,7 +290,7 @@ void UI_INSTANCE_InitAll(void)
 		}
 
 		// make copy of Token pointer
-		crystalToken = GAME_SDATA_NAME(ptrToken);
+		crystalToken = ptrToken;
 
 #if defined(CTR_NATIVE)
 		if (crystalToken == NULL)
@@ -348,13 +359,13 @@ void UI_INSTANCE_InitAll(void)
 		return;
 	}
 
-	GAME_SDATA_NAME(ptrHudC) = UI_INSTANCE_BirthWithThread(STATIC_C, (s32)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)GAME_SDATA_NAME(s_hudc));
-	GAME_SDATA_NAME(ptrHudT) = UI_INSTANCE_BirthWithThread(STATIC_T, (s32)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)GAME_SDATA_NAME(s_hudt));
-	GAME_SDATA_NAME(ptrHudR) = UI_INSTANCE_BirthWithThread(STATIC_R, (s32)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)GAME_SDATA_NAME(s_hudr));
+	ptrHudC = UI_INSTANCE_BirthWithThread(STATIC_C, (s32)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)GAME_SDATA_NAME(s_hudc));
+	ptrHudT = UI_INSTANCE_BirthWithThread(STATIC_T, (s32)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)GAME_SDATA_NAME(s_hudt));
+	ptrHudR = UI_INSTANCE_BirthWithThread(STATIC_R, (s32)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)GAME_SDATA_NAME(s_hudr));
 
 	// Make a token
-	GAME_SDATA_NAME(ptrToken) = UI_INSTANCE_BirthWithThread(STATIC_TOKEN, (s32)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)GAME_SDATA_NAME(s_token));
-	hudC = GAME_SDATA_NAME(ptrHudC);
+	ptrToken = UI_INSTANCE_BirthWithThread(STATIC_TOKEN, (s32)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)GAME_SDATA_NAME(s_token));
+	hudC = ptrHudC;
 
 #if defined(CTR_NATIVE)
 	// NOTE(aalhendi): PSX writes the hidden C/T/R flags through null HUD pointers in Garage; native cannot.
@@ -363,14 +374,14 @@ void UI_INSTANCE_InitAll(void)
 	{
 		hudC->flags |= HIDE_MODEL;
 	}
-	hudT = GAME_SDATA_NAME(ptrHudT);
+	hudT = ptrHudT;
 #if defined(CTR_NATIVE)
 	if (hudT != NULL)
 #endif
 	{
 		hudT->flags |= HIDE_MODEL;
 	}
-	hudR = GAME_SDATA_NAME(ptrHudR);
+	hudR = ptrHudR;
 #if defined(CTR_NATIVE)
 	if (hudR != NULL)
 #endif
@@ -379,7 +390,7 @@ void UI_INSTANCE_InitAll(void)
 	}
 
 	// make copy of Token pointer
-	token = GAME_SDATA_NAME(ptrToken);
+	token = ptrToken;
 
 	// set Token scale (x, y, z) to zero
 	token->scale.x = 0;
@@ -413,10 +424,9 @@ InitRankIcons:
 	{
 		return;
 	}
-	GAME_SDATA_NAME(ptrRelic) = UI_INSTANCE_BirthWithThread(STATIC_RELIC, (s32)UI_ThTick_Reward, UI_HUD_SLOT_RELIC, 1, 0, (s32)GAME_SDATA_NAME(s_relic1));
-	GAME_SDATA_NAME(ptrTimebox1) =
-	    UI_INSTANCE_BirthWithThread(STATIC_TIME_CRATE_01, (s32)UI_ThTick_CountPickup, UI_HUD_SLOT_TIMEBOX, 1, 0, (s32)GAME_RDATA_NAME(s_timebox1));
-	relic = GAME_SDATA_NAME(ptrRelic);
+	ptrRelic = UI_INSTANCE_BirthWithThread(STATIC_RELIC, (s32)UI_ThTick_Reward, UI_HUD_SLOT_RELIC, 1, 0, (s32)GAME_SDATA_NAME(s_relic1));
+	ptrTimebox1 = UI_INSTANCE_BirthWithThread(STATIC_TIME_CRATE_01, (s32)UI_ThTick_CountPickup, UI_HUD_SLOT_TIMEBOX, 1, 0, (s32)GAME_RDATA_NAME(s_timebox1));
+	relic = ptrRelic;
 	if (relic != 0)
 	{
 		relic->scale.z = 0;
@@ -433,19 +443,16 @@ InitRankIcons:
 		relicType = CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_SAPPHIRE_RELIC);
 	}
 	// Relic thresholds are signed; select this track's entry for each digit.
-	GAME_SDATA_NAME(relicTime_1min) =
-	    (GAME_DATA_NAME(RelicTime) + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_MINUTE;
-	GAME_SDATA_NAME(relicTime_10sec) =
+	relicTime_1min = (GAME_DATA_NAME(RelicTime) + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_MINUTE;
+	relicTime_10sec =
 	    ((GAME_DATA_NAME(RelicTime) + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_10_SECONDS) %
 	    UI_INSTANCE_SECONDS_TENS_DIGIT_BASE;
-	GAME_SDATA_NAME(relicTime_1sec) =
-	    ((GAME_DATA_NAME(RelicTime) + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_SECOND) %
-	    UI_INSTANCE_DECIMAL_DIGIT_BASE;
-	GAME_SDATA_NAME(relicTime_10ms) =
+	relicTime_1sec = ((GAME_DATA_NAME(RelicTime) + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_SECOND) %
+	                 UI_INSTANCE_DECIMAL_DIGIT_BASE;
+	relicTime_10ms =
 	    ((GAME_DATA_NAME(RelicTime) + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_TENTH_SECOND) %
 	    UI_INSTANCE_DECIMAL_DIGIT_BASE;
-	GAME_SDATA_NAME(relicTime_1ms) =
-	    (((GAME_DATA_NAME(RelicTime) + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] * UI_INSTANCE_RELIC_HUNDREDTH_SCALE) /
-	     UI_INSTANCE_RELIC_TIME_UNITS_PER_SECOND) %
-	    UI_INSTANCE_DECIMAL_DIGIT_BASE;
+	relicTime_1ms = (((GAME_DATA_NAME(RelicTime) + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] * UI_INSTANCE_RELIC_HUNDREDTH_SCALE) /
+	                 UI_INSTANCE_RELIC_TIME_UNITS_PER_SECOND) %
+	                UI_INSTANCE_DECIMAL_DIGIT_BASE;
 }

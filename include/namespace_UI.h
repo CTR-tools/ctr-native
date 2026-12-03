@@ -89,19 +89,6 @@ struct UiElement3D
 	// 0x38 bytes
 };
 
-struct UILapTimes
-{
-	// NOTE(aalhendi): Each digit has seven lap slots for each of two players.
-	// One array keeps player-two indexing within the declared C object.
-	s32 minuteUnits[14];
-	s32 centisecondTens[14];
-	s32 centisecondUnits[14];
-	s32 secondTens[14];
-	s32 secondUnits[14];
-};
-
-CTR_STATIC_ASSERT(sizeof(struct UILapTimes) == 0x118);
-
 struct UIMap
 {
 	s16 worldEndX;
@@ -173,5 +160,32 @@ CTR_STATIC_ASSERT(offsetof(struct EndRaceQuipData, battleMetadata) == 0x730);
 CTR_STATIC_ASSERT(sizeof(struct EndRaceQuipData) == 0x850);
 CTR_STATIC_ASSERT(offsetof(struct UI_VsWaitRdata, statFormat) == 0x10);
 CTR_STATIC_ASSERT(sizeof(struct UI_VsWaitRdata) == 0x1c);
+
+extern s32 wumpaShineTheta;
+extern s32 wumpaShineResult;
+extern u8 wumpaShineColor1[3][4];
+extern u8 wumpaShineColor2[3][4];
+extern s32 relicTime_1min;
+extern struct Instance *ptrRelic;
+extern s32 relicTime_1ms;
+extern struct Instance *ptrHudCrystal;
+extern struct Instance *ptrMenuCrystal;
+extern struct Instance *ptrHudT;
+extern struct Instance *ptrHudR;
+extern struct Instance *ptrHudC;
+extern struct Instance *ptrToken;
+extern s32 relicTime_10ms;
+extern struct Instance *ptrTimebox1;
+extern s32 relicTime_10sec;
+extern s32 relicTime_1sec;
+// NOTE(aalhendi): External audio callers address wrong-way state absolutely on
+// PSX; the owning UI_RenderFrame translation unit overrides to .sbss.
+extern u8 WrongWayDirection_bool CTR_PSX_MATCH_SECTION(".bss");
+extern s32 framesDrivingSameDirection CTR_PSX_MATCH_SECTION(".bss");
+extern s32 lapMinuteUnits[14];
+extern s32 lapCentisecondTens[14];
+extern s32 lapCentisecondUnits[14];
+extern s32 lapSecondTens[14];
+extern s32 lapSecondUnits[14];
 
 #endif

@@ -63,8 +63,8 @@ void Audio_SetState(u32 state)
 		CseqMusic_StopAll();
 		break;
 	case AUDIO_RACING:
-		GAME_WRONG_WAY_DIRECTION = 0;
-		GAME_SAME_DIRECTION_FRAMES = 0;
+		WrongWayDirection_bool = 0;
+		framesDrivingSameDirection = 0;
 		Voiceline_ToggleEnable(1);
 		break;
 	case AUDIO_FINAL_LAP:
@@ -76,8 +76,8 @@ void Audio_SetState(u32 state)
 		xaIndex = 6;
 		goto playXA;
 	case AUDIO_POST_LAST_LAP:
-		GAME_WRONG_WAY_DIRECTION = 0;
-		GAME_SAME_DIRECTION_FRAMES = 0;
+		WrongWayDirection_bool = 0;
+		framesDrivingSameDirection = 0;
 		Music_RaiseVolume();
 		Voiceline_ToggleEnable(1);
 		break;

@@ -53,15 +53,12 @@ extern struct RectMenu menu222_2P;
 // NOTE(aalhendi): The matching build overrides these defaults through its
 // private retail-symbol header. Native code reaches the same state through the
 // canonical aggregates.
-#ifndef gameHudC
-#define gameHudC                 (sdata->ptrHudC)
-#define gameHudT                 (sdata->ptrHudT)
-#define gameHudR                 (sdata->ptrHudR)
-#define gameNumIconsEOR          (sdata->numIconsEOR)
-#define gameAddConfig8           (sdata->Loading.OnBegin.AddBitsConfig8)
-#define gameRemoveConfig8        (sdata->Loading.OnBegin.RemBitsConfig8)
-#define gameHudStructs           (data.hudStructPtr)
-#define gameMenuRetryExit        (data.menuRetryExit)
+#ifndef gameNumIconsEOR
+#define gameNumIconsEOR   (sdata->numIconsEOR)
+#define gameAddConfig8    (sdata->Loading.OnBegin.AddBitsConfig8)
+#define gameRemoveConfig8 (sdata->Loading.OnBegin.RemBitsConfig8)
+#define gameHudStructs    (data.hudStructPtr)
+#define gameMenuRetryExit (data.menuRetryExit)
 #endif
 
 void AA_EndEvent_DrawMenu(void)
@@ -129,7 +126,7 @@ void AA_EndEvent_DrawMenu(void)
 			// A lost or incomplete token run drops the letters in a six-frame stagger.
 			if (GAME_FRAMES_SINCE_RACE_ENDED < AA_RESULT_MAX_FRAMES)
 			{
-				hudC = gameHudC;
+				hudC = ptrHudC;
 				if (((hudC->flags & HIDE_MODEL) == 0) && (hudC->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
 				{
 					letter = hudC->thread->object;
@@ -143,12 +140,12 @@ void AA_EndEvent_DrawMenu(void)
 
 				// NOTE(aalhendi): Retail applies T and R horizontal velocity to C
 				// while each letter keeps its own vertical motion.
-				hudT = gameHudT;
+				hudT = ptrHudT;
 				if (((hudT->flags & HIDE_MODEL) == 0) && (GAME_FRAMES_SINCE_RACE_ENDED > AA_CTR_LETTER_FALL_DELAY_FRAMES) &&
 				    (hudT->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
 				{
 					letter = hudT->thread->object;
-					gameHudC->matrix.t[0] += letter->vel[0];
+					ptrHudC->matrix.t[0] += letter->vel[0];
 					hudT->matrix.t[1] -= letter->vel[1];
 					if (letter->vel[1] > AA_CTR_LETTER_FALL_MIN_VEL_Y)
 					{
@@ -156,12 +153,12 @@ void AA_EndEvent_DrawMenu(void)
 					}
 				}
 
-				hudT = gameHudR;
+				hudT = ptrHudR;
 				if (((hudT->flags & HIDE_MODEL) == 0) && (GAME_FRAMES_SINCE_RACE_ENDED > AA_CTR_LETTER_FALL_DELAY_FRAMES * 2) &&
 				    (hudT->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
 				{
 					letter = hudT->thread->object;
-					gameHudC->matrix.t[0] += letter->vel[0];
+					ptrHudC->matrix.t[0] += letter->vel[0];
 					hudT->matrix.t[1] -= letter->vel[1];
 					if (letter->vel[1] > AA_CTR_LETTER_FALL_MIN_VEL_Y)
 					{
@@ -195,23 +192,23 @@ void AA_EndEvent_DrawMenu(void)
 					                 hudArray[AA_CTR_HUD_SLOT].y + 0x10, ctrAnimationFrame, AA_CTR_LETTER_FLYIN_FRAMES);
 				}
 
-				gameHudC->matrix.t[0] = UI_ConvertX_2(pos.x, AA_SCREEN_DEPTH);
-				gameHudC->matrix.t[1] = UI_ConvertY_2(pos.y, AA_SCREEN_DEPTH);
-				gameHudT->matrix.t[0] = UI_ConvertX_2(pos.x + 0x1d, AA_SCREEN_DEPTH);
-				gameHudT->matrix.t[1] = UI_ConvertY_2(pos.y - 1, AA_SCREEN_DEPTH);
-				gameHudR->matrix.t[0] = UI_ConvertX_2(pos.x + 0x3a, AA_SCREEN_DEPTH);
-				gameHudR->matrix.t[1] = UI_ConvertY_2(pos.y, AA_SCREEN_DEPTH);
+				ptrHudC->matrix.t[0] = UI_ConvertX_2(pos.x, AA_SCREEN_DEPTH);
+				ptrHudC->matrix.t[1] = UI_ConvertY_2(pos.y, AA_SCREEN_DEPTH);
+				ptrHudT->matrix.t[0] = UI_ConvertX_2(pos.x + 0x1d, AA_SCREEN_DEPTH);
+				ptrHudT->matrix.t[1] = UI_ConvertY_2(pos.y - 1, AA_SCREEN_DEPTH);
+				ptrHudR->matrix.t[0] = UI_ConvertX_2(pos.x + 0x3a, AA_SCREEN_DEPTH);
+				ptrHudR->matrix.t[1] = UI_ConvertY_2(pos.y, AA_SCREEN_DEPTH);
 			}
 			else
 			{
 				register s32 scaleBaseOffset CTR_PSX_REGISTER("$4");
 				register s32 scaleOffset CTR_PSX_REGISTER("$3");
 
-				scaleBaseOffset = gameHudC->scale.x - AA_CTR_LETTER_BASE_SCALE;
+				scaleBaseOffset = ptrHudC->scale.x - AA_CTR_LETTER_BASE_SCALE;
 				scaleOffset = scaleBaseOffset;
 				if (scaleBaseOffset < 0)
 				{
-					scaleOffset = gameHudC->scale.x - AA_CTR_LETTER_SCALE_BIAS_LOW;
+					scaleOffset = ptrHudC->scale.x - AA_CTR_LETTER_SCALE_BIAS_LOW;
 				}
 				scaleOffset >>= 10;
 				CTR_PSX_KEEP_VALUE(scaleOffset);
@@ -239,7 +236,7 @@ void AA_EndEvent_DrawMenu(void)
 						                 hudArray[AA_CTR_HUD_SLOT].x - 0x10, hudArray[AA_CTR_HUD_SLOT].y + 0x50,
 						                 ctrAnimationFrame - AA_CTR_TEXT_FLYIN_START_FRAME, AA_CTR_LETTER_FLYIN_FRAMES);
 
-						if (gameHudC->scale.x == AA_CTR_LETTER_BASE_SCALE)
+						if (ptrHudC->scale.x == AA_CTR_LETTER_BASE_SCALE)
 						{
 							OtherFX_Play(0x67, 1);
 						}
@@ -254,23 +251,23 @@ void AA_EndEvent_DrawMenu(void)
 
 							// NOTE(aalhendi): GCC 2.8.1 interleaves the next HUD pointer load
 							// with each letter's scale stores. Keep the split updates in order.
-							hudC = gameHudC;
+							hudC = ptrHudC;
 							growthScale = hudC->scale.x + AA_CTR_LETTER_GROW_STEP;
 							hudC->scale.y += AA_CTR_LETTER_GROW_STEP;
 							CTR_PSX_MEMORY_BARRIER();
-							CTR_PSX_LOAD_SYMBOL_PAGE(growthHudPage, GAME_HUD_T_ASM_NAME);
+							CTR_PSX_LOAD_SYMBOL_PAGE(growthHudPage, "ptrHudT");
 							hudC->scale.x = growthScale;
 							growthScale = hudC->scale.z;
-							CTR_PSX_LOAD_WORD_FROM_PAGE(growthHudT, growthHudPage, GAME_HUD_T_ASM_NAME, gameHudT);
+							CTR_PSX_LOAD_WORD_FROM_PAGE(growthHudT, growthHudPage, "ptrHudT", ptrHudT);
 							hudC->scale.z = growthScale + AA_CTR_LETTER_GROW_STEP;
 
 							growthScale = growthHudT->scale.x + AA_CTR_LETTER_GROW_STEP;
 							growthHudT->scale.y += AA_CTR_LETTER_GROW_STEP;
 							CTR_PSX_MEMORY_BARRIER();
-							CTR_PSX_LOAD_SYMBOL_PAGE(growthHudPage, GAME_HUD_R_ASM_NAME);
+							CTR_PSX_LOAD_SYMBOL_PAGE(growthHudPage, "ptrHudR");
 							growthHudT->scale.x = growthScale;
 							growthScale = growthHudT->scale.z;
-							CTR_PSX_LOAD_WORD_FROM_PAGE(hudWork, growthHudPage, GAME_HUD_R_ASM_NAME, gameHudR);
+							CTR_PSX_LOAD_WORD_FROM_PAGE(hudWork, growthHudPage, "ptrHudR", ptrHudR);
 							growthHudT->scale.z = growthScale + AA_CTR_LETTER_GROW_STEP;
 
 							hudWork->scale.x += AA_CTR_LETTER_GROW_STEP;
@@ -285,24 +282,24 @@ void AA_EndEvent_DrawMenu(void)
 					}
 				}
 
-				gameHudC->matrix.t[0] = UI_ConvertX_2(pos.x + letterCOffsetX, AA_SCREEN_DEPTH);
-				gameHudC->matrix.t[1] = UI_ConvertY_2(pos.y, AA_SCREEN_DEPTH);
+				ptrHudC->matrix.t[0] = UI_ConvertX_2(pos.x + letterCOffsetX, AA_SCREEN_DEPTH);
+				ptrHudC->matrix.t[1] = UI_ConvertY_2(pos.y, AA_SCREEN_DEPTH);
 				letterTPositionOffsetX = letterTOffsetX + 0x1d;
-				gameHudT->matrix.t[0] = UI_ConvertX_2(pos.x + letterTPositionOffsetX, AA_SCREEN_DEPTH);
-				gameHudT->matrix.t[1] = UI_ConvertY_2(pos.y - 1, AA_SCREEN_DEPTH);
+				ptrHudT->matrix.t[0] = UI_ConvertX_2(pos.x + letterTPositionOffsetX, AA_SCREEN_DEPTH);
+				ptrHudT->matrix.t[1] = UI_ConvertY_2(pos.y - 1, AA_SCREEN_DEPTH);
 				letterRPositionOffsetX = letterROffsetX + 0x3a;
-				gameHudR->matrix.t[0] = UI_ConvertX_2(pos.x + letterRPositionOffsetX, AA_SCREEN_DEPTH);
+				ptrHudR->matrix.t[0] = UI_ConvertX_2(pos.x + letterRPositionOffsetX, AA_SCREEN_DEPTH);
 				letterRPositionY = UI_ConvertY_2(pos.y, AA_SCREEN_DEPTH);
-				hudWork = gameHudR;
+				hudWork = ptrHudR;
 				hudWork->depthBiasNormal = 1;
 
-				hudToken = GAME_TOKEN;
+				hudToken = ptrToken;
 				hudWork->matrix.t[1] = letterRPositionY;
 				hudToken->flags &= ~HIDE_MODEL;
-				GAME_TOKEN->matrix.t[0] = UI_ConvertX_2(pos.x + letterTPositionOffsetX, AA_SCREEN_DEPTH);
+				ptrToken->matrix.t[0] = UI_ConvertX_2(pos.x + letterTPositionOffsetX, AA_SCREEN_DEPTH);
 				tokenPositionY = UI_ConvertY_2(pos.y + 0x18, AA_SCREEN_DEPTH);
 				tokenGrowthDelayed = GAME_FRAMES_SINCE_RACE_ENDED <= AA_CTR_TEXT_FLYIN_START_FRAME;
-				hudWork = GAME_TOKEN;
+				hudWork = ptrToken;
 				hudWork->matrix.t[1] = tokenPositionY;
 
 				if (!tokenGrowthDelayed && (hudWork->scale.x < AA_TOKEN_GROW_LIMIT))

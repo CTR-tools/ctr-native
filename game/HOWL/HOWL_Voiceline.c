@@ -419,7 +419,7 @@ void Voiceline_Update(void)
 	}
 	if (sdata->boolCanPlayWrongWaySFX != 0)
 	{
-		if (GAME_WRONG_WAY_DIRECTION != 0 && GAME_SAME_DIRECTION_FRAMES > 30)
+		if (WrongWayDirection_bool != 0 && framesDrivingSameDirection > 30)
 		{
 			struct GameTracker *gGT = GAME_TRACKER;
 			sdata->boolCanPlayWrongWaySFX = 0;
@@ -455,7 +455,7 @@ void Voiceline_Update(void)
 			goto playQueuedVoice;
 		}
 	}
-	if (GAME_WRONG_WAY_DIRECTION == 0 && GAME_SAME_DIRECTION_FRAMES > 30)
+	if (WrongWayDirection_bool == 0 && framesDrivingSameDirection > 30)
 	{
 		sdata->boolCanPlayWrongWaySFX = 1;
 	}
@@ -479,9 +479,9 @@ void Voiceline_SetDefaults(void)
 	sdata->desiredXA_FinalLapIndex = 0;
 	sdata->desiredXA_RaceIntroIndex = 0;
 
-	GAME_WRONG_WAY_DIRECTION = false;
+	WrongWayDirection_bool = false;
 
-	GAME_SAME_DIRECTION_FRAMES = 0;
+	framesDrivingSameDirection = 0;
 	sdata->nTropyVoiceCount = 0;
 	sdata->boolNeedXASeek = 0;
 	// NOTE(aalhendi): Retail stores the seek flag before calling music defaults.

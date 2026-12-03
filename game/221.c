@@ -26,13 +26,6 @@ global_variable const s16 s_battleTrackPurpleTokenOffset[LAB_BASEMENT - NITRO_CO
 
 extern struct RectMenu menu221;
 
-// NOTE(aalhendi): The overlay-private matching ABI overrides these defaults
-// before compiling the retail artifact.
-#ifndef CC_HUD_CRYSTAL
-#define CC_HUD_CRYSTAL             (sdata->ptrHudCrystal)
-#define CC_MENU_CRYSTAL            (sdata->ptrMenuCrystal)
-#endif
-
 #if defined(CTR_NATIVE)
 static void CC_EndEvent_LogUnmodeledRewardOffset(const s32 levelID)
 {
@@ -207,10 +200,10 @@ void CC_EndEvent_DrawMenu()
 #if defined(CTR_NATIVE)
 		// NOTE(aalhendi): Menu-storage can enter this flow in tracks without
 		// crystal HUD instances; keep reward/menu logic and skip missing models.
-		if (CC_HUD_CRYSTAL != NULL)
+		if (ptrHudCrystal != NULL)
 #endif
 		{
-			CC_HUD_CRYSTAL->flags = CC_HUD_CRYSTAL->flags | HIDE_MODEL;
+			ptrHudCrystal->flags = ptrHudCrystal->flags | HIDE_MODEL;
 		}
 
 		currentFrames = GAME_FRAMES_SINCE_RACE_ENDED;
@@ -225,11 +218,11 @@ void CC_EndEvent_DrawMenu()
 
 		// Crystal count
 #if defined(CTR_NATIVE)
-		if (CC_MENU_CRYSTAL != NULL)
+		if (ptrMenuCrystal != NULL)
 #endif
 		{
-			CC_MENU_CRYSTAL->matrix.t[0] = UI_ConvertX_2(pos[0], CC_SCREEN_DEPTH);
-			CC_MENU_CRYSTAL->matrix.t[1] = UI_ConvertY_2(pos[1], CC_SCREEN_DEPTH);
+			ptrMenuCrystal->matrix.t[0] = UI_ConvertX_2(pos[0], CC_SCREEN_DEPTH);
+			ptrMenuCrystal->matrix.t[1] = UI_ConvertY_2(pos[1], CC_SCREEN_DEPTH);
 		}
 		UI_DrawNumCrystal(pos[0] + 0xf, pos[1] - 0x10, driver);
 
@@ -262,12 +255,12 @@ void CC_EndEvent_DrawMenu()
 			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_CTR_TOKEN_AWARDED], pos[0], pos[1], FONT_BIG,
 			                   (GAME_TRACKER->timer != 0) ? (s16)(JUSTIFY_CENTER | ORANGE) : (s16)(JUSTIFY_CENTER | WHITE));
 #if defined(CTR_NATIVE)
-			if (GAME_TOKEN != NULL)
+			if (ptrToken != NULL)
 #endif
 			{
-				GAME_TOKEN->flags &= ~(HIDE_MODEL);
-				GAME_TOKEN->matrix.t[0] = UI_ConvertX_2(pos[0], CC_SCREEN_DEPTH);
-				GAME_TOKEN->matrix.t[1] = UI_ConvertY_2(pos[1] - 0x18, CC_SCREEN_DEPTH);
+				ptrToken->flags &= ~(HIDE_MODEL);
+				ptrToken->matrix.t[0] = UI_ConvertX_2(pos[0], CC_SCREEN_DEPTH);
+				ptrToken->matrix.t[1] = UI_ConvertY_2(pos[1] - 0x18, CC_SCREEN_DEPTH);
 			}
 
 			if (GAME_FRAMES_SINCE_RACE_ENDED == CTR_SECONDS_TO_FRAMES(1))
@@ -277,7 +270,7 @@ void CC_EndEvent_DrawMenu()
 
 			if (GAME_FRAMES_SINCE_RACE_ENDED > CTR_SECONDS_TO_FRAMES(1))
 			{
-				struct Instance *token = GAME_TOKEN;
+				struct Instance *token = ptrToken;
 
 #if defined(CTR_NATIVE)
 				if (token != NULL)

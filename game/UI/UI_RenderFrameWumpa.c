@@ -108,7 +108,7 @@ void UI_RenderFrame_Wumpa3D_2P3P4P(struct GameTracker *gGT)
 		prim->tpage = getTPage(2, 0, viewport->x, viewport->y);
 		if (GAME_TRACKER->drivers[playerIndex]->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
 		{
-			prim->r0 = prim->g0 = prim->b0 = GAME_SDATA_NAME(wumpaShineResult);
+			prim->r0 = prim->g0 = prim->b0 = wumpaShineResult;
 		}
 		gGT->backBuffer->primMem.cursor = (POLY_FT4 *)gGT->backBuffer->primMem.cursor + 1;
 		AddPrim(gGT->pushBuffer_UI.ptrOT, prim);

@@ -1,5 +1,8 @@
 #include <common.h>
 
+u8 WrongWayDirection_bool CTR_PSX_MATCH_SECTION(".sbss.WrongWayDirection_bool") = 0;
+s32 framesDrivingSameDirection CTR_PSX_MATCH_SECTION(".sbss.framesDrivingSameDirection") = 0;
+
 // To do: add a header
 
 void UI_RenderFrame_Racing()
@@ -252,7 +255,7 @@ void UI_RenderFrame_Racing()
 					// C-Letter
 					if (playerStruct->PickupLetterHUD.modelID == STATIC_C)
 					{
-						struct Instance *inst = sdata->ptrHudC;
+						struct Instance *inst = ptrHudC;
 
 						// make visible
 						inst->flags &= ~HIDE_MODEL;
@@ -265,7 +268,7 @@ void UI_RenderFrame_Racing()
 					// T-letter
 					else if (playerStruct->PickupLetterHUD.modelID == STATIC_T)
 					{
-						struct Instance *inst = sdata->ptrHudT;
+						struct Instance *inst = ptrHudT;
 
 						// make visible
 						inst->flags &= ~HIDE_MODEL;
@@ -278,7 +281,7 @@ void UI_RenderFrame_Racing()
 					// R-Letter
 					else
 					{
-						struct Instance *inst = sdata->ptrHudR;
+						struct Instance *inst = ptrHudR;
 
 						// make visible
 						inst->flags &= ~HIDE_MODEL;
@@ -520,13 +523,13 @@ void UI_RenderFrame_Racing()
 		} while (playerThread != 0);
 	}
 
-	if (sdata->WrongWayDirection_bool != cVar22)
+	if (WrongWayDirection_bool != cVar22)
 	{
-		sdata->framesDrivingSameDirection = 0;
-		sdata->WrongWayDirection_bool = cVar22;
+		framesDrivingSameDirection = 0;
+		WrongWayDirection_bool = cVar22;
 	}
 
-	sdata->framesDrivingSameDirection++;
+	framesDrivingSameDirection++;
 
 	{
 		// NOTE(aalhendi): In BB 94, sched1 queues lw s1,9452(gGT) behind a3=s1
@@ -883,7 +886,7 @@ void UI_RenderFrame_CrystChall(void)
 
 	if (player->PickupWumpaHUD.numCollected != 0)
 	{
-		hudCrystal = sdata->ptrHudCrystal;
+		hudCrystal = ptrHudCrystal;
 		crystalPos.x = hudStructPtr[UI_HUD_SLOT_CRYSTAL].x;
 		crystalPos.y = hudStructPtr[UI_HUD_SLOT_CRYSTAL].y;
 
@@ -933,7 +936,7 @@ void UI_RenderFrame_CrystChall(void)
 
 		// Convert the HUD position to 3D icon coordinates.
 
-		hudCrystal = sdata->ptrHudCrystal;
+		hudCrystal = ptrHudCrystal;
 
 		// posX
 		scaledPos = (crystalPos.x + -0x100) * hudStructPtr[UI_HUD_SLOT_CRYSTAL].z;
@@ -963,7 +966,7 @@ void UI_RenderFrame_CrystChall(void)
 	{
 		struct Instance *hiddenCrystal;
 
-		hiddenCrystal = sdata->ptrHudCrystal;
+		hiddenCrystal = ptrHudCrystal;
 #if defined(CTR_NATIVE)
 		// NOTE(aalhendi): Menu-storage can enter crystal HUD flow without
 		// a published crystal HUD model.

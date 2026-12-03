@@ -68,11 +68,6 @@
 		void *colorPage; \
 		CTR_PSX_WITH_RETAIL_PAGE(colorPage, 0x80080000u, 0x1d70, ctr_data_ptrColor, (result) = colorPage); \
 	} while (0)
-#define GAME_LAP_MINUTE_UNITS                                ctr_lapMinuteUnits
-#define GAME_LAP_CENTISECOND_TENS                            ctr_lapCentisecondTens
-#define GAME_LAP_CENTISECOND_UNITS                           ctr_lapCentisecondUnits
-#define GAME_LAP_SECOND_TENS                                 ctr_lapSecondTens
-#define GAME_LAP_SECOND_UNITS                                ctr_lapSecondUnits
 #define GAME_WUMPA_HUD_VIEWPORT_2P                           ctr_wumpaHudViewport2P[0]
 #define GAME_WUMPA_HUD_VIEWPORT_3P4P                         ctr_wumpaHudViewport3P4P[0]
 #define GAME_BATTLE_CAMERA_HEIGHTS                           ctr_battleCameraHeights
@@ -111,7 +106,6 @@
 #define GAME_PROGRESS                                        (GAME_SAVE.progress)
 #define GAMEPADS                                             ctr_gamepads
 #define GAME_MENU_HIGHLIGHT                                  ctr_menuHighlight
-#define GAME_TOKEN                                           ctr_token
 #define GAME_ADD_CONFIG_0                                    ctr_addConfig0
 #define GAME_REMOVE_CONFIG_0                                 ctr_removeConfig0
 #define GAME_ADD_CONFIG_8                                    ctr_addConfig8
@@ -126,8 +120,6 @@
 #define GAME_CHANNEL_UPDATE_FLAGS                            ctr_channelUpdateFlags
 #define GAME_CHANNEL_ATTR_NEW                                ctr_channelAttrNew
 #define GAME_VOLUME_LR                                       ctr_volumeLR
-#define GAME_WRONG_WAY_DIRECTION                             ctr_wrongWayDirection
-#define GAME_SAME_DIRECTION_FRAMES                           ctr_framesDrivingSameDirection
 #define GAME_DISTORT_CONST_OTHER_FX                          ctr_distortConstOtherFX
 #define GAME_HOWL_REVERB_PARAMS                              ctr_howlReverbParams
 #define GAME_CHANNEL_TAKEN                                   ctr_channelTaken
@@ -651,26 +643,9 @@ extern char ctr_retail_s_timeString_empty[] asm("rdata+5844");
 extern char ctr_sdata_raceClockStr[] asm("sdata_static+1432");
 // NOTE(aalhendi): Link aliases preserve these four-byte fields' GP-relative
 // addressing and named storage, distinct from outgoing stack arguments.
-extern s32 ctr_sdata_relicTime_1min;
-extern s32 ctr_sdata_relicTime_10sec;
-extern s32 ctr_sdata_relicTime_1sec;
-extern s32 ctr_sdata_relicTime_10ms;
-extern s32 ctr_sdata_relicTime_1ms;
 extern s32 ctr_sdata_menuReadyToPass;
 extern s32 ctr_sdata_ptrPushBufferUI;
 extern s32 ctr_sdata_ptrFruitDisp;
-extern struct Instance *ctr_sdata_ptrRelic;
-extern struct Instance *ctr_sdata_ptrHudCrystal;
-extern struct Instance *ctr_sdata_ptrMenuCrystal;
-extern struct Instance *ctr_sdata_ptrHudT;
-extern struct Instance *ctr_sdata_ptrHudR;
-extern struct Instance *ctr_sdata_ptrHudC;
-extern struct Instance *ctr_sdata_ptrToken;
-extern struct Instance *ctr_sdata_ptrTimebox1;
-extern s32 ctr_sdata_wumpaShineTheta;
-extern s32 ctr_sdata_wumpaShineResult;
-extern u8 ctr_sdata_wumpaShineColor1[3][4];
-extern u8 ctr_sdata_wumpaShineColor2[3][4];
 extern char ctr_sdata_s_Ln[] asm("sdata_static+1440");
 extern char ctr_sdata_s_int[] asm("sdata_static+1444");
 extern char ctr_sdata_s_intDividing[] asm("sdata_static+1448");
@@ -716,11 +691,6 @@ extern char ctr_sdata_s_hudc[] asm("sdata_static+1404");
 extern char ctr_sdata_s_hudt[] asm("sdata_static+1412");
 extern char ctr_sdata_s_hudr[] asm("sdata_static+1420");
 extern struct PushBuffer ctr_sdata_pushBuffer_DecalMP asm("sdata_static+56748");
-extern s32 ctr_lapMinuteUnits[14] asm("sdata_static+56468");
-extern s32 ctr_lapCentisecondTens[14] asm("sdata_static+56524");
-extern s32 ctr_lapCentisecondUnits[14] asm("sdata_static+56580");
-extern s32 ctr_lapSecondTens[14] asm("sdata_static+56636");
-extern s32 ctr_lapSecondUnits[14] asm("sdata_static+56692");
 // NOTE(aalhendi): These adjacent presets have independent absolute addresses.
 // Unspecified extents keep each eight-byte row out of the small-data class.
 extern RECT ctr_wumpaHudViewport2P[] asm("sdata_static+1512");
@@ -820,7 +790,6 @@ extern struct RngDeadCoedState ctr_advRng asm("sdata_static+1788");
 extern struct GameSave ctr_gameSave asm(RETAIL_GAME_SAVE_ASM_NAME);
 extern struct GamepadSystem *ctr_gamepads asm("sdata_static+836");
 extern Color ctr_menuHighlight asm("sdata_static+2528");
-extern struct Instance *ctr_token asm("sdata_static+2660");
 extern u32 ctr_addConfig0 asm(RETAIL_ADD_CONFIG_0_ASM_NAME);
 extern u32 ctr_removeConfig0 asm("sdata_static+408");
 extern u32 ctr_addConfig8 asm("sdata_static+412");
@@ -835,8 +804,6 @@ extern u16 ctr_distortConstMusic[0x40] asm("data+9700");
 extern u32 ctr_channelUpdateFlags[NUM_SFX_CHANNELS] asm("sdata_static+11520");
 extern struct ChannelAttr ctr_channelAttrNew[NUM_SFX_CHANNELS] asm("sdata_static+11616");
 extern u8 ctr_volumeLR[0x100] asm("data+9228");
-extern u8 ctr_wrongWayDirection asm("sdata_static+2672");
-extern s32 ctr_framesDrivingSameDirection asm("sdata_static+2680");
 extern s32 ctr_distortConstOtherFX[0x100] asm("data+8204");
 extern SpuReverbAttr ctr_howlReverbParams[5] asm("data+7080");
 extern struct LinkedList ctr_channelTaken asm("sdata_static+13824");

@@ -315,15 +315,15 @@ clockDigitsReady:
 
 		// NOTE(aalhendi): Keep converted characters until their stores. The
 		// source fields are signed words, but retail reads only their low bytes.
-		relicFirstChar = (u8)GAME_SDATA_NAME(relicTime_1min) + '0';
-		relicSecondChar = (u8)GAME_SDATA_NAME(relicTime_10sec) + '0';
+		relicFirstChar = (u8)relicTime_1min + '0';
+		relicSecondChar = (u8)relicTime_10sec + '0';
 		GAME_SDATA_NAME(raceClockStr)[0] = relicFirstChar;
 		relicTimeString = GAME_SDATA_NAME(raceClockStr);
-		relicFirstChar = (u8)GAME_SDATA_NAME(relicTime_1sec) + '0';
+		relicFirstChar = (u8)relicTime_1sec + '0';
 		relicTimeString[2] = relicSecondChar;
 		relicTimeString[3] = relicFirstChar;
-		relicSecondChar = (u8)GAME_SDATA_NAME(relicTime_10ms) + '0';
-		relicFirstChar = (u8)GAME_SDATA_NAME(relicTime_1ms) + '0';
+		relicSecondChar = (u8)relicTime_10ms + '0';
+		relicFirstChar = (u8)relicTime_1ms + '0';
 		relicTimeString[5] = relicSecondChar;
 		relicTimeString[6] = relicFirstChar;
 		DecalFont_DrawLine(relicTimeString, (s32)(s16)relicTimeX, (s32)relicTimeY, FONT_BIG, (s32)(s16)(textFlags & (0xffff ^ JUSTIFY_RIGHT)));
@@ -332,7 +332,7 @@ clockDigitsReady:
 	{
 		char *lapTimeString;
 		char *lapNumberText;
-		const s32 *lapSecondUnits;
+		const s32 *lapSecondUnitsPtr;
 		const s32 *lapSecondDigit;
 		// NOTE(aalhendi): Retail holds lap flags in s3 and row Y in s0 across
 		// font calls. These are local allocation choices, not a caller ABI.
@@ -366,7 +366,7 @@ clockDigitsReady:
 		lapNumberText = lapNumberString;
 		lapNumber = 1;
 		lapLabelX = (s16)textPosX;
-		lapSecondUnits = GAME_LAP_SECOND_UNITS;
+		lapSecondUnitsPtr = lapSecondUnits;
 		do
 		{
 			if ((lapRow <= (s32)lapIndex) && (lapRow < GAME_TRACKER->numLaps))
@@ -392,14 +392,14 @@ clockDigitsReady:
 				// This is dynamically programmed to handle time for more than one player, see UI_SaveLapTime
 
 				// NOTE(aalhendi): Observe the live driver slot after each shared string store.
-				lapTimeString[1] = (GAME_LAP_MINUTE_UNITS + lapRow)[(u32)driver->driverID * UI_RACE_CLOCK_LAP_TIME_SLOTS_PER_PLAYER] + '0';
-				lapTimeString[3] = (GAME_LAP_SECOND_TENS + lapRow)[(u32)driver->driverID * UI_RACE_CLOCK_LAP_TIME_SLOTS_PER_PLAYER] + '0';
-				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(lapSecondDigit, lapSecondUnits,
-				                                        (u32)lapRow * sizeof(*lapSecondUnits) +
-				                                            (u32)driver->driverID * UI_RACE_CLOCK_LAP_TIME_SLOTS_PER_PLAYER * sizeof(*lapSecondUnits));
+				lapTimeString[1] = (lapMinuteUnits + lapRow)[(u32)driver->driverID * UI_RACE_CLOCK_LAP_TIME_SLOTS_PER_PLAYER] + '0';
+				lapTimeString[3] = (lapSecondTens + lapRow)[(u32)driver->driverID * UI_RACE_CLOCK_LAP_TIME_SLOTS_PER_PLAYER] + '0';
+				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(lapSecondDigit, lapSecondUnitsPtr,
+				                                        (u32)lapRow * sizeof(*lapSecondUnitsPtr) +
+				                                            (u32)driver->driverID * UI_RACE_CLOCK_LAP_TIME_SLOTS_PER_PLAYER * sizeof(*lapSecondUnitsPtr));
 				lapTimeString[4] = *lapSecondDigit + '0';
-				lapTimeString[6] = (GAME_LAP_CENTISECOND_TENS + lapRow)[(u32)driver->driverID * UI_RACE_CLOCK_LAP_TIME_SLOTS_PER_PLAYER] + '0';
-				lapTimeString[7] = (GAME_LAP_CENTISECOND_UNITS + lapRow)[(u32)driver->driverID * UI_RACE_CLOCK_LAP_TIME_SLOTS_PER_PLAYER] + '0';
+				lapTimeString[6] = (lapCentisecondTens + lapRow)[(u32)driver->driverID * UI_RACE_CLOCK_LAP_TIME_SLOTS_PER_PLAYER] + '0';
+				lapTimeString[7] = (lapCentisecondUnits + lapRow)[(u32)driver->driverID * UI_RACE_CLOCK_LAP_TIME_SLOTS_PER_PLAYER] + '0';
 
 				if (
 				    // if this is lap 1, and if lap 1 should flash

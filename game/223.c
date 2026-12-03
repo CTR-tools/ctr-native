@@ -57,15 +57,8 @@ global_variable const char s_countdownStartFormat223[4] = "-10";
 global_variable const char s_countdownFormat223[4] = "-%d";
 global_variable Color s_highScoreIconColor223;
 
-#ifndef RR_RELIC
-#define RR_RELIC            (sdata->ptrRelic)
-#define RR_TIMEBOX1         (sdata->ptrTimebox1)
-#define RR_RELIC_TIMES      ((s32(*)[RR_RELIC_TIERS])data.RelicTime)
-#define RR_RELIC_TIME_1MIN  (sdata->relicTime_1min)
-#define RR_RELIC_TIME_10SEC (sdata->relicTime_10sec)
-#define RR_RELIC_TIME_1SEC  (sdata->relicTime_1sec)
-#define RR_RELIC_TIME_10MS  (sdata->relicTime_10ms)
-#define RR_RELIC_TIME_1MS   (sdata->relicTime_1ms)
+#ifndef RR_RELIC_TIMES
+#define RR_RELIC_TIMES ((s32(*)[RR_RELIC_TIERS])data.RelicTime)
 #endif
 
 #ifndef RR_DRAW_POLY_GT4
@@ -135,11 +128,11 @@ void RR_EndEvent_UnlockAward(void)
 				gGT->podiumRewardID = STATIC_RELIC;
 				gGT->gameModeEnd |= NEW_RELIC;
 
-				RR_RELIC_TIME_1MIN = RR_RELIC_TIMES[gGT->levelID][1] / RR_RACE_TIME_ONE_MINUTE;
-				RR_RELIC_TIME_10SEC = (RR_RELIC_TIMES[gGT->levelID][1] / RR_RACE_TIME_TEN_SECONDS) % 6;
-				RR_RELIC_TIME_1SEC = (RR_RELIC_TIMES[gGT->levelID][1] / RR_RACE_TIME_ONE_SECOND) % 10;
-				RR_RELIC_TIME_10MS = (RR_RELIC_TIMES[gGT->levelID][1] / (RR_RACE_TIME_ONE_SECOND / 10)) % 10;
-				RR_RELIC_TIME_1MS = ((RR_RELIC_TIMES[gGT->levelID][1] * 100) / RR_RACE_TIME_ONE_SECOND) % 10;
+				relicTime_1min = RR_RELIC_TIMES[gGT->levelID][1] / RR_RACE_TIME_ONE_MINUTE;
+				relicTime_10sec = (RR_RELIC_TIMES[gGT->levelID][1] / RR_RACE_TIME_TEN_SECONDS) % 6;
+				relicTime_1sec = (RR_RELIC_TIMES[gGT->levelID][1] / RR_RACE_TIME_ONE_SECOND) % 10;
+				relicTime_10ms = (RR_RELIC_TIMES[gGT->levelID][1] / (RR_RACE_TIME_ONE_SECOND / 10)) % 10;
+				relicTime_1ms = ((RR_RELIC_TIMES[gGT->levelID][1] * 100) / RR_RACE_TIME_ONE_SECOND) % 10;
 			}
 		}
 	}
@@ -162,11 +155,11 @@ void RR_EndEvent_UnlockAward(void)
 				gGT->podiumRewardID = STATIC_RELIC;
 				gGT->gameModeEnd |= NEW_RELIC;
 
-				RR_RELIC_TIME_1MIN = RR_RELIC_TIMES[gGT->levelID][2] / RR_RACE_TIME_ONE_MINUTE;
-				RR_RELIC_TIME_10SEC = (RR_RELIC_TIMES[gGT->levelID][2] / RR_RACE_TIME_TEN_SECONDS) % 6;
-				RR_RELIC_TIME_1SEC = (RR_RELIC_TIMES[gGT->levelID][2] / RR_RACE_TIME_ONE_SECOND) % 10;
-				RR_RELIC_TIME_10MS = (RR_RELIC_TIMES[gGT->levelID][2] / (RR_RACE_TIME_ONE_SECOND / 10)) % 10;
-				RR_RELIC_TIME_1MS = ((RR_RELIC_TIMES[gGT->levelID][2] * 100) / RR_RACE_TIME_ONE_SECOND) % 10;
+				relicTime_1min = RR_RELIC_TIMES[gGT->levelID][2] / RR_RACE_TIME_ONE_MINUTE;
+				relicTime_10sec = (RR_RELIC_TIMES[gGT->levelID][2] / RR_RACE_TIME_TEN_SECONDS) % 6;
+				relicTime_1sec = (RR_RELIC_TIMES[gGT->levelID][2] / RR_RACE_TIME_ONE_SECOND) % 10;
+				relicTime_10ms = (RR_RELIC_TIMES[gGT->levelID][2] / (RR_RACE_TIME_ONE_SECOND / 10)) % 10;
+				relicTime_1ms = ((RR_RELIC_TIMES[gGT->levelID][2] * 100) / RR_RACE_TIME_ONE_SECOND) % 10;
 			}
 		}
 	}
@@ -351,20 +344,20 @@ void RR_EndEvent_DrawMenu(void)
 	// check if platinum is unlocked, set platinum color
 	if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, rewardBit))
 	{
-		RR_RELIC->colorRGBA = RR_PLATINUM_RELIC_COLOR;
+		ptrRelic->colorRGBA = RR_PLATINUM_RELIC_COLOR;
 	}
 
 	// check if gold is unlocked, set gold color
 	else if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_GOLD_RELIC))
 	{
-		RR_RELIC->colorRGBA = RR_GOLD_RELIC_COLOR;
+		ptrRelic->colorRGBA = RR_GOLD_RELIC_COLOR;
 	}
 
 	{
 		s32 framesSinceRaceEnded;
 		struct Instance *timebox1;
 
-		timebox1 = RR_TIMEBOX1;
+		timebox1 = ptrTimebox1;
 		framesSinceRaceEnded = GAME_FRAMES_SINCE_RACE_ENDED;
 
 		timebox1->scale.z = RR_TIMEBOX_SCALE;
@@ -446,11 +439,11 @@ void RR_EndEvent_DrawMenu(void)
 					OtherFX_Play(RR_RELIC_AWARD_SFX, 1);
 				}
 
-				if (RR_RELIC->scale.x < RR_RELIC_FULL_SCALE)
+				if (ptrRelic->scale.x < RR_RELIC_FULL_SCALE)
 				{
-					RR_RELIC->scale.x += RR_RELIC_GROW_STEP;
-					RR_RELIC->scale.y += RR_RELIC_GROW_STEP;
-					RR_RELIC->scale.z += RR_RELIC_GROW_STEP;
+					ptrRelic->scale.x += RR_RELIC_GROW_STEP;
+					ptrRelic->scale.y += RR_RELIC_GROW_STEP;
+					ptrRelic->scale.z += RR_RELIC_GROW_STEP;
 				}
 
 				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), (s16)UI_ConvertX_2(0x100, RR_SCREEN_DEPTH), (s16)UI_ConvertY_2(0xa2, RR_SCREEN_DEPTH),
@@ -465,10 +458,10 @@ draw_relic_done:
 	s32 elapsedFrames;
 	b16 beforeFlyout;
 
-	RR_RELIC->matrix.t[0] = pos.x;
+	ptrRelic->matrix.t[0] = pos.x;
 	elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
 	beforeFlyout = elapsedFrames < RR_FLYOUT_START_FRAME;
-	RR_RELIC->matrix.t[1] = pos.y;
+	ptrRelic->matrix.t[1] = pos.y;
 
 	if (!beforeFlyout)
 	{
@@ -496,8 +489,8 @@ draw_relic_done:
 			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 200, 0x79, 200, 0x79, elapsedFrames, RR_LERP_FRAMES);
 		}
 
-		RR_TIMEBOX1->matrix.t[0] = UI_ConvertX_2(pos.x, RR_SCREEN_DEPTH);
-		RR_TIMEBOX1->matrix.t[1] = UI_ConvertY_2(pos.y, RR_SCREEN_DEPTH);
+		ptrTimebox1->matrix.t[0] = UI_ConvertX_2(pos.x, RR_SCREEN_DEPTH);
+		ptrTimebox1->matrix.t[1] = UI_ConvertY_2(pos.y, RR_SCREEN_DEPTH);
 
 		DecalFont_DrawLine((char *)&s_timeCrateXString223, pos.x + 0x14, pos.y - 10, 2, 0);
 		sprintf(crateCountText, s_crateCountFormat223, driver->numTimeCrates, CTR_PRINTF_PSX_LONG(GAME_TRACKER->timeCratesInLEV));

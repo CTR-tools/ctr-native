@@ -1,5 +1,10 @@
 #include <common.h>
 
+s32 wumpaShineTheta CTR_PSX_MATCH_SECTION(".sbss.wumpaShineTheta") = 0;
+s32 wumpaShineResult CTR_PSX_MATCH_SECTION(".sbss.wumpaShineResult") = 0;
+u8 wumpaShineColor1[3][4] CTR_PSX_MATCH_SECTION(".sbss.wumpaShineColor1") = {{0}};
+u8 wumpaShineColor2[3][4] CTR_PSX_MATCH_SECTION(".sbss.wumpaShineColor2") = {{0}};
+
 enum
 {
 	UI_ICON_FIXED_SHIFT = 0xc,
@@ -47,12 +52,12 @@ void UI_WeaponBG_AnimateShine(void)
 	u32 grayBase;
 
 	// NOTE(aalhendi): Retail reads only the phase word's signed low half.
-	sine = MATH_Sin(CTR_ReadS16LE(&GAME_SDATA_NAME(wumpaShineTheta)));
+	sine = MATH_Sin(CTR_ReadS16LE(&wumpaShineTheta));
 	bright = UI_WEAPON_SHINE_BRIGHT_BASE;
 	// NOTE(aalhendi): The first channel is read before abs to retain the packed-color schedule.
 	red = *(u8 *)&bright;
 	sine = abs(sine);
-	GAME_SDATA_NAME(wumpaShineResult) = ((sine * UI_WEAPON_SHINE_RESULT_SCALE) >> UI_WEAPON_SHINE_RESULT_SHIFT) + UI_WEAPON_SHINE_RESULT_BASE;
+	wumpaShineResult = ((sine * UI_WEAPON_SHINE_RESULT_SCALE) >> UI_WEAPON_SHINE_RESULT_SHIFT) + UI_WEAPON_SHINE_RESULT_BASE;
 	orange = UI_WEAPON_SHINE_ORANGE_BASE;
 	dark = UI_WEAPON_SHINE_DARK_BASE;
 	rgb = (u8 *)&bright;
@@ -62,18 +67,18 @@ void UI_WeaponBG_AnimateShine(void)
 	UI_Icon_PulseColor(&orange, sine);
 	UI_Icon_PulseColor(&dark, sine);
 	grayBase = UI_WEAPON_SHINE_GRAY_BASE;
-	CtrGpu_WriteColorCode(&GAME_SDATA_NAME(wumpaShineColor1)[UI_WEAPON_SHINE_COLOR_BRIGHT_ROW][0], bright);
-	CtrGpu_WriteColorCode(&GAME_SDATA_NAME(wumpaShineColor1)[UI_WEAPON_SHINE_COLOR_MID_ROW][0], orange);
-	CtrGpu_WriteColorCode(&GAME_SDATA_NAME(wumpaShineColor1)[UI_WEAPON_SHINE_COLOR_DARK_ROW][0], dark);
+	CtrGpu_WriteColorCode(&wumpaShineColor1[UI_WEAPON_SHINE_COLOR_BRIGHT_ROW][0], bright);
+	CtrGpu_WriteColorCode(&wumpaShineColor1[UI_WEAPON_SHINE_COLOR_MID_ROW][0], orange);
+	CtrGpu_WriteColorCode(&wumpaShineColor1[UI_WEAPON_SHINE_COLOR_DARK_ROW][0], dark);
 	bright = grayBase;
 	orange = grayBase;
 	dark = grayBase;
 	UI_Icon_PulseColor(&bright, sine);
 	UI_Icon_PulseColor(&orange, sine);
 	UI_Icon_PulseColor(&dark, sine);
-	CtrGpu_WriteColorCode(&GAME_SDATA_NAME(wumpaShineColor2)[UI_WEAPON_SHINE_COLOR_BRIGHT_ROW][0], bright);
-	CtrGpu_WriteColorCode(&GAME_SDATA_NAME(wumpaShineColor2)[UI_WEAPON_SHINE_COLOR_MID_ROW][0], orange);
-	CtrGpu_WriteColorCode(&GAME_SDATA_NAME(wumpaShineColor2)[UI_WEAPON_SHINE_COLOR_DARK_ROW][0], dark);
+	CtrGpu_WriteColorCode(&wumpaShineColor2[UI_WEAPON_SHINE_COLOR_BRIGHT_ROW][0], bright);
+	CtrGpu_WriteColorCode(&wumpaShineColor2[UI_WEAPON_SHINE_COLOR_MID_ROW][0], orange);
+	CtrGpu_WriteColorCode(&wumpaShineColor2[UI_WEAPON_SHINE_COLOR_DARK_ROW][0], dark);
 }
 
 #undef UI_ICON_PULSE_CHANNEL
@@ -106,15 +111,15 @@ void UI_WeaponBG_DrawShine(struct Icon *icon, s32 posX, s32 posY, struct PrimMem
 	pixelHeight = icon->texLayout.v2 - icon->texLayout.v0;
 	if ((u8)transparency != UI_WEAPON_SHINE_SECOND_COLOR_TRANSPARENCY)
 	{
-		bright = CTR_ReadU32AlignedLE(&GAME_SDATA_NAME(wumpaShineColor1)[UI_WEAPON_SHINE_COLOR_BRIGHT_ROW][0]);
-		middle = CTR_ReadU32AlignedLE(&GAME_SDATA_NAME(wumpaShineColor1)[UI_WEAPON_SHINE_COLOR_MID_ROW][0]);
-		dark = CTR_ReadU32AlignedLE(&GAME_SDATA_NAME(wumpaShineColor1)[UI_WEAPON_SHINE_COLOR_DARK_ROW][0]);
+		bright = CTR_ReadU32AlignedLE(&wumpaShineColor1[UI_WEAPON_SHINE_COLOR_BRIGHT_ROW][0]);
+		middle = CTR_ReadU32AlignedLE(&wumpaShineColor1[UI_WEAPON_SHINE_COLOR_MID_ROW][0]);
+		dark = CTR_ReadU32AlignedLE(&wumpaShineColor1[UI_WEAPON_SHINE_COLOR_DARK_ROW][0]);
 	}
 	else
 	{
-		bright = CTR_ReadU32AlignedLE(&GAME_SDATA_NAME(wumpaShineColor2)[UI_WEAPON_SHINE_COLOR_BRIGHT_ROW][0]);
-		middle = CTR_ReadU32AlignedLE(&GAME_SDATA_NAME(wumpaShineColor2)[UI_WEAPON_SHINE_COLOR_MID_ROW][0]);
-		dark = CTR_ReadU32AlignedLE(&GAME_SDATA_NAME(wumpaShineColor2)[UI_WEAPON_SHINE_COLOR_DARK_ROW][0]);
+		bright = CTR_ReadU32AlignedLE(&wumpaShineColor2[UI_WEAPON_SHINE_COLOR_BRIGHT_ROW][0]);
+		middle = CTR_ReadU32AlignedLE(&wumpaShineColor2[UI_WEAPON_SHINE_COLOR_MID_ROW][0]);
+		dark = CTR_ReadU32AlignedLE(&wumpaShineColor2[UI_WEAPON_SHINE_COLOR_DARK_ROW][0]);
 	}
 	width = (pixelWidth * scaleX) >> UI_ICON_FIXED_SHIFT;
 	height = (pixelHeight * scaleY) >> UI_ICON_FIXED_SHIFT;
@@ -206,9 +211,9 @@ void UI_TrackerBG(struct Icon *icon, s32 centerX, s32 centerY, struct PrimMem *p
 	bottomY = centerY + height;
 	topY = bottomY - stepY;
 	// NOTE(aalhendi): Retail advances only the phase word's low half, without carrying into its upper half.
-	phase = CTR_ReadU16LE(&sdata->wumpaShineTheta);
+	phase = CTR_ReadU16LE(&wumpaShineTheta);
 	phase += UI_TRACKER_BG_SHINE_THETA_STEP;
-	*(CtrPackedU16 *)&sdata->wumpaShineTheta = phase;
+	*(CtrPackedU16 *)&wumpaShineTheta = phase;
 
 	for (quadIndex = 0; quadIndex < UI_ICON_QUAD_COUNT; quadIndex++)
 	{

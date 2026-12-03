@@ -3658,63 +3658,8 @@ struct sData
 	// 8008d98C
 	u32 flags_timeTrialEndOfRace;
 
-	// 8008d990
-	int wumpaShineTheta;
-
-	// 8008d994
-	int wumpaShineResult;
-
-	// 8008d998
-	u8 wumpaShineColor1[3][4];
-	u8 wumpaShineColor2[3][4];
-
-	// 8008d9b0
-	int relicTime_1min;
-
-	// 8008d9b4
-	struct Instance *ptrRelic;
-
-
-	// 8008d9b8
-	int relicTime_1ms;
-
-	// 8008d9bc
-	struct Instance *ptrHudCrystal;
-
-	// 8008d9c0
-	struct Instance *ptrMenuCrystal;
-
-	// 8008d9c4
-	struct Instance *ptrHudT;
-
-	// 8008d9c8
-	struct Instance *ptrHudR;
-
-	// 8008d9cc
-	struct Instance *ptrHudC;
-
-	// 8008d9d0
-	struct Instance *ptrToken;
-
-	// 8008d9d4
-	int relicTime_10ms;
-
-
-	// 8008d9d8
-	struct Instance *ptrTimebox1;
-
-	// 8008d9dc
-	u8 WrongWayDirection_bool;
-	u8 _pad_WrongWayDirection_bool[3];
-
-	// 8008d9e0
-	int relicTime_10sec;
-
-	// 8008d9e4
-	int framesDrivingSameDirection;
-
-	// 8008d9e8
-	int relicTime_1sec;
+	// 8008d990..8008d9eb: extracted to UI_Icon.c / UI_Instance.c / UI_RenderFrame.c globals
+	u8 pad_8008d990_uiHudState[0x5c];
 
 	// 8008d9ec
 	SVec3 botCrashNavRot;
@@ -3951,8 +3896,8 @@ struct sData
 	// 0x8009aa30..0x8009ac00
 	struct MemcardState memcard;
 
-	// 8009AC00
-	struct UILapTimes LapTimes;
+	// 8009AC00: extracted to UI_Reward.c LapTimes
+	u8 pad_8009ac00_LapTimes[0x118];
 
 	// 8009ad18 -- 1c34 from mempack
 

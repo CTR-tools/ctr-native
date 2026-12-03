@@ -62,7 +62,6 @@
 #define GAME_PROGRESS                (GAME_SAVE.progress)
 #define GAMEPADS                     (sdata->gGamepads)
 #define GAME_MENU_HIGHLIGHT          (sdata->menuRowHighlight_Normal)
-#define GAME_TOKEN                   (sdata->ptrToken)
 #define GAME_ADD_CONFIG_0            (sdata->Loading.OnBegin.AddBitsConfig0)
 #define GAME_REMOVE_CONFIG_0         (sdata->Loading.OnBegin.RemBitsConfig0)
 #define GAME_ADD_CONFIG_8            (sdata->Loading.OnBegin.AddBitsConfig8)
@@ -77,8 +76,6 @@
 #define GAME_CHANNEL_UPDATE_FLAGS    (sdata->ChannelUpdateFlags)
 #define GAME_CHANNEL_ATTR_NEW        (sdata->channelAttrNew)
 #define GAME_VOLUME_LR               (data.volumeLR)
-#define GAME_WRONG_WAY_DIRECTION     (sdata->WrongWayDirection_bool)
-#define GAME_SAME_DIRECTION_FRAMES   (sdata->framesDrivingSameDirection)
 #define GAME_DISTORT_CONST_OTHER_FX  (data.distortConst_OtherFX)
 #define GAME_HOWL_REVERB_PARAMS      (data.reverbParams)
 #define GAME_CHANNEL_TAKEN           (sdata->channelTaken)
@@ -116,14 +113,6 @@
 
 #ifndef GAME_LOAD_UI_COLOR_TABLE
 #define GAME_LOAD_UI_COLOR_TABLE(result) ((result) = data.ptrColor)
-#endif
-
-#ifndef GAME_LAP_MINUTE_UNITS
-#define GAME_LAP_MINUTE_UNITS      (sdata->LapTimes.minuteUnits)
-#define GAME_LAP_CENTISECOND_TENS  (sdata->LapTimes.centisecondTens)
-#define GAME_LAP_CENTISECOND_UNITS (sdata->LapTimes.centisecondUnits)
-#define GAME_LAP_SECOND_TENS       (sdata->LapTimes.secondTens)
-#define GAME_LAP_SECOND_UNITS      (sdata->LapTimes.secondUnits)
 #endif
 
 #ifndef GAME_WUMPA_HUD_VIEWPORT_2P

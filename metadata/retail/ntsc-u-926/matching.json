@@ -564,7 +564,7 @@
         "include"
       ],
       "forced_includes": [
-        "tools/matching/overlays/221/retail_symbols.h"
+        "tools/matching/retail_bindings.h"
       ],
       "linker_script": "tools/matching/overlay.ld",
       "output_section": ".overlay",

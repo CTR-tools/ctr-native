@@ -1,5 +1,11 @@
 #include <common.h>
 
+s32 lapMinuteUnits[14] CTR_PSX_MATCH_SECTION(".bss.lapMinuteUnits") = {0};
+s32 lapCentisecondTens[14] CTR_PSX_MATCH_SECTION(".bss.lapCentisecondTens") = {0};
+s32 lapCentisecondUnits[14] CTR_PSX_MATCH_SECTION(".bss.lapCentisecondUnits") = {0};
+s32 lapSecondTens[14] CTR_PSX_MATCH_SECTION(".bss.lapSecondTens") = {0};
+s32 lapSecondUnits[14] CTR_PSX_MATCH_SECTION(".bss.lapSecondUnits") = {0};
+
 enum
 {
 	UI_LAP_TIME_LAPS_PER_PLAYER = 7,
@@ -31,7 +37,7 @@ enum
 
 void UI_SaveLapTime(s32 lapIndex, s32 lapTime, s16 driverID)
 {
-	s32 *minuteSlots = GAME_LAP_MINUTE_UNITS;
+	s32 *minuteSlots = lapMinuteUnits;
 	s32 playerLapIndex = ((s32)driverID * UI_LAP_TIME_LAPS_PER_PLAYER) + lapIndex;
 	s32 numMinutes;
 	s32 tenSeconds;
@@ -42,23 +48,22 @@ void UI_SaveLapTime(s32 lapIndex, s32 lapTime, s16 driverID)
 	if (UI_LAP_TIME_MAX_MINUTES < numMinutes)
 	{
 		minuteSlots[playerLapIndex] = UI_LAP_TIME_MAX_MINUTES;
-		GAME_LAP_SECOND_TENS[playerLapIndex] = UI_LAP_TIME_SECONDS_TENS_MOD - 1;
-		GAME_LAP_SECOND_UNITS[playerLapIndex] = UI_LAP_TIME_DECIMAL_BASE - 1;
-		GAME_LAP_CENTISECOND_TENS[playerLapIndex] = UI_LAP_TIME_DECIMAL_BASE - 1;
-		GAME_LAP_CENTISECOND_UNITS[playerLapIndex] = UI_LAP_TIME_DECIMAL_BASE - 1;
+		lapSecondTens[playerLapIndex] = UI_LAP_TIME_SECONDS_TENS_MOD - 1;
+		lapSecondUnits[playerLapIndex] = UI_LAP_TIME_DECIMAL_BASE - 1;
+		lapCentisecondTens[playerLapIndex] = UI_LAP_TIME_DECIMAL_BASE - 1;
+		lapCentisecondUnits[playerLapIndex] = UI_LAP_TIME_DECIMAL_BASE - 1;
 		return;
 	}
 
 	// NOTE(aalhendi): Carry each quotient into the next digit. Scaling ticks
 	// by ten first would wrap before division and change the retail result.
 	tenSeconds = lapTime / UI_LAP_TIME_TICKS_PER_TEN_SECONDS;
-	GAME_LAP_SECOND_TENS[playerLapIndex] = tenSeconds - numMinutes * UI_LAP_TIME_SECONDS_TENS_MOD;
-	GAME_LAP_SECOND_UNITS[playerLapIndex] = (seconds = lapTime / UI_LAP_TIME_TICKS_PER_SECOND) - tenSeconds * UI_LAP_TIME_DECIMAL_BASE;
-	GAME_LAP_CENTISECOND_TENS[playerLapIndex] = lapTime / UI_LAP_TIME_TICKS_PER_TENTH_SECOND - seconds * UI_LAP_TIME_DECIMAL_BASE;
+	lapSecondTens[playerLapIndex] = tenSeconds - numMinutes * UI_LAP_TIME_SECONDS_TENS_MOD;
+	lapSecondUnits[playerLapIndex] = (seconds = lapTime / UI_LAP_TIME_TICKS_PER_SECOND) - tenSeconds * UI_LAP_TIME_DECIMAL_BASE;
+	lapCentisecondTens[playerLapIndex] = lapTime / UI_LAP_TIME_TICKS_PER_TENTH_SECOND - seconds * UI_LAP_TIME_DECIMAL_BASE;
 	// NOTE(aalhendi): Keep the hundredfold product modulo 32 bits, then divide
 	// as signed. The direct constant also lets old GCC synthesize shift/adds.
-	GAME_LAP_CENTISECOND_UNITS[playerLapIndex] =
-	    ((s32)((u32)lapTime * UI_LAP_TIME_CENTISECOND_SCALE) / UI_LAP_TIME_TICKS_PER_SECOND) % UI_LAP_TIME_DECIMAL_BASE;
+	lapCentisecondUnits[playerLapIndex] = ((s32)((u32)lapTime * UI_LAP_TIME_CENTISECOND_SCALE) / UI_LAP_TIME_TICKS_PER_SECOND) % UI_LAP_TIME_DECIMAL_BASE;
 }
 
 void UI_ThTick_CountPickup(struct Thread *bucket)
@@ -77,7 +82,7 @@ void UI_ThTick_CountPickup(struct Thread *bucket)
 		{
 			if (gGT->drivers[0]->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
 			{
-				inst->alphaScale = ((s32)CTR_ReadU16LE(&sdata->wumpaShineResult) - UI_REWARD_WUMPA_SHINE_CENTER) * (1 << UI_REWARD_WUMPA_SHINE_SHIFT);
+				inst->alphaScale = ((s32)CTR_ReadU16LE(&wumpaShineResult) - UI_REWARD_WUMPA_SHINE_CENTER) * (1 << UI_REWARD_WUMPA_SHINE_SHIFT);
 			}
 			else
 			{
