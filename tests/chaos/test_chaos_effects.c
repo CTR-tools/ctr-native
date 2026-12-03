@@ -3308,7 +3308,7 @@ static void TestAnxiousMask(void)
 
 static void TestExplosiveCrates(void)
 {
-	CTR_TEST_SECTION("Explosive Crates applies one blast per contact and bypasses protections");
+	CTR_TEST_SECTION("Explosive Crates applies one blast per contact and respects protections");
 	SetupRace(CHAOS_TRIGGER_EXTERNAL);
 	sdata->chaosSettings.effects[CHAOS_EFFECT_UNBOXING_GONE_WRONG] = true;
 	sdata->chaosSettings.enabledCount++;
@@ -3334,15 +3334,15 @@ static void TestExplosiveCrates(void)
 	human.actionsFlagSet |= ACTION_MASK_WEAPON;
 	g_config.maskProtectsFromDamage = true;
 	Chaos_ApplyCrateRules(&human, &crate);
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehStuckProc_Tumble_Init, "crate blast damage bypasses a protective mask");
-	CTR_TEST_CHECK((human.actionsFlagSet & ACTION_MASK_WEAPON) != 0, "the blast does not remove the mask");
-	CTR_TEST_CHECK_EQ(s_crateExplosions, 2, "mask protection does not suppress the crate explosion");
+	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == NULL, "a protective mask blocks the crate blast damage");
+	CTR_TEST_CHECK((human.actionsFlagSet & ACTION_MASK_WEAPON) != 0, "the blocked blast does not remove the mask");
+	CTR_TEST_CHECK_EQ(s_crateExplosions, 2, "mask protection does not suppress the crate explosion itself");
 	human.actionsFlagSet &= ~ACTION_MASK_WEAPON;
 	human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
 	human.invincibleTimer = 100;
 	Chaos_ApplyCrateRules(&human, &crate);
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehStuckProc_Tumble_Init, "crate blast damage bypasses invincibility");
-	CTR_TEST_CHECK_EQ(human.invincibleTimer, 100, "the blast preserves the invincibility timer");
+	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == NULL, "invincibility blocks the crate blast damage");
+	CTR_TEST_CHECK_EQ(human.invincibleTimer, 100, "the blocked blast preserves the invincibility timer");
 	human.invincibleTimer = 0;
 	human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
 	struct Shield shield = {0};
@@ -3350,9 +3350,9 @@ static void TestExplosiveCrates(void)
 	struct Instance bubble = {.thread = &shieldThread};
 	human.instBubbleHold = &bubble;
 	Chaos_ApplyCrateRules(&human, &crate);
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehStuckProc_Tumble_Init, "crate blast damage bypasses a shield");
-	CTR_TEST_CHECK_EQ(shield.flags, 0, "the blast does not request a shield pop");
-	CTR_TEST_CHECK(human.instBubbleHold == &bubble, "the blast leaves the shield attached");
+	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == NULL, "a shield blocks the crate blast damage");
+	CTR_TEST_CHECK((shield.flags & SHIELD_FLAG_POP_ON_DAMAGE) != 0, "the shield is consumed through ordinary damage handling");
+	CTR_TEST_CHECK(human.instBubbleHold == NULL, "the absorbed blast detaches the shield");
 
 	CTR_TEST_SECTION("Explosive Crates respects scope, race gates and independent activation expiry");
 	struct Driver bot = {.driverID = 2, .actionsFlagSet = ACTION_BOT};

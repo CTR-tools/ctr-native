@@ -140,7 +140,7 @@ void Chaos_ExplodeCrate(struct Driver *driver, struct Instance *crateInst)
 {
 	RB_Burst_InitVisual(crateInst);
 	PlaySound3D(HOWL_SFX_TNT_EXPLOSION, crateInst);
-	VehPickState_ForceDamage(driver, VEH_PICK_DAMAGE_BLAST);
+	VehPickState_NewState(driver, VEH_PICK_DAMAGE_BLAST, NULL, 0);
 }
 
 void Chaos_TickWumpaDrain(s32 elapsedMS, struct Driver *driver)
