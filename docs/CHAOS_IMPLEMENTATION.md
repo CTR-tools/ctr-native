@@ -45,7 +45,7 @@ through `Chaos_ApplyDriver`.
 
 ## Time skip
 
-King Crimson (instant ID 39, `king-crimson`) advances the event clock by 10,000 ms
+King Crimson (instant ID 39, `king-crimson`) advances the event clock by 5,000 ms
 and estimates unfinished bot travel from current AI speed in retail navigation
 units, including Arena Champions' motion multiplier. `Chaos_GetTrackLength` shares
 checkpoint-data validation with Yardrat Training; `Chaos_FindTrackDestination` shares its

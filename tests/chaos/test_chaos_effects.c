@@ -1056,9 +1056,9 @@ static void TestKingCrimson(void)
 	s_tracker.elapsedEventTime = 12000;
 	s_tracker.frozenTimeRemaining = 3000;
 	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_KING_CRIMSON, 1000), "King Crimson activates as an instant effect");
-	CTR_TEST_CHECK_EQ(s_tracker.elapsedEventTime, 22000, "the race clock skips ten seconds even with frozen relic-clock time");
-	CTR_TEST_CHECK_EQ(bot->distanceToFinish_curr, 66000, "bot travel uses the existing speed-to-navigation units");
-	CTR_TEST_CHECK(bot->posCurr.x == 1750 * FP8(1) && bot->botData.positionBackup.x == bot->posCurr.x &&
+	CTR_TEST_CHECK_EQ(s_tracker.elapsedEventTime, 17000, "the race clock skips five seconds even with frozen relic-clock time");
+	CTR_TEST_CHECK_EQ(bot->distanceToFinish_curr, 71000, "bot travel uses the existing speed-to-navigation units");
+	CTR_TEST_CHECK(bot->posCurr.x == 1125 * FP8(1) && bot->botData.positionBackup.x == bot->posCurr.x &&
 	               bot->botData.botNavFrame == navigation && (bot->botData.botFlags & BOT_FLAG_ESTIMATE_NAV) != 0,
 	               "the shared track interpolation places the bot and reanchors navigation at its destination");
 	CTR_TEST_CHECK(memcmp(humans, world.racers.drivers, sizeof(humans)) == 0,
@@ -1101,7 +1101,7 @@ static void TestKingCrimson(void)
 		bot = &world.racers.drivers[slot];
 		bot->botData.botPath = 0;
 		bot->botData.aiPhysics.speedLinear = 8192;
-		bot->distanceToFinish_curr = slot == 1 ? 8000 : 4000;
+		bot->distanceToFinish_curr = slot == 1 ? 4000 : 2000;
 		bot->checkpoint.currentIndex = 9;
 		bot->lapIndex = 2;
 	}
@@ -1109,7 +1109,7 @@ static void TestKingCrimson(void)
 	CTR_TEST_CHECK(world.racers.drivers[2].driverRank == 0 && world.racers.drivers[1].driverRank == 1 &&
 	               sdata->numPlayersFinishedRace == 2,
 	               "the earlier finish ranks first even when its slot is processed later");
-	CTR_TEST_CHECK(world.racers.drivers[2].timeElapsedInRace == 16000 && world.racers.drivers[1].timeElapsedInRace == 20000,
+	CTR_TEST_CHECK(world.racers.drivers[2].timeElapsedInRace == 14000 && world.racers.drivers[1].timeElapsedInRace == 16000,
 	               "each bot finish retains its time within the skip");
 	CTR_TEST_CHECK(world.racers.drivers[1].lapIndex == 3 && world.racers.drivers[2].lapIndex == 3 &&
 	               world.racers.drivers[1].heldItemID == HELD_ITEM_NONE && world.racers.drivers[2].heldItemID == HELD_ITEM_NONE,
@@ -1137,7 +1137,8 @@ static void TestKingCrimson(void)
 	bot = &world.racers.drivers[1];
 	bot->distanceToFinish_curr = 7600;
 	bot->lapIndex = 0;
-	bot->botData.aiPhysics.speedLinear = 24576;
+	// Twice the speed keeps the skipped distance, and so the crossings, as before the shorter skip.
+	bot->botData.aiPhysics.speedLinear = 49152;
 	bot->botData.botPath = 0;
 	Chaos_Activate(CHAOS_EFFECT_KING_CRIMSON, 1000);
 	CTR_TEST_CHECK(bot->lapIndex == 3 && bot->distanceToFinish_curr == 1600,

@@ -321,7 +321,7 @@ bool Chaos_ConsumeTeleportLapCrossing(const struct Driver *driver)
 
 enum
 {
-	CHAOS_TIME_SKIP_MS = 10000,
+	CHAOS_TIME_SKIP_MS = 5000,
 	// Bot navigation integrates speed * milliseconds / 32 in 24.8 positions.
 	CHAOS_BOT_DISTANCE_TIME_SCALE = 32 * FP8(1),
 };
