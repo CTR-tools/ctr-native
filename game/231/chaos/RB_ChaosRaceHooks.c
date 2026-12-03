@@ -8,6 +8,7 @@ enum
 {
 	CHAOS_PERCENT_SCALE = 100,
 	CHAOS_HARD_CRATE_RADIUS_PERCENT = 90,
+	CHAOS_ANXIOUS_MASK_GRACE_MS = 250,
 	CHAOS_LOW_GRAVITY_DIVISOR = 4,
 	CHAOS_HEAVY_GRAVITY_MULTIPLIER = 2,
 	CHAOS_GROUNDED_GRAVITY_PERCENT = 70,
@@ -207,9 +208,22 @@ int Chaos_FireLevelForDriver(const struct Driver *driver, int fireLevel)
 
 void Chaos_ApplyRescueRules(struct Driver *driver)
 {
-	if (Chaos_IsActiveForDriver(CHAOS_EFFECT_ANXIOUS_MASK, driver))
+	if (driver->driverID >= (int)len(sdata->chaosRuntime.slowTerrainContactMS) ||
+	    !Chaos_IsActiveForDriver(CHAOS_EFFECT_ANXIOUS_MASK, driver))
 	{
-		VehPhysForce_RequestOffroadRescue(driver);
+		return;
+	}
+	s32 *contactMS = &sdata->chaosRuntime.slowTerrainContactMS[driver->driverID];
+	if (!VehPhysForce_IsOnSlowTerrain(driver))
+	{
+		*contactMS = 0;
+		return;
+	}
+	*contactMS += sdata->gGT->elapsedTimeMS;
+	if (*contactMS >= CHAOS_ANXIOUS_MASK_GRACE_MS)
+	{
+		driver->collisionFlags |= DRIVER_COLL_FLAG_MASK_GRAB_REQUEST;
+		*contactMS = 0;
 	}
 }
 

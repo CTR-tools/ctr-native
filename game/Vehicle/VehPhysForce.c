@@ -144,13 +144,10 @@ static inline u16 VehPhysForce_QuadFlags(const struct QuadBlock *quad)
 	return quad != NULL ? quad->quadFlags : 0;
 }
 
-void VehPhysForce_RequestOffroadRescue(struct Driver *driver)
+bool VehPhysForce_IsOnSlowTerrain(const struct Driver *driver)
 {
 	const struct Terrain *terrain = VehAfterColl_GetTerrain(driver->currBlockTouching->terrain_type);
-	if (terrain->speedMultiplier < VEH_PHYS_FORCE_TERRAIN_SCALE_NEUTRAL)
-	{
-		driver->collisionFlags |= DRIVER_COLL_FLAG_MASK_GRAB_REQUEST;
-	}
+	return terrain->speedMultiplier < VEH_PHYS_FORCE_TERRAIN_SCALE_NEUTRAL;
 }
 
 

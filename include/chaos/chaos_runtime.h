@@ -137,6 +137,8 @@ struct ChaosRuntime
 	bool touchingTurboPad[CHAOS_MAX_HUMAN_PLAYERS];
 	// Reserves held back while the driver brakes under Too Boosted To Fail.
 	s16 reservesSetAside[CHAOS_MAX_HUMAN_PLAYERS];
+	// Continuous time on slowing terrain under Anxious Mask.
+	s32 slowTerrainContactMS[CHAOS_MAX_HUMAN_PLAYERS];
 	struct ChaosControlShuffle controls[CHAOS_MAX_HUMAN_PLAYERS];
 	u8 engineClass[RACE_FIELD_CONFIG_MAX_RACERS];
 	bool engineClassChanged[RACE_FIELD_CONFIG_MAX_RACERS];

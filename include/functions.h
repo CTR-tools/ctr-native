@@ -1331,7 +1331,7 @@ int VehPickState_NewState(struct Driver *victimDriver, int damageType, struct Dr
 int VehPickState_ForceDamage(struct Driver *driver, int damageType);
 void RB_Follower_Init(struct Driver *d, struct Thread *mineTh);
 void VehPhysForce_CounterSteer(struct Driver *driver);
-void VehPhysForce_RequestOffroadRescue(struct Driver *driver);
+bool VehPhysForce_IsOnSlowTerrain(const struct Driver *driver);
 b32 LOAD_IsOpen_AdvHub(void);
 int VehPhysJoystick_ReturnToRest(int stickVal, int half, struct RacingWheelData *rwd);
 int VehPhysJoystick_GetStrengthAbsolute(int stickVal, int maxSteer, struct RacingWheelData *rwd);

@@ -3203,6 +3203,13 @@ static void TestWumpaDrain(void)
 	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "scheduled reactivation resets the drain clock before driver application");
 }
 
+// Each call stands for one physics frame that lasts at least the Anxious Mask grace period.
+static void ApplyRescueAfterGrace(struct Driver *driver)
+{
+	s_tracker.elapsedTimeMS = CHAOS_ANXIOUS_MASK_GRACE_MS;
+	Chaos_ApplyRescueRules(driver);
+}
+
 static void TestAnxiousMask(void)
 {
 	CTR_TEST_SECTION("Anxious Mask requests rescue on grounded off-road contact before checkpoint progress");
@@ -3222,26 +3229,26 @@ static void TestAnxiousMask(void)
 		.collisionFlags = DRIVER_COLL_FLAG_GROUNDED, .currentTerrain = TERRAIN_ICE,
 		.reserves = 1000, .numWumpas = 10, .actionsFlagSet = ACTION_MASK_WEAPON,
 	};
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "inactive Anxious Mask leaves off-road contact alone");
 	Chaos_Activate(CHAOS_EFFECT_ANXIOUS_MASK, 10000);
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK((human.collisionFlags & DRIVER_COLL_FLAG_MASK_GRAB_REQUEST) != 0, "grounded grass contact requests rescue even when a cloud overrides current terrain");
 	CTR_TEST_CHECK(human.lastValid == &road, "the request preserves the last valid road checkpoint");
 	CTR_TEST_CHECK_EQ(human.reserves, 1000, "the request leaves reserve loss to retail rescue initialization");
 	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "the request leaves fruit loss to retail rescue initialization");
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED | DRIVER_COLL_FLAG_MASK_GRAB_REQUEST, "an existing rescue request remains unchanged");
 	human.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK((human.collisionFlags & DRIVER_COLL_FLAG_MASK_GRAB_REQUEST) != 0, "a new eligible off-road contact can request rescue immediately");
 	struct Driver partner = human;
 	partner.driverID = 1;
 	partner.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
-	Chaos_ApplyRescueRules(&partner);
+	ApplyRescueAfterGrace(&partner);
 	CTR_TEST_CHECK((partner.collisionFlags & DRIVER_COLL_FLAG_MASK_GRAB_REQUEST) != 0, "the co-op partner can independently request rescue");
 	Chaos_Activate(CHAOS_EFFECT_ANXIOUS_MASK, 1000);
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED | DRIVER_COLL_FLAG_MASK_GRAB_REQUEST, "duplicate activations leave an existing rescue request unchanged");
 	const struct ChaosRuntime saved = sdata->chaosRuntime;
 	s_tracker.gameMode1 |= PAUSE_1;
@@ -3256,15 +3263,15 @@ static void TestAnxiousMask(void)
 	{
 		road.terrain_type = roadTypes[i];
 		human.currBlockTouching = &road;
-		Chaos_ApplyRescueRules(&human);
+		ApplyRescueAfterGrace(&human);
 		CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "ordinary road and ice do not trigger rescue");
 	}
 	road.terrain_type = TERRAIN_ASPHALT;
 	data.MetaDataTerrain[TERRAIN_ASPHALT].speedMultiplier = 257;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "faster-than-neutral terrain does not request rescue");
 	data.MetaDataTerrain[TERRAIN_ASPHALT].speedMultiplier = 255;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK((human.collisionFlags & DRIVER_COLL_FLAG_MASK_GRAB_REQUEST) != 0, "terrain immediately below neutral requests rescue");
 	data.MetaDataTerrain[TERRAIN_ASPHALT].speedMultiplier = 256;
 	human.currBlockTouching = &offRoad;
@@ -3274,36 +3281,66 @@ static void TestAnxiousMask(void)
 	{
 		human.kartState = states[i];
 		human.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
-		Chaos_ApplyRescueRules(&human);
+		ApplyRescueAfterGrace(&human);
 		CTR_TEST_CHECK((human.collisionFlags & DRIVER_COLL_FLAG_MASK_GRAB_REQUEST) != 0, "kart state does not prevent an off-road rescue request");
 	}
 	human.kartState = KS_DRIFTING;
 	human.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
 	human.actionsFlagSet |= ACTION_RACE_FINISHED;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "finished humans do not receive anxious rescues");
 	human.actionsFlagSet &= ~ACTION_RACE_FINISHED;
 	human.driverID = 2;
 	human.actionsFlagSet |= ACTION_BOT;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "bots do not receive anxious rescues");
 	human.driverID = 0;
 	human.actionsFlagSet &= ~ACTION_BOT;
 	s_tracker.gameMode1 |= ADVENTURE_ARENA;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "Adventure hubs retain ordinary off-road driving");
 	s_tracker.gameMode1 &= ~ADVENTURE_ARENA;
 	sdata->chaosRuntime = saved;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK((human.collisionFlags & DRIVER_COLL_FLAG_MASK_GRAB_REQUEST) != 0, "restored Anxious Mask immediately permits drifting off-road rescue");
 	human.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
 	Tick(10000);
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "final activation expiry restores ordinary off-road driving");
 	Chaos_Reset();
 	human.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "reset disables anxious rescue requests");
+}
+
+static void TestAnxiousMaskGrace(void)
+{
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_ANXIOUS_MASK] = true;
+	sdata->chaosSettings.enabledCount++;
+	data.MetaDataTerrain[TERRAIN_ASPHALT].speedMultiplier = 256;
+	data.MetaDataTerrain[TERRAIN_GRASS].speedMultiplier = 140;
+	struct QuadBlock road = {.terrain_type = TERRAIN_ASPHALT};
+	struct QuadBlock offRoad = {.terrain_type = TERRAIN_GRASS};
+	struct Driver human = {.driverID = 0, .currBlockTouching = &offRoad, .collisionFlags = DRIVER_COLL_FLAG_GROUNDED};
+	CTR_TEST_SECTION("Anxious Mask waits for continuous slowing contact before rescuing");
+	Chaos_Activate(CHAOS_EFFECT_ANXIOUS_MASK, 10000);
+	human.currBlockTouching = &offRoad;
+	human.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
+	s_tracker.elapsedTimeMS = CHAOS_ANXIOUS_MASK_GRACE_MS - 1;
+	Chaos_ApplyRescueRules(&human);
+	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "a contact shorter than the grace period is ignored");
+	human.currBlockTouching = &road;
+	Chaos_ApplyRescueRules(&human);
+	human.currBlockTouching = &offRoad;
+	Chaos_ApplyRescueRules(&human);
+	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "returning to the road restarts the grace period");
+	s_tracker.elapsedTimeMS = 1;
+	Chaos_ApplyRescueRules(&human);
+	CTR_TEST_CHECK((human.collisionFlags & DRIVER_COLL_FLAG_MASK_GRAB_REQUEST) != 0, "accumulated contact reaching the grace period requests rescue");
+	human.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
+	Chaos_ApplyRescueRules(&human);
+	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "a new rescue needs a fresh grace period");
 }
 
 static void TestExplosiveCrates(void)
@@ -4444,6 +4481,7 @@ int main(void)
 	TestFreshStart();
 	TestSenileMask();
 	TestAnxiousMask();
+	TestAnxiousMaskGrace();
 	TestHopInputAndCloudOwnership();
 	TestDriverApplication();
 	return CtrTest_Summary();
