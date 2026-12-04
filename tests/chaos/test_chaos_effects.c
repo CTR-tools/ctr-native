@@ -3201,6 +3201,22 @@ static void TestBottomlessBag(void)
 	Chaos_Reset();
 }
 
+static void TestXRayVision(void)
+{
+	CTR_TEST_SECTION("X-Ray Vision follows the affected player's viewport");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_X_RAY_VISION] = true;
+	sdata->chaosSettings.enabledCount++;
+	struct Driver human = {.driverID = 0};
+	s_tracker.drivers[0] = &human;
+	CTR_TEST_CHECK(!Chaos_UsesWireframe(0), "views are solid without the effect");
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_X_RAY_VISION, 5000), "X-Ray Vision activates");
+	CTR_TEST_CHECK(Chaos_UsesWireframe(0), "the player's view is wireframe");
+	human.actionsFlagSet = ACTION_RACE_FINISHED;
+	CTR_TEST_CHECK(!Chaos_UsesWireframe(0), "a finished player's view is solid again");
+	Chaos_Reset();
+}
+
 static void ApplyRescueAfterGrace(struct Driver *driver)
 {
 	s_tracker.elapsedTimeMS = CHAOS_ANXIOUS_MASK_GRACE_MS;
@@ -4475,6 +4491,7 @@ int main(void)
 	TestRainyDay();
 	TestReturnToSender();
 	TestBottomlessBag();
+	TestXRayVision();
 	TestHopInputAndCloudOwnership();
 	TestDriverApplication();
 	return CtrTest_Summary();

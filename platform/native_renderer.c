@@ -2597,6 +2597,18 @@ internal void NativeRenderer_SetWireframe(int enable)
 	glPolygonMode(GL_FRONT_AND_BACK, enable ? GL_LINE : GL_FILL);
 }
 
+void NativeRenderer_SetViewWireframe(bool wireframe)
+{
+	NativeRenderer_SetWireframe(wireframe || g_dbg_wireframeMode);
+}
+
+void NativeRenderer_ClearWireframeBackground(void)
+{
+	// Lines cover little, so the previous frame would otherwise smear through.
+	glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
+	glClear(GL_COLOR_BUFFER_BIT);
+}
+
 void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int num_vertices)
 {
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDERER_VERTEX_UPLOAD);

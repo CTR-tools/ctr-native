@@ -81,6 +81,11 @@ static int s_debugDepth;
 static int s_offscreen;
 
 void NativeRenderer_SetStencilMode(int mode) { (void)mode; }
+static int s_wireframeDraws;
+static int s_wireframeClears;
+static bool s_wireframe;
+void NativeRenderer_SetViewWireframe(bool wireframe) { s_wireframe = wireframe; }
+void NativeRenderer_ClearWireframeBackground(void) { s_wireframeClears++; }
 void NativeRenderer_SetupClipMode(const RECT16 *clip, const DISPENV *display, int enable)
 {
 	(void)clip; (void)display; (void)enable;
@@ -123,6 +128,10 @@ void NativeRenderer_DrawTriangles(int first, int triangles)
 	CTR_TEST_CHECK_EQ(s_boundTexture, s_expectedTexture,
 	                  "target resizing cannot discard the sampler needed by the clear or model");
 	s_draws++;
+	if (s_wireframe)
+	{
+		s_wireframeDraws++;
+	}
 }
 void NativeRenderer_PushDebugLabel(const char *label) { (void)label; s_debugDepth++; }
 void NativeRenderer_PopDebugLabel(void) { s_debugDepth--; }
@@ -183,6 +192,16 @@ int main(void)
 	CTR_TEST_CHECK_EQ(s_draws - before, 2, "STP textures still draw both transparency passes");
 	CTR_TEST_CHECK_EQ(s_semiTransPass, 0, "the transparency pass is reset after drawing");
 	CTR_TEST_CHECK_EQ(s_debugDepth, 0, "debug labels stay balanced");
+
+	CTR_TEST_SECTION("a wireframe split draws as lines, clears once and restores filling");
+	GPUDrawSplit lines = MakeSplit(96, 64, VRAM_TEXTURE);
+	lines.wireframe = true;
+	lines.clearBeforeDraw = true;
+	s_expectedTexture = VRAM_TEXTURE;
+	DrawSplit(&lines);
+	CTR_TEST_CHECK_EQ(s_wireframeDraws, 1, "the batch is drawn as lines");
+	CTR_TEST_CHECK_EQ(s_wireframeClears, 1, "its background is cleared first");
+	CTR_TEST_CHECK(!s_wireframe, "later passes draw filled triangles");
 
 	CTR_TEST_SECTION("empty clips leave offscreen mode without drawing");
 	transparent.drawenv.clip.w = 0;

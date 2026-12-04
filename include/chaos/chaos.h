@@ -78,6 +78,8 @@ void Chaos_ApplyLevelVisibilityRules(const struct PushBuffer *pushBuffer, struct
 bool Chaos_HideCameraQuadBlock(const struct PushBuffer *pushBuffer, const struct QuadBlock *block, const struct LevVertex *vertices);
 bool Chaos_HideCameraInstance(const struct PushBuffer *pushBuffer, const struct Instance *instance, int nearestDepth, bool coversKart);
 void Chaos_ApplyItemRules(struct Driver *driver);
+// Tells the renderer how to draw each world viewport this frame.
+void Chaos_ApplyViewStyles(struct GameTracker *gGT);
 void Chaos_ApplyCrateRules(struct Driver *driver, struct Instance *crateInst);
 // Hitbox response for a driver touching a full-size crate, or CHAOS_HARD_CRATE_NONE to leave the crate to retail.
 enum { CHAOS_HARD_CRATE_NONE = -1 };

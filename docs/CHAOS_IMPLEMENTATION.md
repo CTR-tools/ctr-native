@@ -666,6 +666,12 @@ Bottomless Bag (ID 43, `bottomless-bag`) is a timed human effect.
 whatever emptied their hands. A received clock does not block the roulette, only
 firing. Activations are capped at ten seconds. It and Fair Mode replace each other.
 
+X-Ray Vision (ID 44, `x-ray-vision`) is a timed human visual effect.
+`Chaos_ApplyViewStyles`, called by `RenderSubmit`, passes each viewport's
+first ordering-table entry and effect state to `NativeGpu_SetViewWireframe`. The GPU bridge draws that
+viewport's onscreen batches as lines over a cleared background, until the next
+viewport or the UI.
+
 Fresh Start (ID 32, `fresh-start`) stores per-human countdown, pending/active
 flags, light history, suspension, temporary mask and camera-blend request in
 `ChaosRestart`. Existing rescues finish, including descent, before local entry

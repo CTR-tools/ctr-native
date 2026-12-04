@@ -1,5 +1,6 @@
 #include <common.h>
 #include <game/Vehicle/VehPhysForce.h>
+#include <platform/native_gpu.h>
 #include "RB_ChaosItems.h"
 #include "RB_ChaosRuntime.h"
 #include "RB_ChaosScheduler.h"
@@ -276,6 +277,23 @@ void Chaos_ApplyItemRules(struct Driver *driver)
 	if (Chaos_IsActiveForDriver(CHAOS_EFFECT_FAIR_MODE, driver))
 	{
 		Chaos_ClearItems(driver);
+	}
+}
+
+static bool Chaos_UsesWireframe(int view)
+{
+	return Chaos_IsActiveForDriver(CHAOS_EFFECT_X_RAY_VISION, sdata->gGT->drivers[view]);
+}
+
+void Chaos_ApplyViewStyles(struct GameTracker *gGT)
+{
+	// Each viewport's ordering table is drawn from its highest entry down.
+	enum { VIEW_FIRST_ORDERING_ENTRY = 0x3ff };
+	for (int view = 0; view < (int)len(gGT->pushBuffer); view++)
+	{
+		const bool shown = view < gGT->numPlyrCurrGame;
+		const void *firstEntry = shown ? &gGT->pushBuffer[view].ptrOT[VIEW_FIRST_ORDERING_ENTRY] : NULL;
+		NativeGpu_SetViewWireframe(view, firstEntry, shown && Chaos_UsesWireframe(view));
 	}
 }
 

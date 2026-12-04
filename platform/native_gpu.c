@@ -82,6 +82,24 @@ void NativeGpu_SetUiBoundary(const void *boundary)
 	s_uiBoundary = boundary;
 }
 
+#define NATIVE_GPU_MAX_VIEWS 4
+
+typedef struct
+{
+	const void *firstEntry;
+	bool wireframe;
+} NativeGpuViewStyle;
+
+global_variable NativeGpuViewStyle s_viewStyles[NATIVE_GPU_MAX_VIEWS];
+
+void NativeGpu_SetViewWireframe(int view, const void *firstEntry, bool wireframe)
+{
+	if (view >= 0 && view < NATIVE_GPU_MAX_VIEWS)
+	{
+		s_viewStyles[view] = (NativeGpuViewStyle){firstEntry, wireframe};
+	}
+}
+
 typedef struct
 {
 	DRAWENV drawenv;
@@ -97,6 +115,8 @@ typedef struct
 	bool psxTextureOutputSTP;
 	bool psxDrawMaskSet;
 	bool allowAnisotropic;
+	bool wireframe;
+	bool clearBeforeDraw;
 
 	u16 startVertex;
 	u16 numVerts;
@@ -121,6 +141,8 @@ typedef struct
 	bool framebufferFeedbackRunActive;
 	bool uiPhase;
 	bool spritePrimitive;
+	bool viewWireframe;
+	bool viewClearPending;
 
 	GrVertex vertexBuffer[MAX_VERTEX_BUFFER_SIZE];
 	GPUDrawSplit splits[MAX_DRAW_SPLITS];
@@ -129,6 +151,24 @@ typedef struct
 } NativeGpuState;
 
 global_variable NativeGpuState s_gpu;
+
+internal void NativeGpu_SetCurrentViewWireframe(bool wireframe)
+{
+	s_gpu.viewWireframe = wireframe;
+	s_gpu.viewClearPending = wireframe;
+}
+
+internal void NativeGpu_EnterViewAt(const void *entry)
+{
+	for (int view = 0; view < NATIVE_GPU_MAX_VIEWS; view++)
+	{
+		if (s_viewStyles[view].firstEntry == entry)
+		{
+			NativeGpu_SetCurrentViewWireframe(s_viewStyles[view].wireframe);
+			s_viewStyles[view].firstEntry = NULL;
+		}
+	}
+}
 
 struct NativeGpuSnapshot
 {
@@ -156,6 +196,7 @@ void ClearSplits(void)
 	s_gpu.splits[0].psxTexturedSemiTrans = false;
 	s_gpu.splits[0].psxTextureOutputSTP = false;
 	s_gpu.splits[0].psxDrawMaskSet = false;
+	s_gpu.splits[0].wireframe = false;
 	s_gpu.framebufferFeedbackRunActive = false;
 }
 
@@ -919,8 +960,12 @@ internal void AddSplit(bool semiTrans, bool textured, bool framebufferFeedback)
 		textureId = s_gpu.overrideTexture;
 	}
 
+	// Offscreen targets keep solid triangles: they are textures, not the view.
+	const bool wireframe = s_gpu.viewWireframe && activeDrawEnv.dfe;
+	const bool clearBeforeDraw = wireframe && s_gpu.viewClearPending;
+
 	// FIXME: compare drawing environment too?
-	if (!psxTexturedSemiTrans && curSplit->blendMode == blendMode && curSplit->texFormat == texFormat && curSplit->textureId == textureId &&
+	if (!psxTexturedSemiTrans && !clearBeforeDraw && curSplit->wireframe == wireframe && curSplit->blendMode == blendMode && curSplit->texFormat == texFormat && curSplit->textureId == textureId &&
 	    curSplit->drawPrimMode == s_gpu.drawPrimMode && curSplit->psxTexturedSemiTrans == psxTexturedSemiTrans &&
 	    curSplit->psxTextureOutputSTP == psxTextureOutputSTP && curSplit->psxDrawMaskSet == s_gpu.psxDrawMaskSet &&
 	    curSplit->allowAnisotropic == allowAnisotropic &&
@@ -947,6 +992,12 @@ internal void AddSplit(bool semiTrans, bool textured, bool framebufferFeedback)
 	split->psxTextureOutputSTP = psxTextureOutputSTP;
 	split->psxDrawMaskSet = s_gpu.psxDrawMaskSet;
 	split->allowAnisotropic = allowAnisotropic;
+	split->wireframe = wireframe;
+	split->clearBeforeDraw = clearBeforeDraw;
+	if (clearBeforeDraw)
+	{
+		s_gpu.viewClearPending = false;
+	}
 	split->drawenv = activeDrawEnv;
 	split->dispenv = activeDispEnv;
 	split->debugText = s_gpu.currentSplitDebugText;
@@ -1000,6 +1051,12 @@ void DrawSplit(const GPUDrawSplit *split)
 		NativeRenderer_SetOverrideTextureSize(split->drawenv.tw.w, split->drawenv.tw.h);
 	}
 
+	if (split->clearBeforeDraw)
+	{
+		NativeRenderer_ClearWireframeBackground();
+	}
+	NativeRenderer_SetViewWireframe(split->wireframe);
+
 	NativeRenderer_SetPSXDrawMaskSet(split->psxDrawMaskSet);
 	NativeRenderer_SetPSXTextureOutputSTP(split->psxTextureOutputSTP);
 
@@ -1027,6 +1084,9 @@ void DrawSplit(const GPUDrawSplit *split)
 		NativeRenderer_SetPSXTextureSemiTransPass(0);
 		NativeRenderer_DrawTriangles(split->startVertex, split->numVerts / 3);
 	}
+
+	// Presentation and effect passes expect filled triangles.
+	NativeRenderer_SetViewWireframe(false);
 
 	if (split->debugText)
 	{
@@ -1201,6 +1261,7 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 	// setup single primitive flag (needed for AddSplits)
 	s_gpu.drawPrimMode = singlePrimitive;
 	s_gpu.uiPhase = false;
+	NativeGpu_SetCurrentViewWireframe(false);
 
 	if (singlePrimitive)
 	{
@@ -1220,7 +1281,9 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 			{
 				s_gpu.uiPhase = true;
 				s_uiBoundary = NULL;
+				NativeGpu_SetCurrentViewWireframe(false);
 			}
+			NativeGpu_EnterViewAt(basePacket);
 			if (basePacket == s_timeStopPaletteBoundary)
 			{
 				// The UI ordering table follows every world viewport. Flush the
