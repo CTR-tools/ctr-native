@@ -3371,6 +3371,43 @@ static void TestNitroFueled(void)
 	Chaos_Reset();
 }
 
+static void TestTiltPanic(void)
+{
+	CTR_TEST_SECTION("Tilt Panic sways karts and cameras without leaving speed behind");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_TILT_PANIC] = true;
+	sdata->chaosSettings.enabledCount++;
+	struct Driver *driver = sdata->gGT->drivers[0];
+	driver->kartState = KS_NORMAL;
+	driver->angle = 0;
+	driver->velocity = (Vec3){0, 0, 0x1000};
+	struct PushBuffer view = {0};
+	struct CameraDC *camera = &sdata->gGT->cameraDC[0];
+	*camera = (struct CameraDC){.driverToFollow = driver, .pushBuffer = &view};
+
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_TILT_PANIC, 20000), "Tilt Panic activates");
+	Chaos_PushDriver(driver);
+	CTR_TEST_CHECK_EQ(driver->velocity.x, 0, "the tilt starts level");
+	Tick(CHAOS_TILT_PANIC_SWAY_PERIOD_MS / 4);
+	Chaos_PushDriver(driver);
+	// Facing +Z, the kart's right is -X.
+	CTR_TEST_CHECK_EQ(driver->velocity.x, -CHAOS_TILT_PANIC_PUSH_SPEED, "a quarter sway pushes fully to the right");
+	Chaos_ReleaseDriver(driver);
+	CTR_TEST_CHECK(driver->velocity.x == 0 && driver->velocity.z == 0x1000, "the push leaves no speed behind");
+	Chaos_PushDriver(driver);
+	driver->velocity.x = 0;
+	Chaos_ReleaseDriver(driver);
+	CTR_TEST_CHECK_EQ(driver->velocity.x, 0, "a push stopped by a wall does not bounce back");
+
+	CTR_TEST_CHECK(!Chaos_ApplyCameraRules(camera), "the roll is not an overhead view");
+	CTR_TEST_CHECK_EQ(view.rot.z, -CHAOS_TILT_PANIC_ROLL, "the horizon drops on the right");
+	view.rot.z = 0;
+	driver->kartState = KS_MASK_GRABBED;
+	Chaos_ApplyCameraRules(camera);
+	CTR_TEST_CHECK_EQ(view.rot.z, 0, "a mask grab adds no roll to the easing camera");
+	Chaos_Reset();
+}
+
 static void TestButterfingers(void)
 {
 	CTR_TEST_SECTION("Butterfingers fires a held item after a second");
@@ -4775,6 +4812,7 @@ int main(void)
 	TestWrongKartGame();
 	TestSilentMovie();
 	TestButterfingers();
+	TestTiltPanic();
 	TestVacuumCleaner();
 	TestHopInputAndCloudOwnership();
 	TestDriverApplication();

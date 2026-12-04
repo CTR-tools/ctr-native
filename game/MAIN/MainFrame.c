@@ -336,7 +336,16 @@ void MainFrame_GameLogic(struct GameTracker *gGT, struct GamepadSystem *gGamepad
 							if (pcVar5 != 0)
 							{
 								const enum ChaosAudioOwner previousAudio = Chaos_SetThreadAudio(psVar12);
-								pcVar5(psVar12, psVar9);
+								if (iVar11 == DRIVER_FUNC_COLL_MOVED)
+								{
+									Chaos_PushDriver(psVar9);
+									pcVar5(psVar12, psVar9);
+									Chaos_ReleaseDriver(psVar9);
+								}
+								else
+								{
+									pcVar5(psVar12, psVar9);
+								}
 								Chaos_SetAudioOwner(previousAudio);
 							}
 						}

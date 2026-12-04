@@ -73,6 +73,10 @@ void Chaos_DrawWrongWayWarnings(struct GameTracker *gGT);
 bool Chaos_OverridesWrongWayWarning(const struct Driver *driver);
 bool Chaos_PlayWrongWayVoice(void);
 bool Chaos_ApplyCameraRules(struct CameraDC *camera);
+void Chaos_ApplyTiltPanicRoll(struct CameraDC *camera);
+// Around the driver's collision stage.
+void Chaos_PushDriver(struct Driver *driver);
+void Chaos_ReleaseDriver(struct Driver *driver);
 void Chaos_ApplyLevelVisibilityRules(const struct PushBuffer *pushBuffer, struct VisMem *visibility,
                                    const struct mesh_info *mesh, int playerIndex);
 bool Chaos_HideCameraQuadBlock(const struct PushBuffer *pushBuffer, const struct QuadBlock *block, const struct LevVertex *vertices);

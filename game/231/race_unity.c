@@ -16,6 +16,7 @@
 #include "chaos/RB_ChaosScheduler.c"
 #include "chaos/RB_ChaosRaceHooks.c"
 #include "chaos/RB_ChaosVacuum.c"
+#include "chaos/RB_ChaosTiltPanic.c"
 #include "chaos/RB_ChaosGhost.c"
 #include "chaos/RB_ChaosNitro.c"
 #include "chaos/RB_ChaosDrift.c"

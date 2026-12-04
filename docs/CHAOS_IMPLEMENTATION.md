@@ -732,6 +732,14 @@ Circle until the retail fire path accepts it, so state restrictions, cooldowns
 and stacks apply unchanged. As a real press would, it first detonates a bomb in
 flight or launches a held shield.
 
+Tilt Panic (ID 52, `tilt-panic`) is handled by `RB_ChaosTiltPanic.c`. One signed amount, a sine
+sway faded in and out, drives both halves. The push is added to the velocity
+only around the `DRIVER_FUNC_COLL_MOVED` stage, on ground and in air, and what
+collision left of it is removed, because the next frame derives speed from
+velocity. `Chaos_ApplyCameraRules` adds the camera roll after the retail update,
+which rewrites it every frame. A mask grab instead eases the previous roll, so
+none is added there.
+
 Fresh Start (ID 32, `fresh-start`) stores per-human countdown, pending/active
 flags, light history, suspension, temporary mask and camera-blend request in
 `ChaosRestart`. Existing rescues finish, including descent, before local entry
