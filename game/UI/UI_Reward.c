@@ -86,8 +86,8 @@ void UI_ThTick_CountPickup(struct Thread *bucket)
 		else if (gGT->numPlyrCurrGame == 1)
 		{
 			fruitDriver = gGT->drivers[0];
-			// The relic results screen has no place for the Chaos Wumpa model.
-			hideFinishedFruit = fruitDriver != NULL && (gGT->gameMode1 & RELIC_RACE) != 0 &&
+			// Relic and crystal results have no place for the Chaos Wumpa model.
+			hideFinishedFruit = fruitDriver != NULL && (gGT->gameMode1 & (RELIC_RACE | CRYSTAL_CHALLENGE)) != 0 &&
 			                    (fruitDriver->actionsFlagSet & ACTION_RACE_FINISHED) != 0;
 		}
 

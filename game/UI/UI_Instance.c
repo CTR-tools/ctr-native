@@ -223,7 +223,7 @@ struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudS
 				currUI2D = &data.hudStructPtr[0][hudSlot];
 			}
 
-			const int shiftX = createdModelID == STATIC_FRUITDISP ? UI_RelicHudShift() : 0;
+			const int shiftX = createdModelID == STATIC_FRUITDISP ? UI_WumpaHudShift(driver->driverID) : 0;
 			inst->matrix.t[0] = UI_ConvertX_2(currUI2D->x + shiftX, currUI2D->z);
 			inst->matrix.t[1] = UI_ConvertY_2(currUI2D->y, currUI2D->z);
 			inst->matrix.t[2] = currUI2D->z;
@@ -308,6 +308,27 @@ int UI_RelicHudShift(void)
 	return shifted ? Widescreen_ScaleWidth(RELIC_ITEM_HUD_SHIFT_X) : 0;
 }
 
+int UI_WumpaHudShift(int driverID)
+{
+	// The shared crystal counter sits right after the 1P Wumpa count, and on top
+	// of P1's slot in a split screen.
+	enum
+	{
+		CRYSTAL_WUMPA_HUD_SHIFT_X = -4,
+		CRYSTAL_2P_FIRST_WUMPA_SHIFT_X = -120,
+	};
+	const struct GameTracker *gGT = sdata->gGT;
+	if ((gGT->gameMode1 & CRYSTAL_CHALLENGE) != 0)
+	{
+		if (gGT->numPlyrCurrGame == 1)
+		{
+			return Widescreen_ScaleWidth(CRYSTAL_WUMPA_HUD_SHIFT_X);
+		}
+		return gGT->numPlyrCurrGame == 2 && driverID == 0 ? CRYSTAL_2P_FIRST_WUMPA_SHIFT_X : 0;
+	}
+	return UI_RelicHudShift();
+}
+
 void UI_INSTANCE_InitAll(void)
 {
 	struct GameTracker *gGT;
@@ -322,6 +343,19 @@ void UI_INSTANCE_InitAll(void)
 	gGT->renderFlags |= RENDER_FLAG_SPLIT_SCREEN_LINES;
 
 	gameMode1 = gGT->gameMode1;
+
+	// used for multiplayer wumpa
+	sdata->ptrPushBufferUI = (int)NULL;
+	if ((gGT->numPlyrCurrGame >= 2) && !sdata->fullDetailSplitScreenLevel)
+	{
+		sdata->ptrPushBufferUI = (int)&sdata->pushBuffer_DecalMP;
+	}
+
+	sdata->pushBuffer_DecalMP.matrix_ViewProj = gGT->pushBuffer_UI.matrix_ViewProj;
+	sdata->pushBuffer_DecalMP.pos = gGT->pushBuffer_UI.pos;
+	sdata->pushBuffer_DecalMP.rect = gGT->pushBuffer_UI.rect;
+	sdata->pushBuffer_DecalMP.ptrOT = gGT->pushBuffer_UI.ptrOT;
+	sdata->pushBuffer_DecalMP.distanceToScreen_PREV = gGT->pushBuffer_UI.distanceToScreen_PREV;
 
 	// If you're in Crystal Challenge
 	if ((gameMode1 & CRYSTAL_CHALLENGE) != 0)
@@ -370,19 +404,6 @@ void UI_INSTANCE_InitAll(void)
 
 		return;
 	}
-
-	// used for multiplayer wumpa
-	sdata->ptrPushBufferUI = (int)NULL;
-	if ((gGT->numPlyrCurrGame >= 2) && !sdata->fullDetailSplitScreenLevel)
-	{
-		sdata->ptrPushBufferUI = (int)&sdata->pushBuffer_DecalMP;
-	}
-
-	sdata->pushBuffer_DecalMP.matrix_ViewProj = gGT->pushBuffer_UI.matrix_ViewProj;
-	sdata->pushBuffer_DecalMP.pos = gGT->pushBuffer_UI.pos;
-	sdata->pushBuffer_DecalMP.rect = gGT->pushBuffer_UI.rect;
-	sdata->pushBuffer_DecalMP.ptrOT = gGT->pushBuffer_UI.ptrOT;
-	sdata->pushBuffer_DecalMP.distanceToScreen_PREV = gGT->pushBuffer_UI.distanceToScreen_PREV;
 
 	if ((gameMode1 & (RELIC_RACE | ADVENTURE_ARENA | TIME_TRIAL)) != 0)
 	{

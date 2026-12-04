@@ -655,8 +655,8 @@ Return to Sender (ID 42, `return-to-sender`) mirrors it through
 `Chaos_SendWarpball`: the last unfinished human launches at the leading
 unfinished bot.
 
-Relic races create no Wumpa HUD. Juiced Up births it
-through `UI_INSTANCE_BirthWithThread` on first use; it stays for that race.
+Relic races and crystal challenges create no Wumpa HUD. Juiced Up births it
+through `UI_INSTANCE_BirthWithThread` on first use; it stays for that event.
 In 1P, `UI_RelicHudShift` moves the weapon and Wumpa slots right, and
 `UI_DrawRelicTimebox` moves the time crate counter left while an item is held.
 

@@ -692,6 +692,7 @@ int UI_ConvertY_2(int posY, int scale);
 
 void UI_INSTANCE_InitAll(void);
 int UI_RelicHudShift(void);
+int UI_WumpaHudShift(int driverID);
 struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudSlot, int rotateToHud, int pushBuffer, int threadName);
 
 void UI_DrawBattleScores(int posX, int posY, struct Driver *d);
