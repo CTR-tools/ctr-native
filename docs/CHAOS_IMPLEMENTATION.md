@@ -522,8 +522,11 @@ interpolating checkpoint positions along the selected route. It reuses
 asset-free suites also exercise retail branch selection. An unknown branch uses
 the main route; traversal is bounded by the checkpoint count.
 
-`Chaos_RepositionDriver` probes destination ground before mutating the driver.
-No ground means no movement. A successful placement refreshes surfaces, terrain,
+Checkpoint chords can cross kill planes or gaps (Polar Pass, for example), so
+`Chaos_FindGroundedDestination` slides a destination without ground along the route
+in steps of a hundredth of a lap, up to 10 times: forward for Yardrat Training,
+backwards for Defective Teleport. `Chaos_RepositionDriver` probes destination ground
+before mutating the driver. No ground after every step means no movement. A successful placement refreshes surfaces, terrain,
 checkpoint/anti-cut state, previous position and orientation, preserving speed,
 reserves and held items. Existing rescues/start holds are released; ordinary
 damage callbacks remain installed. Motion is realigned to the destination yaw,
@@ -547,7 +550,7 @@ random offsets: 768 units to either side of the path heading and 256 units upwar
 `Chaos_IsTeleportOnRoad` requires no ground surface within 256 units above and, within
 512 units below, ground whose terrain is not slow (`VehPhysForce_IsSlowTerrainType`).
 An accepted offset leaves the kart airborne with the destination road as `lastValid`;
-otherwise it is grounded on the path. No ground at the destination means no movement.
+otherwise it is grounded on the path.
 Walls between the path and the offset are not tested. Going back over the finish line
 calls `PlayLevel_MarkBackwardsCrossing`.
 

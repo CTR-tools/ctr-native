@@ -1019,6 +1019,7 @@ static void SetupTeleport(struct TeleportWorld *world, int humans, int bots)
 	data.MetaDataTerrain[TERRAIN_GRASS].speedMultiplier = 140;
 	s_teleportGroundMissing = false;
 	s_teleportGroundHasHeight = false;
+	s_teleportGap = (struct BoundingBox){0};
 	s_teleportProbes = 0;
 	s_teleportSavedLaps = 0;
 	s_teleportRaceEnds = 0;
@@ -1366,6 +1367,11 @@ static void TestTeleport(void)
 	               world.racers.drivers[0].collisionFlags == 0 && !sdata->chaosRuntime.restart[0].pending,
 	               "the destination releases rescue state and prevents a deferred restart from moving the kart again");
 	SetupTeleport(&world, 1, 0);
+	s_teleportGap = (struct BoundingBox){.min = {1400, 0, -100}, .max = {1700, 0, 100}};
+	Chaos_Activate(CHAOS_EFFECT_YARDRAT_TRAINING, 1000);
+	CTR_TEST_CHECK(world.racers.drivers[0].posCurr.x == 1700 * FP8(1) && world.racers.drivers[0].distanceToFinish_curr == 66400,
+	               "a destination without ground slides further forward to the first solid point");
+	SetupTeleport(&world, 1, 0);
 	s_teleportGroundMissing = true;
 	const struct Driver original = world.racers.drivers[0];
 	Chaos_Activate(CHAOS_EFFECT_YARDRAT_TRAINING, 1000);
@@ -1453,6 +1459,15 @@ static void TestDefectiveTeleport(void)
 	PlayLevel_CrossFinishLine(driver, false, false);
 	CTR_TEST_CHECK(driver->lapIndex == lap && (driver->actionsFlagSet & ACTION_BEHIND_START_LINE) == 0,
 	               "the retail crossing clears the penalty without counting a lap");
+
+	CTR_TEST_SECTION("Defective Teleport slides further back past a destination without ground");
+	SetupProjectedTeleport(&world);
+	EnableDefectiveTeleport();
+	driver->distanceToFinish_curr = 4000;
+	s_teleportGap = (struct BoundingBox){.min = {1000, 0, 750}, .max = {3500, 0, 810}};
+	Chaos_Activate(CHAOS_EFFECT_DEFECTIVE_TELEPORT, 1000);
+	CTR_TEST_CHECK(driver->distanceToFinish_curr == 4880 && driver->posCurr.z == 720 * FP8(1),
+	               "the destination moves further behind until it finds ground");
 
 	CTR_TEST_SECTION("Defective Teleport leaves the kart alone when the destination has no ground");
 	SetupProjectedTeleport(&world);

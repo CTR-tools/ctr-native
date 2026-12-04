@@ -33,6 +33,8 @@ static bool s_teleportGroundMissing;
 // When enabled, only probes that span this height touch the ground.
 static bool s_teleportGroundHasHeight;
 static int s_teleportGroundHeight;
+// Probes inside this horizontal area find nothing; empty by default.
+static struct BoundingBox s_teleportGap;
 static SVec3 s_teleportProbe;
 static int s_teleportProbes;
 static bool s_allowRaceEnd;
@@ -141,7 +143,9 @@ void COLL_SearchBSP_CallbackQUADBLK(const SVec3 *top, const SVec3 *bottom, struc
 	s_teleportProbes++;
 	const int low = top->y < bottom->y ? top->y : bottom->y;
 	const int high = top->y < bottom->y ? bottom->y : top->y;
-	sps->boolDidTouchQuadblock = !s_teleportGroundMissing &&
+	const bool inGap = top->x >= s_teleportGap.min.x && top->x < s_teleportGap.max.x &&
+	    top->z >= s_teleportGap.min.z && top->z < s_teleportGap.max.z;
+	sps->boolDidTouchQuadblock = !s_teleportGroundMissing && !inGap &&
 	    (!s_teleportGroundHasHeight || (s_teleportGroundHeight >= low && s_teleportGroundHeight <= high));
 	sps->hit.ptrQuadblock = &s_teleportGround;
 	sps->hit.plane.normal = (SVec3){0, FP_ONE, 0};

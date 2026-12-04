@@ -6,6 +6,8 @@
 enum
 {
 	CHAOS_TELEPORT_LAP_DIVISOR = 10,
+	CHAOS_TELEPORT_GAP_STEP_DIVISOR = 100,
+	CHAOS_TELEPORT_GAP_STEPS = 10,
 	CHAOS_DEFECTIVE_TELEPORT_SAMPLE_ATTEMPTS = 16,
 	CHAOS_DEFECTIVE_TELEPORT_SIDE_RANGE = 0x300,
 	CHAOS_DEFECTIVE_TELEPORT_HEIGHT_RANGE = 0x100,
@@ -229,6 +231,22 @@ static bool Chaos_FindTrackDestination(struct Driver *driver, int target, struct
 	return false;
 }
 
+// The checkpoint chord can cross water or gaps, so the destination slides on until there is ground.
+// The distance is unwrapped: outside [0, length) it lies across the finish line.
+static bool Chaos_FindGroundedDestination(struct Driver *driver, int *distance, int step, int length,
+    struct ChaosTrackDestination *destination)
+{
+	for (int attempt = 0; attempt <= CHAOS_TELEPORT_GAP_STEPS; attempt++, *distance += step)
+	{
+		if (Chaos_FindTrackDestination(driver, (*distance % length + length) % length, destination) &&
+		    Chaos_ProbeGround(&destination->pos, -CHAOS_TELEPORT_PROBE_HALF_HEIGHT, CHAOS_TELEPORT_PROBE_HALF_HEIGHT) != NULL)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void Chaos_TeleportDriver(struct Driver *driver)
 {
 	const int length = Chaos_GetTrackLength(GAME_TRACKER->level1);
@@ -236,9 +254,9 @@ void Chaos_TeleportDriver(struct Driver *driver)
 	{
 		return;
 	}
-	const int unwrapped = driver->distanceToFinish_curr % length - length / CHAOS_TELEPORT_LAP_DIVISOR;
+	int unwrapped = driver->distanceToFinish_curr % length - length / CHAOS_TELEPORT_LAP_DIVISOR;
 	struct ChaosTrackDestination destination;
-	if (Chaos_FindTrackDestination(driver, (unwrapped + length) % length, &destination) &&
+	if (Chaos_FindGroundedDestination(driver, &unwrapped, -length / CHAOS_TELEPORT_GAP_STEP_DIVISOR, length, &destination) &&
 	    Chaos_RepositionDriver(driver, &destination, NULL) && unwrapped < 0 &&
 	    sdata->chaosRuntime.teleportForwardCrossings[driver->driverID] < UINT8_MAX)
 	{
@@ -278,10 +296,9 @@ void Chaos_DefectiveTeleportDriver(struct Driver *driver)
 	{
 		return;
 	}
-	const int unwrapped = driver->distanceToFinish_curr % length + length / CHAOS_TELEPORT_LAP_DIVISOR;
+	int unwrapped = driver->distanceToFinish_curr % length + length / CHAOS_TELEPORT_LAP_DIVISOR;
 	struct ChaosTrackDestination destination;
-	if (!Chaos_FindTrackDestination(driver, unwrapped % length, &destination) ||
-	    Chaos_ProbeGround(&destination.pos, -CHAOS_TELEPORT_PROBE_HALF_HEIGHT, CHAOS_TELEPORT_PROBE_HALF_HEIGHT) == NULL)
+	if (!Chaos_FindGroundedDestination(driver, &unwrapped, length / CHAOS_TELEPORT_GAP_STEP_DIVISOR, length, &destination))
 	{
 		return;
 	}
