@@ -416,6 +416,8 @@ void MainFrame_GameLogic(struct GameTracker *gGT, struct GamepadSystem *gGamepad
 					ElimBG_Deactivate(gGT);
 
 					RECTMENU_Hide(sdata->ptrActiveMenu);
+					// A closed save menu must give its icons back to the instance pool.
+					SelectProfile_Destroy();
 					gGT->cooldownFromUnpauseUntilPause = 5;
 				}
 			}
