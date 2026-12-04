@@ -1,6 +1,7 @@
 #include "VehCommon.h"
 #include "VehPickupItem.h"
 #include "VehPickupItem_Clock.c"
+#include "VehPickupItem_Invisibility.c"
 
 typedef s16 VehPickupItemSignedHalfword CTR_MAY_ALIAS;
 
@@ -105,9 +106,6 @@ enum
 	WARPBALL_VELOCITY_SHIFT = 8,
 	WARPBALL_PARTICLE_ICON_GROUP = 0,
 	WARPBALL_PARTICLE_OT_OFFSET = -6,
-	INVISIBILITY_CLEAR_DRAW_FLAGS = ~(DRAW_TRANSPARENT | GHOST_DRAW_TRANSPARENT),
-	INVISIBILITY_DURATION_NORMAL = 0x1e00,
-	INVISIBILITY_DURATION_JUICED = 0x2d00,
 	SUPER_ENGINE_DURATION_NORMAL = 0x1e00,
 	SUPER_ENGINE_DURATION_JUICED = 0x2d00,
 	VOICELINE_BOMB_LAUNCH = 10,
@@ -128,7 +126,6 @@ CTR_STATIC_ASSERT((s32)MINE_HITBOX_RANDOM_MODEL == (s32)PU_RANDOM_CRATE);
 CTR_STATIC_ASSERT((s32)SHIELD_DARK_MODEL == (s32)DYNAMIC_SHIELD_DARK);
 CTR_STATIC_ASSERT(CLOCK_DRIVER_COUNT == len(((struct GameTracker *)0)->drivers));
 CTR_STATIC_ASSERT((s32)WARPBALL_MODEL == (s32)DYNAMIC_WARPBALL);
-CTR_STATIC_ASSERT((u32)INVISIBILITY_CLEAR_DRAW_FLAGS == 0xfff8ffffu);
 
 b32 VehPickupItem_MaskBoolGoodGuy(struct Driver *d)
 {
@@ -1323,33 +1320,8 @@ static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flag
 
 	// invisibility
 	case WEAPON_ID_INVISIBILITY:
-	{
-		register s32 time CTR_PSX_REGISTER("$2");
-
-		if (d->invisibleTimer == 0)
-		{
-			d->instFlagsBackup = d->instSelf->flags;
-
-			d->instSelf->flags &= INVISIBILITY_CLEAR_DRAW_FLAGS;
-			d->instSelf->flags |= GHOST_DRAW_TRANSPARENT;
-
-			OtherFX_Play(SOUND_INVISIBILITY, 1);
-		}
-
-		time = d->numWumpas;
-		time = time < DRIVER_WUMPA_JUICED_COUNT;
-		if (time == 0)
-		{
-			time = INVISIBILITY_DURATION_JUICED;
-		}
-		else
-		{
-			time = INVISIBILITY_DURATION_NORMAL;
-		}
-
-		d->invisibleTimer = time;
+		VehPickupItem_ApplyInvisibility(d);
 		break;
-	}
 	}
 
     ;

@@ -775,6 +775,7 @@ u32 VehFrameInst_GetNumAnimFrames(struct Instance *inst, int animIndex);
 int VehFrameInst_GetRestFrame(struct Instance *inst);
 struct MaskHeadWeapon *VehPickupItem_MaskUseWeapon(struct Driver *driver, b32 boolPlaySound);
 void VehPickupItem_ApplyClockHit(struct Driver *victim, bool juiced);
+void VehPickupItem_ApplyInvisibility(struct Driver *driver);
 struct MaskHeadWeapon *VehPickupItem_MaskCreateRescue(struct Driver *driver);
 
 void VehPhysGeneral_PhysAngular(struct Thread *t, struct Driver *d);

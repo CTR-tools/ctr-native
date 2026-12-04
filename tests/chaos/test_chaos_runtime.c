@@ -1108,24 +1108,6 @@ static void TestBotEffectEventScope(void)
 	Chaos_Reset();
 }
 
-static void TestRetiredEffect(void)
-{
-	CTR_TEST_SECTION("retired effect is unavailable even with an old enabled bit");
-	SetupRace(CHAOS_TRIGGER_EXTERNAL);
-	memset(sdata->chaosSettings.effects, 0, sizeof(sdata->chaosSettings.effects));
-	sdata->chaosSettings.effects[CHAOS_EFFECT_RETIRED_BODY_SWAP] = true;
-	sdata->chaosSettings.enabledCount = 0;
-	for (int players = 1; players <= 4; players++)
-	{
-		s_tracker.numPlyrCurrGame = players;
-		Chaos_PublishEffects();
-		CTR_TEST_CHECK(strstr(s_externalCatalogue, "body-swap\n") == NULL, "catalogue excludes the retired slug");
-		CTR_TEST_CHECK(Chaos_PickEventEffect() == CHAOS_EFFECT_NONE, "random selection ignores the old bit");
-		CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_RETIRED_BODY_SWAP, 1000), "direct activation rejects the retired ID");
-	}
-	CTR_TEST_CHECK(!Chaos_ActivateExternalEffect("body-swap"), "external commands reject the retired slug");
-}
-
 static void TestLocalizedVoiceFallback(void)
 {
 	CTR_TEST_SECTION("localized voice fallback preserves event");
@@ -1155,7 +1137,6 @@ int main(void)
 {
 	TestSessionModes();
 	TestFourPlayerHudReservations();
-	TestRetiredEffect();
 	TestLocalizedVoiceFallback();
 	TestBotEffectEventScope();
 	TestCataloguePublicationLifecycle();

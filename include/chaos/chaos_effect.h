@@ -57,7 +57,7 @@ typedef enum {
 	CHAOS_EFFECT_FRESH_START = 32,
 	CHAOS_EFFECT_SENILE_MASK = 33,
 	CHAOS_EFFECT_IDENTITY_CRISIS = 34,
-	CHAOS_EFFECT_RETIRED_BODY_SWAP = 35, // Placeholder; may be assigned to a future effect.
+	CHAOS_EFFECT_OUT_OF_SIGHT = 35,
 	CHAOS_EFFECT_YARDRAT_TRAINING = 36,
 	CHAOS_EFFECT_DEFECTIVE_TELEPORT = 37,
 	CHAOS_EFFECT_ZA_WARUDO = 38,
@@ -134,6 +134,7 @@ static const ChaosEffectDef g_chaosEffectDefs[CHAOS_EFFECT_COUNT] =
 	[CHAOS_EFFECT_FRESH_START] = { "fresh-start", "Fresh Start", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_SENILE_MASK] = { "senile-mask", "Senile Mask", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_IDENTITY_CRISIS] = { "identity-crisis", "Identity Crisis", CHAOS_SCOPE_HUMANS },
+	[CHAOS_EFFECT_OUT_OF_SIGHT] = { "out-of-sight", "Out of Sight", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_YARDRAT_TRAINING] = { "yardrat-training", "Yardrat Training", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_DEFECTIVE_TELEPORT] = { "defective-teleport", "Defective Teleport", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_ZA_WARUDO] = { "za-warudo", "Za Warudo", CHAOS_SCOPE_ALL, CHAOS_TIME_STOP_MAX_MS },
@@ -149,7 +150,7 @@ static inline bool ChaosEffect_IsInstant(ChaosEffectId id)
 	       id == CHAOS_EFFECT_TRY_SOMETHING_NEW || id == CHAOS_EFFECT_YOUVE_GOT_MAIL ||
 	       id == CHAOS_EFFECT_FRESH_START || id == CHAOS_EFFECT_IDENTITY_CRISIS ||
 	       id == CHAOS_EFFECT_YARDRAT_TRAINING || id == CHAOS_EFFECT_DEFECTIVE_TELEPORT || id == CHAOS_EFFECT_KING_CRIMSON ||
-	       id == CHAOS_EFFECT_CLOCKBLOCKED;
+	       id == CHAOS_EFFECT_CLOCKBLOCKED || id == CHAOS_EFFECT_OUT_OF_SIGHT;
 }
 
 static inline const ChaosEffectDef *ChaosEffect_Def(ChaosEffectId id)

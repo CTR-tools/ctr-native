@@ -245,7 +245,6 @@ static void TestMyPlanetNeedsMe(void)
 	CTR_TEST_SECTION("My Planet Needs Me launches once, including in midair, without a timed slot");
 	SetupRace(CHAOS_TRIGGER_EXTERNAL);
 	memset(sdata->chaosSettings.effects, true, sizeof(sdata->chaosSettings.effects));
-	sdata->chaosSettings.effects[CHAOS_EFFECT_RETIRED_BODY_SWAP] = false;
 	sdata->chaosSettings.enabledCount = ChaosEffect_CountEnabled(sdata->chaosSettings.effects);
 	data.trigApprox[0] = (struct TrigTable){.sin = 0, .cos = FP(1.0)};
 	struct Driver human = {
@@ -3099,6 +3098,31 @@ static void TestWumpaDrain(void)
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, 1000, "selecting the running drain does not extend it");
 }
 
+static void TestOutOfSight(void)
+{
+	CTR_TEST_SECTION("Out of Sight applies the retail invisibility to unfinished humans only");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_OUT_OF_SIGHT] = true;
+	sdata->chaosSettings.enabledCount++;
+	s_tracker.numPlyrCurrGame = 2;
+	struct Instance humanInst = {.flags = DRAW_TRANSPARENT};
+	struct Instance partnerInst = {0};
+	struct Instance botInst = {0};
+	struct Driver human = {.driverID = 0, .instSelf = &humanInst};
+	struct Driver partner = {.driverID = 1, .instSelf = &partnerInst, .numWumpas = DRIVER_WUMPA_JUICED_COUNT};
+	struct Driver bot = {.driverID = 2, .instSelf = &botInst, .actionsFlagSet = ACTION_BOT};
+	s_tracker.drivers[0] = &human;
+	s_tracker.drivers[1] = &partner;
+	s_tracker.drivers[2] = &bot;
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_OUT_OF_SIGHT, 1000), "Out of Sight activates");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "it takes no timed slot");
+	CTR_TEST_CHECK_EQ(human.invisibleTimer, INVISIBILITY_DURATION_NORMAL, "a human gets the retail duration");
+	CTR_TEST_CHECK_EQ(partner.invisibleTimer, INVISIBILITY_DURATION_JUICED, "ten Wumpa give the juiced duration");
+	CTR_TEST_CHECK_EQ(humanInst.flags, GHOST_DRAW_TRANSPARENT, "the kart is drawn as a ghost");
+	CTR_TEST_CHECK_EQ(human.instFlagsBackup, DRAW_TRANSPARENT, "retail expiry can restore the visible flags");
+	CTR_TEST_CHECK_EQ(bot.invisibleTimer, 0, "bots stay visible");
+}
+
 static void ApplyRescueAfterGrace(struct Driver *driver)
 {
 	s_tracker.elapsedTimeMS = CHAOS_ANXIOUS_MASK_GRACE_MS;
@@ -4369,6 +4393,7 @@ int main(void)
 	TestSenileMask();
 	TestAnxiousMask();
 	TestAnxiousMaskGrace();
+	TestOutOfSight();
 	TestHopInputAndCloudOwnership();
 	TestDriverApplication();
 	return CtrTest_Summary();

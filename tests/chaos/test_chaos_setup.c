@@ -270,7 +270,7 @@ static void TestEffectsCommitAndPageTransitions(void)
 	MM_menuChaosConfig.rowSelected = CHAOS_EFFECT_FLY_ME_TO_THE_MOON;
 	Frame(BTN_CROSS, 0);
 	CTR_TEST_CHECK(!sdata->chaosSettings.effects[CHAOS_EFFECT_FLY_ME_TO_THE_MOON], "Cross updates the stored effect without leaving its page");
-	CTR_TEST_CHECK_EQ(sdata->chaosSettings.enabledCount, CHAOS_EFFECT_COUNT - 2, "the cached count changes with the toggle");
+	CTR_TEST_CHECK_EQ(sdata->chaosSettings.enabledCount, CHAOS_EFFECT_COUNT - 1, "the cached count changes with the toggle");
 	Frame(BTN_TRIANGLE, 0);
 	CTR_TEST_CHECK(s_drawnTitle == LANG_GetString(LNG_EXPANDED_CHAOS_SETUP_TITLE), "Back draws Settings immediately");
 	CTR_TEST_CHECK_EQ(MM_menuChaosConfig.rowSelected, sdata->chaosMenu.effectsRow, "Back selects the Effects action");
@@ -617,7 +617,7 @@ static void TestCompatibleEffectRows(void)
 				// Derive the expected ID so appending another effect keeps this a mapping check.
 				CTR_TEST_CHECK(!sdata->chaosSettings.effects[lastEffect],
 				               "toggling a shifted row edits the mapped effect, not the raw row index");
-				CTR_TEST_CHECK_EQ(sdata->chaosSettings.enabledCount, CHAOS_EFFECT_COUNT - 2,
+				CTR_TEST_CHECK_EQ(sdata->chaosSettings.enabledCount, CHAOS_EFFECT_COUNT - 1,
 				                  "hidden preferences remain intact while the cached count tracks the edited effect");
 
 				struct RectMenu pause = {0};
@@ -797,7 +797,6 @@ static void TestPersonalDistributionSetup(void)
 	s_tracker.gameMode1 = ARCADE_MODE | MAIN_MENU;
 	MM_ChaosConfig_OpenSession();
 	CTR_TEST_CHECK_EQ(sdata->chaosSettings.distribution, CHAOS_DISTRIBUTION_SHARED, "solo Arcade returns to shared rules without a distribution choice");
-	CTR_TEST_CHECK(!Chaos_EffectIsAvailable(CHAOS_EFFECT_RETIRED_BODY_SWAP), "shared Arcade hides the retired slot");
 	SelectSetting(CHAOS_SETTING_TRIGGER);
 	sdata->chaosSettings.trigger = CHAOS_TRIGGER_INTERVAL;
 	Frame(BTN_CROSS, 0);
@@ -851,7 +850,6 @@ static void TestAdventureHubRules(void)
 			MM_ChaosConfig_OpenReadOnly(&pause);
 			CTR_TEST_CHECK_EQ(Chaos_MenuPlayerCount(), players, "the hub viewer reads the saved Adventure player count");
 			CTR_TEST_CHECK_EQ(Chaos_HasDistributionChoice(), players > 1, "co-op hub rules expose distribution while solo hub rules omit it");
-			CTR_TEST_CHECK(!Chaos_EffectIsAvailable(CHAOS_EFFECT_RETIRED_BODY_SWAP), "hub hides the retired slot regardless of player count");
 			if (players > 1)
 			{
 				SelectSetting(CHAOS_SETTING_DISTRIBUTION);
@@ -941,7 +939,6 @@ static void TestPlayerSelection(void)
 				CTR_TEST_CHECK(memcmp(exclusions, sdata->chaosSettings.disabledPlayers, sizeof(exclusions)) == 0, "switching distribution preserves the selected participants");
 				if (modes[mode] == BATTLE_MODE || (modes[mode] & CRYSTAL_CHALLENGE) != 0)
 				{
-					CTR_TEST_CHECK(!Chaos_EffectIsAvailable(CHAOS_EFFECT_RETIRED_BODY_SWAP), "retired effects remain unavailable");
 				}
 
 				s_tracker.gameMode1 = modes[mode] | PAUSE_1;

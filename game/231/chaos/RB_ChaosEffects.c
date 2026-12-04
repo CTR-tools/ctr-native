@@ -232,6 +232,9 @@ void Chaos_ApplyOneOff(const struct ChaosActivation *chaosActivation, int player
 				case CHAOS_EFFECT_DEFECTIVE_TELEPORT:
 					Chaos_DefectiveTeleportDriver(driver);
 					break;
+				case CHAOS_EFFECT_OUT_OF_SIGHT:
+					VehPickupItem_ApplyInvisibility(driver);
+					break;
 				case CHAOS_EFFECT_CLOCKBLOCKED:
 					VehPickupItem_ApplyClockHit(driver, true);
 					break;

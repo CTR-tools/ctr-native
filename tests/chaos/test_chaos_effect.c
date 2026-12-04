@@ -56,12 +56,6 @@ static void TestEveryEffectIsAddressable(void)
 	for (int i = 0; i < CHAOS_EFFECT_COUNT; i++)
 	{
 		const ChaosEffectDef *def = ChaosEffect_Def((ChaosEffectId)i);
-		if (i == CHAOS_EFFECT_RETIRED_BODY_SWAP)
-		{
-			CTR_TEST_CHECK(def == NULL && ChaosEffect_FromIndex(i) == CHAOS_EFFECT_NONE, "the retired index has no definition");
-			continue;
-		}
-
 		CTR_TEST_CHECK(def != NULL, "an effect index resolves to a definition");
 		CTR_TEST_CHECK_EQ(ChaosEffect_FromIndex(i), i, "an index round-trips");
 		CTR_TEST_CHECK(ChaosEffect_FromSlug(def->slug) == (ChaosEffectId)i, "a slug round-trips");
@@ -75,7 +69,7 @@ static void TestEveryEffectIsAddressable(void)
 	CTR_TEST_CHECK(ChaosEffect_FromSlug("no-such-effect") == CHAOS_EFFECT_NONE, "an unknown slug is no effect");
 	CTR_TEST_CHECK(ChaosEffect_FromSlug(NULL) == CHAOS_EFFECT_NONE, "a null slug is no effect");
 	CTR_TEST_CHECK(ChaosEffect_Def(CHAOS_EFFECT_NONE) == NULL, "no effect has no definition");
-	CTR_TEST_CHECK_EQ(CHAOS_EFFECT_RETIRED_BODY_SWAP, 35, "the retired save bit keeps its position");
+	CTR_TEST_CHECK_EQ(CHAOS_EFFECT_OUT_OF_SIGHT, 35, "Out of Sight reuses the former Body Swap save bit");
 	CTR_TEST_CHECK_EQ(CHAOS_EFFECT_YARDRAT_TRAINING, 36, "subsequent effect IDs remain stable");
 	CTR_TEST_CHECK(ChaosEffect_FromSlug("body-swap") == CHAOS_EFFECT_NONE, "the retired slug cannot resolve");
 }
@@ -123,7 +117,7 @@ static void TestEnablingOneEffectLeavesTheRest(void)
 			// The mutation this catches is an off-by-one in the index, which
 			// would enable a neighbour and leave the target itself off.
 			CTR_TEST_CHECK_EQ(settings.effects[i], i == target, "only the toggled entry changed");
-			CTR_TEST_CHECK(ChaosEffect_IsEnabled(settings.effects, (ChaosEffectId)i) == (i == target && i != CHAOS_EFFECT_RETIRED_BODY_SWAP),
+			CTR_TEST_CHECK(ChaosEffect_IsEnabled(settings.effects, (ChaosEffectId)i) == (i == target),
 						   "the effect reports the state of its own entry");
 		}
 	}
@@ -316,7 +310,7 @@ static void TestCachedCountMatchesTheArray(void)
 		CTR_TEST_CHECK_EQ(nowOn, ChaosEffect_IsEnabled(settings.effects, (ChaosEffectId)i),
 						  "toggling reports the state it just wrote");
 	}
-	CTR_TEST_CHECK_EQ(settings.enabledCount, CHAOS_EFFECT_COUNT - 1, "everything on counts every available effect");
+	CTR_TEST_CHECK_EQ(settings.enabledCount, CHAOS_EFFECT_COUNT, "everything on counts every available effect");
 
 	for (int i = 0; i < CHAOS_EFFECT_COUNT; i++)
 	{
@@ -379,11 +373,8 @@ static void TestToggleRejectsBadIds(void)
 				   "no effect toggles to off");
 	CTR_TEST_CHECK(!ChaosEffect_Toggle(settings.effects, &settings.enabledCount, (ChaosEffectId)CHAOS_EFFECT_COUNT),
 				   "an id past the end toggles to off");
-	settings.effects[CHAOS_EFFECT_RETIRED_BODY_SWAP] = true;
-	CTR_TEST_CHECK(!ChaosEffect_IsEnabled(settings.effects, CHAOS_EFFECT_RETIRED_BODY_SWAP), "an old bit cannot enable the retired slot");
-	CTR_TEST_CHECK(!ChaosEffect_Toggle(settings.effects, &settings.enabledCount, CHAOS_EFFECT_RETIRED_BODY_SWAP), "the retired slot cannot be toggled");
-	CTR_TEST_CHECK_EQ(ChaosEffect_CountEnabled(settings.effects), CHAOS_EFFECT_COUNT - 1, "the old bit does not affect the count");
-	CTR_TEST_CHECK_EQ(settings.enabledCount, CHAOS_EFFECT_COUNT - 1, "and the count is left alone");
+	CTR_TEST_CHECK_EQ(ChaosEffect_CountEnabled(settings.effects), CHAOS_EFFECT_COUNT, "bad ids do not affect the count");
+	CTR_TEST_CHECK_EQ(settings.enabledCount, CHAOS_EFFECT_COUNT, "and the count is left alone");
 }
 
 static void TestPickRefusesABadCount(void)
@@ -430,7 +421,7 @@ static void TestPickSkipsDisabledEffects(void)
 			}
 		}
 		CTR_TEST_CHECK(clean, "the one disabled effect is never returned");
-		CTR_TEST_CHECK_EQ(ChaosEffect_CountEnabled(settings.effects), CHAOS_EFFECT_COUNT - 2,
+		CTR_TEST_CHECK_EQ(ChaosEffect_CountEnabled(settings.effects), CHAOS_EFFECT_COUNT - 1,
 						  "and it is one fewer effect to choose from");
 	}
 }
@@ -451,7 +442,7 @@ static void TestAnyEffectMayFollowAnother(void)
 	for (int previous = 0; previous < CHAOS_EFFECT_COUNT; previous++)
 	{
 		CTR_TEST_CHECK(ChaosEffect_Pick(settings.effects, settings.enabledCount, &rngState) >= 0, "a pick is possible after any activation");
-		CTR_TEST_CHECK_EQ(ChaosEffect_CountEnabled(settings.effects), CHAOS_EFFECT_COUNT - 1,
+		CTR_TEST_CHECK_EQ(ChaosEffect_CountEnabled(settings.effects), CHAOS_EFFECT_COUNT,
 						  "an activation does not shrink the pool");
 	}
 }

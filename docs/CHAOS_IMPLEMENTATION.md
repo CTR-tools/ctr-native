@@ -208,11 +208,13 @@ Never renumber existing IDs; slugs are stable external identifiers.
 The live settings use `bool effects[CHAOS_EFFECT_COUNT]` and derived
 `enabledCount`; encoding zeroes unused bits. Unknown bits are ignored on decode
 and cleared on rewrite, so new effects start disabled in existing saves.
-ID 35, formerly Body Swap, is an unassigned placeholder: it is excluded from
-menus, selection and the provider catalogue. Its old saved bit is ignored on
-decode and cleared on rewrite. It may be reused for a future effect, but an old
-save that has not been rewritten can still contain that bit; account for this
-when assigning the slot if the new effect must default to disabled.
+ID 35 belonged to the removed Body Swap and is now Out of Sight. A slot not
+rewritten since Body Swap may still hold the bit and loads with Out of Sight
+enabled; slots rewritten while the ID was unassigned have it disabled.
+
+Out of Sight (`out-of-sight`) is instant and applies
+`VehPickupItem_ApplyInvisibility`, the retail item operation, to each targeted
+human. The retail driver timer owns expiry, with the juiced duration at ten Wumpa.
 
 `armed` distinguishes Chaos from Regular even with an empty selection. Missing
 or unsupported format tags decode to unarmed, empty settings. Normal save/load
