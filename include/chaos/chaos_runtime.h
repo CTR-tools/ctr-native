@@ -142,6 +142,8 @@ struct ChaosRuntime
 	bool ghost[CHAOS_MAX_HUMAN_PLAYERS];
 	s16 touchRadius;
 	s16 driftChargeMS[CHAOS_MAX_HUMAN_PLAYERS];
+	// Time a usable item has been held under Butterfingers.
+	s16 heldItemMS[CHAOS_MAX_HUMAN_PLAYERS];
 	// Reserves held back while the driver brakes under Too Boosted To Fail.
 	s16 reservesSetAside[CHAOS_MAX_HUMAN_PLAYERS];
 	// Continuous time on slowing terrain under Anxious Mask.

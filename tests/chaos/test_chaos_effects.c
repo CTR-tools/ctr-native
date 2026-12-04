@@ -3371,6 +3371,42 @@ static void TestNitroFueled(void)
 	Chaos_Reset();
 }
 
+static void TestButterfingers(void)
+{
+	CTR_TEST_SECTION("Butterfingers fires a held item after a second");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_BUTTERFINGERS] = true;
+	sdata->chaosSettings.enabledCount++;
+	struct Driver *driver = sdata->gGT->drivers[0];
+	struct GamepadBuffer pad = {0};
+	sdata->gGT->elapsedTimeMS = CHAOS_BUTTERFINGERS_DELAY_MS / 2;
+	driver->heldItemID = HELD_ITEM_TNT;
+	driver->itemRollTimer = 0;
+	driver->noItemTimer = 0;
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_BUTTERFINGERS, 5000), "Butterfingers activates");
+
+	Chaos_ApplyInputRules(driver, &pad);
+	Chaos_ApplyInputRules(driver, &pad);
+	CTR_TEST_CHECK((pad.buttonsTapped & BTN_CIRCLE) == 0, "the item stays for a second");
+	Chaos_ApplyInputRules(driver, &pad);
+	CTR_TEST_CHECK((pad.buttonsTapped & BTN_CIRCLE) != 0, "then the fire button is pressed");
+
+	pad.buttonsTapped = 0;
+	driver->noItemTimer = 5;
+	Chaos_ApplyInputRules(driver, &pad);
+	driver->noItemTimer = 0;
+	Chaos_ApplyInputRules(driver, &pad);
+	CTR_TEST_CHECK((pad.buttonsTapped & BTN_CIRCLE) == 0, "the next item of a stack waits again");
+
+	driver->heldItemID = HELD_ITEM_NONE;
+	for (int i = 0; i < 4; i++)
+	{
+		Chaos_ApplyInputRules(driver, &pad);
+	}
+	CTR_TEST_CHECK((pad.buttonsTapped & BTN_CIRCLE) == 0, "empty hands press nothing");
+	Chaos_Reset();
+}
+
 static void TestSilentMovie(void)
 {
 	CTR_TEST_SECTION("Silent Movie tones every view sepia and leaves only the music");
@@ -4738,6 +4774,7 @@ int main(void)
 	TestNitroFueled();
 	TestWrongKartGame();
 	TestSilentMovie();
+	TestButterfingers();
 	TestVacuumCleaner();
 	TestHopInputAndCloudOwnership();
 	TestDriverApplication();

@@ -726,6 +726,12 @@ shaders index by green level as the pause capture does.
 `Chaos_UpdateAudioMix` mutes every channel but music and interface sounds, and
 the XA voice; nothing is muted while paused.
 
+Butterfingers (ID 51, `butterfingers`) lives in `RB_ChaosControls.c`. After a
+usable item has been held for `CHAOS_BUTTERFINGERS_DELAY_MS`, the input rules tap
+Circle until the retail fire path accepts it, so state restrictions, cooldowns
+and stacks apply unchanged. As a real press would, it first detonates a bomb in
+flight or launches a held shield.
+
 Fresh Start (ID 32, `fresh-start`) stores per-human countdown, pending/active
 flags, light history, suspension, temporary mask and camera-blend request in
 `ChaosRestart`. Existing rescues finish, including descent, before local entry
