@@ -649,6 +649,7 @@ enum
 {
 	CHAOS_DURATION_DEFAULT_SECONDS = 10,
 	CHAOS_TRIGGER_INTERVAL_DEFAULT_SECONDS = 10,
+	CHAOS_COOLDOWN_DEFAULT_SECONDS = 40,
 };
 
 // Live settings only. Disk encoding is independent of this growable array.
@@ -662,6 +663,7 @@ struct ChaosSettings
 	bool effects[CHAOS_EFFECT_COUNT]; // one entry per effect, in enum order
 	bool armed;
 	u8 distribution;                  // enum ChaosDistribution
+	u8 cooldownSeconds;               // zero disables cooldowns
 	bool disabledPlayers[CHAOS_MAX_HUMAN_PLAYERS]; // zero keeps everyone enabled
 };
 
@@ -672,12 +674,16 @@ enum ChaosSaveConstants
 	// V2 keeps the slot size by assigning V1's unused tail to byte-sized options.
 	CHAOS_SAVE_V2_EFFECT_BYTES = CHAOS_SAVE_EFFECT_BYTES - 1 - CHAOS_MAX_HUMAN_PLAYERS,
 	CHAOS_SAVE_V2_EFFECT_CAPACITY = CHAOS_SAVE_V2_EFFECT_BYTES * 8,
+	// V3 gives up one more bitset byte to the cooldown.
+	CHAOS_SAVE_V3_EFFECT_BYTES = CHAOS_SAVE_V2_EFFECT_BYTES - 1,
+	CHAOS_SAVE_V3_EFFECT_CAPACITY = CHAOS_SAVE_V3_EFFECT_BYTES * 8,
 	// Low byte identifies Chaos ('C'); high byte is the format version.
 	CHAOS_SAVE_FORMAT_V1 = 0x0143,
 	CHAOS_SAVE_FORMAT_V2 = 0x0243,
+	CHAOS_SAVE_FORMAT_V3 = 0x0343,
 };
 
-// Fixed 24-byte disk entry. Only V2 interprets the tail as player options.
+// Fixed 24-byte disk entry. V2 and V3 interpret the tail as options.
 struct ChaosSettingsSaved
 {
 	u16 durationSeconds;
@@ -693,6 +699,14 @@ struct ChaosSettingsSaved
 			u8 distribution;
 			u8 disabledPlayers[CHAOS_MAX_HUMAN_PLAYERS];
 		} v2;
+		// Written format; the player options keep their V2 offsets.
+		struct
+		{
+			u8 effectBits[CHAOS_SAVE_V3_EFFECT_BYTES];
+			u8 cooldownSeconds;
+			u8 distribution;
+			u8 disabledPlayers[CHAOS_MAX_HUMAN_PLAYERS];
+		} v3;
 	};
 	u16 format;
 };
@@ -732,7 +746,7 @@ CTR_STATIC_ASSERT(OFFSETOF(struct AdvProgress, name) == 0x18);
 CTR_STATIC_ASSERT(sizeof(struct AdvProgress) == 0x50);
 CTR_STATIC_ASSERT(sizeof(struct MemcardProfile) == 0x1600);
 // Only the disk shape is pinned; catalogue growth leaves the slot stride alone.
-CTR_STATIC_ASSERT((int)CHAOS_EFFECT_COUNT <= (int)CHAOS_SAVE_V2_EFFECT_CAPACITY);
+CTR_STATIC_ASSERT((int)CHAOS_EFFECT_COUNT <= (int)CHAOS_SAVE_V3_EFFECT_CAPACITY);
 CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, durationSeconds) == 0x0);
 CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, triggerIntervalSeconds) == 0x2);
 CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, trigger) == 0x4);
@@ -740,6 +754,9 @@ CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, armed) == 0x5);
 CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, effectBits) == 0x6);
 CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, v2.distribution) == 0x11);
 CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, v2.disabledPlayers) == 0x12);
+CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, v3.cooldownSeconds) == 0x10);
+CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, v3.distribution) == 0x11);
+CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, v3.disabledPlayers) == 0x12);
 CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, format) == 0x16);
 CTR_STATIC_ASSERT(sizeof(struct ChaosSettingsSaved) == 0x18);
 CTR_STATIC_ASSERT(OFFSETOF(struct MemcardExtension, chaos) == 0x10);

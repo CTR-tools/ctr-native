@@ -59,12 +59,16 @@ static void TestBitsetWireFormat(void)
 	live.enabledCount = 99;
 	memset(&saved, 0xff, sizeof(saved));
 	ChaosSave_Encode(&live, &saved);
-	CTR_TEST_CHECK(memcmp(&saved, bytes, sizeof(saved)) == 0, "default player options preserve the V1 byte fixture without persisting the cached count");
+	u8 upgraded[24];
+	memcpy(upgraded, bytes, sizeof(upgraded));
+	upgraded[16] = CHAOS_COOLDOWN_DEFAULT_SECONDS;
+	upgraded[23] = 3;
+	CTR_TEST_CHECK(memcmp(&saved, upgraded, sizeof(saved)) == 0, "rewriting a V1 entry upgrades it to V3 without persisting the cached count");
 }
 
 static void TestPlayerOptionsEncoding(void)
 {
-	CTR_TEST_SECTION("V2 persists distribution and boolean player options without moving save slots");
+	CTR_TEST_SECTION("distribution and boolean player options persist without moving save slots");
 	const bool selections[][CHAOS_MAX_HUMAN_PLAYERS] = {
 		{false, false, false, false}, {true, false, false, false},
 		{false, true, false, false}, {false, false, true, false},
@@ -78,6 +82,7 @@ static void TestPlayerOptionsEncoding(void)
 			struct ChaosSettings original = {
 				.armed = true, .durationSeconds = 35, .triggerIntervalSeconds = 65,
 				.trigger = CHAOS_TRIGGER_INTERVAL, .distribution = distribution,
+				.cooldownSeconds = CHAOS_COOLDOWN_DEFAULT_SECONDS,
 			};
 			memcpy(original.disabledPlayers, selections[selection], sizeof(original.disabledPlayers));
 			for (int effect = 0; effect < CHAOS_EFFECT_COUNT; effect++)
@@ -88,9 +93,8 @@ static void TestPlayerOptionsEncoding(void)
 			struct ChaosSettingsSaved saved;
 			memset(&saved, 0xff, sizeof(saved));
 			ChaosSave_Encode(&original, &saved);
-			const bool legacy = distribution == CHAOS_DISTRIBUTION_SHARED && selection == 0;
-			CTR_TEST_CHECK_EQ(saved.format, legacy ? CHAOS_SAVE_FORMAT_V1 : CHAOS_SAVE_FORMAT_V2, "only nondefault player options require V2");
-			CTR_TEST_CHECK(ChaosSave_IsArmed(&saved), "profile-slot detection recognizes armed V1 and V2 entries");
+			CTR_TEST_CHECK_EQ(saved.format, CHAOS_SAVE_FORMAT_V3, "the writer always uses the current version");
+			CTR_TEST_CHECK(ChaosSave_IsArmed(&saved), "profile-slot detection recognizes armed entries");
 			struct ChaosSettings restored;
 			memset(&restored, 0xff, sizeof(restored));
 			ChaosSave_Decode(&saved, &restored);
@@ -98,10 +102,10 @@ static void TestPlayerOptionsEncoding(void)
 			CTR_TEST_CHECK(memcmp(restored.disabledPlayers, original.disabledPlayers, sizeof(original.disabledPlayers)) == 0, "all four player toggles survive saving and loading");
 			CTR_TEST_CHECK(memcmp(restored.effects, original.effects, sizeof(original.effects)) == 0, "player metadata does not overwrite effect bits");
 			CTR_TEST_CHECK_EQ(restored.enabledCount, original.enabledCount, "saved player metadata never becomes enabled effects");
-			CTR_TEST_CHECK(restored.durationSeconds == 35 && restored.triggerIntervalSeconds == 65 && restored.trigger == CHAOS_TRIGGER_INTERVAL, "V2 preserves the original timing fields");
-			for (int bit = CHAOS_EFFECT_COUNT; bit < CHAOS_SAVE_V2_EFFECT_CAPACITY; bit++)
+			CTR_TEST_CHECK(restored.durationSeconds == 35 && restored.triggerIntervalSeconds == 65 && restored.trigger == CHAOS_TRIGGER_INTERVAL, "the original timing fields are preserved");
+			for (int bit = CHAOS_EFFECT_COUNT; bit < CHAOS_SAVE_V3_EFFECT_CAPACITY; bit++)
 			{
-				CTR_TEST_CHECK((saved.v2.effectBits[bit / 8] & (1u << (bit % 8))) == 0, "unused V2 effect bits remain clear");
+				CTR_TEST_CHECK((saved.v3.effectBits[bit / 8] & (1u << (bit % 8))) == 0, "unused effect bits remain clear");
 			}
 		}
 	}
@@ -118,7 +122,12 @@ static void TestPlayerOptionsEncoding(void)
 	               restored.disabledPlayers[0] && !restored.disabledPlayers[1] && restored.disabledPlayers[2] &&
 	               !restored.disabledPlayers[3], "the fixed V2 fixture has stable byte-sized player fields");
 	ChaosSave_Encode(&restored, &saved);
-	CTR_TEST_CHECK(memcmp(&saved, bytes, sizeof(saved)) == 0, "V2 round-trips the exact 24-byte wire fixture");
+	u8 upgraded[24];
+	memcpy(upgraded, bytes, sizeof(upgraded));
+	upgraded[16] = CHAOS_COOLDOWN_DEFAULT_SECONDS;
+	upgraded[23] = 3;
+	CTR_TEST_CHECK(memcmp(&saved, upgraded, sizeof(saved)) == 0, "rewriting a V2 entry keeps its options at the same offsets");
+	saved.format = CHAOS_SAVE_FORMAT_V2;
 	saved.v2.distribution = 0xff;
 	saved.v2.disabledPlayers[0] = 0xff;
 	ChaosSave_Decode(&saved, &restored);
@@ -127,13 +136,39 @@ static void TestPlayerOptionsEncoding(void)
 	ChaosSave_Decode(&saved, &restored);
 	CTR_TEST_CHECK(restored.distribution == CHAOS_DISTRIBUTION_SHARED && !restored.disabledPlayers[0], "V1 ignores bytes that only V2 assigns to player options");
 	ChaosSave_Encode(&restored, &saved);
-	CTR_TEST_CHECK(saved.format == CHAOS_SAVE_FORMAT_V1 && saved.v2.distribution == 0 && saved.v2.disabledPlayers[0] == 0, "writing default options clears metadata from a previous V2 slot");
+	CTR_TEST_CHECK(saved.format == CHAOS_SAVE_FORMAT_V3 && saved.v3.distribution == 0 && saved.v3.disabledPlayers[0] == 0, "writing default options clears metadata from a previous slot");
+}
+
+static void TestCooldownEncoding(void)
+{
+	CTR_TEST_SECTION("V3 persists a nondefault cooldown beside the player options");
+	const u8 bytes[24] = {
+		35, 0, 65, 0, 2, 1, 1, 0,
+		0, 0, 0, 0, 0, 0, 0, 0,
+		15, 1, 1, 0, 0, 0, 0x43, 3,
+	};
+	struct ChaosSettingsSaved saved;
+	memcpy(&saved, bytes, sizeof(saved));
+	struct ChaosSettings restored;
+	ChaosSave_Decode(&saved, &restored);
+	CTR_TEST_CHECK(restored.armed && restored.cooldownSeconds == 15 && restored.distribution == CHAOS_DISTRIBUTION_PER_PLAYER &&
+	               restored.disabledPlayers[0] && restored.enabledCount == 1,
+	               "the fixed V3 fixture keeps the cooldown out of the effect bits");
+	ChaosSave_Encode(&restored, &saved);
+	CTR_TEST_CHECK(memcmp(&saved, bytes, sizeof(saved)) == 0, "V3 round-trips the exact 24-byte wire fixture");
+	restored.cooldownSeconds = 0;
+	ChaosSave_Encode(&restored, &saved);
+	ChaosSave_Decode(&saved, &restored);
+	CTR_TEST_CHECK(saved.format == CHAOS_SAVE_FORMAT_V3 && restored.cooldownSeconds == 0, "a disabled cooldown is stored");
+	saved.format = CHAOS_SAVE_FORMAT_V2;
+	ChaosSave_Decode(&saved, &restored);
+	CTR_TEST_CHECK_EQ(restored.cooldownSeconds, CHAOS_COOLDOWN_DEFAULT_SECONDS, "older entries load the default cooldown");
 }
 
 static void TestUnusedBitsAndZeroEffects(void)
 {
 	CTR_TEST_SECTION("unused bits are zero even when overwriting a dirty slot");
-	struct ChaosSettings live = {.armed = true};
+	struct ChaosSettings live = {.armed = true, .cooldownSeconds = CHAOS_COOLDOWN_DEFAULT_SECONDS};
 	for (int id = 0; id < CHAOS_EFFECT_COUNT; id++)
 	{
 		live.effects[id] = true;
@@ -141,25 +176,25 @@ static void TestUnusedBitsAndZeroEffects(void)
 	struct ChaosSettingsSaved saved;
 	memset(&saved, 0xff, sizeof(saved));
 	ChaosSave_Encode(&live, &saved);
-	for (int bit = 0; bit < CHAOS_SAVE_EFFECT_CAPACITY; bit++)
+	for (int bit = 0; bit < CHAOS_SAVE_V3_EFFECT_CAPACITY; bit++)
 	{
-		const bool enabled = (saved.effectBits[bit / 8] & (1u << (bit % 8))) != 0;
+		const bool enabled = (saved.v3.effectBits[bit / 8] & (1u << (bit % 8))) != 0;
 		CTR_TEST_CHECK(enabled == (bit < CHAOS_EFFECT_COUNT && bit != CHAOS_EFFECT_RETIRED_BODY_SWAP), "only implemented effects can have their saved bits set");
 	}
 
 	// Model a slot with unknown bits set: they cannot leak into today's live
 	// selection, and the next encode must restore the zero-unused-bits contract.
-	memset(saved.effectBits, 0xff, sizeof(saved.effectBits));
+	memset(saved.v3.effectBits, 0xff, sizeof(saved.v3.effectBits));
 	ChaosSave_Decode(&saved, &live);
 	CTR_TEST_CHECK_EQ(live.enabledCount, CHAOS_EFFECT_COUNT - 1, "unknown and retired bits do not inflate the live effect count");
 	CTR_TEST_CHECK(!live.effects[CHAOS_EFFECT_RETIRED_BODY_SWAP], "loading ignores the old Body Swap bit");
 	ChaosSave_Encode(&live, &saved);
-	CTR_TEST_CHECK((saved.effectBits[CHAOS_EFFECT_RETIRED_BODY_SWAP / 8] & (1u << (CHAOS_EFFECT_RETIRED_BODY_SWAP % 8))) == 0, "saving clears the retired bit");
+	CTR_TEST_CHECK((saved.v3.effectBits[CHAOS_EFFECT_RETIRED_BODY_SWAP / 8] & (1u << (CHAOS_EFFECT_RETIRED_BODY_SWAP % 8))) == 0, "saving clears the retired bit");
 	memset(live.effects, 0, sizeof(live.effects));
 	ChaosSave_Encode(&live, &saved);
-	for (int i = 0; i < CHAOS_SAVE_EFFECT_BYTES; i++)
+	for (int i = 0; i < CHAOS_SAVE_V3_EFFECT_BYTES; i++)
 	{
-		CTR_TEST_CHECK_EQ(saved.effectBits[i], 0, "a Chaos file can store no selected effects");
+		CTR_TEST_CHECK_EQ(saved.v3.effectBits[i], 0, "a Chaos file can store no selected effects");
 	}
 	ChaosSave_Decode(&saved, &live);
 	CTR_TEST_CHECK(ChaosSave_IsArmed(&saved) && live.armed, "Chaos with zero effects is still Chaos");
@@ -176,7 +211,7 @@ static void TestEmptyAndUnsupportedEntries(void)
 	CTR_TEST_CHECK(!ChaosSave_IsArmed(&saved) && !live.armed, "a zeroed retail extension is Regular");
 	CTR_TEST_CHECK_EQ(live.enabledCount, 0, "a zeroed extension cannot enable any effects");
 	memset(&saved, 0xff, sizeof(saved));
-	saved.format = 0x0343;
+	saved.format = 0x0443;
 	ChaosSave_Decode(&saved, &live);
 	CTR_TEST_CHECK(!ChaosSave_IsArmed(&saved) && !live.armed, "an unsupported format cannot arm a file");
 	CTR_TEST_CHECK_EQ(live.durationSeconds, 0, "an unsupported format discards its duration");
@@ -232,6 +267,7 @@ int main(void)
 	TestAdventureDifficultyEncoding();
 	TestBitsetWireFormat();
 	TestPlayerOptionsEncoding();
+	TestCooldownEncoding();
 	TestUnusedBitsAndZeroEffects();
 	TestEmptyAndUnsupportedEntries();
 	TestSlotIsolation();

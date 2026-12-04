@@ -5,7 +5,8 @@
 
 static inline bool ChaosSave_IsSupported(const struct ChaosSettingsSaved *saved)
 {
-	return saved->format == CHAOS_SAVE_FORMAT_V1 || saved->format == CHAOS_SAVE_FORMAT_V2;
+	return saved->format == CHAOS_SAVE_FORMAT_V1 || saved->format == CHAOS_SAVE_FORMAT_V2 ||
+	       saved->format == CHAOS_SAVE_FORMAT_V3;
 }
 
 static inline bool ChaosSave_IsArmed(const struct ChaosSettingsSaved *saved)
@@ -25,13 +26,21 @@ static inline void ChaosSave_Decode(const struct ChaosSettingsSaved *saved, stru
 	settings->triggerIntervalSeconds = saved->triggerIntervalSeconds;
 	settings->trigger = saved->trigger < CHAOS_TRIGGER_COUNT ? saved->trigger : CHAOS_TRIGGER_RANDOM;
 	settings->armed = ChaosSave_IsArmed(saved);
-	for (int id = 0; id < CHAOS_EFFECT_COUNT; id++)
+	settings->cooldownSeconds = CHAOS_COOLDOWN_DEFAULT_SECONDS;
+	int effectCapacity = CHAOS_SAVE_EFFECT_CAPACITY;
+	if (saved->format == CHAOS_SAVE_FORMAT_V3)
+	{
+		settings->cooldownSeconds = saved->v3.cooldownSeconds;
+		// The bytes past the V3 bitset hold options, not effects.
+		effectCapacity = CHAOS_SAVE_V3_EFFECT_CAPACITY;
+	}
+	for (int id = 0; id < CHAOS_EFFECT_COUNT && id < effectCapacity; id++)
 	{
 		settings->effects[id] = ChaosEffect_Def((ChaosEffectId)id) != NULL &&
 		    (saved->effectBits[id / 8] & (1u << (id % 8))) != 0;
 	}
 	settings->enabledCount = (u8)ChaosEffect_CountEnabled(settings->effects);
-	if (saved->format == CHAOS_SAVE_FORMAT_V2)
+	if (saved->format != CHAOS_SAVE_FORMAT_V1)
 	{
 		settings->distribution = saved->v2.distribution < CHAOS_DISTRIBUTION_COUNT
 		                             ? saved->v2.distribution : CHAOS_DISTRIBUTION_SHARED;
@@ -50,27 +59,19 @@ static inline void ChaosSave_Encode(const struct ChaosSettings *settings, struct
 	saved->triggerIntervalSeconds = settings->triggerIntervalSeconds;
 	saved->trigger = settings->trigger;
 	saved->armed = settings->armed;
-	saved->format = CHAOS_SAVE_FORMAT_V1;
+	saved->format = CHAOS_SAVE_FORMAT_V3;
 	for (int id = 0; id < CHAOS_EFFECT_COUNT; id++)
 	{
 		if (ChaosEffect_IsEnabled(settings->effects, (ChaosEffectId)id))
 		{
-			saved->effectBits[id / 8] |= (u8)(1u << (id % 8));
+			saved->v3.effectBits[id / 8] |= (u8)(1u << (id % 8));
 		}
 	}
-	// Keep default rules byte-compatible with V1. V2 reuses only its unused tail.
-	if (settings->distribution == CHAOS_DISTRIBUTION_PER_PLAYER)
-	{
-		saved->v2.distribution = CHAOS_DISTRIBUTION_PER_PLAYER;
-		saved->format = CHAOS_SAVE_FORMAT_V2;
-	}
+	saved->v3.cooldownSeconds = settings->cooldownSeconds;
+	saved->v3.distribution = settings->distribution;
 	for (int player = 0; player < CHAOS_MAX_HUMAN_PLAYERS; player++)
 	{
-		if (settings->disabledPlayers[player])
-		{
-			saved->v2.disabledPlayers[player] = true;
-			saved->format = CHAOS_SAVE_FORMAT_V2;
-		}
+		saved->v3.disabledPlayers[player] = settings->disabledPlayers[player];
 	}
 }
 

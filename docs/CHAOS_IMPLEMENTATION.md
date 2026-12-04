@@ -195,9 +195,14 @@ tail of the V1 bitset to player options:
 | `0x12` | Four `u8 disabledPlayers` values, normalized to live booleans |
 | `0x16` | `u16 format = 0x0243` (`'C'`, version 2) |
 
-V1 decodes as Shared with all players enabled, ignoring its unused tail. The writer
-retains V1 for Shared/all-enabled rules and uses V2 only for nondefault player options.
-Older builds do not recognize V2 Chaos rules. Neither version changes the retail
+V3 (`format = 0x0343`) shortens the bitset to 10 bytes (80 effect IDs) and stores
+`u8 cooldownSeconds` at `0x10`; the player options keep their V2 offsets.
+
+The writer always uses V3; V1 and V2 are only read, and an older entry becomes V3
+when its slot is next saved. V1 decodes as Shared with all players enabled, ignoring
+its unused tail. V1 and V2 decode with the default 40-second cooldown. The cooldown
+is stored but not yet applied in races.
+Older builds do not recognize V3 Chaos rules. No version changes the retail
 profile, other extension fields or slot offsets.
 
 Effect ID `n` maps to bit `n % 8` of byte `n / 8`, least-significant bit first.
@@ -213,8 +218,8 @@ when assigning the slot if the new effect must default to disabled.
 
 `armed` distinguishes Chaos from Regular even with an empty selection. Missing
 or unsupported format tags decode to unarmed, empty settings. Normal save/load
-preserves the selected slot's settings; deleting a slot zeroes them. V1 and V2 are
-supported. Field/trigger encoding changes or growth beyond V2's 88 effects require a
+preserves the selected slot's settings; deleting a slot zeroes them. V1 to V3 are
+supported. Field/trigger encoding changes or growth beyond V3's 80 effects require a
 new format and migration; `namespace_Memcard.h` assertions pin the layout.
 
 ## Profile and menu integration
