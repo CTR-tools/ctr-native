@@ -655,6 +655,11 @@ Return to Sender (ID 42, `return-to-sender`) mirrors it through
 `Chaos_SendWarpball`: the last unfinished human launches at the leading
 unfinished bot.
 
+Relic races create no Wumpa HUD. Juiced Up births it
+through `UI_INSTANCE_BirthWithThread` on first use; it stays for that race.
+In 1P, `UI_RelicHudShift` moves the weapon and Wumpa slots right, and
+`UI_DrawRelicTimebox` moves the time crate counter left while an item is held.
+
 Bottomless Bag (ID 43, `bottomless-bag`) is a timed human effect.
 `Chaos_ApplyDriver` starts the crate roulette through
 `VehPhysProc_StartItemRoulette` whenever a targeted driver holds nothing,

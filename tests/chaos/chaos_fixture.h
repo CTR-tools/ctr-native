@@ -122,6 +122,22 @@ void RB_Blowup_Init(struct Instance *inst) { (void)inst; }
 void RB_Explosion_InitGeneric(struct Instance *inst) { (void)inst; }
 void OtherFX_RecycleMute(u32 *sound) { *sound = 0; }
 static int s_rainClouds;
+
+struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudSlot, int rotateToHud, int pushBuffer, int threadName)
+{
+	(void)modelID;
+	(void)tickFunc;
+	(void)hudSlot;
+	(void)rotateToHud;
+	(void)pushBuffer;
+	(void)threadName;
+	return NULL;
+}
+
+void UI_ThTick_CountPickup(struct Thread *thread)
+{
+	(void)thread;
+}
 static int s_potionSounds;
 static struct Driver *s_rainCloudDriver;
 

@@ -82,6 +82,12 @@ void Chaos_GiveWumpas(struct Driver *driver)
 		RB_Player_ModifyWumpa(driver, missing);
 		return;
 	}
+	// Relic races start without the Wumpa HUD model.
+	if ((sdata->gGT->gameMode1 & RELIC_RACE) != 0 && driver->instFruitDisp == NULL)
+	{
+		UI_INSTANCE_BirthWithThread(STATIC_FRUITDISP, (int)UI_ThTick_CountPickup, UI_HUD_SLOT_FRUIT_MODEL, 1, sdata->ptrPushBufferUI,
+		                            (int)rdata.s_fruitdisp);
+	}
 	if (driver->PickupWumpaHUD.numCollected < missing)
 	{
 		if (driver->PickupWumpaHUD.numCollected == 0)

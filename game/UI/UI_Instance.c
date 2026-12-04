@@ -223,7 +223,8 @@ struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudS
 				currUI2D = &data.hudStructPtr[0][hudSlot];
 			}
 
-			inst->matrix.t[0] = UI_ConvertX_2(currUI2D->x, currUI2D->z);
+			const int shiftX = createdModelID == STATIC_FRUITDISP ? UI_RelicHudShift() : 0;
+			inst->matrix.t[0] = UI_ConvertX_2(currUI2D->x + shiftX, currUI2D->z);
 			inst->matrix.t[1] = UI_ConvertY_2(currUI2D->y, currUI2D->z);
 			inst->matrix.t[2] = currUI2D->z;
 		}
@@ -298,6 +299,15 @@ struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudS
 	return inst;
 }
 
+int UI_RelicHudShift(void)
+{
+	// The shared 1P weapon and Wumpa slots would cover the time crate counter.
+	enum { RELIC_ITEM_HUD_SHIFT_X = 40 };
+	const struct GameTracker *gGT = sdata->gGT;
+	const bool shifted = (gGT->gameMode1 & RELIC_RACE) != 0 && gGT->numPlyrCurrGame == 1;
+	return shifted ? Widescreen_ScaleWidth(RELIC_ITEM_HUD_SHIFT_X) : 0;
+}
+
 void UI_INSTANCE_InitAll(void)
 {
 	struct GameTracker *gGT;
@@ -360,6 +370,19 @@ void UI_INSTANCE_InitAll(void)
 
 		return;
 	}
+
+	// used for multiplayer wumpa
+	sdata->ptrPushBufferUI = (int)NULL;
+	if ((gGT->numPlyrCurrGame >= 2) && !sdata->fullDetailSplitScreenLevel)
+	{
+		sdata->ptrPushBufferUI = (int)&sdata->pushBuffer_DecalMP;
+	}
+
+	sdata->pushBuffer_DecalMP.matrix_ViewProj = gGT->pushBuffer_UI.matrix_ViewProj;
+	sdata->pushBuffer_DecalMP.pos = gGT->pushBuffer_UI.pos;
+	sdata->pushBuffer_DecalMP.rect = gGT->pushBuffer_UI.rect;
+	sdata->pushBuffer_DecalMP.ptrOT = gGT->pushBuffer_UI.ptrOT;
+	sdata->pushBuffer_DecalMP.distanceToScreen_PREV = gGT->pushBuffer_UI.distanceToScreen_PREV;
 
 	if ((gameMode1 & (RELIC_RACE | ADVENTURE_ARENA | TIME_TRIAL)) != 0)
 	{
@@ -435,19 +458,6 @@ void UI_INSTANCE_InitAll(void)
 
 		return;
 	}
-
-	// used for multiplayer wumpa
-	sdata->ptrPushBufferUI = (int)NULL;
-	if ((gGT->numPlyrCurrGame >= 2) && !sdata->fullDetailSplitScreenLevel)
-	{
-		sdata->ptrPushBufferUI = (int)&sdata->pushBuffer_DecalMP;
-	}
-
-	sdata->pushBuffer_DecalMP.matrix_ViewProj = gGT->pushBuffer_UI.matrix_ViewProj;
-	sdata->pushBuffer_DecalMP.pos = gGT->pushBuffer_UI.pos;
-	sdata->pushBuffer_DecalMP.rect = gGT->pushBuffer_UI.rect;
-	sdata->pushBuffer_DecalMP.ptrOT = gGT->pushBuffer_UI.ptrOT;
-	sdata->pushBuffer_DecalMP.distanceToScreen_PREV = gGT->pushBuffer_UI.distanceToScreen_PREV;
 
 	sdata->ptrFruitDisp = (int)UI_INSTANCE_BirthWithThread(STATIC_FRUITDISP, (int)UI_ThTick_CountPickup, UI_HUD_SLOT_FRUIT_MODEL, 1, sdata->ptrPushBufferUI,
 	                                                       (int)rdata.s_fruitdisp);
