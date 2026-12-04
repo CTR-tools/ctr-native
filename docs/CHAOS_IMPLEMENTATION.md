@@ -409,7 +409,8 @@ The reusable operations live in `VehPhysProc_Items.c`, included by `VehPhysProc.
 Ordinary roulette selection and finalization remain intact.
 Use This! is available in relic/crystal events too.
 Relic HUDs display granted inventory alongside their time-crate feedback.
-Direct mask/shield grants use normal activation without
+It is I (ID 18, `it-is-i`) and Providence (ID 19, `providence`) grant a mask or
+shield directly. These grants use normal activation without
 consuming inventory; renewal reuses the existing mask model or shield layers.
 The held item's mask choice is preserved.
 The gift and ordinary roulette share `VehPhysProc_PlayItemAcquireSound`, using
@@ -643,6 +644,11 @@ The 16-bit speed/reporting mirrors saturate rather than wrapping; navigation and
 32-bit horizontal velocity keep the full speed. Vertical jump/gravity and impact
 offsets retain normal behavior. There is no saved baseline or teardown mutation.
 Event filtering is static and never inspects whether any bot is still racing.
+
+Arena Chumps (ID 40, `arena-chumps`) is the bots-only opposite of Arena
+Champions, and the two replace each other. `Chaos_SpeedForDriver` and
+`Chaos_AccelerationForDriver` scale bot speed and acceleration to 70% through the
+same output hooks, leaving AI dynamics in retail units.
 
 You've Got Mail (ID 31, `youve-got-mail`) is an instant bot-scoped action.
 The last unfinished bot launches one normal orb at the highest-placed unfinished
