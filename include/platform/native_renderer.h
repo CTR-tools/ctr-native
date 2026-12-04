@@ -45,6 +45,9 @@ void NativeRenderer_SetStencilMode(int drawPrim);
 // Line rasterization for one batch; the F1 debug mode keeps it on regardless.
 void NativeRenderer_SetViewWireframe(bool wireframe);
 void NativeRenderer_ClearWireframeBackground(void);
+// Recolors the bound world shader by green level; NULL keeps the true colors.
+enum { NATIVE_VIEW_TONE_COLORS = 16 };
+void NativeRenderer_SetViewTone(const u16 *palette);
 void NativeRenderer_SetOffscreenState(const RECT16 *offscreenRect, int enable);
 void NativeRenderer_SetProjection(const RECT16 *drawRect, const DISPENV *displayEnv, int offscreen);
 void NativeRenderer_SetupClipMode(const RECT16 *clipRect, const DISPENV *displayEnv, int enable);

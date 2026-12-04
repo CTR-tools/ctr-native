@@ -151,6 +151,26 @@ static bool Chaos_IsGhostVoice(const struct ChannelStats *channel)
 	return channel->channelID < len(sdata->chaosAudioChannels) && Chaos_IsGhostOwner(sdata->chaosAudioChannels[channel->channelID]);
 }
 
+static bool Chaos_IsMenuSound(const struct ChannelStats *channel)
+{
+	const u16 soundID = channel->soundID & 0xffff;
+	return channel->type == HOWL_CHANNEL_TYPE_OTHER_FX &&
+	    (soundID == MENU_SFX_MOVE || soundID == MENU_SFX_BACK || soundID == MENU_SFX_CONFIRM || soundID == MENU_SFX_LOCKED);
+}
+
+// Silent Movie leaves only the music; the pause menu sounds as usual.
+static bool Chaos_IsSilentMovie(void)
+{
+	return Chaos_IsActive(CHAOS_EFFECT_SILENT_MOVIE) && (GAME_TRACKER->gameMode1 & PAUSE_ALL) == 0;
+}
+
+static bool Chaos_IsSilencedChannel(const struct ChannelStats *channel)
+{
+	return Chaos_IsSilentMovie() && channel->type != HOWL_CHANNEL_TYPE_MUSIC && !Chaos_IsMenuSound(channel) &&
+	    (channel->type == HOWL_CHANNEL_TYPE_ENGINE_FX || channel->channelID >= len(sdata->chaosAudioChannels) ||
+	     sdata->chaosAudioChannels[channel->channelID] != CHAOS_AUDIO_UI);
+}
+
 static bool Chaos_ShouldMuteAudioChannel(const struct ChannelStats *channel)
 {
 	if (channel->type == HOWL_CHANNEL_TYPE_MUSIC)
@@ -171,10 +191,7 @@ bool Chaos_ShouldFreezeAudioChannel(const struct ChannelStats *channel)
 	{
 		return false;
 	}
-	const u16 soundID = channel->soundID & 0xffff;
-	if (channel->type == HOWL_CHANNEL_TYPE_OTHER_FX &&
-	    (soundID == MENU_SFX_MOVE || soundID == MENU_SFX_BACK ||
-	     soundID == MENU_SFX_CONFIRM || soundID == MENU_SFX_LOCKED))
+	if (Chaos_IsMenuSound(channel))
 	{
 		return false;
 	}
@@ -210,7 +227,7 @@ void Chaos_UpdateAudioMix(void)
 		{
 			paused |= 1u << channel->channelID;
 		}
-		if (Chaos_ShouldMuteAudioChannel(channel))
+		if (Chaos_ShouldMuteAudioChannel(channel) || Chaos_IsSilencedChannel(channel))
 		{
 			muted |= 1u << channel->channelID;
 		}
@@ -219,13 +236,13 @@ void Chaos_UpdateAudioMix(void)
 	for (const struct ChannelStats *channel = (const struct ChannelStats *)sdata->channelFree.first;
 	     channel != NULL; channel = channel->link.links.next)
 	{
-		if (Chaos_IsGhostVoice(channel))
+		if (Chaos_IsGhostVoice(channel) || Chaos_IsSilencedChannel(channel))
 		{
 			muted |= 1u << channel->channelID;
 		}
 	}
 	NativeAudio_SetPausedVoices(paused, Chaos_IsTimeStopped() && Chaos_ShouldFreezeAudioOwner(sdata->chaosRuntime.xaOwner));
-	NativeAudio_SetMutedVoices(muted, Chaos_IsGhostOwner(sdata->chaosRuntime.xaOwner));
+	NativeAudio_SetMutedVoices(muted, Chaos_IsSilentMovie() || Chaos_IsGhostOwner(sdata->chaosRuntime.xaOwner));
 }
 
 void Chaos_PlayTimeEffectSound(int sound)

@@ -286,6 +286,8 @@ static struct NativeGpuViewStyle Chaos_ViewStyle(int view)
 	return (struct NativeGpuViewStyle){
 	    .wireframe = Chaos_IsActiveForDriver(CHAOS_EFFECT_X_RAY_VISION, driver),
 	    .textureless = Chaos_IsActiveForDriver(CHAOS_EFFECT_OUT_OF_BUDGET, driver),
+	    // The pause screen's sepia.
+	    .tonePalette = Chaos_IsActive(CHAOS_EFFECT_SILENT_MOVIE) ? data.pauseScreenStrip : NULL,
 	};
 }
 

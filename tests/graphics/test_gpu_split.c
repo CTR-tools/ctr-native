@@ -85,6 +85,8 @@ static int s_wireframeDraws;
 static int s_wireframeClears;
 static bool s_wireframe;
 void NativeRenderer_SetViewWireframe(bool wireframe) { s_wireframe = wireframe; }
+static const u16 *s_viewTone;
+void NativeRenderer_SetViewTone(const u16 *palette) { s_viewTone = palette; }
 void NativeRenderer_ClearWireframeBackground(void) { s_wireframeClears++; }
 void NativeRenderer_SetupClipMode(const RECT16 *clip, const DISPENV *display, int enable)
 {
@@ -208,6 +210,14 @@ int main(void)
 	plain.style.textureless = true;
 	s_expectedTexture = WHITE_TEXTURE;
 	DrawSplit(&plain);
+
+	CTR_TEST_SECTION("a toned split hands its palette to the renderer");
+	static const u16 palette[16];
+	GPUDrawSplit toned = MakeSplit(96, 64, VRAM_TEXTURE);
+	toned.style.tonePalette = palette;
+	s_expectedTexture = VRAM_TEXTURE;
+	DrawSplit(&toned);
+	CTR_TEST_CHECK(s_viewTone == palette, "the split's palette is applied");
 
 	CTR_TEST_SECTION("empty clips leave offscreen mode without drawing");
 	transparent.drawenv.clip.w = 0;

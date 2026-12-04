@@ -3371,6 +3371,37 @@ static void TestNitroFueled(void)
 	Chaos_Reset();
 }
 
+static void TestSilentMovie(void)
+{
+	CTR_TEST_SECTION("Silent Movie tones every view sepia and leaves only the music");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_SILENT_MOVIE] = true;
+	sdata->chaosSettings.enabledCount++;
+	struct ChannelStats effect = {.channelID = 3, .type = HOWL_CHANNEL_TYPE_OTHER_FX, .soundID = 0x40};
+	struct ChannelStats announcement = {.channelID = 4, .type = HOWL_CHANNEL_TYPE_OTHER_FX};
+	struct ChannelStats music = {.channelID = 5, .type = HOWL_CHANNEL_TYPE_MUSIC};
+	Chaos_TagAudioChannel(&effect);
+	const enum ChaosAudioOwner previousAudio = Chaos_SetAudioOwner(CHAOS_AUDIO_UI);
+	Chaos_TagAudioChannel(&announcement);
+	Chaos_SetAudioOwner(previousAudio);
+	effect.link.links.next = &announcement;
+	announcement.link.links.next = &music;
+	sdata->channelTaken.first = &effect.link.item;
+
+	CTR_TEST_CHECK(Chaos_ViewStyle(0).tonePalette == NULL, "views keep their colors without the effect");
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_SILENT_MOVIE, 5000), "Silent Movie activates");
+	CTR_TEST_CHECK(Chaos_ViewStyle(0).tonePalette == data.pauseScreenStrip, "views use the pause sepia");
+	Chaos_UpdateAudioMix();
+	CTR_TEST_CHECK_EQ(s_mutedVoices, 1u << effect.channelID, "music and interface sounds stay audible");
+	CTR_TEST_CHECK(s_mutedXA, "voice lines are silent");
+	sdata->gGT->gameMode1 |= PAUSE_1;
+	Chaos_UpdateAudioMix();
+	CTR_TEST_CHECK(s_mutedVoices == 0 && !s_mutedXA, "the pause menu sounds as usual");
+	sdata->gGT->gameMode1 &= ~PAUSE_1;
+	sdata->channelTaken.first = NULL;
+	Chaos_Reset();
+}
+
 static void TestWrongKartGame(void)
 {
 	CTR_TEST_SECTION("Wrong Kart Game charges a drift and loses it with Grounded");
@@ -4706,6 +4737,7 @@ int main(void)
 	TestGhosting();
 	TestNitroFueled();
 	TestWrongKartGame();
+	TestSilentMovie();
 	TestVacuumCleaner();
 	TestHopInputAndCloudOwnership();
 	TestDriverApplication();

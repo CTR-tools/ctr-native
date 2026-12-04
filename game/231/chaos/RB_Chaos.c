@@ -498,7 +498,10 @@ bool Chaos_ActivateForPlayer(ChaosEffectId effect, s32 durationMS, int player)
 		Chaos_PlayTimeEffectSound(SOUND_CLOCK);
 		Chaos_UpdateAudioMix();
 	}
+	// The announcement is interface sound: nothing mutes or freezes it.
+	const enum ChaosAudioOwner previousAudio = Chaos_SetAudioOwner(CHAOS_AUDIO_UI);
 	OtherFX_Play_LowLevel(HOWL_SFX_SWISH, 1, HOWL_SFX_DEFAULT_FLAGS | HOWL_SFX_GAIN_DOUBLE_FLAG);
+	Chaos_SetAudioOwner(previousAudio);
 	return true;
 }
 

@@ -964,7 +964,7 @@ internal void AddSplit(bool semiTrans, bool textured, bool framebufferFeedback)
 	const bool clearBeforeDraw = style.wireframe && s_gpu.viewClearPending;
 
 	// FIXME: compare drawing environment too?
-	if (!psxTexturedSemiTrans && !clearBeforeDraw && curSplit->style.wireframe == style.wireframe && curSplit->style.textureless == style.textureless && curSplit->blendMode == blendMode && curSplit->texFormat == texFormat && curSplit->textureId == textureId &&
+	if (!psxTexturedSemiTrans && !clearBeforeDraw && curSplit->style.wireframe == style.wireframe && curSplit->style.textureless == style.textureless && curSplit->style.tonePalette == style.tonePalette && curSplit->blendMode == blendMode && curSplit->texFormat == texFormat && curSplit->textureId == textureId &&
 	    curSplit->drawPrimMode == s_gpu.drawPrimMode && curSplit->psxTexturedSemiTrans == psxTexturedSemiTrans &&
 	    curSplit->psxTextureOutputSTP == psxTextureOutputSTP && curSplit->psxDrawMaskSet == s_gpu.psxDrawMaskSet &&
 	    curSplit->allowAnisotropic == allowAnisotropic &&
@@ -1056,6 +1056,7 @@ void DrawSplit(const GPUDrawSplit *split)
 		NativeRenderer_ClearWireframeBackground();
 	}
 	NativeRenderer_SetViewWireframe(split->style.wireframe);
+	NativeRenderer_SetViewTone(split->style.tonePalette);
 
 	NativeRenderer_SetPSXDrawMaskSet(split->psxDrawMaskSet);
 	NativeRenderer_SetPSXTextureOutputSTP(split->psxTextureOutputSTP);

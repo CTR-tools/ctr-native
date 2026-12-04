@@ -770,6 +770,8 @@ typedef struct
 	GLint psxDrawMaskSetLoc;
 	GLint psxTextureOutputStpLoc;
 	GLint disableDitherLoc;
+	GLint viewToneLoc;
+	GLint viewPaletteLoc;
 } GTEShader;
 
 internal int NativeRenderer_Shader_CheckShaderStatus(GLuint shader);
@@ -797,6 +799,8 @@ GLint u_psxSemiTransPassLoc;
 GLint u_psxDrawMaskSetLoc;
 GLint u_psxTextureOutputStpLoc;
 GLint u_disableDitherLoc;
+GLint u_viewToneLoc;
+GLint u_viewPaletteLoc;
 
 #define GPU_SAMPLE_TEXTURE_4BIT_FUNC                                             \
 	"	// returns 16 bit colour\n"                                                \
@@ -845,6 +849,13 @@ GLint u_disableDitherLoc;
 	"	}\n"
 
 #define GPU_DITHERING                                             \
+	"	uniform int viewTone;\n"                                     \
+	"	uniform vec3 viewPalette[16];\n"                             \
+	"	vec4 tone(vec4 color) {\n"                                   \
+	"		if (viewTone == 0) return color;\n"                        \
+	"		int level = int(clamp(color.g, 0.0, 1.0) * 31.0) / 2;\n"   \
+	"		return vec4(viewPalette[level], color.a);\n"               \
+	"	}\n"                                                         \
 	"	uniform int disableDither;\n"                                \
 	"	const mat4 c_dither = mat4(\n"                              \
 	"		-4.0,  +0.0,  -3.0,  +1.0,\n"                              \
@@ -952,7 +963,7 @@ GLint u_disableDitherLoc;
 	    "			color = bilinearFilter > 1 ? anisotropicTextureSample(v_texcoord.xy) : bilinearTextureSample(v_texcoord.xy);\n"                           \
 	    "			if(discardForSemiTransPass(sampledVisible, sampledStp, sampledNonStp)) { discard; }\n"                                                   \
 	    "		} else { color = nearestTextureSample(v_texcoord.xy); }\n"                                                                                 \
-	    "		fragColor = dither(color * v_color);\n"                                                                                                    \
+	    "		fragColor = dither(tone(color * v_color));\n"                                                                                                    \
 	    "		fragColor.a = (psxDrawMaskSet != 0 || (psxTextureOutputStp != 0 && sampledStp >= 0.5)) ? 1.0 : 0.0;\n"                                     \
 	    "	}\n"
 
@@ -987,7 +998,7 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
                                  "		if (color.a == 0.0) discard;\n"
                                  "		bool stp = color.a > 254.5 / 255.0;\n"
                                  "		if ((psxSemiTransPass == 1 && stp) || (psxSemiTransPass == 2 && !stp)) discard;\n"
-                                 "		fragColor = dither(color * v_color);\n"
+                                 "		fragColor = dither(tone(color * v_color));\n"
                                  "		fragColor.a = float(psxDrawMaskSet);\n"
                                  "	}\n";
 
@@ -1286,6 +1297,8 @@ internal void NativeRenderer_CompilePSXShader(GTEShader *sh, const char *source)
 	sh->psxDrawMaskSetLoc = glGetUniformLocation(sh->shader, "psxDrawMaskSet");
 	sh->psxTextureOutputStpLoc = glGetUniformLocation(sh->shader, "psxTextureOutputStp");
 	sh->disableDitherLoc = glGetUniformLocation(sh->shader, "disableDither");
+	sh->viewToneLoc = glGetUniformLocation(sh->shader, "viewTone");
+	sh->viewPaletteLoc = glGetUniformLocation(sh->shader, "viewPalette");
 }
 
 internal void NativeRenderer_InitialisePSXShaders(void)
@@ -1652,6 +1665,8 @@ void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat, int allow
 		u_psxDrawMaskSetLoc = s_gteShader4.psxDrawMaskSetLoc;
 		u_psxTextureOutputStpLoc = s_gteShader4.psxTextureOutputStpLoc;
 		u_disableDitherLoc = s_gteShader4.disableDitherLoc;
+		u_viewToneLoc = s_gteShader4.viewToneLoc;
+		u_viewPaletteLoc = s_gteShader4.viewPaletteLoc;
 		break;
 	case TF_8_BIT:
 		NativeRenderer_SetShader(s_gteShader8.shader);
@@ -1662,6 +1677,8 @@ void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat, int allow
 		u_psxDrawMaskSetLoc = s_gteShader8.psxDrawMaskSetLoc;
 		u_psxTextureOutputStpLoc = s_gteShader8.psxTextureOutputStpLoc;
 		u_disableDitherLoc = s_gteShader8.disableDitherLoc;
+		u_viewToneLoc = s_gteShader8.viewToneLoc;
+		u_viewPaletteLoc = s_gteShader8.viewPaletteLoc;
 		break;
 	case TF_16_BIT:
 		NativeRenderer_SetShader(s_gteShader16.shader);
@@ -1672,6 +1689,8 @@ void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat, int allow
 		u_psxDrawMaskSetLoc = s_gteShader16.psxDrawMaskSetLoc;
 		u_psxTextureOutputStpLoc = s_gteShader16.psxTextureOutputStpLoc;
 		u_disableDitherLoc = s_gteShader16.disableDitherLoc;
+		u_viewToneLoc = s_gteShader16.viewToneLoc;
+		u_viewPaletteLoc = s_gteShader16.viewPaletteLoc;
 		break;
 	case TF_32_BIT_RGBA:
 		NativeRenderer_SetShader(s_gteShader32Rgba.shader);
@@ -1682,6 +1701,8 @@ void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat, int allow
 		u_psxDrawMaskSetLoc = s_gteShader32Rgba.psxDrawMaskSetLoc;
 		u_psxTextureOutputStpLoc = s_gteShader32Rgba.psxTextureOutputStpLoc;
 		u_disableDitherLoc = s_gteShader32Rgba.disableDitherLoc;
+		u_viewToneLoc = s_gteShader32Rgba.viewToneLoc;
+		u_viewPaletteLoc = s_gteShader32Rgba.viewPaletteLoc;
 		break;
 	}
 
@@ -2600,6 +2621,29 @@ internal void NativeRenderer_SetWireframe(int enable)
 void NativeRenderer_SetViewWireframe(bool wireframe)
 {
 	NativeRenderer_SetWireframe(wireframe || g_dbg_wireframeMode);
+}
+
+void NativeRenderer_SetViewTone(const u16 *palette)
+{
+	if (u_viewToneLoc < 0)
+	{
+		return;
+	}
+	glUniform1i(u_viewToneLoc, palette != NULL);
+	if (palette == NULL)
+	{
+		return;
+	}
+	float colors[NATIVE_VIEW_TONE_COLORS * 3];
+	for (int i = 0; i < NATIVE_VIEW_TONE_COLORS; i++)
+	{
+		// PS1 color words hold five bits per channel, red lowest.
+		for (int channel = 0; channel < 3; channel++)
+		{
+			colors[i * 3 + channel] = ((palette[i] >> (channel * 5)) & 0x1f) / 31.0f;
+		}
+	}
+	glUniform3fv(u_viewPaletteLoc, NATIVE_VIEW_TONE_COLORS, colors);
 }
 
 void NativeRenderer_ClearWireframeBackground(void)

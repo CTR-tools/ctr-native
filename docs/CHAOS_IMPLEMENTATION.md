@@ -720,6 +720,12 @@ Grounded and this effect replace each other.
 You've Got Mail and Return to Sender are not ready (`Chaos_CanLaunchEffect`)
 while four Warp Orbs are flying or no sender and target remain.
 
+Silent Movie (ID 50, `silent-movie`) affects everyone. The view style carries the
+pause screen's 16-color palette (`data.pauseScreenStrip`), which the world
+shaders index by green level as the pause capture does.
+`Chaos_UpdateAudioMix` mutes every channel but music and interface sounds, and
+the XA voice; nothing is muted while paused.
+
 Fresh Start (ID 32, `fresh-start`) stores per-human countdown, pending/active
 flags, light history, suspension, temporary mask and camera-blend request in
 `ChaosRestart`. Existing rescues finish, including descent, before local entry

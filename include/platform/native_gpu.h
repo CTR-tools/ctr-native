@@ -24,6 +24,8 @@ struct NativeGpuViewStyle
 {
 	bool wireframe;
 	bool textureless;
+	// NATIVE_VIEW_TONE_COLORS PS1 color words, or NULL.
+	const u16 *tonePalette;
 };
 void NativeGpu_SetViewStyle(int view, const void *firstEntry, struct NativeGpuViewStyle style);
 void NativeGpu_SetTextX(POLY_GT4 *poly, float left, float right);
