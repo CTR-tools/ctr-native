@@ -3123,6 +3123,30 @@ static void TestOutOfSight(void)
 	CTR_TEST_CHECK_EQ(bot.invisibleTimer, 0, "bots stay visible");
 }
 
+static void TestRainyDay(void)
+{
+	CTR_TEST_SECTION("Rainy Day gives every unfinished bot the red-potion outcome");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_RAINY_DAY] = true;
+	sdata->chaosSettings.enabledCount++;
+	s_tracker.numPlyrCurrGame = 1;
+	s_tracker.numBotsNextGame = 2;
+	struct Driver human = {.driverID = 0};
+	struct Driver bot = {.driverID = 1, .actionsFlagSet = ACTION_BOT};
+	struct Driver finished = {.driverID = 2, .actionsFlagSet = ACTION_BOT | ACTION_RACE_FINISHED};
+	s_tracker.drivers[0] = &human;
+	s_tracker.drivers[1] = &bot;
+	s_tracker.drivers[2] = &finished;
+	s_rainClouds = 0;
+	s_potionSounds = 0;
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_RAINY_DAY, 1000), "Rainy Day activates with bots on track");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "it takes no timed slot");
+	CTR_TEST_CHECK(s_rainClouds == 1 && s_rainCloudDriver == &bot, "only the unfinished bot gets a cloud");
+	CTR_TEST_CHECK_EQ(s_potionSounds, 1, "the bottle shatters once for the whole field");
+	CTR_TEST_CHECK_EQ(bot.kartState, KS_SPINNING, "the potion hit spins the bot");
+	CTR_TEST_CHECK_EQ(human.kartState, KS_NORMAL, "humans are unaffected");
+}
+
 static void ApplyRescueAfterGrace(struct Driver *driver)
 {
 	s_tracker.elapsedTimeMS = CHAOS_ANXIOUS_MASK_GRACE_MS;
@@ -4394,6 +4418,7 @@ int main(void)
 	TestAnxiousMask();
 	TestAnxiousMaskGrace();
 	TestOutOfSight();
+	TestRainyDay();
 	TestHopInputAndCloudOwnership();
 	TestDriverApplication();
 	return CtrTest_Summary();

@@ -121,6 +121,16 @@ void RB_MinePool_Remove(struct MineWeapon *mine) { (void)mine; }
 void RB_Blowup_Init(struct Instance *inst) { (void)inst; }
 void RB_Explosion_InitGeneric(struct Instance *inst) { (void)inst; }
 void OtherFX_RecycleMute(u32 *sound) { *sound = 0; }
+static int s_rainClouds;
+static int s_potionSounds;
+static struct Driver *s_rainCloudDriver;
+
+void RB_RainCloud_Init(struct Driver *driver)
+{
+	s_rainClouds++;
+	s_rainCloudDriver = driver;
+}
+
 u32 BOTS_ChangeState(struct Driver *victim, int damage, struct Driver *attacker, int reason)
 {
 	(void)attacker;
@@ -761,6 +771,11 @@ int OtherFX_Play(u32 soundID, int flags)
 	{
 		CTR_TEST_CHECK_EQ(flags, 1, "Identity Crisis uses the normal invisibility sound flags");
 		s_identitySounds++;
+		return 0;
+	}
+	if (soundID == SOUND_POTION_SHATTER)
+	{
+		s_potionSounds++;
 		return 0;
 	}
 	if (soundID == DOT_LIGHT_FX_COUNTDOWN || soundID == DOT_LIGHT_FX_GREEN)

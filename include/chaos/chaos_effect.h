@@ -63,6 +63,7 @@ typedef enum {
 	CHAOS_EFFECT_ZA_WARUDO = 38,
 	CHAOS_EFFECT_KING_CRIMSON = 39,
 	CHAOS_EFFECT_ARENA_CHUMPS = 40,
+	CHAOS_EFFECT_RAINY_DAY = 41,
 	
 	// IDs are saved bit positions: never renumber existing effects.
 	// Growth within the saved bitset capacity does not change its layout.
@@ -139,7 +140,8 @@ static const ChaosEffectDef g_chaosEffectDefs[CHAOS_EFFECT_COUNT] =
 	[CHAOS_EFFECT_DEFECTIVE_TELEPORT] = { "defective-teleport", "Defective Teleport", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_ZA_WARUDO] = { "za-warudo", "Za Warudo", CHAOS_SCOPE_ALL, CHAOS_TIME_STOP_MAX_MS },
 	[CHAOS_EFFECT_KING_CRIMSON] = { "king-crimson", "King Crimson", CHAOS_SCOPE_BOTS },
-	[CHAOS_EFFECT_ARENA_CHUMPS] = { "arena-chumps", "Arena Chumps", CHAOS_SCOPE_BOTS }
+	[CHAOS_EFFECT_ARENA_CHUMPS] = { "arena-chumps", "Arena Chumps", CHAOS_SCOPE_BOTS },
+	[CHAOS_EFFECT_RAINY_DAY] = { "rainy-day", "Rainy Day", CHAOS_SCOPE_BOTS }
 };
 
 static inline bool ChaosEffect_IsInstant(ChaosEffectId id)
@@ -150,7 +152,8 @@ static inline bool ChaosEffect_IsInstant(ChaosEffectId id)
 	       id == CHAOS_EFFECT_TRY_SOMETHING_NEW || id == CHAOS_EFFECT_YOUVE_GOT_MAIL ||
 	       id == CHAOS_EFFECT_FRESH_START || id == CHAOS_EFFECT_IDENTITY_CRISIS ||
 	       id == CHAOS_EFFECT_YARDRAT_TRAINING || id == CHAOS_EFFECT_DEFECTIVE_TELEPORT || id == CHAOS_EFFECT_KING_CRIMSON ||
-	       id == CHAOS_EFFECT_CLOCKBLOCKED || id == CHAOS_EFFECT_OUT_OF_SIGHT;
+	       id == CHAOS_EFFECT_CLOCKBLOCKED || id == CHAOS_EFFECT_OUT_OF_SIGHT ||
+	       id == CHAOS_EFFECT_RAINY_DAY;
 }
 
 static inline const ChaosEffectDef *ChaosEffect_Def(ChaosEffectId id)

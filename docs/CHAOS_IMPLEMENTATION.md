@@ -216,6 +216,11 @@ Out of Sight (`out-of-sight`) is instant and applies
 `VehPickupItem_ApplyInvisibility`, the retail item operation, to each targeted
 human. The retail driver timer owns expiry, with the juiced duration at ten Wumpa.
 
+Rainy Day (ID 41, `rainy-day`) is instant and gives every unfinished bot the
+red-potion outcome: `RB_Hazard_HurtDriver` and, only when the hit lands,
+`RB_RainCloud_Init`. Extended race fields can exceed the retail rain pool of
+eight; further clouds then have no rain drops.
+
 `armed` distinguishes Chaos from Regular even with an empty selection. Missing
 or unsupported format tags decode to unarmed, empty settings. Normal save/load
 preserves the selected slot's settings; deleting a slot zeroes them. V1 to V3 are
