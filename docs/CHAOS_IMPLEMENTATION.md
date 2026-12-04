@@ -200,9 +200,7 @@ V3 (`format = 0x0343`) shortens the bitset to 10 bytes (80 effect IDs) and store
 
 The writer always uses V3; V1 and V2 are only read, and an older entry becomes V3
 when its slot is next saved. V1 decodes as Shared with all players enabled, ignoring
-its unused tail. V1 and V2 decode with the default 40-second cooldown. The cooldown
-is stored but not yet applied in races.
-Older builds do not recognize V3 Chaos rules. No version changes the retail
+its unused tail. V1 and V2 decode with the default 40-second cooldown. Older builds do not recognize V3 Chaos rules. No version changes the retail
 profile, other extension fields or slot offsets.
 
 Effect ID `n` maps to bit `n % 8` of byte `n / 8`, least-significant bit first.
@@ -279,9 +277,18 @@ independent clocks; Pickup dispatches to its source controller. Finished or abse
 recipients are excluded. Personal selection removes rejected candidates and retries
 until one succeeds or the finite candidate list is exhausted. Shared selection
 is unchanged. Personal bot effects remain in their source pool but act globally;
-running bot effects block all other bot effects. Completion/instant execution
-starts resident global 30-second and same-effect 60-second cooldowns.
-Za Warudo suspends all other pool clocks and bot cooldowns through its expiry frame,
+running bot effects block all other bot effects, and their completion/instant
+execution starts a resident global 30-second cooldown.
+
+`Chaos_StartCooldowns` applies `cooldownSeconds` when a timed effect is removed
+(expiry or replacement, keeping the overshoot) and when an instant effect runs, in
+either distribution. `Chaos_IsEffectReady` also treats a running effect as
+unavailable (its own pool for human effects, any pool otherwise), so no trigger can
+refresh it. Human effects use the pool's `effectCooldownMS`; bot and world
+effects share `globalEffectCooldownMS`. `Chaos_ActivateForPlayer` rejects an effect
+that is not ready, which covers Pickup, personal rerolls and External; the shared picker also
+filters those out first so ready effects stay equally likely.
+Za Warudo suspends all other pool clocks and cooldowns through its expiry frame,
 discarding time-stop overshoot rather than advancing suspended clocks.
 
 Personal HUD collection combines the local pool with global bot/time-stop entries.
@@ -343,9 +350,13 @@ restore: that resets restored navigation. Changed resident layouts reject old
 checkpoints; this is separate from Adventure-save compatibility.
 
 Host command/catalogue files are outside checkpoints. Catalogue publication runs
-at game initialization and `Chaos_BeginRace`, not per frame. Playback performs no
+at game initialization, `Chaos_BeginRace` and, as an empty list, when
+`MainGameEnd_Initialize` ends the race. With shared External rules,
+activations, cooldown starts and ends, and checkpoint restore call
+`Chaos_MarkExternalEffectsDirty`; `Chaos_RefreshExternalEffects` then republishes
+once at the end of the update. Playback performs no
 provider file I/O; external request timing is not recorded.
-Published commands are enabled effects applicable to the current eligible race;
+Published commands are enabled, ready effects applicable to the current eligible race;
 hubs publish an empty list. Requests are checked again at execution time.
 
 ## Effect integration

@@ -21,8 +21,9 @@ static ChaosEffectId Chaos_PickEventEffect(void)
 	for (int i = 0; i < CHAOS_EFFECT_COUNT; i++)
 	{
 		if (ChaosEffect_IsEnabled(effects, (ChaosEffectId)i) &&
-		    !ChaosEvent_EffectFits((ChaosEffectId)i, gGT->gameMode1, gGT->numPlyrCurrGame, gGT->numBotsNextGame,
-		                           CustomCharacter_RosterCount()))
+		    (!Chaos_IsEffectReady((ChaosEffectId)i, 0) ||
+		     !ChaosEvent_EffectFits((ChaosEffectId)i, gGT->gameMode1, gGT->numPlyrCurrGame, gGT->numBotsNextGame,
+		                            CustomCharacter_RosterCount())))
 		{
 			effects[i] = false;
 			enabledCount--;

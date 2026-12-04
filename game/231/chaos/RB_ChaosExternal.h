@@ -4,5 +4,7 @@
 #include <stdbool.h>
 
 bool Chaos_PollExternal(void);
+// Republishes a catalogue marked dirty, only under shared External rules.
+void Chaos_RefreshExternalEffects(void);
 
 #endif

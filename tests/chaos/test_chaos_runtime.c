@@ -58,6 +58,7 @@ static void TestSessionModes(void)
 			                                     GAME_CHARACTER_COUNT + 1),
 			               "a full grid leaves Identity Crisis a target only through an active custom character");
 			sdata->chaosSettings.trigger = CHAOS_TRIGGER_PICKUP;
+			Chaos_BeginRace(&s_tracker);
 			Tick(1);
 			Chaos_OnTurboPadContact(&humans[players - 1], true);
 			CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].elapsedMS, 0, "the last human's turbo pad triggers Chaos too");
@@ -101,45 +102,30 @@ static void TestIntervalCadence(void)
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, 30000, "a new activation starts with its full duration");
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].intervalRemainingMS, 4976, "frame overshoot is retained rather than drifting the cadence");
 	Tick(4976);
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "Interval replaces an already active effect");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, 30000, "repeated selection resets the duration");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].elapsedMS, 0, "repeated selection resets the elapsed time");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "Interval adds no copy of an active effect");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, 25024, "an active effect is not refreshed");
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].intervalRemainingMS, 5000, "the second boundary returns to the original cadence");
 }
 
 static void TestIndependentExpiryAndOrder(void)
 {
-	CTR_TEST_SECTION("reactivation replaces the old entry and preserves unrelated timers");
+	CTR_TEST_SECTION("an active effect rejects reactivation and expiry preserves order");
 	SetupRace(CHAOS_TRIGGER_EXTERNAL);
 	sdata->chaosSettings.effects[CHAOS_EFFECT_GOTTA_GO_FAST] = true;
 	sdata->chaosSettings.enabledCount++;
 	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 200), "the first selected effect can activate");
 	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_GOTTA_GO_FAST, 100), "an unrelated later effect can overlap");
 	Tick(50);
-	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 300), "a repeated activation replaces the old entry");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 2, "reactivation does not add a duplicate slot");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].effect, CHAOS_EFFECT_GOTTA_GO_FAST, "unrelated effects keep their relative order");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, 50, "reactivation leaves unrelated timers unchanged");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[1].effect, CHAOS_EFFECT_FLY_ME_TO_THE_MOON, "reactivation becomes the newest entry");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[1].elapsedMS, 0, "reactivation resets its phase");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[1].noticeRemainingMS, CHAOS_ACTIVATION_NOTICE_MS + CHAOS_ACTIVATION_DOCK_MS, "reactivation restarts its notification");
+	const struct ChaosPlayerRuntime before = sdata->chaosRuntime.players[0];
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 300), "a repeated activation is rejected");
+	CTR_TEST_CHECK(memcmp(&before, &sdata->chaosRuntime.players[0], sizeof(before)) == 0, "rejection changes no timer or order");
 	Tick(50);
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "only the entry reaching its exact expiry is removed");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, 250, "compaction preserves the replacement timer");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, 100, "compaction preserves the remaining timer");
 	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_GOTTA_GO_FAST), "an expired effect no longer reports active");
 	Tick(100);
-	CTR_TEST_CHECK(Chaos_IsActive(CHAOS_EFFECT_FLY_ME_TO_THE_MOON), "the superseded expiry cannot stop the replacement");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, 150, "replacement continues from its new activation time");
-	Tick(150);
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "the last timer expires exactly at zero");
 	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_FLY_ME_TO_THE_MOON), "no active status remains after final expiry");
-
-	Chaos_Activate(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 100);
-	Chaos_Activate(CHAOS_EFFECT_GOTTA_GO_FAST, 300);
-	Chaos_Activate(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 200);
-	Tick(100);
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].effect, CHAOS_EFFECT_GOTTA_GO_FAST, "removing the oldest entry preserves the next effect's order");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[1].effect, CHAOS_EFFECT_FLY_ME_TO_THE_MOON, "the newest effect remains last after compaction");
 }
 
 static void CheckSuspended(void)
@@ -194,7 +180,7 @@ static void TestGatesAndPause(void)
 
 static void TestCapacityAndValidation(void)
 {
-	CTR_TEST_SECTION("capacity rejects new effects but permits reactivation and scheduled refresh");
+	CTR_TEST_SECTION("capacity rejects new effects, and active effects are never refreshed");
 	SetupRace(CHAOS_TRIGGER_INTERVAL);
 	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_NONE, 100), "the none sentinel cannot activate");
 	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_COUNT, 100), "out-of-range effects cannot activate");
@@ -215,23 +201,18 @@ static void TestCapacityAndValidation(void)
 	CTR_TEST_CHECK(memcmp(&full, &sdata->chaosRuntime, sizeof(full)) == 0, "overflow preserves existing activations");
 	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 0), "invalid reactivation cannot remove the running effect");
 	CTR_TEST_CHECK(memcmp(&full, &sdata->chaosRuntime, sizeof(full)) == 0, "invalid reactivation preserves all timers");
-	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 9999), "reactivation succeeds at full capacity");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 4, "reactivation keeps the array at capacity without duplicates");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[3].remainingMS, 9999, "reactivation replaces the old duration");
-	for (int i = 0; i < 3; i++)
-	{
-		CTR_TEST_CHECK(memcmp(&full.players[0].active[i + 1], &sdata->chaosRuntime.players[0].active[i], sizeof(full.players[0].active[0])) == 0,
-		    "reactivation preserves every unrelated entry");
-	}
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 9999), "an active effect rejects reactivation");
+	CTR_TEST_CHECK(memcmp(&full, &sdata->chaosRuntime, sizeof(full)) == 0, "rejected reactivation preserves every entry");
 	memset(sdata->chaosSettings.effects, 0, sizeof(sdata->chaosSettings.effects));
 	sdata->chaosSettings.effects[CHAOS_EFFECT_FLY_ME_TO_THE_MOON] = true;
 	sdata->chaosSettings.enabledCount = 1;
 	sdata->chaosRuntime.players[0].intervalRemainingMS = 1;
 	const u32 rng = sdata->chaosRng;
 	Tick(1);
-	CTR_TEST_CHECK(sdata->chaosRng != rng, "a scheduled event chooses an effect even at capacity");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[3].remainingMS, 30000, "Interval can refresh an effect at capacity");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].intervalRemainingMS, 5000, "a scheduled refresh retains the configured gap");
+	CTR_TEST_CHECK_EQ(sdata->chaosRng, rng, "an active effect is not a scheduled candidate");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, full.players[0].active[0].remainingMS - 1,
+	                  "Interval does not refresh an active effect");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].intervalRemainingMS, 5000, "an empty trigger retains the configured gap");
 	sdata->chaosSettings.effects[CHAOS_EFFECT_FLY_ME_TO_THE_MOON] = false;
 	sdata->chaosSettings.effects[CHAOS_EFFECT_MIRROR_MIRROR] = true;
 	sdata->chaosRuntime.players[0].intervalRemainingMS = 1;
@@ -245,7 +226,7 @@ static void TestCapacityAndValidation(void)
 	sdata->chaosSettings.effects[CHAOS_EFFECT_MIRROR_MIRROR] = false;
 	sdata->chaosSettings.effects[CHAOS_EFFECT_FLY_ME_TO_THE_MOON] = true;
 	Tick(5003);
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "expired unrelated effects leave only the refreshed effect");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "expired effects leave only the newly selected one");
 	sdata->chaosSettings.effects[CHAOS_EFFECT_MIRROR_MIRROR] = true;
 	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_MIRROR_MIRROR, 1000), "a freed slot can accept a new effect");
 }
@@ -317,9 +298,11 @@ static void TestPickupTrigger(void)
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].effect, CHAOS_EFFECT_FLY_ME_TO_THE_MOON, "Pickup draws only from enabled effects");
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, 30000, "Pickup uses the configured duration");
 	Tick(250);
+	CTR_TEST_CHECK(!Chaos_OnPickup(&partner), "a pickup cannot refresh the active effect");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "another pickup adds no duplicate");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].elapsedMS, 250, "the effect phase continues");
+	sdata->chaosRuntime.players[0].numActive = 0;
 	CTR_TEST_CHECK(Chaos_OnPickup(&partner), "the co-op partner can trigger Pickup");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "another pickup refreshes the same effect without duplicates");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].elapsedMS, 0, "a new pickup restarts the effect phase");
 	const u32 rng = sdata->chaosRng;
 	CTR_TEST_CHECK(!Chaos_OnPickup(&bot), "bot pickups cannot activate effects");
 	CTR_TEST_CHECK(!Chaos_OnPickup(NULL), "missing drivers cannot activate effects");
@@ -354,14 +337,15 @@ static void TestPickupTrigger(void)
 	sdata->chaosSettings.effects[CHAOS_EFFECT_FLY_ME_TO_THE_MOON] = true;
 	sdata->chaosSettings.enabledCount = 1;
 	const ChaosEffectId fillers[] = {CHAOS_EFFECT_GROUNDED, CHAOS_EFFECT_FAIR_MODE, CHAOS_EFFECT_HOLE_IN_THE_TANK};
+	sdata->chaosRuntime.players[0].numActive = 0;
 	for (unsigned int i = 0; i < len(fillers); i++)
 	{
 		sdata->chaosSettings.effects[fillers[i]] = true;
 		Chaos_Activate(fillers[i], 10000);
 		sdata->chaosSettings.effects[fillers[i]] = false;
 	}
-	CTR_TEST_CHECK(Chaos_OnPickup(&human), "Pickup can refresh a selected effect at capacity");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 4, "Pickup replacement does not exceed capacity");
+	CTR_TEST_CHECK(Chaos_OnPickup(&human), "Pickup fills the last slot");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 4, "Pickup does not exceed capacity");
 	sdata->chaosSettings.effects[CHAOS_EFFECT_FLY_ME_TO_THE_MOON] = false;
 	sdata->chaosSettings.effects[CHAOS_EFFECT_WUMPA_TAX] = true;
 	const struct ChaosRuntime full = sdata->chaosRuntime;
@@ -394,11 +378,15 @@ static void TestPickupTrigger(void)
 	human.stepFlagSet = 0;
 	VehPhysForce_CollideDrivers(&thread, &human);
 	human.stepFlagSet = COLL_STEP_TRIGGER_SUPER_TURBO_PAD;
+	// Free the effect so the next contact can activate it again.
+	sdata->chaosRuntime.players[0].numActive = 0;
 	VehPhysForce_CollideDrivers(&thread, &human);
 	CTR_TEST_CHECK_EQ(s_activationSounds, 2, "leaving then entering a super pad permits a fresh activation");
 	sdata->chaosRuntime = saved;
 	Chaos_OnTurboPadContact(&human, true);
 	CTR_TEST_CHECK_EQ(s_activationSounds, 2, "resident restoration preserves continuous contact");
+	// Free the effect so the next contact can activate it again.
+	sdata->chaosRuntime.players[0].numActive = 0;
 	Chaos_OnTurboPadContact(&partner, true);
 	CTR_TEST_CHECK_EQ(s_activationSounds, 3, "the co-op partner has an independent pad latch");
 	Chaos_OnTurboPadContact(&bot, true);
@@ -477,17 +465,15 @@ static void TestRandomTrigger(void)
 			}
 		}
 		const int soundsBefore = s_activationSounds;
-		const struct ChaosRuntime before = sdata->chaosRuntime;
 		Tick(gap);
-		const ChaosEffectId selected = sdata->chaosRuntime.players[0].active[sdata->chaosRuntime.players[0].numActive - 1].effect;
-		bool refreshed = false;
-		for (int entry = 0; entry < before.players[0].numActive; entry++)
+		// Only the two selected effects exist, so a trigger is empty while both survive.
+		const int added = surviving < 2 ? 1 : 0;
+		CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, surviving + added, "Random adds only an effect that is not active");
+		CTR_TEST_CHECK_EQ(s_activationSounds, soundsBefore + added, "every accepted Random activation announces once");
+		if (added != 0)
 		{
-			refreshed |= before.players[0].active[entry].effect == selected && before.players[0].active[entry].remainingMS > gap;
+			CTR_TEST_CHECK_EQ(LatestNoticeRemaining(), CHAOS_ACTIVATION_NOTICE_MS + CHAOS_ACTIVATION_DOCK_MS, "a new activation starts its announcement");
 		}
-		CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, surviving + (refreshed ? 0 : 1), "Random replaces a matching survivor or adds a distinct effect");
-		CTR_TEST_CHECK_EQ(s_activationSounds, soundsBefore + 1, "every accepted Random activation announces once");
-		CTR_TEST_CHECK_EQ(LatestNoticeRemaining(), CHAOS_ACTIVATION_NOTICE_MS + CHAOS_ACTIVATION_DOCK_MS, "a Random refresh starts a fresh announcement");
 		for (int entry = 0; entry < sdata->chaosRuntime.players[0].numActive; entry++)
 		{
 			for (int other = entry + 1; other < sdata->chaosRuntime.players[0].numActive; other++)
@@ -628,23 +614,20 @@ static void TestActiveEffectList(void)
 	CTR_TEST_CHECK_EQ(s_noticeDraws, 2, "a new banner does not hide older active effects");
 	CTR_TEST_CHECK_EQ(s_drawFont[0], FONT_SMALL, "the earlier effect stays in its compact table row during a new banner");
 	CTR_TEST_CHECK_EQ(s_noticeFont, FONT_BIG, "the newest activation still gets its large announcement");
-	Chaos_Activate(CHAOS_EFFECT_MIRROR_MIRROR, 15000);
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_MIRROR_MIRROR, 15000), "an active effect keeps its single timer");
 	Tick(CHAOS_ACTIVATION_NOTICE_MS + CHAOS_ACTIVATION_DOCK_MS);
 	DrawNotice();
-	CTR_TEST_CHECK_EQ(s_noticeDraws, 2, "overlapping copies of one effect share a single row");
-	CTR_TEST_CHECK(strcmp(s_drawText[0], LANG_GetString(LNG_EXPANDED_CHAOS_EFFECT_MIRROR_MIRROR)) == 0 && strcmp(s_drawText[1], LANG_GetString(LNG_EXPANDED_CHAOS_EFFECT_GROUNDED)) == 0,
+	CTR_TEST_CHECK_EQ(s_noticeDraws, 2, "a rejected refresh adds no row");
+	CTR_TEST_CHECK(strcmp(s_drawText[0], LANG_GetString(LNG_EXPANDED_CHAOS_EFFECT_GROUNDED)) == 0 && strcmp(s_drawText[1], LANG_GetString(LNG_EXPANDED_CHAOS_EFFECT_MIRROR_MIRROR)) == 0,
 	               "distinct rows follow activation order");
 	CTR_TEST_CHECK_EQ(s_drawX[0], s_drawX[1], "all table rows use the same horizontal anchor");
 	CTR_TEST_CHECK_EQ(s_drawY[1] - s_drawY[0], UI_CHAOS_LIST_ROW_HEIGHT, "table rows use a fixed vertical spacing");
 	Tick(3360);
 	DrawNotice();
-	CTR_TEST_CHECK_EQ(s_noticeDraws, 2, "expiry of the original copy preserves the later activation's row");
-	Tick(5320);
-	DrawNotice();
-	CTR_TEST_CHECK_EQ(s_noticeDraws, 1, "a fully expired effect no longer occupies a row");
-	CTR_TEST_CHECK(strcmp(s_noticeText, LANG_GetString(LNG_EXPANDED_CHAOS_EFFECT_MIRROR_MIRROR)) == 0, "only the surviving effect remains listed");
+	CTR_TEST_CHECK_EQ(s_noticeDraws, 1, "an expired effect no longer occupies a row");
+	CTR_TEST_CHECK(strcmp(s_noticeText, LANG_GetString(LNG_EXPANDED_CHAOS_EFFECT_GROUNDED)) == 0, "only the surviving effect remains listed");
 	CTR_TEST_CHECK_EQ(s_noticeY, UI_CHAOS_LIST_MULTIPLAYER_TOP, "the surviving 2P rows compact without gaps");
-	Tick(3000);
+	Tick(5320);
 	DrawNotice();
 	CTR_TEST_CHECK_EQ(s_noticeDraws, 0, "the final expiry empties the table");
 
@@ -710,12 +693,12 @@ static void TestHudVisibilityAndDockLimit(void)
 	{
 		Chaos_Activate(effects[effect], effect == 0 ? 5000 : 30000);
 	}
-	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_MIRROR_MIRROR, 5000), "an active effect can refresh even when all slots are occupied");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_MIRROR_MIRROR, 5000), "an active effect cannot be refreshed");
 	Tick(CHAOS_ACTIVATION_NOTICE_MS + CHAOS_ACTIVATION_DOCK_MS);
 	DrawNotice();
 	CTR_TEST_CHECK_EQ(s_noticeDraws, 4, "2P limits the docked list to four distinct effects");
-	CTR_TEST_CHECK(strcmp(s_drawText[0], LANG_GetString(LNG_EXPANDED_CHAOS_EFFECT_MIRROR_MIRROR)) == 0, "reactivation moves the effect to the newest row");
-	CTR_TEST_CHECK(strcmp(s_drawText[1], LANG_GetString(LNG_EXPANDED_CHAOS_EFFECT_FAIR_MODE)) == 0 && strcmp(s_drawText[3], LANG_GetString(LNG_EXPANDED_CHAOS_EFFECT_GROUNDED)) == 0,
+	CTR_TEST_CHECK(strcmp(s_drawText[0], LANG_GetString(LNG_EXPANDED_CHAOS_EFFECT_FAIR_MODE)) == 0, "a rejected refresh does not reorder the rows");
+	CTR_TEST_CHECK(strcmp(s_drawText[1], LANG_GetString(LNG_EXPANDED_CHAOS_EFFECT_FLY_ME_TO_THE_MOON)) == 0 && strcmp(s_drawText[3], LANG_GetString(LNG_EXPANDED_CHAOS_EFFECT_MIRROR_MIRROR)) == 0,
 	               "the docked list orders all four accepted effects by activation recency");
 	CTR_TEST_CHECK_EQ(s_drawY[0], UI_CHAOS_LIST_MULTIPLAYER_TOP, "the 2P docked list starts near the top edge");
 	const int firstPlayerLapCounterY = 71;
@@ -969,6 +952,32 @@ static void TestNotificationRows(void)
 	}
 }
 
+static void TestExternalCatalogueAvailability(void)
+{
+	CTR_TEST_SECTION("the External catalogue is republished when effects become unavailable or ready");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	s_externalCommand = NULL;
+	sdata->chaosSettings.cooldownSeconds = 5;
+	Chaos_PublishEffects();
+	s_cataloguePublications = 0;
+	Tick(100);
+	CTR_TEST_CHECK_EQ(s_cataloguePublications, 0, "an unchanged catalogue is not rewritten");
+	Chaos_Activate(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 1000);
+	Tick(100);
+	CTR_TEST_CHECK(s_cataloguePublications == 1 && strlen(s_externalCatalogue) == 0, "an active effect is withdrawn");
+	Tick(900);
+	Tick(4999);
+	CTR_TEST_CHECK_EQ(s_cataloguePublications, 1, "the cooldown keeps it withdrawn without rewrites");
+	Tick(1);
+	CTR_TEST_CHECK(s_cataloguePublications == 2 && strcmp(s_externalCatalogue, "fly-me-to-the-moon\n") == 0,
+	               "the effect returns when its cooldown ends");
+	sdata->chaosSettings.trigger = CHAOS_TRIGGER_PICKUP;
+	Chaos_Activate(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 1000);
+	Tick(100);
+	CTR_TEST_CHECK_EQ(s_cataloguePublications, 2, "other triggers never publish during frames");
+	Chaos_Reset();
+}
+
 static void TestExternalCommands(void)
 {
 	CTR_TEST_SECTION("External waits from GO, consumes one command, and preserves pending requests across gates");
@@ -996,9 +1005,9 @@ static void TestExternalCommands(void)
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].intervalRemainingMS, 5000, "pause freezes the activation interval");
 	s_tracker.gameMode1 &= ~PAUSE_ALL;
 	Tick(5001);
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "external reactivation preserves unique IDs");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, 30000, "reactivation refreshes the saved duration");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].intervalRemainingMS, 5000, "frame overshoot cannot shorten the next interval");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "an External refresh adds no entry");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, 24999, "an active effect is not refreshed");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].intervalRemainingMS, 0, "a rejected request leaves the provider ready");
 
 	Tick(5000);
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].intervalRemainingMS, 0, "an empty slot leaves the provider ready");
@@ -1151,6 +1160,7 @@ int main(void)
 	TestBotEffectEventScope();
 	TestCataloguePublicationLifecycle();
 	TestExternalCommands();
+	TestExternalCatalogueAvailability();
 	TestIntervalCadence();
 	TestIndependentExpiryAndOrder();
 	TestGatesAndPause();

@@ -234,7 +234,7 @@ static void TestPersonalIsolation(void)
 
 static void TestPersonalConflictsAndRefresh(void)
 {
-	CTR_TEST_SECTION("opposites and refresh replace only the same recipient's activations");
+	CTR_TEST_SECTION("opposites replace only the same recipient's activations");
 	SetupPersonalWorld(BATTLE_MODE, 4);
 	for (int player = 0; player < 4; player++)
 	{
@@ -245,13 +245,13 @@ static void TestPersonalConflictsAndRefresh(void)
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[1].numActive, 1, "a personal opposite replaces an entry within its own pool");
 	CTR_TEST_CHECK_EQ(Chaos_GravityForDriver(&s_humans[1]), 200, "only the recipient receives heavy gravity");
 	CTR_TEST_CHECK_EQ(Chaos_GravityForDriver(&s_humans[0]), 25, "another recipient retains low gravity");
-	CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 3000, 2), "refresh accepts an existing owner's effect");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[2].numActive, 1, "refresh never adds a duplicate entry to its pool");
+	CTR_TEST_CHECK(!Chaos_ActivateForPlayer(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 3000, 2), "an owner cannot refresh an active effect");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[2].numActive, 1, "the rejected refresh adds no entry");
 	Tick(900);
 	CTR_TEST_CHECK(sdata->chaosRuntime.players[0].numActive == 0 && sdata->chaosRuntime.players[3].numActive == 0,
-	               "unrefreshed owners expire at their own boundary");
+	               "other owners expire at their own boundary");
 	CTR_TEST_CHECK_EQ(Chaos_GravityForDriver(&s_humans[1]), 200, "the opposite keeps its own replacement timer");
-	CTR_TEST_CHECK_EQ(Chaos_GravityForDriver(&s_humans[2]), 25, "the refreshed copy survives the other owners' expiry");
+	CTR_TEST_CHECK_EQ(Chaos_GravityForDriver(&s_humans[2]), 100, "the original deadline is unchanged");
 }
 
 static void TestPersonalInputAndOneOff(void)
@@ -292,7 +292,7 @@ static void TestPersonalCapacity(void)
 			CTR_TEST_CHECK(Chaos_ActivateForPlayer(effects[effect], 1000, player), "a player's four nonconflicting timed effects fit");
 		}
 		CTR_TEST_CHECK(!Chaos_ActivateForPlayer(CHAOS_EFFECT_FAIR_MODE, 1000, player), "a fifth timed effect cannot exceed its owner's budget");
-		CTR_TEST_CHECK(Chaos_ActivateForPlayer(effects[0], 2000, player), "an owner can refresh a timed effect at capacity");
+		CTR_TEST_CHECK(!Chaos_ActivateForPlayer(effects[0], 2000, player), "an active effect cannot be refreshed at capacity");
 		CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[player].numActive, CHAOS_MAX_ACTIVATIONS, "each pool accommodates four personal activations");
 	}
 	CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_RESERVE_INJECTION, 1000, 0), "instant gifts do not need timed capacity");
@@ -560,7 +560,7 @@ static void TestPersonalTimeStopContention(void)
 				sdata->chaosRuntime.players[player].intervalRemainingMS = 100 + player;
 			}
 			sdata->chaosRuntime.botCooldownMS = 700;
-			sdata->chaosRuntime.botEffectCooldownMS[CHAOS_EFFECT_ARENA_CHAMPIONS] = 900;
+			sdata->chaosRuntime.globalEffectCooldownMS[CHAOS_EFFECT_ARENA_CHAMPIONS] = 900;
 			CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_ZA_WARUDO, 100, owner), "any available controller can receive personal time stop");
 			for (int player = 0; player < humans; player++)
 			{
@@ -583,7 +583,7 @@ static void TestPersonalTimeStopContention(void)
 				CTR_TEST_CHECK_EQ(pool->intervalRemainingMS, 100 + player, "personal trigger clocks cannot catch up suspended time");
 			}
 			CTR_TEST_CHECK_EQ(sdata->chaosRuntime.botCooldownMS, 700, "the global bot cooldown remains suspended through expiry");
-			CTR_TEST_CHECK_EQ(sdata->chaosRuntime.botEffectCooldownMS[CHAOS_EFFECT_ARENA_CHAMPIONS], 900, "per-effect bot cooldowns remain suspended through expiry");
+			CTR_TEST_CHECK_EQ(sdata->chaosRuntime.globalEffectCooldownMS[CHAOS_EFFECT_ARENA_CHAMPIONS], 900, "per-effect bot cooldowns remain suspended through expiry");
 			Tick(10);
 			CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[owner].active[0].remainingMS, 1990, "the recipient's other effect resumes on the next ordinary frame");
 			CTR_TEST_CHECK_EQ(sdata->chaosRuntime.botCooldownMS, 690, "bot cooldowns resume without catch-up");
@@ -647,8 +647,13 @@ static void TestPersonalInterval(void)
 			}
 			// The first player's clock still drives the others after finishing.
 			s_humans[0].actionsFlagSet |= ACTION_RACE_FINISHED;
+			// Free the slots, as an active effect cannot be triggered again.
+			for (int player = 1; player < players; player++)
+			{
+				sdata->chaosRuntime.players[player].numActive = 0;
+			}
 			Tick(4968);
-			CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, 25032, "a finished player is not refreshed by Interval");
+			CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, 25032, "a finished player's effect keeps running");
 			for (int player = 1; player < players; player++)
 			{
 				CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[player].active[0].remainingMS, 30000, "remaining players continue after player one finishes");
@@ -728,13 +733,14 @@ static void TestBotCooldowns(void)
 {
 	CTR_TEST_SECTION("bot cooldowns are shared across pools and begin at effect completion");
 	SetupPersonalWorld(ARCADE_MODE, 4);
+	sdata->chaosSettings.cooldownSeconds = 60;
 	s_tracker.numBotsNextGame = 1;
 	CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_ARENA_CHAMPIONS, 1000, 2), "a later pool may start the first bot effect");
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.botCooldownMS, 0, "a running effect has not started its completion cooldown");
 	CTR_TEST_CHECK(!Chaos_ActivateForPlayer(CHAOS_EFFECT_KING_CRIMSON, 1000, 0), "another bot effect cannot overlap the running one");
 	Tick(1100);
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.botCooldownMS, 29900, "global cooldown starts at expiry and retains frame overshoot");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.botEffectCooldownMS[CHAOS_EFFECT_ARENA_CHAMPIONS], 59900, "per-effect cooldown starts at expiry too");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.globalEffectCooldownMS[CHAOS_EFFECT_ARENA_CHAMPIONS], 59900, "per-effect cooldown starts at expiry too");
 	Tick(29899);
 	CTR_TEST_CHECK(!Chaos_ActivateForPlayer(CHAOS_EFFECT_KING_CRIMSON, 1000, 1), "global cooldown rejects another effect until the exact boundary");
 	Tick(1);
@@ -748,14 +754,51 @@ static void TestBotCooldowns(void)
 	sdata->chaosSettings.enabledCount = 2;
 	CTR_TEST_CHECK(Chaos_OnPickup(&s_humans[3]), "a blocked bot candidate is rerolled to a usable human effect");
 	Tick(30000);
-	CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_ARENA_CHAMPIONS, 1000, 0), "the original bot effect returns at its sixty-second boundary");
+	CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_ARENA_CHAMPIONS, 1000, 0), "the original bot effect returns at its configured boundary");
 	Chaos_BeginRace(&s_tracker);
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.botCooldownMS, 0, "race restart clears global cooldown");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.botEffectCooldownMS[CHAOS_EFFECT_KING_CRIMSON], 0, "race restart clears per-effect cooldowns");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.globalEffectCooldownMS[CHAOS_EFFECT_KING_CRIMSON], 0, "race restart clears per-effect cooldowns");
 	CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_ARENA_CHAMPIONS, 1000, 2), "a restarted race can start a new timed bot effect");
 	Tick(61000);
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.botCooldownMS, 0, "expiry clamps the global cooldown when the frame overshoots its whole duration");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.botEffectCooldownMS[CHAOS_EFFECT_ARENA_CHAMPIONS], 0, "expiry also clamps the entire per-effect cooldown without restarting it");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.globalEffectCooldownMS[CHAOS_EFFECT_ARENA_CHAMPIONS], 0, "expiry also clamps the entire per-effect cooldown without restarting it");
+}
+
+static void TestEffectCooldowns(void)
+{
+	CTR_TEST_SECTION("an effect cools down after it ends, separately in each personal pool");
+	SetupPersonalWorld(ARCADE_MODE, 2);
+	sdata->chaosSettings.cooldownSeconds = 5;
+	CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 1000, 0), "the first activation is free");
+	Tick(1100);
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].effectCooldownMS[CHAOS_EFFECT_FLY_ME_TO_THE_MOON], 4900,
+	                  "the cooldown starts at expiry and keeps the frame overshoot");
+	CTR_TEST_CHECK(!Chaos_ActivateForPlayer(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 1000, 0), "a cooling effect is rejected");
+	CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 1000, 1), "another player keeps a separate cooldown");
+	Tick(4900);
+	CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 1000, 0), "the effect returns when its cooldown ends");
+
+	CTR_TEST_SECTION("shared triggers pick only among effects that are not cooling down");
+	SetupPersonalWorld(ARCADE_MODE, 1);
+	sdata->chaosSettings.distribution = CHAOS_DISTRIBUTION_SHARED;
+	sdata->chaosSettings.cooldownSeconds = 5;
+	sdata->chaosSettings.durationSeconds = 1;
+	SelectPersonalEffect(CHAOS_EFFECT_FLY_ME_TO_THE_MOON);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_MIRROR_MIRROR] = true;
+	sdata->chaosSettings.enabledCount = 2;
+	Chaos_Activate(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 1000);
+	Tick(1000);
+	CTR_TEST_CHECK(Chaos_TriggerForPlayer(0) && Chaos_IsActive(CHAOS_EFFECT_MIRROR_MIRROR),
+	               "the only ready effect is picked");
+	Tick(1000);
+	CTR_TEST_CHECK(!Chaos_TriggerForPlayer(0), "a trigger with every effect cooling down activates nothing");
+
+	CTR_TEST_SECTION("a zero cooldown lets effects repeat immediately");
+	SetupPersonalWorld(ARCADE_MODE, 1);
+	sdata->chaosSettings.cooldownSeconds = 0;
+	Chaos_ActivateForPlayer(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 1000, 0);
+	Tick(1000);
+	CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_FLY_ME_TO_THE_MOON, 1000, 0), "nothing cools down");
 }
 
 static void TestPersonalTimerSuspensionAndExternal(void)
@@ -766,7 +809,7 @@ static void TestPersonalTimerSuspensionAndExternal(void)
 	sdata->chaosSettings.trigger = CHAOS_TRIGGER_RANDOM;
 	Chaos_BeginRace(&s_tracker);
 	sdata->chaosRuntime.botCooldownMS = 1000;
-	sdata->chaosRuntime.botEffectCooldownMS[CHAOS_EFFECT_ARENA_CHAMPIONS] = 2000;
+	sdata->chaosRuntime.globalEffectCooldownMS[CHAOS_EFFECT_ARENA_CHAMPIONS] = 2000;
 	for (int player = 0; player < 4; player++)
 	{
 		sdata->chaosRuntime.players[player].intervalRemainingMS = 100 + player;
@@ -779,7 +822,7 @@ static void TestPersonalTimerSuspensionAndExternal(void)
 		CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[player].intervalRemainingMS, 100 + player, "every trigger clock stays frozen through time-stop expiry");
 	}
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.botCooldownMS, 1000, "global bot cooldown stays frozen");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.botEffectCooldownMS[CHAOS_EFFECT_ARENA_CHAMPIONS], 2000, "per-effect bot cooldown stays frozen");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.globalEffectCooldownMS[CHAOS_EFFECT_ARENA_CHAMPIONS], 2000, "per-effect bot cooldown stays frozen");
 	Tick(10);
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.botCooldownMS, 990, "cooldowns resume only on the next unfrozen frame");
 	sdata->chaosSettings.trigger = CHAOS_TRIGGER_EXTERNAL;
@@ -893,6 +936,7 @@ int main(void)
 	TestPersonalRandom();
 	TestPersonalPickupAndReroll();
 	TestBotCooldowns();
+	TestEffectCooldowns();
 	TestPersonalTimerSuspensionAndExternal();
 	TestPersonalSelectionAndEligibility();
 	TestBotTriggerContention();

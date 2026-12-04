@@ -113,6 +113,8 @@ struct ChaosPlayerRuntime
 	struct ChaosActivation instantNotices[CHAOS_MAX_INSTANT_NOTICES];
 	int numInstantNotices;
 	s32 intervalRemainingMS;
+	// Human effects cool down independently in each pool.
+	s32 effectCooldownMS[CHAOS_EFFECT_COUNT];
 };
 
 enum ChaosAudioOwner
@@ -132,7 +134,8 @@ struct ChaosRuntime
 {
 	struct ChaosPlayerRuntime players[CHAOS_MAX_HUMAN_PLAYERS];
 	s32 botCooldownMS;
-	s32 botEffectCooldownMS[CHAOS_EFFECT_COUNT];
+	// Bot and world effects reach every pool, so their cooldowns are shared.
+	s32 globalEffectCooldownMS[CHAOS_EFFECT_COUNT];
 	bool raceInitialized;
 	bool touchingTurboPad[CHAOS_MAX_HUMAN_PLAYERS];
 	// Reserves held back while the driver brakes under Too Boosted To Fail.

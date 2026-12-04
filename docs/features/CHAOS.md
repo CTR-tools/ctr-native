@@ -35,9 +35,8 @@ The distribution choice is shown only with multiple human players.
 - **Pickup:** only the player collecting the pickup receives the effect.
 - **External:** only available with shared distribution at the moment.
 Bot effects still act on the whole bot grid, regardless of who receives them.
-Only one may run at a time. On completion (or instant execution), a shared
-30-second cooldown blocks all bot effects and a 60-second cooldown blocks the
-same effect. Unavailable effects are rerolled when another choice is possible.
+Only one may run at a time. After it ends, bot effects pause for 30 seconds.
+Each player has their own effect cooldowns; bot effect cooldowns are shared.
 
 ### Choosing the players
 
@@ -73,6 +72,7 @@ Existing Regular files stay Regular.
 | **Duration** | How long timed effects last: 5–60 seconds, in 5-second steps. Default: 10 seconds. Instant effects apply once. |
 | **Trigger** | What causes the next activation; see below. Default: Random. |
 | **Interval** | Gap used by Random, Interval and External: 5–120 seconds, in 5-second steps. Default: 10 seconds. Hidden for Pickup. |
+| **Effect Cooldown** | How long an effect stays unavailable after it ends: 0–120 seconds, in 5-second steps. Default: 40 seconds. 0 turns it off. |
 | **Distribution** | Shared or Per player; shown with multiple human players. |
 | **Players** | Choose which human players receive Chaos effects; shown with multiple human players. |
 | **Effects** | Open the list and turn individual effects ON or OFF. All are selected initially. |
@@ -171,9 +171,7 @@ Effects can overlap: Duration does not delay the next trigger. For example,
 Duration 30 seconds with Interval 10 seconds allows several effects at once.
 
 - Up to **four distinct timed effects** can be active. A fifth unrelated timed effect is
-  ignored; refreshing or replacing an existing effect is still possible.
-- Triggering an active effect starts its duration over and announces it again;
-  it does not multiply that effect's strength.
+  ignored; replacing an existing effect is still possible.
 - These pairs replace one another: **Mirror, Mirror / Totally Sober**,
   **Fly Me to the Moon / Heavy Metal**, **Sunday Driver / Gotta Go Fast**,
   **Hole in the Tank / Too Boosted TO Fail**, **This Is Fire / Brown Fire**,

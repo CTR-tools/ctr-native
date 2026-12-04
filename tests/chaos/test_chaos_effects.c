@@ -130,10 +130,8 @@ static void TestSteeringAndDriverScope(void)
 	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 100, "the wheel's neutral position stays neutral");
 	pad.stickLX = 60;
 	Tick(500);
-	Chaos_Activate(CHAOS_EFFECT_MIRROR_MIRROR, 1000);
-	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 140, "duplicate activations do not invert twice and cancel");
-	Tick(500);
-	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 140, "the later activation keeps steering inverted after the first expires");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_MIRROR_MIRROR, 1000), "an active effect cannot be refreshed");
+	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 140, "the rejected request leaves steering inverted once");
 	Tick(500);
 	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 60, "steering returns to the live input after final expiry");
 	CTR_TEST_CHECK(!Chaos_IsActiveForDriver(CHAOS_EFFECT_NONE, &human), "invalid effect IDs cannot apply to a driver");
@@ -384,8 +382,7 @@ static void TestWhoBoundThis(void)
 	SetupRace(CHAOS_TRIGGER_EXTERNAL);
 	sdata->chaosSettings.effects[CHAOS_EFFECT_WHO_BOUND_THIS] = true;
 	sdata->chaosSettings.enabledCount++;
-	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_WHO_BOUND_THIS, 1000), "the control shuffle activates as a timed effect");
-	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_WHO_BOUND_THIS, 3 * CHAOS_CONTROL_SHUFFLE_MAX_MS), "a longer request is accepted");
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_WHO_BOUND_THIS, 3 * CHAOS_CONTROL_SHUFFLE_MAX_MS), "the control shuffle activates as a timed effect");
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, CHAOS_CONTROL_SHUFFLE_MAX_MS, "the catalogue caps the shuffle duration");
 	for (int player = 0; player < 2; player++)
 	{
@@ -465,8 +462,8 @@ static void TestWhoBoundThis(void)
 	               "physics and drift consumers can resolve the same frame without reshuffling or double mapping");
 	CTR_TEST_CHECK(memcmp(&raw, &original, sizeof(raw)) == 0, "the shared raw pad remains intact");
 	const struct ChaosRuntime saved = sdata->chaosRuntime;
-	Chaos_Activate(CHAOS_EFFECT_WHO_BOUND_THIS, 1000);
-	CTR_TEST_CHECK(sdata->chaosRng != rng, "reactivation rolls a fresh set of per-human mappings");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_WHO_BOUND_THIS, 1000) && sdata->chaosRng == rng,
+	               "an active shuffle cannot be rerolled");
 	sdata->chaosRuntime = saved;
 	pad = ShuffledPad(&human, &raw);
 	CTR_TEST_CHECK_EQ(pad.buttonsHeldCurrFrame, BTN_R1, "resident restoration restores the exact previous mapping");
@@ -2557,16 +2554,11 @@ static void TestWobbleSteering(void)
 	Chaos_Reset();
 	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 128, "reset leaves no synthetic steering behind");
 
-	CTR_TEST_SECTION("steering reactivation resets phase and replaces the previous lifetime");
+	CTR_TEST_SECTION("an active Wobble cannot be restarted");
 	EnableWobble();
 	Chaos_Activate(CHAOS_EFFECT_TOTALLY_SOBER, 6000);
 	Tick(500);
-	Chaos_Activate(CHAOS_EFFECT_TOTALLY_SOBER, 1000);
-	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 128, "a new Wobble activation uses its own phase instead of adding both waves");
-	Tick(500);
-	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 224, "the latest Wobble supplies one oscillation amplitude");
-	Tick(500);
-	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 128, "expiry of reactivated Wobble cannot reveal the replaced oscillator");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_TOTALLY_SOBER, 1000), "the running Wobble rejects a refresh");
 	pad.stickLX = 64;
 	Chaos_Activate(CHAOS_EFFECT_MIRROR_MIRROR, 500);
 	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 192, "later Inverted Steering overrides the older Wobble");
@@ -3039,29 +3031,18 @@ static void TestWumpaDrain(void)
 	CTR_TEST_CHECK_EQ(partner.numWumpas, 0, "an empty inventory cannot underflow");
 	CTR_TEST_CHECK_EQ(sdata->chaosRng, rng, "drain timing consumes no Chaos RNG samples");
 
-	CTR_TEST_SECTION("reactivating drain resets its pulse clock and replaces its expiry");
+	CTR_TEST_SECTION("an active drain cannot be reactivated and replaces its expiry");
 	Chaos_Reset();
 	Chaos_BeginRace(&s_tracker);
 	human.numWumpas = 10;
 	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 5000);
 	TickAndApplyDrivers(1500);
-	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 5000);
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "reactivated drain occupies a single slot");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].elapsedMS, 0, "reactivated drain resets its pulse clock");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 5000), "the running drain rejects a refresh");
 	TickAndApplyDrivers(500);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "reactivation cancels the old pending pulse");
-	TickAndApplyDrivers(1000);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "the replacement waits a full period before draining");
-	TickAndApplyDrivers(500);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 9, "the replacement produces its first pulse after one period");
-	TickAndApplyDrivers(500);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 9, "the superseded clock cannot produce a second pulse");
-	TickAndApplyDrivers(1000);
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "the old deadline cannot expire the replacement");
-	TickAndApplyDrivers(500);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "the replacement produces one period pulse");
-	TickAndApplyDrivers(1000);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "replacement expiry applies no extra pulse");
+	CTR_TEST_CHECK_EQ(human.numWumpas, 9, "the original pulse clock is untouched");
+	TickAndApplyDrivers(3000);
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "the original deadline expires the drain");
+	human.numWumpas = 8;
 	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 4000);
 	TickAndApplyDrivers(1500);
 	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "a new activation after expiry starts with a fresh period");
@@ -3115,7 +3096,7 @@ static void TestWumpaDrain(void)
 	CTR_TEST_CHECK(Chaos_IsActive(CHAOS_EFFECT_WUMPA_TAX), "Interval can schedule Wumpa Drain");
 	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "the scheduling frame does not retroactively consume the new drain's first second");
 	TickAndApplyDrivers(1000);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "scheduled reactivation resets the drain clock before driver application");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, 1000, "selecting the running drain does not extend it");
 }
 
 static void ApplyRescueAfterGrace(struct Driver *driver)
@@ -3271,10 +3252,9 @@ static void TestExplosiveCrates(void)
 	Chaos_ApplyCrateRules(&human, &crate);
 	CTR_TEST_CHECK_EQ(s_crateExplosions, 0, "inactive explosive crates do not create explosions");
 	Chaos_Activate(CHAOS_EFFECT_UNBOXING_GONE_WRONG, 5000);
-	Chaos_Activate(CHAOS_EFFECT_UNBOXING_GONE_WRONG, 1000);
 	CTR_TEST_CHECK_EQ(s_crateExplosions, 0, "activation waits for a crate contact");
 	Chaos_ApplyCrateRules(&human, &crate);
-	CTR_TEST_CHECK_EQ(s_crateExplosions, 1, "overlapping activations cause only one explosion per contact");
+	CTR_TEST_CHECK_EQ(s_crateExplosions, 1, "each contact causes only one explosion");
 	CTR_TEST_CHECK_EQ(s_crateSounds, 1, "a contact plays one explosion sound");
 	CTR_TEST_CHECK(s_lastExplodingCrate == &crate, "the visual explosion uses the contacted crate");
 	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehStuckProc_Tumble_Init, "crate contact selects retail blast damage rather than a spin");
@@ -3321,13 +3301,10 @@ static void TestExplosiveCrates(void)
 	Chaos_ApplyCrateRules(&human, &crate);
 	CTR_TEST_CHECK_EQ(s_crateExplosions, explosions, "Adventure hubs retain ordinary crates");
 	s_tracker.gameMode1 &= ~ADVENTURE_ARENA;
-	Tick(1000);
+	Tick(5000);
 	human.invincibleTimer = 0;
 	Chaos_ApplyCrateRules(&human, &crate);
-	CTR_TEST_CHECK_EQ(s_crateExplosions, explosions, "the shorter replacement expires without reviving the old effect");
-	Tick(4000);
-	Chaos_ApplyCrateRules(&human, &crate);
-	CTR_TEST_CHECK_EQ(s_crateExplosions, explosions, "the superseded expiry cannot trigger more explosions");
+	CTR_TEST_CHECK_EQ(s_crateExplosions, explosions, "expiry restores harmless crates");
 }
 
 static void TestHardCrates(void)
@@ -3387,9 +3364,7 @@ static void TestHardCrates(void)
 	s_tracker.gameMode1 |= ADVENTURE_ARENA;
 	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), CHAOS_HARD_CRATE_NONE, "Adventure hubs retain ordinary crates");
 	s_tracker.gameMode1 &= ~ADVENTURE_ARENA;
-	Chaos_Activate(CHAOS_EFFECT_UNBREAKABLE, 1000);
 	Tick(1000);
-	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), CHAOS_HARD_CRATE_NONE, "the shorter replacement restores breakable crates at its expiry");
 	Tick(4000);
 	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), CHAOS_HARD_CRATE_NONE, "final expiry restores ordinary crates");
 	Chaos_Reset();
@@ -3448,11 +3423,11 @@ static void TestGiantKarts(void)
 	Tick(1000);
 	CTR_TEST_CHECK_EQ(human.kartScale, CHAOS_GIANT_SCALE, "pause freezes the enlarged target");
 	s_tracker.gameMode1 &= ~PAUSE_1;
-	Chaos_Activate(CHAOS_EFFECT_BIG_KART_ENERGY, 1000);
-	CTR_TEST_CHECK_EQ(human.kartScale, CHAOS_GIANT_SCALE, "duplicate activation does not compound the scale target");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_BIG_KART_ENERGY, 1000), "an active size effect cannot be refreshed");
+	CTR_TEST_CHECK_EQ(human.kartScale, CHAOS_GIANT_SCALE, "the rejected request keeps the scale target");
 	human.actionsFlagSet |= ACTION_RACE_FINISHED;
-	Tick(1000);
-	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_BIG_KART_ENERGY), "the replacement expiry deactivates Giant Karts without a surviving copy");
+	Tick(10000);
+	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_BIG_KART_ENERGY), "Giant Karts expires at its deadline");
 	CTR_TEST_CHECK_EQ(human.kartScale, 1, "deactivating Giant Karts restores the scale even for a finished human");
 	human.actionsFlagSet &= ~ACTION_RACE_FINISHED;
 	Tick(2000);
@@ -3546,11 +3521,10 @@ static void TestSmallKartEnergy(void)
 	Tick(3000);
 	CTR_TEST_CHECK_EQ(VehPhysForce_ScaleValue(&human, 100), 50, "pause freezes the small-size duration");
 	s_tracker.gameMode1 &= ~PAUSE_1;
-	Chaos_Activate(CHAOS_EFFECT_SMALL_KART_ENERGY, 1000);
-	CTR_TEST_CHECK_EQ(VehPhysForce_ScaleValue(&human, 100), 50, "repeat activation does not compound shrinkage");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_SMALL_KART_ENERGY, 1000), "an active shrink cannot be refreshed");
 	human.actionsFlagSet |= ACTION_RACE_FINISHED;
 	CTR_TEST_CHECK_EQ(VehPhysForce_ScaleValue(&human, 100), 100, "finished humans return to retail dimensions");
-	Tick(1000);
+	Tick(3000);
 	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_SMALL_KART_ENERGY), "Small Kart Energy expires normally");
 	CTR_TEST_CHECK_EQ(human.kartScale, 1, "expiry clears the small target even after finishing");
 	human.actionsFlagSet &= ~ACTION_RACE_FINISHED;
@@ -4166,10 +4140,9 @@ static void TestHopInputAndCloudOwnership(void)
 	CTR_TEST_CHECK_EQ(PreparedJump(&driver, 0, BTN_L1, RAIN_CLOUD_EFFECT_NONE, unrelated), unrelated,
 	                  "holding a shoulder cannot refill the buffer during No Hopping");
 	Tick(500);
-	Chaos_Activate(CHAOS_EFFECT_GROUNDED, 1000);
-	Tick(500);
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_GROUNDED, 1000), "active No Hopping cannot be refreshed");
 	CTR_TEST_CHECK_EQ(PreparedJump(&driver, BTN_R1, BTN_R1, RAIN_CLOUD_EFFECT_NONE, unrelated), unrelated,
-	                  "the second independent activation continues blocking hops");
+	                  "the original activation keeps blocking hops");
 	Tick(500);
 	actions = PreparedJump(&driver, BTN_R1, BTN_R1, driver.rainCloudEffect, unrelated);
 	CTR_TEST_CHECK((actions & ACTION_JUMP_BUTTON_HELD) != 0, "hop input resumes on final expiry even while a different cloud effect exists");
@@ -4318,8 +4291,8 @@ static void TestSenileMask(void)
 	Chaos_DrawWrongWayWarnings(&s_tracker);
 	CTR_TEST_CHECK_EQ(s_wrongWayDraws, 2, "false warnings also apply in crystal events without a retail wrong-way HUD path");
 	s_tracker.gameMode1 &= ~CRYSTAL_CHALLENGE;
-	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_SENILE_MASK, 1000) && sdata->chaosRuntime.players[0].numActive == 1,
-	    "repeated activation refreshes one timed effect");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_SENILE_MASK, 1000) && sdata->chaosRuntime.players[0].numActive == 1,
+	    "an active warning cannot be refreshed");
 	sdata->XA_State = 0;
 	sdata->voicelineCooldown = 0;
 	s_voicePlayFails = true;

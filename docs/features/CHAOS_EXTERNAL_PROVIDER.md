@@ -20,7 +20,11 @@ have surrounding whitespace but no verbs, duration or extra arguments. It must
 be shorter than 128 bytes; oversized input and embedded NUL bytes are rejected.
 
 The game creates `chaos/` and atomically publishes `effects` via `effects.tmp`
-at game initialization and in `Chaos_BeginRace()`, never in frame updates.
+at game initialization and in `Chaos_BeginRace()`, and empties it when the race
+ends. With the External trigger it
+also republishes during the race whenever the list changes: an effect leaves it
+while active or cooling down and returns once it can start again. Other triggers
+never publish during frames.
 The list reflects the Adventure save's or Arcade/VS/Battle session's selection
 and current event for any trigger; it is
 empty outside eligible races, when Chaos is unarmed or when no selected effect
@@ -60,7 +64,8 @@ if (-not (Test-Path -LiteralPath 'chaos/command')) {
 - Once ready, check at most every 100 ms on normal frames. An empty slot leaves
   the provider ready; an interval of zero permits a request on the next eligible poll.
 - Pending commands survive race changes; each new race waits a fresh interval.
-- Effects use the saved duration and ordinary overlap/replacement rules.
+- Effects use the saved duration and ordinary replacement rules.
+- A request for an effect that is active or still cooling down is rejected, not queued.
 
 Read, close and delete the file before activation. Read/open/delete errors retain
 it for retry; errors other than file absence are logged. Invalid, unknown,

@@ -49,6 +49,8 @@ void Chaos_LoadCharacterModels(struct GameTracker *gGT, struct BigHeader *bigfil
 void Chaos_LoadCustomCharacterModels(struct GameTracker *gGT, struct BigHeader *bigfile);
 void Chaos_Update(struct GameTracker *gGT);
 void Chaos_PublishEffects(void);
+// Call whenever the effects that can start may have changed.
+void Chaos_MarkExternalEffectsDirty(void);
 bool Chaos_Activate(ChaosEffectId effect, s32 durationMS);
 bool Chaos_OnPickup(struct Driver *driver);
 void Chaos_OnTurboPadContact(struct Driver *driver, bool touching);
