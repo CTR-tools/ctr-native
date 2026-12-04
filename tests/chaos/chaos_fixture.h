@@ -123,11 +123,13 @@ void RB_Explosion_InitGeneric(struct Instance *inst) { (void)inst; }
 void OtherFX_RecycleMute(u32 *sound) { *sound = 0; }
 static int s_rainClouds;
 
-void NativeGpu_SetViewWireframe(int view, const void *firstEntry, bool wireframe)
+#include <platform/native_gpu.h>
+
+void NativeGpu_SetViewStyle(int view, const void *firstEntry, struct NativeGpuViewStyle style)
 {
 	(void)view;
 	(void)firstEntry;
-	(void)wireframe;
+	(void)style;
 }
 
 struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudSlot, int rotateToHud, int pushBuffer, int threadName)

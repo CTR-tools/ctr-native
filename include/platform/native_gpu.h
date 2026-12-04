@@ -18,9 +18,14 @@ extern int g_GPUDisabledState;
 int NativeGpu_HasPendingSplits(void);
 void NativeGpu_SetTimeStopPaletteBoundary(const void *boundary);
 void NativeGpu_SetUiBoundary(const void *boundary);
-// Draws one world viewport as wireframe from its first ordering-table entry until
-// the next viewport or the UI. A NULL entry forgets the slot.
-void NativeGpu_SetViewWireframe(int view, const void *firstEntry, bool wireframe);
+// Styles one world viewport from its first ordering-table entry until the next
+// viewport or the UI. A NULL entry forgets the slot.
+struct NativeGpuViewStyle
+{
+	bool wireframe;
+	bool textureless;
+};
+void NativeGpu_SetViewStyle(int view, const void *firstEntry, struct NativeGpuViewStyle style);
 void NativeGpu_SetTextX(POLY_GT4 *poly, float left, float right);
 void ClearSplits(void);
 void DrawAllSplits(void);

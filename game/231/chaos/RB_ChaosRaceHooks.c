@@ -280,9 +280,13 @@ void Chaos_ApplyItemRules(struct Driver *driver)
 	}
 }
 
-static bool Chaos_UsesWireframe(int view)
+static struct NativeGpuViewStyle Chaos_ViewStyle(int view)
 {
-	return Chaos_IsActiveForDriver(CHAOS_EFFECT_X_RAY_VISION, sdata->gGT->drivers[view]);
+	const struct Driver *driver = sdata->gGT->drivers[view];
+	return (struct NativeGpuViewStyle){
+	    .wireframe = Chaos_IsActiveForDriver(CHAOS_EFFECT_X_RAY_VISION, driver),
+	    .textureless = Chaos_IsActiveForDriver(CHAOS_EFFECT_OUT_OF_BUDGET, driver),
+	};
 }
 
 void Chaos_ApplyViewStyles(struct GameTracker *gGT)
@@ -293,7 +297,7 @@ void Chaos_ApplyViewStyles(struct GameTracker *gGT)
 	{
 		const bool shown = view < gGT->numPlyrCurrGame;
 		const void *firstEntry = shown ? &gGT->pushBuffer[view].ptrOT[VIEW_FIRST_ORDERING_ENTRY] : NULL;
-		NativeGpu_SetViewWireframe(view, firstEntry, shown && Chaos_UsesWireframe(view));
+		NativeGpu_SetViewStyle(view, firstEntry, shown ? Chaos_ViewStyle(view) : (struct NativeGpuViewStyle){0});
 	}
 }
 

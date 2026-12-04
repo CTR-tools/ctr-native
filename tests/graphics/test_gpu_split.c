@@ -52,7 +52,6 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count)
 	(void)vertices; (void)count; CtrTest_Bail("unexpected vertex upload");
 }
 TextureID NativeRenderer_GetVRAMTexture(void) { CtrTest_Bail("unexpected primitive parsing"); return 0; }
-TextureID NativeRenderer_GetWhiteTexture(void) { CtrTest_Bail("unexpected primitive parsing"); return 0; }
 void NativeRenderer_StoreFrameBuffer(int x, int y, int w, int h)
 {
 	(void)x; (void)y; (void)w; (void)h; CtrTest_Bail("unexpected framebuffer copy");
@@ -80,6 +79,7 @@ static int s_semiTransPass;
 static int s_debugDepth;
 static int s_offscreen;
 
+TextureID NativeRenderer_GetWhiteTexture(void) { return WHITE_TEXTURE; }
 void NativeRenderer_SetStencilMode(int mode) { (void)mode; }
 static int s_wireframeDraws;
 static int s_wireframeClears;
@@ -195,13 +195,19 @@ int main(void)
 
 	CTR_TEST_SECTION("a wireframe split draws as lines, clears once and restores filling");
 	GPUDrawSplit lines = MakeSplit(96, 64, VRAM_TEXTURE);
-	lines.wireframe = true;
+	lines.style.wireframe = true;
 	lines.clearBeforeDraw = true;
 	s_expectedTexture = VRAM_TEXTURE;
 	DrawSplit(&lines);
 	CTR_TEST_CHECK_EQ(s_wireframeDraws, 1, "the batch is drawn as lines");
 	CTR_TEST_CHECK_EQ(s_wireframeClears, 1, "its background is cleared first");
 	CTR_TEST_CHECK(!s_wireframe, "later passes draw filled triangles");
+
+	CTR_TEST_SECTION("a textureless split samples the white texture");
+	GPUDrawSplit plain = MakeSplit(96, 64, VRAM_TEXTURE);
+	plain.style.textureless = true;
+	s_expectedTexture = WHITE_TEXTURE;
+	DrawSplit(&plain);
 
 	CTR_TEST_SECTION("empty clips leave offscreen mode without drawing");
 	transparent.drawenv.clip.w = 0;

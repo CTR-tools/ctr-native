@@ -3209,11 +3209,16 @@ static void TestXRayVision(void)
 	sdata->chaosSettings.enabledCount++;
 	struct Driver human = {.driverID = 0};
 	s_tracker.drivers[0] = &human;
-	CTR_TEST_CHECK(!Chaos_UsesWireframe(0), "views are solid without the effect");
+	CTR_TEST_CHECK(!Chaos_ViewStyle(0).wireframe, "views are solid without the effect");
+	CTR_TEST_CHECK(!Chaos_ViewStyle(0).textureless, "views are textured without the effect");
 	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_X_RAY_VISION, 5000), "X-Ray Vision activates");
-	CTR_TEST_CHECK(Chaos_UsesWireframe(0), "the player's view is wireframe");
+	CTR_TEST_CHECK(Chaos_ViewStyle(0).wireframe, "the player's view is wireframe");
+	sdata->chaosSettings.effects[CHAOS_EFFECT_OUT_OF_BUDGET] = true;
+	sdata->chaosSettings.enabledCount++;
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_OUT_OF_BUDGET, 5000), "Out of Budget activates");
+	CTR_TEST_CHECK(Chaos_ViewStyle(0).textureless && Chaos_ViewStyle(0).wireframe, "both view styles combine");
 	human.actionsFlagSet = ACTION_RACE_FINISHED;
-	CTR_TEST_CHECK(!Chaos_UsesWireframe(0), "a finished player's view is solid again");
+	CTR_TEST_CHECK(!Chaos_ViewStyle(0).wireframe, "a finished player's view is solid again");
 	Chaos_Reset();
 }
 

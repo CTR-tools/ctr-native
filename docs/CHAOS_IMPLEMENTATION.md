@@ -668,9 +668,13 @@ firing. Activations are capped at ten seconds. It and Fair Mode replace each oth
 
 X-Ray Vision (ID 44, `x-ray-vision`) is a timed human visual effect.
 `Chaos_ApplyViewStyles`, called by `RenderSubmit`, passes each viewport's
-first ordering-table entry and effect state to `NativeGpu_SetViewWireframe`. The GPU bridge draws that
+first ordering-table entry and effect state to `NativeGpu_SetViewStyle`. The GPU bridge draws that
 viewport's onscreen batches as lines over a cleared background, until the next
 viewport or the UI.
+
+Out of Budget (ID 45, `out-of-budget`) uses the same view style to bind the
+white texture instead of each onscreen batch's texture, as the F2 debug mode
+does. It combines with X-Ray Vision.
 
 Fresh Start (ID 32, `fresh-start`) stores per-human countdown, pending/active
 flags, light history, suspension, temporary mask and camera-blend request in
