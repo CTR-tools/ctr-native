@@ -11,6 +11,7 @@
 #include "RB_ChaosControls.h"
 #include "RB_ChaosEffects.h"
 #include "RB_ChaosIdentity.h"
+#include "RB_ChaosItems.h"
 #include "RB_ChaosRestart.h"
 #include "RB_ChaosRuntime.h"
 #include "RB_ChaosScheduler.h"
@@ -122,7 +123,7 @@ static bool Chaos_IsRunningFor(ChaosEffectId effect, int player)
 bool Chaos_IsEffectReady(ChaosEffectId effect, int player)
 {
 	return ChaosEffect_Def(effect) != NULL && *Chaos_EffectCooldown(effect, player) <= 0 &&
-	       !Chaos_IsRunningFor(effect, player);
+	       !Chaos_IsRunningFor(effect, player) && Chaos_CanLaunchEffect(effect);
 }
 
 static bool Chaos_BotEffectBlocked(void)

@@ -8,6 +8,7 @@ enum
 {
 	CHAOS_THIRD_DRIFT_FIRE_LEVEL = 0x80,
 	CHAOS_WUMPA_PICKUP_FRAMES = 5,
+	CHAOS_MAX_WARPBALLS = 4,
 };
 
 void Chaos_ClearItems(struct Driver *driver)
@@ -41,11 +42,29 @@ void Chaos_GiveRandomItem(struct Driver *driver)
 	VehPhysProc_PlayItemAcquireSound(driver);
 }
 
-void Chaos_SendWarpball(bool fromBots)
+static int Chaos_CountWarpballs(void)
+{
+	int count = 0;
+	for (const struct Thread *thread = GAME_TRACKER->threadBuckets[TRACKING].thread; thread != NULL; thread = thread->siblingThread)
+	{
+		if (thread->modelIndex == DYNAMIC_WARPBALL && (thread->flags & THREAD_FLAG_DEAD) == 0)
+		{
+			count++;
+		}
+	}
+	return count;
+}
+
+// Retail allows a single orb; Chaos may stack a few, never without limit.
+static bool Chaos_FindWarpballPair(bool fromBots, struct Driver **source, struct Driver **target)
 {
 	struct GameTracker *gGT = GAME_TRACKER;
-	struct Driver *source = NULL;
-	struct Driver *target = NULL;
+	*source = NULL;
+	*target = NULL;
+	if (Chaos_CountWarpballs() >= CHAOS_MAX_WARPBALLS)
+	{
+		return false;
+	}
 	for (int rank = 0; rank < (int)len(gGT->driversInRaceOrder); rank++)
 	{
 		struct Driver *driver = gGT->driversInRaceOrder[rank];
@@ -56,14 +75,32 @@ void Chaos_SendWarpball(bool fromBots)
 		const bool isBot = driver->driverID >= gGT->numPlyrCurrGame;
 		if (isBot == fromBots)
 		{
-			source = driver;
+			*source = driver;
 		}
-		else if (target == NULL)
+		else if (*target == NULL)
 		{
-			target = driver;
+			*target = driver;
 		}
 	}
-	if (source != NULL && target != NULL)
+	return *source != NULL && *target != NULL;
+}
+
+bool Chaos_CanLaunchEffect(ChaosEffectId effect)
+{
+	if (effect != CHAOS_EFFECT_YOUVE_GOT_MAIL && effect != CHAOS_EFFECT_RETURN_TO_SENDER)
+	{
+		return true;
+	}
+	struct Driver *source;
+	struct Driver *target;
+	return Chaos_FindWarpballPair(effect == CHAOS_EFFECT_YOUVE_GOT_MAIL, &source, &target);
+}
+
+void Chaos_SendWarpball(bool fromBots)
+{
+	struct Driver *source;
+	struct Driver *target;
+	if (Chaos_FindWarpballPair(fromBots, &source, &target))
 	{
 		VehPickupItem_ShootWarpball(source, target);
 	}

@@ -5,10 +5,14 @@
 #include <platform/chaos/native_chaos_ipc.h>
 #include <platform/native_log.h>
 #include "RB_ChaosExternal.h"
+#include "RB_ChaosItems.h"
 #include "RB_ChaosRuntime.h"
 
 // Tracks the host file, so it stays outside the resident checkpoints.
 static bool s_catalogueDirty;
+// Orbs come and go without a Chaos event, so their effects are watched.
+static bool s_mailPublishable;
+static bool s_returnPublishable;
 
 static bool Chaos_BuildCatalogue(char (*catalogue)[NATIVE_CHAOS_CATALOGUE_SIZE])
 {
@@ -47,6 +51,8 @@ void Chaos_PublishEffects(void)
 		NativeChaosIPC_WriteEffectsCatalogue(catalogue);
 	}
 	s_catalogueDirty = false;
+	s_mailPublishable = Chaos_CanLaunchEffect(CHAOS_EFFECT_YOUVE_GOT_MAIL);
+	s_returnPublishable = Chaos_CanLaunchEffect(CHAOS_EFFECT_RETURN_TO_SENDER);
 }
 
 void Chaos_MarkExternalEffectsDirty(void)
@@ -56,7 +62,12 @@ void Chaos_MarkExternalEffectsDirty(void)
 
 void Chaos_RefreshExternalEffects(void)
 {
-	if (s_catalogueDirty && sdata->chaosSettings.trigger == CHAOS_TRIGGER_EXTERNAL && !Chaos_UsesPersonalPools())
+	if (sdata->chaosSettings.trigger != CHAOS_TRIGGER_EXTERNAL || Chaos_UsesPersonalPools())
+	{
+		return;
+	}
+	if (s_catalogueDirty || s_mailPublishable != Chaos_CanLaunchEffect(CHAOS_EFFECT_YOUVE_GOT_MAIL) ||
+	    s_returnPublishable != Chaos_CanLaunchEffect(CHAOS_EFFECT_RETURN_TO_SENDER))
 	{
 		Chaos_PublishEffects();
 	}

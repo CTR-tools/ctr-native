@@ -3168,6 +3168,21 @@ static void TestReturnToSender(void)
 	CTR_TEST_CHECK_EQ(s_mailLaunches, 1, "one activation launches exactly one orb");
 	CTR_TEST_CHECK(s_mailSource == &lastHuman && s_mailTarget == &leadingBot, "the last human targets the leading bot");
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "it takes no timed slot");
+
+	struct Thread orbs[4] = {0};
+	for (int i = 0; i < 4; i++)
+	{
+		orbs[i].modelIndex = DYNAMIC_WARPBALL;
+		orbs[i].siblingThread = i < 3 ? &orbs[i + 1] : NULL;
+	}
+	s_tracker.threadBuckets[TRACKING].thread = orbs;
+	CTR_TEST_CHECK(!Chaos_IsEffectReady(CHAOS_EFFECT_RETURN_TO_SENDER, 0), "the effect is not drawn while four orbs fly");
+	Chaos_SendWarpball(false);
+	CTR_TEST_CHECK_EQ(s_mailLaunches, 1, "no orb launches while four are flying");
+	orbs[0].flags = THREAD_FLAG_DEAD;
+	Chaos_SendWarpball(false);
+	CTR_TEST_CHECK_EQ(s_mailLaunches, 2, "a finished orb frees its place");
+	s_tracker.threadBuckets[TRACKING].thread = NULL;
 	memset(s_tracker.driversInRaceOrder, 0, sizeof(s_tracker.driversInRaceOrder));
 	Chaos_Reset();
 }

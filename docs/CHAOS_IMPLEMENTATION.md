@@ -711,6 +711,9 @@ released; other exits lose the charge. The retail drift meter stays empty and ev
 `Chaos_TintDriftSmoke` colors new exhaust particles with the earned level.
 Grounded and this effect replace each other.
 
+You've Got Mail and Return to Sender are not ready (`Chaos_CanLaunchEffect`)
+while four Warp Orbs are flying or no sender and target remain.
+
 Fresh Start (ID 32, `fresh-start`) stores per-human countdown, pending/active
 flags, light history, suspension, temporary mask and camera-blend request in
 `ChaosRestart`. Existing rescues finish, including descent, before local entry

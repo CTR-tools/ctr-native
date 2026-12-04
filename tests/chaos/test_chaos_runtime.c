@@ -1083,12 +1083,17 @@ static void TestBotEffectEventScope(void)
 	struct Driver finishedBot = {.driverID = 2, .actionsFlagSet = ACTION_BOT | ACTION_RACE_FINISHED};
 	s_tracker.drivers[2] = &finishedBot;
 	s_tracker.numBotsNextGame = 1;
+	// The orb needs a bot still racing to send it.
+	struct Driver racingBot = {.driverID = 3, .actionsFlagSet = ACTION_BOT};
+	s_tracker.driversInRaceOrder[0] = s_tracker.drivers[0];
+	s_tracker.driversInRaceOrder[1] = &racingBot;
 	Chaos_PublishEffects();
 	CTR_TEST_CHECK(strstr(s_externalCatalogue, "arena-champions\n") != NULL && strstr(s_externalCatalogue, "youve-got-mail\n") != NULL,
 	               "bot effects are published when the field has a bot");
 	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_ARENA_CHAMPIONS, 1000), "finished bots do not prevent activating Arena Champions");
 	s_tracker.numBotsNextGame = 0;
 	s_tracker.drivers[2] = NULL;
+	memset(s_tracker.driversInRaceOrder, 0, sizeof(s_tracker.driversInRaceOrder));
 	const int botlessEvents[] = {RELIC_RACE, CRYSTAL_CHALLENGE, BATTLE_MODE};
 	for (int i = 0; i < (int)len(botlessEvents); i++)
 	{
