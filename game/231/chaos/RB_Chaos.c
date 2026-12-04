@@ -361,7 +361,10 @@ static void Chaos_RemovePlayerReplacedEffects(ChaosEffectId effect, ChaosEffectI
 		const ChaosEffectId active = pool->active[i].effect;
 		const bool replacesJumpEffect = effect == CHAOS_EFFECT_MY_PLANET_NEEDS_ME &&
 		    (active == CHAOS_EFFECT_GROUNDED || active == CHAOS_EFFECT_HYDRAULICS);
-		if ((active == replaced || replacesJumpEffect) &&
+		// Drifting starts with a hop, which Grounded removes.
+		const bool replacesDrift = (effect == CHAOS_EFFECT_GROUNDED && active == CHAOS_EFFECT_WRONG_KART_GAME) ||
+		    (effect == CHAOS_EFFECT_WRONG_KART_GAME && active == CHAOS_EFFECT_GROUNDED);
+		if ((active == replaced || replacesJumpEffect || replacesDrift) &&
 		    Chaos_EffectsShareTargets(active, otherPlayer, effect, player))
 		{
 			Chaos_RemoveActivation(otherPlayer, i, 0);

@@ -3356,6 +3356,42 @@ static void TestNitroFueled(void)
 	Chaos_Reset();
 }
 
+static void TestWrongKartGame(void)
+{
+	CTR_TEST_SECTION("Wrong Kart Game charges a drift and loses it with Grounded");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_WRONG_KART_GAME] = true;
+	sdata->chaosSettings.effects[CHAOS_EFFECT_GROUNDED] = true;
+	sdata->chaosSettings.enabledCount += 2;
+	struct Driver human = {.driverID = 0, .kartState = KS_DRIFTING, .turbo_MeterRoomLeft = 100};
+	s_tracker.drivers[0] = &human;
+	s_tracker.elapsedTimeMS = 600;
+
+	CTR_TEST_CHECK(!Chaos_ChargeDrift(&human), "the retail meter runs without the effect");
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_WRONG_KART_GAME, 5000), "Wrong Kart Game activates");
+	human.KartStates.Drifting.numFramesDrifting = 90;
+	CTR_TEST_CHECK(Chaos_ChargeDrift(&human), "the charge replaces the meter");
+	CTR_TEST_CHECK(human.turbo_MeterRoomLeft == 0 && human.KartStates.Drifting.numFramesDrifting == 0, "no meter and no long-drift spinout");
+	s_activationSounds = 0;
+	Chaos_ChargeDrift(&human);
+	CTR_TEST_CHECK(s_activationSounds == 1 && s_lastSound == 0xd, "reaching a level plays the boost sound");
+	human.KartStates.Drifting.numBoostsSuccess = 0;
+	Chaos_ChargeDrift(&human);
+	CTR_TEST_CHECK(sdata->chaosRuntime.driftChargeMS[0] == 600, "a new drift starts from zero");
+
+	struct Particle smoke = {.axis = {[PARTICLE_AXIS_COLOR_R] = {.startVal = 0x8000, .velocity = -0x1200}}};
+	Chaos_ChargeDrift(&human);
+	Chaos_TintDriftSmoke(&human, &smoke);
+	CTR_TEST_CHECK(smoke.axis[PARTICLE_AXIS_COLOR_R].startVal == 0 && smoke.axis[PARTICLE_AXIS_COLOR_G].startVal == 0x6000 &&
+	                   smoke.axis[PARTICLE_AXIS_COLOR_B].startVal == 0xff00,
+	               "first level smoke is blue");
+	CTR_TEST_CHECK((smoke.flagsSetColor & PARTICLE_SET_COLOR_FLAG_BLUE) != 0, "the smoke uses all color channels");
+
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_GROUNDED, 5000), "Grounded activates");
+	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_WRONG_KART_GAME), "Grounded replaces Wrong Kart Game");
+	Chaos_Reset();
+}
+
 static void TestXRayVision(void)
 {
 	CTR_TEST_SECTION("X-Ray Vision follows the affected player's viewport");
@@ -4654,6 +4690,7 @@ int main(void)
 	TestXRayVision();
 	TestGhosting();
 	TestNitroFueled();
+	TestWrongKartGame();
 	TestVacuumCleaner();
 	TestHopInputAndCloudOwnership();
 	TestDriverApplication();

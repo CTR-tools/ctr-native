@@ -703,6 +703,14 @@ Touch hitboxes (pickups and crates) keep the retail radius.
 `COLL_MOVED_ScrubImpact` drops the horizontal velocity of a kart driving into a
 wall or solid obstacle before retail resolves the contact.
 
+Wrong Kart Game (ID 49, `wrong-kart-game`) is handled by `RB_ChaosDrift.c`.
+`Chaos_ChargeDrift` replaces the meter block of `VehPhysProc_PowerSlide_Update`,
+charges three levels and holds `numFramesDrifting` at zero, which disables the
+long-drift spinout. `Chaos_ReleaseDrift` boosts only when the drift button is
+released; other exits lose the charge. The retail drift meter stays empty and every level plays a quiet boost sound.
+`Chaos_TintDriftSmoke` colors new exhaust particles with the earned level.
+Grounded and this effect replace each other.
+
 Fresh Start (ID 32, `fresh-start`) stores per-human countdown, pending/active
 flags, light history, suspension, temporary mask and camera-blend request in
 `ChaosRestart`. Existing rescues finish, including descent, before local entry

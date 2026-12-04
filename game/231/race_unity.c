@@ -18,6 +18,7 @@
 #include "chaos/RB_ChaosVacuum.c"
 #include "chaos/RB_ChaosGhost.c"
 #include "chaos/RB_ChaosNitro.c"
+#include "chaos/RB_ChaosDrift.c"
 #include "chaos/RB_Chaos.c"
 #include "RB_Instance.c"
 #include "RB_Player.c"

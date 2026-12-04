@@ -84,6 +84,10 @@ void Chaos_ApplyViewStyles(struct GameTracker *gGT);
 // Ghosts cannot be locked on, like invisible drivers.
 bool Chaos_IsUntargetable(const struct Driver *driver);
 u32 Chaos_PlayerSearchFlags(const struct Driver *driver, u32 flags);
+// Wrong Kart Game drifting. ChargeDrift is true when it replaces the retail meter.
+bool Chaos_ChargeDrift(struct Driver *driver);
+void Chaos_ReleaseDrift(struct Driver *driver, u32 buttonsHeld);
+void Chaos_TintDriftSmoke(const struct Driver *driver, struct Particle *particle);
 // Nitro-Fueled collision sizes. Touch hitboxes (pickups) keep the retail reach.
 int Chaos_CollisionRadius(const struct Driver *driver, int radius);
 u32 Chaos_SquaredHitRadius(const struct Thread *thread, u32 radius);

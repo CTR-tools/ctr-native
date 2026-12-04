@@ -71,6 +71,7 @@ typedef enum {
 	CHAOS_EFFECT_VACUUM_CLEANER = 46,
 	CHAOS_EFFECT_GHOSTING = 47,
 	CHAOS_EFFECT_NITRO_FUELED = 48,
+	CHAOS_EFFECT_WRONG_KART_GAME = 49,
 	
 	// IDs are saved bit positions: never renumber existing effects.
 	// Growth within the saved bitset capacity does not change its layout.
@@ -157,7 +158,8 @@ static const ChaosEffectDef g_chaosEffectDefs[CHAOS_EFFECT_COUNT] =
 	[CHAOS_EFFECT_OUT_OF_BUDGET] = { "out-of-budget", "Out of Budget", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_VACUUM_CLEANER] = { "vacuum-cleaner", "Vacuum Cleaner", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_GHOSTING] = { "ghosting", "Ghosting", CHAOS_SCOPE_HUMANS, CHAOS_GHOSTING_MAX_MS },
-	[CHAOS_EFFECT_NITRO_FUELED] = { "nitro-fueled", "Nitro-Fueled", CHAOS_SCOPE_HUMANS }
+	[CHAOS_EFFECT_NITRO_FUELED] = { "nitro-fueled", "Nitro-Fueled", CHAOS_SCOPE_HUMANS },
+	[CHAOS_EFFECT_WRONG_KART_GAME] = { "wrong-kart-game", "Wrong Kart Game", CHAOS_SCOPE_HUMANS }
 };
 
 static inline bool ChaosEffect_IsInstant(ChaosEffectId id)
