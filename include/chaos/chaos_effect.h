@@ -69,6 +69,7 @@ typedef enum {
 	CHAOS_EFFECT_X_RAY_VISION = 44,
 	CHAOS_EFFECT_OUT_OF_BUDGET = 45,
 	CHAOS_EFFECT_VACUUM_CLEANER = 46,
+	CHAOS_EFFECT_GHOSTING = 47,
 	
 	// IDs are saved bit positions: never renumber existing effects.
 	// Growth within the saved bitset capacity does not change its layout.
@@ -93,6 +94,7 @@ enum
 	CHAOS_TIME_STOP_MAX_MS = 10000,
 	CHAOS_CONTROL_SHUFFLE_MAX_MS = 10000,
 	CHAOS_BOTTOMLESS_BAG_MAX_MS = 10000,
+	CHAOS_GHOSTING_MAX_MS = 10000,
 };
 
 typedef struct
@@ -152,7 +154,8 @@ static const ChaosEffectDef g_chaosEffectDefs[CHAOS_EFFECT_COUNT] =
 	[CHAOS_EFFECT_BOTTOMLESS_BAG] = { "bottomless-bag", "Bottomless Bag", CHAOS_SCOPE_HUMANS, CHAOS_BOTTOMLESS_BAG_MAX_MS },
 	[CHAOS_EFFECT_X_RAY_VISION] = { "x-ray-vision", "X-Ray Vision", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_OUT_OF_BUDGET] = { "out-of-budget", "Out of Budget", CHAOS_SCOPE_HUMANS },
-	[CHAOS_EFFECT_VACUUM_CLEANER] = { "vacuum-cleaner", "Vacuum Cleaner", CHAOS_SCOPE_HUMANS }
+	[CHAOS_EFFECT_VACUUM_CLEANER] = { "vacuum-cleaner", "Vacuum Cleaner", CHAOS_SCOPE_HUMANS },
+	[CHAOS_EFFECT_GHOSTING] = { "ghosting", "Ghosting", CHAOS_SCOPE_HUMANS, CHAOS_GHOSTING_MAX_MS }
 };
 
 static inline bool ChaosEffect_IsInstant(ChaosEffectId id)

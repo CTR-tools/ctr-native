@@ -389,7 +389,7 @@ void MainFrame_GameLogic(struct GameTracker *gGT, struct GamepadSystem *gGamepad
 	{
 		Voiceline_Update();
 	}
-	Chaos_UpdateTimeStopAudio();
+	Chaos_UpdateAudioMix();
 
 	gGT->gameMode1_prevFrame = gGT->gameMode1;
 	uVar5 = GAMEPAD_GetNumConnected(gGamepads);

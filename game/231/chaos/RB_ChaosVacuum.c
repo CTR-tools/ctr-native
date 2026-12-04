@@ -1,5 +1,6 @@
 #include <common.h>
 #include "RB_ChaosVacuum.h"
+#include "RB_ChaosGhost.h"
 
 enum
 {
@@ -35,7 +36,7 @@ static struct Driver *Chaos_VacuumDriver(const struct GameTracker *gGT, const st
 	for (int player = 0; player < gGT->numPlyrCurrGame; player++)
 	{
 		struct Driver *driver = gGT->drivers[player];
-		if (driver == NULL || !Chaos_IsActiveForDriver(CHAOS_EFFECT_VACUUM_CLEANER, driver) ||
+		if (driver == NULL || Chaos_IsGhost(driver) || !Chaos_IsActiveForDriver(CHAOS_EFFECT_VACUUM_CLEANER, driver) ||
 		    // Hard Crates would leave a pulled crate stuck on the kart.
 		    (Chaos_IsCrate(object->model->id) && Chaos_IsActiveForDriver(CHAOS_EFFECT_UNBREAKABLE, driver)))
 		{

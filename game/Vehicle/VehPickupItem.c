@@ -347,6 +347,11 @@ struct MaskHeadWeapon *VehPickupItem_MaskCreateRescue(struct Driver *driver)
 	return VehPickupItem_MaskCreateOrRenew(driver, false, false);
 }
 
+bool VehPickupItem_IsTargetable(const struct Driver *driver)
+{
+	return driver->invisibleTimer == 0 && !Chaos_IsUntargetable(driver);
+}
+
 struct Driver *VehPickupItem_MissileGetTargetDriver(struct Driver *driver)
 {
 	SVec3 rotation;
@@ -420,7 +425,7 @@ struct Driver *VehPickupItem_MissileGetTargetDriver(struct Driver *driver)
 			continue;
 		}
 
-		if (candidate->invisibleTimer != 0)
+		if (!VehPickupItem_IsTargetable(candidate))
 		{
 			continue;
 		}
@@ -632,7 +637,7 @@ static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flag
 					{
 						continue;
 					}
-					if (candidate->invisibleTimer != 0)
+					if (!VehPickupItem_IsTargetable(candidate))
 					{
 						continue;
 					}

@@ -277,6 +277,8 @@ struct NativeAudioState
 	b32 muted;
 	u32 pausedVoices;
 	b32 pauseXA;
+	u32 mutedVoices;
+	b32 muteXA;
 	b32 reverbEnabled;
 	b32 cdMixEnabled;
 	b32 cdReverbEnabled;
@@ -2717,6 +2719,14 @@ void NativeAudio_SetPausedVoices(u32 voices, b32 pauseXA)
 	NativeAudio_UnlockOutput();
 }
 
+void NativeAudio_SetMutedVoices(u32 voices, b32 muteXA)
+{
+	NativeAudio_LockOutput();
+	s_audio.mutedVoices = voices;
+	s_audio.muteXA = muteXA;
+	NativeAudio_UnlockOutput();
+}
+
 internal void NativeAudio_MixFrame(s16 *outLeft, s16 *outRight)
 {
 	int mixLeft = 0;
@@ -2735,7 +2745,7 @@ internal void NativeAudio_MixFrame(s16 *outLeft, s16 *outRight)
 		{
 			s_audio.xa.active = 0;
 		}
-		else if (!s_audio.cdMixEnabled)
+		else if (!s_audio.cdMixEnabled || s_audio.muteXA)
 		{
 			NativeAudio_AdvanceXAOutputFrameNoLock();
 		}
@@ -2776,6 +2786,10 @@ internal void NativeAudio_MixFrame(s16 *outLeft, s16 *outRight)
 
 			int sample = NativeAudio_InterpolateVoiceSample(voice);
 			sample = NativeAudio_ApplyAdsrEnvelope(sample, voice->adsrLevel);
+			if ((s_audio.mutedVoices & (1u << i)) != 0)
+			{
+				sample = 0;
+			}
 			int left = NativeAudio_ApplyVolume(sample, voice->attr.volume.left, s_audio.masterVolumeLeft);
 			int right = NativeAudio_ApplyVolume(sample, voice->attr.volume.right, s_audio.masterVolumeRight);
 			NativeAudio_MixSample(&mixLeft, &mixRight, left, right);

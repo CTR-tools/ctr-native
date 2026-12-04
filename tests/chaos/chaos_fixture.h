@@ -41,6 +41,8 @@ static bool s_allowRaceEnd;
 static int s_teleportRaceEnds;
 static u32 s_pausedVoices;
 static b32 s_pausedXA;
+static u32 s_mutedVoices;
+static b32 s_mutedXA;
 static int s_timeStopCrateSounds;
 static int s_timeStopTickSounds;
 static u32 s_timeStopTickFlags;
@@ -170,6 +172,12 @@ void NativeAudio_SetPausedVoices(u32 voices, b32 pauseXA)
 {
 	s_pausedVoices = voices;
 	s_pausedXA = pauseXA;
+}
+
+void NativeAudio_SetMutedVoices(u32 voices, b32 muteXA)
+{
+	s_mutedVoices = voices;
+	s_mutedXA = muteXA;
 }
 
 void COLL_SearchBSP_CallbackQUADBLK(const SVec3 *top, const SVec3 *bottom, struct ScratchpadStruct *sps, s32 radius)
@@ -630,6 +638,7 @@ static void CaptureLaunchVelocity(struct Driver *driver, Vec3 *velocity)
 #include <game/231/chaos/RB_ChaosScheduler.c>
 #include <game/231/chaos/RB_ChaosRaceHooks.c>
 #include <game/231/chaos/RB_ChaosVacuum.c>
+#include <game/231/chaos/RB_ChaosGhost.c>
 #undef VehPhysForce_RotAxisAngle
 #undef VehPhysCrash_ConvertVecToSpeed
 #include <game/231/chaos/RB_Chaos.c>

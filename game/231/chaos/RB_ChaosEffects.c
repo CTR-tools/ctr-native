@@ -156,7 +156,7 @@ void Chaos_ApplyOneOff(const struct ChaosActivation *chaosActivation, int player
 	const ChaosEffectId effect = chaosActivation->effect;
 	if (effect == CHAOS_EFFECT_KING_CRIMSON)
 	{
-		Chaos_UpdateTimeStopAudio();
+		Chaos_UpdateAudioMix();
 		Chaos_ResolveDeferredImpacts();
 		Chaos_SkipBotTime();
 		Chaos_PlayTimeEffectSound(SOUND_CLOCK);

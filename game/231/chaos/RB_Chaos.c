@@ -7,6 +7,7 @@
 #include <platform/native_audio.h>
 #include "RB_ChaosAudio.h"
 #include "RB_ChaosVacuum.h"
+#include "RB_ChaosGhost.h"
 #include "RB_ChaosControls.h"
 #include "RB_ChaosEffects.h"
 #include "RB_ChaosIdentity.h"
@@ -226,6 +227,7 @@ static void Chaos_RemoveActivation(int player, int index, s32 elapsedSinceEndMS)
 void Chaos_Reset(void)
 {
 	NativeAudio_SetPausedVoices(0, false);
+	NativeAudio_SetMutedVoices(0, false);
 	if (sdata->chaosRuntime.raceInitialized)
 	{
 		for (int i = 0; i < (int)len(sdata->gGT->drivers); i++)
@@ -403,6 +405,10 @@ static void Chaos_RemoveReplacedEffects(ChaosEffectId effect, int player)
 	{
 		replaced = CHAOS_EFFECT_FAIR_MODE;
 	}
+	else if (effect == CHAOS_EFFECT_GHOSTING)
+	{
+		replaced = CHAOS_EFFECT_VACUUM_CLEANER;
+	}
 	for (int otherPlayer = 0; otherPlayer < Chaos_PlayerPoolCount(); otherPlayer++)
 	{
 		Chaos_RemovePlayerReplacedEffects(effect, replaced, player, otherPlayer);
@@ -486,7 +492,7 @@ bool Chaos_ActivateForPlayer(ChaosEffectId effect, s32 durationMS, int player)
 	if (effect == CHAOS_EFFECT_ZA_WARUDO)
 	{
 		Chaos_PlayTimeEffectSound(SOUND_CLOCK);
-		Chaos_UpdateTimeStopAudio();
+		Chaos_UpdateAudioMix();
 	}
 	OtherFX_Play_LowLevel(HOWL_SFX_SWISH, 1, HOWL_SFX_DEFAULT_FLAGS | HOWL_SFX_GAIN_DOUBLE_FLAG);
 	return true;
@@ -663,6 +669,7 @@ void Chaos_Update(struct GameTracker *gGT)
 		Chaos_UpdateRestarts(gGT->elapsedTimeMS);
 		Chaos_UpdateTransformations(gGT);
 		Chaos_UpdateControlAxes();
+		Chaos_UpdateGhosts(gGT);
 		Chaos_UpdateVacuum(gGT);
 		Chaos_UpdateSchedule(gGT->elapsedTimeMS);
 	}

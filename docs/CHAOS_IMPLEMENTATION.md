@@ -684,6 +684,18 @@ return to their placement afterwards or when left behind. Resting mines,
 including the driver's own, collide through their own tick and stay where they
 are left. Hard Crates drivers do not pull crates.
 
+Ghosting (ID 47, `ghosting`, 10 s cap) is handled by `RB_ChaosGhost.c`.
+A ghost's thread carries `THREAD_FLAG_DISABLE_COLLISION` for kart and thread
+searches. `Chaos_IgnoresContact` covers hazard searches,
+`Chaos_InterceptDriverDamage` damage, and `Chaos_PlayerSearchFlags` level
+instance hitboxes. `Chaos_ApplyInputRules` drops the item button press, so no
+item is spent. `VehPickupItem_IsTargetable` keeps missiles and bombs from locking on, for
+invisible drivers and, through `Chaos_IsUntargetable`, ghosts. Track
+quadblocks still collide, so walls, pads and falls are unchanged. The ghost
+state outlasts the effect while the kart overlaps another object. Activating it
+removes Vacuum Cleaner. `Chaos_UpdateAudioMix` mutes in the mixer the channels
+and XA voice owned by a ghost, engine included; they keep advancing silently.
+
 Fresh Start (ID 32, `fresh-start`) stores per-human countdown, pending/active
 flags, light history, suspension, temporary mask and camera-blend request in
 `ChaosRestart`. Existing rescues finish, including descent, before local entry

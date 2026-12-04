@@ -1331,6 +1331,7 @@ b32 VehPickupItem_MaskBoolGoodGuy(struct Driver *d);
 b32 VehPickupItem_ApplyMaskMode(struct Driver *driver);
 int RB_Hazard_HurtDriver(struct Driver *driverVictim, int damageType, struct Driver *driverAttacker, int reason);
 void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags);
+bool VehPickupItem_IsTargetable(const struct Driver *driver);
 void VehPickupItem_ShootWarpball(struct Driver *driver, struct Driver *target);
 int VehPickState_NewState(struct Driver *victimDriver, int damageType, struct Driver *attackDriver, int reason);
 int VehPickState_ForceDamage(struct Driver *driver, int damageType);

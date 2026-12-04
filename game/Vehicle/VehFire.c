@@ -86,7 +86,10 @@ AudioFlags:
 PlayAudio:
 	audioFlags = packedAudio | HOWL_SFX_LR_CENTER;
 	CTR_PSX_KEEP_VALUE(audioFlags);
+	// The jump meter grants boosts outside the driver's audio context.
+	const enum ChaosAudioOwner previousAudio = Chaos_SetDriverAudio(audioDriver);
 	OtherFX_Play_LowLevel(VEH_FIRE_AUDIO_SFX, 1, audioFlags);
+	Chaos_SetAudioOwner(previousAudio);
 
 	// turbo audio cooldown 0.24s
 	audioDriver->VehFire_AudioCooldown = VEH_FIRE_AUDIO_COOLDOWN;

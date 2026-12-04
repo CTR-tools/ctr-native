@@ -2006,10 +2006,10 @@ static void TestPersonalTimeStopAudio(void)
 				struct VoicelineItem *voice = &sdata->voicelinePool[slot];
 				CTR_TEST_CHECK_EQ(Chaos_ShouldFreezeVoiceline(voice), slot != owner, "queued duplicate-character voices retain the requesting controller");
 				Chaos_SetVoicelineXA(voice);
-				Chaos_UpdateTimeStopAudio();
+				Chaos_UpdateAudioMix();
 				CTR_TEST_CHECK_EQ(s_pausedXA, slot != owner, "an already-playing XA clip freezes unless it belongs to the recipient");
 				Chaos_SetDriverXA(&world.drivers[slot]);
-				Chaos_UpdateTimeStopAudio();
+				Chaos_UpdateAudioMix();
 				CTR_TEST_CHECK_EQ(s_pausedXA, slot != owner, "mask warnings use the actual driver instead of collective human immunity");
 			}
 			Chaos_BackupAudioChannel(&channels[owner], 0);
@@ -2035,7 +2035,7 @@ static void TestPersonalTimeStopAudio(void)
 			CTR_TEST_CHECK(Chaos_ShouldFreezeAudioChannel(&channels[owner]), "opening pause does not release frozen world audio");
 			s_tracker.gameMode1 &= ~PAUSE_1;
 			Tick(1000);
-			Chaos_UpdateTimeStopAudio();
+			Chaos_UpdateAudioMix();
 			CTR_TEST_CHECK(!Chaos_IsTimeStopped() && !s_pausedXA && s_pausedVoices == 0, "expiry releases world channels and XA together");
 		}
 	}
@@ -2070,7 +2070,7 @@ static void TestPersonalQueuedVoices(void)
 	Voiceline_Update();
 	CTR_TEST_CHECK(sdata->Voiceline2.first == frozen && frozen->next == NULL, "the immune voice behind a frozen head plays without consuming or reordering the frozen request");
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.xaOwner, CHAOS_AUDIO_PLAYER_2, "the actual XA playback path restores the queued controller instead of guessing from duplicate characters");
-	Chaos_UpdateTimeStopAudio();
+	Chaos_UpdateAudioMix();
 	CTR_TEST_CHECK(!s_pausedXA, "the selected recipient's queued XA remains audible");
 	sdata->voicelineCooldown = 0;
 	Voiceline_Update();
@@ -2457,7 +2457,7 @@ static void TestTimeStop(void)
 		menu.channelID = 5;
 		menu.link.links.next = &world;
 		sdata->channelTaken.first = &menu.link.item;
-		Chaos_UpdateTimeStopAudio();
+		Chaos_UpdateAudioMix();
 		CTR_TEST_CHECK_EQ(s_pausedVoices, 1u << world.channelID, "the mixer pauses only the world channel while a packed menu sound is playing");
 		sdata->channelTaken.first = NULL;
 		s_tracker.gameMode1 &= ~PAUSE_1;
@@ -2490,13 +2490,13 @@ static void TestTimeStop(void)
 	sdata->OptionSlider_Index = HOWL_VOLUME_TYPE_MUSIC;
 	CTR_TEST_CHECK(Chaos_ShouldFreezeAudioChannel(&music), "stopping preview freezes music again even if its slider remains selected");
 	sdata->channelTaken.first = &world.link.item;
-	Chaos_UpdateTimeStopAudio();
+	Chaos_UpdateAudioMix();
 	CTR_TEST_CHECK(s_pausedVoices == (1u << 3) && s_pausedXA, "the backend receives the frozen voices and XA pause state");
 	sdata->chaosRuntime.xaOwner = CHAOS_AUDIO_HUMAN;
-	Chaos_UpdateTimeStopAudio();
+	Chaos_UpdateAudioMix();
 	CTR_TEST_CHECK(!s_pausedXA, "human XA voices remain audible");
 	s_tracker.gameMode1 |= END_OF_RACE;
-	Chaos_UpdateTimeStopAudio();
+	Chaos_UpdateAudioMix();
 	CTR_TEST_CHECK(s_pausedVoices == 0 && !s_pausedXA, "race completion releases suspended audio without waiting for effect expiry");
 	Chaos_Reset();
 	CTR_TEST_CHECK(!Chaos_IsTimeStopped() && s_pausedVoices == 0, "reset leaves no time stop or audio suspension behind");
@@ -3265,6 +3265,65 @@ static void TestVacuumCleaner(void)
 	sdata->gGT->level1 = previousLevel;
 	Chaos_Reset();
 	s_levelModelMeta = NULL;
+}
+
+static void TestGhosting(void)
+{
+	CTR_TEST_SECTION("Ghosting passes through everything until the kart is clear");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_GHOSTING] = true;
+	sdata->chaosSettings.effects[CHAOS_EFFECT_VACUUM_CLEANER] = true;
+	sdata->chaosSettings.enabledCount += 2;
+	struct Instance kart = {0};
+	struct Instance other = {.scale = {0x1000, 0x1000, 0x1000}, .matrix = {.t = {0x4000, 0, 0}}};
+	struct Driver human = {.driverID = 0, .instSelf = &kart};
+	struct Driver partner = {.driverID = 1, .instSelf = &other};
+	struct Thread thread = {.modelIndex = DYNAMIC_PLAYER, .object = &human};
+	kart.thread = &thread;
+	s_tracker.drivers[0] = &human;
+	s_tracker.drivers[1] = &partner;
+
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_VACUUM_CLEANER, 5000), "Vacuum Cleaner activates");
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_GHOSTING, 5000), "Ghosting activates");
+	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_VACUUM_CLEANER), "Ghosting switches the vacuum off");
+	Chaos_UpdateGhosts(&s_tracker);
+	CTR_TEST_CHECK(Chaos_IsGhost(&human) && Chaos_IgnoresContact(NULL, &thread), "the player is a ghost");
+	CTR_TEST_CHECK((thread.flags & THREAD_FLAG_DISABLE_COLLISION) != 0, "a ghost leaves kart and thread searches");
+	CTR_TEST_CHECK_EQ(Chaos_PlayerSearchFlags(&human, COLL_SEARCH_TEST_INSTANCES), 0u, "a ghost skips level object hitboxes");
+	CTR_TEST_CHECK(Chaos_IsUntargetable(&human) && !Chaos_IsUntargetable(&(struct Driver){.actionsFlagSet = ACTION_BOT}), "only the ghost cannot be locked on");
+	CTR_TEST_CHECK((kart.flags & GHOST_DRAW_TRANSPARENT) != 0 && kart.alphaScale == CHAOS_GHOST_ALPHA, "the kart looks like a ghost");
+	struct GamepadBuffer pad = {.buttonsTapped = BTN_CIRCLE};
+	Chaos_ApplyInputRules(&human, &pad);
+	CTR_TEST_CHECK((pad.buttonsTapped & BTN_CIRCLE) == 0, "a ghost's item button is ignored");
+
+	struct ChannelStats kartSound = {.channelID = 3, .type = HOWL_CHANNEL_TYPE_OTHER_FX};
+	struct ChannelStats menuSound = {.channelID = 4, .type = HOWL_CHANNEL_TYPE_OTHER_FX};
+	const enum ChaosAudioOwner previousAudio = Chaos_SetDriverAudio(&human);
+	Chaos_TagAudioChannel(&kartSound);
+	Chaos_SetAudioOwner(CHAOS_AUDIO_UI);
+	Chaos_TagAudioChannel(&menuSound);
+	Chaos_SetAudioOwner(previousAudio);
+	kartSound.link.links.next = &menuSound;
+	sdata->channelTaken.first = (struct Item *)&kartSound;
+	Chaos_UpdateAudioMix();
+	CTR_TEST_CHECK_EQ(s_mutedVoices, 1u << kartSound.channelID, "only the ghost's sounds are muted");
+	sdata->channelTaken.first = NULL;
+	kartSound.link.links.next = NULL;
+	struct Item *previousFree = sdata->channelFree.first;
+	sdata->channelFree.first = (struct Item *)&kartSound;
+	Chaos_UpdateAudioMix();
+	CTR_TEST_CHECK_EQ(s_mutedVoices, 1u << kartSound.channelID, "a finished sound's release stays muted");
+	sdata->channelFree.first = previousFree;
+
+	other.matrix.t[0] = 0;
+	human.actionsFlagSet = ACTION_RACE_FINISHED;
+	Chaos_UpdateGhosts(&s_tracker);
+	CTR_TEST_CHECK(Chaos_IsGhost(&human), "an overlapping ghost stays a ghost");
+	other.matrix.t[0] = 0x4000;
+	Chaos_UpdateGhosts(&s_tracker);
+	CTR_TEST_CHECK(!Chaos_IsGhost(&human) && (kart.flags & GHOST_DRAW_TRANSPARENT) == 0, "a clear kart turns solid");
+	CTR_TEST_CHECK((thread.flags & THREAD_FLAG_DISABLE_COLLISION) == 0, "a solid kart collides again");
+	Chaos_Reset();
 }
 
 static void TestXRayVision(void)
@@ -4563,6 +4622,7 @@ int main(void)
 	TestReturnToSender();
 	TestBottomlessBag();
 	TestXRayVision();
+	TestGhosting();
 	TestVacuumCleaner();
 	TestHopInputAndCloudOwnership();
 	TestDriverApplication();

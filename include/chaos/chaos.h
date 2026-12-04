@@ -43,7 +43,7 @@ void Chaos_RestoreAudioChannel(const struct ChannelStats *channel, int index);
 void Chaos_TagAudioChannel(struct ChannelStats *channel);
 bool Chaos_ShouldFreezeAudioChannel(const struct ChannelStats *channel);
 bool Chaos_IsMenuPreviewSong(const struct Song *song);
-void Chaos_UpdateTimeStopAudio(void);
+void Chaos_UpdateAudioMix(void);
 void Chaos_LoadCharacterModels(struct GameTracker *gGT, struct BigHeader *bigfile);
 // After the drivers' own models, so transformation targets never displace them.
 void Chaos_LoadCustomCharacterModels(struct GameTracker *gGT, struct BigHeader *bigfile);
@@ -80,6 +80,15 @@ bool Chaos_HideCameraInstance(const struct PushBuffer *pushBuffer, const struct 
 void Chaos_ApplyItemRules(struct Driver *driver);
 // Tells the renderer how to draw each world viewport this frame.
 void Chaos_ApplyViewStyles(struct GameTracker *gGT);
+// Ghost drivers pass through karts, hazards and level objects.
+// Ghosts cannot be locked on, like invisible drivers.
+bool Chaos_IsUntargetable(const struct Driver *driver);
+u32 Chaos_PlayerSearchFlags(const struct Driver *driver, u32 flags);
+// Ghosts and the stopped world do not register this contact.
+bool Chaos_IgnoresContact(const struct Thread *source, const struct Thread *target);
+// True when the damage must not apply now.
+bool Chaos_InterceptDriverDamage(struct Driver *victim, int damage, struct Driver *attacker, int reason);
+// True while sounds are being raised on behalf of a ghost.
 void Chaos_ApplyCrateRules(struct Driver *driver, struct Instance *crateInst);
 // Hitbox response for a driver touching a full-size crate, or CHAOS_HARD_CRATE_NONE to leave the crate to retail.
 enum { CHAOS_HARD_CRATE_NONE = -1 };

@@ -1,6 +1,7 @@
 #include <common.h>
 #include "RB_ChaosControls.h"
 #include "RB_ChaosRuntime.h"
+#include "RB_ChaosGhost.h"
 
 enum
 {
@@ -182,6 +183,11 @@ void Chaos_ApplyInputRules(const struct Driver *driver, struct GamepadBuffer *pa
 	for (int player = 0; player < Chaos_PlayerPoolCount(); player++)
 	{
 		Chaos_ApplyPlayerInputRules(player, driver, pad);
+	}
+	if (Chaos_IsGhost(driver))
+	{
+		// A ghost cannot attack; the press is dropped before it spends the item.
+		pad->buttonsTapped &= ~BTN_CIRCLE;
 	}
 }
 

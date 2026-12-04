@@ -17,6 +17,7 @@ void Chaos_InheritParticleOwner(struct Particle *particle, const struct Thread *
 	CTR_TEST_CHECK(particle == s_particle && source == s_defaultDrivers[0].instSelf->thread,
 	               "orb particles inherit ownership from the firing controller");
 }
+bool Chaos_IsUntargetable(const struct Driver *driver) { (void)driver; return false; }
 bool Chaos_DeferDriverDamage(struct Driver *victim, int damage, struct Driver *attacker, int reason)
 {
 	(void)victim; (void)damage; (void)attacker; (void)reason;

@@ -2321,6 +2321,7 @@ void COLL_MOVED_PlayerSearch(struct Thread *t, struct Driver *d)
 		sps->Union.QuadBlockColl.hitPos = sps->Input1.pos;
 
 		sps->Union.QuadBlockColl.searchFlags = (sps->Union.QuadBlockColl.searchFlags | COLL_SEARCH_TEST_INSTANCES) & ~COLL_SEARCH_REUSE_NORMALS;
+		sps->Union.QuadBlockColl.searchFlags = Chaos_PlayerSearchFlags(d, sps->Union.QuadBlockColl.searchFlags);
 
 		if ((gGT->level1 != NULL) && (gGT->level1->ptr_mesh_info != NULL) && (gGT->level1->ptr_mesh_info->bspRoot != NULL))
 		{

@@ -4,7 +4,7 @@
 int RB_Hazard_HurtDriver(struct Driver *driverVictim, int damageType, struct Driver *driverAttacker, int reason)
 {
 	int result;
-	if (Chaos_DeferDriverDamage(driverVictim, damageType, driverAttacker, reason))
+	if (Chaos_InterceptDriverDamage(driverVictim, damageType, driverAttacker, reason))
 	{
 		return 0;
 	}
@@ -47,7 +47,7 @@ struct Instance *RB_Hazard_CollideWithDrivers(struct Instance *weaponInst, s16 p
 			{
 				continue;
 			}
-			if (Chaos_IsFrozenWorldThread(weaponInst->thread) && !Chaos_IsTimeStopImmune(driver->instSelf->thread))
+			if (Chaos_IgnoresContact(weaponInst->thread, driver->instSelf->thread))
 			{
 				continue;
 			}
