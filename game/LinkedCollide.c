@@ -17,6 +17,7 @@ struct Instance *LinkedCollide_Radius(struct Instance *objInst, struct Thread *_
 			continue;
 		}
 		thInst = thBucket->inst;
+		const u32 reach = Chaos_SquaredHitRadius(thBucket, hitRadius);
 
 		// get difference in X, Y, and Z, from both instances
 		diff_x = thInst->matrix.t[0] - objInst->matrix.t[0];
@@ -29,14 +30,14 @@ struct Instance *LinkedCollide_Radius(struct Instance *objInst, struct Thread *_
 		if (objInst->model->id == DYNAMIC_MINE_CART)
 		{
 			// Cylinder collision
-			if ((diff_dist < hitRadius) && (-0x20 < diff_y))
+			if ((diff_dist < reach) && (-0x20 < diff_y))
 			{
 				return thInst;
 			}
 		}
 
 		// Spherical collision for everything else
-		else if (diff_dist + diff_y * diff_y < hitRadius)
+		else if (diff_dist + diff_y * diff_y < reach)
 		{
 			return thInst;
 		}

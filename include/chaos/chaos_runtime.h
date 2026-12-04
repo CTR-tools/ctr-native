@@ -140,6 +140,7 @@ struct ChaosRuntime
 	bool touchingTurboPad[CHAOS_MAX_HUMAN_PLAYERS];
 	// Outlasts Ghosting while the kart is still inside something.
 	bool ghost[CHAOS_MAX_HUMAN_PLAYERS];
+	s16 touchRadius;
 	// Reserves held back while the driver brakes under Too Boosted To Fail.
 	s16 reservesSetAside[CHAOS_MAX_HUMAN_PLAYERS];
 	// Continuous time on slowing terrain under Anxious Mask.

@@ -432,7 +432,7 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	CollFixed_GteMVMVA();
 
 	s32 radius = node->data.hitbox.radius;
-	s32 radiusSquared = sps->Input1.hitRadius + radius;
+	s32 radiusSquared = Chaos_HitboxSweepRadius(sps, Coll_BspHitboxClass(node) == BSP_HITBOX_CLASS_TOUCH) + radius;
 	radiusSquared = CTR_MipsMulLo(radiusSquared, radiusSquared);
 	s32 distSquared = CollFixed_GteReadMAC1();
 	scratch->radiusSquared = radiusSquared;
@@ -2256,7 +2256,7 @@ void COLL_MOVED_PlayerSearch(struct Thread *t, struct Driver *d)
 	struct GameTracker *gGT = sdata->gGT;
 	struct ScratchpadStruct *sps = CTR_SCRATCHPAD_PTR(struct ScratchpadStruct, 0x108);
 	s32 multiplier = COLL_FRACTION_ONE;
-	s16 hitRadius = (s16)VehPhysForce_ScaleValue(d, COLL_MOVED_PLAYER_HIT_RADIUS);
+	s16 hitRadius = Chaos_PlayerSweepRadius(d, (s16)VehPhysForce_ScaleValue(d, COLL_MOVED_PLAYER_HIT_RADIUS));
 
 	sps->Input1.hitRadius = hitRadius;
 	sps->Input1.hitRadiusSquared = hitRadius * hitRadius;
@@ -2525,6 +2525,8 @@ u32 COLL_MOVED_ScrubImpact(struct Driver *d, struct Thread *t, struct Scratchpad
 			}
 		}
 	}
+
+	Chaos_StopAtWall(d, sps, normal, velocity);
 
 	s32 dot =
 	    CTR_MipsSra(CTR_MipsAddLo(CTR_MipsAddLo(CTR_MipsMulLo(CTR_MipsSra(velocity->x, 3), normal.x), CTR_MipsMulLo(CTR_MipsSra(velocity->y, 3), normal.y)),

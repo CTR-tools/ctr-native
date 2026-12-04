@@ -639,6 +639,7 @@ static void CaptureLaunchVelocity(struct Driver *driver, Vec3 *velocity)
 #include <game/231/chaos/RB_ChaosRaceHooks.c>
 #include <game/231/chaos/RB_ChaosVacuum.c>
 #include <game/231/chaos/RB_ChaosGhost.c>
+#include <game/231/chaos/RB_ChaosNitro.c>
 #undef VehPhysForce_RotAxisAngle
 #undef VehPhysCrash_ConvertVecToSpeed
 #include <game/231/chaos/RB_Chaos.c>

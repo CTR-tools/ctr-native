@@ -72,8 +72,10 @@ struct Instance *RB_Hazard_CollideWithDrivers(struct Instance *weaponInst, s16 p
 				distCheck = (u32)dx * dx + (u32)dz * dz;
 			}
 
+			const u32 reach = Chaos_SquaredHitRadius(driver->instSelf->thread, (u32)hitRadius);
+
 			// 2D collision, or 3D sphere
-			if (distCheck < (u32)hitRadius)
+			if (distCheck < reach)
 			{
 				if ((parentSafetyFrames != 0) && (driverInst == mineDriverInst))
 				{
@@ -81,7 +83,7 @@ struct Instance *RB_Hazard_CollideWithDrivers(struct Instance *weaponInst, s16 p
 				}
 
 				// The vertical bound also turns the planar test into a cylinder.
-				if ((s32)((u32)dy * dy) < (s32)((u32)hitRadius << 2))
+				if ((s32)((u32)dy * dy) < (s32)(reach << 2))
 				{
 					return driverInst;
 				}

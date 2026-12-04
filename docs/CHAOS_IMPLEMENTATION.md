@@ -696,6 +696,13 @@ state outlasts the effect while the kart overlaps another object. Activating it
 removes Vacuum Cleaner. `Chaos_UpdateAudioMix` mutes in the mixer the channels
 and XA voice owned by a ghost, engine included; they keep advancing silently.
 
+Nitro-Fueled (ID 48, `nitro-fueled`) is handled by `RB_ChaosNitro.c`. It doubles
+the collision radius for the world sweep, kart contacts and radius-based weapon
+and hazard checks; box-shaped hazard checks and the visual scale are unchanged.
+Touch hitboxes (pickups and crates) keep the retail radius.
+`COLL_MOVED_ScrubImpact` drops the horizontal velocity of a kart driving into a
+wall or solid obstacle before retail resolves the contact.
+
 Fresh Start (ID 32, `fresh-start`) stores per-human countdown, pending/active
 flags, light history, suspension, temporary mask and camera-blend request in
 `ChaosRestart`. Existing rescues finish, including descent, before local entry

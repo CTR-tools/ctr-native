@@ -3326,6 +3326,36 @@ static void TestGhosting(void)
 	Chaos_Reset();
 }
 
+static void TestNitroFueled(void)
+{
+	CTR_TEST_SECTION("Nitro-Fueled doubles collisions, not pickups, and stops at walls");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_NITRO_FUELED] = true;
+	sdata->chaosSettings.enabledCount++;
+	struct Driver human = {.driverID = 0};
+	struct Thread thread = {.modelIndex = DYNAMIC_PLAYER, .object = &human};
+	s_tracker.drivers[0] = &human;
+	struct ScratchpadStruct sps = {.Input1 = {.modelID = DYNAMIC_PLAYER}, .boolDidTouchHitbox = 1};
+	const SVec3 normal = {.x = -0x1000};
+	Vec3 velocity = {.x = 0x2000, .y = 0x100};
+
+	sps.Input1.hitRadius = Chaos_PlayerSweepRadius(&human, 25);
+	CTR_TEST_CHECK(sps.Input1.hitRadius == 25 && Chaos_SquaredHitRadius(&thread, 100) == 100, "sizes are retail without the effect");
+	Chaos_StopAtWall(&human, &sps, normal, &velocity);
+	CTR_TEST_CHECK(velocity.x == 0x2000, "walls do not stop the kart without the effect");
+
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_NITRO_FUELED, 5000), "Nitro-Fueled activates");
+	sps.Input1.hitRadius = Chaos_PlayerSweepRadius(&human, 25);
+	CTR_TEST_CHECK(sps.Input1.hitRadius == 50 && Chaos_HitboxSweepRadius(&sps, false) == 50, "walls and obstacles use a doubled radius");
+	CTR_TEST_CHECK_EQ(Chaos_HitboxSweepRadius(&sps, true), 25, "pickups keep the retail reach");
+	CTR_TEST_CHECK_EQ(Chaos_SquaredHitRadius(&thread, 100), 400u, "weapons reach twice as far");
+	Chaos_StopAtWall(&human, &sps, (SVec3){.z = -0x1000}, &velocity);
+	CTR_TEST_CHECK(velocity.x == 0x2000, "moving along a wall continues");
+	Chaos_StopAtWall(&human, &sps, normal, &velocity);
+	CTR_TEST_CHECK(velocity.x == 0 && velocity.y == 0x100, "driving into a wall stops the kart");
+	Chaos_Reset();
+}
+
 static void TestXRayVision(void)
 {
 	CTR_TEST_SECTION("X-Ray Vision follows the affected player's viewport");
@@ -4623,6 +4653,7 @@ int main(void)
 	TestBottomlessBag();
 	TestXRayVision();
 	TestGhosting();
+	TestNitroFueled();
 	TestVacuumCleaner();
 	TestHopInputAndCloudOwnership();
 	TestDriverApplication();

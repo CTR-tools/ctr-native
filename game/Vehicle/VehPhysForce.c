@@ -1046,8 +1046,8 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 		if (search.bucket.th != NULL)
 		{
 			struct Driver *other = search.bucket.th->object;
-			int radiusSum = VehPhysForce_ScaleValue(driver, thread->driverHitRadius) +
-			                VehPhysForce_ScaleValue(other, search.bucket.th->driverHitRadius);
+			int radiusSum = Chaos_CollisionRadius(driver, VehPhysForce_ScaleValue(driver, thread->driverHitRadius)) +
+			                Chaos_CollisionRadius(other, VehPhysForce_ScaleValue(other, search.bucket.th->driverHitRadius));
 
 			CTR_PSX_CLOBBER("$9");
 			if (search.bucket.bestDistSq < CTR_MipsMulLo(radiusSum, radiusSum))

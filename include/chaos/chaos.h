@@ -84,6 +84,12 @@ void Chaos_ApplyViewStyles(struct GameTracker *gGT);
 // Ghosts cannot be locked on, like invisible drivers.
 bool Chaos_IsUntargetable(const struct Driver *driver);
 u32 Chaos_PlayerSearchFlags(const struct Driver *driver, u32 flags);
+// Nitro-Fueled collision sizes. Touch hitboxes (pickups) keep the retail reach.
+int Chaos_CollisionRadius(const struct Driver *driver, int radius);
+u32 Chaos_SquaredHitRadius(const struct Thread *thread, u32 radius);
+s16 Chaos_PlayerSweepRadius(const struct Driver *driver, s16 radius);
+s32 Chaos_HitboxSweepRadius(const struct ScratchpadStruct *sps, bool touch);
+void Chaos_StopAtWall(const struct Driver *driver, const struct ScratchpadStruct *sps, SVec3 normal, Vec3 *velocity);
 // Ghosts and the stopped world do not register this contact.
 bool Chaos_IgnoresContact(const struct Thread *source, const struct Thread *target);
 // True when the damage must not apply now.
