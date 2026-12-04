@@ -128,15 +128,8 @@ int RB_CrateWeapon_ThCollide(struct Thread *crateThread, struct Thread *collidin
 			// A received clock normally suppresses the roulette reward, but still consumes the crate.
 			if (driver->clockReceive == 0 || g_config.allowWeaponsDuringClock)
 			{
-				driver->heldItemID = HELD_ITEM_ROULETTE;
+				VehPhysProc_StartItemRoulette(driver);
 				driver->numTimesHitWeaponBox++;
-				driver->itemRollTimer = 90;
-
-				if ((GAME_TRACKER->gameMode1 & ROLLING_ITEM) == 0)
-				{
-					OtherFX_Play(HOWL_SFX_ITEM_ROULETTE, 0);
-					GAME_TRACKER->gameMode1 |= ROLLING_ITEM;
-				}
 
 				driver->PickupTimeboxHUD.cooldown = 5;
 				driver->noItemTimer = 0;

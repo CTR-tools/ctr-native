@@ -65,6 +65,7 @@ typedef enum {
 	CHAOS_EFFECT_ARENA_CHUMPS = 40,
 	CHAOS_EFFECT_RAINY_DAY = 41,
 	CHAOS_EFFECT_RETURN_TO_SENDER = 42,
+	CHAOS_EFFECT_BOTTOMLESS_BAG = 43,
 	
 	// IDs are saved bit positions: never renumber existing effects.
 	// Growth within the saved bitset capacity does not change its layout.
@@ -88,6 +89,7 @@ enum
 {
 	CHAOS_TIME_STOP_MAX_MS = 10000,
 	CHAOS_CONTROL_SHUFFLE_MAX_MS = 10000,
+	CHAOS_BOTTOMLESS_BAG_MAX_MS = 10000,
 };
 
 typedef struct
@@ -143,7 +145,8 @@ static const ChaosEffectDef g_chaosEffectDefs[CHAOS_EFFECT_COUNT] =
 	[CHAOS_EFFECT_KING_CRIMSON] = { "king-crimson", "King Crimson", CHAOS_SCOPE_BOTS },
 	[CHAOS_EFFECT_ARENA_CHUMPS] = { "arena-chumps", "Arena Chumps", CHAOS_SCOPE_BOTS },
 	[CHAOS_EFFECT_RAINY_DAY] = { "rainy-day", "Rainy Day", CHAOS_SCOPE_BOTS },
-	[CHAOS_EFFECT_RETURN_TO_SENDER] = { "return-to-sender", "Return to Sender", CHAOS_SCOPE_BOTS }
+	[CHAOS_EFFECT_RETURN_TO_SENDER] = { "return-to-sender", "Return to Sender", CHAOS_SCOPE_BOTS },
+	[CHAOS_EFFECT_BOTTOMLESS_BAG] = { "bottomless-bag", "Bottomless Bag", CHAOS_SCOPE_HUMANS, CHAOS_BOTTOMLESS_BAG_MAX_MS }
 };
 
 static inline bool ChaosEffect_IsInstant(ChaosEffectId id)

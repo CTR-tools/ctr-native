@@ -3172,6 +3172,35 @@ static void TestReturnToSender(void)
 	Chaos_Reset();
 }
 
+static void TestBottomlessBag(void)
+{
+	CTR_TEST_SECTION("Bottomless Bag refills empty hands, lasts ten seconds and trades places with Fair Mode");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_BOTTOMLESS_BAG] = true;
+	sdata->chaosSettings.effects[CHAOS_EFFECT_FAIR_MODE] = true;
+	sdata->chaosSettings.enabledCount += 2;
+	struct Driver human = {.driverID = 0, .heldItemID = HELD_ITEM_NONE};
+	Chaos_ApplyDriver(&human, 0);
+	CTR_TEST_CHECK_EQ(human.heldItemID, HELD_ITEM_NONE, "empty hands stay empty without the effect");
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_BOTTOMLESS_BAG, 30000), "Bottomless Bag activates");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, CHAOS_BOTTOMLESS_BAG_MAX_MS, "it is capped at ten seconds");
+	Chaos_ApplyDriver(&human, 0);
+	CTR_TEST_CHECK_EQ(human.heldItemID, HELD_ITEM_ROULETTE, "an empty-handed human rolls");
+	CTR_TEST_CHECK(human.itemRollTimer > 0, "the roulette takes its usual time");
+	human.heldItemID = HELD_ITEM_TURBO;
+	Chaos_ApplyDriver(&human, 0);
+	CTR_TEST_CHECK_EQ(human.heldItemID, HELD_ITEM_TURBO, "a held item is kept");
+	human.heldItemID = HELD_ITEM_NONE;
+	human.actionsFlagSet = ACTION_RACE_FINISHED;
+	Chaos_ApplyDriver(&human, 0);
+	CTR_TEST_CHECK_EQ(human.heldItemID, HELD_ITEM_NONE, "finished drivers are left alone");
+	human.actionsFlagSet = 0;
+	Chaos_Activate(CHAOS_EFFECT_FAIR_MODE, 5000);
+	Chaos_ApplyDriver(&human, 0);
+	CTR_TEST_CHECK_EQ(human.heldItemID, HELD_ITEM_NONE, "Fair Mode replaces the bag");
+	Chaos_Reset();
+}
+
 static void ApplyRescueAfterGrace(struct Driver *driver)
 {
 	s_tracker.elapsedTimeMS = CHAOS_ANXIOUS_MASK_GRACE_MS;
@@ -4445,6 +4474,7 @@ int main(void)
 	TestOutOfSight();
 	TestRainyDay();
 	TestReturnToSender();
+	TestBottomlessBag();
 	TestHopInputAndCloudOwnership();
 	TestDriverApplication();
 	return CtrTest_Summary();

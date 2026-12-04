@@ -655,6 +655,12 @@ Return to Sender (ID 42, `return-to-sender`) mirrors it through
 `Chaos_SendWarpball`: the last unfinished human launches at the leading
 unfinished bot.
 
+Bottomless Bag (ID 43, `bottomless-bag`) is a timed human effect.
+`Chaos_ApplyDriver` starts the crate roulette through
+`VehPhysProc_StartItemRoulette` whenever a targeted driver holds nothing,
+whatever emptied their hands. A received clock does not block the roulette, only
+firing. Activations are capped at ten seconds. It and Fair Mode replace each other.
+
 Fresh Start (ID 32, `fresh-start`) stores per-human countdown, pending/active
 flags, light history, suspension, temporary mask and camera-blend request in
 `ChaosRestart`. Existing rescues finish, including descent, before local entry

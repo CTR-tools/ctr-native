@@ -383,6 +383,7 @@ static void Chaos_RemoveReplacedEffects(ChaosEffectId effect, int player)
 		{CHAOS_EFFECT_BIG_KART_ENERGY, CHAOS_EFFECT_SMALL_KART_ENERGY},
 		{CHAOS_EFFECT_ARENA_CHAMPIONS, CHAOS_EFFECT_ARENA_CHUMPS},
 		{CHAOS_EFFECT_ZA_WARUDO, CHAOS_EFFECT_KING_CRIMSON},
+		{CHAOS_EFFECT_FAIR_MODE, CHAOS_EFFECT_BOTTOMLESS_BAG},
 	};
 	for (int i = 0; i < (int)len(opposites); i++)
 	{

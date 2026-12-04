@@ -4,7 +4,7 @@
 #include "MM_ChaosTestRace.h"
 #include "../menu-helpers/MM_FullScreenMenu.c"
 
-_Static_assert(LNG_EXPANDED_CHAOS_EFFECT_RETURN_TO_SENDER - LNG_EXPANDED_CHAOS_EFFECT_BASE + 1 == CHAOS_EFFECT_COUNT,
+_Static_assert(LNG_EXPANDED_CHAOS_EFFECT_BOTTOMLESS_BAG - LNG_EXPANDED_CHAOS_EFFECT_BASE + 1 == CHAOS_EFFECT_COUNT,
                "Chaos effect text IDs must match effect IDs");
 
 // Shared settings: editable during creation/session setup, read-only from pause.

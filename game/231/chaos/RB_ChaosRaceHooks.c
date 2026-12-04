@@ -332,6 +332,10 @@ static u32 Chaos_ApplyPlayerDriver(int player, struct Driver *driver, u32 action
 				Chaos_RequestHop(driver);
 			}
 		}
+		else if (effect == CHAOS_EFFECT_BOTTOMLESS_BAG && driver->heldItemID == HELD_ITEM_NONE)
+		{
+			VehPhysProc_StartItemRoulette(driver);
+		}
 		else if (effect == CHAOS_EFFECT_HOLE_IN_THE_TANK)
 		{
 			Chaos_ClearReserves(driver);

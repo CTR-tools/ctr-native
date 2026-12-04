@@ -867,6 +867,7 @@ int VehPhysGeneral_GetBaseSpeed(struct Driver *driver);
 void VehPhysGeneral_SetHeldItem(struct Driver *driver);
 void VehPhysProc_AssignHeldItem(struct Driver *driver, u8 itemID);
 void VehPhysProc_RemoveHeldItem(struct Driver *driver);
+void VehPhysProc_StartItemRoulette(struct Driver *driver);
 void VehPhysProc_RefreshWarpballHeld(void);
 void VehPhysProc_PlayItemAcquireSound(const struct Driver *driver);
 void VehPickupItem_ShootOnCirclePress(struct Driver *d);

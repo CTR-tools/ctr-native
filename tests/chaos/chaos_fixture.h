@@ -773,6 +773,10 @@ int OtherFX_Play(u32 soundID, int flags)
 		s_identitySounds++;
 		return 0;
 	}
+	if (soundID == HOWL_SFX_ITEM_ROULETTE)
+	{
+		return 0;
+	}
 	if (soundID == SOUND_POTION_SHATTER)
 	{
 		s_potionSounds++;
