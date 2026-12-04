@@ -3147,6 +3147,31 @@ static void TestRainyDay(void)
 	CTR_TEST_CHECK_EQ(human.kartState, KS_NORMAL, "humans are unaffected");
 }
 
+static void TestReturnToSender(void)
+{
+	CTR_TEST_SECTION("Return to Sender launches from the last human at the leading bot");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_RETURN_TO_SENDER] = true;
+	sdata->chaosSettings.enabledCount++;
+	s_mailLaunches = 0;
+	s_tracker.numPlyrCurrGame = 2;
+	s_tracker.numBotsNextGame = 2;
+	struct Driver leadingHuman = {.driverID = 0};
+	struct Driver lastHuman = {.driverID = 1};
+	struct Driver leadingBot = {.driverID = 2, .actionsFlagSet = ACTION_BOT};
+	struct Driver lastBot = {.driverID = 3, .actionsFlagSet = ACTION_BOT};
+	s_tracker.driversInRaceOrder[0] = &leadingHuman;
+	s_tracker.driversInRaceOrder[1] = &leadingBot;
+	s_tracker.driversInRaceOrder[2] = &lastHuman;
+	s_tracker.driversInRaceOrder[3] = &lastBot;
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_RETURN_TO_SENDER, 1000), "Return to Sender activates");
+	CTR_TEST_CHECK_EQ(s_mailLaunches, 1, "one activation launches exactly one orb");
+	CTR_TEST_CHECK(s_mailSource == &lastHuman && s_mailTarget == &leadingBot, "the last human targets the leading bot");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "it takes no timed slot");
+	memset(s_tracker.driversInRaceOrder, 0, sizeof(s_tracker.driversInRaceOrder));
+	Chaos_Reset();
+}
+
 static void ApplyRescueAfterGrace(struct Driver *driver)
 {
 	s_tracker.elapsedTimeMS = CHAOS_ANXIOUS_MASK_GRACE_MS;
@@ -4419,6 +4444,7 @@ int main(void)
 	TestAnxiousMaskGrace();
 	TestOutOfSight();
 	TestRainyDay();
+	TestReturnToSender();
 	TestHopInputAndCloudOwnership();
 	TestDriverApplication();
 	return CtrTest_Summary();

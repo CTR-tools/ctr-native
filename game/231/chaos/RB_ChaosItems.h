@@ -6,7 +6,8 @@ struct Instance;
 
 void Chaos_ClearItems(struct Driver *driver);
 void Chaos_GiveRandomItem(struct Driver *driver);
-void Chaos_SendWarpball(void);
+// The last unfinished kart of one side targets the leader of the other.
+void Chaos_SendWarpball(bool fromBots);
 void Chaos_GiveWumpas(struct Driver *driver);
 void Chaos_GiveMask(struct Driver *driver);
 void Chaos_GiveShield(struct Driver *driver);

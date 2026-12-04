@@ -651,6 +651,10 @@ tracker flag bypasses rank-based retargeting and the incidental-leader teardown;
 source Wumpas do not power it up. A finished target fades the orb. Orb teardown
 and inventory removal share ownership refresh across held and deployed orbs.
 
+Return to Sender (ID 42, `return-to-sender`) mirrors it through
+`Chaos_SendWarpball`: the last unfinished human launches at the leading
+unfinished bot.
+
 Fresh Start (ID 32, `fresh-start`) stores per-human countdown, pending/active
 flags, light history, suspension, temporary mask and camera-blend request in
 `ChaosRestart`. Existing rescues finish, including descent, before local entry

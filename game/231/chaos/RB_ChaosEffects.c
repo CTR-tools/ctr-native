@@ -162,9 +162,9 @@ void Chaos_ApplyOneOff(const struct ChaosActivation *chaosActivation, int player
 		Chaos_PlayTimeEffectSound(SOUND_CLOCK);
 		return;
 	}
-	if (effect == CHAOS_EFFECT_YOUVE_GOT_MAIL)
+	if (effect == CHAOS_EFFECT_YOUVE_GOT_MAIL || effect == CHAOS_EFFECT_RETURN_TO_SENDER)
 	{
-		Chaos_SendWarpball();
+		Chaos_SendWarpball(effect == CHAOS_EFFECT_YOUVE_GOT_MAIL);
 	}
 	if (effect == CHAOS_EFFECT_CLOCKBLOCKED)
 	{

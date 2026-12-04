@@ -41,7 +41,7 @@ void Chaos_GiveRandomItem(struct Driver *driver)
 	VehPhysProc_PlayItemAcquireSound(driver);
 }
 
-void Chaos_SendWarpball(void)
+void Chaos_SendWarpball(bool fromBots)
 {
 	struct GameTracker *gGT = GAME_TRACKER;
 	struct Driver *source = NULL;
@@ -53,7 +53,8 @@ void Chaos_SendWarpball(void)
 		{
 			continue;
 		}
-		if (driver->driverID >= gGT->numPlyrCurrGame)
+		const bool isBot = driver->driverID >= gGT->numPlyrCurrGame;
+		if (isBot == fromBots)
 		{
 			source = driver;
 		}
