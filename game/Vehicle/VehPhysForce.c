@@ -144,10 +144,14 @@ static inline u16 VehPhysForce_QuadFlags(const struct QuadBlock *quad)
 	return quad != NULL ? quad->quadFlags : 0;
 }
 
+bool VehPhysForce_IsSlowTerrainType(u32 terrainType)
+{
+	return VehAfterColl_GetTerrain(terrainType)->speedMultiplier < VEH_PHYS_FORCE_TERRAIN_SCALE_NEUTRAL;
+}
+
 bool VehPhysForce_IsOnSlowTerrain(const struct Driver *driver)
 {
-	const struct Terrain *terrain = VehAfterColl_GetTerrain(driver->currBlockTouching->terrain_type);
-	return terrain->speedMultiplier < VEH_PHYS_FORCE_TERRAIN_SCALE_NEUTRAL;
+	return VehPhysForce_IsSlowTerrainType(driver->currBlockTouching->terrain_type);
 }
 
 

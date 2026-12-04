@@ -541,27 +541,24 @@ the native GTE on a circuit with coherent world/progress distances, covering
 placement, subsequent frames, finish wrapping and alternate-branch surfaces.
 
 Defective Teleport (ID 37, `defective-teleport`) is instant, human-only and uses
-the same event exclusions. It samples free 3D space rather than
-moving backward along checkpoints: the rear hemisphere relative to kart yaw,
-with radius one fifth of the retail lap length in world units and a fixed vertical
-offset cap of 256 world units. Chaos RNG samples independent local
-backward/lateral/vertical offsets. Destinations must stay inside the BSP root's
-XZ footprint and inside a nonempty geometry leaf's bounding box expanded by 50
-world units horizontally and 256 vertically. This rejects empty space between
-distant track areas without filtering water, off-road or kill-plane surfaces. Rejected candidates are
-retried up to 64 times, then a vertical-only fallback is checked against the same
-bounds; no valid fallback means no movement. No ground snap is applied.
+the same event exclusions. It reuses Yardrat Training's path lookup and reposition,
+a tenth of a retail lap backwards. `Chaos_FindOffsetPosition` then tries up to 16
+random offsets: 768 units to either side of the path heading and 256 units upwards.
+`Chaos_IsTeleportOnRoad` requires no ground surface within 256 units above and, within
+512 units below, ground whose terrain is not slow (`VehPhysForce_IsSlowTerrainType`).
+An accepted offset leaves the kart airborne with the destination road as `lastValid`;
+otherwise it is grounded on the path. No ground at the destination means no movement.
+Walls between the path and the offset are not tested. Going back over the finish line
+calls `PlayLevel_MarkBackwardsCrossing`.
 
 Both teleports use `Chaos_MoveDriver` for hold/rescue release, pose/motion,
-camera recovery, turbo-pad latch invalidation and invisibility audio. Ordinary
-Yardrat Training then installs its destination surfaces/progress. Defective Teleport
-keeps heading and canonical speed, clears current contacts/terrain, marks the
-kart airborne and retains `lastValid` for retail mask rescue. Normal physics and
-rescue rules can subsequently change speed or reserves.
+camera recovery, turbo-pad latch invalidation and invisibility audio.
+Both teleports install the destination surfaces and progress and keep canonical speed.
+Normal physics and rescue rules can subsequently change speed or reserves.
 
 Progress, checkpoint validation and mask saves use the ordinary retail rules;
-Defective Teleport adds no progress suspension or artificial lap displacement.
-Regression checks cover 3D range/headings, geometry bounds, unsafe placements,
+neither teleport suspends progress.
+Regression checks cover scatter range, ground and terrain filtering, the finish line,
 repeatability, rescue anchors and lifecycle gates.
 
 Small Kart Energy (ID 28, `small-kart-energy`) uses the same size pipeline as

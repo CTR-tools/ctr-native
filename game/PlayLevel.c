@@ -124,6 +124,13 @@ static void PlayLevel_CelebrateWinner(struct GameTracker *gGT, struct Driver *wi
 	gGT->pushBuffer[driverID].fade_step = PLAYLEVEL_WINNER_FADE_STEP;
 }
 
+// The next forward crossing only clears the mark instead of completing a lap.
+void PlayLevel_MarkBackwardsCrossing(struct Driver *driver)
+{
+	driver->distanceDrivenBackwards = PLAYLEVEL_REVERSE_CROSSING_PENALTY;
+	driver->actionsFlagSet |= ACTION_BEHIND_START_LINE;
+}
+
 void PlayLevel_CrossFinishLine(struct Driver *driver, bool leadingHuman, bool coopRace)
 {
 	struct GameTracker *tracker = GAME_TRACKER;
@@ -276,8 +283,7 @@ void PlayLevel_UpdateLapStats(void)
 			    (distToFinish_curr < PLAYLEVEL_FINISHLINE_NEAR_DISTANCE) && (distToFinish_prev > PLAYLEVEL_FINISHLINE_FAR_DISTANCE))
 			{
 				// automatic backwards penalty
-				currDriver->distanceDrivenBackwards = PLAYLEVEL_REVERSE_CROSSING_PENALTY;
-				currDriver->actionsFlagSet |= ACTION_BEHIND_START_LINE;
+				PlayLevel_MarkBackwardsCrossing(currDriver);
 			}
 
 			// if player did not JUST cross finish backwards

@@ -30,6 +30,9 @@ static struct GamepadSystem s_gamepads;
 static struct Driver s_defaultDrivers[2];
 static struct QuadBlock s_teleportGround;
 static bool s_teleportGroundMissing;
+// When enabled, only probes that span this height touch the ground.
+static bool s_teleportGroundHasHeight;
+static int s_teleportGroundHeight;
 static SVec3 s_teleportProbe;
 static int s_teleportProbes;
 static bool s_allowRaceEnd;
@@ -136,10 +139,17 @@ void COLL_SearchBSP_CallbackQUADBLK(const SVec3 *top, const SVec3 *bottom, struc
 	(void)radius;
 	s_teleportProbe = (SVec3){top->x, (top->y + bottom->y) / 2, top->z};
 	s_teleportProbes++;
-	sps->boolDidTouchQuadblock = !s_teleportGroundMissing;
+	const int low = top->y < bottom->y ? top->y : bottom->y;
+	const int high = top->y < bottom->y ? bottom->y : top->y;
+	sps->boolDidTouchQuadblock = !s_teleportGroundMissing &&
+	    (!s_teleportGroundHasHeight || (s_teleportGroundHeight >= low && s_teleportGroundHeight <= high));
 	sps->hit.ptrQuadblock = &s_teleportGround;
 	sps->hit.plane.normal = (SVec3){0, FP_ONE, 0};
 	sps->Union.QuadBlockColl.hitPos = s_teleportProbe;
+	if (s_teleportGroundHasHeight)
+	{
+		sps->Union.QuadBlockColl.hitPos.y = s_teleportGroundHeight;
+	}
 }
 
 static void TestTeleportMatrix(MATRIX *matrix, s16 *normal, s32 yaw)
@@ -175,6 +185,12 @@ void BOTS_SetRotation(struct Driver *driver, int spawnYaw)
 void PlayLevel_CrossFinishLine(struct Driver *driver, bool leadingHuman, bool coopRace)
 {
 	(void)driver; (void)leadingHuman; (void)coopRace;
+	CtrTest_Bail("this fixture must not dispatch a lap crossing");
+}
+
+void PlayLevel_MarkBackwardsCrossing(struct Driver *driver)
+{
+	(void)driver;
 	CtrTest_Bail("this fixture must not dispatch a lap crossing");
 }
 #endif
