@@ -676,6 +676,14 @@ Out of Budget (ID 45, `out-of-budget`) uses the same view style to bind the
 white texture instead of each onscreen batch's texture, as the F2 debug mode
 does. It combines with X-Ray Vision.
 
+Vacuum Cleaner (ID 46, `vacuum-cleaner`) is handled by `RB_ChaosVacuum.c`.
+Each unfrozen frame, objects within `CHAOS_VACUUM_RADIUS` of an affected player
+move toward the kart. Level Wumpa, crystals, C-T-R letters and crates go through
+their retail `LInC` callback on arrival; their hitbox does not move, so they
+return to their placement afterwards or when left behind. Resting mines,
+including the driver's own, collide through their own tick and stay where they
+are left. Hard Crates drivers do not pull crates.
+
 Fresh Start (ID 32, `fresh-start`) stores per-human countdown, pending/active
 flags, light history, suspension, temporary mask and camera-blend request in
 `ChaosRestart`. Existing rescues finish, including descent, before local entry

@@ -163,7 +163,8 @@ u32 BOTS_ChangeState(struct Driver *victim, int damage, struct Driver *attacker,
 	victim->kartState = damage == 2 ? KS_BLASTED : KS_SPINNING;
 	return 1;
 }
-struct MetaDataMODEL *COLL_LevModelMeta(u32 id) { (void)id; return NULL; }
+static struct MetaDataMODEL *s_levelModelMeta;
+struct MetaDataMODEL *COLL_LevModelMeta(u32 id) { (void)id; return s_levelModelMeta; }
 
 void NativeAudio_SetPausedVoices(u32 voices, b32 pauseXA)
 {
@@ -628,6 +629,7 @@ static void CaptureLaunchVelocity(struct Driver *driver, Vec3 *velocity)
 #include <game/231/chaos/RB_ChaosReposition.c>
 #include <game/231/chaos/RB_ChaosScheduler.c>
 #include <game/231/chaos/RB_ChaosRaceHooks.c>
+#include <game/231/chaos/RB_ChaosVacuum.c>
 #undef VehPhysForce_RotAxisAngle
 #undef VehPhysCrash_ConvertVecToSpeed
 #include <game/231/chaos/RB_Chaos.c>

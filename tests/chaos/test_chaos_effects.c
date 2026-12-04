@@ -3201,6 +3201,72 @@ static void TestBottomlessBag(void)
 	Chaos_Reset();
 }
 
+static int s_vacuumCollects;
+
+static int CollectTestPickup(struct Instance *pickup, struct Thread *driverThread, struct ScratchpadStruct *collision)
+{
+	(void)driverThread;
+	CTR_TEST_CHECK(collision->Input1.modelID == DYNAMIC_PLAYER, "the vacuum collects as a player");
+	pickup->scale.x = 0;
+	s_vacuumCollects++;
+	return 1;
+}
+
+static void TestVacuumCleaner(void)
+{
+	CTR_TEST_SECTION("Vacuum Cleaner slides level objects into the affected kart");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_VACUUM_CLEANER] = true;
+	sdata->chaosSettings.enabledCount++;
+
+	struct Model model = {.id = PU_WUMPA_FRUIT};
+	struct Instance pickup = {.model = &model, .flags = DRAW_COLLISION_MASK, .scale = {0x1000, 0x1000, 0x1000}};
+	struct InstDef placement = {.ptrInstance = &pickup, .pos = {0x200, 0, 0}};
+	struct Level level = {.numInstances = 1, .ptrInstDefs = &placement};
+	struct MetaDataMODEL meta = {.LInC = CollectTestPickup};
+	struct Level *previousLevel = sdata->gGT->level1;
+	sdata->gGT->level1 = &level;
+	s_levelModelMeta = &meta;
+	s_vacuumCollects = 0;
+	pickup.matrix.t[0] = placement.pos.x;
+	struct Thread thread = {0};
+	struct Instance body = {.thread = &thread};
+	struct Instance *kart = &body;
+	struct Instance distantKart = {.matrix = {.t = {0x4000, 0, 0}}};
+	sdata->gGT->drivers[0]->instSelf = kart;
+	sdata->gGT->drivers[1]->instSelf = &distantKart;
+
+	Chaos_UpdateVacuum(sdata->gGT);
+	CTR_TEST_CHECK(pickup.matrix.t[0] == 0x200, "pickups stay put without the effect");
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_VACUUM_CLEANER, 5000), "Vacuum Cleaner activates");
+	Chaos_UpdateVacuum(sdata->gGT);
+	CTR_TEST_CHECK(pickup.matrix.t[0] == 0x200 - CHAOS_VACUUM_STEP && s_vacuumCollects == 0, "a nearby pickup slides closer");
+
+	kart->matrix.t[0] = 0x2000;
+	Chaos_UpdateVacuum(sdata->gGT);
+	CTR_TEST_CHECK(pickup.matrix.t[0] == 0x200, "a pickup left behind returns to its placement");
+
+	kart->matrix.t[0] = 0x200 + CHAOS_VACUUM_STEP;
+	Chaos_UpdateVacuum(sdata->gGT);
+	Chaos_UpdateVacuum(sdata->gGT);
+	CTR_TEST_CHECK(s_vacuumCollects == 1, "an arriving pickup is collected once");
+	CTR_TEST_CHECK(pickup.matrix.t[0] == placement.pos.x, "a collected object returns to its placement");
+
+	level.numInstances = 0;
+	struct Model beaker = {.id = STATIC_BEAKER_RED};
+	struct Instance mine = {.model = &beaker, .scale = {0x1000, 0x1000, 0x1000}, .matrix = {.t = {0x300, 0, 0}}};
+	struct MineWeapon weapon = {.instParent = kart};
+	struct Thread mineThread = {.inst = &mine, .object = &weapon, .funcThTick = RB_GenericMine_ThTick};
+	sdata->gGT->threadBuckets[MINE].thread = &mineThread;
+	Chaos_UpdateVacuum(sdata->gGT);
+	CTR_TEST_CHECK(mine.matrix.t[0] == 0x300 - CHAOS_VACUUM_STEP, "even a player's own mine slides closer");
+	sdata->gGT->threadBuckets[MINE].thread = NULL;
+
+	sdata->gGT->level1 = previousLevel;
+	Chaos_Reset();
+	s_levelModelMeta = NULL;
+}
+
 static void TestXRayVision(void)
 {
 	CTR_TEST_SECTION("X-Ray Vision follows the affected player's viewport");
@@ -4497,6 +4563,7 @@ int main(void)
 	TestReturnToSender();
 	TestBottomlessBag();
 	TestXRayVision();
+	TestVacuumCleaner();
 	TestHopInputAndCloudOwnership();
 	TestDriverApplication();
 	return CtrTest_Summary();

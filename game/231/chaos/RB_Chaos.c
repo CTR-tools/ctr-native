@@ -6,6 +6,7 @@
 #include <game/custom-characters/character_skins.h>
 #include <platform/native_audio.h>
 #include "RB_ChaosAudio.h"
+#include "RB_ChaosVacuum.h"
 #include "RB_ChaosControls.h"
 #include "RB_ChaosEffects.h"
 #include "RB_ChaosIdentity.h"
@@ -662,6 +663,7 @@ void Chaos_Update(struct GameTracker *gGT)
 		Chaos_UpdateRestarts(gGT->elapsedTimeMS);
 		Chaos_UpdateTransformations(gGT);
 		Chaos_UpdateControlAxes();
+		Chaos_UpdateVacuum(gGT);
 		Chaos_UpdateSchedule(gGT->elapsedTimeMS);
 	}
 	Chaos_RefreshExternalEffects();
