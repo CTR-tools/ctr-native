@@ -83,6 +83,7 @@ global_variable ShaderID s_previousShader = (ShaderID)-1;
 
 global_variable TextureID s_rgLutTexture = (TextureID)-1;
 global_variable TextureID s_trackMapTexture = (TextureID)-1;
+global_variable TextureID s_trackPreviewTexture;
 global_variable TextureID *s_characterIconTextures;
 global_variable size_t s_characterIconTextureCount;
 // NOTE(penta3): Single persistent VRAM texture, matching real PS1's single
@@ -313,6 +314,8 @@ void NativeRenderer_Shutdown(void)
 	NativeRenderer_DestroyTexture(s_whiteTexture);
 	NativeRenderer_DestroyTexture(s_rgLutTexture);
 	NativeRenderer_DestroyTexture(s_trackMapTexture);
+	NativeRenderer_DestroyTexture(s_trackPreviewTexture);
+	s_trackPreviewTexture = 0;
 	NativeRenderer_ClearCharacterIcons();
 	glDeleteProgram(s_packShader);
 	glDeleteProgram(s_presentVramShader);
@@ -1330,6 +1333,51 @@ SDL_Surface *NativeRenderer_TakeFrameCapture(int width, int height)
 	SDL_DestroySurface(s_frameCapture);
 	s_frameCapture = NULL;
 	return scaled;
+}
+
+unsigned int NativeRenderer_UploadTrackPreview(const unsigned char *rgb, int pitch, int width, int height)
+{
+	if (rgb == NULL || width <= 0 || height <= 0)
+	{
+		return 0;
+	}
+	u8 *rgba = SDL_malloc((size_t)width * height * 4);
+	if (rgba == NULL)
+	{
+		return 0;
+	}
+	for (int y = 0; y < height; y++)
+	{
+		for (int x = 0; x < width; x++)
+		{
+			u8 *texel = rgba + ((size_t)y * width + x) * 4;
+			SDL_memcpy(texel, rgb + (size_t)y * pitch + x * 3, 3);
+			texel[3] = NATIVE_RENDERER_RGBA_OPAQUE_ALPHA;
+		}
+	}
+	if (s_trackPreviewTexture == 0)
+	{
+		glGenTextures(1, &s_trackPreviewTexture);
+	}
+	// DR_PSYX_TEX stores the host texture handle in 24 bits.
+	if (s_trackPreviewTexture == 0 || s_trackPreviewTexture > 0xffffff)
+	{
+		SDL_free(rgba);
+		return 0;
+	}
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, s_trackPreviewTexture);
+	// Mipmaps keep the image smooth when the menu box is smaller than the file.
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+	glGenerateMipmap(GL_TEXTURE_2D);
+	SDL_free(rgba);
+	s_lastBoundTexture = (TextureID)-1;
+	return s_trackPreviewTexture;
 }
 
 u32 NativeRenderer_UploadTrackMap(const u16 *pixels)

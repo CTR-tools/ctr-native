@@ -17,7 +17,16 @@ static void WriteImportFixture(const char *dir, const char *name, const void *da
 	}
 }
 
-static u16 s_vramPreview[170 * 71];
+static int s_textureWidth, s_textureHeight;
+static unsigned char s_textureCentre[3];
+
+unsigned int NativeRenderer_UploadTrackPreview(const unsigned char *rgb, int pitch, int width, int height)
+{
+	s_textureWidth = width;
+	s_textureHeight = height;
+	memcpy(s_textureCentre, rgb + height / 2 * pitch + width / 2 * 3, sizeof(s_textureCentre));
+	return 1;
+}
 
 struct SDL_Surface *NativeRenderer_TakeFrameCapture(int width, int height)
 {
@@ -26,17 +35,12 @@ struct SDL_Surface *NativeRenderer_TakeFrameCapture(int width, int height)
 	return NULL;
 }
 
-int LoadImage(RECT16 *rect, void *data)
-{
-	memcpy(s_vramPreview, data, (size_t)rect->w * rect->h * sizeof(u16));
-	return 0;
-}
-
 static void CheckPreviews(const char *root, const char *library, const struct NativeTrackMetadata *track)
 {
 	CTR_TEST_SECTION("track previews");
 	CTR_TEST_CHECK(!NativeTrackPreview_Exists(track), "a track without a preview file has none");
-	CTR_TEST_CHECK(!NativeTrackPreview_Load(track, 0, 0, 170, 71, 1000), "a missing preview does not load");
+	struct NativeTrackPreviewImage shown;
+	CTR_TEST_CHECK(!NativeTrackPreview_Load(track, 170, 71, 1000, &shown), "a missing preview does not load");
 	char wide[900], junk[900];
 	snprintf(wide, sizeof(wide), "%s/wide.bmp", root);
 	snprintf(junk, sizeof(junk), "%s/junk.png", root);
@@ -60,8 +64,16 @@ static void CheckPreviews(const char *root, const char *library, const struct Na
 		CTR_TEST_CHECK(pixels[0] == 0 && middle[0] == 255, "a wide image is letterboxed rather than stretched");
 		SDL_DestroySurface(image);
 	}
-	CTR_TEST_CHECK(NativeTrackPreview_Load(track, 0, 0, 170, 71, 1000), "the preview loads into VRAM");
-	CTR_TEST_CHECK(s_vramPreview[35 * 170 + 85] == 0x801f, "the VRAM preview holds the image colour");
+	CTR_TEST_CHECK(NativeTrackPreview_Load(track, 170, 71, 1000, &shown), "the preview loads into a texture");
+	CTR_TEST_CHECK(s_textureWidth == NATIVE_TRACK_PREVIEW_WIDTH && s_textureHeight == NATIVE_TRACK_PREVIEW_HEIGHT && s_textureCentre[0] == 255 &&
+	               s_textureCentre[1] == 0,
+	               "the texture keeps the full resolution and colour");
+	CTR_TEST_CHECK(shown.height == 71 && shown.width < 170 && shown.x == (170 - shown.width) / 2 && shown.y == 0,
+	               "the image is placed in the box with its presented proportions");
+	struct NativeTrackPreviewImage again;
+	CTR_TEST_CHECK(NativeTrackPreview_IsCurrent(&shown) && NativeTrackPreview_Load(track, 170, 71, 1000, &again) &&
+	               !NativeTrackPreview_IsCurrent(&shown),
+	               "a later load takes over the single texture");
 
 	CTR_TEST_CHECK(NativeTrackImport_Directory(library, root, "no-track") != LNG_TRACK_RESULT_OK, "a preview alone is not a track");
 	char directory[900], copies[900];

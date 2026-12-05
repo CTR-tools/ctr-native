@@ -1,8 +1,6 @@
 #include <platform/custom-tracks/native_track_preview.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include <platform/native_renderer.h>
-#include <psx/libgte.h>
-#include <psx/libgpu.h>
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -19,6 +17,9 @@ enum
 	NATIVE_TRACK_PREVIEW_PIXEL_ASPECT_NUM = 9,
 	NATIVE_TRACK_PREVIEW_PIXEL_ASPECT_DEN = 16,
 	NATIVE_TRACK_PREVIEW_FACTOR_SCALE = 1000,
+	/* Larger author images are reduced before upload. */
+	NATIVE_TRACK_PREVIEW_TEXTURE_WIDTH = 1280,
+	NATIVE_TRACK_PREVIEW_TEXTURE_HEIGHT = 960,
 	NATIVE_TRACK_PREVIEW_CAPTURE_TIMEOUT_MS = 60 * 1000,
 };
 
@@ -286,52 +287,42 @@ int NativeTrackPreview_Import(const struct NativeTrackMetadata *track, const cha
 	return saved;
 }
 
-int NativeTrackPreview_Load(const struct NativeTrackMetadata *track, int x, int y, int width, int height, int widescreenFactor)
+static unsigned int s_previewSerial;
+
+bool NativeTrackPreview_IsCurrent(const struct NativeTrackPreviewImage *shown)
+{
+	return shown->serial == s_previewSerial;
+}
+
+int NativeTrackPreview_Load(const struct NativeTrackMetadata *track, int width, int height, int widescreenFactor,
+                            struct NativeTrackPreviewImage *shown)
 {
 	char path[NATIVE_TRACK_PREVIEW_PATH_BYTES];
-	if (width <= 0 || height <= 0 || widescreenFactor <= 0 || x < 0 || y < 0 || x + width > 1024 || y + height > 512 ||
-	    !TrackPreview_Find(track, path, sizeof(path)))
+	if (width <= 0 || height <= 0 || widescreenFactor <= 0 || !TrackPreview_Find(track, path, sizeof(path)))
 	{
 		return 0;
 	}
 	SDL_Surface *image = TrackPreview_Decode(path);
+	if (image != NULL && (image->w > NATIVE_TRACK_PREVIEW_TEXTURE_WIDTH || image->h > NATIVE_TRACK_PREVIEW_TEXTURE_HEIGHT))
+	{
+		int scaledWidth, scaledHeight;
+		TrackPreview_Fit(image->w, image->h, NATIVE_TRACK_PREVIEW_TEXTURE_WIDTH, NATIVE_TRACK_PREVIEW_TEXTURE_HEIGHT, &scaledWidth, &scaledHeight);
+		SDL_Surface *scaled = SDL_ScaleSurface(image, scaledWidth, scaledHeight, SDL_SCALEMODE_LINEAR);
+		SDL_DestroySurface(image);
+		image = scaled;
+	}
 	if (image == NULL)
 	{
 		return 0;
 	}
-	u16 *vram = malloc((size_t)width * height * sizeof(*vram));
-	if (vram == NULL)
-	{
-		SDL_DestroySurface(image);
-		return 0;
-	}
-	int imageWidth = image->w;
-	int imageHeight = image->h;
 	/* Fit the whole image, accounting for presentation and non-square pixels. */
 	long long pixelWidth = NATIVE_TRACK_PREVIEW_PIXEL_ASPECT_NUM * NATIVE_TRACK_PREVIEW_FACTOR_SCALE;
 	long long pixelHeight = (long long)NATIVE_TRACK_PREVIEW_PIXEL_ASPECT_DEN * widescreenFactor;
-	int drawWidth, drawHeight;
-	TrackPreview_Fit(imageWidth * pixelHeight, imageHeight * pixelWidth, width, height, &drawWidth, &drawHeight);
-	int offsetX = (width - drawWidth) / 2;
-	int offsetY = (height - drawHeight) / 2;
-	for (int row = 0; row < height; row++)
-	{
-		for (int column = 0; column < width; column++)
-		{
-			if (column < offsetX || column >= offsetX + drawWidth || row < offsetY || row >= offsetY + drawHeight)
-			{
-				vram[row * width + column] = 0x8000;
-				continue;
-			}
-			int sourceX = (column - offsetX) * imageWidth / drawWidth;
-			int sourceY = (row - offsetY) * imageHeight / drawHeight;
-			const unsigned char *pixel = (const unsigned char *)image->pixels + sourceY * image->pitch + sourceX * 3;
-			vram[row * width + column] = (u16)((pixel[0] >> 3) | ((pixel[1] >> 3) << 5) | ((pixel[2] >> 3) << 10) | 0x8000);
-		}
-	}
-	RECT16 rect = {(s16)x, (s16)y, (s16)width, (s16)height};
-	LoadImage(&rect, vram);
-	free(vram);
+	TrackPreview_Fit(image->w * pixelHeight, image->h * pixelWidth, width, height, &shown->width, &shown->height);
+	shown->x = (width - shown->width) / 2;
+	shown->y = (height - shown->height) / 2;
+	shown->texture = NativeRenderer_UploadTrackPreview(image->pixels, image->pitch, image->w, image->h);
+	shown->serial = ++s_previewSerial;
 	SDL_DestroySurface(image);
-	return 1;
+	return shown->texture != 0;
 }

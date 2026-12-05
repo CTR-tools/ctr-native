@@ -7,8 +7,8 @@
 #include "MM_ModelPreview.c"
 #include <platform/custom-tracks/native_track_preview.h>
 
-// A custom track's preview borrows the VRAM of the track video box, so track
-// select and content management share one size and one way of drawing it.
+// Custom track previews take the size of the track video box, so track select
+// and content management share one size and one way of drawing them.
 enum
 {
 	MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X = 3,
@@ -17,25 +17,64 @@ enum
 	MM_TRACK_VIDEO_FRAME_HEIGHT = 0x47,
 	MM_TRACK_VIDEO_ICON_INDEX = 0x3f,
 	MM_TRACK_PREVIEW_ORIGINAL_ASPECT_FACTOR = 1000,
+	// Texture coordinates are bytes, spread over the whole texture.
+	MM_TRACK_PREVIEW_UV_MAX = 255,
+	MM_TRACK_PREVIEW_UV_SIZE = 256,
+	MM_TRACK_PREVIEW_NEUTRAL_COLOR = 0x80,
+	MM_TRACK_PREVIEW_TPAGE = 0x100,
 };
 
-static int TrackPreviewImage_VramOrigin(int *x, int *y)
+static int TrackPreviewImage_Load(const struct NativeTrackMetadata *track, struct NativeTrackPreviewImage *image)
 {
-	struct Icon *icon = GAME_TRACKER->ptrIcons[MM_TRACK_VIDEO_ICON_INDEX];
-	if (icon == NULL) { return 0; }
-	u16 tpage = icon->texLayout.tpage;
-	*x = icon->texLayout.u0 + (tpage & 0xf) * 0x40 + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X;
-	*y = icon->texLayout.v0 + (tpage & 0x10) * 0x10 + ((tpage & 0x800) >> 2) + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y;
-	return 1;
+	return NativeTrackPreview_Load(track, MM_TRACK_VIDEO_FRAME_WIDTH, MM_TRACK_VIDEO_FRAME_HEIGHT, MM_TRACK_PREVIEW_ORIGINAL_ASPECT_FACTOR,
+	                               image);
 }
 
-static int TrackPreviewImage_Load(const struct NativeTrackMetadata *track, int x, int y)
+// Draws the loaded image over its black bars, squeezed around centerX in widescreen.
+static void TrackPreviewImage_DrawCustom(const RECT *target, const struct NativeTrackPreviewImage *image, int centerX)
 {
-	return NativeTrackPreview_Load(track, x, y, MM_TRACK_VIDEO_FRAME_WIDTH, MM_TRACK_VIDEO_FRAME_HEIGHT,
-	                               MM_TRACK_PREVIEW_ORIGINAL_ASPECT_FACTOR);
+	struct GameTracker *gGT = sdata_static.gGT;
+	struct PrimMem *memory = &gGT->backBuffer->primMem;
+	u32 *ot = gGT->pushBuffer_UI.ptrOT;
+	size_t needed = 2 * sizeof(DR_PSYX_TEX) + sizeof(POLY_FT4);
+	if ((uintptr_t)memory->cursor > (uintptr_t)memory->guardEnd || (uintptr_t)memory->guardEnd - (uintptr_t)memory->cursor < needed) { return; }
+
+	// OT insertion prepends: bind, draw, then reset when the chain is rendered.
+	DR_PSYX_TEX *reset = memory->cursor;
+	SetPsyXTexture(reset, 0, 0, 0);
+	AddPrim(ot, reset);
+	memory->cursor = reset + 1;
+
+	int left = target->x + image->x * target->w / MM_TRACK_VIDEO_FRAME_WIDTH;
+	int right = left + image->width * target->w / MM_TRACK_VIDEO_FRAME_WIDTH;
+	int top = target->y + image->y * target->h / MM_TRACK_VIDEO_FRAME_HEIGHT;
+	int bottom = top + image->height * target->h / MM_TRACK_VIDEO_FRAME_HEIGHT;
+	left = centerX + Widescreen_ScaleWidth(left - centerX);
+	right = centerX + Widescreen_ScaleWidth(right - centerX);
+	POLY_FT4 *poly = memory->cursor;
+	setPolyFT4(poly);
+	setRGB0(poly, MM_TRACK_PREVIEW_NEUTRAL_COLOR, MM_TRACK_PREVIEW_NEUTRAL_COLOR, MM_TRACK_PREVIEW_NEUTRAL_COLOR);
+	setXY4(poly, left, top, right, top, left, bottom, right, bottom);
+	setUV4(poly, 0, 0, MM_TRACK_PREVIEW_UV_MAX, 0, 0, MM_TRACK_PREVIEW_UV_MAX, MM_TRACK_PREVIEW_UV_MAX, MM_TRACK_PREVIEW_UV_MAX);
+	poly->tpage = MM_TRACK_PREVIEW_TPAGE;
+	poly->clut = 0;
+	AddPrim(ot, poly);
+	memory->cursor = poly + 1;
+
+	DR_PSYX_TEX *bind = memory->cursor;
+	SetPsyXTexture(bind, image->texture, MM_TRACK_PREVIEW_UV_SIZE, MM_TRACK_PREVIEW_UV_SIZE);
+	AddPrim(ot, bind);
+	memory->cursor = bind + 1;
+
+	RECT bars = *target;
+	bars.x = (s16)(centerX + Widescreen_ScaleWidth(target->x - centerX));
+	bars.w = (s16)Widescreen_ScaleWidth(target->w);
+	const Color black = MakeColor(0, 0, 0);
+	CTR_Box_DrawSolidBox(&bars, &black, ot, memory);
 }
 
-static void TrackPreviewImage_Draw(const RECT *target, int srcX, int srcY, int centerX, bool opaque)
+// The retail track video, decoded into VRAM.
+static void TrackPreviewImage_Draw(const RECT *target, int srcX, int srcY, int centerX)
 {
 	u32 *prim;
 	u32 *ot;
@@ -69,10 +108,6 @@ static void TrackPreviewImage_Draw(const RECT *target, int srcX, int srcY, int c
 		poly->x1 = centerX + Widescreen_ScaleWidth(poly->x1 - centerX);
 		poly->x2 = centerX + Widescreen_ScaleWidth(poly->x2 - centerX);
 		poly->x3 = centerX + Widescreen_ScaleWidth(poly->x3 - centerX);
-		if (opaque)
-		{
-			poly->code &= (u8)~2;
-		}
 	}
 	((POLY_FT4 *)nextPrim - 1)->tag = CtrGpu_PackOTTag(oldTag, 0x09000000);
 	gGT->backBuffer->primMem.cursor = nextPrim;
@@ -84,17 +119,16 @@ void MM_TrackPreview_DrawWindow(const RECT *window, const struct NativeTrackMeta
 	const int height = window->h - 4;
 	const int width = height * MM_TRACK_VIDEO_FRAME_WIDTH / MM_TRACK_VIDEO_FRAME_HEIGHT;
 	const int centerX = window->x + window->w / 2;
+	static struct NativeTrackPreviewImage image;
 	static int loaded;
-	int srcX, srcY;
-	bool visible = TrackPreviewImage_VramOrigin(&srcX, &srcY);
-	if (visible && reload)
+	if (reload || (loaded && !NativeTrackPreview_IsCurrent(&image)))
 	{
-		loaded = TrackPreviewImage_Load(track, srcX, srcY);
+		loaded = TrackPreviewImage_Load(track, &image);
 	}
-	if (visible && loaded)
+	if (loaded)
 	{
 		RECT target = {(s16)(centerX - width / 2), (s16)(window->y + (window->h - height) / 2), (s16)width, (s16)height};
-		TrackPreviewImage_Draw(&target, srcX, srcY, centerX, true);
+		TrackPreviewImage_DrawCustom(&target, &image, centerX);
 	}
 	else
 	{

@@ -61,7 +61,18 @@ int NativeTrackPreview_Save(const struct NativeTrackMetadata *track, struct SDL_
 int NativeTrackPreview_SaveCapture(const struct NativeTrackMetadata *track);
 /* Save a PNG, JPEG or BMP file chosen by the player. */
 int NativeTrackPreview_Import(const struct NativeTrackMetadata *track, const char *source);
-/* Decode the track's preview into a VRAM rectangle. */
-int NativeTrackPreview_Load(const struct NativeTrackMetadata *track, int x, int y, int width, int height, int widescreenFactor);
+/* The loaded preview: one host texture and where it sits inside a menu box. */
+struct NativeTrackPreviewImage
+{
+	unsigned int texture;
+	int x, y, width, height;
+	unsigned int serial;
+};
+
+/* Load the track's preview at full colour for a box measured in menu pixels. */
+int NativeTrackPreview_Load(const struct NativeTrackMetadata *track, int width, int height, int widescreenFactor,
+                            struct NativeTrackPreviewImage *shown);
+/* False once a later load has reused the texture. */
+bool NativeTrackPreview_IsCurrent(const struct NativeTrackPreviewImage *shown);
 
 #endif

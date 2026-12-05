@@ -67,6 +67,7 @@ static struct MainMenu_LevelRow *s_raceTracks;
 static s16 s_raceTrackCount;
 static int s_previewTrackID = -1;
 static int s_previewLoaded;
+static struct NativeTrackPreviewImage s_previewImage;
 static struct NativeTrackMap s_customMap;
 static struct Icon s_customMapIcons[2];
 static int s_customMapTrackID = -1;
@@ -311,22 +312,18 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 		MM_TRACK_VIDEO_STATE_CURR = MM_TRACK_VIDEO_ICON;
 		MM_TRACK_VIDEO_STATE_PREV = MM_TRACK_VIDEO_ICON;
 		int drawn = 0;
-		int srcX, srcY;
-		if (TrackPreviewImage_VramOrigin(&srcX, &srcY))
+		if (s_previewTrackID != selectMenu[trackIndex].levID || (s_previewLoaded && !NativeTrackPreview_IsCurrent(&s_previewImage)))
 		{
-			if (s_previewTrackID != selectMenu[trackIndex].levID)
-			{
-				s_previewTrackID = selectMenu[trackIndex].levID;
-				s_previewLoaded = TrackPreviewImage_Load(NativeTrackRegistry_Get(NativeTrackLibrary_Current(), s_previewTrackID), srcX, srcY);
-			}
-			if (s_previewLoaded && r->x >= 0 && r->y >= 0 && r->x + r->w <= MM_TRACK_VIDEO_SCREEN_W && r->y + r->h <= MM_TRACK_VIDEO_SCREEN_H)
-			{
-				RECT target = {(s16)(r->x + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X), (s16)(r->y + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y),
-				               MM_TRACK_VIDEO_FRAME_WIDTH, MM_TRACK_VIDEO_FRAME_HEIGHT};
-				// The widescreen squeeze stays centred on the video box.
-				TrackPreviewImage_Draw(&target, srcX, srcY, r->x + r->w / 2, true);
-				drawn = 1;
-			}
+			s_previewTrackID = selectMenu[trackIndex].levID;
+			s_previewLoaded = TrackPreviewImage_Load(NativeTrackRegistry_Get(NativeTrackLibrary_Current(), s_previewTrackID), &s_previewImage);
+		}
+		if (s_previewLoaded)
+		{
+			RECT target = {(s16)(r->x + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X), (s16)(r->y + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y),
+			               MM_TRACK_VIDEO_FRAME_WIDTH, MM_TRACK_VIDEO_FRAME_HEIGHT};
+			// The widescreen squeeze stays centred on the video box.
+			TrackPreviewImage_DrawCustom(&target, &s_previewImage, r->x + r->w / 2);
+			drawn = 1;
 		}
 		if (!drawn)
 		{
@@ -384,7 +381,7 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 				RECT target = {(s16)(r->x + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X), (s16)(r->y + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y),
 				               MM_TRACK_VIDEO_FRAME_WIDTH, MM_TRACK_VIDEO_FRAME_HEIGHT};
 				TrackPreviewImage_Draw(&target, srcX + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X, srcY + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y,
-				                       r->x + r->w / 2, false);
+				                       r->x + r->w / 2);
 			}
 		}
 	}
