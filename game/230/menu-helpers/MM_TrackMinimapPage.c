@@ -30,14 +30,15 @@ struct TrackMinimapPageState
 };
 
 static struct TrackMinimapPageState s_trackMinimapPage;
+/* Only to learn which images exist. */
+static struct NativeTrackMap s_trackMinimapProbe;
 
 static void TrackMinimapPage_Refresh(const struct NativeTrackMetadata *track)
 {
-	static struct NativeTrackMap map;
 	s_trackMinimapPage.offered[NATIVE_TRACK_MAP_ORIGINAL] = true;
 	for (int choice = NATIVE_TRACK_MAP_DETAILED; choice < NATIVE_TRACK_MAP_CHOICES; choice++)
 	{
-		s_trackMinimapPage.offered[choice] = NativeTrackMinimap_Load(track, choice, &map);
+		s_trackMinimapPage.offered[choice] = NativeTrackMinimap_Load(track, choice, &s_trackMinimapProbe);
 	}
 	MM_TrackMinimap_LoadWindow(track);
 	s_trackMinimapPage.choice = track->minimap;
@@ -46,9 +47,8 @@ static void TrackMinimapPage_Refresh(const struct NativeTrackMetadata *track)
 
 static void TrackMinimapPage_Open(const struct NativeTrackMetadata *track)
 {
-	static struct NativeTrackMap original;
 	s_trackMinimapPage = (struct TrackMinimapPageState){.open = true,
-	    .hasOriginal = NativeTrackMinimap_Load(track, NATIVE_TRACK_MAP_ORIGINAL, &original)};
+	    .hasOriginal = NativeTrackMinimap_Load(track, NATIVE_TRACK_MAP_ORIGINAL, &s_trackMinimapProbe)};
 	TrackMinimapPage_Refresh(track);
 }
 

@@ -6,10 +6,6 @@
 enum
 {
 	UI_CUSTOM_MAP_TPAGE = 0x100,
-	UI_CUSTOM_MAP_BOTTOM = 195,
-	/* Where authored maps put their origin relative to the image. */
-	UI_CUSTOM_MAP_ORIGIN_X = -4,
-	UI_CUSTOM_MAP_ORIGIN_Y = UI_MAP_ICON_Y_OFFSET - 1,
 };
 
 static u32 s_trackMapUploads;
@@ -65,27 +61,6 @@ void TrackMapImage_EndDraw(const struct TrackMapImage *image)
 	memory->cursor = bind + 1;
 }
 
-/* Places the HUD projection over the image in the bottom right corner. */
-static void UI_CustomMap_Project(const struct NativeTrackMinimap *generated)
-{
-	struct UIMap *map = &s_raceMapMetadata.map;
-	*map = (struct UIMap){.worldEndX = generated->worldEndX,
-	                      .worldEndY = generated->worldEndY,
-	                      .worldStartX = generated->worldStartX,
-	                      .worldStartY = generated->worldStartY,
-	                      .iconSizeX = (s16)generated->map.width,
-	                      .iconSizeY = (s16)generated->map.topHeight,
-	                      .mode = (s16)generated->mode};
-	s_raceMapMetadata.topHalfMode = 0;
-	int startX, startY, endX, endY;
-	UI_Map_WorldOffset(map, map->worldStartX, map->worldStartY, &startX, &startY);
-	UI_Map_WorldOffset(map, map->worldEndX, map->worldEndY, &endX, &endY);
-	int originX = UI_MAP_RIGHT_EDGE - generated->map.width - (startX < endX ? startX : endX);
-	int originY = UI_CUSTOM_MAP_BOTTOM - generated->map.height - (startY < endY ? startY : endY);
-	map->iconStartX = (s16)(originX + UI_CUSTOM_MAP_ORIGIN_X);
-	map->iconStartY = (s16)(originY + UI_CUSTOM_MAP_ORIGIN_Y);
-}
-
 void UI_CustomMap_Load(int levelID)
 {
 	s_raceMapActive = false;
@@ -95,13 +70,12 @@ void UI_CustomMap_Load(int levelID)
 		return;
 	}
 	static struct NativeTrackMinimap generated;
-	if (!NativeTrackMinimap_LoadGenerated(track, track->minimap, &generated) || generated.worldEndX <= generated.worldStartX ||
-	    generated.worldEndY <= generated.worldStartY)
+	if (!NativeTrackMinimap_LoadGenerated(track, track->minimap, &generated))
 	{
 		return;
 	}
 	s_raceMapImage.map = generated.map;
-	UI_CustomMap_Project(&generated);
+	UI_CustomMap_Project(&generated, &s_raceMapMetadata);
 	s_raceMapActive = TrackMapImage_Upload(&s_raceMapImage);
 }
 

@@ -3,6 +3,7 @@
 #include "UI_Reward.c"
 #include "UI_Convert.c"
 #include "UI_Instance.c"
+#include "UI_MapProjection.c"
 #include "UI_Map.c"
 #include "UI_CustomMap.c"
 #include "UI_Icon.c"

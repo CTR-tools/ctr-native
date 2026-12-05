@@ -20,7 +20,6 @@ enum
 	TRACK_MINIMAP_MAX_QUADS = 0x10000,
 	TRACK_MINIMAP_MAX_NODES = 256,
 	TRACK_MINIMAP_CORNERS = 4,
-	/* The largest image, within the map texture. */
 	/* The widest and the tallest retail race maps. */
 	TRACK_MINIMAP_BOX_WIDTH = 95,
 	TRACK_MINIMAP_BOX_HEIGHT = 94,
@@ -689,10 +688,11 @@ bool NativeTrackMinimap_LoadChosen(const struct NativeTrackMetadata *track, stru
 
 bool NativeTrackMinimap_Prepare(const struct NativeTrackMetadata *track, NativeTrackMinimapSlowTerrain isSlow)
 {
-	char path[TRACK_MINIMAP_PATH_BYTES];
-	SDL_PathInfo info;
-	if (track == NULL || !TrackMinimap_Path(track, path, sizeof(path)) || SDL_GetPathInfo(path, &info) ||
-	    !NativeTrackMinimap_GenerateTrack(track, isSlow))
+	struct NativeTrackMinimap *existing = malloc(sizeof(*existing));
+	bool usable = existing != NULL && NativeTrackMinimap_LoadGenerated(track, NATIVE_TRACK_MAP_DETAILED, existing) &&
+	              NativeTrackMinimap_LoadGenerated(track, NATIVE_TRACK_MAP_SIMPLE, existing);
+	free(existing);
+	if (usable || !NativeTrackMinimap_GenerateTrack(track, isSlow))
 	{
 		return false;
 	}

@@ -82,7 +82,8 @@ absent.
 
 `game/UI/UI_CustomMap.c` owns the shared host texture used by menus and HUD;
 `TrackMapImage_IsCurrent` tells a caller that another upload has replaced its
-image. At level load it prepares the chosen generated map and its `struct UIMap`
+image. `UI_MapProjection.c` places world positions on a minimap. At level load
+`UI_CustomMap.c` prepares the chosen generated map and its `struct UIMap`
 projection, which `UI_Map_Metadata` returns instead of the level's metadata. If
 the file cannot be used, the level's own map is drawn.
 

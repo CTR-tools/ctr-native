@@ -11,7 +11,6 @@ enum UIMapConstants
 	UI_MAP_TPAGE_BLEND_MASK = 0xff9f,
 	UI_MAP_TPAGE_BLEND_SHIFT = 5,
 	UI_MAP_SEMI_TRANS_CODE_BIT = 2,
-	UI_MAP_ICON_Y_OFFSET = 0x10,
 	UI_MAP_3P_OFFSET_X = 60,
 	UI_MAP_3P_OFFSET_Y = 10,
 	UI_MAP_PLAYER_ICON_AI = 0x31,
@@ -23,7 +22,6 @@ enum UIMapConstants
 	UI_MAP_ARROW_ROT_FLAG = 0x1000,
 	UI_MAP_ICON_SCALE = 0x1000,
 	UI_MAP_ADV_ARROW_SCALE = 0x800,
-	UI_MAP_RIGHT_EDGE = 500,
 };
 
 
@@ -137,42 +135,6 @@ void UI_Map_DrawMap_ExtraFunc(struct Icon *icon, POLY_FT4 *p, s16 posX, s16 empt
 	p->code |= UI_MAP_SEMI_TRANS_CODE_BIT;
 
 	AddPrim(otMem, p);
-}
-
-void UI_Map_WorldOffset(const struct UIMap *map, int worldX, int worldY, int *addX, int *addY)
-{
-	// rendering mode (forward, sideways, etc)
-	s16 mode = map->mode;
-	int worldRangeX = map->worldEndX - map->worldStartX;
-	int worldRangeY = map->worldEndY - map->worldStartY;
-
-	if (mode == UI_MAP_MODE_0_DEGREES)
-	{
-		// 0 degrees
-		*addX = (worldX * map->iconSizeX) / worldRangeX;
-		*addY = (worldY * map->iconSizeY * 2) / worldRangeY;
-	}
-
-	else if (mode == UI_MAP_MODE_90_DEGREES)
-	{
-		// 90 degrees
-		*addX = -(worldY * map->iconSizeX) / worldRangeY;
-		*addY = (worldX * map->iconSizeY * 2) / worldRangeX;
-	}
-
-	else if (mode == UI_MAP_MODE_180_DEGREES)
-	{
-		// 180 degrees
-		*addX = -(worldX * map->iconSizeX) / worldRangeX;
-		*addY = -(worldY * map->iconSizeY * 2) / worldRangeY;
-	}
-
-	else
-	{
-		// 270 degrees
-		*addX = (worldY * map->iconSizeX) / worldRangeY;
-		*addY = -(worldX * map->iconSizeY * 2) / worldRangeX;
-	}
 }
 
 void UI_Map_GetIconPos(struct UIMap *map, int *posX, int *posY)

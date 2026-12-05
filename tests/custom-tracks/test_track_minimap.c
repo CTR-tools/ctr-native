@@ -5,6 +5,7 @@
 #include <platform/custom-tracks/native_track_validate.c>
 #include <platform/custom-tracks/native_track_map.c>
 #include <platform/custom-tracks/native_track_minimap.c>
+#include <game/UI/UI_MapProjection.c>
 
 static char s_trackFolder[700];
 
@@ -125,6 +126,37 @@ static int Lit(const struct NativeTrackMinimap *map)
 	return lit;
 }
 
+/* The image pixel under a world position, as the race HUD places a dot there. */
+static void HudPixel(const struct NativeTrackMinimap *map, int x, int z, int *px, int *py)
+{
+	struct UIMapSpawnMetadata metadata;
+	UI_CustomMap_Project(map, &metadata);
+	int addX, addY;
+	UI_Map_WorldOffset(&metadata.map, x, z, &addX, &addY);
+	*px = metadata.map.iconStartX + addX - UI_CUSTOM_MAP_ORIGIN_X - (UI_MAP_RIGHT_EDGE - map->map.width);
+	*py = metadata.map.iconStartY + addY - UI_CUSTOM_MAP_ORIGIN_Y - (UI_CUSTOM_MAP_BOTTOM - map->map.height);
+}
+
+static void TestProjection(const struct NativeTrackMinimap *generated)
+{
+	CTR_TEST_SECTION("race HUD projection of a generated minimap");
+	for (int mode = 0; mode < UI_MAP_MODES; mode++)
+	{
+		const struct NativeTrackMinimap map = {.map = {.width = 60, .height = 80, .topHeight = 40}, .mode = mode,
+		                                       .worldStartX = -3000, .worldStartY = 1000, .worldEndX = 5000, .worldEndY = 7000};
+		int ax, ay, bx, by;
+		HudPixel(&map, map.worldStartX, map.worldStartY, &ax, &ay);
+		HudPixel(&map, map.worldEndX, map.worldEndY, &bx, &by);
+		/* The game's integer division may drop a pixel at one end. */
+		CTR_TEST_CHECK((ax < bx ? ax : bx) == 0 && abs(abs(bx - ax) - map.map.width) <= 1 && (ay < by ? ay : by) == 0 &&
+		               abs(abs(by - ay) - map.map.height) <= 1,
+		               "the world rectangle covers the image in every quarter turn");
+	}
+	int px, py;
+	HudPixel(generated, 0, -4000, &px, &py);
+	CTR_TEST_CHECK(Pixel(generated, px, py), "a kart on the route is shown on the drawn route");
+}
+
 int main(void)
 {
 	static struct NativeTrackMinimap maps[NATIVE_TRACK_MINIMAP_STYLES], plain[NATIVE_TRACK_MINIMAP_STYLES], read;
@@ -150,6 +182,7 @@ int main(void)
 	               memcmp(maps, plain, sizeof(maps)) == 0,
 	               "slow terrain and surfaces away from the route are left out");
 	CTR_TEST_CHECK(!NativeTrackMinimap_Generate(maps, s_lev, 64, IsSlow), "a truncated level is rejected");
+	TestProjection(&plain[NATIVE_TRACK_MINIMAP_SIMPLE]);
 	Write32(s_lev + 4 + offsetof(struct Level, cnt_restart_points), 0);
 	CTR_TEST_CHECK(!NativeTrackMinimap_Generate(maps, s_lev, sizeof(s_lev), IsSlow), "a level without a route is rejected");
 
@@ -184,6 +217,8 @@ int main(void)
 	               NativeTrackMinimap_LoadChosen(&track, &image) == false,
 	               "an imported track without a map gets one to show");
 	CTR_TEST_CHECK(!NativeTrackMinimap_Prepare(&track, IsSlow), "existing images are kept");
+	CTR_TEST_CHECK(SDL_SaveFile(generated, "CTRM", 4) && NativeTrackMinimap_Prepare(&track, IsSlow),
+	               "unreadable images are generated again");
 	const struct NativeTrackMetadata chosen = {.levPath = levPath, .vrmPath = levPath, .minimap = NATIVE_TRACK_MAP_SIMPLE};
 	CTR_TEST_CHECK(NativeTrackMinimap_LoadChosen(&chosen, &image) &&
 	               memcmp(&image, &plain[NATIVE_TRACK_MINIMAP_SIMPLE].map, sizeof(image)) == 0,

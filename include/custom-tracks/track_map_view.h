@@ -2,7 +2,7 @@
 #define CTR_TRACK_MAP_VIEW_H
 
 #include <common.h>
-#include <platform/custom-tracks/native_track_map.h>
+#include <platform/custom-tracks/native_track_minimap.h>
 
 /* A custom track's minimap in the shared host texture, drawn like a retail one. */
 struct TrackMapImage
@@ -27,6 +27,8 @@ void UI_CustomMap_Load(int levelID);
 const struct TrackMapImage *UI_CustomMap_Image(void);
 /* The metadata the HUD projects with: the generated one, else the level's. */
 struct UIMapSpawnMetadata *UI_Map_Metadata(void);
+/* The HUD projection over a generated image in the bottom right corner. */
+void UI_CustomMap_Project(const struct NativeTrackMinimap *generated, struct UIMapSpawnMetadata *metadata);
 /* Screen offset of a world position from the map's origin. */
 void UI_Map_WorldOffset(const struct UIMap *map, int worldX, int worldY, int *addX, int *addY);
 
