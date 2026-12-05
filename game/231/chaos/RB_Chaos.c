@@ -245,6 +245,7 @@ void Chaos_Reset(void)
 					Chaos_EndRestartHold(&sdata->chaosRuntime.restart[i], driver);
 				}
 				Chaos_ResetKartScale(driver);
+				Chaos_EndGhost(driver);
 				if (i < (int)len(sdata->chaosRuntime.engineClassChanged) && sdata->chaosRuntime.engineClassChanged[i])
 				{
 					const int defaultClass = Character_DriverEngine(driver->driverID);
@@ -671,6 +672,8 @@ void Chaos_Update(struct GameTracker *gGT)
 		Chaos_TickCooldowns(gGT->elapsedTimeMS);
 	}
 	Chaos_TickActivations(gGT->elapsedTimeMS);
+	// Runs through a time stop for the drivers it leaves unfrozen.
+	Chaos_UpdateButterfingers(gGT);
 	if (!wasTimeStopped)
 	{
 		Chaos_UpdateRestarts(gGT->elapsedTimeMS);

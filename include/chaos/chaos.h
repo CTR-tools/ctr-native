@@ -102,7 +102,6 @@ void Chaos_StopAtWall(const struct Driver *driver, const struct ScratchpadStruct
 bool Chaos_IgnoresContact(const struct Thread *source, const struct Thread *target);
 // True when the damage must not apply now.
 bool Chaos_InterceptDriverDamage(struct Driver *victim, int damage, struct Driver *attacker, int reason);
-// True while sounds are being raised on behalf of a ghost.
 void Chaos_ApplyCrateRules(struct Driver *driver, struct Instance *crateInst);
 // Hitbox response for a driver touching a full-size crate, or CHAOS_HARD_CRATE_NONE to leave the crate to retail.
 enum { CHAOS_HARD_CRATE_NONE = -1 };

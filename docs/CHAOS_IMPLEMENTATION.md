@@ -436,7 +436,8 @@ at third-drift-boost fire level if no boost remains. Reserve losses share
 U-turn and rescue resets. `COLL_MOVED_ScrubImpact` skips clearing reserves and
 `turbo_outsideTimer` for drivers protected by Too Boosted To Fail. While braking off a
 turbo pad, `Chaos_UpdateBrakeReserves` sets the reserves aside in `reservesSetAside`
-and restores them on release or when the effect ends; a reset discards them.
+adds any grants received meanwhile, and restores the total on release or when the effect
+ends; a reset discards them.
 `VehFire_Increment` applies the original reserve grants directly, without
 checking Chaos protection.
 

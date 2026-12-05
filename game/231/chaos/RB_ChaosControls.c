@@ -5,7 +5,7 @@
 
 enum
 {
-	CHAOS_BUTTERFINGERS_DELAY_MS = 1000,
+	CHAOS_BUTTERFINGERS_DELAY_MS = 500,
 	CHAOS_STICK_CENTER = 0x80,
 	CHAOS_STICK_RANGE = 0x80,
 	CHAOS_WOBBLE_RANGE_NUMERATOR = 3,
@@ -169,25 +169,37 @@ static void Chaos_ApplyPlayerInputRules(int player, const struct Driver *driver,
 	}
 }
 
+static bool Chaos_IsButterfingersArmed(const struct Driver *driver)
+{
+	return driver != NULL && driver->driverID < (int)len(sdata->chaosRuntime.heldItemMS) &&
+	    driver->heldItemID != HELD_ITEM_NONE && driver->heldItemID != HELD_ITEM_ROULETTE &&
+	    driver->itemRollTimer == 0 && driver->noItemTimer == 0 &&
+	    Chaos_IsActiveForDriver(CHAOS_EFFECT_BUTTERFINGERS, driver);
+}
+
+void Chaos_UpdateButterfingers(struct GameTracker *gGT)
+{
+	for (int player = 0; player < (int)len(sdata->chaosRuntime.heldItemMS); player++)
+	{
+		const struct Driver *driver = gGT->drivers[player];
+		s16 *heldMS = &sdata->chaosRuntime.heldItemMS[player];
+		if (!Chaos_IsButterfingersArmed(driver))
+		{
+			*heldMS = 0;
+		}
+		else if (*heldMS < CHAOS_BUTTERFINGERS_DELAY_MS &&
+		    (driver->instSelf == NULL || !Chaos_ShouldFreezeThread(driver->instSelf->thread)))
+		{
+			*heldMS += gGT->elapsedTimeMS;
+		}
+	}
+}
+
 // Butterfingers presses the fire button once an item has been ready for a moment.
 static void Chaos_DropHeldItem(const struct Driver *driver, struct GamepadBuffer *pad)
 {
-	if (driver == NULL || driver->driverID >= (int)len(sdata->chaosRuntime.heldItemMS))
-	{
-		return;
-	}
-	s16 *heldMS = &sdata->chaosRuntime.heldItemMS[driver->driverID];
-	const bool ready = driver->heldItemID != HELD_ITEM_NONE && driver->heldItemID != HELD_ITEM_ROULETTE &&
-	    driver->itemRollTimer == 0 && driver->noItemTimer == 0;
-	if (!ready || !Chaos_IsActiveForDriver(CHAOS_EFFECT_BUTTERFINGERS, driver))
-	{
-		*heldMS = 0;
-	}
-	else if (*heldMS < CHAOS_BUTTERFINGERS_DELAY_MS)
-	{
-		*heldMS += GAME_TRACKER->elapsedTimeMS;
-	}
-	else
+	if (Chaos_IsButterfingersArmed(driver) &&
+	    sdata->chaosRuntime.heldItemMS[driver->driverID] >= CHAOS_BUTTERFINGERS_DELAY_MS)
 	{
 		// Repeats until the kart is able to fire.
 		pad->buttonsTapped |= BTN_CIRCLE;

@@ -250,6 +250,18 @@ static void TestBrakeReserves(void)
 	Chaos_UpdateBrakeReserves(human, false);
 	CTR_TEST_CHECK_EQ(human->reserves, 2500, "restoring happens once");
 	Chaos_UpdateBrakeReserves(human, true);
+	human->reserves = 400;
+	Chaos_UpdateBrakeReserves(human, true);
+	human->reserves = 100;
+	Chaos_UpdateBrakeReserves(human, false);
+	CTR_TEST_CHECK_EQ(human->reserves, 3000, "boosts granted while braking or on release add to the reserves");
+	human->reserves = INT16_MAX;
+	Chaos_UpdateBrakeReserves(human, true);
+	human->reserves = 400;
+	Chaos_UpdateBrakeReserves(human, false);
+	CTR_TEST_CHECK_EQ(human->reserves, INT16_MAX, "the sum saturates");
+	human->reserves = 2500;
+	Chaos_UpdateBrakeReserves(human, true);
 	Chaos_Reset();
 	Chaos_UpdateBrakeReserves(human, false);
 	CTR_TEST_CHECK_EQ(human->reserves, 0, "a reset discards reserves set aside by the brake");

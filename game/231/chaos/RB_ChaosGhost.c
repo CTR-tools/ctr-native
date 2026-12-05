@@ -145,6 +145,17 @@ static void Chaos_SetGhostLook(struct Driver *driver, bool ghost)
 	}
 }
 
+void Chaos_EndGhost(struct Driver *driver)
+{
+	if (!Chaos_IsGhost(driver) || driver->instSelf == NULL)
+	{
+		return;
+	}
+	sdata->chaosRuntime.ghost[driver->driverID] = false;
+	Chaos_SetGhostCollision(driver, false);
+	Chaos_SetGhostLook(driver, false);
+}
+
 void Chaos_UpdateGhosts(struct GameTracker *gGT)
 {
 	for (int player = 0; player < gGT->numPlyrCurrGame && player < CHAOS_MAX_HUMAN_PLAYERS; player++)
@@ -164,9 +175,7 @@ void Chaos_UpdateGhosts(struct GameTracker *gGT)
 		}
 		else if (*ghost && !Chaos_IsGhostInsideSomething(gGT, driver))
 		{
-			*ghost = false;
-			Chaos_SetGhostCollision(driver, false);
-			Chaos_SetGhostLook(driver, false);
+			Chaos_EndGhost(driver);
 		}
 	}
 }

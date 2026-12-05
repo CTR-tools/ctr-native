@@ -3339,6 +3339,14 @@ static void TestGhosting(void)
 	CTR_TEST_CHECK(!Chaos_IsGhost(&human) && (kart.flags & GHOST_DRAW_TRANSPARENT) == 0, "a clear kart turns solid");
 	CTR_TEST_CHECK((thread.flags & THREAD_FLAG_DISABLE_COLLISION) == 0, "a solid kart collides again");
 	Chaos_Reset();
+
+	// A reset while ghosting leaves the kart solid.
+	Chaos_BeginRace(&s_tracker);
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_GHOSTING, 5000), "Ghosting activates again");
+	Chaos_UpdateGhosts(&s_tracker);
+	Chaos_Reset();
+	CTR_TEST_CHECK((kart.flags & GHOST_DRAW_TRANSPARENT) == 0 && (thread.flags & THREAD_FLAG_DISABLE_COLLISION) == 0,
+	               "a reset restores the ghost's look and collision");
 }
 
 static void TestNitroFueled(void)
@@ -3410,7 +3418,7 @@ static void TestTiltPanic(void)
 
 static void TestButterfingers(void)
 {
-	CTR_TEST_SECTION("Butterfingers fires a held item after a second");
+	CTR_TEST_SECTION("Butterfingers fires a held item after half a second");
 	SetupRace(CHAOS_TRIGGER_EXTERNAL);
 	sdata->chaosSettings.effects[CHAOS_EFFECT_BUTTERFINGERS] = true;
 	sdata->chaosSettings.enabledCount++;
@@ -3422,22 +3430,26 @@ static void TestButterfingers(void)
 	driver->noItemTimer = 0;
 	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_BUTTERFINGERS, 5000), "Butterfingers activates");
 
+	Chaos_UpdateButterfingers(sdata->gGT);
 	Chaos_ApplyInputRules(driver, &pad);
 	Chaos_ApplyInputRules(driver, &pad);
-	CTR_TEST_CHECK((pad.buttonsTapped & BTN_CIRCLE) == 0, "the item stays for a second");
+	CTR_TEST_CHECK((pad.buttonsTapped & BTN_CIRCLE) == 0, "repeated input reads do not advance the timer");
+	Chaos_UpdateButterfingers(sdata->gGT);
 	Chaos_ApplyInputRules(driver, &pad);
 	CTR_TEST_CHECK((pad.buttonsTapped & BTN_CIRCLE) != 0, "then the fire button is pressed");
 
 	pad.buttonsTapped = 0;
 	driver->noItemTimer = 5;
-	Chaos_ApplyInputRules(driver, &pad);
+	Chaos_UpdateButterfingers(sdata->gGT);
 	driver->noItemTimer = 0;
+	Chaos_UpdateButterfingers(sdata->gGT);
 	Chaos_ApplyInputRules(driver, &pad);
 	CTR_TEST_CHECK((pad.buttonsTapped & BTN_CIRCLE) == 0, "the next item of a stack waits again");
 
 	driver->heldItemID = HELD_ITEM_NONE;
 	for (int i = 0; i < 4; i++)
 	{
+		Chaos_UpdateButterfingers(sdata->gGT);
 		Chaos_ApplyInputRules(driver, &pad);
 	}
 	CTR_TEST_CHECK((pad.buttonsTapped & BTN_CIRCLE) == 0, "empty hands press nothing");

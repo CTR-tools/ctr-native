@@ -65,6 +65,12 @@ static int Chaos_KeepReserves(const struct Driver *driver, int reserves)
 	return reserves < driver->reserves ? driver->reserves : reserves;
 }
 
+static s16 Chaos_AddReserves(s16 setAside, s16 granted)
+{
+	const int total = setAside + granted;
+	return (s16)(total > INT16_MAX ? INT16_MAX : total);
+}
+
 static u32 Chaos_PreventHopping(struct Driver *driver, u32 actions)
 {
 	driver->jump_TenBuffer = 0;
@@ -180,6 +186,7 @@ int Chaos_ReservesForDriver(const struct Driver *driver, int reserves)
 }
 
 // Braking sets the frozen reserves aside so the brake works; they return once it is released or the effect ends.
+// Boosts granted meanwhile add to them.
 void Chaos_UpdateBrakeReserves(struct Driver *driver, bool braking)
 {
 	if (driver->driverID >= (int)len(sdata->chaosRuntime.reservesSetAside))
@@ -191,13 +198,13 @@ void Chaos_UpdateBrakeReserves(struct Driver *driver, bool braking)
 	{
 		if (driver->reserves > 0)
 		{
-			*setAside = driver->reserves;
+			*setAside = Chaos_AddReserves(*setAside, driver->reserves);
 			driver->reserves = 0;
 		}
 	}
 	else if (*setAside != 0)
 	{
-		driver->reserves = (s16)Chaos_KeepReserves(driver, *setAside);
+		driver->reserves = Chaos_AddReserves(*setAside, driver->reserves);
 		*setAside = 0;
 	}
 }

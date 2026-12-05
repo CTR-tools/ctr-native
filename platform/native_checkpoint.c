@@ -1836,7 +1836,6 @@ internal void NativeCheckpoint_RelocateGameTrackerPointers(const struct NativeCh
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &gGT->otSwapchainDB[i]);
 	}
 
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &gGT->ptrRenderBucketInstance);
 	NativeCheckpoint_RelocateJitPool(oldHeader, liveHeader, &gGT->JitPools.thread);
 	NativeCheckpoint_RelocateJitPool(oldHeader, liveHeader, &gGT->JitPools.instance);
 	NativeCheckpoint_RelocateJitPool(oldHeader, liveHeader, &gGT->JitPools.smallStack);
