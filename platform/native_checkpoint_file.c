@@ -395,15 +395,15 @@ int NativeCheckpointFile_ReadRecord(const char *path, u32 checkpointIndex, void 
 
 		if (record.checkpointIndex == checkpointIndex)
 		{
-			if (record.payloadSize != (u32)payloadSize)
+			if (record.payloadSize > (u32)payloadSize)
 			{
 				goto cleanup;
 			}
-			if (!NativeCheckpointFile_ReadExact(file, payload, (size_t)payloadSize))
+			if (!NativeCheckpointFile_ReadExact(file, payload, record.payloadSize))
 			{
 				goto cleanup;
 			}
-			if (NativeCheckpointFile_Checksum(payload, payloadSize) != record.checksum)
+			if (NativeCheckpointFile_Checksum(payload, (int)record.payloadSize) != record.checksum)
 			{
 				goto cleanup;
 			}
@@ -479,15 +479,15 @@ int NativeCheckpointFile_ReadSingle(const char *path, void *payload, int payload
 	{
 		goto cleanup;
 	}
-	if ((record.payloadOffset != (u32)(sizeof(header) + sizeof(record))) || (record.payloadSize != (u32)payloadSize))
+	if ((record.payloadOffset != (u32)(sizeof(header) + sizeof(record))) || (record.payloadSize == 0) || (record.payloadSize > (u32)payloadSize))
 	{
 		goto cleanup;
 	}
-	if (!NativeCheckpointFile_ReadExact(file, payload, (size_t)payloadSize))
+	if (!NativeCheckpointFile_ReadExact(file, payload, record.payloadSize))
 	{
 		goto cleanup;
 	}
-	if (NativeCheckpointFile_Checksum(payload, payloadSize) != record.checksum)
+	if (NativeCheckpointFile_Checksum(payload, (int)record.payloadSize) != record.checksum)
 	{
 		goto cleanup;
 	}

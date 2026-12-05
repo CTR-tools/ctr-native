@@ -73,44 +73,6 @@ static int MainInit_GetRenderListSize(const struct MainInitPoolSpec *specs, int 
 	return 0;
 }
 
-// Called after level assets are loaded, before pools and viewport lists are created.
-int MainInit_GetPlayerModelMemoryReserve(struct GameTracker *gGT)
-{
-	struct MainInitPoolSpec specs[MAIN_INIT_POOL_COUNT];
-	MainInit_GetPoolSpecs(gGT, specs);
-	int bytes = 0;
-	for (int i = 0; i < MAIN_INIT_POOL_COUNT; i++)
-	{
-		bytes += MEMPACK_ALIGN_SIZE(specs[i].count * specs[i].itemSize);
-		if (specs[i].pool == &gGT->JitPools.thread || specs[i].pool == &gGT->JitPools.particle)
-		{
-			// Chaos attribution allocates one owner byte for each of these slots.
-			bytes += MEMPACK_ALIGN_SIZE(specs[i].count);
-		}
-	}
-	int numPlayers = gGT->numPlyrCurrGame;
-	bytes += MEMPACK_ALIGN_SIZE(MainInit_GetRenderListSize(specs, numPlayers));
-	bytes += numPlayers * MEMPACK_ALIGN_SIZE(MainDB_GetClipSize(gGT->levelID, numPlayers) << 2);
-	if (gGT->level1 != NULL && gGT->level1->ptr_mesh_info != NULL &&
-	    gGT->level1->visMem != NULL)
-	{
-		struct Level *level = gGT->level1;
-		struct mesh_info *mesh = level->ptr_mesh_info;
-		if (mesh->bspRoot != NULL && ((gGT->gameMode1 & ADVENTURE_ARENA) == 0 || numPlayers > 2))
-		{
-			bytes += numPlayers * MEMPACK_ALIGN_SIZE(mesh->numBspNodes * sizeof(struct VisMemBspListNode));
-		}
-		if (sdata->highDetailSplitScreenLevel && numPlayers >= 2)
-		{
-			bytes += numPlayers * (MEMPACK_ALIGN_SIZE(((mesh->numBspNodes + 0x1f) >> 5) << 2) +
-			                      MEMPACK_ALIGN_SIZE(((mesh->numQuadBlock + 0x1f) >> 5) << 2) +
-			                      MEMPACK_ALIGN_SIZE(((level->numWaterVertices + 0x1f) >> 5) << 2) +
-			                      MEMPACK_ALIGN_SIZE(((level->numSCVert + 0x1f) >> 5) << 2));
-		}
-	}
-	return bytes;
-}
-
 void MainInit_JitPoolsReset(struct GameTracker *gGT)
 {
 	JitPool_Clear(&gGT->JitPools.thread);

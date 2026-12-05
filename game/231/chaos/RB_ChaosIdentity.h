@@ -9,7 +9,7 @@ struct Model;
 struct ChaosIdentity;
 
 void Chaos_PreloadCharacterModels(struct BigHeader *bigfile);
-void Chaos_PreloadCustomCharacterModels(struct BigHeader *bigfile);
+void Chaos_PreloadCustomCharacterModels(void);
 void Chaos_SetCharacterModel(struct Driver *driver, int character, struct Model *model);
 // The driver's race identity before its first transformation: character, model and custom selection.
 void Chaos_RestoreIdentity(struct Driver *driver, const struct ChaosIdentity *identity);

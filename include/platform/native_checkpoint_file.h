@@ -24,6 +24,7 @@ int NativeCheckpointFile_AppendRecord(struct NativeCheckpointFileWriter *writer,
                                       struct NativeCheckpointFileRecordInfo *info);
 int NativeCheckpointFile_EndWrite(struct NativeCheckpointFileWriter *writer);
 int NativeCheckpointFile_Validate(const char *path, struct NativeCheckpointFileRecordInfo *records, int maxRecords, int *recordCount);
+// Reads take the buffer's capacity; info reports the record's own size.
 int NativeCheckpointFile_ReadRecord(const char *path, u32 checkpointIndex, void *payload, int payloadSize, struct NativeCheckpointFileRecordInfo *info);
 int NativeCheckpointFile_WriteSingle(const char *path, const void *payload, int payloadSize, u32 checkpointIndex, u32 replayFrame);
 int NativeCheckpointFile_ReadSingle(const char *path, void *payload, int payloadSize, struct NativeCheckpointFileRecordInfo *info);

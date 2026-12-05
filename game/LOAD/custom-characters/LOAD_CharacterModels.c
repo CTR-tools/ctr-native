@@ -3,13 +3,13 @@
 #include <platform/custom-characters/native_character_model.h>
 #include <platform/native_external_file.h>
 #include <platform/native_log.h>
+#include <platform/native_memory.h>
 #include <game/custom-characters/character_policy.h>
-#include <limits.h>
 #include <game/LOAD/LOAD_CharacterDetail.h>
 #include "LOAD_CharacterAnimations.c"
 #include "../LOAD_ModelFootprint.c"
 
-// Largest model file read into host memory, for previews and candidates.
+// Largest model file the game reads: previews, candidates and drivers.
 enum { LOAD_CHARACTER_MODEL_HOST_MAX_BYTES = 1024 * 1024 };
 
 // Custom previews live in host memory, so browsing any number of characters cannot
@@ -39,6 +39,7 @@ void LOAD_ResetCharacterModelCache(void)
 {
 	memset(sdata->customDriverModels, 0, sizeof(sdata->customDriverModels));
 	LOAD_ResetModelFootprints();
+	Platform_ResetCharacterArena();
 	for (size_t index = 0; index < len(s_characterPreviews); index++)
 	{
 		LOAD_ReleaseCharacterPreview(&s_characterPreviews[index]);
@@ -99,9 +100,22 @@ static char *LOAD_ReadCustomCharacterBuffer(const char *path, int reservedBytes,
 	return buffer;
 }
 
-static struct Model *LOAD_ReadCustomCharacterModel(const char *path, int reservedBytes)
+// Driver models live in the host character arena, so a full grid cannot exhaust MEMPACK.
+static struct Model *LOAD_ReadCustomDriverModel(const char *path)
 {
-	char *buffer = LOAD_ReadCustomCharacterBuffer(path, reservedBytes, "custom player model");
+	size_t size;
+	void *temporary = LOAD_ReadCustomCharacterFile(path, LOAD_CHARACTER_MODEL_HOST_MAX_BYTES, &size);
+	if (temporary == NULL) { return NULL; }
+	char *buffer = Platform_CharacterArenaAlloc((int)size);
+	if (buffer != NULL)
+	{
+		memcpy(buffer, temporary, size);
+	}
+	else
+	{
+		Platform_LogWarn("[Custom Characters] Not enough memory for %s; using the retail base\n", path);
+	}
+	free(temporary);
 	return buffer != NULL ? LOAD_RelocateCustomCharacterModel(buffer) : NULL;
 }
 
@@ -140,11 +154,11 @@ static void *LOAD_ReadRetailCharacterModel(int baseID, int detail, struct Model 
 	return buffer;
 }
 
-// Rebuilds a loaded model's animations as chosen. Memory comes from the current pack
-// beyond reservedBytes, or from the host when host is set; the host block is returned
-// for its owner to free. A model that cannot be rebuilt keeps its own animations.
+// Rebuilds a loaded model's animations as chosen. Memory comes from the character
+// arena, or from the host when host is set; the host block is returned for its owner
+// to free. A model that cannot be rebuilt keeps its own animations.
 static void *LOAD_AnimateCharacterModel(struct Model *model, int baseID, int detail, const unsigned char *choices,
-                                        bool host, int reservedBytes)
+                                        bool host)
 {
 	if (model == NULL || choices == NULL) { return NULL; }
 	struct Model *retail = NULL;
@@ -153,11 +167,7 @@ static void *LOAD_AnimateCharacterModel(struct Model *model, int baseID, int det
 	void *destination = NULL;
 	if (bytes > 0)
 	{
-		if (host) { destination = malloc((size_t)bytes); }
-		else if (reservedBytes >= 0 && MEMPACK_GetFreeBytes() - reservedBytes >= MEMPACK_ALIGN_SIZE(bytes))
-		{
-			destination = MEMPACK_AllocMem(bytes, "custom player animations");
-		}
+		destination = host ? malloc((size_t)bytes) : Platform_CharacterArenaAlloc(bytes);
 		if (destination == NULL || !LOAD_BuildCharacterAnimations(model, retail, choices, destination))
 		{
 			Platform_LogWarn("[Custom Characters] Cannot build the animations of %.16s; keeping its own\n", model->name);
@@ -255,7 +265,7 @@ static const char *LOAD_GetCustomModelPath(const struct CharacterModelRequest *r
 
 // The request's own model from its cache, loading it once when load is set; NULL
 // when it has none or it could not be loaded.
-static struct Model *LOAD_ResolveCustomCharacterModel(const struct CharacterModelRequest *request, bool load, int reservedBytes)
+static struct Model *LOAD_ResolveCustomCharacterModel(const struct CharacterModelRequest *request, bool load)
 {
 	const char *path = LOAD_GetCustomModelPath(request);
 	if (path == NULL) { return NULL; }
@@ -276,16 +286,16 @@ static struct Model *LOAD_ResolveCustomCharacterModel(const struct CharacterMode
 		memcpy(cached->identity, request->identity, strlen(request->identity) + 1);
 		cached->attempted = true;
 		cached->detail = request->detail;
-		cached->model = LOAD_ReadCustomCharacterModel(path, reservedBytes);
-		LOAD_AnimateCharacterModel(cached->model, request->baseID, request->detail, request->animations, false, reservedBytes);
+		cached->model = LOAD_ReadCustomDriverModel(path);
+		LOAD_AnimateCharacterModel(cached->model, request->baseID, request->detail, request->animations, false);
 	}
 	return cached != NULL && strcmp(cached->identity, request->identity) == 0 ? cached->model : NULL;
 }
 
-static struct Model *LOAD_ResolveCharacterModel(const struct CharacterModelRequest *request, bool load, int reservedBytes)
+static struct Model *LOAD_ResolveCharacterModel(const struct CharacterModelRequest *request, bool load)
 {
 	if (request->baseID < 0 || request->baseID >= GAME_CHARACTER_COUNT) { return NULL; }
-	struct Model *model = LOAD_ResolveCustomCharacterModel(request, load, reservedBytes);
+	struct Model *model = LOAD_ResolveCustomCharacterModel(request, load);
 	return model != NULL ? model : LOAD_GetRetailCharacterModel(GAME_CHARACTER_METADATA[request->baseID].name_Debug);
 }
 
@@ -309,8 +319,8 @@ static struct CharacterModelRequest LOAD_DriverModelRequest(int driverID, int ba
 struct Model *LOAD_GetDriverModel(int driverID, int baseID)
 {
 	struct CharacterModelRequest request = LOAD_DriverModelRequest(driverID, baseID);
-	// Spawning only resolves prepared assets; it never allocates from the race pools' bookmark.
-	return LOAD_ResolveCharacterModel(&request, false, 0);
+	// Spawning only resolves prepared assets; it never allocates.
+	return LOAD_ResolveCharacterModel(&request, false);
 }
 
 // One read attempt per cached identity; a failure is remembered as a NULL model.
@@ -406,55 +416,31 @@ struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *modelPath,
 		{
 			s_characterModelCandidate.model = LOAD_RelocateCustomCharacterModel(s_characterModelCandidate.buffer);
 			s_characterModelCandidate.animationBuffer = LOAD_AnimateCharacterModel(s_characterModelCandidate.model, baseID,
-			    NATIVE_CHARACTER_MODEL_HI, animations, true, 0);
+			    NATIVE_CHARACTER_MODEL_HI, animations, true);
 		}
 	}
 	return s_characterModelCandidate.model != NULL ? s_characterModelCandidate.model : LOAD_GetRetailPreviewModel(baseID);
 }
 
-static int LOAD_CharacterModelMemoryReserve(struct BigHeader *bigfile)
-{
-	if ((sdata->gGT->gameMode1 & ADVENTURE_ARENA) == 0)
-	{
-		return MainInit_GetPlayerModelMemoryReserve(sdata->gGT);
-	}
-	// Hub pools already exist. Models stay in the main pack, outside the two
-	// reusable hub packs, leaving enough scratch for any hub's pointer table.
-	if (bigfile == NULL) { return MEMPACK_GetFreeBytes(); }
-	int patchBytes = 0;
-	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
-	{
-		int bytes = LOAD_GetBigfileEntryBytes(bigfile, LOAD_GetBigfileIndex(GEM_STONE_VALLEY + hub, LOAD_LEVEL_LOD_1P, LVI_PTR));
-		if (bytes < 0) { return MEMPACK_GetFreeBytes(); }
-		if (bytes > patchBytes) { patchBytes = bytes; }
-	}
-	if (patchBytes > INT_MAX - LOAD_ADV_ARENA_FIRST_PACK_BYTES - LOAD_ADV_ARENA_SECOND_PACK_BYTES)
-	{
-		return MEMPACK_GetFreeBytes();
-	}
-	return LOAD_ADV_ARENA_FIRST_PACK_BYTES + LOAD_ADV_ARENA_SECOND_PACK_BYTES + patchBytes;
-}
-
-void LOAD_PrepareCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail, struct BigHeader *bigfile)
+void LOAD_PrepareCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail)
 {
 	const struct CharacterModelRequest request = LOAD_SelectionModelRequest(selection, detail);
-	LOAD_ResolveCustomCharacterModel(&request, true, LOAD_CharacterModelMemoryReserve(bigfile));
+	LOAD_ResolveCustomCharacterModel(&request, true);
 }
 
 struct Model *LOAD_GetCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail)
 {
 	const struct CharacterModelRequest request = LOAD_SelectionModelRequest(selection, detail);
-	return LOAD_ResolveCustomCharacterModel(&request, false, 0);
+	return LOAD_ResolveCustomCharacterModel(&request, false);
 }
 
-void LOAD_FinalizeCharacterModels(struct BigHeader *bigfile)
+void LOAD_FinalizeCharacterModels(void)
 {
 	struct GameTracker *gGT = sdata->gGT;
 	if ((gGT->gameMode1 & MAIN_MENU) == 0) { LOAD_FinalizeCharacterIcons(); }
-	int reservedBytes = LOAD_CharacterModelMemoryReserve(bigfile);
 	for (int driverID = 0; driverID < (int)len(sdata->customCharacters); driverID++)
 	{
 		struct CharacterModelRequest request = LOAD_DriverModelRequest(driverID, data.characterIDs[driverID]);
-		LOAD_ResolveCharacterModel(&request, true, reservedBytes);
+		LOAD_ResolveCharacterModel(&request, true);
 	}
 }

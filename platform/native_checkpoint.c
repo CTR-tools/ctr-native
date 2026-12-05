@@ -17,8 +17,8 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            7u
-#define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  19u
+#define NATIVE_CHECKPOINT_VERSION            8u
+#define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  20u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
 #define NATIVE_CHECKPOINT_LNG_STRING_CAP     4096u
@@ -43,6 +43,7 @@ enum NativeCheckpointRegionKind
 	NATIVE_CHECKPOINT_REGION_GAR3 = NATIVE_CHECKPOINT_FOURCC('G', 'A', 'R', '3'),  // garage runtime state
 	NATIVE_CHECKPOINT_REGION_CRD3 = NATIVE_CHECKPOINT_FOURCC('C', 'R', 'D', '3'),  // credits runtime state
 	NATIVE_CHECKPOINT_REGION_MPAK = NATIVE_CHECKPOINT_FOURCC('M', 'P', 'A', 'K'),  // mempack backing store
+	NATIVE_CHECKPOINT_REGION_CHAR = NATIVE_CHECKPOINT_FOURCC('C', 'H', 'A', 'R'),  // custom character arena
 	NATIVE_CHECKPOINT_REGION_SCRP = NATIVE_CHECKPOINT_FOURCC('S', 'C', 'R', 'P'),  // PS1 scratchpad RAM
 	NATIVE_CHECKPOINT_REGION_PMAP = NATIVE_CHECKPOINT_FOURCC('P', 'M', 'A', 'P'),  // native pointer-map relocation slots
 	NATIVE_CHECKPOINT_REGION_NATS = NATIVE_CHECKPOINT_FOURCC('N', 'A', 'T', 'S'),  // native subsystem state bundle
@@ -104,7 +105,7 @@ struct NativeCheckpointHeader
 	u32 addressRangeCount;
 	u32 codeAnchor;
 	struct NativeCheckpointAddressRange addressRanges[NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP];
-	struct NativeCheckpointRegion regions[14];
+	struct NativeCheckpointRegion regions[15];
 };
 
 global_variable void *s_nativeCheckpointPointerSlots[NATIVE_CHECKPOINT_POINTER_SLOT_CAP];
@@ -175,6 +176,19 @@ void NativeCheckpoint_RegisterPointerSlot(void *slot)
 	s_nativeCheckpointPointerSlots[s_nativeCheckpointPointerSlotCount++] = slot;
 }
 
+void NativeCheckpoint_ForgetPointerSlots(const void *start, u32 size)
+{
+	u32 kept = 0;
+	for (u32 i = 0; i < s_nativeCheckpointPointerSlotCount; i++)
+	{
+		if ((uintptr_t)s_nativeCheckpointPointerSlots[i] - (uintptr_t)start >= size)
+		{
+			s_nativeCheckpointPointerSlots[kept++] = s_nativeCheckpointPointerSlots[i];
+		}
+	}
+	s_nativeCheckpointPointerSlotCount = kept;
+}
+
 internal int NativeCheckpoint_GetActiveMempackIndex(void)
 {
 	for (int i = 0; i < 4; i++)
@@ -233,6 +247,8 @@ internal int NativeCheckpoint_GetRegionSize(u32 kind)
 		return (int)sizeof(creditsBSS) - OFFSETOF(struct Ovr233_Credits_BSS, creditThread);
 	case NATIVE_CHECKPOINT_REGION_MPAK:
 		return Platform_GetMempackBackingSize();
+	case NATIVE_CHECKPOINT_REGION_CHAR:
+		return Platform_GetCharacterArenaBackingSize();
 	case NATIVE_CHECKPOINT_REGION_SCRP:
 		return (int)CTR_SCRATCHPAD_SIZE;
 	case NATIVE_CHECKPOINT_REGION_PMAP:
@@ -284,6 +300,8 @@ internal void *NativeCheckpoint_GetRegionPtr(u32 kind)
 		return &creditsBSS.creditThread;
 	case NATIVE_CHECKPOINT_REGION_MPAK:
 		return Platform_GetMempackBacking();
+	case NATIVE_CHECKPOINT_REGION_CHAR:
+		return Platform_GetCharacterArenaBacking();
 	case NATIVE_CHECKPOINT_REGION_SCRP:
 		return CTR_SCRATCHPAD_BASE;
 	}
@@ -329,6 +347,7 @@ internal int NativeCheckpoint_FillAddressRanges(struct NativeCheckpointHeader *h
 	    NATIVE_CHECKPOINT_REGION_R232,  NATIVE_CHECKPOINT_REGION_D232, NATIVE_CHECKPOINT_REGION_CSTN,  NATIVE_CHECKPOINT_REGION_CSPN,
 	    NATIVE_CHECKPOINT_REGION_CSIN,  NATIVE_CHECKPOINT_REGION_D233, NATIVE_CHECKPOINT_REGION_CSCN,  NATIVE_CHECKPOINT_REGION_GAR3,
 	    NATIVE_CHECKPOINT_REGION_CRD3,  NATIVE_CHECKPOINT_REGION_MPAK, NATIVE_CHECKPOINT_REGION_SCRP,
+	    NATIVE_CHECKPOINT_REGION_CHAR,
 	};
 
 	if (header == NULL)
@@ -2056,6 +2075,7 @@ internal int NativeCheckpoint_InitHeader(struct NativeCheckpointHeader *header)
 	    NATIVE_CHECKPOINT_REGION_V230,  NATIVE_CHECKPOINT_REGION_D231, NATIVE_CHECKPOINT_REGION_D232,  NATIVE_CHECKPOINT_REGION_D233,
 	    NATIVE_CHECKPOINT_REGION_GAR3,  NATIVE_CHECKPOINT_REGION_CRD3, NATIVE_CHECKPOINT_REGION_MPAK,  NATIVE_CHECKPOINT_REGION_SCRP,
 	    NATIVE_CHECKPOINT_REGION_PMAP,  NATIVE_CHECKPOINT_REGION_NATS,
+	    NATIVE_CHECKPOINT_REGION_CHAR,
 	};
 
 	memset(header, 0, sizeof(*header));
@@ -2116,7 +2136,7 @@ internal int NativeCheckpoint_ValidateHeader(const struct NativeCheckpointHeader
 	{
 		return 0;
 	}
-	if ((header->size != liveHeader.size) || (header->regionCount != liveHeader.regionCount))
+	if ((header->size > liveHeader.size) || (header->regionCount != liveHeader.regionCount))
 	{
 		return 0;
 	}
@@ -2146,7 +2166,9 @@ internal int NativeCheckpoint_ValidateHeader(const struct NativeCheckpointHeader
 		const struct NativeCheckpointRegion *liveRegion = &liveHeader.regions[i];
 		const u32 end = region->offset + region->size;
 
-		if ((region->kind != liveRegion->kind) || (region->offset != liveRegion->offset) || (region->size != liveRegion->size))
+		const b32 sizeValid = region->kind == NATIVE_CHECKPOINT_REGION_CHAR ? region->size <= liveRegion->size : region->size == liveRegion->size;
+
+		if ((region->kind != liveRegion->kind) || (region->offset != liveRegion->offset) || !sizeValid)
 		{
 			return 0;
 		}
@@ -2180,6 +2202,10 @@ int NativeCheckpoint_Capture(void *dst, int dstSize)
 	{
 		return 0;
 	}
+	// The character arena is the last region, so only its live part is captured.
+	struct NativeCheckpointRegion *arenaRegion = &header.regions[header.regionCount - 1];
+	arenaRegion->size = (u32)Platform_GetCharacterArenaUsedSize();
+	header.size = NativeCheckpoint_Align4(arenaRegion->offset + arenaRegion->size);
 	if ((dst == NULL) || (dstSize < (int)header.size))
 	{
 		return 0;
@@ -2202,7 +2228,7 @@ int NativeCheckpoint_Capture(void *dst, int dstSize)
 		}
 	}
 
-	return 1;
+	return (int)header.size;
 }
 
 int NativeCheckpoint_Restore(const void *src, int srcSize)

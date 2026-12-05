@@ -411,9 +411,8 @@ const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadat
 {
 	return entry->models[detail][0] != '\0' ? entry->models[detail] : NULL;
 }
-void LOAD_PrepareCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail, struct BigHeader *bigfile)
+void LOAD_PrepareCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail)
 {
-	(void)bigfile;
 	CTR_TEST_CHECK(detail == NATIVE_CHARACTER_MODEL_HI && selection->baseID >= 0, "transformation targets prepare their high detail model");
 	s_customModelPreparations++;
 }

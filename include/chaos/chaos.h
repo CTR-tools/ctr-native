@@ -46,7 +46,7 @@ bool Chaos_IsMenuPreviewSong(const struct Song *song);
 void Chaos_UpdateAudioMix(void);
 void Chaos_LoadCharacterModels(struct GameTracker *gGT, struct BigHeader *bigfile);
 // After the drivers' own models, so transformation targets never displace them.
-void Chaos_LoadCustomCharacterModels(struct GameTracker *gGT, struct BigHeader *bigfile);
+void Chaos_LoadCustomCharacterModels(struct GameTracker *gGT);
 void Chaos_Update(struct GameTracker *gGT);
 void Chaos_PublishEffects(void);
 // Call whenever the effects that can start may have changed.

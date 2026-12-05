@@ -214,11 +214,9 @@ whole rows only. Cursors are restored by identity on entry.
   identities or choose fallbacks. Equal character references resolve the same
   icon regardless of their origin.
 
-Race driver models are prepared after track assets and before pool initialization,
-preserving the aligned memory reserve for pools, clipping and visibility lists.
-Hub models are prepared in the main pack before allocating the reusable hub
-subpacks. Their reserve covers both subpacks and the largest sector-aligned hub
-pointer table, so models survive connected-hub swaps without occupying hub memory.
+Race driver models, hub driver models and their rebuilt animations live in the host
+character arena (see [Memory Model](MEMORY_MODEL.md)), so they take nothing from the
+level's MEMPACK and survive connected-hub swaps. Podium models still use MEMPACK.
 Driver snapshots keep one path per model role. `game/LOAD/LOAD_CharacterDetail.h`
 owns the detail policy used by both retail model-file requests and custom model
 resolution, including High Detail Split Screen, extended grids, special races
@@ -237,8 +235,8 @@ driving animation, or the static frame). Decoding follows
 result is written uncompressed with the source's frame count, one frame for off;
 each axis's scale widens only when a frame would not fit a vertex byte. A detail
 is rebuilt only when it plays fallback frames or turns its own off, so default
-choices leave models untouched. Driver models are rebuilt in the pack beyond the
-reserve, and keep their own animations when they do not fit. The management
+choices leave models untouched. Driver models are rebuilt in the character arena,
+and keep their own animations when they do not fit. The management
 candidate is read and rebuilt in host memory. Selection previews are read into
 host memory but not rebuilt: they show only the straight pose, and a rebuild
 leaves that pose unchanged.

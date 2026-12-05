@@ -277,11 +277,11 @@ void Chaos_LoadCharacterModels(struct GameTracker *gGT, struct BigHeader *bigfil
 	}
 }
 
-void Chaos_LoadCustomCharacterModels(struct GameTracker *gGT, struct BigHeader *bigfile)
+void Chaos_LoadCustomCharacterModels(struct GameTracker *gGT)
 {
 	if (Chaos_UsesIdentityCrisis(gGT))
 	{
-		Chaos_PreloadCustomCharacterModels(bigfile);
+		Chaos_PreloadCustomCharacterModels();
 	}
 }
 

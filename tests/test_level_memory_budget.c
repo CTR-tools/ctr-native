@@ -173,57 +173,6 @@ static void TestTheScaleDoesNotOverflow(void)
 	CTR_TEST_CHECK(largest < 0x40000000, "the scaled primitive arena stays under 1 GiB");
 }
 
-static void TestCustomCharacterRaceReserve(void)
-{
-	CTR_TEST_SECTION("custom characters retain the actual remaining solo race budget");
-	static struct GameTracker tracker;
-	static struct mesh_info mesh;
-	static struct VisMem visibility;
-	static struct Level level;
-	level.ptr_mesh_info = &mesh;
-	level.visMem = &visibility;
-	mesh.bspRoot = (void *)&mesh;
-	mesh.numBspNodes = 17;
-	tracker.gameMode1 = ARCADE_MODE;
-	tracker.numPlyrCurrGame = 1;
-	tracker.level1 = &level;
-	sdata->gGT = &tracker;
-	sdata->highDetailSplitScreenLevel = false;
-	const int fieldSizes[] = {8, 16};
-	const int instanceCounts[] = {0, 37, 2000};
-	for (int custom = 0; custom < 2; custom++)
-	{
-		s_customTrack = custom != 0;
-		for (u32 f = 0; f < len(fieldSizes); f++)
-		{
-			sdata->loadedRaceFieldSize = fieldSizes[f];
-			for (u32 n = 0; n < len(instanceCounts); n++)
-			{
-				level.numInstances = instanceCounts[n];
-				tracker.levelID = n == 0 ? SEWER_SPEEDWAY : CRASH_COVE;
-				s_allocatedBytes = 0;
-				int reserve = MainInit_GetPlayerModelMemoryReserve(&tracker);
-				CTR_TEST_CHECK(s_allocatedBytes == 0, "estimating the reserve does not allocate or initialize pools");
-				MainInit_JitPoolsNew(&tracker);
-				CTR_TEST_CHECK(reserve == s_allocatedBytes + MEMPACK_ALIGN_SIZE(mesh.numBspNodes * sizeof(struct VisMemBspListNode)),
-				               "the reserve matches aligned pool, clipping and visibility allocations");
-				if (custom && instanceCounts[n] == 2000)
-				{
-					CTR_TEST_CHECK(tracker.JitPools.instance.maxItems == 1024, "custom instance reserves honor the actual pool cap");
-				}
-			}
-		}
-	}
-	mesh.bspRoot = NULL;
-	CTR_TEST_CHECK(MainInit_GetPlayerModelMemoryReserve(&tracker) == s_allocatedBytes,
-	               "a missing BSP tree does not reserve an unused visibility list");
-	mesh.bspRoot = (void *)&mesh;
-	level.visMem = NULL;
-	CTR_TEST_CHECK(MainInit_GetPlayerModelMemoryReserve(&tracker) == s_allocatedBytes,
-	               "a missing visibility header does not reserve an unused BSP list");
-	s_customTrack = false;
-}
-
 static void TestPoolLayoutsRemainUnchanged(void)
 {
 	CTR_TEST_SECTION("shared pool specifications retain the menu, hub and race layouts");
@@ -255,10 +204,7 @@ static void TestPoolLayoutsRemainUnchanged(void)
 		for (int players = 1; players <= 4; players++)
 		{
 			tracker.numPlyrCurrGame = players;
-			s_allocatedBytes = 0;
 			MainInit_JitPoolsNew(&tracker);
-			CTR_TEST_CHECK(s_allocatedBytes == MainInit_GetPlayerModelMemoryReserve(&tracker),
-			               "the reserve covers the pools and the render list");
 			CTR_TEST_CHECK(tracker.JitPools.thread.maxItems == cases[i].threads && tracker.JitPools.instance.maxItems == cases[i].instances,
 			               "thread and instance capacities match each mode, doubled in races");
 			CTR_TEST_CHECK(tracker.JitPools.smallStack.maxItems == cases[i].smallStacks && tracker.JitPools.mediumStack.maxItems == cases[i].mediumStacks &&
@@ -280,7 +226,6 @@ int main(void)
 	TestTheBudgetLeavesRoomForTheLevel();
 	TestEveryArenaIsScaledFromRetail();
 	TestTheScaleDoesNotOverflow();
-	TestCustomCharacterRaceReserve();
 	TestPoolLayoutsRemainUnchanged();
 
 	return CtrTest_Summary();

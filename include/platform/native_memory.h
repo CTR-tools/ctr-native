@@ -8,4 +8,13 @@ void Platform_RepairResidentPointers(s32 activeMempackIndex);
 void *Platform_GetMempackBacking(void);
 int Platform_GetMempackBackingSize(void);
 
+// Race-lifetime storage for custom driver models and their animations, outside MEMPACK.
+// Allocation returns NULL when the request does not fit; reset releases everything.
+void *Platform_CharacterArenaAlloc(int size);
+void Platform_ResetCharacterArena(void);
+void *Platform_GetCharacterArenaBacking(void);
+int Platform_GetCharacterArenaBackingSize(void);
+// The leading part of the backing that holds the allocator state and live allocations.
+int Platform_GetCharacterArenaUsedSize(void);
+
 #endif
