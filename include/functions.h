@@ -1247,6 +1247,7 @@ void CS_Podium_Stand_Init(struct CsThreadInitData *podiumData);
 void CS_Podium_FullScene_Init(void);
 // Hides the top two ranks while the camera pan would draw them over the podium columns.
 void CS_Podium_UpdateRankVisibility(struct Instance *inst);
+void CS_Podium_ClearTires(void);
 void CS_DestroyPodium_StartDriving(void);
 void CS_Credits_Init(void);
 char *CS_Credits_GetNextString(char *str);
