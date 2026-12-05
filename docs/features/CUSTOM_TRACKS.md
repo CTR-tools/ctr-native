@@ -49,7 +49,7 @@ track. Use **Track** to switch between candidates and **Import** to include or
 exclude each one. You can edit its **Name** and **Author** with the keyboard
 (Enter saves, Esc cancels), and choose a **Music source** and **Music track**.
 Music is previewed as you browse. **Preview image** opens the track's
-[preview image page](#preview-images).
+[preview image page](#preview-images), and **Minimap** its [minimap page](#minimaps).
 
 Included tracks without a preview get one [generated automatically](#preview-images) while
 you review. You can keep editing meanwhile; if you confirm before generation has
@@ -78,7 +78,7 @@ two reviews combine.
 Open **Options > Custom Content > Manage > Tracks** and select a track to open
 its details. There you can change **Active**, edit its name and author, choose
 between its custom music (if available) and retail music, edit relic times, preview the selection,
-change its [preview image](#preview-images),
+change its [preview image](#preview-images) and [minimap](#minimaps),
 or delete the track after confirmation. Disabling a track does not delete its
 files or records. Deleting a track removes its library directory; records and
 ghosts are stored separately.
@@ -137,6 +137,32 @@ and keeps the previous preview, as does closing the window. Start or Triangle go
 back to the camera. Parts of the scenery may disappear when you fly high above
 the track or away from it.
 
+## Minimaps
+
+Track selection and the race HUD show a track's own minimap when it has one. The
+game can also draw one from the track's geometry, in two styles:
+
+- **Detailed:** the surfaces that do not slow the kart and are connected to the
+  route, including branches.
+- **Simple:** the route alone.
+
+Opening an import review generates both styles for every track. A track with its
+own minimap keeps showing it; a track without one starts with **Detailed**. Tracks
+installed without generated minimaps are left as they are.
+
+To change it, choose **Minimap** in the import review or in the track details
+under **Manage > Tracks** (not available from the pause menu):
+
+- **Style:** **Original**, **Detailed** or **Simple**. **None** replaces
+  **Original** when the track has no minimap of its own. The generated styles are
+  listed only once they exist.
+- **Generate:** draw both styles again. If the track was showing **Original** or
+  **None**, it switches to **Detailed**.
+
+Changes are saved immediately and apply from the next time the track is loaded.
+Results depend on how the track is built: the detailed style can look cluttered 
+or show extra pieces. Generation fails for a track without a usable route.
+
 ## Records and troubleshooting
 
 Custom Time Trial records are stored in `memcards/custom-records/` and ghosts in
@@ -144,9 +170,6 @@ Custom Time Trial records are stored in `memcards/custom-records/` and ghosts in
 results. Records and ghosts are tied to the track identity and LEV/VRM file
 contents: a changed revision starts a separate record. The one-lap debug option
 does not save three-lap records or ghosts.
-
-The game also tries to extract a minimap from the track files; it is not required
-to race.
 
 - **Track missing from the list:** enable the track in **Manage > Tracks** and
   check the supported modes above.
