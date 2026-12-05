@@ -1,4 +1,5 @@
 #include <platform/custom-tracks/native_track_minimap.h>
+#include <platform/custom-tracks/native_track_library.h>
 #include <platform/custom-tracks/native_track_validate.h>
 #include <platform/native_bytes.h>
 #include <SDL3/SDL.h>
@@ -28,6 +29,7 @@ enum
 	TRACK_MINIMAP_ROUTE_REACH = 600,
 	TRACK_MINIMAP_WHITE = 0x7fff,
 	TRACK_MINIMAP_FILE_VERSION = 1,
+	TRACK_MINIMAP_PATH_BYTES = 1024,
 };
 
 /* A screen pixel of the race HUD is narrower than it is tall. */
@@ -513,7 +515,7 @@ struct TrackMinimapHeader
 
 bool NativeTrackMinimap_Save(const char *path, const struct NativeTrackMinimap maps[NATIVE_TRACK_MINIMAP_STYLES])
 {
-	char temporary[1024];
+	char temporary[TRACK_MINIMAP_PATH_BYTES];
 	int length = path != NULL && maps != NULL ? snprintf(temporary, sizeof(temporary), "%s.tmp", path) : -1;
 	unsigned char *bytes = length > 0 && (size_t)length < sizeof(temporary) ? malloc(TRACK_MINIMAP_FILE_LIMIT) : NULL;
 	if (bytes == NULL)
@@ -611,5 +613,59 @@ bool NativeTrackMinimap_Read(const char *path, enum NativeTrackMinimapStyle styl
 	unsigned char *bytes = SDL_LoadFile(path, &size);
 	bool ok = bytes != NULL && TrackMinimap_Parse(bytes, size, style, map);
 	SDL_free(bytes);
+	return ok;
+}
+
+static bool TrackMinimap_Path(const struct NativeTrackMetadata *track, char *path, size_t size)
+{
+	return NativeTrackLibrary_TrackPath(track, "minimap.bin", path, size) != 0;
+}
+
+bool NativeTrackMinimap_GenerateTrack(const struct NativeTrackMetadata *track, NativeTrackMinimapSlowTerrain isSlow)
+{
+	char path[TRACK_MINIMAP_PATH_BYTES];
+	if (track == NULL || !TrackMinimap_Path(track, path, sizeof(path)))
+	{
+		return false;
+	}
+	size_t size = 0;
+	unsigned char *lev = SDL_LoadFile(track->levPath, &size);
+	struct NativeTrackMinimap *maps = calloc(NATIVE_TRACK_MINIMAP_STYLES, sizeof(*maps));
+	bool ok = lev != NULL && maps != NULL && NativeTrackMinimap_Generate(maps, lev, size, isSlow) && NativeTrackMinimap_Save(path, maps);
+	free(maps);
+	SDL_free(lev);
+	return ok;
+}
+
+static bool TrackMinimap_LoadOriginal(const struct NativeTrackMetadata *track, struct NativeTrackMap *map)
+{
+	size_t levSize = 0, vrmSize = 0;
+	unsigned char *lev = SDL_LoadFile(track->levPath, &levSize);
+	unsigned char *vrm = lev != NULL ? SDL_LoadFile(track->vrmPath, &vrmSize) : NULL;
+	bool ok = vrm != NULL && NativeTrackMap_Decode(map, lev, levSize, vrm, vrmSize);
+	SDL_free(lev);
+	SDL_free(vrm);
+	return ok;
+}
+
+bool NativeTrackMinimap_Load(const struct NativeTrackMetadata *track, enum NativeTrackMapChoice choice, struct NativeTrackMap *map)
+{
+	if (track == NULL || map == NULL)
+	{
+		return false;
+	}
+	if (choice == NATIVE_TRACK_MAP_ORIGINAL)
+	{
+		return TrackMinimap_LoadOriginal(track, map);
+	}
+	char path[TRACK_MINIMAP_PATH_BYTES];
+	struct NativeTrackMinimap *generated = malloc(sizeof(*generated));
+	enum NativeTrackMinimapStyle style = choice == NATIVE_TRACK_MAP_SIMPLE ? NATIVE_TRACK_MINIMAP_SIMPLE : NATIVE_TRACK_MINIMAP_DETAILED;
+	bool ok = generated != NULL && TrackMinimap_Path(track, path, sizeof(path)) && NativeTrackMinimap_Read(path, style, generated);
+	if (ok)
+	{
+		*map = generated->map;
+	}
+	free(generated);
 	return ok;
 }

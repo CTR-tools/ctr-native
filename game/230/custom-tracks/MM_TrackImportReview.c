@@ -1,5 +1,6 @@
 #include "../MM_TrackRelic.c"
 #include "../menu-helpers/MM_TrackPreviewPage.c"
+#include "../menu-helpers/MM_TrackMinimapPage.c"
 
 static struct NativeTrackRegistry *s_trackReviewRegistry;
 static int s_trackReviewIndex, s_trackReviewRow, s_trackReviewEditing;
@@ -207,6 +208,7 @@ static void TrackImportReview_Close(void)
 	s_previewFailed = NULL;
 	s_relicPage = s_relicEditing = 0;
 	TrackPreviewPage_Close();
+	TrackMinimapPage_Close();
 	MusicPreview_Restore();
 	NativeTrackRegistry_Destroy(s_trackReviewRegistry);
 	s_trackReviewRegistry = NULL;
@@ -252,6 +254,7 @@ int MM_TrackImport_GetReview(struct TrackImportReviewView *view)
 	};
 	if (view->message == NULL && s_previewPending && s_previewNumber > 0) { view->message = TrackImportPreviews_Message(); }
 	if (s_trackPreviewPage.open) { view->previewTrack = track; }
+	view->minimapPage = s_trackMinimapPage.open;
 	if (s_relicPage)
 	{
 		view->relicPage = 1;
@@ -271,6 +274,14 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	if (s_trackPreviewPage.open)
 	{
 		TrackPreviewPage_Update(track, buttons);
+		return;
+	}
+	if (s_trackMinimapPage.open)
+	{
+		if (TrackMinimapPage_Update(track, buttons) && !MM_TrackImport_ReviewRescan(track->identity))
+		{
+			s_contentImportMessage = LNG_EXPANDED_TRACKS_REFRESH_REVIEW_FAILED;
+		}
 		return;
 	}
 	if (s_relicPage)
@@ -377,6 +388,10 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	else if (confirm && s_trackReviewRow == TRACK_REVIEW_PREVIEW)
 	{
 		TrackPreviewPage_Open(track);
+	}
+	else if (confirm && s_trackReviewRow == TRACK_REVIEW_MINIMAP)
+	{
+		TrackMinimapPage_Open(track);
 	}
 	else if (confirm && s_trackReviewRow == TRACK_REVIEW_RELIC_TIMES &&
 	         NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC))

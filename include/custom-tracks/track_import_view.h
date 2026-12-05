@@ -14,6 +14,7 @@ enum TrackImportReviewRow
 	TRACK_REVIEW_RELIC_TIMES,
 	TRACK_REVIEW_TRACKROM_LOD,
 	TRACK_REVIEW_PREVIEW,
+	TRACK_REVIEW_MINIMAP,
 	TRACK_REVIEW_CONFIRM,
 	TRACK_REVIEW_CANCEL,
 	TRACK_REVIEW_ROWS,
@@ -33,6 +34,7 @@ struct TrackImportReviewView
 	int relicPage;
 	/* The track whose preview image page is open, or NULL. */
 	const struct NativeTrackMetadata *previewTrack;
+	int minimapPage;
 	int relicAvailable;
 	unsigned int relicTimes[3];
 	int trackRomLodOverride, trackRomLodEnabled;
@@ -43,5 +45,8 @@ int MM_TrackImport_GetReview(struct TrackImportReviewView *view);
 void MM_TrackPreview_LoadWindow(const struct NativeTrackMetadata *track);
 /* Draws the loaded preview, or its absence, inside a framed menu window. */
 void MM_TrackPreview_DrawWindow(const RECT *window);
+/* The same pair for the track's chosen minimap, drawn without a frame. */
+void MM_TrackMinimap_LoadWindow(const struct NativeTrackMetadata *track);
+void MM_TrackMinimap_DrawWindow(const RECT *window);
 
 #endif

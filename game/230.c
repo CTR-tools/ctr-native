@@ -251,6 +251,7 @@
 #include "230/menu-helpers/MM_ModelPreview.c"
 #include "230/character-select/MM_Characters.c"
 #include "230/menu-helpers/MM_Carousel.c"
+#include "230/menu-helpers/MM_TrackMapImage.c"
 #include "230/MM_TrackSelect.c"
 #include "230/MM_CupSelect.c"
 #include "230/MM_HighScore.c"

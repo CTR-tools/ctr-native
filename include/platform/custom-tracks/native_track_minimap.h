@@ -2,6 +2,7 @@
 #define CTR_NATIVE_TRACK_MINIMAP_H
 
 #include <platform/custom-tracks/native_track_map.h>
+#include <platform/custom-tracks/native_track_registry.h>
 #include <stdbool.h>
 
 enum NativeTrackMinimapStyle
@@ -30,5 +31,10 @@ bool NativeTrackMinimap_Generate(struct NativeTrackMinimap maps[NATIVE_TRACK_MIN
 /* One file holds every style with its projection, so they cannot drift apart. */
 bool NativeTrackMinimap_Save(const char *path, const struct NativeTrackMinimap maps[NATIVE_TRACK_MINIMAP_STYLES]);
 bool NativeTrackMinimap_Read(const char *path, enum NativeTrackMinimapStyle style, struct NativeTrackMinimap *map);
+
+/* Draws every style from the track's files and saves them in its folder. */
+bool NativeTrackMinimap_GenerateTrack(const struct NativeTrackMetadata *track, NativeTrackMinimapSlowTerrain isSlow);
+/* The image of one choice. False when the track has none. */
+bool NativeTrackMinimap_Load(const struct NativeTrackMetadata *track, enum NativeTrackMapChoice choice, struct NativeTrackMap *map);
 
 #endif

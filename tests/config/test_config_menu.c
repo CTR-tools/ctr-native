@@ -1,5 +1,6 @@
 #include <shared/ctr_test.h>
 #include <common.h>
+#include <platform/custom-tracks/native_track_minimap.h>
 #include <platform/custom-tracks/native_track_registry.h>
 #include <platform/text/native_text_edit.h>
 #include <custom-content/content_import_view.h>
@@ -168,6 +169,27 @@ int NativeTrackPreview_Import(const struct NativeTrackMetadata *track, const cha
 	(void)track;
 	(void)source;
 	return 0;
+}
+static int s_minimapGenerations, s_minimapChoice = -1;
+void MM_TrackMinimap_LoadWindow(const struct NativeTrackMetadata *track) { (void)track; }
+void MM_TrackMinimap_DrawWindow(const RECT *window) { (void)window; }
+bool VehPhysForce_IsSlowTerrainType(u32 terrainType) { (void)terrainType; return false; }
+bool NativeTrackMinimap_GenerateTrack(const struct NativeTrackMetadata *track, NativeTrackMinimapSlowTerrain isSlow)
+{
+	(void)track; (void)isSlow;
+	s_minimapGenerations++;
+	return true;
+}
+bool NativeTrackMinimap_Load(const struct NativeTrackMetadata *track, enum NativeTrackMapChoice choice, struct NativeTrackMap *map)
+{
+	(void)track; (void)choice; (void)map;
+	return false;
+}
+int NativeTrackLibrary_SetMinimap(const struct NativeTrackMetadata *track, int choice)
+{
+	(void)track;
+	s_minimapChoice = choice;
+	return 1;
 }
 static int s_previewWindowLoads;
 void MM_TrackPreview_LoadWindow(const struct NativeTrackMetadata *track) { (void)track; s_previewWindowLoads++; }

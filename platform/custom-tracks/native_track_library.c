@@ -45,6 +45,8 @@ enum
 	TRACK_DETECT_R = 0x95,
 };
 
+static const char *const s_trackMapChoices[NATIVE_TRACK_MAP_CHOICES] = {"original", "detailed", "simple"};
+
 static uint32_t TrackDetect_Read32(const unsigned char *p)
 {
 	return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
@@ -188,8 +190,8 @@ int NativeTrackLibrary_ReadDirectory(struct NativeTrackRegistry *registry, const
 	{
 		return 0;
 	}
-	char fields[8][NATIVE_TRACK_FIELD_MAX + 7] = {{0}};
-	const char *keys[] = {"id", "title", "author", "music", "relic_sapphire", "relic_gold", "relic_platinum", "trackrom_lod"};
+	char fields[9][NATIVE_TRACK_FIELD_MAX + 7] = {{0}};
+	const char *keys[] = {"id", "title", "author", "music", "relic_sapphire", "relic_gold", "relic_platinum", "trackrom_lod", "minimap"};
 	unsigned int seen = 0;
 	char buffer[NATIVE_TRACK_LINE_MAX];
 	struct NativeIniLine line;
@@ -291,6 +293,11 @@ int NativeTrackLibrary_ReadDirectory(struct NativeTrackRegistry *registry, const
 	metadata.detectionKnown = TrackDetect_File(paths[0], &metadata.detectedModes);
 	metadata.trackRomLodOverride = strcmp(fields[7], "on") == 0 ? NATIVE_TRACK_ROM_LOD_ON :
 	                              strcmp(fields[7], "off") == 0 ? NATIVE_TRACK_ROM_LOD_OFF : NATIVE_TRACK_ROM_LOD_AUTO;
+	/* Absent or unrecognised means the track's own map. */
+	for (int choice = NATIVE_TRACK_MAP_ORIGINAL; choice < NATIVE_TRACK_MAP_CHOICES; choice++)
+	{
+		if (strcmp(fields[8], s_trackMapChoices[choice]) == 0) { metadata.minimap = (enum NativeTrackMapChoice)choice; }
+	}
 	SDL_PathInfo levInfo;
 	if (SDL_GetPathInfo(paths[0], &levInfo) && levInfo.size <= TRACK_DETECT_MAX_BYTES)
 	{
@@ -514,6 +521,7 @@ static bool NativeTrackLibrary_WriteIni(FILE *file, const void *context)
 	{
 		ok = NativeIni_WriteValue(file, "trackrom_lod", track->trackRomLodOverride == NATIVE_TRACK_ROM_LOD_ON ? "on" : "off");
 	}
+	if (ok && track->minimap != NATIVE_TRACK_MAP_ORIGINAL) { ok = NativeIni_WriteValue(file, "minimap", s_trackMapChoices[track->minimap]); }
 	return ok;
 }
 
@@ -540,6 +548,14 @@ int NativeTrackLibrary_SetTrackRomLod(const struct NativeTrackMetadata *track, i
 	if (track == NULL || mode < NATIVE_TRACK_ROM_LOD_AUTO || mode >= NATIVE_TRACK_ROM_LOD_COUNT) { return 0; }
 	struct NativeTrackMetadata copy = *track;
 	copy.trackRomLodOverride = mode;
+	return NativeTrackLibrary_WriteFields(&copy, track->title, track->author != NULL ? track->author : "", track->music);
+}
+
+int NativeTrackLibrary_SetMinimap(const struct NativeTrackMetadata *track, int choice)
+{
+	if (track == NULL || choice < NATIVE_TRACK_MAP_ORIGINAL || choice >= NATIVE_TRACK_MAP_CHOICES) { return 0; }
+	struct NativeTrackMetadata copy = *track;
+	copy.minimap = (enum NativeTrackMapChoice)choice;
 	return NativeTrackLibrary_WriteFields(&copy, track->title, track->author != NULL ? track->author : "", track->music);
 }
 

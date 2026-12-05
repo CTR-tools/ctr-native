@@ -3,7 +3,28 @@
 #include <string.h>
 #include <common.h>
 #include <platform/custom-tracks/native_track_validate.c>
+#include <platform/custom-tracks/native_track_map.c>
 #include <platform/custom-tracks/native_track_minimap.c>
+
+static char s_trackFolder[700];
+
+const struct NativeTrackRegistry *NativeTrackLibrary_Current(void) { return NULL; }
+int NativeTrackLibrary_TrackPath(const struct NativeTrackMetadata *track, const char *name, char *out, size_t size)
+{
+	(void)track;
+	return snprintf(out, size, "%s%s", s_trackFolder, name) < (int)size;
+}
+struct NativeTrackFile *NativeTrackFile_Open(const struct NativeTrackRegistry *r, int id, enum NativeTrackFileRole role)
+{
+	(void)r;
+	(void)id;
+	(void)role;
+	return NULL;
+}
+size_t NativeTrackFile_Size(const struct NativeTrackFile *f) { (void)f; return 0; }
+size_t NativeTrackFile_SectorBytes(const struct NativeTrackFile *f) { (void)f; return 0; }
+int NativeTrackFile_Read(struct NativeTrackFile *f, void *p, size_t n) { (void)f; (void)p; (void)n; return 0; }
+void NativeTrackFile_Close(struct NativeTrackFile *f) { (void)f; }
 #include <stdlib.h>
 #include <string.h>
 
@@ -149,6 +170,24 @@ int main(void)
 	               !NativeTrackMinimap_Read(root, 0, &read),
 	               "broken and missing files are rejected");
 	SDL_RemovePath(saved);
+
+	BuildLevel(0, 0);
+	char levPath[800], generated[800];
+	snprintf(s_trackFolder, sizeof(s_trackFolder), "%s", root);
+	snprintf(levPath, sizeof(levPath), "%strack.lev", root);
+	snprintf(generated, sizeof(generated), "%sminimap.bin", root);
+	SDL_SaveFile(levPath, s_lev, sizeof(s_lev));
+	const struct NativeTrackMetadata track = {.levPath = levPath, .vrmPath = levPath};
+	static struct NativeTrackMap image;
+	CTR_TEST_CHECK(!NativeTrackMinimap_Load(&track, NATIVE_TRACK_MAP_DETAILED, &image) &&
+	               !NativeTrackMinimap_Load(&track, NATIVE_TRACK_MAP_ORIGINAL, &image),
+	               "a track without its own map has none until asked");
+	CTR_TEST_CHECK(NativeTrackMinimap_GenerateTrack(&track, IsSlow) &&
+	               NativeTrackMinimap_Load(&track, NATIVE_TRACK_MAP_SIMPLE, &image) &&
+	               memcmp(&image, &plain[NATIVE_TRACK_MINIMAP_SIMPLE].map, sizeof(image)) == 0,
+	               "generation saves the styles in the track folder");
+	SDL_RemovePath(generated);
+	SDL_RemovePath(levPath);
 	SDL_RemovePath(broken);
 	CtrTestScratch_Remove("test-track-minimap", NULL);
 	return CtrTest_Summary();

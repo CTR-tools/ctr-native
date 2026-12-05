@@ -29,6 +29,15 @@ enum NativeTrackRomLodMode
 	NATIVE_TRACK_ROM_LOD_COUNT,
 };
 
+/* The minimap a track shows: its own, if it has one, or a generated style. */
+enum NativeTrackMapChoice
+{
+	NATIVE_TRACK_MAP_ORIGINAL,
+	NATIVE_TRACK_MAP_DETAILED,
+	NATIVE_TRACK_MAP_SIMPLE,
+	NATIVE_TRACK_MAP_CHOICES,
+};
+
 struct NativeTrackMetadata
 {
 	const char *identity;
@@ -44,6 +53,7 @@ struct NativeTrackMetadata
 	unsigned int relicTimesSet;
 	enum NativeTrackRomLodMode trackRomLodOverride;
 	int trackRomLodDetected;
+	enum NativeTrackMapChoice minimap;
 };
 
 struct NativeTrackRegistry;
