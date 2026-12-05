@@ -22,19 +22,13 @@ struct TrackPreviewPageState
 {
 	bool open;
 	bool choosing;
+	bool generating;
 	bool stale;
 	s16 row;
 	const char *message;
 };
 
 static struct TrackPreviewPageState s_trackPreviewPage;
-
-// Back from the level: the load reused the VRAM holding the shown image.
-static void TrackPreviewPage_Captured(bool saved)
-{
-	s_trackPreviewPage.stale = true;
-	s_trackPreviewPage.message = saved ? NULL : LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_FAILED);
-}
 
 static void TrackPreviewPage_Open(void)
 {
@@ -43,8 +37,10 @@ static void TrackPreviewPage_Open(void)
 
 static void TrackPreviewPage_Close(void)
 {
+	if (s_trackPreviewPage.generating) { NativeTrackPreview_CancelCapture(); }
 	s_trackPreviewPage.open = false;
 	s_trackPreviewPage.choosing = false;
+	s_trackPreviewPage.generating = false;
 }
 
 static void TrackPreviewPage_PollFile(const struct NativeTrackMetadata *track)
@@ -59,24 +55,47 @@ static void TrackPreviewPage_PollFile(const struct NativeTrackMetadata *track)
 	OtherFX_Play(saved ? 1 : 2, 1);
 }
 
-// Returns true when the player asks to generate the preview from the track.
-static bool TrackPreviewPage_Update(const struct NativeTrackMetadata *track, u32 buttons)
+static void TrackPreviewPage_Generate(const struct NativeTrackMetadata *track)
+{
+	s_trackPreviewPage.message = NULL;
+	s_trackPreviewPage.generating = NativeTrackPreview_StartCapture(track);
+	if (!s_trackPreviewPage.generating) { s_trackPreviewPage.message = LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_GENERATE_FAILED); }
+}
+
+static void TrackPreviewPage_PollCapture(void)
+{
+	enum NativeTrackPreviewCapture capture = NativeTrackPreview_PollCapture();
+	if (capture == NATIVE_TRACK_PREVIEW_CAPTURE_RUNNING) { return; }
+	s_trackPreviewPage.generating = false;
+	bool saved = capture == NATIVE_TRACK_PREVIEW_CAPTURE_SAVED;
+	s_trackPreviewPage.message = saved ? NULL : LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_GENERATE_FAILED);
+	s_trackPreviewPage.stale = true;
+	OtherFX_Play(saved ? 1 : 2, 1);
+}
+
+static void TrackPreviewPage_Update(const struct NativeTrackMetadata *track, u32 buttons)
 {
 	if (s_trackPreviewPage.choosing)
 	{
 		TrackPreviewPage_PollFile(track);
-		return false;
+		return;
+	}
+	if (s_trackPreviewPage.generating)
+	{
+		TrackPreviewPage_PollCapture();
+		return;
 	}
 	struct FullScreenMenu_Scroll scroll = {0};
 	FullScreenMenu_NavTapped(buttons, &scroll, &s_trackPreviewPage.row, TRACK_PREVIEW_ROW_COUNT);
 	if (FullScreenMenu_Back(buttons) || (FullScreenMenu_Confirm(buttons) && s_trackPreviewPage.row == TRACK_PREVIEW_ROW_BACK))
 	{
 		TrackPreviewPage_Close();
-		return false;
+		return;
 	}
 	if (FullScreenMenu_Confirm(buttons) && s_trackPreviewPage.row == TRACK_PREVIEW_ROW_GENERATE)
 	{
-		return true;
+		TrackPreviewPage_Generate(track);
+		return;
 	}
 	if (FullScreenMenu_Confirm(buttons) && s_trackPreviewPage.row == TRACK_PREVIEW_ROW_FILE)
 	{
@@ -84,7 +103,6 @@ static bool TrackPreviewPage_Update(const struct NativeTrackMetadata *track, u32
 		s_trackPreviewPage.choosing = NativeFileDialog_OpenImage() != 0;
 		if (!s_trackPreviewPage.choosing) { s_trackPreviewPage.message = LANG_GetString(LNG_EXPANDED_TRACKS_DIALOG_FAILED); }
 	}
-	return false;
 }
 
 static void TrackPreviewPage_DrawRow(const void *context, int row, int y, bool selected, u32 *ot)
@@ -101,7 +119,9 @@ static void TrackPreviewPage_DrawRow(const void *context, int row, int y, bool s
 static inline void TrackPreviewPage_Draw(const struct NativeTrackMetadata *track, struct GameTracker *gGT, u32 *ot)
 {
 	// Drawn first so the message stays in front of the preview window.
-	const char *prompt = s_trackPreviewPage.choosing ? LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_CHOOSE) : s_trackPreviewPage.message;
+	const char *prompt = s_trackPreviewPage.message;
+	if (s_trackPreviewPage.choosing) { prompt = LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_CHOOSE); }
+	if (s_trackPreviewPage.generating) { prompt = LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_GENERATING); }
 	if (prompt != NULL) { FullScreenMenu_DrawPrompt(prompt, ot); }
 	const RECT window = PreviewPanel_Window();
 	MM_TrackPreview_DrawWindow(&window, track, s_trackPreviewPage.stale);

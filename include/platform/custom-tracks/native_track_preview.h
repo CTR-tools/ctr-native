@@ -13,6 +13,31 @@ enum
 	NATIVE_TRACK_PREVIEW_HEIGHT = 480,
 };
 
+/* "--capture-preview <track folder>" runs the game as an unseen helper that only
+   writes that track's preview and exits, with status 0 on success. */
+#define NATIVE_TRACK_PREVIEW_CAPTURE_ARG "--capture-preview"
+/* Reads the argument and remembers the program to start captures with.
+   Returns false for an argument without a folder. */
+bool NativeTrackPreview_ParseCaptureArgs(int argc, char **argv);
+/* The folder to capture, or NULL when the game runs normally. */
+const char *NativeTrackPreview_CaptureDirectory(void);
+/* A registry holding only the track in that folder, owned by the caller. */
+struct NativeTrackRegistry *NativeTrackPreview_CaptureRegistry(void);
+
+enum NativeTrackPreviewCapture
+{
+	NATIVE_TRACK_PREVIEW_CAPTURE_IDLE,
+	NATIVE_TRACK_PREVIEW_CAPTURE_RUNNING,
+	NATIVE_TRACK_PREVIEW_CAPTURE_SAVED,
+	NATIVE_TRACK_PREVIEW_CAPTURE_FAILED,
+};
+
+/* Write the track's preview in a helper process, one at a time. */
+bool NativeTrackPreview_StartCapture(const struct NativeTrackMetadata *track);
+/* SAVED and FAILED are reported once, then IDLE. */
+enum NativeTrackPreviewCapture NativeTrackPreview_PollCapture(void);
+void NativeTrackPreview_CancelCapture(void);
+
 /* The preview lives beside the track files: preview.png, which the game writes,
    takes precedence over an author's preview.jpg. */
 int NativeTrackPreview_Exists(const struct NativeTrackMetadata *track);

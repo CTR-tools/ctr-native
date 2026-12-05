@@ -187,15 +187,6 @@ void MM_ConfigMenu_Open(struct RectMenu *returnMenu, enum ConfigMenuContext cont
 	sdata->ptrDesiredMenu = &g_configMenu;
 }
 
-void MM_ConfigMenu_Resume(struct RectMenu *returnMenu)
-{
-	// Only a fresh Open resets the pages, so they are all still where they were.
-	s_configSession.returnMenu = returnMenu;
-	FullScreenMenu_SetShadedFrame(true);
-	RECTMENU_ClearInputAndTaps();
-	sdata->ptrDesiredMenu = &g_configMenu;
-}
-
 static void Config_Close(void)
 {
 	MM_Controls_ResetNavigation();

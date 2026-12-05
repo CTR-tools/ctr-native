@@ -3,6 +3,8 @@
 
 #include <platform/native_renderer_types.h>
 
+// Call before initialising, for a run that must never show a window.
+void NativeRenderer_RequestHiddenWindow(void);
 int NativeRenderer_InitialiseRender(char *windowName, int width, int height, int fullscreen);
 int NativeRenderer_InitialisePSX(void);
 void NativeRenderer_Shutdown(void);

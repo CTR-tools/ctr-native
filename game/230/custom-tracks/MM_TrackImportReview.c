@@ -144,10 +144,7 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	if (track == NULL) { return; }
 	if (s_trackPreviewPage.open)
 	{
-		if (TrackPreviewPage_Update(track, buttons))
-		{
-			MM_TrackPreviewCapture_Start(track);
-		}
+		TrackPreviewPage_Update(track, buttons);
 		return;
 	}
 	if (s_relicPage)

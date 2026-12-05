@@ -3,6 +3,7 @@
 #include <common.h>
 #include <platform/native_folder_dialog.h>
 #include <platform/custom-tracks/native_track_library.h>
+#include <platform/custom-tracks/native_track_preview.h>
 #include <platform/custom-content/native_content_patch.h>
 #include <platform/text/native_text_edit.h>
 #include <custom-tracks/track_import_view.h>
@@ -164,14 +165,16 @@ const char *NativeFolderDialog_Path(void) { return "C:/source"; }
 int NativeFileDialog_OpenImage(void) { return NativeFolderDialog_Open(); }
 static int s_previewImports, s_previewImportResult;
 static const struct NativeTrackMetadata *s_captureTrack;
-static bool s_capturePending;
-void MM_TrackPreviewCapture_Start(const struct NativeTrackMetadata *track)
+static enum NativeTrackPreviewCapture s_captureState;
+static int s_captureCancels;
+bool NativeTrackPreview_StartCapture(const struct NativeTrackMetadata *track)
 {
 	s_captureTrack = track;
-	s_capturePending = true;
-	MusicPreview_Restore();
+	s_captureState = NATIVE_TRACK_PREVIEW_CAPTURE_RUNNING;
+	return true;
 }
-bool MM_TrackPreviewCapture_Pending(void) { return s_capturePending; }
+enum NativeTrackPreviewCapture NativeTrackPreview_PollCapture(void) { return s_captureState; }
+void NativeTrackPreview_CancelCapture(void) { s_captureCancels++; }
 int NativeTrackPreview_Import(const struct NativeTrackMetadata *track, const char *source)
 {
 	s_previewImports += track != NULL && strcmp(source, "C:/source") == 0;
@@ -420,11 +423,19 @@ int main(void)
 	CTR_TEST_CHECK(s_previewImports == 2 && s_trackPreviewPage.message == NULL, "a chosen image is imported");
 	s_trackPreviewPage.row = TRACK_PREVIEW_ROW_GENERATE;
 	MM_ContentImport_Update(BTN_CROSS);
-	CTR_TEST_CHECK(s_trackPreviewPage.open && !s_trackPreviewPage.choosing, "generate captures the reviewed track from its page");
-	CTR_TEST_CHECK(s_captureTrack != NULL && s_contentImportState == CONTENT_IMPORT_REVIEW && s_discards == 0,
-	               "generating keeps the review");
-	CTR_TEST_CHECK(s_previewRequestsSinceRestore == 0, "the capture waits for menu music that nothing requests away");
-	s_capturePending = false;
+	CTR_TEST_CHECK(s_captureTrack != NULL && s_trackPreviewPage.generating, "generate captures the reviewed track from its page");
+	MM_ContentImport_Update(BTN_TRIANGLE);
+	CTR_TEST_CHECK(s_trackPreviewPage.open && s_trackPreviewPage.generating && s_contentImportState == CONTENT_IMPORT_REVIEW,
+	               "the page ignores input while the capture runs");
+	s_captureState = NATIVE_TRACK_PREVIEW_CAPTURE_FAILED;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(!s_trackPreviewPage.generating && s_trackPreviewPage.message != NULL, "a failed capture is reported");
+	MM_ContentImport_Update(BTN_CROSS);
+	s_captureState = NATIVE_TRACK_PREVIEW_CAPTURE_SAVED;
+	s_trackPreviewPage.stale = false;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(!s_trackPreviewPage.generating && s_trackPreviewPage.message == NULL && s_trackPreviewPage.stale,
+	               "a saved capture reloads the shown preview");
 	MM_ContentImport_Update(BTN_TRIANGLE);
 	MM_TrackImport_GetReview(&view);
 	CTR_TEST_CHECK(view.previewTrack == NULL && s_contentImportState == CONTENT_IMPORT_REVIEW && s_discards == 0,

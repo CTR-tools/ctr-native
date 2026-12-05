@@ -88,11 +88,6 @@ void MM_CustomContent_ResetNavigation(void)
 	s_customContentScroll.offset = 0;
 }
 
-void MM_CustomContent_PreviewCaptured(b32 saved)
-{
-	TrackPreviewPage_Captured(saved);
-}
-
 void MM_CustomContent_Open(struct RectMenu *menu, b32 allowImport)
 {
 	s_customContentEditingEnabled = allowImport;
@@ -345,7 +340,7 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 	int count = (int)NativeTrackRegistry_Count(registry);
 	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE + s_customTracksIndex);
 	if (track == NULL) { CustomTracks_CloseDetail(); s_customContentPage = CUSTOM_TRACKS_AVAILABLE; menu->rowSelected = 0; return; }
-	u32 buttons = MM_TrackPreviewCapture_Pending() ? 0 : (u32)pad->buttonsTapped;
+	u32 buttons = (u32)pad->buttonsTapped;
 	if (s_relicPage)
 	{
 		int result = TrackRelic_Update(track, buttons, &s_relicMessage);
@@ -365,11 +360,7 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 	}
 	if (s_trackPreviewPage.open)
 	{
-		if (TrackPreviewPage_Update(track, buttons))
-		{
-			s_customTracksPreview = 0;
-			MM_TrackPreviewCapture_Start(track);
-		}
+		TrackPreviewPage_Update(track, buttons);
 	}
 	else if (s_customTracksEditing)
 	{

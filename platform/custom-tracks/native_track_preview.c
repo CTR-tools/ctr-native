@@ -19,6 +19,7 @@ enum
 	NATIVE_TRACK_PREVIEW_PIXEL_ASPECT_NUM = 9,
 	NATIVE_TRACK_PREVIEW_PIXEL_ASPECT_DEN = 16,
 	NATIVE_TRACK_PREVIEW_FACTOR_SCALE = 1000,
+	NATIVE_TRACK_PREVIEW_CAPTURE_TIMEOUT_MS = 60 * 1000,
 };
 
 /* Largest size of the given aspect inside a box. */
@@ -126,6 +127,120 @@ int NativeTrackPreview_Save(const struct NativeTrackMetadata *track, SDL_Surface
 		SDL_RemovePath(temporary);
 	}
 	return saved;
+}
+
+static const char *s_captureDirectory;
+static const char *s_programName;
+static SDL_Process *s_captureProcess;
+static Uint64 s_captureStarted;
+
+bool NativeTrackPreview_ParseCaptureArgs(int argc, char **argv)
+{
+	/* Only the file name: SDL knows the folder, wherever we were started from. */
+	s_programName = argc > 0 ? argv[0] : NULL;
+	for (const char *c = s_programName; c != NULL && *c != 0; c++)
+	{
+		if (*c == '/' || *c == 92)
+		{
+			s_programName = c + 1;
+		}
+	}
+	for (int i = 1; i < argc; i++)
+	{
+		if (strcmp(argv[i], NATIVE_TRACK_PREVIEW_CAPTURE_ARG) == 0)
+		{
+			if (i + 1 >= argc)
+			{
+				return false;
+			}
+			s_captureDirectory = argv[i + 1];
+		}
+	}
+	return true;
+}
+
+const char *NativeTrackPreview_CaptureDirectory(void)
+{
+	return s_captureDirectory;
+}
+
+struct NativeTrackRegistry *NativeTrackPreview_CaptureRegistry(void)
+{
+	char path[1024];
+	int length = s_captureDirectory != NULL ? snprintf(path, sizeof(path), "%s", s_captureDirectory) : -1;
+	if (length <= 0 || (size_t)length >= sizeof(path))
+	{
+		return NULL;
+	}
+	while (length > 1 && (path[length - 1] == '/' || path[length - 1] == '\\'))
+	{
+		path[--length] = '\0';
+	}
+	/* The folder name is the fallback title and identity, as in a library scan. */
+	char *name = path + length;
+	while (name > path && name[-1] != '/' && name[-1] != '\\')
+	{
+		name--;
+	}
+	struct NativeTrackRegistry *registry = NativeTrackRegistry_Create();
+	if (registry != NULL && (!NativeTrackLibrary_ReadDirectory(registry, path, name) ||
+	                         NativeTrackRegistry_Count(registry) != 1))
+	{
+		NativeTrackRegistry_Destroy(registry);
+		registry = NULL;
+	}
+	return registry;
+}
+
+bool NativeTrackPreview_StartCapture(const struct NativeTrackMetadata *track)
+{
+	char program[NATIVE_TRACK_PREVIEW_PATH_BYTES], directory[NATIVE_TRACK_PREVIEW_PATH_BYTES];
+	const char *base = SDL_GetBasePath();
+	if (s_captureProcess != NULL || base == NULL || s_programName == NULL || !NativeTrackLibrary_TrackPath(track, "", directory, sizeof(directory)))
+	{
+		return false;
+	}
+	int length = snprintf(program, sizeof(program), "%s%s", base, s_programName);
+	if (length < 0 || (size_t)length >= sizeof(program))
+	{
+		return false;
+	}
+	const char *arguments[] = {program, NATIVE_TRACK_PREVIEW_CAPTURE_ARG, directory, NULL};
+	s_captureProcess = SDL_CreateProcess(arguments, false);
+	s_captureStarted = SDL_GetTicks();
+	return s_captureProcess != NULL;
+}
+
+void NativeTrackPreview_CancelCapture(void)
+{
+	if (s_captureProcess != NULL)
+	{
+		SDL_KillProcess(s_captureProcess, true);
+		SDL_WaitProcess(s_captureProcess, true, NULL);
+		SDL_DestroyProcess(s_captureProcess);
+		s_captureProcess = NULL;
+	}
+}
+
+enum NativeTrackPreviewCapture NativeTrackPreview_PollCapture(void)
+{
+	if (s_captureProcess == NULL)
+	{
+		return NATIVE_TRACK_PREVIEW_CAPTURE_IDLE;
+	}
+	int status = 0;
+	if (!SDL_WaitProcess(s_captureProcess, false, &status))
+	{
+		if (SDL_GetTicks() - s_captureStarted < NATIVE_TRACK_PREVIEW_CAPTURE_TIMEOUT_MS)
+		{
+			return NATIVE_TRACK_PREVIEW_CAPTURE_RUNNING;
+		}
+		NativeTrackPreview_CancelCapture();
+		return NATIVE_TRACK_PREVIEW_CAPTURE_FAILED;
+	}
+	SDL_DestroyProcess(s_captureProcess);
+	s_captureProcess = NULL;
+	return status == 0 ? NATIVE_TRACK_PREVIEW_CAPTURE_SAVED : NATIVE_TRACK_PREVIEW_CAPTURE_FAILED;
 }
 
 int NativeTrackPreview_SaveCapture(const struct NativeTrackMetadata *track)

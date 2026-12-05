@@ -643,6 +643,12 @@ int NikoGetEnterKey(void)
 global_variable u64 s_nextVBlankCounter = 0;
 global_variable u64 s_vblankRemainder = 0;
 global_variable int s_nativeVBlankCount = 0;
+global_variable bool s_unpacedVBlanks = false;
+
+void Platform_RequestUnpacedVBlanks(void)
+{
+	s_unpacedVBlanks = true;
+}
 
 internal u64 Native_CounterFromMicroseconds(u64 freq, u64 microseconds)
 {
@@ -738,6 +744,11 @@ internal int Native_CatchUpDueVBlanks(void)
 {
 	int emittedVBlanks = 0;
 
+	if (s_unpacedVBlanks)
+	{
+		return 0;
+	}
+
 	Native_EnsureVBlankTarget();
 
 	// NOTE(aalhendi): Native host stalls can be much longer than retail frame
@@ -788,6 +799,12 @@ internal int Native_CatchUpDueVBlanks(void)
 
 internal void Native_WaitAndEmitVBlank(void)
 {
+	if (s_unpacedVBlanks)
+	{
+		Native_EmitVBlank();
+		return;
+	}
+
 	Native_EnsureVBlankTarget();
 	Native_WaitUntilVBlankTarget();
 	Native_EmitVBlank();

@@ -558,6 +558,7 @@ void StateZero()
 		gGT->levelID = NAUGHTY_DOG_CRATE;
 	}
 	memcpy(gGT->levelName, sdata->s_ndi, sizeof(sdata->s_ndi));
+	MM_TrackPreviewCapture_BootProcess(gGT);
 	// gGT->levelID = OXIDE_TRUE_ENDING;
 
 	InitGeom();

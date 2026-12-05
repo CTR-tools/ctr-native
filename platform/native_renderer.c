@@ -189,6 +189,13 @@ global_variable int s_boundVertexBuffer = -1;
 global_variable GLuint s_glVramFramebuffer;
 
 
+global_variable bool s_hiddenWindow;
+
+void NativeRenderer_RequestHiddenWindow(void)
+{
+	s_hiddenWindow = true;
+}
+
 internal int NativeRenderer_InitialiseGLContext(char *windowName, int fullscreen)
 {
 	SDL_WindowFlags windowFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE;
@@ -196,6 +203,11 @@ internal int NativeRenderer_InitialiseGLContext(char *windowName, int fullscreen
 	if (fullscreen)
 	{
 		windowFlags |= SDL_WINDOW_FULLSCREEN;
+	}
+
+	if (s_hiddenWindow)
+	{
+		windowFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN;
 	}
 
 	g_window = SDL_CreateWindow(windowName, g_windowWidth, g_windowHeight, windowFlags);

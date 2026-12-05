@@ -3,6 +3,7 @@
 #include <game/Podium.h>
 #include <game/custom-characters/character_podium.h>
 #include <platform/custom-tracks/native_track_library.h>
+#include <platform/custom-tracks/native_track_preview.h>
 #include <platform/native_cd.h>
 
 void (*mainMenuInit[])() = {MM_JumpTo_Title_FirstTime, MM_JumpTo_Characters, MM_JumpTo_TrackSelect, MM_JumpTo_BattleSetup, CS_Garage_Init, MM_JumpTo_Scrapbook};
@@ -163,8 +164,9 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 
 	levelID = gGT->levelID;
 
-	// Used in stage 0, 4, 5, 6
-	b32 boolPlayMusicDuringLoading = (levelID == ADVENTURE_GARAGE) || (levelID == NAUGHTY_DOG_CRATE);
+	// Used in stage 0, 4, 5, 6. A preview capture is never heard, so it keeps the boot banks too.
+	b32 boolPlayMusicDuringLoading =
+	    (levelID == ADVENTURE_GARAGE) || (levelID == NAUGHTY_DOG_CRATE) || NativeTrackPreview_CaptureDirectory() != NULL;
 
 	switch (loadingStage)
 	{
