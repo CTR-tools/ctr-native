@@ -464,6 +464,7 @@ void MainFreeze_IfPressStart(void);
 
 void MainGameStart_Initialize(struct GameTracker *gGT, b32 boolStopAudio);
 void MainGameStart_SkipCountdown(struct GameTracker *gGT);
+void MainGameStart_FinishIntro(struct GameTracker *gGT);
 
 void MainInit_VisMem(struct GameTracker *gGT);
 void MainInit_RainBuffer(struct GameTracker *gGT);

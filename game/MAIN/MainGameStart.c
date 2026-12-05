@@ -89,3 +89,22 @@ void MainGameStart_SkipCountdown(struct GameTracker *gGT)
 		gGT->cameraDC[i].transitionFrame = 0;
 	}
 }
+
+// Completes the intro within this frame, for events that end before their start:
+// ending one while the fly-in or the countdown is pending softlocks it.
+void MainGameStart_FinishIntro(struct GameTracker *gGT)
+{
+	if ((gGT->gameMode1 & START_OF_RACE) != 0)
+	{
+		MainGameStart_SkipCountdown(gGT);
+
+		// What the camera does on its next frame, which is too late here.
+		gGT->hudFlags |= HUD_FLAG_RACE_HUD | HUD_FLAG_RENDER_LESS;
+		gGT->gameMode1 &= ~(START_OF_RACE);
+	}
+	else if (gGT->trafficLightsTimer > 0)
+	{
+		gGT->trafficLightsTimer = 0;
+		gGT->elapsedEventTime = 0;
+	}
+}
