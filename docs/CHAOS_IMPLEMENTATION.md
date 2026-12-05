@@ -519,7 +519,7 @@ the models live below the race-retry MEMPACK bookmark. SDATA stores their pointe
 and each human's first original model/character; checkpoint restoration relocates
 these pointers. After the drivers' own models, `Chaos_LoadCustomCharacterModels`
 prepares the high-detail model of each custom target through
-`LOAD_PrepareCustomCharacterModel`, within the drivers' memory reserve, so
+`LOAD_PrepareCustomCharacterModel`, in the host character arena, so
 `customDriverModels` holds the drivers plus at most 16 targets; one without its
 own model wears its base's retail model. Activation uses Chaos RNG to select a
 target absent from live driver slots and pending transformations

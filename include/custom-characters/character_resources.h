@@ -6,7 +6,6 @@
 #include <character_icon.h>
 
 struct Model;
-struct BigHeader;
 struct OtherFX;
 struct Icon;
 struct NativeCharacterMetadata;
@@ -19,11 +18,11 @@ bool Bank_CustomCharacterVoice(uint16_t soundID, struct OtherFX *meta, uint16_t 
 struct Model *LOAD_GetExtraCharacterModelByName(char *searchName);
 void LOAD_FinalizeExtraCharacterModels(void);
 void LOAD_ResetCharacterModelCache(void);
-void LOAD_FinalizeCharacterModels(struct BigHeader *bigfile);
+void LOAD_FinalizeCharacterModels(void);
 struct Model *LOAD_GetDriverModel(int driverID, int baseID);
 // A selection's own model at a detail, outside any driver: preparing loads it into
-// the race pack after the drivers' models; the lookup is NULL without one.
-void LOAD_PrepareCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail, struct BigHeader *bigfile);
+// the character arena after the drivers' models; the lookup is NULL without one.
+void LOAD_PrepareCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail);
 struct Model *LOAD_GetCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail);
 struct Model *LOAD_GetCharacterPreviewModel(int driverID, int baseID, const char *identity);
 struct Model *LOAD_GetRetailCharacterModel(const char *name);

@@ -550,7 +550,7 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 				// Adv Arena Packs
 				firstSubpackSize = LOAD_ADV_ARENA_FIRST_PACK_BYTES;
 				secondSubpackSize = LOAD_ADV_ARENA_SECOND_PACK_BYTES;
-				LOAD_FinalizeCharacterModels(bigfile);
+				LOAD_FinalizeCharacterModels();
 			}
 
 			// Allocate room for LEV swapping
@@ -683,8 +683,8 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 
 		if (((gGT->gameMode1 & (GAME_CUTSCENE | ADVENTURE_ARENA)) == 0) && ((gGT->gameMode2 & CREDITS) == 0))
 		{
-			LOAD_FinalizeCharacterModels(bigfile);
-			Chaos_LoadCustomCharacterModels(gGT, bigfile);
+			LOAD_FinalizeCharacterModels();
+			Chaos_LoadCustomCharacterModels(gGT);
 			MainInit_JitPoolsNew(gGT);
 			return loadingStage + 1;
 		}

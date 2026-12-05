@@ -20,6 +20,19 @@
 
 CTR_STATIC_ASSERT(CTR_NATIVE_MEMPACK_START_OFFSET + CTR_NATIVE_MEMPACK_SIZE + MEMPACK_PS1_END_GUARD_SIZE == CTR_NATIVE_MEMPACK_BUFFER_SIZE);
 
+// Room for a full custom grid and every transformation target at about 1 MiB each,
+// the estimated worst case with transferred animations.
+#define CTR_NATIVE_CHARACTER_ARENA_SIZE      0x2000000u
+#define CTR_NATIVE_CHARACTER_ARENA_ALIGNMENT 16u
+
+// The cursor lives beside the bytes so checkpoints restore both together.
+struct NativeCharacterArena
+{
+	u32 used;
+	u32 padding[3];
+	u8 bytes[CTR_NATIVE_CHARACTER_ARENA_SIZE];
+};
+
 union NativeScratchpadStorage
 {
 	u8 bytes[RENDER_BUCKET_SCRATCH_END];
@@ -30,6 +43,7 @@ CTR_STATIC_ASSERT(sizeof(union NativeScratchpadStorage) >= CTR_SCRATCHPAD_SIZE);
 
 global_variable char s_mempackMemory[CTR_NATIVE_MEMPACK_BUFFER_SIZE];
 global_variable struct PlatformMempackArena s_mempackArena;
+global_variable struct NativeCharacterArena s_characterArena;
 global_variable union NativeScratchpadStorage s_scratchpadMemory;
 u8 *gCTRNativeScratchpadBase;
 
@@ -38,6 +52,42 @@ void Platform_InitScratchpad(void)
 	gCTRNativeScratchpadBase = &s_scratchpadMemory.bytes[0];
 	memset(&s_scratchpadMemory, 0, sizeof(s_scratchpadMemory));
 
+}
+
+void *Platform_CharacterArenaAlloc(int size)
+{
+	if (size <= 0 || (u32)size > CTR_NATIVE_CHARACTER_ARENA_SIZE - s_characterArena.used)
+	{
+		return NULL;
+	}
+	void *result = &s_characterArena.bytes[s_characterArena.used];
+	u32 aligned = ((u32)size + CTR_NATIVE_CHARACTER_ARENA_ALIGNMENT - 1) & ~(CTR_NATIVE_CHARACTER_ARENA_ALIGNMENT - 1);
+	s_characterArena.used += aligned;
+	return result;
+}
+
+void Platform_ResetCharacterArena(void)
+{
+#if defined(CTR_INTERNAL)
+	// Stale slots would make a checkpoint relocate whatever is loaded there next.
+	NativeCheckpoint_ForgetPointerSlots(s_characterArena.bytes, s_characterArena.used);
+#endif
+	s_characterArena.used = 0;
+}
+
+void *Platform_GetCharacterArenaBacking(void)
+{
+	return &s_characterArena;
+}
+
+int Platform_GetCharacterArenaBackingSize(void)
+{
+	return (int)sizeof(s_characterArena);
+}
+
+int Platform_GetCharacterArenaUsedSize(void)
+{
+	return (int)(offsetof(struct NativeCharacterArena, bytes) + s_characterArena.used);
 }
 
 void Platform_ConfigureMempackArena(void)
@@ -52,6 +102,7 @@ void Platform_ConfigureMempackArena(void)
 const struct PlatformMempackArena *Platform_InitMempackArena(void)
 {
 	memset(s_mempackMemory, 0, sizeof(s_mempackMemory));
+	Platform_ResetCharacterArena();
 	Platform_ConfigureMempackArena();
 #if defined(CTR_INTERNAL)
 	NativeCheckpoint_OnMempackArenaReset();

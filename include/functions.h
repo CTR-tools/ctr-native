@@ -469,7 +469,6 @@ void MainInit_VisMem(struct GameTracker *gGT);
 void MainInit_RainBuffer(struct GameTracker *gGT);
 void MainInit_Drivers(struct GameTracker *gGT);
 void MainInit_JitPoolsNew(struct GameTracker *gGT);
-int MainInit_GetPlayerModelMemoryReserve(struct GameTracker *gGT);
 int MainInit_ConfiguredDriverCount(struct GameTracker *gGT);
 void MainInit_JitPoolsReset(struct GameTracker *gGT);
 

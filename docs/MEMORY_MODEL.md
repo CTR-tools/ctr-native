@@ -111,6 +111,14 @@ extends the backing storage by 6 MiB. The usable allocation window is derived fr
 
 The PS1 path does not call the platform arena hook; it computes the allocator window from retail overlay symbols.
 
+## Native Character Arena
+
+`platform/native_memory.c` also owns a 32 MiB host arena, outside MEMPACK, for custom
+driver models and their rebuilt animations. `LOAD_CharacterModels.c` is its only
+consumer and releases it with its model cache. It is a checkpoint region, so quick
+states restore it together with the instances that point into it. It is the last
+region, and a capture stores only its live part, so checkpoint sizes vary.
+
 ## Native VRAM
 
 Native keeps the PS1-visible VRAM contract at `1024x512x16`, but the platform layer owns the host backing and presentation path.

@@ -75,7 +75,7 @@ void Chaos_PreloadCharacterModels(struct BigHeader *bigfile)
 }
 
 // Transformations use the high detail, as the retail targets do.
-void Chaos_PreloadCustomCharacterModels(struct BigHeader *bigfile)
+void Chaos_PreloadCustomCharacterModels(void)
 {
 	for (int index = 0; index < sdata->chaosIdentityTargets.count; index++)
 	{
@@ -83,7 +83,7 @@ void Chaos_PreloadCustomCharacterModels(struct BigHeader *bigfile)
 		if (entry == NULL) { continue; }
 		struct CustomCharacterSelection selection;
 		CustomCharacter_MakeSelection(&selection, entry);
-		if (selection.baseID >= 0) { LOAD_PrepareCustomCharacterModel(&selection, NATIVE_CHARACTER_MODEL_HI, bigfile); }
+		if (selection.baseID >= 0) { LOAD_PrepareCustomCharacterModel(&selection, NATIVE_CHARACTER_MODEL_HI); }
 	}
 }
 

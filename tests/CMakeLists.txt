@@ -371,6 +371,12 @@ ctr_add_test_suite(test_level_memory_budget
     SOURCES test_level_memory_budget.c
 )
 
+# Compiles the real character arena and checkpoint file container.
+ctr_add_test_suite(test_character_arena
+    SOURCES custom-characters/test_character_arena.c
+    LIBRARIES SDL3::SDL3
+)
+
 ctr_add_test_suite(test_clip_records
     SOURCES test_clip_records.c
 )

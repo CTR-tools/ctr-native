@@ -852,7 +852,7 @@ static void TestIdentityCrisisCustomCharacters(void)
 	static struct RacerWorld world;
 	SetupCustomIdentityRace(&world);
 	s_customModelPreparations = 0;
-	Chaos_LoadCustomCharacterModels(&s_tracker, NULL);
+	Chaos_LoadCustomCharacterModels(&s_tracker);
 	CTR_TEST_CHECK_EQ(s_customModelPreparations, 1, "every active custom character prepares its transformation model");
 	data.characterIDs[0] = CRASH_BANDICOOT;
 	data.characterIDs[1] = POLAR;

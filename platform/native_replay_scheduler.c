@@ -1018,13 +1018,14 @@ internal s32 NativeReplayScheduler_WriteCheckpointIfDue(void)
 		return 1;
 	}
 
-	if (!NativeCheckpoint_Capture(s_checkpointPayload, s_checkpointPayloadSize))
+	const int capturedSize = NativeCheckpoint_Capture(s_checkpointPayload, s_checkpointPayloadSize);
+	if (capturedSize == 0)
 	{
 		Platform_Log("[CTR State] failed to capture checkpoint #%u at replay frame %u\n", s_checkpointIndex, s_replayFrame);
 		return 0;
 	}
 
-	if (!NativeCheckpointFile_AppendRecord(&s_checkpointWriter, s_checkpointPayload, s_checkpointPayloadSize, s_checkpointIndex, s_replayFrame, &info))
+	if (!NativeCheckpointFile_AppendRecord(&s_checkpointWriter, s_checkpointPayload, capturedSize, s_checkpointIndex, s_replayFrame, &info))
 	{
 		Platform_Log("[CTR State] failed to write checkpoint #%u at replay frame %u\n", s_checkpointIndex, s_replayFrame);
 		return 0;
@@ -1120,7 +1121,7 @@ internal s32 NativeReplayScheduler_RestoreBootstrapCheckpoint(void)
 		Platform_Log("[CTR State] bootstrap checkpoint maps to replay frame %u\n", info.replayFrame);
 		goto cleanup;
 	}
-	if (!NativeCheckpoint_Restore(payload, payloadSize))
+	if (!NativeCheckpoint_Restore(payload, (int)info.payloadSize))
 	{
 		Platform_Log("[CTR State] failed to restore bootstrap checkpoint\n");
 		goto cleanup;
