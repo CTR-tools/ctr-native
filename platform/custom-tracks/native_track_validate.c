@@ -1,4 +1,5 @@
 #include <platform/custom-tracks/native_track_validate.h>
+#include <platform/native_bytes.h>
 #include <platform/native_dram_validate.h>
 
 #include <stdint.h>
@@ -25,6 +26,26 @@ static uint16_t NativeTrackValidate_Read16(const unsigned char *bytes)
 int NativeTrackValidate_Lev(const void *data, size_t size)
 {
 	return NativeDramValidate_PointerMap(data, size, NATIVE_TRACK_LEV_HEADER_MIN_BYTES);
+}
+
+const unsigned char *NativeTrackValidate_LevPayload(const void *data, size_t size, size_t *payloadSize)
+{
+	if (!NativeTrackValidate_Lev(data, size))
+	{
+		return NULL;
+	}
+	size_t payload = NativeBytes_ReadLE32(data);
+	if (payload > size - NATIVE_TRACK_WORD_BYTES || payload < NATIVE_TRACK_LEV_HEADER_MIN_BYTES)
+	{
+		return NULL;
+	}
+	*payloadSize = payload;
+	return (const unsigned char *)data + NATIVE_TRACK_WORD_BYTES;
+}
+
+int NativeTrackValidate_Range(size_t size, size_t at, size_t count, size_t stride)
+{
+	return at <= size && count <= (size - at) / stride;
 }
 
 static int NativeTrackValidate_VramImage(const unsigned char *bytes, size_t size)

@@ -86,6 +86,16 @@ struct UiElement3D
 	// 0x38 bytes
 };
 
+// struct UIMap.mode: quarter turns of the world on screen.
+enum UIMapMode
+{
+	UI_MAP_MODE_0_DEGREES,
+	UI_MAP_MODE_90_DEGREES,
+	UI_MAP_MODE_180_DEGREES,
+	UI_MAP_MODE_270_DEGREES,
+	UI_MAP_MODES,
+};
+
 struct UIMap
 {
 	s16 worldEndX;

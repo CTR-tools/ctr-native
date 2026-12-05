@@ -206,6 +206,11 @@ ctr_add_test_suite(test_track_validate
     SOURCES custom-tracks/test_track_validate.c
 )
 
+ctr_add_test_suite(test_track_minimap
+    SOURCES custom-tracks/test_track_minimap.c
+    LIBRARIES SDL3::SDL3
+)
+
 ctr_add_test_suite(test_track_map
     SOURCES custom-tracks/test_track_map.c
 )

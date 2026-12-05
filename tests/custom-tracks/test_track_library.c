@@ -166,6 +166,16 @@ int main(void)
 	CTR_TEST_CHECK(detail != NULL && detail->trackRomLodOverride == NATIVE_TRACK_ROM_LOD_OFF, "detail preference survives a metadata rewrite");
 	CTR_TEST_CHECK(NativeTrackLibrary_SetTrackRomLod(detail, NATIVE_TRACK_ROM_LOD_AUTO), "automatic mode removes the override");
 	NativeTrackRegistry_Destroy(withDetail);
+	CTR_TEST_SECTION("minimap choice persistence");
+	CTR_TEST_CHECK(metadata->minimap == NATIVE_TRACK_MAP_ORIGINAL && NativeTrackLibrary_SetMinimap(metadata, NATIVE_TRACK_MAP_SIMPLE),
+	               "the own map is the default and another style is saved");
+	struct NativeTrackRegistry *withMap = NativeTrackLibrary_Scan(root, NULL);
+	const struct NativeTrackMetadata *mapped = NativeTrackRegistry_Get(withMap, NATIVE_TRACK_CUSTOM_ID_BASE);
+	CTR_TEST_CHECK(mapped != NULL && mapped->minimap == NATIVE_TRACK_MAP_SIMPLE &&
+	               !NativeTrackLibrary_SetMinimap(mapped, NATIVE_TRACK_MAP_CHOICES),
+	               "the choice survives a rescan and an unknown one is refused");
+	CTR_TEST_CHECK(NativeTrackLibrary_SetMinimap(mapped, NATIVE_TRACK_MAP_ORIGINAL), "returning to the own map removes the key");
+	NativeTrackRegistry_Destroy(withMap);
 	CTR_TEST_SECTION("music selection persistence");
 	CTR_TEST_CHECK(NativeTrackLibrary_Music(metadata) == -1,
 	               "missing selection retains the original audio fallback");

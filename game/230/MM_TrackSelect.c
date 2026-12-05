@@ -35,7 +35,6 @@ enum
 	MM_TRACK_SELECT_TT_STAR_COUNT = 2,
 	MM_TRACK_SELECT_TT_STAR_ICON_GROUP = 5,
 	MM_TRACK_SELECT_TT_STAR_ICON = 0x37,
-	MM_TRACK_SELECT_MAP_LAYER_COUNT = 6,
 	MM_TRACK_SELECT_MAP_BOX_H = 100,
 	MM_TRACK_SELECT_PREVIEW_X = 0x134,
 	MM_TRACK_SELECT_PREVIEW_Y_WITH_MAP = 5,
@@ -69,67 +68,19 @@ static s16 s_raceTrackCount;
 static int s_previewTrackID = -1;
 static int s_previewLoaded;
 static struct NativeTrackPreviewImage s_previewImage;
-static struct NativeTrackMap s_customMap;
-static struct Icon s_customMapIcons[2];
 static int s_customMapTrackID = -1;
 static int s_customMapLoaded;
-static u32 s_customMapTexture;
 
 static int MM_TrackSelect_CustomMap(int levelID)
 {
-	if (NativeTrackRegistry_Get(NativeTrackLibrary_Current(), levelID) == NULL) { return 0; }
-	if (s_customMapTrackID != levelID)
+	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(NativeTrackLibrary_Current(), levelID);
+	if (track == NULL) { return 0; }
+	if (s_customMapTrackID != levelID || (s_customMapLoaded && !TrackMapImage_IsCurrent(&s_trackMapImage)))
 	{
 		s_customMapTrackID = levelID;
-		s_customMapLoaded = NativeTrackMap_Load(&s_customMap, levelID);
-		if (s_customMapLoaded)
-		{
-			s_customMapTexture = NativeRenderer_UploadTrackMap(s_customMap.pixels);
-			s_customMapLoaded = s_customMapTexture != 0;
-			memset(s_customMapIcons, 0, sizeof(s_customMapIcons));
-			for (int i = 0; i < 2; i++)
-			{
-				struct TextureLayout *layout = &s_customMapIcons[i].texLayout;
-				layout->u1 = layout->u3 = (u8)s_customMap.width;
-				layout->v0 = layout->v1 = i == 0 ? 0 : (u8)s_customMap.topHeight;
-				layout->v2 = layout->v3 = (u8)(i == 0 ? s_customMap.topHeight : s_customMap.height);
-				layout->tpage = 0x100;
-			}
-		}
+		s_customMapLoaded = NativeTrackMinimap_LoadChosen(track, &s_trackMapImage.map) && TrackMapImage_Upload(&s_trackMapImage);
 	}
 	return s_customMapLoaded;
-}
-
-static void MM_TrackSelect_DrawMapLayers(struct Icon *top, struct Icon *bottom, int x, int y)
-{
-	struct GameTracker *gGT = GAME_TRACKER;
-	for (int i = 0; i < MM_TRACK_SELECT_MAP_LAYER_COUNT; i++)
-	{
-		struct TrackSelectMapOffset *offset = &MM_TRACK_DRAW_MAP_OFFSET[i];
-		UI_Map_DrawMap(top, bottom, x + offset->offsetX, y + offset->offsetY,
-		               &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT, offset->type);
-	}
-}
-
-static void MM_TrackSelect_DrawCustomMap(int centerX, int centerY)
-{
-	struct GameTracker *gGT = GAME_TRACKER;
-	struct PrimMem *memory = &gGT->backBuffer->primMem;
-	size_t needed = 2 * sizeof(DR_PSYX_TEX) + MM_TRACK_SELECT_MAP_LAYER_COUNT * 2 * sizeof(POLY_FT4);
-	if ((uintptr_t)memory->cursor > (uintptr_t)memory->guardEnd ||
-	    (uintptr_t)memory->guardEnd - (uintptr_t)memory->cursor < needed) { return; }
-	/* OT insertion prepends: the reset is emitted after the map is drawn. */
-	DR_PSYX_TEX *reset = memory->cursor;
-	SetPsyXTexture(reset, 0, 0, 0);
-	AddPrim(gGT->pushBuffer_UI.ptrOT, reset);
-	memory->cursor = reset + 1;
-	MM_TrackSelect_DrawMapLayers(&s_customMapIcons[0], &s_customMapIcons[1],
-	                             centerX + (s_customMap.width - Widescreen_FixedEdgeShift(s_customMap.width)) / 2,
-	                             centerY + s_customMap.height / 2);
-	DR_PSYX_TEX *bind = memory->cursor;
-	SetPsyXTexture(bind, s_customMapTexture, NATIVE_TRACK_MAP_TEXTURE_SIZE, NATIVE_TRACK_MAP_TEXTURE_SIZE);
-	AddPrim(gGT->pushBuffer_UI.ptrOT, bind);
-	memory->cursor = bind + 1;
 }
 
 static unsigned int MM_TrackSelect_DetectedMode(const struct GameTracker *gGT)
@@ -918,7 +869,7 @@ static void MM_TrackSelect_DrawPreview(struct MainMenu_LevelRow *selectMenu, str
 					{
 						int mapX = previewRect.x + transitions[2].currX - transitions[1].currX;
 						int mapY = previewRect.y + transitions[2].currY - transitions[1].currY;
-						MM_TrackSelect_DrawCustomMap(mapX + previewRect.w / 2,
+						TrackMapImage_Draw(mapX + previewRect.w / 2,
 						                             mapY + MM_TRACK_SELECT_MAP_CENTER_Y_OFFSET + MM_TRACK_SELECT_MAP_BOX_H / 2);
 					}
 					{
@@ -993,7 +944,7 @@ static void MM_TrackSelect_DrawPreview(struct MainMenu_LevelRow *selectMenu, str
 							mapHeight = mapHeight - ((s32)mapTopV0);
 							mapHeight += (s32)mapBottomV2;
 							mapHeight -= (s32)mapBottomV0;
-							MM_TrackSelect_DrawMapLayers(iconMap0, iconMap1,
+							TrackMapImage_DrawLayers(iconMap0, iconMap1,
 							                             (s16)mapRect.x + (s16)mapRect.w / 2 + (mapWidth - Widescreen_FixedEdgeShift(mapWidth)) / 2,
 							                             (s16)mapRect.y + (s16)mapRect.h / 2 + mapHeight / 2);
 						}

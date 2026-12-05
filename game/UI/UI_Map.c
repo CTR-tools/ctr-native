@@ -1,5 +1,6 @@
 #include <common.h>
 #include <character_defaults.h>
+#include <custom-tracks/track_map_view.h>
 
 enum UIMapConstants
 {
@@ -10,10 +11,6 @@ enum UIMapConstants
 	UI_MAP_TPAGE_BLEND_MASK = 0xff9f,
 	UI_MAP_TPAGE_BLEND_SHIFT = 5,
 	UI_MAP_SEMI_TRANS_CODE_BIT = 2,
-	UI_MAP_MODE_0_DEGREES = 0,
-	UI_MAP_MODE_90_DEGREES = 1,
-	UI_MAP_MODE_180_DEGREES = 2,
-	UI_MAP_ICON_Y_OFFSET = 0x10,
 	UI_MAP_3P_OFFSET_X = 60,
 	UI_MAP_3P_OFFSET_Y = 10,
 	UI_MAP_PLAYER_ICON_AI = 0x31,
@@ -25,7 +22,6 @@ enum UIMapConstants
 	UI_MAP_ARROW_ROT_FLAG = 0x1000,
 	UI_MAP_ICON_SCALE = 0x1000,
 	UI_MAP_ADV_ARROW_SCALE = 0x800,
-	UI_MAP_RIGHT_EDGE = 500,
 };
 
 
@@ -40,8 +36,6 @@ void UI_Map_DrawMap(struct Icon *mapTop, struct Icon *mapBottom, s32 posX, s32 p
 	struct GameTracker *gGT;
 
 	gGT = sdata->gGT;
-
-	mapMetadata = NULL;
 
 	// draw minimap with neutral/none vertex color, minimap's regular color is white
 	color = UI_MAP_NEUTRAL_COLOR;
@@ -63,11 +57,7 @@ void UI_Map_DrawMap(struct Icon *mapTop, struct Icon *mapBottom, s32 posX, s32 p
 		transparency = 0;
 	}
 
-	if ((gGT->level1->ptrSpawnType1 != NULL) && (gGT->level1->ptrSpawnType1->count != 0))
-	{
-		void **pointers = ST1_GETPOINTERS(gGT->level1->ptrSpawnType1);
-		mapMetadata = pointers[ST1_MAP];
-	}
+	mapMetadata = UI_Map_Metadata();
 
 	// position of the bottom margin of the primitive for the bottom half of the minimap
 	mapBottomHeight = mapBottom->texLayout.v2 - mapBottom->texLayout.v0;
@@ -149,44 +139,9 @@ void UI_Map_DrawMap_ExtraFunc(struct Icon *icon, POLY_FT4 *p, s16 posX, s16 empt
 
 void UI_Map_GetIconPos(struct UIMap *map, int *posX, int *posY)
 {
-	s16 mode;
 	int addX;
 	int addY;
-	int worldRangeX;
-	int worldRangeY;
-	// rendering mode (forward, sideways, etc)
-	mode = map->mode;
-
-	worldRangeX = map->worldEndX - map->worldStartX;
-	worldRangeY = map->worldEndY - map->worldStartY;
-
-	if (mode == UI_MAP_MODE_0_DEGREES)
-	{
-		// 0 degrees
-		addX = (*posX * map->iconSizeX) / worldRangeX;
-		addY = (*posY * map->iconSizeY * 2) / worldRangeY;
-	}
-
-	else if (mode == UI_MAP_MODE_90_DEGREES)
-	{
-		// 90 degrees
-		addX = -(*posY * map->iconSizeX) / worldRangeY;
-		addY = (*posX * map->iconSizeY * 2) / worldRangeX;
-	}
-
-	else if (mode == UI_MAP_MODE_180_DEGREES)
-	{
-		// 180 degrees
-		addX = -(*posX * map->iconSizeX) / worldRangeX;
-		addY = -(*posY * map->iconSizeY * 2) / worldRangeY;
-	}
-
-	else
-	{
-		// 270 degrees
-		addX = (*posY * map->iconSizeX) / worldRangeY;
-		addY = -(*posX * map->iconSizeY * 2) / worldRangeX;
-	}
+	UI_Map_WorldOffset(map, *posX, *posY, &addX, &addY);
 
 	if (sdata->gGT->numPlyrCurrGame == 3)
 	{

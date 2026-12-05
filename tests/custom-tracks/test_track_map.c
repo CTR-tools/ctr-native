@@ -1,20 +1,12 @@
 #include <shared/ctr_test.h>
-#include <platform/custom-tracks/native_track_file.h>
-#include <platform/custom-tracks/native_track_library.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-const struct NativeTrackRegistry *NativeTrackLibrary_Current(void) { return NULL; }
-struct NativeTrackFile *NativeTrackFile_Open(const struct NativeTrackRegistry *r, int id, enum NativeTrackFileRole role)
-{ (void)r; (void)id; (void)role; return NULL; }
-size_t NativeTrackFile_Size(const struct NativeTrackFile *f) { (void)f; return 0; }
-size_t NativeTrackFile_SectorBytes(const struct NativeTrackFile *f) { (void)f; return 0; }
-int NativeTrackFile_Read(struct NativeTrackFile *f, void *p, size_t n) { (void)f; (void)p; (void)n; return 0; }
-void NativeTrackFile_Close(struct NativeTrackFile *f) { (void)f; }
-
 #include <platform/custom-tracks/native_track_validate.c>
 #include <platform/custom-tracks/native_track_map.c>
+
+enum { TEST_MAP_FILE_LIMIT = 16 * 1024 * 1024 };
 
 static void Write32(unsigned char *p, uint32_t n)
 {
@@ -26,7 +18,7 @@ static unsigned char *ReadFile(const char *path, size_t *size)
 	FILE *f = fopen(path, "rb");
 	if (f == NULL || fseek(f, 0, SEEK_END) != 0) { if (f != NULL) { fclose(f); } return NULL; }
 	long n = ftell(f);
-	if (n <= 0 || n > TRACK_MAP_MAX_FILE || fseek(f, 0, SEEK_SET) != 0) { fclose(f); return NULL; }
+	if (n <= 0 || n > TEST_MAP_FILE_LIMIT || fseek(f, 0, SEEK_SET) != 0) { fclose(f); return NULL; }
 	unsigned char *p = malloc((size_t)n);
 	if (p == NULL || fread(p, 1, (size_t)n, f) != (size_t)n) { free(p); fclose(f); return NULL; }
 	fclose(f);

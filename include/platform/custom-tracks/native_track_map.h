@@ -15,6 +15,5 @@ struct NativeTrackMap
 
 /* Decode a track's map into an independent 16-bit image, without modifying VRAM. */
 int NativeTrackMap_Decode(struct NativeTrackMap *out, const void *lev, size_t levSize, const void *vrm, size_t vrmSize);
-int NativeTrackMap_Load(struct NativeTrackMap *out, int levelID);
 
 #endif

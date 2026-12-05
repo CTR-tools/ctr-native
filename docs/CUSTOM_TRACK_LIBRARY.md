@@ -9,11 +9,12 @@ the [custom content reference](CUSTOM_CONTENT.md).
 
 `platform/custom-tracks/native_track_library.c` scans immediate subdirectories of
 `assets/tracks/`. Each track requires `track.lev` and `track.vrm`; `track.sca`,
-`preview.png` or `preview.jpg` and `track.ini` are optional. Missing metadata falls back to the
+`preview.png` or `preview.jpg`, `minimap.bin` and `track.ini` are optional. Missing metadata falls back to the
 directory name for the title and `local:<directory name>` for the identity.
 The manifest accepts `id`, `title`, `author`, `music`, `relic_sapphire`,
 `relic_gold`, `relic_platinum` and `trackrom_lod` (`on`/`off`, absent for Auto;
-the older `high_detail` is read as an alias) once each; unknown or duplicate keys
+the older `high_detail` is read as an alias) and `minimap`
+(`original`, `detailed` or `simple`; absent or unrecognised means `original`) once each; unknown or duplicate keys
 are rejected. `music` is `custom` for the track's local SCA or
 `retail:<level ID>` for one of the 18 retail music selections. Missing or invalid
 selections fall back to the local SCA when present, otherwise Crash Cove; invalid
@@ -66,6 +67,26 @@ An import review generates missing previews in the background. The page's own
 requests take priority, discarding stops the helper first, and installation waits,
 because the staged folder cannot be moved while a helper is using it.
 
+## Minimaps
+
+`platform/custom-tracks/native_track_minimap.c` generates, stores and loads
+minimaps; `native_track_map.c` decodes a track's own map from its LEV and VRM.
+Neither track file is modified, so record identities are unaffected.
+
+The generator reads the ground quadblocks and restart point links. The game
+supplies the slow terrain rule. `minimap.bin` holds both styles with their
+quarter turn and the world rectangle under each image, and is limited to the
+size of the largest retail race maps (95x94). It is written through
+`minimap.bin.tmp`, installed with the track, and an unreadable file is treated as
+absent.
+
+`game/UI/UI_CustomMap.c` owns the shared host texture used by menus and HUD;
+`TrackMapImage_IsCurrent` tells a caller that another upload has replaced its
+image. `UI_MapProjection.c` places world positions on a minimap. At level load
+`UI_CustomMap.c` prepares the chosen generated map and its `struct UIMap`
+projection, which `UI_Map_Metadata` returns instead of the level's metadata. If
+the file cannot be used, the level's own map is drawn.
+
 ## Import and runtime
 
 `NativeTrackImport_Directory` (`platform/custom-tracks/native_track_import.c`)
@@ -105,4 +126,4 @@ The game queues custom LEV and VRM files through the normal level-loading
 callbacks. Split-screen uses the imported 1P assets. Custom music is loaded
 from optional SCA files with runtime SPU and sample compatibility checks; an
 incompatible or missing bank falls back to game audio. Preview and minimap
-decoding are independent and optional.
+loading are independent and optional.

@@ -1,6 +1,7 @@
 #include <shared/ctr_test.h>
 #include <SDL3/SDL.h>
 #include <common.h>
+#include <platform/custom-tracks/native_track_minimap.h>
 #include <platform/native_folder_dialog.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include <platform/custom-tracks/native_track_preview.h>
@@ -191,6 +192,33 @@ int NativeTrackPreview_Import(const struct NativeTrackMetadata *track, const cha
 {
 	s_previewImports += track != NULL && strcmp(source, "C:/source") == 0;
 	return s_previewImportResult;
+}
+static int s_minimapGenerations, s_minimapPrepared, s_minimapChoice = -1;
+bool NativeTrackMinimap_Prepare(const struct NativeTrackMetadata *track, NativeTrackMinimapSlowTerrain isSlow)
+{
+	(void)track; (void)isSlow;
+	s_minimapPrepared++;
+	return false;
+}
+void MM_TrackMinimap_LoadWindow(const struct NativeTrackMetadata *track) { (void)track; }
+void MM_TrackMinimap_DrawWindow(const RECT *window) { (void)window; }
+bool VehPhysForce_IsSlowTerrainType(u32 terrainType) { (void)terrainType; return false; }
+bool NativeTrackMinimap_GenerateTrack(const struct NativeTrackMetadata *track, NativeTrackMinimapSlowTerrain isSlow)
+{
+	(void)track; (void)isSlow;
+	s_minimapGenerations++;
+	return true;
+}
+bool NativeTrackMinimap_Load(const struct NativeTrackMetadata *track, enum NativeTrackMapChoice choice, struct NativeTrackMap *map)
+{
+	(void)track; (void)map;
+	return choice != NATIVE_TRACK_MAP_ORIGINAL && s_minimapGenerations > 0;
+}
+int NativeTrackLibrary_SetMinimap(const struct NativeTrackMetadata *track, int choice)
+{
+	(void)track;
+	s_minimapChoice = choice;
+	return 1;
 }
 static int s_previewWindowLoads;
 void MM_TrackPreview_LoadWindow(const struct NativeTrackMetadata *track) { (void)track; s_previewWindowLoads++; }
@@ -517,6 +545,23 @@ int main(void)
 	MM_ContentImport_Update(0);
 	CTR_TEST_CHECK(strcmp(s_lastTitle, "New Name") == 0 && strcmp(s_lastAuthor, "Author") == 0,
 	               "enter saves the edited name without changing attribution");
+	CTR_TEST_CHECK(s_minimapPrepared > 0, "reviewed tracks get their minimaps on opening");
+	s_trackReviewRow = TRACK_REVIEW_MINIMAP;
+	MM_ContentImport_Update(BTN_CROSS);
+	MM_TrackImport_GetReview(&view);
+	CTR_TEST_CHECK(view.minimapPage, "minimap opens its page for the reviewed track");
+	s_trackMinimapPage.row = TRACK_MINIMAP_ROW_STYLE;
+	MM_ContentImport_Update(BTN_LEFT);
+	CTR_TEST_CHECK(s_minimapChoice == -1, "styles that were not generated are not offered");
+	s_trackMinimapPage.row = TRACK_MINIMAP_ROW_GENERATE;
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_minimapGenerations == 1 && s_minimapChoice == NATIVE_TRACK_MAP_DETAILED,
+	               "generating shows the detailed style instead of a missing map");
+	s_trackMinimapPage.row = TRACK_MINIMAP_ROW_STYLE;
+	MM_ContentImport_Update(BTN_LEFT);
+	CTR_TEST_CHECK(s_minimapChoice == NATIVE_TRACK_MAP_SIMPLE, "the style row cycles the choices");
+	MM_ContentImport_Update(BTN_TRIANGLE);
+	CTR_TEST_CHECK(!s_trackMinimapPage.open, "back returns to the review");
 	s_trackReviewRow = TRACK_REVIEW_PREVIEW;
 	MM_ContentImport_Update(BTN_CROSS);
 	MM_TrackImport_GetReview(&view);

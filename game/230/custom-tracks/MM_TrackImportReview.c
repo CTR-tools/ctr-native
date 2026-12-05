@@ -1,5 +1,6 @@
 #include "../MM_TrackRelic.c"
 #include "../menu-helpers/MM_TrackPreviewPage.c"
+#include "../menu-helpers/MM_TrackMinimapPage.c"
 
 static struct NativeTrackRegistry *s_trackReviewRegistry;
 static int s_trackReviewIndex, s_trackReviewRow, s_trackReviewEditing;
@@ -75,10 +76,24 @@ static void MM_TrackImport_PreviewMusic(void)
 
 static void TrackImportPreviews_Open(void);
 
+static struct NativeTrackRegistry *TrackImportReview_Prepare(const char *directory)
+{
+	struct NativeTrackRegistry *registry = NativeTrackLibrary_Scan(directory, NULL);
+	bool changed = false;
+	for (int i = 0; i < (int)NativeTrackRegistry_Count(registry); i++)
+	{
+		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE + i);
+		changed = NativeTrackMinimap_Prepare(track, VehPhysForce_IsSlowTerrainType) || changed;
+	}
+	if (!changed) { return registry; }
+	NativeTrackRegistry_Destroy(registry);
+	return NativeTrackLibrary_Scan(directory, NULL);
+}
+
 static int TrackImportReview_Open(void)
 {
 	const char *directory = NativeContentPatch_ReviewDirectory();
-	s_trackReviewRegistry = directory != NULL ? NativeTrackLibrary_Scan(directory, NULL) : NULL;
+	s_trackReviewRegistry = directory != NULL ? TrackImportReview_Prepare(directory) : NULL;
 	if (s_trackReviewRegistry == NULL || NativeTrackRegistry_Count(s_trackReviewRegistry) == 0) { return 0; }
 	s_trackReviewIndex = s_trackReviewRow = s_trackReviewEditing = 0;
 	MM_TrackImport_PreviewMusic();
@@ -207,6 +222,7 @@ static void TrackImportReview_Close(void)
 	s_previewFailed = NULL;
 	s_relicPage = s_relicEditing = 0;
 	TrackPreviewPage_Close();
+	TrackMinimapPage_Close();
 	MusicPreview_Restore();
 	NativeTrackRegistry_Destroy(s_trackReviewRegistry);
 	s_trackReviewRegistry = NULL;
@@ -252,6 +268,7 @@ int MM_TrackImport_GetReview(struct TrackImportReviewView *view)
 	};
 	if (view->message == NULL && s_previewPending && s_previewNumber > 0) { view->message = TrackImportPreviews_Message(); }
 	if (s_trackPreviewPage.open) { view->previewTrack = track; }
+	view->minimapPage = s_trackMinimapPage.open;
 	if (s_relicPage)
 	{
 		view->relicPage = 1;
@@ -271,6 +288,14 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	if (s_trackPreviewPage.open)
 	{
 		TrackPreviewPage_Update(track, buttons);
+		return;
+	}
+	if (s_trackMinimapPage.open)
+	{
+		if (TrackMinimapPage_Update(track, buttons) && !MM_TrackImport_ReviewRescan(track->identity))
+		{
+			s_contentImportMessage = LNG_EXPANDED_TRACKS_REFRESH_REVIEW_FAILED;
+		}
 		return;
 	}
 	if (s_relicPage)
@@ -377,6 +402,10 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	else if (confirm && s_trackReviewRow == TRACK_REVIEW_PREVIEW)
 	{
 		TrackPreviewPage_Open(track);
+	}
+	else if (confirm && s_trackReviewRow == TRACK_REVIEW_MINIMAP)
+	{
+		TrackMinimapPage_Open(track);
 	}
 	else if (confirm && s_trackReviewRow == TRACK_REVIEW_RELIC_TIMES &&
 	         NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC))
