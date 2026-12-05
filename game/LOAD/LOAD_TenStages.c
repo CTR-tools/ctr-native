@@ -660,6 +660,10 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 			{
 				LOAD_RankDigits(gGT, bigfile);
 			}
+			if ((gGT->gameMode1 & BATTLE_MODE) != 0)
+			{
+				LOAD_BorrowArenaIcons(gGT, bigfile);
+			}
 
 			gGT->ptrCircle = (u32)DecalGlobal_FindInLEV(lev, rdata.s_circle);
 			gGT->ptrClod = (u32)DecalGlobal_FindInLEV(lev, rdata.s_clod);

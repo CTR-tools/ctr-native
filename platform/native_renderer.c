@@ -1242,23 +1242,21 @@ void NativeRenderer_ClearCharacterIcons(void)
 	s_lastBoundTexture = (TextureID)-1;
 }
 
-u32 NativeRenderer_UploadCharacterIcon(const u16 *pixels)
+u32 NativeRenderer_UploadIcon(const u16 *pixels, int width, int height)
 {
-	if (pixels == NULL) { return 0; }
-	TextureID *textures = SDL_realloc(s_characterIconTextures, (s_characterIconTextureCount + 1) * sizeof(*textures));
-	if (textures == NULL) { return 0; }
-	s_characterIconTextures = textures;
+	if (pixels == NULL || width <= 0 || height <= 0) { return 0; }
+	u8 *rgba = SDL_malloc((size_t)width * height * 4);
+	if (rgba == NULL) { return 0; }
 	TextureID texture = 0;
 	glGenTextures(1, &texture);
 	// DR_PSYX_TEX stores the host texture handle in 24 bits.
 	if (texture == 0 || texture > 0xffffff)
 	{
 		NativeRenderer_DestroyTexture(texture);
+		SDL_free(rgba);
 		return 0;
 	}
-	s_characterIconTextures[s_characterIconTextureCount++] = texture;
-	u8 rgba[NATIVE_CHARACTER_ICON_WIDTH * NATIVE_CHARACTER_ICON_HEIGHT * 4];
-	for (int i = 0; i < NATIVE_CHARACTER_ICON_WIDTH * NATIVE_CHARACTER_ICON_HEIGHT; i++)
+	for (int i = 0; i < width * height; i++)
 	{
 		u16 pixel = pixels[i];
 		rgba[i * 4] = (u8)((pixel & 31) * 255 / 31);
@@ -1273,8 +1271,22 @@ u32 NativeRenderer_UploadCharacterIcon(const u16 *pixels)
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, NATIVE_CHARACTER_ICON_WIDTH, NATIVE_CHARACTER_ICON_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+	SDL_free(rgba);
 	s_lastBoundTexture = (TextureID)-1;
+	return texture;
+}
+
+u32 NativeRenderer_UploadCharacterIcon(const u16 *pixels)
+{
+	TextureID *textures = SDL_realloc(s_characterIconTextures, (s_characterIconTextureCount + 1) * sizeof(*textures));
+	if (textures == NULL) { return 0; }
+	s_characterIconTextures = textures;
+	u32 texture = NativeRenderer_UploadIcon(pixels, NATIVE_CHARACTER_ICON_WIDTH, NATIVE_CHARACTER_ICON_HEIGHT);
+	if (texture != 0)
+	{
+		s_characterIconTextures[s_characterIconTextureCount++] = texture;
+	}
 	return texture;
 }
 
