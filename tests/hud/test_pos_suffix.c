@@ -60,6 +60,9 @@ int main(void)
 	data.stringIndexSuffix[1] = 1;
 	data.stringIndexSuffix[2] = 2;
 	data.hudStructPtr[0] = data.hud_1P_P1;
+	data.hudStructPtr[1] = data.hud_2P_P1;
+	data.hud_2P_P1[UI_HUD_SLOT_BIG1] = (struct UiElement2D){40, 83, 256, 4096};
+	data.hud_2P_P2[UI_HUD_SLOT_BIG1] = (struct UiElement2D){40, 194, 257, 4112};
 	data.hud_1P_P1[UI_HUD_SLOT_BIG1] = (struct UiElement2D){50, 191, 256, 5120};
 	data.hudStructPtr[2] = s_hud;
 	data.hudStructPtr[3] = s_hud;
@@ -108,8 +111,8 @@ int main(void)
 				CTR_TEST_CHECK_EQ(s_suffixX, posX, "1P/2P and left-side suffixes keep their layout X");
 				if (players < 3)
 				{
-					const int expectedX = players == 1 ? UI_ConvertX_2(50, depth) : 0x7fff;
-					CTR_TEST_CHECK_EQ(bigNum.matrix.t[0], expectedX, "1P uses its number anchor and 2P keeps the existing placement");
+					const int numberX = players == 1 ? 50 : 40;
+					CTR_TEST_CHECK_EQ(bigNum.matrix.t[0], UI_ConvertX_2(numberX, depth), "1P and 2P use their number anchors");
 				}
 				else
 				{
@@ -238,7 +241,8 @@ int main(void)
 	CTR_TEST_CHECK_EQ(s_digitY, soloNumberY, "tenth uses the same vertical anchor as the solo model");
 	driver.driverRank = 8;
 	driver.actionsFlagSet = ACTION_RACE_FINISHED;
-	UI_DrawExpandedPosition(leftX, y, &driver, FONT_SMALL, 0);
+	const struct UiPositionBlock card = UI_PositionBlockAtSuffix(leftX, y);
+	UI_DrawPositionBlock(&card, &driver, FONT_SMALL, 0);
 	CTR_TEST_CHECK_EQ(bigNum.matrix.t[1], UI_ConvertY_2(y + UI_POS_SUFFIX_3P4P_BIG_NUM_Y_OFFSET, 0x105),
 	                  "the finish card still positions the model relative to its own suffix");
 
@@ -281,7 +285,7 @@ int main(void)
 	UI_DrawPosSuffix(soloSuffixX, soloSuffixY, &driver, 0);
 	CTR_TEST_CHECK_EQ(tens.matrix.t[0], UI_ConvertX_2(50, 0x100), "the leading digit stays at the solo anchor in widescreen");
 	CTR_TEST_CHECK_EQ(bigNum.matrix.t[0], UI_ConvertX_2(87, 0x105), "solo widescreen scales the advance rather than crowding the digits");
-	CTR_TEST_CHECK(s_suffixX > 87 + 37 / 2, "the suffix clears the units digit");
+	CTR_TEST_CHECK_EQ(s_suffixX, 87 + 15, "the suffix keeps its single-digit offset from the units digit");
 	s_tracker.numPlyrCurrGame = 4;
 	bigNum.scale.x = 0xe00;
 	bigNum.matrix.m[0][0] = FP(0.75);
@@ -295,6 +299,63 @@ int main(void)
 	UI_DrawPosSuffix(rightX, y, &driver, 0);
 	CTR_TEST_CHECK_EQ(s_suffixX, rightSuffix, "the right split-screen indicator keeps the suffix inside the viewport");
 	CTR_TEST_CHECK_EQ(tens.matrix.t[0], UI_ConvertX_2(rightSuffix - 12 - 19, 0x100), "the right split-screen indicator grows to the left");
+
+	CTR_TEST_SECTION("a one-digit rank restores the number anchor after two digits");
+	s_tracker.numPlyrCurrGame = 2;
+	driver.driverID = 0;
+	driver.actionsFlagSet = 0;
+	s_aspectFactor = 1000;
+	driver.driverRank = 14;
+	UI_DrawPosSuffix(60, 80, &driver, 0);
+	driver.driverRank = 0;
+	UI_DrawPosSuffix(60, 80, &driver, 0);
+	CTR_TEST_CHECK_EQ(bigNum.matrix.t[0], UI_ConvertX_2(40, depth), "first returns to the 2P horizontal anchor");
+	CTR_TEST_CHECK_EQ(bigNum.matrix.t[1], UI_ConvertY_2(83, depth), "first returns to the 2P vertical anchor");
+
+	CTR_TEST_SECTION("a two-digit result card keeps the given number anchor");
+	const struct UiPositionBlock result = {.number = {82, 47}, .suffix = {120, 9}};
+	driver.driverRank = 14;
+	bigNum.flags = 0;
+	UI_DrawPositionBlock(&result, &driver, FONT_BIG, 0);
+	CTR_TEST_CHECK_EQ(tens.matrix.t[1], UI_ConvertY_2(47, 0x100), "the number does not jump up to the suffix");
+	CTR_TEST_CHECK_EQ(tens.matrix.t[0], UI_ConvertX_2(82, 0x100), "the leading digit stays at the card anchor");
+	CTR_TEST_CHECK_EQ(s_suffixX, 120 + UI_PositionExtraWidth(&driver), "the suffix moves by the width of the extra digit");
+	CTR_TEST_CHECK_EQ(s_suffixY, 9, "the suffix keeps its height");
+	CTR_TEST_SECTION("positions keep their proportions at every aspect ratio");
+	const int factors[] = {1000, 833, 750, 563};
+	for (int i = 0; i < 4; i++)
+	{
+		s_aspectFactor = factors[i];
+
+		driver.driverRank = 0;
+		UI_DrawPosSuffix(60, 80, &driver, 0);
+		CTR_TEST_CHECK_EQ(bigNum.matrix.t[0], UI_ConvertX_2(40, 0x100), "the number keeps its margin");
+		CTR_TEST_CHECK_EQ(s_suffixX, 40 + Widescreen_ScaleWidth(20), "the in-race suffix stays as close as the glyphs are narrow");
+
+		driver.driverRank = 15;
+		bigNum.flags = 0;
+		bigNum.scale.x = 0x1e00;
+		bigNum.matrix.m[0][0] = FP(1.0);
+		const struct UiPositionBlock full = UI_PositionBlockFromAnchors((SVec2){82, 47}, (SVec2){120, 9});
+		UI_DrawPositionBlock(&full, &driver, FONT_BIG, 0);
+		const int step = UI_PositionExtraWidth(&driver);
+		CTR_TEST_CHECK_EQ(tens.matrix.t[0], UI_ConvertX_2(82, 0x100), "the full card keeps its leading digit");
+		CTR_TEST_CHECK(82 - step / 2 >= 0, "the leading digit is on screen");
+		CTR_TEST_CHECK_EQ(s_suffixX, 82 + step + Widescreen_ScaleWidth(38), "the suffix sits against the units digit like against a single one");
+		CTR_TEST_CHECK(s_suffixX + DecalFont_GetLineWidth("th", FONT_BIG) < SCREEN_WIDTH / 2, "the full card stays in the left half");
+
+		// Right-hand column of the 3P/4P finish card.
+		bigNum.scale.x = 0xa00;
+		bigNum.matrix.m[0][0] = FP(0.75);
+		const struct UiPositionBlock compact = UI_PositionBlockAtSuffix(0x128, 0x30);
+		UI_DrawPositionBlock(&compact, &driver, FONT_SMALL, 0);
+		CTR_TEST_CHECK(tens.matrix.t[0] > 0, "the compact card number stays in the right viewport");
+		CTR_TEST_CHECK(s_suffixX + DecalFont_GetLineWidth("th", FONT_SMALL) < SCREEN_WIDTH, "the compact card suffix stays on screen");
+	}
+	s_aspectFactor = 750;
+	bigNum.scale.x = 0xe00;
+	s_tracker.numPlyrCurrGame = 4;
+	driver.driverID = 1;
 
 	CTR_TEST_SECTION("the original hub meshes replace the temporary zero and rotated six");
 	static struct Model retailDigits, zero, nine;

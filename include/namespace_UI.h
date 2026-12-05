@@ -9,6 +9,16 @@ struct UiElement2D
 	s16 scale;
 };
 
+// A driver's position indicator: the number and its ordinal suffix.
+struct UiPositionBlock
+{
+	// Centre of the number, or of its leading digit when it grows to the right.
+	SVec2 number;
+	SVec2 suffix;
+	// Two digits grow away from the viewport edge the block is aligned to.
+	bool rightAligned;
+};
+
 enum UIHudSlot
 {
 	UI_HUD_SLOT_WEAPON = 0x0,

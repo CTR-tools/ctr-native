@@ -1303,10 +1303,16 @@ void Channel_DestroySelf(struct ChannelStats *stats);
 void UI_DrawLimitClock(s16 posX, s16 posY, s16 fontType);
 void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames);
 void UI_DrawPosSuffix(s16 posX, s16 posY, struct Driver *d, s16 flags);
-void UI_DrawExpandedPosition(s16 suffixX, s16 suffixY, struct Driver *driver, s16 font, s16 flags);
+struct UiPositionBlock UI_PositionBlockAtSuffix(s16 suffixX, s16 suffixY);
+struct UiPositionBlock UI_PositionBlockFromAnchors(SVec2 number, SVec2 suffix);
+void UI_DrawPositionBlock(const struct UiPositionBlock *block, struct Driver *driver, s16 font, s16 flags);
+// How far a two-digit number pushes the block to the right of a one-digit one.
+int UI_PositionExtraWidth(const struct Driver *driver);
 int UI_PosSuffixOffset(s16 posX, struct Driver *d);
 int UI_PosSuffixNumberX(s16 suffixX, s16 numberX, struct Driver *d);
 void UI_DrawRaceClock(s16 labelPosX, s16 labelPosY, u32 flags, struct Driver *driver);
+// Lap time rows listed above a results total; zero when the race keeps none.
+int UI_GetRaceClockLapRows(void);
 int UI_GetRaceClockResultsWidth(b32 compactResults);
 s32 DecalFont_GetLineWidth(char *str, s16 fontType);
 void RR_EndEvent_UnlockAward(void);
