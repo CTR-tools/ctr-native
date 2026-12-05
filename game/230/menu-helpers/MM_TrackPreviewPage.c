@@ -23,6 +23,8 @@ struct TrackPreviewPageState
 	bool open;
 	bool choosing;
 	bool generating;
+	/* The running helper is the interactive one. */
+	bool acquiring;
 	bool stale;
 	s16 row;
 	const char *message;
@@ -55,12 +57,14 @@ static void TrackPreviewPage_PollFile(const struct NativeTrackMetadata *track)
 	OtherFX_Play(saved ? 1 : 2, 1);
 }
 
-static void TrackPreviewPage_Generate(const struct NativeTrackMetadata *track)
+// Generate in an unseen helper, or acquire in one the player flies around in.
+static void TrackPreviewPage_Capture(const struct NativeTrackMetadata *track, bool acquire)
 {
 	s_trackPreviewPage.message = NULL;
 	// The player's request goes ahead of any capture running in the background.
 	NativeTrackPreview_CancelCapture();
-	s_trackPreviewPage.generating = NativeTrackPreview_StartCapture(track);
+	s_trackPreviewPage.acquiring = acquire;
+	s_trackPreviewPage.generating = acquire ? NativeTrackPreview_StartAcquire(track) : NativeTrackPreview_StartCapture(track);
 	if (!s_trackPreviewPage.generating) { s_trackPreviewPage.message = LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_GENERATE_FAILED); }
 }
 
@@ -69,6 +73,7 @@ static void TrackPreviewPage_PollCapture(void)
 	enum NativeTrackPreviewCapture capture = NativeTrackPreview_PollCapture();
 	if (capture == NATIVE_TRACK_PREVIEW_CAPTURE_RUNNING) { return; }
 	s_trackPreviewPage.generating = false;
+	if (capture == NATIVE_TRACK_PREVIEW_CAPTURE_CANCELLED) { return; }
 	bool saved = capture == NATIVE_TRACK_PREVIEW_CAPTURE_SAVED;
 	s_trackPreviewPage.message = saved ? NULL : LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_GENERATE_FAILED);
 	s_trackPreviewPage.stale = true;
@@ -94,9 +99,10 @@ static void TrackPreviewPage_Update(const struct NativeTrackMetadata *track, u32
 		TrackPreviewPage_Close();
 		return;
 	}
-	if (FullScreenMenu_Confirm(buttons) && s_trackPreviewPage.row == TRACK_PREVIEW_ROW_GENERATE)
+	if (FullScreenMenu_Confirm(buttons) && (s_trackPreviewPage.row == TRACK_PREVIEW_ROW_GENERATE ||
+	    s_trackPreviewPage.row == TRACK_PREVIEW_ROW_ACQUIRE))
 	{
-		TrackPreviewPage_Generate(track);
+		TrackPreviewPage_Capture(track, s_trackPreviewPage.row == TRACK_PREVIEW_ROW_ACQUIRE);
 		return;
 	}
 	if (FullScreenMenu_Confirm(buttons) && s_trackPreviewPage.row == TRACK_PREVIEW_ROW_FILE)
@@ -115,9 +121,7 @@ static void TrackPreviewPage_DrawRow(const void *context, int row, int y, bool s
 	(void)selected;
 	static const int labels[TRACK_PREVIEW_ROW_COUNT] = {LNG_EXPANDED_TRACKS_PREVIEW_FROM_FILE, LNG_EXPANDED_TRACKS_PREVIEW_GENERATE,
 	    LNG_EXPANDED_TRACKS_PREVIEW_ACQUIRE, LNG_EXPANDED_TRACKS_BACK};
-	// Free camera capture is not available yet.
-	bool enabled = row != TRACK_PREVIEW_ROW_ACQUIRE;
-	ContentMenu_DrawLabel(LANG_GetString(labels[row]), enabled, y, ot);
+	ContentMenu_DrawLabel(LANG_GetString(labels[row]), true, y, ot);
 }
 
 static inline void TrackPreviewPage_Draw(const struct NativeTrackMetadata *track, struct GameTracker *gGT, u32 *ot)
@@ -125,7 +129,10 @@ static inline void TrackPreviewPage_Draw(const struct NativeTrackMetadata *track
 	// Drawn first so the message stays in front of the preview window.
 	const char *prompt = s_trackPreviewPage.message;
 	if (s_trackPreviewPage.choosing) { prompt = LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_CHOOSE); }
-	if (s_trackPreviewPage.generating) { prompt = LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_GENERATING); }
+	if (s_trackPreviewPage.generating)
+	{
+		prompt = LANG_GetString(s_trackPreviewPage.acquiring ? LNG_EXPANDED_TRACKS_PREVIEW_ACQUIRING : LNG_EXPANDED_TRACKS_PREVIEW_GENERATING);
+	}
 	if (prompt != NULL) { FullScreenMenu_DrawPrompt(prompt, ot); }
 	const RECT window = PreviewPanel_Window();
 	MM_TrackPreview_DrawWindow(&window, track, s_trackPreviewPage.stale);

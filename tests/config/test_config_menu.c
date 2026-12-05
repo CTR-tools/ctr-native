@@ -159,6 +159,7 @@ int NativeFileDialog_OpenImage(void) { return 0; }
 bool NativeTrackPreview_StartCapture(const struct NativeTrackMetadata *track) { (void)track; return false; }
 enum NativeTrackPreviewCapture NativeTrackPreview_PollCapture(void) { return NATIVE_TRACK_PREVIEW_CAPTURE_IDLE; }
 void NativeTrackPreview_CancelCapture(void) {}
+bool NativeTrackPreview_StartAcquire(const struct NativeTrackMetadata *track) { (void)track; return false; }
 int NativeTrackPreview_Exists(const struct NativeTrackMetadata *track) { (void)track; return 1; }
 enum NativeFolderDialogResult NativeFolderDialog_Result(void) { return NATIVE_FOLDER_DIALOG_CANCELLED; }
 const char *NativeFolderDialog_Path(void) { return ""; }

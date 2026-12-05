@@ -224,14 +224,19 @@ int main(int argc, char *argv[])
 
 	if (capturingPreview)
 	{
-		// In memory only: this run never saves settings.
+		// These stay in memory: a helper never saves settings.
 		g_config.skipIntro = true;
 		g_config.fullscreen = false;
-		g_config.vsync = false;
 		g_config.aspectRatio = 0;
-		g_config.renderScale = 0;
-		NativeRenderer_RequestHiddenWindow();
-		Platform_RequestUnpacedVBlanks();
+		NativeConfig_DisableSave();
+		if (!NativeTrackPreview_Acquiring())
+		{
+			g_config.fullscreen = false;
+			g_config.vsync = false;
+			g_config.renderScale = 0;
+			NativeRenderer_RequestHiddenWindow();
+			Platform_RequestUnpacedVBlanks();
+		}
 		SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
 		SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "0", SDL_HINT_OVERRIDE);
 		// Its own title keeps it off the running game's log file.

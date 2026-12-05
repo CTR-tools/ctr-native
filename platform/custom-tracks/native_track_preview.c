@@ -133,6 +133,9 @@ static const char *s_captureDirectory;
 static const char *s_programName;
 static SDL_Process *s_captureProcess;
 static Uint64 s_captureStarted;
+/* In a helper, and for the running child, respectively. */
+static bool s_acquiring;
+static bool s_captureInteractive;
 
 bool NativeTrackPreview_ParseCaptureArgs(int argc, char **argv)
 {
@@ -147,13 +150,15 @@ bool NativeTrackPreview_ParseCaptureArgs(int argc, char **argv)
 	}
 	for (int i = 1; i < argc; i++)
 	{
-		if (strcmp(argv[i], NATIVE_TRACK_PREVIEW_CAPTURE_ARG) == 0)
+		bool acquire = strcmp(argv[i], NATIVE_TRACK_PREVIEW_ACQUIRE_ARG) == 0;
+		if (acquire || strcmp(argv[i], NATIVE_TRACK_PREVIEW_CAPTURE_ARG) == 0)
 		{
 			if (i + 1 >= argc)
 			{
 				return false;
 			}
 			s_captureDirectory = argv[i + 1];
+			s_acquiring = acquire;
 		}
 	}
 	return true;
@@ -162,6 +167,11 @@ bool NativeTrackPreview_ParseCaptureArgs(int argc, char **argv)
 const char *NativeTrackPreview_CaptureDirectory(void)
 {
 	return s_captureDirectory;
+}
+
+bool NativeTrackPreview_Acquiring(void)
+{
+	return s_acquiring;
 }
 
 struct NativeTrackRegistry *NativeTrackPreview_CaptureRegistry(void)
@@ -192,7 +202,7 @@ struct NativeTrackRegistry *NativeTrackPreview_CaptureRegistry(void)
 	return registry;
 }
 
-bool NativeTrackPreview_StartCapture(const struct NativeTrackMetadata *track)
+static bool TrackPreview_StartHelper(const struct NativeTrackMetadata *track, const char *mode)
 {
 	char program[NATIVE_TRACK_PREVIEW_PATH_BYTES], directory[NATIVE_TRACK_PREVIEW_PATH_BYTES];
 	const char *base = SDL_GetBasePath();
@@ -205,10 +215,21 @@ bool NativeTrackPreview_StartCapture(const struct NativeTrackMetadata *track)
 	{
 		return false;
 	}
-	const char *arguments[] = {program, NATIVE_TRACK_PREVIEW_CAPTURE_ARG, directory, NULL};
+	const char *arguments[] = {program, mode, directory, NULL};
 	s_captureProcess = SDL_CreateProcess(arguments, false);
 	s_captureStarted = SDL_GetTicks();
+	s_captureInteractive = strcmp(mode, NATIVE_TRACK_PREVIEW_ACQUIRE_ARG) == 0;
 	return s_captureProcess != NULL;
+}
+
+bool NativeTrackPreview_StartCapture(const struct NativeTrackMetadata *track)
+{
+	return TrackPreview_StartHelper(track, NATIVE_TRACK_PREVIEW_CAPTURE_ARG);
+}
+
+bool NativeTrackPreview_StartAcquire(const struct NativeTrackMetadata *track)
+{
+	return TrackPreview_StartHelper(track, NATIVE_TRACK_PREVIEW_ACQUIRE_ARG);
 }
 
 void NativeTrackPreview_CancelCapture(void)
@@ -231,7 +252,8 @@ enum NativeTrackPreviewCapture NativeTrackPreview_PollCapture(void)
 	int status = 0;
 	if (!SDL_WaitProcess(s_captureProcess, false, &status))
 	{
-		if (SDL_GetTicks() - s_captureStarted < NATIVE_TRACK_PREVIEW_CAPTURE_TIMEOUT_MS)
+		/* The player takes as long as they like to find a view. */
+		if (s_captureInteractive || SDL_GetTicks() - s_captureStarted < NATIVE_TRACK_PREVIEW_CAPTURE_TIMEOUT_MS)
 		{
 			return NATIVE_TRACK_PREVIEW_CAPTURE_RUNNING;
 		}
@@ -240,7 +262,12 @@ enum NativeTrackPreviewCapture NativeTrackPreview_PollCapture(void)
 	}
 	SDL_DestroyProcess(s_captureProcess);
 	s_captureProcess = NULL;
-	return status == 0 ? NATIVE_TRACK_PREVIEW_CAPTURE_SAVED : NATIVE_TRACK_PREVIEW_CAPTURE_FAILED;
+	if (status == NATIVE_TRACK_PREVIEW_EXIT_SAVED)
+	{
+		return NATIVE_TRACK_PREVIEW_CAPTURE_SAVED;
+	}
+	bool cancelled = s_captureInteractive && status == NATIVE_TRACK_PREVIEW_EXIT_CANCELLED;
+	return cancelled ? NATIVE_TRACK_PREVIEW_CAPTURE_CANCELLED : NATIVE_TRACK_PREVIEW_CAPTURE_FAILED;
 }
 
 int NativeTrackPreview_SaveCapture(const struct NativeTrackMetadata *track)

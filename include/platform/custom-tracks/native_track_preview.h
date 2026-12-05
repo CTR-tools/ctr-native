@@ -13,14 +13,25 @@ enum
 	NATIVE_TRACK_PREVIEW_HEIGHT = 480,
 };
 
-/* "--capture-preview <track folder>" runs the game as an unseen helper that only
-   writes that track's preview and exits, with status 0 on success. */
+/* These run the game as a helper that only writes one track's preview and exits:
+   "--capture-preview <track folder>" unseen, from the start line, and
+   "--acquire-preview <track folder>" in a window, from wherever the player flies. */
 #define NATIVE_TRACK_PREVIEW_CAPTURE_ARG "--capture-preview"
+#define NATIVE_TRACK_PREVIEW_ACQUIRE_ARG "--acquire-preview"
+/* A helper's exit status. Closing its window exits with 0, which cancels. */
+enum
+{
+	NATIVE_TRACK_PREVIEW_EXIT_CANCELLED = 0,
+	NATIVE_TRACK_PREVIEW_EXIT_FAILED = 1,
+	NATIVE_TRACK_PREVIEW_EXIT_SAVED = 10,
+};
 /* Reads the argument and remembers the program to start captures with.
    Returns false for an argument without a folder. */
 bool NativeTrackPreview_ParseCaptureArgs(int argc, char **argv);
 /* The folder to capture, or NULL when the game runs normally. */
 const char *NativeTrackPreview_CaptureDirectory(void);
+/* True for the helper the player flies around in. */
+bool NativeTrackPreview_Acquiring(void);
 /* A registry holding only the track in that folder, owned by the caller. */
 struct NativeTrackRegistry *NativeTrackPreview_CaptureRegistry(void);
 
@@ -30,11 +41,13 @@ enum NativeTrackPreviewCapture
 	NATIVE_TRACK_PREVIEW_CAPTURE_RUNNING,
 	NATIVE_TRACK_PREVIEW_CAPTURE_SAVED,
 	NATIVE_TRACK_PREVIEW_CAPTURE_FAILED,
+	NATIVE_TRACK_PREVIEW_CAPTURE_CANCELLED,
 };
 
 /* Write the track's preview in a helper process, one at a time. */
 bool NativeTrackPreview_StartCapture(const struct NativeTrackMetadata *track);
-/* SAVED and FAILED are reported once, then IDLE. */
+bool NativeTrackPreview_StartAcquire(const struct NativeTrackMetadata *track);
+/* An end state is reported once, then IDLE. */
 enum NativeTrackPreviewCapture NativeTrackPreview_PollCapture(void);
 void NativeTrackPreview_CancelCapture(void);
 

@@ -884,8 +884,19 @@ static bool NativeConfig_WriteIni(FILE *file, const void *context)
     return true;
 }
 
+static bool s_saveDisabled;
+
+void NativeConfig_DisableSave(void)
+{
+    s_saveDisabled = true;
+}
+
 void NativeConfig_Save(void)
 {
+    if (s_saveDisabled)
+    {
+        return;
+    }
     char path[512];
     if (!NativePath_Join(path, sizeof(path), NativeStr8_FromCString(NativeAssets_GetBaseDir()), NATIVE_STR8_LIT("config.ini")) ||
         !NativeIni_Save(path, NativeConfig_WriteIni, NULL))

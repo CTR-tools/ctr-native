@@ -410,6 +410,7 @@ u32 CTR_Main(void)
 #if defined(CTR_INTERNAL)
 			NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDER_FRAME);
 #endif
+			MM_TrackPreviewCapture_Draw();
 			MainFrame_RenderFrame(gGT, gGS);
 #if defined(CTR_INTERNAL)
 			NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDER_FRAME);

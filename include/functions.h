@@ -919,6 +919,7 @@ bool MM_TrackPreviewCapture_BootProcess(struct GameTracker *gGT);
 // anchors the camera on the start line.
 bool MM_TrackPreviewCapture_SceneOnly(void);
 void MM_TrackPreviewCapture_Update(struct GameTracker *gGT);
+void MM_TrackPreviewCapture_Draw(void);
 void MM_CustomContent_Open(struct RectMenu *menu, b32 allowImport);
 void MM_CustomContent_ResetNavigation(void);
 b32 MM_CustomContent_Update(struct RectMenu *menu);

@@ -179,6 +179,14 @@ bool NativeTrackPreview_StartCapture(const struct NativeTrackMetadata *track)
 }
 enum NativeTrackPreviewCapture NativeTrackPreview_PollCapture(void) { return s_captureState; }
 void NativeTrackPreview_CancelCapture(void) { s_captureCancels++; }
+static int s_acquireStarts;
+bool NativeTrackPreview_StartAcquire(const struct NativeTrackMetadata *track)
+{
+	s_captureTrack = track;
+	s_captureState = NATIVE_TRACK_PREVIEW_CAPTURE_RUNNING;
+	s_acquireStarts++;
+	return true;
+}
 int NativeTrackPreview_Import(const struct NativeTrackMetadata *track, const char *source)
 {
 	s_previewImports += track != NULL && strcmp(source, "C:/source") == 0;
@@ -401,6 +409,19 @@ static void TestImportPreviews(void)
 
 	MM_ContentImport_Reset();
 	s_previewExists = 1;
+	MM_ContentImport_ReviewOpen();
+	TrackPreviewPage_Open();
+	s_trackPreviewPage.row = TRACK_PREVIEW_ROW_ACQUIRE;
+	s_acquireStarts = 0;
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_acquireStarts == 1 && s_trackPreviewPage.generating, "acquire opens the capture window for the reviewed track");
+	s_captureState = NATIVE_TRACK_PREVIEW_CAPTURE_CANCELLED;
+	s_trackPreviewPage.stale = false;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(!s_trackPreviewPage.generating && s_trackPreviewPage.message == NULL && !s_trackPreviewPage.stale,
+	               "cancelling the acquisition changes nothing");
+
+	MM_ContentImport_Reset();
 	s_captureStarts = 0;
 	MM_ContentImport_ReviewOpen();
 	MM_ContentImport_Update(0);
