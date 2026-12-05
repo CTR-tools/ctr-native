@@ -1,6 +1,5 @@
 #include <common.h>
 #include <character_icon.h>
-#include <extended_lap_times.h>
 #include "UI/UI_ResultGrid.h"
 
 enum ArcadeAdventureEndMenuConstants
@@ -45,6 +44,12 @@ enum ArcadeAdventureEndMenuConstants
 	AA_TIME_BOX_HEIGHT_7_LAPS = 0x49,
 	AA_TIME_BOX_HEIGHT_5_LAPS = 0x39,
 	AA_TIME_BOX_HEIGHT_DEFAULT = 0x44,
+	AA_TIME_BOX_HEIGHT_TOTAL_ONLY = 0x11,
+	// The box extends this far above the total, and past its nominal height.
+	AA_TIME_BOX_TOP_OFFSET = 0xd,
+	AA_TIME_BOX_VERTICAL_PADDING = 6,
+	// Compact boxes leave the same margin under the small font as above it.
+	AA_COMPACT_RESULT_TIME_BOX_MARGIN = 3,
 	AA_COMPACT_RESULT_BIG_NUM_SCALE = 0xa00,
 	AA_COMPACT_RESULT_RANK_X_LEFT = 0x28,
 	AA_COMPACT_RESULT_RANK_X_RIGHT = 0x128,
@@ -52,8 +57,6 @@ enum ArcadeAdventureEndMenuConstants
 	AA_COMPACT_RESULT_RANK_Y_BOTTOM = 0x9c,
 	AA_COMPACT_RESULT_TIME_X_LEFT = 0x9c,
 	AA_COMPACT_RESULT_TIME_X_RIGHT = 0x19c,
-	AA_COMPACT_RESULT_TIME_Y_TOP = 0x3C,
-	AA_COMPACT_RESULT_TIME_Y_BOTTOM = 0xa8,
 	AA_COMPACT_RESULT_TIME_BOX_PADDING = 0x10,
 	AA_TIME_BOX_HORIZONTAL_PADDING = 6,
 	// Full-size result card: where the number and suffix rest and leave to.
@@ -721,7 +724,7 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 	s16 rankY = 0;
 	s16 timeX = 0;
 	s32 suffixY = 0x89;
-	s32 clockY = 0xc3;
+	s32 clockY;
 	s32 hudArrayIndex;
 	b32 compactResults;
 
@@ -748,25 +751,34 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 
 	if (compactResults)
 	{
-		int displayedLaps = hudGT->numLaps > EXTENDED_LAP_HISTORY_CAPACITY ? 0 : hudGT->numLaps;
-		timeBoxHeight = displayedLaps * data.font_charPixHeight[FONT_SMALL] + AA_COMPACT_RESULT_TIME_BOX_PADDING;
+		timeBoxHeight = UI_GetRaceClockLapRows() * data.font_charPixHeight[FONT_SMALL] + AA_COMPACT_RESULT_TIME_BOX_PADDING;
 		rankX = (driverId & 1) ? AA_COMPACT_RESULT_RANK_X_RIGHT : AA_COMPACT_RESULT_RANK_X_LEFT;
 		rankY = (driverId < 2) ? AA_COMPACT_RESULT_RANK_Y_TOP : AA_COMPACT_RESULT_RANK_Y_BOTTOM;
 		timeX = (driverId & 1) ? AA_COMPACT_RESULT_TIME_X_RIGHT : AA_COMPACT_RESULT_TIME_X_LEFT;
-		clockY = (driverId < 2) ? AA_COMPACT_RESULT_TIME_Y_TOP : AA_COMPACT_RESULT_TIME_Y_BOTTOM;
+		numberY = UI_PositionBlockAtSuffix(rankX, rankY).number.y;
 	}
 	else if (driverId == 0)
 	{
 		numberY = AA_RESULT_NUMBER_Y_TOP;
 		suffixY = 9;
-		clockY = 0x3e;
 	}
 	else
 	{
 		numberY = AA_RESULT_NUMBER_Y_BOTTOM;
 		suffixY = 0x89;
-		clockY = 0xc3;
 	}
+
+	if (!compactResults && UI_GetRaceClockLapRows() == 0)
+	{
+		timeBoxHeight = AA_TIME_BOX_HEIGHT_TOTAL_ONLY;
+	}
+
+	// How far the box reaches above and below the total's text position.
+	const int timeBoxRise = timeBoxHeight - AA_TIME_BOX_TOP_OFFSET;
+	const int timeBoxDrop = compactResults ? data.font_charPixHeight[FONT_SMALL] + AA_COMPACT_RESULT_TIME_BOX_MARGIN
+	                                       : AA_TIME_BOX_TOP_OFFSET + AA_TIME_BOX_VERTICAL_PADDING;
+	// Centre the box vertically on the position number.
+	clockY = numberY + (timeBoxRise - timeBoxDrop) / 2;
 
 	gGT = GAME_TRACKER;
 	driver = gGT->drivers[driverId];
@@ -868,10 +880,10 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 	UI_DrawRaceClock(pos.x, pos.y, UI_RACE_CLOCK_SHOW_RESULTS | (compactResults ? UI_RACE_CLOCK_COMPACT_RESULTS : 0), driver);
 
 	timeBoxRect.x = pos.x - DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_TOTAL], compactResults ? FONT_SMALL : FONT_BIG) - AA_TIME_BOX_HORIZONTAL_PADDING;
-	timeBoxRect.y = (pos.y - timeBoxHeight) + 0xd;
+	timeBoxRect.y = pos.y - timeBoxRise;
 	timeBoxRect.w = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_TOTAL], compactResults ? FONT_SMALL : FONT_BIG) +
 	                UI_GetRaceClockResultsWidth(compactResults) + 2 * AA_TIME_BOX_HORIZONTAL_PADDING;
-	timeBoxRect.h = timeBoxHeight + 6;
+	timeBoxRect.h = timeBoxRise + timeBoxDrop;
 
 	// Draw 2D Menu rectangle background
 	RECTMENU_DrawInnerRect(&timeBoxRect, 4, GAME_TRACKER->backBuffer->otMem.uiOT);

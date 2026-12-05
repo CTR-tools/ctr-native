@@ -8,6 +8,8 @@ enum TimeTrialEndMenuConstants
 	TT_RESULT_MAX_FRAMES = CTR_SECONDS_TO_FRAMES(30),
 	TT_RESULT_MESSAGE_STEP_FRAMES = CTR_SECONDS_TO_FRAMES(1),
 	TT_NEW_HIGH_SCORE_START_FRAME = TT_RACE_CLOCK_HOLD_FRAMES + TT_RESULT_MESSAGE_STEP_FRAMES,
+	// Height of the three large lap rows the time box is laid out around.
+	TT_LAP_ROWS_HEIGHT = 51,
 	TT_NEW_BEST_LAP_START_FRAME = TT_NEW_HIGH_SCORE_START_FRAME + TT_RESULT_MESSAGE_STEP_FRAMES,
 	TT_NTROPY_MESSAGE_START_FRAME = TT_NEW_BEST_LAP_START_FRAME + TT_RESULT_MESSAGE_STEP_FRAMES,
 	TT_HIGH_SCORE_MENU_START_FRAME = TT_RESULT_MAX_FRAMES + 1,
@@ -71,15 +73,18 @@ void TT_EndEvent_DisplayTime(s32 paramX, s16 paramY, u32 raceClockFlags)
 	// Start and End is the same
 	UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), startX, paramY, endX, paramY, GAME_FRAMES_SINCE_RACE_ENDED, TT_LERP_FRAMES);
 
-	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_YOUR_TIME], paramX, ((u32)pos.y - 0x4c), FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+	// Without lap rows, close the gap between the header and the total.
+	const int missingRowsHeight = UI_GetRaceClockLapRows() == 0 ? TT_LAP_ROWS_HEIGHT : 0;
+
+	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_YOUR_TIME], paramX, pos.y - 0x4c + missingRowsHeight, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 	UI_DrawRaceClock(pos.x, pos.y, raceClockFlags, d);
 
 	rectangle.x = (pos.x - DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_TOTAL], FONT_BIG)) - 6;
-	rectangle.y = pos.y - 0x50;
+	rectangle.y = pos.y - 0x50 + missingRowsHeight;
 
 	rectangle.w = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_TOTAL], FONT_BIG) + 0x94;
-	rectangle.h = 99;
+	rectangle.h = 99 - missingRowsHeight;
 
 	// Draw 2D Menu rectangle background
 	RECTMENU_DrawInnerRect(&rectangle, 4, GAME_TRACKER->backBuffer->otMem.uiOT);

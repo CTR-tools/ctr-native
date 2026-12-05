@@ -1311,6 +1311,8 @@ int UI_PositionExtraWidth(const struct Driver *driver);
 int UI_PosSuffixOffset(s16 posX, struct Driver *d);
 int UI_PosSuffixNumberX(s16 suffixX, s16 numberX, struct Driver *d);
 void UI_DrawRaceClock(s16 labelPosX, s16 labelPosY, u32 flags, struct Driver *driver);
+// Lap time rows listed above a results total; zero when the race keeps none.
+int UI_GetRaceClockLapRows(void);
 int UI_GetRaceClockResultsWidth(b32 compactResults);
 s32 DecalFont_GetLineWidth(char *str, s16 fontType);
 void RR_EndEvent_UnlockAward(void);

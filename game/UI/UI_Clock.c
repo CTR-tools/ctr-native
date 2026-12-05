@@ -27,6 +27,13 @@ enum
 	UI_LIMIT_CLOCK_FLASH_THRESHOLD = 0x3840,
 };
 
+int UI_GetRaceClockLapRows(void)
+{
+	// Longer races have no lap history to list.
+	const int numLaps = sdata->gGT->numLaps;
+	return numLaps > EXTENDED_LAP_HISTORY_CAPACITY ? 0 : numLaps;
+}
+
 int UI_GetRaceClockResultsWidth(b32 compactResults)
 {
 	const int numLaps = sdata->gGT->numLaps;
@@ -34,7 +41,7 @@ int UI_GetRaceClockResultsWidth(b32 compactResults)
 	const int offset = compactResults ? 0 : Widescreen_ScaleWidth(UI_RACE_CLOCK_RESULTS_TIME_X_OFFSET);
 	char *timeField = compactResults || numLaps >= UI_RACE_CLOCK_EXTENDED_MINUTE_LAP_COUNT ? "00:00:00" : "0:00:00";
 	int width = offset + DecalFont_GetLineWidth(timeField, font);
-	if (numLaps <= EXTENDED_LAP_HISTORY_CAPACITY)
+	if (UI_GetRaceClockLapRows() != 0)
 	{
 		const int lapFont = compactResults || numLaps > 3 ? FONT_SMALL : FONT_BIG;
 		const int lapWidth = DecalFont_GetLineWidth("00:00:00", lapFont);
@@ -260,7 +267,7 @@ void UI_DrawRaceClock(s16 labelPosX, s16 labelPosY, u32 flags, struct Driver *dr
 	DecalFont_DrawLine(totalTimeString, posX, numParamY >> 0x10,
 	                   compactResults ? FONT_SMALL : FONT_BIG, timeColor);
 	bool relicRace = (gGT->gameMode1 & RELIC_RACE) != 0;
-	bool showLapRows = gGT->numLaps <= EXTENDED_LAP_HISTORY_CAPACITY &&
+	bool showLapRows = UI_GetRaceClockLapRows() != 0 &&
 	                   (!relicRace || (flags & UI_RACE_CLOCK_DRAW_LAPS_IN_RELIC) != 0);
 	if (!showLapRows && !relicRace) { return; }
 
