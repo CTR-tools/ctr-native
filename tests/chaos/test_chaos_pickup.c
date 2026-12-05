@@ -11,6 +11,7 @@ static struct Driver *s_collector;
 static bool s_hardCrates;
 
 #include <game/231/RB_Crate.c>
+#include <game/231/RB_CrateCollision.c>
 #include <game/231/RB_Fruit.c>
 #include <game/231/RB_Crystal.c>
 #include <game/231/RB_CtrLetter.c>
@@ -21,10 +22,10 @@ bool Chaos_OnPickup(struct Driver *driver)
 	s_collector = driver;
 	return true;
 }
-bool Chaos_IsHardCrateForDriver(const struct Instance *inst, const struct Thread *thread, const struct ScratchpadStruct *sps)
+int Chaos_HardCrateResponse(const struct Instance *inst, const struct Thread *thread, const struct ScratchpadStruct *sps)
 {
 	(void)thread;
-	return s_hardCrates && inst->scale.x == 0x1000 && sps->Input1.modelID == DYNAMIC_PLAYER;
+	return s_hardCrates && inst->scale.x == 0x1000 && sps->Input1.modelID == DYNAMIC_PLAYER ? COLL_HITBOX_FORCE_SOLID : CHAOS_HARD_CRATE_NONE;
 }
 void Chaos_ApplyCrateRules(struct Driver *driver, struct Instance *inst)
 {
@@ -58,6 +59,7 @@ void Vector_SpecLightSpin3D(struct Instance *inst, const SVec3 *rot, const SVec3
 }
 void PlaySound3D(u32 sound, struct Instance *inst) { (void)sound; (void)inst; }
 int OtherFX_Play(u32 sound, int flags) { (void)sound; (void)flags; return 0; }
+void VehPhysProc_StartItemRoulette(struct Driver *driver) { driver->heldItemID = HELD_ITEM_ROULETTE; }
 void Voiceline_RequestPlayOwned(u32 sound, u32 character, u32 flags, const struct Driver *speaker) { (void)sound; (void)character; (void)flags; (void)speaker; }
 int MixRNG_Scramble(void) { return 0; }
 int MATH_Sin(u32 angle) { (void)angle; return 0; }

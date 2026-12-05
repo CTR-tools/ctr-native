@@ -24,6 +24,72 @@ void UI_DrawWrongWay(const struct Driver *driver)
 	}
 }
 
+// HUD positions are the same at every aspect ratio; only widths shrink.
+static int UI_WumpaFruitX(const struct Driver *driver, const struct UiElement2D *hud)
+{
+	return hud[UI_HUD_SLOT_FRUIT_MODEL].x + UI_WumpaHudShift(driver->driverID);
+}
+
+// Shift of the held item and its shine from the retail slot.
+static int UI_ItemHudShift(const struct Driver *driver)
+{
+	// In a co-op relic race the clock and target times fill P1's left column, so
+	// the item moves between the crate counter and the Wumpa slot.
+	enum { RELIC_2P_FIRST_ITEM_SHIFT_X = 320 };
+	const struct GameTracker *gGT = sdata->gGT;
+	if ((gGT->gameMode1 & RELIC_RACE) != 0 && gGT->numPlyrCurrGame == 2 && driver->driverID == 0)
+	{
+		return RELIC_2P_FIRST_ITEM_SHIFT_X;
+	}
+	return UI_RelicHudShift();
+}
+
+static void UI_DrawWumpaCount(struct Driver *driver, const struct UiElement2D *hud)
+{
+	const int gap = hud[UI_HUD_SLOT_WUMPA_COUNT].x - hud[UI_HUD_SLOT_FRUIT_MODEL].x;
+	UI_DrawNumWumpa(UI_WumpaFruitX(driver, hud) + Widescreen_ScaleWidth(gap), hud[UI_HUD_SLOT_WUMPA_COUNT].y, driver);
+}
+
+// Shining background behind the Wumpa fruit and the held weapon.
+static void UI_DrawJuicedShine(struct Driver *driver, const struct UiElement2D *hud, int itemOffsetY)
+{
+	if (driver->numWumpas < DRIVER_WUMPA_JUICED_COUNT || (driver->actionsFlagSet & ACTION_RACE_FINISHED) != 0)
+	{
+		return;
+	}
+	UI_Weapon_DrawBG(hud[UI_HUD_SLOT_RACING_WEAPON_BG].x + UI_WumpaHudShift(driver->driverID), hud[UI_HUD_SLOT_RACING_WEAPON_BG].y,
+	                 hud[UI_HUD_SLOT_RACING_WEAPON_BG].scale, driver);
+	if (driver->heldItemID != HELD_ITEM_NONE)
+	{
+		UI_Weapon_DrawBG(hud[UI_HUD_SLOT_BATTLE_WEAPON_BG].x + UI_ItemHudShift(driver), hud[UI_HUD_SLOT_BATTLE_WEAPON_BG].y + itemOffsetY,
+		                 hud[UI_HUD_SLOT_BATTLE_WEAPON_BG].scale, driver);
+	}
+}
+
+// Crystal challenges only have Wumpas once something granted them.
+static void UI_DrawGrantedWumpas(struct Driver *driver, const struct UiElement2D *hud, int itemOffsetY)
+{
+	if (driver->instFruitDisp != NULL && (driver->actionsFlagSet & ACTION_RACE_FINISHED) == 0)
+	{
+		UI_DrawWumpaCount(driver, hud);
+		UI_DrawJuicedShine(driver, hud, itemOffsetY);
+	}
+}
+
+// A held item needs the room, so the 1P crate counter and its model step aside.
+// Finishing restores the slot the results animation starts from.
+static void UI_DrawRelicTimebox(const struct UiElement2D *slot, const struct Driver *driver)
+{
+	enum { RELIC_TIMEBOX_ITEM_SHIFT_X = 50 };
+	const bool holdingItem = driver->heldItemID != HELD_ITEM_NONE && (driver->actionsFlagSet & ACTION_RACE_FINISHED) == 0;
+	const int posX = slot->x - (holdingItem ? Widescreen_ScaleWidth(RELIC_TIMEBOX_ITEM_SHIFT_X) : 0);
+	if ((driver->actionsFlagSet & ACTION_RACE_FINISHED) == 0 && sdata->ptrTimebox1 != NULL)
+	{
+		sdata->ptrTimebox1->matrix.t[0] = UI_ConvertX_2(posX, slot->z);
+	}
+	UI_DrawNumTimebox(posX, slot->y, driver->numTimeCrates);
+}
+
 void UI_RenderFrame_Racing()
 {
 	s16 sVar1;
@@ -202,12 +268,10 @@ void UI_RenderFrame_Racing()
 					}
 				}
 
-				// If you are not in Time Trial or Relic Race
-				if ((gameMode1 & (TIME_TRIAL | RELIC_RACE)) == 0)
+				// Never in Time Trial. A relic race has a Wumpa counter only once something granted Wumpas.
+				if ((gameMode1 & TIME_TRIAL) == 0 && ((gameMode1 & RELIC_RACE) == 0 || playerStruct->instFruitDisp != NULL))
 				{
-					int fruitX = hudStructPtr[UI_HUD_SLOT_FRUIT_MODEL].x;
-					int countX = fruitX + Widescreen_ScaleWidth(hudStructPtr[UI_HUD_SLOT_WUMPA_COUNT].x - fruitX);
-					UI_DrawNumWumpa(countX, hudStructPtr[UI_HUD_SLOT_WUMPA_COUNT].y, playerStruct);
+					UI_DrawWumpaCount(playerStruct, hudStructPtr);
 				}
 			}
 
@@ -218,7 +282,7 @@ void UI_RenderFrame_Racing()
 			// presents its single counter.
 			if (((gameMode1 & RELIC_RACE) != 0) && (numPlyr == 1))
 			{
-				UI_DrawNumTimebox(hudStructPtr[UI_HUD_SLOT_TIMEBOX].x, hudStructPtr[UI_HUD_SLOT_TIMEBOX].y, playerStruct->numTimeCrates);
+				UI_DrawRelicTimebox(&hudStructPtr[UI_HUD_SLOT_TIMEBOX], playerStruct);
 			}
 
 			// If game is not paused
@@ -226,7 +290,7 @@ void UI_RenderFrame_Racing()
 			{
 				if (playerStruct->PickupWumpaHUD.numCollected != 0)
 				{
-					wumpaModelPos.x = hudStructPtr[UI_HUD_SLOT_FRUIT_MODEL].x;
+					wumpaModelPos.x = UI_WumpaFruitX(playerStruct, hudStructPtr);
 					wumpaModelPos.y = hudStructPtr[UI_HUD_SLOT_FRUIT_MODEL].y;
 
 					// if cooldown between items is over
@@ -259,7 +323,8 @@ void UI_RenderFrame_Racing()
 					else
 					{
 						UI_Lerp2D_HUD(CTR_VECTOR_DATA(&(wumpaModelPos)), (int)playerStruct->PickupWumpaHUD.startX, (int)playerStruct->PickupWumpaHUD.startY,
-						              hudStructPtr[UI_HUD_SLOT_FRUIT_MODEL].x, hudStructPtr[UI_HUD_SLOT_FRUIT_MODEL].y, playerStruct->PickupWumpaHUD.cooldown,
+						              UI_WumpaFruitX(playerStruct, hudStructPtr), hudStructPtr[UI_HUD_SLOT_FRUIT_MODEL].y,
+						              playerStruct->PickupWumpaHUD.cooldown,
 						              5);
 
 						// subtract one from timer
@@ -339,8 +404,8 @@ void UI_RenderFrame_Racing()
 				if ((playerStruct->actionsFlagSet & ACTION_RACE_FINISHED) == 0)
 				{
 					// Draw weapon and number of wumpa fruit in HUD
-					UI_Weapon_DrawSelf(hudStructPtr[UI_HUD_SLOT_WEAPON].x, hudStructPtr[UI_HUD_SLOT_WEAPON].y, hudStructPtr[UI_HUD_SLOT_WEAPON].scale,
-					                   playerStruct);
+					UI_Weapon_DrawSelf(hudStructPtr[UI_HUD_SLOT_WEAPON].x + UI_ItemHudShift(playerStruct), hudStructPtr[UI_HUD_SLOT_WEAPON].y,
+					                   hudStructPtr[UI_HUD_SLOT_WEAPON].scale, playerStruct);
 				}
 			}
 
@@ -555,20 +620,7 @@ void UI_RenderFrame_Racing()
 				UI_BattleDrawHeadArrows(playerStruct);
 			}
 
-			if ((playerStruct->numWumpas >= DRIVER_WUMPA_JUICED_COUNT) && ((playerStruct->actionsFlagSet & ACTION_RACE_FINISHED) == 0))
-			{
-				// draw shining background behind wumpa fruit
-				UI_Weapon_DrawBG(hudStructPtr[UI_HUD_SLOT_RACING_WEAPON_BG].x, hudStructPtr[UI_HUD_SLOT_RACING_WEAPON_BG].y,
-				                 hudStructPtr[UI_HUD_SLOT_RACING_WEAPON_BG].scale, playerStruct);
-
-				// If your weapon is not "no weapon"
-				if (playerStruct->heldItemID != HELD_ITEM_NONE)
-				{
-					// draw shining background behind weapon
-					UI_Weapon_DrawBG(hudStructPtr[UI_HUD_SLOT_BATTLE_WEAPON_BG].x, hudStructPtr[UI_HUD_SLOT_BATTLE_WEAPON_BG].y,
-					                 hudStructPtr[UI_HUD_SLOT_BATTLE_WEAPON_BG].scale, playerStruct);
-				}
-			}
+			UI_DrawJuicedShine(playerStruct, hudStructPtr, 0);
 
 			// go to next player
 			// thread = thread->sibling
@@ -972,6 +1024,9 @@ void UI_RenderFrame_CrystChall(void)
 	const int isSplitScreen = gGT->numPlyrCurrGame > 1;
 	struct UiElement2D *multiplayerHud = data.hudStructPtr[gGT->numPlyrCurrGame - 1];
 
+	// Granted Wumpas shine here too.
+	UI_WeaponBG_AnimateShine();
+
 	if (isSplitScreen)
 	{
 		// The engine HUD is a 1P element. Split-screen viewports get the same
@@ -996,6 +1051,7 @@ void UI_RenderFrame_CrystChall(void)
 			}
 			UI_Weapon_DrawSelf(multiplayerHud[UI_HUD_SLOT_WEAPON].x, weaponY,
 			                   multiplayerHud[UI_HUD_SLOT_WEAPON].scale, hudPlayer);
+			UI_DrawGrantedWumpas(hudPlayer, multiplayerHud, weaponY - multiplayerHud[UI_HUD_SLOT_WEAPON].y);
 		}
 	}
 	else
@@ -1006,6 +1062,7 @@ void UI_RenderFrame_CrystChall(void)
 		}
 		UI_Weapon_DrawSelf(hudStructPtr[UI_HUD_SLOT_WEAPON].x, hudStructPtr[UI_HUD_SLOT_WEAPON].y,
 		                   hudStructPtr[UI_HUD_SLOT_WEAPON].scale, player);
+		UI_DrawGrantedWumpas(player, hudStructPtr, 0);
 		UI_DrawSpeedNeedle(hudStructPtr[UI_HUD_SLOT_SPEEDOMETER].x, hudStructPtr[UI_HUD_SLOT_SPEEDOMETER].y, player);
 
 		UI_JumpMeter_Draw(hudStructPtr[UI_HUD_SLOT_JUMP_METER].x, hudStructPtr[UI_HUD_SLOT_JUMP_METER].y, player);
@@ -1244,7 +1301,7 @@ void UI_RenderFrame_Wumpa3D_2P3P4P(struct GameTracker *gGT)
 			continue;
 		}
 
-		s16 posX = hud[UI_HUD_SLOT_FRUIT_MODEL].x + wumpaPushBuffer->rect.x - (viewport->w >> 1);
+		s16 posX = hud[UI_HUD_SLOT_FRUIT_MODEL].x + UI_WumpaHudShift(playerIndex) + wumpaPushBuffer->rect.x - (viewport->w >> 1);
 		s16 posY = hud[UI_HUD_SLOT_FRUIT_MODEL].y + wumpaPushBuffer->rect.y - (viewport->h >> 1);
 
 		POLY_FT4 *prim = (POLY_FT4 *)gGT->backBuffer->primMem.cursor;

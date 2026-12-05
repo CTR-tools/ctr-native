@@ -45,7 +45,7 @@ through `Chaos_ApplyDriver`.
 
 ## Time skip
 
-King Crimson (instant ID 39, `king-crimson`) advances the event clock by 10,000 ms
+King Crimson (instant ID 39, `king-crimson`) advances the event clock by 5,000 ms
 and estimates unfinished bot travel from current AI speed in retail navigation
 units, including Arena Champions' motion multiplier. `Chaos_GetTrackLength` shares
 checkpoint-data validation with Yardrat Training; `Chaos_FindTrackDestination` shares its
@@ -74,7 +74,7 @@ replace each other; pending time-stop impacts resolve before bot relocation.
 
 ## Time stop
 
-Za Warudo (ID 38, `za-warudo`) is timed and capped at 10,000 ms.
+Za Warudo (ID 38, `za-warudo`) is timed and capped at 10,000 ms by the catalogue's `maxDurationMS`.
 Shared distribution exempts all humans; personal distribution exempts only its
 recipient controller and forbids concurrent time stops. The rules below describe
 human exemptions collectively for Shared; personal exemptions use exact ownership.
@@ -195,9 +195,12 @@ tail of the V1 bitset to player options:
 | `0x12` | Four `u8 disabledPlayers` values, normalized to live booleans |
 | `0x16` | `u16 format = 0x0243` (`'C'`, version 2) |
 
-V1 decodes as Shared with all players enabled, ignoring its unused tail. The writer
-retains V1 for Shared/all-enabled rules and uses V2 only for nondefault player options.
-Older builds do not recognize V2 Chaos rules. Neither version changes the retail
+V3 (`format = 0x0343`) shortens the bitset to 10 bytes (80 effect IDs) and stores
+`u8 cooldownSeconds` at `0x10`; the player options keep their V2 offsets.
+
+The writer always uses V3; V1 and V2 are only read, and an older entry becomes V3
+when its slot is next saved. V1 decodes as Shared with all players enabled, ignoring
+its unused tail. V1 and V2 decode with the default 40-second cooldown. Older builds do not recognize V3 Chaos rules. No version changes the retail
 profile, other extension fields or slot offsets.
 
 Effect ID `n` maps to bit `n % 8` of byte `n / 8`, least-significant bit first.
@@ -205,16 +208,23 @@ Never renumber existing IDs; slugs are stable external identifiers.
 The live settings use `bool effects[CHAOS_EFFECT_COUNT]` and derived
 `enabledCount`; encoding zeroes unused bits. Unknown bits are ignored on decode
 and cleared on rewrite, so new effects start disabled in existing saves.
-ID 35, formerly Body Swap, is an unassigned placeholder: it is excluded from
-menus, selection and the provider catalogue. Its old saved bit is ignored on
-decode and cleared on rewrite. It may be reused for a future effect, but an old
-save that has not been rewritten can still contain that bit; account for this
-when assigning the slot if the new effect must default to disabled.
+ID 35 belonged to the removed Body Swap and is now Out of Sight. A slot not
+rewritten since Body Swap may still hold the bit and loads with Out of Sight
+enabled; slots rewritten while the ID was unassigned have it disabled.
+
+Out of Sight (`out-of-sight`) is instant and applies
+`VehPickupItem_ApplyInvisibility`, the retail item operation, to each targeted
+human. The retail driver timer owns expiry, with the juiced duration at ten Wumpa.
+
+Rainy Day (ID 41, `rainy-day`) is instant and gives every unfinished bot the
+red-potion outcome: `RB_Hazard_HurtDriver` and, only when the hit lands,
+`RB_RainCloud_Init`. Extended race fields can exceed the retail rain pool of
+eight; further clouds then have no rain drops.
 
 `armed` distinguishes Chaos from Regular even with an empty selection. Missing
 or unsupported format tags decode to unarmed, empty settings. Normal save/load
-preserves the selected slot's settings; deleting a slot zeroes them. V1 and V2 are
-supported. Field/trigger encoding changes or growth beyond V2's 88 effects require a
+preserves the selected slot's settings; deleting a slot zeroes them. V1 to V3 are
+supported. Field/trigger encoding changes or growth beyond V3's 80 effects require a
 new format and migration; `namespace_Memcard.h` assertions pin the layout.
 
 ## Profile and menu integration
@@ -274,9 +284,18 @@ independent clocks; Pickup dispatches to its source controller. Finished or abse
 recipients are excluded. Personal selection removes rejected candidates and retries
 until one succeeds or the finite candidate list is exhausted. Shared selection
 is unchanged. Personal bot effects remain in their source pool but act globally;
-running bot effects block all other bot effects. Completion/instant execution
-starts resident global 30-second and same-effect 60-second cooldowns.
-Za Warudo suspends all other pool clocks and bot cooldowns through its expiry frame,
+running bot effects block all other bot effects, and their completion/instant
+execution starts a resident global 30-second cooldown.
+
+`Chaos_StartCooldowns` applies `cooldownSeconds` when a timed effect is removed
+(expiry or replacement, keeping the overshoot) and when an instant effect runs, in
+either distribution. `Chaos_IsEffectReady` also treats a running effect as
+unavailable (its own pool for human effects, any pool otherwise), so no trigger can
+refresh it. Human effects use the pool's `effectCooldownMS`; bot and world
+effects share `globalEffectCooldownMS`. `Chaos_ActivateForPlayer` rejects an effect
+that is not ready, which covers Pickup, personal rerolls and External; the shared picker also
+filters those out first so ready effects stay equally likely.
+Za Warudo suspends all other pool clocks and cooldowns through its expiry frame,
 discarding time-stop overshoot rather than advancing suspended clocks.
 
 Personal HUD collection combines the local pool with global bot/time-stop entries.
@@ -338,9 +357,13 @@ restore: that resets restored navigation. Changed resident layouts reject old
 checkpoints; this is separate from Adventure-save compatibility.
 
 Host command/catalogue files are outside checkpoints. Catalogue publication runs
-at game initialization and `Chaos_BeginRace`, not per frame. Playback performs no
+at game initialization, `Chaos_BeginRace` and, as an empty list, when
+`MainGameEnd_Initialize` ends the race. With shared External rules,
+activations, cooldown starts and ends, and checkpoint restore call
+`Chaos_MarkExternalEffectsDirty`; `Chaos_RefreshExternalEffects` then republishes
+once at the end of the update. Playback performs no
 provider file I/O; external request timing is not recorded.
-Published commands are enabled effects applicable to the current eligible race;
+Published commands are enabled, ready effects applicable to the current eligible race;
 hubs publish an empty list. Requests are checked again at execution time.
 
 ## Effect integration
@@ -361,12 +384,12 @@ guarantee teardown.
 | Sunday Driver / Gotta Go Fast | Scale the resolved forward target to 70% without a class-based cap / double forward target and positive acceleration. Sunday Driver also reduces gravity to 80% and raises jump force to 120%. Preserve reverse and the retail `0x6400` target limit. |
 | Hole in the Tank | Clear both fuel timers in the driver-input hook; later retail grants survive until the next application. |
 | Fair Mode | Clear inventory, pending launch and roulette before item processing; deployed effects remain active. |
-| Wumpa Tax | Remove one credited fruit per crossed game second, at most once per frame; preserve pending HUD awards and stop at zero. No pulse at activation or expiry. |
-| Clockblocked | One-off spin and clock audio bypass protection without consuming it; assign full duration to 32-bit `clockReceive`. Retail countdown owns it thereafter, even after a Chaos-only reset. |
+| Wumpa Tax | Remove one credited fruit per crossed two-second period, at most once per frame; preserve pending HUD awards and stop at zero. No pulse at activation or expiry. |
+| Clockblocked | Instant. Calls `VehPickupItem_ApplyClockHit` as a juiced clock (the retail clock branch uses the same helper): ordinary protection rules apply and the retail countdown owns `clockReceive` thereafter, scaled by `clockDurationMultiplier`. |
 | Brown Fire | Subtract twice the live fire-speed bonus while reserves remain, clamping the forward target to zero; retain ordinary fuel/fire bookkeeping. |
-| Anxious Mask               | Physical slowing terrain requests retail rescue before checkpoint progress; retail eligibility, destination and penalties remain authoritative.                                         |
-| Unboxing Gone Wrong | Direct human contact with a consumed item/Wumpa/time crate creates the retail burst and protection-bypassing damage; retain rewards and weapon-hit behavior. |
-| Unbreakable | Full-size item/Wumpa/time crates return the solid-hitbox response before breaking or granting rewards; retain weapon/bot/regrowth behavior. |
+| Anxious Mask               | After `CHAOS_ANXIOUS_MASK_GRACE_MS` of continuous contact with slowing terrain (`VehPhysForce_IsOnSlowTerrain`, per-human `slowTerrainContactMS`) a retail rescue is requested before checkpoint progress; other terrain resets the timer, and retail eligibility, destination and penalties remain authoritative. |
+| Unboxing Gone Wrong | Direct human contact with a consumed item/Wumpa/time crate creates the retail burst and a blast through `VehPickState_NewState`, so mask, invincibility and shield apply; retain rewards and weapon-hit behavior. |
+| Unbreakable | `Chaos_HardCrateResponse` (called from `RB_CrateCollision.c`) lets full-size item/Wumpa/time crates return `COLL_HITBOX_FORCE_SOLID` before breaking or granting rewards when the kart's path this step comes within the kart radius plus `CHAOS_HARD_CRATE_RADIUS_PERCENT` of the crate radius; otherwise it returns `COLL_HITBOX_IGNORE`. Retain weapon/bot/regrowth behavior. |
 | Big Kart Energy | Target `Driver.kartScale = 2`; double models, tires and lateral collision radii, retain ground clearance, add 30% forward speed/jump force. Restore target 1 on deactivation/reset. |
 
 Scale calculations belong in `VehPhysForce.c`; Chaos sets driver targets. Retail
@@ -386,7 +409,8 @@ The reusable operations live in `VehPhysProc_Items.c`, included by `VehPhysProc.
 Ordinary roulette selection and finalization remain intact.
 Use This! is available in relic/crystal events too.
 Relic HUDs display granted inventory alongside their time-crate feedback.
-Direct mask/shield grants use normal activation without
+It is I (ID 18, `it-is-i`) and Providence (ID 19, `providence`) grant a mask or
+shield directly. These grants use normal activation without
 consuming inventory; renewal reuses the existing mask model or shield layers.
 The held item's mask choice is preserved.
 The gift and ordinary roulette share `VehPhysProc_PlayItemAcquireSound`, using
@@ -410,7 +434,10 @@ writing the reward directly, preserving larger balances and using `VehFire_Incre
 at third-drift-boost fire level if no boost remains. Reserve losses share
 `VehFire_SetReserves`, whose single Chaos hook protects depletion, damage,
 U-turn and rescue resets. `COLL_MOVED_ScrubImpact` skips clearing reserves and
-`turbo_outsideTimer` for drivers protected by Too Boosted To Fail.
+`turbo_outsideTimer` for drivers protected by Too Boosted To Fail. While braking off a
+turbo pad, `Chaos_UpdateBrakeReserves` sets the reserves aside in `reservesSetAside`
+adds any grants received meanwhile, and restores the total on release or when the effect
+ends; a reset discards them.
 `VehFire_Increment` applies the original reserve grants directly, without
 checking Chaos protection.
 
@@ -455,8 +482,10 @@ Who Bound This? (ID 26, `who-bound-this`) keeps independent per-human permutatio
 and analog edge history in `ChaosRuntime`. `Chaos_ApplyInputRules` remaps fresh
 local pad copies before applying Mirror, Mirror / Totally Sober and Sabotage. Driving
 physics, drift entry and drift updates all use the same logical controls;
-shared pad/menu input remains unchanged. Analog throttle/reverse become mapped
-button actions while the effect is active. Grounded/Hydraulics stay in
+shared pad/menu input remains unchanged. Throttle (Cross and the analog throttle half
+of `stickRY`) is not shuffled; four actions (brake, item, both hops) are permuted and the analog
+reverse becomes a mapped button action while the effect is active. The effect's duration is capped
+by the catalogue's `maxDurationMS` (10,000 ms), which `Chaos_ActivateForPlayer` applies to any effect that sets it. Grounded/Hydraulics stay in
 `Chaos_ApplyDriver`, after normal jump-input resolution.
 
 Try Something New (ID 27, `try-something-new`) is a one-off class change lasting
@@ -518,8 +547,11 @@ interpolating checkpoint positions along the selected route. It reuses
 asset-free suites also exercise retail branch selection. An unknown branch uses
 the main route; traversal is bounded by the checkpoint count.
 
-`Chaos_RepositionDriver` probes destination ground before mutating the driver.
-No ground means no movement. A successful placement refreshes surfaces, terrain,
+Checkpoint chords can cross kill planes or gaps (Polar Pass, for example), so
+`Chaos_FindGroundedDestination` slides a destination without ground along the route
+in steps of a hundredth of a lap, up to 10 times: forward for Yardrat Training,
+backwards for Defective Teleport. `Chaos_RepositionDriver` probes destination ground
+before mutating the driver. No ground after every step means no movement. A successful placement refreshes surfaces, terrain,
 checkpoint/anti-cut state, previous position and orientation, preserving speed,
 reserves and held items. Existing rescues/start holds are released; ordinary
 damage callbacks remain installed. Motion is realigned to the destination yaw,
@@ -537,27 +569,24 @@ the native GTE on a circuit with coherent world/progress distances, covering
 placement, subsequent frames, finish wrapping and alternate-branch surfaces.
 
 Defective Teleport (ID 37, `defective-teleport`) is instant, human-only and uses
-the same event exclusions. It samples free 3D space rather than
-moving backward along checkpoints: the rear hemisphere relative to kart yaw,
-with radius one fifth of the retail lap length in world units and a fixed vertical
-offset cap of 256 world units. Chaos RNG samples independent local
-backward/lateral/vertical offsets. Destinations must stay inside the BSP root's
-XZ footprint and inside a nonempty geometry leaf's bounding box expanded by 50
-world units horizontally and 256 vertically. This rejects empty space between
-distant track areas without filtering water, off-road or kill-plane surfaces. Rejected candidates are
-retried up to 64 times, then a vertical-only fallback is checked against the same
-bounds; no valid fallback means no movement. No ground snap is applied.
+the same event exclusions. It reuses Yardrat Training's path lookup and reposition,
+a tenth of a retail lap backwards. `Chaos_FindOffsetPosition` then tries up to 16
+random offsets: 768 units to either side of the path heading and 256 units upwards.
+`Chaos_IsTeleportOnRoad` requires no ground surface within 256 units above and, within
+512 units below, ground whose terrain is not slow (`VehPhysForce_IsSlowTerrainType`).
+An accepted offset leaves the kart airborne with the destination road as `lastValid`;
+otherwise it is grounded on the path.
+Walls between the path and the offset are not tested. Going back over the finish line
+calls `PlayLevel_MarkBackwardsCrossing`.
 
 Both teleports use `Chaos_MoveDriver` for hold/rescue release, pose/motion,
-camera recovery, turbo-pad latch invalidation and invisibility audio. Ordinary
-Yardrat Training then installs its destination surfaces/progress. Defective Teleport
-keeps heading and canonical speed, clears current contacts/terrain, marks the
-kart airborne and retains `lastValid` for retail mask rescue. Normal physics and
-rescue rules can subsequently change speed or reserves.
+camera recovery, turbo-pad latch invalidation and invisibility audio.
+Both teleports install the destination surfaces and progress and keep canonical speed.
+Normal physics and rescue rules can subsequently change speed or reserves.
 
 Progress, checkpoint validation and mask saves use the ordinary retail rules;
-Defective Teleport adds no progress suspension or artificial lap displacement.
-Regression checks cover 3D range/headings, geometry bounds, unsafe placements,
+neither teleport suspends progress.
+Regression checks cover scatter range, ground and terrain filtering, the finish line,
 repeatability, rescue anchors and lifecycle gates.
 
 Small Kart Energy (ID 28, `small-kart-energy`) uses the same size pipeline as
@@ -608,7 +637,7 @@ or shared flags, and do not require checkpoint-owned camera state.
 
 Arena Champions (ID 30, `arena-champions`) uses bots-only scope. Normal
 rank/distance/leader-stat rubber-banding, boost, terrain and damage rules still
-run. `Chaos_SpeedForDriver` applies a 175% multiplier to the final navigation
+run. `Chaos_SpeedForDriver` applies a 150% multiplier to the final navigation
 speed and horizontal velocity. AI dynamics stay in retail
 units: scaling the output scales actual acceleration too, keeps existing caps
 and airborne square calculations valid, and avoids accumulating multipliers.
@@ -617,12 +646,100 @@ The 16-bit speed/reporting mirrors saturate rather than wrapping; navigation and
 offsets retain normal behavior. There is no saved baseline or teardown mutation.
 Event filtering is static and never inspects whether any bot is still racing.
 
+Arena Chumps (ID 40, `arena-chumps`) is the bots-only opposite of Arena
+Champions, and the two replace each other. `Chaos_SpeedForDriver` and
+`Chaos_AccelerationForDriver` scale bot speed and acceleration to 70% through the
+same output hooks, leaving AI dynamics in retail units.
+
 You've Got Mail (ID 31, `youve-got-mail`) is an instant bot-scoped action.
 The last unfinished bot launches one normal orb at the highest-placed unfinished
 human through the shared item dispatcher, preserving inventory. The fixed-target
 tracker flag bypasses rank-based retargeting and the incidental-leader teardown;
 source Wumpas do not power it up. A finished target fades the orb. Orb teardown
 and inventory removal share ownership refresh across held and deployed orbs.
+
+Return to Sender (ID 42, `return-to-sender`) mirrors it through
+`Chaos_SendWarpball`: the last unfinished human launches at the leading
+unfinished bot.
+
+Relic races and crystal challenges create no Wumpa HUD. Juiced Up births it
+through `UI_INSTANCE_BirthWithThread` on first use; it stays for that event.
+In 1P, `UI_RelicHudShift` moves the weapon and Wumpa slots right, and
+`UI_DrawRelicTimebox` moves the time crate counter left while an item is held.
+
+Bottomless Bag (ID 43, `bottomless-bag`) is a timed human effect.
+`Chaos_ApplyDriver` starts the crate roulette through
+`VehPhysProc_StartItemRoulette` whenever a targeted driver holds nothing,
+whatever emptied their hands. A received clock does not block the roulette, only
+firing. Activations are capped at ten seconds. It and Fair Mode replace each other.
+
+X-Ray Vision (ID 44, `x-ray-vision`) is a timed human visual effect.
+`Chaos_ApplyViewStyles`, called by `RenderSubmit`, passes each viewport's
+first ordering-table entry and effect state to `NativeGpu_SetViewStyle`. The GPU bridge draws that
+viewport's onscreen batches as lines over a cleared background, until the next
+viewport or the UI.
+
+Out of Budget (ID 45, `out-of-budget`) uses the same view style to bind the
+white texture instead of each onscreen batch's texture, as the F2 debug mode
+does. It combines with X-Ray Vision.
+
+Vacuum Cleaner (ID 46, `vacuum-cleaner`) is handled by `RB_ChaosVacuum.c`.
+Each unfrozen frame, objects within `CHAOS_VACUUM_RADIUS` of an affected player
+move toward the kart. Level Wumpa, crystals, C-T-R letters and crates go through
+their retail `LInC` callback on arrival; their hitbox does not move, so they
+return to their placement afterwards or when left behind. Resting mines,
+including the driver's own, collide through their own tick and stay where they
+are left. Hard Crates drivers do not pull crates.
+
+Ghosting (ID 47, `ghosting`, 10 s cap) is handled by `RB_ChaosGhost.c`.
+A ghost's thread carries `THREAD_FLAG_DISABLE_COLLISION` for kart and thread
+searches. `Chaos_IgnoresContact` covers hazard searches,
+`Chaos_InterceptDriverDamage` damage, and `Chaos_PlayerSearchFlags` level
+instance hitboxes. `Chaos_ApplyInputRules` drops the item button press, so no
+item is spent. `VehPickupItem_IsTargetable` keeps missiles and bombs from locking on, for
+invisible drivers and, through `Chaos_IsUntargetable`, ghosts. Track
+quadblocks still collide, so walls, pads and falls are unchanged. The ghost
+state outlasts the effect while the kart overlaps another object. Activating it
+removes Vacuum Cleaner. `Chaos_UpdateAudioMix` mutes in the mixer the channels
+and XA voice owned by a ghost, engine included; they keep advancing silently.
+
+Nitro-Fueled (ID 48, `nitro-fueled`) is handled by `RB_ChaosNitro.c`. It doubles
+the collision radius for the world sweep, kart contacts and radius-based weapon
+and hazard checks; box-shaped hazard checks and the visual scale are unchanged.
+Touch hitboxes (pickups and crates) keep the retail radius.
+`COLL_MOVED_ScrubImpact` drops the horizontal velocity of a kart driving into a
+wall or solid obstacle before retail resolves the contact.
+
+Wrong Kart Game (ID 49, `wrong-kart-game`) is handled by `RB_ChaosDrift.c`.
+`Chaos_ChargeDrift` replaces the meter block of `VehPhysProc_PowerSlide_Update`,
+charges three levels and holds `numFramesDrifting` at zero, which disables the
+long-drift spinout. `Chaos_ReleaseDrift` boosts only when the drift button is
+released; other exits lose the charge. The retail drift meter stays empty and every level plays a quiet boost sound.
+`Chaos_TintDriftSmoke` colors new exhaust particles with the earned level.
+Grounded and this effect replace each other.
+
+You've Got Mail and Return to Sender are not ready (`Chaos_CanLaunchEffect`)
+while four Warp Orbs are flying or no sender and target remain.
+
+Silent Movie (ID 50, `silent-movie`) affects everyone. The view style carries the
+pause screen's 16-color palette (`data.pauseScreenStrip`), which the world
+shaders index by green level as the pause capture does.
+`Chaos_UpdateAudioMix` mutes every channel but music and interface sounds, and
+the XA voice; nothing is muted while paused.
+
+Butterfingers (ID 51, `butterfingers`) lives in `RB_ChaosControls.c`. After a
+usable item has been held for `CHAOS_BUTTERFINGERS_DELAY_MS`, the input rules tap
+Circle until the retail fire path accepts it, so state restrictions, cooldowns
+and stacks apply unchanged. As a real press would, it first detonates a bomb in
+flight or launches a held shield.
+
+Tilt Panic (ID 52, `tilt-panic`) is handled by `RB_ChaosTiltPanic.c`. One signed amount, a sine
+sway faded in and out, drives both halves. The push is added to the velocity
+only around the `DRIVER_FUNC_COLL_MOVED` stage, on ground and in air, and what
+collision left of it is removed, because the next frame derives speed from
+velocity. `Chaos_ApplyCameraRules` adds the camera roll after the retail update,
+which rewrites it every frame. A mask grab instead eases the previous roll, so
+none is added there.
 
 Fresh Start (ID 32, `fresh-start`) stores per-human countdown, pending/active
 flags, light history, suspension, temporary mask and camera-blend request in

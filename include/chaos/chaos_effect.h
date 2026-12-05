@@ -57,12 +57,24 @@ typedef enum {
 	CHAOS_EFFECT_FRESH_START = 32,
 	CHAOS_EFFECT_SENILE_MASK = 33,
 	CHAOS_EFFECT_IDENTITY_CRISIS = 34,
-	CHAOS_EFFECT_RETIRED_BODY_SWAP = 35, // Placeholder; may be assigned to a future effect.
+	CHAOS_EFFECT_OUT_OF_SIGHT = 35,
 	CHAOS_EFFECT_YARDRAT_TRAINING = 36,
 	CHAOS_EFFECT_DEFECTIVE_TELEPORT = 37,
 	CHAOS_EFFECT_ZA_WARUDO = 38,
 	CHAOS_EFFECT_KING_CRIMSON = 39,
 	CHAOS_EFFECT_ARENA_CHUMPS = 40,
+	CHAOS_EFFECT_RAINY_DAY = 41,
+	CHAOS_EFFECT_RETURN_TO_SENDER = 42,
+	CHAOS_EFFECT_BOTTOMLESS_BAG = 43,
+	CHAOS_EFFECT_X_RAY_VISION = 44,
+	CHAOS_EFFECT_OUT_OF_BUDGET = 45,
+	CHAOS_EFFECT_VACUUM_CLEANER = 46,
+	CHAOS_EFFECT_GHOSTING = 47,
+	CHAOS_EFFECT_NITRO_FUELED = 48,
+	CHAOS_EFFECT_WRONG_KART_GAME = 49,
+	CHAOS_EFFECT_SILENT_MOVIE = 50,
+	CHAOS_EFFECT_BUTTERFINGERS = 51,
+	CHAOS_EFFECT_TILT_PANIC = 52,
 	
 	// IDs are saved bit positions: never renumber existing effects.
 	// Growth within the saved bitset capacity does not change its layout.
@@ -82,11 +94,21 @@ enum ChaosEffectScope
 	CHAOS_SCOPE_BOTS,
 };
 
+enum
+{
+	CHAOS_TIME_STOP_MAX_MS = 10000,
+	CHAOS_CONTROL_SHUFFLE_MAX_MS = 10000,
+	CHAOS_BOTTOMLESS_BAG_MAX_MS = 10000,
+	CHAOS_GHOSTING_MAX_MS = 10000,
+};
+
 typedef struct
 {
 	const char *slug; // stable across releases; the IPC protocol names effects by it
 	const char *label; // what the settings menu draws
 	u8 scope;
+	// Longest duration an activation may have; zero leaves the requested duration alone.
+	s32 maxDurationMS;
 } ChaosEffectDef;
 
 static const ChaosEffectDef g_chaosEffectDefs[CHAOS_EFFECT_COUNT] =
@@ -117,7 +139,7 @@ static const ChaosEffectDef g_chaosEffectDefs[CHAOS_EFFECT_COUNT] =
 	[CHAOS_EFFECT_THIS_IS_FIRE] = { "this-is-fire", "This Is Fire", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_HYDRAULICS] = { "hydraulics", "Hydraulics", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_MY_PLANET_NEEDS_ME] = { "my-planet-needs-me", "My Planet Needs Me", CHAOS_SCOPE_HUMANS },
-	[CHAOS_EFFECT_WHO_BOUND_THIS] = { "who-bound-this", "Who Bound This?", CHAOS_SCOPE_HUMANS },
+	[CHAOS_EFFECT_WHO_BOUND_THIS] = { "who-bound-this", "Who Bound This?", CHAOS_SCOPE_HUMANS, CHAOS_CONTROL_SHUFFLE_MAX_MS },
 	[CHAOS_EFFECT_TRY_SOMETHING_NEW] = { "try-something-new", "Try Something New", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_SMALL_KART_ENERGY] = { "small-kart-energy", "Small Kart Energy", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_CLASSIC_GTA] = { "classic-gta", "Classic GTA", CHAOS_SCOPE_HUMANS },
@@ -126,11 +148,24 @@ static const ChaosEffectDef g_chaosEffectDefs[CHAOS_EFFECT_COUNT] =
 	[CHAOS_EFFECT_FRESH_START] = { "fresh-start", "Fresh Start", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_SENILE_MASK] = { "senile-mask", "Senile Mask", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_IDENTITY_CRISIS] = { "identity-crisis", "Identity Crisis", CHAOS_SCOPE_HUMANS },
+	[CHAOS_EFFECT_OUT_OF_SIGHT] = { "out-of-sight", "Out of Sight", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_YARDRAT_TRAINING] = { "yardrat-training", "Yardrat Training", CHAOS_SCOPE_HUMANS },
 	[CHAOS_EFFECT_DEFECTIVE_TELEPORT] = { "defective-teleport", "Defective Teleport", CHAOS_SCOPE_HUMANS },
-	[CHAOS_EFFECT_ZA_WARUDO] = { "za-warudo", "Za Warudo", CHAOS_SCOPE_ALL },
+	[CHAOS_EFFECT_ZA_WARUDO] = { "za-warudo", "Za Warudo", CHAOS_SCOPE_ALL, CHAOS_TIME_STOP_MAX_MS },
 	[CHAOS_EFFECT_KING_CRIMSON] = { "king-crimson", "King Crimson", CHAOS_SCOPE_BOTS },
-	[CHAOS_EFFECT_ARENA_CHUMPS] = { "arena-chumps", "Arena Chumps", CHAOS_SCOPE_BOTS }
+	[CHAOS_EFFECT_ARENA_CHUMPS] = { "arena-chumps", "Arena Chumps", CHAOS_SCOPE_BOTS },
+	[CHAOS_EFFECT_RAINY_DAY] = { "rainy-day", "Rainy Day", CHAOS_SCOPE_BOTS },
+	[CHAOS_EFFECT_RETURN_TO_SENDER] = { "return-to-sender", "Return to Sender", CHAOS_SCOPE_BOTS },
+	[CHAOS_EFFECT_BOTTOMLESS_BAG] = { "bottomless-bag", "Bottomless Bag", CHAOS_SCOPE_HUMANS, CHAOS_BOTTOMLESS_BAG_MAX_MS },
+	[CHAOS_EFFECT_X_RAY_VISION] = { "x-ray-vision", "X-Ray Vision", CHAOS_SCOPE_HUMANS },
+	[CHAOS_EFFECT_OUT_OF_BUDGET] = { "out-of-budget", "Out of Budget", CHAOS_SCOPE_HUMANS },
+	[CHAOS_EFFECT_VACUUM_CLEANER] = { "vacuum-cleaner", "Vacuum Cleaner", CHAOS_SCOPE_HUMANS },
+	[CHAOS_EFFECT_GHOSTING] = { "ghosting", "Ghosting", CHAOS_SCOPE_HUMANS, CHAOS_GHOSTING_MAX_MS },
+	[CHAOS_EFFECT_NITRO_FUELED] = { "nitro-fueled", "Nitro-Fueled", CHAOS_SCOPE_HUMANS },
+	[CHAOS_EFFECT_WRONG_KART_GAME] = { "wrong-kart-game", "Wrong Kart Game", CHAOS_SCOPE_HUMANS },
+	[CHAOS_EFFECT_SILENT_MOVIE] = { "silent-movie", "Silent Movie", CHAOS_SCOPE_ALL },
+	[CHAOS_EFFECT_BUTTERFINGERS] = { "butterfingers", "Butterfingers", CHAOS_SCOPE_HUMANS },
+	[CHAOS_EFFECT_TILT_PANIC] = { "tilt-panic", "Tilt Panic", CHAOS_SCOPE_HUMANS }
 };
 
 static inline bool ChaosEffect_IsInstant(ChaosEffectId id)
@@ -140,7 +175,9 @@ static inline bool ChaosEffect_IsInstant(ChaosEffectId id)
 	       id == CHAOS_EFFECT_RESERVE_INJECTION || id == CHAOS_EFFECT_MY_PLANET_NEEDS_ME ||
 	       id == CHAOS_EFFECT_TRY_SOMETHING_NEW || id == CHAOS_EFFECT_YOUVE_GOT_MAIL ||
 	       id == CHAOS_EFFECT_FRESH_START || id == CHAOS_EFFECT_IDENTITY_CRISIS ||
-	       id == CHAOS_EFFECT_YARDRAT_TRAINING || id == CHAOS_EFFECT_DEFECTIVE_TELEPORT || id == CHAOS_EFFECT_KING_CRIMSON;
+	       id == CHAOS_EFFECT_YARDRAT_TRAINING || id == CHAOS_EFFECT_DEFECTIVE_TELEPORT || id == CHAOS_EFFECT_KING_CRIMSON ||
+	       id == CHAOS_EFFECT_CLOCKBLOCKED || id == CHAOS_EFFECT_OUT_OF_SIGHT ||
+	       id == CHAOS_EFFECT_RAINY_DAY || id == CHAOS_EFFECT_RETURN_TO_SENDER;
 }
 
 static inline const ChaosEffectDef *ChaosEffect_Def(ChaosEffectId id)

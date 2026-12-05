@@ -144,13 +144,14 @@ static inline u16 VehPhysForce_QuadFlags(const struct QuadBlock *quad)
 	return quad != NULL ? quad->quadFlags : 0;
 }
 
-void VehPhysForce_RequestOffroadRescue(struct Driver *driver)
+bool VehPhysForce_IsSlowTerrainType(u32 terrainType)
 {
-	const struct Terrain *terrain = VehAfterColl_GetTerrain(driver->currBlockTouching->terrain_type);
-	if (terrain->speedMultiplier < VEH_PHYS_FORCE_TERRAIN_SCALE_NEUTRAL)
-	{
-		driver->collisionFlags |= DRIVER_COLL_FLAG_MASK_GRAB_REQUEST;
-	}
+	return VehAfterColl_GetTerrain(terrainType)->speedMultiplier < VEH_PHYS_FORCE_TERRAIN_SCALE_NEUTRAL;
+}
+
+bool VehPhysForce_IsOnSlowTerrain(const struct Driver *driver)
+{
+	return VehPhysForce_IsSlowTerrainType(driver->currBlockTouching->terrain_type);
 }
 
 
@@ -1045,8 +1046,8 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 		if (search.bucket.th != NULL)
 		{
 			struct Driver *other = search.bucket.th->object;
-			int radiusSum = VehPhysForce_ScaleValue(driver, thread->driverHitRadius) +
-			                VehPhysForce_ScaleValue(other, search.bucket.th->driverHitRadius);
+			int radiusSum = Chaos_CollisionRadius(driver, VehPhysForce_ScaleValue(driver, thread->driverHitRadius)) +
+			                Chaos_CollisionRadius(other, VehPhysForce_ScaleValue(other, search.bucket.th->driverHitRadius));
 
 			CTR_PSX_CLOBBER("$9");
 			if (search.bucket.bestDistSq < CTR_MipsMulLo(radiusSum, radiusSum))

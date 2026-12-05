@@ -346,8 +346,8 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 	otherDriver = search->bucket.th->object;
 	selfDriver = thread->object;
 
-	hitStrength = VehPhysForce_ScaleValue(selfDriver, thread->driverHitRadius) +
-	              VehPhysForce_ScaleValue(otherDriver, otherDriver->instSelf->thread->driverHitRadius) - distance;
+	hitStrength = Chaos_CollisionRadius(selfDriver, VehPhysForce_ScaleValue(selfDriver, thread->driverHitRadius)) +
+	              Chaos_CollisionRadius(otherDriver, VehPhysForce_ScaleValue(otherDriver, otherDriver->instSelf->thread->driverHitRadius)) - distance;
 	if (hitStrength <= 0)
 	{
 		return;

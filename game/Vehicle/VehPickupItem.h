@@ -10,6 +10,7 @@ enum VehPickupItemSound
 	SOUND_CLOCK = 0x44,
 	SOUND_WARPBALL = 0x4d,
 	SOUND_INVISIBILITY = 0x61,
+	SOUND_POTION_SHATTER = 0x3f,
 };
 
 #endif

@@ -780,6 +780,8 @@ void MainGameEnd_Initialize(void)
 		MainGameEnd_UpdateAdventureLosses(gGT);
 
 		gGT->gameMode1 |= END_OF_RACE;
+		// The finished race offers no effects to External providers.
+		Chaos_PublishEffects();
 		gGT->gameModeEnd = gGT->gameMode1 & GAME_MODE_END_RETAINED_MODE_MASK;
 
 		if ((gGT->gameMode1 & BATTLE_MODE) == 0)

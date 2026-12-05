@@ -234,11 +234,56 @@ static void TestReserveGifts(void)
 	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_HOLE_IN_THE_TANK), "reserve protection replaces No Reserves in the opposite order");
 }
 
+static void TestBrakeReserves(void)
+{
+	CTR_TEST_SECTION("Too Boosted To Fail sets reserves aside while braking");
+	EnableGiftEffects();
+	struct Driver *human = &s_defaultDrivers[0];
+	human->reserves = 2500;
+	Chaos_Activate(CHAOS_EFFECT_TOO_BOOSTED_TO_FAIL, 5000);
+	Chaos_UpdateBrakeReserves(human, true);
+	CTR_TEST_CHECK_EQ(human->reserves, 0, "braking sets the frozen reserves aside so the brake can work");
+	Chaos_UpdateBrakeReserves(human, true);
+	CTR_TEST_CHECK_EQ(human->reserves, 0, "holding the brake keeps them aside");
+	Chaos_UpdateBrakeReserves(human, false);
+	CTR_TEST_CHECK_EQ(human->reserves, 2500, "releasing the brake restores the reserves");
+	Chaos_UpdateBrakeReserves(human, false);
+	CTR_TEST_CHECK_EQ(human->reserves, 2500, "restoring happens once");
+	Chaos_UpdateBrakeReserves(human, true);
+	human->reserves = 400;
+	Chaos_UpdateBrakeReserves(human, true);
+	human->reserves = 100;
+	Chaos_UpdateBrakeReserves(human, false);
+	CTR_TEST_CHECK_EQ(human->reserves, 3000, "boosts granted while braking or on release add to the reserves");
+	human->reserves = INT16_MAX;
+	Chaos_UpdateBrakeReserves(human, true);
+	human->reserves = 400;
+	Chaos_UpdateBrakeReserves(human, false);
+	CTR_TEST_CHECK_EQ(human->reserves, INT16_MAX, "the sum saturates");
+	human->reserves = 2500;
+	Chaos_UpdateBrakeReserves(human, true);
+	Chaos_Reset();
+	Chaos_UpdateBrakeReserves(human, false);
+	CTR_TEST_CHECK_EQ(human->reserves, 0, "a reset discards reserves set aside by the brake");
+	human->reserves = 2500;
+	Chaos_Activate(CHAOS_EFFECT_TOO_BOOSTED_TO_FAIL, 1000);
+	Chaos_UpdateBrakeReserves(human, true);
+	Tick(1000);
+	Chaos_UpdateBrakeReserves(human, true);
+	CTR_TEST_CHECK_EQ(human->reserves, 2500, "the effect ending while braking returns the reserves");
+	Chaos_Activate(CHAOS_EFFECT_TOO_BOOSTED_TO_FAIL, 1000);
+	struct Driver bot = {.driverID = 2, .reserves = 2000, .actionsFlagSet = ACTION_BOT};
+	Chaos_Activate(CHAOS_EFFECT_TOO_BOOSTED_TO_FAIL, 1000);
+	Chaos_UpdateBrakeReserves(&bot, true);
+	CTR_TEST_CHECK_EQ(bot.reserves, 2000, "bots keep ordinary braking");
+}
+
 int main(void)
 {
 	TestInstantGifts();
 	TestHeldItemRemoval();
 	TestRandomItemGift();
 	TestReserveGifts();
+	TestBrakeReserves();
 	return CtrTest_Summary();
 }

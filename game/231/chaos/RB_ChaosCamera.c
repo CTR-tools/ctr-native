@@ -107,16 +107,17 @@ static const struct Driver *Chaos_TopDownDriver(const struct PushBuffer *pushBuf
 	return NULL;
 }
 
+// Returns whether the view moved overhead, which changes what the camera must see.
 bool Chaos_ApplyCameraRules(struct CameraDC *camera)
 {
-	struct PushBuffer *pushBuffer = camera->pushBuffer;
-	const struct Driver *driver = Chaos_TopDownDriver(pushBuffer);
-	if (driver == NULL || driver != camera->driverToFollow)
+	const struct Driver *driver = Chaos_TopDownDriver(camera->pushBuffer);
+	const bool topDown = driver != NULL && driver == camera->driverToFollow;
+	if (topDown)
 	{
-		return false;
+		Chaos_SetTopDownCamera(camera, driver);
 	}
-	Chaos_SetTopDownCamera(camera, driver);
-	return true;
+	Chaos_ApplyTiltPanicRoll(camera);
+	return topDown;
 }
 
 bool Chaos_HideCameraQuadBlock(const struct PushBuffer *pushBuffer, const struct QuadBlock *block, const struct LevVertex *vertices)

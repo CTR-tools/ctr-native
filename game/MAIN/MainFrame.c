@@ -336,7 +336,16 @@ void MainFrame_GameLogic(struct GameTracker *gGT, struct GamepadSystem *gGamepad
 							if (pcVar5 != 0)
 							{
 								const enum ChaosAudioOwner previousAudio = Chaos_SetThreadAudio(psVar12);
-								pcVar5(psVar12, psVar9);
+								if (iVar11 == DRIVER_FUNC_COLL_MOVED)
+								{
+									Chaos_PushDriver(psVar9);
+									pcVar5(psVar12, psVar9);
+									Chaos_ReleaseDriver(psVar9);
+								}
+								else
+								{
+									pcVar5(psVar12, psVar9);
+								}
 								Chaos_SetAudioOwner(previousAudio);
 							}
 						}
@@ -389,7 +398,7 @@ void MainFrame_GameLogic(struct GameTracker *gGT, struct GamepadSystem *gGamepad
 	{
 		Voiceline_Update();
 	}
-	Chaos_UpdateTimeStopAudio();
+	Chaos_UpdateAudioMix();
 
 	gGT->gameMode1_prevFrame = gGT->gameMode1;
 	uVar5 = GAMEPAD_GetNumConnected(gGamepads);
@@ -416,6 +425,8 @@ void MainFrame_GameLogic(struct GameTracker *gGT, struct GamepadSystem *gGamepad
 					ElimBG_Deactivate(gGT);
 
 					RECTMENU_Hide(sdata->ptrActiveMenu);
+					// A closed save menu must give its icons back to the instance pool.
+					SelectProfile_Destroy();
 					gGT->cooldownFromUnpauseUntilPause = 5;
 				}
 			}

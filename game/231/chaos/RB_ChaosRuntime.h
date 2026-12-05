@@ -10,6 +10,8 @@ struct Driver;
 int Chaos_PlayerPoolCount(void);
 bool Chaos_HasEnabledPlayer(void);
 bool Chaos_PlayerCanReceive(int player);
+// False while the effect is active for the player's targets or still cooling down.
+bool Chaos_IsEffectReady(ChaosEffectId effect, int player);
 bool Chaos_ActivateForPlayer(ChaosEffectId effect, int durationMS, int player);
 // Unlike gameplay activation queries, this retains immunity while paused.
 bool Chaos_PlayerHasTimeStop(int player);

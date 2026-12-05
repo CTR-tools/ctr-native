@@ -243,7 +243,7 @@ static void TestTriggerLayoutAndIntervalRetention(void)
 		const bool timed = expectedTrigger == CHAOS_TRIGGER_RANDOM || expectedTrigger == CHAOS_TRIGGER_INTERVAL ||
 		                   expectedTrigger == CHAOS_TRIGGER_EXTERNAL;
 		CTR_TEST_CHECK_EQ(sdata->chaosSettings.trigger, expectedTrigger, "Cross cycles the stored trigger");
-		CTR_TEST_CHECK_EQ(s_drawnRows, timed ? 7 : 6, "the destination layout includes multiplayer options in the same frame");
+		CTR_TEST_CHECK_EQ(s_drawnRows, timed ? 8 : 7, "the destination layout includes multiplayer options in the same frame");
 		CTR_TEST_CHECK(s_drewInterval == timed, "Interval is present only for timed triggers");
 		CTR_TEST_CHECK(s_drewEffects && s_drewConfirm, "Effects and Confirm remain visible after every trigger change");
 		CTR_TEST_CHECK_EQ(sdata->chaosSettings.triggerIntervalSeconds, 25, "hiding Interval never loses its value");
@@ -270,11 +270,11 @@ static void TestEffectsCommitAndPageTransitions(void)
 	MM_menuChaosConfig.rowSelected = CHAOS_EFFECT_FLY_ME_TO_THE_MOON;
 	Frame(BTN_CROSS, 0);
 	CTR_TEST_CHECK(!sdata->chaosSettings.effects[CHAOS_EFFECT_FLY_ME_TO_THE_MOON], "Cross updates the stored effect without leaving its page");
-	CTR_TEST_CHECK_EQ(sdata->chaosSettings.enabledCount, CHAOS_EFFECT_COUNT - 2, "the cached count changes with the toggle");
+	CTR_TEST_CHECK_EQ(sdata->chaosSettings.enabledCount, CHAOS_EFFECT_COUNT - 1, "the cached count changes with the toggle");
 	Frame(BTN_TRIANGLE, 0);
 	CTR_TEST_CHECK(s_drawnTitle == LANG_GetString(LNG_EXPANDED_CHAOS_SETUP_TITLE), "Back draws Settings immediately");
 	CTR_TEST_CHECK_EQ(MM_menuChaosConfig.rowSelected, sdata->chaosMenu.effectsRow, "Back selects the Effects action");
-	CTR_TEST_CHECK_EQ(s_drawnRows, 7, "the return frame contains all multiplayer settings rows");
+	CTR_TEST_CHECK_EQ(s_drawnRows, 8, "the return frame contains all multiplayer settings rows");
 	CTR_TEST_CHECK_EQ(s_returns, 0, "Effects Back stays inside the setup screen");
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.numSettings - 1;
 	Frame(BTN_CROSS, 0);
@@ -371,7 +371,7 @@ static void TestResidentRestore(void)
 	CTR_TEST_CHECK(MM_menuChaosConfig.funcPtr == MM_MenuProc_ChaosConfig, "the resident menu retains its input callback");
 	Frame(BTN_TRIANGLE, 0);
 	CTR_TEST_CHECK_EQ(MM_menuChaosConfig.rowSelected, sdata->chaosMenu.effectsRow, "Back uses the saved Effects action position");
-	CTR_TEST_CHECK_EQ(s_drawnRows, 6, "Back resumes the saved multiplayer untimed layout");
+	CTR_TEST_CHECK_EQ(s_drawnRows, 7, "Back resumes the saved multiplayer untimed layout");
 	CTR_TEST_CHECK(!s_drewInterval && s_drewEffects && s_drewConfirm, "the restored row cache agrees with the restored trigger");
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.numSettings - 1;
 	Frame(BTN_CROSS, 0);
@@ -457,7 +457,7 @@ static void TestReadOnlyPauseView(void)
 		Frame(0, BTN_RIGHT);
 	}
 	CTR_TEST_CHECK(s_drawnTitle == LANG_GetString(LNG_EXPANDED_CHAOS_RULES), "pause uses the Chaos Rules title");
-	CTR_TEST_CHECK_EQ(s_drawnRows, 6, "the timed read-only page includes distribution, players and Effects");
+	CTR_TEST_CHECK_EQ(s_drawnRows, 7, "the timed read-only page includes distribution, players and Effects");
 	CTR_TEST_CHECK(!s_drewConfirm && s_drewInterval && s_drewEffects, "the pause view has no creation Confirm action");
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.effectsRow;
 	Frame(BTN_CROSS, 0);
@@ -494,7 +494,7 @@ static void TestReadOnlyPauseView(void)
 	sdata->chaosSettings.trigger = CHAOS_TRIGGER_EXTERNAL;
 	MM_ChaosConfig_OpenReadOnly(&pause);
 	Frame(0, 0);
-	CTR_TEST_CHECK(s_drewInterval && s_drawnRows == 6, "External shows Interval and multiplayer options in the pause rules");
+	CTR_TEST_CHECK(s_drewInterval && s_drawnRows == 7, "External shows Interval and multiplayer options in the pause rules");
 	const u16 externalInterval = sdata->chaosSettings.triggerIntervalSeconds;
 	MM_menuChaosConfig.rowSelected = 2;
 	Frame(0, BTN_RIGHT);
@@ -503,7 +503,7 @@ static void TestReadOnlyPauseView(void)
 	sdata->chaosSettings.trigger = CHAOS_TRIGGER_PICKUP;
 	MM_ChaosConfig_OpenReadOnly(&pause);
 	Frame(0, 0);
-	CTR_TEST_CHECK_EQ(s_drawnRows, 5, "untimed triggers omit Interval in the multiplayer pause view too");
+	CTR_TEST_CHECK_EQ(s_drawnRows, 6, "untimed triggers omit Interval in the multiplayer pause view too");
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.effectsRow;
 	Frame(BTN_CROSS, 0);
 	static struct sData snapshot;
@@ -617,7 +617,7 @@ static void TestCompatibleEffectRows(void)
 				// Derive the expected ID so appending another effect keeps this a mapping check.
 				CTR_TEST_CHECK(!sdata->chaosSettings.effects[lastEffect],
 				               "toggling a shifted row edits the mapped effect, not the raw row index");
-				CTR_TEST_CHECK_EQ(sdata->chaosSettings.enabledCount, CHAOS_EFFECT_COUNT - 2,
+				CTR_TEST_CHECK_EQ(sdata->chaosSettings.enabledCount, CHAOS_EFFECT_COUNT - 1,
 				                  "hidden preferences remain intact while the cached count tracks the edited effect");
 
 				struct RectMenu pause = {0};
@@ -785,19 +785,18 @@ static void TestPersonalDistributionSetup(void)
 	sdata->chaosSettings.distribution = CHAOS_DISTRIBUTION_PER_PLAYER;
 	s_tracker.numPlyrNextGame = 1;
 	MM_ChaosConfig_OnEnter();
-	CTR_TEST_CHECK_EQ(sdata->chaosMenu.numSettings, 5, "solo Adventure creation omits the multiplayer rows");
+	CTR_TEST_CHECK_EQ(sdata->chaosMenu.numSettings, 6, "solo Adventure creation omits the multiplayer rows");
 	CTR_TEST_CHECK(!Chaos_SettingsArePersonal(), "solo Adventure setup returns to shared distribution");
 	sdata->chaosSettings.trigger = CHAOS_TRIGGER_EXTERNAL;
 	CTR_TEST_CHECK(Chaos_CanConfirm(), "solo Adventure External remains valid after the distribution reset");
 	struct RectMenu pause = {0};
 	MM_ChaosConfig_OpenReadOnly(&pause);
-	CTR_TEST_CHECK_EQ(sdata->chaosMenu.numSettings, 6, "two-player Adventure pause exposes the multiplayer rules");
+	CTR_TEST_CHECK_EQ(sdata->chaosMenu.numSettings, 7, "two-player Adventure pause exposes the multiplayer rules");
 	CTR_TEST_CHECK(!Chaos_SettingsArePersonal(), "Adventure pause shows the selected shared distribution");
 
 	s_tracker.gameMode1 = ARCADE_MODE | MAIN_MENU;
 	MM_ChaosConfig_OpenSession();
 	CTR_TEST_CHECK_EQ(sdata->chaosSettings.distribution, CHAOS_DISTRIBUTION_SHARED, "solo Arcade returns to shared rules without a distribution choice");
-	CTR_TEST_CHECK(!Chaos_EffectIsAvailable(CHAOS_EFFECT_RETIRED_BODY_SWAP), "shared Arcade hides the retired slot");
 	SelectSetting(CHAOS_SETTING_TRIGGER);
 	sdata->chaosSettings.trigger = CHAOS_TRIGGER_INTERVAL;
 	Frame(BTN_CROSS, 0);
@@ -851,7 +850,6 @@ static void TestAdventureHubRules(void)
 			MM_ChaosConfig_OpenReadOnly(&pause);
 			CTR_TEST_CHECK_EQ(Chaos_MenuPlayerCount(), players, "the hub viewer reads the saved Adventure player count");
 			CTR_TEST_CHECK_EQ(Chaos_HasDistributionChoice(), players > 1, "co-op hub rules expose distribution while solo hub rules omit it");
-			CTR_TEST_CHECK(!Chaos_EffectIsAvailable(CHAOS_EFFECT_RETIRED_BODY_SWAP), "hub hides the retired slot regardless of player count");
 			if (players > 1)
 			{
 				SelectSetting(CHAOS_SETTING_DISTRIBUTION);
@@ -941,7 +939,6 @@ static void TestPlayerSelection(void)
 				CTR_TEST_CHECK(memcmp(exclusions, sdata->chaosSettings.disabledPlayers, sizeof(exclusions)) == 0, "switching distribution preserves the selected participants");
 				if (modes[mode] == BATTLE_MODE || (modes[mode] & CRYSTAL_CHALLENGE) != 0)
 				{
-					CTR_TEST_CHECK(!Chaos_EffectIsAvailable(CHAOS_EFFECT_RETIRED_BODY_SWAP), "retired effects remain unavailable");
 				}
 
 				s_tracker.gameMode1 = modes[mode] | PAUSE_1;

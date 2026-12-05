@@ -5,35 +5,72 @@
 #include <platform/chaos/native_chaos_ipc.h>
 #include <platform/native_log.h>
 #include "RB_ChaosExternal.h"
+#include "RB_ChaosItems.h"
 #include "RB_ChaosRuntime.h"
 
-void Chaos_PublishEffects(void)
+// Tracks the host file, so it stays outside the resident checkpoints.
+static bool s_catalogueDirty;
+// Orbs come and go without a Chaos event, so their effects are watched.
+static bool s_mailPublishable;
+static bool s_returnPublishable;
+
+static bool Chaos_BuildCatalogue(char (*catalogue)[NATIVE_CHAOS_CATALOGUE_SIZE])
 {
 	const struct ChaosSettings *settings = &sdata->chaosSettings;
-	char catalogue[NATIVE_CHAOS_CATALOGUE_SIZE] = {0};
 	size_t used = 0;
+	memset(*catalogue, 0, sizeof(*catalogue));
 	const struct GameTracker *gGT = sdata->gGT;
 	const bool eligibleRace = gGT != NULL && !gGT->boolDemoMode && !Chaos_UsesPersonalPools() &&
 	    ChaosGate_IsRaceEligible(gGT->gameMode1 & ~(PAUSE_ALL | LOADING),
 	                             gGT->overlayIndex_Threads, true) && Chaos_HasEnabledPlayer();
 	for (int i = 0; settings->armed && eligibleRace && i < CHAOS_EFFECT_COUNT; i++)
 	{
-		if (settings->effects[i] && ChaosEvent_EffectFits((ChaosEffectId)i, gGT->gameMode1, gGT->numPlyrCurrGame,
+		if (settings->effects[i] && Chaos_IsEffectReady((ChaosEffectId)i, 0) && ChaosEvent_EffectFits((ChaosEffectId)i, gGT->gameMode1, gGT->numPlyrCurrGame,
 		                                               gGT->numBotsNextGame, CustomCharacter_RosterCount()))
 		{
 			const char *slug = ChaosEffect_Def((ChaosEffectId)i)->slug;
 			const size_t length = strlen(slug);
-			if (length + 1 >= sizeof(catalogue) - used)
+			if (length + 1 >= sizeof(*catalogue) - used)
 			{
 				Platform_LogError("[Chaos] Effects catalogue exceeds publication capacity.\n");
-				return;
+				return false;
 			}
-			memcpy(catalogue + used, slug, length);
+			memcpy(*catalogue + used, slug, length);
 			used += length;
-			catalogue[used++] = '\n';
+			(*catalogue)[used++] = '\n';
 		}
 	}
-	NativeChaosIPC_WriteEffectsCatalogue(catalogue);
+	return true;
+}
+
+void Chaos_PublishEffects(void)
+{
+	char catalogue[NATIVE_CHAOS_CATALOGUE_SIZE];
+	if (Chaos_BuildCatalogue(&catalogue))
+	{
+		NativeChaosIPC_WriteEffectsCatalogue(catalogue);
+	}
+	s_catalogueDirty = false;
+	s_mailPublishable = Chaos_CanLaunchEffect(CHAOS_EFFECT_YOUVE_GOT_MAIL);
+	s_returnPublishable = Chaos_CanLaunchEffect(CHAOS_EFFECT_RETURN_TO_SENDER);
+}
+
+void Chaos_MarkExternalEffectsDirty(void)
+{
+	s_catalogueDirty = true;
+}
+
+void Chaos_RefreshExternalEffects(void)
+{
+	if (sdata->chaosSettings.trigger != CHAOS_TRIGGER_EXTERNAL || Chaos_UsesPersonalPools())
+	{
+		return;
+	}
+	if (s_catalogueDirty || s_mailPublishable != Chaos_CanLaunchEffect(CHAOS_EFFECT_YOUVE_GOT_MAIL) ||
+	    s_returnPublishable != Chaos_CanLaunchEffect(CHAOS_EFFECT_RETURN_TO_SENDER))
+	{
+		Chaos_PublishEffects();
+	}
 }
 
 static bool Chaos_ActivateExternalEffect(const char *slug)

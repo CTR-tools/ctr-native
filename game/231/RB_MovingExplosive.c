@@ -70,7 +70,7 @@ void RB_MovingExplosive_ThTick(struct Thread *t)
 		if (
 		    // NOTE(aalhendi): Shieldbombs can have no target; native cannot read PS1 null space.
 		    visibleTarget == NULL ||
-		    visibleTarget->invisibleTimer != 0)
+		    !VehPickupItem_IsTargetable(visibleTarget))
 		{
 			tw->driverTarget = NULL;
 		}

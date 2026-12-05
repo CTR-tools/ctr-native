@@ -246,7 +246,7 @@ static void TestPoolLayoutsRemainUnchanged(void)
 		{MAIN_MENU, MAIN_MENU_LEVEL, 24, 32, 25, 8, 4, 32, 2},
 		{MAIN_MENU, ADVENTURE_GARAGE, 48, 64, 25, 8, 4, 32, 2},
 		{ADVENTURE_ARENA, GEM_STONE_VALLEY, 48, 64, 50, 16, 4, 64, 4},
-		{ARCADE_MODE, CRASH_COVE, 96, 128, 100, 32, 8, 128, 8},
+		{ARCADE_MODE, CRASH_COVE, 192, 256, 200, 64, 8, 128, 8},
 	};
 	for (u32 i = 0; i < len(cases); i++)
 	{
@@ -255,12 +255,15 @@ static void TestPoolLayoutsRemainUnchanged(void)
 		for (int players = 1; players <= 4; players++)
 		{
 			tracker.numPlyrCurrGame = players;
+			s_allocatedBytes = 0;
 			MainInit_JitPoolsNew(&tracker);
+			CTR_TEST_CHECK(s_allocatedBytes == MainInit_GetPlayerModelMemoryReserve(&tracker),
+			               "the reserve covers the pools and the render list");
 			CTR_TEST_CHECK(tracker.JitPools.thread.maxItems == cases[i].threads && tracker.JitPools.instance.maxItems == cases[i].instances,
-			               "thread and instance capacities retain their original mode-dependent sizes");
+			               "thread and instance capacities match each mode, doubled in races");
 			CTR_TEST_CHECK(tracker.JitPools.smallStack.maxItems == cases[i].smallStacks && tracker.JitPools.mediumStack.maxItems == cases[i].mediumStacks &&
 			                   tracker.JitPools.largeStack.maxItems == cases[i].largeStacks,
-			               "stack capacities retain their original mode-dependent sizes");
+			               "stack capacities match each mode, doubled in races");
 			CTR_TEST_CHECK(tracker.JitPools.particle.maxItems == cases[i].particles && tracker.JitPools.oscillator.maxItems == cases[i].particles &&
 			                   tracker.JitPools.rain.maxItems == cases[i].rain,
 			               "particle, oscillator and rain capacities retain their original mode-dependent sizes");

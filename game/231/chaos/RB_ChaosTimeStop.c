@@ -107,8 +107,8 @@ void Chaos_RecordFrozenMaskContacts(struct Driver *attacker)
 		{
 			continue;
 		}
-		const int radius = VehPhysForce_ScaleValue(attacker, attacker->instSelf->thread->driverHitRadius) +
-		    VehPhysForce_ScaleValue(victim, victim->instSelf->thread->driverHitRadius);
+		const int radius = Chaos_CollisionRadius(attacker, VehPhysForce_ScaleValue(attacker, attacker->instSelf->thread->driverHitRadius)) +
+		    Chaos_CollisionRadius(victim, VehPhysForce_ScaleValue(victim, victim->instSelf->thread->driverHitRadius));
 		const s64 dx = (s64)attacker->instSelf->matrix.t[0] - victim->instSelf->matrix.t[0];
 		const s64 dy = (s64)attacker->instSelf->matrix.t[1] - victim->instSelf->matrix.t[1];
 		const s64 dz = (s64)attacker->instSelf->matrix.t[2] - victim->instSelf->matrix.t[2];

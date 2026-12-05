@@ -174,6 +174,10 @@ struct Particle *VehEmitter_Exhaust(struct Driver *d, VECTOR *exhaustPos, VECTOR
 	{
 		p->funcPtr = Particle_FuncPtr_ExhaustUnderwater;
 	}
+	else
+	{
+		Chaos_TintDriftSmoke(d, p);
+	}
 
 	// if engine revving
 	if (d->kartState == KS_ENGINE_REVVING)

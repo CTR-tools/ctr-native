@@ -13,7 +13,7 @@ enum ChaosRuntimeConstants
 	CHAOS_ACTIVATION_NOTICE_MS = 3000,
 	CHAOS_ACTIVATION_DOCK_MS = 320,
 	CHAOS_WOBBLE_PERIOD_MS = 2000,
-	CHAOS_WUMPA_DRAIN_PERIOD_MS = 1000,
+	CHAOS_WUMPA_DRAIN_PERIOD_MS = 2000,
 	CHAOS_INJECTION_RESERVES = 10 * 960,
 	CHAOS_MAX_DEFERRED_IMPACTS = 1024,
 };
@@ -49,9 +49,9 @@ struct ChaosActivation
 	s32 elapsedMS;
 };
 
+// Throttle is not shuffled: Cross and the analog throttle keep their retail meaning.
 enum ChaosControlAction
 {
-	CHAOS_CONTROL_THROTTLE,
 	CHAOS_CONTROL_BRAKE,
 	CHAOS_CONTROL_ITEM,
 	CHAOS_CONTROL_HOP_LEFT,
@@ -113,6 +113,8 @@ struct ChaosPlayerRuntime
 	struct ChaosActivation instantNotices[CHAOS_MAX_INSTANT_NOTICES];
 	int numInstantNotices;
 	s32 intervalRemainingMS;
+	// Human effects cool down independently in each pool.
+	s32 effectCooldownMS[CHAOS_EFFECT_COUNT];
 };
 
 enum ChaosAudioOwner
@@ -132,9 +134,20 @@ struct ChaosRuntime
 {
 	struct ChaosPlayerRuntime players[CHAOS_MAX_HUMAN_PLAYERS];
 	s32 botCooldownMS;
-	s32 botEffectCooldownMS[CHAOS_EFFECT_COUNT];
+	// Bot and world effects reach every pool, so their cooldowns are shared.
+	s32 globalEffectCooldownMS[CHAOS_EFFECT_COUNT];
 	bool raceInitialized;
 	bool touchingTurboPad[CHAOS_MAX_HUMAN_PLAYERS];
+	// Outlasts Ghosting while the kart is still inside something.
+	bool ghost[CHAOS_MAX_HUMAN_PLAYERS];
+	s16 touchRadius;
+	s16 driftChargeMS[CHAOS_MAX_HUMAN_PLAYERS];
+	// Time a usable item has been held under Butterfingers.
+	s16 heldItemMS[CHAOS_MAX_HUMAN_PLAYERS];
+	// Reserves held back while the driver brakes under Too Boosted To Fail.
+	s16 reservesSetAside[CHAOS_MAX_HUMAN_PLAYERS];
+	// Continuous time on slowing terrain under Anxious Mask.
+	s32 slowTerrainContactMS[CHAOS_MAX_HUMAN_PLAYERS];
 	struct ChaosControlShuffle controls[CHAOS_MAX_HUMAN_PLAYERS];
 	u8 engineClass[RACE_FIELD_CONFIG_MAX_RACERS];
 	bool engineClassChanged[RACE_FIELD_CONFIG_MAX_RACERS];

@@ -52,7 +52,6 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count)
 	(void)vertices; (void)count; CtrTest_Bail("unexpected vertex upload");
 }
 TextureID NativeRenderer_GetVRAMTexture(void) { CtrTest_Bail("unexpected primitive parsing"); return 0; }
-TextureID NativeRenderer_GetWhiteTexture(void) { CtrTest_Bail("unexpected primitive parsing"); return 0; }
 void NativeRenderer_StoreFrameBuffer(int x, int y, int w, int h)
 {
 	(void)x; (void)y; (void)w; (void)h; CtrTest_Bail("unexpected framebuffer copy");
@@ -80,7 +79,15 @@ static int s_semiTransPass;
 static int s_debugDepth;
 static int s_offscreen;
 
+TextureID NativeRenderer_GetWhiteTexture(void) { return WHITE_TEXTURE; }
 void NativeRenderer_SetStencilMode(int mode) { (void)mode; }
+static int s_wireframeDraws;
+static int s_wireframeClears;
+static bool s_wireframe;
+void NativeRenderer_SetViewWireframe(bool wireframe) { s_wireframe = wireframe; }
+static const u16 *s_viewTone;
+void NativeRenderer_SetViewTone(const u16 *palette) { s_viewTone = palette; }
+void NativeRenderer_ClearWireframeBackground(void) { s_wireframeClears++; }
 void NativeRenderer_SetupClipMode(const RECT16 *clip, const DISPENV *display, int enable)
 {
 	(void)clip; (void)display; (void)enable;
@@ -123,6 +130,10 @@ void NativeRenderer_DrawTriangles(int first, int triangles)
 	CTR_TEST_CHECK_EQ(s_boundTexture, s_expectedTexture,
 	                  "target resizing cannot discard the sampler needed by the clear or model");
 	s_draws++;
+	if (s_wireframe)
+	{
+		s_wireframeDraws++;
+	}
 }
 void NativeRenderer_PushDebugLabel(const char *label) { (void)label; s_debugDepth++; }
 void NativeRenderer_PopDebugLabel(void) { s_debugDepth--; }
@@ -183,6 +194,30 @@ int main(void)
 	CTR_TEST_CHECK_EQ(s_draws - before, 2, "STP textures still draw both transparency passes");
 	CTR_TEST_CHECK_EQ(s_semiTransPass, 0, "the transparency pass is reset after drawing");
 	CTR_TEST_CHECK_EQ(s_debugDepth, 0, "debug labels stay balanced");
+
+	CTR_TEST_SECTION("a wireframe split draws as lines, clears once and restores filling");
+	GPUDrawSplit lines = MakeSplit(96, 64, VRAM_TEXTURE);
+	lines.style.wireframe = true;
+	lines.clearBeforeDraw = true;
+	s_expectedTexture = VRAM_TEXTURE;
+	DrawSplit(&lines);
+	CTR_TEST_CHECK_EQ(s_wireframeDraws, 1, "the batch is drawn as lines");
+	CTR_TEST_CHECK_EQ(s_wireframeClears, 1, "its background is cleared first");
+	CTR_TEST_CHECK(!s_wireframe, "later passes draw filled triangles");
+
+	CTR_TEST_SECTION("a textureless split samples the white texture");
+	GPUDrawSplit plain = MakeSplit(96, 64, VRAM_TEXTURE);
+	plain.style.textureless = true;
+	s_expectedTexture = WHITE_TEXTURE;
+	DrawSplit(&plain);
+
+	CTR_TEST_SECTION("a toned split hands its palette to the renderer");
+	static const u16 palette[16];
+	GPUDrawSplit toned = MakeSplit(96, 64, VRAM_TEXTURE);
+	toned.style.tonePalette = palette;
+	s_expectedTexture = VRAM_TEXTURE;
+	DrawSplit(&toned);
+	CTR_TEST_CHECK(s_viewTone == palette, "the split's palette is applied");
 
 	CTR_TEST_SECTION("empty clips leave offscreen mode without drawing");
 	transparent.drawenv.clip.w = 0;

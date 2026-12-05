@@ -842,16 +842,18 @@ CheckJumpButtonsReady:
 	actionsFlagSetCopy = Chaos_ApplyDriver(driver, actionsFlagSetCopy);
 	CTR_PSX_OBSERVE_VALUE(buttonsHeld);
 	CTR_PSX_LOAD_WORD(approximateSpeedRaw, square);
-	if (
+	const bool brakingOffTurboPad =
 	    // If you are holding Square
 	    (approximateSpeedRaw != 0) &&
 
 	    // if you're not on any turbo pad
-	    ((driver->stepFlagSet & COLL_STEP_TRIGGER_TURBO_PAD_MASK) == 0))
+	    ((driver->stepFlagSet & COLL_STEP_TRIGGER_TURBO_PAD_MASK) == 0);
+	if (brakingOffTurboPad)
 	{
 		// Set Reserves to zero
 		VehFire_SetReserves(driver, 0);
 	}
+	Chaos_UpdateBrakeReserves(driver, brakingOffTurboPad);
 
 	if (
 	    // If Reserves are not zero
@@ -2281,7 +2283,11 @@ void VehPhysProc_PowerSlide_Update(struct Thread *t, struct Driver *d)
 	struct GamepadBuffer drivingPad = GAMEPADS->gamepad[d->driverID];
 	Chaos_ApplyInputRules(d, &drivingPad);
 	// If you press L1 or R1, attempt to convert the drift meter to reserves.
-	if ((drivingPad.buttonsTapped & VEH_PHYS_PROC_JUMP_BUTTON_MASK) != 0)
+	if (Chaos_ChargeDrift(d))
+	{
+		// The charge replaces the meter and its timed button press.
+	}
+	else if ((drivingPad.buttonsTapped & VEH_PHYS_PROC_JUMP_BUTTON_MASK) != 0)
 	{
 		int meterLeft = d->turbo_MeterRoomLeft;
 
@@ -2375,6 +2381,7 @@ void VehPhysProc_PowerSlide_Update(struct Thread *t, struct Driver *d)
 		        d->buttonUsedToStartDrift) == 0))))
 		{
 			// Stop drifting, just drive
+			Chaos_ReleaseDrift(d, drivingPad.buttonsHeldCurrFrame);
 			VehPhysProc_PowerSlide_Finalize(d);
 			VehPhysProc_Driving_Init(t, d);
 		}

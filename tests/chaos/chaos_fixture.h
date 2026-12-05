@@ -30,12 +30,19 @@ static struct GamepadSystem s_gamepads;
 static struct Driver s_defaultDrivers[2];
 static struct QuadBlock s_teleportGround;
 static bool s_teleportGroundMissing;
+// When enabled, only probes that span this height touch the ground.
+static bool s_teleportGroundHasHeight;
+static int s_teleportGroundHeight;
+// Probes inside this horizontal area find nothing; empty by default.
+static struct BoundingBox s_teleportGap;
 static SVec3 s_teleportProbe;
 static int s_teleportProbes;
 static bool s_allowRaceEnd;
 static int s_teleportRaceEnds;
 static u32 s_pausedVoices;
 static b32 s_pausedXA;
+static u32 s_mutedVoices;
+static b32 s_mutedXA;
 static int s_timeStopCrateSounds;
 static int s_timeStopTickSounds;
 static u32 s_timeStopTickFlags;
@@ -116,6 +123,41 @@ void RB_MinePool_Remove(struct MineWeapon *mine) { (void)mine; }
 void RB_Blowup_Init(struct Instance *inst) { (void)inst; }
 void RB_Explosion_InitGeneric(struct Instance *inst) { (void)inst; }
 void OtherFX_RecycleMute(u32 *sound) { *sound = 0; }
+static int s_rainClouds;
+
+#include <platform/native_gpu.h>
+
+void NativeGpu_SetViewStyle(int view, const void *firstEntry, struct NativeGpuViewStyle style)
+{
+	(void)view;
+	(void)firstEntry;
+	(void)style;
+}
+
+struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudSlot, int rotateToHud, int pushBuffer, int threadName)
+{
+	(void)modelID;
+	(void)tickFunc;
+	(void)hudSlot;
+	(void)rotateToHud;
+	(void)pushBuffer;
+	(void)threadName;
+	return NULL;
+}
+
+void UI_ThTick_CountPickup(struct Thread *thread)
+{
+	(void)thread;
+}
+static int s_potionSounds;
+static struct Driver *s_rainCloudDriver;
+
+void RB_RainCloud_Init(struct Driver *driver)
+{
+	s_rainClouds++;
+	s_rainCloudDriver = driver;
+}
+
 u32 BOTS_ChangeState(struct Driver *victim, int damage, struct Driver *attacker, int reason)
 {
 	(void)attacker;
@@ -123,7 +165,8 @@ u32 BOTS_ChangeState(struct Driver *victim, int damage, struct Driver *attacker,
 	victim->kartState = damage == 2 ? KS_BLASTED : KS_SPINNING;
 	return 1;
 }
-struct MetaDataMODEL *COLL_LevModelMeta(u32 id) { (void)id; return NULL; }
+static struct MetaDataMODEL *s_levelModelMeta;
+struct MetaDataMODEL *COLL_LevModelMeta(u32 id) { (void)id; return s_levelModelMeta; }
 
 void NativeAudio_SetPausedVoices(u32 voices, b32 pauseXA)
 {
@@ -131,15 +174,30 @@ void NativeAudio_SetPausedVoices(u32 voices, b32 pauseXA)
 	s_pausedXA = pauseXA;
 }
 
+void NativeAudio_SetMutedVoices(u32 voices, b32 muteXA)
+{
+	s_mutedVoices = voices;
+	s_mutedXA = muteXA;
+}
+
 void COLL_SearchBSP_CallbackQUADBLK(const SVec3 *top, const SVec3 *bottom, struct ScratchpadStruct *sps, s32 radius)
 {
 	(void)radius;
 	s_teleportProbe = (SVec3){top->x, (top->y + bottom->y) / 2, top->z};
 	s_teleportProbes++;
-	sps->boolDidTouchQuadblock = !s_teleportGroundMissing;
+	const int low = top->y < bottom->y ? top->y : bottom->y;
+	const int high = top->y < bottom->y ? bottom->y : top->y;
+	const bool inGap = top->x >= s_teleportGap.min.x && top->x < s_teleportGap.max.x &&
+	    top->z >= s_teleportGap.min.z && top->z < s_teleportGap.max.z;
+	sps->boolDidTouchQuadblock = !s_teleportGroundMissing && !inGap &&
+	    (!s_teleportGroundHasHeight || (s_teleportGroundHeight >= low && s_teleportGroundHeight <= high));
 	sps->hit.ptrQuadblock = &s_teleportGround;
 	sps->hit.plane.normal = (SVec3){0, FP_ONE, 0};
 	sps->Union.QuadBlockColl.hitPos = s_teleportProbe;
+	if (s_teleportGroundHasHeight)
+	{
+		sps->Union.QuadBlockColl.hitPos.y = s_teleportGroundHeight;
+	}
 }
 
 static void TestTeleportMatrix(MATRIX *matrix, s16 *normal, s32 yaw)
@@ -175,6 +233,12 @@ void BOTS_SetRotation(struct Driver *driver, int spawnYaw)
 void PlayLevel_CrossFinishLine(struct Driver *driver, bool leadingHuman, bool coopRace)
 {
 	(void)driver; (void)leadingHuman; (void)coopRace;
+	CtrTest_Bail("this fixture must not dispatch a lap crossing");
+}
+
+void PlayLevel_MarkBackwardsCrossing(struct Driver *driver)
+{
+	(void)driver;
 	CtrTest_Bail("this fixture must not dispatch a lap crossing");
 }
 #endif
@@ -535,6 +599,8 @@ enum { VEH_PHYS_PROC_SPIN_INITIAL_RATE = 300 };
 #include <game/Vehicle/VehPickState.c>
 #include <game/Vehicle/VehPhysGeneral.c>
 #include <game/Vehicle/VehPhysProc_Items.c>
+#include <game/Vehicle/VehPickupItem_Clock.c>
+#include <game/Vehicle/VehPickupItem_Invisibility.c>
 // Keep the damage-path guard double while exercising real Wumpa crediting.
 #define RB_Player_KillPlayer RB_Player_KillPlayer_Unused
 #include <game/231/RB_Player.c>
@@ -571,6 +637,11 @@ static void CaptureLaunchVelocity(struct Driver *driver, Vec3 *velocity)
 #include <game/231/chaos/RB_ChaosReposition.c>
 #include <game/231/chaos/RB_ChaosScheduler.c>
 #include <game/231/chaos/RB_ChaosRaceHooks.c>
+#include <game/231/chaos/RB_ChaosVacuum.c>
+#include <game/231/chaos/RB_ChaosTiltPanic.c>
+#include <game/231/chaos/RB_ChaosGhost.c>
+#include <game/231/chaos/RB_ChaosNitro.c>
+#include <game/231/chaos/RB_ChaosDrift.c>
 #undef VehPhysForce_RotAxisAngle
 #undef VehPhysCrash_ConvertVecToSpeed
 #include <game/231/chaos/RB_Chaos.c>
@@ -739,6 +810,15 @@ int OtherFX_Play(u32 soundID, int flags)
 	{
 		CTR_TEST_CHECK_EQ(flags, 1, "Identity Crisis uses the normal invisibility sound flags");
 		s_identitySounds++;
+		return 0;
+	}
+	if (soundID == HOWL_SFX_ITEM_ROULETTE)
+	{
+		return 0;
+	}
+	if (soundID == SOUND_POTION_SHATTER)
+	{
+		s_potionSounds++;
 		return 0;
 	}
 	if (soundID == DOT_LIGHT_FX_COUNTDOWN || soundID == DOT_LIGHT_FX_GREEN)

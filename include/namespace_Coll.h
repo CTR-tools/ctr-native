@@ -50,6 +50,7 @@ enum CollModelIDFlags
 
 enum CollHitboxResponse
 {
+	COLL_HITBOX_IGNORE = 0,
 	COLL_HITBOX_FORCE_SOLID = 3,
 	COLL_SCRUB_SOLID = 0,
 };

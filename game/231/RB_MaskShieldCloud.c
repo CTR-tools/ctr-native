@@ -499,7 +499,10 @@ void RB_RainCloud_FadeAway(struct Thread *t)
 	inst->scale.x -= VehPhysForce_ScaleValue(driver, 0x100);
 	inst->scale.y -= VehPhysForce_ScaleValue(driver, 0x100);
 	inst->scale.z -= VehPhysForce_ScaleValue(driver, 0x100);
-	rcloud->rainLocal->frameCount = CTR_MipsSubLo(rcloud->rainLocal->frameCount, 2);
+	if (rcloud->rainLocal != NULL)
+	{
+		rcloud->rainLocal->frameCount = CTR_MipsSubLo(rcloud->rainLocal->frameCount, 2);
+	}
 
 	if (inst->scale.x < 0)
 	{
@@ -596,6 +599,10 @@ void RB_RainCloud_Init(struct Driver *d)
 	if (d->thCloud == NULL)
 	{
 		cloudInst = INSTANCE_BirthWithThread(STATIC_CLOUD, rb_nameCloud, SMALL, OTHER, RB_RainCloud_ThTick, sizeof(struct RainCloud), d->instSelf->thread);
+		if (cloudInst == NULL)
+		{
+			return;
+		}
 
 		cloudInst->thread->funcThDestroy = PROC_DestroyInstance;
 

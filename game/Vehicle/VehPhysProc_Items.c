@@ -12,6 +12,19 @@ void VehPhysProc_PlayItemAcquireSound(const struct Driver *driver)
 	OtherFX_Play(juiced ? ITEMSET_ACQUIRED_JUICED_FX : ITEMSET_ACQUIRED_NORMAL_FX, juiced);
 }
 
+void VehPhysProc_StartItemRoulette(struct Driver *driver)
+{
+	enum { ITEM_ROULETTE_FRAMES = 90 };
+	struct GameTracker *gGT = GAME_TRACKER;
+	driver->heldItemID = HELD_ITEM_ROULETTE;
+	driver->itemRollTimer = ITEM_ROULETTE_FRAMES;
+	if ((gGT->gameMode1 & ROLLING_ITEM) == 0)
+	{
+		OtherFX_Play(HOWL_SFX_ITEM_ROULETTE, 0);
+		gGT->gameMode1 |= ROLLING_ITEM;
+	}
+}
+
 // Apply the same inventory bookkeeping to roulette and explicitly chosen items.
 void VehPhysProc_AssignHeldItem(struct Driver *driver, u8 itemID)
 {

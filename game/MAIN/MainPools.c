@@ -2,7 +2,13 @@
 #include <race_field.h>
 #include <platform/custom-tracks/native_track_library.h>
 
-enum { MAIN_INIT_POOL_COUNT = 8 };
+enum
+{
+	MAIN_INIT_POOL_COUNT = 8,
+	// Races hold twice the retail objects: effects and custom rules can pile them up.
+	MAIN_INIT_RACE_OBJECT_SCALE = 2,
+	MAIN_INIT_RENDER_ENTRY_BYTES = 2 * sizeof(void *),
+};
 
 struct MainInitPoolSpec
 {
@@ -17,10 +23,12 @@ static void MainInit_GetPoolSpecs(struct GameTracker *gGT, struct MainInitPoolSp
 	u32 gameMode = gGT->gameMode1;
 	int poolScale = 0x800;
 	int renderBucketSize = 0x800;
+	int objectScale = 1;
 	if ((gameMode & ADVENTURE_ARENA) == 0)
 	{
 		poolScale = (gameMode & MAIN_MENU) != 0 ? 0x400 : 0x1000;
 		renderBucketSize = poolScale;
+		objectScale = (gameMode & MAIN_MENU) != 0 ? 1 : MAIN_INIT_RACE_OBJECT_SCALE;
 		if ((gameMode & MAIN_MENU) != 0 && gGT->levelID == ADVENTURE_GARAGE)
 		{
 			renderBucketSize = 0x800;
@@ -30,7 +38,7 @@ static void MainInit_GetPoolSpecs(struct GameTracker *gGT, struct MainInitPoolSp
 	const int extraRacers = RaceField_ExtraPoolSlots(sdata->loadedRaceFieldSize);
 	const int extraRankDigits = sdata->loadedRaceFieldSize >= 10 ? gGT->numPlyrCurrGame : 0;
 	// Each extra kart can use an instance for itself and another for its wake.
-	int instanceCount = (renderBucketSize >> 5) + 2 * extraRacers + extraRankDigits;
+	int instanceCount = (renderBucketSize >> 5) * objectScale + 2 * extraRacers + extraRankDigits;
 	if (gGT->level1 != NULL && NativeTrackRegistry_Get(NativeTrackLibrary_Current(), gGT->levelID) != NULL)
 	{
 		enum { CUSTOM_TRACK_MAX_INSTANCE_POOL = 1024 };
@@ -40,16 +48,29 @@ static void MainInit_GetPoolSpecs(struct GameTracker *gGT, struct MainInitPoolSp
 	int numDriver = (gameMode & MAIN_MENU) != 0 ? 4 : poolScale >> 9;
 	int numParticle = poolScale >> 5;
 	const struct MainInitPoolSpec layout[MAIN_INIT_POOL_COUNT] = {
-		{&gGT->JitPools.thread, ((renderBucketSize * 3) >> 7) + extraRacers + extraRankDigits, sizeof(struct Thread), rdata.s_ThreadPool},
+		{&gGT->JitPools.thread, ((renderBucketSize * 3) >> 7) * objectScale + extraRacers + extraRankDigits, sizeof(struct Thread), rdata.s_ThreadPool},
 		{&gGT->JitPools.instance, instanceCount, sizeof(struct Instance) + sizeof(struct InstDrawPerPlayer) * gGT->numPlyrCurrGame, rdata.s_InstancePool},
-		{&gGT->JitPools.smallStack, ((poolScale * 0x19) >> 10) + extraRankDigits, THREAD_SMALL_STACK_SIZE, rdata.s_SmallStackPool},
-		{&gGT->JitPools.mediumStack, poolScale >> 7, THREAD_MEDIUM_STACK_SIZE, rdata.s_MediumStackPool},
+		{&gGT->JitPools.smallStack, ((poolScale * 0x19) >> 10) * objectScale + extraRankDigits, THREAD_SMALL_STACK_SIZE, rdata.s_SmallStackPool},
+		{&gGT->JitPools.mediumStack, (poolScale >> 7) * objectScale, THREAD_MEDIUM_STACK_SIZE, rdata.s_MediumStackPool},
 		{&gGT->JitPools.largeStack, numDriver + extraRacers, THREAD_LARGE_STACK_SIZE, rdata.s_LargeStackPool},
 		{&gGT->JitPools.particle, numParticle, sizeof(struct Particle), rdata.s_ParticlePool},
 		{&gGT->JitPools.oscillator, numParticle, 0x18, rdata.s_OscillatorPool},
 		{&gGT->JitPools.rain, poolScale >> 9, sizeof(struct RainLocal), rdata.s_RainPool},
 	};
 	memcpy(specs, layout, sizeof(layout));
+}
+
+// One entry per instance and viewport, plus the terminator.
+static int MainInit_GetRenderListSize(const struct MainInitPoolSpec *specs, int numPlayers)
+{
+	for (int i = 0; i < MAIN_INIT_POOL_COUNT; i++)
+	{
+		if (specs[i].pool == &sdata->gGT->JitPools.instance)
+		{
+			return (specs[i].count * numPlayers + 1) * MAIN_INIT_RENDER_ENTRY_BYTES;
+		}
+	}
+	return 0;
 }
 
 // Called after level assets are loaded, before pools and viewport lists are created.
@@ -68,6 +89,7 @@ int MainInit_GetPlayerModelMemoryReserve(struct GameTracker *gGT)
 		}
 	}
 	int numPlayers = gGT->numPlyrCurrGame;
+	bytes += MEMPACK_ALIGN_SIZE(MainInit_GetRenderListSize(specs, numPlayers));
 	bytes += numPlayers * MEMPACK_ALIGN_SIZE(MainDB_GetClipSize(gGT->levelID, numPlayers) << 2);
 	if (gGT->level1 != NULL && gGT->level1->ptr_mesh_info != NULL &&
 	    gGT->level1->visMem != NULL)
@@ -119,8 +141,7 @@ void MainInit_JitPoolsNew(struct GameTracker *gGT)
 		}
 	}
 
-	// NOTE(aalhendi): Native reuses static RDATA scratch for existing PC memory headroom.
-	gGT->ptrRenderBucketInstance = (void *)((u32)&rdata.s_STATIC_GNORMALZ[0] + 148);
+	gGT->ptrRenderBucketInstance = MEMPACK_AllocMem(MainInit_GetRenderListSize(specs, gGT->numPlyrCurrGame), NULL);
 	for (int i = 0; i < 3; i++)
 	{
 		struct JitPool *pool = (struct JitPool *)((char *)&gGT->JitPools.smallStack + sizeof(struct JitPool) * i);

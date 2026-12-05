@@ -6,18 +6,19 @@
 #include <game/custom-characters/character_skins.h>
 #include <platform/native_audio.h>
 #include "RB_ChaosAudio.h"
+#include "RB_ChaosVacuum.h"
+#include "RB_ChaosGhost.h"
 #include "RB_ChaosControls.h"
 #include "RB_ChaosEffects.h"
 #include "RB_ChaosIdentity.h"
+#include "RB_ChaosItems.h"
 #include "RB_ChaosRestart.h"
 #include "RB_ChaosRuntime.h"
 #include "RB_ChaosScheduler.h"
 
 enum
 {
-	CHAOS_TIME_STOP_MAX_MS = 10000,
 	CHAOS_BOT_COOLDOWN_MS = 30000,
-	CHAOS_BOT_EFFECT_COOLDOWN_MS = 60000,
 	CHAOS_TIME_SKIP_PALETTE_MS = 500,
 };
 
@@ -90,10 +91,45 @@ bool Chaos_PlayerCanReceive(int player)
 	return driver != NULL && (driver->actionsFlagSet & (ACTION_RACE_FINISHED | ACTION_BOT)) == 0;
 }
 
-static bool Chaos_BotEffectBlocked(ChaosEffectId effect)
+static s32 *Chaos_EffectCooldown(ChaosEffectId effect, int player)
+{
+	struct ChaosRuntime *runtime = &sdata->chaosRuntime;
+	return ChaosEffect_Def(effect)->scope == CHAOS_SCOPE_HUMANS
+	           ? &runtime->players[player].effectCooldownMS[effect]
+	           : &runtime->globalEffectCooldownMS[effect];
+}
+
+// An effect on bots or the world occupies every pool, wherever it was triggered.
+static bool Chaos_IsRunningFor(ChaosEffectId effect, int player)
+{
+	for (int otherPlayer = 0; otherPlayer < Chaos_PlayerPoolCount(); otherPlayer++)
+	{
+		if (otherPlayer != player && ChaosEffect_Def(effect)->scope == CHAOS_SCOPE_HUMANS)
+		{
+			continue;
+		}
+		const struct ChaosPlayerRuntime *pool = &sdata->chaosRuntime.players[otherPlayer];
+		for (int i = 0; i < pool->numActive; i++)
+		{
+			if (pool->active[i].effect == effect)
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+bool Chaos_IsEffectReady(ChaosEffectId effect, int player)
+{
+	return ChaosEffect_Def(effect) != NULL && *Chaos_EffectCooldown(effect, player) <= 0 &&
+	       !Chaos_IsRunningFor(effect, player) && Chaos_CanLaunchEffect(effect);
+}
+
+static bool Chaos_BotEffectBlocked(void)
 {
 	const struct ChaosRuntime *runtime = &sdata->chaosRuntime;
-	if (runtime->botCooldownMS > 0 || runtime->botEffectCooldownMS[effect] > 0)
+	if (runtime->botCooldownMS > 0)
 	{
 		return true;
 	}
@@ -118,16 +154,17 @@ static s32 Chaos_TickCooldown(s32 remainingMS, s32 elapsedMS)
 	return remainingMS > elapsedMS ? remainingMS - elapsedMS : 0;
 }
 
-static void Chaos_StartBotCooldown(ChaosEffectId effect, s32 elapsedSinceEndMS)
+static void Chaos_StartCooldowns(ChaosEffectId effect, int player, s32 elapsedSinceEndMS)
 {
-	if (effect < 0 || effect >= CHAOS_EFFECT_COUNT)
+	if (ChaosEffect_Def(effect) == NULL)
 	{
 		return;
 	}
+	const s32 cooldownMS = sdata->chaosSettings.cooldownSeconds * CHAOS_MILLISECONDS_PER_SECOND;
+	*Chaos_EffectCooldown(effect, player) = Chaos_TickCooldown(cooldownMS, elapsedSinceEndMS);
 	if (Chaos_UsesPersonalPools() && ChaosEffect_Def(effect)->scope == CHAOS_SCOPE_BOTS)
 	{
 		sdata->chaosRuntime.botCooldownMS = Chaos_TickCooldown(CHAOS_BOT_COOLDOWN_MS, elapsedSinceEndMS);
-		sdata->chaosRuntime.botEffectCooldownMS[effect] = Chaos_TickCooldown(CHAOS_BOT_EFFECT_COOLDOWN_MS, elapsedSinceEndMS);
 	}
 }
 
@@ -191,6 +228,7 @@ static void Chaos_RemoveActivation(int player, int index, s32 elapsedSinceEndMS)
 void Chaos_Reset(void)
 {
 	NativeAudio_SetPausedVoices(0, false);
+	NativeAudio_SetMutedVoices(0, false);
 	if (sdata->chaosRuntime.raceInitialized)
 	{
 		for (int i = 0; i < (int)len(sdata->gGT->drivers); i++)
@@ -207,6 +245,7 @@ void Chaos_Reset(void)
 					Chaos_EndRestartHold(&sdata->chaosRuntime.restart[i], driver);
 				}
 				Chaos_ResetKartScale(driver);
+				Chaos_EndGhost(driver);
 				if (i < (int)len(sdata->chaosRuntime.engineClassChanged) && sdata->chaosRuntime.engineClassChanged[i])
 				{
 					const int defaultClass = Character_DriverEngine(driver->driverID);
@@ -267,7 +306,12 @@ void Chaos_BeginRace(struct GameTracker *gGT)
 static void Chaos_OnEffectDeactivated(const struct ChaosActivation *activation, int player, s32 elapsedSinceEndMS)
 {
 	const ChaosEffectId effect = activation->effect;
-	Chaos_StartBotCooldown(effect, elapsedSinceEndMS);
+	Chaos_StartCooldowns(effect, player, elapsedSinceEndMS);
+	// A cooling effect stays unavailable; without a cooldown it is ready right away.
+	if (*Chaos_EffectCooldown(effect, player) == 0)
+	{
+		Chaos_MarkExternalEffectsDirty();
+	}
 	if (effect != CHAOS_EFFECT_BIG_KART_ENERGY && effect != CHAOS_EFFECT_SMALL_KART_ENERGY)
 	{
 		return;
@@ -319,7 +363,10 @@ static void Chaos_RemovePlayerReplacedEffects(ChaosEffectId effect, ChaosEffectI
 		const ChaosEffectId active = pool->active[i].effect;
 		const bool replacesJumpEffect = effect == CHAOS_EFFECT_MY_PLANET_NEEDS_ME &&
 		    (active == CHAOS_EFFECT_GROUNDED || active == CHAOS_EFFECT_HYDRAULICS);
-		if ((active == effect || active == replaced || replacesJumpEffect) &&
+		// Drifting starts with a hop, which Grounded removes.
+		const bool replacesDrift = (effect == CHAOS_EFFECT_GROUNDED && active == CHAOS_EFFECT_WRONG_KART_GAME) ||
+		    (effect == CHAOS_EFFECT_WRONG_KART_GAME && active == CHAOS_EFFECT_GROUNDED);
+		if ((active == replaced || replacesJumpEffect || replacesDrift) &&
 		    Chaos_EffectsShareTargets(active, otherPlayer, effect, player))
 		{
 			Chaos_RemoveActivation(otherPlayer, i, 0);
@@ -344,6 +391,7 @@ static void Chaos_RemoveReplacedEffects(ChaosEffectId effect, int player)
 		{CHAOS_EFFECT_BIG_KART_ENERGY, CHAOS_EFFECT_SMALL_KART_ENERGY},
 		{CHAOS_EFFECT_ARENA_CHAMPIONS, CHAOS_EFFECT_ARENA_CHUMPS},
 		{CHAOS_EFFECT_ZA_WARUDO, CHAOS_EFFECT_KING_CRIMSON},
+		{CHAOS_EFFECT_FAIR_MODE, CHAOS_EFFECT_BOTTOMLESS_BAG},
 	};
 	for (int i = 0; i < (int)len(opposites); i++)
 	{
@@ -361,6 +409,10 @@ static void Chaos_RemoveReplacedEffects(ChaosEffectId effect, int player)
 	else if (effect == CHAOS_EFFECT_USE_THIS)
 	{
 		replaced = CHAOS_EFFECT_FAIR_MODE;
+	}
+	else if (effect == CHAOS_EFFECT_GHOSTING)
+	{
+		replaced = CHAOS_EFFECT_VACUUM_CLEANER;
 	}
 	for (int otherPlayer = 0; otherPlayer < Chaos_PlayerPoolCount(); otherPlayer++)
 	{
@@ -397,6 +449,7 @@ bool Chaos_ActivateForPlayer(ChaosEffectId effect, s32 durationMS, int player)
 	if (!Chaos_IsRunning(gGT) || durationMS <= 0 || player < 0 || player >= Chaos_PlayerPoolCount() ||
 	    !Chaos_HasEnabledPlayer() ||
 	    !ChaosEffect_IsEnabled(sdata->chaosSettings.effects, effect) ||
+	    !Chaos_IsEffectReady(effect, player) ||
 	    !ChaosEvent_EffectFits(effect, gGT->gameMode1, gGT->numPlyrCurrGame, gGT->numBotsNextGame, CustomCharacter_RosterCount()))
 	{
 		return false;
@@ -406,14 +459,15 @@ bool Chaos_ActivateForPlayer(ChaosEffectId effect, s32 durationMS, int player)
 	};
 	const bool personal = Chaos_UsesPersonalPools();
 	if (personal && (!Chaos_PlayerCanReceive(player) || Chaos_IsTimeStopped() ||
-	    (ChaosEffect_Def(effect)->scope == CHAOS_SCOPE_BOTS && Chaos_BotEffectBlocked(effect))))
+	    (ChaosEffect_Def(effect)->scope == CHAOS_SCOPE_BOTS && Chaos_BotEffectBlocked())))
 	{
 		return false;
 	}
 	Chaos_RemoveReplacedEffects(effect, player);
-	if (effect == CHAOS_EFFECT_ZA_WARUDO && durationMS > CHAOS_TIME_STOP_MAX_MS)
+	const s32 maxDurationMS = ChaosEffect_Def(effect)->maxDurationMS;
+	if (maxDurationMS > 0 && durationMS > maxDurationMS)
 	{
-		durationMS = CHAOS_TIME_STOP_MAX_MS;
+		durationMS = maxDurationMS;
 	}
 	const bool instant = ChaosEffect_IsInstant(effect);
 	struct ChaosPlayerRuntime *pool = &sdata->chaosRuntime.players[player];
@@ -434,14 +488,21 @@ bool Chaos_ActivateForPlayer(ChaosEffectId effect, s32 durationMS, int player)
 	Chaos_ApplyOneOff(&activation, player);
 	if (instant)
 	{
-		Chaos_StartBotCooldown(effect, 0);
+		Chaos_StartCooldowns(effect, player, 0);
+	}
+	if (!instant || *Chaos_EffectCooldown(effect, player) > 0)
+	{
+		Chaos_MarkExternalEffectsDirty();
 	}
 	if (effect == CHAOS_EFFECT_ZA_WARUDO)
 	{
 		Chaos_PlayTimeEffectSound(SOUND_CLOCK);
-		Chaos_UpdateTimeStopAudio();
+		Chaos_UpdateAudioMix();
 	}
+	// The announcement is interface sound: nothing mutes or freezes it.
+	const enum ChaosAudioOwner previousAudio = Chaos_SetAudioOwner(CHAOS_AUDIO_UI);
 	OtherFX_Play_LowLevel(HOWL_SFX_SWISH, 1, HOWL_SFX_DEFAULT_FLAGS | HOWL_SFX_GAIN_DOUBLE_FLAG);
+	Chaos_SetAudioOwner(previousAudio);
 	return true;
 }
 
@@ -574,13 +635,27 @@ static void Chaos_TickActivations(s32 elapsedMS)
 	}
 }
 
-static void Chaos_TickBotCooldowns(s32 elapsedMS)
+static void Chaos_TickEffectCooldown(s32 *cooldownMS, s32 elapsedMS)
+{
+	const bool wasCooling = *cooldownMS > 0;
+	*cooldownMS = Chaos_TickCooldown(*cooldownMS, elapsedMS);
+	if (wasCooling && *cooldownMS == 0)
+	{
+		Chaos_MarkExternalEffectsDirty();
+	}
+}
+
+static void Chaos_TickCooldowns(s32 elapsedMS)
 {
 	struct ChaosRuntime *runtime = &sdata->chaosRuntime;
 	runtime->botCooldownMS = Chaos_TickCooldown(runtime->botCooldownMS, elapsedMS);
 	for (int effect = 0; effect < CHAOS_EFFECT_COUNT; effect++)
 	{
-		runtime->botEffectCooldownMS[effect] = Chaos_TickCooldown(runtime->botEffectCooldownMS[effect], elapsedMS);
+		Chaos_TickEffectCooldown(&runtime->globalEffectCooldownMS[effect], elapsedMS);
+		for (int player = 0; player < Chaos_PlayerPoolCount(); player++)
+		{
+			Chaos_TickEffectCooldown(&runtime->players[player].effectCooldownMS[effect], elapsedMS);
+		}
 	}
 }
 
@@ -591,18 +666,22 @@ void Chaos_Update(struct GameTracker *gGT)
 		return;
 	}
 	const bool wasTimeStopped = Chaos_IsTimeStopped();
-	if (!wasTimeStopped && Chaos_UsesPersonalPools())
+	if (!wasTimeStopped)
 	{
 		// Tick existing cooldowns before expiry starts any new ones this frame.
-		Chaos_TickBotCooldowns(gGT->elapsedTimeMS);
+		Chaos_TickCooldowns(gGT->elapsedTimeMS);
 	}
 	Chaos_TickActivations(gGT->elapsedTimeMS);
-	if (wasTimeStopped)
+	// Runs through a time stop for the drivers it leaves unfrozen.
+	Chaos_UpdateButterfingers(gGT);
+	if (!wasTimeStopped)
 	{
-		return;
+		Chaos_UpdateRestarts(gGT->elapsedTimeMS);
+		Chaos_UpdateTransformations(gGT);
+		Chaos_UpdateControlAxes();
+		Chaos_UpdateGhosts(gGT);
+		Chaos_UpdateVacuum(gGT);
+		Chaos_UpdateSchedule(gGT->elapsedTimeMS);
 	}
-	Chaos_UpdateRestarts(gGT->elapsedTimeMS);
-	Chaos_UpdateTransformations(gGT);
-	Chaos_UpdateControlAxes();
-	Chaos_UpdateSchedule(gGT->elapsedTimeMS);
+	Chaos_RefreshExternalEffects();
 }

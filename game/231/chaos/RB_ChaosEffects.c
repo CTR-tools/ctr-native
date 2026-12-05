@@ -141,20 +141,30 @@ static void Chaos_LaunchDriver(struct Driver *driver)
 	driver->velocity = velocity;
 }
 
+// Same outcome as driving into a red potion; protected drivers get no cloud.
+static void Chaos_HitWithRedPotion(struct Driver *driver)
+{
+	enum { POTION_SPIN_DAMAGE = 1 };
+	if (RB_Hazard_HurtDriver(driver, POTION_SPIN_DAMAGE, NULL, 0) != 0)
+	{
+		RB_RainCloud_Init(driver);
+	}
+}
+
 void Chaos_ApplyOneOff(const struct ChaosActivation *chaosActivation, int player)
 {
 	const ChaosEffectId effect = chaosActivation->effect;
 	if (effect == CHAOS_EFFECT_KING_CRIMSON)
 	{
-		Chaos_UpdateTimeStopAudio();
+		Chaos_UpdateAudioMix();
 		Chaos_ResolveDeferredImpacts();
 		Chaos_SkipBotTime();
 		Chaos_PlayTimeEffectSound(SOUND_CLOCK);
 		return;
 	}
-	if (effect == CHAOS_EFFECT_YOUVE_GOT_MAIL)
+	if (effect == CHAOS_EFFECT_YOUVE_GOT_MAIL || effect == CHAOS_EFFECT_RETURN_TO_SENDER)
 	{
-		Chaos_SendWarpball();
+		Chaos_SendWarpball(effect == CHAOS_EFFECT_YOUVE_GOT_MAIL);
 	}
 	if (effect == CHAOS_EFFECT_CLOCKBLOCKED)
 	{
@@ -164,6 +174,11 @@ void Chaos_ApplyOneOff(const struct ChaosActivation *chaosActivation, int player
 	if (effect == CHAOS_EFFECT_IDENTITY_CRISIS)
 	{
 		OtherFX_Play(SOUND_INVISIBILITY, 1);
+	}
+	if (effect == CHAOS_EFFECT_RAINY_DAY)
+	{
+		// One shatter for the whole field, audible wherever the bots are.
+		OtherFX_Play(SOUND_POTION_SHATTER, 1);
 	}
 	for (int i = 0; i < (int)len(sdata->gGT->drivers); i++)
 	{
@@ -232,8 +247,14 @@ void Chaos_ApplyOneOff(const struct ChaosActivation *chaosActivation, int player
 				case CHAOS_EFFECT_DEFECTIVE_TELEPORT:
 					Chaos_DefectiveTeleportDriver(driver);
 					break;
+				case CHAOS_EFFECT_OUT_OF_SIGHT:
+					VehPickupItem_ApplyInvisibility(driver);
+					break;
+				case CHAOS_EFFECT_RAINY_DAY:
+					Chaos_HitWithRedPotion(driver);
+					break;
 				case CHAOS_EFFECT_CLOCKBLOCKED:
-					Chaos_ApplyClockCurse(driver, chaosActivation->remainingMS);
+					VehPickupItem_ApplyClockHit(driver, true);
 					break;
 				default:
 					break;

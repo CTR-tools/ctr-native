@@ -4,7 +4,7 @@
 #include "MM_ChaosTestRace.h"
 #include "../menu-helpers/MM_FullScreenMenu.c"
 
-_Static_assert(LNG_EXPANDED_CHAOS_EFFECT_ARENA_CHUMPS - LNG_EXPANDED_CHAOS_EFFECT_BASE + 1 == CHAOS_EFFECT_COUNT,
+_Static_assert(LNG_EXPANDED_CHAOS_EFFECT_TILT_PANIC - LNG_EXPANDED_CHAOS_EFFECT_BASE + 1 == CHAOS_EFFECT_COUNT,
                "Chaos effect text IDs must match effect IDs");
 
 // Shared settings: editable during creation/session setup, read-only from pause.
@@ -19,6 +19,8 @@ enum
 	CHAOS_INTERVAL_MIN_SECONDS = 5,
 	CHAOS_INTERVAL_MAX_SECONDS = 120,
 	CHAOS_INTERVAL_STEP_SECONDS = 5,
+	CHAOS_COOLDOWN_MAX_SECONDS = 120,
+	CHAOS_COOLDOWN_STEP_SECONDS = 5,
 };
 
 static const int s_chaosTriggerNames[CHAOS_TRIGGER_COUNT] = {
@@ -68,6 +70,10 @@ static const struct FullScreenMenu_Row s_chaosSettings[CHAOS_SETTING_COUNT] = {
 		.kind = FULLSCREEN_ROW_STEP,
 		.min = CHAOS_INTERVAL_MIN_SECONDS, .max = CHAOS_INTERVAL_MAX_SECONDS,
 		.step = CHAOS_INTERVAL_STEP_SECONDS, .suffix = "s"},
+	[CHAOS_SETTING_COOLDOWN] = {
+		.kind = FULLSCREEN_ROW_STEP,
+		.min = 0, .max = CHAOS_COOLDOWN_MAX_SECONDS,
+		.step = CHAOS_COOLDOWN_STEP_SECONDS, .suffix = "s"},
 	[CHAOS_SETTING_DISTRIBUTION] = {
 		.kind = FULLSCREEN_ROW_CHOICE, .numChoices = CHAOS_DISTRIBUTION_COUNT},
 	[CHAOS_SETTING_PLAYERS] = {.kind = FULLSCREEN_ROW_ACTION},
@@ -81,6 +87,7 @@ static const int s_chaosSettingLabels[CHAOS_SETTING_COUNT] = {
 	[CHAOS_SETTING_DISTRIBUTION] = LNG_EXPANDED_CHAOS_DISTRIBUTION,
 	[CHAOS_SETTING_PLAYERS] = LNG_PLAYERS,
 	[CHAOS_SETTING_INTERVAL] = LNG_EXPANDED_INTERVAL,
+	[CHAOS_SETTING_COOLDOWN] = LNG_EXPANDED_CHAOS_COOLDOWN,
 	[CHAOS_SETTING_EFFECTS] = LNG_EXPANDED_EFFECTS,
 	[CHAOS_SETTING_CONFIRM] = LNG_EXPANDED_CONFIRM,
 };
@@ -142,6 +149,8 @@ static int Chaos_SettingValue(enum ChaosSetting setting)
 		return settings->trigger;
 	case CHAOS_SETTING_INTERVAL:
 		return settings->triggerIntervalSeconds;
+	case CHAOS_SETTING_COOLDOWN:
+		return settings->cooldownSeconds;
 	case CHAOS_SETTING_EFFECTS:
 	case CHAOS_SETTING_PLAYERS:
 	case CHAOS_SETTING_CONFIRM:
@@ -194,6 +203,9 @@ static void Chaos_EditSetting(enum ChaosSetting setting, int direction)
 	}
 	case CHAOS_SETTING_INTERVAL:
 		settings->triggerIntervalSeconds = (u16)value;
+		break;
+	case CHAOS_SETTING_COOLDOWN:
+		settings->cooldownSeconds = (u8)value;
 		break;
 	case CHAOS_SETTING_EFFECTS:
 	case CHAOS_SETTING_PLAYERS:
@@ -456,6 +468,7 @@ static void MM_MenuProc_ChaosConfig(struct RectMenu *menu)
 			case CHAOS_SETTING_DISTRIBUTION:
 			case CHAOS_SETTING_TRIGGER:
 			case CHAOS_SETTING_INTERVAL:
+			case CHAOS_SETTING_COOLDOWN:
 				Chaos_EditSetting(state->visibleSettings[selected], 0);
 				break;
 			case CHAOS_SETTING_COUNT:

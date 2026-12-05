@@ -130,10 +130,8 @@ static void TestSteeringAndDriverScope(void)
 	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 100, "the wheel's neutral position stays neutral");
 	pad.stickLX = 60;
 	Tick(500);
-	Chaos_Activate(CHAOS_EFFECT_MIRROR_MIRROR, 1000);
-	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 140, "duplicate activations do not invert twice and cancel");
-	Tick(500);
-	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 140, "the later activation keeps steering inverted after the first expires");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_MIRROR_MIRROR, 1000), "an active effect cannot be refreshed");
+	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 140, "the rejected request leaves steering inverted once");
 	Tick(500);
 	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 60, "steering returns to the live input after final expiry");
 	CTR_TEST_CHECK(!Chaos_IsActiveForDriver(CHAOS_EFFECT_NONE, &human), "invalid effect IDs cannot apply to a driver");
@@ -247,7 +245,6 @@ static void TestMyPlanetNeedsMe(void)
 	CTR_TEST_SECTION("My Planet Needs Me launches once, including in midair, without a timed slot");
 	SetupRace(CHAOS_TRIGGER_EXTERNAL);
 	memset(sdata->chaosSettings.effects, true, sizeof(sdata->chaosSettings.effects));
-	sdata->chaosSettings.effects[CHAOS_EFFECT_RETIRED_BODY_SWAP] = false;
 	sdata->chaosSettings.enabledCount = ChaosEffect_CountEnabled(sdata->chaosSettings.effects);
 	data.trigApprox[0] = (struct TrigTable){.sin = 0, .cos = FP(1.0)};
 	struct Driver human = {
@@ -384,7 +381,8 @@ static void TestWhoBoundThis(void)
 	SetupRace(CHAOS_TRIGGER_EXTERNAL);
 	sdata->chaosSettings.effects[CHAOS_EFFECT_WHO_BOUND_THIS] = true;
 	sdata->chaosSettings.enabledCount++;
-	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_WHO_BOUND_THIS, 1000), "the control shuffle activates as a timed effect");
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_WHO_BOUND_THIS, 3 * CHAOS_CONTROL_SHUFFLE_MAX_MS), "the control shuffle activates as a timed effect");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, CHAOS_CONTROL_SHUFFLE_MAX_MS, "the catalogue caps the shuffle duration");
 	for (int player = 0; player < 2; player++)
 	{
 		unsigned int seen = 0;
@@ -395,25 +393,23 @@ static void TestWhoBoundThis(void)
 			seen |= 1u << destination;
 			changed |= destination != action;
 		}
-		CTR_TEST_CHECK_EQ(seen, (1u << CHAOS_CONTROL_COUNT) - 1, "each human receives every driving action exactly once");
+		CTR_TEST_CHECK_EQ(seen, (1u << CHAOS_CONTROL_COUNT) - 1, "each human receives every shuffled action exactly once");
 		CTR_TEST_CHECK(changed, "a complete identity permutation is rerolled");
 	}
 	struct Driver human = {.driverID = 0};
 	struct Driver partner = {.driverID = 1};
 	struct Driver bot = {.driverID = 2, .actionsFlagSet = ACTION_BOT};
-	// Cross -> item, Square -> R1, Circle -> L1, L1 -> throttle, R1 -> brake.
-	sdata->chaosRuntime.controls[0].destination[CHAOS_CONTROL_THROTTLE] = CHAOS_CONTROL_ITEM;
+	// Square -> R1, Circle -> L1, L1 -> Circle, R1 -> Square; Cross is not shuffled.
 	sdata->chaosRuntime.controls[0].destination[CHAOS_CONTROL_BRAKE] = CHAOS_CONTROL_HOP_RIGHT;
 	sdata->chaosRuntime.controls[0].destination[CHAOS_CONTROL_ITEM] = CHAOS_CONTROL_HOP_LEFT;
-	sdata->chaosRuntime.controls[0].destination[CHAOS_CONTROL_HOP_LEFT] = CHAOS_CONTROL_THROTTLE;
+	sdata->chaosRuntime.controls[0].destination[CHAOS_CONTROL_HOP_LEFT] = CHAOS_CONTROL_ITEM;
 	sdata->chaosRuntime.controls[0].destination[CHAOS_CONTROL_HOP_RIGHT] = CHAOS_CONTROL_BRAKE;
-	sdata->chaosRuntime.controls[1].destination[CHAOS_CONTROL_THROTTLE] = CHAOS_CONTROL_BRAKE;
 	sdata->chaosRuntime.controls[1].destination[CHAOS_CONTROL_BRAKE] = CHAOS_CONTROL_ITEM;
-	sdata->chaosRuntime.controls[1].destination[CHAOS_CONTROL_ITEM] = CHAOS_CONTROL_THROTTLE;
+	sdata->chaosRuntime.controls[1].destination[CHAOS_CONTROL_ITEM] = CHAOS_CONTROL_BRAKE;
 	sdata->chaosRuntime.controls[1].destination[CHAOS_CONTROL_HOP_LEFT] = CHAOS_CONTROL_HOP_RIGHT;
 	sdata->chaosRuntime.controls[1].destination[CHAOS_CONTROL_HOP_RIGHT] = CHAOS_CONTROL_HOP_LEFT;
-	const u32 inputs[] = {BTN_CROSS_one, BTN_SQUARE_one, BTN_CIRCLE, BTN_L1, BTN_R1};
-	const u32 outputs[] = {BTN_CIRCLE, BTN_R1, BTN_L1, BTN_CROSS_one, BTN_SQUARE_one};
+	const u32 inputs[] = {BTN_SQUARE_one, BTN_CIRCLE, BTN_L1, BTN_R1};
+	const u32 outputs[] = {BTN_R1, BTN_L1, BTN_CIRCLE, BTN_SQUARE_one};
 	const u32 untouched = BTN_START | BTN_SELECT | BTN_LEFT | BTN_R2;
 	for (size_t i = 0; i < len(inputs); i++)
 	{
@@ -423,7 +419,7 @@ static void TestWhoBoundThis(void)
 			.buttonsTapped = inputs[i] | BTN_START,
 		};
 		struct GamepadBuffer pad = ShuffledPad(&human, &raw);
-		CTR_TEST_CHECK_EQ((u32)pad.buttonsHeldCurrFrame, outputs[i] | untouched, "only the five gameplay buttons are permuted");
+		CTR_TEST_CHECK_EQ((u32)pad.buttonsHeldCurrFrame, outputs[i] | untouched, "only the four shuffled gameplay buttons are permuted");
 		CTR_TEST_CHECK_EQ((u32)pad.buttonsTapped, outputs[i] | BTN_START, "tap edges follow the mapped action without changing pause");
 		CTR_TEST_CHECK_EQ(pad.stickLX, 42, "left-stick steering is unchanged");
 		struct GamepadBuffer released = raw;
@@ -437,11 +433,17 @@ static void TestWhoBoundThis(void)
 	}
 	const struct GamepadBuffer raw = {
 		.stickLX = 42, .stickLY = CHAOS_STICK_CENTER, .stickRY = CHAOS_STICK_CENTER,
-		.buttonsHeldCurrFrame = BTN_CROSS_one, .buttonsTapped = BTN_CROSS_one,
+		.buttonsHeldCurrFrame = BTN_SQUARE_one, .buttonsTapped = BTN_SQUARE_one,
 	};
 	const struct GamepadBuffer original = raw;
 	struct GamepadBuffer pad = ShuffledPad(&partner, &raw);
-	CTR_TEST_CHECK_EQ(pad.buttonsHeldCurrFrame, BTN_SQUARE_one, "player two uses their own permutation");
+	CTR_TEST_CHECK_EQ(pad.buttonsHeldCurrFrame, BTN_CIRCLE, "player two uses their own permutation");
+	struct GamepadBuffer throttle = raw;
+	throttle.buttonsHeldCurrFrame = BTN_CROSS_one | BTN_START;
+	throttle.buttonsTapped = BTN_CROSS_one;
+	throttle.stickRY = 0;
+	pad = ShuffledPad(&human, &throttle);
+	CTR_TEST_CHECK(memcmp(&pad, &throttle, sizeof(pad)) == 0, "Cross and the analog throttle keep their retail meaning");
 	pad = ShuffledPad(&bot, &raw);
 	CTR_TEST_CHECK(memcmp(&pad, &raw, sizeof(pad)) == 0, "bots retain ordinary controls");
 	human.actionsFlagSet = ACTION_RACE_FINISHED;
@@ -459,27 +461,31 @@ static void TestWhoBoundThis(void)
 	               "physics and drift consumers can resolve the same frame without reshuffling or double mapping");
 	CTR_TEST_CHECK(memcmp(&raw, &original, sizeof(raw)) == 0, "the shared raw pad remains intact");
 	const struct ChaosRuntime saved = sdata->chaosRuntime;
-	Chaos_Activate(CHAOS_EFFECT_WHO_BOUND_THIS, 1000);
-	CTR_TEST_CHECK(sdata->chaosRng != rng, "reactivation rolls a fresh set of per-human mappings");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_WHO_BOUND_THIS, 1000) && sdata->chaosRng == rng,
+	               "an active shuffle cannot be rerolled");
 	sdata->chaosRuntime = saved;
 	pad = ShuffledPad(&human, &raw);
-	CTR_TEST_CHECK_EQ(pad.buttonsHeldCurrFrame, BTN_CIRCLE, "resident restoration restores the exact previous mapping");
+	CTR_TEST_CHECK_EQ(pad.buttonsHeldCurrFrame, BTN_R1, "resident restoration restores the exact previous mapping");
 
-	CTR_TEST_SECTION("analog throttle and reverse follow the shuffle with coherent press and release edges");
+	CTR_TEST_SECTION("analog reverse follows the shuffle with coherent press and release edges while the throttle stays live");
 	s_gamepads.gamepad[0].stickRY = 0;
 	Tick(32);
 	pad = ShuffledPad(&human, &s_gamepads.gamepad[0]);
-	CTR_TEST_CHECK(pad.buttonsHeldCurrFrame == BTN_CIRCLE && pad.buttonsTapped == BTN_CIRCLE,
-	               "analog throttle fires its mapped action on entry");
-	CTR_TEST_CHECK_EQ(pad.stickRY, CHAOS_STICK_CENTER, "the original analog throttle path is neutralized");
+	CTR_TEST_CHECK(pad.buttonsHeldCurrFrame == 0 && pad.buttonsTapped == 0 && pad.stickRY == 0, "the analog throttle is neither mapped nor neutralized");
+	s_gamepads.gamepad[0].stickRY = 255;
 	Tick(32);
 	pad = ShuffledPad(&human, &s_gamepads.gamepad[0]);
-	CTR_TEST_CHECK(pad.buttonsHeldCurrFrame == BTN_CIRCLE && pad.buttonsTapped == 0, "holding an axis does not repeat item or hop taps");
-	s_gamepads.gamepad[0].buttonsHeldCurrFrame = BTN_CROSS_one;
+	CTR_TEST_CHECK(pad.buttonsHeldCurrFrame == BTN_R1 && pad.buttonsTapped == BTN_R1,
+	               "analog reverse fires its mapped action on entry");
+	CTR_TEST_CHECK_EQ(pad.stickRY, CHAOS_STICK_CENTER, "the original analog reverse path is neutralized");
+	Tick(32);
+	pad = ShuffledPad(&human, &s_gamepads.gamepad[0]);
+	CTR_TEST_CHECK(pad.buttonsHeldCurrFrame == BTN_R1 && pad.buttonsTapped == 0, "holding an axis does not repeat item or hop taps");
+	s_gamepads.gamepad[0].buttonsHeldCurrFrame = BTN_SQUARE_one;
 	Tick(32);
 	pad = ShuffledPad(&human, &s_gamepads.gamepad[0]);
 	CTR_TEST_CHECK_EQ(pad.buttonsTapped, 0, "pressing a digital source already held by its analog axis does not duplicate the action");
-	s_gamepads.gamepad[0].buttonsHeldPrevFrame = BTN_CROSS_one;
+	s_gamepads.gamepad[0].buttonsHeldPrevFrame = BTN_SQUARE_one;
 	s_gamepads.gamepad[0].stickRY = CHAOS_STICK_CENTER;
 	Tick(32);
 	pad = ShuffledPad(&human, &s_gamepads.gamepad[0]);
@@ -491,7 +497,7 @@ static void TestWhoBoundThis(void)
 	pad = ShuffledPad(&human, &s_gamepads.gamepad[0]);
 	CTR_TEST_CHECK((pad.buttonsHeldCurrFrame & BTN_R1) != 0 && pad.stickLY == CHAOS_STICK_CENTER,
 	               "left-stick reverse triggers the remapped brake action without an unmapped reverse bypass");
-	Tick(1000);
+	Tick(CHAOS_CONTROL_SHUFFLE_MAX_MS);
 	pad = ShuffledPad(&human, &s_gamepads.gamepad[0]);
 	CTR_TEST_CHECK(memcmp(&pad, &s_gamepads.gamepad[0], sizeof(pad)) == 0, "expiry immediately returns the complete live pad");
 }
@@ -914,7 +920,7 @@ static void TestParticipantSpecialEffects(void)
 		sdata->chaosSettings.effects[CHAOS_EFFECT_ARENA_CHAMPIONS] = true;
 		sdata->chaosSettings.effects[CHAOS_EFFECT_ZA_WARUDO] = true;
 		CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_ARENA_CHAMPIONS, 2000, owner), "an enabled recipient can still originate a bot effect");
-		CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&world.drivers[4], 100), 175, "participant exclusions never filter the bot grid");
+		CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&world.drivers[4], 100), 150, "participant exclusions never filter the bot grid");
 		CTR_TEST_CHECK(Chaos_ActivateForPlayer(CHAOS_EFFECT_ZA_WARUDO, 1000, owner), "an enabled recipient can still stop global time");
 		CTR_TEST_CHECK(Chaos_ShouldFreezeThread(&world.threads[4]), "time stop continues to freeze the bot world");
 		for (int player = 0; player < 4; player++)
@@ -924,7 +930,7 @@ static void TestParticipantSpecialEffects(void)
 		}
 		Tick(1000);
 		CTR_TEST_CHECK(!Chaos_IsTimeStopped(), "time stop expires normally despite participant exclusions");
-		CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&world.drivers[4], 100), 175, "bot effects remain globally active after the time-stop suspension");
+		CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&world.drivers[4], 100), 150, "bot effects remain globally active after the time-stop suspension");
 	}
 }
 
@@ -1004,8 +1010,12 @@ static void SetupTeleport(struct TeleportWorld *world, int humans, int bots)
 		driver->heldItemID = HELD_ITEM_MISSILE_3X;
 		driver->numHeldItems = 3;
 	}
-	s_teleportGround = (struct QuadBlock){.checkpointIndex = 1, .quadFlags = QUADBLOCK_FLAG_GROUND};
+	s_teleportGround = (struct QuadBlock){.checkpointIndex = 1, .quadFlags = QUADBLOCK_FLAG_GROUND, .terrain_type = TERRAIN_ASPHALT};
+	data.MetaDataTerrain[TERRAIN_ASPHALT].speedMultiplier = 256;
+	data.MetaDataTerrain[TERRAIN_GRASS].speedMultiplier = 140;
 	s_teleportGroundMissing = false;
+	s_teleportGroundHasHeight = false;
+	s_teleportGap = (struct BoundingBox){0};
 	s_teleportProbes = 0;
 	s_teleportSavedLaps = 0;
 	s_teleportRaceEnds = 0;
@@ -1056,9 +1066,9 @@ static void TestKingCrimson(void)
 	s_tracker.elapsedEventTime = 12000;
 	s_tracker.frozenTimeRemaining = 3000;
 	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_KING_CRIMSON, 1000), "King Crimson activates as an instant effect");
-	CTR_TEST_CHECK_EQ(s_tracker.elapsedEventTime, 22000, "the race clock skips ten seconds even with frozen relic-clock time");
-	CTR_TEST_CHECK_EQ(bot->distanceToFinish_curr, 66000, "bot travel uses the existing speed-to-navigation units");
-	CTR_TEST_CHECK(bot->posCurr.x == 1750 * FP8(1) && bot->botData.positionBackup.x == bot->posCurr.x &&
+	CTR_TEST_CHECK_EQ(s_tracker.elapsedEventTime, 17000, "the race clock skips five seconds even with frozen relic-clock time");
+	CTR_TEST_CHECK_EQ(bot->distanceToFinish_curr, 71000, "bot travel uses the existing speed-to-navigation units");
+	CTR_TEST_CHECK(bot->posCurr.x == 1125 * FP8(1) && bot->botData.positionBackup.x == bot->posCurr.x &&
 	               bot->botData.botNavFrame == navigation && (bot->botData.botFlags & BOT_FLAG_ESTIMATE_NAV) != 0,
 	               "the shared track interpolation places the bot and reanchors navigation at its destination");
 	CTR_TEST_CHECK(memcmp(humans, world.racers.drivers, sizeof(humans)) == 0,
@@ -1101,7 +1111,7 @@ static void TestKingCrimson(void)
 		bot = &world.racers.drivers[slot];
 		bot->botData.botPath = 0;
 		bot->botData.aiPhysics.speedLinear = 8192;
-		bot->distanceToFinish_curr = slot == 1 ? 8000 : 4000;
+		bot->distanceToFinish_curr = slot == 1 ? 4000 : 2000;
 		bot->checkpoint.currentIndex = 9;
 		bot->lapIndex = 2;
 	}
@@ -1109,7 +1119,7 @@ static void TestKingCrimson(void)
 	CTR_TEST_CHECK(world.racers.drivers[2].driverRank == 0 && world.racers.drivers[1].driverRank == 1 &&
 	               sdata->numPlayersFinishedRace == 2,
 	               "the earlier finish ranks first even when its slot is processed later");
-	CTR_TEST_CHECK(world.racers.drivers[2].timeElapsedInRace == 16000 && world.racers.drivers[1].timeElapsedInRace == 20000,
+	CTR_TEST_CHECK(world.racers.drivers[2].timeElapsedInRace == 14000 && world.racers.drivers[1].timeElapsedInRace == 16000,
 	               "each bot finish retains its time within the skip");
 	CTR_TEST_CHECK(world.racers.drivers[1].lapIndex == 3 && world.racers.drivers[2].lapIndex == 3 &&
 	               world.racers.drivers[1].heldItemID == HELD_ITEM_NONE && world.racers.drivers[2].heldItemID == HELD_ITEM_NONE,
@@ -1137,7 +1147,8 @@ static void TestKingCrimson(void)
 	bot = &world.racers.drivers[1];
 	bot->distanceToFinish_curr = 7600;
 	bot->lapIndex = 0;
-	bot->botData.aiPhysics.speedLinear = 24576;
+	// Twice the speed keeps the skipped distance, and so the crossings, as before the shorter skip.
+	bot->botData.aiPhysics.speedLinear = 49152;
 	bot->botData.botPath = 0;
 	Chaos_Activate(CHAOS_EFFECT_KING_CRIMSON, 1000);
 	CTR_TEST_CHECK(bot->lapIndex == 3 && bot->distanceToFinish_curr == 1600,
@@ -1352,6 +1363,11 @@ static void TestTeleport(void)
 	               world.racers.drivers[0].collisionFlags == 0 && !sdata->chaosRuntime.restart[0].pending,
 	               "the destination releases rescue state and prevents a deferred restart from moving the kart again");
 	SetupTeleport(&world, 1, 0);
+	s_teleportGap = (struct BoundingBox){.min = {1400, 0, -100}, .max = {1700, 0, 100}};
+	Chaos_Activate(CHAOS_EFFECT_YARDRAT_TRAINING, 1000);
+	CTR_TEST_CHECK(world.racers.drivers[0].posCurr.x == 1700 * FP8(1) && world.racers.drivers[0].distanceToFinish_curr == 66400,
+	               "a destination without ground slides further forward to the first solid point");
+	SetupTeleport(&world, 1, 0);
 	s_teleportGroundMissing = true;
 	const struct Driver original = world.racers.drivers[0];
 	Chaos_Activate(CHAOS_EFFECT_YARDRAT_TRAINING, 1000);
@@ -1378,189 +1394,84 @@ static void EnableDefectiveTeleport(void)
 {
 	sdata->chaosSettings.effects[CHAOS_EFFECT_DEFECTIVE_TELEPORT] = true;
 	sdata->chaosSettings.enabledCount++;
+	// A flat floor at the height of the checkpoint nodes.
+	s_teleportGroundHasHeight = true;
+	s_teleportGroundHeight = 32;
 }
 
 static void TestDefectiveTeleport(void)
 {
-	CTR_TEST_SECTION("Defective Teleport samples a rear 3D hemisphere within one fifth of the lap without grounding");
+	// The lap is 8000 units long: 4000 left becomes 4800, the node at (2400, 32, 800) heading along +Z.
+	CTR_TEST_SECTION("Defective Teleport sends the kart back a tenth of a lap with a side and height scatter");
 	struct TeleportWorld world;
-	bool above = false;
-	bool below = false;
 	bool left = false;
 	bool right = false;
-	for (int sample = 0; sample < 128; sample++)
+	bool airborne = false;
+	for (int sample = 0; sample < 64; sample++)
 	{
 		SetupProjectedTeleport(&world);
 		EnableDefectiveTeleport();
 		sdata->chaosRng = (sample + 1) * 2654435761u;
 		struct Driver *driver = &world.racers.drivers[0];
-		driver->angle = sample * ANG_TWO_PI / 128;
-		const Vec3 origin = driver->posCurr;
-		const int yaw = driver->angle;
+		driver->distanceToFinish_curr = 4000;
 		const int sounds = s_identitySounds;
-		s_teleportGroundMissing = true;
-		CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_DEFECTIVE_TELEPORT, 1000), "Defective Teleport activates without requiring ground");
-		const s64 x = driver->posCurr.x - origin.x;
-		const s64 y = driver->posCurr.y - origin.y;
-		const s64 z = driver->posCurr.z - origin.z;
-		const s64 radius = 1600 * FP8(1);
-		CTR_TEST_CHECK(x * x + y * y + z * z <= radius * radius,
-		               "the full 3D displacement stays within twenty percent of the circuit length");
-		CTR_TEST_CHECK(llabs(y) <= 256 * FP8(1), "vertical displacement stays within the fixed height cap rather than scaling with lap length");
-		CTR_TEST_CHECK(x * MATH_Sin(yaw) + z * MATH_Sin(yaw + ANG_HALF_PI) <= FP_ONE,
-		               "the destination is behind the kart at every heading, including diagonal headings");
-		const s64 lateral = x * MATH_Sin(yaw + ANG_HALF_PI) - z * MATH_Sin(yaw);
-		above |= y > 0;
-		below |= y < 0;
-		left |= lateral < 0;
-		right |= lateral > 0;
-		CTR_TEST_CHECK(driver->angle == yaw && driver->posPrev.x == driver->posCurr.x &&
-		               driver->posPrev.y == driver->posCurr.y && driver->posPrev.z == driver->posCurr.z,
-		               "free teleport keeps the heading and never sweeps through the skipped world");
-		CTR_TEST_CHECK(driver->speed == 1000 && driver->baseSpeed == 900 && driver->fireSpeed == 100 &&
-		               driver->reserves == 2345 && driver->turbo_outsideTimer == 400 &&
-		               driver->heldItemID == HELD_ITEM_MISSILE_3X && driver->numHeldItems == 3,
-		               "free placement preserves canonical motion, turbo and inventory before normal physics or rescue");
-		CTR_TEST_CHECK(s_teleportProbes == 0 && s_identitySounds == sounds + 1 &&
-		               sdata->chaosRuntime.players[0].numActive == 0 && sdata->chaosRuntime.players[0].numInstantNotices == 1 &&
-		               Chaos_ConsumeCameraBlend(&s_tracker.cameraDC[0]),
-		               "an instant free teleport plays invisibility audio and realigns the camera without a terrain probe or timed slot");
+		CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_DEFECTIVE_TELEPORT, 1000), "Defective Teleport activates");
+		const int x = driver->posCurr.x >> FRACTIONAL_BITS_8;
+		const int y = driver->posCurr.y >> FRACTIONAL_BITS_8;
+		const int z = driver->posCurr.z >> FRACTIONAL_BITS_8;
+		CTR_TEST_CHECK(abs(x - 2400) <= 0x300 && y >= 32 && y <= 32 + 0x100 && abs(z - 800) <= 1,
+		               "the kart lands beside or above the point a tenth of a lap behind");
+		CTR_TEST_CHECK_EQ(driver->distanceToFinish_curr, 4800, "progress moves backwards");
+		CTR_TEST_CHECK((driver->actionsFlagSet & ACTION_BEHIND_START_LINE) == 0, "staying within the lap carries no line penalty");
+		CTR_TEST_CHECK(driver->lastValid == &s_teleportGround, "the rescue anchor is the road at the destination");
+		CTR_TEST_CHECK(s_identitySounds == sounds + 1 && sdata->chaosRuntime.players[0].numActive == 0,
+		               "the instant teleport plays its sound once and takes no timed slot");
+		left |= x < 2400;
+		right |= x > 2400;
+		airborne |= (driver->actionsFlagSet & ACTION_AIRBORNE) != 0 && driver->underDriver == NULL;
 	}
-	CTR_TEST_CHECK(above && below && left && right, "random destinations cover both vertical and lateral directions");
-	SetupProjectedTeleport(&world);
-	EnableDefectiveTeleport();
-	world.bsp[0].box.min.x = INT16_MIN;
-	world.bsp[0].box.min.z = INT16_MIN;
-	world.bsp[0].box.max.x = INT16_MAX;
-	world.bsp[0].box.max.z = INT16_MAX;
-	world.racers.drivers[0].posCurr = (Vec3){INT16_MIN * FP8(1), 0, INT16_MIN * FP8(1)};
-	world.racers.drivers[0].angle = ANG_HALF_PI / 2;
-	Chaos_Activate(CHAOS_EFFECT_DEFECTIVE_TELEPORT, 1000);
-	CTR_TEST_CHECK(world.racers.drivers[0].posCurr.x == INT16_MIN * FP8(1) &&
-	               world.racers.drivers[0].posCurr.z == INT16_MIN * FP8(1) &&
-	               abs(world.racers.drivers[0].posCurr.y) <= 256 * FP8(1),
-	               "an outward rear hemisphere at the world corner falls back vertically without an unbounded sample loop");
+	CTR_TEST_CHECK(left && right && airborne, "the scatter reaches both sides and leaves the kart in the air");
 
-	CTR_TEST_SECTION("Defective Teleport stays in the level footprint and near geometry, including unsafe water leaves");
-	SetupProjectedTeleport(&world);
-	EnableDefectiveTeleport();
-	world.mesh.numBspNodes = 3;
-	world.bsp[0] = (struct BSP){.box = {.min = {-2000, -128, -2000}, .max = {800, 64, 800}}};
-	world.bsp[1] = (struct BSP){
-		.flag = BSP_NODE_FLAG_LEAF,
-		.box = {.min = {0, 0, -400}, .max = {800, 64, 400}},
-		.data.leaf.numQuads = 1,
-	};
-	world.bsp[2] = (struct BSP){
-		.flag = BSP_NODE_FLAG_LEAF | BSP_LEAF_FLAG_WATER,
-		.box = {.min = {-1600, -128, -1600}, .max = {-800, 0, -800}},
-		.data.leaf.numQuads = 1,
-	};
-	const Vec3 water = {-1200 * FP8(1), -64 * FP8(1), -1200 * FP8(1)};
-	const Vec3 empty = {-1200 * FP8(1), 32 * FP8(1), 400 * FP8(1)};
-	const Vec3 outside = {900 * FP8(1), 32 * FP8(1), 0};
-	const Vec3 high = {400 * FP8(1), 1000 * FP8(1), 0};
-	CTR_TEST_CHECK(Chaos_IsTeleportNearGeometry(&world.mesh, &water), "water geometry remains a valid unsafe destination");
-	CTR_TEST_CHECK(!Chaos_IsTeleportNearGeometry(&world.mesh, &empty), "an empty gap inside the root bounds is not treated as rendered geometry");
-	CTR_TEST_CHECK(!Chaos_IsTeleportNearGeometry(&world.mesh, &outside), "the leaf margin cannot extend a destination beyond the level footprint");
-	CTR_TEST_CHECK(!Chaos_IsTeleportNearGeometry(&world.mesh, &high), "destinations high above local geometry are rejected");
-	for (int sample = 0; sample < 128; sample++)
-	{
-		struct Driver *kart = &world.racers.drivers[0];
-		kart->posCurr = (Vec3){400 * FP8(1), 32 * FP8(1), 0};
-		kart->angle = sample * ANG_TWO_PI / 128;
-		sdata->chaosRng = (sample + 1) * 2654435761u;
-		Chaos_Activate(CHAOS_EFFECT_DEFECTIVE_TELEPORT, 1000);
-		const int x = kart->posCurr.x >> 8;
-		const int y = kart->posCurr.y >> 8;
-		const int z = kart->posCurr.z >> 8;
-		CTR_TEST_CHECK(x >= -2000 && x <= 800 && z >= -2000 && z <= 800 &&
-		               ((x >= -256 && z >= -656 && z <= 656 && y >= -256 && y <= 320) ||
-		                (x >= -1856 && x <= -544 && z >= -1856 && z <= -544 && y >= -384 && y <= 256)),
-		               "sampled destinations and fallbacks remain close to actual leaf geometry within the level footprint");
-	}
-	SetupProjectedTeleport(&world);
-	EnableDefectiveTeleport();
-	world.bsp[0].box.min.x = 10000;
-	world.bsp[0].box.max.x = 11000;
-	const struct Driver outsideGeometry = world.racers.drivers[0];
-	Chaos_Activate(CHAOS_EFFECT_DEFECTIVE_TELEPORT, 1000);
-	CTR_TEST_CHECK(memcmp(&outsideGeometry, &world.racers.drivers[0], sizeof(outsideGeometry)) == 0,
-	               "an invalid fallback cannot move the kart when no destination is close to level geometry");
-
-	CTR_TEST_SECTION("free teleport retains the rescue anchor and uses ordinary retail progress projection");
+	CTR_TEST_SECTION("Defective Teleport falls back to the racing line when no scattered spot is valid");
 	SetupProjectedTeleport(&world);
 	EnableDefectiveTeleport();
 	struct Driver *driver = &world.racers.drivers[0];
-	struct QuadBlock rescueGround = {.checkpointIndex = 9};
-	driver->lastValid = &rescueGround;
-	driver->underDriver = &rescueGround;
-	driver->currBlockTouching = &rescueGround;
-	driver->actionsFlagSet |= ACTION_TOUCH_GROUND;
-	driver->collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
+	driver->distanceToFinish_curr = 4000;
+	s_teleportGround.terrain_type = TERRAIN_GRASS;
 	Chaos_Activate(CHAOS_EFFECT_DEFECTIVE_TELEPORT, 1000);
-	CTR_TEST_CHECK(driver->lastValid == &rescueGround && driver->underDriver == NULL && driver->currBlockTouching == NULL &&
-	               (driver->actionsFlagSet & ACTION_TOUCH_GROUND) == 0 && (driver->actionsFlagSet & ACTION_AIRBORNE) != 0 &&
-	               driver->collisionFlags == 0 && driver->terrainMeta1 == VehAfterColl_GetTerrain(TERRAIN_NONE),
-	               "stale contacts are discarded while lastValid remains usable by the normal mask save");
-	driver->lastValid = &s_teleportGround;
-	driver->posCurr = (Vec3){1200 * FP8(1), 32 * FP8(1), 0};
-	PlayLevel_UpdateLapStats();
-	CTR_TEST_CHECK(driver->distanceToFinish_curr == 6800 && driver->lapIndex == 0,
-	               "the real retail projection runs normally even while the teleported kart is airborne");
+	CTR_TEST_CHECK(driver->posCurr.x == 2400 * FP8(1) && driver->posCurr.y == 32 * FP8(1) &&
+	               driver->underDriver == &s_teleportGround,
+	               "off-road scatter is rejected and the kart is grounded on the track path");
 
-	CTR_TEST_SECTION("free teleports restore deterministically and release existing rescue holds");
+	CTR_TEST_SECTION("Defective Teleport back over the finish line applies the reverse crossing penalty");
 	SetupProjectedTeleport(&world);
 	EnableDefectiveTeleport();
-	const struct Driver original = *driver;
-	const u32 rng = sdata->chaosRng;
+	driver->distanceToFinish_curr = 7600;
 	Chaos_Activate(CHAOS_EFFECT_DEFECTIVE_TELEPORT, 1000);
-	const Vec3 destination = driver->posCurr;
-	const u32 nextRng = sdata->chaosRng;
-	*driver = original;
-	sdata->chaosRng = rng;
-	Chaos_Activate(CHAOS_EFFECT_DEFECTIVE_TELEPORT, 1000);
-	CTR_TEST_CHECK(driver->posCurr.x == destination.x && driver->posCurr.y == destination.y && driver->posCurr.z == destination.z &&
-	               sdata->chaosRng == nextRng, "restoring the Chaos RNG and original kart reproduces all three destination coordinates");
+	CTR_TEST_CHECK_EQ(driver->distanceToFinish_curr, 400, "the destination wraps behind the finish line");
+	CTR_TEST_CHECK((driver->actionsFlagSet & ACTION_BEHIND_START_LINE) != 0 && driver->distanceDrivenBackwards > 0,
+	               "crossing the line again awards no lap");
+	const int lap = driver->lapIndex;
+	PlayLevel_CrossFinishLine(driver, false, false);
+	CTR_TEST_CHECK(driver->lapIndex == lap && (driver->actionsFlagSet & ACTION_BEHIND_START_LINE) == 0,
+	               "the retail crossing clears the penalty without counting a lap");
+
+	CTR_TEST_SECTION("Defective Teleport slides further back past a destination without ground");
 	SetupProjectedTeleport(&world);
 	EnableDefectiveTeleport();
-	struct MaskHeadWeapon mask = {.duration = 1000};
-	driver->kartState = KS_MASK_GRABBED;
-	driver->KartStates.MaskGrab.maskObj = &mask;
-	driver->lastValid = &rescueGround;
-	sdata->chaosRuntime.restart[0].pending = true;
+	driver->distanceToFinish_curr = 4000;
+	s_teleportGap = (struct BoundingBox){.min = {1000, 0, 750}, .max = {3500, 0, 810}};
 	Chaos_Activate(CHAOS_EFFECT_DEFECTIVE_TELEPORT, 1000);
-	CTR_TEST_CHECK(driver->kartState == KS_NORMAL && mask.duration == 0 && driver->lastValid == &rescueGround &&
-	               !sdata->chaosRuntime.restart[0].pending,
-	               "free teleport releases an existing rescue or deferred start hold while retaining its safe respawn anchor");
+	CTR_TEST_CHECK(driver->distanceToFinish_curr == 4880 && driver->posCurr.z == 720 * FP8(1),
+	               "the destination moves further behind until it finds ground");
 
-	CTR_TEST_SECTION("free teleport moves both humans independently and leaves bots and finished humans untouched");
-	SetupTeleport(&world, 1, 1);
+	CTR_TEST_SECTION("Defective Teleport leaves the kart alone when the destination has no ground");
+	SetupProjectedTeleport(&world);
 	EnableDefectiveTeleport();
-	const struct Driver bot = world.racers.drivers[1];
+	s_teleportGroundMissing = true;
+	const struct Driver before = *driver;
 	Chaos_Activate(CHAOS_EFFECT_DEFECTIVE_TELEPORT, 1000);
-	CTR_TEST_CHECK(memcmp(&bot, &world.racers.drivers[1], sizeof(bot)) == 0, "free teleport never moves a bot");
-	SetupTeleport(&world, 2, 0);
-	EnableDefectiveTeleport();
-	Chaos_Activate(CHAOS_EFFECT_DEFECTIVE_TELEPORT, 1000);
-	CTR_TEST_CHECK(memcmp(&world.racers.drivers[0].posCurr, &world.racers.drivers[1].posCurr, sizeof(Vec3)) != 0,
-	               "both humans receive independent random destinations");
-	for (int mode = 0; mode < 3; mode++)
-	{
-		SetupTeleport(&world, 1, 0);
-		EnableDefectiveTeleport();
-		s_tracker.gameMode1 |= mode == 0 ? BATTLE_MODE : mode == 1 ? CRYSTAL_CHALLENGE : PAUSE_1;
-		const u32 beforeRng = sdata->chaosRng;
-		CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_DEFECTIVE_TELEPORT, 1000) && sdata->chaosRng == beforeRng,
-		               "non-lap events and pause reject Defective Teleport without consuming destination RNG");
-	}
-	SetupTeleport(&world, 1, 0);
-	EnableDefectiveTeleport();
-	world.racers.drivers[0].actionsFlagSet |= ACTION_RACE_FINISHED;
-	const u32 beforeRng = sdata->chaosRng;
-	Chaos_Activate(CHAOS_EFFECT_DEFECTIVE_TELEPORT, 1000);
-	CTR_TEST_CHECK(sdata->chaosRng == beforeRng,
-	               "finished humans do not receive a random destination");
+	CTR_TEST_CHECK(memcmp(&before, driver, sizeof(before)) == 0, "an unusable destination moves nothing");
 }
 
 static void TestTimeStopPotionContacts(void)
@@ -2095,10 +2006,10 @@ static void TestPersonalTimeStopAudio(void)
 				struct VoicelineItem *voice = &sdata->voicelinePool[slot];
 				CTR_TEST_CHECK_EQ(Chaos_ShouldFreezeVoiceline(voice), slot != owner, "queued duplicate-character voices retain the requesting controller");
 				Chaos_SetVoicelineXA(voice);
-				Chaos_UpdateTimeStopAudio();
+				Chaos_UpdateAudioMix();
 				CTR_TEST_CHECK_EQ(s_pausedXA, slot != owner, "an already-playing XA clip freezes unless it belongs to the recipient");
 				Chaos_SetDriverXA(&world.drivers[slot]);
-				Chaos_UpdateTimeStopAudio();
+				Chaos_UpdateAudioMix();
 				CTR_TEST_CHECK_EQ(s_pausedXA, slot != owner, "mask warnings use the actual driver instead of collective human immunity");
 			}
 			Chaos_BackupAudioChannel(&channels[owner], 0);
@@ -2124,7 +2035,7 @@ static void TestPersonalTimeStopAudio(void)
 			CTR_TEST_CHECK(Chaos_ShouldFreezeAudioChannel(&channels[owner]), "opening pause does not release frozen world audio");
 			s_tracker.gameMode1 &= ~PAUSE_1;
 			Tick(1000);
-			Chaos_UpdateTimeStopAudio();
+			Chaos_UpdateAudioMix();
 			CTR_TEST_CHECK(!Chaos_IsTimeStopped() && !s_pausedXA && s_pausedVoices == 0, "expiry releases world channels and XA together");
 		}
 	}
@@ -2159,7 +2070,7 @@ static void TestPersonalQueuedVoices(void)
 	Voiceline_Update();
 	CTR_TEST_CHECK(sdata->Voiceline2.first == frozen && frozen->next == NULL, "the immune voice behind a frozen head plays without consuming or reordering the frozen request");
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.xaOwner, CHAOS_AUDIO_PLAYER_2, "the actual XA playback path restores the queued controller instead of guessing from duplicate characters");
-	Chaos_UpdateTimeStopAudio();
+	Chaos_UpdateAudioMix();
 	CTR_TEST_CHECK(!s_pausedXA, "the selected recipient's queued XA remains audible");
 	sdata->voicelineCooldown = 0;
 	Voiceline_Update();
@@ -2546,7 +2457,7 @@ static void TestTimeStop(void)
 		menu.channelID = 5;
 		menu.link.links.next = &world;
 		sdata->channelTaken.first = &menu.link.item;
-		Chaos_UpdateTimeStopAudio();
+		Chaos_UpdateAudioMix();
 		CTR_TEST_CHECK_EQ(s_pausedVoices, 1u << world.channelID, "the mixer pauses only the world channel while a packed menu sound is playing");
 		sdata->channelTaken.first = NULL;
 		s_tracker.gameMode1 &= ~PAUSE_1;
@@ -2579,13 +2490,13 @@ static void TestTimeStop(void)
 	sdata->OptionSlider_Index = HOWL_VOLUME_TYPE_MUSIC;
 	CTR_TEST_CHECK(Chaos_ShouldFreezeAudioChannel(&music), "stopping preview freezes music again even if its slider remains selected");
 	sdata->channelTaken.first = &world.link.item;
-	Chaos_UpdateTimeStopAudio();
+	Chaos_UpdateAudioMix();
 	CTR_TEST_CHECK(s_pausedVoices == (1u << 3) && s_pausedXA, "the backend receives the frozen voices and XA pause state");
 	sdata->chaosRuntime.xaOwner = CHAOS_AUDIO_HUMAN;
-	Chaos_UpdateTimeStopAudio();
+	Chaos_UpdateAudioMix();
 	CTR_TEST_CHECK(!s_pausedXA, "human XA voices remain audible");
 	s_tracker.gameMode1 |= END_OF_RACE;
-	Chaos_UpdateTimeStopAudio();
+	Chaos_UpdateAudioMix();
 	CTR_TEST_CHECK(s_pausedVoices == 0 && !s_pausedXA, "race completion releases suspended audio without waiting for effect expiry");
 	Chaos_Reset();
 	CTR_TEST_CHECK(!Chaos_IsTimeStopped() && s_pausedVoices == 0, "reset leaves no time stop or audio suspension behind");
@@ -2642,16 +2553,11 @@ static void TestWobbleSteering(void)
 	Chaos_Reset();
 	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 128, "reset leaves no synthetic steering behind");
 
-	CTR_TEST_SECTION("steering reactivation resets phase and replaces the previous lifetime");
+	CTR_TEST_SECTION("an active Wobble cannot be restarted");
 	EnableWobble();
 	Chaos_Activate(CHAOS_EFFECT_TOTALLY_SOBER, 6000);
 	Tick(500);
-	Chaos_Activate(CHAOS_EFFECT_TOTALLY_SOBER, 1000);
-	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 128, "a new Wobble activation uses its own phase instead of adding both waves");
-	Tick(500);
-	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 224, "the latest Wobble supplies one oscillation amplitude");
-	Tick(500);
-	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 128, "expiry of reactivated Wobble cannot reveal the replaced oscillator");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_TOTALLY_SOBER, 1000), "the running Wobble rejects a refresh");
 	pad.stickLX = 64;
 	Chaos_Activate(CHAOS_EFFECT_MIRROR_MIRROR, 500);
 	CTR_TEST_CHECK_EQ(PreparedSteering(&human, &pad), 192, "later Inverted Steering overrides the older Wobble");
@@ -3071,7 +2977,7 @@ static void TickAndApplyDrivers(int elapsedMS)
 
 static void TestWumpaDrain(void)
 {
-	CTR_TEST_SECTION("Wumpa Drain loses one credited fruit per game second for unfinished humans only");
+	CTR_TEST_SECTION("Wumpa Drain loses one credited fruit per two game seconds for unfinished humans only");
 	SetupRace(CHAOS_TRIGGER_EXTERNAL);
 	sdata->chaosSettings.effects[CHAOS_EFFECT_WUMPA_TAX] = true;
 	sdata->chaosSettings.enabledCount++;
@@ -3083,75 +2989,64 @@ static void TestWumpaDrain(void)
 	s_tracker.drivers[2] = &bot;
 	human.PickupWumpaHUD.numCollected = 3;
 	const u32 rng = sdata->chaosRng;
-	TickAndApplyDrivers(2000);
+	TickAndApplyDrivers(4000);
 	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "inactive Wumpa Drain leaves fruit intact");
-	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 5000);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "activation waits for the first full second");
-	TickAndApplyDrivers(999);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "partial seconds do not drain fruit early");
+	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 10000);
+	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "activation waits for the first full period");
+	TickAndApplyDrivers(1999);
+	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "partial periods do not drain fruit early");
 	TickAndApplyDrivers(1);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 9, "the first complete second drains one fruit");
+	CTR_TEST_CHECK_EQ(human.numWumpas, 9, "the first complete period drains one fruit");
 	CTR_TEST_CHECK_EQ(partner.numWumpas, 6, "the co-op partner uses the same pulse cadence");
 	CTR_TEST_CHECK_EQ(bot.numWumpas, 10, "Wumpa Drain preserves bot fruit");
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 9, "frames after a pulse do not repeat already counted seconds");
-	TickAndApplyDrivers(2468);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "a longer frame drains only one fruit even when it crosses several seconds");
+	TickAndApplyDrivers(64);
+	CTR_TEST_CHECK_EQ(human.numWumpas, 9, "frames after a pulse do not repeat already counted periods");
+	TickAndApplyDrivers(4936);
+	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "a longer frame drains only one fruit even when it crosses several periods");
 	CTR_TEST_CHECK_EQ(partner.numWumpas, 5, "the partner also loses at most one fruit per activation per frame");
 	CTR_TEST_CHECK_EQ(human.PickupWumpaHUD.numCollected, 3, "fruit still in the pickup animation remains pending");
 	CTR_TEST_CHECK_EQ(human.numTimesWumpa, 20, "draining fruit does not rewrite collection statistics");
 	CTR_TEST_CHECK_EQ(human.reserves, 1000, "draining fruit leaves boost reserves alone");
 	human.numWumpas++;
-	TickAndApplyDrivers(500);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "the next pulse uses the current count including newly credited fruit");
 	TickAndApplyDrivers(1000);
+	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "the next pulse uses the current count including newly credited fruit");
+	TickAndApplyDrivers(2000);
 	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "the expiry frame applies no additional drain");
 	CTR_TEST_CHECK_EQ(partner.numWumpas, 4, "an activation removed at exact expiry cannot apply another pulse");
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "the drain activation expires normally");
-	TickAndApplyDrivers(2000);
+	TickAndApplyDrivers(4000);
 	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "expired Wumpa Drain cannot remove more fruit");
-	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 500);
-	TickAndApplyDrivers(2000);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "a sub-second activation cannot drain a whole second from a longer frame");
-	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 1500);
-	TickAndApplyDrivers(3000);
+	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 1000);
+	TickAndApplyDrivers(4000);
+	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "a sub-period activation cannot drain a whole second from a longer frame");
+	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 3000);
+	TickAndApplyDrivers(6000);
 	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "a frame extending past expiry cannot apply a removed activation");
 	human.numWumpas = 1;
 	partner.numWumpas = 0;
-	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 4000);
-	TickAndApplyDrivers(3000);
+	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 8000);
+	TickAndApplyDrivers(6000);
 	CTR_TEST_CHECK_EQ(human.numWumpas, 0, "draining the last fruit stops at zero");
 	CTR_TEST_CHECK_EQ(partner.numWumpas, 0, "an empty inventory cannot underflow");
 	CTR_TEST_CHECK_EQ(sdata->chaosRng, rng, "drain timing consumes no Chaos RNG samples");
 
-	CTR_TEST_SECTION("reactivating drain resets its pulse clock and replaces its expiry");
+	CTR_TEST_SECTION("an active drain cannot be reactivated and replaces its expiry");
 	Chaos_Reset();
 	Chaos_BeginRace(&s_tracker);
 	human.numWumpas = 10;
-	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 2500);
-	TickAndApplyDrivers(750);
-	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 2500);
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "reactivated drain occupies a single slot");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].elapsedMS, 0, "reactivated drain resets its pulse clock");
-	TickAndApplyDrivers(250);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "reactivation cancels the old pending pulse");
+	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 5000);
+	TickAndApplyDrivers(1500);
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 5000), "the running drain rejects a refresh");
 	TickAndApplyDrivers(500);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "the replacement waits a full second before draining");
-	TickAndApplyDrivers(250);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 9, "the replacement produces its first pulse at one second");
-	TickAndApplyDrivers(250);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 9, "the superseded clock cannot produce a second pulse");
+	CTR_TEST_CHECK_EQ(human.numWumpas, 9, "the original pulse clock is untouched");
+	TickAndApplyDrivers(3000);
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "the original deadline expires the drain");
+	human.numWumpas = 8;
+	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 4000);
+	TickAndApplyDrivers(1500);
+	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "a new activation after expiry starts with a fresh period");
 	TickAndApplyDrivers(500);
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "the old deadline cannot expire the replacement");
-	TickAndApplyDrivers(250);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "the replacement produces one second pulse");
-	TickAndApplyDrivers(500);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "replacement expiry applies no extra pulse");
-	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 2000);
-	TickAndApplyDrivers(750);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 8, "a new activation after expiry starts with a fresh second");
-	TickAndApplyDrivers(250);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 7, "the fresh activation drains only after its own full second");
+	CTR_TEST_CHECK_EQ(human.numWumpas, 7, "the fresh activation drains only after its own full period");
 	Chaos_Reset();
 	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "reset removes the activation-owned drain clock");
 	CTR_TEST_CHECK_EQ(human.numWumpas, 7, "reset does not restore already drained fruit");
@@ -3161,28 +3056,28 @@ static void TestWumpaDrain(void)
 	human.numWumpas = 10;
 	partner.numWumpas = 10;
 	partner.actionsFlagSet = ACTION_RACE_FINISHED;
-	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 5000);
-	TickAndApplyDrivers(500);
+	Chaos_Activate(CHAOS_EFFECT_WUMPA_TAX, 10000);
+	TickAndApplyDrivers(1000);
 	const struct ChaosRuntime saved = sdata->chaosRuntime;
 	s_tracker.gameMode1 |= PAUSE_1;
-	TickAndApplyDrivers(5000);
+	TickAndApplyDrivers(10000);
 	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "pause prevents drain pulses");
 	CTR_TEST_CHECK(memcmp(&saved, &sdata->chaosRuntime, sizeof(saved)) == 0, "pause freezes the partial cadence and independent timers");
 	s_tracker.gameMode1 &= ~PAUSE_1;
 	sdata->ptrActiveMenu = &sdata->chaosMenu.menu;
-	TickAndApplyDrivers(5000);
+	TickAndApplyDrivers(10000);
 	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "menus prevent drain pulses");
 	sdata->ptrActiveMenu = NULL;
 	s_tracker.gameMode1 |= ADVENTURE_ARENA;
-	TickAndApplyDrivers(5000);
+	TickAndApplyDrivers(10000);
 	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "Adventure hubs prevent drain pulses");
 	s_tracker.gameMode1 &= ~ADVENTURE_ARENA;
-	TickAndApplyDrivers(500);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 9, "unpausing resumes the remaining half-second");
+	TickAndApplyDrivers(1000);
+	CTR_TEST_CHECK_EQ(human.numWumpas, 9, "unpausing resumes the remaining half period");
 	CTR_TEST_CHECK_EQ(partner.numWumpas, 10, "finished humans are excluded from drain pulses");
 	sdata->chaosRuntime = saved;
 	human.numWumpas = 10;
-	TickAndApplyDrivers(499);
+	TickAndApplyDrivers(999);
 	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "resident restoration resumes the saved partial cadence");
 	TickAndApplyDrivers(1);
 	CTR_TEST_CHECK_EQ(human.numWumpas, 9, "the restored cadence fires at the original boundary");
@@ -3200,7 +3095,459 @@ static void TestWumpaDrain(void)
 	CTR_TEST_CHECK(Chaos_IsActive(CHAOS_EFFECT_WUMPA_TAX), "Interval can schedule Wumpa Drain");
 	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "the scheduling frame does not retroactively consume the new drain's first second");
 	TickAndApplyDrivers(1000);
-	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "scheduled reactivation resets the drain clock before driver application");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, 1000, "selecting the running drain does not extend it");
+}
+
+static void TestOutOfSight(void)
+{
+	CTR_TEST_SECTION("Out of Sight applies the retail invisibility to unfinished humans only");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_OUT_OF_SIGHT] = true;
+	sdata->chaosSettings.enabledCount++;
+	s_tracker.numPlyrCurrGame = 2;
+	struct Instance humanInst = {.flags = DRAW_TRANSPARENT};
+	struct Instance partnerInst = {0};
+	struct Instance botInst = {0};
+	struct Driver human = {.driverID = 0, .instSelf = &humanInst};
+	struct Driver partner = {.driverID = 1, .instSelf = &partnerInst, .numWumpas = DRIVER_WUMPA_JUICED_COUNT};
+	struct Driver bot = {.driverID = 2, .instSelf = &botInst, .actionsFlagSet = ACTION_BOT};
+	s_tracker.drivers[0] = &human;
+	s_tracker.drivers[1] = &partner;
+	s_tracker.drivers[2] = &bot;
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_OUT_OF_SIGHT, 1000), "Out of Sight activates");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "it takes no timed slot");
+	CTR_TEST_CHECK_EQ(human.invisibleTimer, INVISIBILITY_DURATION_NORMAL, "a human gets the retail duration");
+	CTR_TEST_CHECK_EQ(partner.invisibleTimer, INVISIBILITY_DURATION_JUICED, "ten Wumpa give the juiced duration");
+	CTR_TEST_CHECK_EQ(humanInst.flags, GHOST_DRAW_TRANSPARENT, "the kart is drawn as a ghost");
+	CTR_TEST_CHECK_EQ(human.instFlagsBackup, DRAW_TRANSPARENT, "retail expiry can restore the visible flags");
+	CTR_TEST_CHECK_EQ(bot.invisibleTimer, 0, "bots stay visible");
+}
+
+static void TestRainyDay(void)
+{
+	CTR_TEST_SECTION("Rainy Day gives every unfinished bot the red-potion outcome");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_RAINY_DAY] = true;
+	sdata->chaosSettings.enabledCount++;
+	s_tracker.numPlyrCurrGame = 1;
+	s_tracker.numBotsNextGame = 2;
+	struct Driver human = {.driverID = 0};
+	struct Driver bot = {.driverID = 1, .actionsFlagSet = ACTION_BOT};
+	struct Driver finished = {.driverID = 2, .actionsFlagSet = ACTION_BOT | ACTION_RACE_FINISHED};
+	s_tracker.drivers[0] = &human;
+	s_tracker.drivers[1] = &bot;
+	s_tracker.drivers[2] = &finished;
+	s_rainClouds = 0;
+	s_potionSounds = 0;
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_RAINY_DAY, 1000), "Rainy Day activates with bots on track");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "it takes no timed slot");
+	CTR_TEST_CHECK(s_rainClouds == 1 && s_rainCloudDriver == &bot, "only the unfinished bot gets a cloud");
+	CTR_TEST_CHECK_EQ(s_potionSounds, 1, "the bottle shatters once for the whole field");
+	CTR_TEST_CHECK_EQ(bot.kartState, KS_SPINNING, "the potion hit spins the bot");
+	CTR_TEST_CHECK_EQ(human.kartState, KS_NORMAL, "humans are unaffected");
+}
+
+static void TestReturnToSender(void)
+{
+	CTR_TEST_SECTION("Return to Sender launches from the last human at the leading bot");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_RETURN_TO_SENDER] = true;
+	sdata->chaosSettings.enabledCount++;
+	s_mailLaunches = 0;
+	s_tracker.numPlyrCurrGame = 2;
+	s_tracker.numBotsNextGame = 2;
+	struct Driver leadingHuman = {.driverID = 0};
+	struct Driver lastHuman = {.driverID = 1};
+	struct Driver leadingBot = {.driverID = 2, .actionsFlagSet = ACTION_BOT};
+	struct Driver lastBot = {.driverID = 3, .actionsFlagSet = ACTION_BOT};
+	s_tracker.driversInRaceOrder[0] = &leadingHuman;
+	s_tracker.driversInRaceOrder[1] = &leadingBot;
+	s_tracker.driversInRaceOrder[2] = &lastHuman;
+	s_tracker.driversInRaceOrder[3] = &lastBot;
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_RETURN_TO_SENDER, 1000), "Return to Sender activates");
+	CTR_TEST_CHECK_EQ(s_mailLaunches, 1, "one activation launches exactly one orb");
+	CTR_TEST_CHECK(s_mailSource == &lastHuman && s_mailTarget == &leadingBot, "the last human targets the leading bot");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "it takes no timed slot");
+
+	struct Thread orbs[4] = {0};
+	for (int i = 0; i < 4; i++)
+	{
+		orbs[i].modelIndex = DYNAMIC_WARPBALL;
+		orbs[i].siblingThread = i < 3 ? &orbs[i + 1] : NULL;
+	}
+	s_tracker.threadBuckets[TRACKING].thread = orbs;
+	CTR_TEST_CHECK(!Chaos_IsEffectReady(CHAOS_EFFECT_RETURN_TO_SENDER, 0), "the effect is not drawn while four orbs fly");
+	Chaos_SendWarpball(false);
+	CTR_TEST_CHECK_EQ(s_mailLaunches, 1, "no orb launches while four are flying");
+	orbs[0].flags = THREAD_FLAG_DEAD;
+	Chaos_SendWarpball(false);
+	CTR_TEST_CHECK_EQ(s_mailLaunches, 2, "a finished orb frees its place");
+	s_tracker.threadBuckets[TRACKING].thread = NULL;
+	memset(s_tracker.driversInRaceOrder, 0, sizeof(s_tracker.driversInRaceOrder));
+	Chaos_Reset();
+}
+
+static void TestBottomlessBag(void)
+{
+	CTR_TEST_SECTION("Bottomless Bag refills empty hands, lasts ten seconds and trades places with Fair Mode");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_BOTTOMLESS_BAG] = true;
+	sdata->chaosSettings.effects[CHAOS_EFFECT_FAIR_MODE] = true;
+	sdata->chaosSettings.enabledCount += 2;
+	struct Driver human = {.driverID = 0, .heldItemID = HELD_ITEM_NONE};
+	Chaos_ApplyDriver(&human, 0);
+	CTR_TEST_CHECK_EQ(human.heldItemID, HELD_ITEM_NONE, "empty hands stay empty without the effect");
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_BOTTOMLESS_BAG, 30000), "Bottomless Bag activates");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].active[0].remainingMS, CHAOS_BOTTOMLESS_BAG_MAX_MS, "it is capped at ten seconds");
+	Chaos_ApplyDriver(&human, 0);
+	CTR_TEST_CHECK_EQ(human.heldItemID, HELD_ITEM_ROULETTE, "an empty-handed human rolls");
+	CTR_TEST_CHECK(human.itemRollTimer > 0, "the roulette takes its usual time");
+	human.heldItemID = HELD_ITEM_TURBO;
+	Chaos_ApplyDriver(&human, 0);
+	CTR_TEST_CHECK_EQ(human.heldItemID, HELD_ITEM_TURBO, "a held item is kept");
+	human.heldItemID = HELD_ITEM_NONE;
+	human.actionsFlagSet = ACTION_RACE_FINISHED;
+	Chaos_ApplyDriver(&human, 0);
+	CTR_TEST_CHECK_EQ(human.heldItemID, HELD_ITEM_NONE, "finished drivers are left alone");
+	human.actionsFlagSet = 0;
+	Chaos_Activate(CHAOS_EFFECT_FAIR_MODE, 5000);
+	Chaos_ApplyDriver(&human, 0);
+	CTR_TEST_CHECK_EQ(human.heldItemID, HELD_ITEM_NONE, "Fair Mode replaces the bag");
+	Chaos_Reset();
+}
+
+static int s_vacuumCollects;
+
+static int CollectTestPickup(struct Instance *pickup, struct Thread *driverThread, struct ScratchpadStruct *collision)
+{
+	(void)driverThread;
+	CTR_TEST_CHECK(collision->Input1.modelID == DYNAMIC_PLAYER, "the vacuum collects as a player");
+	pickup->scale.x = 0;
+	s_vacuumCollects++;
+	return 1;
+}
+
+static void TestVacuumCleaner(void)
+{
+	CTR_TEST_SECTION("Vacuum Cleaner slides level objects into the affected kart");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_VACUUM_CLEANER] = true;
+	sdata->chaosSettings.enabledCount++;
+
+	struct Model model = {.id = PU_WUMPA_FRUIT};
+	struct Instance pickup = {.model = &model, .flags = DRAW_COLLISION_MASK, .scale = {0x1000, 0x1000, 0x1000}};
+	struct InstDef placement = {.ptrInstance = &pickup, .pos = {0x200, 0, 0}};
+	struct Level level = {.numInstances = 1, .ptrInstDefs = &placement};
+	struct MetaDataMODEL meta = {.LInC = CollectTestPickup};
+	struct Level *previousLevel = sdata->gGT->level1;
+	sdata->gGT->level1 = &level;
+	s_levelModelMeta = &meta;
+	s_vacuumCollects = 0;
+	pickup.matrix.t[0] = placement.pos.x;
+	struct Thread thread = {0};
+	struct Instance body = {.thread = &thread};
+	struct Instance *kart = &body;
+	struct Instance distantKart = {.matrix = {.t = {0x4000, 0, 0}}};
+	sdata->gGT->drivers[0]->instSelf = kart;
+	sdata->gGT->drivers[1]->instSelf = &distantKart;
+
+	Chaos_UpdateVacuum(sdata->gGT);
+	CTR_TEST_CHECK(pickup.matrix.t[0] == 0x200, "pickups stay put without the effect");
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_VACUUM_CLEANER, 5000), "Vacuum Cleaner activates");
+	Chaos_UpdateVacuum(sdata->gGT);
+	CTR_TEST_CHECK(pickup.matrix.t[0] == 0x200 - CHAOS_VACUUM_STEP && s_vacuumCollects == 0, "a nearby pickup slides closer");
+
+	kart->matrix.t[0] = 0x2000;
+	Chaos_UpdateVacuum(sdata->gGT);
+	CTR_TEST_CHECK(pickup.matrix.t[0] == 0x200, "a pickup left behind returns to its placement");
+
+	kart->matrix.t[0] = 0x200 + CHAOS_VACUUM_STEP;
+	Chaos_UpdateVacuum(sdata->gGT);
+	Chaos_UpdateVacuum(sdata->gGT);
+	CTR_TEST_CHECK(s_vacuumCollects == 1, "an arriving pickup is collected once");
+	CTR_TEST_CHECK(pickup.matrix.t[0] == placement.pos.x, "a collected object returns to its placement");
+
+	level.numInstances = 0;
+	struct Model beaker = {.id = STATIC_BEAKER_RED};
+	struct Instance mine = {.model = &beaker, .scale = {0x1000, 0x1000, 0x1000}, .matrix = {.t = {0x300, 0, 0}}};
+	struct MineWeapon weapon = {.instParent = kart};
+	struct Thread mineThread = {.inst = &mine, .object = &weapon, .funcThTick = RB_GenericMine_ThTick};
+	sdata->gGT->threadBuckets[MINE].thread = &mineThread;
+	Chaos_UpdateVacuum(sdata->gGT);
+	CTR_TEST_CHECK(mine.matrix.t[0] == 0x300 - CHAOS_VACUUM_STEP, "even a player's own mine slides closer");
+	sdata->gGT->threadBuckets[MINE].thread = NULL;
+
+	sdata->gGT->level1 = previousLevel;
+	Chaos_Reset();
+	s_levelModelMeta = NULL;
+}
+
+static void TestGhosting(void)
+{
+	CTR_TEST_SECTION("Ghosting passes through everything until the kart is clear");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_GHOSTING] = true;
+	sdata->chaosSettings.effects[CHAOS_EFFECT_VACUUM_CLEANER] = true;
+	sdata->chaosSettings.enabledCount += 2;
+	struct Instance kart = {0};
+	struct Instance other = {.scale = {0x1000, 0x1000, 0x1000}, .matrix = {.t = {0x4000, 0, 0}}};
+	struct Driver human = {.driverID = 0, .instSelf = &kart};
+	struct Driver partner = {.driverID = 1, .instSelf = &other};
+	struct Thread thread = {.modelIndex = DYNAMIC_PLAYER, .object = &human};
+	kart.thread = &thread;
+	s_tracker.drivers[0] = &human;
+	s_tracker.drivers[1] = &partner;
+
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_VACUUM_CLEANER, 5000), "Vacuum Cleaner activates");
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_GHOSTING, 5000), "Ghosting activates");
+	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_VACUUM_CLEANER), "Ghosting switches the vacuum off");
+	Chaos_UpdateGhosts(&s_tracker);
+	CTR_TEST_CHECK(Chaos_IsGhost(&human) && Chaos_IgnoresContact(NULL, &thread), "the player is a ghost");
+	CTR_TEST_CHECK((thread.flags & THREAD_FLAG_DISABLE_COLLISION) != 0, "a ghost leaves kart and thread searches");
+	CTR_TEST_CHECK_EQ(Chaos_PlayerSearchFlags(&human, COLL_SEARCH_TEST_INSTANCES), 0u, "a ghost skips level object hitboxes");
+	CTR_TEST_CHECK(Chaos_IsUntargetable(&human) && !Chaos_IsUntargetable(&(struct Driver){.actionsFlagSet = ACTION_BOT}), "only the ghost cannot be locked on");
+	CTR_TEST_CHECK((kart.flags & GHOST_DRAW_TRANSPARENT) != 0 && kart.alphaScale == CHAOS_GHOST_ALPHA, "the kart looks like a ghost");
+	struct GamepadBuffer pad = {.buttonsTapped = BTN_CIRCLE};
+	Chaos_ApplyInputRules(&human, &pad);
+	CTR_TEST_CHECK((pad.buttonsTapped & BTN_CIRCLE) == 0, "a ghost's item button is ignored");
+
+	struct ChannelStats kartSound = {.channelID = 3, .type = HOWL_CHANNEL_TYPE_OTHER_FX};
+	struct ChannelStats menuSound = {.channelID = 4, .type = HOWL_CHANNEL_TYPE_OTHER_FX};
+	const enum ChaosAudioOwner previousAudio = Chaos_SetDriverAudio(&human);
+	Chaos_TagAudioChannel(&kartSound);
+	Chaos_SetAudioOwner(CHAOS_AUDIO_UI);
+	Chaos_TagAudioChannel(&menuSound);
+	Chaos_SetAudioOwner(previousAudio);
+	kartSound.link.links.next = &menuSound;
+	sdata->channelTaken.first = (struct Item *)&kartSound;
+	Chaos_UpdateAudioMix();
+	CTR_TEST_CHECK_EQ(s_mutedVoices, 1u << kartSound.channelID, "only the ghost's sounds are muted");
+	sdata->channelTaken.first = NULL;
+	kartSound.link.links.next = NULL;
+	struct Item *previousFree = sdata->channelFree.first;
+	sdata->channelFree.first = (struct Item *)&kartSound;
+	Chaos_UpdateAudioMix();
+	CTR_TEST_CHECK_EQ(s_mutedVoices, 1u << kartSound.channelID, "a finished sound's release stays muted");
+	sdata->channelFree.first = previousFree;
+
+	other.matrix.t[0] = 0;
+	human.actionsFlagSet = ACTION_RACE_FINISHED;
+	Chaos_UpdateGhosts(&s_tracker);
+	CTR_TEST_CHECK(Chaos_IsGhost(&human), "an overlapping ghost stays a ghost");
+	other.matrix.t[0] = 0x4000;
+	Chaos_UpdateGhosts(&s_tracker);
+	CTR_TEST_CHECK(!Chaos_IsGhost(&human) && (kart.flags & GHOST_DRAW_TRANSPARENT) == 0, "a clear kart turns solid");
+	CTR_TEST_CHECK((thread.flags & THREAD_FLAG_DISABLE_COLLISION) == 0, "a solid kart collides again");
+	Chaos_Reset();
+
+	// A reset while ghosting leaves the kart solid.
+	Chaos_BeginRace(&s_tracker);
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_GHOSTING, 5000), "Ghosting activates again");
+	Chaos_UpdateGhosts(&s_tracker);
+	Chaos_Reset();
+	CTR_TEST_CHECK((kart.flags & GHOST_DRAW_TRANSPARENT) == 0 && (thread.flags & THREAD_FLAG_DISABLE_COLLISION) == 0,
+	               "a reset restores the ghost's look and collision");
+}
+
+static void TestNitroFueled(void)
+{
+	CTR_TEST_SECTION("Nitro-Fueled doubles collisions, not pickups, and stops at walls");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_NITRO_FUELED] = true;
+	sdata->chaosSettings.enabledCount++;
+	struct Driver human = {.driverID = 0};
+	struct Thread thread = {.modelIndex = DYNAMIC_PLAYER, .object = &human};
+	s_tracker.drivers[0] = &human;
+	struct ScratchpadStruct sps = {.Input1 = {.modelID = DYNAMIC_PLAYER}, .boolDidTouchHitbox = 1};
+	const SVec3 normal = {.x = -0x1000};
+	Vec3 velocity = {.x = 0x2000, .y = 0x100};
+
+	sps.Input1.hitRadius = Chaos_PlayerSweepRadius(&human, 25);
+	CTR_TEST_CHECK(sps.Input1.hitRadius == 25 && Chaos_SquaredHitRadius(&thread, 100) == 100, "sizes are retail without the effect");
+	Chaos_StopAtWall(&human, &sps, normal, &velocity);
+	CTR_TEST_CHECK(velocity.x == 0x2000, "walls do not stop the kart without the effect");
+
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_NITRO_FUELED, 5000), "Nitro-Fueled activates");
+	sps.Input1.hitRadius = Chaos_PlayerSweepRadius(&human, 25);
+	CTR_TEST_CHECK(sps.Input1.hitRadius == 50 && Chaos_HitboxSweepRadius(&sps, false) == 50, "walls and obstacles use a doubled radius");
+	CTR_TEST_CHECK_EQ(Chaos_HitboxSweepRadius(&sps, true), 25, "pickups keep the retail reach");
+	CTR_TEST_CHECK_EQ(Chaos_SquaredHitRadius(&thread, 100), 400u, "weapons reach twice as far");
+	Chaos_StopAtWall(&human, &sps, (SVec3){.z = -0x1000}, &velocity);
+	CTR_TEST_CHECK(velocity.x == 0x2000, "moving along a wall continues");
+	Chaos_StopAtWall(&human, &sps, normal, &velocity);
+	CTR_TEST_CHECK(velocity.x == 0 && velocity.y == 0x100, "driving into a wall stops the kart");
+	Chaos_Reset();
+}
+
+static void TestTiltPanic(void)
+{
+	CTR_TEST_SECTION("Tilt Panic sways karts and cameras without leaving speed behind");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_TILT_PANIC] = true;
+	sdata->chaosSettings.enabledCount++;
+	struct Driver *driver = sdata->gGT->drivers[0];
+	driver->kartState = KS_NORMAL;
+	driver->angle = 0;
+	driver->velocity = (Vec3){0, 0, 0x1000};
+	struct PushBuffer view = {0};
+	struct CameraDC *camera = &sdata->gGT->cameraDC[0];
+	*camera = (struct CameraDC){.driverToFollow = driver, .pushBuffer = &view};
+
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_TILT_PANIC, 20000), "Tilt Panic activates");
+	Chaos_PushDriver(driver);
+	CTR_TEST_CHECK_EQ(driver->velocity.x, 0, "the tilt starts level");
+	Tick(CHAOS_TILT_PANIC_SWAY_PERIOD_MS / 4);
+	Chaos_PushDriver(driver);
+	// Facing +Z, the kart's right is -X.
+	CTR_TEST_CHECK_EQ(driver->velocity.x, -CHAOS_TILT_PANIC_PUSH_SPEED, "a quarter sway pushes fully to the right");
+	Chaos_ReleaseDriver(driver);
+	CTR_TEST_CHECK(driver->velocity.x == 0 && driver->velocity.z == 0x1000, "the push leaves no speed behind");
+	Chaos_PushDriver(driver);
+	driver->velocity.x = 0;
+	Chaos_ReleaseDriver(driver);
+	CTR_TEST_CHECK_EQ(driver->velocity.x, 0, "a push stopped by a wall does not bounce back");
+
+	CTR_TEST_CHECK(!Chaos_ApplyCameraRules(camera), "the roll is not an overhead view");
+	CTR_TEST_CHECK_EQ(view.rot.z, -CHAOS_TILT_PANIC_ROLL, "the horizon drops on the right");
+	view.rot.z = 0;
+	driver->kartState = KS_MASK_GRABBED;
+	Chaos_ApplyCameraRules(camera);
+	CTR_TEST_CHECK_EQ(view.rot.z, 0, "a mask grab adds no roll to the easing camera");
+	Chaos_Reset();
+}
+
+static void TestButterfingers(void)
+{
+	CTR_TEST_SECTION("Butterfingers fires a held item after half a second");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_BUTTERFINGERS] = true;
+	sdata->chaosSettings.enabledCount++;
+	struct Driver *driver = sdata->gGT->drivers[0];
+	struct GamepadBuffer pad = {0};
+	sdata->gGT->elapsedTimeMS = CHAOS_BUTTERFINGERS_DELAY_MS / 2;
+	driver->heldItemID = HELD_ITEM_TNT;
+	driver->itemRollTimer = 0;
+	driver->noItemTimer = 0;
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_BUTTERFINGERS, 5000), "Butterfingers activates");
+
+	Chaos_UpdateButterfingers(sdata->gGT);
+	Chaos_ApplyInputRules(driver, &pad);
+	Chaos_ApplyInputRules(driver, &pad);
+	CTR_TEST_CHECK((pad.buttonsTapped & BTN_CIRCLE) == 0, "repeated input reads do not advance the timer");
+	Chaos_UpdateButterfingers(sdata->gGT);
+	Chaos_ApplyInputRules(driver, &pad);
+	CTR_TEST_CHECK((pad.buttonsTapped & BTN_CIRCLE) != 0, "then the fire button is pressed");
+
+	pad.buttonsTapped = 0;
+	driver->noItemTimer = 5;
+	Chaos_UpdateButterfingers(sdata->gGT);
+	driver->noItemTimer = 0;
+	Chaos_UpdateButterfingers(sdata->gGT);
+	Chaos_ApplyInputRules(driver, &pad);
+	CTR_TEST_CHECK((pad.buttonsTapped & BTN_CIRCLE) == 0, "the next item of a stack waits again");
+
+	driver->heldItemID = HELD_ITEM_NONE;
+	for (int i = 0; i < 4; i++)
+	{
+		Chaos_UpdateButterfingers(sdata->gGT);
+		Chaos_ApplyInputRules(driver, &pad);
+	}
+	CTR_TEST_CHECK((pad.buttonsTapped & BTN_CIRCLE) == 0, "empty hands press nothing");
+	Chaos_Reset();
+}
+
+static void TestSilentMovie(void)
+{
+	CTR_TEST_SECTION("Silent Movie tones every view sepia and leaves only the music");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_SILENT_MOVIE] = true;
+	sdata->chaosSettings.enabledCount++;
+	struct ChannelStats effect = {.channelID = 3, .type = HOWL_CHANNEL_TYPE_OTHER_FX, .soundID = 0x40};
+	struct ChannelStats announcement = {.channelID = 4, .type = HOWL_CHANNEL_TYPE_OTHER_FX};
+	struct ChannelStats music = {.channelID = 5, .type = HOWL_CHANNEL_TYPE_MUSIC};
+	Chaos_TagAudioChannel(&effect);
+	const enum ChaosAudioOwner previousAudio = Chaos_SetAudioOwner(CHAOS_AUDIO_UI);
+	Chaos_TagAudioChannel(&announcement);
+	Chaos_SetAudioOwner(previousAudio);
+	effect.link.links.next = &announcement;
+	announcement.link.links.next = &music;
+	sdata->channelTaken.first = &effect.link.item;
+
+	CTR_TEST_CHECK(Chaos_ViewStyle(0).tonePalette == NULL, "views keep their colors without the effect");
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_SILENT_MOVIE, 5000), "Silent Movie activates");
+	CTR_TEST_CHECK(Chaos_ViewStyle(0).tonePalette == data.pauseScreenStrip, "views use the pause sepia");
+	Chaos_UpdateAudioMix();
+	CTR_TEST_CHECK_EQ(s_mutedVoices, 1u << effect.channelID, "music and interface sounds stay audible");
+	CTR_TEST_CHECK(s_mutedXA, "voice lines are silent");
+	sdata->gGT->gameMode1 |= PAUSE_1;
+	Chaos_UpdateAudioMix();
+	CTR_TEST_CHECK(s_mutedVoices == 0 && !s_mutedXA, "the pause menu sounds as usual");
+	sdata->gGT->gameMode1 &= ~PAUSE_1;
+	sdata->channelTaken.first = NULL;
+	Chaos_Reset();
+}
+
+static void TestWrongKartGame(void)
+{
+	CTR_TEST_SECTION("Wrong Kart Game charges a drift and loses it with Grounded");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_WRONG_KART_GAME] = true;
+	sdata->chaosSettings.effects[CHAOS_EFFECT_GROUNDED] = true;
+	sdata->chaosSettings.enabledCount += 2;
+	struct Driver human = {.driverID = 0, .kartState = KS_DRIFTING, .turbo_MeterRoomLeft = 100};
+	s_tracker.drivers[0] = &human;
+	s_tracker.elapsedTimeMS = 600;
+
+	CTR_TEST_CHECK(!Chaos_ChargeDrift(&human), "the retail meter runs without the effect");
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_WRONG_KART_GAME, 5000), "Wrong Kart Game activates");
+	human.KartStates.Drifting.numFramesDrifting = 90;
+	CTR_TEST_CHECK(Chaos_ChargeDrift(&human), "the charge replaces the meter");
+	CTR_TEST_CHECK(human.turbo_MeterRoomLeft == 0 && human.KartStates.Drifting.numFramesDrifting == 0, "no meter and no long-drift spinout");
+	s_activationSounds = 0;
+	Chaos_ChargeDrift(&human);
+	CTR_TEST_CHECK(s_activationSounds == 1 && s_lastSound == 0xd, "reaching a level plays the boost sound");
+	human.KartStates.Drifting.numBoostsSuccess = 0;
+	Chaos_ChargeDrift(&human);
+	CTR_TEST_CHECK(sdata->chaosRuntime.driftChargeMS[0] == 600, "a new drift starts from zero");
+
+	struct Particle smoke = {.axis = {[PARTICLE_AXIS_COLOR_R] = {.startVal = 0x8000, .velocity = -0x1200}}};
+	Chaos_ChargeDrift(&human);
+	Chaos_TintDriftSmoke(&human, &smoke);
+	CTR_TEST_CHECK(smoke.axis[PARTICLE_AXIS_COLOR_R].startVal == 0 && smoke.axis[PARTICLE_AXIS_COLOR_G].startVal == 0x6000 &&
+	                   smoke.axis[PARTICLE_AXIS_COLOR_B].startVal == 0xff00,
+	               "first level smoke is blue");
+	CTR_TEST_CHECK((smoke.flagsSetColor & PARTICLE_SET_COLOR_FLAG_BLUE) != 0, "the smoke uses all color channels");
+
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_GROUNDED, 5000), "Grounded activates");
+	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_WRONG_KART_GAME), "Grounded replaces Wrong Kart Game");
+	Chaos_Reset();
+}
+
+static void TestXRayVision(void)
+{
+	CTR_TEST_SECTION("X-Ray Vision follows the affected player's viewport");
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_X_RAY_VISION] = true;
+	sdata->chaosSettings.enabledCount++;
+	struct Driver human = {.driverID = 0};
+	s_tracker.drivers[0] = &human;
+	CTR_TEST_CHECK(!Chaos_ViewStyle(0).wireframe, "views are solid without the effect");
+	CTR_TEST_CHECK(!Chaos_ViewStyle(0).textureless, "views are textured without the effect");
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_X_RAY_VISION, 5000), "X-Ray Vision activates");
+	CTR_TEST_CHECK(Chaos_ViewStyle(0).wireframe, "the player's view is wireframe");
+	sdata->chaosSettings.effects[CHAOS_EFFECT_OUT_OF_BUDGET] = true;
+	sdata->chaosSettings.enabledCount++;
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_OUT_OF_BUDGET, 5000), "Out of Budget activates");
+	CTR_TEST_CHECK(Chaos_ViewStyle(0).textureless && Chaos_ViewStyle(0).wireframe, "both view styles combine");
+	human.actionsFlagSet = ACTION_RACE_FINISHED;
+	CTR_TEST_CHECK(!Chaos_ViewStyle(0).wireframe, "a finished player's view is solid again");
+	Chaos_Reset();
+}
+
+static void ApplyRescueAfterGrace(struct Driver *driver)
+{
+	s_tracker.elapsedTimeMS = CHAOS_ANXIOUS_MASK_GRACE_MS;
+	Chaos_ApplyRescueRules(driver);
 }
 
 static void TestAnxiousMask(void)
@@ -3222,26 +3569,26 @@ static void TestAnxiousMask(void)
 		.collisionFlags = DRIVER_COLL_FLAG_GROUNDED, .currentTerrain = TERRAIN_ICE,
 		.reserves = 1000, .numWumpas = 10, .actionsFlagSet = ACTION_MASK_WEAPON,
 	};
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "inactive Anxious Mask leaves off-road contact alone");
 	Chaos_Activate(CHAOS_EFFECT_ANXIOUS_MASK, 10000);
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK((human.collisionFlags & DRIVER_COLL_FLAG_MASK_GRAB_REQUEST) != 0, "grounded grass contact requests rescue even when a cloud overrides current terrain");
 	CTR_TEST_CHECK(human.lastValid == &road, "the request preserves the last valid road checkpoint");
 	CTR_TEST_CHECK_EQ(human.reserves, 1000, "the request leaves reserve loss to retail rescue initialization");
 	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "the request leaves fruit loss to retail rescue initialization");
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED | DRIVER_COLL_FLAG_MASK_GRAB_REQUEST, "an existing rescue request remains unchanged");
 	human.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK((human.collisionFlags & DRIVER_COLL_FLAG_MASK_GRAB_REQUEST) != 0, "a new eligible off-road contact can request rescue immediately");
 	struct Driver partner = human;
 	partner.driverID = 1;
 	partner.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
-	Chaos_ApplyRescueRules(&partner);
+	ApplyRescueAfterGrace(&partner);
 	CTR_TEST_CHECK((partner.collisionFlags & DRIVER_COLL_FLAG_MASK_GRAB_REQUEST) != 0, "the co-op partner can independently request rescue");
 	Chaos_Activate(CHAOS_EFFECT_ANXIOUS_MASK, 1000);
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED | DRIVER_COLL_FLAG_MASK_GRAB_REQUEST, "duplicate activations leave an existing rescue request unchanged");
 	const struct ChaosRuntime saved = sdata->chaosRuntime;
 	s_tracker.gameMode1 |= PAUSE_1;
@@ -3256,15 +3603,15 @@ static void TestAnxiousMask(void)
 	{
 		road.terrain_type = roadTypes[i];
 		human.currBlockTouching = &road;
-		Chaos_ApplyRescueRules(&human);
+		ApplyRescueAfterGrace(&human);
 		CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "ordinary road and ice do not trigger rescue");
 	}
 	road.terrain_type = TERRAIN_ASPHALT;
 	data.MetaDataTerrain[TERRAIN_ASPHALT].speedMultiplier = 257;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "faster-than-neutral terrain does not request rescue");
 	data.MetaDataTerrain[TERRAIN_ASPHALT].speedMultiplier = 255;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK((human.collisionFlags & DRIVER_COLL_FLAG_MASK_GRAB_REQUEST) != 0, "terrain immediately below neutral requests rescue");
 	data.MetaDataTerrain[TERRAIN_ASPHALT].speedMultiplier = 256;
 	human.currBlockTouching = &offRoad;
@@ -3274,41 +3621,71 @@ static void TestAnxiousMask(void)
 	{
 		human.kartState = states[i];
 		human.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
-		Chaos_ApplyRescueRules(&human);
+		ApplyRescueAfterGrace(&human);
 		CTR_TEST_CHECK((human.collisionFlags & DRIVER_COLL_FLAG_MASK_GRAB_REQUEST) != 0, "kart state does not prevent an off-road rescue request");
 	}
 	human.kartState = KS_DRIFTING;
 	human.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
 	human.actionsFlagSet |= ACTION_RACE_FINISHED;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "finished humans do not receive anxious rescues");
 	human.actionsFlagSet &= ~ACTION_RACE_FINISHED;
 	human.driverID = 2;
 	human.actionsFlagSet |= ACTION_BOT;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "bots do not receive anxious rescues");
 	human.driverID = 0;
 	human.actionsFlagSet &= ~ACTION_BOT;
 	s_tracker.gameMode1 |= ADVENTURE_ARENA;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "Adventure hubs retain ordinary off-road driving");
 	s_tracker.gameMode1 &= ~ADVENTURE_ARENA;
 	sdata->chaosRuntime = saved;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK((human.collisionFlags & DRIVER_COLL_FLAG_MASK_GRAB_REQUEST) != 0, "restored Anxious Mask immediately permits drifting off-road rescue");
 	human.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
 	Tick(10000);
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "final activation expiry restores ordinary off-road driving");
 	Chaos_Reset();
 	human.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
-	Chaos_ApplyRescueRules(&human);
+	ApplyRescueAfterGrace(&human);
 	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "reset disables anxious rescue requests");
+}
+
+static void TestAnxiousMaskGrace(void)
+{
+	SetupRace(CHAOS_TRIGGER_EXTERNAL);
+	sdata->chaosSettings.effects[CHAOS_EFFECT_ANXIOUS_MASK] = true;
+	sdata->chaosSettings.enabledCount++;
+	data.MetaDataTerrain[TERRAIN_ASPHALT].speedMultiplier = 256;
+	data.MetaDataTerrain[TERRAIN_GRASS].speedMultiplier = 140;
+	struct QuadBlock road = {.terrain_type = TERRAIN_ASPHALT};
+	struct QuadBlock offRoad = {.terrain_type = TERRAIN_GRASS};
+	struct Driver human = {.driverID = 0, .currBlockTouching = &offRoad, .collisionFlags = DRIVER_COLL_FLAG_GROUNDED};
+	CTR_TEST_SECTION("Anxious Mask waits for continuous slowing contact before rescuing");
+	Chaos_Activate(CHAOS_EFFECT_ANXIOUS_MASK, 10000);
+	human.currBlockTouching = &offRoad;
+	human.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
+	s_tracker.elapsedTimeMS = CHAOS_ANXIOUS_MASK_GRACE_MS - 1;
+	Chaos_ApplyRescueRules(&human);
+	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "a contact shorter than the grace period is ignored");
+	human.currBlockTouching = &road;
+	Chaos_ApplyRescueRules(&human);
+	human.currBlockTouching = &offRoad;
+	Chaos_ApplyRescueRules(&human);
+	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "returning to the road restarts the grace period");
+	s_tracker.elapsedTimeMS = 1;
+	Chaos_ApplyRescueRules(&human);
+	CTR_TEST_CHECK((human.collisionFlags & DRIVER_COLL_FLAG_MASK_GRAB_REQUEST) != 0, "accumulated contact reaching the grace period requests rescue");
+	human.collisionFlags = DRIVER_COLL_FLAG_GROUNDED;
+	Chaos_ApplyRescueRules(&human);
+	CTR_TEST_CHECK_EQ(human.collisionFlags, DRIVER_COLL_FLAG_GROUNDED, "a new rescue needs a fresh grace period");
 }
 
 static void TestExplosiveCrates(void)
 {
-	CTR_TEST_SECTION("Explosive Crates applies one blast per contact and bypasses protections");
+	CTR_TEST_SECTION("Explosive Crates applies one blast per contact and respects protections");
 	SetupRace(CHAOS_TRIGGER_EXTERNAL);
 	sdata->chaosSettings.effects[CHAOS_EFFECT_UNBOXING_GONE_WRONG] = true;
 	sdata->chaosSettings.enabledCount++;
@@ -3320,10 +3697,9 @@ static void TestExplosiveCrates(void)
 	Chaos_ApplyCrateRules(&human, &crate);
 	CTR_TEST_CHECK_EQ(s_crateExplosions, 0, "inactive explosive crates do not create explosions");
 	Chaos_Activate(CHAOS_EFFECT_UNBOXING_GONE_WRONG, 5000);
-	Chaos_Activate(CHAOS_EFFECT_UNBOXING_GONE_WRONG, 1000);
 	CTR_TEST_CHECK_EQ(s_crateExplosions, 0, "activation waits for a crate contact");
 	Chaos_ApplyCrateRules(&human, &crate);
-	CTR_TEST_CHECK_EQ(s_crateExplosions, 1, "overlapping activations cause only one explosion per contact");
+	CTR_TEST_CHECK_EQ(s_crateExplosions, 1, "each contact causes only one explosion");
 	CTR_TEST_CHECK_EQ(s_crateSounds, 1, "a contact plays one explosion sound");
 	CTR_TEST_CHECK(s_lastExplodingCrate == &crate, "the visual explosion uses the contacted crate");
 	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehStuckProc_Tumble_Init, "crate contact selects retail blast damage rather than a spin");
@@ -3334,15 +3710,15 @@ static void TestExplosiveCrates(void)
 	human.actionsFlagSet |= ACTION_MASK_WEAPON;
 	g_config.maskProtectsFromDamage = true;
 	Chaos_ApplyCrateRules(&human, &crate);
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehStuckProc_Tumble_Init, "crate blast damage bypasses a protective mask");
-	CTR_TEST_CHECK((human.actionsFlagSet & ACTION_MASK_WEAPON) != 0, "the blast does not remove the mask");
-	CTR_TEST_CHECK_EQ(s_crateExplosions, 2, "mask protection does not suppress the crate explosion");
+	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == NULL, "a protective mask blocks the crate blast damage");
+	CTR_TEST_CHECK((human.actionsFlagSet & ACTION_MASK_WEAPON) != 0, "the blocked blast does not remove the mask");
+	CTR_TEST_CHECK_EQ(s_crateExplosions, 2, "mask protection does not suppress the crate explosion itself");
 	human.actionsFlagSet &= ~ACTION_MASK_WEAPON;
 	human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
 	human.invincibleTimer = 100;
 	Chaos_ApplyCrateRules(&human, &crate);
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehStuckProc_Tumble_Init, "crate blast damage bypasses invincibility");
-	CTR_TEST_CHECK_EQ(human.invincibleTimer, 100, "the blast preserves the invincibility timer");
+	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == NULL, "invincibility blocks the crate blast damage");
+	CTR_TEST_CHECK_EQ(human.invincibleTimer, 100, "the blocked blast preserves the invincibility timer");
 	human.invincibleTimer = 0;
 	human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
 	struct Shield shield = {0};
@@ -3350,9 +3726,9 @@ static void TestExplosiveCrates(void)
 	struct Instance bubble = {.thread = &shieldThread};
 	human.instBubbleHold = &bubble;
 	Chaos_ApplyCrateRules(&human, &crate);
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehStuckProc_Tumble_Init, "crate blast damage bypasses a shield");
-	CTR_TEST_CHECK_EQ(shield.flags, 0, "the blast does not request a shield pop");
-	CTR_TEST_CHECK(human.instBubbleHold == &bubble, "the blast leaves the shield attached");
+	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == NULL, "a shield blocks the crate blast damage");
+	CTR_TEST_CHECK((shield.flags & SHIELD_FLAG_POP_ON_DAMAGE) != 0, "the shield is consumed through ordinary damage handling");
+	CTR_TEST_CHECK(human.instBubbleHold == NULL, "the absorbed blast detaches the shield");
 
 	CTR_TEST_SECTION("Explosive Crates respects scope, race gates and independent activation expiry");
 	struct Driver bot = {.driverID = 2, .actionsFlagSet = ACTION_BOT};
@@ -3370,13 +3746,10 @@ static void TestExplosiveCrates(void)
 	Chaos_ApplyCrateRules(&human, &crate);
 	CTR_TEST_CHECK_EQ(s_crateExplosions, explosions, "Adventure hubs retain ordinary crates");
 	s_tracker.gameMode1 &= ~ADVENTURE_ARENA;
-	Tick(1000);
+	Tick(5000);
 	human.invincibleTimer = 0;
 	Chaos_ApplyCrateRules(&human, &crate);
-	CTR_TEST_CHECK_EQ(s_crateExplosions, explosions, "the shorter replacement expires without reviving the old effect");
-	Tick(4000);
-	Chaos_ApplyCrateRules(&human, &crate);
-	CTR_TEST_CHECK_EQ(s_crateExplosions, explosions, "the superseded expiry cannot trigger more explosions");
+	CTR_TEST_CHECK_EQ(s_crateExplosions, explosions, "expiry restores harmless crates");
 }
 
 static void TestHardCrates(void)
@@ -3386,41 +3759,61 @@ static void TestHardCrates(void)
 	sdata->chaosSettings.effects[CHAOS_EFFECT_UNBREAKABLE] = true;
 	sdata->chaosSettings.enabledCount++;
 	struct Instance crate = {.scale.x = 0x1000};
-	struct ScratchpadStruct sps = {0};
+	// The crate's hitbox is a 100-unit cylinder at the origin; the kart's own radius is 50.
+	struct BSP hitbox = {.data.hitbox = {.center = {0, 0, 0}, .radius = 100}};
+	struct ScratchpadStruct sps = {.bspHitbox = &hitbox};
 	sps.Input1.modelID = DYNAMIC_PLAYER;
+	sps.Input1.hitRadius = 50;
 	struct Driver human = {.driverID = 0};
 	struct Thread collidingTh = {.object = &human};
-	CTR_TEST_CHECK(!Chaos_IsHardCrateForDriver(&crate, &collidingTh, &sps), "inactive effect leaves crates breakable");
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), CHAOS_HARD_CRATE_NONE, "inactive effect leaves crates breakable");
 	Chaos_Activate(CHAOS_EFFECT_UNBREAKABLE, 5000);
-	CTR_TEST_CHECK(Chaos_IsHardCrateForDriver(&crate, &collidingTh, &sps), "active effect routes an unfinished human into solid collision");
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), COLL_HITBOX_FORCE_SOLID, "active effect routes an unfinished human into solid collision");
+	CTR_TEST_SECTION("Hard Crates blocks only within a reduced share of the crate's own radius");
+	// Reach is 50 + 90 percent of 100 = 140 units; the retail contact would already start at 150.
+	sps.Union.QuadBlockColl.pos = (SVec3){300, 0, 0};
+	sps.Input1.pos = (SVec3){141, 0, 0};
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), COLL_HITBOX_IGNORE, "a contact in the outer ring neither breaks nor blocks the crate");
+	sps.Input1.pos = (SVec3){140, 0, 0};
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), COLL_HITBOX_FORCE_SOLID, "the reduced reach itself blocks the kart");
+	sps.Union.QuadBlockColl.pos = (SVec3){0, 0, 0};
+	sps.Input1.pos = (SVec3){140, 0, 0};
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), COLL_HITBOX_FORCE_SOLID, "a path starting at the center is inside the reach");
+	sps.Union.QuadBlockColl.pos = (SVec3){300, 0, -300};
+	sps.Input1.pos = (SVec3){300, 0, 300};
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), COLL_HITBOX_IGNORE, "a path passing beyond the reach is ignored even though it crosses the retail ring");
+	sps.Union.QuadBlockColl.pos = (SVec3){100, 0, -300};
+	sps.Input1.pos = (SVec3){100, 0, 300};
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), COLL_HITBOX_FORCE_SOLID, "a path that crosses the reduced reach between its endpoints blocks the kart");
+	sps.Union.QuadBlockColl.pos = (SVec3){0, 0, 0};
+	sps.Input1.pos = (SVec3){0, 0, 0};
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), COLL_HITBOX_FORCE_SOLID, "a stationary kart on the crate is handled without dividing by a zero-length path");
 	crate.scale.x = 0;
-	CTR_TEST_CHECK(!Chaos_IsHardCrateForDriver(&crate, &collidingTh, &sps), "invisible crates cannot block the kart");
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), CHAOS_HARD_CRATE_NONE, "invisible crates cannot block the kart");
 	crate.scale.x = 0x1000;
 	sps.Input1.modelID = DYNAMIC_BOMB;
-	CTR_TEST_CHECK(!Chaos_IsHardCrateForDriver(&crate, &collidingTh, &sps), "weapon hits keep the retail crate response");
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), CHAOS_HARD_CRATE_NONE, "weapon hits keep the retail crate response");
 	sps.Input1.modelID = DYNAMIC_PLAYER;
 	struct Driver bot = {.driverID = 2, .actionsFlagSet = ACTION_BOT};
 	struct Driver finished = {.driverID = 0, .actionsFlagSet = ACTION_RACE_FINISHED};
 	collidingTh.object = &bot;
-	CTR_TEST_CHECK(!Chaos_IsHardCrateForDriver(&crate, &collidingTh, &sps), "bots keep retail crates");
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), CHAOS_HARD_CRATE_NONE, "bots keep retail crates");
 	collidingTh.object = &finished;
-	CTR_TEST_CHECK(!Chaos_IsHardCrateForDriver(&crate, &collidingTh, &sps), "finished humans keep retail crates");
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), CHAOS_HARD_CRATE_NONE, "finished humans keep retail crates");
 	collidingTh.object = NULL;
-	CTR_TEST_CHECK(!Chaos_IsHardCrateForDriver(&crate, &collidingTh, &sps), "missing drivers keep retail crates");
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), CHAOS_HARD_CRATE_NONE, "missing drivers keep retail crates");
 	collidingTh.object = &human;
 	s_tracker.gameMode1 |= PAUSE_1;
-	CTR_TEST_CHECK(!Chaos_IsHardCrateForDriver(&crate, &collidingTh, &sps), "pause disables solid crate collisions");
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), CHAOS_HARD_CRATE_NONE, "pause disables solid crate collisions");
 	s_tracker.gameMode1 &= ~PAUSE_1;
 	s_tracker.gameMode1 |= ADVENTURE_ARENA;
-	CTR_TEST_CHECK(!Chaos_IsHardCrateForDriver(&crate, &collidingTh, &sps), "Adventure hubs retain ordinary crates");
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), CHAOS_HARD_CRATE_NONE, "Adventure hubs retain ordinary crates");
 	s_tracker.gameMode1 &= ~ADVENTURE_ARENA;
-	Chaos_Activate(CHAOS_EFFECT_UNBREAKABLE, 1000);
 	Tick(1000);
-	CTR_TEST_CHECK(!Chaos_IsHardCrateForDriver(&crate, &collidingTh, &sps), "the shorter replacement restores breakable crates at its expiry");
 	Tick(4000);
-	CTR_TEST_CHECK(!Chaos_IsHardCrateForDriver(&crate, &collidingTh, &sps), "final expiry restores ordinary crates");
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), CHAOS_HARD_CRATE_NONE, "final expiry restores ordinary crates");
 	Chaos_Reset();
-	CTR_TEST_CHECK(!Chaos_IsHardCrateForDriver(&crate, &collidingTh, &sps), "race reset leaves crates breakable");
+	CTR_TEST_CHECK_EQ(Chaos_HardCrateResponse(&crate, &collidingTh, &sps), CHAOS_HARD_CRATE_NONE, "race reset leaves crates breakable");
 }
 
 static void TestGiantKarts(void)
@@ -3475,11 +3868,11 @@ static void TestGiantKarts(void)
 	Tick(1000);
 	CTR_TEST_CHECK_EQ(human.kartScale, CHAOS_GIANT_SCALE, "pause freezes the enlarged target");
 	s_tracker.gameMode1 &= ~PAUSE_1;
-	Chaos_Activate(CHAOS_EFFECT_BIG_KART_ENERGY, 1000);
-	CTR_TEST_CHECK_EQ(human.kartScale, CHAOS_GIANT_SCALE, "duplicate activation does not compound the scale target");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_BIG_KART_ENERGY, 1000), "an active size effect cannot be refreshed");
+	CTR_TEST_CHECK_EQ(human.kartScale, CHAOS_GIANT_SCALE, "the rejected request keeps the scale target");
 	human.actionsFlagSet |= ACTION_RACE_FINISHED;
-	Tick(1000);
-	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_BIG_KART_ENERGY), "the replacement expiry deactivates Giant Karts without a surviving copy");
+	Tick(10000);
+	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_BIG_KART_ENERGY), "Giant Karts expires at its deadline");
 	CTR_TEST_CHECK_EQ(human.kartScale, 1, "deactivating Giant Karts restores the scale even for a finished human");
 	human.actionsFlagSet &= ~ACTION_RACE_FINISHED;
 	Tick(2000);
@@ -3573,11 +3966,10 @@ static void TestSmallKartEnergy(void)
 	Tick(3000);
 	CTR_TEST_CHECK_EQ(VehPhysForce_ScaleValue(&human, 100), 50, "pause freezes the small-size duration");
 	s_tracker.gameMode1 &= ~PAUSE_1;
-	Chaos_Activate(CHAOS_EFFECT_SMALL_KART_ENERGY, 1000);
-	CTR_TEST_CHECK_EQ(VehPhysForce_ScaleValue(&human, 100), 50, "repeat activation does not compound shrinkage");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_SMALL_KART_ENERGY, 1000), "an active shrink cannot be refreshed");
 	human.actionsFlagSet |= ACTION_RACE_FINISHED;
 	CTR_TEST_CHECK_EQ(VehPhysForce_ScaleValue(&human, 100), 100, "finished humans return to retail dimensions");
-	Tick(1000);
+	Tick(3000);
 	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_SMALL_KART_ENERGY), "Small Kart Energy expires normally");
 	CTR_TEST_CHECK_EQ(human.kartScale, 1, "expiry clears the small target even after finishing");
 	human.actionsFlagSet &= ~ACTION_RACE_FINISHED;
@@ -3824,7 +4216,7 @@ static void TestYouveGotMail(void)
 
 static void TestArenaChampions(void)
 {
-	CTR_TEST_SECTION("Arena Champions scales bot motion to 175 percent without compounding AI state");
+	CTR_TEST_SECTION("Arena Champions scales bot motion to 150 percent without compounding AI state");
 	SetupRace(CHAOS_TRIGGER_EXTERNAL);
 	sdata->chaosSettings.effects[CHAOS_EFFECT_ARENA_CHAMPIONS] = true;
 	sdata->chaosSettings.enabledCount++;
@@ -3852,22 +4244,22 @@ static void TestArenaChampions(void)
 	{
 		bot.botData.aiPhysics.speedLinear = nominalSpeeds[i];
 		const int actualSpeed = Chaos_SpeedForDriver(&bot, bot.botData.aiPhysics.speedLinear);
-		CTR_TEST_CHECK_EQ(actualSpeed, nominalSpeeds[i] * 175 / 100, "bot motion scales to 175 percent through the full retail speed range, including boosted speeds");
-		CTR_TEST_CHECK_EQ(actualSpeed - previousActualSpeed, (nominalSpeeds[i] - previousNominalSpeed) * 175 / 100,
-		                  "the same AI acceleration produces 175 percent of the change in physical speed");
+		CTR_TEST_CHECK_EQ(actualSpeed, nominalSpeeds[i] * 150 / 100, "bot motion scales to 150 percent through the full retail speed range, including boosted speeds");
+		CTR_TEST_CHECK_EQ(actualSpeed - previousActualSpeed, (nominalSpeeds[i] - previousNominalSpeed) * 150 / 100,
+		                  "the same AI acceleration produces 150 percent of the change in physical speed");
 		CTR_TEST_CHECK_EQ(bot.botData.aiPhysics.speedLinear, nominalSpeeds[i], "motion scaling leaves persistent AI speed in retail units");
 		CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&bot, bot.botData.aiPhysics.speedLinear), actualSpeed,
 		                  "repeated motion queries never compound the speed multiplier");
 		previousActualSpeed = actualSpeed;
 		previousNominalSpeed = nominalSpeeds[i];
 	}
-	CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&bot, 501), 876, "fractional bot speeds use the full 175-percent multiplier before truncation");
+	CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&bot, 501), 751, "fractional bot speeds use the full 150-percent multiplier before truncation");
 	CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(human, 9000), 9000, "human driving speed remains unchanged");
 	sdata->chaosSettings.effects[CHAOS_EFFECT_GOTTA_GO_FAST] = true;
 	sdata->chaosSettings.enabledCount++;
 	Chaos_Activate(CHAOS_EFFECT_GOTTA_GO_FAST, 1000);
 	CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(human, 9000), 18000, "human Super Speed can coexist with bot Arena Champions");
-	CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&bot, 9000), 15750, "human Gotta Go Fast leaves the bot's independent 175-percent multiplier intact");
+	CTR_TEST_CHECK_EQ(Chaos_SpeedForDriver(&bot, 9000), 13500, "human Gotta Go Fast leaves the bot's independent 150-percent multiplier intact");
 	human->actionsFlagSet |= ACTION_BOT;
 	CTR_TEST_CHECK(!Chaos_IsActiveForDriver(CHAOS_EFFECT_ARENA_CHAMPIONS, human), "a human-owned slot on autopilot does not become an Arena Champions target");
 	human->actionsFlagSet &= ~ACTION_BOT;
@@ -4082,11 +4474,12 @@ static void TestClassicGTA(void)
 
 static void TestClockCurse(void)
 {
-	CTR_TEST_SECTION("Clock Curse sets the received clock once and bypasses protection");
+	CTR_TEST_SECTION("Clockblocked is an ordinary clock hit and respects protection");
 	SetupRace(CHAOS_TRIGGER_EXTERNAL);
 	sdata->chaosSettings.effects[CHAOS_EFFECT_CLOCKBLOCKED] = true;
 	sdata->chaosSettings.enabledCount++;
 	g_config.maskProtectsFromDamage = true;
+	g_config.clockDurationMultiplier = 100;
 	struct Shield shieldObject = {0};
 	struct Thread shieldThread = {.object = &shieldObject};
 	struct Instance shield = {.thread = &shieldThread};
@@ -4095,141 +4488,73 @@ static void TestClockCurse(void)
 	struct Instance humanInst = {.thread = &humanThread};
 	struct Instance partnerInst = {.thread = &partnerThread};
 	struct Driver human = {
-		.driverID = 0, .actionsFlagSet = ACTION_MASK_WEAPON | ACTION_JUMP_BUTTON_HELD,
-		.invincibleTimer = 1000, .numWumpas = 10, .reserves = 2000, .baseSpeed = 12000,
-		.instSelf = &humanInst,
+		.driverID = 0, .actionsFlagSet = ACTION_MASK_WEAPON, .invincibleTimer = 1000,
+		.numWumpas = 10, .reserves = 2000, .instSelf = &humanInst,
 	};
 	struct Driver partner = {.driverID = 1, .instBubbleHold = &shield, .instSelf = &partnerInst};
 	struct Driver bot = {.driverID = 2, .actionsFlagSet = ACTION_BOT, .clockReceive = 3000};
 	s_tracker.drivers[0] = &human;
 	s_tracker.drivers[1] = &partner;
-	struct GamepadBuffer pad = {.stickLX = 128};
-	int steering = pad.stickLX;
 	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "inactive Clock Curse does not introduce a received clock");
-	CTR_TEST_CHECK_EQ(VehPickState_NewState(&human, 1, NULL, 0), 0, "ordinary damage still respects mask and invincibility protection");
-	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 1000);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 1000, "activation immediately assigns the full clock duration");
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehPhysProc_SpinFirst_Init, "the initial clock spin bypasses mask and invincibility");
-	CTR_TEST_CHECK(partner.funcPtrs[DRIVER_FUNC_INIT] == VehPhysProc_SpinFirst_Init, "the initial clock spin bypasses shields");
+	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "inactive Clockblocked does not introduce a received clock");
+
+	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 1000), "Clockblocked activates");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "Clockblocked is instant and takes no timed slot");
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numInstantNotices, 1, "Clockblocked announces itself like other instant effects");
+	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] != VehPhysProc_SpinFirst_Init, "a masked, invincible human is not spun");
+	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "a protected human receives no clock");
+	CTR_TEST_CHECK(human.actionsFlagSet == ACTION_MASK_WEAPON, "the protecting mask is left in place");
+	CTR_TEST_CHECK_EQ(human.reserves, 2000, "protection also preserves reserves");
+	CTR_TEST_CHECK(partner.instBubbleHold == NULL, "a shield absorbs the clock hit and is consumed");
+	CTR_TEST_CHECK((shieldObject.flags & SHIELD_FLAG_POP_ON_DAMAGE) != 0, "the shield pops through ordinary damage handling");
+	CTR_TEST_CHECK_EQ(partner.clockReceive, 0, "a shielded human receives no clock");
 	CTR_TEST_CHECK_EQ(s_clockSounds, 1, "activation plays the clock sound once for all humans");
-	CTR_TEST_CHECK_EQ(s_squishSounds, 0, "Clock Curse does not use the Giant Karts squish sound");
-	human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == NULL, "continuous slowdown does not repeat the initial hit");
-	CTR_TEST_CHECK_EQ(s_clockSounds, 1, "continuous slowdown does not repeat the clock sound");
-	CTR_TEST_CHECK_EQ(human.clockReceive, 968, "the curse sets the received clock to the remaining Chaos duration");
-	CTR_TEST_CHECK(partner.clockReceive > 32, "the curse also reaches a co-op partner protected by a shield");
-	CTR_TEST_CHECK_EQ(human.actionsFlagSet, ACTION_MASK_WEAPON | ACTION_JUMP_BUTTON_HELD, "bypassing mask protection does not remove the mask or alter jump input");
-	CTR_TEST_CHECK(partner.instBubbleHold == &shield, "bypassing a shield does not consume or detach it");
-	CTR_TEST_CHECK_EQ(shieldObject.flags, 0, "the initial clock hit does not request a shield pop");
-	CTR_TEST_CHECK_EQ(human.invincibleTimer, 1000, "the curse bypasses invincibility without changing its timer");
-	CTR_TEST_CHECK_EQ(human.numWumpas, 10, "the retail spin setup leaves fruit loss to the spin state");
-	CTR_TEST_CHECK_EQ(human.reserves, 0, "the initial clock hit clears reserves through retail damage handling");
-	CTR_TEST_CHECK_EQ(human.baseSpeed, 12000, "Clock Curse leaves speed calculations to the retail clock consumers");
-	CTR_TEST_CHECK_EQ(human.clockFlash, 0, "continuous application does not repeat the weapon's initial flash");
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 936, "the received clock follows the remaining effect time on subsequent frames");
-	partner.clockReceive = 4000;
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(partner.clockReceive, 3968, "a later retail clock counts down without being overwritten by Chaos");
+	CTR_TEST_CHECK_EQ(s_squishSounds, 0, "Clockblocked does not use the Giant Karts squish sound");
+
+	CTR_TEST_SECTION("an unprotected human receives the juiced retail clock");
+	human.actionsFlagSet = 0;
+	human.invincibleTimer = 0;
+	partner.instBubbleHold = NULL;
+	partner.invincibleTimer = 0;
+	partner.funcPtrs[DRIVER_FUNC_INIT] = NULL;
+	g_config.clockDurationMultiplier = 50;
+	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 1000);
+	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehPhysProc_SpinFirst_Init, "an unprotected human spins");
+	CTR_TEST_CHECK_EQ(human.clockReceive, 0x2d00 * 50 / 100, "the clock lasts the juiced duration scaled by the configured multiplier");
+	CTR_TEST_CHECK_EQ(human.clockFlash, 4, "the retail flash is requested");
+	CTR_TEST_CHECK(partner.funcPtrs[DRIVER_FUNC_INIT] == VehPhysProc_SpinFirst_Init, "an unshielded partner spins as well");
+	CTR_TEST_CHECK_EQ(human.reserves, 0, "the hit clears reserves through retail damage handling");
+
+	CTR_TEST_SECTION("Chaos does not own the clock afterwards");
 	human.clockReceive = 9000;
+	TickAndApplyDrivers(32);
+	CTR_TEST_CHECK_EQ(human.clockReceive, 9000 - 32, "only the retail countdown touches the received clock");
 	TickAndApplyDrivers(1000);
-	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_CLOCKBLOCKED), "the curse expires on its independent Chaos timer");
-	CTR_TEST_CHECK_EQ(human.clockReceive, 8000, "curse expiry preserves a longer clock received during the effect");
-	CTR_TEST_CHECK_EQ(partner.clockReceive, 2968, "Chaos expiry leaves a later retail clock intact");
+	CTR_TEST_CHECK_EQ(human.clockReceive, 9000 - 32 - 1000, "Chaos neither rewrites nor restores the clock when its notice expires");
+	TickAndApplyDrivers(CHAOS_ACTIVATION_NOTICE_MS);
+	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numInstantNotices, 0, "the notice expires on its own");
 
-	CTR_TEST_SECTION("reactivated curses replace the clock and remove earlier timers");
-	Chaos_BeginRace(&s_tracker);
+	CTR_TEST_SECTION("Clockblocked respects race gates and driver scope");
+	s_tracker.drivers[2] = &bot;
 	human.clockReceive = 0;
-	partner.clockReceive = 0;
-	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 256);
-	TickAndApplyDrivers(32);
-	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 64);
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 32, "the replacement assigns its own remaining duration");
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 0, "the shorter replacement curse leaves no old entry behind");
-	for (int i = 0; i < 4; i++)
-	{
-		TickAndApplyDrivers(32);
-		CTR_TEST_CHECK_EQ(human.clockReceive, 0, "the superseded activation cannot resume the overwritten clock");
-	}
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK(!Chaos_IsActive(CHAOS_EFFECT_CLOCKBLOCKED), "the last curse expires without a separate restoration step");
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "the received clock reaches zero with the final curse timer");
-	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 60000);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 60000, "a one-off activation stores the full sixty-second duration");
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 59968, "the received clock retains durations above the signed 16-bit range");
-	TickAndApplyDrivers(32000);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 27968, "the full clock counts down across the old signed 16-bit boundary");
-	TickAndApplyDrivers(27968);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "long curses also reach zero at final expiry");
-
-	CTR_TEST_SECTION("Clock Curse respects race gates and driver scope without a separate baseline snapshot");
-	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 5000);
-	s_tracker.elapsedTimeMS = 32;
-	PreparedDriver(&bot, &pad, &steering, bot.actionsFlagSet);
-	CTR_TEST_CHECK_EQ(bot.clockReceive, 3000, "Clock Curse does not change bot clocks");
-	human.clockReceive = 0;
+	partner.actionsFlagSet |= ACTION_RACE_FINISHED;
 	human.actionsFlagSet |= ACTION_RACE_FINISHED;
-	PreparedDriver(&human, &pad, &steering, human.actionsFlagSet);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "finished humans do not receive the curse");
+	human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
+	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 1000);
+	CTR_TEST_CHECK_EQ(bot.clockReceive, 3000, "Clockblocked does not change bot clocks");
+	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "finished humans do not receive the clock");
 	human.actionsFlagSet &= ~ACTION_RACE_FINISHED;
+	partner.actionsFlagSet &= ~ACTION_RACE_FINISHED;
 	s_tracker.gameMode1 |= PAUSE_1;
-	const struct ChaosRuntime saved = sdata->chaosRuntime;
-	TickAndApplyDrivers(5000);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "pause cannot reapply one-off clock damage");
-	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 5000), "pause blocks a new one-off activation");
-	CTR_TEST_CHECK(memcmp(&saved, &sdata->chaosRuntime, sizeof(saved)) == 0, "pause freezes curse lifetimes");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 5000), "pause blocks a new activation");
 	s_tracker.gameMode1 &= ~PAUSE_1;
 	s_tracker.gameMode1 |= ADVENTURE_ARENA;
-	TickAndApplyDrivers(5000);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "Adventure hubs do not receive Clock Curse");
-	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 5000), "Adventure hubs block a new one-off activation");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 5000), "Adventure hubs block a new activation");
 	s_tracker.gameMode1 &= ~ADVENTURE_ARENA;
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "reopening the race gate does not repeat a one-off activation");
-	sdata->chaosRuntime = saved;
-	human.clockReceive = 0;
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "restoring only Chaos runtime does not replay a one-off activation");
-	human.clockReceive = 4000;
-	const int clockBeforeReset = human.clockReceive;
-	Chaos_Reset();
-	TickAndApplyDrivers(32);
-	CTR_TEST_CHECK_EQ(human.clockReceive, clockBeforeReset - 32, "runtime reset leaves the existing received clock to its ordinary countdown");
-
-	CTR_TEST_SECTION("initial Clock Curse damage and audio occur only on successful activations");
-	Chaos_BeginRace(&s_tracker);
-	human.actionsFlagSet |= ACTION_RACE_FINISHED;
-	partner.actionsFlagSet |= ACTION_RACE_FINISHED;
-	human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
-	partner.funcPtrs[DRIVER_FUNC_INIT] = NULL;
-	s_tracker.drivers[2] = &bot;
-	Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 1000);
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == NULL && partner.funcPtrs[DRIVER_FUNC_INIT] == NULL, "the initial hit skips finished humans");
-	CTR_TEST_CHECK(bot.funcPtrs[DRIVER_FUNC_INIT] == NULL, "the initial hit skips bots");
-	human.actionsFlagSet &= ~ACTION_RACE_FINISHED;
-	for (int i = 1; i < CHAOS_MAX_ACTIVATIONS; i++)
-	{
-		human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
-		Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 1000);
-		CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehPhysProc_SpinFirst_Init, "each successful reactivation delivers a new initial hit");
-	}
-	human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
+	CTR_TEST_CHECK_EQ(human.clockReceive, 0, "rejected activations cannot inflict a clock");
 	const int clockSounds = s_clockSounds;
-	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 1000), "reactivation accepts another curse");
-	CTR_TEST_CHECK_EQ(sdata->chaosRuntime.players[0].numActive, 1, "repeated curses still occupy only one slot");
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == VehPhysProc_SpinFirst_Init, "reactivation repeats the one-off clock hit");
-	CTR_TEST_CHECK_EQ(s_clockSounds, clockSounds + 1, "reactivation replays the clock sound once");
-	human.funcPtrs[DRIVER_FUNC_INIT] = NULL;
-	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 0), "invalid reactivation rejects another curse");
-	CTR_TEST_CHECK(human.funcPtrs[DRIVER_FUNC_INIT] == NULL, "rejected activations cannot inflict clock damage");
-	CTR_TEST_CHECK_EQ(s_clockSounds, clockSounds + 1, "rejected activations cannot play clock audio");
-	CTR_TEST_CHECK_EQ(VehPickState_NewState(&partner, 1, NULL, 0), 0, "ordinary damage still respects shield protection");
-	CTR_TEST_CHECK((shieldObject.flags & SHIELD_FLAG_POP_ON_DAMAGE) != 0, "ordinary damage retains retail shield consumption");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_CLOCKBLOCKED, 0), "an invalid duration is rejected");
+	CTR_TEST_CHECK_EQ(s_clockSounds, clockSounds, "rejected activations cannot play clock audio");
 }
 
 static void TestHopInputAndCloudOwnership(void)
@@ -4260,10 +4585,9 @@ static void TestHopInputAndCloudOwnership(void)
 	CTR_TEST_CHECK_EQ(PreparedJump(&driver, 0, BTN_L1, RAIN_CLOUD_EFFECT_NONE, unrelated), unrelated,
 	                  "holding a shoulder cannot refill the buffer during No Hopping");
 	Tick(500);
-	Chaos_Activate(CHAOS_EFFECT_GROUNDED, 1000);
-	Tick(500);
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_GROUNDED, 1000), "active No Hopping cannot be refreshed");
 	CTR_TEST_CHECK_EQ(PreparedJump(&driver, BTN_R1, BTN_R1, RAIN_CLOUD_EFFECT_NONE, unrelated), unrelated,
-	                  "the second independent activation continues blocking hops");
+	                  "the original activation keeps blocking hops");
 	Tick(500);
 	actions = PreparedJump(&driver, BTN_R1, BTN_R1, driver.rainCloudEffect, unrelated);
 	CTR_TEST_CHECK((actions & ACTION_JUMP_BUTTON_HELD) != 0, "hop input resumes on final expiry even while a different cloud effect exists");
@@ -4412,8 +4736,8 @@ static void TestSenileMask(void)
 	Chaos_DrawWrongWayWarnings(&s_tracker);
 	CTR_TEST_CHECK_EQ(s_wrongWayDraws, 2, "false warnings also apply in crystal events without a retail wrong-way HUD path");
 	s_tracker.gameMode1 &= ~CRYSTAL_CHALLENGE;
-	CTR_TEST_CHECK(Chaos_Activate(CHAOS_EFFECT_SENILE_MASK, 1000) && sdata->chaosRuntime.players[0].numActive == 1,
-	    "repeated activation refreshes one timed effect");
+	CTR_TEST_CHECK(!Chaos_Activate(CHAOS_EFFECT_SENILE_MASK, 1000) && sdata->chaosRuntime.players[0].numActive == 1,
+	    "an active warning cannot be refreshed");
 	sdata->XA_State = 0;
 	sdata->voicelineCooldown = 0;
 	s_voicePlayFails = true;
@@ -4489,6 +4813,19 @@ int main(void)
 	TestFreshStart();
 	TestSenileMask();
 	TestAnxiousMask();
+	TestAnxiousMaskGrace();
+	TestOutOfSight();
+	TestRainyDay();
+	TestReturnToSender();
+	TestBottomlessBag();
+	TestXRayVision();
+	TestGhosting();
+	TestNitroFueled();
+	TestWrongKartGame();
+	TestSilentMovie();
+	TestButterfingers();
+	TestTiltPanic();
+	TestVacuumCleaner();
 	TestHopInputAndCloudOwnership();
 	TestDriverApplication();
 	return CtrTest_Summary();
