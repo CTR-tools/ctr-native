@@ -2,43 +2,28 @@
 #include <platform/custom-tracks/native_track_file.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include <platform/custom-tracks/native_track_validate.h>
+#include <platform/native_bytes.h>
 #include <stdlib.h>
 #include <string.h>
 
 enum { TRACK_MAP_VRAM_W = 1024, TRACK_MAP_VRAM_H = 512, TRACK_MAP_ICON_BYTES = 32,
        TRACK_MAP_MAX_FILE = 16 * 1024 * 1024, TRACK_MAP_ICON_TOP = 3, TRACK_MAP_ICON_BOTTOM = 4 };
 
-static unsigned int TrackMap_U16(const unsigned char *p)
-{
-	return p[0] | (unsigned int)p[1] << 8;
-}
-
-static uint32_t TrackMap_U32(const unsigned char *p)
-{
-	return TrackMap_U16(p) | (uint32_t)TrackMap_U16(p + 2) << 16;
-}
-
-static int TrackMap_Range(size_t size, size_t at, size_t count)
-{
-	return at <= size && count <= size - at;
-}
-
 static int TrackMap_Icons(const unsigned char *lev, size_t size, const unsigned char **top, const unsigned char **bottom)
 {
-	if (!NativeTrackValidate_Lev(lev, size) || size < 4 + 0x40) { return 0; }
-	size_t payload = TrackMap_U32(lev);
-	if (payload > size - 4 || payload < 0x40) { return 0; }
-	const unsigned char *base = lev + 4;
-	size_t lookup = TrackMap_U32(base + 0x3c);
-	if (lookup == 0 || !TrackMap_Range(payload, lookup, 16)) { return 0; }
-	uint32_t count = TrackMap_U32(base + lookup), icons = TrackMap_U32(base + lookup + 4);
-	if (count > 4096 || !TrackMap_Range(payload, icons, (size_t)count * TRACK_MAP_ICON_BYTES)) { return 0; }
+	size_t payload;
+	const unsigned char *base = NativeTrackValidate_LevPayload(lev, size, &payload);
+	if (base == NULL) { return 0; }
+	size_t lookup = NativeBytes_ReadLE32(base + 0x3c);
+	if (lookup == 0 || !NativeTrackValidate_Range(payload, lookup, 1, 16)) { return 0; }
+	uint32_t count = NativeBytes_ReadLE32(base + lookup), icons = NativeBytes_ReadLE32(base + lookup + 4);
+	if (count > 4096 || !NativeTrackValidate_Range(payload, icons, count, TRACK_MAP_ICON_BYTES)) { return 0; }
 	*top = NULL;
 	*bottom = NULL;
 	for (uint32_t i = 0; i < count; i++)
 	{
 		const unsigned char *icon = base + icons + i * TRACK_MAP_ICON_BYTES;
-		uint32_t id = TrackMap_U32(icon + 16);
+		uint32_t id = NativeBytes_ReadLE32(icon + 16);
 		const unsigned char **target = id == TRACK_MAP_ICON_TOP ? top : id == TRACK_MAP_ICON_BOTTOM ? bottom : NULL;
 		if (target != NULL)
 		{
@@ -51,14 +36,14 @@ static int TrackMap_Icons(const unsigned char *lev, size_t size, const unsigned 
 
 static void TrackMap_VramImage(uint16_t *vram, unsigned char *present, const unsigned char *image)
 {
-	unsigned int x = TrackMap_U16(image + 12), y = TrackMap_U16(image + 14);
-	unsigned int width = TrackMap_U16(image + 16), height = TrackMap_U16(image + 18);
+	unsigned int x = NativeBytes_ReadLE16(image + 12), y = NativeBytes_ReadLE16(image + 14);
+	unsigned int width = NativeBytes_ReadLE16(image + 16), height = NativeBytes_ReadLE16(image + 18);
 	for (unsigned int row = 0; row < height; row++)
 	{
 		for (unsigned int col = 0; col < width; col++)
 		{
 			size_t target = (size_t)(y + row) * TRACK_MAP_VRAM_W + x + col;
-			vram[target] = (uint16_t)TrackMap_U16(image + 20 + ((size_t)row * width + col) * 2);
+			vram[target] = (uint16_t)NativeBytes_ReadLE16(image + 20 + ((size_t)row * width + col) * 2);
 			present[target] = 1;
 		}
 	}
@@ -67,7 +52,7 @@ static void TrackMap_VramImage(uint16_t *vram, unsigned char *present, const uns
 static int TrackMap_Pixel(const uint16_t *vram, const unsigned char *present, const unsigned char *layout,
                           unsigned int u, unsigned int v, uint16_t *color)
 {
-	unsigned int clut = TrackMap_U16(layout + 2), page = TrackMap_U16(layout + 6);
+	unsigned int clut = NativeBytes_ReadLE16(layout + 2), page = NativeBytes_ReadLE16(layout + 6);
 	unsigned int depth = page >> 7 & 3;
 	if (depth > 2 || u > 255 || v > 255) { return 0; }
 	unsigned int x = (page & 15) * 64 + (depth == 0 ? u / 4 : depth == 1 ? u / 2 : u);
@@ -115,11 +100,11 @@ int NativeTrackMap_Decode(struct NativeTrackMap *out, const void *levData, size_
 	uint16_t *vram = calloc(pixels, sizeof(*vram));
 	unsigned char *present = calloc(pixels, 1);
 	if (vram == NULL || present == NULL) { free(vram); free(present); return 0; }
-	if (TrackMap_U32(vrm) == 0x20)
+	if (NativeBytes_ReadLE32(vrm) == 0x20)
 	{
-		for (size_t at = 4; TrackMap_U32(vrm + at) != 0;)
+		for (size_t at = 4; NativeBytes_ReadLE32(vrm + at) != 0;)
 		{
-			size_t length = TrackMap_U32(vrm + at) & ~UINT32_C(3);
+			size_t length = NativeBytes_ReadLE32(vrm + at) & ~UINT32_C(3);
 			at += 4;
 			TrackMap_VramImage(vram, present, vrm + at);
 			at += length;

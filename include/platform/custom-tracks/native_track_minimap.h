@@ -1,0 +1,34 @@
+#ifndef CTR_NATIVE_TRACK_MINIMAP_H
+#define CTR_NATIVE_TRACK_MINIMAP_H
+
+#include <platform/custom-tracks/native_track_map.h>
+#include <stdbool.h>
+
+enum NativeTrackMinimapStyle
+{
+	/* The surfaces that do not slow a kart, around the track's route. */
+	NATIVE_TRACK_MINIMAP_DETAILED,
+	/* The route alone. */
+	NATIVE_TRACK_MINIMAP_SIMPLE,
+	NATIVE_TRACK_MINIMAP_STYLES,
+};
+
+struct NativeTrackMinimap
+{
+	struct NativeTrackMap map;
+	/* A quarter-turn mode of struct UIMap. */
+	int mode;
+	/* World X and Z covered by the whole image, before the rotation. */
+	short worldStartX, worldStartY, worldEndX, worldEndY;
+};
+
+typedef bool (*NativeTrackMinimapSlowTerrain)(unsigned int terrain);
+
+/* Draws every style from a LEV file's geometry. */
+bool NativeTrackMinimap_Generate(struct NativeTrackMinimap maps[NATIVE_TRACK_MINIMAP_STYLES], const void *lev, size_t size,
+                                 NativeTrackMinimapSlowTerrain isSlow);
+/* One file holds every style with its projection, so they cannot drift apart. */
+bool NativeTrackMinimap_Save(const char *path, const struct NativeTrackMinimap maps[NATIVE_TRACK_MINIMAP_STYLES]);
+bool NativeTrackMinimap_Read(const char *path, enum NativeTrackMinimapStyle style, struct NativeTrackMinimap *map);
+
+#endif
