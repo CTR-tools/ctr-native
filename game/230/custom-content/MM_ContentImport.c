@@ -16,8 +16,10 @@
 #include "../menu-helpers/MM_CharacterModels.c"
 #include "../menu-helpers/MM_CharacterVoices.c"
 
-enum ContentImportState { CONTENT_IMPORT_CLOSED, CONTENT_IMPORT_CHOOSING, CONTENT_IMPORT_PATCHING, CONTENT_IMPORT_REVIEW, CONTENT_IMPORT_CHARACTER_REVIEW, CONTENT_IMPORT_INSTALLING, CONTENT_IMPORT_DISCARDING, CONTENT_IMPORT_DISCARD_FAILED, CONTENT_IMPORT_RESULT };
+enum ContentImportState { CONTENT_IMPORT_CLOSED, CONTENT_IMPORT_CHOOSING, CONTENT_IMPORT_PATCHING, CONTENT_IMPORT_PREVIEWS, CONTENT_IMPORT_REVIEW, CONTENT_IMPORT_CHARACTER_REVIEW, CONTENT_IMPORT_INSTALLING, CONTENT_IMPORT_DISCARDING, CONTENT_IMPORT_DISCARD_FAILED, CONTENT_IMPORT_RESULT };
 static enum ContentImportState s_contentImportState;
+/* The review to return to while installation waits for the previews. */
+static enum ContentImportState s_contentImportWaiting;
 static enum ExpandedLngString s_contentImportMessage;
 static bool s_contentImportIsPatch;
 static enum ContentImportFolder s_contentImportFolder;
@@ -40,7 +42,8 @@ static void MM_ContentImport_ReviewClose(void)
 
 void MM_ContentImport_Reset(void)
 {
-	if (s_contentImportState == CONTENT_IMPORT_REVIEW || s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW)
+	if (s_contentImportState == CONTENT_IMPORT_PREVIEWS || s_contentImportState == CONTENT_IMPORT_REVIEW ||
+	    s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW)
 	{
 		MM_ContentImport_ReviewClose();
 		NativeContentPatch_ReviewDiscard();
@@ -103,12 +106,30 @@ static void MM_ContentImport_ReviewOpen(void)
 
 static void MM_ContentImport_Discard(void)
 {
+	// A running capture holds files open in the folder about to be removed.
+	TrackImportPreviews_Interrupt();
 	if (NativeContentPatch_ReviewDiscardStart())
 	{
 		MM_ContentImport_ReviewClose();
 		s_contentImportState = CONTENT_IMPORT_DISCARDING;
 	}
 	else { s_contentImportMessage = LNG_EXPANDED_TRACKS_DISCARD_FAILED; }
+}
+
+// The reviewed folder cannot move while a capture is using it.
+static void MM_ContentImport_Commit(void)
+{
+	if (s_previewPending)
+	{
+		s_contentImportWaiting = s_contentImportState;
+		s_contentImportState = CONTENT_IMPORT_PREVIEWS;
+	}
+	else if (NativeContentPatch_ReviewCommitStart())
+	{
+		if (s_contentImportState == CONTENT_IMPORT_REVIEW) { MusicPreview_Restore(); }
+		s_contentImportState = CONTENT_IMPORT_INSTALLING;
+	}
+	else { s_contentImportMessage = LNG_EXPANDED_TRACKS_START_FAILED; }
 }
 
 static void MM_ContentImport_ConfirmTracks(int included)
@@ -119,15 +140,13 @@ static void MM_ContentImport_ConfirmTracks(int included)
 		MM_ContentImport_OpenCharacterReview();
 	}
 	else if (included == 0) { s_contentImportMessage = LNG_EXPANDED_TRACKS_SELECT_ONE; OtherFX_Play(2, 1); }
-	else if (NativeContentPatch_ReviewCommitStart()) { MusicPreview_Restore(); s_contentImportState = CONTENT_IMPORT_INSTALLING; }
-	else { s_contentImportMessage = LNG_EXPANDED_TRACKS_START_FAILED; }
+	else { MM_ContentImport_Commit(); }
 }
 
 static void MM_ContentImport_ConfirmCharacters(void)
 {
 	if (NativeContentPatch_IncludedCharacterCount() == 0 && MM_TrackImport_IncludedCount() == 0) { s_contentImportMessage = LNG_EXPANDED_CONTENT_SELECT_ONE; OtherFX_Play(2, 1); }
-	else if (NativeContentPatch_ReviewCommitStart()) { s_contentImportState = CONTENT_IMPORT_INSTALLING; }
-	else { s_contentImportMessage = LNG_EXPANDED_TRACKS_START_FAILED; }
+	else { MM_ContentImport_Commit(); }
 }
 
 void MM_ContentImport_OpenFolder(enum ContentImportFolder folder)
@@ -225,14 +244,29 @@ int MM_ContentImport_Update(u32 buttons)
 			s_contentImportState = CONTENT_IMPORT_RESULT;
 		}
 	}
+	else if (s_contentImportState == CONTENT_IMPORT_PREVIEWS)
+	{
+		TrackImportPreviews_Update();
+		if (FullScreenMenu_Back(buttons)) { s_contentImportState = s_contentImportWaiting; }
+		else if (!s_previewPending)
+		{
+			s_contentImportState = s_contentImportWaiting;
+			MM_ContentImport_Commit();
+		}
+	}
 	else if (s_contentImportState == CONTENT_IMPORT_REVIEW)
 	{
 		MM_TrackImport_ReviewUpdate(buttons);
-		if (s_contentImportState == CONTENT_IMPORT_REVIEW) { MM_TrackImport_PreviewMusic(); }
+		if (s_contentImportState == CONTENT_IMPORT_REVIEW)
+		{
+			MM_TrackImport_PreviewMusic();
+			TrackImportPreviews_Update();
+		}
 	}
 	else if (s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW)
 	{
 		ContentImport_UpdateCharacter(buttons);
+		if (s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW) { TrackImportPreviews_Update(); }
 	}
 	else if (s_contentImportState == CONTENT_IMPORT_INSTALLING)
 	{
@@ -285,6 +319,7 @@ int MM_ContentImport_Update(u32 buttons)
 
 const char *MM_ContentImport_Message(void)
 {
+	if (s_contentImportState == CONTENT_IMPORT_PREVIEWS) { return TrackImportPreviews_Message(); }
 	if (s_contentImportState == CONTENT_IMPORT_PATCHING || s_contentImportState == CONTENT_IMPORT_INSTALLING || s_contentImportState == CONTENT_IMPORT_DISCARDING)
 	{
 		return MM_ContentImport_ResolveMessage(NativeContentPatch_Message());

@@ -154,6 +154,27 @@ static struct RectMenu *s_chaosCaller;
 static void ConfigMenuTest_Save(void);
 #define NativeConfig_Save ConfigMenuTest_Save
 #include <game/230/custom-content/MM_CustomContent.c>
+
+int NativeFileDialog_OpenImage(void) { return 0; }
+bool NativeTrackPreview_StartCapture(const struct NativeTrackMetadata *track) { (void)track; return false; }
+enum NativeTrackPreviewCapture NativeTrackPreview_PollCapture(void) { return NATIVE_TRACK_PREVIEW_CAPTURE_IDLE; }
+void NativeTrackPreview_CancelCapture(void) {}
+bool NativeTrackPreview_StartAcquire(const struct NativeTrackMetadata *track) { (void)track; return false; }
+int NativeTrackPreview_Exists(const struct NativeTrackMetadata *track) { (void)track; return 1; }
+enum NativeFolderDialogResult NativeFolderDialog_Result(void) { return NATIVE_FOLDER_DIALOG_CANCELLED; }
+const char *NativeFolderDialog_Path(void) { return ""; }
+int NativeTrackPreview_Import(const struct NativeTrackMetadata *track, const char *source)
+{
+	(void)track;
+	(void)source;
+	return 0;
+}
+static int s_previewWindowLoads;
+void MM_TrackPreview_LoadWindow(const struct NativeTrackMetadata *track) { (void)track; s_previewWindowLoads++; }
+void MM_TrackPreview_DrawWindow(const RECT *window)
+{
+	(void)window;
+}
 #include <game/230/custom-characters/MM_CustomCharacters.c>
 #include <game/230/config/MM_ProfileMenu.c>
 #include <game/230/config/MM_ConfigMenu.c>

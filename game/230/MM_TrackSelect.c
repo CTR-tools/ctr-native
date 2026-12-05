@@ -6,6 +6,7 @@
 #include <text/content_text.h>
 #include <level_info.h>
 #include <widescreen.h>
+#include "menu-helpers/MM_TrackPreviewImage.c"
 #include <stdlib.h>
 #include <game/custom-characters/character_records.h>
 
@@ -21,15 +22,9 @@ enum
 	MM_TRACK_VIDEO_PREVIEW_WAIT_FRAMES = 21,
 	MM_TRACK_VIDEO_WIDTH = 0xb0,
 	MM_TRACK_VIDEO_HEIGHT = 0x4b,
-	MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X = 3,
-	MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y = 2,
-	MM_TRACK_VIDEO_FRAME_WIDTH = 0xaa,
-	MM_TRACK_VIDEO_FRAME_HEIGHT = 0x47,
 	MM_TRACK_VIDEO_FLAGS = MM_VIDEO_FLAG_LOOP,
-	MM_TRACK_VIDEO_ICON_INDEX = 0x3f,
 	MM_TRACK_VIDEO_SCREEN_W = 0x200,
 	MM_TRACK_VIDEO_SCREEN_H = 0xd8,
-	MM_TRACK_PREVIEW_ORIGINAL_ASPECT_FACTOR = 1000,
 	MM_TRACK_SELECT_BATTLE_TRACK_COUNT = 7,
 	MM_TRACK_SELECT_ARCADE_TRACK_COUNT = 18,
 	MM_TRACK_SELECT_COMBINED_BATTLE_TRACK_COUNT = MM_TRACK_SELECT_BATTLE_TRACK_COUNT + MM_TRACK_SELECT_ARCADE_TRACK_COUNT,
@@ -63,6 +58,7 @@ enum
 	MM_TRACK_SELECT_TITLE_TO_MAP_Y = 0x22,
 	MM_TRACK_SELECT_MAP_CENTER_Y_OFFSET = 0x49,
 	MM_TRACK_SELECT_INPUT_BACK = BTN_TRIANGLE | BTN_SQUARE_one,
+	MM_TRACK_VIDEO_ICON_INDEX = 0x3f,
 };
 
 #define MM_TRACK_GAME_TRACKER(page) CTR_PSX_PAGE_LVALUE(struct GameTracker *, page, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)
@@ -72,6 +68,7 @@ static struct MainMenu_LevelRow *s_raceTracks;
 static s16 s_raceTrackCount;
 static int s_previewTrackID = -1;
 static int s_previewLoaded;
+static struct NativeTrackPreviewImage s_previewImage;
 static struct NativeTrackMap s_customMap;
 static struct Icon s_customMapIcons[2];
 static int s_customMapTrackID = -1;
@@ -297,48 +294,11 @@ void MM_TrackSelect_Video_State(b32 resetPreview)
 
 #include <platform/native_str.h>
 
-static void MM_TrackSelect_Video_DrawNativePreview(RECT *r, s32 srcX, s32 srcY, int opaque)
+// The picture area inside the video box.
+static RECT MM_TrackSelect_VideoPicture(const RECT *box)
 {
-	u32 *prim;
-	u32 *ot;
-	u32 oldTag;
-	u32 *nextPrim;
-	struct GameTracker *gGT = sdata_static.gGT;
-	prim = (u32 *)gGT->backBuffer->primMem.cursor;
-	ot = gGT->pushBuffer_UI.ptrOT;
-	oldTag = (u32)*ot;
-	struct DisplayBlurTile tile[2] = {
-	    {
-	        .srcX = (s16)srcX,
-	        .srcY = (s16)srcY,
-	        .srcW = MM_TRACK_VIDEO_FRAME_WIDTH,
-	        .srcH = MM_TRACK_VIDEO_FRAME_HEIGHT,
-	        .dstX = (s16)(r->x + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X),
-	        .dstY = (s16)(r->y + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y),
-	        .dstW = MM_TRACK_VIDEO_FRAME_WIDTH,
-	        .dstH = MM_TRACK_VIDEO_FRAME_HEIGHT,
-	    },
-	};
-
-	// NOTE(aalhendi): Retail copies decoded MDEC output with MoveImage. Native
-	// presents menus from queued primitives, so draw the same VRAM rectangle as
-	// a 16-bit textured quad instead of relying on a CPU-side VRAM copy.
-	*ot = (u32)CtrGpu_PrimToOTLink24(prim);
-	nextPrim = DISPLAY_Blur_SubFunc(prim, &tile[0]);
-	const int centerX = r->x + r->w / 2;
-	for (POLY_FT4 *poly = (POLY_FT4 *)prim; poly < (POLY_FT4 *)nextPrim; poly++)
-	{
-		poly->x0 = centerX + Widescreen_ScaleWidth(poly->x0 - centerX);
-		poly->x1 = centerX + Widescreen_ScaleWidth(poly->x1 - centerX);
-		poly->x2 = centerX + Widescreen_ScaleWidth(poly->x2 - centerX);
-		poly->x3 = centerX + Widescreen_ScaleWidth(poly->x3 - centerX);
-		if (opaque)
-		{
-			poly->code &= (u8)~2;
-		}
-	}
-	((POLY_FT4 *)nextPrim - 1)->tag = CtrGpu_PackOTTag(oldTag, 0x09000000);
-	gGT->backBuffer->primMem.cursor = nextPrim;
+	return (RECT){(s16)(box->x + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X), (s16)(box->y + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y),
+	              MM_TRACK_VIDEO_FRAME_WIDTH, MM_TRACK_VIDEO_FRAME_HEIGHT};
 }
 
 void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s16 trackIndex, s32 stopVideo, u16 rectFlags)
@@ -360,23 +320,17 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 		MM_TRACK_VIDEO_STATE_CURR = MM_TRACK_VIDEO_ICON;
 		MM_TRACK_VIDEO_STATE_PREV = MM_TRACK_VIDEO_ICON;
 		int drawn = 0;
-		struct Icon *icon = GAME_TRACKER->ptrIcons[MM_TRACK_VIDEO_ICON_INDEX];
-		if (icon != NULL)
+		if (s_previewTrackID != selectMenu[trackIndex].levID || (s_previewLoaded && !NativeTrackPreview_IsCurrent(&s_previewImage)))
 		{
-			u16 tpage = icon->texLayout.tpage;
-			int srcX = icon->texLayout.u0 + (tpage & 0xf) * 0x40 + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X;
-			int srcY = icon->texLayout.v0 + (tpage & 0x10) * 0x10 + ((tpage & 0x800) >> 2) + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y;
-			if (s_previewTrackID != selectMenu[trackIndex].levID)
-			{
-				s_previewTrackID = selectMenu[trackIndex].levID;
-				s_previewLoaded = NativeTrackPreview_Load(s_previewTrackID, srcX, srcY, MM_TRACK_VIDEO_FRAME_WIDTH, MM_TRACK_VIDEO_FRAME_HEIGHT,
-				                                         MM_TRACK_PREVIEW_ORIGINAL_ASPECT_FACTOR);
-			}
-			if (s_previewLoaded && r->x >= 0 && r->y >= 0 && r->x + r->w <= MM_TRACK_VIDEO_SCREEN_W && r->y + r->h <= MM_TRACK_VIDEO_SCREEN_H)
-			{
-				MM_TrackSelect_Video_DrawNativePreview(r, srcX, srcY, 1);
- 				drawn = 1;
-			}
+			s_previewTrackID = selectMenu[trackIndex].levID;
+			s_previewLoaded = TrackPreviewImage_Load(NativeTrackRegistry_Get(NativeTrackLibrary_Current(), s_previewTrackID), &s_previewImage);
+		}
+		if (s_previewLoaded)
+		{
+			RECT target = MM_TrackSelect_VideoPicture(r);
+			// The widescreen squeeze stays centred on the video box.
+			TrackPreviewImage_DrawCustom(&target, &s_previewImage, r->x + r->w / 2);
+			drawn = 1;
 		}
 		if (!drawn)
 		{
@@ -431,7 +385,9 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 
 			if (MM_TRACK_VIDEO_STATE_CURR == MM_TRACK_VIDEO_PLAYING)
 			{
-				MM_TrackSelect_Video_DrawNativePreview(r, srcX + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X, srcY + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y, 0);
+				RECT target = MM_TrackSelect_VideoPicture(r);
+				TrackPreviewImage_Draw(&target, srcX + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X, srcY + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y,
+				                       r->x + r->w / 2);
 			}
 		}
 	}

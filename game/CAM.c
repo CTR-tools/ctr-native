@@ -1813,7 +1813,7 @@ void CAM_ThTick(struct Thread *t)
 		return;
 	}
 
-	if (((((gGT->gameMode1 & (PAUSE_ALL | START_OF_RACE | MAIN_MENU | GAME_CUTSCENE)) == 0) && (d->instSelf->thread->funcThTick == 0)) &&
+	if (((((gGT->gameMode1 & (PAUSE_ALL | START_OF_RACE | MAIN_MENU | GAME_CUTSCENE)) == 0) && (d->instSelf->thread->funcThTick == 0 && !MM_TrackPreviewCapture_SceneOnly())) &&
 	     ((d->actionsFlagSet & ACTION_BOT) == 0)) &&
 	    (((d->kartState != KS_WARP_PAD && (d->kartState != KS_FREEZE)) &&
 	      (((gGT->gameMode2 & 4) == 0 && ((sdata->gGamepads->gamepad[cDC->cameraID].buttonsTapped & BTN_L2_one) != 0))))))

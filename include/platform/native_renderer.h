@@ -3,6 +3,8 @@
 
 #include <platform/native_renderer_types.h>
 
+// Call before initialising, for a run that must never show a window.
+void NativeRenderer_RequestHiddenWindow(void);
 int NativeRenderer_InitialiseRender(char *windowName, int width, int height, int fullscreen);
 int NativeRenderer_InitialisePSX(void);
 void NativeRenderer_Shutdown(void);
@@ -32,6 +34,14 @@ void NativeRenderer_CopyVRAM(u16 *src, int x, int y, int w, int h, int dstX, int
 void NativeRenderer_ReadVRAM(u16 *dst, int x, int y, int dstW, int dstH);
 void NativeRenderer_UpdateVRAM(void);
 u32 NativeRenderer_UploadTrackMap(const u16 *pixels);
+// The one full colour track preview texture, replaced by each upload. 0 on failure.
+unsigned int NativeRenderer_UploadTrackPreview(const unsigned char *rgb, int pitch, int width, int height);
+struct SDL_Surface;
+// Keeps a copy of the next finished game frame, cropped to 4:3.
+void NativeRenderer_RequestFrameCapture(void);
+void NativeRenderer_CaptureFrameIfRequested(void);
+// Transfers the captured RGB frame to the caller, or NULL if none was taken.
+struct SDL_Surface *NativeRenderer_TakeFrameCapture(int width, int height);
 u32 NativeRenderer_UploadCharacterIcon(const u16 *pixels);
 // Uploaded icon handles remain valid until this reset or renderer shutdown.
 void NativeRenderer_ClearCharacterIcons(void);

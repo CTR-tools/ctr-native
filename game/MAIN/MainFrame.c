@@ -324,7 +324,7 @@ void MainFrame_GameLogic(struct GameTracker *gGT, struct GamepadSystem *gGamepad
 						{
 							// if PLYR converted to robotcar at end of race,
 							// dont run funcPtrs from inside driver struct
-							if (psVar12->funcThTick != 0 || Chaos_ShouldFreezeThread(psVar12))
+							if (psVar12->funcThTick != 0 || Chaos_ShouldFreezeThread(psVar12) || MM_TrackPreviewCapture_SceneOnly())
 							{
 								continue;
 							}
@@ -442,7 +442,7 @@ void MainFrame_GameLogic(struct GameTracker *gGT, struct GamepadSystem *gGamepad
 		}
 		else if (gGT->cooldownFromUnpauseUntilPause == 0)
 		{
-			if ((uVar3 & (GAME_CUTSCENE | END_OF_RACE | MAIN_MENU)) == 0)
+			if ((uVar3 & (GAME_CUTSCENE | END_OF_RACE | MAIN_MENU)) == 0 && !MM_TrackPreviewCapture_SceneOnly())
 			{
 				if (sdata->ptrActiveMenu == 0)
 				{

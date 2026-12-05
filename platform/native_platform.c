@@ -17,6 +17,7 @@
 #include <SDL3/SDL.h>
 #include <platform/native_folder_dialog.h>
 #include <platform/custom-content/native_content_patch.h>
+#include <platform/custom-tracks/native_track_preview.h>
 #include <SDL3/SDL_main.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -70,17 +71,30 @@ enum NativeFolderDialogResult NativeFolderDialog_Result(void)
 	return (enum NativeFolderDialogResult)SDL_GetAtomicInt(&s_folderDialogResult);
 }
 
-int NativeFileDialog_OpenPatch(void)
+/* One file at a time, with a single filter. */
+static int NativeFileDialog_Open(const SDL_DialogFileFilter *filter)
 {
-	static const SDL_DialogFileFilter filters[] = {{"Xdelta patch", "xdelta"}};
 	if (g_window == NULL)
 	{
 		return 0;
 	}
 	s_folderDialogPath[0] = '\0';
 	SDL_SetAtomicInt(&s_folderDialogResult, NATIVE_FOLDER_DIALOG_PENDING);
-	SDL_ShowOpenFileDialog(NativeFolderDialog_Callback, NULL, g_window, filters, 1, NULL, false);
+	SDL_ShowOpenFileDialog(NativeFolderDialog_Callback, NULL, g_window, filter, 1, NULL, false);
 	return 1;
+}
+
+int NativeFileDialog_OpenPatch(void)
+{
+	/* SDL reads the filter after this returns. */
+	static const SDL_DialogFileFilter filter = {"Xdelta patch", "xdelta"};
+	return NativeFileDialog_Open(&filter);
+}
+
+int NativeFileDialog_OpenImage(void)
+{
+	static const SDL_DialogFileFilter filter = {"Image", "png;jpg;jpeg;bmp"};
+	return NativeFileDialog_Open(&filter);
 }
 
 const char *NativeFolderDialog_Path(void)
@@ -347,6 +361,8 @@ void Platform_Shutdown(void)
 	}
 
 	s_platformInitialized = 0;
+	// A preview helper must not outlive the game, or hold the review folder open.
+	NativeTrackPreview_CancelCapture();
 #if defined(CTR_INTERNAL)
 	NativeRenderer_FinishGpuMeasurements();
 	NativePerf_Shutdown();
@@ -427,6 +443,7 @@ void Platform_EndScene(void)
 	s_platformBeginScene = 0;
 
 	NativeRenderer_EndScene();
+	NativeRenderer_CaptureFrameIfRequested();
 
 	if (s_pinnedVramDisplayFrames > 0)
 	{
@@ -629,6 +646,12 @@ int NikoGetEnterKey(void)
 global_variable u64 s_nextVBlankCounter = 0;
 global_variable u64 s_vblankRemainder = 0;
 global_variable int s_nativeVBlankCount = 0;
+global_variable bool s_unpacedVBlanks = false;
+
+void Platform_RequestUnpacedVBlanks(void)
+{
+	s_unpacedVBlanks = true;
+}
 
 internal u64 Native_CounterFromMicroseconds(u64 freq, u64 microseconds)
 {
@@ -724,6 +747,11 @@ internal int Native_CatchUpDueVBlanks(void)
 {
 	int emittedVBlanks = 0;
 
+	if (s_unpacedVBlanks)
+	{
+		return 0;
+	}
+
 	Native_EnsureVBlankTarget();
 
 	// NOTE(aalhendi): Native host stalls can be much longer than retail frame
@@ -774,6 +802,12 @@ internal int Native_CatchUpDueVBlanks(void)
 
 internal void Native_WaitAndEmitVBlank(void)
 {
+	if (s_unpacedVBlanks)
+	{
+		Native_EmitVBlank();
+		return;
+	}
+
 	Native_EnsureVBlankTarget();
 	Native_WaitUntilVBlankTarget();
 	Native_EmitVBlank();

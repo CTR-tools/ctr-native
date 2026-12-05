@@ -27,6 +27,8 @@
 #include "platform/native_memory.h"
 #include "platform/native_memtrack.h"
 #include "platform/native_perf.h"
+#include "platform/custom-tracks/native_track_preview.h"
+#include "platform/native_renderer.h"
 #include "platform/native_replay_scheduler.h"
 #include "platform/native_savestate.h"
 
@@ -168,6 +170,13 @@ int main(int argc, char *argv[])
 		}
 	}
 
+	if (!NativeTrackPreview_ParseCaptureArgs(argc, argv))
+	{
+		fprintf(stderr, NATIVE_LOG_PREFIX NATIVE_TRACK_PREVIEW_CAPTURE_ARG " needs a track folder\n");
+		return NativeConsole_Return(1);
+	}
+	const bool capturingPreview = NativeTrackPreview_CaptureDirectory() != NULL;
+
 	printf(NATIVE_LOG_PREFIX "Starting...\n");
 	fflush(stdout);
 
@@ -213,7 +222,29 @@ int main(int argc, char *argv[])
 	}
 #endif
 
-Platform_Init("Crash Team Racing Expanded", 800, 600);
+	if (capturingPreview)
+	{
+		// These stay in memory: a helper never saves settings.
+		g_config.skipIntro = true;
+		g_config.fullscreen = false;
+		g_config.aspectRatio = 0;
+		NativeConfig_DisableSave();
+		if (!NativeTrackPreview_Acquiring())
+		{
+			g_config.vsync = false;
+			g_config.renderScale = 0;
+			NativeRenderer_RequestHiddenWindow();
+			Platform_RequestUnpacedVBlanks();
+		}
+		SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
+		SDL_SetHintWithPriority(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "0", SDL_HINT_OVERRIDE);
+		// Its own title keeps it off the running game's log file.
+		Platform_Init("Crash Team Racing Expanded Capture", NATIVE_TRACK_PREVIEW_WIDTH, NATIVE_TRACK_PREVIEW_HEIGHT);
+	}
+	else
+	{
+		Platform_Init("Crash Team Racing Expanded", 800, 600);
+	}
 
 #if defined(CTR_INTERNAL)
 	if (NativePerf_ConfigureFromArgs(argc, argv) != 0)

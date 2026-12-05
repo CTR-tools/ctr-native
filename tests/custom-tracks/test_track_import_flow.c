@@ -3,6 +3,7 @@
 #include <common.h>
 #include <platform/native_folder_dialog.h>
 #include <platform/custom-tracks/native_track_library.h>
+#include <platform/custom-tracks/native_track_preview.h>
 #include <platform/custom-content/native_content_patch.h>
 #include <platform/text/native_text_edit.h>
 #include <custom-tracks/track_import_view.h>
@@ -49,14 +50,15 @@ static char s_lastTitle[256], s_lastAuthor[256];
 static enum NativeTextEditResult s_editResult;
 static size_t s_characterLimit;
 static const char *s_editValue;
-static int s_previewRetail, s_previewRestores;
+static int s_previewRetail, s_previewRestores, s_previewRequestsSinceRestore;
 static char s_previewIdentity[256];
 void MusicPreview_Request(int retail, const struct NativeTrackMetadata *track)
 {
 	s_previewRetail = retail;
+	s_previewRequestsSinceRestore++;
 	snprintf(s_previewIdentity, sizeof(s_previewIdentity), "%s", track != NULL ? track->identity : "");
 }
-void MusicPreview_Restore(void) { s_previewRestores++; }
+void MusicPreview_Restore(void) { s_previewRestores++; s_previewRequestsSinceRestore = 0; }
 int MusicPreview_Busy(void) { return 0; }
 static int s_musicRetail = -1;
 static char s_musicIdentity[256];
@@ -160,6 +162,42 @@ int NativeFolderDialog_Open(void) { s_dialogResult = NATIVE_FOLDER_DIALOG_PENDIN
 int NativeFileDialog_OpenPatch(void) { return NativeFolderDialog_Open(); }
 enum NativeFolderDialogResult NativeFolderDialog_Result(void) { return s_dialogResult; }
 const char *NativeFolderDialog_Path(void) { return "C:/source"; }
+int NativeFileDialog_OpenImage(void) { return NativeFolderDialog_Open(); }
+static int s_previewImports, s_previewImportResult;
+static const struct NativeTrackMetadata *s_captureTrack;
+static enum NativeTrackPreviewCapture s_captureState;
+static int s_captureCancels;
+static int s_captureStarts;
+static int s_previewExists = 1;
+int NativeTrackPreview_Exists(const struct NativeTrackMetadata *track) { (void)track; return s_previewExists; }
+bool NativeTrackPreview_StartCapture(const struct NativeTrackMetadata *track)
+{
+	s_captureTrack = track;
+	s_captureState = NATIVE_TRACK_PREVIEW_CAPTURE_RUNNING;
+	s_captureStarts++;
+	return true;
+}
+enum NativeTrackPreviewCapture NativeTrackPreview_PollCapture(void) { return s_captureState; }
+void NativeTrackPreview_CancelCapture(void) { s_captureCancels++; }
+static int s_acquireStarts;
+bool NativeTrackPreview_StartAcquire(const struct NativeTrackMetadata *track)
+{
+	s_captureTrack = track;
+	s_captureState = NATIVE_TRACK_PREVIEW_CAPTURE_RUNNING;
+	s_acquireStarts++;
+	return true;
+}
+int NativeTrackPreview_Import(const struct NativeTrackMetadata *track, const char *source)
+{
+	s_previewImports += track != NULL && strcmp(source, "C:/source") == 0;
+	return s_previewImportResult;
+}
+static int s_previewWindowLoads;
+void MM_TrackPreview_LoadWindow(const struct NativeTrackMetadata *track) { (void)track; s_previewWindowLoads++; }
+void MM_TrackPreview_DrawWindow(const RECT *window)
+{
+	(void)window;
+}
 const char *NativeAssets_GetAssetDir(void) { return "C:/assets"; }
 enum ExpandedLngString NativeContentPatch_PrepareFolder(const char *assets, const char *source) { (void)assets; (void)source; s_prepared++; return s_prepareError; }
 static int s_preparedCharacters;
@@ -321,6 +359,108 @@ static void TestCharacterColor(void)
 	               "restore default saves an empty colour, which follows the base again and leaves the page");
 }
 
+static void TestImportPreviews(void)
+{
+	CTR_TEST_SECTION("previews generated during review");
+	MM_ContentImport_Reset();
+	s_noTracks = 0;
+	s_musicAvailable = 1;
+	s_previewExists = 0;
+	s_captureStarts = 0;
+	s_commits = 0;
+	s_excluded = 0;
+	s_characterCount = 0;
+	struct TrackImportReviewView view;
+	MM_ContentImport_ReviewOpen();
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_REVIEW && MM_TrackImport_GetReview(&view) && view.message != NULL,
+	               "review is usable and reports progress while previews are generated");
+	CTR_TEST_CHECK(s_captureStarts == 1 && strcmp(s_captureTrack->identity, "local:track") == 0, "the first missing preview is generated");
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_captureStarts == 1, "one capture runs at a time");
+	s_captureState = NATIVE_TRACK_PREVIEW_CAPTURE_FAILED;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_captureStarts == 2 && strcmp(s_captureTrack->identity, "local:other") == 0, "a failure moves on to the next track");
+
+	s_trackReviewRow = TRACK_REVIEW_CONFIRM;
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_PREVIEWS && s_commits == 0, "installing waits for the running capture");
+	MM_ContentImport_Update(BTN_TRIANGLE);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_REVIEW && s_commits == 0, "back returns to review from the wait");
+	MM_ContentImport_Update(BTN_CROSS);
+	s_previewExists = 1;
+	s_captureState = NATIVE_TRACK_PREVIEW_CAPTURE_SAVED;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_INSTALLING && s_commits == 1, "installation starts after the last capture");
+
+	MM_ContentImport_Reset();
+	s_previewExists = 0;
+	s_captureStarts = 0;
+	MM_ContentImport_ReviewOpen();
+	MM_ContentImport_Update(0);
+	TrackPreviewPage_Open(MM_TrackImport_ReviewTrack());
+	s_trackPreviewPage.row = TRACK_PREVIEW_ROW_GENERATE;
+	s_captureCancels = 0;
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_captureCancels > 0 && s_captureStarts == 2 && s_trackPreviewPage.generating, "the page takes over the capture");
+	s_captureState = NATIVE_TRACK_PREVIEW_CAPTURE_SAVED;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(!s_trackPreviewPage.generating && s_captureStarts == 3, "the background capture resumes after the page");
+
+	MM_ContentImport_Reset();
+	s_previewExists = 0;
+	s_captureStarts = 0;
+	MM_ContentImport_ReviewOpen();
+	MM_ContentImport_Update(0);
+	s_captureState = NATIVE_TRACK_PREVIEW_CAPTURE_IDLE;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_captureStarts == 2 && strcmp(s_captureTrack->identity, "local:track") == 0, "a capture cancelled elsewhere is retried");
+
+	MM_ContentImport_Reset();
+	s_excluded = 2;
+	s_commits = 0;
+	s_captureStarts = 0;
+	MM_ContentImport_ReviewOpen();
+	MM_ContentImport_Update(0);
+	s_previewExists = 1;
+	s_captureState = NATIVE_TRACK_PREVIEW_CAPTURE_SAVED;
+	MM_ContentImport_Update(0);
+	s_previewExists = 0;
+	CTR_TEST_CHECK(s_captureStarts == 1, "excluded tracks get no preview");
+	MM_ContentImport_Reset();
+	s_captureStarts = 0;
+	MM_ContentImport_ReviewOpen();
+	MM_ContentImport_Update(0);
+	s_trackReviewIndex = 0;
+	s_trackReviewRow = TRACK_REVIEW_INCLUDE;
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_excluded == 3 && !s_previewPending, "excluding the captured track stops the wait for it");
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_excluded == 2 && s_previewPending && s_captureStarts == 2, "including it again generates its preview");
+	s_excluded = 0;
+
+	MM_ContentImport_Reset();
+	s_previewExists = 1;
+	MM_ContentImport_ReviewOpen();
+	TrackPreviewPage_Open(MM_TrackImport_ReviewTrack());
+	s_trackPreviewPage.row = TRACK_PREVIEW_ROW_ACQUIRE;
+	s_acquireStarts = 0;
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_acquireStarts == 1 && s_trackPreviewPage.generating, "acquire opens the capture window for the reviewed track");
+	s_captureState = NATIVE_TRACK_PREVIEW_CAPTURE_CANCELLED;
+	s_trackPreviewPage.stale = false;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(!s_trackPreviewPage.generating && s_trackPreviewPage.message == NULL && !s_trackPreviewPage.stale,
+	               "cancelling the acquisition changes nothing");
+
+	MM_ContentImport_Reset();
+	s_captureStarts = 0;
+	MM_ContentImport_ReviewOpen();
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_captureStarts == 0 && MM_TrackImport_GetReview(&view) && view.message == NULL, "tracks with previews need no capture");
+	MM_ContentImport_Reset();
+}
+
 int main(void)
 {
 	static char *language[] = {"localized crash", "localized blizzard"};
@@ -377,6 +517,44 @@ int main(void)
 	MM_ContentImport_Update(0);
 	CTR_TEST_CHECK(strcmp(s_lastTitle, "New Name") == 0 && strcmp(s_lastAuthor, "Author") == 0,
 	               "enter saves the edited name without changing attribution");
+	s_trackReviewRow = TRACK_REVIEW_PREVIEW;
+	MM_ContentImport_Update(BTN_CROSS);
+	MM_TrackImport_GetReview(&view);
+	CTR_TEST_CHECK(view.previewTrack != NULL, "preview image opens its page for the reviewed track");
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_trackPreviewPage.choosing, "import from file opens the image dialog");
+	s_dialogResult = NATIVE_FOLDER_DIALOG_CANCELLED;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(!s_trackPreviewPage.choosing && s_previewImports == 0, "a cancelled dialog imports nothing");
+	MM_ContentImport_Update(BTN_CROSS);
+	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_previewImports == 1 && s_trackPreviewPage.message != NULL, "an unreadable image is reported");
+	s_previewImportResult = 1;
+	MM_ContentImport_Update(BTN_CROSS);
+	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_previewImports == 2 && s_trackPreviewPage.message == NULL, "a chosen image is imported");
+	s_trackPreviewPage.row = TRACK_PREVIEW_ROW_GENERATE;
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_captureTrack != NULL && s_trackPreviewPage.generating, "generate captures the reviewed track from its page");
+	MM_ContentImport_Update(BTN_TRIANGLE);
+	CTR_TEST_CHECK(s_trackPreviewPage.open && s_trackPreviewPage.generating && s_contentImportState == CONTENT_IMPORT_REVIEW,
+	               "the page ignores input while the capture runs");
+	s_captureState = NATIVE_TRACK_PREVIEW_CAPTURE_FAILED;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(!s_trackPreviewPage.generating && s_trackPreviewPage.message != NULL, "a failed capture is reported");
+	MM_ContentImport_Update(BTN_CROSS);
+	s_captureState = NATIVE_TRACK_PREVIEW_CAPTURE_SAVED;
+	int loads = s_previewWindowLoads;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(!s_trackPreviewPage.generating && s_trackPreviewPage.message == NULL && s_previewWindowLoads > loads,
+	               "a saved capture reloads the shown preview");
+	MM_ContentImport_Update(BTN_TRIANGLE);
+	MM_TrackImport_GetReview(&view);
+	CTR_TEST_CHECK(view.previewTrack == NULL && s_contentImportState == CONTENT_IMPORT_REVIEW && s_discards == 0,
+	               "back leaves the preview page but keeps the review");
+	s_sound = 0;
 	MM_ContentImport_Update(BTN_TRIANGLE);
 	CTR_TEST_CHECK(s_discards == 1 && s_commits == 0 && s_refresh == 0 && s_sound == 2 &&
 	               s_contentImportState == CONTENT_IMPORT_DISCARDING,
@@ -601,6 +779,7 @@ int main(void)
 	MM_ContentImport_Update(0);
 	MM_ContentImport_Reset();
 	NativeTrackRegistry_Destroy(s_installedRegistry);
+	TestImportPreviews();
 	TestCharacterColor();
 	return CtrTest_Summary();
 }

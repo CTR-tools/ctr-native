@@ -639,6 +639,12 @@ void MainInit_FinalizeInit(struct GameTracker *gGT)
 	}
 
 	PickupBots_Init();
+
+	if (MM_TrackPreviewCapture_SceneOnly())
+	{
+		// Also drops its shadow, tires and exhaust.
+		gGT->drivers[0]->instSelf->flags |= HIDE_MODEL;
+	}
 }
 
 int MainInit_StringToLevID(char *str)

@@ -9,7 +9,7 @@ the [custom content reference](CUSTOM_CONTENT.md).
 
 `platform/custom-tracks/native_track_library.c` scans immediate subdirectories of
 `assets/tracks/`. Each track requires `track.lev` and `track.vrm`; `track.sca`,
-`preview.jpg` and `track.ini` are optional. Missing metadata falls back to the
+`preview.png` or `preview.jpg` and `track.ini` are optional. Missing metadata falls back to the
 directory name for the title and `local:<directory name>` for the identity.
 The manifest accepts `id`, `title`, `author`, `music`, `relic_sapphire`,
 `relic_gold`, `relic_platinum` and `trackrom_lod` (`on`/`off`, absent for Auto;
@@ -37,6 +37,34 @@ The scan checks file presence and derives mode hints from the LEV, but does not
 certify that a track is playable. Folder import and on-demand reads check LEV
 pointer-map bounds and a minimum level header, and VRM image bounds. These are
 not comprehensive gameplay or asset validation.
+
+## Preview images
+
+`platform/custom-tracks/native_track_preview.c` owns the preview files and the
+texture that shows them. `preview.png`, which the game writes at 640x480, takes
+precedence over `preview.jpg`. Files are written through `preview.tmp` and
+renamed, so a failed save keeps the previous image. Track selection and the
+preview page share one full colour texture; `NativeTrackPreview_IsCurrent` tells a
+caller that another load has replaced its image.
+
+Generation and acquisition run the executable again as a helper process, because
+loading a level replaces the engine state that the menu is using:
+
+| Argument | Window | View |
+|---|---|---|
+| `--capture-preview <track folder>` | hidden, unpaced | start line |
+| `--acquire-preview <track folder>` | visible | chosen with a free camera |
+
+The helper reads only that folder, boots straight into a scene-only Time Trial
+(`game/230/custom-tracks/MM_TrackPreviewCapture.c`, camera and menu in
+`MM_TrackPreviewAcquire.c`), skips track audio, never saves settings and exits.
+Exit status 10 means saved and 0 means cancelled by the player; anything else is
+a failure. One helper runs at a time. An unattended one is stopped after 60
+seconds.
+
+An import review generates missing previews in the background. The page's own
+requests take priority, discarding stops the helper first, and installation waits,
+because the staged folder cannot be moved while a helper is using it.
 
 ## Import and runtime
 

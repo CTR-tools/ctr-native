@@ -1,6 +1,7 @@
 #include <platform/custom-tracks/native_track_preview.h>
 #include <platform/custom-tracks/native_track_library.h>
-#include <psx/libgpu.h>
+#include <platform/native_renderer.h>
+#include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,121 +11,311 @@
 enum
 {
 	NATIVE_TRACK_PREVIEW_PATH_BYTES = 1024,
-	NATIVE_TRACK_PREVIEW_FILE_LIMIT = 4 * 1024 * 1024,
+	/* Applies to installed previews and to the files a player imports. */
+	NATIVE_TRACK_PREVIEW_FILE_LIMIT = 32 * 1024 * 1024,
 	/* The 512x216 menu is presented at 4:3, so its pixels are not square. */
 	NATIVE_TRACK_PREVIEW_PIXEL_ASPECT_NUM = 9,
 	NATIVE_TRACK_PREVIEW_PIXEL_ASPECT_DEN = 16,
 	NATIVE_TRACK_PREVIEW_FACTOR_SCALE = 1000,
+	/* Larger author images are reduced before upload. */
+	NATIVE_TRACK_PREVIEW_TEXTURE_WIDTH = 1280,
+	NATIVE_TRACK_PREVIEW_TEXTURE_HEIGHT = 960,
+	NATIVE_TRACK_PREVIEW_CAPTURE_TIMEOUT_MS = 60 * 1000,
 };
 
-int NativeTrackPreview_Load(int levelID, int x, int y, int width, int height, int widescreenFactor)
+/* Largest size of the given aspect inside a box. */
+static void TrackPreview_Fit(long long aspectWidth, long long aspectHeight, int boxWidth, int boxHeight, int *width, int *height)
 {
-	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(NativeTrackLibrary_Current(), levelID);
-	if (track == NULL || width <= 0 || height <= 0 || widescreenFactor <= 0 || x < 0 || y < 0 || x + width > 1024 || y + height > 512)
+	*width = boxWidth;
+	*height = boxHeight;
+	if (aspectWidth * boxHeight > aspectHeight * boxWidth)
 	{
-		return 0;
+		*height = SDL_max(1, (int)(boxWidth * aspectHeight / aspectWidth));
 	}
-	const char *slash = strrchr(track->vrmPath, '/');
-	const char *backslash = strrchr(track->vrmPath, '\\');
-	if (backslash != NULL && (slash == NULL || backslash > slash))
+	else
 	{
-		slash = backslash;
+		*width = SDL_max(1, (int)(boxHeight * aspectWidth / aspectHeight));
 	}
-	if (slash == NULL)
+}
+
+/* The installed preview file, preferring the one the game writes. */
+static int TrackPreview_Find(const struct NativeTrackMetadata *track, char *path, size_t size)
+{
+	static const char *names[] = {"preview.png", "preview.jpg"};
+	for (size_t i = 0; i < SDL_arraysize(names); i++)
 	{
-		return 0;
+		SDL_PathInfo info;
+		if (NativeTrackLibrary_TrackPath(track, names[i], path, size) && SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_FILE)
+		{
+			return 1;
+		}
 	}
-	char path[NATIVE_TRACK_PREVIEW_PATH_BYTES];
-	size_t directoryLength = (size_t)(slash - track->vrmPath + 1);
-	if (directoryLength + sizeof("preview.jpg") > sizeof(path))
-	{
-		return 0;
-	}
-	memcpy(path, track->vrmPath, directoryLength);
-	memcpy(path + directoryLength, "preview.jpg", sizeof("preview.jpg"));
-	FILE *file = fopen(path, "rb");
-	if (file == NULL)
-	{
-		return 0;
-	}
-	if (fseek(file, 0, SEEK_END) != 0)
-	{
-		fclose(file);
-		return 0;
-	}
-	long size = ftell(file);
-	if (size <= 0 || size > NATIVE_TRACK_PREVIEW_FILE_LIMIT || fseek(file, 0, SEEK_SET) != 0)
-	{
-		fclose(file);
-		return 0;
-	}
-	unsigned char *bytes = malloc((size_t)size);
-	if (bytes == NULL)
-	{
-		fclose(file);
-		return 0;
-	}
-	int readOk = fread(bytes, 1, (size_t)size, file) == (size_t)size;
-	fclose(file);
-	int imageWidth, imageHeight, components;
-	if (!readOk)
-	{
-		free(bytes);
-		return 0;
-	}
-	unsigned char *pixels = stbi_load_from_memory(bytes, (int)size, &imageWidth, &imageHeight, &components, 3);
-	free(bytes);
+	return 0;
+}
+
+/* SDL reads PNG and BMP but not JPEG. The caller destroys the surface. */
+static SDL_Surface *TrackPreview_DecodeJpeg(const unsigned char *bytes, int size)
+{
+	int width, height, components;
+	unsigned char *pixels = stbi_load_from_memory(bytes, size, &width, &height, &components, 3);
 	if (pixels == NULL)
 	{
+		return NULL;
+	}
+	SDL_Surface *view = SDL_CreateSurfaceFrom(width, height, SDL_PIXELFORMAT_RGB24, pixels, width * 3);
+	SDL_Surface *owned = view != NULL ? SDL_DuplicateSurface(view) : NULL;
+	SDL_DestroySurface(view);
+	stbi_image_free(pixels);
+	return owned;
+}
+
+/* Returns an RGB24 surface chosen by content, not by file extension. */
+static SDL_Surface *TrackPreview_Decode(const char *path)
+{
+	SDL_PathInfo info;
+	if (!SDL_GetPathInfo(path, &info) || info.type != SDL_PATHTYPE_FILE || info.size == 0 || info.size > NATIVE_TRACK_PREVIEW_FILE_LIMIT)
+	{
+		return NULL;
+	}
+	size_t size;
+	unsigned char *bytes = SDL_LoadFile(path, &size);
+	if (bytes == NULL)
+	{
+		return NULL;
+	}
+	SDL_Surface *image = size >= 2 && bytes[0] == 0xff && bytes[1] == 0xd8 ? TrackPreview_DecodeJpeg(bytes, (int)size)
+	                                                                      : SDL_LoadSurface_IO(SDL_IOFromConstMem(bytes, size), true);
+	SDL_free(bytes);
+	if (image == NULL)
+	{
+		return NULL;
+	}
+	SDL_Surface *rgb = SDL_ConvertSurface(image, SDL_PIXELFORMAT_RGB24);
+	SDL_DestroySurface(image);
+	return rgb;
+}
+
+int NativeTrackPreview_Exists(const struct NativeTrackMetadata *track)
+{
+	char path[NATIVE_TRACK_PREVIEW_PATH_BYTES];
+	return TrackPreview_Find(track, path, sizeof(path));
+}
+
+int NativeTrackPreview_Save(const struct NativeTrackMetadata *track, SDL_Surface *image)
+{
+	char path[NATIVE_TRACK_PREVIEW_PATH_BYTES], temporary[NATIVE_TRACK_PREVIEW_PATH_BYTES];
+	if (image == NULL || image->w <= 0 || image->h <= 0 || !NativeTrackLibrary_TrackPath(track, "preview.png", path, sizeof(path)) ||
+	    !NativeTrackLibrary_TrackPath(track, "preview.tmp", temporary, sizeof(temporary)))
+	{
 		return 0;
 	}
-	u16 *vram = malloc((size_t)width * height * sizeof(*vram));
-	if (vram == NULL)
+	SDL_Surface *canvas = SDL_CreateSurface(NATIVE_TRACK_PREVIEW_WIDTH, NATIVE_TRACK_PREVIEW_HEIGHT, SDL_PIXELFORMAT_RGB24);
+	if (canvas == NULL)
 	{
-		stbi_image_free(pixels);
+		return 0;
+	}
+	SDL_Rect target;
+	TrackPreview_Fit(image->w, image->h, canvas->w, canvas->h, &target.w, &target.h);
+	target.x = (canvas->w - target.w) / 2;
+	target.y = (canvas->h - target.h) / 2;
+	/* Copy rather than blend, so transparency cannot depend on the blank canvas. */
+	int saved = SDL_FillSurfaceRect(canvas, NULL, SDL_MapSurfaceRGB(canvas, 0, 0, 0)) &&
+	            SDL_SetSurfaceBlendMode(image, SDL_BLENDMODE_NONE) &&
+	            SDL_BlitSurfaceScaled(image, NULL, canvas, &target, SDL_SCALEMODE_LINEAR) && SDL_SavePNG(canvas, temporary) &&
+	            SDL_RenamePath(temporary, path);
+	SDL_DestroySurface(canvas);
+	if (!saved)
+	{
+		SDL_RemovePath(temporary);
+	}
+	return saved;
+}
+
+static const char *s_captureDirectory;
+static const char *s_programName;
+static SDL_Process *s_captureProcess;
+static Uint64 s_captureStarted;
+/* In a helper, and for the running child, respectively. */
+static bool s_acquiring;
+static bool s_captureInteractive;
+
+bool NativeTrackPreview_ParseCaptureArgs(int argc, char **argv)
+{
+	/* Only the file name: SDL knows the folder, wherever we were started from. */
+	s_programName = argc > 0 ? argv[0] : NULL;
+	for (const char *c = s_programName; c != NULL && *c != 0; c++)
+	{
+		if (*c == '/' || *c == '\\')
+		{
+			s_programName = c + 1;
+		}
+	}
+	for (int i = 1; i < argc; i++)
+	{
+		bool acquire = strcmp(argv[i], NATIVE_TRACK_PREVIEW_ACQUIRE_ARG) == 0;
+		if (acquire || strcmp(argv[i], NATIVE_TRACK_PREVIEW_CAPTURE_ARG) == 0)
+		{
+			if (i + 1 >= argc)
+			{
+				return false;
+			}
+			s_captureDirectory = argv[i + 1];
+			s_acquiring = acquire;
+		}
+	}
+	return true;
+}
+
+const char *NativeTrackPreview_CaptureDirectory(void)
+{
+	return s_captureDirectory;
+}
+
+bool NativeTrackPreview_Acquiring(void)
+{
+	return s_acquiring;
+}
+
+struct NativeTrackRegistry *NativeTrackPreview_CaptureRegistry(void)
+{
+	char path[NATIVE_TRACK_PREVIEW_PATH_BYTES];
+	int length = s_captureDirectory != NULL ? snprintf(path, sizeof(path), "%s", s_captureDirectory) : -1;
+	if (length <= 0 || (size_t)length >= sizeof(path))
+	{
+		return NULL;
+	}
+	/* The folder name is the fallback title and identity, as in a library scan. */
+	const char *name = NativeTrackLibrary_FolderName(path);
+	struct NativeTrackRegistry *registry = NativeTrackRegistry_Create();
+	if (registry != NULL && (!NativeTrackLibrary_ReadDirectory(registry, path, name) ||
+	                         NativeTrackRegistry_Count(registry) != 1))
+	{
+		NativeTrackRegistry_Destroy(registry);
+		registry = NULL;
+	}
+	return registry;
+}
+
+static bool TrackPreview_StartHelper(const struct NativeTrackMetadata *track, const char *mode)
+{
+	char program[NATIVE_TRACK_PREVIEW_PATH_BYTES], directory[NATIVE_TRACK_PREVIEW_PATH_BYTES];
+	const char *base = SDL_GetBasePath();
+	if (s_captureProcess != NULL || base == NULL || s_programName == NULL || !NativeTrackLibrary_TrackPath(track, "", directory, sizeof(directory)))
+	{
+		return false;
+	}
+	int length = snprintf(program, sizeof(program), "%s%s", base, s_programName);
+	if (length < 0 || (size_t)length >= sizeof(program))
+	{
+		return false;
+	}
+	const char *arguments[] = {program, mode, directory, NULL};
+	s_captureProcess = SDL_CreateProcess(arguments, false);
+	s_captureStarted = SDL_GetTicks();
+	s_captureInteractive = strcmp(mode, NATIVE_TRACK_PREVIEW_ACQUIRE_ARG) == 0;
+	return s_captureProcess != NULL;
+}
+
+bool NativeTrackPreview_StartCapture(const struct NativeTrackMetadata *track)
+{
+	return TrackPreview_StartHelper(track, NATIVE_TRACK_PREVIEW_CAPTURE_ARG);
+}
+
+bool NativeTrackPreview_StartAcquire(const struct NativeTrackMetadata *track)
+{
+	return TrackPreview_StartHelper(track, NATIVE_TRACK_PREVIEW_ACQUIRE_ARG);
+}
+
+void NativeTrackPreview_CancelCapture(void)
+{
+	if (s_captureProcess != NULL)
+	{
+		SDL_KillProcess(s_captureProcess, true);
+		SDL_WaitProcess(s_captureProcess, true, NULL);
+		SDL_DestroyProcess(s_captureProcess);
+		s_captureProcess = NULL;
+	}
+}
+
+enum NativeTrackPreviewCapture NativeTrackPreview_PollCapture(void)
+{
+	if (s_captureProcess == NULL)
+	{
+		return NATIVE_TRACK_PREVIEW_CAPTURE_IDLE;
+	}
+	int status = 0;
+	if (!SDL_WaitProcess(s_captureProcess, false, &status))
+	{
+		/* The player takes as long as they like to find a view. */
+		if (s_captureInteractive || SDL_GetTicks() - s_captureStarted < NATIVE_TRACK_PREVIEW_CAPTURE_TIMEOUT_MS)
+		{
+			return NATIVE_TRACK_PREVIEW_CAPTURE_RUNNING;
+		}
+		NativeTrackPreview_CancelCapture();
+		return NATIVE_TRACK_PREVIEW_CAPTURE_FAILED;
+	}
+	SDL_DestroyProcess(s_captureProcess);
+	s_captureProcess = NULL;
+	if (status == NATIVE_TRACK_PREVIEW_EXIT_SAVED)
+	{
+		return NATIVE_TRACK_PREVIEW_CAPTURE_SAVED;
+	}
+	bool cancelled = s_captureInteractive && status == NATIVE_TRACK_PREVIEW_EXIT_CANCELLED;
+	return cancelled ? NATIVE_TRACK_PREVIEW_CAPTURE_CANCELLED : NATIVE_TRACK_PREVIEW_CAPTURE_FAILED;
+}
+
+int NativeTrackPreview_SaveCapture(const struct NativeTrackMetadata *track)
+{
+	SDL_Surface *frame = NativeRenderer_TakeFrameCapture(NATIVE_TRACK_PREVIEW_WIDTH, NATIVE_TRACK_PREVIEW_HEIGHT);
+	int saved = frame != NULL && NativeTrackPreview_Save(track, frame);
+	SDL_DestroySurface(frame);
+	return saved;
+}
+
+int NativeTrackPreview_Import(const struct NativeTrackMetadata *track, const char *source)
+{
+	SDL_Surface *image = source != NULL ? TrackPreview_Decode(source) : NULL;
+	int saved = image != NULL && NativeTrackPreview_Save(track, image);
+	SDL_DestroySurface(image);
+	return saved;
+}
+
+static unsigned int s_previewSerial;
+
+bool NativeTrackPreview_IsCurrent(const struct NativeTrackPreviewImage *shown)
+{
+	return shown->serial == s_previewSerial;
+}
+
+int NativeTrackPreview_Load(const struct NativeTrackMetadata *track, int width, int height, int widescreenFactor,
+                            struct NativeTrackPreviewImage *shown)
+{
+	char path[NATIVE_TRACK_PREVIEW_PATH_BYTES];
+	if (width <= 0 || height <= 0 || widescreenFactor <= 0 || !TrackPreview_Find(track, path, sizeof(path)))
+	{
+		return 0;
+	}
+	SDL_Surface *image = TrackPreview_Decode(path);
+	if (image != NULL && (image->w > NATIVE_TRACK_PREVIEW_TEXTURE_WIDTH || image->h > NATIVE_TRACK_PREVIEW_TEXTURE_HEIGHT))
+	{
+		int scaledWidth, scaledHeight;
+		TrackPreview_Fit(image->w, image->h, NATIVE_TRACK_PREVIEW_TEXTURE_WIDTH, NATIVE_TRACK_PREVIEW_TEXTURE_HEIGHT, &scaledWidth, &scaledHeight);
+		SDL_Surface *scaled = SDL_ScaleSurface(image, scaledWidth, scaledHeight, SDL_SCALEMODE_LINEAR);
+		SDL_DestroySurface(image);
+		image = scaled;
+	}
+	if (image == NULL)
+	{
 		return 0;
 	}
 	/* Fit the whole image, accounting for presentation and non-square pixels. */
 	long long pixelWidth = NATIVE_TRACK_PREVIEW_PIXEL_ASPECT_NUM * NATIVE_TRACK_PREVIEW_FACTOR_SCALE;
 	long long pixelHeight = (long long)NATIVE_TRACK_PREVIEW_PIXEL_ASPECT_DEN * widescreenFactor;
-	int drawWidth = width;
-	int drawHeight = height;
-	if ((long long)imageWidth * height * pixelHeight > (long long)imageHeight * width * pixelWidth)
-	{
-		drawHeight = (int)((long long)width * pixelWidth * imageHeight / (pixelHeight * imageWidth));
-	}
-	else
-	{
-		drawWidth = (int)((long long)height * pixelHeight * imageWidth / (pixelWidth * imageHeight));
-	}
-	if (drawWidth < 1)
-	{
-		drawWidth = 1;
-	}
-	if (drawHeight < 1)
-	{
-		drawHeight = 1;
-	}
-	int offsetX = (width - drawWidth) / 2;
-	int offsetY = (height - drawHeight) / 2;
-	for (int row = 0; row < height; row++)
-	{
-		for (int column = 0; column < width; column++)
-		{
-			if (column < offsetX || column >= offsetX + drawWidth || row < offsetY || row >= offsetY + drawHeight)
-			{
-				vram[row * width + column] = 0x8000;
-				continue;
-			}
-			int sourceX = (column - offsetX) * imageWidth / drawWidth;
-			int sourceY = (row - offsetY) * imageHeight / drawHeight;
-			const unsigned char *pixel = pixels + (sourceY * imageWidth + sourceX) * 3;
-			vram[row * width + column] = (u16)((pixel[0] >> 3) | ((pixel[1] >> 3) << 5) | ((pixel[2] >> 3) << 10) | 0x8000);
-		}
-	}
-	RECT16 rect = {(s16)x, (s16)y, (s16)width, (s16)height};
-	LoadImage(&rect, vram);
-	free(vram);
-	stbi_image_free(pixels);
-	return 1;
+	TrackPreview_Fit(image->w * pixelHeight, image->h * pixelWidth, width, height, &shown->width, &shown->height);
+	shown->x = (width - shown->width) / 2;
+	shown->y = (height - shown->height) / 2;
+	shown->texture = NativeRenderer_UploadTrackPreview(image->pixels, image->pitch, image->w, image->h);
+	shown->serial = ++s_previewSerial;
+	SDL_DestroySurface(image);
+	return shown->texture != 0;
 }

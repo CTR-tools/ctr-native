@@ -11,6 +11,7 @@
 #include "../menu-helpers/MM_ContentMenu.c"
 #include "../menu-helpers/MM_CharacterEdit.c"
 #include "../MM_TrackRelic.c"
+#include "../menu-helpers/MM_TrackPreviewPage.c"
 
 CTR_STATIC_ASSERT((int)NATIVE_TRACK_DEFAULT_RETAIL_MUSIC == (int)CRASH_COVE);
 CTR_STATIC_ASSERT((int)NATIVE_TRACK_RETAIL_MUSIC_COUNT == (int)LAB_BASEMENT + 1);
@@ -73,6 +74,7 @@ static void CustomTracks_CloseDetail(void)
 {
 	if (s_relicEditing) { NativeTextEdit_Close(); }
 	s_relicPage = s_relicEditing = 0;
+	TrackPreviewPage_Close();
 	if (s_customTracksEditing) { NativeTextEdit_Close(); s_customTracksEditing = 0; }
 	if (s_customTracksPreview) { MusicPreview_Restore(); s_customTracksPreview = 0; }
 }
@@ -186,8 +188,8 @@ static void CustomTracks_DrawImportReviewRow(const void *context, int row, int y
 {
 	(void)selected;
 	const struct TrackImportReviewView *view = context;
-	static const int labels[] = {LNG_EXPANDED_TRACKS_TRACK, LNG_EXPANDED_TRACKS_IMPORT, LNG_EXPANDED_TRACKS_NAME, LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_TRACKS_MUSIC_SOURCE, LNG_EXPANDED_TRACKS_MUSIC_TRACK, LNG_EXPANDED_TRACKS_RELIC_TIMES, LNG_EXPANDED_TRACKS_TRACKROM_LOD, LNG_EXPANDED_TRACKS_CONFIRM_IMPORT, LNG_EXPANDED_TRACKS_CANCEL_IMPORT};
-	static const int installedLabels[] = {LNG_EXPANDED_TRACKS_TRACK, LNG_EXPANDED_TRACKS_ACTIVE, LNG_EXPANDED_TRACKS_NAME, LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_TRACKS_MUSIC_SOURCE, LNG_EXPANDED_TRACKS_MUSIC_TRACK, LNG_EXPANDED_TRACKS_RELIC_TIMES, LNG_EXPANDED_TRACKS_TRACKROM_LOD, LNG_EXPANDED_TRACKS_DELETE, LNG_EXPANDED_TRACKS_BACK};
+	static const int labels[] = {LNG_EXPANDED_TRACKS_TRACK, LNG_EXPANDED_TRACKS_IMPORT, LNG_EXPANDED_TRACKS_NAME, LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_TRACKS_MUSIC_SOURCE, LNG_EXPANDED_TRACKS_MUSIC_TRACK, LNG_EXPANDED_TRACKS_RELIC_TIMES, LNG_EXPANDED_TRACKS_TRACKROM_LOD, LNG_EXPANDED_TRACKS_PREVIEW_IMAGE, LNG_EXPANDED_TRACKS_CONFIRM_IMPORT, LNG_EXPANDED_TRACKS_CANCEL_IMPORT};
+	static const int installedLabels[] = {LNG_EXPANDED_TRACKS_TRACK, LNG_EXPANDED_TRACKS_ACTIVE, LNG_EXPANDED_TRACKS_NAME, LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_TRACKS_MUSIC_SOURCE, LNG_EXPANDED_TRACKS_MUSIC_TRACK, LNG_EXPANDED_TRACKS_RELIC_TIMES, LNG_EXPANDED_TRACKS_TRACKROM_LOD, LNG_EXPANDED_TRACKS_PREVIEW_IMAGE, LNG_EXPANDED_TRACKS_DELETE, LNG_EXPANDED_TRACKS_BACK};
 	const char *label = LANG_GetString(view->installed ? installedLabels[row] : labels[row]);
 	if (!view->installed && row == TRACK_REVIEW_CONFIRM && view->hasCharacterReview)
 	{
@@ -283,9 +285,14 @@ static void CustomTracks_DrawImportReview(const struct TrackImportReviewView *vi
 	{
 		FullScreenMenu_DrawPrompt(LANG_GetString(LNG_EXPANDED_TRACKS_EDIT_PROMPT), ot);
 	}
-	else if (view->message != NULL)
+	else if (view->message != NULL && view->previewTrack == NULL)
 	{
 		FullScreenMenu_DrawPrompt(view->message, ot);
+	}
+	if (view->previewTrack != NULL)
+	{
+		TrackPreviewPage_Draw(gGT, ot);
+		return;
 	}
 	if (view->relicPage)
 	{
@@ -351,7 +358,11 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 		}
 		goto draw;
 	}
-	if (s_customTracksEditing)
+	if (s_trackPreviewPage.open)
+	{
+		TrackPreviewPage_Update(track, buttons);
+	}
+	else if (s_customTracksEditing)
 	{
 		enum NativeTextEditResult result = NativeTextEdit_Result();
 		if (result != NATIVE_TEXT_EDIT_ACTIVE)
@@ -408,6 +419,10 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 			s_customTracksEditing = ContentMenu_BeginTextEdit(value, 256);
 			if (!s_customTracksEditing) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_EDITOR_FAILED); }
 		}
+		else if (confirm && s_customContentEditingEnabled && menu->rowSelected == TRACK_REVIEW_PREVIEW)
+		{
+			TrackPreviewPage_Open(track);
+		}
 		else if (confirm && s_customContentEditingEnabled && menu->rowSelected == TRACK_REVIEW_RELIC_TIMES &&
 		         NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC))
 		{
@@ -456,6 +471,7 @@ draw:
 	    .relicAvailable = NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC),
 		.message = s_customTracksMessage, .musicSource = LANG_GetString(custom ? LNG_EXPANDED_TRACKS_CUSTOM : LNG_EXPANDED_TRACKS_RETAIL),
 		.trackRomLodOverride = track->trackRomLodOverride, .trackRomLodEnabled = NativeTrackLibrary_TrackRomLod(track),
+		.previewTrack = s_trackPreviewPage.open ? track : NULL,
 		.musicTrack = custom ? LANG_GetString(LNG_EXPANDED_TRACKS_AUDIO) : sdata->lngStrings[data.metaDataLEV[music].name_LNG],
 	};
 	CustomTracks_DrawImportReview(&view, gGT, ot);

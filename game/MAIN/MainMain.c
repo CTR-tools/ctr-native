@@ -281,6 +281,8 @@ u32 CTR_Main(void)
 
 			// =========== Main Game Loop ======================
 
+			MM_TrackPreviewCapture_Update(gGT);
+
 			if ((
 			        // Check value of traffic lights
 			        (-960 < gGT->trafficLightsTimer) &&
@@ -408,6 +410,7 @@ u32 CTR_Main(void)
 #if defined(CTR_INTERNAL)
 			NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDER_FRAME);
 #endif
+			MM_TrackPreviewCapture_Draw();
 			MainFrame_RenderFrame(gGT, gGS);
 #if defined(CTR_INTERNAL)
 			NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDER_FRAME);
@@ -556,6 +559,7 @@ void StateZero()
 		gGT->levelID = NAUGHTY_DOG_CRATE;
 	}
 	memcpy(gGT->levelName, sdata->s_ndi, sizeof(sdata->s_ndi));
+	MM_TrackPreviewCapture_BootProcess(gGT);
 	// gGT->levelID = OXIDE_TRUE_ENDING;
 
 	InitGeom();

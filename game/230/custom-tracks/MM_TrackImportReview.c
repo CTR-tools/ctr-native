@@ -1,7 +1,13 @@
 #include "../MM_TrackRelic.c"
+#include "../menu-helpers/MM_TrackPreviewPage.c"
 
 static struct NativeTrackRegistry *s_trackReviewRegistry;
 static int s_trackReviewIndex, s_trackReviewRow, s_trackReviewEditing;
+/* Previews generated in the background of the review. */
+static struct NativeTrackRegistry *s_previewFailed;
+static char s_previewCapturing[256];
+static int s_previewNumber, s_previewTotal;
+static bool s_previewPending;
 
 CTR_STATIC_ASSERT((int)NATIVE_TRACK_RETAIL_MUSIC_COUNT == (int)LAB_BASEMENT + 1);
 
@@ -67,6 +73,8 @@ static void MM_TrackImport_PreviewMusic(void)
 	MusicPreview_Request(custom ? -1 : choice, custom ? MM_TrackImport_CustomMusic(choice) : NULL);
 }
 
+static void TrackImportPreviews_Open(void);
+
 static int TrackImportReview_Open(void)
 {
 	const char *directory = NativeContentPatch_ReviewDirectory();
@@ -74,12 +82,131 @@ static int TrackImportReview_Open(void)
 	if (s_trackReviewRegistry == NULL || NativeTrackRegistry_Count(s_trackReviewRegistry) == 0) { return 0; }
 	s_trackReviewIndex = s_trackReviewRow = s_trackReviewEditing = 0;
 	MM_TrackImport_PreviewMusic();
+	TrackImportPreviews_Open();
 	return 1;
+}
+
+// The next included track still without a preview, leaving out those that failed.
+static const struct NativeTrackMetadata *TrackImportPreviews_Next(int *index)
+{
+	while (*index < (int)NativeTrackRegistry_Count(s_trackReviewRegistry))
+	{
+		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(s_trackReviewRegistry, NATIVE_TRACK_CUSTOM_ID_BASE + (*index)++);
+		int level;
+		if (track != NULL && NativeContentPatch_ReviewIncluded(track->identity) && !NativeTrackPreview_Exists(track) &&
+		    !NativeTrackRegistry_Find(s_previewFailed, track->identity, &level))
+		{
+			return track;
+		}
+	}
+	return NULL;
+}
+
+// Recounts what is left, after opening or after the selection changes.
+static void TrackImportPreviews_Count(void)
+{
+	int left = 0;
+	for (int index = 0; TrackImportPreviews_Next(&index) != NULL;) { left++; }
+	// The running capture is among those left and already numbered.
+	s_previewTotal = s_previewNumber + left - (s_previewCapturing[0] != 0 ? 1 : 0);
+	s_previewPending = left != 0;
+}
+
+static void TrackImportPreviews_Open(void)
+{
+	s_previewFailed = NativeTrackRegistry_Create();
+	s_previewCapturing[0] = 0;
+	s_previewNumber = 0;
+	TrackImportPreviews_Count();
+}
+
+// Forgets the running capture, so its track is picked up again later.
+static void TrackImportPreviews_Release(void)
+{
+	if (s_previewCapturing[0] == 0) { return; }
+	s_previewCapturing[0] = 0;
+	s_previewNumber--;
+}
+
+// Stops the running capture.
+static void TrackImportPreviews_Interrupt(void)
+{
+	if (s_previewCapturing[0] == 0) { return; }
+	NativeTrackPreview_CancelCapture();
+	TrackImportPreviews_Release();
+}
+
+// An excluded track is not worth waiting for; an included one may be missing.
+static void TrackImportPreviews_SelectionChanged(const char *identity)
+{
+	if (!NativeContentPatch_ReviewIncluded(identity) && strcmp(identity, s_previewCapturing) == 0) { TrackImportPreviews_Interrupt(); }
+	TrackImportPreviews_Count();
+}
+
+static void TrackImportPreviews_Fail(const char *identity)
+{
+	int level;
+	if (NativeTrackRegistry_Find(s_trackReviewRegistry, identity, &level))
+	{
+		NativeTrackRegistry_Add(s_previewFailed, NativeTrackRegistry_Get(s_trackReviewRegistry, level), NULL);
+	}
+}
+
+// Generates one preview at a time. A track that fails keeps no preview and can
+// be retried from its preview page, which has priority over this.
+static void TrackImportPreviews_Update(void)
+{
+	if (!s_previewPending) { return; }
+	if (s_trackPreviewPage.choosing || s_trackPreviewPage.generating)
+	{
+		// The page has already stopped the capture.
+		TrackImportPreviews_Release();
+		return;
+	}
+	if (s_previewCapturing[0] != 0)
+	{
+		enum NativeTrackPreviewCapture capture = NativeTrackPreview_PollCapture();
+		if (capture == NATIVE_TRACK_PREVIEW_CAPTURE_RUNNING) { return; }
+		if (capture == NATIVE_TRACK_PREVIEW_CAPTURE_SAVED) { s_trackPreviewPage.stale = true; }
+		if (capture == NATIVE_TRACK_PREVIEW_CAPTURE_FAILED) { TrackImportPreviews_Fail(s_previewCapturing); }
+		// Idle means something else cancelled it, so it is tried again.
+		if (capture == NATIVE_TRACK_PREVIEW_CAPTURE_IDLE) { TrackImportPreviews_Release(); }
+		s_previewCapturing[0] = 0;
+	}
+	int index = 0;
+	const struct NativeTrackMetadata *track = TrackImportPreviews_Next(&index);
+	if (track == NULL)
+	{
+		s_previewPending = false;
+		return;
+	}
+	s_previewNumber++;
+	if (NativeTrackPreview_StartCapture(track)) { snprintf(s_previewCapturing, sizeof(s_previewCapturing), "%s", track->identity); }
+	else { TrackImportPreviews_Fail(track->identity); }
+}
+
+static const char *TrackImportPreviews_Message(void)
+{
+	static char message[256];
+	char current[32], total[32];
+	snprintf(current, sizeof(current), "%d", s_previewNumber);
+	snprintf(total, sizeof(total), "%d", s_previewTotal);
+	const struct TextFormatValue values[] = {{"current", current}, {"total", total}};
+	if (!TextFormat_Apply(message, sizeof(message), LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_PROGRESS), values, len(values)))
+	{
+		return LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_GENERATING);
+	}
+	return message;
 }
 
 static void TrackImportReview_Close(void)
 {
+	TrackImportPreviews_Interrupt();
+	s_previewPending = false;
+	NativeTrackRegistry_Destroy(s_previewFailed);
+	s_previewFailed = NULL;
 	s_relicPage = s_relicEditing = 0;
+	TrackPreviewPage_Close();
 	MusicPreview_Restore();
 	NativeTrackRegistry_Destroy(s_trackReviewRegistry);
 	s_trackReviewRegistry = NULL;
@@ -123,6 +250,8 @@ int MM_TrackImport_GetReview(struct TrackImportReviewView *view)
 	    .hasCharacterReview = NativeContentPatch_CharacterCount() != 0,
 	    .relicAvailable = NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC),
 	};
+	if (view->message == NULL && s_previewPending && s_previewNumber > 0) { view->message = TrackImportPreviews_Message(); }
+	if (s_trackPreviewPage.open) { view->previewTrack = track; }
 	if (s_relicPage)
 	{
 		view->relicPage = 1;
@@ -139,6 +268,11 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 {
 	const struct NativeTrackMetadata *track = MM_TrackImport_ReviewTrack();
 	if (track == NULL) { return; }
+	if (s_trackPreviewPage.open)
+	{
+		TrackPreviewPage_Update(track, buttons);
+		return;
+	}
 	if (s_relicPage)
 	{
 		int result = TrackRelic_Update(track, buttons, &s_relicMessage);
@@ -191,6 +325,7 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 		else
 		{
 			s_contentImportMessage = LNG_TRACK_RESULT_OK;
+			TrackImportPreviews_SelectionChanged(track->identity);
 			if (!confirm) { OtherFX_Play(0, 1); }
 		}
 	}
@@ -238,6 +373,10 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 		const char *value = s_trackReviewRow == TRACK_REVIEW_TITLE ? track->title : track->author;
 		s_trackReviewEditing = NativeTextEdit_BeginForGame(value != NULL ? value : "", 256);
 		if (s_trackReviewEditing) { NativeTextEdit_LimitCharacters(CONTENT_METADATA_TEXT_CHARACTERS); }
+	}
+	else if (confirm && s_trackReviewRow == TRACK_REVIEW_PREVIEW)
+	{
+		TrackPreviewPage_Open(track);
 	}
 	else if (confirm && s_trackReviewRow == TRACK_REVIEW_RELIC_TIMES &&
 	         NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC))

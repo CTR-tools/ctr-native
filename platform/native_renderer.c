@@ -83,6 +83,7 @@ global_variable ShaderID s_previousShader = (ShaderID)-1;
 
 global_variable TextureID s_rgLutTexture = (TextureID)-1;
 global_variable TextureID s_trackMapTexture = (TextureID)-1;
+global_variable TextureID s_trackPreviewTexture;
 global_variable TextureID *s_characterIconTextures;
 global_variable size_t s_characterIconTextureCount;
 // NOTE(penta3): Single persistent VRAM texture, matching real PS1's single
@@ -189,6 +190,13 @@ global_variable int s_boundVertexBuffer = -1;
 global_variable GLuint s_glVramFramebuffer;
 
 
+global_variable bool s_hiddenWindow;
+
+void NativeRenderer_RequestHiddenWindow(void)
+{
+	s_hiddenWindow = true;
+}
+
 internal int NativeRenderer_InitialiseGLContext(char *windowName, int fullscreen)
 {
 	SDL_WindowFlags windowFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE;
@@ -196,6 +204,11 @@ internal int NativeRenderer_InitialiseGLContext(char *windowName, int fullscreen
 	if (fullscreen)
 	{
 		windowFlags |= SDL_WINDOW_FULLSCREEN;
+	}
+
+	if (s_hiddenWindow)
+	{
+		windowFlags = SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN;
 	}
 
 	g_window = SDL_CreateWindow(windowName, g_windowWidth, g_windowHeight, windowFlags);
@@ -301,6 +314,8 @@ void NativeRenderer_Shutdown(void)
 	NativeRenderer_DestroyTexture(s_whiteTexture);
 	NativeRenderer_DestroyTexture(s_rgLutTexture);
 	NativeRenderer_DestroyTexture(s_trackMapTexture);
+	NativeRenderer_DestroyTexture(s_trackPreviewTexture);
+	s_trackPreviewTexture = 0;
 	NativeRenderer_ClearCharacterIcons();
 	glDeleteProgram(s_packShader);
 	glDeleteProgram(s_presentVramShader);
@@ -1261,6 +1276,104 @@ u32 NativeRenderer_UploadCharacterIcon(const u16 *pixels)
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, NATIVE_CHARACTER_ICON_WIDTH, NATIVE_CHARACTER_ICON_HEIGHT, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
 	s_lastBoundTexture = (TextureID)-1;
 	return texture;
+}
+
+global_variable SDL_Surface *s_frameCapture;
+global_variable bool s_frameCaptureRequested;
+
+void NativeRenderer_RequestFrameCapture(void)
+{
+	SDL_DestroySurface(s_frameCapture);
+	s_frameCapture = NULL;
+	s_frameCaptureRequested = true;
+}
+
+void NativeRenderer_CaptureFrameIfRequested(void)
+{
+	if (!s_frameCaptureRequested)
+	{
+		return;
+	}
+	s_frameCaptureRequested = false;
+	const int width = s_mainRenderTarget.width;
+	const int height = s_mainRenderTarget.height;
+	if (width <= 0 || height <= 0 || s_presentViewport.w <= 0 || s_presentViewport.h <= 0)
+	{
+		return;
+	}
+	// The target is stretched to the viewport, so crop the share of it that
+	// shows as 4:3 once presented.
+	int cropWidth = width;
+	if (s_presentViewport.w * 3 > s_presentViewport.h * 4)
+	{
+		cropWidth = (int)((long long)width * 4 * s_presentViewport.h / (3 * (long long)s_presentViewport.w));
+	}
+	SDL_Surface *frame = SDL_CreateSurface(cropWidth, height, SDL_PIXELFORMAT_RGBA32);
+	if (frame == NULL)
+	{
+		return;
+	}
+	GLint previousFramebuffer = 0;
+	glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &previousFramebuffer);
+	glBindFramebuffer(GL_READ_FRAMEBUFFER, s_mainRenderTarget.framebuffer);
+	glPixelStorei(GL_PACK_ALIGNMENT, 4);
+	glPixelStorei(GL_PACK_ROW_LENGTH, frame->pitch / 4);
+	glReadPixels((width - cropWidth) / 2, 0, cropWidth, height, GL_RGBA, GL_UNSIGNED_BYTE, frame->pixels);
+	glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+	glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)previousFramebuffer);
+	// GL rows run bottom-up. Dropping alpha discards the PSX STP bits.
+	SDL_FlipSurface(frame, SDL_FLIP_VERTICAL);
+	s_frameCapture = SDL_ConvertSurface(frame, SDL_PIXELFORMAT_RGB24);
+	SDL_DestroySurface(frame);
+}
+
+SDL_Surface *NativeRenderer_TakeFrameCapture(int width, int height)
+{
+	SDL_Surface *scaled = s_frameCapture != NULL ? SDL_ScaleSurface(s_frameCapture, width, height, SDL_SCALEMODE_LINEAR) : NULL;
+	SDL_DestroySurface(s_frameCapture);
+	s_frameCapture = NULL;
+	return scaled;
+}
+
+unsigned int NativeRenderer_UploadTrackPreview(const unsigned char *rgb, int pitch, int width, int height)
+{
+	if (rgb == NULL || width <= 0 || height <= 0)
+	{
+		return 0;
+	}
+	u8 *rgba = SDL_malloc((size_t)width * height * 4);
+	if (rgba == NULL)
+	{
+		return 0;
+	}
+	if (!SDL_ConvertPixels(width, height, SDL_PIXELFORMAT_RGB24, rgb, pitch, SDL_PIXELFORMAT_RGBA32, rgba, width * 4))
+	{
+		SDL_free(rgba);
+		return 0;
+	}
+	if (s_trackPreviewTexture == 0)
+	{
+		glGenTextures(1, &s_trackPreviewTexture);
+	}
+	// DR_PSYX_TEX stores the host texture handle in 24 bits.
+	if (s_trackPreviewTexture == 0 || s_trackPreviewTexture > 0xffffff)
+	{
+		SDL_free(rgba);
+		return 0;
+	}
+	glActiveTexture(GL_TEXTURE0);
+	glBindTexture(GL_TEXTURE_2D, s_trackPreviewTexture);
+	// Mipmaps keep the image smooth when the menu box is smaller than the file.
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	glPixelStorei(GL_UNPACK_ROW_LENGTH, 0);
+	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+	glGenerateMipmap(GL_TEXTURE_2D);
+	SDL_free(rgba);
+	s_lastBoundTexture = (TextureID)-1;
+	return s_trackPreviewTexture;
 }
 
 u32 NativeRenderer_UploadTrackMap(const u16 *pixels)
