@@ -19,6 +19,13 @@ static void WriteImportFixture(const char *dir, const char *name, const void *da
 
 static u16 s_vramPreview[170 * 71];
 
+struct SDL_Surface *NativeRenderer_TakeFrameCapture(int width, int height)
+{
+	(void)width;
+	(void)height;
+	return NULL;
+}
+
 int LoadImage(RECT16 *rect, void *data)
 {
 	memcpy(s_vramPreview, data, (size_t)rect->w * rect->h * sizeof(u16));

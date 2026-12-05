@@ -249,7 +249,8 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	}
 	else if (confirm && s_trackReviewRow == TRACK_REVIEW_PREVIEW)
 	{
-		TrackPreviewPage_Open();
+		// Candidates in review cannot be loaded as levels yet.
+		TrackPreviewPage_Open(false);
 	}
 	else if (confirm && s_trackReviewRow == TRACK_REVIEW_RELIC_TIMES &&
 	         NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC))

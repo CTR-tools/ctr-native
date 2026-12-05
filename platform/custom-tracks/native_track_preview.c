@@ -1,5 +1,6 @@
 #include <platform/custom-tracks/native_track_preview.h>
 #include <platform/custom-tracks/native_track_library.h>
+#include <platform/native_renderer.h>
 #include <psx/libgte.h>
 #include <psx/libgpu.h>
 #include <SDL3/SDL.h>
@@ -124,6 +125,14 @@ int NativeTrackPreview_Save(const struct NativeTrackMetadata *track, SDL_Surface
 	{
 		SDL_RemovePath(temporary);
 	}
+	return saved;
+}
+
+int NativeTrackPreview_SaveCapture(const struct NativeTrackMetadata *track)
+{
+	SDL_Surface *frame = NativeRenderer_TakeFrameCapture(NATIVE_TRACK_PREVIEW_WIDTH, NATIVE_TRACK_PREVIEW_HEIGHT);
+	int saved = frame != NULL && NativeTrackPreview_Save(track, frame);
+	SDL_DestroySurface(frame);
 	return saved;
 }
 

@@ -440,6 +440,7 @@ void Platform_EndScene(void)
 	s_platformBeginScene = 0;
 
 	NativeRenderer_EndScene();
+	NativeRenderer_CaptureFrameIfRequested();
 
 	if (s_pinnedVramDisplayFrames > 0)
 	{

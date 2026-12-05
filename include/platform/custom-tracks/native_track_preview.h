@@ -19,6 +19,8 @@ int NativeTrackPreview_Exists(const struct NativeTrackMetadata *track);
 /* Fit the image into preview.png with black bars, keeping its proportions.
    Failure leaves any previous preview in place. */
 int NativeTrackPreview_Save(const struct NativeTrackMetadata *track, struct SDL_Surface *image);
+/* Save the frame requested from the renderer on the previous frame. */
+int NativeTrackPreview_SaveCapture(const struct NativeTrackMetadata *track);
 /* Save a PNG, JPEG or BMP file chosen by the player. */
 int NativeTrackPreview_Import(const struct NativeTrackMetadata *track, const char *source);
 /* Decode the track's preview into a VRAM rectangle. */

@@ -281,6 +281,8 @@ u32 CTR_Main(void)
 
 			// =========== Main Game Loop ======================
 
+			MM_TrackPreviewCapture_Update(gGT);
+
 			if ((
 			        // Check value of traffic lights
 			        (-960 < gGT->trafficLightsTimer) &&

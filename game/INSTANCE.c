@@ -208,6 +208,30 @@ void INSTANCE_Death(struct Instance *inst)
 }
 
 
+static bool INSTANCE_IsRaceItem(s32 modelID)
+{
+	switch (modelID)
+	{
+	case PU_WUMPA_FRUIT:
+	case PU_EXPLOSIVE_CRATE:
+	case PU_FRUIT_CRATE:
+	case PU_RANDOM_CRATE:
+	case STATIC_TIME_CRATE_01:
+	case STATIC_TIME_CRATE_02:
+	case STATIC_TIME_CRATE_03:
+	case STATIC_GEM:
+	case STATIC_CRYSTAL:
+	case STATIC_RELIC:
+	case STATIC_TOKEN:
+	case STATIC_C:
+	case STATIC_T:
+	case STATIC_R:
+		return true;
+	default:
+		return false;
+	}
+}
+
 void INSTANCE_LevInitAll(struct InstDef *definitions, s32 count)
 {
 	struct InstDef *levInstDef = definitions;
@@ -271,6 +295,11 @@ void INSTANCE_LevInitAll(struct InstDef *definitions, s32 count)
 			{
 				meta->LInB(inst);
 			}
+		}
+
+		if (MM_TrackPreviewCapture_SceneOnly() && INSTANCE_IsRaceItem(levInstDef->model->id))
+		{
+			inst->flags &= ~DRAW_COLLISION_MASK;
 		}
 
 		// Time trials hide pickups and time crates; relic races count time crates.

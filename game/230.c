@@ -244,6 +244,7 @@
 #include "230/chaos/MM_ChaosConfig.c"
 #include "230/MM_QuickRace.c"
 #include "230/MM_Title.c"
+#include "230/custom-tracks/MM_TrackPreviewCapture.c"
 #include "230/MM_CheatCodes.c"
 #include "230/MM_OxideModel.c"
 #include "230/menu-helpers/MM_ModelPreview.c"

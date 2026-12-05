@@ -187,6 +187,34 @@ void MM_ConfigMenu_Open(struct RectMenu *returnMenu, enum ConfigMenuContext cont
 	sdata->ptrDesiredMenu = &g_configMenu;
 }
 
+static struct
+{
+	int section;
+	const ConfigEntry *group;
+	s16 rootRow, groupRow, row;
+} s_configLocation;
+
+void MM_ConfigMenu_SaveLocation(void)
+{
+	s_configLocation.section = s_currentSection;
+	s_configLocation.group = s_configGroup;
+	s_configLocation.rootRow = s_configRootRow;
+	s_configLocation.groupRow = s_configGroupRow;
+	s_configLocation.row = g_configMenu.rowSelected;
+	MM_CustomContent_SaveLocation();
+}
+
+void MM_ConfigMenu_RestoreLocation(struct RectMenu *returnMenu, b32 previewSaved)
+{
+	MM_ConfigMenu_Open(returnMenu, CONFIG_MENU_MAIN);
+	s_currentSection = s_configLocation.section;
+	s_configGroup = s_configLocation.group;
+	s_configRootRow = s_configLocation.rootRow;
+	s_configGroupRow = s_configLocation.groupRow;
+	g_configMenu.rowSelected = s_configLocation.row;
+	MM_CustomContent_RestoreLocation(&g_configMenu, previewSaved);
+}
+
 static void Config_Close(void)
 {
 	MM_Controls_ResetNavigation();

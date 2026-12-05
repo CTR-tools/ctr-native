@@ -23,15 +23,16 @@ struct TrackPreviewPageState
 	bool open;
 	bool choosing;
 	bool stale;
+	bool canGenerate;
 	s16 row;
 	const char *message;
 };
 
 static struct TrackPreviewPageState s_trackPreviewPage;
 
-static void TrackPreviewPage_Open(void)
+static void TrackPreviewPage_Open(bool canGenerate)
 {
-	s_trackPreviewPage = (struct TrackPreviewPageState){.open = true, .stale = true};
+	s_trackPreviewPage = (struct TrackPreviewPageState){.open = true, .stale = true, .canGenerate = canGenerate};
 }
 
 static void TrackPreviewPage_Close(void)
@@ -52,19 +53,24 @@ static void TrackPreviewPage_PollFile(const struct NativeTrackMetadata *track)
 	OtherFX_Play(saved ? 1 : 2, 1);
 }
 
-static void TrackPreviewPage_Update(const struct NativeTrackMetadata *track, u32 buttons)
+// Returns true when the player asks to generate the preview from the track.
+static bool TrackPreviewPage_Update(const struct NativeTrackMetadata *track, u32 buttons)
 {
 	if (s_trackPreviewPage.choosing)
 	{
 		TrackPreviewPage_PollFile(track);
-		return;
+		return false;
 	}
 	struct FullScreenMenu_Scroll scroll = {0};
 	FullScreenMenu_NavTapped(buttons, &scroll, &s_trackPreviewPage.row, TRACK_PREVIEW_ROW_COUNT);
 	if (FullScreenMenu_Back(buttons) || (FullScreenMenu_Confirm(buttons) && s_trackPreviewPage.row == TRACK_PREVIEW_ROW_BACK))
 	{
 		TrackPreviewPage_Close();
-		return;
+		return false;
+	}
+	if (FullScreenMenu_Confirm(buttons) && s_trackPreviewPage.row == TRACK_PREVIEW_ROW_GENERATE)
+	{
+		return s_trackPreviewPage.canGenerate;
 	}
 	if (FullScreenMenu_Confirm(buttons) && s_trackPreviewPage.row == TRACK_PREVIEW_ROW_FILE)
 	{
@@ -72,6 +78,7 @@ static void TrackPreviewPage_Update(const struct NativeTrackMetadata *track, u32
 		s_trackPreviewPage.choosing = NativeFileDialog_OpenImage() != 0;
 		if (!s_trackPreviewPage.choosing) { s_trackPreviewPage.message = LANG_GetString(LNG_EXPANDED_TRACKS_DIALOG_FAILED); }
 	}
+	return false;
 }
 
 static void TrackPreviewPage_DrawRow(const void *context, int row, int y, bool selected, u32 *ot)
@@ -80,8 +87,8 @@ static void TrackPreviewPage_DrawRow(const void *context, int row, int y, bool s
 	(void)selected;
 	static const int labels[TRACK_PREVIEW_ROW_COUNT] = {LNG_EXPANDED_TRACKS_PREVIEW_FROM_FILE, LNG_EXPANDED_TRACKS_PREVIEW_GENERATE,
 	    LNG_EXPANDED_TRACKS_PREVIEW_ACQUIRE, LNG_EXPANDED_TRACKS_BACK};
-	// Capturing from the track itself is not available yet.
-	bool enabled = row != TRACK_PREVIEW_ROW_GENERATE && row != TRACK_PREVIEW_ROW_ACQUIRE;
+	// Free camera capture is not available yet.
+	bool enabled = row != TRACK_PREVIEW_ROW_ACQUIRE && (row != TRACK_PREVIEW_ROW_GENERATE || s_trackPreviewPage.canGenerate);
 	ContentMenu_DrawLabel(LANG_GetString(labels[row]), enabled, y, ot);
 }
 

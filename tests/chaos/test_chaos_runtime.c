@@ -1,6 +1,8 @@
 #include <chaos/chaos_fixture.h>
 #include <game/MAIN/MainGameStart.c>
 
+bool MM_TrackPreviewCapture_SceneOnly(void) { return false; }
+
 static bool s_teleported;
 
 void VehBirth_TeleportAll(struct GameTracker *gGT, u32 spawnFlags)

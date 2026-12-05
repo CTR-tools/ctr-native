@@ -69,6 +69,7 @@ static int s_customTracksEditing;
 static int s_customTracksPreview;
 
 static void CustomTracks_PreviewMusic(const struct NativeTrackRegistry *registry, const struct NativeTrackMetadata *track);
+void MM_CustomContent_Open(struct RectMenu *menu, b32 allowImport);
 
 static void CustomTracks_CloseDetail(void)
 {
@@ -86,6 +87,36 @@ void MM_CustomContent_ResetNavigation(void)
 	MM_CustomCharacters_ResetNavigation();
 	s_customContentPage = CUSTOM_CONTENT_CLOSED;
 	s_customContentScroll.offset = 0;
+}
+
+static struct
+{
+	s16 returnRow;
+	char identity[CUSTOM_TRACKS_DETAIL_BYTES + 16];
+} s_customContentLocation;
+
+// While a page is open the menu row belongs to it, and the detail of an
+// installed track is the only page that leaves for a level.
+void MM_CustomContent_SaveLocation(void)
+{
+	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(NativeTrackLibrary_Current(), NATIVE_TRACK_CUSTOM_ID_BASE + s_customTracksIndex);
+	s_customContentLocation.returnRow = s_customContentReturnRow;
+	snprintf(s_customContentLocation.identity, sizeof(s_customContentLocation.identity), "%s", track != NULL ? track->identity : "");
+}
+
+void MM_CustomContent_RestoreLocation(struct RectMenu *menu, b32 previewSaved)
+{
+	int levelID;
+	menu->rowSelected = s_customContentLocation.returnRow;
+	MM_CustomContent_Open(menu, true);
+	if (!NativeTrackRegistry_Find(NativeTrackLibrary_Current(), s_customContentLocation.identity, &levelID)) { return; }
+	s_customTracksIndex = levelID - NATIVE_TRACK_CUSTOM_ID_BASE;
+	s_customTracksMessage = NULL;
+	s_customContentPage = CUSTOM_TRACKS_DETAIL;
+	menu->rowSelected = TRACK_REVIEW_PREVIEW;
+	TrackPreviewPage_Open(true);
+	s_trackPreviewPage.row = TRACK_PREVIEW_ROW_GENERATE;
+	if (!previewSaved) { s_trackPreviewPage.message = LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_FAILED); }
 }
 
 void MM_CustomContent_Open(struct RectMenu *menu, b32 allowImport)
@@ -340,7 +371,7 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 	int count = (int)NativeTrackRegistry_Count(registry);
 	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE + s_customTracksIndex);
 	if (track == NULL) { CustomTracks_CloseDetail(); s_customContentPage = CUSTOM_TRACKS_AVAILABLE; menu->rowSelected = 0; return; }
-	u32 buttons = (u32)pad->buttonsTapped;
+	u32 buttons = MM_TrackPreviewCapture_Pending() ? 0 : (u32)pad->buttonsTapped;
 	if (s_relicPage)
 	{
 		int result = TrackRelic_Update(track, buttons, &s_relicMessage);
@@ -360,7 +391,12 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 	}
 	if (s_trackPreviewPage.open)
 	{
-		TrackPreviewPage_Update(track, buttons);
+		if (TrackPreviewPage_Update(track, buttons))
+		{
+			CustomTracks_CloseDetail();
+			MM_TrackPreviewCapture_Start(NATIVE_TRACK_CUSTOM_ID_BASE + s_customTracksIndex);
+			return;
+		}
 	}
 	else if (s_customTracksEditing)
 	{
@@ -421,7 +457,7 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 		}
 		else if (confirm && s_customContentEditingEnabled && menu->rowSelected == TRACK_REVIEW_PREVIEW)
 		{
-			TrackPreviewPage_Open();
+			TrackPreviewPage_Open(true);
 		}
 		else if (confirm && s_customContentEditingEnabled && menu->rowSelected == TRACK_REVIEW_RELIC_TIMES &&
 		         NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC))

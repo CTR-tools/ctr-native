@@ -1,5 +1,10 @@
 #include <common.h>
 
+enum
+{
+	TRAFFIC_LIGHTS_GONE = -960,
+};
+
 void MainGameStart_Initialize(struct GameTracker *gGT, b32 boolStopAudio)
 {
 	u32 gameModeFlag;
@@ -11,7 +16,7 @@ void MainGameStart_Initialize(struct GameTracker *gGT, b32 boolStopAudio)
 	// when spawning in the adventure arena
 
 	// if you're not in cutscene and not in main menu
-	if ((sdata->gGT->gameMode1 & (GAME_CUTSCENE | MAIN_MENU)) == 0)
+	if ((sdata->gGT->gameMode1 & (GAME_CUTSCENE | MAIN_MENU)) == 0 && !MM_TrackPreviewCapture_SceneOnly())
 	{
 		// traffic light countdown
 		gGT->trafficLightsTimer = 0xf00;
@@ -27,6 +32,12 @@ void MainGameStart_Initialize(struct GameTracker *gGT, b32 boolStopAudio)
 
 		// no fly-in camera
 		gameModeFlag = gGT->gameMode1 & ~(START_OF_RACE);
+	}
+
+	if (MM_TrackPreviewCapture_SceneOnly())
+	{
+		// Zero would still draw the lights while they leave the screen.
+		gGT->trafficLightsTimer = TRAFFIC_LIGHTS_GONE;
 	}
 
 	// save new game mode

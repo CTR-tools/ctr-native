@@ -1263,6 +1263,63 @@ u32 NativeRenderer_UploadCharacterIcon(const u16 *pixels)
 	return texture;
 }
 
+global_variable SDL_Surface *s_frameCapture;
+global_variable bool s_frameCaptureRequested;
+
+void NativeRenderer_RequestFrameCapture(void)
+{
+	SDL_DestroySurface(s_frameCapture);
+	s_frameCapture = NULL;
+	s_frameCaptureRequested = true;
+}
+
+void NativeRenderer_CaptureFrameIfRequested(void)
+{
+	if (!s_frameCaptureRequested)
+	{
+		return;
+	}
+	s_frameCaptureRequested = false;
+	const int width = s_mainRenderTarget.width;
+	const int height = s_mainRenderTarget.height;
+	if (width <= 0 || height <= 0 || s_presentViewport.w <= 0 || s_presentViewport.h <= 0)
+	{
+		return;
+	}
+	// The target is stretched to the viewport, so crop the share of it that
+	// shows as 4:3 once presented.
+	int cropWidth = width;
+	if (s_presentViewport.w * 3 > s_presentViewport.h * 4)
+	{
+		cropWidth = (int)((long long)width * 4 * s_presentViewport.h / (3 * (long long)s_presentViewport.w));
+	}
+	SDL_Surface *frame = SDL_CreateSurface(cropWidth, height, SDL_PIXELFORMAT_RGBA32);
+	if (frame == NULL)
+	{
+		return;
+	}
+	GLint previousFramebuffer = 0;
+	glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &previousFramebuffer);
+	glBindFramebuffer(GL_READ_FRAMEBUFFER, s_mainRenderTarget.framebuffer);
+	glPixelStorei(GL_PACK_ALIGNMENT, 4);
+	glPixelStorei(GL_PACK_ROW_LENGTH, frame->pitch / 4);
+	glReadPixels((width - cropWidth) / 2, 0, cropWidth, height, GL_RGBA, GL_UNSIGNED_BYTE, frame->pixels);
+	glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+	glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)previousFramebuffer);
+	// GL rows run bottom-up. Dropping alpha discards the PSX STP bits.
+	SDL_FlipSurface(frame, SDL_FLIP_VERTICAL);
+	s_frameCapture = SDL_ConvertSurface(frame, SDL_PIXELFORMAT_RGB24);
+	SDL_DestroySurface(frame);
+}
+
+SDL_Surface *NativeRenderer_TakeFrameCapture(int width, int height)
+{
+	SDL_Surface *scaled = s_frameCapture != NULL ? SDL_ScaleSurface(s_frameCapture, width, height, SDL_SCALEMODE_LINEAR) : NULL;
+	SDL_DestroySurface(s_frameCapture);
+	s_frameCapture = NULL;
+	return scaled;
+}
+
 u32 NativeRenderer_UploadTrackMap(const u16 *pixels)
 {
 	if (pixels == NULL || s_trackMapTexture == (TextureID)-1 || s_trackMapTexture > 0xffffff) { return 0; }
