@@ -15,7 +15,6 @@ enum
 	UI_POS_SUFFIX_DIGIT_Y_OFFSET = 5,
 	// BigNum's widest digits need this advance at unit model and HUD scale.
 	UI_POS_SUFFIX_MODEL_DIGIT_ADVANCE = 40,
-	UI_POS_SUFFIX_MODEL_SUFFIX_GAP = 3,
 };
 
 static int UI_PosSuffixStringIndex(int rank)
@@ -92,8 +91,19 @@ static void UI_PosSuffixPlaceModel(struct Instance *model, int rank, int x, int 
 	model->matrix.t[2] = depth;
 }
 
-static void UI_DrawExpandedPositionAt(s16 suffixX, s16 suffixY, struct Driver *driver, s16 font, s16 flags,
-                                      const struct UiElement2D *soloNumber, bool rightAligned)
+// Distance between the two digits of the driver's number at its current scale.
+static int UI_PosSuffixDigitStep(const struct Instance *model)
+{
+	return Widescreen_ScaleWidth(FP_Mult(FP_Mult(UI_POS_SUFFIX_MODEL_DIGIT_ADVANCE, model->scale.x), model->matrix.m[0][0]));
+}
+
+int UI_PositionExtraWidth(const struct Driver *driver)
+{
+	const bool twoDigits = driver->driverRank + 1 >= 10 && driver->instBigNum != NULL;
+	return twoDigits ? UI_PosSuffixDigitStep(driver->instBigNum) : 0;
+}
+
+static void UI_PosSuffixDrawExpanded(const struct UiPositionBlock *block, struct Driver *driver, s16 font, s16 flags)
 {
 	const int position = driver->driverRank + 1;
 	if (position <= RACE_FIELD_FULL_GRID_RACERS || position > RACE_FIELD_CONFIG_MAX_RACERS)
@@ -104,8 +114,9 @@ static void UI_DrawExpandedPositionAt(s16 suffixX, s16 suffixY, struct Driver *d
 	struct GameTracker *gGT = sdata->gGT;
 	struct Thread *child = model != NULL && model->thread != NULL ? model->thread->childThread : NULL;
 	struct Instance *tens = child != NULL ? child->inst : NULL;
-	const int modelX = soloNumber != NULL ? soloNumber->x : suffixX - Widescreen_ScaleWidth(UI_POS_SUFFIX_3P4P_BIG_NUM_X_OFFSET);
-	const int modelY = soloNumber != NULL ? soloNumber->y : suffixY + UI_POS_SUFFIX_3P4P_BIG_NUM_Y_OFFSET;
+	const int modelX = block->number.x;
+	const int modelY = block->number.y;
+	int suffixX = block->suffix.x;
 	if (position == 9 && model != NULL && gGT->modelPtr[STATIC_BIG9] != NULL)
 	{
 		model->model = gGT->modelPtr[STATIC_BIG9];
@@ -120,14 +131,14 @@ static void UI_DrawExpandedPositionAt(s16 suffixX, s16 suffixY, struct Driver *d
 	else if (position >= 10 && tens != NULL && (model->flags & HIDE_MODEL) == 0)
 	{
 		UI_PosSuffixOrientModel(model, false);
-		const int step = Widescreen_ScaleWidth(FP_Mult(FP_Mult(UI_POS_SUFFIX_MODEL_DIGIT_ADVANCE, model->scale.x), model->matrix.m[0][0]));
+		const int step = UI_PosSuffixDigitStep(model);
 		// Grow away from the viewport edge: keep the leading digit on the
-		// left side, or keep the suffix fixed on the right side.
+		// left side, or keep the suffix fixed on the right side. The suffix
+		// sits against the last digit exactly as it does against a single one,
+		// including the slight overlap of the retail layout.
 		const int suffixOffset = suffixX - modelX;
-		const int suffixClearance = step / 2 + Widescreen_ScaleWidth(UI_POS_SUFFIX_MODEL_SUFFIX_GAP);
-		const int gap = suffixOffset > suffixClearance ? suffixOffset : suffixClearance;
-		const int unitsX = rightAligned ? suffixX - gap : modelX + step;
-		suffixX = unitsX + gap;
+		const int unitsX = block->rightAligned ? suffixX - suffixOffset : modelX + step;
+		suffixX = unitsX + suffixOffset;
 		tens->matrix = model->matrix;
 		tens->scale = model->scale;
 		UI_PosSuffixPlaceModel(tens, 0, unitsX - step, modelY);
@@ -162,19 +173,13 @@ static void UI_DrawExpandedPositionAt(s16 suffixX, s16 suffixY, struct Driver *d
 		}
 		const int step = Widescreen_ScaleWidth(UI_POS_SUFFIX_DIGIT_WIDTH);
 		const int x = suffixX - step / 2;
-		const int y = soloNumber != NULL ? soloNumber->y : suffixY + UI_POS_SUFFIX_DIGIT_Y_OFFSET;
 		if (position >= 10)
 		{
-			UI_PosSuffixDrawDigit(position / 10, x - step, y, flags);
+			UI_PosSuffixDrawDigit(position / 10, x - step, modelY, flags);
 		}
-		UI_PosSuffixDrawDigit(position % 10, x, y, flags);
+		UI_PosSuffixDrawDigit(position % 10, x, modelY, flags);
 	}
-	DecalFont_DrawLine(sdata->lngStrings[LNG_TH], suffixX, suffixY, font, flags);
-}
-
-void UI_DrawExpandedPosition(s16 suffixX, s16 suffixY, struct Driver *driver, s16 font, s16 flags)
-{
-	UI_DrawExpandedPositionAt(suffixX, suffixY, driver, font, flags, NULL, false);
+	DecalFont_DrawLine(sdata->lngStrings[LNG_TH], suffixX, block->suffix.y, font, flags);
 }
 
 static int UI_PosSuffixRank(struct Driver *d)
@@ -220,47 +225,58 @@ int UI_PosSuffixNumberX(s16 suffixX, s16 numberX, struct Driver *d)
 	return suffixX + UI_PosSuffixOffset(suffixX, d) + Widescreen_ScaleWidth(numberX - suffixX);
 }
 
-void UI_DrawPosSuffix(s16 posX, s16 posY, struct Driver *d, s16 flags)
+struct UiPositionBlock UI_PositionBlockAtSuffix(s16 suffixX, s16 suffixY)
 {
-	s16 bigNumX;
-	struct GameTracker *gGT = sdata->gGT;
-	int currRank = UI_PosSuffixRank(d);
-	// The solo race number uses its own anchor, well below the suffix.
-	// Finish cards supply animated coordinates and must keep using those.
-	const struct UiElement2D *soloNumber = NULL;
-	if (gGT->numPlyrCurrGame == 1 && (gGT->gameMode1 & BATTLE_MODE) == 0 && (d->actionsFlagSet & ACTION_RACE_FINISHED) == 0)
+	return (struct UiPositionBlock){
+	    .number = {suffixX - Widescreen_ScaleWidth(UI_POS_SUFFIX_3P4P_BIG_NUM_X_OFFSET), suffixY + UI_POS_SUFFIX_3P4P_BIG_NUM_Y_OFFSET},
+	    .suffix = {suffixX, suffixY},
+	};
+}
+
+struct UiPositionBlock UI_PositionBlockFromAnchors(SVec2 number, SVec2 suffix)
+{
+	// Layout anchors are 4:3. Keep the number's and close the gap with the glyphs.
+	suffix.x = number.x + Widescreen_ScaleWidth(suffix.x - number.x);
+	return (struct UiPositionBlock){.number = number, .suffix = suffix};
+}
+
+// Places the number and its suffix together. Every rank rewrites the model's
+// whole position, so nothing is inherited from the previously drawn rank.
+void UI_DrawPositionBlock(const struct UiPositionBlock *block, struct Driver *driver, s16 font, s16 flags)
+{
+	const int rank = UI_PosSuffixRank(driver);
+	if ((sdata->gGT->gameMode1 & BATTLE_MODE) == 0 && (unsigned int)rank >= RACE_FIELD_FULL_GRID_RACERS)
 	{
-		soloNumber = &data.hudStructPtr[0][UI_HUD_SLOT_BIG1];
-	}
-	posX += UI_PosSuffixOffset(posX, d);
-	if ((gGT->gameMode1 & BATTLE_MODE) == 0 && (unsigned int)currRank >= RACE_FIELD_FULL_GRID_RACERS)
-	{
-		const bool rightAligned = gGT->numPlyrCurrGame >= UI_POS_SUFFIX_SPLIT_PLAYER_COUNT && (d->driverID & 1) != 0;
-		UI_DrawExpandedPositionAt(posX, posY, d, FONT_BIG, flags, soloNumber, rightAligned);
+		UI_PosSuffixDrawExpanded(block, driver, font, flags);
 		return;
 	}
 
-	// Draw the suffix of your current position
-	DecalFont_DrawLine(sdata->lngStrings[UI_PosSuffixStringIndex(currRank)], posX, posY, FONT_BIG, flags);
+	DecalFont_DrawLine(sdata->lngStrings[UI_PosSuffixStringIndex(rank)], block->suffix.x, block->suffix.y, font, flags);
 
-	// setting posZ changes which number draws
-	if (d->instBigNum != 0)
+	if (driver->instBigNum != NULL)
 	{
-		s16 bigNumDepth = d->driverRank + UI_POS_SUFFIX_BIG_NUM_Z_BASE;
-
-		UI_PosSuffixOrientModel(d->instBigNum, false);
-		d->instBigNum->matrix.t[2] = bigNumDepth;
-		if (soloNumber != NULL)
-		{
-			d->instBigNum->matrix.t[0] = UI_ConvertX_2(soloNumber->x, bigNumDepth);
-			d->instBigNum->matrix.t[1] = UI_ConvertY_2(soloNumber->y, bigNumDepth);
-		}
-		else if (gGT->numPlyrCurrGame >= UI_POS_SUFFIX_SPLIT_PLAYER_COUNT)
-		{
-			// The number keeps the same offset from the suffix on both sides.
-			bigNumX = posX - Widescreen_ScaleWidth(UI_POS_SUFFIX_3P4P_BIG_NUM_X_OFFSET);
-			d->instBigNum->matrix.t[0] = UI_ConvertX_2(bigNumX, bigNumDepth);
-			d->instBigNum->matrix.t[1] = UI_ConvertY_2(posY + UI_POS_SUFFIX_3P4P_BIG_NUM_Y_OFFSET, bigNumDepth);
-		}
+		UI_PosSuffixOrientModel(driver->instBigNum, false);
+		// setting the depth changes which number draws
+		UI_PosSuffixPlaceModel(driver->instBigNum, driver->driverRank, block->number.x, block->number.y);
 	}
+}
+
+void UI_DrawPosSuffix(s16 posX, s16 posY, struct Driver *d, s16 flags)
+{
+	const int players = sdata->gGT->numPlyrCurrGame;
+	posX += UI_PosSuffixOffset(posX, d);
+	struct UiPositionBlock block = UI_PositionBlockAtSuffix(posX, posY);
+
+	if (players >= UI_POS_SUFFIX_SPLIT_PLAYER_COUNT)
+	{
+		block.rightAligned = (d->driverID & 1) != 0;
+	}
+	else
+	{
+		// The 1P and 2P layouts anchor the number separately from the suffix.
+		const struct UiElement2D *number = &data.hudStructPtr[players - 1][d->driverID * UI_HUD_SLOT_COUNT + UI_HUD_SLOT_BIG1];
+		block = UI_PositionBlockFromAnchors((SVec2){number->x, number->y}, (SVec2){posX, posY});
+	}
+
+	UI_DrawPositionBlock(&block, d, FONT_BIG, flags);
 }

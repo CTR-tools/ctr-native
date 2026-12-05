@@ -56,9 +56,13 @@ enum ArcadeAdventureEndMenuConstants
 	AA_COMPACT_RESULT_TIME_Y_BOTTOM = 0xa8,
 	AA_COMPACT_RESULT_TIME_BOX_PADDING = 0x10,
 	AA_TIME_BOX_HORIZONTAL_PADDING = 6,
-	AA_COMPACT_RESULT_BIG_NUM_X_OFFSET = 0x10,
-	AA_COMPACT_RESULT_BIG_NUM_Y_OFFSET = 4,
-	AA_BIG_NUM_Z_BASE = 0x100,
+	// Full-size result card: where the number and suffix rest and leave to.
+	AA_RESULT_NUMBER_X = 82,
+	AA_RESULT_NUMBER_EXIT_X = -100,
+	AA_RESULT_NUMBER_Y_TOP = 47,
+	AA_RESULT_NUMBER_Y_BOTTOM = 173,
+	AA_RESULT_SUFFIX_X = 0x78,
+	AA_RESULT_SUFFIX_EXIT_X = -0x3c,
 	AA_ADD_CONFIG_0_PAGE_OFFSET = -0x2f00,
 
 };
@@ -712,7 +716,7 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 	RECT timeBoxRect;
 	SVec2 pos;
 	s16 timeBoxHeight;
-	s16 bigNumY = 0x41;
+	s16 numberY = AA_RESULT_NUMBER_Y_BOTTOM;
 	s16 rankX = 0;
 	s16 rankY = 0;
 	s16 timeX = 0;
@@ -753,13 +757,13 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 	}
 	else if (driverId == 0)
 	{
-		bigNumY = -0x3d;
+		numberY = AA_RESULT_NUMBER_Y_TOP;
 		suffixY = 9;
 		clockY = 0x3e;
 	}
 	else
 	{
-		bigNumY = 0x41;
+		numberY = AA_RESULT_NUMBER_Y_BOTTOM;
 		suffixY = 0x89;
 		clockY = 0xc3;
 	}
@@ -790,83 +794,57 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 		RECTMENU_ClearInput();
 	}
 
-	// === Draw BigNum ===
-	if (compactResults && driver->instBigNum != NULL)
-	{
-		if ((unsigned int)driver->driverRank <= RACE_FIELD_FULL_GRID_RACERS)
-		{
-			s16 bigNumDepth = driver->driverRank + AA_BIG_NUM_Z_BASE;
-			driver->instBigNum->matrix.t[0] = UI_ConvertX_2(rankX - AA_COMPACT_RESULT_BIG_NUM_X_OFFSET, bigNumDepth);
-			driver->instBigNum->matrix.t[1] = UI_ConvertY_2(rankY + AA_COMPACT_RESULT_BIG_NUM_Y_OFFSET, bigNumDepth);
-			driver->instBigNum->matrix.t[2] = bigNumDepth;
-		}
-		driver->instBigNum->scale.x = AA_COMPACT_RESULT_BIG_NUM_SCALE;
-		driver->instBigNum->scale.y = AA_COMPACT_RESULT_BIG_NUM_SCALE;
-		driver->instBigNum->scale.z = AA_COMPACT_RESULT_BIG_NUM_SCALE;
-	}
-
-	// If race ended more than 10 seconds ago.
-	else if (!compactResults && AA_TIME_DISPLAY_LATE_FRAME - timeOffsetFrames < driver->framesSinceRaceEnded_forThisDriver)
-	{
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), -0xae, bigNumY,
-		                 UI_ConvertX_2(-100, hudArray[driverId * AA_HUD_ELEMENTS_PER_DRIVER + AA_TIME_DISPLAY_BIG_NUM_SLOT].z), bigNumY,
-		                 driver->framesSinceRaceEnded_forThisDriver + (timeOffsetFrames - AA_TIME_DISPLAY_LATE_FRAME), AA_TIME_DISPLAY_FLYOUT_FRAMES);
-	}
-
-	// If not
-	else if (!compactResults)
-	{
-		struct UiElement2D *bigNumHud;
-
-		bigNumHud = (struct UiElement2D *)((u32)(driverId * AA_HUD_ELEMENTS_PER_DRIVER * sizeof(*hudArray)) + (u32)hudArray);
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), UI_ConvertX_2(bigNumHud[AA_TIME_DISPLAY_BIG_NUM_SLOT].x, bigNumHud[AA_TIME_DISPLAY_BIG_NUM_SLOT].z),
-		                 UI_ConvertY_2(bigNumHud[AA_TIME_DISPLAY_BIG_NUM_SLOT].y, bigNumHud[AA_TIME_DISPLAY_BIG_NUM_SLOT].z), -0xae, bigNumY,
-		                 driver->framesSinceRaceEnded_forThisDriver, AA_TIME_DISPLAY_FLYIN_FRAMES);
-	}
-
-	hud = (struct UiElement2D *)((u32)(driverId * AA_HUD_ELEMENTS_PER_DRIVER * sizeof(*hudArray)) + (u32)hudArray);
-
-	if (!compactResults && driver->instBigNum != NULL)
-	{
-		driver->instBigNum->matrix.t[0] = pos.x;
-		driver->instBigNum->matrix.t[1] = pos.y;
-
-		// interpolate scale to the target big-number size
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), hud[AA_TIME_DISPLAY_BIG_NUM_SLOT].scale, 0, AA_BIG_NUM_TARGET_SCALE, 0,
-		                 driver->framesSinceRaceEnded_forThisDriver, AA_TIME_DISPLAY_FLYIN_FRAMES);
-
-		driver->instBigNum->scale.x = pos.x;
-		driver->instBigNum->scale.y = pos.x;
-		driver->instBigNum->scale.z = pos.x;
-	}
-
-	// === Draw Suffix ===
-
-	if (!compactResults && AA_TIME_DISPLAY_LATE_FRAME - timeOffsetFrames < driver->framesSinceRaceEnded_forThisDriver)
-	{
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), 0x78, suffixY, -0x3c, suffixY,
-		                 driver->framesSinceRaceEnded_forThisDriver + (timeOffsetFrames - AA_TIME_DISPLAY_LATE_FRAME), AA_TIME_DISPLAY_FLYOUT_FRAMES);
-	}
-	else if (!compactResults)
-	{
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), hud[AA_TIME_DISPLAY_SUFFIX_SLOT].x, hud[AA_TIME_DISPLAY_SUFFIX_SLOT].y, 0x78, suffixY,
-		                 driver->framesSinceRaceEnded_forThisDriver, AA_TIME_DISPLAY_FLYIN_FRAMES);
-	}
-
+	// === Position number and suffix ===
+	hud = &hudArray[driverId * AA_HUD_ELEMENTS_PER_DRIVER];
 	if (compactResults)
 	{
-		if ((unsigned int)driver->driverRank >= RACE_FIELD_FULL_GRID_RACERS)
+		if (driver->instBigNum != NULL)
 		{
-			UI_DrawExpandedPosition(rankX, rankY, driver, FONT_SMALL, ORANGE);
+			driver->instBigNum->scale.x = AA_COMPACT_RESULT_BIG_NUM_SCALE;
+			driver->instBigNum->scale.y = AA_COMPACT_RESULT_BIG_NUM_SCALE;
+			driver->instBigNum->scale.z = AA_COMPACT_RESULT_BIG_NUM_SCALE;
 		}
-		else
-		{
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[data.stringIndexSuffix[driver->driverRank]], rankX, rankY, FONT_SMALL, ORANGE);
-		}
+
+		const struct UiPositionBlock block = UI_PositionBlockAtSuffix(rankX, rankY);
+		UI_DrawPositionBlock(&block, driver, FONT_SMALL, ORANGE);
 	}
 	else
 	{
-		UI_DrawPosSuffix(pos.x, pos.y, driver, 0);
+		SVec2 number;
+		SVec2 suffix;
+		const struct UiElement2D *numberHud = &hud[AA_TIME_DISPLAY_BIG_NUM_SLOT];
+
+		// The scale comes first: it determines the width of a two-digit number.
+		if (driver->instBigNum != NULL)
+		{
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), numberHud->scale, 0, AA_BIG_NUM_TARGET_SCALE, 0, driver->framesSinceRaceEnded_forThisDriver,
+			                 AA_TIME_DISPLAY_FLYIN_FRAMES);
+			driver->instBigNum->scale.x = pos.x;
+			driver->instBigNum->scale.y = pos.x;
+			driver->instBigNum->scale.z = pos.x;
+		}
+
+		// If race ended more than 10 seconds ago.
+		if (AA_TIME_DISPLAY_LATE_FRAME - timeOffsetFrames < driver->framesSinceRaceEnded_forThisDriver)
+		{
+			const int frame = driver->framesSinceRaceEnded_forThisDriver + (timeOffsetFrames - AA_TIME_DISPLAY_LATE_FRAME);
+			// A wider block has to travel further to leave the screen.
+			const int extraWidth = UI_PositionExtraWidth(driver);
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&number), AA_RESULT_NUMBER_X, numberY, AA_RESULT_NUMBER_EXIT_X - extraWidth, numberY, frame,
+			                 AA_TIME_DISPLAY_FLYOUT_FRAMES);
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&suffix), AA_RESULT_SUFFIX_X, suffixY, AA_RESULT_SUFFIX_EXIT_X - extraWidth, suffixY, frame,
+			                 AA_TIME_DISPLAY_FLYOUT_FRAMES);
+		}
+		else
+		{
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&number), numberHud->x, numberHud->y, AA_RESULT_NUMBER_X, numberY,
+			                 driver->framesSinceRaceEnded_forThisDriver, AA_TIME_DISPLAY_FLYIN_FRAMES);
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&suffix), hud[AA_TIME_DISPLAY_SUFFIX_SLOT].x, hud[AA_TIME_DISPLAY_SUFFIX_SLOT].y, AA_RESULT_SUFFIX_X,
+			                 suffixY, driver->framesSinceRaceEnded_forThisDriver, AA_TIME_DISPLAY_FLYIN_FRAMES);
+		}
+
+		const struct UiPositionBlock block = UI_PositionBlockFromAnchors(number, suffix);
+		UI_DrawPositionBlock(&block, driver, FONT_BIG, 0);
 	}
 
 	// === DrawRaceClock ===
