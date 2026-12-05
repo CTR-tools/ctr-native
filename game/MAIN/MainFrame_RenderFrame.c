@@ -33,7 +33,8 @@ static void MainFrame_UpdateUIProjection(struct GameTracker *gGT)
 }
 
 // Developer hacks that cut an event short: L3 ends it as it stands, R3 wins it.
-// They run outside the lap stats so battle and lapless arenas get them too.
+// They run outside the lap stats so battle and lapless arenas get them too, and
+// pressing one during the intro or countdown skips what is left of it.
 static void MainFrame_UpdateRaceEndHacks(struct GameTracker *gGT, const struct GamepadSystem *gGamepads)
 {
 	// Menus, the adventure hub and cutscenes are not events to end, a pause menu
@@ -49,6 +50,8 @@ static void MainFrame_UpdateRaceEndHacks(struct GameTracker *gGT, const struct G
 
 	if (g_config.endRaceWithL3 && (gGamepads->anyoneTapped & BTN_L3) != 0)
 	{
+		MainGameStart_FinishIntro(gGT);
+
 		if (isCrystalChallenge)
 		{
 			UI_Crystal_FinishChallenge(gGT);
@@ -75,6 +78,8 @@ static void MainFrame_UpdateRaceEndHacks(struct GameTracker *gGT, const struct G
 		{
 			continue;
 		}
+
+		MainGameStart_FinishIntro(gGT);
 
 		if (isCrystalChallenge)
 		{

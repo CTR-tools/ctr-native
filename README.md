@@ -418,6 +418,7 @@ until I'm satisfied: the output is never accepted blindly.
 - [xdelta3](https://github.com/jmacd/xdelta/tree/v3.2.2) by Jonathan MacDonald and contributors — applying local track patches to temporary ROM copies (3.2.2, Apache 2.0)
 - [Crash Team Racing: Turbocharged](https://github.com/CameronRedmore/Crash-Team-Racing-Turbocharged) by CameronRedmore — the `pgxp` sub-pixel vertex precision option, ported from their implementation and adapted to this fork's renderer and primitive-memory layout
 - [OxideFix](https://github.com/CTR-tools/CTR-ModSDK/tree/main/mods/Modules/OxideFix) from CTR-ModSDK — Nitros Oxide character-select implementation and menu model
+- PootisDaMan and Comicsanswich for the extensive QA and bug reporting
 - Crash Team Racing is a trademark of Sony Computer Entertainment / Naughty Dog
 
 Third-party license notices and details about the separate import tools are in

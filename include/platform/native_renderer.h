@@ -43,6 +43,8 @@ void NativeRenderer_CaptureFrameIfRequested(void);
 // Transfers the captured RGB frame to the caller, or NULL if none was taken.
 struct SDL_Surface *NativeRenderer_TakeFrameCapture(int width, int height);
 u32 NativeRenderer_UploadCharacterIcon(const u16 *pixels);
+// A HUD icon of any size, valid until renderer shutdown.
+u32 NativeRenderer_UploadIcon(const u16 *pixels, int width, int height);
 // Uploaded icon handles remain valid until this reset or renderer shutdown.
 void NativeRenderer_ClearCharacterIcons(void);
 int NativeRenderer_GetVRAMStateSize(void);

@@ -37,6 +37,10 @@ void CDSYS_XAPauseForce(void)
 	s_stops++;
 }
 
+void CS_Podium_ClearTires(void)
+{
+}
+
 void CS_DestroyPodium_StartDriving(void)
 {
 	s_resumes++;

@@ -700,7 +700,7 @@ static void AH_Map_DrawMultiplayer(void)
 
 	DecalHUD_DrawPolyFT4(icon, iconX,
 	                     AH_MAP_MULTIPLAYER_LABEL_Y + AH_MAP_MULTIPLAYER_ICON_OFFSET_Y, &gGT->backBuffer->primMem,
-	                     ot, 0, AH_MAP_MULTIPLAYER_ICON_SCALE);
+	                     ot, TRANS_50_DECAL, AH_MAP_MULTIPLAYER_ICON_SCALE);
 }
 
 void AH_Map_Main(void)
