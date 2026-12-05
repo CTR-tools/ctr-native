@@ -13,7 +13,7 @@ From the **main menu**, open **Options > Custom Content > Import**.
 
 Choose **Folder > Track** and select the folder containing the track files. It must
 contain exactly one `.lev` and one `.vrm` file. It can also contain one `.sca`
-music file, one `.jpg` or `.jpeg` preview and a `track.ini`. The files may have
+music file, one `.png`, `.jpg` or `.jpeg` preview and a `track.ini`. The files may have
 any name; if there is more than one file of the same type, the importer asks you to
 resolve the ambiguity. `track.ini` can set a stable `id`, `title` and `author`:
 
@@ -100,7 +100,7 @@ results. Records and ghosts are tied to the track identity and LEV/VRM file
 contents: a changed revision starts a separate record. The one-lap debug option
 does not save three-lap records or ghosts.
 
-An optional `preview.jpg` is displayed in track selection; missing or unreadable
+An optional preview image is displayed in track selection; missing or unreadable
 previews show **NO PREVIEW** instead. The game also tries to extract a minimap
 from the track files. Neither is required to race.
 

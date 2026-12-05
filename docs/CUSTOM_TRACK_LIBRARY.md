@@ -9,7 +9,7 @@ the [custom content reference](CUSTOM_CONTENT.md).
 
 `platform/custom-tracks/native_track_library.c` scans immediate subdirectories of
 `assets/tracks/`. Each track requires `track.lev` and `track.vrm`; `track.sca`,
-`preview.jpg` and `track.ini` are optional. Missing metadata falls back to the
+`preview.png` or `preview.jpg` and `track.ini` are optional. Missing metadata falls back to the
 directory name for the title and `local:<directory name>` for the identity.
 The manifest accepts `id`, `title`, `author`, `music`, `relic_sapphire`,
 `relic_gold`, `relic_platinum` and `trackrom_lod` (`on`/`off`, absent for Auto;

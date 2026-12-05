@@ -369,7 +369,7 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 			if (s_previewTrackID != selectMenu[trackIndex].levID)
 			{
 				s_previewTrackID = selectMenu[trackIndex].levID;
-				s_previewLoaded = NativeTrackPreview_Load(s_previewTrackID, srcX, srcY, MM_TRACK_VIDEO_FRAME_WIDTH, MM_TRACK_VIDEO_FRAME_HEIGHT,
+				s_previewLoaded = NativeTrackPreview_Load(NativeTrackRegistry_Get(NativeTrackLibrary_Current(), s_previewTrackID), srcX, srcY, MM_TRACK_VIDEO_FRAME_WIDTH, MM_TRACK_VIDEO_FRAME_HEIGHT,
 				                                         MM_TRACK_PREVIEW_ORIGINAL_ASPECT_FACTOR);
 			}
 			if (s_previewLoaded && r->x >= 0 && r->y >= 0 && r->x + r->w <= MM_TRACK_VIDEO_SCREEN_W && r->y + r->h <= MM_TRACK_VIDEO_SCREEN_H)

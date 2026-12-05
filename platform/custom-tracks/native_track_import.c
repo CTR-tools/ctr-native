@@ -7,6 +7,19 @@
 
 enum { TRACK_IMPORT_PATH_MAX = 1024, TRACK_IMPORT_NAME_MAX = 200 };
 
+enum TrackImportRole
+{
+	TRACK_IMPORT_LEV,
+	TRACK_IMPORT_VRM,
+	TRACK_IMPORT_SCA,
+	TRACK_IMPORT_IMAGE,
+	TRACK_IMPORT_MANIFEST,
+	TRACK_IMPORT_ROLES,
+	/* preview.png is the game's own, so it wins over any other image. */
+	TRACK_IMPORT_GAME_PREVIEW = TRACK_IMPORT_ROLES,
+	TRACK_IMPORT_SCANNED_ROLES,
+};
+
 static int TrackImport_Path(char *out, size_t capacity, const char *dir, const char *name)
 {
 	int length = SDL_snprintf(out, capacity, "%s/%s", dir, name);
@@ -28,9 +41,12 @@ static int TrackImport_ValidateFile(const struct NativeTrackRegistry *registry, 
 	return valid;
 }
 
-static enum ExpandedLngString TrackImport_Install(const char *library, const char *name, const char *sources[5])
+static enum ExpandedLngString TrackImport_Install(const char *library, const char *name, const char *sources[TRACK_IMPORT_ROLES])
 {
-	static const char *files[] = {"track.lev", "track.vrm", "track.sca", "preview.jpg", "track.ini"};
+	const char *image = sources[TRACK_IMPORT_IMAGE];
+	const char *extension = image != NULL ? strrchr(image, '.') : NULL;
+	const char *preview = extension != NULL && SDL_strcasecmp(extension, ".png") == 0 ? "preview.png" : "preview.jpg";
+	const char *files[TRACK_IMPORT_ROLES] = {"track.lev", "track.vrm", "track.sca", preview, "track.ini"};
 	char target[TRACK_IMPORT_PATH_MAX], staging[TRACK_IMPORT_PATH_MAX];
 	char to[TRACK_IMPORT_PATH_MAX];
 	SDL_PathInfo info;
@@ -68,7 +84,7 @@ static enum ExpandedLngString TrackImport_Install(const char *library, const cha
 		}
 		if (sources[i] == NULL || sources[i][0] == '\0')
 		{
-			if (i < 2)
+			if (i <= TRACK_IMPORT_VRM)
 			{
 				error = LNG_EXPANDED_IMPORT_MISSING_FILES;
 				break;
@@ -126,7 +142,7 @@ static enum ExpandedLngString TrackImport_Install(const char *library, const cha
 
 struct TrackImportDirectory
 {
-	char paths[5][TRACK_IMPORT_PATH_MAX];
+	char paths[TRACK_IMPORT_SCANNED_ROLES][TRACK_IMPORT_PATH_MAX];
 	int ambiguous;
 	int tooLong;
 };
@@ -136,11 +152,12 @@ static SDL_EnumerationResult SDLCALL TrackImport_Visit(void *userdata, const cha
 	struct TrackImportDirectory *scan = userdata;
 	const char *ext = strrchr(name, '.');
 	int role = -1;
-	if (ext != NULL && SDL_strcasecmp(ext, ".lev") == 0) { role = 0; }
-	else if (ext != NULL && SDL_strcasecmp(ext, ".vrm") == 0) { role = 1; }
-	else if (ext != NULL && SDL_strcasecmp(ext, ".sca") == 0) { role = 2; }
-	else if (ext != NULL && (SDL_strcasecmp(ext, ".jpg") == 0 || SDL_strcasecmp(ext, ".jpeg") == 0)) { role = 3; }
-	else if (SDL_strcasecmp(name, "track.ini") == 0) { role = 4; }
+	if (ext != NULL && SDL_strcasecmp(ext, ".lev") == 0) { role = TRACK_IMPORT_LEV; }
+	else if (ext != NULL && SDL_strcasecmp(ext, ".vrm") == 0) { role = TRACK_IMPORT_VRM; }
+	else if (ext != NULL && SDL_strcasecmp(ext, ".sca") == 0) { role = TRACK_IMPORT_SCA; }
+	else if (SDL_strcasecmp(name, "preview.png") == 0) { role = TRACK_IMPORT_GAME_PREVIEW; }
+	else if (ext != NULL && (SDL_strcasecmp(ext, ".png") == 0 || SDL_strcasecmp(ext, ".jpg") == 0 || SDL_strcasecmp(ext, ".jpeg") == 0)) { role = TRACK_IMPORT_IMAGE; }
+	else if (SDL_strcasecmp(name, "track.ini") == 0) { role = TRACK_IMPORT_MANIFEST; }
 	if (role < 0)
 	{
 		return SDL_ENUM_CONTINUE;
@@ -176,10 +193,14 @@ enum ExpandedLngString NativeTrackImport_Directory(const char *library, const ch
 	{
 		return scan.ambiguous ? LNG_EXPANDED_IMPORT_AMBIGUOUS_FILES : scan.tooLong ? LNG_EXPANDED_IMPORT_PATH_TOO_LONG : LNG_EXPANDED_IMPORT_READ_FOLDER_FAILED;
 	}
-	const char *sources[5];
+	const char *sources[TRACK_IMPORT_ROLES];
 	for (size_t i = 0; i < SDL_arraysize(sources); i++)
 	{
 		sources[i] = scan.paths[i][0] != '\0' ? scan.paths[i] : NULL;
+	}
+	if (scan.paths[TRACK_IMPORT_GAME_PREVIEW][0] != '\0')
+	{
+		sources[TRACK_IMPORT_IMAGE] = scan.paths[TRACK_IMPORT_GAME_PREVIEW];
 	}
 	return TrackImport_Install(library, name, sources);
 }
