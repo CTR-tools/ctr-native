@@ -996,7 +996,7 @@ void UI_RenderFrame_AdvHub(void)
 
 // Crystal Challenge is co-op in adventure multiplayer: the team shares one
 // counter, so every racer that collected enough crystals ends the event.
-static void UI_Crystal_FinishChallenge(const struct GameTracker *gGT)
+void UI_Crystal_FinishChallenge(const struct GameTracker *gGT)
 {
 	for (int playerIndex = 0; playerIndex < gGT->numPlyrCurrGame; playerIndex++)
 	{
@@ -1007,6 +1007,13 @@ static void UI_Crystal_FinishChallenge(const struct GameTracker *gGT)
 	}
 
 	MainGameEnd_Initialize();
+}
+
+// Developer hack support: hands the team every remaining crystal.
+void UI_Crystal_WinChallenge(const struct GameTracker *gGT)
+{
+	gGT->drivers[0]->numCrystals += gGT->numCrystalsInLEV - UI_Crystal_CountCollected(gGT);
+	UI_Crystal_FinishChallenge(gGT);
 }
 
 void UI_RenderFrame_CrystChall(void)

@@ -650,9 +650,27 @@ int MainGameEnd_RelicTier(struct GameTracker *gGT, struct Driver *driver)
 	return tier;
 }
 
+enum
+{
+	CTR_LETTER_COUNT = 3
+};
+
+// Developer hack support: gives the collector every letter the team still misses.
+void MainGameEnd_CollectAllCTRLetters(struct GameTracker *gGT, struct Driver *collector)
+{
+	for (int i = 0; i < gGT->numPlyrCurrGame; i++)
+	{
+		struct Driver *driver = gGT->drivers[i];
+		if (driver != NULL)
+		{
+			driver->PickupLetterHUD.numCollected = 0;
+		}
+	}
+	collector->PickupLetterHUD.numCollected = CTR_LETTER_COUNT;
+}
+
 b32 MainGameEnd_AllCTRLettersCollected(struct GameTracker *gGT)
 {
-	enum { CTR_LETTER_COUNT = 3 };
 	int collected = 0;
 
 	for (int i = 0; i < gGT->numPlyrCurrGame; i++)

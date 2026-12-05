@@ -11,6 +11,8 @@ enum CrystalChallengeEndMenuConstants
 	CC_TOKEN_GROW_STEP = 0x200,
 	CC_CONFIRM_BUTTON_MASK = BTN_CROSS_one | BTN_CIRCLE,
 	CC_COOP_RESULTS_Y_OFFSET = -15,
+	// 4:3 distance from a result row's left anchor to its visual center.
+	CC_ROW_HALF_WIDTH = 0x33,
 	// NOTE(aalhendi): Native sentinel for retail stack residue that has not
 	// been modeled yet.
 	CC_UNMODELED_REWARD_OFFSET = -0x400000,
@@ -197,23 +199,27 @@ void CC_EndEvent_DrawMenu()
 		UI_Lerp2D_Linear(&pos[0], -0x64, 0x18, 0x100, 0x18, currentFrames, CC_FLY_IN_FRAMES);
 		pos[1] += resultsYOffset;
 		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_TIME_REMAINING], pos[0], pos[1], FONT_BIG, (JUSTIFY_CENTER | ORANGE));
-		UI_DrawLimitClock(pos[0] - 0x33, pos[1] + 0x11, FONT_BIG);
+		UI_DrawLimitClock(pos[0] - Widescreen_ScaleWidth(CC_ROW_HALF_WIDTH), pos[1] + 0x11, FONT_BIG);
 
 		// fly in from right
 		UI_Lerp2D_Linear(&pos[0], 0x264, 0x56, 0xcd, 0x56, GAME_FRAMES_SINCE_RACE_ENDED, CC_FLY_IN_FRAMES);
 		pos[1] += resultsYOffset;
 
+		// Keep the crystal row centered over the result message at any aspect ratio.
+		const s16 resultCenterX = pos[0] + CC_ROW_HALF_WIDTH;
+		const s16 crystalX = resultCenterX - Widescreen_ScaleWidth(CC_ROW_HALF_WIDTH);
+
 		// Crystal count
 		if (CC_MENU_CRYSTAL != NULL)
 
 		{
-			CC_MENU_CRYSTAL->matrix.t[0] = UI_ConvertX_2(pos[0], CC_SCREEN_DEPTH);
+			CC_MENU_CRYSTAL->matrix.t[0] = UI_ConvertX_2(crystalX, CC_SCREEN_DEPTH);
 			CC_MENU_CRYSTAL->matrix.t[1] = UI_ConvertY_2(pos[1], CC_SCREEN_DEPTH);
 		}
-		UI_DrawNumCrystal(pos[0] + Widescreen_ScaleWidth(0xf), pos[1] - 0x10);
+		UI_DrawNumCrystal(crystalX + Widescreen_ScaleWidth(0xf), pos[1] - 0x10);
 
 		// YOU WIN, or TRY AGAIN
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[resultStringIndex], pos[0] + 0x33, pos[1] + 8, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[resultStringIndex], resultCenterX, pos[1] + 8, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 		canAward = didWin && (comparisonGT->gameMode1 & ADVENTURE_MODE) != 0;
 		if (!canAward)
