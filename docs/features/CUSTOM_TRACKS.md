@@ -13,10 +13,11 @@ From the **main menu**, open **Options > Custom Content > Import**.
 
 Choose **Folder > Track** and select the folder containing the track files. It must
 contain exactly one `.lev` and one `.vrm` file. It can also contain one `.sca`
-music file, one `.png`, `.jpg` or `.jpeg` preview and a `track.ini`. The files may have
+music file, `.png`, `.jpg` or `.jpeg` preview images and a `track.ini`. The files may have
 any name; if there is more than one file of the same type, the importer asks you to
-resolve the ambiguity. The exception is `preview.png`, which is used even if the
-folder holds other images. `track.ini` can set a stable `id`, `title` and `author`:
+resolve the ambiguity. Images are the exception: `preview.png`, then `preview.jpg`
+or `preview.jpeg`, is used if present. Otherwise an image is used only when it is
+the only one in the folder; several are ignored and a preview is generated. `track.ini` can set a stable `id`, `title` and `author`:
 
 ```ini
 id = example:my-track
@@ -50,7 +51,7 @@ exclude each one. You can edit its **Name** and **Author** with the keyboard
 Music is previewed as you browse. **Preview image** opens the track's
 [preview image page](#preview-images).
 
-Tracks without a preview get one [generated automatically](#preview-images) while
+Included tracks without a preview get one [generated automatically](#preview-images) while
 you review. You can keep editing meanwhile; if you confirm before generation has
 finished, the game completes it and then installs. Back returns to the review.
 

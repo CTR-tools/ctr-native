@@ -34,6 +34,8 @@ const struct NativeTrackRegistry *NativeTrackLibrary_Current(void);
 /* Make Current() answer with a borrowed registry, such as a review candidate
  * about to be loaded as a level. NULL returns to the installed library. */
 void NativeTrackLibrary_Override(const struct NativeTrackRegistry *registry);
+/* Trims trailing separators in place and returns the last component. */
+const char *NativeTrackLibrary_FolderName(char *path);
 /* A file inside the track's own folder; an empty name gives the folder. */
 int NativeTrackLibrary_TrackPath(const struct NativeTrackMetadata *track, const char *name, char *path, size_t size);
 int NativeTrackLibrary_IsEnabled(const struct NativeTrackMetadata *track);

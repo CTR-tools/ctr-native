@@ -1346,14 +1346,10 @@ unsigned int NativeRenderer_UploadTrackPreview(const unsigned char *rgb, int pit
 	{
 		return 0;
 	}
-	for (int y = 0; y < height; y++)
+	if (!SDL_ConvertPixels(width, height, SDL_PIXELFORMAT_RGB24, rgb, pitch, SDL_PIXELFORMAT_RGBA32, rgba, width * 4))
 	{
-		for (int x = 0; x < width; x++)
-		{
-			u8 *texel = rgba + ((size_t)y * width + x) * 4;
-			SDL_memcpy(texel, rgb + (size_t)y * pitch + x * 3, 3);
-			texel[3] = NATIVE_RENDERER_RGBA_OPAQUE_ALPHA;
-		}
+		SDL_free(rgba);
+		return 0;
 	}
 	if (s_trackPreviewTexture == 0)
 	{

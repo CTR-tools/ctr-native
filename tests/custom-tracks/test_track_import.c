@@ -104,16 +104,16 @@ static void CheckPreviews(const char *root, const char *library, const struct Na
 	SDL_PathInfo info;
 	CTR_TEST_CHECK(SDL_GetPathInfo(installedPng, &info), "it is installed as preview.png");
 	WriteImportFixture(named, "second.jpg", "junk", 4);
-	snprintf(other, sizeof(other), "%s/ambiguous-library", copies);
-	CTR_TEST_CHECK(NativeTrackImport_Directory(other, named, "ambiguous") == LNG_EXPANDED_IMPORT_AMBIGUOUS_FILES,
-	               "two freely named images are ambiguous");
-	snprintf(image2, sizeof(image2), "%s/preview.png", named);
+	snprintf(other, sizeof(other), "%s/unnamed-library", copies);
+	CTR_TEST_CHECK(NativeTrackImport_Directory(other, named, "unnamed") == LNG_TRACK_RESULT_OK, "several unrelated images do not stop an import");
+	snprintf(installedPng, sizeof(installedPng), "%s/unnamed/preview.png", other);
+	CTR_TEST_CHECK(!SDL_GetPathInfo(installedPng, &info), "and none of them becomes the preview");
+	snprintf(image2, sizeof(image2), "%s/preview.jpg", named);
 	SDL_CopyFile(path, image2);
-	snprintf(image2, sizeof(image2), "%s/Cover Art.PNG", named);
-	SDL_RemovePath(image2);
 	snprintf(other, sizeof(other), "%s/preferred-library", copies);
-	CTR_TEST_CHECK(NativeTrackImport_Directory(other, named, "preferred") == LNG_TRACK_RESULT_OK,
-	               "preview.png wins over another image in the folder");
+	CTR_TEST_CHECK(NativeTrackImport_Directory(other, named, "preferred") == LNG_TRACK_RESULT_OK, "a folder with preview.jpg and other images imports");
+	snprintf(installedPng, sizeof(installedPng), "%s/preferred/preview.jpg", other);
+	CTR_TEST_CHECK(SDL_GetPathInfo(installedPng, &info), "preview.jpg wins over unrelated images");
 	/* The suite removes its fixtures by name, so drop what this block added. */
 	SDL_RemovePath(path);
 	SDL_RemovePath(wide);

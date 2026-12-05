@@ -15,8 +15,10 @@ enum TrackImportRole
 	TRACK_IMPORT_IMAGE,
 	TRACK_IMPORT_MANIFEST,
 	TRACK_IMPORT_ROLES,
-	/* preview.png is the game's own, so it wins over any other image. */
+	/* preview.png, which the game writes, then preview.jpg win over any other
+	   image. Another one counts only when it is alone in the folder. */
 	TRACK_IMPORT_GAME_PREVIEW = TRACK_IMPORT_ROLES,
+	TRACK_IMPORT_NAMED_PREVIEW,
 	TRACK_IMPORT_SCANNED_ROLES,
 };
 
@@ -143,6 +145,7 @@ static enum ExpandedLngString TrackImport_Install(const char *library, const cha
 struct TrackImportDirectory
 {
 	char paths[TRACK_IMPORT_SCANNED_ROLES][TRACK_IMPORT_PATH_MAX];
+	int severalImages;
 	int ambiguous;
 	int tooLong;
 };
@@ -156,6 +159,7 @@ static SDL_EnumerationResult SDLCALL TrackImport_Visit(void *userdata, const cha
 	else if (ext != NULL && SDL_strcasecmp(ext, ".vrm") == 0) { role = TRACK_IMPORT_VRM; }
 	else if (ext != NULL && SDL_strcasecmp(ext, ".sca") == 0) { role = TRACK_IMPORT_SCA; }
 	else if (SDL_strcasecmp(name, "preview.png") == 0) { role = TRACK_IMPORT_GAME_PREVIEW; }
+	else if (SDL_strcasecmp(name, "preview.jpg") == 0 || SDL_strcasecmp(name, "preview.jpeg") == 0) { role = TRACK_IMPORT_NAMED_PREVIEW; }
 	else if (ext != NULL && (SDL_strcasecmp(ext, ".png") == 0 || SDL_strcasecmp(ext, ".jpg") == 0 || SDL_strcasecmp(ext, ".jpeg") == 0)) { role = TRACK_IMPORT_IMAGE; }
 	else if (SDL_strcasecmp(name, "track.ini") == 0) { role = TRACK_IMPORT_MANIFEST; }
 	if (role < 0)
@@ -171,6 +175,11 @@ static SDL_EnumerationResult SDLCALL TrackImport_Visit(void *userdata, const cha
 	}
 	if (!SDL_GetPathInfo(path, &info) || info.type != SDL_PATHTYPE_FILE)
 	{
+		return SDL_ENUM_CONTINUE;
+	}
+	if (role == TRACK_IMPORT_IMAGE && scan->paths[role][0] != '\0')
+	{
+		scan->severalImages = 1;
 		return SDL_ENUM_CONTINUE;
 	}
 	if (scan->paths[role][0] != '\0')
@@ -197,6 +206,14 @@ enum ExpandedLngString NativeTrackImport_Directory(const char *library, const ch
 	for (size_t i = 0; i < SDL_arraysize(sources); i++)
 	{
 		sources[i] = scan.paths[i][0] != '\0' ? scan.paths[i] : NULL;
+	}
+	if (scan.severalImages)
+	{
+		sources[TRACK_IMPORT_IMAGE] = NULL;
+	}
+	if (scan.paths[TRACK_IMPORT_NAMED_PREVIEW][0] != '\0')
+	{
+		sources[TRACK_IMPORT_IMAGE] = scan.paths[TRACK_IMPORT_NAMED_PREVIEW];
 	}
 	if (scan.paths[TRACK_IMPORT_GAME_PREVIEW][0] != '\0')
 	{

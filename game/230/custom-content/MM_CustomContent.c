@@ -291,7 +291,7 @@ static void CustomTracks_DrawImportReview(const struct TrackImportReviewView *vi
 	}
 	if (view->previewTrack != NULL)
 	{
-		TrackPreviewPage_Draw(view->previewTrack, gGT, ot);
+		TrackPreviewPage_Draw(gGT, ot);
 		return;
 	}
 	if (view->relicPage)
@@ -421,7 +421,7 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 		}
 		else if (confirm && s_customContentEditingEnabled && menu->rowSelected == TRACK_REVIEW_PREVIEW)
 		{
-			TrackPreviewPage_Open();
+			TrackPreviewPage_Open(track);
 		}
 		else if (confirm && s_customContentEditingEnabled && menu->rowSelected == TRACK_REVIEW_RELIC_TIMES &&
 		         NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC))

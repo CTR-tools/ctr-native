@@ -25,6 +25,7 @@ struct TrackPreviewPageState
 	bool generating;
 	/* The running helper is the interactive one. */
 	bool acquiring;
+	/* The shown image must be read again. */
 	bool stale;
 	s16 row;
 	const char *message;
@@ -32,9 +33,16 @@ struct TrackPreviewPageState
 
 static struct TrackPreviewPageState s_trackPreviewPage;
 
-static void TrackPreviewPage_Open(void)
+static void TrackPreviewPage_Refresh(const struct NativeTrackMetadata *track)
 {
-	s_trackPreviewPage = (struct TrackPreviewPageState){.open = true, .stale = true};
+	MM_TrackPreview_LoadWindow(track);
+	s_trackPreviewPage.stale = false;
+}
+
+static void TrackPreviewPage_Open(const struct NativeTrackMetadata *track)
+{
+	s_trackPreviewPage = (struct TrackPreviewPageState){.open = true};
+	TrackPreviewPage_Refresh(track);
 }
 
 static void TrackPreviewPage_Close(void)
@@ -80,7 +88,7 @@ static void TrackPreviewPage_PollCapture(void)
 	OtherFX_Play(saved ? 1 : 2, 1);
 }
 
-static void TrackPreviewPage_Update(const struct NativeTrackMetadata *track, u32 buttons)
+static void TrackPreviewPage_Input(const struct NativeTrackMetadata *track, u32 buttons)
 {
 	if (s_trackPreviewPage.choosing)
 	{
@@ -115,6 +123,12 @@ static void TrackPreviewPage_Update(const struct NativeTrackMetadata *track, u32
 	}
 }
 
+static void TrackPreviewPage_Update(const struct NativeTrackMetadata *track, u32 buttons)
+{
+	TrackPreviewPage_Input(track, buttons);
+	if (s_trackPreviewPage.open && s_trackPreviewPage.stale) { TrackPreviewPage_Refresh(track); }
+}
+
 static void TrackPreviewPage_DrawRow(const void *context, int row, int y, bool selected, u32 *ot)
 {
 	(void)context;
@@ -124,7 +138,7 @@ static void TrackPreviewPage_DrawRow(const void *context, int row, int y, bool s
 	ContentMenu_DrawLabel(LANG_GetString(labels[row]), true, y, ot);
 }
 
-static inline void TrackPreviewPage_Draw(const struct NativeTrackMetadata *track, struct GameTracker *gGT, u32 *ot)
+static inline void TrackPreviewPage_Draw(struct GameTracker *gGT, u32 *ot)
 {
 	// Drawn first so the message stays in front of the preview window.
 	const char *prompt = s_trackPreviewPage.message;
@@ -135,8 +149,7 @@ static inline void TrackPreviewPage_Draw(const struct NativeTrackMetadata *track
 	}
 	if (prompt != NULL) { FullScreenMenu_DrawPrompt(prompt, ot); }
 	const RECT window = PreviewPanel_Window();
-	MM_TrackPreview_DrawWindow(&window, track, s_trackPreviewPage.stale);
-	s_trackPreviewPage.stale = false;
+	MM_TrackPreview_DrawWindow(&window);
 	const struct FullScreenMenu_Scroll scroll = {0};
 	PreviewPanel_DrawList(LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_IMAGE), &scroll, TRACK_PREVIEW_ROW_COUNT,
 	    s_trackPreviewPage.row, TrackPreviewPage_DrawRow, NULL, gGT, ot);

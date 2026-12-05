@@ -17,6 +17,7 @@
 #include <SDL3/SDL.h>
 #include <platform/native_folder_dialog.h>
 #include <platform/custom-content/native_content_patch.h>
+#include <platform/custom-tracks/native_track_preview.h>
 #include <SDL3/SDL_main.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -360,6 +361,8 @@ void Platform_Shutdown(void)
 	}
 
 	s_platformInitialized = 0;
+	// A preview helper must not outlive the game, or hold the review folder open.
+	NativeTrackPreview_CancelCapture();
 #if defined(CTR_INTERNAL)
 	NativeRenderer_FinishGpuMeasurements();
 	NativePerf_Shutdown();

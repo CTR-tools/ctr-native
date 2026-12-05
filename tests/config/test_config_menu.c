@@ -169,11 +169,11 @@ int NativeTrackPreview_Import(const struct NativeTrackMetadata *track, const cha
 	(void)source;
 	return 0;
 }
-void MM_TrackPreview_DrawWindow(const RECT *window, const struct NativeTrackMetadata *track, int reload)
+static int s_previewWindowLoads;
+void MM_TrackPreview_LoadWindow(const struct NativeTrackMetadata *track) { (void)track; s_previewWindowLoads++; }
+void MM_TrackPreview_DrawWindow(const RECT *window)
 {
 	(void)window;
-	(void)track;
-	(void)reload;
 }
 #include <game/230/custom-characters/MM_CustomCharacters.c>
 #include <game/230/config/MM_ProfileMenu.c>

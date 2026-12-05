@@ -278,10 +278,7 @@ static enum ExpandedLngString ContentPatch_BeginFolder(struct TrackPatchJob *job
 		return LNG_EXPANDED_PATCH_INVALID_PATH;
 	}
 	SDL_strlcpy(trimmed, source, PATCH_PATH_BYTES);
-	size_t length = strlen(trimmed);
-	while (length > 0 && (trimmed[length - 1] == '/' || trimmed[length - 1] == '\\')) { trimmed[--length] = '\0'; }
-	*name = trimmed + length;
-	while (*name > trimmed && (*name)[-1] != '/' && (*name)[-1] != '\\') { (*name)--; }
+	*name = NativeTrackLibrary_FolderName(trimmed);
 	if (**name == '\0') { return LNG_EXPANDED_IMPORT_INVALID_SOURCE; }
 	memset(job, 0, sizeof(*job));
 	SDL_strlcpy(job->assets, assets, sizeof(job->assets));

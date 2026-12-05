@@ -8,7 +8,6 @@
 enum TrackPreviewCaptureState
 {
 	TRACK_CAPTURE_IDLE,
-	TRACK_CAPTURE_LOADING,
 	TRACK_CAPTURE_SETTLING,
 	TRACK_CAPTURE_ACQUIRING,
 	TRACK_CAPTURE_SHOOTING,
@@ -24,6 +23,8 @@ enum
 	// A track that never gets to the shot must not leave a hidden process behind.
 	TRACK_CAPTURE_FRAME_LIMIT = 30 * 60,
 	TRACK_CAPTURE_LEVEL_ID = NATIVE_TRACK_CUSTOM_ID_BASE,
+	// sdata->mainGameState while a level is running.
+	TRACK_CAPTURE_RUNNING_GAME_STATE = 3,
 };
 
 static struct
@@ -40,11 +41,11 @@ bool MM_TrackPreviewCapture_SceneOnly(void)
 	return s_trackCapture.state != TRACK_CAPTURE_IDLE && sdata->gGT->levelID == TRACK_CAPTURE_LEVEL_ID;
 }
 
-bool MM_TrackPreviewCapture_BootProcess(struct GameTracker *gGT)
+void MM_TrackPreviewCapture_BootProcess(struct GameTracker *gGT)
 {
 	if (NativeTrackPreview_CaptureDirectory() == NULL)
 	{
-		return false;
+		return;
 	}
 	s_trackCapture.registry = NativeTrackPreview_CaptureRegistry();
 	if (s_trackCapture.registry == NULL)
@@ -52,7 +53,7 @@ bool MM_TrackPreviewCapture_BootProcess(struct GameTracker *gGT)
 		printf("[Track Preview] Not a usable track folder\n");
 		exit(NATIVE_TRACK_PREVIEW_EXIT_FAILED);
 	}
-	s_trackCapture.state = TRACK_CAPTURE_LOADING;
+	s_trackCapture.state = TRACK_CAPTURE_SETTLING;
 	NativeTrackLibrary_Override(s_trackCapture.registry);
 	// Time Trial needs no bot paths, which a custom track may lack.
 	MM_QuickRace_SetupRace();
@@ -61,7 +62,6 @@ bool MM_TrackPreviewCapture_BootProcess(struct GameTracker *gGT)
 	sdata->boolReplayHumanGhost = 0;
 	gGT->levelID = TRACK_CAPTURE_LEVEL_ID;
 	gGT->currLEV = TRACK_CAPTURE_LEVEL_ID;
-	return true;
 }
 
 static void TrackPreviewCapture_Exit(int status)
@@ -82,13 +82,9 @@ void MM_TrackPreviewCapture_Update(struct GameTracker *gGT)
 	{
 		TrackPreviewCapture_Exit(NATIVE_TRACK_PREVIEW_EXIT_FAILED);
 	}
-	if (sdata->Loading.stage != LOAD_IDLE || sdata->mainGameState != 3 || gGT->levelID != TRACK_CAPTURE_LEVEL_ID)
+	if (sdata->Loading.stage != LOAD_IDLE || sdata->mainGameState != TRACK_CAPTURE_RUNNING_GAME_STATE || gGT->levelID != TRACK_CAPTURE_LEVEL_ID)
 	{
 		return;
-	}
-	if (s_trackCapture.state == TRACK_CAPTURE_LOADING)
-	{
-		s_trackCapture.state = TRACK_CAPTURE_SETTLING;
 	}
 	if (s_trackCapture.state == TRACK_CAPTURE_SETTLING)
 	{

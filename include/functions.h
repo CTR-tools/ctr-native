@@ -913,7 +913,7 @@ void MM_QuickRace_SetupRace(void);
 void MM_MenuProc_Main(struct RectMenu *mainMenu);
 void MM_ConfigMenu_Open(struct RectMenu *returnMenu, enum ConfigMenuContext context);
 // In a preview capture process, makes the track the first level to load.
-bool MM_TrackPreviewCapture_BootProcess(struct GameTracker *gGT);
+void MM_TrackPreviewCapture_BootProcess(struct GameTracker *gGT);
 // True while the level being loaded or running is there only to be looked at:
 // no pickups, countdown or race HUD, and a hidden, motionless kart that only
 // anchors the camera on the start line.

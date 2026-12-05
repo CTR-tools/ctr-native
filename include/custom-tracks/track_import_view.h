@@ -39,8 +39,9 @@ struct TrackImportReviewView
 };
 
 int MM_TrackImport_GetReview(struct TrackImportReviewView *view);
-/* Draws the track's preview, or its absence, inside a framed menu window.
-   reload re-reads the file after it or the shown track changed. */
-void MM_TrackPreview_DrawWindow(const RECT *window, const struct NativeTrackMetadata *track, int reload);
+/* Read the track's preview, after it or the shown track changed. */
+void MM_TrackPreview_LoadWindow(const struct NativeTrackMetadata *track);
+/* Draws the loaded preview, or its absence, inside a framed menu window. */
+void MM_TrackPreview_DrawWindow(const RECT *window);
 
 #endif

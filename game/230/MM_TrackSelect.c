@@ -58,6 +58,7 @@ enum
 	MM_TRACK_SELECT_TITLE_TO_MAP_Y = 0x22,
 	MM_TRACK_SELECT_MAP_CENTER_Y_OFFSET = 0x49,
 	MM_TRACK_SELECT_INPUT_BACK = BTN_TRIANGLE | BTN_SQUARE_one,
+	MM_TRACK_VIDEO_ICON_INDEX = 0x3f,
 };
 
 #define MM_TRACK_GAME_TRACKER(page) CTR_PSX_PAGE_LVALUE(struct GameTracker *, page, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)
@@ -293,6 +294,13 @@ void MM_TrackSelect_Video_State(b32 resetPreview)
 
 #include <platform/native_str.h>
 
+// The picture area inside the video box.
+static RECT MM_TrackSelect_VideoPicture(const RECT *box)
+{
+	return (RECT){(s16)(box->x + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X), (s16)(box->y + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y),
+	              MM_TRACK_VIDEO_FRAME_WIDTH, MM_TRACK_VIDEO_FRAME_HEIGHT};
+}
+
 void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s16 trackIndex, s32 stopVideo, u16 rectFlags)
 {
 	struct BigHeader *bigfileHeader;
@@ -319,8 +327,7 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 		}
 		if (s_previewLoaded)
 		{
-			RECT target = {(s16)(r->x + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X), (s16)(r->y + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y),
-			               MM_TRACK_VIDEO_FRAME_WIDTH, MM_TRACK_VIDEO_FRAME_HEIGHT};
+			RECT target = MM_TrackSelect_VideoPicture(r);
 			// The widescreen squeeze stays centred on the video box.
 			TrackPreviewImage_DrawCustom(&target, &s_previewImage, r->x + r->w / 2);
 			drawn = 1;
@@ -378,8 +385,7 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 
 			if (MM_TRACK_VIDEO_STATE_CURR == MM_TRACK_VIDEO_PLAYING)
 			{
-				RECT target = {(s16)(r->x + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X), (s16)(r->y + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y),
-				               MM_TRACK_VIDEO_FRAME_WIDTH, MM_TRACK_VIDEO_FRAME_HEIGHT};
+				RECT target = MM_TrackSelect_VideoPicture(r);
 				TrackPreviewImage_Draw(&target, srcX + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X, srcY + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y,
 				                       r->x + r->w / 2);
 			}

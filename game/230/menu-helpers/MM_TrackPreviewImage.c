@@ -15,7 +15,6 @@ enum
 	MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y = 2,
 	MM_TRACK_VIDEO_FRAME_WIDTH = 0xaa,
 	MM_TRACK_VIDEO_FRAME_HEIGHT = 0x47,
-	MM_TRACK_VIDEO_ICON_INDEX = 0x3f,
 	MM_TRACK_PREVIEW_ORIGINAL_ASPECT_FACTOR = 1000,
 	// Texture coordinates are bytes, spread over the whole texture.
 	MM_TRACK_PREVIEW_UV_MAX = 255,
@@ -113,22 +112,24 @@ static void TrackPreviewImage_Draw(const RECT *target, int srcX, int srcY, int c
 	gGT->backBuffer->primMem.cursor = nextPrim;
 }
 
-void MM_TrackPreview_DrawWindow(const RECT *window, const struct NativeTrackMetadata *track, int reload)
+static struct NativeTrackPreviewImage s_windowPreview;
+static int s_windowPreviewLoaded;
+
+void MM_TrackPreview_LoadWindow(const struct NativeTrackMetadata *track)
+{
+	s_windowPreviewLoaded = TrackPreviewImage_Load(track, &s_windowPreview);
+}
+
+void MM_TrackPreview_DrawWindow(const RECT *window)
 {
 	// The stored image keeps its proportions when scaled to the window height.
 	const int height = window->h - 4;
 	const int width = height * MM_TRACK_VIDEO_FRAME_WIDTH / MM_TRACK_VIDEO_FRAME_HEIGHT;
 	const int centerX = window->x + window->w / 2;
-	static struct NativeTrackPreviewImage image;
-	static int loaded;
-	if (reload || (loaded && !NativeTrackPreview_IsCurrent(&image)))
-	{
-		loaded = TrackPreviewImage_Load(track, &image);
-	}
-	if (loaded)
+	if (s_windowPreviewLoaded)
 	{
 		RECT target = {(s16)(centerX - width / 2), (s16)(window->y + (window->h - height) / 2), (s16)width, (s16)height};
-		TrackPreviewImage_DrawCustom(&target, &image, centerX);
+		TrackPreviewImage_DrawCustom(&target, &s_windowPreview, centerX);
 	}
 	else
 	{

@@ -444,6 +444,15 @@ static int NativeTrackLibrary_DisabledPath(const struct NativeTrackMetadata *tra
 	return 1;
 }
 
+const char *NativeTrackLibrary_FolderName(char *path)
+{
+	size_t length = strlen(path);
+	while (length > 0 && (path[length - 1] == '/' || path[length - 1] == '\\')) { path[--length] = '\0'; }
+	const char *name = path + length;
+	while (name > path && name[-1] != '/' && name[-1] != '\\') { name--; }
+	return name;
+}
+
 int NativeTrackLibrary_TrackPath(const struct NativeTrackMetadata *track, const char *name, char *path, size_t size)
 {
 	if (track == NULL || track->levPath == NULL) { return 0; }

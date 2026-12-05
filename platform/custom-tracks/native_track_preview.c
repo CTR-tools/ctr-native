@@ -83,7 +83,8 @@ static SDL_Surface *TrackPreview_Decode(const char *path)
 	{
 		return NULL;
 	}
-	SDL_Surface *image = size >= 2 && bytes[0] == 0xff && bytes[1] == 0xd8 ? TrackPreview_DecodeJpeg(bytes, (int)size) : SDL_LoadSurface(path);
+	SDL_Surface *image = size >= 2 && bytes[0] == 0xff && bytes[1] == 0xd8 ? TrackPreview_DecodeJpeg(bytes, (int)size)
+	                                                                      : SDL_LoadSurface_IO(SDL_IOFromConstMem(bytes, size), true);
 	SDL_free(bytes);
 	if (image == NULL)
 	{
@@ -144,7 +145,7 @@ bool NativeTrackPreview_ParseCaptureArgs(int argc, char **argv)
 	s_programName = argc > 0 ? argv[0] : NULL;
 	for (const char *c = s_programName; c != NULL && *c != 0; c++)
 	{
-		if (*c == '/' || *c == 92)
+		if (*c == '/' || *c == '\\')
 		{
 			s_programName = c + 1;
 		}
@@ -177,22 +178,14 @@ bool NativeTrackPreview_Acquiring(void)
 
 struct NativeTrackRegistry *NativeTrackPreview_CaptureRegistry(void)
 {
-	char path[1024];
+	char path[NATIVE_TRACK_PREVIEW_PATH_BYTES];
 	int length = s_captureDirectory != NULL ? snprintf(path, sizeof(path), "%s", s_captureDirectory) : -1;
 	if (length <= 0 || (size_t)length >= sizeof(path))
 	{
 		return NULL;
 	}
-	while (length > 1 && (path[length - 1] == '/' || path[length - 1] == '\\'))
-	{
-		path[--length] = '\0';
-	}
 	/* The folder name is the fallback title and identity, as in a library scan. */
-	char *name = path + length;
-	while (name > path && name[-1] != '/' && name[-1] != '\\')
-	{
-		name--;
-	}
+	const char *name = NativeTrackLibrary_FolderName(path);
 	struct NativeTrackRegistry *registry = NativeTrackRegistry_Create();
 	if (registry != NULL && (!NativeTrackLibrary_ReadDirectory(registry, path, name) ||
 	                         NativeTrackRegistry_Count(registry) != 1))

@@ -231,7 +231,6 @@ int main(int argc, char *argv[])
 		NativeConfig_DisableSave();
 		if (!NativeTrackPreview_Acquiring())
 		{
-			g_config.fullscreen = false;
 			g_config.vsync = false;
 			g_config.renderScale = 0;
 			NativeRenderer_RequestHiddenWindow();
