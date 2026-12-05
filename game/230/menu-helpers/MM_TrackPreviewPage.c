@@ -58,6 +58,8 @@ static void TrackPreviewPage_PollFile(const struct NativeTrackMetadata *track)
 static void TrackPreviewPage_Generate(const struct NativeTrackMetadata *track)
 {
 	s_trackPreviewPage.message = NULL;
+	// The player's request goes ahead of any capture running in the background.
+	NativeTrackPreview_CancelCapture();
 	s_trackPreviewPage.generating = NativeTrackPreview_StartCapture(track);
 	if (!s_trackPreviewPage.generating) { s_trackPreviewPage.message = LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_GENERATE_FAILED); }
 }
@@ -100,6 +102,8 @@ static void TrackPreviewPage_Update(const struct NativeTrackMetadata *track, u32
 	if (FullScreenMenu_Confirm(buttons) && s_trackPreviewPage.row == TRACK_PREVIEW_ROW_FILE)
 	{
 		s_trackPreviewPage.message = NULL;
+		// A background capture must not overwrite the chosen image.
+		NativeTrackPreview_CancelCapture();
 		s_trackPreviewPage.choosing = NativeFileDialog_OpenImage() != 0;
 		if (!s_trackPreviewPage.choosing) { s_trackPreviewPage.message = LANG_GetString(LNG_EXPANDED_TRACKS_DIALOG_FAILED); }
 	}
