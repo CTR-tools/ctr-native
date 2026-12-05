@@ -79,29 +79,6 @@ static bool PlayLevel_ShouldEndWhenOthersArrived(struct GameTracker *gGT)
 	return sdata->numPlayersFinishedRace >= (totalRacerCount - 1);
 }
 
-// Development aid hack, enabled by the "End Race With L3" option. A race otherwise
-// takes a whole route to run, which makes reaching the podium, the results and the
-// reward flow slow to check. The placings handed over are the ones the field is
-// currently standing on, so this ends the race rather than winning it.
-static bool PlayLevel_ShouldEndRaceOnL3(struct GameTracker *gGT)
-{
-	if (!g_config.endRaceWithL3)
-	{
-		return false;
-	}
-
-	// Menus, the adventure hub and cutscenes are not races to end, a pause menu
-	// belongs to the race it interrupted, and an attract demo race has to run its
-	// own length.
-	if ((gGT->gameMode1 & (MAIN_MENU | ADVENTURE_ARENA | GAME_CUTSCENE | PAUSE_ALL)) != 0 ||
-	    (gGT->boolDemoMode != 0))
-	{
-		return false;
-	}
-
-	return (GAMEPADS->anyoneTapped & BTN_L3) != 0;
-}
-
 // Confetti celebrates the result of the round, so it only belongs to racers that
 // actually won it. Retail gives it to whoever crosses the line first, which in
 // Adventure co-op happens before the pair knows the outcome, so the co-op pair is
@@ -187,6 +164,84 @@ void PlayLevel_CrossFinishLine(struct Driver *driver, bool leadingHuman, bool co
 		driver->noItemTimer = 0;
 		BOTS_Driver_Convert(driver);
 	}
+}
+
+// Finishes every racer still driving and opens the end-of-race flow.
+void PlayLevel_EndRace(struct GameTracker *gGT, bool endedByOthersArrived)
+{
+	const int driverCapacity = len(gGT->drivers);
+	const int humanPlayerCount = gGT->numPlyrCurrGame;
+	const b32 coopRace = MainGameEnd_IsCoopRace(gGT);
+
+	// End race for all drivers
+	for (int driverIndex = 0; driverIndex < driverCapacity; driverIndex++)
+	{
+		// Get address of each player structure
+		struct Driver *driver = gGT->drivers[driverIndex];
+
+		if (driver == NULL || (driver->actionsFlagSet & ACTION_RACE_FINISHED) != 0)
+		{
+			continue;
+		}
+
+		driver->actionsFlagSet |= ACTION_RACE_FINISHED;
+
+		// remove weapon
+		driver->heldItemID = HELD_ITEM_NONE;
+
+		// skip AIs
+		if ((driver->actionsFlagSet & ACTION_BOT) != 0)
+		{
+			continue;
+		}
+
+		// Blasting the driver still out on track is a retail VS ending only
+		if (endedByOthersArrived)
+		{
+			continue;
+		}
+
+		// === VS Mode ===
+
+		// Adventure co-op has no losing racer, so nobody is blasted
+		if (coopRace)
+		{
+			continue;
+		}
+
+		// Make the player Blasted
+		VehPickState_NewState(driver, PLAYLEVEL_BLASTED_DAMAGE, driver, 0);
+
+		// Reduce counters for AttackingPlayer and AttackedByPlayer
+		driver->numTimesAttackedByPlayer[driver->driverID]--;
+		driver->numTimesAttackingPlayer[driver->driverID]--;
+	}
+
+	// Adventure co-op has one result for the pair, so the confetti waits until
+	// this frame, where it is known whether the pair took the top two places.
+	if (coopRace && MainGameEnd_AdventureRaceWon(gGT))
+	{
+		for (int playerIndex = 0; playerIndex < humanPlayerCount; playerIndex++)
+		{
+			struct Driver *driver = gGT->drivers[playerIndex];
+
+			if (driver != NULL)
+			{
+				PlayLevel_CelebrateWinner(gGT, driver, playerIndex, humanPlayerCount);
+			}
+		}
+	}
+
+	MainGameEnd_Initialize();
+}
+
+// Developer hack support: completes the driver's last lap through the regular
+// finish line path, so placing, lap times and rewards follow the usual rules.
+void PlayLevel_FinishRaceNow(struct Driver *driver, bool coopRace)
+{
+	driver->actionsFlagSet &= ~ACTION_BEHIND_START_LINE;
+	driver->lapIndex = GAME_TRACKER->numLaps - 1;
+	PlayLevel_CrossFinishLine(driver, true, coopRace);
 }
 
 void PlayLevel_UpdateLapStats(void)
@@ -504,83 +559,8 @@ void PlayLevel_UpdateLapStats(void)
 		endedByOthersArrived = true;
 	}
 
-	// Developer hack: L3 ends the race on request. endedByOthersArrived stays clear
-	// here, so a racer still out on track is not blasted, which per the block below
-	// belongs to a retail VS ending only.
-	else if (PlayLevel_ShouldEndRaceOnL3(gGT))
-	{
-		shouldEndRace = true;
-	}
-
 	if (shouldEndRace)
 	{
-		// End race for all drivers
-		for (currRank = 0; currRank < driverCapacity; currRank++)
-		{
-			// Get address of each player structure
-			currDriver = gGT->drivers[currRank];
-
-			if (currDriver == NULL)
-			{
-				continue;
-			}
-
-			if ((currDriver->actionsFlagSet & ACTION_RACE_FINISHED) != 0)
-			{
-				continue;
-			}
-
-			currDriver->actionsFlagSet |= ACTION_RACE_FINISHED;
-
-			// remove weapon
-			currDriver->heldItemID = HELD_ITEM_NONE;
-
-			// skip AIs
-			if ((currDriver->actionsFlagSet & ACTION_BOT) != 0)
-			{
-				continue;
-			}
-
-			// Blasting the driver still out on track is a retail VS ending
-			// only, it is not part of ending early on request
-			if (endedByOthersArrived)
-			{
-				continue;
-			}
-
-			// === VS Mode ===
-
-			// Adventure co-op has no losing racer, so nobody is blasted
-			if (coopRace)
-			{
-				continue;
-			}
-
-			// Make the player Blasted
-			VehPickState_NewState(currDriver, PLAYLEVEL_BLASTED_DAMAGE, currDriver, 0);
-
-			// Reduce counters for AttackingPlayer and AttackedByPlayer
-			currDriver->numTimesAttackedByPlayer[currDriver->driverID]--;
-			currDriver->numTimesAttackingPlayer[currDriver->driverID]--;
-		}
-
-		// Adventure co-op has one result for the pair, so the confetti waits until
-		// this frame, where it is known whether the pair took the top two places.
-		if (coopRace && MainGameEnd_AdventureRaceWon(gGT))
-		{
-			for (currRank = 0; currRank < humanPlayerCount; currRank++)
-			{
-				currDriver = gGT->drivers[currRank];
-
-				if (currDriver == NULL)
-				{
-					continue;
-				}
-
-				PlayLevel_CelebrateWinner(gGT, currDriver, currRank, humanPlayerCount);
-			}
-		}
-
-		MainGameEnd_Initialize();
+		PlayLevel_EndRace(gGT, endedByOthersArrived);
 	}
 }

@@ -834,6 +834,8 @@ void VehPhysProc_SpinStop_PhysAngular(struct Thread *t, struct Driver *d);
 void VehPhysProc_SpinStop_Init(struct Thread *t, struct Driver *d);
 
 void PlayLevel_UpdateLapStats(void);
+void PlayLevel_EndRace(struct GameTracker *gGT, bool endedByOthersArrived);
+void PlayLevel_FinishRaceNow(struct Driver *driver, bool coopRace);
 void PlayLevel_MarkBackwardsCrossing(struct Driver *driver);
 void PlayLevel_CrossFinishLine(struct Driver *driver, bool leadingHuman, bool coopRace);
 bool PlayLevel_CanAutoEndRace(struct GameTracker *gGT);
@@ -846,6 +848,7 @@ int MainGameEnd_TimeCratesCollected(struct GameTracker *gGT);
 b32 MainGameEnd_GotAllTimeCrates(struct GameTracker *gGT);
 int MainGameEnd_RelicTier(struct GameTracker *gGT, struct Driver *driver);
 b32 MainGameEnd_AdventureRaceWon(struct GameTracker *gGT);
+void MainGameEnd_CollectAllCTRLetters(struct GameTracker *gGT, struct Driver *collector);
 b32 MainGameEnd_AllCTRLettersCollected(struct GameTracker *gGT);
 b32 MainGameEnd_PodiumSharesWin(struct GameTracker *gGT);
 b32 MainGameEnd_AllHumansFinished(struct GameTracker *gGT);
@@ -1420,6 +1423,8 @@ void UI_Map_DrawAdvPlayer(struct UIMap *map, const s32 worldPos[3], int unused1,
 void DecalHUD_DrawWeapon(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, u8 transparency, s16 scale, s16 rot);
 void DebugFont_DrawNumbers(int index, int screenPosX, int screenPosY);
 void UI_RenderFrame_CrystChall(void);
+void UI_Crystal_FinishChallenge(const struct GameTracker *gGT);
+void UI_Crystal_WinChallenge(const struct GameTracker *gGT);
 void UI_Map_DrawGhosts(struct UIMap *map, struct Thread *bucket);
 void UI_Map_DrawTracking(struct UIMap *map, struct Thread *bucket);
 void LOAD_Callback_Podiums(struct LoadQueueSlot *lqs);

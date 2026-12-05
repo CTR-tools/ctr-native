@@ -32,6 +32,78 @@ static void MainFrame_UpdateUIProjection(struct GameTracker *gGT)
 	}
 }
 
+// Developer hacks that cut an event short: L3 ends it as it stands, R3 wins it.
+// They run outside the lap stats so battle and lapless arenas get them too.
+static void MainFrame_UpdateRaceEndHacks(struct GameTracker *gGT, const struct GamepadSystem *gGamepads)
+{
+	// Menus, the adventure hub and cutscenes are not events to end, a pause menu
+	// belongs to the event it interrupted, and an attract demo has to run its
+	// own length.
+	if ((gGT->gameMode1 & (MAIN_MENU | ADVENTURE_ARENA | GAME_CUTSCENE | PAUSE_ALL | END_OF_RACE)) != 0 || gGT->boolDemoMode != 0)
+	{
+		return;
+	}
+
+	const bool isBattle = (gGT->gameMode1 & BATTLE_MODE) != 0;
+	const bool isCrystalChallenge = (gGT->gameMode1 & CRYSTAL_CHALLENGE) != 0;
+
+	if (g_config.endRaceWithL3 && (gGamepads->anyoneTapped & BTN_L3) != 0)
+	{
+		if (isCrystalChallenge)
+		{
+			UI_Crystal_FinishChallenge(gGT);
+		}
+		else
+		{
+			// Battle has no VS blast on an early ending
+			PlayLevel_EndRace(gGT, isBattle);
+		}
+		return;
+	}
+
+	// Winning is not defined for battle.
+	if (!g_config.winRaceWithR3 || isBattle)
+	{
+		return;
+	}
+
+	for (int playerIndex = 0; playerIndex < gGT->numPlyrCurrGame; playerIndex++)
+	{
+		struct Driver *winner = gGT->drivers[playerIndex];
+
+		if ((gGamepads->gamepad[playerIndex].buttonsTapped & BTN_R3) == 0 || (winner->actionsFlagSet & ACTION_RACE_FINISHED) != 0)
+		{
+			continue;
+		}
+
+		if (isCrystalChallenge)
+		{
+			UI_Crystal_WinChallenge(gGT);
+			return;
+		}
+
+		MainGameEnd_CollectAllCTRLetters(gGT, winner);
+
+		// The presser takes the better place; co-op and arcade wait for every human.
+		const bool coopRace = MainGameEnd_IsCoopRace(gGT);
+		PlayLevel_FinishRaceNow(winner, coopRace);
+
+		if (coopRace || (gGT->gameMode1 & ARCADE_MODE) != 0)
+		{
+			for (int otherIndex = 0; otherIndex < gGT->numPlyrCurrGame; otherIndex++)
+			{
+				struct Driver *other = gGT->drivers[otherIndex];
+
+				if ((other->actionsFlagSet & ACTION_RACE_FINISHED) == 0)
+				{
+					PlayLevel_FinishRaceNow(other, coopRace);
+				}
+			}
+		}
+		return;
+	}
+}
+
 void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
 {
 	struct Level *lev = gGT->level1;
@@ -226,6 +298,8 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 			{
 				PickupBots_Update();
 			}
+
+			MainFrame_UpdateRaceEndHacks(gGT, gGamepads);
 
 			// NOTE(aalhendi): Native menu/adventure-hub LEVs may publish no
 			// restart table. Retail lap stats assume the table exists whenever

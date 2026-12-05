@@ -690,6 +690,14 @@ const ConfigEntry g_configEntries[] = {
         .type = CFG_BOOL,
         .valuePtr = &g_config.endRaceWithL3,
     },
+    {
+        .section = CONFIG_SECTION_DEVELOPER_HACKS,
+        .key = "win_race_with_r3",
+        .availableDuringPause = true,
+        .lngKey = LNG_EXPANDED_CONFIG_WIN_RACE,
+        .type = CFG_BOOL,
+        .valuePtr = &g_config.winRaceWithR3,
+    },
 };
 
 const int g_numConfigEntries = sizeof(g_configEntries) / sizeof(g_configEntries[0]);

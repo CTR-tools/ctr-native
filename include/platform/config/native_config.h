@@ -79,6 +79,7 @@ typedef struct {
     bool chaosQuickRace; // Start on a Chaos effect during creation launches a focused Adventure test race
     bool skipStartCountdown; // false = off (default), true = skip the traffic light countdown and the start-line fly-in
     bool endRaceWithL3; // false = off (default), true = L3 in-race ends the race on the placings the field is standing on
+    bool winRaceWithR3; // false = off (default), true = R3 in-race wins the race or crystal challenge
 } NativeConfig;
 
 enum

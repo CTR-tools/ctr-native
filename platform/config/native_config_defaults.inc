@@ -68,3 +68,4 @@
 .chaosQuickRace = false,
 .skipStartCountdown = false,
 .endRaceWithL3 = false,
+.winRaceWithR3 = false,
