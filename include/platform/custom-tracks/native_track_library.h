@@ -31,6 +31,8 @@ int NativeTrackLibrary_Refresh(const char *directory, struct NativeTrackScanResu
    manifest write failures are logged and retried on the next publication. */
 void NativeTrackLibrary_Replace(struct NativeTrackRegistry *replacement);
 const struct NativeTrackRegistry *NativeTrackLibrary_Current(void);
+/* A file inside the track's own folder; an empty name gives the folder. */
+int NativeTrackLibrary_TrackPath(const struct NativeTrackMetadata *track, const char *name, char *path, size_t size);
 int NativeTrackLibrary_IsEnabled(const struct NativeTrackMetadata *track);
 int NativeTrackLibrary_SetEnabled(const struct NativeTrackMetadata *track, int enabled);
 /* Delete an installed track directory and refresh the registry. */

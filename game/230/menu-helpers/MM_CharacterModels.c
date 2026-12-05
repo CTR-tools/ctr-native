@@ -7,13 +7,11 @@
 #include <platform/custom-characters/native_character_model.h>
 #include <text/text_format.h>
 #include "MM_ContentMenu.c"
+#include "MM_PreviewPanel.c"
 
-// The list sits centred above the preview window and scrolls, so both pages show
-// as many rows as the animation page has and leave the same room to the preview.
-enum { CHARACTER_MODEL_MENU_FALLBACK = -1, CHARACTER_MODEL_MENU_WIDTH = 0xf6, CHARACTER_MODEL_MENU_HEIGHT = 0x68,
-       CHARACTER_MODEL_MENU_VISIBLE_ROWS = NATIVE_CHARACTER_ANIMATIONS,
-       CHARACTER_MODEL_MENU_BOTTOM_GAP = 8,
-       CHARACTER_MODEL_MENU_CENTER_Y = (SCREEN_HEIGHT - CHARACTER_MODEL_MENU_HEIGHT - CHARACTER_MODEL_MENU_BOTTOM_GAP) / 2,
+// The list scrolls, so both pages show as many rows as the animation page has
+// and leave the same room to the preview.
+enum { CHARACTER_MODEL_MENU_FALLBACK = -1, CHARACTER_MODEL_MENU_VISIBLE_ROWS = NATIVE_CHARACTER_ANIMATIONS,
        CHARACTER_MODEL_MENU_LABEL_BYTES = 64, CHARACTER_MODEL_MENU_REST = -1 };
 
 // An empty podium pose shows the HI model, so the preview does too.
@@ -184,17 +182,13 @@ static void CharacterModels_DrawRow(const void *context, int row, int y, bool se
 void MM_CharacterModels_Draw(const struct CharacterModelMenu *menu, const struct NativeCharacterMetadata *entry,
     struct GameTracker *gGT, uint32_t *ot)
 {
-	RECT window = {(SCREEN_WIDTH - CHARACTER_MODEL_MENU_WIDTH) / 2,
-	    SCREEN_HEIGHT - CHARACTER_MODEL_MENU_HEIGHT - CHARACTER_MODEL_MENU_BOTTOM_GAP,
-	    CHARACTER_MODEL_MENU_WIDTH, CHARACTER_MODEL_MENU_HEIGHT};
+	const RECT window = PreviewPanel_Window();
 	MM_Characters_DrawPreview(&window, menu->preview, menu->previewWheels, menu->previewAnimation);
 	if (menu->message != NULL) { FullScreenMenu_DrawPrompt(menu->message, ot); }
 	const struct FullScreenMenu_Scroll scroll = CharacterModels_Scroll(menu);
 	const struct CharacterModelsDraw view = {menu, entry};
 	int title = menu->page == CHARACTER_MODEL_MENU_ANIMATIONS ? LNG_EXPANDED_CHARACTERS_ANIMATIONS : LNG_EXPANDED_CHARACTERS_MODELS;
-	FullScreenMenu_SetCenterY(CHARACTER_MODEL_MENU_CENTER_Y);
-	FullScreenMenu_DrawScreen(LANG_GetString(title), 0, &scroll, CharacterModels_Rows(menu),
+	PreviewPanel_DrawList(LANG_GetString(title), &scroll, CharacterModels_Rows(menu),
 	    menu->row, CharacterModels_DrawRow, &view, gGT, ot);
-	FullScreenMenu_SetCenterY(FULLSCREEN_MENU_CENTER_Y);
 }
 #endif

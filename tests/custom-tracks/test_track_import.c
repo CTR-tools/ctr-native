@@ -58,7 +58,7 @@ static void CheckPreviews(const char *root, const char *library, const struct Na
 
 	CTR_TEST_CHECK(NativeTrackImport_Directory(library, root, "no-track") != LNG_TRACK_RESULT_OK, "a preview alone is not a track");
 	char directory[900], copies[900];
-	CTR_TEST_CHECK(TrackPreview_Path(track, "", directory, sizeof(directory)), "the track directory is known");
+	CTR_TEST_CHECK(NativeTrackLibrary_TrackPath(track, "", directory, sizeof(directory)), "the track directory is known");
 	snprintf(copies, sizeof(copies), "%s/copies", root);
 	CTR_TEST_CHECK(NativeTrackImport_Directory(copies, directory, "copied") == LNG_TRACK_RESULT_OK, "a track with a preview installs");
 	struct NativeTrackRegistry *registry = NativeTrackLibrary_Scan(copies, NULL);

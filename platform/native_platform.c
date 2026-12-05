@@ -70,17 +70,30 @@ enum NativeFolderDialogResult NativeFolderDialog_Result(void)
 	return (enum NativeFolderDialogResult)SDL_GetAtomicInt(&s_folderDialogResult);
 }
 
-int NativeFileDialog_OpenPatch(void)
+/* One file at a time, with a single filter. */
+static int NativeFileDialog_Open(const SDL_DialogFileFilter *filter)
 {
-	static const SDL_DialogFileFilter filters[] = {{"Xdelta patch", "xdelta"}};
 	if (g_window == NULL)
 	{
 		return 0;
 	}
 	s_folderDialogPath[0] = '\0';
 	SDL_SetAtomicInt(&s_folderDialogResult, NATIVE_FOLDER_DIALOG_PENDING);
-	SDL_ShowOpenFileDialog(NativeFolderDialog_Callback, NULL, g_window, filters, 1, NULL, false);
+	SDL_ShowOpenFileDialog(NativeFolderDialog_Callback, NULL, g_window, filter, 1, NULL, false);
 	return 1;
+}
+
+int NativeFileDialog_OpenPatch(void)
+{
+	/* SDL reads the filter after this returns. */
+	static const SDL_DialogFileFilter filter = {"Xdelta patch", "xdelta"};
+	return NativeFileDialog_Open(&filter);
+}
+
+int NativeFileDialog_OpenImage(void)
+{
+	static const SDL_DialogFileFilter filter = {"Image", "png;jpg;jpeg;bmp"};
+	return NativeFileDialog_Open(&filter);
 }
 
 const char *NativeFolderDialog_Path(void)

@@ -438,7 +438,7 @@ static int NativeTrackLibrary_DisabledPath(const struct NativeTrackMetadata *tra
 	return 1;
 }
 
-static int NativeTrackLibrary_TrackPath(const struct NativeTrackMetadata *track, const char *name, char *path, size_t size)
+int NativeTrackLibrary_TrackPath(const struct NativeTrackMetadata *track, const char *name, char *path, size_t size)
 {
 	if (track == NULL || track->levPath == NULL) { return 0; }
 	const char *slash = strrchr(track->levPath, '/');

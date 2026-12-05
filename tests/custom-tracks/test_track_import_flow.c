@@ -160,6 +160,19 @@ int NativeFolderDialog_Open(void) { s_dialogResult = NATIVE_FOLDER_DIALOG_PENDIN
 int NativeFileDialog_OpenPatch(void) { return NativeFolderDialog_Open(); }
 enum NativeFolderDialogResult NativeFolderDialog_Result(void) { return s_dialogResult; }
 const char *NativeFolderDialog_Path(void) { return "C:/source"; }
+int NativeFileDialog_OpenImage(void) { return NativeFolderDialog_Open(); }
+static int s_previewImports, s_previewImportResult;
+int NativeTrackPreview_Import(const struct NativeTrackMetadata *track, const char *source)
+{
+	s_previewImports += track != NULL && strcmp(source, "C:/source") == 0;
+	return s_previewImportResult;
+}
+void MM_TrackPreview_DrawWindow(const RECT *window, const struct NativeTrackMetadata *track, int reload)
+{
+	(void)window;
+	(void)track;
+	(void)reload;
+}
 const char *NativeAssets_GetAssetDir(void) { return "C:/assets"; }
 enum ExpandedLngString NativeContentPatch_PrepareFolder(const char *assets, const char *source) { (void)assets; (void)source; s_prepared++; return s_prepareError; }
 static int s_preparedCharacters;
@@ -377,6 +390,32 @@ int main(void)
 	MM_ContentImport_Update(0);
 	CTR_TEST_CHECK(strcmp(s_lastTitle, "New Name") == 0 && strcmp(s_lastAuthor, "Author") == 0,
 	               "enter saves the edited name without changing attribution");
+	s_trackReviewRow = TRACK_REVIEW_PREVIEW;
+	MM_ContentImport_Update(BTN_CROSS);
+	MM_TrackImport_GetReview(&view);
+	CTR_TEST_CHECK(view.previewTrack != NULL, "preview image opens its page for the reviewed track");
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_trackPreviewPage.choosing, "import from file opens the image dialog");
+	s_dialogResult = NATIVE_FOLDER_DIALOG_CANCELLED;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(!s_trackPreviewPage.choosing && s_previewImports == 0, "a cancelled dialog imports nothing");
+	MM_ContentImport_Update(BTN_CROSS);
+	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_previewImports == 1 && s_trackPreviewPage.message != NULL, "an unreadable image is reported");
+	s_previewImportResult = 1;
+	MM_ContentImport_Update(BTN_CROSS);
+	s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_previewImports == 2 && s_trackPreviewPage.message == NULL, "a chosen image is imported");
+	s_trackPreviewPage.row = TRACK_PREVIEW_ROW_GENERATE;
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_trackPreviewPage.open && !s_trackPreviewPage.choosing, "generate does nothing while unavailable");
+	MM_ContentImport_Update(BTN_TRIANGLE);
+	MM_TrackImport_GetReview(&view);
+	CTR_TEST_CHECK(view.previewTrack == NULL && s_contentImportState == CONTENT_IMPORT_REVIEW && s_discards == 0,
+	               "back leaves the preview page but keeps the review");
+	s_sound = 0;
 	MM_ContentImport_Update(BTN_TRIANGLE);
 	CTR_TEST_CHECK(s_discards == 1 && s_commits == 0 && s_refresh == 0 && s_sound == 2 &&
 	               s_contentImportState == CONTENT_IMPORT_DISCARDING,

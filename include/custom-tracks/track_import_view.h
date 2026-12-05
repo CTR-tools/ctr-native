@@ -13,10 +13,13 @@ enum TrackImportReviewRow
 	TRACK_REVIEW_MUSIC_TRACK,
 	TRACK_REVIEW_RELIC_TIMES,
 	TRACK_REVIEW_TRACKROM_LOD,
+	TRACK_REVIEW_PREVIEW,
 	TRACK_REVIEW_CONFIRM,
 	TRACK_REVIEW_CANCEL,
 	TRACK_REVIEW_ROWS,
 };
+
+struct NativeTrackMetadata;
 
 struct TrackImportReviewView
 {
@@ -28,11 +31,16 @@ struct TrackImportReviewView
 	int hasCharacterReview;
 	int installed;
 	int relicPage;
+	/* The track whose preview image page is open, or NULL. */
+	const struct NativeTrackMetadata *previewTrack;
 	int relicAvailable;
 	unsigned int relicTimes[3];
 	int trackRomLodOverride, trackRomLodEnabled;
 };
 
 int MM_TrackImport_GetReview(struct TrackImportReviewView *view);
+/* Draws the track's preview, or its absence, inside a framed menu window.
+   reload re-reads the file after it or the shown track changed. */
+void MM_TrackPreview_DrawWindow(const RECT *window, const struct NativeTrackMetadata *track, int reload);
 
 #endif

@@ -1,4 +1,5 @@
 #include "../MM_TrackRelic.c"
+#include "../menu-helpers/MM_TrackPreviewPage.c"
 
 static struct NativeTrackRegistry *s_trackReviewRegistry;
 static int s_trackReviewIndex, s_trackReviewRow, s_trackReviewEditing;
@@ -80,6 +81,7 @@ static int TrackImportReview_Open(void)
 static void TrackImportReview_Close(void)
 {
 	s_relicPage = s_relicEditing = 0;
+	TrackPreviewPage_Close();
 	MusicPreview_Restore();
 	NativeTrackRegistry_Destroy(s_trackReviewRegistry);
 	s_trackReviewRegistry = NULL;
@@ -123,6 +125,7 @@ int MM_TrackImport_GetReview(struct TrackImportReviewView *view)
 	    .hasCharacterReview = NativeContentPatch_CharacterCount() != 0,
 	    .relicAvailable = NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC),
 	};
+	if (s_trackPreviewPage.open) { view->previewTrack = track; }
 	if (s_relicPage)
 	{
 		view->relicPage = 1;
@@ -139,6 +142,11 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 {
 	const struct NativeTrackMetadata *track = MM_TrackImport_ReviewTrack();
 	if (track == NULL) { return; }
+	if (s_trackPreviewPage.open)
+	{
+		TrackPreviewPage_Update(track, buttons);
+		return;
+	}
 	if (s_relicPage)
 	{
 		int result = TrackRelic_Update(track, buttons, &s_relicMessage);
@@ -238,6 +246,10 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 		const char *value = s_trackReviewRow == TRACK_REVIEW_TITLE ? track->title : track->author;
 		s_trackReviewEditing = NativeTextEdit_BeginForGame(value != NULL ? value : "", 256);
 		if (s_trackReviewEditing) { NativeTextEdit_LimitCharacters(CONTENT_METADATA_TEXT_CHARACTERS); }
+	}
+	else if (confirm && s_trackReviewRow == TRACK_REVIEW_PREVIEW)
+	{
+		TrackPreviewPage_Open();
 	}
 	else if (confirm && s_trackReviewRow == TRACK_REVIEW_RELIC_TIMES &&
 	         NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC))

@@ -1,4 +1,5 @@
 #include <platform/custom-tracks/native_track_preview.h>
+#include <platform/custom-tracks/native_track_library.h>
 #include <psx/libgte.h>
 #include <psx/libgpu.h>
 #include <SDL3/SDL.h>
@@ -19,24 +20,19 @@ enum
 	NATIVE_TRACK_PREVIEW_FACTOR_SCALE = 1000,
 };
 
-static int TrackPreview_Path(const struct NativeTrackMetadata *track, const char *name, char *path, size_t size)
+/* Largest size of the given aspect inside a box. */
+static void TrackPreview_Fit(long long aspectWidth, long long aspectHeight, int boxWidth, int boxHeight, int *width, int *height)
 {
-	if (track == NULL || track->vrmPath == NULL)
+	*width = boxWidth;
+	*height = boxHeight;
+	if (aspectWidth * boxHeight > aspectHeight * boxWidth)
 	{
-		return 0;
+		*height = SDL_max(1, (int)(boxWidth * aspectHeight / aspectWidth));
 	}
-	const char *slash = strrchr(track->vrmPath, '/');
-	const char *backslash = strrchr(track->vrmPath, '\\');
-	if (backslash != NULL && (slash == NULL || backslash > slash))
+	else
 	{
-		slash = backslash;
+		*width = SDL_max(1, (int)(boxHeight * aspectWidth / aspectHeight));
 	}
-	if (slash == NULL)
-	{
-		return 0;
-	}
-	int length = snprintf(path, size, "%.*s%s", (int)(slash - track->vrmPath + 1), track->vrmPath, name);
-	return length >= 0 && (size_t)length < size;
 }
 
 /* The installed preview file, preferring the one the game writes. */
@@ -46,7 +42,7 @@ static int TrackPreview_Find(const struct NativeTrackMetadata *track, char *path
 	for (size_t i = 0; i < SDL_arraysize(names); i++)
 	{
 		SDL_PathInfo info;
-		if (TrackPreview_Path(track, names[i], path, size) && SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_FILE)
+		if (NativeTrackLibrary_TrackPath(track, names[i], path, size) && SDL_GetPathInfo(path, &info) && info.type == SDL_PATHTYPE_FILE)
 		{
 			return 1;
 		}
@@ -104,8 +100,8 @@ int NativeTrackPreview_Exists(const struct NativeTrackMetadata *track)
 int NativeTrackPreview_Save(const struct NativeTrackMetadata *track, SDL_Surface *image)
 {
 	char path[NATIVE_TRACK_PREVIEW_PATH_BYTES], temporary[NATIVE_TRACK_PREVIEW_PATH_BYTES];
-	if (image == NULL || image->w <= 0 || image->h <= 0 || !TrackPreview_Path(track, "preview.png", path, sizeof(path)) ||
-	    !TrackPreview_Path(track, "preview.tmp", temporary, sizeof(temporary)))
+	if (image == NULL || image->w <= 0 || image->h <= 0 || !NativeTrackLibrary_TrackPath(track, "preview.png", path, sizeof(path)) ||
+	    !NativeTrackLibrary_TrackPath(track, "preview.tmp", temporary, sizeof(temporary)))
 	{
 		return 0;
 	}
@@ -114,17 +110,10 @@ int NativeTrackPreview_Save(const struct NativeTrackMetadata *track, SDL_Surface
 	{
 		return 0;
 	}
-	SDL_Rect target = {0, 0, canvas->w, canvas->h};
-	if ((long long)image->w * canvas->h > (long long)image->h * canvas->w)
-	{
-		target.h = SDL_max(1, (int)((long long)canvas->w * image->h / image->w));
-		target.y = (canvas->h - target.h) / 2;
-	}
-	else
-	{
-		target.w = SDL_max(1, (int)((long long)canvas->h * image->w / image->h));
-		target.x = (canvas->w - target.w) / 2;
-	}
+	SDL_Rect target;
+	TrackPreview_Fit(image->w, image->h, canvas->w, canvas->h, &target.w, &target.h);
+	target.x = (canvas->w - target.w) / 2;
+	target.y = (canvas->h - target.h) / 2;
 	/* Copy rather than blend, so transparency cannot depend on the blank canvas. */
 	int saved = SDL_FillSurfaceRect(canvas, NULL, SDL_MapSurfaceRGB(canvas, 0, 0, 0)) &&
 	            SDL_SetSurfaceBlendMode(image, SDL_BLENDMODE_NONE) &&
@@ -170,24 +159,8 @@ int NativeTrackPreview_Load(const struct NativeTrackMetadata *track, int x, int 
 	/* Fit the whole image, accounting for presentation and non-square pixels. */
 	long long pixelWidth = NATIVE_TRACK_PREVIEW_PIXEL_ASPECT_NUM * NATIVE_TRACK_PREVIEW_FACTOR_SCALE;
 	long long pixelHeight = (long long)NATIVE_TRACK_PREVIEW_PIXEL_ASPECT_DEN * widescreenFactor;
-	int drawWidth = width;
-	int drawHeight = height;
-	if ((long long)imageWidth * height * pixelHeight > (long long)imageHeight * width * pixelWidth)
-	{
-		drawHeight = (int)((long long)width * pixelWidth * imageHeight / (pixelHeight * imageWidth));
-	}
-	else
-	{
-		drawWidth = (int)((long long)height * pixelHeight * imageWidth / (pixelWidth * imageHeight));
-	}
-	if (drawWidth < 1)
-	{
-		drawWidth = 1;
-	}
-	if (drawHeight < 1)
-	{
-		drawHeight = 1;
-	}
+	int drawWidth, drawHeight;
+	TrackPreview_Fit(imageWidth * pixelHeight, imageHeight * pixelWidth, width, height, &drawWidth, &drawHeight);
 	int offsetX = (width - drawWidth) / 2;
 	int offsetY = (height - drawHeight) / 2;
 	for (int row = 0; row < height; row++)
