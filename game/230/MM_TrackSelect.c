@@ -73,11 +73,12 @@ static int s_customMapLoaded;
 
 static int MM_TrackSelect_CustomMap(int levelID)
 {
-	if (NativeTrackRegistry_Get(NativeTrackLibrary_Current(), levelID) == NULL) { return 0; }
-	if (s_customMapTrackID != levelID)
+	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(NativeTrackLibrary_Current(), levelID);
+	if (track == NULL) { return 0; }
+	if (s_customMapTrackID != levelID || (s_customMapLoaded && !TrackMapImage_IsCurrent(&s_trackMapImage)))
 	{
 		s_customMapTrackID = levelID;
-		s_customMapLoaded = NativeTrackMap_Load(&s_trackMapImage, levelID) && TrackMapImage_Upload();
+		s_customMapLoaded = NativeTrackMinimap_LoadChosen(track, &s_trackMapImage.map) && TrackMapImage_Upload(&s_trackMapImage);
 	}
 	return s_customMapLoaded;
 }

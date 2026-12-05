@@ -21,8 +21,9 @@ enum
 	TRACK_MINIMAP_MAX_NODES = 256,
 	TRACK_MINIMAP_CORNERS = 4,
 	/* The largest image, within the map texture. */
-	TRACK_MINIMAP_BOX_WIDTH = 120,
-	TRACK_MINIMAP_BOX_HEIGHT = 100,
+	/* The widest and the tallest retail race maps. */
+	TRACK_MINIMAP_BOX_WIDTH = 95,
+	TRACK_MINIMAP_BOX_HEIGHT = 94,
 	TRACK_MINIMAP_MARGIN = 2,
 	TRACK_MINIMAP_SAMPLES = 4,
 	/* How far from the route a surface piece may be and still belong to it. */
@@ -618,7 +619,7 @@ bool NativeTrackMinimap_Read(const char *path, enum NativeTrackMinimapStyle styl
 
 static bool TrackMinimap_Path(const struct NativeTrackMetadata *track, char *path, size_t size)
 {
-	return NativeTrackLibrary_TrackPath(track, "minimap.bin", path, size) != 0;
+	return NativeTrackLibrary_TrackPath(track, NATIVE_TRACK_MINIMAP_FILE, path, size) != 0;
 }
 
 bool NativeTrackMinimap_GenerateTrack(const struct NativeTrackMetadata *track, NativeTrackMinimapSlowTerrain isSlow)
@@ -648,6 +649,18 @@ static bool TrackMinimap_LoadOriginal(const struct NativeTrackMetadata *track, s
 	return ok;
 }
 
+bool NativeTrackMinimap_LoadGenerated(const struct NativeTrackMetadata *track, enum NativeTrackMapChoice choice,
+                                      struct NativeTrackMinimap *map)
+{
+	char path[TRACK_MINIMAP_PATH_BYTES];
+	if (track == NULL || map == NULL || choice == NATIVE_TRACK_MAP_ORIGINAL || !TrackMinimap_Path(track, path, sizeof(path)))
+	{
+		return false;
+	}
+	enum NativeTrackMinimapStyle style = choice == NATIVE_TRACK_MAP_SIMPLE ? NATIVE_TRACK_MINIMAP_SIMPLE : NATIVE_TRACK_MINIMAP_DETAILED;
+	return NativeTrackMinimap_Read(path, style, map);
+}
+
 bool NativeTrackMinimap_Load(const struct NativeTrackMetadata *track, enum NativeTrackMapChoice choice, struct NativeTrackMap *map)
 {
 	if (track == NULL || map == NULL)
@@ -658,14 +671,36 @@ bool NativeTrackMinimap_Load(const struct NativeTrackMetadata *track, enum Nativ
 	{
 		return TrackMinimap_LoadOriginal(track, map);
 	}
-	char path[TRACK_MINIMAP_PATH_BYTES];
 	struct NativeTrackMinimap *generated = malloc(sizeof(*generated));
-	enum NativeTrackMinimapStyle style = choice == NATIVE_TRACK_MAP_SIMPLE ? NATIVE_TRACK_MINIMAP_SIMPLE : NATIVE_TRACK_MINIMAP_DETAILED;
-	bool ok = generated != NULL && TrackMinimap_Path(track, path, sizeof(path)) && NativeTrackMinimap_Read(path, style, generated);
+	bool ok = generated != NULL && NativeTrackMinimap_LoadGenerated(track, choice, generated);
 	if (ok)
 	{
 		*map = generated->map;
 	}
 	free(generated);
 	return ok;
+}
+
+bool NativeTrackMinimap_LoadChosen(const struct NativeTrackMetadata *track, struct NativeTrackMap *map)
+{
+	return track != NULL && (NativeTrackMinimap_Load(track, track->minimap, map) ||
+	                         NativeTrackMinimap_Load(track, NATIVE_TRACK_MAP_ORIGINAL, map));
+}
+
+bool NativeTrackMinimap_Prepare(const struct NativeTrackMetadata *track, NativeTrackMinimapSlowTerrain isSlow)
+{
+	char path[TRACK_MINIMAP_PATH_BYTES];
+	SDL_PathInfo info;
+	if (track == NULL || !TrackMinimap_Path(track, path, sizeof(path)) || SDL_GetPathInfo(path, &info) ||
+	    !NativeTrackMinimap_GenerateTrack(track, isSlow))
+	{
+		return false;
+	}
+	struct NativeTrackMap *original = malloc(sizeof(*original));
+	if (original != NULL && track->minimap == NATIVE_TRACK_MAP_ORIGINAL && !TrackMinimap_LoadOriginal(track, original))
+	{
+		NativeTrackLibrary_SetMinimap(track, NATIVE_TRACK_MAP_DETAILED);
+	}
+	free(original);
+	return true;
 }

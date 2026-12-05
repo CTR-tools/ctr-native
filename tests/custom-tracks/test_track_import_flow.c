@@ -193,7 +193,13 @@ int NativeTrackPreview_Import(const struct NativeTrackMetadata *track, const cha
 	s_previewImports += track != NULL && strcmp(source, "C:/source") == 0;
 	return s_previewImportResult;
 }
-static int s_minimapGenerations, s_minimapChoice = -1;
+static int s_minimapGenerations, s_minimapPrepared, s_minimapChoice = -1;
+bool NativeTrackMinimap_Prepare(const struct NativeTrackMetadata *track, NativeTrackMinimapSlowTerrain isSlow)
+{
+	(void)track; (void)isSlow;
+	s_minimapPrepared++;
+	return false;
+}
 void MM_TrackMinimap_LoadWindow(const struct NativeTrackMetadata *track) { (void)track; }
 void MM_TrackMinimap_DrawWindow(const RECT *window) { (void)window; }
 bool VehPhysForce_IsSlowTerrainType(u32 terrainType) { (void)terrainType; return false; }
@@ -539,6 +545,7 @@ int main(void)
 	MM_ContentImport_Update(0);
 	CTR_TEST_CHECK(strcmp(s_lastTitle, "New Name") == 0 && strcmp(s_lastAuthor, "Author") == 0,
 	               "enter saves the edited name without changing attribution");
+	CTR_TEST_CHECK(s_minimapPrepared > 0, "reviewed tracks get their minimaps on opening");
 	s_trackReviewRow = TRACK_REVIEW_MINIMAP;
 	MM_ContentImport_Update(BTN_CROSS);
 	MM_TrackImport_GetReview(&view);

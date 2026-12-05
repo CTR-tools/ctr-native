@@ -8,26 +8,19 @@
 
 static char s_trackFolder[700];
 
+static int s_shownChoice = -1;
+int NativeTrackLibrary_SetMinimap(const struct NativeTrackMetadata *track, int choice)
+{
+	(void)track;
+	s_shownChoice = choice;
+	return 1;
+}
 const struct NativeTrackRegistry *NativeTrackLibrary_Current(void) { return NULL; }
 int NativeTrackLibrary_TrackPath(const struct NativeTrackMetadata *track, const char *name, char *out, size_t size)
 {
 	(void)track;
 	return snprintf(out, size, "%s%s", s_trackFolder, name) < (int)size;
 }
-struct NativeTrackFile *NativeTrackFile_Open(const struct NativeTrackRegistry *r, int id, enum NativeTrackFileRole role)
-{
-	(void)r;
-	(void)id;
-	(void)role;
-	return NULL;
-}
-size_t NativeTrackFile_Size(const struct NativeTrackFile *f) { (void)f; return 0; }
-size_t NativeTrackFile_SectorBytes(const struct NativeTrackFile *f) { (void)f; return 0; }
-int NativeTrackFile_Read(struct NativeTrackFile *f, void *p, size_t n) { (void)f; (void)p; (void)n; return 0; }
-void NativeTrackFile_Close(struct NativeTrackFile *f) { (void)f; }
-#include <stdlib.h>
-#include <string.h>
-
 enum
 {
 	LEV_MESH = 0x200,
@@ -143,7 +136,7 @@ int main(void)
 	BuildLevel(0, 0);
 	CTR_TEST_CHECK(NativeTrackMinimap_Generate(plain, s_lev, sizeof(s_lev), IsSlow), "a level with a route yields both styles");
 	const struct NativeTrackMinimap *simple = &plain[NATIVE_TRACK_MINIMAP_SIMPLE];
-	CTR_TEST_CHECK(simple->mode == 1 && simple->map.height == 100 && simple->map.width <= 120 && simple->map.height % 2 == 0 &&
+	CTR_TEST_CHECK(simple->mode == 1 && simple->map.height == 94 && simple->map.width <= 95 && simple->map.height % 2 == 0 &&
 	               simple->map.topHeight == simple->map.height / 2,
 	               "a wide track is turned to fill the box, in two halves");
 	CTR_TEST_CHECK(PixelAt(simple, 0, -4000) && PixelAt(simple, -8000, 0) && !PixelAt(simple, 0, 0),
@@ -186,6 +179,15 @@ int main(void)
 	               NativeTrackMinimap_Load(&track, NATIVE_TRACK_MAP_SIMPLE, &image) &&
 	               memcmp(&image, &plain[NATIVE_TRACK_MINIMAP_SIMPLE].map, sizeof(image)) == 0,
 	               "generation saves the styles in the track folder");
+	SDL_RemovePath(generated);
+	CTR_TEST_CHECK(NativeTrackMinimap_Prepare(&track, IsSlow) && s_shownChoice == NATIVE_TRACK_MAP_DETAILED &&
+	               NativeTrackMinimap_LoadChosen(&track, &image) == false,
+	               "an imported track without a map gets one to show");
+	CTR_TEST_CHECK(!NativeTrackMinimap_Prepare(&track, IsSlow), "existing images are kept");
+	const struct NativeTrackMetadata chosen = {.levPath = levPath, .vrmPath = levPath, .minimap = NATIVE_TRACK_MAP_SIMPLE};
+	CTR_TEST_CHECK(NativeTrackMinimap_LoadChosen(&chosen, &image) &&
+	               memcmp(&image, &plain[NATIVE_TRACK_MINIMAP_SIMPLE].map, sizeof(image)) == 0,
+	               "the chosen style is the one shown");
 	SDL_RemovePath(generated);
 	SDL_RemovePath(levPath);
 	SDL_RemovePath(broken);

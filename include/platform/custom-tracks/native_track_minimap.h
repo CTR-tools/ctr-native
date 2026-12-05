@@ -23,6 +23,9 @@ struct NativeTrackMinimap
 	short worldStartX, worldStartY, worldEndX, worldEndY;
 };
 
+/* The generated images, kept in the track folder. */
+#define NATIVE_TRACK_MINIMAP_FILE "minimap.bin"
+
 typedef bool (*NativeTrackMinimapSlowTerrain)(unsigned int terrain);
 
 /* Draws every style from a LEV file's geometry. */
@@ -34,7 +37,15 @@ bool NativeTrackMinimap_Read(const char *path, enum NativeTrackMinimapStyle styl
 
 /* Draws every style from the track's files and saves them in its folder. */
 bool NativeTrackMinimap_GenerateTrack(const struct NativeTrackMetadata *track, NativeTrackMinimapSlowTerrain isSlow);
+/* Gives a newly imported track its images, and shows one if it has no map of its
+   own. Returns true when something changed. */
+bool NativeTrackMinimap_Prepare(const struct NativeTrackMetadata *track, NativeTrackMinimapSlowTerrain isSlow);
+/* A generated choice with its projection. False for the track's own map. */
+bool NativeTrackMinimap_LoadGenerated(const struct NativeTrackMetadata *track, enum NativeTrackMapChoice choice,
+                                      struct NativeTrackMinimap *map);
 /* The image of one choice. False when the track has none. */
 bool NativeTrackMinimap_Load(const struct NativeTrackMetadata *track, enum NativeTrackMapChoice choice, struct NativeTrackMap *map);
+/* The chosen image, or the track's own when that one is missing. */
+bool NativeTrackMinimap_LoadChosen(const struct NativeTrackMetadata *track, struct NativeTrackMap *map);
 
 #endif

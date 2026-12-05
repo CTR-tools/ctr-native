@@ -1,4 +1,5 @@
 #include <common.h>
+#include <custom-tracks/track_map_view.h>
 #include <widescreen.h>
 
 // To do: add a header
@@ -189,10 +190,10 @@ void UI_RenderFrame_Racing()
 	}
 
 	// NOTE(aalhendi): Native can load levels before ST1 map metadata is present.
-	if ((gGT->level1->ptrSpawnType1 != 0) && (gGT->level1->ptrSpawnType1->count != 0))
+	struct UIMapSpawnMetadata *mapMetadata = UI_Map_Metadata();
+	if (mapMetadata != NULL)
 	{
-		void **pointers = ST1_GETPOINTERS(gGT->level1->ptrSpawnType1);
-		levPtrMap = pointers[ST1_MAP];
+		levPtrMap = &mapMetadata->map;
 	}
 
 	// If you are not in Relic Race, and not in battle mode,
@@ -868,22 +869,31 @@ void UI_RenderFrame_Racing()
 				mapPosY += 10;
 			}
 
-			// Draw the map
-			UI_Map_DrawMap(
-			    // top half and bottom half
-			    gGT->ptrIcons[3], gGT->ptrIcons[4],
+			// Draw the map, from its own texture when it was generated
+			const struct TrackMapImage *customMap = UI_CustomMap_Image();
+			if (customMap == NULL || TrackMapImage_BeginDraw(2))
+			{
+				UI_Map_DrawMap(
+				    // top half and bottom half
+				    customMap != NULL ? (struct Icon *)&customMap->icons[0] : gGT->ptrIcons[3],
+				    customMap != NULL ? (struct Icon *)&customMap->icons[1] : gGT->ptrIcons[4],
 
-			    // X and Y
-			    mapPosX, mapPosY,
+				    // X and Y
+				    mapPosX, mapPosY,
 
-			    // Pointer to primary memory
-			    &gGT->backBuffer->primMem,
+				    // Pointer to primary memory
+				    &gGT->backBuffer->primMem,
 
-			    // pointer to OT memory
-			    gGT->pushBuffer_UI.ptrOT,
+				    // pointer to OT memory
+				    gGT->pushBuffer_UI.ptrOT,
 
-			    // color, in this case white
-			    1);
+				    // color, in this case white
+				    1);
+				if (customMap != NULL)
+				{
+					TrackMapImage_EndDraw(customMap);
+				}
+			}
 		}
 	}
 

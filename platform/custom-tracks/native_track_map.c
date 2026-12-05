@@ -1,13 +1,11 @@
 #include <platform/custom-tracks/native_track_map.h>
-#include <platform/custom-tracks/native_track_file.h>
-#include <platform/custom-tracks/native_track_library.h>
 #include <platform/custom-tracks/native_track_validate.h>
 #include <platform/native_bytes.h>
 #include <stdlib.h>
 #include <string.h>
 
 enum { TRACK_MAP_VRAM_W = 1024, TRACK_MAP_VRAM_H = 512, TRACK_MAP_ICON_BYTES = 32,
-       TRACK_MAP_MAX_FILE = 16 * 1024 * 1024, TRACK_MAP_ICON_TOP = 3, TRACK_MAP_ICON_BOTTOM = 4 };
+       TRACK_MAP_ICON_TOP = 3, TRACK_MAP_ICON_BOTTOM = 4 };
 
 static int TrackMap_Icons(const unsigned char *lev, size_t size, const unsigned char **top, const unsigned char **bottom)
 {
@@ -139,27 +137,4 @@ int NativeTrackMap_Decode(struct NativeTrackMap *out, const void *levData, size_
 	out->topHeight = (topHeight * drawHeight + height - 1) / height;
 	if (out->topHeight <= 0 || out->topHeight >= drawHeight) { memset(out, 0, sizeof(*out)); return 0; }
 	return 1;
-}
-
-static unsigned char *TrackMap_ReadFile(int levelID, enum NativeTrackFileRole role, size_t *size)
-{
-	struct NativeTrackFile *file = NativeTrackFile_Open(NativeTrackLibrary_Current(), levelID, role);
-	if (file == NULL) { return NULL; }
-	*size = NativeTrackFile_Size(file);
-	size_t padded = NativeTrackFile_SectorBytes(file);
-	unsigned char *bytes = *size <= TRACK_MAP_MAX_FILE ? malloc(padded) : NULL;
-	if (bytes != NULL && !NativeTrackFile_Read(file, bytes, padded)) { free(bytes); bytes = NULL; }
-	NativeTrackFile_Close(file);
-	return bytes;
-}
-
-int NativeTrackMap_Load(struct NativeTrackMap *out, int levelID)
-{
-	size_t levSize = 0, vrmSize = 0;
-	unsigned char *lev = TrackMap_ReadFile(levelID, NATIVE_TRACK_FILE_LEV, &levSize);
-	unsigned char *vrm = lev != NULL ? TrackMap_ReadFile(levelID, NATIVE_TRACK_FILE_VRM, &vrmSize) : NULL;
-	int ok = lev != NULL && vrm != NULL && NativeTrackMap_Decode(out, lev, levSize, vrm, vrmSize);
-	free(lev);
-	free(vrm);
-	return ok;
 }

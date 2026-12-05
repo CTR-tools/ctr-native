@@ -1,6 +1,7 @@
 #include <platform/custom-tracks/native_track_import.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include <platform/custom-tracks/native_track_file.h>
+#include <platform/custom-tracks/native_track_minimap.h>
 #include <SDL3/SDL.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +15,7 @@ enum TrackImportRole
 	TRACK_IMPORT_SCA,
 	TRACK_IMPORT_IMAGE,
 	TRACK_IMPORT_MANIFEST,
+	TRACK_IMPORT_MINIMAP,
 	TRACK_IMPORT_ROLES,
 	/* preview.png, which the game writes, then preview.jpg win over any other
 	   image. Another one counts only when it is alone in the folder. */
@@ -48,7 +50,7 @@ static enum ExpandedLngString TrackImport_Install(const char *library, const cha
 	const char *image = sources[TRACK_IMPORT_IMAGE];
 	const char *extension = image != NULL ? strrchr(image, '.') : NULL;
 	const char *preview = extension != NULL && SDL_strcasecmp(extension, ".png") == 0 ? "preview.png" : "preview.jpg";
-	const char *files[TRACK_IMPORT_ROLES] = {"track.lev", "track.vrm", "track.sca", preview, "track.ini"};
+	const char *files[TRACK_IMPORT_ROLES] = {"track.lev", "track.vrm", "track.sca", preview, "track.ini", NATIVE_TRACK_MINIMAP_FILE};
 	char target[TRACK_IMPORT_PATH_MAX], staging[TRACK_IMPORT_PATH_MAX];
 	char to[TRACK_IMPORT_PATH_MAX];
 	SDL_PathInfo info;
@@ -162,6 +164,7 @@ static SDL_EnumerationResult SDLCALL TrackImport_Visit(void *userdata, const cha
 	else if (SDL_strcasecmp(name, "preview.jpg") == 0 || SDL_strcasecmp(name, "preview.jpeg") == 0) { role = TRACK_IMPORT_NAMED_PREVIEW; }
 	else if (ext != NULL && (SDL_strcasecmp(ext, ".png") == 0 || SDL_strcasecmp(ext, ".jpg") == 0 || SDL_strcasecmp(ext, ".jpeg") == 0)) { role = TRACK_IMPORT_IMAGE; }
 	else if (SDL_strcasecmp(name, "track.ini") == 0) { role = TRACK_IMPORT_MANIFEST; }
+	else if (SDL_strcasecmp(name, NATIVE_TRACK_MINIMAP_FILE) == 0) { role = TRACK_IMPORT_MINIMAP; }
 	if (role < 0)
 	{
 		return SDL_ENUM_CONTINUE;

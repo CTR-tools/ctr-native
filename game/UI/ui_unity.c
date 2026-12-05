@@ -4,6 +4,7 @@
 #include "UI_Convert.c"
 #include "UI_Instance.c"
 #include "UI_Map.c"
+#include "UI_CustomMap.c"
 #include "UI_Icon.c"
 #include "UI_Lerp2D.c"
 #include "UI_Clock.c"
