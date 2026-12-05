@@ -15,7 +15,8 @@ Choose **Folder > Track** and select the folder containing the track files. It m
 contain exactly one `.lev` and one `.vrm` file. It can also contain one `.sca`
 music file, one `.png`, `.jpg` or `.jpeg` preview and a `track.ini`. The files may have
 any name; if there is more than one file of the same type, the importer asks you to
-resolve the ambiguity. `track.ini` can set a stable `id`, `title` and `author`:
+resolve the ambiguity. The exception is `preview.png`, which is used even if the
+folder holds other images. `track.ini` can set a stable `id`, `title` and `author`:
 
 ```ini
 id = example:my-track
@@ -46,7 +47,12 @@ Before importing, the **Review Import** screen lets you inspect each detected
 track. Use **Track** to switch between candidates and **Import** to include or
 exclude each one. You can edit its **Name** and **Author** with the keyboard
 (Enter saves, Esc cancels), and choose a **Music source** and **Music track**.
-Music is previewed as you browse.
+Music is previewed as you browse. **Preview image** opens the track's
+[preview image page](#preview-images).
+
+Tracks without a preview get one [generated automatically](#preview-images) while
+you review. You can keep editing meanwhile; if you confirm before generation has
+finished, the game completes it and then installs. Back returns to the review.
 
 **Relic times** opens an editor for the sapphire, gold and platinum targets.
 It is available when the track is detected as supporting Relic races; tracks
@@ -71,6 +77,7 @@ two reviews combine.
 Open **Options > Custom Content > Manage > Tracks** and select a track to open
 its details. There you can change **Active**, edit its name and author, choose
 between its custom music (if available) and retail music, edit relic times, preview the selection,
+change its [preview image](#preview-images),
 or delete the track after confirmation. Disabling a track does not delete its
 files or records. Deleting a track removes its library directory; records and
 ghosts are stored separately.
@@ -92,7 +99,44 @@ shows the detected modes as TT, ARC, VS, CTR, REL and CRY; they are best-effort
 hints, not a guarantee that the track works. Custom tracks are not added to cups or
 Adventure mode.
 
-## Records, previews and troubleshooting
+## Preview images
+
+The preview is the picture shown for a custom track in track selection. A track
+without one, or with an unreadable file, shows **NO PREVIEW**; it can still be raced.
+
+Imports generate a missing preview from the view at the start line, without karts,
+pickups or HUD. A preview supplied with the track is kept. If generation fails, the
+track is left without one.
+
+To change it, choose **Preview image** in the import review or in the track details
+under **Manage > Tracks** (not available from the pause menu):
+
+- **Import from file:** choose a PNG, JPEG or BMP image.
+- **Generate:** take the start line view again.
+- **Acquire:** choose the view yourself.
+
+Changes are saved immediately, as `preview.png` in the track's folder. Images are
+fitted into 640x480, with black bars if their proportions differ.
+
+### Acquire
+
+**Acquire** opens a second, silent window on the track with a free camera. It
+follows your fullscreen setting and the controls bound in the game:
+
+| Action                          | Buttons                                            |
+|---------------------------------|----------------------------------------------------|
+| Move forward, back and sideways | Left stick or D-pad                                |
+| Turn and tilt the camera        | Right stick, or Square/Circle and Triangle/Cross   |
+| Up / down                       | R2 / L2                                            |
+| Move faster                     | Hold R1                                            |
+| Open the menu                   | Start                                              |
+
+In the menu, **Acquire** saves the view and closes the window; **Cancel** closes it
+and keeps the previous preview, as does closing the window. Start or Triangle go
+back to the camera. Parts of the scenery may disappear when you fly high above
+the track or away from it.
+
+## Records and troubleshooting
 
 Custom Time Trial records are stored in `memcards/custom-records/` and ghosts in
 `memcards/custom-records/ghosts/`, next to the game. Keep those folders to back up your
@@ -100,9 +144,8 @@ results. Records and ghosts are tied to the track identity and LEV/VRM file
 contents: a changed revision starts a separate record. The one-lap debug option
 does not save three-lap records or ghosts.
 
-An optional preview image is displayed in track selection; missing or unreadable
-previews show **NO PREVIEW** instead. The game also tries to extract a minimap
-from the track files. Neither is required to race.
+The game also tries to extract a minimap from the track files; it is not required
+to race.
 
 - **Track missing from the list:** enable the track in **Manage > Tracks** and
   check the supported modes above.
