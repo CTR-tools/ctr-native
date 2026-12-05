@@ -1,8 +1,8 @@
 # Language Selection and Translations
 
 Crash Team Racing Expanded lets you choose the text and voice languages independently.
-English, French, German, Italian, Spanish, Dutch, Portuguese, Indonesian, Swahili
-and Filipino text catalogs are included; you can also add your own text translations.
+English, French, German, Italian, Spanish, Dutch, Portuguese, Indonesian, Swahili,
+Filipino and Malay text catalogs are included; you can also add your own text translations.
 The optional European disc supplies additional voice languages and an alternative
 source of original-game text.
 
