@@ -23,16 +23,22 @@ struct TrackPreviewPageState
 	bool open;
 	bool choosing;
 	bool stale;
-	bool canGenerate;
 	s16 row;
 	const char *message;
 };
 
 static struct TrackPreviewPageState s_trackPreviewPage;
 
-static void TrackPreviewPage_Open(bool canGenerate)
+// Back from the level: the load reused the VRAM holding the shown image.
+static void TrackPreviewPage_Captured(bool saved)
 {
-	s_trackPreviewPage = (struct TrackPreviewPageState){.open = true, .stale = true, .canGenerate = canGenerate};
+	s_trackPreviewPage.stale = true;
+	s_trackPreviewPage.message = saved ? NULL : LANG_GetString(LNG_EXPANDED_TRACKS_PREVIEW_FAILED);
+}
+
+static void TrackPreviewPage_Open(void)
+{
+	s_trackPreviewPage = (struct TrackPreviewPageState){.open = true, .stale = true};
 }
 
 static void TrackPreviewPage_Close(void)
@@ -70,7 +76,7 @@ static bool TrackPreviewPage_Update(const struct NativeTrackMetadata *track, u32
 	}
 	if (FullScreenMenu_Confirm(buttons) && s_trackPreviewPage.row == TRACK_PREVIEW_ROW_GENERATE)
 	{
-		return s_trackPreviewPage.canGenerate;
+		return true;
 	}
 	if (FullScreenMenu_Confirm(buttons) && s_trackPreviewPage.row == TRACK_PREVIEW_ROW_FILE)
 	{
@@ -88,7 +94,7 @@ static void TrackPreviewPage_DrawRow(const void *context, int row, int y, bool s
 	static const int labels[TRACK_PREVIEW_ROW_COUNT] = {LNG_EXPANDED_TRACKS_PREVIEW_FROM_FILE, LNG_EXPANDED_TRACKS_PREVIEW_GENERATE,
 	    LNG_EXPANDED_TRACKS_PREVIEW_ACQUIRE, LNG_EXPANDED_TRACKS_BACK};
 	// Free camera capture is not available yet.
-	bool enabled = row != TRACK_PREVIEW_ROW_ACQUIRE && (row != TRACK_PREVIEW_ROW_GENERATE || s_trackPreviewPage.canGenerate);
+	bool enabled = row != TRACK_PREVIEW_ROW_ACQUIRE;
 	ContentMenu_DrawLabel(LANG_GetString(labels[row]), enabled, y, ot);
 }
 

@@ -156,7 +156,7 @@ static void ConfigMenuTest_Save(void);
 #include <game/230/custom-content/MM_CustomContent.c>
 
 int NativeFileDialog_OpenImage(void) { return 0; }
-void MM_TrackPreviewCapture_Start(int levelID) { (void)levelID; }
+void MM_TrackPreviewCapture_Start(const struct NativeTrackMetadata *track) { (void)track; }
 bool MM_TrackPreviewCapture_Pending(void) { return false; }
 enum NativeFolderDialogResult NativeFolderDialog_Result(void) { return NATIVE_FOLDER_DIALOG_CANCELLED; }
 const char *NativeFolderDialog_Path(void) { return ""; }

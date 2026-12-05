@@ -25,7 +25,8 @@ enum
 static struct
 {
 	enum TrackPreviewCaptureState state;
-	int levelID;
+	// Owns a copy of the one track, installed or still in review.
+	struct NativeTrackRegistry *registry;
 	int frames;
 	bool saved;
 	// Race setup owned by the menus, put back on return.
@@ -38,15 +39,27 @@ static struct
 	s16 mainMenuRow;
 } s_trackCapture;
 
-void MM_TrackPreviewCapture_Start(int levelID)
+enum
+{
+	TRACK_CAPTURE_LEVEL_ID = NATIVE_TRACK_CUSTOM_ID_BASE,
+};
+
+void MM_TrackPreviewCapture_Start(const struct NativeTrackMetadata *track)
 {
 	struct GameTracker *gGT = sdata->gGT;
-	if (s_trackCapture.state != TRACK_CAPTURE_IDLE || NativeTrackRegistry_Get(NativeTrackLibrary_Current(), levelID) == NULL)
+	if (s_trackCapture.state != TRACK_CAPTURE_IDLE || track == NULL)
 	{
 		return;
 	}
+	s_trackCapture.registry = NativeTrackRegistry_Create();
+	if (s_trackCapture.registry == NULL || !NativeTrackRegistry_Add(s_trackCapture.registry, track, NULL))
+	{
+		NativeTrackRegistry_Destroy(s_trackCapture.registry);
+		s_trackCapture.registry = NULL;
+		return;
+	}
 	s_trackCapture.state = TRACK_CAPTURE_WAITING_AUDIO;
-	s_trackCapture.levelID = levelID;
+	MusicPreview_Restore();
 	s_trackCapture.saved = false;
 	s_trackCapture.gameMode1 = gGT->gameMode1;
 	s_trackCapture.gameMode2 = gGT->gameMode2;
@@ -55,7 +68,6 @@ void MM_TrackPreviewCapture_Start(int levelID)
 	s_trackCapture.originalEventTime = gGT->originalEventTime;
 	s_trackCapture.characterID = GAME_CHARACTER_IDS[0];
 	s_trackCapture.mainMenuRow = MM_MENU_MAIN.rowSelected;
-	MM_ConfigMenu_SaveLocation();
 }
 
 bool MM_TrackPreviewCapture_Pending(void)
@@ -82,17 +94,18 @@ static void TrackPreviewCapture_Load(struct GameTracker *gGT)
 	gGT->gameMode1 &= ~ARCADE_MODE;
 	gGT->gameMode1 |= TIME_TRIAL;
 	sdata->boolReplayHumanGhost = 0;
-	gGT->currLEV = s_trackCapture.levelID;
+	NativeTrackLibrary_Override(s_trackCapture.registry);
+	gGT->currLEV = TRACK_CAPTURE_LEVEL_ID;
 	RECTMENU_ClearInput();
 	sdata->ptrDesiredMenu = NULL;
 	RECTMENU_Hide(&g_configMenu);
-	MainRaceTrack_RequestLoad((s16)s_trackCapture.levelID);
+	MainRaceTrack_RequestLoad(TRACK_CAPTURE_LEVEL_ID);
 }
 
 bool MM_TrackPreviewCapture_SceneOnly(void)
 {
 	return s_trackCapture.state >= TRACK_CAPTURE_LOADING && s_trackCapture.state <= TRACK_CAPTURE_SAVING &&
-	       sdata->gGT->levelID == s_trackCapture.levelID;
+	       sdata->gGT->levelID == TRACK_CAPTURE_LEVEL_ID;
 }
 
 // The same exit as quitting a race from the pause menu.
@@ -126,7 +139,11 @@ static void TrackPreviewCapture_Return(struct GameTracker *gGT)
 	GAME_CHARACTER_IDS[0] = s_trackCapture.characterID;
 	MM_MENU_MAIN.rowSelected = s_trackCapture.mainMenuRow;
 	s_trackCapture.state = TRACK_CAPTURE_IDLE;
-	MM_ConfigMenu_RestoreLocation(&MM_MENU_MAIN, s_trackCapture.saved);
+	NativeTrackLibrary_Override(NULL);
+	NativeTrackRegistry_Destroy(s_trackCapture.registry);
+	s_trackCapture.registry = NULL;
+	MM_ConfigMenu_Resume(&MM_MENU_MAIN);
+	MM_CustomContent_PreviewCaptured(s_trackCapture.saved);
 }
 
 void MM_TrackPreviewCapture_Update(struct GameTracker *gGT)
@@ -145,7 +162,7 @@ void MM_TrackPreviewCapture_Update(struct GameTracker *gGT)
 		TrackPreviewCapture_Return(gGT);
 		return;
 	}
-	if (gGT->levelID != s_trackCapture.levelID)
+	if (gGT->levelID != TRACK_CAPTURE_LEVEL_ID)
 	{
 		// Quit from the pause menu before the capture.
 		if (s_trackCapture.state != TRACK_CAPTURE_LOADING) { s_trackCapture.state = TRACK_CAPTURE_RETURNING; }
@@ -169,6 +186,6 @@ void MM_TrackPreviewCapture_Update(struct GameTracker *gGT)
 		}
 		return;
 	}
-	s_trackCapture.saved = NativeTrackPreview_SaveCapture(NativeTrackRegistry_Get(NativeTrackLibrary_Current(), s_trackCapture.levelID));
+	s_trackCapture.saved = NativeTrackPreview_SaveCapture(NativeTrackRegistry_Get(s_trackCapture.registry, TRACK_CAPTURE_LEVEL_ID));
 	TrackPreviewCapture_Leave(gGT);
 }

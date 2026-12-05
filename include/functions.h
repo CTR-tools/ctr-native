@@ -912,12 +912,11 @@ void MM_QuickRace_RequestStart(struct RectMenu *mainMenu);
 void MM_QuickRace_SetupRace(void);
 void MM_MenuProc_Main(struct RectMenu *mainMenu);
 void MM_ConfigMenu_Open(struct RectMenu *returnMenu, enum ConfigMenuContext context);
-/* Remember the open page, then reopen it after a trip through a level. */
-void MM_ConfigMenu_SaveLocation(void);
-void MM_ConfigMenu_RestoreLocation(struct RectMenu *returnMenu, b32 previewSaved);
-void MM_CustomContent_SaveLocation(void);
-void MM_CustomContent_RestoreLocation(struct RectMenu *menu, b32 previewSaved);
-void MM_TrackPreviewCapture_Start(int levelID);
+/* Show the menu again as it was left, after a trip through a level. */
+void MM_ConfigMenu_Resume(struct RectMenu *returnMenu);
+void MM_CustomContent_PreviewCaptured(b32 saved);
+struct NativeTrackMetadata;
+void MM_TrackPreviewCapture_Start(const struct NativeTrackMetadata *track);
 // True until the requested track load can start; the menu must not move on.
 bool MM_TrackPreviewCapture_Pending(void);
 // True while the level being loaded or running is there only to be looked at:

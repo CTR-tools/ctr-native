@@ -227,8 +227,11 @@ int MM_ContentImport_Update(u32 buttons)
 	}
 	else if (s_contentImportState == CONTENT_IMPORT_REVIEW)
 	{
+		// The review music must stay stopped until the capture's level load starts.
+		if (MM_TrackPreviewCapture_Pending()) { return 1; }
 		MM_TrackImport_ReviewUpdate(buttons);
-		if (s_contentImportState == CONTENT_IMPORT_REVIEW) { MM_TrackImport_PreviewMusic(); }
+		// The update may just have asked for a capture, which stopped the music.
+		if (s_contentImportState == CONTENT_IMPORT_REVIEW && !MM_TrackPreviewCapture_Pending()) { MM_TrackImport_PreviewMusic(); }
 	}
 	else if (s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW)
 	{

@@ -144,7 +144,10 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	if (track == NULL) { return; }
 	if (s_trackPreviewPage.open)
 	{
-		TrackPreviewPage_Update(track, buttons);
+		if (TrackPreviewPage_Update(track, buttons))
+		{
+			MM_TrackPreviewCapture_Start(track);
+		}
 		return;
 	}
 	if (s_relicPage)
@@ -249,8 +252,7 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	}
 	else if (confirm && s_trackReviewRow == TRACK_REVIEW_PREVIEW)
 	{
-		// Candidates in review cannot be loaded as levels yet.
-		TrackPreviewPage_Open(false);
+		TrackPreviewPage_Open();
 	}
 	else if (confirm && s_trackReviewRow == TRACK_REVIEW_RELIC_TIMES &&
 	         NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC))
