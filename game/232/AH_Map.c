@@ -690,7 +690,7 @@ void AH_Map_Main(void)
 
 	if (
 	    // if Aku Hint is not unlocked
-	    (AH_STORY_REWARDS & ADV_REWARD_HINT_WELCOME_TO_ARENA_MASK) == 0 &&
+	    (GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_HINT_WELCOME_TO_ARENA_MASK) == 0 &&
 
 	    RaceFlag_IsFullyOffScreen())
 	{

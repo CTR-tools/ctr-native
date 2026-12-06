@@ -1,19 +1,12 @@
 #include <common.h>
 
-// NOTE(aalhendi): Matching binds canonical resident fields; native retains the live sdata pointer.
-#ifndef MEMCARD_CRC_LOAD_INDEX
-#define MEMCARD_CRC_LOAD_INDEX sdata->crc16_checkpoint_byteIndex
-#define MEMCARD_CRC_LOAD_FLAGS sdata->memcardStatusFlags
-#define MEMCARD_CRC_LOAD_CRC   sdata->crc16_checkpoint_status
-#endif
-
 int MEMCARD_ChecksumLoad(u8 *saveBytes, int len)
 {
 	// NOTE(aalhendi): Retail keeps payload, index, limit and finish state across CRC calls.
 	register u8 *bytes CTR_PSX_REGISTER("$19") = saveBytes;
-	register int crc CTR_PSX_REGISTER("$4") = MEMCARD_CRC_LOAD_CRC;
-	u32 flags = MEMCARD_CRC_LOAD_FLAGS;
-	register int byteIndex CTR_PSX_REGISTER("$16") = MEMCARD_CRC_LOAD_INDEX;
+	register int crc CTR_PSX_REGISTER("$4") = crc16_checkpoint_status;
+	u32 flags = memcardStatusFlags;
+	register int byteIndex CTR_PSX_REGISTER("$16") = crc16_checkpoint_byteIndex;
 	register int byteIndexEnd CTR_PSX_REGISTER("$17") = len;
 	register b32 boolFinishThisFrame CTR_PSX_REGISTER("$18");
 	int chunkEnd;
@@ -35,8 +28,8 @@ RunChecksum:
 	for (; byteIndex < byteIndexEnd; byteIndex++)
 		crc = MEMCARD_CRC16(crc, bytes[byteIndex]);
 	// NOTE(aalhendi): Commit the prefix checkpoint before checking the two suffix bytes.
-	MEMCARD_CRC_LOAD_CRC = crc;
-	MEMCARD_CRC_LOAD_INDEX = byteIndex;
+	crc16_checkpoint_status = crc;
+	crc16_checkpoint_byteIndex = byteIndex;
 	if (!boolFinishThisFrame)
 		return MC_RETURN_PENDING;
 	crc = MEMCARD_CRC16(crc, bytes[byteIndex++]);

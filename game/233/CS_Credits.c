@@ -121,7 +121,7 @@ void CS_Credits_Init(void)
 	struct CreditsLevHeader *creditsDst;
 	u8 *creditsData;
 	struct GameTracker *gGT;
-	u32 *rewards = sdata->advProgress.rewards;
+	u32 *rewards = GAME_ADV_PROGRESS.rewards;
 	CS_CREDITS_DANCER_THREAD = NULL;
 	CS_CREDITS_ALL_BLUE = 1;
 	for (; i < CS_CREDITS_RELIC_TRACK_COUNT; i++)

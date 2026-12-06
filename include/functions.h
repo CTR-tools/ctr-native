@@ -479,7 +479,7 @@ void MEMCARD_CloseCard(void);
 s32 MEMCARD_GetNextSwEvent(void);
 s32 MEMCARD_GetNextHwEvent(void);
 s32 MEMCARD_SkipEvents(void);
-int MEMCARD_NewTask(int slotIdx, char *name, u8 *ptrMemcard, int memcardFileSize);
+int MEMCARD_NewTask(int slotIdx, char *name, u8 *ptrMemcard, int fileSize);
 void MEMCARD_CloseFile(void);
 int MEMCARD_ReadFile(int start_offset, int size);
 u8 MEMCARD_WriteFile(int start_offset, const u8 *data, int size);
@@ -492,8 +492,8 @@ char *MEMCARD_FindNextGhost(void);
 s32 MEMCARD_EraseFile(int slotIdx, char *srcString);
 int MEMCARD_HandleEvent(void);
 s32 MEMCARD_WaitForHwEvent(void);
-s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int memcardFileSize, u32 loadFlags);
-s32 MEMCARD_Save(int slotIdx, char *name, char *icon, u8 *ptrMemcard, int memcardFileSize, u32 saveFlags);
+s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int fileSize, u32 loadFlags);
+s32 MEMCARD_Save(int slotIdx, char *name, char *icon, u8 *ptrMemcard, int fileSize, u32 saveFlags);
 #if !defined(CTR_NATIVE)
 // NOTE(aalhendi): RefreshCard_Unknown4 stores the final zero stack argument
 // before evaluating the others. These PSX call shapes preserve that order.
@@ -697,7 +697,7 @@ void UI_SaveLapTime(s32 lapIndex, s32 lapTime, s16 driverID);
 void UI_Map_GetIconPos(struct UIMap *map, s32 *posX, s32 *posY);
 void UI_Map_DrawMap(struct Icon *mapTop, struct Icon *mapBottom, s32 posX, s32 posY, struct PrimMem *primMem, u32 *otMem, u8 colorID);
 
-void UI_Lerp2D_Angular(SVec2 *pos, s16 drawnPosition, s16 absolutePosition, s16 frameCounter);
+void UI_Lerp2D_Angular(SVec2 *pos, s16 drawnPosition, s16 absolutePosition, s16 frameIndex);
 void UI_Lerp2D_Linear(s16 *ptrPos, s16 startX, s16 startY, s16 endX, s16 endY, s32 curFrame, s16 endFrame);
 void UI_Lerp2D_HUD(s16 *ptrPos, s16 startX, s16 startY, s16 endX, s16 endY, s32 curFrame, s16 endFrame);
 

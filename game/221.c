@@ -102,24 +102,27 @@ static u32 CC_EndEvent_GetRewardBitMask(s32 rewardBit)
 	return 1u << ((u32)rewardBit & 0x1f);
 }
 
-CTR_STATIC_ASSERT(OFFSETOF(struct sData, gameSave.options) + sizeof(struct GameOptions) == OFFSETOF(struct sData, advProgress));
-
 static u8 *CC_EndEvent_GetNativeRewardWordBytes(s32 rewardBit)
 {
 	s32 wordIndex = CTR_MipsSra(rewardBit, 5);
-	s64 rewardByteOffset = (s64)OFFSETOF(struct sData, advProgress.rewards) + (s64)wordIndex * (s64)sizeof(u32);
-	s64 windowStart = (s64)OFFSETOF(struct sData, gameSave.options);
-	s64 windowEnd = (s64)OFFSETOF(struct sData, advProgress) + (s64)sizeof(struct AdvProgress);
+	s64 byteOffsetFromAdv = (s64)OFFSETOF(struct AdvProgress, rewards) + (s64)wordIndex * (s64)sizeof(u32);
 
 	// NOTE(aalhendi): Retail applies the unchecked residue index to
 	// advProgress.rewards, so Dingo Bingo can touch adjacent saved options words.
-	// Native bounds that retail window without doing host out-of-bounds access.
-	if ((rewardByteOffset < windowStart) || (rewardByteOffset > windowEnd - (s32)sizeof(u32)))
+	// Native maps that retail window across advProgress and gameSave.options
+	// without doing host out-of-bounds access.
+	if ((byteOffsetFromAdv >= 0) && (byteOffsetFromAdv <= (s64)sizeof(struct AdvProgress) - (s64)sizeof(u32)))
 	{
-		return NULL;
+		return (u8 *)&advProgress + (s32)byteOffsetFromAdv;
 	}
 
-	return (u8 *)sdata + (s32)rewardByteOffset;
+	s64 optionsOffset = (s64)sizeof(struct GameOptions) + byteOffsetFromAdv;
+	if ((optionsOffset >= 0) && (optionsOffset <= (s64)sizeof(struct GameOptions) - (s64)sizeof(u32)))
+	{
+		return (u8 *)&gameSave.options + (s32)optionsOffset;
+	}
+
+	return NULL;
 }
 
 static b32 CC_EndEvent_HasRewardBit(struct AdvProgress *adv, s32 rewardBit)

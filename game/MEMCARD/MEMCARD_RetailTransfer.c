@@ -6,12 +6,6 @@
 #ifndef MEMCARD_TRANSFER_FD
 #define MEMCARD_TRANSFER_FD sdata->memcard_fd
 #endif
-#ifndef MEMCARD_TRANSFER_STATUS
-#define MEMCARD_TRANSFER_STATUS sdata->memcardStatusFlags
-#endif
-#ifndef MEMCARD_TRANSFER_ICON_SIZE
-#define MEMCARD_TRANSFER_ICON_SIZE sdata->memcardIconSize
-#endif
 #ifndef MEMCARD_TRANSFER_ICON_HAND
 #define MEMCARD_TRANSFER_ICON_HAND data.memcardIcon_PsyqHand
 #endif
@@ -25,9 +19,9 @@ enum MEMCARD_TRANSFER_SDK_FLAGS
 	MEMCARD_TRANSFER_SDK_ASYNC = 0x8000,
 };
 
-s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int memcardFileSize, u32 loadFlags)
+s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int fileSize, u32 loadFlags)
 {
-	if (MEMCARD_TRANSFER_STAGE != MC_STAGE_IDLE || MEMCARD_NewTask(slotIdx, name, ptrMemcard, memcardFileSize) != 0)
+	if (MEMCARD_TRANSFER_STAGE != MC_STAGE_IDLE || MEMCARD_NewTask(slotIdx, name, ptrMemcard, fileSize) != 0)
 		return MC_RETURN_TIMEOUT;
 
 	MEMCARD_TRANSFER_FD = open(s_memcardFileCurr, MEMCARD_TRANSFER_SDK_ASYNC | MEMCARD_TRANSFER_SDK_READ);
@@ -38,18 +32,18 @@ s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int memcardFileSize, u
 	}
 
 	if (loadFlags & MEMCARD_LOAD_SYNC_CHECKSUM)
-		sdata->memcardStatusFlags |= MEMCARD_STATUS_SYNC_CHECKSUM;
+		memcardStatusFlags |= MEMCARD_STATUS_SYNC_CHECKSUM;
 	else
-		sdata->memcardStatusFlags &= ~MEMCARD_STATUS_SYNC_CHECKSUM;
+		memcardStatusFlags &= ~MEMCARD_STATUS_SYNC_CHECKSUM;
 	MEMCARD_TRANSFER_STAGE = MC_STAGE_LOAD_PART0_START;
 	return MEMCARD_ReadFile(0, 128);
 }
 
-s32 MEMCARD_Save(int slotIdx, char *name, char *title, u8 *ptrMemcard, int memcardFileSize, u32 saveFlags)
+s32 MEMCARD_Save(int slotIdx, char *name, char *title, u8 *ptrMemcard, int saveSize, u32 saveFlags)
 {
 	u8 *icon;
 	// NOTE(aalhendi): Retail reuses s1 for the path after the file-size checksum call.
-	register int fileSize CTR_PSX_REGISTER("$17") = memcardFileSize;
+	register int fileSize CTR_PSX_REGISTER("$17") = saveSize;
 	register char *cardPath CTR_PSX_REGISTER("$17");
 	int invalidFd;
 	char *text = title;
@@ -66,20 +60,20 @@ s32 MEMCARD_Save(int slotIdx, char *name, char *title, u8 *ptrMemcard, int memca
 	if (MEMCARD_TRANSFER_STAGE != MC_STAGE_IDLE)
 		return MC_RETURN_TIMEOUT;
 
-	MEMCARD_TRANSFER_ICON_SIZE = 0x100;
+	memcardIconSize = 0x100;
 	if (MEMCARD_NewTask(slotIdx, name, payload, fileSize) != 0)
 		return MC_RETURN_TIMEOUT;
 
 	icon = (u8 *)MEMCARD_TRANSFER_ICON_HAND;
-	if ((saveFlags & MEMCARD_SAVE_FORCE_BACKUP_COPY) == 0 && ((MEMCARD_TRANSFER_ICON_SIZE + (fileSize << 1) + 0x1fff) >> 13) >= 2)
+	if ((saveFlags & MEMCARD_SAVE_FORCE_BACKUP_COPY) == 0 && ((memcardIconSize + (fileSize << 1) + 0x1fff) >> 13) >= 2)
 	{
-		icon[3] = (MEMCARD_TRANSFER_ICON_SIZE + fileSize + 0x1fff) >> 13;
-		MEMCARD_TRANSFER_STATUS |= MEMCARD_STATUS_NO_BACKUP_COPY;
+		icon[3] = (memcardIconSize + fileSize + 0x1fff) >> 13;
+		memcardStatusFlags |= MEMCARD_STATUS_NO_BACKUP_COPY;
 	}
 	else
 	{
-		MEMCARD_TRANSFER_STATUS &= ~MEMCARD_STATUS_NO_BACKUP_COPY;
-		icon[3] = (MEMCARD_TRANSFER_ICON_SIZE + (fileSize << 1) + 0x1fff) >> 13;
+		memcardStatusFlags &= ~MEMCARD_STATUS_NO_BACKUP_COPY;
+		icon[3] = (memcardIconSize + (fileSize << 1) + 0x1fff) >> 13;
 	}
 
 	for (i = 0; i < 64; i += 2)
@@ -123,7 +117,7 @@ s32 MEMCARD_Save(int slotIdx, char *name, char *title, u8 *ptrMemcard, int memca
 		return MC_RETURN_FULL;
 	}
 	MEMCARD_TRANSFER_STAGE = MC_STAGE_SAVE_PART0_START;
-	writeResult = MEMCARD_WriteFile(0, (u8 *)MEMCARD_TRANSFER_ICON_HAND, MEMCARD_TRANSFER_ICON_SIZE);
+	writeResult = MEMCARD_WriteFile(0, (u8 *)MEMCARD_TRANSFER_ICON_HAND, memcardIconSize);
 	// NOTE(aalhendi): Retail forwards the complete return register from the u8 helper.
 	CTR_PSX_CAPTURE_REGISTER(result, writeResult);
 	return result;

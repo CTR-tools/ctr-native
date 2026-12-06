@@ -163,7 +163,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		s32 colorIndex = AH_PAUSE_ARROW_COLOR_PRIMARY;
 		s16 titleWidth;
 		s32 titleHalfWidth;
-		if ((AH_FRAME_COUNTER & 4) == 0)
+		if ((frameCounter & 4) == 0)
 			colorIndex = AH_PAUSE_ARROW_COLOR_SECONDARY;
 		titleWidth = DecalFont_GetLineWidth(lngStrings[lngIndex], FONT_BIG);
 		titleHalfWidth = titleWidth / 2;
@@ -451,7 +451,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			inst->flags |= HIDE_MODEL;
 		// NOTE(aalhendi): Retail stores the wrapping 16-bit angle, not a 12-bit mask.
 		member->rot.y = (u32)member->inst->matrix.t[0] * AH_PAUSE_MODEL_ROT_X_WEIGHT + (u32)member->inst->matrix.t[1] * AH_PAUSE_MODEL_ROT_Y_WEIGHT +
-		                (s16)AH_FRAME_COUNTER * AH_PAUSE_MODEL_ROT_FRAME_WEIGHT;
+		                (s16)frameCounter * AH_PAUSE_MODEL_ROT_FRAME_WEIGHT;
 	}
 }
 

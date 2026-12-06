@@ -23,14 +23,12 @@ extern s16 mainFrameErrorPosY[] asm("data+14512");
 extern s16 mainFrameUnpluggedIndices[6] asm("data+14500");
 extern u16 mainFrameFinalLapTimers[4] asm("sdata_static+820");
 extern char mainFrameLOD[8] asm("sdata_static+868");
-extern s16 ctr_mainFramePulseCounter asm("sdata_static+2564");
 extern u32 *ctr_mainFrameBorderColors[NUM_COLORS] asm("data+5072");
 extern s32 mainFrameDebugDisplayEnabled asm("sdata_static+132");
 #define MAIN_FRAME_ERROR_POS_Y           mainFrameErrorPosY
 #define MAIN_FRAME_UNPLUGGED_INDICES     mainFrameUnpluggedIndices
 #define MAIN_FRAME_FINAL_LAP_TIMERS      mainFrameFinalLapTimers
 #define MAIN_FRAME_LOD                   mainFrameLOD
-#define MAIN_FRAME_PULSE_COUNTER         ctr_mainFramePulseCounter
 #define MAIN_FRAME_BORDER_COLORS         ctr_mainFrameBorderColors
 #define MAIN_FRAME_DEBUG_DISPLAY_ENABLED mainFrameDebugDisplayEnabled
 

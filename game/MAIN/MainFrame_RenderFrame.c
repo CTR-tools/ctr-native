@@ -8,8 +8,7 @@ extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 extern s16 videoSTR_dst_vramX CTR_PSX_MATCH_SECTION(".sbss");
 extern s16 videoSTR_dst_vramY CTR_PSX_MATCH_SECTION(".sbss");
 
-#ifndef MAIN_FRAME_PULSE_COUNTER
-#define MAIN_FRAME_PULSE_COUNTER ((s16)GAME_FRAME_COUNTER_LOW)
+#ifndef MAIN_FRAME_BORDER_COLORS
 #define MAIN_FRAME_BORDER_COLORS (data.ptrColor)
 #endif
 
@@ -70,7 +69,7 @@ static __inline__ void MenuHighlight(void)
 	s32 counterWord;
 	s32 trig;
 
-	counterWord = (s32)MAIN_FRAME_PULSE_COUNTER;
+	counterWord = (s32)(s16)frameCounter;
 	fc = counterWord * 128;
 	// NOTE(aalhendi): Keep the raw tick and scaled angle in distinct operands.
 	CTR_PSX_DEPEND_VALUE(fc, counterWord);

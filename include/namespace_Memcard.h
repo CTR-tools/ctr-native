@@ -636,8 +636,24 @@ CTR_STATIC_ASSERT(OFFSETOF(struct GameOptions, audioMode) == 0x24);
 CTR_STATIC_ASSERT(sizeof(struct GameOptions) == 0x28);
 CTR_STATIC_ASSERT(OFFSETOF(struct GameSave, options) == 0x1494);
 
+extern struct GameSave gameSave;
+extern struct AdvProgress advProgress;
+
+extern s32 memcardFileSize;
+extern s32 memoryCard_SizeRemaining CTR_PSX_MATCH_SECTION(".bss");
+extern s32 crc16_checkpoint_byteIndex;
+extern s32 HwCARD_EvSpERROR;
+extern s32 memcardSlot;
+extern s32 HwCARD_EvSpNEW;
+extern s32 SwCARD_EvSpNEW;
+extern s32 SwCARD_EvSpERROR;
 extern s32 HwCARD_EvSpIOE;
+extern u32 memcardStatusFlags;
+extern s32 crc16_checkpoint_status;
 extern s32 SwCARD_EvSpIOE;
+extern s32 memcardIconSize;
+extern s32 HwCARD_EvSpTIMOUT;
+extern s32 SwCARD_EvSpTIMOUT;
 extern b16 unk_memcardRelated_8008d928;
 extern b16 boolMemcardDataOutdated;
 extern b16 unk8008d95c;

@@ -289,7 +289,7 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 		DecalFont_DrawLine(lngStrings[GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long], GARAGE_CHARACTER_NAME_X,
 		                   GARAGE_CHARACTER_NAME_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 		arrowColor = ORANGE;
-		if ((CS_FRAME_COUNTER_LOW & 4) == 0)
+		if ((frameCounter & 4) == 0)
 		{
 			arrowColor = RED;
 		}
@@ -366,7 +366,7 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 
 					{
 						s16 character = CS_GARAGE_CHARACTERS[advCharSelectIndex_curr];
-						sdata->advProgress.characterID = character;
+						GAME_ADV_PROGRESS.characterID = character;
 						GAME_CHARACTER_IDS[0] = character;
 					}
 
@@ -435,7 +435,7 @@ update_garage_camera:
 
 			{
 				s16 character = CS_GARAGE_CHARACTERS[advCharSelectIndex_curr];
-				sdata->advProgress.characterID = character;
+				GAME_ADV_PROGRESS.characterID = character;
 				GAME_CHARACTER_IDS[0] = character;
 			}
 

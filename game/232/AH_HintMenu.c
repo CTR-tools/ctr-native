@@ -11,7 +11,7 @@ void AH_HintMenu_FiveArrows(int posY, s16 rotation)
 			s32 x = (s16)(i * AH_HINTMENU_ARROW_SPACING + AH_HINTMENU_ARROW_START_X);
 			s32 y = (s16)(posY + AH_HINTMENU_ARROW_Y_OFFSET);
 			SVec2 *arrowPos = D232.fiveArrowPos;
-			if ((AH_FRAME_COUNTER & 2) != 0)
+			if ((frameCounter & 2) != 0)
 			{
 				ptrColor = AH_FIVE_ARROW_COLOR_2;
 			}

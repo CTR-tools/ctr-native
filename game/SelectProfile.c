@@ -11,6 +11,7 @@ s16 selectProfileTimeoutPrompt CTR_PSX_MATCH_SECTION(".sbss.selectProfileTimeout
 s16 selectProfileTimerSaveComplete CTR_PSX_MATCH_SECTION(".sbss.selectProfileTimerSaveComplete") = 0;
 struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss.ptrDesiredMenu") = NULL;
 s16 advProfileIndex CTR_PSX_MATCH_SECTION(".sbss.advProfileIndex") = 0;
+u16 frameCounter CTR_PSX_MATCH_SECTION(".sbss.frameCounter") = 0;
 struct SelectProfileLoadSaveIcon LoadSaveData[12] CTR_PSX_MATCH_SECTION(".bss.LoadSaveData") = {0};
 
 // NOTE(aalhendi): SelectProfile accesses boolSaveCupProgress via $gp in retail.
@@ -692,12 +693,6 @@ extern struct RectMenu menu224NoSave;
 #ifndef SELECT_PROFILE_MESSAGE_RECT_BYTES
 #define SELECT_PROFILE_MESSAGE_RECT_BYTES sdata->unk_BeforeTokenMenu
 #endif
-#ifndef SELECT_PROFILE_FREE_BYTES
-#define SELECT_PROFILE_FREE_BYTES sdata->memoryCard_SizeRemaining
-#endif
-#ifndef SELECT_PROFILE_FRAME_COUNTER
-#define SELECT_PROFILE_FRAME_COUNTER sdata->frameCounter
-#endif
 #ifndef SELECT_PROFILE_FONT_HEIGHT
 #define SELECT_PROFILE_FONT_HEIGHT data.font_charPixHeight
 #endif
@@ -844,7 +839,7 @@ static __inline__ u16 SelectProfile_GhostRowCount(u16 *savedCount, b16 *canChoos
 	*savedCount = count;
 	if (memcardAction == SELECT_PROFILE_ACTION_SAVE)
 	{
-		*canChooseEmptySlot = SELECT_PROFILE_FREE_BYTES >= SELECT_PROFILE_GHOST_SAVE_BYTES;
+		*canChooseEmptySlot = memoryCard_SizeRemaining >= SELECT_PROFILE_GHOST_SAVE_BYTES;
 		count += *canChooseEmptySlot;
 		if ((s16)count > SELECT_PROFILE_GHOST_SLOT_COUNT)
 		{
@@ -882,7 +877,7 @@ static __inline__ s16 SelectProfile_DisableAdvInputFlags(void)
 {
 	u16 flags = 0;
 
-	if (((u16)SELECT_PROFILE_SCREEN_TEXT < MC_SCREEN_FORMATTING) || (((u32)SELECT_PROFILE_FREE_BYTES < SELECT_PROFILE_ADV_SAVE_BYTES) &&
+	if (((u16)SELECT_PROFILE_SCREEN_TEXT < MC_SCREEN_FORMATTING) || (((u32)memoryCard_SizeRemaining < SELECT_PROFILE_ADV_SAVE_BYTES) &&
 	                                                                 (unk_memcardRelated_8008d928 == 0) && (memcardAction == SELECT_PROFILE_ACTION_SAVE)))
 	{
 		flags = 1;
@@ -1250,7 +1245,7 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 					CTR_PSX_KEEP_VALUE_RELAXED(fontLineIndex);
 					fontType = FONT_SMALL;
 				}
-				if ((fontLineIndex != 0) || (((u16)SELECT_PROFILE_FRAME_COUNTER & 4) != 0))
+				if ((fontLineIndex != 0) || (((u16)frameCounter & 4) != 0))
 				{
 					DecalFont_DrawLine(line, 0x100, signedY, fontType, normalLineFlags);
 				}
@@ -1308,7 +1303,7 @@ static __inline__ void SelectProfile_DrawAll(struct RectMenu *menu, u32 rowCount
 			else if ((selectProfileMode == SELECT_PROFILE_SCREEN_GHOST))
 			{
 				canDrawProfiles = true;
-				if ((SELECT_PROFILE_FREE_BYTES < SELECT_PROFILE_GHOST_SAVE_BYTES) && (savedGhostCount == 0))
+				if ((memoryCard_SizeRemaining < SELECT_PROFILE_GHOST_SAVE_BYTES) && (savedGhostCount == 0))
 				{
 					canDrawProfiles = false;
 					screenOverride = MC_SCREEN_ERROR_FULL;
@@ -1317,7 +1312,7 @@ static __inline__ void SelectProfile_DrawAll(struct RectMenu *menu, u32 rowCount
 			else
 			{
 				canDrawProfiles = true;
-				if (((u32)SELECT_PROFILE_FREE_BYTES < SELECT_PROFILE_ADV_SAVE_BYTES) && (unk_memcardRelated_8008d928 == 0))
+				if (((u32)memoryCard_SizeRemaining < SELECT_PROFILE_ADV_SAVE_BYTES) && (unk_memcardRelated_8008d928 == 0))
 				{
 					screenOverride = MC_SCREEN_ERROR_FULL;
 					canDrawProfiles = false;
@@ -1372,7 +1367,7 @@ static __inline__ void SelectProfile_DrawAll(struct RectMenu *menu, u32 rowCount
 		    (*SelectProfile_AllProfiles_ActionDone() == 0) && (*SelectProfile_AllProfiles_TimerSaveComplete() != 0))
 		{
 			DecalFont_DrawLine(lngStrings[LNG_SAVE_COMPLETED], 0x108, 0x64, FONT_BIG,
-			                   (((u16)SELECT_PROFILE_FRAME_COUNTER & 4) == 0) ? (s16)(JUSTIFY_CENTER | ORANGE) : (s16)(JUSTIFY_CENTER | WHITE));
+			                   (((u16)frameCounter & 4) == 0) ? (s16)(JUSTIFY_CENTER | ORANGE) : (s16)(JUSTIFY_CENTER | WHITE));
 		}
 		else
 		{
@@ -1573,7 +1568,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 	{
 		if (memcardAction == SELECT_PROFILE_ACTION_SAVE)
 		{
-			canChooseEmptySlot = SELECT_PROFILE_FREE_BYTES >= SELECT_PROFILE_GHOST_SAVE_BYTES;
+			canChooseEmptySlot = memoryCard_SizeRemaining >= SELECT_PROFILE_GHOST_SAVE_BYTES;
 			savedGhostCount = GAME_MEMCARD_STATE.numGhostProfilesSaved;
 #if defined(CTR_NATIVE)
 			savedGhostCount = SelectProfile_ClampNativeGhostCount(savedGhostCount);
@@ -1639,7 +1634,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 					RefreshCard_StartMemcardAction(7);
 				}
 			}
-			else if ((((u32)SELECT_PROFILE_FREE_BYTES >= SELECT_PROFILE_ADV_SAVE_BYTES) || (unk_memcardRelated_8008d928 != 0) ||
+			else if ((((u32)memoryCard_SizeRemaining >= SELECT_PROFILE_ADV_SAVE_BYTES) || (unk_memcardRelated_8008d928 != 0) ||
 			          (memcardAction != SELECT_PROFILE_ACTION_SAVE)) &&
 			         ((unk8008d95c != 0) || (unk_memcardRelated_8008d928 != 0)))
 			{
@@ -1698,7 +1693,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 				}
 
 				if ((selectProfileMode != SELECT_PROFILE_SCREEN_GHOST) && (SELECT_PROFILE_SCREEN_TEXT != MC_SCREEN_WARNING_UNFORMATTED) &&
-				    ((u32)SELECT_PROFILE_FREE_BYTES < SELECT_PROFILE_ADV_SAVE_BYTES) && (unk_memcardRelated_8008d928 == 0) &&
+				    ((u32)memoryCard_SizeRemaining < SELECT_PROFILE_ADV_SAVE_BYTES) && (unk_memcardRelated_8008d928 == 0) &&
 				    (memcardAction == SELECT_PROFILE_ACTION_SAVE))
 				{
 					proceed = false;

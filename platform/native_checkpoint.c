@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            14u
+#define NATIVE_CHECKPOINT_VERSION            15u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -333,6 +333,22 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {&blank_debug_DispEnv, (u32)sizeof(blank_debug_DispEnv), 0u},
     {battleSettings, (u32)sizeof(battleSettings), 0u},
     {characterIDs_backup, (u32)sizeof(characterIDs_backup), 0u},
+    {&memcardFileSize, (u32)sizeof(memcardFileSize), 0u},
+    {&memoryCard_SizeRemaining, (u32)sizeof(memoryCard_SizeRemaining), 0u},
+    {&crc16_checkpoint_byteIndex, (u32)sizeof(crc16_checkpoint_byteIndex), 0u},
+    {&HwCARD_EvSpERROR, (u32)sizeof(HwCARD_EvSpERROR), 0u},
+    {&memcardSlot, (u32)sizeof(memcardSlot), 0u},
+    {&HwCARD_EvSpNEW, (u32)sizeof(HwCARD_EvSpNEW), 0u},
+    {&SwCARD_EvSpNEW, (u32)sizeof(SwCARD_EvSpNEW), 0u},
+    {&SwCARD_EvSpERROR, (u32)sizeof(SwCARD_EvSpERROR), 0u},
+    {&memcardStatusFlags, (u32)sizeof(memcardStatusFlags), 0u},
+    {&crc16_checkpoint_status, (u32)sizeof(crc16_checkpoint_status), 0u},
+    {&memcardIconSize, (u32)sizeof(memcardIconSize), 0u},
+    {&HwCARD_EvSpTIMOUT, (u32)sizeof(HwCARD_EvSpTIMOUT), 0u},
+    {&SwCARD_EvSpTIMOUT, (u32)sizeof(SwCARD_EvSpTIMOUT), 0u},
+    {&frameCounter, (u32)sizeof(frameCounter), 0u},
+    {&gameSave, (u32)sizeof(gameSave), NATIVE_CHECKPOINT_FOURCC('G', 'S', 'A', 'V')},
+    {&advProgress, (u32)sizeof(advProgress), 0u},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)

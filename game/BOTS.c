@@ -19,8 +19,7 @@ struct NavFrame *NavPath_ptrNavFrameArray[3] CTR_PSX_MATCH_SECTION(".bss.NavPath
 struct NavHeader *NavPath_ptrHeader[3] CTR_PSX_MATCH_SECTION(".bss.NavPath_ptrHeader") = {0};
 struct LinkedList navBotList[3] CTR_PSX_MATCH_SECTION(".bss.navBotList") = {0};
 
-#ifndef BOTS_ADV_PROGRESS
-#define BOTS_ADV_PROGRESS (sdata->advProgress)
+#ifndef BOTS_DRIVER_PATHS
 #define BOTS_DRIVER_PATHS (sdata->driver_pathIndexIDs)
 #endif
 
@@ -511,7 +510,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 			register s32 cupCheatBase;
 			if (modeTracker->cup.cupID == 4)
 			{
-				lostModifier = BOTS_Adv_NumTimesLostEvent((s8)BOTS_ADV_PROGRESS.timesLostCupRace[modeTracker->cup.trackIndex]);
+				lostModifier = BOTS_Adv_NumTimesLostEvent((s8)GAME_ADV_PROGRESS.timesLostCupRace[modeTracker->cup.trackIndex]);
 				{
 					register struct GameTracker *phaseTracker CTR_PSX_REGISTER("$4") = GAME_TRACKER;
 					register s32 track CTR_PSX_REGISTER("$5");
@@ -526,7 +525,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 					currDifficulty = difficultyBase - lostModifier;
 					if ((phaseTracker->gameMode2 & CHEAT_ADV) != 0)
 					{
-						lostModifier = BOTS_Adv_NumTimesLostEvent((s8)BOTS_ADV_PROGRESS.timesLostCupRace[phaseTracker->cup.trackIndex]);
+						lostModifier = BOTS_Adv_NumTimesLostEvent((s8)GAME_ADV_PROGRESS.timesLostCupRace[phaseTracker->cup.trackIndex]);
 						{
 							register struct GameTracker *cheatTracker = GAME_TRACKER;
 							CTR_PSX_OBSERVE_VALUE(cheatTracker);
@@ -540,7 +539,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 			}
 			else
 			{
-				lostModifier = BOTS_Adv_NumTimesLostEvent((s8)BOTS_ADV_PROGRESS.timesLostCupRace[modeTracker->cup.trackIndex]);
+				lostModifier = BOTS_Adv_NumTimesLostEvent((s8)GAME_ADV_PROGRESS.timesLostCupRace[modeTracker->cup.trackIndex]);
 				{
 					register struct GameTracker *phaseTracker CTR_PSX_REGISTER("$4") = GAME_TRACKER;
 					register s32 track CTR_PSX_REGISTER("$5");
@@ -555,7 +554,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 					currDifficulty = difficultyBase - lostModifier;
 					if ((phaseTracker->gameMode2 & CHEAT_ADV) != 0)
 					{
-						lostModifier = BOTS_Adv_NumTimesLostEvent((s8)BOTS_ADV_PROGRESS.timesLostCupRace[phaseTracker->cup.trackIndex]);
+						lostModifier = BOTS_Adv_NumTimesLostEvent((s8)GAME_ADV_PROGRESS.timesLostCupRace[phaseTracker->cup.trackIndex]);
 						{
 							register struct GameTracker *cheatTracker = GAME_TRACKER;
 							CTR_PSX_OBSERVE_VALUE(cheatTracker);
@@ -580,7 +579,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 		else if ((modeTracker->gameMode1 & ADVENTURE_BOSS) != 0)
 		{
 			register s32 lostModifier CTR_PSX_REGISTER("$2");
-			lostModifier = BOTS_Adv_NumTimesLostEvent((s8)BOTS_ADV_PROGRESS.timesLostBossRace[modeTracker->bossID]);
+			lostModifier = BOTS_Adv_NumTimesLostEvent((s8)GAME_ADV_PROGRESS.timesLostBossRace[modeTracker->bossID]);
 			{
 				register struct GameTracker *phaseTracker CTR_PSX_REGISTER("$4") = GAME_TRACKER;
 				register s32 track CTR_PSX_REGISTER("$5");
@@ -595,7 +594,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 				currDifficulty = difficultyBase - lostModifier;
 				if ((phaseTracker->gameMode2 & CHEAT_ADV) != 0)
 				{
-					lostModifier = BOTS_Adv_NumTimesLostEvent((s8)BOTS_ADV_PROGRESS.timesLostBossRace[phaseTracker->bossID]);
+					lostModifier = BOTS_Adv_NumTimesLostEvent((s8)GAME_ADV_PROGRESS.timesLostBossRace[phaseTracker->bossID]);
 					{
 						register struct GameTracker *cheatTracker = GAME_TRACKER;
 						register s32 cheatTrack CTR_PSX_REGISTER("$4");
@@ -617,7 +616,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 		}
 		else
 		{
-			u8 *lossRecordBase = (u8 *)&BOTS_ADV_PROGRESS;
+			u8 *lossRecordBase = (u8 *)&GAME_ADV_PROGRESS;
 			register s32 numTrophies;
 			register s32 lostModifier CTR_PSX_REGISTER("$2");
 			register s32 maxDifficulty;

@@ -2,7 +2,17 @@
 
 #define MC_STRINGIFY_IMPL(value) #value
 #define MC_STRINGIFY(value) MC_STRINGIFY_IMPL(value)
-#define MC_GP(field) MC_STRINGIFY(CTR_MEMCARD_GP_##field) "($gp)"
+#define MC_GP_STAGE              MC_STRINGIFY(CTR_MEMCARD_GP_STAGE) "($gp)"
+#define MC_GP_BUFFER             MC_STRINGIFY(CTR_MEMCARD_GP_BUFFER) "($gp)"
+#define MC_GP_RETRIES            MC_STRINGIFY(CTR_MEMCARD_GP_RETRIES) "($gp)"
+#define MC_GP_FILE_SIZE          "%gp_rel(memcardFileSize)($gp)"
+#define MC_GP_FREE_BYTES         "%gp_rel(memoryCard_SizeRemaining)($gp)"
+#define MC_GP_CHECKSUM_INDEX     "%gp_rel(crc16_checkpoint_byteIndex)($gp)"
+#define MC_GP_SLOT               "%gp_rel(memcardSlot)($gp)"
+#define MC_GP_STATUS_FLAGS       "%gp_rel(memcardStatusFlags)($gp)"
+#define MC_GP_CHECKSUM_STATUS    "%gp_rel(crc16_checkpoint_status)($gp)"
+#define MC_GP_ICON_SIZE          "%gp_rel(memcardIconSize)($gp)"
+#define MC_GP(field)             MC_GP_##field
 
 // NOTE(aalhendi): GCC 2.8.1 schedules this state machine differently. Retail
 // needs the stage load before its prologue and specific call delay slots.

@@ -1172,7 +1172,7 @@ trackSelectionMenuDone:
 								CTR_PSX_KEEP_VALUE_RELAXED(ghostTextYCalc);
 								ghostTextY = (s16)ghostTextYCalc;
 							}
-							ghostTextFlags = MM_FRAME_COUNTER;
+							ghostTextFlags = frameCounter;
 							ghostStrings = CTR_PSX_PAGE_LVALUE(char **, uiPage, MM_LANGUAGE_STRINGS_PAGE_OFFSET, lngStrings);
 							ghostTextFlags &= MM_TRACK_SELECT_GHOST_FLASH_FRAME_BIT;
 							if (ghostTextFlags != 0)

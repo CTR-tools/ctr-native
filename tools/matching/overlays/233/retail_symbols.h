@@ -18,7 +18,6 @@
 #define CS_LOAD_IN_PROGRESS       cs_loadInProgress
 #define CS_QUEUE_READY            cs_queueReady
 #define CS_QUEUE_LENGTH           cs_queueLength
-#define CS_FRAME_COUNTER_LOW      cs_frameCounterLow
 
 #define CS_OPCODE_META_TABLE      cs_opcodeMetaTable
 #define CS_INTRO_MODEL_SCRIPTS    cs_introModelScripts
@@ -157,8 +156,6 @@ extern struct BigHeader *cs_bigfileHeader asm("sdata_static+304");
 extern s32 cs_loadInProgress asm("sdata_static+312");
 extern __typeof__(sdata_static.queueReady) cs_queueReady asm("sdata_static+308");
 extern __typeof__(sdata_static.queueLength) cs_queueLength asm("sdata_static+310");
-// Only the low half of the full frame counter is read here.
-extern u16 cs_frameCounterLow asm("sdata_static+2564");
 
 extern __typeof__(D233.bossModels) cs_bossModels asm("R233+48520");
 

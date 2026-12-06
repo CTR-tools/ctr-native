@@ -1,5 +1,7 @@
 #include <common.h>
 
+u32 memcardStatusFlags CTR_PSX_MATCH_SECTION(".sbss.memcardStatusFlags") = 0;
+
 void MEMCARD_CloseCard(void)
 {
 	// This function was copy/pasted by Naughty Dog,
@@ -8,13 +10,13 @@ void MEMCARD_CloseCard(void)
 	StopCARD();
 	EnterCriticalSection();
 	CloseEvent(SwCARD_EvSpIOE);
-	CloseEvent(sdata->SwCARD_EvSpERROR);
-	CloseEvent(sdata->SwCARD_EvSpTIMOUT);
-	CloseEvent(sdata->SwCARD_EvSpNEW);
+	CloseEvent(SwCARD_EvSpERROR);
+	CloseEvent(SwCARD_EvSpTIMOUT);
+	CloseEvent(SwCARD_EvSpNEW);
 	CloseEvent(HwCARD_EvSpIOE);
-	CloseEvent(sdata->HwCARD_EvSpERROR);
-	CloseEvent(sdata->HwCARD_EvSpTIMOUT);
-	CloseEvent(sdata->HwCARD_EvSpNEW);
+	CloseEvent(HwCARD_EvSpERROR);
+	CloseEvent(HwCARD_EvSpTIMOUT);
+	CloseEvent(HwCARD_EvSpNEW);
 	ExitCriticalSection();
 
 	return;

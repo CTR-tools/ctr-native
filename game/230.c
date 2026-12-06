@@ -7,7 +7,6 @@
 #define MM_OVERLAY_PAGE_UPPER_ASM                         ""
 #define MM_REQUEST_LEVEL                                  MainRaceTrack_RequestLoad
 #define MM_BIGFILE_HEADER                                 (sdata_static.ptrBigfileCdPos_2)
-#define MM_GAME_UNLOCKS                                   (sdata->gameSave.progress.unlocks)
 #define MM_DEFAULT_CHARACTER_ID_WORDS                     (R230.packedDefaultCharacterIDWords)
 #define MM_TITLE_OBJECT                                   (D230.titleObj)
 #define MM_TITLE_INTRO_FRAME                              (D230.titleIntroFrame)
@@ -44,7 +43,6 @@
 #define MM_CHEAT_BUTTON_HISTORY                           (D230.cheatButtonHistory)
 #define MM_COLOR_POINTERS                                 (data.ptrColor)
 #define MM_COLOR_POINTERS_ASM_NAME                        ""
-#define MM_FRAME_COUNTER                                  (sdata->frameCounter)
 #define MM_FRAME_COUNTER_ASM_NAME                         ""
 #define MM_FRAME_COUNTER_PAGE_OFFSET                      0
 #define MM_TRIG_APPROX                                    (data.trigApprox)

@@ -59,7 +59,7 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 	mainMenu = menu;
 
 	// if scrapbook is unlocked, change "rows" to extended array
-	if ((MM_GAME_UNLOCKS[MEMCARD_BIT_WORD(GAME_UNLOCK_BIT_SCRAPBOOK)] & MEMCARD_BIT_MASK(GAME_UNLOCK_BIT_SCRAPBOOK)) != 0)
+	if ((GAME_PROGRESS.unlocks[MEMCARD_BIT_WORD(GAME_UNLOCK_BIT_SCRAPBOOK)] & MEMCARD_BIT_MASK(GAME_UNLOCK_BIT_SCRAPBOOK)) != 0)
 	{
 		MM_MENU_MAIN.rows = MM_ROWS_MAIN_WITH_SCRAPBOOK;
 	}

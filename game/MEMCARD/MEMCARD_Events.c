@@ -1,7 +1,13 @@
 #include <common.h>
 
+s32 HwCARD_EvSpERROR CTR_PSX_MATCH_SECTION(".sbss.HwCARD_EvSpERROR") = 0;
+s32 HwCARD_EvSpNEW CTR_PSX_MATCH_SECTION(".sbss.HwCARD_EvSpNEW") = 0;
+s32 SwCARD_EvSpNEW CTR_PSX_MATCH_SECTION(".sbss.SwCARD_EvSpNEW") = 0;
+s32 SwCARD_EvSpERROR CTR_PSX_MATCH_SECTION(".sbss.SwCARD_EvSpERROR") = 0;
 s32 HwCARD_EvSpIOE CTR_PSX_MATCH_SECTION(".sbss.HwCARD_EvSpIOE") = 0;
 s32 SwCARD_EvSpIOE CTR_PSX_MATCH_SECTION(".sbss.SwCARD_EvSpIOE") = 0;
+s32 HwCARD_EvSpTIMOUT CTR_PSX_MATCH_SECTION(".sbss.HwCARD_EvSpTIMOUT") = 0;
+s32 SwCARD_EvSpTIMOUT CTR_PSX_MATCH_SECTION(".sbss.SwCARD_EvSpTIMOUT") = 0;
 
 s32 MEMCARD_GetNextSwEvent(void)
 {
@@ -10,15 +16,15 @@ s32 MEMCARD_GetNextSwEvent(void)
 	{
 		return MC_RETURN_IOE;
 	}
-	if (TestEvent(sdata->SwCARD_EvSpERROR) == 1)
+	if (TestEvent(SwCARD_EvSpERROR) == 1)
 	{
 		return MC_RETURN_TIMEOUT;
 	}
-	if (TestEvent(sdata->SwCARD_EvSpTIMOUT) == 1)
+	if (TestEvent(SwCARD_EvSpTIMOUT) == 1)
 	{
 		return MC_RETURN_NOCARD;
 	}
-	if (TestEvent(sdata->SwCARD_EvSpNEW) == 1)
+	if (TestEvent(SwCARD_EvSpNEW) == 1)
 	{
 		return MC_RETURN_NEWCARD;
 	}
@@ -33,15 +39,15 @@ s32 MEMCARD_GetNextHwEvent(void)
 	{
 		return MC_RETURN_IOE;
 	}
-	if (TestEvent(sdata->HwCARD_EvSpERROR) == 1)
+	if (TestEvent(HwCARD_EvSpERROR) == 1)
 	{
 		return MC_RETURN_TIMEOUT;
 	}
-	if (TestEvent(sdata->HwCARD_EvSpTIMOUT) == 1)
+	if (TestEvent(HwCARD_EvSpTIMOUT) == 1)
 	{
 		return MC_RETURN_NOCARD;
 	}
-	if (TestEvent(sdata->HwCARD_EvSpNEW) == 1)
+	if (TestEvent(HwCARD_EvSpNEW) == 1)
 	{
 		return MC_RETURN_NEWCARD;
 	}
@@ -59,15 +65,15 @@ s32 MEMCARD_WaitForHwEvent(void)
 		{
 			return MC_RETURN_IOE;
 		}
-		if (TestEvent(sdata->HwCARD_EvSpERROR) == 1)
+		if (TestEvent(HwCARD_EvSpERROR) == 1)
 		{
 			return MC_RETURN_TIMEOUT;
 		}
-		if (TestEvent(sdata->HwCARD_EvSpTIMOUT) == 1)
+		if (TestEvent(HwCARD_EvSpTIMOUT) == 1)
 		{
 			return MC_RETURN_NOCARD;
 		}
-		if (TestEvent(sdata->HwCARD_EvSpNEW) == 1)
+		if (TestEvent(HwCARD_EvSpNEW) == 1)
 		{
 			return MC_RETURN_NEWCARD;
 		}

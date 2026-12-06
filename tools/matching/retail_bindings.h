@@ -16,7 +16,7 @@
 #define RETAIL_QUEUE_SLOTS_ASM_NAME                          "sdata_static+37848"
 #define RETAIL_LEVEL_METADATA_ASM_NAME                       "data+12512"
 #define RETAIL_BOSS_WEAPON_META_ASM_NAME                     "data+20528"
-#define RETAIL_GAME_SAVE_ASM_NAME                            "sdata_static+6012"
+#define RETAIL_GAME_SAVE_ASM_NAME                            "gameSave"
 #define RETAIL_ADD_CONFIG_0_ASM_NAME                         "sdata_static+404"
 #define RETAIL_HOWL_MAGIC_ASM_NAME                           "sdata_static+244"
 #define RETAIL_MEMCARD_STATE_ASM_NAME                        "sdata_static+56004"
@@ -95,9 +95,6 @@
 #define GAME_BOSS_WEAPON_METADATA                            ctr_bossWeaponMetaPtr
 #define GAME_FRAMES_SINCE_RACE_ENDED                         ctr_framesSinceRaceEnded
 #define GAME_MENU_READY                                      ctr_menuReady
-#define GAME_ADV_PROGRESS                                    ctr_advProgress
-#define GAME_SAVE                                            ctr_gameSave
-#define GAME_PROGRESS                                        (GAME_SAVE.progress)
 #define GAMEPADS                                             ctr_gamepads
 #define GAME_ADD_CONFIG_0                                    ctr_addConfig0
 #define GAME_REMOVE_CONFIG_0                                 ctr_removeConfig0
@@ -130,7 +127,6 @@
 // Consolidated resident matching bindings.
 // --- bots-init-difficulty/retail_symbols.h ---
 // NOTE(aalhendi): Typed aliases name measured resident storage and define no data.
-#define BOTS_ADV_PROGRESS ctr_botsAdvProgress
 #define BOTS_DRIVER_PATHS ctr_botsDriverPaths
 #define BOTS_ROBOT_DEBUG_NAME ctr_botsRobotName
 
@@ -227,29 +223,19 @@
 #define MAIN_VLC_LOADED     ctr_main_vlcLoaded
 #define MAIN_S_NDI_WORD     (ctr_main_s_ndi[0].word)
 #define MAIN_PAUSE_STATE    ctr_main_pause_state
-#define MAIN_FRAME_COUNTER  ctr_main_frame_counter
 
 // --- main-load-vlc/retail_symbols.h ---
 #define MAIN_LOAD_VLC_BIGFILE ctr_mainLoadVlcBigfile
-
-// --- memcard-checksum-load/retail_symbols.h ---
-#define MEMCARD_CRC_LOAD_INDEX ctr_checksumLoadIndex
-#define MEMCARD_CRC_LOAD_FLAGS ctr_checksumLoadFlags
-#define MEMCARD_CRC_LOAD_CRC ctr_checksumLoadCrc
 
 // --- memcard-fileio/retail_symbols.h ---
 #define MEMCARD_FILEIO_STAGE ctr_fileioStage
 #define MEMCARD_FILEIO_BUFFER ctr_fileioBuffer
 #define MEMCARD_FILEIO_FD ctr_fileioFd
 #define MEMCARD_FILEIO_RETRIES ctr_fileioRetries
-#define MEMCARD_FILEIO_SIZE ctr_fileioSize
-#define MEMCARD_FILEIO_SLOT ctr_fileioSlot
 
 // --- memcard-transfer/retail_symbols.h ---
 #define MEMCARD_TRANSFER_STAGE ctr_transferStage
 #define MEMCARD_TRANSFER_FD ctr_transferFd
-#define MEMCARD_TRANSFER_STATUS ctr_transferStatus
-#define MEMCARD_TRANSFER_ICON_SIZE ctr_transferIconSize
 #define MEMCARD_TRANSFER_ICON_HAND ctr_transferIconHand
 
 // --- mempack/retail_symbols.h ---
@@ -286,8 +272,6 @@
 // --- select-profile-all/retail_symbols.h ---
 #define SELECT_PROFILE_MEMCARD_BUFFER       ctr_selectProfileMemcardBuffer
 #define SELECT_PROFILE_MESSAGE_RECT_BYTES   ctr_selectProfileMessageRectBytes
-#define SELECT_PROFILE_FREE_BYTES           ctr_selectProfileFreeBytes
-#define SELECT_PROFILE_FRAME_COUNTER        ctr_selectProfileFrameCounter
 #define SELECT_PROFILE_FONT_HEIGHT          ctr_selectProfileFontHeight
 #define SELECT_PROFILE_MESSAGE_SCREENS      ctr_selectProfileMessageScreens
 #define SELECT_PROFILE_GHOST_TEXT           ctr_selectProfileGhostText
@@ -602,8 +586,6 @@ extern struct MetaDataBOSS *ctr_bossWeaponMetaPtr[5] asm(RETAIL_BOSS_WEAPON_META
 
 extern s32 ctr_framesSinceRaceEnded asm("sdata_static+1472");
 extern s32 ctr_menuReady asm("sdata_static+1360");
-extern struct AdvProgress ctr_advProgress asm("sdata_static+11320");
-extern struct GameSave ctr_gameSave asm(RETAIL_GAME_SAVE_ASM_NAME);
 extern struct GamepadSystem *ctr_gamepads asm("sdata_static+836");
 extern u32 ctr_addConfig0 asm(RETAIL_ADD_CONFIG_0_ASM_NAME);
 extern u32 ctr_removeConfig0 asm("sdata_static+408");
@@ -625,7 +607,6 @@ extern char ctr_howlLoadSampleBlockName[] asm("rdata+4300");
 
 // Consolidated resident extern declarations.
 // --- bots-init-difficulty/retail_symbols.h ---
-extern struct AdvProgress ctr_botsAdvProgress asm("sdata_static+11320");
 extern char ctr_botsDriverPaths[8] asm("sdata_static+12");
 extern const char ctr_botsRobotName[] asm("0x8001000c");
 
@@ -716,18 +697,11 @@ struct CtrMainLevelNameWord
 
 extern struct CtrMainLevelNameWord ctr_main_s_ndi[] asm("sdata_static+512");
 extern s16 ctr_main_pause_state asm("sdata_static+202");
-extern u16 ctr_main_frame_counter asm("sdata_static+2564");
 
 // --- main-load-vlc/retail_symbols.h ---
 // NOTE(aalhendi): This unit loads the canonical BIGFILE pointer directly from
 // its resident address instead of retaining the entire sData base in a register.
 extern struct BigHeader *ctr_mainLoadVlcBigfile asm("sdata_static+304");
-
-// --- memcard-checksum-load/retail_symbols.h ---
-// NOTE(aalhendi): Typed aliases name canonical resident storage and define no data.
-extern __typeof__(sdata->crc16_checkpoint_byteIndex) ctr_checksumLoadIndex asm("2372($28)");
-extern __typeof__(sdata->memcardStatusFlags) ctr_checksumLoadFlags asm("2400($28)");
-extern __typeof__(sdata->crc16_checkpoint_status) ctr_checksumLoadCrc asm("2404($28)");
 
 // --- memcard-fileio/retail_symbols.h ---
 // NOTE(aalhendi): Typed aliases name canonical resident storage and define no data.
@@ -735,15 +709,11 @@ extern __typeof__(sdata->memcard_stage) ctr_fileioStage asm("1176($28)");
 extern __typeof__(sdata->memcard_ptrStart) ctr_fileioBuffer asm("1180($28)");
 extern __typeof__(sdata->memcard_fd) ctr_fileioFd asm("1184($28)");
 extern __typeof__(sdata->memcard_remainingAttempts) ctr_fileioRetries asm("1188($28)");
-extern __typeof__(sdata->memcardFileSize) ctr_fileioSize asm("2364($28)");
-extern __typeof__(sdata->memcardSlot) ctr_fileioSlot asm("2380($28)");
 
 // --- memcard-transfer/retail_symbols.h ---
 // NOTE(aalhendi): Typed aliases name canonical resident storage and define no data.
 extern __typeof__(sdata->memcard_stage) ctr_transferStage asm("1176($28)");
 extern __typeof__(sdata->memcard_fd) ctr_transferFd asm("1184($28)");
-extern __typeof__(sdata->memcardStatusFlags) ctr_transferStatus asm("2400($28)");
-extern __typeof__(sdata->memcardIconSize) ctr_transferIconSize asm("2412($28)");
 extern __typeof__(data.memcardIcon_PsyqHand) ctr_transferIconHand asm("data+19968");
 
 // --- mempack/retail_symbols.h ---
@@ -793,8 +763,6 @@ extern u8 ctr_refreshCardSlotsIcon[0x38] asm("data+20568");
 // NOTE(aalhendi): These typed aliases name canonical storage and define no data.
 extern void *ctr_selectProfileMemcardBuffer asm("1288($28)");
 extern char ctr_selectProfileMessageRectBytes[] asm("sdata_static+1336");
-extern s32 ctr_selectProfileFreeBytes asm("sdata_static+2368");
-extern s32 ctr_selectProfileFrameCounter asm("2564($28)");
 extern s16 ctr_selectProfileFontHeight[4] asm("data+6600");
 extern s32 ctr_selectProfileMessageScreens[10] asm("data+20836");
 extern s16 ctr_selectProfileGhostText[4] asm("data+21364");

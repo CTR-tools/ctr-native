@@ -167,7 +167,7 @@ void AH_MaskHint_SetAnim(int scale)
 
 	((struct MaskHint *)instMaskHints3D->thread->object)->scale = scale * 4 - 1;
 
-	angle = ((s16)AH_FRAME_COUNTER + GAME_TRACKER->timer) * 0x20;
+	angle = ((s16)frameCounter + GAME_TRACKER->timer) * 0x20;
 	{
 		const struct TrigTable *table = AH_TRIG_TABLE;
 		sin = CTR_ReadU32AlignedLE(&table[angle & 0x3ff]);

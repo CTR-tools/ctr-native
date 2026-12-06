@@ -662,7 +662,6 @@ extern struct OverlayDATA_233 D233;
 #define CS_LOAD_IN_PROGRESS    (sdata->load_inProgress)
 #define CS_QUEUE_READY         (sdata->queueReady)
 #define CS_QUEUE_LENGTH        (sdata->queueLength)
-#define CS_FRAME_COUNTER_LOW   ((u16)sdata->frameCounter)
 #endif
 
 #define CS_BOSS_HEAD_MODEL     (CS_BOSS_MODELS[CS_BOSS_MODEL_HEAD])

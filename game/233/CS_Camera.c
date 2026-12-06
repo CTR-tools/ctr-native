@@ -23,7 +23,7 @@ b32 CS_Camera_BoolGotoBoss(void)
 	if ((gGT->podiumRewardID == STATIC_RELIC) && (gGT->currAdvProfile.numRelics >= ADV_OXIDE_FINAL_RELIC_COUNT))
 	{
 		// If Oxide was not beaten twice yet
-		if ((sdata->advProgress.rewards[MEMCARD_BIT_WORD(ADV_REWARD_BEAT_OXIDE_SECOND)] & ADV_REWARD_BEAT_OXIDE_SECOND_MASK) == 0)
+		if ((GAME_ADV_PROGRESS.rewards[MEMCARD_BIT_WORD(ADV_REWARD_BEAT_OXIDE_SECOND)] & ADV_REWARD_BEAT_OXIDE_SECOND_MASK) == 0)
 		{
 			return 1;
 		}
@@ -301,7 +301,7 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 				gGT->gameMode1 &= ~ADVENTURE_ARENA;
 				gGT->gameMode2 &= ~VEH_FREEZE_PODIUM;
 
-				if (sdata->advProgress.rewards[ADV_REWARD_BEAT_OXIDE_SECOND >> 5] & (1u << (ADV_REWARD_BEAT_OXIDE_SECOND & 31)))
+				if (GAME_ADV_PROGRESS.rewards[ADV_REWARD_BEAT_OXIDE_SECOND >> 5] & (1u << (ADV_REWARD_BEAT_OXIDE_SECOND & 31)))
 					MainRaceTrack_RequestLoad(OXIDE_TRUE_ENDING);
 				else
 					MainRaceTrack_RequestLoad(OXIDE_ENDING);

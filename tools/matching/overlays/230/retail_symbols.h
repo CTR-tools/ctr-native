@@ -11,7 +11,6 @@
 #define MM_OVERLAY_PAGE_UPPER_ASM "0x800b"
 #define MM_REQUEST_LEVEL              mm_mainRaceTrackRequestLoad
 #define MM_BIGFILE_HEADER             mm_bigfileHeader
-#define MM_GAME_UNLOCKS               mm_gameUnlocks
 #define MM_DEFAULT_CHARACTER_ID_WORDS mm_defaultCharacterIDWords
 #define MM_TITLE_OBJECT               mm_titleObject
 #define MM_TITLE_INTRO_FRAME          mm_titleIntroFrame
@@ -48,8 +47,7 @@
 #define MM_CHEAT_BUTTON_HISTORY        mm_cheatButtonHistory
 #define MM_COLOR_POINTERS              mm_colorPointers
 #define MM_COLOR_POINTERS_ASM_NAME     "data+5072"
-#define MM_FRAME_COUNTER               mm_frameCounter
-#define MM_FRAME_COUNTER_ASM_NAME      "sdata_static+2564"
+#define MM_FRAME_COUNTER_ASM_NAME                         "frameCounter"
 #define MM_FRAME_COUNTER_PAGE_OFFSET   -9872
 #define MM_TRIG_APPROX                 mm_trigApprox
 #define MM_ACTIVE_CHARACTER_SELECT_META mm_activeCharacterSelectMeta
@@ -343,7 +341,6 @@ extern void mm_cupSelectDrawTrack(struct Icon *icon, s32 posX, s32 posY,
 // the shared game ABI.
 #define sdata (&sdata_static)
 
-extern u32 mm_gameUnlocks[GAME_PROGRESS_UNLOCK_WORD_COUNT] asm("sdata_static+6016");
 extern void mm_mainRaceTrackRequestLoad(s32 levelID) asm("MainRaceTrack_RequestLoad");
 extern struct BigHeader *mm_bigfileHeader asm("sdata_static+304");
 extern const u32 mm_defaultCharacterIDWords[2] asm("R230+36");
@@ -377,7 +374,6 @@ extern struct RectMenu mm_menuFourAdvProfiles asm("data+20968");
 extern struct MainMenuCheatCode mm_cheats[MM_CHEAT_COUNT] asm("D230+1024");
 extern u32 mm_cheatButtonHistory[MM_CHEAT_BUTTON_HISTORY_COUNT] asm("D230+2080");
 extern u32 *mm_colorPointers[NUM_COLORS] asm("data+5072");
-extern u16 mm_frameCounter asm("sdata_static+2564");
 extern struct TrigTable mm_trigApprox[0x400] asm("data+15360");
 extern struct CharacterSelectMeta *mm_activeCharacterSelectMeta asm("D230+5428");
 extern s16 mm_characterSelectDesiredIDs[4] asm("D230+5388");

@@ -3173,54 +3173,8 @@ struct sData
 	s16 raceWheelConfigPageIndex;
 	s16 padding_raceWheelConfigPageIndex;
 
-	// 8008d89c..8008d8a7: extracted to MainFrame_Services.c / MainMain.c
-	u8 pad_8008d89c_videoDstSoundPaused[0xc];
-
-	// 8008d8a8
-	int memcardFileSize;
-
-	// 8008d8ac
-	int memoryCard_SizeRemaining;
-
-	// 8008d8b0
-	int crc16_checkpoint_byteIndex;
-
-	// 8008d8b4
-	int HwCARD_EvSpERROR;
-
-	// 8008d8b8
-	int memcardSlot; // hard-coded ZERO
-
-	// 8008d8bc
-	int HwCARD_EvSpNEW;
-
-	// 8008d8c0
-	int SwCARD_EvSpNEW;
-
-	// 8008d8c4
-	int SwCARD_EvSpERROR;
-
-	// 8008d8c8: extracted to MEMCARD_Events.c HwCARD_EvSpIOE
-	u8 pad_8008d8c8_HwCARD_EvSpIOE[4];
-
-	// 8008d8cc
-	u32 memcardStatusFlags;
-
-	// 8008d8d0
-	int crc16_checkpoint_status;
-
-	// 8008d8d4: extracted to MEMCARD_Events.c SwCARD_EvSpIOE
-	u8 pad_8008d8d4_SwCARD_EvSpIOE[4];
-
-	// 8008d8d8
-	// always 256
-	int memcardIconSize;
-
-	// 8008d8dc
-	int HwCARD_EvSpTIMOUT;
-
-	// 8008d8e0
-	int SwCARD_EvSpTIMOUT;
+	// 8008d89c..8008d8e3: extracted to MainFrame_Services.c / MainMain.c / MEMCARD_*.c
+	u8 pad_8008d89c_videoSoundMemcard[0x48];
 
 
 	// 8008d8e4 - boss weapon cooldown (after getting damage)
@@ -3244,19 +3198,8 @@ struct sData
 	// 8008d93c
 	int unk_lala[2];
 
-	// 8008d944..8008d96f: extracted to RefreshCard.c / RECTMENU.c / MainInit.c / SelectProfile.c
-	u8 pad_8008d944_memcardMenuTeamState[0x2c];
-
-	// 8008d970
-	// frame timer for color animation:
-	//	- flashing menu rows
-	//	- main menu character icon border
-	//	- main menu character window border
-	//	etc
-	int frameCounter;
-
-	// 8008d974..8008d9eb: extracted to RECTMENU.c / RefreshCard.c / MainMain.c / MainInit.c / Timer.c / UI_*.c
-	u8 pad_8008d974_menuDemoTtUiState[0x78];
+	// 8008d944..8008d9eb: extracted to RefreshCard.c / RECTMENU.c / MainInit.c / SelectProfile.c / MainMain.c / Timer.c / UI_*.c
+	u8 pad_8008d944_memcardMenuFrameUiState[0xa8];
 
 	// 8008d9ec
 	SVec3 botCrashNavRot;
@@ -3282,24 +3225,8 @@ struct sData
 	// 8008da28
 	MATRIX rotXZ;
 
-	// 8008da48..8008e6e7: extracted to BOTS.c / CAM.c / CDSYS.c / MainFrame_RenderFrame.c BSS buffers
-	u8 pad_8008da48_botsCollCdsysDispBss[0xca0];
-
-
-	// 8008e6e8: progress (0x1494 bytes), then options at 8008fb7c.
-	struct GameSave gameSave;
-
-	// double-check these, address starts
-	// 0x18 bytes from "name", not 0x20
-	// 8008fba4
-	// Adv Profile system
-	struct AdvProgress advProgress;
-
-	// 8008fbf4: extracted to GhostTape.c GhostRecording
-	u8 pad_8008fbf4_GhostRecording[0x38];
-
-	// 8008fc2c..80096343: extracted to HOWL_*.c BSS buffers and pools
-	u8 pad_8008fc2c_howlBss[0x6718];
+	// 8008da48..80096343: extracted to BOTS.c / CAM.c / CDSYS.c / MainFrame_RenderFrame.c / GAMEPROG.c / GhostTape.c / HOWL_*.c
+	u8 pad_8008da48_residentBssBlock[0x88fc];
 
 	// 80096344
 	struct LoadQueueSlot queueSlots[LOAD_QUEUE_SLOT_COUNT];
@@ -3463,25 +3390,11 @@ CTR_STATIC_ASSERT(sizeof(struct MetaDataMODEL) == 0xC);
 #define CTR_MEMCARD_GP_STAGE              1176
 #define CTR_MEMCARD_GP_BUFFER             1180
 #define CTR_MEMCARD_GP_RETRIES            1188
-#define CTR_MEMCARD_GP_FILE_SIZE          2364
-#define CTR_MEMCARD_GP_FREE_BYTES         2368
-#define CTR_MEMCARD_GP_CHECKSUM_INDEX     2372
-#define CTR_MEMCARD_GP_SLOT               2380
-#define CTR_MEMCARD_GP_STATUS_FLAGS       2400
-#define CTR_MEMCARD_GP_CHECKSUM_STATUS    2404
-#define CTR_MEMCARD_GP_ICON_SIZE          2412
 #define CTR_MEMCARD_ICON_HAND_DATA_OFFSET 0x4e00
 
 CTR_STATIC_ASSERT(offsetof(struct sData, memcard_stage) == CTR_MEMCARD_GP_STAGE);
 CTR_STATIC_ASSERT(offsetof(struct sData, memcard_ptrStart) == CTR_MEMCARD_GP_BUFFER);
 CTR_STATIC_ASSERT(offsetof(struct sData, memcard_remainingAttempts) == CTR_MEMCARD_GP_RETRIES);
-CTR_STATIC_ASSERT(offsetof(struct sData, memcardFileSize) == CTR_MEMCARD_GP_FILE_SIZE);
-CTR_STATIC_ASSERT(offsetof(struct sData, memoryCard_SizeRemaining) == CTR_MEMCARD_GP_FREE_BYTES);
-CTR_STATIC_ASSERT(offsetof(struct sData, crc16_checkpoint_byteIndex) == CTR_MEMCARD_GP_CHECKSUM_INDEX);
-CTR_STATIC_ASSERT(offsetof(struct sData, memcardSlot) == CTR_MEMCARD_GP_SLOT);
-CTR_STATIC_ASSERT(offsetof(struct sData, memcardStatusFlags) == CTR_MEMCARD_GP_STATUS_FLAGS);
-CTR_STATIC_ASSERT(offsetof(struct sData, crc16_checkpoint_status) == CTR_MEMCARD_GP_CHECKSUM_STATUS);
-CTR_STATIC_ASSERT(offsetof(struct sData, memcardIconSize) == CTR_MEMCARD_GP_ICON_SIZE);
 CTR_STATIC_ASSERT(offsetof(struct Data, memcardIcon_PsyqHand) == CTR_MEMCARD_ICON_HAND_DATA_OFFSET);
 
 CTR_STATIC_ASSERT(OFFSETOF_SDATA(memcard) == 0x8009aa30);

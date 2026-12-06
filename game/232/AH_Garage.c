@@ -268,7 +268,7 @@ checkRewards:
 	if (GAME_TRACKER->levelID == GEM_STONE_VALLEY)
 	{
 		// if hint is not unlocked "need 4 keys for oxide"
-		if (!(AH_STORY_REWARDS & (1u << (ADV_REWARD_HINT_NEED_FOUR_KEYS_FOR_OXIDE & 31))))
+		if (!(GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] & (1u << (ADV_REWARD_HINT_NEED_FOUR_KEYS_FOR_OXIDE & 31))))
 		{
 			// HintID: need four keys to race oxide
 			MainFrame_RequestMaskHint(ADV_MASK_HINT_ID_NEED_FOUR_KEYS_FOR_OXIDE, 0);
@@ -278,7 +278,7 @@ checkRewards:
 	else
 	{
 		//  if hint is not unlocked "to access this boss garage..."
-		if (!(AH_STORY_REWARDS & (1u << (ADV_REWARD_HINT_NEED_FOUR_TROPHIES_FOR_BOSS & 31))))
+		if (!(GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] & (1u << (ADV_REWARD_HINT_NEED_FOUR_TROPHIES_FOR_BOSS & 31))))
 		{
 			// HintID: need four trophies to enter boss
 			MainFrame_RequestMaskHint(ADV_MASK_HINT_ID_NEED_FOUR_TROPHIES_FOR_BOSS, 0);

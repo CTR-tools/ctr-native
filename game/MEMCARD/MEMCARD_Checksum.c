@@ -1,5 +1,8 @@
 #include <common.h>
 
+s32 crc16_checkpoint_byteIndex CTR_PSX_MATCH_SECTION(".sbss.crc16_checkpoint_byteIndex") = 0;
+s32 crc16_checkpoint_status CTR_PSX_MATCH_SECTION(".sbss.crc16_checkpoint_status") = 0;
+
 u32 MEMCARD_CRC16(u32 crc, int nextByte)
 {
 	int i;
@@ -41,7 +44,7 @@ void MEMCARD_ChecksumSave(u8 *saveBytes, int len)
 		} while (i < end);
 	}
 
-	sdata->crc16_checkpoint_status = crc;
+	crc16_checkpoint_status = crc;
 	// NOTE(aalhendi): Commit the checkpoint before the two finishing CRC calls.
 	CTR_PSX_MEMORY_BARRIER();
 

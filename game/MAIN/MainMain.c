@@ -26,7 +26,6 @@ MainMenuState mainMenuState CTR_PSX_MATCH_SECTION(".bss.mainMenuState") = MAIN_M
 #define MAIN_VLC_LOADED     (sdata->bool_IsLoaded_VlcTable)
 #define MAIN_S_NDI_WORD     (*(const u32 *)sdata->s_ndi_needToRename)
 #define MAIN_PAUSE_STATE    (sdata->pause_state)
-#define MAIN_FRAME_COUNTER  (sdata->frameCounter)
 #endif
 
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
@@ -34,7 +33,7 @@ static struct NativePerfFrameInfo MainPerf_FrameInfo(struct GameTracker *gGT)
 {
 	struct NativePerfFrameInfo info;
 
-	info.frameCounter = sdata->frameCounter;
+	info.frameCounter = frameCounter;
 	info.timer = gGT->timer;
 	info.levelID = gGT->levelID;
 	info.gameMode1 = gGT->gameMode1;
@@ -54,7 +53,7 @@ static struct NativeReplaySchedulerFrameInfo MainReplayScheduler_FrameInfo(struc
 	struct NativeReplaySchedulerFrameInfo info;
 
 	info.frameTimer = gGT->frameTimer_VsyncCallback;
-	info.frameCounter = sdata->frameCounter;
+	info.frameCounter = frameCounter;
 	info.timer = gGT->timer;
 	info.framesInThisLEV = gGT->framesInThisLEV;
 	info.elapsedTimeMS = gGT->elapsedTimeMS;
@@ -435,7 +434,7 @@ int main(void)
 				}
 			}
 
-			MAIN_FRAME_COUNTER++;
+			frameCounter++;
 
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 			{

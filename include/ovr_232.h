@@ -765,7 +765,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_MASK_SCALE              D232.maskScale
 #define AH_FIVE_ARROW_COLOR_1      D232.fiveArrow_col1
 #define AH_FIVE_ARROW_COLOR_2      D232.fiveArrow_col2
-#define AH_FRAME_COUNTER           ((u16)sdata->frameCounter)
 #define AH_PAUSE_OBJECT            D232.ptrPauseObject
 #define AH_PAUSE_STORAGE           D232.pauseObject
 #define AH_PAUSE_DIRECTION         D232.pausePageDir
@@ -803,7 +802,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_BOSS_REWARDS            data.BeatBossPrize
 #define AH_DOOR_NAME               R232.s_door
 #define AH_KEY_NAME                R232.s_key
-#define AH_STORY_REWARDS           GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY]
 #define AH_MAP_ARROW_DRAWN         D232.mapPriorityArrowDrawn
 #define AH_HUD_FLAGS               sdata->HudAndDebugFlags
 #define AH_HUD_LAYOUTS             data.hudStructPtr

@@ -1,5 +1,9 @@
 #include <common.h>
 
+s32 memcardFileSize CTR_PSX_MATCH_SECTION(".sbss.memcardFileSize") = 0;
+s32 memoryCard_SizeRemaining CTR_PSX_MATCH_SECTION(".sbss.memoryCard_SizeRemaining") = 0;
+s32 memcardSlot CTR_PSX_MATCH_SECTION(".sbss.memcardSlot") = 0;
+s32 memcardIconSize CTR_PSX_MATCH_SECTION(".sbss.memcardIconSize") = 0;
 char s_memcardFileCurr[0x20] CTR_PSX_MATCH_SECTION(".bss.s_memcardFileCurr") = {0};
 
 // NOTE(aalhendi): Matching bindings name canonical resident fields; native uses the live sdata pointer.
@@ -8,19 +12,17 @@ char s_memcardFileCurr[0x20] CTR_PSX_MATCH_SECTION(".bss.s_memcardFileCurr") = {
 #define MEMCARD_FILEIO_BUFFER  sdata->memcard_ptrStart
 #define MEMCARD_FILEIO_FD      sdata->memcard_fd
 #define MEMCARD_FILEIO_RETRIES sdata->memcard_remainingAttempts
-#define MEMCARD_FILEIO_SIZE    sdata->memcardFileSize
-#define MEMCARD_FILEIO_SLOT    sdata->memcardSlot
 #endif
 
-int MEMCARD_NewTask(int slotIdx, char *name, u8 *ptrMemcard, int memcardFileSize)
+int MEMCARD_NewTask(int slotIdx, char *name, u8 *ptrMemcard, int fileSize)
 {
-	MEMCARD_FILEIO_SLOT = slotIdx;
+	memcardSlot = slotIdx;
 
 	MEMCARD_StringSet(s_memcardFileCurr, slotIdx, name);
 
 	MEMCARD_FILEIO_BUFFER = ptrMemcard;
 	MEMCARD_FILEIO_RETRIES = 8;
-	MEMCARD_FILEIO_SIZE = memcardFileSize;
+	memcardFileSize = fileSize;
 
 	return 0;
 }

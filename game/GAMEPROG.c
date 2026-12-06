@@ -1,6 +1,8 @@
 #include <common.h>
 
 struct HighScoreEntry *ptrActiveHighScoreEntry CTR_PSX_MATCH_SECTION(".sbss.ptrActiveHighScoreEntry") = NULL;
+struct GameSave gameSave CTR_PSX_MATCH_SECTION(".bss.gameSave") = {0};
+struct AdvProgress advProgress CTR_PSX_MATCH_SECTION(".bss.advProgress") = {0};
 
 void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 {

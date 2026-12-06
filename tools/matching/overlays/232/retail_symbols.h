@@ -8,7 +8,6 @@
 #define AH_MASK_SCALE              ah_maskScale
 #define AH_FIVE_ARROW_COLOR_1      ah_fiveArrowColors
 #define AH_FIVE_ARROW_COLOR_2      (ah_fiveArrowColors + 3)
-#define AH_FRAME_COUNTER           ah_frameCounter
 #define AH_PAUSE_OBJECT            ah_pauseObject
 #define AH_PAUSE_STORAGE           ah_pauseStorage
 #define AH_PAUSE_DIRECTION         ah_pauseDirection
@@ -48,7 +47,6 @@
 #define AH_BOSS_REWARDS            ah_bossRewards
 #define AH_DOOR_NAME               ah_doorName
 #define AH_KEY_NAME                ah_keyName
-#define AH_STORY_REWARDS           ah_storyRewards
 #define AH_MAP_ARROW_DRAWN         ah_mapArrowDrawn
 #define AH_HUD_FLAGS               ah_hudFlags
 #define AH_HUD_LAYOUTS             ah_hudLayouts
@@ -110,7 +108,6 @@ extern __typeof__(D232.maskRot) ah_maskRot asm("D232+1032");
 extern __typeof__(D232.maskPos) ah_maskPos asm("D232+1024");
 extern __typeof__(D232.maskScale) ah_maskScale asm("D232+1040");
 extern u32 ah_fiveArrowColors[6] asm("D232+1000");
-extern u16 ah_frameCounter asm("sdata_static+2564");
 extern __typeof__(D232.ptrPauseObject) ah_pauseObject asm("D232+1948");
 extern __typeof__(D232.pauseObject) ah_pauseStorage asm("D232+1952");
 extern __typeof__(D232.pausePageDir) ah_pauseDirection asm("D232+1904");
@@ -152,7 +149,6 @@ extern __typeof__(data.advHubTrackIDs) ah_hubTrackIDs asm("data+14164");
 extern __typeof__(data.BeatBossPrize) ah_bossRewards asm("data+14072");
 extern __typeof__(R232.s_door) ah_doorName asm("R232+104");
 extern __typeof__(R232.s_key) ah_keyName asm("R232+76");
-extern __typeof__(GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY]) ah_storyRewards asm("sdata_static+11332");
 extern __typeof__(D232.mapPriorityArrowDrawn) ah_mapArrowDrawn asm("D232+2196");
 extern __typeof__(sdata->HudAndDebugFlags) ah_hudFlags asm("sdata_static+148");
 extern __typeof__(data.hudStructPtr) ah_hudLayouts asm("data+22716");

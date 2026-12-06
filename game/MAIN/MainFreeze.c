@@ -163,7 +163,7 @@ void MainFreeze_ConfigDrawArrows(s16 offsetX, s16 offsetY, char *str)
 	// orange color
 	color = 0;
 
-	if ((GAME_FRAME_COUNTER_LOW & 4) == 0)
+	if ((frameCounter & 4) == 0)
 	{
 		// red color
 		color = 3;
@@ -569,7 +569,7 @@ void MainFreeze_ConfigSetupEntry(void)
 		{
 			int wheelProduct;
 			// NOTE(aalhendi): Retail reads the signed low half of the frame counter for this angle.
-			wave = ((u32)(s16)GAME_FRAME_COUNTER_LOW << 6) + (tri * 0x800);
+			wave = ((u32)(s16)frameCounter << 6) + (tri * 0x800);
 			MAIN_FREEZE_CONFIG_SIN_FROM_TABLE(wave & ~0x3f, triTrigBase, sin);
 			CTR_PSX_KEEP_VALUE_RELAXED(sin);
 			wheelProduct = value * sin;
@@ -689,14 +689,14 @@ void MainFreeze_ConfigSetupEntry(void)
 			register const struct TrigTable *frameTable CTR_PSX_REGISTER("$3");
 			register u32 framePage CTR_PSX_REGISTER("$3");
 			register int wheelAngle CTR_PSX_REGISTER("$4");
-			register int frameCounter CTR_PSX_REGISTER("$2");
+			register int frameVal CTR_PSX_REGISTER("$2");
 			int product;
 			register int shifted CTR_PSX_REGISTER("$2");
 			MAIN_FREEZE_LOAD_TRIG_PAGE(framePage);
-			frameCounter = (s16)GAME_FRAME_COUNTER_LOW;
-			CTR_PSX_DEPEND_VALUE(framePage, frameCounter);
+			frameVal = (s16)frameCounter;
+			CTR_PSX_DEPEND_VALUE(framePage, frameVal);
 			MAIN_FREEZE_ADD_TRIG_LOW(frameTable, framePage);
-			frameAngle = (u32)frameCounter << 6;
+			frameAngle = (u32)frameVal << 6;
 			MAIN_FREEZE_CONFIG_SIN_FROM_TABLE(frameAngle & ~0x3f, frameTable, sin);
 			product = sin * value;
 			frameTable = MAIN_FREEZE_TRIG_TABLE;

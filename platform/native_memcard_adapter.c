@@ -3,21 +3,21 @@
 
 static u8 s_memcardNativeInfoSeen[2];
 
-static u8 *MEMCARD_NativePrepareIcon(char *iconHeader, int memcardFileSize, u32 saveFlags)
+static u8 *MEMCARD_NativePrepareIcon(char *iconHeader, int fileSize, u32 saveFlags)
 {
 	u8 *icon = (u8 *)&data.memcardIcon_PsyqHand[0];
 
-	sdata->memcardIconSize = 0x100;
+	memcardIconSize = 0x100;
 
-	if (((saveFlags & MEMCARD_SAVE_FORCE_BACKUP_COPY) == 0) && (((sdata->memcardIconSize + memcardFileSize * 2 + 0x1fff) >> 13) >= 2))
+	if (((saveFlags & MEMCARD_SAVE_FORCE_BACKUP_COPY) == 0) && (((memcardIconSize + fileSize * 2 + 0x1fff) >> 13) >= 2))
 	{
-		icon[3] = (sdata->memcardIconSize + memcardFileSize + 0x1fff) >> 13;
-		sdata->memcardStatusFlags |= MEMCARD_STATUS_NO_BACKUP_COPY;
+		icon[3] = (memcardIconSize + fileSize + 0x1fff) >> 13;
+		memcardStatusFlags |= MEMCARD_STATUS_NO_BACKUP_COPY;
 	}
 	else
 	{
-		sdata->memcardStatusFlags &= ~MEMCARD_STATUS_NO_BACKUP_COPY;
-		icon[3] = (sdata->memcardIconSize + memcardFileSize * 2 + 0x1fff) >> 13;
+		memcardStatusFlags &= ~MEMCARD_STATUS_NO_BACKUP_COPY;
+		icon[3] = (memcardIconSize + fileSize * 2 + 0x1fff) >> 13;
 	}
 
 	for (int i = 0; i < 0x40; i += 2)
@@ -43,7 +43,7 @@ static u8 *MEMCARD_NativePrepareIcon(char *iconHeader, int memcardFileSize, u32 
 void MEMCARD_GetFreeBytes(int slotIdx)
 {
 	(void)slotIdx;
-	sdata->memoryCard_SizeRemaining = 0x1e000;
+	memoryCard_SizeRemaining = 0x1e000;
 }
 
 s32 MEMCARD_GetInfo(int slotIdx)
@@ -133,21 +133,21 @@ void MEMCARD_InitCard(void)
 {
 	EnterCriticalSection();
 	SwCARD_EvSpIOE = OpenEvent(SwCARD, EvSpIOE, EvMdNOINTR, NULL);
-	sdata->SwCARD_EvSpERROR = OpenEvent(SwCARD, EvSpERROR, EvMdNOINTR, NULL);
-	sdata->SwCARD_EvSpTIMOUT = OpenEvent(SwCARD, EvSpTIMOUT, EvMdNOINTR, NULL);
-	sdata->SwCARD_EvSpNEW = OpenEvent(SwCARD, EvSpNEW, EvMdNOINTR, NULL);
+	SwCARD_EvSpERROR = OpenEvent(SwCARD, EvSpERROR, EvMdNOINTR, NULL);
+	SwCARD_EvSpTIMOUT = OpenEvent(SwCARD, EvSpTIMOUT, EvMdNOINTR, NULL);
+	SwCARD_EvSpNEW = OpenEvent(SwCARD, EvSpNEW, EvMdNOINTR, NULL);
 	HwCARD_EvSpIOE = OpenEvent(HwCARD, EvSpIOE, EvMdNOINTR, NULL);
-	sdata->HwCARD_EvSpERROR = OpenEvent(HwCARD, EvSpERROR, EvMdNOINTR, NULL);
-	sdata->HwCARD_EvSpTIMOUT = OpenEvent(HwCARD, EvSpTIMOUT, EvMdNOINTR, NULL);
-	sdata->HwCARD_EvSpNEW = OpenEvent(HwCARD, EvSpNEW, EvMdNOINTR, NULL);
+	HwCARD_EvSpERROR = OpenEvent(HwCARD, EvSpERROR, EvMdNOINTR, NULL);
+	HwCARD_EvSpTIMOUT = OpenEvent(HwCARD, EvSpTIMOUT, EvMdNOINTR, NULL);
+	HwCARD_EvSpNEW = OpenEvent(HwCARD, EvSpNEW, EvMdNOINTR, NULL);
 	EnableEvent(SwCARD_EvSpIOE);
-	EnableEvent(sdata->SwCARD_EvSpERROR);
-	EnableEvent(sdata->SwCARD_EvSpTIMOUT);
-	EnableEvent(sdata->SwCARD_EvSpNEW);
+	EnableEvent(SwCARD_EvSpERROR);
+	EnableEvent(SwCARD_EvSpTIMOUT);
+	EnableEvent(SwCARD_EvSpNEW);
 	EnableEvent(HwCARD_EvSpIOE);
-	EnableEvent(sdata->HwCARD_EvSpERROR);
-	EnableEvent(sdata->HwCARD_EvSpTIMOUT);
-	EnableEvent(sdata->HwCARD_EvSpNEW);
+	EnableEvent(HwCARD_EvSpERROR);
+	EnableEvent(HwCARD_EvSpTIMOUT);
+	EnableEvent(HwCARD_EvSpNEW);
 	ExitCriticalSection();
 
 	InitCARD(0);
@@ -155,10 +155,10 @@ void MEMCARD_InitCard(void)
 	_bu_init();
 	// NOTE(aalhendi): Bit 0 makes the first successful card-info event enter
 	// the new-card path; with both bits 0 and 1 clear it is unformatted.
-	sdata->memcardStatusFlags = 1;
+	memcardStatusFlags = 1;
 }
 
-s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int memcardFileSize, u32 loadFlags)
+s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int fileSize, u32 loadFlags)
 {
 	char nativeName[64];
 	int checksumResult;
@@ -166,7 +166,7 @@ s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int memcardFileSize, u
 	(void)loadFlags;
 
 	MEMCARD_StringSet(nativeName, slotIdx, name);
-	enum NativeMemcardResult nativeResult = NativeMemcard_ReadSaveData(nativeName, ptrMemcard, memcardFileSize, 0x100);
+	enum NativeMemcardResult nativeResult = NativeMemcard_ReadSaveData(nativeName, ptrMemcard, fileSize, 0x100);
 	if (nativeResult == NATIVE_MEMCARD_NOT_FOUND)
 	{
 		return MC_RETURN_NODATA;
@@ -177,27 +177,27 @@ s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int memcardFileSize, u
 		return MC_RETURN_TIMEOUT;
 	}
 
-	sdata->crc16_checkpoint_byteIndex = 0;
-	sdata->crc16_checkpoint_status = 0;
+	crc16_checkpoint_byteIndex = 0;
+	crc16_checkpoint_status = 0;
 	do
 	{
-		checksumResult = MEMCARD_ChecksumLoad(ptrMemcard, memcardFileSize);
+		checksumResult = MEMCARD_ChecksumLoad(ptrMemcard, fileSize);
 	} while (checksumResult == MC_RETURN_PENDING);
 
 	return checksumResult == MC_RETURN_IOE ? MC_RETURN_IOE : MC_RETURN_TIMEOUT;
 }
 
-s32 MEMCARD_Save(int slotIdx, char *name, char *icon, u8 *ptrMemcard, int memcardFileSize, u32 saveFlags)
+s32 MEMCARD_Save(int slotIdx, char *name, char *icon, u8 *ptrMemcard, int fileSize, u32 saveFlags)
 {
 	char nativeName[64];
 
-	sdata->crc16_checkpoint_byteIndex = 0;
-	sdata->crc16_checkpoint_status = 0;
-	MEMCARD_ChecksumSave(ptrMemcard, memcardFileSize);
+	crc16_checkpoint_byteIndex = 0;
+	crc16_checkpoint_status = 0;
+	MEMCARD_ChecksumSave(ptrMemcard, fileSize);
 
-	u8 *cardIcon = MEMCARD_NativePrepareIcon(icon, memcardFileSize, saveFlags);
+	u8 *cardIcon = MEMCARD_NativePrepareIcon(icon, fileSize, saveFlags);
 	MEMCARD_StringSet(nativeName, slotIdx, name);
-	enum NativeMemcardResult nativeResult = NativeMemcard_WriteSaveData(nativeName, cardIcon, sdata->memcardIconSize, ptrMemcard, memcardFileSize);
+	enum NativeMemcardResult nativeResult = NativeMemcard_WriteSaveData(nativeName, cardIcon, memcardIconSize, ptrMemcard, fileSize);
 	if (nativeResult == NATIVE_MEMCARD_OPEN_FAILED)
 	{
 		return MC_RETURN_FULL;

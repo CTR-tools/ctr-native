@@ -4,9 +4,6 @@
 // NOTE(aalhendi): The linker places this scalar at _gp+832 so GCC can emit
 // and schedule the retail gp-relative tracker load before the call frame.
 #define GAME_TRACKER                      ctr_mainFreezeGameTracker
-// NOTE(aalhendi): The low-half frame-counter read uses an absolute page in
-// retail, not a gp-relative offset.
-#define GAME_FRAME_COUNTER_LOW            ctr_mainFreezeFrameCounterLow
 #define GAMEPADS                          ctr_mainFreezeGamepads
 
 // NOTE(aalhendi): The resident EXE links the shared trig table inside data.
@@ -64,7 +61,6 @@ extern __typeof__(data.Options_StringIDs_Gamepads) ctr_mainFreezeOptionsPadLabel
 extern __typeof__(data.gGT_gameMode1_VibPerPlayer) ctr_mainFreezeOptionsVibrationMasks asm("data+14700");
 extern __typeof__(data.Options_VolumeSlider_Colors) ctr_mainFreezeOptionsSliderColors asm("data+14736");
 extern u32 ctr_mainFreezeOptionsEdgeColor asm("sdata_static+1228");
-extern u16 ctr_mainFreezeFrameCounterLow asm("sdata_static+2564");
 extern struct RacingWheelData ctr_mainFreezeWheelData[4] asm("data+14428");
 extern struct RaceWheelConfigOption ctr_mainFreezeDeadZoneOptions[4] asm("data+14520");
 extern struct RaceWheelConfigOption ctr_mainFreezeRangeOptions[5] asm("data+14544");

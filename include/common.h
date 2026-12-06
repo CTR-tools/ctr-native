@@ -52,9 +52,6 @@
 #define GAME_BOSS_WEAPON_METADATA    (data.bossWeaponMetaPtr)
 #define GAME_FRAMES_SINCE_RACE_ENDED (sdata->framesSinceRaceEnded)
 #define GAME_MENU_READY              (sdata->menuReadyToPass)
-#define GAME_ADV_PROGRESS            (sdata->advProgress)
-#define GAME_SAVE                    (sdata->gameSave)
-#define GAME_PROGRESS                (GAME_SAVE.progress)
 #define GAMEPADS                     (sdata->gGamepads)
 #define GAME_ADD_CONFIG_0            (sdata->Loading.OnBegin.AddBitsConfig0)
 #define GAME_REMOVE_CONFIG_0         (sdata->Loading.OnBegin.RemBitsConfig0)
@@ -105,10 +102,6 @@
 #ifndef GAME_BOSS_FX_BANKS
 #define GAME_BOSS_FX_BANKS (sdata->songBankBossID)
 #endif
-
-#ifndef GAME_FRAME_COUNTER_LOW
-#define GAME_FRAME_COUNTER_LOW ((u16)sdata->frameCounter)
-#endif
 // NOTE(aalhendi): MainDrawCb addresses the root-counter total absolutely on
 // PSX while Timer.c overrides to .sbss.
 extern s32 rcntTotalUnits CTR_PSX_MATCH_SECTION(".bss");
@@ -150,6 +143,7 @@ extern u16 uselessLapRowCopy CTR_PSX_MATCH_SECTION(".bss");
 extern s16 trackSelBackup CTR_PSX_MATCH_SECTION(".bss");
 extern u16 characterSelectFlags CTR_PSX_MATCH_SECTION(".bss");
 extern u8 teamOfEachPlayer[4] CTR_PSX_MATCH_SECTION(".bss");
+extern u16 frameCounter CTR_PSX_MATCH_SECTION(".bss");
 extern MainMenuState mainMenuState CTR_PSX_MATCH_SECTION(".bss");
 extern s16 demoModeIndex CTR_PSX_MATCH_SECTION(".bss");
 extern u32 flags_timeTrialEndOfRace CTR_PSX_MATCH_SECTION(".bss");
@@ -157,6 +151,10 @@ extern struct LinkedList navBotList[3];
 extern DISPENV blank_debug_DispEnv;
 extern s16 battleSettings[6];
 extern s16 characterIDs_backup[8];
+
+#define GAME_ADV_PROGRESS (advProgress)
+#define GAME_SAVE         (gameSave)
+#define GAME_PROGRESS     (gameSave.progress)
 
 #ifndef GAME_AUDIO_BANK_COUNT_LOAD_AFTER
 #define GAME_AUDIO_BANK_COUNT_LOAD_AFTER(result, dependency) \

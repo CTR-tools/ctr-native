@@ -156,7 +156,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	    : "+r"(frameCounterPage)
 	    : "r"(offsetX));
 #endif
-	frameCounterWork = CTR_PSX_PAGE_LVALUE(u16, frameCounterPage, MM_FRAME_COUNTER_PAGE_OFFSET, MM_FRAME_COUNTER);
+	frameCounterWork = CTR_PSX_PAGE_LVALUE(u16, frameCounterPage, MM_FRAME_COUNTER_PAGE_OFFSET, frameCounter);
 	CTR_PSX_DEPEND_VALUE(posYArg, frameCounterWork);
 	draw.posY = posYArg;
 	offsetY = (s16)draw.posY;
