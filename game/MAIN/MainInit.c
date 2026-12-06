@@ -239,14 +239,21 @@ static int MainInit_GetRetailPrimMemSize(struct GameTracker *gGT)
 // table and the clip records.
 static int MainInit_GetPrimMemSize(struct GameTracker *gGT)
 {
-	enum { CUSTOM_TRACK_PRIM_ARENA_BYTES = 0x180000 };
-	int size = MainInit_GetRetailPrimMemSize(gGT) * NATIVE_DRAW_DISTANCE_SCALE;
-	// Some custom tracks custom skies and geometry exceed retail budgets.
-	if (NativeTrackRegistry_Get(NativeTrackLibrary_Current(), gGT->levelID) != NULL && size < CUSTOM_TRACK_PRIM_ARENA_BYTES)
+	return MainInit_GetRetailPrimMemSize(gGT) * NATIVE_DRAW_DISTANCE_SCALE;
+}
+
+// Custom tracks can be far denser than retail ones, so they draw into the
+// platform's dedicated arenas instead of competing with the level for MEMPACK.
+static void MainInit_PrimMemFromArena(struct GameTracker *gGT)
+{
+	for (int i = 0; i < (int)(sizeof(gGT->db) / sizeof(gGT->db[0])); i++)
 	{
-		size = CUSTOM_TRACK_PRIM_ARENA_BYTES;
+		int size;
+		void *start = Platform_GetPrimArena(i, &size);
+
+		MainDB_PrimMemAt(&gGT->db[i].primMem, start, size);
+		MainDB_BindPrimMemRegion(i, start, size);
 	}
-	return size;
 }
 
 void MainInit_PrimMem(struct GameTracker *gGT)
@@ -261,6 +268,12 @@ void MainInit_PrimMem(struct GameTracker *gGT)
 	// A level that ran with a different band reported its peaks against the
 	// previous arena, so start the new one from zero.
 	NativeMemTrack_ResetPeaks();
+
+	if (NativeTrackRegistry_Get(NativeTrackLibrary_Current(), gGT->levelID) != NULL)
+	{
+		MainInit_PrimMemFromArena(gGT);
+		return;
+	}
 
 	MainDB_PrimMem(&gGT->db[0].primMem, size);
 	MainDB_PrimMem(&gGT->db[1].primMem, size);

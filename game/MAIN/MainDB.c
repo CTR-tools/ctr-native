@@ -1,6 +1,12 @@
 #include <common.h>
 #include <platform/graphics/native_draw_distance.h>
+#include <platform/custom-tracks/native_track_library.h>
 #include <platform/native_pgxp.h>
+
+enum
+{
+	CUSTOM_TRACK_CLIP_SIZE_FACTOR = 4,
+};
 
 int MainDB_GetClipSize(u32 levelID, int numPlyrCurrGame)
 {
@@ -40,6 +46,13 @@ int MainDB_GetClipSize(u32 levelID, int numPlyrCurrGame)
 		break;
 	}
 
+	if (NativeTrackRegistry_Get(NativeTrackLibrary_Current(), levelID) != NULL)
+	{
+		// A dense custom track near-clips far more geometry than any retail one;
+		// a full arena silently drops it, leaving holes.
+		retailSize *= CUSTOM_TRACK_CLIP_SIZE_FACTOR;
+	}
+
 	return retailSize * NATIVE_DRAW_DISTANCE_SCALE;
 }
 
@@ -73,10 +86,14 @@ int MainDB_GetOTMemSize(u32 gameMode1, int numPlyrCurrGame)
 
 void MainDB_PrimMem(struct PrimMem *primMem, u32 size)
 {
-	u32 alignedSize;
-	void *pvVar1;
+	MainDB_PrimMemAt(primMem, MEMPACK_AllocMem(size, NULL), size);
+}
 
-	pvVar1 = MEMPACK_AllocMem(size, NULL);
+void MainDB_PrimMemAt(struct PrimMem *primMem, void *start, u32 size)
+{
+	u32 alignedSize;
+	void *pvVar1 = start;
+
 	primMem->capacityBytes = size;
 	primMem->allocationStart = pvVar1;
 	primMem->cursor = pvVar1;
