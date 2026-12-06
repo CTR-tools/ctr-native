@@ -1,8 +1,5 @@
 #include <common.h>
 
-#ifndef MAIN_HIGH_SCORES
-#define MAIN_HIGH_SCORES (sdata->ptrActiveHighScoreEntry)
-#endif
 #ifndef MAIN_LOAD_PROGRESS_PAGE_AFTER
 #define MAIN_LOAD_PROGRESS_PAGE_AFTER(page, mode)     ((page) = 0, (void)(mode))
 #define MAIN_PROGRESS_FROM_PAGE(result, page)         ((void)(page), (result) = &GAME_PROGRESS)
@@ -72,7 +69,7 @@ void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 	}
 	gGT = GAME_TRACKER;
 	raceTime = gGT->drivers[0]->timeElapsedInRace - timeBonus;
-	raceEntries = MAIN_HIGH_SCORES + 1;
+	raceEntries = ptrActiveHighScoreEntry + 1;
 	for (i = 0; i < 5; i++)
 	{
 		register s32 entryIndex = i;
@@ -85,7 +82,7 @@ void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 		}
 	}
 	gGT = GAME_TRACKER;
-	gGT->bestLapTime = MAIN_HIGH_SCORES[0].time;
+	gGT->bestLapTime = ptrActiveHighScoreEntry[0].time;
 	for (i = 0; i < gGT->numLaps;)
 	{
 		if (gGT->lapTime[i] < gGT->bestLapTime)
@@ -193,12 +190,12 @@ void MainGameEnd_SoloRaceSaveHighScore(void)
 
 	if ((savedMode & NEW_BEST_LAP) != 0)
 	{
-		register struct HighScoreEntry *lapEntry = MAIN_HIGH_SCORES;
+		register struct HighScoreEntry *lapEntry = ptrActiveHighScoreEntry;
 		lapEntry[0].time = gGT->bestLapTime;
 		characterID = GAME_CHARACTER_IDS[(u8)player->driverID];
 		lapEntry[0].name[0] = 0;
 		lapEntry[0].characterID = characterID;
-		memmove(MAIN_HIGH_SCORES[0].name, GAME_TRACKER->prevNameEntered, 0x11);
+		memmove(ptrActiveHighScoreEntry[0].name, GAME_TRACKER->prevNameEntered, 0x11);
 	}
 
 	highScoreIndex = (s8)GAME_TRACKER->newHighScoreIndex;
@@ -209,7 +206,7 @@ void MainGameEnd_SoloRaceSaveHighScore(void)
 		return;
 	}
 
-	entry = &MAIN_HIGH_SCORES[highScoreIndex + 1];
+	entry = &ptrActiveHighScoreEntry[highScoreIndex + 1];
 
 	CTR_PSX_DEPEND_VALUE(highScoreIndex, entry);
 	CTR_PSX_COPY_VALUE(shiftIndex, highScoreIndex);

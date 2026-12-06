@@ -210,7 +210,7 @@ void CC_EndEvent_DrawMenu()
 
 		// fly in from left
 		UI_Lerp2D_Linear(&pos[0], -0x64, 0x18, 0x100, 0x18, currentFrames, CC_FLY_IN_FRAMES);
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_TIME_REMAINING], pos[0], pos[1], FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+		DecalFont_DrawLine(lngStrings[LNG_TIME_REMAINING], pos[0], pos[1], FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 		UI_DrawLimitClock(pos[0] - 0x33, pos[1] + 0x11, FONT_BIG);
 
 		// fly in from right
@@ -227,7 +227,7 @@ void CC_EndEvent_DrawMenu()
 		UI_DrawNumCrystal(pos[0] + 0xf, pos[1] - 0x10, driver);
 
 		// YOU WIN, or TRY AGAIN
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[resultStringIndex], pos[0] + 0x33, pos[1] + 8, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+		DecalFont_DrawLine(lngStrings[resultStringIndex], pos[0] + 0x33, pos[1] + 8, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 		canAward = didWin;
 		if (!canAward)
@@ -252,7 +252,7 @@ void CC_EndEvent_DrawMenu()
 		{
 			UI_Lerp2D_Linear(&pos[0], -0x64, 0xA2, 0x100, 0xA2, GAME_FRAMES_SINCE_RACE_ENDED, CC_FLY_IN_FRAMES);
 
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_CTR_TOKEN_AWARDED], pos[0], pos[1], FONT_BIG,
+			DecalFont_DrawLine(lngStrings[LNG_CTR_TOKEN_AWARDED], pos[0], pos[1], FONT_BIG,
 			                   (GAME_TRACKER->timer != 0) ? (s16)(JUSTIFY_CENTER | ORANGE) : (s16)(JUSTIFY_CENTER | WHITE));
 #if defined(CTR_NATIVE)
 			if (ptrToken != NULL)
@@ -285,7 +285,7 @@ void CC_EndEvent_DrawMenu()
 				}
 			}
 
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+			DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 			// if still waiting to press X/O, quit function
 			if ((AnyPlayerTap & CC_CONFIRM_BUTTON_MASK) == 0)
@@ -325,7 +325,7 @@ void CC_EndEvent_DrawMenu()
 			return;
 		}
 
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+		DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 		if ((AnyPlayerTap & CC_CONFIRM_BUTTON_MASK) == 0)
 		{

@@ -1,6 +1,17 @@
 #include <common.h>
 
 u32 doorAccessFlags CTR_PSX_MATCH_SECTION(".bss.doorAccessFlags") = 0;
+struct Instance *instMaskHints3D CTR_PSX_MATCH_SECTION(".bss.instMaskHints3D") = NULL;
+s16 advCharSelectIndex_curr CTR_PSX_MATCH_SECTION(".bss.advCharSelectIndex_curr") = 0;
+s16 advCharSelectIndex_prev CTR_PSX_MATCH_SECTION(".bss.advCharSelectIndex_prev") = 0;
+u16 uselessLapRowCopy CTR_PSX_MATCH_SECTION(".bss.uselessLapRowCopy") = 0;
+s16 trackSelBackup CTR_PSX_MATCH_SECTION(".bss.trackSelBackup") = 0;
+u16 characterSelectFlags CTR_PSX_MATCH_SECTION(".bss.characterSelectFlags") = 0;
+u8 teamOfEachPlayer[4] CTR_PSX_MATCH_SECTION(".bss.teamOfEachPlayer") = {0};
+s16 demoModeIndex CTR_PSX_MATCH_SECTION(".bss.demoModeIndex") = 0;
+u32 flags_timeTrialEndOfRace CTR_PSX_MATCH_SECTION(".bss.flags_timeTrialEndOfRace") = 0;
+s16 battleSettings[6] CTR_PSX_MATCH_SECTION(".bss.battleSettings") = {0};
+s16 characterIDs_backup[8] CTR_PSX_MATCH_SECTION(".bss.characterIDs_backup") = {0};
 
 #ifdef CTR_NATIVE
 // NOTE(aalhendi): Native retains its pre-callback level snapshot; PSX rereads

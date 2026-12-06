@@ -360,7 +360,7 @@ void *LOAD_ReadFile_ex(struct BigHeader *bigfile, u32 loadType, int subfileIndex
 	// default bigfile; retail callers are expected to pass the real pointer.
 	if (bigfile == NULL)
 	{
-		bigfile = sdata->ptrBigfile1;
+		bigfile = ptrBigfile1;
 	}
 #endif
 

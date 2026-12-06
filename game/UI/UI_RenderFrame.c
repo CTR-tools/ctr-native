@@ -133,7 +133,7 @@ void UI_RenderFrame_Racing()
 					// if "Time on clock" last 0xXX u8 is greater than 0x80 and less than 0xFF
 					if ((GAME_TRACKER->elapsedEventTime & 0x80) != 0)
 					{
-						DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_WRONG_WAY],
+						DecalFont_DrawLine(lngStrings[LNG_WRONG_WAY],
 
 						                   // midpointX
 						                   pb->rect.x + (pb->rect.w >> 1),
@@ -621,13 +621,13 @@ void UI_RenderFrame_Racing()
 						sprintf((char *)&string[0], &GAME_SDATA_NAME(s_intSpace)[0], playerStruct->numTurbos);
 					}
 
-					i = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_TURBOS], 1);
+					i = DecalFont_GetLineWidth(lngStrings[LNG_TURBOS], 1);
 
 					// Draw the string
 					DecalFont_DrawLine((char *)&string[0], (int)(s16)(turboCountPos.x - i), (int)turboCountPos.y, FONT_BIG, (JUSTIFY_RIGHT | ORANGE_RED));
 
 
-					sprintf((char *)&string[0], &GAME_SDATA_NAME(s_str)[0], GAME_LANGUAGE_STRINGS[LNG_TURBOS]);
+					sprintf((char *)&string[0], &GAME_SDATA_NAME(s_str)[0], lngStrings[LNG_TURBOS]);
 
 					// Draw the string
 					DecalFont_DrawLine((char *)&string[0], (int)(s16)turboCountPos.x, (int)turboCountPos.y, FONT_BIG, (JUSTIFY_RIGHT | ORANGE));
@@ -773,7 +773,7 @@ void UI_RenderFrame_Racing()
 			    // (winner of battle wont use this function)
 			    ((GAME_TRACKER->gameMode1 & BATTLE_MODE) == 0))
 			{
-				DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_FINISHED],
+				DecalFont_DrawLine(lngStrings[LNG_FINISHED],
 				                   pb->rect.x + (pb->rect.w >> 1),        // midpointX
 				                   pb->rect.y + (pb->rect.h >> 1) - 0x1e, // midpointY
 				                   FONT_BIG, (JUSTIFY_CENTER | ORANGE));
@@ -782,7 +782,7 @@ void UI_RenderFrame_Racing()
 			// If you came in last place, or you're in battle
 			else
 			{
-				DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_LOSER],
+				DecalFont_DrawLine(lngStrings[LNG_LOSER],
 				                   pb->rect.x + (pb->rect.w >> 1),        // midpointX
 				                   pb->rect.y + (pb->rect.h >> 1) - 0x1e, // midpointY
 				                   FONT_BIG, (JUSTIFY_CENTER | ORANGE));
@@ -872,7 +872,7 @@ void UI_RenderFrame_CrystChall(void)
 	// Draw weapon and number of wumpa fruit in HUD
 	UI_Weapon_DrawSelf(hudStructPtr[UI_HUD_SLOT_WEAPON].x, hudStructPtr[UI_HUD_SLOT_WEAPON].y, hudStructPtr[UI_HUD_SLOT_WEAPON].scale, player);
 
-	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_TIME], 0x14, 8, FONT_SMALL, ORANGE);
+	DecalFont_DrawLine(lngStrings[LNG_TIME], 0x14, 8, FONT_SMALL, ORANGE);
 
 	// draw countdown clock
 	UI_DrawLimitClock(0x14, 0x10, 1);

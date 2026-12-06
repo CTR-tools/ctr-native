@@ -34,7 +34,7 @@ void UI_DrawPosSuffix(s16 posX, s16 posY, struct Driver *d, s16 flags)
 	}
 
 	// NOTE(aalhendi): Finish the string lookup before preparing the narrow font arguments.
-	str = GAME_LANGUAGE_STRINGS[suffixIndex];
+	str = lngStrings[suffixIndex];
 	CTR_PSX_OBSERVE_VALUE(str);
 	DecalFont_DrawLine(str, posX, posY, FONT_BIG, flags);
 
@@ -63,7 +63,7 @@ void UI_DrawLapCount(s16 posX, s32 posY, s32 unusedScale, struct Driver *d)
 	if ((u32)gGT->numPlyrCurrGame < UI_LAP_COUNT_SPLIT_PLAYER_COUNT)
 	{
 		s32 flags = JUSTIFY_RIGHT | PERIWINKLE;
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_LAP], posX, posY, FONT_SMALL, flags);
+		DecalFont_DrawLine(lngStrings[LNG_LAP], posX, posY, FONT_SMALL, flags);
 		// Reload the tracker after drawing the label before formatting the lap total.
 		sprintf(message, GAME_SDATA_NAME(s_intDividing), currLap, GAME_TRACKER->numLaps);
 		DecalFont_DrawLine(message, posX, CTR_MipsAddLo(posY, UI_LAP_COUNT_TEXT_Y_OFFSET), FONT_BIG, flags);

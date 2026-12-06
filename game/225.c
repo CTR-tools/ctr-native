@@ -192,12 +192,12 @@ void VB_EndEvent_DrawMenu(void)
 				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), VB_TITLE_ENTRY_X, screenY, VB_TITLE_ENTRY_X, screenY, titleAnimationFrame, VB_LERP_FRAMES);
 			}
 
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[titleString], pos.x, pos.y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+			DecalFont_DrawLine(lngStrings[titleString], pos.x, pos.y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 			screenY += VB_TITLE_TO_ROWS_Y;
 			resultIndex = 0;
 
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_STANDINGS], pos.x, pos.y + VB_STANDINGS_SUBTITLE_Y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+			DecalFont_DrawLine(lngStrings[LNG_STANDINGS], pos.x, pos.y + VB_STANDINGS_SUBTITLE_Y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 			titleAnimationFrame = (s16)standingsEntryCount;
 			{
@@ -344,7 +344,7 @@ void VB_EndEvent_DrawMenu(void)
 
 							DrawPlace:
 								sprintf(
-								    text, "%d%s-%2.02ld", player + 1, GAME_LANGUAGE_STRINGS[s_standingsSuffixStringIds225[player]],
+								    text, "%d%s-%2.02ld", player + 1, lngStrings[s_standingsSuffixStringIds225[player]],
 								    CTR_PRINTF_PSX_LONG(
 								        GAME_TRACKER
 								            ->standingsPoints[GAME_TRACKER->battleSetup.standingsOrder[resultIndex] * VB_STANDINGS_POINTS_PER_ENTRY + player]));
@@ -382,7 +382,7 @@ void VB_EndEvent_DrawMenu(void)
 						rowStagger += VB_ROW_STAGGER_FRAMES;
 						previousStandingsScore = (s16)GAME_TRACKER->battleSetup.standingsScore[GAME_TRACKER->battleSetup.standingsOrder[resultIndex]];
 
-						sprintf(rankText, rankFormat, displayedRankNumber, GAME_LANGUAGE_STRINGS[*rankSuffix]);
+						sprintf(rankText, rankFormat, displayedRankNumber, lngStrings[*rankSuffix]);
 						resultIndex++;
 						DecalFont_DrawLine(text, pos.x + VB_STANDINGS_RANK_X_OFFSET, rankTextY + VB_STANDINGS_RANK_Y_OFFSET, FONT_BIG,
 						                   (JUSTIFY_CENTER | ORANGE));

@@ -355,8 +355,8 @@ void AH_WarpPad_ThTick(struct Thread *t)
 				if (warppadObj->levelID >= AH_WP_ID_FIRST_GEM_CUP)
 				{
 					s16 titleCup = warppadObj->levelID - AH_WP_ID_FIRST_GEM_CUP;
-					if (AH_HINT_STATE == 0)
-						DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[AH_WARP_CUPS[titleCup].lngIndex_CupName], pushBuffer->rect.x + (pushBuffer->rect.w >> 1),
+					if (AkuAkuHintState == 0)
+						DecalFont_DrawLine(lngStrings[AH_WARP_CUPS[titleCup].lngIndex_CupName], pushBuffer->rect.x + (pushBuffer->rect.w >> 1),
 						                   pushBuffer->rect.y + pushBuffer->rect.h - 30, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 					if (!(GAME_ADV_PROGRESS.rewards[ADV_REWARD_HINT_GEM_CUPS_CHALLENGE / 32] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_GEM_CUPS_CHALLENGE)) &&
 					    warppadObj->slots.inst[WPIS_CLOSED_1S])
@@ -364,10 +364,9 @@ void AH_WarpPad_ThTick(struct Thread *t)
 				}
 				else
 				{
-					if (AH_HINT_STATE == 0)
-						DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[AH_LEVEL_METADATA[warppadObj->levelID].name_LNG],
-						                   pushBuffer->rect.x + (pushBuffer->rect.w >> 1), pushBuffer->rect.y + pushBuffer->rect.h - 30, FONT_BIG,
-						                   JUSTIFY_CENTER | ORANGE);
+					if (AkuAkuHintState == 0)
+						DecalFont_DrawLine(lngStrings[AH_LEVEL_METADATA[warppadObj->levelID].name_LNG], pushBuffer->rect.x + (pushBuffer->rect.w >> 1),
+						                   pushBuffer->rect.y + pushBuffer->rect.h - 30, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 					if (warppadObj->levelID == AH_WP_ID_SLIDE_COLISEUM)
 					{
 						if (!(GAME_ADV_PROGRESS.rewards[ADV_REWARD_HINT_MUST_GET_10_RELICS / 32] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_MUST_GET_10_RELICS)) &&

@@ -87,13 +87,13 @@ void MM_TrackSelect_Video_SetDefaults(void)
 	MM_TRACK_VIDEO_STATE_PREV = MM_TRACK_VIDEO_ICON;
 
 	// VRAM destination
-	MM_VIDEO_STR_DST_X = 0;
-	MM_VIDEO_STR_DST_Y = 0;
+	videoSTR_dst_vramX = 0;
+	videoSTR_dst_vramY = 0;
 
 	// clear RECT
 	CTR_PSX_LOAD_SYMBOL_PAGE(videoRectPage, MM_VIDEO_STR_SRC_RECT_ASM_NAME);
-	CTR_PSX_PAGE_LVALUE(s16, videoRectPage, MM_VIDEO_STR_SRC_RECT_PAGE_OFFSET, MM_VIDEO_STR_SRC_X) = 0;
-	CTR_PSX_ADD_SYMBOL_LOW(videoRect, videoRectPage, MM_VIDEO_STR_SRC_RECT_ASM_NAME, &sdata_static.videoSTR_src_vramRect.x);
+	CTR_PSX_PAGE_LVALUE(s16, videoRectPage, MM_VIDEO_STR_SRC_RECT_PAGE_OFFSET, videoSTR_src_vramRect.x) = 0;
+	CTR_PSX_ADD_SYMBOL_LOW(videoRect, videoRectPage, MM_VIDEO_STR_SRC_RECT_ASM_NAME, &videoSTR_src_vramRect.x);
 	videoRect[1] = 0;
 	videoRect[2] = 0;
 	videoRect[3] = 0;
@@ -286,7 +286,7 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 			if (MM_TRACK_VIDEO_STATE_PREV == MM_TRACK_VIDEO_PLAYING)
 			{
 				// RECT position (x,y)
-				videoRect = &sdata_static.videoSTR_src_vramRect;
+				videoRect = &videoSTR_src_vramRect;
 				videoRect->x = srcX + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X;
 				CTR_PSX_OBSERVE_VALUE(srcX);
 				videoRect->y = srcY + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y;
@@ -299,10 +299,10 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 				// VRAM destination (x,y) on swapchain image
 				displayX = ((volatile struct GameTracker *)GAME_TRACKER)->db[GAME_TRACKER->swapchainIndex].dispEnv.disp.x;
 				dstX = (displayX + ((volatile u16 *)r)[0]) + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X;
-				MM_VIDEO_STR_DST_X = dstX;
+				videoSTR_dst_vramX = dstX;
 				displayY = ((volatile struct GameTracker *)GAME_TRACKER)->db[GAME_TRACKER->swapchainIndex].dispEnv.disp.y;
 				dstY = (displayY + ((volatile u16 *)r)[1]) + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y;
-				MM_VIDEO_STR_DST_Y = dstY;
+				videoSTR_dst_vramY = dstY;
 
 				// enable video copy, give src and dst
 				MainFrame_InitVideoSTR(1, videoRect, dstX, dstY);
@@ -409,7 +409,7 @@ void MM_TrackSelect_Init(void)
 	MM_TRACK_TRANSITION_STATE = ENTERING_MENU;
 
 	// set track index to the index selected in track selection menu, starts at 0 for both Arcade and Battle
-	MM_MENU_TRACK_SELECT.rowSelected = MM_TRACK_SEL_BACKUP;
+	MM_MENU_TRACK_SELECT.rowSelected = trackSelBackup;
 
 	// 12 frames when moving between selection
 	MM_TRACK_TRANSITION_FRAME = MM_TRACK_SELECT_TRANSITION_FRAMES;
@@ -470,16 +470,16 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 	{
 	case ENTERING_MENU:
 	{
-		s32 errorMessagePosIndex = 1;
+		s32 posIndex = 1;
 		register struct TransitionMeta *enteringTransitions CTR_PSX_REGISTER("$4");
 		register u32 enteringFramePage CTR_PSX_REGISTER("$16");
 		register s32 enteringFrame CTR_PSX_REGISTER("$5");
 		register s32 slideFrames CTR_PSX_REGISTER("$6");
 		if ((GAME_TRACKER->gameMode1 & BATTLE_MODE) != 0)
 		{
-			errorMessagePosIndex = 2;
+			posIndex = 2;
 		}
-		MM_ERROR_MESSAGE_POS_INDEX = errorMessagePosIndex;
+		errorMessagePosIndex = (s16)posIndex;
 		enteringTransitions = MM_TRACK_TRANSITIONS;
 #ifdef CTR_NATIVE
 		enteringFramePage = 0;
@@ -512,7 +512,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		MM_TRACK_TRANSITION_FRAME++;
 		if (MM_TRACK_TRANSITION_FRAME > MM_TRACK_SELECT_TRANSITION_FRAMES)
 		{
-			MM_ERROR_MESSAGE_POS_INDEX = 0;
+			errorMessagePosIndex = 0;
 			if (MM_TRACK_TRANSITION_START_AFTER_EXIT != 0)
 			{
 				if ((GAME_TRACKER->gameMode1 & BATTLE_MODE) != 0)
@@ -599,7 +599,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		asm volatile("lw %0,%%lo(" MM_TRACK_CHANGE_FRAMES_ASM_NAME ")(%1)" : "=r"(trackChangeValue) : "r"(trackStatePage), "r"(menuView));
 #endif
 		currTrack = menuView->rowSelected;
-		MM_TRACK_SEL_BACKUP = currTrack;
+		trackSelBackup = currTrack;
 		// Ignore navigation while the selected row is still moving.
 		if (trackChangeValue == 0)
 		{
@@ -763,13 +763,13 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 			}
 		trackLapMenu:
 			lapSelTransitionState = 0;
-			MM_MENU_LAP_SELECT.rowSelected = MM_USELESS_LAP_ROW_COPY;
+			MM_MENU_LAP_SELECT.rowSelected = uselessLapRowCopy;
 			if (MM_TRACK_TRANSITION_STATE == IN_MENU)
 			{
 				lapSelTransitionState = RECTMENU_ProcessInput(&MM_MENU_LAP_SELECT);
 			}
 			RECTMENU_DrawSelf(&MM_MENU_LAP_SELECT, MM_TRACK_TRANSITIONS[2].currX, MM_TRACK_TRANSITIONS[2].currY, MM_TRACK_SELECT_LAP_MENU_WIDTH);
-			MM_USELESS_LAP_ROW_COPY = MM_MENU_LAP_SELECT.rowSelected;
+			uselessLapRowCopy = MM_MENU_LAP_SELECT.rowSelected;
 			GAME_TRACKER->numLaps = MM_LAP_COUNT_BY_ROW[MM_MENU_LAP_SELECT.rowSelected].lapCount;
 			{
 				s32 lapResult;
@@ -1138,8 +1138,8 @@ trackSelectionMenuDone:
 #ifndef CTR_NATIVE
 				asm("sra %0,%0,16" : "+r"(rowNameY));
 #endif
-				MM_DRAW_LINE_WIDE_FLAGS(CTR_PSX_PAGE_LVALUE(char **, uiPage, MM_LANGUAGE_STRINGS_PAGE_OFFSET, GAME_LANGUAGE_STRINGS)[trackNameIndex], rowNameX,
-				                        rowNameY, FONT_BIG, ORANGE);
+				MM_DRAW_LINE_WIDE_FLAGS(CTR_PSX_PAGE_LVALUE(char **, uiPage, MM_LANGUAGE_STRINGS_PAGE_OFFSET, lngStrings)[trackNameIndex], rowNameX, rowNameY,
+				                        FONT_BIG, ORANGE);
 				rowDrawRectArg = &rowRect;
 				if ((MM_TRACK_CHANGE_FRAMES == 0) && (((s16)rowIndex) == MM_TRACK_SELECT_CENTER_ROW))
 				{
@@ -1173,7 +1173,7 @@ trackSelectionMenuDone:
 								ghostTextY = (s16)ghostTextYCalc;
 							}
 							ghostTextFlags = MM_FRAME_COUNTER;
-							ghostStrings = CTR_PSX_PAGE_LVALUE(char **, uiPage, MM_LANGUAGE_STRINGS_PAGE_OFFSET, GAME_LANGUAGE_STRINGS);
+							ghostStrings = CTR_PSX_PAGE_LVALUE(char **, uiPage, MM_LANGUAGE_STRINGS_PAGE_OFFSET, lngStrings);
 							ghostTextFlags &= MM_TRACK_SELECT_GHOST_FLASH_FRAME_BIT;
 							if (ghostTextFlags != 0)
 							{
@@ -1265,9 +1265,9 @@ trackSelectionMenuDone:
 					{
 #ifdef CTR_NATIVE
 						levelTitleTransition = MM_TRACK_TRANSITIONS;
-						DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_SELECT_LEVEL_SELECT], levelTitleTransition[3].currX + MM_TRACK_SELECT_TITLE_X,
+						DecalFont_DrawLine(lngStrings[LNG_SELECT_LEVEL_SELECT], levelTitleTransition[3].currX + MM_TRACK_SELECT_TITLE_X,
 						                   levelTitleTransition[3].currY + (u16)previewRect.y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
-						DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_LEVEL], levelTitleTransition[3].currX + MM_TRACK_SELECT_TITLE_X,
+						DecalFont_DrawLine(lngStrings[LNG_LEVEL], levelTitleTransition[3].currX + MM_TRACK_SELECT_TITLE_X,
 						                   levelTitleTransition[3].currY + (u16)previewRect.y + MM_TRACK_SELECT_LEVEL_TEXT_Y_STEP, FONT_BIG,
 						                   JUSTIFY_CENTER | ORANGE);
 #else

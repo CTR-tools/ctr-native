@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            13u
+#define NATIVE_CHECKPOINT_VERSION            14u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -308,6 +308,31 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {&musicLoadInProgress, (u32)sizeof(musicLoadInProgress), 0u},
     {&musicLoadStage, (u32)sizeof(musicLoadStage), 0u},
     {&lastFeedbackFrame, (u32)sizeof(lastFeedbackFrame), 0u},
+    {&ptrActiveHighScoreEntry, (u32)sizeof(ptrActiveHighScoreEntry), 0u},
+    {&lngFile, (u32)sizeof(lngFile), 0u},
+    {&instMaskHints3D, (u32)sizeof(instMaskHints3D), 0u},
+    {&ptrBigfile1, (u32)sizeof(ptrBigfile1), 0u},
+    {&AkuAkuHintState, (u32)sizeof(AkuAkuHintState), 0u},
+    {&lngStrings, (u32)sizeof(lngStrings), 0u},
+    {&videoSTR_src_vramRect, (u32)sizeof(videoSTR_src_vramRect), 0u},
+    {&boolDraw3D_AdvMask, (u32)sizeof(boolDraw3D_AdvMask), 0u},
+    {&errorMessagePosIndex, (u32)sizeof(errorMessagePosIndex), 0u},
+    {&videoSTR_dst_vramX, (u32)sizeof(videoSTR_dst_vramX), 0u},
+    {&videoSTR_dst_vramY, (u32)sizeof(videoSTR_dst_vramY), 0u},
+    {&boolSoundPaused, (u32)sizeof(boolSoundPaused), 0u},
+    {&ptrActiveMenu, (u32)sizeof(ptrActiveMenu), 0u},
+    {&advCharSelectIndex_curr, (u32)sizeof(advCharSelectIndex_curr), 0u},
+    {&advCharSelectIndex_prev, (u32)sizeof(advCharSelectIndex_prev), 0u},
+    {&uselessLapRowCopy, (u32)sizeof(uselessLapRowCopy), 0u},
+    {&trackSelBackup, (u32)sizeof(trackSelBackup), 0u},
+    {&characterSelectFlags, (u32)sizeof(characterSelectFlags), 0u},
+    {teamOfEachPlayer, (u32)sizeof(teamOfEachPlayer), 0u},
+    {&mainMenuState, (u32)sizeof(mainMenuState), 0u},
+    {&demoModeIndex, (u32)sizeof(demoModeIndex), 0u},
+    {&flags_timeTrialEndOfRace, (u32)sizeof(flags_timeTrialEndOfRace), 0u},
+    {&blank_debug_DispEnv, (u32)sizeof(blank_debug_DispEnv), 0u},
+    {battleSettings, (u32)sizeof(battleSettings), 0u},
+    {characterIDs_backup, (u32)sizeof(characterIDs_backup), 0u},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -1697,15 +1722,15 @@ internal void NativeCheckpoint_RelocateDataPointers(const struct NativeCheckpoin
 
 internal void NativeCheckpoint_RelocateLanguagePointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.lngFile);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.lngStrings);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &lngFile);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &lngStrings);
 
 	if ((sdata_static.numLngStrings > 0) && ((u32)sdata_static.numLngStrings <= NATIVE_CHECKPOINT_LNG_STRING_CAP) &&
-	    NativeCheckpoint_IsLivePointer(liveHeader, sdata_static.lngStrings))
+	    NativeCheckpoint_IsLivePointer(liveHeader, lngStrings))
 	{
 		for (s32 i = 0; i < sdata_static.numLngStrings; i++)
 		{
-			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.lngStrings[i]);
+			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &lngStrings[i]);
 		}
 	}
 }
@@ -1779,7 +1804,7 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrArray_firstXaIndex);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrArray_numSongs);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrArray_firstSongIndex);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrActiveHighScoreEntry);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrActiveHighScoreEntry);
 	for (u32 i = 0; i < len(ptrGhostTape); i++)
 	{
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrGhostTape[i]);
@@ -1806,12 +1831,12 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 	NativeCheckpoint_RelocateGhostRecording(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateHowlLists(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &sdata_static.callbackCdReadSuccess);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.instMaskHints3D);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrBigfile1);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &instMaskHints3D);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrBigfile1);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PLYROBJECTLIST);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.bossWeaponMeta);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrLoadSaveObj);
-	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &sdata_static.ptrActiveMenu);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &ptrActiveMenu);
 	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &ptrDesiredMenu);
 	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &activeSubMenu);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrPushBufferUI);

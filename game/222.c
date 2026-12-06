@@ -316,7 +316,7 @@ void AA_EndEvent_DrawMenu(void)
 					// the text fly-out.
 					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), 0x100, 0xa6, -150, 0xa6, tokenAwardFrame - AA_CTR_TEXT_FLYOUT_AWARD_OFFSET,
 					                 AA_TOKEN_AWARD_TEXT_FLY_FRAMES);
-					DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_CTR_TOKEN_AWARDED], pos.x, pos.y, FONT_BIG,
+					DecalFont_DrawLine(lngStrings[LNG_CTR_TOKEN_AWARDED], pos.x, pos.y, FONT_BIG,
 					                   (GAME_TRACKER->timer & 1) ? (s16)(JUSTIFY_CENTER | RED) : (s16)(JUSTIFY_CENTER | WHITE));
 				}
 				else
@@ -327,7 +327,7 @@ void AA_EndEvent_DrawMenu(void)
 					}
 					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), 0x264, 0xa6, 0x100, 0xa6, tokenAwardFrame - AA_CTR_TEXT_FLYIN_START_FRAME,
 					                 AA_TOKEN_AWARD_TEXT_FLY_FRAMES);
-					DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_CTR_TOKEN_AWARDED], pos.x, pos.y, FONT_BIG,
+					DecalFont_DrawLine(lngStrings[LNG_CTR_TOKEN_AWARDED], pos.x, pos.y, FONT_BIG,
 					                   (GAME_TRACKER->timer & 1) ? (s16)(JUSTIFY_CENTER | RED) : (s16)(JUSTIFY_CENTER | WHITE));
 				}
 			finish_token_award_text:
@@ -474,11 +474,11 @@ void AA_EndEvent_DrawMenu(void)
 	{
 		if (GAME_TRACKER->numPlyrCurrGame == 2)
 		{
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 100, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+			DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 100, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 		}
 		else
 		{
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+			DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 		}
 
 		// If you do not "Press X to continue"
@@ -542,7 +542,7 @@ void AA_EndEvent_DrawMenu(void)
 	goto race_lost;
 
 race_won:
-	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+	DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 	if ((AnyPlayerTap & AA_CONFIRM_BUTTON_MASK) == 0)
 	{
 		return;
@@ -644,7 +644,7 @@ race_won:
 race_lost:
 	if ((GAME_MENU_READY & AA_MENU_READY_FLAG) == 0)
 	{
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+		DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 		if ((AnyPlayerTap & AA_CONFIRM_BUTTON_MASK) != 0)
 		{
@@ -794,9 +794,9 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 
 	UI_DrawRaceClock(pos.x, pos.y, UI_RACE_CLOCK_SHOW_RESULTS, driver);
 
-	timeBoxRect.x = (pos.x - DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_TOTAL], FONT_BIG)) + -6;
+	timeBoxRect.x = (pos.x - DecalFont_GetLineWidth(lngStrings[LNG_TOTAL], FONT_BIG)) + -6;
 	timeBoxRect.y = (pos.y - timeBoxHeight) + 0xd;
-	timeBoxRect.w = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_TOTAL], FONT_BIG) + 0x94;
+	timeBoxRect.w = DecalFont_GetLineWidth(lngStrings[LNG_TOTAL], FONT_BIG) + 0x94;
 	timeBoxRect.h = timeBoxHeight + 6;
 
 	// Draw 2D Menu rectangle background

@@ -3007,8 +3007,8 @@ struct sData
 		u16 tpage;
 	} debugFont;
 
-	// 8008d738
-	struct HighScoreEntry *ptrActiveHighScoreEntry;
+	// 8008d738: extracted to GAMEPROG.c ptrActiveHighScoreEntry
+	u8 pad_8008d738_ptrActiveHighScoreEntry[4];
 
 	// 8008d73c: extracted to SelectProfile.c unk_8008d73C_relatedToRowHighlighted
 	u8 pad_8008d73c_rowHighlighted[4];
@@ -3132,8 +3132,8 @@ struct sData
 	// 8008d854
 	void *ptrHubAlloc;
 
-	// 8008d858
-	void *lngFile;
+	// 8008d858: extracted to LOAD_LangFile.c lngFile
+	u8 pad_8008d858_lngFile[4];
 
 	// 8008d85c
 
@@ -3141,9 +3141,8 @@ struct sData
 	// replaced 3-part callback with 2-part callback
 	void (*callbackCdReadSuccess)(struct LoadQueueSlot *);
 
-	// 8008d860
-	// lock to zero, mask wont appear to give hints
-	struct Instance *instMaskHints3D;
+	// 8008d860: extracted to MainInit.c instMaskHints3D
+	u8 pad_8008d860_instMaskHints3D[4];
 
 	// 8008d864
 	b16 boolOpenWheelConfig;
@@ -3153,41 +3152,15 @@ struct sData
 	s16 WheelConfigOption;
 	s16 padding_WheelConfigOption;
 
-	// 8008d86C
-	// same as ptrBigfileCdPos_2
-	struct BigHeader *ptrBigfile1;
-
-	// 8008d870: extracted to MainFrame.c PLYROBJECTLIST
-	u8 pad_8008d870_PLYROBJECTLIST[4];
-
-	// 8008d874
-	// activated in FUN_80035e20,
-	// search for FUN_800b3f88,
-	// determines if Aku is talking, to disable
-	// on-screen text, or delay track loading
-	s16 AkuAkuHintState;
-	s16 padding_AkuAkuHintState;
-
-	// 8008d878
-	char **lngStrings;
+	// 8008d86c..8008d87b: extracted to MainMain.c / MainFrame.c / MainFrame_Services.c
+	u8 pad_8008d86c_mainBigfileHintLng[0x10];
 
 	// 8008d87c
 	s16 gamepadID_OwnerRaceWheelConfig;
 	s16 padding_gamepadID_OwnerRaceWheelConfig;
 
-
-	// 8008d880
-	RECT videoSTR_src_vramRect;
-
-	// 8008d888
-	// used by 232, talking mask that gives hints
-	s16 boolDraw3D_AdvMask;
-	s16 padding_boolDraw3D_AdvMask;
-
-	// 8008d88c
-	// error message posY choice (0,1,2) (high, mid, low)
-	s16 errorMessagePosIndex;
-	s16 unk_aftererrormessageposindex;
+	// 8008d880..8008d88f: extracted to MainFrame_Services.c / MainMain.c / MainFrame_RenderFrame.c
+	u8 pad_8008d880_videoMaskErrorState[0x10];
 
 	// 8008d890
 	int unk_8008d890;
@@ -3200,16 +3173,8 @@ struct sData
 	s16 raceWheelConfigPageIndex;
 	s16 padding_raceWheelConfigPageIndex;
 
-	// 8008d89c
-	int videoSTR_dst_vramX;
-
-	// 8008d8a0
-	// always changing cause of
-	// where each swapchain image is in RAM
-	int videoSTR_dst_vramY;
-
-	// 8008d8a4
-	int boolSoundPaused;
+	// 8008d89c..8008d8a7: extracted to MainFrame_Services.c / MainMain.c
+	u8 pad_8008d89c_videoDstSoundPaused[0xc];
 
 	// 8008d8a8
 	int memcardFileSize;
@@ -3267,59 +3232,20 @@ struct sData
 	struct MetaDataBOSS *bossWeaponMeta;
 	char data10_aaaaa[4];
 
-	// 8008d8f0..8008d907: extracted to RaceConfig.c / SubmitName.c / SelectProfile.c
-	u8 pad_8008d8f0_profileSubmitState[0x18];
-
-	// 8008d908
-	struct RectMenu *ptrActiveMenu;
-
-	// 8008d90c: extracted to RECTMENU.c framesRemainingInMenu
-	u8 pad_8008d90c_framesRemainingInMenu[4];
+	// 8008d8f0..8008d90f: extracted to RaceConfig.c / SubmitName.c / SelectProfile.c / RECTMENU.c
+	u8 pad_8008d8f0_profileMenuState[0x20];
 
 	// 8008d910
 	int unk_8008d910;
 
-	// 8008d914
-	s16 advCharSelectIndex_curr;
-	s16 padding_8008d916;
-
-	// 8008d918: extracted to TakeCupProgress.c boolSaveCupProgress
-	u8 pad_8008d918_boolSaveCupProgress[4];
-
-	// 8008d91c
-	s16 advCharSelectIndex_prev;
-	s16 padding_8008d91e;
-
-	// 8008d920
-	u16 uselessLapRowCopy;
-	s16 padding_8008d922;
-
-	// 8008d924..8008d92f: extracted to SelectProfile.c / RefreshCard.c
-	u8 pad_8008d924_desiredMenuMemcard[0xc];
-
-	// 8008d930
-	u16 trackSelBackup;
-	s16 padding_8008d932;
-
-	// 8008d934
-	// one bit for each player that has
-	// pressed X to select a character
-	u32 characterSelectFlags;
-
-	// 8008d938: extracted to TakeCupProgress.c stringIndexSaveCupProgress
-	u8 pad_8008d938_stringIndexSaveCupProgress[4];
+	// 8008d914..8008d93b: extracted to MainInit.c / TakeCupProgress.c / SelectProfile.c / RefreshCard.c
+	u8 pad_8008d914_menuSelectCupState[0x28];
 
 	// 8008d93c
 	int unk_lala[2];
 
-	// 8008d944..8008d95f: extracted to RefreshCard.c / RECTMENU.c
-	u8 pad_8008d944_memcardRectMenuState[0x1c];
-
-	// 8008d960
-	s8 teamOfEachPlayer[4];
-
-	// 8008d964..8008d96f: extracted to RefreshCard.c / SelectProfile.c
-	u8 pad_8008d964_memcardProfileFlags[0xc];
+	// 8008d944..8008d96f: extracted to RefreshCard.c / RECTMENU.c / MainInit.c / SelectProfile.c
+	u8 pad_8008d944_memcardMenuTeamState[0x2c];
 
 	// 8008d970
 	// frame timer for color animation:
@@ -3329,24 +3255,8 @@ struct sData
 	//	etc
 	int frameCounter;
 
-	// 8008d974..8008d97b: extracted to RECTMENU.c / RefreshCard.c
-	u8 pad_8008d974_holdMemcardAction[8];
-
-	// 8008d97C
-	MainMenuState mainMenuState;
-
-	// 8008d980
-	// 0 - 7
-	int demoModeIndex;
-
-	// 8008d984..8008d98b: extracted to RefreshCard.c / Timer.c
-	u8 pad_8008d984_errorTimer[8];
-
-	// 8008d98C
-	u32 flags_timeTrialEndOfRace;
-
-	// 8008d990..8008d9eb: extracted to UI_Icon.c / UI_Instance.c / UI_RenderFrame.c globals
-	u8 pad_8008d990_uiHudState[0x5c];
+	// 8008d974..8008d9eb: extracted to RECTMENU.c / RefreshCard.c / MainMain.c / MainInit.c / Timer.c / UI_*.c
+	u8 pad_8008d974_menuDemoTtUiState[0x78];
 
 	// 8008d9ec
 	SVec3 botCrashNavRot;
@@ -3372,12 +3282,8 @@ struct sData
 	// 8008da28
 	MATRIX rotXZ;
 
-	// 8008da48..8008e6d3: extracted to BOTS.c / CAM.c / CDSYS.c BSS buffers
-	u8 pad_8008da48_botsCollCdsysBss[0xc8c];
-
-
-	// 8008e6d4
-	DISPENV blank_debug_DispEnv;
+	// 8008da48..8008e6e7: extracted to BOTS.c / CAM.c / CDSYS.c / MainFrame_RenderFrame.c BSS buffers
+	u8 pad_8008da48_botsCollCdsysDispBss[0xca0];
 
 
 	// 8008e6e8: progress (0x1494 bytes), then options at 8008fb7c.
@@ -3429,17 +3335,8 @@ struct sData
 	// dumped into RAM, right here
 	char memcardBytes[0x1680];
 
-	// 8009A964: extracted to RECTMENU.c buttonHeldPerPlayer
-	u8 pad_8009a964_buttonHeldPerPlayer[0x10];
-
-	// 8009A974
-	s16 battleSettings[6];
-
-	// 8009A980
-	s16 characterIDs_backup[8];
-
-	// 8009A990..8009aa2f: extracted to RECTMENU.c / SelectProfile.c
-	u8 pad_8009a990_tapsLoadSaveIcons[0xa0];
+	// 8009a964..8009aa2f: extracted to RECTMENU.c / MainInit.c / SelectProfile.c
+	u8 pad_8009a964_menuBackupIcons[0xcc];
 
 	// 0x8009aa30..0x8009ac00
 	struct MemcardState memcard;
@@ -3591,8 +3488,6 @@ CTR_STATIC_ASSERT(OFFSETOF_SDATA(memcard) == 0x8009aa30);
 CTR_STATIC_ASSERT(OFFSETOF_DATA(rowsQuit) == 0x800841BC);
 CTR_STATIC_ASSERT(OFFSETOF_DATA(menuQuit) == 0x800841D0);
 CTR_STATIC_ASSERT(OFFSETOF_DATA(playerIconAdvMap) == 0x80086418);
-CTR_STATIC_ASSERT(OFFSETOF_SDATA(AkuAkuHintState) == 0x8008D874);
-CTR_STATIC_ASSERT(OFFSETOF_SDATA(lngStrings) == 0x8008D878);
 CTR_STATIC_ASSERT(OFFSETOF_SDATA(botCrashNavRot) == 0x8008D9EC);
 CTR_STATIC_ASSERT(OFFSETOF_SDATA(vehicleCollisionImpactStrength) == 0x8008D9F4);
 CTR_STATIC_ASSERT(OFFSETOF_SDATA(talkMaskXASamplePeak) == 0x8008D9F8);

@@ -200,25 +200,25 @@ void UI_CupStandings_InputAndDraw(void)
 
 	if ((sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
 	{
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[GAME_LEVEL_METADATA[GAME_TRACKER->levelID].name_LNG], drawPos[0], drawPos[1] + UI_CUP_STANDINGS_TITLE_Y_OFFSET,
-		                   FONT_BIG, JUSTIFY_CENTER | ORANGE);
+		DecalFont_DrawLine(lngStrings[GAME_LEVEL_METADATA[GAME_TRACKER->levelID].name_LNG], drawPos[0], drawPos[1] + UI_CUP_STANDINGS_TITLE_Y_OFFSET, FONT_BIG,
+		                   JUSTIFY_CENTER | ORANGE);
 	}
 	else if (GAME_TRACKER->cup.trackIndex == UI_CUP_STANDINGS_TRACKS_PER_CUP - 1)
 	{
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_FINAL], drawPos[0], drawPos[1] + UI_CUP_STANDINGS_TITLE_Y_OFFSET, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+		DecalFont_DrawLine(lngStrings[LNG_FINAL], drawPos[0], drawPos[1] + UI_CUP_STANDINGS_TITLE_Y_OFFSET, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 	}
 	else if ((GAME_TRACKER->gameMode2 & CUP_ANY_KIND) != 0)
 	{
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[GAME_DATA_NAME(ArcadeCups)[GAME_TRACKER->cup.cupID].lngIndex_CupName], drawPos[0],
+		DecalFont_DrawLine(lngStrings[GAME_DATA_NAME(ArcadeCups)[GAME_TRACKER->cup.cupID].lngIndex_CupName], drawPos[0],
 		                   drawPos[1] + UI_CUP_STANDINGS_TITLE_Y_OFFSET, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 	}
 	else
 	{
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[GAME_DATA_NAME(AdvCups)[GAME_TRACKER->cup.cupID].lngIndex_CupName], drawPos[0],
+		DecalFont_DrawLine(lngStrings[GAME_DATA_NAME(AdvCups)[GAME_TRACKER->cup.cupID].lngIndex_CupName], drawPos[0],
 		                   drawPos[1] + UI_CUP_STANDINGS_TITLE_Y_OFFSET, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 	}
 
-	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_STANDINGS], drawPos[0], drawPos[1], FONT_BIG, JUSTIFY_CENTER | ORANGE);
+	DecalFont_DrawLine(lngStrings[LNG_STANDINGS], drawPos[0], drawPos[1], FONT_BIG, JUSTIFY_CENTER | ORANGE);
 
 	// 24 characters, in case of other
 	// languages with longer text
@@ -226,7 +226,7 @@ void UI_CupStandings_InputAndDraw(void)
 	// TRACK 1/4, 2/4, 3/4, 4/4
 	sprintf(trackText, GAME_CUP_TRACK_FORMAT,
 
-	        GAME_LANGUAGE_STRINGS[LNG_TRACK],
+	        lngStrings[LNG_TRACK],
 
 	        // Track Index (0, 1, 2, 3) + 1
 	        CTR_PRINTF_PSX_LONG(GAME_TRACKER->cup.trackIndex + 1));
@@ -710,8 +710,7 @@ void UI_CupStandings_InputAndDraw(void)
 
 			        // If you are not in overall Cup standings
 			        ((sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_OVERALL_POINTS) == 0)) &&
-			    (DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], UI_CUP_STANDINGS_PRESS_X, UI_CUP_STANDINGS_PRESS_Y, FONT_BIG,
-			                        JUSTIFY_CENTER | ORANGE),
+			    (DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], UI_CUP_STANDINGS_PRESS_X, UI_CUP_STANDINGS_PRESS_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE),
 
 			     // If you press Cross or Circle
 			     (AnyPlayerTap & UI_CUP_STANDINGS_CONFIRM_BUTTONS) != 0))

@@ -1,5 +1,11 @@
 #include <common.h>
 
+struct BigHeader *ptrBigfile1 CTR_PSX_MATCH_SECTION(".sbss.ptrBigfile1") = NULL;
+char **lngStrings CTR_PSX_MATCH_SECTION(".sbss.lngStrings") = NULL;
+s16 boolDraw3D_AdvMask CTR_PSX_MATCH_SECTION(".sbss.boolDraw3D_AdvMask") = 0;
+s32 boolSoundPaused CTR_PSX_MATCH_SECTION(".sbss.boolSoundPaused") = 0;
+MainMenuState mainMenuState CTR_PSX_MATCH_SECTION(".bss.mainMenuState") = MAIN_MENU_TITLE;
+
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 #include <platform/native_perf.h>
 #include <platform/native_replay_scheduler.h>
@@ -18,14 +24,9 @@
 #define MAIN_GS             (sdata->gGamepads)
 #define MAIN_DRAW_SYNC_PTR  (sdata->MainDrawCb_DrawSyncPtr)
 #define MAIN_VLC_LOADED     (sdata->bool_IsLoaded_VlcTable)
-#define MAIN_BIGFILE_1      (sdata->ptrBigfile1)
-#define MAIN_LNG_STRINGS    (sdata->lngStrings)
-#define MAIN_ADV_MASK_3D    (sdata->boolDraw3D_AdvMask)
-#define MAIN_SOUND_PAUSED   (sdata->boolSoundPaused)
 #define MAIN_S_NDI_WORD     (*(const u32 *)sdata->s_ndi_needToRename)
 #define MAIN_PAUSE_STATE    (sdata->pause_state)
 #define MAIN_FRAME_COUNTER  (sdata->frameCounter)
-#define MAIN_MENU_STATE     (sdata->mainMenuState)
 #endif
 
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
@@ -167,10 +168,10 @@ static inline void Main_StateZeroBody(void)
 #endif
 
 	// Get CD Position of BIGFILE
-	MAIN_BIGFILE_1 = LOAD_ReadDirectory(BIGPATH);
+	ptrBigfile1 = LOAD_ReadDirectory(BIGPATH);
 
 	// English=1
-	LOAD_LangFile((int)MAIN_BIGFILE_1, 1);
+	LOAD_LangFile((int)ptrBigfile1, 1);
 	GAMEPROG_NewGame_OnBoot();
 	MAIN_GT->overlayIndex_null_notUsed = 0;
 
@@ -203,7 +204,7 @@ static inline void Main_StateZeroBody(void)
 	DrawSync(0);
 
 	// Load Intro TIM for "SCEA Presents" from VRAM file
-	LOAD_VramFile(MAIN_BIGFILE_1, 0x1fd, NULL, &vramSize, -1);
+	LOAD_VramFile(ptrBigfile1, 0x1fd, NULL, &vramSize, -1);
 	MainInit_VRAMDisplay();
 
 	// \SOUNDS\KART.HWL;1
@@ -233,7 +234,7 @@ static inline void Main_StateZeroBody(void)
 
 	// This loads UI textures (shared.vrm)
 	// This includes traffic lights, font, and more
-	LOAD_VramFile(MAIN_BIGFILE_1, 0x102, NULL, &vramSize, -1);
+	LOAD_VramFile(ptrBigfile1, 0x102, NULL, &vramSize, -1);
 
 	MAIN_GAME_STATE = 3;
 
@@ -307,7 +308,7 @@ int main(void)
 			MainInit_FinalizeInit(MAIN_GT);
 			GAMEPAD_GetNumConnected(MAIN_GS);
 
-			MAIN_SOUND_PAUSED = 0;
+			boolSoundPaused = 0;
 			VehBirth_EngineAudio_AllPlayers();
 
 			// 9 = intro cutscene, 10 = traffic lights, 11 = racing
@@ -402,7 +403,7 @@ int main(void)
 				// if something is being loaded
 				else
 				{
-					MAIN_LOAD_STAGE = LOAD_TenStages(gGT, stage, MAIN_BIGFILE_1);
+					MAIN_LOAD_STAGE = LOAD_TenStages(gGT, stage, ptrBigfile1);
 
 					// If just finished loading stage 9
 					if (MAIN_LOAD_STAGE == LOAD_FINISHED)
@@ -466,7 +467,7 @@ int main(void)
 				{
 					MAIN_GT->boolDemoMode = 0;
 					MAIN_GT->numPlyrNextGame = 1;
-					MAIN_MENU_STATE = MAIN_MENU_TITLE;
+					mainMenuState = MAIN_MENU_TITLE;
 					MainRaceTrack_RequestLoad(MAIN_MENU_LEVEL);
 				}
 				else if (MAIN_GS->anyoneHeldCurr != 0)
@@ -477,11 +478,11 @@ int main(void)
 
 				if (MAIN_GT->numPlyrCurrGame == 1)
 				{
-					DecalFont_DrawMultiLine(MAIN_LNG_STRINGS[LNG_DEMO_MODE_PRESS_ANY_BUTTON_TO_EXIT], 0x100, 0x23, 0x200, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
+					DecalFont_DrawMultiLine(lngStrings[LNG_DEMO_MODE_PRESS_ANY_BUTTON_TO_EXIT], 0x100, 0x23, 0x200, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
 				}
 				else
 				{
-					DecalFont_DrawMultiLine(MAIN_LNG_STRINGS[LNG_DEMO_MODE_PRESS_ANY_BUTTON_TO_EXIT], 0x100, 100, 0x200, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
+					DecalFont_DrawMultiLine(lngStrings[LNG_DEMO_MODE_PRESS_ANY_BUTTON_TO_EXIT], 0x100, 100, 0x200, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
 				}
 			}
 
@@ -519,7 +520,7 @@ int main(void)
 #endif
 
 			// if mask is talking in Adventure Hub
-			if (MAIN_ADV_MASK_3D != 0)
+			if (boolDraw3D_AdvMask != 0)
 			{
 				AH_MaskHint_Update();
 			}

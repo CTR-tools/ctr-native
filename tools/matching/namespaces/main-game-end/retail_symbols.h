@@ -4,12 +4,10 @@
 #undef GAME_TRACKER
 extern struct GameTracker *ctr_mainGameEndTracker;
 #define GAME_TRACKER ctr_mainGameEndTracker
-extern struct HighScoreEntry *ctr_mainGameEndHighScores asm("sdata_static+1996");
 extern u16 ctr_mainGameEndTropyBit asm("data+15260");
 extern u16 ctr_mainGameEndOxideBit asm("data+15264");
 extern u32 ctr_mainGameEndTropyFlash asm("data+15268");
 extern u32 ctr_mainGameEndOxideFlash asm("data+15272");
-#define MAIN_HIGH_SCORES                              ctr_mainGameEndHighScores
 #define MAIN_LOAD_PROGRESS_PAGE_AFTER(page, mode)     CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(page, "sdata_static+6012", mode)
 #define MAIN_PROGRESS_FROM_PAGE(result, page)         CTR_PSX_ADD_SYMBOL_LOW(result, page, "sdata_static+6012", &GAME_PROGRESS)
 #define MAIN_LOAD_TROPY_PAGE(page)                    CTR_PSX_LOAD_SYMBOL_PAGE(page, "data+15260")

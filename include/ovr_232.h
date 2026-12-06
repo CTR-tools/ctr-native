@@ -759,8 +759,7 @@ extern struct OverlayDATA_232 D232;
 #define AH_MASK_AUDIO_TARGET D232.maskAudioTargetVolume
 #endif
 
-#ifndef AH_HINT_MASK
-#define AH_HINT_MASK               sdata->instMaskHints3D
+#ifndef AH_MASK_ROT
 #define AH_MASK_ROT                D232.maskRot
 #define AH_MASK_POS                D232.maskPos
 #define AH_MASK_SCALE              D232.maskScale
@@ -786,7 +785,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_TRIANGLE_COLOR          D232.colorTri
 #define AH_SAVE_PRIM_OFFSETS       D232.loadSavePrimOffset
 #define AH_QUAD_COLOR              D232.colorQuad
-#define AH_HINT_VISIBLE            sdata->boolDraw3D_AdvMask
 #define AH_HINT_ID                 D232.maskHintID
 #define AH_HINT_INTERRUPTS_WARPPAD D232.maskWarppadBoolInterrupt
 #define AH_HINT_MODEL              sdata->modelMaskHints3D
@@ -795,7 +793,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_MASK_OFFSET_ROT         D232.maskOffsetRot
 #define AH_MASK_HINT_POSITIONS     D232.maskHintOffsets.pos
 #define AH_MASK_HINT_ROTATIONS     D232.maskHintOffsets.rot
-#define AH_ACTIVE_MENU             sdata->ptrActiveMenu
 #define AH_SAVE_MENU               data.menuGreenLoadSave
 #define AH_SAVE_CAMERA_ROT         D232.saveObjCameraOffset
 #define AH_SAVE_OBJECT_NAME        R232.s_saveobj
@@ -832,7 +829,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_MASK_COOLDOWN           D232.maskCooldown
 #define AH_LOAD_IN_PROGRESS        sdata->load_inProgress
 #define AH_MENU_EDGE_COLOR         sdata->battleSetup_Color_UI_1
-#define AH_HINT_STATE              sdata->AkuAkuHintState
 #define AH_BOSS_CHALLENGE_TEXT     data.lng_challenge
 #define AH_LEVEL_METADATA          data.metaDataLEV
 #define AH_WARP_CUPS               data.AdvCups

@@ -179,7 +179,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			if (strncmp(GAME_TRACKER->levelName, garagePrefix, LOAD_LEVEL_PREFIX_GARAGE_LENGTH) == 0)
 			{
 				GAME_TRACKER->numPlyrCurrGame = 1;
-				GAME_MAIN_MENU_STATE = MAIN_MENU_ADVENTURE;
+				mainMenuState = MAIN_MENU_ADVENTURE;
 			}
 		}
 		else if (CTR_PSX_WITH_RETAIL_PAGE(prefixPage, RETAIL_LOAD_PREFIX_PAGE, RETAIL_LOAD_PREFIX_HUB_LOW, GAME_LEVEL_PREFIX_HUB,
@@ -362,7 +362,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		// If in main menu (character selection, track selection, any part of it)
 		if ((GAME_TRACKER->gameMode1 & MAIN_MENU) != 0)
 		{
-			switch (GAME_MAIN_MENU_STATE)
+			switch (mainMenuState)
 			{
 			case MAIN_MENU_ADVENTURE:
 			{

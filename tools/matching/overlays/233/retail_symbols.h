@@ -16,11 +16,8 @@
 #define CS_BOSS_MODELS            cs_bossModels
 #define CS_BIGFILE_HEADER         cs_bigfileHeader
 #define CS_LOAD_IN_PROGRESS       cs_loadInProgress
-#define CS_MAIN_MENU_STATE        cs_mainMenuState
 #define CS_QUEUE_READY            cs_queueReady
 #define CS_QUEUE_LENGTH           cs_queueLength
-#define CS_GARAGE_CURRENT         cs_garageCurrent
-#define CS_GARAGE_PREVIOUS        cs_garagePrevious
 #define CS_FRAME_COUNTER_LOW      cs_frameCounterLow
 
 #define CS_OPCODE_META_TABLE      cs_opcodeMetaTable
@@ -158,11 +155,8 @@ extern __typeof__(D233.podiumPrizeDropReady) cs_podiumPrizeDropReady asm("R233+4
 extern __typeof__(D233.cutsceneState) cs_cutsceneState asm("R233+48516");
 extern struct BigHeader *cs_bigfileHeader asm("sdata_static+304");
 extern s32 cs_loadInProgress asm("sdata_static+312");
-extern MainMenuState cs_mainMenuState asm("sdata_static+2576");
 extern __typeof__(sdata_static.queueReady) cs_queueReady asm("sdata_static+308");
 extern __typeof__(sdata_static.queueLength) cs_queueLength asm("sdata_static+310");
-extern __typeof__(sdata_static.advCharSelectIndex_curr) cs_garageCurrent asm("sdata_static+2472");
-extern __typeof__(sdata_static.advCharSelectIndex_prev) cs_garagePrevious asm("sdata_static+2480");
 // Only the low half of the full frame counter is read here.
 extern u16 cs_frameCounterLow asm("sdata_static+2564");
 

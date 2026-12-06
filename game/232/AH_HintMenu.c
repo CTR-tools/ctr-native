@@ -33,8 +33,8 @@ void AH_HintMenu_MaskPosRot(void)
 {
 	struct Instance *mask;
 
-	ConvertRotToMatrix(&AH_HINT_MASK->matrix, &AH_MASK_ROT);
-	mask = AH_HINT_MASK;
+	ConvertRotToMatrix(&instMaskHints3D->matrix, &AH_MASK_ROT);
+	mask = instMaskHints3D;
 
 	// Set position
 	mask->matrix.t[0] = AH_MASK_POS.x;
@@ -120,11 +120,11 @@ void AH_HintMenu_MenuProc(struct RectMenu *inputMenu)
 					b16 morePlayers;
 					struct Instance *drawInst;
 					struct Instance *inst;
-					AH_HINT_MASK = VehTalkMask_Init();
+					instMaskHints3D = VehTalkMask_Init();
 					AH_MASK_COOLDOWN = AH_HINTMENU_VIEW_COOLDOWN_FRAMES;
-					VehTalkMask_PlayXA(AH_HINT_MASK, (s16)((AH_MASK_HINT_INDICES[hintsFound[menu->rowSelected]] - AH_HINTMENU_HINT_LNG_FIRST) / 2));
+					VehTalkMask_PlayXA(instMaskHints3D, (s16)((AH_MASK_HINT_INDICES[hintsFound[menu->rowSelected]] - AH_HINTMENU_HINT_LNG_FIRST) / 2));
 					AH_HintMenu_MaskPosRot();
-					inst = AH_HINT_MASK;
+					inst = instMaskHints3D;
 					gGT = GAME_TRACKER;
 					// The talking mask belongs only to the UI viewport.
 					INST_GETIDPP(inst)[0].pushBuffer = &gGT->pushBuffer_UI;
@@ -155,9 +155,9 @@ void AH_HintMenu_MenuProc(struct RectMenu *inputMenu)
 			RECTMENU_ClearInput();
 		}
 		if ((s16)VehPickupItem_MaskBoolGoodGuy(GAME_TRACKER->drivers[0]))
-			title = &GAME_LANGUAGE_STRINGS[LNG_AKU_AKU_HINTS_MENU];
+			title = &lngStrings[LNG_AKU_AKU_HINTS_MENU];
 		else
-			title = &GAME_LANGUAGE_STRINGS[LNG_AKU_AKU_HINTS_MENU + 1];
+			title = &lngStrings[LNG_AKU_AKU_HINTS_MENU + 1];
 		DecalFont_DrawLine(*title, 0x100, 0x2c, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 		if (AH_HINT_MENU_SCROLL + visibleRows <= menu->rowSelected)
 			AH_HINT_MENU_SCROLL = menu->rowSelected - visibleRows + 1;
@@ -182,7 +182,7 @@ void AH_HintMenu_MenuProc(struct RectMenu *inputMenu)
 				else
 					rowLngIndex = LNG_HINT_EXIT;
 				rowPosY = menuHeight + 0x40;
-				DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[rowLngIndex], 0x100, rowPosY, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+				DecalFont_DrawLine(lngStrings[rowLngIndex], 0x100, rowPosY, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 				menuHeight += 0x10;
 				i++;
 			} while (i < visibleRows);
@@ -232,10 +232,10 @@ void AH_HintMenu_MenuProc(struct RectMenu *inputMenu)
 			RECTMENU_ClearInput();
 			VehTalkMask_End();
 		}
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[lngIndex], 0x100, 0x2c, FONT_BIG, JUSTIFY_CENTER | ORANGE);
-		textHeight = DecalFont_DrawMultiLine(GAME_LANGUAGE_STRINGS[lngIndex + 1], 0x96, 0x3f, 0x14e, 2, 0);
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_HINT_EXIT], 0x100, textHeight + 0x4f, FONT_BIG, JUSTIFY_CENTER | ORANGE);
-		exitBoxWidth = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_HINT_EXIT], 1) + 6;
+		DecalFont_DrawLine(lngStrings[lngIndex], 0x100, 0x2c, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+		textHeight = DecalFont_DrawMultiLine(lngStrings[lngIndex + 1], 0x96, 0x3f, 0x14e, 2, 0);
+		DecalFont_DrawLine(lngStrings[LNG_HINT_EXIT], 0x100, textHeight + 0x4f, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+		exitBoxWidth = DecalFont_GetLineWidth(lngStrings[LNG_HINT_EXIT], 1) + 6;
 		box.x = 0xff - exitBoxWidth / 2;
 		box.w = exitBoxWidth;
 		box.y = textHeight + 0x4e;

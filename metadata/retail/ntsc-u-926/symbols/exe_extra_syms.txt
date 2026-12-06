@@ -327,15 +327,6 @@
 8008d65c veh_maskThreadAlive
 8008d668 __CTOR_LIST__
 8008d668 _bss_start
-8008d86c ctr_mainFrameBigfile1
-8008d86c ctr_main_bigfile1
-8008d878 ctr_mainFrameLanguageStrings
-8008d878 ctr_mainFreezeLanguageStrings
-8008d878 ctr_main_lngStrings
-8008d888 ctr_main_boolDraw3DAdvMask
-8008d89c ctr_mainFrameVideoDstX
-8008d8a0 ctr_mainFrameVideoDstY
-8008d8a4 ctr_main_boolSoundPaused
 8008d9ec veh_botCrashNavRotArg
 8008da00 veh_talkMaskDead
 8008da04 psxCrt0SavedRa

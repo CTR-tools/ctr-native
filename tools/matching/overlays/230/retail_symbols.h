@@ -12,7 +12,6 @@
 #define MM_REQUEST_LEVEL              mm_mainRaceTrackRequestLoad
 #define MM_BIGFILE_HEADER             mm_bigfileHeader
 #define MM_GAME_UNLOCKS               mm_gameUnlocks
-#define MM_CHARACTER_IDS_BACKUP       mm_characterIDsBackup
 #define MM_DEFAULT_CHARACTER_ID_WORDS mm_defaultCharacterIDWords
 #define MM_TITLE_OBJECT               mm_titleObject
 #define MM_TITLE_INTRO_FRAME          mm_titleIntroFrame
@@ -44,9 +43,6 @@
 #define MM_ARCADE_TRACKS_PAGE_OFFSET   0x53b0
 #define MM_DESIRED_MENU_INDEX          mm_desiredMenuIndex
 #define MM_TITLE_MENU_TRANSITION_FRAME mm_titleMenuTransitionFrame
-#define MM_MAIN_MENU_STATE             mm_mainMenuState
-#define MM_DEMO_MODE_INDEX             mm_demoModeIndex
-#define MM_ACTIVE_MENU                 mm_activeMenu
 #define MM_MENU_FOUR_ADV_PROFILES      mm_menuFourAdvProfiles
 #define MM_CHEATS                      mm_cheats
 #define MM_CHEAT_BUTTON_HISTORY        mm_cheatButtonHistory
@@ -104,7 +100,6 @@
 #define MM_CUP_DIFFICULTY_SPEED        mm_cupDifficultySpeed
 #define MM_LANGUAGE_STRINGS_PAGE_OFFSET -0x2788
 #define MM_CHARACTER_SELECT_TRANSITION_STATE mm_characterSelectTransitionState
-#define MM_CHARACTER_SELECT_FLAGS mm_characterSelectFlags
 #define MM_CHARACTER_SELECT_TRANSITION_FRAME mm_characterSelectTransitionFrame
 #define MM_CHARACTER_SELECT_MENU_STATE mm_characterSelectMenuState
 #define MM_CHARACTER_MENU_ID mm_characterMenuID
@@ -124,10 +119,7 @@
 #define MM_TRACK_VIDEO_MEM_ALLOCATED mm_trackVideoMemAllocated
 #define MM_TRACK_VIDEO_STATE_CURR mm_trackVideoStateCurr
 #define MM_TRACK_VIDEO_STATE_PREV mm_trackVideoStatePrev
-#define MM_VIDEO_STR_SRC_X mm_videoStrSrcX
-#define MM_VIDEO_STR_DST_X mm_videoStrDstX
-#define MM_VIDEO_STR_DST_Y mm_videoStrDstY
-#define MM_VIDEO_STR_SRC_RECT_ASM_NAME "sdata_static+2324"
+#define MM_VIDEO_STR_SRC_RECT_ASM_NAME                    "videoSTR_src_vramRect"
 #define MM_VIDEO_STR_SRC_RECT_PAGE_OFFSET -10112
 #define MM_VIDEO_COLOR mm_videoColor
 #define MM_VIDEO_ST_CD_INTERRUPT (*(u32 *)0x8009ebf8)
@@ -196,7 +188,6 @@
 #define MM_TRACK_TRANSITION_FRAME_PAGE_OFFSET 0x59b2
 #define MM_TRACK_CURRENT_TRACK mm_trackCurrentTrack
 #define MM_TRACK_CURRENT_TRACK_ASM_NAME "D230+5316"
-#define MM_TRACK_SEL_BACKUP mm_trackSelBackup
 #define MM_BATTLE_TRACKS mm_battleTracks
 #define MM_BATTLE_TRACKS_PAGE_OFFSET 0x54d0
 #define MM_TRACK_CHANGE_FRAMES mm_trackChangeFrames
@@ -234,7 +225,6 @@
 #define MM_BATTLE_TRANSITION_START_AFTER_EXIT mm_battleTransitionStartAfterExit
 #define MM_BATTLE_TRANSITION_FRAME mm_battleTransitionFrame
 #define MM_BATTLE_MENU_ARRAY mm_battleMenuArray
-#define MM_BATTLE_SETTINGS mm_battleSettings
 #define MM_MENU_BATTLE_TYPE mm_menuBattleType
 #define MM_MENU_BATTLE_LENGTH_LIFE_TIME mm_menuBattleLengthLifeTime
 #define MM_MENU_BATTLE_LENGTH_POINTS mm_menuBattleLengthPoints
@@ -260,7 +250,6 @@
 #define MM_BATTLE_ROW_HIGHLIGHTED_UNSIGNED mm_battleRowHighlightedUnsigned
 #define MM_BATTLE_WEAPON_HIGHLIGHTED mm_battleWeaponHighlighted
 #define MM_BATTLE_WEAPON_HIGHLIGHTED_PAGE_OFFSET -11212
-#define MM_BATTLE_TEAM_OF_EACH_PLAYER mm_battleTeamOfEachPlayer
 #define MM_HIGHSCORE_MENU mm_highScoreMenu
 #define MM_HIGHSCORE_TARGET_TRACK mm_highScoreTargetTrack
 #define MM_HIGHSCORE_TRANSITION_STATE mm_highScoreTransitionState
@@ -296,8 +285,6 @@
 #define MM_LEVEL_METADATA_PAGE_OFFSET_ASM "0x3a80"
 #define MM_ARCADE_CUPS mm_arcadeCups
 #define MM_ARCADE_CUPS_ASM_NAME "data+14248"
-#define MM_ERROR_MESSAGE_POS_INDEX mm_errorMessagePosIndex
-#define MM_USELESS_LAP_ROW_COPY mm_uselessLapRowCopy
 #define MM_MENU_ROW_HIGHLIGHT_NORMAL_PAGE_OFFSET -0x26b4
 #define MM_DECALHUD_DRAW_POLY_GT4 mm_decalHudDrawPolyGT4
 #define MM_DECALHUD_ARROW_2D mm_decalHudArrow2D
@@ -359,7 +346,6 @@ extern void mm_cupSelectDrawTrack(struct Icon *icon, s32 posX, s32 posY,
 extern u32 mm_gameUnlocks[GAME_PROGRESS_UNLOCK_WORD_COUNT] asm("sdata_static+6016");
 extern void mm_mainRaceTrackRequestLoad(s32 levelID) asm("MainRaceTrack_RequestLoad");
 extern struct BigHeader *mm_bigfileHeader asm("sdata_static+304");
-extern s16 mm_characterIDsBackup[8] asm("sdata_static+55828");
 extern const u32 mm_defaultCharacterIDWords[2] asm("R230+36");
 extern struct Title *mm_titleObject asm("D230+5308");
 extern u16 mm_titleIntroFrame asm("D230+5424");
@@ -387,9 +373,6 @@ extern struct TransitionMeta mm_titleTransitions[TITLE_TRANSITION_COUNT] asm("D2
 extern struct MainMenu_LevelRow mm_arcadeTracks[0x12] asm("D230+3788");
 extern s16 mm_desiredMenuIndex asm("D230+5372");
 extern s16 mm_titleMenuTransitionFrame asm("D230+5468");
-extern MainMenuState mm_mainMenuState asm("sdata_static+2576");
-extern s16 mm_demoModeIndex asm("sdata_static+2580");
-extern struct RectMenu *mm_activeMenu asm("sdata_static+2460");
 extern struct RectMenu mm_menuFourAdvProfiles asm("data+20968");
 extern struct MainMenuCheatCode mm_cheats[MM_CHEAT_COUNT] asm("D230+1024");
 extern u32 mm_cheatButtonHistory[MM_CHEAT_BUTTON_HISTORY_COUNT] asm("D230+2080");
@@ -422,7 +405,6 @@ extern s16 mm_characterSelectLayoutDriverPosZ[6] asm("D230+2244");
 extern s16 mm_characterSelectLayoutDriverPosY[6] asm("D230+2256");
 extern s16 mm_characterSelectLayoutTextY[6] asm("D230+2268");
 extern struct TransitionMeta *mm_characterSelectTransitionByPlayerCount[4] asm("D230+3692");
-extern u16 mm_characterSelectFlags asm("sdata_static+2504");
 extern s16 mm_characterSelectTransitionFrame asm("D230+5472");
 extern s16 mm_characterSelectMenuState asm("D230+5436");
 extern s16 mm_characterMenuID[0x10] asm("D230+3024");
@@ -444,9 +426,6 @@ extern s16 mm_trackVideoPreviewFrames asm("D230+5328");
 extern s16 mm_trackVideoMemAllocated asm("D230+5330");
 extern s16 mm_trackVideoStateCurr asm("D230+5332");
 extern s16 mm_trackVideoStatePrev asm("D230+5334");
-extern s16 mm_videoStrSrcX asm("sdata_static+2324");
-extern s16 mm_videoStrDstX asm("sdata_static+2352");
-extern s16 mm_videoStrDstY asm("sdata_static+2356");
 extern Color mm_videoColor asm("D230+4316");
 extern s32 mm_videoLoopStartBackloc asm("V230+0");
 extern s32 mm_videoLoopEndBackloc asm("V230+4");
@@ -489,7 +468,6 @@ extern s16 mm_trackLapBoxOpen asm("D230+5320");
 extern s16 mm_trackTransitionState asm("D230+5322");
 extern s16 mm_trackTransitionFrame asm("D230+5326");
 extern s16 mm_trackCurrentTrack asm("D230+5316");
-extern s16 mm_trackSelBackup asm("sdata_static+2500");
 extern struct MainMenu_LevelRow mm_battleTracks[7] asm("D230+4076");
 extern s32 mm_trackChangeFrames asm("D230+5312");
 extern s16 mm_trackChangeDirection asm("D230+5318");
@@ -514,7 +492,6 @@ extern s16 mm_battleTransitionState asm("D230+5342");
 extern s16 mm_battleTransitionStartAfterExit asm("D230+5344");
 extern s16 mm_battleTransitionFrame asm("D230+5346");
 extern struct RectMenu *mm_battleMenuArray[5] asm("D230+4952");
-extern s16 mm_battleSettings[6] asm("sdata_static+55816");
 extern struct RectMenu mm_menuBattleType asm("D230+4580");
 extern struct RectMenu mm_menuBattleLengthLifeTime asm("D230+4648");
 extern struct RectMenu mm_menuBattleLengthPoints asm("D230+4784");
@@ -535,7 +512,6 @@ extern s16 mm_battleRowHighlighted asm("sdata_static+1222");
 extern s16 mm_battleRowHighlightedUpdate asm("sdata_static+1222");
 extern u16 mm_battleRowHighlightedUnsigned asm("sdata_static+1222");
 extern s16 mm_battleWeaponHighlighted asm("sdata_static+1224");
-extern u8 mm_battleTeamOfEachPlayer[4] asm("sdata_static+2548");
 extern struct RectMenu mm_highScoreMenu asm("D230+5256");
 extern s16 mm_highScoreTargetTrack asm("D230+5300");
 extern s16 mm_highScoreTransitionState asm("D230+5348");
@@ -558,8 +534,6 @@ extern struct RectMenu mm_menuQueueLoadTrack asm("data+20724");
 extern char mm_loadedGhostData[0x18] asm("R230+84");
 extern struct MetaDataLEV mm_levelMetadata[0x41] asm("data+12512");
 extern __typeof__(data.ArcadeCups) mm_arcadeCups asm("data+14248");
-extern s16 mm_errorMessagePosIndex asm("sdata_static+2336");
-extern u16 mm_uselessLapRowCopy asm("sdata_static+2484");
 // NOTE(aalhendi): These retail call sites prepare full-width scalar arguments.
 // The callee consumes their low 16 bits; this alias prevents caller-side
 // truncation without changing DecalFont_DrawLine's canonical declaration.

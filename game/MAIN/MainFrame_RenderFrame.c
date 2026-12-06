@@ -1,9 +1,12 @@
 #include <common.h>
 #include <ctr_trig.h>
 
-#ifndef MAIN_FRAME_ACTIVE_MENU
-#define MAIN_FRAME_ACTIVE_MENU (sdata->ptrActiveMenu)
-#endif
+s16 errorMessagePosIndex CTR_PSX_MATCH_SECTION(".sbss.errorMessagePosIndex") = 0;
+DISPENV blank_debug_DispEnv CTR_PSX_MATCH_SECTION(".bss.blank_debug_DispEnv") = {0};
+// NOTE(aalhendi): MainFrame_RenderFrame shared the retail MAIN TU, so these scalars use $gp.
+extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
+extern s16 videoSTR_dst_vramX CTR_PSX_MATCH_SECTION(".sbss");
+extern s16 videoSTR_dst_vramY CTR_PSX_MATCH_SECTION(".sbss");
 
 #ifndef MAIN_FRAME_PULSE_COUNTER
 #define MAIN_FRAME_PULSE_COUNTER ((s16)GAME_FRAME_COUNTER_LOW)
@@ -17,10 +20,8 @@
 #define MAIN_FRAME_LOD               (sdata->LOD)
 #endif
 
-#ifndef MAIN_FRAME_VIDEO_SOURCE_RECT
-#define MAIN_FRAME_VIDEO_SOURCE_RECT     (sdata->videoSTR_src_vramRect)
+#ifndef MAIN_FRAME_DEBUG_DISPLAY_ENABLED
 #define MAIN_FRAME_DEBUG_DISPLAY_ENABLED (sdata->boolDebugDispEnv)
-#define MAIN_FRAME_BLANK_DISPLAY_ENV     (sdata->blank_debug_DispEnv)
 #endif
 
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
@@ -898,7 +899,7 @@ static __inline__ void RenderFMV(void)
 	{
 		MM_Video_CheckIfFinished(1);
 
-		MoveImage(&MAIN_FRAME_VIDEO_SOURCE_RECT, MAIN_FRAME_VIDEO_DST_X, MAIN_FRAME_VIDEO_DST_Y);
+		MoveImage(&videoSTR_src_vramRect, videoSTR_dst_vramX, videoSTR_dst_vramY);
 
 		DrawSync(0);
 	}
@@ -942,7 +943,7 @@ static __inline__ void RenderSubmit(struct GameTracker *gGT)
 		GAME_TRACKER->unk1cc4[5] = displayClock;
 
 		if ((debugFlags & 1) != 0)
-			PutDispEnv(&MAIN_FRAME_BLANK_DISPLAY_ENV);
+			PutDispEnv(&blank_debug_DispEnv);
 		else
 			PutDispEnv(&gGT->frontBuffer->dispEnv);
 		PutDrawEnv(&gGT->frontBuffer->drawEnv);
@@ -989,7 +990,7 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 		skipMainMenuTopLevel = false;
 		if (LOAD_IsOpen_MainMenu())
 		{
-			activeMenu = MAIN_FRAME_ACTIVE_MENU;
+			activeMenu = ptrActiveMenu;
 			if (activeMenu == (&D230.menuMainMenu))
 			{
 				u32 menuHierarchy = activeMenu->state & 0x10;
@@ -1007,7 +1008,7 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 		if (skipMainMenuTopLevel != 0)
 			goto DrawFinalLap;
 
-		posY = (u16)MAIN_FRAME_ERROR_POS_Y[sdata->errorMessagePosIndex];
+		posY = (u16)MAIN_FRAME_ERROR_POS_Y[errorMessagePosIndex];
 		windowHeight = 14;
 		if ((GAMEPADS->slotBuffer[0].controller.controllerData == (PAD_ID_MULTITAP << 4)) || (GAME_TRACKER->numPlyrNextGame > 2))
 		{
@@ -1023,16 +1024,16 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 			struct ControllerPacket *packet = GAMEPADS->gamepad[i].ptrControllerPacket;
 			if ((packet == 0) || (packet->plugged != PLUGGED))
 			{
-				DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[MAIN_FRAME_UNPLUGGED_INDICES[i + lngArrStart]], 0x100, (s16)posY, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
+				DecalFont_DrawLine(lngStrings[MAIN_FRAME_UNPLUGGED_INDICES[i + lngArrStart]], 0x100, (s16)posY, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
 				windowHeight += 8;
 				posY += 8;
 			}
 		}
 
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PLEASE_INSERT_A_CONTROLLER], 0x100, (s16)posY, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
+		DecalFont_DrawLine(lngStrings[LNG_PLEASE_INSERT_A_CONTROLLER], 0x100, (s16)posY, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
 
 		controllerWindow.x = -20;
-		controllerWindow.y = (s16)((u16)MAIN_FRAME_ERROR_POS_Y[sdata->errorMessagePosIndex] - 3);
+		controllerWindow.y = (s16)((u16)MAIN_FRAME_ERROR_POS_Y[errorMessagePosIndex] - 3);
 		controllerWindow.w = 552;
 		controllerWindow.h = (s16)windowHeight;
 		RECTMENU_DrawInnerRect(&controllerWindow, 1, GAME_TRACKER->backBuffer->otMem.uiOT);
@@ -1076,8 +1077,8 @@ DrawFinalLap:
 			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&finalLapPosition), (s16)startX, (s16)posY, (s16)endX, (s16)posY, textTimer, 10);
 		}
 
-		DecalFont_DrawLineOT(GAME_LANGUAGE_STRINGS[LNG_FINAL_LAP], finalLapPosition.x, finalLapPosition.y, FONT_BIG, JUSTIFY_CENTER | ORANGE,
-		                     GAME_TRACKER->pushBuffer[i].ptrOT);
+		DecalFont_DrawLineOT(lngStrings[LNG_FINAL_LAP], finalLapPosition.x, finalLapPosition.y, FONT_BIG, JUSTIFY_CENTER | ORANGE,
+			                 GAME_TRACKER->pushBuffer[i].ptrOT);
 		MAIN_FRAME_FINAL_LAP_TIMERS[i]--;
 	}
 }
@@ -1106,12 +1107,12 @@ DrawFinalLap:
 		}
 	}
 
-	if ((MAIN_FRAME_ACTIVE_MENU != 0) || ((GAME_TRACKER->gameMode1 & END_OF_RACE) != 0))
+	if ((ptrActiveMenu != 0) || ((GAME_TRACKER->gameMode1 & END_OF_RACE) != 0))
 	{
 		RECTMENU_CollectInput();
 	}
 
-	if (MAIN_FRAME_ACTIVE_MENU != 0)
+	if (ptrActiveMenu != 0)
 	{
 		if (sdata->Loading.stage == LOAD_IDLE)
 		{

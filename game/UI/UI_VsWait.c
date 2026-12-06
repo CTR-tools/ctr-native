@@ -68,8 +68,8 @@ void UI_VsWaitForPressX(void)
 
 					if ((GAME_TRACKER->gameMode1 & BATTLE_MODE) != 0)
 					{
-						DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[promptLng], pushBuffer->rect.x + (pushBuffer->rect.w >> 1), pushBuffer->rect.y + 0x23,
-						                   FONT_CREDITS, JUSTIFY_CENTER | WHITE);
+						DecalFont_DrawLine(lngStrings[promptLng], pushBuffer->rect.x + (pushBuffer->rect.w >> 1), pushBuffer->rect.y + 0x23, FONT_CREDITS,
+						                   JUSTIFY_CENTER | WHITE);
 						{
 							struct GameTracker *rowTracker = GAME_TRACKER;
 							if (rowTracker->numPlyrCurrGame != 0)

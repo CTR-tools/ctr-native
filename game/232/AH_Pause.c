@@ -158,14 +158,14 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 	s32 titleX = posX + AH_PAUSE_TITLE_CENTER_X;
 	if (page->titleLng < 0)
 		lngIndex = AH_LEVEL_METADATA[page->hubID].name_LNG;
-	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[lngIndex], titleX, AH_PAUSE_TITLE_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+	DecalFont_DrawLine(lngStrings[lngIndex], titleX, AH_PAUSE_TITLE_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 	{
 		s32 colorIndex = AH_PAUSE_ARROW_COLOR_PRIMARY;
 		s16 titleWidth;
 		s32 titleHalfWidth;
 		if ((AH_FRAME_COUNTER & 4) == 0)
 			colorIndex = AH_PAUSE_ARROW_COLOR_SECONDARY;
-		titleWidth = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[lngIndex], FONT_BIG);
+		titleWidth = DecalFont_GetLineWidth(lngStrings[lngIndex], FONT_BIG);
 		titleHalfWidth = titleWidth / 2;
 		posX = (s16)posX;
 		AH_DECALHUD_ARROW_2D((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[AH_PAUSE_ICON_GROUP_HUD]))[AH_PAUSE_HUD_ICON_PAGE_ARROW],
@@ -258,11 +258,11 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 				translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + AH_PAUSE_ROW_ICON_STEP_X, AH_PAUSE_UI_COORD_SCALE);
 				translation->y = SelectProfile_UI_ConvertY(rowY + AH_PAUSE_ROW_ICON_Y, AH_PAUSE_UI_COORD_SCALE);
 			}
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[AH_LEVEL_METADATA[trackID].name_LNG], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, 0);
+			DecalFont_DrawLine(lngStrings[AH_LEVEL_METADATA[trackID].name_LNG], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, 0);
 			rowY += AH_PAUSE_ROW_STEP_Y;
 		}
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[GAME_CHARACTER_METADATA[page->characterID_Boss].name_LNG_long], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y,
-		                   FONT_BIG, WHITE);
+		DecalFont_DrawLine(lngStrings[GAME_CHARACTER_METADATA[page->characterID_Boss].name_LNG_long], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG,
+		                   WHITE);
 		if (hubID != 0)
 		{
 			Vec3 *translation;
@@ -291,8 +291,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			s16 crystalRowY = rowY + AH_PAUSE_ROW_STEP_Y;
 			// NOTE(aalhendi): Both draw calls retain this short row coordinate.
 			CTR_PSX_KEEP_VALUE_RELAXED(crystalRowY);
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[AH_LEVEL_METADATA[crystalID].name_LNG], savedPosX + textX, crystalRowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG,
-			                   PERIWINKLE);
+			DecalFont_DrawLine(lngStrings[AH_LEVEL_METADATA[crystalID].name_LNG], savedPosX + textX, crystalRowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, PERIWINKLE);
 			member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + AH_LEVEL_METADATA[crystalID].ctrTokenGroupID;
 			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, hubID + ADV_REWARD_PURPLE_TOKEN_HUB_ID_BASE))
 				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
@@ -370,13 +369,13 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			SelectProfile_PrintInteger(totals[i], (s16)(instPosX + AH_PAUSE_RELIC_TOTAL_NUMBER_X), AH_PAUSE_RELIC_TOTAL_Y, 0, 0);
 			DecalFont_DrawLine(AH_PAUSE_X_GLYPH, instPosX + AH_PAUSE_RELIC_TOTAL_X_GLYPH_X, AH_PAUSE_RELIC_TOTAL_X_GLYPH_Y, FONT_SMALL, 0);
 		}
-		sprintf(totalString, AH_PAUSE_TOTAL_FORMAT, GAME_LANGUAGE_STRINGS[LNG_TOTAL], totals[0] + totals[1] + totals[2]);
+		sprintf(totalString, AH_PAUSE_TOTAL_FORMAT, lngStrings[LNG_TOTAL], totals[0] + totals[1] + totals[2]);
 		DecalFont_DrawLine(totalString, savedPosX + AH_PAUSE_TITLE_CENTER_X, AH_PAUSE_TOTAL_TEXT_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 		break;
 	}
 	}
 	{
-		s32 width = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[lngIndex], FONT_BIG);
+		s32 width = DecalFont_GetLineWidth(lngStrings[lngIndex], FONT_BIG);
 		s32 halfWidth;
 		RECT r;
 		if ((s16)width < AH_PAUSE_TITLE_FRAME_MIN_TEXT_W)

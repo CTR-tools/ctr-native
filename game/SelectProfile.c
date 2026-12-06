@@ -236,7 +236,7 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 	}
 	else
 	{
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_EMPTY], x + 0x6c, y + 0x17, FONT_BIG, JUSTIFY_CENTER | emptyColor);
+		DecalFont_DrawLine(lngStrings[LNG_EMPTY], x + 0x6c, y + 0x17, FONT_BIG, JUSTIFY_CENTER | emptyColor);
 	}
 
 	profileRect.x = x;
@@ -499,7 +499,7 @@ void SelectProfile_DrawGhostProfile(struct GhostProfile *profile, int posX, int 
 		const Color *redColor = (const Color *)&SELECT_PROFILE_RED_COLOR;
 #endif
 
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_NOT_AVAILABLE], x + 0x64, y + 0x11, FONT_SMALL, JUSTIFY_CENTER | SILVER);
+		DecalFont_DrawLine(lngStrings[LNG_NOT_AVAILABLE], x + 0x64, y + 0x11, FONT_SMALL, JUSTIFY_CENTER | SILVER);
 #ifdef CTR_NATIVE
 		redColorStorage = ColorCode_Load(&SELECT_PROFILE_RED_COLOR);
 #endif
@@ -508,7 +508,7 @@ void SelectProfile_DrawGhostProfile(struct GhostProfile *profile, int posX, int 
 
 	if (profile != NULL)
 	{
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[GAME_LEVEL_METADATA[profile->trackID].name_LNG], x + 0x64, y + 0x1e, FONT_SMALL, JUSTIFY_CENTER | LIGHT_GREEN);
+		DecalFont_DrawLine(lngStrings[GAME_LEVEL_METADATA[profile->trackID].name_LNG], x + 0x64, y + 0x1e, FONT_SMALL, JUSTIFY_CENTER | LIGHT_GREEN);
 		DecalFont_DrawLine(RECTMENU_DrawTime(profile->trackTime), x + 0x78, y + 10, FONT_BIG, JUSTIFY_CENTER | PERIWINKLE);
 		RECTMENU_DrawPolyGT4(GAME_TRACKER->ptrIcons[GAME_CHARACTER_METADATA[profile->characterID].iconID], x + 8, y + 5, &GAME_TRACKER->backBuffer->primMem,
 		                     GAME_TRACKER->pushBuffer_UI.ptrOT, ColorCode_Load(&SELECT_PROFILE_GHOST_COLOR), ColorCode_Load(&SELECT_PROFILE_GHOST_COLOR),
@@ -516,7 +516,7 @@ void SelectProfile_DrawGhostProfile(struct GhostProfile *profile, int posX, int 
 	}
 	else
 	{
-		DecalFont_DrawLine((isLoading != 0) ? GAME_LANGUAGE_STRINGS[0x6c] : GAME_LANGUAGE_STRINGS[0xb5], x + 0x64, y + 0x11, FONT_SMALL,
+		DecalFont_DrawLine((isLoading != 0) ? lngStrings[0x6c] : lngStrings[0xb5], x + 0x64, y + 0x11, FONT_SMALL,
 		                   (isLoading != 0) ? JUSTIFY_CENTER | PERIWINKLE : JUSTIFY_CENTER | RED);
 	}
 
@@ -918,7 +918,7 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 		const s16 *subtitleTable;
 		CTR_PSX_LOAD_SYMBOL_PAGE(subtitlePage, "data+21480");
 		CTR_PSX_ADD_SYMBOL_LOW(subtitleTable, subtitlePage, "data+21480", SELECT_PROFILE_ADV_TEXT);
-		subtitleVisible = strlen(GAME_LANGUAGE_STRINGS[subtitleTable[(memcardAction * 2) + 1]]) != 0;
+		subtitleVisible = strlen(lngStrings[subtitleTable[(memcardAction * 2) + 1]]) != 0;
 	}
 	if ((s16)rowsWithEmpty >= 7)
 	{
@@ -933,8 +933,7 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 		lineGap = 0x10;
 		if (memcardAction != SELECT_PROFILE_ACTION_SAVE)
 		{
-			DecalFont_DrawMultiLine(GAME_LANGUAGE_STRINGS[LNG_INSERT_ANY_MEMORY_CARD_WITH_GHOST_DATA_IN], 0x100, 0xbe, 0x1ce, FONT_SMALL,
-			                        JUSTIFY_CENTER | color);
+			DecalFont_DrawMultiLine(lngStrings[LNG_INSERT_ANY_MEMORY_CARD_WITH_GHOST_DATA_IN], 0x100, 0xbe, 0x1ce, FONT_SMALL, JUSTIFY_CENTER | color);
 		}
 	}
 
@@ -959,7 +958,7 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 			}
 			titleColor = JUSTIFY_CENTER | color;
 			subtitleY = yBase + lineGap;
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[text[memcardAction * 2]], firstTitleX, firstTitleY, callFont, titleColor);
+			DecalFont_DrawLine(lngStrings[text[memcardAction * 2]], firstTitleX, firstTitleY, callFont, titleColor);
 		}
 	}
 	titleEndY = subtitleY;
@@ -972,7 +971,7 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 			{
 				register s16 secondFont CTR_PSX_REGISTER("$7") = titleFont;
 				titleEndY = lineGap + subtitleY;
-				DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[(text + (memcardAction * 2))[1]], secondX, secondY, secondFont, titleColor);
+				DecalFont_DrawLine(lngStrings[(text + (memcardAction * 2))[1]], secondX, secondY, secondFont, titleColor);
 			}
 		}
 	}
@@ -1049,7 +1048,7 @@ static __inline__ void SelectProfile_DrawAdvWarning(void)
 {
 	if ((memcardAction == SELECT_PROFILE_ACTION_SAVE) && (boolMemcardDataOutdated != 0))
 	{
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_DATA_ON_MEMORY_CARD_IS_OUT_OF_DATE], 0x100, 0xc3, FONT_SMALL, JUSTIFY_CENTER | RED);
+		DecalFont_DrawLine(lngStrings[LNG_DATA_ON_MEMORY_CARD_IS_OUT_OF_DATE], 0x100, 0xc3, FONT_SMALL, JUSTIFY_CENTER | RED);
 	}
 }
 
@@ -1067,17 +1066,17 @@ static __inline__ void SelectProfile_DrawAdvRows(struct RectMenu *menu, u16 colo
 	CTR_PSX_LOAD_SYMBOL_PAGE(textPage, "data+21480");
 	textOffset = memcardAction * 2;
 	CTR_PSX_ADD_SYMBOL_LOW(textTable, textPage, "data+21480", SELECT_PROFILE_ADV_TEXT);
-	titleLength = strlen(GAME_LANGUAGE_STRINGS[textTable[textOffset + 1]]);
+	titleLength = strlen(lngStrings[textTable[textOffset + 1]]);
 	titleX = 0x100;
 	CTR_PSX_OBSERVE_VALUE(titleX);
 	subtitleGap = (titleLength == 0) << 3;
 	CTR_PSX_OBSERVE_VALUE(titleLength);
 	titleColor = JUSTIFY_CENTER | color;
 
-	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[textTable[memcardAction * 2]], 0x100, subtitleGap | 0x12, FONT_BIG, titleColor);
+	DecalFont_DrawLine(lngStrings[textTable[memcardAction * 2]], 0x100, subtitleGap | 0x12, FONT_BIG, titleColor);
 	if (subtitleGap == 0)
 	{
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[textTable[(memcardAction * 2) + 1]], 0x100, 0x22, FONT_BIG, titleColor);
+		DecalFont_DrawLine(lngStrings[textTable[(memcardAction * 2) + 1]], 0x100, 0x22, FONT_BIG, titleColor);
 	}
 
 	for (i = 0; (s16)i < 4; i++)
@@ -1185,7 +1184,7 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 	}
 	if ((selectProfileMode != SELECT_PROFILE_SCREEN_GHOST) && ((s16)screen == MC_SCREEN_ERROR_NODATA) && (boolMemcardDataOutdated != 0))
 	{
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_DATA_ON_MEMORY_CARD_IS_OUT_OF_DATE], 0x100, 0xc3, FONT_SMALL, ((s16)JUSTIFY_CENTER) | RED);
+		DecalFont_DrawLine(lngStrings[LNG_DATA_ON_MEMORY_CARD_IS_OUT_OF_DATE], 0x100, 0xc3, FONT_SMALL, ((s16)JUSTIFY_CENTER) | RED);
 	}
 	if ((memcardAction == SELECT_PROFILE_ACTION_DELETE) && ((s16)firstString == 0xea))
 	{
@@ -1194,7 +1193,7 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 	CTR_PSX_LOAD_SIGNED_HALF(multiLine, descriptor, 2, CTR_PSX_PAGE_LVALUE(s16, descriptor, 2, (s16)((u32)*descriptor >> 16)));
 	if (multiLine == 0)
 	{
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[(s16)firstString], 0x108, 0x12, FONT_BIG, ((s16)JUSTIFY_CENTER) | color);
+		DecalFont_DrawLine(lngStrings[(s16)firstString], 0x108, 0x12, FONT_BIG, ((s16)JUSTIFY_CENTER) | color);
 	}
 	else
 	{
@@ -1212,7 +1211,7 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 		do
 		{
 			s32 lineIndex = (s16)i;
-			char *line = GAME_LANGUAGE_STRINGS[firstStringIndex + lineIndex];
+			char *line = lngStrings[firstStringIndex + lineIndex];
 			if (strlen(line) != 0)
 			{
 				s32 fontOffset = sizeof(s16) * FONT_BIG;
@@ -1372,7 +1371,7 @@ static __inline__ void SelectProfile_DrawAll(struct RectMenu *menu, u32 rowCount
 		if ((*SelectProfile_AllProfiles_ActionActive() != 0) && (unk8008d964 != 0) && (*SelectProfile_AllProfiles_ExitToPrevious() == 0) &&
 		    (*SelectProfile_AllProfiles_ActionDone() == 0) && (*SelectProfile_AllProfiles_TimerSaveComplete() != 0))
 		{
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_SAVE_COMPLETED], 0x108, 0x64, FONT_BIG,
+			DecalFont_DrawLine(lngStrings[LNG_SAVE_COMPLETED], 0x108, 0x64, FONT_BIG,
 			                   (((u16)SELECT_PROFILE_FRAME_COUNTER & 4) == 0) ? (s16)(JUSTIFY_CENTER | ORANGE) : (s16)(JUSTIFY_CENTER | WHITE));
 		}
 		else

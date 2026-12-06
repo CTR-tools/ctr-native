@@ -468,13 +468,12 @@ void UI_VsQuipDrawAll(void)
 				// NOTE(aalhendi): Keep each branch's formatting and draw arguments together.
 				if ((quip->flags & 1) != 0)
 				{
-					sprintf(printBuffer, GAME_LANGUAGE_STRINGS[(u16)quip->lngIndex],
-					        GAME_LANGUAGE_STRINGS[characterMetadata[d->EndOfRaceComment_characterID].name_LNG_long]);
+					sprintf(printBuffer, lngStrings[(u16)quip->lngIndex], lngStrings[characterMetadata[d->EndOfRaceComment_characterID].name_LNG_long]);
 					RECTMENU_DrawQuip(printBuffer, centerX, centerY, 0, fontType, JUSTIFY_CENTER | ORANGE, 4);
 				}
 				else
 				{
-					RECTMENU_DrawQuip(GAME_LANGUAGE_STRINGS[(u16)quip->lngIndex], centerX, centerY, 0, fontType, JUSTIFY_CENTER | ORANGE, 4);
+					RECTMENU_DrawQuip(lngStrings[(u16)quip->lngIndex], centerX, centerY, 0, fontType, JUSTIFY_CENTER | ORANGE, 4);
 				}
 			}
 		}

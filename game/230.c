@@ -8,7 +8,6 @@
 #define MM_REQUEST_LEVEL                                  MainRaceTrack_RequestLoad
 #define MM_BIGFILE_HEADER                                 (sdata_static.ptrBigfileCdPos_2)
 #define MM_GAME_UNLOCKS                                   (sdata->gameSave.progress.unlocks)
-#define MM_CHARACTER_IDS_BACKUP                           (sdata->characterIDs_backup)
 #define MM_DEFAULT_CHARACTER_ID_WORDS                     (R230.packedDefaultCharacterIDWords)
 #define MM_TITLE_OBJECT                                   (D230.titleObj)
 #define MM_TITLE_INTRO_FRAME                              (D230.titleIntroFrame)
@@ -40,9 +39,6 @@
 #define MM_ARCADE_TRACKS_PAGE_OFFSET                      0
 #define MM_DESIRED_MENU_INDEX                             (D230.desiredMenuIndex)
 #define MM_TITLE_MENU_TRANSITION_FRAME                    (D230.titleMenuTransitionFrame)
-#define MM_MAIN_MENU_STATE                                (sdata->mainMenuState)
-#define MM_DEMO_MODE_INDEX                                (sdata->demoModeIndex)
-#define MM_ACTIVE_MENU                                    (sdata_static.ptrActiveMenu)
 #define MM_MENU_FOUR_ADV_PROFILES                         (data.menuFourAdvProfiles)
 #define MM_CHEATS                                         (D230.cheats)
 #define MM_CHEAT_BUTTON_HISTORY                           (D230.cheatButtonHistory)
@@ -100,7 +96,6 @@
 #define MM_CUP_DIFFICULTY_SPEED                           (D230.cupDifficulty.speed)
 #define MM_LANGUAGE_STRINGS_PAGE_OFFSET                   0
 #define MM_CHARACTER_SELECT_TRANSITION_STATE              (D230.characterSelectTransitionState)
-#define MM_CHARACTER_SELECT_FLAGS                         (sdata->characterSelectFlags)
 #define MM_CHARACTER_SELECT_TRANSITION_FRAME              (D230.characterSelectTransitionFrame)
 #define MM_CHARACTER_SELECT_MENU_STATE                    (D230.characterSelectMenuState)
 #define MM_CHARACTER_MENU_ID                              (D230.characterMenuID)
@@ -120,9 +115,6 @@
 #define MM_TRACK_VIDEO_MEM_ALLOCATED                      (D230.trackSelect.videoMemAllocated)
 #define MM_TRACK_VIDEO_STATE_CURR                         (D230.trackSelect.videoStateCurr)
 #define MM_TRACK_VIDEO_STATE_PREV                         (D230.trackSelect.videoStatePrev)
-#define MM_VIDEO_STR_SRC_X                                (sdata_static.videoSTR_src_vramRect.x)
-#define MM_VIDEO_STR_DST_X                                (sdata_static.videoSTR_dst_vramX)
-#define MM_VIDEO_STR_DST_Y                                (sdata_static.videoSTR_dst_vramY)
 #define MM_VIDEO_STR_SRC_RECT_ASM_NAME                    ""
 #define MM_VIDEO_STR_SRC_RECT_PAGE_OFFSET                 0
 #define MM_VIDEO_COLOR                                    (D230.videoCol)
@@ -194,7 +186,6 @@
 #define MM_TRACK_TRANSITION_FRAME_PAGE_OFFSET            0
 #define MM_TRACK_CURRENT_TRACK                           (D230.trackSelect.currentTrack)
 #define MM_TRACK_CURRENT_TRACK_ASM_NAME                  ""
-#define MM_TRACK_SEL_BACKUP                              (sdata_static.trackSelBackup)
 #define MM_BATTLE_TRACKS                                 (D230.battleTracks)
 #define MM_BATTLE_TRACKS_PAGE_OFFSET                     0
 #define MM_TRACK_CHANGE_FRAMES                           (D230.trackSelect.trackChangeFrames)
@@ -232,7 +223,6 @@
 #define MM_BATTLE_TRANSITION_START_AFTER_EXIT            (D230.battleTransition.startAfterExit)
 #define MM_BATTLE_TRANSITION_FRAME                       (D230.battleTransition.frame)
 #define MM_BATTLE_MENU_ARRAY                             (D230.battleMenuArray)
-#define MM_BATTLE_SETTINGS                               (sdata_static.battleSettings)
 #define MM_MENU_BATTLE_TYPE                              (D230.menuBattleType)
 #define MM_MENU_BATTLE_LENGTH_LIFE_TIME                  (D230.menuBattleLengthLifeTime)
 #define MM_MENU_BATTLE_LENGTH_POINTS                     (D230.menuBattleLengthPoints)
@@ -258,7 +248,6 @@
 #define MM_BATTLE_ROW_HIGHLIGHTED_UNSIGNED               ((u16)sdata_static.battleSetupRowHighlighted)
 #define MM_BATTLE_WEAPON_HIGHLIGHTED                     (sdata_static.battleSetupWeaponHighlighted)
 #define MM_BATTLE_WEAPON_HIGHLIGHTED_PAGE_OFFSET         0
-#define MM_BATTLE_TEAM_OF_EACH_PLAYER                    (sdata_static.teamOfEachPlayer)
 #define MM_HIGHSCORE_MENU                                (D230.menuHighScore)
 #define MM_HIGHSCORE_TARGET_TRACK                        (D230.highScoreSelection.targetTrack)
 #define MM_HIGHSCORE_TRANSITION_STATE                    (D230.highScoreTransition.state)
@@ -294,8 +283,6 @@
 #define MM_LEVEL_METADATA_PAGE_OFFSET_ASM                ""
 #define MM_ARCADE_CUPS                                   (data.ArcadeCups)
 #define MM_ARCADE_CUPS_ASM_NAME                          ""
-#define MM_ERROR_MESSAGE_POS_INDEX                       (sdata_static.errorMessagePosIndex)
-#define MM_USELESS_LAP_ROW_COPY                          (sdata_static.uselessLapRowCopy)
 #define MM_MENU_ROW_HIGHLIGHT_NORMAL_PAGE_OFFSET         0
 #define MM_DECALHUD_DRAW_POLY_GT4(icon, x, y, primMem, ot, c0, c1, c2, c3, transparency, scale)                                                         \
 	DecalHUD_DrawPolyGT4((icon), (x), (y), (primMem), (ot), ColorCode_Load(&(c0)), ColorCode_Load(&(c1)), ColorCode_Load(&(c2)), ColorCode_Load(&(c3)), \

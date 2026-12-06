@@ -309,7 +309,7 @@ void MM_Battle_MenuProc(struct RectMenu *unused)
 	// Restore the selected row for each battle setting menu.
 	for (settingIndex = 0; settingIndex < BATTLE_SETTINGS_COUNT; settingIndex++)
 	{
-		MM_BATTLE_MENU_ARRAY[settingIndex]->rowSelected = MM_BATTLE_SETTINGS[settingIndex];
+		MM_BATTLE_MENU_ARRAY[settingIndex]->rowSelected = battleSettings[settingIndex];
 	}
 
 	if (MM_BATTLE_TRANSITION_STATE == IN_MENU)
@@ -609,11 +609,11 @@ LAB_Battle_ValidSetup:
 						MM_BATTLE_TRANSITION_STATE = EXITING_MENU;
 						for (playerIndex = 0; playerIndex < GAME_TRACKER->numPlyrNextGame; playerIndex++)
 						{
-							if (MM_BATTLE_TEAM_OF_EACH_PLAYER[playerIndex] != GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex])
+							if (teamOfEachPlayer[playerIndex] != GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex])
 							{
 								MainStats_ClearBattleVS();
 							}
-							MM_BATTLE_TEAM_OF_EACH_PLAYER[playerIndex] = GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex];
+							teamOfEachPlayer[playerIndex] = GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex];
 						}
 
 						buttonTapPerPlayer[1] = 0;
@@ -755,9 +755,9 @@ LAB_Battle_ValidSetup:
 		register s32 menuStateMask CTR_PSX_REGISTER("$23");
 		struct RectMenu *battleTypeMenu;
 		// Draw the variable-height type, length, team, and weapon panels.
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_SETUP_BATTLE], battleTransitions[BATTLE_TITLE_META_INDEX].currX + BATTLE_TITLE_X_OFFSET,
+		DecalFont_DrawLine(lngStrings[LNG_SETUP_BATTLE], battleTransitions[BATTLE_TITLE_META_INDEX].currX + BATTLE_TITLE_X_OFFSET,
 		                   battleTransitions[BATTLE_TITLE_META_INDEX].currY + BATTLE_TITLE_Y_OFFSET, FONT_BIG, (s16)BATTLE_TITLE_TEXT_FLAGS);
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_TYPE], battleTransitions[BATTLE_ROW_TYPE_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
+		DecalFont_DrawLine(lngStrings[LNG_TYPE], battleTransitions[BATTLE_ROW_TYPE_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
 		                   battleTransitions[BATTLE_ROW_TYPE_LABEL_META_INDEX].currY + BATTLE_TYPE_ROW_Y_OFFSET, FONT_BIG, BATTLE_LABEL_TEXT_FLAGS);
 		battleTypeMenu = &MM_MENU_BATTLE_TYPE;
 #ifdef CTR_NATIVE
@@ -783,7 +783,7 @@ LAB_Battle_ValidSetup:
 		RECTMENU_GetHeight(battleTypeMenu, menuHeightPtr, 0);
 		lengthRowY = ((u16)menuHeight) + BATTLE_LENGTH_ROW_Y_OFFSET;
 		afterLengthY = lengthRowY;
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_LENGTH], battleTransitions[BATTLE_ROW_LENGTH_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
+		DecalFont_DrawLine(lngStrings[LNG_LENGTH], battleTransitions[BATTLE_ROW_LENGTH_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
 		                   (battleTransitions[BATTLE_ROW_LENGTH_LABEL_META_INDEX].currY + lengthRowY) + BATTLE_LENGTH_LABEL_Y_OFFSET, FONT_BIG,
 		                   BATTLE_LABEL_TEXT_FLAGS);
 		if (battleTypeMenu->rowSelected == BATTLE_TIME_LIMIT_TYPE_ROW)
@@ -907,9 +907,9 @@ LAB_Battle_ValidSetup:
 
 		teamPanelX = BATTLE_TEAM_PANEL_START_X;
 		CTR_PSX_OBSERVE_VALUE(teamFont);
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_TEAMS], MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
-		                   (MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_LABEL_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_LABEL_Y_OFFSET, teamFont,
-		                   BATTLE_LABEL_TEXT_FLAGS);
+		DecalFont_DrawLine(lngStrings[LNG_TEAMS], MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
+			               (MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_LABEL_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_LABEL_Y_OFFSET, teamFont,
+			               BATTLE_LABEL_TEXT_FLAGS);
 		teamIndex = 0;
 		CTR_PSX_COPY_VALUE(accumulatedTeamWidth, teamIndex);
 		// Divide the team panel width among the teams currently in use.
@@ -1024,7 +1024,7 @@ LAB_Battle_ValidSetup:
 			s32 errorState;
 			register struct GameTracker *battleTracker CTR_PSX_REGISTER("$4");
 			register s32 weaponIndex CTR_PSX_REGISTER("$19");
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_WEAPONS], MM_BATTLE_TRANSITIONS[BATTLE_ROW_WEAPON_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
+			DecalFont_DrawLine(lngStrings[LNG_WEAPONS], MM_BATTLE_TRANSITIONS[BATTLE_ROW_WEAPON_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
 			                   (MM_BATTLE_TRANSITIONS[BATTLE_ROW_WEAPON_LABEL_META_INDEX].currY + weaponPanelY) + 0x1a, FONT_BIG, BATTLE_LABEL_TEXT_FLAGS);
 			flashingErrorColor = BATTLE_ERROR_COLOR_A;
 			if ((MM_FRAME_COUNTER & BATTLE_ERROR_COLOR_FRAME_BIT) != 0)
@@ -1047,8 +1047,8 @@ LAB_Battle_ValidSetup:
 			errorState = errorLine1;
 			if (errorState != 0)
 			{
-				DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[errorState], BATTLE_ERROR_TEXT_X, afterLengthY - 0xa, FONT_BIG, (int)flashingErrorColor);
-				DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[errorLine2], BATTLE_ERROR_TEXT_X, afterLengthY + 6, FONT_BIG, (int)flashingErrorColor);
+				DecalFont_DrawLine(lngStrings[errorState], BATTLE_ERROR_TEXT_X, afterLengthY - 0xa, FONT_BIG, (int)flashingErrorColor);
+				DecalFont_DrawLine(lngStrings[errorLine2], BATTLE_ERROR_TEXT_X, afterLengthY + 6, FONT_BIG, (int)flashingErrorColor);
 			}
 			else
 			{
@@ -1164,7 +1164,7 @@ LAB_Battle_ValidSetup:
 	// Preserve the selected rows for the next frame.
 	for (settingIndex = 0; settingIndex < BATTLE_SETTINGS_COUNT; settingIndex++)
 	{
-		MM_BATTLE_SETTINGS[settingIndex] = MM_BATTLE_MENU_ARRAY[settingIndex]->rowSelected;
+		battleSettings[settingIndex] = MM_BATTLE_MENU_ARRAY[settingIndex]->rowSelected;
 	}
 
 	return;

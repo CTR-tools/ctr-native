@@ -272,7 +272,7 @@ void CS_Credits_End(void)
 #endif
 	if (CS_CREDITS_ALL_BLUE != 0)
 	{
-		sdata->mainMenuState = MAIN_MENU_SCRAPBOOK;
+		mainMenuState = MAIN_MENU_SCRAPBOOK;
 		levID = SCRAPBOOK;
 		MainRaceTrack_RequestLoad(levID);
 	}

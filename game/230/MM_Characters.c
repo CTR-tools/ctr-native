@@ -647,7 +647,7 @@ void MM_Characters_BackupIDs(void)
 	{
 		// make a backup when you leave character selection,
 		// backup is restored when you go back to selection
-		MM_CHARACTER_IDS_BACKUP[driverIndex] = GAME_CHARACTER_IDS[driverIndex];
+		characterIDs_backup[driverIndex] = GAME_CHARACTER_IDS[driverIndex];
 	}
 	return;
 }
@@ -724,7 +724,7 @@ void MM_Characters_RestoreIDs(void)
 	s16 driverIndex;
 
 	// erase select bits
-	MM_CHARACTER_SELECT_FLAGS = 0;
+	characterSelectFlags = 0;
 	MM_CHARACTER_SELECT_TRANSITION_FRAME = MM_CHARACTER_SELECT_TRANSITION_FRAMES;
 	MM_CHARACTER_SELECT_MENU_STATE = ENTERING_MENU;
 
@@ -732,7 +732,7 @@ void MM_Characters_RestoreIDs(void)
 	for (driverIndex = 0; driverIndex < MM_CHARACTER_SELECT_DEFAULT_DRIVER_COUNT; driverIndex++)
 	{
 		// set character ID to the last ID you entered
-		GAME_CHARACTER_IDS[driverIndex] = MM_CHARACTER_IDS_BACKUP[driverIndex];
+		GAME_CHARACTER_IDS[driverIndex] = characterIDs_backup[driverIndex];
 	}
 
 	MM_Characters_SetMenuLayout();
@@ -945,11 +945,11 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 			goto dontDrawSelectCharacter;
 		}
 
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_SELECT_CHARACTER_SELECT],
+		DecalFont_DrawLine(lngStrings[LNG_SELECT_CHARACTER_SELECT],
 		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currX + MM_CHARACTER_SELECT_3P_TITLE_X,
 		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currY + MM_CHARACTER_SELECT_3P_SELECT_Y, FONT_BIG,
 		                   (JUSTIFY_CENTER | ORANGE));
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_CHARACTER],
+		DecalFont_DrawLine(lngStrings[LNG_CHARACTER],
 		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currX + MM_CHARACTER_SELECT_3P_TITLE_X,
 		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currY + MM_CHARACTER_SELECT_3P_CHARACTER_Y, FONT_BIG,
 		                   (JUSTIFY_CENTER | ORANGE));
@@ -964,11 +964,11 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 			goto dontDrawSelectCharacter;
 		}
 
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_SELECT_CHARACTER_SELECT],
+		DecalFont_DrawLine(lngStrings[LNG_SELECT_CHARACTER_SELECT],
 		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currX + MM_CHARACTER_SELECT_4P_TITLE_X,
 		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currY + MM_CHARACTER_SELECT_4P_SELECT_Y,
 		                   FONT_CREDITS, (JUSTIFY_CENTER | ORANGE));
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_CHARACTER],
+		DecalFont_DrawLine(lngStrings[LNG_CHARACTER],
 		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currX + MM_CHARACTER_SELECT_4P_TITLE_X,
 		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currY + MM_CHARACTER_SELECT_4P_CHARACTER_Y,
 		                   FONT_CREDITS, (JUSTIFY_CENTER | ORANGE));
@@ -978,7 +978,7 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 	// when you do NOT have a lot of characters selected
 	case MM_CHARACTER_SELECT_LAYOUT_1P_LIMITED:
 	case MM_CHARACTER_SELECT_LAYOUT_2P_LIMITED:
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_SELECT_CHARACTER],
+		DecalFont_DrawLine(lngStrings[LNG_SELECT_CHARACTER],
 		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currX + MM_CHARACTER_SELECT_LIMITED_TITLE_X,
 		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currY + MM_CHARACTER_SELECT_LIMITED_TITLE_Y,
 		                   FONT_BIG, (JUSTIFY_CENTER | ORANGE));
@@ -1015,7 +1015,7 @@ dontDrawSelectCharacter:
 
 		candidateIcon = (u16)iconPerPlayer[playerIndex];
 		navigationIconBase = iconPerPlayer;
-		MM_Characters_AnimateColors((u8 *)&playerColor, playerIndex, (int)(s16)(MM_CHARACTER_SELECT_FLAGS & (u16)(1 << playerIndex)));
+		MM_Characters_AnimateColors((u8 *)&playerColor, playerIndex, (int)(s16)(characterSelectFlags & (u16)(1 << playerIndex)));
 
 		preInputCharacterMeta = &MM_ACTIVE_CHARACTER_SELECT_META[(s16)candidateIcon];
 
@@ -1023,7 +1023,7 @@ dontDrawSelectCharacter:
 		    // If you press the D-Pad, or Cross, Square, Triangle, Circle
 		    (((button = buttonTapPerPlayer[playerIndex]) & (MM_CHARACTER_SELECT_INPUT_DPAD | MM_CHARACTER_SELECT_INPUT_MENU)) != 0))
 		{
-			playerSelectedBeforeInput = (((int)(s16)MM_CHARACTER_SELECT_FLAGS >> playerIndex) & 1U) != 0;
+			playerSelectedBeforeInput = (((int)(s16)characterSelectFlags >> playerIndex) & 1U) != 0;
 
 			// if character has not been selected by this player
 			if (!playerSelectedBeforeInput)
@@ -1212,7 +1212,7 @@ dontDrawSelectCharacter:
 					u32 selectedPlayerMask;
 
 					// this player has now selected a character
-					MM_CHARACTER_SELECT_FLAGS = MM_CHARACTER_SELECT_FLAGS | (u16)(1 << playerIndex);
+					characterSelectFlags = characterSelectFlags | (u16)(1 << playerIndex);
 
 					numPlyrNextGame = GAME_TRACKER_RELOAD()->numPlyrNextGame;
 					selectedPlayerMask = ((0xffU << numPlyrNextGame) ^ 0xffU) & 0xffU;
@@ -1221,7 +1221,7 @@ dontDrawSelectCharacter:
 					OtherFX_Play(1, 1);
 
 					// if all players have selected their characters
-					if ((u32)(int)(s16)MM_CHARACTER_SELECT_FLAGS == selectedPlayerMask)
+					if ((u32)(int)(s16)characterSelectFlags == selectedPlayerMask)
 					{
 						// exit toward cup or track selection
 						MM_CHARACTER_SELECT_EXITS_FORWARD = 1;
@@ -1251,7 +1251,7 @@ dontDrawSelectCharacter:
 				OtherFX_Play(2, 1);
 
 				// this player has de-selected their character
-				MM_CHARACTER_SELECT_FLAGS = MM_CHARACTER_SELECT_FLAGS & ~(u16)(1 << playerIndex);
+				characterSelectFlags = characterSelectFlags & ~(u16)(1 << playerIndex);
 			}
 
 			// clear input
@@ -1277,7 +1277,7 @@ dontDrawSelectCharacter:
 		drawRect.h = MM_CHARACTER_SELECT_ICON_RECT_H;
 
 		// if player has not selected a character
-		playerSelectedAfterInput = (((int)(s16)MM_CHARACTER_SELECT_FLAGS >> playerIndex) & 1U) != 0;
+		playerSelectedAfterInput = (((int)(s16)characterSelectFlags >> playerIndex) & 1U) != 0;
 
 		if (!playerSelectedAfterInput)
 		{
@@ -1336,7 +1336,7 @@ outerPlayerLoopComplete:
 					if (((s16)playerIndex == iconPerPlayer[selectedPlayerIndex]) &&
 
 					    // if player selected a character
-					    ((((int)(s16)MM_CHARACTER_SELECT_FLAGS >> selectedPlayerIndex) & 1U) != 0))
+					    ((((int)(s16)characterSelectFlags >> selectedPlayerIndex) & 1U) != 0))
 					{
 						iconColor = &MM_CHARACTER_SELECT_CHOSEN_COLOR;
 					}
@@ -1414,7 +1414,7 @@ outerPlayerLoopComplete:
 			menuPlayerIndex = playerIndex;
 			playerIcon = iconPerPlayer[menuPlayerIndex];
 			preInputCharacterMeta = &MM_ACTIVE_CHARACTER_SELECT_META[playerIcon];
-			playerSelected = (((int)(s16)MM_CHARACTER_SELECT_FLAGS >> menuPlayerIndex) & 1U) != 0;
+			playerSelected = (((int)(s16)characterSelectFlags >> menuPlayerIndex) & 1U) != 0;
 
 			// if player has not selected a character
 			if (!playerSelected)
@@ -1429,7 +1429,7 @@ outerPlayerLoopComplete:
 				MM_Characters_AnimateColors((u8 *)animatedColorPtr, menuPlayerIndex,
 
 				                            // flags of which characters are selected
-				                            (int)(s16)(MM_CHARACTER_SELECT_FLAGS & selectedPlayerFlag));
+				                            (int)(s16)(characterSelectFlags & selectedPlayerFlag));
 
 				animatedColor.r = MM_Characters_ScaleColor(animatedColor.r);
 				animatedColor.g = MM_Characters_ScaleColor(animatedColor.g);
@@ -1484,7 +1484,7 @@ outerPlayerLoopComplete:
 					fontType = FONT_SMALL;
 				}
 
-				localizedStrings = GAME_LANGUAGE_STRINGS;
+				localizedStrings = lngStrings;
 				transitionWordOffset = menuPlayerIndex * (sizeof(*driverWindowTransition) / sizeof(s16));
 				characterNameOffset = GAME_CHARACTER_METADATA[preInputCharacterMeta->characterID].name_LNG_long * sizeof(*localizedStrings);
 				characterNameSlot = (char **)(characterNameOffset + (u32)localizedStrings);
@@ -1576,12 +1576,12 @@ outerPlayerLoopComplete:
 		MM_Characters_AnimateColors((u8 *)&animatedColor, menuPlayerIndex,
 
 		                            // flags of which characters are selected
-		                            (((int)(s16)MM_CHARACTER_SELECT_FLAGS >> menuPlayerIndex) ^ 1U) & 1U);
+		                            (((int)(s16)characterSelectFlags >> menuPlayerIndex) ^ 1U) & 1U);
 
 		RECTMENU_DrawOuterRect_HighLevel(&windowRect, &animatedColor, 0, GAME_TRACKER->backBuffer->otMem.uiOT);
 
 		// if player selected a character
-		if ((((int)(s16)MM_CHARACTER_SELECT_FLAGS >> menuPlayerIndex) & 1U) != 0)
+		if ((((int)(s16)characterSelectFlags >> menuPlayerIndex) & 1U) != 0)
 		{
 			RECT r58 = windowRect;
 			s16 borderIndex;

@@ -351,7 +351,7 @@ void RaceFlag_DrawLoadingString(void)
 	oldOT = (u32 *)gGT->pushBuffer_UI.ptrOT;
 
 	gGT->pushBuffer_UI.ptrOT = gGT->otSwapchainDB[gGT->swapchainIndex];
-	loadingText = GAME_LANGUAGE_STRINGS[LNG_LOADING];
+	loadingText = lngStrings[LNG_LOADING];
 
 	// get length of "LOADING..." string
 	loadingTextBytes = strlen(loadingText);

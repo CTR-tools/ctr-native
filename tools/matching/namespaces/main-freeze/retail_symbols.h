@@ -4,9 +4,8 @@
 // NOTE(aalhendi): The linker places this scalar at _gp+832 so GCC can emit
 // and schedule the retail gp-relative tracker load before the call frame.
 #define GAME_TRACKER                      ctr_mainFreezeGameTracker
-// NOTE(aalhendi): The menu state and low-half frame-counter read use absolute
-// pages in retail, not gp-relative offsets.
-#define GAME_MAIN_MENU_STATE              ctr_mainFreezeMainMenuState
+// NOTE(aalhendi): The low-half frame-counter read uses an absolute page in
+// retail, not a gp-relative offset.
 #define GAME_FRAME_COUNTER_LOW            ctr_mainFreezeFrameCounterLow
 #define GAMEPADS                          ctr_mainFreezeGamepads
 
@@ -47,7 +46,6 @@
 // dependencies in GCC 2.8.1 and change retail argument scheduling.
 #define MAIN_FREEZE_WHEEL_CENTER_Y   ctr_mainFreezeWheelCenterY
 #define MAIN_FREEZE_DISPLAY_VALUE    ctr_mainFreezeDisplayValue
-#define MAIN_FREEZE_LANGUAGE_STRINGS ctr_mainFreezeLanguageStrings
 #define MAIN_FREEZE_NAMCO_CENTER_Y   ctr_mainFreezeNamcoCenterY
 #define MAIN_FREEZE_OPTIONS_HIGHLIGHTS      ctr_mainFreezeOptionsHighlights
 #define MAIN_FREEZE_OPTIONS_PAD_LABELS      ctr_mainFreezeOptionsPadLabels
@@ -55,7 +53,6 @@
 #define MAIN_FREEZE_OPTIONS_SLIDER_COLORS   ctr_mainFreezeOptionsSliderColors
 #define MAIN_FREEZE_OPTIONS_EDGE_COLOR      ctr_mainFreezeOptionsEdgeColor
 #include <common.h>
-extern char **ctr_mainFreezeLanguageStrings;
 extern u16 ctr_mainFreezeNamcoCenterY;
 extern s32 ctr_mainFreezeWheelCenterY;
 extern s32 ctr_mainFreezeDisplayValue;
@@ -67,7 +64,6 @@ extern __typeof__(data.Options_StringIDs_Gamepads) ctr_mainFreezeOptionsPadLabel
 extern __typeof__(data.gGT_gameMode1_VibPerPlayer) ctr_mainFreezeOptionsVibrationMasks asm("data+14700");
 extern __typeof__(data.Options_VolumeSlider_Colors) ctr_mainFreezeOptionsSliderColors asm("data+14736");
 extern u32 ctr_mainFreezeOptionsEdgeColor asm("sdata_static+1228");
-extern MainMenuState ctr_mainFreezeMainMenuState asm("sdata_static+2576");
 extern u16 ctr_mainFreezeFrameCounterLow asm("sdata_static+2564");
 extern struct RacingWheelData ctr_mainFreezeWheelData[4] asm("data+14428");
 extern struct RaceWheelConfigOption ctr_mainFreezeDeadZoneOptions[4] asm("data+14520");

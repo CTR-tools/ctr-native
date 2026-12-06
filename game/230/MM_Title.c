@@ -8,7 +8,7 @@ void MM_Title_MenuUpdate(void)
 	struct RectMenu *mainMenu;
 	const SVec2 *menuPos;
 	struct TransitionMeta *transition;
-	register MainMenuState *mainMenuState CTR_PSX_REGISTER("$2");
+	register MainMenuState *menuState CTR_PSX_REGISTER("$2");
 	register MainMenuState scrapbookState CTR_PSX_REGISTER("$3");
 
 	// 0 - watching Crash + C-T-R letters animation
@@ -102,7 +102,7 @@ HANDLE_EXITING:
 		advProfileIndex = 0xffff;
 
 		// go to adventure character select screen
-		MM_MAIN_MENU_STATE = MAIN_MENU_ADVENTURE;
+		mainMenuState = MAIN_MENU_ADVENTURE;
 
 		MM_Title_CameraReset();
 		MM_Title_KillThread();
@@ -167,7 +167,7 @@ HANDLE_EXITING:
 			GAME_TRACKER->boolDemoMode = 1;
 
 			// number of times you've seen Demo Mode
-			seenDemo = MM_DEMO_MODE_INDEX;
+			seenDemo = demoModeIndex;
 
 			GAME_TRACKER->demoCountdownTimer = TITLE_DEMO_RACE_FRAMES;
 
@@ -182,10 +182,10 @@ HANDLE_EXITING:
 
 			// get trackID from demo mode index,
 			// in order of Single Race track selection
-			cutsceneLev = MM_ARCADE_TRACKS[MM_DEMO_MODE_INDEX & TITLE_DEMO_INDEX_MASK].levID;
+			cutsceneLev = MM_ARCADE_TRACKS[demoModeIndex & TITLE_DEMO_INDEX_MASK].levID;
 
 			// increment counter
-			MM_DEMO_MODE_INDEX += 1;
+			demoModeIndex += 1;
 		}
 		goto LAB_800abfc0;
 
@@ -196,9 +196,9 @@ HANDLE_EXITING:
 		MM_Title_KillThread();
 
 		// go to scrapbook
-		mainMenuState = &MM_MAIN_MENU_STATE;
+		menuState = &mainMenuState;
 		scrapbookState = MAIN_MENU_SCRAPBOOK;
-		*mainMenuState = scrapbookState;
+		*menuState = scrapbookState;
 
 		cutsceneLev = SCRAPBOOK;
 	LAB_800abfc0:

@@ -189,7 +189,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		    : "=r"(displayData), "=r"(trackTable), "=r"(lineMetadata)
 		    : "r"(trackIndexArg));
 #endif
-		lineWidth = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[lineMetadata[displayData->levID].name_LNG], FONT_BIG);
+		lineWidth = DecalFont_GetLineWidth(lngStrings[lineMetadata[displayData->levID].name_LNG], FONT_BIG);
 	}
 
 	// Draw arrow pointing Left
@@ -368,7 +368,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	// draw track name
 	levelMetadata = MM_LEVEL_METADATA;
 	titleOffsetX = draw.posX + MM_HIGHSCORE_TITLE_X_OFFSET;
-	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[levelMetadata[displayData->levID].name_LNG],
+	DecalFont_DrawLine(lngStrings[levelMetadata[displayData->levID].name_LNG],
 	                   MM_HIGHSCORE_TRANSITIONS[MM_HIGHSCORE_TITLE_META_INDEX].currX + (s16)titleOffsetX,
 	                   MM_HIGHSCORE_TRANSITIONS[MM_HIGHSCORE_TITLE_META_INDEX].currY + (s16)(titleOffsetY = draw.posY + MM_HIGHSCORE_TITLE_Y_OFFSET), FONT_BIG,
 	                   (s16)JUSTIFY_CENTER);
@@ -524,7 +524,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		CTR_PSX_KEEP_VALUE_RELAXED(displayData);
 
 		MM_HighScore_Text3D(
-		    GAME_LANGUAGE_STRINGS[LNG_BEST_TRACK_TIMES],
+		    lngStrings[LNG_BEST_TRACK_TIMES],
 		    (s16)(((struct TransitionMeta *)sharedS1)[MM_HIGHSCORE_BEST_TRACK_META_INDEX].currX + offsetX + MM_HIGHSCORE_BEST_TRACK_LABEL_X_OFFSET),
 		    (s16)(((struct TransitionMeta *)sharedS1)[MM_HIGHSCORE_BEST_TRACK_META_INDEX].currY + offsetY + MM_HIGHSCORE_BEST_TRACK_LABEL_Y_OFFSET), FONT_SMALL,
 		    zeroValue);
@@ -537,7 +537,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		{
 			bestLapLabelY = ((struct TransitionMeta *)sharedS1)[MM_HIGHSCORE_BEST_LAP_LABEL_META_INDEX].currY + offsetY;
 			MM_HighScore_Text3D(
-			    GAME_LANGUAGE_STRINGS[LNG_BEST_LAP_TIME],
+			    lngStrings[LNG_BEST_LAP_TIME],
 			    (s16)(((struct TransitionMeta *)sharedS1)[MM_HIGHSCORE_BEST_LAP_LABEL_META_INDEX].currX + offsetX + MM_HIGHSCORE_BEST_LAP_LABEL_X_OFFSET),
 			    (s16)(bestLapLabelY + sharedS5), FONT_SMALL, 0);
 

@@ -357,7 +357,7 @@ s16 SubmitName_DrawMenu(u16 string)
 		}
 	}
 
-	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PLEASE_ENTER_YOUR_NAME], SUBMIT_NAME_TITLE_X, SUBMIT_NAME_TITLE_Y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+	DecalFont_DrawLine(lngStrings[LNG_PLEASE_ENTER_YOUR_NAME], SUBMIT_NAME_TITLE_X, SUBMIT_NAME_TITLE_Y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 	// player name
 	DecalFont_DrawLine(SUBMIT_NAME_FRAME_TRACKER(gGT)->currNameEntered, SUBMIT_NAME_TYPED_NAME_X, SUBMIT_NAME_TYPED_NAME_Y, FONT_BIG, WHITE);
@@ -395,7 +395,7 @@ s16 SubmitName_DrawMenu(u16 string)
 			register s32 saveFlags CTR_PSX_REGISTER("$2");
 			// NOTE(aalhendi): X, Y and blink remain live; strings and flags are initialized after this binding.
 			CTR_PSX_BIND_VALUE_CLOBBER(languageIndex, SUBMIT_NAME_SAVE_SCRATCHES);
-			strings = GAME_LANGUAGE_STRINGS;
+			strings = lngStrings;
 			CTR_PSX_OBSERVE_VALUE(drawX);
 			CTR_PSX_OBSERVE_VALUE(drawY);
 			CTR_PSX_OBSERVE_VALUE(strings);
@@ -427,7 +427,7 @@ s16 SubmitName_DrawMenu(u16 string)
 			CTR_PSX_OBSERVE_VALUE(drawY);
 			// NOTE(aalhendi): Retail keeps the flag carrier across the language pointer reload.
 			CTR_PSX_KEEP_VALUE_RELAXED(shiftedFlags);
-			strings = GAME_LANGUAGE_STRINGS;
+			strings = lngStrings;
 			CTR_PSX_OBSERVE_VALUE(strings);
 			cancelFlags = (s32)shiftedFlags >> 16;
 			CTR_PSX_OBSERVE_VALUE(cancelFlags);

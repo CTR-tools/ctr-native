@@ -1,5 +1,7 @@
 #include <common.h>
 
+struct HighScoreEntry *ptrActiveHighScoreEntry CTR_PSX_MATCH_SECTION(".sbss.ptrActiveHighScoreEntry") = NULL;
+
 void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 {
 	s32 goldBonus = 0;
@@ -150,7 +152,7 @@ void GAMEPROG_ResetHighScores(struct GameProgress *gameProg)
 			characterID = nameSeed;
 			characterID %= PENTA_PENGUIN;
 			seed = nameSeed;
-			strcpy(track->scoreEntry[mode][0].name, GAME_LANGUAGE_STRINGS[characters[characterID].name_LNG_short]);
+			strcpy(track->scoreEntry[mode][0].name, lngStrings[characters[characterID].name_LNG_short]);
 
 			modeIndex = mode;
 			lapOffset = modeIndex * MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE * (s32)sizeof(struct HighScoreEntry) + trackOffset;
@@ -164,7 +166,7 @@ void GAMEPROG_ResetHighScores(struct GameProgress *gameProg)
 				characterID %= PENTA_PENGUIN;
 				CTR_PSX_DEPEND_VALUE(modeIndex, k);
 
-				strcpy(track->scoreEntry[modeIndex][k + 1].name, GAME_LANGUAGE_STRINGS[characters[characterID].name_LNG_short]);
+				strcpy(track->scoreEntry[modeIndex][k + 1].name, lngStrings[characters[characterID].name_LNG_short]);
 				entryBase = (u8 *)progress + (k * (s32)sizeof(struct HighScoreEntry) +
 				                              modeIndex * MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE * (s32)sizeof(struct HighScoreEntry) + trackOffset);
 				// NOTE(aalhendi): Leave the profile-header bias in the field addresses
@@ -340,7 +342,7 @@ void GAMEPROG_GetPtrHighScoreTrack(void)
 	// separate from the mode's base address preserves retail's addition order.
 	u32 scoreAddress = trackOffset + (u32)scores;
 
-	sdata->ptrActiveHighScoreEntry = (struct HighScoreEntry *)scoreAddress;
+	ptrActiveHighScoreEntry = (struct HighScoreEntry *)scoreAddress;
 	// NOTE(aalhendi): Keep the store before the return, outside its delay slot.
-	CTR_PSX_OBSERVE_MEMORY(sdata->ptrActiveHighScoreEntry);
+	CTR_PSX_OBSERVE_MEMORY(ptrActiveHighScoreEntry);
 }

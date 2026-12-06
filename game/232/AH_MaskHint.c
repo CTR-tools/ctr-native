@@ -10,7 +10,7 @@ void AH_MaskHint_Start(s16 hintId, b16 bool_interruptWarppad)
 	const SVec3 *offset;
 	s16 i;
 	// copy parameters
-	AH_HINT_VISIBLE = 1;
+	boolDraw3D_AdvMask = 1;
 	AH_HINT_INTERRUPTS_WARPPAD = bool_interruptWarppad;
 	AH_HINT_ID = hintId;
 
@@ -76,7 +76,7 @@ b32 AH_MaskHint_boolCanSpawn(void)
 	// return 0, if aku is speaking -- can't spawn
 	// return 1, if aku is gone -- can spawn
 
-	return sdata->AkuAkuHintState == 0;
+	return AkuAkuHintState == 0;
 }
 
 void AH_MaskHint_SetAnim(int scale)
@@ -163,9 +163,9 @@ void AH_MaskHint_SetAnim(int scale)
 	rotCurr.y += AH_MASK_ANGLE;
 	posCurr.x += (s16)((sin * radius) >> 0xc);
 	posCurr.z += (s16)((cos * radius) >> 0xc);
-	ConvertRotToMatrix(&AH_HINT_MASK->matrix, &rotCurr);
+	ConvertRotToMatrix(&instMaskHints3D->matrix, &rotCurr);
 
-	((struct MaskHint *)AH_HINT_MASK->thread->object)->scale = scale * 4 - 1;
+	((struct MaskHint *)instMaskHints3D->thread->object)->scale = scale * 4 - 1;
 
 	angle = ((s16)AH_FRAME_COUNTER + GAME_TRACKER->timer) * 0x20;
 	{
@@ -188,7 +188,7 @@ void AH_MaskHint_SetAnim(int scale)
 	posCurr.y += (s16)((CTR_MipsSll(sin, 4) >> 12) * scale >> 12);
 
 	{
-		struct Instance *mhInst = AH_HINT_MASK;
+		struct Instance *mhInst = instMaskHints3D;
 		mhInst->matrix.t[0] = posCurr.x;
 		mhInst->matrix.t[1] = posCurr.y;
 		mhInst->matrix.t[2] = posCurr.z;
@@ -220,7 +220,7 @@ void AH_MaskHint_SpawnParticles(s16 numParticles, struct ParticleEmitter *emSet,
 
 		scale = particle->axis[5].startVal * maskAnim;
 		velocity = particle->axis[5].velocity * maskAnim;
-		maskInst = AH_HINT_MASK;
+		maskInst = instMaskHints3D;
 		particle->axis[0].startVal += maskInst->matrix.t[0] * 0x100;
 		particle->axis[1].startVal += maskInst->matrix.t[1] * 0x100;
 		particle->axis[2].startVal += maskInst->matrix.t[2] * 0x100;
@@ -273,9 +273,9 @@ static inline s32 AH_MaskHint_DrawPromptText(void)
 {
 	char **message;
 	if ((s16)VehPickupItem_MaskBoolGoodGuy(GAME_TRACKER->drivers[0]))
-		message = &GAME_LANGUAGE_STRINGS[LNG_AKU_HINT_REPEAT_INSTRUCTIONS];
+		message = &lngStrings[LNG_AKU_HINT_REPEAT_INSTRUCTIONS];
 	else
-		message = &GAME_LANGUAGE_STRINGS[LNG_TO_HEAR_THIS_HINT_AGAIN_PRESS_THE_START];
+		message = &lngStrings[LNG_TO_HEAR_THIS_HINT_AGAIN_PRESS_THE_START];
 	return DecalFont_DrawMultiLine(*message, 0x100, 0xb4, 400, FONT_SMALL, (s16)(JUSTIFY_CENTER | ORANGE));
 }
 
@@ -286,7 +286,7 @@ static void AH_MaskHint_DrawRepeatPrompt(void)
 {
 	RECT r;
 	s32 height;
-	if (AH_HINT_STATE != AH_MASKHINT_STATE_REPEAT_PROMPT || !AH_MaskHint_IsListed())
+	if (AkuAkuHintState != AH_MASKHINT_STATE_REPEAT_PROMPT || !AH_MaskHint_IsListed())
 		return;
 	height = AH_MaskHint_DrawPromptText();
 	r.x = -10;
@@ -315,7 +315,7 @@ void AH_MaskHint_Update(void)
 	} work;
 	SVec3 pos;
 	SVec3 rot;
-	switch ((s16)(AH_HINT_STATE - 1))
+	switch ((s16)(AkuAkuHintState - 1))
 	{
 		s32 timer4096;
 	case 0:
@@ -324,7 +324,7 @@ void AH_MaskHint_Update(void)
 			return;
 		}
 
-		AH_HINT_STATE++;
+		AkuAkuHintState++;
 		break;
 
 	case 1:
@@ -360,7 +360,7 @@ void AH_MaskHint_Update(void)
 
 		AH_MASK_DELAY = AH_MASKHINT_CAMERA_DELAY_FRAMES;
 
-		AH_HINT_STATE++;
+		AkuAkuHintState++;
 	}
 	break;
 
@@ -372,7 +372,7 @@ void AH_MaskHint_Update(void)
 			return;
 		}
 
-		AH_HINT_MASK = VehTalkMask_Init();
+		instMaskHints3D = VehTalkMask_Init();
 
 
 		CTR_MatrixToRot(&work.ui.matrixRot, &d->instSelf->matrix, 0x11);
@@ -386,13 +386,13 @@ void AH_MaskHint_Update(void)
 		AH_MASK_CAM_POS_START.y = d->instSelf->matrix.t[1];
 		AH_MASK_CAM_POS_START.z = d->instSelf->matrix.t[2];
 
-		((struct MaskHint *)AH_HINT_MASK->thread->object)->scale = 0;
+		((struct MaskHint *)instMaskHints3D->thread->object)->scale = 0;
 
 		AH_MaskHint_SetAnim(0);
 
 		AH_MASK_FRAME_CURR = 0;
 
-		AH_HINT_STATE++;
+		AkuAkuHintState++;
 		break;
 	}
 	case 3:
@@ -437,11 +437,11 @@ void AH_MaskHint_Update(void)
 		{
 			AH_MaskHint_LerpVol(AH_MASKHINT_FULL_BLEND);
 			AH_MaskHint_SpawnParticles(AH_MASKHINT_LEAVE_PARTICLES, &AH_MASK_LEAVE_EMITTERS[0], AH_MASKHINT_FULL_BLEND);
-			VehTalkMask_PlayXA(AH_HINT_MASK, AH_HINT_ID);
+			VehTalkMask_PlayXA(instMaskHints3D, AH_HINT_ID);
 			if ((GAME_TRACKER->gameMode1 & ADVENTURE_ARENA) && AH_HINT_ID != ADV_MASK_HINT_ID_WELCOME_TO_ARENA &&
 			    AH_HINT_ID != ADV_MASK_HINT_ID_MAP_INFORMATION)
 				GAME_TRACKER->hudFlags |= HUD_FLAG_HIDE_ADVENTURE_MAP;
-			AH_HINT_STATE++;
+			AkuAkuHintState++;
 			break;
 		}
 		if (AH_MASK_FRAME_CURR < AH_MASK_SPAWN_FRAME)
@@ -482,7 +482,7 @@ void AH_MaskHint_Update(void)
 		}
 
 		if ((delayComplete && ((s16)VehTalkMask_boolNoXA() || ((GAMEPADS->gamepad[0].buttonsTapped & BTN_TRIANGLE) != 0))) &&
-		    (AH_HINT_STATE++,
+		    (AkuAkuHintState++,
 
 		     // If you're in Adventure Arena
 		     ((GAME_TRACKER->gameMode1 & ADVENTURE_ARENA) != 0)))
@@ -508,7 +508,7 @@ void AH_MaskHint_Update(void)
 			cdc->flags |= CAMERA_FLAG_TRANSITION_BACK;
 		}
 
-		AH_HINT_STATE++;
+		AkuAkuHintState++;
 		break;
 
 	case 6:
@@ -527,7 +527,7 @@ void AH_MaskHint_Update(void)
 				AH_MASK_DELAY = delay;
 			}
 
-			AH_HINT_STATE++;
+			AkuAkuHintState++;
 		}
 		break;
 
@@ -541,8 +541,8 @@ void AH_MaskHint_Update(void)
 		{
 			RECTMENU_ClearInput();
 
-			AH_HINT_STATE = 0;
-			AH_HINT_VISIBLE = 0;
+			AkuAkuHintState = 0;
+			boolDraw3D_AdvMask = 0;
 
 			GAME_TRACKER->gameMode2 &= ~(VEH_FREEZE_DOOR);
 			d->funcPtrs[DRIVER_FUNC_INIT] = VehPhysProc_Driving_Init;

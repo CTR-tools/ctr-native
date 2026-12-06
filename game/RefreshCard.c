@@ -249,12 +249,12 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 	CTR_PSX_OBSERVE_MEMORY(description[0]);
 
 	descriptionLen = strlen(description);
-	strcat(description + descriptionLen, GAME_LANGUAGE_STRINGS[GAME_LEVEL_METADATA[(s16)level].name_LNG]);
+	strcat(description + descriptionLen, lngStrings[GAME_LEVEL_METADATA[(s16)level].name_LNG]);
 	descriptionPtr = description;
 	CTR_PSX_COPY_VALUE(descriptionArg, descriptionPtr);
 	CTR_PSX_BIND_ABSOLUTE_PAGE_PTR(colon, sdata->strcatData1_colon[0], OFFSETOF_SDATA(strcatData1_colon));
 	strcat(descriptionArg, colon);
-	strcat(descriptionPtr + strlen(descriptionPtr), GAME_LANGUAGE_STRINGS[GAME_CHARACTER_METADATA[(s16)characterCopy].name_LNG_short]);
+	strcat(descriptionPtr + strlen(descriptionPtr), lngStrings[GAME_CHARACTER_METADATA[(s16)characterCopy].name_LNG_short]);
 	strcat(descriptionPtr, colon);
 	strcat(descriptionPtr, (char *)RECTMENU_DrawTime(clampedTime));
 

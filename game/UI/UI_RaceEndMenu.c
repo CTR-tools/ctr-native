@@ -133,7 +133,7 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 	case UI_RACE_END_OPTION_CHANGE_LEVEL:
 	{
 		GhostTape_Destroy();
-		GAME_MAIN_MENU_STATE = MAIN_MENU_TRACK_SELECT;
+		mainMenuState = MAIN_MENU_TRACK_SELECT;
 		GAME_ADD_CONFIG_0 |= MAIN_MENU;
 		MainRaceTrack_RequestLoad(MAIN_MENU_LEVEL);
 		break;
@@ -142,7 +142,7 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 	case UI_RACE_END_OPTION_CHANGE_CHARACTER:
 	{
 		GhostTape_Destroy();
-		GAME_MAIN_MENU_STATE = MAIN_MENU_CHARACTERS;
+		mainMenuState = MAIN_MENU_CHARACTERS;
 		GAME_ADD_CONFIG_0 |= MAIN_MENU;
 		MainRaceTrack_RequestLoad(MAIN_MENU_LEVEL);
 		break;
@@ -151,7 +151,7 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 	case UI_RACE_END_OPTION_CHANGE_SETUP:
 	{
 		// go to battle setup screen
-		GAME_MAIN_MENU_STATE = MAIN_MENU_BATTLE_SETUP;
+		mainMenuState = MAIN_MENU_BATTLE_SETUP;
 
 		GAME_ADD_CONFIG_0 |= MAIN_MENU;
 
@@ -166,7 +166,7 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 		GhostTape_Destroy();
 
 		// go back to main menu
-		GAME_MAIN_MENU_STATE = MAIN_MENU_TITLE;
+		mainMenuState = MAIN_MENU_TITLE;
 
 		// load LEV of main menu
 		MainRaceTrack_RequestLoad(MAIN_MENU_LEVEL);

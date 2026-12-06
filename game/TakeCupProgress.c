@@ -23,7 +23,7 @@ void TakeCupProgress_MenuProc(struct RectMenu *menu)
 		s16 stringIndex = stringIndexSaveCupProgress;
 		if (stringIndex != 0)
 		{
-			DecalFont_DrawMultiLine(GAME_LANGUAGE_STRINGS[stringIndex], 0x100, 0x3c, 0x1cc, FONT_BIG, (s16)JUSTIFY_CENTER);
+			DecalFont_DrawMultiLine(lngStrings[stringIndex], 0x100, 0x3c, 0x1cc, FONT_BIG, (s16)JUSTIFY_CENTER);
 		}
 		return;
 	}

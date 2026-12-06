@@ -7,7 +7,7 @@
 #ifndef RETAIL_GAME_TRACKER_ASM_NAME
 #define RETAIL_GAME_TRACKER_ASM_NAME "sdata_static+832"
 #endif
-#define RETAIL_LANGUAGE_STRINGS_ASM_NAME                     "sdata_static+2316"
+#define RETAIL_LANGUAGE_STRINGS_ASM_NAME                     "lngStrings"
 #define RETAIL_CHARACTER_METADATA_ASM_NAME                   "data+25572"
 #define RETAIL_CHARACTER_IDS_ASM_NAME                        "data+25828"
 #define RETAIL_2P_AI_SETS_ASM_NAME                           "data+12468"
@@ -51,10 +51,8 @@
 #define GAME_TRAFFIC_LIGHT_PREVIOUS_TIMER                    ctr_trafficLightPreviousTimer
 #define GAME_LOADING_STAGE                                   ctr_loadingStage
 #define GAME_LOAD_IN_PROGRESS                                ctr_loadInProgress
-#define GAME_LANGUAGE_FILE                                   ctr_languageFile
 #define GAME_LANGUAGE_BUFFER_SIZE                            ctr_languageBufferSize
 #define GAME_LANGUAGE_STRING_COUNT                           ctr_languageStringCount
-#define GAME_LANGUAGE_STRINGS                                ctr_languageStrings
 #define GAME_POSITION_SUFFIX_INDICES                         ctr_positionSuffixIndices
 #define GAME_BATTLE_SCORE_COLORS                             ctr_battleScoreColors
 #define GAME_CHARACTER_METADATA                              ctr_characterMetadata
@@ -94,7 +92,6 @@
 #define GAME_LEVEL_CLEAR_RED                                 ctr_levelClearRed
 #define GAME_LEVEL_CLEAR_GREEN                               ctr_levelClearGreen
 #define GAME_LEVEL_CLEAR_BLUE                                ctr_levelClearBlue
-#define GAME_MAIN_MENU_STATE                                 ctr_mainMenuState
 #define GAME_BOSS_WEAPON_METADATA                            ctr_bossWeaponMetaPtr
 #define GAME_FRAMES_SINCE_RACE_ENDED                         ctr_framesSinceRaceEnded
 #define GAME_MENU_READY                                      ctr_menuReady
@@ -228,14 +225,9 @@
 #define MAIN_GS             ctr_main_gGS
 #define MAIN_DRAW_SYNC_PTR  ctr_main_drawSyncPtr
 #define MAIN_VLC_LOADED     ctr_main_vlcLoaded
-#define MAIN_BIGFILE_1      ctr_main_bigfile1
-#define MAIN_LNG_STRINGS    ctr_main_lngStrings
-#define MAIN_ADV_MASK_3D    ctr_main_boolDraw3DAdvMask
-#define MAIN_SOUND_PAUSED   ctr_main_boolSoundPaused
 #define MAIN_S_NDI_WORD     (ctr_main_s_ndi[0].word)
 #define MAIN_PAUSE_STATE    ctr_main_pause_state
 #define MAIN_FRAME_COUNTER  ctr_main_frame_counter
-#define MAIN_MENU_STATE     ctr_main_menu_state
 
 // --- main-load-vlc/retail_symbols.h ---
 #define MAIN_LOAD_VLC_BIGFILE ctr_mainLoadVlcBigfile
@@ -461,11 +453,9 @@ extern s32 ctr_loadVramFinished asm("316($28)");
 extern char ctr_loadFileLabel[] asm("sdata_static+320");
 extern LoadStage ctr_loadingStage asm("sdata_static+396");
 extern s32 ctr_loadInProgress asm("312($28)");
-extern void *ctr_languageFile asm("2284($28)");
 // NOTE(aalhendi): +0 avoids classifying the full sData aggregate as a four-byte small-data object.
 extern s32 ctr_languageBufferSize asm("sdata_static+0");
 extern s32 ctr_languageStringCount asm("sdata_static+420");
-extern char **ctr_languageStrings asm(RETAIL_LANGUAGE_STRINGS_ASM_NAME);
 extern s16 ctr_positionSuffixIndices[8] asm("data+23196");
 extern s16 ctr_battleScoreColors[4][4] asm("data+23212");
 extern s16 ctr_data_font_charPixWidth[] asm("data+6592");
@@ -608,7 +598,6 @@ extern char ctr_retail_s_lightredoff[] asm("rdata+4652");
 extern char ctr_retail_s_lightredon[] asm("rdata+4680");
 extern char ctr_retail_s_lightgreenoff[] asm("rdata+4708");
 extern char ctr_retail_s_lightgreenon[] asm("rdata+4740");
-extern s16 ctr_mainMenuState asm("sdata_static+2576");
 extern struct MetaDataBOSS *ctr_bossWeaponMetaPtr[5] asm(RETAIL_BOSS_WEAPON_META_ASM_NAME);
 
 extern s32 ctr_framesSinceRaceEnded asm("sdata_static+1472");
@@ -716,10 +705,6 @@ extern struct GameTracker *ctr_main_gGT;
 extern struct GamepadSystem *ctr_main_gGS;
 extern void *ctr_main_drawSyncPtr;
 extern s32 ctr_main_vlcLoaded;
-extern struct BigHeader *ctr_main_bigfile1;
-extern char **ctr_main_lngStrings;
-extern s16 ctr_main_boolDraw3DAdvMask;
-extern s32 ctr_main_boolSoundPaused;
 
 // NOTE(aalhendi): These resident accesses use absolute pages in retail.
 // The level-name word view stays an incomplete array of a struct member so
@@ -732,7 +717,6 @@ struct CtrMainLevelNameWord
 extern struct CtrMainLevelNameWord ctr_main_s_ndi[] asm("sdata_static+512");
 extern s16 ctr_main_pause_state asm("sdata_static+202");
 extern u16 ctr_main_frame_counter asm("sdata_static+2564");
-extern s16 ctr_main_menu_state asm("sdata_static+2576");
 
 // --- main-load-vlc/retail_symbols.h ---
 // NOTE(aalhendi): This unit loads the canonical BIGFILE pointer directly from

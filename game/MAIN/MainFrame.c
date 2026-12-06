@@ -1,10 +1,9 @@
 #include <common.h>
 
 struct Model **PLYROBJECTLIST CTR_PSX_MATCH_SECTION(".sbss.PLYROBJECTLIST") = NULL;
-
-#ifndef MAIN_FRAME_ACTIVE_MENU
-#define MAIN_FRAME_ACTIVE_MENU (sdata->ptrActiveMenu)
-#endif
+// NOTE(aalhendi): MainFrame shared the retail MAIN TU, so sibling scalars use $gp.
+extern s16 AkuAkuHintState CTR_PSX_MATCH_SECTION(".sbss");
+extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 
 #ifndef MAIN_FRAME_BOTS_UPDATE
 #define MAIN_FRAME_BOTS_UPDATE(tracker)     BOTS_UpdateGlobals()
@@ -418,7 +417,7 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 			}
 			else
 			{
-				if (((MAIN_FRAME_ACTIVE_MENU != &data.menuRacingWheelConfig) && (MAIN_FRAME_ACTIVE_MENU != &D232.menuHintMenu) // in 232
+				if (((ptrActiveMenu != &data.menuRacingWheelConfig) && (ptrActiveMenu != &D232.menuHintMenu) // in 232
 				     ) &&
 				    ((AnyPlayerTap & BTN_START) != 0))
 				{
@@ -431,7 +430,7 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 					MainFreeze_SafeAdvDestroy();
 					ElimBG_Deactivate(GAME_TRACKER);
 
-					RECTMENU_Hide(MAIN_FRAME_ACTIVE_MENU);
+					RECTMENU_Hide(ptrActiveMenu);
 					GAME_TRACKER->cooldownFromUnpauseUntilPause = 5;
 				}
 			}
@@ -447,9 +446,9 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 				modeMask = frameMode & (GAME_CUTSCENE | END_OF_RACE | MAIN_MENU);
 				if (modeMask == 0)
 				{
-					if (MAIN_FRAME_ACTIVE_MENU == 0)
+					if (ptrActiveMenu == 0)
 					{
-						if (sdata->AkuAkuHintState == 0)
+						if (AkuAkuHintState == 0)
 						{
 							if (!RaceFlag_IsFullyOnScreen())
 							{

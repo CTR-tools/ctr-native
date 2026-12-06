@@ -249,12 +249,12 @@ checkRewards:
 		s16 challengeBosses[5] = {AH_BOSS_CHARACTER_IDS};
 
 		// if aku is not giving a hint
-		if (AH_HINT_STATE == 0)
+		if (AkuAkuHintState == 0)
 		{
 			// draw string, lng_challenge
 			DecalFont_DrawLine(
 
-			    GAME_LANGUAGE_STRINGS[AH_BOSS_CHALLENGE_TEXT[challengeBosses[GAME_TRACKER->levelID - GEM_STONE_VALLEY]]],
+			    lngStrings[AH_BOSS_CHALLENGE_TEXT[challengeBosses[GAME_TRACKER->levelID - GEM_STONE_VALLEY]]],
 
 			    view->rect.x + (view->rect.w >> 1), ((view->rect.y + view->rect.h) - 0x1e), FONT_BIG, JUSTIFY_CENTER | ORANGE);
 		}

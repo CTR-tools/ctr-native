@@ -751,7 +751,7 @@ void AH_Map_Main(void)
 	// GPU can still consume that late OT write. Native DrawOTag parses
 	// synchronously, so emit only this static prompt during the hub UI pass and
 	// leave AH_MaskHint_Update to run the real state/audio timing later.
-	if (sdata->AkuAkuHintState == 5)
+	if (AkuAkuHintState == 5)
 	{
 		AH_MaskHint_DrawRepeatPrompt();
 	}

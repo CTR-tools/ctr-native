@@ -246,7 +246,7 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 				MM_JumpTo_Title_Returning();
 
 				// return to main menu (adv, tt, arcade, vs, battle)
-				sdata_static.mainMenuState = MAIN_MENU_TITLE;
+				mainMenuState = MAIN_MENU_TITLE;
 
 				lev = MAIN_MENU_LEVEL;
 			}

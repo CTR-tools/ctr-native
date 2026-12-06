@@ -1,5 +1,6 @@
 #include <common.h>
 
+struct RectMenu *ptrActiveMenu CTR_PSX_MATCH_SECTION(".sbss.ptrActiveMenu") = NULL;
 s16 framesRemainingInMenu CTR_PSX_MATCH_SECTION(".sbss.framesRemainingInMenu") = 0;
 Color menuRowHighlight_Green CTR_PSX_MATCH_SECTION(".bss.menuRowHighlight_Green") = {0};
 Color menuRowHighlight_Normal CTR_PSX_MATCH_SECTION(".bss.menuRowHighlight_Normal") = {0};
@@ -370,7 +371,7 @@ void RECTMENU_GetWidth(struct RectMenu *m, s16 *width, b16 boolCheckSubmenu)
 	for (row = m->rows; row->stringIndex != -1; row++)
 	{
 		// width of string in each row
-		lineWidth = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[row->stringIndex & 0x7fff], fontType) + 1;
+		lineWidth = DecalFont_GetLineWidth(lngStrings[row->stringIndex & 0x7fff], fontType) + 1;
 
 		// set new width if new max is found
 		if (*width < (lineWidth))
@@ -382,7 +383,7 @@ void RECTMENU_GetWidth(struct RectMenu *m, s16 *width, b16 boolCheckSubmenu)
 	// handle menu title
 	if (m->stringIndexTitle >= 0)
 	{
-		lineWidth = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[m->stringIndexTitle], (m->state & BIG_TEXT_IN_TITLE) ? FONT_BIG : fontType) + 1;
+		lineWidth = DecalFont_GetLineWidth(lngStrings[m->stringIndexTitle], (m->state & BIG_TEXT_IN_TITLE) ? FONT_BIG : fontType) + 1;
 
 		// set new width if new max is found
 		if (*width < (lineWidth))
@@ -478,11 +479,11 @@ void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth)
 		s16 titleFont = (menu->state & BIG_TEXT_IN_TITLE) ? FONT_BIG : fontType;
 		if (menu->state & CENTER_MENU_TEXT)
 		{
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[menu->stringIndexTitle], posX + menu->posX_prev + menuWidth / 2, rowY, titleFont, baseFlags | 0x8000);
+			DecalFont_DrawLine(lngStrings[menu->stringIndexTitle], posX + menu->posX_prev + menuWidth / 2, rowY, titleFont, baseFlags | 0x8000);
 		}
 		else
 		{
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[menu->stringIndexTitle], posX + menu->posX_prev, rowY, titleFont,
+			DecalFont_DrawLine(lngStrings[menu->stringIndexTitle], posX + menu->posX_prev, rowY, titleFont,
 			                   (menu->state & CENTER_ON_X) ? baseFlags | 0x8000 : baseFlags);
 		}
 		rowY = titleHeight + (s16)(rowY + 6);
@@ -502,12 +503,11 @@ void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth)
 				{
 					if (menu->state & CENTER_MENU_TEXT)
 					{
-						DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[textIndex], posX + menu->posX_prev + centeredRowOffset, rowY, fontType,
-						                   ~(~textFlags & 0x7fff));
+						DecalFont_DrawLine(lngStrings[textIndex], posX + menu->posX_prev + centeredRowOffset, rowY, fontType, ~(~textFlags & 0x7fff));
 					}
 					else
 					{
-						DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[textIndex], posX + menu->posX_prev + 1, rowY, fontType,
+						DecalFont_DrawLine(lngStrings[textIndex], posX + menu->posX_prev + 1, rowY, fontType,
 						                   (menu->state & CENTER_ON_X) ? ~(~textFlags & 0x7fff) : textFlags);
 					}
 				}
@@ -742,7 +742,7 @@ void RECTMENU_ProcessState(void)
 			u32 state;
 			currMenu = desired;
 			state = currMenu->state;
-			sdata->ptrActiveMenu = currMenu;
+			ptrActiveMenu = currMenu;
 			ptrDesiredMenu = NULL;
 			currMenu->state = state & ~NEEDS_TO_CLOSE;
 			while (currMenu->state & DRAW_NEXT_MENU_IN_HIERARCHY)
@@ -752,7 +752,7 @@ void RECTMENU_ProcessState(void)
 			currMenu->state &= ~ONLY_DRAW_TITLE;
 		}
 	}
-	currMenu = sdata->ptrActiveMenu;
+	currMenu = ptrActiveMenu;
 	if (currMenu->state & (EXECUTE_FUNCPTR | DISABLE_INPUT_ALLOW_FUNCPTRS))
 	{
 		currMenu->funcState = RECTMENU_FUNC_STATE_UPDATE;
@@ -760,19 +760,19 @@ void RECTMENU_ProcessState(void)
 	}
 	// NOTE(aalhendi): Callbacks may replace the active menu; do not retain the
 	// old pointer across update/input or skip the reload before drawing.
-	currMenu = sdata->ptrActiveMenu;
+	currMenu = ptrActiveMenu;
 	if (!(currMenu->state & DISABLE_INPUT_ALLOW_FUNCPTRS))
 	{
 		RECTMENU_ProcessInput(currMenu);
-		currMenu = sdata->ptrActiveMenu;
+		currMenu = ptrActiveMenu;
 		if (!(currMenu->state & INVISIBLE))
 		{
 			width = 0;
 			RECTMENU_GetWidth(currMenu, &width, 1);
-			RECTMENU_DrawSelf(sdata->ptrActiveMenu, 0, 0, width);
+			RECTMENU_DrawSelf(ptrActiveMenu, 0, 0, width);
 		}
 	}
-	if (!(sdata->ptrActiveMenu->state & RECTMENU_UNKNOWN_0x800))
+	if (!(ptrActiveMenu->state & RECTMENU_UNKNOWN_0x800))
 	{
 		if (!RaceFlag_GetCanDraw())
 		{
@@ -780,9 +780,9 @@ void RECTMENU_ProcessState(void)
 		}
 		GAME_TRACKER->renderFlags |= RENDER_FLAG_RENDER_BUCKET;
 	}
-	if (sdata->ptrActiveMenu->state & NEEDS_TO_CLOSE)
+	if (ptrActiveMenu->state & NEEDS_TO_CLOSE)
 	{
-		sdata->ptrActiveMenu = NULL;
+		ptrActiveMenu = NULL;
 	}
 }
 
@@ -791,7 +791,7 @@ void RECTMENU_Show(struct RectMenu *m)
 	u32 state;
 	RECTMENU_ClearInput();
 	state = m->state;
-	sdata->ptrActiveMenu = m;
+	ptrActiveMenu = m;
 	m->state = state & ~NEEDS_TO_CLOSE;
 }
 

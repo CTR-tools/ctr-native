@@ -196,7 +196,7 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 		CS_PRIZE_DROP_READY = 1;
 	}
 
-	if (((CS_PHASE != CS_CAMERA_PAN || CS_CAN_SKIP != 0) && ((GAME_TRACKER->gameMode2 & CUP_NEW_WIN) != 0)) && sdata->ptrActiveMenu == NULL)
+	if (((CS_PHASE != CS_CAMERA_PAN || CS_CAN_SKIP != 0) && ((GAME_TRACKER->gameMode2 & CUP_NEW_WIN) != 0)) && ptrActiveMenu == NULL)
 	{
 		s16 stringIndex = LNG_SAVE_YOUR_CUP_PROGRESS;
 
@@ -215,15 +215,14 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 		}
 	}
 
-	if (CS_PHASE != CS_CAMERA_PAN && sdata->ptrActiveMenu == NULL)
+	if (CS_PHASE != CS_CAMERA_PAN && ptrActiveMenu == NULL)
 	{
 		if ((GAME_TRACKER->gameMode2 & CUP_NEW_WIN) != 0)
 		{
 			goto check_skip_button;
 		}
 
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], CS_PODIUM_CONTINUE_TEXT_X, CS_PODIUM_CONTINUE_TEXT_Y, FONT_BIG,
-		                   JUSTIFY_CENTER | ORANGE);
+		DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], CS_PODIUM_CONTINUE_TEXT_X, CS_PODIUM_CONTINUE_TEXT_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 	}
 	else
 	{
@@ -276,7 +275,7 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 		}
 	}
 
-	if (((GAME_TRACKER->gameMode2 & CUP_NEW_WIN) == 0) && sdata->ptrActiveMenu == NULL)
+	if (((GAME_TRACKER->gameMode2 & CUP_NEW_WIN) == 0) && ptrActiveMenu == NULL)
 	{
 		u32 modeFlags = GAME_TRACKER->gameMode2;
 		u32 tapped = GAMEPADS->gamepad[0].buttonsTapped;
@@ -370,7 +369,7 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 		}
 		else
 		{
-			CS_MAIN_MENU_STATE = MAIN_MENU_TITLE;
+			mainMenuState = MAIN_MENU_TITLE;
 			gGT->gameMode1 = (gGT->gameMode1 | MAIN_MENU) & ~ADVENTURE_ARENA;
 			gGT->podiumRewardID = NOFUNC;
 			gGT->gameMode2 &= ~VEH_FREEZE_PODIUM;

@@ -1,12 +1,13 @@
 #include <common.h>
+
+// NOTE(aalhendi): MainFreeze shared the retail MAIN TU, so sibling scalars use $gp.
+extern s16 AkuAkuHintState CTR_PSX_MATCH_SECTION(".sbss");
+extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 #ifndef MAIN_FREEZE_WHEEL_CENTER_Y
 #define MAIN_FREEZE_WHEEL_CENTER_Y sdata->analogConfigY[0]
 #endif
 #ifndef MAIN_FREEZE_DISPLAY_VALUE
 #define MAIN_FREEZE_DISPLAY_VALUE sdata->unk_RaceWheelConfig[0]
-#endif
-#ifndef MAIN_FREEZE_LANGUAGE_STRINGS
-#define MAIN_FREEZE_LANGUAGE_STRINGS sdata->lngStrings
 #endif
 #ifndef MAIN_FREEZE_NAMCO_CENTER_Y
 #define MAIN_FREEZE_NAMCO_CENTER_Y ((u16)sdata->analogConfigY[1])
@@ -370,7 +371,7 @@ void MainFreeze_ConfigSetupEntry(void)
 		CTR_PSX_DEPEND_VALUE(isNamcoArg, textX);
 		CTR_PSX_COPY_VALUE(namcoIndex, isNamcoArg);
 		textY = MAIN_FREEZE_MULTILINE_Y[namcoIndex * 2];
-		CTR_PSX_LOAD_WORD_AFTER(strings, sdata->lngStrings, textY);
+		CTR_PSX_LOAD_WORD_AFTER(strings, lngStrings, textY);
 
 		DecalFont_DrawMultiLine(strings[LNG_CENTER_THE_CONTROLLER_AND_PRESS_BUTTON], textX, textY, 0x1cc, FONT_BIG, JUSTIFY_CENTER);
 
@@ -424,16 +425,15 @@ void MainFreeze_ConfigSetupEntry(void)
 			MAIN_FREEZE_WHEEL_DATA[gamepadID].deadZone = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)sdata->WheelConfigOption].inputValue;
 		}
 
-		DecalFont_DrawMultiLine(MAIN_FREEZE_LANGUAGE_STRINGS[LNG_SELECT_DEAD_ZONE_AND_PRESS_BUTTON], 0x100, MAIN_FREEZE_MULTILINE_Y[isNamco * 2], 0x1cc,
-		                        FONT_BIG, JUSTIFY_CENTER);
+		DecalFont_DrawMultiLine(lngStrings[LNG_SELECT_DEAD_ZONE_AND_PRESS_BUTTON], 0x100, MAIN_FREEZE_MULTILINE_Y[isNamco * 2], 0x1cc, FONT_BIG,
+		                        JUSTIFY_CENTER);
 		{
 			int lineIndex = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)sdata->WheelConfigOption].lngIndex;
 			int lineY = MAIN_FREEZE_ARROW_Y[isNamco * 2];
-			CTR_PSX_DEPEND_MEMORY(&sdata->lngStrings, lineY);
-			DecalFont_DrawLine(sdata->lngStrings[lineIndex], 0x100, lineY, FONT_BIG, JUSTIFY_CENTER);
+			CTR_PSX_DEPEND_MEMORY(&lngStrings, lineY);
+			DecalFont_DrawLine(lngStrings[lineIndex], 0x100, lineY, FONT_BIG, JUSTIFY_CENTER);
 		}
-		MainFreeze_ConfigDrawArrows(0x100, MAIN_FREEZE_ARROW_Y[isNamco * 2],
-		                            sdata->lngStrings[MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)sdata->WheelConfigOption].lngIndex]);
+		MainFreeze_ConfigDrawArrows(0x100, MAIN_FREEZE_ARROW_Y[isNamco * 2], lngStrings[MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)sdata->WheelConfigOption].lngIndex]);
 		*(volatile int *)&sdata->unk_RaceWheelConfig[0] = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)sdata->WheelConfigOption].previewAngle;
 	}
 	break;
@@ -499,16 +499,15 @@ void MainFreeze_ConfigSetupEntry(void)
 		}
 
 		MAIN_FREEZE_DISPLAY_VALUE = MAIN_FREEZE_RANGE_OPTIONS[(s16)sdata->raceWheelConfigOptionIndex].previewAngle;
-		DecalFont_DrawMultiLine(MAIN_FREEZE_LANGUAGE_STRINGS[LNG_SELECT_RANGE_AND_PRESS_BUTTON], 0x100, MAIN_FREEZE_MULTILINE_Y[isNamco * 2], 0x1cc, FONT_BIG,
-		                        JUSTIFY_CENTER);
+		DecalFont_DrawMultiLine(lngStrings[LNG_SELECT_RANGE_AND_PRESS_BUTTON], 0x100, MAIN_FREEZE_MULTILINE_Y[isNamco * 2], 0x1cc, FONT_BIG, JUSTIFY_CENTER);
 		{
 			int lineIndex = MAIN_FREEZE_RANGE_OPTIONS[(s16)sdata->raceWheelConfigOptionIndex].lngIndex;
 			int lineY = MAIN_FREEZE_ARROW_Y[isNamco * 2];
-			CTR_PSX_DEPEND_MEMORY(&sdata->lngStrings, lineY);
-			DecalFont_DrawLine(sdata->lngStrings[lineIndex], 0x100, lineY, FONT_BIG, JUSTIFY_CENTER);
+			CTR_PSX_DEPEND_MEMORY(&lngStrings, lineY);
+			DecalFont_DrawLine(lngStrings[lineIndex], 0x100, lineY, FONT_BIG, JUSTIFY_CENTER);
 		}
 		MainFreeze_ConfigDrawArrows(0x100, MAIN_FREEZE_ARROW_Y[isNamco * 2],
-		                            sdata->lngStrings[MAIN_FREEZE_RANGE_OPTIONS[(s16)sdata->raceWheelConfigOptionIndex].lngIndex]);
+		                            lngStrings[MAIN_FREEZE_RANGE_OPTIONS[(s16)sdata->raceWheelConfigOptionIndex].lngIndex]);
 	}
 	break;
 	}
@@ -1090,12 +1089,12 @@ MeasureAudioLabels:
 	do
 	{
 		s16 *audioLabels = data.Options_StringIDs_Audio;
-		width = DecalFont_GetLineWidth(MAIN_FREEZE_LANGUAGE_STRINGS[audioLabels[i]], FONT_SMALL);
+		width = DecalFont_GetLineWidth(lngStrings[audioLabels[i]], FONT_SMALL);
 		if (width > maxLabelWidth)
 			maxLabelWidth = width;
 		i++;
 	} while ((u16)i < 3);
-	DecalFont_DrawLine(MAIN_FREEZE_LANGUAGE_STRINGS[LNG_OPTIONS_TITLE], 256, halfPadding + 26, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+	DecalFont_DrawLine(lngStrings[LNG_OPTIONS_TITLE], 256, halfPadding + 26, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 	sliderLeft = maxLabelWidth + 30;
 	sliderWidth = 380 - sliderLeft;
 	for (i = 0; i < 3; i++)
@@ -1127,18 +1126,18 @@ MeasureAudioLabels:
 		RECTMENU_DrawRwdTriangle(sliderTriangle, MAIN_FREEZE_OPTIONS_SLIDER_COLORS, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
 		{
 			s16 *audioLabels = data.Options_StringIDs_Audio;
-			DecalFont_DrawLine(MAIN_FREEZE_LANGUAGE_STRINGS[audioLabels[i]], 76, rowOffset + (s16)(halfPadding + 50), FONT_SMALL, ORANGE);
+			DecalFont_DrawLine(lngStrings[audioLabels[i]], 76, rowOffset + (s16)(halfPadding + 50), FONT_SMALL, ORANGE);
 		}
 	}
-	DecalFont_DrawLine(MAIN_FREEZE_LANGUAGE_STRINGS[LNG_MODE], 76, halfPadding + 80, FONT_SMALL, ORANGE);
-	setting = &MAIN_FREEZE_LANGUAGE_STRINGS[(u8)howl_ModeGet() == 0 ? LNG_MONO : LNG_STEREO];
+	DecalFont_DrawLine(lngStrings[LNG_MODE], 76, halfPadding + 80, FONT_SMALL, ORANGE);
+	setting = &lngStrings[(u8)howl_ModeGet() == 0 ? LNG_MONO : LNG_STEREO];
 	DecalFont_DrawLine(*setting, 436, halfPadding + 80, FONT_SMALL, JUSTIFY_RIGHT | WHITE);
 	if (numGamepads != 0)
 	{
-		DecalFont_DrawLine(MAIN_FREEZE_LANGUAGE_STRINGS[LNG_DUAL_SHOCK], 76, halfPadding + 90, FONT_SMALL, ORANGE);
-		controllerWidth = DecalFont_GetLineWidth(MAIN_FREEZE_LANGUAGE_STRINGS[MAIN_FREEZE_OPTIONS_PAD_LABELS[2]], FONT_SMALL);
-		disabledWidth = DecalFont_GetLineWidth(MAIN_FREEZE_LANGUAGE_STRINGS[LNG_VIBRATE_OFF], FONT_SMALL);
-		enabledWidth = DecalFont_GetLineWidth(MAIN_FREEZE_LANGUAGE_STRINGS[LNG_VIBRATE_ON], FONT_SMALL);
+		DecalFont_DrawLine(lngStrings[LNG_DUAL_SHOCK], 76, halfPadding + 90, FONT_SMALL, ORANGE);
+		controllerWidth = DecalFont_GetLineWidth(lngStrings[MAIN_FREEZE_OPTIONS_PAD_LABELS[2]], FONT_SMALL);
+		disabledWidth = DecalFont_GetLineWidth(lngStrings[LNG_VIBRATE_OFF], FONT_SMALL);
+		enabledWidth = DecalFont_GetLineWidth(lngStrings[LNG_VIBRATE_ON], FONT_SMALL);
 		if ((s16)enabledWidth < (s16)disabledWidth)
 			enabledWidth = disabledWidth;
 		// NOTE(aalhendi): Retail narrows the combined label span before centering.
@@ -1154,11 +1153,10 @@ MeasureAudioLabels:
 					disconnected = true;
 			}
 			// NOTE(aalhendi): Form the offset first on both supported flat-address targets.
-			setting = (char **)((size_t)MAIN_FREEZE_OPTIONS_PAD_LABELS[selected] * sizeof(*setting) + (size_t)MAIN_FREEZE_LANGUAGE_STRINGS);
+			setting = (char **)((size_t)MAIN_FREEZE_OPTIONS_PAD_LABELS[selected] * sizeof(*setting) + (size_t)lngStrings);
 			rowY = i * 10 + (s16)(halfPadding + 100);
 			DecalFont_DrawLine(*setting, labelX, rowY, FONT_SMALL, disconnected ? GRAY : ORANGE);
-			setting =
-			    &MAIN_FREEZE_LANGUAGE_STRINGS[(GAME_TRACKER->gameMode1 & MAIN_FREEZE_OPTIONS_VIBRATION_MASKS[controller]) ? LNG_VIBRATE_OFF : LNG_VIBRATE_ON];
+			setting = &lngStrings[(GAME_TRACKER->gameMode1 & MAIN_FREEZE_OPTIONS_VIBRATION_MASKS[controller]) ? LNG_VIBRATE_OFF : LNG_VIBRATE_ON];
 			DecalFont_DrawLine(*setting, labelX + controllerWidth + 10, i * 10 + (s16)(halfPadding + 100), FONT_SMALL,
 			                   disconnected                                                                  ? GRAY
 			                   : (GAME_TRACKER->gameMode1 & MAIN_FREEZE_OPTIONS_VIBRATION_MASKS[controller]) ? RED
@@ -1167,17 +1165,16 @@ MeasureAudioLabels:
 	}
 	if (numAnalogs != 0)
 	{
-		DecalFont_DrawLine(MAIN_FREEZE_LANGUAGE_STRINGS[LNG_CONFIGURE_ANALOG], 76, analogRowOffset + (s16)(halfPadding + 90), FONT_SMALL, ORANGE);
+		DecalFont_DrawLine(lngStrings[LNG_CONFIGURE_ANALOG], 76, analogRowOffset + (s16)(halfPadding + 90), FONT_SMALL, ORANGE);
 		for (i = 0; i < numAnalogs; i++)
 		{
 			selected = analogIDs[i] + multitapOffset;
 			rowOffset = i * 10 + 100;
 			rowY = analogRowOffset + rowOffset;
-			DecalFont_DrawLine(MAIN_FREEZE_LANGUAGE_STRINGS[MAIN_FREEZE_OPTIONS_PAD_LABELS[selected]], 256, halfPadding + rowY, FONT_SMALL,
-			                   JUSTIFY_CENTER | ORANGE);
+			DecalFont_DrawLine(lngStrings[MAIN_FREEZE_OPTIONS_PAD_LABELS[selected]], 256, halfPadding + rowY, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
 		}
 	}
-	DecalFont_DrawLine(MAIN_FREEZE_LANGUAGE_STRINGS[LNG_OPTIONS_EXIT], 76, (s16)(halfPadding + 140) - rowPadding, FONT_SMALL, ORANGE);
+	DecalFont_DrawLine(lngStrings[LNG_OPTIONS_EXIT], 76, (s16)(halfPadding + 140) - rowPadding, FONT_SMALL, ORANGE);
 	innerY = halfPadding + 20;
 	rect.x = 74;
 	rect.w = 364;
@@ -1251,7 +1248,7 @@ void MainFreeze_MenuPtrQuit(struct RectMenu *menu)
 		sdata->Loading.OnBegin.AddBitsConfig0 |= MAIN_MENU;
 
 		// Go to main menu
-		GAME_MAIN_MENU_STATE = MAIN_MENU_TITLE;
+		mainMenuState = MAIN_MENU_TITLE;
 
 		// Remove bit for "In Adventure Arena" when loading is done
 		sdata->Loading.OnBegin.RemBitsConfig0 |= ADVENTURE_ARENA;
@@ -1480,7 +1477,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 		levID = MAIN_MENU_LEVEL;
 
 		// return to character selection
-		GAME_MAIN_MENU_STATE = MAIN_MENU_CHARACTERS;
+		mainMenuState = MAIN_MENU_CHARACTERS;
 
 		// when loading is done, add bit for "in mb"
 		sdata->Loading.OnBegin.AddBitsConfig0 |= MAIN_MENU;
@@ -1501,7 +1498,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 		levID = MAIN_MENU_LEVEL;
 
 		// return to track selection
-		GAME_MAIN_MENU_STATE = MAIN_MENU_TRACK_SELECT;
+		mainMenuState = MAIN_MENU_TRACK_SELECT;
 
 		// when loading is done
 		// add bit for "in mb"
@@ -1520,7 +1517,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 		levID = MAIN_MENU_LEVEL;
 
 		// return to battle setup
-		GAME_MAIN_MENU_STATE = MAIN_MENU_BATTLE_SETUP;
+		mainMenuState = MAIN_MENU_BATTLE_SETUP;
 
 		// when loading is done
 		// add bit for "in mb"
@@ -1694,15 +1691,15 @@ void MainFreeze_IfPressStart(void)
 		return;
 	}
 
-	if (sdata->AkuAkuHintState != 0)
+	if (AkuAkuHintState != 0)
 	{
 		return;
 	}
 
 	// NOTE(aalhendi): These two fields use absolute pages in retail, unlike
 	// the nearby tracker and hint fields accessed relative to $gp.
-	CTR_PSX_LOAD_SYMBOL_PAGE(absolutePage, "sdata_static+2460");
-	CTR_PSX_LOAD_WORD_FROM_PAGE(activeMenu, absolutePage, "sdata_static+2460", sdata->ptrActiveMenu);
+	CTR_PSX_LOAD_SYMBOL_PAGE(absolutePage, "ptrActiveMenu");
+	CTR_PSX_LOAD_WORD_FROM_PAGE(activeMenu, absolutePage, "ptrActiveMenu", ptrActiveMenu);
 	if (activeMenu != NULL)
 	{
 		return;

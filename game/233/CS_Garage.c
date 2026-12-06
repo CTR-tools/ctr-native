@@ -65,7 +65,7 @@ void CS_Garage_ZoomOut(s16 zoomState)
 	if (zoomState == 0)
 	{
 		Garage_Init();
-		Garage_Enter((s16)sdata->advCharSelectIndex_curr);
+		Garage_Enter((s16)advCharSelectIndex_curr);
 
 		Audio_SetState_Safe(AUDIO_GARAGE);
 	}
@@ -118,7 +118,7 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 		{
 			s16 *selectedID;
 			const void *selectedBase = CS_GARAGE_CHARACTERS;
-			selectedID = (s16 *)((const u8 *)selectedBase + CS_GARAGE_CURRENT * 2);
+			selectedID = (s16 *)((const u8 *)selectedBase + advCharSelectIndex_curr * 2);
 			for (i = 0; i < 3; i++)
 			{
 				const void *targetBase = CS_GARAGE_STAT_TARGETS;
@@ -136,11 +136,11 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 			}
 		}
 
-		if ((GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT]].name_LNG_long != LNG_TINY_TIGER) &&
+		if ((GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long != LNG_TINY_TIGER) &&
 
 		    (statNamePosX = 383,
 
-		     GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT]].name_LNG_long != LNG_PURA_FULL))
+		     GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long != LNG_PURA_FULL))
 		{
 			classNamePosX = 384;
 			statBarPosX = 393;
@@ -152,11 +152,11 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 			statBarPosX = 139;
 		}
 
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_SPEED], statNamePosX, GARAGE_STAT_NAME_SPEED_Y, FONT_BIG, JUSTIFY_RIGHT | ORANGE_RED);
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_ACCEL], statNamePosX, GARAGE_STAT_NAME_ACCEL_Y, FONT_BIG, JUSTIFY_RIGHT | LIME_GREEN);
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_TURN], statNamePosX, GARAGE_STAT_NAME_TURN_Y, FONT_BIG, JUSTIFY_RIGHT | BLUE);
+		DecalFont_DrawLine(lngStrings[LNG_SPEED], statNamePosX, GARAGE_STAT_NAME_SPEED_Y, FONT_BIG, JUSTIFY_RIGHT | ORANGE_RED);
+		DecalFont_DrawLine(lngStrings[LNG_ACCEL], statNamePosX, GARAGE_STAT_NAME_ACCEL_Y, FONT_BIG, JUSTIFY_RIGHT | LIME_GREEN);
+		DecalFont_DrawLine(lngStrings[LNG_TURN], statNamePosX, GARAGE_STAT_NAME_TURN_Y, FONT_BIG, JUSTIFY_RIGHT | BLUE);
 
-		engineID = GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT]].engineID;
+		engineID = GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].engineID;
 		if (engineID == 3)
 		{
 			classStringIndex = 0;
@@ -171,8 +171,7 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 		}
 
 		// Draw class name
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[CS_GARAGE_CLASS_STRINGS[classStringIndex]], classNamePosX, GARAGE_CLASS_NAME_Y, FONT_BIG,
-		                   (JUSTIFY_CENTER | ORANGE));
+		DecalFont_DrawLine(lngStrings[CS_GARAGE_CLASS_STRINGS[classStringIndex]], classNamePosX, GARAGE_CLASS_NAME_Y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 		// NOTE(aalhendi): Keep the drawing row separate from the loop count so
 		// GCC advances the row coordinates before the length pointer, as in retail.
@@ -276,26 +275,25 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 			}
 		}
 
-		classMaxLen = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_INTERMEDIATE], FONT_BIG);
+		classMaxLen = DecalFont_GetLineWidth(lngStrings[LNG_INTERMEDIATE], FONT_BIG);
 
 		// Stats box
 		r.x = (classNamePosX - (classMaxLen >> 1)) - GARAGE_STAT_BOX_PADDING_X;
 		r.y = GARAGE_STAT_BOX_Y;
-		r.w = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_INTERMEDIATE], FONT_BIG) + GARAGE_STAT_BOX_PADDING_X * 2;
+		r.w = DecalFont_GetLineWidth(lngStrings[LNG_INTERMEDIATE], FONT_BIG) + GARAGE_STAT_BOX_PADDING_X * 2;
 		r.h = GARAGE_STAT_BOX_HEIGHT;
 
 		// Draw 2D Menu rectangle background
 		RECTMENU_DrawInnerRect(&r, 4, GAME_TRACKER->backBuffer->otMem.uiOT);
 
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT]].name_LNG_long], GARAGE_CHARACTER_NAME_X,
+		DecalFont_DrawLine(lngStrings[GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long], GARAGE_CHARACTER_NAME_X,
 		                   GARAGE_CHARACTER_NAME_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 		arrowColor = ORANGE;
 		if ((CS_FRAME_COUNTER_LOW & 4) == 0)
 		{
 			arrowColor = RED;
 		}
-		nameLen =
-		    (s16)DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT]].name_LNG_long], FONT_BIG) / 2;
+		nameLen = (s16)DecalFont_GetLineWidth(lngStrings[GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long], FONT_BIG) / 2;
 		CS_DECALHUD_ARROW_2D((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[4]))[GARAGE_CHARACTER_ARROW_ICON_INDEX], GARAGE_CHARACTER_ARROW_LEFT_BASE_X - nameLen,
 		                     GARAGE_CHARACTER_ARROW_Y, &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
 		                     ((Color *)CS_COLOR_POINTERS[arrowColor])[0], ((Color *)CS_COLOR_POINTERS[arrowColor])[1],
@@ -327,15 +325,15 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 
 			if (AnyPlayerHold & BTN_LEFT)
 			{
-				CS_GARAGE_PREVIOUS = CS_GARAGE_CURRENT;
-				CS_GARAGE_CURRENT = (CS_GARAGE_CURRENT - 1) & 7;
-				Garage_MoveLR(CS_GARAGE_CURRENT);
+				advCharSelectIndex_prev = advCharSelectIndex_curr;
+				advCharSelectIndex_curr = (advCharSelectIndex_curr - 1) & 7;
+				Garage_MoveLR(advCharSelectIndex_curr);
 			}
 			else if (AnyPlayerHold & BTN_RIGHT)
 			{
-				CS_GARAGE_PREVIOUS = CS_GARAGE_CURRENT;
-				CS_GARAGE_CURRENT = (CS_GARAGE_CURRENT + 1) & 7;
-				Garage_MoveLR(CS_GARAGE_CURRENT);
+				advCharSelectIndex_prev = advCharSelectIndex_curr;
+				advCharSelectIndex_curr = (advCharSelectIndex_curr + 1) & 7;
+				Garage_MoveLR(advCharSelectIndex_curr);
 			}
 
 			// reset frame counter to max number of frames
@@ -367,7 +365,7 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 					ptrDesiredMenu = &data.menuSubmitName;
 
 					{
-						s16 character = CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT];
+						s16 character = CS_GARAGE_CHARACTERS[advCharSelectIndex_curr];
 						sdata->advProgress.characterID = character;
 						GAME_CHARACTER_IDS[0] = character;
 					}
@@ -399,7 +397,7 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 					else
 					{
 						// return to main menu
-						CS_MAIN_MENU_STATE = MAIN_MENU_TITLE;
+						mainMenuState = MAIN_MENU_TITLE;
 
 						Garage_Leave();
 
@@ -436,7 +434,7 @@ update_garage_camera:
 			ptrDesiredMenu = &data.menuSubmitName;
 
 			{
-				s16 character = CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT];
+				s16 character = CS_GARAGE_CHARACTERS[advCharSelectIndex_curr];
 				sdata->advProgress.characterID = character;
 				GAME_CHARACTER_IDS[0] = character;
 			}
@@ -472,24 +470,24 @@ update_garage_camera:
 	pushBuffer = &GAME_TRACKER->pushBuffer[0];
 
 	// Pura->Crash
-	if ((CS_GARAGE_CURRENT == 0) && (CS_GARAGE_PREVIOUS == 7))
+	if ((advCharSelectIndex_curr == 0) && (advCharSelectIndex_prev == 7))
 	{
 		garageFrames = GARAGE_CAMERA_WRAP_RIGHT_FRAME - CS_GARAGE_MOVE_FRAME;
 	}
 	// Crash->Pura
-	else if ((CS_GARAGE_CURRENT == 7) && (CS_GARAGE_PREVIOUS == 0))
+	else if ((advCharSelectIndex_curr == 7) && (advCharSelectIndex_prev == 0))
 	{
 		garageFrames = CS_GARAGE_MOVE_FRAME + GARAGE_CAMERA_WRAP_LEFT_FRAME;
 	}
 	// Move Right
-	else if (CS_GARAGE_CURRENT > CS_GARAGE_PREVIOUS)
+	else if (advCharSelectIndex_curr > advCharSelectIndex_prev)
 	{
-		garageFrames = CS_GARAGE_CURRENT * GARAGE_CAMERA_FRAME_STEP - CS_GARAGE_MOVE_FRAME;
+		garageFrames = advCharSelectIndex_curr * GARAGE_CAMERA_FRAME_STEP - CS_GARAGE_MOVE_FRAME;
 	}
 	// Move Left
 	else
 	{
-		garageFrames = CS_GARAGE_CURRENT * GARAGE_CAMERA_FRAME_STEP + CS_GARAGE_MOVE_FRAME;
+		garageFrames = advCharSelectIndex_curr * GARAGE_CAMERA_FRAME_STEP + CS_GARAGE_MOVE_FRAME;
 	}
 
 	// animation frame index,
@@ -529,7 +527,7 @@ void CS_Garage_Init(void)
 	struct RectMenu *menu = &gGarage.menuGarage;
 
 	// go to 3D character selection
-	sdata->ptrActiveMenu = menu;
+	ptrActiveMenu = menu;
 
 	menu->state &= ~ONLY_DRAW_TITLE;
 

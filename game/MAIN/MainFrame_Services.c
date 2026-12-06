@@ -1,28 +1,30 @@
 #include <common.h>
 
-#ifndef MAIN_FRAME_VIDEO_DST_X
-#define MAIN_FRAME_VIDEO_DST_X (sdata->videoSTR_dst_vramX)
-#define MAIN_FRAME_VIDEO_DST_Y (sdata->videoSTR_dst_vramY)
-#endif
+s16 AkuAkuHintState CTR_PSX_MATCH_SECTION(".sbss.AkuAkuHintState") = 0;
+RECT videoSTR_src_vramRect CTR_PSX_MATCH_SECTION(".sdata") = {0};
+s16 videoSTR_dst_vramX CTR_PSX_MATCH_SECTION(".sbss.videoSTR_dst_vramX") = 0;
+s16 videoSTR_dst_vramY CTR_PSX_MATCH_SECTION(".sbss.videoSTR_dst_vramY") = 0;
+// NOTE(aalhendi): MainFrame_Services shared the retail MAIN TU, so boolSoundPaused uses $gp.
+extern s32 boolSoundPaused CTR_PSX_MATCH_SECTION(".sbss");
 
 void MainFrame_TogglePauseAudio(b32 bool_pause)
 {
 	if (bool_pause != 0)
 	{
-		if (sdata->boolSoundPaused == 0)
+		if (boolSoundPaused == 0)
 		{
 			OtherFX_Stop2(1);
 			howl_PauseAudio();
-			sdata->boolSoundPaused = 1;
+			boolSoundPaused = 1;
 			// NOTE(aalhendi): Keep the retail publication before the branch exit.
-			CTR_PSX_OBSERVE_MEMORY(sdata->boolSoundPaused);
+			CTR_PSX_OBSERVE_MEMORY(boolSoundPaused);
 		}
 	}
-	else if (sdata->boolSoundPaused)
+	else if (boolSoundPaused)
 	{
 		howl_StopAudio(0, 0, 1);
 		howl_UnPauseAudio();
-		sdata->boolSoundPaused = 0;
+		boolSoundPaused = 0;
 	}
 	return;
 }
@@ -36,17 +38,17 @@ void MainFrame_InitVideoSTR(u32 boolPlayVideoStr, RECT *r, s16 posX, s16 posY)
 	{
 		// NOTE(aalhendi): Native overlay 230 uses NULL to disable STR copy;
 		// retail blindly copies the RECT fields in the PSX path below.
-		sdata->videoSTR_src_vramRect.x = 0;
-		sdata->videoSTR_src_vramRect.y = 0;
-		sdata->videoSTR_src_vramRect.w = 0;
+		videoSTR_src_vramRect.x = 0;
+		videoSTR_src_vramRect.y = 0;
+		videoSTR_src_vramRect.w = 0;
 		height = 0;
 	}
 	else
 #endif
 	{
-		sdata->videoSTR_src_vramRect.x = r->x;
-		sdata->videoSTR_src_vramRect.y = r->y;
-		sdata->videoSTR_src_vramRect.w = r->w;
+		videoSTR_src_vramRect.x = r->x;
+		videoSTR_src_vramRect.y = r->y;
+		videoSTR_src_vramRect.w = r->w;
 		height = r->h;
 	}
 
@@ -54,10 +56,10 @@ void MainFrame_InitVideoSTR(u32 boolPlayVideoStr, RECT *r, s16 posX, s16 posY)
 	// NOTE(aalhendi): Retail publishes STR state before destination fields
 	// and completes the final RECT halfword before returning.
 	CTR_PSX_OBSERVE_MEMORY(sdata->boolPlayVideoSTR);
-	MAIN_FRAME_VIDEO_DST_X = posX;
-	MAIN_FRAME_VIDEO_DST_Y = posY;
-	sdata->videoSTR_src_vramRect.h = height;
-	CTR_PSX_OBSERVE_MEMORY(sdata->videoSTR_src_vramRect.h);
+	videoSTR_dst_vramX = posX;
+	videoSTR_dst_vramY = posY;
+	videoSTR_src_vramRect.h = height;
+	CTR_PSX_OBSERVE_MEMORY(videoSTR_src_vramRect.h);
 }
 
 b32 MainFrame_HaveAllPads(s16 numPlyrNextGame)
@@ -126,7 +128,7 @@ void MainFrame_RequestMaskHint(s16 hintId, s16 interruptWarpPad)
 
 	if (((gGT->gameMode1 & PAUSE_ALL) == 0) && (sdata->AkuHint_RequestedHint == -1))
 	{
-		sdata->AkuAkuHintState = 1;
+		AkuAkuHintState = 1;
 
 		// NOTE(aalhendi): Publish the callback after its hint fields are ready.
 		driver = gGT->drivers[0];

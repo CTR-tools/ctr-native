@@ -131,8 +131,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 			// retail's temporary address materialization in $v0.
 			CTR_PSX_OBSERVE_VALUE(transitionBase);
 			cupTransitions = transitionBase;
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_SELECT_CUP_RACE],
-			                   (u16)cupTransitions[MM_CUP_SELECT_TITLE_META_INDEX].currX + MM_CUP_SELECT_TITLE_X_OFFSET,
+			DecalFont_DrawLine(lngStrings[LNG_SELECT_CUP_RACE], (u16)cupTransitions[MM_CUP_SELECT_TITLE_META_INDEX].currX + MM_CUP_SELECT_TITLE_X_OFFSET,
 			                   (u16)cupTransitions[MM_CUP_SELECT_TITLE_META_INDEX].currY + MM_CUP_SELECT_TITLE_Y_OFFSET, titleFont, MM_CUP_SELECT_TEXT_COLOR);
 		}
 		{
@@ -164,8 +163,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					cupOrNameYWork >>= 1;
 					CTR_PSX_LOAD_SYMBOL_PAGE(languageStringAddress, RETAIL_LANGUAGE_STRINGS_ASM_NAME);
 					nameY = (u16)((struct TransitionMeta *)transitionAddressOrNameX)->currX;
-					CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(languageStringAddress, languageStringAddress, RETAIL_LANGUAGE_STRINGS_ASM_NAME,
-					                                  (u32)GAME_LANGUAGE_STRINGS, nameY);
+					CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(languageStringAddress, languageStringAddress, RETAIL_LANGUAGE_STRINGS_ASM_NAME, (u32)lngStrings, nameY);
 					nameY += coordinateOffset;
 					CTR_PSX_OBSERVE_VALUE(nameY);
 					coordinateOffset = cupOrNameYWork << 2;

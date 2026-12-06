@@ -1,8 +1,7 @@
 #include <common.h>
 
-#ifndef MAIN_FRAME_BIGFILE1
-#define MAIN_FRAME_BIGFILE1 (sdata->ptrBigfile1)
-#endif
+// NOTE(aalhendi): MainFrame_ResetDB shared the retail MAIN TU, so ptrBigfile1 uses $gp.
+extern struct BigHeader *ptrBigfile1 CTR_PSX_MATCH_SECTION(".sbss");
 
 #if defined(CTR_NATIVE)
 static void MainFrame_RegisterGpuLinkRanges(struct GameTracker *gGT)
@@ -37,7 +36,7 @@ void MainFrame_ResetDB(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
 	register struct GameTracker *frameTracker CTR_PSX_REGISTER("$6");
 	(void)gGamepads;
 
-	LOAD_Hub_Main(MAIN_FRAME_BIGFILE1);
+	LOAD_Hub_Main(ptrBigfile1);
 	gGT->swapchainIndex = 1 - gGT->swapchainIndex;
 	gGT->backBuffer = &gGT->db[gGT->swapchainIndex];
 	gGT->frameTimer_MainFrame_ResetDB++;
@@ -77,5 +76,3 @@ void MainFrame_ResetDB(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
 	}
 #endif
 }
-
-#undef MAIN_FRAME_BIGFILE1

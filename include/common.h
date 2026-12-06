@@ -22,10 +22,8 @@
 #define GAME_LOAD_QUEUE_READY        (sdata->queueReady)
 #define GAME_LOAD_VRAM_FINISHED      (sdata->frameFinishedVRAM)
 #define GAME_LOAD_FILE_LABEL         (sdata->s_FILE)
-#define GAME_LANGUAGE_FILE           (sdata->lngFile)
 #define GAME_LANGUAGE_BUFFER_SIZE    (sdata->langBufferSize)
 #define GAME_LANGUAGE_STRING_COUNT   (sdata->numLngStrings)
-#define GAME_LANGUAGE_STRINGS        (sdata->lngStrings)
 #define GAME_POSITION_SUFFIX_INDICES (data.stringIndexSuffix)
 #define GAME_BATTLE_SCORE_COLORS     (data.battleScoreColor)
 #define GAME_CHARACTER_METADATA      (data.MetaDataCharacters)
@@ -108,9 +106,6 @@
 #define GAME_BOSS_FX_BANKS (sdata->songBankBossID)
 #endif
 
-#ifndef GAME_MAIN_MENU_STATE
-#define GAME_MAIN_MENU_STATE (sdata->mainMenuState)
-#endif
 #ifndef GAME_FRAME_COUNTER_LOW
 #define GAME_FRAME_COUNTER_LOW ((u16)sdata->frameCounter)
 #endif
@@ -132,11 +127,36 @@ extern b16 boolHasLoadedOptions;
 #endif
 
 // NOTE(aalhendi): External callers address these small globals absolutely on
-// PSX; MainFrame overrides PLYROBJECTLIST to .sbss.
+// PSX; owning and sibling resident units override to .sbss where needed.
 extern struct RngDeadCoedState advRng CTR_PSX_MATCH_SECTION(".bss");
 extern u32 doorAccessFlags CTR_PSX_MATCH_SECTION(".bss");
+extern struct HighScoreEntry *ptrActiveHighScoreEntry CTR_PSX_MATCH_SECTION(".bss");
+extern void *lngFile;
+extern struct Instance *instMaskHints3D CTR_PSX_MATCH_SECTION(".bss");
+extern struct BigHeader *ptrBigfile1 CTR_PSX_MATCH_SECTION(".bss");
 extern struct Model **PLYROBJECTLIST CTR_PSX_MATCH_SECTION(".bss");
+extern s16 AkuAkuHintState CTR_PSX_MATCH_SECTION(".bss");
+extern char **lngStrings CTR_PSX_MATCH_SECTION(".bss");
+extern RECT videoSTR_src_vramRect CTR_PSX_MATCH_SECTION(".bss");
+extern s16 boolDraw3D_AdvMask CTR_PSX_MATCH_SECTION(".bss");
+extern s16 errorMessagePosIndex CTR_PSX_MATCH_SECTION(".bss");
+extern s16 videoSTR_dst_vramX CTR_PSX_MATCH_SECTION(".bss");
+extern s16 videoSTR_dst_vramY CTR_PSX_MATCH_SECTION(".bss");
+extern s32 boolSoundPaused CTR_PSX_MATCH_SECTION(".bss");
+extern struct RectMenu *ptrActiveMenu CTR_PSX_MATCH_SECTION(".bss");
+extern s16 advCharSelectIndex_curr CTR_PSX_MATCH_SECTION(".bss");
+extern s16 advCharSelectIndex_prev CTR_PSX_MATCH_SECTION(".bss");
+extern u16 uselessLapRowCopy CTR_PSX_MATCH_SECTION(".bss");
+extern s16 trackSelBackup CTR_PSX_MATCH_SECTION(".bss");
+extern u16 characterSelectFlags CTR_PSX_MATCH_SECTION(".bss");
+extern u8 teamOfEachPlayer[4] CTR_PSX_MATCH_SECTION(".bss");
+extern MainMenuState mainMenuState CTR_PSX_MATCH_SECTION(".bss");
+extern s16 demoModeIndex CTR_PSX_MATCH_SECTION(".bss");
+extern u32 flags_timeTrialEndOfRace CTR_PSX_MATCH_SECTION(".bss");
 extern struct LinkedList navBotList[3];
+extern DISPENV blank_debug_DispEnv;
+extern s16 battleSettings[6];
+extern s16 characterIDs_backup[8];
 
 #ifndef GAME_AUDIO_BANK_COUNT_LOAD_AFTER
 #define GAME_AUDIO_BANK_COUNT_LOAD_AFTER(result, dependency) \

@@ -77,7 +77,7 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 		    // main menu, "title" exists, and timer >= 230
 		    (MM_TITLE_MENU_STATE == TITLE_MENU_STATE_IN_MENU) && (MM_TITLE_OBJECT != NULL) && (TITLE_INTRO_TM_DRAW_MIN_FRAME < (s16)MM_TITLE_INTRO_FRAME))
 		{
-			DecalFont_DrawLineOT(GAME_LANGUAGE_STRINGS[LNG_TM], MM_TITLE_TM_X, MM_TITLE_TM_Y, FONT_SMALL, ORANGE,
+			DecalFont_DrawLineOT(lngStrings[LNG_TM], MM_TITLE_TM_X, MM_TITLE_TM_Y, FONT_SMALL, ORANGE,
 			                     &GAME_TRACKER->backBuffer->otMem.uiOT[MM_TITLE_TM_OT_INDEX]);
 		}
 
@@ -696,7 +696,7 @@ void MM_JumpTo_Title_FirstTime(void)
 
 	// open Main Menu for the first time
 	mainMenu = &MM_MENU_MAIN;
-	MM_ACTIVE_MENU = mainMenu;
+	ptrActiveMenu = mainMenu;
 
 	MM_TITLE_INTRO_FRAME = 0;
 	gGT = GAME_TRACKER;
@@ -723,7 +723,7 @@ void MM_JumpTo_BattleSetup(void)
 
 	// Go to battle setup
 	menu = &MM_MENU_BATTLE_WEAPONS;
-	MM_ACTIVE_MENU = menu;
+	ptrActiveMenu = menu;
 
 	menu->state &= ~(ONLY_DRAW_TITLE);
 
@@ -736,7 +736,7 @@ void MM_JumpTo_TrackSelect(void)
 
 	// return to track selection
 	menu = &MM_MENU_TRACK_SELECT;
-	MM_ACTIVE_MENU = menu;
+	ptrActiveMenu = menu;
 
 	menu->state &= ~(ONLY_DRAW_TITLE);
 
@@ -749,7 +749,7 @@ void MM_JumpTo_Characters(void)
 
 	// return to character selection
 	menu = &MM_MENU_CHARACTER_SELECT;
-	MM_ACTIVE_MENU = menu;
+	ptrActiveMenu = menu;
 
 	menu->state &= ~(ONLY_DRAW_TITLE);
 
@@ -762,7 +762,7 @@ void MM_JumpTo_Scrapbook(void)
 
 	// go to scrapbook
 	menu = &MM_MENU_SCRAPBOOK;
-	MM_ACTIVE_MENU = menu;
+	ptrActiveMenu = menu;
 
 	menu->state &= ~(ONLY_DRAW_TITLE);
 

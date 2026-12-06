@@ -186,7 +186,7 @@ int CS_Thread_UseOpcode(struct Instance *instance, struct CutsceneObj *cs)
 
 		if ((cs->flags & CS_FLAG_ADV_CHAR_SELECT_LOGIC) != 0)
 		{
-			if (((s32)instance->model->id - STATIC_CRASHSELECT == (s32)CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT]) && (CS_GARAGE_SELECTED == 1))
+			if (((s32)instance->model->id - STATIC_CRASHSELECT == (s32)CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]) && (CS_GARAGE_SELECTED == 1))
 			{
 				if ((cs->flags & CS_FLAG_ADV_CHAR_SELECT_SELECTED) == 0)
 				{
@@ -839,7 +839,7 @@ afterCameraAndSkipChecks:
 			char *branchTarget;
 			if (opcodeMeta->frameEnd == 0)
 			{
-				if (opcodeMeta->arg0.i != (s32)CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT] || CS_GARAGE_SELECTED == 0)
+				if (opcodeMeta->arg0.i != (s32)CS_GARAGE_CHARACTERS[advCharSelectIndex_curr] || CS_GARAGE_SELECTED == 0)
 				{
 					branchCs = cs;
 					branchTarget = opcodeMeta->arg1.ptr;
@@ -849,7 +849,7 @@ afterCameraAndSkipChecks:
 			}
 			else
 			{
-				if (opcodeMeta->arg0.i == (s32)CS_GARAGE_CHARACTERS[CS_GARAGE_CURRENT] && CS_GARAGE_SELECTED == 1)
+				if (opcodeMeta->arg0.i == (s32)CS_GARAGE_CHARACTERS[advCharSelectIndex_curr] && CS_GARAGE_SELECTED == 1)
 				{
 					branchCs = cs;
 					branchTarget = opcodeMeta->arg1.ptr;
@@ -1621,8 +1621,8 @@ thTick_subtitles:
 	{
 		s32 textHeight;
 
-		textHeight = DecalFont_DrawMultiLine(GAME_LANGUAGE_STRINGS[cs->Subtitles.lngIndex], cs->Subtitles.textPos.x, cs->Subtitles.textPos.y,
-		                                     CS_SUBTITLE_TEXT_MAX_WIDTH, cs->Subtitles.font, cs->Subtitles.colors);
+		textHeight = DecalFont_DrawMultiLine(lngStrings[cs->Subtitles.lngIndex], cs->Subtitles.textPos.x, cs->Subtitles.textPos.y, CS_SUBTITLE_TEXT_MAX_WIDTH,
+		                                     cs->Subtitles.font, cs->Subtitles.colors);
 
 		// NOTE(aalhendi): Keep retail's low-half text-height conversion.
 		local.textRect.x = (s16)((u16)cs->Subtitles.textPos.x - CS_SUBTITLE_BOX_HALF_WIDTH);
