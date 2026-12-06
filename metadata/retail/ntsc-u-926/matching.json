@@ -320,7 +320,7 @@
       "game/MAIN/MainKillGame.c",
       {"source": "game/MAIN/MainLoadVLC.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/MAIN/MainMain.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
-      {"source": "game/MAIN/MainRaceTrack.c", "forced_includes": ["tools/matching/namespaces/main-race-track/retail_symbols.h"]},
+      "game/MAIN/MainRaceTrack.c",
       {"source": "game/MAIN/MainStats.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/MAIN/MainVisibility.c", "forced_includes": ["tools/matching/namespaces/main-frame/retail_symbols.h"]},
       {"id": "game/MAIN/MainVisibility.c#2", "source": "game/MAIN/MainVisibility.c", "forced_includes": ["tools/matching/retail_bindings.h"]},

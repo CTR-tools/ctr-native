@@ -4,6 +4,11 @@ s32 raceWheelConfigDisplayValue CTR_PSX_MATCH_SECTION(".sdata") = 0x320;
 // NOTE(aalhendi): MainFreeze shared the retail MAIN TU, so sibling scalars use $gp.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");
+extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".sdata");
+extern u32 g_loadingAddBitsConfig0 CTR_PSX_MATCH_SECTION(".sdata");
+extern u32 g_loadingRemBitsConfig0 CTR_PSX_MATCH_SECTION(".sdata");
+extern u32 g_loadingAddBitsConfig8 CTR_PSX_MATCH_SECTION(".sdata");
+extern u32 g_loadingRemBitsConfig8 CTR_PSX_MATCH_SECTION(".sdata");
 extern s16 AkuAkuHintState CTR_PSX_MATCH_SECTION(".sbss");
 extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 #ifndef MAIN_FREEZE_OPTIONS_HIGHLIGHTS
@@ -1229,13 +1234,13 @@ void MainFreeze_MenuPtrQuit(struct RectMenu *menu)
 		GhostTape_Destroy();
 
 		// Add bit for "in menu" when loading is done
-		sdata->Loading.OnBegin.AddBitsConfig0 |= MAIN_MENU;
+		g_loadingAddBitsConfig0 |= MAIN_MENU;
 
 		// Go to main menu
 		mainMenuState = MAIN_MENU_TITLE;
 
 		// Remove bit for "In Adventure Arena" when loading is done
-		sdata->Loading.OnBegin.RemBitsConfig0 |= ADVENTURE_ARENA;
+		g_loadingRemBitsConfig0 |= ADVENTURE_ARENA;
 
 		// Unpause game
 		GAME_TRACKER->gameMode1 &= ~PAUSE_1;
@@ -1413,7 +1418,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 		replayHuman = boolReplayHumanGhost;
 		CTR_PSX_KEEP_VALUE_RELAXED(replayHuman);
 		// restart race
-		sdata->Loading.stage = LOAD_RESTART;
+		g_loadingStage = LOAD_RESTART;
 		CTR_PSX_MEMORY_BARRIER();
 
 		// if you are not showing a ghost during a race
@@ -1464,7 +1469,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 		mainMenuState = MAIN_MENU_CHARACTERS;
 
 		// when loading is done, add bit for "in mb"
-		sdata->Loading.OnBegin.AddBitsConfig0 |= MAIN_MENU;
+		g_loadingAddBitsConfig0 |= MAIN_MENU;
 
 		// get rid of pause flag
 		GAME_TRACKER->gameMode1 &= ~PAUSE_1;
@@ -1486,7 +1491,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 
 		// when loading is done
 		// add bit for "in mb"
-		sdata->Loading.OnBegin.AddBitsConfig0 |= MAIN_MENU;
+		g_loadingAddBitsConfig0 |= MAIN_MENU;
 
 		// get rid of pause flag
 		GAME_TRACKER->gameMode1 &= ~PAUSE_1;
@@ -1505,7 +1510,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 
 		// when loading is done
 		// add bit for "in mb"
-		sdata->Loading.OnBegin.AddBitsConfig0 |= MAIN_MENU;
+		g_loadingAddBitsConfig0 |= MAIN_MENU;
 
 		// get rid of pause flag
 		GAME_TRACKER->gameMode1 &= ~PAUSE_1;
@@ -1518,16 +1523,16 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 	{
 		// when loading is done
 		// add this bit for In Adventure Arena
-		addBits0 = sdata->Loading.OnBegin.AddBitsConfig0;
+		addBits0 = g_loadingAddBitsConfig0;
 		CTR_PSX_KEEP_VALUE_RELAXED(addBits0);
 		addBits0 |= ADVENTURE_ARENA;
 		CTR_PSX_MEMORY_BARRIER();
 
 		// when loading is done
 		// remove bits for Relic Race or Crystal Challenge
-		remSource = sdata->Loading.OnBegin.RemBitsConfig0;
+		remSource = g_loadingRemBitsConfig0;
 		CTR_PSX_KEEP_VALUE_RELAXED(remSource);
-		sdata->Loading.OnBegin.AddBitsConfig0 = addBits0;
+		g_loadingAddBitsConfig0 = addBits0;
 		CTR_PSX_MEMORY_BARRIER();
 		remMask = RELIC_RACE | CRYSTAL_CHALLENGE;
 		CTR_PSX_KEEP_VALUE_RELAXED(remMask);
@@ -1535,18 +1540,18 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 
 		// when loading is done
 		// remove bit for CTR Token Challenge
-		tokenBits = sdata->Loading.OnBegin.RemBitsConfig8;
+		tokenBits = g_loadingRemBitsConfig8;
 		CTR_PSX_KEEP_VALUE_RELAXED(tokenBits);
 
 		mapTracker = GAME_TRACKER;
 		CTR_PSX_KEEP_VALUE_RELAXED(mapTracker);
 		tokenBits |= TOKEN_RACE;
-		sdata->Loading.OnBegin.RemBitsConfig8 = tokenBits;
+		g_loadingRemBitsConfig8 = tokenBits;
 		gameMode = mapTracker->gameMode1;
 		CTR_PSX_KEEP_VALUE_RELAXED(gameMode);
 		pauseMask = ~PAUSE_1;
 		CTR_PSX_KEEP_VALUE_RELAXED(pauseMask);
-		sdata->Loading.OnBegin.RemBitsConfig0 = remBits0;
+		g_loadingRemBitsConfig0 = remBits0;
 		CTR_PSX_MEMORY_BARRIER();
 		// get rid of pause flag
 		gameMode &= pauseMask;
@@ -1562,7 +1567,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 			CTR_PSX_KEEP_VALUE_RELAXED(cupRemBits);
 			cupLevel = GEM_STONE_VALLEY;
 			CTR_PSX_LOAD_WORD_AFTER(cupID, mapTracker->cup.cupID, cupLevel);
-			sdata->Loading.OnBegin.RemBitsConfig0 = cupRemBits;
+			g_loadingRemBitsConfig0 = cupRemBits;
 			CTR_PSX_MEMORY_BARRIER();
 			CTR_PSX_KEEP_VALUE_RELAXED(cupID);
 
@@ -1580,16 +1585,16 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 			// when loading is done remove bit for Boss Race, relic, and crystal challenge
 			bossMask = ADVENTURE_BOSS;
 			CTR_PSX_KEEP_VALUE_RELAXED(bossMask);
-			CTR_PSX_LOAD_WORD_AFTER(bossAddBits8, sdata->Loading.OnBegin.AddBitsConfig8, bossMask);
+			CTR_PSX_LOAD_WORD_AFTER(bossAddBits8, g_loadingAddBitsConfig8, bossMask);
 			CTR_PSX_DEPEND_VALUE(bossMask, bossAddBits8);
 			bossRemBits = remBits0 | bossMask;
 			CTR_PSX_KEEP_VALUE_RELAXED(bossRemBits);
-			sdata->Loading.OnBegin.RemBitsConfig0 = bossRemBits;
+			g_loadingRemBitsConfig0 = bossRemBits;
 			CTR_PSX_MEMORY_BARRIER();
 
 			// When loading is done add bit to spawn driver near boss door
 			bossAddBits8 |= SPAWN_AT_BOSS;
-			sdata->Loading.OnBegin.AddBitsConfig8 = bossAddBits8;
+			g_loadingAddBitsConfig8 = bossAddBits8;
 		}
 
 		// Return to the level you were in previously.

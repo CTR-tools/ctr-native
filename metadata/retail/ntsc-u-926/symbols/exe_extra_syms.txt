@@ -295,14 +295,6 @@
 8008d05c ctr_channelAudioInitial
 8008d05c ctr_howlLoadAudioEnabledInitial
 8008d05c howlEnabled
-8008d0f4 ctr_main_gameState
-8008d0f8 ctr_main_loadStage
-8008d0fc ctr_mainRaceTrackRequestedLevel
-8008d0fc ctr_main_levIdToLoad
-8008d100 ctr_main_addBits0
-8008d104 ctr_main_remBits0
-8008d108 ctr_main_addBits8
-8008d10c ctr_main_remBits8
 8008d668 __CTOR_LIST__
 8008d668 _bss_start
 8008d9ec veh_botCrashNavRotArg

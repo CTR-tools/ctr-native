@@ -1,13 +1,9 @@
 #include <common.h>
 
-// NOTE(aalhendi): Sibling MAIN units address g_gameTrackerPtr via $gp in retail.
+// NOTE(aalhendi): Sibling MAIN units address tracker and loading slots via $gp in retail.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
-
-// NOTE(aalhendi): The unit's resident binding names the existing requested-level
-// slot; native and unbound PSX code use the canonical loading field.
-#ifndef MAIN_REQUESTED_LEVEL
-#define MAIN_REQUESTED_LEVEL (sdata->Loading.Lev_ID_To_Load)
-#endif
+extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".sdata");
+extern u32 g_loadingLevIdToLoad CTR_PSX_MATCH_SECTION(".sdata");
 
 void MainRaceTrack_StartLoad(s16 levelID)
 {
@@ -35,7 +31,7 @@ void MainRaceTrack_RequestLoad(s16 levelID)
 	}
 	RaceFlag_ResetTextAnim();
 
-	sdata->Loading.stage = LOAD_REQUESTED;
-	MAIN_REQUESTED_LEVEL = levelID;
+	g_loadingStage = LOAD_REQUESTED;
+	g_loadingLevIdToLoad = levelID;
 	return;
 }

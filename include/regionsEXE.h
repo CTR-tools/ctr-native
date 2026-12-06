@@ -2496,101 +2496,14 @@ struct sData
 	// set to zero to cause LOD bugs
 	struct Model *modelMaskHints3D;
 
-	// 8008d0f4
-	int mainGameState;
-
-	// 8008d0f8
-	struct
-	{
-		// stage = 0 - 9
-		// FUN_80033610
-		// Think back to rebuild-intros
-		LoadStage stage;
-
-		// 8008d0fc
-		u32 Lev_ID_To_Load;
-
-		// 8008d100
-		struct
-		{
-			u32 AddBitsConfig0;
-			u32 RemBitsConfig0;
-			u32 AddBitsConfig8;
-			u32 RemBitsConfig8;
-		} OnBegin;
-
-	} Loading;
-
-	// 8008d110
-	int numLngStrings; // 0 in exe
-
-	// 8008d114
-	char s_credit9[8];
-	char s_credit8[8];
-	char s_credit7[8];
-	char s_credit6[8];
-	char s_credit5[8];
-	char s_credit4[8];
-	char s_credit3[8];
-	char s_credit2[8];
-	char s_credit1[8];
-	char s_ending2[8];
-	char s_ending1[8];
-
-	// the "ndi" string shows twice
-	char s_ndi_needToRename[4];
-	char s_garage1[8];
-
-
-	char s_intro9[8];
-	char s_intro8[8];
-	char s_intro7[8];
-	char s_intro6[8];
-	char s_intro5[8];
-	char s_intro4[8];
-	char s_intro3[8];
-	char s_intro2[8];
-	char s_intro1[8];
-
-	char s_hub5[8];
-	char s_hub4[8];
-	char s_hub3[8];
-	char s_hub2[8];
-	char s_hub1[8];
-
-	char s_battle7[8];
-	char s_battle6[8];
-	char s_battle5[8];
-	char s_battle4[8];
-	char s_battle3[8];
-	char s_battle2[8];
-	char s_battle1[8];
-
-	char s_secret2[8];
-	char s_secret1[8];
-	char s_space[8];
-	char s_ice1[8];
-	char s_labs1[8];
-	char s_castle1[8];
-	char s_cave1[8];
-	char s_sewer1[8];
-	char s_blimp1[8];
-	char s_tube1[8];
-	char s_temple2[8];
-	char s_temple1[8];
-	char s_island1[8];
-	char s_desert2[8];
-	char s_proto9[8];
-	char s_proto8[8];
-
 // This prevents the EXE file from getting
 // bloated with zeros, bss gets zero'd from
 // entry function of the game
 #ifndef NO_BSS
 
-	// 8008d2a0..8008d667: extracted to MAIN / MEMCARD / MEMPACK / MixRNG / PickupBots / RaceFlag / RECTMENU / RefreshCard / SelectProfile / SubmitName / UI /
-	// TakeCupProgress / Vector / Vehicle
-	u8 pad_8008d2a0_tailSdata[0x3c8];
+	// 8008d0f4..8008d667: extracted to LOAD / MAIN / MEMCARD / MEMPACK / MixRNG / PickupBots / RaceFlag / RECTMENU / RefreshCard / SelectProfile / SubmitName /
+	// UI / TakeCupProgress / Vector / Vehicle
+	u8 pad_8008d0f4_tailSdata[0x574];
 
 	// BSS is still addressed by $gp,
 	// so they share SDATA struct,

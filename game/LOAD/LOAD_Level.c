@@ -1,5 +1,56 @@
 #include <common.h>
 
+char s_credit9[8] CTR_PSX_MATCH_SECTION(".data.s_credit9") = "credit9";
+char s_credit8[8] CTR_PSX_MATCH_SECTION(".data.s_credit8") = "credit8";
+char s_credit7[8] CTR_PSX_MATCH_SECTION(".data.s_credit7") = "credit7";
+char s_credit6[8] CTR_PSX_MATCH_SECTION(".data.s_credit6") = "credit6";
+char s_credit5[8] CTR_PSX_MATCH_SECTION(".data.s_credit5") = "credit5";
+char s_credit4[8] CTR_PSX_MATCH_SECTION(".data.s_credit4") = "credit4";
+char s_credit3[8] CTR_PSX_MATCH_SECTION(".data.s_credit3") = "credit3";
+char s_credit2[8] CTR_PSX_MATCH_SECTION(".data.s_credit2") = "credit2";
+char s_credit1[8] CTR_PSX_MATCH_SECTION(".data.s_credit1") = "credit1";
+char s_ending2[8] CTR_PSX_MATCH_SECTION(".data.s_ending2") = "ending2";
+char s_ending1[8] CTR_PSX_MATCH_SECTION(".data.s_ending1") = "ending1";
+char s_ndi_needToRename[4] CTR_PSX_MATCH_SECTION(".data.s_ndi_needToRename") = "ndi";
+char s_garage1[8] CTR_PSX_MATCH_SECTION(".data.s_garage1") = "garage1";
+char s_intro9[8] CTR_PSX_MATCH_SECTION(".data.s_intro9") = "intro9";
+char s_intro8[8] CTR_PSX_MATCH_SECTION(".data.s_intro8") = "intro8";
+char s_intro7[8] CTR_PSX_MATCH_SECTION(".data.s_intro7") = "intro7";
+char s_intro6[8] CTR_PSX_MATCH_SECTION(".data.s_intro6") = "intro6";
+char s_intro5[8] CTR_PSX_MATCH_SECTION(".data.s_intro5") = "intro5";
+char s_intro4[8] CTR_PSX_MATCH_SECTION(".data.s_intro4") = "intro4";
+char s_intro3[8] CTR_PSX_MATCH_SECTION(".data.s_intro3") = "intro3";
+char s_intro2[8] CTR_PSX_MATCH_SECTION(".data.s_intro2") = "intro2";
+char s_intro1[8] CTR_PSX_MATCH_SECTION(".data.s_intro1") = "intro1";
+char s_hub5[8] CTR_PSX_MATCH_SECTION(".data.s_hub5") = "hub5";
+char s_hub4[8] CTR_PSX_MATCH_SECTION(".data.s_hub4") = "hub4";
+char s_hub3[8] CTR_PSX_MATCH_SECTION(".data.s_hub3") = "hub3";
+char s_hub2[8] CTR_PSX_MATCH_SECTION(".data.s_hub2") = "hub2";
+char s_hub1[8] CTR_PSX_MATCH_SECTION(".data.s_hub1") = "hub1";
+char s_battle7[8] CTR_PSX_MATCH_SECTION(".data.s_battle7") = "battle7";
+char s_battle6[8] CTR_PSX_MATCH_SECTION(".data.s_battle6") = "battle6";
+char s_battle5[8] CTR_PSX_MATCH_SECTION(".data.s_battle5") = "battle5";
+char s_battle4[8] CTR_PSX_MATCH_SECTION(".data.s_battle4") = "battle4";
+char s_battle3[8] CTR_PSX_MATCH_SECTION(".data.s_battle3") = "battle3";
+char s_battle2[8] CTR_PSX_MATCH_SECTION(".data.s_battle2") = "battle2";
+char s_battle1[8] CTR_PSX_MATCH_SECTION(".data.s_battle1") = "battle1";
+char s_secret2[8] CTR_PSX_MATCH_SECTION(".data.s_secret2") = "secret2";
+char s_secret1[8] CTR_PSX_MATCH_SECTION(".data.s_secret1") = "secret1";
+char s_space[8] CTR_PSX_MATCH_SECTION(".data.s_space") = "space";
+char s_ice1[8] CTR_PSX_MATCH_SECTION(".data.s_ice1") = "ice1";
+char s_labs1[8] CTR_PSX_MATCH_SECTION(".data.s_labs1") = "labs1";
+char s_castle1[8] CTR_PSX_MATCH_SECTION(".data.s_castle1") = "castle1";
+char s_cave1[8] CTR_PSX_MATCH_SECTION(".data.s_cave1") = "cave1";
+char s_sewer1[8] CTR_PSX_MATCH_SECTION(".data.s_sewer1") = "sewer1";
+char s_blimp1[8] CTR_PSX_MATCH_SECTION(".data.s_blimp1") = "blimp1";
+char s_tube1[8] CTR_PSX_MATCH_SECTION(".data.s_tube1") = "tube1";
+char s_temple2[8] CTR_PSX_MATCH_SECTION(".data.s_temple2") = "temple2";
+char s_temple1[8] CTR_PSX_MATCH_SECTION(".data.s_temple1") = "temple1";
+char s_island1[8] CTR_PSX_MATCH_SECTION(".data.s_island1") = "island1";
+char s_desert2[8] CTR_PSX_MATCH_SECTION(".data.s_desert2") = "desert2";
+char s_proto9[8] CTR_PSX_MATCH_SECTION(".data.s_proto9") = "proto9";
+char s_proto8[8] CTR_PSX_MATCH_SECTION(".data.s_proto8") = "proto8";
+
 // NOTE(aalhendi): packID is the other hub's pack, as returned by
 // LOAD_GetAdvPackIndex(). The current hub uses 3 - that index.
 void LOAD_TalkingMask(int packID, int maskID)

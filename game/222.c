@@ -53,9 +53,7 @@ extern struct RectMenu menu222_2P;
 // NOTE(aalhendi): The matching build overrides these defaults through its
 // private retail-symbol header. Native code reaches the same state through the
 // canonical aggregates.
-#ifndef gameAddConfig8
-#define gameAddConfig8    (sdata->Loading.OnBegin.AddBitsConfig8)
-#define gameRemoveConfig8 (sdata->Loading.OnBegin.RemBitsConfig8)
+#ifndef gameHudStructs
 #define gameHudStructs    (data.hudStructPtr)
 #define gameMenuRetryExit (data.menuRetryExit)
 #endif
@@ -573,7 +571,7 @@ race_won:
 		if (IS_BOSS_RACE(raceGameTracker->gameMode1))
 		{
 			// Return to Adventure with boss spawning enabled and boss mode removed.
-			bossConfig = &gameAddConfig8;
+			bossConfig = &g_loadingAddBitsConfig8;
 			*bossConfig |= SPAWN_AT_BOSS;
 			bossConfig = &GAME_REMOVE_CONFIG_0;
 			*bossConfig |= bossConfigMask;
@@ -633,7 +631,7 @@ race_won:
 		u32 *removeConfig8;
 
 		// Leave token-race mode before returning to the previous Adventure hub.
-		removeConfig8 = &gameRemoveConfig8;
+		removeConfig8 = &g_loadingRemBitsConfig8;
 		*removeConfig8 |= TOKEN_RACE;
 		MainRaceTrack_RequestLoad(gameTrackerSlot[0]->prevLEV);
 	}

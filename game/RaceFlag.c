@@ -26,10 +26,6 @@ s32 RaceFlag_CopyLoadStage CTR_PSX_MATCH_SECTION(".sdata") = -1;
 #define RACE_FLAG_SCREEN_BASE CTR_SCRATCHPAD_PTR(u32, 0)
 #endif
 
-#ifndef RACE_FLAG_LOADING_STAGE
-#define RACE_FLAG_LOADING_STAGE sdata->Loading.stage
-#endif
-
 enum RaceFlagScratchConstants
 {
 	RACE_FLAG_SCREEN_ROWS = 10,
@@ -370,7 +366,7 @@ void RaceFlag_DrawLoadingString(void)
 	textByteIndex = 0;
 
 	// if game is not loading
-	if (RACE_FLAG_LOADING_STAGE == LOAD_IDLE)
+	if (g_loadingStage == LOAD_IDLE)
 	{
 		s32 transition = RaceFlag_Transition;
 		b32 atLimit = transition <= RACE_FLAG_LOADING_IDLE_SLIDE_LIMIT;
@@ -467,7 +463,7 @@ void RaceFlag_DrawLoadingString(void)
 
 	else
 	{
-		if ((u32)(RACE_FLAG_LOADING_STAGE - RACE_FLAG_LOADING_REPEAT_STAGE_FIRST) < RACE_FLAG_LOADING_REPEAT_STAGE_COUNT)
+		if ((u32)(g_loadingStage - RACE_FLAG_LOADING_REPEAT_STAGE_FIRST) < RACE_FLAG_LOADING_REPEAT_STAGE_COUNT)
 		{
 			*(volatile s32 *)&RaceFlag_LoadingTextAnimFrame = 0;
 		}
@@ -581,7 +577,7 @@ void RaceFlag_DrawSelf(void)
 	}
 	if (RaceFlag_LoadingTextAnimFrame < 0)
 	{
-		s32 stage = RACE_FLAG_LOADING_STAGE;
+		s32 stage = g_loadingStage;
 		b32 tooEarly = stage < 6;
 
 		if ((!tooEarly) && (stage < 8))
@@ -595,7 +591,7 @@ void RaceFlag_DrawSelf(void)
 	}
 	RaceFlag_DrawLoadingString();
 SkipText:
-	*((volatile s32 *)(&RaceFlag_CopyLoadStage)) = RACE_FLAG_LOADING_STAGE;
+	*((volatile s32 *)(&RaceFlag_CopyLoadStage)) = g_loadingStage;
 
 	ot = RaceFlag_GetOT();
 	CTR_GteSetRotMatrix(&RACE_FLAG_MATRIX);

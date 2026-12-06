@@ -17,7 +17,7 @@
 #define RETAIL_LEVEL_METADATA_ASM_NAME                       "data+12512"
 #define RETAIL_BOSS_WEAPON_META_ASM_NAME                     "data+20528"
 #define RETAIL_GAME_SAVE_ASM_NAME                            "gameSave"
-#define RETAIL_ADD_CONFIG_0_ASM_NAME                         "sdata_static+404"
+#define RETAIL_ADD_CONFIG_0_ASM_NAME                         "g_loadingAddBitsConfig0"
 #define RETAIL_HOWL_MAGIC_ASM_NAME                           "sdata_static+244"
 #define RETAIL_MEMCARD_STATE_ASM_NAME                        "sdata_static+56004"
 #define RETAIL_GHOST_TEMPLATE_ASM_NAME                       "data+20624"
@@ -49,10 +49,8 @@
 // separate in units that also use the numeric CPU-address view above.
 #define GAME_TRACKER_SYMBOLIC                                g_gameTrackerPtr
 #define GAME_TRAFFIC_LIGHT_PREVIOUS_TIMER                    ctr_trafficLightPreviousTimer
-#define GAME_LOADING_STAGE                                   ctr_loadingStage
 #define GAME_LOAD_IN_PROGRESS                                ctr_loadInProgress
 #define GAME_LANGUAGE_BUFFER_SIZE                            ctr_languageBufferSize
-#define GAME_LANGUAGE_STRING_COUNT                           ctr_languageStringCount
 #define GAME_POSITION_SUFFIX_INDICES                         ctr_positionSuffixIndices
 #define GAME_BATTLE_SCORE_COLORS                             ctr_battleScoreColors
 #define GAME_CHARACTER_METADATA                              ctr_characterMetadata
@@ -91,10 +89,6 @@
 #define GAME_LEVEL_CLEAR_GREEN                               ctr_levelClearGreen
 #define GAME_LEVEL_CLEAR_BLUE                                ctr_levelClearBlue
 #define GAME_BOSS_WEAPON_METADATA                            ctr_bossWeaponMetaPtr
-#define GAME_ADD_CONFIG_0                                    ctr_addConfig0
-#define GAME_REMOVE_CONFIG_0                                 ctr_removeConfig0
-#define GAME_ADD_CONFIG_8                                    ctr_addConfig8
-#define GAME_REMOVE_CONFIG_8                                 ctr_removeConfig8
 #define GAME_DRIVER_MODEL_EXTRAS                             ctr_driverModelExtras
 #define GAME_NOTE_FREQUENCY                                  ctr_noteFrequency
 #define GAME_DISTORT_CONST_MUSIC                             ctr_distortConstMusic
@@ -202,14 +196,6 @@
 #define HOWL_VOICE_SETS     ctr_voiceSets
 
 // --- main-entry/retail_symbols.h ---
-#define MAIN_GAME_STATE     ctr_main_gameState
-#define MAIN_LOAD_STAGE     ctr_main_loadStage
-#define MAIN_LEV_ID_TO_LOAD ctr_main_levIdToLoad
-#define MAIN_ADD_BITS_0     ctr_main_addBits0
-#define MAIN_REM_BITS_0     ctr_main_remBits0
-#define MAIN_ADD_BITS_8     ctr_main_addBits8
-#define MAIN_REM_BITS_8     ctr_main_remBits8
-#define MAIN_S_NDI_WORD     (ctr_main_s_ndi[0].word)
 #define MAIN_PAUSE_STATE    ctr_main_pause_state
 
 // --- main-load-vlc/retail_symbols.h ---
@@ -226,7 +212,6 @@
 #define GAME_BOSS_FX_BANKS            ctr_bossFxBanks
 
 // --- raceflag/retail_symbols.h ---
-#define RACE_FLAG_LOADING_STAGE raceFlagLoadingStage
 #define RACE_FLAG_MATRIX        raceFlagMatrix
 #define RACE_FLAG_WAVE          raceFlagWave
 #define RACE_FLAG_TRIG          raceFlagTrig
@@ -373,11 +358,9 @@ extern s32 ctr_loadVramFinished asm("316($28)");
 // NOTE(aalhendi): An unspecified extent keeps the FILE allocation label
 // absolute rather than classifying its eight-byte storage as small data.
 extern char ctr_loadFileLabel[] asm("sdata_static+320");
-extern LoadStage ctr_loadingStage asm("sdata_static+396");
 extern s32 ctr_loadInProgress asm("312($28)");
 // NOTE(aalhendi): +0 avoids classifying the full sData aggregate as a four-byte small-data object.
 extern s32 ctr_languageBufferSize asm("sdata_static+0");
-extern s32 ctr_languageStringCount asm("sdata_static+420");
 extern s16 ctr_positionSuffixIndices[8] asm("data+23196");
 extern s16 ctr_battleScoreColors[4][4] asm("data+23212");
 extern s16 ctr_data_font_charPixWidth[] asm("data+6592");
@@ -456,10 +439,6 @@ extern char ctr_retail_s_lightgreenoff[] asm("rdata+4708");
 extern char ctr_retail_s_lightgreenon[] asm("rdata+4740");
 extern struct MetaDataBOSS *ctr_bossWeaponMetaPtr[5] asm(RETAIL_BOSS_WEAPON_META_ASM_NAME);
 
-extern u32 ctr_addConfig0 asm(RETAIL_ADD_CONFIG_0_ASM_NAME);
-extern u32 ctr_removeConfig0 asm("sdata_static+408");
-extern u32 ctr_addConfig8 asm("sdata_static+412");
-extern u32 ctr_removeConfig8 asm("sdata_static+416");
 extern DriverModelExtraSlot ctr_driverModelExtras[LOAD_DRIVER_MODEL_EXTRA_COUNT] asm("data+12400");
 extern u16 ctr_noteFrequency[0x6c] asm("data+9484");
 extern u16 ctr_distortConstMusic[0x40] asm("data+9700");
@@ -541,25 +520,6 @@ extern u8 ctr_voiceTypes[24] asm("data+12092");
 extern s32 ctr_voiceSets[16] asm("data+12028");
 
 // --- main-entry/retail_symbols.h ---
-// NOTE(aalhendi): Retail main imports these resident GP-relative small-data
-// slots directly rather than retaining the full sData base in a register.
-extern s32 ctr_main_gameState;
-extern LoadStage ctr_main_loadStage;
-extern s16 ctr_main_levIdToLoad;
-extern u32 ctr_main_addBits0;
-extern u32 ctr_main_remBits0;
-extern u32 ctr_main_addBits8;
-extern u32 ctr_main_remBits8;
-
-// NOTE(aalhendi): These resident accesses use absolute pages in retail.
-// The level-name word view stays an incomplete array of a struct member so
-// GCC emits an absolute load without hoisting it across levelID's store.
-struct CtrMainLevelNameWord
-{
-	u32 word;
-};
-
-extern struct CtrMainLevelNameWord ctr_main_s_ndi[] asm("sdata_static+512");
 extern s16 ctr_main_pause_state asm("sdata_static+202");
 
 // --- main-load-vlc/retail_symbols.h ---
@@ -585,7 +545,6 @@ extern u8 ctr_bossFxBanks[8] asm("sdata_static+268");
 extern volatile u16 *psxSpuSdkRegs asm("data+47636");
 
 // --- raceflag/retail_symbols.h ---
-extern s32 raceFlagLoadingStage asm("sdata_static+396");
 extern MATRIX raceFlagMatrix asm("data+20768");
 extern s32 raceFlagWave[5] asm("data+20800");
 extern struct TrigTable raceFlagTrig[0x400] asm("data+15360");

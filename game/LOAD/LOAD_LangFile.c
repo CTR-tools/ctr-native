@@ -1,5 +1,6 @@
 #include <common.h>
 
+s32 numLngStrings CTR_PSX_MATCH_SECTION(".data.numLngStrings") = 0;
 void *lngFile CTR_PSX_MATCH_SECTION(".sbss.lngFile") = NULL;
 
 struct LngFile

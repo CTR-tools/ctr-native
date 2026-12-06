@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            19u
+#define NATIVE_CHECKPOINT_VERSION            20u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -404,6 +404,14 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {&memcard_remainingAttempts, (u32)sizeof(memcard_remainingAttempts), 0u},
     {&g_gamepadSystem, (u32)sizeof(g_gamepadSystem), NATIVE_CHECKPOINT_FOURCC('G', 'P', 'A', 'D')},
     {&g_gameTracker, (u32)sizeof(g_gameTracker), NATIVE_CHECKPOINT_FOURCC('G', 'T', 'R', 'K')},
+    {&mainGameState, (u32)sizeof(mainGameState), 0u},
+    {&g_loadingStage, (u32)sizeof(g_loadingStage), 0u},
+    {&g_loadingLevIdToLoad, (u32)sizeof(g_loadingLevIdToLoad), 0u},
+    {&g_loadingAddBitsConfig0, (u32)sizeof(g_loadingAddBitsConfig0), 0u},
+    {&g_loadingRemBitsConfig0, (u32)sizeof(g_loadingRemBitsConfig0), 0u},
+    {&g_loadingAddBitsConfig8, (u32)sizeof(g_loadingAddBitsConfig8), 0u},
+    {&g_loadingRemBitsConfig8, (u32)sizeof(g_loadingRemBitsConfig8), 0u},
+    {&numLngStrings, (u32)sizeof(numLngStrings), 0u},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -1765,7 +1773,7 @@ internal void NativeCheckpoint_RelocateDataPointers(const struct NativeCheckpoin
 	}
 	for (u32 i = 0; i < len(data.metaDataLEV); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.metaDataLEV[i].name_Debug);
+		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &data.metaDataLEV[i].name_Debug);
 	}
 	for (u32 i = 0; i < len(data.PtrClipBuffer); i++)
 	{
@@ -1796,10 +1804,9 @@ internal void NativeCheckpoint_RelocateLanguagePointers(const struct NativeCheck
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &lngFile);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &lngStrings);
 
-	if ((sdata_static.numLngStrings > 0) && ((u32)sdata_static.numLngStrings <= NATIVE_CHECKPOINT_LNG_STRING_CAP) &&
-	    NativeCheckpoint_IsLivePointer(liveHeader, lngStrings))
+	if ((numLngStrings > 0) && ((u32)numLngStrings <= NATIVE_CHECKPOINT_LNG_STRING_CAP) && NativeCheckpoint_IsLivePointer(liveHeader, lngStrings))
 	{
-		for (s32 i = 0; i < sdata_static.numLngStrings; i++)
+		for (s32 i = 0; i < numLngStrings; i++)
 		{
 			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &lngStrings[i]);
 		}

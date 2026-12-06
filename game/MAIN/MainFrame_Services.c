@@ -7,6 +7,7 @@ s16 videoSTR_dst_vramY CTR_PSX_MATCH_SECTION(".sbss.videoSTR_dst_vramY") = 0;
 // NOTE(aalhendi): MainFrame_Services shared the retail MAIN TU, so sibling scalars use $gp.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");
+extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".sdata");
 extern s32 boolSoundPaused CTR_PSX_MATCH_SECTION(".sbss");
 
 void MainFrame_TogglePauseAudio(b32 bool_pause)
@@ -71,7 +72,7 @@ b32 MainFrame_HaveAllPads(s16 numPlyrNextGame)
 	s16 i;
 	struct GamepadSystem *pads;
 
-	if (sdata->Loading.stage != LOAD_IDLE)
+	if (g_loadingStage != LOAD_IDLE)
 	{
 		return true;
 	}

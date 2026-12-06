@@ -21,15 +21,19 @@
 #ifndef GAMEPADS
 #define GAMEPADS (g_gamepadsPtr)
 #endif
+#define GAME_LOADING_STAGE         (g_loadingStage)
+#define GAME_LANGUAGE_STRING_COUNT (numLngStrings)
+#define GAME_ADD_CONFIG_0          (g_loadingAddBitsConfig0)
+#define GAME_REMOVE_CONFIG_0       (g_loadingRemBitsConfig0)
+#define GAME_ADD_CONFIG_8          (g_loadingAddBitsConfig8)
+#define GAME_REMOVE_CONFIG_8       (g_loadingRemBitsConfig8)
 
-#ifndef GAME_LOADING_STAGE
-#define GAME_LOADING_STAGE           (sdata->Loading.stage)
+#ifndef GAME_LOAD_IN_PROGRESS
 #define GAME_LOAD_IN_PROGRESS        (sdata->load_inProgress)
 #define GAME_LOAD_QUEUE_READY        (sdata->queueReady)
 #define GAME_LOAD_VRAM_FINISHED      (sdata->frameFinishedVRAM)
 #define GAME_LOAD_FILE_LABEL         (sdata->s_FILE)
 #define GAME_LANGUAGE_BUFFER_SIZE    (sdata->langBufferSize)
-#define GAME_LANGUAGE_STRING_COUNT   (sdata->numLngStrings)
 #define GAME_POSITION_SUFFIX_INDICES (data.stringIndexSuffix)
 #define GAME_BATTLE_SCORE_COLORS     (data.battleScoreColor)
 #define GAME_CHARACTER_METADATA      (data.MetaDataCharacters)
@@ -56,10 +60,6 @@
 #define GAME_LEVEL_CLEAR_GREEN       (sdata->LevClearColorRGB[1])
 #define GAME_LEVEL_CLEAR_BLUE        (sdata->LevClearColorRGB[2])
 #define GAME_BOSS_WEAPON_METADATA    (data.bossWeaponMetaPtr)
-#define GAME_ADD_CONFIG_0            (sdata->Loading.OnBegin.AddBitsConfig0)
-#define GAME_REMOVE_CONFIG_0         (sdata->Loading.OnBegin.RemBitsConfig0)
-#define GAME_ADD_CONFIG_8            (sdata->Loading.OnBegin.AddBitsConfig8)
-#define GAME_REMOVE_CONFIG_8         (sdata->Loading.OnBegin.RemBitsConfig8)
 #define GAME_DRIVER_MODEL_EXTRAS     (data.driverModelExtras)
 #define GAME_NOTE_FREQUENCY          (data.noteFrequency)
 #define GAME_DISTORT_CONST_MUSIC     (data.distortConst_Music)
@@ -223,6 +223,64 @@ extern char s_PAUS[] CTR_PSX_MATCH_SECTION(".data");
 extern void *MainDrawCb_DrawSyncPtr;
 extern void *ptrVlcTable;
 extern s32 bool_IsLoaded_VlcTable;
+extern s32 mainGameState;
+extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".data");
+extern u32 g_loadingLevIdToLoad CTR_PSX_MATCH_SECTION(".data");
+extern u32 g_loadingAddBitsConfig0 CTR_PSX_MATCH_SECTION(".data");
+extern u32 g_loadingRemBitsConfig0 CTR_PSX_MATCH_SECTION(".data");
+extern u32 g_loadingAddBitsConfig8 CTR_PSX_MATCH_SECTION(".data");
+extern u32 g_loadingRemBitsConfig8 CTR_PSX_MATCH_SECTION(".data");
+extern s32 numLngStrings CTR_PSX_MATCH_SECTION(".data");
+extern char s_credit9[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_credit8[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_credit7[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_credit6[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_credit5[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_credit4[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_credit3[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_credit2[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_credit1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_ending2[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_ending1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_ndi_needToRename[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_garage1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_intro9[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_intro8[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_intro7[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_intro6[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_intro5[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_intro4[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_intro3[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_intro2[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_intro1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_hub5[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_hub4[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_hub3[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_hub2[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_hub1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_battle7[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_battle6[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_battle5[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_battle4[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_battle3[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_battle2[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_battle1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_secret2[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_secret1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_space[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_ice1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_labs1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_castle1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_cave1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_sewer1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_blimp1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_tube1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_temple2[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_temple1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_island1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_desert2[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_proto9[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_proto8[] CTR_PSX_MATCH_SECTION(".data");
 
 extern s16 CupCompletion_curr[] CTR_PSX_MATCH_SECTION(".data");
 extern s16 CupCompletion_prev[] CTR_PSX_MATCH_SECTION(".data");

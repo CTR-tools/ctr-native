@@ -1,5 +1,12 @@
 #include <common.h>
 
+s32 mainGameState CTR_PSX_MATCH_SECTION(".sdata.mainGameState") = 0;
+LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".sdata.g_loadingStage") = LOAD_IDLE;
+u32 g_loadingLevIdToLoad CTR_PSX_MATCH_SECTION(".sdata.g_loadingLevIdToLoad") = MAIN_MENU_LEVEL;
+u32 g_loadingAddBitsConfig0 CTR_PSX_MATCH_SECTION(".sdata.g_loadingAddBitsConfig0") = 0;
+u32 g_loadingRemBitsConfig0 CTR_PSX_MATCH_SECTION(".sdata.g_loadingRemBitsConfig0") = 0;
+u32 g_loadingAddBitsConfig8 CTR_PSX_MATCH_SECTION(".sdata.g_loadingAddBitsConfig8") = 0;
+u32 g_loadingRemBitsConfig8 CTR_PSX_MATCH_SECTION(".sdata.g_loadingRemBitsConfig8") = 0;
 struct BigHeader *ptrBigfile1 CTR_PSX_MATCH_SECTION(".sbss.ptrBigfile1") = NULL;
 char **lngStrings CTR_PSX_MATCH_SECTION(".sbss.lngStrings") = NULL;
 s16 boolDraw3D_AdvMask CTR_PSX_MATCH_SECTION(".sbss.boolDraw3D_AdvMask") = 0;
@@ -15,16 +22,8 @@ extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");
 #include <platform/native_savestate.h>
 #endif
 
-#ifndef MAIN_GAME_STATE
-#define MAIN_GAME_STATE     (sdata->mainGameState)
-#define MAIN_LOAD_STAGE     (sdata->Loading.stage)
-#define MAIN_LEV_ID_TO_LOAD (sdata->Loading.Lev_ID_To_Load)
-#define MAIN_ADD_BITS_0     (sdata->Loading.OnBegin.AddBitsConfig0)
-#define MAIN_REM_BITS_0     (sdata->Loading.OnBegin.RemBitsConfig0)
-#define MAIN_ADD_BITS_8     (sdata->Loading.OnBegin.AddBitsConfig8)
-#define MAIN_REM_BITS_8     (sdata->Loading.OnBegin.RemBitsConfig8)
-#define MAIN_S_NDI_WORD     (*(const u32 *)sdata->s_ndi_needToRename)
-#define MAIN_PAUSE_STATE    (sdata->pause_state)
+#ifndef MAIN_PAUSE_STATE
+#define MAIN_PAUSE_STATE (sdata->pause_state)
 #endif
 
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
@@ -36,7 +35,7 @@ static struct NativePerfFrameInfo MainPerf_FrameInfo(struct GameTracker *gGT)
 	info.timer = gGT->timer;
 	info.levelID = gGT->levelID;
 	info.gameMode1 = gGT->gameMode1;
-	info.loadingStage = sdata->Loading.stage;
+	info.loadingStage = g_loadingStage;
 	info.boolDemoMode = gGT->boolDemoMode;
 	info.numPlyrCurrGame = gGT->numPlyrCurrGame;
 	info.elapsedTimeMS = gGT->elapsedTimeMS;
@@ -58,8 +57,8 @@ static struct NativeReplaySchedulerFrameInfo MainReplayScheduler_FrameInfo(struc
 	info.elapsedTimeMS = gGT->elapsedTimeMS;
 	info.msInThisLEV = gGT->msInThisLEV;
 	info.elapsedEventTime = gGT->elapsedEventTime;
-	info.mainGameState = sdata->mainGameState;
-	info.loadingStage = sdata->Loading.stage;
+	info.mainGameState = mainGameState;
+	info.loadingStage = g_loadingStage;
 	info.levelID = gGT->levelID;
 	info.mixRandomNumber = (u32)randomNumber;
 	info.audioRNG = sdata->audioRNG;
@@ -177,7 +176,8 @@ static inline void Main_StateZeroBody(void)
 #ifdef CTR_NATIVE
 	memcpy(GAME_TRACKER->levelName, sdata->s_ndi, sizeof(sdata->s_ndi));
 #else
-	*(u32 *)GAME_TRACKER->levelName = MAIN_S_NDI_WORD;
+	CTR_PSX_OBSERVE_MEMORY(GAME_TRACKER->levelID);
+	*(u32 *)GAME_TRACKER->levelName = *(const u32 *)s_ndi_needToRename;
 #endif
 
 	InitGeom();
@@ -234,10 +234,10 @@ static inline void Main_StateZeroBody(void)
 	// This includes traffic lights, font, and more
 	LOAD_VramFile(ptrBigfile1, 0x102, NULL, &vramSize, -1);
 
-	MAIN_GAME_STATE = 3;
+	mainGameState = 3;
 
 	// start loading
-	MAIN_LOAD_STAGE = LOAD_TEN_STAGES_0;
+	g_loadingStage = LOAD_TEN_STAGES_0;
 	GAME_TRACKER->gameMode1 |= LOADING;
 	GAME_TRACKER->clockEffectEnabled &= 0xfffe;
 }
@@ -255,12 +255,12 @@ u32 CTR_Main(void)
 int main(void)
 #endif
 {
-	while (MAIN_GAME_STATE != 5)
+	while (mainGameState != 5)
 	{
 		LOAD_NextQueuedFile();
 		CDSYS_XAPauseAtEnd();
 
-		switch (MAIN_GAME_STATE)
+		switch (mainGameState)
 		{
 		// Initialize Game (happens once)
 		case 0:
@@ -280,7 +280,7 @@ int main(void)
 			// so the threadpool will reset anyway
 			LevInstDef_RePack(GAME_TRACKER->level1->ptr_mesh_info, 0);
 
-			MAIN_GAME_STATE = 1;
+			mainGameState = 1;
 			break;
 
 		// Happens on first frame that loading ends
@@ -319,7 +319,7 @@ int main(void)
 				Audio_SetState_Safe(10);
 			}
 
-			MAIN_GAME_STATE = 3;
+			mainGameState = 3;
 			GAME_TRACKER->clockEffectEnabled &= 0xfffe;
 			break;
 
@@ -327,7 +327,7 @@ int main(void)
 		// Makes up all normal interaction with the game
 		case 3:
 			// if loading, or gameplay interrupted
-			if (MAIN_LOAD_STAGE != LOAD_IDLE)
+			if (g_loadingStage != LOAD_IDLE)
 			{
 				struct GameTracker *gGT;
 				int stage;
@@ -338,7 +338,7 @@ int main(void)
 				}
 
 				gGT = GAME_TRACKER;
-				stage = MAIN_LOAD_STAGE;
+				stage = g_loadingStage;
 
 				// elapsed milliseconds per frame, locked 32 here
 				// impacts speed of flag wave during "loading...", but does not impact speed of flying text
@@ -350,8 +350,8 @@ int main(void)
 					if (RaceFlag_IsFullyOnScreen() == 1)
 					{
 						// reinitialize world, does not reinitialize pools
-						MAIN_GAME_STATE = 2;
-						MAIN_LOAD_STAGE = LOAD_IDLE;
+						mainGameState = 2;
+						g_loadingStage = LOAD_IDLE;
 						GAME_TRACKER->gameMode1 &= ~LOADING;
 						break;
 					}
@@ -363,15 +363,15 @@ int main(void)
 					if (RaceFlag_IsFullyOnScreen() == 1)
 					{
 						struct GameTracker *loadGT = GAME_TRACKER;
-						u32 add0 = MAIN_ADD_BITS_0;
-						u32 rem0 = MAIN_REM_BITS_0;
-						u32 add8 = MAIN_ADD_BITS_8;
-						u32 rem8 = MAIN_REM_BITS_8;
+						u32 add0 = g_loadingAddBitsConfig0;
+						u32 rem0 = g_loadingRemBitsConfig0;
+						u32 add8 = g_loadingAddBitsConfig8;
+						u32 rem8 = g_loadingRemBitsConfig8;
 
-						MAIN_ADD_BITS_0 = 0;
-						MAIN_REM_BITS_0 = 0;
-						MAIN_ADD_BITS_8 = 0;
-						MAIN_REM_BITS_8 = 0;
+						g_loadingAddBitsConfig0 = 0;
+						g_loadingRemBitsConfig0 = 0;
+						g_loadingAddBitsConfig8 = 0;
+						g_loadingRemBitsConfig8 = 0;
 
 						loadGT->hudFlags &= HUD_FLAG_CLEAR_INTRO_RACE_TITLE_BARS_MASK;
 
@@ -380,7 +380,7 @@ int main(void)
 						loadGT->gameMode1 &= ~rem0;
 						loadGT->gameMode2 &= ~rem8;
 
-						MainRaceTrack_StartLoad(MAIN_LEV_ID_TO_LOAD);
+						MainRaceTrack_StartLoad(g_loadingLevIdToLoad);
 					}
 					else if (RaceFlag_IsFullyOffScreen() == 1)
 					{
@@ -392,8 +392,8 @@ int main(void)
 				{
 					if (bool_IsLoaded_VlcTable == 1)
 					{
-						MAIN_LOAD_STAGE = LOAD_IDLE;
-						MAIN_GAME_STATE = 1;
+						g_loadingStage = LOAD_IDLE;
+						mainGameState = 1;
 						gGT->gameMode1 &= ~LOADING;
 					}
 					break;
@@ -401,21 +401,21 @@ int main(void)
 				// if something is being loaded
 				else
 				{
-					MAIN_LOAD_STAGE = LOAD_TenStages(gGT, stage, ptrBigfile1);
+					g_loadingStage = LOAD_TenStages(gGT, stage, ptrBigfile1);
 
 					// If just finished loading stage 9
-					if (MAIN_LOAD_STAGE == LOAD_FINISHED)
+					if (g_loadingStage == LOAD_FINISHED)
 					{
 						gGT = GAME_TRACKER;
 						if ((gGT->levelID == MAIN_MENU_LEVEL) || (gGT->levelID == SCRAPBOOK))
 						{
 							MainLoadVLC();
-							MAIN_LOAD_STAGE = LOAD_VLC;
+							g_loadingStage = LOAD_VLC;
 							break;
 						}
 
-						MAIN_LOAD_STAGE = LOAD_IDLE;
-						MAIN_GAME_STATE = 1;
+						g_loadingStage = LOAD_IDLE;
+						mainGameState = 1;
 						gGT->gameMode1 &= ~LOADING;
 						break;
 					}
@@ -456,7 +456,7 @@ int main(void)
 			// Start new frame (ClearOTagR)
 			MainFrame_ResetDB(GAME_TRACKER, GAMEPADS);
 
-			if ((GAME_TRACKER->boolDemoMode != 0) && (GAME_TRACKER->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK, MAIN_LOAD_STAGE == LOAD_IDLE))
+			if ((GAME_TRACKER->boolDemoMode != 0) && (GAME_TRACKER->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK, g_loadingStage == LOAD_IDLE))
 			{
 				// 30-second timer within Demo Mode
 				GAME_TRACKER->demoCountdownTimer--;
@@ -557,7 +557,7 @@ int main(void)
 
 			VSync(30);
 
-			MAIN_GAME_STATE = 0;
+			mainGameState = 0;
 			break;
 #endif
 		}

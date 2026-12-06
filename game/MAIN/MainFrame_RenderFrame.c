@@ -9,6 +9,7 @@ DISPENV blank_debug_DispEnv CTR_PSX_MATCH_SECTION(".bss.blank_debug_DispEnv") = 
 // NOTE(aalhendi): MainFrame_RenderFrame shared the retail MAIN TU, so these scalars use $gp.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");
+extern LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".sdata");
 extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 extern s16 videoSTR_dst_vramX CTR_PSX_MATCH_SECTION(".sbss");
 extern s16 videoSTR_dst_vramY CTR_PSX_MATCH_SECTION(".sbss");
@@ -224,7 +225,7 @@ static __inline__ void RenderAllHUD(struct GameTracker *gGT)
 	}
 
 	// End menus exclude only these two loading stages.
-	if ((u32)(sdata->Loading.stage + 5) <= 1)
+	if ((u32)(g_loadingStage + 5) <= 1)
 	{
 		return;
 	}
@@ -1116,7 +1117,7 @@ DrawFinalLap:
 
 	if (ptrActiveMenu != 0)
 	{
-		if (sdata->Loading.stage == LOAD_IDLE)
+		if (g_loadingStage == LOAD_IDLE)
 		{
 			RECTMENU_ProcessState();
 		}
@@ -1211,7 +1212,7 @@ DrawFinalLap:
 		    // if not cutscene
 		    // if not in adventure arena
 		    // if not in main menu
-		    ((gGT->gameMode1 & (GAME_CUTSCENE | ADVENTURE_ARENA | MAIN_MENU)) == 0) && (sdata->Loading.stage != LOAD_REQUESTED))
+		    ((gGT->gameMode1 & (GAME_CUTSCENE | ADVENTURE_ARENA | MAIN_MENU)) == 0) && (g_loadingStage != LOAD_REQUESTED))
 		{
 			DotLights_AudioAndVideo(gGT);
 		}
@@ -1224,7 +1225,7 @@ DrawFinalLap:
 		}
 
 		// if game is not loading
-		if (sdata->Loading.stage == LOAD_IDLE)
+		if (g_loadingStage == LOAD_IDLE)
 		{
 			// If game is not paused
 			if ((GAME_TRACKER->gameMode1 & PAUSE_ALL) == 0)
