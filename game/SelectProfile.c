@@ -449,10 +449,24 @@ void SelectProfile_Destroy(void)
 }
 
 
+// Hide is deferred to the end of the frame, so a menu closed from outside its
+// own callback still gets one more update that must not respawn the icons.
+void SelectProfile_Close(struct RectMenu *menu)
+{
+	RECTMENU_Hide(menu);
+	SelectProfile_Destroy();
+}
+
+
 void SelectProfile_AdvPickMode_MenuProc(struct RectMenu *menu)
 {
 	if (menu->funcState != RECTMENU_FUNC_STATE_INPUT)
 	{
+		if (RECTMENU_BoolHidden(menu))
+		{
+			return;
+		}
+
 		SelectProfile_Init(menu->drawStyle);
 		// A file being written out has no slot yet, so the marker follows what was
 		// picked on the creation path rather than what any slot currently holds.
@@ -471,8 +485,7 @@ void SelectProfile_AdvPickMode_MenuProc(struct RectMenu *menu)
 
 	if ((row == -1) || (row == 3))
 	{
-		RECTMENU_Hide(menu);
-		SelectProfile_Destroy();
+		SelectProfile_Close(menu);
 	}
 }
 
@@ -1501,6 +1514,11 @@ static void SelectProfile_DrawAll(struct RectMenu *menu, int rowCount, int saved
 		{
 			canDrawProfiles = true;
 		}
+	}
+
+	if (RECTMENU_BoolHidden(menu))
+	{
+		return;
 	}
 
 	SelectProfile_Init(menu->drawStyle);

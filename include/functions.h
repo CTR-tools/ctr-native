@@ -567,6 +567,7 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 void SelectProfile_GetTrackID(void);
 void SelectProfile_Init(u16 flags);
 void SelectProfile_Destroy(void);
+void SelectProfile_Close(struct RectMenu *menu);
 void SelectProfile_InitAndDestroy(void);
 u32 SelectProfile_InputLogic(struct RectMenu *menu, s16 numRows, u32 confirmFlags);
 void SelectProfile_QueueLoadHub_MenuProc(struct RectMenu *menu);
