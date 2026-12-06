@@ -1176,6 +1176,8 @@ void DrawAllSplits()
 
 	NativeGpu_StampVertexFormats();
 
+	NativePerf_CountBatch((u32)s_gpu.vertexIndex, (u32)s_gpu.splitIndex);
+
 	// next code ideally should be called before EndScene
 	NativeRenderer_UpdateVertexBuffer(s_gpu.vertexBuffer, s_gpu.vertexIndex);
 

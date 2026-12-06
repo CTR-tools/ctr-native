@@ -105,6 +105,9 @@ global_variable f64 s_maxGpuFrameMs;
 global_variable f64 s_bucketTotals[NATIVE_PERF_BUCKET_COUNT];
 global_variable f64 s_frameBucketMs[NATIVE_PERF_BUCKET_COUNT];
 global_variable u64 s_frameStartCounter;
+global_variable u32 s_frameVertices;
+global_variable u32 s_frameSplits;
+global_variable u32 s_frameBatches;
 global_variable u64 s_scopeStartCounter[NATIVE_PERF_BUCKET_COUNT];
 global_variable s32 s_scopeDepth[NATIVE_PERF_BUCKET_COUNT];
 global_variable struct NativePerfFrameInfo s_frameBeginInfo;
@@ -257,6 +260,8 @@ internal void NativePerf_WriteCsvHeader(FILE *file)
 	{
 		fprintf(file, ",%s", NativePerf_BucketName((enum NativePerfBucket)bucket));
 	}
+
+	fprintf(file, ",frame_vertices,frame_splits,frame_batches");
 
 	fprintf(file, "\n");
 }
@@ -502,6 +507,13 @@ void NativePerf_RecordGpuFrame(u32 frameIndex, f64 gpuMs)
 	}
 }
 
+void NativePerf_CountBatch(u32 vertices, u32 splits)
+{
+	s_frameVertices += vertices;
+	s_frameSplits += splits;
+	s_frameBatches++;
+}
+
 void NativePerf_BeginFrame(const struct NativePerfFrameInfo *info)
 {
 	if (!s_enabled || (info == NULL))
@@ -514,6 +526,9 @@ void NativePerf_BeginFrame(const struct NativePerfFrameInfo *info)
 		NativePerf_EndFrame(info);
 	}
 
+	s_frameVertices = 0;
+	s_frameSplits = 0;
+	s_frameBatches = 0;
 	memset(s_frameBucketMs, 0, sizeof(s_frameBucketMs));
 	memset(s_scopeDepth, 0, sizeof(s_scopeDepth));
 	memset(s_scopeStartCounter, 0, sizeof(s_scopeStartCounter));
@@ -563,7 +578,7 @@ void NativePerf_EndFrame(const struct NativePerfFrameInfo *info)
 		fprintf(s_csvFile, ",%.3f", s_frameBucketMs[bucket]);
 		s_bucketTotals[bucket] += s_frameBucketMs[bucket];
 	}
-	fprintf(s_csvFile, "\n");
+	fprintf(s_csvFile, ",%u,%u,%u\n", s_frameVertices, s_frameSplits, s_frameBatches);
 
 	s_rowsSinceFlush++;
 	if (s_rowsSinceFlush >= NATIVE_PERF_FLUSH_INTERVAL)
