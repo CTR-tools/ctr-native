@@ -11,6 +11,12 @@ struct OverlayRDATA_231 R231;
 u8 *gCTRNativeScratchpadBase;
 static struct Instance *s_spawnedOrb;
 static struct Particle *s_particle;
+static bool s_dropTest;
+static bool s_dropHitsCrate;
+static int s_dropModel;
+static int s_dropProbeCount;
+static u32 s_dropSearchFlags[2];
+static SVec3 s_dropNormal;
 
 void Chaos_InheritParticleOwner(struct Particle *particle, const struct Thread *source)
 {
@@ -49,6 +55,23 @@ void PlaySound3D_Flags(u32 *flags, u32 sound, struct Instance *inst) { (void)fla
 void COLL_SearchBSP_CallbackQUADBLK(const SVec3 *top, const SVec3 *bottom, struct ScratchpadStruct *sps, s32 radius)
 {
 	(void)top; (void)bottom; (void)sps; (void)radius;
+	if (s_dropTest)
+	{
+		static struct QuadBlock ground;
+		static struct InstDef crate = {.modelID = PU_RANDOM_CRATE};
+		static struct BSP hitbox;
+		hitbox.data.hitbox.instDef = &crate;
+		CTR_TEST_CHECK(s_dropProbeCount < 2, "a dropped item needs at most one terrain retry after hitting a crate");
+		s_dropSearchFlags[s_dropProbeCount++] = sps->Union.QuadBlockColl.searchFlags;
+		sps->boolDidTouchHitbox = s_dropHitsCrate && s_dropProbeCount == 1;
+		sps->bspHitbox = &hitbox;
+		sps->boolDidTouchQuadblock = true;
+		sps->hit.ptrQuadblock = &ground;
+		// Full-detail custom LEVs can produce quarter-length low-LOD normals.
+		sps->hit.plane.normal = (SVec3){0, (sps->Union.QuadBlockColl.searchFlags & COLL_SEARCH_HIGH_LOD) != 0 ? FP_ONE : FP_ONE / 4, 0};
+		sps->Union.QuadBlockColl.hitPos.y = 42;
+		return;
+	}
 	CtrTest_Bail("orb launch must not run world collision");
 }
 void RB_MakeInstanceReflective(struct ScratchpadStruct *sps, struct Instance *inst) { (void)sps; (void)inst; }
@@ -101,6 +124,11 @@ struct Particle *Particle_Init(u32 flags, struct IconGroup *icons, struct Partic
 void PlaySound3D(u32 sound, struct Instance *inst)
 {
 	(void)sound;
+	if (s_dropTest)
+	{
+		CTR_TEST_CHECK(inst == s_spawnedOrb, "drop audio belongs to the spawned item");
+		return;
+	}
 	const struct TrackerWeapon *weapon = inst->thread->object;
 	CTR_TEST_CHECK(weapon->instParent == s_defaultDrivers[0].instSelf, "orb ownership is initialized before its launch sound inspects it");
 }
@@ -110,7 +138,7 @@ struct Instance *INSTANCE_BirthWithThread(s32 model, const char *name, s32 pool,
                                         void *tick, s32 size, struct Thread *parent)
 {
 	(void)name; (void)pool; (void)bucket; (void)size; (void)parent;
-	CTR_TEST_CHECK_EQ(model, WARPBALL_MODEL, "orb launch allocates the warpball model");
+	CTR_TEST_CHECK_EQ(model, s_dropTest ? s_dropModel : WARPBALL_MODEL, "launch allocates the requested weapon model");
 	s_spawnedOrb->thread->funcThTick = tick;
 	return s_spawnedOrb;
 }
@@ -125,9 +153,29 @@ b32 LOAD_IsOpen_RacingOrBattle(void) { CtrTest_Bail("orb launch needs no mask ov
 void RB_MaskWeapon_ThTick(struct Thread *thread) { (void)thread; CtrTest_Bail("orb launch must not tick a mask"); }
 void RB_MovingExplosive_ThTick(struct Thread *thread) { (void)thread; CtrTest_Bail("orb launch must not tick a missile"); }
 void RB_GenericMine_ThTick(struct Thread *thread) { (void)thread; CtrTest_Bail("orb launch must not tick a mine"); }
+void RB_GenericMine_ThDestroy(struct Thread *thread, struct Instance *inst, struct MineWeapon *mine)
+{
+	(void)thread; (void)inst; (void)mine;
+	CtrTest_Bail("dropping an item onto a normal crate must not destroy it");
+}
 void RB_ShieldDark_ThTick_Grow(struct Thread *thread) { (void)thread; CtrTest_Bail("orb launch must not tick a shield"); }
 void PROC_DestroyTracker(struct Thread *thread) { (void)thread; CtrTest_Bail("orb launch must not destroy a tracker"); }
-void RB_MinePool_Add(struct MineWeapon *mine) { (void)mine; CtrTest_Bail("orb launch must not create a mine"); }
+void RB_MinePool_Add(struct MineWeapon *mine)
+{
+	(void)mine;
+	if (!s_dropTest)
+	{
+		CtrTest_Bail("orb launch must not create a mine");
+	}
+}
+void RB_Follower_Init(struct Driver *driver, struct Thread *mine)
+{
+	(void)driver; (void)mine;
+	if (!s_dropTest)
+	{
+		CtrTest_Bail("orb launch must not create a mine afterimage");
+	}
+}
 struct Instance *INSTANCE_Birth3D(struct Model *model, const char *name, struct Thread *thread)
 {
 	(void)model; (void)name; (void)thread;
@@ -144,6 +192,11 @@ void VehFire_Increment(struct Driver *driver, int reserves, u32 type, int level)
 void VehPhysForce_RotAxisAngle(MATRIX *matrix, s16 *normal, s32 angle)
 {
 	(void)matrix; (void)normal; (void)angle;
+	if (s_dropTest)
+	{
+		s_dropNormal = (SVec3){normal[0], normal[1], normal[2]};
+		return;
+	}
 	CtrTest_Bail("orb launch must not rotate a missile");
 }
 void CTR_MatrixToRot(SVECTOR *rot, MATRIX *matrix, u32 flags)
@@ -292,9 +345,64 @@ static void TestExpandedTargetSelection(void)
 	CTR_TEST_CHECK(RB_Warpball_GetDriverTarget(&orb, &instance) == NULL, "a finished racer in the last slot is still skipped");
 }
 
+static void TestDroppedItemGroundLod(void)
+{
+	CTR_TEST_SECTION("dropped weapons use the loaded level's collision detail, including crate retries");
+	static u8 scratchpad[0x400];
+	static struct GamepadSystem gamepads;
+	gCTRNativeScratchpadBase = scratchpad;
+	sdata->gGamepads = &gamepads;
+	sdata->gGT = &s_tracker;
+	s_dropTest = true;
+	const int models[] = {STATIC_CRATE_TNT, PU_EXPLOSIVE_CRATE, STATIC_BEAKER_GREEN, STATIC_BEAKER_RED};
+	for (int players = 1; players <= 4; players++)
+	{
+		for (int highDetail = 0; highDetail <= 1; highDetail++)
+		{
+			for (int crate = 0; crate <= 1; crate++)
+			{
+				for (unsigned int item = 0; item < len(models); item++)
+				{
+					memset(&s_tracker, 0, sizeof(s_tracker));
+					struct Level level = {0};
+					struct Instance kart = {0};
+					struct Driver driver = {.instSelf = &kart, .numWumpas = item % 2 != 0 ? DRIVER_WUMPA_JUICED_COUNT : 0};
+					struct ModelHeader header = {0};
+					struct Model model = {.id = models[item], .headers = &header};
+					struct MineWeapon mine = {0};
+					struct Thread thread = {.object = &mine};
+					struct Instance instance = {.thread = &thread, .model = &model};
+					thread.inst = &instance;
+					s_spawnedOrb = &instance;
+					s_dropModel = models[item];
+					s_dropHitsCrate = crate != 0;
+					s_dropProbeCount = 0;
+					s_dropNormal = (SVec3){0};
+					s_tracker.numPlyrCurrGame = players;
+					s_tracker.level1 = &level;
+					sdata->highDetailSplitScreenLevel = highDetail;
+					VehPickupItem_ShootNow(&driver, item < 2 ? WEAPON_ID_MINE : WEAPON_ID_BEAKER, 0);
+					const u32 lod = players < 3 || highDetail ? COLL_SEARCH_HIGH_LOD : 0;
+					CTR_TEST_CHECK_EQ(s_dropProbeCount, crate ? 2 : 1, "a crate hit retries terrain without testing level instances");
+					CTR_TEST_CHECK_EQ(s_dropSearchFlags[0], COLL_SEARCH_TEST_INSTANCES | lod, "all dropped weapons select collision detail from both player count and loaded level");
+					if (crate)
+					{
+						CTR_TEST_CHECK_EQ(s_dropSearchFlags[1], lod, "a crate retry preserves the ground collision LOD");
+					}
+					CTR_TEST_CHECK_EQ(s_dropNormal.y, lod != 0 ? FP_ONE : FP_ONE / 4, "full-detail ground normals reach item orientation without shrinking the matrix");
+					CTR_TEST_CHECK_EQ(mine.stopFallAtY, 42, "dropped items retain the probed ground height");
+				}
+			}
+		}
+	}
+	s_dropTest = false;
+	sdata->highDetailSplitScreenLevel = false;
+}
+
 int main(void)
 {
 	TestArenaWarpball();
 	TestExpandedTargetSelection();
+	TestDroppedItemGroundLod();
 	return CtrTest_Summary();
 }
