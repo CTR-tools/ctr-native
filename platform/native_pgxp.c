@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <xmmintrin.h>
 
 #include "platform/native_log.h"
 
@@ -89,6 +90,30 @@ internal NativePgxpPrimSlot *NativePgxp_PrimSlot(const void *addr)
 	}
 
 	return NULL;
+}
+
+// The slots of the largest packet (a textured quad, tag included), for warming
+// the caches before its vertices are looked up.
+enum
+{
+	NATIVE_PGXP_PREFETCH_WORDS = 13,
+	NATIVE_PGXP_CACHE_LINE = 64,
+};
+
+void NativePgxp_PrefetchShadow(const void *packet)
+{
+	const NativePgxpPrimSlot *slot = NativePgxp_PrimSlot(packet);
+
+	if (slot == NULL)
+	{
+		return;
+	}
+
+	const char *bytes = (const char *)slot;
+	for (size_t offset = 0; offset < NATIVE_PGXP_PREFETCH_WORDS * sizeof(NativePgxpPrimSlot); offset += NATIVE_PGXP_CACHE_LINE)
+	{
+		_mm_prefetch(bytes + offset, _MM_HINT_T0);
+	}
 }
 
 internal NativePgxpCacheSlot *NativePgxp_CacheSlot(const void *addr)
@@ -328,6 +353,25 @@ void NativePgxp_InvalidateTransform(int reg)
 			s_pgxpTranslationValid[i] = 0;
 		}
 	}
+}
+
+int NativePgxp_TransformPrecise(int mx, int cv, const double *input, double *result)
+{
+	if ((mx >= 3) || (cv >= 3) || !s_pgxpRotationValid[mx] || !s_pgxpTranslationValid[cv])
+	{
+		return 0;
+	}
+
+	const double *rotation = s_pgxpTransformBanks[mx].preciseRotation;
+	const double *translation = s_pgxpTransformBanks[cv].preciseTranslation;
+	for (int row = 0; row < 3; row++)
+	{
+		const double *r = &rotation[row * 3];
+
+		result[row] = r[0] * input[0] + r[1] * input[1] + r[2] * input[2] + translation[row] * 4096.0;
+	}
+
+	return 1;
 }
 
 void NativePgxp_Transform(int mx, int cv, const double *rotation, const double *translation, const double *input, double *result)

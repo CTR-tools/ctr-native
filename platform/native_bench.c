@@ -1,0 +1,64 @@
+#include <platform/native_bench.h>
+
+#include <stdlib.h>
+#include <string.h>
+
+enum
+{
+	NATIVE_BENCH_FPS = 30,
+	NATIVE_BENCH_DEFAULT_SECONDS = 180,
+};
+
+static bool s_benchActive;
+static int s_benchLevelID;
+static int s_benchRaceFrames = NATIVE_BENCH_FPS * NATIVE_BENCH_DEFAULT_SECONDS;
+
+static const char *NativeBench_ArgValue(int argc, char **argv, const char *name)
+{
+	for (int i = 1; i < argc - 1; i++)
+	{
+		if (strcmp(argv[i], name) == 0)
+		{
+			return argv[i + 1];
+		}
+	}
+
+	return NULL;
+}
+
+void NativeBench_ConfigureFromArgs(int argc, char **argv)
+{
+	const char *level = NativeBench_ArgValue(argc, argv, "--bench-level");
+	const char *frames = NativeBench_ArgValue(argc, argv, "--bench-frames");
+
+	s_benchActive = level != NULL;
+	if (s_benchActive)
+	{
+		s_benchLevelID = atoi(level);
+	}
+	if (frames != NULL && atoi(frames) > 0)
+	{
+		s_benchRaceFrames = atoi(frames);
+	}
+}
+
+bool NativeBench_Active(void)
+{
+	return s_benchActive;
+}
+
+int NativeBench_LevelID(void)
+{
+	return s_benchLevelID;
+}
+
+int NativeBench_RaceFrames(void)
+{
+	return s_benchRaceFrames;
+}
+
+void NativeBench_Finish(void)
+{
+	// The platform's atexit handler closes the perf report.
+	exit(0);
+}

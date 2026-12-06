@@ -74,6 +74,8 @@ void NativePgxp_CopyPosition(const void *dstKey, const void *srcKey, const s16 *
 // GTE input vectors V0..V2. Set after the MTC2s that load the vertex.
 void NativePgxp_GteSetInput(int slot, const s16 *vector, const float *precise);
 int NativePgxp_GteGetInput(int slot, s16 vx, s16 vy, s16 vz, double *out);
+// Hints that the precise vertices of a primitive packet are about to be looked up.
+void NativePgxp_PrefetchShadow(const void *packet);
 
 // Exact MAC1..MAC3 of the last MVMVA, matched against the IR1..IR3 it produced.
 // The clip record projects through LLV0BK, so its transformed vertex has to come
@@ -100,6 +102,9 @@ void NativePgxp_InvalidateTransform(int reg);
 void NativePgxp_CameraRotation(const float *angles, double *rotation);
 // Matrix->view translation, following the GTE's signed input and IR saturation.
 void NativePgxp_ModelViewTranslation(const double *view, const s32 *position, const s16 *camera, const float *preciseCamera, double *translation);
+// Same as NativePgxp_Transform when both banks hold precise values. Returns 0, leaving
+// the result untouched, when the retail registers have to be passed instead.
+int NativePgxp_TransformPrecise(int mx, int cv, const double *input, double *result);
 void NativePgxp_Transform(int mx, int cv, const double *rotation, const double *translation, const double *input, double *result);
 
 // GTE side: mirror of the SXY0..SXY2 FIFO.

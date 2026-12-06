@@ -20,6 +20,13 @@
 
 CTR_STATIC_ASSERT(CTR_NATIVE_MEMPACK_START_OFFSET + CTR_NATIVE_MEMPACK_SIZE + MEMPACK_PS1_END_GUARD_SIZE == CTR_NATIVE_MEMPACK_BUFFER_SIZE);
 
+// The primitive arenas of custom tracks follow the allocator's range in the same
+// backing, so checkpoints capture and relocate them with MEMPACK. The two buffers
+// and the ordering tables must stay inside the 15 MiB of GPU link tokens.
+#define CTR_NATIVE_PRIM_ARENA_SIZE    0x400000u
+#define CTR_NATIVE_PRIM_ARENA_COUNT   2u
+#define CTR_NATIVE_MEMPACK_BACKING_SIZE (CTR_NATIVE_MEMPACK_BUFFER_SIZE + CTR_NATIVE_PRIM_ARENA_COUNT * CTR_NATIVE_PRIM_ARENA_SIZE)
+
 // Room for a full custom grid and every transformation target at about 1 MiB each,
 // the estimated worst case with transferred animations.
 #define CTR_NATIVE_CHARACTER_ARENA_SIZE      0x2000000u
@@ -41,7 +48,7 @@ union NativeScratchpadStorage
 
 CTR_STATIC_ASSERT(sizeof(union NativeScratchpadStorage) >= CTR_SCRATCHPAD_SIZE);
 
-global_variable char s_mempackMemory[CTR_NATIVE_MEMPACK_BUFFER_SIZE];
+global_variable char s_mempackMemory[CTR_NATIVE_MEMPACK_BACKING_SIZE];
 global_variable struct PlatformMempackArena s_mempackArena;
 global_variable struct NativeCharacterArena s_characterArena;
 global_variable union NativeScratchpadStorage s_scratchpadMemory;
@@ -114,6 +121,17 @@ const struct PlatformMempackArena *Platform_InitMempackArena(void)
 const struct PlatformMempackArena *Platform_GetMempackArena(void)
 {
 	return &s_mempackArena;
+}
+
+void *Platform_GetPrimArena(int index, int *size)
+{
+	if (index < 0 || (u32)index >= CTR_NATIVE_PRIM_ARENA_COUNT)
+	{
+		*size = 0;
+		return NULL;
+	}
+	*size = (int)CTR_NATIVE_PRIM_ARENA_SIZE;
+	return &s_mempackMemory[CTR_NATIVE_MEMPACK_BUFFER_SIZE + (u32)index * CTR_NATIVE_PRIM_ARENA_SIZE];
 }
 
 void *Platform_GetMempackBacking(void)

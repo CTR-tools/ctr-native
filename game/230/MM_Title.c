@@ -1,4 +1,5 @@
 #include <common.h>
+#include <platform/native_bench.h>
 #include <platform/native_build_info.h>
 
 void MM_Title_DrawBranding(void)
@@ -190,7 +191,7 @@ HANDLE_EXITING:
 		GAME_TRACKER->gameMode1 |= ARCADE_MODE;
 
 		// If you have not viewed Oxide cutscene yet
-		if (GAME_TRACKER->boolSeenOxideIntro == 0)
+		if (GAME_TRACKER->boolSeenOxideIntro == 0 && !NativeBench_Active())
 		{
 			GAME_TRACKER->boolSeenOxideIntro = 1;
 			cutsceneLev = INTRO_RACE_TODAY;
@@ -205,7 +206,7 @@ HANDLE_EXITING:
 			// number of times you've seen Demo Mode
 			seenDemo = MM_DEMO_MODE_INDEX;
 
-			GAME_TRACKER->demoCountdownTimer = TITLE_DEMO_RACE_FRAMES;
+			GAME_TRACKER->demoCountdownTimer = NativeBench_Active() ? NativeBench_RaceFrames() : TITLE_DEMO_RACE_FRAMES;
 
 			for (demoDriverIndex = 0; demoDriverIndex < TITLE_DEMO_DRIVER_COUNT; demoDriverIndex++)
 			{
@@ -218,7 +219,7 @@ HANDLE_EXITING:
 
 			// get trackID from demo mode index,
 			// in order of Single Race track selection
-			cutsceneLev = MM_ARCADE_TRACKS[MM_DEMO_MODE_INDEX & TITLE_DEMO_INDEX_MASK].levID;
+			cutsceneLev = NativeBench_Active() ? NativeBench_LevelID() : MM_ARCADE_TRACKS[MM_DEMO_MODE_INDEX & TITLE_DEMO_INDEX_MASK].levID;
 
 			// increment counter
 			MM_DEMO_MODE_INDEX += 1;

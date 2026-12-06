@@ -2,6 +2,7 @@
 #include <platform/custom-tracks/native_track_library.h>
 
 #if defined(CTR_INTERNAL)
+#include <platform/native_bench.h>
 #include <platform/native_perf.h>
 #include <platform/native_replay_scheduler.h>
 #include <platform/native_savestate.h>
@@ -346,6 +347,11 @@ u32 CTR_Main(void)
 				// check to see if time ran out
 				if (gGT->demoCountdownTimer < 1)
 				{
+					if (NativeBench_Active())
+					{
+						NativeBench_Finish();
+					}
+
 					// leave demo mode, go to main menu
 					gGT->boolDemoMode = 0;
 					gGT->numPlyrNextGame = 1;

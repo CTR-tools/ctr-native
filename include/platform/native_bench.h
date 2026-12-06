@@ -1,0 +1,16 @@
+#ifndef NATIVE_BENCH_H
+#define NATIVE_BENCH_H
+
+#include <stdbool.h>
+
+// Unattended benchmark for internal measurements: `--bench-level <levelID>
+// [--bench-frames <n>]` starts the title's demo race (AI driver, camera following
+// it) on that level as soon as the title menu is up, and exits when the demo ends.
+// Combine it with --perf to record a repeatable lap without anyone at the pad.
+void NativeBench_ConfigureFromArgs(int argc, char **argv);
+bool NativeBench_Active(void);
+int NativeBench_LevelID(void);
+int NativeBench_RaceFrames(void);
+void NativeBench_Finish(void);
+
+#endif
