@@ -21,7 +21,6 @@ extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss");
 #define RECTMENU_BOX_COLOR_0   sdata->DrawSolidBoxData[0]
 #define RECTMENU_BOX_COLOR_1   sdata->DrawSolidBoxData[1]
 #define RECTMENU_BOX_COLOR_2   sdata->DrawSolidBoxData[2]
-#define RECTMENU_ADV_RNG       sdata->advRng
 #define RECTMENU_DRAW_GT4      DecalHUD_DrawPolyGT4
 #endif
 
@@ -623,7 +622,7 @@ s32 RECTMENU_ProcessInput(struct RectMenu *m)
 	s16 oldRow;
 	s32 button;
 	s16 result;
-	RngDeadCoed(&RECTMENU_ADV_RNG);
+	RngDeadCoed(&advRng);
 	result = 0;
 	if (!(m->state & ONLY_DRAW_TITLE) && (m->state & RECTMENU_DRAW_CALLBACK_FLAGS) != RECTMENU_DRAW_CALLBACK_FLAGS)
 	{

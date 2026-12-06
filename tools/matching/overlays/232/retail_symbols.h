@@ -88,8 +88,6 @@
 #define AH_WARP_LIGHT_TOKEN        ah_warpLightToken
 #define AH_WARP_BATTLE_OFFSETS     ah_warpBattleOffsets
 #define AH_WARP_NEAREST_ID         ah_warpNearestID
-#define AH_KART_SPAWN_ORDER        ah_kartSpawnOrder
-#define AH_ADVENTURE_RNG           ah_adventureRng
 #define AH_WARP_MENU_OPENED        ah_warpMenuOpened
 #define AH_WARP_MENU               ah_warpMenu
 #define AH_WARP_BATTLE_TIMES       ah_warpBattleTimes
@@ -106,8 +104,6 @@ extern __typeof__(D232.lightDirRelic) ah_warpLightRelic asm("D232+32");
 extern __typeof__(D232.lightDirToken) ah_warpLightToken asm("D232+64");
 extern __typeof__(R232.battleTrackPurpleTokenOffset) ah_warpBattleOffsets asm("R232");
 extern __typeof__(D232.levelID) ah_warpNearestID asm("D232+170");
-extern __typeof__(sdata->kartSpawnOrderArray) ah_kartSpawnOrder asm("sdata_static+1840");
-extern __typeof__(sdata->advRng) ah_adventureRng asm("sdata_static+1788");
 extern __typeof__(sdata->boolOpenTokenRelicMenu) ah_warpMenuOpened asm("sdata_static+1348");
 extern __typeof__(D232.menuTokenRelic) ah_warpMenu asm("D232+116");
 extern __typeof__(D232.battleCrystalEventTime) ah_warpBattleTimes asm("D232+172");

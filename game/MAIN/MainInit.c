@@ -1,5 +1,7 @@
 #include <common.h>
 
+u32 doorAccessFlags CTR_PSX_MATCH_SECTION(".bss.doorAccessFlags") = 0;
+
 #ifdef CTR_NATIVE
 // NOTE(aalhendi): Native retains its pre-callback level snapshot; PSX rereads
 // the live level, including across aliasing color publications.
@@ -24,7 +26,7 @@ void MainInit_FinalizeInit(struct GameTracker *gGT)
 
 	// enable collisions with all temporary walls
 	// (adv hub doors, tiger temple teeth, etc)
-	GAME_DOOR_ACCESS_FLAGS = 0;
+	doorAccessFlags = 0;
 
 	// add a bookmark
 	MEMPACK_PushState();

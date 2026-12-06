@@ -20,9 +20,6 @@ extern u32 ctr_mainGameEndOxideFlash asm("data+15272");
 #define MAIN_LOAD_OXIDE_FLASH_PAGE_AFTER(page, flags) CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(page, "data+15272", flags)
 #define MAIN_OXIDE_FLASH_FROM_PAGE(page)              CTR_PSX_PAGE_LVALUE(u32, page, 17736, ctr_mainGameEndOxideFlash)
 
-extern s8 ctr_mainGameEndKartSpawnOrder[8] asm("sdata_static+1840");
-#define MAIN_KART_SPAWN_ORDER ctr_mainGameEndKartSpawnOrder
-
 // NOTE(aalhendi): Read-only view of the canonical eight-byte SDATA seed.
 // Native uses the source-local constant instead of mutable wheel state.
 extern const struct MainGameEndTieSlots ctr_mainGameEndTieSeed asm("sdata_static+904");

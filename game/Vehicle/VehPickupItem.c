@@ -554,7 +554,7 @@ b32 VehPickupItem_PotionThrow(struct MineWeapon *mine, struct Instance *inst, u3
 			return 0;
 		}
 
-		throwVelocity = (RngDeadCoed(&VEH_ADV_RNG) & POTION_THROW_RANDOM_MASK) - POTION_THROW_RANDOM_BIAS;
+		throwVelocity = (RngDeadCoed(&advRng) & POTION_THROW_RANDOM_MASK) - POTION_THROW_RANDOM_BIAS;
 		tailValue = inst->matrix.m[0][2];
 		mine->velocity.x = (s16)((tailValue * throwVelocity) >> POTION_THROW_MATRIX_SHIFT);
 		CTR_PSX_OBSERVE_MEMORY(mine->velocity.x);

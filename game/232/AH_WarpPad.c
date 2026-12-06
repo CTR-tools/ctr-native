@@ -485,17 +485,17 @@ void AH_WarpPad_ThTick(struct Thread *t)
 			if (AH_WarpPad_Champion(warppadObj->levelID) == GAME_CHARACTER_IDS[i])
 			{
 				champSlot = i;
-				AH_KART_SPAWN_ORDER[i] = 0;
+				kartSpawnOrderArray[i] = 0;
 			}
 
 			else if (i == 7)
 			{
-				AH_KART_SPAWN_ORDER[AH_WP_RACER_SLOT_COUNT - 1] = champSlot;
+				kartSpawnOrderArray[AH_WP_RACER_SLOT_COUNT - 1] = champSlot;
 			}
 
 			else
 			{
-				AH_KART_SPAWN_ORDER[i] = i;
+				kartSpawnOrderArray[i] = i;
 			}
 		}
 	}
@@ -512,10 +512,10 @@ void AH_WarpPad_ThTick(struct Thread *t)
 
 		for (i = 0; i < AH_WP_RACER_SLOT_COUNT - 1; i++)
 		{
-			rng1 = RngDeadCoed(&AH_ADVENTURE_RNG);
+			rng1 = RngDeadCoed(&advRng);
 
 			rng2 = (rng1 & 0xfff) % (AH_WP_RACER_SLOT_COUNT - 1 - i) + 1;
-			AH_KART_SPAWN_ORDER[(s32)randKartSpawn[rng2]] = (u8)i;
+			kartSpawnOrderArray[(s32)randKartSpawn[rng2]] = (u8)i;
 
 			while (rng2 < AH_WP_RACER_SLOT_COUNT - 1)
 			{
@@ -526,7 +526,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 	}
 
 	// spawn P1 in the back
-	AH_KART_SPAWN_ORDER[0] = 7;
+	kartSpawnOrderArray[0] = 7;
 
 	// if flag is on-screen, loading has already been finalized
 	if (RaceFlag_IsTransitioning())

@@ -1,5 +1,7 @@
 #include <common.h>
 
+struct Model **PLYROBJECTLIST CTR_PSX_MATCH_SECTION(".sbss.PLYROBJECTLIST") = NULL;
+
 #ifndef MAIN_FRAME_ACTIVE_MENU
 #define MAIN_FRAME_ACTIVE_MENU (sdata->ptrActiveMenu)
 #endif
@@ -170,7 +172,7 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 			}
 		}
 
-		CTR_CycleTex_AllModels(-1, (struct Model **)sdata->PLYROBJECTLIST, gGT->timer);
+		CTR_CycleTex_AllModels(-1, (struct Model **)PLYROBJECTLIST, gGT->timer);
 		CTR_CycleTex_AllModels(gGT->level1->numModels, gGT->level1->ptrModelsPtrArray, gGT->timer);
 
 		{

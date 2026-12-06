@@ -81,4 +81,33 @@ struct NavHeader
 CTR_STATIC_ASSERT(sizeof(struct NavFrame) == 0x14);
 CTR_STATIC_ASSERT(sizeof(struct NavHeader) == 0x4c);
 
+// NOTE(aalhendi): Keep the fallback nav header and its trailing frame
+// contiguous so NAVHEADER_GETFRAME(&blank_NavPath.header) stays in-bounds.
+struct BlankNavPath
+{
+	struct NavHeader header;
+	struct NavFrame frame;
+};
+
+CTR_STATIC_ASSERT(sizeof(struct BlankNavPath) == 0x60);
+
+struct Driver;
+
+extern u16 lastPathIndex;
+extern struct Driver *bestHumanRank;
+extern s16 *difficultyParamsHi;
+extern s16 *difficultyParamsLo;
+extern u8 accelerateOrder[8];
+extern struct NavFrame *nav_ptrFirstPoint;
+extern struct NavFrame *nav_ptrLastPoint;
+extern struct Driver *bestRobotRank;
+extern u16 nav_NumPointsOnPath;
+extern s32 aiCollisionDelayFrameCount;
+extern char kartSpawnOrderArray[8] CTR_PSX_MATCH_SECTION(".bss");
+extern s16 arcadeDiff[0xE];
+extern s16 cupDiff[0xE];
+extern struct BlankNavPath blank_NavPath;
+extern struct NavFrame *NavPath_ptrNavFrameArray[3];
+extern struct NavHeader *NavPath_ptrHeader[3];
+
 #endif

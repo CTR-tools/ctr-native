@@ -100,7 +100,6 @@
 #define GAME_FRAMES_SINCE_RACE_ENDED                         ctr_framesSinceRaceEnded
 #define GAME_MENU_READY                                      ctr_menuReady
 #define GAME_ADV_PROGRESS                                    ctr_advProgress
-#define GAME_ADV_RNG                                         ctr_advRng
 #define GAME_SAVE                                            ctr_gameSave
 #define GAME_PROGRESS                                        (GAME_SAVE.progress)
 #define GAMEPADS                                             ctr_gamepads
@@ -108,9 +107,7 @@
 #define GAME_REMOVE_CONFIG_0                                 ctr_removeConfig0
 #define GAME_ADD_CONFIG_8                                    ctr_addConfig8
 #define GAME_REMOVE_CONFIG_8                                 ctr_removeConfig8
-#define GAME_DOOR_ACCESS_FLAGS                               ctr_doorAccessFlags
 #define GAME_DRIVER_MODEL_EXTRAS                             ctr_driverModelExtras
-#define GAME_PLAYER_OBJECT_LIST                              ctr_playerObjectList
 #define GAME_NOTE_FREQUENCY                                  ctr_noteFrequency
 #define GAME_DISTORT_CONST_MUSIC                             ctr_distortConstMusic
 #define GAME_VOLUME_LR                                       ctr_volumeLR
@@ -127,8 +124,6 @@
 
 #define GAME_HOWL_SAMPLE_BLOCK_NAME                          ctr_howlLoadSampleBlockName
 
-#define GAME_COLLISION_WORK                                  ctr_collisionWork
-
 #define GAME_MATRIX_TABLE_BAKED                              ctr_matrixTableBaked
 
 #define GAME_LOAD_QUEUE_READY                                ctr_loadQueueReady
@@ -139,17 +134,8 @@
 // Consolidated resident matching bindings.
 // --- bots-init-difficulty/retail_symbols.h ---
 // NOTE(aalhendi): Typed aliases name measured resident storage and define no data.
-#define BOT_NAV_HEADERS         ctr_botsNavHeaders
-#define BOT_NAV_FRAMES          ctr_botsNavFrames
-#define BOT_NAV_FALLBACK_HEADER ctr_botsNavFallback
-#define BOT_NAV_NUM_POINTS      ctr_botsNavCount
-#define BOT_NAV_LAST_PATH       ctr_botsLastPath
 #define BOTS_ADV_PROGRESS ctr_botsAdvProgress
-#define BOTS_KART_ORDER   ctr_botsKartOrder
 #define BOTS_DRIVER_PATHS ctr_botsDriverPaths
-#define BOTS_ACCEL_ORDER  ctr_botsAccelOrder
-#define BOTS_NAV_LIST     ctr_botsNavList
-#define BOTS_ADV_RNG      ctr_botsAdvRng
 #define BOTS_ROBOT_DEBUG_NAME ctr_botsRobotName
 
 // --- decal-font/retail_symbols.h ---
@@ -317,7 +303,6 @@
 #define RECTMENU_BOX_COLOR_0      rectMenuBoxColor0
 #define RECTMENU_BOX_COLOR_1      rectMenuBoxColor1
 #define RECTMENU_BOX_COLOR_2      rectMenuBoxColor2
-#define RECTMENU_ADV_RNG          rectMenuAdvRng
 #define RECTMENU_DRAW_GT4         rectMenuDrawGT4
 
 // --- refresh-card-unknown3/retail_symbols.h ---
@@ -419,8 +404,6 @@
 #define VEH_BAKED_GTE_PHYS_ENTRY(index)                                                ((void *)(u32)veh_bakedGteMathWords[(index) * 2])
 #define VEH_BAKED_GTE_NUM_ENTRIES(index)                                               ((int)veh_bakedGteMathWords[((index) * 2) + 1])
 #define VEH_TRIG_APPROX(index)                                                         veh_trigApprox[(index)]
-#define VEH_ADV_RNG                                                                    veh_advRng
-#define VEH_KART_SPAWN_ORDER                                                           veh_kartSpawnOrder
 #define VEH_ITEM_SET_RACE1                                                             veh_itemSetRace1
 #define VEH_ITEM_SET_RACE2                                                             veh_itemSetRace2
 #define VEH_ITEM_SET_RACE3                                                             veh_itemSetRace3
@@ -498,7 +481,6 @@ extern s32 ctr_loadVramFinished asm("316($28)");
 // NOTE(aalhendi): An unspecified extent keeps the FILE allocation label
 // absolute rather than classifying its eight-byte storage as small data.
 extern char ctr_loadFileLabel[] asm("sdata_static+320");
-extern struct ScratchpadStruct ctr_collisionWork asm("sdata_static+2992");
 extern LoadStage ctr_loadingStage asm("sdata_static+396");
 extern s32 ctr_loadInProgress asm("312($28)");
 extern void *ctr_languageFile asm("2284($28)");
@@ -550,7 +532,6 @@ extern s32 ctr_data_RelicTime[54] asm("data+22944");
 extern Point ctr_data_speedometerBG_vertData[2][14] asm("data+23244");
 extern u16 ctr_sdata_finalLapTextTimer[4] asm("sdata_static+820");
 extern s16 ctr_sdata_numPlayersFinishedRace asm("sdata_static+830");
-extern char ctr_sdata_kartSpawnOrderArray[8] asm("sdata_static+1840");
 extern char ctr_retail_s_crystal1[12] asm("rdata+5808");
 extern char ctr_retail_s_fruitdisp[12] asm("rdata+5820");
 extern char ctr_retail_s_timebox1[12] asm("rdata+5832");
@@ -562,7 +543,6 @@ extern char ctr_sdata_s_big1[] asm("sdata_static+1396");
 extern char ctr_sdata_s_hudc[] asm("sdata_static+1404");
 extern char ctr_sdata_s_hudt[] asm("sdata_static+1412");
 extern char ctr_sdata_s_hudr[] asm("sdata_static+1420");
-extern struct PushBuffer ctr_sdata_pushBuffer_DecalMP asm("sdata_static+56748");
 // NOTE(aalhendi): These adjacent presets have independent absolute addresses.
 // Unspecified extents keep each eight-byte row out of the small-data class.
 extern RECT ctr_wumpaHudViewport2P[] asm("sdata_static+1512");
@@ -657,16 +637,13 @@ extern struct MetaDataBOSS *ctr_bossWeaponMetaPtr[5] asm(RETAIL_BOSS_WEAPON_META
 extern s32 ctr_framesSinceRaceEnded asm("sdata_static+1472");
 extern s32 ctr_menuReady asm("sdata_static+1360");
 extern struct AdvProgress ctr_advProgress asm("sdata_static+11320");
-extern struct RngDeadCoedState ctr_advRng asm("sdata_static+1788");
 extern struct GameSave ctr_gameSave asm(RETAIL_GAME_SAVE_ASM_NAME);
 extern struct GamepadSystem *ctr_gamepads asm("sdata_static+836");
 extern u32 ctr_addConfig0 asm(RETAIL_ADD_CONFIG_0_ASM_NAME);
 extern u32 ctr_removeConfig0 asm("sdata_static+408");
 extern u32 ctr_addConfig8 asm("sdata_static+412");
 extern u32 ctr_removeConfig8 asm("sdata_static+416");
-extern u32 ctr_doorAccessFlags asm("sdata_static+1980");
 extern DriverModelExtraSlot ctr_driverModelExtras[LOAD_DRIVER_MODEL_EXTRA_COUNT] asm("data+12400");
-extern struct Model **ctr_playerObjectList asm("sdata_static+2308");
 extern u16 ctr_noteFrequency[0x6c] asm("data+9484");
 extern u16 ctr_distortConstMusic[0x40] asm("data+9700");
 extern u8 ctr_volumeLR[0x100] asm("data+9228");
@@ -682,19 +659,8 @@ extern char ctr_howlLoadSampleBlockName[] asm("rdata+4300");
 
 // Consolidated resident extern declarations.
 // --- bots-init-difficulty/retail_symbols.h ---
-extern struct NavHeader *ctr_botsNavHeaders[3] asm("sdata_static+2944");
-extern struct NavFrame *ctr_botsNavFrames[3] asm("sdata_static+2932");
-extern struct NavHeader ctr_botsNavFallback asm("sdata_static+2836");
-extern u16 ctr_botsNavCount asm("1832($28)");
-extern u16 ctr_botsLastPath asm("1796($28)");
-
 extern struct AdvProgress ctr_botsAdvProgress asm("sdata_static+11320");
-extern char ctr_botsKartOrder[8] asm("sdata_static+1840");
 extern char ctr_botsDriverPaths[8] asm("sdata_static+12");
-extern u8 ctr_botsAccelOrder[8] asm("sdata_static+1812");
-extern struct LinkedList ctr_botsNavList[3] asm("sdata_static+2956");
-extern struct RngDeadCoedState ctr_botsAdvRng asm("sdata_static+1788");
-
 extern const char ctr_botsRobotName[] asm("0x8001000c");
 
 // --- decal-font/retail_symbols.h ---
@@ -868,7 +834,6 @@ extern u32 rectMenuBorderAlt asm("sdata_static+1232");
 extern Color rectMenuBoxColor0 asm("sdata_static+1268");
 extern Color rectMenuBoxColor1 asm("sdata_static+1272");
 extern Color rectMenuBoxColor2 asm("sdata_static+1276");
-extern struct RngDeadCoedState rectMenuAdvRng asm("sdata_static+1788");
 
 // NOTE(aalhendi): This wrapper zero-extends the byte transparency and sign-extends
 // the short scale into caller-wide arguments; DecalHUD consumes their low bits.
@@ -975,8 +940,6 @@ extern s32 uiMapArrowColors[2][3] asm("data+23172");
 extern struct MetaPhys veh_metaPhys[65] asm("data+32876");
 extern CtrPackedU32 veh_bakedGteMathWords[BAKED_GTE_MATRIX_COUNT * 2] asm(VEH_BAKED_GTE_MATH_ASM_NAME);
 extern CtrPackedU32 veh_trigApprox[0x400] asm(VEH_TRIG_APPROX_ASM_NAME);
-extern struct RngDeadCoedState veh_advRng asm("sdata_static+1788");
-extern u8 veh_kartSpawnOrder[8] asm("sdata_static+1840");
 extern char veh_itemSetRace1[0x14] asm("data+37324");
 extern char veh_itemSetRace2[0x34] asm("data+37344");
 extern char veh_itemSetRace3[0x14] asm("data+37396");

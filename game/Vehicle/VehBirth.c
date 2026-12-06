@@ -238,7 +238,7 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 			register struct GameTracker *tracker CTR_PSX_REGISTER("$4");
 			register u32 spawnIndex CTR_PSX_REGISTER("$5");
 
-			spawnOrder = (u8 *)VEH_KART_SPAWN_ORDER;
+			spawnOrder = (u8 *)kartSpawnOrderArray;
 			driverID = driver->driverID;
 			tracker = GAME_TRACKER;
 			spawnIndex = spawnOrder[driverID];
@@ -397,7 +397,7 @@ VehBirth_PositionReady:
 			}
 
 			{
-				u8 spawnIndex = VEH_KART_SPAWN_ORDER[driver->driverID];
+				u8 spawnIndex = (u8)kartSpawnOrderArray[driver->driverID];
 
 				driver->rotCurr.x = GAME_TRACKER->level1->DriverSpawn[spawnIndex].rot.x;
 				driver->rotCurr.y = GAME_TRACKER->level1->DriverSpawn[spawnIndex].rot.y;
@@ -610,7 +610,7 @@ struct Model *VehBirth_GetModelByName(char *searchName)
 		}
 	}
 
-	loadedModels = GAME_PLAYER_OBJECT_LIST;
+	loadedModels = PLYROBJECTLIST;
 
 	if (loadedModels != NULL)
 	{

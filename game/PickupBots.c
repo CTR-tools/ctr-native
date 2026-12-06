@@ -262,7 +262,7 @@ static inline void PickupBots_UpdateArcade(struct GameTracker *initialGT)
 
 static inline void PickupBots_SetBossCooldown(struct MetaDataBOSS *bossMeta)
 {
-	*(volatile s16 *)&sdata->bossWeaponCooldown = (RngDeadCoed(&GAME_ADV_RNG) & PICKUPBOTS_BOSS_COOLDOWN_RANDOM_MASK) +
+	*(volatile s16 *)&sdata->bossWeaponCooldown = (RngDeadCoed(&advRng) & PICKUPBOTS_BOSS_COOLDOWN_RANDOM_MASK) +
 	                                              (bossMeta->weaponCooldown + PICKUPBOTS_BOSS_COOLDOWN_BASE_FRAMES) +
 	                                              ((s8)GAME_ADV_PROGRESS.timesLostBossRace[GAME_TRACKER->bossID] * PICKUPBOTS_BOSS_LOSS_COOLDOWN_STEP);
 }
@@ -427,7 +427,7 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 	}
 
 	weaponFlags = 0;
-	sdata->bossWeaponCooldown = (RngDeadCoed(&GAME_ADV_RNG) & PICKUPBOTS_BOSS_COOLDOWN_RANDOM_MASK) +
+	sdata->bossWeaponCooldown = (RngDeadCoed(&advRng) & PICKUPBOTS_BOSS_COOLDOWN_RANDOM_MASK) +
 	                            (bossMeta->weaponCooldown + PICKUPBOTS_BOSS_COOLDOWN_BASE_FRAMES) +
 	                            ((s8)GAME_ADV_PROGRESS.timesLostBossRace[GAME_TRACKER->bossID] * PICKUPBOTS_BOSS_LOSS_COOLDOWN_STEP);
 

@@ -2985,48 +2985,8 @@ struct sData
 
 	// ===== BSS Region ========
 
-	// 8008d668
-	// used for RNG
-	struct RngDeadCoedState advRng;
-
-	// 8008d670
-	// Unused path-file index
-	int lastPathIndex;
-
-	// 8008d674
-	// whoever leads out of all human drivers,
-	// even if that person is not winning the race,
-	// pointer to that driver goes here
-	struct Driver *bestHumanRank;
-
-	// 8008d678
-	s16 *difficultyParams[2];
-
-	// 8008d680
-	// if these are all zero, all AIs
-	// will reach top speed after race starts at same time
-	u8 accelerateOrder[8];
-
-	// 8008d688
-	struct NavFrame *nav_ptrFirstPoint;
-
-	// 8008d68c
-	struct NavFrame *nav_ptrLastPoint;
-
-	// 8008d690
-	// whoever leads out of all AI drivers,
-	// even if that AI is not winning the race,
-	// pointer to that driver goes here
-	struct Driver *bestRobotRank;
-
-	// 8008d694
-	int nav_NumPointsOnPath;
-
-	// 8008d698
-	int aiCollisionDelayFrameCount;
-
-	// 8008d69c
-	char kartSpawnOrderArray[0x8];
+	// 8008d668..8008d6a3: extracted to BOTS.c small-data block
+	u8 pad_8008d668_botsSmallData[0x3c];
 
 	// 8008d6a4
 	char unk_paddingAfterKartSpawn[0x8];
@@ -3133,12 +3093,8 @@ struct sData
 	// count fails of CdReadyCallback
 	int countFail_CdReadyCallback;
 
-	// 8008d728
-	// adv flags that control door access
-	// & 1 for garage door + tiger temple
-	// & 2 for hub doors
-	// see 8001fc40
-	u32 doorAccessFlags;
+	// 8008d728: extracted to MainInit.c doorAccessFlags
+	u8 pad_8008d728_doorAccessFlags[4];
 
 	// 8008d72c
 	// All these are related drawing debug strings
@@ -3359,9 +3315,8 @@ struct sData
 	// same as ptrBigfileCdPos_2
 	struct BigHeader *ptrBigfile1;
 
-	// 8008d870
-	// ptr to array of model pointers (real ND name)
-	struct Model **PLYROBJECTLIST;
+	// 8008d870: extracted to MainFrame.c PLYROBJECTLIST
+	u8 pad_8008d870_PLYROBJECTLIST[4];
 
 	// 8008d874
 	// activated in FUN_80035e20,
@@ -3575,31 +3530,8 @@ struct sData
 	// 8008da28
 	MATRIX rotXZ;
 
-	// 8008da48
-	// pointer at 8008cf70
-	s16 arcadeDiff[0xE];
-
-	// 8008da64
-	// pointer at 8008cf74
-	s16 cupDiff[0xE];
-
-	// 8008da80
-	struct NavHeader blank_NavHeader;
-	struct NavFrame blank_NavFrame;
-
-	// 8008dae0
-	struct NavFrame *NavPath_ptrNavFrameArray[3];
-
-	// 8008daec
-	struct NavHeader *NavPath_ptrHeader[3];
-
-	// 8008daf8
-	struct LinkedList navBotList[3];
-
-	// 8008DB1C - BSP Search Result
-	struct ScratchpadStruct scratchpadStruct;
-	// 8008db40: search flags
-	// 8008db48: lev -> mesh_info
+	// 8008da48..8008dd27: extracted to BOTS.c / CAM.c difficulty, nav, and collision buffers
+	u8 pad_8008da48_botsAndCollBss[0x2e0];
 
 
 	// 8008dd28
@@ -3685,13 +3617,8 @@ struct sData
 	// 0x8009aa30..0x8009ac00
 	struct MemcardState memcard;
 
-	// 8009AC00: extracted to UI_Reward.c LapTimes
-	u8 pad_8009ac00_LapTimes[0x118];
-
-	// 8009ad18 -- 1c34 from mempack
-
-	// 8009AD18 - pushBuffer_DecalMP
-	struct PushBuffer pushBuffer_DecalMP;
+	// 8009AC00..8009ae27: extracted to UI_Reward.c / UI_Instance.c
+	u8 pad_8009ac00_uiLapAndPushBuffer[0x228];
 
 #if 0
 	// 8009AE28

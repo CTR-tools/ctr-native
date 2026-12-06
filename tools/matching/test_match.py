@@ -111,15 +111,36 @@ class PipelineTests(unittest.TestCase):
             asm.write_text(
                 "\t.extern\tsdata_static+16,4\n"
                 "\t.extern\t20($gp),4\n"
-                "\t.sdata\n"
+                "\t.section .sdata,\"aw\",@progbits\n"
+                "\t.word\t0\n"
+                "\t.section .sdata,\"aw\",@progbits\n"
+                "\t.word\t1\n"
                 "\t.section .foo,\"ax\"\n"
                 "\tjr $ra\n"
             )
             ctr_match.normalize_compiler_directives(asm)
             self.assertEqual(
                 asm.read_text(),
-                "\t.sdata\n\t.text\n\t.section .foo,\"ax\"\n\tjr $ra\n",
+                "\t.sdata\n\t.word\t0\n\t.word\t1\n\t.text\n\t.section .foo,\"ax\"\n\tjr $ra\n",
             )
+
+    def test_assemble_compiler_output_toggles_dont_force_g0(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            tc = SimpleNamespace(maspsx=root / "maspsx.py", binutils={"as": root / "as"})
+            calls: list[list[str]] = []
+
+            def fake_run(cmd, **_kwargs):
+                calls.append(list(cmd))
+
+            with mock.patch.object(ctr_match, "run_checked", side_effect=fake_run):
+                ctr_match.assemble_compiler_output(tc, root / "a.s", root / "a.o", "2.77", 8)
+                ctr_match.assemble_compiler_output(
+                    tc, root / "b.s", root / "b.o", "2.77", 8, force_g0=True
+                )
+
+            self.assertIn("--dont-force-G0", calls[0])
+            self.assertNotIn("--dont-force-G0", calls[1])
 
     def test_load_symbol_file_parses_and_rejects_duplicates_or_malformed(self) -> None:
         with tempfile.TemporaryDirectory() as directory:

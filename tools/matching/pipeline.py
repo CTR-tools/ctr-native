@@ -176,6 +176,14 @@ def resolve_exe_units(manifest: dict[str, Any]) -> list[dict[str, Any]]:
                 )
                 if is_c
                 else False,
+                "maspsx_force_g0": bool(
+                    entry.get(
+                        "maspsx_force_g0",
+                        defaults.get("maspsx_force_g0", False),
+                    )
+                )
+                if is_c
+                else False,
             }
         )
     return units
@@ -499,12 +507,15 @@ def normalize_compiler_directives(assembly: Path) -> None:
             r"\.extern\s+[+-]?\d+\(\$(?:28|gp)\)\s*,\s*\d+", directive
         ):
             continue
-        if directive == ".sdata":
+        if directive in (".sdata", '.section .sdata,"aw",@progbits'):
+            if not in_small_data:
+                lines.append("\t.sdata\n")
             in_small_data = True
-        elif in_small_data and directive.startswith(".section "):
+            continue
+        if in_small_data and directive.startswith(".section "):
             lines.append("\t.text\n")
             in_small_data = False
-        elif directive in (".text", ".data", ".rdata", ".rodata"):
+        elif directive in (".text", ".data", ".rdata", ".rodata", ".bss", ".sbss"):
             in_small_data = False
         lines.append(line)
     assembly.write_text("".join(lines))
@@ -516,22 +527,26 @@ def assemble_compiler_output(
     object_file: Path,
     aspsx_version: str,
     small_data_limit: int,
+    force_g0: bool = False,
 ) -> None:
-    run_checked(
+    command = [
+        sys.executable,
+        str(toolchain.maspsx),
+        f"--aspsx-version={aspsx_version}",
+        "--expand-div",
+        "--run-assembler",
+        f"--gnu-as-path={toolchain.binutils['as']}",
+    ]
+    if not force_g0:
+        command.append("--dont-force-G0")
+    command.extend(
         [
-            sys.executable,
-            str(toolchain.maspsx),
-            f"--aspsx-version={aspsx_version}",
-            "--expand-div",
-            "--run-assembler",
-            f"--gnu-as-path={toolchain.binutils['as']}",
-            "--dont-force-G0",
             f"-G{small_data_limit}",
             "-o",
             str(object_file),
-        ],
-        stdin_path=assembly,
+        ]
     )
+    run_checked(command, stdin_path=assembly)
 
 
 def assemble_compiler_output_gnu_as(
@@ -623,6 +638,7 @@ def build_object(
                 object_file,
                 unit.get("aspsx_version", toolchain.default_aspsx_version),
                 int(unit["small_data_limit"]),
+                force_g0=bool(unit.get("maspsx_force_g0", False)),
             )
         else:
             raise MatchError(f"unsupported assembler {assembler!r}")

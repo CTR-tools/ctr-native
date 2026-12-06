@@ -56,7 +56,6 @@
 #define GAME_FRAMES_SINCE_RACE_ENDED (sdata->framesSinceRaceEnded)
 #define GAME_MENU_READY              (sdata->menuReadyToPass)
 #define GAME_ADV_PROGRESS            (sdata->advProgress)
-#define GAME_ADV_RNG                 (sdata->advRng)
 #define GAME_SAVE                    (sdata->gameSave)
 #define GAME_PROGRESS                (GAME_SAVE.progress)
 #define GAMEPADS                     (sdata->gGamepads)
@@ -64,9 +63,7 @@
 #define GAME_REMOVE_CONFIG_0         (sdata->Loading.OnBegin.RemBitsConfig0)
 #define GAME_ADD_CONFIG_8            (sdata->Loading.OnBegin.AddBitsConfig8)
 #define GAME_REMOVE_CONFIG_8         (sdata->Loading.OnBegin.RemBitsConfig8)
-#define GAME_DOOR_ACCESS_FLAGS       (sdata->doorAccessFlags)
 #define GAME_DRIVER_MODEL_EXTRAS     (data.driverModelExtras)
-#define GAME_PLAYER_OBJECT_LIST      (sdata->PLYROBJECTLIST)
 #define GAME_NOTE_FREQUENCY          (data.noteFrequency)
 #define GAME_DISTORT_CONST_MUSIC     (data.distortConst_Music)
 #define GAME_VOLUME_LR               (data.volumeLR)
@@ -166,10 +163,12 @@ extern b16 boolHasLoadedOptions;
 #define GAME_CAMERA_THREAD_NAME (sdata->s_camera)
 #endif
 
-// NOTE(aalhendi): Collision work lives in resident RAM, not PSX hardware scratchpad.
-#ifndef GAME_COLLISION_WORK
-#define GAME_COLLISION_WORK (sdata->scratchpadStruct)
-#endif
+// NOTE(aalhendi): External callers address these small globals absolutely on
+// PSX; MainFrame overrides PLYROBJECTLIST to .sbss.
+extern struct RngDeadCoedState advRng CTR_PSX_MATCH_SECTION(".bss");
+extern u32 doorAccessFlags CTR_PSX_MATCH_SECTION(".bss");
+extern struct Model **PLYROBJECTLIST CTR_PSX_MATCH_SECTION(".bss");
+extern struct LinkedList navBotList[3];
 
 #ifndef GAME_AUDIO_BANK_COUNT_LOAD_AFTER
 #define GAME_AUDIO_BANK_COUNT_LOAD_AFTER(result, dependency) \

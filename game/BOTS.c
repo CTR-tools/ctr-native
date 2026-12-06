@@ -1,21 +1,27 @@
 #include <common.h>
 
-#ifndef BOT_NAV_HEADERS
-#define BOT_NAV_HEADERS         (sdata->NavPath_ptrHeader)
-#define BOT_NAV_FRAMES          (sdata->NavPath_ptrNavFrameArray)
-#define BOT_NAV_FALLBACK_HEADER (sdata->blank_NavHeader)
-#define BOT_NAV_NUM_POINTS      (sdata->nav_NumPointsOnPath)
-#define BOT_NAV_LAST_PATH       (sdata->lastPathIndex)
-#endif
-
+struct RngDeadCoedState advRng CTR_PSX_MATCH_SECTION(".sdata") = {0};
+u16 lastPathIndex CTR_PSX_MATCH_SECTION(".sdata") = 0;
+struct Driver *bestHumanRank CTR_PSX_MATCH_SECTION(".sdata") = NULL;
+s16 *difficultyParamsHi CTR_PSX_MATCH_SECTION(".sdata") = NULL;
+s16 *difficultyParamsLo CTR_PSX_MATCH_SECTION(".sdata") = NULL;
+u8 accelerateOrder[8] CTR_PSX_MATCH_SECTION(".sdata") = {0};
+struct NavFrame *nav_ptrFirstPoint CTR_PSX_MATCH_SECTION(".sdata") = NULL;
+struct NavFrame *nav_ptrLastPoint CTR_PSX_MATCH_SECTION(".sdata") = NULL;
+struct Driver *bestRobotRank CTR_PSX_MATCH_SECTION(".sdata") = NULL;
+u16 nav_NumPointsOnPath CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 aiCollisionDelayFrameCount CTR_PSX_MATCH_SECTION(".sdata") = 0;
+char kartSpawnOrderArray[8] CTR_PSX_MATCH_SECTION(".sdata") = {0};
+s16 arcadeDiff[0xE] CTR_PSX_MATCH_SECTION(".bss.arcadeDiff") = {0};
+s16 cupDiff[0xE] CTR_PSX_MATCH_SECTION(".bss.cupDiff") = {0};
+struct BlankNavPath blank_NavPath CTR_PSX_MATCH_SECTION(".bss.blank_NavPath") = {0};
+struct NavFrame *NavPath_ptrNavFrameArray[3] CTR_PSX_MATCH_SECTION(".bss.NavPath_ptrNavFrameArray") = {0};
+struct NavHeader *NavPath_ptrHeader[3] CTR_PSX_MATCH_SECTION(".bss.NavPath_ptrHeader") = {0};
+struct LinkedList navBotList[3] CTR_PSX_MATCH_SECTION(".bss.navBotList") = {0};
 
 #ifndef BOTS_ADV_PROGRESS
 #define BOTS_ADV_PROGRESS (sdata->advProgress)
-#define BOTS_KART_ORDER   (sdata->kartSpawnOrderArray)
 #define BOTS_DRIVER_PATHS (sdata->driver_pathIndexIDs)
-#define BOTS_ACCEL_ORDER  (sdata->accelerateOrder)
-#define BOTS_NAV_LIST     (sdata->navBotList)
-#define BOTS_ADV_RNG      (sdata->advRng)
 #endif
 
 #ifndef BOTS_ROBOT_DEBUG_NAME
@@ -142,19 +148,19 @@ void BOTS_SetGlobalNavData(u16 index)
 	register u16 numPoints CTR_PSX_REGISTER("$2");
 	register struct NavFrame *firstPoint CTR_PSX_REGISTER("$3");
 
-	headers = (u8 *)&BOT_NAV_HEADERS;
+	headers = (u8 *)&NavPath_ptrHeader;
 	indexOffset = (s16)index * (s32)sizeof(struct NavFrame *);
 	CTR_PSX_OBSERVE_MEMORY(*(struct NavHeader **)(headers + indexOffset));
-	frames = (u8 *)&BOT_NAV_FRAMES;
+	frames = (u8 *)&NavPath_ptrNavFrameArray;
 	header = *(struct NavHeader **)(headers + indexOffset);
 	frameSlot = (struct NavFrame **)(frames + indexOffset);
 	numPoints = (u16)header->numPoints;
 	firstPoint = *frameSlot;
-	BOT_NAV_LAST_PATH = index;
-	BOT_NAV_NUM_POINTS = (s16)numPoints;
-	sdata->nav_ptrFirstPoint = firstPoint;
-	sdata->nav_ptrLastPoint = &(*frameSlot)[(s16)numPoints];
-	CTR_PSX_OBSERVE_MEMORY(sdata->nav_ptrLastPoint);
+	lastPathIndex = index;
+	nav_NumPointsOnPath = (s16)numPoints;
+	nav_ptrFirstPoint = firstPoint;
+	nav_ptrLastPoint = &(*frameSlot)[(s16)numPoints];
+	CTR_PSX_OBSERVE_MEMORY(nav_ptrLastPoint);
 	return;
 }
 
@@ -189,15 +195,15 @@ void BOTS_InitNavPath(struct GameTracker *gGT, s16 index)
 	if (nh != 0)
 	{
 		// grab the data
-		BOT_NAV_HEADERS[pathIndex] = nh;
+		NavPath_ptrHeader[pathIndex] = nh;
 
-		BOT_NAV_FRAMES[pathIndex] = NAVHEADER_GETFRAME(BOT_NAV_HEADERS[pathIndex]);
+		NavPath_ptrNavFrameArray[pathIndex] = NAVHEADER_GETFRAME(NavPath_ptrHeader[pathIndex]);
 
 		// if data is outdated
-		if ((u16)BOT_NAV_HEADERS[pathIndex]->magicNumber != (u16)-0x1303)
+		if ((u16)NavPath_ptrHeader[pathIndex]->magicNumber != (u16)-0x1303)
 		{
 			// never mind then
-			BOT_NAV_HEADERS[pathIndex]->numPoints = 0;
+			NavPath_ptrHeader[pathIndex]->numPoints = 0;
 		}
 	}
 
@@ -205,28 +211,28 @@ void BOTS_InitNavPath(struct GameTracker *gGT, s16 index)
 	else
 	{
 		// use a template, which cancels AIs
-		BOT_NAV_HEADERS[pathIndex] = &BOT_NAV_FALLBACK_HEADER;
+		NavPath_ptrHeader[pathIndex] = &blank_NavPath.header;
 
-		BOT_NAV_FRAMES[pathIndex] = NAVHEADER_GETFRAME(&BOT_NAV_FALLBACK_HEADER);
+		NavPath_ptrNavFrameArray[pathIndex] = NAVHEADER_GETFRAME(&blank_NavPath.header);
 
-		BOT_NAV_HEADERS[pathIndex]->numPoints = 0;
+		NavPath_ptrHeader[pathIndex]->numPoints = 0;
 	}
 
 	// save number of points
-	BOT_NAV_NUM_POINTS = BOT_NAV_HEADERS[pathIndex]->numPoints;
-	pathHeader = BOT_NAV_HEADERS[pathIndex];
+	nav_NumPointsOnPath = NavPath_ptrHeader[pathIndex]->numPoints;
+	pathHeader = NavPath_ptrHeader[pathIndex];
 
 	// global last point
-	lastPoint = &BOT_NAV_FRAMES[pathIndex][(s16)BOT_NAV_NUM_POINTS];
+	lastPoint = &NavPath_ptrNavFrameArray[pathIndex][(s16)nav_NumPointsOnPath];
 
 	// header last point
 	pathHeader->last = lastPoint;
 
 	// global first point
-	firstPoint = BOT_NAV_FRAMES[pathIndex];
-	sdata->nav_ptrLastPoint = lastPoint;
-	sdata->nav_ptrFirstPoint = firstPoint;
-	CTR_PSX_OBSERVE_MEMORY(sdata->nav_ptrFirstPoint);
+	firstPoint = NavPath_ptrNavFrameArray[pathIndex];
+	nav_ptrLastPoint = lastPoint;
+	nav_ptrFirstPoint = firstPoint;
+	CTR_PSX_OBSERVE_MEMORY(nav_ptrFirstPoint);
 
 	return;
 }
@@ -268,8 +274,8 @@ static inline void BOTS_Adv_LerpDifficulty(s32 slotOffset, s16 factor, s16 initi
 	CTR_PSX_OBSERVE_VALUE(loopFactor);
 	CTR_PSX_MEMORY_BARRIER();
 	loopDst = *(s16 **)((u8 *)sdata + slotOffset);
-	lo = sdata->difficultyParams[1];
-	hi = sdata->difficultyParams[0];
+	lo = difficultyParamsLo;
+	hi = difficultyParamsHi;
 	do
 	{
 		register s32 offset CTR_PSX_REGISTER("$6") = i * sizeof(s16);
@@ -414,7 +420,7 @@ static inline struct GameTracker *BOTS_Adv_LerpRemainingDifficulty(s16 *dst, s32
 
 static inline void BOTS_Adv_CopySpawnOrder(const u8 *source)
 {
-	memcpy(BOTS_KART_ORDER, source, sizeof(sdata->kartSpawnOrderArray));
+	memcpy(kartSpawnOrderArray, source, sizeof(kartSpawnOrderArray));
 }
 
 static __inline__ s32 BOTS_GetTrackDistanceToFinish(struct GameTracker *gGT)
@@ -470,15 +476,14 @@ void BOTS_Adv_AdjustDifficulty(void)
 			register u8 *secondPointer CTR_PSX_REGISTER("$2");
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(firstPointer, rowBase, firstOffset);
 			CTR_PSX_OBSERVE_VALUE(firstPointer);
-			sdata->difficultyParams[1] = (s16 *)firstPointer;
-			CTR_PSX_OBSERVE_MEMORY(sdata->difficultyParams[1]);
+			difficultyParamsLo = (s16 *)firstPointer;
 			firstOffset = secondIndex * sizeof(struct Difficulty);
 			CTR_PSX_DEPEND_VALUE(rowBase, firstOffset);
 			CTR_PSX_ADD_POINTER_IMMEDIATE(rowBase, rowBase, 28, rowBase + offsetof(struct Difficulty, params2));
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(secondPointer, rowBase, firstOffset);
 			CTR_PSX_OBSERVE_VALUE(secondPointer);
-			sdata->difficultyParams[0] = (s16 *)secondPointer;
-			CTR_PSX_OBSERVE_MEMORY(sdata->difficultyParams[0]);
+			difficultyParamsHi = (s16 *)secondPointer;
+			CTR_PSX_MEMORY_BARRIER();
 		}
 	}
 
@@ -675,7 +680,8 @@ void BOTS_Adv_AdjustDifficulty(void)
 		BOTS_Adv_LerpDifficulty(offsetof(struct sData, arcade_difficultyParams), (s16)currDifficulty, initialIndex);
 	}
 	CTR_PSX_RELOAD(sdata->arcade_difficultyParams);
-	CTR_PSX_RELOAD(sdata->difficultyParams);
+	CTR_PSX_RELOAD(difficultyParamsHi);
+	CTR_PSX_RELOAD(difficultyParamsLo);
 	{
 		register s16 *tailDst CTR_PSX_REGISTER("$7");
 		register s16 *tailHi CTR_PSX_REGISTER("$9");
@@ -683,10 +689,10 @@ void BOTS_Adv_AdjustDifficulty(void)
 		register s16 *tailLo CTR_PSX_REGISTER("$8");
 		struct GameTracker *cupTracker;
 		CTR_PSX_LOAD_WORD(tailDst, sdata->arcade_difficultyParams);
-		CTR_PSX_LOAD_WORD(tailHi, sdata->difficultyParams[0]);
+		CTR_PSX_LOAD_WORD(tailHi, difficultyParamsHi);
 		savedFactor = CTR_MipsSll(currDifficulty, 16);
 		CTR_PSX_OBSERVE_VALUE(savedFactor);
-		tailLo = sdata->difficultyParams[1];
+		tailLo = difficultyParamsLo;
 		CTR_PSX_OBSERVE_VALUE(tailLo);
 		cupTracker = BOTS_Adv_LerpRemainingDifficulty(tailDst, savedFactor, tailHi, tailLo, 1);
 
@@ -694,15 +700,16 @@ void BOTS_Adv_AdjustDifficulty(void)
 		{
 			BOTS_Adv_LerpCupDifficulty(cupDifficulty, tailHi, tailLo);
 			CTR_PSX_RELOAD(sdata->cup_difficultyParams);
-			CTR_PSX_RELOAD(sdata->difficultyParams);
+			CTR_PSX_RELOAD(difficultyParamsHi);
+			CTR_PSX_RELOAD(difficultyParamsLo);
 			{
 				register s16 *tailDst CTR_PSX_REGISTER("$9");
 				register s16 *tailHi CTR_PSX_REGISTER("$7");
 				register s32 savedFactor CTR_PSX_REGISTER("$5");
 				register s16 *tailLo CTR_PSX_REGISTER("$8");
 				CTR_PSX_LOAD_WORD(tailDst, sdata->cup_difficultyParams);
-				CTR_PSX_LOAD_WORD(tailHi, sdata->difficultyParams[0]);
-				tailLo = sdata->difficultyParams[1];
+				CTR_PSX_LOAD_WORD(tailHi, difficultyParamsHi);
+				tailLo = difficultyParamsLo;
 				CTR_PSX_OBSERVE_VALUE(tailLo);
 				savedFactor = CTR_MipsSll(cupDifficulty, 16);
 				CTR_PSX_OBSERVE_VALUE(savedFactor);
@@ -714,14 +721,14 @@ void BOTS_Adv_AdjustDifficulty(void)
 	}
 
 	{
-		register u32 initialState CTR_PSX_REGISTER("$2") = sdata->advRng.state0;
-		sdata->aiCollisionDelayFrameCount = 0;
+		register u32 initialState CTR_PSX_REGISTER("$2") = advRng.state0;
+		aiCollisionDelayFrameCount = 0;
 		CTR_PSX_OBSERVE_VALUE(initialState);
 
-		if ((initialState == 0) && (sdata->advRng.state1 == 0))
+		if ((initialState == 0) && (advRng.state1 == 0))
 		{
-			sdata->advRng.state0 = 0x30215400;
-			sdata->advRng.state1 = 0x493583fe;
+			advRng.state0 = 0x30215400;
+			advRng.state1 = 0x493583fe;
 		}
 	}
 
@@ -731,7 +738,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 		i = 0;
 		do
 		{
-			LIST_Clear(&BOTS_NAV_LIST[(s16)i]);
+			LIST_Clear(&navBotList[(s16)i]);
 			if ((GAME_TRACKER->gameMode1 & (GAME_CUTSCENE | MAIN_MENU)) == 0)
 			{
 				BOTS_InitNavPath(GAME_TRACKER, (s16)i);
@@ -788,12 +795,12 @@ void BOTS_Adv_AdjustDifficulty(void)
 		pathOrder[3] = 2;
 		pathOrder[7] = 2;
 
-		firstPath = ((s32)RngDeadCoed(&BOTS_ADV_RNG) >> BOTS_RNG_BYTE_SHIFT) & BOTS_RNG_BIT_MASK;
+		firstPath = ((s32)RngDeadCoed(&advRng) >> BOTS_RNG_BYTE_SHIFT) & BOTS_RNG_BIT_MASK;
 		CTR_PSX_OBSERVE_VALUE(firstPath);
 		pathOrder[1] = firstPath;
 		pathOrder[5] = firstPath ^ 1;
 
-		secondPath = ((s32)RngDeadCoed(&BOTS_ADV_RNG) >> BOTS_RNG_BYTE_SHIFT) & BOTS_RNG_BIT_MASK;
+		secondPath = ((s32)RngDeadCoed(&advRng) >> BOTS_RNG_BYTE_SHIFT) & BOTS_RNG_BIT_MASK;
 		CTR_PSX_OBSERVE_VALUE(secondPath);
 		pathOrder[2] = secondPath + 1;
 		pathOrder[6] = (secondPath ^ 1) + 1;
@@ -801,7 +808,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 		{
 			register s32 i CTR_PSX_REGISTER("$17") = 0;
 			register char *driverPaths CTR_PSX_REGISTER("$7") = BOTS_DRIVER_PATHS;
-			register char *kartOrder CTR_PSX_REGISTER("$6") = BOTS_KART_ORDER;
+			register char *kartOrder CTR_PSX_REGISTER("$6") = kartSpawnOrderArray;
 			register u8 *pathBase CTR_PSX_REGISTER("$5") = pathOrder;
 			s32 next;
 			do
@@ -838,7 +845,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 				s32 next;
 				do
 				{
-					BOTS_DRIVER_PATHS[(s16)i] = ((s32)RngDeadCoed(&BOTS_ADV_RNG) & BOTS_BATTLE_PATH_RANDOM_MASK) / BOTS_BATTLE_PATH_RANDOM_DIVISOR;
+					BOTS_DRIVER_PATHS[(s16)i] = ((s32)RngDeadCoed(&advRng) & BOTS_BATTLE_PATH_RANDOM_MASK) / BOTS_BATTLE_PATH_RANDOM_DIVISOR;
 					next = i + 1;
 					CTR_PSX_COPY_VALUE(i, next);
 				} while ((s16)next < BOTS_BATTLE_DRIVER_COUNT);
@@ -849,8 +856,8 @@ void BOTS_Adv_AdjustDifficulty(void)
 	{
 		u8 accelOrder[8];
 		register s32 gridIndex CTR_PSX_REGISTER("$17") = 0;
-		u32 accel = ((s32)RngDeadCoed(&BOTS_ADV_RNG) >> BOTS_RNG_BYTE_SHIFT) & BOTS_RNG_ACCEL_MASK;
-		u32 rearAccel = ((s32)RngDeadCoed(&BOTS_ADV_RNG) >> BOTS_RNG_BYTE_SHIFT) & BOTS_RNG_ACCEL_MASK;
+		u32 accel = ((s32)RngDeadCoed(&advRng) >> BOTS_RNG_BYTE_SHIFT) & BOTS_RNG_ACCEL_MASK;
+		u32 rearAccel = ((s32)RngDeadCoed(&advRng) >> BOTS_RNG_BYTE_SHIFT) & BOTS_RNG_ACCEL_MASK;
 
 		{
 			register u8 *orderBase CTR_PSX_REGISTER("$6") = accelOrder;
@@ -882,8 +889,8 @@ void BOTS_Adv_AdjustDifficulty(void)
 
 		{
 			register s32 i CTR_PSX_REGISTER("$17") = 0;
-			register u8 *accelDest CTR_PSX_REGISTER("$7") = BOTS_ACCEL_ORDER;
-			register char *kartOrder CTR_PSX_REGISTER("$6") = BOTS_KART_ORDER;
+			register u8 *accelDest CTR_PSX_REGISTER("$7") = accelerateOrder;
+			register char *kartOrder CTR_PSX_REGISTER("$6") = kartSpawnOrderArray;
 			register u8 *accelBase CTR_PSX_REGISTER("$5") = accelOrder;
 			s32 next;
 			do
@@ -926,7 +933,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 				s32 next;
 				CTR_PSX_OBSERVE_VALUE(cupTracker);
 				numPlayers = cupTracker->numPlyrCurrGame;
-				orderBase = BOTS_ACCEL_ORDER;
+				orderBase = accelerateOrder;
 				do
 				{
 					if (numPlayers <= (s16)i)
@@ -959,7 +966,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 			{
 				register s32 bestOffset = bestDriverIndex;
 				register s32 topOffset CTR_PSX_REGISTER("$2");
-				register u8 *orderBase CTR_PSX_REGISTER("$4") = BOTS_ACCEL_ORDER;
+				register u8 *orderBase CTR_PSX_REGISTER("$4") = accelerateOrder;
 				register u8 *bestSlot;
 				register u8 *topSlot CTR_PSX_REGISTER("$2");
 				register u32 topValue CTR_PSX_REGISTER("$4");
@@ -996,9 +1003,9 @@ void BOTS_UpdateGlobals(void)
 	i = 7;
 	gGT = GAME_TRACKER;
 	botFlag = ACTION_BOT;
-	sdata->bestHumanRank = NULL;
-	sdata->bestRobotRank = NULL;
-	sdata->aiCollisionDelayFrameCount++;
+	bestHumanRank = NULL;
+	bestRobotRank = NULL;
+	aiCollisionDelayFrameCount++;
 
 	do
 	{
@@ -1007,8 +1014,8 @@ void BOTS_UpdateGlobals(void)
 		{
 			if (d->actionsFlagSet & botFlag)
 			{
-				sdata->bestRobotRank = d;
-				CTR_PSX_OBSERVE_MEMORY(sdata->bestRobotRank);
+				bestRobotRank = d;
+				CTR_PSX_OBSERVE_MEMORY(bestRobotRank);
 				if (worstRobotDriver == NULL)
 				{
 					worstRobotDriver = d;
@@ -1016,16 +1023,16 @@ void BOTS_UpdateGlobals(void)
 			}
 			else
 			{
-				sdata->bestHumanRank = d;
+				bestHumanRank = d;
 			}
 		}
 		nextIndex = i - 1;
 		CTR_PSX_COPY_VALUE(i, nextIndex);
 	} while ((s16)nextIndex >= 0);
 
-	if (sdata->bestHumanRank == NULL)
+	if (bestHumanRank == NULL)
 	{
-		sdata->bestHumanRank = worstRobotDriver;
+		bestHumanRank = worstRobotDriver;
 	}
 }
 
@@ -1237,10 +1244,10 @@ void BOTS_MaskGrab(struct Thread *botThread)
 	register struct NavFrame *nextFrame CTR_PSX_REGISTER("$7") = frame + 1;
 
 	// if the next nav point is a farther address than last point
-	if (BOT_NAV_HEADERS[bot->botData.botPath]->last <= nextFrame)
+	if (NavPath_ptrHeader[bot->botData.botPath]->last <= nextFrame)
 	{
 		// set next nav point to first nav point
-		nextFrame = BOT_NAV_FRAMES[bot->botData.botPath];
+		nextFrame = NavPath_ptrNavFrameArray[bot->botData.botPath];
 	}
 
 	bot->kartState = KS_MASK_GRABBED;
@@ -1391,10 +1398,10 @@ void BOTS_Killplane(struct Thread *botThread)
 				frame -= 1;
 
 				// if this is less than address of first nav point
-				if (frame < BOT_NAV_FRAMES[i])
+				if (frame < NavPath_ptrNavFrameArray[i])
 				{
 					// go to last nav point
-					register struct NavFrame *last CTR_PSX_REGISTER("$2") = BOT_NAV_HEADERS[i]->last;
+					register struct NavFrame *last CTR_PSX_REGISTER("$2") = NavPath_ptrHeader[i]->last;
 					CTR_PSX_OBSERVE_VALUE(last);
 					frame = &last[-1];
 				}
@@ -1433,10 +1440,10 @@ void BOTS_Killplane(struct Thread *botThread)
 			frame -= 1;
 
 			// if you go back to far
-			if (frame < BOT_NAV_FRAMES[i])
+			if (frame < NavPath_ptrNavFrameArray[i])
 			{
 				// loop back to last navFrame
-				register struct NavFrame *last CTR_PSX_REGISTER("$2") = BOT_NAV_HEADERS[i]->last;
+				register struct NavFrame *last CTR_PSX_REGISTER("$2") = NavPath_ptrHeader[i]->last;
 				CTR_PSX_OBSERVE_VALUE(last);
 				frame = &last[-1];
 			}
@@ -1620,9 +1627,9 @@ UpdateTireColorTimer:
 
 		pathID = botDriver->botData.botPath;
 
-		if (navFrameNext >= BOT_NAV_HEADERS[pathID]->last)
+		if (navFrameNext >= NavPath_ptrHeader[pathID]->last)
 		{
-			navFrameNext = BOT_NAV_FRAMES[pathID];
+			navFrameNext = NavPath_ptrNavFrameArray[pathID];
 		}
 	}
 
@@ -1737,8 +1744,8 @@ DriveActiveAfterStartGate:
 		}
 
 		if (( // if in front row & 25% chance
-		        (BOTS_KART_ORDER[botDriver->driverID] < 3) && ((RngDeadCoed(&BOTS_ADV_RNG) & 0xFF) < 0x40)) ||
-		    (GAME_CHARACTER_IDS[botDriver->driverID] == NITROS_OXIDE))
+			    (kartSpawnOrderArray[botDriver->driverID] < 3) && ((RngDeadCoed(&advRng) & 0xFF) < 0x40)) ||
+			(GAME_CHARACTER_IDS[botDriver->driverID] == NITROS_OXIDE))
 		{ // start the race with a boost
 			VehFire_Increment(botDriver, 0x2d0, 1, 0x180);
 
@@ -1766,11 +1773,11 @@ DriveActiveAfterStartGate:
 
 			oldPathID = botDriver->botData.botPath;
 
-			LIST_RemoveMember(&BOTS_NAV_LIST[oldPathID], &botDriver->botData.item);
+			LIST_RemoveMember(&navBotList[oldPathID], &botDriver->botData.item);
 			botDriver->botData.botPath = newPathID;
-			LIST_AddFront(&BOTS_NAV_LIST[newPathID], &botDriver->botData.item);
+			LIST_AddFront(&navBotList[newPathID], &botDriver->botData.item);
 
-			firstNavFrameOnPath = BOT_NAV_FRAMES[newPathID];
+			firstNavFrameOnPath = NavPath_ptrNavFrameArray[newPathID];
 			botDriver->botData.botNavFrame = &firstNavFrameOnPath[BOTS_PathChangeFrameIndex(changeOpcode)];
 
 			BOTS_SetRotation(botDriver, 0);
@@ -1781,7 +1788,7 @@ DriveActiveAfterStartGate:
 	}
 	else
 	{
-		if (BOTS_RACE_START_AI_COLLISION_DELAY_FRAMES < sdata->aiCollisionDelayFrameCount)
+		if (BOTS_RACE_START_AI_COLLISION_DELAY_FRAMES < aiCollisionDelayFrameCount)
 		{
 			struct Driver *otherDriver = NULL; // iVar4
 			if ((botFlags & BOT_FLAG_ESTIMATE_NAV) == 0)
@@ -1793,8 +1800,8 @@ DriveActiveAfterStartGate:
 				s16 sVar7 = 1000;
 				struct BotData *botData;
 
-				for (botData = (struct BotData *)LIST_GetFirstItem(&BOTS_NAV_LIST[botDriver->botData.botPath]); botData != NULL;
-				     botData = (struct BotData *)LIST_GetNextItem((struct Item *)botData))
+				for (botData = (struct BotData *)LIST_GetFirstItem(&navBotList[botDriver->botData.botPath]); botData != NULL;
+					 botData = (struct BotData *)LIST_GetNextItem((struct Item *)botData))
 				{
 					int iVar13;
 					s16 sVar9;
@@ -1816,7 +1823,7 @@ DriveActiveAfterStartGate:
 					if (sVar9 < 0)
 					{
 						// assume number of points "away" is large (add track length)
-						sVar9 = (s16)(iVar13 + (u16)BOT_NAV_HEADERS[botDriver->botData.botPath]->numPoints);
+						sVar9 = (s16)(iVar13 + (u16)NavPath_ptrHeader[botDriver->botData.botPath]->numPoints);
 					}
 
 					// find closest "other" botData driver
@@ -1855,12 +1862,12 @@ DriveActiveAfterStartGate:
 							s16 oldPathID = botDriver->botData.botPath;
 							s16 newPathID;
 
-							LIST_RemoveMember(&BOTS_NAV_LIST[oldPathID], &botDriver->botData.item);
+							LIST_RemoveMember(&navBotList[oldPathID], &botDriver->botData.item);
 							newPathID = BOTS_PathChangePathID(changeOpcode);
 							botDriver->botData.botPath = newPathID;
-							LIST_AddFront(&BOTS_NAV_LIST[newPathID], &botDriver->botData.item);
+							LIST_AddFront(&navBotList[newPathID], &botDriver->botData.item);
 
-							firstNavFrameOnPath = BOT_NAV_FRAMES[newPathID];
+							firstNavFrameOnPath = NavPath_ptrNavFrameArray[newPathID];
 							botDriver->botData.botNavFrame = &firstNavFrameOnPath[BOTS_PathChangeFrameIndex(changeOpcode)];
 
 							BOTS_SetRotation(botDriver, 0);
@@ -1886,9 +1893,9 @@ DriveActiveAfterStartGate:
 		botDriver->actionsFlagSet &= ~ACTION_AIRBORNE;
 
 		if ((GAME_TRACKER->gameMode1 & RELIC_RACE) != 0)
-			bestDriverRank = sdata->bestRobotRank;
+			bestDriverRank = bestRobotRank;
 		else
-			bestDriverRank = sdata->bestHumanRank;
+			bestDriverRank = bestHumanRank;
 
 
 		if ((bestDriverRank != NULL) && (bestDriverRank != botDriver))
@@ -1929,12 +1936,12 @@ DriveActiveAfterStartGate:
 
 			if (((GAME_TRACKER->gameMode1 & ADVENTURE_CUP) != 0) || ((GAME_TRACKER->gameMode2 & CUP_ANY_KIND) != 0))
 			{
-				driverRank = BOTS_ACCEL_ORDER[botDriver->driverID];
-				if (sdata->accelerateOrder[0] < 2)
+				driverRank = accelerateOrder[botDriver->driverID];
+				if (accelerateOrder[0] < 2)
 				{
 					driverRank--;
 				}
-				if (sdata->accelerateOrder[1] < 2)
+				if (accelerateOrder[1] < 2)
 				{
 					driverRank--;
 				}
@@ -2253,7 +2260,7 @@ DriveActiveAfterStartGate:
 				{
 					botDriver->botData.botAccel--;
 					accel = CTR_MipsSra(
-					    CTR_MipsMulLo(accel, CTR_MipsSubLo(0x100, CTR_MipsMulLo(sdata->AI_AccelFrameSteps, BOTS_ACCEL_ORDER[botDriver->driverID]))), 8);
+						CTR_MipsMulLo(accel, CTR_MipsSubLo(0x100, CTR_MipsMulLo(sdata->AI_AccelFrameSteps, accelerateOrder[botDriver->driverID]))), 8);
 				}
 
 				botDriver->botData.aiPhysics.speedLinear = CTR_MipsAddLo(botDriver->botData.aiPhysics.speedLinear, accel);
@@ -2299,7 +2306,7 @@ DriveActiveAfterStartGate:
 				throttleOffset = pathByteOffset + 6;
 			}
 
-			navFrameIndexOnPath = (s16)(navFrameCurr - BOT_NAV_FRAMES[botDriver->botData.botPath]);
+			navFrameIndexOnPath = (s16)(navFrameCurr - NavPath_ptrNavFrameArray[botDriver->botData.botPath]);
 			botThrottleRow = (s16 *)((u8 *)botThrottle + throttleOffset);
 			tireColorStep = *botThrottleRow;
 
@@ -2444,9 +2451,9 @@ DriveAdvanceNavAfterStartGate:;
 
 		navFrameNext = NAVFRAME_GETNEXTFRAME(navFrameCurr);
 
-		if (navFrameNext >= BOT_NAV_HEADERS[index]->last)
+		if (navFrameNext >= NavPath_ptrHeader[index]->last)
 		{
-			navFrameNext = BOT_NAV_FRAMES[index];
+			navFrameNext = NavPath_ptrNavFrameArray[index];
 		}
 
 		if ((CTR_MipsSra(botDriver->botData.positionBackup.y, 8) < navFrameNext->pos.y) && ((navFrameCurr->flags & BOTS_NAV_FLAG_KILLPLANE) != 0))
@@ -2620,9 +2627,9 @@ DriveAdvanceNavAfterStartGate:;
 
 		navFrameNext = NAVFRAME_GETNEXTFRAME(navFrameCurr);
 
-		if (navFrameNext >= BOT_NAV_HEADERS[botPath]->last)
+		if (navFrameNext >= NavPath_ptrHeader[botPath]->last)
 		{
-			navFrameNext = BOT_NAV_FRAMES[botPath];
+			navFrameNext = NavPath_ptrNavFrameArray[botPath];
 		}
 	}
 
@@ -3216,8 +3223,8 @@ DriveAdvanceNavAfterStartGate:;
 		// NOTE(aalhendi): retail expands the header subscript before the
 		// masked spill read, so the mask stays inline in both accesses
 		// (pinned-compiler probe).
-		botDriver->botData.aiPhysics.speedY = BOT_NAV_HEADERS[botDriver->botData.botPath]->rampPhys2[local_3c & BOTS_NAV_SPECIAL_INDEX_MASK];
-		botDriver->botData.aiPhysics.speedLinear = BOT_NAV_HEADERS[botDriver->botData.botPath]->rampPhys1[local_3c & BOTS_NAV_SPECIAL_INDEX_MASK];
+		botDriver->botData.aiPhysics.speedY = NavPath_ptrHeader[botDriver->botData.botPath]->rampPhys2[local_3c & BOTS_NAV_SPECIAL_INDEX_MASK];
+		botDriver->botData.aiPhysics.speedLinear = NavPath_ptrHeader[botDriver->botData.botPath]->rampPhys1[local_3c & BOTS_NAV_SPECIAL_INDEX_MASK];
 
 		if (GAME_CHARACTER_IDS[botDriver->driverID] == NITROS_OXIDE)
 		{
@@ -3864,10 +3871,10 @@ void BOTS_CollideWithOtherAI(struct Driver *robot_1, struct Driver *robot_2)
 		navSegmentStartPos = &navFrameCurr->pos;
 
 		// if you go out of bounds
-		if (BOT_NAV_HEADERS[botPathIndex]->last <= navFrameNext)
+		if (NavPath_ptrHeader[botPathIndex]->last <= navFrameNext)
 		{
 			// loop back to first navFrame
-			navFrameNext = BOT_NAV_FRAMES[botPathIndex];
+			navFrameNext = NavPath_ptrNavFrameArray[botPathIndex];
 		}
 		navSegmentEndPos = &navFrameNext->pos;
 	}
@@ -3921,10 +3928,10 @@ void BOTS_GotoStartingLine(struct Driver *d)
 	s32 posY;
 	register s32 posZ CTR_PSX_REGISTER("$5");
 	CTR_PSX_OBSERVE_VALUE(teleportKind);
-	sdata->aiCollisionDelayFrameCount = 0;
-	CTR_PSX_OBSERVE_MEMORY(sdata->aiCollisionDelayFrameCount);
+	aiCollisionDelayFrameCount = 0;
+	CTR_PSX_OBSERVE_MEMORY(aiCollisionDelayFrameCount);
 	VehBirth_TeleportSelf(d, teleportKind, 0);
-	spawnPos = (u8)BOTS_KART_ORDER[d->driverID];
+	spawnPos = (u8)kartSpawnOrderArray[d->driverID];
 	posZ = d->posCurr.z;
 	posX = d->posCurr.x;
 	posY = d->posCurr.y;
@@ -3944,12 +3951,12 @@ void BOTS_GotoStartingLine(struct Driver *d)
 	d->botData.aiPhysics.reserved_0x5cc = 0;
 	d->botData.positionBackup.x = posX;
 	d->botData.positionBackup.y = posY;
-	navFrame = BOT_NAV_FRAMES[d->botData.botPath];
+	navFrame = NavPath_ptrNavFrameArray[d->botData.botPath];
 	CTR_PSX_DEPEND_MEMORY(&d->botData.navProgressRemainder, navFrame);
 	d->botData.navProgressRemainder = 0;
 	d->botData.botNavFrame = navFrame;
 	BOTS_SetRotation(rotationDriver, 1);
-	accel = BOTS_ACCEL_ORDER[spawnPos];
+	accel = accelerateOrder[spawnPos];
 	accelDuration = sdata->AI_AccelFrameCount;
 	d->rotCurr.z = 0;
 	d->rotPrev.z = 0;
@@ -3966,7 +3973,7 @@ void BOTS_GotoStartingLine(struct Driver *d)
 	d->rotPrev.y = rotY;
 	d->botData.aiRot.y = rotY;
 	d->botData.botAccel = CTR_MipsMulLo(accelDuration, accel);
-	rng = RngDeadCoed(&BOTS_ADV_RNG);
+	rng = RngDeadCoed(&advRng);
 	d->botData.weaponCooldown = (s16)CTR_MipsAddLo(CTR_MipsSra(rng, 8) & 0xff, 300);
 }
 
@@ -3989,9 +3996,9 @@ struct Driver *BOTS_Driver_Init(int driverID)
 	CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(pathSlot, "sdata_static+12", BOTS_DRIVER_PATHS);
 	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(pathSlot, pathSlot, id);
 	CTR_PSX_ZERO_VALUE_AFTER(d, id, pathSlot);
-	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(headers, "sdata_static+2944", d);
+	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(headers, "NavPath_ptrHeader", d);
 	CTR_PSX_LOAD_UNSIGNED_BYTE(rawPath, pathSlot, 0, (u8)*pathSlot);
-	CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(headers, "sdata_static+2944", BOT_NAV_HEADERS);
+	CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(headers, "NavPath_ptrHeader", NavPath_ptrHeader);
 	CTR_PSX_OBSERVE_VALUE(rawPath);
 	navPathIndex = BOTS_GetInitialNavPath(rawPath);
 	CTR_PSX_KEEP_VALUE(navPathIndex);
@@ -3999,7 +4006,7 @@ struct Driver *BOTS_Driver_Init(int driverID)
 		register s32 headerOffset CTR_PSX_REGISTER("$2") = CTR_MipsSll((s16)navPathIndex, 2);
 		CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(headerSlot, headers, headerOffset);
 	}
-	CTR_PSX_LOAD_WORD_FROM_PAGE(header, headerSlot, "0", BOT_NAV_HEADERS[(s16)navPathIndex]);
+	CTR_PSX_LOAD_WORD_FROM_PAGE(header, headerSlot, "0", NavPath_ptrHeader[(s16)navPathIndex]);
 	CTR_PSX_DEPEND_VALUE(d, header);
 	CTR_PSX_COPY_VALUE(pathFound, (u32)d);
 	CTR_PSX_LOAD_SIGNED_HALF(points, header, 2, header->numPoints);
@@ -4015,7 +4022,7 @@ struct Driver *BOTS_Driver_Init(int driverID)
 		}
 		if ((s16)navPathIndex == initialNavPathIndex)
 			break;
-		CTR_PSX_LOAD_WORD(header, BOT_NAV_HEADERS[(s16)navPathIndex]);
+		CTR_PSX_LOAD_WORD(header, NavPath_ptrHeader[(s16)navPathIndex]);
 		CTR_PSX_LOAD_SIGNED_HALF(points, header, 2, header->numPoints);
 	CheckInitNavCount:
 		if (1 < points)
@@ -4032,7 +4039,7 @@ struct Driver *BOTS_Driver_Init(int driverID)
 		memset(d, 0, DRIVER_NTSC_RETAIL_SIZE);
 		VehBirth_NonGhost(t, id);
 		{
-			register struct LinkedList *list CTR_PSX_REGISTER("$4") = &BOTS_NAV_LIST[(s16)navPathIndex];
+			register struct LinkedList *list CTR_PSX_REGISTER("$4") = &navBotList[(s16)navPathIndex];
 			register int driverOffset CTR_PSX_REGISTER("$6");
 			register int frameOffset CTR_PSX_REGISTER("$5");
 			register struct GameTracker *tracker CTR_PSX_REGISTER("$2");
@@ -4049,7 +4056,7 @@ struct Driver *BOTS_Driver_Init(int driverID)
 			t->modelIndex = DYNAMIC_ROBOT_CAR;
 			d->botData.botPath = (s16)navPathIndex;
 			d->actionsFlagSet |= ACTION_BOT;
-			d->botData.botNavFrame = *(struct NavFrame **)((u8 *)BOT_NAV_FRAMES + frameOffset);
+			d->botData.botNavFrame = *(struct NavFrame **)((u8 *)NavPath_ptrNavFrameArray + frameOffset);
 			LIST_AddFront(list, &d->botData.item);
 		}
 		GAME_TRACKER->numBotsNextGame++;
@@ -4086,9 +4093,9 @@ void BOTS_Driver_Convert(struct Driver *driver)
 	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(paths, "sdata_static+12", rawPath);
 	CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(paths, "sdata_static+12", BOTS_DRIVER_PATHS);
 	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(pathSlot, paths, rawPath);
-	CTR_PSX_LOAD_SYMBOL_PAGE(headers, "sdata_static+2944");
+	CTR_PSX_LOAD_SYMBOL_PAGE(headers, "NavPath_ptrHeader");
 	CTR_PSX_LOAD_UNSIGNED_BYTE(rawPath, pathSlot, 0, (u8)*pathSlot);
-	CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(headers, "sdata_static+2944", BOT_NAV_HEADERS);
+	CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(headers, "NavPath_ptrHeader", NavPath_ptrHeader);
 	CTR_PSX_OBSERVE_VALUE(rawPath);
 	navPathIndex = BOTS_GetInitialNavPath(rawPath);
 	CTR_PSX_KEEP_VALUE(navPathIndex);
@@ -4096,7 +4103,7 @@ void BOTS_Driver_Convert(struct Driver *driver)
 		register s32 headerOffset CTR_PSX_REGISTER("$2") = CTR_MipsSll((s16)navPathIndex, 2);
 		CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(headerSlot, headers, headerOffset);
 	}
-	CTR_PSX_LOAD_WORD_FROM_PAGE(header, headerSlot, "0", BOT_NAV_HEADERS[(s16)navPathIndex]);
+	CTR_PSX_LOAD_WORD_FROM_PAGE(header, headerSlot, "0", NavPath_ptrHeader[(s16)navPathIndex]);
 	CTR_PSX_ZERO_VALUE_AFTER(pathFound, header, navPathIndex);
 	CTR_PSX_LOAD_SIGNED_HALF(points, header, 2, header->numPoints);
 	initialNavPathIndex = navPathIndex;
@@ -4111,7 +4118,7 @@ void BOTS_Driver_Convert(struct Driver *driver)
 		}
 		if ((s16)navPathIndex == initialNavPathIndex)
 			break;
-		CTR_PSX_LOAD_WORD(header, BOT_NAV_HEADERS[(s16)navPathIndex]);
+		CTR_PSX_LOAD_WORD(header, NavPath_ptrHeader[(s16)navPathIndex]);
 		CTR_PSX_LOAD_SIGNED_HALF(points, header, 2, header->numPoints);
 	CheckConvertNavCount:
 		if (1 < points)
@@ -4144,9 +4151,9 @@ void BOTS_Driver_Convert(struct Driver *driver)
 			CTR_PSX_NEGATE_IN_PLACE(speedApprox);
 		d->botData.aiPhysics.speedLinear = speedApprox;
 		{
-			register struct NavFrame **frameSlot CTR_PSX_REGISTER("$2") = BOT_NAV_FRAMES;
+			register struct NavFrame **frameSlot CTR_PSX_REGISTER("$2") = NavPath_ptrNavFrameArray;
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(frameSlot, frameSlot, frameOffset);
-			CTR_PSX_LOAD_WORD_FROM_PAGE(firstNavFrame, frameSlot, "0", BOT_NAV_FRAMES[(s16)navPathIndex]);
+			CTR_PSX_LOAD_WORD_FROM_PAGE(firstNavFrame, frameSlot, "0", NavPath_ptrNavFrameArray[(s16)navPathIndex]);
 		}
 
 		d->botData.navProgressRemainder = 0;
@@ -4162,7 +4169,7 @@ void BOTS_Driver_Convert(struct Driver *driver)
 
 		if ((tracker->gameMode1 & BATTLE_MODE) != 0)
 		{ // you are in battle mode
-			register struct NavHeader **slot CTR_PSX_REGISTER("$3") = BOT_NAV_HEADERS;
+			register struct NavHeader **slot CTR_PSX_REGISTER("$3") = NavPath_ptrHeader;
 			register struct NavHeader *h CTR_PSX_REGISTER("$2");
 			register int coordinate CTR_PSX_REGISTER("$2");
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(slot, slot, frameOffset);
@@ -4178,7 +4185,7 @@ void BOTS_Driver_Convert(struct Driver *driver)
 		}
 
 		CTR_PSX_KEEP_VALUE(signedPath);
-		LIST_AddFront(&BOTS_NAV_LIST[signedPath], &d->botData.item);
+		LIST_AddFront(&navBotList[signedPath], &d->botData.item);
 	}
 	BOTS_SetRotation(d, 0);
 

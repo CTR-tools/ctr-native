@@ -105,11 +105,11 @@ void AH_Door_ThTick(struct Thread *t)
 	{
 		if ((s16)doorIsOpen)
 		{
-			GAME_DOOR_ACCESS_FLAGS |= AH_DOOR_ACCESS_FLAG;
+			doorAccessFlags |= AH_DOOR_ACCESS_FLAG;
 		}
 		else
 		{
-			GAME_DOOR_ACCESS_FLAGS &= ~AH_DOOR_ACCESS_FLAG;
+			doorAccessFlags &= ~AH_DOOR_ACCESS_FLAG;
 		}
 	}
 

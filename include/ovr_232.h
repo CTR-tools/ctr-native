@@ -843,8 +843,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_WARP_LIGHT_TOKEN        D232.lightDirToken
 #define AH_WARP_BATTLE_OFFSETS     R232.battleTrackPurpleTokenOffset
 #define AH_WARP_NEAREST_ID         D232.levelID
-#define AH_KART_SPAWN_ORDER        sdata->kartSpawnOrderArray
-#define AH_ADVENTURE_RNG           sdata->advRng
 #define AH_WARP_MENU_OPENED        sdata->boolOpenTokenRelicMenu
 #define AH_WARP_MENU               D232.menuTokenRelic
 #define AH_WARP_BATTLE_TIMES       D232.battleCrystalEventTime

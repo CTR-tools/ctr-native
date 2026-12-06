@@ -337,8 +337,8 @@ void PlayLevel_UpdateLapStats(void)
 		{
 			if (gGT->trafficLightsTimer > 0)
 			{
-				gGT->drivers[bestDriverIndex]->driverRank = GAME_SDATA_NAME(kartSpawnOrderArray)[bestDriverIndex];
-				gGT->humanPlayerPositions[bestDriverIndex] = GAME_SDATA_NAME(kartSpawnOrderArray)[bestDriverIndex];
+				gGT->drivers[bestDriverIndex]->driverRank = kartSpawnOrderArray[bestDriverIndex];
+				gGT->humanPlayerPositions[bestDriverIndex] = kartSpawnOrderArray[bestDriverIndex];
 			}
 			else
 			{

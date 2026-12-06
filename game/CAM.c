@@ -1,5 +1,7 @@
 #include <common.h>
 
+struct ScratchpadStruct scratchpadStruct CTR_PSX_MATCH_SECTION(".bss.scratchpadStruct") = {0};
+
 
 enum
 {
@@ -436,7 +438,7 @@ void CAM_FindClosestQuadblock(struct ScratchpadStruct *sps, struct CameraDC *cDC
 
 struct ScratchpadStruct *CAM_StartLine_FlyIn_FixY(SVec3 *posRot)
 {
-	struct ScratchpadStruct *setupSps = &GAME_COLLISION_WORK;
+	struct ScratchpadStruct *setupSps = &scratchpadStruct;
 	struct ScratchpadStruct *sps;
 	struct mesh_info *meshInfo = GAME_TRACKER->level1->ptr_mesh_info;
 	SVec3 pos;
@@ -455,7 +457,7 @@ struct ScratchpadStruct *CAM_StartLine_FlyIn_FixY(SVec3 *posRot)
 
 	// NOTE(aalhendi): Separate setup and query lifetimes preserve retail allocation.
 	i = 0;
-	sps = &GAME_COLLISION_WORK;
+	sps = &scratchpadStruct;
 	for (; i < 8; i++)
 	{
 		s32 probeOffset = i * 0x400;
@@ -486,7 +488,7 @@ struct ScratchpadStruct *CAM_StartLine_FlyIn_FixY(SVec3 *posRot)
 	}
 
 	posRot->y = pos.y;
-	return &GAME_COLLISION_WORK;
+	return &scratchpadStruct;
 }
 
 #include "CAM/CAM_FollowDriver_AngleAxis.c"

@@ -86,7 +86,7 @@ void LOAD_Hub_SwapNow()
 
 	LibraryOfModels_Clear(GAME_TRACKER);
 
-	if (GAME_PLAYER_OBJECT_LIST != 0)
+	if (PLYROBJECTLIST != 0)
 	{
 		LOAD_GlobalModelPtrs_MPK();
 	}

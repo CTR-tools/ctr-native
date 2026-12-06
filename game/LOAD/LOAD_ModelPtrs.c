@@ -22,10 +22,10 @@ void LOAD_GlobalModelPtrs_MPK()
 		gGT->modelPtr[m->id] = m;
 	}
 
-	if (GAME_PLAYER_OBJECT_LIST != 0)
+	if (PLYROBJECTLIST != 0)
 	{
 		// NOTE(aalhendi): Retail reloads the tracker for this call after the model loop.
-		LibraryOfModels_Store(GAME_TRACKER_RELOAD(), -1, GAME_PLAYER_OBJECT_LIST);
+		LibraryOfModels_Store(GAME_TRACKER_RELOAD(), -1, PLYROBJECTLIST);
 	}
 }
 

@@ -51,7 +51,7 @@ void UI_RenderFrame_Racing()
 		{
 			GAME_DATA_NAME(rankIconsTransitionTimer)[j] = 0;
 
-			pbVar6 = &GAME_SDATA_NAME(kartSpawnOrderArray)[j];
+			pbVar6 = &kartSpawnOrderArray[j];
 
 			GAME_DATA_NAME(rankIconsDesired)[j] = (u16)*pbVar6;
 			GAME_DATA_NAME(rankIconsCurr)[j] = (u16)*pbVar6;

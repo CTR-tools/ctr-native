@@ -71,15 +71,6 @@
 #define VEH_TRIG_APPROX(index) CTR_ReadU32AlignedLE(&data.trigApprox[(index)])
 #endif
 
-#ifndef VEH_ADV_RNG
-#define VEH_ADV_RNG (sdata->advRng)
-#endif
-
-
-#ifndef VEH_KART_SPAWN_ORDER
-#define VEH_KART_SPAWN_ORDER (sdata->kartSpawnOrderArray)
-#endif
-
 #ifndef VEH_ITEM_SET_RACE1
 #define VEH_ITEM_SET_RACE1          (data.RNG_itemSetRace1)
 #define VEH_ITEM_SET_RACE2          (data.RNG_itemSetRace2)

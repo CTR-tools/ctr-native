@@ -213,7 +213,7 @@
       "normalize_directives": true
     },
     "units": [
-      {"source": "game/BOTS.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
+      {"source": "game/BOTS.c", "forced_includes": ["tools/matching/retail_bindings.h"], "maspsx_force_g0": true},
       {"source": "game/CAM.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/CAM/CAM_FollowDriver_AngleAxis.c", "compiler_flags": ["-O2", "-G8", "-msoft-float", "-fno-crossjumping", "-ffunction-sections"], "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/CAM/CAM_FollowDriver_TrackPath.c", "forced_includes": ["tools/matching/retail_bindings.h"]},

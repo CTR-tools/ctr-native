@@ -16,10 +16,6 @@
 #endif
 
 
-#ifndef MAIN_KART_SPAWN_ORDER
-#define MAIN_KART_SPAWN_ORDER (sdata->kartSpawnOrderArray)
-#endif
-
 struct MainGameEndTieSlots
 {
 	s16 slots[4];
@@ -250,7 +246,7 @@ void MainGameEnd_Initialize(void)
 
 			if (driver != NULL)
 			{
-				MAIN_KART_SPAWN_ORDER[i] = driver->driverRank;
+				kartSpawnOrderArray[i] = driver->driverRank;
 			}
 		}
 

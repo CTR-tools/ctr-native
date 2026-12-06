@@ -427,11 +427,11 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 
 		if (sdata->ptrMPK != 0)
 		{
-			GAME_PLAYER_OBJECT_LIST = (struct Model **)((u32)sdata->ptrMPK + 4);
+			PLYROBJECTLIST = (struct Model **)((u32)sdata->ptrMPK + 4);
 		}
 		else
 		{
-			GAME_PLAYER_OBJECT_LIST = 0;
+			PLYROBJECTLIST = 0;
 		}
 
 		LOAD_GlobalModelPtrs_MPK();

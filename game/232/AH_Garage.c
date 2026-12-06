@@ -78,7 +78,7 @@ void AH_Garage_Open(struct ScratchpadStruct *sps, void *hitObject)
 	garage->direction = BOSS_GARAGE_DOOR_OPENING;
 
 	// enable access through a door (disable collision)
-	GAME_DOOR_ACCESS_FLAGS |= AH_GARAGE_ACCESS_FLAG;
+	doorAccessFlags |= AH_GARAGE_ACCESS_FLAG;
 }
 
 void AH_Garage_ThTick(struct Thread *t)
@@ -143,7 +143,7 @@ void AH_Garage_ThTick(struct Thread *t)
 			garage->cooldown = 0;
 
 			// Enable door collision
-			GAME_DOOR_ACCESS_FLAGS &= ~AH_GARAGE_ACCESS_FLAG;
+			doorAccessFlags &= ~AH_GARAGE_ACCESS_FLAG;
 		}
 		// If the door is between the top and bottom positions
 		else if (garage->garageTopInst != 0)

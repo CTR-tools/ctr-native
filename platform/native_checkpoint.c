@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            11u
+#define NATIVE_CHECKPOINT_VERSION            12u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -234,6 +234,28 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {mempack, (u32)sizeof(mempack), NATIVE_CHECKPOINT_FOURCC('M', 'P', 'K', 'P')},
     {ghostFileNameFinal, (u32)sizeof(ghostFileNameFinal), NATIVE_CHECKPOINT_FOURCC('G', 'F', 'N', 'M')},
     {LoadSaveData, (u32)sizeof(LoadSaveData), NATIVE_CHECKPOINT_FOURCC('L', 'S', 'I', 'C')},
+    {&advRng, (u32)sizeof(advRng), 0u},
+    {&lastPathIndex, (u32)sizeof(lastPathIndex), 0u},
+    {&bestHumanRank, (u32)sizeof(bestHumanRank), 0u},
+    {&difficultyParamsHi, (u32)sizeof(difficultyParamsHi), 0u},
+    {&difficultyParamsLo, (u32)sizeof(difficultyParamsLo), 0u},
+    {accelerateOrder, (u32)sizeof(accelerateOrder), 0u},
+    {&nav_ptrFirstPoint, (u32)sizeof(nav_ptrFirstPoint), 0u},
+    {&nav_ptrLastPoint, (u32)sizeof(nav_ptrLastPoint), 0u},
+    {&bestRobotRank, (u32)sizeof(bestRobotRank), 0u},
+    {&nav_NumPointsOnPath, (u32)sizeof(nav_NumPointsOnPath), 0u},
+    {&aiCollisionDelayFrameCount, (u32)sizeof(aiCollisionDelayFrameCount), 0u},
+    {kartSpawnOrderArray, (u32)sizeof(kartSpawnOrderArray), 0u},
+    {&doorAccessFlags, (u32)sizeof(doorAccessFlags), 0u},
+    {&PLYROBJECTLIST, (u32)sizeof(PLYROBJECTLIST), 0u},
+    {arcadeDiff, (u32)sizeof(arcadeDiff), NATIVE_CHECKPOINT_FOURCC('A', 'D', 'I', 'F')},
+    {cupDiff, (u32)sizeof(cupDiff), NATIVE_CHECKPOINT_FOURCC('C', 'D', 'I', 'F')},
+    {&blank_NavPath, (u32)sizeof(blank_NavPath), NATIVE_CHECKPOINT_FOURCC('B', 'N', 'V', 'H')},
+    {NavPath_ptrNavFrameArray, (u32)sizeof(NavPath_ptrNavFrameArray), 0u},
+    {NavPath_ptrHeader, (u32)sizeof(NavPath_ptrHeader), 0u},
+    {navBotList, (u32)sizeof(navBotList), 0u},
+    {&scratchpadStruct, (u32)sizeof(scratchpadStruct), 0u},
+    {&pushBuffer_DecalMP, (u32)sizeof(pushBuffer_DecalMP), NATIVE_CHECKPOINT_FOURCC('P', 'B', 'M', 'P')},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -1693,14 +1715,12 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrVlcTable);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.memcard_ptrStart);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.PtrMempack);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.bestHumanRank);
-	for (u32 i = 0; i < len(sdata_static.difficultyParams); i++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.difficultyParams[i]);
-	}
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.nav_ptrFirstPoint);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.nav_ptrLastPoint);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.bestRobotRank);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &bestHumanRank);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &difficultyParamsHi);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &difficultyParamsLo);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &nav_ptrFirstPoint);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &nav_ptrLastPoint);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &bestRobotRank);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrArray_XaSize);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrArray_NumXAs);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrArray_XaCdPos);
@@ -1736,7 +1756,7 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 	NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &sdata_static.callbackCdReadSuccess);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.instMaskHints3D);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrBigfile1);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.PLYROBJECTLIST);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PLYROBJECTLIST);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.bossWeaponMeta);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrLoadSaveObj);
 	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &sdata_static.ptrActiveMenu);
@@ -1752,19 +1772,19 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrHudC);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrToken);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrTimebox1);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.blank_NavHeader.last);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &blank_NavPath.header.last);
 
-	for (u32 i = 0; i < len(sdata_static.NavPath_ptrNavFrameArray); i++)
+	for (u32 i = 0; i < len(NavPath_ptrNavFrameArray); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.NavPath_ptrNavFrameArray[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &NavPath_ptrNavFrameArray[i]);
 	}
-	for (u32 i = 0; i < len(sdata_static.NavPath_ptrHeader); i++)
+	for (u32 i = 0; i < len(NavPath_ptrHeader); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.NavPath_ptrHeader[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &NavPath_ptrHeader[i]);
 	}
-	for (u32 i = 0; i < len(sdata_static.navBotList); i++)
+	for (u32 i = 0; i < len(navBotList); i++)
 	{
-		NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &sdata_static.navBotList[i]);
+		NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &navBotList[i]);
 	}
 	for (u32 i = 0; i < len(sdata_static.queueSlots); i++)
 	{
@@ -1778,7 +1798,7 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.memcard.ghostProfile_ptrGhostHeader);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.memcard.ghostProfile_fileName);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.memcard.ghostProfile_fileIconHeader);
-	NativeCheckpoint_RelocatePushBuffer(oldHeader, liveHeader, &sdata_static.pushBuffer_DecalMP);
+	NativeCheckpoint_RelocatePushBuffer(oldHeader, liveHeader, &pushBuffer_DecalMP);
 }
 
 internal void NativeCheckpoint_RelocateD230Pointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)

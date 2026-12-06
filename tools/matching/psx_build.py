@@ -47,6 +47,7 @@ def compile_signature(
     return {
         "source": rel,
         "normalize_directives": bool(unit.get("normalize_directives", False)) if is_c else False,
+        "maspsx_force_g0": bool(unit.get("maspsx_force_g0", False)) if is_c else False,
         "flags": flags,
         "includes": list(unit.get("include_directories", [])),
         "forced_includes": list(unit.get("forced_includes", [])) if is_c else [],

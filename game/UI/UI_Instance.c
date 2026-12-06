@@ -13,6 +13,7 @@ s32 relicTime_10ms CTR_PSX_MATCH_SECTION(".sbss.relicTime_10ms") = 0;
 struct Instance *ptrTimebox1 CTR_PSX_MATCH_SECTION(".sbss.ptrTimebox1") = NULL;
 s32 relicTime_10sec CTR_PSX_MATCH_SECTION(".sbss.relicTime_10sec") = 0;
 s32 relicTime_1sec CTR_PSX_MATCH_SECTION(".sbss.relicTime_1sec") = 0;
+struct PushBuffer pushBuffer_DecalMP CTR_PSX_MATCH_SECTION(".bss.pushBuffer_DecalMP") = {0};
 
 enum UIInstanceConstants
 {
@@ -328,19 +329,19 @@ void UI_INSTANCE_InitAll(void)
 	}
 
 	// used for multiplayer wumpa
-	GAME_SDATA_NAME(ptrPushBufferUI) = gGT->numPlyrCurrGame >= 2 ? (s32)&GAME_SDATA_NAME(pushBuffer_DecalMP) : 0;
+	GAME_SDATA_NAME(ptrPushBufferUI) = gGT->numPlyrCurrGame >= 2 ? (s32)&pushBuffer_DecalMP : 0;
 
-	GAME_SDATA_NAME(pushBuffer_DecalMP).matrix_ViewProj = GAME_TRACKER->pushBuffer_UI.matrix_ViewProj;
+	pushBuffer_DecalMP.matrix_ViewProj = GAME_TRACKER->pushBuffer_UI.matrix_ViewProj;
 	copyTracker = GAME_TRACKER;
-	GAME_SDATA_NAME(pushBuffer_DecalMP).pos.x = copyTracker->pushBuffer_UI.pos.x;
-	GAME_SDATA_NAME(pushBuffer_DecalMP).pos.y = copyTracker->pushBuffer_UI.pos.y;
-	GAME_SDATA_NAME(pushBuffer_DecalMP).pos.z = copyTracker->pushBuffer_UI.pos.z;
-	GAME_SDATA_NAME(pushBuffer_DecalMP).rect.x = copyTracker->pushBuffer_UI.rect.x;
-	GAME_SDATA_NAME(pushBuffer_DecalMP).rect.y = copyTracker->pushBuffer_UI.rect.y;
-	GAME_SDATA_NAME(pushBuffer_DecalMP).rect.w = copyTracker->pushBuffer_UI.rect.w;
-	GAME_SDATA_NAME(pushBuffer_DecalMP).rect.h = copyTracker->pushBuffer_UI.rect.h;
-	GAME_SDATA_NAME(pushBuffer_DecalMP).ptrOT = copyTracker->pushBuffer_UI.ptrOT;
-	GAME_SDATA_NAME(pushBuffer_DecalMP).distanceToScreen_PREV = copyTracker->pushBuffer_UI.distanceToScreen_PREV;
+	pushBuffer_DecalMP.pos.x = copyTracker->pushBuffer_UI.pos.x;
+	pushBuffer_DecalMP.pos.y = copyTracker->pushBuffer_UI.pos.y;
+	pushBuffer_DecalMP.pos.z = copyTracker->pushBuffer_UI.pos.z;
+	pushBuffer_DecalMP.rect.x = copyTracker->pushBuffer_UI.rect.x;
+	pushBuffer_DecalMP.rect.y = copyTracker->pushBuffer_UI.rect.y;
+	pushBuffer_DecalMP.rect.w = copyTracker->pushBuffer_UI.rect.w;
+	pushBuffer_DecalMP.rect.h = copyTracker->pushBuffer_UI.rect.h;
+	pushBuffer_DecalMP.ptrOT = copyTracker->pushBuffer_UI.ptrOT;
+	pushBuffer_DecalMP.distanceToScreen_PREV = copyTracker->pushBuffer_UI.distanceToScreen_PREV;
 
 	GAME_SDATA_NAME(ptrFruitDisp) = (s32)UI_INSTANCE_BirthWithThread(STATIC_FRUITDISP, (s32)UI_ThTick_CountPickup, UI_HUD_SLOT_FRUIT_MODEL, 1,
 	                                                                 GAME_SDATA_NAME(ptrPushBufferUI), (s32)GAME_RDATA_NAME(s_fruitdisp));

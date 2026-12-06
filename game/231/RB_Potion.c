@@ -119,7 +119,7 @@ void RB_Potion_ThTick_InAir(struct Thread *t)
 		if ((((u8)bspHitbox->flag & 0x80) != 0) && (instDef = bspHitbox->data.hitbox.instDef, instDef != NULL) && ((s16)instDef->modelID == STATIC_TEETH) &&
 		    (instDef->ptrInstance != NULL))
 		{
-			if ((sdata->doorAccessFlags & 1) != 0)
+			if ((doorAccessFlags & 1) != 0)
 			{
 				destroy = 0;
 			}
