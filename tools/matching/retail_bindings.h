@@ -95,7 +95,6 @@
 #define GAME_LEVEL_CLEAR_GREEN                               ctr_levelClearGreen
 #define GAME_LEVEL_CLEAR_BLUE                                ctr_levelClearBlue
 #define GAME_MAIN_MENU_STATE                                 ctr_mainMenuState
-#define GAME_XA_STATE                                        ctr_xaState
 #define GAME_BOSS_WEAPON_METADATA                            ctr_bossWeaponMetaPtr
 #define GAME_FRAMES_SINCE_RACE_ENDED                         ctr_framesSinceRaceEnded
 #define GAME_MENU_READY                                      ctr_menuReady
@@ -167,18 +166,6 @@
 #define GAME_ADV_HUB_SONG_SET   (&ctr_audioAdvHubSongSet)
 #define GAME_REVERB_BOSS        ctr_reverbBoss
 #define GAME_REVERB_LEVEL       ctr_reverbLevel
-#define GAME_AUDIO_DEFAULT_0    ctr_audioDefault0
-#define GAME_AUDIO_DEFAULT_1    ctr_audioDefault1
-#define GAME_AUDIO_DEFAULT_2    ctr_audioDefault2
-#define GAME_AUDIO_DEFAULT_3    ctr_audioDefault3
-#define GAME_AUDIO_DEFAULT_4    ctr_audioDefault4
-#define GAME_AUDIO_DEFAULT_5    ctr_audioDefault5
-#define GAME_AUDIO_DEFAULT_6    ctr_audioDefault6
-#define GAME_AUDIO_DEFAULT_7    ctr_audioDefault7
-#define GAME_AUDIO_DEFAULT_8    ctr_audioDefault8
-#define GAME_XA_CATEGORY        ctr_audioXACategory
-#define GAME_XA_PAUSE_FRAME     ctr_audioXAPauseFrame
-#define GAME_XA_OFFSET          ctr_audioXAOffset
 #define GAME_NTROPY_XA          ctr_audioNTropyXA
 
 // --- howl-channel/retail_symbols.h ---
@@ -189,9 +176,6 @@
 
 // --- howl-engine/retail_symbols.h ---
 #define GAME_ENGINE_DISTORTIONS       ctr_engineDistortions
-#define GAME_ENGINE_AUDIO_DEFAULTS    ctr_engineAudioDefaults
-#define GAME_ENGINE_DISTANCE_DEFAULTS ctr_engineDistanceDefaults
-#define GAME_ENGINE_PAN_DEFAULTS      ctr_enginePanDefaults
 
 // --- howl-garage/retail_symbols.h ---
 #define HOWL_GARAGE_SOUND_IDS ctr_garageSoundIDs
@@ -202,7 +186,6 @@
 #define GAME_LEVEL_AUDIO_TRACKER        ctr_gameTrackerPtr
 #define GAME_LEVEL_AUDIO_RNG            ctr_levelAudioRng
 #define GAME_LEVEL_AUDIO_AMBIENT_SOUNDS ctr_levelAudioAmbientSounds
-#define GAME_LEVEL_AUDIO_INVALID_SPAWN  ctr_levelAudioInvalidSpawn
 #define GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER(result, dependency)                                              \
 	do                                                                                                       \
 	{                                                                                                        \
@@ -251,7 +234,6 @@
 #define MAIN_SOUND_PAUSED   ctr_main_boolSoundPaused
 #define MAIN_S_NDI_WORD     (ctr_main_s_ndi[0].word)
 #define MAIN_PAUSE_STATE    ctr_main_pause_state
-#define MAIN_XA_STATE       ctr_main_xa_state
 #define MAIN_FRAME_COUNTER  ctr_main_frame_counter
 #define MAIN_MENU_STATE     ctr_main_menu_state
 
@@ -282,7 +264,6 @@
 #define MEMPACK_ACTIVE mempackActive
 
 // --- music/retail_symbols.h ---
-#define GAME_MUSIC_LOAD_STAGE_INITIAL ctr_musicLoadStageInitial
 #define GAME_LEVEL_FX_BANKS           ctr_levelFxBanks
 #define GAME_LEVEL_SONG_BANKS         ctr_levelSongBanks
 #define GAME_BOSS_FX_BANKS            ctr_bossFxBanks
@@ -395,7 +376,6 @@
 // --- vehicle/retail_symbols.h ---
 #define VEH_BAKED_GTE_MATH_ASM_NAME      "data+30036"
 #define VEH_TRIG_APPROX_ASM_NAME         "data+15360"
-#define VEH_LAST_FEEDBACK_FRAME_ASM_NAME "sdata_static+2252"
 #define VEH_TUMBLE_INIT_PAGE                                                           0x80070000
 #define VEH_TUMBLE_INIT_FROM_PAGE(page)                                                ((DriverFunc)((u32)(page) - 32092))
 #define VEH_LOAD_CHARACTER_IDS_PAGE(page)                                              CTR_PSX_LOAD_SYMBOL_PAGE((page), RETAIL_CHARACTER_IDS_ASM_NAME)
@@ -411,8 +391,6 @@
 #define VEH_ITEM_SET_BOSS_RACE                                                         veh_itemSetBossRace
 #define VEH_ITEM_SET_BATTLE_DEFAULT                                                    veh_itemSetBattleDefault
 #define VEH_MODEL_MASK_HINTS_3D                                                        veh_modelMaskHints3D
-#define VEH_XA_MAX_SAMPLE_VALUE                                                        veh_XAMaxSampleValInArr
-#define VEH_XA_STATE                                                                   veh_xaState
 #define VEH_MASK_THREAD_ALIVE                                                          veh_maskThreadAlive
 #define VEH_TALK_MASK_DEAD                                                             veh_talkMaskDead
 #define VEH_TALK_MASK_HEAD                                                             veh_talkMaskHead
@@ -631,7 +609,6 @@ extern char ctr_retail_s_lightredon[] asm("rdata+4680");
 extern char ctr_retail_s_lightgreenoff[] asm("rdata+4708");
 extern char ctr_retail_s_lightgreenon[] asm("rdata+4740");
 extern s16 ctr_mainMenuState asm("sdata_static+2576");
-extern XAState ctr_xaState asm("sdata_static+1948");
 extern struct MetaDataBOSS *ctr_bossWeaponMetaPtr[5] asm(RETAIL_BOSS_WEAPON_META_ASM_NAME);
 
 extern s32 ctr_framesSinceRaceEnded asm("sdata_static+1472");
@@ -695,18 +672,6 @@ extern char ghostNameHuman[] asm("sdata_static+228");
 extern struct SongSet ctr_audioAdvHubSongSet asm("sdata_static+252");
 extern char ctr_reverbBoss[] asm("sdata_static+260");
 extern char ctr_reverbLevel[] asm("data+12148");
-extern s32 ctr_audioDefault0;
-extern s32 ctr_audioDefault1;
-extern s32 ctr_audioDefault2;
-extern s32 ctr_audioDefault3;
-extern s32 ctr_audioDefault4;
-extern s32 ctr_audioDefault5;
-extern s32 ctr_audioDefault6;
-extern u8 ctr_audioDefault7;
-extern s32 ctr_audioDefault8;
-extern s32 ctr_audioXACategory asm("sdata_static+1912");
-extern s32 ctr_audioXAPauseFrame asm("sdata_static+1920");
-extern s32 ctr_audioXAOffset asm("sdata_static+1932");
 extern s16 ctr_audioNTropyXA[] asm("data+12136");
 
 // --- howl-channel/retail_symbols.h ---
@@ -716,10 +681,6 @@ extern s32 ctr_channelOpcodeOffsets[11] asm("data+9872");
 
 // --- howl-engine/retail_symbols.h ---
 extern s32 ctr_engineDistortions[] asm("data+7180");
-// Retail loads these three defaults regions through separate bases.
-extern s32 ctr_engineAudioDefaults[9] asm("sdata_static+2220");
-extern s32 ctr_engineDistanceDefaults[2] asm("sdata_static+2228");
-extern s32 ctr_enginePanDefaults[2] asm("sdata_static+2236");
 
 // --- howl-garage/retail_symbols.h ---
 // NOTE(aalhendi): Symbolic reads retain separate absolute address materialization.
@@ -729,7 +690,6 @@ extern u32 ctr_garageRngRead asm("sdata_static+236");
 // --- howl-level-audio/retail_symbols.h ---
 extern u32 ctr_levelAudioRng asm("sdata_static+236");
 extern u8 ctr_levelAudioAmbientSounds[0x84] asm("data+12268");
-extern s32 ctr_levelAudioInvalidSpawn asm("2244($28)");
 
 // --- howl-load/retail_symbols.h ---
 extern u8 ctr_howlLoadAudioEnabledInitial;
@@ -771,7 +731,6 @@ struct CtrMainLevelNameWord
 
 extern struct CtrMainLevelNameWord ctr_main_s_ndi[] asm("sdata_static+512");
 extern s16 ctr_main_pause_state asm("sdata_static+202");
-extern XAState ctr_main_xa_state asm("sdata_static+1948");
 extern u16 ctr_main_frame_counter asm("sdata_static+2564");
 extern s16 ctr_main_menu_state asm("sdata_static+2576");
 
@@ -809,7 +768,6 @@ extern __typeof__(data.memcardIcon_PsyqHand) ctr_transferIconHand asm("data+1996
 extern struct Mempack *mempackActive;
 
 // --- music/retail_symbols.h ---
-extern u8 ctr_musicLoadStageInitial;
 extern u8 ctr_levelFxBanks[0x20] asm("data+12204");
 extern u8 ctr_levelSongBanks[0x20] asm("data+12236");
 extern u8 ctr_bossFxBanks[8] asm("sdata_static+268");
@@ -947,8 +905,6 @@ extern char veh_itemSetRace4[0x14] asm("data+37416");
 extern char veh_itemSetBossRace[0x14] asm("data+37436");
 extern char veh_itemSetBattleDefault[0x14] asm("data+37456");
 extern struct Model *veh_modelMaskHints3D asm("sdata_static+388");
-extern s32 veh_XAMaxSampleValInArr asm("sdata_static+1928");
-extern s32 veh_xaState asm("sdata_static+1948");
 extern u8 veh_maskThreadAlive __attribute__((section(".sdata")));
 extern u8 veh_talkMaskDead __attribute__((section(".sdata")));
 extern char veh_talkMaskHead[] asm("sdata_static+1780");

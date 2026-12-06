@@ -219,7 +219,7 @@
       {"source": "game/CAM/CAM_FollowDriver_TrackPath.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/CAM/CAM_SkyboxGlow.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/CAM/CAM_StartLine_FlyIn.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
-      {"source": "game/CDSYS.c", "forced_includes": ["tools/matching/namespaces/cdsys/retail_symbols.h"]},
+      {"source": "game/CDSYS.c", "forced_includes": ["tools/matching/namespaces/cdsys/retail_symbols.h"], "maspsx_force_g0": true},
       "game/COLL/COLL_Barycentrics.c",
       {"source": "game/COLL/COLL_BspLeaf.c", "compiler_flags": ["-O2", "-G8", "-msoft-float", "-mordered-gp-prologue=on", "-ffunction-sections"], "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/COLL/COLL_BspSearch.c", "compiler_flags": ["-O2", "-G8", "-msoft-float", "-ffunction-sections", "-fomit-frame-pointer", "-ffixed-30", "-fno-schedule-insns", "-mpsx-prebranch-lw-delay=extended", "-mpsx-local-bgez=on"]},

@@ -584,13 +584,13 @@ afterCameraAndSkipChecks:
 
 		case CS_OPCODE_PLAY_XA:
 			CDSYS_XAPlay(opcodeMeta->arg0.i, opcodeMeta->arg1.i);
-			if (CS_XA_STATE != XA_IDLE)
+			if (XA_State != XA_IDLE)
 			{
 				cs->flags = (cs->flags | CS_FLAG_XA_SYNC_ANIMATION) & ~CS_FLAG_XA_PLAYBACK_STARTED;
 			}
 			goto nextOpcode;
 		case CS_OPCODE_WAIT_XA_DONE:
-			if (CS_XA_STATE == XA_IDLE)
+			if (XA_State == XA_IDLE)
 			{
 				cs->flags &= ~CS_FLAG_XA_SYNC_ANIMATION;
 				CS_ScriptCmd_OpcodeNext(cs);
@@ -743,11 +743,11 @@ afterCameraAndSkipChecks:
 				cutsceneFlags = cs->flags;
 				if ((cutsceneFlags & CS_FLAG_XA_SYNC_ANIMATION) != 0)
 				{
-					if (((cutsceneFlags & CS_FLAG_XA_PLAYBACK_STARTED) == 0) && (CS_XA_STATE == XA_PLAYING))
+					if (((cutsceneFlags & CS_FLAG_XA_PLAYBACK_STARTED) == 0) && (XA_State == XA_PLAYING))
 					{
 						cs->flags = cutsceneFlags | CS_FLAG_XA_PLAYBACK_STARTED;
 					}
-					if (CS_XA_STATE != XA_IDLE)
+					if (XA_State != XA_IDLE)
 					{
 						if ((cs->flags & CS_FLAG_XA_PLAYBACK_STARTED) == 0)
 						{
@@ -756,7 +756,7 @@ afterCameraAndSkipChecks:
 						else
 						{
 							animFrame32 = CS_Instance_SafeCheckAnimFrame(instance, animIndex, lodIndexState,
-							                                             (CS_XA_OFFSET * CS_XA_ANIM_SYNC_NUMERATOR) / CS_XA_ANIM_SYNC_DENOMINATOR);
+							                                             (XA_CurrOffset * CS_XA_ANIM_SYNC_NUMERATOR) / CS_XA_ANIM_SYNC_DENOMINATOR);
 							animFrame32 = animFrame32 << CS_FRAME32_SHIFT;
 						}
 						if (animFrame32 <= opcodeMeta->arg1.i << CS_FRAME32_SHIFT)

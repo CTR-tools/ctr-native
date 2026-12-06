@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            12u
+#define NATIVE_CHECKPOINT_VERSION            13u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -256,6 +256,58 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {navBotList, (u32)sizeof(navBotList), 0u},
     {&scratchpadStruct, (u32)sizeof(scratchpadStruct), 0u},
     {&pushBuffer_DecalMP, (u32)sizeof(pushBuffer_DecalMP), NATIVE_CHECKPOINT_FOURCC('P', 'B', 'M', 'P')},
+    {&discMode, (u32)sizeof(discMode), 0u},
+    {&boolUseDisc, (u32)sizeof(boolUseDisc), 0u},
+    {&bool_XnfLoaded, (u32)sizeof(bool_XnfLoaded), 0u},
+    {&XA_boolFinished, (u32)sizeof(XA_boolFinished), 0u},
+    {&XA_MaxSampleIndex, (u32)sizeof(XA_MaxSampleIndex), 0u},
+    {&XA_MaxSampleNumSaved, (u32)sizeof(XA_MaxSampleNumSaved), 0u},
+    {&irqAddr, (u32)sizeof(irqAddr), 0u},
+    {&XA_VolumeDeduct, (u32)sizeof(XA_VolumeDeduct), 0u},
+    {&ptrArray_numSongs, (u32)sizeof(ptrArray_numSongs), 0u},
+    {&ptrArray_firstSongIndex, (u32)sizeof(ptrArray_firstSongIndex), 0u},
+    {&XA_CurrPos, (u32)sizeof(XA_CurrPos), 0u},
+    {&countPass_CdTransferCallback, (u32)sizeof(countPass_CdTransferCallback), 0u},
+    {&xa_numTypes, (u32)sizeof(xa_numTypes), 0u},
+    {&XA_Playing_Index, (u32)sizeof(XA_Playing_Index), 0u},
+    {&XA_Playing_Category, (u32)sizeof(XA_Playing_Category), 0u},
+    {&ptrArray_XaSize, (u32)sizeof(ptrArray_XaSize), 0u},
+    {&XA_PauseFrame, (u32)sizeof(XA_PauseFrame), 0u},
+    {&XA_StartPos, (u32)sizeof(XA_StartPos), 0u},
+    {&XA_MaxSampleValInArr, (u32)sizeof(XA_MaxSampleValInArr), 0u},
+    {&XA_CurrOffset, (u32)sizeof(XA_CurrOffset), 0u},
+    {&ptrArray_NumXAs, (u32)sizeof(ptrArray_NumXAs), 0u},
+    {&unused_8008d700, (u32)sizeof(unused_8008d700), 0u},
+    {&countPass_CdReadyCallback, (u32)sizeof(countPass_CdReadyCallback), 0u},
+    {&XA_State, (u32)sizeof(XA_State), 0u},
+    {&XA_VolumeBitshift, (u32)sizeof(XA_VolumeBitshift), 0u},
+    {&XA_EndPos, (u32)sizeof(XA_EndPos), 0u},
+    {&XA_MaxSampleVal, (u32)sizeof(XA_MaxSampleVal), 0u},
+    {&ptrArray_XaCdPos, (u32)sizeof(ptrArray_XaCdPos), 0u},
+    {&ptrArray_firstXaIndex, (u32)sizeof(ptrArray_firstXaIndex), 0u},
+    {&countFail_CdSyncCallback, (u32)sizeof(countFail_CdSyncCallback), 0u},
+    {&countFail_CdReadyCallback, (u32)sizeof(countFail_CdReadyCallback), 0u},
+    {SpuDecodedBuf, (u32)sizeof(SpuDecodedBuf), 0u},
+    {unused400, (u32)sizeof(unused400), 0u},
+    {cdlFile_CdReady, (u32)sizeof(cdlFile_CdReady), 0u},
+    {XA_MaxSampleValArr, (u32)sizeof(XA_MaxSampleValArr), 0u},
+    {&voicelineCooldown, (u32)sizeof(voicelineCooldown), 0u},
+    {&desiredXA_RaceIntroIndex, (u32)sizeof(desiredXA_RaceIntroIndex), 0u},
+    {&desiredXA_FinalLapIndex, (u32)sizeof(desiredXA_FinalLapIndex), 0u},
+    {&desiredXA_RaceEndIndex, (u32)sizeof(desiredXA_RaceEndIndex), 0u},
+    {&boolNeedXASeek, (u32)sizeof(boolNeedXASeek), 0u},
+    {&bankCount, (u32)sizeof(bankCount), 0u},
+    {&bankPodiumStage, (u32)sizeof(bankPodiumStage), 0u},
+    {&bankLoad54, (u32)sizeof(bankLoad54), 0u},
+    {&cseqHighestIndex, (u32)sizeof(cseqHighestIndex), 0u},
+    {&cseqTempo, (u32)sizeof(cseqTempo), 0u},
+    {engineAudioDefaults, (u32)sizeof(engineAudioDefaults), 0u},
+    {engineDistanceDefaults, (u32)sizeof(engineDistanceDefaults), 0u},
+    {enginePanDefaults, (u32)sizeof(enginePanDefaults), 0u},
+    {&levelAudioInvalidSpawn, (u32)sizeof(levelAudioInvalidSpawn), 0u},
+    {&musicLoadInProgress, (u32)sizeof(musicLoadInProgress), 0u},
+    {&musicLoadStage, (u32)sizeof(musicLoadStage), 0u},
+    {&lastFeedbackFrame, (u32)sizeof(lastFeedbackFrame), 0u},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -1721,12 +1773,12 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &nav_ptrFirstPoint);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &nav_ptrLastPoint);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &bestRobotRank);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrArray_XaSize);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrArray_NumXAs);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrArray_XaCdPos);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrArray_firstXaIndex);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrArray_numSongs);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrArray_firstSongIndex);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrArray_XaSize);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrArray_NumXAs);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrArray_XaCdPos);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrArray_firstXaIndex);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrArray_numSongs);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrArray_firstSongIndex);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrActiveHighScoreEntry);
 	for (u32 i = 0; i < len(ptrGhostTape); i++)
 	{

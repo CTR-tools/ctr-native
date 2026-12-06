@@ -112,7 +112,7 @@ void AH_HintMenu_MenuProc(struct RectMenu *inputMenu)
 				OtherFX_Play(1, 1);
 				if (menu->rowSelected == numHintsFound)
 					shouldClose = true;
-				else if (!AH_LOAD_IN_PROGRESS && !AH_MASK_XA_STATE)
+				else if (!AH_LOAD_IN_PROGRESS && !XA_State)
 				{
 					register struct GameTracker *gGT CTR_PSX_REGISTER("$5");
 					s16 j;

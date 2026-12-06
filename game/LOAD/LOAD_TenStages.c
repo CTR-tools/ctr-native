@@ -261,7 +261,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 
 		// if XA has not paused since CDSYS_XAPauseRequest in stage #0,
 		// then quit the function and try again next frame
-		if (GAME_XA_STATE == XA_FADING)
+		if (XA_State == XA_FADING)
 		{
 			return loadingStage;
 		}
@@ -845,7 +845,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 	}
 	case 9:
 	{
-		if (GAME_XA_STATE == XA_STARTING)
+		if (XA_State == XA_STARTING)
 		{
 			return loadingStage;
 		}

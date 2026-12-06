@@ -51,7 +51,6 @@
 #define GAME_LEVEL_CLEAR_RED         (sdata->LevClearColorRGB[0])
 #define GAME_LEVEL_CLEAR_GREEN       (sdata->LevClearColorRGB[1])
 #define GAME_LEVEL_CLEAR_BLUE        (sdata->LevClearColorRGB[2])
-#define GAME_XA_STATE                (sdata->XA_State)
 #define GAME_BOSS_WEAPON_METADATA    (data.bossWeaponMetaPtr)
 #define GAME_FRAMES_SINCE_RACE_ENDED (sdata->framesSinceRaceEnded)
 #define GAME_MENU_READY              (sdata->menuReadyToPass)
@@ -99,10 +98,6 @@
 #define GAME_WUMPA_HUD_VIEWPORT_3P4P (sdata->multiplayerWumpaHudData[1])
 #endif
 
-#ifndef GAME_MUSIC_LOAD_STAGE_INITIAL
-#define GAME_MUSIC_LOAD_STAGE_INITIAL (((u8 *)&sdata->audioDefaults[7])[1])
-#endif
-
 #ifndef GAME_LEVEL_FX_BANKS
 #define GAME_LEVEL_FX_BANKS (data.levBank_FX)
 #endif
@@ -113,33 +108,6 @@
 #define GAME_BOSS_FX_BANKS (sdata->songBankBossID)
 #endif
 
-#ifndef GAME_SPU_DECODED_BUFFER
-#define GAME_SPU_DECODED_BUFFER (sdata->SpuDecodedBuf)
-#endif
-#ifndef GAME_CD_READY_POSITION
-#define GAME_CD_READY_POSITION (sdata->cdlFile_CdReady)
-#endif
-#ifndef GAME_XA_MAX_SAMPLE_HISTORY
-#define GAME_XA_MAX_SAMPLE_HISTORY (sdata->XA_MaxSampleValArr)
-#endif
-#ifndef GAME_XA_CURRENT_OFFSET
-#define GAME_XA_CURRENT_OFFSET (sdata->XA_CurrOffset)
-#endif
-#ifndef GAME_XA_IRQ_ADDRESS
-#define GAME_XA_IRQ_ADDRESS (sdata->irqAddr)
-#endif
-#ifndef GAME_XA_MAX_SAMPLE
-#define GAME_XA_MAX_SAMPLE (sdata->XA_MaxSampleVal)
-#endif
-#ifndef GAME_XA_HISTORY_MAX
-#define GAME_XA_HISTORY_MAX (sdata->XA_MaxSampleValInArr)
-#endif
-#ifndef GAME_XA_MAX_SAMPLE_INDEX
-#define GAME_XA_MAX_SAMPLE_INDEX (sdata->XA_MaxSampleIndex)
-#endif
-#ifndef GAME_XA_SAMPLE_COUNT
-#define GAME_XA_SAMPLE_COUNT (sdata->XA_MaxSampleNumSaved)
-#endif
 #ifndef GAME_MAIN_MENU_STATE
 #define GAME_MAIN_MENU_STATE (sdata->mainMenuState)
 #endif

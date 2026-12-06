@@ -97,7 +97,7 @@ void LOAD_QueueNextBody()
 	CTR_PSX_CAPTURE_REGISTER(ready, sdata->queueReady);
 #endif
 
-	if ((ready != 0) && (CTR_PSX_PAGE_LVALUE(XAState, OFFSETOF_SDATA(XA_State), 0, sdata->XA_State) == 0) && (sdata->queueLength != 0))
+	if ((ready != 0) && (XA_State == 0) && (sdata->queueLength != 0))
 	{
 		int retry = sdata->queueRetry;
 		register u32 destPage CTR_PSX_REGISTER("$4");

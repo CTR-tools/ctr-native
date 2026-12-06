@@ -1,24 +1,23 @@
 #include <common.h>
 
 AudioState audioState CTR_PSX_MATCH_SECTION(".sbss.audioState") = AUDIO_NONE;
+s16 desiredXA_RaceIntroIndex CTR_PSX_MATCH_SECTION(".sbss.desiredXA_RaceIntroIndex") = 0;
+s32 desiredXA_FinalLapIndex CTR_PSX_MATCH_SECTION(".sbss.desiredXA_FinalLapIndex") = 0;
+s16 desiredXA_RaceEndIndex CTR_PSX_MATCH_SECTION(".sbss.desiredXA_RaceEndIndex") = 0;
 s16 nTropyVoiceCount CTR_PSX_MATCH_SECTION(".sbss.nTropyVoiceCount") = 0;
+u8 boolNeedXASeek CTR_PSX_MATCH_SECTION(".sbss.boolNeedXASeek") = 0;
+s32 lastFeedbackFrame CTR_PSX_MATCH_SECTION(".sbss.lastFeedbackFrame") = 0;
+// NOTE(aalhendi): HOWL_AudioState shared the retail HOWL TU, so sibling audio defaults use $gp.
+extern s32 engineAudioDefaults[2] CTR_PSX_MATCH_SECTION(".sbss");
+extern s32 engineDistanceDefaults[2] CTR_PSX_MATCH_SECTION(".sbss");
+extern s32 enginePanDefaults[2] CTR_PSX_MATCH_SECTION(".sbss");
+extern s32 levelAudioInvalidSpawn CTR_PSX_MATCH_SECTION(".sbss");
+extern u8 musicLoadInProgress CTR_PSX_MATCH_SECTION(".sbss");
 
 #ifndef GAME_ADV_HUB_SONG_SET
 #define GAME_ADV_HUB_SONG_SET (&sdata->advHubSongSet)
 #define GAME_REVERB_BOSS      (sdata->reverbModeBossID)
 #define GAME_REVERB_LEVEL     (data.reverbMode)
-#define GAME_AUDIO_DEFAULT_0  (sdata->audioDefaults[0])
-#define GAME_AUDIO_DEFAULT_1  (sdata->audioDefaults[1])
-#define GAME_AUDIO_DEFAULT_2  (sdata->audioDefaults[2])
-#define GAME_AUDIO_DEFAULT_3  (sdata->audioDefaults[3])
-#define GAME_AUDIO_DEFAULT_4  (sdata->audioDefaults[4])
-#define GAME_AUDIO_DEFAULT_5  (sdata->audioDefaults[5])
-#define GAME_AUDIO_DEFAULT_6  (sdata->audioDefaults[6])
-#define GAME_AUDIO_DEFAULT_7  (*(u8 *)&sdata->audioDefaults[7])
-#define GAME_AUDIO_DEFAULT_8  (sdata->audioDefaults[8])
-#define GAME_XA_CATEGORY      (sdata->XA_Playing_Category)
-#define GAME_XA_PAUSE_FRAME   (sdata->XA_PauseFrame)
-#define GAME_XA_OFFSET        (sdata->XA_CurrOffset)
 #define GAME_NTROPY_XA        (data.nTropyXA)
 #endif
 
@@ -30,7 +29,7 @@ void Audio_SetState(u32 state)
 	{
 	case AUDIO_LOADING:
 		// NOTE(aalhendi): Keep the seek flag store before the pause callback.
-		sdata->boolNeedXASeek = 0;
+		boolNeedXASeek = 0;
 		CTR_PSX_MEMORY_BARRIER();
 		CDSYS_XAPauseRequest();
 		Music_Restart();
@@ -52,8 +51,8 @@ void Audio_SetState(u32 state)
 		Music_Adjust(0, 0, 0, 0);
 		break;
 	case AUDIO_RACE_INTRO:
-		CDSYS_XAPlay(CDSYS_XA_TYPE_MUSIC, sdata->desiredXA_RaceIntroIndex);
-		sdata->desiredXA_RaceIntroIndex = (sdata->desiredXA_RaceIntroIndex + 1) % 4;
+		CDSYS_XAPlay(CDSYS_XA_TYPE_MUSIC, desiredXA_RaceIntroIndex);
+		desiredXA_RaceIntroIndex = (desiredXA_RaceIntroIndex + 1) % 4;
 		// NOTE(aalhendi): Keep the halfword store before the shared exit jump.
 		CTR_PSX_MEMORY_BARRIER();
 		break;
@@ -68,7 +67,7 @@ void Audio_SetState(u32 state)
 		break;
 	case AUDIO_FINAL_LAP:
 		// NOTE(aalhendi): Keep the seek flag store before lowering the volume.
-		sdata->boolNeedXASeek = 0;
+		boolNeedXASeek = 0;
 		CTR_PSX_MEMORY_BARRIER();
 		Music_LowerVolume();
 		xaType = CDSYS_XA_TYPE_MUSIC;
@@ -83,16 +82,16 @@ void Audio_SetState(u32 state)
 	case AUDIO_PRE_LAST_LAP:
 	case AUDIO_LAST_LAP:
 		Voiceline_ToggleEnable(0);
-		sdata->boolNeedXASeek = 1;
+		boolNeedXASeek = 1;
 		// NOTE(aalhendi): Keep the flag store before the shared exit jump.
 		CTR_PSX_MEMORY_BARRIER();
 		break;
 	case AUDIO_RACE_END:
 		// NOTE(aalhendi): Keep the seek flag store before restarting the music.
-		sdata->boolNeedXASeek = 0;
+		boolNeedXASeek = 0;
 		CTR_PSX_MEMORY_BARRIER();
 		Music_Restart();
-		xaIndex = sdata->desiredXA_RaceEndIndex;
+		xaIndex = desiredXA_RaceEndIndex;
 		xaType = CDSYS_XA_TYPE_MUSIC;
 		if (xaIndex >= 62)
 		{
@@ -207,7 +206,7 @@ void Audio_Update1(void)
 	case AUDIO_ADV_HUB - 1:
 		break;
 	case AUDIO_ADV_HUB_WAIT - 1:
-		if ((GAME_XA_STATE == XA_IDLE) || (GAME_XA_CATEGORY != 0))
+		if ((XA_State == XA_IDLE) || (XA_Playing_Category != 0))
 		{
 			Audio_SetState_Safe(AUDIO_ADV_HUB);
 		}
@@ -216,7 +215,7 @@ void Audio_Update1(void)
 		Garage_LerpFX();
 		break;
 	case AUDIO_RACE_INTRO - 1:
-		if (GAME_XA_STATE == XA_IDLE)
+		if (XA_State == XA_IDLE)
 		{
 			// 9 means intro cutscene
 			// 10 means traffic lights
@@ -301,9 +300,9 @@ void Audio_Update1(void)
 		if (d == NULL)
 		{
 			gGT = entryGT;
-			if (((sdata->boolNeedXASeek != 0) && (GAME_XA_STATE == XA_IDLE)) && (9U < (u32)gGT->frameTimer_MainFrame_ResetDB - (u32)GAME_XA_PAUSE_FRAME))
+			if (((boolNeedXASeek != 0) && (XA_State == XA_IDLE)) && (9U < (u32)gGT->frameTimer_MainFrame_ResetDB - (u32)XA_PauseFrame))
 			{
-				sdata->boolNeedXASeek = 0;
+				boolNeedXASeek = 0;
 			}
 
 			Level_AmbientSound();
@@ -312,7 +311,7 @@ void Audio_Update1(void)
 #endif
 
 		// if need to XASeek
-		if (((sdata->boolNeedXASeek != 0) && (GAME_XA_STATE == XA_IDLE)) && (9U < (u32)GAME_TRACKER->frameTimer_MainFrame_ResetDB - (u32)GAME_XA_PAUSE_FRAME))
+		if (((boolNeedXASeek != 0) && (XA_State == XA_IDLE)) && (9U < (u32)GAME_TRACKER->frameTimer_MainFrame_ResetDB - (u32)XA_PauseFrame))
 		{
 			// far from finish line
 			if (2000 < (s32)d->distanceToFinish_curr)
@@ -322,7 +321,7 @@ void Audio_Update1(void)
 			}
 
 			// dont need to XASeek
-			sdata->boolNeedXASeek = 0;
+			boolNeedXASeek = 0;
 		}
 
 		Level_AmbientSound();
@@ -338,7 +337,7 @@ void Audio_Update1(void)
 		maskTempo = 0;
 
 		// if XA has been playing more than a second
-		if (0xe1 < GAME_XA_OFFSET)
+		if (0xe1 < XA_CurrOffset)
 		{
 			Music_RaiseVolume();
 
@@ -349,7 +348,7 @@ void Audio_Update1(void)
 
 		Level_AmbientSound();
 
-		if (GAME_XA_STATE == XA_IDLE)
+		if (XA_State == XA_IDLE)
 		{
 			Audio_SetState_Safe(AUDIO_POST_LAST_LAP);
 		}
@@ -415,9 +414,9 @@ void Audio_Update1(void)
 		if (d == NULL)
 		{
 			gGT = entryGT;
-			if (((sdata->boolNeedXASeek != 0) && (GAME_XA_STATE == XA_IDLE)) && (9U < (u32)gGT->frameTimer_MainFrame_ResetDB - (u32)GAME_XA_PAUSE_FRAME))
+			if (((boolNeedXASeek != 0) && (XA_State == XA_IDLE)) && (9U < (u32)gGT->frameTimer_MainFrame_ResetDB - (u32)XA_PauseFrame))
 			{
-				sdata->boolNeedXASeek = 0;
+				boolNeedXASeek = 0;
 			}
 
 			Level_AmbientSound();
@@ -426,7 +425,7 @@ void Audio_Update1(void)
 #endif
 
 		// if need to XASeek
-		if (((sdata->boolNeedXASeek != 0) && (GAME_XA_STATE == XA_IDLE)) && (9U < (u32)GAME_TRACKER->frameTimer_MainFrame_ResetDB - (u32)GAME_XA_PAUSE_FRAME))
+		if (((boolNeedXASeek != 0) && (XA_State == XA_IDLE)) && (9U < (u32)GAME_TRACKER->frameTimer_MainFrame_ResetDB - (u32)XA_PauseFrame))
 		{
 			// far from finish line
 			if (2000 < (s32)d->distanceToFinish_curr)
@@ -435,7 +434,7 @@ void Audio_Update1(void)
 			}
 
 			// dont need to XASeek
-			sdata->boolNeedXASeek = 0;
+			boolNeedXASeek = 0;
 		}
 
 		Level_AmbientSound();
@@ -466,10 +465,10 @@ void Audio_Update1(void)
 					selectedXA = GAME_NTROPY_XA[voiceLineIndex];
 					nTropyVoiceCount += 1;
 					voiceCountInRange = nTropyVoiceCount < 6;
-					sdata->desiredXA_RaceEndIndex = selectedXA;
+					desiredXA_RaceEndIndex = selectedXA;
 					// NOTE(aalhendi): Retail stores the line before branching to
 					// reset the rotating counter; keep that halfword observable.
-					CTR_PSX_OBSERVE_MEMORY(sdata->desiredXA_RaceEndIndex);
+					CTR_PSX_OBSERVE_MEMORY(desiredXA_RaceEndIndex);
 					if (!voiceCountInRange)
 					{
 						nTropyVoiceCount = 0;
@@ -489,7 +488,7 @@ void Audio_Update1(void)
 					raceEndXA = 5;
 				}
 			}
-			sdata->desiredXA_RaceEndIndex = raceEndXA;
+			desiredXA_RaceEndIndex = raceEndXA;
 		FINISHED:
 
 			Audio_SetState_Safe(AUDIO_RACE_END);
@@ -499,7 +498,7 @@ void Audio_Update1(void)
 
 		Level_AmbientSound();
 
-		if (GAME_XA_STATE == XA_IDLE)
+		if (XA_State == XA_IDLE)
 		{
 			Audio_SetMaskSong(0);
 		}
@@ -516,16 +515,16 @@ void Audio_SetDefaults(void)
 	soundFadeInput1.desiredVolume = 0;
 	soundFadeInput1.currentVolume = 0;
 	soundFadeInput1.soundID_soundCount = 0;
-	GAME_AUDIO_DEFAULT_6 = 0;
-	GAME_AUDIO_DEFAULT_0 = 0;
-	GAME_AUDIO_DEFAULT_1 = 0;
-	GAME_AUDIO_DEFAULT_2 = 0;
-	GAME_AUDIO_DEFAULT_3 = 0;
-	GAME_AUDIO_DEFAULT_4 = 0x80;
-	GAME_AUDIO_DEFAULT_5 = 0x80;
-	GAME_AUDIO_DEFAULT_8 = 0;
+	levelAudioInvalidSpawn = 0;
+	engineAudioDefaults[0] = 0;
+	engineAudioDefaults[1] = 0;
+	engineDistanceDefaults[0] = 0;
+	engineDistanceDefaults[1] = 0;
+	enginePanDefaults[0] = 0x80;
+	enginePanDefaults[1] = 0x80;
+	lastFeedbackFrame = 0;
 	// NOTE(aalhendi): Retail clears only the first byte of default slot 7.
-	GAME_AUDIO_DEFAULT_7 = 0;
+	musicLoadInProgress = 0;
 }
 
 void Audio_SetReverbMode(int levelID, u32 isBossRace, int bossID)

@@ -639,8 +639,25 @@ extern u8 songLoadStage;
 extern u8 boolStereoEnabled;
 extern u8 boolCanPlayVoicelines;
 extern AudioState audioState;
+extern s16 voicelineCooldown;
+extern s16 desiredXA_RaceIntroIndex;
+extern s32 desiredXA_FinalLapIndex;
+extern s16 desiredXA_RaceEndIndex;
 extern s16 nTropyVoiceCount;
+extern u8 boolNeedXASeek;
+extern s32 bankCount;
+extern s32 bankPodiumStage;
+extern u8 bankLoad54;
 extern s32 cseqBoolPlay;
+extern u32 cseqHighestIndex;
+extern s32 cseqTempo;
+extern s32 engineAudioDefaults[2] CTR_PSX_MATCH_SECTION(".bss");
+extern s32 engineDistanceDefaults[2] CTR_PSX_MATCH_SECTION(".bss");
+extern s32 enginePanDefaults[2] CTR_PSX_MATCH_SECTION(".bss");
+extern s32 levelAudioInvalidSpawn;
+extern u8 musicLoadInProgress;
+extern u8 musicLoadStage;
+extern s32 lastFeedbackFrame CTR_PSX_MATCH_SECTION(".bss");
 extern s32 howlChainState;
 
 // NOTE(aalhendi): External callers address these HOWL volume and table slots

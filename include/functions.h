@@ -22,7 +22,7 @@ void BOTS_EmptyFunc(void);
 void BOTS_UpdateGlobals(void);
 void BOTS_GotoStartingLine(struct Driver *d);
 
-b32 CDSYS_Init(b32 boolUseDisc);
+b32 CDSYS_Init(b32 useDisc);
 u32 CDSYS_GetFilePosInt(char *fileString, int *filePos);
 void CDSYS_SetMode_StreamData(void);
 void CDSYS_SetMode_StreamAudio(void);

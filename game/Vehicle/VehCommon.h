@@ -31,10 +31,6 @@
 #endif
 
 
-#ifndef VEH_XA_STATE
-#define VEH_XA_STATE (sdata->XA_State)
-#endif
-
 #ifndef VEH_MASK_THREAD_ALIVE
 #define VEH_MASK_THREAD_ALIVE (sdata->boolIsMaskThreadAlive)
 #endif
@@ -82,10 +78,6 @@
 
 #ifndef VEH_MODEL_MASK_HINTS_3D
 #define VEH_MODEL_MASK_HINTS_3D (sdata->modelMaskHints3D)
-#endif
-
-#ifndef VEH_XA_MAX_SAMPLE_VALUE
-#define VEH_XA_MAX_SAMPLE_VALUE (sdata->XA_MaxSampleValInArr)
 #endif
 
 #ifndef VEH_BOT_CRASH_NAV_ROT_ARG

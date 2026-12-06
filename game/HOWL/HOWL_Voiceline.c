@@ -1,6 +1,7 @@
 #include <common.h>
 
 u8 boolCanPlayVoicelines CTR_PSX_MATCH_SECTION(".sbss.boolCanPlayVoicelines") = 0;
+s16 voicelineCooldown CTR_PSX_MATCH_SECTION(".sbss.voicelineCooldown") = 0;
 struct ChannelStats channelStatsPrev[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.channelStatsPrev") = {0};
 s32 voicelineBackup[4] CTR_PSX_MATCH_SECTION(".bss.voicelineBackup") = {0};
 struct LinkedList Voiceline1 CTR_PSX_MATCH_SECTION(".bss.Voiceline1") = {0};
@@ -8,8 +9,11 @@ struct LinkedList Voiceline2 CTR_PSX_MATCH_SECTION(".bss.Voiceline2") = {0};
 struct VoicelineItem voicelinePool[8] CTR_PSX_MATCH_SECTION(".bss.voicelinePool") = {0};
 s32 timeSet1[0x10] CTR_PSX_MATCH_SECTION(".bss.timeSet1") = {0};
 s32 timeSet2[0x10] CTR_PSX_MATCH_SECTION(".bss.timeSet2") = {0};
-// NOTE(aalhendi): HOWL_Voiceline shared the retail HOWL_Load TU, so ptrCseqHeader uses $gp.
+// NOTE(aalhendi): HOWL_Voiceline shared the retail HOWL TU, so sibling scalars use $gp.
 extern struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss");
+extern s16 desiredXA_RaceIntroIndex CTR_PSX_MATCH_SECTION(".sbss");
+extern s32 desiredXA_FinalLapIndex CTR_PSX_MATCH_SECTION(".sbss");
+extern u8 boolNeedXASeek CTR_PSX_MATCH_SECTION(".sbss");
 
 #ifndef HOWL_VOICE_RNG
 #define HOWL_VOICE_RNG (sdata->audioRNG)
@@ -118,7 +122,7 @@ void Voiceline_PoolClear(void)
 
 	sdata->boolCanPlayWrongWaySFX = false;
 
-	sdata->voicelineCooldown = 0;
+	voicelineCooldown = 0;
 
 	boolCanPlayVoicelines = false;
 	// NOTE(aalhendi): Keep the state resets before the first list call.
@@ -150,7 +154,7 @@ void Voiceline_ToggleEnable(int toggle)
 	// if this is disabling
 	if (toggle == 0)
 	{
-		sdata->voicelineCooldown = 0;
+		voicelineCooldown = 0;
 		// NOTE(aalhendi): Retail clears the cooldown before stopping voices.
 		CTR_PSX_MEMORY_BARRIER();
 
@@ -229,7 +233,7 @@ void Voiceline_RequestPlay(u32 voiceID, u32 characterID, u32 characterID2)
 		canImmediate = voiceType < 2;
 	}
 
-	if (boolCanPlayVoicelines == 0 || (sdata->voicelineCooldown != 0 && ((u8 *)voicelineBackup)[0xa] == characterID) || elapsedFrames < 0x3c)
+	if (boolCanPlayVoicelines == 0 || (voicelineCooldown != 0 && ((u8 *)voicelineBackup)[0xa] == characterID) || elapsedFrames < 0x3c)
 	{
 		canQueue = 0;
 	}
@@ -358,13 +362,13 @@ void Voiceline_StartPlay(struct Item *voiceLine)
 		voiceIndex = Voiceline_RequestPlay_NextAudioRNG() % numVoiceIDs;
 		if (CDSYS_XAPlay(CDSYS_XA_TYPE_GAME, ((u16 *)voiceSet->ptr)[voiceIndex]) != 0)
 		{
-			sdata->voicelineCooldown = CDSYS_XAGetTrackLength(CDSYS_XA_TYPE_GAME, ((u16 *)voiceSet->ptr)[voiceIndex]) / 5 + 30;
+			voicelineCooldown = CDSYS_XAGetTrackLength(CDSYS_XA_TYPE_GAME, ((u16 *)voiceSet->ptr)[voiceIndex]) / 5 + 30;
 			// NOTE(aalhendi): Keep the cooldown store before the exit jump.
 			CTR_PSX_MEMORY_BARRIER();
 		}
 		else
 		{
-			sdata->voicelineCooldown = 30;
+			voicelineCooldown = 30;
 			CTR_PSX_MEMORY_BARRIER();
 		}
 	}
@@ -383,20 +387,20 @@ void Voiceline_Update(void)
 
 	{
 		// NOTE(aalhendi): Preserve the signed check and unsigned decrement loads.
-		s32 oldCooldown = sdata->voicelineCooldown;
+		s32 oldCooldown = voicelineCooldown;
 		u16 cooldownBits;
-		cooldownBits = (u16)sdata->voicelineCooldown;
+		cooldownBits = (u16)voicelineCooldown;
 		if (oldCooldown != 0)
 		{
 			s16 cooldown = cooldownBits - 1;
-			sdata->voicelineCooldown = cooldown;
+			voicelineCooldown = cooldown;
 			if (cooldown != 0)
 			{
 				return;
 			}
 		}
 	}
-	if (GAME_XA_STATE != 0)
+	if (XA_State != 0)
 	{
 		return;
 	}
@@ -415,7 +419,7 @@ void Voiceline_Update(void)
 					{
 						goto cooldown;
 					}
-					sdata->voicelineCooldown = CDSYS_XAGetTrackLength(CDSYS_XA_TYPE_EXTRA, 30) / 5 + 30;
+					voicelineCooldown = CDSYS_XAGetTrackLength(CDSYS_XA_TYPE_EXTRA, 30) / 5 + 30;
 				}
 				else
 				{
@@ -423,12 +427,12 @@ void Voiceline_Update(void)
 					{
 						goto cooldown;
 					}
-					sdata->voicelineCooldown = CDSYS_XAGetTrackLength(CDSYS_XA_TYPE_EXTRA, 61) / 5 + 30;
+					voicelineCooldown = CDSYS_XAGetTrackLength(CDSYS_XA_TYPE_EXTRA, 61) / 5 + 30;
 				}
 				CTR_PSX_MEMORY_BARRIER();
 				return;
 			cooldown:
-				sdata->voicelineCooldown = 30;
+				voicelineCooldown = 30;
 				CTR_PSX_MEMORY_BARRIER();
 				return;
 			}
@@ -459,14 +463,14 @@ void Voiceline_EmptyFunc(void)
 void Voiceline_SetDefaults(void)
 {
 	audioState = AUDIO_NONE;
-	sdata->desiredXA_FinalLapIndex = 0;
-	sdata->desiredXA_RaceIntroIndex = 0;
+	desiredXA_FinalLapIndex = 0;
+	desiredXA_RaceIntroIndex = 0;
 
 	WrongWayDirection_bool = false;
 
 	framesDrivingSameDirection = 0;
 	nTropyVoiceCount = 0;
-	sdata->boolNeedXASeek = 0;
+	boolNeedXASeek = 0;
 	// NOTE(aalhendi): Retail stores the seek flag before calling music defaults.
 	CTR_PSX_MEMORY_BARRIER();
 

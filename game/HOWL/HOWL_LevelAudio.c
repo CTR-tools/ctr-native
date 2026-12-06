@@ -1,6 +1,7 @@
 #include <common.h>
 #include <ctr_gte_transfer.h>
 
+s32 levelAudioInvalidSpawn CTR_PSX_MATCH_SECTION(".sbss.levelAudioInvalidSpawn") = 0;
 struct SoundFadeInput soundFadeInput0 CTR_PSX_MATCH_SECTION(".bss.soundFadeInput0") = {0};
 struct SoundFadeInput soundFadeInput1 CTR_PSX_MATCH_SECTION(".bss.soundFadeInput1") = {0};
 
@@ -12,9 +13,6 @@ struct SoundFadeInput soundFadeInput1 CTR_PSX_MATCH_SECTION(".bss.soundFadeInput
 #endif
 #ifndef GAME_LEVEL_AUDIO_AMBIENT_SOUNDS
 #define GAME_LEVEL_AUDIO_AMBIENT_SOUNDS (data.levAmbientSound)
-#endif
-#ifndef GAME_LEVEL_AUDIO_INVALID_SPAWN
-#define GAME_LEVEL_AUDIO_INVALID_SPAWN (sdata->audioDefaults[6])
 #endif
 #ifndef GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER
 #define GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER(result, dependency) ((void)(dependency), (result) = GAME_LEVEL_AUDIO_TRACKER)
@@ -400,9 +398,9 @@ void Level_AmbientSound(void)
 		else
 		{
 		invalidSpawn:
-			if (GAME_LEVEL_AUDIO_INVALID_SPAWN == 0)
+			if (levelAudioInvalidSpawn == 0)
 			{
-				GAME_LEVEL_AUDIO_INVALID_SPAWN = 1;
+				levelAudioInvalidSpawn = 1;
 			}
 		}
 	}

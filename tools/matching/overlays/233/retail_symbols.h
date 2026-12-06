@@ -17,8 +17,6 @@
 #define CS_BIGFILE_HEADER         cs_bigfileHeader
 #define CS_LOAD_IN_PROGRESS       cs_loadInProgress
 #define CS_MAIN_MENU_STATE        cs_mainMenuState
-#define CS_XA_STATE               cs_xaState
-#define CS_XA_OFFSET              cs_xaOffset
 #define CS_QUEUE_READY            cs_queueReady
 #define CS_QUEUE_LENGTH           cs_queueLength
 #define CS_GARAGE_CURRENT         cs_garageCurrent
@@ -161,8 +159,6 @@ extern __typeof__(D233.cutsceneState) cs_cutsceneState asm("R233+48516");
 extern struct BigHeader *cs_bigfileHeader asm("sdata_static+304");
 extern s32 cs_loadInProgress asm("sdata_static+312");
 extern MainMenuState cs_mainMenuState asm("sdata_static+2576");
-extern __typeof__(sdata_static.XA_State) cs_xaState asm("sdata_static+1948");
-extern __typeof__(sdata_static.XA_CurrOffset) cs_xaOffset asm("sdata_static+1932");
 extern __typeof__(sdata_static.queueReady) cs_queueReady asm("sdata_static+308");
 extern __typeof__(sdata_static.queueLength) cs_queueLength asm("sdata_static+310");
 extern __typeof__(sdata_static.advCharSelectIndex_curr) cs_garageCurrent asm("sdata_static+2472");

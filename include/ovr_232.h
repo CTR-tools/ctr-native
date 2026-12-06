@@ -814,7 +814,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_MASK_CAM_ROT_START      D232.maskCamRotStart
 #define AH_MASK_FRAME_CURR         D232.maskFrameCurr
 #define AH_MASK_DELAY              D232.maskWarppadDelayFrames
-#define AH_MASK_XA_STATE           sdata->XA_State
 #define AH_MASK_EYE                D232.eyePos
 #define AH_MASK_LOOK               D232.lookAtPos
 #define AH_MASK_SPAWN_EMITTERS     D232.emSet_maskSpawn

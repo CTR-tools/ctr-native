@@ -1,17 +1,47 @@
 #include <common.h>
 
-// NOTE(aalhendi): CD/SPU callbacks communicate through full-width shared slots.
-#define CDSYS_CALLBACK_STATE ((volatile struct sData *)sdata)
+s32 discMode CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 boolUseDisc CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 bool_XnfLoaded CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 XA_boolFinished CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 XA_MaxSampleIndex CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 XA_MaxSampleNumSaved CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 irqAddr CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 XA_VolumeDeduct CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 *ptrArray_numSongs CTR_PSX_MATCH_SECTION(".sdata") = NULL;
+s32 *ptrArray_firstSongIndex CTR_PSX_MATCH_SECTION(".sdata") = NULL;
+s32 XA_CurrPos CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 countPass_CdTransferCallback CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 xa_numTypes CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 XA_Playing_Index CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 XA_Playing_Category CTR_PSX_MATCH_SECTION(".sdata") = 0;
+struct XaSize *ptrArray_XaSize CTR_PSX_MATCH_SECTION(".sdata") = NULL;
+s32 XA_PauseFrame CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 XA_StartPos CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 XA_MaxSampleValInArr CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 XA_CurrOffset CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 *ptrArray_NumXAs CTR_PSX_MATCH_SECTION(".sdata") = NULL;
+s32 unused_8008d700 CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 countPass_CdReadyCallback CTR_PSX_MATCH_SECTION(".sdata") = 0;
+XAState XA_State CTR_PSX_MATCH_SECTION(".sdata") = XA_IDLE;
+s32 XA_VolumeBitshift CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 XA_EndPos CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 XA_MaxSampleVal CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 *ptrArray_XaCdPos CTR_PSX_MATCH_SECTION(".sdata") = NULL;
+s32 *ptrArray_firstXaIndex CTR_PSX_MATCH_SECTION(".sdata") = NULL;
+s32 countFail_CdSyncCallback CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 countFail_CdReadyCallback CTR_PSX_MATCH_SECTION(".sdata") = 0;
 
-#ifndef CDSYS_DISC_ENABLED
-#define CDSYS_DISC_ENABLED (sdata->boolUseDisc)
-#endif
-#ifndef CDSYS_FINISHED
-#define CDSYS_FINISHED (sdata->XA_boolFinished)
-#endif
-#ifndef CDSYS_CLEAR_INITIAL_STATUS
-#define CDSYS_CLEAR_INITIAL_STATUS() CTR_WriteU16LE(&sdata->unused400[0], 0)
-#endif
+s16 SpuDecodedBuf[0x400] CTR_PSX_MATCH_SECTION(".bss.SpuDecodedBuf") = {0};
+s16 unused400[200] CTR_PSX_MATCH_SECTION(".bss.unused400") = {0};
+CdlLOC cdlFile_CdReady[4] CTR_PSX_MATCH_SECTION(".bss.cdlFile_CdReady") = {0};
+s32 XA_MaxSampleValArr[3] CTR_PSX_MATCH_SECTION(".bss.XA_MaxSampleValArr") = {0};
+
+// NOTE(aalhendi): CD/SPU callbacks communicate through full-width volatile slots.
+#define CDSYS_VOL_S32(sym)        (*(volatile s32 *)&(sym))
+#define CDSYS_VOL_XA_STATE        (*(volatile XAState *)&XA_State)
+#define CDSYS_VOL_S32_PTR(sym)    (*(s32 *volatile *)&(sym))
+#define CDSYS_VOL_XASIZE_PTR(sym) (*(struct XaSize *volatile *)&(sym))
 #ifndef CDSYS_XNF_NAME
 #define CDSYS_XNF_NAME   (data.s_XA_ENG_XNF)
 #define CDSYS_EXTRA_NAME (data.s_XA_ENG_EXTRA)
@@ -33,15 +63,15 @@
 #include <platform/native_audio.h>
 #endif
 
-b32 CDSYS_Init(b32 boolUseDisc)
+b32 CDSYS_Init(b32 useDisc)
 {
 	register b32 result CTR_PSX_REGISTER("$2");
-	sdata->boolUseDisc = boolUseDisc;
+	boolUseDisc = useDisc;
 
-	CDSYS_CLEAR_INITIAL_STATUS();
+	unused400[0] = 0;
 
 	// if using parallel port (Naughty Dog Devs only)
-	if (boolUseDisc != 0)
+	if (useDisc != 0)
 	{
 		// if Cd does not initialize
 		if (CdInit() == 0)
@@ -49,7 +79,7 @@ b32 CDSYS_Init(b32 boolUseDisc)
 			result = 0;
 			CTR_PSX_OBSERVE_VALUE(result);
 			// use parallel port (Naughty Dog Devs only)
-			sdata->boolUseDisc = 0;
+			boolUseDisc = 0;
 			CTR_PSX_MEMORY_BARRIER();
 			return result;
 		}
@@ -57,36 +87,36 @@ b32 CDSYS_Init(b32 boolUseDisc)
 		CdSetDebug(1);
 	}
 
-	sdata->discMode = -1;
-	sdata->bool_XnfLoaded = 0;
+	discMode = -1;
+	bool_XnfLoaded = 0;
 
-	sdata->XA_State = XA_IDLE;
-	sdata->XA_boolFinished = 0;
+	XA_State = XA_IDLE;
+	XA_boolFinished = 0;
 
-	sdata->countFail_CdSyncCallback = 0;
-	sdata->countPass_CdReadyCallback = 0;
-	sdata->countFail_CdReadyCallback = 0;
-	sdata->XA_CurrOffset = 0;
-	sdata->countPass_CdTransferCallback = 0;
+	countFail_CdSyncCallback = 0;
+	countPass_CdReadyCallback = 0;
+	countFail_CdReadyCallback = 0;
+	XA_CurrOffset = 0;
+	countPass_CdTransferCallback = 0;
 
-	sdata->XA_Playing_Category = 0;
-	sdata->XA_Playing_Index = 0;
+	XA_Playing_Category = 0;
+	XA_Playing_Index = 0;
 
-	sdata->XA_StartPos = 0;
-	sdata->XA_EndPos = 0;
+	XA_StartPos = 0;
+	XA_EndPos = 0;
 
-	sdata->XA_VolumeBitshift = 0;
-	sdata->XA_VolumeDeduct = 0;
+	XA_VolumeBitshift = 0;
+	XA_VolumeDeduct = 0;
 
-	sdata->XA_MaxSampleVal = 0;
-	sdata->XA_MaxSampleValInArr = 0;
+	XA_MaxSampleVal = 0;
+	XA_MaxSampleValInArr = 0;
 
-	sdata->irqAddr = 0;
+	irqAddr = 0;
 
-	sdata->unused_8008d700 = 0;
+	unused_8008d700 = 0;
 
-	sdata->XA_CurrPos = 0;
-	sdata->XA_PauseFrame = 0;
+	XA_CurrPos = 0;
+	XA_PauseFrame = 0;
 	CTR_PSX_MEMORY_BARRIER();
 
 	CDSYS_SetMode_StreamData();
@@ -129,7 +159,7 @@ void CDSYS_SetMode_StreamData()
 	// data reads begin keeps working. Guarded by XA_State so early-boot
 	// callers (CDSYS_Init, bigfile load, HOWL load) that run before gGT or
 	// any XA playback exists are no-ops.
-	if (sdata->XA_State != XA_IDLE)
+	if (XA_State != XA_IDLE)
 	{
 		CDSYS_XAPauseForce();
 	}
@@ -137,18 +167,18 @@ void CDSYS_SetMode_StreamData()
 #endif
 
 	// quit if using parallel
-	if (CDSYS_DISC_ENABLED == 0)
+	if (boolUseDisc == 0)
 	{
 		return;
 	}
 
-	if (sdata->discMode == DM_DATA)
+	if (discMode == DM_DATA)
 	{
 		return;
 	}
 
 	// if XAs "might" be in play, cause XNF loaded
-	if (sdata->bool_XnfLoaded != 0)
+	if (bool_XnfLoaded != 0)
 	{
 		// force stop, and cancel callbacks
 		CDSYS_XAPauseForce();
@@ -164,9 +194,9 @@ void CDSYS_SetMode_StreamData()
 	buf[0] = CdlModeSpeed;
 	CdControl(CdlSetmode, buf, 0);
 
-	xnfLoaded = sdata->bool_XnfLoaded;
-	CDSYS_CALLBACK_STATE->XA_State = XA_IDLE;
-	CDSYS_CALLBACK_STATE->discMode = DM_DATA;
+	xnfLoaded = bool_XnfLoaded;
+	CDSYS_VOL_XA_STATE = XA_IDLE;
+	CDSYS_VOL_S32(discMode) = DM_DATA;
 
 	if (xnfLoaded != 0)
 	{
@@ -180,17 +210,17 @@ void CDSYS_SetMode_StreamAudio()
 {
 	u8 buf[8];
 
-	if (CDSYS_DISC_ENABLED == 0)
+	if (boolUseDisc == 0)
 	{
 		return;
 	}
 
-	if (sdata->bool_XnfLoaded == 0)
+	if (bool_XnfLoaded == 0)
 	{
 		return;
 	}
 
-	if (sdata->discMode == DM_AUDIO)
+	if (discMode == DM_AUDIO)
 	{
 		return;
 	}
@@ -205,8 +235,8 @@ void CDSYS_SetMode_StreamAudio()
 	buf[0] = CDSYS_CD_MODE_XA_AUDIO;
 	CdControl(CdlSetmode, buf, 0);
 
-	sdata->discMode = DM_AUDIO;
-	CDSYS_CALLBACK_STATE->XA_State = XA_IDLE;
+	discMode = DM_AUDIO;
+	CDSYS_VOL_XA_STATE = XA_IDLE;
 
 	CdSyncCallback(CDSYS_XaCallbackCdSync);
 	CdReadyCallback(CDSYS_XaCallbackCdReady);
@@ -230,7 +260,7 @@ int CDSYS_SetXAToLang(int lang)
 	register s32 categoryOffset CTR_PSX_REGISTER("$18");
 	struct AudioMeta *am;
 
-	if (CDSYS_DISC_ENABLED == 0)
+	if (boolUseDisc == 0)
 	{
 		return 1;
 	}
@@ -239,7 +269,7 @@ int CDSYS_SetXAToLang(int lang)
 		goto failed;
 	}
 
-	sdata->bool_XnfLoaded = 0;
+	bool_XnfLoaded = 0;
 	CTR_PSX_MEMORY_BARRIER();
 	CDSYS_SetMode_StreamData();
 
@@ -284,8 +314,8 @@ int CDSYS_SetXAToLang(int lang)
 	CTR_PSX_BIND_VALUE_CLOBBER(value, "$2");
 	expectedTypes = CDSYS_XA_NUM_TYPES;
 	CTR_PSX_OBSERVE_VALUE(expectedTypes);
-	sdata->xa_numTypes = value;
-	CTR_PSX_OBSERVE_MEMORY(sdata->xa_numTypes);
+	xa_numTypes = value;
+	CTR_PSX_OBSERVE_MEMORY(xa_numTypes);
 	cursor += sizeof(((struct XNF *)0)->numTypes);
 	if (value != expectedTypes)
 	{
@@ -297,23 +327,23 @@ int CDSYS_SetXAToLang(int lang)
 
 	numXAs = CTR_ReadU32AlignedLE(cursor);
 	cursor += sizeof(((struct XNF *)0)->numXAs_total) + sizeof(((struct XNF *)0)->numAudioTracks_total);
-	CDSYS_CALLBACK_STATE->ptrArray_NumXAs = (s32 *)cursor;
+	CDSYS_VOL_S32_PTR(ptrArray_NumXAs) = (s32 *)cursor;
 	cursor += sizeof(((struct XNF *)0)->numXA);
-	CDSYS_CALLBACK_STATE->ptrArray_firstXaIndex = (s32 *)cursor;
+	CDSYS_VOL_S32_PTR(ptrArray_firstXaIndex) = (s32 *)cursor;
 	cursor += sizeof(((struct XNF *)0)->firstXaIndex);
-	CDSYS_CALLBACK_STATE->ptrArray_numSongs = (s32 *)cursor;
+	CDSYS_VOL_S32_PTR(ptrArray_numSongs) = (s32 *)cursor;
 	cursor += sizeof(((struct XNF *)0)->numSongs);
-	CDSYS_CALLBACK_STATE->ptrArray_firstSongIndex = (s32 *)cursor;
+	CDSYS_VOL_S32_PTR(ptrArray_firstSongIndex) = (s32 *)cursor;
 	cursor += sizeof(((struct XNF *)0)->firstSongIndex);
 	categoryID = 0;
 	// The logical category and its byte offset advance independently through
 	// the per-category word tables and the AudioMeta array.
 	CTR_PSX_COPY_VALUE(categoryOffset, categoryID);
 	am = CDSYS_AUDIO_META;
-	CDSYS_CALLBACK_STATE->ptrArray_XaCdPos = (s32 *)cursor;
+	CDSYS_VOL_S32_PTR(ptrArray_XaCdPos) = (s32 *)cursor;
 	cursor += numXAs * sizeof(s32);
 	CTR_PSX_KEEP_VALUE_RELAXED(cursor);
-	CDSYS_CALLBACK_STATE->ptrArray_XaSize = (struct XaSize *)cursor;
+	CDSYS_VOL_XASIZE_PTR(ptrArray_XaSize) = (struct XaSize *)cursor;
 
 	do
 	{
@@ -321,7 +351,7 @@ int CDSYS_SetXAToLang(int lang)
 		s32 count;
 		register s32 *categoryEntry CTR_PSX_REGISTER("$2");
 		CTR_PSX_KEEP_VALUE_RELAXED(am);
-		categoryEntry = sdata->ptrArray_NumXAs;
+		categoryEntry = ptrArray_NumXAs;
 		CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(categoryEntry, categoryEntry, categoryOffset);
 		count = *categoryEntry;
 
@@ -333,12 +363,12 @@ int CDSYS_SetXAToLang(int lang)
 			am->name[(u8)am->stringIndex_char1] = '0' + (xaID / 10);
 			am->name[(u8)am->stringIndex_char2] = '0' + (xaID % 10);
 
-			categoryEntry = sdata->ptrArray_firstXaIndex;
+			categoryEntry = ptrArray_firstXaIndex;
 			destination = am->name;
 			CTR_PSX_DEPEND_VALUE(categoryEntry, destination);
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(categoryEntry, categoryEntry, categoryOffset);
 			firstXaIndex = *categoryEntry;
-			CTR_PSX_LOAD_WORD_AFTER(returnPtr_xaCdPos, sdata->ptrArray_XaCdPos, firstXaIndex);
+			CTR_PSX_LOAD_WORD_AFTER(returnPtr_xaCdPos, ptrArray_XaCdPos, firstXaIndex);
 			returnPtr_xaCdPos += firstXaIndex;
 			CTR_PSX_KEEP_VALUE_RELAXED(returnPtr_xaCdPos);
 			returnPtr_xaCdPos += xaID;
@@ -351,18 +381,18 @@ int CDSYS_SetXAToLang(int lang)
 			{
 				goto failed;
 			}
-			categoryEntry = sdata->ptrArray_NumXAs;
+			categoryEntry = ptrArray_NumXAs;
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(categoryEntry, categoryEntry, categoryOffset);
 			count = *categoryEntry;
 		}
 		categoryOffset += sizeof(s32);
-		CTR_PSX_LOAD_WORD_AFTER(numTypes, sdata->xa_numTypes, categoryOffset);
+		CTR_PSX_LOAD_WORD_AFTER(numTypes, xa_numTypes, categoryOffset);
 		CTR_PSX_OBSERVE_VALUE(numTypes);
 		categoryID++;
 		am++;
 	} while (categoryID < numTypes);
 
-	sdata->bool_XnfLoaded = 1;
+	bool_XnfLoaded = 1;
 	return 1;
 }
 
@@ -380,7 +410,7 @@ void CDSYS_XaCallbackCdSync(u8 result, u8 *unk)
 
 		if (com < 2)
 		{
-			sdata->XA_State = XA_IDLE;
+			XA_State = XA_IDLE;
 			// NOTE(aalhendi): Complete the callback store before its return branch.
 			CTR_PSX_MEMORY_BARRIER();
 		}
@@ -388,7 +418,7 @@ void CDSYS_XaCallbackCdSync(u8 result, u8 *unk)
 		return;
 	}
 
-	sdata->countFail_CdSyncCallback++;
+	countFail_CdSyncCallback++;
 }
 
 
@@ -398,36 +428,36 @@ void CDSYS_XaCallbackCdReady(u8 result, u8 *unk)
 	(void)unk;
 	if (result == CdlDataReady)
 	{
-		CdGetSector(&GAME_CD_READY_POSITION[0], 3);
-		CDSYS_CALLBACK_STATE->XA_CurrPos = CdPosToInt(&GAME_CD_READY_POSITION[0]);
+		CdGetSector(&cdlFile_CdReady[0], 3);
+		CDSYS_VOL_S32(XA_CurrPos) = CdPosToInt(&cdlFile_CdReady[0]);
 
 		if (
 		    // queued to start (CD seeking?)
-		    (CDSYS_CALLBACK_STATE->XA_State == XA_STARTING) && (CDSYS_CALLBACK_STATE->XA_CurrPos >= CDSYS_CALLBACK_STATE->XA_StartPos))
+		    (CDSYS_VOL_XA_STATE == XA_STARTING) && (CDSYS_VOL_S32(XA_CurrPos) >= CDSYS_VOL_S32(XA_StartPos)))
 		{
 			// XA playing
-			CDSYS_CALLBACK_STATE->XA_State = XA_PLAYING;
+			CDSYS_VOL_XA_STATE = XA_PLAYING;
 
-			CDSYS_CALLBACK_STATE->XA_CurrOffset = (CDSYS_CALLBACK_STATE->XA_CurrPos - CDSYS_CALLBACK_STATE->XA_StartPos) * 4;
+			CDSYS_VOL_S32(XA_CurrOffset) = (CDSYS_VOL_S32(XA_CurrPos) - CDSYS_VOL_S32(XA_StartPos)) * 4;
 		}
 
 		if (
 		    // XA is playing
-		    (CDSYS_CALLBACK_STATE->XA_State == XA_PLAYING) && (CDSYS_CALLBACK_STATE->XA_CurrPos > CDSYS_CALLBACK_STATE->XA_EndPos))
+		    (CDSYS_VOL_XA_STATE == XA_PLAYING) && (CDSYS_VOL_S32(XA_CurrPos) > CDSYS_VOL_S32(XA_EndPos)))
 		{
 			// XA should stop
-			CDSYS_CALLBACK_STATE->XA_State = XA_FADING;
+			CDSYS_VOL_XA_STATE = XA_FADING;
 
 			// disable music
-			CDSYS_CALLBACK_STATE->XA_VolumeDeduct = CDSYS_XA_FADE_VOLUME_STEP;
+			CDSYS_VOL_S32(XA_VolumeDeduct) = CDSYS_XA_FADE_VOLUME_STEP;
 		}
 
-		CDSYS_CALLBACK_STATE->countPass_CdReadyCallback++;
+		CDSYS_VOL_S32(countPass_CdReadyCallback)++;
 		CTR_PSX_MEMORY_BARRIER();
 		return;
 	}
 
-	CDSYS_CALLBACK_STATE->countFail_CdReadyCallback++;
+	CDSYS_VOL_S32(countFail_CdReadyCallback)++;
 }
 
 
@@ -439,49 +469,49 @@ void CDSYS_SpuCallbackIRQ(void)
 	// SPU_CDONLY writes the two-channel CD storage, not the full four-channel
 	// SDK object. Each channel has two 256-sample halves; the transfer callback
 	// selects a half for amplitude tracking.
-	SpuReadDecodedData(GAME_SPU_DECODED_BUFFER, SPU_CDONLY);
+	SpuReadDecodedData(SpuDecodedBuf, SPU_CDONLY);
 
-	if ((CDSYS_CALLBACK_STATE->XA_boolFinished == 0) &&
+	if ((CDSYS_VOL_S32(XA_boolFinished) == 0) &&
 
 	    // if XA is requested to stop,
 	    // either by CdReadyCallback,
 	    // or CDSYS_XAPauseRequest
-	    (CDSYS_CALLBACK_STATE->XA_State == XA_FADING))
+	    (CDSYS_VOL_XA_STATE == XA_FADING))
 	{
 		// fade volume to zero, over multiple frames
 
-		CDSYS_CALLBACK_STATE->XA_VolumeBitshift -= CDSYS_CALLBACK_STATE->XA_VolumeDeduct;
+		CDSYS_VOL_S32(XA_VolumeBitshift) -= CDSYS_VOL_S32(XA_VolumeDeduct);
 
-		if (CDSYS_CALLBACK_STATE->XA_VolumeBitshift < 0)
+		if (CDSYS_VOL_S32(XA_VolumeBitshift) < 0)
 		{
-			CDSYS_CALLBACK_STATE->XA_VolumeBitshift = 0;
-			CDSYS_CALLBACK_STATE->XA_boolFinished = 1;
+			CDSYS_VOL_S32(XA_VolumeBitshift) = 0;
+			CDSYS_VOL_S32(XA_boolFinished) = 1;
 		}
 
-		SpuSetCommonCDVolume((s16)CDSYS_CALLBACK_STATE->XA_VolumeBitshift, (s16)CDSYS_CALLBACK_STATE->XA_VolumeBitshift);
+		SpuSetCommonCDVolume((s16)CDSYS_VOL_S32(XA_VolumeBitshift), (s16)CDSYS_VOL_S32(XA_VolumeBitshift));
 	}
 
 	// really? ND bug? or variable reuse?
-	GAME_XA_CURRENT_OFFSET++;
+	XA_CurrOffset++;
 }
 
 
 void CDSYS_SpuCallbackTransfer(void)
 {
-	if (GAME_XA_IRQ_ADDRESS == 0)
+	if (irqAddr == 0)
 	{
-		CDSYS_CALLBACK_STATE->irqAddr = CDSYS_SPU_DECODED_IRQ_ADDR;
+		CDSYS_VOL_S32(irqAddr) = CDSYS_SPU_DECODED_IRQ_ADDR;
 		CTR_PSX_MEMORY_BARRIER();
 	}
 	else
 	{
-		CDSYS_CALLBACK_STATE->irqAddr = 0;
+		CDSYS_VOL_S32(irqAddr) = 0;
 	}
 
-	SpuSetIRQAddr(CDSYS_CALLBACK_STATE->irqAddr);
+	SpuSetIRQAddr(CDSYS_VOL_S32(irqAddr));
 	SpuSetIRQ(1);
 
-	CDSYS_CALLBACK_STATE->countPass_CdTransferCallback++;
+	CDSYS_VOL_S32(countPass_CdTransferCallback)++;
 	CTR_PSX_MEMORY_BARRIER();
 
 	CDSYS_SpuGetMaxSample();
@@ -491,21 +521,21 @@ void CDSYS_SpuCallbackTransfer(void)
 void CDSYS_SpuEnableIRQ(void)
 {
 	int i;
-	GAME_XA_MAX_SAMPLE = 0;
-	GAME_XA_HISTORY_MAX = 0;
+	XA_MaxSampleVal = 0;
+	XA_MaxSampleValInArr = 0;
 	for (i = 0; i < CDSYS_SPU_DECODED_BUFFER_SAMPLES; i++)
 	{
-		GAME_SPU_DECODED_BUFFER[i] = 0;
+		SpuDecodedBuf[i] = 0;
 	}
 
 	SpuSetTransferMode(SPU_TRANSFER_BY_DMA);
 	SpuSetTransferCallback(CDSYS_SpuCallbackTransfer);
 	SpuSetIRQCallback(CDSYS_SpuCallbackIRQ);
 
-	CDSYS_CALLBACK_STATE->irqAddr = CDSYS_SPU_DECODED_IRQ_ADDR;
-	CDSYS_CALLBACK_STATE->unused_8008d700 = 0;
+	CDSYS_VOL_S32(irqAddr) = CDSYS_SPU_DECODED_IRQ_ADDR;
+	CDSYS_VOL_S32(unused_8008d700) = 0;
 
-	SpuSetIRQAddr(CDSYS_CALLBACK_STATE->irqAddr);
+	SpuSetIRQAddr(CDSYS_VOL_S32(irqAddr));
 	SpuSetIRQ(1);
 }
 
@@ -516,8 +546,8 @@ void CDSYS_SpuDisableIRQ(void)
 	SpuSetIRQCallback(0);
 	SpuSetTransferCallback(0);
 
-	GAME_XA_MAX_SAMPLE = 0;
-	GAME_XA_HISTORY_MAX = 0;
+	XA_MaxSampleVal = 0;
+	XA_MaxSampleValInArr = 0;
 }
 
 
@@ -529,42 +559,42 @@ internal s32 CDSYS_NativeGetXAFadeAmount(s32 fadeSteps)
 		fadeSteps = 1;
 	}
 
-	if (sdata->XA_VolumeDeduct <= 0)
+	if (XA_VolumeDeduct <= 0)
 	{
-		return sdata->XA_VolumeBitshift;
+		return XA_VolumeBitshift;
 	}
 
-	if (fadeSteps >= (sdata->XA_VolumeBitshift + sdata->XA_VolumeDeduct - 1) / sdata->XA_VolumeDeduct)
+	if (fadeSteps >= (XA_VolumeBitshift + XA_VolumeDeduct - 1) / XA_VolumeDeduct)
 	{
-		return sdata->XA_VolumeBitshift;
+		return XA_VolumeBitshift;
 	}
 
-	return sdata->XA_VolumeDeduct * fadeSteps;
+	return XA_VolumeDeduct * fadeSteps;
 }
 
 static void CDSYS_SaveMaxSample(int max)
 {
 	// save max for this block
-	sdata->XA_MaxSampleVal = max;
-	sdata->XA_MaxSampleValArr[sdata->XA_MaxSampleIndex] = max;
+	XA_MaxSampleVal = max;
+	XA_MaxSampleValArr[XA_MaxSampleIndex] = max;
 
 	// Cycle through ring buffer
-	sdata->XA_MaxSampleIndex++;
-	if (sdata->XA_MaxSampleIndex >= CDSYS_XA_MAX_SAMPLE_WINDOW)
+	XA_MaxSampleIndex++;
+	if (XA_MaxSampleIndex >= CDSYS_XA_MAX_SAMPLE_WINDOW)
 	{
-		sdata->XA_MaxSampleIndex = 0;
+		XA_MaxSampleIndex = 0;
 	}
 
-	if (sdata->XA_MaxSampleNumSaved < CDSYS_XA_MAX_SAMPLE_WINDOW)
+	if (XA_MaxSampleNumSaved < CDSYS_XA_MAX_SAMPLE_WINDOW)
 	{
-		sdata->XA_MaxSampleNumSaved++;
+		XA_MaxSampleNumSaved++;
 	}
 
 	// Find max of last 3 block maxes,
 	// as long as 3 blocks have already passed
-	sdata->XA_MaxSampleValInArr = 0;
-	int index = sdata->XA_MaxSampleIndex;
-	for (int i = sdata->XA_MaxSampleNumSaved; i > 0; i--)
+	XA_MaxSampleValInArr = 0;
+	int index = XA_MaxSampleIndex;
+	for (int i = XA_MaxSampleNumSaved; i > 0; i--)
 	{
 		index--;
 		if (index < 0)
@@ -572,9 +602,9 @@ static void CDSYS_SaveMaxSample(int max)
 			index = CDSYS_XA_MAX_SAMPLE_WINDOW - 1;
 		}
 
-		if (sdata->XA_MaxSampleValInArr < sdata->XA_MaxSampleValArr[index])
+		if (XA_MaxSampleValInArr < XA_MaxSampleValArr[index])
 		{
-			sdata->XA_MaxSampleValInArr = sdata->XA_MaxSampleValArr[index];
+			XA_MaxSampleValInArr = XA_MaxSampleValArr[index];
 		}
 	}
 }
@@ -584,7 +614,7 @@ void CDSYS_SpuGetMaxSampleAtOffset(int xaCurrOffset)
 	// NOTE(aalhendi): Retail reads decoded CD-XA samples from SPU IRQ
 	// buffers. Native XA is decoded by the native audio backend, so feed
 	// the same amplitude globals from the matching native PCM block.
-	if (sdata->boolUseDisc == 0)
+	if (boolUseDisc == 0)
 	{
 		CDSYS_SaveMaxSample(NativeAudio_GetXAMaxSampleAtOffset(xaCurrOffset));
 		return;
@@ -606,19 +636,19 @@ void CDSYS_SpuGetMaxSample(void)
 	max = 0;
 
 #if defined(CTR_NATIVE)
-	if (sdata->boolUseDisc == 0)
+	if (boolUseDisc == 0)
 	{
 		CDSYS_SaveMaxSample(NativeAudio_GetXAMaxSample());
 		return;
 	}
 #endif
 
-	if (sdata->boolUseDisc == 0)
+	if (boolUseDisc == 0)
 	{
 		return;
 	}
 
-	if (sdata->irqAddr == 0)
+	if (irqAddr == 0)
 	{
 		start = 0;
 		end = CDSYS_SPU_DECODED_HALF_SAMPLES;
@@ -632,7 +662,7 @@ void CDSYS_SpuGetMaxSample(void)
 	// absolute value, find max in block
 	for (i = start; i < end; i++)
 	{
-		rawSample = GAME_SPU_DECODED_BUFFER[i];
+		rawSample = SpuDecodedBuf[i];
 		sample = rawSample;
 		if (rawSample < 0)
 		{
@@ -647,25 +677,25 @@ void CDSYS_SpuGetMaxSample(void)
 	}
 
 	// save max for this block
-	CDSYS_CALLBACK_STATE->XA_MaxSampleVal = max;
-	GAME_XA_MAX_SAMPLE_HISTORY[GAME_XA_MAX_SAMPLE_INDEX] = CDSYS_CALLBACK_STATE->XA_MaxSampleVal;
+	CDSYS_VOL_S32(XA_MaxSampleVal) = max;
+	XA_MaxSampleValArr[XA_MaxSampleIndex] = CDSYS_VOL_S32(XA_MaxSampleVal);
 
 	// Cycle through ring buffer
-	GAME_XA_MAX_SAMPLE_INDEX++;
-	if (GAME_XA_MAX_SAMPLE_INDEX >= CDSYS_XA_MAX_SAMPLE_WINDOW)
+	XA_MaxSampleIndex++;
+	if (XA_MaxSampleIndex >= CDSYS_XA_MAX_SAMPLE_WINDOW)
 	{
-		GAME_XA_MAX_SAMPLE_INDEX = 0;
+		XA_MaxSampleIndex = 0;
 	}
 
-	if (GAME_XA_SAMPLE_COUNT < CDSYS_XA_MAX_SAMPLE_WINDOW)
+	if (XA_MaxSampleNumSaved < CDSYS_XA_MAX_SAMPLE_WINDOW)
 	{
-		GAME_XA_SAMPLE_COUNT++;
+		XA_MaxSampleNumSaved++;
 	}
 
 	// Find the maximum among the available blocks in the three-block history.
-	GAME_XA_HISTORY_MAX = 0;
-	i = GAME_XA_MAX_SAMPLE_INDEX;
-	index = GAME_XA_SAMPLE_COUNT;
+	XA_MaxSampleValInArr = 0;
+	i = XA_MaxSampleIndex;
+	index = XA_MaxSampleNumSaved;
 	if (index != 0)
 	{
 		for (index--; index != -1; index--)
@@ -676,9 +706,9 @@ void CDSYS_SpuGetMaxSample(void)
 				i = CDSYS_XA_MAX_SAMPLE_WINDOW - 1;
 			}
 
-			if (GAME_XA_HISTORY_MAX < GAME_XA_MAX_SAMPLE_HISTORY[i])
+			if (XA_MaxSampleValInArr < XA_MaxSampleValArr[i])
 			{
-				GAME_XA_HISTORY_MAX = GAME_XA_MAX_SAMPLE_HISTORY[i];
+				XA_MaxSampleValInArr = XA_MaxSampleValArr[i];
 			}
 		}
 	}
@@ -687,7 +717,7 @@ void CDSYS_SpuGetMaxSample(void)
 
 int CDSYS_XAGetNumTracks(int categoryID)
 {
-	if (sdata->boolUseDisc == 0)
+	if (boolUseDisc == 0)
 	{
 	no_tracks:
 		return 0;
@@ -697,7 +727,7 @@ int CDSYS_XAGetNumTracks(int categoryID)
 		goto no_tracks;
 	}
 
-	return sdata->ptrArray_numSongs[categoryID];
+	return ptrArray_numSongs[categoryID];
 }
 
 
@@ -714,12 +744,12 @@ int CDSYS_XASeek(b32 boolCdControl, int categoryID, int xaID)
 	s32 firstXaIndex;
 	s32 *positionsBase;
 
-	if (CDSYS_DISC_ENABLED == 0)
+	if (boolUseDisc == 0)
 	{
 		return 1;
 	}
 
-	if (sdata->bool_XnfLoaded == 0)
+	if (bool_XnfLoaded == 0)
 	{
 		return 0;
 	}
@@ -734,28 +764,28 @@ int CDSYS_XASeek(b32 boolCdControl, int categoryID, int xaID)
 		return 0;
 	}
 
-	if (sdata->discMode != DM_AUDIO)
+	if (discMode != DM_AUDIO)
 	{
 		CDSYS_SetMode_StreamAudio();
 	}
 
-	firstSong = sdata->ptrArray_firstSongIndex[categoryID];
+	firstSong = ptrArray_firstSongIndex[categoryID];
 	// Resolve the category's base before adding the track and XA-file indices.
-	CTR_PSX_LOAD_WORD_AFTER(xas, sdata->ptrArray_XaSize, firstSong);
+	CTR_PSX_LOAD_WORD_AFTER(xas, ptrArray_XaSize, firstSong);
 	xas += firstSong;
 	CTR_PSX_KEEP_VALUE_RELAXED(xas);
 	xas += xaID;
-	firstXa = CDSYS_CALLBACK_STATE->ptrArray_firstXaIndex;
+	firstXa = CDSYS_VOL_S32_PTR(ptrArray_firstXaIndex);
 	CTR_PSX_DEPEND_VALUE(xas, firstXa);
 	prefix = (u8)xas->XaPrefix;
 	CTR_PSX_LOAD_WORD_AFTER(firstXaIndex, firstXa[categoryID], prefix * sizeof(s32));
-	CTR_PSX_LOAD_WORD_AFTER(positionsBase, sdata->ptrArray_XaCdPos, firstXaIndex);
+	CTR_PSX_LOAD_WORD_AFTER(positionsBase, ptrArray_XaCdPos, firstXaIndex);
 	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(cdPositions, positionsBase, firstXaIndex * sizeof(s32));
 	sum = cdPositions[prefix];
 
 	CdIntToPos(sum, &loc);
 
-	CDSYS_CALLBACK_STATE->XA_State = XA_SEEKING;
+	CDSYS_VOL_XA_STATE = XA_SEEKING;
 	CTR_PSX_MEMORY_BARRIER();
 
 	com = CdlSeekP;
@@ -774,7 +804,7 @@ int CDSYS_XAGetTrackLength(int categoryID, int xaID)
 {
 	register struct XaSize *xas CTR_PSX_REGISTER("$3");
 	s32 firstSong;
-	if (CDSYS_DISC_ENABLED == 0)
+	if (boolUseDisc == 0)
 	{
 #if defined(CTR_NATIVE)
 		return NativeAudio_GetXATrackLength(categoryID, xaID);
@@ -782,7 +812,7 @@ int CDSYS_XAGetTrackLength(int categoryID, int xaID)
 		return 0;
 	}
 
-	if (sdata->bool_XnfLoaded == 0)
+	if (bool_XnfLoaded == 0)
 	{
 		return 0;
 	}
@@ -797,8 +827,8 @@ int CDSYS_XAGetTrackLength(int categoryID, int xaID)
 		return 0;
 	}
 
-	firstSong = sdata->ptrArray_firstSongIndex[categoryID];
-	CTR_PSX_LOAD_WORD_AFTER(xas, sdata->ptrArray_XaSize, firstSong);
+	firstSong = ptrArray_firstSongIndex[categoryID];
+	CTR_PSX_LOAD_WORD_AFTER(xas, ptrArray_XaSize, firstSong);
 	xas += firstSong;
 	CTR_PSX_KEEP_VALUE_RELAXED(xas);
 	xas += xaID;
@@ -824,7 +854,7 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 	register u8 *argument CTR_PSX_REGISTER("$5");
 	register u8 *result CTR_PSX_REGISTER("$6");
 
-	if (CDSYS_DISC_ENABLED == 0)
+	if (boolUseDisc == 0)
 	{
 #if defined(CTR_NATIVE)
 		int nativeVol = (categoryID == CDSYS_XA_TYPE_MUSIC) ? vol_Music : vol_Voice;
@@ -837,26 +867,26 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 			return 0;
 		}
 
-		sdata->XA_State = XA_PLAYING;
-		sdata->XA_Playing_Index = xaID;
-		sdata->XA_Playing_Category = categoryID;
-		sdata->XA_VolumeBitshift = nativeVol << CDSYS_XA_VOLUME_SHIFT;
-		sdata->XA_boolFinished = 0;
-		sdata->XA_CurrOffset = 0;
-		sdata->XA_MaxSampleIndex = 0;
-		sdata->XA_MaxSampleNumSaved = 0;
+		XA_State = XA_PLAYING;
+		XA_Playing_Index = xaID;
+		XA_Playing_Category = categoryID;
+		XA_VolumeBitshift = nativeVol << CDSYS_XA_VOLUME_SHIFT;
+		XA_boolFinished = 0;
+		XA_CurrOffset = 0;
+		XA_MaxSampleIndex = 0;
+		XA_MaxSampleNumSaved = 0;
 		for (int i = 0; i < CDSYS_XA_MAX_SAMPLE_WINDOW; i++)
 		{
-			sdata->XA_MaxSampleValArr[i] = 0;
+			XA_MaxSampleValArr[i] = 0;
 		}
-		sdata->XA_MaxSampleVal = 0;
-		sdata->XA_MaxSampleValInArr = 0;
+		XA_MaxSampleVal = 0;
+		XA_MaxSampleValInArr = 0;
 		return 1;
 #endif
 		return 1;
 	}
 
-	if (sdata->bool_XnfLoaded == 0)
+	if (bool_XnfLoaded == 0)
 	{
 		goto failed;
 	}
@@ -878,14 +908,14 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 		return 0;
 	}
 
-	if (sdata->discMode != DM_AUDIO)
+	if (discMode != DM_AUDIO)
 	{
 		CDSYS_SetMode_StreamAudio();
 	}
 
-	sdata->XA_State = XA_STARTING;
-	sdata->XA_Playing_Category = categoryID;
-	sdata->XA_Playing_Index = xaID;
+	XA_State = XA_STARTING;
+	XA_Playing_Category = categoryID;
+	XA_Playing_Index = xaID;
 	CTR_PSX_MEMORY_BARRIER();
 
 	// NOTE(aalhendi): Each volume branch opens its own absolute byte slot;
@@ -901,10 +931,10 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 		vol = vol_Voice << CDSYS_XA_VOLUME_SHIFT;
 	}
 
-	CDSYS_CALLBACK_STATE->XA_VolumeBitshift = vol;
-	SpuSetCommonCDVolume((s16)CDSYS_CALLBACK_STATE->XA_VolumeBitshift, (s16)CDSYS_CALLBACK_STATE->XA_VolumeBitshift);
+	CDSYS_VOL_S32(XA_VolumeBitshift) = vol;
+	SpuSetCommonCDVolume((s16)CDSYS_VOL_S32(XA_VolumeBitshift), (s16)CDSYS_VOL_S32(XA_VolumeBitshift));
 
-	xas = &sdata->ptrArray_XaSize[sdata->ptrArray_firstSongIndex[categoryID]];
+	xas = &ptrArray_XaSize[ptrArray_firstSongIndex[categoryID]];
 	CTR_PSX_KEEP_VALUE_RELAXED(xas);
 	xas += xaID;
 
@@ -914,18 +944,18 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 
 	loc = (CdlLOC *)&buf2[0];
 	CTR_PSX_KEEP_VALUE_RELAXED(loc);
-	firstXa = sdata->ptrArray_firstXaIndex;
+	firstXa = ptrArray_firstXaIndex;
 	CTR_PSX_DEPEND_VALUE(xas, firstXa);
 	prefix = (u8)xas->XaPrefix;
-	CTR_PSX_LOAD_WORD_AFTER(positionsBase, sdata->ptrArray_XaCdPos, prefix);
+	CTR_PSX_LOAD_WORD_AFTER(positionsBase, ptrArray_XaCdPos, prefix);
 	firstXaIndex = firstXa[categoryID];
 	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(cdPositions, positionsBase, firstXaIndex * sizeof(s32));
 	sum = cdPositions[prefix];
 	endPos = sum + xas->XaBytes;
 	argument = (u8 *)loc;
 	CTR_PSX_OBSERVE_VALUE(argument);
-	sdata->XA_StartPos = sum;
-	sdata->XA_EndPos = endPos;
+	XA_StartPos = sum;
+	XA_EndPos = endPos;
 	CTR_PSX_MEMORY_BARRIER();
 	CdIntToPos(sum, (CdlLOC *)argument);
 
@@ -938,14 +968,14 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 	CTR_PSX_OBSERVE_VALUE(argument);
 	CTR_PSX_OBSERVE_VALUE(result);
 
-	sdata->XA_MaxSampleVal = 0;
-	sdata->XA_MaxSampleValInArr = 0;
-	sdata->unused_8008d700 = 0;
+	XA_MaxSampleVal = 0;
+	XA_MaxSampleValInArr = 0;
+	unused_8008d700 = 0;
 
-	sdata->countPass_CdReadyCallback = 0;
-	sdata->countFail_CdReadyCallback = 0;
-	sdata->XA_CurrOffset = 0; // ND bug? Variable resuse?
-	sdata->countPass_CdTransferCallback = 0;
+	countPass_CdReadyCallback = 0;
+	countFail_CdReadyCallback = 0;
+	XA_CurrOffset = 0; // ND bug? Variable resuse?
+	countPass_CdTransferCallback = 0;
 	CTR_PSX_MEMORY_BARRIER();
 
 	if (CdControl(command, argument, result) == 1)
@@ -962,7 +992,7 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 		return 1;
 	}
 
-	sdata->XA_State = XA_IDLE;
+	XA_State = XA_IDLE;
 	CTR_PSX_MEMORY_BARRIER();
 failed:
 	return 0;
@@ -971,58 +1001,58 @@ failed:
 
 void CDSYS_XAPauseRequest()
 {
-	if (sdata->boolUseDisc == 0)
+	if (boolUseDisc == 0)
 	{
 #if defined(CTR_NATIVE)
-		if ((sdata->XA_State >= XA_STARTING) && (sdata->XA_State <= XA_PLAYING))
+		if ((XA_State >= XA_STARTING) && (XA_State <= XA_PLAYING))
 		{
-			sdata->XA_State = XA_FADING;
-			sdata->XA_VolumeDeduct = CDSYS_XA_FADE_VOLUME_STEP;
+			XA_State = XA_FADING;
+			XA_VolumeDeduct = CDSYS_XA_FADE_VOLUME_STEP;
 		}
 #endif
 		return;
 	}
-	if (sdata->bool_XnfLoaded == 0)
+	if (bool_XnfLoaded == 0)
 	{
 		return;
 	}
-	if (CDSYS_CALLBACK_STATE->XA_State != XA_PLAYING)
+	if (CDSYS_VOL_XA_STATE != XA_PLAYING)
 	{
 		CTR_PSX_MEMORY_BARRIER();
-		if (CDSYS_CALLBACK_STATE->XA_State != XA_STARTING)
+		if (CDSYS_VOL_XA_STATE != XA_STARTING)
 		{
 			return;
 		}
 	}
 
-	sdata->XA_State = XA_FADING;
-	sdata->XA_VolumeDeduct = CDSYS_XA_FADE_VOLUME_STEP;
+	XA_State = XA_FADING;
+	XA_VolumeDeduct = CDSYS_XA_FADE_VOLUME_STEP;
 }
 
 
 void CDSYS_XAPauseForce()
 {
-	if (CDSYS_DISC_ENABLED == 0)
+	if (boolUseDisc == 0)
 	{
 #if defined(CTR_NATIVE)
 		NativeAudio_StopXA();
-		sdata->XA_boolFinished = 0;
-		sdata->XA_State = XA_IDLE;
-		sdata->XA_PauseFrame = sdata->gGT->frameTimer_MainFrame_ResetDB;
+		XA_boolFinished = 0;
+		XA_State = XA_IDLE;
+		XA_PauseFrame = sdata->gGT->frameTimer_MainFrame_ResetDB;
 #endif
 		return;
 	}
-	if (sdata->bool_XnfLoaded == 0)
+	if (bool_XnfLoaded == 0)
 	{
 		return;
 	}
-	if (sdata->XA_State == XA_IDLE)
+	if (XA_State == XA_IDLE)
 	{
 		return;
 	}
 
-	sdata->XA_boolFinished = 0;
-	sdata->XA_State = XA_IDLE;
+	XA_boolFinished = 0;
+	XA_State = XA_IDLE;
 	CTR_PSX_MEMORY_BARRIER();
 
 	SpuSetIRQ(0);
@@ -1030,7 +1060,7 @@ void CDSYS_XAPauseForce()
 
 	CdControl(CdlPause, 0, 0);
 
-	sdata->XA_PauseFrame = GAME_TRACKER->frameTimer_MainFrame_ResetDB;
+	XA_PauseFrame = GAME_TRACKER->frameTimer_MainFrame_ResetDB;
 }
 
 
@@ -1039,14 +1069,14 @@ void CDSYS_XAPauseAtEnd()
 // NOTE(aalhendi): Native services no-disc playback here; retail checks the
 // shared finished flag directly, including when disc use is disabled.
 #if defined(CTR_NATIVE)
-	if (sdata->boolUseDisc == 0)
+	if (boolUseDisc == 0)
 	{
 		int xaPlaying = NativeAudio_IsXAPlaying();
 		int fadeSteps = 0;
 
 		if (xaPlaying != 0)
 		{
-			int prevOffset = sdata->XA_CurrOffset;
+			int prevOffset = XA_CurrOffset;
 			int currOffset = NativeAudio_GetXACurrOffset();
 			int firstOffset = -1;
 
@@ -1060,7 +1090,7 @@ void CDSYS_XAPauseAtEnd()
 				fadeSteps = currOffset - prevOffset;
 			}
 
-			if (sdata->XA_MaxSampleNumSaved == 0)
+			if (XA_MaxSampleNumSaved == 0)
 			{
 				firstOffset = currOffset;
 			}
@@ -1082,43 +1112,43 @@ void CDSYS_XAPauseAtEnd()
 				CDSYS_SpuGetMaxSampleAtOffset(offset);
 			}
 
-			sdata->XA_CurrOffset = currOffset;
+			XA_CurrOffset = currOffset;
 		}
 
-		if (sdata->XA_State == XA_FADING)
+		if (XA_State == XA_FADING)
 		{
-			sdata->XA_VolumeBitshift -= CDSYS_NativeGetXAFadeAmount(fadeSteps);
-			if (sdata->XA_VolumeBitshift <= 0)
+			XA_VolumeBitshift -= CDSYS_NativeGetXAFadeAmount(fadeSteps);
+			if (XA_VolumeBitshift <= 0)
 			{
-				sdata->XA_VolumeBitshift = 0;
+				XA_VolumeBitshift = 0;
 				NativeAudio_StopXA();
-				sdata->XA_boolFinished = 0;
-				sdata->XA_State = XA_IDLE;
-				sdata->XA_MaxSampleVal = 0;
-				sdata->XA_MaxSampleValInArr = 0;
-				sdata->XA_PauseFrame = sdata->gGT->frameTimer_MainFrame_ResetDB;
+				XA_boolFinished = 0;
+				XA_State = XA_IDLE;
+				XA_MaxSampleVal = 0;
+				XA_MaxSampleValInArr = 0;
+				XA_PauseFrame = sdata->gGT->frameTimer_MainFrame_ResetDB;
 			}
 			else
 			{
-				NativeAudio_SetXAVolume((s16)sdata->XA_VolumeBitshift, (s16)sdata->XA_VolumeBitshift);
+				NativeAudio_SetXAVolume((s16)XA_VolumeBitshift, (s16)XA_VolumeBitshift);
 			}
 		}
 		else if (xaPlaying == 0)
 		{
-			if (sdata->XA_State != XA_IDLE)
+			if (XA_State != XA_IDLE)
 			{
-				sdata->XA_PauseFrame = sdata->gGT->frameTimer_MainFrame_ResetDB;
+				XA_PauseFrame = sdata->gGT->frameTimer_MainFrame_ResetDB;
 			}
-			sdata->XA_State = XA_IDLE;
-			sdata->XA_MaxSampleVal = 0;
-			sdata->XA_MaxSampleValInArr = 0;
+			XA_State = XA_IDLE;
+			XA_MaxSampleVal = 0;
+			XA_MaxSampleValInArr = 0;
 		}
 		return;
 	}
 #endif
 
 	// wait until IRQ says XA is finished
-	if (CDSYS_FINISHED == 0)
+	if (XA_boolFinished == 0)
 	{
 		return;
 	}

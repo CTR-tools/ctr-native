@@ -59,7 +59,6 @@
 #define AH_MASK_CAM_ROT_START      ah_maskCamRotStart
 #define AH_MASK_FRAME_CURR         ah_maskFrameCurr
 #define AH_MASK_DELAY              ah_maskDelay
-#define AH_MASK_XA_STATE           ah_maskXAState
 #define AH_MASK_EYE                ah_maskEye
 #define AH_MASK_LOOK               ah_maskLook
 #define AH_MASK_SPAWN_EMITTERS     ah_maskSpawnEmitters
@@ -168,7 +167,6 @@ extern __typeof__(D232.maskCamPosStart) ah_maskCamPosStart asm("D232+1924");
 extern __typeof__(D232.maskCamRotStart) ah_maskCamRotStart asm("D232+1932");
 extern __typeof__(D232.maskFrameCurr) ah_maskFrameCurr asm("D232+1084");
 extern __typeof__(D232.maskWarppadDelayFrames) ah_maskDelay asm("D232+1940");
-extern __typeof__(sdata->XA_State) ah_maskXAState asm("sdata_static+1948");
 extern __typeof__(D232.eyePos) ah_maskEye asm("D232+1860");
 extern __typeof__(D232.lookAtPos) ah_maskLook asm("D232+1868");
 extern __typeof__(D232.emSet_maskSpawn) ah_maskSpawnEmitters asm("D232+1088");

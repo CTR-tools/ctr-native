@@ -79,7 +79,7 @@ void VehTalkMask_ThTick(struct Thread *t)
 
 ModelSelected:
 
-	xaSamplePeak = VEH_XA_MAX_SAMPLE_VALUE;
+	xaSamplePeak = XA_MaxSampleValInArr;
 	scale = (mhObj->scale * modelScale) >> TALK_MASK_SCALE_SHIFT;
 	sdata->talkMaskXASamplePeak = xaSamplePeak;
 	mhInst->scale.z = scale;
@@ -224,7 +224,7 @@ void VehTalkMask_PlayXA(struct Instance *i, s32 id)
 
 b32 VehTalkMask_boolNoXA(void)
 {
-	return VEH_XA_STATE == 0;
+	return XA_State == 0;
 }
 
 void VehTalkMask_End(void)

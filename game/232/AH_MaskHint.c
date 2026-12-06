@@ -319,7 +319,7 @@ void AH_MaskHint_Update(void)
 	{
 		s32 timer4096;
 	case 0:
-		if (AH_MASK_XA_STATE != 0)
+		if (XA_State != 0)
 		{
 			return;
 		}

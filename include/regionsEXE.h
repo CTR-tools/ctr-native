@@ -2991,107 +2991,8 @@ struct sData
 	// 8008d6a4
 	char unk_paddingAfterKartSpawn[0x8];
 
-	// 8008d6ac
-	// stream audio, or stream data
-	int discMode;
-
-	// ----------------------------
-
-	// 8008d6b0
-	// 0 for parallel port
-	// 1 for CD
-	int boolUseDisc;
-
-	// 8008d6b4
-	int bool_XnfLoaded;
-
-	// 8008d6b8
-	// = 0, most of the time
-	// = 1, finished, set on IRQ
-	int XA_boolFinished;
-
-	// 8008d6bc
-	int XA_MaxSampleIndex;
-
-	// 8008d6c0
-	int XA_MaxSampleNumSaved;
-
-	// 8008d6c4
-	int irqAddr;
-
-	// 8008d6c8
-	int XA_VolumeDeduct;
-
-	// 8008d6cc
-	int *ptrArray_numSongs;
-
-	// 8008d6d0
-	int *ptrArray_firstSongIndex;
-
-	// 8008d6d4
-	int XA_CurrPos;
-
-	// 8008d6d8
-	int countPass_CdTransferCallback;
-
-	// 8008d6dc
-	int xa_numTypes;
-
-	// 8008d6e0
-	int XA_Playing_Index; // 0 - 99
-
-	// 8008d6e4
-	int XA_Playing_Category; // 0 - 4
-
-	// 8008d6e8
-	struct XaSize *ptrArray_XaSize;
-
-	// 8008d6ec
-	int XA_PauseFrame;
-
-	// 8008d6f0
-	int XA_StartPos;
-
-	// 8008d6f4
-	int XA_MaxSampleValInArr;
-
-	// 8008d6f8
-	int XA_CurrOffset;
-
-	// 8008d6fc
-	int *ptrArray_NumXAs;
-
-	// 8008d700
-	int unused_8008d700;
-
-	// 8008d704
-	int countPass_CdReadyCallback;
-
-	// 8008d708
-	XAState XA_State;
-
-	// 8008d70c
-	int XA_VolumeBitshift;
-
-	// 8008d710
-	int XA_EndPos;
-
-	// 8008d714
-	int XA_MaxSampleVal;
-
-	// 8008d718
-	int *ptrArray_XaCdPos; // maybe should be `struct XaSize*`?
-
-	// 8008d71c
-	int *ptrArray_firstXaIndex;
-
-	// 8008d720
-	// count fails of CdSyncCallback
-	int countFail_CdSyncCallback;
-
-	// 8008d724
-	// count fails of CdReadyCallback
-	int countFail_CdReadyCallback;
+	// 8008d6ac..8008d727: extracted to CDSYS.c small-data block
+	u8 pad_8008d6ac_cdsysSmallData[0x7c];
 
 	// 8008d728: extracted to MainInit.c doorAccessFlags
 	u8 pad_8008d728_doorAccessFlags[4];
@@ -3213,67 +3114,8 @@ struct sData
 	// 8008d7ed
 	char boolCanPlayWrongWaySFX;
 
-	// 8008d7ee
-	s16 voicelineCooldown;
-
-	// 8008d7f0: extracted to HOWL_AudioState.c audioState
-	u8 pad_8008d7f0_audioState[2];
-
-	// 8008d7f2
-	s16 desiredXA_RaceIntroIndex;
-
-	// 8008d7f4
-	// unused, would have changed the Final Lap XA,
-	// (at least assumed? its between Intro and End?)
-	int desiredXA_FinalLapIndex;
-
-	// 8008d7f8
-	s16 desiredXA_RaceEndIndex;
-
-	// 8008d7fa: extracted to HOWL_AudioState.c nTropyVoiceCount
-	u8 pad_8008d7fa_nTropyVoiceCount[2];
-
-	// 8008d7fc
-	u8 boolNeedXASeek;
-	u8 _pad_boolNeedXASeek[3];
-
-	// 8008d800 -- end of sData (due to alignment)
-	int bankCount;
-
-	// 8008d804
-	int bankPodiumStage;
-
-	// 8008d808 (1)
-	// Loads bank 54 (0x36); retail accesses one byte and leaves the following padding untouched.
-	u8 bankLoad54;
-	u8 _pad_bankLoad54[3];
-
-	// 8008d80c: extracted to HOWL_Music.c cseqBoolPlay
-	u8 pad_8008d80c_cseqBoolPlay[4];
-
-	// 8008d810
-	// definitely unsigned, we can tell from assembly
-	// in Music_LowerVolume and Music_RaiseVolume
-	u32 cseqHighestIndex;
-
-	// 8008d814
-	int cseqTempo;
-
-
-	// 8008d818 -- FUN_8002dc4c
-	int audioDefaults[9]; // maybe should be `char*[]` instead of `int[]`
-
-	// 8008d818
-	// array of 8 (ai engine?)
-
-	// 8008d820
-	// array of 8
-
-	// 8008d828
-	// array of 8
-
-	// 8008d830
-	// 8008d835 audio state
+	// 8008d7ee..8008d83b: extracted to HOWL_*.c small-data globals
+	u8 pad_8008d7ee_howlTailSmallData[0x4e];
 
 	// 8008d83c usaRetil
 	s16 levelLOD;
@@ -3530,23 +3372,8 @@ struct sData
 	// 8008da28
 	MATRIX rotXZ;
 
-	// 8008da48..8008dd27: extracted to BOTS.c / CAM.c difficulty, nav, and collision buffers
-	u8 pad_8008da48_botsAndCollBss[0x2e0];
-
-
-	// 8008dd28
-	// Decoded CD left/right channels, each containing 512 signed samples.
-	s16 SpuDecodedBuf[0x400];
-
-	// 8008E528
-	// 400 bytes, 100 ints
-	int unused400[100];
-
-	// 8008e6b8 (half of a CdlFILE struct)
-	CdlLOC cdlFile_CdReady[4];
-
-	// 8008e6c8 array of 3 ints
-	int XA_MaxSampleValArr[3];
+	// 8008da48..8008e6d3: extracted to BOTS.c / CAM.c / CDSYS.c BSS buffers
+	u8 pad_8008da48_botsCollCdsysBss[0xc8c];
 
 
 	// 8008e6d4

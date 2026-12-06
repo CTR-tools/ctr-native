@@ -24,7 +24,6 @@
 #define MAIN_SOUND_PAUSED   (sdata->boolSoundPaused)
 #define MAIN_S_NDI_WORD     (*(const u32 *)sdata->s_ndi_needToRename)
 #define MAIN_PAUSE_STATE    (sdata->pause_state)
-#define MAIN_XA_STATE       (sdata->XA_State)
 #define MAIN_FRAME_COUNTER  (sdata->frameCounter)
 #define MAIN_MENU_STATE     (sdata->mainMenuState)
 #endif
@@ -220,7 +219,7 @@ static inline void Main_StateZeroBody(void)
 	// "Start your engines, for Sony Computer..."
 	CDSYS_XAPlay(CDSYS_XA_TYPE_EXTRA, 0x50);
 
-	while (MAIN_XA_STATE != 0)
+	while (XA_State != 0)
 	{
 #ifdef CTR_NATIVE
 		// NOTE(aalhendi): Retail hardware interrupts keep XA/audio moving while

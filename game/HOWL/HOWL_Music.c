@@ -1,6 +1,13 @@
 #include <common.h>
 
+s32 bankCount CTR_PSX_MATCH_SECTION(".sbss.bankCount") = 0;
+s32 bankPodiumStage CTR_PSX_MATCH_SECTION(".sbss.bankPodiumStage") = 0;
+u8 bankLoad54 CTR_PSX_MATCH_SECTION(".sbss.bankLoad54") = 0;
 s32 cseqBoolPlay CTR_PSX_MATCH_SECTION(".sbss.cseqBoolPlay") = 0;
+u32 cseqHighestIndex CTR_PSX_MATCH_SECTION(".sbss.cseqHighestIndex") = 0;
+s32 cseqTempo CTR_PSX_MATCH_SECTION(".sbss.cseqTempo") = 0;
+u8 musicLoadInProgress CTR_PSX_MATCH_SECTION(".sbss.musicLoadInProgress") = 0;
+u8 musicLoadStage CTR_PSX_MATCH_SECTION(".sbss.musicLoadStage") = 0;
 
 void Music_SetIntro(void)
 {
@@ -8,7 +15,7 @@ void Music_SetIntro(void)
 	// NOTE(aalhendi): Retail prepares the bank ID before clearing the one-byte loading state.
 	register int bankID CTR_PSX_REGISTER("$4") = 33;
 
-	*(u8 *)&sdata->audioDefaults[7] = 0;
+	musicLoadInProgress = 0;
 	CTR_PSX_MEMORY_BARRIER();
 
 	Bank_Load(bankID, &thisBank);
@@ -60,18 +67,18 @@ void Music_LoadBanks(void)
 	}
 
 	// NOTE(aalhendi): Publish the bank state before preparing the load call.
-	((u8 *)&sdata->audioDefaults[7])[0] = 0;
-	CTR_PSX_OBSERVE_MEMORY(((u8 *)&sdata->audioDefaults[7])[0]);
+	musicLoadInProgress = 0;
+	CTR_PSX_OBSERVE_MEMORY(musicLoadInProgress);
 
 	Bank_Load(bankID, &thisBank);
 
 	// loading state of song (one byte)
-	((u8 *)&sdata->audioDefaults[7])[1] = 3;
-	CTR_PSX_OBSERVE_MEMORY(((u8 *)&sdata->audioDefaults[7])[1]);
+	musicLoadStage = 3;
+	CTR_PSX_OBSERVE_MEMORY(musicLoadStage);
 	return;
 
 normalBanks:
-	if (((u8 *)&sdata->audioDefaults[7])[0] != 0)
+	if (musicLoadInProgress != 0)
 	{
 		Bank_DestroyUntilIndex(0);
 	}
@@ -79,13 +86,13 @@ normalBanks:
 	{
 		Bank_DestroyAll();
 		Bank_Load(0, &thisBank);
-		((u8 *)&sdata->audioDefaults[7])[0] = 1;
+		musicLoadInProgress = 1;
 	}
 
 	// loading state of song (one byte)
 	// NOTE(aalhendi): Both normal-bank paths join before this stage write.
-	CTR_PSX_OBSERVE_MEMORY(((u8 *)&sdata->audioDefaults[7])[1]);
-	((u8 *)&sdata->audioDefaults[7])[1] = 0;
+	CTR_PSX_OBSERVE_MEMORY(musicLoadStage);
+	musicLoadStage = 0;
 	return;
 }
 
@@ -100,12 +107,12 @@ u32 Music_AsyncParseBanks(void)
 	u8 podiumModel;
 
 	// NOTE(aalhendi): The entry binding preserves the early byte load; later reads use the shared storage.
-	if (GAME_MUSIC_LOAD_STAGE_INITIAL == 5)
+	if (musicLoadStage == 5)
 	{
 		return 1;
 	}
 
-	switch (((u8 *)&sdata->audioDefaults[7])[1])
+	switch (musicLoadStage)
 	{
 	// Finish the previous bank, then start the level FX bank.
 	case 0:
@@ -160,10 +167,11 @@ u32 Music_AsyncParseBanks(void)
 			goto PARSE_FINISH;
 		gGT = GAME_TRACKER;
 		level = gGT->levelID;
-		sdata->bankCount = 0;
-		sdata->bankPodiumStage = 0;
-		sdata->bankLoad54 = 0;
-		CTR_PSX_OBSERVE_MEMORY(sdata->bankLoad54);
+		CTR_PSX_OBSERVE_VALUE(level);
+		bankCount = 0;
+		bankPodiumStage = 0;
+		bankLoad54 = 0;
+		CTR_PSX_OBSERVE_MEMORY(bankLoad54);
 		if (level >= GEM_STONE_VALLEY)
 			goto DEFAULT_DRIVERS_DONE;
 		mode = gGT->gameMode1;
@@ -178,7 +186,7 @@ u32 Music_AsyncParseBanks(void)
 		LOAD_DEFAULT8:
 		{
 			Bank_Load(54, &thisBank);
-			sdata->bankLoad54 = 1;
+			bankLoad54 = 1;
 		}
 		DEFAULT_DRIVERS_DONE:
 			nextStage = 2;
@@ -205,7 +213,7 @@ u32 Music_AsyncParseBanks(void)
 			if (!CTR_PSX_AND_MASK_NONZERO(modeBits, ADVENTURE_CUP, mode) || gGT->cup.cupID != 4)
 				goto ORDINARY_PLAYERS;
 			{
-				s32 characterIndex = sdata->bankCount;
+				s32 characterIndex = bankCount;
 				if (characterIndex < 5)
 				{
 					register u16 *character CTR_PSX_REGISTER("$2");
@@ -232,13 +240,13 @@ u32 Music_AsyncParseBanks(void)
 			u16 *character;
 			s16 *characterBase;
 			struct GameTracker *playerGT = GAME_TRACKER_RELOAD();
-			characterIndex = sdata->bankCount;
+			characterIndex = bankCount;
 			if (characterIndex >= playerGT->numPlyrCurrGame)
 			{
 				nextStage = 3;
 				goto STORE_STAGE;
 			}
-			if (sdata->bankLoad54 != 0 && GAME_CHARACTER_IDS[characterIndex] < PINSTRIPE)
+			if (bankLoad54 != 0 && GAME_CHARACTER_IDS[characterIndex] < PINSTRIPE)
 				goto CHARACTER_DONE;
 			characterBase = GAME_CHARACTER_IDS;
 			character = (u16 *)&characterBase[characterIndex];
@@ -253,16 +261,16 @@ u32 Music_AsyncParseBanks(void)
 		}
 		else if ((u32)level - GEM_STONE_VALLEY < INTRO_RACE_TODAY - GEM_STONE_VALLEY)
 		{
-			if (sdata->bankCount == 0)
+			if (bankCount == 0)
 			{
-				if (sdata->bankLoad54 != 0 || GAME_CHARACTER_IDS[0] >= PINSTRIPE)
+				if (bankLoad54 != 0 || GAME_CHARACTER_IDS[0] >= PINSTRIPE)
 					goto CHARACTER_DONE;
 				bankID = (u16)(GAME_CHARACTER_IDS[0] + 0x37);
 				bank = &thisBank;
 				Bank_Load(bankID, bank);
 			CHARACTER_DONE:
-				sdata->bankCount++;
-				CTR_PSX_OBSERVE_MEMORY(sdata->bankCount);
+				bankCount++;
+				CTR_PSX_OBSERVE_MEMORY(bankCount);
 				goto PARSE_FINISH;
 			}
 			if (gGT->podiumRewardID == NOFUNC)
@@ -270,7 +278,7 @@ u32 Music_AsyncParseBanks(void)
 				nextStage = 3;
 				goto STORE_STAGE;
 			}
-			if ((mode = sdata->bankPodiumStage) == 0)
+			if ((mode = bankPodiumStage) == 0)
 			{
 				podiumModel = gGT->podium_modelIndex_First;
 				bank = &thisBank;
@@ -299,8 +307,8 @@ u32 Music_AsyncParseBanks(void)
 			}
 			Bank_Load((u16)(podiumModel - 88), bank);
 		PODIUM_DONE:
-			sdata->bankPodiumStage++;
-			CTR_PSX_OBSERVE_MEMORY(sdata->bankPodiumStage);
+			bankPodiumStage++;
+			CTR_PSX_OBSERVE_MEMORY(bankPodiumStage);
 			goto PARSE_FINISH;
 		}
 		nextStage = 3;
@@ -363,17 +371,17 @@ u32 Music_AsyncParseBanks(void)
 		goto PARSE_FINISH;
 	}
 STORE_STAGE:
-	((u8 *)&sdata->audioDefaults[7])[1] = nextStage;
+	musicLoadStage = nextStage;
 PARSE_FINISH:
-	return ((u8 *)&sdata->audioDefaults[7])[1] == 5;
+	return musicLoadStage == 5;
 }
 
 void Music_SetDefaults(void)
 {
 	// no music playing
 	cseqBoolPlay = false;
-	sdata->cseqHighestIndex = -1;
-	sdata->cseqTempo = 0;
+	cseqHighestIndex = -1;
+	cseqTempo = 0;
 	// NOTE(aalhendi): Retail leaves the return delay slot empty after these stores.
 	CTR_PSX_MEMORY_BARRIER();
 }
@@ -391,25 +399,25 @@ void Music_Adjust(u32 songID, s32 newTempo, struct SongSet *set, u32 songSetActi
 	// NOTE(aalhendi): The entry binding keeps the playing-state load before the stack frame.
 	if (cseqBoolPlay != 0)
 	{
-		u32 currentSong = sdata->cseqHighestIndex;
+		u32 currentSong = cseqHighestIndex;
 		if (currentSong != (u16)rawSong)
 		{
-			CseqMusic_Stop(sdata->cseqHighestIndex);
+			CseqMusic_Stop(cseqHighestIndex);
 		}
-		else if (sdata->cseqTempo != newTempo)
+		else if (cseqTempo != newTempo)
 		{
 			CseqMusic_ChangeTempo((u16)rawSong, newTempo);
-			sdata->cseqTempo = newTempo;
+			cseqTempo = newTempo;
 		}
 	}
 
 	selectedSong = (u16)rawSong;
-	if (sdata->cseqHighestIndex != selectedSong)
+	if (cseqHighestIndex != selectedSong)
 	{
 		CseqMusic_Start(selectedSong, newTempo, set, songSetActiveBits, 1);
 		cseqBoolPlay = true;
-		sdata->cseqHighestIndex = selectedSong;
-		sdata->cseqTempo = newTempo;
+		cseqHighestIndex = selectedSong;
+		cseqTempo = newTempo;
 	}
 }
 
@@ -419,13 +427,13 @@ void Music_LowerVolume(void)
 	if (cseqBoolPlay != 0)
 	{
 		// NOTE(aalhendi): Retail loads the song argument in each volume arm before their shared call.
-		if ((sdata->cseqHighestIndex - 1u) < 2u)
+		if ((cseqHighestIndex - 1u) < 2u)
 		{
-			CseqMusic_ChangeVolume((u16)sdata->cseqHighestIndex, 150, 8);
+			CseqMusic_ChangeVolume((u16)cseqHighestIndex, 150, 8);
 		}
 		else
 		{
-			CseqMusic_ChangeVolume((u16)sdata->cseqHighestIndex, 90, 8);
+			CseqMusic_ChangeVolume((u16)cseqHighestIndex, 90, 8);
 		}
 	}
 }
@@ -435,13 +443,13 @@ void Music_RaiseVolume(void)
 {
 	if (cseqBoolPlay != 0)
 	{
-		if ((sdata->cseqHighestIndex - 1u) < 2u)
+		if ((cseqHighestIndex - 1u) < 2u)
 		{
-			CseqMusic_ChangeVolume((u16)sdata->cseqHighestIndex, 255, 8);
+			CseqMusic_ChangeVolume((u16)cseqHighestIndex, 255, 8);
 		}
 		else
 		{
-			CseqMusic_ChangeVolume((u16)sdata->cseqHighestIndex, 190, 8);
+			CseqMusic_ChangeVolume((u16)cseqHighestIndex, 190, 8);
 		}
 	}
 }
@@ -451,7 +459,7 @@ void Music_Restart(void)
 	// if cseq music is playing
 	if (cseqBoolPlay != 0)
 	{
-		CseqMusic_Restart(sdata->cseqHighestIndex, 8);
+		CseqMusic_Restart(cseqHighestIndex, 8);
 	}
 }
 
@@ -463,10 +471,10 @@ void Music_Stop(void)
 		return;
 	}
 
-	CseqMusic_Stop(sdata->cseqHighestIndex & 0xffff);
+	CseqMusic_Stop(cseqHighestIndex & 0xffff);
 
 	cseqBoolPlay = 0;
-	sdata->cseqHighestIndex = -1;
+	cseqHighestIndex = -1;
 }
 
 void Music_Start(u32 songID)
@@ -474,7 +482,7 @@ void Music_Start(u32 songID)
 	cseqBoolPlay = true;
 
 	// set highest song index
-	sdata->cseqHighestIndex = songID & 0xffff;
+	cseqHighestIndex = songID & 0xffff;
 	// NOTE(aalhendi): Keep the final store before retail's empty return delay slot.
 	CTR_PSX_MEMORY_BARRIER();
 }
@@ -484,7 +492,7 @@ void Music_End(void)
 	cseqBoolPlay = false;
 
 	// no songs are playing
-	sdata->cseqHighestIndex = -1;
+	cseqHighestIndex = -1;
 	// NOTE(aalhendi): Keep the final store before retail's empty return delay slot.
 	CTR_PSX_MEMORY_BARRIER();
 }
@@ -498,5 +506,5 @@ u32 Music_GetHighestSongPlayIndex(void)
 	// "could" be 2 from [2] (menu aku),
 	// but the game never sets it
 
-	return sdata->cseqHighestIndex;
+	return cseqHighestIndex;
 }

@@ -264,8 +264,8 @@ static inline int VehPhysCrash_LastFeedbackFrame(void)
 	register u32 page CTR_PSX_REGISTER("$2");
 	register int frame CTR_PSX_REGISTER("$2");
 
-	CTR_PSX_LOAD_SYMBOL_PAGE(page, VEH_LAST_FEEDBACK_FRAME_ASM_NAME);
-	CTR_PSX_LOAD_WORD_FROM_PAGE(frame, page, VEH_LAST_FEEDBACK_FRAME_ASM_NAME, sdata->audioDefaults[8]);
+	CTR_PSX_LOAD_SYMBOL_PAGE(page, "lastFeedbackFrame");
+	CTR_PSX_LOAD_WORD_FROM_PAGE(frame, page, "lastFeedbackFrame", lastFeedbackFrame);
 	CTR_PSX_BIND_VALUE_CLOBBER(frame, "$18");
 	return frame;
 }
@@ -273,18 +273,18 @@ static inline int VehPhysCrash_LastFeedbackFrame(void)
 static inline void VehPhysCrash_RecordFeedbackFrame(void)
 {
 #if defined(CTR_NATIVE)
-	sdata->audioDefaults[8] = VehPhysCrash_CurrentFrame();
+	lastFeedbackFrame = VehPhysCrash_CurrentFrame();
 #else
-	// NOTE(aalhendi): Retail addresses this aliased audioDefaults slot
-	// absolutely and reuses v0 for both the tracker pointer and frame value.
+	// NOTE(aalhendi): Retail addresses lastFeedbackFrame absolutely and reuses
+	// v0 for both the tracker pointer and frame value.
 	register struct GameTracker *gameTracker CTR_PSX_REGISTER("$2");
 	register int currentFrame CTR_PSX_REGISTER("$2");
 	register u32 page CTR_PSX_REGISTER("$1");
 
 	VEH_LOAD_GAME_TRACKER(gameTracker);
 	currentFrame = gameTracker->frameTimer_MainFrame_ResetDB;
-	CTR_PSX_LOAD_SYMBOL_PAGE(page, VEH_LAST_FEEDBACK_FRAME_ASM_NAME);
-	__asm__ volatile("sw %0,%%lo(" VEH_LAST_FEEDBACK_FRAME_ASM_NAME ")(%1)" : : "r"(currentFrame), "r"(page) : "memory");
+	CTR_PSX_LOAD_SYMBOL_PAGE(page, "lastFeedbackFrame");
+	__asm__ volatile("sw %0,%%lo(lastFeedbackFrame)(%1)" : : "r"(currentFrame), "r"(page) : "memory");
 #endif
 }
 

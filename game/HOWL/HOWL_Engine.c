@@ -1,10 +1,11 @@
 #include <common.h>
 
+s32 engineAudioDefaults[2] CTR_PSX_MATCH_SECTION(".bss.engineAudioDefaults") = {0};
+s32 engineDistanceDefaults[2] CTR_PSX_MATCH_SECTION(".bss.engineDistanceDefaults") = {0};
+s32 enginePanDefaults[2] CTR_PSX_MATCH_SECTION(".bss.enginePanDefaults") = {0};
+
 #ifndef GAME_ENGINE_DISTORTIONS
-#define GAME_ENGINE_DISTORTIONS       (data.distortConst_Engine)
-#define GAME_ENGINE_AUDIO_DEFAULTS    (sdata->audioDefaults)
-#define GAME_ENGINE_DISTANCE_DEFAULTS (&sdata->audioDefaults[2])
-#define GAME_ENGINE_PAN_DEFAULTS      (&sdata->audioDefaults[4])
+#define GAME_ENGINE_DISTORTIONS (data.distortConst_Engine)
 #endif
 
 // Initialize car engine audio system for one driver
@@ -565,7 +566,7 @@ void EngineSound_AI(struct Driver *ai, struct Driver *cameraDriver, int slotInde
 	}
 	{
 		s32 *slot;
-		slot = &GAME_ENGINE_AUDIO_DEFAULTS[slotIndex];
+		slot = &engineAudioDefaults[slotIndex];
 		volume = EngineSound_VolumeAdjust(volume, *slot, 10);
 		*slot = volume;
 	}
@@ -707,11 +708,11 @@ void EngineSound_NearestAIs(void)
 				lr = -0x100 - lr;
 			}
 			lr += 0x80;
-			lr = EngineSound_VolumeAdjust(lr, GAME_ENGINE_PAN_DEFAULTS[slotIndex], 10);
-			GAME_ENGINE_PAN_DEFAULTS[slotIndex] = lr;
+			lr = EngineSound_VolumeAdjust(lr, enginePanDefaults[slotIndex], 10);
+			enginePanDefaults[slotIndex] = lr;
 			EngineSound_AI(ai, cameraDriver, slotIndex, closestDistances[slotIndex],
-			               CTR_MipsSubLo(closestDistances[slotIndex], GAME_ENGINE_DISTANCE_DEFAULTS[slotIndex]), lr);
-			GAME_ENGINE_DISTANCE_DEFAULTS[slotIndex] = closestDistances[slotIndex];
+			               CTR_MipsSubLo(closestDistances[slotIndex], engineDistanceDefaults[slotIndex]), lr);
+			engineDistanceDefaults[slotIndex] = closestDistances[slotIndex];
 		}
 	}
 }
