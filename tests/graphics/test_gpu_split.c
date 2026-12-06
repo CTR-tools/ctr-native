@@ -51,7 +51,21 @@ void NativeRenderer_UpdateVertexBuffer(const GrVertex *vertices, int count)
 {
 	(void)vertices; (void)count; CtrTest_Bail("unexpected vertex upload");
 }
-TextureID NativeRenderer_GetVRAMTexture(void) { CtrTest_Bail("unexpected primitive parsing"); return 0; }
+static bool s_allowPrimitiveParsing;
+static bool s_clutHasStp;
+TextureID NativeRenderer_GetVRAMTexture(void)
+{
+	if (!s_allowPrimitiveParsing)
+	{
+		CtrTest_Bail("unexpected primitive parsing");
+	}
+	return 2;
+}
+bool NativeRenderer_ClutHasStp(u16 clut, bool eightBit)
+{
+	(void)clut; (void)eightBit;
+	return s_clutHasStp;
+}
 void NativeRenderer_StoreFrameBuffer(int x, int y, int w, int h)
 {
 	(void)x; (void)y; (void)w; (void)h; CtrTest_Bail("unexpected framebuffer copy");
@@ -227,5 +241,36 @@ int main(void)
 	CTR_TEST_CHECK_EQ(s_draws, before, "empty clips emit no geometry");
 	CTR_TEST_CHECK_EQ(s_offscreen, 0, "empty clips drop stale offscreen mode");
 	CTR_TEST_CHECK_EQ(s_debugDepth, 0, "empty-clip labels stay balanced");
+
+	CTR_TEST_SECTION("semi-transparent polygons without STP texels share a split");
+	s_allowPrimitiveParsing = true;
+	activeDrawEnv.tpage = 0; // 4-bit
+	for (int hasStp = 0; hasStp <= 1; hasStp++)
+	{
+		s_clutHasStp = hasStp != 0;
+		ClearSplits();
+		for (int polygon = 0; polygon < 3; polygon++)
+		{
+			AddSplit(true, true, false, 0x4000);
+			s_gpu.vertexIndex += 6;
+		}
+		CTR_TEST_CHECK_EQ(s_gpu.splitIndex, hasStp ? 3 : 1, hasStp ? "a CLUT with STP keeps one split per polygon" : "no STP means one plain split");
+		CTR_TEST_CHECK_EQ(s_gpu.splits[1].psxTexturedSemiTrans, hasStp != 0, "only STP polygons take the two-pass path");
+	}
+
+	CTR_TEST_SECTION("the indexed formats share a split and carry their format per vertex");
+	s_clutHasStp = false;
+	ClearSplits();
+	for (int format = TF_4_BIT; format <= TF_8_BIT; format++)
+	{
+		activeDrawEnv.tpage = (u16)(format << 7);
+		AddSplit(false, true, false, 0x4000);
+		s_gpu.vertexIndex += 3;
+	}
+	NativeGpu_StampVertexFormats();
+	CTR_TEST_CHECK_EQ(s_gpu.splitIndex, 1, "a format change no longer splits");
+	CTR_TEST_CHECK_EQ(s_gpu.vertexBuffer[0].format, TF_4_BIT, "the first polygon keeps its format");
+	CTR_TEST_CHECK_EQ(s_gpu.vertexBuffer[3].format, TF_8_BIT, "the second polygon keeps its own");
+	s_allowPrimitiveParsing = false;
 	return CtrTest_Summary();
 }

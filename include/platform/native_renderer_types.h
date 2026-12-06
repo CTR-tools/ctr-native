@@ -38,7 +38,8 @@ typedef struct
 	u8 u, v, bright, dither;
 	u8 r, g, b, a;
 
-	s8 tcx, tcy, _p0, _p1;
+	// format: the texture's TexFormat, chosen per vertex so one split can mix them.
+	s8 tcx, tcy, format, _p1;
 	u16 _pad;
 } GrVertex;
 
