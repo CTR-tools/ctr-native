@@ -2,16 +2,6 @@
 
 struct GarageFX garageSoundPool[8] CTR_PSX_MATCH_SECTION(".bss.garageSoundPool") = {{0}};
 
-#ifndef HOWL_GARAGE_SOUND_IDS
-#define HOWL_GARAGE_SOUND_IDS (sdata->garageSoundIDs)
-#endif
-#ifndef HOWL_GARAGE_RNG_READ
-#define HOWL_GARAGE_RNG_READ (sdata->audioRNG)
-#endif
-#ifndef HOWL_GARAGE_RNG_WRITE
-#define HOWL_GARAGE_RNG_WRITE (sdata->audioRNG)
-#endif
-
 void Garage_Init(void)
 {
 	struct GarageFX *garageSounds;
@@ -61,7 +51,7 @@ void Garage_Enter(int charId)
 	gone = GSP_GONE;
 	garageBase = garageSoundPool;
 	garageSounds = garageBase;
-	soundIDs = HOWL_GARAGE_SOUND_IDS;
+	soundIDs = garageSoundIDs;
 	// NOTE(aalhendi): Retain the independent ID iterator and its absolute address construction.
 	CTR_PSX_KEEP_VALUE_RELAXED(soundIDs);
 	countSlot = garageSounds;
@@ -134,8 +124,8 @@ void Garage_PlayFX(u32 soundId, int charId)
 		// NOTE(aalhendi): Test the full ID before the final call truncates it to 16 bits.
 		if (soundId == 0xf6)
 		{
-			u32 rng = ((HOWL_GARAGE_RNG_READ >> 3) + HOWL_GARAGE_RNG_READ * 0x20000000) * 5 + 1;
-			HOWL_GARAGE_RNG_WRITE = rng;
+			u32 rng = ((audioRNG >> 3) + audioRNG * 0x20000000) * 5 + 1;
+			audioRNG = rng;
 			soundId = (rng % 3) + 0xf3;
 		}
 		volumeFlags = (u32)(u8)garageSoundPool[charId].volume << 16;
@@ -228,7 +218,7 @@ void Garage_LerpFX(void)
 
 		CTR_PSX_MEMORY_BARRIER();
 		{
-			u8 *soundIDs = HOWL_GARAGE_SOUND_IDS;
+			u8 *soundIDs = garageSoundIDs;
 			CTR_PSX_KEEP_VALUE(soundIDs);
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(soundID, soundIDs, i);
 		}

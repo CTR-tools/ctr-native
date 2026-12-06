@@ -1,5 +1,8 @@
 #include <common.h>
 
+// NOTE(aalhendi): Sibling HOWL units address boolAudioEnabled via $gp in retail.
+extern u8 boolAudioEnabled CTR_PSX_MATCH_SECTION(".sdata");
+
 s32 criticalSectionCount CTR_PSX_MATCH_SECTION(".sbss.criticalSectionCount") = 0;
 u32 ChannelUpdateFlags[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.ChannelUpdateFlags") = {0};
 struct ChannelAttr channelAttrNew[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.channelAttrNew") = {{0}};
@@ -9,8 +12,7 @@ struct LinkedList channelFree CTR_PSX_MATCH_SECTION(".bss.channelFree") = {0};
 // NOTE(aalhendi): HOWL_Channel shared the retail HOWL_Load TU, so ptrCseqHeader uses $gp.
 extern struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss");
 
-#ifndef HOWL_CHANNEL_AUDIO_INITIAL
-#define HOWL_CHANNEL_AUDIO_INITIAL  (sdata->boolAudioEnabled)
+#ifndef HOWL_CHANNEL_OPCODE_FUNCS
 #define HOWL_CHANNEL_OPCODE_FUNCS   (data.opcodeFunc)
 #define HOWL_CHANNEL_OPCODE_OFFSETS (data.opcodeOffset)
 #endif
@@ -340,7 +342,7 @@ void Channel_ParseSongToChannels(void)
 	register int volNew CTR_PSX_REGISTER("$3");
 	b32 boolFinalStep;
 
-	if (HOWL_CHANNEL_AUDIO_INITIAL == 0)
+	if (boolAudioEnabled == 0)
 		return;
 	if (ptrCseqHeader == 0)
 		return;

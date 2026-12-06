@@ -1,5 +1,8 @@
 #include <common.h>
 
+// NOTE(aalhendi): Sibling HOWL units address boolAudioEnabled via $gp in retail.
+extern u8 boolAudioEnabled CTR_PSX_MATCH_SECTION(".sdata");
+
 u8 songLoadStage CTR_PSX_MATCH_SECTION(".sbss.songLoadStage") = 0;
 u8 vol_FX CTR_PSX_MATCH_SECTION(".sbss.vol_FX") = 0;
 struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss.ptrCseqHeader") = NULL;
@@ -12,12 +15,6 @@ struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".sbss.howl_spuAddrs") 
 u16 *howl_bankOffsets CTR_PSX_MATCH_SECTION(".sbss.howl_bankOffsets") = NULL;
 char howlSongBuffer[11 * 0x800] CTR_PSX_MATCH_SECTION(".bss.howlSongBuffer") = {0};
 CdlFILE KartHWL_CdFile CTR_PSX_MATCH_SECTION(".bss.KartHWL_CdFile") = {0};
-
-// NOTE(aalhendi): Resident bindings distinguish the entry scalar load from
-// later aggregate accesses; native uses canonical storage.
-#ifndef HOWL_LOAD_AUDIO_ENABLED_INITIAL
-#define HOWL_LOAD_AUDIO_ENABLED_INITIAL (sdata->boolAudioEnabled)
-#endif
 
 u32 howl_InstrumentPitch(int basePitch, int pitchIndex, u32 distort)
 {
@@ -43,7 +40,7 @@ int howl_InitGlobals(char *filename)
 {
 	u32 enabled;
 
-	if (HOWL_LOAD_AUDIO_ENABLED_INITIAL != 0)
+	if (boolAudioEnabled != 0)
 	{
 		return 0;
 	}
@@ -60,7 +57,7 @@ int howl_InitGlobals(char *filename)
 	OptionSlider_soundID = 0;
 
 	boolStereoEnabled = enabled;
-	sdata->boolAudioEnabled = enabled;
+	boolAudioEnabled = enabled;
 	sdata->boolStoringVolume = 0;
 	songLoadStage = 3;
 	// Finish all defaults before entering SPU initialization.
@@ -183,7 +180,7 @@ int howl_LoadHeader(char *filename)
 			// NOTE(aalhendi): Retail forms the magic address before reading the header word.
 			CTR_PSX_LOAD_SYMBOL_PAGE(magicPage, RETAIL_HOWL_MAGIC_ASM_NAME);
 			headerMagic = header->magic;
-			CTR_PSX_LOAD_WORD_FROM_PAGE(expectedMagic, magicPage, RETAIL_HOWL_MAGIC_ASM_NAME, CTR_ReadU32LE(sdata->s_HOWL));
+			CTR_PSX_LOAD_WORD_FROM_PAGE(expectedMagic, magicPage, RETAIL_HOWL_MAGIC_ASM_NAME, CTR_ReadU32LE(s_HOWL));
 			if (headerMagic != expectedMagic || header->version != 0x80)
 				goto invalidHeader;
 
@@ -216,7 +213,7 @@ int howl_SetSong(int songID)
 	// NOTE(aalhendi): The sector value remains in v1 until the return value is prepared.
 	register u32 offset CTR_PSX_REGISTER("$3");
 
-	if (HOWL_LOAD_AUDIO_ENABLED_INITIAL == 0)
+	if (boolAudioEnabled == 0)
 	{
 		// Stage 3: Finished
 		songLoadStage = 3;

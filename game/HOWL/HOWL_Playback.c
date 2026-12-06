@@ -1,5 +1,8 @@
 #include <common.h>
 
+// NOTE(aalhendi): Sibling HOWL units address boolAudioEnabled via $gp in retail.
+extern u8 boolAudioEnabled CTR_PSX_MATCH_SECTION(".sdata");
+
 s32 numBackup_ChannelStats CTR_PSX_MATCH_SECTION(".sbss.numBackup_ChannelStats") = 0;
 struct ChannelStats channelStatsCurr[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.channelStatsCurr") = {0};
 

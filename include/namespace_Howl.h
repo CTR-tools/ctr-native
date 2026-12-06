@@ -628,6 +628,13 @@ CTR_STATIC_ASSERT(sizeof(struct SoundFadeInput) == 0x10);
 CTR_STATIC_ASSERT(sizeof(struct SongSeq) == 0x1C);
 CTR_STATIC_ASSERT(sizeof(struct Song) == 0x7C);
 
+extern u32 audioRNG CTR_PSX_MATCH_SECTION(".data");
+extern u8 boolAudioEnabled CTR_PSX_MATCH_SECTION(".data");
+extern char s_HOWL[] CTR_PSX_MATCH_SECTION(".data");
+extern struct SongSet advHubSongSet CTR_PSX_MATCH_SECTION(".data");
+extern char reverbModeBossID[] CTR_PSX_MATCH_SECTION(".data");
+extern u8 songBankBossID[8] CTR_PSX_MATCH_SECTION(".data");
+extern u8 garageSoundIDs[8] CTR_PSX_MATCH_SECTION(".data");
 extern u8 numAudioBanks;
 extern u8 bankLoadStage;
 extern s32 criticalSectionCount;

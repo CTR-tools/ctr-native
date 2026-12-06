@@ -1,11 +1,16 @@
 #include <common.h>
 
+struct BigHeader *ptrBigfileCdPos_2 CTR_PSX_MATCH_SECTION(".sdata.ptrBigfileCdPos_2") = NULL;
+char queueReady CTR_PSX_MATCH_SECTION(".sdata.queueReady") = 1;
+char queueRetry CTR_PSX_MATCH_SECTION(".sdata.queueRetry") = 0;
+s16 g_loadQueueLength CTR_PSX_MATCH_SECTION(".sdata.g_loadQueueLength") = 0;
+
 void LOAD_AppendQueue(struct BigHeader *bigfile, int type, int fileIndex, void *destinationPtr, void (*callback)(struct LoadQueueSlot *))
 {
 	register struct LoadQueueSlot *lqs CTR_PSX_REGISTER("$2");
 	register struct LoadQueueSlot *queueBase CTR_PSX_REGISTER("$3");
-	s16 queueLength = sdata->queueLength;
-	u16 nextQueueLength = (u16)sdata->queueLength;
+	s16 queueLength = g_loadQueueLength;
+	u16 nextQueueLength = (u16)g_loadQueueLength;
 	s32 slotOffset;
 
 	// NOTE(aalhendi): Retail reads the length as signed for indexing and unsigned for the final increment.
@@ -29,7 +34,7 @@ void LOAD_AppendQueue(struct BigHeader *bigfile, int type, int fileIndex, void *
 	lqs->size_UNUSED = 0;
 	lqs->callbackFuncPtr = callback;
 
-	sdata->queueLength = nextQueueLength + 1;
+	g_loadQueueLength = nextQueueLength + 1;
 }
 
 #if defined(CTR_NATIVE)
@@ -40,7 +45,7 @@ void LOAD_CDRequestCallback(struct LoadQueueSlot *lqs)
 		lqs->callbackFuncPtr(lqs);
 	}
 
-	sdata->queueReady = 1;
+	queueReady = 1;
 }
 #else
 // NOTE(aalhendi): Retail restores ra before the queueReady store, filling the
@@ -92,16 +97,16 @@ void LOAD_QueueNextBody()
 	register int ready CTR_PSX_REGISTER("$2");
 
 #ifdef CTR_NATIVE
-	ready = sdata->queueReady;
+	ready = queueReady;
 #else
-	CTR_PSX_CAPTURE_REGISTER(ready, sdata->queueReady);
+	CTR_PSX_CAPTURE_REGISTER(ready, queueReady);
 #endif
 
-	if ((ready != 0) && (XA_State == 0) && (sdata->queueLength != 0))
+	if ((ready != 0) && (XA_State == 0) && (g_loadQueueLength != 0))
 	{
-		int retry = sdata->queueRetry;
+		int retry = queueRetry;
 		register u32 destPage CTR_PSX_REGISTER("$4");
-		sdata->queueReady = 0;
+		queueReady = 0;
 		CTR_PSX_MEMORY_BARRIER();
 		i = LOAD_QUEUE_FIRST_PENDING_SLOT;
 
@@ -115,7 +120,7 @@ void LOAD_QueueNextBody()
 				register u32 word1 CTR_PSX_REGISTER("$9");
 				register u32 sourcePage CTR_PSX_REGISTER("$3");
 				destPage = OFFSETOF_DATA(currSlot) & 0xffff0000u;
-				pendingLength = sdata->queueLength;
+				pendingLength = g_loadQueueLength;
 				CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(sourcePage, RETAIL_QUEUE_SLOTS_ASM_NAME, pendingLength);
 				CTR_PSX_ADD_SYMBOL_LOW(sourceWords, sourcePage, RETAIL_QUEUE_SLOTS_ASM_NAME, (CtrPackedU32 *)&sdata->queueSlots[0]);
 				CTR_PSX_ADD_SYMBOL_LOW(destWords, destPage, RETAIL_CURR_SLOT_ASM_NAME, (CtrPackedU32 *)&data.currSlot);
@@ -180,13 +185,13 @@ void LOAD_QueueNextBody()
 					copyDst++;
 					copySrc++;
 					i++;
-				} while (i < sdata->queueLength);
+				} while (i < g_loadQueueLength);
 				destPage = OFFSETOF_DATA(currSlot) & 0xffff0000u;
 			}
 		}
 		else
 		{
-			sdata->queueRetry = 0;
+			queueRetry = 0;
 			destPage = OFFSETOF_DATA(currSlot) & 0xffff0000u;
 		}
 
@@ -260,11 +265,11 @@ void LOAD_QueueNextBody()
 		}
 		}
 
-		sdata->queueLength--;
+		g_loadQueueLength--;
 	}
 
 	{
-		register u32 frameFinished CTR_PSX_REGISTER("$3") = sdata->frameFinishedVRAM;
+		register u32 frameFinished CTR_PSX_REGISTER("$3") = frameFinishedVRAM;
 		if (frameFinished != 0)
 		{
 			if ((u32)(GAME_TRACKER->frameTimer_VsyncCallback - frameFinished) >= LOAD_QUEUE_VRAM_CALLBACK_DELAY_FRAMES)
@@ -277,7 +282,7 @@ void LOAD_QueueNextBody()
 				}
 
 				flags = curr->flags;
-				sdata->frameFinishedVRAM = 0;
+				frameFinishedVRAM = 0;
 #ifndef CTR_NATIVE
 				__asm__ volatile("" : "+r"(flags) : : "memory");
 #endif
@@ -293,7 +298,7 @@ void LOAD_QueueNextBody()
 					MEMPACK_PopState();
 				}
 
-				sdata->queueReady = 1;
+				queueReady = 1;
 			}
 		}
 	}

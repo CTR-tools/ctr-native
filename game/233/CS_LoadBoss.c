@@ -2,7 +2,7 @@
 
 void CS_LoadBossCallback(struct LoadQueueSlot *lqs)
 {
-	s32 *loadInProgress = &sdata->load_inProgress;
+	s32 *loadInProgress = &load_inProgress;
 	void *model = lqs->ptrDestination;
 
 	*loadInProgress = 0;

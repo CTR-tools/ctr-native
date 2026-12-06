@@ -126,7 +126,7 @@ u32 Music_AsyncParseBanks(void)
 		{
 			if (gGT->bossID >= 6)
 				goto LEVEL_FX_DONE;
-			bankID = GAME_BOSS_FX_BANKS[gGT->bossID];
+			bankID = songBankBossID[gGT->bossID];
 		}
 		else
 		{

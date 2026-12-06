@@ -60,7 +60,7 @@
 #endif
 
 #ifndef VEH_MODEL_MASK_HINTS_3D
-#define VEH_MODEL_MASK_HINTS_3D (sdata->modelMaskHints3D)
+#define VEH_MODEL_MASK_HINTS_3D (modelMaskHints3D)
 #endif
 
 #ifndef VEH_BOT_CRASH_NAV_ROT_ARG

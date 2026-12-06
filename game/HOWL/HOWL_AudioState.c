@@ -1,5 +1,7 @@
 #include <common.h>
 
+u32 audioRNG CTR_PSX_MATCH_SECTION(".data.audioRNG") = 0x15A37E63;
+char s_HOWL[8] CTR_PSX_MATCH_SECTION(".data.s_HOWL") = "HOWL";
 AudioState audioState CTR_PSX_MATCH_SECTION(".sbss.audioState") = AUDIO_NONE;
 s16 desiredXA_RaceIntroIndex CTR_PSX_MATCH_SECTION(".sbss.desiredXA_RaceIntroIndex") = 0;
 s32 desiredXA_FinalLapIndex CTR_PSX_MATCH_SECTION(".sbss.desiredXA_FinalLapIndex") = 0;
@@ -14,11 +16,9 @@ extern s32 enginePanDefaults[2] CTR_PSX_MATCH_SECTION(".sbss");
 extern s32 levelAudioInvalidSpawn CTR_PSX_MATCH_SECTION(".sbss");
 extern u8 musicLoadInProgress CTR_PSX_MATCH_SECTION(".sbss");
 
-#ifndef GAME_ADV_HUB_SONG_SET
-#define GAME_ADV_HUB_SONG_SET (&sdata->advHubSongSet)
-#define GAME_REVERB_BOSS      (sdata->reverbModeBossID)
-#define GAME_REVERB_LEVEL     (data.reverbMode)
-#define GAME_NTROPY_XA        (data.nTropyXA)
+#ifndef GAME_REVERB_LEVEL
+#define GAME_REVERB_LEVEL (data.reverbMode)
+#define GAME_NTROPY_XA    (data.nTropyXA)
 #endif
 
 void Audio_SetState(u32 state)
@@ -41,7 +41,7 @@ void Audio_SetState(u32 state)
 			u32 hubIndex = (u32)GAME_TRACKER->levelID - GEM_STONE_VALLEY;
 			if (hubIndex < 5)
 			{
-				Music_Adjust(0, 0, GAME_ADV_HUB_SONG_SET, 1u << hubIndex);
+				Music_Adjust(0, 0, &advHubSongSet, 1u << hubIndex);
 			}
 		}
 		break;
@@ -122,7 +122,7 @@ void Audio_AdvHub_SwapSong(int levelID)
 {
 	if ((audioState == AUDIO_ADV_HUB) && ((u32)levelID - GEM_STONE_VALLEY < 5))
 	{
-		CseqMusic_AdvHubSwap(0, GAME_ADV_HUB_SONG_SET, 1 << ((u32)levelID - GEM_STONE_VALLEY));
+		CseqMusic_AdvHubSwap(0, &advHubSongSet, 1 << ((u32)levelID - GEM_STONE_VALLEY));
 	}
 }
 
@@ -540,7 +540,7 @@ void Audio_SetReverbMode(int levelID, u32 isBossRace, int bossID)
 			}
 			// NOTE(aalhendi): Keep the table page load out of the invalid-boss exit delay slot.
 			CTR_PSX_MEMORY_BARRIER();
-			reverb = (u8)GAME_REVERB_BOSS[bossID];
+			reverb = (u8)reverbModeBossID[bossID];
 		}
 		else
 		{

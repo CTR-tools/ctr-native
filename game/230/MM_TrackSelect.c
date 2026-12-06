@@ -172,7 +172,7 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 	struct MainMenu_LevelRow *selectedMenu;
 	s32 videoFileIndex;
 
-	bigfileHeader = MM_BIGFILE_HEADER;
+	bigfileHeader = ptrBigfileCdPos_2;
 	bigfileEntries = BIG_GETENTRY(bigfileHeader);
 	selectedMenu = (struct MainMenu_LevelRow *)((u32)(trackIndex * sizeof(*selectedMenu)) + (u32)selectMenu);
 	videoFileIndex = selectedMenu->previewVideoFileIndex;
@@ -187,7 +187,7 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 
 			if (previousVideoState == MM_TRACK_VIDEO_ICON)
 			{
-				if (NativeSTR_StartTrackPreviewFromBigfileSector((BIG_GETENTRY(MM_BIGFILE_HEADER))[selectedMenu->previewVideoFileIndex].offset,
+				if (NativeSTR_StartTrackPreviewFromBigfileSector((BIG_GETENTRY(ptrBigfileCdPos_2))[selectedMenu->previewVideoFileIndex].offset,
 				                                                 selectedMenu->previewVideoFrameCount) != 0)
 				{
 					MM_TRACK_VIDEO_MEM_ALLOCATED = previousVideoState;
@@ -245,7 +245,7 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 					struct BigEntry *streamEntries;
 					s32 streamFileIndex;
 
-					streamHeader = MM_BIGFILE_HEADER;
+					streamHeader = ptrBigfileCdPos_2;
 					streamEntries = BIG_GETENTRY(streamHeader);
 					streamFileIndex = selectedMenu->previewVideoFileIndex;
 					MM_Video_StartStream(streamHeader->cdpos + streamEntries[streamFileIndex].offset, selectedMenu->previewVideoFrameCount);

@@ -1,5 +1,12 @@
 #include <common.h>
 
+s32 ptrMPK CTR_PSX_MATCH_SECTION(".sdata.ptrMPK") = 0;
+void *PatchMem_Ptr CTR_PSX_MATCH_SECTION(".sdata.PatchMem_Ptr") = NULL;
+s32 PatchMem_Size CTR_PSX_MATCH_SECTION(".sdata.PatchMem_Size") = 0;
+s32 g_loadBookmarkID CTR_PSX_MATCH_SECTION(".sdata.g_loadBookmarkID") = 0;
+s32 load_inProgress CTR_PSX_MATCH_SECTION(".sdata.load_inProgress") = 0;
+s32 boolFirstBoot CTR_PSX_MATCH_SECTION(".sdata.boolFirstBoot") = 1;
+
 #ifdef CTR_NATIVE
 enum
 {
@@ -67,12 +74,12 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		CDSYS_XAPauseRequest();
 
 		// On later loads, restore the main pack before clearing the prior level.
-		if (sdata->boolFirstBoot == 0)
+		if (boolFirstBoot == 0)
 		{
 			MEMPACK_SwapPacks(LOAD_MAIN_PACK_INDEX);
 
 			newLevelID = MainInit_StringToLevID(GAME_TRACKER->levelName);
-			bookmarkID = sdata->bookmarkID;
+			bookmarkID = g_loadBookmarkID;
 			sdata->levelID = newLevelID;
 			CTR_PSX_MEMORY_BARRIER();
 
@@ -83,7 +90,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		{
 			u32 vramSize;
 
-			sdata->boolFirstBoot = 0;
+			boolFirstBoot = 0;
 
 			// Load Intro TIM for Copyright Page from VRAM file
 			LOAD_VramFile(bigfile, LOAD_FIRST_BOOT_COPYRIGHT_TIM_BIGFILE_INDEX, NULL, &vramSize, -1);
@@ -120,7 +127,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 
 		// pop back here for every load, after first load,
 		// this permanently reserves LNG, bigfile header, etc
-		sdata->bookmarkID = MEMPACK_PushState();
+		g_loadBookmarkID = MEMPACK_PushState();
 		CTR_PSX_MEMORY_BARRIER();
 
 		// Required for Scrapbook "Press Start",
@@ -409,10 +416,10 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		GAME_DRIVER_MODEL_EXTRAS[2].fileBase = NULL;
 
 		// Needed, or else Post-Boss Outro will break character animations.
-		sdata->ptrMPK = 0;
+		ptrMPK = 0;
 
 		// NOTE(aalhendi): Retail gates stage advancement until the driver MPK callback sets ptrMPK.
-		sdata->load_inProgress = 1;
+		load_inProgress = 1;
 		CTR_PSX_MEMORY_BARRIER();
 		CTR_PSX_ADD_PAGE_OFFSET(driverCallback, driverCallback, RETAIL_LOAD_DRIVER_CALLBACK_LOW, LOAD_Callback_DriverModels);
 		LOAD_DriverMPK(driverBigfile, driverLod, driverCallback);
@@ -425,9 +432,9 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		// clear and reset
 		LibraryOfModels_Clear(GAME_TRACKER);
 
-		if (sdata->ptrMPK != 0)
+		if (ptrMPK != 0)
 		{
-			PLYROBJECTLIST = (struct Model **)((u32)sdata->ptrMPK + 4);
+			PLYROBJECTLIST = (struct Model **)((u32)ptrMPK + 4);
 		}
 		else
 		{
@@ -437,11 +444,11 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		LOAD_GlobalModelPtrs_MPK();
 		DecalGlobal_Clear(GAME_TRACKER);
 
-		mpkForIcons = (void *)sdata->ptrMPK;
+		mpkForIcons = (void *)ptrMPK;
 		if ((mpkForIcons != 0) && ((icons = *(struct LevTexLookup **)mpkForIcons) != 0))
 		{
 			DecalGlobal_Store(GAME_TRACKER, icons);
-			GAME_TRACKER->mpkIcons = *(int *)sdata->ptrMPK;
+			GAME_TRACKER->mpkIcons = *(int *)ptrMPK;
 		}
 		else
 		{
@@ -572,7 +579,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			patchMemSize = MEMPACK_GetFreeBytes();
 			CTR_PSX_LOAD_SYMBOL_PAGE(patchMemoryLabel, RETAIL_LOAD_PATCH_MEMORY_ASM_NAME);
 			CTR_PSX_OBSERVE_VALUE(patchMemoryLabel);
-			sdata->PatchMem_Size = patchMemSize;
+			PatchMem_Size = patchMemSize;
 			CTR_PSX_MEMORY_BARRIER();
 			CTR_PSX_ADD_PAGE_OFFSET(patchMemoryLabel, patchMemoryLabel, RETAIL_LOAD_PATCH_MEMORY_LOW, GAME_RDATA_NAME(s_Patch_Table_Memory));
 			allocatedPatchMem = MEMPACK_AllocHighMem(patchMemSize, patchMemoryLabel);
@@ -580,7 +587,8 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			// For Oxide-Intro and Credits, set active pack
 			packForSwap = GAME_TRACKER_RELOAD();
 			activePackForSwap = packForSwap->activeMempackIndex;
-			sdata->PatchMem_Ptr = allocatedPatchMem;
+			CTR_PSX_OBSERVE_VALUE(activePackForSwap);
+			PatchMem_Ptr = allocatedPatchMem;
 			CTR_PSX_MEMORY_BARRIER();
 			MEMPACK_SwapPacks(activePackForSwap);
 		}
@@ -589,8 +597,9 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		levelTracker = GAME_TRACKER_RELOAD();
 		queueLevelID = levelTracker->levelID;
 		queueLod = sdata->levelLOD;
+		CTR_PSX_OBSERVE_VALUE(queueLevelID);
 		// NOTE(aalhendi): Retail sets the load gate before queueing level files.
-		sdata->load_inProgress = 1;
+		load_inProgress = 1;
 		CTR_PSX_MEMORY_BARRIER();
 		LOAD_AppendQueue(bigfile, LT_VRAM, LOAD_GetBigfileIndex(queueLevelID, queueLod, LVI_VRAM), NULL, NULL);
 
@@ -605,7 +614,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 				// NOTE(aalhendi): Keep the call-result move after the bigfile/type arguments.
 				CTR_PSX_PREPARE_QUEUE_ARGS(queueBigfile, queueType, queuedFileIndex, bigfile, LT_SETADDR, indexResult);
 			}
-			queueDestination = sdata->PatchMem_Ptr;
+			queueDestination = PatchMem_Ptr;
 			queueCallback = LOAD_Callback_PatchMem;
 		}
 		else
@@ -632,7 +641,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 
 		{
 			struct GameTracker *levelStoreTracker = GAME_TRACKER;
-			struct Level *lev = sdata->ptrLevelFile;
+			struct Level *lev = ptrLevelFile;
 			levelStoreTracker->level1 = lev;
 			levelStoreTracker->visMem1 = lev->visMem;
 		}
@@ -698,7 +707,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 
 		// NOTE(aalhendi): Retail gates stage advancement until
 		// LOAD_Callback_Podiums runs after the final podium file.
-		sdata->load_inProgress = 1;
+		load_inProgress = 1;
 
 		// VRAM for podium and all related models
 		LOAD_AppendQueue(bigfile, LT_VRAM, BI_PODIUMVRMS - 1 + podiumPackIndex, NULL, NULL);

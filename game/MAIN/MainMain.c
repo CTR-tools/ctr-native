@@ -61,7 +61,7 @@ static struct NativeReplaySchedulerFrameInfo MainReplayScheduler_FrameInfo(struc
 	info.loadingStage = g_loadingStage;
 	info.levelID = gGT->levelID;
 	info.mixRandomNumber = (u32)randomNumber;
-	info.audioRNG = sdata->audioRNG;
+	info.audioRNG = audioRNG;
 	info.deadcoed0 = (u32)gGT->deadcoed_struct.state0;
 	info.deadcoed1 = (u32)gGT->deadcoed_struct.state1;
 	info.advRng0 = advRng.state0;
@@ -174,7 +174,7 @@ static inline void Main_StateZeroBody(void)
 
 	GAME_TRACKER->levelID = NAUGHTY_DOG_CRATE;
 #ifdef CTR_NATIVE
-	memcpy(GAME_TRACKER->levelName, sdata->s_ndi, sizeof(sdata->s_ndi));
+	memcpy(GAME_TRACKER->levelName, s_ndi, 4);
 #else
 	CTR_PSX_OBSERVE_MEMORY(GAME_TRACKER->levelID);
 	*(u32 *)GAME_TRACKER->levelName = *(const u32 *)s_ndi_needToRename;

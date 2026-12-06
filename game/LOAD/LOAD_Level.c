@@ -50,6 +50,10 @@ char s_island1[8] CTR_PSX_MATCH_SECTION(".data.s_island1") = "island1";
 char s_desert2[8] CTR_PSX_MATCH_SECTION(".data.s_desert2") = "desert2";
 char s_proto9[8] CTR_PSX_MATCH_SECTION(".data.s_proto9") = "proto9";
 char s_proto8[8] CTR_PSX_MATCH_SECTION(".data.s_proto8") = "proto8";
+// NOTE(aalhendi): Sibling LOAD units address bigfile and loading state via $gp in retail.
+extern struct BigHeader *ptrBigfileCdPos_2 CTR_PSX_MATCH_SECTION(".sdata");
+extern s32 load_inProgress CTR_PSX_MATCH_SECTION(".sdata");
+extern struct Model *modelMaskHints3D CTR_PSX_MATCH_SECTION(".sdata");
 
 // NOTE(aalhendi): packID is the other hub's pack, as returned by
 // LOAD_GetAdvPackIndex(). The current hub uses 3 - that index.
@@ -62,7 +66,7 @@ void LOAD_TalkingMask(int packID, int maskID)
 	register void *destination CTR_PSX_REGISTER("$7");
 	register struct BigHeader *bigfile CTR_PSX_REGISTER("$4");
 
-	sdata->modelMaskHints3D = 0;
+	modelMaskHints3D = 0;
 
 	// invalidate alternative-hub, because
 	// the mask will load in that level's RAM
@@ -90,9 +94,9 @@ void LOAD_TalkingMask(int packID, int maskID)
 	CTR_PSX_OBSERVE_VALUE(subfileIndex);
 	destination = NULL;
 	CTR_PSX_OBSERVE_VALUE(destination);
-	bigfile = sdata->ptrBigfileCdPos_2;
+	bigfile = ptrBigfileCdPos_2;
 	CTR_PSX_OBSERVE_VALUE(bigfile);
-	sdata->load_inProgress = 1;
+	load_inProgress = 1;
 
 	// NOTE(aalhendi): Retail queues legacy VRAM type 3 with no final callback.
 	LOAD_AppendQueue(bigfile, requestType, subfileIndex, destination, NULL);
@@ -103,7 +107,7 @@ void LOAD_TalkingMask(int packID, int maskID)
 	subfileIndex = maskOffset + packOffset;
 	destination = NULL;
 	CTR_PSX_OBSERVE_VALUE(destination);
-	bigfile = sdata->ptrBigfileCdPos_2;
+	bigfile = ptrBigfileCdPos_2;
 	LOAD_AppendQueue(bigfile, requestType, subfileIndex, destination, LOAD_Callback_MaskHints3D);
 }
 
@@ -112,7 +116,7 @@ void LOAD_LevelFile(int levelID)
 	struct GameTracker *gGT = GAME_TRACKER;
 
 	// A new level invalidates the previous mask-model hints.
-	sdata->modelMaskHints3D = 0;
+	modelMaskHints3D = 0;
 
 	gGT->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK;
 	// NOTE(aalhendi): Preserve the retail order of the HUD byte store and

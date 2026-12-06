@@ -1,5 +1,9 @@
 #include <common.h>
 
+// NOTE(aalhendi): Sibling LOAD units address loading state via $gp in retail.
+extern s32 load_inProgress CTR_PSX_MATCH_SECTION(".sdata");
+extern struct Model *modelMaskHints3D CTR_PSX_MATCH_SECTION(".sdata");
+
 // packID will always be 3-GAME_TRACKER->activeMempackIndex
 void LOAD_Hub_ReadFile(struct BigHeader *bigfile, int levID, int packID)
 {
@@ -14,7 +18,7 @@ void LOAD_Hub_ReadFile(struct BigHeader *bigfile, int levID, int packID)
 		return;
 	}
 
-	sdata->modelMaskHints3D = 0;
+	modelMaskHints3D = 0;
 	CTR_PSX_MEMORY_BARRIER();
 
 	// Swap to pack of hub you're NOT on,
@@ -23,7 +27,7 @@ void LOAD_Hub_ReadFile(struct BigHeader *bigfile, int levID, int packID)
 	MEMPACK_ClearLowMem();
 
 #if defined(CTR_NATIVE)
-	sdata->load_inProgress = 1;
+	load_inProgress = 1;
 	GAME_TRACKER->level2 = 0;
 	GAME_TRACKER->levID_in_each_mempack[packID] = levelToLoad;
 #else
@@ -33,7 +37,7 @@ void LOAD_Hub_ReadFile(struct BigHeader *bigfile, int levID, int packID)
 		register int loadingFlag CTR_PSX_REGISTER("$5") = 1;
 		register int fileType CTR_PSX_REGISTER("$6") = LVI_VRAM;
 		// NOTE(aalhendi): Retail stores from a1 after an otherwise dead copy to v1.
-		__asm__ volatile("move $3,$5\n\tsw $5,%0" : "=m"(sdata->load_inProgress) : "r"(gGT), "r"(levelID), "r"(loadingFlag), "r"(fileType) : "$3");
+		__asm__ volatile("move $3,$5\n\tsw $5,%0" : "=m"(load_inProgress) : "r"(gGT), "r"(levelID), "r"(loadingFlag), "r"(fileType) : "$3");
 		gGT->level2 = 0;
 		gGT->levID_in_each_mempack[packID] = levelToLoad;
 	}
@@ -42,7 +46,7 @@ void LOAD_Hub_ReadFile(struct BigHeader *bigfile, int levID, int packID)
 	LOAD_AppendQueue(bigfile, LT_VRAM, LOAD_GetBigfileIndex(levelToLoad, LOAD_LEVEL_LOD_1P, LVI_VRAM), NULL, NULL);
 	LOAD_AppendQueue(bigfile, LT_GETADDR, LOAD_GetBigfileIndex(levelToLoad, LOAD_LEVEL_LOD_1P, LVI_LEV), NULL, LOAD_Callback_LEV);
 #if defined(CTR_NATIVE)
-	LOAD_AppendQueue(bigfile, LT_SETADDR, LOAD_GetBigfileIndex(levelToLoad, LOAD_LEVEL_LOD_1P, LVI_PTR), sdata->PatchMem_Ptr, LOAD_HubCallback);
+	LOAD_AppendQueue(bigfile, LT_SETADDR, LOAD_GetBigfileIndex(levelToLoad, LOAD_LEVEL_LOD_1P, LVI_PTR), PatchMem_Ptr, LOAD_HubCallback);
 #else
 	// NOTE(aalhendi): Retail stores the fifth argument in the call delay slot;
 	// GCC 2.8.1 otherwise stores it early and schedules the index move there.
@@ -58,7 +62,7 @@ void LOAD_Hub_ReadFile(struct BigHeader *bigfile, int levID, int packID)
 	                 "sw $2,16($sp)\n\t"
 	                 ".set\treorder"
 	                 : "+r"(subfileIndex)
-	                 : "r"(bigfile), "m"(sdata->PatchMem_Ptr), "i"(LT_SETADDR)
+	                 : "r"(bigfile), "m"(PatchMem_Ptr), "i"(LT_SETADDR)
 	                 : "$3", "$4", "$5", "$6", "$7", "$31", "memory");
 #endif
 }

@@ -31,7 +31,6 @@
 #define AH_QUAD_COLOR              ah_quadColor
 #define AH_HINT_ID                 ah_hintID
 #define AH_HINT_INTERRUPTS_WARPPAD ah_hintInterruptsWarppad
-#define AH_HINT_MODEL              ah_hintModel
 #define AH_MASK_SPAWN_FRAME        ah_maskSpawnFrame
 #define AH_MASK_OFFSET_POS         ah_maskOffsetPos
 #define AH_MASK_OFFSET_ROT         ah_maskOffsetRot
@@ -70,7 +69,6 @@
 #define AH_HINT_MENU_SCROLL        ah_hintMenuScroll
 #define AH_HINT_MENU_VIEW          ah_hintMenuView
 #define AH_MASK_COOLDOWN           ah_maskCooldown
-#define AH_LOAD_IN_PROGRESS        ah_loadInProgress
 #define AH_BOSS_CHALLENGE_TEXT     ah_bossChallengeText
 #define AH_LEVEL_METADATA          ah_levelMetadata
 #define AH_WARP_CUPS               ah_warpCups
@@ -130,7 +128,6 @@ extern __typeof__(D232.loadSavePrimOffset) ah_savePrimOffsets asm("D232+208");
 extern __typeof__(D232.colorQuad) ah_quadColor asm("D232+1876");
 extern __typeof__(D232.maskHintID) ah_hintID asm("D232+1916");
 extern __typeof__(D232.maskWarppadBoolInterrupt) ah_hintInterruptsWarppad asm("D232+1944");
-extern __typeof__(sdata->modelMaskHints3D) ah_hintModel asm("sdata_static+388");
 extern __typeof__(D232.maskSpawnFrame) ah_maskSpawnFrame asm("D232+2192");
 extern __typeof__(D232.maskOffsetPos) ah_maskOffsetPos asm("D232+1044");
 extern __typeof__(D232.maskOffsetRot) ah_maskOffsetRot asm("D232+1052");
@@ -169,7 +166,6 @@ extern __typeof__(D232.hubArrowOuterOffset) ah_mapOuterOffsets asm("D232+480");
 extern __typeof__(D232.hintMenu_scrollIndex) ah_hintMenuScroll asm("D232+2184");
 extern __typeof__(D232.hintMenu_boolViewHint) ah_hintMenuView asm("D232+2180");
 extern __typeof__(D232.maskCooldown) ah_maskCooldown asm("D232+1042");
-extern __typeof__(sdata->load_inProgress) ah_loadInProgress asm("sdata_static+312");
 extern __typeof__(data.lng_challenge) ah_bossChallengeText asm("data+14236");
 extern __typeof__(data.metaDataLEV) ah_levelMetadata asm("data+12512");
 

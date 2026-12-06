@@ -21,12 +21,7 @@
 
 #include "../../retail_bindings.h"
 
-// NOTE(aalhendi): CDSYS opens the absolute slot, unlike the shared GP binding.
-#undef GAME_LOAD_IN_PROGRESS
-#define GAME_LOAD_IN_PROGRESS (cdsysLoadInProgress[0])
-
 // Remaining arrays retain absolute addresses for status, settings and XA data.
-extern s32 cdsysLoadInProgress[] asm("sdata_static+312");
 extern char cdsysXnfName[16] asm("data+1628");
 extern char cdsysExtraName[24] asm("data+1664");
 extern char cdsysGameName[24] asm("data+1688");

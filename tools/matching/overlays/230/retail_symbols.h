@@ -10,7 +10,6 @@
 #define MM_OVERLAY_PAGE_VALUE 0x800b0000U
 #define MM_OVERLAY_PAGE_UPPER_ASM "0x800b"
 #define MM_REQUEST_LEVEL              mm_mainRaceTrackRequestLoad
-#define MM_BIGFILE_HEADER             mm_bigfileHeader
 #define MM_DEFAULT_CHARACTER_ID_WORDS mm_defaultCharacterIDWords
 #define MM_TITLE_OBJECT               mm_titleObject
 #define MM_TITLE_INTRO_FRAME          mm_titleIntroFrame
@@ -337,7 +336,6 @@ extern void mm_cupSelectDrawTrack(struct Icon *icon, s32 posX, s32 posY,
 #define sdata (&sdata_static)
 
 extern void mm_mainRaceTrackRequestLoad(s32 levelID) asm("MainRaceTrack_RequestLoad");
-extern struct BigHeader *mm_bigfileHeader asm("sdata_static+304");
 extern const u32 mm_defaultCharacterIDWords[2] asm("R230+36");
 extern struct Title *mm_titleObject asm("D230+5308");
 extern u16 mm_titleIntroFrame asm("D230+5424");

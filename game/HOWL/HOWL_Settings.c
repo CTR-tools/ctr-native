@@ -1,5 +1,13 @@
 #include <common.h>
 
+u8 boolAudioEnabled CTR_PSX_MATCH_SECTION(".sdata.boolAudioEnabled") = 0;
+struct SongSet advHubSongSet CTR_PSX_MATCH_SECTION(".data.advHubSongSet") = {
+    0x14,
+    &data.advHubSongSetBytes[0],
+};
+char reverbModeBossID[8] CTR_PSX_MATCH_SECTION(".data.reverbModeBossID") = {3, 1, 1, 0, 3, 3, 0, 0};
+u8 songBankBossID[8] CTR_PSX_MATCH_SECTION(".data.songBankBossID") = {0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1E, 0, 0};
+u8 garageSoundIDs[8] CTR_PSX_MATCH_SECTION(".data.garageSoundIDs") = {0xDC, 0xDF, 0, 0xE7, 0, 0xEE, 0xF0, 0};
 s32 OptionSlider_BoolPlay CTR_PSX_MATCH_SECTION(".sbss.OptionSlider_BoolPlay") = 0;
 s32 OptionSlider_Index CTR_PSX_MATCH_SECTION(".sbss.OptionSlider_Index") = 0;
 u32 OptionSlider_soundID CTR_PSX_MATCH_SECTION(".sbss.OptionSlider_soundID") = 0;
@@ -13,18 +21,14 @@ extern u8 vol_Voice CTR_PSX_MATCH_SECTION(".sbss");
 extern struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".sbss");
 extern struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".sbss");
 
-#ifndef HOWL_AUDIO_ENABLED
-#define HOWL_AUDIO_ENABLED sdata->boolAudioEnabled
-#endif
-
 b32 howl_Disable(void)
 {
-	if (HOWL_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 	{
 		return 0;
 	}
 
-	HOWL_AUDIO_ENABLED = 0;
+	boolAudioEnabled = 0;
 	return 1;
 }
 

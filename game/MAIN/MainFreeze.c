@@ -1721,8 +1721,8 @@ void MainFreeze_IfPressStart(void)
 		return;
 	}
 
-	CTR_PSX_LOAD_SYMBOL_PAGE(absolutePage, "sdata_static+312");
-	CTR_PSX_LOAD_WORD_FROM_PAGE(loadInProgress, absolutePage, "sdata_static+312", sdata->load_inProgress);
+	CTR_PSX_LOAD_SYMBOL_PAGE(absolutePage, "load_inProgress");
+	CTR_PSX_LOAD_WORD_FROM_PAGE(loadInProgress, absolutePage, "load_inProgress", load_inProgress);
 	if (loadInProgress != 0)
 	{
 		return;

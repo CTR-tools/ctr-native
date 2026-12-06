@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            20u
+#define NATIVE_CHECKPOINT_VERSION            21u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -412,6 +412,21 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {&g_loadingAddBitsConfig8, (u32)sizeof(g_loadingAddBitsConfig8), 0u},
     {&g_loadingRemBitsConfig8, (u32)sizeof(g_loadingRemBitsConfig8), 0u},
     {&numLngStrings, (u32)sizeof(numLngStrings), 0u},
+    {&audioRNG, (u32)sizeof(audioRNG), 0u},
+    {&boolAudioEnabled, (u32)sizeof(boolAudioEnabled), 0u},
+    {&ptrMPK, (u32)sizeof(ptrMPK), 0u},
+    {&ptrLevelFile, (u32)sizeof(ptrLevelFile), 0u},
+    {&PatchMem_Ptr, (u32)sizeof(PatchMem_Ptr), 0u},
+    {&PatchMem_Size, (u32)sizeof(PatchMem_Size), 0u},
+    {&g_loadBookmarkID, (u32)sizeof(g_loadBookmarkID), 0u},
+    {&ptrBigfileCdPos_2, (u32)sizeof(ptrBigfileCdPos_2), 0u},
+    {&queueReady, (u32)sizeof(queueReady), 0u},
+    {&queueRetry, (u32)sizeof(queueRetry), 0u},
+    {&g_loadQueueLength, (u32)sizeof(g_loadQueueLength), 0u},
+    {&load_inProgress, (u32)sizeof(load_inProgress), 0u},
+    {&frameFinishedVRAM, (u32)sizeof(frameFinishedVRAM), 0u},
+    {&boolFirstBoot, (u32)sizeof(boolFirstBoot), 0u},
+    {&modelMaskHints3D, (u32)sizeof(modelMaskHints3D), 0u},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -1859,11 +1874,11 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.PausePtrsVRAM[i]);
 	}
 
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrMPK);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrLevelFile);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.PatchMem_Ptr);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrBigfileCdPos_2);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.modelMaskHints3D);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrMPK);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrLevelFile);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PatchMem_Ptr);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrBigfileCdPos_2);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &modelMaskHints3D);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &g_gameTrackerPtr);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &g_gamepadsPtr);
 	NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &MainDrawCb_DrawSyncPtr);

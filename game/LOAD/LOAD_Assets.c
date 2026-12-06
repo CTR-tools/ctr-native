@@ -106,7 +106,7 @@ int LOAD_DriverMPK(struct BigHeader *bigfile, int levelLOD, void (*callback)(str
 
 		// load 4P MPK of fourth player
 		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_4PARCADEPACK + GAME_CHARACTER_IDS[3], NULL, callback);
-		return sdata->ptrMPK;
+		return ptrMPK;
 	}
 
 	if (levelLOD == LOAD_LEVEL_LOD_1P)
@@ -129,7 +129,7 @@ int LOAD_DriverMPK(struct BigHeader *bigfile, int levelLOD, void (*callback)(str
 		    (gGT->levelID == ADVENTURE_GARAGE))
 		{
 			LOAD_AppendQueue(bigfile, LT_GETADDR, BI_ADVENTUREPACK + GAME_CHARACTER_IDS[0], NULL, callback);
-			return sdata->ptrMPK;
+			return ptrMPK;
 		}
 
 		if ((gameMode1 & ADVENTURE_BOSS) != 0)
@@ -155,7 +155,7 @@ int LOAD_DriverMPK(struct BigHeader *bigfile, int levelLOD, void (*callback)(str
 			GAME_CHARACTER_IDS[3] = KOMODO_JOE;
 			GAME_CHARACTER_IDS[4] = PINSTRIPE;
 
-			return sdata->ptrMPK;
+			goto ReturnMPK;
 		}
 
 		// NOTE(aalhendi): Retail rereads the tracker slot before deciding whether to choose AI drivers.
@@ -166,7 +166,7 @@ int LOAD_DriverMPK(struct BigHeader *bigfile, int levelLOD, void (*callback)(str
 
 		// arcade mpk
 		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_1PARCADEPACK + GAME_CHARACTER_IDS[0], NULL, callback);
-		return sdata->ptrMPK;
+		return ptrMPK;
 	}
 
 // NOTE(aalhendi): Time trial rechecks the high-LOD condition; boss races enter its body directly.
@@ -184,7 +184,7 @@ CheckHighAndPack:
 
 		// Load boss or ghost [1]
 		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_TIMETRIALPACK + GAME_CHARACTER_IDS[1], NULL, callback);
-		return sdata->ptrMPK;
+		return ptrMPK;
 	}
 
 	// 2P and other standard LODs
@@ -195,8 +195,10 @@ CheckHighAndPack:
 		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELMED + GAME_CHARACTER_IDS[1], &GAME_DRIVER_MODEL_EXTRAS[1].fileBase, LOAD_DriverMPK_SetPointer);
 
 		LOAD_Robots2P(bigfile, GAME_CHARACTER_IDS[0], GAME_CHARACTER_IDS[1], callback);
-		return sdata->ptrMPK;
 	}
+
+ReturnMPK:
+	return ptrMPK;
 }
 
 #include "LOAD_LangFile.c"

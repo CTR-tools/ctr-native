@@ -786,7 +786,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_QUAD_COLOR              D232.colorQuad
 #define AH_HINT_ID                 D232.maskHintID
 #define AH_HINT_INTERRUPTS_WARPPAD D232.maskWarppadBoolInterrupt
-#define AH_HINT_MODEL              sdata->modelMaskHints3D
 #define AH_MASK_SPAWN_FRAME        D232.maskSpawnFrame
 #define AH_MASK_OFFSET_POS         D232.maskOffsetPos
 #define AH_MASK_OFFSET_ROT         D232.maskOffsetRot
@@ -825,7 +824,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_HINT_MENU_SCROLL        D232.hintMenu_scrollIndex
 #define AH_HINT_MENU_VIEW          D232.hintMenu_boolViewHint
 #define AH_MASK_COOLDOWN           D232.maskCooldown
-#define AH_LOAD_IN_PROGRESS        sdata->load_inProgress
 #define AH_BOSS_CHALLENGE_TEXT     data.lng_challenge
 #define AH_LEVEL_METADATA          data.metaDataLEV
 #define AH_WARP_CUPS               data.AdvCups
@@ -839,5 +837,8 @@ extern struct OverlayDATA_232 D232;
 #define AH_WARP_BATTLE_TIMES       D232.battleCrystalEventTime
 #define AH_WARP_CUP_TRACKS         data.advCupTrackIDs
 #endif
+
+#define AH_HINT_MODEL       modelMaskHints3D
+#define AH_LOAD_IN_PROGRESS load_inProgress
 
 #endif

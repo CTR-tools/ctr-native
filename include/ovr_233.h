@@ -658,11 +658,12 @@ extern struct OverlayDATA_233 D233;
 #define CS_PRIZE_DROP_READY    (D233.podiumPrizeDropReady)
 #define CS_PHASE               (D233.cutsceneState)
 #define CS_BOSS_MODELS         (D233.bossModels)
-#define CS_BIGFILE_HEADER      (sdata->ptrBigfileCdPos_2)
-#define CS_LOAD_IN_PROGRESS    (sdata->load_inProgress)
-#define CS_QUEUE_READY         (sdata->queueReady)
-#define CS_QUEUE_LENGTH        (sdata->queueLength)
 #endif
+
+#define CS_BIGFILE_HEADER      (ptrBigfileCdPos_2)
+#define CS_LOAD_IN_PROGRESS    (load_inProgress)
+#define CS_QUEUE_READY         (queueReady)
+#define CS_QUEUE_LENGTH        (g_loadQueueLength)
 
 #define CS_BOSS_HEAD_MODEL     (CS_BOSS_MODELS[CS_BOSS_MODEL_HEAD])
 #define CS_BOSS_BODY_MODEL     (CS_BOSS_MODELS[CS_BOSS_MODEL_BODY])

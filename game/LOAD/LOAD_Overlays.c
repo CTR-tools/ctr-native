@@ -1,5 +1,9 @@
 #include <common.h>
 
+// NOTE(aalhendi): Sibling LOAD units address bigfile and loading state via $gp in retail.
+extern struct BigHeader *ptrBigfileCdPos_2 CTR_PSX_MATCH_SECTION(".sdata");
+extern s32 load_inProgress CTR_PSX_MATCH_SECTION(".sdata");
+
 void LOAD_OvrLOD(u32 numPlyrCurrGame)
 {
 	register u32 playerCount CTR_PSX_REGISTER("$6");
@@ -25,13 +29,13 @@ void LOAD_OvrLOD(u32 numPlyrCurrGame)
 	{
 #ifndef CTR_NATIVE
 		// LOD overlay 226-229
-		sdata->load_inProgress = 1;
+		load_inProgress = 1;
 		callback = LOAD_Callback_Overlay_Generic;
 		CTR_PSX_KEEP_VALUE(playerCount);
 		CTR_PSX_LOAD_IMMEDIATE(loadType, LT_SETADDR);
 		CTR_PSX_DEPEND_VALUE(playerCount, loadType);
 		packIndex = BI_OVERLAYSECT2 + playerCount - 1;
-		CTR_PSX_LOAD_WORD_AFTER(bigfile, sdata->ptrBigfileCdPos_2, packIndex);
+		CTR_PSX_LOAD_WORD_AFTER(bigfile, ptrBigfileCdPos_2, packIndex);
 		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(destination, "OVR_Region2", bigfile);
 		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(destination, "OVR_Region2", &OVR_Region2);
 		LOAD_AppendQueue(bigfile, loadType, packIndex, destination, callback);
@@ -69,13 +73,13 @@ void LOAD_OvrEndRace(u32 overlayIndex)
 	{
 #ifndef CTR_NATIVE
 		// EndOfRace overlay 221-225
-		sdata->load_inProgress = 1;
+		load_inProgress = 1;
 		callback = LOAD_Callback_Overlay_Generic;
 		CTR_PSX_KEEP_VALUE(endRaceIndex);
 		CTR_PSX_LOAD_IMMEDIATE(loadType, LT_SETADDR);
 		CTR_PSX_DEPEND_VALUE(endRaceIndex, loadType);
 		packIndex = BI_OVERLAYSECT1 + endRaceIndex;
-		CTR_PSX_LOAD_WORD_AFTER(bigfile, sdata->ptrBigfileCdPos_2, packIndex);
+		CTR_PSX_LOAD_WORD_AFTER(bigfile, ptrBigfileCdPos_2, packIndex);
 		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(destination, "OVR_Region1", bigfile);
 		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(destination, "OVR_Region1", &OVR_Region1);
 		LOAD_AppendQueue(bigfile, loadType, packIndex, destination, callback);
@@ -138,7 +142,7 @@ void LOAD_OvrThreads(u32 overlayIndex)
 	{
 #ifndef CTR_NATIVE
 		// Threads overlay 230-233
-		sdata->load_inProgress = 1;
+		load_inProgress = 1;
 		gGT->overlayIndex_Threads = OVERLAY_INDEX_NONE;
 		// NOTE(aalhendi): Keep callback lookup ahead of the queue arguments and load it from the table's zero offset.
 		CTR_PSX_KEEP_VALUE(threadIndex);
@@ -150,7 +154,7 @@ void LOAD_OvrThreads(u32 overlayIndex)
 		CTR_PSX_DEPEND_VALUE(threadIndex, loadType);
 		packIndex = BI_OVERLAYSECT3 + threadIndex;
 		CTR_PSX_LOAD_WORD_AFTER(callback, *callbackSlot, packIndex);
-		CTR_PSX_LOAD_WORD_AFTER(bigfile, sdata->ptrBigfileCdPos_2, callback);
+		CTR_PSX_LOAD_WORD_AFTER(bigfile, ptrBigfileCdPos_2, callback);
 		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(destination, "OVR_Region3", bigfile);
 		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(destination, "OVR_Region3", &OVR_Region3);
 		LOAD_AppendQueue(bigfile, loadType, packIndex, destination, callback);

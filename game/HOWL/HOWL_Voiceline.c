@@ -15,9 +15,6 @@ extern s16 desiredXA_RaceIntroIndex CTR_PSX_MATCH_SECTION(".sbss");
 extern s32 desiredXA_FinalLapIndex CTR_PSX_MATCH_SECTION(".sbss");
 extern u8 boolNeedXASeek CTR_PSX_MATCH_SECTION(".sbss");
 
-#ifndef HOWL_VOICE_RNG
-#define HOWL_VOICE_RNG (sdata->audioRNG)
-#endif
 #ifndef HOWL_VOICE_TYPES
 #define HOWL_VOICE_TYPES (data.voiceID)
 #endif
@@ -165,8 +162,8 @@ void Voiceline_ToggleEnable(int toggle)
 
 static inline u32 Voiceline_RequestPlay_NextAudioRNG(void)
 {
-	u32 rng = ((HOWL_VOICE_RNG >> 3) + HOWL_VOICE_RNG * 0x20000000) * 5 + 1;
-	HOWL_VOICE_RNG = rng;
+	u32 rng = ((audioRNG >> 3) + audioRNG * 0x20000000) * 5 + 1;
+	audioRNG = rng;
 	return rng;
 }
 

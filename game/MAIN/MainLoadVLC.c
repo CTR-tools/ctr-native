@@ -3,10 +3,6 @@
 void *ptrVlcTable CTR_PSX_MATCH_SECTION(".sdata.ptrVlcTable") = NULL;
 s32 bool_IsLoaded_VlcTable CTR_PSX_MATCH_SECTION(".sdata.bool_IsLoaded_VlcTable") = 0;
 
-#ifndef MAIN_LOAD_VLC_BIGFILE
-#define MAIN_LOAD_VLC_BIGFILE (sdata->ptrBigfileCdPos_2)
-#endif
-
 void MainLoadVLC_Callback(struct LoadQueueSlot *param_1)
 {
 	// VLC is now loaded
@@ -27,7 +23,7 @@ void MainLoadVLC(void)
 	s32 size;
 	void *destination;
 
-	bigfile = MAIN_LOAD_VLC_BIGFILE;
+	bigfile = ptrBigfileCdPos_2;
 	entry = BIG_GETENTRY(bigfile);
 	size = entry[BI_VLCTABLE].size;
 	CTR_PSX_OBSERVE_VALUE(size);
@@ -41,5 +37,5 @@ void MainLoadVLC(void)
 	ptrVlcTable = destination;
 
 	// This table is passed as parameter to DecDCTvlc2
-	LOAD_AppendQueue(MAIN_LOAD_VLC_BIGFILE, LT_SETADDR, BI_VLCTABLE, destination, MainLoadVLC_Callback);
+	LOAD_AppendQueue(ptrBigfileCdPos_2, LT_SETADDR, BI_VLCTABLE, destination, MainLoadVLC_Callback);
 }

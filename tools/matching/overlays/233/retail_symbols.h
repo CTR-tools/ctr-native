@@ -14,10 +14,6 @@
 #define CS_PRIZE_DROP_READY       cs_podiumPrizeDropReady
 #define CS_PHASE                  cs_cutsceneState
 #define CS_BOSS_MODELS            cs_bossModels
-#define CS_BIGFILE_HEADER         cs_bigfileHeader
-#define CS_LOAD_IN_PROGRESS       cs_loadInProgress
-#define CS_QUEUE_READY            cs_queueReady
-#define CS_QUEUE_LENGTH           cs_queueLength
 
 #define CS_OPCODE_META_TABLE      cs_opcodeMetaTable
 #define CS_INTRO_MODEL_SCRIPTS    cs_introModelScripts
@@ -152,10 +148,6 @@ extern __typeof__(D233.podiumCameraFrame) cs_podiumCameraFrame asm("R233+48500")
 extern __typeof__(D233.volumeBackup) cs_volumeBackup asm("R233+48504");
 extern __typeof__(D233.podiumPrizeDropReady) cs_podiumPrizeDropReady asm("R233+48512");
 extern __typeof__(D233.cutsceneState) cs_cutsceneState asm("R233+48516");
-extern struct BigHeader *cs_bigfileHeader asm("sdata_static+304");
-extern s32 cs_loadInProgress asm("sdata_static+312");
-extern __typeof__(sdata_static.queueReady) cs_queueReady asm("sdata_static+308");
-extern __typeof__(sdata_static.queueLength) cs_queueLength asm("sdata_static+310");
 
 extern __typeof__(D233.bossModels) cs_bossModels asm("R233+48520");
 

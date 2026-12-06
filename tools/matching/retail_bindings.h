@@ -18,7 +18,7 @@
 #define RETAIL_BOSS_WEAPON_META_ASM_NAME                     "data+20528"
 #define RETAIL_GAME_SAVE_ASM_NAME                            "gameSave"
 #define RETAIL_ADD_CONFIG_0_ASM_NAME                         "g_loadingAddBitsConfig0"
-#define RETAIL_HOWL_MAGIC_ASM_NAME                           "sdata_static+244"
+#define RETAIL_HOWL_MAGIC_ASM_NAME                           "s_HOWL"
 #define RETAIL_MEMCARD_STATE_ASM_NAME                        "sdata_static+56004"
 #define RETAIL_GHOST_TEMPLATE_ASM_NAME                       "data+20624"
 
@@ -32,7 +32,7 @@
 #define RETAIL_LOAD_PREFIX_GARAGE_LOW                        -12068
 #define RETAIL_LOAD_PREFIX_HUB_LOW                           -12060
 #define RETAIL_LOAD_PREFIX_CREDIT_LOW                        -12056
-#define RETAIL_LOAD_PREFIX_GARAGE_ASM_NAME                   "sdata_static+368"
+#define RETAIL_LOAD_PREFIX_GARAGE_ASM_NAME                   "s_garage"
 #define RETAIL_LOAD_DRIVER_CALLBACK_ASM_NAME                 "LOAD_Callback_DriverModels"
 #define RETAIL_LOAD_DRIVER_CALLBACK_LOW                      0x1b00
 #define RETAIL_LOAD_PATCH_MEMORY_ASM_NAME                    "rdata+4552"
@@ -49,7 +49,6 @@
 // separate in units that also use the numeric CPU-address view above.
 #define GAME_TRACKER_SYMBOLIC                                g_gameTrackerPtr
 #define GAME_TRAFFIC_LIGHT_PREVIOUS_TIMER                    ctr_trafficLightPreviousTimer
-#define GAME_LOAD_IN_PROGRESS                                ctr_loadInProgress
 #define GAME_LANGUAGE_BUFFER_SIZE                            ctr_languageBufferSize
 #define GAME_POSITION_SUFFIX_INDICES                         ctr_positionSuffixIndices
 #define GAME_BATTLE_SCORE_COLORS                             ctr_battleScoreColors
@@ -69,15 +68,7 @@
 #define GAME_CAMERA_THREAD_NAME                              ctr_cameraThreadName
 #define GAME_2P_AI_SETS                                      ctr_2pAiSets
 #define GAME_OVERLAY_CALLBACKS                               ctr_overlayCallbacks
-#define GAME_LEVEL_BIG_LOD_INDEX                             ctr_levelBigLodIndex
 #define GAME_LEVEL_METADATA                                  ctr_levelMetadata
-#define GAME_LEVEL_PREFIX_NDI                                ctr_levelPrefixNdi
-#define GAME_LEVEL_PREFIX_ENDING                             ctr_levelPrefixEnding
-#define GAME_LEVEL_PREFIX_INTRO                              ctr_levelPrefixIntro
-#define GAME_LEVEL_PREFIX_SCREEN                             ctr_levelPrefixScreen
-#define GAME_LEVEL_PREFIX_GARAGE                             ctr_levelPrefixGarage
-#define GAME_LEVEL_PREFIX_HUB                                ctr_levelPrefixHub
-#define GAME_LEVEL_PREFIX_CREDIT                             ctr_levelPrefixCredit
 #define GAME_RDATA_NAME(name)                                ctr_retail_##name
 #define GAME_DATA_NAME(name)                                 ctr_data_##name
 #define GAME_SDATA_NAME(name)                                ctr_sdata_##name
@@ -95,7 +86,6 @@
 #define GAME_VOLUME_LR                                       ctr_volumeLR
 #define GAME_DISTORT_CONST_OTHER_FX                          ctr_distortConstOtherFX
 #define GAME_HOWL_REVERB_PARAMS                              ctr_howlReverbParams
-#define GAME_AUDIO_ENABLED                                   ctr_audioEnabled
 #define GAME_MEMCARD_STATE                                   ctr_memcardState
 #define GAME_MEMCARD_ICON_CRASH                              ctr_memcardIconCrash
 #define GAME_MEMCARD_ICON_GHOST                              ctr_memcardIconGhost
@@ -104,12 +94,6 @@
 #define GAME_AUDIO_BANK_COUNT_LOAD_AFTER(result, dependency) CTR_PSX_LOAD_GP_UNSIGNED_BYTE_AFTER(result, 2048, numAudioBanks, dependency)
 
 #define GAME_HOWL_SAMPLE_BLOCK_NAME                          ctr_howlLoadSampleBlockName
-
-
-#define GAME_LOAD_QUEUE_READY                                ctr_loadQueueReady
-#define GAME_LOAD_VRAM_FINISHED                              ctr_loadVramFinished
-#define GAME_LOAD_FILE_LABEL                                 ctr_loadFileLabel
-
 
 // Consolidated resident matching bindings.
 // --- bots-init-difficulty/retail_symbols.h ---
@@ -143,27 +127,17 @@
 
 // --- howl-audio-state/retail_symbols.h ---
 // Private linkage aliases retain the canonical field widths and retail addresses.
-#define GAME_ADV_HUB_SONG_SET   (&ctr_audioAdvHubSongSet)
-#define GAME_REVERB_BOSS        ctr_reverbBoss
 #define GAME_REVERB_LEVEL       ctr_reverbLevel
 #define GAME_NTROPY_XA          ctr_audioNTropyXA
 
 // --- howl-channel/retail_symbols.h ---
-// Named entry scalars allow their loads before the resident prologues.
-#define HOWL_CHANNEL_AUDIO_INITIAL    ctr_channelAudioInitial
 #define HOWL_CHANNEL_OPCODE_FUNCS     ctr_channelOpcodeFuncs
 #define HOWL_CHANNEL_OPCODE_OFFSETS   ctr_channelOpcodeOffsets
 
 // --- howl-engine/retail_symbols.h ---
 #define GAME_ENGINE_DISTORTIONS       ctr_engineDistortions
 
-// --- howl-garage/retail_symbols.h ---
-#define HOWL_GARAGE_SOUND_IDS ctr_garageSoundIDs
-#define HOWL_GARAGE_RNG_READ  ctr_garageRngRead
-#define HOWL_GARAGE_RNG_WRITE (*(u32 *)(0x8008cf6cu + OFFSETOF(struct sData, audioRNG)))
-
 // --- howl-level-audio/retail_symbols.h ---
-#define GAME_LEVEL_AUDIO_RNG            ctr_levelAudioRng
 #define GAME_LEVEL_AUDIO_AMBIENT_SOUNDS ctr_levelAudioAmbientSounds
 #define GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER(result, dependency)                                              \
 	do                                                                                                       \
@@ -182,34 +156,19 @@
 		(result) = indexedTracker->cameraDC[0].ptrQuadBlock;                                                                       \
 	}
 
-// --- howl-load/retail_symbols.h ---
-// NOTE(aalhendi): Named scalars permit the resident entry loads before the prologue.
-#define HOWL_LOAD_AUDIO_ENABLED_INITIAL ctr_howlLoadAudioEnabledInitial
-
-// --- howl-settings/retail_symbols.h ---
-// NOTE(aalhendi): Name the resident audio enable scalar so accesses use $gp.
-#define HOWL_AUDIO_ENABLED   howlEnabled
-
 // --- howl-voiceline/retail_symbols.h ---
-#define HOWL_VOICE_RNG      ctr_voiceRng
 #define HOWL_VOICE_TYPES    ctr_voiceTypes
 #define HOWL_VOICE_SETS     ctr_voiceSets
 
 // --- main-entry/retail_symbols.h ---
 #define MAIN_PAUSE_STATE    ctr_main_pause_state
 
-// --- main-load-vlc/retail_symbols.h ---
-#define MAIN_LOAD_VLC_BIGFILE ctr_mainLoadVlcBigfile
-
 // --- memcard-transfer/retail_symbols.h ---
 #define MEMCARD_TRANSFER_ICON_HAND ctr_transferIconHand
-
-// --- mempack/retail_symbols.h ---
 
 // --- music/retail_symbols.h ---
 #define GAME_LEVEL_FX_BANKS           ctr_levelFxBanks
 #define GAME_LEVEL_SONG_BANKS         ctr_levelSongBanks
-#define GAME_BOSS_FX_BANKS            ctr_bossFxBanks
 
 // --- raceflag/retail_symbols.h ---
 #define RACE_FLAG_MATRIX        raceFlagMatrix
@@ -303,7 +262,6 @@
 #define VEH_ITEM_SET_RACE4                                                             veh_itemSetRace4
 #define VEH_ITEM_SET_BOSS_RACE                                                         veh_itemSetBossRace
 #define VEH_ITEM_SET_BATTLE_DEFAULT                                                    veh_itemSetBattleDefault
-#define VEH_MODEL_MASK_HINTS_3D                                                        veh_modelMaskHints3D
 #define VEH_TALK_MASK_DEAD                                                             veh_talkMaskDead
 #define VEH_BOT_CRASH_NAV_ROT_ARG                                                      veh_botCrashNavRotArg
 #define VEH_PHYS_CRASH_FORWARD                                                         veh_physCrashForward
@@ -353,12 +311,6 @@ extern u8 ctr_sdata_matrixToRotInitialAxis[8] asm("sdata_static+152");
 extern u8 ctr_sdata_matrixToRotNextAxis[8] asm("sdata_static+160");
 extern char *ctr_sdata_PausePtrsVRAM[6] asm("sdata_static+172");
 extern s16 ctr_sdata_pause_state;
-extern b8 ctr_loadQueueReady asm("308($28)");
-extern s32 ctr_loadVramFinished asm("316($28)");
-// NOTE(aalhendi): An unspecified extent keeps the FILE allocation label
-// absolute rather than classifying its eight-byte storage as small data.
-extern char ctr_loadFileLabel[] asm("sdata_static+320");
-extern s32 ctr_loadInProgress asm("312($28)");
 // NOTE(aalhendi): +0 avoids classifying the full sData aggregate as a four-byte small-data object.
 extern s32 ctr_languageBufferSize asm("sdata_static+0");
 extern s16 ctr_positionSuffixIndices[8] asm("data+23196");
@@ -393,7 +345,6 @@ extern s32 ctr_spin360DriverHeights[5] asm("data+1608");
 extern const char ctr_cameraThreadName[] asm("sdata_static+32");
 extern u8 ctr_2pAiSets[LOAD_2P_AI_SET_COUNT][LOAD_2P_AI_SET_RACER_COUNT] asm(RETAIL_2P_AI_SETS_ASM_NAME);
 extern void *ctr_overlayCallbacks[4] asm(RETAIL_OVERLAY_CALLBACKS_ASM_NAME);
-extern u8 ctr_levelBigLodIndex[8] asm("sdata_static+328");
 extern struct MetaDataLEV ctr_levelMetadata[0x41] asm(RETAIL_LEVEL_METADATA_ASM_NAME);
 extern u8 ctr_primMemSizes1P[28] asm("data+15276");
 extern u8 ctr_primMemSizes2P[28] asm("data+15304");
@@ -419,13 +370,6 @@ extern char ctr_retail_s_TRACKING[] asm("rdata+5172");
 extern char ctr_retail_s_FOLLOWER[] asm("rdata+5184");
 extern char ctr_retail_s_STARTTEXT[] asm("rdata+5196");
 extern char ctr_retail_s_VlcTable[] asm("rdata+5228");
-extern char ctr_levelPrefixNdi[4] asm("sdata_static+340");
-extern char ctr_levelPrefixEnding[8] asm("sdata_static+344");
-extern char ctr_levelPrefixIntro[8] asm("sdata_static+352");
-extern char ctr_levelPrefixScreen[8] asm("sdata_static+360");
-extern char ctr_levelPrefixGarage[8] asm(RETAIL_LOAD_PREFIX_GARAGE_ASM_NAME);
-extern char ctr_levelPrefixHub[4] asm("sdata_static+376");
-extern char ctr_levelPrefixCredit[8] asm("sdata_static+380");
 extern char ctr_retail_s_circle[] asm("rdata+4572");
 extern char ctr_retail_s_HUB_ALLOC[] asm("rdata+4540");
 extern char ctr_retail_s_Patch_Table_Memory[] asm(RETAIL_LOAD_PATCH_MEMORY_ASM_NAME);
@@ -445,7 +389,6 @@ extern u16 ctr_distortConstMusic[0x40] asm("data+9700");
 extern u8 ctr_volumeLR[0x100] asm("data+9228");
 extern s32 ctr_distortConstOtherFX[0x100] asm("data+8204");
 extern SpuReverbAttr ctr_howlReverbParams[5] asm("data+7080");
-extern u8 ctr_audioEnabled asm("sdata_static+240");
 extern struct MemcardState ctr_memcardState asm(RETAIL_MEMCARD_STATE_ASM_NAME);
 extern int ctr_memcardIconCrash[0x40] asm("data+19456");
 extern int ctr_memcardIconGhost[0x40] asm("data+19712");
@@ -486,59 +429,33 @@ extern char ghostNameStaff[] asm("sdata_static+220");
 extern char ghostNameHuman[] asm("sdata_static+228");
 
 // --- howl-audio-state/retail_symbols.h ---
-extern struct SongSet ctr_audioAdvHubSongSet asm("sdata_static+252");
-extern char ctr_reverbBoss[] asm("sdata_static+260");
 extern char ctr_reverbLevel[] asm("data+12148");
 extern s16 ctr_audioNTropyXA[] asm("data+12136");
 
 // --- howl-channel/retail_symbols.h ---
-extern u8 ctr_channelAudioInitial;
 extern void (*ctr_channelOpcodeFuncs[11])(struct SongSeq *) asm("data+9828");
 extern s32 ctr_channelOpcodeOffsets[11] asm("data+9872");
 
 // --- howl-engine/retail_symbols.h ---
 extern s32 ctr_engineDistortions[] asm("data+7180");
 
-// --- howl-garage/retail_symbols.h ---
-// NOTE(aalhendi): Symbolic reads retain separate absolute address materialization.
-extern u8 ctr_garageSoundIDs[8] asm("sdata_static+276");
-extern u32 ctr_garageRngRead asm("sdata_static+236");
-
 // --- howl-level-audio/retail_symbols.h ---
-extern u32 ctr_levelAudioRng asm("sdata_static+236");
 extern u8 ctr_levelAudioAmbientSounds[0x84] asm("data+12268");
 
-// --- howl-load/retail_symbols.h ---
-extern u8 ctr_howlLoadAudioEnabledInitial;
-
-// --- howl-settings/retail_symbols.h ---
-extern u8 howlEnabled;
-
 // --- howl-voiceline/retail_symbols.h ---
-extern u32 ctr_voiceRng asm("sdata_static+236");
 extern u8 ctr_voiceTypes[24] asm("data+12092");
 extern s32 ctr_voiceSets[16] asm("data+12028");
 
 // --- main-entry/retail_symbols.h ---
 extern s16 ctr_main_pause_state asm("sdata_static+202");
 
-// --- main-load-vlc/retail_symbols.h ---
-// NOTE(aalhendi): This unit loads the canonical BIGFILE pointer directly from
-// its resident address instead of retaining the entire sData base in a register.
-extern struct BigHeader *ctr_mainLoadVlcBigfile asm("sdata_static+304");
-
 // --- memcard-transfer/retail_symbols.h ---
 // NOTE(aalhendi): Typed aliases name canonical resident storage and define no data.
 extern __typeof__(data.memcardIcon_PsyqHand) ctr_transferIconHand asm("data+19968");
 
-// --- mempack/retail_symbols.h ---
-// NOTE(aalhendi): Retail addresses the active pointer as an individual
-// small-data global, preserving GCC's alias analysis.
-
 // --- music/retail_symbols.h ---
 extern u8 ctr_levelFxBanks[0x20] asm("data+12204");
 extern u8 ctr_levelSongBanks[0x20] asm("data+12236");
-extern u8 ctr_bossFxBanks[8] asm("sdata_static+268");
 
 // --- psx-spu-setters/retail_symbols.h ---
 // NOTE(aalhendi): SDK setters and CD initialization own distinct stored register pointers.
@@ -636,7 +553,6 @@ extern char veh_itemSetRace3[0x14] asm("data+37396");
 extern char veh_itemSetRace4[0x14] asm("data+37416");
 extern char veh_itemSetBossRace[0x14] asm("data+37436");
 extern char veh_itemSetBattleDefault[0x14] asm("data+37456");
-extern struct Model *veh_modelMaskHints3D asm("sdata_static+388");
 extern u8 veh_talkMaskDead __attribute__((section(".sdata")));
 extern SVec3 veh_botCrashNavRotArg asm("veh_botCrashNavRotArg") __attribute__((section(".data")));
 extern Vec3 veh_physCrashForward asm("veh_physCrashForward");

@@ -5,9 +5,6 @@ s32 levelAudioInvalidSpawn CTR_PSX_MATCH_SECTION(".sbss.levelAudioInvalidSpawn")
 struct SoundFadeInput soundFadeInput0 CTR_PSX_MATCH_SECTION(".bss.soundFadeInput0") = {0};
 struct SoundFadeInput soundFadeInput1 CTR_PSX_MATCH_SECTION(".bss.soundFadeInput1") = {0};
 
-#ifndef GAME_LEVEL_AUDIO_RNG
-#define GAME_LEVEL_AUDIO_RNG (sdata->audioRNG)
-#endif
 #ifndef GAME_LEVEL_AUDIO_AMBIENT_SOUNDS
 #define GAME_LEVEL_AUDIO_AMBIENT_SOUNDS (data.levAmbientSound)
 #endif
@@ -206,13 +203,13 @@ void Level_RandomFX(int *cooldown, u32 incomingSoundID, int baseCooldown, u32 ra
 	}
 	if (cooldownValue == 0)
 	{
-		u32 firstRng = ((GAME_LEVEL_AUDIO_RNG >> 3) + GAME_LEVEL_AUDIO_RNG * 0x20000000U) * 5U + 1U;
-		GAME_LEVEL_AUDIO_RNG = firstRng;
+		u32 firstRng = ((audioRNG >> 3) + audioRNG * 0x20000000U) * 5U + 1U;
+		audioRNG = firstRng;
 		OtherFX_Play_LowLevel(soundID & 0xffff, 0,
 		                      HowlSfx_Pack(HOWL_SFX_LR_CENTER, HOWL_SFX_DISTORTION_NONE, (firstRng % 100 + 100) * (u32)volumeScale >> 8, 1));
 		{
-			u32 rng = ((GAME_LEVEL_AUDIO_RNG >> 3) + GAME_LEVEL_AUDIO_RNG * 0x20000000U) * 5U + 1U;
-			GAME_LEVEL_AUDIO_RNG = rng;
+			u32 rng = ((audioRNG >> 3) + audioRNG * 0x20000000U) * 5U + 1U;
+			audioRNG = rng;
 			*cooldown = (s32)(rng % randomRange + (u32)baseCooldown);
 		}
 	}

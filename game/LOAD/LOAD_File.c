@@ -1,5 +1,10 @@
 #include <common.h>
 
+s32 frameFinishedVRAM CTR_PSX_MATCH_SECTION(".sdata") = 0;
+// NOTE(aalhendi): Sibling LOAD units address bigfile and queue state via $gp in retail.
+extern struct BigHeader *ptrBigfileCdPos_2 CTR_PSX_MATCH_SECTION(".sdata");
+extern char queueReady CTR_PSX_MATCH_SECTION(".sdata");
+
 #ifndef CTR_NATIVE
 #include <psx/hwregs.h>
 #endif
@@ -130,7 +135,7 @@ void *LOAD_ReadDirectory(char *filename)
 	// NOTE(aalhendi): Retail copies the result before publishing the pointer;
 	// keep the store out of the epilogue jump's delay slot.
 	CTR_PSX_COPY_VALUE(result, bh);
-	sdata->ptrBigfileCdPos_2 = result;
+	ptrBigfileCdPos_2 = result;
 	CTR_PSX_MEMORY_BARRIER();
 	return result;
 }
@@ -337,7 +342,7 @@ void LOAD_ReadFileASyncCallback(u8 result, u8 *unused)
 			MEMPACK_PopState();
 		}
 
-		sdata->queueRetry = 1;
+		queueRetry = 1;
 	}
 }
 

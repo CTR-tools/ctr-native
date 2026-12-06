@@ -6,7 +6,6 @@
 #define MM_OVERLAY_PAGE_VALUE                             0U
 #define MM_OVERLAY_PAGE_UPPER_ASM                         ""
 #define MM_REQUEST_LEVEL                                  MainRaceTrack_RequestLoad
-#define MM_BIGFILE_HEADER                                 (sdata_static.ptrBigfileCdPos_2)
 #define MM_DEFAULT_CHARACTER_ID_WORDS                     (R230.packedDefaultCharacterIDWords)
 #define MM_TITLE_OBJECT                                   (D230.titleObj)
 #define MM_TITLE_INTRO_FRAME                              (D230.titleIntroFrame)

@@ -2407,103 +2407,14 @@ struct sData
 	// 8008D050
 	char s_ghost0[8];
 
-	// 8008D058
-	u32 audioRNG;
-
-	// 8008D05C
-	u8 boolAudioEnabled;
-	u8 _pad_boolAudioEnabled[3];
-
-	// 8008D060
-	char s_HOWL[8];
-
-	// 8008D068
-	struct SongSet advHubSongSet;
-
-	// 8008d070
-	char reverbModeBossID[8];
-
-	// 8008d078
-	u8 songBankBossID[8];
-
-
-	// 8008d080
-	// used in Garage_LerpFX
-	u8 garageSoundIDs[8];
-
-	// ============================
-
-	// 8008d088
-	int ptrMPK; // maybe is `void*` instead of `int`
-
-	// 8008d08c
-	// ptrLEV, stored here during loading,
-	// before passed to gGT for drawing
-	struct Level *ptrLevelFile;
-
-	// 8008d090
-	void *PatchMem_Ptr;
-
-	// 8008d094 - size of PatchMem
-	int PatchMem_Size;
-
-	// 8008d098
-	// MEMPACK_PopToState(x)
-	int bookmarkID;
-
-	// 8008d09c
-	struct BigHeader *ptrBigfileCdPos_2;
-
-	// 8008d0a0
-	// 1 for ready, 0 for not ready
-	char queueReady;
-
-	// 1 for retry, 0 to proceed,
-	// For when CD reading is interrupted???
-	char queueRetry;
-
-	// 8008d0a2
-	s16 queueLength;
-
-	// 8008d0a4
-	// Original Naughty Dog name
-	int load_inProgress;
-
-	// 8008d0a8
-	int frameFinishedVRAM;
-
-	// 8008D0AC
-	char s_FILE[8];
-
-	// 8008D0B4
-	// used to get which lev file
-	// to load, depending on LOD
-	u8 levBigLodIndex[0x8];
-
-	// 8008d0bc
-	int boolFirstBoot;
-
-	// 8008D0C0
-	char s_ndi[4];
-	char s_ending[8];
-	char s_intro[8];
-	char s_screen[8];
-	char s_garage[8];
-	char s_hub[4];
-	char s_credit[8];
-
-	// 8008d0f0
-	// set to zero to cause LOD bugs
-	struct Model *modelMaskHints3D;
-
 // This prevents the EXE file from getting
 // bloated with zeros, bss gets zero'd from
 // entry function of the game
 #ifndef NO_BSS
 
-	// 8008d0f4..8008d667: extracted to LOAD / MAIN / MEMCARD / MEMPACK / MixRNG / PickupBots / RaceFlag / RECTMENU / RefreshCard / SelectProfile / SubmitName /
-	// UI / TakeCupProgress / Vector / Vehicle
-	u8 pad_8008d0f4_tailSdata[0x574];
+	// 8008d058..8008d667: extracted to HOWL / LOAD / MAIN / MEMCARD / MEMPACK / MixRNG / PickupBots / RaceFlag / RECTMENU / RefreshCard / SelectProfile /
+	// SubmitName / UI / TakeCupProgress / Vector / Vehicle
+	u8 pad_8008d058_tailSdata[0x610];
 
 	// BSS is still addressed by $gp,
 	// so they share SDATA struct,

@@ -292,9 +292,6 @@
 8008cb6c psxSpuZeroBuf
 8008cf6c _gp
 8008d036 ctr_sdata_pause_state
-8008d05c ctr_channelAudioInitial
-8008d05c ctr_howlLoadAudioEnabledInitial
-8008d05c howlEnabled
 8008d668 __CTOR_LIST__
 8008d668 _bss_start
 8008d9ec veh_botCrashNavRotArg

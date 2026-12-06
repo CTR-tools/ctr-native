@@ -27,12 +27,21 @@
 #define GAME_REMOVE_CONFIG_0       (g_loadingRemBitsConfig0)
 #define GAME_ADD_CONFIG_8          (g_loadingAddBitsConfig8)
 #define GAME_REMOVE_CONFIG_8       (g_loadingRemBitsConfig8)
+#define GAME_LOAD_IN_PROGRESS      (load_inProgress)
+#define GAME_LOAD_QUEUE_READY      (queueReady)
+#define GAME_LOAD_VRAM_FINISHED    (frameFinishedVRAM)
+#define GAME_LOAD_FILE_LABEL       (s_FILE)
+#define GAME_LEVEL_BIG_LOD_INDEX   (levBigLodIndex)
+#define GAME_LEVEL_PREFIX_NDI      (s_ndi)
+#define GAME_LEVEL_PREFIX_ENDING   (s_ending)
+#define GAME_LEVEL_PREFIX_INTRO    (s_intro)
+#define GAME_LEVEL_PREFIX_SCREEN   (s_screen)
+#define GAME_LEVEL_PREFIX_GARAGE   (s_garage)
+#define GAME_LEVEL_PREFIX_HUB      (s_hub)
+#define GAME_LEVEL_PREFIX_CREDIT   (s_credit)
+#define GAME_AUDIO_ENABLED         (boolAudioEnabled)
 
-#ifndef GAME_LOAD_IN_PROGRESS
-#define GAME_LOAD_IN_PROGRESS        (sdata->load_inProgress)
-#define GAME_LOAD_QUEUE_READY        (sdata->queueReady)
-#define GAME_LOAD_VRAM_FINISHED      (sdata->frameFinishedVRAM)
-#define GAME_LOAD_FILE_LABEL         (sdata->s_FILE)
+#ifndef GAME_LANGUAGE_BUFFER_SIZE
 #define GAME_LANGUAGE_BUFFER_SIZE    (sdata->langBufferSize)
 #define GAME_POSITION_SUFFIX_INDICES (data.stringIndexSuffix)
 #define GAME_BATTLE_SCORE_COLORS     (data.battleScoreColor)
@@ -40,15 +49,7 @@
 #define GAME_CHARACTER_IDS           (data.characterIDs)
 #define GAME_2P_AI_SETS              (data.characterIDs_2P_AIs)
 #define GAME_OVERLAY_CALLBACKS       (data.overlayCallbackFuncs)
-#define GAME_LEVEL_BIG_LOD_INDEX     (sdata->levBigLodIndex)
 #define GAME_LEVEL_METADATA          (data.metaDataLEV)
-#define GAME_LEVEL_PREFIX_NDI        (sdata->s_ndi)
-#define GAME_LEVEL_PREFIX_ENDING     (sdata->s_ending)
-#define GAME_LEVEL_PREFIX_INTRO      (sdata->s_intro)
-#define GAME_LEVEL_PREFIX_SCREEN     (sdata->s_screen)
-#define GAME_LEVEL_PREFIX_GARAGE     (sdata->s_garage)
-#define GAME_LEVEL_PREFIX_HUB        (sdata->s_hub)
-#define GAME_LEVEL_PREFIX_CREDIT     (sdata->s_credit)
 #define GAME_RDATA_NAME(name)        (rdata.name)
 #define GAME_DATA_NAME(name)         (data.name)
 #define GAME_SDATA_NAME(name)        (sdata->name)
@@ -66,7 +67,6 @@
 #define GAME_VOLUME_LR               (data.volumeLR)
 #define GAME_DISTORT_CONST_OTHER_FX  (data.distortConst_OtherFX)
 #define GAME_HOWL_REVERB_PARAMS      (data.reverbParams)
-#define GAME_AUDIO_ENABLED           (sdata->boolAudioEnabled)
 #define GAME_MEMCARD_STATE           (sdata->memcard)
 #define GAME_MEMCARD_ICON_CRASH      (data.memcardIcon_CrashHead)
 #define GAME_MEMCARD_ICON_GHOST      (data.memcardIcon_Ghost)
@@ -91,9 +91,6 @@
 #endif
 #ifndef GAME_LEVEL_SONG_BANKS
 #define GAME_LEVEL_SONG_BANKS (data.levBank_Song)
-#endif
-#ifndef GAME_BOSS_FX_BANKS
-#define GAME_BOSS_FX_BANKS (sdata->songBankBossID)
 #endif
 // NOTE(aalhendi): MainDrawCb addresses the root-counter total absolutely on
 // PSX while Timer.c overrides to .sbss.
@@ -281,6 +278,28 @@ extern char s_island1[] CTR_PSX_MATCH_SECTION(".data");
 extern char s_desert2[] CTR_PSX_MATCH_SECTION(".data");
 extern char s_proto9[] CTR_PSX_MATCH_SECTION(".data");
 extern char s_proto8[] CTR_PSX_MATCH_SECTION(".data");
+extern s32 ptrMPK;
+extern struct Level *ptrLevelFile;
+extern void *PatchMem_Ptr;
+extern s32 PatchMem_Size;
+extern s32 g_loadBookmarkID;
+extern struct BigHeader *ptrBigfileCdPos_2 CTR_PSX_MATCH_SECTION(".data");
+extern char queueReady CTR_PSX_MATCH_SECTION(".data");
+extern char queueRetry;
+extern s16 g_loadQueueLength CTR_PSX_MATCH_SECTION(".data");
+extern s32 load_inProgress CTR_PSX_MATCH_SECTION(".data");
+extern s32 frameFinishedVRAM;
+extern char s_FILE[] CTR_PSX_MATCH_SECTION(".data");
+extern u8 levBigLodIndex[8] CTR_PSX_MATCH_SECTION(".data");
+extern s32 boolFirstBoot;
+extern char s_ndi[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_ending[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_intro[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_screen[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_garage[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_hub[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_credit[] CTR_PSX_MATCH_SECTION(".data");
+extern struct Model *modelMaskHints3D CTR_PSX_MATCH_SECTION(".data");
 
 extern s16 CupCompletion_curr[] CTR_PSX_MATCH_SECTION(".data");
 extern s16 CupCompletion_prev[] CTR_PSX_MATCH_SECTION(".data");
