@@ -1,5 +1,21 @@
 #include <common.h>
 
+struct GamepadSystem g_gamepadSystem CTR_PSX_MATCH_SECTION(".bss.g_gamepadSystem") = {0};
+struct GameTracker g_gameTracker CTR_PSX_MATCH_SECTION(".bss.g_gameTracker") = {0};
+struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata.g_gameTrackerPtr") = &g_gameTracker;
+struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata.g_gamepadsPtr") = &g_gamepadSystem;
+u16 finalLapTextTimer[4] CTR_PSX_MATCH_SECTION(".data.finalLapTextTimer") = {0};
+char s_PrimMem[8] CTR_PSX_MATCH_SECTION(".data.s_PrimMem") = "PrimMem";
+char s_OTMem[8] CTR_PSX_MATCH_SECTION(".data.s_OTMem") = "OTMem";
+char levelLodTable[8] CTR_PSX_MATCH_SECTION(".data.levelLodTable") = {1, 2, 4, 4, 8, 8, 8, 8};
+// NOTE(aalhendi): MainFreeze indexes every other halfword in these word-sized slots.
+s16 posY_MultiLine[4] CTR_PSX_MATCH_SECTION(".data.posY_MultiLine") = {0x92, 0, 0xA0, 0};
+s16 posY_Arrows[4] CTR_PSX_MATCH_SECTION(".data.posY_Arrows") = {0x81, 0, 0x8F, 0};
+s32 analogConfigWheelCenterY CTR_PSX_MATCH_SECTION(".sdata.analogConfigWheelCenterY") = 0x3C;
+s32 analogConfigNamcoCenterY CTR_PSX_MATCH_SECTION(".sdata.analogConfigNamcoCenterY") = 0x64;
+const struct MainGameEndTieSlots MainGameEnd_TieSeed CTR_PSX_MATCH_SECTION(".data.MainGameEnd_TieSeed") = {{-1, -1, -1, -1}};
+char s_ot0[8] CTR_PSX_MATCH_SECTION(".data.s_ot0") = "ot[0]";
+char s_ot1[8] CTR_PSX_MATCH_SECTION(".data.s_ot1") = "ot[1]";
 u32 doorAccessFlags CTR_PSX_MATCH_SECTION(".bss.doorAccessFlags") = 0;
 s16 battleSetupExpandMenu CTR_PSX_MATCH_SECTION(".data.battleSetupExpandMenu") = -1;
 s16 battleSetupRowHighlighted CTR_PSX_MATCH_SECTION(".data.battleSetupRowHighlighted") = 5;
@@ -60,120 +76,120 @@ void MainInit_FinalizeInit(struct GameTracker *gGT)
 	memset(gGT->threadBuckets, 0, sizeof(gGT->threadBuckets));
 	// Initialize bucket names, pause policy, and debug colors.
 
-	gGT->threadBuckets[PLAYER].s_longName = GAME_SDATA_NAME(s_PLAYER);
-	gGT->threadBuckets[PLAYER].s_shortName = GAME_SDATA_NAME(s_PLYR);
+	gGT->threadBuckets[PLAYER].s_longName = s_PLAYER;
+	gGT->threadBuckets[PLAYER].s_shortName = s_PLYR;
 	gGT->threadBuckets[PLAYER].boolCantPause = 0;
 	gGT->threadBuckets[PLAYER].rectCol[0] = 64;
 	gGT->threadBuckets[PLAYER].rectCol[1] = 64;
 	gGT->threadBuckets[PLAYER].rectCol[2] = 128;
 
-	gGT->threadBuckets[ROBOT].s_longName = GAME_SDATA_NAME(s_ROBOT);
-	gGT->threadBuckets[ROBOT].s_shortName = GAME_SDATA_NAME(s_RBOT);
+	gGT->threadBuckets[ROBOT].s_longName = s_ROBOT;
+	gGT->threadBuckets[ROBOT].s_shortName = s_RBOT;
 	gGT->threadBuckets[ROBOT].boolCantPause = 0;
 	gGT->threadBuckets[ROBOT].rectCol[0] = 64;
 	gGT->threadBuckets[ROBOT].rectCol[1] = 128;
 	gGT->threadBuckets[ROBOT].rectCol[2] = 64;
 
-	gGT->threadBuckets[STATIC].s_longName = GAME_SDATA_NAME(s_STATIC);
-	gGT->threadBuckets[STATIC].s_shortName = GAME_SDATA_NAME(s_STAT);
+	gGT->threadBuckets[STATIC].s_longName = s_STATIC;
+	gGT->threadBuckets[STATIC].s_shortName = s_STAT;
 	gGT->threadBuckets[STATIC].boolCantPause = 1;
 	gGT->threadBuckets[STATIC].rectCol[0] = 64;
 	gGT->threadBuckets[STATIC].rectCol[1] = 128;
 	gGT->threadBuckets[STATIC].rectCol[2] = 128;
 
-	gGT->threadBuckets[MINE].s_longName = GAME_SDATA_NAME(s_MINE);
-	gGT->threadBuckets[MINE].s_shortName = GAME_SDATA_NAME(s_MINE);
+	gGT->threadBuckets[MINE].s_longName = s_MINE;
+	gGT->threadBuckets[MINE].s_shortName = s_MINE;
 	gGT->threadBuckets[MINE].boolCantPause = 0;
 	gGT->threadBuckets[MINE].rectCol[0] = 128;
 	gGT->threadBuckets[MINE].rectCol[1] = 128;
 	gGT->threadBuckets[MINE].rectCol[2] = 128;
 
-	gGT->threadBuckets[WARPPAD].s_longName = GAME_SDATA_NAME(s_WARPPAD);
-	gGT->threadBuckets[WARPPAD].s_shortName = GAME_SDATA_NAME(s_WRPD);
+	gGT->threadBuckets[WARPPAD].s_longName = s_WARPPAD;
+	gGT->threadBuckets[WARPPAD].s_shortName = s_WRPD;
 	gGT->threadBuckets[WARPPAD].boolCantPause = 1;
 	gGT->threadBuckets[WARPPAD].rectCol[0] = 128;
 	gGT->threadBuckets[WARPPAD].rectCol[1] = 64;
 	gGT->threadBuckets[WARPPAD].rectCol[2] = 128;
 
 	gGT->threadBuckets[TRACKING].s_longName = GAME_RDATA_NAME(s_TRACKING);
-	gGT->threadBuckets[TRACKING].s_shortName = GAME_SDATA_NAME(s_TRKG);
+	gGT->threadBuckets[TRACKING].s_shortName = s_TRKG;
 	gGT->threadBuckets[TRACKING].boolCantPause = 0;
 	gGT->threadBuckets[TRACKING].rectCol[0] = 128;
 	gGT->threadBuckets[TRACKING].rectCol[1] = 128;
 	gGT->threadBuckets[TRACKING].rectCol[2] = 128;
 
-	gGT->threadBuckets[BURST].s_longName = GAME_SDATA_NAME(s_BURST);
-	gGT->threadBuckets[BURST].s_shortName = GAME_SDATA_NAME(s_BRST);
+	gGT->threadBuckets[BURST].s_longName = s_BURST;
+	gGT->threadBuckets[BURST].s_shortName = s_BRST;
 	gGT->threadBuckets[BURST].boolCantPause = 0;
 	gGT->threadBuckets[BURST].rectCol[0] = 128;
 	gGT->threadBuckets[BURST].rectCol[1] = 64;
 	gGT->threadBuckets[BURST].rectCol[2] = 128;
 
-	gGT->threadBuckets[BLOWUP].s_longName = GAME_SDATA_NAME(s_BLOWUP);
-	gGT->threadBuckets[BLOWUP].s_shortName = GAME_SDATA_NAME(s_BLWP);
+	gGT->threadBuckets[BLOWUP].s_longName = s_BLOWUP;
+	gGT->threadBuckets[BLOWUP].s_shortName = s_BLWP;
 	gGT->threadBuckets[BLOWUP].boolCantPause = 0;
 	gGT->threadBuckets[BLOWUP].rectCol[0] = 128;
 	gGT->threadBuckets[BLOWUP].rectCol[1] = 128;
 	gGT->threadBuckets[BLOWUP].rectCol[2] = 0;
 
-	gGT->threadBuckets[TURBO].s_longName = GAME_SDATA_NAME(s_TURBO_again);
-	gGT->threadBuckets[TURBO].s_shortName = GAME_SDATA_NAME(s_TRBO);
+	gGT->threadBuckets[TURBO].s_longName = s_TURBO_again;
+	gGT->threadBuckets[TURBO].s_shortName = s_TRBO;
 	gGT->threadBuckets[TURBO].boolCantPause = 0;
 	gGT->threadBuckets[TURBO].rectCol[0] = 0;
 	gGT->threadBuckets[TURBO].rectCol[1] = 0;
 	gGT->threadBuckets[TURBO].rectCol[2] = 128;
 
-	gGT->threadBuckets[SPIDER].s_longName = GAME_SDATA_NAME(s_SPIDER);
-	gGT->threadBuckets[SPIDER].s_shortName = GAME_SDATA_NAME(s_SPDR);
+	gGT->threadBuckets[SPIDER].s_longName = s_SPIDER;
+	gGT->threadBuckets[SPIDER].s_shortName = s_SPDR;
 	gGT->threadBuckets[SPIDER].boolCantPause = 0;
 	gGT->threadBuckets[SPIDER].rectCol[0] = 128;
 	gGT->threadBuckets[SPIDER].rectCol[1] = 64;
 	gGT->threadBuckets[SPIDER].rectCol[2] = 128;
 
 	gGT->threadBuckets[FOLLOWER].s_longName = GAME_RDATA_NAME(s_FOLLOWER);
-	gGT->threadBuckets[FOLLOWER].s_shortName = GAME_SDATA_NAME(s_FLWR);
+	gGT->threadBuckets[FOLLOWER].s_shortName = s_FLWR;
 	gGT->threadBuckets[FOLLOWER].boolCantPause = 0;
 	gGT->threadBuckets[FOLLOWER].rectCol[0] = 64;
 	gGT->threadBuckets[FOLLOWER].rectCol[1] = 64;
 	gGT->threadBuckets[FOLLOWER].rectCol[2] = 128;
 
 	gGT->threadBuckets[STARTTEXT].s_longName = GAME_RDATA_NAME(s_STARTTEXT);
-	gGT->threadBuckets[STARTTEXT].s_shortName = GAME_SDATA_NAME(s_STXT);
+	gGT->threadBuckets[STARTTEXT].s_shortName = s_STXT;
 	gGT->threadBuckets[STARTTEXT].boolCantPause = 0;
 	gGT->threadBuckets[STARTTEXT].rectCol[0] = 128;
 	gGT->threadBuckets[STARTTEXT].rectCol[1] = 128;
 	gGT->threadBuckets[STARTTEXT].rectCol[2] = 64;
 
-	gGT->threadBuckets[OTHER].s_longName = GAME_SDATA_NAME(s_OTHER);
-	gGT->threadBuckets[OTHER].s_shortName = GAME_SDATA_NAME(s_OTHR);
+	gGT->threadBuckets[OTHER].s_longName = s_OTHER;
+	gGT->threadBuckets[OTHER].s_shortName = s_OTHR;
 	gGT->threadBuckets[OTHER].boolCantPause = 0;
 	gGT->threadBuckets[OTHER].rectCol[0] = 128;
 	gGT->threadBuckets[OTHER].rectCol[1] = 64;
 	gGT->threadBuckets[OTHER].rectCol[2] = 64;
 
-	gGT->threadBuckets[AKUAKU].s_longName = GAME_SDATA_NAME(s_AKUAKU);
-	gGT->threadBuckets[AKUAKU].s_shortName = GAME_SDATA_NAME(s_AKUU);
+	gGT->threadBuckets[AKUAKU].s_longName = s_AKUAKU;
+	gGT->threadBuckets[AKUAKU].s_shortName = s_AKUU;
 	gGT->threadBuckets[AKUAKU].boolCantPause = 0;
 	gGT->threadBuckets[AKUAKU].rectCol[0] = 128;
 	gGT->threadBuckets[AKUAKU].rectCol[1] = 64;
 	gGT->threadBuckets[AKUAKU].rectCol[2] = 64;
 
-	gGT->threadBuckets[CAMERA].s_longName = GAME_SDATA_NAME(s_CAMERA);
-	gGT->threadBuckets[CAMERA].s_shortName = GAME_SDATA_NAME(s_CAMR);
+	gGT->threadBuckets[CAMERA].s_longName = s_CAMERA;
+	gGT->threadBuckets[CAMERA].s_shortName = s_CAMR;
 	gGT->threadBuckets[CAMERA].boolCantPause = 1;
 	gGT->threadBuckets[CAMERA].rectCol[0] = 128;
 	gGT->threadBuckets[CAMERA].rectCol[1] = 128;
 	gGT->threadBuckets[CAMERA].rectCol[2] = 64;
 
-	gGT->threadBuckets[HUD].s_longName = GAME_SDATA_NAME(s_HUD);
-	gGT->threadBuckets[HUD].s_shortName = GAME_SDATA_NAME(s_THUD);
+	gGT->threadBuckets[HUD].s_longName = s_HUD;
+	gGT->threadBuckets[HUD].s_shortName = s_THUD;
 	gGT->threadBuckets[HUD].boolCantPause = 1;
 	gGT->threadBuckets[HUD].rectCol[0] = 128;
 	gGT->threadBuckets[HUD].rectCol[1] = 128;
 	gGT->threadBuckets[HUD].rectCol[2] = 128;
 
-	gGT->threadBuckets[PAUSE].s_longName = GAME_SDATA_NAME(s_PAUSE);
-	gGT->threadBuckets[PAUSE].s_shortName = GAME_SDATA_NAME(s_PAUS);
+	gGT->threadBuckets[PAUSE].s_longName = s_PAUSE;
+	gGT->threadBuckets[PAUSE].s_shortName = s_PAUS;
 	gGT->threadBuckets[PAUSE].boolCantPause = 0;
 	gGT->threadBuckets[PAUSE].rectCol[0] = 0;
 	gGT->threadBuckets[PAUSE].rectCol[1] = 128;

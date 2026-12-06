@@ -79,7 +79,7 @@ int MEMCARD_IsFile(int slotIdx, char *save_name)
 
 char *MEMCARD_FindFirstGhost(int slotIdx, char *srcString)
 {
-	if (sdata->memcard_stage != MC_STAGE_IDLE)
+	if (memcard_stage != MC_STAGE_IDLE)
 	{
 		return NULL;
 	}
@@ -91,20 +91,20 @@ char *MEMCARD_FindFirstGhost(int slotIdx, char *srcString)
 		return NULL;
 	}
 
-	sdata->memcard_stage = MC_STAGE_GHOST_FOUND;
+	memcard_stage = MC_STAGE_GHOST_FOUND;
 	return &sdata->s_memcardFindGhostFile[0];
 }
 
 char *MEMCARD_FindNextGhost(void)
 {
-	if (sdata->memcard_stage != MC_STAGE_GHOST_FOUND)
+	if (memcard_stage != MC_STAGE_GHOST_FOUND)
 	{
 		return NULL;
 	}
 
 	if (NativeMemcard_FindNextFile(&sdata->s_memcardFindGhostFile[0], sizeof(sdata->s_memcardFindGhostFile)) == 0)
 	{
-		sdata->memcard_stage = MC_STAGE_IDLE;
+		memcard_stage = MC_STAGE_IDLE;
 		return NULL;
 	}
 

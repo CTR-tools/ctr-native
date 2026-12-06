@@ -3,7 +3,7 @@
 void MainKillGame_StopCTR(void)
 {
 	EnterCriticalSection();
-	DrawSyncCallback((void (*)(void))sdata->MainDrawCb_DrawSyncPtr);
+	DrawSyncCallback((void (*)(void))MainDrawCb_DrawSyncPtr);
 	ExitCriticalSection();
 	StopCallback();
 

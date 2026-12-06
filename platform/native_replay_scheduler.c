@@ -737,7 +737,7 @@ internal s32 NativeReplayScheduler_MemcardIdleForRootSwitch(void)
 	{
 		return 1;
 	}
-	if (sdata->memcard_stage != MC_STAGE_IDLE)
+	if (memcard_stage != MC_STAGE_IDLE)
 	{
 		return 0;
 	}
@@ -759,7 +759,7 @@ internal void NativeReplayScheduler_LogMemcardStartDeferred(void)
 
 	if (sdata != NULL)
 	{
-		Platform_Log("[CTR Replay] report start waiting for memcard activity to finish (stage=%d frame1=%d frame2=%d)\n", sdata->memcard_stage,
+		Platform_Log("[CTR Replay] report start waiting for memcard activity to finish (stage=%d frame1=%d frame2=%d)\n", memcard_stage,
 		             sdata->memcard.frame1_memcardAction, sdata->memcard.frame2_memcardAction);
 	}
 	else

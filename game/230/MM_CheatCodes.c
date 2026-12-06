@@ -2,7 +2,7 @@
 
 void MM_Cheat_MaxWumpa(void)
 {
-	sdata_static.gGT->gameMode2 |= CHEAT_WUMPA;
+	GAME_TRACKER->gameMode2 |= CHEAT_WUMPA;
 	OtherFX_Play(MM_CHEAT_SUCCESS_SFX, 1);
 }
 
@@ -62,67 +62,67 @@ void MM_Cheat_UnlockTracks(void)
 
 void MM_Cheat_InfiniteMasks(void)
 {
-	sdata_static.gGT->gameMode2 |= CHEAT_MASK;
+	GAME_TRACKER->gameMode2 |= CHEAT_MASK;
 	OtherFX_Play(MM_CHEAT_SUCCESS_SFX, 1);
 }
 
 void MM_Cheat_MaxTurbos(void)
 {
-	sdata_static.gGT->gameMode2 |= CHEAT_TURBO;
+	GAME_TRACKER->gameMode2 |= CHEAT_TURBO;
 	OtherFX_Play(MM_CHEAT_SUCCESS_SFX, 1);
 }
 
 void MM_Cheat_MaxInvisibility(void)
 {
-	sdata_static.gGT->gameMode2 |= CHEAT_INVISIBLE;
+	GAME_TRACKER->gameMode2 |= CHEAT_INVISIBLE;
 	OtherFX_Play(MM_CHEAT_SUCCESS_SFX, 1);
 }
 
 void MM_Cheat_MaxEngine(void)
 {
-	sdata_static.gGT->gameMode2 |= CHEAT_ENGINE;
+	GAME_TRACKER->gameMode2 |= CHEAT_ENGINE;
 	OtherFX_Play(MM_CHEAT_SUCCESS_SFX, 1);
 }
 
 void MM_Cheat_MaxBombs(void)
 {
-	sdata_static.gGT->gameMode2 |= CHEAT_BOMBS;
+	GAME_TRACKER->gameMode2 |= CHEAT_BOMBS;
 	OtherFX_Play(MM_CHEAT_SUCCESS_SFX, 1);
 }
 
 void MM_Cheat_AdvDifficulty(void)
 {
-	sdata_static.gGT->gameMode2 |= CHEAT_ADV;
+	GAME_TRACKER->gameMode2 |= CHEAT_ADV;
 	OtherFX_Play(MM_CHEAT_SUCCESS_SFX, 1);
 }
 
 void MM_Cheat_SuperHard(void)
 {
-	sdata_static.gGT->gameMode2 |= CHEAT_SUPERHARD;
+	GAME_TRACKER->gameMode2 |= CHEAT_SUPERHARD;
 	OtherFX_Play(MM_CHEAT_SUCCESS_SFX, 1);
 }
 
 void MM_Cheat_IcyTracks(void)
 {
-	sdata_static.gGT->gameMode2 |= CHEAT_ICY;
+	GAME_TRACKER->gameMode2 |= CHEAT_ICY;
 	OtherFX_Play(MM_CHEAT_SUCCESS_SFX, 1);
 }
 
 void MM_Cheat_SuperTurboPads(void)
 {
-	sdata_static.gGT->gameMode2 |= CHEAT_TURBOPAD;
+	GAME_TRACKER->gameMode2 |= CHEAT_TURBOPAD;
 	OtherFX_Play(MM_CHEAT_SUCCESS_SFX, 1);
 }
 
 void MM_Cheat_OneLap(void)
 {
-	sdata_static.gGT->gameMode2 |= CHEAT_ONELAP;
+	GAME_TRACKER->gameMode2 |= CHEAT_ONELAP;
 	OtherFX_Play(MM_CHEAT_SUCCESS_SFX, 1);
 }
 
 void MM_Cheat_TurboCounter(void)
 {
-	sdata_static.gGT->gameMode2 |= CHEAT_TURBOCOUNT;
+	GAME_TRACKER->gameMode2 |= CHEAT_TURBOCOUNT;
 	OtherFX_Play(MM_CHEAT_SUCCESS_SFX, 1);
 }
 

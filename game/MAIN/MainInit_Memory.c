@@ -1,5 +1,38 @@
 #include <common.h>
 
+char s_PLAYER[8] CTR_PSX_MATCH_SECTION(".data.s_PLAYER") = "PLAYER";
+char s_PLYR[8] CTR_PSX_MATCH_SECTION(".data.s_PLYR") = "PLYR";
+char s_ROBOT[8] CTR_PSX_MATCH_SECTION(".data.s_ROBOT") = "ROBOT";
+char s_RBOT[8] CTR_PSX_MATCH_SECTION(".data.s_RBOT") = "RBOT";
+char s_STATIC[8] CTR_PSX_MATCH_SECTION(".data.s_STATIC") = "STATIC";
+char s_STAT[8] CTR_PSX_MATCH_SECTION(".data.s_STAT") = "STAT";
+char s_MINE[8] CTR_PSX_MATCH_SECTION(".data.s_MINE") = "MINE";
+char s_WARPPAD[8] CTR_PSX_MATCH_SECTION(".data.s_WARPPAD") = "WARPPAD";
+char s_WRPD[8] CTR_PSX_MATCH_SECTION(".data.s_WRPD") = "WRPD";
+char s_TRKG[8] CTR_PSX_MATCH_SECTION(".data.s_TRKG") = "TRKG";
+char s_BURST[8] CTR_PSX_MATCH_SECTION(".data.s_BURST") = "BURST";
+char s_BRST[8] CTR_PSX_MATCH_SECTION(".data.s_BRST") = "BRST";
+char s_BLOWUP[8] CTR_PSX_MATCH_SECTION(".data.s_BLOWUP") = "BLOWUP";
+char s_BLWP[8] CTR_PSX_MATCH_SECTION(".data.s_BLWP") = "BLWP";
+char s_TURBO_again[8] CTR_PSX_MATCH_SECTION(".data.s_TURBO_again") = "TURBO";
+char s_TRBO[8] CTR_PSX_MATCH_SECTION(".data.s_TRBO") = "TRBO";
+char s_SPIDER[8] CTR_PSX_MATCH_SECTION(".data.s_SPIDER") = "SPIDER";
+char s_SPDR[8] CTR_PSX_MATCH_SECTION(".data.s_SPDR") = "SPDR";
+char s_FLWR[8] CTR_PSX_MATCH_SECTION(".data.s_FLWR") = "FLWR";
+char s_STXT[8] CTR_PSX_MATCH_SECTION(".data.s_STXT") = "STXT";
+char s_OTHER[8] CTR_PSX_MATCH_SECTION(".data.s_OTHER") = "OTHER";
+char s_OTHR[8] CTR_PSX_MATCH_SECTION(".data.s_OTHR") = "OTHR";
+char s_AKUAKU[8] CTR_PSX_MATCH_SECTION(".data.s_AKUAKU") = "AKUAKU";
+char s_AKUU[8] CTR_PSX_MATCH_SECTION(".data.s_AKUU") = "AKUU";
+char s_CAMERA[8] CTR_PSX_MATCH_SECTION(".data.s_CAMERA") = "CAMERA";
+char s_CAMR[8] CTR_PSX_MATCH_SECTION(".data.s_CAMR") = "CAMR";
+char s_HUD[4] CTR_PSX_MATCH_SECTION(".data.s_HUD") = "HUD";
+char s_THUD[8] CTR_PSX_MATCH_SECTION(".data.s_THUD") = "THUD";
+char s_PAUSE[8] CTR_PSX_MATCH_SECTION(".data.s_PAUSE") = "PAUSE";
+char s_PAUS[8] CTR_PSX_MATCH_SECTION(".data.s_PAUS") = "PAUS";
+// NOTE(aalhendi): Sibling MAIN units address g_gameTrackerPtr via $gp in retail.
+extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
+
 void MainInit_RainBuffer(struct GameTracker *gGT)
 {
 	{
@@ -167,6 +200,6 @@ void MainInit_OTMem(struct GameTracker *gGT)
 	}
 
 	// 0x1000 per player, plus 0x18 for linking
-	gGT->otSwapchainDB[0] = MEMPACK_AllocMem((gGT->numPlyrCurrGame << 12) | 0x18, GAME_SDATA_NAME(s_ot0));
-	gGT->otSwapchainDB[1] = MEMPACK_AllocMem((gGT->numPlyrCurrGame << 12) | 0x18, GAME_SDATA_NAME(s_ot1));
+	gGT->otSwapchainDB[0] = MEMPACK_AllocMem((gGT->numPlyrCurrGame << 12) | 0x18, s_ot0);
+	gGT->otSwapchainDB[1] = MEMPACK_AllocMem((gGT->numPlyrCurrGame << 12) | 0x18, s_ot1);
 }

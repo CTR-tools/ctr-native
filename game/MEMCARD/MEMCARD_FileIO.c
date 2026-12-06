@@ -1,18 +1,14 @@
 #include <common.h>
 
+s32 memcard_stage CTR_PSX_MATCH_SECTION(".sdata.memcard_stage") = 0;
+u8 *memcard_ptrStart CTR_PSX_MATCH_SECTION(".sdata.memcard_ptrStart") = NULL;
+s32 memcard_fd CTR_PSX_MATCH_SECTION(".sdata.memcard_fd") = -1;
+s32 memcard_remainingAttempts CTR_PSX_MATCH_SECTION(".sdata.memcard_remainingAttempts") = 8;
 s32 memcardFileSize CTR_PSX_MATCH_SECTION(".sbss.memcardFileSize") = 0;
 s32 memoryCard_SizeRemaining CTR_PSX_MATCH_SECTION(".sbss.memoryCard_SizeRemaining") = 0;
 s32 memcardSlot CTR_PSX_MATCH_SECTION(".sbss.memcardSlot") = 0;
 s32 memcardIconSize CTR_PSX_MATCH_SECTION(".sbss.memcardIconSize") = 0;
 char s_memcardFileCurr[0x20] CTR_PSX_MATCH_SECTION(".bss.s_memcardFileCurr") = {0};
-
-// NOTE(aalhendi): Matching bindings name canonical resident fields; native uses the live sdata pointer.
-#ifndef MEMCARD_FILEIO_STAGE
-#define MEMCARD_FILEIO_STAGE   sdata->memcard_stage
-#define MEMCARD_FILEIO_BUFFER  sdata->memcard_ptrStart
-#define MEMCARD_FILEIO_FD      sdata->memcard_fd
-#define MEMCARD_FILEIO_RETRIES sdata->memcard_remainingAttempts
-#endif
 
 int MEMCARD_NewTask(int slotIdx, char *name, u8 *ptrMemcard, int fileSize)
 {
@@ -20,8 +16,8 @@ int MEMCARD_NewTask(int slotIdx, char *name, u8 *ptrMemcard, int fileSize)
 
 	MEMCARD_StringSet(s_memcardFileCurr, slotIdx, name);
 
-	MEMCARD_FILEIO_BUFFER = ptrMemcard;
-	MEMCARD_FILEIO_RETRIES = 8;
+	memcard_ptrStart = ptrMemcard;
+	memcard_remainingAttempts = 8;
 	memcardFileSize = fileSize;
 
 	return 0;
@@ -29,20 +25,20 @@ int MEMCARD_NewTask(int slotIdx, char *name, u8 *ptrMemcard, int fileSize)
 
 void MEMCARD_CloseFile(void)
 {
-	int fd = MEMCARD_FILEIO_FD;
+	int fd = memcard_fd;
 
 	if (fd != -1)
 	{
 		close(fd);
-		MEMCARD_FILEIO_FD = -1;
+		memcard_fd = -1;
 	}
 
-	MEMCARD_FILEIO_STAGE = MC_STAGE_IDLE;
+	memcard_stage = MC_STAGE_IDLE;
 }
 
 int MEMCARD_ReadFile(int start_offset, int size)
 {
-	if (lseek(MEMCARD_FILEIO_FD, start_offset, 0) != -1 && read(MEMCARD_FILEIO_FD, MEMCARD_FILEIO_BUFFER, size) != -1)
+	if (lseek(memcard_fd, start_offset, 0) != -1 && read(memcard_fd, memcard_ptrStart, size) != -1)
 	{
 		// The read has started, the result will be found
 		// the next time we wait for an event result
@@ -55,7 +51,7 @@ int MEMCARD_ReadFile(int start_offset, int size)
 
 u8 MEMCARD_WriteFile(int start_offset, const u8 *data, int size)
 {
-	if (lseek(MEMCARD_FILEIO_FD, start_offset, 0) != -1 && write(MEMCARD_FILEIO_FD, (void *)data, size) != -1)
+	if (lseek(memcard_fd, start_offset, 0) != -1 && write(memcard_fd, (void *)data, size) != -1)
 	{
 		// The write has started, the result will be found
 		// the next time we wait for an event result

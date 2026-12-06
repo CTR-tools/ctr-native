@@ -1,5 +1,8 @@
 #include <common.h>
 
+// NOTE(aalhendi): Sibling MAIN units address g_gameTrackerPtr via $gp in retail.
+extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
+
 void MainInit_JitPoolsNew(struct GameTracker *gGT)
 {
 	u32 gameMode = gGT->gameMode1;

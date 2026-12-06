@@ -8,6 +8,7 @@
 
 struct Data data;
 struct sData sdata_static;
+struct GameTracker *g_gameTrackerPtr;
 u8 *gCTRNativeScratchpadBase;
 
 static u8 scratchpad[0x400];
@@ -101,7 +102,7 @@ int main(void)
 	int i;
 
 	gCTRNativeScratchpadBase = scratchpad;
-	sdata_static.gGT = &game;
+	g_gameTrackerPtr = &game;
 	game.backBuffer = &backBuffer;
 	game.numParticles = 1;
 	backBuffer.primMem.cursor = prim;

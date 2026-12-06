@@ -1,5 +1,8 @@
 #include <common.h>
 
+// NOTE(aalhendi): Sibling MAIN units address g_gameTrackerPtr via $gp in retail.
+extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
+
 // NOTE(aalhendi): MainFrame_ResetDB shared the retail MAIN TU, so ptrBigfile1 uses $gp.
 extern struct BigHeader *ptrBigfile1 CTR_PSX_MATCH_SECTION(".sbss");
 

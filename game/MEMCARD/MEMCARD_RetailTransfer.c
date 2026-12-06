@@ -1,11 +1,5 @@
 #include <common.h>
 
-#ifndef MEMCARD_TRANSFER_STAGE
-#define MEMCARD_TRANSFER_STAGE sdata->memcard_stage
-#endif
-#ifndef MEMCARD_TRANSFER_FD
-#define MEMCARD_TRANSFER_FD sdata->memcard_fd
-#endif
 #ifndef MEMCARD_TRANSFER_ICON_HAND
 #define MEMCARD_TRANSFER_ICON_HAND data.memcardIcon_PsyqHand
 #endif
@@ -21,11 +15,11 @@ enum MEMCARD_TRANSFER_SDK_FLAGS
 
 s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int fileSize, u32 loadFlags)
 {
-	if (MEMCARD_TRANSFER_STAGE != MC_STAGE_IDLE || MEMCARD_NewTask(slotIdx, name, ptrMemcard, fileSize) != 0)
+	if (memcard_stage != MC_STAGE_IDLE || MEMCARD_NewTask(slotIdx, name, ptrMemcard, fileSize) != 0)
 		return MC_RETURN_TIMEOUT;
 
-	MEMCARD_TRANSFER_FD = open(s_memcardFileCurr, MEMCARD_TRANSFER_SDK_ASYNC | MEMCARD_TRANSFER_SDK_READ);
-	if (MEMCARD_TRANSFER_FD == -1)
+	memcard_fd = open(s_memcardFileCurr, MEMCARD_TRANSFER_SDK_ASYNC | MEMCARD_TRANSFER_SDK_READ);
+	if (memcard_fd == -1)
 	{
 		MEMCARD_CloseFile();
 		return MC_RETURN_NODATA;
@@ -35,7 +29,7 @@ s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int fileSize, u32 load
 		memcardStatusFlags |= MEMCARD_STATUS_SYNC_CHECKSUM;
 	else
 		memcardStatusFlags &= ~MEMCARD_STATUS_SYNC_CHECKSUM;
-	MEMCARD_TRANSFER_STAGE = MC_STAGE_LOAD_PART0_START;
+	memcard_stage = MC_STAGE_LOAD_PART0_START;
 	return MEMCARD_ReadFile(0, 128);
 }
 
@@ -57,7 +51,7 @@ s32 MEMCARD_Save(int slotIdx, char *name, char *title, u8 *ptrMemcard, int saveS
 	int result;
 	u32 pathPage;
 
-	if (MEMCARD_TRANSFER_STAGE != MC_STAGE_IDLE)
+	if (memcard_stage != MC_STAGE_IDLE)
 		return MC_RETURN_TIMEOUT;
 
 	memcardIconSize = 0x100;
@@ -103,20 +97,20 @@ s32 MEMCARD_Save(int slotIdx, char *name, char *title, u8 *ptrMemcard, int saveS
 	// NOTE(aalhendi): Form the canonical path through v0 before binding it to s1.
 	CTR_PSX_LOAD_SYMBOL_PAGE(pathPage, "s_memcardFileCurr");
 	CTR_PSX_ADD_SYMBOL_LOW(cardPath, pathPage, "s_memcardFileCurr", s_memcardFileCurr);
-	MEMCARD_TRANSFER_FD = open(cardPath, ((u32)icon[3] << 16) | MEMCARD_TRANSFER_SDK_CREATE);
+	memcard_fd = open(cardPath, ((u32)icon[3] << 16) | MEMCARD_TRANSFER_SDK_CREATE);
 	invalidFd = -1;
-	if (MEMCARD_TRANSFER_FD != invalidFd)
+	if (memcard_fd != invalidFd)
 	{
-		close(MEMCARD_TRANSFER_FD);
-		MEMCARD_TRANSFER_FD = invalidFd;
+		close(memcard_fd);
+		memcard_fd = invalidFd;
 	}
-	MEMCARD_TRANSFER_FD = open(cardPath, (MEMCARD_TRANSFER_SDK_ASYNC | MEMCARD_TRANSFER_SDK_WRITE));
-	if (MEMCARD_TRANSFER_FD == invalidFd)
+	memcard_fd = open(cardPath, (MEMCARD_TRANSFER_SDK_ASYNC | MEMCARD_TRANSFER_SDK_WRITE));
+	if (memcard_fd == invalidFd)
 	{
 		MEMCARD_CloseFile();
 		return MC_RETURN_FULL;
 	}
-	MEMCARD_TRANSFER_STAGE = MC_STAGE_SAVE_PART0_START;
+	memcard_stage = MC_STAGE_SAVE_PART0_START;
 	writeResult = MEMCARD_WriteFile(0, (u8 *)MEMCARD_TRANSFER_ICON_HAND, memcardIconSize);
 	// NOTE(aalhendi): Retail forwards the complete return register from the u8 helper.
 	CTR_PSX_CAPTURE_REGISTER(result, writeResult);

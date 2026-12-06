@@ -351,7 +351,7 @@ LAB_Video_AfterEnd:
 
 					sectorData = ring.sectorData;
 					a1Value = (u32)ring.sectorHeader[0];
-					vlcTable = MM_VIDEO_VLC_TABLE;
+					vlcTable = ptrVlcTable;
 					v1Value = ((StHEADER *)a1Value)->loc.minute;
 					CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(symbolPage, MM_VIDEO_CD_LOCATION_3_ASM_NAME, v1Value);
 					CTR_PSX_PAGE_LVALUE(u8, symbolPage, MM_VIDEO_CD_LOCATION_3_PAGE_OFFSET, decodeLoc->minute) = v1Value;

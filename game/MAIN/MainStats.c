@@ -1,5 +1,10 @@
 #include <common.h>
 
+s16 TurboDisplayPos_Only1P CTR_PSX_MATCH_SECTION(".sdata.TurboDisplayPos_Only1P") = 0;
+s16 numPlayersFinishedRace CTR_PSX_MATCH_SECTION(".sdata.numPlayersFinishedRace") = 0;
+// NOTE(aalhendi): Sibling MAIN units address g_gameTrackerPtr via $gp in retail.
+extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
+
 void MainStats_ClearBattleVS(void)
 {
 	// NOTE(aalhendi): Keep the ascending row/rank counters in their retail
@@ -10,7 +15,7 @@ void MainStats_ClearBattleVS(void)
 	s32 cellByteOffset;
 	struct GameTracker *gGT;
 	team = 0;
-	gGT = sdata->gGT;
+	gGT = GAME_TRACKER;
 	for (rowByteOffset = team; team < 4; team++, rowByteOffset += 3 * sizeof(gGT->standingsPoints[0]))
 	{
 		for (rank = 0, cellByteOffset = rowByteOffset; rank < 3; rank++, cellByteOffset += sizeof(gGT->standingsPoints[0]))
@@ -33,9 +38,9 @@ void MainStats_RestartRaceCountLoss(void)
 	// NOTE(aalhendi): The level reload uses v1 while the profile page stays
 	// in v0 across the saturated-boss fallthrough.
 	register struct GameTracker *levelTracker CTR_PSX_REGISTER("$3");
-	initialTracker = sdata->gGT;
+	initialTracker = GAME_TRACKER;
 	initialTracker->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK;
-	teamTracker = sdata->gGT;
+	teamTracker = GAME_TRACKER;
 	for (i = 0; i < 4; i++)
 	{
 		if ((teamTracker->battleSetup.teamFlags & (1 << i)) != 0)
@@ -44,10 +49,10 @@ void MainStats_RestartRaceCountLoss(void)
 			// Inactive teams must stay below legitimate same-team kill scores.
 			teamTracker->battleSetup.pointsPerTeam[i] = -500;
 	}
-	gGT = sdata->gGT;
+	gGT = GAME_TRACKER;
 	gameMode1 = gGT->gameMode1;
-	sdata->TurboDisplayPos_Only1P = 0;
-	sdata->numPlayersFinishedRace = 0;
+	TurboDisplayPos_Only1P = 0;
+	numPlayersFinishedRace = 0;
 	gGT->numWinners = 0;
 	gGT->numCrystalsInLEV = 0;
 	gGT->timeCratesInLEV = 0;
@@ -80,7 +85,7 @@ void MainStats_RestartRaceCountLoss(void)
 			return;
 		}
 	}
-	levelTracker = sdata->gGT;
+	levelTracker = GAME_TRACKER;
 	lossBase = (s8 *)&GAME_ADV_PROGRESS;
 	index = levelTracker->levelID;
 	countPtr = lossBase + index;

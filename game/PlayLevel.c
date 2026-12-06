@@ -147,7 +147,7 @@ void PlayLevel_UpdateLapStats(void)
 					if ((currDriver->actionsFlagSet & ACTION_BOT) == 0)
 					{
 						// frames, so the animation lasts 3 seconds
-						GAME_SDATA_NAME(finalLapTextTimer)[driverIndex] = PLAYLEVEL_FINAL_LAP_TEXT_FRAMES;
+						finalLapTextTimer[driverIndex] = PLAYLEVEL_FINAL_LAP_TEXT_FRAMES;
 					}
 				}
 			}
@@ -171,8 +171,8 @@ void PlayLevel_UpdateLapStats(void)
 				{
 					// set driver placement rank, based on
 					// how many drivers have finished the race
-					currDriver->driverRank = GAME_SDATA_NAME(numPlayersFinishedRace);
-					GAME_SDATA_NAME(numPlayersFinishedRace)++;
+					currDriver->driverRank = numPlayersFinishedRace;
+					numPlayersFinishedRace++;
 				}
 
 				// you have no weapon

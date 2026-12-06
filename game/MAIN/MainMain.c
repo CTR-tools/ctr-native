@@ -5,6 +5,9 @@ char **lngStrings CTR_PSX_MATCH_SECTION(".sbss.lngStrings") = NULL;
 s16 boolDraw3D_AdvMask CTR_PSX_MATCH_SECTION(".sbss.boolDraw3D_AdvMask") = 0;
 s32 boolSoundPaused CTR_PSX_MATCH_SECTION(".sbss.boolSoundPaused") = 0;
 MainMenuState mainMenuState CTR_PSX_MATCH_SECTION(".bss.mainMenuState") = MAIN_MENU_TITLE;
+// NOTE(aalhendi): MainMain shared the retail MAIN TU, so tracker and gamepad pointers use $gp.
+extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
+extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");
 
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 #include <platform/native_perf.h>
@@ -20,10 +23,6 @@ MainMenuState mainMenuState CTR_PSX_MATCH_SECTION(".bss.mainMenuState") = MAIN_M
 #define MAIN_REM_BITS_0     (sdata->Loading.OnBegin.RemBitsConfig0)
 #define MAIN_ADD_BITS_8     (sdata->Loading.OnBegin.AddBitsConfig8)
 #define MAIN_REM_BITS_8     (sdata->Loading.OnBegin.RemBitsConfig8)
-#define MAIN_GT             (sdata->gGT)
-#define MAIN_GS             (sdata->gGamepads)
-#define MAIN_DRAW_SYNC_PTR  (sdata->MainDrawCb_DrawSyncPtr)
-#define MAIN_VLC_LOADED     (sdata->bool_IsLoaded_VlcTable)
 #define MAIN_S_NDI_WORD     (*(const u32 *)sdata->s_ndi_needToRename)
 #define MAIN_PAUSE_STATE    (sdata->pause_state)
 #endif
@@ -41,7 +40,7 @@ static struct NativePerfFrameInfo MainPerf_FrameInfo(struct GameTracker *gGT)
 	info.boolDemoMode = gGT->boolDemoMode;
 	info.numPlyrCurrGame = gGT->numPlyrCurrGame;
 	info.elapsedTimeMS = gGT->elapsedTimeMS;
-	info.vsyncTillFlip = sdata->vsyncTillFlip;
+	info.vsyncTillFlip = vsyncTillFlip;
 	info.vSync_between_drawSync = gGT->vSync_between_drawSync;
 	info.frameTimer_VsyncCallback = gGT->frameTimer_VsyncCallback;
 
@@ -80,7 +79,7 @@ static inline void Main_StateZeroBody(void)
 {
 	u32 vramSize;
 
-	memset(MAIN_GT, 0, sizeof(*MAIN_GT));
+	memset(GAME_TRACKER, 0, sizeof(*GAME_TRACKER));
 
 	// Set Video Mode to NTSC
 	SetVideoMode(0);
@@ -99,66 +98,66 @@ static inline void Main_StateZeroBody(void)
 
 	SetDispMask(1);
 
-	SetDefDrawEnv(&MAIN_GT->db[0].drawEnv, 0, 0, 0x200, 0xd8);
-	SetDefDrawEnv(&MAIN_GT->db[1].drawEnv, 0, 0x128, 0x200, 0xd8);
-	SetDefDispEnv(&MAIN_GT->db[0].dispEnv, 0, 0x128, 0x200, 0xd8);
-	SetDefDispEnv(&MAIN_GT->db[1].dispEnv, 0, 0, 0x200, 0xd8);
+	SetDefDrawEnv(&GAME_TRACKER->db[0].drawEnv, 0, 0, 0x200, 0xd8);
+	SetDefDrawEnv(&GAME_TRACKER->db[1].drawEnv, 0, 0x128, 0x200, 0xd8);
+	SetDefDispEnv(&GAME_TRACKER->db[0].dispEnv, 0, 0x128, 0x200, 0xd8);
+	SetDefDispEnv(&GAME_TRACKER->db[1].dispEnv, 0, 0, 0x200, 0xd8);
 
-	MAIN_GT->db[0].dispEnv.screen.x = 0;
-	MAIN_GT->db[0].dispEnv.screen.y = 0xc;
-	MAIN_GT->db[0].dispEnv.screen.w = 0x100;
-	MAIN_GT->db[0].dispEnv.screen.h = 0xd8;
+	GAME_TRACKER->db[0].dispEnv.screen.x = 0;
+	GAME_TRACKER->db[0].dispEnv.screen.y = 0xc;
+	GAME_TRACKER->db[0].dispEnv.screen.w = 0x100;
+	GAME_TRACKER->db[0].dispEnv.screen.h = 0xd8;
 
-	MAIN_GT->db[1].dispEnv.screen.x = 0;
-	MAIN_GT->db[1].dispEnv.screen.y = 0xc;
-	MAIN_GT->db[1].dispEnv.screen.w = 0x100;
-	MAIN_GT->db[1].dispEnv.screen.h = 0xd8;
+	GAME_TRACKER->db[1].dispEnv.screen.x = 0;
+	GAME_TRACKER->db[1].dispEnv.screen.y = 0xc;
+	GAME_TRACKER->db[1].dispEnv.screen.w = 0x100;
+	GAME_TRACKER->db[1].dispEnv.screen.h = 0xd8;
 
-	MAIN_GT->db[0].drawEnv.isbg = 1;
-	MAIN_GT->db[0].drawEnv.r0 = 0;
-	MAIN_GT->db[0].drawEnv.g0 = 0;
-	MAIN_GT->db[0].drawEnv.b0 = 0;
+	GAME_TRACKER->db[0].drawEnv.isbg = 1;
+	GAME_TRACKER->db[0].drawEnv.r0 = 0;
+	GAME_TRACKER->db[0].drawEnv.g0 = 0;
+	GAME_TRACKER->db[0].drawEnv.b0 = 0;
 
-	MAIN_GT->db[1].drawEnv.isbg = 1;
-	MAIN_GT->db[1].drawEnv.r0 = 0;
-	MAIN_GT->db[1].drawEnv.g0 = 0;
-	MAIN_GT->db[1].drawEnv.b0 = 0;
+	GAME_TRACKER->db[1].drawEnv.isbg = 1;
+	GAME_TRACKER->db[1].drawEnv.r0 = 0;
+	GAME_TRACKER->db[1].drawEnv.g0 = 0;
+	GAME_TRACKER->db[1].drawEnv.b0 = 0;
 
 	// default number of lives in battle
 	// this is left over from prototypes, useless in retail
-	MAIN_GT->battleLifeLimit = 5;
+	GAME_TRACKER->battleLifeLimit = 5;
 
 	// 30 second counter
-	MAIN_GT->constVal_9000 = 9000;
+	GAME_TRACKER->constVal_9000 = 9000;
 
-	MAIN_GT->battleSetup.enabledWeapons |= BATTLE_DEFAULT_WEAPON_FLAGS;
+	GAME_TRACKER->battleSetup.enabledWeapons |= BATTLE_DEFAULT_WEAPON_FLAGS;
 
 	// set lap count to 3
-	MAIN_GT->numLaps = 3;
-	MAIN_GT->numPlyrCurrGame = 1;
-	MAIN_GT->numPlyrNextGame = 1;
+	GAME_TRACKER->numLaps = 3;
+	GAME_TRACKER->numPlyrCurrGame = 1;
+	GAME_TRACKER->numPlyrNextGame = 1;
 #ifdef CTR_NATIVE
-	MAIN_GT->battleSetup.teamOfEachPlayer[0] = 0;
-	MAIN_GT->battleSetup.teamOfEachPlayer[1] = 1;
-	MAIN_GT->battleSetup.teamOfEachPlayer[2] = 2;
-	MAIN_GT->battleSetup.teamOfEachPlayer[3] = 3;
+	GAME_TRACKER->battleSetup.teamOfEachPlayer[0] = 0;
+	GAME_TRACKER->battleSetup.teamOfEachPlayer[1] = 1;
+	GAME_TRACKER->battleSetup.teamOfEachPlayer[2] = 2;
+	GAME_TRACKER->battleSetup.teamOfEachPlayer[3] = 3;
 #else
-	*(u32 *)&MAIN_GT->battleSetup.teamOfEachPlayer = 0x3020100;
+	*(u32 *)&GAME_TRACKER->battleSetup.teamOfEachPlayer = 0x3020100;
 #endif
 
 	// traffic light countdown timer, set to negative one second
-	MAIN_GT->trafficLightsTimer = 0xfffffc40;
+	GAME_TRACKER->trafficLightsTimer = 0xfffffc40;
 
 	Timer_Init();
 	EnterCriticalSection();
-	MAIN_DRAW_SYNC_PTR = (void *)(u32)DrawSyncCallback(&MainDrawCb_DrawSync);
+	MainDrawCb_DrawSyncPtr = (void *)(u32)DrawSyncCallback(&MainDrawCb_DrawSync);
 	ExitCriticalSection();
 
 	MEMCARD_InitCard();
 	VSync(0);
-	GAMEPAD_Init(MAIN_GS);
+	GAMEPAD_Init(GAMEPADS);
 	VSync(0);
-	GAMEPAD_GetNumConnected(MAIN_GS);
+	GAMEPAD_GetNumConnected(GAMEPADS);
 
 #ifdef CTR_NATIVE
 #define BIGPATH "\\BIGFILE.BIG;1"
@@ -172,13 +171,13 @@ static inline void Main_StateZeroBody(void)
 	// English=1
 	LOAD_LangFile((int)ptrBigfile1, 1);
 	GAMEPROG_NewGame_OnBoot();
-	MAIN_GT->overlayIndex_null_notUsed = 0;
+	GAME_TRACKER->overlayIndex_null_notUsed = 0;
 
-	MAIN_GT->levelID = NAUGHTY_DOG_CRATE;
+	GAME_TRACKER->levelID = NAUGHTY_DOG_CRATE;
 #ifdef CTR_NATIVE
-	memcpy(MAIN_GT->levelName, sdata->s_ndi, sizeof(sdata->s_ndi));
+	memcpy(GAME_TRACKER->levelName, sdata->s_ndi, sizeof(sdata->s_ndi));
 #else
-	*(u32 *)MAIN_GT->levelName = MAIN_S_NDI_WORD;
+	*(u32 *)GAME_TRACKER->levelName = MAIN_S_NDI_WORD;
 #endif
 
 	InitGeom();
@@ -191,15 +190,15 @@ static inline void Main_StateZeroBody(void)
 	// NOTE(aalhendi): Retail bakes these authored matrix tables in place.
 	Vector_BakeMatrixTable();
 
-	MAIN_GT->swapchainIndex = 0;
-	MAIN_GT->backBuffer = &MAIN_GT->db[0];
+	GAME_TRACKER->swapchainIndex = 0;
+	GAME_TRACKER->backBuffer = &GAME_TRACKER->db[0];
 
-	MAIN_GT->overlayIndex_EndOfRace = 0xff;
-	MAIN_GT->overlayIndex_LOD = OVERLAY_INDEX_NONE;
-	MAIN_GT->overlayIndex_Threads = OVERLAY_INDEX_NONE;
+	GAME_TRACKER->overlayIndex_EndOfRace = 0xff;
+	GAME_TRACKER->overlayIndex_LOD = OVERLAY_INDEX_NONE;
+	GAME_TRACKER->overlayIndex_Threads = OVERLAY_INDEX_NONE;
 
-	PutDispEnv(&MAIN_GT->db[1].dispEnv);
-	PutDrawEnv(&MAIN_GT->db[1].drawEnv);
+	PutDispEnv(&GAME_TRACKER->db[1].dispEnv);
+	PutDrawEnv(&GAME_TRACKER->db[1].drawEnv);
 	DrawSync(0);
 
 	// Load Intro TIM for "SCEA Presents" from VRAM file
@@ -229,7 +228,7 @@ static inline void Main_StateZeroBody(void)
 		CDSYS_XAPauseAtEnd();
 	}
 
-	DecalGlobal_Clear(MAIN_GT);
+	DecalGlobal_Clear(GAME_TRACKER);
 
 	// This loads UI textures (shared.vrm)
 	// This includes traffic lights, font, and more
@@ -239,8 +238,8 @@ static inline void Main_StateZeroBody(void)
 
 	// start loading
 	MAIN_LOAD_STAGE = LOAD_TEN_STAGES_0;
-	MAIN_GT->gameMode1 |= LOADING;
-	MAIN_GT->clockEffectEnabled &= 0xfffe;
+	GAME_TRACKER->gameMode1 |= LOADING;
+	GAME_TRACKER->clockEffectEnabled &= 0xfffe;
 }
 
 #ifdef CTR_NATIVE
@@ -279,49 +278,49 @@ int main(void)
 
 			// ignore threads, because we PopState,
 			// so the threadpool will reset anyway
-			LevInstDef_RePack(MAIN_GT->level1->ptr_mesh_info, 0);
+			LevInstDef_RePack(GAME_TRACKER->level1->ptr_mesh_info, 0);
 
 			MAIN_GAME_STATE = 1;
 			break;
 
 		// Happens on first frame that loading ends
 		case 1:
-			ElimBG_Deactivate(MAIN_GT);
+			ElimBG_Deactivate(GAME_TRACKER);
 			MainStats_RestartRaceCountLoss();
 			Voiceline_ClearTimeStamp();
 
 			// Disable End-Of-Race menu
-			MAIN_GT->gameMode1 &= ~END_OF_RACE;
+			GAME_TRACKER->gameMode1 &= ~END_OF_RACE;
 
-			if ((MAIN_GT->levelID != MAIN_MENU_LEVEL) && (RaceFlag_IsFullyOnScreen() != 0))
+			if ((GAME_TRACKER->levelID != MAIN_MENU_LEVEL) && (RaceFlag_IsFullyOnScreen() != 0))
 			{
 				RaceFlag_BeginTransition(2);
 			}
-			else if ((MAIN_GT->levelID == MAIN_MENU_LEVEL) && (RaceFlag_IsFullyOffScreen() != 0))
+			else if ((GAME_TRACKER->levelID == MAIN_MENU_LEVEL) && (RaceFlag_IsFullyOffScreen() != 0))
 			{
 				RaceFlag_SetFullyOnScreen();
 			}
 
-			DropRain_Reset(MAIN_GT);
+			DropRain_Reset(GAME_TRACKER);
 			GAMEPROG_GetPtrHighScoreTrack();
-			MainInit_FinalizeInit(MAIN_GT);
-			GAMEPAD_GetNumConnected(MAIN_GS);
+			MainInit_FinalizeInit(GAME_TRACKER);
+			GAMEPAD_GetNumConnected(GAMEPADS);
 
 			boolSoundPaused = 0;
 			VehBirth_EngineAudio_AllPlayers();
 
 			// 9 = intro cutscene, 10 = traffic lights, 11 = racing
-			if ((u32)MAIN_GT->levelID < NITRO_COURT)
+			if ((u32)GAME_TRACKER->levelID < NITRO_COURT)
 			{
 				Audio_SetState_Safe(9);
 			}
-			else if ((u32)(MAIN_GT->levelID - NITRO_COURT) < 7)
+			else if ((u32)(GAME_TRACKER->levelID - NITRO_COURT) < 7)
 			{
 				Audio_SetState_Safe(10);
 			}
 
 			MAIN_GAME_STATE = 3;
-			MAIN_GT->clockEffectEnabled &= 0xfffe;
+			GAME_TRACKER->clockEffectEnabled &= 0xfffe;
 			break;
 
 		// Main Gameplay Update
@@ -333,12 +332,12 @@ int main(void)
 				struct GameTracker *gGT;
 				int stage;
 
-				if ((RaceFlag_IsFullyOnScreen() == 1) || (MAIN_GT->levelID == NAUGHTY_DOG_CRATE) || (MAIN_PAUSE_STATE != 0))
+				if ((RaceFlag_IsFullyOnScreen() == 1) || (GAME_TRACKER->levelID == NAUGHTY_DOG_CRATE) || (MAIN_PAUSE_STATE != 0))
 				{
-					MAIN_GT->gameMode1 |= LOADING;
+					GAME_TRACKER->gameMode1 |= LOADING;
 				}
 
-				gGT = MAIN_GT;
+				gGT = GAME_TRACKER;
 				stage = MAIN_LOAD_STAGE;
 
 				// elapsed milliseconds per frame, locked 32 here
@@ -353,7 +352,7 @@ int main(void)
 						// reinitialize world, does not reinitialize pools
 						MAIN_GAME_STATE = 2;
 						MAIN_LOAD_STAGE = LOAD_IDLE;
-						MAIN_GT->gameMode1 &= ~LOADING;
+						GAME_TRACKER->gameMode1 &= ~LOADING;
 						break;
 					}
 				}
@@ -363,7 +362,7 @@ int main(void)
 				{
 					if (RaceFlag_IsFullyOnScreen() == 1)
 					{
-						struct GameTracker *loadGT = MAIN_GT;
+						struct GameTracker *loadGT = GAME_TRACKER;
 						u32 add0 = MAIN_ADD_BITS_0;
 						u32 rem0 = MAIN_REM_BITS_0;
 						u32 add8 = MAIN_ADD_BITS_8;
@@ -391,7 +390,7 @@ int main(void)
 				// if loading VLC
 				else if (stage == LOAD_VLC)
 				{
-					if (MAIN_VLC_LOADED == 1)
+					if (bool_IsLoaded_VlcTable == 1)
 					{
 						MAIN_LOAD_STAGE = LOAD_IDLE;
 						MAIN_GAME_STATE = 1;
@@ -407,7 +406,7 @@ int main(void)
 					// If just finished loading stage 9
 					if (MAIN_LOAD_STAGE == LOAD_FINISHED)
 					{
-						gGT = MAIN_GT;
+						gGT = GAME_TRACKER;
 						if ((gGT->levelID == MAIN_MENU_LEVEL) || (gGT->levelID == SCRAPBOOK))
 						{
 							MainLoadVLC();
@@ -425,12 +424,12 @@ int main(void)
 
 			// =========== Main Game Loop ======================
 
-			if ((-960 < MAIN_GT->trafficLightsTimer) && ((MAIN_GT->gameMode1 & (START_OF_RACE | PAUSE_ALL)) == 0))
+			if ((-960 < GAME_TRACKER->trafficLightsTimer) && ((GAME_TRACKER->gameMode1 & (START_OF_RACE | PAUSE_ALL)) == 0))
 			{
-				MAIN_GT->trafficLightsTimer -= MAIN_GT->elapsedTimeMS;
-				if (MAIN_GT->trafficLightsTimer < -960)
+				GAME_TRACKER->trafficLightsTimer -= GAME_TRACKER->elapsedTimeMS;
+				if (GAME_TRACKER->trafficLightsTimer < -960)
 				{
-					MAIN_GT->trafficLightsTimer = 0xfffffc40;
+					GAME_TRACKER->trafficLightsTimer = 0xfffffc40;
 				}
 			}
 
@@ -438,7 +437,7 @@ int main(void)
 
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 			{
-				struct NativeReplaySchedulerFrameInfo replayFrameInfo = MainReplayScheduler_FrameInfo(MAIN_GT);
+				struct NativeReplaySchedulerFrameInfo replayFrameInfo = MainReplayScheduler_FrameInfo(GAME_TRACKER);
 
 				if (NativeReplayScheduler_BeginFrame(&replayFrameInfo) != 0)
 				{
@@ -447,35 +446,35 @@ int main(void)
 				NativeSaveState_BeginFrame();
 			}
 			{
-				struct NativePerfFrameInfo perfFrameInfo = MainPerf_FrameInfo(MAIN_GT);
+				struct NativePerfFrameInfo perfFrameInfo = MainPerf_FrameInfo(GAME_TRACKER);
 
 				NativePerf_BeginFrame(&perfFrameInfo);
 			}
 #endif
-			GAMEPAD_ProcessAnyoneVars(MAIN_GS);
+			GAMEPAD_ProcessAnyoneVars(GAMEPADS);
 
 			// Start new frame (ClearOTagR)
-			MainFrame_ResetDB(MAIN_GT, MAIN_GS);
+			MainFrame_ResetDB(GAME_TRACKER, GAMEPADS);
 
-			if ((MAIN_GT->boolDemoMode != 0) && (MAIN_GT->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK, MAIN_LOAD_STAGE == LOAD_IDLE))
+			if ((GAME_TRACKER->boolDemoMode != 0) && (GAME_TRACKER->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK, MAIN_LOAD_STAGE == LOAD_IDLE))
 			{
 				// 30-second timer within Demo Mode
-				MAIN_GT->demoCountdownTimer--;
+				GAME_TRACKER->demoCountdownTimer--;
 
-				if (MAIN_GT->demoCountdownTimer < 1)
+				if (GAME_TRACKER->demoCountdownTimer < 1)
 				{
-					MAIN_GT->boolDemoMode = 0;
-					MAIN_GT->numPlyrNextGame = 1;
+					GAME_TRACKER->boolDemoMode = 0;
+					GAME_TRACKER->numPlyrNextGame = 1;
 					mainMenuState = MAIN_MENU_TITLE;
 					MainRaceTrack_RequestLoad(MAIN_MENU_LEVEL);
 				}
-				else if (MAIN_GS->anyoneHeldCurr != 0)
+				else if (GAMEPADS->anyoneHeldCurr != 0)
 				{
-					MAIN_GT->boolDemoMode = 0;
+					GAME_TRACKER->boolDemoMode = 0;
 					MainRaceTrack_RequestLoad(MAIN_MENU_LEVEL);
 				}
 
-				if (MAIN_GT->numPlyrCurrGame == 1)
+				if (GAME_TRACKER->numPlyrCurrGame == 1)
 				{
 					DecalFont_DrawMultiLine(lngStrings[LNG_DEMO_MODE_PRESS_ANY_BUTTON_TO_EXIT], 0x100, 0x23, 0x200, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
 				}
@@ -485,24 +484,24 @@ int main(void)
 				}
 			}
 
-			if ((MAIN_GT->gameMode1 & LOADING) == 0)
+			if ((GAME_TRACKER->gameMode1 & LOADING) == 0)
 			{
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 				NativePerf_BeginScope(NATIVE_PERF_BUCKET_GAME_LOGIC);
 #endif
-				MainFrame_GameLogic(MAIN_GT, MAIN_GS);
+				MainFrame_GameLogic(GAME_TRACKER, GAMEPADS);
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 				NativePerf_EndScope(NATIVE_PERF_BUCKET_GAME_LOGIC);
 #endif
 			}
 
-			if (MAIN_GT->boolDemoMode != 0)
+			if (GAME_TRACKER->boolDemoMode != 0)
 			{
-				MAIN_GT->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK;
+				GAME_TRACKER->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK;
 			}
 
 			// reset vsync calls between drawsync
-			MAIN_GT->vSync_between_drawSync = 0;
+			GAME_TRACKER->vSync_between_drawSync = 0;
 
 #ifdef CTR_NATIVE
 			Platform_BeginFrame();
@@ -510,7 +509,7 @@ int main(void)
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 			NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDER_FRAME);
 #endif
-			MainFrame_RenderFrame(MAIN_GT, MAIN_GS);
+			MainFrame_RenderFrame(GAME_TRACKER, GAMEPADS);
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 			NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDER_FRAME);
 #endif
@@ -525,7 +524,7 @@ int main(void)
 			}
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 			{
-				struct NativeReplaySchedulerFrameInfo replayFrameInfo = MainReplayScheduler_FrameInfo(MAIN_GT);
+				struct NativeReplaySchedulerFrameInfo replayFrameInfo = MainReplayScheduler_FrameInfo(GAME_TRACKER);
 
 				if (NativeReplayScheduler_EndFrame(&replayFrameInfo) != 0)
 				{
@@ -533,7 +532,7 @@ int main(void)
 				}
 			}
 			{
-				struct NativePerfFrameInfo perfFrameInfo = MainPerf_FrameInfo(MAIN_GT);
+				struct NativePerfFrameInfo perfFrameInfo = MainPerf_FrameInfo(GAME_TRACKER);
 
 				NativePerf_EndFrame(&perfFrameInfo);
 			}
@@ -554,7 +553,7 @@ int main(void)
 			Bank_DestroyAll();
 			howl_Disable();
 
-			GAMEPAD_SetMainMode(MAIN_GS);
+			GAMEPAD_SetMainMode(GAMEPADS);
 
 			VSync(30);
 

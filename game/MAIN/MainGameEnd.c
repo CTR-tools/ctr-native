@@ -1,5 +1,8 @@
 #include <common.h>
 
+// NOTE(aalhendi): Sibling MAIN units address g_gameTrackerPtr via $gp in retail.
+extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
+
 #ifndef MAIN_LOAD_PROGRESS_PAGE_AFTER
 #define MAIN_LOAD_PROGRESS_PAGE_AFTER(page, mode)     ((page) = 0, (void)(mode))
 #define MAIN_PROGRESS_FROM_PAGE(result, page)         ((void)(page), (result) = &GAME_PROGRESS)
@@ -12,15 +15,6 @@
 #define MAIN_OXIDE_FLASH_FROM_PAGE(page)              (data.bitIndex_timeTrialFlags_flashingText.nOxideOpen)
 #endif
 
-
-struct MainGameEndTieSlots
-{
-	s16 slots[4];
-};
-#ifndef MAIN_TIE_SEED
-static const struct MainGameEndTieSlots MainGameEnd_TieSeed = {{-1, -1, -1, -1}};
-#define MAIN_TIE_SEED MainGameEnd_TieSeed
-#endif
 
 void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 {
@@ -345,7 +339,7 @@ void MainGameEnd_Initialize(void)
 
 				CTR_PSX_ORDER_VALUES(i, pointTieTarget);
 				CTR_PSX_LOAD_IMMEDIATE(teamMaskBit, 1);
-				*pointTieTarget = MAIN_TIE_SEED;
+				*pointTieTarget = MainGameEnd_TieSeed;
 			}
 
 			for (; i < 4; i++)
@@ -441,7 +435,7 @@ void MainGameEnd_Initialize(void)
 			u8 usedSlots;
 			register s16 *tieBase CTR_PSX_REGISTER("s5");
 
-			battleTies = MAIN_TIE_SEED;
+			battleTies = MainGameEnd_TieSeed;
 			numTies = 0;
 			usedSlots = 0;
 

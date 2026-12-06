@@ -1017,13 +1017,13 @@ internal u32 NativeGpu_ReadPacketWordForLog(uintptr_t packet, int wordIndex)
 
 internal void NativeGpu_FormatPointerRegion(char *dst, size_t dstSize, uintptr_t ptr)
 {
-	if ((sdata == NULL) || (sdata->gGT == NULL))
+	if (g_gameTrackerPtr == NULL)
 	{
 		snprintf(dst, dstSize, "no-gGT");
 		return;
 	}
 
-	struct GameTracker *gGT = sdata->gGT;
+	struct GameTracker *gGT = g_gameTrackerPtr;
 
 	for (int playerIndex = 0; playerIndex < 4; playerIndex++)
 	{

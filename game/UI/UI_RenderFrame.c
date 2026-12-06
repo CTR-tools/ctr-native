@@ -563,39 +563,39 @@ void UI_RenderFrame_Racing()
 					}
 				}
 
-				// sdata->TurboDisplayPos_Only1P
+				// TurboDisplayPos_Only1P
 				// Position of counter
 				// 0 = offscreen
 				// 1 = just barely on screen
 				// ...
 				// 10 = clearly on screen
 
-				if ((playerStruct->numTurbos >= 3) && (GAME_SDATA_NAME(TurboDisplayPos_Only1P) < 10) && (turboThread != 0))
+				if ((playerStruct->numTurbos >= 3) && (TurboDisplayPos_Only1P < 10) && (turboThread != 0))
 				{
 					// Animate counter to move onto screen
-					GAME_SDATA_NAME(TurboDisplayPos_Only1P) = GAME_SDATA_NAME(TurboDisplayPos_Only1P) + 1;
+					TurboDisplayPos_Only1P = TurboDisplayPos_Only1P + 1;
 				}
 				else
 				{
-					if ((turboThread == 0) && (GAME_SDATA_NAME(TurboDisplayPos_Only1P) > 0))
+					if ((turboThread == 0) && (TurboDisplayPos_Only1P > 0))
 					{
 						goto dec_turbo_pos;
 					}
-					if ((playerStruct->numTurbos < 3) && (GAME_SDATA_NAME(TurboDisplayPos_Only1P) > 0))
+					if ((playerStruct->numTurbos < 3) && (TurboDisplayPos_Only1P > 0))
 					{
 					dec_turbo_pos:
 						// Animate counter to move off screen
-						GAME_SDATA_NAME(TurboDisplayPos_Only1P) = GAME_SDATA_NAME(TurboDisplayPos_Only1P) - 1;
+						TurboDisplayPos_Only1P = TurboDisplayPos_Only1P - 1;
 					}
 				}
 
 				// If display counter is on screen (fully or not fully)
-				if (GAME_SDATA_NAME(TurboDisplayPos_Only1P) != 0)
+				if (TurboDisplayPos_Only1P != 0)
 				{
 					char string[32];
 					SVec2 turboCountPos;
 					// Interpolate the turbo counter slide in from the right
-					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(turboCountPos)), 0x2c8, 0x20, 500, 0x20, GAME_SDATA_NAME(TurboDisplayPos_Only1P), 10);
+					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(turboCountPos)), 0x2c8, 0x20, 500, 0x20, TurboDisplayPos_Only1P, 10);
 
 					// The actual counter number will continue to
 					// increase past 1000, but the on-screen text

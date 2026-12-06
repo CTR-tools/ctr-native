@@ -157,7 +157,6 @@
 #define MM_VIDEO_RING_SECTOR_COUNT mm_videoRingSectorCount
 #define MM_VIDEO_DCT_OUTPUT_DONE mm_videoDctOutputDone
 #define MM_VIDEO_VLC_BUFFER_SIZE mm_videoVlcBufferSize
-#define MM_VIDEO_VLC_TABLE mm_videoVlcTable
 #define MM_VIDEO_IN_BUFFERS mm_videoInBuffers
 #define MM_VIDEO_IN_BUFFERS_ASM_NAME "V230+80"
 #define MM_VIDEO_IN_BUFFERS_PAGE_OFFSET 26620
@@ -443,7 +442,6 @@ extern u32 mm_videoFlags asm("V230+60");
 extern s32 mm_videoRingSectorCount asm("V230+64");
 extern volatile u32 mm_videoDctOutputDone asm("V230+68");
 extern s32 mm_videoVlcBufferSize asm("V230+72");
-extern void *mm_videoVlcTable asm("sdata_static+1168");
 extern u32 *mm_videoInBuffers[2] asm("V230+80");
 extern s32 mm_videoDctOutSliceSize asm("V230+88");
 extern u32 *mm_videoOutBuffers[4] asm("V230+96");

@@ -16,7 +16,13 @@
 // NOTE(aalhendi): Native and unbound PSX units use the canonical runtime
 // aggregates. Matching supplies direct resident bindings before this header.
 #ifndef GAME_TRACKER
-#define GAME_TRACKER                 (sdata->gGT)
+#define GAME_TRACKER (g_gameTrackerPtr)
+#endif
+#ifndef GAMEPADS
+#define GAMEPADS (g_gamepadsPtr)
+#endif
+
+#ifndef GAME_LOADING_STAGE
 #define GAME_LOADING_STAGE           (sdata->Loading.stage)
 #define GAME_LOAD_IN_PROGRESS        (sdata->load_inProgress)
 #define GAME_LOAD_QUEUE_READY        (sdata->queueReady)
@@ -50,7 +56,6 @@
 #define GAME_LEVEL_CLEAR_GREEN       (sdata->LevClearColorRGB[1])
 #define GAME_LEVEL_CLEAR_BLUE        (sdata->LevClearColorRGB[2])
 #define GAME_BOSS_WEAPON_METADATA    (data.bossWeaponMetaPtr)
-#define GAMEPADS                     (sdata->gGamepads)
 #define GAME_ADD_CONFIG_0            (sdata->Loading.OnBegin.AddBitsConfig0)
 #define GAME_REMOVE_CONFIG_0         (sdata->Loading.OnBegin.RemBitsConfig0)
 #define GAME_ADD_CONFIG_8            (sdata->Loading.OnBegin.AddBitsConfig8)
@@ -63,7 +68,6 @@
 #define GAME_HOWL_REVERB_PARAMS      (data.reverbParams)
 #define GAME_AUDIO_ENABLED           (sdata->boolAudioEnabled)
 #define GAME_MEMCARD_STATE           (sdata->memcard)
-#define GAME_MEMCARD_DIR_HEADER      (sdata->s_memcardDirHeader)
 #define GAME_MEMCARD_ICON_CRASH      (data.memcardIcon_CrashHead)
 #define GAME_MEMCARD_ICON_GHOST      (data.memcardIcon_Ghost)
 #define GAME_MEMCARD_ICON_HAND       (data.memcardIcon_PsyqHand)
@@ -158,6 +162,67 @@ extern s32 RaceFlag_LoadingTextAnimFrame;
 extern s32 RaceFlag_Transition;
 extern s32 RaceFlag_ElapsedTime;
 extern s32 RaceFlag_CopyLoadStage;
+
+extern struct GameTracker g_gameTracker;
+extern struct GamepadSystem g_gamepadSystem;
+extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".data");
+extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".data");
+extern u16 finalLapTextTimer[4] CTR_PSX_MATCH_SECTION(".data");
+extern s16 TurboDisplayPos_Only1P CTR_PSX_MATCH_SECTION(".data");
+extern s16 numPlayersFinishedRace CTR_PSX_MATCH_SECTION(".data");
+extern s32 vsyncTillFlip;
+extern char s_PrimMem[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_OTMem[] CTR_PSX_MATCH_SECTION(".data");
+extern s32 boolPlayVideoSTR;
+extern s16 AkuHint_RequestedHint;
+extern s16 AkuHint_boolInterruptWarppad;
+extern char levelLodTable[8] CTR_PSX_MATCH_SECTION(".data");
+extern s32 analogConfigWheelCenterY;
+extern s32 analogConfigNamcoCenterY;
+extern s16 posY_MultiLine[4] CTR_PSX_MATCH_SECTION(".data");
+extern s16 posY_Arrows[4] CTR_PSX_MATCH_SECTION(".data");
+extern s32 raceWheelConfigDisplayValue;
+struct MainGameEndTieSlots;
+extern const struct MainGameEndTieSlots MainGameEnd_TieSeed;
+struct MainGameEndTieSlots
+{
+	s16 slots[4];
+};
+extern char s_ot0[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_ot1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_PLAYER[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_PLYR[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_ROBOT[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_RBOT[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_STATIC[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_STAT[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_MINE[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_WARPPAD[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_WRPD[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_TRKG[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_BURST[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_BRST[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_BLOWUP[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_BLWP[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_TURBO_again[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_TRBO[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_SPIDER[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_SPDR[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_FLWR[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_STXT[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_OTHER[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_OTHR[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_AKUAKU[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_AKUU[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_CAMERA[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_CAMR[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_HUD[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_THUD[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_PAUSE[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_PAUS[] CTR_PSX_MATCH_SECTION(".data");
+extern void *MainDrawCb_DrawSyncPtr;
+extern void *ptrVlcTable;
+extern s32 bool_IsLoaded_VlcTable;
 
 extern s16 CupCompletion_curr[] CTR_PSX_MATCH_SECTION(".data");
 extern s16 CupCompletion_prev[] CTR_PSX_MATCH_SECTION(".data");

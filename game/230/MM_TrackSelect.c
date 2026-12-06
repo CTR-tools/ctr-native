@@ -138,7 +138,7 @@ static void MM_TrackSelect_Video_DrawNativePreview(RECT *r, s32 srcX, s32 srcY)
 	u32 *ot;
 	u32 oldTag;
 	u32 *nextPrim;
-	struct GameTracker *gGT = sdata_static.gGT;
+	struct GameTracker *gGT = GAME_TRACKER;
 	prim = (u32 *)gGT->backBuffer->primMem.cursor;
 	ot = gGT->pushBuffer_UI.ptrOT;
 	oldTag = (u32)*ot;
@@ -415,7 +415,7 @@ void MM_TrackSelect_Init(void)
 	MM_TRACK_TRANSITION_FRAME = MM_TRACK_SELECT_TRANSITION_FRAMES;
 
 	// Set menu and num of tracks based on game mode
-	if ((sdata_static.gGT->gameMode1 & BATTLE_MODE) != 0)
+	if ((GAME_TRACKER->gameMode1 & BATTLE_MODE) != 0)
 	{
 		selectMenu = MM_BATTLE_TRACKS;
 		numTracks = MM_TRACK_SELECT_BATTLE_TRACK_COUNT;

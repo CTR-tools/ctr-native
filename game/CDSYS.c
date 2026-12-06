@@ -1038,7 +1038,7 @@ void CDSYS_XAPauseForce()
 		NativeAudio_StopXA();
 		XA_boolFinished = 0;
 		XA_State = XA_IDLE;
-		XA_PauseFrame = sdata->gGT->frameTimer_MainFrame_ResetDB;
+		XA_PauseFrame = GAME_TRACKER->frameTimer_MainFrame_ResetDB;
 #endif
 		return;
 	}
@@ -1126,7 +1126,7 @@ void CDSYS_XAPauseAtEnd()
 				XA_State = XA_IDLE;
 				XA_MaxSampleVal = 0;
 				XA_MaxSampleValInArr = 0;
-				XA_PauseFrame = sdata->gGT->frameTimer_MainFrame_ResetDB;
+				XA_PauseFrame = GAME_TRACKER->frameTimer_MainFrame_ResetDB;
 			}
 			else
 			{
@@ -1137,7 +1137,7 @@ void CDSYS_XAPauseAtEnd()
 		{
 			if (XA_State != XA_IDLE)
 			{
-				XA_PauseFrame = sdata->gGT->frameTimer_MainFrame_ResetDB;
+				XA_PauseFrame = GAME_TRACKER->frameTimer_MainFrame_ResetDB;
 			}
 			XA_State = XA_IDLE;
 			XA_MaxSampleVal = 0;

@@ -1,5 +1,7 @@
 #include <common.h>
 
+char s_memcardDirHeader[8] CTR_PSX_MATCH_SECTION(".data.s_memcardDirHeader") = "bu00:";
+char s_AnyFile[4] CTR_PSX_MATCH_SECTION(".data.s_AnyFile") = "*";
 u32 memcardStatusFlags CTR_PSX_MATCH_SECTION(".sbss.memcardStatusFlags") = 0;
 
 void MEMCARD_CloseCard(void)

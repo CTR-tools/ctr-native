@@ -153,7 +153,6 @@
 #define MM_VIDEO_RING_SECTOR_COUNT                        (V230.ringSectorCount)
 #define MM_VIDEO_DCT_OUTPUT_DONE                          (V230.dctOutputDone)
 #define MM_VIDEO_VLC_BUFFER_SIZE                          (V230.vlcBufferSize)
-#define MM_VIDEO_VLC_TABLE                                (sdata_static.ptrVlcTable)
 #define MM_VIDEO_IN_BUFFERS                               (V230.in_Buf)
 #define MM_VIDEO_IN_BUFFERS_ASM_NAME                      ""
 #define MM_VIDEO_IN_BUFFERS_PAGE_OFFSET                   0

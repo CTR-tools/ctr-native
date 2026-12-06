@@ -267,8 +267,7 @@ void LOAD_QueueNextBody()
 		register u32 frameFinished CTR_PSX_REGISTER("$3") = sdata->frameFinishedVRAM;
 		if (frameFinished != 0)
 		{
-			if ((u32)(CTR_PSX_PAGE_LVALUE(struct GameTracker *, OFFSETOF_SDATA(gGT), 0, sdata->gGT)->frameTimer_VsyncCallback - frameFinished) >=
-			    LOAD_QUEUE_VRAM_CALLBACK_DELAY_FRAMES)
+			if ((u32)(GAME_TRACKER->frameTimer_VsyncCallback - frameFinished) >= LOAD_QUEUE_VRAM_CALLBACK_DELAY_FRAMES)
 			{
 				u16 flags;
 				curr = &data.currSlot;

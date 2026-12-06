@@ -5,7 +5,7 @@
 // Access widths and addressing forms may still differ by compilation unit.
 // NOTE(aalhendi): Units that use the four-byte gp slot supply a link alias.
 #ifndef RETAIL_GAME_TRACKER_ASM_NAME
-#define RETAIL_GAME_TRACKER_ASM_NAME "sdata_static+832"
+#define RETAIL_GAME_TRACKER_ASM_NAME "g_gameTrackerPtr"
 #endif
 #define RETAIL_LANGUAGE_STRINGS_ASM_NAME                     "lngStrings"
 #define RETAIL_CHARACTER_METADATA_ASM_NAME                   "data+25572"
@@ -41,13 +41,13 @@
 // NOTE(aalhendi): A per-unit CPU address avoids a live symbolic HIGH temporary
 // across packet allocations; its type and storage remain the canonical GT slot.
 #ifdef RETAIL_GAME_TRACKER_CPU_ADDRESS
-#define GAME_TRACKER (*(__typeof__(&sdata_static.gGT))RETAIL_GAME_TRACKER_CPU_ADDRESS)
+#define GAME_TRACKER (*(__typeof__(&g_gameTrackerPtr))RETAIL_GAME_TRACKER_CPU_ADDRESS)
 #else
-#define GAME_TRACKER                                         ctr_gameTrackerPtr
+#define GAME_TRACKER                                         g_gameTrackerPtr
 #endif
 // NOTE(aalhendi): A named view of the same slot keeps address materialization
 // separate in units that also use the numeric CPU-address view above.
-#define GAME_TRACKER_SYMBOLIC                                ctr_gameTrackerPtr
+#define GAME_TRACKER_SYMBOLIC                                g_gameTrackerPtr
 #define GAME_TRAFFIC_LIGHT_PREVIOUS_TIMER                    ctr_trafficLightPreviousTimer
 #define GAME_LOADING_STAGE                                   ctr_loadingStage
 #define GAME_LOAD_IN_PROGRESS                                ctr_loadInProgress
@@ -91,7 +91,6 @@
 #define GAME_LEVEL_CLEAR_GREEN                               ctr_levelClearGreen
 #define GAME_LEVEL_CLEAR_BLUE                                ctr_levelClearBlue
 #define GAME_BOSS_WEAPON_METADATA                            ctr_bossWeaponMetaPtr
-#define GAMEPADS                                             ctr_gamepads
 #define GAME_ADD_CONFIG_0                                    ctr_addConfig0
 #define GAME_REMOVE_CONFIG_0                                 ctr_removeConfig0
 #define GAME_ADD_CONFIG_8                                    ctr_addConfig8
@@ -104,7 +103,6 @@
 #define GAME_HOWL_REVERB_PARAMS                              ctr_howlReverbParams
 #define GAME_AUDIO_ENABLED                                   ctr_audioEnabled
 #define GAME_MEMCARD_STATE                                   ctr_memcardState
-#define GAME_MEMCARD_DIR_HEADER                              ctr_memcardDirHeader
 #define GAME_MEMCARD_ICON_CRASH                              ctr_memcardIconCrash
 #define GAME_MEMCARD_ICON_GHOST                              ctr_memcardIconGhost
 
@@ -171,14 +169,13 @@
 #define HOWL_GARAGE_RNG_WRITE (*(u32 *)(0x8008cf6cu + OFFSETOF(struct sData, audioRNG)))
 
 // --- howl-level-audio/retail_symbols.h ---
-#define GAME_LEVEL_AUDIO_TRACKER        ctr_gameTrackerPtr
 #define GAME_LEVEL_AUDIO_RNG            ctr_levelAudioRng
 #define GAME_LEVEL_AUDIO_AMBIENT_SOUNDS ctr_levelAudioAmbientSounds
 #define GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER(result, dependency)                                              \
 	do                                                                                                       \
 	{                                                                                                        \
 		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(result, RETAIL_GAME_TRACKER_ASM_NAME, dependency);                    \
-		CTR_PSX_LOAD_WORD_FROM_PAGE(result, result, RETAIL_GAME_TRACKER_ASM_NAME, GAME_LEVEL_AUDIO_TRACKER); \
+		CTR_PSX_LOAD_WORD_FROM_PAGE(result, result, RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER);             \
 	} while (0)
 #define GAME_LEVEL_AUDIO_CAMERA_ECHO(result, tracker, offset, index)                                                               \
 	{                                                                                                                              \
@@ -212,25 +209,13 @@
 #define MAIN_REM_BITS_0     ctr_main_remBits0
 #define MAIN_ADD_BITS_8     ctr_main_addBits8
 #define MAIN_REM_BITS_8     ctr_main_remBits8
-#define MAIN_GT             ctr_main_gGT
-#define MAIN_GS             ctr_main_gGS
-#define MAIN_DRAW_SYNC_PTR  ctr_main_drawSyncPtr
-#define MAIN_VLC_LOADED     ctr_main_vlcLoaded
 #define MAIN_S_NDI_WORD     (ctr_main_s_ndi[0].word)
 #define MAIN_PAUSE_STATE    ctr_main_pause_state
 
 // --- main-load-vlc/retail_symbols.h ---
 #define MAIN_LOAD_VLC_BIGFILE ctr_mainLoadVlcBigfile
 
-// --- memcard-fileio/retail_symbols.h ---
-#define MEMCARD_FILEIO_STAGE ctr_fileioStage
-#define MEMCARD_FILEIO_BUFFER ctr_fileioBuffer
-#define MEMCARD_FILEIO_FD ctr_fileioFd
-#define MEMCARD_FILEIO_RETRIES ctr_fileioRetries
-
 // --- memcard-transfer/retail_symbols.h ---
-#define MEMCARD_TRANSFER_STAGE ctr_transferStage
-#define MEMCARD_TRANSFER_FD ctr_transferFd
 #define MEMCARD_TRANSFER_ICON_HAND ctr_transferIconHand
 
 // --- mempack/retail_symbols.h ---
@@ -376,7 +361,6 @@ extern volatile u16 *psxSpuRegs asm("data+48468");
 
 // NOTE(aalhendi): These declarations name existing resident storage. Native
 // accesses the same fields through the canonical sData and Data aggregates.
-extern struct GameTracker *ctr_gameTrackerPtr asm(RETAIL_GAME_TRACKER_ASM_NAME);
 extern u32 *ctr_data_ptrColor[NUM_COLORS] asm("data+5072");
 extern s32 ctr_trafficLightPreviousTimer asm("168($28)");
 extern __typeof__(sdata_static.HudAndDebugFlags) ctr_sdata_HudAndDebugFlags asm("sdata_static+148");
@@ -400,7 +384,6 @@ extern s16 ctr_data_font_charPixWidth[] asm("data+6592");
 extern s16 ctr_data_font_charPixHeight[] asm("data+6600");
 // NOTE(aalhendi): Unspecified string extents retain absolute resident addresses.
 extern char ctr_retail_s_timeString_empty[] asm("rdata+5844");
-extern __typeof__(sdata_static.TurboDisplayPos_Only1P) ctr_sdata_TurboDisplayPos_Only1P asm("sdata_static+828");
 extern struct MetaDataCHAR ctr_characterMetadata[16] asm(RETAIL_CHARACTER_METADATA_ASM_NAME);
 extern s16 ctr_characterIDs[8] asm(RETAIL_CHARACTER_IDS_ASM_NAME);
 // NOTE(aalhendi): The owned HUD-layout pointer table is indexed by player count minus one.
@@ -417,8 +400,6 @@ extern s16 ctr_data_rankIconsTransitionTimer[8] asm("data+22840");
 extern s16 ctr_data_EndOfRace_Camera_Size[] asm("data+1552");
 extern s32 ctr_data_RelicTime[54] asm("data+22944");
 extern Point ctr_data_speedometerBG_vertData[2][14] asm("data+23244");
-extern u16 ctr_sdata_finalLapTextTimer[4] asm("sdata_static+820");
-extern s16 ctr_sdata_numPlayersFinishedRace asm("sdata_static+830");
 extern char ctr_retail_s_crystal1[12] asm("rdata+5808");
 extern char ctr_retail_s_fruitdisp[12] asm("rdata+5820");
 extern char ctr_retail_s_timebox1[12] asm("rdata+5832");
@@ -455,38 +436,6 @@ extern char ctr_retail_s_TRACKING[] asm("rdata+5172");
 extern char ctr_retail_s_FOLLOWER[] asm("rdata+5184");
 extern char ctr_retail_s_STARTTEXT[] asm("rdata+5196");
 extern char ctr_retail_s_VlcTable[] asm("rdata+5228");
-extern char ctr_sdata_s_ot0[] asm("sdata_static+912");
-extern char ctr_sdata_s_ot1[] asm("sdata_static+920");
-extern char ctr_sdata_s_PLAYER[] asm("sdata_static+928");
-extern char ctr_sdata_s_PLYR[] asm("sdata_static+936");
-extern char ctr_sdata_s_ROBOT[] asm("sdata_static+944");
-extern char ctr_sdata_s_RBOT[] asm("sdata_static+952");
-extern char ctr_sdata_s_STATIC[] asm("sdata_static+960");
-extern char ctr_sdata_s_STAT[] asm("sdata_static+968");
-extern char ctr_sdata_s_MINE[] asm("sdata_static+976");
-extern char ctr_sdata_s_WARPPAD[] asm("sdata_static+984");
-extern char ctr_sdata_s_WRPD[] asm("sdata_static+992");
-extern char ctr_sdata_s_TRKG[] asm("sdata_static+1000");
-extern char ctr_sdata_s_BURST[] asm("sdata_static+1008");
-extern char ctr_sdata_s_BRST[] asm("sdata_static+1016");
-extern char ctr_sdata_s_BLOWUP[] asm("sdata_static+1024");
-extern char ctr_sdata_s_BLWP[] asm("sdata_static+1032");
-extern char ctr_sdata_s_TURBO_again[] asm("sdata_static+1040");
-extern char ctr_sdata_s_TRBO[] asm("sdata_static+1048");
-extern char ctr_sdata_s_SPIDER[] asm("sdata_static+1056");
-extern char ctr_sdata_s_SPDR[] asm("sdata_static+1064");
-extern char ctr_sdata_s_FLWR[] asm("sdata_static+1072");
-extern char ctr_sdata_s_STXT[] asm("sdata_static+1080");
-extern char ctr_sdata_s_OTHER[] asm("sdata_static+1088");
-extern char ctr_sdata_s_OTHR[] asm("sdata_static+1096");
-extern char ctr_sdata_s_AKUAKU[] asm("sdata_static+1104");
-extern char ctr_sdata_s_AKUU[] asm("sdata_static+1112");
-extern char ctr_sdata_s_CAMERA[] asm("sdata_static+1120");
-extern char ctr_sdata_s_CAMR[] asm("sdata_static+1128");
-extern char ctr_sdata_s_HUD[] asm("sdata_static+1136");
-extern char ctr_sdata_s_THUD[] asm("sdata_static+1140");
-extern char ctr_sdata_s_PAUSE[] asm("sdata_static+1148");
-extern char ctr_sdata_s_PAUS[] asm("sdata_static+1156");
 extern char ctr_levelPrefixNdi[4] asm("sdata_static+340");
 extern char ctr_levelPrefixEnding[8] asm("sdata_static+344");
 extern char ctr_levelPrefixIntro[8] asm("sdata_static+352");
@@ -507,7 +456,6 @@ extern char ctr_retail_s_lightgreenoff[] asm("rdata+4708");
 extern char ctr_retail_s_lightgreenon[] asm("rdata+4740");
 extern struct MetaDataBOSS *ctr_bossWeaponMetaPtr[5] asm(RETAIL_BOSS_WEAPON_META_ASM_NAME);
 
-extern struct GamepadSystem *ctr_gamepads asm("sdata_static+836");
 extern u32 ctr_addConfig0 asm(RETAIL_ADD_CONFIG_0_ASM_NAME);
 extern u32 ctr_removeConfig0 asm("sdata_static+408");
 extern u32 ctr_addConfig8 asm("sdata_static+412");
@@ -520,7 +468,6 @@ extern s32 ctr_distortConstOtherFX[0x100] asm("data+8204");
 extern SpuReverbAttr ctr_howlReverbParams[5] asm("data+7080");
 extern u8 ctr_audioEnabled asm("sdata_static+240");
 extern struct MemcardState ctr_memcardState asm(RETAIL_MEMCARD_STATE_ASM_NAME);
-extern char ctr_memcardDirHeader[8] asm("sdata_static+1192");
 extern int ctr_memcardIconCrash[0x40] asm("data+19456");
 extern int ctr_memcardIconGhost[0x40] asm("data+19712");
 extern char ctr_howlLoadSampleBlockName[] asm("rdata+4300");
@@ -603,10 +550,6 @@ extern u32 ctr_main_addBits0;
 extern u32 ctr_main_remBits0;
 extern u32 ctr_main_addBits8;
 extern u32 ctr_main_remBits8;
-extern struct GameTracker *ctr_main_gGT;
-extern struct GamepadSystem *ctr_main_gGS;
-extern void *ctr_main_drawSyncPtr;
-extern s32 ctr_main_vlcLoaded;
 
 // NOTE(aalhendi): These resident accesses use absolute pages in retail.
 // The level-name word view stays an incomplete array of a struct member so
@@ -624,17 +567,8 @@ extern s16 ctr_main_pause_state asm("sdata_static+202");
 // its resident address instead of retaining the entire sData base in a register.
 extern struct BigHeader *ctr_mainLoadVlcBigfile asm("sdata_static+304");
 
-// --- memcard-fileio/retail_symbols.h ---
-// NOTE(aalhendi): Typed aliases name canonical resident storage and define no data.
-extern __typeof__(sdata->memcard_stage) ctr_fileioStage asm("1176($28)");
-extern __typeof__(sdata->memcard_ptrStart) ctr_fileioBuffer asm("1180($28)");
-extern __typeof__(sdata->memcard_fd) ctr_fileioFd asm("1184($28)");
-extern __typeof__(sdata->memcard_remainingAttempts) ctr_fileioRetries asm("1188($28)");
-
 // --- memcard-transfer/retail_symbols.h ---
 // NOTE(aalhendi): Typed aliases name canonical resident storage and define no data.
-extern __typeof__(sdata->memcard_stage) ctr_transferStage asm("1176($28)");
-extern __typeof__(sdata->memcard_fd) ctr_transferFd asm("1184($28)");
 extern __typeof__(data.memcardIcon_PsyqHand) ctr_transferIconHand asm("data+19968");
 
 // --- mempack/retail_symbols.h ---

@@ -1,9 +1,6 @@
 #ifndef CTR_MAIN_GAME_END_RETAIL_SYMBOLS_H
 #define CTR_MAIN_GAME_END_RETAIL_SYMBOLS_H
 #include "tools/matching/retail_bindings.h"
-#undef GAME_TRACKER
-extern struct GameTracker *ctr_mainGameEndTracker;
-#define GAME_TRACKER ctr_mainGameEndTracker
 extern u16 ctr_mainGameEndTropyBit asm("data+15260");
 extern u16 ctr_mainGameEndOxideBit asm("data+15264");
 extern u32 ctr_mainGameEndTropyFlash asm("data+15268");
@@ -17,10 +14,5 @@ extern u32 ctr_mainGameEndOxideFlash asm("data+15272");
 #define MAIN_TROPY_FLASH_FROM_PAGE(page)              CTR_PSX_PAGE_LVALUE(u32, page, 17732, ctr_mainGameEndTropyFlash)
 #define MAIN_LOAD_OXIDE_FLASH_PAGE_AFTER(page, flags) CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(page, "data+15272", flags)
 #define MAIN_OXIDE_FLASH_FROM_PAGE(page)              CTR_PSX_PAGE_LVALUE(u32, page, 17736, ctr_mainGameEndOxideFlash)
-
-// NOTE(aalhendi): Read-only view of the canonical eight-byte SDATA seed.
-// Native uses the source-local constant instead of mutable wheel state.
-extern const struct MainGameEndTieSlots ctr_mainGameEndTieSeed asm("sdata_static+904");
-#define MAIN_TIE_SEED ctr_mainGameEndTieSeed
 
 #endif

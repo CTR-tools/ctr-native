@@ -406,7 +406,7 @@ static const struct Mempack *DrawLevelOvr1P_FindMempackContaining(u32 ptr)
 {
 	const struct Mempack *bestPack = NULL;
 	u32 bestSpan = UINTPTR_MAX;
-	struct GameTracker *gGT = sdata->gGT;
+	struct GameTracker *gGT = GAME_TRACKER;
 
 	// PtrMempack can point at inactive mask/podium loads while level1 renders.
 	if ((gGT == NULL) || ((gGT->gameMode2 & LEV_SWAP) == 0))
@@ -953,7 +953,7 @@ static void DrawLevelOvr1P_SetClipRecordStart(u8 *start)
 static u8 *DrawLevelOvr1P_GetClipRecordEnd(void)
 {
 	u8 *start = DrawLevelOvr1P_GetClipRecordStart();
-	struct GameTracker *gGT = sdata->gGT;
+	struct GameTracker *gGT = GAME_TRACKER;
 
 	if (start == NULL || gGT == NULL)
 	{

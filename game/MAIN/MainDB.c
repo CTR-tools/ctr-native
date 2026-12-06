@@ -38,7 +38,7 @@ void MainDB_PrimMem(struct PrimMem *primMem, u32 sizeInput)
 	u8 *allocation;
 	u8 *end;
 
-	allocation = MEMPACK_AllocMem(size, sdata_static.s_PrimMem);
+	allocation = MEMPACK_AllocMem(size, s_PrimMem);
 	primMem->capacityBytes = size;
 	// Capacity keeps the request; the usable end is rounded down to a word.
 	size = (size >> 2) << 2;
@@ -57,7 +57,7 @@ void MainDB_OTMem(struct OTMem *otMem, u32 sizeInput)
 	u8 *allocation;
 	u8 *end;
 
-	allocation = MEMPACK_AllocMem(size, sdata_static.s_OTMem);
+	allocation = MEMPACK_AllocMem(size, s_OTMem);
 	otMem->capacityBytes = size;
 	// Capacity keeps the request; the usable end is rounded down to a word.
 	size = (size >> 2) << 2;

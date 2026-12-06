@@ -1388,7 +1388,7 @@ LAB_OVR_230__800b3c78:
 			wipeRect.h = sharedV1;
 			wipeRect.x = sharedV0 + MM_HIGHSCORE_WIPE_RECT_X_OFFSET;
 			wipeRect.y = titleMeta->currY + (s16)compareOffsetY;
-			RECTMENU_DrawInnerRect(&wipeRect, 0, sdata_static.gGT->backBuffer->otMem.uiOT);
+			RECTMENU_DrawInnerRect(&wipeRect, 0, GAME_TRACKER->backBuffer->otMem.uiOT);
 		}
 	}
 	nextOffsetX = 0;
@@ -1428,7 +1428,7 @@ LAB_OVR_230__800b3c78:
 	wipeRect.h = sharedV1;
 	wipeRect.x = sharedV0 + MM_HIGHSCORE_WIPE_RECT_X_OFFSET;
 	wipeRect.y = titleMeta->currY + (s16)compareOffsetY;
-	RECTMENU_DrawInnerRect(&wipeRect, 0, sdata_static.gGT->backBuffer->otMem.uiOT);
+	RECTMENU_DrawInnerRect(&wipeRect, 0, GAME_TRACKER->backBuffer->otMem.uiOT);
 
 	return;
 }

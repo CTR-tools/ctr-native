@@ -1,9 +1,14 @@
 #include <common.h>
 #include <ctr_trig.h>
 
+s32 boolPlayVideoSTR CTR_PSX_MATCH_SECTION(".sdata.boolPlayVideoSTR") = 0;
+s16 AkuHint_RequestedHint CTR_PSX_MATCH_SECTION(".sdata.AkuHint_RequestedHint") = -1;
+s16 AkuHint_boolInterruptWarppad CTR_PSX_MATCH_SECTION(".sdata.AkuHint_boolInterruptWarppad") = 0;
 s16 errorMessagePosIndex CTR_PSX_MATCH_SECTION(".sbss.errorMessagePosIndex") = 0;
 DISPENV blank_debug_DispEnv CTR_PSX_MATCH_SECTION(".bss.blank_debug_DispEnv") = {0};
 // NOTE(aalhendi): MainFrame_RenderFrame shared the retail MAIN TU, so these scalars use $gp.
+extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
+extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 extern s16 videoSTR_dst_vramX CTR_PSX_MATCH_SECTION(".sbss");
 extern s16 videoSTR_dst_vramY CTR_PSX_MATCH_SECTION(".sbss");
@@ -15,8 +20,6 @@ extern s16 videoSTR_dst_vramY CTR_PSX_MATCH_SECTION(".sbss");
 #ifndef MAIN_FRAME_ERROR_POS_Y
 #define MAIN_FRAME_ERROR_POS_Y       data.errorPosY
 #define MAIN_FRAME_UNPLUGGED_INDICES data.lngIndex_gamepadUnplugged
-#define MAIN_FRAME_FINAL_LAP_TIMERS  sdata->finalLapTextTimer
-#define MAIN_FRAME_LOD               (sdata->LOD)
 #endif
 
 #ifndef MAIN_FRAME_DEBUG_DISPLAY_ENABLED
@@ -164,14 +167,14 @@ static __inline__ void RenderAllHUD(struct GameTracker *gGT)
 				AH_Map_Main();
 
 				{
-					s16 requestedHint = sdata->AkuHint_RequestedHint;
+					s16 requestedHint = AkuHint_RequestedHint;
 					if (requestedHint != -1)
 					{
-						AH_MaskHint_Start(requestedHint, sdata->AkuHint_boolInterruptWarppad);
+						AH_MaskHint_Start(requestedHint, AkuHint_boolInterruptWarppad);
 
 						// Erase the submitted request.
-						sdata->AkuHint_RequestedHint = -1;
-						sdata->AkuHint_boolInterruptWarppad = 0;
+						AkuHint_RequestedHint = -1;
+						AkuHint_boolInterruptWarppad = 0;
 					}
 				}
 			}
@@ -326,14 +329,14 @@ static __inline__ void RenderBucket_QueueAllInstances(struct GameTracker *gGT)
 	lod = (size_t)levPlayerCount - 1;
 
 	RBI = RenderBucket_QueueLevInstances(&gGT->cameraDC[0], &GAME_TRACKER->backBuffer->otMem, GAME_TRACKER->ptrRenderBucketInstance,
-	                                     (u8)MAIN_FRAME_LOD[(lod = (GAME_TRACKER->gameMode1 & RELIC_RACE) ? (lod | 4) : lod)], levPlayerCount,
+	                                     (u8)levelLodTable[(lod = (GAME_TRACKER->gameMode1 & RELIC_RACE) ? (lod | 4) : lod)], levPlayerCount,
 	                                     GAME_TRACKER->gameMode1 & PAUSE_ALL);
 
 	numPlyrCurrGame = GAME_TRACKER->numPlyrCurrGame;
 	lod = (size_t)numPlyrCurrGame - 1;
 
 	RBI = RenderBucket_QueueNonLevInstances(GAME_TRACKER->JitPools.instance.taken.first, &GAME_TRACKER->backBuffer->otMem, (void *)RBI,
-	                                        (u8)MAIN_FRAME_LOD[(GAME_TRACKER->gameMode1 & RELIC_RACE) ? (lod | 4) : lod], numPlyrCurrGame,
+	                                        (u8)levelLodTable[(GAME_TRACKER->gameMode1 & RELIC_RACE) ? (lod | 4) : lod], numPlyrCurrGame,
 	                                        GAME_TRACKER->gameMode1 & PAUSE_ALL);
 
 	// null terminator at end of list
@@ -876,7 +879,7 @@ static __inline__ void RenderVSYNC(struct GameTracker *gGT)
 	DrawSync(0);
 #endif
 
-	while ((GAME_TRACKER->bool_DrawOTag_InProgress != 0) || (sdata->vsyncTillFlip > 0))
+	while ((GAME_TRACKER->bool_DrawOTag_InProgress != 0) || (vsyncTillFlip > 0))
 	{
 #ifdef CTR_NATIVE
 		VSync(0);
@@ -894,7 +897,7 @@ static __inline__ void RenderVSYNC(struct GameTracker *gGT)
 #ifndef CTR_NATIVE
 static __inline__ void RenderFMV(void)
 {
-	if (sdata->boolPlayVideoSTR == 1)
+	if (boolPlayVideoSTR == 1)
 	{
 		MM_Video_CheckIfFinished(1);
 
@@ -920,7 +923,7 @@ static __inline__ void RenderSubmit(struct GameTracker *gGT)
 
 #if defined(CTR_NATIVE)
 
-	sdata->vsyncTillFlip = 2;
+	vsyncTillFlip = 2;
 
 	// Native still renders immediately through PsyCross, so keep the host GPU's
 	// active draw/display envs in step with the retail DB selected this frame.
@@ -937,7 +940,7 @@ static __inline__ void RenderSubmit(struct GameTracker *gGT)
 		s32 displayClock CTR_PSX_LOCAL_REGISTER_HINT("$5");
 
 		debugFlags = MAIN_FRAME_DEBUG_DISPLAY_ENABLED;
-		sdata->vsyncTillFlip = 2;
+		vsyncTillFlip = 2;
 		displayClock = GAME_TRACKER->unk1cc4[0];
 		GAME_TRACKER->unk1cc4[5] = displayClock;
 
@@ -1050,10 +1053,10 @@ DrawFinalLap:
 	for (i = 0; i < 4; i++)
 	{
 		pb = &GAME_TRACKER->pushBuffer[i];
-		if ((s16)MAIN_FRAME_FINAL_LAP_TIMERS[i] == 0)
+		if ((s16)finalLapTextTimer[i] == 0)
 			continue;
 
-		timerBits = MAIN_FRAME_FINAL_LAP_TIMERS[i];
+		timerBits = finalLapTextTimer[i];
 		textTimer = (s16)(90 - (s32)timerBits);
 
 		if (textTimer > 80)
@@ -1078,7 +1081,7 @@ DrawFinalLap:
 
 		DecalFont_DrawLineOT(lngStrings[LNG_FINAL_LAP], finalLapPosition.x, finalLapPosition.y, FONT_BIG, JUSTIFY_CENTER | ORANGE,
 			                 GAME_TRACKER->pushBuffer[i].ptrOT);
-		MAIN_FRAME_FINAL_LAP_TIMERS[i]--;
+		finalLapTextTimer[i]--;
 	}
 }
 

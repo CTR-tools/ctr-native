@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            18u
+#define NATIVE_CHECKPOINT_VERSION            19u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -385,6 +385,25 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {&mcStart, (u32)sizeof(mcStart), 0u},
     {&mcScreenText, (u32)sizeof(mcScreenText), 0u},
     {memcardBytes, (u32)sizeof(memcardBytes), NATIVE_CHECKPOINT_FOURCC('M', 'C', 'B', 'F')},
+    {finalLapTextTimer, (u32)sizeof(finalLapTextTimer), 0u},
+    {&TurboDisplayPos_Only1P, (u32)sizeof(TurboDisplayPos_Only1P), 0u},
+    {&numPlayersFinishedRace, (u32)sizeof(numPlayersFinishedRace), 0u},
+    {&g_gameTrackerPtr, (u32)sizeof(g_gameTrackerPtr), 0u},
+    {&g_gamepadsPtr, (u32)sizeof(g_gamepadsPtr), 0u},
+    {&vsyncTillFlip, (u32)sizeof(vsyncTillFlip), 0u},
+    {&boolPlayVideoSTR, (u32)sizeof(boolPlayVideoSTR), 0u},
+    {&AkuHint_RequestedHint, (u32)sizeof(AkuHint_RequestedHint), 0u},
+    {&AkuHint_boolInterruptWarppad, (u32)sizeof(AkuHint_boolInterruptWarppad), 0u},
+    {&raceWheelConfigDisplayValue, (u32)sizeof(raceWheelConfigDisplayValue), 0u},
+    {&MainDrawCb_DrawSyncPtr, (u32)sizeof(MainDrawCb_DrawSyncPtr), 0u},
+    {&ptrVlcTable, (u32)sizeof(ptrVlcTable), 0u},
+    {&bool_IsLoaded_VlcTable, (u32)sizeof(bool_IsLoaded_VlcTable), 0u},
+    {&memcard_stage, (u32)sizeof(memcard_stage), 0u},
+    {&memcard_ptrStart, (u32)sizeof(memcard_ptrStart), 0u},
+    {&memcard_fd, (u32)sizeof(memcard_fd), 0u},
+    {&memcard_remainingAttempts, (u32)sizeof(memcard_remainingAttempts), 0u},
+    {&g_gamepadSystem, (u32)sizeof(g_gamepadSystem), NATIVE_CHECKPOINT_FOURCC('G', 'P', 'A', 'D')},
+    {&g_gameTracker, (u32)sizeof(g_gameTracker), NATIVE_CHECKPOINT_FOURCC('G', 'T', 'R', 'K')},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -515,9 +534,9 @@ internal int NativeCheckpoint_GetActiveMempackIndex(void)
 		}
 	}
 
-	if ((sdata_static.gameTracker.activeMempackIndex >= 0) && (sdata_static.gameTracker.activeMempackIndex < 4))
+	if ((g_gameTracker.activeMempackIndex >= 0) && (g_gameTracker.activeMempackIndex < 4))
 	{
-		return sdata_static.gameTracker.activeMempackIndex;
+		return g_gameTracker.activeMempackIndex;
 	}
 
 	return 0;
@@ -1838,11 +1857,11 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.PatchMem_Ptr);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrBigfileCdPos_2);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.modelMaskHints3D);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.gGT);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.gGamepads);
-	NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &sdata_static.MainDrawCb_DrawSyncPtr);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrVlcTable);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.memcard_ptrStart);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &g_gameTrackerPtr);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &g_gamepadsPtr);
+	NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &MainDrawCb_DrawSyncPtr);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrVlcTable);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &memcard_ptrStart);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PtrMempack);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrToMemcardBuffer1);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrToMemcardBuffer2);
@@ -2117,7 +2136,7 @@ internal void NativeCheckpoint_RelocateCreditsPointers(const struct NativeCheckp
 
 internal void NativeCheckpoint_RelocateGameTrackerPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	struct GameTracker *gGT = &sdata_static.gameTracker;
+	struct GameTracker *gGT = &g_gameTracker;
 
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &gGT->backBuffer);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &gGT->frontBuffer);
@@ -2185,8 +2204,8 @@ internal void NativeCheckpoint_RelocateGameTrackerPointers(const struct NativeCh
 	for (u32 i = 0; i < len(gGT->threadBuckets); i++)
 	{
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &gGT->threadBuckets[i].thread);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &gGT->threadBuckets[i].s_longName);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &gGT->threadBuckets[i].s_shortName);
+		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &gGT->threadBuckets[i].s_longName);
+		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &gGT->threadBuckets[i].s_shortName);
 	}
 
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &gGT->ptrRenderBucketInstance);

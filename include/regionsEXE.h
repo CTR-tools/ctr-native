@@ -2583,140 +2583,14 @@ struct sData
 	char s_proto9[8];
 	char s_proto8[8];
 
-	// 8008d2a0
-	u16 finalLapTextTimer[4];
-
-	// 8008d2a8
-	s16 TurboDisplayPos_Only1P;
-	s16 numPlayersFinishedRace;
-
-	// 8008d2ac
-	struct GameTracker *gGT; // real ND name
-
-	// 8008d2b0
-	struct GamepadSystem *gGamepads;
-
-	// draw the same frame twice in a row
-	// making 60fps look like 30fps
-
-	// 8008d2b4
-	int vsyncTillFlip;
-
-	// 8008d2b8
-	char s_PrimMem[8];
-
-	// 8008d2c0
-	char s_OTMem[8];
-
-	// 8008d2c8
-	int boolPlayVideoSTR;
-
-	// 8008d2cc
-	// (actually two shorts, not one int),
-	// (both related to requesting Aku Hint)
-	s16 AkuHint_RequestedHint;
-
-	// 8008d2ce
-	s16 AkuHint_boolInterruptWarppad;
-
-	// 8008d2d0
-	// 1,2,4,4,8,8,8,8
-	// LOD == 8 means Time Trial or Relic Race,
-	// index is number players,
-	// (numPlayer | 4) for LOD == 8
-	char LOD[8];
-
-	// 8008d2d8
-	// Y positions for analog controller config display (RaceWheel, Namco)
-	int analogConfigY[2];
-
-	// 8008d2e0
-	// one for RaceWheel, one for Namco
-	s16 posY_MultiLine[4];
-
-	// 8008d2e8
-	// one for RaceWheel, one for Namco
-	s16 posY_Arrows[4];
-
-	// 8008d2f0
-	int unk_RaceWheelConfig[3];
-
-	// 8008d2fc
-	char s_ot0[8];
-	char s_ot1[8];
-	char s_PLAYER[8];
-	char s_PLYR[8];
-	char s_ROBOT[8];
-	char s_RBOT[8];
-	char s_STATIC[8];
-	char s_STAT[8];
-	char s_MINE[8];
-	char s_WARPPAD[8];
-	char s_WRPD[8];
-	char s_TRKG[8];
-	char s_BURST[8];
-	char s_BRST[8];
-	char s_BLOWUP[8];
-	char s_BLWP[8];
-	char s_TURBO_again[8];
-	char s_TRBO[8];
-	char s_SPIDER[8];
-	char s_SPDR[8];
-	char s_FLWR[8];
-	char s_STXT[8];
-	char s_OTHER[8];
-	char s_OTHR[8];
-	char s_AKUAKU[8];
-	char s_AKUU[8];
-	char s_CAMERA[8];
-	char s_CAMR[8];
-	char s_HUD[4];
-
-	// 8008D3E0
-	char s_THUD[8];
-	char s_PAUSE[8];
-
-	// 8008D3F0
-	char s_PAUS[8];
-
-	// 8008D3F8
-	void *MainDrawCb_DrawSyncPtr;
-
-	// 8008D3FC
-	void *ptrVlcTable;
-
-	// 8008D400
-	int bool_IsLoaded_VlcTable;
-
-	// ====== Should be memcard struct ================
-
-	// 8008D404
-	int memcard_stage;
-
-	// 8008d408
-	u8 *memcard_ptrStart;
-
-	// 8008d40c
-	// memcard file descriptor, returned from "open(xxx)"
-	int memcard_fd;
-
-	// 8008D410
-	int memcard_remainingAttempts;
-
-	// 8008d414
-	char s_memcardDirHeader[8];
-
-	// 8008d41c
-	char s_AnyFile[4];
-
 // This prevents the EXE file from getting
 // bloated with zeros, bss gets zero'd from
 // entry function of the game
 #ifndef NO_BSS
 
-	// 8008d420..8008d667: extracted to MEMPACK / MixRNG / PickupBots / RaceFlag / RECTMENU / RefreshCard / SelectProfile / SubmitName / UI / TakeCupProgress /
-	// Vector / Vehicle
-	u8 pad_8008d420_tailSdata[0x248];
+	// 8008d2a0..8008d667: extracted to MAIN / MEMCARD / MEMPACK / MixRNG / PickupBots / RaceFlag / RECTMENU / RefreshCard / SelectProfile / SubmitName / UI /
+	// TakeCupProgress / Vector / Vehicle
+	u8 pad_8008d2a0_tailSdata[0x3c8];
 
 	// BSS is still addressed by $gp,
 	// so they share SDATA struct,
@@ -2977,14 +2851,8 @@ struct sData
 	struct QuadBlock *quadBlocksRendered[0x100];
 
 
-	// 80096804
-	struct GamepadSystem gamepadSystem;
-
-	// 80096b20
-	struct GameTracker gameTracker;
-
-	// 800990A4: extracted to MEMCARD_FileIO.c s_memcardFileCurr
-	u8 pad_800990a4_s_memcardFileCurr[0x20];
+	// 80096804..800990c3: extracted to MainInit.c (g_gamepadSystem / g_gameTracker) / MEMCARD_FileIO.c (s_memcardFileCurr)
+	u8 pad_80096804_gamepadTrackerMemcardFile[0x28c0];
 
 	// 800990c4
 	char s_memcardFindGhostFile[0x20];
@@ -3115,14 +2983,8 @@ CTR_STATIC_ASSERT(sizeof(struct MetaDataMODEL) == 0xC);
 // NOTE(aalhendi): The retail memcard assembly uses $gp-relative operands.
 // Keep their displacements tied to the shared layouts, including the icon's
 // data-relative address, so a layout edit cannot silently change their meaning.
-#define CTR_MEMCARD_GP_STAGE              1176
-#define CTR_MEMCARD_GP_BUFFER             1180
-#define CTR_MEMCARD_GP_RETRIES            1188
 #define CTR_MEMCARD_ICON_HAND_DATA_OFFSET 0x4e00
 
-CTR_STATIC_ASSERT(offsetof(struct sData, memcard_stage) == CTR_MEMCARD_GP_STAGE);
-CTR_STATIC_ASSERT(offsetof(struct sData, memcard_ptrStart) == CTR_MEMCARD_GP_BUFFER);
-CTR_STATIC_ASSERT(offsetof(struct sData, memcard_remainingAttempts) == CTR_MEMCARD_GP_RETRIES);
 CTR_STATIC_ASSERT(offsetof(struct Data, memcardIcon_PsyqHand) == CTR_MEMCARD_ICON_HAND_DATA_OFFSET);
 
 CTR_STATIC_ASSERT(OFFSETOF_SDATA(memcard) == 0x8009aa30);

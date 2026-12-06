@@ -27,7 +27,7 @@ global_variable s32 s_scrapbookNativeNextVBlank;
 static void MM_Scrapbook_GetNativeSource(s16 *srcX, s16 *srcY, s16 *displayY)
 {
 	DRAWENV *drawEnv;
-	struct GameTracker *gGT = sdata_static.gGT;
+	struct GameTracker *gGT = GAME_TRACKER;
 	drawEnv = &gGT->db[1 - gGT->swapchainIndex].drawEnv;
 
 	// NOTE(aalhendi): Retail decodes Scrapbook into the inactive draw page.

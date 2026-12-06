@@ -9,7 +9,7 @@ char *MEMCARD_StringInit(int slotIndex, char *dstString)
 
 	if (!dstString)
 	{
-		defaultString = GAME_MEMCARD_DIR_HEADER;
+		defaultString = s_memcardDirHeader;
 		CTR_PSX_KEEP_VALUE_RELAXED(defaultString);
 		dstString = defaultString;
 	}

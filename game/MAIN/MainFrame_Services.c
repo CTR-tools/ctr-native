@@ -4,7 +4,9 @@ s16 AkuAkuHintState CTR_PSX_MATCH_SECTION(".sbss.AkuAkuHintState") = 0;
 RECT videoSTR_src_vramRect CTR_PSX_MATCH_SECTION(".sdata") = {0};
 s16 videoSTR_dst_vramX CTR_PSX_MATCH_SECTION(".sbss.videoSTR_dst_vramX") = 0;
 s16 videoSTR_dst_vramY CTR_PSX_MATCH_SECTION(".sbss.videoSTR_dst_vramY") = 0;
-// NOTE(aalhendi): MainFrame_Services shared the retail MAIN TU, so boolSoundPaused uses $gp.
+// NOTE(aalhendi): MainFrame_Services shared the retail MAIN TU, so sibling scalars use $gp.
+extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
+extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern s32 boolSoundPaused CTR_PSX_MATCH_SECTION(".sbss");
 
 void MainFrame_TogglePauseAudio(b32 bool_pause)
@@ -52,10 +54,11 @@ void MainFrame_InitVideoSTR(u32 boolPlayVideoStr, RECT *r, s16 posX, s16 posY)
 		height = r->h;
 	}
 
-	sdata->boolPlayVideoSTR = boolPlayVideoStr;
+	CTR_PSX_OBSERVE_VALUE(height);
+	boolPlayVideoSTR = boolPlayVideoStr;
 	// NOTE(aalhendi): Retail publishes STR state before destination fields
 	// and completes the final RECT halfword before returning.
-	CTR_PSX_OBSERVE_MEMORY(sdata->boolPlayVideoSTR);
+	CTR_PSX_OBSERVE_MEMORY(boolPlayVideoSTR);
 	videoSTR_dst_vramX = posX;
 	videoSTR_dst_vramY = posY;
 	videoSTR_src_vramRect.h = height;
@@ -79,7 +82,7 @@ b32 MainFrame_HaveAllPads(s16 numPlyrNextGame)
 	i = 0;
 	if (numPlyrNextGame > 0)
 	{
-		pads = sdata->gGamepads;
+		pads = GAMEPADS;
 		do
 		{
 			s16 plugged = false;
@@ -123,18 +126,18 @@ padsDone:
 // 	0x01 - interrupting (CTR, Relic, or Crystal hints)
 void MainFrame_RequestMaskHint(s16 hintId, s16 interruptWarpPad)
 {
-	struct GameTracker *gGT = sdata->gGT;
+	struct GameTracker *gGT = GAME_TRACKER;
 	struct Driver *driver;
 
-	if (((gGT->gameMode1 & PAUSE_ALL) == 0) && (sdata->AkuHint_RequestedHint == -1))
+	if (((gGT->gameMode1 & PAUSE_ALL) == 0) && (AkuHint_RequestedHint == -1))
 	{
 		AkuAkuHintState = 1;
 
 		// NOTE(aalhendi): Publish the callback after its hint fields are ready.
 		driver = gGT->drivers[0];
 
-		sdata->AkuHint_RequestedHint = hintId;
-		sdata->AkuHint_boolInterruptWarppad = interruptWarpPad;
+		AkuHint_RequestedHint = hintId;
+		AkuHint_boolInterruptWarppad = interruptWarpPad;
 		driver->funcPtrs[DRIVER_FUNC_INIT] = VehPhysProc_FreezeEndEvent_Init;
 	}
 	return;

@@ -1,5 +1,8 @@
 #include <common.h>
 
+// NOTE(aalhendi): Sibling MAIN units address g_gameTrackerPtr via $gp in retail.
+extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
+
 void MainGameStart_Initialize(struct GameTracker *gGT, b32 boolStopAudio)
 {
 	// NOTE(aalhendi): Retail keeps the updated mode in v0 and its start mask in v1.

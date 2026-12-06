@@ -1114,7 +1114,7 @@ try_next_action:
 void RefreshCard_Entry(void)
 {
 	// NOTE(aalhendi): Direct storage makes retail load the tracker before opening its stack frame.
-	if ((sdata_static.gGT->gameMode1 & DEBUG_MENU) == 0)
+	if ((GAME_TRACKER->gameMode1 & DEBUG_MENU) == 0)
 	{
 		RefreshCard_Unknown4();
 		RefreshCard_Unknown3();

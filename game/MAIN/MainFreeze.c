@@ -1,17 +1,11 @@
 #include <common.h>
 
+s32 raceWheelConfigDisplayValue CTR_PSX_MATCH_SECTION(".sdata") = 0x320;
 // NOTE(aalhendi): MainFreeze shared the retail MAIN TU, so sibling scalars use $gp.
+extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
+extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern s16 AkuAkuHintState CTR_PSX_MATCH_SECTION(".sbss");
 extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
-#ifndef MAIN_FREEZE_WHEEL_CENTER_Y
-#define MAIN_FREEZE_WHEEL_CENTER_Y sdata->analogConfigY[0]
-#endif
-#ifndef MAIN_FREEZE_DISPLAY_VALUE
-#define MAIN_FREEZE_DISPLAY_VALUE sdata->unk_RaceWheelConfig[0]
-#endif
-#ifndef MAIN_FREEZE_NAMCO_CENTER_Y
-#define MAIN_FREEZE_NAMCO_CENTER_Y ((u16)sdata->analogConfigY[1])
-#endif
 #ifndef MAIN_FREEZE_OPTIONS_HIGHLIGHTS
 #define MAIN_FREEZE_OPTIONS_HIGHLIGHTS data.Options_HighlightBar
 #endif
@@ -303,12 +297,6 @@ static inline int MainFreeze_ConfigSin(u32 angle)
 #ifndef MAIN_FREEZE_RANGE_OPTIONS
 #define MAIN_FREEZE_RANGE_OPTIONS data.raceConfig_Range
 #endif
-#ifndef MAIN_FREEZE_MULTILINE_Y
-#define MAIN_FREEZE_MULTILINE_Y sdata->posY_MultiLine
-#endif
-#ifndef MAIN_FREEZE_ARROW_Y
-#define MAIN_FREEZE_ARROW_Y sdata->posY_Arrows
-#endif
 
 void MainFreeze_ConfigSetupEntry(void)
 {
@@ -339,7 +327,7 @@ void MainFreeze_ConfigSetupEntry(void)
 	}
 
 	gamepadID = sdata->gamepadID_OwnerRaceWheelConfig;
-	gamepad = &sdata->gGamepads->gamepad[gamepadID];
+	gamepad = &GAMEPADS->gamepad[gamepadID];
 	controller = gamepad->ptrControllerPacket;
 
 	if ((controller == NULL) || (controller->plugged != PLUGGED))
@@ -367,7 +355,7 @@ void MainFreeze_ConfigSetupEntry(void)
 		register char **strings CTR_PSX_REGISTER("$3");
 		CTR_PSX_DEPEND_VALUE(isNamcoArg, textX);
 		CTR_PSX_COPY_VALUE(namcoIndex, isNamcoArg);
-		textY = MAIN_FREEZE_MULTILINE_Y[namcoIndex * 2];
+		textY = posY_MultiLine[namcoIndex * 2];
 		CTR_PSX_LOAD_WORD_AFTER(strings, lngStrings, textY);
 
 		DecalFont_DrawMultiLine(strings[LNG_CENTER_THE_CONTROLLER_AND_PRESS_BUTTON], textX, textY, 0x1cc, FONT_BIG, JUSTIFY_CENTER);
@@ -378,17 +366,17 @@ void MainFreeze_ConfigSetupEntry(void)
 			(*(volatile s16 *)&sdata->raceWheelConfigPageIndex)++;
 			if (namcoIndex)
 			{
-				sdata->gGamepads->gamepad[ownerIndex].jogCenteringFrames = 4;
+				GAMEPADS->gamepad[ownerIndex].jogCenteringFrames = 4;
 				MAIN_FREEZE_WHEEL_DATA[sdata->gamepadID_OwnerRaceWheelConfig].gamepadCenter = 0x80;
 			}
 			else
 			{
-				MAIN_FREEZE_WHEEL_DATA[ownerIndex].gamepadCenter = sdata->gGamepads->gamepad[ownerIndex].ptrControllerPacket->payload.analog.rightX;
+				MAIN_FREEZE_WHEEL_DATA[ownerIndex].gamepadCenter = GAMEPADS->gamepad[ownerIndex].ptrControllerPacket->payload.analog.rightX;
 			}
 			RECTMENU_ClearInput();
 		}
 
-		*(volatile int *)&sdata->unk_RaceWheelConfig[0] = 0;
+		*(volatile int *)&raceWheelConfigDisplayValue = 0;
 	}
 	break;
 	case 1:
@@ -422,16 +410,15 @@ void MainFreeze_ConfigSetupEntry(void)
 			MAIN_FREEZE_WHEEL_DATA[gamepadID].deadZone = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)sdata->WheelConfigOption].inputValue;
 		}
 
-		DecalFont_DrawMultiLine(lngStrings[LNG_SELECT_DEAD_ZONE_AND_PRESS_BUTTON], 0x100, MAIN_FREEZE_MULTILINE_Y[isNamco * 2], 0x1cc, FONT_BIG,
-		                        JUSTIFY_CENTER);
+		DecalFont_DrawMultiLine(lngStrings[LNG_SELECT_DEAD_ZONE_AND_PRESS_BUTTON], 0x100, posY_MultiLine[isNamco * 2], 0x1cc, FONT_BIG, JUSTIFY_CENTER);
 		{
 			int lineIndex = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)sdata->WheelConfigOption].lngIndex;
-			int lineY = MAIN_FREEZE_ARROW_Y[isNamco * 2];
+			int lineY = posY_Arrows[isNamco * 2];
 			CTR_PSX_DEPEND_MEMORY(&lngStrings, lineY);
 			DecalFont_DrawLine(lngStrings[lineIndex], 0x100, lineY, FONT_BIG, JUSTIFY_CENTER);
 		}
-		MainFreeze_ConfigDrawArrows(0x100, MAIN_FREEZE_ARROW_Y[isNamco * 2], lngStrings[MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)sdata->WheelConfigOption].lngIndex]);
-		*(volatile int *)&sdata->unk_RaceWheelConfig[0] = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)sdata->WheelConfigOption].previewAngle;
+		MainFreeze_ConfigDrawArrows(0x100, posY_Arrows[isNamco * 2], lngStrings[MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)sdata->WheelConfigOption].lngIndex]);
+		*(volatile int *)&raceWheelConfigDisplayValue = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)sdata->WheelConfigOption].previewAngle;
 	}
 	break;
 	case 2:
@@ -495,16 +482,15 @@ void MainFreeze_ConfigSetupEntry(void)
 			RECTMENU_ClearInput();
 		}
 
-		MAIN_FREEZE_DISPLAY_VALUE = MAIN_FREEZE_RANGE_OPTIONS[(s16)sdata->raceWheelConfigOptionIndex].previewAngle;
-		DecalFont_DrawMultiLine(lngStrings[LNG_SELECT_RANGE_AND_PRESS_BUTTON], 0x100, MAIN_FREEZE_MULTILINE_Y[isNamco * 2], 0x1cc, FONT_BIG, JUSTIFY_CENTER);
+		raceWheelConfigDisplayValue = MAIN_FREEZE_RANGE_OPTIONS[(s16)sdata->raceWheelConfigOptionIndex].previewAngle;
+		DecalFont_DrawMultiLine(lngStrings[LNG_SELECT_RANGE_AND_PRESS_BUTTON], 0x100, posY_MultiLine[isNamco * 2], 0x1cc, FONT_BIG, JUSTIFY_CENTER);
 		{
 			int lineIndex = MAIN_FREEZE_RANGE_OPTIONS[(s16)sdata->raceWheelConfigOptionIndex].lngIndex;
-			int lineY = MAIN_FREEZE_ARROW_Y[isNamco * 2];
+			int lineY = posY_Arrows[isNamco * 2];
 			CTR_PSX_DEPEND_MEMORY(&lngStrings, lineY);
 			DecalFont_DrawLine(lngStrings[lineIndex], 0x100, lineY, FONT_BIG, JUSTIFY_CENTER);
 		}
-		MainFreeze_ConfigDrawArrows(0x100, MAIN_FREEZE_ARROW_Y[isNamco * 2],
-		                            lngStrings[MAIN_FREEZE_RANGE_OPTIONS[(s16)sdata->raceWheelConfigOptionIndex].lngIndex]);
+		MainFreeze_ConfigDrawArrows(0x100, posY_Arrows[isNamco * 2], lngStrings[MAIN_FREEZE_RANGE_OPTIONS[(s16)sdata->raceWheelConfigOptionIndex].lngIndex]);
 	}
 	break;
 	}
@@ -514,7 +500,7 @@ void MainFreeze_ConfigSetupEntry(void)
 	namcoStart = 0;
 	if (!drawMode)
 	{
-		int value = sdata->unk_RaceWheelConfig[0];
+		int value = raceWheelConfigDisplayValue;
 		s16 i;
 		register s16 tri CTR_PSX_REGISTER("$16");
 		register s16 point CTR_PSX_REGISTER("$5");
@@ -547,7 +533,7 @@ void MainFreeze_ConfigSetupEntry(void)
 			CTR_PSX_SHIFT_LEFT_IN_PLACE(iSpacing, 5);
 			// NOTE(aalhendi): Retail reads the full word before narrowing the drawn Y coordinate.
 			wheelProduct = sin * (s32)iSpacing;
-			baseY = MAIN_FREEZE_WHEEL_CENTER_Y;
+			baseY = analogConfigWheelCenterY;
 			yOffset = wheelProduct >> 12;
 			yOffset += 0x20;
 			y = baseY + yOffset;
@@ -586,7 +572,8 @@ void MainFreeze_ConfigSetupEntry(void)
 				CTR_PSX_OBSERVE_VALUE(indexWord);
 				triangleOffset = indexWord * 4;
 				yDelta = (s32)((u32)angleSin << 5) >> 0xc;
-				CTR_PSX_LOAD_UNSIGNED_HALF_AFTER(yBase, sdata, offsetof(struct sData, analogConfigY), sdata->analogConfigY[0], yDelta);
+				yBase = (u16)analogConfigWheelCenterY;
+				CTR_PSX_DEPEND_VALUE(yBase, yDelta);
 				yDelta += 0x20;
 				CTR_PSX_KEEP_VALUE_RELAXED(yDelta);
 				triangleY = yBase + yDelta;
@@ -618,7 +605,7 @@ void MainFreeze_ConfigSetupEntry(void)
 			}
 		} while (1);
 
-		configRect.y = sdata->analogConfigY[0];
+		configRect.y = analogConfigWheelCenterY;
 		configRect.x = 0xec;
 		configRect.w = 0x28;
 		configRect.h = 0x41;
@@ -627,7 +614,7 @@ void MainFreeze_ConfigSetupEntry(void)
 		innerRect.x = -0x14;
 		innerRect.w = 0x228;
 		innerRect.h = 0x91;
-		innerRect.y = sdata->analogConfigY[0] - 0x14;
+		innerRect.y = analogConfigWheelCenterY - 0x14;
 		RECTMENU_DrawInnerRect(&innerRect, 4, GAME_TRACKER->pushBuffer_UI.ptrOT);
 	}
 	else
@@ -653,7 +640,7 @@ void MainFreeze_ConfigSetupEntry(void)
 			i = namcoStart;
 			MAIN_FREEZE_LOAD_TRIG_PAGE(tablePage);
 			MAIN_FREEZE_ADD_TRIG_LOW(trigTable, tablePage);
-			value = MAIN_FREEZE_DISPLAY_VALUE;
+			value = raceWheelConfigDisplayValue;
 			mirrorAngle = (u32)(-value - 0x400) & 0xfff;
 			do
 			{
@@ -668,7 +655,7 @@ void MainFreeze_ConfigSetupEntry(void)
 				MAIN_FREEZE_CONFIG_SINCOS(angle, trigTable, sin, cos);
 
 				{
-					u16 centerY = sdata->analogConfigY[1];
+					u16 centerY = analogConfigNamcoCenterY;
 					CTR_Box_DrawWirePrims(0x100 + ((cos * 400) / 0x5000), centerY + ((sin * 0x32) >> 0xc), 0x100 + ((cos * 0x118) / 0x5000),
 					                      centerY + ((sin * 0x23) >> 0xc), 0, 0xff, 0, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 				}
@@ -756,7 +743,7 @@ void MainFreeze_ConfigSetupEntry(void)
 					CTR_PSX_DEPEND_VALUE(colorBase, y);
 					colorOffset += (u32)colorBase;
 					tracker = GAME_TRACKER;
-					centerY = MAIN_FREEZE_NAMCO_CENTER_Y;
+					centerY = ((u16)analogConfigNamcoCenterY);
 
 					MainFreeze_ConfigDrawNPC105(x + (s16)centerX, y + centerY + ((sin * 0x19) >> 0xc), radius, 0x80, baseAngle, (char *)colorOffset,
 					                            tracker->pushBuffer_UI.ptrOT, &tracker->backBuffer->primMem);
@@ -816,7 +803,7 @@ void MainFreeze_ConfigSetupEntry(void)
 						CTR_PSX_COPY_VALUE(colorValue, color);
 						CTR_PSX_DEPEND_VALUE(colorValue, x);
 						yDelta = (sin * 0x28) >> 0xc;
-						centerY = (u16)sdata->analogConfigY[1];
+						centerY = (u16)analogConfigNamcoCenterY;
 						CTR_Box_DrawWirePrims(x, centerY + yDelta, 0x100 + quotient, centerY + ((sin * 0x24) >> 0xc), colorValue, colorValue, colorValue,
 						                      GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 					}
@@ -861,7 +848,7 @@ void MainFreeze_ConfigSetupEntry(void)
 				productX = x * scaleValue;
 				y = (u16)position[1];
 
-				MainFreeze_ConfigDrawNPC105(productX + 0x100, MAIN_FREEZE_NAMCO_CENTER_Y + (productY = y * scaleValue), shape[0], 0x80, baseAngle,
+				MainFreeze_ConfigDrawNPC105(productX + 0x100, ((u16)analogConfigNamcoCenterY) + (productY = y * scaleValue), shape[0], 0x80, baseAngle,
 				                            (char *)((u32)byteOffset + (u32)MAIN_FREEZE_NAMCO_ICON_COLORS), GAME_TRACKER->pushBuffer_UI.ptrOT,
 				                            &GAME_TRACKER->backBuffer->primMem);
 				{
@@ -877,7 +864,7 @@ void MainFreeze_ConfigSetupEntry(void)
 		configRect.x = -0x14;
 		configRect.w = 0x228;
 		configRect.h = 0xa0;
-		configRect.y = sdata->analogConfigY[1] - 0x3c;
+		configRect.y = analogConfigNamcoCenterY - 0x3c;
 		RECTMENU_DrawInnerRect(&configRect, 4, GAME_TRACKER->pushBuffer_UI.ptrOT);
 	}
 }

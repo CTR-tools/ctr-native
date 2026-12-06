@@ -118,8 +118,7 @@ static void LOAD_NativeResetThreadsOverlay(enum OverlayIndex overlayIndex)
 
 void LOAD_OvrThreads(u32 overlayIndex)
 {
-	// NOTE(aalhendi): The direct sData field address keeps retail's tracker load ahead of the stack frame.
-	struct GameTracker *gGT = CTR_PSX_PAGE_LVALUE(struct GameTracker *, OFFSETOF_SDATA(gGT), 0, GAME_TRACKER);
+	struct GameTracker *gGT = GAME_TRACKER;
 	register u32 threadIndex CTR_PSX_REGISTER("$6");
 #ifndef CTR_NATIVE
 	register int loadType CTR_PSX_REGISTER("$5");

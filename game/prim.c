@@ -2,7 +2,7 @@
 
 void GetPrimitiveMem(void **ppPrim, u32 primSize)
 {
-	struct DB *backBuffer = sdata->gGT->backBuffer;
+	struct DB *backBuffer = GAME_TRACKER->backBuffer;
 	if (backBuffer->primMem.cursor <= backBuffer->primMem.guardEnd)
 	{
 		*ppPrim = backBuffer->primMem.cursor;

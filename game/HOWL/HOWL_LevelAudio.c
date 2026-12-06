@@ -5,9 +5,6 @@ s32 levelAudioInvalidSpawn CTR_PSX_MATCH_SECTION(".sbss.levelAudioInvalidSpawn")
 struct SoundFadeInput soundFadeInput0 CTR_PSX_MATCH_SECTION(".bss.soundFadeInput0") = {0};
 struct SoundFadeInput soundFadeInput1 CTR_PSX_MATCH_SECTION(".bss.soundFadeInput1") = {0};
 
-#ifndef GAME_LEVEL_AUDIO_TRACKER
-#define GAME_LEVEL_AUDIO_TRACKER (sdata->gGT)
-#endif
 #ifndef GAME_LEVEL_AUDIO_RNG
 #define GAME_LEVEL_AUDIO_RNG (sdata->audioRNG)
 #endif
@@ -15,7 +12,7 @@ struct SoundFadeInput soundFadeInput1 CTR_PSX_MATCH_SECTION(".bss.soundFadeInput
 #define GAME_LEVEL_AUDIO_AMBIENT_SOUNDS (data.levAmbientSound)
 #endif
 #ifndef GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER
-#define GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER(result, dependency) ((void)(dependency), (result) = GAME_LEVEL_AUDIO_TRACKER)
+#define GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER(result, dependency) ((void)(dependency), (result) = GAME_TRACKER)
 #endif
 #ifndef GAME_LEVEL_AUDIO_CAMERA_ECHO
 #define GAME_LEVEL_AUDIO_CAMERA_ECHO(result, tracker, offset, index) ((void)(offset), (result) = (tracker)->cameraDC[index].ptrQuadBlock->quadFlags)
@@ -103,7 +100,7 @@ void CalculateVolumeFromDistance(u32 *soundIDCount, u32 soundID, int distance)
 			if (soundID == 0x89)
 			{
 				s32 distort;
-				distort = GAME_LEVEL_AUDIO_TRACKER->frameTimer_VsyncCallback;
+				distort = GAME_TRACKER->frameTimer_VsyncCallback;
 				// NOTE(aalhendi): The volume shift follows the frame load.
 				CTR_PSX_DEPEND_VALUE(modifyFlags, distort);
 				modifyFlags <<= 16;
@@ -223,7 +220,7 @@ void Level_RandomFX(int *cooldown, u32 incomingSoundID, int baseCooldown, u32 ra
 
 void Level_AmbientSound(void)
 {
-	struct GameTracker *gGT = GAME_LEVEL_AUDIO_TRACKER;
+	struct GameTracker *gGT = GAME_TRACKER;
 	struct Level *level = gGT->level1;
 	u32 soundID;
 	u32 levelID = gGT->levelID;
@@ -344,7 +341,7 @@ void Level_AmbientSound(void)
 		{
 			continue;
 		}
-		spawnCount = GAME_LEVEL_AUDIO_TRACKER->level1->numSpawnType2;
+		spawnCount = GAME_TRACKER->level1->numSpawnType2;
 		// NOTE(aalhendi): The count load precedes the index add in its load delay.
 		CTR_PSX_OBSERVE_VALUE(spawnCount);
 		spawnIndex = soundSlot + 5;
@@ -359,9 +356,9 @@ void Level_AmbientSound(void)
 			}
 			for (coordIndex = 0; coordIndex < spawn->numCoords; coordIndex++)
 			{
-				for (playerIndex = 0; playerIndex < GAME_LEVEL_AUDIO_TRACKER->numPlyrCurrGame; playerIndex++)
+				for (playerIndex = 0; playerIndex < GAME_TRACKER->numPlyrCurrGame; playerIndex++)
 				{
-					s32 distance = GTE_GetSquaredDistance(CTR_VECTOR_DATA(&GAME_LEVEL_AUDIO_TRACKER->pushBuffer[playerIndex].pos),
+					s32 distance = GTE_GetSquaredDistance(CTR_VECTOR_DATA(&GAME_TRACKER->pushBuffer[playerIndex].pos),
 					                                      CTR_VECTOR_DATA(&level->ptrSpawnType2[spawnIndex].coords.positions[coordIndex]));
 					if (distance < closestDistance[soundSlot])
 					{
@@ -416,10 +413,10 @@ void PlaySound3D(u32 soundID, struct Instance *inst)
 	int lr;
 	u32 volume;
 
-	for (i = 0; i < GAME_LEVEL_AUDIO_TRACKER->numPlyrCurrGame; i++)
+	for (i = 0; i < GAME_TRACKER->numPlyrCurrGame; i++)
 	{
 		s32 *direction = dir[i];
-		struct GameTracker *gGT = GAME_LEVEL_AUDIO_TRACKER;
+		struct GameTracker *gGT = GAME_TRACKER;
 		direction[0] = CTR_MipsSubLo(inst->matrix.t[0], gGT->pushBuffer[i].pos.x);
 		direction[1] = CTR_MipsSubLo(inst->matrix.t[1], gGT->pushBuffer[i].pos.y);
 		direction[2] = CTR_MipsSubLo(inst->matrix.t[2], gGT->pushBuffer[i].pos.z);
@@ -435,7 +432,7 @@ void PlaySound3D(u32 soundID, struct Instance *inst)
 	{
 		return;
 	}
-	GTE_AudioLR_Inst(&GAME_LEVEL_AUDIO_TRACKER->pushBuffer[closestCamera].matrix_Camera, dir[closestCamera]);
+	GTE_AudioLR_Inst(&GAME_TRACKER->pushBuffer[closestCamera].matrix_Camera, dir[closestCamera]);
 	lr = CTR_MipsAddLo(ratan2(dir[closestCamera][0], CTR_MipsNegLo(dir[closestCamera][2])), 0x800);
 	lr = CTR_MipsSra(CTR_MipsNegLo(CTR_MipsSll(lr, 20)), 23);
 	if (lr >= 0x81)
@@ -502,10 +499,10 @@ void PlaySound3D_Flags(u32 *flags, u32 soundID, struct Instance *inst)
 		return;
 	}
 	closestDistance = 9000;
-	for (i = 0; i < GAME_LEVEL_AUDIO_TRACKER->numPlyrCurrGame; i++)
+	for (i = 0; i < GAME_TRACKER->numPlyrCurrGame; i++)
 	{
 		s32 *direction = dir[i];
-		struct GameTracker *gGT = GAME_LEVEL_AUDIO_TRACKER;
+		struct GameTracker *gGT = GAME_TRACKER;
 		direction[0] = CTR_MipsSubLo(inst->matrix.t[0], gGT->pushBuffer[i].pos.x);
 		direction[1] = CTR_MipsSubLo(inst->matrix.t[1], gGT->pushBuffer[i].pos.y);
 		direction[2] = CTR_MipsSubLo(inst->matrix.t[2], gGT->pushBuffer[i].pos.z);
@@ -521,7 +518,7 @@ void PlaySound3D_Flags(u32 *flags, u32 soundID, struct Instance *inst)
 	{
 		return;
 	}
-	GTE_AudioLR_Inst(&GAME_LEVEL_AUDIO_TRACKER->pushBuffer[closestCamera].matrix_Camera, dir[closestCamera]);
+	GTE_AudioLR_Inst(&GAME_TRACKER->pushBuffer[closestCamera].matrix_Camera, dir[closestCamera]);
 	lr = CTR_MipsAddLo(ratan2(dir[closestCamera][0], CTR_MipsNegLo(dir[closestCamera][2])), 0x800);
 	lr = CTR_MipsSra(CTR_MipsNegLo(CTR_MipsSll(lr, 20)), 23);
 	if (lr >= 0x81)

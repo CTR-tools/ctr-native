@@ -1,11 +1,6 @@
 #ifndef CTR_MATCHING_MAIN_FREEZE_RETAIL_SYMBOLS_H
 #define CTR_MATCHING_MAIN_FREEZE_RETAIL_SYMBOLS_H
 
-// NOTE(aalhendi): The linker places this scalar at _gp+832 so GCC can emit
-// and schedule the retail gp-relative tracker load before the call frame.
-#define GAME_TRACKER                      ctr_mainFreezeGameTracker
-#define GAMEPADS                          ctr_mainFreezeGamepads
-
 // NOTE(aalhendi): The resident EXE links the shared trig table inside data.
 #define MAIN_FREEZE_TRIG_ASM_NAME         "data+15360"
 #define MAIN_FREEZE_TRIG_TABLE            ctr_mainFreezeTrigTable
@@ -20,8 +15,6 @@
 #define MAIN_FREEZE_NAMCO_ICON_OFFSETS    ctr_mainFreezeNamcoIconOffsets
 #define MAIN_FREEZE_NAMCO_ROWS            ctr_mainFreezeNamcoRows
 #define MAIN_FREEZE_NAMCO_ICON_COLORS     ctr_mainFreezeNamcoIconColors
-#define MAIN_FREEZE_MULTILINE_Y           ctr_mainFreezeMultilineY
-#define MAIN_FREEZE_ARROW_Y               ctr_mainFreezeArrowY
 #define MAIN_FREEZE_LOAD_TRIG_BASE(page, base, offset)                                            \
 	do                                                                                            \
 	{                                                                                             \
@@ -38,23 +31,12 @@
 		CTR_PSX_ADD_SYMBOL_LOW((base), (page), MAIN_FREEZE_TRIANGLE_OPTIONS_ASM_NAME, &data.raceConfig_unk80084290[2]); \
 	} while (0)
 
-// NOTE(aalhendi): These real gp-relative scalar symbols are disjoint from the
-// outgoing argument stack. Aggregate gp-pointer accesses create false alias
-// dependencies in GCC 2.8.1 and change retail argument scheduling.
-#define MAIN_FREEZE_WHEEL_CENTER_Y   ctr_mainFreezeWheelCenterY
-#define MAIN_FREEZE_DISPLAY_VALUE    ctr_mainFreezeDisplayValue
-#define MAIN_FREEZE_NAMCO_CENTER_Y   ctr_mainFreezeNamcoCenterY
 #define MAIN_FREEZE_OPTIONS_HIGHLIGHTS      ctr_mainFreezeOptionsHighlights
 #define MAIN_FREEZE_OPTIONS_PAD_LABELS      ctr_mainFreezeOptionsPadLabels
 #define MAIN_FREEZE_OPTIONS_VIBRATION_MASKS ctr_mainFreezeOptionsVibrationMasks
 #define MAIN_FREEZE_OPTIONS_SLIDER_COLORS   ctr_mainFreezeOptionsSliderColors
 #include <common.h>
-extern u16 ctr_mainFreezeNamcoCenterY;
-extern s32 ctr_mainFreezeWheelCenterY;
-extern s32 ctr_mainFreezeDisplayValue;
 
-extern struct GameTracker *ctr_mainFreezeGameTracker;
-extern struct GamepadSystem *ctr_mainFreezeGamepads;
 extern __typeof__(data.Options_HighlightBar) ctr_mainFreezeOptionsHighlights asm("data+14756");
 extern __typeof__(data.Options_StringIDs_Gamepads) ctr_mainFreezeOptionsPadLabels asm("data+14716");
 extern __typeof__(data.gGT_gameMode1_VibPerPlayer) ctr_mainFreezeOptionsVibrationMasks asm("data+14700");
@@ -70,8 +52,6 @@ extern s16 ctr_mainFreezeNamcoGeometry[0x18] asm("data+14652");
 extern s16 ctr_mainFreezeNamcoIconOffsets[6] asm("data+14688");
 extern s16 ctr_mainFreezeNamcoRows[6] asm("data+14664");
 extern s16 ctr_mainFreezeNamcoIconColors[6] asm("data+14676");
-extern s16 ctr_mainFreezeMultilineY[4] asm("sdata_static+884");
-extern s16 ctr_mainFreezeArrowY[4] asm("sdata_static+892");
 extern struct TrigTable ctr_mainFreezeTrigTable[0x400] asm("data+15360");
 
 #endif
