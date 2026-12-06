@@ -1055,7 +1055,8 @@ static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flag
 			sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
 			sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES;
 			mineProbeBottom.z = (s16)probeBottomZ;
-			if (gameTracker->numPlyrCurrGame < MINE_COLL_SEARCH_PLAYER_THRESHOLD)
+			// Full-detail levels also need their high-LOD ground normals in 3P/4P.
+			if (gameTracker->numPlyrCurrGame < MINE_COLL_SEARCH_PLAYER_THRESHOLD || sdata->highDetailSplitScreenLevel)
 			{
 				sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_HIGH_LOD;
 			}
@@ -1087,7 +1088,7 @@ static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flag
 			RB_GenericMine_ThDestroy(weaponInst->thread, weaponInst, mw);
 		MineHitboxDone:
 
-			sps->Union.QuadBlockColl.searchFlags = 0;
+			sps->Union.QuadBlockColl.searchFlags &= ~COLL_SEARCH_TEST_INSTANCES;
 			COLL_SearchBSP_CallbackQUADBLK(&shootScratch.mineProbeTop, &mineProbeBottom, sps, 0);
 		}
 		else
@@ -1243,7 +1244,7 @@ static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flag
 			sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
 			sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES;
 			beakerProbeBottom.z = (s16)probeBottomZ;
-			if (gameTracker->numPlyrCurrGame < MINE_COLL_SEARCH_PLAYER_THRESHOLD)
+			if (gameTracker->numPlyrCurrGame < MINE_COLL_SEARCH_PLAYER_THRESHOLD || sdata->highDetailSplitScreenLevel)
 			{
 				sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_HIGH_LOD;
 			}
@@ -1274,7 +1275,7 @@ static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flag
 		BeakerDestroy:
 			RB_GenericMine_ThDestroy(weaponInst->thread, weaponInst, mw);
 		BeakerHitboxDone:
-			sps->Union.QuadBlockColl.searchFlags = 0;
+			sps->Union.QuadBlockColl.searchFlags &= ~COLL_SEARCH_TEST_INSTANCES;
 			COLL_SearchBSP_CallbackQUADBLK(&beakerProbeTop, &beakerProbeBottom, sps, 0);
 		}
 		else
