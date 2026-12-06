@@ -1,9 +1,6 @@
 #include <common.h>
 
-#ifndef UI_NUM_X
-#define UI_NUM_X      sdata->s_x
-#define UI_NUM_INT    sdata->s_int
-#define UI_NUM_LONG   sdata->s_longInt
+#ifndef UI_NUM_COLORS
 #define UI_NUM_COLORS data.ptrColor
 #endif
 
@@ -36,9 +33,9 @@ void UI_DrawNumWumpa(s16 posX, s16 posY, struct Driver *d)
 
 	if (gGT->numPlyrCurrGame <= UI_DRAWNUM_TEXT_PLAYER_MAX)
 	{
-		DecalFont_DrawLine(UI_NUM_X, posX, posY + UI_DRAWNUM_SMALL_X_OFFSET_Y, FONT_SMALL, ORANGE);
+		DecalFont_DrawLine(s_x, posX, posY + UI_DRAWNUM_SMALL_X_OFFSET_Y, FONT_SMALL, ORANGE);
 
-		sprintf(message, UI_NUM_INT, d->numWumpas);
+		sprintf(message, s_int, d->numWumpas);
 		DecalFont_DrawLine(message, posX + UI_DRAWNUM_BIG_TEXT_OFFSET_X, posY, FONT_BIG, ORANGE);
 	}
 	else
@@ -72,7 +69,7 @@ void UI_DrawNumTimebox(s16 posX, s16 posY, struct Driver *d)
 {
 	char string[UI_DRAWNUM_COUNTER_TEXT_BUFFER_SIZE];
 
-	DecalFont_DrawLine(UI_NUM_X, posX + UI_DRAWNUM_TIMEBOX_X_OFFSET_X, posY + UI_DRAWNUM_TIMEBOX_X_OFFSET_Y, FONT_SMALL, ORANGE);
+	DecalFont_DrawLine(s_x, posX + UI_DRAWNUM_TIMEBOX_X_OFFSET_X, posY + UI_DRAWNUM_TIMEBOX_X_OFFSET_Y, FONT_SMALL, ORANGE);
 
 	sprintf(string, rdata.s_lapString, d->numTimeCrates, CTR_PRINTF_PSX_LONG(GAME_TRACKER->timeCratesInLEV));
 
@@ -88,7 +85,7 @@ void UI_DrawNumRelic(s16 posX, s16 posY, struct Driver *driver)
 	s32 num;
 	(void)driver;
 
-	DecalFont_DrawLine(UI_NUM_X, posX, posY + UI_DRAWNUM_SMALL_X_OFFSET_Y, FONT_SMALL, ORANGE);
+	DecalFont_DrawLine(s_x, posX, posY + UI_DRAWNUM_SMALL_X_OFFSET_Y, FONT_SMALL, ORANGE);
 
 	gGT = GAME_TRACKER;
 	num = gGT->currAdvProfile.numRelics;
@@ -97,7 +94,7 @@ void UI_DrawNumRelic(s16 posX, s16 posY, struct Driver *driver)
 		num--;
 	}
 
-	sprintf(string, UI_NUM_LONG, CTR_PRINTF_PSX_LONG(num));
+	sprintf(string, s_longInt, CTR_PRINTF_PSX_LONG(num));
 	DecalFont_DrawLine(string, posX + UI_DRAWNUM_BIG_TEXT_OFFSET_X, posY, FONT_BIG, ORANGE);
 }
 
@@ -108,7 +105,7 @@ void UI_DrawNumKey(s16 posX, s16 posY, struct Driver *driver)
 	s32 num;
 	(void)driver;
 
-	DecalFont_DrawLine(UI_NUM_X, posX, posY + UI_DRAWNUM_SMALL_X_OFFSET_Y, FONT_SMALL, ORANGE);
+	DecalFont_DrawLine(s_x, posX, posY + UI_DRAWNUM_SMALL_X_OFFSET_Y, FONT_SMALL, ORANGE);
 
 	gGT = GAME_TRACKER;
 	num = gGT->currAdvProfile.numKeys;
@@ -117,7 +114,7 @@ void UI_DrawNumKey(s16 posX, s16 posY, struct Driver *driver)
 		num--;
 	}
 
-	sprintf(string, UI_NUM_LONG, CTR_PRINTF_PSX_LONG(num));
+	sprintf(string, s_longInt, CTR_PRINTF_PSX_LONG(num));
 	DecalFont_DrawLine(string, posX + UI_DRAWNUM_BIG_TEXT_OFFSET_X, posY, FONT_BIG, ORANGE);
 }
 
@@ -128,7 +125,7 @@ void UI_DrawNumTrophy(s16 posX, s16 posY, struct Driver *driver)
 	s32 num;
 	(void)driver;
 
-	DecalFont_DrawLine(UI_NUM_X, posX, posY + UI_DRAWNUM_SMALL_X_OFFSET_Y, FONT_SMALL, ORANGE);
+	DecalFont_DrawLine(s_x, posX, posY + UI_DRAWNUM_SMALL_X_OFFSET_Y, FONT_SMALL, ORANGE);
 
 	gGT = GAME_TRACKER;
 	num = gGT->currAdvProfile.numTrophies;
@@ -137,7 +134,7 @@ void UI_DrawNumTrophy(s16 posX, s16 posY, struct Driver *driver)
 		num--;
 	}
 
-	sprintf(string, UI_NUM_LONG, CTR_PRINTF_PSX_LONG(num));
+	sprintf(string, s_longInt, CTR_PRINTF_PSX_LONG(num));
 	DecalFont_DrawLine(string, posX + UI_DRAWNUM_BIG_TEXT_OFFSET_X, posY, FONT_BIG, ORANGE);
 }
 
@@ -145,7 +142,7 @@ void UI_DrawNumCrystal(s16 posX, s16 posY, struct Driver *d)
 {
 	char string[UI_DRAWNUM_COUNTER_TEXT_BUFFER_SIZE];
 
-	DecalFont_DrawLine(UI_NUM_X, posX, posY + UI_DRAWNUM_SMALL_X_OFFSET_Y, FONT_SMALL, ORANGE);
+	DecalFont_DrawLine(s_x, posX, posY + UI_DRAWNUM_SMALL_X_OFFSET_Y, FONT_SMALL, ORANGE);
 
 	sprintf(string, rdata.s_lapString, d->numCrystals, CTR_PRINTF_PSX_LONG(GAME_TRACKER->numCrystalsInLEV));
 

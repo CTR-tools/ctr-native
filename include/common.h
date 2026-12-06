@@ -50,8 +50,6 @@
 #define GAME_LEVEL_CLEAR_GREEN       (sdata->LevClearColorRGB[1])
 #define GAME_LEVEL_CLEAR_BLUE        (sdata->LevClearColorRGB[2])
 #define GAME_BOSS_WEAPON_METADATA    (data.bossWeaponMetaPtr)
-#define GAME_FRAMES_SINCE_RACE_ENDED (sdata->framesSinceRaceEnded)
-#define GAME_MENU_READY              (sdata->menuReadyToPass)
 #define GAMEPADS                     (sdata->gGamepads)
 #define GAME_ADD_CONFIG_0            (sdata->Loading.OnBegin.AddBitsConfig0)
 #define GAME_REMOVE_CONFIG_0         (sdata->Loading.OnBegin.RemBitsConfig0)
@@ -82,11 +80,6 @@
 
 #ifndef GAME_LOAD_UI_COLOR_TABLE
 #define GAME_LOAD_UI_COLOR_TABLE(result) ((result) = data.ptrColor)
-#endif
-
-#ifndef GAME_WUMPA_HUD_VIEWPORT_2P
-#define GAME_WUMPA_HUD_VIEWPORT_2P   (sdata->multiplayerWumpaHudData[0])
-#define GAME_WUMPA_HUD_VIEWPORT_3P4P (sdata->multiplayerWumpaHudData[1])
 #endif
 
 #ifndef GAME_LEVEL_FX_BANKS

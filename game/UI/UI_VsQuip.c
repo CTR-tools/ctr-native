@@ -1,5 +1,10 @@
 #include <common.h>
 
+struct BattleEndOfRaceState Battle_EndOfRace CTR_PSX_MATCH_SECTION(".data.Battle_EndOfRace") = {
+    {0},
+    {{0x100, 0x35}, {0x100, 0x43}},
+};
+
 u32 UI_VsQuipReadDriver(struct Driver *d, int offset, int size)
 {
 	switch (size)
@@ -456,7 +461,7 @@ void UI_VsQuipDrawAll(void)
 		// NOTE(aalhendi): Snapshot the metadata and resident press array here.
 		characterMetadata = GAME_CHARACTER_METADATA;
 		pressIndex = (s16)playerIndex;
-		pressX = sdata_static.Battle_EndOfRace.boolPressX;
+		pressX = Battle_EndOfRace.boolPressX;
 		// Draw only while this player is active and has a selected quip.
 		if ((pressX[pressIndex] & 2) == 0)
 		{

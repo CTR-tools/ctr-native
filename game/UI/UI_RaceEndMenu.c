@@ -1,5 +1,8 @@
 #include <common.h>
 
+s32 framesSinceRaceEnded CTR_PSX_MATCH_SECTION(".sdata.framesSinceRaceEnded") = 0;
+s16 numIconsEOR CTR_PSX_MATCH_SECTION(".sdata.numIconsEOR") = 1;
+
 enum UIRaceEndMenuOption
 {
 	UI_RACE_END_OPTION_QUIT = 3,
@@ -54,8 +57,8 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 	}
 
 	row = menu->rowSelected;
-	sdata->framesSinceRaceEnded = 0;
-	sdata->numIconsEOR = UI_RACE_END_INITIAL_ICON_COUNT;
+	framesSinceRaceEnded = 0;
+	numIconsEOR = UI_RACE_END_INITIAL_ICON_COUNT;
 
 	// Reload the selection after the menu call.
 	option = menu->rows[row].stringIndex;
@@ -175,16 +178,16 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 
 	case UI_RACE_END_OPTION_PRESS_TO_CONTINUE:
 	{
-		sdata->menuReadyToPass |= 1;
+		menuReadyToPass |= 1;
 		// NOTE(aalhendi): Complete readiness publication before leaving the callback.
 		CTR_PSX_MEMORY_BARRIER();
 		break;
 	}
 	case UI_RACE_END_OPTION_SAVE_GHOST:
 	{
-		sdata->framesSinceRaceEnded = UI_RACE_END_SAVE_GHOST_FRAME;
+		framesSinceRaceEnded = UI_RACE_END_SAVE_GHOST_FRAME;
 		// NOTE(aalhendi): Publish the save delay before entering profile selection.
-		CTR_PSX_OBSERVE_MEMORY(sdata->framesSinceRaceEnded);
+		CTR_PSX_OBSERVE_MEMORY(framesSinceRaceEnded);
 
 		// Set Load/Save to Ghost mode
 		SelectProfile_ToggleMode(SELECT_PROFILE_MODE_GHOST_SAVE);

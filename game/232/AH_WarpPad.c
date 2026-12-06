@@ -631,7 +631,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 		}
 
 		// if never opened
-		if (AH_WARP_MENU_OPENED == 0)
+		if (boolOpenTokenRelicMenu == 0)
 		{
 			if ((GAME_TRACKER->gameMode1 & ADVENTURE_ARENA) != 0)
 			{
@@ -640,7 +640,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 				RECTMENU_Show(&AH_WARP_MENU);
 
 				// now opened
-				AH_WARP_MENU_OPENED = 1;
+				boolOpenTokenRelicMenu = 1;
 			}
 		}
 
@@ -675,7 +675,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 		}
 
 		// reset for future gameplay
-		AH_WARP_MENU_OPENED = 0;
+		boolOpenTokenRelicMenu = 0;
 		warppadObj->boolEnteredWarppad = 0;
 
 		// Rem Adventure Arena

@@ -141,9 +141,9 @@ void VB_EndEvent_DrawMenu(void)
 
 			displayedRankOffset = 0;
 
-			if (GAME_FRAMES_SINCE_RACE_ENDED < VB_RESULT_MAX_FRAMES)
+			if (framesSinceRaceEnded < VB_RESULT_MAX_FRAMES)
 			{
-				GAME_FRAMES_SINCE_RACE_ENDED++;
+				framesSinceRaceEnded++;
 			}
 
 			titleString = LNG_BATTLE;
@@ -181,7 +181,7 @@ void VB_EndEvent_DrawMenu(void)
 			GAME_TRACKER->renderFlags &= ~RENDER_FLAG_SPLIT_SCREEN_LINES;
 			RaceFlag_SetFullyOnScreen();
 
-			titleAnimationFrame = GAME_FRAMES_SINCE_RACE_ENDED;
+			titleAnimationFrame = framesSinceRaceEnded;
 			if (VB_MENU_SHOW_DELAY_FRAMES < titleAnimationFrame)
 			{
 				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), VB_TITLE_ENTRY_X, screenY, VB_TITLE_TARGET_X, screenY,
@@ -243,7 +243,7 @@ void VB_EndEvent_DrawMenu(void)
 						teamCount = teamPlayerCount[GAME_TRACKER->battleSetup.standingsOrder[resultIndex]];
 						rankTextBaselineOffset = VB_BATTLE_RANK_TEXT_CENTER_Y;
 						teamPlayerHeight = teamCount * VB_BATTLE_PLAYER_ICON_SPACING;
-						rowFrame = GAME_FRAMES_SINCE_RACE_ENDED;
+						rowFrame = framesSinceRaceEnded;
 
 						if (rowFrame > rowDelay)
 						{
@@ -456,7 +456,7 @@ void VB_EndEvent_DrawMenu(void)
 					}
 
 					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), VB_PUSH_BUFFER_FROM_OFFSET(pushBufferOffset).rect.x,
-					                 VB_PUSH_BUFFER_FROM_OFFSET(pushBufferOffset).rect.y, VB_WINNER_TARGET_X, VB_WINNER_TARGET_Y, GAME_FRAMES_SINCE_RACE_ENDED,
+					                 VB_PUSH_BUFFER_FROM_OFFSET(pushBufferOffset).rect.y, VB_WINNER_TARGET_X, VB_WINNER_TARGET_Y, framesSinceRaceEnded,
 					                 VB_WINNER_LERP_FRAMES);
 
 					box.x = pos.x - VB_WINNER_BOX_X_PAD;
@@ -483,7 +483,7 @@ void VB_EndEvent_DrawMenu(void)
 		}
 	}
 
-	if (((GAME_MENU_READY & VB_MENU_READY_SHOW_MENU) == 0) && (VB_MENU_SHOW_DELAY_FRAMES < GAME_FRAMES_SINCE_RACE_ENDED))
+	if (((menuReadyToPass & VB_MENU_READY_SHOW_MENU) == 0) && (VB_MENU_SHOW_DELAY_FRAMES < framesSinceRaceEnded))
 	{
 		if ((GAME_TRACKER->gameMode1 & BATTLE_MODE) != 0)
 		{
@@ -494,7 +494,7 @@ void VB_EndEvent_DrawMenu(void)
 			RECTMENU_Show(&menuVS);
 		}
 
-		GAME_MENU_READY |= VB_MENU_READY_SHOW_MENU;
+		menuReadyToPass |= VB_MENU_READY_SHOW_MENU;
 	}
 }
 

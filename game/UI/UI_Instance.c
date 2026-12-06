@@ -1,5 +1,9 @@
 #include <common.h>
 
+s32 boolOpenTokenRelicMenu CTR_PSX_MATCH_SECTION(".data.boolOpenTokenRelicMenu") = 0;
+s32 ptrPushBufferUI CTR_PSX_MATCH_SECTION(".sdata.ptrPushBufferUI") = 0;
+s32 ptrFruitDisp CTR_PSX_MATCH_SECTION(".sdata.ptrFruitDisp") = 0;
+s32 menuReadyToPass CTR_PSX_MATCH_SECTION(".sdata.menuReadyToPass") = 0;
 s32 relicTime_1min CTR_PSX_MATCH_SECTION(".sbss.relicTime_1min") = 0;
 struct Instance *ptrRelic CTR_PSX_MATCH_SECTION(".sbss.ptrRelic") = NULL;
 s32 relicTime_1ms CTR_PSX_MATCH_SECTION(".sbss.relicTime_1ms") = 0;
@@ -265,7 +269,7 @@ void UI_INSTANCE_InitAll(void)
 	s32 i;
 
 	gGT = GAME_TRACKER;
-	GAME_SDATA_NAME(menuReadyToPass) &= ~UI_INSTANCE_MENU_READY_SHOW_MENU;
+	menuReadyToPass &= ~UI_INSTANCE_MENU_READY_SHOW_MENU;
 	gGT->renderFlags |= RENDER_FLAG_SPLIT_SCREEN_LINES;
 
 	gameMode1 = gGT->gameMode1;
@@ -277,7 +281,7 @@ void UI_INSTANCE_InitAll(void)
 		ptrHudCrystal = UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (s32)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (s32)GAME_RDATA_NAME(s_crystal1));
 
 		// Make a token
-		ptrToken = UI_INSTANCE_BirthWithThread(STATIC_TOKEN, (s32)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)GAME_SDATA_NAME(s_token));
+		ptrToken = UI_INSTANCE_BirthWithThread(STATIC_TOKEN, (s32)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)s_token);
 		hide = ptrHudCrystal;
 
 		// make Crystal invisible
@@ -314,9 +318,9 @@ void UI_INSTANCE_InitAll(void)
 	if ((gameMode1 & ADVENTURE_ARENA) != 0)
 	{
 		// Birth the arena reward HUD elements.
-		UI_INSTANCE_BirthWithThread(STATIC_RELIC, (s32)UI_ThTick_Reward, UI_HUD_SLOT_RELIC, 1, 0, (s32)GAME_SDATA_NAME(s_relic1));
-		UI_INSTANCE_BirthWithThread(STATIC_KEY, (s32)UI_ThTick_Reward, UI_HUD_SLOT_KEY, 1, 0, (s32)GAME_SDATA_NAME(s_key1));
-		UI_INSTANCE_BirthWithThread(STATIC_TROPHY, (s32)UI_ThTick_Reward, UI_HUD_SLOT_TROPHY, 0, 0, (s32)GAME_SDATA_NAME(s_trophy1));
+		UI_INSTANCE_BirthWithThread(STATIC_RELIC, (s32)UI_ThTick_Reward, UI_HUD_SLOT_RELIC, 1, 0, (s32)s_relic1);
+		UI_INSTANCE_BirthWithThread(STATIC_KEY, (s32)UI_ThTick_Reward, UI_HUD_SLOT_KEY, 1, 0, (s32)s_key1);
+		UI_INSTANCE_BirthWithThread(STATIC_TROPHY, (s32)UI_ThTick_Reward, UI_HUD_SLOT_TROPHY, 0, 0, (s32)s_trophy1);
 
 		GAMEPROG_AdvPercent(&GAME_ADV_PROGRESS);
 
@@ -329,7 +333,7 @@ void UI_INSTANCE_InitAll(void)
 	}
 
 	// used for multiplayer wumpa
-	GAME_SDATA_NAME(ptrPushBufferUI) = gGT->numPlyrCurrGame >= 2 ? (s32)&pushBuffer_DecalMP : 0;
+	ptrPushBufferUI = gGT->numPlyrCurrGame >= 2 ? (s32)&pushBuffer_DecalMP : 0;
 
 	pushBuffer_DecalMP.matrix_ViewProj = GAME_TRACKER->pushBuffer_UI.matrix_ViewProj;
 	copyTracker = GAME_TRACKER;
@@ -343,15 +347,15 @@ void UI_INSTANCE_InitAll(void)
 	pushBuffer_DecalMP.ptrOT = copyTracker->pushBuffer_UI.ptrOT;
 	pushBuffer_DecalMP.distanceToScreen_PREV = copyTracker->pushBuffer_UI.distanceToScreen_PREV;
 
-	GAME_SDATA_NAME(ptrFruitDisp) = (s32)UI_INSTANCE_BirthWithThread(STATIC_FRUITDISP, (s32)UI_ThTick_CountPickup, UI_HUD_SLOT_FRUIT_MODEL, 1,
-	                                                                 GAME_SDATA_NAME(ptrPushBufferUI), (s32)GAME_RDATA_NAME(s_fruitdisp));
+	ptrFruitDisp = (s32)UI_INSTANCE_BirthWithThread(STATIC_FRUITDISP, (s32)UI_ThTick_CountPickup, UI_HUD_SLOT_FRUIT_MODEL, 1, ptrPushBufferUI,
+	                                                (s32)GAME_RDATA_NAME(s_fruitdisp));
 
 	if ((GAME_TRACKER->numPlyrCurrGame < 3) &&
 
 	    // If you're not in Battle Mode
 	    ((GAME_TRACKER->gameMode1 & BATTLE_MODE) == 0))
 	{
-		UI_INSTANCE_BirthWithThread(STATIC_BIG1, (s32)UI_ThTick_big1, UI_HUD_SLOT_BIG1, 0, 0, (s32)GAME_SDATA_NAME(s_big1));
+		UI_INSTANCE_BirthWithThread(STATIC_BIG1, (s32)UI_ThTick_big1, UI_HUD_SLOT_BIG1, 0, 0, (s32)s_big1);
 	}
 
 	// If you're not in Adventure Mode
@@ -360,12 +364,12 @@ void UI_INSTANCE_InitAll(void)
 		return;
 	}
 
-	ptrHudC = UI_INSTANCE_BirthWithThread(STATIC_C, (s32)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)GAME_SDATA_NAME(s_hudc));
-	ptrHudT = UI_INSTANCE_BirthWithThread(STATIC_T, (s32)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)GAME_SDATA_NAME(s_hudt));
-	ptrHudR = UI_INSTANCE_BirthWithThread(STATIC_R, (s32)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)GAME_SDATA_NAME(s_hudr));
+	ptrHudC = UI_INSTANCE_BirthWithThread(STATIC_C, (s32)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)s_hudc);
+	ptrHudT = UI_INSTANCE_BirthWithThread(STATIC_T, (s32)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)s_hudt);
+	ptrHudR = UI_INSTANCE_BirthWithThread(STATIC_R, (s32)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)s_hudr);
 
 	// Make a token
-	ptrToken = UI_INSTANCE_BirthWithThread(STATIC_TOKEN, (s32)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)GAME_SDATA_NAME(s_token));
+	ptrToken = UI_INSTANCE_BirthWithThread(STATIC_TOKEN, (s32)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)s_token);
 	hudC = ptrHudC;
 
 #if defined(CTR_NATIVE)
@@ -425,7 +429,7 @@ InitRankIcons:
 	{
 		return;
 	}
-	ptrRelic = UI_INSTANCE_BirthWithThread(STATIC_RELIC, (s32)UI_ThTick_Reward, UI_HUD_SLOT_RELIC, 1, 0, (s32)GAME_SDATA_NAME(s_relic1));
+	ptrRelic = UI_INSTANCE_BirthWithThread(STATIC_RELIC, (s32)UI_ThTick_Reward, UI_HUD_SLOT_RELIC, 1, 0, (s32)s_relic1);
 	ptrTimebox1 = UI_INSTANCE_BirthWithThread(STATIC_TIME_CRATE_01, (s32)UI_ThTick_CountPickup, UI_HUD_SLOT_TIMEBOX, 1, 0, (s32)GAME_RDATA_NAME(s_timebox1));
 	relic = ptrRelic;
 	if (relic != 0)

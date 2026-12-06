@@ -319,7 +319,7 @@ void UI_RenderFrame_Racing()
 
 					// Make string with number of time crate
 					// print "-x" where x is the amount of seconds
-					sprintf(&string[0], &GAME_SDATA_NAME(s_subtractLongInt)[0], GAME_TRACKER->timeCrateTypeSmashed);
+					sprintf(&string[0], &s_subtractLongInt[0], GAME_TRACKER->timeCrateTypeSmashed);
 
 					// 4b4 and 4b6 are WindowStartPos(x,y) from PushBuffer, inside Driver
 					UI_Lerp2D_HUD(CTR_VECTOR_DATA(&(wumpaModelPos)), playerStruct->PickupTimeboxHUD.startX, playerStruct->PickupTimeboxHUD.startY, 0x14, 8,
@@ -362,7 +362,7 @@ void UI_RenderFrame_Racing()
 
 					if ((GAME_TRACKER->gameMode1 & LIFE_LIMIT) != 0)
 					{
-						sprintf((char *)&string[0], &GAME_SDATA_NAME(s_subtractLongInt)[0], playerStruct->BattleHUD.scoreDelta);
+						sprintf((char *)&string[0], &s_subtractLongInt[0], playerStruct->BattleHUD.scoreDelta);
 					}
 					else
 					{
@@ -370,11 +370,11 @@ void UI_RenderFrame_Racing()
 
 						if (partTimeVariable1 > 0)
 						{
-							sprintf((char *)&string[0], &GAME_SDATA_NAME(s_additionLongInt)[0], partTimeVariable1);
+							sprintf((char *)&string[0], &s_additionLongInt[0], partTimeVariable1);
 						}
 						else
 						{
-							sprintf((char *)&string[0], &GAME_SDATA_NAME(s_subtractInt)[0], abs(partTimeVariable1));
+							sprintf((char *)&string[0], &s_subtractInt[0], abs(partTimeVariable1));
 						}
 					}
 
@@ -608,7 +608,7 @@ void UI_RenderFrame_Racing()
 						// "999" <-- ascii string, not 2-u8 value
 
 						// Cap the on-screen counter at 999
-						sprintf((char *)&string[0], &GAME_SDATA_NAME(s_999)[0]);
+						sprintf((char *)&string[0], &s_999[0]);
 					}
 
 					// If you have less than 1000 boosts
@@ -618,7 +618,7 @@ void UI_RenderFrame_Racing()
 						// %d
 
 						// build string for on-screen boost counter
-						sprintf((char *)&string[0], &GAME_SDATA_NAME(s_intSpace)[0], playerStruct->numTurbos);
+						sprintf((char *)&string[0], &s_intSpace[0], playerStruct->numTurbos);
 					}
 
 					i = DecalFont_GetLineWidth(lngStrings[LNG_TURBOS], 1);
@@ -627,7 +627,7 @@ void UI_RenderFrame_Racing()
 					DecalFont_DrawLine((char *)&string[0], (int)(s16)(turboCountPos.x - i), (int)turboCountPos.y, FONT_BIG, (JUSTIFY_RIGHT | ORANGE_RED));
 
 
-					sprintf((char *)&string[0], &GAME_SDATA_NAME(s_str)[0], lngStrings[LNG_TURBOS]);
+					sprintf((char *)&string[0], &s_uiStr[0], lngStrings[LNG_TURBOS]);
 
 					// Draw the string
 					DecalFont_DrawLine((char *)&string[0], (int)(s16)turboCountPos.x, (int)turboCountPos.y, FONT_BIG, (JUSTIFY_RIGHT | ORANGE));

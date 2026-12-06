@@ -195,9 +195,9 @@ void CC_EndEvent_DrawMenu()
 			resultStringIndex = LNG_TRY_AGAIN;
 		}
 
-		if (GAME_FRAMES_SINCE_RACE_ENDED < CTR_SECONDS_TO_FRAMES(30))
+		if (framesSinceRaceEnded < CTR_SECONDS_TO_FRAMES(30))
 		{
-			GAME_FRAMES_SINCE_RACE_ENDED++;
+			framesSinceRaceEnded++;
 		}
 
 #if defined(CTR_NATIVE)
@@ -209,7 +209,7 @@ void CC_EndEvent_DrawMenu()
 			ptrHudCrystal->flags = ptrHudCrystal->flags | HIDE_MODEL;
 		}
 
-		currentFrames = GAME_FRAMES_SINCE_RACE_ENDED;
+		currentFrames = framesSinceRaceEnded;
 
 		// fly in from left
 		UI_Lerp2D_Linear(&pos[0], -0x64, 0x18, 0x100, 0x18, currentFrames, CC_FLY_IN_FRAMES);
@@ -217,7 +217,7 @@ void CC_EndEvent_DrawMenu()
 		UI_DrawLimitClock(pos[0] - 0x33, pos[1] + 0x11, FONT_BIG);
 
 		// fly in from right
-		UI_Lerp2D_Linear(&pos[0], 0x264, 0x56, 0xcd, 0x56, GAME_FRAMES_SINCE_RACE_ENDED, CC_FLY_IN_FRAMES);
+		UI_Lerp2D_Linear(&pos[0], 0x264, 0x56, 0xcd, 0x56, framesSinceRaceEnded, CC_FLY_IN_FRAMES);
 
 		// Crystal count
 #if defined(CTR_NATIVE)
@@ -253,7 +253,7 @@ void CC_EndEvent_DrawMenu()
 		}
 
 		{
-			UI_Lerp2D_Linear(&pos[0], -0x64, 0xA2, 0x100, 0xA2, GAME_FRAMES_SINCE_RACE_ENDED, CC_FLY_IN_FRAMES);
+			UI_Lerp2D_Linear(&pos[0], -0x64, 0xA2, 0x100, 0xA2, framesSinceRaceEnded, CC_FLY_IN_FRAMES);
 
 			DecalFont_DrawLine(lngStrings[LNG_CTR_TOKEN_AWARDED], pos[0], pos[1], FONT_BIG,
 			                   (GAME_TRACKER->timer != 0) ? (s16)(JUSTIFY_CENTER | ORANGE) : (s16)(JUSTIFY_CENTER | WHITE));
@@ -266,12 +266,12 @@ void CC_EndEvent_DrawMenu()
 				ptrToken->matrix.t[1] = UI_ConvertY_2(pos[1] - 0x18, CC_SCREEN_DEPTH);
 			}
 
-			if (GAME_FRAMES_SINCE_RACE_ENDED == CTR_SECONDS_TO_FRAMES(1))
+			if (framesSinceRaceEnded == CTR_SECONDS_TO_FRAMES(1))
 			{
 				OtherFX_Play(0x67, 1);
 			}
 
-			if (GAME_FRAMES_SINCE_RACE_ENDED > CTR_SECONDS_TO_FRAMES(1))
+			if (framesSinceRaceEnded > CTR_SECONDS_TO_FRAMES(1))
 			{
 				struct Instance *token = ptrToken;
 
@@ -300,7 +300,7 @@ void CC_EndEvent_DrawMenu()
 			// unlock token and leave level
 
 			RECTMENU_ClearInput();
-			GAME_FRAMES_SINCE_RACE_ENDED = 0;
+			framesSinceRaceEnded = 0;
 
 			{
 				struct GameTracker *returnGT;
@@ -323,7 +323,7 @@ void CC_EndEvent_DrawMenu()
 
 	DrawAlreadyAwardedMenu:
 	{
-		if ((GAME_MENU_READY & 1) != 0)
+		if ((menuReadyToPass & 1) != 0)
 		{
 			return;
 		}
@@ -337,7 +337,7 @@ void CC_EndEvent_DrawMenu()
 
 		RECTMENU_ClearInput();
 		RECTMENU_Show(&menu221); // Retry / Exit To Map menu
-		GAME_MENU_READY |= 1;
+		menuReadyToPass |= 1;
 	}
 #if !defined(CTR_NATIVE)
 	}

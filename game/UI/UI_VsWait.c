@@ -26,7 +26,7 @@ void UI_VsWaitForPressX(void)
 	// Snapshot both layouts before any drawing callbacks.
 	memcpy(battleStatsPos3P4P, ownedPos3P4P, sizeof(battleStatsPos3P4P));
 	{
-		SVec2 *ownedPos2P = sdata_static.Battle_EndOfRace.textPos2P;
+		SVec2 *ownedPos2P = Battle_EndOfRace.textPos2P;
 		memcpy(battleStatsPos2P, ownedPos2P, sizeof(battleStatsPos2P));
 	}
 	entryPlayerCount = tracker->numPlyrCurrGame;
@@ -40,7 +40,7 @@ void UI_VsWaitForPressX(void)
 			char *pressState;
 			struct Driver *driver = tracker->drivers[playerIndex];
 			struct PushBuffer *pushBuffer = &tracker->pushBuffer[playerIndex];
-			pressState = &sdata_static.Battle_EndOfRace.boolPressX[playerIndex];
+			pressState = &Battle_EndOfRace.boolPressX[playerIndex];
 
 			if ((*pressState & 2) == 0)
 			{
@@ -53,12 +53,12 @@ void UI_VsWaitForPressX(void)
 				{
 					char *readyPress;
 					CTR_PSX_OBSERVE_VALUE(pressState);
-					readyPress = &sdata_static.Battle_EndOfRace.boolPressX[playerIndex];
+					readyPress = &Battle_EndOfRace.boolPressX[playerIndex];
 					*readyPress ^= 2;
 				}
 				CTR_PSX_OBSERVE_VALUE(pressState);
 				{
-					register char *promptPressState CTR_PSX_REGISTER("$17") = sdata_static.Battle_EndOfRace.boolPressX + playerIndex;
+					register char *promptPressState CTR_PSX_REGISTER("$17") = Battle_EndOfRace.boolPressX + playerIndex;
 					s32 promptLng;
 					CTR_PSX_KEEP_VALUE_RELAXED(promptPressState);
 					if ((*promptPressState & 1) != 0)
@@ -135,11 +135,21 @@ void UI_VsWaitForPressX(void)
 	if (readyCount == GAME_TRACKER->numPlyrCurrGame)
 	{
 		GAME_TRACKER->timerEndOfRaceVS = 0;
+#ifdef CTR_NATIVE
+		for (playerIndex = 3; playerIndex >= 0; playerIndex--)
 		{
-			// NOTE(aalhendi): A whole-sdata byte view keeps the unused final step in bounds.
-			char *pressX = (char *)&sdata_static + offsetof(struct sData, Battle_EndOfRace.boolPressX) + 3;
-			for (playerIndex = 3; playerIndex >= 0; playerIndex--)
-				*pressX-- = 0;
+			Battle_EndOfRace.boolPressX[playerIndex] = 0;
 		}
+#else
+		{
+			// NOTE(aalhendi): GCC 2.8.1 requires the reverse post-decrement loop to
+			// emit the retail instruction sequence; native uses indexed stores above.
+			char *pressX = &Battle_EndOfRace.boolPressX[3];
+			for (playerIndex = 3; playerIndex >= 0; playerIndex--)
+			{
+				*pressX-- = 0;
+			}
+		}
+#endif
 	}
 }

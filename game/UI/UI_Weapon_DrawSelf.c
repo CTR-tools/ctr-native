@@ -66,8 +66,8 @@ void UI_Weapon_DrawSelf(s16 posX, s16 posY, s16 scale, struct Driver *d)
 		}
 		iconID = d->heldItemID + UI_WEAPON_ICON_BASE;
 		// NOTE(aalhendi): Publish the quantity byte even when this frame flickers off.
-		GAME_SDATA_NAME(s_spacebar)[0] = d->numHeldItems + '0';
-		quantityText = GAME_SDATA_NAME(s_spacebar);
+		s_spacebar[0] = d->numHeldItems + '0';
+		quantityText = s_spacebar;
 		if (d->heldItemID == HELD_ITEM_MASK)
 		{
 			s32 characterID = GAME_CHARACTER_IDS[d->driverID];

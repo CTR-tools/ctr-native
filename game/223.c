@@ -216,7 +216,7 @@ void RR_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 		scoreEntries = GAME_PROGRESS.highScoreTracks[GAME_TRACKER->levelID].scoreEntry[scoreModeCopy];
 
 		// NOTE(aalhendi): Retail passes identical start and end points.
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), startX, startYCopy, startX, startYCopy, GAME_FRAMES_SINCE_RACE_ENDED, RR_LERP_FRAMES);
+		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), startX, startYCopy, startX, startYCopy, framesSinceRaceEnded, RR_LERP_FRAMES);
 
 		rowIndex = 0;
 		scoreEntryOffset = sizeof(struct HighScoreEntry);
@@ -354,44 +354,44 @@ void RR_EndEvent_DrawMenu(void)
 	}
 
 	{
-		s32 framesSinceRaceEnded;
+		s32 elapsedFrames;
 		struct Instance *timebox1;
 
 		timebox1 = ptrTimebox1;
-		framesSinceRaceEnded = GAME_FRAMES_SINCE_RACE_ENDED;
+		elapsedFrames = framesSinceRaceEnded;
 
 		timebox1->scale.z = RR_TIMEBOX_SCALE;
 		timebox1->scale.y = RR_TIMEBOX_SCALE;
 		timebox1->scale.x = RR_TIMEBOX_SCALE;
 
-		if (framesSinceRaceEnded < RR_RESULT_MAX_FRAMES)
+		if (elapsedFrames < RR_RESULT_MAX_FRAMES)
 		{
-			GAME_FRAMES_SINCE_RACE_ENDED = framesSinceRaceEnded + 1;
+			framesSinceRaceEnded = elapsedFrames + 1;
 		}
 	}
 
-	if (GAME_FRAMES_SINCE_RACE_ENDED >= RR_HIGH_SCORE_REVEAL_FRAME)
+	if (framesSinceRaceEnded >= RR_HIGH_SCORE_REVEAL_FRAME)
 	{
 		GAME_TRACKER->gameModeEnd |= DRAW_HIGH_SCORES;
 	}
 
 	// if race ended 59-80 frames ago and not all crates were collected
-	if (((u32)(GAME_FRAMES_SINCE_RACE_ENDED - RR_MISSED_CRATE_SKIP_BASE) < RR_MISSED_CRATE_SKIP_PERFECT_WINDOW) &&
+	if (((u32)(framesSinceRaceEnded - RR_MISSED_CRATE_SKIP_BASE) < RR_MISSED_CRATE_SKIP_PERFECT_WINDOW) &&
 	    (GAME_TRACKER->drivers[0]->numTimeCrates != GAME_TRACKER->timeCratesInLEV))
 	{
 		// advance timer to 140 frames, since we can skip the amount of time
 		// that would have been taken to draw "PERFECT" text
-		GAME_FRAMES_SINCE_RACE_ENDED = RR_PERFECT_SKIP_FRAME;
+		framesSinceRaceEnded = RR_PERFECT_SKIP_FRAME;
 	}
 
 	// if race ended 229-250 frames ago, no relic was won, and not all crates were collected
-	if (((u32)(GAME_FRAMES_SINCE_RACE_ENDED - RR_MISSED_CRATE_SKIP_BASE) < RR_MISSED_CRATE_SKIP_RELIC_WINDOW) &&
-	    ((GAME_TRACKER->gameModeEnd & NEW_RELIC) == 0) && (GAME_TRACKER->drivers[0]->numTimeCrates != GAME_TRACKER->timeCratesInLEV))
+	if (((u32)(framesSinceRaceEnded - RR_MISSED_CRATE_SKIP_BASE) < RR_MISSED_CRATE_SKIP_RELIC_WINDOW) && ((GAME_TRACKER->gameModeEnd & NEW_RELIC) == 0) &&
+	    (GAME_TRACKER->drivers[0]->numTimeCrates != GAME_TRACKER->timeCratesInLEV))
 	{
 		// advance timer to 370 frames, since we can skip the amount of time
 		// that would have been taken to draw the animation
 		// to deduct 10 seconds from the relic timer
-		GAME_FRAMES_SINCE_RACE_ENDED = RR_RELIC_SKIP_FRAME;
+		framesSinceRaceEnded = RR_RELIC_SKIP_FRAME;
 	}
 
 
@@ -400,7 +400,7 @@ void RR_EndEvent_DrawMenu(void)
 	{
 		s32 elapsedFrames;
 
-		elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
+		elapsedFrames = framesSinceRaceEnded;
 		if (elapsedFrames >= RR_FLYOUT_START_FRAME)
 		{
 			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x32, 0x100, -0x32, elapsedFrames - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
@@ -419,21 +419,21 @@ void RR_EndEvent_DrawMenu(void)
 	{
 		if ((GAME_TRACKER->gameModeEnd & NEW_RELIC) != 0)
 		{
-			if (GAME_FRAMES_SINCE_RACE_ENDED >= RR_FLYOUT_START_FRAME)
+			if (framesSinceRaceEnded >= RR_FLYOUT_START_FRAME)
 			{
 				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), (s16)UI_ConvertX_2(0x100, RR_SCREEN_DEPTH), (s16)UI_ConvertY_2(0xa2, RR_SCREEN_DEPTH),
 				                 (s16)UI_ConvertX_2(-0x64, RR_SCREEN_DEPTH), (s16)UI_ConvertY_2(0xa2, RR_SCREEN_DEPTH),
-				                 GAME_FRAMES_SINCE_RACE_ENDED - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
+				                 framesSinceRaceEnded - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
 			}
 			else
 			{
-				if (GAME_FRAMES_SINCE_RACE_ENDED < RR_RELIC_GROW_START_FRAME)
+				if (framesSinceRaceEnded < RR_RELIC_GROW_START_FRAME)
 				{
 					goto draw_relic_done;
 				}
 
 				// on exactly the 251st frame after race ends
-				if (GAME_FRAMES_SINCE_RACE_ENDED - 1 == RR_RELIC_AWARD_START_FRAME)
+				if (framesSinceRaceEnded - 1 == RR_RELIC_AWARD_START_FRAME)
 				{
 					// play sound of unlocking relic
 					OtherFX_Play(RR_RELIC_AWARD_SFX, 1);
@@ -448,7 +448,7 @@ void RR_EndEvent_DrawMenu(void)
 
 				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), (s16)UI_ConvertX_2(0x100, RR_SCREEN_DEPTH), (s16)UI_ConvertY_2(0xa2, RR_SCREEN_DEPTH),
 				                 (s16)UI_ConvertX_2(0x100, RR_SCREEN_DEPTH), (s16)UI_ConvertY_2(0xa2, RR_SCREEN_DEPTH),
-				                 GAME_FRAMES_SINCE_RACE_ENDED - RR_RELIC_AWARD_START_FRAME, RR_LERP_FRAMES);
+				                 framesSinceRaceEnded - RR_RELIC_AWARD_START_FRAME, RR_LERP_FRAMES);
 			}
 		}
 	}
@@ -459,7 +459,7 @@ draw_relic_done:
 	b16 beforeFlyout;
 
 	ptrRelic->matrix.t[0] = pos.x;
-	elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
+	elapsedFrames = framesSinceRaceEnded;
 	beforeFlyout = elapsedFrames < RR_FLYOUT_START_FRAME;
 	ptrRelic->matrix.t[1] = pos.y;
 
@@ -478,7 +478,7 @@ draw_relic_done:
 	{
 		s32 elapsedFrames;
 
-		elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
+		elapsedFrames = framesSinceRaceEnded;
 
 		if (elapsedFrames >= RR_FLYOUT_START_FRAME)
 		{
@@ -506,7 +506,7 @@ draw_relic_done:
 		{
 			s32 elapsedFrames;
 
-			elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
+			elapsedFrames = framesSinceRaceEnded;
 
 			if (elapsedFrames >= RR_PERFECT_FLYOUT_OFFSET + RR_PERFECT_START_FRAME)
 			{
@@ -519,7 +519,7 @@ draw_relic_done:
 			{
 				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x96, 0x8a, 0x100, 0x8a, elapsedFrames - RR_PERFECT_START_FRAME, RR_LERP_FRAMES);
 
-				if (GAME_FRAMES_SINCE_RACE_ENDED == RR_PERFECT_START_FRAME)
+				if (framesSinceRaceEnded == RR_PERFECT_START_FRAME)
 				{
 					OtherFX_Play(RR_PERFECT_SFX, 1);
 				}
@@ -532,7 +532,7 @@ draw_relic_done:
 		{
 			s32 elapsedFrames;
 
-			elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
+			elapsedFrames = framesSinceRaceEnded;
 
 			if (elapsedFrames >= RR_FLYOUT_FRAME_OFFSET)
 			{
@@ -566,7 +566,7 @@ draw_relic_done:
 					sprintf(countdownText, s_countdownFormat223, minusSeconds);
 				}
 
-				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x296, 0x2a, 0x199, 0x2a, GAME_FRAMES_SINCE_RACE_ENDED - RR_COUNTDOWN_START_FRAME, RR_LERP_FRAMES);
+				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x296, 0x2a, 0x199, 0x2a, framesSinceRaceEnded - RR_COUNTDOWN_START_FRAME, RR_LERP_FRAMES);
 			}
 
 			DecalFont_DrawLine(countdownText, pos.x, pos.y, FONT_BIG, textColor);
@@ -576,24 +576,23 @@ draw_relic_done:
 skip_countdown:
 
 	// Draw RELIC AWARDED
-	if (((GAME_TRACKER->gameModeEnd & (NEW_RELIC | NEW_HIGH_SCORE)) == NEW_RELIC) && (GAME_FRAMES_SINCE_RACE_ENDED >= RR_FLYOUT_FRAME_OFFSET))
+	if (((GAME_TRACKER->gameModeEnd & (NEW_RELIC | NEW_HIGH_SCORE)) == NEW_RELIC) && (framesSinceRaceEnded >= RR_FLYOUT_FRAME_OFFSET))
 	{
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x50, 0x296, 0x50, GAME_FRAMES_SINCE_RACE_ENDED - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
+		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x50, 0x296, 0x50, framesSinceRaceEnded - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
 		goto draw_relic_awarded;
 	}
 	else
 	{
 		if (((GAME_TRACKER->gameModeEnd & (NEW_RELIC | NEW_HIGH_SCORE)) == (NEW_RELIC | NEW_HIGH_SCORE)) &&
-		    (GAME_FRAMES_SINCE_RACE_ENDED >= RR_HIGH_SCORE_BANNER_START_FRAME))
+		    (framesSinceRaceEnded >= RR_HIGH_SCORE_BANNER_START_FRAME))
 		{
-			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x50, 0x296, 0x50, GAME_FRAMES_SINCE_RACE_ENDED - RR_HIGH_SCORE_BANNER_START_FRAME,
-			                 RR_LERP_FRAMES);
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x50, 0x296, 0x50, framesSinceRaceEnded - RR_HIGH_SCORE_BANNER_START_FRAME, RR_LERP_FRAMES);
 			goto draw_relic_awarded;
 		}
 
-		if (((GAME_TRACKER->gameModeEnd & NEW_RELIC) != 0) && (GAME_FRAMES_SINCE_RACE_ENDED >= RR_RELIC_AWARD_START_FRAME))
+		if (((GAME_TRACKER->gameModeEnd & NEW_RELIC) != 0) && (framesSinceRaceEnded >= RR_RELIC_AWARD_START_FRAME))
 		{
-			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x96, 0x50, 0x100, 0x50, GAME_FRAMES_SINCE_RACE_ENDED - RR_RELIC_AWARD_START_FRAME, RR_LERP_FRAMES);
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x96, 0x50, 0x100, 0x50, framesSinceRaceEnded - RR_RELIC_AWARD_START_FRAME, RR_LERP_FRAMES);
 			goto draw_relic_awarded;
 		}
 	}
@@ -608,19 +607,18 @@ skip_relic_awarded:
 	// Draw NEW HIGH SCORE
 	if ((GAME_TRACKER->gameModeEnd & NEW_HIGH_SCORE) != 0)
 	{
-		if (GAME_FRAMES_SINCE_RACE_ENDED >= RR_FLYOUT_FRAME_OFFSET)
+		if (framesSinceRaceEnded >= RR_FLYOUT_FRAME_OFFSET)
 		{
-			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x50, 0x296, 0x50, GAME_FRAMES_SINCE_RACE_ENDED - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x50, 0x296, 0x50, framesSinceRaceEnded - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
 		}
 		else
 		{
-			if (GAME_FRAMES_SINCE_RACE_ENDED < RR_HIGH_SCORE_BANNER_START_FRAME)
+			if (framesSinceRaceEnded < RR_HIGH_SCORE_BANNER_START_FRAME)
 			{
 				goto skip_new_high_score;
 			}
 
-			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x96, 0x50, 0x100, 0x50, GAME_FRAMES_SINCE_RACE_ENDED - RR_HIGH_SCORE_BANNER_START_FRAME,
-			                 RR_LERP_FRAMES);
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x96, 0x50, 0x100, 0x50, framesSinceRaceEnded - RR_HIGH_SCORE_BANNER_START_FRAME, RR_LERP_FRAMES);
 			goto draw_new_high_score;
 		}
 
@@ -637,7 +635,7 @@ skip_new_high_score:
 	{
 		s32 elapsedFrames;
 
-		elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
+		elapsedFrames = framesSinceRaceEnded;
 
 		pos.x = 0;
 		pos.y = 0xc;
@@ -661,9 +659,9 @@ skip_new_high_score:
 
 
 	if ( // If you have not pressed X to continue
-	    ((GAME_MENU_READY & RR_MENU_READY_FLAG) == 0) &&
+	    ((menuReadyToPass & RR_MENU_READY_FLAG) == 0) &&
 
-	    (GAME_FRAMES_SINCE_RACE_ENDED >= RR_HIGH_SCORE_REVEAL_FRAME) &&
+	    (framesSinceRaceEnded >= RR_HIGH_SCORE_REVEAL_FRAME) &&
 
 	    ((GAME_TRACKER->gameModeEnd & NEW_HIGH_SCORE) == 0))
 	{
@@ -677,7 +675,7 @@ skip_new_high_score:
 			RECTMENU_Show(&data.menuRetryExit);
 
 			// record that you have pressed X to continue
-			GAME_MENU_READY |= RR_MENU_READY_FLAG;
+			menuReadyToPass |= RR_MENU_READY_FLAG;
 		}
 	}
 }

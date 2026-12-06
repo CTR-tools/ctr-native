@@ -64,9 +64,9 @@ void MainFrame_ResetDB(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
 	gGT->pushBuffer_UI.ptrOT = (u32 *)((u8 *)gGT->otSwapchainDB[gGT->swapchainIndex] + 4);
 	gGT->backBuffer->otMem.uiOT = gGT->pushBuffer_UI.ptrOT;
 #ifdef CTR_NATIVE
-	if (sdata->ptrPushBufferUI != 0)
+	if (ptrPushBufferUI != 0)
 	{
-		struct PushBuffer *wumpaPushBuffer = (struct PushBuffer *)(u32)sdata->ptrPushBufferUI;
+		struct PushBuffer *wumpaPushBuffer = (struct PushBuffer *)(u32)ptrPushBufferUI;
 
 		// NOTE(aalhendi): Native's fake UI pushbuffer stores host OT pointers;
 		// reset its range metadata before RenderBucket publishes this frame.

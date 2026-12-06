@@ -65,13 +65,13 @@ void UI_DrawLapCount(s16 posX, s32 posY, s32 unusedScale, struct Driver *d)
 		s32 flags = JUSTIFY_RIGHT | PERIWINKLE;
 		DecalFont_DrawLine(lngStrings[LNG_LAP], posX, posY, FONT_SMALL, flags);
 		// Reload the tracker after drawing the label before formatting the lap total.
-		sprintf(message, GAME_SDATA_NAME(s_intDividing), currLap, GAME_TRACKER->numLaps);
+		sprintf(message, s_intDividing, currLap, GAME_TRACKER->numLaps);
 		DecalFont_DrawLine(message, posX, CTR_MipsAddLo(posY, UI_LAP_COUNT_TEXT_Y_OFFSET), FONT_BIG, flags);
 	}
 	else
 	{
 		// Split-screen uses the existing shared single-digit buffer.
-		char *str = GAME_SDATA_NAME(s_printDividing);
+		char *str = s_printDividing;
 		str[0] = currLap + '0';
 		str[2] = (u8)gGT->numLaps + '0';
 		DecalFont_DrawLine(str, posX, CTR_MipsAddLo(posY, UI_LAP_COUNT_TEXT_Y_OFFSET), FONT_SMALL, PERIWINKLE);
@@ -100,7 +100,7 @@ void UI_DrawBattleScores(s32 posX, s32 posY, struct Driver *d)
 	{
 		struct GameTracker *nextGT;
 		s32 value = gGT->battleSetup.pointsPerTeam[d->BattleHUD.teamID];
-		sprintf(string, GAME_SDATA_NAME(s_longInt), CTR_PRINTF_PSX_LONG(value));
+		sprintf(string, s_longInt, CTR_PRINTF_PSX_LONG(value));
 		DecalFont_DrawLine(string, CTR_MipsAddLo(posX, UI_BATTLE_SCORE_TEXT_X_OFFSET), CTR_MipsAddLo(posY, UI_BATTLE_SCORE_TEXT_Y_OFFSET), FONT_SMALL, color);
 		CTR_PSX_OBSERVE_VALUE(color);
 		nextGT = GAME_TRACKER;
@@ -115,7 +115,7 @@ void UI_DrawBattleScores(s32 posX, s32 posY, struct Driver *d)
 		{
 			return;
 		}
-		sprintf(string, GAME_SDATA_NAME(s_longInt), CTR_PRINTF_PSX_LONG(d->BattleHUD.numLives));
+		sprintf(string, s_longInt, CTR_PRINTF_PSX_LONG(d->BattleHUD.numLives));
 		DecalFont_DrawLine(string, CTR_MipsAddLo(posX, UI_BATTLE_SCORE_TEXT_X_OFFSET), CTR_MipsAddLo(posY, UI_BATTLE_SCORE_TEXT_Y_OFFSET), FONT_SMALL, color);
 		CTR_PSX_OBSERVE_VALUE(color);
 		nextGT = GAME_TRACKER;

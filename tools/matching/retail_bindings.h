@@ -66,8 +66,6 @@
 		void *colorPage; \
 		CTR_PSX_WITH_RETAIL_PAGE(colorPage, 0x80080000u, 0x1d70, ctr_data_ptrColor, (result) = colorPage); \
 	} while (0)
-#define GAME_WUMPA_HUD_VIEWPORT_2P                           ctr_wumpaHudViewport2P[0]
-#define GAME_WUMPA_HUD_VIEWPORT_3P4P                         ctr_wumpaHudViewport3P4P[0]
 #define GAME_BATTLE_CAMERA_HEIGHTS                           ctr_battleCameraHeights
 #define GAME_SPIN360_DRIVER_HEIGHTS                          ctr_spin360DriverHeights
 #define GAME_CAMERA_THREAD_NAME                              ctr_cameraThreadName
@@ -93,8 +91,6 @@
 #define GAME_LEVEL_CLEAR_GREEN                               ctr_levelClearGreen
 #define GAME_LEVEL_CLEAR_BLUE                                ctr_levelClearBlue
 #define GAME_BOSS_WEAPON_METADATA                            ctr_bossWeaponMetaPtr
-#define GAME_FRAMES_SINCE_RACE_ENDED                         ctr_framesSinceRaceEnded
-#define GAME_MENU_READY                                      ctr_menuReady
 #define GAMEPADS                                             ctr_gamepads
 #define GAME_ADD_CONFIG_0                                    ctr_addConfig0
 #define GAME_REMOVE_CONFIG_0                                 ctr_removeConfig0
@@ -333,9 +329,6 @@
 	})
 
 // --- ui-draw-num/retail_symbols.h ---
-#define UI_NUM_X             uiNumX
-#define UI_NUM_INT           uiNumInt
-#define UI_NUM_LONG          uiNumLong
 #define UI_NUM_COLORS        uiNumColors
 #define UI_NUM_DRAW_POLY_GT4 uiNumDrawPolyGT4
 
@@ -430,26 +423,7 @@ extern s16 ctr_data_font_charPixWidth[] asm("data+6592");
 extern s16 ctr_data_font_charPixHeight[] asm("data+6600");
 // NOTE(aalhendi): Unspecified string extents retain absolute resident addresses.
 extern char ctr_retail_s_timeString_empty[] asm("rdata+5844");
-extern char ctr_sdata_raceClockStr[] asm("sdata_static+1432");
-// NOTE(aalhendi): Link aliases preserve these four-byte fields' GP-relative
-// addressing and named storage, distinct from outgoing stack arguments.
-extern s32 ctr_sdata_menuReadyToPass;
-extern s32 ctr_sdata_ptrPushBufferUI;
-extern s32 ctr_sdata_ptrFruitDisp;
-extern char ctr_sdata_s_Ln[] asm("sdata_static+1440");
-extern char ctr_sdata_s_int[] asm("sdata_static+1444");
-extern char ctr_sdata_s_intDividing[] asm("sdata_static+1448");
-extern char ctr_sdata_s_printDividing[] asm("sdata_static+1456");
-extern char ctr_sdata_s_longInt[] asm("sdata_static+1460");
-// NOTE(aalhendi): Keep the four-byte quantity buffer absolute under G8.
-extern char ctr_sdata_s_spacebar[] asm("sdata_static+1464");
 extern __typeof__(sdata_static.TurboDisplayPos_Only1P) ctr_sdata_TurboDisplayPos_Only1P asm("sdata_static+828");
-extern char ctr_sdata_s_subtractLongInt[] asm("sdata_static+1476");
-extern char ctr_sdata_s_additionLongInt[] asm("sdata_static+1484");
-extern char ctr_sdata_s_subtractInt[] asm("sdata_static+1492");
-extern char ctr_sdata_s_999[] asm("sdata_static+1496");
-extern char ctr_sdata_s_intSpace[] asm("sdata_static+1504");
-extern char ctr_sdata_s_str[] asm("sdata_static+1508");
 extern struct MetaDataCHAR ctr_characterMetadata[16] asm(RETAIL_CHARACTER_METADATA_ASM_NAME);
 extern s16 ctr_characterIDs[8] asm(RETAIL_CHARACTER_IDS_ASM_NAME);
 // NOTE(aalhendi): The owned HUD-layout pointer table is indexed by player count minus one.
@@ -471,18 +445,6 @@ extern s16 ctr_sdata_numPlayersFinishedRace asm("sdata_static+830");
 extern char ctr_retail_s_crystal1[12] asm("rdata+5808");
 extern char ctr_retail_s_fruitdisp[12] asm("rdata+5820");
 extern char ctr_retail_s_timebox1[12] asm("rdata+5832");
-extern char ctr_sdata_s_token[] asm("sdata_static+1364");
-extern char ctr_sdata_s_relic1[] asm("sdata_static+1372");
-extern char ctr_sdata_s_key1[] asm("sdata_static+1380");
-extern char ctr_sdata_s_trophy1[] asm("sdata_static+1388");
-extern char ctr_sdata_s_big1[] asm("sdata_static+1396");
-extern char ctr_sdata_s_hudc[] asm("sdata_static+1404");
-extern char ctr_sdata_s_hudt[] asm("sdata_static+1412");
-extern char ctr_sdata_s_hudr[] asm("sdata_static+1420");
-// NOTE(aalhendi): These adjacent presets have independent absolute addresses.
-// Unspecified extents keep each eight-byte row out of the small-data class.
-extern RECT ctr_wumpaHudViewport2P[] asm("sdata_static+1512");
-extern RECT ctr_wumpaHudViewport3P4P[] asm("sdata_static+1520");
 extern s32 ctr_battleCameraHeights[5] asm("data+1588");
 extern s32 ctr_spin360DriverHeights[5] asm("data+1608");
 // NOTE(aalhendi): An unspecified extent preserves retail absolute addressing;
@@ -568,8 +530,6 @@ extern char ctr_retail_s_lightgreenoff[] asm("rdata+4708");
 extern char ctr_retail_s_lightgreenon[] asm("rdata+4740");
 extern struct MetaDataBOSS *ctr_bossWeaponMetaPtr[5] asm(RETAIL_BOSS_WEAPON_META_ASM_NAME);
 
-extern s32 ctr_framesSinceRaceEnded asm("sdata_static+1472");
-extern s32 ctr_menuReady asm("sdata_static+1360");
 extern struct GamepadSystem *ctr_gamepads asm("sdata_static+836");
 extern u32 ctr_addConfig0 asm(RETAIL_ADD_CONFIG_0_ASM_NAME);
 extern u32 ctr_removeConfig0 asm("sdata_static+408");
@@ -802,15 +762,7 @@ extern __typeof__(data.ArcadeCups) ctr_data_ArcadeCups asm("data+14248");
 extern __typeof__(data.cupPositionPerPlayer) ctr_data_cupPositionPerPlayer asm("data+25508");
 extern __typeof__(data.cupPointsPerPosition) ctr_data_cupPointsPerPosition asm("data+25540");
 
-// NOTE(aalhendi): An incomplete alias keeps the format string absolute under -G8.
-extern char ctr_sdata_s_additionInt[] asm("sdata_static+1544");
-
 // --- ui-draw-num/retail_symbols.h ---
-// NOTE(aalhendi): GCC -G8 keeps scalar loads symbolic; assembler -G0 expands
-// them as absolute LUI/LW pairs instead of GP-relative accesses.
-extern char uiNumX[] asm("sdata_static+1468");
-extern char uiNumInt[] asm("sdata_static+1444");
-extern char uiNumLong[] asm("sdata_static+1460");
 extern u32 *uiNumColors[NUM_COLORS] asm("data+5072");
 
 // NOTE(aalhendi): This caller copies packed colors and passes full-word scale/blending arguments.

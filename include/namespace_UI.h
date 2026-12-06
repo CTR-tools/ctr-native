@@ -161,6 +161,48 @@ CTR_STATIC_ASSERT(sizeof(struct EndRaceQuipData) == 0x850);
 CTR_STATIC_ASSERT(offsetof(struct UI_VsWaitRdata, statFormat) == 0x10);
 CTR_STATIC_ASSERT(sizeof(struct UI_VsWaitRdata) == 0x1c);
 
+struct BattleEndOfRaceState
+{
+	char boolPressX[4];
+	SVec2 textPos2P[2];
+};
+
+CTR_STATIC_ASSERT(sizeof(struct BattleEndOfRaceState) == 0xc);
+
+extern s32 boolOpenTokenRelicMenu CTR_PSX_MATCH_SECTION(".data");
+extern s32 ptrPushBufferUI;
+extern s32 ptrFruitDisp;
+extern s32 menuReadyToPass;
+extern char s_token[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_relic1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_key1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_trophy1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_big1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_hudc[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_hudt[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_hudr[] CTR_PSX_MATCH_SECTION(".data");
+extern s32 unknownWhatThisIs CTR_PSX_MATCH_SECTION(".data");
+extern char raceClockStr[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_Ln[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_int[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_intDividing[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_printDividing[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_longInt[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_spacebar[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_x[] CTR_PSX_MATCH_SECTION(".data");
+extern s32 framesSinceRaceEnded;
+extern char s_subtractLongInt[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_additionLongInt[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_subtractInt[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_999[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_intSpace[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_uiStr[] CTR_PSX_MATCH_SECTION(".data");
+extern RECT multiplayerWumpaHud2P[] CTR_PSX_MATCH_SECTION(".data");
+extern RECT multiplayerWumpaHud3P4P[] CTR_PSX_MATCH_SECTION(".data");
+extern struct BattleEndOfRaceState Battle_EndOfRace;
+extern s16 numIconsEOR;
+extern char s_additionInt[] CTR_PSX_MATCH_SECTION(".data");
+
 extern s32 wumpaShineTheta;
 extern s32 wumpaShineResult;
 extern u8 wumpaShineColor1[3][4];

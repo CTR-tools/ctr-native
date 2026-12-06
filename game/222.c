@@ -53,8 +53,7 @@ extern struct RectMenu menu222_2P;
 // NOTE(aalhendi): The matching build overrides these defaults through its
 // private retail-symbol header. Native code reaches the same state through the
 // canonical aggregates.
-#ifndef gameNumIconsEOR
-#define gameNumIconsEOR   (sdata->numIconsEOR)
+#ifndef gameAddConfig8
 #define gameAddConfig8    (sdata->Loading.OnBegin.AddBitsConfig8)
 #define gameRemoveConfig8 (sdata->Loading.OnBegin.RemBitsConfig8)
 #define gameHudStructs    (data.hudStructPtr)
@@ -103,11 +102,11 @@ void AA_EndEvent_DrawMenu(void)
 	hudArray = gameHudStructs[GAME_TRACKER->numPlyrCurrGame - 1];
 	pushBuffer = &GAME_TRACKER->pushBuffer[0];
 	driverRankString = (char *)&s_driverRankString222;
-	if (GAME_FRAMES_SINCE_RACE_ENDED < AA_RESULT_MAX_FRAMES)
+	if (framesSinceRaceEnded < AA_RESULT_MAX_FRAMES)
 	{
-		GAME_FRAMES_SINCE_RACE_ENDED++;
+		framesSinceRaceEnded++;
 	}
-	CTR_PSX_RELOAD(GAME_FRAMES_SINCE_RACE_ENDED);
+	CTR_PSX_RELOAD(framesSinceRaceEnded);
 
 	if (driver->instBigNum->scale.x != AA_BIG_NUM_TARGET_SCALE)
 	{
@@ -124,7 +123,7 @@ void AA_EndEvent_DrawMenu(void)
 		if ((driver->driverRank != 0) || (driver->PickupLetterHUD.numCollected != 3))
 		{
 			// A lost or incomplete token run drops the letters in a six-frame stagger.
-			if (GAME_FRAMES_SINCE_RACE_ENDED < AA_RESULT_MAX_FRAMES)
+			if (framesSinceRaceEnded < AA_RESULT_MAX_FRAMES)
 			{
 				hudC = ptrHudC;
 				if (((hudC->flags & HIDE_MODEL) == 0) && (hudC->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
@@ -141,7 +140,7 @@ void AA_EndEvent_DrawMenu(void)
 				// NOTE(aalhendi): Retail applies T and R horizontal velocity to C
 				// while each letter keeps its own vertical motion.
 				hudT = ptrHudT;
-				if (((hudT->flags & HIDE_MODEL) == 0) && (GAME_FRAMES_SINCE_RACE_ENDED > AA_CTR_LETTER_FALL_DELAY_FRAMES) &&
+				if (((hudT->flags & HIDE_MODEL) == 0) && (framesSinceRaceEnded > AA_CTR_LETTER_FALL_DELAY_FRAMES) &&
 				    (hudT->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
 				{
 					letter = hudT->thread->object;
@@ -154,7 +153,7 @@ void AA_EndEvent_DrawMenu(void)
 				}
 
 				hudT = ptrHudR;
-				if (((hudT->flags & HIDE_MODEL) == 0) && (GAME_FRAMES_SINCE_RACE_ENDED > AA_CTR_LETTER_FALL_DELAY_FRAMES * 2) &&
+				if (((hudT->flags & HIDE_MODEL) == 0) && (framesSinceRaceEnded > AA_CTR_LETTER_FALL_DELAY_FRAMES * 2) &&
 				    (hudT->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
 				{
 					letter = hudT->thread->object;
@@ -178,7 +177,7 @@ void AA_EndEvent_DrawMenu(void)
 
 			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, tokenRewardBit))
 			{
-				ctrAnimationFrame = GAME_FRAMES_SINCE_RACE_ENDED;
+				ctrAnimationFrame = framesSinceRaceEnded;
 				ctrUnlockedFlyoutStartFrame = AA_CTR_ALREADY_UNLOCKED_FLYOUT_FRAME;
 				isCtrUnlockedFlyout = ctrUnlockedFlyoutStartFrame < ctrAnimationFrame;
 				if (isCtrUnlockedFlyout)
@@ -220,7 +219,7 @@ void AA_EndEvent_DrawMenu(void)
 
 				pos.x = hudArray[AA_CTR_HUD_SLOT].x;
 				pos.y = hudArray[AA_CTR_HUD_SLOT].y;
-				ctrAnimationFrame = GAME_FRAMES_SINCE_RACE_ENDED;
+				ctrAnimationFrame = framesSinceRaceEnded;
 				letterROffsetX = scaleOffset * 8;
 
 				if (AA_CTR_TEXT_FLYOUT_START_FRAME < ctrAnimationFrame)
@@ -298,7 +297,7 @@ void AA_EndEvent_DrawMenu(void)
 				hudToken->flags &= ~HIDE_MODEL;
 				ptrToken->matrix.t[0] = UI_ConvertX_2(pos.x + letterTPositionOffsetX, AA_SCREEN_DEPTH);
 				tokenPositionY = UI_ConvertY_2(pos.y + 0x18, AA_SCREEN_DEPTH);
-				tokenGrowthDelayed = GAME_FRAMES_SINCE_RACE_ENDED <= AA_CTR_TEXT_FLYIN_START_FRAME;
+				tokenGrowthDelayed = framesSinceRaceEnded <= AA_CTR_TEXT_FLYIN_START_FRAME;
 				hudWork = ptrToken;
 				hudWork->matrix.t[1] = tokenPositionY;
 
@@ -309,7 +308,7 @@ void AA_EndEvent_DrawMenu(void)
 					hudWork->scale.z += AA_TOKEN_GROW_STEP;
 				}
 
-				tokenAwardFrame = GAME_FRAMES_SINCE_RACE_ENDED;
+				tokenAwardFrame = framesSinceRaceEnded;
 				if (tokenAwardFrame >= AA_CTR_TEXT_FLYOUT_START_FRAME + 1)
 				{
 					// NOTE(aalhendi): Retail uses frames - 50 here, skipping most of
@@ -347,8 +346,7 @@ void AA_EndEvent_DrawMenu(void)
 
 	// NOTE(aalhendi): Keep the repeated frame test. GCC 2.8.1 emits the two
 	// retail branches from this source shape.
-	if ((GAME_FRAMES_SINCE_RACE_ENDED >= AA_RESULT_WAIT_FRAMES) && (GAME_FRAMES_SINCE_RACE_ENDED >= AA_RESULT_WAIT_FRAMES) &&
-	    (GAME_TRACKER->numPlyrCurrGame == 1))
+	if ((framesSinceRaceEnded >= AA_RESULT_WAIT_FRAMES) && (framesSinceRaceEnded >= AA_RESULT_WAIT_FRAMES) && (GAME_TRACKER->numPlyrCurrGame == 1))
 	{
 		struct GameTracker *iconGameTracker;
 		register struct MetaDataCHAR *characterMetadata CTR_PSX_REGISTER("$23");
@@ -363,7 +361,7 @@ void AA_EndEvent_DrawMenu(void)
 		CTR_PSX_CLOBBER("$6");
 
 		// start counting time 1 second after race ends
-		driverIconFrame = (GAME_FRAMES_SINCE_RACE_ENDED & 0xffff) - AA_RESULT_WAIT_FRAMES;
+		driverIconFrame = (framesSinceRaceEnded & 0xffff) - AA_RESULT_WAIT_FRAMES;
 		{
 			register s32 botRacers CTR_PSX_REGISTER("$3");
 
@@ -377,18 +375,18 @@ void AA_EndEvent_DrawMenu(void)
 		    // Every 10 frames
 		    ((s16)(driverIconFrame % AA_DRIVER_ICON_STAGGER_FRAMES) == 0) &&
 
-		    // gameNumIconsEOR is the number of icons being
+		    // numIconsEOR is the number of icons being
 		    // drawn on the end-of-race menu in 1P mode
 
 		    // If you have not drawn all drivers yet
-		    (gameNumIconsEOR < totalRacers))
+		    (numIconsEOR < totalRacers))
 		{
 			// add an icon to draw
-			gameNumIconsEOR++;
+			numIconsEOR++;
 		}
 
 		i = 0;
-		if (gameNumIconsEOR > 0)
+		if (numIconsEOR > 0)
 		{
 			register u32 characterMetadataPage CTR_PSX_REGISTER("$2");
 
@@ -416,7 +414,7 @@ void AA_EndEvent_DrawMenu(void)
 				driverIconTargetX =
 				    (u16)pushBuffer->rect.x + (pushBuffer->rect.w - (loopTotalRacers * 44 + lastRacerIndex * 12)) / 2 + (i * AA_DRIVER_ICON_SPACING);
 
-				driverIconCurrentFrame = GAME_FRAMES_SINCE_RACE_ENDED;
+				driverIconCurrentFrame = framesSinceRaceEnded;
 				if (AA_DRIVER_ICON_EXIT_FRAME - timeOffsetFrames < driverIconCurrentFrame)
 				{
 					s32 driverIconExitFrame;
@@ -455,12 +453,12 @@ void AA_EndEvent_DrawMenu(void)
 
 				    1, AA_DRIVER_ICON_SCALE, iconColor);
 				i++;
-			} while (i < gameNumIconsEOR);
+			} while (i < numIconsEOR);
 		}
 	}
 
 	// 0x78 + 0x6e = 0xe6 (230) frames waited for Token Race
-	if (GAME_FRAMES_SINCE_RACE_ENDED < continueDelayOffset + AA_CONTINUE_DELAY_FRAMES)
+	if (framesSinceRaceEnded < continueDelayOffset + AA_CONTINUE_DELAY_FRAMES)
 	{
 		return;
 	}
@@ -492,9 +490,9 @@ void AA_EndEvent_DrawMenu(void)
 		// clear gamepad input
 		RECTMENU_ClearInput();
 
-		GAME_MENU_READY = 0;
-		GAME_FRAMES_SINCE_RACE_ENDED = 0;
-		gameNumIconsEOR = 1;
+		menuReadyToPass = 0;
+		framesSinceRaceEnded = 0;
+		numIconsEOR = 1;
 
 		// Disable HUD
 		GAME_TRACKER->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK;
@@ -507,7 +505,7 @@ void AA_EndEvent_DrawMenu(void)
 	// If you're in Arcade mode
 	if ((GAME_TRACKER->gameMode1 & ARCADE_MODE) != 0)
 	{
-		if (GAME_MENU_READY & AA_MENU_READY_FLAG)
+		if (menuReadyToPass & AA_MENU_READY_FLAG)
 		{
 			return;
 		}
@@ -522,7 +520,7 @@ void AA_EndEvent_DrawMenu(void)
 		}
 
 		// record that the menu is drawing
-		GAME_MENU_READY |= AA_MENU_READY_FLAG;
+		menuReadyToPass |= AA_MENU_READY_FLAG;
 		return;
 	}
 
@@ -548,8 +546,8 @@ race_won:
 		return;
 	}
 	RECTMENU_ClearInput();
-	GAME_FRAMES_SINCE_RACE_ENDED = 0;
-	gameNumIconsEOR = 1;
+	framesSinceRaceEnded = 0;
+	numIconsEOR = 1;
 	{
 		register u32 arenaConfigMask CTR_PSX_REGISTER("$4");
 		register u32 addConfig0Page CTR_PSX_REGISTER("$3");
@@ -642,7 +640,7 @@ race_won:
 	return;
 
 race_lost:
-	if ((GAME_MENU_READY & AA_MENU_READY_FLAG) == 0)
+	if ((menuReadyToPass & AA_MENU_READY_FLAG) == 0)
 	{
 		DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
@@ -650,7 +648,7 @@ race_lost:
 		{
 			RECTMENU_ClearInput();
 			RECTMENU_Show(&gameMenuRetryExit);
-			GAME_MENU_READY |= AA_MENU_READY_FLAG;
+			menuReadyToPass |= AA_MENU_READY_FLAG;
 		}
 	}
 }
@@ -722,9 +720,9 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 	{
 		// Assume race ended 110 frames ago
 		driver->framesSinceRaceEnded_forThisDriver = AA_TIME_DISPLAY_SKIP_FRAME;
-		GAME_FRAMES_SINCE_RACE_ENDED = AA_TIME_DISPLAY_SKIP_FRAME;
+		framesSinceRaceEnded = AA_TIME_DISPLAY_SKIP_FRAME;
 
-		gameNumIconsEOR = gGT->numPlyrCurrGame + gGT->numBotsNextGame;
+		numIconsEOR = gGT->numPlyrCurrGame + gGT->numBotsNextGame;
 
 		// clear gamepad input (for menus)
 		RECTMENU_ClearInput();

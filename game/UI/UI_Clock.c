@@ -210,8 +210,8 @@ clockDigitsReady:
 	else
 	{
 		// String for amount of time in lap
-		GAME_SDATA_NAME(raceClockStr)[0] = minutesOnes + '0';
-		totalTimeString = GAME_SDATA_NAME(raceClockStr);
+		raceClockStr[0] = minutesOnes + '0';
+		totalTimeString = raceClockStr;
 		UI_RACE_CLOCK_WRITE_SECOND_DIGITS(totalTimeString, 2);
 	}
 
@@ -317,8 +317,8 @@ clockDigitsReady:
 		// source fields are signed words, but retail reads only their low bytes.
 		relicFirstChar = (u8)relicTime_1min + '0';
 		relicSecondChar = (u8)relicTime_10sec + '0';
-		GAME_SDATA_NAME(raceClockStr)[0] = relicFirstChar;
-		relicTimeString = GAME_SDATA_NAME(raceClockStr);
+		raceClockStr[0] = relicFirstChar;
+		relicTimeString = raceClockStr;
 		relicFirstChar = (u8)relicTime_1sec + '0';
 		relicTimeString[2] = relicSecondChar;
 		relicTimeString[3] = relicFirstChar;
@@ -371,7 +371,7 @@ clockDigitsReady:
 		{
 			if ((lapRow <= (s32)lapIndex) && (lapRow < GAME_TRACKER->numLaps))
 			{
-				char *lapLabelText = GAME_SDATA_NAME(s_Ln);
+				char *lapLabelText = s_Ln;
 #ifdef CTR_NATIVE
 				struct GameTracker *gGT = GAME_TRACKER;
 
@@ -430,7 +430,7 @@ clockDigitsReady:
 					// DAT_8008d510
 					// %d
 
-					sprintf(lapNumberText, GAME_SDATA_NAME(s_int), lapNumber);
+					sprintf(lapNumberText, s_int, lapNumber);
 					lapTextHeight = GAME_DATA_NAME(font_charPixHeight);
 					lapTextHeight += lapFontType;
 					lapTextFlags = JUSTIFY_RIGHT | RED;

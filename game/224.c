@@ -69,7 +69,7 @@ void TT_EndEvent_DisplayTime(s32 paramX, s16 paramY, u32 raceClockFlags)
 
 	// === Naughty Dog Bug ===
 	// Start and End is the same
-	UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), startX, paramY, endX, paramY, GAME_FRAMES_SINCE_RACE_ENDED, TT_LERP_FRAMES);
+	UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), startX, paramY, endX, paramY, framesSinceRaceEnded, TT_LERP_FRAMES);
 
 	DecalFont_DrawLine(lngStrings[LNG_YOUR_TIME], paramX, ((u32)pos.y - 0x4c), FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
@@ -137,7 +137,7 @@ void TT_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 		scoreEntries = GAME_PROGRESS.highScoreTracks[GAME_TRACKER->levelID].scoreEntry[scoreModeCopy];
 
 		// NOTE(aalhendi): Retail passes identical start and end points.
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), startX, startYCopy, startX, startYCopy, GAME_FRAMES_SINCE_RACE_ENDED, TT_LERP_FRAMES);
+		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), startX, startYCopy, startX, startYCopy, framesSinceRaceEnded, TT_LERP_FRAMES);
 
 		rowIndex = 0;
 		scoreEntryOffset = sizeof(struct HighScoreEntry) * TT_HIGH_SCORE_FIRST_VISIBLE_ENTRY;
@@ -267,23 +267,23 @@ void TT_EndEvent_DrawMenu(void)
 		gameProgress->unlocks[0] |= UNLOCK_TROPY;
 	}
 
-	if (GAME_FRAMES_SINCE_RACE_ENDED < TT_RESULT_MAX_FRAMES)
+	if (framesSinceRaceEnded < TT_RESULT_MAX_FRAMES)
 	{
-		GAME_FRAMES_SINCE_RACE_ENDED++;
+		framesSinceRaceEnded++;
 	}
 	else if ((GAME_TRACKER->gameModeEnd & NEW_HIGH_SCORE) == 0)
 	{
-		if ((GAME_FRAMES_SINCE_RACE_ENDED < TT_HIGH_SCORE_EXIT_DONE_FRAME) && ((GAME_MENU_READY & TT_MENU_READY_HIGH_SCORE_EXIT) != 0))
+		if ((framesSinceRaceEnded < TT_HIGH_SCORE_EXIT_DONE_FRAME) && ((menuReadyToPass & TT_MENU_READY_HIGH_SCORE_EXIT) != 0))
 		{
-			GAME_FRAMES_SINCE_RACE_ENDED++;
+			framesSinceRaceEnded++;
 		}
-		else if (GAME_FRAMES_SINCE_RACE_ENDED < TT_HIGH_SCORE_EXIT_START_FRAME)
+		else if (framesSinceRaceEnded < TT_HIGH_SCORE_EXIT_START_FRAME)
 		{
-			GAME_FRAMES_SINCE_RACE_ENDED++;
+			framesSinceRaceEnded++;
 		}
 	}
 
-	elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
+	elapsedFrames = framesSinceRaceEnded;
 
 	if (elapsedFrames > TT_RESULT_MAX_FRAMES)
 	{
@@ -297,7 +297,7 @@ void TT_EndEvent_DrawMenu(void)
 		goto draw_race_clock;
 	}
 
-	elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
+	elapsedFrames = framesSinceRaceEnded;
 	if (elapsedFrames >= TT_NEW_HIGH_SCORE_START_FRAME + 1)
 	{
 		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x264, 122, 0x100, 122, elapsedFrames - TT_NEW_HIGH_SCORE_START_FRAME, TT_LERP_FRAMES);
@@ -320,7 +320,7 @@ void TT_EndEvent_DrawMenu(void)
 
 		// NOTE(aalhendi): Retail carries each banner's frame snapshot through
 		// its lerp setup; keeping the lifetimes local reproduces that schedule.
-		messageFrames = GAME_FRAMES_SINCE_RACE_ENDED;
+		messageFrames = framesSinceRaceEnded;
 		if (messageFrames >= TT_NEW_BEST_LAP_START_FRAME + 1)
 		{
 			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x64, 142, 0x100, 142, messageFrames - TT_NEW_BEST_LAP_START_FRAME, TT_LERP_FRAMES);
@@ -350,7 +350,7 @@ void TT_EndEvent_DrawMenu(void)
 	{
 		s32 messageFrames;
 
-		messageFrames = GAME_FRAMES_SINCE_RACE_ENDED;
+		messageFrames = framesSinceRaceEnded;
 		if (messageFrames >= TT_NTROPY_MESSAGE_START_FRAME + 1)
 		{
 			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x264, 162, 0x100, 162, messageFrames - TT_NTROPY_MESSAGE_START_FRAME, TT_LERP_FRAMES);
@@ -374,13 +374,13 @@ void TT_EndEvent_DrawMenu(void)
 	}
 
 draw_result_time:
-	UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x64, 90, 0x100, 90, GAME_FRAMES_SINCE_RACE_ENDED - TT_RACE_CLOCK_HOLD_FRAMES, TT_LERP_FRAMES);
+	UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x64, 90, 0x100, 90, framesSinceRaceEnded - TT_RACE_CLOCK_HOLD_FRAMES, TT_LERP_FRAMES);
 	TT_EndEvent_DisplayTime(pos.x, pos.y, flags_timeTrialEndOfRace);
 	DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 
 	if ((AnyPlayerTap & TT_CONFIRM_BUTTON_MASK) != 0)
 	{
-		GAME_FRAMES_SINCE_RACE_ENDED = TT_HIGH_SCORE_MENU_START_FRAME;
+		framesSinceRaceEnded = TT_HIGH_SCORE_MENU_START_FRAME;
 	}
 
 	goto show_menu;
@@ -415,7 +415,7 @@ draw_high_scores:
 		{
 			s32 highScoreElapsedFrames;
 
-			highScoreElapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
+			highScoreElapsedFrames = framesSinceRaceEnded;
 			if (highScoreElapsedFrames >= TT_HIGH_SCORE_EXIT_START_FRAME + 1)
 			{
 				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x180, 0x82, 0x296, 0x82, highScoreElapsedFrames - TT_HIGH_SCORE_EXIT_START_FRAME, TT_LERP_FRAMES);
@@ -429,17 +429,17 @@ draw_high_scores:
 		TT_EndEvent_DisplayTime(pos.x, pos.y, flags_timeTrialEndOfRace);
 		DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 
-		if (((AnyPlayerTap & TT_CONFIRM_BUTTON_MASK) != 0) && (GAME_FRAMES_SINCE_RACE_ENDED < TT_HIGH_SCORE_EXIT_START_FRAME + 1))
+		if (((AnyPlayerTap & TT_CONFIRM_BUTTON_MASK) != 0) && (framesSinceRaceEnded < TT_HIGH_SCORE_EXIT_START_FRAME + 1))
 		{
-			GAME_FRAMES_SINCE_RACE_ENDED = TT_HIGH_SCORE_EXIT_START_FRAME;
-			GAME_MENU_READY |= TT_MENU_READY_HIGH_SCORE_EXIT;
+			framesSinceRaceEnded = TT_HIGH_SCORE_EXIT_START_FRAME;
+			menuReadyToPass |= TT_MENU_READY_HIGH_SCORE_EXIT;
 		}
 	}
 
 show_menu:
-	if (((GAME_MENU_READY & TT_MENU_READY_SHOW_MENU) == 0) && (GAME_FRAMES_SINCE_RACE_ENDED >= TT_FINAL_MENU_START_FRAME))
+	if (((menuReadyToPass & TT_MENU_READY_SHOW_MENU) == 0) && (framesSinceRaceEnded >= TT_FINAL_MENU_START_FRAME))
 	{
-		GAME_MENU_READY = (GAME_MENU_READY | TT_MENU_READY_SHOW_MENU) & ~TT_MENU_READY_HIGH_SCORE_EXIT;
+		menuReadyToPass = (menuReadyToPass | TT_MENU_READY_SHOW_MENU) & ~TT_MENU_READY_HIGH_SCORE_EXIT;
 		flags_timeTrialEndOfRace = 0;
 
 		if (boolGhostTooBigToSave == 0)

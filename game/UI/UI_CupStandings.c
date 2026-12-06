@@ -145,27 +145,27 @@ void UI_CupStandings_InputAndDraw(void)
 			GAME_TRACKER->renderFlags &= RENDER_FLAG_CHECKERED_FLAG;
 		}
 		{
-			s32 currentFrame = sdata->framesSinceRaceEnded;
+			s32 currentFrame = framesSinceRaceEnded;
 			if (currentFrame < UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME ||
-			    ((sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_OVERALL_POINTS) != 0 && currentFrame < UI_CUP_STANDINGS_OVERALL_HOLD_FRAME))
+			    ((menuReadyToPass & UI_CUP_STANDINGS_PAGE_OVERALL_POINTS) != 0 && currentFrame < UI_CUP_STANDINGS_OVERALL_HOLD_FRAME))
 			{
-				sdata->framesSinceRaceEnded = currentFrame + 1;
+				framesSinceRaceEnded = currentFrame + 1;
 			}
 		}
 	}
 
-	if ((sdata->framesSinceRaceEnded < UI_CUP_STANDINGS_QUICK_SKIP_FRAME) &&
+	if ((framesSinceRaceEnded < UI_CUP_STANDINGS_QUICK_SKIP_FRAME) &&
 
 	    // If you press Cross or Circle
 	    ((AnyPlayerTap & UI_CUP_STANDINGS_CONFIRM_BUTTONS) != 0))
 	{
-		sdata->framesSinceRaceEnded = UI_CUP_STANDINGS_QUICK_SKIP_FRAME;
-		sdata->numIconsEOR = GAME_TRACKER->numPlyrCurrGame + GAME_TRACKER->numBotsNextGame;
-		CTR_PSX_OBSERVE_MEMORY(sdata->numIconsEOR);
+		framesSinceRaceEnded = UI_CUP_STANDINGS_QUICK_SKIP_FRAME;
+		numIconsEOR = GAME_TRACKER->numPlyrCurrGame + GAME_TRACKER->numBotsNextGame;
+		CTR_PSX_OBSERVE_MEMORY(numIconsEOR);
 		RECTMENU_ClearInput();
 	}
 
-	if ((sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
+	if ((menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
 	{
 		pageEnterY = -UI_CUP_STANDINGS_PANEL_MOVE_Y;
 		pageExitY = UI_CUP_STANDINGS_TITLE_Y;
@@ -179,7 +179,7 @@ void UI_CupStandings_InputAndDraw(void)
 
 
 	{
-		s32 currentFrame = sdata->framesSinceRaceEnded;
+		s32 currentFrame = framesSinceRaceEnded;
 		if (currentFrame > UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME)
 		{
 			UI_Lerp2D_Linear(drawPos, UI_CUP_STANDINGS_TITLE_CENTER_X, UI_CUP_STANDINGS_TITLE_Y, UI_CUP_STANDINGS_TITLE_END_X, pageExitY,
@@ -192,7 +192,7 @@ void UI_CupStandings_InputAndDraw(void)
 		}
 	}
 
-	if ((sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
+	if ((menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
 	{
 		DecalFont_DrawLine(lngStrings[GAME_LEVEL_METADATA[GAME_TRACKER->levelID].name_LNG], drawPos[0], drawPos[1] + UI_CUP_STANDINGS_TITLE_Y_OFFSET, FONT_BIG,
 		                   JUSTIFY_CENTER | ORANGE);
@@ -228,20 +228,20 @@ void UI_CupStandings_InputAndDraw(void)
 	DecalFont_DrawLine(trackText, drawPos[0], drawPos[1] + UI_CUP_STANDINGS_TRACK_TEXT_Y_OFFSET, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
 
 	{
-		s32 currentFrame = sdata->framesSinceRaceEnded;
+		s32 currentFrame = framesSinceRaceEnded;
 		if (currentFrame == (currentFrame / UI_CUP_STANDINGS_ICON_REVEAL_STEP_FRAMES) * UI_CUP_STANDINGS_ICON_REVEAL_STEP_FRAMES)
 		{
-			s32 iconCount = sdata->numIconsEOR;
-			u16 previousIconCount = sdata->numIconsEOR;
+			s32 iconCount = numIconsEOR;
+			u16 previousIconCount = numIconsEOR;
 			if (iconCount < numDrivers)
-				sdata->numIconsEOR = previousIconCount + 1;
+				numIconsEOR = previousIconCount + 1;
 		}
 	}
 
 
 	CTR_PSX_OBSERVE_VALUE(numDrivers);
 	{
-		s32 initialIconCount = sdata->numIconsEOR;
+		s32 initialIconCount = numIconsEOR;
 		i = 0;
 		if (initialIconCount > 0)
 		{
@@ -313,7 +313,7 @@ void UI_CupStandings_InputAndDraw(void)
 			HaveIconTargetPos:
 
 			{
-				s32 currentFrame = sdata->framesSinceRaceEnded;
+				s32 currentFrame = framesSinceRaceEnded;
 				if (currentFrame > UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME)
 				{
 					UI_Lerp2D_Linear(drawPos, iconTargetX, iconTargetY, UI_CUP_STANDINGS_TITLE_START_X, iconTargetY,
@@ -327,18 +327,18 @@ void UI_CupStandings_InputAndDraw(void)
 			}
 
 				// %d
-				sprintf(ordinalText, GAME_SDATA_NAME(s_int), i + 1);
+			sprintf(ordinalText, s_int, i + 1);
 
-				DecalFont_DrawLine(ordinalText, drawPos[0] + UI_CUP_STANDINGS_PLACE_TEXT_X_OFFSET, drawPos[1] + UI_CUP_STANDINGS_PLACE_TEXT_Y_OFFSET,
-				                   FONT_SMALL, RED);
+			DecalFont_DrawLine(ordinalText, drawPos[0] + UI_CUP_STANDINGS_PLACE_TEXT_X_OFFSET, drawPos[1] + UI_CUP_STANDINGS_PLACE_TEXT_Y_OFFSET, FONT_SMALL,
+				               RED);
 
-				// If this is the first screen of cup standings,
-				// where you see just amount of points added
-				if ((sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
-				{
-					// get driver in order of race rank (for one track)
-					d = GAME_TRACKER->driversInRaceOrder[i];
-				}
+			// If this is the first screen of cup standings,
+			// where you see just amount of points added
+			if ((menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
+			{
+				// get driver in order of race rank (for one track)
+				d = GAME_TRACKER->driversInRaceOrder[i];
+			}
 
 				// if this is not the first page,
 				// so now you see total points of drivers
@@ -365,7 +365,7 @@ void UI_CupStandings_InputAndDraw(void)
 				// where you see just amount of points added
 				{
 					char *pointTextOut = pointsText;
-					if ((sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
+					if ((menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
 					{
 						s32 awardedPoints;
 						CTR_PSX_KEEP_VALUE_RELAXED(pointTextOut);
@@ -385,7 +385,7 @@ void UI_CupStandings_InputAndDraw(void)
 							pointTextOut = pointsText;
 						}
 
-						sprintf(pointTextOut, GAME_SDATA_NAME(s_additionInt), awardedPoints);
+						sprintf(pointTextOut, s_additionInt, awardedPoints);
 					}
 
 					// if this is not the first page,
@@ -395,7 +395,7 @@ void UI_CupStandings_InputAndDraw(void)
 						// The amount of points that each player has, in a cup
 						s32 *cupRanks = GAME_DATA_NAME(cupPositionPerPlayer);
 						CTR_PSX_KEEP_VALUE(cupRanks);
-						sprintf(pointTextOut, GAME_SDATA_NAME(s_longInt), CTR_PRINTF_PSX_LONG(GAME_TRACKER->cup.points[cupRanks[i]]));
+						sprintf(pointTextOut, s_longInt, CTR_PRINTF_PSX_LONG(GAME_TRACKER->cup.points[cupRanks[i]]));
 					}
 				}
 
@@ -404,15 +404,15 @@ void UI_CupStandings_InputAndDraw(void)
 				DecalFont_DrawLine(pointsText, drawPos[0] + UI_CUP_STANDINGS_POINTS_TEXT_X_OFFSET, drawPos[1] + UI_CUP_STANDINGS_POINTS_TEXT_Y_OFFSET, FONT_BIG,
 				                   PERIWINKLE);
 				i++;
-			} while (i < sdata->numIconsEOR);
+			} while (i < numIconsEOR);
 		}
 	}
 
 	// If this is the first screen of cup standings,
 	// where you see just amount of points added
-	if ((sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
+	if ((menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
 	{
-		s32 currentFrame = sdata->framesSinceRaceEnded;
+		s32 currentFrame = framesSinceRaceEnded;
 		// fly-in interpolation
 		UI_Lerp2D_Linear(drawPos, UI_CUP_STANDINGS_PANEL_X, pageEnterY, UI_CUP_STANDINGS_PANEL_X, UI_CUP_STANDINGS_PANEL_Y, currentFrame,
 		                 UI_CUP_STANDINGS_LERP_FRAMES);
@@ -421,7 +421,7 @@ void UI_CupStandings_InputAndDraw(void)
 	// if it's not...
 	else
 	{
-		s32 currentFrame = sdata->framesSinceRaceEnded;
+		s32 currentFrame = framesSinceRaceEnded;
 		if (currentFrame > UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME)
 		{
 			UI_Lerp2D_Linear(drawPos, UI_CUP_STANDINGS_PANEL_X, UI_CUP_STANDINGS_PANEL_Y, UI_CUP_STANDINGS_PANEL_X, pageExitY,
@@ -444,12 +444,12 @@ void UI_CupStandings_InputAndDraw(void)
 
 	// Timer
 	{
-		s32 currentFrame = sdata->framesSinceRaceEnded;
+		s32 currentFrame = framesSinceRaceEnded;
 		if (currentFrame >= UI_CUP_STANDINGS_DONE_FRAME)
 		{
-			sdata->numIconsEOR = 1;
-			sdata->framesSinceRaceEnded = 0;
-			wasTrackPointsPage = sdata->menuReadyToPass;
+			numIconsEOR = 1;
+			framesSinceRaceEnded = 0;
+			wasTrackPointsPage = menuReadyToPass;
 			{
 				u32 clearedFlags = wasTrackPointsPage;
 				clearedFlags &= ~UI_CUP_STANDINGS_MENU_READY_END_OPTIONS;
@@ -460,7 +460,7 @@ void UI_CupStandings_InputAndDraw(void)
 
 			// Proceed from end-of-race menu to Track Standings,
 			// where you see how many points are added just for this race
-			sdata->menuReadyToPass = nextMenuReadyFlags;
+			menuReadyToPass = nextMenuReadyFlags;
 			CTR_PSX_KEEP_VALUE(nextMenuReadyFlags);
 
 			// If the "4" flag was not enabled till just now,
@@ -469,7 +469,7 @@ void UI_CupStandings_InputAndDraw(void)
 			{
 				struct GameTracker *awardTracker;
 				nextMenuReadyFlags |= UI_CUP_STANDINGS_PAGE_TRACK_POINTS;
-				sdata->menuReadyToPass = nextMenuReadyFlags;
+				menuReadyToPass = nextMenuReadyFlags;
 				awardTracker = GAME_TRACKER;
 				if (awardTracker->numBotsNextGame == 0)
 				{
@@ -529,7 +529,7 @@ void UI_CupStandings_InputAndDraw(void)
 
 				nextTrackTracker = GAME_TRACKER;
 				previousCupTrack = nextTrackTracker->cup.trackIndex;
-				sdata->menuReadyToPass &= ~UI_CUP_STANDINGS_PAGE_TRACK_POINTS;
+				menuReadyToPass &= ~UI_CUP_STANDINGS_PAGE_TRACK_POINTS;
 
 				// Increment Track Number by 1 (0-3 in the cup)
 				cupTrack = previousCupTrack + 1;
@@ -703,21 +703,21 @@ void UI_CupStandings_InputAndDraw(void)
 			        (UI_CUP_STANDINGS_PRESS_PROMPT_FRAME < currentFrame) &&
 
 			        // If you are not in overall Cup standings
-			        ((sdata->menuReadyToPass & UI_CUP_STANDINGS_PAGE_OVERALL_POINTS) == 0)) &&
+			        ((menuReadyToPass & UI_CUP_STANDINGS_PAGE_OVERALL_POINTS) == 0)) &&
 			    (DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], UI_CUP_STANDINGS_PRESS_X, UI_CUP_STANDINGS_PRESS_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE),
 
 			     // If you press Cross or Circle
 			     (AnyPlayerTap & UI_CUP_STANDINGS_CONFIRM_BUTTONS) != 0))
 			{
 				// Timer
-				sdata->framesSinceRaceEnded = UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME;
+				framesSinceRaceEnded = UI_CUP_STANDINGS_PAGE_TRANSITION_FRAME;
 
 				// Proceed from Track standings to overall Cup standings,
 				// where you see how many points each driver has overall
-				sdata->menuReadyToPass = sdata->menuReadyToPass | UI_CUP_STANDINGS_PAGE_OVERALL_POINTS;
+				menuReadyToPass = menuReadyToPass | UI_CUP_STANDINGS_PAGE_OVERALL_POINTS;
 
 				// clear gamepad input (for menus)
-				CTR_PSX_OBSERVE_MEMORY(sdata->menuReadyToPass);
+				CTR_PSX_OBSERVE_MEMORY(menuReadyToPass);
 				RECTMENU_ClearInput();
 			}
 		}

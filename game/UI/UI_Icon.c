@@ -1,5 +1,37 @@
 #include <common.h>
 
+char s_token[8] CTR_PSX_MATCH_SECTION(".data.uiHudInstanceNames") = "token";
+char s_relic1[8] CTR_PSX_MATCH_SECTION(".data.uiHudInstanceNames") = "relic1";
+char s_key1[8] CTR_PSX_MATCH_SECTION(".data.uiHudInstanceNames") = "key1";
+char s_trophy1[8] CTR_PSX_MATCH_SECTION(".data.uiHudInstanceNames") = "trophy1";
+char s_big1[8] CTR_PSX_MATCH_SECTION(".data.uiHudInstanceNames") = "big1";
+char s_hudc[8] CTR_PSX_MATCH_SECTION(".data.uiHudInstanceNames") = "hudc";
+char s_hudt[8] CTR_PSX_MATCH_SECTION(".data.uiHudInstanceNames") = "hudt";
+char s_hudr[8] CTR_PSX_MATCH_SECTION(".data.uiHudInstanceNames") = "hudr";
+s32 unknownWhatThisIs CTR_PSX_MATCH_SECTION(".data.unknownWhatThisIs") = 0x908000;
+char raceClockStr[8] CTR_PSX_MATCH_SECTION(".data.uiFormatStrings1") = " :  :  ";
+char s_Ln[4] CTR_PSX_MATCH_SECTION(".data.uiFormatStrings1") = "l ";
+char s_int[4] CTR_PSX_MATCH_SECTION(".data.uiFormatStrings1") = "%d";
+char s_intDividing[8] CTR_PSX_MATCH_SECTION(".data.uiFormatStrings1") = "%d/%d";
+char s_printDividing[4] CTR_PSX_MATCH_SECTION(".data.uiFormatStrings1") = " / ";
+char s_longInt[4] CTR_PSX_MATCH_SECTION(".data.uiFormatStrings1") = "%ld";
+char s_spacebar[4] CTR_PSX_MATCH_SECTION(".data.uiFormatStrings1") = " ";
+char s_x[4] CTR_PSX_MATCH_SECTION(".data.uiFormatStrings1") = "x";
+char s_subtractLongInt[8] CTR_PSX_MATCH_SECTION(".data.uiFormatStrings2") = "-%ld";
+char s_additionLongInt[8] CTR_PSX_MATCH_SECTION(".data.uiFormatStrings2") = "+%ld";
+char s_subtractInt[4] CTR_PSX_MATCH_SECTION(".data.uiFormatStrings2") = "-%d";
+char s_999[8] CTR_PSX_MATCH_SECTION(".data.uiFormatStrings2") = "999 ";
+char s_intSpace[4] CTR_PSX_MATCH_SECTION(".data.uiFormatStrings2") = "%d ";
+char s_uiStr[4] CTR_PSX_MATCH_SECTION(".data.uiFormatStrings2") = "%s";
+RECT multiplayerWumpaHud2P[1] CTR_PSX_MATCH_SECTION(".data.multiplayerWumpaHud2P") = {{0x3e0, 0x180, 0x20, 0x18}};
+RECT multiplayerWumpaHud3P4P[1] CTR_PSX_MATCH_SECTION(".data.multiplayerWumpaHud3P4P") = {{0x320, 0x100, 0x20, 0x18}};
+char s_additionInt[4] CTR_PSX_MATCH_SECTION(".data.s_additionInt") = "+%d";
+
+CTR_STATIC_ASSERT(sizeof(raceClockStr) == 8);
+CTR_STATIC_ASSERT(sizeof(s_Ln) == 4);
+CTR_STATIC_ASSERT(sizeof(s_printDividing) == 4);
+CTR_STATIC_ASSERT(sizeof(s_spacebar) == 4);
+
 s32 wumpaShineTheta CTR_PSX_MATCH_SECTION(".sbss.wumpaShineTheta") = 0;
 s32 wumpaShineResult CTR_PSX_MATCH_SECTION(".sbss.wumpaShineResult") = 0;
 u8 wumpaShineColor1[3][4] CTR_PSX_MATCH_SECTION(".sbss.wumpaShineColor1") = {{0}};

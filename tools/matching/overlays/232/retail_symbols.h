@@ -81,7 +81,6 @@
 #define AH_WARP_LIGHT_TOKEN        ah_warpLightToken
 #define AH_WARP_BATTLE_OFFSETS     ah_warpBattleOffsets
 #define AH_WARP_NEAREST_ID         ah_warpNearestID
-#define AH_WARP_MENU_OPENED        ah_warpMenuOpened
 #define AH_WARP_MENU               ah_warpMenu
 #define AH_WARP_BATTLE_TIMES       ah_warpBattleTimes
 #define AH_WARP_CUP_TRACKS         ah_warpCupTracks
@@ -97,7 +96,6 @@ extern __typeof__(D232.lightDirRelic) ah_warpLightRelic asm("D232+32");
 extern __typeof__(D232.lightDirToken) ah_warpLightToken asm("D232+64");
 extern __typeof__(R232.battleTrackPurpleTokenOffset) ah_warpBattleOffsets asm("R232");
 extern __typeof__(D232.levelID) ah_warpNearestID asm("D232+170");
-extern __typeof__(sdata->boolOpenTokenRelicMenu) ah_warpMenuOpened asm("sdata_static+1348");
 extern __typeof__(D232.menuTokenRelic) ah_warpMenu asm("D232+116");
 extern __typeof__(D232.battleCrystalEventTime) ah_warpBattleTimes asm("D232+172");
 extern __typeof__(data.advCupTrackIDs) ah_warpCupTracks asm("data+14084");

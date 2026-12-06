@@ -13,8 +13,8 @@ void UI_RenderFrame_Wumpa3D_2P3P4P(struct GameTracker *gGT)
 	s32 halfOffset;
 
 	viewport = &viewport2P;
-	viewport2P = GAME_WUMPA_HUD_VIEWPORT_2P;
-	viewport3P4P = GAME_WUMPA_HUD_VIEWPORT_3P4P;
+	viewport2P = multiplayerWumpaHud2P[0];
+	viewport3P4P = multiplayerWumpaHud3P4P[0];
 	if (initialGT->numPlyrCurrGame >= 3)
 	{
 		viewport = &viewport3P4P;
@@ -22,7 +22,7 @@ void UI_RenderFrame_Wumpa3D_2P3P4P(struct GameTracker *gGT)
 
 	// NOTE(aalhendi): UI_INSTANCE_InitAll publishes the push buffer here,
 	// not in the adjacent ptrFruitDisp instance slot.
-	wumpaPushBuffer = (struct PushBuffer *)(u32)GAME_SDATA_NAME(ptrPushBufferUI);
+	wumpaPushBuffer = (struct PushBuffer *)(u32)ptrPushBufferUI;
 	if (wumpaPushBuffer != NULL)
 	{
 		struct PushBuffer *texturePushBuffer;
@@ -37,7 +37,7 @@ void UI_RenderFrame_Wumpa3D_2P3P4P(struct GameTracker *gGT)
 		halfHeight = (viewport->h >> 1) - 0x6c;
 		posY = viewportY + halfHeight;
 		PushBuffer_SetDrawEnv_DecalMP(wumpaPushBuffer->renderBucketOTRangeEnd, initialGT->backBuffer, viewport, posX, posY, 0, 0, 0, 0, 1);
-		texturePushBuffer = (struct PushBuffer *)(u32)GAME_SDATA_NAME(ptrPushBufferUI);
+		texturePushBuffer = (struct PushBuffer *)(u32)ptrPushBufferUI;
 		textureStart = texturePushBuffer->ptrOT;
 		if (textureStart != NULL)
 		{
@@ -81,9 +81,9 @@ void UI_RenderFrame_Wumpa3D_2P3P4P(struct GameTracker *gGT)
 		posY = playerHud[UI_HUD_SLOT_FRUIT_MODEL].y;
 		// NOTE(aalhendi): Keep the one-use sums separate from the reused
 		// coordinates; their lifetimes preserve retail allocation and scheduling.
-		positionSumX = posX + ((struct PushBuffer *)(u32)GAME_SDATA_NAME(ptrPushBufferUI))->rect.x;
+		positionSumX = posX + ((struct PushBuffer *)(u32)ptrPushBufferUI)->rect.x;
 		posX = positionSumX - (viewport->w >> 1);
-		positionSumY = posY + ((struct PushBuffer *)(u32)GAME_SDATA_NAME(ptrPushBufferUI))->rect.y;
+		positionSumY = posY + ((struct PushBuffer *)(u32)ptrPushBufferUI)->rect.y;
 		posY = positionSumY - (viewport->h >> 1);
 		prim = (POLY_FT4 *)current->backBuffer->primMem.cursor;
 		setlen(prim, 9);

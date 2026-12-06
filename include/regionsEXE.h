@@ -2837,97 +2837,13 @@ struct sData
 	// 8008d4ac
 	char str_underscore[4];
 
-
-	// 8008d4b0
-	// check if CTR Token/Relic adv menu is open or not
-	int boolOpenTokenRelicMenu;
-
-	// 8008d4b4 -- ptr to 8009ad18 (pushBuffer) for multiplayer wumpa
-	int ptrPushBufferUI;
-
-	// 8008d4b8
-	int ptrFruitDisp; // should maybe be `struct Instance*` instead of `int`?
-
-	// 8008d4bc
-	int menuReadyToPass;
-
-	// 8008d4c0
-	char s_token[8];
-	char s_relic1[8];
-	char s_key1[8];
-	char s_trophy1[8];
-	char s_big1[8];
-	char s_hudc[8];
-	char s_hudt[8];
-	char s_hudr[8];
-
-	// 8008d500
-	int unknownWhatThisIs;
-
-	// 8008d504
-	// for non-7lap-races up to 9:59:99
-	char raceClockStr[8];
-
-	char s_Ln[4]; // L1, L2, L3...
-
-
-	char s_int[4];         // %d
-	char s_intDividing[8]; // %d/%d
-	char s_printDividing[4];
-	char s_longInt[4];
-	char s_spacebar[4];
-	char s_x[4]; // for wumpa counter
-
-	// 8008d52c
-	int framesSinceRaceEnded;
-
-	// 8008d530
-
-	// same stuff, different order
-	char s_subtractLongInt[8];
-	char s_additionLongInt[8];
-	char s_subtractInt[4];
-	char s_999[8];
-	char s_intSpace[4];
-	char s_str[4];
-
-	// 8008d554
-	// 2P and 3P/4P render-to-texture viewports
-	RECT multiplayerWumpaHudData[2];
-
-	// 8008d564
-	struct
-	{
-		// 8008d564
-		// one byte per player
-		// Battle and VS
-		char boolPressX[4];
-
-		// 8008d568
-		// Normal 3P/4P positions are copied from retail data,
-		// while 2P positions are stored in RAM.
-		SVec2 textPos2P[2];
-
-	} Battle_EndOfRace;
-
-	// 8008d570
-	// end of race Arcade Adventure
-	// counts 1 - 8 over a few seconds
-	s16 numIconsEOR;
-
-	// 8008d572
-	s16 unknown_8d572;
-
-	// 8d574
-	char s_additionInt[4];
-
 // This prevents the EXE file from getting
 // bloated with zeros, bss gets zero'd from
 // entry function of the game
 #ifndef NO_BSS
 
-	// 8008d578..8008d667: extracted to TakeCupProgress.c / Vector.c / Vehicle/*.c
-	u8 pad_8008d578_cupVectorVehSdata[0xf0];
+	// 8008d4b0..8008d667: extracted to UI_*.c / TakeCupProgress.c / Vector.c / Vehicle/*.c
+	u8 pad_8008d4b0_uiCupVectorVehSdata[0x1b8];
 
 	// BSS is still addressed by $gp,
 	// so they share SDATA struct,
@@ -3281,11 +3197,6 @@ CTR_STATIC_ASSERT(sizeof(struct MetaDataCHAR) == 0x10);
 CTR_STATIC_ASSERT(offsetof(struct MetaDataCHAR, iconID) == 0x8);
 CTR_STATIC_ASSERT(sizeof(((struct MetaDataCHAR *)0)->iconID) == 0x2);
 CTR_STATIC_ASSERT(offsetof(struct MetaDataCHAR, engineID) == 0xc);
-CTR_STATIC_ASSERT(offsetof(struct sData, multiplayerWumpaHudData) == 0x5e8);
-CTR_STATIC_ASSERT(offsetof(struct sData, Battle_EndOfRace) == 0x5f8);
-CTR_STATIC_ASSERT(offsetof(struct sData, numIconsEOR) == 0x604);
-CTR_STATIC_ASSERT(sizeof(((struct sData *)0)->numIconsEOR) == 0x2);
-CTR_STATIC_ASSERT(offsetof(struct sData, s_additionInt) == 0x608);
 
 // OVR1
 // 8009f6fc - 800a0cb8

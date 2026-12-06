@@ -90,7 +90,7 @@ void UI_DrawRankedDrivers(void)
 
 	if (initialTracker->numPlyrCurrGame == 1)
 	{
-		char *rankText = GAME_SDATA_NAME(s_spacebar);
+		char *rankText = s_spacebar;
 		register u8 *damageChannels CTR_PSX_REGISTER("$23");
 		s32 driverIndex;
 		s16 visibleRankCount;
