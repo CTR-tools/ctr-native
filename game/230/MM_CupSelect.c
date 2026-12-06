@@ -105,7 +105,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 				return;
 			}
 
-			if (g_config.customCups && (GAME_TRACKER->gameMode1 & ARCADE_MODE) != 0)
+			if (g_config.customCups)
 			{
 				MM_CustomCupSelect_EnterKind(0);
 				RECTMENU_ClearInput();
