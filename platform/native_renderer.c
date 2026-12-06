@@ -798,13 +798,13 @@ internal void NativeRenderer_InitialisePSXShaders(void);
 internal void NativeRenderer_InitRG8LUT(void);
 internal void NativeRenderer_Ortho2D(float left, float right, float bottom, float top, float znear, float zfar);
 internal void NativeRenderer_SetShader(const ShaderID shader);
+internal void NativeRenderer_InvalidateUniformCache(void);
 internal void NativeRenderer_SyncGpuVRAMToCPU(int x, int y, int w, int h);
 internal void NativeRenderer_ResolveVRAMRead(int x, int y, int w, int h);
 internal void NativeRenderer_GpuPackTextureToVRAM(TextureID sourceTexture, int x, int y, int w, int h, b32 flipY);
 
-global_variable GTEShader s_gteShader4;
-global_variable GTEShader s_gteShader8;
-global_variable GTEShader s_gteShader16;
+global_variable GTEShader s_gteShaderPsx;
+global_variable u32 s_clutStpEpoch;
 global_variable GTEShader s_gteShader32Rgba;
 
 GLint u_projectionLoc;
@@ -882,6 +882,24 @@ GLint u_viewPaletteLoc;
 	"		ivec2 dc = ivec2(mod(floor(v_ditherCoord), 4.0));\n"       \
 	"		color.xyz += vec3(c_dither[dc.x][dc.y] * v_texcoord.w);\n" \
 	"		return color;\n"                                           \
+	"	}\n"
+
+// All indexed formats in one program: the vertex's format picks the lookup, so a
+// run of polygons does not have to be split wherever the format changes.
+#define GPU_SAMPLE_TEXTURE_ALLBIT_FUNC                \
+	"	#define samplePSX samplePSX4\n"                  \
+	GPU_SAMPLE_TEXTURE_4BIT_FUNC                         \
+	"	#undef samplePSX\n"                               \
+	"	#define samplePSX samplePSX8\n"                  \
+	GPU_SAMPLE_TEXTURE_8BIT_FUNC                         \
+	"	#undef samplePSX\n"                               \
+	"	#define samplePSX samplePSX16\n"                 \
+	GPU_SAMPLE_TEXTURE_16BIT_FUNC                        \
+	"	#undef samplePSX\n"                               \
+	"	vec2 samplePSX(vec2 tc) {\n"                      \
+	"		if (v_format < 0.5) return samplePSX4(tc);\n"   \
+	"		if (v_format < 1.5) return samplePSX8(tc);\n"   \
+	"		return samplePSX16(tc);\n"                      \
 	"	}\n"
 
 #define GPU_ARRAY_FUNC "	float _idx2(vec2 array, int idx) { return array[idx]; }\n"
@@ -996,11 +1014,10 @@ GLint u_viewPaletteLoc;
 global_variable const char *gpu_shader_common = "	varying vec4 v_texcoord;\n"
                                                 "	noperspective varying vec4 v_color;\n"
                                                 "	noperspective varying vec2 v_ditherCoord;\n"
-                                                "	flat varying vec4 v_page_clut;\n";
+                                                "	flat varying vec4 v_page_clut;\n"
+                                                "	flat varying float v_format;\n";
 
-const char *gte_shader_4 = GPU_FRAGMENT_SAMPLE_SHADER(4);
-const char *gte_shader_8 = GPU_FRAGMENT_SAMPLE_SHADER(8);
-const char *gte_shader_16 = GPU_FRAGMENT_SAMPLE_SHADER(16);
+const char *gte_shader_psx = GPU_FRAGMENT_SAMPLE_SHADER(ALL);
 // Host textures mark texels without STP with NATIVE_RENDERER_RGBA_OPAQUE_ALPHA: they stay
 // opaque in semi-transparent draws, as on the PS1, while full alpha blends.
 const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
@@ -1038,6 +1055,7 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"		v_ditherCoord = a_position.xy;\n"                                                                           \
 	"		v_texcoord = a_texcoord;\n"                                                                                 \
 	"		v_texcoord.xy += a_extra.xy * 0.5;\n"                                                                       \
+	"		v_format = a_extra.z;\n"                                                                                    \
 	"		v_color = a_color;\n"                                                                                       \
 	"		v_color.xyz *= a_texcoord.z;\n"                                                                             \
 	"		v_page_clut.x = fract(a_page_clut.x / 16.0) * 1024.0;\n"                                                   \
@@ -1424,13 +1442,12 @@ internal void NativeRenderer_CompilePSXShader(GTEShader *sh, const char *source)
 	sh->disableDitherLoc = glGetUniformLocation(sh->shader, "disableDither");
 	sh->viewToneLoc = glGetUniformLocation(sh->shader, "viewTone");
 	sh->viewPaletteLoc = glGetUniformLocation(sh->shader, "viewPalette");
+	NativeRenderer_InvalidateUniformCache();
 }
 
 internal void NativeRenderer_InitialisePSXShaders(void)
 {
-	NativeRenderer_CompilePSXShader(&s_gteShader4, gte_shader_4);
-	NativeRenderer_CompilePSXShader(&s_gteShader8, gte_shader_8);
-	NativeRenderer_CompilePSXShader(&s_gteShader16, gte_shader_16);
+	NativeRenderer_CompilePSXShader(&s_gteShaderPsx, gte_shader_psx);
 	NativeRenderer_CompilePSXShader(&s_gteShader32Rgba, gte_shader_32_rgba);
 }
 
@@ -1572,6 +1589,7 @@ internal void NativeRenderer_InitRG8LUT(void)
 int NativeRenderer_InitialisePSX(void)
 {
 	SDL_memset(s_vram.cpuPixels, 0, sizeof(s_vram.cpuPixels));
+	s_clutStpEpoch++;
 	s_vram.cpuDirtyRects[0].x = 0;
 	s_vram.cpuDirtyRects[0].y = 0;
 	s_vram.cpuDirtyRects[0].w = VRAM_WIDTH;
@@ -1673,8 +1691,81 @@ int NativeRenderer_InitialisePSX(void)
 	return 1;
 }
 
+// Uniform values live in the program that owns them, so a remembered value only
+// stands while that program is the one in use. Splits mostly repeat the same state.
+enum UniformSlot
+{
+	UNIFORM_BILINEAR,
+	UNIFORM_DITHER,
+	UNIFORM_SEMITRANS_PASS,
+	UNIFORM_TEXTURE_OUTPUT_STP,
+	UNIFORM_DRAW_MASK_SET,
+	UNIFORM_VIEW_TONE,
+	UNIFORM_SLOT_COUNT,
+};
+
+typedef struct
+{
+	ShaderID program;
+	int value;
+} CachedUniform;
+
+enum
+{
+	ORTHO_ARGUMENT_COUNT = 6,
+};
+
+typedef struct
+{
+	ShaderID program;
+	float arguments[ORTHO_ARGUMENT_COUNT];
+} CachedOrtho;
+
+global_variable CachedUniform s_uniformCache[UNIFORM_SLOT_COUNT];
+global_variable CachedOrtho s_orthoCache;
+global_variable int s_polygonModeLine = -1;
+
+internal void NativeRenderer_InvalidateUniformCache(void)
+{
+	for (int i = 0; i < UNIFORM_SLOT_COUNT; i++)
+	{
+		s_uniformCache[i].program = (ShaderID)-1;
+	}
+	s_orthoCache.program = (ShaderID)-1;
+	s_polygonModeLine = -1;
+}
+
+internal void NativeRenderer_SetUniform1i(enum UniformSlot slot, GLint location, int value)
+{
+	CachedUniform *cached = &s_uniformCache[slot];
+
+	if (location < 0)
+	{
+		return;
+	}
+
+	const b32 programKnown = s_previousShader != (ShaderID)-1;
+	if (programKnown && cached->program == s_previousShader && cached->value == value)
+	{
+		return;
+	}
+
+	glUniform1i(location, value);
+	cached->program = programKnown ? s_previousShader : (ShaderID)-1;
+	cached->value = value;
+}
+
 internal void NativeRenderer_Ortho2D(float left, float right, float bottom, float top, float znear, float zfar)
 {
+	const float arguments[ORTHO_ARGUMENT_COUNT] = {left, right, bottom, top, znear, zfar};
+
+	if (s_previousShader != (ShaderID)-1 && s_orthoCache.program == s_previousShader && memcmp(s_orthoCache.arguments, arguments, sizeof(arguments)) == 0)
+	{
+		return;
+	}
+	s_orthoCache.program = s_previousShader;
+	memcpy(s_orthoCache.arguments, arguments, sizeof(arguments));
+
 	float a = 2.0f / (right - left);
 	float b = 2.0f / (top - bottom);
 	float c = 2.0f / (znear - zfar);
@@ -1782,40 +1873,18 @@ void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat, int allow
 	switch (texFormat)
 	{
 	case TF_4_BIT:
-		NativeRenderer_SetShader(s_gteShader4.shader);
-		u_bilinearFilterLoc = s_gteShader4.bilinearFilterLoc;
-		u_projectionLoc = s_gteShader4.projectionLoc;
-		u_texelSizeLoc = -1;
-		u_psxSemiTransPassLoc = s_gteShader4.psxSemiTransPassLoc;
-		u_psxDrawMaskSetLoc = s_gteShader4.psxDrawMaskSetLoc;
-		u_psxTextureOutputStpLoc = s_gteShader4.psxTextureOutputStpLoc;
-		u_disableDitherLoc = s_gteShader4.disableDitherLoc;
-		u_viewToneLoc = s_gteShader4.viewToneLoc;
-		u_viewPaletteLoc = s_gteShader4.viewPaletteLoc;
-		break;
 	case TF_8_BIT:
-		NativeRenderer_SetShader(s_gteShader8.shader);
-		u_bilinearFilterLoc = s_gteShader8.bilinearFilterLoc;
-		u_projectionLoc = s_gteShader8.projectionLoc;
-		u_texelSizeLoc = -1;
-		u_psxSemiTransPassLoc = s_gteShader8.psxSemiTransPassLoc;
-		u_psxDrawMaskSetLoc = s_gteShader8.psxDrawMaskSetLoc;
-		u_psxTextureOutputStpLoc = s_gteShader8.psxTextureOutputStpLoc;
-		u_disableDitherLoc = s_gteShader8.disableDitherLoc;
-		u_viewToneLoc = s_gteShader8.viewToneLoc;
-		u_viewPaletteLoc = s_gteShader8.viewPaletteLoc;
-		break;
 	case TF_16_BIT:
-		NativeRenderer_SetShader(s_gteShader16.shader);
-		u_bilinearFilterLoc = s_gteShader16.bilinearFilterLoc;
-		u_projectionLoc = s_gteShader16.projectionLoc;
+		NativeRenderer_SetShader(s_gteShaderPsx.shader);
+		u_bilinearFilterLoc = s_gteShaderPsx.bilinearFilterLoc;
+		u_projectionLoc = s_gteShaderPsx.projectionLoc;
 		u_texelSizeLoc = -1;
-		u_psxSemiTransPassLoc = s_gteShader16.psxSemiTransPassLoc;
-		u_psxDrawMaskSetLoc = s_gteShader16.psxDrawMaskSetLoc;
-		u_psxTextureOutputStpLoc = s_gteShader16.psxTextureOutputStpLoc;
-		u_disableDitherLoc = s_gteShader16.disableDitherLoc;
-		u_viewToneLoc = s_gteShader16.viewToneLoc;
-		u_viewPaletteLoc = s_gteShader16.viewPaletteLoc;
+		u_psxSemiTransPassLoc = s_gteShaderPsx.psxSemiTransPassLoc;
+		u_psxDrawMaskSetLoc = s_gteShaderPsx.psxDrawMaskSetLoc;
+		u_psxTextureOutputStpLoc = s_gteShaderPsx.psxTextureOutputStpLoc;
+		u_disableDitherLoc = s_gteShaderPsx.disableDitherLoc;
+		u_viewToneLoc = s_gteShaderPsx.viewToneLoc;
+		u_viewPaletteLoc = s_gteShaderPsx.viewPaletteLoc;
 		break;
 	case TF_32_BIT_RGBA:
 		NativeRenderer_SetShader(s_gteShader32Rgba.shader);
@@ -1842,11 +1911,11 @@ void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat, int allow
 	// churn. bilinearFilter stays here because it toggles at runtime (debug key).
 	if (u_bilinearFilterLoc >= 0)
 	{
-		glUniform1i(u_bilinearFilterLoc, g_config.anisotropicFiltering && allowAnisotropic ? 2 : g_cfg_bilinearFiltering);
+		NativeRenderer_SetUniform1i(UNIFORM_BILINEAR, u_bilinearFilterLoc, g_config.anisotropicFiltering && allowAnisotropic ? 2 : g_cfg_bilinearFiltering);
 	}
 	if (u_disableDitherLoc >= 0)
 	{
-		glUniform1i(u_disableDitherLoc, g_config.dithering ? 0 : 1);
+		NativeRenderer_SetUniform1i(UNIFORM_DITHER, u_disableDitherLoc, g_config.dithering ? 0 : 1);
 	}
 	NativeRenderer_SetPSXTextureSemiTransPass(0);
 
@@ -1874,26 +1943,17 @@ void NativeRenderer_SetOverrideTextureSize(int width, int height)
 
 void NativeRenderer_SetPSXTextureSemiTransPass(int pass)
 {
-	if (u_psxSemiTransPassLoc >= 0)
-	{
-		glUniform1i(u_psxSemiTransPassLoc, pass);
-	}
+	NativeRenderer_SetUniform1i(UNIFORM_SEMITRANS_PASS, u_psxSemiTransPassLoc, pass);
 }
 
 void NativeRenderer_SetPSXTextureOutputSTP(int enabled)
 {
-	if (u_psxTextureOutputStpLoc >= 0)
-	{
-		glUniform1i(u_psxTextureOutputStpLoc, enabled);
-	}
+	NativeRenderer_SetUniform1i(UNIFORM_TEXTURE_OUTPUT_STP, u_psxTextureOutputStpLoc, enabled);
 }
 
 void NativeRenderer_SetPSXDrawMaskSet(int maskSet)
 {
-	if (u_psxDrawMaskSetLoc >= 0)
-	{
-		glUniform1i(u_psxDrawMaskSetLoc, maskSet);
-	}
+	NativeRenderer_SetUniform1i(UNIFORM_DRAW_MASK_SET, u_psxDrawMaskSetLoc, maskSet);
 }
 
 internal void NativeRenderer_DestroyTexture(TextureID texture)
@@ -2025,9 +2085,57 @@ internal void NativeRenderer_AppendCpuDirtyRect(const RECT16 *rect)
 	}
 }
 
+// Whether a CLUT has any entry with the STP bit, per CLUT and depth. Every VRAM
+// write bumps the epoch, which retires the cached answers.
+enum
+{
+	CLUT_STP_KEY_COUNT = 1 << 16,
+	CLUT_STP_X_UNIT = 16,
+	CLUT_STP_Y_SHIFT = 6,
+	CLUT_STP_X_MASK = 0x3f,
+	CLUT_STP_BIT = 0x8000,
+	CLUT_STP_ENTRIES_4BIT = 16,
+	CLUT_STP_ENTRIES_8BIT = 256,
+};
+
+global_variable u32 s_clutStpEpoch = 1;
+global_variable u32 s_clutStpStamp[CLUT_STP_KEY_COUNT];
+global_variable u8 s_clutStpValue[CLUT_STP_KEY_COUNT];
+
+bool NativeRenderer_ClutHasStp(u16 clut, bool eightBit)
+{
+	const u32 key = ((u32)(clut & 0x7fff) << 1) | (eightBit ? 1u : 0u);
+	if (s_clutStpStamp[key] == s_clutStpEpoch)
+	{
+		return s_clutStpValue[key] != 0;
+	}
+
+	const int x = (clut & CLUT_STP_X_MASK) * CLUT_STP_X_UNIT;
+	const int y = (clut >> CLUT_STP_Y_SHIFT) & (VRAM_HEIGHT - 1);
+	const int count = eightBit ? CLUT_STP_ENTRIES_8BIT : CLUT_STP_ENTRIES_4BIT;
+	// A CLUT outside VRAM cannot be read, so it stays on the safe, two-pass path.
+	bool hasStp = true;
+
+	if (x + count <= VRAM_WIDTH)
+	{
+		NativeRenderer_ResolveVRAMRead(x, y, count, 1);
+		const u16 *row = s_vram.cpuPixels + (size_t)y * VRAM_WIDTH + x;
+		hasStp = false;
+		for (int i = 0; i < count && !hasStp; i++)
+		{
+			hasStp = (row[i] & CLUT_STP_BIT) != 0;
+		}
+	}
+
+	s_clutStpStamp[key] = s_clutStpEpoch;
+	s_clutStpValue[key] = hasStp;
+	return hasStp;
+}
+
 internal void NativeRenderer_MarkVRAMDirty(int x, int y, int w, int h)
 {
 	RECT16 rect;
+	s_clutStpEpoch++;
 
 	if (!NativeRenderer_ClipVRAMRect(&rect, x, y, w, h))
 	{
@@ -2040,6 +2148,7 @@ internal void NativeRenderer_MarkVRAMDirty(int x, int y, int w, int h)
 internal void NativeRenderer_MarkGpuVRAMNewer(int x, int y, int w, int h)
 {
 	RECT16 rect;
+	s_clutStpEpoch++;
 
 	if (!NativeRenderer_ClipVRAMRect(&rect, x, y, w, h))
 	{
@@ -2514,6 +2623,7 @@ int NativeRenderer_RestoreVRAMState(const void *src, int srcSize)
 	}
 
 	SDL_memcpy(s_vram.cpuPixels, src, sizeof(s_vram.cpuPixels));
+	s_clutStpEpoch++;
 	// NOTE(aalhendi): Restored VRAM is authoritative PSX state. Host GL caches
 	// are rebuildable, so mark all of VRAM dirty and drop stale bindings.
 	s_vram.cpuDirtyRectCount = 0;
@@ -2740,6 +2850,11 @@ internal void NativeRenderer_SetViewPort(int x, int y, int width, int height)
 
 internal void NativeRenderer_SetWireframe(int enable)
 {
+	if (s_polygonModeLine == (enable != 0))
+	{
+		return;
+	}
+	s_polygonModeLine = enable != 0;
 	glPolygonMode(GL_FRONT_AND_BACK, enable ? GL_LINE : GL_FILL);
 }
 
@@ -2754,7 +2869,7 @@ void NativeRenderer_SetViewTone(const u16 *palette)
 	{
 		return;
 	}
-	glUniform1i(u_viewToneLoc, palette != NULL);
+	NativeRenderer_SetUniform1i(UNIFORM_VIEW_TONE, u_viewToneLoc, palette != NULL);
 	if (palette == NULL)
 	{
 		return;

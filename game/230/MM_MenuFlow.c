@@ -1,4 +1,5 @@
 #include <common.h>
+#include <platform/native_bench.h>
 #include <stdlib.h>
 
 extern struct MenuRow s_rowsMainMenuBasicConfig[];
@@ -135,7 +136,15 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 			// if no buttons pressed, check demo mode
 			else
 			{
-				GAME_TRACKER->demoCountdownTimer--;
+				// An unattended benchmark does not wait for the idle timeout
+				if (NativeBench_Active() && MM_TITLE_MENU_STATE == TITLE_MENU_STATE_IN_MENU)
+				{
+					GAME_TRACKER->demoCountdownTimer = 0;
+				}
+				else
+				{
+					GAME_TRACKER->demoCountdownTimer--;
+				}
 
 				// If time runs out
 				if (GAME_TRACKER->demoCountdownTimer < 1)
