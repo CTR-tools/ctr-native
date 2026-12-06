@@ -24,6 +24,8 @@ struct BlankNavPath blank_NavPath CTR_PSX_MATCH_SECTION(".bss.blank_NavPath") = 
 struct NavFrame *NavPath_ptrNavFrameArray[3] CTR_PSX_MATCH_SECTION(".bss.NavPath_ptrNavFrameArray") = {0};
 struct NavHeader *NavPath_ptrHeader[3] CTR_PSX_MATCH_SECTION(".bss.NavPath_ptrHeader") = {0};
 struct LinkedList navBotList[3] CTR_PSX_MATCH_SECTION(".bss.navBotList") = {0};
+MATRIX rotXYZ CTR_PSX_MATCH_SECTION(".bss.rotXYZ") = {0};
+MATRIX rotXZ CTR_PSX_MATCH_SECTION(".bss.rotXZ") = {0};
 
 #ifndef BOTS_ROBOT_DEBUG_NAME
 // NOTE(aalhendi): Native omits debug names; retail supplies the resident robot string.
@@ -3563,12 +3565,12 @@ FinishHazardTimerUpdate:
 			// independent absolute symbol loads rather than folding
 			// rotXYZ = rotXZ - 32; forgetting rotXZPtr after ConvertRotToMatrix
 			// keeps both addresses plain C and lets reorg fill bne's delay slot.
-			rotXZPtr = &sdata_static.rotXZ;
+			rotXZPtr = &rotXZ;
 
 			ConvertRotToMatrix(rotXZPtr, &rot);
 
 			CTR_PSX_FORGET_VALUE(rotXZPtr);
-			rotXYZPtr = &sdata_static.rotXYZ;
+			rotXYZPtr = &rotXYZ;
 
 			MATH_MatrixMul(rotXYZPtr, &botInstance->matrix, rotXZPtr);
 

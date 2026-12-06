@@ -1,6 +1,7 @@
 #include <common.h>
 
 s32 frameFinishedVRAM CTR_PSX_MATCH_SECTION(".sdata") = 0;
+void (*callbackCdReadSuccess)(struct LoadQueueSlot *) CTR_PSX_MATCH_SECTION(".sbss.callbackCdReadSuccess") = NULL;
 // NOTE(aalhendi): Sibling LOAD units address bigfile and queue state via $gp in retail.
 extern struct BigHeader *ptrBigfileCdPos_2 CTR_PSX_MATCH_SECTION(".sdata");
 extern char queueReady CTR_PSX_MATCH_SECTION(".sdata");
@@ -323,9 +324,9 @@ void LOAD_ReadFileASyncCallback(u8 result, u8 *unused)
 			MEMPACK_ReallocMem(lqs->size_UNUSED);
 		}
 
-		if (sdata->callbackCdReadSuccess != NULL)
+		if (callbackCdReadSuccess != NULL)
 		{
-			sdata->callbackCdReadSuccess(lqs);
+			callbackCdReadSuccess(lqs);
 		}
 	}
 
@@ -419,12 +420,12 @@ void *LOAD_ReadFile_ex(struct BigHeader *bigfile, u32 loadType, int subfileIndex
 
 		if (callback != NULL)
 		{
-			sdata->callbackCdReadSuccess = callback;
+			callbackCdReadSuccess = callback;
 			CdReadCallback(LOAD_ReadFileASyncCallback);
 		}
 		else
 		{
-			sdata->callbackCdReadSuccess = NULL;
+			callbackCdReadSuccess = NULL;
 			CdReadCallback(NULL);
 		}
 

@@ -3,6 +3,8 @@
 s16 bossPathRequestTimer CTR_PSX_MATCH_SECTION(".sdata.bossPathRequestTimer") = 0;
 s16 bossPathRequestPhase CTR_PSX_MATCH_SECTION(".sdata.bossPathRequestPhase") = 0;
 s16 bossJuiceCounter CTR_PSX_MATCH_SECTION(".sdata.bossJuiceCounter") = 0;
+s16 bossWeaponCooldown CTR_PSX_MATCH_SECTION(".sbss.bossWeaponCooldown") = 0;
+struct MetaDataBOSS *bossWeaponMeta CTR_PSX_MATCH_SECTION(".sbss.bossWeaponMeta") = NULL;
 
 void PickupBots_Init(void)
 {
@@ -21,7 +23,7 @@ void PickupBots_Init(void)
 	if ((s16)hub > -1)
 	{
 		// set pointer to boss weapon meta
-		sdata->bossWeaponMeta = GAME_BOSS_WEAPON_METADATA[(s16)hub];
+		bossWeaponMeta = GAME_BOSS_WEAPON_METADATA[(s16)hub];
 	}
 	return;
 }
@@ -266,9 +268,9 @@ static inline void PickupBots_UpdateArcade(struct GameTracker *initialGT)
 
 static inline void PickupBots_SetBossCooldown(struct MetaDataBOSS *bossMeta)
 {
-	*(volatile s16 *)&sdata->bossWeaponCooldown = (RngDeadCoed(&advRng) & PICKUPBOTS_BOSS_COOLDOWN_RANDOM_MASK) +
-	                                              (bossMeta->weaponCooldown + PICKUPBOTS_BOSS_COOLDOWN_BASE_FRAMES) +
-	                                              ((s8)GAME_ADV_PROGRESS.timesLostBossRace[GAME_TRACKER->bossID] * PICKUPBOTS_BOSS_LOSS_COOLDOWN_STEP);
+	*(volatile s16 *)&bossWeaponCooldown = (RngDeadCoed(&advRng) & PICKUPBOTS_BOSS_COOLDOWN_RANDOM_MASK) +
+	                                       (bossMeta->weaponCooldown + PICKUPBOTS_BOSS_COOLDOWN_BASE_FRAMES) +
+	                                       ((s8)GAME_ADV_PROGRESS.timesLostBossRace[GAME_TRACKER->bossID] * PICKUPBOTS_BOSS_LOSS_COOLDOWN_STEP);
 }
 
 static inline struct MetaDataBOSS *PickupBots_GetInitialBossMeta(void)
@@ -287,7 +289,7 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 {
 	struct Driver *boss = gGT->drivers[1];
 	struct Driver *player = gGT->drivers[0];
-	register struct MetaDataBOSS *bossMeta CTR_PSX_REGISTER("s1") = sdata->bossWeaponMeta;
+	register struct MetaDataBOSS *bossMeta CTR_PSX_REGISTER("s1") = bossWeaponMeta;
 	register int weaponID CTR_PSX_REGISTER("s0");
 	register int encodedWeaponType CTR_PSX_REGISTER("v1");
 	int newWumpa;
@@ -348,7 +350,7 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 			}
 		}
 
-		sdata->bossWeaponMeta = bossMeta;
+		bossWeaponMeta = bossMeta;
 	}
 
 	if (bossMeta->pathChangeDisabled == 0)
@@ -420,20 +422,19 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 	}
 
 	{
-		s16 cooldown = sdata->bossWeaponCooldown;
-		u16 cooldownUnsigned = sdata->bossWeaponCooldown;
+		s16 cooldown = bossWeaponCooldown;
+		u16 cooldownUnsigned = bossWeaponCooldown;
 
 		if (cooldown > 0)
 		{
-			*(volatile s16 *)&sdata->bossWeaponCooldown = cooldownUnsigned - 1;
+			*(volatile s16 *)&bossWeaponCooldown = cooldownUnsigned - 1;
 			return;
 		}
 	}
 
 	weaponFlags = 0;
-	sdata->bossWeaponCooldown = (RngDeadCoed(&advRng) & PICKUPBOTS_BOSS_COOLDOWN_RANDOM_MASK) +
-	                            (bossMeta->weaponCooldown + PICKUPBOTS_BOSS_COOLDOWN_BASE_FRAMES) +
-	                            ((s8)GAME_ADV_PROGRESS.timesLostBossRace[GAME_TRACKER->bossID] * PICKUPBOTS_BOSS_LOSS_COOLDOWN_STEP);
+	bossWeaponCooldown = (RngDeadCoed(&advRng) & PICKUPBOTS_BOSS_COOLDOWN_RANDOM_MASK) + (bossMeta->weaponCooldown + PICKUPBOTS_BOSS_COOLDOWN_BASE_FRAMES) +
+	                     ((s8)GAME_ADV_PROGRESS.timesLostBossRace[GAME_TRACKER->bossID] * PICKUPBOTS_BOSS_LOSS_COOLDOWN_STEP);
 
 	weaponID = bossMeta->weaponType;
 	encodedWeaponType = weaponID;

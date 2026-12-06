@@ -1,6 +1,7 @@
 #include <common.h>
 
 u8 boolCanPlayVoicelines CTR_PSX_MATCH_SECTION(".sbss.boolCanPlayVoicelines") = 0;
+char boolCanPlayWrongWaySFX CTR_PSX_MATCH_SECTION(".sbss.boolCanPlayWrongWaySFX") = 0;
 s16 voicelineCooldown CTR_PSX_MATCH_SECTION(".sbss.voicelineCooldown") = 0;
 struct ChannelStats channelStatsPrev[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.channelStatsPrev") = {0};
 s32 voicelineBackup[4] CTR_PSX_MATCH_SECTION(".bss.voicelineBackup") = {0};
@@ -117,7 +118,7 @@ void Voiceline_PoolClear(void)
 {
 	struct LinkedList *freeList = &Voiceline1;
 
-	sdata->boolCanPlayWrongWaySFX = false;
+	boolCanPlayWrongWaySFX = false;
 
 	voicelineCooldown = 0;
 
@@ -401,12 +402,12 @@ void Voiceline_Update(void)
 	{
 		return;
 	}
-	if (sdata->boolCanPlayWrongWaySFX != 0)
+	if (boolCanPlayWrongWaySFX != 0)
 	{
 		if (WrongWayDirection_bool != 0 && framesDrivingSameDirection > 30)
 		{
 			struct GameTracker *gGT = GAME_TRACKER;
-			sdata->boolCanPlayWrongWaySFX = 0;
+			boolCanPlayWrongWaySFX = 0;
 			if (gGT->numPlyrCurrGame == 1)
 			{
 				// NOTE(aalhendi): Retail tests the low halfword of the result.
@@ -434,14 +435,14 @@ void Voiceline_Update(void)
 				return;
 			}
 		}
-		if (sdata->boolCanPlayWrongWaySFX != 0)
+		if (boolCanPlayWrongWaySFX != 0)
 		{
 			goto playQueuedVoice;
 		}
 	}
 	if (WrongWayDirection_bool == 0 && framesDrivingSameDirection > 30)
 	{
-		sdata->boolCanPlayWrongWaySFX = 1;
+		boolCanPlayWrongWaySFX = 1;
 	}
 playQueuedVoice:
 	if (Voiceline2.first != NULL)

@@ -83,7 +83,7 @@ void howl_InitChannelAttr_Music(struct SongSeq *seq, struct ChannelAttr *attr, i
 
 	if ((seq->flags & 4) != 0)
 	{
-		struct SampleDrums *shortSample = &sdata->ptrCseqShortSamples[index];
+		struct SampleDrums *shortSample = &ptrCseqShortSamples[index];
 		register s32 mix CTR_PSX_REGISTER("$5");
 		s32 sampleVol;
 		u32 ad;
@@ -125,7 +125,7 @@ void howl_InitChannelAttr_Music(struct SongSeq *seq, struct ChannelAttr *attr, i
 	}
 	else
 	{
-		struct SampleInstrument *longSample = &sdata->ptrCseqLongSamples[seq->instrumentID];
+		struct SampleInstrument *longSample = &ptrCseqLongSamples[seq->instrumentID];
 
 		u32 result;
 		u32 sampleAddr;
@@ -319,7 +319,7 @@ void cseq_opcode0a(struct SongSeq *seq)
 		// drums
 		if ((seq->flags & 4) != 0)
 		{
-			struct SampleDrums *shortSample = &sdata->ptrCseqShortSamples[curr->drumIndex_pitchIndex];
+			struct SampleDrums *shortSample = &ptrCseqShortSamples[curr->drumIndex_pitchIndex];
 
 			if (seq->distort != HOWL_SFX_DISTORTION_NONE)
 			{
@@ -336,7 +336,7 @@ void cseq_opcode0a(struct SongSeq *seq)
 		// instrument
 		else
 		{
-			struct SampleInstrument *longSample = &sdata->ptrCseqLongSamples[seq->instrumentID];
+			struct SampleInstrument *longSample = &ptrCseqLongSamples[seq->instrumentID];
 			channelAttrNew[curr->channelID].pitch = howl_InstrumentPitch(longSample->basePitch, curr->drumIndex_pitchIndex, seq->distort);
 		}
 

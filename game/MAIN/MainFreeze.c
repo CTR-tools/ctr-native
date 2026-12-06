@@ -1,6 +1,11 @@
 #include <common.h>
 
 s32 raceWheelConfigDisplayValue CTR_PSX_MATCH_SECTION(".sdata") = 0x320;
+b16 boolOpenWheelConfig CTR_PSX_MATCH_SECTION(".sbss.boolOpenWheelConfig") = 0;
+s16 WheelConfigOption CTR_PSX_MATCH_SECTION(".sbss.WheelConfigOption") = 0;
+s16 gamepadID_OwnerRaceWheelConfig CTR_PSX_MATCH_SECTION(".sbss.gamepadID_OwnerRaceWheelConfig") = 0;
+s16 raceWheelConfigOptionIndex CTR_PSX_MATCH_SECTION(".sbss.raceWheelConfigOptionIndex") = 0;
+s16 raceWheelConfigPageIndex CTR_PSX_MATCH_SECTION(".sbss.raceWheelConfigPageIndex") = 0;
 // NOTE(aalhendi): MainFreeze shared the retail MAIN TU, so sibling scalars use $gp.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");
@@ -327,22 +332,22 @@ void MainFreeze_ConfigSetupEntry(void)
 
 	if ((AnyPlayerTap & (BTN_TRIANGLE | BTN_SQUARE_one)) != 0)
 	{
-		*(volatile b16 *)&sdata->boolOpenWheelConfig = false;
+		*(volatile b16 *)&boolOpenWheelConfig = false;
 		return;
 	}
 
-	gamepadID = sdata->gamepadID_OwnerRaceWheelConfig;
+	gamepadID = gamepadID_OwnerRaceWheelConfig;
 	gamepad = &GAMEPADS->gamepad[gamepadID];
 	controller = gamepad->ptrControllerPacket;
 
 	if ((controller == NULL) || (controller->plugged != PLUGGED))
 	{
-		*(volatile b16 *)&sdata->boolOpenWheelConfig = false;
+		*(volatile b16 *)&boolOpenWheelConfig = false;
 		return;
 	}
 
-	pageIndex = sdata->raceWheelConfigPageIndex;
-	pageRaw = CTR_ReadU16LE(&sdata->raceWheelConfigPageIndex);
+	pageIndex = raceWheelConfigPageIndex;
+	pageRaw = CTR_ReadU16LE(&raceWheelConfigPageIndex);
 	isNamcoXor = controller->controllerData ^ ((PAD_ID_JOGCON << 4) | 3);
 	isNamcoArg = (isNamcoXor == 0);
 	// NOTE(aalhendi): Keep the input live through the result to avoid register coalescing.
@@ -365,14 +370,14 @@ void MainFreeze_ConfigSetupEntry(void)
 
 		DecalFont_DrawMultiLine(strings[LNG_CENTER_THE_CONTROLLER_AND_PRESS_BUTTON], textX, textY, 0x1cc, FONT_BIG, JUSTIFY_CENTER);
 
-		ownerIndex = sdata->gamepadID_OwnerRaceWheelConfig;
+		ownerIndex = gamepadID_OwnerRaceWheelConfig;
 		if ((buttonTapPerPlayer[ownerIndex] & (BTN_CIRCLE | BTN_CROSS_one)) != 0)
 		{
-			(*(volatile s16 *)&sdata->raceWheelConfigPageIndex)++;
+			(*(volatile s16 *)&raceWheelConfigPageIndex)++;
 			if (namcoIndex)
 			{
 				GAMEPADS->gamepad[ownerIndex].jogCenteringFrames = 4;
-				MAIN_FREEZE_WHEEL_DATA[sdata->gamepadID_OwnerRaceWheelConfig].gamepadCenter = 0x80;
+				MAIN_FREEZE_WHEEL_DATA[gamepadID_OwnerRaceWheelConfig].gamepadCenter = 0x80;
 			}
 			else
 			{
@@ -391,39 +396,39 @@ void MainFreeze_ConfigSetupEntry(void)
 
 		if ((tap & (BTN_UP | BTN_LEFT)) != 0)
 		{
-			option = (s16)(sdata->WheelConfigOption - 1);
-			sdata->WheelConfigOption = option;
+			option = (s16)(WheelConfigOption - 1);
+			WheelConfigOption = option;
 			if (option < 0)
 			{
-				sdata->WheelConfigOption = 3;
-				CTR_PSX_RELOAD(sdata->WheelConfigOption);
+				WheelConfigOption = 3;
+				CTR_PSX_RELOAD(WheelConfigOption);
 			}
 		}
 		else if ((tap & (BTN_DOWN | BTN_RIGHT)) != 0)
 		{
-			option = (s16)(sdata->WheelConfigOption + 1);
-			sdata->WheelConfigOption = option;
+			option = (s16)(WheelConfigOption + 1);
+			WheelConfigOption = option;
 			if (option > 3)
 			{
-				sdata->WheelConfigOption = 0;
-				CTR_PSX_RELOAD(sdata->WheelConfigOption);
+				WheelConfigOption = 0;
+				CTR_PSX_RELOAD(WheelConfigOption);
 			}
 		}
 		else if ((tap & (BTN_CIRCLE | BTN_CROSS_one)) != 0)
 		{
-			sdata->raceWheelConfigPageIndex = pageRaw + 1;
-			MAIN_FREEZE_WHEEL_DATA[gamepadID].deadZone = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)sdata->WheelConfigOption].inputValue;
+			raceWheelConfigPageIndex = pageRaw + 1;
+			MAIN_FREEZE_WHEEL_DATA[gamepadID].deadZone = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)WheelConfigOption].inputValue;
 		}
 
 		DecalFont_DrawMultiLine(lngStrings[LNG_SELECT_DEAD_ZONE_AND_PRESS_BUTTON], 0x100, posY_MultiLine[isNamco * 2], 0x1cc, FONT_BIG, JUSTIFY_CENTER);
 		{
-			int lineIndex = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)sdata->WheelConfigOption].lngIndex;
+			int lineIndex = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)WheelConfigOption].lngIndex;
 			int lineY = posY_Arrows[isNamco * 2];
 			CTR_PSX_DEPEND_MEMORY(&lngStrings, lineY);
 			DecalFont_DrawLine(lngStrings[lineIndex], 0x100, lineY, FONT_BIG, JUSTIFY_CENTER);
 		}
-		MainFreeze_ConfigDrawArrows(0x100, posY_Arrows[isNamco * 2], lngStrings[MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)sdata->WheelConfigOption].lngIndex]);
-		*(volatile int *)&raceWheelConfigDisplayValue = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)sdata->WheelConfigOption].previewAngle;
+		MainFreeze_ConfigDrawArrows(0x100, posY_Arrows[isNamco * 2], lngStrings[MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)WheelConfigOption].lngIndex]);
+		*(volatile int *)&raceWheelConfigDisplayValue = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)WheelConfigOption].previewAngle;
 	}
 	break;
 	case 2:
@@ -445,16 +450,16 @@ void MainFreeze_ConfigSetupEntry(void)
 
 		if ((tap & (BTN_UP | BTN_LEFT)) != 0)
 		{
-			option = (s16)(sdata->raceWheelConfigOptionIndex - 1);
-			sdata->raceWheelConfigOptionIndex = option;
+			option = (s16)(raceWheelConfigOptionIndex - 1);
+			raceWheelConfigOptionIndex = option;
 			if (option < 0)
 			{
 				optionCountBase = MAIN_FREEZE_OPTION_COUNTS;
 				CTR_PSX_KEEP_VALUE_RELAXED(optionCountBase);
 				optionCountOffset = isNamco * sizeof(*optionCountBase);
 				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(optionCountPtr, optionCountBase, optionCountOffset);
-				sdata->raceWheelConfigOptionIndex = *optionCountPtr;
-				CTR_PSX_RELOAD(sdata->raceWheelConfigOptionIndex);
+				raceWheelConfigOptionIndex = *optionCountPtr;
+				CTR_PSX_RELOAD(raceWheelConfigOptionIndex);
 			}
 		}
 		else if ((tap & (BTN_DOWN | BTN_RIGHT)) != 0)
@@ -462,17 +467,17 @@ void MainFreeze_ConfigSetupEntry(void)
 			upperCountOffset = isNamco * sizeof(*upperCountPtr);
 			upperCountBase = (const s16 *)MAIN_FREEZE_OPTION_COUNTS;
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(upperCountPtr, upperCountBase, upperCountOffset);
-			optionRaw = (u16)sdata->raceWheelConfigOptionIndex;
+			optionRaw = (u16)raceWheelConfigOptionIndex;
 			CTR_PSX_LOAD_SIGNED_HALF_AFTER(maxOption, upperCountPtr, 0, *upperCountPtr, optionRaw);
 			option = (s16)(optionRaw + 1);
-			sdata->raceWheelConfigOptionIndex = option;
+			raceWheelConfigOptionIndex = option;
 			if (maxOption < option)
 			{
 				// NOTE(aalhendi): Keep the wrap path's X argument separate from the common
 				// literal so GCC fills its branch delay without moving the branch target.
 				register int wrapTextX CTR_PSX_REGISTER("$5") = 0x100;
-				sdata->raceWheelConfigOptionIndex = 0;
-				CTR_PSX_DEPEND_MEMORY(&sdata->raceWheelConfigOptionIndex, wrapTextX);
+				raceWheelConfigOptionIndex = 0;
+				CTR_PSX_DEPEND_MEMORY(&raceWheelConfigOptionIndex, wrapTextX);
 			}
 		}
 		else if ((tap & (BTN_CIRCLE | BTN_CROSS_one)) != 0)
@@ -481,21 +486,21 @@ void MainFreeze_ConfigSetupEntry(void)
 			CTR_PSX_KEEP_VALUE_RELAXED(rangeBase);
 			rangeOffset = gamepadID * sizeof(*rangeBase);
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(rangeDest, rangeBase, rangeOffset);
-			rangeValue = MAIN_FREEZE_RANGE_OPTIONS[(s16)sdata->raceWheelConfigOptionIndex].inputValue;
-			*(volatile b16 *)&sdata->boolOpenWheelConfig = false;
+			rangeValue = MAIN_FREEZE_RANGE_OPTIONS[(s16)raceWheelConfigOptionIndex].inputValue;
+			*(volatile b16 *)&boolOpenWheelConfig = false;
 			rangeDest->range = rangeValue;
 			RECTMENU_ClearInput();
 		}
 
-		raceWheelConfigDisplayValue = MAIN_FREEZE_RANGE_OPTIONS[(s16)sdata->raceWheelConfigOptionIndex].previewAngle;
+		raceWheelConfigDisplayValue = MAIN_FREEZE_RANGE_OPTIONS[(s16)raceWheelConfigOptionIndex].previewAngle;
 		DecalFont_DrawMultiLine(lngStrings[LNG_SELECT_RANGE_AND_PRESS_BUTTON], 0x100, posY_MultiLine[isNamco * 2], 0x1cc, FONT_BIG, JUSTIFY_CENTER);
 		{
-			int lineIndex = MAIN_FREEZE_RANGE_OPTIONS[(s16)sdata->raceWheelConfigOptionIndex].lngIndex;
+			int lineIndex = MAIN_FREEZE_RANGE_OPTIONS[(s16)raceWheelConfigOptionIndex].lngIndex;
 			int lineY = posY_Arrows[isNamco * 2];
 			CTR_PSX_DEPEND_MEMORY(&lngStrings, lineY);
 			DecalFont_DrawLine(lngStrings[lineIndex], 0x100, lineY, FONT_BIG, JUSTIFY_CENTER);
 		}
-		MainFreeze_ConfigDrawArrows(0x100, posY_Arrows[isNamco * 2], lngStrings[MAIN_FREEZE_RANGE_OPTIONS[(s16)sdata->raceWheelConfigOptionIndex].lngIndex]);
+		MainFreeze_ConfigDrawArrows(0x100, posY_Arrows[isNamco * 2], lngStrings[MAIN_FREEZE_RANGE_OPTIONS[(s16)raceWheelConfigOptionIndex].lngIndex]);
 	}
 	break;
 	}
@@ -923,7 +928,7 @@ void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 	multitapOffset = (slotControllerData == (PAD_ID_MULTITAP << 4)) ? 2 : 0;
 	MainFreeze_SafeAdvDestroy();
 	numAnalogs = 0;
-	if (sdata->boolOpenWheelConfig != 0)
+	if (boolOpenWheelConfig != 0)
 	{
 		MainFreeze_ConfigSetupEntry();
 		return;
@@ -1051,9 +1056,9 @@ void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 				if (selected >= numGamepads)
 				{
 					s16 wheelOwner = analogIDs[selected - numGamepads];
-					sdata->boolOpenWheelConfig = true;
-					sdata->raceWheelConfigPageIndex = 0;
-					sdata->gamepadID_OwnerRaceWheelConfig = wheelOwner;
+					boolOpenWheelConfig = true;
+					raceWheelConfigPageIndex = 0;
+					gamepadID_OwnerRaceWheelConfig = wheelOwner;
 					// NOTE(aalhendi): Keep the handoff's own reset before joining the draw pass.
 					i = 0;
 					goto MeasureAudioLabels;

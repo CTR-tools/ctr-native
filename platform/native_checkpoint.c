@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            22u
+#define NATIVE_CHECKPOINT_VERSION            23u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -442,6 +442,53 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {&pause_backup_renderFlags, (u32)sizeof(pause_backup_renderFlags), 0u},
     {&pause_backup_hudFlags, (u32)sizeof(pause_backup_hudFlags), 0u},
     {&pause_state, (u32)sizeof(pause_state), 0u},
+    {&debugFont_u, (u32)sizeof(debugFont_u), 0u},
+    {&debugFont_v, (u32)sizeof(debugFont_v), 0u},
+    {&debugFont_clut, (u32)sizeof(debugFont_clut), 0u},
+    {&debugFont_tpage, (u32)sizeof(debugFont_tpage), 0u},
+    {&countSounds, (u32)sizeof(countSounds), 0u},
+    {&curReverb, (u32)sizeof(curReverb), 0u},
+    {&audioAllocSize, (u32)sizeof(audioAllocSize), 0u},
+    {&numAudioSectors, (u32)sizeof(numAudioSectors), 0u},
+    {&g_audioAllocPtr, (u32)sizeof(g_audioAllocPtr), 0u},
+    {&bankSectorOffset, (u32)sizeof(bankSectorOffset), 0u},
+    {&bankFlags, (u32)sizeof(bankFlags), 0u},
+    {&ptrLastBank, (u32)sizeof(ptrLastBank), 0u},
+    {&ptrSampleBlock1, (u32)sizeof(ptrSampleBlock1), 0u},
+    {&ptrSampleBlock2, (u32)sizeof(ptrSampleBlock2), 0u},
+    {&currentVolume, (u32)sizeof(currentVolume), 0u},
+    {&storedVolume, (u32)sizeof(storedVolume), 0u},
+    {&boolStoringVolume, (u32)sizeof(boolStoringVolume), 0u},
+    {&songSectorOffset, (u32)sizeof(songSectorOffset), 0u},
+    {&ptrCseqSongStartOffset, (u32)sizeof(ptrCseqSongStartOffset), 0u},
+    {&ptrCseqShortSamples, (u32)sizeof(ptrCseqShortSamples), 0u},
+    {&ptrCseqSongData, (u32)sizeof(ptrCseqSongData), 0u},
+    {&howl_endOfHowl, (u32)sizeof(howl_endOfHowl), 0u},
+    {&howl_songOffsets, (u32)sizeof(howl_songOffsets), 0u},
+    {&ptrCseqLongSamples, (u32)sizeof(ptrCseqLongSamples), 0u},
+    {&boolCanPlayWrongWaySFX, (u32)sizeof(boolCanPlayWrongWaySFX), 0u},
+    {&g_loadLevelLOD, (u32)sizeof(g_loadLevelLOD), 0u},
+    {&g_loadLevelID, (u32)sizeof(g_loadLevelID), 0u},
+    {&howlChain_cdlFile, (u32)sizeof(howlChain_cdlFile), 0u},
+    {&howlChain_ptrDest, (u32)sizeof(howlChain_ptrDest), 0u},
+    {&howlChain_firstSector, (u32)sizeof(howlChain_firstSector), 0u},
+    {&howlChain_numSector, (u32)sizeof(howlChain_numSector), 0u},
+    {&ptrHubAlloc, (u32)sizeof(ptrHubAlloc), 0u},
+    {&callbackCdReadSuccess, (u32)sizeof(callbackCdReadSuccess), 0u},
+    {&boolOpenWheelConfig, (u32)sizeof(boolOpenWheelConfig), 0u},
+    {&WheelConfigOption, (u32)sizeof(WheelConfigOption), 0u},
+    {&gamepadID_OwnerRaceWheelConfig, (u32)sizeof(gamepadID_OwnerRaceWheelConfig), 0u},
+    {&raceWheelConfigOptionIndex, (u32)sizeof(raceWheelConfigOptionIndex), 0u},
+    {&raceWheelConfigPageIndex, (u32)sizeof(raceWheelConfigPageIndex), 0u},
+    {&bossWeaponCooldown, (u32)sizeof(bossWeaponCooldown), 0u},
+    {&bossWeaponMeta, (u32)sizeof(bossWeaponMeta), 0u},
+    {&botCrashNavRot, (u32)sizeof(botCrashNavRot), 0u},
+    {&vehicleCollisionImpactStrength, (u32)sizeof(vehicleCollisionImpactStrength), 0u},
+    {&talkMaskXASamplePeak, (u32)sizeof(talkMaskXASamplePeak), 0u},
+    {&talkMaskMaxMouthFrame, (u32)sizeof(talkMaskMaxMouthFrame), 0u},
+    {&talkMask_boolDead, (u32)sizeof(talkMask_boolDead), 0u},
+    {&rotXYZ, (u32)sizeof(rotXYZ), 0u},
+    {&rotXZ, (u32)sizeof(rotXZ), 0u},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -1922,31 +1969,31 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrGhostTape[i]);
 	}
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrGhostTapePlaying);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrLastBank);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrSampleBlock1);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrSampleBlock2);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrLastBank);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrSampleBlock1);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrSampleBlock2);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrCseqHeader);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrCseqSongStartOffset);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrCseqSongStartOffset);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrHowlHeader);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrCseqShortSamples);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrCseqSongData);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrCseqShortSamples);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrCseqSongData);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howl_metaEngineFX);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howl_metaOtherFX);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howl_spuAddrs);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howl_songOffsets);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howl_songOffsets);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howl_bankOffsets);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrCseqLongSamples);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howlChainParams[0]);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howlChainParams[1]);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrHubAlloc);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrCseqLongSamples);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howlChain_cdlFile);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howlChain_ptrDest);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrHubAlloc);
 	NativeCheckpoint_RelocateLanguagePointers(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateGhostRecording(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateHowlLists(oldHeader, liveHeader);
-	NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &sdata_static.callbackCdReadSuccess);
+	NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &callbackCdReadSuccess);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &instMaskHints3D);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrBigfile1);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PLYROBJECTLIST);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.bossWeaponMeta);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &bossWeaponMeta);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrLoadSaveObj);
 	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &ptrActiveMenu);
 	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &ptrDesiredMenu);

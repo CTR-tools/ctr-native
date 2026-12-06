@@ -30,10 +30,6 @@
 	} while (0)
 #endif
 
-#ifndef VEH_TALK_MASK_DEAD
-#define VEH_TALK_MASK_DEAD (sdata->talkMask_boolDead)
-#endif
-
 #ifndef VEH_META_PHYS
 #define VEH_META_PHYS (data.metaPhys)
 #endif
@@ -61,10 +57,6 @@
 
 #ifndef VEH_MODEL_MASK_HINTS_3D
 #define VEH_MODEL_MASK_HINTS_3D (modelMaskHints3D)
-#endif
-
-#ifndef VEH_BOT_CRASH_NAV_ROT_ARG
-#define VEH_BOT_CRASH_NAV_ROT_ARG (sdata->botCrashNavRot)
 #endif
 
 #ifndef VEH_PHYS_CRASH_FORWARD

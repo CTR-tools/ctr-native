@@ -1,6 +1,10 @@
 #include <common.h>
 
 s32 howlChainState CTR_PSX_MATCH_SECTION(".sbss.howlChainState") = 0;
+CdlFILE *howlChain_cdlFile CTR_PSX_MATCH_SECTION(".sbss.howlChain_cdlFile") = NULL;
+void *howlChain_ptrDest CTR_PSX_MATCH_SECTION(".sbss.howlChain_ptrDest") = NULL;
+s32 howlChain_firstSector CTR_PSX_MATCH_SECTION(".sbss.howlChain_firstSector") = 0;
+s32 howlChain_numSector CTR_PSX_MATCH_SECTION(".sbss.howlChain_numSector") = 0;
 
 int LOAD_HowlHeaderSectors(CdlFILE *cdlFileHWL, void *ptrDestination, int firstSector, int numSector)
 {
@@ -66,10 +70,10 @@ int LOAD_HowlSectorChainStart(CdlFILE *cdlFileHWL, void *ptrDestination, int fir
 	}
 
 	// backup, so chain can use it later
-	sdata->howlChainParams[0] = (int)cdlFileHWL;
-	sdata->howlChainParams[1] = (int)ptrDestination;
-	sdata->howlChainParams[2] = (int)firstSector;
-	sdata->howlChainParams[3] = (int)numSector;
+	howlChain_cdlFile = cdlFileHWL;
+	howlChain_ptrDest = ptrDestination;
+	howlChain_firstSector = firstSector;
+	howlChain_numSector = numSector;
 	// NOTE(aalhendi): Retail does not move the final parameter store into the mode-setting call's delay slot.
 	CTR_PSX_MEMORY_BARRIER();
 
@@ -98,8 +102,7 @@ int LOAD_HowlSectorChainEnd(void)
 
 	if (state == -1)
 	{
-		LOAD_HowlSectorChainStart((CdlFILE *)sdata->howlChainParams[0], (void *)sdata->howlChainParams[1], sdata->howlChainParams[2],
-		                          sdata->howlChainParams[3]);
+		LOAD_HowlSectorChainStart(howlChain_cdlFile, howlChain_ptrDest, howlChain_firstSector, howlChain_numSector);
 		return 0;
 	}
 

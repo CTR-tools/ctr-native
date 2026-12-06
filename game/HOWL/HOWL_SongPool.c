@@ -6,7 +6,7 @@ struct Song songPool[2] CTR_PSX_MATCH_SECTION(".bss.songPool") = {{0}};
 // NOTE(aalhendi): Retail reads the song offset unsigned before adding it to the data base.
 static inline struct CseqSongHeader *GetCseqSongHeader(u16 songID)
 {
-	return (struct CseqSongHeader *)&sdata->ptrCseqSongData[(u16)sdata->ptrCseqSongStartOffset[songID]];
+	return (struct CseqSongHeader *)&ptrCseqSongData[(u16)ptrCseqSongStartOffset[songID]];
 }
 
 struct SongSeq *SongPool_FindFreeChannel(void)
@@ -65,9 +65,9 @@ void SongPool_Start(struct Song *song, u16 songID, s32 deltaBPM, b32 volatile bo
 	// now playing
 	song->flags = 1;
 	// NOTE(aalhendi): Fetch the offset table before publishing the song ID.
-	songOffsets = sdata->ptrCseqSongStartOffset;
+	songOffsets = ptrCseqSongStartOffset;
 	song->id = songID;
-	csh = (struct CseqSongHeader *)&sdata->ptrCseqSongData[(u16)songOffsets[songID]];
+	csh = (struct CseqSongHeader *)&ptrCseqSongData[(u16)songOffsets[songID]];
 	// advHub
 	set = songSet;
 	if (set != 0)

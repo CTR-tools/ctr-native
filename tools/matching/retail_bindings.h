@@ -245,8 +245,6 @@
 #define VEH_ITEM_SET_RACE4                                                             veh_itemSetRace4
 #define VEH_ITEM_SET_BOSS_RACE                                                         veh_itemSetBossRace
 #define VEH_ITEM_SET_BATTLE_DEFAULT                                                    veh_itemSetBattleDefault
-#define VEH_TALK_MASK_DEAD                                                             veh_talkMaskDead
-#define VEH_BOT_CRASH_NAV_ROT_ARG                                                      veh_botCrashNavRotArg
 #define VEH_PHYS_CRASH_FORWARD                                                         veh_physCrashForward
 #define VEH_PHYS_CRASH_MATRIX                                                          veh_physCrashMatrix
 #define VEH_PICKUP_SHIELD_DARK_NAME                                                    veh_pickupShieldDarkName
@@ -510,8 +508,6 @@ extern char veh_itemSetRace3[0x14] asm("data+37396");
 extern char veh_itemSetRace4[0x14] asm("data+37416");
 extern char veh_itemSetBossRace[0x14] asm("data+37436");
 extern char veh_itemSetBattleDefault[0x14] asm("data+37456");
-extern u8 veh_talkMaskDead __attribute__((section(".sdata")));
-extern SVec3 veh_botCrashNavRotArg asm("veh_botCrashNavRotArg") __attribute__((section(".data")));
 extern Vec3 veh_physCrashForward asm("veh_physCrashForward");
 extern MATRIX veh_physCrashMatrix asm("veh_physCrashMatrix");
 extern char veh_pickupShieldDarkName[] asm("rdata+6524");

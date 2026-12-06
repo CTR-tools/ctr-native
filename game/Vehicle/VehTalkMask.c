@@ -1,6 +1,9 @@
 #include "VehCommon.h"
 
 u8 boolIsMaskThreadAlive CTR_PSX_MATCH_SECTION(".sdata.boolIsMaskThreadAlive") = 0;
+s32 talkMaskXASamplePeak CTR_PSX_MATCH_SECTION(".sbss.talkMaskXASamplePeak") = 0;
+s32 talkMaskMaxMouthFrame CTR_PSX_MATCH_SECTION(".sbss.talkMaskMaxMouthFrame") = 0;
+u8 talkMask_boolDead CTR_PSX_MATCH_SECTION(".sbss.talkMask_boolDead") = 0;
 
 enum
 {
@@ -79,14 +82,14 @@ ModelSelected:
 
 	xaSamplePeak = XA_MaxSampleValInArr;
 	scale = (mhObj->scale * modelScale) >> TALK_MASK_SCALE_SHIFT;
-	sdata->talkMaskXASamplePeak = xaSamplePeak;
+	talkMaskXASamplePeak = xaSamplePeak;
 	mhInst->scale.z = scale;
 	mhInst->scale.y = scale;
 	mhInst->scale.x = scale;
 
 	numAnimFrames = VehFrameInst_GetNumAnimFrames(mhInst, 0);
 
-	mouthSampleProduct = sdata->talkMaskXASamplePeak * TALK_MASK_MOUTH_SAMPLE_MULTIPLIER;
+	mouthSampleProduct = talkMaskXASamplePeak * TALK_MASK_MOUTH_SAMPLE_MULTIPLIER;
 
 	if (mouthSampleProduct < 0)
 	{
@@ -95,9 +98,9 @@ ModelSelected:
 
 	targetMouthFrame = mouthSampleProduct >> TALK_MASK_MOUTH_SAMPLE_SHIFT;
 
-	if (sdata->talkMaskMaxMouthFrame < targetMouthFrame)
+	if (talkMaskMaxMouthFrame < targetMouthFrame)
 	{
-		sdata->talkMaskMaxMouthFrame = targetMouthFrame;
+		talkMaskMaxMouthFrame = targetMouthFrame;
 	}
 
 	if (targetMouthFrame < TALK_MASK_MOUTH_SILENCE_FRAME_THRESHOLD)
@@ -168,10 +171,10 @@ SkipLerp:
 		mhInst->animFrame = (s16)(numAnimFrames - 1);
 	}
 
-	if (sdata->talkMask_boolDead != 0)
+	if (talkMask_boolDead != 0)
 	{
 		threadFlags = t->flags;
-		sdata->talkMask_boolDead = 0;
+		talkMask_boolDead = 0;
 
 		// dead thread
 		t->flags = threadFlags | THREAD_FLAG_DEAD;
@@ -184,7 +187,7 @@ struct Instance *VehTalkMask_Init(void)
 	struct Thread *mhTh;
 
 	boolIsMaskThreadAlive = 1;
-	VEH_TALK_MASK_DEAD = 0;
+	talkMask_boolDead = 0;
 
 	mhInst = INSTANCE_BirthWithThread(TALK_MASK_INIT_MODEL, s_head, SMALL, AKUAKU, VehTalkMask_ThTick, TALK_MASK_INIT_OBJECT_SIZE, 0);
 
@@ -229,6 +232,6 @@ void VehTalkMask_End(void)
 {
 	CDSYS_XAPauseRequest();
 
-	VEH_TALK_MASK_DEAD = 1;
+	talkMask_boolDead = 1;
 	boolIsMaskThreadAlive = 0;
 }

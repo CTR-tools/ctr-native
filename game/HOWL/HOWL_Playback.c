@@ -4,6 +4,9 @@
 extern u8 boolAudioEnabled CTR_PSX_MATCH_SECTION(".sdata");
 
 s32 numBackup_ChannelStats CTR_PSX_MATCH_SECTION(".sbss.numBackup_ChannelStats") = 0;
+s16 currentVolume CTR_PSX_MATCH_SECTION(".sbss.currentVolume") = 0;
+u8 storedVolume CTR_PSX_MATCH_SECTION(".sbss.storedVolume") = 0;
+char boolStoringVolume CTR_PSX_MATCH_SECTION(".sbss.boolStoringVolume") = 0;
 struct ChannelStats channelStatsCurr[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.channelStatsCurr") = {0};
 
 // NOTE(aalhendi): HOWL_Playback shared the retail HOWL_Load TU, so these five
@@ -24,11 +27,11 @@ void Cutscene_VolumeBackup(void)
 	Smart_EnterCriticalSection();
 
 	// make another copy volume of FX and clamp to 0x100
-	sdata->storedVolume = howl_VolumeGet(0) & 0xff;
-	sdata->currentVolume = sdata->storedVolume;
+	storedVolume = howl_VolumeGet(0) & 0xff;
+	currentVolume = storedVolume;
 
 	// copy exists
-	sdata->boolStoringVolume = 1;
+	boolStoringVolume = 1;
 	// NOTE(aalhendi): Keep the state store ahead of the next call on PSX.
 	CTR_PSX_MEMORY_BARRIER();
 
@@ -40,19 +43,19 @@ void Cutscene_VolumeBackup(void)
 
 void Cutscene_VolumeRestore(void)
 {
-	int storedVolume;
+	int savedVolume;
 
 	// enter critical section
 	Smart_EnterCriticalSection();
 
-	storedVolume = sdata->storedVolume;
+	savedVolume = storedVolume;
 	// copy does not exist
-	sdata->boolStoringVolume = 0;
+	boolStoringVolume = 0;
 	// NOTE(aalhendi): Keep the state store ahead of the next call on PSX.
 	CTR_PSX_MEMORY_BARRIER();
 
 	// Set volume of FX
-	howl_VolumeSet(0, storedVolume);
+	howl_VolumeSet(0, savedVolume);
 
 	// exit critical section
 	Smart_ExitCriticalSection();
@@ -65,22 +68,22 @@ void howl_PlayAudio_Update(void)
 	struct ChannelStats *curr, *backupNext;
 	if (GAME_AUDIO_ENABLED != 0)
 	{
-		if (sdata->boolStoringVolume != 0)
+		if (boolStoringVolume != 0)
 		{
-			s16 volume = sdata->currentVolume - 2;
-			sdata->currentVolume = volume;
+			s16 volume = currentVolume - 2;
+			currentVolume = volume;
 			if (volume < 0)
 			{
-				sdata->currentVolume = 0;
+				currentVolume = 0;
 			}
 			{
 				// NOTE(aalhendi): Retail reloads the low byte. PSX and native i686
 				// use little-endian storage, and unsigned-char access may alias it.
-				int currentVolume = *(u8 *)&sdata->currentVolume;
+				int fadeVolume = *(u8 *)&currentVolume;
 				criticalSectionCount = 1;
 				// NOTE(aalhendi): Keep the critical-section store before the call.
 				CTR_PSX_OBSERVE_MEMORY(criticalSectionCount);
-				howl_VolumeSet(0, currentVolume);
+				howl_VolumeSet(0, fadeVolume);
 			}
 			criticalSectionCount = 0;
 		}

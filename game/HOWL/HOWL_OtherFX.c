@@ -1,14 +1,16 @@
 #include <common.h>
 
+u16 countSounds CTR_PSX_MATCH_SECTION(".sbss.countSounds") = 0;
+
 int CountSounds(void)
 {
 	// watch it increase when scrolling in main menu
-	sdata->countSounds += 1;
-	if (sdata->countSounds == 0)
+	countSounds += 1;
+	if (countSounds == 0)
 	{
-		sdata->countSounds = 1;
+		countSounds = 1;
 	}
-	return sdata->countSounds;
+	return countSounds;
 }
 
 // param1 - soundID

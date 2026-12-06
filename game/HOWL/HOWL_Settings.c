@@ -82,7 +82,7 @@ void UpdateChannelVol_Music(struct SongSeq *seq, struct ChannelAttr *attr, s32 i
 		product = master * level;
 		level = seq->vol_Curr;
 		product *= level;
-		sample = sdata->ptrCseqShortSamples;
+		sample = ptrCseqShortSamples;
 		sample += index;
 		CTR_PSX_DEPEND_VALUE(sample, product);
 		sampleVol = sample->volume;
@@ -105,7 +105,7 @@ void UpdateChannelVol_Music(struct SongSeq *seq, struct ChannelAttr *attr, s32 i
 		CTR_PSX_KEEP_VALUE_RELAXED(instrument);
 		offset = instrument * ((s32)sizeof(struct SampleInstrument) / (s32)sizeof(u32));
 		CTR_PSX_KEEP_VALUE_RELAXED(offset);
-		sample = sdata->ptrCseqLongSamples;
+		sample = ptrCseqLongSamples;
 		offset *= (s32)sizeof(u32);
 		sample = (struct SampleInstrument *)((u8 *)sample + offset);
 		CTR_PSX_DEPEND_VALUE(sample, product);

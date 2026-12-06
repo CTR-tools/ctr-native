@@ -1,5 +1,8 @@
 #include "VehCommon.h"
 
+SVec3 botCrashNavRot CTR_PSX_MATCH_SECTION(".sbss.botCrashNavRot") = {0};
+s32 vehicleCollisionImpactStrength CTR_PSX_MATCH_SECTION(".sbss.vehicleCollisionImpactStrength") = 0;
+
 enum
 {
 	VEH_PHYS_CRASH_FAST_SQRT_ITERATIONS = 0x10,
@@ -129,7 +132,7 @@ int VehPhysCrash_BounceSelf(const SVec3 *normal, const Vec3 *origin, Vec3 *vel, 
 		return 0;
 	}
 
-	impactStrength = sdata->vehicleCollisionImpactStrength;
+	impactStrength = vehicleCollisionImpactStrength;
 	absDot = dot;
 	if (dot < 0)
 	{
@@ -139,7 +142,7 @@ int VehPhysCrash_BounceSelf(const SVec3 *normal, const Vec3 *origin, Vec3 *vel, 
 
 	if (impactStrength < absDot)
 	{
-		sdata->vehicleCollisionImpactStrength = absDot;
+		vehicleCollisionImpactStrength = absDot;
 	}
 
 	diffX = CTR_MipsSubLo(diffX, VehPhysCrash_ScaleBounceDot(CTR_MipsMulLo(dot, normal->x)));
@@ -170,11 +173,16 @@ void VehPhysCrash_AI(struct Driver *bot, Vec3 *vel)
 	int velocityZProduct;
 	int velocityZ;
 
-	sdata->botCrashNavRot.x = (s16)CTR_MipsSll(bot->botData.botNavFrame->rot[0], VEH_PHYS_CRASH_BOT_NAV_ROT_SHIFT);
-	sdata->botCrashNavRot.y = (s16)CTR_MipsSll(bot->botData.botNavFrame->rot[1], VEH_PHYS_CRASH_BOT_NAV_ROT_SHIFT);
-	CTR_PSX_OBSERVE_VALUE(matrix);
-	rotationArgument = &VEH_BOT_CRASH_NAV_ROT_ARG;
-	sdata->botCrashNavRot.z = (s16)CTR_MipsSll(bot->botData.botNavFrame->rot[2], VEH_PHYS_CRASH_BOT_NAV_ROT_SHIFT);
+	{
+		u32 navRotZ;
+		botCrashNavRot.x = (s16)CTR_MipsSll(bot->botData.botNavFrame->rot[0], VEH_PHYS_CRASH_BOT_NAV_ROT_SHIFT);
+		botCrashNavRot.y = (s16)CTR_MipsSll(bot->botData.botNavFrame->rot[1], VEH_PHYS_CRASH_BOT_NAV_ROT_SHIFT);
+		CTR_PSX_OBSERVE_VALUE(matrix);
+		navRotZ = bot->botData.botNavFrame->rot[2];
+		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(rotationArgument, "botCrashNavRot", navRotZ);
+		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(rotationArgument, "botCrashNavRot", &botCrashNavRot);
+		botCrashNavRot.z = (s16)CTR_MipsSll(navRotZ, VEH_PHYS_CRASH_BOT_NAV_ROT_SHIFT);
+	}
 	CTR_PSX_CLOBBER("$4");
 	ConvertRotToMatrix(matrix, rotationArgument);
 	forward = &VEH_PHYS_CRASH_FORWARD;
@@ -237,7 +245,7 @@ int VehPhysCrash_Attack(struct Driver *driver1, struct Driver *driver2, b32 canP
 			}
 		}
 
-		if ((sdata->vehicleCollisionImpactStrength > VEH_PHYS_CRASH_TURBO_DAMAGE_IMPACT) && (driver2->reserves != 0) &&
+		if ((vehicleCollisionImpactStrength > VEH_PHYS_CRASH_TURBO_DAMAGE_IMPACT) && (driver2->reserves != 0) &&
 		    ((driver2->actionsFlagSet & ACTION_TURBO_ITEM) != 0) && (driver1->reserves == 0))
 		{
 			driver2->forcedJumpType = FORCED_JUMP_HIGH;
@@ -341,7 +349,7 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 
 	botMask = ACTION_BOT;
 	selfActions = selfDriver->actionsFlagSet;
-	sdata->vehicleCollisionImpactStrength = 0;
+	vehicleCollisionImpactStrength = 0;
 	CTR_PSX_MEMORY_BARRIER();
 
 	if ((selfActions & botMask) != 0)
@@ -373,11 +381,11 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 
 				if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, &otherVel, 1) < 0)
 				{
-					sdata->vehicleCollisionImpactStrength = 0;
+					vehicleCollisionImpactStrength = 0;
 				}
 				if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, selfVel, 0) > 0)
 				{
-					sdata->vehicleCollisionImpactStrength = 0;
+					vehicleCollisionImpactStrength = 0;
 				}
 			}
 
@@ -411,11 +419,11 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 
 				if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, &otherVel, 1) < 0)
 				{
-					sdata->vehicleCollisionImpactStrength = 0;
+					vehicleCollisionImpactStrength = 0;
 				}
 				if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, selfVel, 0) > 0)
 				{
-					sdata->vehicleCollisionImpactStrength = 0;
+					vehicleCollisionImpactStrength = 0;
 				}
 			}
 
@@ -456,11 +464,11 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 
 			if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, &otherVel, 1) < 0)
 			{
-				sdata->vehicleCollisionImpactStrength = 0;
+				vehicleCollisionImpactStrength = 0;
 			}
 			if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, selfVel, 0) > 0)
 			{
-				sdata->vehicleCollisionImpactStrength = 0;
+				vehicleCollisionImpactStrength = 0;
 			}
 		}
 
@@ -492,11 +500,11 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 
 			if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, &otherDriver->velocity, 1) < 0)
 			{
-				sdata->vehicleCollisionImpactStrength = 0;
+				vehicleCollisionImpactStrength = 0;
 			}
 			if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, selfVel, 0) > 0)
 			{
-				sdata->vehicleCollisionImpactStrength = 0;
+				vehicleCollisionImpactStrength = 0;
 			}
 		}
 
@@ -520,7 +528,7 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 
 		currentFrame = VehPhysCrash_CurrentFrame();
 		lastFeedbackFrame = VehPhysCrash_LastFeedbackFrame();
-		impactStrength = sdata->vehicleCollisionImpactStrength;
+		impactStrength = vehicleCollisionImpactStrength;
 		CTR_PSX_KEEP_VALUE(impactStrength);
 		frameDelta = CTR_MipsSubLo(currentFrame, lastFeedbackFrame);
 		isCoolingDown = ((u32)frameDelta < VEH_PHYS_CRASH_FEEDBACK_COOLDOWN_FRAMES);

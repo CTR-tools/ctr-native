@@ -5,6 +5,9 @@ void *PatchMem_Ptr CTR_PSX_MATCH_SECTION(".sdata.PatchMem_Ptr") = NULL;
 s32 PatchMem_Size CTR_PSX_MATCH_SECTION(".sdata.PatchMem_Size") = 0;
 s32 g_loadBookmarkID CTR_PSX_MATCH_SECTION(".sdata.g_loadBookmarkID") = 0;
 s32 load_inProgress CTR_PSX_MATCH_SECTION(".sdata.load_inProgress") = 0;
+s16 g_loadLevelLOD CTR_PSX_MATCH_SECTION(".sbss.g_loadLevelLOD") = 0;
+s16 g_loadLevelID CTR_PSX_MATCH_SECTION(".sbss.g_loadLevelID") = 0;
+void *ptrHubAlloc CTR_PSX_MATCH_SECTION(".sbss.ptrHubAlloc") = NULL;
 s32 boolFirstBoot CTR_PSX_MATCH_SECTION(".sdata.boolFirstBoot") = 1;
 
 #ifdef CTR_NATIVE
@@ -80,7 +83,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 
 			newLevelID = MainInit_StringToLevID(GAME_TRACKER->levelName);
 			bookmarkID = g_loadBookmarkID;
-			sdata->levelID = newLevelID;
+			g_loadLevelID = newLevelID;
 			CTR_PSX_MEMORY_BARRIER();
 
 			MEMPACK_PopToState(bookmarkID);
@@ -238,7 +241,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			lod = lodTracker->numPlyrCurrGame;
 		}
 		primTracker = GAME_TRACKER_RELOAD();
-		sdata->levelLOD = lod;
+		g_loadLevelLOD = lod;
 		CTR_PSX_MEMORY_BARRIER();
 
 		// ========== End of LevelLOD ================
@@ -408,7 +411,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		CTR_PSX_OBSERVE_VALUE(driverBigfile);
 		CTR_PSX_LOAD_SYMBOL_PAGE(driverCallback, RETAIL_LOAD_DRIVER_CALLBACK_ASM_NAME);
 		CTR_PSX_OBSERVE_VALUE(driverCallback);
-		driverLod = sdata->levelLOD;
+		driverLod = g_loadLevelLOD;
 		CTR_PSX_OBSERVE_VALUE(driverLod);
 		// Clear driver extras
 		GAME_DRIVER_MODEL_EXTRAS[0].fileBase = NULL;
@@ -531,7 +534,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 
 			// Allocate room for LEV swapping
 			hubAlloc = MEMPACK_AllocMem(firstSubpackSize + secondSubpackSize, GAME_RDATA_NAME(s_HUB_ALLOC));
-			sdata->ptrHubAlloc = hubAlloc;
+			ptrHubAlloc = hubAlloc;
 			CTR_PSX_MEMORY_BARRIER();
 
 			// Change active allocation system to #2
@@ -596,7 +599,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		// add VRAM to loading queue
 		levelTracker = GAME_TRACKER_RELOAD();
 		queueLevelID = levelTracker->levelID;
-		queueLod = sdata->levelLOD;
+		queueLod = g_loadLevelLOD;
 		CTR_PSX_OBSERVE_VALUE(queueLevelID);
 		// NOTE(aalhendi): Retail sets the load gate before queueing level files.
 		load_inProgress = 1;
@@ -606,11 +609,11 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		if (((u32)(GAME_TRACKER->levelID - GEM_STONE_VALLEY) < LOAD_PTR_MAP_ADV_LEVEL_COUNT) ||
 		    ((u32)(GAME_TRACKER->levelID - CREDITS_CRASH) < LOAD_PTR_MAP_CREDIT_LEVEL_COUNT))
 		{
-			LOAD_AppendQueue(bigfile, LT_GETADDR, LOAD_GetBigfileIndex(GAME_TRACKER->levelID, sdata->levelLOD, LVI_LEV), NULL, LOAD_Callback_LEV);
+			LOAD_AppendQueue(bigfile, LT_GETADDR, LOAD_GetBigfileIndex(GAME_TRACKER->levelID, g_loadLevelLOD, LVI_LEV), NULL, LOAD_Callback_LEV);
 
 			// add PTR file to loading queue
 			{
-				int indexResult = LOAD_GetBigfileIndex(GAME_TRACKER->levelID, sdata->levelLOD, LVI_PTR);
+				int indexResult = LOAD_GetBigfileIndex(GAME_TRACKER->levelID, g_loadLevelLOD, LVI_PTR);
 				// NOTE(aalhendi): Keep the call-result move after the bigfile/type arguments.
 				CTR_PSX_PREPARE_QUEUE_ARGS(queueBigfile, queueType, queuedFileIndex, bigfile, LT_SETADDR, indexResult);
 			}
@@ -620,7 +623,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		else
 		{
 			{
-				int indexResult = LOAD_GetBigfileIndex(GAME_TRACKER->levelID, sdata->levelLOD, LVI_LEV);
+				int indexResult = LOAD_GetBigfileIndex(GAME_TRACKER->levelID, g_loadLevelLOD, LVI_LEV);
 				CTR_PSX_PREPARE_QUEUE_ARGS(queueBigfile, queueType, queuedFileIndex, bigfile, LT_GETADDR, indexResult);
 			}
 			queueDestination = NULL;

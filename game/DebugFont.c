@@ -1,5 +1,10 @@
 #include <common.h>
 
+u32 debugFont_u CTR_PSX_MATCH_SECTION(".sbss.debugFont_u") = 0;
+u32 debugFont_v CTR_PSX_MATCH_SECTION(".sbss.debugFont_v") = 0;
+u16 debugFont_clut CTR_PSX_MATCH_SECTION(".sbss.debugFont_clut") = 0;
+u16 debugFont_tpage CTR_PSX_MATCH_SECTION(".sbss.debugFont_tpage") = 0;
+
 enum DebugFontConstants
 {
 	DEBUG_FONT_ICON_INDEX = 0x42,
@@ -24,12 +29,12 @@ void DebugFont_Init(struct GameTracker *gGT)
 
 	u = debugFontIcon->texLayout.u0;
 	clut = debugFontIcon->texLayout.clut;
-	sdata->debugFont.u = u;
+	debugFont_u = u;
 	v = debugFontIcon->texLayout.v0;
 	tpage = debugFontIcon->texLayout.tpage;
-	sdata->debugFont.clut = clut;
-	sdata->debugFont.tpage = tpage;
-	sdata->debugFont.v = v;
+	debugFont_clut = clut;
+	debugFont_tpage = tpage;
+	debugFont_v = v;
 }
 
 
@@ -96,8 +101,8 @@ void DebugFont_DrawNumbers(int index, int screenPosX, int screenPosY)
 
 	// Each character is 7x7 pixels,
 	// '0' is 6th character on 2nd row
-	baseV = sdata->debugFont.v;
-	topU = sdata->debugFont.u;
+	baseV = debugFont_v;
+	topU = debugFont_u;
 	CTR_PSX_ORDER_VALUES(baseV, topU);
 	topV = baseV + DEBUG_FONT_DIGIT_TILE_SIZE;
 	topU += packetWord;
@@ -118,8 +123,8 @@ void DebugFont_DrawNumbers(int index, int screenPosX, int screenPosY)
 	CtrGpu_WritePackedUVWord(&p->u2, topU);
 	CtrGpu_WritePackedUVWord(&p->u3, packetWord);
 
-	clut = sdata->debugFont.clut;
-	tpage = sdata->debugFont.tpage;
+	clut = debugFont_clut;
+	tpage = debugFont_tpage;
 	CTR_PSX_ORDER_VALUES(clut, tpage);
 	p->clut = clut;
 	p->tpage = tpage;

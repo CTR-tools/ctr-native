@@ -293,8 +293,6 @@
 8008cf6c _gp
 8008d668 __CTOR_LIST__
 8008d668 _bss_start
-8008d9ec veh_botCrashNavRotArg
-8008da00 veh_talkMaskDead
 8008da04 psxCrt0SavedRa
 8008da08 psxExeBssStart
 8009ae28 veh_physCrashForward
