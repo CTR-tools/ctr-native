@@ -2921,64 +2921,13 @@ struct sData
 	// 8d574
 	char s_additionInt[4];
 
-	// 8008D578
-	struct
-	{
-		// 8008D578
-		// easy, medium, hard, null
-		s16 CupCompletion_curr[4];
-
-		// 8008D580
-		s16 CupCompletion_prev[4];
-
-		// 8008D588
-		// parking lot, north bowl, lab basement
-		s16 UnlockBattleMap[4];
-	} UnlockBitIndex;
-
-	// 8008D590
-	u8 matrixTableBaked;
-	u8 _pad_matrixTableBaked[3];
-
-	// 8008D594
-	char s_NOSCRUB[8];
-	char s_ROAD[8];
-	char s_SANDBAG[8];
-	char s_RUBBER[8];
-	char s_SOILD[8];
-	char s_mud[4];
-	char s_metal[8];
-	char s_none[8];
-	char s_snow[8];
-	char s_track[8];
-	char s_ice[4];
-	char s_stone[8];
-	char s_water[8];
-	char s_wood[8];
-	char s_grass[8];
-	char s_dirt[8];
-	char s_asphalt[8];
-	char s_player[8];
-	char s_turbo1[8];
-	char s_turbo2[8];
-	char s_doctor1[8];
-	char s_bomb1[8];
-	char s_shield[8];
-	char s_nitro1[8];
-	char s_tnt1[8];
-	char s_beaker1[8];
-
-	// 8008d65c
-	u8 boolIsMaskThreadAlive;
-	u8 boolIsMaskThreadAlive_pad[3];
-
-	// 8008d660
-	char s_head[8];
-
 // This prevents the EXE file from getting
 // bloated with zeros, bss gets zero'd from
 // entry function of the game
 #ifndef NO_BSS
+
+	// 8008d578..8008d667: extracted to TakeCupProgress.c / Vector.c / Vehicle/*.c
+	u8 pad_8008d578_cupVectorVehSdata[0xf0];
 
 	// BSS is still addressed by $gp,
 	// so they share SDATA struct,

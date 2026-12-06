@@ -30,25 +30,8 @@
 	} while (0)
 #endif
 
-
-#ifndef VEH_MASK_THREAD_ALIVE
-#define VEH_MASK_THREAD_ALIVE (sdata->boolIsMaskThreadAlive)
-#endif
-
 #ifndef VEH_TALK_MASK_DEAD
 #define VEH_TALK_MASK_DEAD (sdata->talkMask_boolDead)
-#endif
-
-#ifndef VEH_PLAYER_THREAD_NAME
-#define VEH_PLAYER_THREAD_NAME (sdata->s_player)
-#endif
-
-#ifndef VEH_TURBO1_NAME
-#define VEH_TURBO1_NAME (sdata->s_turbo1)
-#endif
-
-#ifndef VEH_TURBO2_NAME
-#define VEH_TURBO2_NAME (sdata->s_turbo2)
 #endif
 
 #ifndef VEH_META_PHYS
@@ -92,13 +75,7 @@
 #define VEH_PHYS_CRASH_MATRIX (((struct VehPhysCrashAiScratch *)(void *)&sdata->dataLibFiller[0])->matrix)
 #endif
 
-#ifndef VEH_PICKUP_DOCTOR_NAME
-#define VEH_PICKUP_DOCTOR_NAME      (sdata->s_doctor1)
-#define VEH_PICKUP_BOMB_NAME        (sdata->s_bomb1)
-#define VEH_PICKUP_NITRO_NAME       (sdata->s_nitro1)
-#define VEH_PICKUP_TNT_NAME         (sdata->s_tnt1)
-#define VEH_PICKUP_BEAKER_NAME      (sdata->s_beaker1)
-#define VEH_PICKUP_SHIELD_NAME      (sdata->s_shield)
+#ifndef VEH_PICKUP_SHIELD_DARK_NAME
 #define VEH_PICKUP_SHIELD_DARK_NAME rdata.s_shielddark
 #define VEH_PICKUP_HIGHLIGHT_NAME   rdata.s_highlight
 #endif

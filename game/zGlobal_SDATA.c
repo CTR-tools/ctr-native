@@ -390,43 +390,4 @@ struct sData sdata_static = {.langBufferSize = 0x3F04,
 
                              .numIconsEOR = 1,
 
-                             .s_additionInt = "+%d",
-
-                             .UnlockBitIndex =
-                                 {
-                                     .CupCompletion_curr = {0xc, 0x10, 0x14, 0},
-                                     .CupCompletion_prev = {0x18, 0x1c, 0x20, 0},
-                                     .UnlockBattleMap = {2, 3, 4, 0},
-                                 },
-
-                             .matrixTableBaked = 0,
-
-                             .s_NOSCRUB = "NOSCRUB",
-                             .s_ROAD = "ROAD",
-                             .s_SANDBAG = "SANDBAG",
-                             .s_RUBBER = "RUBBER",
-                             .s_SOILD = "SOLID",
-                             .s_mud = "mud",
-                             .s_metal = "metal",
-                             .s_none = "none",
-                             .s_snow = "snow",
-                             .s_track = "track",
-                             .s_ice = "ice",
-                             .s_stone = "stone",
-                             .s_water = "water",
-                             .s_wood = "wood",
-                             .s_grass = "grass",
-                             .s_dirt = "dirt",
-                             .s_asphalt = "asphalt",
-                             .s_player = "player",
-                             .s_turbo1 = "turbo1",
-                             .s_turbo2 = "turbo2",
-                             .s_doctor1 = "doctor1",
-                             .s_bomb1 = "bomb1",
-                             .s_shield = "shield",
-                             .s_nitro1 = "nitro1",
-                             .s_tnt1 = "tnt1",
-                             .s_beaker1 = "beaker1",
-
-                             .boolIsMaskThreadAlive = 0,
-                             .s_head = "head"};
+                             .s_additionInt = "+%d"};

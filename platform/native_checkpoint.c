@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            15u
+#define NATIVE_CHECKPOINT_VERSION            16u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -349,6 +349,8 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {&frameCounter, (u32)sizeof(frameCounter), 0u},
     {&gameSave, (u32)sizeof(gameSave), NATIVE_CHECKPOINT_FOURCC('G', 'S', 'A', 'V')},
     {&advProgress, (u32)sizeof(advProgress), 0u},
+    {&matrixTableBaked, (u32)sizeof(matrixTableBaked), 0u},
+    {&boolIsMaskThreadAlive, (u32)sizeof(boolIsMaskThreadAlive), 0u},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -1076,7 +1078,7 @@ internal void NativeCheckpoint_RelocateThread(const struct NativeCheckpointHeade
 	local_persist const struct NativeCheckpointFieldRelocation fields[] = {
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Thread, next),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Thread, prev),
-	    NATIVE_CHECKPOINT_FIELD_PTR(struct Thread, name),
+	    NATIVE_CHECKPOINT_FIELD_PTR_OR_IMAGE(struct Thread, name),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Thread, parentThread),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Thread, siblingThread),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Thread, childThread),
@@ -1656,11 +1658,11 @@ internal void NativeCheckpoint_RelocateDataPointers(const struct NativeCheckpoin
 	}
 	for (u32 i = 0; i < len(data.MetaDataScrub); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.MetaDataScrub[i].name);
+		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &data.MetaDataScrub[i].name);
 	}
 	for (u32 i = 0; i < len(data.MetaDataTerrain); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.MetaDataTerrain[i].name);
+		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &data.MetaDataTerrain[i].name);
 	}
 	for (u32 i = 0; i < len(data.ptrRenderedQuadblockDestination_forEachPlayer); i++)
 	{

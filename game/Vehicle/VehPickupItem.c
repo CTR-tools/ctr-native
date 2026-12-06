@@ -277,8 +277,7 @@ struct MaskHeadWeapon *VehPickupItem_MaskUseWeapon(struct Driver *driver, b32 bo
 
 	if ((boolGoodGuy << 16) != 0)
 	{
-		instance =
-		    INSTANCE_BirthWithThread(STATIC_AKUAKU, VEH_PICKUP_DOCTOR_NAME, SMALL, OTHER, RB_MaskWeapon_ThTick, sizeof(struct MaskHeadWeapon), parentThread);
+		instance = INSTANCE_BirthWithThread(STATIC_AKUAKU, s_doctor1, SMALL, OTHER, RB_MaskWeapon_ThTick, sizeof(struct MaskHeadWeapon), parentThread);
 
 		actionsFlagSet = driver->actionsFlagSet;
 		if (((actionsFlagSet & ACTION_BOT) == 0) && (OtherFX_Play_Echo(STATIC_AKUAKU + MASK_SOUND_ID_OFFSET_FROM_MODEL, 1, (actionsFlagSet >> 16) & 1),
@@ -298,8 +297,7 @@ struct MaskHeadWeapon *VehPickupItem_MaskUseWeapon(struct Driver *driver, b32 bo
 	}
 	else
 	{
-		instance =
-		    INSTANCE_BirthWithThread(STATIC_UKAUKA, VEH_PICKUP_DOCTOR_NAME, SMALL, OTHER, RB_MaskWeapon_ThTick, sizeof(struct MaskHeadWeapon), parentThread);
+		instance = INSTANCE_BirthWithThread(STATIC_UKAUKA, s_doctor1, SMALL, OTHER, RB_MaskWeapon_ThTick, sizeof(struct MaskHeadWeapon), parentThread);
 
 		actionsFlagSet = driver->actionsFlagSet;
 		if (((actionsFlagSet & ACTION_BOT) == 0) && (OtherFX_Play_Echo(STATIC_UKAUKA + MASK_SOUND_ID_OFFSET_FROM_MODEL, 1, (actionsFlagSet >> 16) & 1),
@@ -739,8 +737,8 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		}
 		else
 		{
-			weaponInst = INSTANCE_BirthWithThread(DYNAMIC_BOMB, VEH_PICKUP_BOMB_NAME, MEDIUM, OTHER, RB_MovingExplosive_ThTick, sizeof(struct TrackerWeapon),
-			                                      d->instSelf->thread);
+			weaponInst =
+				INSTANCE_BirthWithThread(DYNAMIC_BOMB, s_bomb1, MEDIUM, OTHER, RB_MovingExplosive_ThTick, sizeof(struct TrackerWeapon), d->instSelf->thread);
 		}
 
 #ifdef CTR_NATIVE
@@ -936,11 +934,11 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		shieldObj = weaponInst->thread->object;
 		if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
 		{
-			shieldObj->instColor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[DYNAMIC_SHIELD], VEH_PICKUP_SHIELD_NAME, weaponInst->thread);
+			shieldObj->instColor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[DYNAMIC_SHIELD], s_shield, weaponInst->thread);
 		}
 		else
 		{
-			shieldObj->instColor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[DYNAMIC_SHIELD_GREEN], VEH_PICKUP_SHIELD_NAME, weaponInst->thread);
+			shieldObj->instColor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[DYNAMIC_SHIELD_GREEN], s_shield, weaponInst->thread);
 		}
 
 #ifdef CTR_NATIVE
@@ -1142,11 +1140,11 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 
 		if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
 		{
-			weaponInst = INSTANCE_BirthWithThread(PU_EXPLOSIVE_CRATE, VEH_PICKUP_NITRO_NAME, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
+			weaponInst = INSTANCE_BirthWithThread(PU_EXPLOSIVE_CRATE, s_nitro1, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
 		}
 		else
 		{
-			weaponInst = INSTANCE_BirthWithThread(STATIC_CRATE_TNT, VEH_PICKUP_TNT_NAME, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
+			weaponInst = INSTANCE_BirthWithThread(STATIC_CRATE_TNT, s_tnt1, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
 		}
 
 #ifdef CTR_NATIVE
@@ -1311,7 +1309,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 
 		if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
 		{
-			weaponInst = INSTANCE_BirthWithThread(STATIC_BEAKER_RED, VEH_PICKUP_BEAKER_NAME, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
+			weaponInst = INSTANCE_BirthWithThread(STATIC_BEAKER_RED, s_beaker1, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
 #ifdef CTR_NATIVE
 			if (weaponInst == NULL)
 			{
@@ -1323,8 +1321,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		}
 		else
 		{
-			weaponInst =
-			    INSTANCE_BirthWithThread(STATIC_BEAKER_GREEN, VEH_PICKUP_BEAKER_NAME, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
+			weaponInst = INSTANCE_BirthWithThread(STATIC_BEAKER_GREEN, s_beaker1, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
 			if (weaponInst == 0)
 			{
 				return;

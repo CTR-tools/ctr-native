@@ -1,6 +1,7 @@
 #include <common.h>
 #include <ctr_gte_transfer.h>
 
+u8 matrixTableBaked CTR_PSX_MATCH_SECTION(".sdata.matrixTableBaked") = 0;
 
 void Vector_SpecLightSpin2D(struct Instance *inst, const SVec3 *rot, const SVec3 *lightDir)
 {
@@ -162,11 +163,11 @@ void Vector_BakeMatrixTable(void)
 	s32 translationY;
 	VECTOR *translationPtr;
 
-	if (GAME_MATRIX_TABLE_BAKED != 0)
+	if (matrixTableBaked != 0)
 	{
 		return;
 	}
-	GAME_MATRIX_TABLE_BAKED = 1;
+	matrixTableBaked = 1;
 
 	// NOTE(aalhendi): Generate blasted rotation/scale values before the
 	// in-place matrix bake replaces those authored slots.

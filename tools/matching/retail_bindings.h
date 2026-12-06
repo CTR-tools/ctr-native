@@ -117,7 +117,6 @@
 
 #define GAME_HOWL_SAMPLE_BLOCK_NAME                          ctr_howlLoadSampleBlockName
 
-#define GAME_MATRIX_TABLE_BAKED                              ctr_matrixTableBaked
 
 #define GAME_LOAD_QUEUE_READY                                ctr_loadQueueReady
 #define GAME_LOAD_VRAM_FINISHED                              ctr_loadVramFinished
@@ -310,9 +309,6 @@
 
 // --- ui-cup-standings/retail_symbols.h ---
 #define GAME_CUP_TRACK_FORMAT ctr_cupTrackFormat
-#define GAME_CUP_COMPLETION_CURRENT  ctr_cupCurrentAbsolute
-#define GAME_CUP_COMPLETION_PREVIOUS ctr_cupPreviousAbsolute
-#define GAME_CUP_BATTLE_MAP_UNLOCKS  ctr_cupBattleAbsolute
 #define GAME_CUP_LOAD_CHARACTER_METADATA(result)                                                       \
 	do                                                                                                 \
 	{                                                                                                  \
@@ -367,21 +363,10 @@
 #define VEH_ITEM_SET_BOSS_RACE                                                         veh_itemSetBossRace
 #define VEH_ITEM_SET_BATTLE_DEFAULT                                                    veh_itemSetBattleDefault
 #define VEH_MODEL_MASK_HINTS_3D                                                        veh_modelMaskHints3D
-#define VEH_MASK_THREAD_ALIVE                                                          veh_maskThreadAlive
 #define VEH_TALK_MASK_DEAD                                                             veh_talkMaskDead
-#define VEH_TALK_MASK_HEAD                                                             veh_talkMaskHead
-#define VEH_PLAYER_THREAD_NAME                                                         veh_playerThreadName
-#define VEH_TURBO1_NAME                                                                veh_turbo1Name
-#define VEH_TURBO2_NAME                                                                veh_turbo2Name
 #define VEH_BOT_CRASH_NAV_ROT_ARG                                                      veh_botCrashNavRotArg
 #define VEH_PHYS_CRASH_FORWARD                                                         veh_physCrashForward
 #define VEH_PHYS_CRASH_MATRIX                                                          veh_physCrashMatrix
-#define VEH_PICKUP_DOCTOR_NAME                                                         veh_pickupDoctorName
-#define VEH_PICKUP_BOMB_NAME                                                           veh_pickupBombName
-#define VEH_PICKUP_NITRO_NAME                                                          veh_pickupNitroName
-#define VEH_PICKUP_TNT_NAME                                                            veh_pickupTntName
-#define VEH_PICKUP_BEAKER_NAME                                                         veh_pickupBeakerName
-#define VEH_PICKUP_SHIELD_NAME                                                         veh_pickupShieldName
 #define VEH_PICKUP_SHIELD_DARK_NAME                                                    veh_pickupShieldDarkName
 #define VEH_PICKUP_HIGHLIGHT_NAME                                                      veh_pickupHighlightName
 #define VEH_PICKUP_SHOOT_NOW_DISPATCH(weaponId)                                        goto *veh_pickupShootNowJumpTable[(weaponId)]
@@ -429,7 +414,6 @@ extern u8 ctr_sdata_matrixToRotNextAxis[8] asm("sdata_static+160");
 extern char *ctr_sdata_PausePtrsVRAM[6] asm("sdata_static+172");
 extern s16 ctr_sdata_pause_state;
 extern u32 ctr_sdata_battleSetup_Color_UI_1 asm("sdata_static+1228");
-extern u8 ctr_matrixTableBaked asm("1572($28)");
 extern b8 ctr_loadQueueReady asm("308($28)");
 extern s32 ctr_loadVramFinished asm("316($28)");
 // NOTE(aalhendi): An unspecified extent keeps the FILE allocation label
@@ -818,12 +802,8 @@ extern __typeof__(data.ArcadeCups) ctr_data_ArcadeCups asm("data+14248");
 extern __typeof__(data.cupPositionPerPlayer) ctr_data_cupPositionPerPlayer asm("data+25508");
 extern __typeof__(data.cupPointsPerPosition) ctr_data_cupPointsPerPosition asm("data+25540");
 
-// NOTE(aalhendi): Compatible incomplete aliases name aggregate members, not
-// independent small-data objects. The actual native arrays remain four s16s.
+// NOTE(aalhendi): An incomplete alias keeps the format string absolute under -G8.
 extern char ctr_sdata_s_additionInt[] asm("sdata_static+1544");
-extern __typeof__(sdata_static.UnlockBitIndex.CupCompletion_curr[0]) ctr_cupCurrentAbsolute[] asm("sdata_static+1548");
-extern __typeof__(sdata_static.UnlockBitIndex.CupCompletion_prev[0]) ctr_cupPreviousAbsolute[] asm("sdata_static+1556");
-extern __typeof__(sdata_static.UnlockBitIndex.UnlockBattleMap[0]) ctr_cupBattleAbsolute[] asm("sdata_static+1564");
 
 // --- ui-draw-num/retail_symbols.h ---
 // NOTE(aalhendi): GCC -G8 keeps scalar loads symbolic; assembler -G0 expands
@@ -857,21 +837,10 @@ extern char veh_itemSetRace4[0x14] asm("data+37416");
 extern char veh_itemSetBossRace[0x14] asm("data+37436");
 extern char veh_itemSetBattleDefault[0x14] asm("data+37456");
 extern struct Model *veh_modelMaskHints3D asm("sdata_static+388");
-extern u8 veh_maskThreadAlive __attribute__((section(".sdata")));
 extern u8 veh_talkMaskDead __attribute__((section(".sdata")));
-extern char veh_talkMaskHead[] asm("sdata_static+1780");
-extern char veh_playerThreadName[] asm("sdata_static+1704");
-extern char veh_turbo1Name[] asm("sdata_static+1712");
-extern char veh_turbo2Name[] asm("sdata_static+1720");
 extern SVec3 veh_botCrashNavRotArg asm("veh_botCrashNavRotArg") __attribute__((section(".data")));
 extern Vec3 veh_physCrashForward asm("veh_physCrashForward");
 extern MATRIX veh_physCrashMatrix asm("veh_physCrashMatrix");
-extern char veh_pickupDoctorName[] asm("sdata_static+1728");
-extern char veh_pickupBombName[] asm("sdata_static+1736");
-extern char veh_pickupNitroName[] asm("sdata_static+1752");
-extern char veh_pickupTntName[] asm("sdata_static+1760");
-extern char veh_pickupBeakerName[] asm("sdata_static+1768");
-extern char veh_pickupShieldName[] asm("sdata_static+1744");
 extern char veh_pickupShieldDarkName[] asm("rdata+6524");
 extern char veh_pickupHighlightName[] asm("rdata+6536");
 extern void *const veh_pickupShootNowJumpTable[] asm("rdata+6648");

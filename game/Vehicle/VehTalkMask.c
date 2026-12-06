@@ -1,8 +1,6 @@
 #include "VehCommon.h"
 
-#ifndef VEH_TALK_MASK_HEAD
-#define VEH_TALK_MASK_HEAD (sdata->s_head)
-#endif
+u8 boolIsMaskThreadAlive CTR_PSX_MATCH_SECTION(".sdata.boolIsMaskThreadAlive") = 0;
 
 enum
 {
@@ -185,10 +183,10 @@ struct Instance *VehTalkMask_Init(void)
 	struct Instance *mhInst;
 	struct Thread *mhTh;
 
-	VEH_MASK_THREAD_ALIVE = 1;
+	boolIsMaskThreadAlive = 1;
 	VEH_TALK_MASK_DEAD = 0;
 
-	mhInst = INSTANCE_BirthWithThread(TALK_MASK_INIT_MODEL, VEH_TALK_MASK_HEAD, SMALL, AKUAKU, VehTalkMask_ThTick, TALK_MASK_INIT_OBJECT_SIZE, 0);
+	mhInst = INSTANCE_BirthWithThread(TALK_MASK_INIT_MODEL, s_head, SMALL, AKUAKU, VehTalkMask_ThTick, TALK_MASK_INIT_OBJECT_SIZE, 0);
 
 	mhTh = mhInst->thread;
 	mhTh->funcThDestroy = PROC_DestroyInstance;
@@ -232,5 +230,5 @@ void VehTalkMask_End(void)
 	CDSYS_XAPauseRequest();
 
 	VEH_TALK_MASK_DEAD = 1;
-	VEH_MASK_THREAD_ALIVE = 0;
+	boolIsMaskThreadAlive = 0;
 }

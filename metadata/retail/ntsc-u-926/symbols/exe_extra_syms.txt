@@ -324,7 +324,6 @@
 8008d4b4 ctr_sdata_ptrPushBufferUI
 8008d4b8 ctr_sdata_ptrFruitDisp
 8008d4bc ctr_sdata_menuReadyToPass
-8008d65c veh_maskThreadAlive
 8008d668 __CTOR_LIST__
 8008d668 _bss_start
 8008d9ec veh_botCrashNavRotArg

@@ -1,5 +1,33 @@
 #include "VehCommon.h"
 
+char s_NOSCRUB[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "NOSCRUB";
+char s_ROAD[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "ROAD";
+char s_SANDBAG[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "SANDBAG";
+char s_RUBBER[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "RUBBER";
+char s_SOILD[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "SOLID";
+char s_mud[4] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "mud";
+char s_metal[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "metal";
+char s_none[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "none";
+char s_snow[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "snow";
+char s_track[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "track";
+char s_ice[4] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "ice";
+char s_stone[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "stone";
+char s_water[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "water";
+char s_wood[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "wood";
+char s_grass[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "grass";
+char s_dirt[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "dirt";
+char s_asphalt[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "asphalt";
+char s_player[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "player";
+char s_turbo1[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "turbo1";
+char s_turbo2[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "turbo2";
+char s_doctor1[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "doctor1";
+char s_bomb1[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "bomb1";
+char s_shield[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "shield";
+char s_nitro1[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "nitro1";
+char s_tnt1[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "tnt1";
+char s_beaker1[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "beaker1";
+char s_head[8] CTR_PSX_MATCH_SECTION(".data.s_head") = "head";
+
 enum
 {
 	VEH_PHYS_ANGULAR_STICK_MIN_SPEED = 0x10,

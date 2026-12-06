@@ -6562,13 +6562,13 @@ struct Data
             .MetaDataScrub =
                 {
                     // SOLID
-                    {sdata_static.s_SOILD, 0x3, 0xD00, 700},
+                    {s_SOILD, 0x3, 0xD00, 700},
 
                     // RUBBER
-                    {sdata_static.s_RUBBER, 0x1, 0xD00, 0},
+                    {s_RUBBER, 0x1, 0xD00, 0},
 
                     // SANDBAG
-                    {sdata_static.s_SANDBAG, 0x3, 0xD00, 0x100},
+                    {s_SANDBAG, 0x3, 0xD00, 0x100},
 
                     // SLOWDOWN
                     {rdata.s_SLOWDOWN, 0xC, 0xF00, 0},
@@ -6577,10 +6577,10 @@ struct Data
                     {rdata.s_NO_EFFECT, 0xC, 0x3E800, 0},
 
                     // ROAD
-                    {sdata_static.s_ROAD, 0xD, 0x3E800, 0},
+                    {s_ROAD, 0xD, 0x3E800, 0},
 
                     // NO SCRUB
-                    {sdata_static.s_NOSCRUB, 0x3, 0x3E800, 700},
+                    {s_NOSCRUB, 0x3, 0x3E800, 700},
                 },
 
             .emSet_DirtLR =
@@ -7020,10 +7020,10 @@ struct Data
             .MetaDataTerrain =
                 {
                     // asphalt
-                    [TERRAIN_ASPHALT] = {sdata_static.s_asphalt, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0xffff, 0x0040, 0x0100, 0x0100}}, 0x0100},
+                    [TERRAIN_ASPHALT] = {s_asphalt, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0xffff, 0x0040, 0x0100, 0x0100}}, 0x0100},
 
                     // dirt
-                    [TERRAIN_DIRT] = {sdata_static.s_dirt,
+                    [TERRAIN_DIRT] = {s_dirt,
                                       0,
                                       140,
                                       180,
@@ -7041,7 +7041,7 @@ struct Data
                                       0x0100},
 
                     // grass
-                    [TERRAIN_GRASS] = {sdata_static.s_grass,
+                    [TERRAIN_GRASS] = {s_grass,
                                        0,
                                        140,
                                        180,
@@ -7059,25 +7059,25 @@ struct Data
                                        0x0100},
 
                     // wood
-                    [TERRAIN_WOOD] = {sdata_static.s_wood, 33, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 4, 64}, 17, 21, {{0xffff, 0x0021, 0x0100, 0x0100}}, 0x0100},
+                    [TERRAIN_WOOD] = {s_wood, 33, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 4, 64}, 17, 21, {{0xffff, 0x0021, 0x0100, 0x0100}}, 0x0100},
 
                     // water
-                    [TERRAIN_WATER] = {sdata_static.s_water, 0, 180, 200, 256, 256, 0, 0, 256, 256, 256, {4, 3, 4, 56}, -1, 25, {{0xffff, 0x0000, 0x00b4, 0x00c8}}, 0x0100},
+                    [TERRAIN_WATER] = {s_water, 0, 180, 200, 256, 256, 0, 0, 256, 256, 256, {4, 3, 4, 56}, -1, 25, {{0xffff, 0x0000, 0x00b4, 0x00c8}}, 0x0100},
 
                     // stone
-                    [TERRAIN_STONE] = {sdata_static.s_stone, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0xffff, 0x0040, 0x0100, 0x0100}}, 0x0100},
+                    [TERRAIN_STONE] = {s_stone, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0xffff, 0x0040, 0x0100, 0x0100}}, 0x0100},
 
                     // ice
-                    [TERRAIN_ICE] = {sdata_static.s_ice, 28, 256, 100, 0, 0, 0, 0, 32, 128, 32, {0, 0, 0, 0}, -1, 22, {{0xffff, 0x001c, 0x0100, 0x0064}}, 0x0020},
+                    [TERRAIN_ICE] = {s_ice, 28, 256, 100, 0, 0, 0, 0, 32, 128, 32, {0, 0, 0, 0}, -1, 22, {{0xffff, 0x001c, 0x0100, 0x0064}}, 0x0020},
 
                     // track
-                    [TERRAIN_TRACK] = {sdata_static.s_track, 33, 140, 180, 256, 256, 0, 0, 256, 256, 256, {0, 0, 4, 64}, 17, 21, {{0xffff, 0x0021, 0x008c, 0x00b4}}, 0x0100},
+                    [TERRAIN_TRACK] = {s_track, 33, 140, 180, 256, 256, 0, 0, 256, 256, 256, {0, 0, 4, 64}, 17, 21, {{0xffff, 0x0021, 0x008c, 0x00b4}}, 0x0100},
 
                     // icy road
                     [TERRAIN_ICY_ROAD] = {rdata.s_icy_road, 64, 256, 256, 256, 256, 0, 0, 128, 256, 256, {0, 0, 0, 0}, 19, -1, {{0xffff, 0x0040, 0x0100, 0x0100}}, 0x0080},
 
                     // snow
-                    [TERRAIN_SNOW] = {sdata_static.s_snow,
+                    [TERRAIN_SNOW] = {s_snow,
                                       0,
                                       140,
                                       180,
@@ -7095,19 +7095,19 @@ struct Data
                                       0x0080},
 
                     // none
-                    [TERRAIN_NONE] = {sdata_static.s_none, 0, 256, 256, 0, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, -1, -1, {{0xffff, 0x0000, 0x0100, 0x0100}}, 0x0100},
+                    [TERRAIN_NONE] = {s_none, 0, 256, 256, 0, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, -1, -1, {{0xffff, 0x0000, 0x0100, 0x0100}}, 0x0100},
 
                     // hardpack
                     [TERRAIN_HARDPACK] = {rdata.s_hardpack, 0, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 18, -1, {{0xffff, 0x0000, 0x0100, 0x0100}}, 0x0100},
 
                     // metal
-                    [TERRAIN_METAL] = {sdata_static.s_metal, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {4, 10, 0, 0}, 17, 26, {{0xffff, 0x0040, 0x0100, 0x0100}}, 0x0100},
+                    [TERRAIN_METAL] = {s_metal, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {4, 10, 0, 0}, 17, 26, {{0xffff, 0x0040, 0x0100, 0x0100}}, 0x0100},
 
                     // fastwater
                     [TERRAIN_FASTWATER] = {rdata.s_fastwater, 0, 256, 256, 256, 256, 0, 0, 256, 256, 256, {4, 3, 4, 56}, -1, 25, {{0xffff, 0x0000, 0x0100, 0x0100}}, 0x0100},
 
                     // mud
-                    [TERRAIN_MUD] = {sdata_static.s_mud, 128, 140, 180, 256, 256, 0, 0, 512, 256, 256, {4, 5, 4, 64}, -1, 27, {{0xffff, 0x0080, 0x008c, 0x00b4}}, 0x0200},
+                    [TERRAIN_MUD] = {s_mud, 128, 140, 180, 256, 256, 0, 0, 512, 256, 256, {4, 5, 4, 64}, -1, 27, {{0xffff, 0x0080, 0x008c, 0x00b4}}, 0x0200},
 
                     // sideslip
                     [TERRAIN_SIDESLIP] = {rdata.s_sideslip, 320, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0xffff, 0x0140, 0x0100, 0x0100}}, 0x0100},

@@ -55,12 +55,6 @@ enum
 #define GAME_CUP_TRACK_FORMAT "%s %ld/4"
 #endif
 
-#ifndef GAME_CUP_COMPLETION_CURRENT
-#define GAME_CUP_COMPLETION_CURRENT  (GAME_SDATA_NAME(UnlockBitIndex).CupCompletion_curr)
-#define GAME_CUP_COMPLETION_PREVIOUS (GAME_SDATA_NAME(UnlockBitIndex).CupCompletion_prev)
-#define GAME_CUP_BATTLE_MAP_UNLOCKS  (GAME_SDATA_NAME(UnlockBitIndex).UnlockBattleMap)
-#endif
-
 #ifndef GAME_CUP_LOAD_CHARACTER_METADATA
 #define GAME_CUP_LOAD_CHARACTER_METADATA(result) ((result) = GAME_CHARACTER_METADATA)
 #define GAME_CUP_LOAD_CHARACTER_IDS(result)      ((result) = GAME_CHARACTER_IDS)
@@ -598,9 +592,9 @@ void UI_CupStandings_InputAndDraw(void)
 							}
 							else
 								difficulty = 0;
-							UI_CupStandings_CopyUnlockIndexes(completionCurrent, GAME_CUP_COMPLETION_CURRENT);
-							UI_CupStandings_CopyUnlockIndexes(completionPrevious, GAME_CUP_COMPLETION_PREVIOUS);
-							UI_CupStandings_CopyUnlockIndexes(battleMap, GAME_CUP_BATTLE_MAP_UNLOCKS);
+							UI_CupStandings_CopyUnlockIndexes(completionCurrent, CupCompletion_curr);
+							UI_CupStandings_CopyUnlockIndexes(completionPrevious, CupCompletion_prev);
+							UI_CupStandings_CopyUnlockIndexes(battleMap, UnlockBattleMap);
 							CTR_PSX_MEMORY_BARRIER();
 
 							completionBase = completionCurrent;

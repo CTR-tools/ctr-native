@@ -858,7 +858,7 @@ struct Driver *VehBirth_Player(int index)
 	register struct Driver *d CTR_PSX_REGISTER("$17");
 	int teamID;
 
-	t = PROC_BirthWithObject(VEH_BIRTH_PLAYER_THREAD_FLAGS, 0, VEH_PLAYER_THREAD_NAME, 0);
+	t = PROC_BirthWithObject(VEH_BIRTH_PLAYER_THREAD_FLAGS, 0, s_player, 0);
 	d = t->object;
 	memset(d, 0, DRIVER_NTSC_RETAIL_SIZE);
 

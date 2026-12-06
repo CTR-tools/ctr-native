@@ -232,7 +232,7 @@ void VehFire_Increment(struct Driver *driverArg, int reservesArg, u32 typeArg, i
 	{
 		driver->numTurbos = 1;
 
-		turboInst1 = INSTANCE_BirthWithThread(STATIC_TURBO_EFFECT, VEH_TURBO1_NAME, SMALL, TURBO, VehTurbo_ThTick, sizeof(struct Turbo), 0);
+		turboInst1 = INSTANCE_BirthWithThread(STATIC_TURBO_EFFECT, s_turbo1, SMALL, TURBO, VehTurbo_ThTick, sizeof(struct Turbo), 0);
 
 		turboObj = 0;
 
@@ -261,8 +261,8 @@ void VehFire_Increment(struct Driver *driverArg, int reservesArg, u32 typeArg, i
 
 			// turbo #2
 			turboObj->inst = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_TURBO_EFFECT], // model
-			                                  VEH_TURBO2_NAME,                                 // name
-			                                  turboInst1->thread                               // parent thread
+			                                  s_turbo2,                                    // name
+			                                  turboInst1->thread                           // parent thread
 			);
 
 			// 2P 3P 4P flags

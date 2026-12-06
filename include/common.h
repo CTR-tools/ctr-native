@@ -72,10 +72,6 @@
 #define GAME_HOWL_SAMPLE_BLOCK_NAME  (rdata.s_LoadSampleBlock)
 #endif
 
-#ifndef GAME_MATRIX_TABLE_BAKED
-#define GAME_MATRIX_TABLE_BAKED (sdata->matrixTableBaked)
-#endif
-
 #ifndef GAME_TRAFFIC_LIGHT_PREVIOUS_TIMER
 #define GAME_TRAFFIC_LIGHT_PREVIOUS_TIMER (sdata->trafficLightsTimer_prevFrame)
 #endif
@@ -151,6 +147,39 @@ extern struct LinkedList navBotList[3];
 extern DISPENV blank_debug_DispEnv;
 extern s16 battleSettings[6];
 extern s16 characterIDs_backup[8];
+
+extern s16 CupCompletion_curr[] CTR_PSX_MATCH_SECTION(".data");
+extern s16 CupCompletion_prev[] CTR_PSX_MATCH_SECTION(".data");
+extern s16 UnlockBattleMap[] CTR_PSX_MATCH_SECTION(".data");
+extern u8 matrixTableBaked;
+extern char s_NOSCRUB[8] CTR_PSX_MATCH_SECTION(".data");
+extern char s_ROAD[8] CTR_PSX_MATCH_SECTION(".data");
+extern char s_SANDBAG[8] CTR_PSX_MATCH_SECTION(".data");
+extern char s_RUBBER[8] CTR_PSX_MATCH_SECTION(".data");
+extern char s_SOILD[8] CTR_PSX_MATCH_SECTION(".data");
+extern char s_mud[4] CTR_PSX_MATCH_SECTION(".data");
+extern char s_metal[8] CTR_PSX_MATCH_SECTION(".data");
+extern char s_none[8] CTR_PSX_MATCH_SECTION(".data");
+extern char s_snow[8] CTR_PSX_MATCH_SECTION(".data");
+extern char s_track[8] CTR_PSX_MATCH_SECTION(".data");
+extern char s_ice[4] CTR_PSX_MATCH_SECTION(".data");
+extern char s_stone[8] CTR_PSX_MATCH_SECTION(".data");
+extern char s_water[8] CTR_PSX_MATCH_SECTION(".data");
+extern char s_wood[8] CTR_PSX_MATCH_SECTION(".data");
+extern char s_grass[8] CTR_PSX_MATCH_SECTION(".data");
+extern char s_dirt[8] CTR_PSX_MATCH_SECTION(".data");
+extern char s_asphalt[8] CTR_PSX_MATCH_SECTION(".data");
+extern char s_player[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_turbo1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_turbo2[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_doctor1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_bomb1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_shield[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_nitro1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_tnt1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_beaker1[] CTR_PSX_MATCH_SECTION(".data");
+extern u8 boolIsMaskThreadAlive;
+extern char s_head[] CTR_PSX_MATCH_SECTION(".data");
 
 #define GAME_ADV_PROGRESS (advProgress)
 #define GAME_SAVE         (gameSave)
