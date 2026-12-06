@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <xmmintrin.h>
 
 #include "platform/native_log.h"
 
@@ -89,6 +90,30 @@ internal NativePgxpPrimSlot *NativePgxp_PrimSlot(const void *addr)
 	}
 
 	return NULL;
+}
+
+// The slots of the largest packet (a textured quad, tag included), for warming
+// the caches before its vertices are looked up.
+enum
+{
+	NATIVE_PGXP_PREFETCH_WORDS = 13,
+	NATIVE_PGXP_CACHE_LINE = 64,
+};
+
+void NativePgxp_PrefetchShadow(const void *packet)
+{
+	const NativePgxpPrimSlot *slot = NativePgxp_PrimSlot(packet);
+
+	if (slot == NULL)
+	{
+		return;
+	}
+
+	const char *bytes = (const char *)slot;
+	for (size_t offset = 0; offset < NATIVE_PGXP_PREFETCH_WORDS * sizeof(NativePgxpPrimSlot); offset += NATIVE_PGXP_CACHE_LINE)
+	{
+		_mm_prefetch(bytes + offset, _MM_HINT_T0);
+	}
 }
 
 internal NativePgxpCacheSlot *NativePgxp_CacheSlot(const void *addr)

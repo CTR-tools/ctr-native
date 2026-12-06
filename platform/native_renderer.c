@@ -798,6 +798,7 @@ internal void NativeRenderer_InitialisePSXShaders(void);
 internal void NativeRenderer_InitRG8LUT(void);
 internal void NativeRenderer_Ortho2D(float left, float right, float bottom, float top, float znear, float zfar);
 internal void NativeRenderer_SetShader(const ShaderID shader);
+internal void NativeRenderer_InvalidateUniformCache(void);
 internal void NativeRenderer_SyncGpuVRAMToCPU(int x, int y, int w, int h);
 internal void NativeRenderer_ResolveVRAMRead(int x, int y, int w, int h);
 internal void NativeRenderer_GpuPackTextureToVRAM(TextureID sourceTexture, int x, int y, int w, int h, b32 flipY);
@@ -1441,6 +1442,7 @@ internal void NativeRenderer_CompilePSXShader(GTEShader *sh, const char *source)
 	sh->disableDitherLoc = glGetUniformLocation(sh->shader, "disableDither");
 	sh->viewToneLoc = glGetUniformLocation(sh->shader, "viewTone");
 	sh->viewPaletteLoc = glGetUniformLocation(sh->shader, "viewPalette");
+	NativeRenderer_InvalidateUniformCache();
 }
 
 internal void NativeRenderer_InitialisePSXShaders(void)
@@ -1689,8 +1691,81 @@ int NativeRenderer_InitialisePSX(void)
 	return 1;
 }
 
+// Uniform values live in the program that owns them, so a remembered value only
+// stands while that program is the one in use. Splits mostly repeat the same state.
+enum UniformSlot
+{
+	UNIFORM_BILINEAR,
+	UNIFORM_DITHER,
+	UNIFORM_SEMITRANS_PASS,
+	UNIFORM_TEXTURE_OUTPUT_STP,
+	UNIFORM_DRAW_MASK_SET,
+	UNIFORM_VIEW_TONE,
+	UNIFORM_SLOT_COUNT,
+};
+
+typedef struct
+{
+	ShaderID program;
+	int value;
+} CachedUniform;
+
+enum
+{
+	ORTHO_ARGUMENT_COUNT = 6,
+};
+
+typedef struct
+{
+	ShaderID program;
+	float arguments[ORTHO_ARGUMENT_COUNT];
+} CachedOrtho;
+
+global_variable CachedUniform s_uniformCache[UNIFORM_SLOT_COUNT];
+global_variable CachedOrtho s_orthoCache;
+global_variable int s_polygonModeLine = -1;
+
+internal void NativeRenderer_InvalidateUniformCache(void)
+{
+	for (int i = 0; i < UNIFORM_SLOT_COUNT; i++)
+	{
+		s_uniformCache[i].program = (ShaderID)-1;
+	}
+	s_orthoCache.program = (ShaderID)-1;
+	s_polygonModeLine = -1;
+}
+
+internal void NativeRenderer_SetUniform1i(enum UniformSlot slot, GLint location, int value)
+{
+	CachedUniform *cached = &s_uniformCache[slot];
+
+	if (location < 0)
+	{
+		return;
+	}
+
+	const b32 programKnown = s_previousShader != (ShaderID)-1;
+	if (programKnown && cached->program == s_previousShader && cached->value == value)
+	{
+		return;
+	}
+
+	glUniform1i(location, value);
+	cached->program = programKnown ? s_previousShader : (ShaderID)-1;
+	cached->value = value;
+}
+
 internal void NativeRenderer_Ortho2D(float left, float right, float bottom, float top, float znear, float zfar)
 {
+	const float arguments[ORTHO_ARGUMENT_COUNT] = {left, right, bottom, top, znear, zfar};
+
+	if (s_previousShader != (ShaderID)-1 && s_orthoCache.program == s_previousShader && memcmp(s_orthoCache.arguments, arguments, sizeof(arguments)) == 0)
+	{
+		return;
+	}
+	s_orthoCache.program = s_previousShader;
+	memcpy(s_orthoCache.arguments, arguments, sizeof(arguments));
+
 	float a = 2.0f / (right - left);
 	float b = 2.0f / (top - bottom);
 	float c = 2.0f / (znear - zfar);
@@ -1836,11 +1911,11 @@ void NativeRenderer_SetTexture(TextureID texture, TexFormat texFormat, int allow
 	// churn. bilinearFilter stays here because it toggles at runtime (debug key).
 	if (u_bilinearFilterLoc >= 0)
 	{
-		glUniform1i(u_bilinearFilterLoc, g_config.anisotropicFiltering && allowAnisotropic ? 2 : g_cfg_bilinearFiltering);
+		NativeRenderer_SetUniform1i(UNIFORM_BILINEAR, u_bilinearFilterLoc, g_config.anisotropicFiltering && allowAnisotropic ? 2 : g_cfg_bilinearFiltering);
 	}
 	if (u_disableDitherLoc >= 0)
 	{
-		glUniform1i(u_disableDitherLoc, g_config.dithering ? 0 : 1);
+		NativeRenderer_SetUniform1i(UNIFORM_DITHER, u_disableDitherLoc, g_config.dithering ? 0 : 1);
 	}
 	NativeRenderer_SetPSXTextureSemiTransPass(0);
 
@@ -1868,26 +1943,17 @@ void NativeRenderer_SetOverrideTextureSize(int width, int height)
 
 void NativeRenderer_SetPSXTextureSemiTransPass(int pass)
 {
-	if (u_psxSemiTransPassLoc >= 0)
-	{
-		glUniform1i(u_psxSemiTransPassLoc, pass);
-	}
+	NativeRenderer_SetUniform1i(UNIFORM_SEMITRANS_PASS, u_psxSemiTransPassLoc, pass);
 }
 
 void NativeRenderer_SetPSXTextureOutputSTP(int enabled)
 {
-	if (u_psxTextureOutputStpLoc >= 0)
-	{
-		glUniform1i(u_psxTextureOutputStpLoc, enabled);
-	}
+	NativeRenderer_SetUniform1i(UNIFORM_TEXTURE_OUTPUT_STP, u_psxTextureOutputStpLoc, enabled);
 }
 
 void NativeRenderer_SetPSXDrawMaskSet(int maskSet)
 {
-	if (u_psxDrawMaskSetLoc >= 0)
-	{
-		glUniform1i(u_psxDrawMaskSetLoc, maskSet);
-	}
+	NativeRenderer_SetUniform1i(UNIFORM_DRAW_MASK_SET, u_psxDrawMaskSetLoc, maskSet);
 }
 
 internal void NativeRenderer_DestroyTexture(TextureID texture)
@@ -2784,6 +2850,11 @@ internal void NativeRenderer_SetViewPort(int x, int y, int width, int height)
 
 internal void NativeRenderer_SetWireframe(int enable)
 {
+	if (s_polygonModeLine == (enable != 0))
+	{
+		return;
+	}
+	s_polygonModeLine = enable != 0;
 	glPolygonMode(GL_FRONT_AND_BACK, enable ? GL_LINE : GL_FILL);
 }
 
@@ -2798,7 +2869,7 @@ void NativeRenderer_SetViewTone(const u16 *palette)
 	{
 		return;
 	}
-	glUniform1i(u_viewToneLoc, palette != NULL);
+	NativeRenderer_SetUniform1i(UNIFORM_VIEW_TONE, u_viewToneLoc, palette != NULL);
 	if (palette == NULL)
 	{
 		return;

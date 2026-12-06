@@ -74,6 +74,8 @@ void NativePgxp_CopyPosition(const void *dstKey, const void *srcKey, const s16 *
 // GTE input vectors V0..V2. Set after the MTC2s that load the vertex.
 void NativePgxp_GteSetInput(int slot, const s16 *vector, const float *precise);
 int NativePgxp_GteGetInput(int slot, s16 vx, s16 vy, s16 vz, double *out);
+// Hints that the precise vertices of a primitive packet are about to be looked up.
+void NativePgxp_PrefetchShadow(const void *packet);
 
 // Exact MAC1..MAC3 of the last MVMVA, matched against the IR1..IR3 it produced.
 // The clip record projects through LLV0BK, so its transformed vertex has to come

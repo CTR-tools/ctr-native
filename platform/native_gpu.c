@@ -20,6 +20,7 @@
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <xmmintrin.h>
 #include <string.h>
 
 void Platform_PollHostEvents(void);
@@ -1281,6 +1282,24 @@ internal void NativeGpu_FormatPointerRegion(char *dst, size_t dstSize, uintptr_t
 	snprintf(dst, dstSize, "unknown");
 }
 
+// The ordering table visits packets in depth order, not memory order, so each one
+// starts out of cache. Asking for the next packet and its PGXP shadow while the
+// current one is parsed overlaps those misses with useful work.
+internal void NativeGpu_PrefetchPacket(const u8 *packet)
+{
+	enum
+	{
+		PACKET_CACHE_LINE = 64,
+	};
+
+	_mm_prefetch((const char *)packet, _MM_HINT_T0);
+	_mm_prefetch((const char *)packet + PACKET_CACHE_LINE, _MM_HINT_T0);
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_PrefetchShadow(packet);
+	}
+}
+
 void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 {
 	if (!p)
@@ -1335,6 +1354,10 @@ void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive)
 				s_timeStopPaletteBoundary = NULL;
 				DrawAllSplits();
 				NativeRenderer_ApplyTimeStopPalette();
+			}
+			if (!isendprim(basePacket))
+			{
+				NativeGpu_PrefetchPacket(nextPrim(basePacket));
 			}
 			const int tagLength = getlen(basePacket);
 			if (tagLength > 0)
