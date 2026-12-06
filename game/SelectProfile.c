@@ -776,8 +776,8 @@ static __inline__ void SelectProfile_StartGhostSave(struct RectMenu *menu)
 
 	RefreshCard_GhostEncodeProfile(menu->rowSelected, GAME_CHARACTER_IDS[0], gGT->levelID, time, gGT->prevNameEntered);
 
-	GAME_MEMCARD_STATE.ghostProfile_indexSave = menu->rowSelected;
-	GAME_MEMCARD_STATE.ghostProfile_rowSelect = (menu->rowSelected < GAME_MEMCARD_STATE.numGhostProfilesSaved) ? menu->rowSelected : -1;
+	g_memcardState.ghostProfile_indexSave = menu->rowSelected;
+	g_memcardState.ghostProfile_rowSelect = (menu->rowSelected < g_memcardState.numGhostProfilesSaved) ? menu->rowSelected : -1;
 
 	MEMCARD_SetIcon(1);
 	RefreshCard_StartMemcardAction(6);
@@ -799,7 +799,7 @@ static __inline__ u16 SelectProfile_ClampNativeGhostCount(u16 count)
 
 static __inline__ u16 SelectProfile_GhostRowCount(u16 *savedCount, b16 *canChooseEmptySlot)
 {
-	u16 count = GAME_MEMCARD_STATE.numGhostProfilesSaved;
+	u16 count = g_memcardState.numGhostProfilesSaved;
 #if defined(CTR_NATIVE)
 	count = SelectProfile_ClampNativeGhostCount(count);
 #endif
@@ -940,12 +940,12 @@ static __inline__ void SelectProfile_DrawGhostRows(struct RectMenu *menu, u32 ro
 
 	{
 		register u32 profilePage CTR_PSX_REGISTER("$2");
-		CTR_PSX_LOAD_SYMBOL_PAGE(profilePage, "sdata_static+56052");
-		CTR_PSX_ADD_SYMBOL_LOW(profile, profilePage, "sdata_static+56052", &GAME_MEMCARD_STATE.ghostProfile_memcard[0]);
+		CTR_PSX_LOAD_SYMBOL_PAGE(profilePage, "g_memcardState+48");
+		CTR_PSX_ADD_SYMBOL_LOW(profile, profilePage, "g_memcardState+48", &g_memcardState.ghostProfile_memcard[0]);
 	}
 	rowsWithEmpty =
 	    (u16)CTR_PSX_PAGE_LVALUE(s16, profile, offsetof(struct MemcardState, numGhostProfilesSaved) - offsetof(struct MemcardState, ghostProfile_memcard),
-	                             GAME_MEMCARD_STATE.numGhostProfilesSaved) +
+		                         g_memcardState.numGhostProfilesSaved) +
 	    canChooseEmptySlot;
 	row = 0;
 	if ((s16)rowsWithEmpty > 0)
@@ -1073,8 +1073,7 @@ static __inline__ void SelectProfile_DrawOverwriteGhost(struct RectMenu *menu)
 
 	RECTMENU_GetWidth(overwriteMenu, &width, 1);
 	RECTMENU_DrawSelf(overwriteMenu, 0, 0, width);
-	SelectProfile_DrawGhostProfile(&GAME_MEMCARD_STATE.ghostProfile_memcard[GAME_MEMCARD_STATE.ghostProfile_rowSelect], 0x9c, 0x3c, 0, 0, (s16)menu->drawStyle,
-	                               0, 0);
+	SelectProfile_DrawGhostProfile(&g_memcardState.ghostProfile_memcard[g_memcardState.ghostProfile_rowSelect], 0x9c, 0x3c, 0, 0, (s16)menu->drawStyle, 0, 0);
 }
 
 
@@ -1101,9 +1100,9 @@ static __inline__ void SelectProfile_StartLoadGhost(struct RectMenu *menu, s16 r
 
 	// NOTE(aalhendi): Retail uses currLEV here; levelID is not updated to the
 	// selected Time Trial track until the queued load starts.
-	if (GAME_MEMCARD_STATE.ghostProfile_memcard[menu->rowSelected].trackID == GAME_TRACKER->currLEV)
+	if (g_memcardState.ghostProfile_memcard[menu->rowSelected].trackID == GAME_TRACKER->currLEV)
 	{
-		GAME_MEMCARD_STATE.ghostProfile_indexLoad = menu->rowSelected;
+		g_memcardState.ghostProfile_indexLoad = menu->rowSelected;
 		RefreshCard_StartMemcardAction(5);
 		*SelectProfile_AllProfiles_ActionActive() = 1;
 		return;
@@ -1464,7 +1463,7 @@ static __inline__ void SelectProfile_Finalize(struct RectMenu *menu)
 void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 {
 	u16 color = ((menu->drawStyle & SELECT_PROFILE_DRAW_STYLE_GREEN) != 0) ? LIGHT_GREEN : ORANGE;
-	u16 savedGhostCount = GAME_MEMCARD_STATE.numGhostProfilesSaved;
+	u16 savedGhostCount = g_memcardState.numGhostProfilesSaved;
 	b16 canChooseEmptySlot = false;
 	u32 rowCount = 0;
 
@@ -1536,7 +1535,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 		if (memcardAction == SELECT_PROFILE_ACTION_SAVE)
 		{
 			canChooseEmptySlot = memoryCard_SizeRemaining >= SELECT_PROFILE_GHOST_SAVE_BYTES;
-			savedGhostCount = GAME_MEMCARD_STATE.numGhostProfilesSaved;
+			savedGhostCount = g_memcardState.numGhostProfilesSaved;
 #if defined(CTR_NATIVE)
 			savedGhostCount = SelectProfile_ClampNativeGhostCount(savedGhostCount);
 #endif
@@ -1720,9 +1719,9 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 
 					if (selectProfileMode == SELECT_PROFILE_SCREEN_GHOST)
 					{
-						if (menu->rowSelected < GAME_MEMCARD_STATE.numGhostProfilesSaved)
+						if (menu->rowSelected < g_memcardState.numGhostProfilesSaved)
 						{
-							GAME_MEMCARD_STATE.ghostProfile_rowSelect = menu->rowSelected;
+							g_memcardState.ghostProfile_rowSelect = menu->rowSelected;
 							SELECT_PROFILE_MENU_OVERWRITE.rowSelected = 1;
 							*SelectProfile_AllProfiles_OverwritePrompt() = 1;
 							SELECT_PROFILE_MENU_OVERWRITE_GHOST.rowSelected = 1;

@@ -9,6 +9,7 @@ s32 memoryCard_SizeRemaining CTR_PSX_MATCH_SECTION(".sbss.memoryCard_SizeRemaini
 s32 memcardSlot CTR_PSX_MATCH_SECTION(".sbss.memcardSlot") = 0;
 s32 memcardIconSize CTR_PSX_MATCH_SECTION(".sbss.memcardIconSize") = 0;
 char s_memcardFileCurr[0x20] CTR_PSX_MATCH_SECTION(".bss.s_memcardFileCurr") = {0};
+char s_memcardFindGhostFile[0x20] CTR_PSX_MATCH_SECTION(".bss.s_memcardFindGhostFile") = {0};
 
 int MEMCARD_NewTask(int slotIdx, char *name, u8 *ptrMemcard, int fileSize)
 {

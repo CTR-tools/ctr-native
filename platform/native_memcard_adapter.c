@@ -86,13 +86,13 @@ char *MEMCARD_FindFirstGhost(int slotIdx, char *srcString)
 
 	MEMCARD_StringSet(s_memcardFileCurr, slotIdx, srcString);
 
-	if (NativeMemcard_FindFirstFile(s_memcardFileCurr, &sdata->s_memcardFindGhostFile[0], sizeof(sdata->s_memcardFindGhostFile)) == 0)
+	if (NativeMemcard_FindFirstFile(s_memcardFileCurr, &s_memcardFindGhostFile[0], sizeof(s_memcardFindGhostFile)) == 0)
 	{
 		return NULL;
 	}
 
 	memcard_stage = MC_STAGE_GHOST_FOUND;
-	return &sdata->s_memcardFindGhostFile[0];
+	return &s_memcardFindGhostFile[0];
 }
 
 char *MEMCARD_FindNextGhost(void)
@@ -102,13 +102,13 @@ char *MEMCARD_FindNextGhost(void)
 		return NULL;
 	}
 
-	if (NativeMemcard_FindNextFile(&sdata->s_memcardFindGhostFile[0], sizeof(sdata->s_memcardFindGhostFile)) == 0)
+	if (NativeMemcard_FindNextFile(&s_memcardFindGhostFile[0], sizeof(s_memcardFindGhostFile)) == 0)
 	{
 		memcard_stage = MC_STAGE_IDLE;
 		return NULL;
 	}
 
-	return &sdata->s_memcardFindGhostFile[0];
+	return &s_memcardFindGhostFile[0];
 }
 
 s32 MEMCARD_EraseFile(int slotIdx, char *srcString)

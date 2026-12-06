@@ -13,13 +13,13 @@
 #define RETAIL_2P_AI_SETS_ASM_NAME                           "data+12468"
 #define RETAIL_OVERLAY_CALLBACKS_ASM_NAME                    "data+12496"
 #define RETAIL_CURR_SLOT_ASM_NAME                            "data+12444"
-#define RETAIL_QUEUE_SLOTS_ASM_NAME                          "sdata_static+37848"
+#define RETAIL_QUEUE_SLOTS_ASM_NAME                          "queueSlots"
 #define RETAIL_LEVEL_METADATA_ASM_NAME                       "data+12512"
 #define RETAIL_BOSS_WEAPON_META_ASM_NAME                     "data+20528"
 #define RETAIL_GAME_SAVE_ASM_NAME                            "gameSave"
 #define RETAIL_ADD_CONFIG_0_ASM_NAME                         "g_loadingAddBitsConfig0"
 #define RETAIL_HOWL_MAGIC_ASM_NAME                           "s_HOWL"
-#define RETAIL_MEMCARD_STATE_ASM_NAME                        "sdata_static+56004"
+#define RETAIL_MEMCARD_STATE_ASM_NAME                        "g_memcardState"
 #define RETAIL_GHOST_TEMPLATE_ASM_NAME                       "data+20624"
 
 // NOTE(aalhendi): LOAD_TenStages materializes these link addresses in a
@@ -79,7 +79,6 @@
 #define GAME_VOLUME_LR                                       ctr_volumeLR
 #define GAME_DISTORT_CONST_OTHER_FX                          ctr_distortConstOtherFX
 #define GAME_HOWL_REVERB_PARAMS                              ctr_howlReverbParams
-#define GAME_MEMCARD_STATE                                   ctr_memcardState
 #define GAME_MEMCARD_ICON_CRASH                              ctr_memcardIconCrash
 #define GAME_MEMCARD_ICON_GHOST                              ctr_memcardIconGhost
 
@@ -245,8 +244,6 @@
 #define VEH_ITEM_SET_RACE4                                                             veh_itemSetRace4
 #define VEH_ITEM_SET_BOSS_RACE                                                         veh_itemSetBossRace
 #define VEH_ITEM_SET_BATTLE_DEFAULT                                                    veh_itemSetBattleDefault
-#define VEH_PHYS_CRASH_FORWARD                                                         veh_physCrashForward
-#define VEH_PHYS_CRASH_MATRIX                                                          veh_physCrashMatrix
 #define VEH_PICKUP_SHIELD_DARK_NAME                                                    veh_pickupShieldDarkName
 #define VEH_PICKUP_HIGHLIGHT_NAME                                                      veh_pickupHighlightName
 #define VEH_PICKUP_SHOOT_NOW_DISPATCH(weaponId)                                        goto *veh_pickupShootNowJumpTable[(weaponId)]
@@ -284,7 +281,7 @@ extern volatile u8 *psxCdReg3 asm("data+48460");
 extern volatile u16 *psxSpuRegs asm("data+48468");
 
 // NOTE(aalhendi): These declarations name existing resident storage. Native
-// accesses the same fields through the canonical sData and Data aggregates.
+// accesses the same fields through the canonical Data and rData aggregates.
 extern u32 *ctr_data_ptrColor[NUM_COLORS] asm("data+5072");
 extern s16 ctr_positionSuffixIndices[8] asm("data+23196");
 extern s16 ctr_battleScoreColors[4][4] asm("data+23212");
@@ -354,7 +351,6 @@ extern u16 ctr_distortConstMusic[0x40] asm("data+9700");
 extern u8 ctr_volumeLR[0x100] asm("data+9228");
 extern s32 ctr_distortConstOtherFX[0x100] asm("data+8204");
 extern SpuReverbAttr ctr_howlReverbParams[5] asm("data+7080");
-extern struct MemcardState ctr_memcardState asm(RETAIL_MEMCARD_STATE_ASM_NAME);
 extern int ctr_memcardIconCrash[0x40] asm("data+19456");
 extern int ctr_memcardIconGhost[0x40] asm("data+19712");
 extern char ctr_howlLoadSampleBlockName[] asm("rdata+4300");
@@ -496,9 +492,6 @@ extern s32 uiMapArrowColors[2][3] asm("data+23172");
 
 // --- vehicle/retail_symbols.h ---
 // NOTE(aalhendi): Share address expressions between C bindings and scheduled assembly.
-
-// NOTE(aalhendi): Retail Vehicle code addresses the game-tracker pointer as
-// an individual symbol even though the native layout groups it in sData.
 extern struct MetaPhys veh_metaPhys[65] asm("data+32876");
 extern CtrPackedU32 veh_bakedGteMathWords[BAKED_GTE_MATRIX_COUNT * 2] asm(VEH_BAKED_GTE_MATH_ASM_NAME);
 extern CtrPackedU32 veh_trigApprox[0x400] asm(VEH_TRIG_APPROX_ASM_NAME);
@@ -508,8 +501,6 @@ extern char veh_itemSetRace3[0x14] asm("data+37396");
 extern char veh_itemSetRace4[0x14] asm("data+37416");
 extern char veh_itemSetBossRace[0x14] asm("data+37436");
 extern char veh_itemSetBattleDefault[0x14] asm("data+37456");
-extern Vec3 veh_physCrashForward asm("veh_physCrashForward");
-extern MATRIX veh_physCrashMatrix asm("veh_physCrashMatrix");
 extern char veh_pickupShieldDarkName[] asm("rdata+6524");
 extern char veh_pickupHighlightName[] asm("rdata+6536");
 extern void *const veh_pickupShootNowJumpTable[] asm("rdata+6648");

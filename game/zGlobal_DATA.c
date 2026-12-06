@@ -1756,11 +1756,10 @@ struct Data
 
                 },
 
-            .ptrRenderedQuadblockDestination_forEachPlayer = {&sdata_static.quadBlocksRendered[0], &sdata_static.quadBlocksRendered[0x40],
-                                                              &sdata_static.quadBlocksRendered[0x80], &sdata_static.quadBlocksRendered[0xC0]},
+            .ptrRenderedQuadblockDestination_forEachPlayer = {&quadBlocksRendered[0], &quadBlocksRendered[0x40], &quadBlocksRendered[0x80],
+                                                              &quadBlocksRendered[0xC0]},
 
-            .ptrRenderedQuadblockDestination_again = {&sdata_static.quadBlocksRendered[0], &sdata_static.quadBlocksRendered[0x40],
-                                                      &sdata_static.quadBlocksRendered[0x80], &sdata_static.quadBlocksRendered[0xC0]},
+            .ptrRenderedQuadblockDestination_again = {&quadBlocksRendered[0], &quadBlocksRendered[0x40], &quadBlocksRendered[0x80], &quadBlocksRendered[0xC0]},
 
             .colors =
                 {

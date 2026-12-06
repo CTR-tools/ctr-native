@@ -205,15 +205,6 @@ struct VehGroundSkidsScratch
 	Vec3 origin;
 };
 
-// NOTE(aalhendi): Retail VehPhysCrash_AI uses globals 0x8009ae28
-// and 0x8009ae38 for this scratch state.
-struct VehPhysCrashAiScratch
-{
-	Vec3 forward;
-	s32 reserved_0x0c;
-	MATRIX matrix;
-};
-
 enum PhysType
 {
 	// MetaPhys[0]
@@ -2037,9 +2028,6 @@ CTR_STATIC_ASSERT(offsetof(struct VehGroundSkidsScratch, currDepth) == 0x70);
 CTR_STATIC_ASSERT(offsetof(struct VehGroundSkidsScratch, prevDepth) == 0x94);
 CTR_STATIC_ASSERT(offsetof(struct VehGroundSkidsScratch, origin) == 0xb8);
 CTR_STATIC_ASSERT(sizeof(struct VehGroundSkidsScratch) == 0xc4);
-CTR_STATIC_ASSERT(offsetof(struct VehPhysCrashAiScratch, forward) == 0x0);
-CTR_STATIC_ASSERT(offsetof(struct VehPhysCrashAiScratch, matrix) == 0x10);
-CTR_STATIC_ASSERT(sizeof(struct VehPhysCrashAiScratch) == 0x30);
 CTR_STATIC_ASSERT(sizeof(ForcedJumpType) == 0x1);
 CTR_STATIC_ASSERT(sizeof(RevEngineChargeState) == 0x1);
 CTR_STATIC_ASSERT(sizeof(RevEngineLockoutFlags) == 0x1);

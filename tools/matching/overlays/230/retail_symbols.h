@@ -330,11 +330,6 @@ extern void mm_cupSelectDrawTrack(struct Icon *icon, s32 posX, s32 posY,
 		        MM_CUP_SELECT_TRACK_TRANSPARENCY(cupColor, cupColorPage), FP(0.5)});              \
 	} while (0)
 
-// NOTE(aalhendi): Overlay 230 addresses resident EXE state absolutely rather
-// than through the executable's gp register. Keep that artifact binding out of
-// the shared game ABI.
-#define sdata (&sdata_static)
-
 extern void mm_mainRaceTrackRequestLoad(s32 levelID) asm("MainRaceTrack_RequestLoad");
 extern const u32 mm_defaultCharacterIDWords[2] asm("R230+36");
 extern struct Title *mm_titleObject asm("D230+5308");

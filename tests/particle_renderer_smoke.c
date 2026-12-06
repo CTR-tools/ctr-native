@@ -1,5 +1,5 @@
-// NOTE(aalhendi): Include the production source once so its native sdata
-// binding has one definition. Only the renderer's reachable sections link.
+// NOTE(aalhendi): Include the production source once so only the renderer's
+// reachable sections link in this smoke test.
 #include "../game/Particle.c"
 
 #include <stdio.h>
@@ -7,7 +7,6 @@
 #include <string.h>
 
 struct Data data;
-struct sData sdata_static;
 struct GameTracker *g_gameTrackerPtr;
 u8 *gCTRNativeScratchpadBase;
 

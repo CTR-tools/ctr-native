@@ -85,7 +85,6 @@ void Platform_RepairResidentPointers(s32 activeMempackIndex)
 
 	// NOTE(aalhendi): Native keeps retail-shaped global data, and pointer aliases
 	// must target this process's live static storage.
-	sdata = &sdata_static;
 	g_gameTrackerPtr = &g_gameTracker;
 	g_gamepadsPtr = &g_gamepadSystem;
 	PtrMempack = &mempack[activeMempackIndex];

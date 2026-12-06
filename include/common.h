@@ -62,7 +62,6 @@
 #define GAME_VOLUME_LR               (data.volumeLR)
 #define GAME_DISTORT_CONST_OTHER_FX  (data.distortConst_OtherFX)
 #define GAME_HOWL_REVERB_PARAMS      (data.reverbParams)
-#define GAME_MEMCARD_STATE           (sdata->memcard)
 #define GAME_MEMCARD_ICON_CRASH      (data.memcardIcon_CrashHead)
 #define GAME_MEMCARD_ICON_GHOST      (data.memcardIcon_Ghost)
 #define GAME_MEMCARD_ICON_HAND       (data.memcardIcon_PsyqHand)
@@ -341,6 +340,13 @@ extern s32 talkMaskMaxMouthFrame;
 extern u8 talkMask_boolDead;
 extern MATRIX rotXYZ;
 extern MATRIX rotXZ;
+extern struct LoadQueueSlot queueSlots[LOAD_QUEUE_SLOT_COUNT];
+extern struct QuadBlock *quadBlocksRendered[0x100];
+extern char s_memcardFindGhostFile[0x20];
+extern char memcardIcon_HeaderGHOST[0x40];
+extern struct MemcardState g_memcardState;
+extern Vec3 veh_physCrashForward;
+extern MATRIX veh_physCrashMatrix;
 
 extern s16 CupCompletion_curr[] CTR_PSX_MATCH_SECTION(".data");
 extern s16 CupCompletion_prev[] CTR_PSX_MATCH_SECTION(".data");

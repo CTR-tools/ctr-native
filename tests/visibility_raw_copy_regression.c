@@ -3,8 +3,6 @@
 #include <string.h>
 #include <common.h>
 
-struct sData sdata_static;
-
 static unsigned copyCalls;
 
 static void *VisibilityCheckedMemcpy(void *dst, const void *src, size_t size)

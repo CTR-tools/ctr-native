@@ -167,7 +167,4 @@ extern __typeof__(D232.maskCooldown) ah_maskCooldown asm("D232+1042");
 extern __typeof__(data.lng_challenge) ah_bossChallengeText asm("data+14236");
 extern __typeof__(data.metaDataLEV) ah_levelMetadata asm("data+12512");
 
-// NOTE(aalhendi): Adventure Hub code addresses resident state absolutely.
-#define sdata (&sdata_static)
-
 #endif

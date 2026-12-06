@@ -1,5 +1,7 @@
 #include <common.h>
 
+struct QuadBlock *quadBlocksRendered[0x100] CTR_PSX_MATCH_SECTION(".bss.quadBlocksRendered") = {0};
+
 // NOTE(aalhendi): Keep the slot writes explicit. Retail reloads the player's rendered-block
 // pointer after each slot, so caching it across the writes changes the MIPS code.
 void CTR_ClearRenderLists_1P2P(struct GameTracker *gGT, int numPlyrCurrGame)

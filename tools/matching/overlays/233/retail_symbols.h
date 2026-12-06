@@ -151,7 +151,4 @@ extern __typeof__(D233.cutsceneState) cs_cutsceneState asm("R233+48516");
 
 extern __typeof__(D233.bossModels) cs_bossModels asm("R233+48520");
 
-// NOTE(aalhendi): Cutscene code addresses resident state absolutely.
-#define sdata (&sdata_static)
-
 #endif

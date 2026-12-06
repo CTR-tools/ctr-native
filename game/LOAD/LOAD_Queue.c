@@ -4,6 +4,7 @@ struct BigHeader *ptrBigfileCdPos_2 CTR_PSX_MATCH_SECTION(".sdata.ptrBigfileCdPo
 char queueReady CTR_PSX_MATCH_SECTION(".sdata.queueReady") = 1;
 char queueRetry CTR_PSX_MATCH_SECTION(".sdata.queueRetry") = 0;
 s16 g_loadQueueLength CTR_PSX_MATCH_SECTION(".sdata.g_loadQueueLength") = 0;
+struct LoadQueueSlot queueSlots[LOAD_QUEUE_SLOT_COUNT] CTR_PSX_MATCH_SECTION(".bss.queueSlots") = {{0}};
 
 void LOAD_AppendQueue(struct BigHeader *bigfile, int type, int fileIndex, void *destinationPtr, void (*callback)(struct LoadQueueSlot *))
 {
@@ -19,11 +20,7 @@ void LOAD_AppendQueue(struct BigHeader *bigfile, int type, int fileIndex, void *
 		return;
 	}
 
-#ifndef CTR_NATIVE
-	// NOTE(aalhendi): GCC places this page load in the branch delay slot; the low relocation follows it.
-	queueBase = (struct LoadQueueSlot *)(OFFSETOF_SDATA(queueSlots) & 0xffff0000u);
-#endif
-	CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(queueBase, RETAIL_QUEUE_SLOTS_ASM_NAME, &sdata->queueSlots[0]);
+	queueBase = &queueSlots[0];
 	slotOffset = queueLength * sizeof(*lqs);
 	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(lqs, queueBase, slotOffset);
 	lqs->flags = 0;
@@ -122,7 +119,7 @@ void LOAD_QueueNextBody()
 				destPage = OFFSETOF_DATA(currSlot) & 0xffff0000u;
 				pendingLength = g_loadQueueLength;
 				CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(sourcePage, RETAIL_QUEUE_SLOTS_ASM_NAME, pendingLength);
-				CTR_PSX_ADD_SYMBOL_LOW(sourceWords, sourcePage, RETAIL_QUEUE_SLOTS_ASM_NAME, (CtrPackedU32 *)&sdata->queueSlots[0]);
+				CTR_PSX_ADD_SYMBOL_LOW(sourceWords, sourcePage, RETAIL_QUEUE_SLOTS_ASM_NAME, (CtrPackedU32 *)&queueSlots[0]);
 				CTR_PSX_ADD_SYMBOL_LOW(destWords, destPage, RETAIL_CURR_SLOT_ASM_NAME, (CtrPackedU32 *)&data.currSlot);
 				CTR_PSX_OBSERVE_VALUE(destWords);
 				word0 = sourceWords[0];
@@ -151,11 +148,10 @@ void LOAD_QueueNextBody()
 				register struct LoadQueueSlot *copySrc CTR_PSX_REGISTER("$3");
 				register char *copyBase CTR_PSX_REGISTER("$2");
 #ifdef CTR_NATIVE
-				copyDst = &sdata->queueSlots[0];
-				copySrc = &sdata->queueSlots[1];
+				copyDst = &queueSlots[0];
+				copySrc = &queueSlots[1];
 #else
-				copyBase = (char *)(OFFSETOF_SDATA(queueSlots) & 0xffff0000u);
-				CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(copyBase, RETAIL_QUEUE_SLOTS_ASM_NAME "-24", &sdata->queueSlots[0]);
+				copyBase = (char *)&queueSlots[0] - sizeof(*copyDst);
 				copyDst = (struct LoadQueueSlot *)(copyBase + sizeof(*copyDst));
 				copySrc = (struct LoadQueueSlot *)(copyBase + 2 * sizeof(*copySrc));
 #endif

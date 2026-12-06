@@ -733,16 +733,12 @@ internal s32 NativeReplayScheduler_MemcardActionBlocksRootSwitch(s16 action)
 
 internal s32 NativeReplayScheduler_MemcardIdleForRootSwitch(void)
 {
-	if (sdata == NULL)
-	{
-		return 1;
-	}
 	if (memcard_stage != MC_STAGE_IDLE)
 	{
 		return 0;
 	}
-	if (NativeReplayScheduler_MemcardActionBlocksRootSwitch(sdata->memcard.frame1_memcardAction) ||
-	    NativeReplayScheduler_MemcardActionBlocksRootSwitch(sdata->memcard.frame2_memcardAction))
+	if (NativeReplayScheduler_MemcardActionBlocksRootSwitch(g_memcardState.frame1_memcardAction) ||
+	    NativeReplayScheduler_MemcardActionBlocksRootSwitch(g_memcardState.frame2_memcardAction))
 	{
 		return 0;
 	}
@@ -757,15 +753,8 @@ internal void NativeReplayScheduler_LogMemcardStartDeferred(void)
 		return;
 	}
 
-	if (sdata != NULL)
-	{
-		Platform_Log("[CTR Replay] report start waiting for memcard activity to finish (stage=%d frame1=%d frame2=%d)\n", memcard_stage,
-		             sdata->memcard.frame1_memcardAction, sdata->memcard.frame2_memcardAction);
-	}
-	else
-	{
-		Platform_Log("[CTR Replay] report start waiting for memcard activity to finish\n");
-	}
+	Platform_Log("[CTR Replay] report start waiting for memcard activity to finish (stage=%d frame1=%d frame2=%d)\n", memcard_stage,
+	             g_memcardState.frame1_memcardAction, g_memcardState.frame2_memcardAction);
 	s_recordStartDeferredLogged = 1;
 }
 

@@ -1,6 +1,8 @@
 #include <common.h>
 
 char memcardBytes[0x1680] CTR_PSX_MATCH_SECTION(".bss.memcardBytes") = {0};
+char memcardIcon_HeaderGHOST[0x40] CTR_PSX_MATCH_SECTION(".bss.memcardIcon_HeaderGHOST") = {0};
+struct MemcardState g_memcardState CTR_PSX_MATCH_SECTION(".bss.g_memcardState") = {0};
 void *ptrToMemcardBuffer1 CTR_PSX_MATCH_SECTION(".sdata.ptrToMemcardBuffer1") = &memcardBytes[0];
 void *ptrToMemcardBuffer2 CTR_PSX_MATCH_SECTION(".sdata.ptrToMemcardBuffer2") = &memcardBytes[0];
 s16 mcStart CTR_PSX_MATCH_SECTION(".sdata.mcStart") = 2;
@@ -37,7 +39,7 @@ s16 RefreshCard_CountGhostProfilesForLEV(s16 trackID)
 	struct MemcardState *card;
 	struct MemcardState *loopCard;
 
-	CTR_PSX_BIND_ABSOLUTE_PAGE_PTR(card, sdata->memcard, OFFSETOF_SDATA(memcard));
+	card = &g_memcardState;
 	numGhosts = card->numGhostProfilesSaved;
 	i = 0;
 	if (numGhosts > 0)
@@ -62,8 +64,7 @@ s16 RefreshCard_CountGhostProfilesForLEV(s16 trackID)
 
 void RefreshCard_Unknown1(void)
 {
-	s32 *status;
-	CTR_PSX_BIND_ABSOLUTE_PAGE_PTR(status, sdata->memcard.memcardUnk1, OFFSETOF_SDATA(memcard.memcardUnk1));
+	s32 *status = &g_memcardState.memcardUnk1;
 	*status = (*status | 6) & ~8;
 }
 
@@ -78,7 +79,7 @@ b32 RefreshCard_GetResult(int result)
 	// NOTE(aalhendi): Retail retains the untruncated result for its final
 	// comparison, then sign-extends it only on that path.
 	CTR_PSX_COPY_VALUE(originalResult, result);
-	CTR_PSX_BIND_ABSOLUTE_PAGE_PTR(card, sdata->memcard, OFFSETOF_SDATA(memcard));
+	card = &g_memcardState;
 
 	if (result16 == 8)
 	{
@@ -145,28 +146,15 @@ u32 RefreshCard_GhostEncodeByte(int currByte)
 
 void RefreshCard_NextMemcardAction(int slot, int action, char *fileName, char *fileIconHeader, struct GhostHeader *ptrGhostHeader, int fileSize)
 {
-	struct MemcardState *card;
-	struct GhostHeader *ghostHeader;
-	int size;
-	u32 page;
-
-	// NOTE(aalhendi): Both stack arguments are fetched between the rounded
-	// page load and its low-half addition in the retail leaf function.
-	CTR_PSX_LOAD_SYMBOL_PAGE(page, "0x8009aa30");
-	CTR_PSX_LOAD_STACK_WORD_AFTER(ghostHeader, 16, ptrGhostHeader, page);
-	CTR_PSX_LOAD_STACK_WORD_AFTER(size, 20, fileSize, ghostHeader);
-	CTR_PSX_DEPEND_VALUE(page, ghostHeader);
-	CTR_PSX_DEPEND_VALUE(page, size);
-	CTR_PSX_ADD_SYMBOL_LOW(card, page, "0x8009aa30", &sdata->memcard);
-	card->frame4_memcardAction = action;
-	card->frame2_memcardAction = action;
-	card->frame4_memcardSlot = slot;
-	card->frame2_memcardSlot = slot;
-	card->ghostProfile_fileName = fileName;
-	card->ghostProfile_fileIconHeader = fileIconHeader;
-	CTR_PSX_PAGE_LVALUE(s32, page, (s16)OFFSETOF_SDATA(memcard.memcardUnk1), card->memcardUnk1) &= ~8;
-	card->ghostProfile_ptrGhostHeader = ghostHeader;
-	card->ghostProfile_size3E00 = size;
+	g_memcardState.frame4_memcardAction = action;
+	g_memcardState.frame2_memcardAction = action;
+	g_memcardState.frame4_memcardSlot = slot;
+	g_memcardState.frame2_memcardSlot = slot;
+	g_memcardState.ghostProfile_fileName = fileName;
+	g_memcardState.ghostProfile_fileIconHeader = fileIconHeader;
+	g_memcardState.memcardUnk1 &= ~8;
+	g_memcardState.ghostProfile_ptrGhostHeader = ptrGhostHeader;
+	g_memcardState.ghostProfile_size3E00 = fileSize;
 }
 
 
@@ -211,7 +199,7 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 	characterID32 = (s16)characterID;
 	CTR_PSX_LOAD_SYMBOL_PAGE(questionPage, RETAIL_GHOST_TEMPLATE_ASM_NAME);
 	CTR_PSX_ADD_SYMBOL_LOW(question, questionPage, RETAIL_GHOST_TEMPLATE_ASM_NAME, data.s_BASCUS_94426G_Question);
-	ghostList = sdata_static.memcard.ghostProfile_memcard;
+	ghostList = g_memcardState.ghostProfile_memcard;
 
 	do
 	{
@@ -236,7 +224,7 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 		question[17] = RefreshCard_GhostEncodeByte((packed >> 0x18) & 0x3f);
 		encoded18 = RefreshCard_GhostEncodeByte(packed >> 0x1e);
 		CTR_PSX_LOAD_SYMBOL_PAGE(cardPage, RETAIL_MEMCARD_STATE_ASM_NAME);
-		CTR_PSX_ADD_SYMBOL_LOW(cardStart, cardPage, RETAIL_MEMCARD_STATE_ASM_NAME, &sdata->memcard);
+		CTR_PSX_ADD_SYMBOL_LOW(cardStart, cardPage, RETAIL_MEMCARD_STATE_ASM_NAME, &g_memcardState);
 		numGhosts = cardStart->numGhostProfilesSaved;
 		i = 0;
 		question[18] = encoded18;
@@ -285,7 +273,7 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 	// NOTE(aalhendi): Keep the 62-byte icon text copy as three 16-byte chunks
 	// and a 14-byte tail. Typed pointers retain GCC 2.8.1 alignment information
 	// in the aligned branch; memcpy still owns all memory accesses.
-	iconHeader = sdata_static.memcardIcon_HeaderGHOST;
+	iconHeader = memcardIcon_HeaderGHOST;
 	{
 		char *source = scrambledStorage.bytes;
 		char *end;
@@ -319,8 +307,8 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 
 	// NOTE(aalhendi): Retail copies 21 bytes, including the first byte of
 	// the adjacent star-pattern string after the 20-byte question template.
-	memcpy(sdata_static.memcard.ghostProfile_current.profile_name, (char *)&data + OFFSETOF(struct Data, s_BASCUS_94426G_Question), 21);
-	profile = &sdata_static.memcard.ghostProfile_current;
+	memcpy(g_memcardState.ghostProfile_current.profile_name, (char *)&data + OFFSETOF(struct Data, s_BASCUS_94426G_Question), 21);
+	profile = &g_memcardState.ghostProfile_current;
 
 	memcpy(profile->SubmitName_name, name, sizeof(profile->SubmitName_name));
 
@@ -476,7 +464,7 @@ __asm__(".section .RefreshCard_Unknown2,\"ax\",@progbits\n"
 
 void RefreshCard_GetNumGhostsTotal(void)
 {
-	CTR_PSX_STORE_ABSOLUTE_HALF(sdata->memcard.numGhostProfilesSaved, OFFSETOF_SDATA(memcard.numGhostProfilesSaved), 0);
+	g_memcardState.numGhostProfilesSaved = 0;
 }
 
 
@@ -510,8 +498,8 @@ __asm__(".section .RefreshCard_GameProgressAndOptions,\"ax\",@progbits\n"
         "sh $v0,2492($gp)\n"
         "li $v0,-1\n"
         "sw $s0,16($sp)\n"
-        "lui $s0,%hi(sdata_static+6012)\n"
-        "addiu $s0,$s0,%lo(sdata_static+6012)\n"
+        "lui $s0,%hi(gameSave)\n"
+        "addiu $s0,$s0,%lo(gameSave)\n"
         "lw $a0,1288($gp)\n"
         "move $a1,$s0\n"
         "sw $ra,20($sp)\n"
@@ -577,12 +565,12 @@ static __inline__ void RefreshCard_QueueMainSave(void)
 
 static __inline__ void RefreshCard_QueueGhostSave(void)
 {
-	RefreshCard_NextMemcardAction(0, MC_ACTION_Save, data.s_BASCUS_94426G_Question, sdata_static.memcardIcon_HeaderGHOST, GhostRecording.ptrGhost, 0x3e00);
+	RefreshCard_NextMemcardAction(0, MC_ACTION_Save, data.s_BASCUS_94426G_Question, memcardIcon_HeaderGHOST, GhostRecording.ptrGhost, 0x3e00);
 }
 
 static __inline__ void RefreshCard_QueueGhostLoad(void)
 {
-	RefreshCard_NextMemcardAction(0, MC_ACTION_Load, GAME_MEMCARD_STATE.ghostProfile_memcard[GAME_MEMCARD_STATE.ghostProfile_indexLoad].profile_name, NULL,
+	RefreshCard_NextMemcardAction(0, MC_ACTION_Load, g_memcardState.ghostProfile_memcard[g_memcardState.ghostProfile_indexLoad].profile_name, NULL,
 	                              ptrGhostTapePlaying, 0x3e00);
 }
 
@@ -648,7 +636,7 @@ void RefreshCard_Unknown3(void)
 			break;
 		case 6:
 		{
-			struct MemcardState *card = &GAME_MEMCARD_STATE;
+			struct MemcardState *card = &g_memcardState;
 			struct GhostProfile *profiles;
 			if (card->ghostProfile_rowSelect >= 0)
 			{
@@ -842,7 +830,7 @@ void RefreshCard_Unknown3(void)
 		register s32 screenText CTR_PSX_REGISTER("$4");
 		if (mcStart == 6)
 		{
-			struct MemcardState *card = &GAME_MEMCARD_STATE;
+			struct MemcardState *card = &g_memcardState;
 			if (card->ghostProfile_rowSelect >= 0)
 			{
 				card->ghostProfile_rowSelect = -1;
@@ -928,7 +916,7 @@ void RefreshCard_Unknown4(void)
 {
 	int result = -1;
 	register int desiredResult CTR_PSX_REGISTER("$2");
-	register struct MemcardState *card CTR_PSX_REGISTER("$16") = &GAME_MEMCARD_STATE;
+	register struct MemcardState *card CTR_PSX_REGISTER("$16") = &g_memcardState;
 	register s32 memcardFlags CTR_PSX_REGISTER("$4");
 	register s32 nextFlags CTR_PSX_REGISTER("$6");
 	register u32 action CTR_PSX_REGISTER("$8");

@@ -31,7 +31,6 @@
 
 #include "game/zGlobal_RDATA.c"
 #include "game/zGlobal_DATA.c"
-#include "game/zGlobal_SDATA.c"
 
 #undef RECT
 

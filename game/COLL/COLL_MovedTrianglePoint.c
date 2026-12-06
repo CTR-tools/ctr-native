@@ -192,7 +192,7 @@ KeepNormal:;
 // NOTE(aalhendi): This bounded retail entry deliberately clobbers s0-s6.
 // s6 restores the scratch argument after ReorderNormals; a negative result
 // returns before the positive-path t9 reload. Keep every load/GTE/divide
-// delay and checked SUB explicit. The door owner is sdata_static+1980.
+// delay and checked SUB explicit. The door owner is doorAccessFlags.
 // clang-format off
 __asm__(".section .COLL_MOVED_TRIANGL_TestPoint,\"ax\",@progbits\n"
 	".align 2\n"
@@ -214,8 +214,8 @@ __asm__(".section .COLL_MOVED_TRIANGL_TestPoint,\"ax\",@progbits\n"
 	"addiu $sp,$sp,-20\n"
 	"sw $ra,16($sp)\n"
 	"lw $t9,100($a0)\n"
-	"lui $t1,%hi(sdata_static+1980)\n"
-	"addiu $t1,$t1,%lo(sdata_static+1980)\n"
+	"lui $t1,%hi(doorAccessFlags)\n"
+	"addiu $t1,$t1,%lo(doorAccessFlags)\n"
 	"lh $v1,18($t9)\n"
 	"lb $t0,56($t9)\n"
 	"lw $t1,0($t1)\n"

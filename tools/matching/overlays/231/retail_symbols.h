@@ -3,9 +3,6 @@
 
 #include "../../retail_bindings.h"
 
-// NOTE(aalhendi): Racing-overlay state uses absolute resident addresses.
-#define sdata              (&sdata_static)
-
 #define RB_MINE_POOL_TAKEN rb_minePoolTaken
 #define RB_MINE_POOL_FREE  rb_minePoolFree
 #define RB_MINE_POOL_ITEMS rb_minePoolItems

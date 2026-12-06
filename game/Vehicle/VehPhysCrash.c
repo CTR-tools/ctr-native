@@ -2,6 +2,8 @@
 
 SVec3 botCrashNavRot CTR_PSX_MATCH_SECTION(".sbss.botCrashNavRot") = {0};
 s32 vehicleCollisionImpactStrength CTR_PSX_MATCH_SECTION(".sbss.vehicleCollisionImpactStrength") = 0;
+Vec3 veh_physCrashForward CTR_PSX_MATCH_SECTION(".bss.veh_physCrashForward") = {0};
+MATRIX veh_physCrashMatrix CTR_PSX_MATCH_SECTION(".bss.veh_physCrashMatrix") = {0};
 
 enum
 {
@@ -165,7 +167,7 @@ int VehPhysCrash_BounceSelf(const SVec3 *normal, const Vec3 *origin, Vec3 *vel, 
 
 void VehPhysCrash_AI(struct Driver *bot, Vec3 *vel)
 {
-	register MATRIX *matrix CTR_PSX_REGISTER("$16") = &VEH_PHYS_CRASH_MATRIX;
+	register MATRIX *matrix CTR_PSX_REGISTER("$16") = &veh_physCrashMatrix;
 	register Vec3 *forward CTR_PSX_REGISTER("$7");
 	register SVec3 *rotationArgument CTR_PSX_REGISTER("$5");
 	s16 matrixForwardZ;
@@ -185,7 +187,7 @@ void VehPhysCrash_AI(struct Driver *bot, Vec3 *vel)
 	}
 	CTR_PSX_CLOBBER("$4");
 	ConvertRotToMatrix(matrix, rotationArgument);
-	forward = &VEH_PHYS_CRASH_FORWARD;
+	forward = &veh_physCrashForward;
 
 	forward->x = CTR_MipsSra(matrix->m[0][2], VEH_PHYS_CRASH_BOT_NAV_ROT_SHIFT);
 	matrixForwardZ = matrix->m[2][2];

@@ -2301,66 +2301,6 @@ CTR_STATIC_ASSERT(sizeof(struct MemcardState) == 0x1d0);
 CTR_STATIC_ASSERT(offsetof(struct MemcardState, numGhostProfilesSaved) == 0x2c);
 CTR_STATIC_ASSERT(offsetof(struct MemcardState, ghostProfile_memcard) == 0x30);
 
-// 0x8008CF6C
-struct sData
-{
-	// 8008cf6c..80096343: extracted to owning resident modules
-	u8 pad_8008cf6c_extracted[0x93d8];
-
-	// 80096344
-	struct LoadQueueSlot queueSlots[LOAD_QUEUE_SLOT_COUNT];
-
-	// 80096404
-	// filler
-
-
-	// 64 quadblocks per player, 256 total
-	struct QuadBlock *quadBlocksRendered[0x100];
-
-
-	// 80096804..800990c3: extracted to MainInit.c (g_gamepadSystem / g_gameTracker) / MEMCARD_FileIO.c (s_memcardFileCurr)
-	u8 pad_80096804_gamepadTrackerMemcardFile[0x28c0];
-
-	// 800990c4
-	char s_memcardFindGhostFile[0x20];
-
-	// 800990E4..800992a3: extracted to MEMPACK.c / RECTMENU.c / RefreshCard.c
-	u8 pad_800990e4_mempackGhostFile[0x1c0];
-
-	// 800992a4
-	char memcardIcon_HeaderGHOST[0x40];
-
-	// 800992e4..8009aa2f: extracted to RefreshCard.c / RECTMENU.c / MainInit.c / SelectProfile.c
-	u8 pad_800992e4_memcardBytesMenuIcons[0x174c];
-
-	// 0x8009aa30..0x8009ac00
-	struct MemcardState memcard;
-
-	// 8009AC00..8009ae27: extracted to UI_Reward.c / UI_Instance.c
-	u8 pad_8009ac00_uiLapAndPushBuffer[0x228];
-
-#if 0
-	// 8009AE28
-	// first byte after PushBuffer,
-	// used by FUN_8005d0d0 for collision?
-
-	// 8009ae38 used as rotation vector
-
-	// 8009AE58 start of psyq lib data
-#endif
-
-	// 8009AE28
-	char dataLibFiller[0x30];
-
-	// after dataLibFiller is 8009AE58,
-	// where psyq allocates globals
-
-	// Address of Crystal Challenge end of race
-	// 8009f710
-
-	// 8009f6fc end of BSS
-};
-
 // ".rData"
 // ram:80010000-ram:800123df
 // constant, initialized by compiler
@@ -2376,22 +2316,10 @@ extern struct rData rdata;
 // hand-initialized global objects
 extern struct Data data;
 
-// ".sdata", "$gp" register
-// ram:8008cf6c-ram:0x8008d667 (aligned to 8008d7ff)
-// non-object globals (int, pointer, etc)
-extern struct sData sdata_static;
-
 // BSS is not a part of the EXE file,
 // it is allocated into RAM at startup
 // 0x8008d668 - 0x8009f6fc
 extern struct BSS bss;
-
-#ifndef CTR_NATIVE
-// optimal use for modding
-register struct sData *sdata asm("gp");
-#else
-struct sData *sdata = &sdata_static;
-#endif
 
 CTR_STATIC_ASSERT(sizeof(struct MetaDataCHAR) == 0x10);
 CTR_STATIC_ASSERT(offsetof(struct MetaDataCHAR, iconID) == 0x8);
@@ -2441,7 +2369,6 @@ CTR_STATIC_ASSERT(offsetof(struct Scrub, impactAngle) == 0xC);
 CTR_STATIC_ASSERT(sizeof(struct MetaDataLEV) == 0x18);
 CTR_STATIC_ASSERT(sizeof(struct MetaDataMODEL) == 0xC);
 
-#define OFFSETOF_SDATA(ELEMENT)           ((u32)0x8008cf6c + OFFSETOF(struct sData, ELEMENT))
 #define OFFSETOF_DATA(ELEMENT)            ((u32)0x800809a0 + OFFSETOF(struct Data, ELEMENT))
 
 // NOTE(aalhendi): The retail memcard assembly uses $gp-relative operands.
@@ -2451,7 +2378,6 @@ CTR_STATIC_ASSERT(sizeof(struct MetaDataMODEL) == 0xC);
 
 CTR_STATIC_ASSERT(offsetof(struct Data, memcardIcon_PsyqHand) == CTR_MEMCARD_ICON_HAND_DATA_OFFSET);
 
-CTR_STATIC_ASSERT(OFFSETOF_SDATA(memcard) == 0x8009aa30);
 CTR_STATIC_ASSERT(OFFSETOF_DATA(rowsQuit) == 0x800841BC);
 CTR_STATIC_ASSERT(OFFSETOF_DATA(menuQuit) == 0x800841D0);
 CTR_STATIC_ASSERT(OFFSETOF_DATA(playerIconAdvMap) == 0x80086418);

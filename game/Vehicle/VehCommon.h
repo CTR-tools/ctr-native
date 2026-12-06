@@ -59,14 +59,6 @@
 #define VEH_MODEL_MASK_HINTS_3D (modelMaskHints3D)
 #endif
 
-#ifndef VEH_PHYS_CRASH_FORWARD
-#define VEH_PHYS_CRASH_FORWARD (((struct VehPhysCrashAiScratch *)(void *)&sdata->dataLibFiller[0])->forward)
-#endif
-
-#ifndef VEH_PHYS_CRASH_MATRIX
-#define VEH_PHYS_CRASH_MATRIX (((struct VehPhysCrashAiScratch *)(void *)&sdata->dataLibFiller[0])->matrix)
-#endif
-
 #ifndef VEH_PICKUP_SHIELD_DARK_NAME
 #define VEH_PICKUP_SHIELD_DARK_NAME rdata.s_shielddark
 #define VEH_PICKUP_HIGHLIGHT_NAME   rdata.s_highlight
