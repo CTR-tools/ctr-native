@@ -196,7 +196,7 @@ bool CustomCup_ResolveTrack(const char *identity, const struct NativeTrackRegist
 	return false;
 }
 
-static int CustomCup_ResolveArcadeTracks(const struct CustomCup *cup, const struct NativeTrackRegistry *registry, int *levelIDs)
+static int CustomCup_ResolveTracks(const struct CustomCup *cup, const struct NativeTrackRegistry *registry, bool arcade, int *levelIDs)
 {
 	if (!CustomCup_IsValid(cup)) { return CUSTOM_CUP_INVALID; }
 	for (int i = 0; i < cup->trackCount; i++)
@@ -205,7 +205,7 @@ static int CustomCup_ResolveArcadeTracks(const struct CustomCup *cup, const stru
 		if (!CustomCup_ResolveTrack(cup->tracks[i], registry, &levelID)) { return i; }
 		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, levelID);
 		if (track != NULL && (!NativeTrackLibrary_IsEnabled(track) ||
-		                     !NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_ARCADE)))
+		                     !NativeTrackLibrary_AllowsDetectedMode(track, arcade ? NATIVE_TRACK_DETECTED_ARCADE : NATIVE_TRACK_DETECTED_VS)))
 		{
 			return i;
 		}
@@ -280,9 +280,9 @@ bool CustomCup_NameIsValid(const char *name)
 	return characters > 0 && i < CUSTOM_CUP_NAME_BYTES;
 }
 
-int CustomCup_FirstUnavailableArcadeTrack(const struct CustomCup *cup, const struct NativeTrackRegistry *registry)
+int CustomCup_FirstUnavailableTrack(const struct CustomCup *cup, const struct NativeTrackRegistry *registry, bool arcade)
 {
-	return CustomCup_ResolveArcadeTracks(cup, registry, NULL);
+	return CustomCup_ResolveTracks(cup, registry, arcade, NULL);
 }
 
 bool CustomCup_IsValid(const struct CustomCup *cup)
@@ -310,10 +310,10 @@ void CustomCupRace_Clear(struct CustomCupRaceState *state)
 }
 
 bool CustomCupRace_Start(struct CustomCupRaceState *state, const struct CustomCup *cup,
-                         const struct NativeTrackRegistry *registry)
+                         const struct NativeTrackRegistry *registry, bool arcade)
 {
 	struct CustomCupRaceState next = {0};
-	if (state == NULL || CustomCup_ResolveArcadeTracks(cup, registry, next.levelIDs) != CUSTOM_CUP_TRACKS_RESOLVED)
+	if (state == NULL || CustomCup_ResolveTracks(cup, registry, arcade, next.levelIDs) != CUSTOM_CUP_TRACKS_RESOLVED)
 	{
 		return false;
 	}

@@ -109,26 +109,37 @@ int main(void)
 	cup.laps[0] = 0;
 	CTR_TEST_CHECK(!CustomCup_Copy(&copy, &cup) && copy.laps[0] == 5, "a failed copy leaves the destination unchanged");
 	CTR_TEST_CHECK(copy.laps[0] == 5 && copy.laps[1] == 7, "copy preserves the lap count of each position");
-	CTR_TEST_CHECK(CustomCup_FirstUnavailableArcadeTrack(&copy, registry) == 0,
+	CTR_TEST_CHECK(CustomCup_FirstUnavailableTrack(&copy, registry, true) == 0,
 	               "a custom track with unknown Arcade support is unavailable");
 	struct NativeTrackRegistry *arcadeRegistry = NativeTrackRegistry_Create();
 	struct NativeTrackMetadata arcade = {.identity = "crash-cove", .title = "Custom", .levPath = "track.lev", .vrmPath = "track.vrm",
 	                                     .detectedModes = NATIVE_TRACK_DETECTED_ARCADE, .detectionKnown = 1};
 	CTR_TEST_CHECK(arcadeRegistry != NULL && NativeTrackRegistry_Add(arcadeRegistry, &arcade, NULL) &&
-	               CustomCup_FirstUnavailableArcadeTrack(&copy, arcadeRegistry) == CUSTOM_CUP_TRACKS_RESOLVED,
+	               CustomCup_FirstUnavailableTrack(&copy, arcadeRegistry, true) == CUSTOM_CUP_TRACKS_RESOLVED,
 	               "enabled Arcade-compatible custom and retail tracks are available");
+	struct NativeTrackRegistry *vsRegistry = NativeTrackRegistry_Create();
+	struct NativeTrackMetadata vs = {.identity = "crash-cove", .title = "Custom", .levPath = "track.lev", .vrmPath = "track.vrm",
+	                                 .detectedModes = NATIVE_TRACK_DETECTED_VS, .detectionKnown = 1};
+	struct CustomCupRaceState vsRace = {0};
+	CTR_TEST_CHECK(vsRegistry != NULL && NativeTrackRegistry_Add(vsRegistry, &vs, NULL) &&
+	               CustomCupRace_Start(&vsRace, &copy, vsRegistry, false),
+	               "a VS cup accepts a track without bot paths");
+	CTR_TEST_CHECK(!CustomCupRace_Start(&vsRace, &copy, vsRegistry, true) && vsRace.active,
+	               "Arcade rejects a VS-only track without replacing the active snapshot");
 	s_trackEnabled = 0;
-	CTR_TEST_CHECK(CustomCup_FirstUnavailableArcadeTrack(&copy, arcadeRegistry) == 0,
+	CTR_TEST_CHECK(CustomCup_FirstUnavailableTrack(&copy, arcadeRegistry, true) == 0,
 	               "a disabled custom track is unavailable even when it supports Arcade");
+	CTR_TEST_CHECK(!CustomCupRace_Start(&vsRace, &copy, vsRegistry, false), "a disabled track is unavailable in VS");
 	s_trackEnabled = 1;
+	NativeTrackRegistry_Destroy(vsRegistry);
 	NativeTrackRegistry_Destroy(arcadeRegistry);
-	CTR_TEST_CHECK(CustomCup_FirstUnavailableArcadeTrack(&cup, registry) == CUSTOM_CUP_INVALID,
+	CTR_TEST_CHECK(CustomCup_FirstUnavailableTrack(&cup, registry, true) == CUSTOM_CUP_INVALID,
 	               "an invalid cup is not reported as resolved");
 	CustomCup_Clear(&cup);
 	CTR_TEST_CHECK(strcmp(copy.tracks[0], "custom:crash-cove") == 0, "the copy survives clearing the original");
 	NativeTrackRegistry_Destroy(registry);
 	CTR_TEST_CHECK(!CustomCup_ResolveTrack(copy.tracks[0], NULL, &resolved), "a removed registry cannot resolve an old identity");
-	CTR_TEST_CHECK(CustomCup_FirstUnavailableArcadeTrack(&copy, NULL) == 0,
+	CTR_TEST_CHECK(CustomCup_FirstUnavailableTrack(&copy, NULL, true) == 0,
 	               "a missing custom track is unavailable in Arcade");
 	registry = NativeTrackRegistry_Create();
 	struct NativeTrackMetadata other = {.identity = "other", .title = "Other", .levPath = "other.lev", .vrmPath = "other.vrm"};
@@ -189,7 +200,7 @@ int main(void)
 			CTR_TEST_CHECK(CustomCup_InsertTrack(&championship, position, "retail:crash-cove", position + 1),
 			               "a race can be appended to the championship");
 		}
-		CTR_TEST_CHECK(CustomCupRace_Start(&race, &championship, NULL), "a valid championship can be started");
+		CTR_TEST_CHECK(CustomCupRace_Start(&race, &championship, NULL, true), "a valid championship can be started");
 		for (int i = 0; i < count; i++)
 		{
 			int level = -1, laps = -1;
@@ -202,7 +213,7 @@ int main(void)
 	}
 	CTR_TEST_CHECK(CustomCup_SetLaps(&championship, 0, 99) && race.laps[0] == 1,
 	               "editing the source cup does not alter the running championship");
-	CTR_TEST_CHECK(CustomCupRace_Start(&race, &championship, NULL), "a pointer-free race snapshot can be created");
+	CTR_TEST_CHECK(CustomCupRace_Start(&race, &championship, NULL, true), "a pointer-free race snapshot can be created");
 	struct CustomCupRaceState checkpoint = race;
 	int level = -1, laps = -1;
 	CTR_TEST_CHECK(CustomCupRace_Current(&race, &level, &laps) && level == CRASH_COVE && laps == 99,
@@ -238,7 +249,7 @@ int main(void)
 	}
 	race = checkpoint;
 	CTR_TEST_CHECK(CustomCup_ReplaceTrack(&championship, 0, "retail:missing", 3), "an unavailable track can be prepared");
-	CTR_TEST_CHECK(!CustomCupRace_Start(&race, &championship, NULL) &&
+	CTR_TEST_CHECK(!CustomCupRace_Start(&race, &championship, NULL, true) &&
 	               CustomCupRace_Current(&race, NULL, &laps) && laps == 99,
 	               "an unavailable cup does not replace the running race snapshot");
 	CustomCupRace_Clear(&race);

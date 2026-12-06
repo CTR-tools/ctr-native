@@ -188,7 +188,7 @@ static void MM_CustomCupSelect_EnterKind(int selected)
 static void MM_CustomCupSelect_Init(void)
 {
 	MM_CustomCupSelect_Clear();
-	s_cupSelectPage = g_config.customCups && (GAME_TRACKER->gameMode1 & ARCADE_MODE) != 0
+	s_cupSelectPage = g_config.customCups
 	                      ? CUSTOM_CUP_SELECT_KIND : CUSTOM_CUP_SELECT_STANDARD;
 	s_cupKindRow = 0;
 	s_cupKindScroll.offset = 0;
@@ -364,7 +364,7 @@ static void MM_CustomCupSelect_Play(void)
 	struct GameTracker *gGT = GAME_TRACKER;
 	int level, laps;
 	struct CustomCupRaceState race = {0};
-	if (CustomCupRace_Start(&race, s_cupSelectPreview, NativeTrackLibrary_Current()) &&
+	if (CustomCupRace_Start(&race, s_cupSelectPreview, NativeTrackLibrary_Current(), (gGT->gameMode1 & ARCADE_MODE) != 0) &&
 	    MM_CustomCupSelect_TracksOpen(&race) && CustomCupRace_Current(&race, &level, &laps))
 	{
 		sdata->customCupRace = race;
