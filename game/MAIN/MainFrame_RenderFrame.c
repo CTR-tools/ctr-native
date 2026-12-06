@@ -1,6 +1,7 @@
 #include <common.h>
 #include <ctr_trig.h>
 
+s32 boolDebugDispEnv CTR_PSX_MATCH_SECTION(".data.boolDebugDispEnv") = 0;
 s32 boolPlayVideoSTR CTR_PSX_MATCH_SECTION(".sdata.boolPlayVideoSTR") = 0;
 s16 AkuHint_RequestedHint CTR_PSX_MATCH_SECTION(".sdata.AkuHint_RequestedHint") = -1;
 s16 AkuHint_boolInterruptWarppad CTR_PSX_MATCH_SECTION(".sdata.AkuHint_boolInterruptWarppad") = 0;
@@ -21,10 +22,6 @@ extern s16 videoSTR_dst_vramY CTR_PSX_MATCH_SECTION(".sbss");
 #ifndef MAIN_FRAME_ERROR_POS_Y
 #define MAIN_FRAME_ERROR_POS_Y       data.errorPosY
 #define MAIN_FRAME_UNPLUGGED_INDICES data.lngIndex_gamepadUnplugged
-#endif
-
-#ifndef MAIN_FRAME_DEBUG_DISPLAY_ENABLED
-#define MAIN_FRAME_DEBUG_DISPLAY_ENABLED (sdata->boolDebugDispEnv)
 #endif
 
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
@@ -940,7 +937,7 @@ static __inline__ void RenderSubmit(struct GameTracker *gGT)
 		s32 debugFlags CTR_PSX_LOCAL_REGISTER_HINT("$3");
 		s32 displayClock CTR_PSX_LOCAL_REGISTER_HINT("$5");
 
-		debugFlags = MAIN_FRAME_DEBUG_DISPLAY_ENABLED;
+		debugFlags = boolDebugDispEnv;
 		vsyncTillFlip = 2;
 		displayClock = GAME_TRACKER->unk1cc4[0];
 		GAME_TRACKER->unk1cc4[5] = displayClock;

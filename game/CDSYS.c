@@ -1,5 +1,14 @@
 #include <common.h>
 
+char s_DCH[4] CTR_PSX_MATCH_SECTION(".data.s_DCH") = "DCH";
+char s_SPN[4] CTR_PSX_MATCH_SECTION(".data.s_SPN") = "SPN";
+char s_ITL[4] CTR_PSX_MATCH_SECTION(".data.s_ITL") = "ITL";
+char s_GRM[4] CTR_PSX_MATCH_SECTION(".data.s_GRM") = "GRM";
+char s_FRN[4] CTR_PSX_MATCH_SECTION(".data.s_FRN") = "FRN";
+char s_ENG[4] CTR_PSX_MATCH_SECTION(".data.s_ENG") = "ENG";
+char s_JPN[4] CTR_PSX_MATCH_SECTION(".data.s_JPN") = "JPN";
+char s_XINF[8] CTR_PSX_MATCH_SECTION(".data.s_XINF") = "XINF";
+
 s32 discMode CTR_PSX_MATCH_SECTION(".sdata") = 0;
 s32 boolUseDisc CTR_PSX_MATCH_SECTION(".sdata") = 0;
 s32 bool_XnfLoaded CTR_PSX_MATCH_SECTION(".sdata") = 0;
@@ -48,14 +57,13 @@ s32 XA_MaxSampleValArr[3] CTR_PSX_MATCH_SECTION(".bss.XA_MaxSampleValArr") = {0}
 #define CDSYS_GAME_NAME  (data.s_XA_ENG_GAME)
 #define CDSYS_LANGUAGES  (data.xaLanguagePtrs)
 #define CDSYS_AUDIO_META (data.audioMeta)
-#define CDSYS_XNF_MAGIC  (sdata->s_XINF)
 #endif
 #ifndef CDSYS_READ_XNF_MAGIC
 #define CDSYS_READ_XNF_MAGIC(headerMagic, expectedMagic, header) \
 	do                                                           \
 	{                                                            \
 		(headerMagic) = CTR_ReadU32AlignedLE(header);            \
-		(expectedMagic) = CTR_ReadU32AlignedLE(CDSYS_XNF_MAGIC); \
+		(expectedMagic) = CTR_ReadU32AlignedLE(s_XINF);          \
 	} while (0)
 #endif
 

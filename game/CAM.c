@@ -1,5 +1,16 @@
 #include <common.h>
 
+struct
+{
+	SVec3 pos;
+	s16 pad;
+} FirstPersonCamera_PosOffset CTR_PSX_MATCH_SECTION(".sdata.FirstPersonCamera_PosOffset") = {{0, 0x60, 0}, 0};
+struct
+{
+	SVec3 rot;
+	s16 pad;
+} FirstPersonCamera_RotOffset CTR_PSX_MATCH_SECTION(".sdata.FirstPersonCamera_RotOffset") = {{0x800, 0x800, 0}, 0};
+
 struct ScratchpadStruct scratchpadStruct CTR_PSX_MATCH_SECTION(".bss.scratchpadStruct") = {0};
 
 
@@ -95,7 +106,7 @@ void CAM_ClearScreen(struct GameTracker *gGT)
 
 void CAM_Init(struct CameraDC *cDC, s32 cameraID, struct Driver *d, struct PushBuffer *pb)
 {
-	PROC_BirthWithObject(0x30f, CAM_ThTick, GAME_CAMERA_THREAD_NAME, NULL)->inst = (struct Instance *)cDC;
+	PROC_BirthWithObject(0x30f, CAM_ThTick, s_camera, NULL)->inst = (struct Instance *)cDC;
 
 	memset(cDC, 0, sizeof(struct CameraDC));
 
@@ -1684,21 +1695,21 @@ SkipNewCameraEOR:
 		}
 		else if ((u16)(modeU - 0xfU) < 2)
 		{
-			pb->pos.x = sdata->FirstPersonCamera.posOffset.x + (s16)CTR_MipsSra(d->posCurr.x, 8);
-			pb->pos.y = sdata->FirstPersonCamera.posOffset.y + (s16)CTR_MipsSra(d->posCurr.y, 8);
-			pb->pos.z = sdata->FirstPersonCamera.posOffset.z + (s16)CTR_MipsSra(d->posCurr.z, 8);
+			pb->pos.x = FirstPersonCamera_PosOffset.pos.x + (s16)CTR_MipsSra(d->posCurr.x, 8);
+			pb->pos.y = FirstPersonCamera_PosOffset.pos.y + (s16)CTR_MipsSra(d->posCurr.y, 8);
+			pb->pos.z = FirstPersonCamera_PosOffset.pos.z + (s16)CTR_MipsSra(d->posCurr.z, 8);
 
 			if (cDC->cameraMode == 0x10)
 			{
-				pb->rot.x = sdata->FirstPersonCamera.rotOffset.x + (d->rotCurr).x;
-				pb->rot.y = sdata->FirstPersonCamera.rotOffset.y + d->angle;
+				pb->rot.x = FirstPersonCamera_RotOffset.rot.x + (d->rotCurr).x;
+				pb->rot.y = FirstPersonCamera_RotOffset.rot.y + d->angle;
 			}
 			else
 			{
-				pb->rot.x = sdata->FirstPersonCamera.rotOffset.x + (d->rotCurr).x;
-				pb->rot.y = sdata->FirstPersonCamera.rotOffset.y + (d->rotCurr).y;
+				pb->rot.x = FirstPersonCamera_RotOffset.rot.x + (d->rotCurr).x;
+				pb->rot.y = FirstPersonCamera_RotOffset.rot.y + (d->rotCurr).y;
 			}
-			pb->rot.z = sdata->FirstPersonCamera.rotOffset.z + (d->rotCurr).z;
+			pb->rot.z = FirstPersonCamera_RotOffset.rot.z + (d->rotCurr).z;
 		}
 		else if ((cDC->cameraMode == 8) || (cDC->cameraMode == 0xe))
 		{

@@ -14,10 +14,8 @@ extern void ctr_mainFrameParticleUpdate(struct GameTracker *) asm("Particle_Upda
 extern s16 mainFrameErrorPosY[] asm("data+14512");
 extern s16 mainFrameUnpluggedIndices[6] asm("data+14500");
 extern u32 *ctr_mainFrameBorderColors[NUM_COLORS] asm("data+5072");
-extern s32 mainFrameDebugDisplayEnabled asm("sdata_static+132");
-#define MAIN_FRAME_ERROR_POS_Y           mainFrameErrorPosY
-#define MAIN_FRAME_UNPLUGGED_INDICES     mainFrameUnpluggedIndices
-#define MAIN_FRAME_BORDER_COLORS         ctr_mainFrameBorderColors
-#define MAIN_FRAME_DEBUG_DISPLAY_ENABLED mainFrameDebugDisplayEnabled
+#define MAIN_FRAME_ERROR_POS_Y       mainFrameErrorPosY
+#define MAIN_FRAME_UNPLUGGED_INDICES mainFrameUnpluggedIndices
+#define MAIN_FRAME_BORDER_COLORS     ctr_mainFrameBorderColors
 
 #endif

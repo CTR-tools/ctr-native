@@ -677,7 +677,7 @@ void AH_Map_Main(void)
 
 	playerCount = gGT->numPlyrCurrGame;
 	driverIconCounter = 0;
-	AH_HUD_FLAGS &= ~AH_MAP_HUD_AND_DEBUG_SPEEDOMETER;
+	HudAndDebugFlags &= ~AH_MAP_HUD_AND_DEBUG_SPEEDOMETER;
 	advDriver = gGT->drivers[0];
 	hud = AH_HUD_LAYOUTS[playerCount - 1];
 	map = NULL;
@@ -703,7 +703,7 @@ void AH_Map_Main(void)
 	// NOTE(aalhendi): Retail keeps this AI-only Adventure Hub speedometer fallback.
 	if ((GAME_TRACKER->numPlyrCurrGame == 0) && ((GAME_TRACKER->drivers[0]->actionsFlagSet & ACTION_BOT) != 0))
 	{
-		AH_HUD_FLAGS = AH_MAP_HUD_AND_DEBUG_SPEEDOMETER;
+		HudAndDebugFlags = AH_MAP_HUD_AND_DEBUG_SPEEDOMETER;
 	}
 
 	if (GAME_TRACKER->level1->ptrSpawnType1->count != 0)

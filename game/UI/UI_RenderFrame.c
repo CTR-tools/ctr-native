@@ -1,5 +1,6 @@
 #include <common.h>
 
+u32 HudAndDebugFlags CTR_PSX_MATCH_SECTION(".data.HudAndDebugFlags") = 0x100;
 u8 WrongWayDirection_bool CTR_PSX_MATCH_SECTION(".sbss.WrongWayDirection_bool") = 0;
 s32 framesDrivingSameDirection CTR_PSX_MATCH_SECTION(".sbss.framesDrivingSameDirection") = 0;
 
@@ -73,7 +74,7 @@ void UI_RenderFrame_Racing()
 				// if & 8, remove bit 8,
 				// if !& 8, add bit 8,
 				// toggle map and speedometer
-				GAME_SDATA_NAME(HudAndDebugFlags) ^= 8;
+				HudAndDebugFlags ^= 8;
 			}
 		}
 	}
@@ -84,7 +85,7 @@ void UI_RenderFrame_Racing()
 	    ((GAME_TRACKER->drivers[0]->actionsFlagSet & ACTION_BOT) != 0))
 	{
 		// force draw speedometer, and not map, why?
-		GAME_SDATA_NAME(HudAndDebugFlags) = 8;
+		HudAndDebugFlags = 8;
 	}
 
 #ifdef CTR_NATIVE
@@ -161,7 +162,7 @@ void UI_RenderFrame_Racing()
 			    // numPlyrCurrGame is less than 2 (1P mode)
 			    (GAME_TRACKER->numPlyrCurrGame < 2) &&
 			    // if want to draw speedometer
-			    ((GAME_SDATA_NAME(HudAndDebugFlags) & 8) != 0))
+			    ((HudAndDebugFlags & 8) != 0))
 			{
 				UI_DrawSpeedNeedle(hud[UI_HUD_SLOT_SPEEDOMETER].x, hud[UI_HUD_SLOT_SPEEDOMETER].y, playerStruct);
 				UI_JumpMeter_Draw(hud[UI_HUD_SLOT_JUMP_METER].x, hud[UI_HUD_SLOT_JUMP_METER].y, playerStruct);
@@ -691,7 +692,7 @@ void UI_RenderFrame_Racing()
 		}
 	}
 
-	if (((GAME_TRACKER->numPlyrCurrGame == 1) && (levPtrMap != 0) && ((GAME_SDATA_NAME(HudAndDebugFlags) & 8) == 0)) ||
+	if (((GAME_TRACKER->numPlyrCurrGame == 1) && (levPtrMap != 0) && ((HudAndDebugFlags & 8) == 0)) ||
 	    ((GAME_TRACKER->numPlyrCurrGame == 3) && (levPtrMap != 0)))
 	{
 		s16 local_30;

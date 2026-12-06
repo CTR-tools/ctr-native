@@ -48,8 +48,6 @@
 // NOTE(aalhendi): A named view of the same slot keeps address materialization
 // separate in units that also use the numeric CPU-address view above.
 #define GAME_TRACKER_SYMBOLIC                                g_gameTrackerPtr
-#define GAME_TRAFFIC_LIGHT_PREVIOUS_TIMER                    ctr_trafficLightPreviousTimer
-#define GAME_LANGUAGE_BUFFER_SIZE                            ctr_languageBufferSize
 #define GAME_POSITION_SUFFIX_INDICES                         ctr_positionSuffixIndices
 #define GAME_BATTLE_SCORE_COLORS                             ctr_battleScoreColors
 #define GAME_CHARACTER_METADATA                              ctr_characterMetadata
@@ -65,20 +63,15 @@
 	} while (0)
 #define GAME_BATTLE_CAMERA_HEIGHTS                           ctr_battleCameraHeights
 #define GAME_SPIN360_DRIVER_HEIGHTS                          ctr_spin360DriverHeights
-#define GAME_CAMERA_THREAD_NAME                              ctr_cameraThreadName
 #define GAME_2P_AI_SETS                                      ctr_2pAiSets
 #define GAME_OVERLAY_CALLBACKS                               ctr_overlayCallbacks
 #define GAME_LEVEL_METADATA                                  ctr_levelMetadata
 #define GAME_RDATA_NAME(name)                                ctr_retail_##name
 #define GAME_DATA_NAME(name)                                 ctr_data_##name
-#define GAME_SDATA_NAME(name)                                ctr_sdata_##name
 #define GAME_PRIM_MEM_SIZES_1P                               ctr_primMemSizes1P
 #define GAME_PRIM_MEM_SIZES_2P                               ctr_primMemSizes2P
 #define GAME_PRIM_MEM_SIZES_4P                               ctr_primMemSizes4P
 #define GAME_CLIP_BUFFERS                                    ctr_clipBuffers
-#define GAME_LEVEL_CLEAR_RED                                 ctr_levelClearRed
-#define GAME_LEVEL_CLEAR_GREEN                               ctr_levelClearGreen
-#define GAME_LEVEL_CLEAR_BLUE                                ctr_levelClearBlue
 #define GAME_BOSS_WEAPON_METADATA                            ctr_bossWeaponMetaPtr
 #define GAME_DRIVER_MODEL_EXTRAS                             ctr_driverModelExtras
 #define GAME_NOTE_FREQUENCY                                  ctr_noteFrequency
@@ -98,7 +91,6 @@
 // Consolidated resident matching bindings.
 // --- bots-init-difficulty/retail_symbols.h ---
 // NOTE(aalhendi): Typed aliases name measured resident storage and define no data.
-#define BOTS_DRIVER_PATHS ctr_botsDriverPaths
 #define BOTS_ROBOT_DEBUG_NAME ctr_botsRobotName
 
 // --- decal-font/retail_symbols.h ---
@@ -116,14 +108,8 @@
 #define FONT_DRAW_POLY_GT4     fontDrawPolyGT4
 
 // --- gamepad/retail_symbols.h ---
-#define GAMEPAD_ACT_ALIGN  gamepadActAlign
 #define GAMEPAD_BUTTON_MAP gamepadButtonMap
 #define GAMEPAD_WHEEL_DATA gamepadWheelData
-
-// --- ghost/retail_symbols.h ---
-#define GHOST_NAME           ghostName
-#define GHOST_NAME_STAFF     ghostNameStaff
-#define GHOST_NAME_HUMAN     ghostNameHuman
 
 // --- howl-audio-state/retail_symbols.h ---
 // Private linkage aliases retain the canonical field widths and retail addresses.
@@ -159,9 +145,6 @@
 // --- howl-voiceline/retail_symbols.h ---
 #define HOWL_VOICE_TYPES    ctr_voiceTypes
 #define HOWL_VOICE_SETS     ctr_voiceSets
-
-// --- main-entry/retail_symbols.h ---
-#define MAIN_PAUSE_STATE    ctr_main_pause_state
 
 // --- memcard-transfer/retail_symbols.h ---
 #define MEMCARD_TRANSFER_ICON_HAND ctr_transferIconHand
@@ -305,14 +288,6 @@ extern volatile u16 *psxSpuRegs asm("data+48468");
 // NOTE(aalhendi): These declarations name existing resident storage. Native
 // accesses the same fields through the canonical sData and Data aggregates.
 extern u32 *ctr_data_ptrColor[NUM_COLORS] asm("data+5072");
-extern s32 ctr_trafficLightPreviousTimer asm("168($28)");
-extern __typeof__(sdata_static.HudAndDebugFlags) ctr_sdata_HudAndDebugFlags asm("sdata_static+148");
-extern u8 ctr_sdata_matrixToRotInitialAxis[8] asm("sdata_static+152");
-extern u8 ctr_sdata_matrixToRotNextAxis[8] asm("sdata_static+160");
-extern char *ctr_sdata_PausePtrsVRAM[6] asm("sdata_static+172");
-extern s16 ctr_sdata_pause_state;
-// NOTE(aalhendi): +0 avoids classifying the full sData aggregate as a four-byte small-data object.
-extern s32 ctr_languageBufferSize asm("sdata_static+0");
 extern s16 ctr_positionSuffixIndices[8] asm("data+23196");
 extern s16 ctr_battleScoreColors[4][4] asm("data+23212");
 extern s16 ctr_data_font_charPixWidth[] asm("data+6592");
@@ -340,9 +315,6 @@ extern char ctr_retail_s_fruitdisp[12] asm("rdata+5820");
 extern char ctr_retail_s_timebox1[12] asm("rdata+5832");
 extern s32 ctr_battleCameraHeights[5] asm("data+1588");
 extern s32 ctr_spin360DriverHeights[5] asm("data+1608");
-// NOTE(aalhendi): An unspecified extent preserves retail absolute addressing;
-// the eight-byte camera name would otherwise be classified as small data.
-extern const char ctr_cameraThreadName[] asm("sdata_static+32");
 extern u8 ctr_2pAiSets[LOAD_2P_AI_SET_COUNT][LOAD_2P_AI_SET_RACER_COUNT] asm(RETAIL_2P_AI_SETS_ASM_NAME);
 extern void *ctr_overlayCallbacks[4] asm(RETAIL_OVERLAY_CALLBACKS_ASM_NAME);
 extern struct MetaDataLEV ctr_levelMetadata[0x41] asm(RETAIL_LEVEL_METADATA_ASM_NAME);
@@ -350,11 +322,6 @@ extern u8 ctr_primMemSizes1P[28] asm("data+15276");
 extern u8 ctr_primMemSizes2P[28] asm("data+15304");
 extern u8 ctr_primMemSizes4P[28] asm("data+15332");
 extern void *ctr_clipBuffers[4] asm("data+14472");
-// NOTE(aalhendi): Scalar views of the existing RGB array avoid array-base
-// aliasing reloads in MainInit's three independent retail debug stores.
-extern s32 ctr_levelClearRed asm("sdata_static+136");
-extern s32 ctr_levelClearGreen asm("sdata_static+140");
-extern s32 ctr_levelClearBlue asm("sdata_static+144");
 // NOTE(aalhendi): Unspecified label extents retain absolute addressing under G8.
 extern char ctr_retail_s_ThreadPool[] asm("rdata+5016");
 extern char ctr_retail_s_InstancePool[] asm("rdata+5028");
@@ -397,7 +364,6 @@ extern char ctr_howlLoadSampleBlockName[] asm("rdata+4300");
 
 // Consolidated resident extern declarations.
 // --- bots-init-difficulty/retail_symbols.h ---
-extern char ctr_botsDriverPaths[8] asm("sdata_static+12");
 extern const char ctr_botsRobotName[] asm("0x8001000c");
 
 // --- decal-font/retail_symbols.h ---
@@ -419,14 +385,8 @@ extern void fontDrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *pri
                             s32 transparency, s32 scale) asm("DecalHUD_DrawPolyGT4");
 
 // --- gamepad/retail_symbols.h ---
-extern u8 gamepadActAlign[8] asm("sdata_static+204");
 extern struct GamepadButtonMap gamepadButtonMap[20] asm("data+6920");
 extern struct RacingWheelData gamepadWheelData[4] asm("data+14428");
-
-// --- ghost/retail_symbols.h ---
-extern char ghostName[8] asm("sdata_static+212");
-extern char ghostNameStaff[] asm("sdata_static+220");
-extern char ghostNameHuman[] asm("sdata_static+228");
 
 // --- howl-audio-state/retail_symbols.h ---
 extern char ctr_reverbLevel[] asm("data+12148");
@@ -445,9 +405,6 @@ extern u8 ctr_levelAudioAmbientSounds[0x84] asm("data+12268");
 // --- howl-voiceline/retail_symbols.h ---
 extern u8 ctr_voiceTypes[24] asm("data+12092");
 extern s32 ctr_voiceSets[16] asm("data+12028");
-
-// --- main-entry/retail_symbols.h ---
-extern s16 ctr_main_pause_state asm("sdata_static+202");
 
 // --- memcard-transfer/retail_symbols.h ---
 // NOTE(aalhendi): Typed aliases name canonical resident storage and define no data.

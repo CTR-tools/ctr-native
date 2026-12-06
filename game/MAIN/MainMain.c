@@ -22,10 +22,6 @@ extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");
 #include <platform/native_savestate.h>
 #endif
 
-#ifndef MAIN_PAUSE_STATE
-#define MAIN_PAUSE_STATE (sdata->pause_state)
-#endif
-
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 static struct NativePerfFrameInfo MainPerf_FrameInfo(struct GameTracker *gGT)
 {
@@ -332,7 +328,7 @@ int main(void)
 				struct GameTracker *gGT;
 				int stage;
 
-				if ((RaceFlag_IsFullyOnScreen() == 1) || (GAME_TRACKER->levelID == NAUGHTY_DOG_CRATE) || (MAIN_PAUSE_STATE != 0))
+				if ((RaceFlag_IsFullyOnScreen() == 1) || (GAME_TRACKER->levelID == NAUGHTY_DOG_CRATE) || (pause_state != 0))
 				{
 					GAME_TRACKER->gameMode1 |= LOADING;
 				}

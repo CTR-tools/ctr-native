@@ -1043,8 +1043,7 @@ struct Data
             .s_XA_ENG_EXTRA = "\\XA\\ENG\\EXTRA\\S00.XA;1",
             .s_XA_ENG_GAME = "\\XA\\ENG\\GAME\\S00.XA;1",
 
-            .xaLanguagePtrs = {sdata_static.s_JPN, sdata_static.s_ENG, sdata_static.s_FRN, sdata_static.s_GRM, sdata_static.s_ITL, sdata_static.s_SPN,
-                               sdata_static.s_DCH},
+            .xaLanguagePtrs = {s_JPN, s_ENG, s_FRN, s_GRM, s_ITL, s_SPN, s_DCH},
 
             .audioMeta = {
                 [0] = {.stringIndex_char1 = 0xB,
@@ -1066,7 +1065,7 @@ struct Data
             .MetaDataModels =
                 {
                     // 0x00 - NO_FUNC
-                    SET_MDM(sdata_static.s_NO_FUNC, NULL, NULL),
+                    SET_MDM(s_NO_FUNC, NULL, NULL),
 
                     // 0x01 - ANIMATE_IF_HIT
                     SET_MDM(rdata.s_ANIMATE_IF_HIT, NULL, NULL),
@@ -1129,16 +1128,16 @@ struct Data
                     SET_MDM(rdata.s_PIRANHA_PLANT, RB_Plant_LInB, NULL),
 
                     // 0x14 - GATE
-                    SET_MDM(sdata_static.s_GATE, NULL, NULL),
+                    SET_MDM(s_GATE, NULL, NULL),
 
                     // 0x15 - START_LINE
                     SET_MDM(rdata.s_START_LINE, NULL, NULL),
 
                     // 0x16 - SPRING
-                    SET_MDM(sdata_static.s_SPRING, NULL, NULL),
+                    SET_MDM(s_SPRING, NULL, NULL),
 
                     // 0x17 - TURBO
-                    SET_MDM(sdata_static.s_TURBO, NULL, NULL),
+                    SET_MDM(s_TURBO, NULL, NULL),
 
                     // 0x18 - DYNAMIC_PLAYER (player driver)
                     SET_MDM(rdata.s_DYNAMIC_PLAYER, NULL, NULL),
@@ -1180,7 +1179,7 @@ struct Data
                     SET_MDM(rdata.s_ARMADILLO, RB_Armadillo_LInB, NULL),
 
                     // 0x25 - BLADE
-                    SET_MDM(sdata_static.s_BLADE, RB_Blade_LInB, NULL),
+                    SET_MDM(s_BLADE, RB_Blade_LInB, NULL),
 
                     // 0x26 - STATIC_CRATE_EXPLOSION
                     SET_MDM(rdata.s_STATIC_CRATE_EXPLOSION, NULL, NULL),

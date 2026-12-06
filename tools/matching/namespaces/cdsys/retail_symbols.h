@@ -6,17 +6,16 @@
 #define CDSYS_GAME_NAME              cdsysGameName
 #define CDSYS_LANGUAGES              cdsysLanguages
 #define CDSYS_AUDIO_META             cdsysAudioMeta
-#define CDSYS_XNF_MAGIC              cdsysXnfMagic
-#define CDSYS_XNF_MAGIC_ASM_NAME     "sdata_static+84"
+#define CDSYS_XNF_MAGIC_ASM_NAME     "s_XINF"
 // NOTE(aalhendi): This resident access opens the global page before reading
 // the loaded header; retain that independently scheduled address lifetime.
-#define CDSYS_READ_XNF_MAGIC(headerMagic, expectedMagic, header)                                                                                   \
-	do                                                                                                                                             \
-	{                                                                                                                                              \
-		u32 magicPage;                                                                                                                             \
-		CTR_PSX_LOAD_SYMBOL_PAGE(magicPage, CDSYS_XNF_MAGIC_ASM_NAME);                                                                             \
-		CTR_PSX_LOAD_WORD_AFTER(headerMagic, ((struct XNF *)(header))->magic, magicPage);                                                          \
-		CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(expectedMagic, magicPage, CDSYS_XNF_MAGIC_ASM_NAME, CTR_ReadU32AlignedLE(CDSYS_XNF_MAGIC), headerMagic); \
+#define CDSYS_READ_XNF_MAGIC(headerMagic, expectedMagic, header)                                                                          \
+	do                                                                                                                                    \
+	{                                                                                                                                     \
+		u32 magicPage;                                                                                                                    \
+		CTR_PSX_LOAD_SYMBOL_PAGE(magicPage, CDSYS_XNF_MAGIC_ASM_NAME);                                                                    \
+		CTR_PSX_LOAD_WORD_AFTER(headerMagic, ((struct XNF *)(header))->magic, magicPage);                                                 \
+		CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(expectedMagic, magicPage, CDSYS_XNF_MAGIC_ASM_NAME, CTR_ReadU32AlignedLE(s_XINF), headerMagic); \
 	} while (0)
 
 #include "../../retail_bindings.h"
@@ -27,6 +26,5 @@ extern char cdsysExtraName[24] asm("data+1664");
 extern char cdsysGameName[24] asm("data+1688");
 extern char *cdsysLanguages[8] asm("data+1712");
 extern struct AudioMeta cdsysAudioMeta[3] asm("data+1744");
-extern char cdsysXnfMagic[8] asm(CDSYS_XNF_MAGIC_ASM_NAME);
 
 #endif

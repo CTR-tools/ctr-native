@@ -259,9 +259,9 @@
       "game/DrawTires.c",
       "game/DrawTires_Sqrt.c",
       {"source": "game/DropRain.c", "compiler_flags": ["-O2", "-G0", "-msoft-float", "-ffunction-sections"], "forced_includes": ["tools/matching/retail_bindings.h"], "small_data_limit": 0},
-      {"source": "game/ElimBG.c", "compiler_flags": ["-O2", "-fno-strength-reduce", "-G8", "-msoft-float", "-ffunction-sections"], "forced_includes": ["tools/matching/retail_bindings.h"]},
+      {"source": "game/ElimBG.c", "compiler_flags": ["-O2", "-fno-strength-reduce", "-G8", "-msoft-float", "-ffunction-sections"], "forced_includes": ["tools/matching/retail_bindings.h"], "maspsx_force_g0": true},
       {"source": "game/FLARE.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
-      {"source": "game/GAMEPAD.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
+      {"source": "game/GAMEPAD.c", "forced_includes": ["tools/matching/retail_bindings.h"], "maspsx_force_g0": true},
       {"source": "game/GAMEPROG.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/GhostReplay.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/GhostTape.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
@@ -549,7 +549,6 @@
       {"source": "game/Vehicle/VehTurbo.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/zGlobal_DATA.c", "compiler_flags": ["-O2", "-G8", "-msoft-float"], "normalize_directives": false},
       {"source": "game/zGlobal_RDATA.c", "compiler_flags": ["-O2", "-G8", "-msoft-float"], "normalize_directives": false},
-      {"source": "game/zGlobal_SDATA.c", "compiler_flags": ["-O2", "-G8", "-msoft-float"], "normalize_directives": false},
       "platform/gte_matrix.c",
       {"source": "platform/gte_ratan_table.c", "compiler_flags": ["-O2", "-G8", "-msoft-float"], "normalize_directives": false}
     ]

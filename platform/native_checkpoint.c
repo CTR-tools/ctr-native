@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            21u
+#define NATIVE_CHECKPOINT_VERSION            22u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -427,6 +427,21 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {&frameFinishedVRAM, (u32)sizeof(frameFinishedVRAM), 0u},
     {&boolFirstBoot, (u32)sizeof(boolFirstBoot), 0u},
     {&modelMaskHints3D, (u32)sizeof(modelMaskHints3D), 0u},
+    {&arcade_difficultyParams, (u32)sizeof(arcade_difficultyParams), 0u},
+    {&cup_difficultyParams, (u32)sizeof(cup_difficultyParams), 0u},
+    {driver_pathIndexIDs, (u32)sizeof(driver_pathIndexIDs), 0u},
+    {&boolDebugDispEnv, (u32)sizeof(boolDebugDispEnv), 0u},
+    {&LevClearColorR, (u32)sizeof(LevClearColorR), 0u},
+    {&LevClearColorG, (u32)sizeof(LevClearColorG), 0u},
+    {&LevClearColorB, (u32)sizeof(LevClearColorB), 0u},
+    {&HudAndDebugFlags, (u32)sizeof(HudAndDebugFlags), 0u},
+    {&trafficLightsTimer_prevFrame, (u32)sizeof(trafficLightsTimer_prevFrame), 0u},
+    {PausePtrsVRAM_Texture, (u32)sizeof(PausePtrsVRAM_Texture), 0u},
+    {PausePtrsVRAM_RawStrip, (u32)sizeof(PausePtrsVRAM_RawStrip), 0u},
+    {PausePtrsVRAM_PackedStrip, (u32)sizeof(PausePtrsVRAM_PackedStrip), 0u},
+    {&pause_backup_renderFlags, (u32)sizeof(pause_backup_renderFlags), 0u},
+    {&pause_backup_hudFlags, (u32)sizeof(pause_backup_hudFlags), 0u},
+    {&pause_state, (u32)sizeof(pause_state), 0u},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -1694,7 +1709,7 @@ internal void NativeCheckpoint_RelocateMetaDataModel(const struct NativeCheckpoi
                                                      struct MetaDataMODEL *meta)
 {
 	local_persist const struct NativeCheckpointFieldRelocation fields[] = {
-	    NATIVE_CHECKPOINT_FIELD_PTR(struct MetaDataMODEL, name),
+	    NATIVE_CHECKPOINT_FIELD_PTR_OR_IMAGE(struct MetaDataMODEL, name),
 	    NATIVE_CHECKPOINT_FIELD_IMAGE(struct MetaDataMODEL, LInB),
 	    NATIVE_CHECKPOINT_FIELD_IMAGE(struct MetaDataMODEL, LInC),
 	};
@@ -1726,7 +1741,7 @@ internal void NativeCheckpoint_RelocateDataPointers(const struct NativeCheckpoin
 
 	for (u32 i = 0; i < len(data.xaLanguagePtrs); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.xaLanguagePtrs[i]);
+		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &data.xaLanguagePtrs[i]);
 	}
 	for (u32 i = 0; i < len(data.MetaDataModels); i++)
 	{
@@ -1867,11 +1882,13 @@ internal void NativeCheckpoint_RelocateHowlLists(const struct NativeCheckpointHe
 
 internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.arcade_difficultyParams);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.cup_difficultyParams);
-	for (u32 i = 0; i < len(sdata_static.PausePtrsVRAM); i++)
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &arcade_difficultyParams);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cup_difficultyParams);
+	for (u32 i = 0; i < len(PausePtrsVRAM_Texture); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.PausePtrsVRAM[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PausePtrsVRAM_Texture[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PausePtrsVRAM_RawStrip[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PausePtrsVRAM_PackedStrip[i]);
 	}
 
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrMPK);

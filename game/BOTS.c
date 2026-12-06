@@ -1,5 +1,11 @@
 #include <common.h>
 
+s16 *arcade_difficultyParams CTR_PSX_MATCH_SECTION(".sdata.arcade_difficultyParams") = &arcadeDiff[0];
+s16 *cup_difficultyParams CTR_PSX_MATCH_SECTION(".sdata.cup_difficultyParams") = &cupDiff[0];
+char driver_pathIndexIDs[8] CTR_PSX_MATCH_SECTION(".sdata.driver_pathIndexIDs") = {0, -1, -1, 2, 0, -1, -1, 2};
+s32 AI_AccelFrameCount CTR_PSX_MATCH_SECTION(".sdata.AI_AccelFrameCount") = 0x0a;
+s32 AI_AccelFrameSteps CTR_PSX_MATCH_SECTION(".sdata.AI_AccelFrameSteps") = 0x18;
+s32 AI_VelY_WhenBlasted_0x3000 CTR_PSX_MATCH_SECTION(".sdata.AI_VelY_WhenBlasted_0x3000") = 0x3000;
 struct RngDeadCoedState advRng CTR_PSX_MATCH_SECTION(".sdata") = {0};
 u16 lastPathIndex CTR_PSX_MATCH_SECTION(".sdata") = 0;
 struct Driver *bestHumanRank CTR_PSX_MATCH_SECTION(".sdata") = NULL;
@@ -18,10 +24,6 @@ struct BlankNavPath blank_NavPath CTR_PSX_MATCH_SECTION(".bss.blank_NavPath") = 
 struct NavFrame *NavPath_ptrNavFrameArray[3] CTR_PSX_MATCH_SECTION(".bss.NavPath_ptrNavFrameArray") = {0};
 struct NavHeader *NavPath_ptrHeader[3] CTR_PSX_MATCH_SECTION(".bss.NavPath_ptrHeader") = {0};
 struct LinkedList navBotList[3] CTR_PSX_MATCH_SECTION(".bss.navBotList") = {0};
-
-#ifndef BOTS_DRIVER_PATHS
-#define BOTS_DRIVER_PATHS (sdata->driver_pathIndexIDs)
-#endif
 
 #ifndef BOTS_ROBOT_DEBUG_NAME
 // NOTE(aalhendi): Native omits debug names; retail supplies the resident robot string.
@@ -258,7 +260,7 @@ static inline u16 BOTS_ReadDifficultyUnsignedHalf(const s16 *src)
 
 // NOTE(aalhendi): Arcade and cup loops keep distinct register lifetimes to
 // preserve retail scheduling. Both blend the eight per-kart difficulty entries.
-static inline void BOTS_Adv_LerpDifficulty(s32 slotOffset, s16 factor, s16 initialIndex)
+static inline void BOTS_Adv_LerpDifficulty(s16 **dstSlot, s16 factor, s16 initialIndex)
 {
 	register s16 *lo;
 	register s16 *hi CTR_PSX_REGISTER("$9");
@@ -272,7 +274,7 @@ static inline void BOTS_Adv_LerpDifficulty(s32 slotOffset, s16 factor, s16 initi
 	loopFactor = CTR_MipsSra(shiftedFactor, 16);
 	CTR_PSX_OBSERVE_VALUE(loopFactor);
 	CTR_PSX_MEMORY_BARRIER();
-	loopDst = *(s16 **)((u8 *)sdata + slotOffset);
+	loopDst = *dstSlot;
 	lo = difficultyParamsLo;
 	hi = difficultyParamsHi;
 	do
@@ -313,8 +315,8 @@ static inline void BOTS_Adv_LerpCupDifficulty(s16 factor, s16 *sourceHi, s16 *so
 	s16 next;
 	register s16 i CTR_PSX_REGISTER("$17") = 0;
 	CTR_PSX_OBSERVE_VALUE(i);
-	CTR_PSX_DEPEND_MEMORY(&sdata->cup_difficultyParams, i);
-	CTR_PSX_LOAD_WORD_AFTER(loopDst, sdata->cup_difficultyParams, i);
+	CTR_PSX_DEPEND_MEMORY(&cup_difficultyParams, i);
+	CTR_PSX_LOAD_WORD_AFTER(loopDst, cup_difficultyParams, i);
 	CTR_PSX_DEPEND_VALUE(boundSourceLo, loopDst);
 	CTR_PSX_COPY_VALUE(lo, boundSourceLo);
 	hi = sourceHi;
@@ -676,9 +678,9 @@ void BOTS_Adv_AdjustDifficulty(void)
 		register s16 initialIndex CTR_PSX_REGISTER("$17") = 0;
 		CTR_PSX_OBSERVE_VALUE(initialIndex);
 		CTR_PSX_FORGET_VALUE(currDifficulty);
-		BOTS_Adv_LerpDifficulty(offsetof(struct sData, arcade_difficultyParams), (s16)currDifficulty, initialIndex);
+		BOTS_Adv_LerpDifficulty(&arcade_difficultyParams, (s16)currDifficulty, initialIndex);
 	}
-	CTR_PSX_RELOAD(sdata->arcade_difficultyParams);
+	CTR_PSX_RELOAD(arcade_difficultyParams);
 	CTR_PSX_RELOAD(difficultyParamsHi);
 	CTR_PSX_RELOAD(difficultyParamsLo);
 	{
@@ -687,7 +689,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 		register s32 savedFactor CTR_PSX_REGISTER("$5");
 		register s16 *tailLo CTR_PSX_REGISTER("$8");
 		struct GameTracker *cupTracker;
-		CTR_PSX_LOAD_WORD(tailDst, sdata->arcade_difficultyParams);
+		CTR_PSX_LOAD_WORD(tailDst, arcade_difficultyParams);
 		CTR_PSX_LOAD_WORD(tailHi, difficultyParamsHi);
 		savedFactor = CTR_MipsSll(currDifficulty, 16);
 		CTR_PSX_OBSERVE_VALUE(savedFactor);
@@ -698,7 +700,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 		if (((cupTracker->gameMode1 & ADVENTURE_CUP) != 0) || ((cupTracker->gameMode2 & CUP_ANY_KIND) != 0))
 		{
 			BOTS_Adv_LerpCupDifficulty(cupDifficulty, tailHi, tailLo);
-			CTR_PSX_RELOAD(sdata->cup_difficultyParams);
+			CTR_PSX_RELOAD(cup_difficultyParams);
 			CTR_PSX_RELOAD(difficultyParamsHi);
 			CTR_PSX_RELOAD(difficultyParamsLo);
 			{
@@ -706,7 +708,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 				register s16 *tailHi CTR_PSX_REGISTER("$7");
 				register s32 savedFactor CTR_PSX_REGISTER("$5");
 				register s16 *tailLo CTR_PSX_REGISTER("$8");
-				CTR_PSX_LOAD_WORD(tailDst, sdata->cup_difficultyParams);
+				CTR_PSX_LOAD_WORD(tailDst, cup_difficultyParams);
 				CTR_PSX_LOAD_WORD(tailHi, difficultyParamsHi);
 				tailLo = difficultyParamsLo;
 				CTR_PSX_OBSERVE_VALUE(tailLo);
@@ -806,7 +808,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 
 		{
 			register s32 i CTR_PSX_REGISTER("$17") = 0;
-			register char *driverPaths CTR_PSX_REGISTER("$7") = BOTS_DRIVER_PATHS;
+			register char *driverPaths CTR_PSX_REGISTER("$7") = driver_pathIndexIDs;
 			register char *kartOrder CTR_PSX_REGISTER("$6") = kartSpawnOrderArray;
 			register u8 *pathBase CTR_PSX_REGISTER("$5") = pathOrder;
 			s32 next;
@@ -833,8 +835,8 @@ void BOTS_Adv_AdjustDifficulty(void)
 		CTR_PSX_OBSERVE_VALUE(pathTracker);
 		if ((pathTracker->gameMode1 & ADVENTURE_BOSS) != 0)
 		{
-			sdata->driver_pathIndexIDs[0] = 0;
-			sdata->driver_pathIndexIDs[1] = 1;
+			driver_pathIndexIDs[0] = 0;
+			driver_pathIndexIDs[1] = 1;
 		}
 
 		if ((pathTracker->gameMode1 & BATTLE_MODE) != 0)
@@ -844,7 +846,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 				s32 next;
 				do
 				{
-					BOTS_DRIVER_PATHS[(s16)i] = ((s32)RngDeadCoed(&advRng) & BOTS_BATTLE_PATH_RANDOM_MASK) / BOTS_BATTLE_PATH_RANDOM_DIVISOR;
+					driver_pathIndexIDs[(s16)i] = ((s32)RngDeadCoed(&advRng) & BOTS_BATTLE_PATH_RANDOM_MASK) / BOTS_BATTLE_PATH_RANDOM_DIVISOR;
 					next = i + 1;
 					CTR_PSX_COPY_VALUE(i, next);
 				} while ((s16)next < BOTS_BATTLE_DRIVER_COUNT);
@@ -1949,17 +1951,17 @@ DriveActiveAfterStartGate:
 
 			if (bestDriverRank->lapIndex == 0)
 			{
-				difficultyStat = sdata->arcade_difficultyParams[0xB];
+				difficultyStat = arcade_difficultyParams[0xB];
 			}
 			else
 			{
 				if (bestDriverRank->lapIndex != GAME_TRACKER->numLaps - 1)
 				{
-					difficultyStat = sdata->arcade_difficultyParams[0xC];
+					difficultyStat = arcade_difficultyParams[0xC];
 				}
 				else
 				{
-					difficultyStat = sdata->arcade_difficultyParams[0xD];
+					difficultyStat = arcade_difficultyParams[0xD];
 				}
 			}
 
@@ -1969,7 +1971,7 @@ DriveActiveAfterStartGate:
 			// than bestTrackProgress so bestTrackProgress takes a2 and
 			// complexDifficultyStat takes a3 as in retail.
 			{
-				s16 *arcadeParam = sdata->arcade_difficultyParams + driverRank;
+				s16 *arcadeParam = arcade_difficultyParams + driverRank;
 				complexDifficultyStat = *arcadeParam + difficultyStat;
 			}
 			distToFinish = BOTS_GetTrackDistanceToFinish(GAME_TRACKER); // iVar3
@@ -2023,24 +2025,24 @@ DriveActiveAfterStartGate:
 					if (GAME_TRACKER->numLaps - 1 <= botDriver->lapIndex)
 					{
 						// NOTE(aalhendi): one decay of the params pointer:
-						// two separate sdata->cup_difficultyParams reads
+						// two separate cup_difficultyParams reads
 						// expand to two pointer loads, and GCC 2.8.1's
 						// post-reload hard-reg CSE converts the second
 						// into a move that cross-jumping threads through
 						// both sum arms; a single local keeps retail's
 						// one-register shared tail (both lh via one
 						// pointer register).
-						s16 *cupDifficulty = sdata->cup_difficultyParams;
+						s16 *cupDifficulty = cup_difficultyParams;
 						otherDifficultyStat = cupDifficulty[0x8] + cupDifficulty[0xA];
 					}
 					else
 					{
-						otherDifficultyStat = sdata->cup_difficultyParams[0x8];
+						otherDifficultyStat = cup_difficultyParams[0x8];
 					}
 				}
 				else
 				{
-					otherDifficultyStat = sdata->arcade_difficultyParams[0x9];
+					otherDifficultyStat = arcade_difficultyParams[0x9];
 				}
 			}
 			else
@@ -2051,17 +2053,17 @@ DriveActiveAfterStartGate:
 					{
 						// NOTE(aalhendi): same single-decay form as the
 						// cup sum arm above, for the arcade table.
-						s16 *arcadeDifficulty = sdata->arcade_difficultyParams;
+						s16 *arcadeDifficulty = arcade_difficultyParams;
 						otherDifficultyStat = arcadeDifficulty[0x8] + arcadeDifficulty[0xA];
 					}
 					else
 					{
-						otherDifficultyStat = sdata->arcade_difficultyParams[0x8];
+						otherDifficultyStat = arcade_difficultyParams[0x8];
 					}
 				}
 				else
 				{
-					otherDifficultyStat = sdata->arcade_difficultyParams[0x9];
+					otherDifficultyStat = arcade_difficultyParams[0x9];
 				}
 			}
 			// NOTE(aalhendi): retail emits the vendor absidi2 form (bgez on
@@ -2258,8 +2260,7 @@ DriveActiveAfterStartGate:
 				if (botDriver->botData.botAccel != 0)
 				{
 					botDriver->botData.botAccel--;
-					accel = CTR_MipsSra(
-						CTR_MipsMulLo(accel, CTR_MipsSubLo(0x100, CTR_MipsMulLo(sdata->AI_AccelFrameSteps, accelerateOrder[botDriver->driverID]))), 8);
+					accel = CTR_MipsSra(CTR_MipsMulLo(accel, CTR_MipsSubLo(0x100, CTR_MipsMulLo(AI_AccelFrameSteps, accelerateOrder[botDriver->driverID]))), 8);
 				}
 
 				botDriver->botData.aiPhysics.speedLinear = CTR_MipsAddLo(botDriver->botData.aiPhysics.speedLinear, accel);
@@ -3704,7 +3705,7 @@ u32 BOTS_ChangeState(struct Driver *driverVictim, int damageType, struct Driver 
 		u32 damageFlags;
 		driverVictim->botData.blastBounceCount = 0;
 		CTR_PSX_MEMORY_BARRIER();
-		speedY = sdata->AI_VelY_WhenBlasted_0x3000;
+		speedY = AI_VelY_WhenBlasted_0x3000;
 		CTR_PSX_LOAD_WORD_AFTER(damageFlags, driverVictim->botData.botFlags, speedY);
 		CTR_PSX_OBSERVE_VALUE(speedY);
 		CTR_PSX_BIND_VALUE_CLOBBER(damageFlags, "$2");
@@ -3956,7 +3957,7 @@ void BOTS_GotoStartingLine(struct Driver *d)
 	d->botData.botNavFrame = navFrame;
 	BOTS_SetRotation(rotationDriver, 1);
 	accel = accelerateOrder[spawnPos];
-	accelDuration = sdata->AI_AccelFrameCount;
+	accelDuration = AI_AccelFrameCount;
 	d->rotCurr.z = 0;
 	d->rotPrev.z = 0;
 	d->botData.aiRot.z = 0;
@@ -3991,8 +3992,8 @@ struct Driver *BOTS_Driver_Init(int driverID)
 	register struct NavHeader **headers CTR_PSX_REGISTER("$3");
 
 	register int id CTR_PSX_REGISTER("$19") = driverID;
-	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(pathSlot, "sdata_static+12", id);
-	CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(pathSlot, "sdata_static+12", BOTS_DRIVER_PATHS);
+	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(pathSlot, "driver_pathIndexIDs", id);
+	CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(pathSlot, "driver_pathIndexIDs", driver_pathIndexIDs);
 	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(pathSlot, pathSlot, id);
 	CTR_PSX_ZERO_VALUE_AFTER(d, id, pathSlot);
 	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(headers, "NavPath_ptrHeader", d);
@@ -4047,8 +4048,8 @@ struct Driver *BOTS_Driver_Init(int driverID)
 			driverOffset = CTR_MipsSll(id, 2);
 			CTR_PSX_OBSERVE_VALUE(driverOffset);
 			frameOffset = CTR_MipsSll((s16)navPathIndex, 2);
-			CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(tracker, "sdata_static+832", frameOffset);
-			CTR_PSX_LOAD_WORD_FROM_PAGE(tracker, tracker, "sdata_static+832", GAME_TRACKER);
+			CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(tracker, RETAIL_GAME_TRACKER_ASM_NAME, frameOffset);
+			CTR_PSX_LOAD_WORD_FROM_PAGE(tracker, tracker, RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER);
 			object = t->object;
 			CTR_PSX_DEPEND_VALUE(tracker, object);
 			tracker->drivers[id] = object;
@@ -4089,8 +4090,8 @@ void BOTS_Driver_Convert(struct Driver *driver)
 	CTR_PSX_CLOBBER("$4");
 	UI_RaceEnd_GetDriverClock(d);
 	rawPath = d->driverID;
-	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(paths, "sdata_static+12", rawPath);
-	CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(paths, "sdata_static+12", BOTS_DRIVER_PATHS);
+	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(paths, "driver_pathIndexIDs", rawPath);
+	CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(paths, "driver_pathIndexIDs", driver_pathIndexIDs);
 	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(pathSlot, paths, rawPath);
 	CTR_PSX_LOAD_SYMBOL_PAGE(headers, "NavPath_ptrHeader");
 	CTR_PSX_LOAD_UNSIGNED_BYTE(rawPath, pathSlot, 0, (u8)*pathSlot);
@@ -4138,8 +4139,8 @@ void BOTS_Driver_Convert(struct Driver *driver)
 		register s32 ySpeed CTR_PSX_REGISTER("$2") = original->ySpeed;
 		register int frameOffset CTR_PSX_REGISTER("$6");
 		register struct GameTracker *tracker CTR_PSX_REGISTER("$4");
-		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(tracker, "sdata_static+832", ySpeed);
-		CTR_PSX_LOAD_WORD_FROM_PAGE(tracker, tracker, "sdata_static+832", GAME_TRACKER);
+		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(tracker, RETAIL_GAME_TRACKER_ASM_NAME, ySpeed);
+		CTR_PSX_LOAD_WORD_FROM_PAGE(tracker, tracker, RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER);
 		CTR_PSX_SHIFT_RIGHT_ARITHMETIC(signedPath, pathHigh, 16);
 		d->botData.aiPhysics.speedY = ySpeed;
 		speedApprox = original->speedApprox;

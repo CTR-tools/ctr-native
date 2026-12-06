@@ -124,6 +124,24 @@ class PipelineTests(unittest.TestCase):
                 "\t.sdata\n\t.word\t0\n\t.word\t1\n\t.text\n\t.section .foo,\"ax\"\n\tjr $ra\n",
             )
 
+    def test_normalize_compiler_directives_registers_named_sdata_sizes(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            asm = Path(directory) / "named.s"
+            asm.write_text(
+                "\t.section .sdata.foo,\"aw\",@progbits\n"
+                "foo:\n"
+                "\t.word\t42\n"
+                "\t.section .sbss.bar,\"aw\",@progbits\n"
+                "bar:\n"
+                "\t.byte\t0\n"
+                "\t.space\t7\n"
+                "\t.section .fn,\"ax\"\n"
+                "\tjr $ra\n"
+            )
+            ctr_match.normalize_compiler_directives(asm)
+            text = asm.read_text()
+            self.assertIn("\t.sdata\n\t.size\tfoo,4\n\t.size\tbar,8\n\t.text\n", text)
+
     def test_assemble_compiler_output_toggles_dont_force_g0(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -1,5 +1,8 @@
 #include <common.h>
 
+u8 matrixToRotInitialAxis[8] CTR_PSX_MATCH_SECTION(".data.matrixToRotInitialAxis") = {0, 1, 2, 0};
+u8 matrixToRotNextAxis[8] CTR_PSX_MATCH_SECTION(".data.matrixToRotNextAxis") = {1, 2, 0, 1};
+
 // NOTE(aalhendi): Keep retail's row/diagonal address evaluation order.
 #define CTR_MATRIX_ROW(matrix, axis)            ((s16 *)((axis) * sizeof((matrix)->m[0]) + (u8 *)(matrix)))
 #define CTR_MATRIX_ELEMENT(matrix, row, column) (*((column) + CTR_MATRIX_ROW(matrix, row)))
@@ -14,7 +17,7 @@ void CTR_MatrixToRot(SVECTOR *rot, MATRIX *matrix, u32 flags)
 	s32 repeatedAxis;
 	s32 negate;
 	s32 swapXZ = order & 1;
-	const u8 *const firstAxes = GAME_SDATA_NAME(matrixToRotInitialAxis);
+	const u8 *const firstAxes = matrixToRotInitialAxis;
 	const u8 *axisEntry;
 	s32 axis;
 	s32 next;
@@ -29,10 +32,10 @@ void CTR_MatrixToRot(SVECTOR *rot, MATRIX *matrix, u32 flags)
 	order &= 3;
 	// NOTE(aalhendi): A direct pointer lookup reschedules the entry loads.
 	axisEntry = order + firstAxes;
-	axis = GAME_SDATA_NAME(matrixToRotInitialAxis)[axisEntry - firstAxes];
-	next = GAME_SDATA_NAME(matrixToRotNextAxis)[axis + negate];
+	axis = matrixToRotInitialAxis[axisEntry - firstAxes];
+	next = matrixToRotNextAxis[axis + negate];
 	reverseStep = negate - 1;
-	last = GAME_SDATA_NAME(matrixToRotNextAxis)[axis - reverseStep];
+	last = matrixToRotNextAxis[axis - reverseStep];
 
 	// NOTE(aalhendi): Each signed-halfword square fits s32, but their sum
 	// needs u32 for the full input range. Keep the retail matrix access order.

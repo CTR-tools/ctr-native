@@ -1,5 +1,10 @@
 #include <common.h>
 
+char s_BLADE[8] CTR_PSX_MATCH_SECTION(".data.s_BLADE") = "BLADE";
+char s_TURBO[8] CTR_PSX_MATCH_SECTION(".data.s_TURBO") = "TURBO";
+char s_SPRING[8] CTR_PSX_MATCH_SECTION(".data.s_SPRING") = "SPRING";
+char s_GATE[8] CTR_PSX_MATCH_SECTION(".data.s_GATE") = "GATE";
+char s_NO_FUNC[8] CTR_PSX_MATCH_SECTION(".data.s_NO_FUNC") = "NO_FUNC";
 char s_PLAYER[8] CTR_PSX_MATCH_SECTION(".data.s_PLAYER") = "PLAYER";
 char s_PLYR[8] CTR_PSX_MATCH_SECTION(".data.s_PLYR") = "PLYR";
 char s_ROBOT[8] CTR_PSX_MATCH_SECTION(".data.s_ROBOT") = "ROBOT";

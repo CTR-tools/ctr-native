@@ -202,11 +202,8 @@ extern struct GhostHeader *ptrGhostTapePlaying CTR_PSX_MATCH_SECTION(".bss");
 extern b16 boolCanSaveGhost CTR_PSX_MATCH_SECTION(".bss");
 extern b16 boolReplayHumanGhost CTR_PSX_MATCH_SECTION(".bss");
 extern struct GhostRecording GhostRecording;
-
-#ifndef GHOST_NAME
-#define GHOST_NAME       (sdata->s_ghost)
-#define GHOST_NAME_STAFF (sdata->s_ghost1)
-#define GHOST_NAME_HUMAN (sdata->s_ghost0)
-#endif
+extern char s_ghost[8];
+extern char s_ghost1[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_ghost0[] CTR_PSX_MATCH_SECTION(".data");
 
 #endif

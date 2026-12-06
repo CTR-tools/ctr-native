@@ -2304,117 +2304,8 @@ CTR_STATIC_ASSERT(offsetof(struct MemcardState, ghostProfile_memcard) == 0x30);
 // 0x8008CF6C
 struct sData
 {
-	// 8008CF6C
-	int langBufferSize;
-
-	// 0x8008CF70
-	s16 *arcade_difficultyParams;
-
-	// 0x8008CF74
-	s16 *cup_difficultyParams;
-
-	// 0x8008CF78
-	// path index for each AI
-	char driver_pathIndexIDs[8];
-
-	// 0x8008CF80
-	// both these are multiplied by accelerateOrder,
-	// used to spread out AIs during first few seconds of race
-	int AI_AccelFrameCount;
-	int AI_AccelFrameSteps;
-
-	// 0x8008CF88
-	int AI_VelY_WhenBlasted_0x3000;
-
-	// 8008CF8C
-	char s_camera[8];
-
-	// 8008CF94
-	struct
-	{
-		// 8008CF94
-		SVec3 posOffset;
-		s16 _pad_posOffset;
-
-		// 8008CF9C
-		SVec3 rotOffset;
-		s16 _pad_rotOffset;
-
-	} FirstPersonCamera;
-
-	// 8008CFA4
-	char s_DCH[4];
-	char s_SPN[4];
-	char s_ITL[4];
-	char s_GRM[4];
-	char s_FRN[4];
-	char s_ENG[4];
-	char s_JPN[4];
-
-	// 8008CFC0
-	char s_XINF[8];
-
-
-	char s_BLADE[8];
-	char s_TURBO[8];
-	char s_SPRING[8];
-	char s_GATE[8];
-
-	// 8008CFE8
-	char s_NO_FUNC[8];
-
-	// 8008CFF0
-	int boolDebugDispEnv;
-
-	// 8008CFF4
-	int LevClearColorRGB[3];
-
-	// 8008D000
-	u32 HudAndDebugFlags;
-
-	// 8008D004
-	u8 matrixToRotInitialAxis[8];
-	// 8008D00C
-	u8 matrixToRotNextAxis[8];
-
-	// 8008d014
-	// used for "honk" sounds
-	int trafficLightsTimer_prevFrame;
-
-	// 8008d018
-	// Byte-addressed texture backups, raw strips and packed strips for both DB arenas.
-	char *PausePtrsVRAM[6];
-
-	// 8008d030
-	u32 pause_backup_renderFlags;
-
-	// 8008d034
-	u16 pause_backup_hudFlags;
-
-	// 8008d036
-	// ElimBG capture, draw and restore phase; zero is idle.
-	s16 pause_state;
-
-	// 8008d038
-	u8 padActuatorAlignment[8];
-
-	// 8008D040
-	char s_ghost[8];
-
-	// 8008D048
-	char s_ghost1[8];
-
-	// 8008D050
-	char s_ghost0[8];
-
-// This prevents the EXE file from getting
-// bloated with zeros, bss gets zero'd from
-// entry function of the game
-#ifndef NO_BSS
-
-	// 8008d058..8008d667: extracted to HOWL / LOAD / MAIN / MEMCARD / MEMPACK / MixRNG / PickupBots / RaceFlag / RECTMENU / RefreshCard / SelectProfile /
-	// SubmitName / UI / TakeCupProgress / Vector / Vehicle
-	u8 pad_8008d058_tailSdata[0x610];
+	// 8008cf6c..8008d667: all initialized small-data globals extracted to their owning modules
+	u8 pad_8008cf6c_initSdata[0x6fc];
 
 	// BSS is still addressed by $gp,
 	// so they share SDATA struct,
@@ -2716,9 +2607,6 @@ struct sData
 	// 8009f710
 
 	// 8009f6fc end of BSS
-
-// NO_BSS
-#endif
 };
 
 // ".rData"

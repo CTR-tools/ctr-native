@@ -93,6 +93,12 @@ CTR_STATIC_ASSERT(sizeof(struct BlankNavPath) == 0x60);
 
 struct Driver;
 
+extern s16 *arcade_difficultyParams;
+extern s16 *cup_difficultyParams;
+extern char driver_pathIndexIDs[8] CTR_PSX_MATCH_SECTION(".data");
+extern s32 AI_AccelFrameCount;
+extern s32 AI_AccelFrameSteps;
+extern s32 AI_VelY_WhenBlasted_0x3000;
 extern u16 lastPathIndex;
 extern struct Driver *bestHumanRank;
 extern s16 *difficultyParamsHi;

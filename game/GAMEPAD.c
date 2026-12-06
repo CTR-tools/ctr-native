@@ -1,7 +1,8 @@
 #include <common.h>
 
-#ifndef GAMEPAD_ACT_ALIGN
-#define GAMEPAD_ACT_ALIGN  sdata->padActuatorAlignment
+u8 padActuatorAlignment[8] CTR_PSX_MATCH_SECTION(".sdata") = {0, 1, 0xff, 0xff, 0xff, 0xff, 1, 0};
+
+#ifndef GAMEPAD_BUTTON_MAP
 #define GAMEPAD_BUTTON_MAP data.gamepadMapBtn
 #define GAMEPAD_WHEEL_DATA data.rwd
 #endif
@@ -97,7 +98,7 @@ void GAMEPAD_ProcessState(struct GamepadBuffer *pad, s32 padState, s32 id)
 
 			PadSetAct(id, &pad->motorSubmit[0], sizeof(pad->motorSubmit));
 
-			if (PadSetActAlign(id, &GAMEPAD_ACT_ALIGN[0]) != 0)
+			if (PadSetActAlign(id, &padActuatorAlignment[0]) != 0)
 			{
 				pad->gamepadType = 2;
 			}
@@ -740,7 +741,7 @@ s32 GAMEPAD_ProcessTapRelease(struct GamepadSystem *gGamepads)
 
 	if (numConnected > 0)
 	{
-		analogButtonsEnabled = sdata->padActuatorAlignment[6];
+		analogButtonsEnabled = padActuatorAlignment[6];
 
 
 		do

@@ -1,21 +1,18 @@
 #include <common.h>
 
+char *PausePtrsVRAM_Texture[2] CTR_PSX_MATCH_SECTION(".sdata") = {0};
+char *PausePtrsVRAM_RawStrip[2] CTR_PSX_MATCH_SECTION(".sdata") = {0};
+char *PausePtrsVRAM_PackedStrip[2] CTR_PSX_MATCH_SECTION(".sdata") = {0};
+u32 pause_backup_renderFlags CTR_PSX_MATCH_SECTION(".sdata") = 0;
+u16 pause_backup_hudFlags CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s16 pause_state CTR_PSX_MATCH_SECTION(".sdata") = 0;
+
 enum ElimBGPauseState
 {
 	ELIM_BG_PAUSE_STATE_NONE = 0,
 	ELIM_BG_PAUSE_STATE_CAPTURE = 1,
 	ELIM_BG_PAUSE_STATE_DRAW = 2,
 	ELIM_BG_PAUSE_STATE_RESTORE = 3,
-};
-
-enum ElimBGVramSlot
-{
-	ELIM_BG_SLOT_TEXTURE_DB0 = 0,
-	ELIM_BG_SLOT_TEXTURE_DB1 = 1,
-	ELIM_BG_SLOT_RAW_STRIP_DB0 = 2,
-	ELIM_BG_SLOT_RAW_STRIP_DB1 = 3,
-	ELIM_BG_SLOT_PACKED_STRIP_DB0 = 4,
-	ELIM_BG_SLOT_PACKED_STRIP_DB1 = 5,
 };
 
 enum ElimBGConstants
@@ -94,28 +91,29 @@ void ElimBG_SaveScreenshot_Full(struct GameTracker *gGT)
 
 	// Back up the overwritten VRAM pages above the alternating raw/packed strips.
 	texture0 = (char *)gGT->db[0].primMem.end - ELIM_BG_TEXTURE_BACKUP_BYTES;
-	sdata->PausePtrsVRAM[ELIM_BG_SLOT_TEXTURE_DB0] = texture0;
+	PausePtrsVRAM_Texture[0] = texture0;
 	texture1 = (char *)gGT->db[1].primMem.end - ELIM_BG_TEXTURE_BACKUP_BYTES;
-	sdata->PausePtrsVRAM[ELIM_BG_SLOT_RAW_STRIP_DB0] = texture0 - (ELIM_BG_TEXTURE_BACKUP_OFFSET - ELIM_BG_RAW_STRIP_OFFSET);
+	PausePtrsVRAM_RawStrip[0] = texture0 - (ELIM_BG_TEXTURE_BACKUP_OFFSET - ELIM_BG_RAW_STRIP_OFFSET);
 	packed0 = texture0 - ELIM_BG_TEXTURE_BACKUP_OFFSET;
-	sdata->PausePtrsVRAM[ELIM_BG_SLOT_PACKED_STRIP_DB0] = packed0;
-	sdata->PausePtrsVRAM[ELIM_BG_SLOT_TEXTURE_DB1] = texture1;
-	sdata->PausePtrsVRAM[ELIM_BG_SLOT_RAW_STRIP_DB1] = texture1 - (ELIM_BG_TEXTURE_BACKUP_OFFSET - ELIM_BG_RAW_STRIP_OFFSET);
-	sdata->PausePtrsVRAM[ELIM_BG_SLOT_PACKED_STRIP_DB1] = texture1 - ELIM_BG_TEXTURE_BACKUP_OFFSET;
+	PausePtrsVRAM_PackedStrip[0] = packed0;
+	PausePtrsVRAM_Texture[1] = texture1;
+	PausePtrsVRAM_RawStrip[1] = texture1 - (ELIM_BG_TEXTURE_BACKUP_OFFSET - ELIM_BG_RAW_STRIP_OFFSET);
+	PausePtrsVRAM_PackedStrip[1] = texture1 - ELIM_BG_TEXTURE_BACKUP_OFFSET;
 	gGT->db[0].primMem.end = packed0;
-	gGT->db[1].primMem.end = sdata->PausePtrsVRAM[ELIM_BG_SLOT_PACKED_STRIP_DB1];
+	gGT->db[1].primMem.end = PausePtrsVRAM_PackedStrip[1];
 	{
 		register char **rawBuffers CTR_PSX_REGISTER("$23");
-		u32 *backupTexture = (u32 *)sdata->PausePtrsVRAM[ELIM_BG_SLOT_TEXTURE_DB0];
+		u32 *backupTexture = (u32 *)PausePtrsVRAM_Texture[0];
 		// NOTE(aalhendi): Materialize the capture base after publishing the arenas and reading the first texture argument.
 		CTR_PSX_BIND_VALUE_CLOBBER(backupTexture, "$23");
-		rawBuffers = &GAME_SDATA_NAME(PausePtrsVRAM)[ELIM_BG_SLOT_RAW_STRIP_DB0];
+		rawBuffers = PausePtrsVRAM_RawStrip;
 		CTR_PSX_OBSERVE_VALUE(rawBuffers);
 		StoreImage(backupPage, backupTexture);
-		StoreImage(&pageRects[1], (u32 *)sdata->PausePtrsVRAM[ELIM_BG_SLOT_TEXTURE_DB1]);
+		StoreImage(&pageRects[1], (u32 *)PausePtrsVRAM_Texture[1]);
 		{
 			RECT *captureRect = &rSrc;
-			u32 *capturePixels = (u32 *)sdata->PausePtrsVRAM[ELIM_BG_SLOT_RAW_STRIP_DB0];
+			u32 *capturePixels = (u32 *)PausePtrsVRAM_RawStrip[0];
+			CTR_PSX_DEPEND_MEMORY(gGT, capturePixels);
 			screenY = gGT->swapchainIndex * ELIM_BG_SWAPCHAIN_Y_STRIDE;
 			rSrc.x = 0;
 			rSrc.y = screenY;
@@ -138,7 +136,7 @@ void ElimBG_SaveScreenshot_Full(struct GameTracker *gGT)
 			// NOTE(aalhendi): Retain the byte offset before creating the packed base; all supported targets use 32-bit addresses.
 			previousByteOffset = (1 - bufferIndex) * sizeof(*packedBuffers);
 			CTR_PSX_BIND_VALUE_CLOBBER(previousByteOffset, "$20");
-			packedBuffers = &GAME_SDATA_NAME(PausePtrsVRAM)[ELIM_BG_SLOT_PACKED_STRIP_DB0];
+			packedBuffers = PausePtrsVRAM_PackedStrip;
 			previousPacked = (char **)((u8 *)packedBuffers + previousByteOffset);
 			ElimBG_SaveScreenshot_Chunk((u16 *)*previousPacked, (u16 *)*(char **)(previousByteOffset + (u32)rawBuffers), ELIM_BG_CHUNK_SOURCE_PIXELS);
 			rDst.x = ELIM_BG_CAPTURE_VRAM_X;
@@ -152,8 +150,7 @@ void ElimBG_SaveScreenshot_Full(struct GameTracker *gGT)
 	DrawSync(0);
 	// NOTE(aalhendi): End the raw-base equivalence here, but retain the packed base through the final image upload.
 	CTR_PSX_KEEP_VALUE(packedBuffers);
-	ElimBG_SaveScreenshot_Chunk((u16 *)packedBuffers[bufferIndex], (u16 *)(&GAME_SDATA_NAME(PausePtrsVRAM)[ELIM_BG_SLOT_RAW_STRIP_DB0])[bufferIndex],
-	                            ELIM_BG_CHUNK_SOURCE_PIXELS);
+	ElimBG_SaveScreenshot_Chunk((u16 *)packedBuffers[bufferIndex], (u16 *)PausePtrsVRAM_RawStrip[bufferIndex], ELIM_BG_CHUNK_SOURCE_PIXELS);
 	rDst.x = ELIM_BG_CAPTURE_VRAM_X;
 	rDst.y = stripY;
 	rDst.w = ELIM_BG_CAPTURE_VRAM_W;
@@ -172,9 +169,9 @@ void ElimBG_Activate(struct GameTracker *gGT)
 {
 	u32 renderFlags = gGT->renderFlags;
 
-	sdata->pause_state = ELIM_BG_PAUSE_STATE_CAPTURE;
-	sdata->pause_backup_renderFlags = renderFlags;
-	sdata->pause_backup_hudFlags = gGT->hudFlags;
+	pause_state = ELIM_BG_PAUSE_STATE_CAPTURE;
+	pause_backup_renderFlags = renderFlags;
+	pause_backup_hudFlags = gGT->hudFlags;
 	// NOTE(aalhendi): Retail completes the HUD backup store before returning.
 	CTR_PSX_MEMORY_BARRIER();
 }
@@ -268,27 +265,27 @@ void ElimBG_HandleState(struct GameTracker *gGT)
 	int tileX;
 
 	// if this is last frame of pause
-	state = GAME_SDATA_NAME(pause_state);
+	state = pause_state;
 	if (state == ELIM_BG_PAUSE_STATE_RESTORE)
 	{
-		u32 *texture0 = (u32 *)sdata->PausePtrsVRAM[ELIM_BG_SLOT_TEXTURE_DB0];
+		u32 *texture0 = (u32 *)PausePtrsVRAM_Texture[0];
 		RECT pageRects[2] = {{ELIM_BG_TEXTURE_LEFT_X, 0, ELIM_BG_TEXTURE_BACKUP_W, ELIM_BG_TEXTURE_BACKUP_H},
 		                     {ELIM_BG_TEXTURE_RIGHT_X, 0, ELIM_BG_TEXTURE_BACKUP_W, ELIM_BG_TEXTURE_BACKUP_H}};
 
 		// load from RAM, back to VRAM
 		LoadImage(&pageRects[0], texture0);
-		LoadImage(&pageRects[1], (u32 *)sdata->PausePtrsVRAM[ELIM_BG_SLOT_TEXTURE_DB1]);
+		LoadImage(&pageRects[1], (u32 *)PausePtrsVRAM_Texture[1]);
 
 		DrawSync(0);
 
-		gGT->db[0].primMem.end = sdata->PausePtrsVRAM[ELIM_BG_SLOT_TEXTURE_DB0] + ELIM_BG_TEXTURE_BACKUP_BYTES;
-		gGT->db[1].primMem.end = sdata->PausePtrsVRAM[ELIM_BG_SLOT_TEXTURE_DB1] + ELIM_BG_TEXTURE_BACKUP_BYTES;
+		gGT->db[0].primMem.end = PausePtrsVRAM_Texture[0] + ELIM_BG_TEXTURE_BACKUP_BYTES;
+		gGT->db[1].primMem.end = PausePtrsVRAM_Texture[1] + ELIM_BG_TEXTURE_BACKUP_BYTES;
 
 		// Enable all instances
 		ElimBG_ToggleAllInstances(gGT, 0);
 
 		// game is not paused anymore
-		sdata->pause_state = ELIM_BG_PAUSE_STATE_NONE;
+		pause_state = ELIM_BG_PAUSE_STATE_NONE;
 		// NOTE(aalhendi): Publish the idle state before the exit jump, rather than in its delay slot.
 		CTR_PSX_MEMORY_BARRIER();
 	}
@@ -310,7 +307,7 @@ void ElimBG_HandleState(struct GameTracker *gGT)
 			ElimBG_ToggleAllInstances(gGT, 1);
 
 			// you are now ready to draw the screenshot
-			sdata->pause_state = ELIM_BG_PAUSE_STATE_DRAW;
+			pause_state = ELIM_BG_PAUSE_STATE_DRAW;
 		}
 		// rest of the function is for drawing screenshot
 		tileX = 0;
@@ -413,14 +410,14 @@ void ElimBG_Deactivate(struct GameTracker *gGT)
 	u8 backupHudFlags;
 
 	// if game is paused
-	if (sdata->pause_state != ELIM_BG_PAUSE_STATE_NONE)
+	if (pause_state != ELIM_BG_PAUSE_STATE_NONE)
 	{
 		renderFlags = gGT->renderFlags & RENDER_FLAG_CHECKERED_FLAG;
 
 		// request the one-frame VRAM restore path
-		sdata->pause_state = ELIM_BG_PAUSE_STATE_RESTORE;
-		backupRenderFlags = sdata->pause_backup_renderFlags & RENDER_FLAG_ALL_EXCEPT_CHECKERED_FLAG_MASK;
-		backupHudFlags = (u8)sdata->pause_backup_hudFlags;
+		pause_state = ELIM_BG_PAUSE_STATE_RESTORE;
+		backupRenderFlags = pause_backup_renderFlags & RENDER_FLAG_ALL_EXCEPT_CHECKERED_FLAG_MASK;
+		backupHudFlags = (u8)pause_backup_hudFlags;
 
 		gGT->renderFlags = renderFlags | backupRenderFlags;
 

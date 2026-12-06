@@ -1,5 +1,7 @@
 #include <common.h>
 
+s32 trafficLightsTimer_prevFrame CTR_PSX_MATCH_SECTION(".sdata") = 0;
+
 enum
 {
 	DOT_LIGHT_COUNT = 4,
@@ -72,7 +74,7 @@ void DotLights_AudioAndVideo(struct GameTracker *gGT)
 	{
 		if (timer <= DOT_LIGHT_TIMER_GREEN)
 		{
-			if (GAME_TRAFFIC_LIGHT_PREVIOUS_TIMER > DOT_LIGHT_TIMER_GREEN)
+			if (trafficLightsTimer_prevFrame > DOT_LIGHT_TIMER_GREEN)
 			{
 				OtherFX_Play(DOT_LIGHT_FX_GREEN, DOT_LIGHT_FX_FLAGS);
 			}
@@ -81,7 +83,7 @@ void DotLights_AudioAndVideo(struct GameTracker *gGT)
 		}
 		else if (timer <= DOT_LIGHT_TIMER_RED3)
 		{
-			if (GAME_TRAFFIC_LIGHT_PREVIOUS_TIMER > DOT_LIGHT_TIMER_RED3)
+			if (trafficLightsTimer_prevFrame > DOT_LIGHT_TIMER_RED3)
 			{
 				OtherFX_Play(DOT_LIGHT_FX_COUNTDOWN, DOT_LIGHT_FX_FLAGS);
 			}
@@ -89,7 +91,7 @@ void DotLights_AudioAndVideo(struct GameTracker *gGT)
 		}
 		else if (timer <= DOT_LIGHT_TIMER_RED2)
 		{
-			if (GAME_TRAFFIC_LIGHT_PREVIOUS_TIMER > DOT_LIGHT_TIMER_RED2)
+			if (trafficLightsTimer_prevFrame > DOT_LIGHT_TIMER_RED2)
 			{
 				OtherFX_Play(DOT_LIGHT_FX_COUNTDOWN, DOT_LIGHT_FX_FLAGS);
 			}
@@ -97,7 +99,7 @@ void DotLights_AudioAndVideo(struct GameTracker *gGT)
 		}
 		else if (timer <= DOT_LIGHT_TIMER_RED1)
 		{
-			if (GAME_TRAFFIC_LIGHT_PREVIOUS_TIMER > DOT_LIGHT_TIMER_RED1)
+			if (trafficLightsTimer_prevFrame > DOT_LIGHT_TIMER_RED1)
 			{
 				OtherFX_Play(DOT_LIGHT_FX_COUNTDOWN, DOT_LIGHT_FX_FLAGS);
 			}
@@ -109,5 +111,5 @@ void DotLights_AudioAndVideo(struct GameTracker *gGT)
 			                (s32)(((u32)DOT_LIGHT_TIMER_HIDE - (u32)tracker->trafficLightsTimer) << FRACTIONAL_BITS) / DOT_LIGHT_TIMER_RED3);
 		}
 	}
-	GAME_TRAFFIC_LIGHT_PREVIOUS_TIMER = gGT->trafficLightsTimer;
+	trafficLightsTimer_prevFrame = gGT->trafficLightsTimer;
 }

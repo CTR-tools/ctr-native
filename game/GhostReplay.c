@@ -1,5 +1,6 @@
 #include <common.h>
 
+char s_ghost[8] CTR_PSX_MATCH_SECTION(".data.s_ghost") = "ghost";
 b16 boolGhostsDrawing CTR_PSX_MATCH_SECTION(".sbss.boolGhostsDrawing") = 0;
 struct GhostTape *ptrGhostTape[2] CTR_PSX_MATCH_SECTION(".bss.ptrGhostTape") = {0};
 
@@ -404,7 +405,7 @@ void GhostReplay_Init1(void)
 		// NOTE(aalhendi): Keep retail's model lookup register across the wake test.
 		register struct Model *wake CTR_PSX_REGISTER("v0");
 		struct Instance *inst;
-		struct Thread *t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(4, NONE, LARGE, GHOST), GhostReplay_ThTick, GHOST_NAME, 0);
+		struct Thread *t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(4, NONE, LARGE, GHOST), GhostReplay_ThTick, s_ghost, 0);
 
 #if defined(CTR_NATIVE)
 		// NOTE(aalhendi): Pool exhaustion may return no thread or instance.
@@ -536,11 +537,11 @@ void GhostReplay_Init2(void)
 		driver->wheelSize = (GAME_CHARACTER_IDS[characterIndex] != NITROS_OXIDE) ? 0xccc : 0;
 		if (driver->ghostID != 0)
 		{
-			name = GHOST_NAME_STAFF;
+			name = s_ghost1;
 		}
 		else
 		{
-			name = GHOST_NAME_HUMAN;
+			name = s_ghost0;
 		}
 		INSTANCE_Birth(inst, model, name, inst->thread, 7);
 		GhostReplay_ThTick(thread);

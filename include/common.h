@@ -41,8 +41,7 @@
 #define GAME_LEVEL_PREFIX_CREDIT   (s_credit)
 #define GAME_AUDIO_ENABLED         (boolAudioEnabled)
 
-#ifndef GAME_LANGUAGE_BUFFER_SIZE
-#define GAME_LANGUAGE_BUFFER_SIZE    (sdata->langBufferSize)
+#ifndef GAME_POSITION_SUFFIX_INDICES
 #define GAME_POSITION_SUFFIX_INDICES (data.stringIndexSuffix)
 #define GAME_BATTLE_SCORE_COLORS     (data.battleScoreColor)
 #define GAME_CHARACTER_METADATA      (data.MetaDataCharacters)
@@ -52,14 +51,10 @@
 #define GAME_LEVEL_METADATA          (data.metaDataLEV)
 #define GAME_RDATA_NAME(name)        (rdata.name)
 #define GAME_DATA_NAME(name)         (data.name)
-#define GAME_SDATA_NAME(name)        (sdata->name)
 #define GAME_PRIM_MEM_SIZES_1P       (data.primMem_SizePerLEV_1P)
 #define GAME_PRIM_MEM_SIZES_2P       (data.primMem_SizePerLEV_2P)
 #define GAME_PRIM_MEM_SIZES_4P       (data.primMem_SizePerLEV_4P)
 #define GAME_CLIP_BUFFERS            (data.PtrClipBuffer)
-#define GAME_LEVEL_CLEAR_RED         (sdata->LevClearColorRGB[0])
-#define GAME_LEVEL_CLEAR_GREEN       (sdata->LevClearColorRGB[1])
-#define GAME_LEVEL_CLEAR_BLUE        (sdata->LevClearColorRGB[2])
 #define GAME_BOSS_WEAPON_METADATA    (data.bossWeaponMetaPtr)
 #define GAME_DRIVER_MODEL_EXTRAS     (data.driverModelExtras)
 #define GAME_NOTE_FREQUENCY          (data.noteFrequency)
@@ -72,10 +67,6 @@
 #define GAME_MEMCARD_ICON_GHOST      (data.memcardIcon_Ghost)
 #define GAME_MEMCARD_ICON_HAND       (data.memcardIcon_PsyqHand)
 #define GAME_HOWL_SAMPLE_BLOCK_NAME  (rdata.s_LoadSampleBlock)
-#endif
-
-#ifndef GAME_TRAFFIC_LIGHT_PREVIOUS_TIMER
-#define GAME_TRAFFIC_LIGHT_PREVIOUS_TIMER (sdata->trafficLightsTimer_prevFrame)
 #endif
 
 #ifndef GAME_HUD_LAYOUTS
@@ -103,10 +94,6 @@ extern b16 boolHasLoadedOptions;
 
 #ifndef GAME_SPIN360_DRIVER_HEIGHTS
 #define GAME_SPIN360_DRIVER_HEIGHTS (data.Spin360_heightOffset_driverPos)
-#endif
-
-#ifndef GAME_CAMERA_THREAD_NAME
-#define GAME_CAMERA_THREAD_NAME (sdata->s_camera)
 #endif
 
 // NOTE(aalhendi): External callers address these small globals absolutely on
@@ -300,6 +287,34 @@ extern char s_garage[] CTR_PSX_MATCH_SECTION(".data");
 extern char s_hub[] CTR_PSX_MATCH_SECTION(".data");
 extern char s_credit[] CTR_PSX_MATCH_SECTION(".data");
 extern struct Model *modelMaskHints3D CTR_PSX_MATCH_SECTION(".data");
+extern s32 langBufferSize;
+extern char s_camera[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_DCH[4] CTR_PSX_MATCH_SECTION(".data");
+extern char s_SPN[4] CTR_PSX_MATCH_SECTION(".data");
+extern char s_ITL[4] CTR_PSX_MATCH_SECTION(".data");
+extern char s_GRM[4] CTR_PSX_MATCH_SECTION(".data");
+extern char s_FRN[4] CTR_PSX_MATCH_SECTION(".data");
+extern char s_ENG[4] CTR_PSX_MATCH_SECTION(".data");
+extern char s_JPN[4] CTR_PSX_MATCH_SECTION(".data");
+extern char s_XINF[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_BLADE[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_TURBO[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_SPRING[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_GATE[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_NO_FUNC[] CTR_PSX_MATCH_SECTION(".data");
+extern s32 boolDebugDispEnv;
+extern s32 LevClearColorR;
+extern s32 LevClearColorG;
+extern s32 LevClearColorB;
+extern u32 HudAndDebugFlags CTR_PSX_MATCH_SECTION(".data");
+extern s32 trafficLightsTimer_prevFrame;
+extern char *PausePtrsVRAM_Texture[2];
+extern char *PausePtrsVRAM_RawStrip[2];
+extern char *PausePtrsVRAM_PackedStrip[2];
+extern u32 pause_backup_renderFlags;
+extern u16 pause_backup_hudFlags;
+extern s16 pause_state CTR_PSX_MATCH_SECTION(".data");
+extern u8 padActuatorAlignment[8];
 
 extern s16 CupCompletion_curr[] CTR_PSX_MATCH_SECTION(".data");
 extern s16 CupCompletion_prev[] CTR_PSX_MATCH_SECTION(".data");

@@ -1,5 +1,8 @@
 #include <common.h>
 
+s32 LevClearColorR CTR_PSX_MATCH_SECTION(".data.LevClearColorR") = 0;
+s32 LevClearColorG CTR_PSX_MATCH_SECTION(".data.LevClearColorG") = 0;
+s32 LevClearColorB CTR_PSX_MATCH_SECTION(".data.LevClearColorB") = 0;
 struct GamepadSystem g_gamepadSystem CTR_PSX_MATCH_SECTION(".bss.g_gamepadSystem") = {0};
 struct GameTracker g_gameTracker CTR_PSX_MATCH_SECTION(".bss.g_gameTracker") = {0};
 struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata.g_gameTrackerPtr") = &g_gameTracker;
@@ -336,9 +339,9 @@ void MainInit_FinalizeInit(struct GameTracker *gGT)
 		{
 			struct GameTracker *clearTracker = GAME_TRACKER;
 			// NOTE(aalhendi): Character alias reads expose the three unsigned bytes of the level word.
-			GAME_LEVEL_CLEAR_RED = ((u8 *)&MAININIT_LEVEL(clearTracker, lev1)->clearColorRGBA)[0];
-			GAME_LEVEL_CLEAR_GREEN = ((u8 *)&MAININIT_LEVEL(clearTracker, lev1)->clearColorRGBA)[1];
-			GAME_LEVEL_CLEAR_BLUE = ((u8 *)&MAININIT_LEVEL(clearTracker, lev1)->clearColorRGBA)[2];
+			LevClearColorR = ((u8 *)&MAININIT_LEVEL(clearTracker, lev1)->clearColorRGBA)[0];
+			LevClearColorG = ((u8 *)&MAININIT_LEVEL(clearTracker, lev1)->clearColorRGBA)[1];
+			LevClearColorB = ((u8 *)&MAININIT_LEVEL(clearTracker, lev1)->clearColorRGBA)[2];
 			if (clearTracker->numPlyrCurrGame == 1 && MAININIT_LEVEL(clearTracker, lev1)->clearColor[0].enable != 0 &&
 			    MAININIT_LEVEL(clearTracker, lev1)->clearColor[1].enable != 0)
 			{

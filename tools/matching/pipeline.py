@@ -497,10 +497,34 @@ def compile_c(
     run_checked(command)
 
 
+def _small_data_datum_size(directive: str) -> int:
+    """Return byte width of a GCC 2.8.1 data directive inside a small-data section."""
+    if directive.startswith(".word"):
+        return 4 * len(directive[5:].split(","))
+    if directive.startswith(".half"):
+        return 2 * len(directive[5:].split(","))
+    if directive.startswith(".byte"):
+        return len(directive[5:].split(","))
+    if directive.startswith(".space"):
+        return int(directive.split()[1])
+    if directive.startswith(".asciiz"):
+        m = re.match(r'\.asciiz\s+"((?:\\.|[^"\\])*)"', directive)
+        if m:
+            return len(bytes(m.group(1), "utf-8").decode("unicode_escape")) + 1
+    if directive.startswith(".ascii"):
+        m = re.match(r'\.ascii\s+"((?:\\.|[^"\\])*)"', directive)
+        if m:
+            return len(bytes(m.group(1), "utf-8").decode("unicode_escape"))
+    return 0
+
+
 def normalize_compiler_directives(assembly: Path) -> None:
     """Normalize GCC directives that maspsx cannot pass to GNU as."""
     lines: list[str] = []
     in_small_data = False
+    in_named_small_data = False
+    named_symbol: str | None = None
+    named_small_sizes: dict[str, int] = {}
     for line in assembly.read_text().splitlines(keepends=True):
         directive = line.strip()
         if re.fullmatch(r"\.extern\s+[^,]+[+-]\d+\s*,\s*\d+", directive) or re.fullmatch(
@@ -511,13 +535,41 @@ def normalize_compiler_directives(assembly: Path) -> None:
             if not in_small_data:
                 lines.append("\t.sdata\n")
             in_small_data = True
+            in_named_small_data = False
+            named_symbol = None
+            continue
+        if re.match(r"\.section\s+\.(?:sdata|sbss)\.[^,\s]+", directive):
+            if in_small_data:
+                lines.append("\t.text\n")
+                in_small_data = False
+            in_named_small_data = True
+            named_symbol = None
+            lines.append(line)
             continue
         if in_small_data and directive.startswith(".section "):
             lines.append("\t.text\n")
             in_small_data = False
-        elif directive in (".text", ".data", ".rdata", ".rodata", ".bss", ".sbss"):
+        elif directive in (".text", ".data", ".rdata", ".rodata", ".bss", ".sbss") or directive.startswith(
+            ".section "
+        ):
             in_small_data = False
+            in_named_small_data = False
+            named_symbol = None
+        elif in_named_small_data:
+            if directive.endswith(":") and not directive.startswith("."):
+                named_symbol = directive[:-1]
+                named_small_sizes.setdefault(named_symbol, 0)
+            elif named_symbol is not None:
+                named_small_sizes[named_symbol] += _small_data_datum_size(directive)
         lines.append(line)
+    if named_small_sizes:
+        # NOTE(aalhendi): Register named .sdata.*/.sbss.* symbols with maspsx
+        # via .size directives so GP lowering works alongside explicit sections.
+        lines.append("\t.sdata\n")
+        for sym, size in named_small_sizes.items():
+            if size > 0:
+                lines.append(f"\t.size\t{sym},{size}\n")
+        lines.append("\t.text\n")
     assembly.write_text("".join(lines))
 
 
