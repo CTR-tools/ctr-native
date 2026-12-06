@@ -98,7 +98,8 @@ static struct
 	struct Thread *list;
 } s_podiumTires;
 
-static void CS_Podium_ClearTires(void)
+// Stand-in tires borrow the rank instances: clear them before those are recycled.
+void CS_Podium_ClearTires(void)
 {
 	DrawTires_SetStandIns(NULL);
 	s_podiumTires.list = NULL;

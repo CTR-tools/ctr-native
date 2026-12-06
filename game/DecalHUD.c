@@ -102,8 +102,8 @@ void DecalHUD_DrawWeapon(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *
 
 	POLY_FT4 *p;
 
-	if (!icon)
-		return;
+	u32 texture;
+	if (!DecalHUD_BeginIcon(icon, primMem, ot, sizeof(POLY_FT4), &texture)) { return; }
 	uvTopRight = CTR_ReadU32LE(&icon->texLayout.u1);
 	uvTopLeft = CTR_ReadU32LE(&icon->texLayout.u0);
 	width = (s32)(((uvTopRight & 0xff) - (uvTopLeft & 0xff)) * scale) >> 12;
@@ -210,6 +210,7 @@ void DecalHUD_DrawWeapon(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *
 	p->tag = *ot | 0x09000000;
 	*ot = CtrGpu_PrimToOTLink24(p);
 	primMem->cursor = p + 1;
+	DecalHUD_EndIcon(icon, texture, primMem, ot);
 }
 
 

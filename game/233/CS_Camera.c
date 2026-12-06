@@ -153,6 +153,7 @@ void CS_Camera_ThTick_Boss(struct Thread *t)
 		struct GameTracker *gt = GAME_TRACKER;
 		if (gt->pushBuffer_UI.fadeFromBlack_currentValue != 0)
 			break;
+		CS_Podium_ClearTires();
 		for (cur = gt->threadBuckets[OTHER].thread; cur != NULL; cur = cur->siblingThread)
 			cur->flags |= THREAD_FLAG_DEAD;
 		// Wait for the recycler before loading the next model pack.

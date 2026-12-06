@@ -656,8 +656,14 @@ enum
 };
 
 // Developer hack support: gives the collector every letter the team still misses.
+// Only token races have letters, and the results screen expects their HUD models.
 void MainGameEnd_CollectAllCTRLetters(struct GameTracker *gGT, struct Driver *collector)
 {
+	if ((gGT->gameMode2 & TOKEN_RACE) == 0)
+	{
+		return;
+	}
+
 	for (int i = 0; i < gGT->numPlyrCurrGame; i++)
 	{
 		struct Driver *driver = gGT->drivers[i];

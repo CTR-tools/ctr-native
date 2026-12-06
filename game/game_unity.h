@@ -99,6 +99,7 @@
 #include "LOAD/LOAD_Queue.c"
 #include "LOAD/LOAD_Hub.c"
 #include "LOAD/LOAD_Overlays.c"
+#include "LOAD/LOAD_ArenaIcons.c"
 #include "LOAD/LOAD_TenStages.c"
 #include "LOAD/LOAD_Level.c"
 #include "LOAD/LOAD_IsOpen.c"
