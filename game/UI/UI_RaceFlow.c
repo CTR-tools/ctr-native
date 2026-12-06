@@ -362,8 +362,9 @@ void UI_RaceEnd_SetMenuLayout(struct RectMenu *menu, SVec2 *promptPos)
 
 	// Co-op prompts and retry menus share the middle of the 512x216 screen,
 	// clear of P2's results. Text is anchored at its top, menus at their centre.
+	// The Relic Race best times list covers that spot, so its prompt stays low.
 	promptPos->x = UI_RACE_END_CENTER_X;
-	promptPos->y = coopRace ? UI_RACE_END_CENTER_Y - data.font_charPixHeight[FONT_BIG] / 2 : UI_RACE_END_PROMPT_Y;
+	promptPos->y = coopRace && (sdata->gGT->gameMode1 & RELIC_RACE) == 0 ? UI_RACE_END_CENTER_Y - data.font_charPixHeight[FONT_BIG] / 2 : UI_RACE_END_PROMPT_Y;
 
 	// Reset both coordinates every frame, including when returning to solo play.
 	menu->posX_curr = UI_RACE_END_CENTER_X;
