@@ -18,11 +18,11 @@ static inline void AH_DrawMenuEdge(RECT *rect, u32 *ot)
 	// NOTE(aalhendi): Native's typed primitive builder needs a Color object,
 	// not a Color pointer into the packed UI word. PSX passes that word's address.
 	Color color;
-	ColorCode_SetPacked(&color, AH_MENU_EDGE_COLOR);
+	ColorCode_SetPacked(&color, battleSetup_Color_UI_1);
 	RECTMENU_DrawOuterRect_Edge(rect, &color, 0x20, ot);
 }
 #else
-#define AH_DrawMenuEdge(rect, ot) RECTMENU_DrawOuterRect_Edge((rect), (const Color *)&AH_MENU_EDGE_COLOR, 0x20, (ot))
+#define AH_DrawMenuEdge(rect, ot) RECTMENU_DrawOuterRect_Edge((rect), (const Color *)&battleSetup_Color_UI_1, 0x20, (ot))
 #endif
 
 #endif

@@ -15,8 +15,6 @@ extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss");
 #ifndef SUBMIT_NAME_UNICODE
 #define SUBMIT_NAME_UNICODE        data.unicodeAscii
 #define SUBMIT_NAME_SOUND_INDEX    data.soundIndexArray
-#define SUBMIT_NAME_EDGE_COLOR     sdata->battleSetup_Color_UI_1
-#define SUBMIT_NAME_UNDERSCORE     sdata->str_underscore
 #define SUBMIT_NAME_MENU_GHOST     data.menuGhostSelection
 #define SUBMIT_NAME_MENU_ADVENTURE data.menuFourAdvProfiles
 #endif
@@ -366,7 +364,7 @@ s16 SubmitName_DrawMenu(u16 string)
 	{
 		int currNameWidth = DecalFont_GetLineWidth(SUBMIT_NAME_FRAME_TRACKER(gGT)->currNameEntered, FONT_BIG);
 
-		DecalFont_DrawLine(SUBMIT_NAME_UNDERSCORE, currNameWidth + SUBMIT_NAME_TYPED_NAME_X, SUBMIT_NAME_TYPED_NAME_Y, FONT_BIG, ORANGE);
+		DecalFont_DrawLine(str_underscore, currNameWidth + SUBMIT_NAME_TYPED_NAME_X, SUBMIT_NAME_TYPED_NAME_Y, FONT_BIG, ORANGE);
 	}
 
 	// SAVE button blink
@@ -450,10 +448,10 @@ s16 SubmitName_DrawMenu(u16 string)
 	r.h = 2;
 #if defined(CTR_NATIVE)
 	// NOTE(aalhendi): Native passes a real Color sampled from the packed field.
-	ColorCode_SetPacked(&color, SUBMIT_NAME_EDGE_COLOR);
+	ColorCode_SetPacked(&color, battleSetup_Color_UI_1);
 	RECTMENU_DrawOuterRect_Edge(&r, &color, 0x20, SUBMIT_NAME_FRAME_TRACKER(gGT)->backBuffer->otMem.uiOT);
 #else
-	RECTMENU_DrawOuterRect_Edge(&r, (Color *)&SUBMIT_NAME_EDGE_COLOR, 0x20, SUBMIT_NAME_FRAME_TRACKER(gGT)->backBuffer->otMem.uiOT);
+	RECTMENU_DrawOuterRect_Edge(&r, (Color *)&battleSetup_Color_UI_1, 0x20, SUBMIT_NAME_FRAME_TRACKER(gGT)->backBuffer->otMem.uiOT);
 #endif
 
 	r.y = SUBMIT_NAME_PANEL_Y;

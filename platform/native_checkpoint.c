@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            17u
+#define NATIVE_CHECKPOINT_VERSION            18u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -362,6 +362,29 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {&framesSinceRaceEnded, (u32)sizeof(framesSinceRaceEnded), 0u},
     {&Battle_EndOfRace, (u32)sizeof(Battle_EndOfRace), 0u},
     {&numIconsEOR, (u32)sizeof(numIconsEOR), 0u},
+    {&PtrMempack, (u32)sizeof(PtrMempack), 0u},
+    {&randomNumber, (u32)sizeof(randomNumber), 0u},
+    {&bossPathRequestTimer, (u32)sizeof(bossPathRequestTimer), 0u},
+    {&bossPathRequestPhase, (u32)sizeof(bossPathRequestPhase), 0u},
+    {&bossJuiceCounter, (u32)sizeof(bossJuiceCounter), 0u},
+    {&battleSetupExpandMenu, (u32)sizeof(battleSetupExpandMenu), 0u},
+    {&battleSetupRowHighlighted, (u32)sizeof(battleSetupRowHighlighted), 0u},
+    {&battleSetupWeaponHighlighted, (u32)sizeof(battleSetupWeaponHighlighted), 0u},
+    {&RaceFlag_AnimationType, (u32)sizeof(RaceFlag_AnimationType), 0u},
+    {&RaceFlag_Position, (u32)sizeof(RaceFlag_Position), 0u},
+    {&RaceFlag_TransitionSpeed, (u32)sizeof(RaceFlag_TransitionSpeed), 0u},
+    {&RaceFlag_CanDraw, (u32)sizeof(RaceFlag_CanDraw), 0u},
+    {&RaceFlag_DrawInitialized, (u32)sizeof(RaceFlag_DrawInitialized), 0u},
+    {&RaceFlag_DrawOrder, (u32)sizeof(RaceFlag_DrawOrder), 0u},
+    {&RaceFlag_LoadingTextAnimFrame, (u32)sizeof(RaceFlag_LoadingTextAnimFrame), 0u},
+    {&RaceFlag_Transition, (u32)sizeof(RaceFlag_Transition), 0u},
+    {&RaceFlag_ElapsedTime, (u32)sizeof(RaceFlag_ElapsedTime), 0u},
+    {&RaceFlag_CopyLoadStage, (u32)sizeof(RaceFlag_CopyLoadStage), 0u},
+    {&ptrToMemcardBuffer1, (u32)sizeof(ptrToMemcardBuffer1), 0u},
+    {&ptrToMemcardBuffer2, (u32)sizeof(ptrToMemcardBuffer2), 0u},
+    {&mcStart, (u32)sizeof(mcStart), 0u},
+    {&mcScreenText, (u32)sizeof(mcScreenText), 0u},
+    {memcardBytes, (u32)sizeof(memcardBytes), NATIVE_CHECKPOINT_FOURCC('M', 'C', 'B', 'F')},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -486,7 +509,7 @@ internal int NativeCheckpoint_GetActiveMempackIndex(void)
 {
 	for (int i = 0; i < 4; i++)
 	{
-		if (sdata_static.PtrMempack == &mempack[i])
+		if (PtrMempack == &mempack[i])
 		{
 			return i;
 		}
@@ -1820,7 +1843,9 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 	NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &sdata_static.MainDrawCb_DrawSyncPtr);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrVlcTable);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.memcard_ptrStart);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.PtrMempack);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PtrMempack);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrToMemcardBuffer1);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrToMemcardBuffer2);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &bestHumanRank);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &difficultyParamsHi);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &difficultyParamsLo);

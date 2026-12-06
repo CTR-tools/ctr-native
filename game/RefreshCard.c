@@ -1,5 +1,23 @@
 #include <common.h>
 
+char memcardBytes[0x1680] CTR_PSX_MATCH_SECTION(".bss.memcardBytes") = {0};
+void *ptrToMemcardBuffer1 CTR_PSX_MATCH_SECTION(".sdata.ptrToMemcardBuffer1") = &memcardBytes[0];
+void *ptrToMemcardBuffer2 CTR_PSX_MATCH_SECTION(".sdata.ptrToMemcardBuffer2") = &memcardBytes[0];
+s16 mcStart CTR_PSX_MATCH_SECTION(".sdata.mcStart") = 2;
+s16 mcScreenText CTR_PSX_MATCH_SECTION(".sdata.mcScreenText") = 5;
+s16 LoadSave_SpinRateY[4] CTR_PSX_MATCH_SECTION(".data.LoadSave_SpinRateY") = {64, -47, 51, 0};
+char stringFormat1[8] CTR_PSX_MATCH_SECTION(".data.stringFormat1") = "%02ld";
+char stringFormat2[4] CTR_PSX_MATCH_SECTION(".data.stringFormat2") = "%ld";
+s32 greyColor CTR_PSX_MATCH_SECTION(".data.greyColor") = 0x808080;
+s32 greenColor CTR_PSX_MATCH_SECTION(".data.greenColor") = 0x20c020;
+s32 s_percent_sign CTR_PSX_MATCH_SECTION(".data.s_percent_sign") = 0x25;
+s32 redColor CTR_PSX_MATCH_SECTION(".data.redColor") = 0xA0A000;
+s32 ghostIconColor CTR_PSX_MATCH_SECTION(".data.ghostIconColor") = 0x808080;
+char unk_BeforeTokenMenu[8] CTR_PSX_MATCH_SECTION(".data.unk_BeforeTokenMenu") = {
+    (char)0xEC, (char)0xFF, 0x14, 0x0, 0x28, 0x2, (char)0xAA, 0x0,
+};
+char str_underscore[4] CTR_PSX_MATCH_SECTION(".data.str_underscore") = "_";
+
 b16 boolReplayHumanGhost CTR_PSX_MATCH_SECTION(".sbss.boolReplayHumanGhost") = 0;
 b16 unk_memcardRelated_8008d928 CTR_PSX_MATCH_SECTION(".sbss.unk_memcardRelated_8008d928") = 0;
 b16 boolMemcardDataOutdated CTR_PSX_MATCH_SECTION(".sbss.boolMemcardDataOutdated") = 0;
@@ -252,7 +270,7 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 	strcat(description + descriptionLen, lngStrings[GAME_LEVEL_METADATA[(s16)level].name_LNG]);
 	descriptionPtr = description;
 	CTR_PSX_COPY_VALUE(descriptionArg, descriptionPtr);
-	CTR_PSX_BIND_ABSOLUTE_PAGE_PTR(colon, sdata->strcatData1_colon[0], OFFSETOF_SDATA(strcatData1_colon));
+	colon = strcatData1_colon;
 	strcat(descriptionArg, colon);
 	strcat(descriptionPtr + strlen(descriptionPtr), lngStrings[GAME_CHARACTER_METADATA[(s16)characterCopy].name_LNG_short]);
 	strcat(descriptionPtr, colon);
@@ -390,7 +408,7 @@ void RefreshCard_GhostDecodeProfile(struct GhostProfile *profile, char *fileName
 // into its delay slot and changes both retail function lengths.
 void RefreshCard_StartMemcardAction(int action)
 {
-	sdata->mcStart = action;
+	mcStart = action;
 	boolError = 0;
 	unk8008d964 = 0;
 	CTR_PSX_MEMORY_BARRIER();
@@ -400,7 +418,7 @@ void RefreshCard_StartMemcardAction(int action)
 void RefreshCard_StopMemcardAction(void)
 {
 	unk8008d964 = 1;
-	sdata->mcStart = 2;
+	mcStart = 2;
 	CTR_PSX_MEMORY_BARRIER();
 }
 
@@ -408,7 +426,7 @@ void RefreshCard_StopMemcardAction(void)
 void RefreshCard_SetScreenText(int screenText)
 {
 	// NOTE(aalhendi): The explicit store keeps the retail nop after jal.
-	CTR_PSX_STORE_HALF(sdata->mcScreenText, screenText);
+	CTR_PSX_STORE_HALF(mcScreenText, screenText);
 	RefreshCard_Unknown1();
 }
 
@@ -418,7 +436,7 @@ void RefreshCard_Unknown2(void)
 {
 	if (boolAdvProfilesChecked == 0)
 	{
-		GAMEPROG_InitFullMemcard((struct MemcardProfile *)sdata->ptrToMemcardBuffer2);
+		GAMEPROG_InitFullMemcard((struct MemcardProfile *)ptrToMemcardBuffer2);
 		boolAdvProfilesChecked = 1;
 	}
 
@@ -471,8 +489,8 @@ void RefreshCard_GameProgressAndOptions(void)
 	unk_memcardRelated_8008d928 = 1;
 	advProfileIndex = -1;
 
-	GAMEPROG_SyncGameAndCard(&((struct MemcardProfile *)sdata->ptrToMemcardBuffer2)->gameSave.progress, &GAME_SAVE.progress);
-	memcard = (struct MemcardProfile *)sdata->ptrToMemcardBuffer2;
+	GAMEPROG_SyncGameAndCard(&((struct MemcardProfile *)ptrToMemcardBuffer2)->gameSave.progress, &GAME_SAVE.progress);
+	memcard = (struct MemcardProfile *)ptrToMemcardBuffer2;
 	memcpy(&GAME_SAVE, &memcard->gameSave, sizeof(struct GameSave));
 	RaceConfig_LoadGameOptions();
 }
@@ -539,12 +557,6 @@ __asm__(".section .RefreshCard_GameProgressAndOptions,\"ax\",@progbits\n"
 #ifndef REFRESHCARD_SLOTS_ICON
 #define REFRESHCARD_SLOTS_ICON data.memcardIcon_HeaderSLOTS
 #endif
-#ifndef REFRESHCARD_MC_START
-#define REFRESHCARD_MC_START sdata->mcStart
-#endif
-#ifndef REFRESHCARD_SCREEN_TEXT
-#define REFRESHCARD_SCREEN_TEXT sdata->mcScreenText
-#endif
 
 static __inline__ void RefreshCard_QueueGetInfo(void)
 {
@@ -553,14 +565,14 @@ static __inline__ void RefreshCard_QueueGetInfo(void)
 
 static __inline__ void RefreshCard_QueueMainLoad(void)
 {
-	RefreshCard_NextMemcardAction(0, MC_ACTION_Load, data.s_BASCUS_94426_SLOTS, NULL, (struct GhostHeader *)sdata->ptrToMemcardBuffer1, 0x1680);
+	RefreshCard_NextMemcardAction(0, MC_ACTION_Load, data.s_BASCUS_94426_SLOTS, NULL, (struct GhostHeader *)ptrToMemcardBuffer1, 0x1680);
 }
 
 
 static __inline__ void RefreshCard_QueueMainSave(void)
 {
-	RefreshCard_NextMemcardAction(0, MC_ACTION_Save, data.s_BASCUS_94426_SLOTS, (char *)REFRESHCARD_SLOTS_ICON,
-	                              (struct GhostHeader *)sdata->ptrToMemcardBuffer1, 0x1680);
+	RefreshCard_NextMemcardAction(0, MC_ACTION_Save, data.s_BASCUS_94426_SLOTS, (char *)REFRESHCARD_SLOTS_ICON, (struct GhostHeader *)ptrToMemcardBuffer1,
+	                              0x1680);
 }
 
 static __inline__ void RefreshCard_QueueGhostSave(void)
@@ -586,7 +598,7 @@ void RefreshCard_Unknown3(void)
 {
 	b32 keepPolling = false;
 
-	switch (REFRESHCARD_SCREEN_TEXT)
+	switch (mcScreenText)
 	{
 	case MC_SCREEN_WARNING_NOCARD:
 	{
@@ -594,9 +606,9 @@ void RefreshCard_Unknown3(void)
 		keepPolling = true;
 		// NOTE(aalhendi): Keep the polling flag in s2 without fixing its C lifetime.
 		CTR_PSX_CLOBBER("$17");
-		REFRESHCARD_MC_START = 2;
+		mcStart = 2;
 		// NOTE(aalhendi): The no-card stores remain separate from the shared error tail.
-		CTR_PSX_OBSERVE_MEMORY(REFRESHCARD_MC_START);
+		CTR_PSX_OBSERVE_MEMORY(mcStart);
 		CTR_PSX_COPY_VALUE(error, keepPolling);
 		boolError = error;
 		CTR_PSX_MEMORY_BARRIER();
@@ -604,16 +616,16 @@ void RefreshCard_Unknown3(void)
 	}
 
 	case MC_SCREEN_WARNING_UNFORMATTED:
-		if (REFRESHCARD_MC_START == 7)
+		if (mcStart == 7)
 		{
-			REFRESHCARD_MC_START = 2;
+			mcStart = 2;
 			RefreshCard_SetScreenText(MC_SCREEN_FORMATTING);
 			RefreshCard_NextMemcardAction(0, MC_ACTION_Format, data.s_BASCUS_94426_SLOTS, NULL, NULL, 0);
 			boolError = 0;
 		}
 		else
 		{
-			REFRESHCARD_MC_START = 2;
+			mcStart = 2;
 			goto pollError;
 		}
 		break;
@@ -626,10 +638,10 @@ void RefreshCard_Unknown3(void)
 	case MC_SCREEN_ERROR_TIMEOUT:
 	case MC_SCREEN_NULL:
 	case MC_SCREEN_ERROR_NODATA:
-		switch (REFRESHCARD_MC_START)
+		switch (mcStart)
 		{
 		case 3:
-			REFRESHCARD_MC_START = 2;
+			mcStart = 2;
 			RefreshCard_SetScreenText(MC_SCREEN_SAVING);
 			RefreshCard_QueueMainSave();
 			boolError = 0;
@@ -773,7 +785,7 @@ void RefreshCard_Unknown3(void)
 
 	boolError = 1;
 
-	switch (REFRESHCARD_SCREEN_TEXT)
+	switch (mcScreenText)
 	{
 	case MC_SCREEN_FORMATTING:
 	{
@@ -789,7 +801,7 @@ void RefreshCard_Unknown3(void)
 		case 0:
 		case 1:
 			keepPolling = false;
-			GAMEPROG_InitFullMemcard(sdata->ptrToMemcardBuffer2);
+			GAMEPROG_InitFullMemcard(ptrToMemcardBuffer2);
 			// NOTE(aalhendi): Preserve the reset across Init before preparing queue arguments.
 			CTR_PSX_KEEP_VALUE(keepPolling);
 			RefreshCard_SetScreenText(MC_SCREEN_NULL);
@@ -800,13 +812,13 @@ void RefreshCard_Unknown3(void)
 	}
 	case MC_SCREEN_LOADING:
 	{
-		if (REFRESHCARD_MC_START == 5)
+		if (mcStart == 5)
 		{
 			boolReplayHumanGhost = 1;
 			unk8008d964 = 1;
 			RefreshCard_SetScreenText(MC_SCREEN_NULL);
 		}
-		else if (CTR_ReadU32LE(sdata->ptrToMemcardBuffer2) != 0x1600ffee)
+		else if (CTR_ReadU32LE(ptrToMemcardBuffer2) != 0x1600ffee)
 		{
 			boolMemcardDataOutdated = 1;
 			RefreshCard_Unknown2();
@@ -819,7 +831,7 @@ void RefreshCard_Unknown3(void)
 			RefreshCard_SetScreenText(MC_SCREEN_NULL);
 		}
 
-		REFRESHCARD_MC_START = 2;
+		mcStart = 2;
 		RefreshCard_QueueGetInfo();
 		keepPolling = false;
 
@@ -828,7 +840,7 @@ void RefreshCard_Unknown3(void)
 	case MC_SCREEN_SAVING:
 	{
 		register s32 screenText CTR_PSX_REGISTER("$4");
-		if (REFRESHCARD_MC_START == 6)
+		if (mcStart == 6)
 		{
 			struct MemcardState *card = &GAME_MEMCARD_STATE;
 			if (card->ghostProfile_rowSelect >= 0)
@@ -871,14 +883,14 @@ void RefreshCard_Unknown3(void)
 			}
 			unk8008d964 = 1;
 			boolError = 1;
-			REFRESHCARD_MC_START = 2;
+			mcStart = 2;
 		}
 		else
 		{
 			screenText = MC_SCREEN_NULL;
 			unk8008d964 = 1;
 			boolError = 1;
-			REFRESHCARD_MC_START = 2;
+			mcStart = 2;
 		}
 		RefreshCard_SetScreenText(screenText);
 		RefreshCard_QueueGetInfo();

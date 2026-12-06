@@ -83,14 +83,12 @@ void Platform_RepairResidentPointers(s32 activeMempackIndex)
 		activeMempackIndex = 0;
 	}
 
-	// NOTE(aalhendi): Native keeps retail-shaped global data, but pointer aliases
-	// must target this process's static storage. This also moves GCC's
-	// initializer-only memcard helper global out of the live state graph so
-	// checkpoints capture the actual memcard buffer.
+	// NOTE(aalhendi): Native keeps retail-shaped global data, and pointer aliases
+	// must target this process's live static storage.
 	sdata = &sdata_static;
 	sdata_static.gGT = &sdata_static.gameTracker;
 	sdata_static.gGamepads = &sdata_static.gamepadSystem;
-	sdata_static.PtrMempack = &mempack[activeMempackIndex];
-	sdata_static.ptrToMemcardBuffer1 = &sdata_static.memcardBytes[0];
-	sdata_static.ptrToMemcardBuffer2 = &sdata_static.memcardBytes[0];
+	PtrMempack = &mempack[activeMempackIndex];
+	ptrToMemcardBuffer1 = &memcardBytes[0];
+	ptrToMemcardBuffer2 = &memcardBytes[0];
 }

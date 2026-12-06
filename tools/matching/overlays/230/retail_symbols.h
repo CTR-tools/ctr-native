@@ -239,14 +239,10 @@
 #define MM_BATTLE_WEAPON_ENABLED_COLOR mm_battleWeaponEnabledColor
 #define MM_BATTLE_WEAPON_DISABLED_COLOR mm_battleWeaponDisabledColor
 #define MM_BATTLE_WEAPON_PANEL_COLOR mm_battleWeaponPanelColor
-#define MM_BATTLE_EXPAND_MENU mm_battleExpandMenu
-#define MM_BATTLE_EXPAND_MENU_ASM_NAME "sdata_static+1220"
-#define MM_BATTLE_ROW_HIGHLIGHTED mm_battleRowHighlighted
-#define MM_BATTLE_ROW_HIGHLIGHTED_ASM_NAME "sdata_static+1222"
+#define MM_BATTLE_EXPAND_MENU_ASM_NAME "battleSetupExpandMenu"
+#define MM_BATTLE_ROW_HIGHLIGHTED_ASM_NAME "battleSetupRowHighlighted"
 #define MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET -11214
 #define MM_BATTLE_ROW_HIGHLIGHTED_UPDATE mm_battleRowHighlightedUpdate
-#define MM_BATTLE_ROW_HIGHLIGHTED_UNSIGNED mm_battleRowHighlightedUnsigned
-#define MM_BATTLE_WEAPON_HIGHLIGHTED mm_battleWeaponHighlighted
 #define MM_BATTLE_WEAPON_HIGHLIGHTED_PAGE_OFFSET -11212
 #define MM_HIGHSCORE_MENU mm_highScoreMenu
 #define MM_HIGHSCORE_TARGET_TRACK mm_highScoreTargetTrack
@@ -503,11 +499,7 @@ extern u8 mm_battlePointLimitValues[4] asm("D230+5084");
 extern Color mm_battleWeaponEnabledColor asm("D230+5088");
 extern Color mm_battleWeaponDisabledColor asm("D230+5092");
 extern Color mm_battleWeaponPanelColor asm("D230+5096");
-extern s16 mm_battleExpandMenu asm("sdata_static+1220");
-extern s16 mm_battleRowHighlighted asm("sdata_static+1222");
-extern s16 mm_battleRowHighlightedUpdate asm("sdata_static+1222");
-extern u16 mm_battleRowHighlightedUnsigned asm("sdata_static+1222");
-extern s16 mm_battleWeaponHighlighted asm("sdata_static+1224");
+extern s16 mm_battleRowHighlightedUpdate asm("battleSetupRowHighlighted");
 extern struct RectMenu mm_highScoreMenu asm("D230+5256");
 extern s16 mm_highScoreTargetTrack asm("D230+5300");
 extern s16 mm_highScoreTransitionState asm("D230+5348");

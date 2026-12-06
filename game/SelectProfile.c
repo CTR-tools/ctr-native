@@ -18,26 +18,8 @@ struct SelectProfileLoadSaveIcon LoadSaveData[12] CTR_PSX_MATCH_SECTION(".bss.Lo
 extern b16 boolSaveCupProgress CTR_PSX_MATCH_SECTION(".sbss");
 
 // NOTE(aalhendi): Resident bindings name the same canonical native storage.
-#ifndef SELECT_PROFILE_SPIN_RATE
-#define SELECT_PROFILE_SPIN_RATE sdata->LoadSave_SpinRateY
-#endif
 #ifndef SELECT_PROFILE_LOAD_SAVE_META
 #define SELECT_PROFILE_LOAD_SAVE_META data.MetaDataLoadSave
-#endif
-#ifndef SELECT_PROFILE_PADDED_FORMAT
-#define SELECT_PROFILE_PADDED_FORMAT sdata->stringFormat1
-#endif
-#ifndef SELECT_PROFILE_INTEGER_FORMAT
-#define SELECT_PROFILE_INTEGER_FORMAT sdata->stringFormat2
-#endif
-#ifndef SELECT_PROFILE_GREY_COLOR
-#define SELECT_PROFILE_GREY_COLOR sdata->greyColor
-#endif
-#ifndef SELECT_PROFILE_GREEN_COLOR
-#define SELECT_PROFILE_GREEN_COLOR sdata->greenColor
-#endif
-#ifndef SELECT_PROFILE_PERCENT_TEXT
-#define SELECT_PROFILE_PERCENT_TEXT ((char *)&sdata->s_percent_sign)
 #endif
 #ifndef SELECT_PROFILE_INSTANCE_NAME
 #define SELECT_PROFILE_INSTANCE_NAME rdata.s_loadsave
@@ -51,12 +33,6 @@ extern b16 boolSaveCupProgress CTR_PSX_MATCH_SECTION(".sbss");
 #ifndef SELECT_PROFILE_MENU_ADVENTURE
 #define SELECT_PROFILE_MENU_ADVENTURE data.menuFourAdvProfiles
 #endif
-#ifndef SELECT_PROFILE_RED_COLOR
-#define SELECT_PROFILE_RED_COLOR sdata->redColor
-#endif
-#ifndef SELECT_PROFILE_GHOST_COLOR
-#define SELECT_PROFILE_GHOST_COLOR sdata->ghostIconColor
-#endif
 #ifndef SELECT_PROFILE_MENU_GHOST
 #define SELECT_PROFILE_MENU_GHOST data.menuGhostSelection
 #endif
@@ -65,9 +41,6 @@ extern b16 boolSaveCupProgress CTR_PSX_MATCH_SECTION(".sbss");
 #endif
 #ifndef SELECT_PROFILE_MENU_OVERWRITE
 #define SELECT_PROFILE_MENU_OVERWRITE data.menuOverwriteAdv
-#endif
-#ifndef SELECT_PROFILE_SCREEN_TEXT
-#define SELECT_PROFILE_SCREEN_TEXT sdata->mcScreenText
 #endif
 
 void SelectProfile_QueueLoadHub_MenuProc(struct RectMenu *menu)
@@ -98,7 +71,7 @@ void SelectProfile_ThTick(struct Thread *t)
 		s16 index = (s16)i;
 		s16 slot = index % 3;
 
-		icon->rot.y = (s16)(icon->rot.y + SELECT_PROFILE_SPIN_RATE[slot]);
+		icon->rot.y = (s16)(icon->rot.y + LoadSave_SpinRateY[slot]);
 
 #if defined(CTR_NATIVE)
 		// NOTE(aalhendi): Menu-storage can keep this thread alive when the
@@ -132,11 +105,11 @@ void SelectProfile_PrintInteger(int value, int posX, int posY, b16 usePaddedForm
 
 	if (usePaddedFormat == 1)
 	{
-		sprintf(text, SELECT_PROFILE_PADDED_FORMAT, value);
+		sprintf(text, stringFormat1, value);
 	}
 	else
 	{
-		sprintf(text, SELECT_PROFILE_INTEGER_FORMAT, value);
+		sprintf(text, stringFormat2, value);
 	}
 
 	DecalFont_DrawLine(text, posX, posY, FONT_BIG, (s16)drawColor);
@@ -215,9 +188,9 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 	{
 		int profileTextColor;
 		if (menuFlag & SELECT_PROFILE_DRAW_STYLE_GREEN)
-			iconColor = ColorCode_Load(&SELECT_PROFILE_GREEN_COLOR);
+			iconColor = ColorCode_Load(&greenColor);
 		else
-			iconColor = ColorCode_Load(&SELECT_PROFILE_GREY_COLOR);
+			iconColor = ColorCode_Load(&greyColor);
 
 		RECTMENU_DrawPolyGT4(GAME_TRACKER->ptrIcons[GAME_CHARACTER_METADATA[adv->characterID].iconID], x + 10, y + 6, &GAME_TRACKER->backBuffer->primMem,
 		                     GAME_TRACKER->pushBuffer_UI.ptrOT, iconColor, iconColor, iconColor, iconColor, 1, 0x1000);
@@ -227,7 +200,7 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 		SelectProfile_PrintInteger(GAME_TRACKER->currAdvProfile.numTrophies, (s16)(x + 0x6a), (s16)(y + 5), 0, profileTextColor);
 		SelectProfile_PrintInteger(GAME_TRACKER->currAdvProfile.numKeys, (s16)(x + 0xb5), (s16)(y + 5), 0, profileTextColor);
 		SelectProfile_PrintInteger(GAME_TRACKER->currAdvProfile.numRelics, (s16)(x + 0xb5), (s16)(y + 0x17), 0, profileTextColor);
-		DecalFont_DrawLine(SELECT_PROFILE_PERCENT_TEXT, x + 0x70, y + 0x17, FONT_BIG, percentColor);
+		DecalFont_DrawLine(((char *)&s_percent_sign), x + 0x70, y + 0x17, FONT_BIG, percentColor);
 
 		SelectProfile_DrawAdvProfile_UpdateIcon(slotIndex, x + 0xc3, y + 0x1f);
 		slotIndex++;
@@ -495,16 +468,16 @@ void SelectProfile_DrawGhostProfile(struct GhostProfile *profile, int posX, int 
 #ifdef CTR_NATIVE
 		// NOTE(aalhendi): Native needs a real Color object for packed palette bytes.
 		Color redColorStorage;
-		const Color *redColor = &redColorStorage;
+		const Color *redBoxColor = &redColorStorage;
 #else
-		const Color *redColor = (const Color *)&SELECT_PROFILE_RED_COLOR;
+		const Color *redBoxColor = (const Color *)&redColor;
 #endif
 
 		DecalFont_DrawLine(lngStrings[LNG_NOT_AVAILABLE], x + 0x64, y + 0x11, FONT_SMALL, JUSTIFY_CENTER | SILVER);
 #ifdef CTR_NATIVE
-		redColorStorage = ColorCode_Load(&SELECT_PROFILE_RED_COLOR);
+		redColorStorage = ColorCode_Load(&redColor);
 #endif
-		CTR_Box_DrawClearBox(&innerRect, redColor, ADD_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
+		CTR_Box_DrawClearBox(&innerRect, redBoxColor, ADD_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
 	}
 
 	if (profile != NULL)
@@ -512,8 +485,8 @@ void SelectProfile_DrawGhostProfile(struct GhostProfile *profile, int posX, int 
 		DecalFont_DrawLine(lngStrings[GAME_LEVEL_METADATA[profile->trackID].name_LNG], x + 0x64, y + 0x1e, FONT_SMALL, JUSTIFY_CENTER | LIGHT_GREEN);
 		DecalFont_DrawLine(RECTMENU_DrawTime(profile->trackTime), x + 0x78, y + 10, FONT_BIG, JUSTIFY_CENTER | PERIWINKLE);
 		RECTMENU_DrawPolyGT4(GAME_TRACKER->ptrIcons[GAME_CHARACTER_METADATA[profile->characterID].iconID], x + 8, y + 5, &GAME_TRACKER->backBuffer->primMem,
-		                     GAME_TRACKER->pushBuffer_UI.ptrOT, ColorCode_Load(&SELECT_PROFILE_GHOST_COLOR), ColorCode_Load(&SELECT_PROFILE_GHOST_COLOR),
-		                     ColorCode_Load(&SELECT_PROFILE_GHOST_COLOR), ColorCode_Load(&SELECT_PROFILE_GHOST_COLOR), TRANS_50_DECAL, 0x1000);
+		                     GAME_TRACKER->pushBuffer_UI.ptrOT, ColorCode_Load(&ghostIconColor), ColorCode_Load(&ghostIconColor),
+		                     ColorCode_Load(&ghostIconColor), ColorCode_Load(&ghostIconColor), TRANS_50_DECAL, 0x1000);
 	}
 	else
 	{
@@ -647,7 +620,7 @@ u32 SelectProfile_InputLogic(struct RectMenu *menu, s16 numRows, u32 confirmFlag
 		{
 			OtherFX_Play(1, 1);
 
-			if (SELECT_PROFILE_SCREEN_TEXT == MC_SCREEN_WARNING_UNFORMATTED)
+			if (mcScreenText == MC_SCREEN_WARNING_UNFORMATTED)
 			{
 				menu->rowSelected = 0;
 			}
@@ -687,12 +660,6 @@ u32 SelectProfile_InputLogic(struct RectMenu *menu, s16 numRows, u32 confirmFlag
 extern struct RectMenu menu224;
 extern struct RectMenu menu224NoSave;
 
-#ifndef SELECT_PROFILE_MEMCARD_BUFFER
-#define SELECT_PROFILE_MEMCARD_BUFFER sdata->ptrToMemcardBuffer2
-#endif
-#ifndef SELECT_PROFILE_MESSAGE_RECT_BYTES
-#define SELECT_PROFILE_MESSAGE_RECT_BYTES sdata->unk_BeforeTokenMenu
-#endif
 #ifndef SELECT_PROFILE_FONT_HEIGHT
 #define SELECT_PROFILE_FONT_HEIGHT data.font_charPixHeight
 #endif
@@ -755,7 +722,7 @@ static __inline__ s16 *SelectProfile_AllProfiles_TimerSaveComplete(void)
 
 static __inline__ struct MemcardProfile *SelectProfile_MemcardProfile(void)
 {
-	return (struct MemcardProfile *)SELECT_PROFILE_MEMCARD_BUFFER;
+	return (struct MemcardProfile *)ptrToMemcardBuffer2;
 }
 
 
@@ -877,13 +844,13 @@ static __inline__ s16 SelectProfile_DisableAdvInputFlags(void)
 {
 	u16 flags = 0;
 
-	if (((u16)SELECT_PROFILE_SCREEN_TEXT < MC_SCREEN_FORMATTING) || (((u32)memoryCard_SizeRemaining < SELECT_PROFILE_ADV_SAVE_BYTES) &&
-	                                                                 (unk_memcardRelated_8008d928 == 0) && (memcardAction == SELECT_PROFILE_ACTION_SAVE)))
+	if (((u16)mcScreenText < MC_SCREEN_FORMATTING) || (((u32)memoryCard_SizeRemaining < SELECT_PROFILE_ADV_SAVE_BYTES) && (unk_memcardRelated_8008d928 == 0) &&
+	                                                   (memcardAction == SELECT_PROFILE_ACTION_SAVE)))
 	{
 		flags = 1;
 	}
 
-	if ((u16)SELECT_PROFILE_SCREEN_TEXT < MC_SCREEN_FORMATTING)
+	if ((u16)mcScreenText < MC_SCREEN_FORMATTING)
 	{
 		flags |= 2;
 	}
@@ -1260,7 +1227,7 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 	{
 		// NOTE(aalhendi): Native loads the canonical byte rectangle through a real RECT.
 		RECT rect;
-		memcpy(&rect, SELECT_PROFILE_MESSAGE_RECT_BYTES, sizeof(rect));
+		memcpy(&rect, unk_BeforeTokenMenu, sizeof(rect));
 		RECTMENU_DrawInnerRect(&rect, (s16)menu->drawStyle, GAME_TRACKER->backBuffer->otMem.uiOT);
 	}
 #else
@@ -1269,7 +1236,7 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 		s32 drawStyle = (s16)menu->drawStyle;
 		RECT *rect;
 		CTR_PSX_OBSERVE_VALUE(uiOT);
-		rect = (RECT *)SELECT_PROFILE_MESSAGE_RECT_BYTES;
+		rect = (RECT *)unk_BeforeTokenMenu;
 		CTR_PSX_OBSERVE_VALUE(rect);
 		RECTMENU_DrawInnerRect(rect, drawStyle, uiOT);
 	}
@@ -1279,7 +1246,7 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 
 static __inline__ void SelectProfile_DrawAll(struct RectMenu *menu, u32 rowCount, u16 savedGhostCount, b16 canChooseEmptySlot, u16 color, b16 doSave)
 {
-	s16 screenOverride = (u16)SELECT_PROFILE_SCREEN_TEXT;
+	s16 screenOverride = (u16)mcScreenText;
 	int canDrawProfiles =
 	    (*SelectProfile_AllProfiles_ActionActive() == 0) && (unk8008d95c != 0) && ((unk_memcardRelated_8008d928 != 0) || (screenOverride == MC_SCREEN_NULL));
 	register int profileEligibility CTR_PSX_REGISTER("$2");
@@ -1508,12 +1475,12 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 		rowCount = SelectProfile_GhostRowCount(&savedGhostCount, &canChooseEmptySlot);
 #endif
 
-	if (SELECT_PROFILE_SCREEN_TEXT == MC_SCREEN_WARNING_NOCARD)
+	if (mcScreenText == MC_SCREEN_WARNING_NOCARD)
 	{
 		*SelectProfile_AllProfiles_OverwritePrompt() = 0;
 	}
 
-	if ((u16)SELECT_PROFILE_SCREEN_TEXT < MC_SCREEN_FORMATTING)
+	if ((u16)mcScreenText < MC_SCREEN_FORMATTING)
 	{
 		*SelectProfile_AllProfiles_ActionActive() = 0;
 	}
@@ -1606,7 +1573,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 		}
 		else if (*SelectProfile_AllProfiles_Mode() == SELECT_PROFILE_SCREEN_SLOT_SELECTED)
 		{
-			if (SELECT_PROFILE_SCREEN_TEXT == MC_SCREEN_WARNING_NOCARD)
+			if (mcScreenText == MC_SCREEN_WARNING_NOCARD)
 			{
 				if ((buttonTapPerPlayer[0] & (BTN_CROSS_one | BTN_CIRCLE)) != 0)
 				{
@@ -1625,7 +1592,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 #endif
 				}
 			}
-			else if (SELECT_PROFILE_SCREEN_TEXT == MC_SCREEN_WARNING_UNFORMATTED)
+			else if (mcScreenText == MC_SCREEN_WARNING_UNFORMATTED)
 			{
 				if ((buttonTapPerPlayer[0] & BTN_CIRCLE) != 0)
 				{
@@ -1672,7 +1639,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 					goto draw_and_finish;
 				}
 
-				if (SELECT_PROFILE_SCREEN_TEXT == MC_SCREEN_WARNING_NOCARD)
+				if (mcScreenText == MC_SCREEN_WARNING_NOCARD)
 				{
 					proceed = false;
 
@@ -1692,7 +1659,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 					}
 				}
 
-				if ((selectProfileMode != SELECT_PROFILE_SCREEN_GHOST) && (SELECT_PROFILE_SCREEN_TEXT != MC_SCREEN_WARNING_UNFORMATTED) &&
+				if ((selectProfileMode != SELECT_PROFILE_SCREEN_GHOST) && (mcScreenText != MC_SCREEN_WARNING_UNFORMATTED) &&
 				    ((u32)memoryCard_SizeRemaining < SELECT_PROFILE_ADV_SAVE_BYTES) && (unk_memcardRelated_8008d928 == 0) &&
 				    (memcardAction == SELECT_PROFILE_ACTION_SAVE))
 				{
@@ -1704,7 +1671,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 					goto draw_and_finish;
 				}
 
-				if (SELECT_PROFILE_SCREEN_TEXT == MC_SCREEN_WARNING_UNFORMATTED)
+				if (mcScreenText == MC_SCREEN_WARNING_UNFORMATTED)
 				{
 					RefreshCard_StartMemcardAction(7);
 					goto draw_and_finish;
@@ -1723,7 +1690,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 					{
 						SelectProfile_StartLoadGhost(menu, (s16)rowCount);
 					}
-					else if (SELECT_PROFILE_SCREEN_TEXT == MC_SCREEN_ERROR_TIMEOUT)
+					else if (mcScreenText == MC_SCREEN_ERROR_TIMEOUT)
 					{
 						*SelectProfile_AllProfiles_ActionActive() = 1;
 						*SelectProfile_AllProfiles_ExitToPrevious() = 1;
@@ -1764,7 +1731,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 					}
 					else
 					{
-						if ((*SelectProfile_AllProfiles_TimeoutPrompt() == 0) && (SELECT_PROFILE_SCREEN_TEXT == MC_SCREEN_ERROR_TIMEOUT))
+						if ((*SelectProfile_AllProfiles_TimeoutPrompt() == 0) && (mcScreenText == MC_SCREEN_ERROR_TIMEOUT))
 						{
 							*SelectProfile_AllProfiles_TimeoutPrompt() = 1;
 							goto draw_and_finish;
@@ -1805,8 +1772,7 @@ void SelectProfile_AllProfiles_MenuProc(struct RectMenu *menu)
 	}
 
 draw_and_finish:
-	if ((SELECT_PROFILE_SCREEN_TEXT == MC_SCREEN_ERROR_TIMEOUT) && (*SelectProfile_AllProfiles_ExitToPrevious() == 0) &&
-	    (*SelectProfile_AllProfiles_ActionDone() == 0))
+	if ((mcScreenText == MC_SCREEN_ERROR_TIMEOUT) && (*SelectProfile_AllProfiles_ExitToPrevious() == 0) && (*SelectProfile_AllProfiles_ActionDone() == 0))
 	{
 		*SelectProfile_AllProfiles_ActionActive() = 0;
 		*SelectProfile_AllProfiles_OverwritePrompt() = 0;

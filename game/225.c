@@ -70,7 +70,7 @@ global_variable s16 s_standingsSuffixStringIds225[VB_MAX_PLAYERS];
 // private retail-symbol header. Native uses the canonical aggregates below.
 #ifdef CTR_NATIVE
 #define VB_GAME_TRACKER_PAGE                 0u
-#define VB_BATTLE_COLOR_PTR                  (&sdata->battleSetup_Color_UI_1)
+#define VB_BATTLE_COLOR_PTR                  (&battleSetup_Color_UI_1)
 #define VB_STANDINGS_SUFFIX_PAGE             s_standingsSuffixStringIds225
 #define VB_ADD_STANDINGS_SUFFIX_LOW(value)   ((void)sizeof(value))
 #define VB_PLAYER_COUNT_FROM_PAGE(page)      ((void)sizeof(page), GAME_TRACKER->numPlyrCurrGame)

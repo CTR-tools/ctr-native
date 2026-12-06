@@ -319,8 +319,6 @@
 8008d2f0 ctr_mainFreezeDisplayValue
 8008d3f8 ctr_main_drawSyncPtr
 8008d400 ctr_main_vlcLoaded
-8008d420 mempackActive
-8008d448 raceFlagCanDraw
 8008d668 __CTOR_LIST__
 8008d668 _bss_start
 8008d9ec veh_botCrashNavRotArg

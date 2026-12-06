@@ -5,10 +5,6 @@
 
 #include <common.h>
 
-#if defined(__GNUC__)
-char memcardBytes[0x1680];
-#endif
-
 struct sData sdata_static = {.langBufferSize = 0x3F04,
 
                              .arcade_difficultyParams = &arcadeDiff[0],
@@ -274,74 +270,4 @@ struct sData sdata_static = {.langBufferSize = 0x3F04,
                              .memcard_fd = -1,
                              .memcard_remainingAttempts = 8,
                              .s_memcardDirHeader = "bu00:",
-                             .s_AnyFile = "*",
-
-                             .PtrMempack = &mempack[0],
-
-                             .randomNumber = 100,
-                             .bossPathRequestTimer = 0,
-                             .bossJuiceCounter = 0,
-
-                             .battleSetupExpandMenu = -1,
-                             .battleSetupRowHighlighted = 5,
-                             .battleSetupWeaponHighlighted = 0,
-                             .battleSetup_Color_UI_1 = 0x405000,
-                             .battleSetup_Color_UI_2 = 0x60A000,
-
-                             .RaceFlag_AnimationType = 0,
-                             .RaceFlag_Position = 0,
-                             .RaceFlag_TransitionSpeed = 300,
-                             .RaceFlag_CanDraw = 1,
-                             .RaceFlag_DrawInitialized = 0,
-                             .RaceFlag_DrawOrder = 0,
-                             .padding_8008d44e = 0,
-
-                             .RaceFlag_LoadingTextAnimFrame = -1,
-                             .RaceFlag_Transition = 0,
-
-                             .RaceFlag_ElapsedTime = 0,
-                             .RaceFlag_CopyLoadStage = -1,
-
-                             .DrawSolidBoxData =
-                                 {
-                                     COLOR_CODE_PACKED_INIT(0),
-                                     COLOR_CODE_PACKED_INIT(0xc0c0c0),
-                                     COLOR_CODE_PACKED_INIT(0),
-                                 },
-
-                             .strcatData1_colon = ":",
-
-#if NO_BSS
-                             .ptrToMemcardBuffer1 = (void *)0x800992e4,
-                             .ptrToMemcardBuffer2 = (void *)0x800992e4,
-#elif defined(__GNUC__)
-                             .ptrToMemcardBuffer1 = &memcardBytes[0],
-                             .ptrToMemcardBuffer2 = &memcardBytes[0],
-#else
-                             .ptrToMemcardBuffer1 = &sdata_static.memcardBytes[0],
-                             .ptrToMemcardBuffer2 = &sdata_static.memcardBytes[0],
-#endif
-
-                             .mcStart = 2,
-
-                             .mcScreenText = 5,
-
-                             .LoadSave_SpinRateY = {64, -47, 51, 0},
-
-                             .stringFormat1 = "%02ld",
-                             .stringFormat2 = "%ld",
-                             .greyColor = 0x808080,
-                             .greenColor = 0x20c020,
-                             .s_percent_sign = 0x25,
-                             .redColor = 0xA0A000,
-                             .ghostIconColor = 0x808080,
-
-                             .unk_BeforeTokenMenu =
-                                 {
-                                     0xEC, 0xFF, // -20
-                                     0x14, 0x0,  // 20
-                                     0x28, 0x2,  // 552
-                                     0xAA, 0x0   // 170
-                                 },
-
-                             .str_underscore = "_"};
+                             .s_AnyFile = "*"};

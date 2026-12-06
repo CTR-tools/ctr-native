@@ -664,5 +664,20 @@ extern s16 memcardAction;
 extern b16 boolError;
 extern char s_memcardFileCurr[0x20];
 extern char ghostFileNameFinal[0x20];
+extern char memcardBytes[0x1680];
+extern void *ptrToMemcardBuffer1;
+extern void *ptrToMemcardBuffer2;
+extern s16 mcStart;
+extern s16 mcScreenText;
+extern s16 LoadSave_SpinRateY[4] CTR_PSX_MATCH_SECTION(".data");
+extern char stringFormat1[] CTR_PSX_MATCH_SECTION(".data");
+extern char stringFormat2[] CTR_PSX_MATCH_SECTION(".data");
+extern s32 greyColor CTR_PSX_MATCH_SECTION(".data");
+extern s32 greenColor CTR_PSX_MATCH_SECTION(".data");
+extern s32 s_percent_sign CTR_PSX_MATCH_SECTION(".data");
+extern s32 redColor CTR_PSX_MATCH_SECTION(".data");
+extern s32 ghostIconColor CTR_PSX_MATCH_SECTION(".data");
+extern char unk_BeforeTokenMenu[] CTR_PSX_MATCH_SECTION(".data");
+extern char str_underscore[] CTR_PSX_MATCH_SECTION(".data");
 
 #endif

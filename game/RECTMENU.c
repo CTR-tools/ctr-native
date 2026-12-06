@@ -17,11 +17,6 @@ extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss");
 #define RECTMENU_FONT_HEIGHT   data.font_charPixHeight
 #define RECTMENU_QUIP_PARAMS   data.PlayerCommentBoxParams
 #define RECTMENU_QUIP_Y        (data.PlayerCommentBoxParams + 4)
-#define RECTMENU_BORDER_NORMAL sdata->battleSetup_Color_UI_1
-#define RECTMENU_BORDER_ALT    sdata->battleSetup_Color_UI_2
-#define RECTMENU_BOX_COLOR_0   sdata->DrawSolidBoxData[0]
-#define RECTMENU_BOX_COLOR_1   sdata->DrawSolidBoxData[1]
-#define RECTMENU_BOX_COLOR_2   sdata->DrawSolidBoxData[2]
 #define RECTMENU_DRAW_GT4      DecalHUD_DrawPolyGT4
 #endif
 
@@ -232,10 +227,10 @@ void RECTMENU_DrawInnerRect(RECT *r, s16 type, u32 *ot)
 	u32 *colorDataNormal;
 	RECT adjustedRect;
 
-	colorDataNormal = &RECTMENU_BORDER_NORMAL;
+	colorDataNormal = &battleSetup_Color_UI_1;
 	if ((type & 0x10) != 0)
 	{
-		colorDataNormal = &RECTMENU_BORDER_ALT;
+		colorDataNormal = &battleSetup_Color_UI_2;
 	}
 
 	if ((type & 2) == 0)
@@ -256,15 +251,15 @@ void RECTMENU_DrawInnerRect(RECT *r, s16 type, u32 *ot)
 
 		if (type & 1)
 		{
-			CTR_Box_DrawSolidBox(&adjustedRect, &RECTMENU_BOX_COLOR_0, ot, &GAME_TRACKER->backBuffer->primMem);
+			CTR_Box_DrawSolidBox(&adjustedRect, &DrawSolidBoxColor0, ot, &GAME_TRACKER->backBuffer->primMem);
 		}
 		else if (type & 0x100)
 		{
-			CTR_Box_DrawClearBox(&adjustedRect, &RECTMENU_BOX_COLOR_1, 2, ot, &GAME_TRACKER->backBuffer->primMem);
+			CTR_Box_DrawClearBox(&adjustedRect, &DrawSolidBoxColor1, 2, ot, &GAME_TRACKER->backBuffer->primMem);
 		}
 		else
 		{
-			CTR_Box_DrawClearBox(&adjustedRect, &RECTMENU_BOX_COLOR_2, 0, ot, &GAME_TRACKER->backBuffer->primMem);
+			CTR_Box_DrawClearBox(&adjustedRect, &DrawSolidBoxColor2, 0, ot, &GAME_TRACKER->backBuffer->primMem);
 		}
 	}
 
@@ -279,13 +274,13 @@ void RECTMENU_DrawInnerRect(RECT *r, s16 type, u32 *ot)
 		adjustedRect.h = r->h;
 
 
-		CTR_Box_DrawClearBox(&adjustedRect, &RECTMENU_BOX_COLOR_0, 0, ot, &GAME_TRACKER->backBuffer->primMem);
+		CTR_Box_DrawClearBox(&adjustedRect, &DrawSolidBoxColor0, 0, ot, &GAME_TRACKER->backBuffer->primMem);
 
 		adjustedRect.x = r->x + horizontalOffset;
 		adjustedRect.y = r->y + r->h;
 		adjustedRect.w = r->w - horizontalOffset;
 		adjustedRect.h = verticalOffset;
-		CTR_Box_DrawClearBox(&adjustedRect, &RECTMENU_BOX_COLOR_0, 0, ot, &GAME_TRACKER->backBuffer->primMem);
+		CTR_Box_DrawClearBox(&adjustedRect, &DrawSolidBoxColor0, 0, ot, &GAME_TRACKER->backBuffer->primMem);
 	}
 
 	return;
@@ -301,7 +296,7 @@ void RECTMENU_DrawFullRect(struct RectMenu *menu, RECT *inner)
 	// if title text exists
 	if ((-1 < menu->stringIndexTitle) && ((menu->state & ONLY_DRAW_TITLE) == 0))
 	{
-		rgb = (menu->drawStyle & 0x10) ? &RECTMENU_BORDER_ALT : &RECTMENU_BORDER_NORMAL;
+		rgb = (menu->drawStyle & 0x10) ? &battleSetup_Color_UI_2 : &battleSetup_Color_UI_1;
 
 		outer.x = inner->x + 3;
 		{

@@ -1,5 +1,6 @@
 #include <common.h>
 
+struct Mempack *PtrMempack CTR_PSX_MATCH_SECTION(".sdata.PtrMempack") = &mempack[0];
 struct Mempack mempack[4] CTR_PSX_MATCH_SECTION(".bss.mempack") = {0};
 
 void MEMPACK_Init(s32 ramSize)
@@ -18,10 +19,10 @@ void MEMPACK_Init(s32 ramSize)
 	printf("[CTR] MEMPACK native backing: base=%08x\n", (u32)arena->base);
 
 	MEMPACK_NewPack((void *)startPtr, packSize);
-	MEMPACK_ACTIVE->endOfAllocator = (void *)(startPtr + packSize);
-	MEMPACK_ACTIVE->endOfMemory = arena->endOfMemory;
+	PtrMempack->endOfAllocator = (void *)(startPtr + packSize);
+	PtrMempack->endOfMemory = arena->endOfMemory;
 
-	printf("[CTR] MEMPACK native arena: start=%08x size=%08x end=%08x\n", startPtr, packSize, (u32)MEMPACK_ACTIVE->endOfAllocator);
+	printf("[CTR] MEMPACK native arena: start=%08x size=%08x end=%08x\n", startPtr, packSize, (u32)PtrMempack->endOfAllocator);
 
 #else
 	u32 maxOverlayEnd;
@@ -65,7 +66,7 @@ void MEMPACK_Init(s32 ramSize)
 	ramSize -= addressMask;
 	ramSize -= MEMPACK_PS1_END_GUARD_SIZE;
 
-	ptrMempack = MEMPACK_ACTIVE;
+	ptrMempack = PtrMempack;
 	ptrMempack->start = (void *)startPtr;
 	ptrMempack->endOfAllocator = (void *)(startPtr + ramSize);
 	ptrMempack->lastFreeByte = (void *)(startPtr + ramSize);
@@ -79,15 +80,15 @@ void MEMPACK_Init(s32 ramSize)
 
 void MEMPACK_SwapPacks(s32 index)
 {
-	MEMPACK_ACTIVE = &mempack[index];
+	PtrMempack = &mempack[index];
 	// NOTE(aalhendi): Retail publishes the active pack before the return delay slot.
-	CTR_PSX_OBSERVE_MEMORY(MEMPACK_ACTIVE);
+	CTR_PSX_OBSERVE_MEMORY(PtrMempack);
 }
 
 
 void MEMPACK_NewPack(void *start, s32 size)
 {
-	struct Mempack *ptrMempack = MEMPACK_ACTIVE;
+	struct Mempack *ptrMempack = PtrMempack;
 	ptrMempack->start = start;
 	// NOTE(aalhendi): Preserve retail's start-pointer readback instead of forwarding the argument.
 	CTR_PSX_RELOAD(ptrMempack->start);
@@ -102,7 +103,7 @@ void MEMPACK_NewPack(void *start, s32 size)
 
 inline s32 MEMPACK_GetFreeBytes(void)
 {
-	struct Mempack *ptrMempack = MEMPACK_ACTIVE;
+	struct Mempack *ptrMempack = PtrMempack;
 
 	return (u32)ptrMempack->lastFreeByte - (u32)ptrMempack->firstFreeByte;
 }
@@ -129,7 +130,7 @@ void *MEMPACK_AllocMem(s32 allocSize, const char *name)
 	newAllocSize = allocSize + MEMPACK_ALIGNMENT_MASK;
 	CTR_PSX_KEEP_VALUE_RELAXED(newAllocSize);
 	newAllocSize &= MEMPACK_ALIGNMENT_CLEAR_MASK;
-	ptrMempack = MEMPACK_ACTIVE;
+	ptrMempack = PtrMempack;
 	ptrMempack->sizeOfPrevAllocation = newAllocSize;
 
 	cursor = ptrMempack->firstFreeByte;
@@ -157,7 +158,7 @@ void *MEMPACK_AllocHighMem(s32 allocSize, const char *name)
 	}
 
 	newAllocSize = MEMPACK_ALIGN_SIZE(allocSize);
-	ptrMempack = MEMPACK_ACTIVE;
+	ptrMempack = PtrMempack;
 	ptrMempack->sizeOfPrevAllocation = newAllocSize;
 
 	newLastFreeByte = (u8 *)ptrMempack->lastFreeByte - newAllocSize;
@@ -169,14 +170,14 @@ void *MEMPACK_AllocHighMem(s32 allocSize, const char *name)
 
 void MEMPACK_ClearHighMem(void)
 {
-	struct Mempack *ptrMempack = MEMPACK_ACTIVE;
+	struct Mempack *ptrMempack = PtrMempack;
 	ptrMempack->lastFreeByte = ptrMempack->endOfAllocator;
 }
 
 
 void *MEMPACK_ReallocMem(s32 allocSize)
 {
-	struct Mempack *ptrMempack = MEMPACK_ACTIVE;
+	struct Mempack *ptrMempack = PtrMempack;
 
 	// Resize the last low allocation in place; the return value is its new end, not its start.
 	s32 newAllocSize = MEMPACK_ALIGN_SIZE(allocSize);
@@ -189,7 +190,7 @@ void *MEMPACK_ReallocMem(s32 allocSize)
 
 s32 MEMPACK_PushState(void)
 {
-	struct Mempack *ptrMempack = MEMPACK_ACTIVE;
+	struct Mempack *ptrMempack = PtrMempack;
 	s32 numBookmarks = ptrMempack->numBookmarks;
 	if (numBookmarks < MEMPACK_BOOKMARK_COUNT)
 	{
@@ -204,7 +205,7 @@ s32 MEMPACK_PushState(void)
 
 void MEMPACK_ClearLowMem(void)
 {
-	struct Mempack *ptrMempack = MEMPACK_ACTIVE;
+	struct Mempack *ptrMempack = PtrMempack;
 
 	ptrMempack->numBookmarks = 0;
 	ptrMempack->firstFreeByte = ptrMempack->start;
@@ -213,7 +214,7 @@ void MEMPACK_ClearLowMem(void)
 
 void MEMPACK_PopState(void)
 {
-	struct Mempack *ptrMempack = MEMPACK_ACTIVE;
+	struct Mempack *ptrMempack = PtrMempack;
 	s32 numBookmarks = ptrMempack->numBookmarks;
 	if (numBookmarks > 0)
 	{
@@ -226,7 +227,7 @@ void MEMPACK_PopState(void)
 
 void MEMPACK_PopToState(s32 id)
 {
-	struct Mempack *ptrMempack = MEMPACK_ACTIVE;
+	struct Mempack *ptrMempack = PtrMempack;
 
 	ptrMempack->numBookmarks = id;
 	ptrMempack->firstFreeByte = ptrMempack->bookmarks[id];

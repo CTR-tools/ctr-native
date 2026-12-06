@@ -392,16 +392,16 @@ LAB_Battle_DrawMenu:
 			goto LAB_Battle_ValidSetup;
 		}
 	}
-	if (MM_BATTLE_ROW_HIGHLIGHTED == BATTLE_ROW_START)
+	if (battleSetupRowHighlighted == BATTLE_ROW_START)
 	{
-		MM_BATTLE_ROW_HIGHLIGHTED = BATTLE_ROW_WEAPON_BOTTOM;
+		battleSetupRowHighlighted = BATTLE_ROW_WEAPON_BOTTOM;
 	}
 LAB_Battle_ValidSetup:
 {
 	s16 playerIndex;
 	for (playerIndex = 0; playerIndex < GAME_TRACKER->numPlyrNextGame; playerIndex++)
 	{
-		if (MM_BATTLE_ROW_HIGHLIGHTED == BATTLE_ROW_TEAMS)
+		if (battleSetupRowHighlighted == BATTLE_ROW_TEAMS)
 		{
 			if ((buttonTapPerPlayer[playerIndex] & BTN_LEFT) != 0)
 			{
@@ -429,10 +429,10 @@ LAB_Battle_ValidSetup:
 	// Process navigation only while the menu is fully in focus.
 	if ((MM_BATTLE_TRANSITION_STATE == IN_MENU) && ((buttonTapPerPlayer[0] & BATTLE_MENU_INPUT) != 0))
 	{
-		if (((s16)MM_BATTLE_EXPAND_MENU) < 0)
+		if (((s16)battleSetupExpandMenu) < 0)
 		{
 			int buttonTapP1 = buttonTapPerPlayer[0];
-			register u16 previousHighlightedRow CTR_PSX_REGISTER("$20") = MM_BATTLE_ROW_HIGHLIGHTED;
+			register u16 previousHighlightedRow CTR_PSX_REGISTER("$20") = battleSetupRowHighlighted;
 			if ((buttonTapP1 & BTN_UP) != 0)
 			{
 				if ((MM_MENU_BATTLE_TYPE.rowSelected == BATTLE_LIFE_LIMIT_TYPE_ROW) && (((s16)previousHighlightedRow) == BATTLE_ROW_LIFE_COUNT))
@@ -455,14 +455,14 @@ LAB_Battle_ValidSetup:
 				register s32 battleTypeRow CTR_PSX_REGISTER("$4") = (s16)MM_MENU_BATTLE_TYPE.rowSelected;
 				if ((battleTypeRow == BATTLE_LIFE_LIMIT_TYPE_ROW) && (((s16)previousHighlightedRow) == BATTLE_ROW_LIFE_COUNT))
 				{
-					MM_BATTLE_ROW_HIGHLIGHTED = battleTypeRow;
+					battleSetupRowHighlighted = battleTypeRow;
 				}
 				else
 				{
-					MM_BATTLE_ROW_HIGHLIGHTED++;
-					if (BATTLE_ROW_START < MM_BATTLE_ROW_HIGHLIGHTED)
+					battleSetupRowHighlighted++;
+					if (BATTLE_ROW_START < battleSetupRowHighlighted)
 					{
-						MM_BATTLE_ROW_HIGHLIGHTED = BATTLE_ROW_START;
+						battleSetupRowHighlighted = BATTLE_ROW_START;
 					}
 				}
 			}
@@ -470,7 +470,7 @@ LAB_Battle_ValidSetup:
 			{
 				if (((u16)(previousHighlightedRow - BATTLE_ROW_WEAPON_TOP)) < BATTLE_WEAPON_ROW_COUNT)
 				{
-					MM_BATTLE_WEAPON_HIGHLIGHTED--;
+					battleSetupWeaponHighlighted--;
 				}
 				else if ((MM_MENU_BATTLE_TYPE.rowSelected == BATTLE_LIFE_LIMIT_TYPE_ROW) && (((s16)previousHighlightedRow) == BATTLE_ROW_LIFE_COUNT))
 				{
@@ -480,7 +480,7 @@ LAB_Battle_ValidSetup:
 					register u32 rowStatePage CTR_PSX_REGISTER("$16");
 					CTR_PSX_CAPTURE_REGISTER(transitionState, MM_BATTLE_TRANSITION_STATE);
 					CTR_PSX_CAPTURE_REGISTER(rowStatePage, 0);
-					CTR_PSX_PAGE_LVALUE(u16, rowStatePage, MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET, MM_BATTLE_ROW_HIGHLIGHTED) = transitionState;
+					CTR_PSX_PAGE_LVALUE(u16, rowStatePage, MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET, battleSetupRowHighlighted) = transitionState;
 				}
 				}
 			}
@@ -488,17 +488,17 @@ LAB_Battle_ValidSetup:
 			{
 				if (((u16)(previousHighlightedRow - BATTLE_ROW_WEAPON_TOP)) < BATTLE_WEAPON_ROW_COUNT)
 				{
-					MM_BATTLE_WEAPON_HIGHLIGHTED++;
+					battleSetupWeaponHighlighted++;
 				}
 				else if ((MM_MENU_BATTLE_TYPE.rowSelected == BATTLE_LIFE_LIMIT_TYPE_ROW) && (((s16)previousHighlightedRow) == MM_BATTLE_TRANSITION_STATE))
 				{
-					MM_BATTLE_ROW_HIGHLIGHTED = BATTLE_ROW_LIFE_COUNT;
+					battleSetupRowHighlighted = BATTLE_ROW_LIFE_COUNT;
 				}
 			}
 			else if ((buttonTapP1 & BATTLE_CONFIRM_INPUT) != 0)
 			{
 				OtherFX_Play(1, 1);
-				switch (MM_BATTLE_ROW_HIGHLIGHTED)
+				switch (battleSetupRowHighlighted)
 				{
 					s32 originalEventTime;
 					s32 weaponFlagIndex;
@@ -509,7 +509,7 @@ LAB_Battle_ValidSetup:
 				case BATTLE_ROW_LENGTH:
 
 				case BATTLE_ROW_LIFE_COUNT:
-					MM_BATTLE_EXPAND_MENU = MM_BATTLE_ROW_HIGHLIGHTED;
+					battleSetupExpandMenu = battleSetupRowHighlighted;
 					break;
 
 				case BATTLE_ROW_WEAPON_TOP:
@@ -527,11 +527,11 @@ LAB_Battle_ValidSetup:
 					CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME);
 					CTR_PSX_LOAD_SYMBOL_PAGE(weaponItemsAddress, MM_BATTLE_WEAPON_ITEMS_ASM_NAME);
 					CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(weaponItemsAddress, MM_BATTLE_WEAPON_ITEMS_ASM_NAME, (u32)MM_BATTLE_WEAPON_ITEMS);
-					itemIndex = CTR_PSX_PAGE_LVALUE(u16, itemIndex, MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET, MM_BATTLE_ROW_HIGHLIGHTED);
+					itemIndex = CTR_PSX_PAGE_LVALUE(u16, itemIndex, MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET, battleSetupRowHighlighted);
 					CTR_PSX_LOAD_SYMBOL_PAGE(rowPage, RETAIL_GAME_TRACKER_ASM_NAME);
 					itemIndex = (s16)(itemIndex - BATTLE_ROW_WEAPON_TOP);
 					rowOffset = itemIndex * BATTLE_WEAPONS_PER_ROW;
-					itemIndex = CTR_PSX_PAGE_LVALUE(s16, rowPage, MM_BATTLE_WEAPON_HIGHLIGHTED_PAGE_OFFSET, MM_BATTLE_WEAPON_HIGHLIGHTED);
+					itemIndex = CTR_PSX_PAGE_LVALUE(s16, rowPage, MM_BATTLE_WEAPON_HIGHLIGHTED_PAGE_OFFSET, battleSetupWeaponHighlighted);
 					gameTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 					itemIndex += rowOffset;
 					enabledWeapons = gameTracker->battleSetup.enabledWeapons;
@@ -629,21 +629,21 @@ LAB_Battle_ValidSetup:
 				MM_BATTLE_TRANSITION_STATE = EXITING_MENU;
 			}
 			{
-				register u32 highlightedRow CTR_PSX_REGISTER("$3") = (u16)MM_BATTLE_ROW_HIGHLIGHTED;
+				register u32 highlightedRow CTR_PSX_REGISTER("$3") = (u16)battleSetupRowHighlighted;
 				if (((u32)(highlightedRow - BATTLE_ROW_WEAPON_TOP)) < BATTLE_WEAPON_ROW_COUNT)
 				{
 					register s32 highlightedWeaponRowOffset CTR_PSX_REGISTER("$6");
 					register s32 highlightedWeapon CTR_PSX_REGISTER("$3");
 					highlightedWeaponRowOffset = highlightedRow - (BATTLE_ROW_WEAPON_TOP - 1);
-					if (MM_BATTLE_WEAPON_HIGHLIGHTED < 0)
+					if (battleSetupWeaponHighlighted < 0)
 					{
-						MM_BATTLE_WEAPON_HIGHLIGHTED = 0;
+						battleSetupWeaponHighlighted = 0;
 					}
-					highlightedWeapon = (s16)MM_BATTLE_WEAPON_HIGHLIGHTED;
+					highlightedWeapon = (s16)battleSetupWeaponHighlighted;
 					if (highlightedWeapon > (BATTLE_WEAPONS_PER_ROW - ((s16)highlightedWeaponRowOffset)))
 					{
 						register s32 clampedWeapon CTR_PSX_REGISTER("$2") = BATTLE_WEAPONS_PER_ROW - highlightedWeaponRowOffset;
-						MM_BATTLE_WEAPON_HIGHLIGHTED = clampedWeapon;
+						battleSetupWeaponHighlighted = clampedWeapon;
 					}
 				}
 			}
@@ -653,7 +653,7 @@ LAB_Battle_ValidSetup:
 				register s32 previousHighlightedRowSigned CTR_PSX_REGISTER("$2");
 				highlightedRowPage = MM_GAME_TRACKER_PAGE_VALUE;
 				CTR_PSX_KEEP_VALUE(highlightedRowPage);
-				currentHighlightedRow = CTR_PSX_PAGE_LVALUE(s16, highlightedRowPage, MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET, MM_BATTLE_ROW_HIGHLIGHTED);
+				currentHighlightedRow = CTR_PSX_PAGE_LVALUE(s16, highlightedRowPage, MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET, battleSetupRowHighlighted);
 				previousHighlightedRowSigned = (s16)previousHighlightedRow;
 				if (currentHighlightedRow != previousHighlightedRowSigned)
 				{
@@ -664,19 +664,19 @@ LAB_Battle_ValidSetup:
 		else
 		{
 			struct RectMenu *dropdownMenu = (void *)0;
-			if (MM_BATTLE_EXPAND_MENU == BATTLE_ROW_LENGTH)
+			if (battleSetupExpandMenu == BATTLE_ROW_LENGTH)
 			{
 				goto LAB_Battle_DropdownLength;
 			}
-			if (MM_BATTLE_EXPAND_MENU < BATTLE_LIFE_LIMIT_TYPE_ROW)
+			if (battleSetupExpandMenu < BATTLE_LIFE_LIMIT_TYPE_ROW)
 			{
-				if (MM_BATTLE_EXPAND_MENU == BATTLE_ROW_TYPE)
+				if (battleSetupExpandMenu == BATTLE_ROW_TYPE)
 				{
 					goto LAB_Battle_DropdownType;
 				}
 				goto LAB_Battle_DropdownSelected;
 			}
-			if (MM_BATTLE_EXPAND_MENU == BATTLE_ROW_LIFE_COUNT)
+			if (battleSetupExpandMenu == BATTLE_ROW_LIFE_COUNT)
 			{
 				goto LAB_Battle_DropdownLifeCount;
 			}
@@ -726,7 +726,7 @@ LAB_Battle_ValidSetup:
 				if ((dropdownMenu->state & ONLY_DRAW_TITLE) != 0)
 				{
 					dropdownMenu->state &= ~ONLY_DRAW_TITLE;
-					MM_BATTLE_EXPAND_MENU = -1;
+					battleSetupExpandMenu = -1;
 				}
 			}
 		}
@@ -768,11 +768,11 @@ LAB_Battle_ValidSetup:
 		transitionMeta = battleTransitions;
 		CTR_PSX_OBSERVE_VALUE(transitionMeta);
 		battleTypeMenu->state &= menuStateMask;
-		if (MM_BATTLE_EXPAND_MENU != BATTLE_ROW_TYPE)
+		if (battleSetupExpandMenu != BATTLE_ROW_TYPE)
 		{
 			battleTypeMenu->state |= SHOW_ONLY_HIGHLIT_ROW;
 		}
-		if (MM_BATTLE_ROW_HIGHLIGHTED != BATTLE_ROW_TYPE)
+		if (battleSetupRowHighlighted != BATTLE_ROW_TYPE)
 		{
 			battleTypeMenu->state |= HIDE_ROW_HIGHLIGHT;
 		}
@@ -819,7 +819,7 @@ LAB_Battle_ValidSetup:
 #ifdef CTR_NATIVE
 		selectedLengthRow = BATTLE_ROW_LENGTH;
 		visibleState = lengthMenu->state & menuStateMask;
-		expandedRow = MM_BATTLE_EXPAND_MENU;
+		expandedRow = battleSetupExpandMenu;
 #else
 		asm("" : "=r"(selectedLengthRow));
 		asm("lw %0,8(%2)\n\tlh %1,%%lo(" MM_BATTLE_EXPAND_MENU_ASM_NAME ")($21)\n\tand %0,%0,$23" : "=&r"(visibleState), "=&r"(expandedRow) : "r"(lengthMenu));
@@ -830,7 +830,7 @@ LAB_Battle_ValidSetup:
 			lengthMenu->state |= SHOW_ONLY_HIGHLIT_ROW;
 		}
 #ifdef CTR_NATIVE
-		highlightedRow = MM_BATTLE_ROW_HIGHLIGHTED;
+		highlightedRow = battleSetupRowHighlighted;
 #else
 		asm("lh %0,%%lo(" MM_BATTLE_ROW_HIGHLIGHTED_ASM_NAME ")($30)" : "=r"(highlightedRow));
 #endif
@@ -850,14 +850,14 @@ LAB_Battle_ValidSetup:
 	LAB_Battle_LifeLength:
 		MM_MENU_BATTLE_LENGTH_LIFE_TIME.state &= menuStateMask;
 
-		if (MM_BATTLE_EXPAND_MENU != BATTLE_ROW_LENGTH)
+		if (battleSetupExpandMenu != BATTLE_ROW_LENGTH)
 		{
 			MM_MENU_BATTLE_LENGTH_LIFE_TIME.state |= SHOW_ONLY_HIGHLIT_ROW;
 		}
 		{
 			register s32 highlightedRow CTR_PSX_REGISTER("$2");
 #ifdef CTR_NATIVE
-			highlightedRow = MM_BATTLE_ROW_HIGHLIGHTED;
+			highlightedRow = battleSetupRowHighlighted;
 #else
 			asm("lh %0,%%lo(" MM_BATTLE_ROW_HIGHLIGHTED_ASM_NAME ")($30)" : "=r"(highlightedRow));
 #endif
@@ -870,11 +870,11 @@ LAB_Battle_ValidSetup:
 		                  (battleTransitions[BATTLE_ROW_LENGTH_MENU_META_INDEX].currY + lengthRowY) + BATTLE_LENGTH_LABEL_Y_OFFSET,
 		                  BATTLE_LENGTH_DUAL_MENU_WIDTH);
 		MM_MENU_BATTLE_LENGTH_LIFE_LIFE.state &= menuStateMask;
-		if (MM_BATTLE_EXPAND_MENU != BATTLE_ROW_LIFE_COUNT)
+		if (battleSetupExpandMenu != BATTLE_ROW_LIFE_COUNT)
 		{
 			MM_MENU_BATTLE_LENGTH_LIFE_LIFE.state |= SHOW_ONLY_HIGHLIT_ROW;
 		}
-		if (MM_BATTLE_ROW_HIGHLIGHTED != BATTLE_ROW_LIFE_COUNT)
+		if (battleSetupRowHighlighted != BATTLE_ROW_LIFE_COUNT)
 		{
 			MM_MENU_BATTLE_LENGTH_LIFE_LIFE.state |= HIDE_ROW_HIGHLIGHT;
 		}
@@ -993,7 +993,7 @@ LAB_Battle_ValidSetup:
 			                                &GAME_TRACKER->backBuffer->primMem);
 		}
 
-		if (MM_BATTLE_ROW_HIGHLIGHTED == BATTLE_ROW_TEAMS)
+		if (battleSetupRowHighlighted == BATTLE_ROW_TEAMS)
 		{
 			teamHighlightRect.w = BATTLE_TEAM_HIGHLIGHT_W;
 			teamHighlightRect.h = BATTLE_TEAM_HIGHLIGHT_H;
@@ -1053,11 +1053,11 @@ LAB_Battle_ValidSetup:
 			else
 			{
 				MM_MENU_BATTLE_START_GAME.state &= ~(HIDE_ROW_HIGHLIGHT | SHOW_ONLY_HIGHLIT_ROW);
-				if (MM_BATTLE_EXPAND_MENU != BATTLE_ROW_START)
+				if (battleSetupExpandMenu != BATTLE_ROW_START)
 				{
 					MM_MENU_BATTLE_START_GAME.state |= SHOW_ONLY_HIGHLIT_ROW;
 				}
-				if (MM_BATTLE_ROW_HIGHLIGHTED != BATTLE_ROW_START)
+				if (battleSetupRowHighlighted != BATTLE_ROW_START)
 				{
 					MM_MENU_BATTLE_START_GAME.state |= HIDE_ROW_HIGHLIGHT;
 				}
@@ -1130,14 +1130,14 @@ LAB_Battle_ValidSetup:
 				}
 			}
 			{
-				u16 highlightedRow = MM_BATTLE_ROW_HIGHLIGHTED_UNSIGNED;
+				u16 highlightedRow = ((u16)battleSetupRowHighlighted);
 				if ((((u32)highlightedRow) - BATTLE_ROW_WEAPON_TOP) < BATTLE_WEAPON_ROW_COUNT)
 				{
 					s32 highlightedWeaponX;
 					s32 signedHighlightedRow;
 					register s32 weaponHighlightRectX CTR_PSX_REGISTER("$5");
 					signedHighlightedRow = (s16)highlightedRow;
-					highlightedWeaponX = menuPanelRect.x + (MM_BATTLE_WEAPON_HIGHLIGHTED * BATTLE_WEAPON_GRID_X_STEP);
+					highlightedWeaponX = menuPanelRect.x + (battleSetupWeaponHighlighted * BATTLE_WEAPON_GRID_X_STEP);
 					weaponHighlightRectX = highlightedWeaponX + BATTLE_WEAPON_HIGHLIGHT_LEFT_X_OFFSET;
 					if (signedHighlightedRow == BATTLE_ROW_WEAPON_BOTTOM)
 					{

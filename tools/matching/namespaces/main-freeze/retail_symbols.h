@@ -48,7 +48,6 @@
 #define MAIN_FREEZE_OPTIONS_PAD_LABELS      ctr_mainFreezeOptionsPadLabels
 #define MAIN_FREEZE_OPTIONS_VIBRATION_MASKS ctr_mainFreezeOptionsVibrationMasks
 #define MAIN_FREEZE_OPTIONS_SLIDER_COLORS   ctr_mainFreezeOptionsSliderColors
-#define MAIN_FREEZE_OPTIONS_EDGE_COLOR      ctr_mainFreezeOptionsEdgeColor
 #include <common.h>
 extern u16 ctr_mainFreezeNamcoCenterY;
 extern s32 ctr_mainFreezeWheelCenterY;
@@ -60,7 +59,6 @@ extern __typeof__(data.Options_HighlightBar) ctr_mainFreezeOptionsHighlights asm
 extern __typeof__(data.Options_StringIDs_Gamepads) ctr_mainFreezeOptionsPadLabels asm("data+14716");
 extern __typeof__(data.gGT_gameMode1_VibPerPlayer) ctr_mainFreezeOptionsVibrationMasks asm("data+14700");
 extern __typeof__(data.Options_VolumeSlider_Colors) ctr_mainFreezeOptionsSliderColors asm("data+14736");
-extern u32 ctr_mainFreezeOptionsEdgeColor asm("sdata_static+1228");
 extern struct RacingWheelData ctr_mainFreezeWheelData[4] asm("data+14428");
 extern struct RaceWheelConfigOption ctr_mainFreezeDeadZoneOptions[4] asm("data+14520");
 extern struct RaceWheelConfigOption ctr_mainFreezeRangeOptions[5] asm("data+14544");

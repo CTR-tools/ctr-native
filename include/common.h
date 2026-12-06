@@ -141,6 +141,24 @@ extern DISPENV blank_debug_DispEnv;
 extern s16 battleSettings[6];
 extern s16 characterIDs_backup[8];
 
+extern s32 randomNumber;
+extern s16 bossPathRequestTimer;
+extern s16 bossPathRequestPhase;
+extern s16 bossJuiceCounter;
+extern s16 battleSetupExpandMenu CTR_PSX_MATCH_SECTION(".data");
+extern s16 battleSetupRowHighlighted CTR_PSX_MATCH_SECTION(".data");
+extern s16 battleSetupWeaponHighlighted CTR_PSX_MATCH_SECTION(".data");
+extern s32 RaceFlag_AnimationType;
+extern s16 RaceFlag_Position;
+extern s16 RaceFlag_TransitionSpeed;
+extern s16 RaceFlag_CanDraw;
+extern s16 RaceFlag_DrawInitialized;
+extern s16 RaceFlag_DrawOrder;
+extern s32 RaceFlag_LoadingTextAnimFrame;
+extern s32 RaceFlag_Transition;
+extern s32 RaceFlag_ElapsedTime;
+extern s32 RaceFlag_CopyLoadStage;
+
 extern s16 CupCompletion_curr[] CTR_PSX_MATCH_SECTION(".data");
 extern s16 CupCompletion_prev[] CTR_PSX_MATCH_SECTION(".data");
 extern s16 UnlockBattleMap[] CTR_PSX_MATCH_SECTION(".data");

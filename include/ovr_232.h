@@ -826,7 +826,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_HINT_MENU_VIEW          D232.hintMenu_boolViewHint
 #define AH_MASK_COOLDOWN           D232.maskCooldown
 #define AH_LOAD_IN_PROGRESS        sdata->load_inProgress
-#define AH_MENU_EDGE_COLOR         sdata->battleSetup_Color_UI_1
 #define AH_BOSS_CHALLENGE_TEXT     data.lng_challenge
 #define AH_LEVEL_METADATA          data.metaDataLEV
 #define AH_WARP_CUPS               data.AdvCups

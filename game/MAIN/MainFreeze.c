@@ -24,9 +24,6 @@ extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 #ifndef MAIN_FREEZE_OPTIONS_SLIDER_COLORS
 #define MAIN_FREEZE_OPTIONS_SLIDER_COLORS data.Options_VolumeSlider_Colors
 #endif
-#ifndef MAIN_FREEZE_OPTIONS_EDGE_COLOR
-#define MAIN_FREEZE_OPTIONS_EDGE_COLOR sdata->battleSetup_Color_UI_1
-#endif
 
 // NOTE(aalhendi): The resident build binds this table to its linked symbol;
 // native uses the shared runtime table directly.
@@ -1188,10 +1185,10 @@ MeasureAudioLabels:
 	{
 #ifdef CTR_NATIVE
 		// NOTE(aalhendi): Stage packed storage as a real Color for native aliasing.
-		Color edgeColor = ColorCode_Load(&MAIN_FREEZE_OPTIONS_EDGE_COLOR);
+		Color edgeColor = ColorCode_Load(&battleSetup_Color_UI_1);
 		const Color *edgeColorPtr = &edgeColor;
 #else
-		const Color *edgeColorPtr = (const Color *)&MAIN_FREEZE_OPTIONS_EDGE_COLOR;
+		const Color *edgeColorPtr = (const Color *)&battleSetup_Color_UI_1;
 #endif
 		RECTMENU_DrawOuterRect_Edge(&rect, edgeColorPtr, 0x20, GAME_TRACKER->backBuffer->otMem.uiOT);
 	}

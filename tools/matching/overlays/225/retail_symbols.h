@@ -59,9 +59,7 @@
 
 // NOTE(aalhendi): Retail passes this packed color by address at this call site.
 // Native copies the resident u32 through its adapter.
-extern Color vb_battleColor asm("sdata_static+1228");
-
-#define VB_BATTLE_COLOR_PTR (&vb_battleColor)
+#define VB_BATTLE_COLOR_PTR ((const Color *)&battleSetup_Color_UI_1)
 #define VB_DRAW_OUTER_RECT  RECTMENU_DrawOuterRect_HighLevel
 #define VB_DRAW_POLY_FT4    DecalHUD_DrawPolyFT4
 

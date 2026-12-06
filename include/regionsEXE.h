@@ -2709,141 +2709,14 @@ struct sData
 	// 8008d41c
 	char s_AnyFile[4];
 
-	// ===================================================
-
-	// 8008d420
-	struct Mempack *PtrMempack; // all good
-
-	// 8008d424
-	// Used to calculate random numbers, like weapon roulette,
-	// see FUN_8003ea28 to understand how it works
-	int randomNumber;
-
-	// 8008d428
-	s16 bossPathRequestTimer;
-
-	s16 bossPathRequestPhase;
-
-	// 8008d42C
-	s16 bossJuiceCounter;
-	s16 padding_8008d42e;
-
-	// 8008d430
-	// -1 for no expansion
-	// or it holds the row
-	// you want to expand
-	s16 battleSetupExpandMenu;
-
-	// 8008d432
-	s16 battleSetupRowHighlighted;
-
-	// 8008d434
-	s16 battleSetupWeaponHighlighted;
-	s16 padding_8008d436;
-
-	// 8008d438 UI color data
-	u32 battleSetup_Color_UI_1;
-	u32 battleSetup_Color_UI_2;
-
-	// 8008d440
-	int RaceFlag_AnimationType;
-
-	// 8008d444
-	s16 RaceFlag_Position;
-
-	// 8008d446
-	s16 RaceFlag_TransitionSpeed;
-
-	// 8008d448
-	s16 RaceFlag_CanDraw;
-
-	// 8008d44a
-	s16 RaceFlag_DrawInitialized;
-
-	// 8008d44c
-	s16 RaceFlag_DrawOrder;
-	s16 padding_8008d44e;
-
-	// 8008d450
-	int RaceFlag_LoadingTextAnimFrame;
-
-	// 8008d454
-	int RaceFlag_Transition;
-
-	// 8008d458
-	int RaceFlag_ElapsedTime;
-
-
-	// 8008d45c
-	int RaceFlag_CopyLoadStage;
-
-	// 8008d460
-	Color DrawSolidBoxData[3];
-
-	char strcatData1_colon[4];
-
-	// 8008d470
-	void *ptrToMemcardBuffer1;
-
-	// 8008d474
-	// pointer to memcard bytes (again?) 800992E4
-	void *ptrToMemcardBuffer2;
-
-	// 2 - NULL
-	// 3 - MC_START_SAVE_MAIN
-	// 4 - NULL
-	// 5 - MC_START_LOAD_GHOST
-	// 6 - MC_START_SAVE_GHOST
-	// 7 - MC_START_LOAD_MAIN
-
-	// 8008d478
-	// MC Start
-	s16 mcStart;
-
-	// 8008d47a (MC_SCREEN)
-	s16 mcScreenText;
-
-	// 8008d47c
-	s16 LoadSave_SpinRateY[4];
-
-	// 8008d484
-	char stringFormat1[8];
-	char stringFormat2[4];
-
-	// 8008d490
-	// grey color (80 80 80)
-	int greyColor;
-
-	// 8008d494
-	// green color (20 c0 20)
-	int greenColor;
-
-	// 8008d498
-	// percent sign in ASCII hex code (0x25)
-	// for drawing adv profile
-	int s_percent_sign;
-
-	// 8008d49c
-	// red color drawn on ghost profile, (a0 a0 00)
-	// when it cannot be selected, due to wrong track
-	int redColor;
-
-	// 8008d4a0
-	int ghostIconColor;
-
-	// 8008d4a4
-	char unk_BeforeTokenMenu[0x8];
-
-	// 8008d4ac
-	char str_underscore[4];
-
 // This prevents the EXE file from getting
 // bloated with zeros, bss gets zero'd from
 // entry function of the game
 #ifndef NO_BSS
 
-	// 8008d4b0..8008d667: extracted to UI_*.c / TakeCupProgress.c / Vector.c / Vehicle/*.c
-	u8 pad_8008d4b0_uiCupVectorVehSdata[0x1b8];
+	// 8008d420..8008d667: extracted to MEMPACK / MixRNG / PickupBots / RaceFlag / RECTMENU / RefreshCard / SelectProfile / SubmitName / UI / TakeCupProgress /
+	// Vector / Vehicle
+	u8 pad_8008d420_tailSdata[0x248];
 
 	// BSS is still addressed by $gp,
 	// so they share SDATA struct,
@@ -3122,13 +2995,8 @@ struct sData
 	// 800992a4
 	char memcardIcon_HeaderGHOST[0x40];
 
-	// 800992E4
-	// literally every byte of memory card,
-	// dumped into RAM, right here
-	char memcardBytes[0x1680];
-
-	// 8009a964..8009aa2f: extracted to RECTMENU.c / MainInit.c / SelectProfile.c
-	u8 pad_8009a964_menuBackupIcons[0xcc];
+	// 800992e4..8009aa2f: extracted to RefreshCard.c / RECTMENU.c / MainInit.c / SelectProfile.c
+	u8 pad_800992e4_memcardBytesMenuIcons[0x174c];
 
 	// 0x8009aa30..0x8009ac00
 	struct MemcardState memcard;

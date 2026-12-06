@@ -71,7 +71,6 @@
 #define AH_HINT_MENU_VIEW          ah_hintMenuView
 #define AH_MASK_COOLDOWN           ah_maskCooldown
 #define AH_LOAD_IN_PROGRESS        ah_loadInProgress
-#define AH_MENU_EDGE_COLOR         ah_menuEdgeColor
 #define AH_BOSS_CHALLENGE_TEXT     ah_bossChallengeText
 #define AH_LEVEL_METADATA          ah_levelMetadata
 #define AH_WARP_CUPS               ah_warpCups
@@ -171,7 +170,6 @@ extern __typeof__(D232.hintMenu_scrollIndex) ah_hintMenuScroll asm("D232+2184");
 extern __typeof__(D232.hintMenu_boolViewHint) ah_hintMenuView asm("D232+2180");
 extern __typeof__(D232.maskCooldown) ah_maskCooldown asm("D232+1042");
 extern __typeof__(sdata->load_inProgress) ah_loadInProgress asm("sdata_static+312");
-extern Color ah_menuEdgeColor asm("sdata_static+1228");
 extern __typeof__(data.lng_challenge) ah_bossChallengeText asm("data+14236");
 extern __typeof__(data.metaDataLEV) ah_levelMetadata asm("data+12512");
 

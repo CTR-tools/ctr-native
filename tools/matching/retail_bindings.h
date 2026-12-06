@@ -234,7 +234,6 @@
 #define MEMCARD_TRANSFER_ICON_HAND ctr_transferIconHand
 
 // --- mempack/retail_symbols.h ---
-#define MEMPACK_ACTIVE mempackActive
 
 // --- music/retail_symbols.h ---
 #define GAME_LEVEL_FX_BANKS           ctr_levelFxBanks
@@ -243,7 +242,6 @@
 
 // --- raceflag/retail_symbols.h ---
 #define RACE_FLAG_LOADING_STAGE raceFlagLoadingStage
-#define RACE_FLAG_CAN_DRAW      raceFlagCanDraw
 #define RACE_FLAG_MATRIX        raceFlagMatrix
 #define RACE_FLAG_WAVE          raceFlagWave
 #define RACE_FLAG_TRIG          raceFlagTrig
@@ -252,21 +250,12 @@
 #define RECTMENU_FONT_HEIGHT      rectMenuFontHeight
 #define RECTMENU_QUIP_PARAMS      rectMenuQuipParams
 #define RECTMENU_QUIP_Y           rectMenuQuipY
-#define RECTMENU_BORDER_NORMAL    rectMenuBorderNormal
-#define RECTMENU_BORDER_ALT       rectMenuBorderAlt
-#define RECTMENU_BOX_COLOR_0      rectMenuBoxColor0
-#define RECTMENU_BOX_COLOR_1      rectMenuBoxColor1
-#define RECTMENU_BOX_COLOR_2      rectMenuBoxColor2
 #define RECTMENU_DRAW_GT4         rectMenuDrawGT4
 
 // --- refresh-card-unknown3/retail_symbols.h ---
-#define REFRESHCARD_SCREEN_TEXT      ctr_refreshCardScreenText
-#define REFRESHCARD_MC_START         ctr_refreshCardStart
 #define REFRESHCARD_SLOTS_ICON       ctr_refreshCardSlotsIcon
 
 // --- select-profile-all/retail_symbols.h ---
-#define SELECT_PROFILE_MEMCARD_BUFFER       ctr_selectProfileMemcardBuffer
-#define SELECT_PROFILE_MESSAGE_RECT_BYTES   ctr_selectProfileMessageRectBytes
 #define SELECT_PROFILE_FONT_HEIGHT          ctr_selectProfileFontHeight
 #define SELECT_PROFILE_MESSAGE_SCREENS      ctr_selectProfileMessageScreens
 #define SELECT_PROFILE_GHOST_TEXT           ctr_selectProfileGhostText
@@ -277,29 +266,18 @@
 #define SELECT_PROFILE_MENU_SAVE_GAME       ctr_selectProfileMenuSaveGame
 
 // --- select-profile-support/retail_symbols.h ---
-#define SELECT_PROFILE_PADDED_FORMAT        ctr_selectProfilePaddedFormat
-#define SELECT_PROFILE_INTEGER_FORMAT       ctr_selectProfileIntegerFormat
-#define SELECT_PROFILE_SPIN_RATE            ctr_selectProfileSpinRate
 #define SELECT_PROFILE_LOAD_SAVE_META       ctr_selectProfileLoadSaveMeta
 #define SELECT_PROFILE_MENU_GREEN_LOAD_SAVE ctr_selectProfileMenuGreenLoadSave
 #define SELECT_PROFILE_SPIN_OFFSET          ctr_selectProfileSpinOffset
 #define SELECT_PROFILE_INSTANCE_NAME        ctr_selectProfileInstanceName
-#define SELECT_PROFILE_RED_COLOR            ctr_selectProfileRedColor
-#define SELECT_PROFILE_GHOST_COLOR          ctr_selectProfileGhostColor
-#define SELECT_PROFILE_GREY_COLOR           ctr_selectProfileGreyColor
-#define SELECT_PROFILE_GREEN_COLOR          ctr_selectProfileGreenColor
-#define SELECT_PROFILE_PERCENT_TEXT         ((char *)&ctr_selectProfilePercentText)
 #define SELECT_PROFILE_MENU_ADVENTURE       ctr_selectProfileMenuAdventure
 #define SELECT_PROFILE_MENU_GHOST           ctr_selectProfileMenuGhost
 #define SELECT_PROFILE_MENU_WARNING         ctr_selectProfileMenuWarning
 #define SELECT_PROFILE_MENU_OVERWRITE       ctr_selectProfileMenuOverwrite
-#define SELECT_PROFILE_SCREEN_TEXT          ctr_selectProfileScreenText
 
 // --- submit-name/retail_symbols.h ---
 #define SUBMIT_NAME_UNICODE        ctr_submitNameUnicode
 #define SUBMIT_NAME_SOUND_INDEX    ctr_submitNameSoundIndex
-#define SUBMIT_NAME_EDGE_COLOR     ctr_submitNameEdgeColor
-#define SUBMIT_NAME_UNDERSCORE     ctr_submitNameUnderscore
 #define SUBMIT_NAME_MENU_GHOST     ctr_submitNameMenuGhost
 #define SUBMIT_NAME_MENU_ADVENTURE ctr_submitNameMenuAdventure
 
@@ -406,7 +384,6 @@ extern u8 ctr_sdata_matrixToRotInitialAxis[8] asm("sdata_static+152");
 extern u8 ctr_sdata_matrixToRotNextAxis[8] asm("sdata_static+160");
 extern char *ctr_sdata_PausePtrsVRAM[6] asm("sdata_static+172");
 extern s16 ctr_sdata_pause_state;
-extern u32 ctr_sdata_battleSetup_Color_UI_1 asm("sdata_static+1228");
 extern b8 ctr_loadQueueReady asm("308($28)");
 extern s32 ctr_loadVramFinished asm("316($28)");
 // NOTE(aalhendi): An unspecified extent keeps the FILE allocation label
@@ -663,7 +640,6 @@ extern __typeof__(data.memcardIcon_PsyqHand) ctr_transferIconHand asm("data+1996
 // --- mempack/retail_symbols.h ---
 // NOTE(aalhendi): Retail addresses the active pointer as an individual
 // small-data global, preserving GCC's alias analysis.
-extern struct Mempack *mempackActive;
 
 // --- music/retail_symbols.h ---
 extern u8 ctr_levelFxBanks[0x20] asm("data+12204");
@@ -676,7 +652,6 @@ extern volatile u16 *psxSpuSdkRegs asm("data+47636");
 
 // --- raceflag/retail_symbols.h ---
 extern s32 raceFlagLoadingStage asm("sdata_static+396");
-extern b16 raceFlagCanDraw;
 extern MATRIX raceFlagMatrix asm("data+20768");
 extern s32 raceFlagWave[5] asm("data+20800");
 extern struct TrigTable raceFlagTrig[0x400] asm("data+15360");
@@ -685,11 +660,6 @@ extern struct TrigTable raceFlagTrig[0x400] asm("data+15360");
 extern s16 rectMenuFontHeight[FONT_NUM] asm("data+6600");
 extern s16 rectMenuQuipParams[8] asm("data+20820");
 extern s16 rectMenuQuipY[4] asm("data+20828");
-extern u32 rectMenuBorderNormal asm("sdata_static+1228");
-extern u32 rectMenuBorderAlt asm("sdata_static+1232");
-extern Color rectMenuBoxColor0 asm("sdata_static+1268");
-extern Color rectMenuBoxColor1 asm("sdata_static+1272");
-extern Color rectMenuBoxColor2 asm("sdata_static+1276");
 
 // NOTE(aalhendi): This wrapper zero-extends the byte transparency and sign-extends
 // the short scale into caller-wide arguments; DecalHUD consumes their low bits.
@@ -699,14 +669,10 @@ extern void rectMenuDrawGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMe
 // --- refresh-card-unknown3/retail_symbols.h ---
 // NOTE(aalhendi): Individual resident symbols preserve GCC 2.8.1 GP scheduling.
 // These aliases use the shared storage widths; they define no new storage.
-extern s16 ctr_refreshCardScreenText asm("1294($28)");
-extern s16 ctr_refreshCardStart asm("1292($28)");
 extern u8 ctr_refreshCardSlotsIcon[0x38] asm("data+20568");
 
 // --- select-profile-all/retail_symbols.h ---
 // NOTE(aalhendi): These typed aliases name canonical storage and define no data.
-extern void *ctr_selectProfileMemcardBuffer asm("1288($28)");
-extern char ctr_selectProfileMessageRectBytes[] asm("sdata_static+1336");
 extern s16 ctr_selectProfileFontHeight[4] asm("data+6600");
 extern s32 ctr_selectProfileMessageScreens[10] asm("data+20836");
 extern s16 ctr_selectProfileGhostText[4] asm("data+21364");
@@ -719,9 +685,6 @@ extern struct RectMenu ctr_selectProfileMenuSaveGame asm("data+20680");
 // --- select-profile-support/retail_symbols.h ---
 // NOTE(aalhendi): These aliases name existing resident storage. Incomplete
 // format-string bounds keep their addresses out of GCC's small-data class.
-extern char ctr_selectProfilePaddedFormat[] asm("sdata_static+1304");
-extern char ctr_selectProfileIntegerFormat[] asm("sdata_static+1312");
-extern s16 ctr_selectProfileSpinRate[4] asm("sdata_static+1296");
 extern __typeof__(data.MetaDataLoadSave) ctr_selectProfileLoadSaveMeta asm("data+21188");
 
 extern struct RectMenu ctr_selectProfileMenuGreenLoadSave asm("data+20924");
@@ -729,26 +692,18 @@ extern struct RectMenu ctr_selectProfileMenuGreenLoadSave asm("data+20924");
 // canonical storage remains char[16] for the name and s16[4] for the spin offsets.
 extern char ctr_selectProfileInstanceName[] asm("rdata+5696");
 extern s16 ctr_selectProfileSpinOffset[] asm("data+21356");
-extern s32 ctr_selectProfileRedColor asm("sdata_static+1328");
-extern s32 ctr_selectProfileGhostColor asm("sdata_static+1332");
-extern s32 ctr_selectProfileGreyColor asm("sdata_static+1316");
-extern s32 ctr_selectProfileGreenColor asm("sdata_static+1320");
-extern s32 ctr_selectProfilePercentText asm("sdata_static+1324");
 
 // NOTE(aalhendi): Typed names for existing storage; these aliases define no storage.
 extern struct RectMenu ctr_selectProfileMenuAdventure asm("data+20968");
 extern struct RectMenu ctr_selectProfileMenuGhost asm("data+21012");
 extern struct RectMenu ctr_selectProfileMenuWarning asm("data+21056");
 extern struct RectMenu ctr_selectProfileMenuOverwrite asm("data+21392");
-extern s16 ctr_selectProfileScreenText asm("1294($28)");
 
 // --- submit-name/retail_symbols.h ---
 // NOTE(aalhendi): These aliases name canonical resident storage and define no data.
 extern __typeof__(data.unicodeAscii) ctr_submitNameUnicode asm("data+21492");
 extern __typeof__(data.soundIndexArray) ctr_submitNameSoundIndex asm("data+21572");
-extern __typeof__(sdata->battleSetup_Color_UI_1) ctr_submitNameEdgeColor asm("sdata_static+1228");
 // NOTE(aalhendi): Incomplete bounds preserve the address scheduling of this char[4] field.
-extern char ctr_submitNameUnderscore[] asm("sdata_static+1344");
 extern __typeof__(data.menuGhostSelection) ctr_submitNameMenuGhost asm("data+21012");
 extern __typeof__(data.menuFourAdvProfiles) ctr_submitNameMenuAdventure asm("data+20968");
 

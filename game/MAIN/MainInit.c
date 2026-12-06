@@ -1,6 +1,15 @@
 #include <common.h>
 
 u32 doorAccessFlags CTR_PSX_MATCH_SECTION(".bss.doorAccessFlags") = 0;
+s16 battleSetupExpandMenu CTR_PSX_MATCH_SECTION(".data.battleSetupExpandMenu") = -1;
+s16 battleSetupRowHighlighted CTR_PSX_MATCH_SECTION(".data.battleSetupRowHighlighted") = 5;
+s16 battleSetupWeaponHighlighted CTR_PSX_MATCH_SECTION(".data.battleSetupWeaponHighlighted") = 0;
+u32 battleSetup_Color_UI_1 CTR_PSX_MATCH_SECTION(".data.battleSetup_Color_UI_1") = 0x405000;
+u32 battleSetup_Color_UI_2 CTR_PSX_MATCH_SECTION(".data.battleSetup_Color_UI_2") = 0x60A000;
+Color DrawSolidBoxColor0 CTR_PSX_MATCH_SECTION(".data.DrawSolidBoxColor0") = COLOR_CODE_PACKED_INIT(0);
+Color DrawSolidBoxColor1 CTR_PSX_MATCH_SECTION(".data.DrawSolidBoxColor1") = COLOR_CODE_PACKED_INIT(0xc0c0c0);
+Color DrawSolidBoxColor2 CTR_PSX_MATCH_SECTION(".data.DrawSolidBoxColor2") = COLOR_CODE_PACKED_INIT(0);
+char strcatData1_colon[4] CTR_PSX_MATCH_SECTION(".data.strcatData1_colon") = ":";
 struct Instance *instMaskHints3D CTR_PSX_MATCH_SECTION(".bss.instMaskHints3D") = NULL;
 s16 advCharSelectIndex_curr CTR_PSX_MATCH_SECTION(".bss.advCharSelectIndex_curr") = 0;
 s16 advCharSelectIndex_prev CTR_PSX_MATCH_SECTION(".bss.advCharSelectIndex_prev") = 0;

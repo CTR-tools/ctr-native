@@ -237,14 +237,10 @@
 #define MM_BATTLE_WEAPON_ENABLED_COLOR                   (D230.battleWeaponEnabledColor)
 #define MM_BATTLE_WEAPON_DISABLED_COLOR                  (D230.battleWeaponDisabledColor)
 #define MM_BATTLE_WEAPON_PANEL_COLOR                     (D230.battleWeaponPanelColor)
-#define MM_BATTLE_EXPAND_MENU                            (sdata_static.battleSetupExpandMenu)
 #define MM_BATTLE_EXPAND_MENU_ASM_NAME                   ""
-#define MM_BATTLE_ROW_HIGHLIGHTED                        (sdata_static.battleSetupRowHighlighted)
 #define MM_BATTLE_ROW_HIGHLIGHTED_ASM_NAME               ""
 #define MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET            0
-#define MM_BATTLE_ROW_HIGHLIGHTED_UPDATE                 (sdata_static.battleSetupRowHighlighted)
-#define MM_BATTLE_ROW_HIGHLIGHTED_UNSIGNED               ((u16)sdata_static.battleSetupRowHighlighted)
-#define MM_BATTLE_WEAPON_HIGHLIGHTED                     (sdata_static.battleSetupWeaponHighlighted)
+#define MM_BATTLE_ROW_HIGHLIGHTED_UPDATE                 battleSetupRowHighlighted
 #define MM_BATTLE_WEAPON_HIGHLIGHTED_PAGE_OFFSET         0
 #define MM_HIGHSCORE_MENU                                (D230.menuHighScore)
 #define MM_HIGHSCORE_TARGET_TRACK                        (D230.highScoreSelection.targetTrack)

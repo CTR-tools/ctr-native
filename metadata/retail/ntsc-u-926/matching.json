@@ -464,7 +464,7 @@
       {"source": "game/QueueLoadTrack.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/RECTMENU.c", "compiler_flags": ["-O2", "-G4", "-msoft-float", "-ffunction-sections"], "forced_includes": ["tools/matching/retail_bindings.h"], "small_data_limit": 4},
       {"source": "game/RaceConfig.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
-      {"source": "game/RaceFlag.c", "compiler_flags": ["-O2", "-G8", "-msoft-float", "-fno-cse-skip-blocks", "-ffunction-sections"], "forced_includes": ["tools/matching/retail_bindings.h"]},
+      {"source": "game/RaceFlag.c", "compiler_flags": ["-O2", "-G8", "-msoft-float", "-fno-cse-skip-blocks", "-ffunction-sections"], "forced_includes": ["tools/matching/retail_bindings.h"], "maspsx_force_g0": true},
       {"source": "game/RefreshCard.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       "game/RenderBucket/RenderBucket_08_InitDepthGTE.c",
       "game/RenderBucket/RenderBucket_CopyDispatchTables.c",

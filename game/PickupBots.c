@@ -1,5 +1,9 @@
 #include <common.h>
 
+s16 bossPathRequestTimer CTR_PSX_MATCH_SECTION(".sdata.bossPathRequestTimer") = 0;
+s16 bossPathRequestPhase CTR_PSX_MATCH_SECTION(".sdata.bossPathRequestPhase") = 0;
+s16 bossJuiceCounter CTR_PSX_MATCH_SECTION(".sdata.bossJuiceCounter") = 0;
+
 void PickupBots_Init(void)
 {
 	u16 hub;
@@ -308,7 +312,7 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 				s16 preservedThrow = -1;
 
 				if (((bossMeta->weaponType == BOSS_WEAPON_ENCODED_POTION) || (bossMeta->weaponType == BOSS_WEAPON_ENCODED_TNT)) &&
-				    (sdata->bossJuiceCounter == PICKUPBOTS_BOSS_JUICE_COUNTER_MAX))
+				    (bossJuiceCounter == PICKUPBOTS_BOSS_JUICE_COUNTER_MAX))
 				{
 					preservedThrow = bossMeta->throwFlag;
 				}
@@ -330,7 +334,7 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 				s16 preservedThrow = -1;
 
 				if (((bossMeta->weaponType == BOSS_WEAPON_ENCODED_POTION) || (bossMeta->weaponType == BOSS_WEAPON_ENCODED_TNT)) &&
-				    (sdata->bossJuiceCounter == PICKUPBOTS_BOSS_JUICE_COUNTER_MAX))
+				    (bossJuiceCounter == PICKUPBOTS_BOSS_JUICE_COUNTER_MAX))
 				{
 					preservedThrow = bossMeta->throwFlag;
 				}
@@ -349,8 +353,8 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 
 	if (bossMeta->pathChangeDisabled == 0)
 	{
-		s16 pathTimer = sdata->bossPathRequestTimer;
-		u16 pathTimerUnsigned = sdata->bossPathRequestTimer;
+		s16 pathTimer = bossPathRequestTimer;
+		u16 pathTimerUnsigned = *(volatile u16 *)&bossPathRequestTimer;
 
 		if (pathTimer == PICKUPBOTS_BOSS_PATH_REQUEST_FRAMES)
 		{
@@ -359,7 +363,7 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 				goto PathRequestDone;
 			}
 
-			if (sdata->bossPathRequestPhase != 0)
+			if (bossPathRequestPhase != 0)
 			{
 				if (boss->botData.botPath == 0)
 				{
@@ -369,9 +373,9 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 				{
 					u32 flags = boss->botData.botFlags;
 					boss->botData.desiredPath_BossOnly = 2;
-					sdata->bossPathRequestTimer = 0;
+					bossPathRequestTimer = 0;
 					// NOTE(aalhendi): Keep this reset before the shared flag-store tail.
-					*(volatile s16 *)&sdata->bossPathRequestPhase = 0;
+					*(volatile s16 *)&bossPathRequestPhase = 0;
 					boss->botData.botFlags = flags | BOT_FLAG_BOSS_PATH_REQUESTED;
 				}
 				goto PathRequestDone;
@@ -386,7 +390,7 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 		{
 			u32 flags = *(volatile u32 *)&boss->botData.botFlags;
 			boss->botData.desiredPath_BossOnly = 1;
-			sdata->bossPathRequestTimer = 0;
+			bossPathRequestTimer = 0;
 			boss->botData.botFlags = flags | BOT_FLAG_BOSS_PATH_REQUESTED;
 		}
 			goto PathRequestDone;
@@ -401,15 +405,15 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 			{
 				u32 flags = *(volatile u32 *)&boss->botData.botFlags;
 				boss->botData.desiredPath_BossOnly = 0;
-				sdata->bossPathRequestTimer = 0;
-				sdata->bossPathRequestPhase = path;
+				bossPathRequestTimer = 0;
+				bossPathRequestPhase = path;
 				boss->botData.botFlags = flags | BOT_FLAG_BOSS_PATH_REQUESTED;
 			}
 		}
 		}
 		else if ((boss->botData.botFlags & BOT_FLAG_BOSS_PATH_REQUESTED) == 0)
 		{
-			sdata->bossPathRequestTimer = pathTimerUnsigned + 1;
+			bossPathRequestTimer = pathTimerUnsigned + 1;
 		}
 
 	PathRequestDone:;
@@ -459,8 +463,8 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 			goto BossJuiceNoRandom;
 		}
 
-		juiceCounter = sdata->bossJuiceCounter;
-		juiceCounterUnsigned = sdata->bossJuiceCounter;
+		juiceCounter = bossJuiceCounter;
+		juiceCounterUnsigned = *(volatile u16 *)&bossJuiceCounter;
 		if (juiceCounter < PICKUPBOTS_BOSS_JUICE_COUNTER_MAX)
 		{
 			goto BossJuiceIncrement;
@@ -494,7 +498,7 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 				counter = PICKUPBOTS_BOSS_JUICE_COUNTER_MAX;
 				newJuice |= BOSS_WEAPON_JUICED;
 				bossMeta->throwFlag = weaponID;
-				sdata->bossJuiceCounter = counter;
+				bossJuiceCounter = counter;
 				bossMeta->juiceFlag = newJuice;
 				goto BossJuiceDone;
 			}
@@ -504,14 +508,14 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 			if ((juiceFlag & BOSS_WEAPON_JUICED) == 0)
 			{
 				bossMeta->juiceFlag = juiceFlag | BOSS_WEAPON_JUICED;
-				*(volatile s16 *)&sdata->bossJuiceCounter = PICKUPBOTS_BOSS_JUICE_COUNTER_MAX;
+				*(volatile s16 *)&bossJuiceCounter = PICKUPBOTS_BOSS_JUICE_COUNTER_MAX;
 				weaponID = PICKUPBOTS_ITEM_TNT;
 				goto BossJuiceDone;
 			}
 
 			weaponID = PICKUPBOTS_ITEM_BOMB;
 			bossMeta->juiceFlag = juiceFlag & ~BOSS_WEAPON_JUICED;
-			sdata->bossJuiceCounter = 0;
+			bossJuiceCounter = 0;
 			goto BossJuiceDone;
 		}
 		else if (bossMeta->weaponType == BOSS_WEAPON_ENCODED_POTION)
@@ -522,7 +526,7 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 			{
 				u16 currentJuice = *(volatile u16 *)&bossMeta->juiceFlag;
 				bossMeta->throwFlag = BOSS_WEAPON_NORMAL;
-				sdata->bossJuiceCounter = PICKUPBOTS_BOSS_JUICE_COUNTER_MAX;
+				bossJuiceCounter = PICKUPBOTS_BOSS_JUICE_COUNTER_MAX;
 				bossMeta->juiceFlag = currentJuice | BOSS_WEAPON_JUICED;
 				goto BossJuiceDone;
 			}
@@ -543,17 +547,17 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 			// reaches this block outside the compiler's C control-flow graph.
 			resetJuice = *(volatile u16 *)&bossMeta->juiceFlag;
 			bossMeta->throwFlag = BOSS_WEAPON_THROW;
-			sdata->bossJuiceCounter = 0;
+			bossJuiceCounter = 0;
 			bossMeta->juiceFlag = resetJuice & ~BOSS_WEAPON_JUICED;
 		}
 		goto BossJuiceDone;
 
 BossJuiceIncrement:
-		*(volatile s16 *)&sdata->bossJuiceCounter = juiceCounterUnsigned + 1;
-		goto BossJuiceDone;
+	*(volatile s16 *)&bossJuiceCounter = juiceCounterUnsigned + 1;
+	goto BossJuiceDone;
 
 	BossJuiceNoRandom:
-		sdata->bossJuiceCounter = 0;
+		bossJuiceCounter = 0;
 	}
 
 BossJuiceDone:
@@ -608,9 +612,9 @@ BossJuiceDone:
 			VehPickupItem_ShootNow(boss, (s16)weaponID, (s16)weaponFlags);
 
 			if ((boss->heldItemID == PICKUPBOTS_ITEM_TNT) && (bossMeta->throwFlag == BOSS_WEAPON_NORMAL) &&
-			    (sdata->bossJuiceCounter != PICKUPBOTS_BOSS_JUICE_COUNTER_MAX))
+			    (bossJuiceCounter != PICKUPBOTS_BOSS_JUICE_COUNTER_MAX))
 			{
-				sdata->bossJuiceCounter = PICKUPBOTS_BOSS_JUICE_COUNTER_MAX;
+				bossJuiceCounter = PICKUPBOTS_BOSS_JUICE_COUNTER_MAX;
 			}
 		}
 

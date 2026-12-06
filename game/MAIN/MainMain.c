@@ -62,7 +62,7 @@ static struct NativeReplaySchedulerFrameInfo MainReplayScheduler_FrameInfo(struc
 	info.mainGameState = sdata->mainGameState;
 	info.loadingStage = sdata->Loading.stage;
 	info.levelID = gGT->levelID;
-	info.mixRandomNumber = (u32)sdata->randomNumber;
+	info.mixRandomNumber = (u32)randomNumber;
 	info.audioRNG = sdata->audioRNG;
 	info.deadcoed0 = (u32)gGT->deadcoed_struct.state0;
 	info.deadcoed1 = (u32)gGT->deadcoed_struct.state1;

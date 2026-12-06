@@ -105,7 +105,7 @@ title_selected:
 	                   (s16)((u16)pushBuffer->rect.x + (((s32)((u32)(u16)pushBuffer->rect.w << 16)) >> 17)),
 	                   (s16)((u16)pushBuffer->rect.y + (u16)pushBuffer->rect.h + levelTitleOffset), FONT_BIG, JUSTIFY_CENTER | ORANGE);
 
-	color = ColorCode_Load(&GAME_SDATA_NAME(battleSetup_Color_UI_1));
+	color = ColorCode_Load(&battleSetup_Color_UI_1);
 	dividerTopOffset = titleTransition - UI_RACE_START_DIVIDER_TOP_Y_OFFSET;
 	rect.x = pushBuffer->rect.x;
 	rect.y = (u16)pushBuffer->rect.y - dividerTopOffset;
