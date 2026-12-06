@@ -355,6 +355,25 @@ void NativePgxp_InvalidateTransform(int reg)
 	}
 }
 
+int NativePgxp_TransformPrecise(int mx, int cv, const double *input, double *result)
+{
+	if ((mx >= 3) || (cv >= 3) || !s_pgxpRotationValid[mx] || !s_pgxpTranslationValid[cv])
+	{
+		return 0;
+	}
+
+	const double *rotation = s_pgxpTransformBanks[mx].preciseRotation;
+	const double *translation = s_pgxpTransformBanks[cv].preciseTranslation;
+	for (int row = 0; row < 3; row++)
+	{
+		const double *r = &rotation[row * 3];
+
+		result[row] = r[0] * input[0] + r[1] * input[1] + r[2] * input[2] + translation[row] * 4096.0;
+	}
+
+	return 1;
+}
+
 void NativePgxp_Transform(int mx, int cv, const double *rotation, const double *translation, const double *input, double *result)
 {
 	for (int row = 0; row < 3; row++)

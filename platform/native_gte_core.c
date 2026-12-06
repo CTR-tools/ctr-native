@@ -380,8 +380,6 @@ internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx, int lm)
 		// through the same matrix.
 		double input[3];
 		double result[3];
-		const double rotation[9] = {C2_R11, C2_R12, C2_R13, C2_R21, C2_R22, C2_R23, C2_R31, C2_R32, C2_R33};
-		const double translation[3] = {C2_TRX, C2_TRY, C2_TRZ};
 
 		input[0] = (double)vx;
 		input[1] = (double)vy;
@@ -390,7 +388,13 @@ internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx, int lm)
 		{
 			NativePgxp_GteGetInput(idx, (s16)vx, (s16)vy, (s16)vz, input);
 		}
-		NativePgxp_Transform(0, 0, rotation, translation, input, result);
+		if (!NativePgxp_TransformPrecise(0, 0, input, result))
+		{
+			const double rotation[9] = {C2_R11, C2_R12, C2_R13, C2_R21, C2_R22, C2_R23, C2_R31, C2_R32, C2_R33};
+			const double translation[3] = {C2_TRX, C2_TRY, C2_TRZ};
+
+			NativePgxp_Transform(0, 0, rotation, translation, input, result);
+		}
 
 		GTE_PgxpRotTransPers(result[0], result[1], result[2], (u32)h_over_sz3, lm);
 	}
