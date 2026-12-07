@@ -574,43 +574,71 @@ static inline void FullScreenMenu_DrawTextListRow(const void *context, int row, 
 	FullScreenMenu_DrawRowLabel(labels[row], y, ot);
 }
 
-// Scrollbar over the right edge of the frame, shown only when the list does not fit.
-// The thumb covers the visible window of `total` entries starting at `first`.
+// ================= scrollbar =================
+//
+// Shown only when a list has more entries than fit. The thumb is the font's orange gradient,
+// the track is dark grey, and a black outline surrounds both.
 #define FULLSCREEN_MENU_SCROLLBAR_WIDTH 3
-#define FULLSCREEN_MENU_SCROLLBAR_MIN_THUMB 6
-// The frame extends this far past the content on each side; the bar covers the frame's right border.
+#define FULLSCREEN_MENU_SCROLLBAR_OUTLINE 1
+#define FULLSCREEN_MENU_SCROLLBAR_MIN_THUMB_HEIGHT 6
+// The frame extends this far past the content on each side.
 #define FULLSCREEN_MENU_FRAME_MARGIN 6
 
-static void FullScreenMenu_DrawScrollbar(int first, int visible, int total, int visibleRows, uint32_t *ot)
+static const Color s_scrollbarTrackColor = COLOR_CODE_PACKED_INIT(0x303030);
+static const Color s_scrollbarOutlineColor = COLOR_CODE_PACKED_INIT(0x000000);
+
+// Draws a scrollbar whose track fills `bounds`. The thumb covers the `visibleCount` entries
+// shown out of `totalCount`, starting at `firstVisible`.
+static void FullScreenMenu_DrawScrollbarInRect(const RECT *bounds, int firstVisible, int visibleCount, int totalCount,
+                                               uint32_t *ot)
 {
-	if (total <= visible)
+	if (totalCount <= visibleCount)
 	{
 		return;
 	}
 
-	struct PrimMem *primMem = &sdata->gGT->backBuffer->primMem;
-	const int trackHeight = visibleRows * FULLSCREEN_MENU_ROW_SPACING;
-	int thumbHeight = trackHeight * visible / total;
-	if (thumbHeight < FULLSCREEN_MENU_SCROLLBAR_MIN_THUMB)
+	int thumbHeight = bounds->h * visibleCount / totalCount;
+	if (thumbHeight < FULLSCREEN_MENU_SCROLLBAR_MIN_THUMB_HEIGHT)
 	{
-		thumbHeight = FULLSCREEN_MENU_SCROLLBAR_MIN_THUMB;
+		thumbHeight = FULLSCREEN_MENU_SCROLLBAR_MIN_THUMB_HEIGHT;
 	}
-	const int x = FULLSCREEN_MENU_CONTENT_X + FULLSCREEN_MENU_CONTENT_W + FULLSCREEN_MENU_FRAME_MARGIN -
-	              FULLSCREEN_MENU_SCROLLBAR_WIDTH;
-	const int top = FullScreenMenu_RowY(0, visibleRows) - 2;
-	const int thumbY = top + (trackHeight - thumbHeight) * first / (total - visible);
-	RECT thumb = {.x = (s16)x, .y = (s16)thumbY, .w = FULLSCREEN_MENU_SCROLLBAR_WIDTH, .h = (s16)thumbHeight};
-	RECT track = {.x = (s16)x, .y = (s16)top, .w = FULLSCREEN_MENU_SCROLLBAR_WIDTH, .h = (s16)trackHeight};
-	RECT outline = {.x = (s16)(x - 1), .y = (s16)(top - 1), .w = FULLSCREEN_MENU_SCROLLBAR_WIDTH + 2, .h = (s16)(trackHeight + 2)};
-	const Color *orange = (const Color *)data.ptrColor[ORANGE];
-	const Color gradientTop = ColorCode_Load(&orange[0]);
-	const Color gradientBottom = ColorCode_Load(&orange[2]);
-	const Color trackRgb = {.r = 0x30, .g = 0x30, .b = 0x30};
-	const Color outlineRgb = {.r = 0, .g = 0, .b = 0};
+	const int hiddenCount = totalCount - visibleCount;
+	const int thumbTravel = bounds->h - thumbHeight;
 
-	CTR_Box_DrawGradientBox(&thumb, &gradientTop, &gradientBottom, ot, primMem);
-	CTR_Box_DrawSolidBox(&track, &trackRgb, ot, primMem);
-	CTR_Box_DrawSolidBox(&outline, &outlineRgb, ot, primMem);
+	RECT track = *bounds;
+	RECT thumb = *bounds;
+	thumb.y = (s16)(bounds->y + thumbTravel * firstVisible / hiddenCount);
+	thumb.h = (s16)thumbHeight;
+	RECT outline = {
+		.x = (s16)(bounds->x - FULLSCREEN_MENU_SCROLLBAR_OUTLINE),
+		.y = (s16)(bounds->y - FULLSCREEN_MENU_SCROLLBAR_OUTLINE),
+		.w = (s16)(bounds->w + 2 * FULLSCREEN_MENU_SCROLLBAR_OUTLINE),
+		.h = (s16)(bounds->h + 2 * FULLSCREEN_MENU_SCROLLBAR_OUTLINE),
+	};
+
+	const Color *fontGradient = (const Color *)data.ptrColor[ORANGE];
+	const Color thumbTop = ColorCode_Load(&fontGradient[0]);
+	const Color thumbBottom = ColorCode_Load(&fontGradient[2]);
+	struct PrimMem *primMem = &sdata->gGT->backBuffer->primMem;
+
+	// Submitted top layer first: within a slot the last primitive is drawn first.
+	CTR_Box_DrawGradientBox(&thumb, &thumbTop, &thumbBottom, ot, primMem);
+	CTR_Box_DrawSolidBox(&track, &s_scrollbarTrackColor, ot, primMem);
+	CTR_Box_DrawSolidBox(&outline, &s_scrollbarOutlineColor, ot, primMem);
+}
+
+// The scrollbar of a full-screen list, over the frame's right border. `listRows` is how many
+// rows the list occupies on screen, which sets the track's height.
+static void FullScreenMenu_DrawScrollbar(int firstVisible, int visibleCount, int totalCount, int listRows, uint32_t *ot)
+{
+	const RECT bounds = {
+		.x = FULLSCREEN_MENU_CONTENT_X + FULLSCREEN_MENU_CONTENT_W + FULLSCREEN_MENU_FRAME_MARGIN - FULLSCREEN_MENU_SCROLLBAR_WIDTH,
+		.y = (s16)(FullScreenMenu_RowY(0, listRows) - 2),
+		.w = FULLSCREEN_MENU_SCROLLBAR_WIDTH,
+		.h = (s16)(listRows * FULLSCREEN_MENU_ROW_SPACING),
+	};
+
+	FullScreenMenu_DrawScrollbarInRect(&bounds, firstVisible, visibleCount, totalCount, ot);
 }
 
 static void FullScreenMenu_DrawRows(const struct FullScreenMenu_Scroll *scroll, int numRows, int selected,

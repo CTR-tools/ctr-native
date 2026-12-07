@@ -10,6 +10,11 @@
 // A character confirmed by another player: dimmed and not selectable.
 static const Color s_expandedTakenColor = COLOR_CODE_PACKED_INIT(0x404040);
 
+enum
+{
+	MM_CHARACTERS_EXPANDED_SCROLLBAR_GAP = 5,
+};
+
 struct MM_CharactersExpandedLayout
 {
 	SVec2 windowPos[MM_CHARACTER_SELECT_MAX_PLAYERS];
@@ -489,6 +494,25 @@ static void MM_CharactersExpanded_DrawHighlight(int playerIndex, const struct MM
 	MM_DRAW_SOLID_BOX_WITH_PRIM_MEM(&rect, &color, gGT->backBuffer->otMem.uiOT, &gGT->backBuffer->primMem);
 }
 
+// Scrollbar right of the grid, when its rows do not all fit.
+static void MM_CharactersExpanded_DrawScrollbar(const struct MM_CharactersExpandedGrid *grid,
+                                               const struct MM_CharactersExpandedView *view)
+{
+	const struct MM_CharactersExpandedLayout *layout = grid->layout;
+	RECT lastColumn = MM_CharactersExpanded_CellRect(grid, layout->columns - 1, view->firstRow);
+	Widescreen_CompressRect(&lastColumn);
+	const RECT bounds = {
+		.x = (s16)(lastColumn.x + lastColumn.w + MM_CHARACTERS_EXPANDED_SCROLLBAR_GAP),
+		.y = (s16)grid->originY,
+		.w = FULLSCREEN_MENU_SCROLLBAR_WIDTH,
+		.h = (s16)((layout->visibleRows - 1) * layout->rowStep + grid->cellH),
+	};
+	const int totalRows = (view->count + layout->columns - 1) / layout->columns;
+
+	FullScreenMenu_DrawScrollbarInRect(&bounds, view->firstRow, layout->visibleRows, totalRows,
+	                                   GAME_TRACKER->backBuffer->otMem.uiOT);
+}
+
 // Submitted top layer first: within a UI slot the last primitive is drawn first.
 static void MM_CharactersExpanded_DrawGrid(int playerIndex)
 {
@@ -498,6 +522,7 @@ static void MM_CharactersExpanded_DrawGrid(int playerIndex)
 	int end = first + grid.layout->visibleRows * grid.layout->columns;
 	if (end > view.count) { end = view.count; }
 
+	MM_CharactersExpanded_DrawScrollbar(&grid, &view);
 	MM_CharactersExpanded_DrawCursor(playerIndex, &grid, &view);
 	MM_CharactersExpanded_DrawIcons(playerIndex, &grid, &view, first, end);
 	MM_CharactersExpanded_DrawHighlight(playerIndex, &grid, &view);
