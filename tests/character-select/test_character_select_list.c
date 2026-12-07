@@ -26,7 +26,7 @@ static struct CharacterSelectList MakeList(int count, int columns, int visibleRo
 
 static void TestWrap(void)
 {
-	CTR_TEST_SECTION("navigation wraps within rows and columns");
+	CTR_TEST_SECTION("navigation wraps within rows and over rows");
 	struct CharacterSelectList list = MakeList(TEST_LIST_COUNT, TEST_LIST_COLUMNS, 3);
 	CTR_TEST_CHECK(CharacterSelectList_Rows(&list) == 4, "an incomplete last row still counts as a row");
 	CTR_TEST_CHECK(CharacterSelectList_Move(&list, 0, CHARACTER_SELECT_DIR_LEFT) == TEST_LIST_COLUMNS - 1 &&
@@ -38,9 +38,12 @@ static void TestWrap(void)
 	CTR_TEST_CHECK(CharacterSelectList_Move(&list, 1, CHARACTER_SELECT_DIR_UP) == 25 &&
 	               CharacterSelectList_Move(&list, 25, CHARACTER_SELECT_DIR_DOWN) == 1,
 	               "up and down wrap within a column the last row has");
-	CTR_TEST_CHECK(CharacterSelectList_Move(&list, 21, CHARACTER_SELECT_DIR_DOWN) == 5 &&
-	               CharacterSelectList_Move(&list, 5, CHARACTER_SELECT_DIR_UP) == 21,
-	               "a column missing from the last row wraps between its first and last full rows");
+	CTR_TEST_CHECK(CharacterSelectList_Move(&list, 21, CHARACTER_SELECT_DIR_DOWN) == 26 &&
+	               CharacterSelectList_Move(&list, 5, CHARACTER_SELECT_DIR_UP) == 26,
+	               "a column missing from the last row enters it at its last entry");
+	CTR_TEST_CHECK(CharacterSelectList_Move(&list, 26, CHARACTER_SELECT_DIR_UP) == 18 &&
+	               CharacterSelectList_Move(&list, 26, CHARACTER_SELECT_DIR_DOWN) == 2,
+	               "leaving the short last row keeps its column");
 	CTR_TEST_CHECK(CharacterSelectList_Move(&list, 8, CHARACTER_SELECT_DIR_DOWN) == 16 &&
 	               CharacterSelectList_Move(&list, 8, CHARACTER_SELECT_DIR_UP) == 0,
 	               "moves inside the grid step one row");

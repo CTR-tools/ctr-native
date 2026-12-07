@@ -40,8 +40,9 @@ static inline int CharacterSelectList_LineLength(const struct CharacterSelectLis
 	return (list->count - column + list->columns - 1) / list->columns;
 }
 
-// The next selectable entry in direction, wrapping around; entry itself when the
-// whole line has no other selectable one.
+// The next selectable entry in direction, wrapping around; entry itself when there is none.
+// Rows wrap over the rows and always change by one: a row too short for the current column
+// is entered at its last entry.
 static inline int CharacterSelectList_Move(const struct CharacterSelectList *list, int entry, int direction)
 {
 	if (entry < 0 || entry >= list->count || list->columns <= 0) { return entry; }
@@ -49,12 +50,17 @@ static inline int CharacterSelectList_Move(const struct CharacterSelectList *lis
 	int step = direction == CHARACTER_SELECT_DIR_LEFT || direction == CHARACTER_SELECT_DIR_UP ? -1 : 1;
 	int row = entry / list->columns;
 	int column = entry % list->columns;
-	int length = CharacterSelectList_LineLength(list, row, column, horizontal);
+	int length = horizontal ? CharacterSelectList_LineLength(list, row, column, true) : CharacterSelectList_Rows(list);
 	int position = horizontal ? column : row;
 	for (int moved = 1; moved < length; moved++)
 	{
 		position = CharacterSelectList_Wrap(position + step, length);
-		int candidate = horizontal ? row * list->columns + position : position * list->columns + column;
+		int candidate = row * list->columns + position;
+		if (!horizontal)
+		{
+			int rowLength = CharacterSelectList_LineLength(list, position, column, true);
+			candidate = position * list->columns + (column < rowLength ? column : rowLength - 1);
+		}
 		if (CharacterSelectList_IsSelectable(list, candidate)) { return candidate; }
 	}
 	return entry;
