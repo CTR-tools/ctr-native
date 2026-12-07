@@ -200,8 +200,8 @@ void MM_TrackPreview_DrawWindow(const RECT *window)
 #include <game/230/custom-characters/MM_CustomCharacters.c>
 #include <game/230/config/MM_ProfileMenu.c>
 #include <game/230/config/MM_ConfigMenu.c>
-#undef NativeConfig_Save
 #include <game/230/MM_AudioConfig.c>
+#undef NativeConfig_Save
 #include <game/UI/UI_VolumeSlider.c>
 #include <game/RaceConfig.c>
 #include <game/MAIN/MainFreeze.c>
@@ -1158,7 +1158,7 @@ static void OpenEntry(int index, enum ConfigMenuContext context)
 static void TestAvailability(void)
 {
 	const char *const allowedKeys[] = {
-		"audio", "text", "retail_priority", "export_active_language", "controls", "custom_tracks", "skip_intro", "remember_camera", "skip_podium_ceremonies", "loading_screen", "show_reserves_meter",
+		"audio", "fx_volume", "music_volume", "voice_volume", "stereo", "text", "retail_priority", "export_active_language", "controls", "custom_tracks", "skip_intro", "remember_camera", "skip_podium_ceremonies", "loading_screen", "show_reserves_meter",
 		"skip_hints", "boss_cutscenes", "increase_draw_distance", "live_pause_background", "dithering",
 		"fullscreen", "vsync", "aspect_ratio", "render_scale", "smooth_scaling",
 		"fxaa", "texture_filtering", "anisotropic_filtering", "pgxp",
@@ -1186,7 +1186,8 @@ static void TestEditing(enum ConfigMenuContext context)
 	for (int i = 0; i < g_numConfigEntries; i++)
 	{
 		const ConfigEntry *entry = &g_configEntries[i];
-		if (entry->type == CFG_ACTION || entry->valuePtr == &g_config.developerHacksEnabled || strcmp(entry->section, CONFIG_SECTION_LANGUAGE) == 0)
+		if (entry->type == CFG_ACTION || entry->valuePtr == &g_config.developerHacksEnabled || strcmp(entry->section, CONFIG_SECTION_LANGUAGE) == 0 ||
+		    strcmp(entry->section, CONFIG_SECTION_AUDIO) == 0)
 		{
 			continue;
 		}
@@ -1449,7 +1450,7 @@ static void TestAudio(enum ConfigMenuContext context, int gameMode)
 	int audioEntry = -1;
 	for (int i = 0; i < g_numConfigEntries; i++)
 	{
-		if (strcmp(g_configEntries[i].section, CONFIG_SECTION_AUDIO) == 0)
+		if (strcmp(g_configEntries[i].key, "audio") == 0)
 		{
 			audioEntry = i;
 		}
@@ -1521,19 +1522,25 @@ static void TestAudio(enum ConfigMenuContext context, int gameMode)
 	UpdateMenu();
 	CTR_TEST_CHECK(!s_previewPlaying && s_currentSection == -1, "leaving Audio stops preview and returns to sections");
 	CTR_TEST_CHECK(s_tracker.gameMode1 == gameMode, "Audio preserves the session's game and pause flags");
-	for (int channel = 0; channel < GAME_OPTIONS_VOLUME_COUNT; channel++)
-	{
-		CTR_TEST_CHECK(GAME_SAVE.options.volumes[channel] == s_volumes[channel],
-		               "leaving Audio captures volume in the existing game options");
-	}
-	CTR_TEST_CHECK(GAME_SAVE.options.audioMode == s_stereo, "leaving Audio captures stereo in the existing game options");
-	memset(s_volumes, 0, sizeof(s_volumes));
-	s_stereo = false;
+	CTR_TEST_CHECK(g_config.audioFxVolume == s_volumes[HOWL_VOLUME_TYPE_FX] &&
+	               g_config.audioMusicVolume == s_volumes[HOWL_VOLUME_TYPE_MUSIC] &&
+	               g_config.audioVoiceVolume == s_volumes[HOWL_VOLUME_TYPE_VOICE] && g_config.audioStereo == s_stereo,
+	               "leaving Audio records the options in config.ini");
+	g_config.audioSaved = false;
+	GAME_SAVE.options.volumes[HOWL_VOLUME_TYPE_FX] = 77;
 	sdata->boolHasLoadedOptions = false;
 	RaceConfig_LoadGameOptions();
-	CTR_TEST_CHECK(s_volumes[HOWL_VOLUME_TYPE_FX] == 132 && s_volumes[HOWL_VOLUME_TYPE_MUSIC] == 68 &&
-	               s_volumes[HOWL_VOLUME_TYPE_VOICE] == 0 && s_stereo,
-	               "the existing game-options loader restores Audio's saved values");
+	CTR_TEST_CHECK(s_volumes[HOWL_VOLUME_TYPE_FX] == 77, "without audio in config.ini the memory card's options apply");
+	CTR_TEST_CHECK(g_config.audioSaved && g_config.audioFxVolume == 77, "the card's options are adopted so config.ini never receives the defaults");
+	g_config.audioSaved = true;
+	g_config.audioFxVolume = 33;
+	g_config.audioMusicVolume = 44;
+	g_config.audioVoiceVolume = 55;
+	g_config.audioStereo = false;
+	sdata->boolHasLoadedOptions = false;
+	RaceConfig_LoadGameOptions();
+	CTR_TEST_CHECK(s_volumes[HOWL_VOLUME_TYPE_FX] == 33 && s_volumes[HOWL_VOLUME_TYPE_VOICE] == 55 && !s_stereo,
+	               "audio saved in config.ini takes precedence over the memory card");
 
 	OpenEntry(audioEntry, context);
 	SetInput(0, 0);

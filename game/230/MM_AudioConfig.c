@@ -45,7 +45,8 @@ static void AudioConfig_DrawRow(const void *context, int row, int y, bool select
 void MM_AudioConfig_Leave(void)
 {
 	OptionsMenu_TestSound(HOWL_VOLUME_TYPE_FX, false);
-	RaceConfig_SaveGameOptions();
+	RaceConfig_StoreAudioConfig();
+	NativeConfig_Save();
 }
 
 void MM_MenuProc_Audio(struct RectMenu *menu)

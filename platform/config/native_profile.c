@@ -54,7 +54,7 @@ ConfigLoadResult NativeConfig_LoadProfile(ConfigProfile *profile)
     NativePath_Join(path, sizeof(path), NativeStr8_FromCString(NativeAssets_GetBaseDir()), NATIVE_STR8_LIT("profile.ini"));
     int value = -1;
     ConfigLoadResult result = NativeConfig_ReadFile(path, &value, NativeProfile_Destination,
-                                                     &kProfileEntry, 1, CONFIG_PARSE_STRICT, NULL);
+                                                     &kProfileEntry, 1, CONFIG_PARSE_STRICT, NULL, NULL);
     if (result != CONFIG_LOAD_OK)
     {
         return result;

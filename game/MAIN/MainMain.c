@@ -598,6 +598,7 @@ void StateZero()
 		// NOTE(aalhendi): ASM-verified NTSC-U 926 0x8003c8e0-0x8003c928 for startup HOWL/music/XA setup.
 	}
 	howl_InitGlobals(data.kartHwlPath);
+	RaceConfig_ApplyAudioConfig();
 
 
 	VSyncCallback(MainDrawCb_Vsync);

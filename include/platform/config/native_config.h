@@ -58,6 +58,11 @@ typedef struct {
     int pgxpMode;               // PGXP_MODE_OFF (default), GEOMETRY, or PERSPECTIVE
     bool saveAnywhere;          // false = off (default), true = save anywhere in adventure mode by pressing select or from the pause menu
     int missileSpeedMultiplier; // percent, 20%..500%, 100 = 1.0x (default)
+    int audioFxVolume;          // 0..255
+    int audioMusicVolume;       // 0..255
+    int audioVoiceVolume;       // 0..255
+    bool audioStereo;           // true = stereo (default), false = mono
+    bool audioSaved;            // config.ini holds explicit audio values; otherwise the memory card's apply
     int bombSpeedMultiplier;    // percent, 20%..300%, 100 = 1.0x (default)
     int warpballSpeedMultiplier; // percent, 20%..300%, 100 = 1.0x (default)
     int bombExplosionRadiusMultiplier; // percent, 50%..600%, 100 = 1.0x (default)
@@ -132,6 +137,12 @@ enum
 };
 
 typedef enum { CFG_BOOL, CFG_INT, CFG_ENUM, CFG_ACTION, CFG_SUBSECTION } ConfigType;
+
+// The game's own audio defaults.
+#define CONFIG_AUDIO_DEFAULT_FX_VOLUME    215
+#define CONFIG_AUDIO_DEFAULT_MUSIC_VOLUME 175
+#define CONFIG_AUDIO_DEFAULT_VOICE_VOLUME 255
+#define CONFIG_AUDIO_VOLUME_MAX 255
 
 #define CONFIG_SECTION_DEVELOPER_HACKS "Developer Hacks"
 #define CONFIG_SECTION_CONTROLS      "Controls"

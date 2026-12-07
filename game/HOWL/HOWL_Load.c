@@ -30,9 +30,9 @@ int howl_InitGlobals(char *filename)
 
 	NativeAudio_SetXaOverrideResolver(CustomCharacter_ResolveXAVoice);
 
-	sdata->vol_FX = 215;
-	sdata->vol_Music = 175;
-	sdata->vol_Voice = 255;
+	sdata->vol_FX = CONFIG_AUDIO_DEFAULT_FX_VOLUME;
+	sdata->vol_Music = CONFIG_AUDIO_DEFAULT_MUSIC_VOLUME;
+	sdata->vol_Voice = CONFIG_AUDIO_DEFAULT_VOICE_VOLUME;
 
 	sdata->OptionSlider_BoolPlay = 0;
 	sdata->OptionSlider_Index = 0;

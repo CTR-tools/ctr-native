@@ -95,7 +95,7 @@ static bool NativeConfig_ParseValue(const ConfigEntry *entry, const char *value,
 
 ConfigLoadResult NativeConfig_ReadFile(const char *path, void *context, ConfigDestination destination,
                                        const ConfigEntry *entries, int entryCount, ConfigParseMode mode,
-                                       ConfigParseOverride parseOverride)
+                                       ConfigParseOverride parseOverride, bool *entryRead)
 {
     FILE *file = fopen(path, "r");
     if (file == NULL)
@@ -147,6 +147,10 @@ ConfigLoadResult NativeConfig_ReadFile(const char *path, void *context, ConfigDe
         {
             result = CONFIG_LOAD_INVALID;
             break;
+        }
+        if (entryRead != NULL)
+        {
+            entryRead[entry - entries] = true;
         }
     }
     if (readResult == NATIVE_INI_READ_TOO_LONG) { result = CONFIG_LOAD_INVALID; }
