@@ -183,7 +183,7 @@ CTR_STATIC_ASSERT((u32)INVISIBILITY_CLEAR_DRAW_FLAGS == 0xfff8ffffu);
 
 b32 VehPickupItem_MaskBoolGoodGuy(struct Driver *d)
 {
-	s32 charID = GAME_CHARACTER_IDS[d->driverID];
+	s32 charID = g_characterIDs[d->driverID];
 	b32 isGoodGuy = false;
 
 	// Crash, Coco, Pura, Polar, Penta
@@ -781,7 +781,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 			PlaySound3D(SOUND_BOMB_LAUNCH, weaponInst);
 			if ((d->actionsFlagSet & ACTION_BOT) == 0)
 			{
-				Voiceline_RequestPlay(VOICELINE_BOMB_LAUNCH, GAME_CHARACTER_IDS[d->driverID], VOICELINE_WEAPON_PRIORITY);
+				Voiceline_RequestPlay(VOICELINE_BOMB_LAUNCH, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
 			}
 		}
 		else
@@ -803,7 +803,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 			PlaySound3D(SOUND_MISSILE_LAUNCH, weaponInst);
 			if ((d->actionsFlagSet & ACTION_BOT) == 0)
 			{
-				Voiceline_RequestPlay(VOICELINE_MISSILE_LAUNCH, GAME_CHARACTER_IDS[d->driverID], VOICELINE_WEAPON_PRIORITY);
+				Voiceline_RequestPlay(VOICELINE_MISSILE_LAUNCH, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
 			}
 		}
 
@@ -821,7 +821,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 				tw->flags |= TRACKER_FLAG_POWERED_UP;
 			}
 
-			gamepad = &GAMEPADS->gamepad[d->driverID];
+			gamepad = &g_gamepadsPtr->gamepad[d->driverID];
 			if (((gamepad->buttonsHeldCurrFrame & BTN_DOWN) != 0) || ((flags & SHOOT_NOW_BACKWARD) != 0))
 			{
 				tw->flags |= TRACKER_FLAG_BOMB_BACKWARD;
@@ -860,7 +860,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 
 		if ((d->actionsFlagSet & ACTION_BOT) == 0)
 		{
-			Voiceline_RequestPlay(VOICELINE_CLOCK, GAME_CHARACTER_IDS[d->driverID], VOICELINE_WEAPON_PRIORITY);
+			Voiceline_RequestPlay(VOICELINE_CLOCK, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
 		}
 
 		for (i = 0; i < CLOCK_DRIVER_COUNT; i++)
@@ -1032,7 +1032,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		// if human and not AI (AIs can not use Warpball)
 		if ((d->actionsFlagSet & ACTION_BOT) == 0)
 		{
-			Voiceline_RequestPlay(VOICELINE_WARPBALL, GAME_CHARACTER_IDS[d->driverID], VOICELINE_WEAPON_PRIORITY);
+			Voiceline_RequestPlay(VOICELINE_WARPBALL, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
 		}
 
 		tw = weaponInst->thread->object;
@@ -1173,7 +1173,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 
 		if ((d->actionsFlagSet & ACTION_BOT) == 0)
 		{
-			Voiceline_RequestPlay(VOICELINE_MINE_DROP, GAME_CHARACTER_IDS[d->driverID], VOICELINE_WEAPON_PRIORITY);
+			Voiceline_RequestPlay(VOICELINE_MINE_DROP, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
 		}
 
 		mw = weaponInst->thread->object;
@@ -1363,12 +1363,12 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 
 		if ((d->actionsFlagSet & ACTION_BOT) == 0)
 		{
-			Voiceline_RequestPlay(VOICELINE_MINE_DROP, GAME_CHARACTER_IDS[d->driverID], VOICELINE_WEAPON_PRIORITY);
+			Voiceline_RequestPlay(VOICELINE_MINE_DROP, g_characterIDs[d->driverID], VOICELINE_WEAPON_PRIORITY);
 		}
 
 		RB_MinePool_Add(mw);
 
-		gamepad = &GAMEPADS->gamepad[d->driverID];
+		gamepad = &g_gamepadsPtr->gamepad[d->driverID];
 		potionFlags = flags;
 		if ((gamepad->buttonsHeldCurrFrame & BTN_UP) != 0)
 		{

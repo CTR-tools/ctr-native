@@ -94,7 +94,7 @@ void RR_EndEvent_UnlockAward(void)
 
 		if (driver->timeElapsedInRace - timeDeduct <= RR_RELIC_TIMES[gGT->levelID][RR_SAPPHIRE_RELIC_INDEX])
 		{
-			rewards = GAME_ADV_PROGRESS.rewards;
+			rewards = advProgress.rewards;
 			rewardBit = gGT->levelID + ADV_REWARD_FIRST_SAPPHIRE_RELIC;
 			if (!CHECK_ADV_BIT(rewards, rewardBit))
 			{
@@ -104,7 +104,7 @@ void RR_EndEvent_UnlockAward(void)
 
 				if (gGT->levelID == TURBO_TRACK)
 				{
-					GAME_PROGRESS.unlocks[0] |= GAME_UNLOCK_TURBO_TRACK_MASK;
+					gameSave.progress.unlocks[0] |= GAME_UNLOCK_TURBO_TRACK_MASK;
 				}
 			}
 		}
@@ -120,7 +120,7 @@ void RR_EndEvent_UnlockAward(void)
 		driver = gGT->drivers[0];
 		if (driver->timeElapsedInRace - timeDeduct <= RR_RELIC_TIMES[gGT->levelID][1])
 		{
-			rewards = GAME_ADV_PROGRESS.rewards;
+			rewards = advProgress.rewards;
 			rewardBit = gGT->levelID + ADV_REWARD_FIRST_GOLD_RELIC;
 			if (!CHECK_ADV_BIT(rewards, rewardBit))
 			{
@@ -147,7 +147,7 @@ void RR_EndEvent_UnlockAward(void)
 		driver = gGT->drivers[0];
 		if (driver->timeElapsedInRace - timeDeduct <= RR_RELIC_TIMES[gGT->levelID][2])
 		{
-			rewards = GAME_ADV_PROGRESS.rewards;
+			rewards = advProgress.rewards;
 			rewardBit = gGT->levelID + ADV_REWARD_FIRST_PLATINUM_RELIC;
 			if (!CHECK_ADV_BIT(rewards, rewardBit))
 			{
@@ -213,7 +213,7 @@ void RR_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 		scoreModeCopy = scoreMode;
 
 		// 12 entries per track, 6 for Time Trial and 6 for Relic Race
-		scoreEntries = GAME_PROGRESS.highScoreTracks[GAME_TRACKER->levelID].scoreEntry[scoreModeCopy];
+		scoreEntries = gameSave.progress.highScoreTracks[GAME_TRACKER->levelID].scoreEntry[scoreModeCopy];
 
 		// NOTE(aalhendi): Retail passes identical start and end points.
 		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), startX, startYCopy, startX, startYCopy, framesSinceRaceEnded, RR_LERP_FRAMES);
@@ -261,7 +261,7 @@ void RR_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 		DecalFont_DrawLine(rankString, iconX + 0x20, currentY - 1, FONT_SMALL, WHITE);
 
 		// Draw Character Icon
-		RR_DRAW_POLY_GT4(GAME_TRACKER->ptrIcons[GAME_CHARACTER_METADATA[(s16)scoreEntry->characterID].iconID], iconX, iconYBase + (s16)rowOffsetYCopy,
+		RR_DRAW_POLY_GT4(GAME_TRACKER->ptrIcons[MetaDataCharacters[(s16)scoreEntry->characterID].iconID], iconX, iconYBase + (s16)rowOffsetYCopy,
 		                 &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
 		                 // color of each corner
 		                 s_highScoreIconColor223, s_highScoreIconColor223, s_highScoreIconColor223, s_highScoreIconColor223, 1, RR_HIGH_SCORE_ICON_SCALE);
@@ -342,13 +342,13 @@ void RR_EndEvent_DrawMenu(void)
 	rewardBit = GAME_TRACKER->levelID + ADV_REWARD_FIRST_PLATINUM_RELIC;
 
 	// check if platinum is unlocked, set platinum color
-	if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, rewardBit))
+	if (CHECK_ADV_BIT(advProgress.rewards, rewardBit))
 	{
 		ptrRelic->colorRGBA = RR_PLATINUM_RELIC_COLOR;
 	}
 
 	// check if gold is unlocked, set gold color
-	else if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_GOLD_RELIC))
+	else if (CHECK_ADV_BIT(advProgress.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_GOLD_RELIC))
 	{
 		ptrRelic->colorRGBA = RR_GOLD_RELIC_COLOR;
 	}

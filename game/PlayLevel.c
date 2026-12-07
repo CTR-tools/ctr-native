@@ -379,7 +379,7 @@ void PlayLevel_UpdateLapStats(void)
 		if ((PLAYLEVEL_UNSORTED_RANK < currDriver->driverRank) && (PLAYLEVEL_PASS_VOICELINE_DELAY < gGT->elapsedEventTime) &&
 		    ((s8)gGT->humanPlayerPositions[driverIndex] < currDriver->driverRank))
 		{
-			s32 characterID = GAME_CHARACTER_IDS[GAME_TRACKER->driversInRaceOrder[currDriver->driverRank - 1]->driverID];
+			s32 characterID = g_characterIDs[GAME_TRACKER->driversInRaceOrder[currDriver->driverRank - 1]->driverID];
 
 			// Make driver talk
 			Voiceline_RequestPlay(PLAYLEVEL_PASS_VOICELINE, characterID, PLAYLEVEL_VOICELINE_FLAGS);

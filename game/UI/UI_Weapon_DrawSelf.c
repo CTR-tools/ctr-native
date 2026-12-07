@@ -70,7 +70,7 @@ void UI_Weapon_DrawSelf(s16 posX, s16 posY, s16 scale, struct Driver *d)
 		quantityText = s_spacebar;
 		if (d->heldItemID == HELD_ITEM_MASK)
 		{
-			s32 characterID = GAME_CHARACTER_IDS[d->driverID];
+			s32 characterID = g_characterIDs[d->driverID];
 
 			// Only Crash, Coco, Polar and Pura use the Aku Aku icon; Penta uses Uka Uka.
 			if (characterID != CRASH_BANDICOOT && characterID != COCO_BANDICOOT && characterID != POLAR && characterID != PURA)

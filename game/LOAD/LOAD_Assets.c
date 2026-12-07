@@ -26,10 +26,10 @@ void LOAD_Robots2P(struct BigHeader *bigfile, int p1, int p2, void (*callback)(s
 	int setIndex = 0;
 	int setOffset;
 	int racerIndex;
-	s16 *characterIDs = GAME_CHARACTER_IDS;
-	u8 *robotSetBase = GAME_2P_AI_SETS[0];
+	s16 *characterIDs = g_characterIDs;
+	u8 *robotSetBase = characterIDs_2P_AIs[0];
 	// NOTE(aalhendi): Retail keeps the set pointer in t1 while scanning via a separate table offset.
-	register u8(*robotSet)[LOAD_2P_AI_SET_RACER_COUNT] CTR_PSX_REGISTER("$9") = GAME_2P_AI_SETS;
+	register u8(*robotSet)[LOAD_2P_AI_SET_RACER_COUNT] CTR_PSX_REGISTER("$9") = characterIDs_2P_AIs;
 	b32 boolFoundRepeat;
 	setOffset = 0;
 
@@ -68,9 +68,9 @@ void LOAD_Robots1P(int characterID)
 	int candidateID;
 	s16 *slot;
 
-	GAME_CHARACTER_IDS[0] = characterID;
+	g_characterIDs[0] = characterID;
 	candidateID = 0;
-	slot = &GAME_CHARACTER_IDS[1];
+	slot = &g_characterIDs[1];
 
 	// NOTE(aalhendi): Retail scans candidate IDs and advances the slot only for IDs kept.
 	for (; candidateID < LOAD_CHARACTER_ID_COUNT; candidateID++)
@@ -100,12 +100,12 @@ int LOAD_DriverMPK(struct BigHeader *bigfile, int levelLOD, void (*callback)(str
 	if ((u32)(levelLOD - LOAD_LEVEL_LOD_3P) < LOAD_LEVEL_LOD_3P4P_COUNT)
 	{
 		// low lod CTR models
-		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELLOW + GAME_CHARACTER_IDS[0], &GAME_DRIVER_MODEL_EXTRAS[0].fileBase, LOAD_DriverMPK_SetPointer);
-		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELLOW + GAME_CHARACTER_IDS[1], &GAME_DRIVER_MODEL_EXTRAS[1].fileBase, LOAD_DriverMPK_SetPointer);
-		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELLOW + GAME_CHARACTER_IDS[2], &GAME_DRIVER_MODEL_EXTRAS[2].fileBase, LOAD_DriverMPK_SetPointer);
+		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELLOW + g_characterIDs[0], &driverModelExtras[0].fileBase, LOAD_DriverMPK_SetPointer);
+		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELLOW + g_characterIDs[1], &driverModelExtras[1].fileBase, LOAD_DriverMPK_SetPointer);
+		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELLOW + g_characterIDs[2], &driverModelExtras[2].fileBase, LOAD_DriverMPK_SetPointer);
 
 		// load 4P MPK of fourth player
-		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_4PARCADEPACK + GAME_CHARACTER_IDS[3], NULL, callback);
+		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_4PARCADEPACK + g_characterIDs[3], NULL, callback);
 		return ptrMPK;
 	}
 
@@ -128,7 +128,7 @@ int LOAD_DriverMPK(struct BigHeader *bigfile, int levelLOD, void (*callback)(str
 		    // adventure character select
 		    (gGT->levelID == ADVENTURE_GARAGE))
 		{
-			LOAD_AppendQueue(bigfile, LT_GETADDR, BI_ADVENTUREPACK + GAME_CHARACTER_IDS[0], NULL, callback);
+			LOAD_AppendQueue(bigfile, LT_GETADDR, BI_ADVENTUREPACK + g_characterIDs[0], NULL, callback);
 			return ptrMPK;
 		}
 
@@ -145,15 +145,15 @@ int LOAD_DriverMPK(struct BigHeader *bigfile, int levelLOD, void (*callback)(str
 		    (gGT->cup.cupID == 4))
 		{
 			// high lod model
-			LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELHI + GAME_CHARACTER_IDS[0], &GAME_DRIVER_MODEL_EXTRAS[0].fileBase, LOAD_DriverMPK_SetPointer);
+			LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELHI + g_characterIDs[0], &driverModelExtras[0].fileBase, LOAD_DriverMPK_SetPointer);
 
 			// pack of four AIs with bosses
 			LOAD_AppendQueue(bigfile, LT_GETADDR, BI_2PARCADEPACK + LOAD_PURPLE_GEM_CUP_AI_SET_INDEX, NULL, callback);
 
-			GAME_CHARACTER_IDS[1] = RIPPER_ROO;
-			GAME_CHARACTER_IDS[2] = PAPU_PAPU;
-			GAME_CHARACTER_IDS[3] = KOMODO_JOE;
-			GAME_CHARACTER_IDS[4] = PINSTRIPE;
+			g_characterIDs[1] = RIPPER_ROO;
+			g_characterIDs[2] = PAPU_PAPU;
+			g_characterIDs[3] = KOMODO_JOE;
+			g_characterIDs[4] = PINSTRIPE;
 
 			goto ReturnMPK;
 		}
@@ -161,11 +161,11 @@ int LOAD_DriverMPK(struct BigHeader *bigfile, int levelLOD, void (*callback)(str
 		// NOTE(aalhendi): Retail rereads the tracker slot before deciding whether to choose AI drivers.
 		if ((GAME_TRACKER_RELOAD()->gameMode1 & (TIME_TRIAL | MAIN_MENU)) != MAIN_MENU)
 		{
-			LOAD_Robots1P(GAME_CHARACTER_IDS[0]);
+			LOAD_Robots1P(g_characterIDs[0]);
 		}
 
 		// arcade mpk
-		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_1PARCADEPACK + GAME_CHARACTER_IDS[0], NULL, callback);
+		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_1PARCADEPACK + g_characterIDs[0], NULL, callback);
 		return ptrMPK;
 	}
 
@@ -180,10 +180,10 @@ CheckHighAndPack:
 		// on Hot Air Skyway (except Crash Bandicoot)
 
 		// Load Player 1 [0]
-		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELHI + GAME_CHARACTER_IDS[0], &GAME_DRIVER_MODEL_EXTRAS[0].fileBase, LOAD_DriverMPK_SetPointer);
+		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELHI + g_characterIDs[0], &driverModelExtras[0].fileBase, LOAD_DriverMPK_SetPointer);
 
 		// Load boss or ghost [1]
-		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_TIMETRIALPACK + GAME_CHARACTER_IDS[1], NULL, callback);
+		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_TIMETRIALPACK + g_characterIDs[1], NULL, callback);
 		return ptrMPK;
 	}
 
@@ -191,10 +191,10 @@ CheckHighAndPack:
 	else
 	{
 		// med models
-		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELMED + GAME_CHARACTER_IDS[0], &GAME_DRIVER_MODEL_EXTRAS[0].fileBase, LOAD_DriverMPK_SetPointer);
-		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELMED + GAME_CHARACTER_IDS[1], &GAME_DRIVER_MODEL_EXTRAS[1].fileBase, LOAD_DriverMPK_SetPointer);
+		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELMED + g_characterIDs[0], &driverModelExtras[0].fileBase, LOAD_DriverMPK_SetPointer);
+		LOAD_AppendQueue(bigfile, LT_GETADDR, BI_RACERMODELMED + g_characterIDs[1], &driverModelExtras[1].fileBase, LOAD_DriverMPK_SetPointer);
 
-		LOAD_Robots2P(bigfile, GAME_CHARACTER_IDS[0], GAME_CHARACTER_IDS[1], callback);
+		LOAD_Robots2P(bigfile, g_characterIDs[0], g_characterIDs[1], callback);
 	}
 
 ReturnMPK:
@@ -208,12 +208,12 @@ int LOAD_GetBigfileIndex(u32 levelID, int lod, int fileIndexInGroup)
 {
 	if (levelID < NITRO_COURT)
 	{
-		return BI_ARCADETRACKS + levelID * LOAD_TRACK_FILES_PER_LOD_GROUP + GAME_LEVEL_BIG_LOD_INDEX[lod - 1] + fileIndexInGroup;
+		return BI_ARCADETRACKS + levelID * LOAD_TRACK_FILES_PER_LOD_GROUP + levBigLodIndex[lod - 1] + fileIndexInGroup;
 	}
 
 	if ((u32)(levelID - NITRO_COURT) < LOAD_BATTLE_TRACK_COUNT)
 	{
-		return (levelID - NITRO_COURT) * LOAD_TRACK_FILES_PER_LOD_GROUP + GAME_LEVEL_BIG_LOD_INDEX[lod - 1] + fileIndexInGroup + BI_BATTLETRACKS;
+		return (levelID - NITRO_COURT) * LOAD_TRACK_FILES_PER_LOD_GROUP + levBigLodIndex[lod - 1] + fileIndexInGroup + BI_BATTLETRACKS;
 	}
 
 	if ((u32)(levelID - INTRO_RACE_TODAY) < LOAD_INTRO_CUTSCENE_COUNT)

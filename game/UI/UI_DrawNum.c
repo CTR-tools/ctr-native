@@ -2,8 +2,6 @@
 
 char s_lapString[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_lapString") = "%2.02d/%ld";
 
-#define UI_NUM_COLORS g_ptrColor
-
 #ifndef UI_NUM_DRAW_POLY_GT4
 #define UI_NUM_DRAW_POLY_GT4(icon, x, y, prim, ot, c0, c1, c2, c3, transparency, scale)                                                              \
 	DecalHUD_DrawPolyGT4((icon), (x), (y), (prim), (ot), ColorCode_Load(&(c0)), ColorCode_Load(&(c1)), ColorCode_Load(&(c2)), ColorCode_Load(&(c3)), \
@@ -50,8 +48,8 @@ void UI_DrawNumWumpa(s16 posX, s16 posY, struct Driver *d)
 
 		firstIcons += tens * sizeof(struct Icon *);
 		UI_NUM_DRAW_POLY_GT4(*(struct Icon **)(firstIcons + sizeof(struct IconGroup)), posX, posY, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT,
-		                     ((Color *)UI_NUM_COLORS[ORANGE])[0], ((Color *)UI_NUM_COLORS[ORANGE])[1], ((Color *)UI_NUM_COLORS[ORANGE])[2],
-		                     ((Color *)UI_NUM_COLORS[ORANGE])[3], 0, FP(1.0));
+		                     ((Color *)g_ptrColor[ORANGE])[0], ((Color *)g_ptrColor[ORANGE])[1], ((Color *)g_ptrColor[ORANGE])[2],
+		                     ((Color *)g_ptrColor[ORANGE])[3], 0, FP(1.0));
 
 		// NOTE(aalhendi): Each digit takes a fresh tracker and palette snapshot.
 		{
@@ -59,8 +57,8 @@ void UI_DrawNumWumpa(s16 posX, s16 posY, struct Driver *d)
 			s32 byteOffset = ones * sizeof(struct Icon *);
 			struct IconGroup *nextGroup = nextGT->iconGroup[UI_DRAWNUM_DIGIT_ICON_GROUP];
 			UI_NUM_DRAW_POLY_GT4(*(struct Icon **)((u8 *)nextGroup + byteOffset + sizeof(struct IconGroup)), posX + UI_DRAWNUM_WUMPA_DIGIT_SPACING_X, posY,
-			                     &nextGT->backBuffer->primMem, nextGT->pushBuffer_UI.ptrOT, ((Color *)UI_NUM_COLORS[ORANGE])[0],
-			                     ((Color *)UI_NUM_COLORS[ORANGE])[1], ((Color *)UI_NUM_COLORS[ORANGE])[2], ((Color *)UI_NUM_COLORS[ORANGE])[3], 0, FP(1.0));
+			                     &nextGT->backBuffer->primMem, nextGT->pushBuffer_UI.ptrOT, ((Color *)g_ptrColor[ORANGE])[0], ((Color *)g_ptrColor[ORANGE])[1],
+			                     ((Color *)g_ptrColor[ORANGE])[2], ((Color *)g_ptrColor[ORANGE])[3], 0, FP(1.0));
 		}
 	}
 }

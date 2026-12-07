@@ -83,7 +83,7 @@ b32 MainFrame_HaveAllPads(s16 numPlyrNextGame)
 	i = 0;
 	if (numPlyrNextGame > 0)
 	{
-		pads = GAMEPADS;
+		pads = g_gamepadsPtr;
 		do
 		{
 			s16 plugged = false;

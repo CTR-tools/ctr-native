@@ -97,7 +97,7 @@ HANDLE_EXITING:
 	// adventure character selection
 	case MM_EXIT_ROUTE_ADV_NEW:
 
-		GAMEPROG_NewProfile_InsideAdv(&GAME_ADV_PROGRESS);
+		GAMEPROG_NewProfile_InsideAdv(&advProgress);
 
 		advProfileIndex = 0xffff;
 
@@ -173,8 +173,8 @@ HANDLE_EXITING:
 
 			for (demoDriverIndex = 0; demoDriverIndex < TITLE_DEMO_DRIVER_COUNT; demoDriverIndex++)
 			{
-				GAME_CHARACTER_IDS[demoDriverIndex] = seenDemo++;
-				GAME_CHARACTER_IDS[demoDriverIndex] &= TITLE_DEMO_INDEX_MASK;
+				g_characterIDs[demoDriverIndex] = seenDemo++;
+				g_characterIDs[demoDriverIndex] &= TITLE_DEMO_INDEX_MASK;
 			}
 
 			// set number of players to 1

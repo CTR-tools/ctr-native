@@ -142,7 +142,6 @@ s32 levelAudioInvalidSpawn CTR_PSX_MATCH_SECTION(".sbss.levelAudioInvalidSpawn")
 struct SoundFadeInput soundFadeInput0 CTR_PSX_MATCH_SECTION(".bss.soundFadeInput0") = {0};
 struct SoundFadeInput soundFadeInput1 CTR_PSX_MATCH_SECTION(".bss.soundFadeInput1") = {0};
 
-#define GAME_LEVEL_AUDIO_AMBIENT_SOUNDS (levAmbientSound)
 #ifndef GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER
 #define GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER(result, dependency) ((void)(dependency), (result) = GAME_TRACKER)
 #endif
@@ -468,7 +467,7 @@ void Level_AmbientSound(void)
 		// NOTE(aalhendi): Retail retains the spawn index while the GTE helper runs.
 		register s32 spawnIndex CTR_PSX_REGISTER("$23");
 		s32 spawnCount;
-		soundID = GAME_LEVEL_AUDIO_AMBIENT_SOUNDS[soundSlot + levelID * 2];
+		soundID = levAmbientSound[soundSlot + levelID * 2];
 		if (soundID == 0)
 		{
 			continue;

@@ -13,7 +13,7 @@ void LOAD_GlobalModelPtrs_MPK()
 
 	for (i = 0; i < LOAD_DRIVER_MODEL_EXTRA_COUNT; i++)
 	{
-		struct Model *m = GAME_DRIVER_MODEL_EXTRAS[i].model;
+		struct Model *m = driverModelExtras[i].model;
 
 		if (m == NULL)
 		{

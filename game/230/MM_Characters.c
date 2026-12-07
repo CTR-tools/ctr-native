@@ -176,7 +176,7 @@ s32 MM_Characters_GetNextDriver(s32 direction, s16 characterID)
 	    // if desired driver is not unlocked by default
 	    (unlocked != MM_CHARACTER_UNLOCK_ALWAYS) &&
 
-	    !CHECK_ADV_BIT(GAME_PROGRESS.unlocks, unlocked))
+	    !CHECK_ADV_BIT(gameSave.progress.unlocks, unlocked))
 	{
 		// set new driver to the driver you already have
 		nextIcon = characterID;
@@ -294,7 +294,7 @@ void MM_Characters_DrawWindows(b32 showDrivers)
 	}
 
 	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, RETAIL_CHARACTER_METADATA_ASM_NAME);
-	CTR_PSX_ADD_SYMBOL_LOW(characterMetadata, dataPointer, RETAIL_CHARACTER_METADATA_ASM_NAME, GAME_CHARACTER_METADATA);
+	CTR_PSX_ADD_SYMBOL_LOW(characterMetadata, dataPointer, RETAIL_CHARACTER_METADATA_ASM_NAME, MetaDataCharacters);
 	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_CHARACTER_SELECT_DESIRED_IDS_ASM_NAME);
 	CTR_PSX_ADD_SYMBOL_LOW(desiredCharacterIDs, dataPointer, MM_CHARACTER_SELECT_DESIRED_IDS_ASM_NAME, MM_CHARACTER_SELECT_DESIRED_IDS);
 
@@ -541,10 +541,10 @@ LAB_Characters_DrawWindows_Loop:
 	else
 	{
 		// compare to character ID
-		if (*currCharacterID != GAME_CHARACTER_IDS[indexOrSlideFactor])
+		if (*currCharacterID != g_characterIDs[indexOrSlideFactor])
 		{
 			*moveTimer = MM_CHARACTER_SELECT_MOVE_FRAMES * 2;
-			desiredCharacterIDs[indexOrSlideFactor] = GAME_CHARACTER_IDS[indexOrSlideFactor];
+			desiredCharacterIDs[indexOrSlideFactor] = g_characterIDs[indexOrSlideFactor];
 		}
 	}
 
@@ -593,7 +593,7 @@ void MM_Characters_SetMenuLayout(void)
 
 	expandRoster = false;
 	iconIndex = MM_CHARACTER_SELECT_EXPANSION_ICON_FIRST;
-	progress = &GAME_PROGRESS;
+	progress = &gameSave.progress;
 	meta1P2P = MM_CHARACTER_SELECT_META_1P2P;
 
 	layoutIndex = GAME_TRACKER->numPlyrNextGame - 1;
@@ -647,7 +647,7 @@ void MM_Characters_BackupIDs(void)
 	{
 		// make a backup when you leave character selection,
 		// backup is restored when you go back to selection
-		characterIDs_backup[driverIndex] = GAME_CHARACTER_IDS[driverIndex];
+		characterIDs_backup[driverIndex] = g_characterIDs[driverIndex];
 	}
 	return;
 }
@@ -675,7 +675,7 @@ void MM_Characters_PreventOverlap(void)
 	for (playerIndex = 0; playerIndex < GAME_TRACKER->numPlyrNextGame; playerIndex++)
 	{
 		// get character ID
-		characterID = GAME_CHARACTER_IDS[playerIndex];
+		characterID = g_characterIDs[playerIndex];
 
 		// if not a secret character
 		if (characterID < MM_CHARACTER_SELECT_DEFAULT_DRIVER_COUNT)
@@ -690,7 +690,7 @@ void MM_Characters_PreventOverlap(void)
 		for (previousPlayer = 0; previousPlayer < playerIndex; previousPlayer++)
 		{
 			// if two characters are the same
-			if (GAME_CHARACTER_IDS[playerIndex] == GAME_CHARACTER_IDS[previousPlayer])
+			if (g_characterIDs[playerIndex] == g_characterIDs[previousPlayer])
 			{
 				// look for a new character
 				for (defaultIndex = 0; defaultIndex < MM_CHARACTER_SELECT_DEFAULT_DRIVER_COUNT; defaultIndex++)
@@ -703,7 +703,7 @@ void MM_Characters_PreventOverlap(void)
 					if (-1 < freeCharacter)
 					{
 						// assign free character
-						GAME_CHARACTER_IDS[playerIndex] = (s16)freeCharacter;
+						g_characterIDs[playerIndex] = (s16)freeCharacter;
 
 						// character is now taken
 						*defaultCharacter = -1;
@@ -732,7 +732,7 @@ void MM_Characters_RestoreIDs(void)
 	for (driverIndex = 0; driverIndex < MM_CHARACTER_SELECT_DEFAULT_DRIVER_COUNT; driverIndex++)
 	{
 		// set character ID to the last ID you entered
-		GAME_CHARACTER_IDS[driverIndex] = characterIDs_backup[driverIndex];
+		g_characterIDs[driverIndex] = characterIDs_backup[driverIndex];
 	}
 
 	MM_Characters_SetMenuLayout();
@@ -763,11 +763,11 @@ void MM_Characters_RestoreIDs(void)
 
 		if (gGT->numPlyrNextGame != 0)
 		{
-			characterIDs = GAME_CHARACTER_IDS;
+			characterIDs = g_characterIDs;
 			activeMeta = MM_ACTIVE_CHARACTER_SELECT_META;
 			unlockAlways = MM_CHARACTER_UNLOCK_ALWAYS;
 			CTR_PSX_LOAD_SYMBOL_PAGE(progressPage, RETAIL_GAME_SAVE_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW(progress, progressPage, RETAIL_GAME_SAVE_ASM_NAME, &GAME_PROGRESS);
+			CTR_PSX_ADD_SYMBOL_LOW(progress, progressPage, RETAIL_GAME_SAVE_ASM_NAME, &gameSave.progress);
 			CTR_PSX_CLOBBER("$7");
 			loopGT = gGT;
 
@@ -804,7 +804,7 @@ void MM_Characters_RestoreIDs(void)
 
 		// set name string ID to the character ID of each player.
 		// The string will only draw if both these variables match
-		characterID = MM_CHARACTER_SELECT_DESIRED_IDS[playerIndex] = (MM_CHARACTER_SELECT_CURRENT_IDS[playerIndex] = GAME_CHARACTER_IDS[playerIndex]);
+		characterID = MM_CHARACTER_SELECT_DESIRED_IDS[playerIndex] = (MM_CHARACTER_SELECT_CURRENT_IDS[playerIndex] = g_characterIDs[playerIndex]);
 #ifdef CTR_NATIVE
 		(void)characterID;
 #endif
@@ -860,7 +860,7 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 
 	for (playerIndex = 0; playerIndex < MM_CHARACTER_SELECT_MAX_PLAYERS; playerIndex++)
 	{
-		iconPerPlayer[playerIndex] = MM_CHARACTER_MENU_ID[GAME_CHARACTER_IDS[playerIndex]];
+		iconPerPlayer[playerIndex] = MM_CHARACTER_MENU_ID[g_characterIDs[playerIndex]];
 	}
 
 	switch (MM_CHARACTER_SELECT_MENU_STATE)
@@ -959,7 +959,7 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 	case MM_CHARACTER_SELECT_LAYOUT_4P:
 
 		// If Fake Crash is unlocked, do not draw "Select Character"
-		if (GAME_PROGRESS.unlocks[0] & UNLOCK_FAKE_CRASH)
+		if (gameSave.progress.unlocks[0] & UNLOCK_FAKE_CRASH)
 		{
 			goto dontDrawSelectCharacter;
 		}
@@ -1318,7 +1318,7 @@ outerPlayerLoopComplete:
 			    // if character is unlocked
 			    // from the global unlock bitfield
 			    // also the variable written by cheats
-			    CHECK_ADV_BIT(GAME_PROGRESS.unlocks, unlockRequirement))
+			    CHECK_ADV_BIT(gameSave.progress.unlocks, unlockRequirement))
 			{
 				register struct TransitionMeta *iconTransition CTR_PSX_REGISTER("$3");
 				register struct MetaDataCHAR *iconCharacterMetadata CTR_PSX_REGISTER("$4");
@@ -1353,7 +1353,7 @@ outerPlayerLoopComplete:
 				iconCharacterMetadata = (struct MetaDataCHAR *)MM_CHARACTER_METADATA_PAGE_VALUE;
 				CTR_PSX_FORGET_VALUE(iconCharacterMetadata);
 #if defined(CTR_NATIVE)
-				iconCharacterMetadata = GAME_CHARACTER_METADATA;
+				iconCharacterMetadata = MetaDataCharacters;
 #else
 				iconCharacterMetadata = (struct MetaDataCHAR *)((u8 *)iconCharacterMetadata + MM_CHARACTER_METADATA_PAGE_OFFSET);
 #endif
@@ -1384,7 +1384,7 @@ outerPlayerLoopComplete:
 		s32 iconPerPlayerOffset;
 
 		playerIndex = 0;
-		characterIDOutput = GAME_CHARACTER_IDS;
+		characterIDOutput = g_characterIDs;
 		iconPerPlayerBase = iconPerPlayer;
 		characterIDMeta = MM_ACTIVE_CHARACTER_SELECT_META;
 
@@ -1452,7 +1452,7 @@ outerPlayerLoopComplete:
 				                                &highlightGameTracker->backBuffer->primMem);
 			}
 			if ((MM_CHARACTER_SELECT_MOVE_TIMERS[menuPlayerIndex] == 0) &&
-			    (MM_CHARACTER_SELECT_CURRENT_IDS[menuPlayerIndex] == GAME_CHARACTER_IDS[menuPlayerIndex]))
+			    (MM_CHARACTER_SELECT_CURRENT_IDS[menuPlayerIndex] == g_characterIDs[menuPlayerIndex]))
 			{
 				struct TransitionMeta *driverWindowTransition;
 				struct TransitionMeta *transitionBase;
@@ -1486,7 +1486,7 @@ outerPlayerLoopComplete:
 
 				localizedStrings = lngStrings;
 				transitionWordOffset = menuPlayerIndex * (sizeof(*driverWindowTransition) / sizeof(s16));
-				characterNameOffset = GAME_CHARACTER_METADATA[preInputCharacterMeta->characterID].name_LNG_long * sizeof(*localizedStrings);
+				characterNameOffset = MetaDataCharacters[preInputCharacterMeta->characterID].name_LNG_long * sizeof(*localizedStrings);
 				characterNameSlot = (char **)(characterNameOffset + (u32)localizedStrings);
 				transitionBase = MM_CHARACTER_SELECT_TRANSITION_META;
 				characterSelectWindowWidth = MM_CHARACTER_SELECT_WINDOW_WIDTH;
@@ -1545,7 +1545,7 @@ outerPlayerLoopComplete:
 		    // if character is unlocked
 		    // from the global unlock bitfield
 		    // also the variable written by cheats
-		    CHECK_ADV_BIT(GAME_PROGRESS.unlocks, unlockRequirement))
+		    CHECK_ADV_BIT(gameSave.progress.unlocks, unlockRequirement))
 		{
 			iconRect.x = MM_CHARACTER_SELECT_TRANSITION_META[playerIndex].currX + preInputCharacterMeta->posX;
 			iconRect.y = MM_CHARACTER_SELECT_TRANSITION_META[playerIndex].currY + (s16)iconMetaTail[0];

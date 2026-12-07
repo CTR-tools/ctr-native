@@ -218,16 +218,16 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			if (hubID != 0)
 			{
 				member->iconIndex = AH_PAUSE_ICON_TROPHY;
-				if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, trackID + ADV_REWARD_FIRST_TROPHY))
+				if (CHECK_ADV_BIT(advProgress.rewards, trackID + ADV_REWARD_FIRST_TROPHY))
 					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 				member++;
 			}
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, trackID + ADV_REWARD_FIRST_PLATINUM_RELIC))
+			if (CHECK_ADV_BIT(advProgress.rewards, trackID + ADV_REWARD_FIRST_PLATINUM_RELIC))
 			{
 				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 				member->iconIndex = AH_PAUSE_ICON_PLATINUM_RELIC;
 			}
-			else if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, trackID + ADV_REWARD_FIRST_GOLD_RELIC))
+			else if (CHECK_ADV_BIT(advProgress.rewards, trackID + ADV_REWARD_FIRST_GOLD_RELIC))
 			{
 				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 				member->iconIndex = AH_PAUSE_ICON_GOLD_RELIC;
@@ -235,14 +235,14 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			else
 			{
 				member->iconIndex = AH_PAUSE_ICON_SAPPHIRE_RELIC;
-				if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, trackID + ADV_REWARD_FIRST_SAPPHIRE_RELIC))
+				if (CHECK_ADV_BIT(advProgress.rewards, trackID + ADV_REWARD_FIRST_SAPPHIRE_RELIC))
 					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 			}
 			member++;
 			if (hubID != 0)
 			{
 				member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + AH_LEVEL_METADATA[trackID].ctrTokenGroupID;
-				if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, trackID + ADV_REWARD_FIRST_CTR_TOKEN))
+				if (CHECK_ADV_BIT(advProgress.rewards, trackID + ADV_REWARD_FIRST_CTR_TOKEN))
 					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 				member++;
 				for (i = 0; i < AH_PAUSE_HUB_REWARD_ICON_COUNT; i++)
@@ -261,13 +261,13 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			DecalFont_DrawLine(lngStrings[AH_LEVEL_METADATA[trackID].name_LNG], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, 0);
 			rowY += AH_PAUSE_ROW_STEP_Y;
 		}
-		DecalFont_DrawLine(lngStrings[GAME_CHARACTER_METADATA[page->characterID_Boss].name_LNG_long], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG,
+		DecalFont_DrawLine(lngStrings[MetaDataCharacters[page->characterID_Boss].name_LNG_long], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG,
 		                   WHITE);
 		if (hubID != 0)
 		{
 			Vec3 *translation;
 			member->iconIndex = AH_PAUSE_ICON_BOSS_KEY;
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, AH_BOSS_REWARDS[hubID]))
+			if (CHECK_ADV_BIT(advProgress.rewards, AH_BOSS_REWARDS[hubID]))
 				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 			translation = (Vec3 *)member->inst->matrix.t;
 			translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + AH_PAUSE_ROW_ICON_STEP_X, AH_PAUSE_UI_COORD_SCALE);
@@ -277,7 +277,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		else
 		{
 			s16 colorIndex = AH_PAUSE_BOSS_STAR_LOCKED_COLOR;
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, AH_BOSS_REWARDS[0]))
+			if (CHECK_ADV_BIT(advProgress.rewards, AH_BOSS_REWARDS[0]))
 				colorIndex = AH_PAUSE_BOSS_STAR_UNLOCKED_COLOR;
 			AH_DECALHUD_DRAW_POLY_GT4((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[AH_PAUSE_ICON_GROUP_MISC]))[AH_PAUSE_HUD_ICON_BOSS_STAR],
 			                          savedPosX + iconX + AH_PAUSE_BOSS_STAR_X_OFFSET, rowY + AH_PAUSE_BOSS_STAR_Y_OFFSET, &GAME_TRACKER->backBuffer->primMem,
@@ -293,7 +293,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			CTR_PSX_KEEP_VALUE_RELAXED(crystalRowY);
 			DecalFont_DrawLine(lngStrings[AH_LEVEL_METADATA[crystalID].name_LNG], savedPosX + textX, crystalRowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, PERIWINKLE);
 			member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + AH_LEVEL_METADATA[crystalID].ctrTokenGroupID;
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, hubID + ADV_REWARD_PURPLE_TOKEN_HUB_ID_BASE))
+			if (CHECK_ADV_BIT(advProgress.rewards, hubID + ADV_REWARD_PURPLE_TOKEN_HUB_ID_BASE))
 				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 			translation = (Vec3 *)member->inst->matrix.t;
 			translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + AH_PAUSE_ROW_ICON_STEP_X, AH_PAUSE_UI_COORD_SCALE);
@@ -306,7 +306,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			{
 				Vec3 *translation;
 				member->iconIndex = AH_PAUSE_ICON_FIRST_GEM + i;
-				if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_GEM))
+				if (CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_GEM))
 					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 				translation = (Vec3 *)member->inst->matrix.t;
 				translation->x = SelectProfile_UI_ConvertX(
@@ -322,10 +322,10 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		for (i = 0; i < AH_PAUSE_TOKEN_ICON_COUNT; i++)
 			totals[i] = 0;
 		for (i = 0; i < AH_PAUSE_CTR_TOKEN_TRACK_COUNT; i++)
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_CTR_TOKEN))
+			if (CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_CTR_TOKEN))
 				totals[AH_LEVEL_METADATA[i].ctrTokenGroupID]++;
 		for (i = 0; i < AH_PAUSE_PURPLE_TOKEN_COUNT; i++)
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_PURPLE_TOKEN))
+			if (CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_PURPLE_TOKEN))
 				totals[AH_PAUSE_PURPLE_TOKEN_INDEX]++;
 		for (i = 0; i < AH_PAUSE_TOKEN_ICON_COUNT; i++, member++)
 		{
@@ -350,11 +350,11 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			totals[i] = 0;
 		for (i = 0; i < AH_PAUSE_RELIC_TRACK_COUNT; i++)
 		{
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_PLATINUM_RELIC))
+			if (CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_PLATINUM_RELIC))
 				totals[2]++;
-			else if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_GOLD_RELIC))
+			else if (CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_GOLD_RELIC))
 				totals[1]++;
-			else if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_SAPPHIRE_RELIC))
+			else if (CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_SAPPHIRE_RELIC))
 				totals[0]++;
 		}
 		for (i = 0; i < AH_PAUSE_RELIC_ICON_COUNT; i++, member++)

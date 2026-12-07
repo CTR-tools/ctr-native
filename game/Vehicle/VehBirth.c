@@ -349,7 +349,7 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 
 			spawnOutsideBoss = 1;
 			rewardIndex = 0;
-			rewards = GAME_ADV_PROGRESS.rewards;
+			rewards = advProgress.rewards;
 			trackIDs = advHubTrackIDs;
 			trackOffset = (GAME_TRACKER->levelID - N_SANITY_BEACH) * 8;
 			do
@@ -369,7 +369,7 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 			{
 				register int hasAllTrophies CTR_PSX_REGISTER("$2") = spawnOutsideBoss;
 
-				if (hasAllTrophies && CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID - N_SANITY_BEACH + ADV_REWARD_FIRST_BOSS_KEY))
+				if (hasAllTrophies && CHECK_ADV_BIT(advProgress.rewards, GAME_TRACKER->levelID - N_SANITY_BEACH + ADV_REWARD_FIRST_BOSS_KEY))
 				{
 					spawnOutsideBoss = 0;
 				}
@@ -820,7 +820,7 @@ struct Model *VehBirth_GetModelByName(char *searchName)
 	// maximum of 4, used in VS mode
 	for (; i < VEH_EXTRA_DRIVER_MODEL_COUNT; i++)
 	{
-		extraModel = GAME_DRIVER_MODEL_EXTRAS[i].model;
+		extraModel = driverModelExtras[i].model;
 
 		if ((extraModel != NULL) && VEH_BIRTH_MODEL_NAME_EQUALS(extraModel, searchName))
 		{
@@ -867,8 +867,8 @@ void VehBirth_SetConsts(struct Driver *driver)
 	register s16 *characterIDs;
 
 	i = 0;
-	characterMetadata = GAME_CHARACTER_METADATA;
-	characterIDs = GAME_CHARACTER_IDS;
+	characterMetadata = MetaDataCharacters;
+	characterIDs = g_characterIDs;
 	VEH_LOAD_META_PHYS_BASE(metaPhysBase, metaPhysPage);
 	metaPhys = metaPhysBase;
 	metaPhysByteOffset = i;
@@ -923,7 +923,7 @@ void VehBirth_EngineAudio_AllPlayers(void)
 	{
 		d = th->object;
 		driverID = d->driverID;
-		engine = GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[driverID]].engineID;
+		engine = MetaDataCharacters[g_characterIDs[driverID]].engineID;
 		CTR_PSX_MEMORY_BARRIER();
 		engine = (engine * 4) + driverID;
 
@@ -952,7 +952,7 @@ void VehBirth_TireSprites(struct Thread *t)
 
 	if (
 	    // if character ID is oxide
-	    (GAME_CHARACTER_IDS[driverID] == NITROS_OXIDE) && (GAME_TRACKER->levelID != MAIN_MENU_LEVEL))
+	    (g_characterIDs[driverID] == NITROS_OXIDE) && (GAME_TRACKER->levelID != MAIN_MENU_LEVEL))
 	{
 		d->wheelSize = 0;
 	}
@@ -1009,18 +1009,18 @@ void VehBirth_NonGhost(struct Thread *t, int index)
 	t->driverCollisionReserved_0x40 = 0;
 
 	d = t->object;
-	characterMetadata = GAME_CHARACTER_METADATA;
+	characterMetadata = MetaDataCharacters;
 
 	if ((GAME_TRACKER->gameMode1 & MAIN_MENU) != 0)
 	{
-		id = GAME_CHARACTER_IDS[0];
+		id = g_characterIDs[0];
 	}
 	else
 	{
 		register s16 *characterIDs CTR_PSX_REGISTER("$2");
 		register s16 *characterID CTR_PSX_REGISTER("$3");
 
-		characterIDs = GAME_CHARACTER_IDS;
+		characterIDs = g_characterIDs;
 		characterID = &characterIDs[playerIndex];
 		id = *characterID;
 	}

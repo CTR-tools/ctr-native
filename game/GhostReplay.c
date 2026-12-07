@@ -351,7 +351,7 @@ void GhostReplay_Init1(void)
 			tape->selectedHeader = ptrGhostTapePlaying;
 			break;
 		case 1:
-			if (GAME_SAVE.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_BEATEN)
+			if (gameSave.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_BEATEN)
 			{
 				tape->selectedHeader = (ST1_GETPOINTERS(GAME_TRACKER->level1->ptrSpawnType1))[ST1_NOXIDE];
 			}
@@ -418,7 +418,7 @@ void GhostReplay_Init1(void)
 		ghostDriver->ghostTape = tape;
 		ghostDriver->driverID = i + 1;
 
-		model = VehBirth_GetModelByName(GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[i + 1]].name_Debug);
+		model = VehBirth_GetModelByName(MetaDataCharacters[g_characterIDs[i + 1]].name_Debug);
 #if defined(CTR_NATIVE)
 		if (model == NULL)
 		{
@@ -490,7 +490,7 @@ void GhostReplay_Init2(void)
 		}
 
 		if (!((driver->ghostID == 0 && boolReplayHumanGhost) ||
-		      (driver->ghostID == 1 && (GAME_SAVE.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_OPEN))))
+		      (driver->ghostID == 1 && (gameSave.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_OPEN))))
 		{
 			continue;
 		}
@@ -511,13 +511,13 @@ void GhostReplay_Init2(void)
 		characterIndex = (u16)driver->ghostID + 1;
 		if ((u16)driver->ghostID != 0)
 		{
-			if (GAME_SAVE.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_BEATEN)
+			if (gameSave.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_BEATEN)
 			{
 				characterIndex = (u16)driver->ghostID + 2;
 			}
 		}
 
-		model = VehBirth_GetModelByName(GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[characterIndex]].name_Debug);
+		model = VehBirth_GetModelByName(MetaDataCharacters[g_characterIDs[characterIndex]].name_Debug);
 #if defined(CTR_NATIVE)
 		if (model == NULL)
 		{
@@ -526,7 +526,7 @@ void GhostReplay_Init2(void)
 			continue;
 		}
 #endif
-		driver->wheelSize = (GAME_CHARACTER_IDS[characterIndex] != NITROS_OXIDE) ? 0xccc : 0;
+		driver->wheelSize = (g_characterIDs[characterIndex] != NITROS_OXIDE) ? 0xccc : 0;
 		if (driver->ghostID != 0)
 		{
 			name = s_ghost1;

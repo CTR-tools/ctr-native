@@ -21,9 +21,6 @@ struct LinkedList channelFree CTR_PSX_MATCH_SECTION(".bss.channelFree") = {0};
 // NOTE(aalhendi): HOWL_Channel shared the retail HOWL_Load TU, so ptrCseqHeader uses $gp.
 extern struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss");
 
-#define HOWL_CHANNEL_OPCODE_FUNCS   (opcodeFunc)
-#define HOWL_CHANNEL_OPCODE_OFFSETS (opcodeOffset)
-
 void Smart_EnterCriticalSection(void)
 {
 	int count = criticalSectionCount;
@@ -74,8 +71,8 @@ void Channel_SetVolume(struct ChannelAttr *attr, int volume, int LR)
 	if (boolStereoEnabled == 1)
 	{
 		// NOTE(aalhendi): The clamp makes volume nonnegative; retail shifts the products logically.
-		attr->audioL = (u32)(volume * GAME_VOLUME_LR[0xFF - LR]) >> 8;
-		attr->audioR = (u32)(volume * GAME_VOLUME_LR[0x00 + LR]) >> 8;
+		attr->audioL = (u32)(volume * volumeLR[0xFF - LR]) >> 8;
+		attr->audioR = (u32)(volume * volumeLR[0x00 + LR]) >> 8;
 		return;
 	}
 
@@ -440,7 +437,7 @@ void Channel_ParseSongToChannels(void)
 					opcode = seq->currNote[0];
 					if (opcode < 11u)
 					{
-						(*HOWL_CHANNEL_OPCODE_FUNCS[opcode])(seq);
+						(*opcodeFunc[opcode])(seq);
 						if ((seq->flags & 1) != 0)
 						{
 							register u8 *note CTR_PSX_REGISTER("$4");
@@ -452,7 +449,7 @@ void Channel_ParseSongToChannels(void)
 							}
 							else
 							{
-								seq->currNote += HOWL_CHANNEL_OPCODE_OFFSETS[opcode];
+								seq->currNote += opcodeOffset[opcode];
 								note = seq->currNote;
 							}
 							seq->currNote = howl_GetNextNote(note, length);

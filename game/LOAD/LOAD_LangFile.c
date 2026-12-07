@@ -48,7 +48,7 @@ void LOAD_LangFile(s32 bigfilePtr, s32 lang)
 		CTR_PSX_KEEP_VALUE(loadedLng);
 		loadedStrings = (char **)((u32)loadedLng + loadedLng->offsetToPtrArr);
 		loadedCount = loadedLng->numStrings;
-		GAME_LANGUAGE_STRING_COUNT = loadedCount;
+		numLngStrings = loadedCount;
 		lngStrings = loadedStrings;
 		i = 0;
 		if (loadedCount <= 0)

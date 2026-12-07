@@ -446,7 +446,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 				s32 base = (GAME_TRACKER->levelID - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
 				for (i = 0; i < AH_HUB_TRACK_COUNT; i++)
 				{
-					if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, *(s16 *)((u8 *)AH_HUB_TRACK_IDS + base + i * sizeof(s16)) + ADV_REWARD_FIRST_TROPHY))
+					if (!CHECK_ADV_BIT(advProgress.rewards, *(s16 *)((u8 *)AH_HUB_TRACK_IDS + base + i * sizeof(s16)) + ADV_REWARD_FIRST_TROPHY))
 					{
 						open = false;
 						break;
@@ -455,7 +455,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 				if ((s16)open)
 				{
 					bossState = AH_MAP_BOSS_ITEM_OPEN;
-					if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_BOSS_KEY - N_SANITY_BEACH))
+					if (CHECK_ADV_BIT(advProgress.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_BOSS_KEY - N_SANITY_BEACH))
 						bossState = AH_MAP_BOSS_ITEM_COMPLETE;
 				}
 				else
@@ -465,7 +465,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 			case AH_HUB_ITEM_OXIDE_WARPPAD:
 				for (i = 0; i < AH_BOSS_KEY_COUNT; i++)
 				{
-					if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
+					if (!CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
 					{
 						open = false;
 						break;
@@ -474,7 +474,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 				if ((s16)open)
 				{
 					bossState = AH_MAP_BOSS_ITEM_OPEN;
-					if (GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_BEAT_OXIDE_FIRST_BOSS_MASK)
+					if (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_BEAT_OXIDE_FIRST_BOSS_MASK)
 						bossState = AH_MAP_BOSS_ITEM_COMPLETE;
 				}
 				else
@@ -690,7 +690,7 @@ void AH_Map_Main(void)
 
 	if (
 	    // if Aku Hint is not unlocked
-	    (GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_HINT_WELCOME_TO_ARENA_MASK) == 0 &&
+	    (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_HINT_WELCOME_TO_ARENA_MASK) == 0 &&
 
 	    RaceFlag_IsFullyOffScreen())
 	{

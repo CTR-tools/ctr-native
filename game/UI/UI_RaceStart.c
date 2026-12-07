@@ -113,7 +113,7 @@ title_selected:
 	// NOTE(aalhendi): Keep each offset as a value; folding it into a viewport
 	// expression changes GCC 2.8.1's arithmetic grouping and draw schedule.
 	levelTitleOffset = titleTransition + UI_RACE_START_LEVEL_TITLE_Y_OFFSET;
-	DecalFont_DrawLine(lngStrings[GAME_LEVEL_METADATA[GAME_TRACKER->levelID].name_LNG],
+	DecalFont_DrawLine(lngStrings[metaDataLEV[GAME_TRACKER->levelID].name_LNG],
 	                   (s16)((u16)pushBuffer->rect.x + (((s32)((u32)(u16)pushBuffer->rect.w << 16)) >> 17)),
 	                   (s16)((u16)pushBuffer->rect.y + (u16)pushBuffer->rect.h + levelTitleOffset), FONT_BIG, JUSTIFY_CENTER | ORANGE);
 

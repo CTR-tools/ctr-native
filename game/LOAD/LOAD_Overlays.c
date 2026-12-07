@@ -150,7 +150,7 @@ void LOAD_OvrThreads(u32 overlayIndex)
 		// NOTE(aalhendi): Keep callback lookup ahead of the queue arguments and load it from the table's zero offset.
 		CTR_PSX_KEEP_VALUE(threadIndex);
 		CTR_PSX_LOAD_SYMBOL_PAGE(callbackBase, RETAIL_OVERLAY_CALLBACKS_ASM_NAME);
-		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(callbackBase, RETAIL_OVERLAY_CALLBACKS_ASM_NAME, GAME_OVERLAY_CALLBACKS);
+		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(callbackBase, RETAIL_OVERLAY_CALLBACKS_ASM_NAME, overlayCallbackFuncs);
 		callbackOffset = threadIndex * sizeof(*callbackSlot);
 		CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(callbackSlot, callbackBase, callbackOffset);
 		CTR_PSX_LOAD_IMMEDIATE(loadType, LT_SETADDR);
@@ -166,7 +166,7 @@ void LOAD_OvrThreads(u32 overlayIndex)
 		// overlay-owned data that retail would refresh by streaming into OVR_Region3.
 		gGT->overlayIndex_Threads = OVERLAY_INDEX_NONE;
 		LOAD_NativeResetThreadsOverlay((enum OverlayIndex)overlayIndex);
-		((void (*)())GAME_OVERLAY_CALLBACKS[threadIndex])();
+		((void (*)())overlayCallbackFuncs[threadIndex])();
 #endif
 	}
 }

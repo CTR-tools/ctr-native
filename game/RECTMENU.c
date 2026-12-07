@@ -18,15 +18,9 @@ u32 buttonTapPerPlayer[4] CTR_PSX_MATCH_SECTION(".bss.buttonTapPerPlayer") = {0}
 // NOTE(aalhendi): RECTMENU accesses ptrDesiredMenu via $gp in retail.
 extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss");
 
-#define RECTMENU_QUIP_PARAMS PlayerCommentBoxHeight
-#define RECTMENU_QUIP_Y      PlayerCommentBoxY
-
-#define RECTMENU_FONT_HEIGHT font_charPixHeight
-
 #ifndef RECTMENU_DRAW_GT4
 #define RECTMENU_DRAW_GT4 DecalHUD_DrawPolyGT4
 #endif
-
 
 void RECTMENU_DrawPolyGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2, Color color3,
                           u8 transparency, s16 scale)
@@ -39,13 +33,11 @@ void RECTMENU_DrawPolyGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem 
 	RECTMENU_DRAW_GT4(icon, posX, posY, primMem, ot, color0, color1, color2, color3, (u8)transparency, (s16)scale);
 }
 
-
 void RECTMENU_DrawOuterRect_Edge(RECT *r, const Color *color, u32 param_3, u32 *otMem)
 {
 	param_3 & 0x20 ? CTR_Box_DrawClearBox(r, color, TRANS_50_DECAL, otMem, &GAME_TRACKER->backBuffer->primMem)
 	               : CTR_Box_DrawSolidBox(r, color, otMem, &GAME_TRACKER->backBuffer->primMem);
 }
-
 
 char s_timeString[0x14] CTR_PSX_MATCH_SECTION(".rdata.s_timeString") = "%ld:%ld%ld:%ld%ld";
 
@@ -61,7 +53,6 @@ char *RECTMENU_DrawTime(s32 ticks)
 }
 
 #undef RECTMENU_TIME_FORMAT
-
 
 void RECTMENU_DrawRwdBlueRect_Subset(s16 *pos, const Color *color, u32 *ot, struct PrimMem *primMem)
 {
@@ -88,7 +79,6 @@ void RECTMENU_DrawRwdBlueRect_Subset(s16 *pos, const Color *color, u32 *ot, stru
 		*ot = CtrGpu_PrimToOTLink24(p);
 	}
 }
-
 
 void RECTMENU_DrawRwdBlueRect(RECT *rect, char *metas, u32 *ot, struct PrimMem *primMem)
 {
@@ -163,7 +153,6 @@ void RECTMENU_DrawRwdTriangle(s16 *position, char *color, u32 *otMem, struct Pri
 	return;
 }
 
-
 void RECTMENU_DrawOuterRect_LowLevel(RECT *p, s16 xOffset, u16 yOffset, const Color *color, s16 param_5, u32 *otMem)
 {
 	s32 borderFlags;
@@ -190,13 +179,11 @@ void RECTMENU_DrawOuterRect_LowLevel(RECT *p, s16 xOffset, u16 yOffset, const Co
 	return;
 }
 
-
 void RECTMENU_DrawOuterRect_HighLevel(RECT *r, const Color *color, s16 param_3, u32 *otMem)
 {
 	RECTMENU_DrawOuterRect_LowLevel(r, 3, 2, color, param_3, otMem);
 	return;
 }
-
 
 void RECTMENU_DrawQuip(char *comment, s16 startX, s16 startY, s16 sizeX, s16 fontType, s16 textFlag, s16 boxFlag)
 {
@@ -217,8 +204,8 @@ void RECTMENU_DrawQuip(char *comment, s16 startX, s16 startY, s16 sizeX, s16 fon
 	}
 	r.y = startY;
 	r.w = sizeX;
-	r.h = RECTMENU_QUIP_PARAMS[fontType];
-	DecalFont_DrawLine(comment, startX, startY + RECTMENU_QUIP_Y[fontType], fontType, textFlag);
+	r.h = PlayerCommentBoxHeight[fontType];
+	DecalFont_DrawLine(comment, startX, startY + PlayerCommentBoxY[fontType], fontType, textFlag);
 	RECTMENU_DrawInnerRect(&r, boxFlag, GAME_TRACKER->backBuffer->otMem.uiOT);
 }
 
@@ -273,7 +260,6 @@ void RECTMENU_DrawInnerRect(RECT *r, s16 type, u32 *ot)
 		adjustedRect.w = horizontalOffset;
 		adjustedRect.h = r->h;
 
-
 		CTR_Box_DrawClearBox(&adjustedRect, &DrawSolidBoxColor0, 0, ot, &GAME_TRACKER->backBuffer->primMem);
 
 		adjustedRect.x = r->x + horizontalOffset;
@@ -285,7 +271,6 @@ void RECTMENU_DrawInnerRect(RECT *r, s16 type, u32 *ot)
 
 	return;
 }
-
 
 void RECTMENU_DrawFullRect(struct RectMenu *menu, RECT *inner)
 {
@@ -316,7 +301,6 @@ void RECTMENU_DrawFullRect(struct RectMenu *menu, RECT *inner)
 	}
 	RECTMENU_DrawInnerRect(inner, menu->drawStyle, GAME_TRACKER->backBuffer->otMem.uiOT);
 }
-
 
 void RECTMENU_GetHeight(struct RectMenu *m, s16 *height, b16 boolCheckSubmenu)
 {
@@ -427,11 +411,11 @@ void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth)
 	fontType = FONT_SMALL;
 	if (menu->state & USE_SMALL_FONT)
 	{
-		rowHeight = RECTMENU_FONT_HEIGHT[FONT_SMALL];
+		rowHeight = font_charPixHeight[FONT_SMALL];
 		rowTopMargin = 0;
 		if (menu->state & BIG_TEXT_IN_TITLE)
 		{
-			titleHeight = RECTMENU_FONT_HEIGHT[FONT_BIG] + 3;
+			titleHeight = font_charPixHeight[FONT_BIG] + 3;
 		}
 		else
 		{
@@ -442,7 +426,7 @@ void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 menuWidth)
 	{
 		fontType = FONT_BIG;
 		rowTopMargin = 2;
-		rowHeight = RECTMENU_FONT_HEIGHT[FONT_BIG] + 3;
+		rowHeight = font_charPixHeight[FONT_BIG] + 3;
 		titleHeight = rowHeight;
 	}
 	height = 0;
@@ -592,7 +576,6 @@ void RECTMENU_ClearInput(void)
 	}
 }
 
-
 void RECTMENU_CollectInput(void)
 {
 	s16 i;
@@ -603,8 +586,8 @@ void RECTMENU_CollectInput(void)
 	numListen = (activeSub && (activeSub->state & ALL_PLAYERS_USE_MENU)) ? 4 : GAME_TRACKER->numPlyrNextGame;
 	for (i = 0; i < numListen; ++i)
 	{
-		buttonTapPerPlayer[i] = GAMEPADS->gamepad[i].buttonsTapped;
-		buttonHeldPerPlayer[i] = GAMEPADS->gamepad[i].buttonsHeldCurrFrame;
+		buttonTapPerPlayer[i] = g_gamepadsPtr->gamepad[i].buttonsTapped;
+		buttonHeldPerPlayer[i] = g_gamepadsPtr->gamepad[i].buttonsHeldCurrFrame;
 		AnyPlayerTap |= buttonTapPerPlayer[i];
 		AnyPlayerHold |= buttonHeldPerPlayer[i];
 	}
@@ -790,12 +773,10 @@ void RECTMENU_Show(struct RectMenu *m)
 	m->state = state & ~NEEDS_TO_CLOSE;
 }
 
-
 void RECTMENU_Hide(struct RectMenu *m)
 {
 	m->state |= NEEDS_TO_CLOSE;
 }
-
 
 b32 RECTMENU_BoolHidden(struct RectMenu *m)
 {

@@ -134,7 +134,7 @@ void TT_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 		scoreModeCopy = scoreMode;
 
 		// 12 entries per track, 6 for Time Trial and 6 for Relic Race
-		scoreEntries = GAME_PROGRESS.highScoreTracks[GAME_TRACKER->levelID].scoreEntry[scoreModeCopy];
+		scoreEntries = gameSave.progress.highScoreTracks[GAME_TRACKER->levelID].scoreEntry[scoreModeCopy];
 
 		// NOTE(aalhendi): Retail passes identical start and end points.
 		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), startX, startYCopy, startX, startYCopy, framesSinceRaceEnded, TT_LERP_FRAMES);
@@ -182,7 +182,7 @@ void TT_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 		DecalFont_DrawLine(rankString, iconX + 0x20, currentY - 1, FONT_SMALL, WHITE);
 
 		// Draw Character Icon
-		TT_DRAW_POLY_GT4(GAME_TRACKER->ptrIcons[GAME_CHARACTER_METADATA[(s16)scoreEntry->characterID].iconID], iconX, iconYBase + (s16)rowOffsetYCopy,
+		TT_DRAW_POLY_GT4(GAME_TRACKER->ptrIcons[MetaDataCharacters[(s16)scoreEntry->characterID].iconID], iconX, iconYBase + (s16)rowOffsetYCopy,
 		                 &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
 		                 // color of each corner
 		                 s_highScoreIconColor224, s_highScoreIconColor224, s_highScoreIconColor224, s_highScoreIconColor224, TT_HIGH_SCORE_ICON_TRANSPARENCY,
@@ -258,7 +258,7 @@ void TT_EndEvent_DrawMenu(void)
 
 	flags_timeTrialEndOfRace |= TT_CLOCK_DISPLAY_FLAG;
 	gGT = GAME_TRACKER;
-	highScoreTracks = GAME_PROGRESS.highScoreTracks;
+	highScoreTracks = gameSave.progress.highScoreTracks;
 
 	// If you just beat N Tropy && N Tropy was beaten on all tracks
 	if (((gGT->gameModeEnd & NTROPY_JUST_BEAT) != 0) && (s16)GAMEPROG_CheckGhostsBeaten(1))

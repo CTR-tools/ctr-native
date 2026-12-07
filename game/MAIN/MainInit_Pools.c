@@ -112,7 +112,7 @@ void MainInit_JitPoolsNew(struct GameTracker *gGT)
 	}
 	for (i = 0; i < GAME_TRACKER->numPlyrCurrGame; i++)
 	{
-		GAME_CLIP_BUFFERS[i] = MEMPACK_AllocMem(MainDB_GetClipSize(GAME_TRACKER->levelID, GAME_TRACKER->numPlyrCurrGame) << 2, s_Clip_Buffer);
+		PtrClipBuffer[i] = MEMPACK_AllocMem(MainDB_GetClipSize(GAME_TRACKER->levelID, GAME_TRACKER->numPlyrCurrGame) << 2, s_Clip_Buffer);
 	}
 	// NOTE(aalhendi): Retain the selected render scale through the final clip allocation.
 	CTR_PSX_OBSERVE_VALUE(renderBucketSize);

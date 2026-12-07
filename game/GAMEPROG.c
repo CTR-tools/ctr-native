@@ -144,7 +144,7 @@ void GAMEPROG_ResetHighScores(struct GameProgress *gameProg)
 		{
 			// NOTE(aalhendi): Keep the table base in this scope so GCC hoists it
 			// before considering the division constants for either score loop.
-			struct MetaDataCHAR *characters = GAME_CHARACTER_METADATA;
+			struct MetaDataCHAR *characters = MetaDataCharacters;
 			s32 mode = j;
 			s32 seed;
 			s32 characterID;
@@ -189,7 +189,7 @@ b32 GAMEPROG_CheckGhostsBeaten(s32 ghostID)
 	register s32 ghostBit CTR_PSX_REGISTER("$19") = ghostID;
 	b16 result = true;
 	s16 i = 0;
-	struct GameProgress *progress = &GAME_PROGRESS;
+	struct GameProgress *progress = &gameSave.progress;
 	s32 wordOffset;
 	s16 levelID;
 
@@ -274,7 +274,7 @@ void GAMEPROG_NewProfile_InsideAdv(struct AdvProgress *adv)
 void GAMEPROG_SaveCupProgress(void)
 {
 	s16 i = 0;
-	struct GameProgress *progress = &GAME_PROGRESS;
+	struct GameProgress *progress = &gameSave.progress;
 
 	// 4 cups, 3 difficulties
 	for (; i < GAME_PROGRESS_CUP_WIN_COUNT; i++)
@@ -327,8 +327,8 @@ void GAMEPROG_SyncGameAndCard(struct GameProgress *memcardProg, struct GameProgr
 
 void GAMEPROG_NewGame_OnBoot(void)
 {
-	GAMEPROG_NewProfile_OutsideAdv(&GAME_SAVE);
-	GAMEPROG_NewProfile_InsideAdv(&GAME_ADV_PROGRESS);
+	GAMEPROG_NewProfile_OutsideAdv(&gameSave);
+	GAMEPROG_NewProfile_InsideAdv(&advProgress);
 	GAMEPROG_GetPtrHighScoreTrack();
 }
 
@@ -339,7 +339,7 @@ void GAMEPROG_GetPtrHighScoreTrack(void)
 	s32 relicBits = gGT->gameMode1 & RELIC_RACE;
 	s32 trackOffset = gGT->levelID * (s32)sizeof(struct HighScoreTrack);
 	b32 relicMode = relicBits != 0;
-	u8 *scores = (u8 *)&GAME_PROGRESS.highScoreTracks + relicMode * MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE * (s32)sizeof(struct HighScoreEntry);
+	u8 *scores = (u8 *)&gameSave.progress.highScoreTracks + relicMode * MEMCARD_HIGH_SCORE_ENTRIES_PER_MODE * (s32)sizeof(struct HighScoreEntry);
 	// NOTE(aalhendi): Both targets use 32-bit addresses. Keeping the track offset
 	// separate from the mode's base address preserves retail's addition order.
 	u32 scoreAddress = trackOffset + (u32)scores;

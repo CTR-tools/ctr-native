@@ -114,7 +114,7 @@ void MainInit_PrimMem(struct GameTracker *gGT)
 
 		if (gGT->levelID < GEM_STONE_VALLEY)
 		{
-			size1P = GAME_PRIM_MEM_SIZES_1P[gGT->levelID];
+			size1P = primMem_SizePerLEV_1P[gGT->levelID];
 		}
 		firstPrim = &gGT->db[0].primMem;
 		CTR_PSX_DEPEND_VALUE(size1P, firstPrim);
@@ -134,7 +134,7 @@ void MainInit_PrimMem(struct GameTracker *gGT)
 	case 2:
 		if (gGT->levelID < GEM_STONE_VALLEY)
 		{
-			size2P = GAME_PRIM_MEM_SIZES_2P[gGT->levelID];
+			size2P = primMem_SizePerLEV_2P[gGT->levelID];
 		}
 		firstPrim = &gGT->db[0].primMem;
 		CTR_PSX_DEPEND_VALUE(size2P, firstPrim);
@@ -154,7 +154,7 @@ void MainInit_PrimMem(struct GameTracker *gGT)
 	case 4:
 		if (gGT->levelID < GEM_STONE_VALLEY)
 		{
-			size4P = GAME_PRIM_MEM_SIZES_4P[gGT->levelID];
+			size4P = primMem_SizePerLEV_4P[gGT->levelID];
 		}
 		firstPrim = &gGT->db[0].primMem;
 		CTR_PSX_DEPEND_VALUE(size4P, firstPrim);

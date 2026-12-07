@@ -60,7 +60,7 @@ void UI_RenderFrame_Wumpa3D_2P3P4P(struct GameTracker *gGT)
 	{
 		return;
 	}
-	hud = GAME_HUD_LAYOUTS[gGT->numPlyrCurrGame - 1];
+	hud = g_hudStructPtr[gGT->numPlyrCurrGame - 1];
 	for (playerIndex = 0; playerIndex < gGT->numPlyrCurrGame; playerIndex++)
 	{
 		struct GameTracker *current = GAME_TRACKER;

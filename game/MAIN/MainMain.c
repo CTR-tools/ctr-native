@@ -153,9 +153,9 @@ static inline void Main_StateZeroBody(void)
 
 	MEMCARD_InitCard();
 	VSync(0);
-	GAMEPAD_Init(GAMEPADS);
+	GAMEPAD_Init(g_gamepadsPtr);
 	VSync(0);
-	GAMEPAD_GetNumConnected(GAMEPADS);
+	GAMEPAD_GetNumConnected(g_gamepadsPtr);
 
 	// Get CD Position of BIGFILE
 	ptrBigfile1 = LOAD_ReadDirectory(s_PathTo_Bigfile);
@@ -297,7 +297,7 @@ int main(void)
 			DropRain_Reset(GAME_TRACKER);
 			GAMEPROG_GetPtrHighScoreTrack();
 			MainInit_FinalizeInit(GAME_TRACKER);
-			GAMEPAD_GetNumConnected(GAMEPADS);
+			GAMEPAD_GetNumConnected(g_gamepadsPtr);
 
 			boolSoundPaused = 0;
 			VehBirth_EngineAudio_AllPlayers();
@@ -444,10 +444,10 @@ int main(void)
 				NativePerf_BeginFrame(&perfFrameInfo);
 			}
 #endif
-			GAMEPAD_ProcessAnyoneVars(GAMEPADS);
+			GAMEPAD_ProcessAnyoneVars(g_gamepadsPtr);
 
 			// Start new frame (ClearOTagR)
-			MainFrame_ResetDB(GAME_TRACKER, GAMEPADS);
+			MainFrame_ResetDB(GAME_TRACKER, g_gamepadsPtr);
 
 			if ((GAME_TRACKER->boolDemoMode != 0) && (GAME_TRACKER->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK, g_loadingStage == LOAD_IDLE))
 			{
@@ -461,7 +461,7 @@ int main(void)
 					mainMenuState = MAIN_MENU_TITLE;
 					MainRaceTrack_RequestLoad(MAIN_MENU_LEVEL);
 				}
-				else if (GAMEPADS->anyoneHeldCurr != 0)
+				else if (g_gamepadsPtr->anyoneHeldCurr != 0)
 				{
 					GAME_TRACKER->boolDemoMode = 0;
 					MainRaceTrack_RequestLoad(MAIN_MENU_LEVEL);
@@ -482,7 +482,7 @@ int main(void)
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 				NativePerf_BeginScope(NATIVE_PERF_BUCKET_GAME_LOGIC);
 #endif
-				MainFrame_GameLogic(GAME_TRACKER, GAMEPADS);
+				MainFrame_GameLogic(GAME_TRACKER, g_gamepadsPtr);
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 				NativePerf_EndScope(NATIVE_PERF_BUCKET_GAME_LOGIC);
 #endif
@@ -502,7 +502,7 @@ int main(void)
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 			NativePerf_BeginScope(NATIVE_PERF_BUCKET_RENDER_FRAME);
 #endif
-			MainFrame_RenderFrame(GAME_TRACKER, GAMEPADS);
+			MainFrame_RenderFrame(GAME_TRACKER, g_gamepadsPtr);
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 			NativePerf_EndScope(NATIVE_PERF_BUCKET_RENDER_FRAME);
 #endif
@@ -546,7 +546,7 @@ int main(void)
 			Bank_DestroyAll();
 			howl_Disable();
 
-			GAMEPAD_SetMainMode(GAMEPADS);
+			GAMEPAD_SetMainMode(g_gamepadsPtr);
 
 			VSync(30);
 

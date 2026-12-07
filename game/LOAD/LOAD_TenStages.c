@@ -59,7 +59,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 	(void)unusedGameTracker;
 
 	// if game is loading
-	if (GAME_LOAD_IN_PROGRESS != 0)
+	if (load_inProgress != 0)
 	{
 		return loadingStage;
 	}
@@ -139,7 +139,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		GAME_TRACKER->level1 = 0;
 		GAME_TRACKER->level2 = 0;
 		GAME_TRACKER->numPlyrCurrGame = nextPlayerCount;
-		strcpy(GAME_TRACKER->levelName, GAME_LEVEL_METADATA[GAME_TRACKER->levelID].name_Debug);
+		strcpy(GAME_TRACKER->levelName, metaDataLEV[GAME_TRACKER->levelID].name_Debug);
 
 		// pop back here for every load, after first load,
 		// this permanently reserves LNG, bigfile header, etc
@@ -165,14 +165,14 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		// NOTE(aalhendi): Retail starts each prefix address in the preceding branch
 		// delay slot. The page/low split preserves that schedule; native still reads
 		// the shared prefix strings directly.
-		if ((strncmp(visTracker->levelName, GAME_LEVEL_PREFIX_NDI, LOAD_LEVEL_PREFIX_NDI_LENGTH) == 0) ||
-		    CTR_PSX_WITH_RETAIL_PAGE(prefixPage, RETAIL_LOAD_PREFIX_PAGE, RETAIL_LOAD_PREFIX_ENDING_LOW, GAME_LEVEL_PREFIX_ENDING,
+		if ((strncmp(visTracker->levelName, s_ndi, LOAD_LEVEL_PREFIX_NDI_LENGTH) == 0) ||
+		    CTR_PSX_WITH_RETAIL_PAGE(prefixPage, RETAIL_LOAD_PREFIX_PAGE, RETAIL_LOAD_PREFIX_ENDING_LOW, s_ending,
 		                             strncmp(GAME_TRACKER->levelName, prefixPage, LOAD_LEVEL_PREFIX_ENDING_LENGTH) == 0))
 		{
 			GAME_TRACKER->gameMode1 |= GAME_CUTSCENE;
 			GAME_TRACKER->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK;
 		}
-		else if (CTR_PSX_WITH_RETAIL_PAGE(prefixPage, RETAIL_LOAD_PREFIX_PAGE, RETAIL_LOAD_PREFIX_INTRO_LOW, GAME_LEVEL_PREFIX_INTRO,
+		else if (CTR_PSX_WITH_RETAIL_PAGE(prefixPage, RETAIL_LOAD_PREFIX_PAGE, RETAIL_LOAD_PREFIX_INTRO_LOW, s_intro,
 		                                  strncmp(GAME_TRACKER->levelName, prefixPage, LOAD_LEVEL_PREFIX_INTRO_LENGTH) == 0))
 		{
 			introTracker = GAME_TRACKER;
@@ -181,9 +181,9 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			introMode2Tracker = GAME_TRACKER_RELOAD();
 			introMode2Tracker->gameMode2 |= LEV_SWAP;
 		}
-		else if (CTR_PSX_WITH_RETAIL_PAGE(prefixPage, RETAIL_LOAD_PREFIX_PAGE, RETAIL_LOAD_PREFIX_SCREEN_LOW, GAME_LEVEL_PREFIX_SCREEN,
+		else if (CTR_PSX_WITH_RETAIL_PAGE(prefixPage, RETAIL_LOAD_PREFIX_PAGE, RETAIL_LOAD_PREFIX_SCREEN_LOW, s_screen,
 		                                  strncmp(GAME_TRACKER->levelName, prefixPage, LOAD_LEVEL_PREFIX_SCREEN_LENGTH) == 0) ||
-		         CTR_PSX_WITH_RETAIL_PAGE(prefixPage, RETAIL_LOAD_PREFIX_PAGE, RETAIL_LOAD_PREFIX_GARAGE_LOW, GAME_LEVEL_PREFIX_GARAGE,
+		         CTR_PSX_WITH_RETAIL_PAGE(prefixPage, RETAIL_LOAD_PREFIX_PAGE, RETAIL_LOAD_PREFIX_GARAGE_LOW, s_garage,
 		                                  strncmp(GAME_TRACKER->levelName, prefixPage, LOAD_LEVEL_PREFIX_GARAGE_LENGTH) == 0))
 		{
 			register struct GameTracker *screenTracker CTR_PSX_REGISTER("$4") = GAME_TRACKER;
@@ -198,14 +198,14 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			GAME_TRACKER->numPlyrNextGame = GAME_TRACKER->numPlyrCurrGame;
 			GAME_TRACKER->numPlyrCurrGame = 4;
 
-			CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(garagePrefix, RETAIL_LOAD_PREFIX_GARAGE_ASM_NAME, GAME_LEVEL_PREFIX_GARAGE);
+			CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(garagePrefix, RETAIL_LOAD_PREFIX_GARAGE_ASM_NAME, s_garage);
 			if (strncmp(GAME_TRACKER->levelName, garagePrefix, LOAD_LEVEL_PREFIX_GARAGE_LENGTH) == 0)
 			{
 				GAME_TRACKER->numPlyrCurrGame = 1;
 				mainMenuState = MAIN_MENU_ADVENTURE;
 			}
 		}
-		else if (CTR_PSX_WITH_RETAIL_PAGE(prefixPage, RETAIL_LOAD_PREFIX_PAGE, RETAIL_LOAD_PREFIX_HUB_LOW, GAME_LEVEL_PREFIX_HUB,
+		else if (CTR_PSX_WITH_RETAIL_PAGE(prefixPage, RETAIL_LOAD_PREFIX_PAGE, RETAIL_LOAD_PREFIX_HUB_LOW, s_hub,
 		                                  strncmp(GAME_TRACKER->levelName, prefixPage, LOAD_LEVEL_PREFIX_HUB_LENGTH) == 0))
 		{
 			struct GameTracker *countTracker = GAME_TRACKER;
@@ -215,7 +215,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			GAME_TRACKER->gameMode2 |= LEV_SWAP;
 			GAME_TRACKER->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK;
 		}
-		else if (CTR_PSX_WITH_RETAIL_PAGE(prefixPage, RETAIL_LOAD_PREFIX_PAGE, RETAIL_LOAD_PREFIX_CREDIT_LOW, GAME_LEVEL_PREFIX_CREDIT,
+		else if (CTR_PSX_WITH_RETAIL_PAGE(prefixPage, RETAIL_LOAD_PREFIX_PAGE, RETAIL_LOAD_PREFIX_CREDIT_LOW, s_credit,
 		                                  strncmp(GAME_TRACKER->levelName, prefixPage, LOAD_LEVEL_PREFIX_CREDIT_LENGTH) == 0))
 		{
 			struct GameTracker *countTracker = GAME_TRACKER;
@@ -427,9 +427,9 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		driverLod = g_loadLevelLOD;
 		CTR_PSX_OBSERVE_VALUE(driverLod);
 		// Clear driver extras
-		GAME_DRIVER_MODEL_EXTRAS[0].fileBase = NULL;
-		GAME_DRIVER_MODEL_EXTRAS[1].fileBase = NULL;
-		GAME_DRIVER_MODEL_EXTRAS[2].fileBase = NULL;
+		driverModelExtras[0].fileBase = NULL;
+		driverModelExtras[1].fileBase = NULL;
+		driverModelExtras[2].fileBase = NULL;
 
 		// Needed, or else Post-Boss Outro will break character animations.
 		ptrMPK = 0;
@@ -514,9 +514,9 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 
 		for (i = 0; i < LOAD_DRIVER_MODEL_EXTRA_COUNT; i++)
 		{
-			if (GAME_DRIVER_MODEL_EXTRAS[i].fileBase != NULL)
+			if (driverModelExtras[i].fileBase != NULL)
 			{
-				GAME_DRIVER_MODEL_EXTRAS[i].model = (struct Model *)((u8 *)GAME_DRIVER_MODEL_EXTRAS[i].fileBase + LOAD_MODEL_FILE_HEADER_BYTES);
+				driverModelExtras[i].model = (struct Model *)((u8 *)driverModelExtras[i].fileBase + LOAD_MODEL_FILE_HEADER_BYTES);
 			}
 		}
 

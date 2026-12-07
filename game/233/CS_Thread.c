@@ -308,7 +308,7 @@ int CS_Thread_UseOpcode(struct Instance *instance, struct CutsceneObj *cs)
 			pushBuffer->distanceToScreen_CURR = pushBuffer->distanceToScreen_PREV;
 		}
 
-		if ((GAMEPADS->gamepad[0].buttonsTapped & BTN_START) != 0)
+		if ((g_gamepadsPtr->gamepad[0].buttonsTapped & BTN_START) != 0)
 		{
 			gGT->clockEffectEnabled &= ~CAM_PATH_FLAG_CLOCK_EFFECT;
 			if ((u32)(GAME_TRACKER->levelID - CREDITS_CRASH) < CS_CREDITS_LEVEL_COUNT)

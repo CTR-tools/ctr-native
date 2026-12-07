@@ -976,11 +976,11 @@ LAB_Battle_ValidSetup:
 				{
 					s32 shiftedIconX = ((u32)playerIconX) << 16;
 					playerIconX = playerIconX + BATTLE_TEAM_PLAYER_WIDTH;
-					MM_Battle_DrawIcon_Character(GAME_TRACKER->ptrIcons[GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[playerIndex]].iconID],
-					                             ((int)MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currX) + (shiftedIconX >> 16),
-					                             (((int)MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currY) + ((int)afterLengthY)) +
-					                                 BATTLE_TEAM_PLAYER_ICON_Y_OFFSET,
-					                             &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, 1, BATTLE_ICON_SCALE);
+					MM_Battle_DrawIcon_Character(GAME_TRACKER->ptrIcons[MetaDataCharacters[g_characterIDs[playerIndex]].iconID],
+						                         ((int)MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currX) + (shiftedIconX >> 16),
+						                         (((int)MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currY) + ((int)afterLengthY)) +
+						                             BATTLE_TEAM_PLAYER_ICON_Y_OFFSET,
+						                         &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, 1, BATTLE_ICON_SCALE);
 				}
 			}
 

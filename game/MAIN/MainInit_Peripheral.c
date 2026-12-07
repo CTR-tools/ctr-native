@@ -8,7 +8,7 @@ int MainInit_StringToLevID(char *str)
 	s32 levelID;
 	for (levelID = 0; levelID < 0x41; levelID++)
 	{
-		if (strncmp(GAME_LEVEL_METADATA[levelID].name_Debug, str, strlen(GAME_LEVEL_METADATA[levelID].name_Debug)) == 0)
+		if (strncmp(metaDataLEV[levelID].name_Debug, str, strlen(metaDataLEV[levelID].name_Debug)) == 0)
 		{
 			return levelID;
 		}

@@ -187,7 +187,7 @@ void LOAD_DramFileCallback(struct LoadQueueSlot *lqs)
 		callback(lqs);
 	}
 
-	GAME_LOAD_QUEUE_READY = 1;
+	queueReady = 1;
 }
 
 void *LOAD_DramFile(void *bigfilePtr, int subfileIndex, void *ptrDestination, u32 *sizePtr, int callbackOrFlags)
@@ -259,7 +259,7 @@ void LOAD_VramFileCallback(struct LoadQueueSlot *lqs)
 	}
 
 	// LOAD_NextQueuedFile waits 3 vsync frames before releasing the queue.
-	GAME_LOAD_VRAM_FINISHED = GAME_TRACKER->frameTimer_VsyncCallback;
+	frameFinishedVRAM = GAME_TRACKER->frameTimer_VsyncCallback;
 }
 
 void *LOAD_VramFile(void *bigfilePtr, int subfileIndex, void *ptrDestination, u32 *sizePtr, int callbackOrFlags)
@@ -285,7 +285,7 @@ void *LOAD_VramFile(void *bigfilePtr, int subfileIndex, void *ptrDestination, u3
 		LOAD_VramFileCallback(&lqs);
 
 		VSync(2);
-		GAME_LOAD_VRAM_FINISHED = 0;
+		frameFinishedVRAM = 0;
 
 		if (ptrDestination == NULL)
 		{
@@ -391,7 +391,7 @@ void *LOAD_ReadFile_ex(struct BigHeader *bigfile, u32 loadType, int subfileIndex
 		// allocate room for all sectors,
 		// remove alignment before next Read
 		sectorSize = ((*sizePtr + LOAD_CD_DATA_SECTOR_ROUND_MASK) >> LOAD_CD_DATA_SECTOR_SHIFT) << LOAD_CD_DATA_SECTOR_SHIFT;
-		ptrDst = (void *)MEMPACK_AllocMem(sectorSize, GAME_LOAD_FILE_LABEL);
+		ptrDst = (void *)MEMPACK_AllocMem(sectorSize, s_FILE);
 		if (ptrDst == NULL)
 		{
 			return (void *)commandSuccess;

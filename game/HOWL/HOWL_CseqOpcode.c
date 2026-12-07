@@ -93,7 +93,7 @@ void howl_InitChannelAttr_Music(struct SongSeq *seq, struct ChannelAttr *attr, i
 		if (seq->distort != HOWL_SFX_DISTORTION_NONE)
 		{
 			u32 rawPitch = (u16)shortSample->pitch;
-			u32 coefficient = GAME_DISTORT_CONST_OTHER_FX[seq->distort];
+			u32 coefficient = distortConst_OtherFX[seq->distort];
 			// NOTE(aalhendi): Keep the coefficient separate from the multiplication result.
 			CTR_PSX_BIND_VALUE_CLOBBER(coefficient, "$8");
 			gain = rawPitch * coefficient;
@@ -325,7 +325,7 @@ void cseq_opcode0a(struct SongSeq *seq)
 			{
 				// NOTE(aalhendi): Resolve the destination before the table lookup for retail page order.
 				struct ChannelAttr *attr = &channelAttrNew[curr->channelID];
-				attr->pitch = CTR_MipsSrl(CTR_MipsMulLo((u16)shortSample->pitch, GAME_DISTORT_CONST_OTHER_FX[seq->distort]), 16);
+				attr->pitch = CTR_MipsSrl(CTR_MipsMulLo((u16)shortSample->pitch, distortConst_OtherFX[seq->distort]), 16);
 			}
 			else
 			{

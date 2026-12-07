@@ -22,11 +22,6 @@ extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss");
 #define SUBMIT_NAME_KEYCOUNT_SCRATCHES "$2", "$3", "$4", "$5", "$6", "$7", "$8"
 #define SUBMIT_NAME_WIDTH_SCRATCHES    "$2", "$3", "$6", "$7", "$8"
 
-#define SUBMIT_NAME_UNICODE            unicodeAscii
-#define SUBMIT_NAME_SOUND_INDEX        soundIndexArray
-#define SUBMIT_NAME_MENU_GHOST         menuGhostSelection
-#define SUBMIT_NAME_MENU_ADVENTURE     menuFourAdvProfiles
-
 #if defined(CTR_NATIVE)
 // NOTE(aalhendi): Native keeps the tracker pointer and blink sampled at frame entry.
 #define SUBMIT_NAME_FRAME_TRACKER(cachedTracker)   (cachedTracker)
@@ -291,10 +286,10 @@ s16 SubmitName_DrawMenu(u16 string)
 								register u16 *unicodeTable CTR_PSX_REGISTER("$8");
 								register s32 loadedCharacter CTR_PSX_REGISTER("$3");
 								register u32 marker CTR_PSX_REGISTER("$2");
-								register s32 characterOffset CTR_PSX_REGISTER("$2") = (characterRow + (s16)column) * (s32)sizeof(SUBMIT_NAME_UNICODE[0]);
+								register s32 characterOffset CTR_PSX_REGISTER("$2") = (characterRow + (s16)column) * (s32)sizeof(unicodeAscii[0]);
 								register u16 *entry CTR_PSX_REGISTER("$2");
 								CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(unicodeTable, "unicodeAscii", characterOffset);
-								CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(unicodeTable, "unicodeAscii", SUBMIT_NAME_UNICODE);
+								CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(unicodeTable, "unicodeAscii", unicodeAscii);
 								CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, unicodeTable, characterOffset);
 								CTR_PSX_LOAD_SIGNED_HALF(loadedCharacter, entry, 0, *entry);
 								CTR_PSX_LOAD_IMMEDIATE(marker, SUBMIT_NAME_ASCII_BYTE_MARKER);
@@ -665,12 +660,11 @@ s16 SubmitName_DrawMenu(u16 string)
 				register s32 marker CTR_PSX_REGISTER("$3");
 				register u32 rawCharacter CTR_PSX_REGISTER("$2");
 				register s32 asciiMarker CTR_PSX_REGISTER("$4");
-				register s32 unicodeByteOffset CTR_PSX_REGISTER("$2") =
-				    SUBMIT_NAME_ACTION_CURSOR(cursorPosition, renderCursor) * (s32)sizeof(SUBMIT_NAME_UNICODE[0]);
+				register s32 unicodeByteOffset CTR_PSX_REGISTER("$2") = SUBMIT_NAME_ACTION_CURSOR(cursorPosition, renderCursor) * (s32)sizeof(unicodeAscii[0]);
 				register u16 *table;
 				register u16 *entry CTR_PSX_REGISTER("$2");
 				CTR_PSX_KEEP_VALUE_RELAXED(unicodeByteOffset);
-				table = SUBMIT_NAME_UNICODE;
+				table = unicodeAscii;
 				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, table, unicodeByteOffset);
 				CTR_PSX_LOAD_IMMEDIATE(asciiMarker, SUBMIT_NAME_ASCII_BYTE_MARKER);
 				// NOTE(aalhendi): The marker and character consume signed and unsigned views of the canonical entry.
@@ -752,7 +746,6 @@ s16 SubmitName_DrawMenu(u16 string)
 		}
 	}
 
-
 	{
 		CTR_PSX_COPY_VALUE(sound, soundID);
 	PlaySound:
@@ -764,9 +757,9 @@ s16 SubmitName_DrawMenu(u16 string)
 			s32 soundIndex;
 #ifdef CTR_NATIVE
 			// NOTE(aalhendi): Native audio consumes the complete canonical sound table entry.
-			soundIndex = SUBMIT_NAME_SOUND_INDEX[soundID];
+			soundIndex = soundIndexArray[soundID];
 #else
-			register s32 *soundTable CTR_PSX_REGISTER("$3") = SUBMIT_NAME_SOUND_INDEX;
+			register s32 *soundTable CTR_PSX_REGISTER("$3") = soundIndexArray;
 
 			{
 				register s32 *soundEntry CTR_PSX_REGISTER("$2") = &soundTable[sound];
@@ -824,9 +817,9 @@ void SubmitName_MenuProc(struct RectMenu *menu)
 #if !defined(CTR_NATIVE)
 			struct GameTracker *gGT = GAME_TRACKER;
 #endif
-			memcpy(GAME_ADV_PROGRESS.name, gGT->prevNameEntered, sizeof(gGT->prevNameEntered));
+			memcpy(advProgress.name, gGT->prevNameEntered, sizeof(gGT->prevNameEntered));
 			SelectProfile_ToggleMode(SELECT_PROFILE_MODE_ADV_SAVE);
-			ptrDesiredMenu = &SUBMIT_NAME_MENU_ADVENTURE;
+			ptrDesiredMenu = &menuFourAdvProfiles;
 		}
 	}
 	else
@@ -839,7 +832,7 @@ void SubmitName_MenuProc(struct RectMenu *menu)
 		else
 		{
 			SelectProfile_ToggleMode(SELECT_PROFILE_MODE_GHOST_SAVE);
-			ptrDesiredMenu = &SUBMIT_NAME_MENU_GHOST;
+			ptrDesiredMenu = &menuGhostSelection;
 		}
 	}
 }

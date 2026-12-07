@@ -3,8 +3,6 @@
 SVec2 uiMapArrowPos[3] CTR_PSX_MATCH_SECTION(".data.uiMapArrowPos") = {{0, 0xFFF8}, {0xFFF8, 8}, {8, 8}};
 s32 uiMapArrowColors[2][3] CTR_PSX_MATCH_SECTION(".data.uiMapArrowColors") = {{0xFFFF, 0xFF, 0xFF}, {0xFFFF80, 0xFF, 0xFF}};
 
-#define UI_MAP_COLORS g_ptrColor
-
 enum UIMapConstants
 {
 	UI_MAP_NEUTRAL_COLOR = 0x808080,
@@ -238,7 +236,7 @@ void UI_Map_DrawRawIcon(struct UIMap *map, const s32 worldPos[3], s32 iconID, s3
 	iconID = (s16)iconID * sizeof(struct Icon *);
 	colorID = (s16)colorID;
 	gGT = GAME_TRACKER;
-	colors = &UI_MAP_COLORS[colorID];
+	colors = &g_ptrColor[colorID];
 	icon = *(struct Icon **)((u8 *)gGT->iconGroup[UI_MAP_ICON_GROUP] + iconID + sizeof(struct IconGroup));
 	DecalHUD_DrawPolyGT4(icon, posX, posY, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT, ColorCode_Load(&(*colors)[0]), ColorCode_Load(&(*colors)[1]),
 	                     ColorCode_Load(&(*colors)[2]), ColorCode_Load(&(*colors)[3]), 0, (s32)scale);
@@ -267,7 +265,7 @@ void UI_Map_DrawDrivers(struct UIMap *map, struct Thread *bucket, s16 *driverIco
 		}
 
 		d = bucket->object;
-		kartColor = (u16)GAME_CHARACTER_IDS[d->driverID] + CRASH_BLUE;
+		kartColor = (u16)g_characterIDs[d->driverID] + CRASH_BLUE;
 
 		// NOTE(aalhendi): Prepare one shared icon call in each branch. Separate
 		// calls hoist the scale into an extra saved register with GCC 2.8.1.
@@ -325,8 +323,8 @@ void UI_Map_DrawGhosts(struct UIMap *map, struct Thread *bucket)
 		// Staff ghosts: N. Tropy is blue; Oxide flashes white/red.
 		if (d->ghostID != 0)
 		{
-			color = (GAME_SAVE.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_BEATEN) ? ((GAME_TRACKER->timer & 1) ? WHITE : RED)
-			                                                                                                      : TROPY_LIGHT_BLUE;
+			color = (gameSave.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_BEATEN) ? ((GAME_TRACKER->timer & 1) ? WHITE : RED)
+			                                                                                                     : TROPY_LIGHT_BLUE;
 		}
 
 		// The player's recorded ghost flashes blue/red.

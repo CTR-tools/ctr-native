@@ -6,7 +6,7 @@ extern u16 ctr_mainGameEndOxideBit asm("bitIndex_timeTrialFlags_saveData+4");
 extern u32 ctr_mainGameEndTropyFlash asm("bitIndex_timeTrialFlags_flashingText");
 extern u32 ctr_mainGameEndOxideFlash asm("bitIndex_timeTrialFlags_flashingText+4");
 #define MAIN_LOAD_PROGRESS_PAGE_AFTER(page, mode)     CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(page, "gameSave", mode)
-#define MAIN_PROGRESS_FROM_PAGE(result, page)         CTR_PSX_ADD_SYMBOL_LOW(result, page, "gameSave", &GAME_PROGRESS)
+#define MAIN_PROGRESS_FROM_PAGE(result, page)         CTR_PSX_ADD_SYMBOL_LOW(result, page, "gameSave", &gameSave.progress)
 #define MAIN_LOAD_TROPY_PAGE(page)                    CTR_PSX_LOAD_SYMBOL_PAGE(page, "bitIndex_timeTrialFlags_saveData")
 #define MAIN_LOAD_TROPY_LOW(result, page)             CTR_PSX_LOAD_UNSIGNED_HALF(result, page, 17724, ctr_mainGameEndTropyBit)
 #define MAIN_READ_OXIDE_METADATA(metadata)            CTR_PSX_WITH_RETAIL_PAGE(metadata, 0x80080000, 17728, &ctr_mainGameEndOxideBit, *metadata)

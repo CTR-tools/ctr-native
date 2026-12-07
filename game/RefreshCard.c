@@ -285,12 +285,12 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 	CTR_PSX_OBSERVE_MEMORY(description[0]);
 
 	descriptionLen = strlen(description);
-	strcat(description + descriptionLen, lngStrings[GAME_LEVEL_METADATA[(s16)level].name_LNG]);
+	strcat(description + descriptionLen, lngStrings[metaDataLEV[(s16)level].name_LNG]);
 	descriptionPtr = description;
 	CTR_PSX_COPY_VALUE(descriptionArg, descriptionPtr);
 	colon = strcatData1_colon;
 	strcat(descriptionArg, colon);
-	strcat(descriptionPtr + strlen(descriptionPtr), lngStrings[GAME_CHARACTER_METADATA[(s16)characterCopy].name_LNG_short]);
+	strcat(descriptionPtr + strlen(descriptionPtr), lngStrings[MetaDataCharacters[(s16)characterCopy].name_LNG_short]);
 	strcat(descriptionPtr, colon);
 	strcat(descriptionPtr, (char *)RECTMENU_DrawTime(clampedTime));
 
@@ -507,9 +507,9 @@ void RefreshCard_GameProgressAndOptions(void)
 	unk_memcardRelated_8008d928 = 1;
 	advProfileIndex = -1;
 
-	GAMEPROG_SyncGameAndCard(&((struct MemcardProfile *)ptrToMemcardBuffer2)->gameSave.progress, &GAME_SAVE.progress);
+	GAMEPROG_SyncGameAndCard(&((struct MemcardProfile *)ptrToMemcardBuffer2)->gameSave.progress, &gameSave.progress);
 	memcard = (struct MemcardProfile *)ptrToMemcardBuffer2;
-	memcpy(&GAME_SAVE, &memcard->gameSave, sizeof(struct GameSave));
+	memcpy(&gameSave, &memcard->gameSave, sizeof(struct GameSave));
 	RaceConfig_LoadGameOptions();
 }
 #else

@@ -20,7 +20,6 @@ struct AudioMeta audioMeta[3] CTR_PSX_MATCH_SECTION(".data.audioMeta") = {
     [2] = {.stringIndex_char1 = 0xE, .stringIndex_char2 = 0xF, .name = s_XA_ENG_GAME},
 };
 
-
 s32 discMode CTR_PSX_MATCH_SECTION(".sdata") = 0;
 s32 boolUseDisc CTR_PSX_MATCH_SECTION(".sdata") = 0;
 s32 bool_XnfLoaded CTR_PSX_MATCH_SECTION(".sdata") = 0;
@@ -63,11 +62,6 @@ s32 XA_MaxSampleValArr[3] CTR_PSX_MATCH_SECTION(".bss.XA_MaxSampleValArr") = {0}
 #define CDSYS_VOL_XA_STATE        (*(volatile XAState *)&XA_State)
 #define CDSYS_VOL_S32_PTR(sym)    (*(s32 *volatile *)&(sym))
 #define CDSYS_VOL_XASIZE_PTR(sym) (*(struct XaSize *volatile *)&(sym))
-#define CDSYS_XNF_NAME            (s_XA_ENG_XNF)
-#define CDSYS_EXTRA_NAME          (s_XA_ENG_EXTRA)
-#define CDSYS_GAME_NAME           (s_XA_ENG_GAME)
-#define CDSYS_LANGUAGES           (xaLanguagePtrs)
-#define CDSYS_AUDIO_META          (audioMeta)
 #ifndef CDSYS_READ_XNF_MAGIC
 #define CDSYS_READ_XNF_MAGIC(headerMagic, expectedMagic, header) \
 	do                                                           \
@@ -146,7 +140,6 @@ b32 CDSYS_Init(b32 useDisc)
 	return true;
 }
 
-
 u32 CDSYS_GetFilePosInt(char *fileString, int *filePos)
 {
 	CdlFILE cdlFile;
@@ -163,7 +156,6 @@ u32 CDSYS_GetFilePosInt(char *fileString, int *filePos)
 	}
 	return result;
 }
-
 
 void CDSYS_SetMode_StreamData()
 {
@@ -223,7 +215,6 @@ void CDSYS_SetMode_StreamData()
 	}
 }
 
-
 void CDSYS_SetMode_StreamAudio()
 {
 	u8 buf[8];
@@ -260,7 +251,6 @@ void CDSYS_SetMode_StreamAudio()
 	CdReadyCallback(CDSYS_XaCallbackCdReady);
 }
 
-
 int CDSYS_SetXAToLang(int lang)
 {
 	char **xaLang;
@@ -291,15 +281,15 @@ int CDSYS_SetXAToLang(int lang)
 	CTR_PSX_MEMORY_BARRIER();
 	CDSYS_SetMode_StreamData();
 
-	languageCode = &CDSYS_XNF_NAME[CDSYS_LANGUAGE_CODE_OFFSET];
+	languageCode = &s_XA_ENG_XNF[CDSYS_LANGUAGE_CODE_OFFSET];
 	destination = languageCode;
 	CTR_PSX_OBSERVE_VALUE(destination);
-	languageTable = CDSYS_LANGUAGES;
+	languageTable = xaLanguagePtrs;
 	CTR_PSX_DEPEND_VALUE(lang, languageTable);
 	xaLang = &languageTable[lang];
 	strncpy(destination, *xaLang, CDSYS_LANGUAGE_CODE_LENGTH);
-	strncpy(&CDSYS_EXTRA_NAME[CDSYS_LANGUAGE_CODE_OFFSET], *xaLang, CDSYS_LANGUAGE_CODE_LENGTH);
-	strncpy(&CDSYS_GAME_NAME[CDSYS_LANGUAGE_CODE_OFFSET], *xaLang, CDSYS_LANGUAGE_CODE_LENGTH);
+	strncpy(&s_XA_ENG_EXTRA[CDSYS_LANGUAGE_CODE_OFFSET], *xaLang, CDSYS_LANGUAGE_CODE_LENGTH);
+	strncpy(&s_XA_ENG_GAME[CDSYS_LANGUAGE_CODE_OFFSET], *xaLang, CDSYS_LANGUAGE_CODE_LENGTH);
 
 	cursor = LOAD_XnfFile(languageCode - CDSYS_LANGUAGE_CODE_OFFSET, 0, &fileSize);
 
@@ -357,7 +347,7 @@ int CDSYS_SetXAToLang(int lang)
 	// The logical category and its byte offset advance independently through
 	// the per-category word tables and the AudioMeta array.
 	CTR_PSX_COPY_VALUE(categoryOffset, categoryID);
-	am = CDSYS_AUDIO_META;
+	am = audioMeta;
 	CDSYS_VOL_S32_PTR(ptrArray_XaCdPos) = (s32 *)cursor;
 	cursor += numXAs * sizeof(s32);
 	CTR_PSX_KEEP_VALUE_RELAXED(cursor);
@@ -414,7 +404,6 @@ int CDSYS_SetXAToLang(int lang)
 	return 1;
 }
 
-
 // The unused argument is required by CdlCB.
 void CDSYS_XaCallbackCdSync(u8 result, u8 *unk)
 {
@@ -438,7 +427,6 @@ void CDSYS_XaCallbackCdSync(u8 result, u8 *unk)
 
 	countFail_CdSyncCallback++;
 }
-
 
 // The unused argument is required by CdlCB.
 void CDSYS_XaCallbackCdReady(u8 result, u8 *unk)
@@ -478,7 +466,6 @@ void CDSYS_XaCallbackCdReady(u8 result, u8 *unk)
 	CDSYS_VOL_S32(countFail_CdReadyCallback)++;
 }
 
-
 void CDSYS_SpuCallbackIRQ(void)
 {
 	// disable IRQ, now that it's finished
@@ -513,7 +500,6 @@ void CDSYS_SpuCallbackIRQ(void)
 	XA_CurrOffset++;
 }
 
-
 void CDSYS_SpuCallbackTransfer(void)
 {
 	if (irqAddr == 0)
@@ -534,7 +520,6 @@ void CDSYS_SpuCallbackTransfer(void)
 
 	CDSYS_SpuGetMaxSample();
 }
-
 
 void CDSYS_SpuEnableIRQ(void)
 {
@@ -557,7 +542,6 @@ void CDSYS_SpuEnableIRQ(void)
 	SpuSetIRQ(1);
 }
 
-
 void CDSYS_SpuDisableIRQ(void)
 {
 	SpuSetIRQ(0);
@@ -567,7 +551,6 @@ void CDSYS_SpuDisableIRQ(void)
 	XA_MaxSampleVal = 0;
 	XA_MaxSampleValInArr = 0;
 }
-
 
 #if defined(CTR_NATIVE)
 internal s32 CDSYS_NativeGetXAFadeAmount(s32 fadeSteps)
@@ -732,7 +715,6 @@ void CDSYS_SpuGetMaxSample(void)
 	}
 }
 
-
 int CDSYS_XAGetNumTracks(int categoryID)
 {
 	if (boolUseDisc == 0)
@@ -747,7 +729,6 @@ int CDSYS_XAGetNumTracks(int categoryID)
 
 	return ptrArray_numSongs[categoryID];
 }
-
 
 int CDSYS_XASeek(b32 boolCdControl, int categoryID, int xaID)
 {
@@ -817,7 +798,6 @@ int CDSYS_XASeek(b32 boolCdControl, int categoryID, int xaID)
 	return 1;
 }
 
-
 int CDSYS_XAGetTrackLength(int categoryID, int xaID)
 {
 	register struct XaSize *xas CTR_PSX_REGISTER("$3");
@@ -852,7 +832,6 @@ int CDSYS_XAGetTrackLength(int categoryID, int xaID)
 	xas += xaID;
 	return xas->XaBytes;
 }
-
 
 int CDSYS_XAPlay(int categoryID, int xaID)
 {
@@ -920,7 +899,7 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 	}
 
 	CTR_PSX_CLOBBER("$2");
-	if (GAME_LOAD_IN_PROGRESS != 0)
+	if (load_inProgress != 0)
 	{
 		OtherFX_Play(5, 1);
 		return 0;
@@ -1016,7 +995,6 @@ failed:
 	return 0;
 }
 
-
 void CDSYS_XAPauseRequest()
 {
 	if (boolUseDisc == 0)
@@ -1046,7 +1024,6 @@ void CDSYS_XAPauseRequest()
 	XA_State = XA_FADING;
 	XA_VolumeDeduct = CDSYS_XA_FADE_VOLUME_STEP;
 }
-
 
 void CDSYS_XAPauseForce()
 {
@@ -1080,7 +1057,6 @@ void CDSYS_XAPauseForce()
 
 	XA_PauseFrame = GAME_TRACKER->frameTimer_MainFrame_ResetDB;
 }
-
 
 void CDSYS_XAPauseAtEnd()
 {

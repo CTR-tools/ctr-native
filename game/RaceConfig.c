@@ -16,7 +16,7 @@ void RaceConfig_LoadGameOptions(void)
 
 	boolHasLoadedOptions = 1;
 	i = 0;
-	save = &GAME_SAVE;
+	save = &gameSave;
 
 	for (; i < GAME_OPTIONS_VOLUME_COUNT; i++)
 	{
@@ -26,21 +26,21 @@ void RaceConfig_LoadGameOptions(void)
 		memcpy(&g_rwd[0], &save->options.rwd[0], sizeof(g_rwd));
 	}
 
-	GAME_TRACKER->gameMode1 |= GAME_SAVE.options.gameMode1_vibrationFlags & GAME_MODE_VIBRATION_MASK;
-	howl_ModeSet((u8)GAME_SAVE.options.audioMode & 1);
+	GAME_TRACKER->gameMode1 |= gameSave.options.gameMode1_vibrationFlags & GAME_MODE_VIBRATION_MASK;
+	howl_ModeSet((u8)gameSave.options.audioMode & 1);
 }
 
 void RaceConfig_SaveGameOptions(void)
 {
 	s16 i = 0;
-	struct GameSave *save = &GAME_SAVE;
+	struct GameSave *save = &gameSave;
 
 	for (; i < GAME_OPTIONS_VOLUME_COUNT; i++)
 	{
 		*(i + save->options.volumes) = howl_VolumeGet(i) & 0xff;
 	}
 
-	memcpy(&GAME_SAVE.options.rwd[0], &g_rwd[0], sizeof(g_rwd));
-	GAME_SAVE.options.gameMode1_vibrationFlags = GAME_TRACKER->gameMode1 & GAME_MODE_VIBRATION_MASK;
-	GAME_SAVE.options.audioMode = (u8)howl_ModeGet() != 0;
+	memcpy(&gameSave.options.rwd[0], &g_rwd[0], sizeof(g_rwd));
+	gameSave.options.gameMode1_vibrationFlags = GAME_TRACKER->gameMode1 & GAME_MODE_VIBRATION_MASK;
+	gameSave.options.audioMode = (u8)howl_ModeGet() != 0;
 }

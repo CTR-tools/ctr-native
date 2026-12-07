@@ -1465,7 +1465,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 			register s32 cupCheatBase;
 			if (modeTracker->cup.cupID == 4)
 			{
-				lostModifier = BOTS_Adv_NumTimesLostEvent((s8)GAME_ADV_PROGRESS.timesLostCupRace[modeTracker->cup.trackIndex]);
+				lostModifier = BOTS_Adv_NumTimesLostEvent((s8)advProgress.timesLostCupRace[modeTracker->cup.trackIndex]);
 				{
 					register struct GameTracker *phaseTracker CTR_PSX_REGISTER("$4") = GAME_TRACKER;
 					register s32 track CTR_PSX_REGISTER("$5");
@@ -1480,7 +1480,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 					currDifficulty = difficultyBase - lostModifier;
 					if ((phaseTracker->gameMode2 & CHEAT_ADV) != 0)
 					{
-						lostModifier = BOTS_Adv_NumTimesLostEvent((s8)GAME_ADV_PROGRESS.timesLostCupRace[phaseTracker->cup.trackIndex]);
+						lostModifier = BOTS_Adv_NumTimesLostEvent((s8)advProgress.timesLostCupRace[phaseTracker->cup.trackIndex]);
 						{
 							register struct GameTracker *cheatTracker = GAME_TRACKER;
 							CTR_PSX_OBSERVE_VALUE(cheatTracker);
@@ -1494,7 +1494,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 			}
 			else
 			{
-				lostModifier = BOTS_Adv_NumTimesLostEvent((s8)GAME_ADV_PROGRESS.timesLostCupRace[modeTracker->cup.trackIndex]);
+				lostModifier = BOTS_Adv_NumTimesLostEvent((s8)advProgress.timesLostCupRace[modeTracker->cup.trackIndex]);
 				{
 					register struct GameTracker *phaseTracker CTR_PSX_REGISTER("$4") = GAME_TRACKER;
 					register s32 track CTR_PSX_REGISTER("$5");
@@ -1509,7 +1509,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 					currDifficulty = difficultyBase - lostModifier;
 					if ((phaseTracker->gameMode2 & CHEAT_ADV) != 0)
 					{
-						lostModifier = BOTS_Adv_NumTimesLostEvent((s8)GAME_ADV_PROGRESS.timesLostCupRace[phaseTracker->cup.trackIndex]);
+						lostModifier = BOTS_Adv_NumTimesLostEvent((s8)advProgress.timesLostCupRace[phaseTracker->cup.trackIndex]);
 						{
 							register struct GameTracker *cheatTracker = GAME_TRACKER;
 							CTR_PSX_OBSERVE_VALUE(cheatTracker);
@@ -1534,7 +1534,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 		else if ((modeTracker->gameMode1 & ADVENTURE_BOSS) != 0)
 		{
 			register s32 lostModifier CTR_PSX_REGISTER("$2");
-			lostModifier = BOTS_Adv_NumTimesLostEvent((s8)GAME_ADV_PROGRESS.timesLostBossRace[modeTracker->bossID]);
+			lostModifier = BOTS_Adv_NumTimesLostEvent((s8)advProgress.timesLostBossRace[modeTracker->bossID]);
 			{
 				register struct GameTracker *phaseTracker CTR_PSX_REGISTER("$4") = GAME_TRACKER;
 				register s32 track CTR_PSX_REGISTER("$5");
@@ -1549,7 +1549,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 				currDifficulty = difficultyBase - lostModifier;
 				if ((phaseTracker->gameMode2 & CHEAT_ADV) != 0)
 				{
-					lostModifier = BOTS_Adv_NumTimesLostEvent((s8)GAME_ADV_PROGRESS.timesLostBossRace[phaseTracker->bossID]);
+					lostModifier = BOTS_Adv_NumTimesLostEvent((s8)advProgress.timesLostBossRace[phaseTracker->bossID]);
 					{
 						register struct GameTracker *cheatTracker = GAME_TRACKER;
 						register s32 cheatTrack CTR_PSX_REGISTER("$4");
@@ -1571,7 +1571,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 		}
 		else
 		{
-			u8 *lossRecordBase = (u8 *)&GAME_ADV_PROGRESS;
+			u8 *lossRecordBase = (u8 *)&advProgress;
 			register s32 numTrophies;
 			register s32 lostModifier CTR_PSX_REGISTER("$2");
 			register s32 maxDifficulty;
@@ -2645,7 +2645,7 @@ UpdateTireColorTimer:
 	{
 		int trafficLightsTimer = GAME_TRACKER->trafficLightsTimer;
 
-		if (GAME_CHARACTER_IDS[botDriver->driverID] == NITROS_OXIDE)
+		if (g_characterIDs[botDriver->driverID] == NITROS_OXIDE)
 		{
 			// Oxide starts moving 480 milliseconds before the other bots.
 			if (0 < CTR_MipsSubLo(trafficLightsTimer, 0x1e0))
@@ -2692,14 +2692,14 @@ DriveActiveAfterStartGate:
 		// first frame of race
 		botDriver->botData.botFlags |= BOT_FLAG_STARTLINE_INIT_DONE;
 
-		if (GAME_CHARACTER_IDS[botDriver->driverID] == NITROS_OXIDE)
+		if (g_characterIDs[botDriver->driverID] == NITROS_OXIDE)
 		{ // if oxide, then talk
 			Voiceline_RequestPlay(0, 0xf, 0x10);
 		}
 
 		if (( // if in front row & 25% chance
 			    (kartSpawnOrderArray[botDriver->driverID] < 3) && ((RngDeadCoed(&advRng) & 0xFF) < 0x40)) ||
-			(GAME_CHARACTER_IDS[botDriver->driverID] == NITROS_OXIDE))
+			(g_characterIDs[botDriver->driverID] == NITROS_OXIDE))
 		{ // start the race with a boost
 			VehFire_Increment(botDriver, 0x2d0, 1, 0x180);
 
@@ -3123,7 +3123,7 @@ DriveActiveAfterStartGate:
 		{
 			botDriver->botData.aiPhysics.turboMeter = 0;
 
-			if (GAME_CHARACTER_IDS[botDriver->driverID] == NITROS_OXIDE)
+			if (g_characterIDs[botDriver->driverID] == NITROS_OXIDE)
 			{
 				int damagedVelocityPenalty = CTR_MipsSra(botDriver->const_DamagedSpeed, 2); // iVar4
 
@@ -4171,7 +4171,7 @@ DriveAdvanceNavAfterStartGate:;
 	}
 
 	if (((navFrameSpecialBits & BOTS_NAV_SPECIAL_RAMP_PHYS) != 0) &&
-	    ((0x1c1f < botDriver->botData.aiPhysics.speedLinear) || (GAME_CHARACTER_IDS[botDriver->driverID] == NITROS_OXIDE)))
+	    ((0x1c1f < botDriver->botData.aiPhysics.speedLinear) || (g_characterIDs[botDriver->driverID] == NITROS_OXIDE)))
 	{
 		// NOTE(aalhendi): retail expands the header subscript before the
 		// masked spill read, so the mask stays inline in both accesses
@@ -4179,7 +4179,7 @@ DriveAdvanceNavAfterStartGate:;
 		botDriver->botData.aiPhysics.speedY = NavPath_ptrHeader[botDriver->botData.botPath]->rampPhys2[local_3c & BOTS_NAV_SPECIAL_INDEX_MASK];
 		botDriver->botData.aiPhysics.speedLinear = NavPath_ptrHeader[botDriver->botData.botPath]->rampPhys1[local_3c & BOTS_NAV_SPECIAL_INDEX_MASK];
 
-		if (GAME_CHARACTER_IDS[botDriver->driverID] == NITROS_OXIDE)
+		if (g_characterIDs[botDriver->driverID] == NITROS_OXIDE)
 		{
 			botDriver->botData.aiPhysics.squishCooldown = 0;
 			botDriver->botData.aiPhysics.mulDrift = 0;

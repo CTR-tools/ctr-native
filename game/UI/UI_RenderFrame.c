@@ -198,7 +198,7 @@ void UI_RenderFrame_Racing()
 	int unusedZero;
 
 	// Get pointer to array of HUD structs
-	hudStructPtr = GAME_HUD_LAYOUTS[GAME_TRACKER->numPlyrCurrGame - 1];
+	hudStructPtr = g_hudStructPtr[GAME_TRACKER->numPlyrCurrGame - 1];
 
 	levPtrMap = 0;
 
@@ -235,7 +235,7 @@ void UI_RenderFrame_Racing()
 		else
 		{
 			// If you press Triangle
-			if ((GAMEPADS->gamepad[0].buttonsTapped & 0x40000) != 0)
+			if ((g_gamepadsPtr->gamepad[0].buttonsTapped & 0x40000) != 0)
 			{
 				// if & 8, remove bit 8,
 				// if !& 8, add bit 8,
@@ -957,7 +957,7 @@ void UI_RenderFrame_Racing()
 
 			if (
 			    // If you press Cross or Start
-			    ((GAMEPADS->gamepad[i].buttonsTapped & 0x1010) != 0) &&
+			    ((g_gamepadsPtr->gamepad[i].buttonsTapped & 0x1010) != 0) &&
 
 			    // If you're in End-Of-Race menu
 			    ((GAME_TRACKER->gameMode1 & END_OF_RACE) != 0))
@@ -1000,7 +1000,7 @@ void UI_RenderFrame_AdvHub(void)
 
 	gGT = GAME_TRACKER;
 	player = gGT->drivers[0];
-	hudStructPtr = GAME_HUD_LAYOUTS[gGT->numPlyrCurrGame - 1];
+	hudStructPtr = g_hudStructPtr[gGT->numPlyrCurrGame - 1];
 
 	UI_DrawNumRelic(hudStructPtr[UI_HUD_SLOT_RELIC].x + 0x10, hudStructPtr[UI_HUD_SLOT_RELIC].y - 10, player);
 	UI_DrawNumKey(hudStructPtr[UI_HUD_SLOT_KEY].x + 0x10, hudStructPtr[UI_HUD_SLOT_KEY].y - 10, player);
@@ -1017,7 +1017,7 @@ void UI_RenderFrame_CrystChall(void)
 	SVec2 crystalPos;
 
 	player = GAME_TRACKER->drivers[0];
-	hudStructPtr = GAME_HUD_LAYOUTS[GAME_TRACKER->numPlyrCurrGame - 1];
+	hudStructPtr = g_hudStructPtr[GAME_TRACKER->numPlyrCurrGame - 1];
 
 	// If game is not paused
 	if ((GAME_TRACKER->gameMode1 & PAUSE_ALL) == 0)

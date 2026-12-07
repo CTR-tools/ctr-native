@@ -244,7 +244,7 @@ checkCollision:
 		if (RB_Hazard_HurtDriver(victim, 1, 0, 0) && wasNotSpinning)
 		{
 			OtherFX_Play(0x7b, 1);
-			Voiceline_RequestPlay(1, GAME_CHARACTER_IDS[victim->driverID], 0x10);
+			Voiceline_RequestPlay(1, g_characterIDs[victim->driverID], 0x10);
 		}
 		return;
 	}

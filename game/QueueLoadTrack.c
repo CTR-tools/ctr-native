@@ -11,8 +11,8 @@ void QueueLoadTrack_MenuProc(struct RectMenu *menu)
 	// set P3 to N Tropy, and P4 to N Oxide
 	if ((GAME_TRACKER->gameMode1 & TIME_TRIAL) != 0)
 	{
-		GAME_CHARACTER_IDS[2] = N_TROPY;
-		GAME_CHARACTER_IDS[3] = NITROS_OXIDE;
+		g_characterIDs[2] = N_TROPY;
+		g_characterIDs[3] = NITROS_OXIDE;
 	}
 
 	// If you're in Adventure Mode,

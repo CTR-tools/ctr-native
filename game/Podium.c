@@ -30,7 +30,7 @@ void Podium_InitModels(struct GameTracker *gGT)
 			{
 			case PODIUM_RANK_FIRST:
 			{
-				gGT->podium_modelIndex_First = (u8)GAME_CHARACTER_IDS[driver->driverID] + STATIC_CRASHDANCE;
+				gGT->podium_modelIndex_First = (u8)g_characterIDs[driver->driverID] + STATIC_CRASHDANCE;
 				// NOTE(aalhendi): Select Tawna from the stored model byte; unlisted winners keep the current selection.
 				switch (gGT->podium_modelIndex_First)
 				{
@@ -57,12 +57,12 @@ void Podium_InitModels(struct GameTracker *gGT)
 			}
 			case PODIUM_RANK_SECOND:
 			{
-				gGT->podium_modelIndex_Second = (u8)GAME_CHARACTER_IDS[driver->driverID] + STATIC_CRASHDANCE;
+				gGT->podium_modelIndex_Second = (u8)g_characterIDs[driver->driverID] + STATIC_CRASHDANCE;
 				break;
 			}
 			case PODIUM_RANK_THIRD:
 			{
-				gGT->podium_modelIndex_Third = (u8)GAME_CHARACTER_IDS[driver->driverID] + STATIC_CRASHDANCE;
+				gGT->podium_modelIndex_Third = (u8)g_characterIDs[driver->driverID] + STATIC_CRASHDANCE;
 				break;
 			}
 			}

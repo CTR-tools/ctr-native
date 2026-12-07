@@ -17,7 +17,7 @@ void AH_MaskHint_Start(s16 hintId, b16 bool_interruptWarppad)
 	d = GAME_TRACKER->drivers[0];
 	d->funcPtrs[DRIVER_FUNC_INIT] = VehPhysProc_FreezeEndEvent_Init;
 
-	adv = &GAME_ADV_PROGRESS;
+	adv = &advProgress;
 	bitIndex = (int)hintId + ADV_REWARD_FIRST_HINT;
 	UNLOCK_ADV_BIT(adv->rewards, bitIndex);
 
@@ -481,7 +481,7 @@ void AH_MaskHint_Update(void)
 			delayComplete = AH_MASK_DELAY == 0;
 		}
 
-		if ((delayComplete && ((s16)VehTalkMask_boolNoXA() || ((GAMEPADS->gamepad[0].buttonsTapped & BTN_TRIANGLE) != 0))) &&
+		if ((delayComplete && ((s16)VehTalkMask_boolNoXA() || ((g_gamepadsPtr->gamepad[0].buttonsTapped & BTN_TRIANGLE) != 0))) &&
 		    (AkuAkuHintState++,
 
 		     // If you're in Adventure Arena

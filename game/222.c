@@ -171,7 +171,7 @@ void AA_EndEvent_DrawMenu(void)
 			CTR_PSX_CLOBBER("$3");
 			tokenRewardBit = adventureGameTracker->levelID + ADV_REWARD_FIRST_CTR_TOKEN;
 
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, tokenRewardBit))
+			if (CHECK_ADV_BIT(advProgress.rewards, tokenRewardBit))
 			{
 				ctrAnimationFrame = framesSinceRaceEnded;
 				ctrUnlockedFlyoutStartFrame = AA_CTR_ALREADY_UNLOCKED_FLYOUT_FRAME;
@@ -393,7 +393,7 @@ void AA_EndEvent_DrawMenu(void)
 			// NOTE(aalhendi): Materialize the absolute table address in retail's
 			// two steps so the icon loop keeps the same register allocation.
 			CTR_PSX_LOAD_SYMBOL_PAGE(characterMetadataPage, RETAIL_CHARACTER_METADATA_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW(characterMetadata, characterMetadataPage, RETAIL_CHARACTER_METADATA_ASM_NAME, GAME_CHARACTER_METADATA);
+			CTR_PSX_ADD_SYMBOL_LOW(characterMetadata, characterMetadataPage, RETAIL_CHARACTER_METADATA_ASM_NAME, MetaDataCharacters);
 			driverIconLerpFrame = driverIconFrame;
 
 			// loop through all the driver icons
@@ -433,7 +433,7 @@ void AA_EndEvent_DrawMenu(void)
 
 				iconColor = MakeColorPacked(AA_DRIVER_ICON_GRAY_CHANNEL, AA_DRIVER_ICON_GRAY_CHANNEL, AA_DRIVER_ICON_GRAY_CHANNEL);
 				CTR_PSX_FORGET_VALUE(iconColor);
-				characterIDs = GAME_CHARACTER_IDS;
+				characterIDs = g_characterIDs;
 				characterID = characterIDs[GAME_TRACKER->driversInRaceOrder[i]->driverID];
 				iconID = characterMetadata[characterID].iconID;
 
@@ -557,8 +557,8 @@ race_won:
 		arenaConfigMask = ADVENTURE_ARENA;
 		gameTrackerSlot = &GAME_TRACKER;
 		raceGameTracker = gameTrackerSlot[0];
-		addConfig0Value = CTR_PSX_PAGE_LVALUE(u32, addConfig0Page, AA_ADD_CONFIG_0_PAGE_OFFSET, GAME_ADD_CONFIG_0);
-		CTR_PSX_PAGE_LVALUE(u32, addConfig0Page, AA_ADD_CONFIG_0_PAGE_OFFSET, GAME_ADD_CONFIG_0) = addConfig0Value | arenaConfigMask;
+		addConfig0Value = CTR_PSX_PAGE_LVALUE(u32, addConfig0Page, AA_ADD_CONFIG_0_PAGE_OFFSET, g_loadingAddBitsConfig0);
+		CTR_PSX_PAGE_LVALUE(u32, addConfig0Page, AA_ADD_CONFIG_0_PAGE_OFFSET, g_loadingAddBitsConfig0) = addConfig0Value | arenaConfigMask;
 	}
 
 	{
@@ -571,31 +571,31 @@ race_won:
 			// Return to Adventure with boss spawning enabled and boss mode removed.
 			bossConfig = &g_loadingAddBitsConfig8;
 			*bossConfig |= SPAWN_AT_BOSS;
-			bossConfig = &GAME_REMOVE_CONFIG_0;
+			bossConfig = &g_loadingRemBitsConfig0;
 			*bossConfig |= bossConfigMask;
 
 			// The four area bosses award keys. Oxide records story progress and
 			// uses the empty podium reward.
 			if (raceGameTracker->bossID < AA_KEY_BOSS_COUNT)
 			{
-				if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY))
+				if (!CHECK_ADV_BIT(advProgress.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY))
 				{
-					UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY);
+					UNLOCK_ADV_BIT(advProgress.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY);
 					GAME_TRACKER->podiumRewardID = STATIC_KEY;
 				}
 			}
 			else
 			{
-				if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY))
+				if (!CHECK_ADV_BIT(advProgress.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY))
 				{
-					UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY);
-					UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_PURPLE_TOKEN);
+					UNLOCK_ADV_BIT(advProgress.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY);
+					UNLOCK_ADV_BIT(advProgress.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_PURPLE_TOKEN);
 				}
 
 				GAME_TRACKER->podiumRewardID = STATIC_BIG1;
-				if ((GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_BEAT_OXIDE_FIRST_BOSS_MASK) == 0)
+				if ((advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_BEAT_OXIDE_FIRST_BOSS_MASK) == 0)
 				{
-					GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_OXIDE_FIRST_WIN_FLAGS;
+					advProgress.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_OXIDE_FIRST_WIN_FLAGS;
 				}
 			}
 
@@ -614,15 +614,15 @@ race_won:
 	// letters were collected, the track's CTR token.
 	rewardBit = GAME_TRACKER->levelID;
 	rewardBit += ADV_REWARD_FIRST_TROPHY;
-	if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, rewardBit))
+	if (!CHECK_ADV_BIT(advProgress.rewards, rewardBit))
 	{
-		UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, rewardBit);
+		UNLOCK_ADV_BIT(advProgress.rewards, rewardBit);
 		GAME_TRACKER->podiumRewardID = STATIC_TROPHY;
 	}
 
 	if (driver->PickupLetterHUD.numCollected == 3)
 	{
-		UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_CTR_TOKEN);
+		UNLOCK_ADV_BIT(advProgress.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_CTR_TOKEN);
 	}
 
 	{

@@ -264,11 +264,11 @@ void VB_EndEvent_DrawMenu(void)
 
 							iconY = s_vsStandingsYByPlayerCount[standingsConfigIndex][standingsPosition];
 							rankTextY = iconY;
-							vsCharacterIDs = GAME_CHARACTER_IDS;
+							vsCharacterIDs = g_characterIDs;
 
 							VB_DRAW_POLY_FT4(
-							    GAME_TRACKER->ptrIcons[GAME_CHARACTER_METADATA[vsCharacterIDs[GAME_TRACKER->battleSetup.standingsOrder[resultIndex]]].iconID],
-							    pos.x, iconY, &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, VB_ICON_TRANSPARENCY, VB_ICON_SCALE);
+							    GAME_TRACKER->ptrIcons[MetaDataCharacters[vsCharacterIDs[GAME_TRACKER->battleSetup.standingsOrder[resultIndex]]].iconID], pos.x,
+							    iconY, &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, VB_ICON_TRANSPARENCY, VB_ICON_SCALE);
 						}
 						else
 						{
@@ -288,7 +288,7 @@ void VB_EndEvent_DrawMenu(void)
 									if (GAME_TRACKER->drivers[player]->BattleHUD.teamID == GAME_TRACKER->battleSetup.standingsOrder[resultIndex])
 									{
 										iconSlotBeforeIncrement = iconSlot;
-										VB_DRAW_POLY_FT4(GAME_TRACKER->ptrIcons[GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[player]].iconID], pos.x,
+										VB_DRAW_POLY_FT4(GAME_TRACKER->ptrIcons[MetaDataCharacters[g_characterIDs[player]].iconID], pos.x,
 										                 battleIconY + iconSlotBeforeIncrement * VB_BATTLE_PLAYER_ICON_SPACING,
 										                 &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, VB_ICON_TRANSPARENCY,
 										                 VB_ICON_SCALE);

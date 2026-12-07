@@ -27,7 +27,7 @@ int Bank_Alloc(int bankID, struct Bank *ptrBank)
 	int bankOffset;
 	register int result CTR_PSX_REGISTER("$2");
 
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 	{
 		// Stage 4: Complete
 		bankLoadStage = 4;
@@ -316,7 +316,7 @@ void Bank_Destroy(struct Bank *ptrLastBank)
 {
 	int flags;
 
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 	{
 		return;
 	}

@@ -360,7 +360,7 @@ void CAM_EndOfRace_Battle(struct CameraDC *cDC, struct Driver *d)
 	cDC->transitionTo.pos.x = 0xffe5;
 	cDC->flags |= CAMERA_FLAG_BATTLE_END_OF_RACE;
 	// NOTE(aalhendi): Each height occupies a 32-bit table slot; the camera consumes its low halfword.
-	height = (u16)GAME_BATTLE_CAMERA_HEIGHTS[(s32)GAME_TRACKER->numPlyrCurrGame];
+	height = (u16)Spin360_heightOffset_cameraPos[(s32)GAME_TRACKER->numPlyrCurrGame];
 	cDC->transitionTo.pos.z = 0xc0;
 	cDC->transitionTo.pos.y = height;
 
@@ -580,7 +580,8 @@ void CAM_LookAtPosition(struct CameraScratchWork *scratchWork, Vec3 *positions, 
 	// NOTE(aalhendi): Publish the scratch lanes before yaw, then reload them
 	// for distance and pitch. This preserves retail call order and lifetimes.
 	scratchWork->camera.dir.x = desiredPos->x - (positions->x >> 8);
-	scratchWork->camera.dir.y = CTR_MipsSubLo(desiredPos->y, CTR_MipsAddLo(positions->y >> 8, GAME_SPIN360_DRIVER_HEIGHTS[(s32)GAME_TRACKER->numPlyrCurrGame]));
+	scratchWork->camera.dir.y =
+	    CTR_MipsSubLo(desiredPos->y, CTR_MipsAddLo(positions->y >> 8, Spin360_heightOffset_driverPos[(s32)GAME_TRACKER->numPlyrCurrGame]));
 	scratchWork->camera.dir.z = desiredPos->z - (positions->z >> 8);
 	desiredRot->y = (s16)ratan2(scratchWork->camera.dir.x, scratchWork->camera.dir.z);
 
@@ -675,7 +676,7 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 		    ((GAME_TRACKER->gameMode1 & START_OF_RACE) == 0) &&
 
 		    // If you are holding R2
-		    ((GAMEPADS->gamepad[d->driverID].buttonsHeldCurrFrame & 0x200) != 0))
+		    ((g_gamepadsPtr->gamepad[d->driverID].buttonsHeldCurrFrame & 0x200) != 0))
 		{
 			// Reverse the camera
 			cDC->flags |= CAMERA_FLAG_REVERSE;
@@ -1195,7 +1196,7 @@ void CAM_FollowDriver_Normal(struct CameraDC *cDC, struct Driver *d, SVec3 *push
 				}
 
 				// Press Triangle
-				if ((GAMEPADS->gamepad[d->driverID].buttonsTapped & BTN_TRIANGLE) != 0)
+				if ((g_gamepadsPtr->gamepad[d->driverID].buttonsTapped & BTN_TRIANGLE) != 0)
 				{
 					cDC->flags |= CAMERA_FLAG_RESET_RAIN_POS | CAMERA_FLAG_DIRECTION_CHANGED;
 					flyInDone = 1;
@@ -1393,7 +1394,7 @@ void CAM_ThTick(struct Thread *t)
 	if (((gGT->gameMode1 & (PAUSE_ALL | START_OF_RACE | MAIN_MENU | GAME_CUTSCENE)) == 0) && (d->instSelf->thread->funcThTick == 0) &&
 	    ((d->actionsFlagSet & ACTION_BOT) == 0) && (d->kartState != KS_WARP_PAD))
 	{
-		if ((d->kartState != KS_FREEZE) && ((gGT->gameMode2 & 4) == 0) && ((GAMEPADS->gamepad[cDC->cameraID].buttonsTapped & BTN_L2_one) != 0))
+		if ((d->kartState != KS_FREEZE) && ((gGT->gameMode2 & 4) == 0) && ((g_gamepadsPtr->gamepad[cDC->cameraID].buttonsTapped & BTN_L2_one) != 0))
 		{
 			u16 uVar4 = (u16)(cDC->zoomToggleState + 1);
 

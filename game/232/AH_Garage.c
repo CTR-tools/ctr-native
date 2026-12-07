@@ -203,7 +203,7 @@ checkRewards:
 	{
 		for (; i < AH_BOSS_KEY_COUNT; i++)
 		{
-			if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
+			if (!CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
 			{
 				bossIsOpen = false;
 				break;
@@ -212,7 +212,7 @@ checkRewards:
 	}
 	else
 	{
-		u32 *rewards = GAME_ADV_PROGRESS.rewards;
+		u32 *rewards = advProgress.rewards;
 		const s16 *tracks = AH_HUB_TRACK_IDS;
 		s32 byteOffset = (hubLevel - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
 		for (; i < AH_HUB_TRACK_COUNT; i++)
@@ -268,7 +268,7 @@ checkRewards:
 	if (GAME_TRACKER->levelID == GEM_STONE_VALLEY)
 	{
 		// if hint is not unlocked "need 4 keys for oxide"
-		if (!(GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] & (1u << (ADV_REWARD_HINT_NEED_FOUR_KEYS_FOR_OXIDE & 31))))
+		if (!(advProgress.rewards[ADV_PROGRESS_WORD_STORY] & (1u << (ADV_REWARD_HINT_NEED_FOUR_KEYS_FOR_OXIDE & 31))))
 		{
 			// HintID: need four keys to race oxide
 			MainFrame_RequestMaskHint(ADV_MASK_HINT_ID_NEED_FOUR_KEYS_FOR_OXIDE, 0);
@@ -278,7 +278,7 @@ checkRewards:
 	else
 	{
 		//  if hint is not unlocked "to access this boss garage..."
-		if (!(GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] & (1u << (ADV_REWARD_HINT_NEED_FOUR_TROPHIES_FOR_BOSS & 31))))
+		if (!(advProgress.rewards[ADV_PROGRESS_WORD_STORY] & (1u << (ADV_REWARD_HINT_NEED_FOUR_TROPHIES_FOR_BOSS & 31))))
 		{
 			// HintID: need four trophies to enter boss
 			MainFrame_RequestMaskHint(ADV_MASK_HINT_ID_NEED_FOUR_TROPHIES_FOR_BOSS, 0);
@@ -336,8 +336,8 @@ openGarage:
 	// If fade complete, start loading level
 	if (GAME_TRACKER->pushBuffer_UI.fadeFromBlack_currentValue == 0)
 	{
-		GAME_REMOVE_CONFIG_0 |= ADVENTURE_ARENA;
-		GAME_ADD_CONFIG_0 |= ADVENTURE_BOSS;
+		g_loadingRemBitsConfig0 |= ADVENTURE_ARENA;
+		g_loadingAddBitsConfig0 |= ADVENTURE_BOSS;
 
 		if ((GAME_TRACKER->levelID == GEM_STONE_VALLEY) && (GAME_TRACKER->currAdvProfile.numRelics == ADV_OXIDE_FINAL_RELIC_COUNT))
 		{
@@ -351,7 +351,7 @@ openGarage:
 		}
 
 		// Set the boss character (P2)
-		GAME_CHARACTER_IDS[1] = AH_LEVEL_METADATA[raceLevels[GAME_TRACKER->levelID - GEM_STONE_VALLEY]].characterID_Boss;
+		g_characterIDs[1] = AH_LEVEL_METADATA[raceLevels[GAME_TRACKER->levelID - GEM_STONE_VALLEY]].characterID_Boss;
 
 		// NOTE(aalhendi): Retail reloads the destination after the callback.
 		RaceFlag_SetDrawOrder(1);
@@ -432,7 +432,7 @@ void AH_Garage_LInB(struct Instance *inst)
 		// check all boss keys
 		for (; i < AH_BOSS_KEY_COUNT; i++)
 		{
-			if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
+			if (!CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
 			{
 				bossIsOpen = false;
 				break;
@@ -443,7 +443,7 @@ void AH_Garage_LInB(struct Instance *inst)
 	// if not gemstone valley
 	else
 	{
-		u32 *rewards = GAME_ADV_PROGRESS.rewards;
+		u32 *rewards = advProgress.rewards;
 		const s16 *tracks = AH_HUB_TRACK_IDS;
 		s32 trackOffset = (levelID - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
 		// NOTE(aalhendi): Both targets have 32-bit addresses. Keep the byte
@@ -465,7 +465,7 @@ void AH_Garage_LInB(struct Instance *inst)
 	// if boss is open
 	if ((s16)bossIsOpen)
 	{
-		u32 *rewards = GAME_ADV_PROGRESS.rewards;
+		u32 *rewards = advProgress.rewards;
 		// check if boss was NOT beaten on this hub (levelID - 0x19)
 		bitIndex = AH_BOSS_REWARDS[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
 		if (CHECK_ADV_BIT(rewards, (s16)bitIndex))

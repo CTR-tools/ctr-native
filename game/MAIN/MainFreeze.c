@@ -191,10 +191,6 @@ extern u32 g_loadingAddBitsConfig8 CTR_PSX_MATCH_SECTION(".sdata");
 extern u32 g_loadingRemBitsConfig8 CTR_PSX_MATCH_SECTION(".sdata");
 extern s16 AkuAkuHintState CTR_PSX_MATCH_SECTION(".sbss");
 extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
-#define MAIN_FREEZE_OPTIONS_HIGHLIGHTS      Options_HighlightBar
-#define MAIN_FREEZE_OPTIONS_PAD_LABELS      Options_StringIDs_Gamepads
-#define MAIN_FREEZE_OPTIONS_VIBRATION_MASKS gGT_gameMode1_VibPerPlayer
-#define MAIN_FREEZE_OPTIONS_SLIDER_COLORS   Options_VolumeSlider_Colors
 
 // NOTE(aalhendi): The resident build binds this table to its linked symbol;
 // native uses the shared runtime table directly.
@@ -210,7 +206,7 @@ extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 
 #ifndef MAIN_FREEZE_LOAD_TRIG_PAGE
 #define MAIN_FREEZE_LOAD_TRIG_PAGE(page)     ((page) = 0)
-#define MAIN_FREEZE_ADD_TRIG_LOW(base, page) ((base) = MAIN_FREEZE_TRIG_TABLE)
+#define MAIN_FREEZE_ADD_TRIG_LOW(base, page) ((base) = g_trigApprox)
 #endif
 
 #ifndef MAIN_FREEZE_LOAD_TRIANGLE_OPTIONS
@@ -219,10 +215,9 @@ extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 	{                                                             \
 		(void)sizeof(page);                                       \
 		(void)sizeof(dependency);                                 \
-		(base) = (const s16 *)&MAIN_FREEZE_OPTION_COUNTS[2];      \
+		(base) = (const s16 *)&raceConfig_unk80084290[2];         \
 	} while (0)
 #endif
-
 
 void MainFreeze_ConfigDrawNPC105(s16 startX, s16 startY, s16 radius, int angleStepInput, s16 angle, char *color, u32 *otMem, struct PrimMem *primMem)
 {
@@ -385,22 +380,14 @@ void MainFreeze_ConfigDrawArrows(s16 offsetX, s16 offsetY, char *str)
 	return;
 }
 
-
-#define MAIN_FREEZE_TRIG_TABLE g_trigApprox
-#define MAIN_FREEZE_OPTION_COUNTS         raceConfig_unk80084290
-#define MAIN_FREEZE_ARROW_COLORS          raceConfig_colors_arrows
-#define MAIN_FREEZE_BLUE_RECT_COLORS      raceConfig_colors_blueRect
-#define MAIN_FREEZE_NAMCO_TRIANGLE_COLORS jogConTriangleColors
-#define MAIN_FREEZE_NAMCO_GEOMETRY        unkNamcoGamepad_800842DC
-
 #ifndef MAIN_FREEZE_NAMCO_ICON_OFFSETS
-#define MAIN_FREEZE_NAMCO_ICON_OFFSETS (&MAIN_FREEZE_NAMCO_GEOMETRY[18])
+#define MAIN_FREEZE_NAMCO_ICON_OFFSETS (&unkNamcoGamepad_800842DC[18])
 #endif
 #ifndef MAIN_FREEZE_NAMCO_ROWS
-#define MAIN_FREEZE_NAMCO_ROWS (&MAIN_FREEZE_NAMCO_GEOMETRY[6])
+#define MAIN_FREEZE_NAMCO_ROWS (&unkNamcoGamepad_800842DC[6])
 #endif
 #ifndef MAIN_FREEZE_NAMCO_ICON_COLORS
-#define MAIN_FREEZE_NAMCO_ICON_COLORS (&MAIN_FREEZE_NAMCO_GEOMETRY[12])
+#define MAIN_FREEZE_NAMCO_ICON_COLORS (&unkNamcoGamepad_800842DC[12])
 #endif
 
 #define MAIN_FREEZE_CONFIG_SIN_FROM_TABLE(angleValue, tableBase, result)      \
@@ -417,7 +404,7 @@ void MainFreeze_ConfigDrawArrows(s16 offsetX, s16 offsetY, char *str)
 
 static inline int MainFreeze_ConfigSin(u32 angle)
 {
-	const struct TrigTable *trigTable = MAIN_FREEZE_TRIG_TABLE;
+	const struct TrigTable *trigTable = g_trigApprox;
 	int sine;
 	MAIN_FREEZE_CONFIG_SIN_FROM_TABLE(angle, trigTable, sine);
 	return sine;
@@ -453,10 +440,6 @@ static inline int MainFreeze_ConfigSin(u32 angle)
 		}                                                                         \
 	} while (0)
 
-#define MAIN_FREEZE_WHEEL_DATA        g_rwd
-#define MAIN_FREEZE_DEAD_ZONE_OPTIONS raceConfig_DeadZone
-#define MAIN_FREEZE_RANGE_OPTIONS     raceConfig_Range
-
 void MainFreeze_ConfigSetupEntry(void)
 {
 	// NOTE(aalhendi): Preserve retail's point stores and expose a real s16 array
@@ -486,7 +469,7 @@ void MainFreeze_ConfigSetupEntry(void)
 	}
 
 	gamepadID = gamepadID_OwnerRaceWheelConfig;
-	gamepad = &GAMEPADS->gamepad[gamepadID];
+	gamepad = &g_gamepadsPtr->gamepad[gamepadID];
 	controller = gamepad->ptrControllerPacket;
 
 	if ((controller == NULL) || (controller->plugged != PLUGGED))
@@ -525,12 +508,12 @@ void MainFreeze_ConfigSetupEntry(void)
 			(*(volatile s16 *)&raceWheelConfigPageIndex)++;
 			if (namcoIndex)
 			{
-				GAMEPADS->gamepad[ownerIndex].jogCenteringFrames = 4;
-				MAIN_FREEZE_WHEEL_DATA[gamepadID_OwnerRaceWheelConfig].gamepadCenter = 0x80;
+				g_gamepadsPtr->gamepad[ownerIndex].jogCenteringFrames = 4;
+				g_rwd[gamepadID_OwnerRaceWheelConfig].gamepadCenter = 0x80;
 			}
 			else
 			{
-				MAIN_FREEZE_WHEEL_DATA[ownerIndex].gamepadCenter = GAMEPADS->gamepad[ownerIndex].ptrControllerPacket->payload.analog.rightX;
+				g_rwd[ownerIndex].gamepadCenter = g_gamepadsPtr->gamepad[ownerIndex].ptrControllerPacket->payload.analog.rightX;
 			}
 			RECTMENU_ClearInput();
 		}
@@ -566,18 +549,18 @@ void MainFreeze_ConfigSetupEntry(void)
 		else if ((tap & (BTN_CIRCLE | BTN_CROSS_one)) != 0)
 		{
 			raceWheelConfigPageIndex = pageRaw + 1;
-			MAIN_FREEZE_WHEEL_DATA[gamepadID].deadZone = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)WheelConfigOption].inputValue;
+			g_rwd[gamepadID].deadZone = raceConfig_DeadZone[(s16)WheelConfigOption].inputValue;
 		}
 
 		DecalFont_DrawMultiLine(lngStrings[LNG_SELECT_DEAD_ZONE_AND_PRESS_BUTTON], 0x100, posY_MultiLine[isNamco * 2], 0x1cc, FONT_BIG, JUSTIFY_CENTER);
 		{
-			int lineIndex = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)WheelConfigOption].lngIndex;
+			int lineIndex = raceConfig_DeadZone[(s16)WheelConfigOption].lngIndex;
 			int lineY = posY_Arrows[isNamco * 2];
 			CTR_PSX_DEPEND_MEMORY(&lngStrings, lineY);
 			DecalFont_DrawLine(lngStrings[lineIndex], 0x100, lineY, FONT_BIG, JUSTIFY_CENTER);
 		}
-		MainFreeze_ConfigDrawArrows(0x100, posY_Arrows[isNamco * 2], lngStrings[MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)WheelConfigOption].lngIndex]);
-		*(volatile int *)&raceWheelConfigDisplayValue = MAIN_FREEZE_DEAD_ZONE_OPTIONS[(s16)WheelConfigOption].previewAngle;
+		MainFreeze_ConfigDrawArrows(0x100, posY_Arrows[isNamco * 2], lngStrings[raceConfig_DeadZone[(s16)WheelConfigOption].lngIndex]);
+		*(volatile int *)&raceWheelConfigDisplayValue = raceConfig_DeadZone[(s16)WheelConfigOption].previewAngle;
 	}
 	break;
 	case 2:
@@ -603,7 +586,7 @@ void MainFreeze_ConfigSetupEntry(void)
 			raceWheelConfigOptionIndex = option;
 			if (option < 0)
 			{
-				optionCountBase = MAIN_FREEZE_OPTION_COUNTS;
+				optionCountBase = raceConfig_unk80084290;
 				CTR_PSX_KEEP_VALUE_RELAXED(optionCountBase);
 				optionCountOffset = isNamco * sizeof(*optionCountBase);
 				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(optionCountPtr, optionCountBase, optionCountOffset);
@@ -614,7 +597,7 @@ void MainFreeze_ConfigSetupEntry(void)
 		else if ((tap & (BTN_DOWN | BTN_RIGHT)) != 0)
 		{
 			upperCountOffset = isNamco * sizeof(*upperCountPtr);
-			upperCountBase = (const s16 *)MAIN_FREEZE_OPTION_COUNTS;
+			upperCountBase = (const s16 *)raceConfig_unk80084290;
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(upperCountPtr, upperCountBase, upperCountOffset);
 			optionRaw = (u16)raceWheelConfigOptionIndex;
 			CTR_PSX_LOAD_SIGNED_HALF_AFTER(maxOption, upperCountPtr, 0, *upperCountPtr, optionRaw);
@@ -631,25 +614,25 @@ void MainFreeze_ConfigSetupEntry(void)
 		}
 		else if ((tap & (BTN_CIRCLE | BTN_CROSS_one)) != 0)
 		{
-			rangeBase = MAIN_FREEZE_WHEEL_DATA;
+			rangeBase = g_rwd;
 			CTR_PSX_KEEP_VALUE_RELAXED(rangeBase);
 			rangeOffset = gamepadID * sizeof(*rangeBase);
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(rangeDest, rangeBase, rangeOffset);
-			rangeValue = MAIN_FREEZE_RANGE_OPTIONS[(s16)raceWheelConfigOptionIndex].inputValue;
+			rangeValue = raceConfig_Range[(s16)raceWheelConfigOptionIndex].inputValue;
 			*(volatile b16 *)&boolOpenWheelConfig = false;
 			rangeDest->range = rangeValue;
 			RECTMENU_ClearInput();
 		}
 
-		raceWheelConfigDisplayValue = MAIN_FREEZE_RANGE_OPTIONS[(s16)raceWheelConfigOptionIndex].previewAngle;
+		raceWheelConfigDisplayValue = raceConfig_Range[(s16)raceWheelConfigOptionIndex].previewAngle;
 		DecalFont_DrawMultiLine(lngStrings[LNG_SELECT_RANGE_AND_PRESS_BUTTON], 0x100, posY_MultiLine[isNamco * 2], 0x1cc, FONT_BIG, JUSTIFY_CENTER);
 		{
-			int lineIndex = MAIN_FREEZE_RANGE_OPTIONS[(s16)raceWheelConfigOptionIndex].lngIndex;
+			int lineIndex = raceConfig_Range[(s16)raceWheelConfigOptionIndex].lngIndex;
 			int lineY = posY_Arrows[isNamco * 2];
 			CTR_PSX_DEPEND_MEMORY(&lngStrings, lineY);
 			DecalFont_DrawLine(lngStrings[lineIndex], 0x100, lineY, FONT_BIG, JUSTIFY_CENTER);
 		}
-		MainFreeze_ConfigDrawArrows(0x100, posY_Arrows[isNamco * 2], lngStrings[MAIN_FREEZE_RANGE_OPTIONS[(s16)raceWheelConfigOptionIndex].lngIndex]);
+		MainFreeze_ConfigDrawArrows(0x100, posY_Arrows[isNamco * 2], lngStrings[raceConfig_Range[(s16)raceWheelConfigOptionIndex].lngIndex]);
 	}
 	break;
 	}
@@ -706,7 +689,7 @@ void MainFreeze_ConfigSetupEntry(void)
 
 		// NOTE(aalhendi): Both triangles are drawn; entering directly avoids a non-retail loop precheck.
 		tri = 0;
-		triTrigBase = MAIN_FREEZE_TRIG_TABLE;
+		triTrigBase = g_trigApprox;
 		do
 		{
 			int wheelProduct;
@@ -754,7 +737,7 @@ void MainFreeze_ConfigSetupEntry(void)
 					break;
 			} while (1);
 
-			RECTMENU_DrawRwdTriangle(triangle.coords, (char *)MAIN_FREEZE_ARROW_COLORS, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
+			RECTMENU_DrawRwdTriangle(triangle.coords, (char *)raceConfig_colors_arrows, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 			{
 				register s16 nextTriangle CTR_PSX_REGISTER("$2") = tri + 1;
 				CTR_PSX_COPY_VALUE(tri, nextTriangle);
@@ -768,7 +751,7 @@ void MainFreeze_ConfigSetupEntry(void)
 		configRect.x = 0xec;
 		configRect.w = 0x28;
 		configRect.h = 0x41;
-		RECTMENU_DrawRwdBlueRect(&configRect, (char *)MAIN_FREEZE_BLUE_RECT_COLORS, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
+		RECTMENU_DrawRwdBlueRect(&configRect, (char *)raceConfig_colors_blueRect, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 
 		innerRect.x = -0x14;
 		innerRect.w = 0x228;
@@ -842,7 +825,7 @@ void MainFreeze_ConfigSetupEntry(void)
 			frameAngle = (u32)frameVal << 6;
 			MAIN_FREEZE_CONFIG_SIN_FROM_TABLE(frameAngle & ~0x3f, frameTable, sin);
 			product = sin * value;
-			frameTable = MAIN_FREEZE_TRIG_TABLE;
+			frameTable = g_trigApprox;
 			CTR_PSX_KEEP_VALUE_RELAXED(frameTable);
 			shifted = product >> 12;
 			wheelAngle = shifted - 0x400;
@@ -852,7 +835,7 @@ void MainFreeze_ConfigSetupEntry(void)
 		}
 
 		{
-			const s16 *geometry = MAIN_FREEZE_NAMCO_GEOMETRY;
+			const s16 *geometry = unkNamcoGamepad_800842DC;
 			register int cosDouble CTR_PSX_REGISTER("$2");
 			register int cosTriple CTR_PSX_REGISTER("$23");
 			register int nextPoint CTR_PSX_REGISTER("$3");
@@ -898,7 +881,7 @@ void MainFreeze_ConfigSetupEntry(void)
 					CTR_PSX_DEPEND_VALUE(position, radius);
 					x = (u16)position[0];
 					y = (u16)position[1];
-					colorBase = MAIN_FREEZE_NAMCO_TRIANGLE_COLORS;
+					colorBase = jogConTriangleColors;
 					CTR_PSX_DEPEND_VALUE(colorBase, y);
 					colorOffset += (u32)colorBase;
 					tracker = GAME_TRACKER;
@@ -930,7 +913,7 @@ void MainFreeze_ConfigSetupEntry(void)
 		}
 
 		{
-			const struct TrigTable *trigTable = MAIN_FREEZE_TRIG_TABLE;
+			const struct TrigTable *trigTable = g_trigApprox;
 			do
 			{
 				register int rowWord CTR_PSX_REGISTER("$2");
@@ -1028,7 +1011,6 @@ void MainFreeze_ConfigSetupEntry(void)
 	}
 }
 
-
 void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 {
 	s16 analogIDs[4];
@@ -1072,7 +1054,7 @@ void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 	// NOTE(aalhendi): Retail writes this table, but drawing uses the compact lists.
 	(void)isAnalog;
 
-	slotControllerData = GAMEPADS->slotBuffer[0].controller.controllerData;
+	slotControllerData = g_gamepadsPtr->slotBuffer[0].controller.controllerData;
 	numGamepads = 0;
 	multitapOffset = (slotControllerData == (PAD_ID_MULTITAP << 4)) ? 2 : 0;
 	MainFreeze_SafeAdvDestroy();
@@ -1086,7 +1068,7 @@ void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 	// Unplugged controllers remain visible; JogCon and NegCon get a separate section.
 	for (i = 0; i < GAME_TRACKER->numPlyrCurrGame; i++)
 	{
-		packet = GAMEPADS->gamepad[i].ptrControllerPacket;
+		packet = g_gamepadsPtr->gamepad[i].ptrControllerPacket;
 		if (packet != 0 && packet->plugged == PLUGGED &&
 		    (packet->controllerData == ((PAD_ID_JOGCON << 4) | 3) || packet->controllerData == ((PAD_ID_NEGCON << 4) | 3)))
 		{
@@ -1111,12 +1093,12 @@ void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 	else
 		analogRowOffset = 0;
 	halfPadding = rowPadding >> 1;
-	MAIN_FREEZE_OPTIONS_HIGHLIGHTS[8].posY = 119 - rowPadding;
+	Options_HighlightBar[8].posY = 119 - rowPadding;
 	for (i = 0; i < numGamepads; i++)
-		MAIN_FREEZE_OPTIONS_HIGHLIGHTS[i + 4].posY = i * 10 + 79;
+		Options_HighlightBar[i + 4].posY = i * 10 + 79;
 	for (i = 0; i < numAnalogs; i++)
 	{
-		__typeof__(MAIN_FREEZE_OPTIONS_HIGHLIGHTS[0]) *rows = MAIN_FREEZE_OPTIONS_HIGHLIGHTS;
+		__typeof__(Options_HighlightBar[0]) *rows = Options_HighlightBar;
 		s32 highlightRow = i + 4;
 		u16 *position;
 		s32 playerRow;
@@ -1213,7 +1195,7 @@ void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 					goto MeasureAudioLabels;
 				}
 				else
-					GAME_TRACKER->gameMode1 ^= MAIN_FREEZE_OPTIONS_VIBRATION_MASKS[gamepadIDs[selected]];
+					GAME_TRACKER->gameMode1 ^= gGT_gameMode1_VibPerPlayer[gamepadIDs[selected]];
 			}
 			break;
 		case 8:
@@ -1252,21 +1234,19 @@ MeasureAudioLabels:
 		sliderRect.y = rowY + 48;
 		sliderRect.w = 3;
 		sliderRect.h = 10;
-		CTR_Box_DrawSolidBox(sliderPtr, (Color *)(MAIN_FREEZE_OPTIONS_SLIDER_COLORS + 12), GAME_TRACKER->backBuffer->otMem.uiOT,
-		                     &GAME_TRACKER->backBuffer->primMem);
+		CTR_Box_DrawSolidBox(sliderPtr, (Color *)(Options_VolumeSlider_Colors + 12), GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
 		sliderRect.x = sliderX;
 		sliderRect.y = rowY + 47;
 		sliderRect.w = 5;
 		sliderRect.h = 12;
-		CTR_Box_DrawSolidBox(sliderPtr, (Color *)(MAIN_FREEZE_OPTIONS_SLIDER_COLORS + 16), GAME_TRACKER->backBuffer->otMem.uiOT,
-		                     &GAME_TRACKER->backBuffer->primMem);
+		CTR_Box_DrawSolidBox(sliderPtr, (Color *)(Options_VolumeSlider_Colors + 16), GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
 		sliderTriangle[0] = sliderLeft + 56;
 		sliderTriangle[1] = rowY + 58;
 		sliderTriangle[2] = sliderLeft + (s16)(sliderWidth + 56);
 		sliderTriangle[3] = rowY + 48;
 		sliderTriangle[4] = sliderTriangle[2];
 		sliderTriangle[5] = sliderTriangle[1];
-		RECTMENU_DrawRwdTriangle(sliderTriangle, MAIN_FREEZE_OPTIONS_SLIDER_COLORS, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
+		RECTMENU_DrawRwdTriangle(sliderTriangle, Options_VolumeSlider_Colors, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
 		{
 			s16 *audioLabels = Options_StringIDs_Audio;
 			DecalFont_DrawLine(lngStrings[audioLabels[i]], 76, rowOffset + (s16)(halfPadding + 50), FONT_SMALL, ORANGE);
@@ -1278,7 +1258,7 @@ MeasureAudioLabels:
 	if (numGamepads != 0)
 	{
 		DecalFont_DrawLine(lngStrings[LNG_DUAL_SHOCK], 76, halfPadding + 90, FONT_SMALL, ORANGE);
-		controllerWidth = DecalFont_GetLineWidth(lngStrings[MAIN_FREEZE_OPTIONS_PAD_LABELS[2]], FONT_SMALL);
+		controllerWidth = DecalFont_GetLineWidth(lngStrings[Options_StringIDs_Gamepads[2]], FONT_SMALL);
 		disabledWidth = DecalFont_GetLineWidth(lngStrings[LNG_VIBRATE_OFF], FONT_SMALL);
 		enabledWidth = DecalFont_GetLineWidth(lngStrings[LNG_VIBRATE_ON], FONT_SMALL);
 		if ((s16)enabledWidth < (s16)disabledWidth)
@@ -1290,20 +1270,20 @@ MeasureAudioLabels:
 			controller = gamepadIDs[i];
 			selected = controller + multitapOffset;
 			{
-				struct ControllerPacket *rowPacket = GAMEPADS->gamepad[controller].ptrControllerPacket;
+				struct ControllerPacket *rowPacket = g_gamepadsPtr->gamepad[controller].ptrControllerPacket;
 				disconnected = false;
 				if (rowPacket == 0 || rowPacket->plugged != PLUGGED)
 					disconnected = true;
 			}
 			// NOTE(aalhendi): Form the offset first on both supported flat-address targets.
-			setting = (char **)((size_t)MAIN_FREEZE_OPTIONS_PAD_LABELS[selected] * sizeof(*setting) + (size_t)lngStrings);
+			setting = (char **)((size_t)Options_StringIDs_Gamepads[selected] * sizeof(*setting) + (size_t)lngStrings);
 			rowY = i * 10 + (s16)(halfPadding + 100);
 			DecalFont_DrawLine(*setting, labelX, rowY, FONT_SMALL, disconnected ? GRAY : ORANGE);
-			setting = &lngStrings[(GAME_TRACKER->gameMode1 & MAIN_FREEZE_OPTIONS_VIBRATION_MASKS[controller]) ? LNG_VIBRATE_OFF : LNG_VIBRATE_ON];
+			setting = &lngStrings[(GAME_TRACKER->gameMode1 & gGT_gameMode1_VibPerPlayer[controller]) ? LNG_VIBRATE_OFF : LNG_VIBRATE_ON];
 			DecalFont_DrawLine(*setting, labelX + controllerWidth + 10, i * 10 + (s16)(halfPadding + 100), FONT_SMALL,
-			                   disconnected                                                                  ? GRAY
-			                   : (GAME_TRACKER->gameMode1 & MAIN_FREEZE_OPTIONS_VIBRATION_MASKS[controller]) ? RED
-			                                                                                                 : WHITE);
+			                   disconnected                                                         ? GRAY
+			                   : (GAME_TRACKER->gameMode1 & gGT_gameMode1_VibPerPlayer[controller]) ? RED
+			                                                                                        : WHITE);
 		}
 	}
 	if (numAnalogs != 0)
@@ -1314,15 +1294,15 @@ MeasureAudioLabels:
 			selected = analogIDs[i] + multitapOffset;
 			rowOffset = i * 10 + 100;
 			rowY = analogRowOffset + rowOffset;
-			DecalFont_DrawLine(lngStrings[MAIN_FREEZE_OPTIONS_PAD_LABELS[selected]], 256, halfPadding + rowY, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
+			DecalFont_DrawLine(lngStrings[Options_StringIDs_Gamepads[selected]], 256, halfPadding + rowY, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
 		}
 	}
 	DecalFont_DrawLine(lngStrings[LNG_OPTIONS_EXIT], 76, (s16)(halfPadding + 140) - rowPadding, FONT_SMALL, ORANGE);
 	innerY = halfPadding + 20;
 	rect.x = 74;
 	rect.w = 364;
-	rect.y = MAIN_FREEZE_OPTIONS_HIGHLIGHTS[menu->rowSelected].posY + innerY;
-	rect.h = MAIN_FREEZE_OPTIONS_HIGHLIGHTS[menu->rowSelected].sizeY;
+	rect.y = Options_HighlightBar[menu->rowSelected].posY + innerY;
+	rect.h = Options_HighlightBar[menu->rowSelected].sizeY;
 	CTR_Box_DrawClearBox(&rect, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
 	rect.x = 66;
 	rect.y = halfPadding + 43;

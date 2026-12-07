@@ -76,7 +76,7 @@ void MainStats_RestartRaceCountLoss(void)
 	// profile-byte view. Derive their offsets from the signed counter fields.
 	if (IS_BOSS_RACE(gameMode1))
 	{
-		lossBase = (s8 *)&GAME_ADV_PROGRESS;
+		lossBase = (s8 *)&advProgress;
 		index = gGT->bossID + offsetof(struct AdvProgress, timesLostBossRace) - offsetof(struct AdvProgress, timesLostRacePerLev);
 		countPtr = lossBase + index;
 		if (countPtr[offsetof(struct AdvProgress, timesLostRacePerLev)] < 10)
@@ -86,7 +86,7 @@ void MainStats_RestartRaceCountLoss(void)
 		}
 	}
 	levelTracker = GAME_TRACKER;
-	lossBase = (s8 *)&GAME_ADV_PROGRESS;
+	lossBase = (s8 *)&advProgress;
 	index = levelTracker->levelID;
 	countPtr = lossBase + index;
 	if (countPtr[offsetof(struct AdvProgress, timesLostRacePerLev)] < 10)

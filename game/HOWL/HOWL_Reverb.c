@@ -34,8 +34,8 @@ void SetReverbMode(u16 newReverbMode)
 		// update reverb setting if mode has changed
 		SpuSetReverbModeDepth(0, 0);
 		SpuSetReverb(1);
-		SpuSetReverbModeParam(&GAME_HOWL_REVERB_PARAMS[newReverbMode]);
-		SpuSetReverbModeDepth(GAME_HOWL_REVERB_PARAMS[newReverbMode].depth.left, GAME_HOWL_REVERB_PARAMS[newReverbMode].depth.right);
+		SpuSetReverbModeParam(&reverbParams[newReverbMode]);
+		SpuSetReverbModeDepth(reverbParams[newReverbMode].depth.left, reverbParams[newReverbMode].depth.right);
 		curReverb = newReverbMode;
 	}
 }

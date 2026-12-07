@@ -38,7 +38,7 @@ void PickupBots_Init(void)
 	int lev = GAME_TRACKER->levelID;
 
 	// get hubID of level
-	hub = GAME_LEVEL_METADATA[lev].hubID;
+	hub = metaDataLEV[lev].hubID;
 
 	// If Level ID is Oxide Station
 	if (lev == OXIDE_STATION)
@@ -49,7 +49,7 @@ void PickupBots_Init(void)
 	if ((s16)hub > -1)
 	{
 		// set pointer to boss weapon meta
-		bossWeaponMeta = GAME_BOSS_WEAPON_METADATA[(s16)hub];
+		bossWeaponMeta = bossWeaponMetaPtr[(s16)hub];
 	}
 	return;
 }
@@ -98,7 +98,7 @@ static inline void PickupBots_SetCooldown(struct Driver *bot)
 
 static inline void PickupBots_PlayVoice(u32 voiceID, struct Driver *attacker, struct Driver *victim)
 {
-	Voiceline_RequestPlay(voiceID, GAME_CHARACTER_IDS[attacker->driverID], GAME_CHARACTER_IDS[victim->driverID]);
+	Voiceline_RequestPlay(voiceID, g_characterIDs[attacker->driverID], g_characterIDs[victim->driverID]);
 }
 
 static inline void PickupBots_UpdateArcade(struct GameTracker *initialGT)
@@ -296,7 +296,7 @@ static inline void PickupBots_SetBossCooldown(struct MetaDataBOSS *bossMeta)
 {
 	*(volatile s16 *)&bossWeaponCooldown = (RngDeadCoed(&advRng) & PICKUPBOTS_BOSS_COOLDOWN_RANDOM_MASK) +
 	                                       (bossMeta->weaponCooldown + PICKUPBOTS_BOSS_COOLDOWN_BASE_FRAMES) +
-	                                       ((s8)GAME_ADV_PROGRESS.timesLostBossRace[GAME_TRACKER->bossID] * PICKUPBOTS_BOSS_LOSS_COOLDOWN_STEP);
+	                                       ((s8)advProgress.timesLostBossRace[GAME_TRACKER->bossID] * PICKUPBOTS_BOSS_LOSS_COOLDOWN_STEP);
 }
 
 static inline struct MetaDataBOSS *PickupBots_GetInitialBossMeta(void)
@@ -305,10 +305,10 @@ static inline struct MetaDataBOSS *PickupBots_GetInitialBossMeta(void)
 
 	if (gGT->levelID == OXIDE_STATION)
 	{
-		return GAME_BOSS_WEAPON_METADATA[0];
+		return bossWeaponMetaPtr[0];
 	}
 
-	return GAME_BOSS_WEAPON_METADATA[GAME_LEVEL_METADATA[gGT->levelID].hubID];
+	return bossWeaponMetaPtr[metaDataLEV[gGT->levelID].hubID];
 }
 
 static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
@@ -460,7 +460,7 @@ static inline void PickupBots_UpdateBoss(struct GameTracker *gGT)
 
 	weaponFlags = 0;
 	bossWeaponCooldown = (RngDeadCoed(&advRng) & PICKUPBOTS_BOSS_COOLDOWN_RANDOM_MASK) + (bossMeta->weaponCooldown + PICKUPBOTS_BOSS_COOLDOWN_BASE_FRAMES) +
-	                     ((s8)GAME_ADV_PROGRESS.timesLostBossRace[GAME_TRACKER->bossID] * PICKUPBOTS_BOSS_LOSS_COOLDOWN_STEP);
+	                     ((s8)advProgress.timesLostBossRace[GAME_TRACKER->bossID] * PICKUPBOTS_BOSS_LOSS_COOLDOWN_STEP);
 
 	weaponID = bossMeta->weaponType;
 	encodedWeaponType = weaponID;
@@ -613,7 +613,7 @@ BossJuiceDone:
 		else
 		{
 			register u32 bombVoice CTR_PSX_REGISTER("a0") = PICKUPBOTS_VOICELINE_BOMB;
-			register const s16 *characterIDs CTR_PSX_REGISTER("a2") = GAME_CHARACTER_IDS;
+			register const s16 *characterIDs CTR_PSX_REGISTER("a2") = g_characterIDs;
 			register u32 bossID CTR_PSX_REGISTER("v1") = boss->driverID;
 			register u32 playerID CTR_PSX_REGISTER("v0") = player->driverID;
 			CTR_PSX_KEEP_VALUE(bombVoice);

@@ -59,8 +59,8 @@ enum
 #endif
 
 #ifndef GAME_CUP_LOAD_CHARACTER_METADATA
-#define GAME_CUP_LOAD_CHARACTER_METADATA(result) ((result) = GAME_CHARACTER_METADATA)
-#define GAME_CUP_LOAD_CHARACTER_IDS(result)      ((result) = GAME_CHARACTER_IDS)
+#define GAME_CUP_LOAD_CHARACTER_METADATA(result) ((result) = MetaDataCharacters)
+#define GAME_CUP_LOAD_CHARACTER_IDS(result)      ((result) = g_characterIDs)
 #endif
 
 #ifndef GAME_CUP_SELECT_DRIVER_ICON
@@ -74,11 +74,11 @@ static inline void UI_CupStandings_CopyUnlockIndexes(s16 *destination, const s16
 
 static inline s8 *UI_CupStandings_CupLossCounter(struct GameTracker *tracker)
 {
-	struct AdvProgress *progress = &GAME_ADV_PROGRESS;
+	struct AdvProgress *progress = &advProgress;
 	s32 lossIndex;
 	// NOTE(aalhendi): The Cup bank belongs to the complete progress object, not the level-loss array.
 	CTR_PSX_KEEP_VALUE(progress);
-	lossIndex = tracker->cup.trackIndex + sizeof(GAME_ADV_PROGRESS.timesLostRacePerLev);
+	lossIndex = tracker->cup.trackIndex + sizeof(advProgress.timesLostRacePerLev);
 	CTR_PSX_KEEP_VALUE_RELAXED(lossIndex);
 	return (s8 *)((size_t)lossIndex + (size_t)progress + offsetof(struct AdvProgress, timesLostRacePerLev));
 }
@@ -197,7 +197,7 @@ void UI_CupStandings_InputAndDraw(void)
 
 	if ((menuReadyToPass & UI_CUP_STANDINGS_PAGE_TRACK_POINTS) == 0)
 	{
-		DecalFont_DrawLine(lngStrings[GAME_LEVEL_METADATA[GAME_TRACKER->levelID].name_LNG], drawPos[0], drawPos[1] + UI_CUP_STANDINGS_TITLE_Y_OFFSET, FONT_BIG,
+		DecalFont_DrawLine(lngStrings[metaDataLEV[GAME_TRACKER->levelID].name_LNG], drawPos[0], drawPos[1] + UI_CUP_STANDINGS_TITLE_Y_OFFSET, FONT_BIG,
 		                   JUSTIFY_CENTER | ORANGE);
 	}
 	else if (GAME_TRACKER->cup.trackIndex == UI_CUP_STANDINGS_TRACKS_PER_CUP - 1)
@@ -601,7 +601,7 @@ void UI_CupStandings_InputAndDraw(void)
 							CTR_PSX_MEMORY_BARRIER();
 
 							completionBase = completionCurrent;
-							gameProgress = &GAME_SAVE.progress;
+							gameProgress = &gameSave.progress;
 							currentCompletion = &completionBase[difficulty];
 
 							currentCupBit = *currentCompletion + GAME_TRACKER->cup.cupID;
@@ -638,7 +638,7 @@ void UI_CupStandings_InputAndDraw(void)
 								// If new Battle unlocked
 								if ((b8)boolUnlockMap)
 								{
-									struct GameProgress *battleProgress = &GAME_SAVE.progress;
+									struct GameProgress *battleProgress = &gameSave.progress;
 									s16 battleMapBit = battleMap[difficulty];
 									UNLOCK_ADV_BIT(battleProgress->unlocks, battleMapBit);
 
@@ -657,7 +657,7 @@ void UI_CupStandings_InputAndDraw(void)
 						i = 0;
 						GAME_TRACKER->levelID = GAME_TRACKER->cup.cupID + ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE;
 						GAME_TRACKER->cup.trackIndex = 0;
-						GAME_REMOVE_CONFIG_0 |= ADVENTURE_CUP;
+						g_loadingRemBitsConfig0 |= ADVENTURE_CUP;
 						UI_CupStandings_PublishRanks(i);
 						Podium_InitModels(GAME_TRACKER);
 
@@ -665,13 +665,13 @@ void UI_CupStandings_InputAndDraw(void)
 						if (cupPositionPerPlayer[0] == GAME_TRACKER->drivers[0]->driverID)
 						{
 							s32 currentGemBit = ADV_REWARD_FIRST_GEM + GAME_TRACKER->cup.cupID;
-							u32 *rewardsSet = GAME_ADV_PROGRESS.rewards;
+							u32 *rewardsSet = advProgress.rewards;
 
 							if (!CHECK_ADV_BIT(rewardsSet, currentGemBit))
 							{
 								s32 bossBit;
 								s32 awardedGemBit;
-								struct GameProgress *characterProgress = &GAME_SAVE.progress;
+								struct GameProgress *characterProgress = &gameSave.progress;
 								// Set podium reward model to Gem
 								GAME_TRACKER->podiumRewardID = STATIC_GEM;
 								// unlock Roo, Papu, Joe, Pinstripe, FCrash
@@ -682,7 +682,7 @@ void UI_CupStandings_InputAndDraw(void)
 							}
 
 							// reset counter for number of times you lost cup, to zero
-							GAME_ADV_PROGRESS.timesLostCupRace[GAME_TRACKER->cup.trackIndex] = 0;
+							advProgress.timesLostCupRace[GAME_TRACKER->cup.trackIndex] = 0;
 						}
 
 						// If player 1 did not win the cup

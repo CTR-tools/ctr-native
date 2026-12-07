@@ -240,11 +240,11 @@ void CC_EndEvent_DrawMenu()
 
 #if defined(CTR_NATIVE)
 		tokenRewardBit = CC_EndEvent_GetRewardOffset(GAME_TRACKER) + ADV_REWARD_FIRST_PURPLE_TOKEN;
-		if (CC_EndEvent_HasRewardBit(&GAME_ADV_PROGRESS, tokenRewardBit))
+		if (CC_EndEvent_HasRewardBit(&advProgress, tokenRewardBit))
 #else
 	// NOTE(aalhendi): Retail intentionally indexes this stack table without
 	// bounds checks.
-	    rewardWords = GAME_ADV_PROGRESS.rewards;
+	    rewardWords = advProgress.rewards;
 	    tokenRewardBit = battleTrackPurpleTokenOffset[GAME_TRACKER->levelID - NITRO_COURT] + ADV_REWARD_FIRST_PURPLE_TOKEN;
 	    if (CHECK_ADV_BIT(rewardWords, tokenRewardBit))
 #endif
@@ -306,13 +306,13 @@ void CC_EndEvent_DrawMenu()
 				struct GameTracker *returnGT;
 				u32 *addConfig;
 
-				GAME_REMOVE_CONFIG_0 |= CRYSTAL_CHALLENGE;
+				g_loadingRemBitsConfig0 |= CRYSTAL_CHALLENGE;
 				returnGT = GAME_TRACKER;
-				addConfig = &GAME_ADD_CONFIG_0;
+				addConfig = &g_loadingAddBitsConfig0;
 #if defined(CTR_NATIVE)
-				CC_EndEvent_UnlockRewardBit(&GAME_ADV_PROGRESS, tokenRewardBit);
+				CC_EndEvent_UnlockRewardBit(&advProgress, tokenRewardBit);
 #else
-			    UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, battleTrackPurpleTokenOffset[returnGT->levelID - NITRO_COURT] + ADV_REWARD_FIRST_PURPLE_TOKEN);
+			    UNLOCK_ADV_BIT(advProgress.rewards, battleTrackPurpleTokenOffset[returnGT->levelID - NITRO_COURT] + ADV_REWARD_FIRST_PURPLE_TOKEN);
 #endif
 				*addConfig |= ADVENTURE_ARENA;
 				MainRaceTrack_RequestLoad(returnGT->prevLEV); // Adventure hub.

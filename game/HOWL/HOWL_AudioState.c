@@ -23,9 +23,6 @@ extern s32 enginePanDefaults[2] CTR_PSX_MATCH_SECTION(".sbss");
 extern s32 levelAudioInvalidSpawn CTR_PSX_MATCH_SECTION(".sbss");
 extern u8 musicLoadInProgress CTR_PSX_MATCH_SECTION(".sbss");
 
-#define GAME_REVERB_LEVEL (reverbMode)
-#define GAME_NTROPY_XA    (nTropyXA)
-
 void Audio_SetState(u32 state)
 {
 	s32 xaType;
@@ -467,7 +464,7 @@ void Audio_Update1(void)
 					b32 voiceCountInRange;
 					OtherFX_Play(0x5f, 0);
 					voiceLineIndex = nTropyVoiceCount;
-					selectedXA = GAME_NTROPY_XA[voiceLineIndex];
+					selectedXA = nTropyXA[voiceLineIndex];
 					nTropyVoiceCount += 1;
 					voiceCountInRange = nTropyVoiceCount < 6;
 					desiredXA_RaceEndIndex = selectedXA;
@@ -535,7 +532,7 @@ void Audio_SetDefaults(void)
 void Audio_SetReverbMode(int levelID, u32 isBossRace, int bossID)
 {
 	u32 reverb;
-	if (GAME_AUDIO_ENABLED != 0)
+	if (boolAudioEnabled != 0)
 	{
 		if (isBossRace != 0)
 		{
@@ -551,7 +548,7 @@ void Audio_SetReverbMode(int levelID, u32 isBossRace, int bossID)
 		{
 			if (levelID < INTRO_RACE_TODAY)
 			{
-				reverb = (u8)GAME_REVERB_LEVEL[levelID];
+				reverb = (u8)reverbMode[levelID];
 			}
 			else
 			{

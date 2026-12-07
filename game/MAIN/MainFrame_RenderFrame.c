@@ -19,11 +19,6 @@ extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 extern s16 videoSTR_dst_vramX CTR_PSX_MATCH_SECTION(".sbss");
 extern s16 videoSTR_dst_vramY CTR_PSX_MATCH_SECTION(".sbss");
 
-#define MAIN_FRAME_BORDER_COLORS     g_ptrColor
-
-#define MAIN_FRAME_ERROR_POS_Y       errorPosY
-#define MAIN_FRAME_UNPLUGGED_INDICES lngIndex_gamepadUnplugged
-
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 #include <platform/native_perf.h>
 #define MAINFRAME_PERF_BEGIN(bucket) NativePerf_BeginScope(bucket)
@@ -62,7 +57,6 @@ static __inline__ void RainLogic(struct GameTracker *gGT)
 		gGT->rainBuffer[i].vanishRate = (gGT->cameraDC[i].ptrQuadBlock->weather_vanishRate << 2) / gGT->numPlyrCurrGame;
 	}
 }
-
 
 static __inline__ void MenuHighlight(void)
 {
@@ -737,7 +731,7 @@ static __inline__ void MainFrame_WindowBoxLines(struct GameTracker *gGT, RECT *r
 		rect->w = GAME_TRACKER->pushBuffer[i].rect.w;
 		rect->h = GAME_TRACKER->pushBuffer[i].rect.h;
 #ifdef CTR_NATIVE
-		ColorCode_SetPacked(&nativeColor, *MAIN_FRAME_BORDER_COLORS[GAME_TRACKER->drivers[i]->BattleHUD.teamID + PLAYER_BLUE]);
+		ColorCode_SetPacked(&nativeColor, *g_ptrColor[GAME_TRACKER->drivers[i]->BattleHUD.teamID + PLAYER_BLUE]);
 #endif
 		RECTMENU_DrawOuterRect_LowLevel(
 
@@ -748,7 +742,7 @@ static __inline__ void MainFrame_WindowBoxLines(struct GameTracker *gGT, RECT *r
 #ifdef CTR_NATIVE
 		    &nativeColor,
 #else
-		    (const Color *)MAIN_FRAME_BORDER_COLORS[GAME_TRACKER->drivers[i]->BattleHUD.teamID + PLAYER_BLUE],
+		    (const Color *)g_ptrColor[GAME_TRACKER->drivers[i]->BattleHUD.teamID + PLAYER_BLUE],
 #endif
 
 		    0,
@@ -870,7 +864,6 @@ static __inline__ void RenderVSYNC(struct GameTracker *gGT)
 		// Levels+RaceFlag at 25fps will cap to 20fps
 		VSync(0);
 	}
-
 
 #ifdef CTR_NATIVE
 	// NOTE(aalhendi): Native VSync delivers VBlank; poll before testing readiness.
@@ -1008,9 +1001,9 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 		if (skipMainMenuTopLevel != 0)
 			goto DrawFinalLap;
 
-		posY = (u16)MAIN_FRAME_ERROR_POS_Y[errorMessagePosIndex];
+		posY = (u16)errorPosY[errorMessagePosIndex];
 		windowHeight = 14;
-		if ((GAMEPADS->slotBuffer[0].controller.controllerData == (PAD_ID_MULTITAP << 4)) || (GAME_TRACKER->numPlyrNextGame > 2))
+		if ((g_gamepadsPtr->slotBuffer[0].controller.controllerData == (PAD_ID_MULTITAP << 4)) || (GAME_TRACKER->numPlyrNextGame > 2))
 		{
 			lngArrStart = 2;
 		}
@@ -1021,10 +1014,10 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 
 		for (i = 0; i < GAME_TRACKER->numPlyrNextGame; i++)
 		{
-			struct ControllerPacket *packet = GAMEPADS->gamepad[i].ptrControllerPacket;
+			struct ControllerPacket *packet = g_gamepadsPtr->gamepad[i].ptrControllerPacket;
 			if ((packet == 0) || (packet->plugged != PLUGGED))
 			{
-				DecalFont_DrawLine(lngStrings[MAIN_FRAME_UNPLUGGED_INDICES[i + lngArrStart]], 0x100, (s16)posY, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
+				DecalFont_DrawLine(lngStrings[lngIndex_gamepadUnplugged[i + lngArrStart]], 0x100, (s16)posY, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
 				windowHeight += 8;
 				posY += 8;
 			}
@@ -1033,7 +1026,7 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 		DecalFont_DrawLine(lngStrings[LNG_PLEASE_INSERT_A_CONTROLLER], 0x100, (s16)posY, FONT_SMALL, JUSTIFY_CENTER | ORANGE);
 
 		controllerWindow.x = -20;
-		controllerWindow.y = (s16)((u16)MAIN_FRAME_ERROR_POS_Y[errorMessagePosIndex] - 3);
+		controllerWindow.y = (s16)((u16)errorPosY[errorMessagePosIndex] - 3);
 		controllerWindow.w = 552;
 		controllerWindow.h = (s16)windowHeight;
 		RECTMENU_DrawInnerRect(&controllerWindow, 1, GAME_TRACKER->backBuffer->otMem.uiOT);
@@ -1094,7 +1087,6 @@ DrawFinalLap:
 	{
 		MainFrame_VisMemFullFrame(gGT, lev);
 	}
-
 
 	if ((gGT->renderFlags & RENDER_FLAG_DRAW_LEVEL) != 0)
 	{

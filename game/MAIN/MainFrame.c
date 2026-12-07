@@ -321,7 +321,7 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 	}
 
 	gGT->gameMode1_prevFrame = gGT->gameMode1;
-	connectedPads = GAMEPAD_GetNumConnected(GAMEPADS);
+	connectedPads = GAMEPAD_GetNumConnected(g_gamepadsPtr);
 	modeTracker = GAME_TRACKER;
 	frameMode = modeTracker->gameMode1;
 

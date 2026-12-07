@@ -59,7 +59,7 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 	mainMenu = menu;
 
 	// if scrapbook is unlocked, change "rows" to extended array
-	if ((GAME_PROGRESS.unlocks[MEMCARD_BIT_WORD(GAME_UNLOCK_BIT_SCRAPBOOK)] & MEMCARD_BIT_MASK(GAME_UNLOCK_BIT_SCRAPBOOK)) != 0)
+	if ((gameSave.progress.unlocks[MEMCARD_BIT_WORD(GAME_UNLOCK_BIT_SCRAPBOOK)] & MEMCARD_BIT_MASK(GAME_UNLOCK_BIT_SCRAPBOOK)) != 0)
 	{
 		MM_MENU_MAIN.rows = MM_ROWS_MAIN_WITH_SCRAPBOOK;
 	}
@@ -86,7 +86,7 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 			GAME_TRACKER->numPlyrNextGame = 1;
 
 			// if button pressed, reset timer
-			if (GAMEPADS->anyoneHeldCurr != 0)
+			if (g_gamepadsPtr->anyoneHeldCurr != 0)
 			{
 				GAME_TRACKER->demoCountdownTimer = TITLE_DEMO_IDLE_FRAMES;
 			}
@@ -427,7 +427,7 @@ void MM_ToggleRows_Difficulty(void)
 	difficultyMenu = &MM_MENU_DIFFICULTY;
 	difficultyIndex = 0;
 	firstUnlockBits = MM_CUP_DIFFICULTY_FIRST_UNLOCK_BIT;
-	progress = &GAME_PROGRESS;
+	progress = &gameSave.progress;
 	gGT = GAME_TRACKER;
 
 	// check 3 modes (easy, medium, hard)

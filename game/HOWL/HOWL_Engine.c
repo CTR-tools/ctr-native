@@ -23,8 +23,6 @@ s32 engineAudioDefaults[2] CTR_PSX_MATCH_SECTION(".bss.engineAudioDefaults") = {
 s32 engineDistanceDefaults[2] CTR_PSX_MATCH_SECTION(".bss.engineDistanceDefaults") = {0};
 s32 enginePanDefaults[2] CTR_PSX_MATCH_SECTION(".bss.enginePanDefaults") = {0};
 
-#define GAME_ENGINE_DISTORTIONS (distortConst_Engine)
-
 // Initialize car engine audio system for one driver
 b32 EngineAudio_InitOnce(u32 soundID, u32 flags)
 {
@@ -36,7 +34,7 @@ b32 EngineAudio_InitOnce(u32 soundID, u32 flags)
 	u32 echo;
 	u32 LR;
 	struct ChannelAttr channelAttr;
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 	{
 		return 0;
 	}
@@ -85,7 +83,7 @@ s16 EngineAudio_Recalculate(u32 soundID, u32 sfx)
 	struct ChannelStats *channel;
 	struct ChannelAttr channelAttr;
 	struct GameTracker *gGT;
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 	{
 		return 0;
 	}
@@ -111,7 +109,7 @@ s16 EngineAudio_Recalculate(u32 soundID, u32 sfx)
 	Channel_SetVolume(&channelAttr, vol_FX * ptrEngineFX->volume * volume >> 10, LR);
 	if (distortion != HOWL_SFX_DISTORTION_NONE)
 	{
-		channelAttr.pitch = (u32)ptrEngineFX->pitch * (u32)GAME_ENGINE_DISTORTIONS[distortion] >> 0x10;
+		channelAttr.pitch = (u32)ptrEngineFX->pitch * (u32)distortConst_Engine[distortion] >> 0x10;
 	}
 	else
 	{
@@ -133,7 +131,7 @@ s16 EngineAudio_Recalculate(u32 soundID, u32 sfx)
 
 void EngineSound_Player(struct Driver *driver)
 {
-	u32 soundID = (u32)GAME_CHARACTER_METADATA[GAME_CHARACTER_IDS[driver->driverID]].engineID * 4u + driver->driverID;
+	u32 soundID = (u32)MetaDataCharacters[g_characterIDs[driver->driverID]].engineID * 4u + driver->driverID;
 	u32 volume;
 	// NOTE(aalhendi): Retail keeps mapped distortion in a1 while forming signed pan.
 	register u32 distortion CTR_PSX_REGISTER("$5");
@@ -738,7 +736,7 @@ void EngineAudio_Stop(u32 soundID)
 {
 	u32 id;
 
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 	{
 		return;
 	}

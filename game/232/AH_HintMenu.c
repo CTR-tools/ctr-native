@@ -63,11 +63,11 @@ void AH_HintMenu_MenuProc(struct RectMenu *inputMenu)
 
 	MainFreeze_SafeAdvDestroy();
 	i = 0;
-	UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_HINT_WELCOME_TO_ARENA);
+	UNLOCK_ADV_BIT(advProgress.rewards, ADV_REWARD_HINT_WELCOME_TO_ARENA);
 	// The Exit row has no hint-table entry; resolve hint IDs only when needed.
 	for (; AH_MASK_HINT_INDICES[i] >= 0; i++)
 	{
-		u32 *rewards = GAME_ADV_PROGRESS.rewards;
+		u32 *rewards = advProgress.rewards;
 		s32 hintID = (AH_MASK_HINT_INDICES[i] - AH_HINTMENU_HINT_LNG_FIRST) / 2;
 		s32 bitIndex = hintID + ADV_REWARD_FIRST_HINT;
 		if (CHECK_ADV_BIT(rewards, bitIndex))

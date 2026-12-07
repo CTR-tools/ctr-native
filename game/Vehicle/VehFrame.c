@@ -197,7 +197,7 @@ void VehFrameProc_Driving(struct Thread *t, struct Driver *d)
 			return;
 		}
 
-		characterID = GAME_CHARACTER_IDS[d->driverID];
+		characterID = g_characterIDs[d->driverID];
 		if (characterID == PENTA_PENGUIN)
 		{
 			characterID = COCO_BANDICOOT;

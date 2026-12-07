@@ -374,7 +374,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 					if (AkuAkuHintState == 0)
 						DecalFont_DrawLine(lngStrings[AH_WARP_CUPS[titleCup].lngIndex_CupName], pushBuffer->rect.x + (pushBuffer->rect.w >> 1),
 						                   pushBuffer->rect.y + pushBuffer->rect.h - 30, FONT_BIG, JUSTIFY_CENTER | ORANGE);
-					if (!(GAME_ADV_PROGRESS.rewards[ADV_REWARD_HINT_GEM_CUPS_CHALLENGE / 32] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_GEM_CUPS_CHALLENGE)) &&
+					if (!(advProgress.rewards[ADV_REWARD_HINT_GEM_CUPS_CHALLENGE / 32] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_GEM_CUPS_CHALLENGE)) &&
 					    warppadObj->slots.inst[WPIS_CLOSED_1S])
 						MainFrame_RequestMaskHint(ADV_MASK_HINT_ID_GEM_CUPS_CHALLENGE, 0);
 				}
@@ -385,13 +385,13 @@ void AH_WarpPad_ThTick(struct Thread *t)
 						                   pushBuffer->rect.y + pushBuffer->rect.h - 30, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 					if (warppadObj->levelID == AH_WP_ID_SLIDE_COLISEUM)
 					{
-						if (!(GAME_ADV_PROGRESS.rewards[ADV_REWARD_HINT_MUST_GET_10_RELICS / 32] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_MUST_GET_10_RELICS)) &&
+						if (!(advProgress.rewards[ADV_REWARD_HINT_MUST_GET_10_RELICS / 32] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_MUST_GET_10_RELICS)) &&
 						    warppadObj->slots.inst[WPIS_CLOSED_1S])
 							MainFrame_RequestMaskHint(ADV_MASK_HINT_ID_MUST_GET_10_RELICS, 0);
 					}
 					else if ((u16)(warppadObj->levelID - AH_WP_ID_TURBO_TRACK) >= 8)
 					{
-						if (!(GAME_ADV_PROGRESS.rewards[ADV_REWARD_HINT_NEED_MORE_TROPHIES / 32] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_NEED_MORE_TROPHIES)) &&
+						if (!(advProgress.rewards[ADV_REWARD_HINT_NEED_MORE_TROPHIES / 32] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_NEED_MORE_TROPHIES)) &&
 						    warppadObj->slots.inst[WPIS_CLOSED_1S] && warppadObj->slots.inst[WPIS_CLOSED_ITEM]->model->id != STATIC_KEY)
 							MainFrame_RequestMaskHint(ADV_MASK_HINT_ID_NEED_MORE_TROPHIES, 0);
 					}
@@ -484,20 +484,20 @@ void AH_WarpPad_ThTick(struct Thread *t)
 
 	// NOTE(aalhendi): This setup repeats every close/warping frame before the
 	// transition/load gate.
-	LOAD_Robots1P(GAME_CHARACTER_IDS[0]);
+	LOAD_Robots1P(g_characterIDs[0]);
 
 	// Track speed champion.
 	champID = AH_WarpPad_Champion(warppadObj->levelID);
 
 	// If Speed Champion is on the track (Crash-Pura)
 	// and is not the same characterID as this driver
-	if ((champID < AH_WP_RACER_SLOT_COUNT) && (champID != GAME_CHARACTER_IDS[driver->driverID]))
+	if ((champID < AH_WP_RACER_SLOT_COUNT) && (champID != g_characterIDs[driver->driverID]))
 	{
 		champSlot = 0;
 		// set everyone to spawn in order
 		for (i = 1; i < AH_WP_RACER_SLOT_COUNT; i++)
 		{
-			if (AH_WarpPad_Champion(warppadObj->levelID) == GAME_CHARACTER_IDS[i])
+			if (AH_WarpPad_Champion(warppadObj->levelID) == g_characterIDs[i])
 			{
 				champSlot = i;
 				kartSpawnOrderArray[i] = 0;
@@ -561,8 +561,8 @@ void AH_WarpPad_ThTick(struct Thread *t)
 			if (warppadObj->framesWarping >= AH_WP_WARP_LOAD_FRAMES)
 			{
 				struct GameTracker *cupGT = GAME_TRACKER;
-				GAME_REMOVE_CONFIG_0 |= ADVENTURE_ARENA;
-				GAME_ADD_CONFIG_0 |= ADVENTURE_CUP;
+				g_loadingRemBitsConfig0 |= ADVENTURE_ARENA;
+				g_loadingAddBitsConfig0 |= ADVENTURE_CUP;
 				cupGT->cup.trackIndex = 0;
 				cupGT->cup.cupID = cupID;
 				for (i = 7; i >= 0; i--)
@@ -598,8 +598,8 @@ void AH_WarpPad_ThTick(struct Thread *t)
 				goto WarpPad_AnimateOpen;
 			}
 
-			GAME_ADD_CONFIG_0 |= RELIC_RACE;
-			GAME_REMOVE_CONFIG_0 |= ADVENTURE_ARENA;
+			g_loadingAddBitsConfig0 |= RELIC_RACE;
+			g_loadingRemBitsConfig0 |= ADVENTURE_ARENA;
 			MainRaceTrack_RequestLoad(warppadObj->levelID);
 			goto WarpPad_AnimateOpen;
 		}
@@ -616,7 +616,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 			}
 
 			// Dont have hint "collect every crystal"
-			if (!(GAME_ADV_PROGRESS.rewards[ADV_REWARD_HINT_COLLECT_EVERY_CRYSTAL / 32] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_COLLECT_EVERY_CRYSTAL)))
+			if (!(advProgress.rewards[ADV_REWARD_HINT_COLLECT_EVERY_CRYSTAL / 32] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_COLLECT_EVERY_CRYSTAL)))
 			{
 				MainFrame_RequestMaskHint(ADV_MASK_HINT_ID_COLLECT_EVERY_CRYSTAL, 1);
 			}
@@ -627,16 +627,16 @@ void AH_WarpPad_ThTick(struct Thread *t)
 				goto WarpPad_AnimateOpen;
 			}
 
-			GAME_REMOVE_CONFIG_0 |= ADVENTURE_ARENA;
+			g_loadingRemBitsConfig0 |= ADVENTURE_ARENA;
 			GAME_TRACKER->originalEventTime = AH_WARP_BATTLE_TIMES[warppadObj->levelID - AH_WP_ID_FIRST_BATTLE_TRACK];
-			GAME_ADD_CONFIG_0 |= CRYSTAL_CHALLENGE;
+			g_loadingAddBitsConfig0 |= CRYSTAL_CHALLENGE;
 			MainRaceTrack_RequestLoad(warppadObj->levelID);
 			goto WarpPad_AnimateOpen;
 		}
 
 		if (destination >= AH_WP_ID_SLIDE_COLISEUM)
 			goto WarpPad_OtherTrack;
-		if (!(CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, destination + ADV_REWARD_FIRST_TROPHY)))
+		if (!(CHECK_ADV_BIT(advProgress.rewards, destination + ADV_REWARD_FIRST_TROPHY)))
 			goto WarpPad_DefaultEnter;
 		// Token/relic selection is unlocked by the hub's key requirement.
 		if (GAME_TRACKER->currAdvProfile.numKeys < AH_HUB_REQUIRED_KEYS[AH_LEVEL_METADATA[destination].hubID])
@@ -651,7 +651,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 		{
 			if ((GAME_TRACKER->gameMode1 & ADVENTURE_ARENA) != 0)
 			{
-				AH_WARP_MENU.rowSelected = CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, destination + ADV_REWARD_FIRST_CTR_TOKEN);
+				AH_WARP_MENU.rowSelected = CHECK_ADV_BIT(advProgress.rewards, destination + ADV_REWARD_FIRST_CTR_TOKEN);
 
 				RECTMENU_Show(&AH_WARP_MENU);
 
@@ -678,7 +678,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 			}
 
 			// if hint is locked
-			if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_HINT + hintID))
+			if (!CHECK_ADV_BIT(advProgress.rewards, ADV_REWARD_FIRST_HINT + hintID))
 			{
 				MainFrame_RequestMaskHint(hintID, 1);
 			}
@@ -695,7 +695,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 		warppadObj->boolEnteredWarppad = 0;
 
 		// Rem Adventure Arena
-		GAME_REMOVE_CONFIG_0 |= ADVENTURE_ARENA;
+		g_loadingRemBitsConfig0 |= ADVENTURE_ARENA;
 
 		MainRaceTrack_RequestLoad(warppadObj->levelID);
 	WarpPad_TrophyAnimateOnly:
@@ -711,11 +711,11 @@ void AH_WarpPad_ThTick(struct Thread *t)
 
 		goto WarpPad_AnimateOpen;
 	WarpPad_OtherTrack:
-		if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, warppadObj->levelID + ADV_REWARD_FIRST_TROPHY))
+		if (CHECK_ADV_BIT(advProgress.rewards, warppadObj->levelID + ADV_REWARD_FIRST_TROPHY))
 		{
 			s32 bossReward = AH_LEVEL_METADATA[warppadObj->levelID].hubID + ADV_REWARD_BOSS_KEY_HUB_ID_BASE;
 
-			if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, bossReward))
+			if (!CHECK_ADV_BIT(advProgress.rewards, bossReward))
 			{
 				goto WarpPad_AnimateOpen;
 			}
@@ -731,7 +731,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 		}
 
 		// Rem Adventure Arena
-		GAME_REMOVE_CONFIG_0 |= ADVENTURE_ARENA;
+		g_loadingRemBitsConfig0 |= ADVENTURE_ARENA;
 
 		MainRaceTrack_RequestLoad(warppadObj->levelID);
 		goto WarpPad_AnimateOpen;
@@ -997,7 +997,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 	if (warppadObj->levelID < AH_WP_ID_SLIDE_COLISEUM)
 	{
 		// if trophy owned
-		if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, warppadObj->levelID + ADV_REWARD_FIRST_TROPHY))
+		if (CHECK_ADV_BIT(advProgress.rewards, warppadObj->levelID + ADV_REWARD_FIRST_TROPHY))
 		{
 			// keys needed to unlock track again
 			unlockItem_modelID = STATIC_KEY;
@@ -1031,7 +1031,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 		// count number of gems owned
 		for (i = 0; i < AH_WP_GEM_CUP_COUNT; i++)
 		{
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_GEM + i))
+			if (CHECK_ADV_BIT(advProgress.rewards, ADV_REWARD_FIRST_GEM + i))
 			{
 				unlockItem_numOwned++;
 			}
@@ -1320,7 +1320,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 
 	if (warppadObj->levelID < AH_WP_ID_SLIDE_COLISEUM)
 	{
-		rewards = GAME_ADV_PROGRESS.rewards;
+		rewards = advProgress.rewards;
 		// if trophy not owned
 		if (!CHECK_ADV_BIT(rewards, warppadObj->levelID + ADV_REWARD_FIRST_TROPHY))
 		{
@@ -1452,7 +1452,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 	else if ((u16)(warppadObj->levelID - AH_WP_ID_SLIDE_COLISEUM) < 2)
 	{
 		t->modelIndex = AH_WP_VISUAL_COMPLETE;
-		if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, warppadObj->levelID + ADV_REWARD_FIRST_SAPPHIRE_RELIC))
+		if (!CHECK_ADV_BIT(advProgress.rewards, warppadObj->levelID + ADV_REWARD_FIRST_SAPPHIRE_RELIC))
 		{
 			t->modelIndex = AH_WP_VISUAL_COLOR_CYCLE_OPEN;
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_RELIC], "prize2", t);
@@ -1476,7 +1476,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 		s16 battleOffsets[7];
 		memcpy(battleOffsets, AH_WARP_BATTLE_OFFSETS, sizeof(battleOffsets));
 		t->modelIndex = AH_WP_VISUAL_COMPLETE;
-		if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, battleOffsets[warppadObj->levelID - AH_WP_ID_FIRST_BATTLE_TRACK] + ADV_REWARD_FIRST_PURPLE_TOKEN))
+		if (!CHECK_ADV_BIT(advProgress.rewards, battleOffsets[warppadObj->levelID - AH_WP_ID_FIRST_BATTLE_TRACK] + ADV_REWARD_FIRST_PURPLE_TOKEN))
 		{
 			t->modelIndex = AH_WP_VISUAL_COLOR_CYCLE_OPEN;
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_TOKEN], "prize2", t);
@@ -1501,7 +1501,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 
 		t->modelIndex = AH_WP_VISUAL_COMPLETE;
 		gemLevel = warppadObj->levelID;
-		if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, gemLevel + ADV_REWARD_FIRST_GEM - AH_WP_ID_FIRST_GEM_CUP))
+		if (!CHECK_ADV_BIT(advProgress.rewards, gemLevel + ADV_REWARD_FIRST_GEM - AH_WP_ID_FIRST_GEM_CUP))
 		{
 			gemLevel -= AH_WP_ID_FIRST_GEM_CUP;
 			t->modelIndex = AH_WP_VISUAL_COLOR_CYCLE_OPEN;

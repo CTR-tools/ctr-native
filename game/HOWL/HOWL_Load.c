@@ -30,13 +30,13 @@ u32 howl_InstrumentPitch(int basePitch, int pitchIndex, u32 distort)
 	u32 distortScale;
 	int noteOffset = CTR_MipsSra((s32)distort, 6) - 2;
 
-	freq = CTR_MipsSrl(CTR_MipsMulLo(GAME_NOTE_FREQUENCY[pitchIndex + noteOffset], basePitch), 12);
+	freq = CTR_MipsSrl(CTR_MipsMulLo(noteFrequency[pitchIndex + noteOffset], basePitch), 12);
 
 	distortIndex = distort & 0x3f;
 
 	if (distortIndex != 0)
 	{
-		distortScale = CTR_MipsAddLo(GAME_DISTORT_CONST_MUSIC[distortIndex], 0x100000);
+		distortScale = CTR_MipsAddLo(distortConst_Music[distortIndex], 0x100000);
 		freq = CTR_MipsSrl(CTR_MipsMulLo((u16)freq, distortScale), 20);
 	}
 

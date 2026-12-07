@@ -14,7 +14,7 @@ extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 
 #ifndef MAIN_LOAD_PROGRESS_PAGE_AFTER
 #define MAIN_LOAD_PROGRESS_PAGE_AFTER(page, mode)     ((page) = 0, (void)(mode))
-#define MAIN_PROGRESS_FROM_PAGE(result, page)         ((void)(page), (result) = &GAME_PROGRESS)
+#define MAIN_PROGRESS_FROM_PAGE(result, page)         ((void)(page), (result) = &gameSave.progress)
 #define MAIN_LOAD_TROPY_PAGE(page)                    ((page) = 0)
 #define MAIN_LOAD_TROPY_LOW(result, page)             ((result) = (u16)bitIndex_timeTrialFlags_saveData.nTropyOpen)
 #define MAIN_READ_OXIDE_METADATA(metadata)            ((void)sizeof(metadata), (u16)bitIndex_timeTrialFlags_saveData.nOxideOpen)
@@ -151,7 +151,7 @@ void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 			}
 			else
 			{
-				if (!(player->timeElapsedInRace < GAME_LEVEL_METADATA[levelID].timeTrial))
+				if (!(player->timeElapsedInRace < metaDataLEV[levelID].timeTrial))
 					goto CheckOxideAllTracks;
 				*trialFlags |= 1;
 				trialTracker->gameModeEnd |= 0x08008000;
@@ -161,7 +161,7 @@ void MainGameEnd_SoloRaceGetReward(int subtractTimeCrateBonus)
 CheckOxideAllTracks:
 	if ((s16)GAMEPROG_CheckGhostsBeaten(2))
 	{
-		UNLOCK_ADV_BIT(GAME_PROGRESS.unlocks, GAME_UNLOCK_BIT_SCRAPBOOK);
+		UNLOCK_ADV_BIT(gameSave.progress.unlocks, GAME_UNLOCK_BIT_SCRAPBOOK);
 	}
 }
 
@@ -195,7 +195,7 @@ void MainGameEnd_SoloRaceSaveHighScore(void)
 	{
 		register struct HighScoreEntry *lapEntry = ptrActiveHighScoreEntry;
 		lapEntry[0].time = gGT->bestLapTime;
-		characterID = GAME_CHARACTER_IDS[(u8)player->driverID];
+		characterID = g_characterIDs[(u8)player->driverID];
 		lapEntry[0].name[0] = 0;
 		lapEntry[0].characterID = characterID;
 		memmove(ptrActiveHighScoreEntry[0].name, GAME_TRACKER->prevNameEntered, 0x11);
@@ -219,7 +219,7 @@ void MainGameEnd_SoloRaceSaveHighScore(void)
 	}
 
 	entry->time = player->timeElapsedInRace;
-	characterID = GAME_CHARACTER_IDS[(u8)player->driverID];
+	characterID = g_characterIDs[(u8)player->driverID];
 	entry->name[0] = 0;
 	entry->characterID = characterID;
 	memmove(entry->name, GAME_TRACKER->prevNameEntered, 0x11);
@@ -274,13 +274,13 @@ void MainGameEnd_Initialize(void)
 
 				if (IS_BOSS_RACE(GAME_TRACKER->gameMode1))
 				{
-					lossBase = (s8 *)&GAME_ADV_PROGRESS;
+					lossBase = (s8 *)&advProgress;
 					CTR_PSX_KEEP_VALUE_RELAXED(lossBase);
 					lossIndex = GAME_TRACKER->bossID + offsetof(struct AdvProgress, timesLostBossRace) - offsetof(struct AdvProgress, timesLostRacePerLev);
 				}
 				else
 				{
-					lossBase = (s8 *)&GAME_ADV_PROGRESS;
+					lossBase = (s8 *)&advProgress;
 					CTR_PSX_KEEP_VALUE_RELAXED(lossBase);
 					lossIndex = GAME_TRACKER->levelID;
 				}
@@ -296,11 +296,11 @@ void MainGameEnd_Initialize(void)
 			{
 				if (IS_BOSS_RACE(GAME_TRACKER->gameMode1))
 				{
-					GAME_ADV_PROGRESS.timesLostBossRace[GAME_TRACKER->bossID] = 0;
+					advProgress.timesLostBossRace[GAME_TRACKER->bossID] = 0;
 				}
 				else
 				{
-					GAME_ADV_PROGRESS.timesLostRacePerLev[GAME_TRACKER->levelID] = 0;
+					advProgress.timesLostRacePerLev[GAME_TRACKER->levelID] = 0;
 				}
 			}
 		}

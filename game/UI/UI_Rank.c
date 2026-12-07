@@ -215,9 +215,9 @@ void UI_DrawRankedDrivers(void)
 					// NOTE(aalhendi): Lerp writes both coordinates before either is read.
 					UI_Lerp2D_Angular(&draw.iconPos, *curr, *des, *transitionTimer);
 					{
-						s16 *characterSlot = (s16 *)((u8 *)GAME_CHARACTER_IDS + rankByteOffset);
+						s16 *characterSlot = (s16 *)((u8 *)g_characterIDs + rankByteOffset);
 						register struct MetaDataCHAR *metadata CTR_PSX_REGISTER("$14");
-						metadata = GAME_CHARACTER_METADATA;
+						metadata = MetaDataCharacters;
 						UI_DrawDriverIcon(GAME_TRACKER->ptrIcons[metadata[*characterSlot].iconID], draw.iconPos.x, draw.iconPos.y,
 						                  &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, TRANS_50_DECAL, UI_RANK_ICON_SCALE,
 						                  damageColors[0].packed);
@@ -233,12 +233,12 @@ void UI_DrawRankedDrivers(void)
 				}
 				else if (desiredRank + 1 < UI_RANK_VISIBLE_ARCADE_COUNT + 1)
 				{
-					s16 *characterSlot = (s16 *)((u8 *)GAME_CHARACTER_IDS + rankByteOffset);
+					s16 *characterSlot = (s16 *)((u8 *)g_characterIDs + rankByteOffset);
 					register struct MetaDataCHAR *metadata CTR_PSX_REGISTER("$15");
 					s32 iconX = UI_RANK_ICON_X;
 					CTR_PSX_KEEP_VALUE_RELAXED(iconX);
 					CTR_PSX_ORDER_VALUES(characterSlot, iconX);
-					metadata = GAME_CHARACTER_METADATA;
+					metadata = MetaDataCharacters;
 					UI_DrawDriverIcon(GAME_TRACKER->ptrIcons[metadata[*characterSlot].iconID], iconX,
 					                  desiredRank * UI_RANK_TEXT_SLOT_HEIGHT + UI_RANK_ICON_BASE_Y, &GAME_TRACKER->backBuffer->primMem,
 					                  GAME_TRACKER->pushBuffer_UI.ptrOT, TRANS_50_DECAL, UI_RANK_ICON_SCALE, damageColors[0].packed);
@@ -267,7 +267,7 @@ void UI_DrawRankedDrivers(void)
 		{
 			positiveTimerFrames = UI_RANK_DAMAGE_TIMER_FRAMES;
 			damageChannels = (u8 *)&damageColors[1];
-			characterMetadata = GAME_CHARACTER_METADATA;
+			characterMetadata = MetaDataCharacters;
 			trackIconX = &rankIconsTransitionTimer[0];
 			characterByteOffset = 0;
 			driverByteOffset = 0;
@@ -343,7 +343,7 @@ void UI_DrawRankedDrivers(void)
 				iconY = UI_RANK_TRACK_ICON_POS_Y;
 				CTR_PSX_KEEP_VALUE_RELAXED(iconY);
 				CTR_PSX_ORDER_VALUES(iconY, iconX);
-				characterID = *(s16 *)((u8 *)GAME_CHARACTER_IDS + characterByteOffset);
+				characterID = *(s16 *)((u8 *)g_characterIDs + characterByteOffset);
 				characterByteOffset += sizeof(s16);
 				CTR_PSX_OBSERVE_MEMORY(draw.color);
 				{

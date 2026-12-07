@@ -774,5 +774,5 @@ void LOAD_LevelFile(int levelID)
 	}
 
 	// start loading
-	GAME_LOADING_STAGE = LOAD_TEN_STAGES_0;
+	g_loadingStage = LOAD_TEN_STAGES_0;
 }

@@ -125,22 +125,22 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 
 				statBarLength = &CS_GARAGE_STAT_LENGTHS[i];
 
-				if (*statBarLength < *(s16 *)((GAME_CHARACTER_METADATA[*selectedID].engineID * 6 + i * 2) + (u8 *)targetBase))
+				if (*statBarLength < *(s16 *)((MetaDataCharacters[*selectedID].engineID * 6 + i * 2) + (u8 *)targetBase))
 				{
 					*statBarLength = *statBarLength + GARAGE_STAT_BAR_RATE;
 				}
-				if (*statBarLength > *(s16 *)((GAME_CHARACTER_METADATA[*selectedID].engineID * 6 + i * 2) + (u8 *)targetBase))
+				if (*statBarLength > *(s16 *)((MetaDataCharacters[*selectedID].engineID * 6 + i * 2) + (u8 *)targetBase))
 				{
-					*statBarLength = *(s16 *)((GAME_CHARACTER_METADATA[*selectedID].engineID * 6 + i * 2) + (u8 *)targetBase);
+					*statBarLength = *(s16 *)((MetaDataCharacters[*selectedID].engineID * 6 + i * 2) + (u8 *)targetBase);
 				}
 			}
 		}
 
-		if ((GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long != LNG_TINY_TIGER) &&
+		if ((MetaDataCharacters[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long != LNG_TINY_TIGER) &&
 
 		    (statNamePosX = 383,
 
-		     GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long != LNG_PURA_FULL))
+		     MetaDataCharacters[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long != LNG_PURA_FULL))
 		{
 			classNamePosX = 384;
 			statBarPosX = 393;
@@ -156,7 +156,7 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 		DecalFont_DrawLine(lngStrings[LNG_ACCEL], statNamePosX, GARAGE_STAT_NAME_ACCEL_Y, FONT_BIG, JUSTIFY_RIGHT | LIME_GREEN);
 		DecalFont_DrawLine(lngStrings[LNG_TURN], statNamePosX, GARAGE_STAT_NAME_TURN_Y, FONT_BIG, JUSTIFY_RIGHT | BLUE);
 
-		engineID = GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].engineID;
+		engineID = MetaDataCharacters[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].engineID;
 		if (engineID == 3)
 		{
 			classStringIndex = 0;
@@ -286,14 +286,14 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 		// Draw 2D Menu rectangle background
 		RECTMENU_DrawInnerRect(&r, 4, GAME_TRACKER->backBuffer->otMem.uiOT);
 
-		DecalFont_DrawLine(lngStrings[GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long], GARAGE_CHARACTER_NAME_X,
+		DecalFont_DrawLine(lngStrings[MetaDataCharacters[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long], GARAGE_CHARACTER_NAME_X,
 		                   GARAGE_CHARACTER_NAME_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 		arrowColor = ORANGE;
 		if ((frameCounter & 4) == 0)
 		{
 			arrowColor = RED;
 		}
-		nameLen = (s16)DecalFont_GetLineWidth(lngStrings[GAME_CHARACTER_METADATA[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long], FONT_BIG) / 2;
+		nameLen = (s16)DecalFont_GetLineWidth(lngStrings[MetaDataCharacters[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long], FONT_BIG) / 2;
 		CS_DECALHUD_ARROW_2D((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[4]))[GARAGE_CHARACTER_ARROW_ICON_INDEX], GARAGE_CHARACTER_ARROW_LEFT_BASE_X - nameLen,
 		                     GARAGE_CHARACTER_ARROW_Y, &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
 		                     ((Color *)CS_COLOR_POINTERS[arrowColor])[0], ((Color *)CS_COLOR_POINTERS[arrowColor])[1],
@@ -366,8 +366,8 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 
 					{
 						s16 character = CS_GARAGE_CHARACTERS[advCharSelectIndex_curr];
-						GAME_ADV_PROGRESS.characterID = character;
-						GAME_CHARACTER_IDS[0] = character;
+						advProgress.characterID = character;
+						g_characterIDs[0] = character;
 					}
 
 					SubmitName_RestoreName(0);
@@ -435,8 +435,8 @@ update_garage_camera:
 
 			{
 				s16 character = CS_GARAGE_CHARACTERS[advCharSelectIndex_curr];
-				GAME_ADV_PROGRESS.characterID = character;
-				GAME_CHARACTER_IDS[0] = character;
+				advProgress.characterID = character;
+				g_characterIDs[0] = character;
 			}
 
 			SubmitName_RestoreName(0);

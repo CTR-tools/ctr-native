@@ -245,7 +245,7 @@ clockDigitsReady:
 		// If did not unlock relic, draw NEXT goal
 		if ((GAME_TRACKER->gameModeEnd & NEW_RELIC) == 0)
 		{
-			rewardsSet = GAME_ADV_PROGRESS.rewards;
+			rewardsSet = advProgress.rewards;
 
 			// if you have gold or platinum, draw platinum
 			if (CHECK_ADV_BIT(rewardsSet, GAME_TRACKER->levelID + ADV_REWARD_FIRST_PLATINUM_RELIC) ||
@@ -268,7 +268,7 @@ clockDigitsReady:
 		// Draw (blue,gold,plat) based on which you have unlocked
 		else
 		{
-			rewardsSet = GAME_ADV_PROGRESS.rewards;
+			rewardsSet = advProgress.rewards;
 
 			// if owned plat, draw plat
 			if (CHECK_ADV_BIT(rewardsSet, GAME_TRACKER->levelID + ADV_REWARD_FIRST_PLATINUM_RELIC))

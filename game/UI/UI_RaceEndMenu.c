@@ -90,7 +90,7 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 			RaceFlag_BeginTransition(1);
 		}
 
-		GAME_LOADING_STAGE = LOAD_RESTART;
+		g_loadingStage = LOAD_RESTART;
 
 		// clear backup,
 		// keep music,
@@ -125,15 +125,15 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 	{
 		u32 modeBit;
 
-		GAME_ADD_CONFIG_0 |= ADVENTURE_ARENA;
-		GAME_REMOVE_CONFIG_0 |= (CRYSTAL_CHALLENGE | RELIC_RACE);
-		GAME_REMOVE_CONFIG_8 |= TOKEN_RACE;
+		g_loadingAddBitsConfig0 |= ADVENTURE_ARENA;
+		g_loadingRemBitsConfig0 |= (CRYSTAL_CHALLENGE | RELIC_RACE);
+		g_loadingRemBitsConfig8 |= TOKEN_RACE;
 
 		// Test and publish the same race-mode bit.
 		modeBit = ADVENTURE_CUP;
 		if ((GAME_TRACKER->gameMode1 & modeBit) != 0)
 		{
-			GAME_REMOVE_CONFIG_0 |= modeBit;
+			g_loadingRemBitsConfig0 |= modeBit;
 			MainRaceTrack_RequestLoad(GEM_STONE_VALLEY);
 			break;
 		}
@@ -141,8 +141,8 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 		modeBit = ADVENTURE_BOSS;
 		if ((GAME_TRACKER->gameMode1 & modeBit) != 0)
 		{
-			GAME_REMOVE_CONFIG_0 |= modeBit;
-			GAME_ADD_CONFIG_8 |= SPAWN_AT_BOSS;
+			g_loadingRemBitsConfig0 |= modeBit;
+			g_loadingAddBitsConfig8 |= SPAWN_AT_BOSS;
 		}
 
 		MainRaceTrack_RequestLoad(GAME_TRACKER->prevLEV);
@@ -153,7 +153,7 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 	{
 		GhostTape_Destroy();
 		mainMenuState = MAIN_MENU_TRACK_SELECT;
-		GAME_ADD_CONFIG_0 |= MAIN_MENU;
+		g_loadingAddBitsConfig0 |= MAIN_MENU;
 		MainRaceTrack_RequestLoad(MAIN_MENU_LEVEL);
 		break;
 	}
@@ -162,7 +162,7 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 	{
 		GhostTape_Destroy();
 		mainMenuState = MAIN_MENU_CHARACTERS;
-		GAME_ADD_CONFIG_0 |= MAIN_MENU;
+		g_loadingAddBitsConfig0 |= MAIN_MENU;
 		MainRaceTrack_RequestLoad(MAIN_MENU_LEVEL);
 		break;
 	}
@@ -172,7 +172,7 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 		// go to battle setup screen
 		mainMenuState = MAIN_MENU_BATTLE_SETUP;
 
-		GAME_ADD_CONFIG_0 |= MAIN_MENU;
+		g_loadingAddBitsConfig0 |= MAIN_MENU;
 
 		// load LEV of main menu
 		MainRaceTrack_RequestLoad(MAIN_MENU_LEVEL);

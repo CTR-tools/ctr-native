@@ -143,7 +143,7 @@ u32 Music_AsyncParseBanks(void)
 			if (level < INTRO_RACE_TODAY)
 			{
 				register u8 *entry CTR_PSX_REGISTER("$2");
-				entry = (u8 *)GAME_LEVEL_FX_BANKS;
+				entry = (u8 *)levBank_FX;
 				// NOTE(aalhendi): The table contains unsigned IDs and retail adds the index before its base.
 				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, entry, level);
 				bankID = *entry;
@@ -226,7 +226,7 @@ u32 Music_AsyncParseBanks(void)
 				if (characterIndex < 5)
 				{
 					register u16 *character CTR_PSX_REGISTER("$2");
-					s16 *characterBase = GAME_CHARACTER_IDS;
+					s16 *characterBase = g_characterIDs;
 					character = (u16 *)&characterBase[characterIndex];
 					bankID = *character;
 					bank = &thisBank;
@@ -255,9 +255,9 @@ u32 Music_AsyncParseBanks(void)
 				nextStage = 3;
 				goto STORE_STAGE;
 			}
-			if (bankLoad54 != 0 && GAME_CHARACTER_IDS[characterIndex] < PINSTRIPE)
+			if (bankLoad54 != 0 && g_characterIDs[characterIndex] < PINSTRIPE)
 				goto CHARACTER_DONE;
-			characterBase = GAME_CHARACTER_IDS;
+			characterBase = g_characterIDs;
 			character = (u16 *)&characterBase[characterIndex];
 			bankID = *character;
 			bank = &thisBank;
@@ -272,9 +272,9 @@ u32 Music_AsyncParseBanks(void)
 		{
 			if (bankCount == 0)
 			{
-				if (bankLoad54 != 0 || GAME_CHARACTER_IDS[0] >= PINSTRIPE)
+				if (bankLoad54 != 0 || g_characterIDs[0] >= PINSTRIPE)
 					goto CHARACTER_DONE;
-				bankID = (u16)(GAME_CHARACTER_IDS[0] + 0x37);
+				bankID = (u16)(g_characterIDs[0] + 0x37);
 				bank = &thisBank;
 				Bank_Load(bankID, bank);
 			CHARACTER_DONE:
@@ -344,7 +344,7 @@ u32 Music_AsyncParseBanks(void)
 			if (level < INTRO_RACE_TODAY)
 			{
 				register u8 *entry CTR_PSX_REGISTER("$2");
-				entry = (u8 *)GAME_LEVEL_SONG_BANKS;
+				entry = (u8 *)levBank_Song;
 				// NOTE(aalhendi): The table contains unsigned IDs and retail adds the index before its base.
 				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, entry, level);
 				songID = *entry;

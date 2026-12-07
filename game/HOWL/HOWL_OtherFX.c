@@ -66,7 +66,7 @@ int OtherFX_Play_LowLevel(u32 incomingSound, u8 incomingAntiSpam, u32 flags)
 	u32 echo;
 	struct ChannelAttr channelAttr;
 
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 		return 0;
 	id = soundID & 0xffff;
 	if (id >= (u32)ptrHowlHeader->numOtherFX)
@@ -135,7 +135,7 @@ u32 OtherFX_Modify(u32 soundId, u32 flags)
 	register u32 product CTR_PSX_REGISTER("$8");
 	register u32 gain CTR_PSX_REGISTER("$2");
 
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 		return 0;
 
 	id = soundId & 0xffff;
@@ -165,7 +165,7 @@ u32 OtherFX_Modify(u32 soundId, u32 flags)
 		// Gain, table, and factor use $2 during separate lifetimes.
 		register u32 factor CTR_PSX_REGISTER("$2");
 		register s32 *table CTR_PSX_REGISTER("$2");
-		table = GAME_DISTORT_CONST_OTHER_FX;
+		table = distortConst_OtherFX;
 		samplePitch = ptrOtherFX->pitch;
 		factor = table[distort];
 		product = samplePitch * factor;

@@ -19,7 +19,7 @@ int CseqMusic_Start(u16 songID, s32 deltaBPM, struct SongSet *songSet, int songS
 	int started = 0;
 	struct Song *song;
 
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 	{
 		return started;
 	}
@@ -59,7 +59,7 @@ void CseqMusic_Pause()
 	int i;
 	struct Song *song;
 
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 	{
 		return;
 	}
@@ -91,7 +91,7 @@ void CseqMusic_Resume()
 	int i;
 	struct Song *song;
 
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 	{
 		return;
 	}
@@ -126,7 +126,7 @@ void CseqMusic_ChangeVolume(u16 songID, int newVol, int newStep)
 	register int volume CTR_PSX_REGISTER("$19") = newVol;
 	register int step CTR_PSX_REGISTER("$20") = newStep;
 
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 	{
 		return;
 	}
@@ -163,7 +163,7 @@ void CseqMusic_Restart(u16 songID, int newStep)
 	u16 id = songID;
 	register int step CTR_PSX_REGISTER("$19") = newStep;
 
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 	{
 		return;
 	}
@@ -201,7 +201,7 @@ void CseqMusic_ChangeTempo(u16 songID, s32 deltaBPM)
 	u16 id = songID;
 	register s32 tempoDelta CTR_PSX_REGISTER("$19") = deltaBPM;
 
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 	{
 		return;
 	}
@@ -235,7 +235,7 @@ void CseqMusic_AdvHubSwap(u16 songID, struct SongSet *songSet, int songSetActive
 	struct Song *song;
 	int i;
 
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 	{
 		return;
 	}
@@ -272,7 +272,7 @@ void CseqMusic_Stop(u16 songID)
 	int i;
 	struct Song *song;
 
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 	{
 		return;
 	}
@@ -306,7 +306,7 @@ void CseqMusic_StopAll()
 	int i;
 	struct Song *song;
 
-	if (GAME_AUDIO_ENABLED == 0)
+	if (boolAudioEnabled == 0)
 	{
 		return;
 	}

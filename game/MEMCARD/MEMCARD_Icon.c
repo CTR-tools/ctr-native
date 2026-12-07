@@ -44,14 +44,14 @@ void MEMCARD_SetIcon(int icon)
 
 	// NOTE(aalhendi): Retail forms the hand-icon address from its 0x8008 page.
 	CTR_PSX_LOAD_SYMBOL_PAGE(dstPage, "memcardIcon_PsyqHand");
-	dst = &CTR_PSX_PAGE_LVALUE(int, dstPage, 0x57a0, GAME_MEMCARD_ICON_HAND[0]);
+	dst = &CTR_PSX_PAGE_LVALUE(int, dstPage, 0x57a0, memcardIcon_PsyqHand[0]);
 	if (((u32)icon << 16) != 0)
 	{
-		src = &GAME_MEMCARD_ICON_CRASH[0];
+		src = &memcardIcon_CrashHead[0];
 	}
 	else
 	{
-		src = &GAME_MEMCARD_ICON_GHOST[0];
+		src = &memcardIcon_Ghost[0];
 	}
 
 	srcEnd = src + 0x40;

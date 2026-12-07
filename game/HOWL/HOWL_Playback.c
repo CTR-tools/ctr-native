@@ -17,8 +17,6 @@ extern struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".sbss");
 extern struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".sbss");
 extern struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".sbss");
 
-#define GAME_PLAYBACK_ENGINE_DISTORTIONS (distortConst_Engine)
-
 void Cutscene_VolumeBackup(void)
 {
 	// enter critical section
@@ -64,7 +62,7 @@ void Cutscene_VolumeRestore(void)
 void howl_PlayAudio_Update(void)
 {
 	struct ChannelStats *curr, *backupNext;
-	if (GAME_AUDIO_ENABLED != 0)
+	if (boolAudioEnabled != 0)
 	{
 		if (boolStoringVolume != 0)
 		{
@@ -124,7 +122,7 @@ void howl_InitChannelAttr_EngineFX(struct EngineFX *engineFX, struct ChannelAttr
 
 	if (distort != HOWL_SFX_DISTORTION_NONE)
 	{
-		pitch = ((u32)source->pitch * (u32)GAME_PLAYBACK_ENGINE_DISTORTIONS[distort]) >> 16;
+		pitch = ((u32)source->pitch * (u32)distortConst_Engine[distort]) >> 16;
 	}
 	else
 	{
@@ -171,7 +169,7 @@ void howl_InitChannelAttr_OtherFX(struct OtherFX *otherFX, struct ChannelAttr *a
 
 	if (distortion != HOWL_SFX_DISTORTION_NONE)
 	{
-		s32 *table = GAME_DISTORT_CONST_OTHER_FX;
+		s32 *table = distortConst_OtherFX;
 		register u32 offset CTR_PSX_REGISTER("$3");
 		s32 *factor;
 		register u32 rawPitch CTR_PSX_REGISTER("$4");

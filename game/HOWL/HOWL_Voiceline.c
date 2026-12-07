@@ -285,9 +285,6 @@ extern s16 desiredXA_RaceIntroIndex CTR_PSX_MATCH_SECTION(".sbss");
 extern s32 desiredXA_FinalLapIndex CTR_PSX_MATCH_SECTION(".sbss");
 extern u8 boolNeedXASeek CTR_PSX_MATCH_SECTION(".sbss");
 
-#define HOWL_VOICE_TYPES (g_voiceID)
-#define HOWL_VOICE_SETS  (voiceSetPtr)
-
 // NOTE(aalhendi): This word view preserves the retail 16-byte backup copy.
 struct VoicelineBackup
 {
@@ -462,7 +459,7 @@ void Voiceline_RequestPlay(u32 voiceID, u32 characterID, u32 characterID2)
 		return;
 	}
 
-	voiceType = HOWL_VOICE_TYPES[voiceID];
+	voiceType = g_voiceID[voiceID];
 
 	if ((s32)voiceID >= 8)
 	{
@@ -615,10 +612,10 @@ void Voiceline_StartPlay(struct Item *voiceLine)
 	}
 	else
 	{
-		voiceSetIndex = HOWL_VOICE_TYPES[voiceLineItem->voiceID];
+		voiceSetIndex = g_voiceID[voiceLineItem->voiceID];
 	}
 	// NOTE(aalhendi): Keep this entry across XAPlay, then reread its sample pointer.
-	voiceSet = (struct HowlVoiceSet *)HOWL_VOICE_SETS[voiceLineItem->characterID] + voiceSetIndex;
+	voiceSet = (struct HowlVoiceSet *)voiceSetPtr[voiceLineItem->characterID] + voiceSetIndex;
 	numVoiceIDs = (u16)voiceSet->num;
 	if (numVoiceIDs != 0)
 	{

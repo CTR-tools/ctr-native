@@ -145,7 +145,7 @@ void LOAD_Hub_Main(struct BigHeader *bigfilePtr)
 		int nextLevelID;
 		int needSwapNow;
 
-		if (GAME_LOADING_STAGE != LOAD_IDLE)
+		if (g_loadingStage != LOAD_IDLE)
 		{
 			continue;
 		}

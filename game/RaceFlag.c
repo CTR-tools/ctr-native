@@ -23,10 +23,6 @@ s32 RaceFlag_Transition CTR_PSX_MATCH_SECTION(".sdata") = 0;
 s32 RaceFlag_ElapsedTime CTR_PSX_MATCH_SECTION(".sdata") = 0;
 s32 RaceFlag_CopyLoadStage CTR_PSX_MATCH_SECTION(".sdata") = -1;
 
-#define RACE_FLAG_MATRIX matrixTitleFlag
-#define RACE_FLAG_WAVE   checkerFlagVariables
-#define RACE_FLAG_TRIG   g_trigApprox
-
 // NOTE(aalhendi): The strip cursor starts one word before its first vertex.
 // Reserve that word inside native scratch RAM; PSX keeps its hardware addresses.
 #ifdef CTR_NATIVE
@@ -88,7 +84,6 @@ enum RaceFlagConstants
 	RACE_FLAG_TRIG_NEGATE_MASK = 0x800,
 };
 
-
 s32 RaceFlag_MoveModels(s32 frameIndex, s32 numFrames)
 {
 	// Move intro logos and character-selection models along the same eased curve.
@@ -128,7 +123,6 @@ s32 RaceFlag_MoveModels(s32 frameIndex, s32 numFrames)
 	return result;
 }
 
-
 b32 RaceFlag_IsFullyOnScreen(void)
 {
 	// return true if flag is fully on screen
@@ -136,14 +130,12 @@ b32 RaceFlag_IsFullyOnScreen(void)
 	return (RaceFlag_Position == RACE_FLAG_POSITION_ONSCREEN);
 }
 
-
 b32 RaceFlag_IsFullyOffScreen(void)
 {
 	// return false, "not true", if flag is < 5000, partially on-screen
 	// return true, "not false", if flag is >= 5000, fully off-screen
 	return ((((u32)(u16)RaceFlag_Position + RACE_FLAG_OFFSCREEN_CHECK_BIAS) & 0xffff) < RACE_FLAG_OFFSCREEN_CHECK_WIDTH) ^ 1;
 }
-
 
 b32 RaceFlag_IsTransitioning(void)
 {
@@ -157,7 +149,6 @@ b32 RaceFlag_IsTransitioning(void)
 	    ((GAME_TRACKER->renderFlags & RENDER_FLAG_CHECKERED_FLAG) != 0);
 }
 
-
 void RaceFlag_SetDrawOrder(b32 drawAfterFlag)
 {
 	// NOTE(aalhendi): Individual volatile stores keep these writes out of return delay slots.
@@ -170,7 +161,6 @@ void RaceFlag_SetDrawOrder(b32 drawAfterFlag)
 		*(volatile s16 *)&RaceFlag_DrawOrder = RACE_FLAG_DRAW_ORDER_BEFORE_FLAG;
 	}
 }
-
 
 void RaceFlag_BeginTransition(s32 direction)
 {
@@ -198,7 +188,6 @@ void RaceFlag_BeginTransition(s32 direction)
 	GAME_TRACKER->renderFlags |= RENDER_FLAG_CHECKERED_FLAG;
 }
 
-
 void RaceFlag_SetFullyOnScreen(void)
 {
 	struct GameTracker *gGT = GAME_TRACKER;
@@ -211,7 +200,6 @@ void RaceFlag_SetFullyOnScreen(void)
 	// enable loading screen's checkered flag
 	gGT->renderFlags = flags | RENDER_FLAG_CHECKERED_FLAG;
 }
-
 
 void RaceFlag_SetFullyOffScreen(void)
 {
@@ -228,18 +216,15 @@ void RaceFlag_SetFullyOffScreen(void)
 	gGT->renderFlags = flags & ~RENDER_FLAG_CHECKERED_FLAG;
 }
 
-
 void RaceFlag_SetCanDraw(s16 canDraw)
 {
 	*(volatile s16 *)&RaceFlag_CanDraw = canDraw;
 }
 
-
 s32 RaceFlag_GetCanDraw(void)
 {
 	return RaceFlag_CanDraw;
 }
-
 
 u32 *RaceFlag_GetOT(void)
 {
@@ -330,12 +315,10 @@ u32 *RaceFlag_GetOT(void)
 	}
 }
 
-
 void RaceFlag_ResetTextAnim(void)
 {
 	*(volatile s32 *)&RaceFlag_LoadingTextAnimFrame = -1;
 }
-
 
 void RaceFlag_DrawLoadingString(void)
 {
@@ -502,7 +485,7 @@ static inline s32 RaceFlag_DecodeSine(u32 angle, s32 sine)
 
 static inline s32 RaceFlag_Sin(u32 angle)
 {
-	const struct TrigTable *table = RACE_FLAG_TRIG;
+	const struct TrigTable *table = g_trigApprox;
 	return RaceFlag_DecodeSine(angle, (s32)CTR_ReadU32AlignedLE(&table[angle & RACE_FLAG_TRIG_TABLE_MASK]));
 }
 
@@ -522,7 +505,7 @@ static inline s32 RaceFlag_StepWave(s32 *wave, s32 advance, s32 *light)
 		angle = (u32)wave[0] + 512;
 		wave[0] = (s32)angle;
 		{
-			const struct TrigTable *table = RACE_FLAG_TRIG;
+			const struct TrigTable *table = g_trigApprox;
 			sine = (s32)CTR_ReadU32AlignedLE(&table[angle & RACE_FLAG_TRIG_TABLE_MASK]);
 			CTR_PSX_OBSERVE_VALUE(sine);
 			sine = RaceFlag_DecodeSine(angle, sine);
@@ -531,7 +514,7 @@ static inline s32 RaceFlag_StepWave(s32 *wave, s32 advance, s32 *light)
 		angle = (u32)wave[2] + 200;
 		wave[2] = (s32)angle;
 		{
-			const struct TrigTable *table = RACE_FLAG_TRIG;
+			const struct TrigTable *table = g_trigApprox;
 			sine = (s32)CTR_ReadU32AlignedLE(&table[angle & RACE_FLAG_TRIG_TABLE_MASK]);
 			CTR_PSX_OBSERVE_VALUE(sine);
 			sine = RaceFlag_DecodeSine(angle, sine);
@@ -603,18 +586,18 @@ SkipText:
 	*((volatile s32 *)(&RaceFlag_CopyLoadStage)) = g_loadingStage;
 
 	ot = RaceFlag_GetOT();
-	CTR_GteSetRotMatrix(&RACE_FLAG_MATRIX);
-	CTR_GteSetTransMatrix(&RACE_FLAG_MATRIX);
+	CTR_GteSetRotMatrix(&matrixTitleFlag);
+	CTR_GteSetTransMatrix(&matrixTitleFlag);
 	CTR_GteSetGeomOffset(256, 120);
 	gte_SetGeomScreen(256);
-	firstWave = RACE_FLAG_WAVE;
+	firstWave = checkerFlagVariables;
 	poly = 0;
 	writeScreen = RACE_FLAG_SCREEN_BASE;
 	toggle = 1;
 	columnPhase = RaceFlag_ElapsedTime >> 5;
 	rippleAngle = columnPhase;
 	height = RaceFlag_StepWave(firstWave, firstWave[3] * GAME_TRACKER->elapsedTimeMS, &leftLight);
-	depth = ((height * RACE_FLAG_WAVE[1]) >> 13) + 640;
+	depth = ((height * checkerFlagVariables[1]) >> 13) + 640;
 	positions[0].vy = -910;
 	flagPosition = RaceFlag_Position;
 	positions[1].vy = -816;
@@ -642,11 +625,11 @@ SkipText:
 	}
 
 	rightLight = leftLight;
-	columnWave[0] = RACE_FLAG_WAVE[0];
-	columnWave[1] = RACE_FLAG_WAVE[1];
-	columnWave[2] = RACE_FLAG_WAVE[2];
-	columnWave[3] = RACE_FLAG_WAVE[3];
-	columnWave[4] = RACE_FLAG_WAVE[4];
+	columnWave[0] = checkerFlagVariables[0];
+	columnWave[1] = checkerFlagVariables[1];
+	columnWave[2] = checkerFlagVariables[2];
+	columnWave[3] = checkerFlagVariables[3];
+	columnWave[4] = checkerFlagVariables[4];
 
 	for (column = 1; column < 35; ++column)
 	{
@@ -670,7 +653,7 @@ SkipText:
 		positions[2].vx += 100;
 		for (point = 0; point < RACE_FLAG_SCREEN_POINTS_PER_ROW; ++point)
 		{
-			sine = RaceFlag_DecodeSine(rippleAngle, (s32)CTR_ReadU32AlignedLE(&RACE_FLAG_TRIG[rippleAngle & RACE_FLAG_TRIG_TABLE_MASK])) + 4095;
+			sine = RaceFlag_DecodeSine(rippleAngle, (s32)CTR_ReadU32AlignedLE(&g_trigApprox[rippleAngle & RACE_FLAG_TRIG_TABLE_MASK])) + 4095;
 			positions[point].vz = depth + ((sine * 32) >> 13);
 			rippleAngle += 300;
 		}
@@ -693,7 +676,7 @@ SkipText:
 				{
 					for (point = 0; point < RACE_FLAG_SCREEN_POINTS_PER_ROW; ++point)
 					{
-						sine = RaceFlag_DecodeSine(rippleAngle, (s32)CTR_ReadU32AlignedLE(&RACE_FLAG_TRIG[rippleAngle & RACE_FLAG_TRIG_TABLE_MASK])) + 4095;
+						sine = RaceFlag_DecodeSine(rippleAngle, (s32)CTR_ReadU32AlignedLE(&g_trigApprox[rippleAngle & RACE_FLAG_TRIG_TABLE_MASK])) + 4095;
 						positions[point].vz = depth + ((sine * 32) >> 13);
 						rippleAngle += 300;
 					}

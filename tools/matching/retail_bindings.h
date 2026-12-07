@@ -10,14 +10,11 @@
 #define RETAIL_LANGUAGE_STRINGS_ASM_NAME                     "lngStrings"
 #define RETAIL_CHARACTER_METADATA_ASM_NAME                   "MetaDataCharacters"
 #define RETAIL_CHARACTER_IDS_ASM_NAME                        "g_characterIDs"
-#define RETAIL_2P_AI_SETS_ASM_NAME                           "characterIDs_2P_AIs"
 #define RETAIL_OVERLAY_CALLBACKS_ASM_NAME                    "overlayCallbackFuncs"
 #define RETAIL_CURR_SLOT_ASM_NAME                            "g_loadCurrSlot"
 #define RETAIL_CURR_SLOT_PAGE                                0x80080000u
 #define RETAIL_CURR_SLOT_LOW                                 0x3a3cu
 #define RETAIL_QUEUE_SLOTS_ASM_NAME                          "queueSlots"
-#define RETAIL_LEVEL_METADATA_ASM_NAME                       "metaDataLEV"
-#define RETAIL_BOSS_WEAPON_META_ASM_NAME                     "bossWeaponMetaPtr"
 #define RETAIL_GAME_SAVE_ASM_NAME                            "gameSave"
 #define RETAIL_ADD_CONFIG_0_ASM_NAME                         "g_loadingAddBitsConfig0"
 #define RETAIL_HOWL_MAGIC_ASM_NAME                           "s_HOWL"
@@ -88,17 +85,17 @@
 
 // --- ui-cup-standings/retail_symbols.h ---
 #define GAME_CUP_TRACK_FORMAT ctr_cupTrackFormat
-#define GAME_CUP_LOAD_CHARACTER_METADATA(result)                                                       \
-	do                                                                                                 \
-	{                                                                                                  \
-		void *page;                                                                                    \
-		CTR_PSX_WITH_RETAIL_PAGE(page, 0x80080000u, 0x6d84, GAME_CHARACTER_METADATA, (result) = page); \
-	} while (0)
-#define GAME_CUP_LOAD_CHARACTER_IDS(result)                                                       \
+#define GAME_CUP_LOAD_CHARACTER_METADATA(result)                                                  \
 	do                                                                                            \
 	{                                                                                             \
 		void *page;                                                                               \
-		CTR_PSX_WITH_RETAIL_PAGE(page, 0x80080000u, 0x6e84, GAME_CHARACTER_IDS, (result) = page); \
+		CTR_PSX_WITH_RETAIL_PAGE(page, 0x80080000u, 0x6d84, MetaDataCharacters, (result) = page); \
+	} while (0)
+#define GAME_CUP_LOAD_CHARACTER_IDS(result)                                                   \
+	do                                                                                        \
+	{                                                                                         \
+		void *page;                                                                           \
+		CTR_PSX_WITH_RETAIL_PAGE(page, 0x80080000u, 0x6e84, g_characterIDs, (result) = page); \
 	} while (0)
 #define GAME_CUP_SELECT_DRIVER_ICON(tracker, iconID)                                 \
 	({                                                                               \
@@ -120,7 +117,7 @@
 #define VEH_TUMBLE_INIT_PAGE                                                           0x80070000
 #define VEH_TUMBLE_INIT_FROM_PAGE(page)                                                ((DriverFunc)((u32)(page) - 32092))
 #define VEH_LOAD_CHARACTER_IDS_PAGE(page)                                              CTR_PSX_LOAD_SYMBOL_PAGE((page), RETAIL_CHARACTER_IDS_ASM_NAME)
-#define VEH_ADD_CHARACTER_IDS_LOW(result, page) CTR_PSX_ADD_SYMBOL_LOW((result), (page), RETAIL_CHARACTER_IDS_ASM_NAME, GAME_CHARACTER_IDS)
+#define VEH_ADD_CHARACTER_IDS_LOW(result, page) CTR_PSX_ADD_SYMBOL_LOW((result), (page), RETAIL_CHARACTER_IDS_ASM_NAME, g_characterIDs)
 #define VEH_BAKED_GTE_PHYS_ENTRY(index)                                                ((void *)(u32)veh_bakedGteMathWords[(index) * 2])
 #define VEH_BAKED_GTE_NUM_ENTRIES(index)                                               ((int)veh_bakedGteMathWords[((index) * 2) + 1])
 #define VEH_TRIG_APPROX(index)                                                         veh_trigApprox[(index)]

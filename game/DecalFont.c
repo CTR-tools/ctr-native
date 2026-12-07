@@ -211,7 +211,6 @@ u8 font_characterIconID[0xE0] CTR_PSX_MATCH_SECTION(".data.font_characterIconID"
     0xFF, // ~
     0xFF, // DEL
 
-
 	// reserved kana character slots
     0x80,
     0x81,
@@ -382,18 +381,6 @@ s16 font_indentPixDimensions[FONT_NUM * 2] CTR_PSX_MATCH_SECTION(".data.font_ind
     -3, // CREDITS
 };
 
-#define FONT_ICON_GROUP        font_IconGroupID
-#define FONT_CHAR_WIDTH        font_charPixWidth
-#define FONT_CHAR_HEIGHT       font_charPixHeight
-#define FONT_PUNCT_WIDTH       font_puncPixWidth
-#define FONT_CHARACTER_ICONS   font_characterIconID
-#define FONT_BUTTON_SCALE      font_buttonScale
-#define FONT_BUTTON_WIDTH      font_buttonPixWidth
-#define FONT_BUTTON_HEIGHT     font_buttonPixHeight
-#define FONT_INDENT_ICONS      font_indentIconID
-#define FONT_INDENT_DIMENSIONS font_indentPixDimensions
-#define FONT_COLORS            g_ptrColor
-
 #ifndef FONT_DRAW_POLY_GT4
 #define FONT_DRAW_POLY_GT4(icon, x, y, primMem, ot, c0, c1, c2, c3, transparency, scale)                                                                \
 	DecalHUD_DrawPolyGT4((icon), (x), (y), (primMem), (ot), ColorCode_Load(&(c0)), ColorCode_Load(&(c1)), ColorCode_Load(&(c2)), ColorCode_Load(&(c3)), \
@@ -409,15 +396,15 @@ s32 DecalFont_GetLineWidthStrlen(char *str, s16 len, s16 fontType)
 		if (c == '@' || c == '[' || c == '^' || c == '*')
 		{
 			// NOTE(aalhendi): @, [, ^ and * encode circle, square, triangle and cross.
-			width += FONT_CHAR_WIDTH[fontType] + FONT_BUTTON_WIDTH[fontType];
+			width += font_charPixWidth[fontType] + font_buttonPixWidth[fontType];
 		}
 		else if (c == ':' || c == '.')
 		{
-			width += FONT_PUNCT_WIDTH[fontType];
+			width += font_puncPixWidth[fontType];
 		}
 		else if (c > 2)
 		{
-			width += FONT_CHAR_WIDTH[fontType];
+			width += font_charPixWidth[fontType];
 		}
 		str++;
 		len--;
@@ -425,12 +412,10 @@ s32 DecalFont_GetLineWidthStrlen(char *str, s16 len, s16 fontType)
 	return width;
 }
 
-
 s32 DecalFont_GetLineWidth(char *str, s16 fontType)
 {
 	return (s16)DecalFont_GetLineWidthStrlen(str, -1, fontType);
 }
-
 
 void DecalFont_DrawLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 fontType, s16 flags)
 {
@@ -452,9 +437,9 @@ void DecalFont_DrawLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 fontTy
 		s16 extraX = 0;
 		u16 iconID = 0xff;
 		s16 extraY = 0;
-		s16 iconGroupID = FONT_ICON_GROUP[fontType];
-		Color *colors = (Color *)FONT_COLORS[flags];
-		s16 charWidth = FONT_CHAR_WIDTH[fontType];
+		s16 iconGroupID = font_IconGroupID[fontType];
+		Color *colors = (Color *)g_ptrColor[flags];
+		s16 charWidth = font_charPixWidth[fontType];
 		s16 iconScale = FP(1.0);
 		s32 rawCode = *character;
 		// NOTE(aalhendi): Keep the raw byte separate from the classifier's retail scratch register.
@@ -462,15 +447,15 @@ void DecalFont_DrawLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 fontTy
 
 		if (c == ':' || c == '.')
 		{
-			charWidth = FONT_PUNCT_WIDTH[fontType];
+			charWidth = font_puncPixWidth[fontType];
 		}
 		else if (c == '@' || c == '[' || c == '^' || c == '*')
 		{
 			// NOTE(aalhendi): Button glyphs have their own scale, baseline and neutral palette.
-			iconScale = FONT_BUTTON_SCALE[fontType];
-			extraY = FONT_BUTTON_HEIGHT[fontType];
-			charWidth = FONT_CHAR_WIDTH[fontType] + FONT_BUTTON_WIDTH[fontType];
-			colors = (Color *)FONT_COLORS[GRAY];
+			iconScale = font_buttonScale[fontType];
+			extraY = font_buttonPixHeight[fontType];
+			charWidth = font_charPixWidth[fontType] + font_buttonPixWidth[fontType];
+			colors = (Color *)g_ptrColor[GRAY];
 		}
 
 		c = rawCode;
@@ -478,15 +463,15 @@ void DecalFont_DrawLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 fontTy
 		{
 			// NOTE(aalhendi): Bytes 1 and 2 select zero-advance accent placeholders.
 			s32 indentBase = fontType * 2 - 1;
-			s16 *dimensions = FONT_INDENT_DIMENSIONS + fontType * 2;
-			iconID = (u8)FONT_INDENT_ICONS[c + indentBase];
+			s16 *dimensions = font_indentPixDimensions + fontType * 2;
+			iconID = (u8)font_indentIconID[c + indentBase];
 			extraX = dimensions[0];
 			extraY = dimensions[1];
 			charWidth = 0;
 		}
 		else if ((u32)(c - 0x21) < 0xdf && iconID == 0xff)
 		{
-			iconID = FONT_CHARACTER_ICONS[c - 0x21];
+			iconID = font_characterIconID[c - 0x21];
 		}
 
 		if (iconID != 0xff)
@@ -524,12 +509,10 @@ void DecalFont_DrawLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 fontTy
 	}
 }
 
-
 void DecalFont_DrawLine(char *str, s16 posX, s16 posY, s16 fontType, s16 flags)
 {
 	DecalFont_DrawLineStrlen(str, -1, (s16)posX, (s16)posY, fontType, (s16)flags);
 }
-
 
 void DecalFont_DrawLineOT(char *str, s16 posX, s16 posY, s16 fontType, s16 flags, u32 *ot)
 {
@@ -546,7 +529,6 @@ void DecalFont_DrawLineOT(char *str, s16 posX, s16 posY, s16 fontType, s16 flags
 	// NOTE(aalhendi): Reload the tracker after drawing before restoring its UI table.
 	GAME_TRACKER->pushBuffer_UI.ptrOT = backupOT;
 }
-
 
 s32 DecalFont_DrawMultiLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 maxPixLen, s16 fontType, s16 flags)
 {
@@ -613,7 +595,7 @@ s32 DecalFont_DrawMultiLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 ma
 
 		DecalFont_DrawLineStrlen(lineStart, (s16)(str - lineStart), posX, posY + totalHeight, fontType, flags);
 		len = remainingAtBreak;
-		totalHeight += FONT_CHAR_HEIGHT[fontType];
+		totalHeight += font_charPixHeight[fontType];
 		if (*str == 0)
 		{
 			break;
@@ -630,7 +612,6 @@ s32 DecalFont_DrawMultiLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 ma
 	} while (1);
 	return totalHeight;
 }
-
 
 s32 DecalFont_DrawMultiLine(char *str, s16 posX, s16 posY, s16 maxPixLen, s16 fontType, s16 flags)
 {

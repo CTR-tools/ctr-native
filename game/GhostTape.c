@@ -33,7 +33,7 @@ void GhostTape_Start(void)
 	// The header version is serialized as two little-endian bytes.
 	((s8 *)&gh->version)[0] = GHOST_TAPE_VERSION_RETAIL;
 	((s8 *)&gh->version)[1] = -1;
-	characters = GAME_CHARACTER_IDS;
+	characters = g_characterIDs;
 	characterID = characters[d->driverID];
 	boolGhostTooBigToSave = 0;
 	ghostOverflowTextTimer = 0;

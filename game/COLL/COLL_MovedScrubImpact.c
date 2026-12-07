@@ -282,7 +282,7 @@ u32 COLL_MOVED_ScrubImpact(struct Driver *d, struct Thread *t, struct Scratchpad
 						}
 
 						OtherFX_Play_LowLevel(6, 1, soundFlags);
-						Voiceline_RequestPlay(6, GAME_CHARACTER_IDS[d->driverID], 0x10);
+						Voiceline_RequestPlay(6, g_characterIDs[d->driverID], 0x10);
 						GAMEPAD_ShockFreq(d, 8, 0);
 						GAMEPAD_ShockForce1(d, 8, 0x7f);
 

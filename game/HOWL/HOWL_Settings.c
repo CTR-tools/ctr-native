@@ -370,11 +370,11 @@ void OptionsMenu_TestSound(s32 newRow, b32 newBoolPlay)
 		{
 			if (frames == (frames / 50) * 50)
 			{
-				OptionSlider_soundID = OtherFX_Play((u16)((u16)GAME_CHARACTER_IDS[gGT->cameraDC[0].driverToFollow->driverID] + 0x1c), 0);
+				OptionSlider_soundID = OtherFX_Play((u16)((u16)g_characterIDs[gGT->cameraDC[0].driverToFollow->driverID] + 0x1c), 0);
 			}
 			else
 			{
-				OptionSlider_soundID = OtherFX_Play((u16)((u16)GAME_CHARACTER_IDS[gGT->cameraDC[0].driverToFollow->driverID] + 0x2c), 0);
+				OptionSlider_soundID = OtherFX_Play((u16)((u16)g_characterIDs[gGT->cameraDC[0].driverToFollow->driverID] + 0x2c), 0);
 			}
 		}
 	}

@@ -47,11 +47,11 @@ void UI_VsWaitForPressX(void)
 			if ((*pressState & 2) == 0)
 			{
 				// Left/Right switches the displayed attack direction.
-				if ((GAMEPADS->gamepad[playerIndex].buttonsTapped & BTN_LEFT) != 0 || (GAMEPADS->gamepad[playerIndex].buttonsTapped & BTN_RIGHT) != 0)
+				if ((g_gamepadsPtr->gamepad[playerIndex].buttonsTapped & BTN_LEFT) != 0 || (g_gamepadsPtr->gamepad[playerIndex].buttonsTapped & BTN_RIGHT) != 0)
 				{
 					*pressState ^= 1;
 				}
-				if ((GAMEPADS->gamepad[playerIndex].buttonsTapped & (BTN_CROSS_one | BTN_START)) != 0 && GAME_TRACKER->timerEndOfRaceVS < 0x78)
+				if ((g_gamepadsPtr->gamepad[playerIndex].buttonsTapped & (BTN_CROSS_one | BTN_START)) != 0 && GAME_TRACKER->timerEndOfRaceVS < 0x78)
 				{
 					char *readyPress;
 					CTR_PSX_OBSERVE_VALUE(pressState);
@@ -123,7 +123,7 @@ void UI_VsWaitForPressX(void)
 				clearRect.w = pushBuffer->rect.w;
 				clearRect.h = pushBuffer->rect.h;
 				CTR_Box_DrawClearBox(&clearRect, clearColor, 0, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
-				if ((GAMEPADS->gamepad[playerIndex].buttonsTapped & BTN_SQUARE_two) != 0)
+				if ((g_gamepadsPtr->gamepad[playerIndex].buttonsTapped & BTN_SQUARE_two) != 0)
 					*pressState ^= 2;
 				readyCount++;
 			}

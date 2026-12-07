@@ -542,7 +542,7 @@ void UI_VsQuipDrawAll(void)
 		d = (struct Driver *)thread->object;
 
 		// NOTE(aalhendi): Snapshot the metadata and resident press array here.
-		characterMetadata = GAME_CHARACTER_METADATA;
+		characterMetadata = MetaDataCharacters;
 		pressIndex = (s16)playerIndex;
 		pressX = Battle_EndOfRace.boolPressX;
 		// Draw only while this player is active and has a selected quip.

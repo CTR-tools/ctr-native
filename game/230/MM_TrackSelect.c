@@ -391,7 +391,7 @@ b16 MM_TrackSelect_boolTrackOpen(struct MainMenu_LevelRow *menuSelect)
 	unlocked = false;
 
 	if ((flag == MM_TRACK_UNLOCK_ALWAYS) || ((flag == MM_TRACK_UNLOCK_1P_ONLY) && (GAME_TRACKER->numPlyrNextGame == 1)) ||
-	    ((flag >= 0) && CHECK_ADV_BIT(GAME_PROGRESS.unlocks, flag)))
+	    ((flag >= 0) && CHECK_ADV_BIT(gameSave.progress.unlocks, flag)))
 	{
 		unlocked = true;
 	}
@@ -1041,7 +1041,7 @@ trackSelectionMenuDone:
 					GAMEPROG_GetPtrHighScoreTrack();
 #ifdef CTR_NATIVE
 					beatenFlagBit = MM_TIME_TRIAL_STAR_FLAGS[starIndex];
-					timeTrialFlags = GAME_PROGRESS.highScoreTracks[rowTracker->levelID].timeTrialFlags;
+					timeTrialFlags = gameSave.progress.highScoreTracks[rowTracker->levelID].timeTrialFlags;
 #else
 					{
 						register u32 starFlagsAddress CTR_PSX_REGISTER("$2");

@@ -187,7 +187,7 @@ void CS_Podium_Prize_Spin(struct Instance *inst, struct Prize *prize)
 		return;
 	}
 
-	gGS = GAMEPADS;
+	gGS = g_gamepadsPtr;
 	prevAngle = prize->specLightPhase;
 	prize->specLightPhase = prevAngle + PODIUM_PRIZE_SPEC_LIGHT_PHASE_STEP;
 	if ((gGS->gamepad[1].buttonsHeldCurrFrame & BTN_L1) != 0)
@@ -285,7 +285,7 @@ void CS_Podium_Prize_ThTick3(struct Thread *th)
 	{
 		if (!CS_Camera_BoolGotoBoss())
 		{
-			u32 rewards = GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_HINT];
+			u32 rewards = advProgress.rewards[ADV_PROGRESS_WORD_HINT];
 			s16 hintID;
 
 			if ((rewards & ADV_REWARD_HINT_MAP_INFORMATION_MASK) == 0)
@@ -530,7 +530,7 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	{
 	case STATIC_RELIC:
 	{
-		u32 *rewards = GAME_ADV_PROGRESS.rewards;
+		u32 *rewards = advProgress.rewards;
 		s32 level = GAME_TRACKER->prevLEV;
 		s32 platinumBit = level + ADV_REWARD_FIRST_PLATINUM_RELIC;
 

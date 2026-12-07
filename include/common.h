@@ -14,57 +14,10 @@
 #include <game_layouts.h>
 
 // NOTE(aalhendi): Native and unbound PSX units use the canonical runtime
-// aggregates. Matching supplies direct resident bindings before this header.
+// globals. Matching supplies direct resident bindings before this header.
 #ifndef GAME_TRACKER
 #define GAME_TRACKER (g_gameTrackerPtr)
 #endif
-#ifndef GAMEPADS
-#define GAMEPADS (g_gamepadsPtr)
-#endif
-#define GAME_LOADING_STAGE         (g_loadingStage)
-#define GAME_LANGUAGE_STRING_COUNT (numLngStrings)
-#define GAME_ADD_CONFIG_0          (g_loadingAddBitsConfig0)
-#define GAME_REMOVE_CONFIG_0       (g_loadingRemBitsConfig0)
-#define GAME_ADD_CONFIG_8          (g_loadingAddBitsConfig8)
-#define GAME_REMOVE_CONFIG_8       (g_loadingRemBitsConfig8)
-#define GAME_LOAD_IN_PROGRESS      (load_inProgress)
-#define GAME_LOAD_QUEUE_READY      (queueReady)
-#define GAME_LOAD_VRAM_FINISHED    (frameFinishedVRAM)
-#define GAME_LOAD_FILE_LABEL       (s_FILE)
-#define GAME_LEVEL_BIG_LOD_INDEX   (levBigLodIndex)
-#define GAME_LEVEL_PREFIX_NDI      (s_ndi)
-#define GAME_LEVEL_PREFIX_ENDING   (s_ending)
-#define GAME_LEVEL_PREFIX_INTRO    (s_intro)
-#define GAME_LEVEL_PREFIX_SCREEN   (s_screen)
-#define GAME_LEVEL_PREFIX_GARAGE   (s_garage)
-#define GAME_LEVEL_PREFIX_HUB      (s_hub)
-#define GAME_LEVEL_PREFIX_CREDIT   (s_credit)
-#define GAME_AUDIO_ENABLED         (boolAudioEnabled)
-
-#define GAME_CHARACTER_METADATA    MetaDataCharacters
-#define GAME_CHARACTER_IDS         g_characterIDs
-#define GAME_HUD_LAYOUTS           g_hudStructPtr
-#define GAME_BOSS_WEAPON_METADATA  bossWeaponMetaPtr
-#define GAME_MEMCARD_ICON_CRASH    memcardIcon_CrashHead
-#define GAME_MEMCARD_ICON_GHOST    memcardIcon_Ghost
-#define GAME_MEMCARD_ICON_HAND     memcardIcon_PsyqHand
-#define GAME_2P_AI_SETS            characterIDs_2P_AIs
-#define GAME_OVERLAY_CALLBACKS     overlayCallbackFuncs
-#define GAME_LEVEL_METADATA        metaDataLEV
-#define GAME_PRIM_MEM_SIZES_1P     primMem_SizePerLEV_1P
-#define GAME_PRIM_MEM_SIZES_2P     primMem_SizePerLEV_2P
-#define GAME_PRIM_MEM_SIZES_4P     primMem_SizePerLEV_4P
-#define GAME_CLIP_BUFFERS          PtrClipBuffer
-#define GAME_DRIVER_MODEL_EXTRAS    driverModelExtras
-#define GAME_NOTE_FREQUENCY         noteFrequency
-#define GAME_DISTORT_CONST_MUSIC    distortConst_Music
-#define GAME_VOLUME_LR              volumeLR
-#define GAME_DISTORT_CONST_OTHER_FX distortConst_OtherFX
-#define GAME_HOWL_REVERB_PARAMS     reverbParams
-#define GAME_LEVEL_FX_BANKS         levBank_FX
-#define GAME_LEVEL_SONG_BANKS       levBank_Song
-#define GAME_BATTLE_CAMERA_HEIGHTS  Spin360_heightOffset_cameraPos
-#define GAME_SPIN360_DRIVER_HEIGHTS Spin360_heightOffset_driverPos
 
 #ifndef GAME_LOAD_UI_COLOR_TABLE
 #define GAME_LOAD_UI_COLOR_TABLE(result) ((result) = g_ptrColor)
@@ -591,10 +544,6 @@ extern char s_tnt1[] CTR_PSX_MATCH_SECTION(".data");
 extern char s_beaker1[] CTR_PSX_MATCH_SECTION(".data");
 extern u8 boolIsMaskThreadAlive;
 extern char s_head[] CTR_PSX_MATCH_SECTION(".data");
-
-#define GAME_ADV_PROGRESS (advProgress)
-#define GAME_SAVE         (gameSave)
-#define GAME_PROGRESS     (gameSave.progress)
 
 #ifndef GAME_AUDIO_BANK_COUNT_LOAD_AFTER
 #define GAME_AUDIO_BANK_COUNT_LOAD_AFTER(result, dependency) \

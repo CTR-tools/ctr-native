@@ -74,7 +74,7 @@ enum UIInstanceConstants
 struct Instance *UI_INSTANCE_BirthWithThread(s32 modelID, s32 tickFunc, s32 hudSlot, b32 rotateToHud, s32 pushBuffer, s32 threadName)
 {
 	struct GameTracker *gGT = GAME_TRACKER;
-	struct UiElement2D *playerLayouts = GAME_HUD_LAYOUTS[gGT->numPlyrCurrGame - 1];
+	struct UiElement2D *playerLayouts = g_hudStructPtr[gGT->numPlyrCurrGame - 1];
 	struct Model *model = gGT->modelPtr[modelID];
 	struct Instance *lastInst = NULL;
 	struct Thread *driverThread;
@@ -191,7 +191,7 @@ struct Instance *UI_INSTANCE_BirthWithThread(s32 modelID, s32 tickFunc, s32 hudS
 			{
 				// get AdvCup ID from level metadata
 				s32 levelID = GAME_TRACKER->levelID;
-				s16 advCupID = GAME_LEVEL_METADATA[levelID].ctrTokenGroupID;
+				s16 advCupID = metaDataLEV[levelID].ctrTokenGroupID;
 
 				ui3D->lightDir.x = UI_INSTANCE_DEFAULT_LIGHT_X;
 				ui3D->lightDir.y = UI_INSTANCE_DEFAULT_LIGHT_Y;
@@ -335,7 +335,7 @@ void UI_INSTANCE_InitAll(void)
 		UI_INSTANCE_BirthWithThread(STATIC_KEY, (s32)UI_ThTick_Reward, UI_HUD_SLOT_KEY, 1, 0, (s32)s_key1);
 		UI_INSTANCE_BirthWithThread(STATIC_TROPHY, (s32)UI_ThTick_Reward, UI_HUD_SLOT_TROPHY, 0, 0, (s32)s_trophy1);
 
-		GAMEPROG_AdvPercent(&GAME_ADV_PROGRESS);
+		GAMEPROG_AdvPercent(&advProgress);
 
 		return;
 	}
@@ -451,14 +451,14 @@ InitRankIcons:
 		relic->scale.y = 0;
 		relic->scale.x = 0;
 	}
-	if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_PLATINUM_RELIC) ||
-	    CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_GOLD_RELIC))
+	if (CHECK_ADV_BIT(advProgress.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_PLATINUM_RELIC) ||
+	    CHECK_ADV_BIT(advProgress.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_GOLD_RELIC))
 	{
 		relicType = UI_INSTANCE_RELIC_PLATINUM_TYPE;
 	}
 	else
 	{
-		relicType = CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_SAPPHIRE_RELIC);
+		relicType = CHECK_ADV_BIT(advProgress.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_SAPPHIRE_RELIC);
 	}
 	// Relic thresholds are signed; select this track's entry for each digit.
 	relicTime_1min = (RelicTime + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_MINUTE;

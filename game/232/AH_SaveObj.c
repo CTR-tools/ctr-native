@@ -113,7 +113,7 @@ void AH_SaveObj_ThTick(struct Thread *t)
 		}
 
 		// If hint is not unlocked
-		if ((GAME_ADV_PROGRESS.rewards[MEMCARD_BIT_WORD(ADV_REWARD_HINT_SAVE_LOAD_SCREEN)] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_SAVE_LOAD_SCREEN)) == 0)
+		if ((advProgress.rewards[MEMCARD_BIT_WORD(ADV_REWARD_HINT_SAVE_LOAD_SCREEN)] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_SAVE_LOAD_SCREEN)) == 0)
 		{
 			// Aku Hint "This is the load/save screen..."
 			MainFrame_RequestMaskHint(ADV_MASK_HINT_ID_SAVE_LOAD_SCREEN, 0);

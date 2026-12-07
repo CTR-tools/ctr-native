@@ -71,7 +71,7 @@ void MainDrawCb_Vsync()
 	Platform_PollInput();
 #endif
 
-	GAMEPAD_PollVsync(GAMEPADS);
+	GAMEPAD_PollVsync(g_gamepadsPtr);
 
 	return;
 }

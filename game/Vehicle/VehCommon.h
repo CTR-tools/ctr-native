@@ -26,7 +26,7 @@
 	do                                          \
 	{                                           \
 		(void)sizeof(page);                     \
-		(result) = GAME_CHARACTER_IDS;          \
+		(result) = g_characterIDs;              \
 	} while (0)
 #endif
 
