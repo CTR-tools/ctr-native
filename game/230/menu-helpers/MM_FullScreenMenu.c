@@ -528,12 +528,54 @@ static inline void FullScreenMenu_DrawTextListRow(const void *context, int row, 
 	FullScreenMenu_DrawRowLabel(labels[row], y, ot);
 }
 
+// Scrollbar over the right edge of the frame, shown only when the list does not fit.
+// The thumb covers the visible window of `total` entries starting at `first`.
+#define FULLSCREEN_MENU_SCROLLBAR_WIDTH 3
+#define FULLSCREEN_MENU_SCROLLBAR_MIN_THUMB 6
+// The frame extends this far past the content on each side; the bar covers the frame's right border.
+#define FULLSCREEN_MENU_FRAME_MARGIN 6
+
+static void FullScreenMenu_DrawScrollbar(int first, int visible, int total, int visibleRows, uint32_t *ot)
+{
+	if (total <= visible)
+	{
+		return;
+	}
+
+	struct PrimMem *primMem = &sdata->gGT->backBuffer->primMem;
+	const int trackHeight = visibleRows * FULLSCREEN_MENU_ROW_SPACING;
+	int thumbHeight = trackHeight * visible / total;
+	if (thumbHeight < FULLSCREEN_MENU_SCROLLBAR_MIN_THUMB)
+	{
+		thumbHeight = FULLSCREEN_MENU_SCROLLBAR_MIN_THUMB;
+	}
+	const int x = FULLSCREEN_MENU_CONTENT_X + FULLSCREEN_MENU_CONTENT_W + FULLSCREEN_MENU_FRAME_MARGIN -
+	              FULLSCREEN_MENU_SCROLLBAR_WIDTH;
+	const int top = FullScreenMenu_RowY(0, visibleRows) - 2;
+	const int thumbY = top + (trackHeight - thumbHeight) * first / (total - visible);
+	RECT thumb = {.x = (s16)x, .y = (s16)thumbY, .w = FULLSCREEN_MENU_SCROLLBAR_WIDTH, .h = (s16)thumbHeight};
+	RECT track = {.x = (s16)x, .y = (s16)top, .w = FULLSCREEN_MENU_SCROLLBAR_WIDTH, .h = (s16)trackHeight};
+	RECT outline = {.x = (s16)(x - 1), .y = (s16)(top - 1), .w = FULLSCREEN_MENU_SCROLLBAR_WIDTH + 2, .h = (s16)(trackHeight + 2)};
+	const Color *orange = (const Color *)data.ptrColor[ORANGE];
+	const Color gradientTop = ColorCode_Load(&orange[0]);
+	const Color gradientBottom = ColorCode_Load(&orange[2]);
+	const Color trackRgb = {.r = 0x30, .g = 0x30, .b = 0x30};
+	const Color outlineRgb = {.r = 0, .g = 0, .b = 0};
+
+	CTR_Box_DrawGradientBox(&thumb, &gradientTop, &gradientBottom, ot, primMem);
+	CTR_Box_DrawSolidBox(&track, &trackRgb, ot, primMem);
+	CTR_Box_DrawSolidBox(&outline, &outlineRgb, ot, primMem);
+}
+
 static void FullScreenMenu_DrawRows(const struct FullScreenMenu_Scroll *scroll, int numRows, int selected,
                                    FullScreenMenu_DrawRow drawRow, const void *context,
                                    struct GameTracker *gGT, uint32_t *ot)
 {
 	const int visibleEnd = FullScreenMenu_VisibleEnd(scroll, numRows);
 	const int layoutRows = FullScreenMenu_ScrollRows(scroll, numRows);
+
+	// Submitted before the highlight so it is emitted after it, on top.
+	FullScreenMenu_DrawScrollbar(scroll->offset, layoutRows, numRows, layoutRows, ot);
 
 	for (int i = scroll->offset; i < visibleEnd; i++)
 	{
@@ -625,6 +667,7 @@ static inline void FullScreenMenu_DrawGroupedScreenSized(const char *title, int 
 	int first = selected >= visibleItems ? selected - visibleItems + 1 : 0;
 	int visibleRows = (visibleItems * itemHeight + FULLSCREEN_MENU_ROW_SPACING - 1) / FULLSCREEN_MENU_ROW_SPACING;
 	FullScreenMenu_DrawTitle(title, visibleRows, 0, ot);
+	FullScreenMenu_DrawScrollbar(first, visibleItems, numItems, visibleRows, ot);
 	for (int item = first; item < first + visibleItems; item++)
 	{
 		int y = FullScreenMenu_RowY(0, visibleRows) + (item - first) * itemHeight;

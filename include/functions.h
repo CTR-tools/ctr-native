@@ -80,6 +80,7 @@ void CTR_Box_DrawWirePrims(s16 x1, s16 y1, s16 x2, s16 y2, s32 r, s32 g, s32 b, 
 void CTR_Box_DrawWireBox(RECT *r, const Color *color, void *ot, struct PrimMem *primMem);
 void CTR_Box_DrawClearBox(const RECT *r, const Color *color, s32 transparency, u32 *ot, struct PrimMem *primMem);
 void CTR_Box_DrawSolidBox(RECT *r, const Color *color, u32 *ot, struct PrimMem *primMem);
+void CTR_Box_DrawGradientBox(RECT *r, const Color *top, const Color *bottom, u32 *ot, struct PrimMem *primMem);
 
 // decal
 u32 DecalFont_boolRacingWheel(void);

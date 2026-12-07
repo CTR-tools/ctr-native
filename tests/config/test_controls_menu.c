@@ -119,6 +119,16 @@ void RECTMENU_DrawOuterRect_Edge(RECT *rect, const Color *color, u32 flags, u32 
 	(void)rect; (void)color; (void)flags; (void)ot;
 }
 void RECTMENU_DrawFullRect(struct RectMenu *menu, RECT *rect) { (void)menu; (void)rect; }
+void CTR_Box_DrawGradientBox(RECT *rect, const Color *top, const Color *bottom, u32 *ot, struct PrimMem *prims)
+{
+	(void)rect; (void)top; (void)bottom; (void)ot; (void)prims;
+}
+
+void CTR_Box_DrawSolidBox(RECT *rect, const Color *color, u32 *ot, struct PrimMem *prims)
+{
+	(void)rect; (void)color; (void)ot; (void)prims;
+}
+
 void CTR_Box_DrawClearBox(const RECT *rect, const Color *color, s32 transparency, u32 *ot, struct PrimMem *prims)
 {
 	(void)rect; (void)color; (void)transparency; (void)ot; (void)prims;

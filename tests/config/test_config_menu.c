@@ -531,6 +531,11 @@ void RECTMENU_DrawFullRect(struct RectMenu *menu, RECT *rect)
 	(void)rect;
 }
 
+void CTR_Box_DrawGradientBox(RECT *rect, const Color *top, const Color *bottom, u32 *ot, struct PrimMem *prims)
+{
+	(void)rect; (void)top; (void)bottom; (void)ot; (void)prims;
+}
+
 void CTR_Box_DrawSolidBox(RECT *rect, const Color *color, u32 *ot, struct PrimMem *prims)
 {
 	(void)color; (void)ot; (void)prims;
