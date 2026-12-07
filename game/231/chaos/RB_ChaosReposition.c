@@ -125,7 +125,7 @@ static struct QuadBlock *Chaos_ProbeGround(const Vec3 *position, int fromOffset,
 	sps->ptr_mesh_info = tracker->level1->ptr_mesh_info;
 	sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND;
 	sps->Union.QuadBlockColl.quadFlagsIgnored = QUADBLOCK_FLAG_KILL_PLANE;
-	sps->Union.QuadBlockColl.searchFlags = tracker->numPlyrCurrGame < 3 ? COLL_SEARCH_HIGH_LOD : 0;
+	sps->Union.QuadBlockColl.searchFlags = COLL_SearchLodFlag();
 	COLL_SearchBSP_CallbackQUADBLK(&from, &to, sps, 0);
 	return sps->boolDidTouchQuadblock ? sps->hit.ptrQuadblock : NULL;
 }

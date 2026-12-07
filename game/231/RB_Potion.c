@@ -94,13 +94,9 @@ void RB_Potion_ThTick_InAir(struct Thread *t)
 
 	sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND | QUADBLOCK_FLAG_TRIGGER;
 	sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
-	sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_FORCE_INSTANCE_HIT;
+	sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_FORCE_INSTANCE_HIT | COLL_SearchLodFlag();
 
 	collisionTracker = GAME_TRACKER;
-	if (collisionTracker->numPlyrCurrGame < 3)
-	{
-		sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_HIGH_LOD | COLL_SEARCH_FORCE_INSTANCE_HIT;
-	}
 
 	sps->ptr_mesh_info = collisionTracker->level1->ptr_mesh_info;
 

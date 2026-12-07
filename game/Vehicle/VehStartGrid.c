@@ -40,8 +40,7 @@ static void VehSpawn_InitGroundProbe(const struct GameTracker *tracker, struct S
 {
 	sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND | QUADBLOCK_FLAG_COLLISION_SURFACE;
 	sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
-	sps->Union.QuadBlockColl.searchFlags =
-	    tracker->numPlyrCurrGame < 3 || sdata->highDetailSplitScreenLevel ? COLL_SEARCH_HIGH_LOD : 0;
+	sps->Union.QuadBlockColl.searchFlags = COLL_SearchLodFlag();
 	sps->ptr_mesh_info = tracker->level1->ptr_mesh_info;
 }
 
