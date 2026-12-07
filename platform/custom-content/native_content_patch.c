@@ -181,7 +181,7 @@ static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const ch
 	{
 		bool customLoader = job->trackError == LNG_TRACK_RESULT_OK && ContentPatch_AddsEntries(work);
 		error = job->trackError != LNG_TRACK_RESULT_OK ? job->trackError :
-		        customLoader ? LNG_EXPANDED_CONTENT_CUSTOM_LOADER : LNG_EXPANDED_CONTENT_NO_CANDIDATES;
+		        customLoader ? LNG_EXPANDED_CONTENT_UNSUPPORTED_CUSTOM_CODE : LNG_EXPANDED_CONTENT_NO_CANDIDATES;
 	}
 	job->musicGenerated = music.generated;
 	job->musicSkipped = music.skipped;

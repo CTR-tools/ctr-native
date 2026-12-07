@@ -116,11 +116,13 @@ mappings; when an adventure mapping cannot be established, music is skipped rath
 than taken from an unrelated slot. A last strategy, `TrackPatch_CollectAppended`,
 covers patches that add entries after the retail ones and load them with code of
 their own: each appended entry is classified by content (a valid VRM, or a LEV
-that is not a racer model), and a LEV takes the unclaimed VRM before or after it.
+that is not a racer model and whose quadblock texture pointers are retail-shaped:
+more than a quarter of them misaligned marks a level for a modified renderer), and
+a LEV takes the unclaimed VRM before or after it.
 Such tracks have no title or music, a LEV without an adjacent VRM is skipped, and
 tracks loaded from disc files other than the BIGFILE are not found. When a patch
-adds BIGFILE entries but nothing is recognized, the import reports a custom
-loader instead of a generic empty result.
+adds BIGFILE entries but nothing is recognized, the import reports unsupported
+custom code instead of a generic empty result.
 
 The main-menu track details screen can update metadata and music, toggle the
 disabled marker, or delete the track directory. In the pause menu only the

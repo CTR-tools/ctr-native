@@ -44,7 +44,8 @@ offered: exclude it in review. Tracks that a patch appends to the disc's
 BIGFILE and loads with its own code are also found, when each has a LEV with a VRM
 beside it. They keep no title or music, and a LEV that shares the textures of
 another entry is skipped. The patch's own code, such as custom physics or collision,
-is not imported.
+is not imported. A level built for a patch's own renderer is not imported either: 
+the game would draw its textures wrongly.
 
 ### Review the import
 

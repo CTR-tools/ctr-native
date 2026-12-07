@@ -375,6 +375,23 @@ static void PatchTest_LevBytes(unsigned char lev[PATCH_TEST_LEV_BYTES], unsigned
 	lev[4 + NATIVE_TRACK_LEV_HEADER_MIN_BYTES] = 4;
 }
 
+/* A LEV whose two quadblocks each point at one texture layout; a tagged pointer is off by two. */
+static void PatchTest_TexturedLevBytes(unsigned char lev[PATCH_TEST_LEV_BYTES], unsigned char variant, bool tagged)
+{
+	enum { MESH = 0x20, ARRAY = 0x40, BLOCKS = 2 };
+	unsigned char *payload = lev + 4;
+	memset(lev, 0, PATCH_TEST_LEV_BYTES);
+	CtrTest_PutLE32(lev, NATIVE_TRACK_LEV_HEADER_MIN_BYTES);
+	CtrTest_PutLE32(payload, MESH);
+	CtrTest_PutLE32(payload + MESH, BLOCKS);
+	CtrTest_PutLE32(payload + MESH + 12, ARRAY);
+	for (int i = 0; i < BLOCKS; i++)
+	{
+		CtrTest_PutLE32(payload + ARRAY + i * LEV_QUADBLOCK_BYTES + LEV_QUADBLOCK_TEXTURES, 0x100 + (tagged ? 2 : 0));
+	}
+	payload[0x120] = variant;
+}
+
 static void PatchTest_VrmBytes(unsigned char vrm[PATCH_TEST_VRM_BYTES], unsigned char variant)
 {
 	memset(vrm, 0, PATCH_TEST_VRM_BYTES);
@@ -413,12 +430,17 @@ static void PatchTest_Appended(const char *root)
 	PatchTest_LevBytes(lev[0], 21, false);
 	PatchTest_LevBytes(lev[1], 22, false);
 	PatchTest_LevBytes(model, 0, true);
+	unsigned char tagged[PATCH_TEST_LEV_BYTES], textured[PATCH_TEST_LEV_BYTES];
+	PatchTest_TexturedLevBytes(tagged, 31, true);
+	PatchTest_TexturedLevBytes(textured, 32, false);
 	/* Two retail entries, then: VRM LEV | LEV VRM | model VRM | other LEV other. */
 	const unsigned char *original[] = {retail, retail};
 	const size_t originalSizes[] = {sizeof(retail), sizeof(retail)};
-	const unsigned char *patched[] = {retail, retail, vrm[0], lev[0], lev[1], vrm[1], model, vrm[0], garbage, lev[0], garbage};
+	const unsigned char *patched[] = {retail, retail, vrm[0], lev[0], lev[1], vrm[1], model, vrm[0], garbage, lev[0], garbage,
+	                                  tagged, vrm[0], garbage, textured, vrm[1]};
 	const size_t patchedSizes[] = {sizeof(retail), sizeof(retail), sizeof(vrm[0]), sizeof(lev[0]), sizeof(lev[1]), sizeof(vrm[1]),
-	                               sizeof(model), sizeof(vrm[0]), sizeof(garbage), sizeof(lev[0]), sizeof(garbage)};
+	                               sizeof(model), sizeof(vrm[0]), sizeof(garbage), sizeof(lev[0]), sizeof(garbage),
+	                               sizeof(tagged), sizeof(vrm[0]), sizeof(garbage), sizeof(textured), sizeof(vrm[1])};
 	TrackPatch_Path(path, work, "original.big");
 	PatchTest_WriteBig(path, original, originalSizes, SDL_arraysize(original));
 	CTR_TEST_CHECK(!ContentPatch_AddsEntries(work), "a BIGFILE with the retail entry count has no custom loader to report");
@@ -431,8 +453,14 @@ static void PatchTest_Appended(const char *root)
 	int count = 0;
 	CTR_TEST_CHECK(TrackPatch_CollectAppended("Example", &job.cancel, work, &count, &music) == LNG_TRACK_RESULT_OK,
 	               "appended entries are scanned without error");
-	CTR_TEST_CHECK(count == 2 && music.skipped == 2,
+	CTR_TEST_CHECK(count == 3 && music.skipped == 3,
 	               "only a LEV with an adjacent VRM is a track; a racer model, an orphan LEV and other data are not");
+	TrackPatch_Path(prepared, work, "prepared/Example-entry14/track.lev");
+	SDL_PathInfo info;
+	CTR_TEST_CHECK(SDL_GetPathInfo(prepared, &info), "a LEV with aligned texture pointers is imported");
+	TrackPatch_Path(prepared, work, "prepared/Example-entry11/track.lev");
+	CTR_TEST_CHECK(!SDL_GetPathInfo(prepared, &info),
+	               "a LEV whose texture pointers are tagged for a patch's own renderer is not imported, as the game would draw garbage");
 	TrackPatch_Path(prepared, work, "prepared/Example-entry3/track.lev");
 	size_t size = 0;
 	unsigned char *bytes = SDL_LoadFile(prepared, &size);

@@ -501,13 +501,42 @@ static bool TrackPatch_ModelHeader(const unsigned char *data, size_t size)
 	return length >= MODEL_NAME_MIN && name[MODEL_NAME_BYTES] == 0xff && name[MODEL_NAME_BYTES + 1] == 0xff;
 }
 
+/* Level and quadblock layout of the retail LEV, which the renderer reads as is. */
+enum { LEV_MESH_INFO_BYTES = 16, LEV_QUADBLOCK_BYTES = 0x5c, LEV_QUADBLOCK_TEXTURES = 0x1c, LEV_QUADBLOCK_TEXTURE_COUNT = 4,
+       LEV_TEXTURE_ALIGNMENT = 4, LEV_TAGGED_TEXTURE_PERCENT_MAX = 25 };
+
+/* Retail quadblocks point at aligned texture layouts. A LEV built for a patch's own
+ * renderer tags most of them, which the game would read as garbage. */
+static bool TrackPatch_RetailTextures(const unsigned char *lev, size_t size)
+{
+	const unsigned char *payload = lev + 4;
+	size_t payloadSize = size - 4;
+	uint32_t mesh = NativeBytes_ReadLE32(payload);
+	if (mesh > payloadSize || payloadSize - mesh < LEV_MESH_INFO_BYTES) { return true; }
+	uint32_t blocks = NativeBytes_ReadLE32(payload + mesh), array = NativeBytes_ReadLE32(payload + mesh + 12);
+	if (array > payloadSize || blocks > (payloadSize - array) / LEV_QUADBLOCK_BYTES) { return true; }
+	size_t pointers = 0, tagged = 0;
+	for (uint32_t i = 0; i < blocks; i++)
+	{
+		const unsigned char *block = payload + array + (size_t)i * LEV_QUADBLOCK_BYTES;
+		for (int j = 0; j < LEV_QUADBLOCK_TEXTURE_COUNT; j++)
+		{
+			uint32_t texture = NativeBytes_ReadLE32(block + LEV_QUADBLOCK_TEXTURES + j * 4);
+			pointers += texture != 0;
+			tagged += texture % LEV_TEXTURE_ALIGNMENT != 0;
+		}
+	}
+	return tagged * 100 <= pointers * LEV_TAGGED_TEXTURE_PERCENT_MAX;
+}
+
 static enum TrackPatchEntryKind TrackPatch_EntryKind(const char *big, unsigned int index)
 {
 	size_t size;
 	unsigned char *bytes = TrackPatch_BigLoad(big, index, &size);
 	enum TrackPatchEntryKind kind = TRACK_PATCH_ENTRY_OTHER;
 	if (bytes != NULL && NativeTrackValidate_Vrm(bytes, size)) { kind = TRACK_PATCH_ENTRY_VRM; }
-	else if (bytes != NULL && !TrackPatch_ModelHeader(bytes, size) && NativeTrackValidate_Lev(bytes, size)) { kind = TRACK_PATCH_ENTRY_LEV; }
+	else if (bytes != NULL && !TrackPatch_ModelHeader(bytes, size) && NativeTrackValidate_Lev(bytes, size) &&
+	         TrackPatch_RetailTextures(bytes, size)) { kind = TRACK_PATCH_ENTRY_LEV; }
 	SDL_free(bytes);
 	return kind;
 }
