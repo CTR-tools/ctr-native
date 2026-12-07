@@ -337,7 +337,7 @@ static void Controls_SelectPlayer(int player)
 
 // Nudges the deadzone like a config slider: same cadence for a held direction, same
 // clamping at the ends.
-static void Controls_AdjustDeadzone(int device, int held)
+static void Controls_AdjustDeadzone(int device, int tapped, int held)
 {
 	if (device == NATIVE_CONTROLS_NO_DEVICE)
 	{
@@ -345,22 +345,25 @@ static void Controls_AdjustDeadzone(int device, int held)
 		return;
 	}
 
-	for (int direction = -1; direction <= 1; direction += 2)
+	int value = NativeControls_GetDeadzone(device);
+
+	if (FullScreenMenu_OptionAdjust(&value, (u32)tapped, (u32)held, NATIVE_CONTROLS_DEADZONE_MIN,
+	                                NATIVE_CONTROLS_DEADZONE_MAX, NATIVE_CONTROLS_DEADZONE_STEP))
 	{
-		if (!FullScreenMenu_OptionStepDue(held, direction))
-		{
-			continue;
-		}
-
-		int value = NativeControls_GetDeadzone(device);
-
-		if (FullScreenMenu_OptionStep(&value, direction, NATIVE_CONTROLS_DEADZONE_MIN, NATIVE_CONTROLS_DEADZONE_MAX,
-		                      NATIVE_CONTROLS_DEADZONE_STEP))
-		{
-			NativeControls_SetDeadzone(device, value);
-			OtherFX_Play(1, 1);
-		}
+		NativeControls_SetDeadzone(device, value);
 	}
+}
+
+static void Controls_ToggleVibration(int device, u32 tapped)
+{
+	if (!NativeControls_CanVibrate(device))
+	{
+		OtherFX_Play(2, 1);
+		return;
+	}
+
+	NativeControls_SetPlayerVibration(s_player, !NativeControls_GetPlayerVibration(s_player));
+	FullScreenMenu_PlayChoiceSound(tapped);
 }
 
 static void Controls_HandleConfirm(int device, const struct ControlsRow *row)
@@ -378,13 +381,7 @@ static void Controls_HandleConfirm(int device, const struct ControlsRow *row)
 		break;
 
 	case CONTROLS_ROW_VIBRATION:
-		if (!NativeControls_CanVibrate(device))
-		{
-			OtherFX_Play(2, 1);
-			break;
-		}
-		NativeControls_SetPlayerVibration(s_player, !NativeControls_GetPlayerVibration(s_player));
-		OtherFX_Play(1, 1);
+		Controls_ToggleVibration(device, BTN_CROSS);
 		break;
 
 	case CONTROLS_ROW_BINDING:
@@ -586,14 +583,6 @@ void MM_Controls_ResetNavigation(void)
 	NativeControls_CancelCapture();
 }
 
-// Moves the cursor with the same minimal scrolling as the other full-screen menus, so the
-// list only scrolls once the cursor reaches the edge of the visible rows.
-static void Controls_MoveSelection(struct RectMenu *menu, int delta)
-{
-	menu->rowSelected = (s16)FullScreenMenu_MoveRow(&s_scroll, menu->rowSelected, delta, s_rowCount);
-	OtherFX_Play(0, 1);
-}
-
 static void Controls_ClampSelection(struct RectMenu *menu)
 {
 	FullScreenMenu_FollowScroll(&s_scroll, &menu->rowSelected, s_rowCount);
@@ -644,14 +633,7 @@ static void Controls_HandleInput(struct RectMenu *menu, u32 tapped, u32 held, in
 	const u32 playerOneTapped = (u32)sdata->gGamepads->gamepad[0].buttonsTapped;
 	Controls_HandlePlayerSwitch(menu, playerOneTapped);
 
-	if ((tapped & BTN_UP) != 0)
-	{
-		Controls_MoveSelection(menu, -1);
-	}
-	else if ((tapped & BTN_DOWN) != 0)
-	{
-		Controls_MoveSelection(menu, 1);
-	}
+	FullScreenMenu_NavTapped(FullScreenMenu_NavWithRepeat(tapped, held), &s_scroll, &menu->rowSelected, s_rowCount);
 
 	// Left/Right and Cross all open the picker on the device row, so the choices
 	// are visible before anything changes.
@@ -662,7 +644,11 @@ static void Controls_HandleInput(struct RectMenu *menu, u32 tapped, u32 held, in
 	}
 	else if (s_rows[menu->rowSelected].kind == CONTROLS_ROW_DEADZONE)
 	{
-		Controls_AdjustDeadzone(device, held);
+		Controls_AdjustDeadzone(device, (int)tapped, (int)held);
+	}
+	else if (s_rows[menu->rowSelected].kind == CONTROLS_ROW_VIBRATION && (tapped & (BTN_LEFT | BTN_RIGHT)) != 0)
+	{
+		Controls_ToggleVibration(device, tapped);
 	}
 
 	if ((tapped & BTN_CROSS) != 0)

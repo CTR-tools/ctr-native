@@ -139,8 +139,9 @@ int MM_CharacterVoices_Update(struct CharacterVoiceMenu *menu, const struct Nati
 		if (confirm) { CharacterVoices_Play(entry, menu->row); }
 		return 1;
 	}
-	int direction = (buttons & BTN_LEFT) != 0 ? -1 : (buttons & BTN_RIGHT) != 0 || confirm ? 1 : 0;
-	if (direction == 0 || (menu->row == CHARACTER_VOICE_MENU_MISSING && !CharacterVoices_MissingApplies(entry))) { return 1; }
+	int direction = FullScreenMenu_ChoiceDirection(buttons);
+	const bool rowEnabled = menu->row != CHARACTER_VOICE_MENU_MISSING || CharacterVoices_MissingApplies(entry);
+	if (direction == 0 || !rowEnabled) { return 1; }
 	int ok = CharacterVoices_Save(menu, entry, direction, save);
 	menu->message = ok ? NULL : LANG_GetString(LNG_EXPANDED_CHARACTERS_SAVE_FAILED);
 	OtherFX_Play(ok ? 0 : 2, 1);
@@ -181,12 +182,12 @@ static void CharacterVoices_DrawRow(const void *context, int row, int y, bool se
 	{
 		static const int sources[NATIVE_CHARACTER_SOURCES] = {LNG_EXPANDED_CHARACTERS_SOURCE_CUSTOM, LNG_EXPANDED_CHARACTERS_FALLBACK,
 		    LNG_EXPANDED_CHARACTERS_VOICE_MUTE};
-		ContentMenu_DrawLabel(LANG_GetString(LNG_EXPANDED_CHARACTERS_VOICE_SOURCE), true, y, ot);
+		FullScreenMenu_DrawRowLabelEnabled(LANG_GetString(LNG_EXPANDED_CHARACTERS_VOICE_SOURCE), true, y, ot);
 		ContentMenu_DrawValue(LANG_GetString(sources[CharacterVoices_Source(entry)]), y, ot);
 		return;
 	}
 	bool applies = CharacterVoices_MissingApplies(entry);
-	ContentMenu_DrawLabel(LANG_GetString(LNG_EXPANDED_CHARACTERS_VOICE_MISSING), applies, y, ot);
+	FullScreenMenu_DrawRowLabelEnabled(LANG_GetString(LNG_EXPANDED_CHARACTERS_VOICE_MISSING), applies, y, ot);
 	int missing = entry->muteMissingVoices ? LNG_EXPANDED_CHARACTERS_VOICE_MUTE : LNG_EXPANDED_CHARACTERS_FALLBACK;
 	FullScreenMenu_DrawValueTextColored(LANG_GetString(missing), y, applies ? WHITE : GRAY, ot);
 }

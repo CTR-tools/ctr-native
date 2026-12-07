@@ -35,6 +35,7 @@ const char *LANG_GetString(s32 index)
 
 #include <game/230/menu-helpers/MM_FullScreenMenu.c>
 #include <game/230/config/MM_ControlsConfig.c>
+NativeConfig g_config;
 #include <game/RaceConfig.c>
 
 enum { TEST_KEYBOARD_DEVICE = PLATFORM_INPUT_PAD_COUNT };
@@ -119,6 +120,16 @@ void RECTMENU_DrawOuterRect_Edge(RECT *rect, const Color *color, u32 flags, u32 
 	(void)rect; (void)color; (void)flags; (void)ot;
 }
 void RECTMENU_DrawFullRect(struct RectMenu *menu, RECT *rect) { (void)menu; (void)rect; }
+void CTR_Box_DrawGradientBox(RECT *rect, const Color *top, const Color *bottom, u32 *ot, struct PrimMem *prims)
+{
+	(void)rect; (void)top; (void)bottom; (void)ot; (void)prims;
+}
+
+void CTR_Box_DrawSolidBox(RECT *rect, const Color *color, u32 *ot, struct PrimMem *prims)
+{
+	(void)rect; (void)color; (void)ot; (void)prims;
+}
+
 void CTR_Box_DrawClearBox(const RECT *rect, const Color *color, s32 transparency, u32 *ot, struct PrimMem *prims)
 {
 	(void)rect; (void)color; (void)transparency; (void)ot; (void)prims;
@@ -292,9 +303,8 @@ static void TestLegacyGameOptions(void)
 	s_vibration[0] = true;
 	s_vibration[1] = false;
 	RaceConfig_LoadGameOptions();
-	RaceConfig_SaveGameOptions();
 	CTR_TEST_CHECK(s_vibration[0] && !s_vibration[1],
-	               "loading and saving memory-card options cannot overwrite Controls vibration preferences");
+	               "loading memory-card options cannot overwrite Controls vibration preferences");
 }
 
 // The list must not scroll on the first steps: it only moves once the cursor leaves the
@@ -332,8 +342,7 @@ static void TestScroll(void)
 
 int main(void)
 {
-	(void)FullScreenMenu_RowActivate;
-	(void)FullScreenMenu_RowStep;
+	(void)FullScreenMenu_RowAdjust;
 	(void)FullScreenMenu_DrawRowValue;
 	(void)FullScreenMenu_DrawScreen;
 	(void)FullScreenMenu_NavScroll;

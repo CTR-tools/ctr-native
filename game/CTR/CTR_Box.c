@@ -139,3 +139,31 @@ void CTR_Box_DrawSolidBox(RECT *r, const Color *color, u32 *ot, struct PrimMem *
 
 	AddPrimitive(p, ot);
 }
+
+// Vertical gradient from `top` to `bottom`.
+void CTR_Box_DrawGradientBox(RECT *r, const Color *top, const Color *bottom, u32 *ot, struct PrimMem *primMem)
+{
+	PolyG4 *p = primMem->cursor;
+	if (p > (PolyG4 *)primMem->guardEnd)
+	{
+		return;
+	}
+	primMem->cursor = p + 1;
+	p->tag.bits.size = (sizeof(*p) - sizeof(p->tag)) / sizeof(u32);
+
+	const PrimCode primCode = {.kind.poly = {.renderCode = RenderCode_Polygon, .gouraud = 1, .quad = 1}};
+	const s16 left = r->x;
+	const s16 right = r->x + r->w;
+	const s16 topY = r->y;
+	const s16 bottomY = r->y + r->h;
+	const Color *colors[VertexCount_Quad] = {top, top, bottom, bottom};
+	const Point positions[VertexCount_Quad] = {{left, topY}, {right, topY}, {left, bottomY}, {right, bottomY}};
+	for (int i = 0; i < VertexCount_Quad; i++)
+	{
+		p->v[i].color = *colors[i];
+		p->v[i].color.code = primCode;
+		p->v[i].pos = positions[i];
+	}
+
+	AddPrimitive(p, ot);
+}

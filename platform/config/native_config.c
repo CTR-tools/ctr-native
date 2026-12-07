@@ -113,6 +113,26 @@ const ConfigEntry g_configEntries[] = {
         .type = CFG_ACTION,
         .availableDuringPause = true,
     },
+    // The Audio screen draws and edits these itself; they are listed only so config.ini keeps them.
+    {
+        .section = CONFIG_SECTION_AUDIO, .key = "fx_volume", .lngKey = LNG_EXPANDED_CONFIG_AUDIO,
+        .type = CFG_INT, .valuePtr = &g_config.audioFxVolume,
+        .min = 0, .max = CONFIG_AUDIO_VOLUME_MAX, .step = 1, .availableDuringPause = true,
+    },
+    {
+        .section = CONFIG_SECTION_AUDIO, .key = "music_volume", .lngKey = LNG_EXPANDED_CONFIG_AUDIO,
+        .type = CFG_INT, .valuePtr = &g_config.audioMusicVolume,
+        .min = 0, .max = CONFIG_AUDIO_VOLUME_MAX, .step = 1, .availableDuringPause = true,
+    },
+    {
+        .section = CONFIG_SECTION_AUDIO, .key = "voice_volume", .lngKey = LNG_EXPANDED_CONFIG_AUDIO,
+        .type = CFG_INT, .valuePtr = &g_config.audioVoiceVolume,
+        .min = 0, .max = CONFIG_AUDIO_VOLUME_MAX, .step = 1, .availableDuringPause = true,
+    },
+    {
+        .section = CONFIG_SECTION_AUDIO, .key = "stereo", .lngKey = LNG_EXPANDED_CONFIG_AUDIO,
+        .type = CFG_BOOL, .valuePtr = &g_config.audioStereo, .availableDuringPause = true,
+    },
     {
         // No value backing: this row only exists so the options menu offers a
         // "Controls" section. MM_MenuProc_Config hands that section to
@@ -796,7 +816,7 @@ ConfigLoadResult NativeConfig_ReadPresetDefaults(const char *path)
     NativeConfig candidate = g_config;
     ConfigLoadResult result = NativeConfig_ReadFile(path, &candidate, NativeConfig_ConfigDestination,
                                                      g_configEntries, g_numConfigEntries, CONFIG_PARSE_STRICT,
-                                                     NativeConfig_ParseLanguageOverride);
+                                                     NativeConfig_ParseLanguageOverride, NULL);
     if (result == CONFIG_LOAD_OK)
     {
         g_config = candidate;
@@ -823,14 +843,29 @@ static const char *NativeConfig_LanguageNameOverride(const ConfigEntry *entry, i
     return NULL;
 }
 
+// Whether the file gave a value to any entry of the section.
+static bool NativeConfig_AnyRead(const char *section, const bool *entryRead)
+{
+    for (int i = 0; i < g_numConfigEntries; i++)
+    {
+        if (entryRead[i] && strcmp(g_configEntries[i].section, section) == 0)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 ConfigLoadResult NativeConfig_Load(void)
 {
     printf("[Config] Base:       %s\n", NativeAssets_GetBaseDir());
     char path[512];
     NativePath_Join(path, sizeof(path), NativeStr8_FromCString(NativeAssets_GetBaseDir()), NATIVE_STR8_LIT("config.ini"));
+    bool entryRead[sizeof(g_configEntries) / sizeof(g_configEntries[0])] = {false};
     ConfigLoadResult result = NativeConfig_ReadFile(path, &g_config, NativeConfig_ConfigDestination, g_configEntries,
                                                     g_numConfigEntries, CONFIG_PARSE_COMPATIBLE,
-                                                    NativeConfig_ParseLanguageOverride);
+                                                    NativeConfig_ParseLanguageOverride, entryRead);
+    g_config.audioSaved = NativeConfig_AnyRead(CONFIG_SECTION_AUDIO, entryRead);
     if (result != CONFIG_LOAD_OK)
     {
         printf("[Config] Could not read config.ini (%s)\n", path);

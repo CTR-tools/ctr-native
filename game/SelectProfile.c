@@ -803,7 +803,6 @@ static void SelectProfile_CopyGameProgressToCard(void)
 {
 	struct MemcardProfile *memcard = SelectProfile_MemcardProfile();
 
-	RaceConfig_SaveGameOptions();
 	GAMEPROG_SaveCupProgress();
 	GAMEPROG_SyncGameAndCard(&memcard->gameSave.progress, &sdata->gameSave.progress);
 	memcpy(&memcard->gameSave, &sdata->gameSave, sizeof(struct GameSave));

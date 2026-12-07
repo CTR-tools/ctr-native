@@ -202,16 +202,9 @@ b32 MM_ConfigMenu_IsActive(void)
 	return sdata->ptrActiveMenu == &g_configMenu;
 }
 
-static void Config_UpdateSlider(const struct GamepadBuffer *pad, int *value,
-                                const int min, const int max, const int step)
+static bool Config_IsLanguageEntry(const ConfigEntry *entry)
 {
-	for (int direction = -1; direction <= 1; direction += 2)
-	{
-		if (FullScreenMenu_OptionStepDue(pad->buttonsHeldCurrFrame, direction))
-		{
-			FullScreenMenu_OptionStep(value, direction, min, max, step);
-		}
-	}
+	return entry->valuePtr == &g_config.textLanguage || entry->valuePtr == &g_config.voiceLanguage;
 }
 
 static bool Config_CanEdit(const ConfigEntry *entry)
@@ -298,14 +291,7 @@ static void Config_DrawRow(const void *context, int row, int y, bool selected, u
 {
 	const ConfigEntry *entries = context;
 	(void)selected;
-	if (entries[row].valuePtr == &g_config.retailTextPriority && !Config_CanEdit(&entries[row]))
-	{
-		DecalFont_DrawLineOT((char *)Config_EntryLabel(&entries[row]), FULLSCREEN_MENU_LABEL_X, y, FONT_SMALL, GRAY, ot);
-	}
-	else
-	{
-		FullScreenMenu_DrawRowLabel(Config_EntryLabel(&entries[row]), y, ot);
-	}
+	FullScreenMenu_DrawRowLabelEnabled(Config_EntryLabel(&entries[row]), Config_CanEdit(&entries[row]), y, ot);
 	Config_DrawValue(&entries[row], y, ot);
 }
 
@@ -375,7 +361,7 @@ static void Config_DrawLanguageRow(const void *context, int row, int y, bool sel
 	FullScreenMenu_DrawRowLabel(Config_LanguageChoiceLabel(context, row), y, ot);
 }
 
-static void Config_LanguageMenu(const ConfigEntry *entry, struct GameTracker *gGT, u32 *ot, u32 tapped)
+static void Config_LanguageMenu(const ConfigEntry *entry, struct GameTracker *gGT, u32 *ot, u32 tapped, u32 held)
 {
 	if (FullScreenMenu_Back(tapped))
 	{
@@ -383,7 +369,7 @@ static void Config_LanguageMenu(const ConfigEntry *entry, struct GameTracker *gG
 		RECTMENU_ClearInputAndTaps();
 		return;
 	}
-	FullScreenMenu_NavTapped(tapped, &s_languageScroll, &s_languageChoice, s_languageChoiceCount);
+	FullScreenMenu_NavTapped(FullScreenMenu_NavWithRepeat(tapped, held), &s_languageScroll, &s_languageChoice, s_languageChoiceCount);
 	if (s_languageChoiceCount > 0 && FullScreenMenu_Confirm(tapped))
 	{
 		Config_ApplyLanguageChoice(entry, s_languageChoice);
@@ -473,7 +459,7 @@ static void MM_MenuProc_Config(struct RectMenu *menu)
 		const int firstEntry = s_sectionToEntry[sec];
 		if (Config_IsSection(sec, CONFIG_SECTION_LANGUAGE) && s_languageMenuOpen)
 		{
-			Config_LanguageMenu(&g_configEntries[firstEntry + menu->rowSelected], gGT, ot, (u32)pad->buttonsTapped);
+			Config_LanguageMenu(&g_configEntries[firstEntry + menu->rowSelected], gGT, ot, (u32)pad->buttonsTapped, (u32)pad->buttonsHeldCurrFrame);
 			if (s_languageMenuOpen)
 			{
 				return;
@@ -485,7 +471,16 @@ static void MM_MenuProc_Config(struct RectMenu *menu)
 		const ConfigEntry *e = &g_configEntries[firstEntry + menu->rowSelected];
 		if (Config_CanEdit(e))
 		{
-			if (FullScreenMenu_Confirm((u32)pad->buttonsTapped))
+			const u32 tapped = (u32)pad->buttonsTapped;
+			const bool confirmed = FullScreenMenu_Confirm(tapped);
+			const int direction = FullScreenMenu_ChoiceDirection(tapped);
+			// Left and Right change a toggle or a choice in place; a language choice opens its menu, which only Confirm does.
+			const bool cycled = !confirmed && direction != 0 && (e->type == CFG_BOOL || (e->type == CFG_ENUM && !Config_IsLanguageEntry(e)));
+			if (cycled)
+			{
+				FullScreenMenu_PlayMoveSound();
+			}
+			if (confirmed || cycled)
 			{
 				if (e->type == CFG_ACTION && strcmp(e->key, "export_active_language") == 0)
 				{
@@ -513,17 +508,17 @@ static void MM_MenuProc_Config(struct RectMenu *menu)
 				}
 				else if (e->type == CFG_ENUM)
 				{
-					if (e->valuePtr == &g_config.textLanguage || e->valuePtr == &g_config.voiceLanguage)
+					if (Config_IsLanguageEntry(e))
 					{
 						Config_OpenLanguageMenu(e);
 						RECTMENU_ClearInputAndTaps();
-						Config_LanguageMenu(e, gGT, ot, 0);
+						Config_LanguageMenu(e, gGT, ot, 0, 0);
 						return;
 					}
 					else
 					{
 						int *val = (int *)e->valuePtr;
-						*val = (*val + 1) % e->numEnumValues;
+						*val = FullScreenMenu_CycleChoice(*val, e->numEnumValues, direction);
 						if (e->valuePtr == &g_config.retailTextPriority)
 						{
 							LANG_Refresh(g_config.textLanguage);
@@ -534,7 +529,7 @@ static void MM_MenuProc_Config(struct RectMenu *menu)
 
 			if (e->type == CFG_INT)
 			{
-				Config_UpdateSlider(pad, (int *)e->valuePtr, e->min, e->max, e->step);
+				FullScreenMenu_OptionAdjust((int *)e->valuePtr, (u32)pad->buttonsTapped, (u32)pad->buttonsHeldCurrFrame, e->min, e->max, e->step);
 			}
 		}
 

@@ -80,6 +80,7 @@ void CTR_Box_DrawWirePrims(s16 x1, s16 y1, s16 x2, s16 y2, s32 r, s32 g, s32 b, 
 void CTR_Box_DrawWireBox(RECT *r, const Color *color, void *ot, struct PrimMem *primMem);
 void CTR_Box_DrawClearBox(const RECT *r, const Color *color, s32 transparency, u32 *ot, struct PrimMem *primMem);
 void CTR_Box_DrawSolidBox(RECT *r, const Color *color, u32 *ot, struct PrimMem *primMem);
+void CTR_Box_DrawGradientBox(RECT *r, const Color *top, const Color *bottom, u32 *ot, struct PrimMem *primMem);
 
 // decal
 u32 DecalFont_boolRacingWheel(void);
@@ -548,7 +549,8 @@ bool MEMCARD_ReadPrefix(int slotIdx, const char *name, u8 *dst, int byteCount);
 u8 MEMCARD_Save(int slotIdx, char *name, char *icon, u8 *ptrMemcard, int memcardFileSize, u32 saveFlags);
 
 void RaceConfig_LoadGameOptions(void);
-void RaceConfig_SaveGameOptions(void);
+bool RaceConfig_ApplyAudioConfig(void);
+void RaceConfig_StoreAudioConfig(void);
 
 void RefreshCard_Entry(void);
 s16 RefreshCard_CountGhostProfilesForLEV(s16 trackID);

@@ -181,7 +181,7 @@ static void CustomCharacters_UpdateList(struct RectMenu *menu, struct GamepadBuf
 		FullScreenMenu_DrawMessage(LANG_GetString(LNG_EXPANDED_CHARACTERS_AVAILABLE), LANG_GetString(LNG_EXPANDED_CHARACTERS_NONE_INSTALLED), gGT, ot);
 		return;
 	}
-	struct FullScreenMenu_Scroll scroll = {0};
+	struct FullScreenMenu_Scroll scroll = FullScreenMenu_GroupedScroll(CUSTOM_CHARACTERS_LIST_ITEM_HEIGHT);
 	FullScreenMenu_NavScroll(pad, &scroll, &menu->rowSelected, count);
 	const struct NativeCharacterMetadata *entry = NativeCharacterLibrary_Get((size_t)menu->rowSelected);
 	if (entry != NULL && FullScreenMenu_Confirm((u32)pad->buttonsTapped))
@@ -226,7 +226,7 @@ static void CustomCharacters_DrawDetailRow(const void *context, int row, int y, 
 	}
 	int label = row == CUSTOM_CHARACTERS_ROW_ACTIVE ? LNG_EXPANDED_TRACKS_ACTIVE :
 	    row == CUSTOM_CHARACTERS_ROW_DELETE ? LNG_EXPANDED_CHARACTERS_DELETE : LNG_EXPANDED_TRACKS_BACK;
-	ContentMenu_DrawLabel(LANG_GetString(label), CustomCharacters_RowEnabled(row), y, ot);
+	FullScreenMenu_DrawRowLabelEnabled(LANG_GetString(label), CustomCharacters_RowEnabled(row), y, ot);
 	if (row == CUSTOM_CHARACTERS_ROW_ACTIVE)
 	{
 		FullScreenMenu_DrawOnOff(CustomCharacter_IsActive(entry), y, ot);
@@ -274,7 +274,7 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 	int row = menu->rowSelected;
 	bool back = FullScreenMenu_Back(buttons);
 	bool confirm = !back && FullScreenMenu_Confirm(buttons);
-	int direction = (buttons & BTN_LEFT) != 0 ? -1 : (buttons & BTN_RIGHT) != 0 ? 1 : 0;
+	int direction = FullScreenMenu_ChoiceDirection(buttons);
 	if (back || (confirm && row == CUSTOM_CHARACTERS_ROW_BACK))
 	{
 		s_customCharactersPage = CUSTOM_CHARACTERS_LIST;
@@ -282,7 +282,8 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 		menu->rowSelected = CustomCharacters_IndexOf(entry);
 		return;
 	}
-	if (!CustomCharacters_RowEnabled(row) || (!confirm && direction == 0)) { return; }
+	const bool rowEnabled = CustomCharacters_RowEnabled(row);
+	if (!rowEnabled || direction == 0) { return; }
 	switch (row)
 	{
 	case CUSTOM_CHARACTERS_ROW_ACTIVE:
@@ -293,7 +294,7 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 	case CUSTOM_CHARACTERS_ROW_MASK:
 	case CUSTOM_CHARACTERS_ROW_ENGINE:
 	case CUSTOM_CHARACTERS_ROW_WHEELS:
-		CustomCharacters_Step(entry, row, direction != 0 ? direction : 1);
+		CustomCharacters_Step(entry, row, direction);
 		break;
 	case CUSTOM_CHARACTERS_ROW_MAP_COLOR:
 		if (!confirm) { break; }

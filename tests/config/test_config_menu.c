@@ -200,8 +200,8 @@ void MM_TrackPreview_DrawWindow(const RECT *window)
 #include <game/230/custom-characters/MM_CustomCharacters.c>
 #include <game/230/config/MM_ProfileMenu.c>
 #include <game/230/config/MM_ConfigMenu.c>
-#undef NativeConfig_Save
 #include <game/230/MM_AudioConfig.c>
+#undef NativeConfig_Save
 #include <game/UI/UI_VolumeSlider.c>
 #include <game/RaceConfig.c>
 #include <game/MAIN/MainFreeze.c>
@@ -531,6 +531,11 @@ void RECTMENU_DrawFullRect(struct RectMenu *menu, RECT *rect)
 	(void)rect;
 }
 
+void CTR_Box_DrawGradientBox(RECT *rect, const Color *top, const Color *bottom, u32 *ot, struct PrimMem *prims)
+{
+	(void)rect; (void)top; (void)bottom; (void)ot; (void)prims;
+}
+
 void CTR_Box_DrawSolidBox(RECT *rect, const Color *color, u32 *ot, struct PrimMem *prims)
 {
 	(void)color; (void)ot; (void)prims;
@@ -577,9 +582,22 @@ static void ActivateProfileTransition(void)
 
 static void UpdateMenu(void)
 {
+	sdata->frameCounter++;
 	ActivateProfileTransition();
 	struct RectMenu *menu = sdata->ptrActiveMenu;
 	menu->funcPtr(menu);
+}
+
+// A button held from a released frame through the repeat delay, so its repeat is due once.
+static void HoldThroughDelay(int button)
+{
+	SetInput(0, 0);
+	UpdateMenu();
+	for (int frame = 0; frame <= FULLSCREEN_MENU_HOLD_DELAY_FRAMES; frame++)
+	{
+		SetInput(0, button);
+		UpdateMenu();
+	}
 }
 
 static int NavigationRow(const char *name)
@@ -595,6 +613,8 @@ static int NavigationRow(const char *name)
 
 static void SelectNavigation(const char *name)
 {
+	// A menu just opened has drawn nothing yet, so no row of it can be refused.
+	s_selectedRowDisabled = false;
 	ActivateProfileTransition();
 	int row = NavigationRow(name);
 	if (row < 0) { CtrTest_Bail("navigation entry not found"); }
@@ -1028,8 +1048,8 @@ static void TestTrackImportMenu(void)
 	UpdateMenu();
 	SetInput(BTN_CIRCLE, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && s_trackImportOpened == 12 && s_lastMenuSound == -1,
-	               "neither confirm button opens import or plays a confirmation sound during a race");
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && s_trackImportOpened == 12 && s_lastMenuSound == MENU_SFX_LOCKED,
+	               "neither confirm button opens import during a race, and both play the locked sound");
 	sdata->ptrActiveMenu->rowSelected = 0;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
@@ -1140,7 +1160,7 @@ static void OpenEntry(int index, enum ConfigMenuContext context)
 static void TestAvailability(void)
 {
 	const char *const allowedKeys[] = {
-		"audio", "text", "retail_priority", "export_active_language", "controls", "custom_tracks", "skip_intro", "remember_camera", "skip_podium_ceremonies", "loading_screen", "show_reserves_meter",
+		"audio", "fx_volume", "music_volume", "voice_volume", "stereo", "text", "retail_priority", "export_active_language", "controls", "custom_tracks", "skip_intro", "remember_camera", "skip_podium_ceremonies", "loading_screen", "show_reserves_meter",
 		"skip_hints", "boss_cutscenes", "increase_draw_distance", "live_pause_background", "dithering",
 		"fullscreen", "vsync", "aspect_ratio", "render_scale", "smooth_scaling",
 		"fxaa", "texture_filtering", "anisotropic_filtering", "pgxp",
@@ -1168,7 +1188,8 @@ static void TestEditing(enum ConfigMenuContext context)
 	for (int i = 0; i < g_numConfigEntries; i++)
 	{
 		const ConfigEntry *entry = &g_configEntries[i];
-		if (entry->type == CFG_ACTION || entry->valuePtr == &g_config.developerHacksEnabled || strcmp(entry->section, CONFIG_SECTION_LANGUAGE) == 0)
+		if (entry->type == CFG_ACTION || entry->valuePtr == &g_config.developerHacksEnabled || strcmp(entry->section, CONFIG_SECTION_LANGUAGE) == 0 ||
+		    strcmp(entry->section, CONFIG_SECTION_AUDIO) == 0)
 		{
 			continue;
 		}
@@ -1214,16 +1235,34 @@ static void TestEditing(enum ConfigMenuContext context)
 			CTR_TEST_CHECK((EntryValue(entry) != previous) == shouldChange,
 			               "confirm edits only enabled bool and enum values");
 		}
-		// Frame zero makes held-arrow repetition due for every numeric row.
-		sdata->frameCounter = 0;
-		SetInput(0, BTN_RIGHT);
-		UpdateMenu();
+		if (entry->type == CFG_INT)
+		{
+			SetInput(0, 0);
+			UpdateMenu();
+			SetInput(BTN_RIGHT, BTN_RIGHT);
+			UpdateMenu();
+			CTR_TEST_CHECK(EntryValue(entry) == before + (editable ? entry->step : 0), "a tapped arrow steps a slider at once");
+			SetInput(BTN_LEFT, BTN_LEFT);
+			UpdateMenu();
+			CTR_TEST_CHECK(EntryValue(entry) == before, "a tapped left arrow steps it back");
+		}
+		if (editable && (entry->type == CFG_BOOL || (entry->type == CFG_ENUM && !Config_IsLanguageEntry(entry) && entry->numEnumValues > 1)))
+		{
+			const int current = EntryValue(entry);
+			SetInput(BTN_RIGHT, 0);
+			UpdateMenu();
+			CTR_TEST_CHECK(EntryValue(entry) != current, "a tapped right arrow picks the next choice");
+			SetInput(BTN_LEFT, 0);
+			UpdateMenu();
+			CTR_TEST_CHECK(EntryValue(entry) == current, "a tapped left arrow picks the previous choice");
+		}
+		// Held through the delay, the arrow repeats once for every numeric row.
+		HoldThroughDelay(BTN_RIGHT);
 		if (entry->type == CFG_INT)
 		{
 			CTR_TEST_CHECK(EntryValue(entry) == before + (editable ? entry->step : 0),
 			               "right edits only enabled sliders");
-			SetInput(0, BTN_LEFT);
-			UpdateMenu();
+			HoldThroughDelay(BTN_LEFT);
 			CTR_TEST_CHECK(EntryValue(entry) == before, "left edits only enabled sliders");
 		}
 		else if (!editable)
@@ -1413,7 +1452,7 @@ static void TestAudio(enum ConfigMenuContext context, int gameMode)
 	int audioEntry = -1;
 	for (int i = 0; i < g_numConfigEntries; i++)
 	{
-		if (strcmp(g_configEntries[i].section, CONFIG_SECTION_AUDIO) == 0)
+		if (strcmp(g_configEntries[i].key, "audio") == 0)
 		{
 			audioEntry = i;
 		}
@@ -1485,19 +1524,25 @@ static void TestAudio(enum ConfigMenuContext context, int gameMode)
 	UpdateMenu();
 	CTR_TEST_CHECK(!s_previewPlaying && s_currentSection == -1, "leaving Audio stops preview and returns to sections");
 	CTR_TEST_CHECK(s_tracker.gameMode1 == gameMode, "Audio preserves the session's game and pause flags");
-	for (int channel = 0; channel < GAME_OPTIONS_VOLUME_COUNT; channel++)
-	{
-		CTR_TEST_CHECK(GAME_SAVE.options.volumes[channel] == s_volumes[channel],
-		               "leaving Audio captures volume in the existing game options");
-	}
-	CTR_TEST_CHECK(GAME_SAVE.options.audioMode == s_stereo, "leaving Audio captures stereo in the existing game options");
-	memset(s_volumes, 0, sizeof(s_volumes));
-	s_stereo = false;
+	CTR_TEST_CHECK(g_config.audioFxVolume == s_volumes[HOWL_VOLUME_TYPE_FX] &&
+	               g_config.audioMusicVolume == s_volumes[HOWL_VOLUME_TYPE_MUSIC] &&
+	               g_config.audioVoiceVolume == s_volumes[HOWL_VOLUME_TYPE_VOICE] && g_config.audioStereo == s_stereo,
+	               "leaving Audio records the options in config.ini");
+	g_config.audioSaved = false;
+	GAME_SAVE.options.volumes[HOWL_VOLUME_TYPE_FX] = 77;
 	sdata->boolHasLoadedOptions = false;
 	RaceConfig_LoadGameOptions();
-	CTR_TEST_CHECK(s_volumes[HOWL_VOLUME_TYPE_FX] == 132 && s_volumes[HOWL_VOLUME_TYPE_MUSIC] == 68 &&
-	               s_volumes[HOWL_VOLUME_TYPE_VOICE] == 0 && s_stereo,
-	               "the existing game-options loader restores Audio's saved values");
+	CTR_TEST_CHECK(s_volumes[HOWL_VOLUME_TYPE_FX] == 77, "without audio in config.ini the memory card's options apply");
+	CTR_TEST_CHECK(g_config.audioSaved && g_config.audioFxVolume == 77, "the card's options are adopted so config.ini never receives the defaults");
+	g_config.audioSaved = true;
+	g_config.audioFxVolume = 33;
+	g_config.audioMusicVolume = 44;
+	g_config.audioVoiceVolume = 55;
+	g_config.audioStereo = false;
+	sdata->boolHasLoadedOptions = false;
+	RaceConfig_LoadGameOptions();
+	CTR_TEST_CHECK(s_volumes[HOWL_VOLUME_TYPE_FX] == 33 && s_volumes[HOWL_VOLUME_TYPE_VOICE] == 55 && !s_stereo,
+	               "audio saved in config.ini takes precedence over the memory card");
 
 	OpenEntry(audioEntry, context);
 	SetInput(0, 0);
@@ -1815,8 +1860,7 @@ static void TestSharedCharacterVoiceMenu(void)
 int main(void)
 {
 	// Other unity-build menus use these shared helpers; this suite tests Config only.
-	(void)FullScreenMenu_RowActivate;
-	(void)FullScreenMenu_RowStep;
+	(void)FullScreenMenu_RowAdjust;
 	(void)FullScreenMenu_DrawRowValue;
 	sdata->gGT = &s_tracker;
 	s_initialConfig = g_config;
@@ -1887,5 +1931,7 @@ int main(void)
 	TestAudio(CONFIG_MENU_PAUSE, ARCADE_MODE | PAUSE_1);
 	CTR_TEST_SECTION("Pause entry points, hub cleanup, return and Resume");
 	TestPauseEntryPoints();
+	CTR_TEST_CHECK(FullScreenMenu_CycleChoice(-10, 3, 1) >= 0 && FullScreenMenu_CycleChoice(-10, 3, -1) < 3,
+	               "cycling a choice stored out of range still lands on a valid index");
 	return CtrTest_Summary();
 }

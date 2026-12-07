@@ -67,6 +67,9 @@ static inline void FullScreenMenu_SetCenterY(int centerY)
 // Note the OT draws back to front: a primitive added later sits behind the ones already
 // in the list, which is why the frame can be drawn after every row and still leave the
 // text visible.
+// Distance from the content to the frame's outer edge.
+#define FULLSCREEN_MENU_FRAME_MARGIN 6
+
 static void FullScreenMenu_DrawFrame(int numRows)
 {
 	struct RectMenu frame = {
@@ -74,8 +77,8 @@ static void FullScreenMenu_DrawFrame(int numRows)
 		.state = USE_SMALL_FONT | BIG_TEXT_IN_TITLE,
 		.drawStyle = s_frameDrawStyle,
 	};
-	RECT bounds = {FULLSCREEN_MENU_CONTENT_X - 6, FullScreenMenu_TitleY(numRows) - 4,
-	               FULLSCREEN_MENU_CONTENT_W + 12, FullScreenMenu_Height(numRows)};
+	RECT bounds = {FULLSCREEN_MENU_CONTENT_X - FULLSCREEN_MENU_FRAME_MARGIN, FullScreenMenu_TitleY(numRows) - 4,
+	               FULLSCREEN_MENU_CONTENT_W + 2 * FULLSCREEN_MENU_FRAME_MARGIN, FullScreenMenu_Height(numRows)};
 	RECTMENU_DrawFullRect(&frame, &bounds);
 }
 
@@ -123,6 +126,35 @@ static inline void FullScreenMenu_DrawEditableTitle(const char *text, int numRow
 static void FullScreenMenu_DrawRowLabel(const char *label, int y, uint32_t *ot)
 {
 	DecalFont_DrawLineOT((char *)label, FULLSCREEN_MENU_LABEL_X, y, FONT_SMALL, ORANGE, ot);
+}
+
+// Whether the row under the cursor was drawn greyed out on the last frame. The row's own draw
+// callback decides, so the screen needs no second rule to tell that an attempt to use it is refused.
+// The row and frame it was drawn on are kept so that a cursor moved elsewhere, or a screen drawn
+// some other way, never inherits it.
+static bool s_drawingSelectedRow;
+static bool s_selectedRowDisabled;
+static int s_drawnSelectedRow = -1;
+static int s_drawnFrame;
+
+// Set by NavTapped for the frame it ran in, for Confirm to reject the same row.
+static bool s_rowRefused;
+static int s_rowRefusedFrame;
+
+static inline bool FullScreenMenu_RowRefused(void)
+{
+	return s_rowRefused && s_rowRefusedFrame == sdata->frameCounter;
+}
+
+// A row that cannot be used right now has its label greyed out.
+static inline void FullScreenMenu_DrawRowLabelEnabled(const char *label, bool enabled, int y, uint32_t *ot)
+{
+	if (s_drawingSelectedRow)
+	{
+		s_selectedRowDisabled = !enabled;
+	}
+
+	DecalFont_DrawLineOT((char *)label, FULLSCREEN_MENU_LABEL_X, y, FONT_SMALL, enabled ? ORANGE : GRAY, ot);
 }
 
 // ================= option rows: for menus that edit settings =================
@@ -184,39 +216,39 @@ static inline void FullScreenMenu_DrawPercent(int percent, int y, uint32_t *ot)
 	FullScreenMenu_DrawPercentColored(percent, y, WHITE, ot);
 }
 
-// One name out of a list, drawn where its value goes. A value outside the list falls back
-// to the first name, so a setting restored from a file cannot leave its row blank.
-static const char *FullScreenMenu_ChoiceName(const char *const *choices, int count, int value)
-{
-	if ((choices == NULL) || (count <= 0))
-	{
-		return "";
-	}
-
-	if ((value < 0) || (value >= count))
-	{
-		return choices[0];
-	}
-
-	return choices[value];
-}
-
-// Frames a held Left/Right waits before it steps again, so one press moves a single step
-// and holding runs the value through its range at a pace that can be seen.
+// A held button repeats after a short delay, so one press moves a single step and holding
+// runs through a value's range or a list at a pace that can be seen.
+#define FULLSCREEN_MENU_HOLD_DELAY_FRAMES 12
 #define FULLSCREEN_MENU_STEP_REPEAT_FRAMES 3
+#define FULLSCREEN_MENU_REPEAT_BUTTONS (BTN_UP | BTN_DOWN | BTN_LEFT | BTN_RIGHT | BTN_L1 | BTN_R1 | BTN_L2 | BTN_R2)
 
-// True when a held direction should step this frame. Takes the button mask rather than a
-// pad, because a screen may answer for more than one player and each has its own mask.
-static inline bool FullScreenMenu_OptionStepDue(int held, int direction)
+// The buttons of `mask` that are held and due to repeat this frame. Takes the held buttons
+// rather than a pad. The hold is timed once per frame, by whichever caller comes first, so
+// any number of callers can ask about different buttons. A gap of frames restarts the delay.
+static u32 FullScreenMenu_HeldRepeat(u32 held, u32 mask)
 {
-	const int button = (direction < 0) ? BTN_LEFT : BTN_RIGHT;
+	static u32 s_heldButtons;
+	static int s_heldFrames;
+	static int s_timedFrame = -1;
 
-	if ((held & button) == 0)
+	if (s_timedFrame != (int)sdata->frameCounter)
 	{
-		return false;
+		const u32 heldNow = held & FULLSCREEN_MENU_REPEAT_BUTTONS;
+
+		const bool continuous = (int)sdata->frameCounter - s_timedFrame <= 1;
+
+		s_timedFrame = (int)sdata->frameCounter;
+		s_heldFrames = continuous && heldNow == s_heldButtons ? s_heldFrames + 1 : 0;
+		s_heldButtons = heldNow;
 	}
 
-	return (sdata->frameCounter % FULLSCREEN_MENU_STEP_REPEAT_FRAMES) == 0;
+	const int framesPastDelay = s_heldFrames - FULLSCREEN_MENU_HOLD_DELAY_FRAMES;
+	if (framesPastDelay < 0 || framesPastDelay % FULLSCREEN_MENU_STEP_REPEAT_FRAMES != 0)
+	{
+		return 0;
+	}
+
+	return s_heldButtons & mask;
 }
 
 // Applies one clamped step. Reports whether the value moved, so a caller can commit only
@@ -240,11 +272,78 @@ static bool FullScreenMenu_OptionStep(int *value, int direction, int min, int ma
 	return *value != before;
 }
 
+// The sound of moving the cursor, also made by a value that steps.
+static inline void FullScreenMenu_PlayMoveSound(void)
+{
+	OtherFX_Play(0, 1);
+}
+
+// The sound of a toggle or choice that just changed: Confirm's own, or the cursor's for the
+// directions.
+static inline void FullScreenMenu_PlayChoiceSound(u32 tapped)
+{
+	OtherFX_Play((tapped & (BTN_CROSS | BTN_CIRCLE)) != 0 ? 1 : 0, 1);
+}
+
+// Which way a choice moves for these tapped buttons: Left goes back, Right and the confirm
+// buttons go forward, and 0 when none was pressed.
+static inline int FullScreenMenu_ChoiceDirection(u32 tapped)
+{
+	return (tapped & BTN_LEFT) != 0 ? -1 : (tapped & (BTN_RIGHT | BTN_CROSS | BTN_CIRCLE)) != 0;
+}
+
+// The choice `direction` steps from `value` in a list of `count`, wrapping at either end.
+static inline int FullScreenMenu_CycleChoice(int value, int count, int direction)
+{
+	if (count <= 0)
+	{
+		return value;
+	}
+
+	return ((value + direction) % count + count) % count;
+}
+
+// Steps a value when `button` was tapped, or held long enough to repeat, this frame, and
+// makes the move sound when it moved. Reports whether the value moved.
+static bool FullScreenMenu_OptionStepButton(int *value, u32 tapped, u32 held, u32 button, int direction,
+                                            int min, int max, int step)
+{
+	if (((tapped | FullScreenMenu_HeldRepeat(held, button)) & button) == 0 ||
+	    !FullScreenMenu_OptionStep(value, direction, min, max, step))
+	{
+		return false;
+	}
+
+	FullScreenMenu_PlayMoveSound();
+
+	return true;
+}
+
+// Left and Right step a value down and up. Reports whether it moved.
+static bool FullScreenMenu_OptionAdjust(int *value, u32 tapped, u32 held, int min, int max, int step)
+{
+	return FullScreenMenu_OptionStepButton(value, tapped, held, BTN_LEFT, -1, min, max, step) ||
+	       FullScreenMenu_OptionStepButton(value, tapped, held, BTN_RIGHT, 1, min, max, step);
+}
+
 // ================= shared list navigation =================
 
 static int FullScreenMenu_ScrollLimit(const struct FullScreenMenu_Scroll *scroll)
 {
 	return scroll->visibleRows > 0 ? scroll->visibleRows : FULLSCREEN_MENU_MAX_VISIBLE_ROWS;
+}
+
+// Items a grouped list shows at once, when each item is `itemHeight` pixels tall.
+static int FullScreenMenu_GroupedPageItems(int itemHeight)
+{
+	const int items = FULLSCREEN_MENU_MAX_VISIBLE_ROWS * FULLSCREEN_MENU_ROW_SPACING / itemHeight;
+	return items > 0 ? items : 1;
+}
+
+// Navigation state for a grouped list, so page jumps match the items it shows.
+static inline struct FullScreenMenu_Scroll FullScreenMenu_GroupedScroll(int itemHeight)
+{
+	return (struct FullScreenMenu_Scroll){.visibleRows = FullScreenMenu_GroupedPageItems(itemHeight)};
 }
 
 // Rows the list shows at once, which also size its frame.
@@ -366,6 +465,29 @@ static int FullScreenMenu_MoveRow(struct FullScreenMenu_Scroll *scroll, int sele
 	return selected;
 }
 
+// Moves the selection by one page, stopping at either end instead of wrapping, and follows
+// it with the scroll. Reports whether the selection moved.
+static bool FullScreenMenu_MovePage(struct FullScreenMenu_Scroll *scroll, s16 *selected, int direction, int numRows)
+{
+	const int before = *selected;
+	int target = before + direction * FullScreenMenu_ScrollLimit(scroll);
+
+	if (target > numRows - 1)
+	{
+		target = numRows - 1;
+	}
+
+	if (target < 0)
+	{
+		target = 0;
+	}
+
+	*selected = (s16)target;
+	scroll->offset = FullScreenMenu_ScrollOffsetFor(scroll, target, numRows);
+
+	return target != before;
+}
+
 // ================= settings list =================
 //
 // Row metadata and value operations, independent of how a screen stores its settings.
@@ -382,7 +504,7 @@ struct FullScreenMenu_Row
 {
 	const char *label;
 	enum FullScreenMenu_RowKind kind;
-	const char *const *choices; // FULLSCREEN_ROW_CHOICE names
+	const int *choiceLabels;    // FULLSCREEN_ROW_CHOICE text IDs, one per choice
 	int numChoices;             // FULLSCREEN_ROW_CHOICE
 	int min;                    // FULLSCREEN_ROW_STEP
 	int max;                    // FULLSCREEN_ROW_STEP
@@ -399,8 +521,16 @@ static inline void FullScreenMenu_DrawRowValue(const struct FullScreenMenu_Row *
 		break;
 
 	case FULLSCREEN_ROW_CHOICE:
-		FullScreenMenu_DrawValueText(FullScreenMenu_ChoiceName(row->choices, row->numChoices, value), y, ot);
+	{
+		// A value outside the list shows the first name, so a setting restored from a file cannot leave its row blank.
+		const bool inList = value >= 0 && value < row->numChoices;
+
+		if (row->choiceLabels != NULL && row->numChoices > 0)
+		{
+			FullScreenMenu_DrawValueText(LANG_GetString(row->choiceLabels[inList ? value : 0]), y, ot);
+		}
 		break;
+	}
 
 	case FULLSCREEN_ROW_STEP:
 		FullScreenMenu_DrawValueWithSuffix(value, row->suffix, y, ot);
@@ -412,25 +542,9 @@ static inline void FullScreenMenu_DrawRowValue(const struct FullScreenMenu_Row *
 	}
 }
 
-// What a direction does to a row. Only a row with a range to move within answers one, which
-// is what the options menu does with its sliders: a choice and a toggle are changed by the
-// confirm button and not by the directions, so a held direction cannot run them. Reports
-// whether the value moved.
-static inline bool FullScreenMenu_RowStep(const struct FullScreenMenu_Row *row, int *value, int direction)
-{
-	if (row->kind != FULLSCREEN_ROW_STEP)
-	{
-		return false;
-	}
-
-	return FullScreenMenu_OptionStep(value, direction, row->min, row->max, row->step);
-}
-
-// What the confirm button does to a row that holds a value: a toggle flips and a choice
-// moves to the next name, round the end of the list and back to the first. A row with a
-// range has no single next value, so the button leaves it to the directions, and neither
-// touches a row the screen answers itself. Reports whether the value moved.
-static inline bool FullScreenMenu_RowActivate(const struct FullScreenMenu_Row *row, int *value)
+// What a direction does to a row that holds a value. A toggle flips and a choice moves to the
+// next or previous name, round the end of the list. Reports whether the value moved.
+static inline bool FullScreenMenu_RowChange(const struct FullScreenMenu_Row *row, int *value, int direction)
 {
 	switch (row->kind)
 	{
@@ -439,15 +553,13 @@ static inline bool FullScreenMenu_RowActivate(const struct FullScreenMenu_Row *r
 		return true;
 
 	case FULLSCREEN_ROW_CHOICE:
-	{
 		if (row->numChoices <= 0)
 		{
 			return false;
 		}
 
-		*value = (*value + 1) % row->numChoices;
+		*value = FullScreenMenu_CycleChoice(*value, row->numChoices, direction);
 		return true;
-	}
 
 	case FULLSCREEN_ROW_STEP:
 	case FULLSCREEN_ROW_ACTION:
@@ -455,6 +567,27 @@ static inline bool FullScreenMenu_RowActivate(const struct FullScreenMenu_Row *r
 	}
 
 	return false;
+}
+
+// What the directions do to a row: a range steps, and holding runs it; a toggle or a choice
+// changes once per tap. Reports whether the value moved.
+static inline bool FullScreenMenu_RowAdjust(const struct FullScreenMenu_Row *row, int *value, u32 tapped, u32 held)
+{
+	if (row->kind == FULLSCREEN_ROW_STEP)
+	{
+		return FullScreenMenu_OptionAdjust(value, tapped, held, row->min, row->max, row->step);
+	}
+
+	const int direction = (tapped & (BTN_LEFT | BTN_RIGHT)) != 0 ? FullScreenMenu_ChoiceDirection(tapped) : 0;
+
+	if (direction == 0 || !FullScreenMenu_RowChange(row, value, direction))
+	{
+		return false;
+	}
+
+	FullScreenMenu_PlayMoveSound();
+
+	return true;
 }
 
 // Keeps the selection inside the list and the list scrolled to it, for when rows have been
@@ -467,26 +600,53 @@ static void FullScreenMenu_FollowScroll(struct FullScreenMenu_Scroll *scroll, s1
 
 // ================= driving a full-screen list =================
 
+// Holding Up, Down, L2 or R2 keeps navigating, like a held value keeps stepping.
+#define FULLSCREEN_MENU_NAV_BUTTONS (BTN_UP | BTN_DOWN | BTN_L2 | BTN_R2)
+
+static inline u32 FullScreenMenu_NavWithRepeat(u32 tapped, u32 held)
+{
+	return tapped | FullScreenMenu_HeldRepeat(held, FULLSCREEN_MENU_NAV_BUTTONS);
+}
+
 static void FullScreenMenu_NavTapped(u32 buttons, struct FullScreenMenu_Scroll *scroll, s16 *selected, int numRows)
 {
+	buttons |= FullScreenMenu_HeldRepeat((u32)sdata->AnyPlayerHold, FULLSCREEN_MENU_NAV_BUTTONS);
+
+	s_rowRefused = s_selectedRowDisabled && *selected == s_drawnSelectedRow && sdata->frameCounter - s_drawnFrame <= 1;
+	s_rowRefusedFrame = sdata->frameCounter;
+	if (s_rowRefused && (buttons & (BTN_LEFT | BTN_RIGHT | BTN_CROSS | BTN_CIRCLE)) != 0)
+	{
+		OtherFX_Play(MENU_SFX_LOCKED, 1);
+	}
+
 	FullScreenMenu_FollowScroll(scroll, selected, numRows);
 
 	if ((buttons & BTN_UP) != 0)
 	{
 		*selected = (s16)FullScreenMenu_MoveRow(scroll, *selected, -1, numRows);
-		OtherFX_Play(0, 1);
+		FullScreenMenu_PlayMoveSound();
 	}
 
 	if ((buttons & BTN_DOWN) != 0)
 	{
 		*selected = (s16)FullScreenMenu_MoveRow(scroll, *selected, 1, numRows);
-		OtherFX_Play(0, 1);
+		FullScreenMenu_PlayMoveSound();
+	}
+
+	if ((buttons & (BTN_L2 | BTN_R2)) != 0)
+	{
+		const int direction = (buttons & BTN_R2) != 0 ? 1 : -1;
+
+		if (FullScreenMenu_MovePage(scroll, selected, direction, numRows))
+		{
+			FullScreenMenu_PlayMoveSound();
+		}
 	}
 }
 
 static inline void FullScreenMenu_NavScroll(struct GamepadBuffer *pad, struct FullScreenMenu_Scroll *scroll, s16 *selected, int numRows)
 {
-	FullScreenMenu_NavTapped((u32)pad->buttonsTapped, scroll, selected, numRows);
+	FullScreenMenu_NavTapped(FullScreenMenu_NavWithRepeat((u32)pad->buttonsTapped, (u32)pad->buttonsHeldCurrFrame), scroll, selected, numRows);
 }
 
 // Submit prompts before other menu primitives so they appear in front of them.
@@ -500,7 +660,8 @@ static inline void FullScreenMenu_DrawPrompt(const char *text, uint32_t *ot)
 
 static inline bool FullScreenMenu_Confirm(u32 tapped)
 {
-	if ((tapped & (BTN_CROSS | BTN_CIRCLE)) == 0)
+	// A refused row has its own sound, played by NavTapped.
+	if ((tapped & (BTN_CROSS | BTN_CIRCLE)) == 0 || FullScreenMenu_RowRefused())
 	{
 		return false;
 	}
@@ -521,11 +682,94 @@ static inline bool FullScreenMenu_Back(u32 tapped)
 // Menus supply row content; clipping, placement and highlighting stay shared.
 typedef void (*FullScreenMenu_DrawRow)(const void *context, int row, int y, bool selected, uint32_t *ot);
 
+// Starts the rows of a screen: the selected row counts as usable until one is drawn greyed out.
+static void FullScreenMenu_BeginRowDraw(int selected)
+{
+	s_selectedRowDisabled = false;
+	s_drawnSelectedRow = selected;
+	s_drawnFrame = sdata->frameCounter;
+}
+
+// Draws one row, noting whether the selected one is greyed out.
+static void FullScreenMenu_CallDrawRow(FullScreenMenu_DrawRow drawRow, const void *context, int row, int y,
+                                       bool selected, uint32_t *ot)
+{
+	s_drawingSelectedRow = selected;
+	drawRow(context, row, y, selected, ot);
+	s_drawingSelectedRow = false;
+}
+
 static inline void FullScreenMenu_DrawTextListRow(const void *context, int row, int y, bool selected, uint32_t *ot)
 {
 	const char *const *labels = context;
 	(void)selected;
 	FullScreenMenu_DrawRowLabel(labels[row], y, ot);
+}
+
+// ================= scrollbar =================
+//
+// Shown only when a list has more entries than fit. The thumb is the font's orange gradient,
+// the track is dark grey, and a black outline surrounds both.
+#define FULLSCREEN_MENU_SCROLLBAR_WIDTH 3
+#define FULLSCREEN_MENU_SCROLLBAR_OUTLINE 1
+#define FULLSCREEN_MENU_SCROLLBAR_MIN_THUMB_HEIGHT 6
+// The frame extends this far past the content on each side.
+
+static const Color s_scrollbarTrackColor = COLOR_CODE_PACKED_INIT(0x303030);
+static const Color s_scrollbarOutlineColor = COLOR_CODE_PACKED_INIT(0x000000);
+
+// Draws a scrollbar whose track fills `bounds`. The thumb covers the `visibleCount` entries
+// shown out of `totalCount`, starting at `firstVisible`.
+static void FullScreenMenu_DrawScrollbarInRect(const RECT *bounds, int firstVisible, int visibleCount, int totalCount,
+                                               uint32_t *ot)
+{
+	if (totalCount <= visibleCount)
+	{
+		return;
+	}
+
+	int thumbHeight = bounds->h * visibleCount / totalCount;
+	if (thumbHeight < FULLSCREEN_MENU_SCROLLBAR_MIN_THUMB_HEIGHT)
+	{
+		thumbHeight = FULLSCREEN_MENU_SCROLLBAR_MIN_THUMB_HEIGHT;
+	}
+	const int hiddenCount = totalCount - visibleCount;
+	const int thumbTravel = bounds->h - thumbHeight;
+
+	RECT track = *bounds;
+	RECT thumb = *bounds;
+	thumb.y = (s16)(bounds->y + thumbTravel * firstVisible / hiddenCount);
+	thumb.h = (s16)thumbHeight;
+	RECT outline = {
+		.x = (s16)(bounds->x - FULLSCREEN_MENU_SCROLLBAR_OUTLINE),
+		.y = (s16)(bounds->y - FULLSCREEN_MENU_SCROLLBAR_OUTLINE),
+		.w = (s16)(bounds->w + 2 * FULLSCREEN_MENU_SCROLLBAR_OUTLINE),
+		.h = (s16)(bounds->h + 2 * FULLSCREEN_MENU_SCROLLBAR_OUTLINE),
+	};
+
+	const Color *fontGradient = (const Color *)data.ptrColor[ORANGE];
+	const Color thumbTop = ColorCode_Load(&fontGradient[0]);
+	const Color thumbBottom = ColorCode_Load(&fontGradient[2]);
+	struct PrimMem *primMem = &sdata->gGT->backBuffer->primMem;
+
+	// Submitted top layer first: within a slot the last primitive is drawn first.
+	CTR_Box_DrawGradientBox(&thumb, &thumbTop, &thumbBottom, ot, primMem);
+	CTR_Box_DrawSolidBox(&track, &s_scrollbarTrackColor, ot, primMem);
+	CTR_Box_DrawSolidBox(&outline, &s_scrollbarOutlineColor, ot, primMem);
+}
+
+// The scrollbar of a full-screen list, over the frame's right border. `listRows` is how many
+// rows the list occupies on screen, which sets the track's height.
+static void FullScreenMenu_DrawScrollbar(int firstVisible, int visibleCount, int totalCount, int listRows, uint32_t *ot)
+{
+	const RECT bounds = {
+		.x = FULLSCREEN_MENU_CONTENT_X + FULLSCREEN_MENU_CONTENT_W + FULLSCREEN_MENU_FRAME_MARGIN - FULLSCREEN_MENU_SCROLLBAR_WIDTH,
+		.y = (s16)(FullScreenMenu_RowY(0, listRows) - 2),
+		.w = FULLSCREEN_MENU_SCROLLBAR_WIDTH,
+		.h = (s16)(listRows * FULLSCREEN_MENU_ROW_SPACING),
+	};
+
+	FullScreenMenu_DrawScrollbarInRect(&bounds, firstVisible, visibleCount, totalCount, ot);
 }
 
 static void FullScreenMenu_DrawRows(const struct FullScreenMenu_Scroll *scroll, int numRows, int selected,
@@ -535,11 +779,16 @@ static void FullScreenMenu_DrawRows(const struct FullScreenMenu_Scroll *scroll, 
 	const int visibleEnd = FullScreenMenu_VisibleEnd(scroll, numRows);
 	const int layoutRows = FullScreenMenu_ScrollRows(scroll, numRows);
 
+	// Submitted before the highlight so it is emitted after it, on top.
+	FullScreenMenu_DrawScrollbar(scroll->offset, layoutRows, numRows, layoutRows, ot);
+
+	FullScreenMenu_BeginRowDraw(selected);
+
 	for (int i = scroll->offset; i < visibleEnd; i++)
 	{
 		const int y = FullScreenMenu_RowY(i - scroll->offset, layoutRows);
 
-		drawRow(context, i, y, i == selected, ot);
+		FullScreenMenu_CallDrawRow(drawRow, context, i, y, i == selected, ot);
 
 		if (i == selected)
 		{
@@ -620,17 +869,20 @@ static inline void FullScreenMenu_DrawGroupedScreenSized(const char *title, int 
                                                     FullScreenMenu_DrawRow drawRow, const void *context,
                                                     struct GameTracker *gGT, uint32_t *ot)
 {
-	int visibleItems = FULLSCREEN_MENU_MAX_VISIBLE_ROWS * FULLSCREEN_MENU_ROW_SPACING / itemHeight;
+	int visibleItems = FullScreenMenu_GroupedPageItems(itemHeight);
 	if (visibleItems > numItems) { visibleItems = numItems; }
 	int first = selected >= visibleItems ? selected - visibleItems + 1 : 0;
 	int visibleRows = (visibleItems * itemHeight + FULLSCREEN_MENU_ROW_SPACING - 1) / FULLSCREEN_MENU_ROW_SPACING;
 	FullScreenMenu_DrawTitle(title, visibleRows, 0, ot);
+	FullScreenMenu_DrawScrollbar(first, visibleItems, numItems, visibleRows, ot);
+	FullScreenMenu_BeginRowDraw(selected);
 	for (int item = first; item < first + visibleItems; item++)
 	{
 		int y = FullScreenMenu_RowY(0, visibleRows) + (item - first) * itemHeight;
 		for (int subrow = 0; subrow < rowsPerItem; subrow++)
 		{
-			drawRow(context, item * rowsPerItem + subrow, y + subrow * FULLSCREEN_MENU_ROW_SPACING, item == selected, ot);
+			FullScreenMenu_CallDrawRow(drawRow, context, item * rowsPerItem + subrow,
+			                           y + subrow * FULLSCREEN_MENU_ROW_SPACING, item == selected, ot);
 		}
 		if (item == selected)
 		{
@@ -645,8 +897,8 @@ static inline void FullScreenMenu_DrawGroupedScreenSized(const char *title, int 
 // so these edges land above it while the normal frame fill remains behind it.
 static inline void FullScreenMenu_DrawFrameEdges(int numRows, u32 *ot)
 {
-	RECT bounds = {FULLSCREEN_MENU_CONTENT_X - 6, FullScreenMenu_TitleY(numRows) - 4,
-	               FULLSCREEN_MENU_CONTENT_W + 12, FullScreenMenu_Height(numRows)};
+	RECT bounds = {FULLSCREEN_MENU_CONTENT_X - FULLSCREEN_MENU_FRAME_MARGIN, FullScreenMenu_TitleY(numRows) - 4,
+	               FULLSCREEN_MENU_CONTENT_W + 2 * FULLSCREEN_MENU_FRAME_MARGIN, FullScreenMenu_Height(numRows)};
 	Color color;
 	ColorCode_SetPacked(&color, sdata->battleSetup_Color_UI_1);
 	RECT separator = {bounds.x + 3, bounds.y + 6 + data.font_charPixHeight[FONT_BIG], bounds.w - 6, 2};

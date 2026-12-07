@@ -14,9 +14,10 @@ typedef bool (*ConfigParseOverride)(const ConfigEntry *entry, const char *value,
                                     ConfigParseMode mode, bool *result);
 typedef const char *(*ConfigEnumNameOverride)(const ConfigEntry *entry, int value);
 
+// entryRead, when not NULL, receives one flag per entry: whether the file gave it a value.
 ConfigLoadResult NativeConfig_ReadFile(const char *path, void *context, ConfigDestination destination,
                                       const ConfigEntry *entries, int entryCount, ConfigParseMode mode,
-                                      ConfigParseOverride parseOverride);
+                                      ConfigParseOverride parseOverride, bool *entryRead);
 const char *NativeConfig_EnumName(const ConfigEntry *entry, int value);
 bool NativeConfig_WriteValue(FILE *file, const ConfigEntry *entry, const void *value,
                              ConfigEnumNameOverride nameOverride);

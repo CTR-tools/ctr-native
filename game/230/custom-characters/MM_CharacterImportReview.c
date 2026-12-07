@@ -166,12 +166,12 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 		MM_ContentImport_Discard();
 		return;
 	}
-	int direction = (buttons & BTN_LEFT) != 0 ? -1 : 1;
-	bool change = confirm || (buttons & (BTN_LEFT | BTN_RIGHT)) != 0;
+	int direction = FullScreenMenu_ChoiceDirection(buttons);
+	bool change = direction != 0;
 	if (row == CHARACTER_MENU_SELECTOR && change)
 	{
 		int count = (int)NativeContentPatch_CharacterCount();
-		s_characterReviewIndex = (s_characterReviewIndex + count + direction) % count;
+		s_characterReviewIndex = FullScreenMenu_CycleChoice(s_characterReviewIndex, count, direction);
 	}
 	else if (row == CHARACTER_MENU_STATUS && change)
 	{

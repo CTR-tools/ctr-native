@@ -11,7 +11,6 @@ enum
 	CHARACTER_COLOR_CHANNEL_MAX = 255,
 	CHARACTER_COLOR_FINE_STEP = 1,
 	CHARACTER_COLOR_COARSE_STEP = 10,
-	CHARACTER_COLOR_HOLD_DELAY_FRAMES = 15,
 	CHARACTER_COLOR_BITS_PER_CHANNEL = 8,
 	CHARACTER_COLOR_BAR_WIDTH = 96,
 	CHARACTER_COLOR_BAR_HEIGHT = 6,
@@ -64,14 +63,6 @@ void MM_CharacterColor_Close(struct CharacterColorMenu *menu)
 	menu->editing = 0;
 }
 
-// A tap steps at once; a button held past the delay repeats at the options menu's pace.
-static bool CharacterColor_StepDue(const struct CharacterColorMenu *menu, u32 tapped, u32 held, u32 button)
-{
-	if ((tapped & button) != 0) { return true; }
-	return (held & button) != 0 && menu->holdFrames > CHARACTER_COLOR_HOLD_DELAY_FRAMES &&
-	       sdata->frameCounter % FULLSCREEN_MENU_STEP_REPEAT_FRAMES == 0;
-}
-
 static void CharacterColor_UpdateSlider(struct CharacterColorMenu *menu, u32 tapped, u32 held)
 {
 	static const struct
@@ -81,16 +72,10 @@ static void CharacterColor_UpdateSlider(struct CharacterColorMenu *menu, u32 tap
 		int step;
 	} steps[] = {{BTN_LEFT, -1, CHARACTER_COLOR_FINE_STEP}, {BTN_RIGHT, 1, CHARACTER_COLOR_FINE_STEP},
 	             {BTN_L1, -1, CHARACTER_COLOR_COARSE_STEP}, {BTN_R1, 1, CHARACTER_COLOR_COARSE_STEP}};
-	bool anyHeld = false;
 	for (size_t i = 0; i < len(steps); i++)
 	{
-		anyHeld = anyHeld || (held & steps[i].button) != 0;
-	}
-	menu->holdFrames = anyHeld ? menu->holdFrames + 1 : 0;
-	for (size_t i = 0; i < len(steps); i++)
-	{
-		if (CharacterColor_StepDue(menu, tapped, held, steps[i].button) &&
-		    FullScreenMenu_OptionStep(&menu->channel[menu->row], steps[i].direction, 0, CHARACTER_COLOR_CHANNEL_MAX, steps[i].step))
+		if (FullScreenMenu_OptionStepButton(&menu->channel[menu->row], tapped, held, steps[i].button, steps[i].direction,
+		                                    0, CHARACTER_COLOR_CHANNEL_MAX, steps[i].step))
 		{
 			menu->changed = true;
 		}
@@ -176,7 +161,7 @@ static void CharacterColor_DrawRow(const void *context, int row, int y, bool sel
 	const struct CharacterColorMenu *menu = context;
 	static const int labels[CHARACTER_COLOR_MENU_ROWS] = {LNG_EXPANDED_CHARACTERS_COLOR_RED, LNG_EXPANDED_CHARACTERS_COLOR_GREEN,
 	    LNG_EXPANDED_CHARACTERS_COLOR_BLUE, LNG_EXPANDED_CHARACTERS_COLOR_HEX, LNG_EXPANDED_RESTORE_DEFAULTS};
-	ContentMenu_DrawLabel(LANG_GetString(labels[row]), true, y, ot);
+	FullScreenMenu_DrawRowLabelEnabled(LANG_GetString(labels[row]), true, y, ot);
 	if (row < CHARACTER_COLOR_MENU_CHANNELS)
 	{
 		char value[8];
