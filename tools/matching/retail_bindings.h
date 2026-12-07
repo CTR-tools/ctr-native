@@ -46,9 +46,6 @@
 // NOTE(aalhendi): A named view of the same slot keeps address materialization
 // separate in units that also use the numeric CPU-address view above.
 #define GAME_TRACKER_SYMBOLIC                                g_gameTrackerPtr
-#define GAME_POSITION_SUFFIX_INDICES                         ctr_positionSuffixIndices
-#define GAME_BATTLE_SCORE_COLORS                             ctr_battleScoreColors
-#define GAME_HUD_LAYOUTS                                     ctr_hudLayouts
 // NOTE(aalhendi): Retain the page owner separately from the indexed table;
 // unsplit loads otherwise merge these address producers in the HUD loop.
 #define GAME_LOAD_UI_COLOR_TABLE(result) \
@@ -211,8 +208,6 @@
 
 // --- ui-map/retail_symbols.h ---
 #define UI_MAP_COLORS       uiMapColors
-#define UI_MAP_ARROW_POS    uiMapArrowPos
-#define UI_MAP_ARROW_COLORS uiMapArrowColors
 
 
 // --- vehicle/retail_symbols.h ---
@@ -262,24 +257,10 @@ extern volatile u16 *psxSpuRegs asm("data+48468");
 // NOTE(aalhendi): These declarations name existing resident storage. Native
 // accesses the same fields through the canonical Data aggregate.
 extern u32 *ctr_data_ptrColor[NUM_COLORS] asm("data+5072");
-extern s16 ctr_positionSuffixIndices[8] asm("data+23196");
-extern s16 ctr_battleScoreColors[4][4] asm("data+23212");
 extern s16 ctr_data_font_charPixWidth[] asm("data+6592");
 extern s16 ctr_data_font_charPixHeight[] asm("data+6600");
-// NOTE(aalhendi): The owned HUD-layout pointer table is indexed by player count minus one.
-extern struct UiElement2D *ctr_hudLayouts[4] asm("data+22716");
-extern __typeof__(data.trackerAnim1) ctr_data_trackerAnim1 asm("data+22732");
-extern __typeof__(data.trackerAnim2) ctr_data_trackerAnim2 asm("data+22764");
-extern __typeof__(data.trackerTimer) ctr_data_trackerTimer asm("data+22856");
-extern __typeof__(data.trackerDist) ctr_data_trackerDist asm("data+22864");
-extern __typeof__(data.trackerType) ctr_data_trackerType asm("data+22872");
 extern struct AdventureCup ctr_data_AdvCups[5] asm("data+14196");
-extern s16 ctr_data_rankIconsCurr[8] asm("data+22824");
-extern __typeof__(data.rankIconsDesired) ctr_data_rankIconsDesired asm("data+22808");
-extern s16 ctr_data_rankIconsTransitionTimer[8] asm("data+22840");
 extern s16 ctr_data_EndOfRace_Camera_Size[] asm("data+1552");
-extern s32 ctr_data_RelicTime[54] asm("data+22944");
-extern Point ctr_data_speedometerBG_vertData[2][14] asm("data+23244");
 extern s32 ctr_battleCameraHeights[5] asm("data+1588");
 extern s32 ctr_spin360DriverHeights[5] asm("data+1608");
 extern u8 ctr_2pAiSets[LOAD_2P_AI_SET_COUNT][LOAD_2P_AI_SET_RACER_COUNT] asm(RETAIL_2P_AI_SETS_ASM_NAME);
@@ -415,8 +396,6 @@ extern char ctr_cupTrackFormat[9] asm("rdata+5896");
 
 extern __typeof__(data.advCupTrackIDs) ctr_data_advCupTrackIDs asm("data+14084");
 extern __typeof__(data.ArcadeCups) ctr_data_ArcadeCups asm("data+14248");
-extern __typeof__(data.cupPositionPerPlayer) ctr_data_cupPositionPerPlayer asm("data+25508");
-extern __typeof__(data.cupPointsPerPosition) ctr_data_cupPointsPerPosition asm("data+25540");
 
 // --- ui-draw-num/retail_symbols.h ---
 extern u32 *uiNumColors[NUM_COLORS] asm("data+5072");
@@ -427,8 +406,6 @@ extern void uiNumDrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *pr
 
 // --- ui-map/retail_symbols.h ---
 extern u32 *uiMapColors[NUM_COLORS] asm("data+5072");
-extern SVec2 uiMapArrowPos[3] asm("data+23160");
-extern s32 uiMapArrowColors[2][3] asm("data+23172");
 
 // --- vehicle/retail_symbols.h ---
 // NOTE(aalhendi): Share address expressions between C bindings and scheduled assembly.

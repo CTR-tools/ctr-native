@@ -1,5 +1,17 @@
 #include <common.h>
 
+s16 advCupStringIndex[6] CTR_PSX_MATCH_SECTION(".data.advCupStringIndex") = {0xB9, // RED
+                                                                             0xBA, // GREEN
+                                                                             0xBB, // BLUE
+                                                                             0xBC, // YELLOW
+                                                                             0xBD, // PURPLE
+                                                                             0};
+s16 arcadeVsCupStringIndex[6] CTR_PSX_MATCH_SECTION(".data.arcadeVsCupStringIndex") = {0xC0, // WUMPA
+                                                                                       0xC1, // CRYSTAL
+                                                                                       0xC2, // NITRO
+                                                                                       0xC3, // CRASH
+                                                                                       0,    0};
+
 enum UIRaceStartConstants
 {
 	UI_RACE_START_TITLE_EXIT_FRAME = 0x1f,
@@ -50,12 +62,12 @@ void UI_RaceStart_IntroText1P(void)
 	// index is interpreted when selecting its language string below.
 	if ((gameMode & ADVENTURE_CUP) != 0)
 	{
-		textID = ((u16 *)data.advCupStringIndex)[gGT->cup.cupID];
+		textID = ((u16 *)advCupStringIndex)[gGT->cup.cupID];
 		goto title_selected;
 	}
 	if ((gGT->gameMode2 & CUP_ANY_KIND) != 0)
 	{
-		textID = ((u16 *)data.arcadeVsCupStringIndex)[gGT->cup.cupID];
+		textID = ((u16 *)arcadeVsCupStringIndex)[gGT->cup.cupID];
 		goto title_selected;
 	}
 	textID = LNG_ARCADE;

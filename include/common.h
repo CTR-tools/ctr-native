@@ -43,10 +43,9 @@
 
 #define GAME_CHARACTER_METADATA    MetaDataCharacters
 #define GAME_CHARACTER_IDS         g_characterIDs
+#define GAME_HUD_LAYOUTS           g_hudStructPtr
 
-#ifndef GAME_POSITION_SUFFIX_INDICES
-#define GAME_POSITION_SUFFIX_INDICES (data.stringIndexSuffix)
-#define GAME_BATTLE_SCORE_COLORS     (data.battleScoreColor)
+#ifndef GAME_2P_AI_SETS
 #define GAME_2P_AI_SETS              (data.characterIDs_2P_AIs)
 #define GAME_OVERLAY_CALLBACKS       (data.overlayCallbackFuncs)
 #define GAME_LEVEL_METADATA          (data.metaDataLEV)
@@ -65,10 +64,6 @@
 #define GAME_MEMCARD_ICON_CRASH      (data.memcardIcon_CrashHead)
 #define GAME_MEMCARD_ICON_GHOST      (data.memcardIcon_Ghost)
 #define GAME_MEMCARD_ICON_HAND       (data.memcardIcon_PsyqHand)
-#endif
-
-#ifndef GAME_HUD_LAYOUTS
-#define GAME_HUD_LAYOUTS (data.hudStructPtr)
 #endif
 
 #ifndef GAME_LOAD_UI_COLOR_TABLE
@@ -657,6 +652,29 @@ extern char RNG_itemSetRace3[0x14] CTR_PSX_MATCH_SECTION(".data");
 extern char RNG_itemSetRace4[0x14] CTR_PSX_MATCH_SECTION(".data");
 extern char RNG_itemSetBossrace[0x14] CTR_PSX_MATCH_SECTION(".data");
 extern char RNG_itemSetBattleDefault[0x14] CTR_PSX_MATCH_SECTION(".data");
+extern struct UiElement2D hudElements[7 * UI_HUD_SLOT_COUNT] CTR_PSX_MATCH_SECTION(".data");
+extern struct UiElement2D *g_hudStructPtr[4] CTR_PSX_MATCH_SECTION(".data");
+extern s16 trackerAnim1[8 * 2] CTR_PSX_MATCH_SECTION(".data");
+extern s16 trackerAnim2[0xb * 2] CTR_PSX_MATCH_SECTION(".data");
+extern s16 rankIconsDesired[8] CTR_PSX_MATCH_SECTION(".data");
+extern s16 rankIconsCurr[8] CTR_PSX_MATCH_SECTION(".data");
+extern s16 rankIconsTransitionTimer[8] CTR_PSX_MATCH_SECTION(".data");
+extern s16 trackerTimer[4] CTR_PSX_MATCH_SECTION(".data");
+extern s16 trackerDist[4] CTR_PSX_MATCH_SECTION(".data");
+extern s16 trackerType[4] CTR_PSX_MATCH_SECTION(".data");
+extern struct MenuRow rowsRetryExit[3] CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuRetryExit CTR_PSX_MATCH_SECTION(".data");
+extern int RelicTime[3 * 18] CTR_PSX_MATCH_SECTION(".data");
+extern SVec2 uiMapArrowPos[3] CTR_PSX_MATCH_SECTION(".data");
+extern s32 uiMapArrowColors[2][3] CTR_PSX_MATCH_SECTION(".data");
+extern s16 stringIndexSuffix[8] CTR_PSX_MATCH_SECTION(".data");
+extern s16 battleScoreColor[4][4] CTR_PSX_MATCH_SECTION(".data");
+extern Point speedometerBG_vertData[2][14] CTR_PSX_MATCH_SECTION(".data");
+extern struct EndRaceQuipData endRaceQuips CTR_PSX_MATCH_SECTION(".data");
+extern s16 advCupStringIndex[6] CTR_PSX_MATCH_SECTION(".data");
+extern s16 arcadeVsCupStringIndex[6] CTR_PSX_MATCH_SECTION(".data");
+extern int cupPositionPerPlayer[8] CTR_PSX_MATCH_SECTION(".data");
+extern int cupPointsPerPosition[8] CTR_PSX_MATCH_SECTION(".data");
 
 extern s16 CupCompletion_curr[] CTR_PSX_MATCH_SECTION(".data");
 extern s16 CupCompletion_prev[] CTR_PSX_MATCH_SECTION(".data");

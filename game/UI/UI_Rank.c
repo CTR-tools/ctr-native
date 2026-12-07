@@ -1,4 +1,9 @@
 #include <common.h>
+
+s16 rankIconsDesired[8] CTR_PSX_MATCH_SECTION(".data.rankIconsDesired") = {0, 1, 2, 3, 4, 5, 6, 7};
+s16 rankIconsCurr[8] CTR_PSX_MATCH_SECTION(".data.rankIconsCurr") = {0, 1, 2, 3, 4, 5, 6, 7};
+s16 rankIconsTransitionTimer[8] CTR_PSX_MATCH_SECTION(".data.rankIconsTransitionTimer") = {0};
+
 #include <ctr_gte_transfer.h>
 
 enum UIRankConstants
@@ -111,8 +116,8 @@ void UI_DrawRankedDrivers(void)
 		driverIndex = 0;
 		finishFlagMask = ACTION_RACE_FINISHED;
 		driverCursor = (u8 *)initialTracker;
-		initialDesiredCursor = GAME_DATA_NAME(rankIconsDesired);
-		initialTimerCursor = GAME_DATA_NAME(rankIconsTransitionTimer);
+		initialDesiredCursor = rankIconsDesired;
+		initialTimerCursor = rankIconsTransitionTimer;
 		for (; driverIndex < UI_RANK_DRIVER_COUNT; driverCursor += sizeof(struct Driver *), initialDesiredCursor++, driverIndex++, initialTimerCursor++)
 		{
 			struct Driver **driverSlot = (struct Driver **)(driverCursor + offsetof(struct GameTracker, drivers));
@@ -175,8 +180,8 @@ void UI_DrawRankedDrivers(void)
 		driverIndex = 0;
 		positiveTimerFrames = UI_RANK_DAMAGE_TIMER_FRAMES;
 		damageChannels = (u8 *)&damageColors[0];
-		rankCurrCursor = GAME_DATA_NAME(rankIconsCurr);
-		rankDesiredCursor = GAME_DATA_NAME(rankIconsDesired);
+		rankCurrCursor = rankIconsCurr;
+		rankDesiredCursor = rankIconsDesired;
 		rankByteOffset = driverIndex;
 		for (; driverIndex < UI_RANK_DRIVER_COUNT; rankCurrCursor++, rankDesiredCursor++, driverIndex++, rankByteOffset += sizeof(s16))
 		{
@@ -189,7 +194,7 @@ void UI_DrawRankedDrivers(void)
 				b32 isTransitioning;
 				UI_Rank_UpdateDamageColor1P(&GAME_TRACKER->drivers[driverIndex], &damageColors[0].color, damageChannels, driver->damageColorTimer,
 				                            positiveTimerFrames);
-				transitionTimer = (s16 *)((u8 *)GAME_DATA_NAME(rankIconsTransitionTimer) + rankByteOffset);
+				transitionTimer = (s16 *)((u8 *)rankIconsTransitionTimer + rankByteOffset);
 				isTransitioning = *transitionTimer != 0;
 				if (!isTransitioning)
 				{
@@ -201,8 +206,8 @@ void UI_DrawRankedDrivers(void)
 				{
 					// NOTE(aalhendi): Prefer these work registers locally, without
 					// excluding multiplayer packet-copy scratch registers globally.
-					s16 *currBase CTR_PSX_LOCAL_REGISTER_HINT("10") = GAME_DATA_NAME(rankIconsCurr);
-					s16 *desBase CTR_PSX_LOCAL_REGISTER_HINT("11") = GAME_DATA_NAME(rankIconsDesired);
+					s16 *currBase CTR_PSX_LOCAL_REGISTER_HINT("10") = rankIconsCurr;
+					s16 *desBase CTR_PSX_LOCAL_REGISTER_HINT("11") = rankIconsDesired;
 					register s16 *curr CTR_PSX_REGISTER("$20") = (s16 *)((u8 *)currBase + rankByteOffset);
 					register s16 *des CTR_PSX_REGISTER("$19") = (s16 *)((u8 *)desBase + rankByteOffset);
 					CTR_PSX_ORDER_VALUES(currBase, curr);
@@ -263,7 +268,7 @@ void UI_DrawRankedDrivers(void)
 			positiveTimerFrames = UI_RANK_DAMAGE_TIMER_FRAMES;
 			damageChannels = (u8 *)&damageColors[1];
 			characterMetadata = GAME_CHARACTER_METADATA;
-			trackIconX = &GAME_DATA_NAME(rankIconsTransitionTimer)[0];
+			trackIconX = &rankIconsTransitionTimer[0];
 			characterByteOffset = 0;
 			driverByteOffset = 0;
 			do

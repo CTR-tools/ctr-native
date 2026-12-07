@@ -5,7 +5,7 @@
 
 // NOTE(aalhendi): Overlay 223 addresses resident EXE state absolutely rather
 // than through gp. Keep those artifact bindings out of shared layout headers.
-extern s32 rr_relicTimes[18][3] asm("data+22944");
+extern s32 rr_relicTimes[18][3] asm("RelicTime");
 
 // NOTE(aalhendi): These declarations preserve the retail callers' argument
 // layout without imposing it on the native renderer interfaces.

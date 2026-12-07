@@ -53,10 +53,8 @@ extern struct RectMenu menu222_2P;
 // NOTE(aalhendi): The matching build overrides these defaults through its
 // private retail-symbol header. Native code reaches the same state through the
 // canonical aggregates.
-#ifndef gameHudStructs
-#define gameHudStructs    (data.hudStructPtr)
-#define gameMenuRetryExit (data.menuRetryExit)
-#endif
+#define gameHudStructs    (g_hudStructPtr)
+#define gameMenuRetryExit (menuRetryExit)
 
 void AA_EndEvent_DrawMenu(void)
 {

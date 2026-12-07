@@ -39,7 +39,7 @@ void UI_CupStandings_FinalizeCupRanks(void)
 	if (i < numDrivers)
 	{
 		register const s32 *leadingPositions CTR_PSX_REGISTER("$7");
-		leadingPositions = data.cupPositionPerPlayer;
+		leadingPositions = cupPositionPerPlayer;
 		CTR_PSX_OBSERVE_VALUE(leadingPositions);
 		topScore = gGT->cup.points[leadingPositions[0]];
 		for (; i < numDrivers; i++)
@@ -60,7 +60,7 @@ void UI_CupStandings_FinalizeCupRanks(void)
 		s32 previousRankValue;
 
 		rankGT = GAME_TRACKER;
-		positions = data.cupPositionPerPlayer;
+		positions = cupPositionPerPlayer;
 		for (i = rankSlot; i < tiedTopCount + 1; i++)
 		{
 			struct Driver *driver;
@@ -161,7 +161,7 @@ void UI_CupStandings_UpdateCupRanks(void)
 			} while (driverIndex >= 0);
 		}
 
-		positions = data.cupPositionPerPlayer;
+		positions = cupPositionPerPlayer;
 		CTR_PSX_FORGET_VALUE(rankSlot);
 		CTR_PSX_FORGET_VALUE(positions);
 		positions[rankSlot] = (s16)bestIndex;

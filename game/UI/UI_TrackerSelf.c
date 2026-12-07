@@ -1,4 +1,16 @@
 #include <common.h>
+
+s16 trackerAnim1[8 * 2] CTR_PSX_MATCH_SECTION(".data.trackerAnim1") = {
+    0x1000, 0x1000, 0xe66, 0x10cc, 0xccc, 0x1199, 0x10d3, 0xe66, 0x14d9, 0xb33, 0x13b1, 0x12b5, 0x1000, 0x1a38, 0x8bb, 0x1063,
+};
+s16 trackerAnim2[0xb * 2] CTR_PSX_MATCH_SECTION(".data.trackerAnim2") = {
+    0xd09, 0x199,  0x1a12, 0x199,  0x2000, 0x199,  0x2000, 0x199,  0x2000, 0x199, 0x2000,
+    0x555, 0x2000, 0xc44,  0x2000, 0x1000, 0x2000, 0x1000, 0x1692, 0x13f8, 0xccc, 0x1666,
+};
+s16 trackerTimer[4] CTR_PSX_MATCH_SECTION(".data.trackerTimer") = {0};
+s16 trackerDist[4] CTR_PSX_MATCH_SECTION(".data.trackerDist") = {0};
+s16 trackerType[4] CTR_PSX_MATCH_SECTION(".data.trackerType") = {0};
+
 #include <ctr_gte_matrix.h>
 #include <ctr_gte_transfer.h>
 
@@ -59,7 +71,7 @@ static inline void *UITracker_Reserve(u32 size)
 
 static inline s16 *UITracker_TimerSlot(u32 index)
 {
-	s16 *base = GAME_DATA_NAME(trackerTimer);
+	s16 *base = trackerTimer;
 	return &base[index];
 }
 
@@ -113,20 +125,20 @@ void UI_TrackerSelf(struct Driver *driver)
 	driverID = d->driverID;
 	// NOTE(aalhendi): Retain this initialized ID copy across GCC's copy forwarding.
 	CTR_PSX_KEEP_VALUE(driverID);
-	if ((trackerTh != 0) || (GAME_DATA_NAME(trackerTimer)[driverID] != 0))
+	if ((trackerTh != 0) || (trackerTimer[driverID] != 0))
 	{
 		warpballDist = 0;
 		if (trackerTh != 0)
 		{
-			s16 *trackerAnim = GAME_DATA_NAME(trackerAnim1);
-			animationPair = UITracker_AnimationPair(trackerAnim, GAME_DATA_NAME(trackerTimer)[driverID]);
+			s16 *trackerAnim = trackerAnim1;
+			animationPair = UITracker_AnimationPair(trackerAnim, trackerTimer[driverID]);
 			x = (s16)CTR_ReadU16AlignedLE(animationPair);
 			y = (s16)CTR_ReadU16AlignedLE(animationPair + sizeof(s16));
 		}
 		else
 		{
-			s16 *trackerAnim = GAME_DATA_NAME(trackerAnim2);
-			animationPair = UITracker_AnimationPair(trackerAnim, GAME_DATA_NAME(trackerTimer)[driverID]);
+			s16 *trackerAnim = trackerAnim2;
+			animationPair = UITracker_AnimationPair(trackerAnim, trackerTimer[driverID]);
 			x = (s16)CTR_ReadU16AlignedLE(animationPair);
 			y = (s16)CTR_ReadU16AlignedLE(animationPair + sizeof(s16));
 		}
@@ -150,8 +162,8 @@ void UI_TrackerSelf(struct Driver *driver)
 		*timerSlot = resetTimer;
 	UpdateTrackerState:
 		d->thTrackingMe = trackerTh;
-		if (GAME_DATA_NAME(trackerTimer)[driverID] != 0)
-			GAME_DATA_NAME(trackerTimer)[driverID]--;
+		if (trackerTimer[driverID] != 0)
+			trackerTimer[driverID]--;
 		projection.position.x = (s16)d->instSelf->matrix.t[0];
 		projection.position.y = (s16)d->instSelf->matrix.t[1];
 		projection.position.z = (s16)d->instSelf->matrix.t[2];
@@ -169,7 +181,7 @@ void UI_TrackerSelf(struct Driver *driver)
 			trackerObject = d->thTrackingMe->object;
 			missileDist = VehCalc_FastSqrt(trackerObject->distanceToTarget, 0) / UI_TRACKER_DISTANCE_DISPLAY_DIVISOR;
 			trackerDistance = missileDist;
-			GAME_DATA_NAME(trackerDist)[driverID] = trackerDistance;
+			trackerDist[driverID] = trackerDistance;
 			if (missileDist > UI_TRACKER_BEEP_DIST_MID_MAX)
 				beepRate = UI_TRACKER_BEEP_RATE_FAR;
 			else if (missileDist > UI_TRACKER_BEEP_DIST_NEAR_MAX)
@@ -200,16 +212,16 @@ void UI_TrackerSelf(struct Driver *driver)
 				// Wrap a warpball behind the driver through the remaining lap distance.
 				if (warpballDist < 0)
 					warpballDist += lapLength;
-				GAME_DATA_NAME(trackerType)[driverID] = UI_TRACKER_TYPE_WARPBALL;
+				trackerType[driverID] = UI_TRACKER_TYPE_WARPBALL;
 			}
 			else
-				GAME_DATA_NAME(trackerType)[driverID] = UI_TRACKER_TYPE_MISSILE;
+				trackerType[driverID] = UI_TRACKER_TYPE_MISSILE;
 		}
 		else
-			trackerDistance = GAME_DATA_NAME(trackerDist)[driverID];
+			trackerDistance = trackerDist[driverID];
 		if (warpballDist < UI_TRACKER_WARPBALL_DRAW_DIST_MAX)
 		{
-			s16 *typeBase = GAME_DATA_NAME(trackerType);
+			s16 *typeBase = trackerType;
 			side = 0;
 			packetViewport = driverID;
 			typeSlot = &typeBase[packetViewport];
@@ -323,5 +335,5 @@ void UI_TrackerSelf(struct Driver *driver)
 		}
 	}
 	else
-		GAME_DATA_NAME(trackerType)[driverID] = UI_TRACKER_TYPE_MISSILE;
+		trackerType[driverID] = UI_TRACKER_TYPE_MISSILE;
 }

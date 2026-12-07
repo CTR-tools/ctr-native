@@ -802,7 +802,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_DOOR_NAME               R232.s_door
 #define AH_KEY_NAME                R232.s_key
 #define AH_MAP_ARROW_DRAWN         D232.mapPriorityArrowDrawn
-#define AH_HUD_LAYOUTS             data.hudStructPtr
 #define AH_MASK_CAM_POS_START      D232.maskCamPosStart
 #define AH_MASK_CAM_ROT_START      D232.maskCamRotStart
 #define AH_MASK_FRAME_CURR         D232.maskFrameCurr

@@ -1,5 +1,8 @@
 #include <common.h>
 
+int cupPositionPerPlayer[8] CTR_PSX_MATCH_SECTION(".data.cupPositionPerPlayer") = {0, 1, 2, 3, 4, 5, 6, 7};
+int cupPointsPerPosition[8] CTR_PSX_MATCH_SECTION(".data.cupPointsPerPosition") = {9, 6, 3, 1, 0, 0, 0, 0};
+
 enum
 {
 	UI_CUP_STANDINGS_MENU_READY_END_OPTIONS = 1,
@@ -89,7 +92,7 @@ static inline u32 *UI_CupStandings_ProgressWord(struct GameProgress *progress, s
 #define UI_CupStandings_PublishRanks(loopIndex)                            \
 	{                                                                      \
 		struct GameTracker *tracker = GAME_TRACKER;                        \
-		s32 *ranks = &GAME_DATA_NAME(cupPositionPerPlayer)[0];             \
+		s32 *ranks = &cupPositionPerPlayer[0];                             \
 		for (; (loopIndex) < UI_CUP_STANDINGS_DRIVER_SLOTS; (loopIndex)++) \
 		{                                                                  \
 			struct Driver *driver = tracker->drivers[ranks[(loopIndex)]];  \
@@ -345,7 +348,7 @@ void UI_CupStandings_InputAndDraw(void)
 				else
 				{
 					// get driver in order of cup rank (for collection of tracks)
-					s32 *cupRanks = GAME_DATA_NAME(cupPositionPerPlayer);
+					s32 *cupRanks = cupPositionPerPlayer;
 					CTR_PSX_KEEP_VALUE(cupRanks);
 					d = GAME_TRACKER->drivers[cupRanks[i]];
 				}
@@ -381,7 +384,7 @@ void UI_CupStandings_InputAndDraw(void)
 						}
 						else
 						{
-							awardedPoints = GAME_DATA_NAME(cupPointsPerPosition)[i];
+							awardedPoints = cupPointsPerPosition[i];
 							pointTextOut = pointsText;
 						}
 
@@ -393,7 +396,7 @@ void UI_CupStandings_InputAndDraw(void)
 					else
 					{
 						// The amount of points that each player has, in a cup
-						s32 *cupRanks = GAME_DATA_NAME(cupPositionPerPlayer);
+						s32 *cupRanks = cupPositionPerPlayer;
 						CTR_PSX_KEEP_VALUE(cupRanks);
 						sprintf(pointTextOut, s_longInt, CTR_PRINTF_PSX_LONG(GAME_TRACKER->cup.points[cupRanks[i]]));
 					}
@@ -496,7 +499,7 @@ void UI_CupStandings_InputAndDraw(void)
 					// NOTE(aalhendi): Retain the tracker input before establishing the scoring-table cursor.
 					CTR_PSX_KEEP_VALUE(botAwardInput);
 					i = 0;
-					botPoints = GAME_DATA_NAME(cupPointsPerPosition);
+					botPoints = cupPointsPerPosition;
 					botAwardTracker = botAwardInput;
 					for (; i < UI_CUP_STANDINGS_DRIVER_SLOTS; i++)
 					{
@@ -659,7 +662,7 @@ void UI_CupStandings_InputAndDraw(void)
 						Podium_InitModels(GAME_TRACKER);
 
 						// If player 1 won the cup
-						if (GAME_DATA_NAME(cupPositionPerPlayer)[0] == GAME_TRACKER->drivers[0]->driverID)
+						if (cupPositionPerPlayer[0] == GAME_TRACKER->drivers[0]->driverID)
 						{
 							s32 currentGemBit = ADV_REWARD_FIRST_GEM + GAME_TRACKER->cup.cupID;
 							u32 *rewardsSet = GAME_ADV_PROGRESS.rewards;

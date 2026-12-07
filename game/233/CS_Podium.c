@@ -525,7 +525,7 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	prize->posStart.z = podiumPos->z + (s16)offsetZ;
 	prize->targetScreenPos.z = PODIUM_PRIZE_DEFAULT_TARGET_Z;
 
-	hud = data.hudStructPtr[0];
+	hud = g_hudStructPtr[0];
 	switch (prizeModel)
 	{
 	case STATIC_RELIC:

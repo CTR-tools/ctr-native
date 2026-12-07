@@ -58,7 +58,7 @@ global_variable const char s_countdownFormat223[4] = "-%d";
 global_variable Color s_highScoreIconColor223;
 
 #ifndef RR_RELIC_TIMES
-#define RR_RELIC_TIMES ((s32(*)[RR_RELIC_TIERS])data.RelicTime)
+#define RR_RELIC_TIMES ((s32(*)[RR_RELIC_TIERS])RelicTime)
 #endif
 
 #ifndef RR_DRAW_POLY_GT4
@@ -672,7 +672,7 @@ skip_new_high_score:
 		if ((AnyPlayerTap & RR_CONFIRM_BUTTON_MASK) != 0)
 		{
 			RECTMENU_ClearInput();
-			RECTMENU_Show(&data.menuRetryExit);
+			RECTMENU_Show(&menuRetryExit);
 
 			// record that you have pressed X to continue
 			menuReadyToPass |= RR_MENU_READY_FLAG;

@@ -679,7 +679,7 @@ void AH_Map_Main(void)
 	driverIconCounter = 0;
 	HudAndDebugFlags &= ~AH_MAP_HUD_AND_DEBUG_SPEEDOMETER;
 	advDriver = gGT->drivers[0];
-	hud = AH_HUD_LAYOUTS[playerCount - 1];
+	hud = g_hudStructPtr[playerCount - 1];
 	map = NULL;
 
 	raceFlagState = RaceFlag_GetCanDraw();

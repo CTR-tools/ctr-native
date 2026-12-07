@@ -1,5 +1,14 @@
 #include <common.h>
 
+s16 stringIndexSuffix[8] CTR_PSX_MATCH_SECTION(".data.stringIndexSuffix") = {// st, nd, rd, th, th, th...
+                                                                             0x19, 0x1A, 0x1B, 0x1C, 0x1C, 0x1C, 0x1C, 0x1C};
+s16 battleScoreColor[4][4] CTR_PSX_MATCH_SECTION(".data.battleScoreColor") = {
+    {1, 0, 0, 0},
+    {0x8001, 0x8001, 0, 0},
+    {0x8001, 0x8001, 0x8001, 0x8001},
+    {0x8001, 0x8001, 0x8001, 0x8001},
+};
+
 enum
 {
 	UI_POS_SUFFIX_BIG_NUM_Z_BASE = 0x100,
@@ -26,11 +35,11 @@ void UI_DrawPosSuffix(s16 posX, s16 posY, struct Driver *d, s16 flags)
 		// Get the battle team's finishing position.
 		suffixIndex = gGT->battleSetup.finishedRankOfEachTeam[d->BattleHUD.teamID];
 		CTR_PSX_OBSERVE_VALUE(gGT);
-		suffixIndex = GAME_POSITION_SUFFIX_INDICES[suffixIndex];
+		suffixIndex = stringIndexSuffix[suffixIndex];
 	}
 	else
 	{
-		suffixIndex = GAME_POSITION_SUFFIX_INDICES[d->driverRank];
+		suffixIndex = stringIndexSuffix[d->driverRank];
 	}
 
 	// NOTE(aalhendi): Finish the string lookup before preparing the narrow font arguments.
@@ -83,13 +92,13 @@ void UI_DrawBattleScores(s32 posX, s32 posY, struct Driver *d)
 {
 	char string[UI_BATTLE_SCORE_STRING_BUFFER_SIZE];
 	// NOTE(aalhendi): The packed halfword palette uses offset-first address addition.
-	register s16 *colors CTR_PSX_REGISTER("$4") = (s16 *)GAME_BATTLE_SCORE_COLORS;
+	register s16 *colors CTR_PSX_REGISTER("$4") = (s16 *)battleScoreColor;
 	struct GameTracker *gGT = GAME_TRACKER;
 	register u32 colorOffset CTR_PSX_REGISTER("$3") = d->driverID * sizeof(s16);
 	register s16 *colorEntry CTR_PSX_REGISTER("$3");
 	register u32 color CTR_PSX_REGISTER("$18");
 	u32 mode;
-	colorOffset += (gGT->numPlyrCurrGame - 1) * sizeof(GAME_BATTLE_SCORE_COLORS[0]);
+	colorOffset += (gGT->numPlyrCurrGame - 1) * sizeof(battleScoreColor[0]);
 	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(colorEntry, colors, colorOffset);
 	color = (u16)*colorEntry;
 	mode = gGT->gameMode1;

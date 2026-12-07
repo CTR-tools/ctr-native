@@ -1,9 +1,10 @@
 #include <common.h>
 
+SVec2 uiMapArrowPos[3] CTR_PSX_MATCH_SECTION(".data.uiMapArrowPos") = {{0, 0xFFF8}, {0xFFF8, 8}, {8, 8}};
+s32 uiMapArrowColors[2][3] CTR_PSX_MATCH_SECTION(".data.uiMapArrowColors") = {{0xFFFF, 0xFF, 0xFF}, {0xFFFF80, 0xFF, 0xFF}};
+
 #ifndef UI_MAP_COLORS
-#define UI_MAP_COLORS       data.ptrColor
-#define UI_MAP_ARROW_POS    data.playerIconAdvMap.pos
-#define UI_MAP_ARROW_COLORS data.playerIconAdvMap.colors
+#define UI_MAP_COLORS data.ptrColor
 #endif
 
 enum UIMapConstants
@@ -212,8 +213,8 @@ void UI_Map_DrawAdvPlayer(struct UIMap *map, const s32 worldPos[3], s32 unused1,
 
 	UI_Map_GetIconPos(map, &posX, &posY);
 
-	AH_Map_HubArrow((s16)posX, (s16)posY, UI_MAP_ARROW_POS, (char *)&UI_MAP_ARROW_COLORS + ((GAME_TRACKER->timer & 2) ? sizeof(UI_MAP_ARROW_COLORS[0]) : 0),
-	                (s16)scale, (s16)rot);
+	AH_Map_HubArrow((s16)posX, (s16)posY, uiMapArrowPos, (char *)&uiMapArrowColors + ((GAME_TRACKER->timer & 2) ? sizeof(uiMapArrowColors[0]) : 0), (s16)scale,
+	                (s16)rot);
 
 	return;
 }

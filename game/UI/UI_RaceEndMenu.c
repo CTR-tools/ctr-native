@@ -1,5 +1,21 @@
 #include <common.h>
 
+struct MenuRow rowsRetryExit[3] CTR_PSX_MATCH_SECTION(".data.rowsRetryExit") = {
+    {0x4, 0, 1, 0, 0}, // Retry
+    {0xD, 0, 1, 1, 1}, // Exit To Map
+    {-1, 0, 0, 0, 0}   // NULL
+};
+struct RectMenu menuRetryExit CTR_PSX_MATCH_SECTION(".data.menuRetryExit") = {
+    .stringIndexTitle = RECTMENU_STRING_NONE,
+    .posX_curr = 0x100,
+    .posY_curr = 0xB4,
+    .unk1 = 0,
+    .state = RECTMENU_STATE_CENTERED,
+    .rows = &rowsRetryExit[0],
+    .funcPtr = UI_RaceEnd_MenuProc,
+    .drawStyle = 4,
+};
+
 s32 framesSinceRaceEnded CTR_PSX_MATCH_SECTION(".sdata.framesSinceRaceEnded") = 0;
 s16 numIconsEOR CTR_PSX_MATCH_SECTION(".sdata.numIconsEOR") = 1;
 

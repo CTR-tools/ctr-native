@@ -1,5 +1,40 @@
 #include <common.h>
 
+Point speedometerBG_vertData[2][14] CTR_PSX_MATCH_SECTION(".data.speedometerBG_vertData") = {
+    {
+        {.x = -65, .y = 16},
+        {.x = -54, .y = 13},
+        {.x = -70, .y = 0},
+        {.x = -58, .y = 0},
+        {.x = -65, .y = -16},
+        {.x = -54, .y = -13},
+        {.x = -50, .y = -29},
+        {.x = -42, .y = -24},
+        {.x = -25, .y = -39},
+        {.x = -21, .y = -32},
+        {.x = 0, .y = -42},
+        {.x = 0, .y = -35},
+        {.x = 25, .y = -39},
+        {.x = 21, .y = -32},
+    },
+    {
+        {.x = -65, .y = 16},
+        {.x = -48, .y = 11},
+        {.x = -70, .y = 0},
+        {.x = -51, .y = 0},
+        {.x = -65, .y = -16},
+        {.x = -48, .y = -11},
+        {.x = -50, .y = -29},
+        {.x = -37, .y = -21},
+        {.x = -25, .y = -39},
+        {.x = -18, .y = -29},
+        {.x = 0, .y = -42},
+        {.x = 0, .y = -31},
+        {.x = 25, .y = -39},
+        {.x = 18, .y = -29},
+    },
+};
+
 void UI_DrawSpeedNeedle(s16 posX, s16 posY, struct Driver *driver)
 {
 	s32 minScale = 0;
@@ -187,7 +222,7 @@ void UI_DrawSpeedBG(s16 posX, s16 posY, struct Driver *driver)
 
 	enum
 	{
-		pointCount = (s32)(sizeof(GAME_DATA_NAME(speedometerBG_vertData)) / (sizeof(Point) * 2)),
+		pointCount = (s32)(sizeof(speedometerBG_vertData) / (sizeof(Point) * 2)),
 		gouraudQuadCode = (RenderCode_Polygon << 5) | (1 << 4) | (1 << 3)
 	};
 	const s16 xOffset = 480;
@@ -208,8 +243,8 @@ void UI_DrawSpeedBG(s16 posX, s16 posY, struct Driver *driver)
 		for (i = 0; i < pointCount; i += 2)
 		{
 			s32 nextIndex = i + 1;
-			Point *first = &GAME_DATA_NAME(speedometerBG_vertData)[1][i];
-			Point *second = &GAME_DATA_NAME(speedometerBG_vertData)[1][nextIndex];
+			Point *first = &speedometerBG_vertData[1][i];
+			Point *second = &speedometerBG_vertData[1][nextIndex];
 			CTR_Box_DrawWirePrims(first->x + xOffset, first->y + yOffset, second->x + xOffset, second->y + yOffset, 0xff, 0xff, 0xff,
 			                      GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 			CTR_Box_DrawWirePrims(first->x + xOffset + 1, first->y + yOffset + 1, second->x + xOffset + 1, second->y + yOffset + 1, 0, 0, 0,
@@ -223,16 +258,16 @@ void UI_DrawSpeedBG(s16 posX, s16 posY, struct Driver *driver)
 		{
 			PolyG4 *p;
 			u32 colorBottom, colorTop;
-			Point *bottomLeft = &GAME_DATA_NAME(speedometerBG_vertData)[0][i];
+			Point *bottomLeft = &speedometerBG_vertData[0][i];
 			s32 topLeftIndex = i + 2;
-			Point *topLeft = &GAME_DATA_NAME(speedometerBG_vertData)[0][topLeftIndex];
+			Point *topLeft = &speedometerBG_vertData[0][topLeftIndex];
 			CTR_Box_DrawWirePrims(bottomLeft->x + xOffset, bottomLeft->y + yOffset, topLeft->x + xOffset, topLeft->y + yOffset, 0xff, 0xff, 0xff,
 			                      GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 			{
 				s32 bottomRightIndex = i + 1;
-				Point *bottomRight = &GAME_DATA_NAME(speedometerBG_vertData)[0][bottomRightIndex];
+				Point *bottomRight = &speedometerBG_vertData[0][bottomRightIndex];
 				s32 topRightIndex = i + 3;
-				Point *topRight = &GAME_DATA_NAME(speedometerBG_vertData)[0][topRightIndex];
+				Point *topRight = &speedometerBG_vertData[0][topRightIndex];
 				CTR_Box_DrawWirePrims(bottomRight->x + xOffset, bottomRight->y + yOffset, topRight->x + xOffset, topRight->y + yOffset, 0xff, 0xff, 0xff,
 				                      GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 				CTR_Box_DrawWirePrims(bottomLeft->x + xOffset + 1, bottomLeft->y + yOffset + 1, topLeft->x + xOffset + 1, topLeft->y + yOffset + 1, 0, 0, 0,
@@ -283,14 +318,14 @@ void UI_DrawSpeedBG(s16 posX, s16 posY, struct Driver *driver)
 			ColorCode_SetPacked(&p->v[1].color, colorBottom | ((u32)gouraudQuadCode << 24));
 			ColorCode_SetPacked(&p->v[2].color, colorTop | ((u32)gouraudQuadCode << 24));
 			ColorCode_SetPacked(&p->v[3].color, colorTop | ((u32)gouraudQuadCode << 24));
-			p->v[0].pos.x = GAME_DATA_NAME(speedometerBG_vertData)[0][i + 0].x + xOffset;
-			p->v[0].pos.y = GAME_DATA_NAME(speedometerBG_vertData)[0][i + 0].y + yOffset;
-			p->v[1].pos.x = GAME_DATA_NAME(speedometerBG_vertData)[0][i + 1].x + xOffset;
-			p->v[1].pos.y = GAME_DATA_NAME(speedometerBG_vertData)[0][i + 1].y + yOffset;
-			p->v[2].pos.x = GAME_DATA_NAME(speedometerBG_vertData)[0][i + 2].x + xOffset;
-			p->v[2].pos.y = GAME_DATA_NAME(speedometerBG_vertData)[0][i + 2].y + yOffset;
-			p->v[3].pos.x = GAME_DATA_NAME(speedometerBG_vertData)[0][i + 3].x + xOffset;
-			p->v[3].pos.y = GAME_DATA_NAME(speedometerBG_vertData)[0][i + 3].y + yOffset;
+			p->v[0].pos.x = speedometerBG_vertData[0][i + 0].x + xOffset;
+			p->v[0].pos.y = speedometerBG_vertData[0][i + 0].y + yOffset;
+			p->v[1].pos.x = speedometerBG_vertData[0][i + 1].x + xOffset;
+			p->v[1].pos.y = speedometerBG_vertData[0][i + 1].y + yOffset;
+			p->v[2].pos.x = speedometerBG_vertData[0][i + 2].x + xOffset;
+			p->v[2].pos.y = speedometerBG_vertData[0][i + 2].y + yOffset;
+			p->v[3].pos.x = speedometerBG_vertData[0][i + 3].x + xOffset;
+			p->v[3].pos.y = speedometerBG_vertData[0][i + 3].y + yOffset;
 			{
 				ot = GAME_TRACKER->pushBuffer_UI.ptrOT;
 				p->tag.self = *ot | (((sizeof(*p) - sizeof(Tag)) / sizeof(u32)) << 24);
@@ -326,18 +361,18 @@ void UI_DrawSpeedBG(s16 posX, s16 posY, struct Driver *driver)
 
 			{
 				s32 pointIndex = i + 1;
-				Point *point = &GAME_DATA_NAME(speedometerBG_vertData)[0][pointIndex];
+				Point *point = &speedometerBG_vertData[0][pointIndex];
 				p->p.v[0].pos.x = point->x + xOffset;
 				p->p.v[0].pos.y = point->y + yOffset;
 			}
 			{
 				s32 pointIndex = i + 3;
-				Point *point = &GAME_DATA_NAME(speedometerBG_vertData)[0][pointIndex];
+				Point *point = &speedometerBG_vertData[0][pointIndex];
 				p->p.v[1].pos.x = point->x + xOffset;
 				p->p.v[1].pos.y = point->y + yOffset;
 			}
-			p->p.v[2].pos.x = GAME_DATA_NAME(speedometerBG_vertData)[0][pointCount - 1].x + xOffset;
-			p->p.v[2].pos.y = GAME_DATA_NAME(speedometerBG_vertData)[0][1].y + yOffset;
+			p->p.v[2].pos.x = speedometerBG_vertData[0][pointCount - 1].x + xOffset;
+			p->p.v[2].pos.y = speedometerBG_vertData[0][1].y + yOffset;
 
 			p->t.tag.bits.size = (sizeof(*p) - sizeof(Tag)) / sizeof(u32);
 			primCode.code = (RenderCode_Polygon << 5) | (1 << 4) | (1 << 1);

@@ -1,5 +1,15 @@
 #include <common.h>
 
+int RelicTime[3 * 18] CTR_PSX_MATCH_SECTION(".data.RelicTime") = {
+    // one row per track,
+    // sapphire, gold, plat
+    0x00013ec0, 0x000102c0, 0x0000c6c0, 0x00014a00, 0x00010a40, 0x0000ca80, 0x00015180, 0x0000ff00, 0x0000a8c0, 0x000120c0, 0x0000f3c0,
+    0x0000c300, 0x00012c00, 0x0000e880, 0x0000a140, 0x00016080, 0x000102c0, 0x00009d80, 0x00011940, 0x0000f3c0, 0x0000ce40, 0x0002b5c0,
+    0x00024180, 0x0001c980, 0x00015cc0, 0x0000f3c0, 0x00008ac0, 0x0001af40, 0x00018600, 0x00015900, 0x00024540, 0x0001d100, 0x00015900,
+    0x0001fa40, 0x00016080, 0x0000c6c0, 0x0002a300, 0x00023dc0, 0x0001d4c0, 0x0002e2c0, 0x00029400, 0x00024180, 0x00016440, 0x00010e00,
+    0x0000b7c0, 0x00034bc0, 0x0002f580, 0x00029b80, 0x0001af40, 0x000189c0, 0x00017700, 0x000189c0, 0x00015900, 0x00012840,
+};
+
 char s_crystal1[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_crystal1") = "crystal1";
 char s_fruitdisp[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_fruitdisp") = "fruitdisp";
 char s_timebox1[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_timebox1") = "timebox1";
@@ -416,16 +426,16 @@ InitRankIcons:
 		// NOTE(aalhendi): PSX low-memory reads are non-fatal for unused driver slots.
 		if (gGT->drivers[i] == NULL)
 		{
-			GAME_DATA_NAME(rankIconsCurr)[i] = 0;
+			rankIconsCurr[i] = 0;
 		}
 		else
 #endif
 		{
-			GAME_DATA_NAME(rankIconsCurr)[i] = gGT->drivers[i]->driverRank;
+			rankIconsCurr[i] = gGT->drivers[i]->driverRank;
 		}
 		if (1 < gGT->numPlyrCurrGame)
 		{
-			GAME_DATA_NAME(rankIconsTransitionTimer)[i] = UI_INSTANCE_RANK_TRANSITION_FRAMES;
+			rankIconsTransitionTimer[i] = UI_INSTANCE_RANK_TRANSITION_FRAMES;
 		}
 	}
 	if ((GAME_TRACKER->gameMode1 & RELIC_RACE) == 0)
@@ -451,16 +461,14 @@ InitRankIcons:
 		relicType = CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_SAPPHIRE_RELIC);
 	}
 	// Relic thresholds are signed; select this track's entry for each digit.
-	relicTime_1min = (GAME_DATA_NAME(RelicTime) + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_MINUTE;
-	relicTime_10sec =
-	    ((GAME_DATA_NAME(RelicTime) + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_10_SECONDS) %
-	    UI_INSTANCE_SECONDS_TENS_DIGIT_BASE;
-	relicTime_1sec = ((GAME_DATA_NAME(RelicTime) + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_SECOND) %
+	relicTime_1min = (RelicTime + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_MINUTE;
+	relicTime_10sec = ((RelicTime + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_10_SECONDS) %
+	                  UI_INSTANCE_SECONDS_TENS_DIGIT_BASE;
+	relicTime_1sec = ((RelicTime + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_SECOND) %
 	                 UI_INSTANCE_DECIMAL_DIGIT_BASE;
-	relicTime_10ms =
-	    ((GAME_DATA_NAME(RelicTime) + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_TENTH_SECOND) %
-	    UI_INSTANCE_DECIMAL_DIGIT_BASE;
-	relicTime_1ms = (((GAME_DATA_NAME(RelicTime) + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] * UI_INSTANCE_RELIC_HUNDREDTH_SCALE) /
+	relicTime_10ms = ((RelicTime + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_TENTH_SECOND) %
+	                 UI_INSTANCE_DECIMAL_DIGIT_BASE;
+	relicTime_1ms = (((RelicTime + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] * UI_INSTANCE_RELIC_HUNDREDTH_SCALE) /
 	                 UI_INSTANCE_RELIC_TIME_UNITS_PER_SECOND) %
 	                UI_INSTANCE_DECIMAL_DIGIT_BASE;
 }

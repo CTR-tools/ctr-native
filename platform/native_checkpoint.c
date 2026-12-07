@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            27u
+#define NATIVE_CHECKPOINT_VERSION            28u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -497,6 +497,15 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {s_timeString_empty, (u32)sizeof(s_timeString_empty), NATIVE_CHECKPOINT_FOURCC('T', 'S', 'T', 'R')},
     {g_nativeRenderBucketScratch, (u32)sizeof(g_nativeRenderBucketScratch), NATIVE_CHECKPOINT_FOURCC('R', 'B', 'S', 'C')},
     {g_characterIDs, (u32)sizeof(g_characterIDs), NATIVE_CHECKPOINT_FOURCC('C', 'I', 'D', 'S')},
+    {rankIconsDesired, (u32)sizeof(rankIconsDesired), 0u},
+    {rankIconsCurr, (u32)sizeof(rankIconsCurr), 0u},
+    {rankIconsTransitionTimer, (u32)sizeof(rankIconsTransitionTimer), 0u},
+    {trackerTimer, (u32)sizeof(trackerTimer), 0u},
+    {trackerDist, (u32)sizeof(trackerDist), 0u},
+    {trackerType, (u32)sizeof(trackerType), 0u},
+    {&menuRetryExit, (u32)sizeof(menuRetryExit), NATIVE_CHECKPOINT_FOURCC('R', 'T', 'R', 'Y')},
+    {&endRaceQuips, (u32)sizeof(endRaceQuips), NATIVE_CHECKPOINT_FOURCC('Q', 'U', 'I', 'P')},
+    {cupPositionPerPlayer, (u32)sizeof(cupPositionPerPlayer), 0u},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -1756,7 +1765,6 @@ internal void NativeCheckpoint_RelocateDataPointers(const struct NativeCheckpoin
 	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuQueueLoadHub);
 	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuOverwriteAdv);
 	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuOverwriteGhost);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuRetryExit);
 
 	for (u32 i = 0; i < len(data.xaLanguagePtrs); i++)
 	{
@@ -1824,20 +1832,6 @@ internal void NativeCheckpoint_RelocateDataPointers(const struct NativeCheckpoin
 	{
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.bossWeaponMetaPtr[i]);
 	}
-	for (u32 i = 0; i < len(data.hudStructPtr); i++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.hudStructPtr[i]);
-	}
-	for (u32 i = 0; i < len(data.endRaceQuips.vsMetadata); i++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.endRaceQuips.vsMetadata[i].ptrQuipStrCurr);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.endRaceQuips.vsMetadata[i].ptrQuipStrNext);
-	}
-	for (u32 i = 0; i < len(data.endRaceQuips.battleMetadata); i++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.endRaceQuips.battleMetadata[i].ptrQuipStrCurr);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.endRaceQuips.battleMetadata[i].ptrQuipStrNext);
-	}
 }
 
 internal void NativeCheckpoint_RelocateLanguagePointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
@@ -1893,6 +1887,17 @@ internal void NativeCheckpoint_RelocateHowlLists(const struct NativeCheckpointHe
 
 internal void NativeCheckpoint_RelocateGlobalPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuRetryExit);
+	for (u32 i = 0; i < len(endRaceQuips.vsMetadata); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &endRaceQuips.vsMetadata[i].ptrQuipStrCurr);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &endRaceQuips.vsMetadata[i].ptrQuipStrNext);
+	}
+	for (u32 i = 0; i < len(endRaceQuips.battleMetadata); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &endRaceQuips.battleMetadata[i].ptrQuipStrCurr);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &endRaceQuips.battleMetadata[i].ptrQuipStrNext);
+	}
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &arcade_difficultyParams);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cup_difficultyParams);
 	for (u32 i = 0; i < len(PausePtrsVRAM_Texture); i++)

@@ -999,129 +999,11 @@ struct Data
 	// 80085DE4
 	// pointer to sounds for menus
 	int soundIndexArray[6];
-
-	// 80085dfc
-
-	// 00 - weaponIcon
-	// 01 - lapCount
-	// 02 - bigNumber
-	// 03 - wumpaModel
-	// 04 - wumpaNum
-	// 05 - bigNumberSuffix
-	// 06 - jumpMeter
-	// 07 - ???
-	// 08 - driftMeter
-	// 09 - speedometer
-	// 0A - ???
-	// 0B - juicedUp_behindWeapon
-	// 0C - juicedUp_behindWumpa
-	// 0D - numLives
-	// 0E - advhub_numRelic
-	// 0F - advhub_numKey
-	// 10 - advhub_numTrophy
-	// 11 - numCrystal
-	// 12 - LetterCTR
-	// 13 - timeCrateNum
-	// 14 - num elements
-
-	// NOTE(aalhendi): Garage has four PLAYER threads with one viewport.
-	// Keep all seven player layouts in one bank for cross-group traversal.
-	struct UiElement2D hudElements[7 * UI_HUD_SLOT_COUNT];
-
-	// 8008625c, array of four pointers,
-	// [0] = 1P P1
-	// [1] = 2P P1
-	// [2] = 4P P1
-	// [3] = 4P P1
-	struct UiElement2D *hudStructPtr[4];
-
-	// 8008626c
-	// 8 XY values
-	s16 trackerAnim1[8 * 2];
-
-	// 8008628c
-	// 11 XY values, but ND code
-	// sets variable to 12 instead of 11,
-	// Naughty Dog bug?
-	s16 trackerAnim2[0xb * 2];
-
-	// 800862b8
-	s16 rankIconsDesired[8];
-
-	// 800862c8
-	s16 rankIconsCurr[8];
-
-	// 800862d8
-	s16 rankIconsTransitionTimer[8];
-
-	// 800862e8
-	s16 trackerTimer[4];
-
-	// 800862f0
-	s16 trackerDist[4];
-
-	// 800862f8
-	s16 trackerType[4];
-
-	// 0x80086300
-	struct MenuRow rowsRetryExit[3];
-
-	// +2 padding
-
-	// 0x80086314
-	struct RectMenu menuRetryExit;
-
-	// 0x80086340
-	int RelicTime[3 * 18];
-
-	// 0x80086418
-	struct
-	{
-		SVec2 pos[3];
-
-		// Two blink frames, each containing the three packed vertex colors.
-		s32 colors[2][3];
-
-	} playerIconAdvMap;
-
-	// 0x8008643C
-	// FUN_8005045c
-	s16 stringIndexSuffix[8];
-
-	// 0x8008644C
-	// FUN_80050654
-	s16 battleScoreColor[4][4];
-
-	// 0x8008646C
-	Point speedometerBG_vertData[2][14];
-
-	// 0x800864DC
-	struct EndRaceQuipData endRaceQuips;
-
-	// 0x80086d2c
-	// Red, Green, Blue, Yellow, Purple, NULL
-	s16 advCupStringIndex[6];
-
-	// 0x80086d38
-	// Wumpa, Crystal, Nitro, Crash, NULL, NULL
-	s16 arcadeVsCupStringIndex[6];
-
-	// 0x80086d44
-	// characterIDs of all racers
-	// in order of cup rank
-	// 1st, 2nd, 3rd, etc.
-	int cupPositionPerPlayer[8];
-
-	// 0x80086d64
-	// 9, 6, 3, 1, 0, 0, 0, 0
-	int cupPointsPerPosition[8];
 };
 
 CTR_STATIC_ASSERT(offsetof(struct Data, podiumModel_firstPlace) == offsetof(struct Data, driverModelExtras) + sizeof(((struct Data *)0)->driverModelExtras));
 CTR_STATIC_ASSERT(offsetof(struct Data, currSlot) == offsetof(struct Data, driverModelExtras) + 11 * sizeof(void *));
 CTR_STATIC_ASSERT(sizeof(((struct Data *)0)->characterIDs_2P_AIs) == 0x1c);
-CTR_STATIC_ASSERT(offsetof(struct Data, endRaceQuips) == 0x5b3c);
-CTR_STATIC_ASSERT(offsetof(struct Data, advCupStringIndex) == 0x638c);
 CTR_STATIC_ASSERT(sizeof(struct BakedGteMatrixTable) == 8);
 
 // NOTE(aalhendi): Grouping the resident block keeps its far-page base and
@@ -1233,6 +1115,5 @@ CTR_STATIC_ASSERT(offsetof(struct Data, memcardIcon_PsyqHand) == CTR_MEMCARD_ICO
 
 CTR_STATIC_ASSERT(OFFSETOF_DATA(rowsQuit) == 0x800841BC);
 CTR_STATIC_ASSERT(OFFSETOF_DATA(menuQuit) == 0x800841D0);
-CTR_STATIC_ASSERT(OFFSETOF_DATA(playerIconAdvMap) == 0x80086418);
 
 #endif

@@ -47,7 +47,6 @@
 #define AH_DOOR_NAME               ah_doorName
 #define AH_KEY_NAME                ah_keyName
 #define AH_MAP_ARROW_DRAWN         ah_mapArrowDrawn
-#define AH_HUD_LAYOUTS             ah_hudLayouts
 #define AH_MASK_CAM_POS_START      ah_maskCamPosStart
 #define AH_MASK_CAM_ROT_START      ah_maskCamRotStart
 #define AH_MASK_FRAME_CURR         ah_maskFrameCurr
@@ -143,7 +142,6 @@ extern __typeof__(data.BeatBossPrize) ah_bossRewards asm("data+14072");
 extern __typeof__(R232.s_door) ah_doorName asm("R232+104");
 extern __typeof__(R232.s_key) ah_keyName asm("R232+76");
 extern __typeof__(D232.mapPriorityArrowDrawn) ah_mapArrowDrawn asm("D232+2196");
-extern __typeof__(data.hudStructPtr) ah_hudLayouts asm("data+22716");
 extern __typeof__(D232.maskCamPosStart) ah_maskCamPosStart asm("D232+1924");
 extern __typeof__(D232.maskCamRotStart) ah_maskCamRotStart asm("D232+1932");
 extern __typeof__(D232.maskFrameCurr) ah_maskFrameCurr asm("D232+1084");
