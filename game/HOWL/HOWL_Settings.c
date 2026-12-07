@@ -1,9 +1,13 @@
 #include <common.h>
 
+u8 advHubSongSetBytes[0x14] CTR_PSX_MATCH_SECTION(".data.advHubSongSetBytes") = {
+    0x1f, 0x17, 0x08, 0x1f, 0x10, 0x1f, 0x01, 0x08, 0x01, 0x10, 0x01, 0x1f, 0x04, 0x04, 0x02, 0x1f, 0x10, 0x08, 0x10, 0x02,
+};
+
 u8 boolAudioEnabled CTR_PSX_MATCH_SECTION(".sdata.boolAudioEnabled") = 0;
 struct SongSet advHubSongSet CTR_PSX_MATCH_SECTION(".data.advHubSongSet") = {
     0x14,
-    &data.advHubSongSetBytes[0],
+    &advHubSongSetBytes[0],
 };
 char reverbModeBossID[8] CTR_PSX_MATCH_SECTION(".data.reverbModeBossID") = {3, 1, 1, 0, 3, 3, 0, 0};
 u8 songBankBossID[8] CTR_PSX_MATCH_SECTION(".data.songBankBossID") = {0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1E, 0, 0};

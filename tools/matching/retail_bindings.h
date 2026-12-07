@@ -60,11 +60,6 @@
 #define GAME_BATTLE_CAMERA_HEIGHTS                           ctr_battleCameraHeights
 #define GAME_SPIN360_DRIVER_HEIGHTS                          ctr_spin360DriverHeights
 #define GAME_DATA_NAME(name)                                 ctr_data_##name
-#define GAME_NOTE_FREQUENCY                                  ctr_noteFrequency
-#define GAME_DISTORT_CONST_MUSIC                             ctr_distortConstMusic
-#define GAME_VOLUME_LR                                       ctr_volumeLR
-#define GAME_DISTORT_CONST_OTHER_FX                          ctr_distortConstOtherFX
-#define GAME_HOWL_REVERB_PARAMS                              ctr_howlReverbParams
 
 // NOTE(aalhendi): Count is at 2048($gp); keep that ABI displacement out of game source.
 #define GAME_AUDIO_BANK_COUNT_LOAD_AFTER(result, dependency) CTR_PSX_LOAD_GP_UNSIGNED_BYTE_AFTER(result, 2048, numAudioBanks, dependency)
@@ -87,20 +82,7 @@
 // --- gamepad/retail_symbols.h ---
 #define GAMEPAD_BUTTON_MAP gamepadButtonMap
 
-// --- howl-audio-state/retail_symbols.h ---
-// Private linkage aliases retain the canonical field widths and retail addresses.
-#define GAME_REVERB_LEVEL       ctr_reverbLevel
-#define GAME_NTROPY_XA          ctr_audioNTropyXA
-
-// --- howl-channel/retail_symbols.h ---
-#define HOWL_CHANNEL_OPCODE_FUNCS     ctr_channelOpcodeFuncs
-#define HOWL_CHANNEL_OPCODE_OFFSETS   ctr_channelOpcodeOffsets
-
-// --- howl-engine/retail_symbols.h ---
-#define GAME_ENGINE_DISTORTIONS       ctr_engineDistortions
-
 // --- howl-level-audio/retail_symbols.h ---
-#define GAME_LEVEL_AUDIO_AMBIENT_SOUNDS ctr_levelAudioAmbientSounds
 #define GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER(result, dependency)                                              \
 	do                                                                                                       \
 	{                                                                                                        \
@@ -117,14 +99,6 @@
 		register struct GameTracker *indexedTracker CTR_PSX_REGISTER("$3") = (struct GameTracker *)((char *)(tracker) + (offset)); \
 		(result) = indexedTracker->cameraDC[0].ptrQuadBlock;                                                                       \
 	}
-
-// --- howl-voiceline/retail_symbols.h ---
-#define HOWL_VOICE_TYPES    ctr_voiceTypes
-#define HOWL_VOICE_SETS     ctr_voiceSets
-
-// --- music/retail_symbols.h ---
-#define GAME_LEVEL_FX_BANKS           ctr_levelFxBanks
-#define GAME_LEVEL_SONG_BANKS         ctr_levelSongBanks
 
 // --- rectmenu/retail_symbols.h ---
 #define RECTMENU_FONT_HEIGHT      rectMenuFontHeight
@@ -218,11 +192,6 @@ extern s16 ctr_data_font_charPixHeight[] asm("data+6600");
 extern s16 ctr_data_EndOfRace_Camera_Size[] asm("data+1552");
 extern s32 ctr_battleCameraHeights[5] asm("data+1588");
 extern s32 ctr_spin360DriverHeights[5] asm("data+1608");
-extern u16 ctr_noteFrequency[0x6c] asm("data+9484");
-extern u16 ctr_distortConstMusic[0x40] asm("data+9700");
-extern u8 ctr_volumeLR[0x100] asm("data+9228");
-extern s32 ctr_distortConstOtherFX[0x100] asm("data+8204");
-extern SpuReverbAttr ctr_howlReverbParams[5] asm("data+7080");
 // Consolidated resident extern declarations.
 // --- decal-font/retail_symbols.h ---
 extern s16 fontIconGroup[FONT_NUM];
@@ -244,28 +213,6 @@ extern void fontDrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *pri
 
 // --- gamepad/retail_symbols.h ---
 extern struct GamepadButtonMap gamepadButtonMap[20] asm("data+6920");
-
-// --- howl-audio-state/retail_symbols.h ---
-extern char ctr_reverbLevel[] asm("data+12148");
-extern s16 ctr_audioNTropyXA[] asm("data+12136");
-
-// --- howl-channel/retail_symbols.h ---
-extern void (*ctr_channelOpcodeFuncs[11])(struct SongSeq *) asm("data+9828");
-extern s32 ctr_channelOpcodeOffsets[11] asm("data+9872");
-
-// --- howl-engine/retail_symbols.h ---
-extern s32 ctr_engineDistortions[] asm("data+7180");
-
-// --- howl-level-audio/retail_symbols.h ---
-extern u8 ctr_levelAudioAmbientSounds[0x84] asm("data+12268");
-
-// --- howl-voiceline/retail_symbols.h ---
-extern u8 ctr_voiceTypes[24] asm("data+12092");
-extern s32 ctr_voiceSets[16] asm("data+12028");
-
-// --- music/retail_symbols.h ---
-extern u8 ctr_levelFxBanks[0x20] asm("data+12204");
-extern u8 ctr_levelSongBanks[0x20] asm("data+12236");
 
 // --- psx-spu-setters/retail_symbols.h ---
 // NOTE(aalhendi): SDK setters and CD initialization own distinct stored register pointers.

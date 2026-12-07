@@ -55,26 +55,21 @@
 #define GAME_PRIM_MEM_SIZES_2P     primMem_SizePerLEV_2P
 #define GAME_PRIM_MEM_SIZES_4P     primMem_SizePerLEV_4P
 #define GAME_CLIP_BUFFERS          PtrClipBuffer
-#define GAME_DRIVER_MODEL_EXTRAS   driverModelExtras
+#define GAME_DRIVER_MODEL_EXTRAS    driverModelExtras
+#define GAME_NOTE_FREQUENCY         noteFrequency
+#define GAME_DISTORT_CONST_MUSIC    distortConst_Music
+#define GAME_VOLUME_LR              volumeLR
+#define GAME_DISTORT_CONST_OTHER_FX distortConst_OtherFX
+#define GAME_HOWL_REVERB_PARAMS     reverbParams
+#define GAME_LEVEL_FX_BANKS         levBank_FX
+#define GAME_LEVEL_SONG_BANKS       levBank_Song
 
-#ifndef GAME_NOTE_FREQUENCY
-#define GAME_DATA_NAME(name)        (data.name)
-#define GAME_NOTE_FREQUENCY         (data.noteFrequency)
-#define GAME_DISTORT_CONST_MUSIC    (data.distortConst_Music)
-#define GAME_VOLUME_LR              (data.volumeLR)
-#define GAME_DISTORT_CONST_OTHER_FX (data.distortConst_OtherFX)
-#define GAME_HOWL_REVERB_PARAMS     (data.reverbParams)
+#ifndef GAME_DATA_NAME
+#define GAME_DATA_NAME(name) (data.name)
 #endif
 
 #ifndef GAME_LOAD_UI_COLOR_TABLE
 #define GAME_LOAD_UI_COLOR_TABLE(result) ((result) = data.ptrColor)
-#endif
-
-#ifndef GAME_LEVEL_FX_BANKS
-#define GAME_LEVEL_FX_BANKS (data.levBank_FX)
-#endif
-#ifndef GAME_LEVEL_SONG_BANKS
-#define GAME_LEVEL_SONG_BANKS (data.levBank_Song)
 #endif
 // NOTE(aalhendi): MainDrawCb addresses the root-counter total absolutely on
 // PSX while Timer.c overrides to .sbss.
@@ -747,6 +742,23 @@ extern struct TimeTrialFlagBits bitIndex_timeTrialFlags_flashingText CTR_PSX_MAT
 extern u8 primMem_SizePerLEV_1P[0x1c] CTR_PSX_MATCH_SECTION(".data");
 extern u8 primMem_SizePerLEV_2P[0x1c] CTR_PSX_MATCH_SECTION(".data");
 extern u8 primMem_SizePerLEV_4P[0x1c] CTR_PSX_MATCH_SECTION(".data");
+extern SpuReverbAttr reverbParams[5] CTR_PSX_MATCH_SECTION(".data");
+extern int distortConst_Engine[0x100] CTR_PSX_MATCH_SECTION(".data");
+extern int distortConst_OtherFX[0x100] CTR_PSX_MATCH_SECTION(".data");
+extern u8 volumeLR[0x100] CTR_PSX_MATCH_SECTION(".data");
+extern u16 noteFrequency[0x6C] CTR_PSX_MATCH_SECTION(".data");
+extern u16 distortConst_Music[0x40] CTR_PSX_MATCH_SECTION(".data");
+extern void (*opcodeFunc[0xb])(struct SongSeq *) CTR_PSX_MATCH_SECTION(".data");
+extern int opcodeOffset[0xb] CTR_PSX_MATCH_SECTION(".data");
+extern struct HowlVoiceData voiceData[0x10] CTR_PSX_MATCH_SECTION(".data");
+extern int voiceSetPtr[0x10] CTR_PSX_MATCH_SECTION(".data");
+extern u8 g_voiceID[0x18] CTR_PSX_MATCH_SECTION(".data");
+extern u8 advHubSongSetBytes[0x14] CTR_PSX_MATCH_SECTION(".data");
+extern s16 nTropyXA[6] CTR_PSX_MATCH_SECTION(".data");
+extern char reverbMode[0x38] CTR_PSX_MATCH_SECTION(".data");
+extern char levBank_FX[0x20] CTR_PSX_MATCH_SECTION(".data");
+extern char levBank_Song[0x20] CTR_PSX_MATCH_SECTION(".data");
+extern u8 levAmbientSound[0x84] CTR_PSX_MATCH_SECTION(".data");
 
 extern s16 CupCompletion_curr[] CTR_PSX_MATCH_SECTION(".data");
 extern s16 CupCompletion_prev[] CTR_PSX_MATCH_SECTION(".data");

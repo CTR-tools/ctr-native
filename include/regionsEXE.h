@@ -512,77 +512,22 @@ struct Data
 
 	// 800824a8
 	struct GamepadButtonMap gamepadMapBtn[20];
-
-	// 80082548
-	SpuReverbAttr reverbParams[5]; // 5*0x14 = 0x64
-
-	// distort = [0, 0xff],
-	// one value for each distortion
-
-	// 800825ac
-	int distortConst_Engine[0x100];
-
-	// 800829ac
-	int distortConst_OtherFX[0x100];
-
-	// 80082dac
-	u8 volumeLR[0x100];
-
-	// 80082eac
-	// for notes ABCDEFG, and if all
-	// are set to the same value, all notes are the same
-	u16 noteFrequency[0x6C];
-
-	// 80082f84
-	// array of data for Instrument Pitch
-	u16 distortConst_Music[0x40];
-
-
-	// 80083004
-	void (*opcodeFunc[0xb])(struct SongSeq *);
-
-	// 80083030
-	int opcodeOffset[0xb];
-
-	// 8008305c
-	// 0x84-byte entry
-	struct
-	{
-		s16 index[0x16]; // contains 0x13 numbers
-
-		struct
-		{
-			void *ptr;
-			int num;
-		} voiceSet[0xb];
-
-	} voiceData[0x10];
-
-	// 8008389c
-	int voiceSetPtr[0x10];
-
-	// 800838dc
-	u8 voiceID[0x18];
-
-
-	// 800838f4
-	u8 advHubSongSetBytes[0x14];
-
-	// 80083908
-	s16 nTropyXA[6];
-
-	// 80083914
-	char reverbMode[0x38];
-
-	// 8008394c
-	char levBank_FX[0x20];
-
-	// 8008396c
-	char levBank_Song[0x20];
-
-	// 8008398c
-	u8 levAmbientSound[0x84];
 };
+
+struct HowlVoiceSet
+{
+	void *ptr;
+	int num;
+};
+
+struct HowlVoiceData
+{
+	s16 index[0x16];
+	struct HowlVoiceSet voiceSet[0xb];
+};
+
+CTR_STATIC_ASSERT(sizeof(struct HowlVoiceSet) == 0x8);
+CTR_STATIC_ASSERT(sizeof(struct HowlVoiceData) == 0x84);
 
 struct ArcadeCup
 {

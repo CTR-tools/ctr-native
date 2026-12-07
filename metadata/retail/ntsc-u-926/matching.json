@@ -278,7 +278,7 @@
       {"source": "game/HOWL/HOWL_Music.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/HOWL/HOWL_OtherFX.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       "game/HOWL/HOWL_OtherFXRecycle.c",
-      {"source": "game/HOWL/HOWL_Playback.c", "forced_includes": ["tools/matching/namespaces/howl-playback/retail_symbols.h"]},
+      {"source": "game/HOWL/HOWL_Playback.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/HOWL/HOWL_Reverb.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/HOWL/HOWL_Settings.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/HOWL/HOWL_SongPool.c", "forced_includes": ["tools/matching/retail_bindings.h"]},

@@ -17,9 +17,7 @@ extern struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".sbss");
 extern struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".sbss");
 extern struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".sbss");
 
-#ifndef GAME_PLAYBACK_ENGINE_DISTORTIONS
-#define GAME_PLAYBACK_ENGINE_DISTORTIONS (data.distortConst_Engine)
-#endif
+#define GAME_PLAYBACK_ENGINE_DISTORTIONS (distortConst_Engine)
 
 void Cutscene_VolumeBackup(void)
 {

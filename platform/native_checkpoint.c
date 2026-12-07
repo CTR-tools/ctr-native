@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            30u
+#define NATIVE_CHECKPOINT_VERSION            31u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  128u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -1799,21 +1799,6 @@ internal void NativeCheckpoint_RelocateDataPointers(const struct NativeCheckpoin
 	for (u32 i = 0; i < len(data.ptrColor); i++)
 	{
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.ptrColor[i]);
-	}
-	for (u32 i = 0; i < len(data.opcodeFunc); i++)
-	{
-		NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &data.opcodeFunc[i]);
-	}
-	for (u32 i = 0; i < len(data.voiceData); i++)
-	{
-		for (u32 j = 0; j < len(data.voiceData[i].voiceSet); j++)
-		{
-			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.voiceData[i].voiceSet[j].ptr);
-		}
-	}
-	for (u32 i = 0; i < len(data.voiceSetPtr); i++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.voiceSetPtr[i]);
 	}
 }
 
