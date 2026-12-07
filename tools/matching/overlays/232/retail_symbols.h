@@ -84,7 +84,7 @@
 
 // NOTE(aalhendi): Derive ordinary views from the shared fields. Explicit types
 // below join the arrow colors, narrow the frame counter, or adapt HUD colors.
-extern __typeof__(data.AdvCups) ah_warpCups asm("data+14196");
+extern struct AdventureCup ah_warpCups[5] asm("AdvCups");
 extern __typeof__(D232.keysNeededByHub) ah_hubRequiredKeys asm("D232+160");
 extern __typeof__(D232.lightDirGem) ah_warpLightGem asm("D232");
 extern __typeof__(D232.lightDirRelic) ah_warpLightRelic asm("D232+32");
@@ -93,7 +93,7 @@ extern __typeof__(R232.battleTrackPurpleTokenOffset) ah_warpBattleOffsets asm("R
 extern __typeof__(D232.levelID) ah_warpNearestID asm("D232+170");
 extern __typeof__(D232.menuTokenRelic) ah_warpMenu asm("D232+116");
 extern __typeof__(D232.battleCrystalEventTime) ah_warpBattleTimes asm("D232+172");
-extern __typeof__(data.advCupTrackIDs) ah_warpCupTracks asm("data+14084");
+extern int ah_warpCupTracks[5 * 4] asm("advCupTrackIDs");
 
 extern __typeof__(D232.audioBackup) ah_maskAudioBackup asm("D232+2188");
 extern __typeof__(D232.maskAudioTargetVolume) ah_maskAudioTarget asm("D232+1808");
@@ -137,8 +137,8 @@ extern __typeof__(R232.s_saveobj) ah_saveObjectName asm("R232+60");
 extern __typeof__(R232.s_scan) ah_scanName asm("R232+68");
 extern __typeof__(R232.s_garage) ah_garageName asm("R232+40");
 extern __typeof__(R232.s_garagetop) ah_garageTopName asm("R232+48");
-extern __typeof__(data.advHubTrackIDs) ah_hubTrackIDs asm("data+14164");
-extern __typeof__(data.BeatBossPrize) ah_bossRewards asm("data+14072");
+extern s16 ah_hubTrackIDs[16] asm("advHubTrackIDs");
+extern s16 ah_bossRewards[6] asm("BeatBossPrize");
 extern __typeof__(R232.s_door) ah_doorName asm("R232+104");
 extern __typeof__(R232.s_key) ah_keyName asm("R232+76");
 extern __typeof__(D232.mapPriorityArrowDrawn) ah_mapArrowDrawn asm("D232+2196");
@@ -162,7 +162,7 @@ extern __typeof__(D232.hubArrowOuterOffset) ah_mapOuterOffsets asm("D232+480");
 extern __typeof__(D232.hintMenu_scrollIndex) ah_hintMenuScroll asm("D232+2184");
 extern __typeof__(D232.hintMenu_boolViewHint) ah_hintMenuView asm("D232+2180");
 extern __typeof__(D232.maskCooldown) ah_maskCooldown asm("D232+1042");
-extern __typeof__(data.lng_challenge) ah_bossChallengeText asm("data+14236");
-extern __typeof__(data.metaDataLEV) ah_levelMetadata asm("data+12512");
+extern s16 ah_bossChallengeText[6] asm("lng_challenge");
+extern struct MetaDataLEV ah_levelMetadata[0x41] asm("metaDataLEV");
 
 #endif

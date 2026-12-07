@@ -1,5 +1,14 @@
 #include <common.h>
 
+struct TimeTrialFlagBits bitIndex_timeTrialFlags_saveData CTR_PSX_MATCH_SECTION(".data.bitIndex_timeTrialFlags_saveData") = {
+    .nTropyOpen = 1,
+    .nOxideOpen = 2,
+};
+struct TimeTrialFlagBits bitIndex_timeTrialFlags_flashingText CTR_PSX_MATCH_SECTION(".data.bitIndex_timeTrialFlags_flashingText") = {
+    .nTropyOpen = 0x8000000 | 0x800000,
+    .nOxideOpen = 0x8000000 | 0x10000000,
+};
+
 // NOTE(aalhendi): Sibling MAIN units address g_gameTrackerPtr via $gp in retail.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 
@@ -7,12 +16,12 @@ extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 #define MAIN_LOAD_PROGRESS_PAGE_AFTER(page, mode)     ((page) = 0, (void)(mode))
 #define MAIN_PROGRESS_FROM_PAGE(result, page)         ((void)(page), (result) = &GAME_PROGRESS)
 #define MAIN_LOAD_TROPY_PAGE(page)                    ((page) = 0)
-#define MAIN_LOAD_TROPY_LOW(result, page)             ((result) = (u16)data.bitIndex_timeTrialFlags_saveData.nTropyOpen)
-#define MAIN_READ_OXIDE_METADATA(metadata)            ((void)sizeof(metadata), (u16)data.bitIndex_timeTrialFlags_saveData.nOxideOpen)
+#define MAIN_LOAD_TROPY_LOW(result, page)             ((result) = (u16)bitIndex_timeTrialFlags_saveData.nTropyOpen)
+#define MAIN_READ_OXIDE_METADATA(metadata)            ((void)sizeof(metadata), (u16)bitIndex_timeTrialFlags_saveData.nOxideOpen)
 #define MAIN_LOAD_TROPY_FLASH_PAGE_AFTER(page, flags) ((page) = 0, (void)(flags))
-#define MAIN_TROPY_FLASH_FROM_PAGE(page)              (data.bitIndex_timeTrialFlags_flashingText.nTropyOpen)
+#define MAIN_TROPY_FLASH_FROM_PAGE(page)              (bitIndex_timeTrialFlags_flashingText.nTropyOpen)
 #define MAIN_LOAD_OXIDE_FLASH_PAGE_AFTER(page, flags) ((page) = 0, (void)(flags))
-#define MAIN_OXIDE_FLASH_FROM_PAGE(page)              (data.bitIndex_timeTrialFlags_flashingText.nOxideOpen)
+#define MAIN_OXIDE_FLASH_FROM_PAGE(page)              (bitIndex_timeTrialFlags_flashingText.nOxideOpen)
 #endif
 
 

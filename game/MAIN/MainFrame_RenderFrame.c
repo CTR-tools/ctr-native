@@ -1,4 +1,8 @@
 #include <common.h>
+
+s16 lngIndex_unused_multiplayerDirections[6] CTR_PSX_MATCH_SECTION(".data.lngIndex_unused_multiplayerDirections") = {0x25, 0x26, 0x27, 0x28, 0x29, 0x2A};
+s16 lngIndex_gamepadUnplugged[6] CTR_PSX_MATCH_SECTION(".data.lngIndex_gamepadUnplugged") = {0x1F, 0x20, 0x21, 0x22, 0x23, 0x24};
+
 #include <ctr_trig.h>
 
 s32 boolDebugDispEnv CTR_PSX_MATCH_SECTION(".data.boolDebugDispEnv") = 0;
@@ -19,10 +23,8 @@ extern s16 videoSTR_dst_vramY CTR_PSX_MATCH_SECTION(".sbss");
 #define MAIN_FRAME_BORDER_COLORS (data.ptrColor)
 #endif
 
-#ifndef MAIN_FRAME_ERROR_POS_Y
-#define MAIN_FRAME_ERROR_POS_Y       data.errorPosY
-#define MAIN_FRAME_UNPLUGGED_INDICES data.lngIndex_gamepadUnplugged
-#endif
+#define MAIN_FRAME_ERROR_POS_Y       errorPosY
+#define MAIN_FRAME_UNPLUGGED_INDICES lngIndex_gamepadUnplugged
 
 #if defined(CTR_NATIVE) && defined(CTR_INTERNAL)
 #include <platform/native_perf.h>
@@ -1282,3 +1284,6 @@ DrawFinalLap:
 
 	RenderSubmit(gGT);
 }
+
+// NOTE(aalhendi): Defined after callers so incomplete extern bounds preserve retail scheduling.
+s16 errorPosY[4] CTR_PSX_MATCH_SECTION(".data.errorPosY") = {0x46, 0x8C, 0x14, 0};

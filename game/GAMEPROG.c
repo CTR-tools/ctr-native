@@ -31,7 +31,7 @@ void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 
 	i = 0;
 	gGT = GAME_TRACKER;
-	mdLev = &data.metaDataLEV[0];
+	mdLev = &metaDataLEV[0];
 	// Count rewards in retail order, including the separate purple-token bonus.
 	for (; i < ADV_REWARD_RELIC_TRACK_COUNT; i++)
 	{

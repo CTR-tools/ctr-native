@@ -268,12 +268,12 @@
 #define MM_MENU_QUEUE_LOAD_TRACK                         (menuQueueLoadTrack)
 #define MM_LOADED_GHOST_DATA                             (R230.s_loaded_ghost_data)
 #define MM_ALLOC_HIGH_MEM                                MEMPACK_AllocHighMem
-#define MM_LEVEL_METADATA                                (data.metaDataLEV)
+#define MM_LEVEL_METADATA                                (metaDataLEV)
 #define MM_LEVEL_METADATA_ASM_NAME                       ""
 #define MM_LEVEL_METADATA_PAGE_VALUE                     0U
 #define MM_LEVEL_METADATA_PAGE_UPPER_ASM                 ""
 #define MM_LEVEL_METADATA_PAGE_OFFSET_ASM                ""
-#define MM_ARCADE_CUPS                                   (data.ArcadeCups)
+#define MM_ARCADE_CUPS                                   (ArcadeCups)
 #define MM_ARCADE_CUPS_ASM_NAME                          ""
 #define MM_MENU_ROW_HIGHLIGHT_NORMAL_PAGE_OFFSET         0
 #define MM_DECALHUD_DRAW_POLY_GT4(icon, x, y, primMem, ot, c0, c1, c2, c3, transparency, scale)                                                         \

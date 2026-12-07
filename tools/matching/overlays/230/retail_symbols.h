@@ -271,12 +271,12 @@
 #define MM_LOADED_GHOST_DATA mm_loadedGhostData
 #define MM_ALLOC_HIGH_MEM MEMPACK_AllocHighMem
 #define MM_LEVEL_METADATA mm_levelMetadata
-#define MM_LEVEL_METADATA_ASM_NAME "data+12512"
+#define MM_LEVEL_METADATA_ASM_NAME                        "metaDataLEV"
 #define MM_LEVEL_METADATA_PAGE_VALUE 0x80080000U
 #define MM_LEVEL_METADATA_PAGE_UPPER_ASM "0x8008"
 #define MM_LEVEL_METADATA_PAGE_OFFSET_ASM "0x3a80"
 #define MM_ARCADE_CUPS mm_arcadeCups
-#define MM_ARCADE_CUPS_ASM_NAME "data+14248"
+#define MM_ARCADE_CUPS_ASM_NAME                           "ArcadeCups"
 #define MM_MENU_ROW_HIGHLIGHT_NORMAL_PAGE_OFFSET -0x26b4
 #define MM_DECALHUD_DRAW_POLY_GT4 mm_decalHudDrawPolyGT4
 #define MM_DECALHUD_ARROW_2D mm_decalHudArrow2D
@@ -511,8 +511,8 @@ extern u16 mm_highScoreGhostStarFlags[2] asm("D230+5224");
 extern struct RectMenu mm_menuGhostSelection asm("menuGhostSelection");
 extern struct RectMenu mm_menuQueueLoadTrack asm("menuQueueLoadTrack");
 extern char mm_loadedGhostData[0x18] asm("R230+84");
-extern struct MetaDataLEV mm_levelMetadata[0x41] asm("data+12512");
-extern __typeof__(data.ArcadeCups) mm_arcadeCups asm("data+14248");
+extern struct MetaDataLEV mm_levelMetadata[0x41] asm("metaDataLEV");
+extern struct ArcadeCup mm_arcadeCups[4] asm("ArcadeCups");
 // NOTE(aalhendi): These retail call sites prepare full-width scalar arguments.
 // The callee consumes their low 16 bits; this alias prevents caller-side
 // truncation without changing DecalFont_DrawLine's canonical declaration.

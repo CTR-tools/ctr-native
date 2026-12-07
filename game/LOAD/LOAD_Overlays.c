@@ -1,5 +1,8 @@
 #include <common.h>
 
+void *overlayCallbackFuncs[4] CTR_PSX_MATCH_SECTION(".data.overlayCallbackFuncs") = {LOAD_Callback_Overlay_230, LOAD_Callback_Overlay_231,
+                                                                                     LOAD_Callback_Overlay_232, LOAD_Callback_Overlay_233};
+
 // NOTE(aalhendi): Sibling LOAD units address bigfile and loading state via $gp in retail.
 extern struct BigHeader *ptrBigfileCdPos_2 CTR_PSX_MATCH_SECTION(".sdata");
 extern s32 load_inProgress CTR_PSX_MATCH_SECTION(".sdata");

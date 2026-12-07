@@ -1,5 +1,7 @@
 #include <common.h>
 
+char kartHwlPath[0x14] CTR_PSX_MATCH_SECTION(".data.kartHwlPath") = "\\sounds\\kart.hwl;1";
+
 char s_PathTo_Bigfile[0x14] CTR_PSX_MATCH_SECTION(".rdata.s_PathTo_Bigfile") = "\\BIGFILE.BIG;1";
 s32 mainGameState CTR_PSX_MATCH_SECTION(".sdata.mainGameState") = 0;
 LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".sdata.g_loadingStage") = LOAD_IDLE;
@@ -197,7 +199,7 @@ static inline void Main_StateZeroBody(void)
 	MainInit_VRAMDisplay();
 
 	// \SOUNDS\KART.HWL;1
-	howl_InitGlobals(data.kartHwlPath);
+	howl_InitGlobals(kartHwlPath);
 
 	VSyncCallback(MainDrawCb_Vsync);
 

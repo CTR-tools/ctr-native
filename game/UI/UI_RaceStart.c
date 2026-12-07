@@ -78,7 +78,7 @@ void UI_RaceStart_IntroText1P(void)
 		goto title_selected;
 	if (gameMode < 0)
 	{
-		textID = ((u16 *)data.lng_challenge)[gGT->bossID];
+		textID = ((u16 *)lng_challenge)[gGT->bossID];
 		goto title_selected;
 	}
 	textID = LNG_TROPHY_RACE;

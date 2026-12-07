@@ -942,7 +942,7 @@ static u8 *DrawLevelOvr1P_GetClipRecordStart(void)
 		return sDrawLevelOvr1P_ClipRecordStart;
 	}
 
-	return data.PtrClipBuffer[0];
+	return PtrClipBuffer[0];
 }
 
 static void DrawLevelOvr1P_SetClipRecordStart(u8 *start)
@@ -1078,7 +1078,7 @@ static void Ovr226_800a0f78_ProjectFullDynamicLowQuad(struct LevVertex *vertices
 
 static void Ovr226_800a0d20_SeedEntryScratchPointers(struct DrawLevelOvr1PRenderList *renderList, struct PushBuffer *pb)
 {
-	DrawLevelOvr1P_Scratch()->entry.clip.clipCursorPtr32 = (u32)(u32)data.PtrClipBuffer[0];
+	DrawLevelOvr1P_Scratch()->entry.clip.clipCursorPtr32 = (u32)(u32)PtrClipBuffer[0];
 	DrawLevelOvr1P_Scratch()->pushBufferPtr32[0] = (u32)(u32)pb;
 	DrawLevelOvr1P_Scratch()->renderListPtr32 = (u32)(u32)renderList;
 }
@@ -7342,7 +7342,7 @@ static void DrawLevelOvr_ClearRenderedOverflowBase(int playerIndex)
 static int DrawLevelOvr_ConsumeClipRecordsForViewport(struct PushBuffer *pb, struct PrimMem *primMem, u8 *clipCursor, int playerIndex,
                                                       int (*consume)(struct PushBuffer *pb, struct PrimMem *primMem, u8 *clipCursor, int playerIndex))
 {
-	u8 *start = data.PtrClipBuffer[playerIndex];
+	u8 *start = PtrClipBuffer[playerIndex];
 
 	DrawLevelOvr1P_SetClipRecordStart(start);
 	DrawLevelOvr1P_SetClipRecordCursor(clipCursor);
@@ -9766,7 +9766,7 @@ void DrawLevelOvr1P(void *LevRenderList, struct PushBuffer *pb, struct BSP *bspL
 		return;
 	}
 
-	DrawLevelOvr1P_SetClipRecordStart(data.PtrClipBuffer[0]);
+	DrawLevelOvr1P_SetClipRecordStart(PtrClipBuffer[0]);
 	DrawLevelOvr1P_SetRenderedOverflowBase(quadBlocksRendered);
 	DrawLevelOvr1P_SetPrimReserveBias(0);
 	DrawLevelOvr1P_SetListHandlersSeedRenderedCursor(1);

@@ -60,7 +60,7 @@ void LOAD_Callback_Podiums(struct LoadQueueSlot *lqs)
 	struct Model *model = (struct Model *)lqs->ptrDestination;
 
 	load_inProgress = 0;
-	data.podiumModel_podiumStands = model;
+	g_podiumModels[7] = model;
 }
 
 void LOAD_Callback_LEV(struct LoadQueueSlot *lqs)

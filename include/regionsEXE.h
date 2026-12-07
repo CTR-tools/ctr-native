@@ -582,242 +582,33 @@ struct Data
 
 	// 8008398c
 	u8 levAmbientSound[0x84];
-
-	// 80083a10
-	DriverModelExtraSlot driverModelExtras[LOAD_DRIVER_MODEL_EXTRA_COUNT];
-
-	// 80083a1c
-	struct Model *podiumModel_firstPlace;
-	struct Model *podiumModel_secondPlace;
-	struct Model *podiumModel_thirdPlace;
-	struct Model *podiumModel_tawna;
-
-	// 80083a2c
-	struct Model *podiumModel_unk1;
-
-	// 80083a30
-	struct Model *podiumModel_dingoFire;
-
-	// 80083a34
-	struct Model *podiumModel_unk2;
-
-	// 80083a38
-	struct Model *podiumModel_podiumStands;
-
-	// 80083a3c
-	struct LoadQueueSlot currSlot;
-
-	// 80083a54
-	// see FUN_80032700
-	u8 characterIDs_2P_AIs[LOAD_2P_AI_SET_COUNT][LOAD_2P_AI_SET_RACER_COUNT];
-
-	// 80083A70
-	// funcptrs callback 230,231,232,233
-	// 230 = 800319f4
-	// 231 = 80031a08
-	// 232 = 80031a20
-	// 233 = 80031a38
-	void *overlayCallbackFuncs[4]; // probably `(void(*)(struct LoadQueueSlot*))[4]`
-
-	// 80083A80
-	struct MetaDataLEV metaDataLEV[0x41];
-
-	// 80084098
-	// [0] (gemstone) = 0x62 (beat oxide)
-	// [1] (n sanity) = 0x5E (ripper roo key)
-	// etc
-	s16 BeatBossPrize[6];
-
-	// 800840a4
-	// 5 cups, 4 tracks each
-	int advCupTrackIDs[5 * 4];
-
-	// 800840f4
-	// array of track IDs in Adv, in order of trophies
-	s16 advHubTrackIDs[16];
-
-	// 80084114
-	struct AdventureCup AdvCups[5];
-
-	// 8008413C
-	// 0 - ripper roo's challenge
-	// 1 - papu's challenge
-	// ...
-	s16 lng_challenge[6];
-
-	// 80084148
-	struct
-	{
-		// used to draw each string
-		// in cup menu, and intro-race cutscene
-		s16 lngIndex_CupName;
-
-		struct
-		{
-			// used to load LEV
-			s16 trackID;
-
-			// used to draw in cup menu
-			s16 iconID;
-		} CupTrack[4];
-
-	} ArcadeCups[4];
-
-	// 0x2C bytes large
-	// 80084190
-	struct RectMenu menuRacingWheelConfig;
-
-	// 0x800841BC
-	struct MenuRow rowsQuit[3];
-
-	// 0x2C bytes large
-	// 0x800841D0
-	struct RectMenu menuQuit;
-
-	// 800841FC -- 24 bytes (0x18)
-	struct RacingWheelData rwd[4];
-
-	// 80084214
-	char kartHwlPath[0x14];
-
-	// 80084228
-	void *PtrClipBuffer[4];
-
-	// 80084238
-	s16 lngIndex_unused_multiplayerDirections[6];
-
-	// 80084244
-	s16 lngIndex_gamepadUnplugged[6];
-
-	// 80084250
-	// heights that "gamepad unplugged" can be at
-	s16 errorPosY[4];
-
-	// 80084258
-
-	// block should be 0x78 bytes
-
-	// 80084258
-	struct RaceWheelConfigOption raceConfig_DeadZone[4];
-
-	// 80084270
-	struct RaceWheelConfigOption raceConfig_Range[5];
-	s16 padding8008428e;
-
-	// 80084290
-	// number of options on each page of race wheel config
-	u16 raceConfig_unk80084290[14];
-
-	// 800842ac
-	u8 raceConfig_colors_arrows[0xc];
-
-	// 800842B8
-	u8 raceConfig_colors_blueRect[0x18];
-
-	// 800842D0
-	u8 jogConTriangleColors[0xc];
-
-	// 800842DC
-	s16 unkNamcoGamepad_800842DC[0x30 / 2];
-
-	// 8008430c
-	int gGT_gameMode1_VibPerPlayer[4];
-
-	// 8008431c
-	// Controller 1, 2, 1A, 1B, 1C, 1D
-	s16 Options_StringIDs_Gamepads[6];
-
-	// 80084328
-	// FX, MUSIC, VOICE, 4th for padding
-	s16 Options_StringIDs_Audio[4];
-
-	// 0x80084330
-	// horizontal bar (blue),
-	// vertical bar (white),
-	// outer vertical bars (black)
-	char Options_VolumeSlider_Colors[0x14];
-
-	// 0x80084344
-	struct
-	{
-		u16 posY;
-		u16 sizeY;
-	} Options_HighlightBar[9];
-
-	// 0x80084368
-	struct MenuRow rowsAdvHub[5];
-
-	// +2 padding
-	char padding_advhub[2];
-
-	// 0x80084388 -- 2C
-	struct RectMenu menuAdvHub;
-
-	// 0x800843B4
-	struct MenuRow rowsAdvRace[5];
-
-	// +2 padding
-	char padding_advrace[2];
-
-	// 0x800843D4 -- 2C
-	struct RectMenu menuAdvRace;
-
-	// 0x80084400
-	struct MenuRow rowsAdvCup[4];
-
-	// 0x80084418 -- 2C
-	struct RectMenu menuAdvCup;
-
-	// 0x80084444
-	struct MenuRow rowsBattle[8];
-
-	// 0x80084474 -- 2c
-	struct RectMenu menuBattle;
-
-	// 0x800844A0
-	struct MenuRow rowsArcadeCup[4];
-
-	// 0x800844B8 -- 2c
-	struct RectMenu menuArcadeCup;
-
-	// 0x800844E4
-	struct MenuRow rowsArcadeRace[7];
-
-	// +2 padding
-	char padding_arcaderace[2];
-
-	// 0x80084510
-	struct RectMenu menuArcadeRace;
-
-	// 0x8008453C
-	struct
-	{
-		// 0x8008453C
-		int nTropyOpen; // 1
-
-		// 0x80084540
-		int nOxideOpen; // 2
-
-	} bitIndex_timeTrialFlags_saveData;
-
-	// 0x80084544
-	struct
-	{
-		// 0x80084544
-		int nTropyOpen; // 1
-
-		// 0x80084548
-		int nOxideOpen; // 2
-
-	} bitIndex_timeTrialFlags_flashingText;
-
-	// 0x8008454C
-	// 1P, 2P, 4P
-	// LEV 0 - 0x19 (0x1c for alignment)
-	u8 primMem_SizePerLEV_1P[0x1c];
-	u8 primMem_SizePerLEV_2P[0x1c];
-	u8 primMem_SizePerLEV_4P[0x1c];
 };
+
+struct ArcadeCup
+{
+	s16 lngIndex_CupName;
+	struct
+	{
+		s16 trackID;
+		s16 iconID;
+	} CupTrack[4];
+};
+
+struct OptionsHighlightBar
+{
+	u16 posY;
+	u16 sizeY;
+};
+
+struct TimeTrialFlagBits
+{
+	int nTropyOpen;
+	int nOxideOpen;
+};
+
+CTR_STATIC_ASSERT(sizeof(struct ArcadeCup) == 0x12);
+CTR_STATIC_ASSERT(sizeof(struct OptionsHighlightBar) == 0x4);
+CTR_STATIC_ASSERT(sizeof(struct TimeTrialFlagBits) == 0x8);
 
 struct RefreshCardGhostPatterns
 {
@@ -839,9 +630,6 @@ struct MetaDataLoadSaveEntry
 CTR_STATIC_ASSERT(sizeof(struct RefreshCardGhostPatterns) == 0x24);
 CTR_STATIC_ASSERT(sizeof(struct MetaDataLoadSaveEntry) == 0xe);
 
-CTR_STATIC_ASSERT(offsetof(struct Data, podiumModel_firstPlace) == offsetof(struct Data, driverModelExtras) + sizeof(((struct Data *)0)->driverModelExtras));
-CTR_STATIC_ASSERT(offsetof(struct Data, currSlot) == offsetof(struct Data, driverModelExtras) + 11 * sizeof(void *));
-CTR_STATIC_ASSERT(sizeof(((struct Data *)0)->characterIDs_2P_AIs) == 0x1c);
 CTR_STATIC_ASSERT(sizeof(struct BakedGteMatrixTable) == 8);
 
 // NOTE(aalhendi): Grouping the resident block keeps its far-page base and
@@ -944,7 +732,5 @@ CTR_STATIC_ASSERT(sizeof(struct MetaDataMODEL) == 0xC);
 
 #define OFFSETOF_DATA(ELEMENT)            ((u32)0x800809a0 + OFFSETOF(struct Data, ELEMENT))
 
-CTR_STATIC_ASSERT(OFFSETOF_DATA(rowsQuit) == 0x800841BC);
-CTR_STATIC_ASSERT(OFFSETOF_DATA(menuQuit) == 0x800841D0);
 
 #endif

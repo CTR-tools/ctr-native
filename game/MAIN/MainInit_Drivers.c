@@ -110,7 +110,7 @@ void MainInit_Drivers(struct GameTracker *gGT)
 
 #if defined(CTR_NATIVE)
 		// NOTE(aalhendi): Native restores P1's intended model after ghost setup.
-		gGT->threadBuckets[PLAYER].thread->inst->model = data.driverModelExtras[0].model;
+		gGT->threadBuckets[PLAYER].thread->inst->model = driverModelExtras[0].model;
 #endif
 	}
 }

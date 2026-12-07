@@ -350,7 +350,7 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 			spawnOutsideBoss = 1;
 			rewardIndex = 0;
 			rewards = GAME_ADV_PROGRESS.rewards;
-			trackIDs = data.advHubTrackIDs;
+			trackIDs = advHubTrackIDs;
 			trackOffset = (GAME_TRACKER->levelID - N_SANITY_BEACH) * 8;
 			do
 			{

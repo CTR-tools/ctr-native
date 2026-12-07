@@ -797,8 +797,8 @@ extern struct OverlayDATA_232 D232;
 #define AH_SCAN_NAME               R232.s_scan
 #define AH_GARAGE_NAME             R232.s_garage
 #define AH_GARAGE_TOP_NAME         R232.s_garagetop
-#define AH_HUB_TRACK_IDS           data.advHubTrackIDs
-#define AH_BOSS_REWARDS            data.BeatBossPrize
+#define AH_HUB_TRACK_IDS           advHubTrackIDs
+#define AH_BOSS_REWARDS            BeatBossPrize
 #define AH_DOOR_NAME               R232.s_door
 #define AH_KEY_NAME                R232.s_key
 #define AH_MAP_ARROW_DRAWN         D232.mapPriorityArrowDrawn
@@ -822,9 +822,9 @@ extern struct OverlayDATA_232 D232;
 #define AH_HINT_MENU_SCROLL        D232.hintMenu_scrollIndex
 #define AH_HINT_MENU_VIEW          D232.hintMenu_boolViewHint
 #define AH_MASK_COOLDOWN           D232.maskCooldown
-#define AH_BOSS_CHALLENGE_TEXT     data.lng_challenge
-#define AH_LEVEL_METADATA          data.metaDataLEV
-#define AH_WARP_CUPS               data.AdvCups
+#define AH_BOSS_CHALLENGE_TEXT     lng_challenge
+#define AH_LEVEL_METADATA          metaDataLEV
+#define AH_WARP_CUPS               AdvCups
 #define AH_HUB_REQUIRED_KEYS       D232.keysNeededByHub
 #define AH_WARP_LIGHT_GEM          D232.lightDirGem
 #define AH_WARP_LIGHT_RELIC        D232.lightDirRelic
@@ -833,7 +833,7 @@ extern struct OverlayDATA_232 D232;
 #define AH_WARP_NEAREST_ID         D232.levelID
 #define AH_WARP_MENU               D232.menuTokenRelic
 #define AH_WARP_BATTLE_TIMES       D232.battleCrystalEventTime
-#define AH_WARP_CUP_TRACKS         data.advCupTrackIDs
+#define AH_WARP_CUP_TRACKS         advCupTrackIDs
 #endif
 
 #define AH_HINT_MODEL       modelMaskHints3D

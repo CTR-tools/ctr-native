@@ -197,9 +197,9 @@ struct Instance *UI_INSTANCE_BirthWithThread(s32 modelID, s32 tickFunc, s32 hudS
 				ui3D->lightDir.y = UI_INSTANCE_DEFAULT_LIGHT_Y;
 				ui3D->lightDir.z = UI_INSTANCE_DEFAULT_LIGHT_Z;
 
-				inst->colorRGBA = ((u32)GAME_DATA_NAME(AdvCups)[advCupID].color[0] << UI_INSTANCE_TOKEN_COLOR_R_SHIFT) |
-				                  ((u32)GAME_DATA_NAME(AdvCups)[advCupID].color[1] << UI_INSTANCE_TOKEN_COLOR_G_SHIFT) |
-				                  ((u32)GAME_DATA_NAME(AdvCups)[advCupID].color[2] << UI_INSTANCE_TOKEN_COLOR_B_SHIFT);
+				inst->colorRGBA = ((u32)AdvCups[advCupID].color[0] << UI_INSTANCE_TOKEN_COLOR_R_SHIFT) |
+				                  ((u32)AdvCups[advCupID].color[1] << UI_INSTANCE_TOKEN_COLOR_G_SHIFT) |
+				                  ((u32)AdvCups[advCupID].color[2] << UI_INSTANCE_TOKEN_COLOR_B_SHIFT);
 				inst->flags |= (DRAW_TRANSPARENT | USE_SPECULAR_LIGHT);
 			}
 

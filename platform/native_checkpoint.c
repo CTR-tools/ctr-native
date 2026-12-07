@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            29u
+#define NATIVE_CHECKPOINT_VERSION            30u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  128u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -524,6 +524,21 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {&menuQueueLoadHub, (u32)sizeof(menuQueueLoadHub), NATIVE_CHECKPOINT_FOURCC('M', 'Q', 'L', 'H')},
     {&menuOverwriteAdv, (u32)sizeof(menuOverwriteAdv), NATIVE_CHECKPOINT_FOURCC('M', 'O', 'V', 'A')},
     {&menuOverwriteGhost, (u32)sizeof(menuOverwriteGhost), NATIVE_CHECKPOINT_FOURCC('M', 'O', 'V', 'G')},
+    {driverModelExtras, (u32)sizeof(driverModelExtras), NATIVE_CHECKPOINT_FOURCC('D', 'M', 'E', 'X')},
+    {g_podiumModels, (u32)sizeof(g_podiumModels), NATIVE_CHECKPOINT_FOURCC('P', 'D', 'M', 'D')},
+    {&g_loadCurrSlot, (u32)sizeof(g_loadCurrSlot), NATIVE_CHECKPOINT_FOURCC('L', 'C', 'S', 'L')},
+    {g_rwd, (u32)sizeof(g_rwd), NATIVE_CHECKPOINT_FOURCC('R', 'W', 'D', 'A')},
+    {PtrClipBuffer, (u32)sizeof(PtrClipBuffer), 0u},
+    {Options_HighlightBar, (u32)sizeof(Options_HighlightBar), 0u},
+    {rowsAdvHub, (u32)sizeof(rowsAdvHub), NATIVE_CHECKPOINT_FOURCC('R', 'A', 'H', 'B')},
+    {&menuRacingWheelConfig, (u32)sizeof(menuRacingWheelConfig), NATIVE_CHECKPOINT_FOURCC('M', 'R', 'W', 'C')},
+    {&menuQuit, (u32)sizeof(menuQuit), NATIVE_CHECKPOINT_FOURCC('M', 'Q', 'U', 'I')},
+    {&menuAdvHub, (u32)sizeof(menuAdvHub), NATIVE_CHECKPOINT_FOURCC('M', 'A', 'H', 'B')},
+    {&menuAdvRace, (u32)sizeof(menuAdvRace), NATIVE_CHECKPOINT_FOURCC('M', 'A', 'R', 'C')},
+    {&menuAdvCup, (u32)sizeof(menuAdvCup), NATIVE_CHECKPOINT_FOURCC('M', 'A', 'C', 'P')},
+    {&g_menuBattle, (u32)sizeof(g_menuBattle), NATIVE_CHECKPOINT_FOURCC('M', 'B', 'A', 'T')},
+    {&menuArcadeCup, (u32)sizeof(menuArcadeCup), NATIVE_CHECKPOINT_FOURCC('M', 'A', 'C', 'C')},
+    {&menuArcadeRace, (u32)sizeof(menuArcadeRace), NATIVE_CHECKPOINT_FOURCC('M', 'A', 'R', 'A')},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -1765,15 +1780,6 @@ internal void NativeCheckpoint_RelocateMetaDataModel(const struct NativeCheckpoi
 
 internal void NativeCheckpoint_RelocateDataPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuRacingWheelConfig);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuQuit);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuAdvHub);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuAdvRace);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuAdvCup);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuBattle);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuArcadeCup);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuArcadeRace);
-
 	for (u32 i = 0; i < len(data.xaLanguagePtrs); i++)
 	{
 		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &data.xaLanguagePtrs[i]);
@@ -1808,33 +1814,6 @@ internal void NativeCheckpoint_RelocateDataPointers(const struct NativeCheckpoin
 	for (u32 i = 0; i < len(data.voiceSetPtr); i++)
 	{
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.voiceSetPtr[i]);
-	}
-	for (u32 i = 0; i < len(data.driverModelExtras); i++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.driverModelExtras[i].fileBase);
-	}
-
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_firstPlace);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_secondPlace);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_thirdPlace);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_tawna);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_unk1);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_dingoFire);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_unk2);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_podiumStands);
-	NativeCheckpoint_RelocateLoadQueueSlot(oldHeader, liveHeader, &data.currSlot);
-
-	for (u32 i = 0; i < len(data.overlayCallbackFuncs); i++)
-	{
-		NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &data.overlayCallbackFuncs[i]);
-	}
-	for (u32 i = 0; i < len(data.metaDataLEV); i++)
-	{
-		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &data.metaDataLEV[i].name_Debug);
-	}
-	for (u32 i = 0; i < len(data.PtrClipBuffer); i++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.PtrClipBuffer[i]);
 	}
 }
 
@@ -1891,6 +1870,14 @@ internal void NativeCheckpoint_RelocateHowlLists(const struct NativeCheckpointHe
 
 internal void NativeCheckpoint_RelocateGlobalPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuRacingWheelConfig);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuQuit);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuAdvHub);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuAdvRace);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuAdvCup);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &g_menuBattle);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuArcadeCup);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuArcadeRace);
 	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuSaveGame);
 	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuQueueLoadTrack);
 	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuGreenLoadSave);
@@ -1911,6 +1898,19 @@ internal void NativeCheckpoint_RelocateGlobalPointers(const struct NativeCheckpo
 	{
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &endRaceQuips.battleMetadata[i].ptrQuipStrCurr);
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &endRaceQuips.battleMetadata[i].ptrQuipStrNext);
+	}
+	for (u32 i = 0; i < len(driverModelExtras); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &driverModelExtras[i].fileBase);
+	}
+	for (u32 i = 0; i < len(g_podiumModels); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &g_podiumModels[i]);
+	}
+	NativeCheckpoint_RelocateLoadQueueSlot(oldHeader, liveHeader, &g_loadCurrSlot);
+	for (u32 i = 0; i < len(PtrClipBuffer); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PtrClipBuffer[i]);
 	}
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &arcade_difficultyParams);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cup_difficultyParams);

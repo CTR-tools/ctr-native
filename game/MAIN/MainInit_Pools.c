@@ -1,5 +1,7 @@
 #include <common.h>
 
+void *PtrClipBuffer[4] CTR_PSX_MATCH_SECTION(".data.PtrClipBuffer") = {0};
+
 char s_ThreadPool[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_ThreadPool") = "ThreadPool";
 char s_InstancePool[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_InstancePool") = "InstancePool";
 char s_SmallStackPool[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_SmallStackPool") = "SmallStackPool";

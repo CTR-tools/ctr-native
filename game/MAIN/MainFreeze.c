@@ -1,5 +1,180 @@
 #include <common.h>
 
+struct RectMenu menuRacingWheelConfig CTR_PSX_MATCH_SECTION(".data.menuRacingWheelConfig") = {
+    .stringIndexTitle = RECTMENU_STRING_NONE,
+    .posX_curr = 0x100,
+    .posY_curr = 0x6c,
+    .unk1 = 0,
+    .state = ALL_PLAYERS_USE_MENU | RECTMENU_STATE_SMALL_CALLBACK_CENTERED,
+    .rows = 0,
+    .funcPtr = MainFreeze_MenuPtrOptions,
+    .drawStyle = 4,
+
+    // the rest initializes as zeros
+};
+struct MenuRow rowsQuit[3] CTR_PSX_MATCH_SECTION(".data.rowsQuit") = {
+    {0xD2, 0, 1, 0, 0}, // YES
+    {0xD3, 0, 1, 1, 1}, // NO
+    {-1, 0, 0, 0, 0}    // NULL
+};
+struct RectMenu menuQuit CTR_PSX_MATCH_SECTION(".data.menuQuit") = {
+    .stringIndexTitle = LNG_QUIT,
+    .posX_curr = 0x100,
+    .posY_curr = 0x6c,
+    .unk1 = 0,
+    .state = ALL_PLAYERS_USE_MENU | RECTMENU_STATE_SMALL_EXEC_CENTERED,
+    .rows = &rowsQuit[0],
+    .funcPtr = MainFreeze_MenuPtrQuit,
+    .drawStyle = 4,
+
+    // the rest initializes as zeros
+};
+struct RaceWheelConfigOption raceConfig_DeadZone[4] CTR_PSX_MATCH_SECTION(".data.raceConfig_DeadZone") = {
+    // "0", "3", "5", "7"
+    {0x224, 0x00, 0x00},
+    {0x225, 0x44, 0x04},
+    {0x226, 0x71, 0x07},
+    {0x227, 0x9f, 0x09},
+};
+struct RaceWheelConfigOption raceConfig_Range[5] CTR_PSX_MATCH_SECTION(".data.raceConfig_Range") = {
+    // "30", "45", "90", "135", "180"
+    {0x229, 0x155, 0x15}, {0x22a, 0x200, 0x1f}, {0x22b, 0x400, 0x3f}, {0x22c, 0x600, 0x5f}, {0x22d, 0x800, 0x7f},
+};
+u16 raceConfig_unk80084290[14] CTR_PSX_MATCH_SECTION(".data.raceConfig_unk80084290") = {
+    0x03, 0x04, 0x10, -3, 0x00, 0x00, 0x10, 0x03, -16, -3, 0x00, 0x00, -16, 0x03,
+};
+u8 raceConfig_colors_arrows[0xc] CTR_PSX_MATCH_SECTION(".data.raceConfig_colors_arrows") = {
+    0xff, 0x00, 0x00, 0x00, 0xff, 0xc8, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00,
+};
+u8 raceConfig_colors_blueRect[0x18] CTR_PSX_MATCH_SECTION(".data.raceConfig_colors_blueRect") = {
+    0x04, 0x3a, 0x94, 0x00, 0xb1, 0xcf, 0xff, 0x17, 0xff, 0xff, 0xff, 0x22, 0xff, 0xff, 0xff, 0x27, 0xb1, 0xcf, 0xff, 0x37, 0x04, 0x3a, 0x94, 0x64,
+};
+u8 jogConTriangleColors[0xc] CTR_PSX_MATCH_SECTION(".data.jogConTriangleColors") = {0x5a, 0x5a, 0x6e, 0x00, 0x82, 0x82, 0x96, 0x00, 0x32, 0x32, 0x46, 0x00};
+s16 unkNamcoGamepad_800842DC[0x30 / 2] CTR_PSX_MATCH_SECTION(".data.unkNamcoGamepad_800842DC") = {
+
+    0x00, 0x00, 0x02, 0x01, -2, -1, 0x03, 0x01, 0x1b, -1, 0x28, 0x01, 0x5a5a, 0x6e, 0x8282, 0x96, 0x3232, 0x46, 0x00, 0x00, -2, -1, 0x02, 0x01,
+};
+int gGT_gameMode1_VibPerPlayer[4] CTR_PSX_MATCH_SECTION(".data.gGT_gameMode1_VibPerPlayer") = {P1_VIBRATE, P2_VIBRATE, P3_VIBRATE, P4_VIBRATE};
+s16 Options_StringIDs_Gamepads[6] CTR_PSX_MATCH_SECTION(".data.Options_StringIDs_Gamepads") = {0x151, 0x152, 0x153, 0x154, 0x155, 0x156};
+char Options_VolumeSlider_Colors[0x14] CTR_PSX_MATCH_SECTION(".data.Options_VolumeSlider_Colors") = {0,    0, 0x20, 0,    0x80, 0x80, 0xFF, 0, 0x80, 0x80,
+                                                                                                     0xFF, 0, 0xFF, 0xFF, 0xFF, 0,    0,    0, 0,    0};
+struct OptionsHighlightBar Options_HighlightBar[9] CTR_PSX_MATCH_SECTION(".data.Options_HighlightBar") = {
+    {0x001c, 0x000b}, // FX
+    {0x0026, 0x000b}, // Music
+    {0x0030, 0x000b}, // Voice
+    {0x003b, 0x0009}, // Mode
+    {0x004f, 0x0009}, // Controller 1
+    {0x0059, 0x0009}, // Controller 2
+    {0x0063, 0x0009}, // Controller 3
+    {0x006d, 0x0009}, // Controller 4
+    {0x0077, 0x0009}, // Exit
+};
+struct MenuRow rowsAdvHub[5] CTR_PSX_MATCH_SECTION(".data.rowsAdvHub") = {
+    {0x2, 3, 1, 0, 0}, // RESUME
+    {0xB, 0, 2, 1, 1}, // AKU AKU HINTS
+    {0x3, 1, 3, 2, 2}, // QUIT
+    {0xE, 2, 0, 3, 3}, // OPTIONS
+    {-1, 0, 0, 0, 0}   // NULL
+};
+struct RectMenu menuAdvHub CTR_PSX_MATCH_SECTION(".data.menuAdvHub") = {
+    .stringIndexTitle = RECTMENU_STRING_NONE,
+    .posX_curr = 0x100,
+    .posY_curr = 0xAF,
+    .unk1 = 0,
+    .state = ALL_PLAYERS_USE_MENU | RECTMENU_STATE_SMALL_EXEC_CENTERED,
+    .rows = &rowsAdvHub[0],
+    .funcPtr = MainFreeze_MenuPtrDefault,
+    .drawStyle = 4,
+};
+struct MenuRow rowsAdvRace[5] CTR_PSX_MATCH_SECTION(".data.rowsAdvRace") = {
+    {0x2, 3, 1, 0, 0}, // RESUME
+    {0x1, 0, 2, 1, 1}, // RESTART
+    {0xD, 1, 3, 2, 2}, // EXIT TO MAP
+    {0xE, 2, 0, 3, 3}, // OPTIONS
+    {-1, 0, 0, 0, 0}   // NULL
+};
+struct RectMenu menuAdvRace CTR_PSX_MATCH_SECTION(".data.menuAdvRace") = {
+    .stringIndexTitle = LNG_PAUSED, // PAUSED
+    .posX_curr = 0x100,
+    .posY_curr = 0x6c,
+    .unk1 = 0,
+    .state = ALL_PLAYERS_USE_MENU | RECTMENU_STATE_SMALL_CENTERED | BIG_TEXT_IN_TITLE,
+    .rows = &rowsAdvRace[0],
+    .funcPtr = MainFreeze_MenuPtrDefault,
+    .drawStyle = 4,
+};
+struct MenuRow rowsAdvCup[4] CTR_PSX_MATCH_SECTION(".data.rowsAdvCup") = {
+    {0x2, 2, 1, 0, 0}, // RESUME
+    {0xD, 0, 2, 1, 1}, // EXIT TO MAP
+    {0xE, 1, 0, 2, 2}, // OPTIONS
+    {-1, 0, 0, 0, 0}   // NULL
+};
+struct RectMenu menuAdvCup CTR_PSX_MATCH_SECTION(".data.menuAdvCup") = {
+    .stringIndexTitle = LNG_PAUSED, // PAUSED
+    .posX_curr = 0x100,
+    .posY_curr = 0x6c,
+    .unk1 = 0,
+    .state = ALL_PLAYERS_USE_MENU | RECTMENU_STATE_SMALL_CENTERED | BIG_TEXT_IN_TITLE,
+    .rows = &rowsAdvCup[0],
+    .funcPtr = MainFreeze_MenuPtrDefault,
+    .drawStyle = 6,
+};
+struct MenuRow g_rowsBattle[8] CTR_PSX_MATCH_SECTION(".data.g_rowsBattle") = {
+    {0x2, 6, 1, 0, 0}, // RESUME
+    {0x1, 0, 2, 1, 1}, // RESTART
+    {0x5, 1, 3, 2, 2}, // CHANGE CHARACTER
+    {0x6, 2, 4, 3, 3}, // CHANGE LEVEL
+    {0xA, 3, 5, 4, 4}, // CHANGE SETUP
+    {0x3, 4, 6, 5, 5}, // QUIT
+    {0xE, 5, 0, 6, 6}, // OPTIONS
+    {-1, 0, 0, 0, 0}   // NULL
+};
+struct RectMenu g_menuBattle CTR_PSX_MATCH_SECTION(".data.g_menuBattle") = {
+    .stringIndexTitle = LNG_PAUSED, // PAUSED
+    .posX_curr = 0x100,
+    .posY_curr = 0x6c,
+    .unk1 = 0,
+    .state = ALL_PLAYERS_USE_MENU | RECTMENU_STATE_SMALL_EXEC_CENTERED | BIG_TEXT_IN_TITLE,
+    .rows = &g_rowsBattle[0],
+    .funcPtr = MainFreeze_MenuPtrDefault,
+    .drawStyle = 4,
+};
+struct MenuRow rowsArcadeCup[4] CTR_PSX_MATCH_SECTION(".data.rowsArcadeCup") = {
+    {0x2, 2, 1, 0, 0}, // RESUME
+    {0x3, 0, 2, 1, 1}, // QUIT
+    {0xE, 1, 0, 2, 2}, // OPTIONS
+    {-1, 0, 0, 0, 0}   // NULL
+};
+struct RectMenu menuArcadeCup CTR_PSX_MATCH_SECTION(".data.menuArcadeCup") = {
+    .stringIndexTitle = LNG_PAUSED, // PAUSED
+    .posX_curr = 0x100,
+    .posY_curr = 0x6c,
+    .unk1 = 0,
+    .state = ALL_PLAYERS_USE_MENU | RECTMENU_STATE_SMALL_EXEC_CENTERED | BIG_TEXT_IN_TITLE,
+    .rows = &rowsArcadeCup[0],
+    .funcPtr = MainFreeze_MenuPtrDefault,
+    .drawStyle = 4,
+};
+struct MenuRow rowsArcadeRace[7] CTR_PSX_MATCH_SECTION(".data.rowsArcadeRace") = {
+    {0x2, 5, 1, 0, 0}, // RESUME
+    {0x1, 0, 2, 1, 1}, // RESTART
+    {0x5, 1, 3, 2, 2}, // CHANGE CHARACTER
+    {0x6, 2, 4, 3, 3}, // CHANGE LEVEL
+    {0x3, 3, 5, 4, 4}, // QUIT
+    {0xE, 4, 0, 5, 5}, // OPTIONS
+    {-1, 0, 0, 0, 0}   // NULL
+};
+struct RectMenu menuArcadeRace CTR_PSX_MATCH_SECTION(".data.menuArcadeRace") = {
+    .stringIndexTitle = LNG_PAUSED, // PAUSED
+    .posX_curr = 0x100,
+    .posY_curr = 0x6c,
+    .unk1 = 0,
+    .state = ALL_PLAYERS_USE_MENU | RECTMENU_STATE_SMALL_EXEC_CENTERED | BIG_TEXT_IN_TITLE,
+    .rows = &rowsArcadeRace[0],
+    .funcPtr = MainFreeze_MenuPtrDefault,
+    .drawStyle = 4,
+};
+
 s32 raceWheelConfigDisplayValue CTR_PSX_MATCH_SECTION(".sdata") = 0x320;
 b16 boolOpenWheelConfig CTR_PSX_MATCH_SECTION(".sbss.boolOpenWheelConfig") = 0;
 s16 WheelConfigOption CTR_PSX_MATCH_SECTION(".sbss.WheelConfigOption") = 0;
@@ -16,18 +191,10 @@ extern u32 g_loadingAddBitsConfig8 CTR_PSX_MATCH_SECTION(".sdata");
 extern u32 g_loadingRemBitsConfig8 CTR_PSX_MATCH_SECTION(".sdata");
 extern s16 AkuAkuHintState CTR_PSX_MATCH_SECTION(".sbss");
 extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
-#ifndef MAIN_FREEZE_OPTIONS_HIGHLIGHTS
-#define MAIN_FREEZE_OPTIONS_HIGHLIGHTS data.Options_HighlightBar
-#endif
-#ifndef MAIN_FREEZE_OPTIONS_PAD_LABELS
-#define MAIN_FREEZE_OPTIONS_PAD_LABELS data.Options_StringIDs_Gamepads
-#endif
-#ifndef MAIN_FREEZE_OPTIONS_VIBRATION_MASKS
-#define MAIN_FREEZE_OPTIONS_VIBRATION_MASKS data.gGT_gameMode1_VibPerPlayer
-#endif
-#ifndef MAIN_FREEZE_OPTIONS_SLIDER_COLORS
-#define MAIN_FREEZE_OPTIONS_SLIDER_COLORS data.Options_VolumeSlider_Colors
-#endif
+#define MAIN_FREEZE_OPTIONS_HIGHLIGHTS      Options_HighlightBar
+#define MAIN_FREEZE_OPTIONS_PAD_LABELS      Options_StringIDs_Gamepads
+#define MAIN_FREEZE_OPTIONS_VIBRATION_MASKS gGT_gameMode1_VibPerPlayer
+#define MAIN_FREEZE_OPTIONS_SLIDER_COLORS   Options_VolumeSlider_Colors
 
 // NOTE(aalhendi): The resident build binds this table to its linked symbol;
 // native uses the shared runtime table directly.
@@ -220,21 +387,11 @@ void MainFreeze_ConfigDrawArrows(s16 offsetX, s16 offsetY, char *str)
 
 
 #define MAIN_FREEZE_TRIG_TABLE g_trigApprox
-#ifndef MAIN_FREEZE_OPTION_COUNTS
-#define MAIN_FREEZE_OPTION_COUNTS data.raceConfig_unk80084290
-#endif
-#ifndef MAIN_FREEZE_ARROW_COLORS
-#define MAIN_FREEZE_ARROW_COLORS data.raceConfig_colors_arrows
-#endif
-#ifndef MAIN_FREEZE_BLUE_RECT_COLORS
-#define MAIN_FREEZE_BLUE_RECT_COLORS data.raceConfig_colors_blueRect
-#endif
-#ifndef MAIN_FREEZE_NAMCO_TRIANGLE_COLORS
-#define MAIN_FREEZE_NAMCO_TRIANGLE_COLORS data.jogConTriangleColors
-#endif
-#ifndef MAIN_FREEZE_NAMCO_GEOMETRY
-#define MAIN_FREEZE_NAMCO_GEOMETRY data.unkNamcoGamepad_800842DC
-#endif
+#define MAIN_FREEZE_OPTION_COUNTS         raceConfig_unk80084290
+#define MAIN_FREEZE_ARROW_COLORS          raceConfig_colors_arrows
+#define MAIN_FREEZE_BLUE_RECT_COLORS      raceConfig_colors_blueRect
+#define MAIN_FREEZE_NAMCO_TRIANGLE_COLORS jogConTriangleColors
+#define MAIN_FREEZE_NAMCO_GEOMETRY        unkNamcoGamepad_800842DC
 
 #ifndef MAIN_FREEZE_NAMCO_ICON_OFFSETS
 #define MAIN_FREEZE_NAMCO_ICON_OFFSETS (&MAIN_FREEZE_NAMCO_GEOMETRY[18])
@@ -296,15 +453,9 @@ static inline int MainFreeze_ConfigSin(u32 angle)
 		}                                                                         \
 	} while (0)
 
-#ifndef MAIN_FREEZE_WHEEL_DATA
-#define MAIN_FREEZE_WHEEL_DATA data.rwd
-#endif
-#ifndef MAIN_FREEZE_DEAD_ZONE_OPTIONS
-#define MAIN_FREEZE_DEAD_ZONE_OPTIONS data.raceConfig_DeadZone
-#endif
-#ifndef MAIN_FREEZE_RANGE_OPTIONS
-#define MAIN_FREEZE_RANGE_OPTIONS data.raceConfig_Range
-#endif
+#define MAIN_FREEZE_WHEEL_DATA        g_rwd
+#define MAIN_FREEZE_DEAD_ZONE_OPTIONS raceConfig_DeadZone
+#define MAIN_FREEZE_RANGE_OPTIONS     raceConfig_Range
 
 void MainFreeze_ConfigSetupEntry(void)
 {
@@ -1080,7 +1231,7 @@ void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 MeasureAudioLabels:
 	do
 	{
-		s16 *audioLabels = data.Options_StringIDs_Audio;
+		s16 *audioLabels = Options_StringIDs_Audio;
 		width = DecalFont_GetLineWidth(lngStrings[audioLabels[i]], FONT_SMALL);
 		if (width > maxLabelWidth)
 			maxLabelWidth = width;
@@ -1117,7 +1268,7 @@ MeasureAudioLabels:
 		sliderTriangle[5] = sliderTriangle[1];
 		RECTMENU_DrawRwdTriangle(sliderTriangle, MAIN_FREEZE_OPTIONS_SLIDER_COLORS, GAME_TRACKER->backBuffer->otMem.uiOT, &GAME_TRACKER->backBuffer->primMem);
 		{
-			s16 *audioLabels = data.Options_StringIDs_Audio;
+			s16 *audioLabels = Options_StringIDs_Audio;
 			DecalFont_DrawLine(lngStrings[audioLabels[i]], 76, rowOffset + (s16)(halfPadding + 50), FONT_SMALL, ORANGE);
 		}
 	}
@@ -1363,9 +1514,9 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 	if (signedStringID == optionsID)
 	{
 		// Set Menu to Options
-		ptrDesiredMenu = &data.menuRacingWheelConfig;
+		ptrDesiredMenu = &menuRacingWheelConfig;
 
-		data.menuRacingWheelConfig.rowSelected = 8;
+		menuRacingWheelConfig.rowSelected = 8;
 		return;
 	}
 
@@ -1382,7 +1533,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 	if (signedStringID == 3)
 	{
 		// Set Menu to Quit
-		quitMenu = &data.menuQuit;
+		quitMenu = &menuQuit;
 		quitMenu->rowSelected = 1;
 		ptrDesiredMenu = quitMenu;
 		return;
@@ -1618,7 +1769,7 @@ struct RectMenu *MainFreeze_GetMenuPtr(void)
 
 	if ((gameMode & ADVENTURE_ARENA) != 0)
 	{
-		struct MenuRow *rows = data.rowsAdvHub;
+		struct MenuRow *rows = rowsAdvHub;
 		struct RectMenu *menuResult;
 		u32 menuPage;
 		s16 hintString;
@@ -1634,8 +1785,8 @@ struct RectMenu *MainFreeze_GetMenuPtr(void)
 		rows[1].stringIndex = hintString;
 		// NOTE(aalhendi): Materialize the menu address independently of the row
 		// pointer; the low-offset add fills the retail return branch delay slot.
-		CTR_PSX_LOAD_SYMBOL_PAGE(menuPage, "data+14824");
-		CTR_PSX_ADD_PAGE_OFFSET(menuResult, menuPage, 0x4388, &data.menuAdvHub);
+		CTR_PSX_LOAD_SYMBOL_PAGE(menuPage, "menuAdvHub");
+		CTR_PSX_ADD_PAGE_OFFSET(menuResult, menuPage, 0x4388, &menuAdvHub);
 		return menuResult;
 	}
 
@@ -1643,23 +1794,23 @@ struct RectMenu *MainFreeze_GetMenuPtr(void)
 	{
 		if ((gameMode & ADVENTURE_CUP) != 0)
 		{
-			return &data.menuAdvCup;
+			return &menuAdvCup;
 		}
 
-		return &data.menuAdvRace;
+		return &menuAdvRace;
 	}
 
 	if ((gameMode & BATTLE_MODE) != 0)
 	{
-		return &data.menuBattle;
+		return &g_menuBattle;
 	}
 
 	if ((gGT->gameMode2 & CUP_ANY_KIND) != 0)
 	{
-		return &data.menuArcadeCup;
+		return &menuArcadeCup;
 	}
 
-	return &data.menuArcadeRace;
+	return &menuArcadeRace;
 }
 
 void MainFreeze_IfPressStart(void)
@@ -1746,3 +1897,6 @@ void MainFreeze_IfPressStart(void)
 	OtherFX_Play(1, 1);
 	ElimBG_Activate(GAME_TRACKER);
 }
+
+// NOTE(aalhendi): Defined after callers so incomplete extern bounds preserve retail scheduling.
+s16 Options_StringIDs_Audio[4] CTR_PSX_MATCH_SECTION(".data.Options_StringIDs_Audio") = {0x147, 0x148, 0x149, 0};

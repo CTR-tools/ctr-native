@@ -2,9 +2,10 @@
 
 u8 padActuatorAlignment[8] CTR_PSX_MATCH_SECTION(".sdata") = {0, 1, 0xff, 0xff, 0xff, 0xff, 1, 0};
 
+#define GAMEPAD_WHEEL_DATA g_rwd
+
 #ifndef GAMEPAD_BUTTON_MAP
 #define GAMEPAD_BUTTON_MAP data.gamepadMapBtn
-#define GAMEPAD_WHEEL_DATA data.rwd
 #endif
 
 void GAMEPAD_Init(struct GamepadSystem *gGamepads)

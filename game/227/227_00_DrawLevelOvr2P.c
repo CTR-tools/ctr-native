@@ -184,7 +184,7 @@ static int DrawLevelOvr2P_DrawViewportBucket(struct DrawLevelOvr1PRenderList *re
 		DrawLevelOvr2P_ApplyBucketSetup(setupAddress, handlerAddress);
 	}
 
-	DrawLevelOvr1P_SetViewportScratchContext(pb, visFaceList, data.PtrClipBuffer[playerIndex], *clipCursor, renderedOverflowBase);
+	DrawLevelOvr1P_SetViewportScratchContext(pb, visFaceList, PtrClipBuffer[playerIndex], *clipCursor, renderedOverflowBase);
 	if (!DrawLevelOvr2P_DispatchBucketHandler(handlerAddress, bucketValue, pb, mesh, primMem, visFaceList))
 	{
 		return 0;
@@ -222,7 +222,7 @@ static int DrawLevelOvr2P_DispatchBucketTable(struct DrawLevelOvr1PRenderList *r
 
 static int DrawLevelOvr2P_ConsumeClipRecordsForViewport(struct PushBuffer *pb, struct PrimMem *primMem, u8 *clipCursor, int playerIndex)
 {
-	u8 *start = data.PtrClipBuffer[playerIndex];
+	u8 *start = PtrClipBuffer[playerIndex];
 
 	DrawLevelOvr1P_SetClipRecordStart(start);
 	DrawLevelOvr1P_SetClipRecordCursor(clipCursor);
@@ -235,7 +235,7 @@ void DrawLevelOvr2P(void *LevRenderList, struct PushBuffer *pb, struct BSP *bspL
 {
 	struct DrawLevelOvr1PRenderList *renderLists = LevRenderList;
 	struct mesh_info *mesh = (struct mesh_info *)bspList;
-	u8 *clipCursors[2] = {data.PtrClipBuffer[0], data.PtrClipBuffer[1]};
+	u8 *clipCursors[2] = {PtrClipBuffer[0], PtrClipBuffer[1]};
 	u32 hostStackAnchor;
 
 	// NOTE(aalhendi): Native keeps explicit host pointers while preserving retail scratch

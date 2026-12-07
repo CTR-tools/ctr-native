@@ -48,22 +48,22 @@
 #define GAME_MEMCARD_ICON_CRASH    memcardIcon_CrashHead
 #define GAME_MEMCARD_ICON_GHOST    memcardIcon_Ghost
 #define GAME_MEMCARD_ICON_HAND     memcardIcon_PsyqHand
+#define GAME_2P_AI_SETS            characterIDs_2P_AIs
+#define GAME_OVERLAY_CALLBACKS     overlayCallbackFuncs
+#define GAME_LEVEL_METADATA        metaDataLEV
+#define GAME_PRIM_MEM_SIZES_1P     primMem_SizePerLEV_1P
+#define GAME_PRIM_MEM_SIZES_2P     primMem_SizePerLEV_2P
+#define GAME_PRIM_MEM_SIZES_4P     primMem_SizePerLEV_4P
+#define GAME_CLIP_BUFFERS          PtrClipBuffer
+#define GAME_DRIVER_MODEL_EXTRAS   driverModelExtras
 
-#ifndef GAME_2P_AI_SETS
-#define GAME_2P_AI_SETS              (data.characterIDs_2P_AIs)
-#define GAME_OVERLAY_CALLBACKS       (data.overlayCallbackFuncs)
-#define GAME_LEVEL_METADATA          (data.metaDataLEV)
-#define GAME_DATA_NAME(name)         (data.name)
-#define GAME_PRIM_MEM_SIZES_1P       (data.primMem_SizePerLEV_1P)
-#define GAME_PRIM_MEM_SIZES_2P       (data.primMem_SizePerLEV_2P)
-#define GAME_PRIM_MEM_SIZES_4P       (data.primMem_SizePerLEV_4P)
-#define GAME_CLIP_BUFFERS            (data.PtrClipBuffer)
-#define GAME_DRIVER_MODEL_EXTRAS     (data.driverModelExtras)
-#define GAME_NOTE_FREQUENCY          (data.noteFrequency)
-#define GAME_DISTORT_CONST_MUSIC     (data.distortConst_Music)
-#define GAME_VOLUME_LR               (data.volumeLR)
-#define GAME_DISTORT_CONST_OTHER_FX  (data.distortConst_OtherFX)
-#define GAME_HOWL_REVERB_PARAMS      (data.reverbParams)
+#ifndef GAME_NOTE_FREQUENCY
+#define GAME_DATA_NAME(name)        (data.name)
+#define GAME_NOTE_FREQUENCY         (data.noteFrequency)
+#define GAME_DISTORT_CONST_MUSIC    (data.distortConst_Music)
+#define GAME_VOLUME_LR              (data.volumeLR)
+#define GAME_DISTORT_CONST_OTHER_FX (data.distortConst_OtherFX)
+#define GAME_HOWL_REVERB_PARAMS     (data.reverbParams)
 #endif
 
 #ifndef GAME_LOAD_UI_COLOR_TABLE
@@ -359,21 +359,6 @@ extern char s_lightredoff[] CTR_PSX_MATCH_SECTION(".rdata");
 extern char s_lightredon[] CTR_PSX_MATCH_SECTION(".rdata");
 extern char s_lightgreenoff[] CTR_PSX_MATCH_SECTION(".rdata");
 extern char s_lightgreenon[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_screen18[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_credit20[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_credit19[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_credit18[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_credit17[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_credit16[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_credit15[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_credit14[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_credit13[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_credit12[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_credit11[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_credit10[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_screen15[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_asphalt2[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_asphalt1[] CTR_PSX_MATCH_SECTION(".rdata");
 extern char s_ThreadPool[] CTR_PSX_MATCH_SECTION(".rdata");
 extern char s_InstancePool[] CTR_PSX_MATCH_SECTION(".rdata");
 extern char s_SmallStackPool[] CTR_PSX_MATCH_SECTION(".rdata");
@@ -712,6 +697,56 @@ extern struct RectMenu menuOverwriteGhost CTR_PSX_MATCH_SECTION(".data");
 extern s16 lngStringsSaveLoadDelete[6] CTR_PSX_MATCH_SECTION(".data");
 extern u16 unicodeAscii[40] CTR_PSX_MATCH_SECTION(".data");
 extern int soundIndexArray[6] CTR_PSX_MATCH_SECTION(".data");
+extern DriverModelExtraSlot driverModelExtras[LOAD_DRIVER_MODEL_EXTRA_COUNT] CTR_PSX_MATCH_SECTION(".data");
+extern struct Model *g_podiumModels[8] CTR_PSX_MATCH_SECTION(".data");
+extern struct LoadQueueSlot g_loadCurrSlot CTR_PSX_MATCH_SECTION(".data");
+extern u8 characterIDs_2P_AIs[LOAD_2P_AI_SET_COUNT][LOAD_2P_AI_SET_RACER_COUNT] CTR_PSX_MATCH_SECTION(".data");
+extern void *overlayCallbackFuncs[4] CTR_PSX_MATCH_SECTION(".data");
+extern struct MetaDataLEV metaDataLEV[0x41] CTR_PSX_MATCH_SECTION(".data");
+extern s16 BeatBossPrize[6] CTR_PSX_MATCH_SECTION(".data");
+extern int advCupTrackIDs[5 * 4] CTR_PSX_MATCH_SECTION(".data");
+extern s16 advHubTrackIDs[16] CTR_PSX_MATCH_SECTION(".data");
+extern struct AdventureCup AdvCups[5] CTR_PSX_MATCH_SECTION(".data");
+extern s16 lng_challenge[6] CTR_PSX_MATCH_SECTION(".data");
+extern struct ArcadeCup ArcadeCups[4] CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuRacingWheelConfig CTR_PSX_MATCH_SECTION(".data");
+extern struct MenuRow rowsQuit[3] CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuQuit CTR_PSX_MATCH_SECTION(".data");
+extern struct RacingWheelData g_rwd[4] CTR_PSX_MATCH_SECTION(".data");
+extern char kartHwlPath[0x14] CTR_PSX_MATCH_SECTION(".data");
+extern void *PtrClipBuffer[4] CTR_PSX_MATCH_SECTION(".data");
+extern s16 lngIndex_unused_multiplayerDirections[6] CTR_PSX_MATCH_SECTION(".data");
+extern s16 lngIndex_gamepadUnplugged[6] CTR_PSX_MATCH_SECTION(".data");
+extern s16 errorPosY[] CTR_PSX_MATCH_SECTION(".data");
+extern struct RaceWheelConfigOption raceConfig_DeadZone[4] CTR_PSX_MATCH_SECTION(".data");
+extern struct RaceWheelConfigOption raceConfig_Range[5] CTR_PSX_MATCH_SECTION(".data");
+extern u16 raceConfig_unk80084290[14] CTR_PSX_MATCH_SECTION(".data");
+extern u8 raceConfig_colors_arrows[0xc] CTR_PSX_MATCH_SECTION(".data");
+extern u8 raceConfig_colors_blueRect[0x18] CTR_PSX_MATCH_SECTION(".data");
+extern u8 jogConTriangleColors[0xc] CTR_PSX_MATCH_SECTION(".data");
+extern s16 unkNamcoGamepad_800842DC[0x30 / 2] CTR_PSX_MATCH_SECTION(".data");
+extern int gGT_gameMode1_VibPerPlayer[4] CTR_PSX_MATCH_SECTION(".data");
+extern s16 Options_StringIDs_Gamepads[6] CTR_PSX_MATCH_SECTION(".data");
+extern s16 Options_StringIDs_Audio[] CTR_PSX_MATCH_SECTION(".data");
+extern char Options_VolumeSlider_Colors[0x14] CTR_PSX_MATCH_SECTION(".data");
+extern struct OptionsHighlightBar Options_HighlightBar[9] CTR_PSX_MATCH_SECTION(".data");
+extern struct MenuRow rowsAdvHub[5] CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuAdvHub CTR_PSX_MATCH_SECTION(".data");
+extern struct MenuRow rowsAdvRace[5] CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuAdvRace CTR_PSX_MATCH_SECTION(".data");
+extern struct MenuRow rowsAdvCup[4] CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuAdvCup CTR_PSX_MATCH_SECTION(".data");
+extern struct MenuRow g_rowsBattle[8] CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu g_menuBattle CTR_PSX_MATCH_SECTION(".data");
+extern struct MenuRow rowsArcadeCup[4] CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuArcadeCup CTR_PSX_MATCH_SECTION(".data");
+extern struct MenuRow rowsArcadeRace[7] CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuArcadeRace CTR_PSX_MATCH_SECTION(".data");
+extern struct TimeTrialFlagBits bitIndex_timeTrialFlags_saveData CTR_PSX_MATCH_SECTION(".data");
+extern struct TimeTrialFlagBits bitIndex_timeTrialFlags_flashingText CTR_PSX_MATCH_SECTION(".data");
+extern u8 primMem_SizePerLEV_1P[0x1c] CTR_PSX_MATCH_SECTION(".data");
+extern u8 primMem_SizePerLEV_2P[0x1c] CTR_PSX_MATCH_SECTION(".data");
+extern u8 primMem_SizePerLEV_4P[0x1c] CTR_PSX_MATCH_SECTION(".data");
 
 extern s16 CupCompletion_curr[] CTR_PSX_MATCH_SECTION(".data");
 extern s16 CupCompletion_prev[] CTR_PSX_MATCH_SECTION(".data");

@@ -214,7 +214,7 @@ void *LOAD_DramFile(void *bigfilePtr, int subfileIndex, void *ptrDestination, u3
 	if (callbackOrFlags == -2)
 	{
 		loadedFile = LOAD_ReadFile_ex(bigfilePtr, LT_GETADDR, subfileIndex, NULL, sizePtr, LOAD_DramFileCallback);
-		data.currSlot.ptrDestination = loadedFile;
+		g_loadCurrSlot.ptrDestination = loadedFile;
 		*(void **)ptrDestination = loadedFile;
 		return loadedFile;
 	}
@@ -298,7 +298,7 @@ void *LOAD_VramFile(void *bigfilePtr, int subfileIndex, void *ptrDestination, u3
 	if (callbackOrFlags == -2)
 	{
 		loadedFile = LOAD_ReadFile_ex(bigfilePtr, LT_VRAM, subfileIndex, NULL, sizePtr, LOAD_VramFileCallback);
-		data.currSlot.ptrDestination = loadedFile;
+		g_loadCurrSlot.ptrDestination = loadedFile;
 		*(void **)ptrDestination = loadedFile;
 		return loadedFile;
 	}
@@ -314,7 +314,7 @@ void LOAD_ReadFileASyncCallback(u8 result, u8 *unused)
 
 	if (result == CdlComplete)
 	{
-		struct LoadQueueSlot *lqs = &data.currSlot;
+		struct LoadQueueSlot *lqs = &g_loadCurrSlot;
 #if defined(CTR_NATIVE)
 		if ((lqs->flags & LT_MEMPACK) != 0)
 #else
@@ -334,9 +334,9 @@ void LOAD_ReadFileASyncCallback(u8 result, u8 *unused)
 	else
 	{
 #if defined(CTR_NATIVE)
-		if ((data.currSlot.flags & LT_MEMPACK) != 0)
+		if ((g_loadCurrSlot.flags & LT_MEMPACK) != 0)
 #else
-		if ((data.currSlot.flags & LT_SETADDR) != 0)
+		if ((g_loadCurrSlot.flags & LT_SETADDR) != 0)
 #endif
 		{
 			// undo allocation, try again
@@ -381,7 +381,7 @@ void *LOAD_ReadFile_ex(struct BigHeader *bigfile, u32 loadType, int subfileIndex
 	// If no address given, then find one.
 	if (ptrDst == NULL)
 	{
-		struct LoadQueueSlot *lqs = &data.currSlot;
+		struct LoadQueueSlot *lqs = &g_loadCurrSlot;
 #if defined(CTR_NATIVE)
 		lqs->flags |= LT_MEMPACK;
 #else
@@ -399,7 +399,7 @@ void *LOAD_ReadFile_ex(struct BigHeader *bigfile, u32 loadType, int subfileIndex
 	}
 	else
 	{
-		struct LoadQueueSlot *lqs = &data.currSlot;
+		struct LoadQueueSlot *lqs = &g_loadCurrSlot;
 #if defined(CTR_NATIVE)
 		lqs->flags &= ~LT_MEMPACK;
 #else
@@ -409,9 +409,9 @@ void *LOAD_ReadFile_ex(struct BigHeader *bigfile, u32 loadType, int subfileIndex
 
 #if defined(CTR_NATIVE)
 	// NOTE(aalhendi): native CD reads can call back before wrapper callers store
-	// the returned pointer back into data.currSlot.
-	data.currSlot.ptrDestination = ptrDst;
-	data.currSlot.size_UNUSED = *sizePtr;
+	// the returned pointer back into g_loadCurrSlot.
+	g_loadCurrSlot.ptrDestination = ptrDst;
+	g_loadCurrSlot.size_UNUSED = *sizePtr;
 #endif
 
 	while ((commandSuccess == 0) || (readComplete == 0))

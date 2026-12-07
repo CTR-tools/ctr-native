@@ -1,10 +1,24 @@
 #include <common.h>
 
+struct LoadQueueSlot g_loadCurrSlot CTR_PSX_MATCH_SECTION(".data.g_loadCurrSlot") = {.ptrBigfileCdPos_UNUSED = 0,
+                                                                                     .type_UNUSED = 0,
+                                                                                     .size_UNUSED = 0,
+
+                                                                                     .flags = 0,
+                                                                                     .subfileIndex = -1,
+                                                                                     .ptrDestination = 0,
+                                                                                     .callbackFuncPtr = 0};
+
 struct BigHeader *ptrBigfileCdPos_2 CTR_PSX_MATCH_SECTION(".sdata.ptrBigfileCdPos_2") = NULL;
 char queueReady CTR_PSX_MATCH_SECTION(".sdata.queueReady") = 1;
 char queueRetry CTR_PSX_MATCH_SECTION(".sdata.queueRetry") = 0;
 s16 g_loadQueueLength CTR_PSX_MATCH_SECTION(".sdata.g_loadQueueLength") = 0;
 struct LoadQueueSlot queueSlots[LOAD_QUEUE_SLOT_COUNT] CTR_PSX_MATCH_SECTION(".bss.queueSlots") = {{0}};
+
+#ifndef RETAIL_CURR_SLOT_PAGE
+#define RETAIL_CURR_SLOT_PAGE 0u
+#define RETAIL_CURR_SLOT_LOW  0u
+#endif
 
 void LOAD_AppendQueue(struct BigHeader *bigfile, int type, int fileIndex, void *destinationPtr, void (*callback)(struct LoadQueueSlot *))
 {
@@ -116,11 +130,11 @@ void LOAD_QueueNextBody()
 				register u32 word0 CTR_PSX_REGISTER("$8");
 				register u32 word1 CTR_PSX_REGISTER("$9");
 				register u32 sourcePage CTR_PSX_REGISTER("$3");
-				destPage = OFFSETOF_DATA(currSlot) & 0xffff0000u;
+				destPage = RETAIL_CURR_SLOT_PAGE;
 				pendingLength = g_loadQueueLength;
 				CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(sourcePage, RETAIL_QUEUE_SLOTS_ASM_NAME, pendingLength);
 				CTR_PSX_ADD_SYMBOL_LOW(sourceWords, sourcePage, RETAIL_QUEUE_SLOTS_ASM_NAME, (CtrPackedU32 *)&queueSlots[0]);
-				CTR_PSX_ADD_SYMBOL_LOW(destWords, destPage, RETAIL_CURR_SLOT_ASM_NAME, (CtrPackedU32 *)&data.currSlot);
+				CTR_PSX_ADD_SYMBOL_LOW(destWords, destPage, RETAIL_CURR_SLOT_ASM_NAME, (CtrPackedU32 *)&g_loadCurrSlot);
 				CTR_PSX_OBSERVE_VALUE(destWords);
 				word0 = sourceWords[0];
 				word1 = sourceWords[1];
@@ -182,19 +196,19 @@ void LOAD_QueueNextBody()
 					copySrc++;
 					i++;
 				} while (i < g_loadQueueLength);
-				destPage = OFFSETOF_DATA(currSlot) & 0xffff0000u;
+				destPage = RETAIL_CURR_SLOT_PAGE;
 			}
 		}
 		else
 		{
 			queueRetry = 0;
-			destPage = OFFSETOF_DATA(currSlot) & 0xffff0000u;
+			destPage = RETAIL_CURR_SLOT_PAGE;
 		}
 
 #ifdef CTR_NATIVE
-		curr = &data.currSlot;
+		curr = &g_loadCurrSlot;
 #else
-		CTR_PSX_ADD_SYMBOL_LOW(curr, destPage, RETAIL_CURR_SLOT_ASM_NAME, &data.currSlot);
+		CTR_PSX_ADD_SYMBOL_LOW(curr, destPage, RETAIL_CURR_SLOT_ASM_NAME, &g_loadCurrSlot);
 #endif
 		switch (curr->type_UNUSED)
 		{
@@ -212,7 +226,7 @@ void LOAD_QueueNextBody()
 			destination = curr->ptrDestination;
 			sizePtr = &curr->size_UNUSED;
 #ifdef CTR_NATIVE
-			bigfile = CTR_PSX_PAGE_LVALUE(struct BigHeader *, destPage, OFFSETOF_DATA(currSlot) & 0xffffu, curr->ptrBigfileCdPos_UNUSED);
+			bigfile = CTR_PSX_PAGE_LVALUE(struct BigHeader *, destPage, RETAIL_CURR_SLOT_LOW, curr->ptrBigfileCdPos_UNUSED);
 			curr->ptrDestination = LOAD_ReadFile_ex(bigfile, requestType, subfileIndex, destination, sizePtr, LOAD_CDRequestCallback);
 #else
 			// NOTE(aalhendi): GCC hoists the bigfile load ahead of the outgoing
@@ -237,7 +251,7 @@ void LOAD_QueueNextBody()
 		case LT_DRAM:
 		{
 			register struct BigHeader *bigfile CTR_PSX_REGISTER("$4") =
-			    CTR_PSX_PAGE_LVALUE(struct BigHeader *, destPage, OFFSETOF_DATA(currSlot) & 0xffffu, curr->ptrBigfileCdPos_UNUSED);
+			    CTR_PSX_PAGE_LVALUE(struct BigHeader *, destPage, RETAIL_CURR_SLOT_LOW, curr->ptrBigfileCdPos_UNUSED);
 			register u32 subfileIndex CTR_PSX_REGISTER("$5") = curr->subfileIndex;
 			register void *destination CTR_PSX_REGISTER("$6") = curr->ptrDestination;
 			register u32 *sizePtr CTR_PSX_REGISTER("$7") = &curr->size_UNUSED;
@@ -250,7 +264,7 @@ void LOAD_QueueNextBody()
 		{
 			register u32 *sizePtr CTR_PSX_REGISTER("$7") = &curr->size_UNUSED;
 			register struct BigHeader *bigfile CTR_PSX_REGISTER("$4") =
-			    CTR_PSX_PAGE_LVALUE(struct BigHeader *, destPage, OFFSETOF_DATA(currSlot) & 0xffffu, curr->ptrBigfileCdPos_UNUSED);
+			    CTR_PSX_PAGE_LVALUE(struct BigHeader *, destPage, RETAIL_CURR_SLOT_LOW, curr->ptrBigfileCdPos_UNUSED);
 			register u32 subfileIndex CTR_PSX_REGISTER("$5") = curr->subfileIndex;
 			register void *destination CTR_PSX_REGISTER("$6") = curr->ptrDestination;
 			register u32 callback CTR_PSX_REGISTER("$2");
@@ -271,7 +285,7 @@ void LOAD_QueueNextBody()
 			if ((u32)(GAME_TRACKER->frameTimer_VsyncCallback - frameFinished) >= LOAD_QUEUE_VRAM_CALLBACK_DELAY_FRAMES)
 			{
 				u16 flags;
-				curr = &data.currSlot;
+				curr = &g_loadCurrSlot;
 				if (curr->callbackFuncPtr != NULL)
 				{
 					curr->callbackFuncPtr(curr);

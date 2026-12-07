@@ -3,14 +3,6 @@
 
 // NOTE(aalhendi): The resident EXE links the shared trig table.
 #define MAIN_FREEZE_TRIG_ASM_NAME         "g_trigApprox"
-#define MAIN_FREEZE_WHEEL_DATA            ctr_mainFreezeWheelData
-#define MAIN_FREEZE_DEAD_ZONE_OPTIONS     ctr_mainFreezeDeadZoneOptions
-#define MAIN_FREEZE_RANGE_OPTIONS         ctr_mainFreezeRangeOptions
-#define MAIN_FREEZE_OPTION_COUNTS         ctr_mainFreezeOptionCounts
-#define MAIN_FREEZE_ARROW_COLORS          ctr_mainFreezeArrowColors
-#define MAIN_FREEZE_BLUE_RECT_COLORS      ctr_mainFreezeBlueRectColors
-#define MAIN_FREEZE_NAMCO_TRIANGLE_COLORS ctr_mainFreezeNamcoTriangleColors
-#define MAIN_FREEZE_NAMCO_GEOMETRY        ctr_mainFreezeNamcoGeometry
 #define MAIN_FREEZE_NAMCO_ICON_OFFSETS    ctr_mainFreezeNamcoIconOffsets
 #define MAIN_FREEZE_NAMCO_ROWS            ctr_mainFreezeNamcoRows
 #define MAIN_FREEZE_NAMCO_ICON_COLORS     ctr_mainFreezeNamcoIconColors
@@ -22,34 +14,18 @@
 	} while (0)
 #define MAIN_FREEZE_LOAD_TRIG_PAGE(page)      CTR_PSX_LOAD_SYMBOL_PAGE((page), MAIN_FREEZE_TRIG_ASM_NAME)
 #define MAIN_FREEZE_ADD_TRIG_LOW(base, page)  CTR_PSX_ADD_SYMBOL_LOW((base), (page), MAIN_FREEZE_TRIG_ASM_NAME, g_trigApprox)
-#define MAIN_FREEZE_TRIANGLE_OPTIONS_ASM_NAME "data+14580"
-#define MAIN_FREEZE_LOAD_TRIANGLE_OPTIONS(page, base, dependency)                                                       \
-	do                                                                                                                  \
-	{                                                                                                                   \
-		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER((page), MAIN_FREEZE_TRIANGLE_OPTIONS_ASM_NAME, (dependency));                    \
-		CTR_PSX_ADD_SYMBOL_LOW((base), (page), MAIN_FREEZE_TRIANGLE_OPTIONS_ASM_NAME, &data.raceConfig_unk80084290[2]); \
+#define MAIN_FREEZE_TRIANGLE_OPTIONS_ASM_NAME "raceConfig_unk80084290+4"
+#define MAIN_FREEZE_LOAD_TRIANGLE_OPTIONS(page, base, dependency)                                                  \
+	do                                                                                                             \
+	{                                                                                                              \
+		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER((page), MAIN_FREEZE_TRIANGLE_OPTIONS_ASM_NAME, (dependency));               \
+		CTR_PSX_ADD_SYMBOL_LOW((base), (page), MAIN_FREEZE_TRIANGLE_OPTIONS_ASM_NAME, &raceConfig_unk80084290[2]); \
 	} while (0)
 
-#define MAIN_FREEZE_OPTIONS_HIGHLIGHTS      ctr_mainFreezeOptionsHighlights
-#define MAIN_FREEZE_OPTIONS_PAD_LABELS      ctr_mainFreezeOptionsPadLabels
-#define MAIN_FREEZE_OPTIONS_VIBRATION_MASKS ctr_mainFreezeOptionsVibrationMasks
-#define MAIN_FREEZE_OPTIONS_SLIDER_COLORS   ctr_mainFreezeOptionsSliderColors
 #include <common.h>
 
-extern __typeof__(data.Options_HighlightBar) ctr_mainFreezeOptionsHighlights asm("data+14756");
-extern __typeof__(data.Options_StringIDs_Gamepads) ctr_mainFreezeOptionsPadLabels asm("data+14716");
-extern __typeof__(data.gGT_gameMode1_VibPerPlayer) ctr_mainFreezeOptionsVibrationMasks asm("data+14700");
-extern __typeof__(data.Options_VolumeSlider_Colors) ctr_mainFreezeOptionsSliderColors asm("data+14736");
-extern struct RacingWheelData ctr_mainFreezeWheelData[4] asm("data+14428");
-extern struct RaceWheelConfigOption ctr_mainFreezeDeadZoneOptions[4] asm("data+14520");
-extern struct RaceWheelConfigOption ctr_mainFreezeRangeOptions[5] asm("data+14544");
-extern u16 ctr_mainFreezeOptionCounts[14] asm("data+14576");
-extern u8 ctr_mainFreezeArrowColors[0xc] asm("data+14604");
-extern u8 ctr_mainFreezeBlueRectColors[0x18] asm("data+14616");
-extern u8 ctr_mainFreezeNamcoTriangleColors[0xc] asm("data+14640");
-extern s16 ctr_mainFreezeNamcoGeometry[0x18] asm("data+14652");
-extern s16 ctr_mainFreezeNamcoIconOffsets[6] asm("data+14688");
-extern s16 ctr_mainFreezeNamcoRows[6] asm("data+14664");
-extern s16 ctr_mainFreezeNamcoIconColors[6] asm("data+14676");
+extern s16 ctr_mainFreezeNamcoIconOffsets[6] asm("unkNamcoGamepad_800842DC+36");
+extern s16 ctr_mainFreezeNamcoRows[6] asm("unkNamcoGamepad_800842DC+12");
+extern s16 ctr_mainFreezeNamcoIconColors[6] asm("unkNamcoGamepad_800842DC+24");
 
 #endif

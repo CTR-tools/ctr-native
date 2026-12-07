@@ -183,12 +183,28 @@ void AH_WarpPad_SpinRewards(struct Instance *prizeInst, struct WarpPad *warppadO
 }
 
 #ifdef CTR_NATIVE
-// NOTE(aalhendi): Synthetic cup IDs probe beyond metaDataLEV. Read through
-// the enclosing data image without indexing past the native array.
+// NOTE(aalhendi): Synthetic cup IDs (100..104) probe past metaDataLEV at
+// offset +0x16 (characterID_Champion) into the adjacent pause menus in retail;
+// preserve those exact signed halfword values without out-of-bounds reads.
 static inline s16 AH_WarpPad_Champion(s32 levelID)
 {
-	return (s16)CTR_ReadU16AlignedLE((const u8 *)&data + offsetof(struct Data, metaDataLEV) + levelID * sizeof(struct MetaDataLEV) +
-	                                 offsetof(struct MetaDataLEV, characterID_Champion));
+	if ((u32)levelID < len(metaDataLEV))
+	{
+		return metaDataLEV[levelID].characterID_Champion;
+	}
+	switch (levelID)
+	{
+	case 100:
+		return menuAdvRace.height;
+	case 101:
+		return 1;
+	case 102:
+		return -32760;
+	case 104:
+		return 6;
+	default:
+		return 0;
+	}
 }
 #else
 #define AH_WarpPad_Champion(levelID) (AH_LEVEL_METADATA[(levelID)].characterID_Champion)

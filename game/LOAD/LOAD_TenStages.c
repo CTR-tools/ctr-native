@@ -1,5 +1,7 @@
 #include <common.h>
 
+struct Model *g_podiumModels[8] CTR_PSX_MATCH_SECTION(".data.g_podiumModels") = {0};
+
 char s_HUB_ALLOC[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_HUB_ALLOC") = "HUB ALLOC";
 char s_Patch_Table_Memory[0x14] CTR_PSX_MATCH_SECTION(".rdata.s_Patch_Table_Memory") = "Patch Table Memory";
 char s_circle[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_circle") = "circle";
@@ -701,7 +703,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		// === Assume PodiumReward Active ===
 
 		i = LOAD_PODIUM_LAST_MODEL_SLOT;
-		podiumModels = &data.podiumModel_firstPlace;
+		podiumModels = &g_podiumModels[0];
 		CTR_PSX_KEEP_VALUE_RELAXED(podiumModels);
 		podiumModels += LOAD_PODIUM_LAST_MODEL_SLOT;
 		for (; i >= 0; i--)
@@ -725,7 +727,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		if ((GAME_TRACKER->podium_modelIndex_First != 0) && (GAME_TRACKER->podium_modelIndex_First != STATIC_OXIDEDANCE))
 		{
 			fileIndex = podiumPackIndex + (GAME_TRACKER->podium_modelIndex_First - STATIC_CRASHDANCE) * LOAD_PODIUM_MODEL_FILE_STRIDE + (BI_DANCEMODELWIN - 1);
-			LOAD_AppendQueue(bigfile, LT_GETADDR, fileIndex, &data.podiumModel_firstPlace, LOAD_QUEUE_CALLBACK_SET_POINTER);
+			LOAD_AppendQueue(bigfile, LT_GETADDR, fileIndex, &g_podiumModels[0], LOAD_QUEUE_CALLBACK_SET_POINTER);
 		}
 
 		// podium second place
@@ -733,14 +735,14 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		{
 			fileIndex =
 			    podiumPackIndex + (GAME_TRACKER->podium_modelIndex_Second - STATIC_CRASHDANCE) * LOAD_PODIUM_MODEL_FILE_STRIDE + (BI_DANCEMODELLOSE - 1);
-			LOAD_AppendQueue(bigfile, LT_GETADDR, fileIndex, &data.podiumModel_secondPlace, LOAD_QUEUE_CALLBACK_SET_POINTER);
+			LOAD_AppendQueue(bigfile, LT_GETADDR, fileIndex, &g_podiumModels[1], LOAD_QUEUE_CALLBACK_SET_POINTER);
 		}
 
 		// podium third place
 		if (GAME_TRACKER->podium_modelIndex_Third != 0)
 		{
 			fileIndex = podiumPackIndex + (GAME_TRACKER->podium_modelIndex_Third - STATIC_CRASHDANCE) * LOAD_PODIUM_MODEL_FILE_STRIDE + (BI_DANCEMODELLOSE - 1);
-			LOAD_AppendQueue(bigfile, LT_GETADDR, fileIndex, &data.podiumModel_thirdPlace, LOAD_QUEUE_CALLBACK_SET_POINTER);
+			LOAD_AppendQueue(bigfile, LT_GETADDR, fileIndex, &g_podiumModels[2], LOAD_QUEUE_CALLBACK_SET_POINTER);
 		}
 
 		// TAWNA
@@ -748,13 +750,13 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		setPtrCb = LOAD_QUEUE_CALLBACK_SET_POINTER;
 
 		// add TAWNA to loading queue
-		LOAD_AppendQueue(bigfile, LT_GETADDR, fileIndex, (void *)&data.podiumModel_tawna, setPtrCb);
+		LOAD_AppendQueue(bigfile, LT_GETADDR, fileIndex, (void *)&g_podiumModels[3], setPtrCb);
 
 		// if 0x7e+5 (dingo)
 		if (GAME_TRACKER->podium_modelIndex_First == STATIC_DINGODANCE)
 		{
 			// add "DingoFire" to loading queue
-			LOAD_AppendQueue(bigfile, LT_GETADDR, BI_DINGOFIRE - 1 + podiumPackIndex, (void *)&data.podiumModel_dingoFire, setPtrCb);
+			LOAD_AppendQueue(bigfile, LT_GETADDR, BI_DINGOFIRE - 1 + podiumPackIndex, (void *)&g_podiumModels[5], setPtrCb);
 		}
 
 		// add Podium
@@ -776,7 +778,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			int i = 0;
 			register int invalidModelId CTR_PSX_REGISTER("$7") = -1;
 			struct GameTracker *podiumTracker = GAME_TRACKER;
-			struct Model **modelPtrArr = &data.podiumModel_firstPlace;
+			struct Model **modelPtrArr = &g_podiumModels[0];
 
 			for (; i < LOAD_PODIUM_MODEL_SLOT_COUNT; i++)
 			{

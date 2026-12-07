@@ -564,7 +564,7 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 
 	case STATIC_GEM:
 	{
-		const void *cupBase = data.AdvCups;
+		const void *cupBase = AdvCups;
 		const struct AdventureCup *cup = (const void *)((const u8 *)cupBase + GAME_TRACKER->cup.cupID * sizeof(struct AdventureCup));
 
 		inst->colorRGBA = ((u32)cup->color[0] << 20) | ((u32)cup->color[1] << 12) | ((u32)cup->color[2] << 4);

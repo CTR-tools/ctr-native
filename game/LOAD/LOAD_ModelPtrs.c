@@ -1,5 +1,11 @@
 #include <common.h>
 
+DriverModelExtraSlot driverModelExtras[LOAD_DRIVER_MODEL_EXTRA_COUNT] CTR_PSX_MATCH_SECTION(".data.driverModelExtras") = {
+    [0] = {.fileBase = 0},
+    [1] = {.fileBase = 0},
+    [2] = {.fileBase = 0},
+};
+
 void LOAD_GlobalModelPtrs_MPK()
 {
 	struct GameTracker *gGT = GAME_TRACKER;

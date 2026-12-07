@@ -10,11 +10,13 @@
 #define RETAIL_LANGUAGE_STRINGS_ASM_NAME                     "lngStrings"
 #define RETAIL_CHARACTER_METADATA_ASM_NAME                   "MetaDataCharacters"
 #define RETAIL_CHARACTER_IDS_ASM_NAME                        "g_characterIDs"
-#define RETAIL_2P_AI_SETS_ASM_NAME                           "data+12468"
-#define RETAIL_OVERLAY_CALLBACKS_ASM_NAME                    "data+12496"
-#define RETAIL_CURR_SLOT_ASM_NAME                            "data+12444"
+#define RETAIL_2P_AI_SETS_ASM_NAME                           "characterIDs_2P_AIs"
+#define RETAIL_OVERLAY_CALLBACKS_ASM_NAME                    "overlayCallbackFuncs"
+#define RETAIL_CURR_SLOT_ASM_NAME                            "g_loadCurrSlot"
+#define RETAIL_CURR_SLOT_PAGE                                0x80080000u
+#define RETAIL_CURR_SLOT_LOW                                 0x3a3cu
 #define RETAIL_QUEUE_SLOTS_ASM_NAME                          "queueSlots"
-#define RETAIL_LEVEL_METADATA_ASM_NAME                       "data+12512"
+#define RETAIL_LEVEL_METADATA_ASM_NAME                       "metaDataLEV"
 #define RETAIL_BOSS_WEAPON_META_ASM_NAME                     "bossWeaponMetaPtr"
 #define RETAIL_GAME_SAVE_ASM_NAME                            "gameSave"
 #define RETAIL_ADD_CONFIG_0_ASM_NAME                         "g_loadingAddBitsConfig0"
@@ -57,15 +59,7 @@
 	} while (0)
 #define GAME_BATTLE_CAMERA_HEIGHTS                           ctr_battleCameraHeights
 #define GAME_SPIN360_DRIVER_HEIGHTS                          ctr_spin360DriverHeights
-#define GAME_2P_AI_SETS                                      ctr_2pAiSets
-#define GAME_OVERLAY_CALLBACKS                               ctr_overlayCallbacks
-#define GAME_LEVEL_METADATA                                  ctr_levelMetadata
 #define GAME_DATA_NAME(name)                                 ctr_data_##name
-#define GAME_PRIM_MEM_SIZES_1P                               ctr_primMemSizes1P
-#define GAME_PRIM_MEM_SIZES_2P                               ctr_primMemSizes2P
-#define GAME_PRIM_MEM_SIZES_4P                               ctr_primMemSizes4P
-#define GAME_CLIP_BUFFERS                                    ctr_clipBuffers
-#define GAME_DRIVER_MODEL_EXTRAS                             ctr_driverModelExtras
 #define GAME_NOTE_FREQUENCY                                  ctr_noteFrequency
 #define GAME_DISTORT_CONST_MUSIC                             ctr_distortConstMusic
 #define GAME_VOLUME_LR                                       ctr_volumeLR
@@ -92,7 +86,6 @@
 
 // --- gamepad/retail_symbols.h ---
 #define GAMEPAD_BUTTON_MAP gamepadButtonMap
-#define GAMEPAD_WHEEL_DATA gamepadWheelData
 
 // --- howl-audio-state/retail_symbols.h ---
 // Private linkage aliases retain the canonical field widths and retail addresses.
@@ -222,19 +215,9 @@ extern volatile u16 *psxSpuRegs asm("data+48468");
 extern u32 *ctr_data_ptrColor[NUM_COLORS] asm("data+5072");
 extern s16 ctr_data_font_charPixWidth[] asm("data+6592");
 extern s16 ctr_data_font_charPixHeight[] asm("data+6600");
-extern struct AdventureCup ctr_data_AdvCups[5] asm("data+14196");
 extern s16 ctr_data_EndOfRace_Camera_Size[] asm("data+1552");
 extern s32 ctr_battleCameraHeights[5] asm("data+1588");
 extern s32 ctr_spin360DriverHeights[5] asm("data+1608");
-extern u8 ctr_2pAiSets[LOAD_2P_AI_SET_COUNT][LOAD_2P_AI_SET_RACER_COUNT] asm(RETAIL_2P_AI_SETS_ASM_NAME);
-extern void *ctr_overlayCallbacks[4] asm(RETAIL_OVERLAY_CALLBACKS_ASM_NAME);
-extern struct MetaDataLEV ctr_levelMetadata[0x41] asm(RETAIL_LEVEL_METADATA_ASM_NAME);
-extern u8 ctr_primMemSizes1P[28] asm("data+15276");
-extern u8 ctr_primMemSizes2P[28] asm("data+15304");
-extern u8 ctr_primMemSizes4P[28] asm("data+15332");
-extern void *ctr_clipBuffers[4] asm("data+14472");
-
-extern DriverModelExtraSlot ctr_driverModelExtras[LOAD_DRIVER_MODEL_EXTRA_COUNT] asm("data+12400");
 extern u16 ctr_noteFrequency[0x6c] asm("data+9484");
 extern u16 ctr_distortConstMusic[0x40] asm("data+9700");
 extern u8 ctr_volumeLR[0x100] asm("data+9228");
@@ -261,7 +244,6 @@ extern void fontDrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *pri
 
 // --- gamepad/retail_symbols.h ---
 extern struct GamepadButtonMap gamepadButtonMap[20] asm("data+6920");
-extern struct RacingWheelData gamepadWheelData[4] asm("data+14428");
 
 // --- howl-audio-state/retail_symbols.h ---
 extern char ctr_reverbLevel[] asm("data+12148");
@@ -305,9 +287,6 @@ extern s16 ctr_selectProfileFontHeight[4] asm("data+6600");
 // NOTE(aalhendi): This format is the existing nine-byte UI_RaceStart owner,
 // not a second string definition in the Cup input/draw unit.
 extern char ctr_cupTrackFormat[9] asm("rdata+5896");
-
-extern __typeof__(data.advCupTrackIDs) ctr_data_advCupTrackIDs asm("data+14084");
-extern __typeof__(data.ArcadeCups) ctr_data_ArcadeCups asm("data+14248");
 
 // --- ui-draw-num/retail_symbols.h ---
 extern u32 *uiNumColors[NUM_COLORS] asm("data+5072");

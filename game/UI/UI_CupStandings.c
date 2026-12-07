@@ -206,13 +206,13 @@ void UI_CupStandings_InputAndDraw(void)
 	}
 	else if ((GAME_TRACKER->gameMode2 & CUP_ANY_KIND) != 0)
 	{
-		DecalFont_DrawLine(lngStrings[GAME_DATA_NAME(ArcadeCups)[GAME_TRACKER->cup.cupID].lngIndex_CupName], drawPos[0],
-		                   drawPos[1] + UI_CUP_STANDINGS_TITLE_Y_OFFSET, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+		DecalFont_DrawLine(lngStrings[ArcadeCups[GAME_TRACKER->cup.cupID].lngIndex_CupName], drawPos[0], drawPos[1] + UI_CUP_STANDINGS_TITLE_Y_OFFSET, FONT_BIG,
+		                   JUSTIFY_CENTER | ORANGE);
 	}
 	else
 	{
-		DecalFont_DrawLine(lngStrings[GAME_DATA_NAME(AdvCups)[GAME_TRACKER->cup.cupID].lngIndex_CupName], drawPos[0],
-		                   drawPos[1] + UI_CUP_STANDINGS_TITLE_Y_OFFSET, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+		DecalFont_DrawLine(lngStrings[AdvCups[GAME_TRACKER->cup.cupID].lngIndex_CupName], drawPos[0], drawPos[1] + UI_CUP_STANDINGS_TITLE_Y_OFFSET, FONT_BIG,
+		                   JUSTIFY_CENTER | ORANGE);
 	}
 
 	DecalFont_DrawLine(lngStrings[LNG_STANDINGS], drawPos[0], drawPos[1], FONT_BIG, JUSTIFY_CENTER | ORANGE);
@@ -543,11 +543,11 @@ void UI_CupStandings_InputAndDraw(void)
 				{
 					if ((GAME_TRACKER->gameMode2 & CUP_ANY_KIND) != 0)
 					{
-						MainRaceTrack_RequestLoad(GAME_DATA_NAME(ArcadeCups)[GAME_TRACKER->cup.cupID].CupTrack[cupTrack].trackID);
+						MainRaceTrack_RequestLoad(ArcadeCups[GAME_TRACKER->cup.cupID].CupTrack[cupTrack].trackID);
 					}
 					else
 					{
-						const s32 *trackIDs = GAME_DATA_NAME(advCupTrackIDs);
+						const s32 *trackIDs = advCupTrackIDs;
 						size_t trackOffset = cupTrack * sizeof(trackIDs[0]);
 						size_t cupOffset = GAME_TRACKER->cup.cupID * (UI_CUP_STANDINGS_TRACKS_PER_CUP * sizeof(trackIDs[0]));
 						MainRaceTrack_RequestLoad((s16) * (const s32 *)((const u8 *)trackIDs + (trackOffset + cupOffset)));
