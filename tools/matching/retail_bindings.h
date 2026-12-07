@@ -48,39 +48,22 @@
 #endif
 // NOTE(aalhendi): A named view of the same slot keeps address materialization
 // separate in units that also use the numeric CPU-address view above.
-#define GAME_TRACKER_SYMBOLIC                                g_gameTrackerPtr
+#define GAME_TRACKER_SYMBOLIC g_gameTrackerPtr
 // NOTE(aalhendi): Retain the page owner separately from the indexed table;
 // unsplit loads otherwise merge these address producers in the HUD loop.
-#define GAME_LOAD_UI_COLOR_TABLE(result) \
-	do \
-	{ \
-		void *colorPage; \
-		CTR_PSX_WITH_RETAIL_PAGE(colorPage, 0x80080000u, 0x1d70, ctr_data_ptrColor, (result) = colorPage); \
+#define GAME_LOAD_UI_COLOR_TABLE(result)                                                            \
+	do                                                                                              \
+	{                                                                                               \
+		void *colorPage;                                                                            \
+		CTR_PSX_WITH_RETAIL_PAGE(colorPage, 0x80080000u, 0x1d70, g_ptrColor, (result) = colorPage); \
 	} while (0)
-#define GAME_BATTLE_CAMERA_HEIGHTS                           ctr_battleCameraHeights
-#define GAME_SPIN360_DRIVER_HEIGHTS                          ctr_spin360DriverHeights
-#define GAME_DATA_NAME(name)                                 ctr_data_##name
 
 // NOTE(aalhendi): Count is at 2048($gp); keep that ABI displacement out of game source.
 #define GAME_AUDIO_BANK_COUNT_LOAD_AFTER(result, dependency) CTR_PSX_LOAD_GP_UNSIGNED_BYTE_AFTER(result, 2048, numAudioBanks, dependency)
 
 // Consolidated resident matching bindings.
 // --- decal-font/retail_symbols.h ---
-#define FONT_ICON_GROUP        fontIconGroup
-#define FONT_CHAR_WIDTH        fontCharWidth
-#define FONT_CHAR_HEIGHT       fontCharHeight
-#define FONT_PUNCT_WIDTH       fontPunctWidth
-#define FONT_CHARACTER_ICONS   fontCharacterIcons
-#define FONT_BUTTON_SCALE      fontButtonScale
-#define FONT_BUTTON_WIDTH      fontButtonWidth
-#define FONT_BUTTON_HEIGHT     fontButtonHeight
-#define FONT_INDENT_ICONS      fontIndentIcons
-#define FONT_INDENT_DIMENSIONS fontIndentDimensions
-#define FONT_COLORS            fontColors
-#define FONT_DRAW_POLY_GT4     fontDrawPolyGT4
-
-// --- gamepad/retail_symbols.h ---
-#define GAMEPAD_BUTTON_MAP gamepadButtonMap
+#define FONT_DRAW_POLY_GT4                                   fontDrawPolyGT4
 
 // --- howl-level-audio/retail_symbols.h ---
 #define GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER(result, dependency)                                              \
@@ -101,11 +84,7 @@
 	}
 
 // --- rectmenu/retail_symbols.h ---
-#define RECTMENU_FONT_HEIGHT      rectMenuFontHeight
-#define RECTMENU_DRAW_GT4         rectMenuDrawGT4
-
-// --- select-profile-all/retail_symbols.h ---
-#define SELECT_PROFILE_FONT_HEIGHT          ctr_selectProfileFontHeight
+#define RECTMENU_DRAW_GT4     rectMenuDrawGT4
 
 // --- ui-cup-standings/retail_symbols.h ---
 #define GAME_CUP_TRACK_FORMAT ctr_cupTrackFormat
@@ -133,12 +112,7 @@
 	})
 
 // --- ui-draw-num/retail_symbols.h ---
-#define UI_NUM_COLORS        uiNumColors
 #define UI_NUM_DRAW_POLY_GT4 uiNumDrawPolyGT4
-
-// --- ui-map/retail_symbols.h ---
-#define UI_MAP_COLORS       uiMapColors
-
 
 // --- vehicle/retail_symbols.h ---
 #define VEH_BAKED_GTE_MATH_ASM_NAME                                                    "bakedGteMath"
@@ -184,51 +158,22 @@ extern volatile u8 *psxCdReg2 asm("data+48456");
 extern volatile u8 *psxCdReg3 asm("data+48460");
 extern volatile u16 *psxSpuRegs asm("data+48468");
 
-// NOTE(aalhendi): These declarations name existing resident storage. Native
-// accesses the same fields through the canonical Data aggregate.
-extern u32 *ctr_data_ptrColor[NUM_COLORS] asm("data+5072");
-extern s16 ctr_data_font_charPixWidth[] asm("data+6592");
-extern s16 ctr_data_font_charPixHeight[] asm("data+6600");
-extern s16 ctr_data_EndOfRace_Camera_Size[] asm("data+1552");
-extern s32 ctr_battleCameraHeights[5] asm("data+1588");
-extern s32 ctr_spin360DriverHeights[5] asm("data+1608");
 // Consolidated resident extern declarations.
 // --- decal-font/retail_symbols.h ---
-extern s16 fontIconGroup[FONT_NUM];
-extern s16 fontCharWidth[FONT_NUM];
-extern s16 fontCharHeight[FONT_NUM];
-extern s16 fontPunctWidth[FONT_NUM];
-extern u8 fontCharacterIcons[0xE0];
-extern s16 fontButtonScale[FONT_NUM];
-extern s16 fontButtonWidth[FONT_NUM];
-extern s16 fontButtonHeight[FONT_NUM];
-extern u8 fontIndentIcons[FONT_NUM * 2];
-extern s16 fontIndentDimensions[FONT_NUM * 2];
-extern u32 *fontColors[NUM_COLORS];
-
 // NOTE(aalhendi): Retail copies byte-aligned colors into the outgoing arguments.
 // This call site also keeps full-word blending and scale arguments.
 extern void fontDrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *prim, u32 *ot, Color color0, Color color1, Color color2, Color color3,
                             s32 transparency, s32 scale) asm("DecalHUD_DrawPolyGT4");
-
-// --- gamepad/retail_symbols.h ---
-extern struct GamepadButtonMap gamepadButtonMap[20] asm("data+6920");
 
 // --- psx-spu-setters/retail_symbols.h ---
 // NOTE(aalhendi): SDK setters and CD initialization own distinct stored register pointers.
 extern volatile u16 *psxSpuSdkRegs asm("data+47636");
 
 // --- rectmenu/retail_symbols.h ---
-extern s16 rectMenuFontHeight[FONT_NUM] asm("data+6600");
-
 // NOTE(aalhendi): This wrapper zero-extends the byte transparency and sign-extends
 // the short scale into caller-wide arguments; DecalHUD consumes their low bits.
 extern void rectMenuDrawGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2, Color color3,
                             s32 transparency, s32 scale) asm("DecalHUD_DrawPolyGT4");
-
-// --- select-profile-all/retail_symbols.h ---
-// NOTE(aalhendi): These typed aliases name canonical storage and define no data.
-extern s16 ctr_selectProfileFontHeight[4] asm("data+6600");
 
 // --- ui-cup-standings/retail_symbols.h ---
 // NOTE(aalhendi): This format is the existing nine-byte UI_RaceStart owner,
@@ -236,14 +181,9 @@ extern s16 ctr_selectProfileFontHeight[4] asm("data+6600");
 extern char ctr_cupTrackFormat[9] asm("rdata+5896");
 
 // --- ui-draw-num/retail_symbols.h ---
-extern u32 *uiNumColors[NUM_COLORS] asm("data+5072");
-
 // NOTE(aalhendi): This caller copies packed colors and passes full-word scale/blending arguments.
 extern void uiNumDrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *prim, u32 *ot, Color color0, Color color1, Color color2, Color color3,
                              s32 transparency, s32 scale) asm("DecalHUD_DrawPolyGT4");
-
-// --- ui-map/retail_symbols.h ---
-extern u32 *uiMapColors[NUM_COLORS] asm("data+5072");
 
 // --- vehicle/retail_symbols.h ---
 // NOTE(aalhendi): Share address expressions between C bindings and scheduled assembly.

@@ -1,5 +1,959 @@
 #include <common.h>
 
+#define AS(x) ((s16)(x))
+struct BotsData
+    g_botsData
+        CTR_PSX_MATCH_SECTION(".data.g_botsData") =
+            {
+                .ArcadeDifficulty =
+                    {
+                        [0] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x044c,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffff800),
+                                        AS(0xfffffc00),
+                                        AS(0xfffffd00),
+                                        0x0780,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x0d48,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [1] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x044c,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffff800),
+                                        AS(0xfffffc00),
+                                        AS(0xfffffd00),
+                                        0x0780,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x0c80,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [2] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x04b0,
+                                        AS(0xfffffc18),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffff800),
+                                        AS(0xfffffc00),
+                                        AS(0xfffffd00),
+                                        0x0780,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x1194,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [3] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x044c,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffda8),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffff800),
+                                        AS(0xfffffc00),
+                                        AS(0xfffffd00),
+                                        0x0780,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x0fa0,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffffce0),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [4] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x5700,
+                                        0x3f00,
+                                        0x044c,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffffc00),
+                                        AS(0xfffffe00),
+                                        AS(0xffffff00),
+                                        0x0600,
+                                        0x0b00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x0e74,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [5] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x04b0,
+                                        AS(0xfffffc18),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffffb00),
+                                        AS(0xfffffc00),
+                                        AS(0xfffffd00),
+                                        0x0600,
+                                        0x0780,
+                                        0x1700,
+                                        0x1fc8,
+                                        0x2f00,
+                                        0x09c4,
+                                        0x03e8,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [6] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0700,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x044c,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffffa00),
+                                        AS(0xfffffd00),
+                                        AS(0xfffffe00),
+                                        0x0780,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x0dac,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [7] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x044c,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffff800),
+                                        AS(0xfffffc00),
+                                        AS(0xfffffd00),
+                                        0x0780,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x0d48,
+                                        0x03e8,
+                                        AS(0xfffffda8),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [8] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x041a,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffff800),
+                                        AS(0xfffffc00),
+                                        AS(0xfffffd00),
+                                        0x0780,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x0e10,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [9] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x044c,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffff800),
+                                        AS(0xfffffc00),
+                                        AS(0xfffffd00),
+                                        0x0780,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x0fa0,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [10] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x04b0,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffff800),
+                                        AS(0xfffffc00),
+                                        AS(0xfffffd00),
+                                        0x0780,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x1004,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [11] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x044c,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffff800),
+                                        AS(0xfffffc00),
+                                        AS(0xfffffd00),
+                                        0x0780,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x0fa0,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [12] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x044c,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffff800),
+                                        AS(0xfffffc00),
+                                        AS(0xfffffd00),
+                                        0x0780,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x0dac,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [13] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x044c,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffff800),
+                                        AS(0xfffffc00),
+                                        AS(0xfffffd00),
+                                        0x0780,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x1004,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [14] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x5700,
+                                        0x3f00,
+                                        0x044c,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffffa00),
+                                        AS(0xfffffd00),
+                                        AS(0xfffffe00),
+                                        0x0780,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x0fa0,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [15] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x044c,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffff800),
+                                        AS(0xfffffc00),
+                                        AS(0xfffffd00),
+                                        0x0780,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x1004,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [16] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x044c,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffffb00),
+                                        AS(0xfffffc00),
+                                        AS(0xfffffd00),
+                                        0x0780,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x0f3c,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                        [17] =
+                            {
+                                .params1 =
+                                    {
+                                        0x0280,
+                                        0x0300,
+                                        0x0f00,
+                                        0x1700,
+                                        0x1f00,
+                                        0x2700,
+                                        0x2f00,
+                                        0x3f00,
+                                        0x044c,
+                                        AS(0xfffffbb4),
+                                        0x0000,
+                                        AS(0xfffff060),
+                                        AS(0xfffffa24),
+                                        AS(0xfffffe70),
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffff800),
+                                        AS(0xfffffc00),
+                                        AS(0xfffffd00),
+                                        0x0680,
+                                        0x0f00,
+                                        0x18f4,
+                                        0x22e8,
+                                        0x2f00,
+                                        0x0e74,
+                                        0x04b0,
+                                        AS(0xfffffe0c),
+                                        AS(0xffffe890),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                    },
+                            },
+                    },
+                .BossDifficulty =
+                    {
+                        [0] =
+                            {
+                                .params1 =
+                                    {
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        0x0dac,
+                                        AS(0xfffffbb4),
+                                        AS(0xfffff254),
+                                        AS(0xfffffc18),
+                                        AS(0xfffffed4),
+                                        0x0320,
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        0x1194,
+                                        AS(0xfffffbb4),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                        AS(0xfffffe0c),
+                                        AS(0xffffff9c),
+                                    },
+                            },
+                        [1] =
+                            {
+                                .params1 =
+                                    {
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        0x0dac,
+                                        AS(0xfffffbb4),
+                                        AS(0xfffff254),
+                                        AS(0xfffffc18),
+                                        AS(0xfffffed4),
+                                        0x0320,
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        0x1194,
+                                        AS(0xfffffbb4),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                        AS(0xfffffe0c),
+                                        AS(0xffffff9c),
+                                    },
+                            },
+                        [2] =
+                            {
+                                .params1 =
+                                    {
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        0x0dac,
+                                        AS(0xfffffbb4),
+                                        AS(0xfffff254),
+                                        AS(0xfffffc18),
+                                        AS(0xfffffed4),
+                                        0x0320,
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        0x1194,
+                                        AS(0xfffffbb4),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                        AS(0xfffffe0c),
+                                        AS(0xffffff9c),
+                                    },
+                            },
+                        [3] =
+                            {
+                                .params1 =
+                                    {
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        0x0ed8,
+                                        AS(0xfffffbb4),
+                                        AS(0xfffff254),
+                                        AS(0xfffffc18),
+                                        AS(0xfffffed4),
+                                        0x0320,
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        0x1194,
+                                        AS(0xfffffbb4),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                        AS(0xfffffe0c),
+                                        AS(0xffffff9c),
+                                    },
+                            },
+                        [4] =
+                            {
+                                .params1 =
+                                    {
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        0x0ed8,
+                                        AS(0xfffffbb4),
+                                        AS(0xfffff254),
+                                        AS(0xfffffc18),
+                                        AS(0xfffffed4),
+                                        0x0320,
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        0x1194,
+                                        AS(0xfffffbb4),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                        AS(0xfffffe0c),
+                                        AS(0xffffff9c),
+                                    },
+                            },
+                        [5] =
+                            {
+                                .params1 =
+                                    {
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        0x0ed8,
+                                        AS(0xfffffbb4),
+                                        AS(0xfffff254),
+                                        AS(0xfffffc18),
+                                        AS(0xfffffed4),
+                                        0x0320,
+                                    },
+                                .params2 =
+                                    {
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        AS(0xfffffa00),
+                                        0x1194,
+                                        AS(0xfffffbb4),
+                                        AS(0xfffff830),
+                                        AS(0xfffffc18),
+                                        AS(0xfffffe0c),
+                                        AS(0xffffff9c),
+                                    },
+                            },
+                    },
+                .advDifficulty = {0x0, 0x3, 0x6, 0xB, 0x13, 0x1D, 0x29, 0x38, 0x4A, 0x60, 0x79, 0x0},
+                .kartSpawnOrder =
+                    {
+                        // attempt to "feel" random
+                        .VS_2P_1 = 0x4020100,
+                        .VS_2P_2 = 0x7030605,
+
+                        // default
+                        .VS_3P_4P_1 = 0x3020100,
+                        .VS_3P_4P_2 = 0x7060504,
+
+                        // spawn center of track
+                        .time_trial_1 = 0x3000201,
+                        .time_trial_2 = 0x7060504,
+
+                        // default
+                        .crystal_challenge_1 = 0x3020100,
+                        .crystal_challenge_2 = 0x7060504,
+
+                        // default
+                        .boss_challenge_1 = 0x3020100,
+                        .boss_challenge_2 = 0x7060504,
+
+                        // default
+                        .purple_cup_1 = 0x3020100,
+                        .purple_cup_2 = 0x7060504,
+
+                        // default
+                        .arcade_1 = 0x3020100,
+                        .arcade_2 = 0x7060504,
+                    },
+                .botsThrottle =
+                    {
+                        // one per NavPath, Hot Air Skyway
+                        0x1CC, 0x1BD, 0x1B4,
+
+                        // one per NavPath, Polar Pass
+                        0x15E, 0x151, 0x156,
+
+                        // one per NavPath, Papu Pyramid
+                        0xF0, 0xE9, 0xF6,
+
+                        // one per NavPath, Slide Col
+                        0x8C, 0x85, 0x8B},
+};
+#undef AS
+MATRIX g_identityMatrix CTR_PSX_MATCH_SECTION(".data.g_identityMatrix") = {.m =
+                                                                               {
+                                                                                   {0x1000, 0x0, 0x0},
+                                                                                   {0x0, 0x1000, 0x0},
+                                                                                   {0x0, 0x0, 0x1000},
+                                                                               },
+
+                                                                           .t = {0, -0x20, 0}};
+
 char s_asphalt2_thisAppearsTwice[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_asphalt2_thisAppearsTwice") = "asphalt2";
 char s_robotcar[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_robotcar") = "robotcar";
 s16 *arcade_difficultyParams CTR_PSX_MATCH_SECTION(".sdata.arcade_difficultyParams") = &arcadeDiff[0];
@@ -133,7 +1087,7 @@ int BOTS_Adv_NumTimesLostEvent(int numLost)
 		numLost = BOTS_ADV_MAX_LOSS_DIFFICULTY_INDEX;
 	}
 
-	difficulty = data.advDifficulty;
+	difficulty = g_botsData.advDifficulty;
 	CTR_PSX_OBSERVE_VALUE(difficulty);
 	return difficulty[(s16)numLost];
 }
@@ -460,7 +1414,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 			CTR_PSX_OBSERVE_VALUE(secondIndex);
 			firstOffset = firstIndex * sizeof(struct Difficulty);
 			CTR_PSX_OBSERVE_VALUE(firstOffset);
-			rowBase = (u8 *)&data + offsetof(struct Data, BossDifficulty);
+			rowBase = (u8 *)&g_botsData + offsetof(struct BotsData, BossDifficulty);
 		}
 		else
 		{
@@ -469,7 +1423,7 @@ void BOTS_Adv_AdjustDifficulty(void)
 			CTR_PSX_OBSERVE_VALUE(secondIndex);
 			firstOffset = firstIndex * sizeof(struct Difficulty);
 			CTR_PSX_OBSERVE_VALUE(firstOffset);
-			rowBase = (u8 *)&data + offsetof(struct Data, ArcadeDifficulty);
+			rowBase = (u8 *)&g_botsData + offsetof(struct BotsData, ArcadeDifficulty);
 		}
 		{
 			register u8 *firstPointer CTR_PSX_REGISTER("$2");
@@ -756,32 +1710,32 @@ void BOTS_Adv_AdjustDifficulty(void)
 	{
 		if (GAME_TRACKER->numPlyrCurrGame == 2)
 		{
-			BOTS_Adv_CopySpawnOrder((const u8 *)&data + offsetof(struct Data, kartSpawnOrder.VS_2P_1));
+			BOTS_Adv_CopySpawnOrder((const u8 *)&g_botsData.kartSpawnOrder + offsetof(struct KartSpawnOrderTable, VS_2P_1));
 		}
 		else if (GAME_TRACKER->numPlyrCurrGame > 2)
 		{
-			BOTS_Adv_CopySpawnOrder((const u8 *)&data + offsetof(struct Data, kartSpawnOrder.VS_3P_4P_1));
+			BOTS_Adv_CopySpawnOrder((const u8 *)&g_botsData.kartSpawnOrder + offsetof(struct KartSpawnOrderTable, VS_3P_4P_1));
 		}
 
 		if ((GAME_TRACKER->gameMode1 & (RELIC_RACE | TIME_TRIAL)) != 0)
 		{
-			BOTS_Adv_CopySpawnOrder((const u8 *)&data + offsetof(struct Data, kartSpawnOrder.time_trial_1));
+			BOTS_Adv_CopySpawnOrder((const u8 *)&g_botsData.kartSpawnOrder + offsetof(struct KartSpawnOrderTable, time_trial_1));
 		}
 		else if ((GAME_TRACKER->gameMode1 & CRYSTAL_CHALLENGE) != 0)
 		{
-			BOTS_Adv_CopySpawnOrder((const u8 *)&data + offsetof(struct Data, kartSpawnOrder.crystal_challenge_1));
+			BOTS_Adv_CopySpawnOrder((const u8 *)&g_botsData.kartSpawnOrder + offsetof(struct KartSpawnOrderTable, crystal_challenge_1));
 		}
 		else if ((GAME_TRACKER->gameMode1 & ADVENTURE_BOSS) != 0)
 		{
-			BOTS_Adv_CopySpawnOrder((const u8 *)&data + offsetof(struct Data, kartSpawnOrder.boss_challenge_1));
+			BOTS_Adv_CopySpawnOrder((const u8 *)&g_botsData.kartSpawnOrder + offsetof(struct KartSpawnOrderTable, boss_challenge_1));
 		}
 		else if (((GAME_TRACKER->gameMode1 & ADVENTURE_CUP) != 0) && (GAME_TRACKER->cup.cupID == 4))
 		{
-			BOTS_Adv_CopySpawnOrder((const u8 *)&data + offsetof(struct Data, kartSpawnOrder.purple_cup_1));
+			BOTS_Adv_CopySpawnOrder((const u8 *)&g_botsData.kartSpawnOrder + offsetof(struct KartSpawnOrderTable, purple_cup_1));
 		}
 		else if ((GAME_TRACKER->gameMode1 & ADVENTURE_MODE) == 0)
 		{
-			BOTS_Adv_CopySpawnOrder((const u8 *)&data + offsetof(struct Data, kartSpawnOrder.arcade_1));
+			BOTS_Adv_CopySpawnOrder((const u8 *)&g_botsData.kartSpawnOrder + offsetof(struct KartSpawnOrderTable, arcade_1));
 		}
 	}
 
@@ -2275,7 +3229,7 @@ DriveActiveAfterStartGate:
 			// the table base live across the row tests, re-reads levelID from
 			// GAME_TRACKER for those tests, and truncates the nav-frame
 			// index to s16 before comparing it with the row entry.
-			s16 *botThrottle = data.botsThrottle;
+			s16 *botThrottle = g_botsData.botsThrottle;
 			s16 *botThrottleRow;
 			s16 navFrameIndexOnPath;
 			int pathByteOffset = 2 * botDriver->botData.botPath;
@@ -3571,7 +4525,7 @@ FinishHazardTimerUpdate:
 
 			MATH_MatrixMul(rotXYZPtr, &botInstance->matrix, rotXZPtr);
 
-			MATH_MatrixMul(&botInstance->matrix, rotXYZPtr, &data.identity);
+			MATH_MatrixMul(&botInstance->matrix, rotXYZPtr, &g_identityMatrix);
 
 			botInstance->matrix.t[1] = CTR_MipsAddLo(botInstance->matrix.t[1], 0x20);
 		}

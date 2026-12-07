@@ -778,7 +778,7 @@ extern struct OverlayDATA_232 D232;
 #define AH_PAUSE_PAGES             D232.advPausePages
 #define AH_PAUSE_ICONS             D232.advPauseInst
 #define AH_PAUSE_X_GLYPH           R232.s_x
-#define AH_COLOR_POINTERS          data.ptrColor
+#define AH_COLOR_POINTERS          g_ptrColor
 #define AH_TRIG_TABLE              g_trigApprox
 #define AH_ARROW_PRIM_OFFSETS      D232.hubArrowPrimOffset
 #define AH_TRIANGLE_COLOR          D232.colorTri

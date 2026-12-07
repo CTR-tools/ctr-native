@@ -621,8 +621,8 @@ void UI_RenderFrame_Racing()
 					    &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
 
 					    // color data
-					    ColorCode_Load(&GAME_DATA_NAME(ptrColor)[sVar17][0]), ColorCode_Load(&GAME_DATA_NAME(ptrColor)[sVar17][1]),
-					    ColorCode_Load(&GAME_DATA_NAME(ptrColor)[sVar17][2]), ColorCode_Load(&GAME_DATA_NAME(ptrColor)[sVar17][3]),
+					    ColorCode_Load(&g_ptrColor[sVar17][0]), ColorCode_Load(&g_ptrColor[sVar17][1]), ColorCode_Load(&g_ptrColor[sVar17][2]),
+					    ColorCode_Load(&g_ptrColor[sVar17][3]),
 
 					    0, FP(1.0));
 				}
@@ -637,7 +637,7 @@ void UI_RenderFrame_Racing()
 				// Draw the "st", "nd", "rd" suffix after "1st, 2nd, 3rd, etc"
 				UI_DrawPosSuffix(hud[UI_HUD_SLOT_RANK].x, hud[UI_HUD_SLOT_RANK].y, playerStruct, colorIdx);
 
-				colorRow = &GAME_DATA_NAME(ptrColor)[colorIdx];
+				colorRow = &g_ptrColor[colorIdx];
 
 				DecalHUD_DrawPolyGT4(
 				    // icon pointer

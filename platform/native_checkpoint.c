@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            31u
+#define NATIVE_CHECKPOINT_VERSION            32u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  128u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -24,7 +24,6 @@
 
 enum NativeCheckpointRegionKind
 {
-	NATIVE_CHECKPOINT_REGION_DATA = NATIVE_CHECKPOINT_FOURCC('D', 'A', 'T', 'A'),  // resident data globals
 	NATIVE_CHECKPOINT_REGION_R230 = NATIVE_CHECKPOINT_FOURCC('R', '2', '3', '0'),  // main-menu overlay static data
 	NATIVE_CHECKPOINT_REGION_D230 = NATIVE_CHECKPOINT_FOURCC('D', '2', '3', '0'),  // main-menu overlay data
 	NATIVE_CHECKPOINT_REGION_V230 = NATIVE_CHECKPOINT_FOURCC('V', '2', '3', '0'),  // main-menu video BSS
@@ -539,6 +538,11 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {&g_menuBattle, (u32)sizeof(g_menuBattle), NATIVE_CHECKPOINT_FOURCC('M', 'B', 'A', 'T')},
     {&menuArcadeCup, (u32)sizeof(menuArcadeCup), NATIVE_CHECKPOINT_FOURCC('M', 'A', 'C', 'C')},
     {&menuArcadeRace, (u32)sizeof(menuArcadeRace), NATIVE_CHECKPOINT_FOURCC('M', 'A', 'R', 'A')},
+    {s_XA_ENG_XNF, (u32)sizeof(s_XA_ENG_XNF), 0u},
+    {s_XA_MUSIC, (u32)sizeof(s_XA_MUSIC), 0u},
+    {s_XA_ENG_EXTRA, (u32)sizeof(s_XA_ENG_EXTRA), 0u},
+    {s_XA_ENG_GAME, (u32)sizeof(s_XA_ENG_GAME), 0u},
+    {g_colors, (u32)sizeof(g_colors), 0u},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -681,8 +685,6 @@ internal int NativeCheckpoint_GetRegionSize(u32 kind)
 {
 	switch (kind)
 	{
-	case NATIVE_CHECKPOINT_REGION_DATA:
-		return (int)sizeof(data);
 	case NATIVE_CHECKPOINT_REGION_R230:
 		return (int)sizeof(R230);
 	case NATIVE_CHECKPOINT_REGION_D230:
@@ -730,8 +732,6 @@ internal void *NativeCheckpoint_GetRegionPtr(u32 kind)
 {
 	switch (kind)
 	{
-	case NATIVE_CHECKPOINT_REGION_DATA:
-		return &data;
 	case NATIVE_CHECKPOINT_REGION_R230:
 		return &R230;
 	case NATIVE_CHECKPOINT_REGION_D230:
@@ -813,11 +813,10 @@ internal int NativeCheckpoint_AddAddressRange(struct NativeCheckpointHeader *hea
 internal int NativeCheckpoint_FillAddressRanges(struct NativeCheckpointHeader *header)
 {
 	local_persist const u32 rangeKinds[] = {
-	    NATIVE_CHECKPOINT_REGION_DATA, NATIVE_CHECKPOINT_REGION_R230, NATIVE_CHECKPOINT_REGION_D230, NATIVE_CHECKPOINT_REGION_V230,
-	    NATIVE_CHECKPOINT_REGION_R231, NATIVE_CHECKPOINT_REGION_D231, NATIVE_CHECKPOINT_REGION_R232, NATIVE_CHECKPOINT_REGION_D232,
-	    NATIVE_CHECKPOINT_REGION_CSTN, NATIVE_CHECKPOINT_REGION_CSPN, NATIVE_CHECKPOINT_REGION_CSIN, NATIVE_CHECKPOINT_REGION_D233,
-	    NATIVE_CHECKPOINT_REGION_CSCN, NATIVE_CHECKPOINT_REGION_GAR3, NATIVE_CHECKPOINT_REGION_CRD3, NATIVE_CHECKPOINT_REGION_MPAK,
-	    NATIVE_CHECKPOINT_REGION_SCRP,
+	    NATIVE_CHECKPOINT_REGION_R230, NATIVE_CHECKPOINT_REGION_D230, NATIVE_CHECKPOINT_REGION_V230, NATIVE_CHECKPOINT_REGION_R231,
+	    NATIVE_CHECKPOINT_REGION_D231, NATIVE_CHECKPOINT_REGION_R232, NATIVE_CHECKPOINT_REGION_D232, NATIVE_CHECKPOINT_REGION_CSTN,
+	    NATIVE_CHECKPOINT_REGION_CSPN, NATIVE_CHECKPOINT_REGION_CSIN, NATIVE_CHECKPOINT_REGION_D233, NATIVE_CHECKPOINT_REGION_CSCN,
+	    NATIVE_CHECKPOINT_REGION_GAR3, NATIVE_CHECKPOINT_REGION_CRD3, NATIVE_CHECKPOINT_REGION_MPAK, NATIVE_CHECKPOINT_REGION_SCRP,
 	};
 
 	if (header == NULL)
@@ -1766,42 +1765,6 @@ internal void NativeCheckpoint_RelocateParticleList(const struct NativeCheckpoin
 	}
 }
 
-internal void NativeCheckpoint_RelocateMetaDataModel(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader,
-                                                     struct MetaDataMODEL *meta)
-{
-	local_persist const struct NativeCheckpointFieldRelocation fields[] = {
-	    NATIVE_CHECKPOINT_FIELD_PTR_OR_IMAGE(struct MetaDataMODEL, name),
-	    NATIVE_CHECKPOINT_FIELD_IMAGE(struct MetaDataMODEL, LInB),
-	    NATIVE_CHECKPOINT_FIELD_IMAGE(struct MetaDataMODEL, LInC),
-	};
-
-	NativeCheckpoint_RelocateFields(oldHeader, liveHeader, meta, fields, len(fields));
-}
-
-internal void NativeCheckpoint_RelocateDataPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
-{
-	for (u32 i = 0; i < len(data.xaLanguagePtrs); i++)
-	{
-		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &data.xaLanguagePtrs[i]);
-	}
-	for (u32 i = 0; i < len(data.MetaDataModels); i++)
-	{
-		NativeCheckpoint_RelocateMetaDataModel(oldHeader, liveHeader, &data.MetaDataModels[i]);
-	}
-	for (u32 i = 0; i < len(data.ptrRenderedQuadblockDestination_forEachPlayer); i++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.ptrRenderedQuadblockDestination_forEachPlayer[i]);
-	}
-	for (u32 i = 0; i < len(data.ptrRenderedQuadblockDestination_again); i++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.ptrRenderedQuadblockDestination_again[i]);
-	}
-	for (u32 i = 0; i < len(data.ptrColor); i++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.ptrColor[i]);
-	}
-}
-
 internal void NativeCheckpoint_RelocateLanguagePointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &lngFile);
@@ -1920,8 +1883,8 @@ internal void NativeCheckpoint_RelocateGlobalPointers(const struct NativeCheckpo
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrToMemcardBuffer1);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrToMemcardBuffer2);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &bestHumanRank);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &difficultyParamsHi);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &difficultyParamsLo);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &difficultyParamsHi);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &difficultyParamsLo);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &nav_ptrFirstPoint);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &nav_ptrLastPoint);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &bestRobotRank);
@@ -2300,7 +2263,6 @@ internal void NativeCheckpoint_RelocateGameTrackerPointers(const struct NativeCh
 
 internal void NativeCheckpoint_RelocateRuntimePointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocateDataPointers(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateGlobalPointers(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateD230Pointers(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateV230Pointers(oldHeader, liveHeader);
@@ -2456,10 +2418,9 @@ internal int NativeCheckpoint_InitHeader(struct NativeCheckpointHeader *header)
 {
 	u32 offset = NativeCheckpoint_Align4((u32)sizeof(*header));
 	local_persist const u32 regionKinds[] = {
-	    NATIVE_CHECKPOINT_REGION_DATA, NATIVE_CHECKPOINT_REGION_D230, NATIVE_CHECKPOINT_REGION_V230, NATIVE_CHECKPOINT_REGION_D231,
-	    NATIVE_CHECKPOINT_REGION_D232, NATIVE_CHECKPOINT_REGION_D233, NATIVE_CHECKPOINT_REGION_GAR3, NATIVE_CHECKPOINT_REGION_CRD3,
-	    NATIVE_CHECKPOINT_REGION_MPAK, NATIVE_CHECKPOINT_REGION_SCRP, NATIVE_CHECKPOINT_REGION_PMAP, NATIVE_CHECKPOINT_REGION_NATS,
-	    NATIVE_CHECKPOINT_REGION_GLOB,
+	    NATIVE_CHECKPOINT_REGION_D230, NATIVE_CHECKPOINT_REGION_V230, NATIVE_CHECKPOINT_REGION_D231, NATIVE_CHECKPOINT_REGION_D232,
+	    NATIVE_CHECKPOINT_REGION_D233, NATIVE_CHECKPOINT_REGION_GAR3, NATIVE_CHECKPOINT_REGION_CRD3, NATIVE_CHECKPOINT_REGION_MPAK,
+	    NATIVE_CHECKPOINT_REGION_SCRP, NATIVE_CHECKPOINT_REGION_PMAP, NATIVE_CHECKPOINT_REGION_NATS, NATIVE_CHECKPOINT_REGION_GLOB,
 	};
 
 	memset(header, 0, sizeof(*header));

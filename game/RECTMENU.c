@@ -21,9 +21,10 @@ extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss");
 #define RECTMENU_QUIP_PARAMS PlayerCommentBoxHeight
 #define RECTMENU_QUIP_Y      PlayerCommentBoxY
 
-#ifndef RECTMENU_FONT_HEIGHT
-#define RECTMENU_FONT_HEIGHT data.font_charPixHeight
-#define RECTMENU_DRAW_GT4    DecalHUD_DrawPolyGT4
+#define RECTMENU_FONT_HEIGHT font_charPixHeight
+
+#ifndef RECTMENU_DRAW_GT4
+#define RECTMENU_DRAW_GT4 DecalHUD_DrawPolyGT4
 #endif
 
 
@@ -304,8 +305,8 @@ void RECTMENU_DrawFullRect(struct RectMenu *menu, RECT *inner)
 			// NOTE(aalhendi): The large-font path is baseY + 9 + font height;
 			// retaining this grouping preserves GCC 2.8's addition order.
 			y = (menu->state & USE_SMALL_FONT)
-			        ? ((menu->state & BIG_TEXT_IN_TITLE) ? titleY + data.font_charPixHeight[FONT_BIG] : titleY + data.font_charPixHeight[FONT_SMALL])
-			        : baseY - (-9 - data.font_charPixHeight[FONT_BIG]);
+			        ? ((menu->state & BIG_TEXT_IN_TITLE) ? titleY + font_charPixHeight[FONT_BIG] : titleY + font_charPixHeight[FONT_SMALL])
+			        : baseY - (-9 - font_charPixHeight[FONT_BIG]);
 			outer.y = y;
 		}
 		outer.w = inner->w - 6;
@@ -321,7 +322,7 @@ void RECTMENU_GetHeight(struct RectMenu *m, s16 *height, b16 boolCheckSubmenu)
 {
 	s16 lineHeight;
 	struct MenuRow *row;
-	lineHeight = (m->state & USE_SMALL_FONT) ? data.font_charPixHeight[FONT_SMALL] : data.font_charPixHeight[FONT_BIG] + 3;
+	lineHeight = (m->state & USE_SMALL_FONT) ? font_charPixHeight[FONT_SMALL] : font_charPixHeight[FONT_BIG] + 3;
 	if (m->state & SHOW_ONLY_HIGHLIT_ROW)
 	{
 		*height += lineHeight;
@@ -339,7 +340,7 @@ void RECTMENU_GetHeight(struct RectMenu *m, s16 *height, b16 boolCheckSubmenu)
 	}
 	if (m->stringIndexTitle >= 0)
 	{
-		*height += (m->state & BIG_TEXT_IN_TITLE) ? data.font_charPixHeight[FONT_BIG] + 9 : lineHeight + 6;
+		*height += (m->state & BIG_TEXT_IN_TITLE) ? font_charPixHeight[FONT_BIG] + 9 : lineHeight + 6;
 	}
 	if (boolCheckSubmenu && (m->state & DRAW_NEXT_MENU_IN_HIERARCHY))
 	{

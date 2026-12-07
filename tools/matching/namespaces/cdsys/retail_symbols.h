@@ -1,11 +1,6 @@
 #ifndef CTR_MATCHING_CDSYS_RETAIL_SYMBOLS_H
 #define CTR_MATCHING_CDSYS_RETAIL_SYMBOLS_H
 
-#define CDSYS_XNF_NAME               cdsysXnfName
-#define CDSYS_EXTRA_NAME             cdsysExtraName
-#define CDSYS_GAME_NAME              cdsysGameName
-#define CDSYS_LANGUAGES              cdsysLanguages
-#define CDSYS_AUDIO_META             cdsysAudioMeta
 #define CDSYS_XNF_MAGIC_ASM_NAME     "s_XINF"
 // NOTE(aalhendi): This resident access opens the global page before reading
 // the loaded header; retain that independently scheduled address lifetime.
@@ -19,12 +14,5 @@
 	} while (0)
 
 #include "../../retail_bindings.h"
-
-// Remaining arrays retain absolute addresses for status, settings and XA data.
-extern char cdsysXnfName[16] asm("data+1628");
-extern char cdsysExtraName[24] asm("data+1664");
-extern char cdsysGameName[24] asm("data+1688");
-extern char *cdsysLanguages[8] asm("data+1712");
-extern struct AudioMeta cdsysAudioMeta[3] asm("data+1744");
 
 #endif

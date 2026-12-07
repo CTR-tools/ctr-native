@@ -29,8 +29,6 @@
 
 #include "game/game_unity.h"
 
-#include "game/zGlobal_DATA.c"
-
 #undef RECT
 
 #include "platform/native_disc_image.c"

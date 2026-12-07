@@ -45,7 +45,7 @@
 #define MM_CHEATS                      mm_cheats
 #define MM_CHEAT_BUTTON_HISTORY        mm_cheatButtonHistory
 #define MM_COLOR_POINTERS              mm_colorPointers
-#define MM_COLOR_POINTERS_ASM_NAME     "data+5072"
+#define MM_COLOR_POINTERS_ASM_NAME                        "g_ptrColor"
 #define MM_FRAME_COUNTER_ASM_NAME                         "frameCounter"
 #define MM_FRAME_COUNTER_PAGE_OFFSET   -9872
 #define MM_TRIG_APPROX                 mm_trigApprox
@@ -361,7 +361,7 @@ extern s16 mm_titleMenuTransitionFrame asm("D230+5468");
 extern struct RectMenu mm_menuFourAdvProfiles asm("menuFourAdvProfiles");
 extern struct MainMenuCheatCode mm_cheats[MM_CHEAT_COUNT] asm("D230+1024");
 extern u32 mm_cheatButtonHistory[MM_CHEAT_BUTTON_HISTORY_COUNT] asm("D230+2080");
-extern u32 *mm_colorPointers[NUM_COLORS] asm("data+5072");
+extern u32 *mm_colorPointers[NUM_COLORS] asm("g_ptrColor");
 extern struct TrigTable mm_trigApprox[0x400] asm("g_trigApprox");
 extern struct CharacterSelectMeta *mm_activeCharacterSelectMeta asm("D230+5428");
 extern s16 mm_characterSelectDesiredIDs[4] asm("D230+5388");

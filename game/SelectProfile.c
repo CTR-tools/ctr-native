@@ -707,9 +707,7 @@ u32 SelectProfile_InputLogic(struct RectMenu *menu, s16 numRows, u32 confirmFlag
 extern struct RectMenu menu224;
 extern struct RectMenu menu224NoSave;
 
-#ifndef SELECT_PROFILE_FONT_HEIGHT
-#define SELECT_PROFILE_FONT_HEIGHT data.font_charPixHeight
-#endif
+#define SELECT_PROFILE_FONT_HEIGHT          font_charPixHeight
 #define SELECT_PROFILE_MESSAGE_SCREENS      messageScreens
 #define SELECT_PROFILE_GHOST_TEXT           lngIndex_LoadSave
 #define SELECT_PROFILE_ADV_TEXT             lngStringsSaveLoadDelete
@@ -1199,8 +1197,8 @@ static __inline__ void SelectProfile_DrawMemcardMessage(u16 screen, u16 color, s
 		CTR_PSX_ZERO_VALUE_AFTER(i, firstStringBits, descriptor);
 		CTR_PSX_ORDER_VALUES(i, descriptor);
 		firstStringIndex = CTR_MipsSra(firstStringBits, 16);
-		CTR_PSX_LOAD_SYMBOL_PAGE(fontPage, "data+6600");
-		CTR_PSX_ADD_SYMBOL_LOW(fontHeights, fontPage, "data+6600", SELECT_PROFILE_FONT_HEIGHT);
+		CTR_PSX_LOAD_SYMBOL_PAGE(fontPage, "font_charPixHeight");
+		CTR_PSX_ADD_SYMBOL_LOW(fontHeights, fontPage, "font_charPixHeight", SELECT_PROFILE_FONT_HEIGHT);
 		normalLineFlags = (s16)(JUSTIFY_CENTER | color);
 		do
 		{

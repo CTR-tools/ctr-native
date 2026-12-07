@@ -2,6 +2,12 @@
 
 struct QuadBlock *quadBlocksRendered[0x100] CTR_PSX_MATCH_SECTION(".bss.quadBlocksRendered") = {0};
 
+void *ptrRenderedQuadblockDestination_forEachPlayer[4] CTR_PSX_MATCH_SECTION(".data.ptrRenderedQuadblockDestination_forEachPlayer") = {
+    &quadBlocksRendered[0], &quadBlocksRendered[0x40], &quadBlocksRendered[0x80], &quadBlocksRendered[0xC0]};
+void *ptrRenderedQuadblockDestination_again[4] CTR_PSX_MATCH_SECTION(".data.ptrRenderedQuadblockDestination_again") = {
+    &quadBlocksRendered[0], &quadBlocksRendered[0x40], &quadBlocksRendered[0x80], &quadBlocksRendered[0xC0]};
+
+
 // NOTE(aalhendi): Keep the slot writes explicit. Retail reloads the player's rendered-block
 // pointer after each slot, so caching it across the writes changes the MIPS code.
 void CTR_ClearRenderLists_1P2P(struct GameTracker *gGT, int numPlyrCurrGame)
@@ -16,7 +22,7 @@ void CTR_ClearRenderLists_1P2P(struct GameTracker *gGT, int numPlyrCurrGame)
 	}
 
 	i = 0;
-	rendered = data.ptrRenderedQuadblockDestination_forEachPlayer;
+	rendered = ptrRenderedQuadblockDestination_forEachPlayer;
 	do
 	{
 		quadBlocksRendered = *rendered;
@@ -54,7 +60,7 @@ void CTR_ClearRenderLists_3P4P(struct GameTracker *gGT, int numPlyrCurrGame)
 	}
 
 	i = 0;
-	rendered = data.ptrRenderedQuadblockDestination_again;
+	rendered = ptrRenderedQuadblockDestination_again;
 	do
 	{
 		quadBlocksRendered = *rendered;

@@ -1,18 +1,398 @@
 #include <common.h>
 
-#ifndef FONT_ICON_GROUP
-#define FONT_ICON_GROUP        data.font_IconGroupID
-#define FONT_CHAR_WIDTH        data.font_charPixWidth
-#define FONT_CHAR_HEIGHT       data.font_charPixHeight
-#define FONT_PUNCT_WIDTH       data.font_puncPixWidth
-#define FONT_CHARACTER_ICONS   data.font_characterIconID
-#define FONT_BUTTON_SCALE      data.font_buttonScale
-#define FONT_BUTTON_WIDTH      data.font_buttonPixWidth
-#define FONT_BUTTON_HEIGHT     data.font_buttonPixHeight
-#define FONT_INDENT_ICONS      data.font_indentIconID
-#define FONT_INDENT_DIMENSIONS data.font_indentPixDimensions
-#define FONT_COLORS            data.ptrColor
-#endif
+u32 g_colors[NUM_COLORS][4] CTR_PSX_MATCH_SECTION(".data.g_colors") = {
+    {0xC8FF, 0xC8FF, 0xFF, 0xFF},             // ORANGE
+    {0xFFC8C8, 0xFFC8C8, 0xE1A0A0, 0xE1A0A0}, // PERIWINKLE
+    {0xC880, 0xC880, 0x80, 0x80},             // ORANGE_DARKENED
+    {0xFF, 0xFF, 0x80, 0x80},                 // RED
+    {0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF}, // WHITE
+
+#define ALL4(x) {x, x, x, x}
+    ALL4(0xF56600), // CRASH_BLUE
+    ALL4(0xF6),     // CORTEX_RED
+    ALL4(0xDC5B),   // TINY_GREEN
+    ALL4(0xF500F5), // COCO_MAGENTA
+    ALL4(0xFF00A9), // N_GIN_PURPLE
+    ALL4(0xCCAA),   // DINGODILE_OLIVE
+    ALL4(0xE6E600), // POLAR_CYAN
+    ALL4(0xFF0055), // PURA_VIOLET
+    ALL4(0x806040), // PINSTRIPE_PALE_DARK_BLUE
+    ALL4(0xD3E6),   // PAPU_YELLOW
+    ALL4(0x7FFF),   // ROO_ORANGE
+    ALL4(0x4797CC), // JOE_COLOR
+    ALL4(0xFFBF40), // TROPY_LIGHT_BLUE
+    ALL4(0xFFFFFF), // PENTA_WHITE
+    ALL4(0x808080), // FAKE_CRASH_GRAY
+    ALL4(0x50E680), // OXIDE_LIGHT_GREEN
+
+    {0, 0, 0, 0},                             // BLACK
+    {0x404040, 0xFFFFFF, 0xFFFFFF, 0x404040}, // SILVER
+    {0x808080, 0x808080, 0x808080, 0x808080}, // GRAY
+
+    ALL4(0xFF4800), // PLAYER_BLUE
+    ALL4(0x7F4),    // PLAYER_RED
+    ALL4(0xAA00),   // PLAYER_GREEN
+    ALL4(0xBCFF),   // PLAYER_YELLOW
+
+    {0xC0, 0xC0, 0x80, 0x80},                 // DARK_RED
+    {0x88FF88, 0x88FF88, 0x208120, 0x208120}, // LIGHT_GREEN
+    {0x28CF28, 0x28CF28, 0x4100, 0x4100},     // FORREST_GREEN
+    {0x28CF28, 0x28CF28, 0x4100, 0x4100},     // CREDITS_FADE (dynamic)
+
+    {0xFFD207, 0xFFD207, 0xFF6200, 0xFF6200}, // BLUE
+    {0xEE6D, 0xEE6D, 0x8E09, 0x8E09},         // LIME_GREEN
+    {0x40FF, 0x40FF, 0xC0, 0xC0},             // ORANGE_RED
+};
+u32 *g_ptrColor[NUM_COLORS] CTR_PSX_MATCH_SECTION(".data.g_ptrColor") = {
+    &g_colors[ORANGE][0],
+    &g_colors[PERIWINKLE][0],
+    &g_colors[ORANGE_DARKENED][0],
+    &g_colors[RED][0],
+    &g_colors[WHITE][0],
+    &g_colors[CRASH_BLUE][0],
+    &g_colors[CORTEX_RED][0],
+    &g_colors[TINY_GREEN][0],
+    &g_colors[COCO_MAGENTA][0],
+    &g_colors[N_GIN_PURPLE][0],
+    &g_colors[DINGODILE_OLIVE][0],
+    &g_colors[POLAR_CYAN][0],
+    &g_colors[PURA_VIOLET][0],
+    &g_colors[PINSTRIPE_PALE_DARK_BLUE][0],
+    &g_colors[PAPU_YELLOW][0],
+    &g_colors[ROO_ORANGE][0],
+    &g_colors[JOE_COLOR][0],
+    &g_colors[TROPY_LIGHT_BLUE][0],
+    &g_colors[PENTA_WHITE][0],
+    &g_colors[FAKE_CRASH_GRAY][0],
+    &g_colors[OXIDE_LIGHT_GREEN][0],
+    &g_colors[BLACK][0],
+    &g_colors[SILVER][0],
+    &g_colors[GRAY][0],
+    &g_colors[PLAYER_BLUE][0],
+    &g_colors[PLAYER_RED][0],
+    &g_colors[PLAYER_GREEN][0],
+    &g_colors[PLAYER_YELLOW][0],
+    &g_colors[DARK_RED][0],
+    &g_colors[LIGHT_GREEN][0],
+    &g_colors[FOREST_GREEN][0],
+    &g_colors[CREDITS_FADE][0],
+
+    &g_colors[BLUE][0],
+    &g_colors[LIME_GREEN][0],
+    &g_colors[ORANGE_RED][0],
+};
+s16 font_IconGroupID[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_IconGroupID") = {
+    0, // DEBUG (removed)
+    4, // BIG
+    5, // SMALL
+    4, // CREDITS
+};
+s16 font_charPixWidth[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_charPixWidth") = {
+    0,  // DEBUG (removed)
+    17, // BIG
+    13, // SMALL
+    14, // CREDITS
+};
+s16 font_charPixHeight[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_charPixHeight") = {
+    0,  // DEBUG (removed)
+    17, // BIG
+    8,  // SMALL
+    17, // CREDITS
+};
+s16 font_puncPixWidth[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_puncPixWidth") = {
+    0,  // DEBUG (removed)
+    11, // BIG
+    7,  // SMALL
+    11, // CREDITS
+};
+u8 font_characterIconID[0xE0] CTR_PSX_MATCH_SECTION(".data.font_characterIconID") = {
+    0x25, // !
+    0xFF, // "
+    0xFF, // #
+    0xFF, // $
+    0x2B, // %
+    0xFF, // &
+    0x24, // '
+    0xFF, // (
+    0xFF, // )
+    0x34, // * (cross)
+    0x2D, // +
+    0x27, // ,
+    0x2A, // -
+    0x2C, // .
+    0x30, // /
+
+	// '0' to '9'
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+
+    0x26, // :
+    0xFF, // ;
+    0x28, // <
+    0x29, // =
+    0x2A, // >
+    0x2E, // ?
+    0x33, // @ (circle)
+
+	// lowercase 'A' to 'Z'
+    0x0A,
+    0x0B,
+    0x0C,
+    0x0D,
+    0x0E,
+    0x0F,
+    0x10,
+    0x11,
+    0x12,
+    0x13,
+    0x14,
+    0x15,
+    0x16,
+    0x17,
+    0x18,
+    0x19,
+    0x1A,
+    0x1B,
+    0x1C,
+    0x1D,
+    0x1E,
+    0x1F,
+    0x20,
+    0x21,
+    0x22,
+    0x23,
+
+    0x35, // [ (square)
+    0xFF, // slash
+    0xFF, // ]
+    0x36, // ^ (triangle)
+    0x2F, // _
+    0xFF, // `
+
+	// lowercase 'a' to 'z'
+    0x0A,
+    0x0B,
+    0x0C,
+    0x0D,
+    0x0E,
+    0x0F,
+    0x10,
+    0x11,
+    0x12,
+    0x13,
+    0x14,
+    0x15,
+    0x16,
+    0x17,
+    0x18,
+    0x19,
+    0x1A,
+    0x1B,
+    0x1C,
+    0x1D,
+    0x1E,
+    0x1F,
+    0x20,
+    0x21,
+    0x22,
+    0x23,
+
+    0xFF, // {
+    0xFF, // |
+    0xFF, // }
+    0xFF, // ~
+    0xFF, // DEL
+
+
+	// reserved kana character slots
+    0x80,
+    0x81,
+    0x82,
+    0x83,
+    0x84,
+    0x85,
+    0x86,
+    0x87,
+    0x88,
+    0x89,
+    0x8A,
+    0x8B,
+    0x8C,
+    0x8D,
+    0x8E,
+    0x8F,
+    0x90,
+    0x91,
+    0x92,
+    0x93,
+    0x94,
+    0x95,
+    0x96,
+    0x97,
+    0x98,
+    0x99,
+    0x9A,
+    0x9B,
+    0x9C,
+    0x9D,
+    0x9E,
+    0x9F,
+    0xA0,
+    0xA1,
+    0xA2,
+    0xA3,
+    0xA4,
+    0xA5,
+    0xA6,
+    0xA7,
+    0xA8,
+    0xA9,
+    0xAA,
+    0xAB,
+    0xAC,
+    0xAD,
+    0xAE,
+    0xAF,
+    0xB0,
+    0xB1,
+    0xB2,
+    0xB3,
+    0xB4,
+    0xB5,
+    0xB6,
+    0xEE,
+    0xEF,
+    0xF0,
+    0xF1,
+    0xF2,
+    0xF3,
+    0xF4,
+    0xF5,
+    0xFF,
+    0xB7,
+    0xB8,
+    0xB9,
+    0xBA,
+    0xBB,
+    0xBC,
+    0xBD,
+    0xBE,
+    0xBF,
+    0xC0,
+    0xC1,
+    0xC2,
+    0xC3,
+    0xC4,
+    0xC5,
+    0xC6,
+    0xC7,
+    0xC8,
+    0xC9,
+    0xCA,
+    0xCB,
+    0xCC,
+    0xCD,
+    0xCE,
+    0xCF,
+    0xD0,
+    0xD1,
+    0xD2,
+    0xD3,
+    0xD4,
+    0xD5,
+    0xD6,
+    0xD7,
+    0xD8,
+    0xD9,
+    0xDA,
+    0xDB,
+    0xDC,
+    0xDD,
+    0xDE,
+    0xDF,
+    0xE0,
+    0xE1,
+    0xE2,
+    0xE3,
+    0xE4,
+    0xE5,
+    0xE6,
+    0xE7,
+    0xE8,
+    0xE9,
+    0xEA,
+    0xEB,
+    0xEC,
+    0xED,
+    0xFF,
+    0xFF,
+    0xFF,
+    0xFF,
+    0xFF,
+    0xFF,
+    0xFF,
+    0xFF,
+    0xFF,
+
+};
+s16 font_buttonScale[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_buttonScale") = {
+    0,      // DEBUG (removed)
+    0x1000, // BIG
+    0x1000, // SMALL
+    0,      // CREDITS
+};
+s16 font_buttonPixWidth[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_buttonPixWidth") = {
+    0,    // DEBUG (removed)
+    0x10, // BIG
+    0x2,  // SMALL
+    0,    // CREDITS
+};
+s16 font_buttonPixHeight[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_buttonPixHeight") = {
+    0,  // DEBUG (removed)
+    0,  // BIG
+    -1, // SMALL
+    0,  // CREDITS
+};
+char font_indentIconID[FONT_NUM * 2] CTR_PSX_MATCH_SECTION(".data.font_indentIconID") = {
+    0,
+    0, // DEBUG (removed)
+    0xF4,
+    0xF3, // BIG
+    0xF4,
+    0xF3, // SMALL
+    0xF4,
+    0xF3, // CREDITS
+};
+s16 font_indentPixDimensions[FONT_NUM * 2] CTR_PSX_MATCH_SECTION(".data.font_indentPixDimensions") = {
+    0,
+    0, // DEBUG (removed)
+    3,
+    -3, // BIG
+    2,
+    -2, // SMALL
+    3,
+    -3, // CREDITS
+};
+
+#define FONT_ICON_GROUP        font_IconGroupID
+#define FONT_CHAR_WIDTH        font_charPixWidth
+#define FONT_CHAR_HEIGHT       font_charPixHeight
+#define FONT_PUNCT_WIDTH       font_puncPixWidth
+#define FONT_CHARACTER_ICONS   font_characterIconID
+#define FONT_BUTTON_SCALE      font_buttonScale
+#define FONT_BUTTON_WIDTH      font_buttonPixWidth
+#define FONT_BUTTON_HEIGHT     font_buttonPixHeight
+#define FONT_INDENT_ICONS      font_indentIconID
+#define FONT_INDENT_DIMENSIONS font_indentPixDimensions
+#define FONT_COLORS            g_ptrColor
 
 #ifndef FONT_DRAW_POLY_GT4
 #define FONT_DRAW_POLY_GT4(icon, x, y, primMem, ot, c0, c1, c2, c3, transparency, scale)                                                                \

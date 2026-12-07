@@ -7331,7 +7331,7 @@ static void DrawLevelOvr1P_SetViewportScratchContext(struct PushBuffer *pb, cons
 
 static void DrawLevelOvr_ClearRenderedOverflowBase(int playerIndex)
 {
-	struct QuadBlock **renderedOverflowBase = (struct QuadBlock **)data.ptrRenderedQuadblockDestination_forEachPlayer[playerIndex];
+	struct QuadBlock **renderedOverflowBase = (struct QuadBlock **)ptrRenderedQuadblockDestination_forEachPlayer[playerIndex];
 
 	if (renderedOverflowBase != NULL)
 	{

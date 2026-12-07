@@ -74,17 +74,6 @@
 8007c3e8 CD_DataSyncController
 8007c9a8 psxCdPrintf
 800809a0 psxExeDataStart
-80081d70 fontColors
-80082358 fontIconGroup
-80082360 fontCharWidth
-80082368 fontCharHeight
-80082370 fontPunctWidth
-80082378 fontCharacterIcons
-80082458 fontButtonScale
-80082460 fontButtonWidth
-80082468 fontButtonHeight
-80082470 fontIndentIcons
-80082478 fontIndentDimensions
 8008a2c4 RenderBucket_brightnessTable
 8008a428 RenderBucket_SetupDispatchWindow_Import
 8008a444 RenderBucket_PrimitiveDispatchWindow_Import

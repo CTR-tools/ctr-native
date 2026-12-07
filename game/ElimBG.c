@@ -1,5 +1,9 @@
 #include <common.h>
 
+u16 pauseScreenStrip[0x10] CTR_PSX_MATCH_SECTION(".data.pauseScreenStrip") = {
+    0x8466, 0x8C87, 0x90C9, 0x94EB, 0x9D2C, 0xA16E, 0xA58F, 0xADD1, 0xB1F2, 0xBA13, 0xBE34, 0xC675, 0xCA96, 0xD2B7, 0xD6F8, 0xDF19,
+};
+
 char *PausePtrsVRAM_Texture[2] CTR_PSX_MATCH_SECTION(".sdata") = {0};
 char *PausePtrsVRAM_RawStrip[2] CTR_PSX_MATCH_SECTION(".sdata") = {0};
 char *PausePtrsVRAM_PackedStrip[2] CTR_PSX_MATCH_SECTION(".sdata") = {0};
@@ -160,7 +164,7 @@ void ElimBG_SaveScreenshot_Full(struct GameTracker *gGT)
 	rDst.y = ELIM_BG_FINAL_STRIP_Y;
 	rDst.w = ELIM_BG_FINAL_STRIP_W;
 	rDst.h = 1;
-	LoadImage(&rDst, &data.pauseScreenStrip[0]);
+	LoadImage(&rDst, &pauseScreenStrip[0]);
 	CTR_PSX_OBSERVE_VALUE(packedBuffers);
 }
 

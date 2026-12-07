@@ -9,6 +9,18 @@ char s_ENG[4] CTR_PSX_MATCH_SECTION(".data.s_ENG") = "ENG";
 char s_JPN[4] CTR_PSX_MATCH_SECTION(".data.s_JPN") = "JPN";
 char s_XINF[8] CTR_PSX_MATCH_SECTION(".data.s_XINF") = "XINF";
 
+char s_XA_ENG_XNF[0x10] CTR_PSX_MATCH_SECTION(".data.s_XA_ENG_XNF") = "\\XA\\ENG.XNF;1";
+char s_XA_MUSIC[0x14] CTR_PSX_MATCH_SECTION(".data.s_XA_MUSIC") = "\\XA\\MUSIC\\S00.XA;1";
+char s_XA_ENG_EXTRA[0x18] CTR_PSX_MATCH_SECTION(".data.s_XA_ENG_EXTRA") = "\\XA\\ENG\\EXTRA\\S00.XA;1";
+char s_XA_ENG_GAME[0x18] CTR_PSX_MATCH_SECTION(".data.s_XA_ENG_GAME") = "\\XA\\ENG\\GAME\\S00.XA;1";
+char *xaLanguagePtrs[8] CTR_PSX_MATCH_SECTION(".data.xaLanguagePtrs") = {s_JPN, s_ENG, s_FRN, s_GRM, s_ITL, s_SPN, s_DCH};
+struct AudioMeta audioMeta[3] CTR_PSX_MATCH_SECTION(".data.audioMeta") = {
+    [0] = {.stringIndex_char1 = 0xB, .stringIndex_char2 = 0xC, .name = s_XA_MUSIC},
+    [1] = {.stringIndex_char1 = 0xF, .stringIndex_char2 = 0x10, .name = s_XA_ENG_EXTRA},
+    [2] = {.stringIndex_char1 = 0xE, .stringIndex_char2 = 0xF, .name = s_XA_ENG_GAME},
+};
+
+
 s32 discMode CTR_PSX_MATCH_SECTION(".sdata") = 0;
 s32 boolUseDisc CTR_PSX_MATCH_SECTION(".sdata") = 0;
 s32 bool_XnfLoaded CTR_PSX_MATCH_SECTION(".sdata") = 0;
@@ -51,13 +63,11 @@ s32 XA_MaxSampleValArr[3] CTR_PSX_MATCH_SECTION(".bss.XA_MaxSampleValArr") = {0}
 #define CDSYS_VOL_XA_STATE        (*(volatile XAState *)&XA_State)
 #define CDSYS_VOL_S32_PTR(sym)    (*(s32 *volatile *)&(sym))
 #define CDSYS_VOL_XASIZE_PTR(sym) (*(struct XaSize *volatile *)&(sym))
-#ifndef CDSYS_XNF_NAME
-#define CDSYS_XNF_NAME   (data.s_XA_ENG_XNF)
-#define CDSYS_EXTRA_NAME (data.s_XA_ENG_EXTRA)
-#define CDSYS_GAME_NAME  (data.s_XA_ENG_GAME)
-#define CDSYS_LANGUAGES  (data.xaLanguagePtrs)
-#define CDSYS_AUDIO_META (data.audioMeta)
-#endif
+#define CDSYS_XNF_NAME            (s_XA_ENG_XNF)
+#define CDSYS_EXTRA_NAME          (s_XA_ENG_EXTRA)
+#define CDSYS_GAME_NAME           (s_XA_ENG_GAME)
+#define CDSYS_LANGUAGES           (xaLanguagePtrs)
+#define CDSYS_AUDIO_META          (audioMeta)
 #ifndef CDSYS_READ_XNF_MAGIC
 #define CDSYS_READ_XNF_MAGIC(headerMagic, expectedMagic, header) \
 	do                                                           \

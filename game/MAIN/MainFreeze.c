@@ -344,7 +344,7 @@ void MainFreeze_ConfigDrawArrows(s16 offsetX, s16 offsetY, char *str)
 	lineWidth = (s16)rawWidth / 2;
 
 	// NOTE(aalhendi): Keep the palette slot so both draws reload its pointer.
-	colorSlot = &data.ptrColor[color];
+	colorSlot = &g_ptrColor[color];
 
 	// Draw left arrow
 	DecalHUD_Arrow2D(

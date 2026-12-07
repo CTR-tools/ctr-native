@@ -19,9 +19,7 @@ extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 extern s16 videoSTR_dst_vramX CTR_PSX_MATCH_SECTION(".sbss");
 extern s16 videoSTR_dst_vramY CTR_PSX_MATCH_SECTION(".sbss");
 
-#ifndef MAIN_FRAME_BORDER_COLORS
-#define MAIN_FRAME_BORDER_COLORS (data.ptrColor)
-#endif
+#define MAIN_FRAME_BORDER_COLORS     g_ptrColor
 
 #define MAIN_FRAME_ERROR_POS_Y       errorPosY
 #define MAIN_FRAME_UNPLUGGED_INDICES lngIndex_gamepadUnplugged

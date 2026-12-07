@@ -40,7 +40,7 @@
 #define MM_MENU_FOUR_ADV_PROFILES                         (menuFourAdvProfiles)
 #define MM_CHEATS                                         (D230.cheats)
 #define MM_CHEAT_BUTTON_HISTORY                           (D230.cheatButtonHistory)
-#define MM_COLOR_POINTERS                                 (data.ptrColor)
+#define MM_COLOR_POINTERS                                 (g_ptrColor)
 #define MM_COLOR_POINTERS_ASM_NAME                        ""
 #define MM_FRAME_COUNTER_ASM_NAME                         ""
 #define MM_FRAME_COUNTER_PAGE_OFFSET                      0

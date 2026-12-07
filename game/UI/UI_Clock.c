@@ -171,7 +171,7 @@ clockDigitsReady:
 
 	DecalFont_DrawLine(lngStrings[languageIndex], (s32)(s16)textPosX, (s32)(s16)textPosY, fontType, (s32)textFlags);
 
-	// set string to use data.ptrColor[1], which is the periwinkle gradient seen in the LAP text on the HUD
+	// set string to use g_ptrColor[1], which is the periwinkle gradient seen in the LAP text on the HUD
 	// particularly used for relic race when the time is frozen
 	textFlags = PERIWINKLE;
 
@@ -434,7 +434,7 @@ clockDigitsReady:
 					// %d
 
 					sprintf(lapNumberText, s_int, lapNumber);
-					lapTextHeight = GAME_DATA_NAME(font_charPixHeight);
+					lapTextHeight = font_charPixHeight;
 					lapTextHeight += lapFontType;
 					lapTextFlags = JUSTIFY_RIGHT | RED;
 
@@ -442,7 +442,7 @@ clockDigitsReady:
 					DecalFont_DrawLine(lapNumberText, lapLabelX, (s16)(textPosY - (GAME_TRACKER->numLaps - lapRow) * (s32)*lapTextHeight), lapFontType,
 					                   lapTextFlags);
 
-					DecalFont_DrawLine(lngStrings[LNG_LAP], (s32)(((u32)textPosX - (u32)GAME_DATA_NAME(font_charPixWidth)[lapFontType])),
+					DecalFont_DrawLine(lngStrings[LNG_LAP], (s32)(((u32)textPosX - (u32)font_charPixWidth[lapFontType])),
 					                   (s16)(textPosY - (GAME_TRACKER->numLaps - lapRow) * (s32)*lapTextHeight), lapFontType, lapTextFlags);
 
 					lapTextFlags = (s32)(s16)textFlags;

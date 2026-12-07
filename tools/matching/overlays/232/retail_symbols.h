@@ -114,7 +114,7 @@ extern __typeof__(R232.s_format) ah_pauseTotalFormat asm("R232+136");
 extern __typeof__(D232.advPausePages) ah_pausePages asm("D232+588");
 extern __typeof__(D232.advPauseInst) ah_pauseIcons asm("D232+644");
 extern __typeof__(R232.s_x) ah_pauseXGlyph asm("R232+132");
-extern __typeof__(data.ptrColor) ah_colorPointers asm("data+5072");
+extern u32 *ah_colorPointers[NUM_COLORS] asm("g_ptrColor");
 extern void ah_decalHudArrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2, Color color3,
                                s32 transparency, s32 scale, u16 rotation) asm("DecalHUD_Arrow2D");
 extern void ah_decalHudDrawPolyGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2,

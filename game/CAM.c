@@ -1,5 +1,73 @@
 #include <common.h>
 
+struct ZoomData g_camZoomData[4] CTR_PSX_MATCH_SECTION(".data.g_camZoomData") = {
+    {.distMin = 0xB3,
+	 .distMax = 0xE0,
+	 .speedMin = 0x400,
+	 .speedMax = 0x1400,
+	 .percentage1 = 0xF0, // 90%
+	 .percentage2 = 0xFF, // 99%
+	 .angle = {0x80, 0xE0, 0x70},
+	 .vertDistance = 0x40},
+    {.distMin = 0x133,
+	 .distMax = 0x14c,
+	 .speedMin = 0x400,
+	 .speedMax = 0x1400,
+	 .percentage1 = 0xF0, // 90%
+	 .percentage2 = 0xFF, // 99%
+	 .angle = {0x80, 0xE0, 0x60},
+	 .vertDistance = 0x60},
+    {.distMin = 0xE0,
+	 .distMax = 0x120,
+	 .speedMin = 0x400,
+	 .speedMax = 0x1400,
+	 .percentage1 = 0xF0, // 90%
+	 .percentage2 = 0xFF, // 99%
+	 .angle = {0x80, 0xE0, 0x60},
+	 .vertDistance = 0x60},
+    {.distMin = 0x180,
+	 .distMax = 0x1B3,
+	 .speedMin = 0x400,
+	 .speedMax = 0x1400,
+	 .percentage1 = 0xF0, // 90%
+	 .percentage2 = 0xFF, // 99%
+	 .angle = {0x80, 0xE0, 0x60},
+	 .vertDistance = 0xA0},
+};
+s16 EndOfRace_Camera_Size[0x12] CTR_PSX_MATCH_SECTION(".data.EndOfRace_Camera_Size") = {
+    0,    // mode 0 (CAM_FollowDriver_Normal)
+    -1,   // mode 1 (doesn't exist)
+    -1,   // mode 2 (doesn't exist)
+    0xC,  // mode 3 (freecam)
+    0x6,  // mode 4 (lookAt and frozen)
+    -1,   // mode 5 (doesn't exist)
+    -1,   // mode 6 (doesn't exist)
+    0x6,  // mode 7
+    0xC,  // mode 8
+    0x10, // mode 9 (trackSel and follow path)
+    0x6,  // mode A (CAM_FollowDriver_Spin360)
+    0xC,  // mode B (LookAt and ???)
+    0x14, // mode C (TransitionTo)
+    0x10, // mode D (lookAt and follow path)
+    0xC,  // mode E
+    0,    // mode F (first person)
+    0,    // mode 10 (first person)
+};
+int Spin360_heightOffset_cameraPos[5] CTR_PSX_MATCH_SECTION(".data.Spin360_heightOffset_cameraPos") = {
+    0,    // not possible
+    0x80, // 1P
+    0x60, // 2P
+    0x80, // 3P
+    0x80  // 4P
+};
+int Spin360_heightOffset_driverPos[5] CTR_PSX_MATCH_SECTION(".data.Spin360_heightOffset_driverPos") = {
+    0,    // not possible
+    0x60, // 1P
+    0x40, // 2P
+    0x60, // 3P
+    0x60  // 4P
+};
+
 struct
 {
 	SVec3 pos;
@@ -1348,7 +1416,7 @@ void CAM_ThTick(struct Thread *t)
 		}
 	}
 
-	ptrZoomData = &(&data.NearCam4x3)[(s16)cDC->nearOrFar * 2];
+	ptrZoomData = &g_camZoomData[(s16)cDC->nearOrFar * 2];
 	if (GAME_TRACKER->numPlyrCurrGame == 2)
 	{
 		ptrZoomData++;
@@ -1398,7 +1466,7 @@ void CAM_ThTick(struct Thread *t)
 
 					mode = abs(mode);
 
-					psVar20 = (s16 *)((u8 *)psVar20 + GAME_DATA_NAME(EndOfRace_Camera_Size)[(s16)mode]);
+					psVar20 = (s16 *)((u8 *)psVar20 + EndOfRace_Camera_Size[(s16)mode]);
 
 					if (d->checkpoint.currentIndex == respawnPoint)
 					{

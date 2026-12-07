@@ -3,9 +3,7 @@
 SVec2 uiMapArrowPos[3] CTR_PSX_MATCH_SECTION(".data.uiMapArrowPos") = {{0, 0xFFF8}, {0xFFF8, 8}, {8, 8}};
 s32 uiMapArrowColors[2][3] CTR_PSX_MATCH_SECTION(".data.uiMapArrowColors") = {{0xFFFF, 0xFF, 0xFF}, {0xFFFF80, 0xFF, 0xFF}};
 
-#ifndef UI_MAP_COLORS
-#define UI_MAP_COLORS data.ptrColor
-#endif
+#define UI_MAP_COLORS g_ptrColor
 
 enum UIMapConstants
 {

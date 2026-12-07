@@ -361,158 +361,36 @@ struct RaceWheelConfigOption
 	s16 inputValue;
 };
 
-struct Data
-{
-	// 800809a0
-	// 18 tracks
-	struct Difficulty ArcadeDifficulty[18];
-
-	// 80080d90
-	// 6 boss races
-	struct Difficulty BossDifficulty[6];
-
-	// 80080ee0
-	s16 advDifficulty[0xC];
-
-	// --------------------------
-
-	// Spawn index (0-7) for player index (0-7)
-	// for all types of game modes in CTR
-
-	// 80080ef8
-	struct
-	{
-		// 80080ef8 (different with no in-game effect)
-		int VS_2P_1;
-		int VS_2P_2;
-
-		// 80080f00 (default)
-		int VS_3P_4P_1;
-		int VS_3P_4P_2;
-
-		// 80080f08 (spawn p1 in center of track)
-		int time_trial_1;
-		int time_trial_2;
-
-		// 80080f10 (default)
-		int crystal_challenge_1;
-		int crystal_challenge_2;
-
-		// 80080f18 (default)
-		int boss_challenge_1;
-		int boss_challenge_2;
-
-		// 80080f20 (default)
-		int purple_cup_1;
-		int purple_cup_2;
-
-		// 80080f28 (default)
-		int arcade_1;
-		int arcade_2;
-
-	} kartSpawnOrder;
-
-	// 80080F30
-	s16 botsThrottle[0xC];
-
-	// 80080F48
-	MATRIX identity;
-
-	// 80080F68
-	struct ZoomData NearCam4x3; // 1P,3P,4P
-	struct ZoomData NearCam8x3; // 2P
-	struct ZoomData FarCam4x3;  // 1P,3P,4P
-	struct ZoomData FarCam8x3;  // 2P
-
-	// 80080FB0
-	// end of race camera
-	s16 EndOfRace_Camera_Size[0x12];
-
-	// 80080fd4
-	int Spin360_heightOffset_cameraPos[5];
-
-	// 80080fe8 from LookAt
-	int Spin360_heightOffset_driverPos[5];
-
-	// 80080FFC
-	char s_XA_ENG_XNF[0x10];
-	char s_XA_MUSIC[0x14];
-	char s_XA_ENG_EXTRA[0x18];
-	char s_XA_ENG_GAME[0x18];
-
-	// 80081050
-
-	// Might only be 7, but 8th
-	// is always zero, and the
-	// 4 bytes of 8th slot is never used
-	char *xaLanguagePtrs[8];
-
-	// 80081070
-	struct AudioMeta audioMeta[3];
-
 #define NUM_MDM 0xe2
 
-	// 80081088
-	struct MetaDataMODEL MetaDataModels[NUM_MDM];
-
-	// 80081B20
-	void *ptrRenderedQuadblockDestination_forEachPlayer[4];
-
-	// the quadblock destination is in the 80096404 region
-
-	// 80081B30
-	void *ptrRenderedQuadblockDestination_again[4];
-
-	// 80081B40
-	// 0x230 bytes of colors
-	u32 colors[NUM_COLORS][4];
-
-	// 80081D70
-	u32 *ptrColor[NUM_COLORS];
-
-	// 80081dfc
-	u16 ghostScrambleData[0x2ae];
-
-	// 80082358
-	s16 font_IconGroupID[FONT_NUM];
-
-	// 80082360
-	s16 font_charPixWidth[FONT_NUM];
-
-	// 80082368
-	s16 font_charPixHeight[FONT_NUM];
-
-	// 80082370
-	// punctuation, like period and colon
-	s16 font_puncPixWidth[FONT_NUM];
-
-	// 80082378
-	// Contains the icon IDs of each ASCII character and reserved kana slots.
-	u8 font_characterIconID[0xE0];
-
-	// 80082458
-	s16 font_buttonScale[FONT_NUM];
-
-	// 80082460
-	// added to character width, when using buttons
-	s16 font_buttonPixWidth[FONT_NUM];
-
-	// 80082468
-	s16 font_buttonPixHeight[FONT_NUM];
-
-	// 80082470
-	char font_indentIconID[FONT_NUM * 2];
-
-	// 80082478
-	// 0x8 is debug width, 0xA is debug height, 0xC is small width, 0xE is small height, so on
-	s16 font_indentPixDimensions[FONT_NUM * 2];
-
-	// 80082488
-	u16 pauseScreenStrip[0x10];
-
-	// 800824a8
-	struct GamepadButtonMap gamepadMapBtn[20];
+struct KartSpawnOrderTable
+{
+	int VS_2P_1;
+	int VS_2P_2;
+	int VS_3P_4P_1;
+	int VS_3P_4P_2;
+	int time_trial_1;
+	int time_trial_2;
+	int crystal_challenge_1;
+	int crystal_challenge_2;
+	int boss_challenge_1;
+	int boss_challenge_2;
+	int purple_cup_1;
+	int purple_cup_2;
+	int arcade_1;
+	int arcade_2;
 };
+
+struct BotsData
+{
+	struct Difficulty ArcadeDifficulty[18];
+	struct Difficulty BossDifficulty[6];
+	s16 advDifficulty[0xC];
+	struct KartSpawnOrderTable kartSpawnOrder;
+	s16 botsThrottle[0xC];
+};
+
+CTR_STATIC_ASSERT(sizeof(struct BotsData) == 0x5a8);
 
 struct HowlVoiceSet
 {
@@ -617,11 +495,6 @@ CTR_STATIC_ASSERT(offsetof(struct MemcardState, ghostProfile_memcard) == 0x30);
 // ram:800123e0-ram:8008099f
 // assembly code
 
-// ".data"
-// ram:800809a0-ram:8008cf6b
-// hand-initialized global objects
-extern struct Data data;
-
 // BSS is not a part of the EXE file,
 // it is allocated into RAM at startup
 // 0x8008d668 - 0x8009f6fc
@@ -675,7 +548,6 @@ CTR_STATIC_ASSERT(offsetof(struct Scrub, impactAngle) == 0xC);
 CTR_STATIC_ASSERT(sizeof(struct MetaDataLEV) == 0x18);
 CTR_STATIC_ASSERT(sizeof(struct MetaDataMODEL) == 0xC);
 
-#define OFFSETOF_DATA(ELEMENT)            ((u32)0x800809a0 + OFFSETOF(struct Data, ELEMENT))
 
 
 #endif

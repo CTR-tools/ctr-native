@@ -75,11 +75,23 @@ static inline s16 *UITracker_TimerSlot(u32 index)
 	return &base[index];
 }
 
-// NOTE(aalhendi): Animation frames can cross a bank into live rank fields.
-// Root byte arithmetic at the complete Data object; a narrow array is not its owner.
+// NOTE(aalhendi): Tracker animations can cross into the adjacent retail bank
+// (trackerAnim1 -> trackerAnim2 -> rankIconsDesired). Keep native reads in
+// bounds while matching retail's exact address arithmetic on PSX.
 static inline const u8 *UITracker_AnimationPair(const s16 *animation, s32 frame)
 {
-	return (const u8 *)&data + ((u32)animation + (u32)frame * (2 * sizeof(s16)) - (u32)&data);
+#ifdef CTR_NATIVE
+	if ((animation == trackerAnim1) && (frame >= 8))
+	{
+		animation = trackerAnim2;
+		frame -= 8;
+	}
+	if ((animation == trackerAnim2) && (frame >= 11))
+	{
+		return (const u8 *)(rankIconsDesired + (frame - 11) * 2);
+	}
+#endif
+	return (const u8 *)(animation + frame * 2);
 }
 
 // Draw the tracked weapon's distance chevrons and animated lock-on icon.

@@ -104,8 +104,8 @@ extern __typeof__(csIntroNames.s_kart3) cs_intro_s_kart3 asm("csIntroNames+164")
 extern __typeof__(csIntroNames.s_kart6) cs_intro_s_kart6 asm("csIntroNames+172");
 extern __typeof__(csIntroNames.s_kart7) cs_intro_s_kart7 asm("csIntroNames+180");
 
-extern __typeof__(data.ptrColor) cs_colorPointers asm("data+5072");
-extern __typeof__(data.colors[CREDITS_FADE]) cs_creditsFadePalette asm("data+5008");
+extern u32 *cs_colorPointers[NUM_COLORS] asm("g_ptrColor");
+extern u32 cs_creditsFadePalette[4] asm("g_colors+496");
 
 extern __typeof__(creditsBSS.creditThread) cs_creditsThread asm("creditsBSS+20");
 extern __typeof__(creditsBSS.dancerThread) cs_dancerThread asm("creditsBSS+24");
