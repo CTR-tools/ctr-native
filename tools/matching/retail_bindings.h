@@ -234,8 +234,6 @@
 #define VEH_ITEM_SET_RACE4                                                             veh_itemSetRace4
 #define VEH_ITEM_SET_BOSS_RACE                                                         veh_itemSetBossRace
 #define VEH_ITEM_SET_BATTLE_DEFAULT                                                    veh_itemSetBattleDefault
-#define VEH_PICKUP_SHIELD_DARK_NAME                                                    veh_pickupShieldDarkName
-#define VEH_PICKUP_HIGHLIGHT_NAME                                                      veh_pickupHighlightName
 #define VEH_PICKUP_SHOOT_NOW_DISPATCH(weaponId)                                        goto *veh_pickupShootNowJumpTable[(weaponId)]
 #define VEH_CONVERT_VEC_TO_SPEED(driver, velocity)                                     veh_convertVecToSpeedThreeArgs((driver), (velocity), 0)
 #define VEH_MAP_TO_RANGE_STAGED_FIFTH(value, inputMin, inputMax, outputMin, outputMax) veh_mapToRangeFourArgs((value), (inputMin), (inputMax), (outputMin))
@@ -271,7 +269,7 @@ extern volatile u8 *psxCdReg3 asm("data+48460");
 extern volatile u16 *psxSpuRegs asm("data+48468");
 
 // NOTE(aalhendi): These declarations name existing resident storage. Native
-// accesses the same fields through the canonical Data and rData aggregates.
+// accesses the same fields through the canonical Data aggregate.
 extern u32 *ctr_data_ptrColor[NUM_COLORS] asm("data+5072");
 extern s16 ctr_positionSuffixIndices[8] asm("data+23196");
 extern s16 ctr_battleScoreColors[4][4] asm("data+23212");
@@ -454,8 +452,6 @@ extern char veh_itemSetRace3[0x14] asm("data+37396");
 extern char veh_itemSetRace4[0x14] asm("data+37416");
 extern char veh_itemSetBossRace[0x14] asm("data+37436");
 extern char veh_itemSetBattleDefault[0x14] asm("data+37456");
-extern char veh_pickupShieldDarkName[] asm("rdata+6524");
-extern char veh_pickupHighlightName[] asm("rdata+6536");
 extern void *const veh_pickupShootNowJumpTable[] asm("rdata+6648");
 
 // NOTE(aalhendi): These aliases preserve retail call sites where a value was

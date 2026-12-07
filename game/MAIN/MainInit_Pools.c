@@ -11,6 +11,12 @@ char s_RainPool[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_RainPool") = "RainPool";
 char s_RENDER_BUCKET_INSTANCE[0x18] CTR_PSX_MATCH_SECTION(".rdata.s_RENDER_BUCKET_INSTANCE") = "RENDER_BUCKET_INSTANCE";
 char s_Clip_Buffer[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_Clip_Buffer") = "Clip Buffer";
 
+#ifdef CTR_NATIVE
+// NOTE(aalhendi): Native keeps RenderBucket instance scratch outside MEMPACK
+// so checkpoint reloads can relocate and restore it directly.
+u32 g_nativeRenderBucketScratch[0x2000 / sizeof(u32)];
+#endif
+
 // NOTE(aalhendi): Sibling MAIN units address g_gameTrackerPtr via $gp in retail.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 
@@ -77,8 +83,7 @@ void MainInit_JitPoolsNew(struct GameTracker *gGT)
 #ifndef CTR_NATIVE
 	GAME_TRACKER->ptrRenderBucketInstance = MEMPACK_AllocMem(renderBucketSize, s_RENDER_BUCKET_INSTANCE);
 #else
-	// NOTE(aalhendi): Native retains its writable RDATA bucket scratch outside MEMPACK.
-	gGT->ptrRenderBucketInstance = (u8 *)&rdata + offsetof(struct rData, s_STATIC_GNORMALZ) + 148;
+	gGT->ptrRenderBucketInstance = g_nativeRenderBucketScratch;
 #endif
 
 	// NOTE(aalhendi): Free stack payloads start with a self-pointer after the list header.

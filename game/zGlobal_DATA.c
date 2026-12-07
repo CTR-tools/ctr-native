@@ -1068,70 +1068,70 @@ struct Data
                     SET_MDM(s_NO_FUNC, NULL, NULL),
 
                     // 0x01 - ANIMATE_IF_HIT
-                    SET_MDM(rdata.s_ANIMATE_IF_HIT, NULL, NULL),
+                    SET_MDM(s_ANIMATE_IF_HIT, NULL, NULL),
 
                     // 0x02 - PU_WUMPA_FRUIT
-                    SET_MDM(rdata.s_PU_WUMPA_FRUIT, RB_Fruit_LInB, RB_Fruit_LInC),
+                    SET_MDM(s_PU_WUMPA_FRUIT, RB_Fruit_LInB, RB_Fruit_LInC),
 
                     // 0x03 - PU_SMALL_BOMB
-                    SET_MDM(rdata.s_PU_SMALL_BOMB, NULL, NULL),
+                    SET_MDM(s_PU_SMALL_BOMB, NULL, NULL),
 
                     // 0x04 - PU_LARGE_BOMB
-                    SET_MDM(rdata.s_PU_LARGE_BOMB, NULL, NULL),
+                    SET_MDM(s_PU_LARGE_BOMB, NULL, NULL),
 
                     // 0x05 - PU_MISSILE
-                    SET_MDM(rdata.s_PU_MISSILE, NULL, NULL),
+                    SET_MDM(s_PU_MISSILE, NULL, NULL),
 
                     // 0x06 - PU_EXPLOSIVE_CRATE (nitro)
                     // used for Crystal Challenge TNT/Nitro, no BSP collision,
                     // LInB births thread that checks for collision every frame,
                     // DECOMP should birth unthreaded instances, and add hitboxes
-                    SET_MDM(rdata.s_PU_EXPLOSIVE_CRATE, RB_GenericMine_LInB, NULL),
+                    SET_MDM(s_PU_EXPLOSIVE_CRATE, RB_GenericMine_LInB, NULL),
 
                     // 0x07 - PU_FRUIT_CRATE
-                    SET_MDM(rdata.s_PU_FRUIT_CRATE, RB_Default_LInB, RB_CrateFruit_LInC),
+                    SET_MDM(s_PU_FRUIT_CRATE, RB_Default_LInB, RB_CrateFruit_LInC),
 
                     // 0x08 - PU_RANDOM_CRATE (Weapon Box)
-                    SET_MDM(rdata.s_PU_RANDOM_CRATE, RB_Default_LInB, RB_CrateWeapon_LInC),
+                    SET_MDM(s_PU_RANDOM_CRATE, RB_Default_LInB, RB_CrateWeapon_LInC),
 
                     // 0x09 - PU_TIME_CRATE_1 (unused duplicate of 0x5C)
-                    SET_MDM(rdata.s_PU_TIME_CRATE_1, NULL, NULL),
+                    SET_MDM(s_PU_TIME_CRATE_1, NULL, NULL),
 
                     // 0x0A - PU_TIME_CRATE_2 (unused duplicate of 0x64)
-                    SET_MDM(rdata.s_PU_TIME_CRATE_2, NULL, NULL),
+                    SET_MDM(s_PU_TIME_CRATE_2, NULL, NULL),
 
                     // 0x0B - PU_TIME_CRATE_3 (unused duplicate of 0x65)
-                    SET_MDM(rdata.s_PU_TIME_CRATE_3, NULL, NULL),
+                    SET_MDM(s_PU_TIME_CRATE_3, NULL, NULL),
 
                     // 0x0C - PU_POISON
-                    SET_MDM(rdata.s_PU_POISON, NULL, NULL),
+                    SET_MDM(s_PU_POISON, NULL, NULL),
 
                     // 0x0D - PU_SHIELD
-                    SET_MDM(rdata.s_PU_SHIELD, NULL, NULL),
+                    SET_MDM(s_PU_SHIELD, NULL, NULL),
 
                     // 0x0E - PU_INVINCIBILITY
-                    SET_MDM(rdata.s_PU_INVINCIBILITY, NULL, NULL),
+                    SET_MDM(s_PU_INVINCIBILITY, NULL, NULL),
 
                     // 0x0F - PU_SPRING
-                    SET_MDM(rdata.s_PU_SPRING, NULL, NULL),
+                    SET_MDM(s_PU_SPRING, NULL, NULL),
 
                     // 0x10 - PU_CLOCK
-                    SET_MDM(rdata.s_PU_CLOCK, NULL, NULL),
+                    SET_MDM(s_PU_CLOCK, NULL, NULL),
 
                     // 0x11 - PU_TURBO
-                    SET_MDM(rdata.s_PU_TURBO, NULL, NULL),
+                    SET_MDM(s_PU_TURBO, NULL, NULL),
 
                     // 0x12 - FLAME_JET (tiger temple)
-                    SET_MDM(rdata.s_FLAME_JET, RB_FlameJet_LInB, NULL),
+                    SET_MDM(s_FLAME_JET, RB_FlameJet_LInB, NULL),
 
                     // 0x13 - PIRANHA_PLANT (papu pyramid)
-                    SET_MDM(rdata.s_PIRANHA_PLANT, RB_Plant_LInB, NULL),
+                    SET_MDM(s_PIRANHA_PLANT, RB_Plant_LInB, NULL),
 
                     // 0x14 - GATE
                     SET_MDM(s_GATE, NULL, NULL),
 
                     // 0x15 - START_LINE
-                    SET_MDM(rdata.s_START_LINE, NULL, NULL),
+                    SET_MDM(s_START_LINE, NULL, NULL),
 
                     // 0x16 - SPRING
                     SET_MDM(s_SPRING, NULL, NULL),
@@ -1140,619 +1140,619 @@ struct Data
                     SET_MDM(s_TURBO, NULL, NULL),
 
                     // 0x18 - DYNAMIC_PLAYER (player driver)
-                    SET_MDM(rdata.s_DYNAMIC_PLAYER, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_PLAYER, NULL, NULL),
 
                     // 0x19 - DYNAMIC_SMALL_BOMB
-                    SET_MDM(rdata.s_DYNAMIC_SMALL_BOMB, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_SMALL_BOMB, NULL, NULL),
 
                     // 0x1a - DYNAMIC_LARGE_BOMB
-                    SET_MDM(rdata.s_DYNAMIC_LARGE_BOMB, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_LARGE_BOMB, NULL, NULL),
 
                     // 0x1b - DYNAMIC_MISSILE
-                    SET_MDM(rdata.s_DYNAMIC_MISSILE, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_MISSILE, NULL, NULL),
 
                     // 0x1c - DYNAMIC_EXPLOSIVE_CRATE
-                    SET_MDM(rdata.s_DYNAMIC_EXPLOSIVE_CRATE, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_EXPLOSIVE_CRATE, NULL, NULL),
 
                     // 0x1d - DYNAMIC_POISON
-                    SET_MDM(rdata.s_DYNAMIC_POISON, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_POISON, NULL, NULL),
 
                     // 0x1e - DYNAMIC_INVICIBILITY
-                    SET_MDM(rdata.s_DYNAMIC_INVICIBILITY, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_INVICIBILITY, NULL, NULL),
 
                     // 0x1f - DYNAMIC_SPLINE_FOLLOWER
-                    SET_MDM(rdata.s_DYNAMIC_SPLINE_FOLLOWER, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_SPLINE_FOLLOWER, NULL, NULL),
 
                     // 0x20 - DYNAMIC_SNOWBALL
-                    SET_MDM(rdata.s_DYNAMIC_SNOWBALL, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_SNOWBALL, NULL, NULL),
 
                     // 0x21 - DYNAMIC_MINE_CART
-                    SET_MDM(rdata.s_DYNAMIC_MINE_CART, RB_Minecart_LInB, NULL),
+                    SET_MDM(s_DYNAMIC_MINE_CART, RB_Minecart_LInB, NULL),
 
                     // 0x22 - TEMP_SNOWBALL (blizzard bluff boulder)
-                    SET_MDM(rdata.s_TEMP_SNOWBALL, RB_Snowball_LInB, NULL),
+                    SET_MDM(s_TEMP_SNOWBALL, RB_Snowball_LInB, NULL),
 
                     // 0x23 - FINISH_LINE
-                    SET_MDM(rdata.s_FINISH_LINE, NULL, NULL),
+                    SET_MDM(s_FINISH_LINE, NULL, NULL),
 
                     // 0x24 - ARMADILLO (armadillo)
-                    SET_MDM(rdata.s_ARMADILLO, RB_Armadillo_LInB, NULL),
+                    SET_MDM(s_ARMADILLO, RB_Armadillo_LInB, NULL),
 
                     // 0x25 - BLADE
                     SET_MDM(s_BLADE, RB_Blade_LInB, NULL),
 
                     // 0x26 - STATIC_CRATE_EXPLOSION
-                    SET_MDM(rdata.s_STATIC_CRATE_EXPLOSION, NULL, NULL),
+                    SET_MDM(s_STATIC_CRATE_EXPLOSION, NULL, NULL),
 
                     // 0x27 - STATIC_CRATE_TNT
                     // used for Crystal Challenge TNT/Nitro, no BSP collision,
                     // LInB births thread that checks for collision every frame,
                     // DECOMP should birth unthreaded instances, and add hitboxes
-                    SET_MDM(rdata.s_STATIC_CRATE_TNT, RB_GenericMine_LInB, NULL),
+                    SET_MDM(s_STATIC_CRATE_TNT, RB_GenericMine_LInB, NULL),
 
                     // 0x28 - STATIC_CRATE_NITRO (unused duplicate of 0x6)
-                    SET_MDM(rdata.s_STATIC_CRATE_NITRO, NULL, NULL),
+                    SET_MDM(s_STATIC_CRATE_NITRO, NULL, NULL),
 
                     // 0x29 - DYNAMIC_ROCKET "bombtracker"
-                    SET_MDM(rdata.s_DYNAMIC_ROCKET, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_ROCKET, NULL, NULL),
 
                     // 0x2a - DYNAMIC_BIGROCKET
-                    SET_MDM(rdata.s_DYNAMIC_BIGROCKET, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_BIGROCKET, NULL, NULL),
 
                     // 0x2b - STATIC_WARPEDBURST "explosion2"
-                    SET_MDM(rdata.s_STATIC_WARPDUST, NULL, NULL),
+                    SET_MDM(s_STATIC_WARPDUST, NULL, NULL),
 
                     // 0x2c - STATIC_TURBO_EFFECT
-                    SET_MDM(rdata.s_STATIC_TURBO_EFFECT, NULL, NULL),
+                    SET_MDM(s_STATIC_TURBO_EFFECT, NULL, NULL),
 
                     // 0x2d - STATIC_TURBO_EFFECT1
-                    SET_MDM(rdata.s_STATIC_TURBO_EFFECT1, NULL, NULL),
+                    SET_MDM(s_STATIC_TURBO_EFFECT1, NULL, NULL),
 
                     // 0x2e - STATIC_TURBO_EFFECT2
-                    SET_MDM(rdata.s_STATIC_TURBO_EFFECT2, NULL, NULL),
+                    SET_MDM(s_STATIC_TURBO_EFFECT2, NULL, NULL),
 
                     // 0x2f - STATIC_TURBO_EFFECT3
-                    SET_MDM(rdata.s_STATIC_TURBO_EFFECT3, NULL, NULL),
+                    SET_MDM(s_STATIC_TURBO_EFFECT3, NULL, NULL),
 
                     // 0x30 - STATIC_TURBO_EFFECT4
-                    SET_MDM(rdata.s_STATIC_TURBO_EFFECT4, NULL, NULL),
+                    SET_MDM(s_STATIC_TURBO_EFFECT4, NULL, NULL),
 
                     // 0x31 - STATIC_TURBO_EFFECT5
-                    SET_MDM(rdata.s_STATIC_TURBO_EFFECT5, NULL, NULL),
+                    SET_MDM(s_STATIC_TURBO_EFFECT5, NULL, NULL),
 
                     // 0x32 - STATIC_TURBO_EFFECT6
-                    SET_MDM(rdata.s_STATIC_TURBO_EFFECT6, NULL, NULL),
+                    SET_MDM(s_STATIC_TURBO_EFFECT6, NULL, NULL),
 
                     // 0x33 - STATIC_TURBO_EFFECT7
-                    SET_MDM(rdata.s_STATIC_TURBO_EFFECT7, NULL, NULL),
+                    SET_MDM(s_STATIC_TURBO_EFFECT7, NULL, NULL),
 
                     // 0x34 - STATIC_TURBO_EFFECT_DARK
-                    SET_MDM(rdata.s_STATIC_TURBO_EFFECT_DARK, NULL, NULL),
+                    SET_MDM(s_STATIC_TURBO_EFFECT_DARK, NULL, NULL),
 
                     // 0x35 - STATIC_SHOCKWAVE
-                    SET_MDM(rdata.s_STATIC_SHOCKWAVE, NULL, NULL),
+                    SET_MDM(s_STATIC_SHOCKWAVE, NULL, NULL),
 
                     // 0x36 - DYNAMIC_WARPBALL
-                    SET_MDM(rdata.s_DYNAMIC_WARPBALL, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_WARPBALL, NULL, NULL),
 
                     // 0x37 - STATIC_FRUITDISP (HUD)
-                    SET_MDM(rdata.s_STATIC_FRUITDISP, NULL, NULL),
+                    SET_MDM(s_STATIC_FRUITDISP, NULL, NULL),
 
                     // 0x38 - STATIC_BIG1 "Empty" used for Oxide Podium
-                    SET_MDM(rdata.s_STATIC_BIG1, NULL, NULL),
+                    SET_MDM(s_STATIC_BIG1, NULL, NULL),
 
                     // 0x39 - STATIC_AKUAKU
-                    SET_MDM(rdata.s_STATIC_AKUAKU, NULL, NULL),
+                    SET_MDM(s_STATIC_AKUAKU, NULL, NULL),
 
                     // 0x3a - STATIC_UKAUKA
-                    SET_MDM(rdata.s_STATIC_UKAUKA, NULL, NULL),
+                    SET_MDM(s_STATIC_UKAUKA, NULL, NULL),
 
                     // 0x3b - DYNAMIC_BOMB
-                    SET_MDM(rdata.s_DYNAMIC_BOMB, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_BOMB, NULL, NULL),
 
                     // 0x3c - STATIC_BEAKER
-                    SET_MDM(rdata.s_STATIC_BEAKER, NULL, NULL),
+                    SET_MDM(s_STATIC_BEAKER, NULL, NULL),
 
                     // 0x3d - STATIC_BEAKERBREAK
-                    SET_MDM(rdata.s_STATIC_BEAKERBREAK, NULL, NULL),
+                    SET_MDM(s_STATIC_BEAKERBREAK, NULL, NULL),
 
                     // 0x3e - STATIC_AKUBEAM
-                    SET_MDM(rdata.s_STATIC_AKUBEAM, NULL, NULL),
+                    SET_MDM(s_STATIC_AKUBEAM, NULL, NULL),
 
                     // 0x3f - DYNAMIC_ROBOT_CAR (AI driver)
-                    SET_MDM(rdata.s_DYNAMIC_ROBOT_CAR, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_ROBOT_CAR, NULL, NULL),
 
                     // 0x40 - STATIC_UKABEAM
-                    SET_MDM(rdata.s_STATIC_UKABEAM, NULL, NULL),
+                    SET_MDM(s_STATIC_UKABEAM, NULL, NULL),
 
                     // 0x41 - STATIC_SHIELD
-                    SET_MDM(rdata.s_STATIC_SHIELD, NULL, NULL),
+                    SET_MDM(s_STATIC_SHIELD, NULL, NULL),
 
                     // 0x42 - STATIC_CLOUD
-                    SET_MDM(rdata.s_STATIC_CLOUD, NULL, NULL),
+                    SET_MDM(s_STATIC_CLOUD, NULL, NULL),
 
                     // 0x43 - STATIC_WAKE
-                    SET_MDM(rdata.s_STATIC_WAKE, NULL, NULL),
+                    SET_MDM(s_STATIC_WAKE, NULL, NULL),
 
                     // 0x44 - STATIC_SHOCKWAVE_RED
-                    SET_MDM(rdata.s_STATIC_SHOCKWAVE_RED, NULL, NULL),
+                    SET_MDM(s_STATIC_SHOCKWAVE_RED, NULL, NULL),
 
                     // 0x45 - STATIC_SHOCKWAVE_GREEN
-                    SET_MDM(rdata.s_STATIC_SHOCKWAVE_GREEN, NULL, NULL),
+                    SET_MDM(s_STATIC_SHOCKWAVE_GREEN, NULL, NULL),
 
                     // 0x46 - STATIC_BEAKER_RED
-                    SET_MDM(rdata.s_STATIC_BEAKER_RED, NULL, NULL),
+                    SET_MDM(s_STATIC_BEAKER_RED, NULL, NULL),
 
                     // 0x47 - STATIC_BEAKER_GREEN
-                    SET_MDM(rdata.s_STATIC_BEAKER_GREEN, NULL, NULL),
+                    SET_MDM(s_STATIC_BEAKER_GREEN, NULL, NULL),
 
                     // 0x48 - STATIC_BEAKERBREAK_RED
-                    SET_MDM(rdata.s_STATIC_BEAKERBREAK_RED, NULL, NULL),
+                    SET_MDM(s_STATIC_BEAKERBREAK_RED, NULL, NULL),
 
                     // 0x49 - STATIC_BEAKERBREAK_GREEN
-                    SET_MDM(rdata.s_STATIC_BEAKERBREAK_GREEN, NULL, NULL),
+                    SET_MDM(s_STATIC_BEAKERBREAK_GREEN, NULL, NULL),
 
                     // 0x4a - LENSFLARE
-                    SET_MDM(rdata.s_LENSFLARE, NULL, NULL),
+                    SET_MDM(s_LENSFLARE, NULL, NULL),
 
                     // 0x4b - DYNAMIC_GHOST (ghost driver)
-                    SET_MDM(rdata.s_DYNAMIC_GHOST, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_GHOST, NULL, NULL),
 
                     // 0x4c - DYNAMIC_SEAL (polar pass)
-                    SET_MDM(rdata.s_DYNAMIC_SEAL, RB_Seal_LInB, NULL),
+                    SET_MDM(s_DYNAMIC_SEAL, RB_Seal_LInB, NULL),
 
                     // 0x4d - DYNAMIC_ORCA (unused, polar pass)
-                    SET_MDM(rdata.s_DYNAMIC_ORCA, RB_Orca_LInB, NULL),
+                    SET_MDM(s_DYNAMIC_ORCA, RB_Orca_LInB, NULL),
 
                     // 0x4e - DYNAMIC_BARREL (sewer speedway)
-                    SET_MDM(rdata.s_DYNAMIC_BARREL, RB_Snowball_LInB, NULL),
+                    SET_MDM(s_DYNAMIC_BARREL, RB_Snowball_LInB, NULL),
 
                     // 0x4f - DYNAMIC_VONLABASS (unused, hot air skyway)
-                    SET_MDM(rdata.s_DYNAMIC_VONLABASS, RB_Baron_LInB, NULL),
+                    SET_MDM(s_DYNAMIC_VONLABASS, RB_Baron_LInB, NULL),
 
                     // 0x50 - DYNAMIC_SKUNK (unused, unknown track)
-                    SET_MDM(rdata.s_DYNAMIC_SKUNK, RB_Minecart_LInB, NULL),
+                    SET_MDM(s_DYNAMIC_SKUNK, RB_Minecart_LInB, NULL),
 
                     // 0x51 - DYNAMIC_TURTLE (mystery caves)
-                    SET_MDM(rdata.s_DYNAMIC_TURTLE, RB_Turtle_LInB, RB_Turtle_LInC),
+                    SET_MDM(s_DYNAMIC_TURTLE, RB_Turtle_LInB, RB_Turtle_LInC),
 
                     // 0x52 - DYNAMIC_SPIDER (cortex castle)
-                    SET_MDM(rdata.s_DYNAMIC_SPIDER, RB_Spider_LInB, NULL),
+                    SET_MDM(s_DYNAMIC_SPIDER, RB_Spider_LInB, NULL),
 
                     // 0x53 - DYNAMIC_SPIDERSHADOW
-                    SET_MDM(rdata.s_DYNAMIC_SPIDERSHADOW, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_SPIDERSHADOW, NULL, NULL),
 
                     // 0x54 - DYNAMIC_FIREBALL (mystery caves fireball)
                     // DECOMP version removed LInC, it does nothing
-                    SET_MDM(rdata.s_DYNAMIC_FIREBALL, RB_Fireball_LInB, NULL),
+                    SET_MDM(s_DYNAMIC_FIREBALL, RB_Fireball_LInB, NULL),
 
                     // 0x55 - DYNAMIC_DRUM (n gin labs barrel)
-                    SET_MDM(rdata.s_DYNAMIC_DRUM, RB_Baron_LInB, NULL),
+                    SET_MDM(s_DYNAMIC_DRUM, RB_Baron_LInB, NULL),
 
                     // 0x56 - DYNAMIC_SHIELD (blue shield)
-                    SET_MDM(rdata.s_DYNAMIC_SHIELD, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_SHIELD, NULL, NULL),
 
                     // 0x57 - STATIC_PIPE1
-                    SET_MDM(rdata.s_STATIC_PIPE1, NULL, NULL),
+                    SET_MDM(s_STATIC_PIPE1, NULL, NULL),
 
                     // 0x58 - STATIC_PIPE2
-                    SET_MDM(rdata.s_STATIC_PIPE2, NULL, NULL),
+                    SET_MDM(s_STATIC_PIPE2, NULL, NULL),
 
                     // 0x59 - STATIC_VENT
-                    SET_MDM(rdata.s_STATIC_VENT, NULL, NULL),
+                    SET_MDM(s_STATIC_VENT, NULL, NULL),
 
                     // 0x5a - DYNAMIC_SHIELD_DARK
-                    SET_MDM(rdata.s_DYNAMIC_SHIELD_DARK, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_SHIELD_DARK, NULL, NULL),
 
                     // 0x5b - STATIC_CASTLE_SIGN
-                    SET_MDM(rdata.s_STATIC_CASTLE_SIGN, NULL, NULL),
+                    SET_MDM(s_STATIC_CASTLE_SIGN, NULL, NULL),
 
                     // 0x5c - STATIC_TIME_CRATE_01
-                    SET_MDM(rdata.s_STATIC_TIME_CRATE_01, RB_Default_LInB, RB_CrateTime_LInC),
+                    SET_MDM(s_STATIC_TIME_CRATE_01, RB_Default_LInB, RB_CrateTime_LInC),
 
                     // 0x5d - DYNAMIC_HIGHLIGHT
-                    SET_MDM(rdata.s_DYNAMIC_HIGHLIGHT, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_HIGHLIGHT, NULL, NULL),
 
                     // 0x5e - DYNAMIC_SHIELD_GREEN
-                    SET_MDM(rdata.s_DYNAMIC_SHIELD_GREEN, NULL, NULL),
+                    SET_MDM(s_DYNAMIC_SHIELD_GREEN, NULL, NULL),
 
                     // 0x5f - STATIC_GEM
-                    SET_MDM(rdata.s_STATIC_GEM, NULL, NULL),
+                    SET_MDM(s_STATIC_GEM, NULL, NULL),
 
                     // 0x60 - STATIC_CRYSTAL
                     // LInC should not birth a thread, nor call ThCollide,
                     // LInC should only kill LInB's thread and trigger HUD
-                    SET_MDM(rdata.s_STATIC_CRYSTAL, RB_Crystal_LInB, RB_Crystal_LInC),
+                    SET_MDM(s_STATIC_CRYSTAL, RB_Crystal_LInB, RB_Crystal_LInC),
 
                     // 0x61 - STATIC_RELIC
-                    SET_MDM(rdata.s_STATIC_RELIC, NULL, NULL),
+                    SET_MDM(s_STATIC_RELIC, NULL, NULL),
 
                     // 0x62 - STATIC_TROPHY
-                    SET_MDM(rdata.s_STATIC_TROPHY, NULL, NULL),
+                    SET_MDM(s_STATIC_TROPHY, NULL, NULL),
 
                     // 0x63 - STATIC_KEY
-                    SET_MDM(rdata.s_STATIC_KEY, NULL, NULL),
+                    SET_MDM(s_STATIC_KEY, NULL, NULL),
 
                     // 0x64 - STATIC_TIME_CRATE_02
-                    SET_MDM(rdata.s_STATIC_TIME_CRATE_02, RB_Default_LInB, RB_CrateTime_LInC),
+                    SET_MDM(s_STATIC_TIME_CRATE_02, RB_Default_LInB, RB_CrateTime_LInC),
 
                     // 0x65 - STATIC_TIME_CRATE_03
-                    SET_MDM(rdata.s_STATIC_TIME_CRATE_03, RB_Default_LInB, RB_CrateTime_LInC),
+                    SET_MDM(s_STATIC_TIME_CRATE_03, RB_Default_LInB, RB_CrateTime_LInC),
 
                     // 0x66 - STATIC_INTRO_TROPHY
-                    SET_MDM(rdata.s_STATIC_INTRO_TROPHY, NULL, NULL),
+                    SET_MDM(s_STATIC_INTRO_TROPHY, NULL, NULL),
 
                     // 0x67 - STATIC_INTRO_CRASH
-                    SET_MDM(rdata.s_STATIC_INTRO_CRASH, NULL, NULL),
+                    SET_MDM(s_STATIC_INTRO_CRASH, NULL, NULL),
 
                     // 0x68 - STATIC_RINGTOP
-                    SET_MDM(rdata.s_STATIC_RINGTOP, NULL, NULL),
+                    SET_MDM(s_STATIC_RINGTOP, NULL, NULL),
 
                     // 0x69 - STATIC_RINGBOTTOM
-                    SET_MDM(rdata.s_STATIC_RINGBOTTOM, NULL, NULL),
+                    SET_MDM(s_STATIC_RINGBOTTOM, NULL, NULL),
 
                     // 0x6a - STATIC_CTR
-                    SET_MDM(rdata.s_STATIC_CTR, NULL, NULL),
+                    SET_MDM(s_STATIC_CTR, NULL, NULL),
 
                     // 0x6b - STATIC_BANNER
-                    SET_MDM(rdata.s_STATIC_BANNER, NULL, NULL),
+                    SET_MDM(s_STATIC_BANNER, NULL, NULL),
 
                     // 0x6C - STATIC_WARPPAD
-                    SET_MDM(rdata.s_STATIC_WARPPAD, AH_WarpPad_LInB, NULL),
+                    SET_MDM(s_STATIC_WARPPAD, AH_WarpPad_LInB, NULL),
 
                     // 0x6D - STATIC_BIG0
-                    SET_MDM(rdata.s_STATIC_BIG0, NULL, NULL),
+                    SET_MDM(s_STATIC_BIG0, NULL, NULL),
 
                     // 0x6e - STATIC_BIG9
-                    SET_MDM(rdata.s_STATIC_BIG9, NULL, NULL),
+                    SET_MDM(s_STATIC_BIG9, NULL, NULL),
 
                     // 0x6f - STATIC_BIGX
-                    SET_MDM(rdata.s_STATIC_BIGX, NULL, NULL),
+                    SET_MDM(s_STATIC_BIGX, NULL, NULL),
 
                     // 0x70 - STATIC_TEETH
-                    SET_MDM(rdata.s_STATIC_TEETH, RB_Teeth_LInB, RB_Teeth_LInC),
+                    SET_MDM(s_STATIC_TEETH, RB_Teeth_LInB, RB_Teeth_LInC),
 
                     // 0x71 - STATIC_STARTTEXT
-                    SET_MDM(rdata.s_STATIC_STARTTEXT, RB_StartText_LInB, NULL),
+                    SET_MDM(s_STATIC_STARTTEXT, RB_StartText_LInB, NULL),
 
                     // 0x72 - STATIC_SAVEOBJ
-                    SET_MDM(rdata.s_STATIC_SAVEOBJ, AH_SaveObj_LInB, NULL),
+                    SET_MDM(s_STATIC_SAVEOBJ, AH_SaveObj_LInB, NULL),
 
                     // 0x73 - STATIC_PINGARAGE
-                    SET_MDM(rdata.s_STATIC_PINGARAGE, AH_Garage_LInB, NULL),
+                    SET_MDM(s_STATIC_PINGARAGE, AH_Garage_LInB, NULL),
 
                     // 0x74 - STATIC_PAPUGARAGE
-                    SET_MDM(rdata.s_STATIC_PAPUGARAGE, AH_Garage_LInB, NULL),
+                    SET_MDM(s_STATIC_PAPUGARAGE, AH_Garage_LInB, NULL),
 
                     // 0x75 - STATIC_ROOGARAGE
-                    SET_MDM(rdata.s_STATIC_ROOGARAGE, AH_Garage_LInB, NULL),
+                    SET_MDM(s_STATIC_ROOGARAGE, AH_Garage_LInB, NULL),
 
                     // 0x76 - STATIC_JOEGARAGE
-                    SET_MDM(rdata.s_STATIC_JOEGARAGE, AH_Garage_LInB, NULL),
+                    SET_MDM(s_STATIC_JOEGARAGE, AH_Garage_LInB, NULL),
 
                     // 0x77 - STATIC_OXIDEGARAGE
-                    SET_MDM(rdata.s_STATIC_OXIDEGARAGE, AH_Garage_LInB, NULL),
+                    SET_MDM(s_STATIC_OXIDEGARAGE, AH_Garage_LInB, NULL),
 
                     // 0x78 - STATIC_SCAN (load/save screen)
-                    SET_MDM(rdata.s_STATIC_SCAN, NULL, NULL),
+                    SET_MDM(s_STATIC_SCAN, NULL, NULL),
 
                     // 0x79 - STATIC_SUBTRACT
-                    SET_MDM(rdata.s_STATIC_SUBTRACT, NULL, NULL),
+                    SET_MDM(s_STATIC_SUBTRACT, NULL, NULL),
 
                     // 0x7a - STATIC_DOOR
-                    SET_MDM(rdata.s_STATIC_DOOR, AH_Door_LInB, NULL),
+                    SET_MDM(s_STATIC_DOOR, AH_Door_LInB, NULL),
 
                     // 0x7b - STATIC_BEAM (warppad vortex)
-                    SET_MDM(rdata.s_STATIC_BEAM, NULL, NULL),
+                    SET_MDM(s_STATIC_BEAM, NULL, NULL),
 
                     // 0x7c - STATIC_BOTTOMRING (warppad spiral dots)
-                    SET_MDM(rdata.s_STATIC_BOTTOMRING, NULL, NULL),
+                    SET_MDM(s_STATIC_BOTTOMRING, NULL, NULL),
 
                     // 0x7d - STATIC_TOKEN
-                    SET_MDM(rdata.s_STATIC_TOKEN, NULL, NULL),
+                    SET_MDM(s_STATIC_TOKEN, NULL, NULL),
 
                     // 0x7e - STATIC_CRASHDANCE
-                    SET_MDM(rdata.s_STATIC_CRASHDANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_CRASHDANCE, NULL, NULL),
 
                     // 0x7f - STATIC_CORTEXDANCE
-                    SET_MDM(rdata.s_STATIC_CORTEXDANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_CORTEXDANCE, NULL, NULL),
 
                     // 0x80 - STATIC_TINYDANCE
-                    SET_MDM(rdata.s_STATIC_TINYDANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_TINYDANCE, NULL, NULL),
 
                     // 0x81 - STATIC_COCODANCE
-                    SET_MDM(rdata.s_STATIC_COCODANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_COCODANCE, NULL, NULL),
 
                     // 0x82 - STATIC_NGINDANCE
-                    SET_MDM(rdata.s_STATIC_NGINDANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_NGINDANCE, NULL, NULL),
 
                     // 0x83 - STATIC_DINGODANCE
-                    SET_MDM(rdata.s_STATIC_DINGODANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_DINGODANCE, NULL, NULL),
 
                     // 0x84 - STATIC_POLARDANCE
-                    SET_MDM(rdata.s_STATIC_POLARDANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_POLARDANCE, NULL, NULL),
 
                     // 0x85 - STATIC_PURADANCE
-                    SET_MDM(rdata.s_STATIC_PURADANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_PURADANCE, NULL, NULL),
 
                     // 0x86 - STATIC_PINSTRIPEDANCE
-                    SET_MDM(rdata.s_STATIC_PINSTRIPEDANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_PINSTRIPEDANCE, NULL, NULL),
 
                     // 0x87 - STATIC_PAPUDANCE
-                    SET_MDM(rdata.s_STATIC_PAPUDANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_PAPUDANCE, NULL, NULL),
 
                     // 0x88 - STATIC_ROODANCE
-                    SET_MDM(rdata.s_STATIC_ROODANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_ROODANCE, NULL, NULL),
 
                     // 0x89 - STATIC_JOEDANCE
-                    SET_MDM(rdata.s_STATIC_JOEDANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_JOEDANCE, NULL, NULL),
 
                     // 0x8a - STATIC_NTROPYDANCE
-                    SET_MDM(rdata.s_STATIC_NTROPYDANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_NTROPYDANCE, NULL, NULL),
 
                     // 0x8b - STATIC_PENDANCE
-                    SET_MDM(rdata.s_STATIC_PENDANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_PENDANCE, NULL, NULL),
 
                     // 0x8c - STATIC_FAKEDANCE
-                    SET_MDM(rdata.s_STATIC_FAKEDANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_FAKEDANCE, NULL, NULL),
 
                     // 0x8d - STATIC_OXIDEDANCE
-                    SET_MDM(rdata.s_STATIC_OXIDEDANCE, NULL, NULL),
+                    SET_MDM(s_STATIC_OXIDEDANCE, NULL, NULL),
 
                     // 0x8e - STATIC_GARAGETOP
-                    SET_MDM(rdata.s_STATIC_GARAGETOP, NULL, NULL),
+                    SET_MDM(s_STATIC_GARAGETOP, NULL, NULL),
 
                     // 0x8f - STATIC_TAWNA1
-                    SET_MDM(rdata.s_STATIC_TAWNA1, NULL, NULL),
+                    SET_MDM(s_STATIC_TAWNA1, NULL, NULL),
 
                     // 0x90 - STATIC_TAWNA2
-                    SET_MDM(rdata.s_STATIC_TAWNA2, NULL, NULL),
+                    SET_MDM(s_STATIC_TAWNA2, NULL, NULL),
 
                     // 0x91 - STATIC_TAWNA3
-                    SET_MDM(rdata.s_STATIC_TAWNA3, NULL, NULL),
+                    SET_MDM(s_STATIC_TAWNA3, NULL, NULL),
 
                     // 0x92 - STATIC_TAWNA4
-                    SET_MDM(rdata.s_STATIC_TAWNA4, NULL, NULL),
+                    SET_MDM(s_STATIC_TAWNA4, NULL, NULL),
 
                     // 0x93 - STATIC_C
                     // Retail LInC births a thread if missing, then calls ThCollide.
-                    SET_MDM(rdata.s_STATIC_C, RB_CtrLetter_LInB, RB_CtrLetter_LInC),
+                    SET_MDM(s_STATIC_C, RB_CtrLetter_LInB, RB_CtrLetter_LInC),
 
                     // 0x94 - STATIC_T
                     // Retail LInC births a thread if missing, then calls ThCollide.
-                    SET_MDM(rdata.s_STATIC_T, RB_CtrLetter_LInB, RB_CtrLetter_LInC),
+                    SET_MDM(s_STATIC_T, RB_CtrLetter_LInB, RB_CtrLetter_LInC),
 
                     // 0x95 - STATIC_R
                     // Retail LInC births a thread if missing, then calls ThCollide.
-                    SET_MDM(rdata.s_STATIC_R, RB_CtrLetter_LInB, RB_CtrLetter_LInC),
+                    SET_MDM(s_STATIC_R, RB_CtrLetter_LInB, RB_CtrLetter_LInC),
 
                     // 0x96 - STATIC_CRASHINTRO
-                    SET_MDM(rdata.s_STATIC_CRASHINTRO, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_CRASHINTRO, CS_Thread_LInB, NULL),
 
                     // 0x97 - STATIC_COCOINTRO
-                    SET_MDM(rdata.s_STATIC_COCOINTRO, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_COCOINTRO, CS_Thread_LInB, NULL),
 
                     // 0x98 - STATIC_CORTEXINTRO
-                    SET_MDM(rdata.s_STATIC_CORTEXINTRO, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_CORTEXINTRO, CS_Thread_LInB, NULL),
 
                     // 0x99 - STATIC_TINYINTRO
-                    SET_MDM(rdata.s_STATIC_TINYINTRO, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_TINYINTRO, CS_Thread_LInB, NULL),
 
                     // 0x9A - STATIC_POLARINTRO
-                    SET_MDM(rdata.s_STATIC_POLARINTRO, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_POLARINTRO, CS_Thread_LInB, NULL),
 
                     // 0x9B - STATIC_DINGOINTRO
-                    SET_MDM(rdata.s_STATIC_DINGOINTRO, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_DINGOINTRO, CS_Thread_LInB, NULL),
 
                     // 0x9C - STATIC_OXIDEINTRO
-                    SET_MDM(rdata.s_STATIC_OXIDEINTRO, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_OXIDEINTRO, CS_Thread_LInB, NULL),
 
                     // 0x9D - STATIC_SIMPLEKARTINTRO
-                    SET_MDM(rdata.s_STATIC_SIMPLEKARTINTRO, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_SIMPLEKARTINTRO, CS_Thread_LInB, NULL),
 
                     // 0x9E - STATIC_TINYKARTINTRO
-                    SET_MDM(rdata.s_STATIC_TINYKARTINTRO, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_TINYKARTINTRO, CS_Thread_LInB, NULL),
 
                     // 0x9F - STATIC_DINGOKARTINTRO
-                    SET_MDM(rdata.s_STATIC_DINGOKARTINTRO, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_DINGOKARTINTRO, CS_Thread_LInB, NULL),
 
                     // 0xA0 - STATIC_SIMPLEOBJINTRO
-                    SET_MDM(rdata.s_STATIC_SIMPLEOBJINTRO, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_SIMPLEOBJINTRO, CS_Thread_LInB, NULL),
 
                     // 0xA1 - STATIC_PPOINTTHINGINTRO
-                    SET_MDM(rdata.s_STATIC_PPOINTTHINGINTRO, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_PPOINTTHINGINTRO, CS_Thread_LInB, NULL),
 
                     // 0xA2 - STATIC_PRTHINGINTRO
-                    SET_MDM(rdata.s_STATIC_PRTHINGINTRO, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_PRTHINGINTRO, CS_Thread_LInB, NULL),
 
                     // 0xA3 - STATIC_OXIDELILSHIP
-                    SET_MDM(rdata.s_STATIC_OXIDELILSHIP, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_OXIDELILSHIP, CS_Thread_LInB, NULL),
 
                     // 0xA4 - STATIC_INTROOXIDECAM
-                    SET_MDM(rdata.s_STATIC_INTROOXIDECAM, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_INTROOXIDECAM, CS_Thread_LInB, NULL),
 
                     // 0xA5 - STATIC_INTROOXIDEBODY
-                    SET_MDM(rdata.s_STATIC_INTROOXIDEBODY, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_INTROOXIDEBODY, CS_Thread_LInB, NULL),
 
                     // 0xa6 - STATIC_STARTBANNERWAVE
-                    SET_MDM(rdata.s_STATIC_STARTBANNERWAVE, RB_Banner_LInB, NULL),
+                    SET_MDM(s_STATIC_STARTBANNERWAVE, RB_Banner_LInB, NULL),
 
                     // 0xa7 - STATIC_DOOR2
-                    SET_MDM(rdata.s_STATIC_DOOR2, NULL, NULL),
+                    SET_MDM(s_STATIC_DOOR2, NULL, NULL),
 
                     // 0xa8 - STATIC_PODIUM
-                    SET_MDM(rdata.s_STATIC_PODIUM, NULL, NULL),
+                    SET_MDM(s_STATIC_PODIUM, NULL, NULL),
 
                     // 0xa9 - STATIC_PINHEAD
-                    SET_MDM(rdata.s_STATIC_PINHEAD, NULL, NULL),
+                    SET_MDM(s_STATIC_PINHEAD, NULL, NULL),
 
                     // 0xaa - STATIC_PAPUHEAD
-                    SET_MDM(rdata.s_STATIC_PAPUHEAD, NULL, NULL),
+                    SET_MDM(s_STATIC_PAPUHEAD, NULL, NULL),
 
                     // 0xab - STATIC_ROOHEAD
-                    SET_MDM(rdata.s_STATIC_ROOHEAD, NULL, NULL),
+                    SET_MDM(s_STATIC_ROOHEAD, NULL, NULL),
 
                     // 0xac - STATIC_JOEHEAD
-                    SET_MDM(rdata.s_STATIC_JOEHEAD, NULL, NULL),
+                    SET_MDM(s_STATIC_JOEHEAD, NULL, NULL),
 
                     // 0xad - STATIC_OXIDEHEAD
-                    SET_MDM(rdata.s_STATIC_OXIDEHEAD, NULL, NULL),
+                    SET_MDM(s_STATIC_OXIDEHEAD, NULL, NULL),
 
                     // 0xae - STATIC_AKUMOUTH
-                    SET_MDM(rdata.s_STATIC_AKUMOUTH, NULL, NULL),
+                    SET_MDM(s_STATIC_AKUMOUTH, NULL, NULL),
 
                     // 0xaf - STATIC_DINGOFIRE
-                    SET_MDM(rdata.s_STATIC_DINGOFIRE, NULL, NULL),
+                    SET_MDM(s_STATIC_DINGOFIRE, NULL, NULL),
 
                     // 0xb0 - STATIC_TOMBSTONE
-                    SET_MDM(rdata.s_STATIC_TOMBSTONE, NULL, NULL),
+                    SET_MDM(s_STATIC_TOMBSTONE, NULL, NULL),
 
                     // 0xb1 - STATIC_AKUBIG
-                    SET_MDM(rdata.s_STATIC_AKUBIG, NULL, NULL),
+                    SET_MDM(s_STATIC_AKUBIG, NULL, NULL),
 
                     // 0xb2 - STATIC_UKABIG
-                    SET_MDM(rdata.s_STATIC_UKABIG, NULL, NULL),
+                    SET_MDM(s_STATIC_UKABIG, NULL, NULL),
 
                     // 0xb3 - STATIC_UKAMOUTH
-                    SET_MDM(rdata.s_STATIC_UKAMOUTH, NULL, NULL),
+                    SET_MDM(s_STATIC_UKAMOUTH, NULL, NULL),
 
                     // 0xb4 - STATIC_UNUSED03
-                    SET_MDM(rdata.s_STATIC_UNUSED03, NULL, NULL),
+                    SET_MDM(s_STATIC_UNUSED03, NULL, NULL),
 
                     // 0xb5 - STATIC_DOOR3
-                    SET_MDM(rdata.s_STATIC_DOOR3, NULL, NULL),
+                    SET_MDM(s_STATIC_DOOR3, NULL, NULL),
 
                     // 0xb6 - NDI_BOX_BOX_01
-                    SET_MDM(rdata.s_NDI_BOX_BOX_01, NULL, NULL),
+                    SET_MDM(s_NDI_BOX_BOX_01, NULL, NULL),
 
                     // 0xb7 - NDI_BOX_BOX_02
-                    SET_MDM(rdata.s_NDI_BOX_BOX_02, NULL, NULL),
+                    SET_MDM(s_NDI_BOX_BOX_02, NULL, NULL),
 
                     // 0xb8 - NDI_BOX_BOX_02_BOTTOM
-                    SET_MDM(rdata.s_NDI_BOX_BOX_02_BOTTOM, NULL, NULL),
+                    SET_MDM(s_NDI_BOX_BOX_02_BOTTOM, NULL, NULL),
 
                     // 0xb9 - NDI_BOX_BOX_02_FRONT
-                    SET_MDM(rdata.s_NDI_BOX_BOX_02_FRONT, NULL, NULL),
+                    SET_MDM(s_NDI_BOX_BOX_02_FRONT, NULL, NULL),
 
                     // 0xba - NDI_BOX_BOX_02A
-                    SET_MDM(rdata.s_NDI_BOX_BOX_02A, NULL, NULL),
+                    SET_MDM(s_NDI_BOX_BOX_02A, NULL, NULL),
 
                     // 0xbb - NDI_BOX_BOX_03
-                    SET_MDM(rdata.s_NDI_BOX_BOX_03, NULL, NULL),
+                    SET_MDM(s_NDI_BOX_BOX_03, NULL, NULL),
 
                     // 0xbc - NDI_BOX_CODE
-                    SET_MDM(rdata.s_NDI_BOX_CODE, NULL, NULL),
+                    SET_MDM(s_NDI_BOX_CODE, NULL, NULL),
 
                     // 0xbd - NDI_BOX_GLOW
-                    SET_MDM(rdata.s_NDI_BOX_GLOW, NULL, NULL),
+                    SET_MDM(s_NDI_BOX_GLOW, NULL, NULL),
 
                     // 0xbe - NDI_BOX_LID
-                    SET_MDM(rdata.s_NDI_BOX_LID, NULL, NULL),
+                    SET_MDM(s_NDI_BOX_LID, NULL, NULL),
 
                     // 0xbf - NDI_BOX_LID2
-                    SET_MDM(rdata.s_NDI_BOX_LID2, NULL, NULL),
+                    SET_MDM(s_NDI_BOX_LID2, NULL, NULL),
 
                     // 0xc0 - NDI_BOX_PARTICLES_01
-                    SET_MDM(rdata.s_NDI_BOX_PARTICLES_01, NULL, NULL),
+                    SET_MDM(s_NDI_BOX_PARTICLES_01, NULL, NULL),
 
                     // 0xc1 - NDI_KART0
-                    SET_MDM(rdata.s_NDI_KART_0, NULL, NULL),
+                    SET_MDM(s_NDI_KART_0, NULL, NULL),
 
                     // 0xc2 - NDI_KART1
-                    SET_MDM(rdata.s_NDI_KART_1, NULL, NULL),
+                    SET_MDM(s_NDI_KART_1, NULL, NULL),
 
                     // 0xc3 - NDI_KART2
-                    SET_MDM(rdata.s_NDI_KART_2, NULL, NULL),
+                    SET_MDM(s_NDI_KART_2, NULL, NULL),
 
                     // 0xc4 - NDI_KART3
-                    SET_MDM(rdata.s_NDI_KART_3, NULL, NULL),
+                    SET_MDM(s_NDI_KART_3, NULL, NULL),
 
                     // 0xc5 - NDI_KART4
-                    SET_MDM(rdata.s_NDI_KART_4, NULL, NULL),
+                    SET_MDM(s_NDI_KART_4, NULL, NULL),
 
                     // 0xc6 - NDI_KART5
-                    SET_MDM(rdata.s_NDI_KART_5, NULL, NULL),
+                    SET_MDM(s_NDI_KART_5, NULL, NULL),
 
                     // 0xc7 - NDI_KART6
-                    SET_MDM(rdata.s_NDI_KART_6, NULL, NULL),
+                    SET_MDM(s_NDI_KART_6, NULL, NULL),
 
                     // 0xc8 - NDI_KART7
-                    SET_MDM(rdata.s_NDI_KART_7, NULL, NULL),
+                    SET_MDM(s_NDI_KART_7, NULL, NULL),
 
                     // 0xc9 - NDI_BOX_LIDB
-                    SET_MDM(rdata.s_NDI_BOX_LIDB, NULL, NULL),
+                    SET_MDM(s_NDI_BOX_LIDB, NULL, NULL),
 
                     // 0xca - NDI_BOX_LIDC
-                    SET_MDM(rdata.s_NDI_BOX_LIDC, NULL, NULL),
+                    SET_MDM(s_NDI_BOX_LIDC, NULL, NULL),
 
                     // 0xcb - NDI_BOX_LIDD
-                    SET_MDM(rdata.s_NDI_BOX_LIDD, NULL, NULL),
+                    SET_MDM(s_NDI_BOX_LIDD, NULL, NULL),
 
                     // 0xcc - STATIC_INTRO_FLASH
-                    SET_MDM(rdata.s_STATIC_INTROFLASH, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_INTROFLASH, CS_Thread_LInB, NULL),
 
                     // 0xcd - STATIC_INTRODOORS
-                    SET_MDM(rdata.s_STATIC_INTRODOORS, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_INTRODOORS, CS_Thread_LInB, NULL),
 
                     // 0xce - STATIC_CRASHSELECT
-                    SET_MDM(rdata.s_STATIC_CRASHSELECT, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_CRASHSELECT, CS_Thread_LInB, NULL),
 
                     // 0xcf - STATIC_CORTEXSELECT
-                    SET_MDM(rdata.s_STATIC_CORTEXSELECT, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_CORTEXSELECT, CS_Thread_LInB, NULL),
 
                     // 0xd0 - STATIC_TINYSELECT
-                    SET_MDM(rdata.s_STATIC_TINYSELECT, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_TINYSELECT, CS_Thread_LInB, NULL),
 
                     // 0xd1 - STATIC_COCOSELECT
-                    SET_MDM(rdata.s_STATIC_COCOSELECT, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_COCOSELECT, CS_Thread_LInB, NULL),
 
                     // 0xd2 - STATIC_NGINSELECT
-                    SET_MDM(rdata.s_STATIC_NGINSELECT, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_NGINSELECT, CS_Thread_LInB, NULL),
 
                     // 0xd3 - STATIC_DINGOSELECT
-                    SET_MDM(rdata.s_STATIC_DINGOSELECT, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_DINGOSELECT, CS_Thread_LInB, NULL),
 
                     // 0xd4 - STATIC_POLARSELECT
-                    SET_MDM(rdata.s_STATIC_POLARSELECT, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_POLARSELECT, CS_Thread_LInB, NULL),
 
                     // 0xd5 - STATIC_PURASELECT
-                    SET_MDM(rdata.s_STATIC_PURASELECT, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_PURASELECT, CS_Thread_LInB, NULL),
 
                     // 0xd6 - STATIC_ENDDOORS
-                    SET_MDM(rdata.s_STATIC_ENDDOORS, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_ENDDOORS, CS_Thread_LInB, NULL),
 
                     // 0xd7 - STATIC_ENDFLASH
-                    SET_MDM(rdata.s_STATIC_ENDFLASH, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_ENDFLASH, CS_Thread_LInB, NULL),
 
                     // 0xd8 - STATIC_ENDINGOXIDE
-                    SET_MDM(rdata.s_STATIC_ENDINGOXIDE, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_ENDINGOXIDE, CS_Thread_LInB, NULL),
 
                     // 0xd9 - STATIC_ENDIGNOXIDE_02 (mispelled in-game)
-                    SET_MDM(rdata.s_STATIC_ENDIGNOXIDE02, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_ENDIGNOXIDE02, CS_Thread_LInB, NULL),
 
                     // 0xda - STATIC_ENDOXIDEBIGSHIP
-                    SET_MDM(rdata.s_STATIC_ENDOXIDEBIGSHIP, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_ENDOXIDEBIGSHIP, CS_Thread_LInB, NULL),
 
                     // 0xdb - STATIC_ENDOXIDELILSHIP
-                    SET_MDM(rdata.s_STATIC_ENDOXIDELILSHIP, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_ENDOXIDELILSHIP, CS_Thread_LInB, NULL),
 
                     // 0xdc - STATIC_OXIDECAMEND
-                    SET_MDM(rdata.s_STATIC_OXIDECAMEND, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_OXIDECAMEND, CS_Thread_LInB, NULL),
 
                     // 0xdd - STATIC_OXIDECAMEND02
-                    SET_MDM(rdata.s_STATIC_OXIDECAMEND02, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_OXIDECAMEND02, CS_Thread_LInB, NULL),
 
                     // 0xde - STATIC_JLOGO_FLAG
-                    SET_MDM(rdata.s_STATIC_JLOGO_FLAG, NULL, NULL),
+                    SET_MDM(s_STATIC_JLOGO_FLAG, NULL, NULL),
 
                     // 0xdf - STATIC_OXIDESPEAKER
-                    SET_MDM(rdata.s_STATIC_OXIDESPEAKER, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_OXIDESPEAKER, CS_Thread_LInB, NULL),
 
                     // 0xe0 - STATIC_INTROSPARKS
-                    SET_MDM(rdata.s_STATIC_INTROSPARKS, CS_Thread_LInB, NULL),
+                    SET_MDM(s_STATIC_INTROSPARKS, CS_Thread_LInB, NULL),
 
                     // 0xe1 - STATIC_GNORMALZ
-                    SET_MDM(rdata.s_STATIC_GNORMALZ, AH_Sign_LInB, NULL),
+                    SET_MDM(s_STATIC_GNORMALZ, AH_Sign_LInB, NULL),
 
                 },
 
@@ -5277,7 +5277,7 @@ struct Data
             // the strings are needed for model lookup
             .MetaDataCharacters = {[CRASH_BANDICOOT] =
                                        {
-                                           .name_Debug = rdata.s_crash,
+                                           .name_Debug = s_crash,
                                            .name_LNG_long = 44,
                                            .name_LNG_short = 60,
                                            .iconID = 32,
@@ -5285,7 +5285,7 @@ struct Data
                                        },
                                    [NEO_CORTEX] =
                                        {
-                                           .name_Debug = rdata.s_cortex,
+                                           .name_Debug = s_cortex,
                                            .name_LNG_long = 45,
                                            .name_LNG_short = 61,
                                            .iconID = 33,
@@ -5293,7 +5293,7 @@ struct Data
                                        },
                                    [TINY_TIGER] =
                                        {
-                                           .name_Debug = rdata.s_tiny,
+                                           .name_Debug = s_tiny,
                                            .name_LNG_long = 46,
                                            .name_LNG_short = 62,
                                            .iconID = 34,
@@ -5301,7 +5301,7 @@ struct Data
                                        },
                                    [COCO_BANDICOOT] =
                                        {
-                                           .name_Debug = rdata.s_coco,
+                                           .name_Debug = s_coco,
                                            .name_LNG_long = 47,
                                            .name_LNG_short = 63,
                                            .iconID = 35,
@@ -5309,7 +5309,7 @@ struct Data
                                        },
                                    [N_GIN] =
                                        {
-                                           .name_Debug = rdata.s_ngin,
+                                           .name_Debug = s_ngin,
                                            .name_LNG_long = 48,
                                            .name_LNG_short = 64,
                                            .iconID = 36,
@@ -5317,7 +5317,7 @@ struct Data
                                        },
                                    [DINGODILE] =
                                        {
-                                           .name_Debug = rdata.s_dingo,
+                                           .name_Debug = s_dingo,
                                            .name_LNG_long = 49,
                                            .name_LNG_short = 65,
                                            .iconID = 37,
@@ -5325,7 +5325,7 @@ struct Data
                                        },
                                    [POLAR] =
                                        {
-                                           .name_Debug = rdata.s_polar,
+                                           .name_Debug = s_polar,
                                            .name_LNG_long = 50,
                                            .name_LNG_short = 66,
                                            .iconID = 38,
@@ -5333,7 +5333,7 @@ struct Data
                                        },
                                    [PURA] =
                                        {
-                                           .name_Debug = rdata.s_pura,
+                                           .name_Debug = s_pura,
                                            .name_LNG_long = 51,
                                            .name_LNG_short = 67,
                                            .iconID = 39,
@@ -5341,7 +5341,7 @@ struct Data
                                        },
                                    [PINSTRIPE] =
                                        {
-                                           .name_Debug = rdata.s_pinstripe,
+                                           .name_Debug = s_pinstripe,
                                            .name_LNG_long = 52,
                                            .name_LNG_short = 68,
                                            .iconID = 43,
@@ -5349,7 +5349,7 @@ struct Data
                                        },
                                    [PAPU_PAPU] =
                                        {
-                                           .name_Debug = rdata.s_papu,
+                                           .name_Debug = s_papu,
                                            .name_LNG_long = 53,
                                            .name_LNG_short = 69,
                                            .iconID = 41,
@@ -5357,7 +5357,7 @@ struct Data
                                        },
                                    [RIPPER_ROO] =
                                        {
-                                           .name_Debug = rdata.s_roo,
+                                           .name_Debug = s_roo,
                                            .name_LNG_long = 54,
                                            .name_LNG_short = 70,
                                            .iconID = 40,
@@ -5365,7 +5365,7 @@ struct Data
                                        },
                                    [KOMODO_JOE] =
                                        {
-                                           .name_Debug = rdata.s_joe,
+                                           .name_Debug = s_joe,
                                            .name_LNG_long = 55,
                                            .name_LNG_short = 71,
                                            .iconID = 42,
@@ -5373,7 +5373,7 @@ struct Data
                                        },
                                    [N_TROPY] =
                                        {
-                                           .name_Debug = rdata.s_ntropy,
+                                           .name_Debug = s_ntropy,
                                            .name_LNG_long = 56,
                                            .name_LNG_short = 72,
                                            .iconID = 44,
@@ -5381,7 +5381,7 @@ struct Data
                                        },
                                    [PENTA_PENGUIN] =
                                        {
-                                           .name_Debug = rdata.s_pen,
+                                           .name_Debug = s_pen,
                                            .name_LNG_long = 58,
                                            .name_LNG_short = 74,
                                            .iconID = 53,
@@ -5389,7 +5389,7 @@ struct Data
                                        },
                                    [FAKE_CRASH] =
                                        {
-                                           .name_Debug = rdata.s_fake,
+                                           .name_Debug = s_fake,
                                            .name_LNG_long = 59,
                                            .name_LNG_short = 75,
                                            .iconID = 54,
@@ -5397,7 +5397,7 @@ struct Data
                                        },
                                    [NITROS_OXIDE] =
                                        {
-                                           .name_Debug = rdata.s_oxide,
+                                           .name_Debug = s_oxide,
                                            .name_LNG_long = 57,
                                            .name_LNG_short = 73,
                                            .iconID = 55,
@@ -6569,10 +6569,10 @@ struct Data
                     {s_SANDBAG, 0x3, 0xD00, 0x100},
 
                     // SLOWDOWN
-                    {rdata.s_SLOWDOWN, 0xC, 0xF00, 0},
+                    {s_SLOWDOWN, 0xC, 0xF00, 0},
 
                     // NO EFFECT
-                    {rdata.s_NO_EFFECT, 0xC, 0x3E800, 0},
+                    {s_NO_EFFECT, 0xC, 0x3E800, 0},
 
                     // ROAD
                     {s_ROAD, 0xD, 0x3E800, 0},
@@ -7072,7 +7072,7 @@ struct Data
                     [TERRAIN_TRACK] = {s_track, 33, 140, 180, 256, 256, 0, 0, 256, 256, 256, {0, 0, 4, 64}, 17, 21, {{0xffff, 0x0021, 0x008c, 0x00b4}}, 0x0100},
 
                     // icy road
-                    [TERRAIN_ICY_ROAD] = {rdata.s_icy_road, 64, 256, 256, 256, 256, 0, 0, 128, 256, 256, {0, 0, 0, 0}, 19, -1, {{0xffff, 0x0040, 0x0100, 0x0100}}, 0x0080},
+                    [TERRAIN_ICY_ROAD] = {s_icy_road, 64, 256, 256, 256, 256, 0, 0, 128, 256, 256, {0, 0, 0, 0}, 19, -1, {{0xffff, 0x0040, 0x0100, 0x0100}}, 0x0080},
 
                     // snow
                     [TERRAIN_SNOW] = {s_snow,
@@ -7096,31 +7096,31 @@ struct Data
                     [TERRAIN_NONE] = {s_none, 0, 256, 256, 0, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, -1, -1, {{0xffff, 0x0000, 0x0100, 0x0100}}, 0x0100},
 
                     // hardpack
-                    [TERRAIN_HARDPACK] = {rdata.s_hardpack, 0, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 18, -1, {{0xffff, 0x0000, 0x0100, 0x0100}}, 0x0100},
+                    [TERRAIN_HARDPACK] = {s_hardpack, 0, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 18, -1, {{0xffff, 0x0000, 0x0100, 0x0100}}, 0x0100},
 
                     // metal
                     [TERRAIN_METAL] = {s_metal, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {4, 10, 0, 0}, 17, 26, {{0xffff, 0x0040, 0x0100, 0x0100}}, 0x0100},
 
                     // fastwater
-                    [TERRAIN_FASTWATER] = {rdata.s_fastwater, 0, 256, 256, 256, 256, 0, 0, 256, 256, 256, {4, 3, 4, 56}, -1, 25, {{0xffff, 0x0000, 0x0100, 0x0100}}, 0x0100},
+                    [TERRAIN_FASTWATER] = {s_fastwater, 0, 256, 256, 256, 256, 0, 0, 256, 256, 256, {4, 3, 4, 56}, -1, 25, {{0xffff, 0x0000, 0x0100, 0x0100}}, 0x0100},
 
                     // mud
                     [TERRAIN_MUD] = {s_mud, 128, 140, 180, 256, 256, 0, 0, 512, 256, 256, {4, 5, 4, 64}, -1, 27, {{0xffff, 0x0080, 0x008c, 0x00b4}}, 0x0200},
 
                     // sideslip
-                    [TERRAIN_SIDESLIP] = {rdata.s_sideslip, 320, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0xffff, 0x0140, 0x0100, 0x0100}}, 0x0100},
+                    [TERRAIN_SIDESLIP] = {s_sideslip, 320, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0xffff, 0x0140, 0x0100, 0x0100}}, 0x0100},
 
                     // riverasphalt
-                    [TERRAIN_RIVERASPHALT] = {rdata.s_riverasphalt, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0x0088, 0x0040, 0x0100, 0x0100}}, 0x0100},
+                    [TERRAIN_RIVERASPHALT] = {s_riverasphalt, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0x0088, 0x0040, 0x0100, 0x0100}}, 0x0100},
 
                     // steamasphalt
-                    [TERRAIN_STEAMASPHALT] = {rdata.s_steamasphalt, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0x008b, 0x0040, 0x0100, 0x0100}}, 0x0100},
+                    [TERRAIN_STEAMASPHALT] = {s_steamasphalt, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0x008b, 0x0040, 0x0100, 0x0100}}, 0x0100},
 
                     // oceanasphalt
-                    [TERRAIN_OCEANASPHALT] = {rdata.s_oceanasphalt, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0x0087, 0x0040, 0x0100, 0x0100}}, 0x0100},
+                    [TERRAIN_OCEANASPHALT] = {s_oceanasphalt, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0x0087, 0x0040, 0x0100, 0x0100}}, 0x0100},
 
                     // slowgrass
-                    [TERRAIN_SLOWGRASS] = {rdata.s_slowgrass,
+                    [TERRAIN_SLOWGRASS] = {s_slowgrass,
                                            0,
                                            100,
                                            180,
@@ -7138,7 +7138,7 @@ struct Data
                                            0x0100},
 
                     // slowdirt
-                    [TERRAIN_SLOWDIRT] = {rdata.s_slowdirt,
+                    [TERRAIN_SLOWDIRT] = {s_slowdirt,
                                           0,
                                           100,
                                           180,

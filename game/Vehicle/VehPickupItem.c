@@ -1,5 +1,11 @@
 #include "VehCommon.h"
 
+char s_akubeam1[0xc] CTR_PSX_MATCH_SECTION(".rdata.s_akubeam1") = "akubeam1";
+char s_bombtracker1[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_bombtracker1") = "bombtracker1";
+char s_shielddark[0xc] CTR_PSX_MATCH_SECTION(".rdata.s_shielddark") = "shielddark";
+char s_highlight[0xc] CTR_PSX_MATCH_SECTION(".rdata.s_highlight") = "highlight";
+char s_warpball[0xc] CTR_PSX_MATCH_SECTION(".rdata.s_warpball") = "warpball";
+
 typedef s16 VehPickupItemSignedHalfword CTR_MAY_ALIAS;
 
 // NOTE(aalhendi): Retail copies matrices as eight words. Native keeps the
@@ -286,11 +292,7 @@ struct MaskHeadWeapon *VehPickupItem_MaskUseWeapon(struct Driver *driver, b32 bo
 			GAME_TRACKER->gameMode1 = (GAME_TRACKER->gameMode1 | AKU_SONG) & ~UKA_SONG;
 		}
 
-#ifdef CTR_NATIVE
-		beamName = "akubeam1";
-#else
-		beamName = rdata.s_akubeam1;
-#endif
+		beamName = s_akubeam1;
 		maskThread = instance->thread;
 		beamThread = maskThread;
 		modelPtr = GAME_TRACKER->modelPtr[STATIC_AKUBEAM];
@@ -306,11 +308,7 @@ struct MaskHeadWeapon *VehPickupItem_MaskUseWeapon(struct Driver *driver, b32 bo
 			GAME_TRACKER->gameMode1 = (GAME_TRACKER->gameMode1 | UKA_SONG) & ~AKU_SONG;
 		}
 
-#ifdef CTR_NATIVE
-		beamName = "akubeam1";
-#else
-		beamName = rdata.s_akubeam1;
-#endif
+		beamName = s_akubeam1;
 		maskThread = instance->thread;
 		beamThread = maskThread;
 		modelPtr = GAME_TRACKER->modelPtr[STATIC_UKABEAM];
@@ -732,8 +730,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 
 		if ((d->heldItemID == HELD_ITEM_MISSILE_1X) || (d->heldItemID == HELD_ITEM_MISSILE_3X))
 		{
-			weaponInst =
-			    INSTANCE_BirthWithThread(DYNAMIC_ROCKET, rdata.s_bombtracker1, MEDIUM, TRACKING, RB_MovingExplosive_ThTick, sizeof(struct TrackerWeapon), 0);
+			weaponInst = INSTANCE_BirthWithThread(DYNAMIC_ROCKET, s_bombtracker1, MEDIUM, TRACKING, RB_MovingExplosive_ThTick, sizeof(struct TrackerWeapon), 0);
 		}
 		else
 		{
@@ -915,8 +912,8 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		register s32 scale CTR_PSX_REGISTER("$16");
 		register struct Shield *shieldObj CTR_PSX_REGISTER("$17");
 
-		weaponInst = INSTANCE_BirthWithThread(SHIELD_DARK_MODEL, VEH_PICKUP_SHIELD_DARK_NAME, MEDIUM, OTHER, RB_ShieldDark_ThTick_Grow, sizeof(struct Shield),
-		                                      d->instSelf->thread);
+		weaponInst =
+			INSTANCE_BirthWithThread(SHIELD_DARK_MODEL, s_shielddark, MEDIUM, OTHER, RB_ShieldDark_ThTick_Grow, sizeof(struct Shield), d->instSelf->thread);
 
 #ifdef CTR_NATIVE
 		if (weaponInst == NULL)
@@ -952,7 +949,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		shieldObj->instColor->scale.y = scale;
 		shieldObj->instColor->scale.z = scale;
 
-		shieldObj->instHighlight = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[DYNAMIC_HIGHLIGHT], VEH_PICKUP_HIGHLIGHT_NAME, weaponInst->thread);
+		shieldObj->instHighlight = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[DYNAMIC_HIGHLIGHT], s_highlight, weaponInst->thread);
 
 #ifdef CTR_NATIVE
 		if (shieldObj->instHighlight == NULL)
@@ -1010,7 +1007,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		GAMEPAD_ShockFreq(d, WEAPON_GAMEPAD_RUMBLE_FRAMES, 0);
 		GAMEPAD_ShockForce1(d, WEAPON_GAMEPAD_RUMBLE_FRAMES, WEAPON_GAMEPAD_RUMBLE_FORCE);
 
-		weaponInst = INSTANCE_BirthWithThread(WARPBALL_MODEL, rdata.s_warpball, MEDIUM, TRACKING, RB_Warpball_ThTick, sizeof(struct TrackerWeapon), 0);
+		weaponInst = INSTANCE_BirthWithThread(WARPBALL_MODEL, s_warpball, MEDIUM, TRACKING, RB_Warpball_ThTick, sizeof(struct TrackerWeapon), 0);
 
 #ifdef CTR_NATIVE
 		if (weaponInst == NULL)

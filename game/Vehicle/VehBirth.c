@@ -1,5 +1,24 @@
 #include "VehCommon.h"
 
+char s_oxide[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "oxide";
+char s_fake[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "fake";
+char s_pen[0x14] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "pen";
+char s_ntropy[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "ntropy";
+char s_joe[0x14] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "joe";
+char s_roo[0x14] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "roo";
+char s_papu[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "papu";
+char s_pinstripe[0x1c] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "pinstripe";
+char s_pura[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "pura";
+char s_polar[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "polar";
+char s_dingo[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "dingo";
+char s_ngin[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "ngin";
+char s_coco[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "coco";
+char s_tiny[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "tiny";
+char s_cortex[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "cortex";
+char s_crash[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "crash";
+// NOTE(aalhendi): The first-key exit compares this exact, zero-padded door name.
+char s_door5[0x18] CTR_PSX_MATCH_SECTION(".rdata.s_door5") = "door#5";
+
 enum
 {
 	VEH_BIRTH_ADV_RETURN_LEVEL_COUNT = 0x14,
@@ -82,8 +101,8 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 			{
 				instIndex = 0;
 				doorModelID = STATIC_DOOR;
-				doorName = (u8 *)rdata.s_door5;
-				firstNameWord = ((VehBirthInstDefNameWord *)rdata.s_door5)[0];
+				doorName = (u8 *)s_door5;
+				firstNameWord = ((VehBirthInstDefNameWord *)s_door5)[0];
 				loopLimit = numInstances;
 				nameCursor = (u8 *)doorInst + 0xc;
 			VehBirth_DoorLoop:

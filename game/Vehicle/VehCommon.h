@@ -59,11 +59,6 @@
 #define VEH_MODEL_MASK_HINTS_3D (modelMaskHints3D)
 #endif
 
-#ifndef VEH_PICKUP_SHIELD_DARK_NAME
-#define VEH_PICKUP_SHIELD_DARK_NAME rdata.s_shielddark
-#define VEH_PICKUP_HIGHLIGHT_NAME   rdata.s_highlight
-#endif
-
 #ifndef VEH_PICKUP_SHOOT_NOW_DISPATCH
 #define VEH_PICKUP_SHOOT_NOW_DISPATCH(weaponId) ((void)(weaponId))
 #endif

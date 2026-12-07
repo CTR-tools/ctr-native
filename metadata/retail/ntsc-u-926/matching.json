@@ -548,7 +548,6 @@
       {"source": "game/Vehicle/VehTalkMask.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/Vehicle/VehTurbo.c", "forced_includes": ["tools/matching/retail_bindings.h"]},
       {"source": "game/zGlobal_DATA.c", "compiler_flags": ["-O2", "-G8", "-msoft-float"], "normalize_directives": false},
-      {"source": "game/zGlobal_RDATA.c", "compiler_flags": ["-O2", "-G8", "-msoft-float"], "normalize_directives": false},
       "platform/gte_matrix.c",
       {"source": "platform/gte_ratan_table.c", "compiler_flags": ["-O2", "-G8", "-msoft-float"], "normalize_directives": false}
     ]
