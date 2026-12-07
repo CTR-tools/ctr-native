@@ -221,6 +221,7 @@ static void EnterSetup(void)
 
 static void Frame(int tapped, int held)
 {
+	sdata->frameCounter++;
 	s_drawnRows = 0;
 	s_drawnFrames = 0;
 	s_drawnTitle = NULL;
@@ -237,13 +238,23 @@ static void Frame(int tapped, int held)
 	MM_MenuProc_ChaosConfig(&MM_menuChaosConfig);
 }
 
+// A direction held long enough for its repeat to be due once, after a released frame.
+static void HoldStep(int button)
+{
+	Frame(0, 0);
+	for (int frame = 0; frame <= FULLSCREEN_MENU_HOLD_DELAY_FRAMES; frame++)
+	{
+		Frame(0, button);
+	}
+}
+
 static void TestTriggerLayoutAndIntervalRetention(void)
 {
 	CTR_TEST_SECTION("trigger changes preserve the hidden interval and keep both action rows");
 	EnterSetup();
 	sdata->chaosSettings.triggerIntervalSeconds = 20;
 	MM_menuChaosConfig.rowSelected = 2;
-	Frame(0, BTN_RIGHT);
+	HoldStep(BTN_RIGHT);
 	CTR_TEST_CHECK_EQ(sdata->chaosSettings.triggerIntervalSeconds, 25, "the numeric interval commits immediately");
 	MM_menuChaosConfig.rowSelected = 1;
 	for (int trigger = CHAOS_TRIGGER_PICKUP; trigger <= CHAOS_TRIGGER_COUNT; trigger++)
@@ -260,9 +271,9 @@ static void TestTriggerLayoutAndIntervalRetention(void)
 		if (expectedTrigger == CHAOS_TRIGGER_EXTERNAL)
 		{
 			MM_menuChaosConfig.rowSelected = 2;
-			Frame(0, BTN_RIGHT);
+			HoldStep(BTN_RIGHT);
 			CTR_TEST_CHECK_EQ(sdata->chaosSettings.triggerIntervalSeconds, 30, "External exposes an editable interval");
-			Frame(0, BTN_LEFT);
+			HoldStep(BTN_LEFT);
 			MM_menuChaosConfig.rowSelected = 1;
 		}
 	}
@@ -336,10 +347,10 @@ static void TestLiveValuesAndInputKinds(void)
 	CTR_TEST_CHECK(memcmp(before, &sdata->chaosSettings, sizeof(before)) == 0, "an idle frame cannot overwrite live settings with cached values");
 	Frame(BTN_CROSS, 0);
 	CTR_TEST_CHECK_EQ(sdata->chaosSettings.durationSeconds, 35, "Cross does not step numeric values");
-	Frame(0, BTN_RIGHT);
+	HoldStep(BTN_RIGHT);
 	CTR_TEST_CHECK_EQ(sdata->chaosSettings.durationSeconds, 40, "a slider steps from the live value rather than a mirror");
 	MM_menuChaosConfig.rowSelected = 1;
-	Frame(0, BTN_RIGHT);
+	HoldStep(BTN_RIGHT);
 	CTR_TEST_CHECK_EQ(sdata->chaosSettings.trigger, CHAOS_TRIGGER_RANDOM, "directions do not cycle enum choices");
 	Frame(BTN_TRIANGLE, 0);
 	CTR_TEST_CHECK_EQ(s_returns, 1, "Settings Back returns to the chain once");
@@ -464,7 +475,7 @@ static void TestReadOnlyPauseView(void)
 	{
 		MM_menuChaosConfig.rowSelected = row;
 		Frame(BTN_CROSS | BTN_CIRCLE, BTN_LEFT);
-		Frame(0, BTN_RIGHT);
+		HoldStep(BTN_RIGHT);
 	}
 	CTR_TEST_CHECK(s_drawnTitle == LANG_GetString(LNG_EXPANDED_CHAOS_RULES), "pause uses the Chaos Rules title");
 	CTR_TEST_CHECK_EQ(s_drawnRows, 7, "the timed read-only page includes distribution, players and Effects");
@@ -507,7 +518,7 @@ static void TestReadOnlyPauseView(void)
 	CTR_TEST_CHECK(s_drewInterval && s_drawnRows == 7, "External shows Interval and multiplayer options in the pause rules");
 	const u16 externalInterval = sdata->chaosSettings.triggerIntervalSeconds;
 	MM_menuChaosConfig.rowSelected = 2;
-	Frame(0, BTN_RIGHT);
+	HoldStep(BTN_RIGHT);
 	CTR_TEST_CHECK_EQ(sdata->chaosSettings.triggerIntervalSeconds, externalInterval, "the External pause interval remains read-only");
 
 	sdata->chaosSettings.trigger = CHAOS_TRIGGER_PICKUP;
@@ -683,7 +694,7 @@ static void TestSessionSetup(void)
 	MM_ChaosConfig_OpenSession();
 	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &MM_menuChaosConfig && sdata->chaosMenu.sessionSetup,
 	               "the session editor becomes the active full-screen menu");
-	Frame(0, BTN_RIGHT);
+	HoldStep(BTN_RIGHT);
 	CTR_TEST_CHECK_EQ(sdata->chaosSettings.durationSeconds, 15, "the editor changes the live duration");
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.numSettings - 1;
 	Frame(BTN_CROSS, 0);
@@ -765,9 +776,9 @@ static void TestPersonalDistributionSetup(void)
 			SelectSetting(CHAOS_SETTING_TRIGGER);
 			Frame(BTN_CROSS, 0);
 			CTR_TEST_CHECK_EQ(sdata->chaosSettings.trigger, CHAOS_TRIGGER_RANDOM, "Cross wraps past unavailable personal External");
-			Frame(0, BTN_LEFT);
+			HoldStep(BTN_LEFT);
 			CTR_TEST_CHECK_EQ(sdata->chaosSettings.trigger, CHAOS_TRIGGER_RANDOM, "directions preserve the existing confirm-only choice controls");
-			Frame(0, BTN_RIGHT);
+			HoldStep(BTN_RIGHT);
 			CTR_TEST_CHECK_EQ(sdata->chaosSettings.trigger, CHAOS_TRIGGER_RANDOM, "Right cannot select unavailable personal External either");
 			sdata->chaosSettings.trigger = CHAOS_TRIGGER_EXTERNAL;
 			SelectSetting(CHAOS_SETTING_CONFIRM);

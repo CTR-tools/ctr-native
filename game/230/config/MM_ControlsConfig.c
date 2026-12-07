@@ -337,7 +337,7 @@ static void Controls_SelectPlayer(int player)
 
 // Nudges the deadzone like a config slider: same cadence for a held direction, same
 // clamping at the ends.
-static void Controls_AdjustDeadzone(int device, int held)
+static void Controls_AdjustDeadzone(int device, int tapped, int held)
 {
 	if (device == NATIVE_CONTROLS_NO_DEVICE)
 	{
@@ -347,7 +347,7 @@ static void Controls_AdjustDeadzone(int device, int held)
 
 	for (int direction = -1; direction <= 1; direction += 2)
 	{
-		if (!FullScreenMenu_OptionStepDue(held, direction))
+		if (!FullScreenMenu_OptionStepDue(tapped, held, direction))
 		{
 			continue;
 		}
@@ -647,7 +647,7 @@ static void Controls_HandleInput(struct RectMenu *menu, u32 tapped, u32 held, in
 	}
 	else if (s_rows[menu->rowSelected].kind == CONTROLS_ROW_DEADZONE)
 	{
-		Controls_AdjustDeadzone(device, held);
+		Controls_AdjustDeadzone(device, (int)tapped, (int)held);
 	}
 
 	if ((tapped & BTN_CROSS) != 0)

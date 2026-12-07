@@ -422,7 +422,7 @@ static void MM_MenuProc_ChaosConfig(struct RectMenu *menu)
 	{
 		for (int direction = -1; direction <= 1; direction += 2)
 		{
-			if (FullScreenMenu_OptionStepDue(pad->buttonsHeldCurrFrame, direction))
+			if (FullScreenMenu_OptionStepDue(pad->buttonsTapped, pad->buttonsHeldCurrFrame, direction))
 			{
 				Chaos_EditSetting(state->visibleSettings[selected], direction);
 			}

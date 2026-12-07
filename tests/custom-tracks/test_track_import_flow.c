@@ -354,11 +354,11 @@ static void TestCharacterColor(void)
 
 	menu.channel[1] = 0x20;
 	int steps = 0;
-	TestColor_Hold(&menu, &entry, BTN_RIGHT, CHARACTER_COLOR_HOLD_DELAY_FRAMES, &steps);
+	TestColor_Hold(&menu, &entry, BTN_RIGHT, FULLSCREEN_MENU_HOLD_DELAY_FRAMES, &steps);
 	CTR_TEST_CHECK(steps == 1, "a button held through the delay steps only once, for the tap");
 	steps = 0;
-	menu.holdFrames = 0;
-	TestColor_Hold(&menu, &entry, BTN_RIGHT, CHARACTER_COLOR_HOLD_DELAY_FRAMES + FULLSCREEN_MENU_STEP_REPEAT_FRAMES * 4, &steps);
+	TestColor_Hold(&menu, &entry, 0, 1, &steps);
+	TestColor_Hold(&menu, &entry, BTN_RIGHT, FULLSCREEN_MENU_HOLD_DELAY_FRAMES + FULLSCREEN_MENU_STEP_REPEAT_FRAMES * 4, &steps);
 	CTR_TEST_CHECK(steps > 1 && steps <= 1 + 4 + 1, "held past the delay it repeats at the options menu's pace");
 
 	menu.row = CHARACTER_COLOR_MENU_HEX;

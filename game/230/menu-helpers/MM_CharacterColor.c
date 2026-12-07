@@ -11,7 +11,6 @@ enum
 	CHARACTER_COLOR_CHANNEL_MAX = 255,
 	CHARACTER_COLOR_FINE_STEP = 1,
 	CHARACTER_COLOR_COARSE_STEP = 10,
-	CHARACTER_COLOR_HOLD_DELAY_FRAMES = 15,
 	CHARACTER_COLOR_BITS_PER_CHANNEL = 8,
 	CHARACTER_COLOR_BAR_WIDTH = 96,
 	CHARACTER_COLOR_BAR_HEIGHT = 6,
@@ -64,12 +63,10 @@ void MM_CharacterColor_Close(struct CharacterColorMenu *menu)
 	menu->editing = 0;
 }
 
-// A tap steps at once; a button held past the delay repeats at the options menu's pace.
-static bool CharacterColor_StepDue(const struct CharacterColorMenu *menu, u32 tapped, u32 held, u32 button)
+// A tap steps at once; a button held past the delay repeats like any other held value.
+static bool CharacterColor_StepDue(u32 tapped, u32 held, u32 button)
 {
-	if ((tapped & button) != 0) { return true; }
-	return (held & button) != 0 && menu->holdFrames > CHARACTER_COLOR_HOLD_DELAY_FRAMES &&
-	       sdata->frameCounter % FULLSCREEN_MENU_STEP_REPEAT_FRAMES == 0;
+	return (tapped & button) != 0 || FullScreenMenu_HeldRepeat(held, button) != 0;
 }
 
 static void CharacterColor_UpdateSlider(struct CharacterColorMenu *menu, u32 tapped, u32 held)
@@ -81,15 +78,9 @@ static void CharacterColor_UpdateSlider(struct CharacterColorMenu *menu, u32 tap
 		int step;
 	} steps[] = {{BTN_LEFT, -1, CHARACTER_COLOR_FINE_STEP}, {BTN_RIGHT, 1, CHARACTER_COLOR_FINE_STEP},
 	             {BTN_L1, -1, CHARACTER_COLOR_COARSE_STEP}, {BTN_R1, 1, CHARACTER_COLOR_COARSE_STEP}};
-	bool anyHeld = false;
 	for (size_t i = 0; i < len(steps); i++)
 	{
-		anyHeld = anyHeld || (held & steps[i].button) != 0;
-	}
-	menu->holdFrames = anyHeld ? menu->holdFrames + 1 : 0;
-	for (size_t i = 0; i < len(steps); i++)
-	{
-		if (CharacterColor_StepDue(menu, tapped, held, steps[i].button) &&
+		if (CharacterColor_StepDue(tapped, held, steps[i].button) &&
 		    FullScreenMenu_OptionStep(&menu->channel[menu->row], steps[i].direction, 0, CHARACTER_COLOR_CHANNEL_MAX, steps[i].step))
 		{
 			menu->changed = true;

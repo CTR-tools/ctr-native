@@ -265,9 +265,7 @@ static bool MM_CustomCupEdit_Update(u32 tapped, struct GameTracker *gGT)
 		{
 			struct GamepadBuffer *pad = &sdata->gGamepads->gamepad[0];
 			int held = pad->buttonsHeldCurrFrame;
-			int direction = (tapped & BTN_LEFT) != 0 ? -1 : (tapped & BTN_RIGHT) != 0 ? 1 : 0;
-			if (direction == 0 && FullScreenMenu_OptionStepDue(held, -1)) { direction = -1; }
-			else if (direction == 0 && FullScreenMenu_OptionStepDue(held, 1)) { direction = 1; }
+			int direction = FullScreenMenu_OptionStepDue(tapped, held, -1) ? -1 : FullScreenMenu_OptionStepDue(tapped, held, 1) ? 1 : 0;
 			int laps = s_editCup.laps[s_editRow];
 			if (direction != 0 && FullScreenMenu_OptionStep(&laps, direction, CUP_EDIT_MIN_LAPS, CUP_EDIT_MAX_LAPS, 1))
 			{

@@ -25,7 +25,6 @@ struct CharacterColorMenu
 	int channel[CHARACTER_COLOR_MENU_CHANNELS];
 	int editing;
 	// Frames a slider button has been held, for the repeat delay.
-	int holdFrames;
 	bool changed;
 };
 

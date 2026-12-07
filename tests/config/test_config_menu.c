@@ -582,9 +582,22 @@ static void ActivateProfileTransition(void)
 
 static void UpdateMenu(void)
 {
+	sdata->frameCounter++;
 	ActivateProfileTransition();
 	struct RectMenu *menu = sdata->ptrActiveMenu;
 	menu->funcPtr(menu);
+}
+
+// A button held from a released frame through the repeat delay, so its repeat is due once.
+static void HoldThroughDelay(int button)
+{
+	SetInput(0, 0);
+	UpdateMenu();
+	for (int frame = 0; frame <= FULLSCREEN_MENU_HOLD_DELAY_FRAMES; frame++)
+	{
+		SetInput(0, button);
+		UpdateMenu();
+	}
 }
 
 static int NavigationRow(const char *name)
@@ -1219,16 +1232,24 @@ static void TestEditing(enum ConfigMenuContext context)
 			CTR_TEST_CHECK((EntryValue(entry) != previous) == shouldChange,
 			               "confirm edits only enabled bool and enum values");
 		}
-		// Frame zero makes held-arrow repetition due for every numeric row.
-		sdata->frameCounter = 0;
-		SetInput(0, BTN_RIGHT);
-		UpdateMenu();
+		if (entry->type == CFG_INT)
+		{
+			SetInput(0, 0);
+			UpdateMenu();
+			SetInput(BTN_RIGHT, BTN_RIGHT);
+			UpdateMenu();
+			CTR_TEST_CHECK(EntryValue(entry) == before + (editable ? entry->step : 0), "a tapped arrow steps a slider at once");
+			SetInput(BTN_LEFT, BTN_LEFT);
+			UpdateMenu();
+			CTR_TEST_CHECK(EntryValue(entry) == before, "a tapped left arrow steps it back");
+		}
+		// Held through the delay, the arrow repeats once for every numeric row.
+		HoldThroughDelay(BTN_RIGHT);
 		if (entry->type == CFG_INT)
 		{
 			CTR_TEST_CHECK(EntryValue(entry) == before + (editable ? entry->step : 0),
 			               "right edits only enabled sliders");
-			SetInput(0, BTN_LEFT);
-			UpdateMenu();
+			HoldThroughDelay(BTN_LEFT);
 			CTR_TEST_CHECK(EntryValue(entry) == before, "left edits only enabled sliders");
 		}
 		else if (!editable)

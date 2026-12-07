@@ -201,22 +201,45 @@ static const char *FullScreenMenu_ChoiceName(const char *const *choices, int cou
 	return choices[value];
 }
 
-// Frames a held Left/Right waits before it steps again, so one press moves a single step
-// and holding runs the value through its range at a pace that can be seen.
+// A held button repeats after a short delay, so one press moves a single step and holding
+// runs through a value's range or a list at a pace that can be seen.
+#define FULLSCREEN_MENU_HOLD_DELAY_FRAMES 12
 #define FULLSCREEN_MENU_STEP_REPEAT_FRAMES 3
+#define FULLSCREEN_MENU_REPEAT_BUTTONS (BTN_UP | BTN_DOWN | BTN_LEFT | BTN_RIGHT | BTN_L1 | BTN_R1 | BTN_L2 | BTN_R2)
 
-// True when a held direction should step this frame. Takes the button mask rather than a
-// pad, because a screen may answer for more than one player and each has its own mask.
-static inline bool FullScreenMenu_OptionStepDue(int held, int direction)
+// The buttons of `mask` that are held and due to repeat this frame. Takes the held buttons
+// rather than a pad, because a screen may answer for more than one player. The hold is
+// timed once per frame, so any number of callers can ask about different buttons.
+static u32 FullScreenMenu_HeldRepeat(u32 held, u32 mask)
 {
-	const int button = (direction < 0) ? BTN_LEFT : BTN_RIGHT;
+	static u32 s_heldButtons;
+	static int s_heldFrames;
+	static int s_timedFrame = -1;
 
-	if ((held & button) == 0)
+	if (s_timedFrame != (int)sdata->frameCounter)
 	{
-		return false;
+		const u32 heldNow = held & FULLSCREEN_MENU_REPEAT_BUTTONS;
+
+		s_timedFrame = (int)sdata->frameCounter;
+		s_heldFrames = (heldNow == s_heldButtons) ? s_heldFrames + 1 : 0;
+		s_heldButtons = heldNow;
 	}
 
-	return (sdata->frameCounter % FULLSCREEN_MENU_STEP_REPEAT_FRAMES) == 0;
+	const int framesPastDelay = s_heldFrames - FULLSCREEN_MENU_HOLD_DELAY_FRAMES;
+	if (framesPastDelay < 0 || framesPastDelay % FULLSCREEN_MENU_STEP_REPEAT_FRAMES != 0)
+	{
+		return 0;
+	}
+
+	return s_heldButtons & mask;
+}
+
+// True when a direction was tapped, or held long enough to repeat, this frame.
+static inline bool FullScreenMenu_OptionStepDue(int tapped, int held, int direction)
+{
+	const u32 button = (direction < 0) ? BTN_LEFT : BTN_RIGHT;
+
+	return (((u32)tapped | FullScreenMenu_HeldRepeat((u32)held, button)) & button) != 0;
 }
 
 // Applies one clamped step. Reports whether the value moved, so a caller can commit only
@@ -503,38 +526,12 @@ static void FullScreenMenu_FollowScroll(struct FullScreenMenu_Scroll *scroll, s1
 
 // ================= driving a full-screen list =================
 
-// Holding Up, Down, L2 or R2 keeps navigating: after a short delay the held buttons count as
-// tapped again at the pace of a held value's step.
-#define FULLSCREEN_MENU_NAV_HOLD_DELAY_FRAMES 12
-#define FULLSCREEN_MENU_NAV_REPEAT_BUTTONS (BTN_UP | BTN_DOWN | BTN_L2 | BTN_R2)
+// Holding Up, Down, L2 or R2 keeps navigating, like a held value keeps stepping.
+#define FULLSCREEN_MENU_NAV_BUTTONS (BTN_UP | BTN_DOWN | BTN_L2 | BTN_R2)
 
-// Call once per frame by the menu being navigated, with its player's buttons.
-static u32 FullScreenMenu_NavWithRepeat(u32 tapped, u32 held)
+static inline u32 FullScreenMenu_NavWithRepeat(u32 tapped, u32 held)
 {
-	static u32 s_heldNavButtons;
-	static int s_heldNavFrames;
-	const u32 heldNav = held & FULLSCREEN_MENU_NAV_REPEAT_BUTTONS;
-
-	if (heldNav != s_heldNavButtons)
-	{
-		s_heldNavButtons = heldNav;
-		s_heldNavFrames = 0;
-		return tapped;
-	}
-
-	if (heldNav == 0)
-	{
-		return tapped;
-	}
-
-	s_heldNavFrames++;
-	const int framesPastDelay = s_heldNavFrames - FULLSCREEN_MENU_NAV_HOLD_DELAY_FRAMES;
-	if (framesPastDelay >= 0 && framesPastDelay % FULLSCREEN_MENU_STEP_REPEAT_FRAMES == 0)
-	{
-		return tapped | heldNav;
-	}
-
-	return tapped;
+	return tapped | FullScreenMenu_HeldRepeat(held, FULLSCREEN_MENU_NAV_BUTTONS);
 }
 
 static void FullScreenMenu_NavTapped(u32 buttons, struct FullScreenMenu_Scroll *scroll, s16 *selected, int numRows)

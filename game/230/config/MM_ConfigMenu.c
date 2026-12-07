@@ -207,9 +207,12 @@ static void Config_UpdateSlider(const struct GamepadBuffer *pad, int *value,
 {
 	for (int direction = -1; direction <= 1; direction += 2)
 	{
-		if (FullScreenMenu_OptionStepDue(pad->buttonsHeldCurrFrame, direction))
+		if (FullScreenMenu_OptionStepDue(pad->buttonsTapped, pad->buttonsHeldCurrFrame, direction))
 		{
-			FullScreenMenu_OptionStep(value, direction, min, max, step);
+			if (FullScreenMenu_OptionStep(value, direction, min, max, step))
+			{
+				OtherFX_Play(0, 1);
+			}
 		}
 	}
 }
