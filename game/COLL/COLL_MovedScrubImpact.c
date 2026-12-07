@@ -248,7 +248,7 @@ u32 COLL_MOVED_ScrubImpact(struct Driver *d, struct Thread *t, struct Scratchpad
 					if (scale != 0)
 					{
 						s32 scaledSpeed, angleLimit, dotSq;
-						const struct TrigTable *table = data.trigApprox;
+						const struct TrigTable *table = g_trigApprox;
 						workY = (s32)CTR_ReadU32AlignedLE(&table[ANG_MODULO_HALF_PI(scale)]);
 						if (IS_ANG_FIRST_OR_THIRD_QUADRANT(scale))
 						{

@@ -1,4 +1,15 @@
 #include <common.h>
+
+MATRIX matrixTitleFlag CTR_PSX_MATCH_SECTION(".data.matrixTitleFlag") = {.m =
+                                                                             {
+                                                                                 {-0xe93, -0x2aa, -0x607},
+                                                                                 {0xEA, -0x8cc, 0x1A9},
+                                                                                 {-0x662, 0x214, 0xE84},
+                                                                             },
+
+                                                                         .t = {0, 0, 0}};
+int checkerFlagVariables[5] CTR_PSX_MATCH_SECTION(".data.checkerFlagVariables") = {0, 0x96, 0, 0xB4, 0};
+
 #include <ctr_gte_transfer.h>
 
 s32 RaceFlag_AnimationType CTR_PSX_MATCH_SECTION(".sdata") = 0;
@@ -12,11 +23,9 @@ s32 RaceFlag_Transition CTR_PSX_MATCH_SECTION(".sdata") = 0;
 s32 RaceFlag_ElapsedTime CTR_PSX_MATCH_SECTION(".sdata") = 0;
 s32 RaceFlag_CopyLoadStage CTR_PSX_MATCH_SECTION(".sdata") = -1;
 
-#ifndef RACE_FLAG_MATRIX
-#define RACE_FLAG_MATRIX data.matrixTitleFlag
-#define RACE_FLAG_WAVE   data.checkerFlagVariables
-#define RACE_FLAG_TRIG   data.trigApprox
-#endif
+#define RACE_FLAG_MATRIX matrixTitleFlag
+#define RACE_FLAG_WAVE   checkerFlagVariables
+#define RACE_FLAG_TRIG   g_trigApprox
 
 // NOTE(aalhendi): The strip cursor starts one word before its first vertex.
 // Reserve that word inside native scratch RAM; PSX keeps its hardware addresses.

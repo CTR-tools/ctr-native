@@ -378,7 +378,7 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 
 							SelectProfile_ToggleMode(SELECT_PROFILE_MODE_SLOT_SAVE);
 
-							RECTMENU_Show(&data.menuWarning2);
+							RECTMENU_Show(&menuWarning2);
 							GAME_TRACKER->gameModeEnd |= NEW_NAME;
 
 							return;

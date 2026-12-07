@@ -468,7 +468,7 @@ BlendNormal:
 
 	if (d->hazardTimer > 0)
 	{
-		const struct TrigTable *table = data.trigApprox;
+		const struct TrigTable *table = g_trigApprox;
 		s32 angle = d->hazardTimer * 12;
 		s32 x = (s32)CTR_ReadU32AlignedLE(&table[ANG_MODULO_HALF_PI(angle)]);
 		s32 z;
@@ -524,7 +524,7 @@ BlendNormal:
 
 		d->AxisAngle2_normalVec.x = (s16)((s32)((u32)blended.x << 12) / work);
 		d->AxisAngle2_normalVec.y = (s16)((s32)((u32)blended.y << 12) / work);
-		orientationTable = data.trigApprox;
+		orientationTable = g_trigApprox;
 		d->AxisAngle2_normalVec.z = (s16)((s32)((u32)blended.z << 12) / work);
 	}
 }

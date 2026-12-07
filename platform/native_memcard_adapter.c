@@ -5,7 +5,7 @@ static u8 s_memcardNativeInfoSeen[2];
 
 static u8 *MEMCARD_NativePrepareIcon(char *iconHeader, int fileSize, u32 saveFlags)
 {
-	u8 *icon = (u8 *)&data.memcardIcon_PsyqHand[0];
+	u8 *icon = (u8 *)&memcardIcon_PsyqHand[0];
 
 	memcardIconSize = 0x100;
 

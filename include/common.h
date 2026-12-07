@@ -44,6 +44,10 @@
 #define GAME_CHARACTER_METADATA    MetaDataCharacters
 #define GAME_CHARACTER_IDS         g_characterIDs
 #define GAME_HUD_LAYOUTS           g_hudStructPtr
+#define GAME_BOSS_WEAPON_METADATA  bossWeaponMetaPtr
+#define GAME_MEMCARD_ICON_CRASH    memcardIcon_CrashHead
+#define GAME_MEMCARD_ICON_GHOST    memcardIcon_Ghost
+#define GAME_MEMCARD_ICON_HAND     memcardIcon_PsyqHand
 
 #ifndef GAME_2P_AI_SETS
 #define GAME_2P_AI_SETS              (data.characterIDs_2P_AIs)
@@ -54,16 +58,12 @@
 #define GAME_PRIM_MEM_SIZES_2P       (data.primMem_SizePerLEV_2P)
 #define GAME_PRIM_MEM_SIZES_4P       (data.primMem_SizePerLEV_4P)
 #define GAME_CLIP_BUFFERS            (data.PtrClipBuffer)
-#define GAME_BOSS_WEAPON_METADATA    (data.bossWeaponMetaPtr)
 #define GAME_DRIVER_MODEL_EXTRAS     (data.driverModelExtras)
 #define GAME_NOTE_FREQUENCY          (data.noteFrequency)
 #define GAME_DISTORT_CONST_MUSIC     (data.distortConst_Music)
 #define GAME_VOLUME_LR               (data.volumeLR)
 #define GAME_DISTORT_CONST_OTHER_FX  (data.distortConst_OtherFX)
 #define GAME_HOWL_REVERB_PARAMS      (data.reverbParams)
-#define GAME_MEMCARD_ICON_CRASH      (data.memcardIcon_CrashHead)
-#define GAME_MEMCARD_ICON_GHOST      (data.memcardIcon_Ghost)
-#define GAME_MEMCARD_ICON_HAND       (data.memcardIcon_PsyqHand)
 #endif
 
 #ifndef GAME_LOAD_UI_COLOR_TABLE
@@ -675,6 +675,43 @@ extern s16 advCupStringIndex[6] CTR_PSX_MATCH_SECTION(".data");
 extern s16 arcadeVsCupStringIndex[6] CTR_PSX_MATCH_SECTION(".data");
 extern int cupPositionPerPlayer[8] CTR_PSX_MATCH_SECTION(".data");
 extern int cupPointsPerPosition[8] CTR_PSX_MATCH_SECTION(".data");
+extern struct TrigTable g_trigApprox[0x400] CTR_PSX_MATCH_SECTION(".data");
+extern int memcardIcon_CrashHead[0x40] CTR_PSX_MATCH_SECTION(".data");
+extern int memcardIcon_Ghost[0x40] CTR_PSX_MATCH_SECTION(".data");
+extern int memcardIcon_PsyqHand[0x40] CTR_PSX_MATCH_SECTION(".data");
+extern struct MetaDataBOSS BossWeaponOxide[7 * 2] CTR_PSX_MATCH_SECTION(".data");
+extern struct MetaDataBOSS BossWeaponRoo[3 * 2] CTR_PSX_MATCH_SECTION(".data");
+extern struct MetaDataBOSS BossWeaponPapu[3 * 2] CTR_PSX_MATCH_SECTION(".data");
+extern struct MetaDataBOSS BossWeaponJoe[3 * 2] CTR_PSX_MATCH_SECTION(".data");
+extern struct MetaDataBOSS BossWeaponPinstripe[3 * 2] CTR_PSX_MATCH_SECTION(".data");
+extern struct MetaDataBOSS *bossWeaponMetaPtr[5] CTR_PSX_MATCH_SECTION(".data");
+extern char s_BASCUS_94426_SLOTS[0x14] CTR_PSX_MATCH_SECTION(".data");
+extern u8 memcardIcon_HeaderSLOTS[0x38] CTR_PSX_MATCH_SECTION(".data");
+extern struct RefreshCardGhostPatterns s_refreshCardGhostPatterns CTR_PSX_MATCH_SECTION(".data");
+extern struct MenuRow rowsSaveGame[3] CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuSaveGame CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuQueueLoadTrack CTR_PSX_MATCH_SECTION(".data");
+extern MATRIX matrixTitleFlag CTR_PSX_MATCH_SECTION(".data");
+extern int checkerFlagVariables[5] CTR_PSX_MATCH_SECTION(".data");
+extern s16 PlayerCommentBoxHeight[4] CTR_PSX_MATCH_SECTION(".data");
+extern s16 PlayerCommentBoxY[4] CTR_PSX_MATCH_SECTION(".data");
+extern int messageScreens[10] CTR_PSX_MATCH_SECTION(".data");
+extern struct MenuRow rowsGreenLoadSave[5] CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuGreenLoadSave CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuFourAdvProfiles CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuGhostSelection CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuWarning2 CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuSubmitName CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuQueueLoadHub CTR_PSX_MATCH_SECTION(".data");
+extern struct MetaDataLoadSaveEntry MetaDataLoadSave[3 * 4] CTR_PSX_MATCH_SECTION(".data");
+extern s16 spinOffset_LoadSave[] CTR_PSX_MATCH_SECTION(".data");
+extern s16 lngIndex_LoadSave[4] CTR_PSX_MATCH_SECTION(".data");
+extern struct MenuRow rowsOverwrite[3] CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuOverwriteAdv CTR_PSX_MATCH_SECTION(".data");
+extern struct RectMenu menuOverwriteGhost CTR_PSX_MATCH_SECTION(".data");
+extern s16 lngStringsSaveLoadDelete[6] CTR_PSX_MATCH_SECTION(".data");
+extern u16 unicodeAscii[40] CTR_PSX_MATCH_SECTION(".data");
+extern int soundIndexArray[6] CTR_PSX_MATCH_SECTION(".data");
 
 extern s16 CupCompletion_curr[] CTR_PSX_MATCH_SECTION(".data");
 extern s16 CupCompletion_prev[] CTR_PSX_MATCH_SECTION(".data");

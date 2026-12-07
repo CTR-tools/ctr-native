@@ -7,6 +7,7 @@
 #include <string.h>
 
 struct Data data;
+struct TrigTable g_trigApprox[0x400];
 struct GameTracker *g_gameTrackerPtr;
 u8 *gCTRNativeScratchpadBase;
 

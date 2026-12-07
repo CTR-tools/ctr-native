@@ -1134,7 +1134,7 @@ void VehPhysForce_ConvertSpeedToVec(struct Driver *driver, Vec3 *velocity)
 		register u32 yQuadrant CTR_PSX_REGISTER("$2");
 		register const VecElement *yTrigPtr CTR_PSX_REGISTER("$3");
 
-		yTrigPtr = (const VecElement *)&data.trigApprox[ANG_MODULO_HALF_PI(angle)];
+		yTrigPtr = (const VecElement *)&g_trigApprox[ANG_MODULO_HALF_PI(angle)];
 		sine = *yTrigPtr;
 		yQuadrant = angle & ANG_QUADRANT_BIT;
 		if (yQuadrant != 0)
@@ -1171,7 +1171,7 @@ void VehPhysForce_ConvertSpeedToVec(struct Driver *driver, Vec3 *velocity)
 		register u32 xTrigIndex CTR_PSX_REGISTER("$2");
 		const VecElement *xTrigPtr;
 
-		xTrigPtr = (const VecElement *)&data.trigApprox[0];
+		xTrigPtr = (const VecElement *)&g_trigApprox[0];
 		angle = (s16)driver->axisRotationX;
 		xTrigIndex = ANG_MODULO_HALF_PI(angle);
 		sine = xTrigPtr[xTrigIndex];
@@ -2954,7 +2954,7 @@ void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
 	                 : "=r"(trigBase), "=r"(normalZBits)
 	                 : "r"(normalVector), "m"(normalVector[2]));
 #endif
-	CTR_PSX_ADD_SYMBOL_LOW(trigBase, trigBase, VEH_TRIG_APPROX_ASM_NAME, (const CtrPackedU32 *)data.trigApprox);
+	CTR_PSX_ADD_SYMBOL_LOW(trigBase, trigBase, VEH_TRIG_APPROX_ASM_NAME, (const CtrPackedU32 *)g_trigApprox);
 #if defined(CTR_NATIVE)
 	normalZ = CTR_MipsSra(CTR_MipsSll((s32)normalZBits, 16), 16);
 #else

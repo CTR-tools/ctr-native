@@ -1,9 +1,8 @@
 #ifndef CTR_MATCHING_MAIN_FREEZE_RETAIL_SYMBOLS_H
 #define CTR_MATCHING_MAIN_FREEZE_RETAIL_SYMBOLS_H
 
-// NOTE(aalhendi): The resident EXE links the shared trig table inside data.
-#define MAIN_FREEZE_TRIG_ASM_NAME         "data+15360"
-#define MAIN_FREEZE_TRIG_TABLE            ctr_mainFreezeTrigTable
+// NOTE(aalhendi): The resident EXE links the shared trig table.
+#define MAIN_FREEZE_TRIG_ASM_NAME         "g_trigApprox"
 #define MAIN_FREEZE_WHEEL_DATA            ctr_mainFreezeWheelData
 #define MAIN_FREEZE_DEAD_ZONE_OPTIONS     ctr_mainFreezeDeadZoneOptions
 #define MAIN_FREEZE_RANGE_OPTIONS         ctr_mainFreezeRangeOptions
@@ -15,14 +14,14 @@
 #define MAIN_FREEZE_NAMCO_ICON_OFFSETS    ctr_mainFreezeNamcoIconOffsets
 #define MAIN_FREEZE_NAMCO_ROWS            ctr_mainFreezeNamcoRows
 #define MAIN_FREEZE_NAMCO_ICON_COLORS     ctr_mainFreezeNamcoIconColors
-#define MAIN_FREEZE_LOAD_TRIG_BASE(page, base, offset)                                            \
-	do                                                                                            \
-	{                                                                                             \
-		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER((page), MAIN_FREEZE_TRIG_ASM_NAME, (offset));              \
-		CTR_PSX_ADD_SYMBOL_LOW((base), (page), MAIN_FREEZE_TRIG_ASM_NAME, (u8 *)data.trigApprox); \
+#define MAIN_FREEZE_LOAD_TRIG_BASE(page, base, offset)                                         \
+	do                                                                                         \
+	{                                                                                          \
+		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER((page), MAIN_FREEZE_TRIG_ASM_NAME, (offset));           \
+		CTR_PSX_ADD_SYMBOL_LOW((base), (page), MAIN_FREEZE_TRIG_ASM_NAME, (u8 *)g_trigApprox); \
 	} while (0)
 #define MAIN_FREEZE_LOAD_TRIG_PAGE(page)      CTR_PSX_LOAD_SYMBOL_PAGE((page), MAIN_FREEZE_TRIG_ASM_NAME)
-#define MAIN_FREEZE_ADD_TRIG_LOW(base, page)  CTR_PSX_ADD_SYMBOL_LOW((base), (page), MAIN_FREEZE_TRIG_ASM_NAME, data.trigApprox)
+#define MAIN_FREEZE_ADD_TRIG_LOW(base, page)  CTR_PSX_ADD_SYMBOL_LOW((base), (page), MAIN_FREEZE_TRIG_ASM_NAME, g_trigApprox)
 #define MAIN_FREEZE_TRIANGLE_OPTIONS_ASM_NAME "data+14580"
 #define MAIN_FREEZE_LOAD_TRIANGLE_OPTIONS(page, base, dependency)                                                       \
 	do                                                                                                                  \
@@ -52,6 +51,5 @@ extern s16 ctr_mainFreezeNamcoGeometry[0x18] asm("data+14652");
 extern s16 ctr_mainFreezeNamcoIconOffsets[6] asm("data+14688");
 extern s16 ctr_mainFreezeNamcoRows[6] asm("data+14664");
 extern s16 ctr_mainFreezeNamcoIconColors[6] asm("data+14676");
-extern struct TrigTable ctr_mainFreezeTrigTable[0x400] asm("data+15360");
 
 #endif

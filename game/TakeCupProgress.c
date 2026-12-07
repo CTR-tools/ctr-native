@@ -15,7 +15,7 @@ void TakeCupProgress_Activate(s16 stringIndex)
 
 	// Draw the menu
 	// for "Save Game", "yes / no"
-	RECTMENU_Show(&data.menuSaveGame);
+	RECTMENU_Show(&menuSaveGame);
 }
 
 
@@ -43,7 +43,7 @@ void TakeCupProgress_MenuProc(struct RectMenu *menu)
 	{
 		boolSaveCupProgress = 1;
 		SelectProfile_ToggleMode(SELECT_PROFILE_MODE_SLOT_SAVE);
-		ptrDesiredMenu = &data.menuWarning2;
+		ptrDesiredMenu = &menuWarning2;
 		break;
 	}
 	}

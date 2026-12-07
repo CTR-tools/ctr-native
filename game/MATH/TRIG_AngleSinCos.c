@@ -1,6 +1,6 @@
 #include <common.h>
 
-CTR_STATIC_ASSERT(offsetof(struct Data, trigApprox) == 0x3c00);
+CTR_STATIC_ASSERT(sizeof(g_trigApprox) == 0x1000);
 
 #ifdef CTR_NATIVE
 static void TRIG_AngleSinCos_Common(u32 angle, s32 *sine, s32 *cosine)

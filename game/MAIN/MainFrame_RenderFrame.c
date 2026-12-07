@@ -74,7 +74,7 @@ static __inline__ void MenuHighlight(void)
 	fc = counterWord * 128;
 	// NOTE(aalhendi): Keep the raw tick and scaled angle in distinct operands.
 	CTR_PSX_DEPEND_VALUE(fc, counterWord);
-	trig = CTR_SinFromTable(data.trigApprox, fc);
+	trig = CTR_SinFromTable(g_trigApprox, fc);
 
 	trig = CTR_MipsSra(CTR_MipsSll(trig, 6), 12);
 

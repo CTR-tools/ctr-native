@@ -1,9 +1,5 @@
 #include <common.h>
 
-#ifndef MEMCARD_TRANSFER_ICON_HAND
-#define MEMCARD_TRANSFER_ICON_HAND data.memcardIcon_PsyqHand
-#endif
-
 // NOTE(aalhendi): PSX open bits from the existing SDK sys/fcntl.h.
 enum MEMCARD_TRANSFER_SDK_FLAGS
 {
@@ -58,7 +54,7 @@ s32 MEMCARD_Save(int slotIdx, char *name, char *title, u8 *ptrMemcard, int saveS
 	if (MEMCARD_NewTask(slotIdx, name, payload, fileSize) != 0)
 		return MC_RETURN_TIMEOUT;
 
-	icon = (u8 *)MEMCARD_TRANSFER_ICON_HAND;
+	icon = (u8 *)memcardIcon_PsyqHand;
 	if ((saveFlags & MEMCARD_SAVE_FORCE_BACKUP_COPY) == 0 && ((memcardIconSize + (fileSize << 1) + 0x1fff) >> 13) >= 2)
 	{
 		icon[3] = (memcardIconSize + fileSize + 0x1fff) >> 13;
@@ -111,7 +107,7 @@ s32 MEMCARD_Save(int slotIdx, char *name, char *title, u8 *ptrMemcard, int saveS
 		return MC_RETURN_FULL;
 	}
 	memcard_stage = MC_STAGE_SAVE_PART0_START;
-	writeResult = MEMCARD_WriteFile(0, (u8 *)MEMCARD_TRANSFER_ICON_HAND, memcardIconSize);
+	writeResult = MEMCARD_WriteFile(0, (u8 *)memcardIcon_PsyqHand, memcardIconSize);
 	// NOTE(aalhendi): Retail forwards the complete return register from the u8 helper.
 	CTR_PSX_CAPTURE_REGISTER(result, writeResult);
 	return result;

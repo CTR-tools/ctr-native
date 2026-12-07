@@ -7,7 +7,7 @@
 #endif
 	register u32 trigWork CTR_PSX_REGISTER("$3");
 
-	trigWork = (u32)&data.trigApprox[0];
+	trigWork = (u32)&g_trigApprox[0];
 	trigSine = ANG_MODULO_HALF_PI(trigAngle);
 	trigSine <<= 2;
 	// NOTE(aalhendi): Forget the symbolic base equivalence to retain ADDU operand order.

@@ -119,7 +119,7 @@ extern void ah_decalHudArrow2D(struct Icon *icon, s32 posX, s32 posY, struct Pri
                                s32 transparency, s32 scale, u16 rotation) asm("DecalHUD_Arrow2D");
 extern void ah_decalHudDrawPolyGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2,
                                    Color color3, s32 transparency, s32 scale) asm("DecalHUD_DrawPolyGT4");
-extern __typeof__(data.trigApprox) ah_trigTable asm("data+15360");
+extern __typeof__(g_trigApprox) ah_trigTable asm("g_trigApprox");
 extern __typeof__(D232.hubArrowPrimOffset) ah_arrowPrimOffsets asm("D232+228");
 extern __typeof__(D232.colorTri) ah_triangleColor asm("D232+1892");
 extern __typeof__(D232.loadSavePrimOffset) ah_savePrimOffsets asm("D232+208");
@@ -131,7 +131,7 @@ extern __typeof__(D232.maskOffsetPos) ah_maskOffsetPos asm("D232+1044");
 extern __typeof__(D232.maskOffsetRot) ah_maskOffsetRot asm("D232+1052");
 extern __typeof__(D232.maskHintOffsets.pos) ah_maskHintPositions asm("D232+1060");
 extern __typeof__(D232.maskHintOffsets.rot) ah_maskHintRotations asm("D232+1072");
-extern __typeof__(data.menuGreenLoadSave) ah_saveMenu asm("data+20924");
+extern __typeof__(menuGreenLoadSave) ah_saveMenu asm("menuGreenLoadSave");
 extern __typeof__(D232.saveObjCameraOffset) ah_saveCameraRot asm("D232+200");
 extern __typeof__(R232.s_saveobj) ah_saveObjectName asm("R232+60");
 extern __typeof__(R232.s_scan) ah_scanName asm("R232+68");

@@ -779,7 +779,7 @@ extern struct OverlayDATA_232 D232;
 #define AH_PAUSE_ICONS             D232.advPauseInst
 #define AH_PAUSE_X_GLYPH           R232.s_x
 #define AH_COLOR_POINTERS          data.ptrColor
-#define AH_TRIG_TABLE              data.trigApprox
+#define AH_TRIG_TABLE              g_trigApprox
 #define AH_ARROW_PRIM_OFFSETS      D232.hubArrowPrimOffset
 #define AH_TRIANGLE_COLOR          D232.colorTri
 #define AH_SAVE_PRIM_OFFSETS       D232.loadSavePrimOffset
@@ -791,7 +791,7 @@ extern struct OverlayDATA_232 D232;
 #define AH_MASK_OFFSET_ROT         D232.maskOffsetRot
 #define AH_MASK_HINT_POSITIONS     D232.maskHintOffsets.pos
 #define AH_MASK_HINT_ROTATIONS     D232.maskHintOffsets.rot
-#define AH_SAVE_MENU               data.menuGreenLoadSave
+#define AH_SAVE_MENU               menuGreenLoadSave
 #define AH_SAVE_CAMERA_ROT         D232.saveObjCameraOffset
 #define AH_SAVE_OBJECT_NAME        R232.s_saveobj
 #define AH_SCAN_NAME               R232.s_scan

@@ -1,5 +1,15 @@
 #include <common.h>
 
+struct RectMenu menuSubmitName CTR_PSX_MATCH_SECTION(".data.menuSubmitName") = {
+    .stringIndexTitle = RECTMENU_STRING_NONE,
+    .state = RECTMENU_STATE_CALLBACK,
+    .funcPtr = SubmitName_MenuProc,
+};
+u16 unicodeAscii[40] CTR_PSX_MATCH_SECTION(".data.unicodeAscii") = {'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N',
+                                                                    'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '0', '1',
+                                                                    '2', '3', '4', '5', '6', '7', '8', '9', '.', '_', '<', 0};
+int soundIndexArray[6] CTR_PSX_MATCH_SECTION(".data.soundIndexArray") = {0, 0, 1, 2, 3, 5};
+
 u16 typeTimer CTR_PSX_MATCH_SECTION(".sbss.typeTimer") = 0;
 s16 selectProfileSubmitNameMode CTR_PSX_MATCH_SECTION(".sbss.selectProfileSubmitNameMode") = 0;
 // NOTE(aalhendi): SubmitName accesses ptrDesiredMenu via $gp in retail.
@@ -12,12 +22,10 @@ extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss");
 #define SUBMIT_NAME_KEYCOUNT_SCRATCHES "$2", "$3", "$4", "$5", "$6", "$7", "$8"
 #define SUBMIT_NAME_WIDTH_SCRATCHES    "$2", "$3", "$6", "$7", "$8"
 
-#ifndef SUBMIT_NAME_UNICODE
-#define SUBMIT_NAME_UNICODE        data.unicodeAscii
-#define SUBMIT_NAME_SOUND_INDEX    data.soundIndexArray
-#define SUBMIT_NAME_MENU_GHOST     data.menuGhostSelection
-#define SUBMIT_NAME_MENU_ADVENTURE data.menuFourAdvProfiles
-#endif
+#define SUBMIT_NAME_UNICODE            unicodeAscii
+#define SUBMIT_NAME_SOUND_INDEX        soundIndexArray
+#define SUBMIT_NAME_MENU_GHOST         menuGhostSelection
+#define SUBMIT_NAME_MENU_ADVENTURE     menuFourAdvProfiles
 
 #if defined(CTR_NATIVE)
 // NOTE(aalhendi): Native keeps the tracker pointer and blink sampled at frame entry.
@@ -285,8 +293,8 @@ s16 SubmitName_DrawMenu(u16 string)
 								register u32 marker CTR_PSX_REGISTER("$2");
 								register s32 characterOffset CTR_PSX_REGISTER("$2") = (characterRow + (s16)column) * (s32)sizeof(SUBMIT_NAME_UNICODE[0]);
 								register u16 *entry CTR_PSX_REGISTER("$2");
-								CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(unicodeTable, "data+21492", characterOffset);
-								CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(unicodeTable, "data+21492", SUBMIT_NAME_UNICODE);
+								CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(unicodeTable, "unicodeAscii", characterOffset);
+								CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(unicodeTable, "unicodeAscii", SUBMIT_NAME_UNICODE);
 								CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, unicodeTable, characterOffset);
 								CTR_PSX_LOAD_SIGNED_HALF(loadedCharacter, entry, 0, *entry);
 								CTR_PSX_LOAD_IMMEDIATE(marker, SUBMIT_NAME_ASCII_BYTE_MARKER);

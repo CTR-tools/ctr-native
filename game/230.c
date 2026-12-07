@@ -37,14 +37,14 @@
 #define MM_ARCADE_TRACKS_PAGE_OFFSET                      0
 #define MM_DESIRED_MENU_INDEX                             (D230.desiredMenuIndex)
 #define MM_TITLE_MENU_TRANSITION_FRAME                    (D230.titleMenuTransitionFrame)
-#define MM_MENU_FOUR_ADV_PROFILES                         (data.menuFourAdvProfiles)
+#define MM_MENU_FOUR_ADV_PROFILES                         (menuFourAdvProfiles)
 #define MM_CHEATS                                         (D230.cheats)
 #define MM_CHEAT_BUTTON_HISTORY                           (D230.cheatButtonHistory)
 #define MM_COLOR_POINTERS                                 (data.ptrColor)
 #define MM_COLOR_POINTERS_ASM_NAME                        ""
 #define MM_FRAME_COUNTER_ASM_NAME                         ""
 #define MM_FRAME_COUNTER_PAGE_OFFSET                      0
-#define MM_TRIG_APPROX                                    (data.trigApprox)
+#define MM_TRIG_APPROX                                    (g_trigApprox)
 #define MM_ACTIVE_CHARACTER_SELECT_META                   (D230.activeCharacterSelectMeta)
 #define MM_CHARACTER_METADATA_PAGE_VALUE                  0U
 #define MM_CHARACTER_METADATA_PAGE_OFFSET                 0
@@ -264,8 +264,8 @@
 #define MM_HIGHSCORE_GHOST_STAR_COLORS_ASM_NAME          ""
 #define MM_HIGHSCORE_GHOST_STAR_FLAGS                    (D230.highScoreGhostStars.beatenFlagBit)
 #define MM_HIGHSCORE_GHOST_STAR_FLAGS_ASM_NAME           ""
-#define MM_MENU_GHOST_SELECTION                          (data.menuGhostSelection)
-#define MM_MENU_QUEUE_LOAD_TRACK                         (data.menuQueueLoadTrack)
+#define MM_MENU_GHOST_SELECTION                          (menuGhostSelection)
+#define MM_MENU_QUEUE_LOAD_TRACK                         (menuQueueLoadTrack)
 #define MM_LOADED_GHOST_DATA                             (R230.s_loaded_ghost_data)
 #define MM_ALLOC_HIGH_MEM                                MEMPACK_AllocHighMem
 #define MM_LEVEL_METADATA                                (data.metaDataLEV)

@@ -16,8 +16,8 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            28u
-#define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
+#define NATIVE_CHECKPOINT_VERSION            29u
+#define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  128u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
 #define NATIVE_CHECKPOINT_LNG_STRING_CAP     4096u
@@ -506,6 +506,24 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {&menuRetryExit, (u32)sizeof(menuRetryExit), NATIVE_CHECKPOINT_FOURCC('R', 'T', 'R', 'Y')},
     {&endRaceQuips, (u32)sizeof(endRaceQuips), NATIVE_CHECKPOINT_FOURCC('Q', 'U', 'I', 'P')},
     {cupPositionPerPlayer, (u32)sizeof(cupPositionPerPlayer), 0u},
+    {memcardIcon_PsyqHand, (u32)sizeof(memcardIcon_PsyqHand), 0u},
+    {BossWeaponOxide, (u32)sizeof(BossWeaponOxide), NATIVE_CHECKPOINT_FOURCC('B', 'W', 'O', 'X')},
+    {BossWeaponRoo, (u32)sizeof(BossWeaponRoo), NATIVE_CHECKPOINT_FOURCC('B', 'W', 'R', 'O')},
+    {BossWeaponPapu, (u32)sizeof(BossWeaponPapu), NATIVE_CHECKPOINT_FOURCC('B', 'W', 'P', 'A')},
+    {BossWeaponJoe, (u32)sizeof(BossWeaponJoe), NATIVE_CHECKPOINT_FOURCC('B', 'W', 'J', 'O')},
+    {BossWeaponPinstripe, (u32)sizeof(BossWeaponPinstripe), NATIVE_CHECKPOINT_FOURCC('B', 'W', 'P', 'S')},
+    {&s_refreshCardGhostPatterns, (u32)sizeof(s_refreshCardGhostPatterns), NATIVE_CHECKPOINT_FOURCC('G', 'S', 'T', 'R')},
+    {checkerFlagVariables, (u32)sizeof(checkerFlagVariables), 0u},
+    {&menuSaveGame, (u32)sizeof(menuSaveGame), NATIVE_CHECKPOINT_FOURCC('M', 'S', 'A', 'V')},
+    {&menuQueueLoadTrack, (u32)sizeof(menuQueueLoadTrack), NATIVE_CHECKPOINT_FOURCC('M', 'Q', 'L', 'T')},
+    {&menuGreenLoadSave, (u32)sizeof(menuGreenLoadSave), NATIVE_CHECKPOINT_FOURCC('M', 'G', 'L', 'S')},
+    {&menuFourAdvProfiles, (u32)sizeof(menuFourAdvProfiles), NATIVE_CHECKPOINT_FOURCC('M', 'F', 'A', 'P')},
+    {&menuGhostSelection, (u32)sizeof(menuGhostSelection), NATIVE_CHECKPOINT_FOURCC('M', 'G', 'H', 'S')},
+    {&menuWarning2, (u32)sizeof(menuWarning2), NATIVE_CHECKPOINT_FOURCC('M', 'W', 'R', '2')},
+    {&menuSubmitName, (u32)sizeof(menuSubmitName), NATIVE_CHECKPOINT_FOURCC('M', 'S', 'B', 'N')},
+    {&menuQueueLoadHub, (u32)sizeof(menuQueueLoadHub), NATIVE_CHECKPOINT_FOURCC('M', 'Q', 'L', 'H')},
+    {&menuOverwriteAdv, (u32)sizeof(menuOverwriteAdv), NATIVE_CHECKPOINT_FOURCC('M', 'O', 'V', 'A')},
+    {&menuOverwriteGhost, (u32)sizeof(menuOverwriteGhost), NATIVE_CHECKPOINT_FOURCC('M', 'O', 'V', 'G')},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -1755,16 +1773,6 @@ internal void NativeCheckpoint_RelocateDataPointers(const struct NativeCheckpoin
 	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuBattle);
 	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuArcadeCup);
 	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuArcadeRace);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuSaveGame);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuQueueLoadTrack);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuGreenLoadSave);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuFourAdvProfiles);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuGhostSelection);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuWarning2);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuSubmitName);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuQueueLoadHub);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuOverwriteAdv);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuOverwriteGhost);
 
 	for (u32 i = 0; i < len(data.xaLanguagePtrs); i++)
 	{
@@ -1828,10 +1836,6 @@ internal void NativeCheckpoint_RelocateDataPointers(const struct NativeCheckpoin
 	{
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.PtrClipBuffer[i]);
 	}
-	for (u32 i = 0; i < len(data.bossWeaponMetaPtr); i++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.bossWeaponMetaPtr[i]);
-	}
 }
 
 internal void NativeCheckpoint_RelocateLanguagePointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
@@ -1887,6 +1891,16 @@ internal void NativeCheckpoint_RelocateHowlLists(const struct NativeCheckpointHe
 
 internal void NativeCheckpoint_RelocateGlobalPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuSaveGame);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuQueueLoadTrack);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuGreenLoadSave);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuFourAdvProfiles);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuGhostSelection);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuWarning2);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuSubmitName);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuQueueLoadHub);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuOverwriteAdv);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuOverwriteGhost);
 	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuRetryExit);
 	for (u32 i = 0; i < len(endRaceQuips.vsMetadata); i++)
 	{
@@ -2001,8 +2015,8 @@ internal void NativeCheckpoint_RelocateGlobalPointers(const struct NativeCheckpo
 	}
 
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &g_memcardState.ghostProfile_ptrGhostHeader);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &g_memcardState.ghostProfile_fileName);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &g_memcardState.ghostProfile_fileIconHeader);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &g_memcardState.ghostProfile_fileName);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &g_memcardState.ghostProfile_fileIconHeader);
 	NativeCheckpoint_RelocatePushBuffer(oldHeader, liveHeader, &pushBuffer_DecalMP);
 }
 

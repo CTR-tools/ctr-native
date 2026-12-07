@@ -817,189 +817,27 @@ struct Data
 	u8 primMem_SizePerLEV_1P[0x1c];
 	u8 primMem_SizePerLEV_2P[0x1c];
 	u8 primMem_SizePerLEV_4P[0x1c];
-
-	// 0x800845a0
-	// trigonometry approximation table (1kb)
-	struct TrigTable trigApprox[0x400];
-
-	// 0x800855A0
-	int memcardIcon_CrashHead[0x40];
-
-	// 0x800856A0
-	int memcardIcon_Ghost[0x40];
-
-	// 0x800857A0
-	int memcardIcon_PsyqHand[0x40];
-
-	// 0x800858A0
-	struct MetaDataBOSS BossWeaponOxide[7 * 2];
-
-	// 0x80085910
-	struct MetaDataBOSS BossWeaponRoo[3 * 2];
-
-	// 0x80085940
-	struct MetaDataBOSS BossWeaponPapu[3 * 2];
-
-	// 0x80085970
-	struct MetaDataBOSS BossWeaponJoe[3 * 2];
-
-	// 0x800859A0
-	struct MetaDataBOSS BossWeaponPinstripe[3 * 2];
-
-	// 0x800859d0
-	struct MetaDataBOSS *bossWeaponMetaPtr[5];
-
-
-	// address 0x800859E4
-	// size 0x14
-	// BASCUS-94426-SLOTS
-	char s_BASCUS_94426_SLOTS[0x14];
-
-	// 0x800859F8
-	u8 memcardIcon_HeaderSLOTS[0x38];
-
-	// Question marks are part of strings
-	// 80085A30
-	char s_BASCUS_94426G_Question[0x14];
-
-	// 0x80085A44
-	// size 0x10
-	// BASCUS-94426G*
-	char s_BASCUS_94426G_Star[0x10];
-
-	// 0x80085A54
-	struct MenuRow rowsSaveGame[3];
-
-	// +2 padding (0x14 total) 0x14 = 20, 3*6 +2
-	char padding_savegame[2];
-
-	struct RectMenu menuSaveGame;
-
-	// 0x80085A94
-	// has internal pointer to 80043b30,
-	// which loads a LEV from track selection
-	struct RectMenu menuQueueLoadTrack;
-
-	// 80085AC0
-	// MATRIX struct at 80085AC0
-	MATRIX matrixTitleFlag;
-
-	// 80085AE0
-	int checkerFlagVariables[5];
-
-	// 80085AF4
-	s16 PlayerCommentBoxParams[8];
-
-	// 80085B04
-	// 0 - Warning, No Memory Card (save/load)
-	// 1 - Warning, Memory Card Unformatted
-	// 2 - Formatting...
-	// 3 - Saving to Memory Card...
-	// 4 - Loading...
-	// 5 - Checking... No Memory Card (new profile)
-	// 6 - Warning, not enough room to save ghost (two blocks)
-	// 7 - error occured whlie reading memory card
-	// 8 - NULL (draw no box)
-	// 9 - No Data
-	int messageScreens[10]; // or is it (dec) 14?
-
-	// 80085B2C
-	// [0] = 0x13C - FINISHED!
-	// [1,2,3] = 0xFFFF
-	int lngIndex_FinishOrLoser[4];
-
-	// 80085B3C
-	struct MenuRow rowsGreenLoadSave[5];
-
-	// +2 padding (0x14 total) 0x14 = 20, 3*6 +2
-	char padding_greenloadsave[2];
-
-	// 80085b5c
-	// menu for green save/load screen
-	struct RectMenu menuGreenLoadSave;
-
-
-	// 80085b88
-	// menu to draw adventure profiles
-	struct RectMenu menuFourAdvProfiles;
-
-	// 80085bb4
-	// menu for ghosts
-	struct RectMenu menuGhostSelection;
-
-	// 80085be0
-	// menu for "Warning, no memory card"
-	struct RectMenu menuWarning2;
-
-	// 80085c0c
-	// menu for "Please Enter Your Name"
-	struct RectMenu menuSubmitName; // on-screen keyboard
-
-	// 80085c38
-	struct RectMenu menuQueueLoadHub;
-
-	// 0x80085C64
-	// appear in save/load screen
-	struct
-	{
-		// 0x0
-		s16 modelID;
-		s16 scale;
-
-		// 0x4
-		// parameter to Vector_SpecLightSpin3D
-		SVec3 vec3_specular_inverted;
-
-		// 0xA
-		char r;
-		char g;
-		char b;
-		char a;
-
-		// 0xE - size of struct
-
-		// [0] = Relic
-		// [1] = Key
-		// [2] = Trophy
-		// four sets of three,
-		// one for each AdvProfile
-
-	} MetaDataLoadSave[3 * 4];
-
-	// 80085D0C
-	// used in the same function as
-	// MetaDataSaveLoad, but usage is unknown
-	s16 spinOffset_LoadSave[4];
-
-	// 80085d14
-	s16 lngIndex_LoadSave[4];
-
-	// "overwrite" can be triggered when
-	// going to Adventure -> New and trying
-	// to save over an existing file
-
-	// 80085D1C
-	struct MenuRow rowsOverwrite[3];
-
-	// 80085D30
-	struct RectMenu menuOverwriteAdv;
-
-	// 80085D5C
-	struct RectMenu menuOverwriteGhost;
-
-	// 80085D88
-	s16 lngStringsSaveLoadDelete[6];
-
-	// A.B.C.D... all the way to Z and then numbers,
-	// used in high score "Enter Your Name" window
-	// 80085D94
-	// 26 letters, 10 numbers, period, underscore, arrow, nullptr
-	u16 unicodeAscii[40];
-
-	// 80085DE4
-	// pointer to sounds for menus
-	int soundIndexArray[6];
 };
+
+struct RefreshCardGhostPatterns
+{
+	char question[0x14];
+	char star[0x10];
+};
+
+struct MetaDataLoadSaveEntry
+{
+	s16 modelID;
+	s16 scale;
+	SVec3 vec3_specular_inverted;
+	char r;
+	char g;
+	char b;
+	char a;
+};
+
+CTR_STATIC_ASSERT(sizeof(struct RefreshCardGhostPatterns) == 0x24);
+CTR_STATIC_ASSERT(sizeof(struct MetaDataLoadSaveEntry) == 0xe);
 
 CTR_STATIC_ASSERT(offsetof(struct Data, podiumModel_firstPlace) == offsetof(struct Data, driverModelExtras) + sizeof(((struct Data *)0)->driverModelExtras));
 CTR_STATIC_ASSERT(offsetof(struct Data, currSlot) == offsetof(struct Data, driverModelExtras) + 11 * sizeof(void *));
@@ -1105,13 +943,6 @@ CTR_STATIC_ASSERT(sizeof(struct MetaDataLEV) == 0x18);
 CTR_STATIC_ASSERT(sizeof(struct MetaDataMODEL) == 0xC);
 
 #define OFFSETOF_DATA(ELEMENT)            ((u32)0x800809a0 + OFFSETOF(struct Data, ELEMENT))
-
-// NOTE(aalhendi): The retail memcard assembly uses $gp-relative operands.
-// Keep their displacements tied to the shared layouts, including the icon's
-// data-relative address, so a layout edit cannot silently change their meaning.
-#define CTR_MEMCARD_ICON_HAND_DATA_OFFSET 0x4e00
-
-CTR_STATIC_ASSERT(offsetof(struct Data, memcardIcon_PsyqHand) == CTR_MEMCARD_ICON_HAND_DATA_OFFSET);
 
 CTR_STATIC_ASSERT(OFFSETOF_DATA(rowsQuit) == 0x800841BC);
 CTR_STATIC_ASSERT(OFFSETOF_DATA(menuQuit) == 0x800841D0);

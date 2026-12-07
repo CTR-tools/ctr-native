@@ -578,8 +578,8 @@ void Particle_RenderList(struct PushBuffer *pb, void *particleList)
 			// NOTE(aalhendi): Form the retail table address once, before the
 			// loop. Native resolves the same table directly from game data.
 			u32 trigPage;
-			CTR_PSX_LOAD_SYMBOL_PAGE(trigPage, "data+15360");
-			CTR_PSX_ADD_SYMBOL_LOW(trigTable, trigPage, "data+15360", data.trigApprox);
+			CTR_PSX_LOAD_SYMBOL_PAGE(trigPage, "g_trigApprox");
+			CTR_PSX_ADD_SYMBOL_LOW(trigTable, trigPage, "g_trigApprox", g_trigApprox);
 		}
 		// NOTE(aalhendi): These liveness hints retain retail's register
 		// allocation; they are inert in the native build.

@@ -1,5 +1,10 @@
 #include <common.h>
 
+s16 PlayerCommentBoxHeight[4] CTR_PSX_MATCH_SECTION(".data.PlayerCommentBoxHeight") = {0, 0x19, 0xD, 0x13};
+s16 PlayerCommentBoxY[4] CTR_PSX_MATCH_SECTION(".data.PlayerCommentBoxY") = {0, 0x5, 0x3, 0x2};
+int lngIndex_FinishOrLoser[4] CTR_PSX_MATCH_SECTION(".data.lngIndex_FinishOrLoser") = {0x13C, // FINISHED!
+                                                                                       0xFFFF, 0xFFFF, 0xFFFF};
+
 struct RectMenu *ptrActiveMenu CTR_PSX_MATCH_SECTION(".sbss.ptrActiveMenu") = NULL;
 s16 framesRemainingInMenu CTR_PSX_MATCH_SECTION(".sbss.framesRemainingInMenu") = 0;
 Color menuRowHighlight_Green CTR_PSX_MATCH_SECTION(".bss.menuRowHighlight_Green") = {0};
@@ -13,11 +18,12 @@ u32 buttonTapPerPlayer[4] CTR_PSX_MATCH_SECTION(".bss.buttonTapPerPlayer") = {0}
 // NOTE(aalhendi): RECTMENU accesses ptrDesiredMenu via $gp in retail.
 extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss");
 
+#define RECTMENU_QUIP_PARAMS PlayerCommentBoxHeight
+#define RECTMENU_QUIP_Y      PlayerCommentBoxY
+
 #ifndef RECTMENU_FONT_HEIGHT
-#define RECTMENU_FONT_HEIGHT   data.font_charPixHeight
-#define RECTMENU_QUIP_PARAMS   data.PlayerCommentBoxParams
-#define RECTMENU_QUIP_Y        (data.PlayerCommentBoxParams + 4)
-#define RECTMENU_DRAW_GT4      DecalHUD_DrawPolyGT4
+#define RECTMENU_FONT_HEIGHT data.font_charPixHeight
+#define RECTMENU_DRAW_GT4    DecalHUD_DrawPolyGT4
 #endif
 
 

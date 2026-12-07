@@ -205,7 +205,7 @@ void CS_Podium_Prize_Spin(struct Instance *inst, struct Prize *prize)
 		ratio = abs(ratio);
 		angle = angle + ((delta * ratio) >> PODIUM_PRIZE_SPEC_LIGHT_RATIO_SHIFT);
 		{
-			const void *base = data.trigApprox;
+			const void *base = g_trigApprox;
 			sine1 = CTR_ReadU32AlignedLE((const u8 *)base + (angle & 0x3ff) * 4);
 		}
 		if (angle & 0x400)
@@ -239,7 +239,7 @@ void CS_Podium_Prize_Spin(struct Instance *inst, struct Prize *prize)
 		ratio = abs(ratio);
 		angle = angle + ((delta * ratio) >> PODIUM_PRIZE_SPEC_LIGHT_RATIO_SHIFT);
 		{
-			const void *base = data.trigApprox;
+			const void *base = g_trigApprox;
 			sine2 = CTR_ReadU32AlignedLE((const u8 *)base + (angle & 0x3ff) * 4);
 		}
 		if (angle & 0x400)

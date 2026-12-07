@@ -257,7 +257,7 @@ void RB_Banner_LInB(struct Instance *inst)
 		for (i = 0; i < 0x40;)
 		{
 			s32 phase = i;
-			u32 packed = CTR_ReadU32AlignedLE(&data.trigApprox[(phase * 128) & ANG_QUADRANT_MASK]);
+			u32 packed = CTR_ReadU32AlignedLE(&g_trigApprox[(phase * 128) & ANG_QUADRANT_MASK]);
 			s32 value;
 
 			if (((phase * 128) & ANG_QUADRANT_BIT) == 0)

@@ -39,7 +39,7 @@
 #endif
 
 #ifndef VEH_TRIG_APPROX
-#define VEH_TRIG_APPROX(index) CTR_ReadU32AlignedLE(&data.trigApprox[(index)])
+#define VEH_TRIG_APPROX(index) CTR_ReadU32AlignedLE(&g_trigApprox[(index)])
 #endif
 
 #ifndef VEH_MODEL_MASK_HINTS_3D

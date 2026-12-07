@@ -37,7 +37,7 @@ extern char **lngStrings CTR_PSX_MATCH_SECTION(".sbss");
 	{                                                  \
 		(void)sizeof(page);                            \
 		(void)sizeof(offset);                          \
-		(base) = (void *)data.trigApprox;              \
+		(base) = (void *)g_trigApprox;                 \
 	} while (0)
 #endif
 
@@ -219,9 +219,7 @@ void MainFreeze_ConfigDrawArrows(s16 offsetX, s16 offsetY, char *str)
 }
 
 
-#ifndef MAIN_FREEZE_TRIG_TABLE
-#define MAIN_FREEZE_TRIG_TABLE data.trigApprox
-#endif
+#define MAIN_FREEZE_TRIG_TABLE g_trigApprox
 #ifndef MAIN_FREEZE_OPTION_COUNTS
 #define MAIN_FREEZE_OPTION_COUNTS data.raceConfig_unk80084290
 #endif

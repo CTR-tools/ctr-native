@@ -268,7 +268,7 @@ void DecalHUD_Arrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *pri
 	// NOTE(aalhendi): Finish the command/color store before setting up the rotated vertices.
 	CTR_PSX_OBSERVE_MEMORY(p->r0);
 	posX &= 0xffff;
-	table = data.trigApprox;
+	table = g_trigApprox;
 	CtrGpu_WritePackedUVWord(&p->u0, uv0);
 	CtrGpu_WritePackedUV(&p->u2, uv2);
 	halfHeight = height >> 1;

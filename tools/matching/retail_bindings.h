@@ -15,12 +15,13 @@
 #define RETAIL_CURR_SLOT_ASM_NAME                            "data+12444"
 #define RETAIL_QUEUE_SLOTS_ASM_NAME                          "queueSlots"
 #define RETAIL_LEVEL_METADATA_ASM_NAME                       "data+12512"
-#define RETAIL_BOSS_WEAPON_META_ASM_NAME                     "data+20528"
+#define RETAIL_BOSS_WEAPON_META_ASM_NAME                     "bossWeaponMetaPtr"
 #define RETAIL_GAME_SAVE_ASM_NAME                            "gameSave"
 #define RETAIL_ADD_CONFIG_0_ASM_NAME                         "g_loadingAddBitsConfig0"
 #define RETAIL_HOWL_MAGIC_ASM_NAME                           "s_HOWL"
 #define RETAIL_MEMCARD_STATE_ASM_NAME                        "g_memcardState"
-#define RETAIL_GHOST_TEMPLATE_ASM_NAME                       "data+20624"
+#define RETAIL_GHOST_TEMPLATE_ASM_NAME                       "s_refreshCardGhostPatterns"
+#define RETAIL_GHOST_TEMPLATE_LOW                            0x5a30
 
 // NOTE(aalhendi): LOAD_TenStages materializes these link addresses in a
 // particular order. Keep the retail page and signed lows in the private ABI;
@@ -64,15 +65,12 @@
 #define GAME_PRIM_MEM_SIZES_2P                               ctr_primMemSizes2P
 #define GAME_PRIM_MEM_SIZES_4P                               ctr_primMemSizes4P
 #define GAME_CLIP_BUFFERS                                    ctr_clipBuffers
-#define GAME_BOSS_WEAPON_METADATA                            ctr_bossWeaponMetaPtr
 #define GAME_DRIVER_MODEL_EXTRAS                             ctr_driverModelExtras
 #define GAME_NOTE_FREQUENCY                                  ctr_noteFrequency
 #define GAME_DISTORT_CONST_MUSIC                             ctr_distortConstMusic
 #define GAME_VOLUME_LR                                       ctr_volumeLR
 #define GAME_DISTORT_CONST_OTHER_FX                          ctr_distortConstOtherFX
 #define GAME_HOWL_REVERB_PARAMS                              ctr_howlReverbParams
-#define GAME_MEMCARD_ICON_CRASH                              ctr_memcardIconCrash
-#define GAME_MEMCARD_ICON_GHOST                              ctr_memcardIconGhost
 
 // NOTE(aalhendi): Count is at 2048($gp); keep that ABI displacement out of game source.
 #define GAME_AUDIO_BANK_COUNT_LOAD_AFTER(result, dependency) CTR_PSX_LOAD_GP_UNSIGNED_BYTE_AFTER(result, 2048, numAudioBanks, dependency)
@@ -131,51 +129,16 @@
 #define HOWL_VOICE_TYPES    ctr_voiceTypes
 #define HOWL_VOICE_SETS     ctr_voiceSets
 
-// --- memcard-transfer/retail_symbols.h ---
-#define MEMCARD_TRANSFER_ICON_HAND ctr_transferIconHand
-
 // --- music/retail_symbols.h ---
 #define GAME_LEVEL_FX_BANKS           ctr_levelFxBanks
 #define GAME_LEVEL_SONG_BANKS         ctr_levelSongBanks
 
-// --- raceflag/retail_symbols.h ---
-#define RACE_FLAG_MATRIX        raceFlagMatrix
-#define RACE_FLAG_WAVE          raceFlagWave
-#define RACE_FLAG_TRIG          raceFlagTrig
-
 // --- rectmenu/retail_symbols.h ---
 #define RECTMENU_FONT_HEIGHT      rectMenuFontHeight
-#define RECTMENU_QUIP_PARAMS      rectMenuQuipParams
-#define RECTMENU_QUIP_Y           rectMenuQuipY
 #define RECTMENU_DRAW_GT4         rectMenuDrawGT4
-
-// --- refresh-card-unknown3/retail_symbols.h ---
-#define REFRESHCARD_SLOTS_ICON       ctr_refreshCardSlotsIcon
 
 // --- select-profile-all/retail_symbols.h ---
 #define SELECT_PROFILE_FONT_HEIGHT          ctr_selectProfileFontHeight
-#define SELECT_PROFILE_MESSAGE_SCREENS      ctr_selectProfileMessageScreens
-#define SELECT_PROFILE_GHOST_TEXT           ctr_selectProfileGhostText
-#define SELECT_PROFILE_ADV_TEXT             ctr_selectProfileAdvText
-#define SELECT_PROFILE_MENU_SUBMIT_NAME     ctr_selectProfileMenuSubmitName
-#define SELECT_PROFILE_MENU_QUEUE_LOAD_HUB  ctr_selectProfileMenuQueueLoadHub
-#define SELECT_PROFILE_MENU_OVERWRITE_GHOST ctr_selectProfileMenuOverwriteGhost
-#define SELECT_PROFILE_MENU_SAVE_GAME       ctr_selectProfileMenuSaveGame
-
-// --- select-profile-support/retail_symbols.h ---
-#define SELECT_PROFILE_LOAD_SAVE_META       ctr_selectProfileLoadSaveMeta
-#define SELECT_PROFILE_MENU_GREEN_LOAD_SAVE ctr_selectProfileMenuGreenLoadSave
-#define SELECT_PROFILE_SPIN_OFFSET          ctr_selectProfileSpinOffset
-#define SELECT_PROFILE_MENU_ADVENTURE       ctr_selectProfileMenuAdventure
-#define SELECT_PROFILE_MENU_GHOST           ctr_selectProfileMenuGhost
-#define SELECT_PROFILE_MENU_WARNING         ctr_selectProfileMenuWarning
-#define SELECT_PROFILE_MENU_OVERWRITE       ctr_selectProfileMenuOverwrite
-
-// --- submit-name/retail_symbols.h ---
-#define SUBMIT_NAME_UNICODE        ctr_submitNameUnicode
-#define SUBMIT_NAME_SOUND_INDEX    ctr_submitNameSoundIndex
-#define SUBMIT_NAME_MENU_GHOST     ctr_submitNameMenuGhost
-#define SUBMIT_NAME_MENU_ADVENTURE ctr_submitNameMenuAdventure
 
 // --- ui-cup-standings/retail_symbols.h ---
 #define GAME_CUP_TRACK_FORMAT ctr_cupTrackFormat
@@ -212,7 +175,7 @@
 
 // --- vehicle/retail_symbols.h ---
 #define VEH_BAKED_GTE_MATH_ASM_NAME                                                    "bakedGteMath"
-#define VEH_TRIG_APPROX_ASM_NAME         "data+15360"
+#define VEH_TRIG_APPROX_ASM_NAME                                                       "g_trigApprox"
 #define VEH_TUMBLE_INIT_PAGE                                                           0x80070000
 #define VEH_TUMBLE_INIT_FROM_PAGE(page)                                                ((DriverFunc)((u32)(page) - 32092))
 #define VEH_LOAD_CHARACTER_IDS_PAGE(page)                                              CTR_PSX_LOAD_SYMBOL_PAGE((page), RETAIL_CHARACTER_IDS_ASM_NAME)
@@ -270,7 +233,6 @@ extern u8 ctr_primMemSizes1P[28] asm("data+15276");
 extern u8 ctr_primMemSizes2P[28] asm("data+15304");
 extern u8 ctr_primMemSizes4P[28] asm("data+15332");
 extern void *ctr_clipBuffers[4] asm("data+14472");
-extern struct MetaDataBOSS *ctr_bossWeaponMetaPtr[5] asm(RETAIL_BOSS_WEAPON_META_ASM_NAME);
 
 extern DriverModelExtraSlot ctr_driverModelExtras[LOAD_DRIVER_MODEL_EXTRA_COUNT] asm("data+12400");
 extern u16 ctr_noteFrequency[0x6c] asm("data+9484");
@@ -278,9 +240,6 @@ extern u16 ctr_distortConstMusic[0x40] asm("data+9700");
 extern u8 ctr_volumeLR[0x100] asm("data+9228");
 extern s32 ctr_distortConstOtherFX[0x100] asm("data+8204");
 extern SpuReverbAttr ctr_howlReverbParams[5] asm("data+7080");
-extern int ctr_memcardIconCrash[0x40] asm("data+19456");
-extern int ctr_memcardIconGhost[0x40] asm("data+19712");
-
 // Consolidated resident extern declarations.
 // --- decal-font/retail_symbols.h ---
 extern s16 fontIconGroup[FONT_NUM];
@@ -322,10 +281,6 @@ extern u8 ctr_levelAudioAmbientSounds[0x84] asm("data+12268");
 extern u8 ctr_voiceTypes[24] asm("data+12092");
 extern s32 ctr_voiceSets[16] asm("data+12028");
 
-// --- memcard-transfer/retail_symbols.h ---
-// NOTE(aalhendi): Typed aliases name canonical resident storage and define no data.
-extern __typeof__(data.memcardIcon_PsyqHand) ctr_transferIconHand asm("data+19968");
-
 // --- music/retail_symbols.h ---
 extern u8 ctr_levelFxBanks[0x20] asm("data+12204");
 extern u8 ctr_levelSongBanks[0x20] asm("data+12236");
@@ -334,60 +289,17 @@ extern u8 ctr_levelSongBanks[0x20] asm("data+12236");
 // NOTE(aalhendi): SDK setters and CD initialization own distinct stored register pointers.
 extern volatile u16 *psxSpuSdkRegs asm("data+47636");
 
-// --- raceflag/retail_symbols.h ---
-extern MATRIX raceFlagMatrix asm("data+20768");
-extern s32 raceFlagWave[5] asm("data+20800");
-extern struct TrigTable raceFlagTrig[0x400] asm("data+15360");
-
 // --- rectmenu/retail_symbols.h ---
 extern s16 rectMenuFontHeight[FONT_NUM] asm("data+6600");
-extern s16 rectMenuQuipParams[8] asm("data+20820");
-extern s16 rectMenuQuipY[4] asm("data+20828");
 
 // NOTE(aalhendi): This wrapper zero-extends the byte transparency and sign-extends
 // the short scale into caller-wide arguments; DecalHUD consumes their low bits.
 extern void rectMenuDrawGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2, Color color3,
                             s32 transparency, s32 scale) asm("DecalHUD_DrawPolyGT4");
 
-// --- refresh-card-unknown3/retail_symbols.h ---
-// NOTE(aalhendi): Individual resident symbols preserve GCC 2.8.1 GP scheduling.
-// These aliases use the shared storage widths; they define no new storage.
-extern u8 ctr_refreshCardSlotsIcon[0x38] asm("data+20568");
-
 // --- select-profile-all/retail_symbols.h ---
 // NOTE(aalhendi): These typed aliases name canonical storage and define no data.
 extern s16 ctr_selectProfileFontHeight[4] asm("data+6600");
-extern s32 ctr_selectProfileMessageScreens[10] asm("data+20836");
-extern s16 ctr_selectProfileGhostText[4] asm("data+21364");
-extern s16 ctr_selectProfileAdvText[6] asm("data+21480");
-extern struct RectMenu ctr_selectProfileMenuSubmitName asm("data+21100");
-extern struct RectMenu ctr_selectProfileMenuQueueLoadHub asm("data+21144");
-extern struct RectMenu ctr_selectProfileMenuOverwriteGhost asm("data+21436");
-extern struct RectMenu ctr_selectProfileMenuSaveGame asm("data+20680");
-
-// --- select-profile-support/retail_symbols.h ---
-// NOTE(aalhendi): These aliases name existing resident storage. Incomplete
-// format-string bounds keep their addresses out of GCC's small-data class.
-extern __typeof__(data.MetaDataLoadSave) ctr_selectProfileLoadSaveMeta asm("data+21188");
-
-extern struct RectMenu ctr_selectProfileMenuGreenLoadSave asm("data+20924");
-// NOTE(aalhendi): Incomplete bounds expose address high/low scheduling to GCC;
-// canonical storage remains s16[4] for the spin offsets.
-extern s16 ctr_selectProfileSpinOffset[] asm("data+21356");
-
-// NOTE(aalhendi): Typed names for existing storage; these aliases define no storage.
-extern struct RectMenu ctr_selectProfileMenuAdventure asm("data+20968");
-extern struct RectMenu ctr_selectProfileMenuGhost asm("data+21012");
-extern struct RectMenu ctr_selectProfileMenuWarning asm("data+21056");
-extern struct RectMenu ctr_selectProfileMenuOverwrite asm("data+21392");
-
-// --- submit-name/retail_symbols.h ---
-// NOTE(aalhendi): These aliases name canonical resident storage and define no data.
-extern __typeof__(data.unicodeAscii) ctr_submitNameUnicode asm("data+21492");
-extern __typeof__(data.soundIndexArray) ctr_submitNameSoundIndex asm("data+21572");
-// NOTE(aalhendi): Incomplete bounds preserve the address scheduling of this char[4] field.
-extern __typeof__(data.menuGhostSelection) ctr_submitNameMenuGhost asm("data+21012");
-extern __typeof__(data.menuFourAdvProfiles) ctr_submitNameMenuAdventure asm("data+20968");
 
 // --- ui-cup-standings/retail_symbols.h ---
 // NOTE(aalhendi): This format is the existing nine-byte UI_RaceStart owner,

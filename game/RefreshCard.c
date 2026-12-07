@@ -1,5 +1,31 @@
 #include <common.h>
 
+char s_BASCUS_94426_SLOTS[0x14] CTR_PSX_MATCH_SECTION(".data.s_BASCUS_94426_SLOTS") = "BASCUS-94426-SLOTS";
+u8 memcardIcon_HeaderSLOTS[0x38] CTR_PSX_MATCH_SECTION(".data.memcardIcon_HeaderSLOTS") = {
+    0x82, 0x62, 0x82, 0x73, 0x82, 0x71, 0x81, 0x46, 0x82, 0x72, 0x82, 0x81, 0x82, 0x96, 0x82, 0x85, 0x82, 0x84, 0x81,
+    0x40, 0x82, 0x66, 0x82, 0x81, 0x82, 0x8d, 0x82, 0x85, 0x82, 0x93, 0x81, 0x40, 0x82, 0x81, 0x82, 0x8e, 0x82, 0x84,
+    0x81, 0x40, 0x82, 0x72, 0x82, 0x83, 0x82, 0x8f, 0x82, 0x92, 0x82, 0x85, 0x82, 0x93, 0x00, 0x00, 0x00, 0x00, // null terminator
+};
+struct RefreshCardGhostPatterns s_refreshCardGhostPatterns CTR_PSX_MATCH_SECTION(".data.s_refreshCardGhostPatterns") = {
+    "BASCUS-94426G??????",
+    "BASCUS-94426G*",
+};
+struct MenuRow rowsSaveGame[3] CTR_PSX_MATCH_SECTION(".data.rowsSaveGame") = {
+    {0xD2, 0, 1, 0, 0}, // YES
+    {0xD3, 0, 1, 1, 1}, // NO
+    {-1, 0, 0, 0, 0}    // NULL
+};
+struct RectMenu menuSaveGame CTR_PSX_MATCH_SECTION(".data.menuSaveGame") = {
+    .stringIndexTitle = LNG_SAVE_GAME,
+    .posX_curr = 0x100,
+    .posY_curr = 0x96,
+    .unk1 = 0,
+    .state = RECTMENU_STATE_SMALL_EXEC_CENTER_X,
+    .rows = &rowsSaveGame[0],
+    .funcPtr = TakeCupProgress_MenuProc,
+    .drawStyle = 4,
+};
+
 char memcardBytes[0x1680] CTR_PSX_MATCH_SECTION(".bss.memcardBytes") = {0};
 char memcardIcon_HeaderGHOST[0x40] CTR_PSX_MATCH_SECTION(".bss.memcardIcon_HeaderGHOST") = {0};
 struct MemcardState g_memcardState CTR_PSX_MATCH_SECTION(".bss.g_memcardState") = {0};
@@ -158,6 +184,10 @@ void RefreshCard_NextMemcardAction(int slot, int action, char *fileName, char *f
 }
 
 
+#ifndef RETAIL_GHOST_TEMPLATE_LOW
+#define RETAIL_GHOST_TEMPLATE_LOW 0
+#endif
+
 void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID, int time, char *name)
 {
 	char description[0x80];
@@ -198,7 +228,7 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 	characterCopy = characterID;
 	characterID32 = (s16)characterID;
 	CTR_PSX_LOAD_SYMBOL_PAGE(questionPage, RETAIL_GHOST_TEMPLATE_ASM_NAME);
-	CTR_PSX_ADD_SYMBOL_LOW(question, questionPage, RETAIL_GHOST_TEMPLATE_ASM_NAME, data.s_BASCUS_94426G_Question);
+	CTR_PSX_ADD_SYMBOL_LOW(question, questionPage, RETAIL_GHOST_TEMPLATE_ASM_NAME, s_refreshCardGhostPatterns.question);
 	ghostList = g_memcardState.ghostProfile_memcard;
 
 	do
@@ -234,7 +264,7 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 			CTR_PSX_COPY_VALUE(card, cardStart);
 			do
 			{
-				questionArg = &CTR_PSX_PAGE_LVALUE(char, questionPage, (s16)OFFSETOF_DATA(s_BASCUS_94426G_Question), *question);
+				questionArg = &CTR_PSX_PAGE_LVALUE(char, questionPage, (s16)RETAIL_GHOST_TEMPLATE_LOW, *question);
 				// NOTE(aalhendi): Both targets use 32-bit addresses; offset-first addition
 				// preserves the retail pointer-add operand order.
 				if (strcmp(questionArg, (char *)(i * sizeof(struct GhostProfile) + (u32)ghostList)) == 0)
@@ -307,7 +337,7 @@ void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID,
 
 	// NOTE(aalhendi): Retail copies 21 bytes, including the first byte of
 	// the adjacent star-pattern string after the 20-byte question template.
-	memcpy(g_memcardState.ghostProfile_current.profile_name, (char *)&data + OFFSETOF(struct Data, s_BASCUS_94426G_Question), 21);
+	memcpy(g_memcardState.ghostProfile_current.profile_name, (char *)&s_refreshCardGhostPatterns, 21);
 	profile = &g_memcardState.ghostProfile_current;
 
 	memcpy(profile->SubmitName_name, name, sizeof(profile->SubmitName_name));
@@ -542,30 +572,25 @@ __asm__(".section .RefreshCard_GameProgressAndOptions,\"ax\",@progbits\n"
 // NOTE(aalhendi): The resident ABI gives these fields individual symbols; native
 // accesses their canonical aggregate storage. Symbolic GP stores retain retail
 // scheduling under GCC 2.8.1.
-#ifndef REFRESHCARD_SLOTS_ICON
-#define REFRESHCARD_SLOTS_ICON data.memcardIcon_HeaderSLOTS
-#endif
-
 static __inline__ void RefreshCard_QueueGetInfo(void)
 {
-	RefreshCard_NextMemcardAction(0, MC_ACTION_GetInfo, data.s_BASCUS_94426_SLOTS, NULL, NULL, 0);
+	RefreshCard_NextMemcardAction(0, MC_ACTION_GetInfo, s_BASCUS_94426_SLOTS, NULL, NULL, 0);
 }
 
 static __inline__ void RefreshCard_QueueMainLoad(void)
 {
-	RefreshCard_NextMemcardAction(0, MC_ACTION_Load, data.s_BASCUS_94426_SLOTS, NULL, (struct GhostHeader *)ptrToMemcardBuffer1, 0x1680);
+	RefreshCard_NextMemcardAction(0, MC_ACTION_Load, s_BASCUS_94426_SLOTS, NULL, (struct GhostHeader *)ptrToMemcardBuffer1, 0x1680);
 }
 
 
 static __inline__ void RefreshCard_QueueMainSave(void)
 {
-	RefreshCard_NextMemcardAction(0, MC_ACTION_Save, data.s_BASCUS_94426_SLOTS, (char *)REFRESHCARD_SLOTS_ICON, (struct GhostHeader *)ptrToMemcardBuffer1,
-	                              0x1680);
+	RefreshCard_NextMemcardAction(0, MC_ACTION_Save, s_BASCUS_94426_SLOTS, (char *)memcardIcon_HeaderSLOTS, (struct GhostHeader *)ptrToMemcardBuffer1, 0x1680);
 }
 
 static __inline__ void RefreshCard_QueueGhostSave(void)
 {
-	RefreshCard_NextMemcardAction(0, MC_ACTION_Save, data.s_BASCUS_94426G_Question, memcardIcon_HeaderGHOST, GhostRecording.ptrGhost, 0x3e00);
+	RefreshCard_NextMemcardAction(0, MC_ACTION_Save, s_refreshCardGhostPatterns.question, memcardIcon_HeaderGHOST, GhostRecording.ptrGhost, 0x3e00);
 }
 
 static __inline__ void RefreshCard_QueueGhostLoad(void)
@@ -608,7 +633,7 @@ void RefreshCard_Unknown3(void)
 		{
 			mcStart = 2;
 			RefreshCard_SetScreenText(MC_SCREEN_FORMATTING);
-			RefreshCard_NextMemcardAction(0, MC_ACTION_Format, data.s_BASCUS_94426_SLOTS, NULL, NULL, 0);
+			RefreshCard_NextMemcardAction(0, MC_ACTION_Format, s_BASCUS_94426_SLOTS, NULL, NULL, 0);
 			boolError = 0;
 		}
 		else
@@ -995,7 +1020,7 @@ void RefreshCard_Unknown4(void)
 		s16 totalGhosts = 0;
 
 		card->numGhostProfilesSaved = 0;
-		fileName = MEMCARD_FindFirstGhost(card->frame1_memcardSlot, data.s_BASCUS_94426G_Star);
+		fileName = MEMCARD_FindFirstGhost(card->frame1_memcardSlot, s_refreshCardGhostPatterns.star);
 
 		while (fileName != NULL)
 		{
