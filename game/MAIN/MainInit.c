@@ -131,7 +131,8 @@ void MainInit_VisMem(struct GameTracker *gGT)
 	}
 
 	MainInit_InitFullDetailVisMem(visMem, level, gGT->numPlyrCurrGame);
-	MainInit_InitVisMemBspListNodes(visMem, level->ptr_mesh_info, gGT->numPlyrCurrGame, (gGT->gameMode1 & ADVENTURE_ARENA) != 0);
+	// Hubs, the intro and the credits swap LEVs between tightly sized packs.
+	MainInit_InitVisMemBspListNodes(visMem, level->ptr_mesh_info, gGT->numPlyrCurrGame, (gGT->gameMode2 & LEV_SWAP) != 0);
 }
 
 void MainInit_RainBuffer(struct GameTracker *gGT)
