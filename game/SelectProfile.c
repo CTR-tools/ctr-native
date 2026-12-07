@@ -432,6 +432,12 @@ void SelectProfile_Init(u16 flags)
 		}
 	}
 
+	// A frozen game does not run the icon thread, so, like the hub pause menu,
+	// the menu spins its own icons from its per-frame draw.
+	if ((gGT->gameMode1 & PAUSE_ALL) != 0)
+	{
+		SelectProfile_ThTick(obj->thread);
+	}
 }
 
 
