@@ -636,7 +636,7 @@ static void Controls_HandleInput(struct RectMenu *menu, u32 tapped, u32 held, in
 	const u32 playerOneTapped = (u32)sdata->gGamepads->gamepad[0].buttonsTapped;
 	Controls_HandlePlayerSwitch(menu, playerOneTapped);
 
-	FullScreenMenu_NavTapped(tapped, &s_scroll, &menu->rowSelected, s_rowCount);
+	FullScreenMenu_NavTapped(FullScreenMenu_NavWithRepeat(tapped, held), &s_scroll, &menu->rowSelected, s_rowCount);
 
 	// Left/Right and Cross all open the picker on the device row, so the choices
 	// are visible before anything changes.

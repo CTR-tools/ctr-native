@@ -503,6 +503,40 @@ static void FullScreenMenu_FollowScroll(struct FullScreenMenu_Scroll *scroll, s1
 
 // ================= driving a full-screen list =================
 
+// Holding Up, Down, L2 or R2 keeps navigating: after a short delay the held buttons count as
+// tapped again at the pace of a held value's step.
+#define FULLSCREEN_MENU_NAV_HOLD_DELAY_FRAMES 12
+#define FULLSCREEN_MENU_NAV_REPEAT_BUTTONS (BTN_UP | BTN_DOWN | BTN_L2 | BTN_R2)
+
+// Call once per frame by the menu being navigated, with its player's buttons.
+static u32 FullScreenMenu_NavWithRepeat(u32 tapped, u32 held)
+{
+	static u32 s_heldNavButtons;
+	static int s_heldNavFrames;
+	const u32 heldNav = held & FULLSCREEN_MENU_NAV_REPEAT_BUTTONS;
+
+	if (heldNav != s_heldNavButtons)
+	{
+		s_heldNavButtons = heldNav;
+		s_heldNavFrames = 0;
+		return tapped;
+	}
+
+	if (heldNav == 0)
+	{
+		return tapped;
+	}
+
+	s_heldNavFrames++;
+	const int framesPastDelay = s_heldNavFrames - FULLSCREEN_MENU_NAV_HOLD_DELAY_FRAMES;
+	if (framesPastDelay >= 0 && framesPastDelay % FULLSCREEN_MENU_STEP_REPEAT_FRAMES == 0)
+	{
+		return tapped | heldNav;
+	}
+
+	return tapped;
+}
+
 static void FullScreenMenu_NavTapped(u32 buttons, struct FullScreenMenu_Scroll *scroll, s16 *selected, int numRows)
 {
 	FullScreenMenu_FollowScroll(scroll, selected, numRows);
@@ -532,7 +566,7 @@ static void FullScreenMenu_NavTapped(u32 buttons, struct FullScreenMenu_Scroll *
 
 static inline void FullScreenMenu_NavScroll(struct GamepadBuffer *pad, struct FullScreenMenu_Scroll *scroll, s16 *selected, int numRows)
 {
-	FullScreenMenu_NavTapped((u32)pad->buttonsTapped, scroll, selected, numRows);
+	FullScreenMenu_NavTapped(FullScreenMenu_NavWithRepeat((u32)pad->buttonsTapped, (u32)pad->buttonsHeldCurrFrame), scroll, selected, numRows);
 }
 
 // Submit prompts before other menu primitives so they appear in front of them.

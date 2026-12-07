@@ -375,7 +375,7 @@ static void Config_DrawLanguageRow(const void *context, int row, int y, bool sel
 	FullScreenMenu_DrawRowLabel(Config_LanguageChoiceLabel(context, row), y, ot);
 }
 
-static void Config_LanguageMenu(const ConfigEntry *entry, struct GameTracker *gGT, u32 *ot, u32 tapped)
+static void Config_LanguageMenu(const ConfigEntry *entry, struct GameTracker *gGT, u32 *ot, u32 tapped, u32 held)
 {
 	if (FullScreenMenu_Back(tapped))
 	{
@@ -383,7 +383,7 @@ static void Config_LanguageMenu(const ConfigEntry *entry, struct GameTracker *gG
 		RECTMENU_ClearInputAndTaps();
 		return;
 	}
-	FullScreenMenu_NavTapped(tapped, &s_languageScroll, &s_languageChoice, s_languageChoiceCount);
+	FullScreenMenu_NavTapped(FullScreenMenu_NavWithRepeat(tapped, held), &s_languageScroll, &s_languageChoice, s_languageChoiceCount);
 	if (s_languageChoiceCount > 0 && FullScreenMenu_Confirm(tapped))
 	{
 		Config_ApplyLanguageChoice(entry, s_languageChoice);
@@ -473,7 +473,7 @@ static void MM_MenuProc_Config(struct RectMenu *menu)
 		const int firstEntry = s_sectionToEntry[sec];
 		if (Config_IsSection(sec, CONFIG_SECTION_LANGUAGE) && s_languageMenuOpen)
 		{
-			Config_LanguageMenu(&g_configEntries[firstEntry + menu->rowSelected], gGT, ot, (u32)pad->buttonsTapped);
+			Config_LanguageMenu(&g_configEntries[firstEntry + menu->rowSelected], gGT, ot, (u32)pad->buttonsTapped, (u32)pad->buttonsHeldCurrFrame);
 			if (s_languageMenuOpen)
 			{
 				return;
@@ -517,7 +517,7 @@ static void MM_MenuProc_Config(struct RectMenu *menu)
 					{
 						Config_OpenLanguageMenu(e);
 						RECTMENU_ClearInputAndTaps();
-						Config_LanguageMenu(e, gGT, ot, 0);
+						Config_LanguageMenu(e, gGT, ot, 0, 0);
 						return;
 					}
 					else
