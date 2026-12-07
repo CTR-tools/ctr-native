@@ -1,6 +1,7 @@
 #include <platform/custom-content/native_content_patch.h>
 #include <platform/custom-tracks/native_track_import.h>
 #include <platform/custom-tracks/native_track_library.h>
+#include <platform/custom-tracks/native_track_validate.h>
 #include <platform/native_external_file.h>
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -115,6 +116,14 @@ static enum ExpandedLngString ContentPatch_DropTracks(struct TrackPatchJob *job,
 	return LNG_TRACK_RESULT_OK;
 }
 
+/* A patch whose BIGFILE has more entries than retail loads content through code of its own. */
+static bool ContentPatch_AddsEntries(const char *work)
+{
+	char original[PATCH_PATH_BYTES], patched[PATCH_PATH_BYTES];
+	return TrackPatch_Path(original, work, "original.big") && TrackPatch_Path(patched, work, "patched.big") &&
+	       TrackPatch_BigCount(patched) > TrackPatch_BigCount(original);
+}
+
 static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const char *work, int *count)
 {
 	/* Work only on temporary images: decode, extract both BIGFILEs, discover
@@ -152,6 +161,7 @@ static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const ch
 	/* Try the loader-specific strategy in addition to the generic scan. Both
 	 * prepare validated pairs before publication; failures leave the library untouched. */
 	if (error == LNG_TRACK_RESULT_OK) { error = TrackPatch_CollectAdventure(job->name, &job->cancel, work, count, &music); }
+	if (error == LNG_TRACK_RESULT_OK) { error = TrackPatch_CollectAppended(job->name, &job->cancel, work, count, &music); }
 	if (error != LNG_TRACK_RESULT_OK && error != LNG_EXPANDED_PATCH_CANCELLED && extracted)
 	{
 		error = ContentPatch_DropTracks(job, prepared, count, &music, error);
@@ -169,7 +179,9 @@ static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const ch
 	}
 	if (error == LNG_TRACK_RESULT_OK && *count == 0 && job->characterCount == 0)
 	{
-		error = job->trackError != LNG_TRACK_RESULT_OK ? job->trackError : LNG_EXPANDED_CONTENT_NO_CANDIDATES;
+		bool customLoader = job->trackError == LNG_TRACK_RESULT_OK && ContentPatch_AddsEntries(work);
+		error = job->trackError != LNG_TRACK_RESULT_OK ? job->trackError :
+		        customLoader ? LNG_EXPANDED_CONTENT_CUSTOM_LOADER : LNG_EXPANDED_CONTENT_NO_CANDIDATES;
 	}
 	job->musicGenerated = music.generated;
 	job->musicSkipped = music.skipped;

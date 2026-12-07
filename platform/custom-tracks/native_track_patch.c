@@ -331,30 +331,56 @@ static enum ExpandedLngString TrackPatch_Collect(const char *patchName, SDL_Atom
 	return *count == 1 && music != NULL ? TrackPatch_WriteAuthor(prepared, singleName, music) : LNG_TRACK_RESULT_OK;
 }
 
-/* Extract a BIGFILE entry independently of bigtool's LOD directory names. */
-static int TrackPatch_BigEntry(const char *big, unsigned int index, const char *output)
+enum { PATCH_BIG_HEADER_BYTES = 8, PATCH_BIG_ENTRY_BYTES = 8, PATCH_BIG_INDEX_LIMIT = 4096, PATCH_BIG_ENTRY_LIMIT = 64 * 1024 * 1024 };
+
+/* Number of entries in a BIGFILE, or 0 when it is unreadable. */
+static unsigned int TrackPatch_BigCount(const char *big)
 {
 	FILE *in = fopen(big, "rb");
-	if (in == NULL) { return 0; }
-	unsigned char header[8], entry[8], buffer[8192];
-	int ok = fread(header, 1, sizeof(header), in) == sizeof(header) && index < NativeBytes_ReadLE32(header + 4) &&
-	         index < 4096 && fseek(in, 8 + (long)index * 8, SEEK_SET) == 0 && fread(entry, 1, sizeof(entry), in) == sizeof(entry);
-	uint32_t sector = ok ? NativeBytes_ReadLE32(entry) : 0, size = ok ? NativeBytes_ReadLE32(entry + 4) : 0;
-	uint64_t start = (uint64_t)sector * PATCH_DISC_DATA_BYTES;
-	if (size == 0 || size > 64 * 1024 * 1024 || start > INT32_MAX ||
-	    fseek(in, 0, SEEK_END) != 0) { ok = 0; }
-	long length = ok ? ftell(in) : -1;
-	if (length < 0 || start + size > (uint64_t)length || fseek(in, (long)start, SEEK_SET) != 0) { ok = 0; }
-	FILE *out = ok ? fopen(output, "wb") : NULL;
-	if (out == NULL) { ok = 0; }
-	for (uint32_t left = size; ok && left != 0;)
+	unsigned char header[PATCH_BIG_HEADER_BYTES];
+	unsigned int count = 0;
+	if (in != NULL && fread(header, 1, sizeof(header), in) == sizeof(header))
 	{
-		size_t n = left < sizeof(buffer) ? left : sizeof(buffer);
-		ok = fread(buffer, 1, n, in) == n && fwrite(buffer, 1, n, out) == n;
-		left -= (uint32_t)n;
+		count = NativeBytes_ReadLE32(header + 4);
 	}
-	if (out != NULL && fclose(out) != 0) { ok = 0; }
+	if (in != NULL) { fclose(in); }
+	return count <= PATCH_BIG_INDEX_LIMIT ? count : 0;
+}
+
+/* Reads a BIGFILE entry independently of bigtool's LOD directory names. */
+static unsigned char *TrackPatch_BigLoad(const char *big, unsigned int index, size_t *size)
+{
+	FILE *in = fopen(big, "rb");
+	if (in == NULL) { return NULL; }
+	unsigned char header[PATCH_BIG_HEADER_BYTES], entry[PATCH_BIG_ENTRY_BYTES];
+	int ok = fread(header, 1, sizeof(header), in) == sizeof(header) && index < NativeBytes_ReadLE32(header + 4) &&
+	         index < PATCH_BIG_INDEX_LIMIT && fseek(in, PATCH_BIG_HEADER_BYTES + (long)index * PATCH_BIG_ENTRY_BYTES, SEEK_SET) == 0 &&
+	         fread(entry, 1, sizeof(entry), in) == sizeof(entry);
+	uint32_t sector = ok ? NativeBytes_ReadLE32(entry) : 0, length = ok ? NativeBytes_ReadLE32(entry + 4) : 0;
+	uint64_t start = (uint64_t)sector * PATCH_DISC_DATA_BYTES;
+	if (length == 0 || length > PATCH_BIG_ENTRY_LIMIT || start > INT32_MAX || fseek(in, 0, SEEK_END) != 0) { ok = 0; }
+	long total = ok ? ftell(in) : -1;
+	if (total < 0 || start + length > (uint64_t)total || fseek(in, (long)start, SEEK_SET) != 0) { ok = 0; }
+	unsigned char *bytes = ok ? SDL_malloc(length) : NULL;
+	if (bytes != NULL && fread(bytes, 1, length, in) != length)
+	{
+		SDL_free(bytes);
+		bytes = NULL;
+	}
 	fclose(in);
+	*size = bytes != NULL ? length : 0;
+	return bytes;
+}
+
+static int TrackPatch_BigEntry(const char *big, unsigned int index, const char *output)
+{
+	size_t size;
+	unsigned char *bytes = TrackPatch_BigLoad(big, index, &size);
+	if (bytes == NULL) { return 0; }
+	FILE *out = fopen(output, "wb");
+	int ok = out != NULL && fwrite(bytes, 1, size, out) == size;
+	if (out != NULL && fclose(out) != 0) { ok = 0; }
+	SDL_free(bytes);
 	return ok;
 }
 
@@ -449,6 +475,129 @@ static enum ExpandedLngString TrackPatch_CollectAdventure(const char *patchName,
 		}
 	}
 	return LNG_TRACK_RESULT_OK;
+}
+
+enum TrackPatchEntryKind { TRACK_PATCH_ENTRY_OTHER, TRACK_PATCH_ENTRY_VRM, TRACK_PATCH_ENTRY_LEV };
+
+struct TrackPatchAppendedEntry
+{
+	enum TrackPatchEntryKind kind;
+	bool claimed;
+};
+
+/* A character model has the same relocation table as a LEV; its name field and
+ * the 0xffff marker after it tell them apart. */
+static bool TrackPatch_ModelHeader(const unsigned char *data, size_t size)
+{
+	enum { MODEL_NAME_OFFSET = 4, MODEL_NAME_BYTES = 16, MODEL_NAME_MIN = 3 };
+	if (size < MODEL_NAME_OFFSET + MODEL_NAME_BYTES + 2) { return false; }
+	const unsigned char *name = data + MODEL_NAME_OFFSET;
+	size_t length = 0;
+	while (length < MODEL_NAME_BYTES && (SDL_isalnum(name[length]) || name[length] == '_')) { length++; }
+	for (size_t i = length; i < MODEL_NAME_BYTES; i++)
+	{
+		if (name[i] != 0) { return false; }
+	}
+	return length >= MODEL_NAME_MIN && name[MODEL_NAME_BYTES] == 0xff && name[MODEL_NAME_BYTES + 1] == 0xff;
+}
+
+static enum TrackPatchEntryKind TrackPatch_EntryKind(const char *big, unsigned int index)
+{
+	size_t size;
+	unsigned char *bytes = TrackPatch_BigLoad(big, index, &size);
+	enum TrackPatchEntryKind kind = TRACK_PATCH_ENTRY_OTHER;
+	if (bytes != NULL && NativeTrackValidate_Vrm(bytes, size)) { kind = TRACK_PATCH_ENTRY_VRM; }
+	else if (bytes != NULL && !TrackPatch_ModelHeader(bytes, size) && NativeTrackValidate_Lev(bytes, size)) { kind = TRACK_PATCH_ENTRY_LEV; }
+	SDL_free(bytes);
+	return kind;
+}
+
+/* Custom loaders read their tracks from entries after the retail ones, as either
+ * VRM then LEV or LEV then VRM. A LEV takes the unclaimed VRM before it, else after
+ * it; a LEV with neither shares textures the entries do not name and is skipped. */
+static int TrackPatch_AppendedVrm(struct TrackPatchAppendedEntry *entries, unsigned int count, unsigned int lev)
+{
+	for (int step = -1; step <= 1; step += 2)
+	{
+		int neighbour = (int)lev + step;
+		if (neighbour >= 0 && (unsigned int)neighbour < count && entries[neighbour].kind == TRACK_PATCH_ENTRY_VRM &&
+		    !entries[neighbour].claimed)
+		{
+			entries[neighbour].claimed = true;
+			return neighbour;
+		}
+	}
+	return -1;
+}
+
+static enum ExpandedLngString TrackPatch_ImportAppended(const char *patchName, const char *patched, const char *prepared,
+    const char *directory, unsigned int firstIndex, unsigned int lev, unsigned int vrm, int *count, struct PatchMusic *music)
+{
+	char levPath[PATCH_PATH_BYTES], vrmPath[PATCH_PATH_BYTES], name[PATCH_NAME_BYTES];
+	if (!TrackPatch_Path(levPath, directory, "data.lev") || !TrackPatch_Path(vrmPath, directory, "data.vrm"))
+	{
+		return LNG_EXPANDED_PATCH_PREPARE_EXTRA_FAILED;
+	}
+	if (!TrackPatch_BigEntry(patched, firstIndex + lev, levPath) || !TrackPatch_BigEntry(patched, firstIndex + vrm, vrmPath))
+	{
+		return LNG_EXPANDED_PATCH_EXTRACT_EXTRA_FAILED;
+	}
+	struct TrackPatchPairCheck check = {levPath, vrmPath, 0, 0};
+	if (!SDL_EnumerateDirectory(prepared, TrackPatch_CheckPreparedPair, &check) || check.failed)
+	{
+		return LNG_EXPANDED_PATCH_COMPARE_EXTRA_FAILED;
+	}
+	if (check.duplicate) { return LNG_TRACK_RESULT_OK; }
+	SDL_snprintf(name, sizeof(name), "%s-entry%u", patchName, firstIndex + lev);
+	enum ExpandedLngString error = NativeTrackImport_Directory(prepared, directory, name);
+	if (error == LNG_EXPANDED_IMPORT_INVALID_FILES || error == LNG_EXPANDED_IMPORT_INVALID_METADATA_FILES) { return LNG_TRACK_RESULT_OK; }
+	if (error == LNG_TRACK_RESULT_OK)
+	{
+		(*count)++;
+		/* Nothing names the music a custom loader plays. */
+		if (music != NULL) { music->skipped++; }
+	}
+	return error;
+}
+
+/* Supplemental strategy for patches that keep every retail slot and add their tracks
+ * as new BIGFILE entries, loaded by code of their own. Entries are recognized by
+ * content, as no loader signature is known. Music and titles are not recovered. */
+static enum ExpandedLngString TrackPatch_CollectAppended(const char *patchName, SDL_AtomicInt *cancel, const char *work, int *count,
+                                                         struct PatchMusic *music)
+{
+	char original[PATCH_PATH_BYTES], patched[PATCH_PATH_BYTES], prepared[PATCH_PATH_BYTES], directory[PATCH_PATH_BYTES];
+	if (!TrackPatch_Path(original, work, "original.big") || !TrackPatch_Path(patched, work, "patched.big") ||
+	    !TrackPatch_Path(prepared, work, "prepared") || !TrackPatch_Path(directory, work, "appended"))
+	{
+		return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
+	}
+	unsigned int retail = TrackPatch_BigCount(original), total = TrackPatch_BigCount(patched);
+	if (retail == 0 || total <= retail) { return LNG_TRACK_RESULT_OK; }
+	unsigned int appended = total - retail;
+	struct TrackPatchAppendedEntry *entries = SDL_calloc(appended, sizeof(*entries));
+	if (entries == NULL || !SDL_CreateDirectory(prepared) || !SDL_CreateDirectory(directory))
+	{
+		SDL_free(entries);
+		return LNG_EXPANDED_PATCH_PREPARE_EXTRA_FAILED;
+	}
+	enum ExpandedLngString error = LNG_TRACK_RESULT_OK;
+	for (unsigned int i = 0; i < appended && error == LNG_TRACK_RESULT_OK; i++)
+	{
+		entries[i].kind = SDL_GetAtomicInt(cancel) ? TRACK_PATCH_ENTRY_OTHER : TrackPatch_EntryKind(patched, retail + i);
+		if (SDL_GetAtomicInt(cancel)) { error = LNG_EXPANDED_PATCH_CANCELLED; }
+	}
+	for (unsigned int i = 0; i < appended && error == LNG_TRACK_RESULT_OK && *count < PATCH_TRACK_LIMIT; i++)
+	{
+		int vrm = entries[i].kind == TRACK_PATCH_ENTRY_LEV ? TrackPatch_AppendedVrm(entries, appended, i) : -1;
+		if (vrm >= 0)
+		{
+			error = TrackPatch_ImportAppended(patchName, patched, prepared, directory, retail, i, (unsigned int)vrm, count, music);
+		}
+		if (SDL_GetAtomicInt(cancel)) { error = LNG_EXPANDED_PATCH_CANCELLED; }
+	}
+	SDL_free(entries);
+	return error;
 }
 
 struct TrackPatchPublish

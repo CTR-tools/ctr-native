@@ -357,6 +357,99 @@ static void PatchTest_Collect(const char *root)
 	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL, NULL) != LNG_TRACK_RESULT_OK, "an incomplete extracted pair is an error, not a guessed match");
 }
 
+enum { PATCH_TEST_LEV_BYTES = 4 + NATIVE_TRACK_LEV_HEADER_MIN_BYTES + 8, PATCH_TEST_VRM_BYTES = 36, PATCH_TEST_BIG_ENTRIES = 16 };
+
+static void PatchTest_LevBytes(unsigned char lev[PATCH_TEST_LEV_BYTES], unsigned char variant, bool model)
+{
+	memset(lev, 0, PATCH_TEST_LEV_BYTES);
+	CtrTest_PutLE32(lev, NATIVE_TRACK_LEV_HEADER_MIN_BYTES);
+	if (model)
+	{
+		/* Same relocation table as a LEV, with a racer's name and 0xffff marker. */
+		memcpy(lev + 4, "hero", 4);
+		lev[20] = lev[21] = 0xff;
+		return;
+	}
+	lev[4] = 4;
+	lev[8] = variant;
+	lev[4 + NATIVE_TRACK_LEV_HEADER_MIN_BYTES] = 4;
+}
+
+static void PatchTest_VrmBytes(unsigned char vrm[PATCH_TEST_VRM_BYTES], unsigned char variant)
+{
+	memset(vrm, 0, PATCH_TEST_VRM_BYTES);
+	vrm[0] = 0x20;
+	vrm[4] = 24;
+	vrm[24] = 2;
+	vrm[26] = 1;
+	vrm[28] = variant;
+}
+
+/* A BIGFILE of entry sizes and contents; each entry starts on its own sector. */
+static void PatchTest_WriteBig(const char *path, const unsigned char *const *entries, const size_t *sizes, unsigned int count)
+{
+	unsigned char *big = SDL_calloc(1, PATCH_DISC_DATA_BYTES * (1 + (size_t)count));
+	CtrTest_PutLE32(big + 4, count);
+	for (unsigned int i = 0; i < count; i++)
+	{
+		CtrTest_PutLE32(big + 8 + i * 8, 1 + i);
+		CtrTest_PutLE32(big + 12 + i * 8, (uint32_t)sizes[i]);
+		memcpy(big + (1 + (size_t)i) * PATCH_DISC_DATA_BYTES, entries[i], sizes[i]);
+	}
+	CtrTest_WriteFile(path, big, PATCH_DISC_DATA_BYTES * (1 + (size_t)count));
+	SDL_free(big);
+}
+
+static void PatchTest_Appended(const char *root)
+{
+	CTR_TEST_SECTION("tracks appended to the BIGFILE");
+	char work[PATCH_PATH_BYTES], path[PATCH_PATH_BYTES], prepared[PATCH_PATH_BYTES];
+	TrackPatch_Path(work, root, "appended-work");
+	SDL_CreateDirectory(work);
+	unsigned char retail[PATCH_TEST_VRM_BYTES] = {0}, vrm[2][PATCH_TEST_VRM_BYTES], lev[2][PATCH_TEST_LEV_BYTES], model[PATCH_TEST_LEV_BYTES];
+	unsigned char garbage[40] = {0xde, 0xad, 0xbe, 0xef};
+	PatchTest_VrmBytes(vrm[0], 11);
+	PatchTest_VrmBytes(vrm[1], 12);
+	PatchTest_LevBytes(lev[0], 21, false);
+	PatchTest_LevBytes(lev[1], 22, false);
+	PatchTest_LevBytes(model, 0, true);
+	/* Two retail entries, then: VRM LEV | LEV VRM | model VRM | other LEV other. */
+	const unsigned char *original[] = {retail, retail};
+	const size_t originalSizes[] = {sizeof(retail), sizeof(retail)};
+	const unsigned char *patched[] = {retail, retail, vrm[0], lev[0], lev[1], vrm[1], model, vrm[0], garbage, lev[0], garbage};
+	const size_t patchedSizes[] = {sizeof(retail), sizeof(retail), sizeof(vrm[0]), sizeof(lev[0]), sizeof(lev[1]), sizeof(vrm[1]),
+	                               sizeof(model), sizeof(vrm[0]), sizeof(garbage), sizeof(lev[0]), sizeof(garbage)};
+	TrackPatch_Path(path, work, "original.big");
+	PatchTest_WriteBig(path, original, originalSizes, SDL_arraysize(original));
+	CTR_TEST_CHECK(!ContentPatch_AddsEntries(work), "a BIGFILE with the retail entry count has no custom loader to report");
+	TrackPatch_Path(path, work, "patched.big");
+	PatchTest_WriteBig(path, patched, patchedSizes, SDL_arraysize(patched));
+	CTR_TEST_CHECK(ContentPatch_AddsEntries(work), "extra BIGFILE entries mark a custom loader");
+	CTR_TEST_CHECK(TrackPatch_BigCount(path) == SDL_arraysize(patched), "the entry count comes from the BIGFILE header");
+	struct TrackPatchJob job = {0};
+	struct PatchMusic music = {0};
+	int count = 0;
+	CTR_TEST_CHECK(TrackPatch_CollectAppended("Example", &job.cancel, work, &count, &music) == LNG_TRACK_RESULT_OK,
+	               "appended entries are scanned without error");
+	CTR_TEST_CHECK(count == 2 && music.skipped == 2,
+	               "only a LEV with an adjacent VRM is a track; a racer model, an orphan LEV and other data are not");
+	TrackPatch_Path(prepared, work, "prepared/Example-entry3/track.lev");
+	size_t size = 0;
+	unsigned char *bytes = SDL_LoadFile(prepared, &size);
+	CTR_TEST_CHECK(bytes != NULL && size == PATCH_TEST_LEV_BYTES && bytes[8] == 21,
+	               "a LEV takes the VRM before it, as in Swap Team Racing");
+	SDL_free(bytes);
+	TrackPatch_Path(prepared, work, "prepared/Example-entry4/track.vrm");
+	bytes = SDL_LoadFile(prepared, &size);
+	CTR_TEST_CHECK(bytes != NULL && size == PATCH_TEST_VRM_BYTES && bytes[28] == 12,
+	               "a LEV whose preceding VRM is taken uses the one after it, as in Bearmin Panic");
+	SDL_free(bytes);
+	count = 0;
+	SDL_SetAtomicInt(&job.cancel, 1);
+	CTR_TEST_CHECK(TrackPatch_CollectAppended("Example", &job.cancel, work, &count, NULL) == LNG_EXPANDED_PATCH_CANCELLED,
+	               "cancellation stops the scan of appended entries");
+}
+
 static void PatchTest_MixedCharacters(const char *root)
 {
 	CTR_TEST_SECTION("mixed track and character publication");
@@ -1115,6 +1208,7 @@ int main(int argc, char **argv)
 		PatchTest_Disc(root);
 		PatchTest_RetailNames(root);
 		PatchTest_Collect(root);
+		PatchTest_Appended(root);
 		PatchTest_MixedCharacters(root);
 		PatchTest_Author(root);
 		PatchTest_Worker(root);
