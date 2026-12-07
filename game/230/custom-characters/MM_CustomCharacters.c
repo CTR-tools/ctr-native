@@ -282,7 +282,8 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 		menu->rowSelected = CustomCharacters_IndexOf(entry);
 		return;
 	}
-	if (!CustomCharacters_RowEnabled(row) || direction == 0) { return; }
+	const bool rowEnabled = CustomCharacters_RowEnabled(row);
+	if (!rowEnabled || direction == 0) { return; }
 	switch (row)
 	{
 	case CUSTOM_CHARACTERS_ROW_ACTIVE:

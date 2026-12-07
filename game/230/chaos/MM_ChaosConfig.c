@@ -497,10 +497,6 @@ static void MM_MenuProc_ChaosConfig(struct RectMenu *menu)
 	const bool playersAction = state->page == CHAOS_PAGE_SETTINGS && state->visibleSettings[selected] == CHAOS_SETTING_PLAYERS;
 	const bool confirmDisabled = state->page == CHAOS_PAGE_SETTINGS &&
 	                             state->visibleSettings[selected] == CHAOS_SETTING_CONFIRM && !Chaos_CanConfirm();
-	if ((pad->buttonsTapped & (BTN_CROSS | BTN_CIRCLE)) != 0 && confirmDisabled)
-	{
-		OtherFX_Play(MENU_SFX_LOCKED, 1);
-	}
 	// Left and Right also flip the entries of the Players and Effects pages.
 	const bool sideToggle = !readOnly && (state->page == CHAOS_PAGE_PLAYERS || state->page == CHAOS_PAGE_EFFECTS) &&
 	                        (pad->buttonsTapped & (BTN_LEFT | BTN_RIGHT)) != 0;

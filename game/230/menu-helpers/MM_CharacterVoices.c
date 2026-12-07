@@ -140,7 +140,8 @@ int MM_CharacterVoices_Update(struct CharacterVoiceMenu *menu, const struct Nati
 		return 1;
 	}
 	int direction = FullScreenMenu_ChoiceDirection(buttons);
-	if (direction == 0 || (menu->row == CHARACTER_VOICE_MENU_MISSING && !CharacterVoices_MissingApplies(entry))) { return 1; }
+	const bool rowEnabled = menu->row != CHARACTER_VOICE_MENU_MISSING || CharacterVoices_MissingApplies(entry);
+	if (direction == 0 || !rowEnabled) { return 1; }
 	int ok = CharacterVoices_Save(menu, entry, direction, save);
 	menu->message = ok ? NULL : LANG_GetString(LNG_EXPANDED_CHARACTERS_SAVE_FAILED);
 	OtherFX_Play(ok ? 0 : 2, 1);

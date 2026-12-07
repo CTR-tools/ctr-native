@@ -1046,8 +1046,8 @@ static void TestTrackImportMenu(void)
 	UpdateMenu();
 	SetInput(BTN_CIRCLE, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && s_trackImportOpened == 12 && s_lastMenuSound == -1,
-	               "neither confirm button opens import or plays a confirmation sound during a race");
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && s_trackImportOpened == 12 && s_lastMenuSound == MENU_SFX_LOCKED,
+	               "neither confirm button opens import during a race, and both play the locked sound");
 	sdata->ptrActiveMenu->rowSelected = 0;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();

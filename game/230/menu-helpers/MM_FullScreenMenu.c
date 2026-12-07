@@ -125,9 +125,26 @@ static void FullScreenMenu_DrawRowLabel(const char *label, int y, uint32_t *ot)
 	DecalFont_DrawLineOT((char *)label, FULLSCREEN_MENU_LABEL_X, y, FONT_SMALL, ORANGE, ot);
 }
 
+// Whether the row under the cursor was drawn greyed out on the last frame. The row's own draw
+// callback decides, so the screen needs no second rule to tell that an attempt to use it is refused.
+// The frame it was drawn on is kept so that a screen drawn some other way never inherits it.
+static bool s_drawingSelectedRow;
+static bool s_selectedRowDisabled;
+static u32 s_selectedRowFrame;
+
+static inline bool FullScreenMenu_SelectedRowRefused(void)
+{
+	return s_selectedRowDisabled && sdata->frameCounter - s_selectedRowFrame <= 1;
+}
+
 // A row that cannot be used right now has its label greyed out.
 static inline void FullScreenMenu_DrawRowLabelEnabled(const char *label, bool enabled, int y, uint32_t *ot)
 {
+	if (s_drawingSelectedRow)
+	{
+		s_selectedRowDisabled = !enabled;
+	}
+
 	DecalFont_DrawLineOT((char *)label, FULLSCREEN_MENU_LABEL_X, y, FONT_SMALL, enabled ? ORANGE : GRAY, ot);
 }
 
@@ -582,6 +599,11 @@ static inline u32 FullScreenMenu_NavWithRepeat(u32 tapped, u32 held)
 
 static void FullScreenMenu_NavTapped(u32 buttons, struct FullScreenMenu_Scroll *scroll, s16 *selected, int numRows)
 {
+	if (FullScreenMenu_SelectedRowRefused() && (buttons & (BTN_LEFT | BTN_RIGHT | BTN_CROSS | BTN_CIRCLE)) != 0)
+	{
+		OtherFX_Play(MENU_SFX_LOCKED, 1);
+	}
+
 	FullScreenMenu_FollowScroll(scroll, selected, numRows);
 
 	if ((buttons & BTN_UP) != 0)
@@ -728,11 +750,16 @@ static void FullScreenMenu_DrawRows(const struct FullScreenMenu_Scroll *scroll, 
 	// Submitted before the highlight so it is emitted after it, on top.
 	FullScreenMenu_DrawScrollbar(scroll->offset, layoutRows, numRows, layoutRows, ot);
 
+	s_selectedRowDisabled = false;
+	s_selectedRowFrame = sdata->frameCounter;
+
 	for (int i = scroll->offset; i < visibleEnd; i++)
 	{
 		const int y = FullScreenMenu_RowY(i - scroll->offset, layoutRows);
 
+		s_drawingSelectedRow = i == selected;
 		drawRow(context, i, y, i == selected, ot);
+		s_drawingSelectedRow = false;
 
 		if (i == selected)
 		{
