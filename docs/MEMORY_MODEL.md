@@ -19,20 +19,18 @@ The 24-bit constraint appears in GPU primitive tags and ordering table links, no
 
 ## Resident Executable Memory
 
-The main executable stays resident in RAM. `include/regionsEXE.h` maps its fixed data ranges as C structs.
+The main executable stays resident in RAM. Resident globals are defined directly in their owning modules and placed at their exact retail sections on PS1 via `CTR_PSX_MATCH_SECTION(...)` and `metadata/retail/ntsc-u-926/exe_layout.json`.
 
 See `docs/DATA_SECTIONS.md` for the full table. The NTSC-U retail executable has
 these relevant ranges:
 
-| Section | Address Range | Native Symbol |
-|---------|---------------|---------------|
-| `.rdata` | `0x80010000`-`0x800123df` | `rdata` |
-| `.text` | `0x800123e0`-`0x8008099f` | function symbols |
-| `.data` | `0x800809a0`-`0x8008cf6b` | `data` |
-| `.sdata` | `0x8008cf6c`-`0x8008d667` | `sdata_static` |
-| `.bss` | `0x8008d668`-`0x8009f6fc` | `bss` |
-
-The named structs are layout maps. Their field offsets matter because retail code often cares about the address, not only the C field name.
+| Section | Address Range | Native Ownership |
+|---------|---------------|------------------|
+| `.rdata` | `0x80010000`-`0x800123df` | Per-module read-only constants and string tables |
+| `.text` | `0x800123e0`-`0x8008099f` | Per-module function symbols |
+| `.data` | `0x800809a0`-`0x8008cf6b` | Per-module initialized globals |
+| `.sdata` | `0x8008cf6c`-`0x8008d667` | Per-module small initialized globals |
+| `.sbss` / `.bss` | `0x8008d668`-`0x8009f6fc` | Per-module zero-initialized globals |
 
 ## Overlay Regions
 
@@ -100,7 +98,7 @@ The split is intentional:
 | Layer | Responsibility |
 |-------|----------------|
 | Platform, `Platform_InitMempackArena` | Creates and clears the host backing storage, chooses the native test mode, reports the exposed arena |
-| Game, `MEMPACK_Init` | Keeps the retail allocator lifecycle and initializes `sdata->PtrMempack` from the platform-provided arena |
+| Game, `MEMPACK_Init` | Keeps the retail allocator lifecycle and initializes `PtrMempack` from the platform-provided arena |
 
 `CTR_NATIVE_MEMPACK_RETAIL_PRESSURE` controls the current mode:
 

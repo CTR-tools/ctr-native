@@ -51,7 +51,7 @@ All three regions use the same basic mechanism:
    address range.
 2. The callback (`LOAD_Callback_Overlay_Generic` for regions 1 and 2, or the
    dedicated `LOAD_Callback_Overlay_230`..`233` for region 3) fires when the
-   read completes and clears `sdata->load_inProgress`.
+   read completes and clears `load_inProgress`.
 3. `GameTracker` tracks which overlay is currently resident per region via
    `overlayIndex_EndOfRace`, `overlayIndex_LOD`, and `overlayIndex_Threads`.
 
