@@ -29,15 +29,10 @@ static inline int CharacterSelectList_Wrap(int value, int length)
 	return (value % length + length) % length;
 }
 
-// Entries of row along a row, or rows that have column along a column.
-static inline int CharacterSelectList_LineLength(const struct CharacterSelectList *list, int row, int column, bool horizontal)
+static inline int CharacterSelectList_RowLength(const struct CharacterSelectList *list, int row)
 {
-	if (horizontal)
-	{
-		int remaining = list->count - row * list->columns;
-		return remaining < list->columns ? remaining : list->columns;
-	}
-	return (list->count - column + list->columns - 1) / list->columns;
+	int remaining = list->count - row * list->columns;
+	return remaining < list->columns ? remaining : list->columns;
 }
 
 // The next selectable entry in direction, wrapping around; entry itself when there is none.
@@ -50,7 +45,7 @@ static inline int CharacterSelectList_Move(const struct CharacterSelectList *lis
 	int step = direction == CHARACTER_SELECT_DIR_LEFT || direction == CHARACTER_SELECT_DIR_UP ? -1 : 1;
 	int row = entry / list->columns;
 	int column = entry % list->columns;
-	int length = horizontal ? CharacterSelectList_LineLength(list, row, column, true) : CharacterSelectList_Rows(list);
+	int length = horizontal ? CharacterSelectList_RowLength(list, row) : CharacterSelectList_Rows(list);
 	int position = horizontal ? column : row;
 	for (int moved = 1; moved < length; moved++)
 	{
@@ -58,7 +53,7 @@ static inline int CharacterSelectList_Move(const struct CharacterSelectList *lis
 		int candidate = row * list->columns + position;
 		if (!horizontal)
 		{
-			int rowLength = CharacterSelectList_LineLength(list, position, column, true);
+			int rowLength = CharacterSelectList_RowLength(list, position);
 			candidate = position * list->columns + (column < rowLength ? column : rowLength - 1);
 		}
 		if (CharacterSelectList_IsSelectable(list, candidate)) { return candidate; }

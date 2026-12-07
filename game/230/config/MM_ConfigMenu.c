@@ -291,8 +291,7 @@ static void Config_DrawRow(const void *context, int row, int y, bool selected, u
 {
 	const ConfigEntry *entries = context;
 	(void)selected;
-	const bool greyed = !Config_CanEdit(&entries[row]);
-	FullScreenMenu_DrawRowLabelEnabled(Config_EntryLabel(&entries[row]), !greyed, y, ot);
+	FullScreenMenu_DrawRowLabelEnabled(Config_EntryLabel(&entries[row]), Config_CanEdit(&entries[row]), y, ot);
 	Config_DrawValue(&entries[row], y, ot);
 }
 

@@ -67,6 +67,9 @@ static inline void FullScreenMenu_SetCenterY(int centerY)
 // Note the OT draws back to front: a primitive added later sits behind the ones already
 // in the list, which is why the frame can be drawn after every row and still leave the
 // text visible.
+// Distance from the content to the frame's outer edge.
+#define FULLSCREEN_MENU_FRAME_MARGIN 6
+
 static void FullScreenMenu_DrawFrame(int numRows)
 {
 	struct RectMenu frame = {
@@ -74,8 +77,8 @@ static void FullScreenMenu_DrawFrame(int numRows)
 		.state = USE_SMALL_FONT | BIG_TEXT_IN_TITLE,
 		.drawStyle = s_frameDrawStyle,
 	};
-	RECT bounds = {FULLSCREEN_MENU_CONTENT_X - 6, FullScreenMenu_TitleY(numRows) - 4,
-	               FULLSCREEN_MENU_CONTENT_W + 12, FullScreenMenu_Height(numRows)};
+	RECT bounds = {FULLSCREEN_MENU_CONTENT_X - FULLSCREEN_MENU_FRAME_MARGIN, FullScreenMenu_TitleY(numRows) - 4,
+	               FULLSCREEN_MENU_CONTENT_W + 2 * FULLSCREEN_MENU_FRAME_MARGIN, FullScreenMenu_Height(numRows)};
 	RECTMENU_DrawFullRect(&frame, &bounds);
 }
 
@@ -127,14 +130,20 @@ static void FullScreenMenu_DrawRowLabel(const char *label, int y, uint32_t *ot)
 
 // Whether the row under the cursor was drawn greyed out on the last frame. The row's own draw
 // callback decides, so the screen needs no second rule to tell that an attempt to use it is refused.
-// The frame it was drawn on is kept so that a screen drawn some other way never inherits it.
+// The row and frame it was drawn on are kept so that a cursor moved elsewhere, or a screen drawn
+// some other way, never inherits it.
 static bool s_drawingSelectedRow;
 static bool s_selectedRowDisabled;
-static u32 s_selectedRowFrame;
+static int s_drawnSelectedRow = -1;
+static int s_drawnFrame;
 
-static inline bool FullScreenMenu_SelectedRowRefused(void)
+// Set by NavTapped for the frame it ran in, for Confirm to reject the same row.
+static bool s_rowRefused;
+static int s_rowRefusedFrame;
+
+static inline bool FullScreenMenu_RowRefused(void)
 {
-	return s_selectedRowDisabled && sdata->frameCounter - s_selectedRowFrame <= 1;
+	return s_rowRefused && s_rowRefusedFrame == sdata->frameCounter;
 }
 
 // A row that cannot be used right now has its label greyed out.
@@ -214,8 +223,8 @@ static inline void FullScreenMenu_DrawPercent(int percent, int y, uint32_t *ot)
 #define FULLSCREEN_MENU_REPEAT_BUTTONS (BTN_UP | BTN_DOWN | BTN_LEFT | BTN_RIGHT | BTN_L1 | BTN_R1 | BTN_L2 | BTN_R2)
 
 // The buttons of `mask` that are held and due to repeat this frame. Takes the held buttons
-// rather than a pad, because a screen may answer for more than one player. The hold is
-// timed once per frame, so any number of callers can ask about different buttons.
+// rather than a pad. The hold is timed once per frame, by whichever caller comes first, so
+// any number of callers can ask about different buttons. A gap of frames restarts the delay.
 static u32 FullScreenMenu_HeldRepeat(u32 held, u32 mask)
 {
 	static u32 s_heldButtons;
@@ -226,8 +235,10 @@ static u32 FullScreenMenu_HeldRepeat(u32 held, u32 mask)
 	{
 		const u32 heldNow = held & FULLSCREEN_MENU_REPEAT_BUTTONS;
 
+		const bool continuous = (int)sdata->frameCounter - s_timedFrame <= 1;
+
 		s_timedFrame = (int)sdata->frameCounter;
-		s_heldFrames = (heldNow == s_heldButtons) ? s_heldFrames + 1 : 0;
+		s_heldFrames = continuous && heldNow == s_heldButtons ? s_heldFrames + 1 : 0;
 		s_heldButtons = heldNow;
 	}
 
@@ -289,7 +300,7 @@ static inline int FullScreenMenu_CycleChoice(int value, int count, int direction
 		return value;
 	}
 
-	return (value + count + direction) % count;
+	return ((value + direction) % count + count) % count;
 }
 
 // Steps a value when `button` was tapped, or held long enough to repeat, this frame, and
@@ -567,7 +578,7 @@ static inline bool FullScreenMenu_RowAdjust(const struct FullScreenMenu_Row *row
 		return FullScreenMenu_OptionAdjust(value, tapped, held, row->min, row->max, row->step);
 	}
 
-	const int direction = ((tapped & (BTN_LEFT | BTN_RIGHT)) != 0) ? FullScreenMenu_ChoiceDirection(tapped) : 0;
+	const int direction = (tapped & (BTN_LEFT | BTN_RIGHT)) != 0 ? FullScreenMenu_ChoiceDirection(tapped) : 0;
 
 	if (direction == 0 || !FullScreenMenu_RowChange(row, value, direction))
 	{
@@ -599,7 +610,11 @@ static inline u32 FullScreenMenu_NavWithRepeat(u32 tapped, u32 held)
 
 static void FullScreenMenu_NavTapped(u32 buttons, struct FullScreenMenu_Scroll *scroll, s16 *selected, int numRows)
 {
-	if (FullScreenMenu_SelectedRowRefused() && (buttons & (BTN_LEFT | BTN_RIGHT | BTN_CROSS | BTN_CIRCLE)) != 0)
+	buttons |= FullScreenMenu_HeldRepeat((u32)sdata->AnyPlayerHold, FULLSCREEN_MENU_NAV_BUTTONS);
+
+	s_rowRefused = s_selectedRowDisabled && *selected == s_drawnSelectedRow && sdata->frameCounter - s_drawnFrame <= 1;
+	s_rowRefusedFrame = sdata->frameCounter;
+	if (s_rowRefused && (buttons & (BTN_LEFT | BTN_RIGHT | BTN_CROSS | BTN_CIRCLE)) != 0)
 	{
 		OtherFX_Play(MENU_SFX_LOCKED, 1);
 	}
@@ -645,7 +660,8 @@ static inline void FullScreenMenu_DrawPrompt(const char *text, uint32_t *ot)
 
 static inline bool FullScreenMenu_Confirm(u32 tapped)
 {
-	if ((tapped & (BTN_CROSS | BTN_CIRCLE)) == 0)
+	// A refused row has its own sound, played by NavTapped.
+	if ((tapped & (BTN_CROSS | BTN_CIRCLE)) == 0 || FullScreenMenu_RowRefused())
 	{
 		return false;
 	}
@@ -666,6 +682,23 @@ static inline bool FullScreenMenu_Back(u32 tapped)
 // Menus supply row content; clipping, placement and highlighting stay shared.
 typedef void (*FullScreenMenu_DrawRow)(const void *context, int row, int y, bool selected, uint32_t *ot);
 
+// Starts the rows of a screen: the selected row counts as usable until one is drawn greyed out.
+static void FullScreenMenu_BeginRowDraw(int selected)
+{
+	s_selectedRowDisabled = false;
+	s_drawnSelectedRow = selected;
+	s_drawnFrame = sdata->frameCounter;
+}
+
+// Draws one row, noting whether the selected one is greyed out.
+static void FullScreenMenu_CallDrawRow(FullScreenMenu_DrawRow drawRow, const void *context, int row, int y,
+                                       bool selected, uint32_t *ot)
+{
+	s_drawingSelectedRow = selected;
+	drawRow(context, row, y, selected, ot);
+	s_drawingSelectedRow = false;
+}
+
 static inline void FullScreenMenu_DrawTextListRow(const void *context, int row, int y, bool selected, uint32_t *ot)
 {
 	const char *const *labels = context;
@@ -681,7 +714,6 @@ static inline void FullScreenMenu_DrawTextListRow(const void *context, int row, 
 #define FULLSCREEN_MENU_SCROLLBAR_OUTLINE 1
 #define FULLSCREEN_MENU_SCROLLBAR_MIN_THUMB_HEIGHT 6
 // The frame extends this far past the content on each side.
-#define FULLSCREEN_MENU_FRAME_MARGIN 6
 
 static const Color s_scrollbarTrackColor = COLOR_CODE_PACKED_INIT(0x303030);
 static const Color s_scrollbarOutlineColor = COLOR_CODE_PACKED_INIT(0x000000);
@@ -750,16 +782,13 @@ static void FullScreenMenu_DrawRows(const struct FullScreenMenu_Scroll *scroll, 
 	// Submitted before the highlight so it is emitted after it, on top.
 	FullScreenMenu_DrawScrollbar(scroll->offset, layoutRows, numRows, layoutRows, ot);
 
-	s_selectedRowDisabled = false;
-	s_selectedRowFrame = sdata->frameCounter;
+	FullScreenMenu_BeginRowDraw(selected);
 
 	for (int i = scroll->offset; i < visibleEnd; i++)
 	{
 		const int y = FullScreenMenu_RowY(i - scroll->offset, layoutRows);
 
-		s_drawingSelectedRow = i == selected;
-		drawRow(context, i, y, i == selected, ot);
-		s_drawingSelectedRow = false;
+		FullScreenMenu_CallDrawRow(drawRow, context, i, y, i == selected, ot);
 
 		if (i == selected)
 		{
@@ -846,12 +875,14 @@ static inline void FullScreenMenu_DrawGroupedScreenSized(const char *title, int 
 	int visibleRows = (visibleItems * itemHeight + FULLSCREEN_MENU_ROW_SPACING - 1) / FULLSCREEN_MENU_ROW_SPACING;
 	FullScreenMenu_DrawTitle(title, visibleRows, 0, ot);
 	FullScreenMenu_DrawScrollbar(first, visibleItems, numItems, visibleRows, ot);
+	FullScreenMenu_BeginRowDraw(selected);
 	for (int item = first; item < first + visibleItems; item++)
 	{
 		int y = FullScreenMenu_RowY(0, visibleRows) + (item - first) * itemHeight;
 		for (int subrow = 0; subrow < rowsPerItem; subrow++)
 		{
-			drawRow(context, item * rowsPerItem + subrow, y + subrow * FULLSCREEN_MENU_ROW_SPACING, item == selected, ot);
+			FullScreenMenu_CallDrawRow(drawRow, context, item * rowsPerItem + subrow,
+			                           y + subrow * FULLSCREEN_MENU_ROW_SPACING, item == selected, ot);
 		}
 		if (item == selected)
 		{
@@ -866,8 +897,8 @@ static inline void FullScreenMenu_DrawGroupedScreenSized(const char *title, int 
 // so these edges land above it while the normal frame fill remains behind it.
 static inline void FullScreenMenu_DrawFrameEdges(int numRows, u32 *ot)
 {
-	RECT bounds = {FULLSCREEN_MENU_CONTENT_X - 6, FullScreenMenu_TitleY(numRows) - 4,
-	               FULLSCREEN_MENU_CONTENT_W + 12, FullScreenMenu_Height(numRows)};
+	RECT bounds = {FULLSCREEN_MENU_CONTENT_X - FULLSCREEN_MENU_FRAME_MARGIN, FullScreenMenu_TitleY(numRows) - 4,
+	               FULLSCREEN_MENU_CONTENT_W + 2 * FULLSCREEN_MENU_FRAME_MARGIN, FullScreenMenu_Height(numRows)};
 	Color color;
 	ColorCode_SetPacked(&color, sdata->battleSetup_Color_UI_1);
 	RECT separator = {bounds.x + 3, bounds.y + 6 + data.font_charPixHeight[FONT_BIG], bounds.w - 6, 2};

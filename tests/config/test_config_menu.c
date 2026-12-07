@@ -613,6 +613,8 @@ static int NavigationRow(const char *name)
 
 static void SelectNavigation(const char *name)
 {
+	// A menu just opened has drawn nothing yet, so no row of it can be refused.
+	s_selectedRowDisabled = false;
 	ActivateProfileTransition();
 	int row = NavigationRow(name);
 	if (row < 0) { CtrTest_Bail("navigation entry not found"); }
@@ -1858,7 +1860,7 @@ static void TestSharedCharacterVoiceMenu(void)
 int main(void)
 {
 	// Other unity-build menus use these shared helpers; this suite tests Config only.
-		(void)FullScreenMenu_RowAdjust;
+	(void)FullScreenMenu_RowAdjust;
 	(void)FullScreenMenu_DrawRowValue;
 	sdata->gGT = &s_tracker;
 	s_initialConfig = g_config;
@@ -1929,5 +1931,7 @@ int main(void)
 	TestAudio(CONFIG_MENU_PAUSE, ARCADE_MODE | PAUSE_1);
 	CTR_TEST_SECTION("Pause entry points, hub cleanup, return and Resume");
 	TestPauseEntryPoints();
+	CTR_TEST_CHECK(FullScreenMenu_CycleChoice(-10, 3, 1) >= 0 && FullScreenMenu_CycleChoice(-10, 3, -1) < 3,
+	               "cycling a choice stored out of range still lands on a valid index");
 	return CtrTest_Summary();
 }

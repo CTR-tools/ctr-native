@@ -313,6 +313,7 @@ static void TestColor_Hold(struct CharacterColorMenu *menu, const struct NativeC
 {
 	static const struct CharacterColorMenuSave save = {TestColor_Save};
 	sdata->gGamepads->gamepad[0].buttonsHeldCurrFrame = button;
+	sdata->AnyPlayerHold = (int)button;
 	for (int frame = 0; frame < frames; frame++)
 	{
 		const int before = menu->channel[menu->row];
@@ -321,6 +322,7 @@ static void TestColor_Hold(struct CharacterColorMenu *menu, const struct NativeC
 		*steps += menu->channel[menu->row] != before;
 	}
 	sdata->gGamepads->gamepad[0].buttonsHeldCurrFrame = 0;
+	sdata->AnyPlayerHold = 0;
 }
 
 static void TestCharacterColor(void)

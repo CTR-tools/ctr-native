@@ -7,7 +7,6 @@ enum AudioConfigConstants
 	AUDIO_CONFIG_ROW_MODE = GAME_OPTIONS_VOLUME_COUNT,
 	AUDIO_CONFIG_ROW_COUNT,
 	AUDIO_CONFIG_VOLUME_MIN = 0,
-	AUDIO_CONFIG_VOLUME_MAX = 0xff,
 	AUDIO_CONFIG_VOLUME_STEP = 4,
 	AUDIO_CONFIG_SLIDER_X = FULLSCREEN_MENU_TITLE_X,
 	AUDIO_CONFIG_SLIDER_HEIGHT = 10,
@@ -35,7 +34,7 @@ static void AudioConfig_DrawRow(const void *context, int row, int y, bool select
 	}
 	else
 	{
-		const int volume = howl_VolumeGet(row) & AUDIO_CONFIG_VOLUME_MAX;
+		const int volume = howl_VolumeGet(row) & CONFIG_AUDIO_VOLUME_MAX;
 		RECT slider = {AUDIO_CONFIG_SLIDER_X, y - 2,
 		               FULLSCREEN_MENU_VALUE_X - AUDIO_CONFIG_SLIDER_X, AUDIO_CONFIG_SLIDER_HEIGHT};
 		UI_DrawVolumeSlider(&slider, volume, ot);
@@ -64,6 +63,7 @@ void MM_MenuProc_Audio(struct RectMenu *menu)
 		{
 			FullScreenMenu_PlayChoiceSound((u32)pad->buttonsTapped);
 			howl_ModeSet(howl_ModeGet() == 0);
+			RaceConfig_StoreAudioConfig();
 		}
 	}
 	else
@@ -80,12 +80,13 @@ void MM_MenuProc_Audio(struct RectMenu *menu)
 		const int held = pad->buttonsHeldCurrFrame;
 		if ((held & (BTN_LEFT | BTN_RIGHT)) != 0)
 		{
-			int volume = howl_VolumeGet(row) & AUDIO_CONFIG_VOLUME_MAX;
+			int volume = howl_VolumeGet(row) & CONFIG_AUDIO_VOLUME_MAX;
 			const int direction = (held & BTN_LEFT) != 0 ? -1 : 1;
 			if (FullScreenMenu_OptionStep(&volume, direction, AUDIO_CONFIG_VOLUME_MIN,
-			                            AUDIO_CONFIG_VOLUME_MAX, AUDIO_CONFIG_VOLUME_STEP))
+			                            CONFIG_AUDIO_VOLUME_MAX, AUDIO_CONFIG_VOLUME_STEP))
 			{
 				howl_VolumeSet(row, (u8)volume);
+				RaceConfig_StoreAudioConfig();
 			}
 		}
 	}

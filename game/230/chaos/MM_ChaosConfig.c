@@ -159,14 +159,17 @@ static const struct
 
 static int Chaos_SettingValue(enum ChaosSetting setting)
 {
-	u16 value = 0;
+	const void *field = (const u8 *)&sdata->chaosSettings + s_chaosFields[setting].offset;
 
-	if (s_chaosFields[setting].size != 0)
+	switch (s_chaosFields[setting].size)
 	{
-		memcpy(&value, (const u8 *)&sdata->chaosSettings + s_chaosFields[setting].offset, s_chaosFields[setting].size);
+	case sizeof(u8):
+		return *(const u8 *)field;
+	case sizeof(u16):
+		return *(const u16 *)field;
+	default:
+		return 0;
 	}
-
-	return value;
 }
 
 // Shared row operations work on ints; commit only the changed field with its stored type.
@@ -185,9 +188,16 @@ static void Chaos_CommitSetting(enum ChaosSetting setting, int value)
 {
 	struct ChaosSettings *settings = &sdata->chaosSettings;
 	const bool wasTimed = Chaos_TriggerIsTimed(settings->trigger);
-	const u16 stored = (u16)value;
+	void *field = (u8 *)settings + s_chaosFields[setting].offset;
 
-	memcpy((u8 *)settings + s_chaosFields[setting].offset, &stored, s_chaosFields[setting].size);
+	if (s_chaosFields[setting].size == sizeof(u8))
+	{
+		*(u8 *)field = (u8)value;
+	}
+	else
+	{
+		*(u16 *)field = (u16)value;
+	}
 
 	// A personal setup cannot keep the external trigger, which has no personal provider yet.
 	if (setting == CHAOS_SETTING_DISTRIBUTION && Chaos_SettingsArePersonal() && settings->trigger == CHAOS_TRIGGER_EXTERNAL)
@@ -358,10 +368,14 @@ static void Chaos_CommitListValue(enum ChaosPage page, int row, int value)
 	if (page == CHAOS_PAGE_PLAYERS)
 	{
 		settings->disabledPlayers[row] = value == 0;
+		return;
 	}
-	else if ((value != 0) != ChaosEffect_IsEnabled(settings->effects, Chaos_EffectForRow(row)))
+
+	const ChaosEffectId effect = Chaos_EffectForRow(row);
+
+	if ((value != 0) != ChaosEffect_IsEnabled(settings->effects, effect))
 	{
-		ChaosEffect_Toggle(settings->effects, &settings->enabledCount, Chaos_EffectForRow(row));
+		ChaosEffect_Toggle(settings->effects, &settings->enabledCount, effect);
 	}
 }
 
