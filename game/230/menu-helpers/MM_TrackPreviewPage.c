@@ -135,7 +135,7 @@ static void TrackPreviewPage_DrawRow(const void *context, int row, int y, bool s
 	(void)selected;
 	static const int labels[TRACK_PREVIEW_ROW_COUNT] = {LNG_EXPANDED_TRACKS_PREVIEW_FROM_FILE, LNG_EXPANDED_TRACKS_PREVIEW_GENERATE,
 	    LNG_EXPANDED_TRACKS_PREVIEW_ACQUIRE, LNG_EXPANDED_TRACKS_BACK};
-	ContentMenu_DrawLabel(LANG_GetString(labels[row]), true, y, ot);
+	FullScreenMenu_DrawRowLabelEnabled(LANG_GetString(labels[row]), true, y, ot);
 }
 
 static inline void TrackPreviewPage_Draw(struct GameTracker *gGT, u32 *ot)

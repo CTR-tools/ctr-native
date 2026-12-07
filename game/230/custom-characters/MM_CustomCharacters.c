@@ -226,7 +226,7 @@ static void CustomCharacters_DrawDetailRow(const void *context, int row, int y, 
 	}
 	int label = row == CUSTOM_CHARACTERS_ROW_ACTIVE ? LNG_EXPANDED_TRACKS_ACTIVE :
 	    row == CUSTOM_CHARACTERS_ROW_DELETE ? LNG_EXPANDED_CHARACTERS_DELETE : LNG_EXPANDED_TRACKS_BACK;
-	ContentMenu_DrawLabel(LANG_GetString(label), CustomCharacters_RowEnabled(row), y, ot);
+	FullScreenMenu_DrawRowLabelEnabled(LANG_GetString(label), CustomCharacters_RowEnabled(row), y, ot);
 	if (row == CUSTOM_CHARACTERS_ROW_ACTIVE)
 	{
 		FullScreenMenu_DrawOnOff(CustomCharacter_IsActive(entry), y, ot);

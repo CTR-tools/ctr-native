@@ -58,7 +58,7 @@ static inline bool CharacterEdit_HasSkinChildren(const struct NativeCharacterMet
 static inline void CharacterEdit_DrawSkinRow(const void *context, int row, int y, bool selected, u32 *ot)
 {
 	(void)selected;
-	ContentMenu_DrawLabel(CharacterEdit_SkinChoice(context, row, true), true, y, ot);
+	FullScreenMenu_DrawRowLabelEnabled(CharacterEdit_SkinChoice(context, row, true), true, y, ot);
 }
 
 static inline void CharacterEdit_DrawSkinChoices(const struct NativeCharacterMetadata *entry, int row, struct GameTracker *gGT, u32 *ot)
@@ -161,7 +161,7 @@ static inline void CharacterEdit_DrawField(const struct NativeCharacterMetadata 
 	    LNG_EXPANDED_CHARACTERS_ENGINE, LNG_EXPANDED_CHARACTERS_WHEELS, LNG_EXPANDED_CHARACTERS_MAP_COLOR,
 	    LNG_EXPANDED_CHARACTERS_MODELS, LNG_EXPANDED_CHARACTERS_ANIMATIONS, LNG_EXPANDED_CHARACTERS_VOICES};
 	if (field < CHARACTER_MENU_NAME || field > CHARACTER_MENU_VOICES) { return; }
-	ContentMenu_DrawLabel(LANG_GetString(labels[field - CHARACTER_MENU_NAME]), enabled, y, ot);
+	FullScreenMenu_DrawRowLabelEnabled(LANG_GetString(labels[field - CHARACTER_MENU_NAME]), enabled, y, ot);
 	if (editing != NULL)
 	{
 		char safe[NATIVE_CHARACTER_TEXT_BYTES];

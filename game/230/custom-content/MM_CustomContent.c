@@ -104,8 +104,7 @@ static void CustomContent_DrawMenuRow(const void *context, int row, int y, bool 
 	const char *const *labels = context;
 	(void)selected;
 	const bool disabled = s_customContentPage == CUSTOM_CONTENT_ROOT && row != 0 && !s_customContentEditingEnabled;
-	const int color = disabled ? GRAY : ORANGE;
-	DecalFont_DrawLineOT((char *)labels[row], FULLSCREEN_MENU_LABEL_X, y, FONT_SMALL, color, ot);
+	FullScreenMenu_DrawRowLabelEnabled(labels[row], !disabled, y, ot);
 }
 
 static void CustomTracks_FormatText(char *out, size_t capacity, const char *source, int width)
@@ -202,9 +201,9 @@ static void CustomTracks_DrawImportReviewRow(const void *context, int row, int y
 	    (!view->installed && row == TRACK_REVIEW_CONFIRM && view->includedCount == 0 && !view->hasCharacterReview) ||
 	    (view->installed && !s_customContentEditingEnabled && row >= TRACK_REVIEW_TITLE && row <= TRACK_REVIEW_CONFIRM))
 	{
-		ContentMenu_DrawLabel(label, false, y, ot);
+		FullScreenMenu_DrawRowLabelEnabled(label, false, y, ot);
 	}
-	else { ContentMenu_DrawLabel(label, true, y, ot); }
+	else { FullScreenMenu_DrawRowLabelEnabled(label, true, y, ot); }
 	char value[CUSTOM_TRACKS_DETAIL_BYTES];
 	if (row == TRACK_REVIEW_TRACK)
 	{
@@ -511,7 +510,7 @@ static void ContentImport_DrawCharacterRow(const void *context, int row, int y, 
 	    row == CHARACTER_MENU_STATUS ? LNG_EXPANDED_TRACKS_IMPORT :
 	    row == CHARACTER_MENU_ACTION ? LNG_EXPANDED_TRACKS_CONFIRM_IMPORT : LNG_EXPANDED_TRACKS_CANCEL_IMPORT;
 	bool nothingSelected = view->includedCount == 0 && !view->tracksIncluded;
-	ContentMenu_DrawLabel(LANG_GetString(label), row != CHARACTER_MENU_ACTION || !nothingSelected, y, ot);
+	FullScreenMenu_DrawRowLabelEnabled(LANG_GetString(label), row != CHARACTER_MENU_ACTION || !nothingSelected, y, ot);
 	char position[32];
 	const char *value = NULL;
 	if (row == CHARACTER_MENU_SELECTOR)

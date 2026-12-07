@@ -30,6 +30,11 @@ static const int s_chaosTriggerNames[CHAOS_TRIGGER_COUNT] = {
 	[CHAOS_TRIGGER_EXTERNAL] = LNG_EXPANDED_EXTERNAL,
 };
 
+static const int s_chaosDistributionNames[CHAOS_DISTRIBUTION_COUNT] = {
+	[CHAOS_DISTRIBUTION_SHARED] = LNG_EXPANDED_CHAOS_SHARED,
+	[CHAOS_DISTRIBUTION_PER_PLAYER] = LNG_EXPANDED_CHAOS_PER_PLAYER,
+};
+
 static bool Chaos_TriggerIsTimed(int trigger)
 {
 	return trigger == CHAOS_TRIGGER_RANDOM || trigger == CHAOS_TRIGGER_INTERVAL || trigger == CHAOS_TRIGGER_EXTERNAL;
@@ -65,7 +70,7 @@ static const struct FullScreenMenu_Row s_chaosSettings[CHAOS_SETTING_COUNT] = {
 		.min = CHAOS_DURATION_MIN_SECONDS, .max = CHAOS_DURATION_MAX_SECONDS,
 		.step = CHAOS_DURATION_STEP_SECONDS, .suffix = "s"},
 	[CHAOS_SETTING_TRIGGER] = {
-		.kind = FULLSCREEN_ROW_CHOICE, .numChoices = CHAOS_TRIGGER_COUNT},
+		.kind = FULLSCREEN_ROW_CHOICE, .numChoices = CHAOS_TRIGGER_COUNT, .choiceLabels = s_chaosTriggerNames},
 	[CHAOS_SETTING_INTERVAL] = {
 		.kind = FULLSCREEN_ROW_STEP,
 		.min = CHAOS_INTERVAL_MIN_SECONDS, .max = CHAOS_INTERVAL_MAX_SECONDS,
@@ -75,7 +80,7 @@ static const struct FullScreenMenu_Row s_chaosSettings[CHAOS_SETTING_COUNT] = {
 		.min = 0, .max = CHAOS_COOLDOWN_MAX_SECONDS,
 		.step = CHAOS_COOLDOWN_STEP_SECONDS, .suffix = "s"},
 	[CHAOS_SETTING_DISTRIBUTION] = {
-		.kind = FULLSCREEN_ROW_CHOICE, .numChoices = CHAOS_DISTRIBUTION_COUNT},
+		.kind = FULLSCREEN_ROW_CHOICE, .numChoices = CHAOS_DISTRIBUTION_COUNT, .choiceLabels = s_chaosDistributionNames},
 	[CHAOS_SETTING_PLAYERS] = {.kind = FULLSCREEN_ROW_ACTION},
 	[CHAOS_SETTING_EFFECTS] = {.kind = FULLSCREEN_ROW_ACTION},
 	[CHAOS_SETTING_CONFIRM] = {.kind = FULLSCREEN_ROW_ACTION},
@@ -136,28 +141,32 @@ static void Chaos_BuildSettingRows(void)
 	}
 }
 
+// Where each editable setting is stored. The rows work on ints; these read and write the
+// field with its stored width.
+#define CHAOS_FIELD(member) {offsetof(struct ChaosSettings, member), sizeof(((struct ChaosSettings *)0)->member)}
+
+static const struct
+{
+	size_t offset;
+	size_t size;
+} s_chaosFields[CHAOS_SETTING_COUNT] = {
+	[CHAOS_SETTING_DURATION] = CHAOS_FIELD(durationSeconds),
+	[CHAOS_SETTING_TRIGGER] = CHAOS_FIELD(trigger),
+	[CHAOS_SETTING_INTERVAL] = CHAOS_FIELD(triggerIntervalSeconds),
+	[CHAOS_SETTING_COOLDOWN] = CHAOS_FIELD(cooldownSeconds),
+	[CHAOS_SETTING_DISTRIBUTION] = CHAOS_FIELD(distribution),
+};
+
 static int Chaos_SettingValue(enum ChaosSetting setting)
 {
-	const struct ChaosSettings *settings = &sdata->chaosSettings;
-	switch (setting)
+	u16 value = 0;
+
+	if (s_chaosFields[setting].size != 0)
 	{
-	case CHAOS_SETTING_DISTRIBUTION:
-		return settings->distribution;
-	case CHAOS_SETTING_DURATION:
-		return settings->durationSeconds;
-	case CHAOS_SETTING_TRIGGER:
-		return settings->trigger;
-	case CHAOS_SETTING_INTERVAL:
-		return settings->triggerIntervalSeconds;
-	case CHAOS_SETTING_COOLDOWN:
-		return settings->cooldownSeconds;
-	case CHAOS_SETTING_EFFECTS:
-	case CHAOS_SETTING_PLAYERS:
-	case CHAOS_SETTING_CONFIRM:
-	case CHAOS_SETTING_COUNT:
-	default:
-		return 0;
+		memcpy(&value, (const u8 *)&sdata->chaosSettings + s_chaosFields[setting].offset, s_chaosFields[setting].size);
 	}
+
+	return value;
 }
 
 // Shared row operations work on ints; commit only the changed field with its stored type.
@@ -175,40 +184,21 @@ static struct FullScreenMenu_Row Chaos_SettingSpec(enum ChaosSetting setting)
 static void Chaos_CommitSetting(enum ChaosSetting setting, int value)
 {
 	struct ChaosSettings *settings = &sdata->chaosSettings;
-	switch (setting)
+	const bool wasTimed = Chaos_TriggerIsTimed(settings->trigger);
+	const u16 stored = (u16)value;
+
+	memcpy((u8 *)settings + s_chaosFields[setting].offset, &stored, s_chaosFields[setting].size);
+
+	// A personal setup cannot keep the external trigger, which has no personal provider yet.
+	if (setting == CHAOS_SETTING_DISTRIBUTION && Chaos_SettingsArePersonal() && settings->trigger == CHAOS_TRIGGER_EXTERNAL)
 	{
-	case CHAOS_SETTING_DISTRIBUTION:
-		settings->distribution = (u8)value;
-		if (Chaos_SettingsArePersonal() && settings->trigger == CHAOS_TRIGGER_EXTERNAL)
-		{
-			settings->trigger = CHAOS_TRIGGER_INTERVAL;
-		}
-		break;
-	case CHAOS_SETTING_DURATION:
-		settings->durationSeconds = (u16)value;
-		break;
-	case CHAOS_SETTING_TRIGGER:
-	{
-		const bool wasTimed = Chaos_TriggerIsTimed(settings->trigger);
-		settings->trigger = (u8)value;
-		if (wasTimed != Chaos_TriggerIsTimed(settings->trigger))
-		{
-			Chaos_BuildSettingRows();
-		}
-		break;
+		settings->trigger = CHAOS_TRIGGER_INTERVAL;
 	}
-	case CHAOS_SETTING_INTERVAL:
-		settings->triggerIntervalSeconds = (u16)value;
-		break;
-	case CHAOS_SETTING_COOLDOWN:
-		settings->cooldownSeconds = (u8)value;
-		break;
-	case CHAOS_SETTING_EFFECTS:
-	case CHAOS_SETTING_PLAYERS:
-	case CHAOS_SETTING_CONFIRM:
-	case CHAOS_SETTING_COUNT:
-	default:
-		break;
+
+	// The interval row only exists for the timed triggers.
+	if (wasTimed != Chaos_TriggerIsTimed(settings->trigger))
+	{
+		Chaos_BuildSettingRows();
 	}
 }
 
@@ -321,21 +311,68 @@ static bool Chaos_EffectRowIsVisible(ChaosEffectId effect)
 	       (sdata->chaosMenu.returnMenu == NULL || sdata->chaosSettings.effects[effect]);
 }
 
-static ChaosEffectId Chaos_EffectForRow(int row)
+// The effects the page lists, in order. Returns how many there are.
+static int Chaos_VisibleEffects(ChaosEffectId effects[CHAOS_EFFECT_COUNT])
 {
+	int count = 0;
+
 	for (int id = 0; id < CHAOS_EFFECT_COUNT; id++)
 	{
-		if (!Chaos_EffectRowIsVisible((ChaosEffectId)id))
+		if (Chaos_EffectRowIsVisible((ChaosEffectId)id))
 		{
-			continue;
+			effects[count++] = (ChaosEffectId)id;
 		}
-		if (row == 0)
-		{
-			return (ChaosEffectId)id;
-		}
-		row--;
 	}
-	return CHAOS_EFFECT_NONE;
+
+	return count;
+}
+
+static ChaosEffectId Chaos_EffectForRow(int row)
+{
+	ChaosEffectId effects[CHAOS_EFFECT_COUNT];
+	const int count = Chaos_VisibleEffects(effects);
+
+	return row >= 0 && row < count ? effects[row] : CHAOS_EFFECT_NONE;
+}
+
+// The Players and Effects pages list one on/off entry per row; their values live in an array
+// and a bit mask, so they are read and written through these two.
+static const struct FullScreenMenu_Row s_chaosToggleRow = {.kind = FULLSCREEN_ROW_TOGGLE};
+
+static int Chaos_ListValue(enum ChaosPage page, int row)
+{
+	const struct ChaosSettings *settings = &sdata->chaosSettings;
+
+	if (page == CHAOS_PAGE_PLAYERS)
+	{
+		return !settings->disabledPlayers[row];
+	}
+
+	return ChaosEffect_IsEnabled(settings->effects, Chaos_EffectForRow(row));
+}
+
+static void Chaos_CommitListValue(enum ChaosPage page, int row, int value)
+{
+	struct ChaosSettings *settings = &sdata->chaosSettings;
+
+	if (page == CHAOS_PAGE_PLAYERS)
+	{
+		settings->disabledPlayers[row] = value == 0;
+	}
+	else if ((value != 0) != ChaosEffect_IsEnabled(settings->effects, Chaos_EffectForRow(row)))
+	{
+		ChaosEffect_Toggle(settings->effects, &settings->enabledCount, Chaos_EffectForRow(row));
+	}
+}
+
+static void Chaos_ToggleListEntry(enum ChaosPage page, int row)
+{
+	int value = Chaos_ListValue(page, row);
+
+	if (FullScreenMenu_RowChange(&s_chaosToggleRow, &value, 1))
+	{
+		Chaos_CommitListValue(page, row, value);
+	}
 }
 
 static void Chaos_DrawRow(const void *context, int row, int y, bool selected, uint32_t *ot)
@@ -345,7 +382,7 @@ static void Chaos_DrawRow(const void *context, int row, int y, bool selected, ui
 	if (sdata->chaosMenu.page == CHAOS_PAGE_PLAYERS)
 	{
 		FullScreenMenu_DrawRowLabel(LANG_GetString(LNG_PLAYER_1 + row), y, ot);
-		FullScreenMenu_DrawOnOff(!sdata->chaosSettings.disabledPlayers[row], y, ot);
+		FullScreenMenu_DrawRowValue(&s_chaosToggleRow, Chaos_ListValue(CHAOS_PAGE_PLAYERS, row), y, ot);
 	}
 	else if (sdata->chaosMenu.page == CHAOS_PAGE_EFFECTS)
 	{
@@ -353,39 +390,16 @@ static void Chaos_DrawRow(const void *context, int row, int y, bool selected, ui
 		FullScreenMenu_DrawRowLabel(LANG_GetString(LNG_EXPANDED_CHAOS_EFFECT_BASE + effect), y, ot);
 		if (sdata->chaosMenu.returnMenu == NULL)
 		{
-			FullScreenMenu_DrawOnOff(ChaosEffect_IsEnabled(sdata->chaosSettings.effects, effect), y, ot);
+			FullScreenMenu_DrawRowValue(&s_chaosToggleRow, Chaos_ListValue(CHAOS_PAGE_EFFECTS, row), y, ot);
 		}
 	}
 	else
 	{
 		const enum ChaosSetting setting = sdata->chaosMenu.visibleSettings[row];
-		struct FullScreenMenu_Row spec = s_chaosSettings[setting];
-		const char *choices[CHAOS_TRIGGER_COUNT];
-		if (setting == CHAOS_SETTING_TRIGGER)
-		{
-			for (int i = 0; i < CHAOS_TRIGGER_COUNT; i++)
-			{
-				choices[i] = LANG_GetString(s_chaosTriggerNames[i]);
-			}
-			spec.choices = choices;
-		}
-		else if (setting == CHAOS_SETTING_DISTRIBUTION)
-		{
-			choices[CHAOS_DISTRIBUTION_SHARED] = LANG_GetString(LNG_EXPANDED_CHAOS_SHARED);
-			choices[CHAOS_DISTRIBUTION_PER_PLAYER] = LANG_GetString(LNG_EXPANDED_CHAOS_PER_PLAYER);
-			spec.choices = choices;
-		}
 		const char *label = LANG_GetString(setting == CHAOS_SETTING_EFFECTS && sdata->chaosMenu.returnMenu != NULL
 		                                       ? LNG_EXPANDED_ACTIVE_EFFECTS : s_chaosSettingLabels[setting]);
-		if (setting == CHAOS_SETTING_CONFIRM && !Chaos_CanConfirm())
-		{
-			DecalFont_DrawLineOT((char *)label, FULLSCREEN_MENU_LABEL_X, y, FONT_SMALL, GRAY, ot);
-		}
-		else
-		{
-			FullScreenMenu_DrawRowLabel(label, y, ot);
-		}
-		FullScreenMenu_DrawRowValue(&spec, Chaos_SettingValue(setting), y, ot);
+		FullScreenMenu_DrawRowLabelEnabled(label, setting != CHAOS_SETTING_CONFIRM || Chaos_CanConfirm(), y, ot);
+		FullScreenMenu_DrawRowValue(&s_chaosSettings[setting], Chaos_SettingValue(setting), y, ot);
 	}
 }
 
@@ -399,34 +413,70 @@ static int Chaos_PageRowCount(const struct ChaosMenuState *state)
 	{
 		return state->numSettings;
 	}
-	int count = 0;
-	for (int id = 0; id < CHAOS_EFFECT_COUNT; id++)
+	ChaosEffectId effects[CHAOS_EFFECT_COUNT];
+
+	return Chaos_VisibleEffects(effects);
+}
+
+// What Confirm does on the selected row: flip a list entry, open a page, finish the setup or
+// move a setting on to its next value.
+static void Chaos_ActivateRow(struct ChaosMenuState *state, s16 *selected, bool *finish)
+{
+	if (state->page != CHAOS_PAGE_SETTINGS)
 	{
-		if (Chaos_EffectRowIsVisible((ChaosEffectId)id))
-		{
-			count++;
-		}
+		Chaos_ToggleListEntry(state->page, *selected);
+		return;
 	}
-	return count;
+
+	const enum ChaosSetting setting = state->visibleSettings[*selected];
+	switch (setting)
+	{
+	case CHAOS_SETTING_PLAYERS:
+		state->page = CHAOS_PAGE_PLAYERS;
+		*selected = 0;
+		break;
+	case CHAOS_SETTING_EFFECTS:
+		state->page = CHAOS_PAGE_EFFECTS;
+		*selected = 0;
+		break;
+	case CHAOS_SETTING_CONFIRM:
+		*finish = true;
+		break;
+	case CHAOS_SETTING_DURATION:
+	case CHAOS_SETTING_DISTRIBUTION:
+	case CHAOS_SETTING_TRIGGER:
+	case CHAOS_SETTING_INTERVAL:
+	case CHAOS_SETTING_COOLDOWN:
+		Chaos_ActivateSetting(setting);
+		break;
+	case CHAOS_SETTING_COUNT:
+		break;
+	}
+}
+
+// Back returns from a list page to the row that opened it. Reports whether it leaves the menu.
+static bool Chaos_Back(struct ChaosMenuState *state, s16 *selected)
+{
+	if (state->page == CHAOS_PAGE_SETTINGS)
+	{
+		return true;
+	}
+
+	*selected = state->page == CHAOS_PAGE_PLAYERS ? state->playersRow : state->effectsRow;
+	state->page = CHAOS_PAGE_SETTINGS;
+
+	return false;
 }
 
 static void MM_MenuProc_ChaosConfig(struct RectMenu *menu)
 {
 	struct GameTracker *gGT = sdata->gGT;
-	struct ChaosSettings *settings = &sdata->chaosSettings;
 	uint32_t *ot = gGT->backBuffer->otMem.uiOT;
-	struct GamepadBuffer *pad = &sdata->gGamepads->gamepad[0];
 	struct ChaosMenuState *state = &sdata->chaosMenu;
 	const bool readOnly = state->returnMenu != NULL;
-	struct GamepadBuffer pauseInput;
-	if (readOnly)
-	{
-		pauseInput = (struct GamepadBuffer){
-			.buttonsTapped = sdata->AnyPlayerTap,
-			.buttonsHeldCurrFrame = sdata->AnyPlayerHold,
-		};
-		pad = &pauseInput;
-	}
+	// From pause, any player's buttons drive the viewer.
+	struct GamepadBuffer anyPlayer = {.buttonsTapped = sdata->AnyPlayerTap, .buttonsHeldCurrFrame = sdata->AnyPlayerHold};
+	struct GamepadBuffer *pad = readOnly ? &anyPlayer : &sdata->gGamepads->gamepad[0];
 	s16 selected = menu->rowSelected;
 	bool leave = false;
 	bool finish = false;
@@ -457,55 +507,13 @@ static void MM_MenuProc_ChaosConfig(struct RectMenu *menu)
 	if (sideToggle || ((pad->buttonsTapped & (BTN_CROSS | BTN_CIRCLE)) != 0 && (!readOnly || effectsAction || playersAction) && !confirmDisabled))
 	{
 		FullScreenMenu_PlayChoiceSound((u32)pad->buttonsTapped);
-		if (state->page == CHAOS_PAGE_PLAYERS)
-		{
-			settings->disabledPlayers[selected] = !settings->disabledPlayers[selected];
-		}
-		else if (state->page == CHAOS_PAGE_EFFECTS)
-		{
-			ChaosEffect_Toggle(settings->effects, &settings->enabledCount,
-			                   Chaos_EffectForRow(selected));
-		}
-		else
-		{
-			switch (state->visibleSettings[selected])
-			{
-			case CHAOS_SETTING_PLAYERS:
-				state->page = CHAOS_PAGE_PLAYERS;
-				selected = 0;
-				break;
-			case CHAOS_SETTING_EFFECTS:
-				state->page = CHAOS_PAGE_EFFECTS;
-				selected = 0;
-				break;
-			case CHAOS_SETTING_CONFIRM:
-				finish = true;
-				break;
-			case CHAOS_SETTING_DURATION:
-			case CHAOS_SETTING_DISTRIBUTION:
-			case CHAOS_SETTING_TRIGGER:
-			case CHAOS_SETTING_INTERVAL:
-			case CHAOS_SETTING_COOLDOWN:
-				Chaos_ActivateSetting(state->visibleSettings[selected]);
-				break;
-			case CHAOS_SETTING_COUNT:
-				break;
-			}
-		}
+		Chaos_ActivateRow(state, &selected, &finish);
 	}
 
 	if ((pad->buttonsTapped & BTN_TRIANGLE) != 0)
 	{
 		OtherFX_Play(2, 1);
-		if (state->page != CHAOS_PAGE_SETTINGS)
-		{
-			selected = state->page == CHAOS_PAGE_PLAYERS ? state->playersRow : state->effectsRow;
-			state->page = CHAOS_PAGE_SETTINGS;
-		}
-		else
-		{
-			leave = true;
-		}
+		leave = Chaos_Back(state, &selected);
 	}
 	if (readOnly && (pad->buttonsTapped & (BTN_START | BTN_SQUARE_one)) != 0)
 	{

@@ -291,14 +291,8 @@ static void Config_DrawRow(const void *context, int row, int y, bool selected, u
 {
 	const ConfigEntry *entries = context;
 	(void)selected;
-	if (entries[row].valuePtr == &g_config.retailTextPriority && !Config_CanEdit(&entries[row]))
-	{
-		DecalFont_DrawLineOT((char *)Config_EntryLabel(&entries[row]), FULLSCREEN_MENU_LABEL_X, y, FONT_SMALL, GRAY, ot);
-	}
-	else
-	{
-		FullScreenMenu_DrawRowLabel(Config_EntryLabel(&entries[row]), y, ot);
-	}
+	const bool greyed = entries[row].valuePtr == &g_config.retailTextPriority && !Config_CanEdit(&entries[row]);
+	FullScreenMenu_DrawRowLabelEnabled(Config_EntryLabel(&entries[row]), !greyed, y, ot);
 	Config_DrawValue(&entries[row], y, ot);
 }
 

@@ -125,6 +125,12 @@ static void FullScreenMenu_DrawRowLabel(const char *label, int y, uint32_t *ot)
 	DecalFont_DrawLineOT((char *)label, FULLSCREEN_MENU_LABEL_X, y, FONT_SMALL, ORANGE, ot);
 }
 
+// A row that cannot be used right now has its label greyed out.
+static inline void FullScreenMenu_DrawRowLabelEnabled(const char *label, bool enabled, int y, uint32_t *ot)
+{
+	DecalFont_DrawLineOT((char *)label, FULLSCREEN_MENU_LABEL_X, y, FONT_SMALL, enabled ? ORANGE : GRAY, ot);
+}
+
 // ================= option rows: for menus that edit settings =================
 
 // ================= value column =================
@@ -182,23 +188,6 @@ static inline void FullScreenMenu_DrawPercentColored(int percent, int y, int col
 static inline void FullScreenMenu_DrawPercent(int percent, int y, uint32_t *ot)
 {
 	FullScreenMenu_DrawPercentColored(percent, y, WHITE, ot);
-}
-
-// One name out of a list, drawn where its value goes. A value outside the list falls back
-// to the first name, so a setting restored from a file cannot leave its row blank.
-static const char *FullScreenMenu_ChoiceName(const char *const *choices, int count, int value)
-{
-	if ((choices == NULL) || (count <= 0))
-	{
-		return "";
-	}
-
-	if ((value < 0) || (value >= count))
-	{
-		return choices[0];
-	}
-
-	return choices[value];
 }
 
 // A held button repeats after a short delay, so one press moves a single step and holding
@@ -487,7 +476,7 @@ struct FullScreenMenu_Row
 {
 	const char *label;
 	enum FullScreenMenu_RowKind kind;
-	const char *const *choices; // FULLSCREEN_ROW_CHOICE names
+	const int *choiceLabels;    // FULLSCREEN_ROW_CHOICE text IDs, one per choice
 	int numChoices;             // FULLSCREEN_ROW_CHOICE
 	int min;                    // FULLSCREEN_ROW_STEP
 	int max;                    // FULLSCREEN_ROW_STEP
@@ -504,8 +493,16 @@ static inline void FullScreenMenu_DrawRowValue(const struct FullScreenMenu_Row *
 		break;
 
 	case FULLSCREEN_ROW_CHOICE:
-		FullScreenMenu_DrawValueText(FullScreenMenu_ChoiceName(row->choices, row->numChoices, value), y, ot);
+	{
+		// A value outside the list shows the first name, so a setting restored from a file cannot leave its row blank.
+		const bool inList = value >= 0 && value < row->numChoices;
+
+		if (row->choiceLabels != NULL && row->numChoices > 0)
+		{
+			FullScreenMenu_DrawValueText(LANG_GetString(row->choiceLabels[inList ? value : 0]), y, ot);
+		}
 		break;
+	}
 
 	case FULLSCREEN_ROW_STEP:
 		FullScreenMenu_DrawValueWithSuffix(value, row->suffix, y, ot);

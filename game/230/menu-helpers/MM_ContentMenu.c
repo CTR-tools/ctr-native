@@ -13,11 +13,6 @@ static inline int ContentMenu_BeginTextEdit(const char *value, size_t capacity)
 	return editing;
 }
 
-static inline void ContentMenu_DrawLabel(const char *label, bool enabled, int y, u32 *ot)
-{
-	DecalFont_DrawLineOT((char *)label, FULLSCREEN_MENU_LABEL_X, y, FONT_SMALL, enabled ? ORANGE : GRAY, ot);
-}
-
 static inline void ContentMenu_DrawMetadata(const char *label, const char *value, int x, int width, int y, u32 *ot)
 {
 	char text[512], safe[512];

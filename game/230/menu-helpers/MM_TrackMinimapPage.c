@@ -117,7 +117,7 @@ static void TrackMinimapPage_DrawRow(const void *context, int row, int y, bool s
 	    LNG_EXPANDED_TRACKS_BACK};
 	static const int choices[NATIVE_TRACK_MAP_CHOICES] = {LNG_EXPANDED_TRACKS_MINIMAP_ORIGINAL, LNG_EXPANDED_TRACKS_MINIMAP_DETAILED,
 	    LNG_EXPANDED_TRACKS_MINIMAP_SIMPLE};
-	ContentMenu_DrawLabel(LANG_GetString(labels[row]), true, y, ot);
+	FullScreenMenu_DrawRowLabelEnabled(LANG_GetString(labels[row]), true, y, ot);
 	if (row == TRACK_MINIMAP_ROW_STYLE)
 	{
 		bool none = s_trackMinimapPage.choice == NATIVE_TRACK_MAP_ORIGINAL && !s_trackMinimapPage.hasOriginal;

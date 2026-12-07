@@ -161,7 +161,7 @@ static void CharacterColor_DrawRow(const void *context, int row, int y, bool sel
 	const struct CharacterColorMenu *menu = context;
 	static const int labels[CHARACTER_COLOR_MENU_ROWS] = {LNG_EXPANDED_CHARACTERS_COLOR_RED, LNG_EXPANDED_CHARACTERS_COLOR_GREEN,
 	    LNG_EXPANDED_CHARACTERS_COLOR_BLUE, LNG_EXPANDED_CHARACTERS_COLOR_HEX, LNG_EXPANDED_RESTORE_DEFAULTS};
-	ContentMenu_DrawLabel(LANG_GetString(labels[row]), true, y, ot);
+	FullScreenMenu_DrawRowLabelEnabled(LANG_GetString(labels[row]), true, y, ot);
 	if (row < CHARACTER_COLOR_MENU_CHANNELS)
 	{
 		char value[8];
