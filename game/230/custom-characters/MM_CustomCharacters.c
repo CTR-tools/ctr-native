@@ -181,7 +181,7 @@ static void CustomCharacters_UpdateList(struct RectMenu *menu, struct GamepadBuf
 		FullScreenMenu_DrawMessage(LANG_GetString(LNG_EXPANDED_CHARACTERS_AVAILABLE), LANG_GetString(LNG_EXPANDED_CHARACTERS_NONE_INSTALLED), gGT, ot);
 		return;
 	}
-	struct FullScreenMenu_Scroll scroll = {0};
+	struct FullScreenMenu_Scroll scroll = FullScreenMenu_GroupedScroll(CUSTOM_CHARACTERS_LIST_ITEM_HEIGHT);
 	FullScreenMenu_NavScroll(pad, &scroll, &menu->rowSelected, count);
 	const struct NativeCharacterMetadata *entry = NativeCharacterLibrary_Get((size_t)menu->rowSelected);
 	if (entry != NULL && FullScreenMenu_Confirm((u32)pad->buttonsTapped))

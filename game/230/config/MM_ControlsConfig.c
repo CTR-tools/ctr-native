@@ -652,6 +652,15 @@ static void Controls_HandleInput(struct RectMenu *menu, u32 tapped, u32 held, in
 	{
 		Controls_MoveSelection(menu, 1);
 	}
+	else if ((tapped & (BTN_L2 | BTN_R2)) != 0)
+	{
+		const int direction = (tapped & BTN_R2) != 0 ? 1 : -1;
+
+		if (FullScreenMenu_MovePage(&s_scroll, &menu->rowSelected, direction, s_rowCount))
+		{
+			OtherFX_Play(0, 1);
+		}
+	}
 
 	// Left/Right and Cross all open the picker on the device row, so the choices
 	// are visible before anything changes.

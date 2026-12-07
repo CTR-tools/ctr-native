@@ -247,6 +247,19 @@ static int FullScreenMenu_ScrollLimit(const struct FullScreenMenu_Scroll *scroll
 	return scroll->visibleRows > 0 ? scroll->visibleRows : FULLSCREEN_MENU_MAX_VISIBLE_ROWS;
 }
 
+// Items a grouped list shows at once, when each item is `itemHeight` pixels tall.
+static int FullScreenMenu_GroupedPageItems(int itemHeight)
+{
+	const int items = FULLSCREEN_MENU_MAX_VISIBLE_ROWS * FULLSCREEN_MENU_ROW_SPACING / itemHeight;
+	return items > 0 ? items : 1;
+}
+
+// Navigation state for a grouped list, so page jumps match the items it shows.
+static struct FullScreenMenu_Scroll FullScreenMenu_GroupedScroll(int itemHeight)
+{
+	return (struct FullScreenMenu_Scroll){.visibleRows = FullScreenMenu_GroupedPageItems(itemHeight)};
+}
+
 // Rows the list shows at once, which also size its frame.
 static int FullScreenMenu_ScrollRows(const struct FullScreenMenu_Scroll *scroll, int numRows)
 {
@@ -366,6 +379,29 @@ static int FullScreenMenu_MoveRow(struct FullScreenMenu_Scroll *scroll, int sele
 	return selected;
 }
 
+// Moves the selection by one page, stopping at either end instead of wrapping, and follows
+// it with the scroll. Reports whether the selection moved.
+static bool FullScreenMenu_MovePage(struct FullScreenMenu_Scroll *scroll, s16 *selected, int direction, int numRows)
+{
+	const int before = *selected;
+	int target = before + direction * FullScreenMenu_ScrollLimit(scroll);
+
+	if (target > numRows - 1)
+	{
+		target = numRows - 1;
+	}
+
+	if (target < 0)
+	{
+		target = 0;
+	}
+
+	*selected = (s16)target;
+	scroll->offset = FullScreenMenu_ScrollOffsetFor(scroll, target, numRows);
+
+	return target != before;
+}
+
 // ================= settings list =================
 //
 // Row metadata and value operations, independent of how a screen stores its settings.
@@ -481,6 +517,16 @@ static void FullScreenMenu_NavTapped(u32 buttons, struct FullScreenMenu_Scroll *
 	{
 		*selected = (s16)FullScreenMenu_MoveRow(scroll, *selected, 1, numRows);
 		OtherFX_Play(0, 1);
+	}
+
+	if ((buttons & (BTN_L2 | BTN_R2)) != 0)
+	{
+		const int direction = (buttons & BTN_R2) != 0 ? 1 : -1;
+
+		if (FullScreenMenu_MovePage(scroll, selected, direction, numRows))
+		{
+			OtherFX_Play(0, 1);
+		}
 	}
 }
 
@@ -662,7 +708,7 @@ static inline void FullScreenMenu_DrawGroupedScreenSized(const char *title, int 
                                                     FullScreenMenu_DrawRow drawRow, const void *context,
                                                     struct GameTracker *gGT, uint32_t *ot)
 {
-	int visibleItems = FULLSCREEN_MENU_MAX_VISIBLE_ROWS * FULLSCREEN_MENU_ROW_SPACING / itemHeight;
+	int visibleItems = FullScreenMenu_GroupedPageItems(itemHeight);
 	if (visibleItems > numItems) { visibleItems = numItems; }
 	int first = selected >= visibleItems ? selected - visibleItems + 1 : 0;
 	int visibleRows = (visibleItems * itemHeight + FULLSCREEN_MENU_ROW_SPACING - 1) / FULLSCREEN_MENU_ROW_SPACING;

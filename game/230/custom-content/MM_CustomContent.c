@@ -172,7 +172,8 @@ static void CustomTracks_DrawAvailable(struct RectMenu *menu, struct GamepadBuff
 		FullScreenMenu_DrawMessage(LANG_GetString(LNG_EXPANDED_TRACKS_AVAILABLE), LANG_GetString(LNG_EXPANDED_TRACKS_NONE_IMPORTED), gGT, ot);
 		return;
 	}
-	FullScreenMenu_NavScroll(pad, &s_customContentScroll, &menu->rowSelected, count);
+	struct FullScreenMenu_Scroll scroll = FullScreenMenu_GroupedScroll(CUSTOM_TRACKS_BASE_ROWS * FULLSCREEN_MENU_ROW_SPACING);
+	FullScreenMenu_NavScroll(pad, &scroll, &menu->rowSelected, count);
 	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE + menu->rowSelected);
 	FullScreenMenu_DrawGroupedScreen(LANG_GetString(LNG_EXPANDED_TRACKS_AVAILABLE), CUSTOM_TRACKS_BASE_ROWS, count,
 	                                 menu->rowSelected, CustomTracks_DrawRow, registry, gGT, ot);
