@@ -63,12 +63,6 @@ void MM_CharacterColor_Close(struct CharacterColorMenu *menu)
 	menu->editing = 0;
 }
 
-// A tap steps at once; a button held past the delay repeats like any other held value.
-static bool CharacterColor_StepDue(u32 tapped, u32 held, u32 button)
-{
-	return (tapped & button) != 0 || FullScreenMenu_HeldRepeat(held, button) != 0;
-}
-
 static void CharacterColor_UpdateSlider(struct CharacterColorMenu *menu, u32 tapped, u32 held)
 {
 	static const struct
@@ -80,8 +74,8 @@ static void CharacterColor_UpdateSlider(struct CharacterColorMenu *menu, u32 tap
 	             {BTN_L1, -1, CHARACTER_COLOR_COARSE_STEP}, {BTN_R1, 1, CHARACTER_COLOR_COARSE_STEP}};
 	for (size_t i = 0; i < len(steps); i++)
 	{
-		if (CharacterColor_StepDue(tapped, held, steps[i].button) &&
-		    FullScreenMenu_OptionStep(&menu->channel[menu->row], steps[i].direction, 0, CHARACTER_COLOR_CHANNEL_MAX, steps[i].step))
+		if (FullScreenMenu_OptionStepButton(&menu->channel[menu->row], tapped, held, steps[i].button, steps[i].direction,
+		                                    0, CHARACTER_COLOR_CHANNEL_MAX, steps[i].step))
 		{
 			menu->changed = true;
 		}

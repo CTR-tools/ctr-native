@@ -1842,7 +1842,7 @@ int main(void)
 {
 	// Other unity-build menus use these shared helpers; this suite tests Config only.
 	(void)FullScreenMenu_RowActivate;
-	(void)FullScreenMenu_RowStep;
+	(void)FullScreenMenu_RowAdjust;
 	(void)FullScreenMenu_DrawRowValue;
 	sdata->gGT = &s_tracker;
 	s_initialConfig = g_config;

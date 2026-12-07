@@ -202,21 +202,6 @@ b32 MM_ConfigMenu_IsActive(void)
 	return sdata->ptrActiveMenu == &g_configMenu;
 }
 
-static void Config_UpdateSlider(const struct GamepadBuffer *pad, int *value,
-                                const int min, const int max, const int step)
-{
-	for (int direction = -1; direction <= 1; direction += 2)
-	{
-		if (FullScreenMenu_OptionStepDue(pad->buttonsTapped, pad->buttonsHeldCurrFrame, direction))
-		{
-			if (FullScreenMenu_OptionStep(value, direction, min, max, step))
-			{
-				OtherFX_Play(0, 1);
-			}
-		}
-	}
-}
-
 static bool Config_CanEdit(const ConfigEntry *entry)
 {
 	if (entry->valuePtr == &g_config.retailTextPriority && !NativeLanguageDisc_HasAnyText())
@@ -537,7 +522,7 @@ static void MM_MenuProc_Config(struct RectMenu *menu)
 
 			if (e->type == CFG_INT)
 			{
-				Config_UpdateSlider(pad, (int *)e->valuePtr, e->min, e->max, e->step);
+				FullScreenMenu_OptionAdjust((int *)e->valuePtr, (u32)pad->buttonsTapped, (u32)pad->buttonsHeldCurrFrame, e->min, e->max, e->step);
 			}
 		}
 

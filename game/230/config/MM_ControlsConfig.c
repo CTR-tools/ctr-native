@@ -345,21 +345,12 @@ static void Controls_AdjustDeadzone(int device, int tapped, int held)
 		return;
 	}
 
-	for (int direction = -1; direction <= 1; direction += 2)
+	int value = NativeControls_GetDeadzone(device);
+
+	if (FullScreenMenu_OptionAdjust(&value, (u32)tapped, (u32)held, NATIVE_CONTROLS_DEADZONE_MIN,
+	                                NATIVE_CONTROLS_DEADZONE_MAX, NATIVE_CONTROLS_DEADZONE_STEP))
 	{
-		if (!FullScreenMenu_OptionStepDue(tapped, held, direction))
-		{
-			continue;
-		}
-
-		int value = NativeControls_GetDeadzone(device);
-
-		if (FullScreenMenu_OptionStep(&value, direction, NATIVE_CONTROLS_DEADZONE_MIN, NATIVE_CONTROLS_DEADZONE_MAX,
-		                      NATIVE_CONTROLS_DEADZONE_STEP))
-		{
-			NativeControls_SetDeadzone(device, value);
-			OtherFX_Play(1, 1);
-		}
+		NativeControls_SetDeadzone(device, value);
 	}
 }
 

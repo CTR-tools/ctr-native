@@ -343,7 +343,7 @@ static void TestScroll(void)
 int main(void)
 {
 	(void)FullScreenMenu_RowActivate;
-	(void)FullScreenMenu_RowStep;
+	(void)FullScreenMenu_RowAdjust;
 	(void)FullScreenMenu_DrawRowValue;
 	(void)FullScreenMenu_DrawScreen;
 	(void)FullScreenMenu_NavScroll;

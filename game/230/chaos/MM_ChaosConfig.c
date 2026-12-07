@@ -161,7 +161,7 @@ static int Chaos_SettingValue(enum ChaosSetting setting)
 }
 
 // Shared row operations work on ints; commit only the changed field with its stored type.
-static void Chaos_EditSetting(enum ChaosSetting setting, int direction)
+static struct FullScreenMenu_Row Chaos_SettingSpec(enum ChaosSetting setting)
 {
 	struct FullScreenMenu_Row spec = s_chaosSettings[setting];
 	// External is the final choice and has no personal provider yet.
@@ -169,15 +169,11 @@ static void Chaos_EditSetting(enum ChaosSetting setting, int direction)
 	{
 		spec.numChoices = CHAOS_TRIGGER_EXTERNAL;
 	}
-	int value = Chaos_SettingValue(setting);
-	const bool changed = direction == 0
-	                         ? FullScreenMenu_RowActivate(&spec, &value)
-	                         : FullScreenMenu_RowStep(&spec, &value, direction);
-	if (!changed)
-	{
-		return;
-	}
+	return spec;
+}
 
+static void Chaos_CommitSetting(enum ChaosSetting setting, int value)
+{
 	struct ChaosSettings *settings = &sdata->chaosSettings;
 	switch (setting)
 	{
@@ -213,6 +209,30 @@ static void Chaos_EditSetting(enum ChaosSetting setting, int direction)
 	case CHAOS_SETTING_COUNT:
 	default:
 		break;
+	}
+}
+
+// What the confirm button does to a setting.
+static void Chaos_ActivateSetting(enum ChaosSetting setting)
+{
+	const struct FullScreenMenu_Row spec = Chaos_SettingSpec(setting);
+	int value = Chaos_SettingValue(setting);
+
+	if (FullScreenMenu_RowActivate(&spec, &value))
+	{
+		Chaos_CommitSetting(setting, value);
+	}
+}
+
+// What the directions do to a setting.
+static void Chaos_AdjustSetting(enum ChaosSetting setting, u32 tapped, u32 held)
+{
+	const struct FullScreenMenu_Row spec = Chaos_SettingSpec(setting);
+	int value = Chaos_SettingValue(setting);
+
+	if (FullScreenMenu_RowAdjust(&spec, &value, tapped, held))
+	{
+		Chaos_CommitSetting(setting, value);
 	}
 }
 
@@ -420,13 +440,7 @@ static void MM_MenuProc_ChaosConfig(struct RectMenu *menu)
 	}
 	if (!readOnly && state->page == CHAOS_PAGE_SETTINGS)
 	{
-		for (int direction = -1; direction <= 1; direction += 2)
-		{
-			if (FullScreenMenu_OptionStepDue(pad->buttonsTapped, pad->buttonsHeldCurrFrame, direction))
-			{
-				Chaos_EditSetting(state->visibleSettings[selected], direction);
-			}
-		}
+		Chaos_AdjustSetting(state->visibleSettings[selected], (u32)pad->buttonsTapped, (u32)pad->buttonsHeldCurrFrame);
 	}
 
 	const bool effectsAction = state->page == CHAOS_PAGE_SETTINGS && state->visibleSettings[selected] == CHAOS_SETTING_EFFECTS;
@@ -469,7 +483,7 @@ static void MM_MenuProc_ChaosConfig(struct RectMenu *menu)
 			case CHAOS_SETTING_TRIGGER:
 			case CHAOS_SETTING_INTERVAL:
 			case CHAOS_SETTING_COOLDOWN:
-				Chaos_EditSetting(state->visibleSettings[selected], 0);
+				Chaos_ActivateSetting(state->visibleSettings[selected]);
 				break;
 			case CHAOS_SETTING_COUNT:
 				break;

@@ -234,14 +234,6 @@ static u32 FullScreenMenu_HeldRepeat(u32 held, u32 mask)
 	return s_heldButtons & mask;
 }
 
-// True when a direction was tapped, or held long enough to repeat, this frame.
-static inline bool FullScreenMenu_OptionStepDue(int tapped, int held, int direction)
-{
-	const u32 button = (direction < 0) ? BTN_LEFT : BTN_RIGHT;
-
-	return (((u32)tapped | FullScreenMenu_HeldRepeat((u32)held, button)) & button) != 0;
-}
-
 // Applies one clamped step. Reports whether the value moved, so a caller can commit only
 // on a real change instead of once per frame while a direction is held.
 static bool FullScreenMenu_OptionStep(int *value, int direction, int min, int max, int step)
@@ -263,6 +255,35 @@ static bool FullScreenMenu_OptionStep(int *value, int direction, int min, int ma
 	return *value != before;
 }
 
+// The sound of moving the cursor, also made by a value that steps.
+static inline void FullScreenMenu_PlayMoveSound(void)
+{
+	OtherFX_Play(0, 1);
+}
+
+// Steps a value when `button` was tapped, or held long enough to repeat, this frame, and
+// makes the move sound when it moved. Reports whether the value moved.
+static bool FullScreenMenu_OptionStepButton(int *value, u32 tapped, u32 held, u32 button, int direction,
+                                            int min, int max, int step)
+{
+	if (((tapped | FullScreenMenu_HeldRepeat(held, button)) & button) == 0 ||
+	    !FullScreenMenu_OptionStep(value, direction, min, max, step))
+	{
+		return false;
+	}
+
+	FullScreenMenu_PlayMoveSound();
+
+	return true;
+}
+
+// Left and Right step a value down and up. Reports whether it moved.
+static bool FullScreenMenu_OptionAdjust(int *value, u32 tapped, u32 held, int min, int max, int step)
+{
+	return FullScreenMenu_OptionStepButton(value, tapped, held, BTN_LEFT, -1, min, max, step) ||
+	       FullScreenMenu_OptionStepButton(value, tapped, held, BTN_RIGHT, 1, min, max, step);
+}
+
 // ================= shared list navigation =================
 
 static int FullScreenMenu_ScrollLimit(const struct FullScreenMenu_Scroll *scroll)
@@ -278,7 +299,7 @@ static int FullScreenMenu_GroupedPageItems(int itemHeight)
 }
 
 // Navigation state for a grouped list, so page jumps match the items it shows.
-static struct FullScreenMenu_Scroll FullScreenMenu_GroupedScroll(int itemHeight)
+static inline struct FullScreenMenu_Scroll FullScreenMenu_GroupedScroll(int itemHeight)
 {
 	return (struct FullScreenMenu_Scroll){.visibleRows = FullScreenMenu_GroupedPageItems(itemHeight)};
 }
@@ -471,18 +492,18 @@ static inline void FullScreenMenu_DrawRowValue(const struct FullScreenMenu_Row *
 	}
 }
 
-// What a direction does to a row. Only a row with a range to move within answers one, which
+// What the directions do to a row. Only a row with a range to move within answers them, which
 // is what the options menu does with its sliders: a choice and a toggle are changed by the
 // confirm button and not by the directions, so a held direction cannot run them. Reports
 // whether the value moved.
-static inline bool FullScreenMenu_RowStep(const struct FullScreenMenu_Row *row, int *value, int direction)
+static inline bool FullScreenMenu_RowAdjust(const struct FullScreenMenu_Row *row, int *value, u32 tapped, u32 held)
 {
 	if (row->kind != FULLSCREEN_ROW_STEP)
 	{
 		return false;
 	}
 
-	return FullScreenMenu_OptionStep(value, direction, row->min, row->max, row->step);
+	return FullScreenMenu_OptionAdjust(value, tapped, held, row->min, row->max, row->step);
 }
 
 // What the confirm button does to a row that holds a value: a toggle flips and a choice
@@ -541,13 +562,13 @@ static void FullScreenMenu_NavTapped(u32 buttons, struct FullScreenMenu_Scroll *
 	if ((buttons & BTN_UP) != 0)
 	{
 		*selected = (s16)FullScreenMenu_MoveRow(scroll, *selected, -1, numRows);
-		OtherFX_Play(0, 1);
+		FullScreenMenu_PlayMoveSound();
 	}
 
 	if ((buttons & BTN_DOWN) != 0)
 	{
 		*selected = (s16)FullScreenMenu_MoveRow(scroll, *selected, 1, numRows);
-		OtherFX_Play(0, 1);
+		FullScreenMenu_PlayMoveSound();
 	}
 
 	if ((buttons & (BTN_L2 | BTN_R2)) != 0)
@@ -556,7 +577,7 @@ static void FullScreenMenu_NavTapped(u32 buttons, struct FullScreenMenu_Scroll *
 
 		if (FullScreenMenu_MovePage(scroll, selected, direction, numRows))
 		{
-			OtherFX_Play(0, 1);
+			FullScreenMenu_PlayMoveSound();
 		}
 	}
 }
