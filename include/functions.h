@@ -45,6 +45,16 @@ void CDSYS_XAPauseForce(void);
 void CDSYS_XAPauseAtEnd(void);
 
 struct MetaDataMODEL *COLL_LevModelMeta(u32 id);
+// 3P/4P split-screen uses reduced detail unless the level is loaded at full detail.
+static inline bool GAME_IsReducedDetailSplitScreen(void)
+{
+	return GAME_TRACKER->numPlyrCurrGame > 2 && !sdata->highDetailSplitScreenLevel;
+}
+
+static inline CollSearchFlags COLL_SearchLodFlag(void)
+{
+	return GAME_IsReducedDetailSplitScreen() ? 0 : COLL_SEARCH_HIGH_LOD;
+}
 void COLL_SearchBSP_CallbackQUADBLK(const SVec3 *top, const SVec3 *bottom, struct ScratchpadStruct *sps, s32 hitRadius);
 void COLL_SearchBSP_CallbackPARAM(struct BSP *root, struct BoundingBox *bbox, CollBspLeafCallback callback, struct ScratchpadStruct *sps);
 

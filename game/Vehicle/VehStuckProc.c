@@ -81,11 +81,7 @@ static inline void VehStuckProc_MaskGrab_SearchBsp(struct Driver *d, struct Scra
 	sps->Input1.pos.y = (s16)CTR_MipsSubLo(CTR_MipsSra(d->posCurr.y, FRACTIONAL_BITS_8), VEH_STUCK_MASK_BSP_PROBE_HEIGHT);
 	sps->Input1.pos.z = (s16)CTR_MipsSra(d->posCurr.z, FRACTIONAL_BITS_8);
 
-	sps->Union.QuadBlockColl.searchFlags = 0;
-	if (GAME_TRACKER->numPlyrCurrGame < 3 || sdata->highDetailSplitScreenLevel)
-	{
-		sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_HIGH_LOD;
-	}
+	sps->Union.QuadBlockColl.searchFlags = COLL_SearchLodFlag();
 
 	sps->boolDidTouchQuadblock = 0;
 	sps->numTrianglesTested = 0;

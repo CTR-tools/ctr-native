@@ -217,7 +217,7 @@ static inline void RB_Burst_SetPosition(struct Instance *inst, struct Instance *
 	inst->matrix.t[2] = weaponInst->matrix.t[2];
 
 	// Smaller effects leave more of each split-screen view visible.
-	if (GAME_TRACKER->numPlyrCurrGame > 2)
+	if (GAME_IsReducedDetailSplitScreen())
 	{
 		inst->scale.x >>= 1;
 		inst->scale.y >>= 1;

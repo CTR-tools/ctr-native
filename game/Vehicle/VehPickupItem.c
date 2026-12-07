@@ -85,7 +85,6 @@ enum
 	MINE_PARENT_SAFETY_FRAMES = 10,
 	MINE_COLL_PROBE_TOP_Y_OFFSET = -400,
 	MINE_COLL_PROBE_BOTTOM_Y_OFFSET = 64,
-	MINE_COLL_SEARCH_PLAYER_THRESHOLD = 3,
 	MINE_COLL_CALLBACK_FLAGS = 0x40,
 	MINE_COLL_SCRATCH_OFFSET = 0x108,
 	MINE_HITBOX_FRUIT_MODEL = PU_FRUIT_CRATE,
@@ -1053,13 +1052,9 @@ static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flag
 			CTR_PSX_KEEP_VALUE(probeBottomZ);
 			sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND;
 			sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
-			sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES;
+			sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SearchLodFlag();
 			mineProbeBottom.z = (s16)probeBottomZ;
-			// Full-detail levels also need their high-LOD ground normals in 3P/4P.
-			if (gameTracker->numPlyrCurrGame < MINE_COLL_SEARCH_PLAYER_THRESHOLD || sdata->highDetailSplitScreenLevel)
-			{
-				sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_HIGH_LOD;
-			}
+
 		}
 		sps->ptr_mesh_info = GAME_TRACKER->level1->ptr_mesh_info;
 		COLL_SearchBSP_CallbackQUADBLK(&shootScratch.mineProbeTop, &mineProbeBottom, sps, MINE_COLL_CALLBACK_FLAGS);
@@ -1242,12 +1237,9 @@ static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flag
 			CTR_PSX_KEEP_VALUE(probeBottomZ);
 			sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND;
 			sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
-			sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES;
+			sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SearchLodFlag();
 			beakerProbeBottom.z = (s16)probeBottomZ;
-			if (gameTracker->numPlyrCurrGame < MINE_COLL_SEARCH_PLAYER_THRESHOLD || sdata->highDetailSplitScreenLevel)
-			{
-				sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_HIGH_LOD;
-			}
+
 		}
 		sps->ptr_mesh_info = GAME_TRACKER->level1->ptr_mesh_info;
 		COLL_SearchBSP_CallbackQUADBLK(&beakerProbeTop, &beakerProbeBottom, sps, MINE_COLL_CALLBACK_FLAGS);
