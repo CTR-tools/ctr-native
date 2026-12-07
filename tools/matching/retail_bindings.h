@@ -35,8 +35,6 @@
 #define RETAIL_LOAD_PREFIX_GARAGE_ASM_NAME                   "s_garage"
 #define RETAIL_LOAD_DRIVER_CALLBACK_ASM_NAME                 "LOAD_Callback_DriverModels"
 #define RETAIL_LOAD_DRIVER_CALLBACK_LOW                      0x1b00
-#define RETAIL_LOAD_PATCH_MEMORY_ASM_NAME                    "rdata+4552"
-#define RETAIL_LOAD_PATCH_MEMORY_LOW                         4552
 
 // NOTE(aalhendi): A per-unit CPU address avoids a live symbolic HIGH temporary
 // across packet allocations; its type and storage remain the canonical GT slot.
@@ -66,7 +64,6 @@
 #define GAME_2P_AI_SETS                                      ctr_2pAiSets
 #define GAME_OVERLAY_CALLBACKS                               ctr_overlayCallbacks
 #define GAME_LEVEL_METADATA                                  ctr_levelMetadata
-#define GAME_RDATA_NAME(name)                                ctr_retail_##name
 #define GAME_DATA_NAME(name)                                 ctr_data_##name
 #define GAME_PRIM_MEM_SIZES_1P                               ctr_primMemSizes1P
 #define GAME_PRIM_MEM_SIZES_2P                               ctr_primMemSizes2P
@@ -85,13 +82,7 @@
 // NOTE(aalhendi): Count is at 2048($gp); keep that ABI displacement out of game source.
 #define GAME_AUDIO_BANK_COUNT_LOAD_AFTER(result, dependency) CTR_PSX_LOAD_GP_UNSIGNED_BYTE_AFTER(result, 2048, numAudioBanks, dependency)
 
-#define GAME_HOWL_SAMPLE_BLOCK_NAME                          ctr_howlLoadSampleBlockName
-
 // Consolidated resident matching bindings.
-// --- bots-init-difficulty/retail_symbols.h ---
-// NOTE(aalhendi): Typed aliases name measured resident storage and define no data.
-#define BOTS_ROBOT_DEBUG_NAME ctr_botsRobotName
-
 // --- decal-font/retail_symbols.h ---
 #define FONT_ICON_GROUP        fontIconGroup
 #define FONT_CHAR_WIDTH        fontCharWidth
@@ -180,7 +171,6 @@
 #define SELECT_PROFILE_LOAD_SAVE_META       ctr_selectProfileLoadSaveMeta
 #define SELECT_PROFILE_MENU_GREEN_LOAD_SAVE ctr_selectProfileMenuGreenLoadSave
 #define SELECT_PROFILE_SPIN_OFFSET          ctr_selectProfileSpinOffset
-#define SELECT_PROFILE_INSTANCE_NAME        ctr_selectProfileInstanceName
 #define SELECT_PROFILE_MENU_ADVENTURE       ctr_selectProfileMenuAdventure
 #define SELECT_PROFILE_MENU_GHOST           ctr_selectProfileMenuGhost
 #define SELECT_PROFILE_MENU_WARNING         ctr_selectProfileMenuWarning
@@ -287,8 +277,6 @@ extern s16 ctr_positionSuffixIndices[8] asm("data+23196");
 extern s16 ctr_battleScoreColors[4][4] asm("data+23212");
 extern s16 ctr_data_font_charPixWidth[] asm("data+6592");
 extern s16 ctr_data_font_charPixHeight[] asm("data+6600");
-// NOTE(aalhendi): Unspecified string extents retain absolute resident addresses.
-extern char ctr_retail_s_timeString_empty[] asm("rdata+5844");
 extern struct MetaDataCHAR ctr_characterMetadata[16] asm(RETAIL_CHARACTER_METADATA_ASM_NAME);
 extern s16 ctr_characterIDs[8] asm(RETAIL_CHARACTER_IDS_ASM_NAME);
 // NOTE(aalhendi): The owned HUD-layout pointer table is indexed by player count minus one.
@@ -305,9 +293,6 @@ extern s16 ctr_data_rankIconsTransitionTimer[8] asm("data+22840");
 extern s16 ctr_data_EndOfRace_Camera_Size[] asm("data+1552");
 extern s32 ctr_data_RelicTime[54] asm("data+22944");
 extern Point ctr_data_speedometerBG_vertData[2][14] asm("data+23244");
-extern char ctr_retail_s_crystal1[12] asm("rdata+5808");
-extern char ctr_retail_s_fruitdisp[12] asm("rdata+5820");
-extern char ctr_retail_s_timebox1[12] asm("rdata+5832");
 extern s32 ctr_battleCameraHeights[5] asm("data+1588");
 extern s32 ctr_spin360DriverHeights[5] asm("data+1608");
 extern u8 ctr_2pAiSets[LOAD_2P_AI_SET_COUNT][LOAD_2P_AI_SET_RACER_COUNT] asm(RETAIL_2P_AI_SETS_ASM_NAME);
@@ -317,32 +302,6 @@ extern u8 ctr_primMemSizes1P[28] asm("data+15276");
 extern u8 ctr_primMemSizes2P[28] asm("data+15304");
 extern u8 ctr_primMemSizes4P[28] asm("data+15332");
 extern void *ctr_clipBuffers[4] asm("data+14472");
-// NOTE(aalhendi): Unspecified label extents retain absolute addressing under G8.
-extern char ctr_retail_s_ThreadPool[] asm("rdata+5016");
-extern char ctr_retail_s_InstancePool[] asm("rdata+5028");
-extern char ctr_retail_s_SmallStackPool[] asm("rdata+5044");
-extern char ctr_retail_s_MediumStackPool[] asm("rdata+5060");
-extern char ctr_retail_s_LargeStackPool[] asm("rdata+5076");
-extern char ctr_retail_s_ParticlePool[] asm("rdata+5092");
-extern char ctr_retail_s_OscillatorPool[] asm("rdata+5108");
-extern char ctr_retail_s_RainPool[] asm("rdata+5124");
-extern char ctr_retail_s_RENDER_BUCKET_INSTANCE[] asm("rdata+5136");
-extern char ctr_retail_s_Clip_Buffer[] asm("rdata+5160");
-extern char ctr_retail_s_TRACKING[] asm("rdata+5172");
-extern char ctr_retail_s_FOLLOWER[] asm("rdata+5184");
-extern char ctr_retail_s_STARTTEXT[] asm("rdata+5196");
-extern char ctr_retail_s_VlcTable[] asm("rdata+5228");
-extern char ctr_retail_s_circle[] asm("rdata+4572");
-extern char ctr_retail_s_HUB_ALLOC[] asm("rdata+4540");
-extern char ctr_retail_s_Patch_Table_Memory[] asm(RETAIL_LOAD_PATCH_MEMORY_ASM_NAME);
-extern char ctr_retail_s_clod[] asm("rdata+4588");
-extern char ctr_retail_s_dustpuff[] asm("rdata+4604");
-extern char ctr_retail_s_smokering[] asm("rdata+4620");
-extern char ctr_retail_s_sparkle[] asm("rdata+4636");
-extern char ctr_retail_s_lightredoff[] asm("rdata+4652");
-extern char ctr_retail_s_lightredon[] asm("rdata+4680");
-extern char ctr_retail_s_lightgreenoff[] asm("rdata+4708");
-extern char ctr_retail_s_lightgreenon[] asm("rdata+4740");
 extern struct MetaDataBOSS *ctr_bossWeaponMetaPtr[5] asm(RETAIL_BOSS_WEAPON_META_ASM_NAME);
 
 extern DriverModelExtraSlot ctr_driverModelExtras[LOAD_DRIVER_MODEL_EXTRA_COUNT] asm("data+12400");
@@ -353,13 +312,8 @@ extern s32 ctr_distortConstOtherFX[0x100] asm("data+8204");
 extern SpuReverbAttr ctr_howlReverbParams[5] asm("data+7080");
 extern int ctr_memcardIconCrash[0x40] asm("data+19456");
 extern int ctr_memcardIconGhost[0x40] asm("data+19712");
-extern char ctr_howlLoadSampleBlockName[] asm("rdata+4300");
-
 
 // Consolidated resident extern declarations.
-// --- bots-init-difficulty/retail_symbols.h ---
-extern const char ctr_botsRobotName[] asm("0x8001000c");
-
 // --- decal-font/retail_symbols.h ---
 extern s16 fontIconGroup[FONT_NUM];
 extern s16 fontCharWidth[FONT_NUM];
@@ -450,8 +404,7 @@ extern __typeof__(data.MetaDataLoadSave) ctr_selectProfileLoadSaveMeta asm("data
 
 extern struct RectMenu ctr_selectProfileMenuGreenLoadSave asm("data+20924");
 // NOTE(aalhendi): Incomplete bounds expose address high/low scheduling to GCC;
-// canonical storage remains char[16] for the name and s16[4] for the spin offsets.
-extern char ctr_selectProfileInstanceName[] asm("rdata+5696");
+// canonical storage remains s16[4] for the spin offsets.
 extern s16 ctr_selectProfileSpinOffset[] asm("data+21356");
 
 // NOTE(aalhendi): Typed names for existing storage; these aliases define no storage.

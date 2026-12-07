@@ -1,5 +1,7 @@
 #include <common.h>
 
+struct UI_VsWaitRdata uiVsWait CTR_PSX_MATCH_SECTION(".rdata.uiVsWait") = {{{0x55, 0x35}, {0xaa, 0x35}, {0x55, 0x43}, {0xaa, 0x43}}, "p%d:%2.02d"};
+
 void UI_VsWaitForPressX(void)
 {
 	SVec2 battleStatsPos3P4P[4];
@@ -16,7 +18,7 @@ void UI_VsWaitForPressX(void)
 	s32 statPlayerIndex;
 	u32 entryPlayerCount;
 	char *statPressState;
-	SVec2 *ownedPos3P4P = rdata.uiVsWait.positions3P4P;
+	SVec2 *ownedPos3P4P = uiVsWait.positions3P4P;
 	Color *clearColor;
 	struct GameTracker *tracker = GAME_TRACKER;
 
@@ -98,11 +100,9 @@ void UI_VsWaitForPressX(void)
 									textX = pushBuffer->rect.x + position.x;
 									rowY = pushBuffer->rect.y + position.y;
 									if ((*statPressState & 1) != 0)
-										sprintf(scratch.statText, rdata.uiVsWait.statFormat, statPlayerIndex + 1,
-										        driver->numTimesAttackedByPlayer[statPlayerIndex]);
+										sprintf(scratch.statText, uiVsWait.statFormat, statPlayerIndex + 1, driver->numTimesAttackedByPlayer[statPlayerIndex]);
 									else
-										sprintf(scratch.statText, rdata.uiVsWait.statFormat, statPlayerIndex + 1,
-										        driver->numTimesAttackingPlayer[statPlayerIndex]);
+										sprintf(scratch.statText, uiVsWait.statFormat, statPlayerIndex + 1, driver->numTimesAttackingPlayer[statPlayerIndex]);
 									textY = rowY;
 									CTR_PSX_KEEP_VALUE_RELAXED(textY);
 									DecalFont_DrawLine(scratch.statText, textX, textY, FONT_SMALL, teamColor | JUSTIFY_CENTER);

@@ -40,22 +40,15 @@ void RECTMENU_DrawOuterRect_Edge(RECT *r, const Color *color, u32 param_3, u32 *
 }
 
 
-#if defined(CTR_NATIVE)
-// NOTE(aalhendi): Native does not expose EXE rdata; this mirrors 0x80011620.
-static const char s_rectMenuTimeFormat[] = "%ld:%ld%ld:%ld%ld";
-#define RECTMENU_TIME_FORMAT s_rectMenuTimeFormat
-#else
-#define RECTMENU_TIME_FORMAT rdata.s_timeString
-#endif
+char s_timeString[0x14] CTR_PSX_MATCH_SECTION(".rdata.s_timeString") = "%ld:%ld%ld:%ld%ld";
 
 char *RECTMENU_DrawTime(s32 ticks)
 {
 	char *str = &ghostStrTrackTime[0];
 	// NOTE(aalhendi): The timer runs at 960 ticks/second. Unsigned products retain
 	// MIPS word wrapping before the signed divisions, including long races.
-	sprintf(str, RECTMENU_TIME_FORMAT, CTR_PRINTF_PSX_LONG(ticks / 0xe100), CTR_PRINTF_PSX_LONG((ticks / 0x2580) % 6),
-	        CTR_PRINTF_PSX_LONG((ticks / 0x3c0) % 10), CTR_PRINTF_PSX_LONG(((s32)((u32)ticks * 10) / 0x3c0) % 10),
-	        CTR_PRINTF_PSX_LONG(((s32)((u32)ticks * 100) / 0x3c0) % 10));
+	sprintf(str, s_timeString, CTR_PRINTF_PSX_LONG(ticks / 0xe100), CTR_PRINTF_PSX_LONG((ticks / 0x2580) % 6), CTR_PRINTF_PSX_LONG((ticks / 0x3c0) % 10),
+	        CTR_PRINTF_PSX_LONG(((s32)((u32)ticks * 10) / 0x3c0) % 10), CTR_PRINTF_PSX_LONG(((s32)((u32)ticks * 100) / 0x3c0) % 10));
 
 	return str;
 }

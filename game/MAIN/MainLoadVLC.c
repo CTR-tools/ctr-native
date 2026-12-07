@@ -1,5 +1,6 @@
 #include <common.h>
 
+char s_VlcTable[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_VlcTable") = "VlcTable";
 void *ptrVlcTable CTR_PSX_MATCH_SECTION(".sdata.ptrVlcTable") = NULL;
 s32 bool_IsLoaded_VlcTable CTR_PSX_MATCH_SECTION(".sdata.bool_IsLoaded_VlcTable") = 0;
 
@@ -33,7 +34,7 @@ void MainLoadVLC(void)
 	CTR_PSX_MEMORY_BARRIER();
 	size = ((size + 0x7ff) / 0x800) * 0x800;
 	// NOTE(aalhendi): Keep the allocation result live through publication and queue setup.
-	destination = MEMPACK_AllocMem(size, GAME_RDATA_NAME(s_VlcTable));
+	destination = MEMPACK_AllocMem(size, s_VlcTable);
 	ptrVlcTable = destination;
 
 	// This table is passed as parameter to DecDCTvlc2

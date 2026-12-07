@@ -1,5 +1,20 @@
 #include <common.h>
 
+char s_screen18[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_screen18") = "screen18";
+char s_credit20[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit20") = "credit20";
+char s_credit19[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit19") = "credit19";
+char s_credit18[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit18") = "credit18";
+char s_credit17[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit17") = "credit17";
+char s_credit16[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit16") = "credit16";
+char s_credit15[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit15") = "credit15";
+char s_credit14[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit14") = "credit14";
+char s_credit13[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit13") = "credit13";
+char s_credit12[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit12") = "credit12";
+char s_credit11[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit11") = "credit11";
+char s_credit10[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit10") = "credit10";
+char s_screen15[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_screen15") = "screen15";
+char s_asphalt2[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_asphalt2") = "asphalt2";
+char s_asphalt1[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_asphalt1") = "asphalt1";
 char s_credit9[8] CTR_PSX_MATCH_SECTION(".data.s_credit9") = "credit9";
 char s_credit8[8] CTR_PSX_MATCH_SECTION(".data.s_credit8") = "credit8";
 char s_credit7[8] CTR_PSX_MATCH_SECTION(".data.s_credit7") = "credit7";

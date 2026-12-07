@@ -1,5 +1,7 @@
 #include <common.h>
 
+char s_PathTo_SpyroExe[0x14] CTR_PSX_MATCH_SECTION(".rdata.s_PathTo_SpyroExe") = "cdrom:\\SPYRO2.EXE;1";
+
 void MainKillGame_StopCTR(void)
 {
 	EnterCriticalSection();
@@ -49,7 +51,7 @@ void MainKillGame_LaunchSpyro2(void)
 	_96_remove();
 	_96_init();
 
-	LoadExec(rdata.s_PathTo_SpyroExe, 0x801fff00, 0);
+	LoadExec(s_PathTo_SpyroExe, 0x801fff00, 0);
 
 #endif
 }

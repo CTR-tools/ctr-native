@@ -114,7 +114,7 @@ void MainInit_FinalizeInit(struct GameTracker *gGT)
 	gGT->threadBuckets[WARPPAD].rectCol[1] = 64;
 	gGT->threadBuckets[WARPPAD].rectCol[2] = 128;
 
-	gGT->threadBuckets[TRACKING].s_longName = GAME_RDATA_NAME(s_TRACKING);
+	gGT->threadBuckets[TRACKING].s_longName = s_TRACKING;
 	gGT->threadBuckets[TRACKING].s_shortName = s_TRKG;
 	gGT->threadBuckets[TRACKING].boolCantPause = 0;
 	gGT->threadBuckets[TRACKING].rectCol[0] = 128;
@@ -149,14 +149,14 @@ void MainInit_FinalizeInit(struct GameTracker *gGT)
 	gGT->threadBuckets[SPIDER].rectCol[1] = 64;
 	gGT->threadBuckets[SPIDER].rectCol[2] = 128;
 
-	gGT->threadBuckets[FOLLOWER].s_longName = GAME_RDATA_NAME(s_FOLLOWER);
+	gGT->threadBuckets[FOLLOWER].s_longName = s_FOLLOWER;
 	gGT->threadBuckets[FOLLOWER].s_shortName = s_FLWR;
 	gGT->threadBuckets[FOLLOWER].boolCantPause = 0;
 	gGT->threadBuckets[FOLLOWER].rectCol[0] = 64;
 	gGT->threadBuckets[FOLLOWER].rectCol[1] = 64;
 	gGT->threadBuckets[FOLLOWER].rectCol[2] = 128;
 
-	gGT->threadBuckets[STARTTEXT].s_longName = GAME_RDATA_NAME(s_STARTTEXT);
+	gGT->threadBuckets[STARTTEXT].s_longName = s_STARTTEXT;
 	gGT->threadBuckets[STARTTEXT].s_shortName = s_STXT;
 	gGT->threadBuckets[STARTTEXT].boolCantPause = 0;
 	gGT->threadBuckets[STARTTEXT].rectCol[0] = 128;

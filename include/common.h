@@ -49,7 +49,6 @@
 #define GAME_2P_AI_SETS              (data.characterIDs_2P_AIs)
 #define GAME_OVERLAY_CALLBACKS       (data.overlayCallbackFuncs)
 #define GAME_LEVEL_METADATA          (data.metaDataLEV)
-#define GAME_RDATA_NAME(name)        (rdata.name)
 #define GAME_DATA_NAME(name)         (data.name)
 #define GAME_PRIM_MEM_SIZES_1P       (data.primMem_SizePerLEV_1P)
 #define GAME_PRIM_MEM_SIZES_2P       (data.primMem_SizePerLEV_2P)
@@ -65,7 +64,6 @@
 #define GAME_MEMCARD_ICON_CRASH      (data.memcardIcon_CrashHead)
 #define GAME_MEMCARD_ICON_GHOST      (data.memcardIcon_Ghost)
 #define GAME_MEMCARD_ICON_HAND       (data.memcardIcon_PsyqHand)
-#define GAME_HOWL_SAMPLE_BLOCK_NAME  (rdata.s_LoadSampleBlock)
 #endif
 
 #ifndef GAME_HUD_LAYOUTS
@@ -347,6 +345,64 @@ extern char memcardIcon_HeaderGHOST[0x40];
 extern struct MemcardState g_memcardState;
 extern Vec3 veh_physCrashForward;
 extern MATRIX veh_physCrashMatrix;
+extern char s_asphalt2_thisAppearsTwice[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_robotcar[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_lensflare[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_ghost_record_buffer[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_GhostTape_[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_LoadSampleBlock[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_lang_buffer[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_HUB_ALLOC[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_Patch_Table_Memory[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_circle[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_clod[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_dustpuff[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_smokering[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_sparkle[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_lightredoff[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_lightredon[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_lightgreenoff[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_lightgreenon[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_screen18[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_credit20[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_credit19[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_credit18[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_credit17[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_credit16[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_credit15[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_credit14[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_credit13[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_credit12[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_credit11[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_credit10[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_screen15[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_asphalt2[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_asphalt1[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_ThreadPool[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_InstancePool[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_SmallStackPool[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_MediumStackPool[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_LargeStackPool[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_ParticlePool[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_OscillatorPool[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_RainPool[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_RENDER_BUCKET_INSTANCE[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_Clip_Buffer[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_TRACKING[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_FOLLOWER[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_STARTTEXT[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_PathTo_SpyroExe[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_VlcTable[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_PathTo_Bigfile[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_timeString[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_LoadSave[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_loadsave[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_crystal1[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_fruitdisp[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_timebox1[] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_timeString_empty[0xC] CTR_PSX_MATCH_SECTION(".rdata");
+extern char s_lapString[] CTR_PSX_MATCH_SECTION(".rdata");
+extern struct UI_VsWaitRdata uiVsWait;
 
 extern s16 CupCompletion_curr[] CTR_PSX_MATCH_SECTION(".data");
 extern s16 CupCompletion_prev[] CTR_PSX_MATCH_SECTION(".data");

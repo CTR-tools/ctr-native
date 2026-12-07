@@ -1,5 +1,16 @@
 #include <common.h>
 
+char s_HUB_ALLOC[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_HUB_ALLOC") = "HUB ALLOC";
+char s_Patch_Table_Memory[0x14] CTR_PSX_MATCH_SECTION(".rdata.s_Patch_Table_Memory") = "Patch Table Memory";
+char s_circle[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_circle") = "circle";
+char s_clod[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_clod") = "clod";
+char s_dustpuff[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_dustpuff") = "dustpuff";
+char s_smokering[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_smokering") = "smokering";
+char s_sparkle[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_sparkle") = "sparkle";
+char s_lightredoff[0x1c] CTR_PSX_MATCH_SECTION(".rdata.s_lightredoff") = "lightredoff";
+char s_lightredon[0x1c] CTR_PSX_MATCH_SECTION(".rdata.s_lightredon") = "lightredon";
+char s_lightgreenoff[0x20] CTR_PSX_MATCH_SECTION(".rdata.s_lightgreenoff") = "lightgreenoff";
+char s_lightgreenon[0x20] CTR_PSX_MATCH_SECTION(".rdata.s_lightgreenon") = "lightgreenon";
 s32 ptrMPK CTR_PSX_MATCH_SECTION(".sdata.ptrMPK") = 0;
 void *PatchMem_Ptr CTR_PSX_MATCH_SECTION(".sdata.PatchMem_Ptr") = NULL;
 s32 PatchMem_Size CTR_PSX_MATCH_SECTION(".sdata.PatchMem_Size") = 0;
@@ -485,7 +496,6 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		register int queueLevelID CTR_PSX_REGISTER("$4");
 		register int queueLod CTR_PSX_REGISTER("$5");
 		register int patchMemSize CTR_PSX_REGISTER("$4");
-		register char *patchMemoryLabel CTR_PSX_REGISTER("$5");
 
 		if ((GAME_TRACKER->levelID != ADVENTURE_GARAGE) && (GAME_TRACKER->levelID != NAUGHTY_DOG_CRATE))
 		{
@@ -533,7 +543,7 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			}
 
 			// Allocate room for LEV swapping
-			hubAlloc = MEMPACK_AllocMem(firstSubpackSize + secondSubpackSize, GAME_RDATA_NAME(s_HUB_ALLOC));
+			hubAlloc = MEMPACK_AllocMem(firstSubpackSize + secondSubpackSize, s_HUB_ALLOC);
 			ptrHubAlloc = hubAlloc;
 			CTR_PSX_MEMORY_BARRIER();
 
@@ -580,12 +590,8 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 			MEMPACK_SwapPacks(mainPackIndex);
 
 			patchMemSize = MEMPACK_GetFreeBytes();
-			CTR_PSX_LOAD_SYMBOL_PAGE(patchMemoryLabel, RETAIL_LOAD_PATCH_MEMORY_ASM_NAME);
-			CTR_PSX_OBSERVE_VALUE(patchMemoryLabel);
 			PatchMem_Size = patchMemSize;
-			CTR_PSX_MEMORY_BARRIER();
-			CTR_PSX_ADD_PAGE_OFFSET(patchMemoryLabel, patchMemoryLabel, RETAIL_LOAD_PATCH_MEMORY_LOW, GAME_RDATA_NAME(s_Patch_Table_Memory));
-			allocatedPatchMem = MEMPACK_AllocHighMem(patchMemSize, patchMemoryLabel);
+			allocatedPatchMem = MEMPACK_AllocHighMem(patchMemSize, s_Patch_Table_Memory);
 
 			// For Oxide-Intro and Credits, set active pack
 			packForSwap = GAME_TRACKER_RELOAD();
@@ -661,20 +667,20 @@ int LOAD_TenStages(struct GameTracker *unusedGameTracker, int loadingStage, stru
 		{
 			LibraryOfModels_Store(GAME_TRACKER, GAME_TRACKER->level1->numModels, GAME_TRACKER->level1->ptrModelsPtrArray);
 
-			GAME_TRACKER->ptrCircle = (u32)DecalGlobal_FindInLEV(GAME_TRACKER->level1, GAME_RDATA_NAME(s_circle));
-			GAME_TRACKER->ptrClod = (u32)DecalGlobal_FindInLEV(GAME_TRACKER->level1, GAME_RDATA_NAME(s_clod));
-			GAME_TRACKER->ptrDustpuff = (u32)DecalGlobal_FindInLEV(GAME_TRACKER->level1, GAME_RDATA_NAME(s_dustpuff));
-			GAME_TRACKER->ptrSmoking = (u32)DecalGlobal_FindInLEV(GAME_TRACKER->level1, GAME_RDATA_NAME(s_smokering)); // "Smoke Ring"
-			GAME_TRACKER->ptrSparkle = (u32)DecalGlobal_FindInLEV(GAME_TRACKER->level1, GAME_RDATA_NAME(s_sparkle));
+			GAME_TRACKER->ptrCircle = (u32)DecalGlobal_FindInLEV(GAME_TRACKER->level1, s_circle);
+			GAME_TRACKER->ptrClod = (u32)DecalGlobal_FindInLEV(GAME_TRACKER->level1, s_clod);
+			GAME_TRACKER->ptrDustpuff = (u32)DecalGlobal_FindInLEV(GAME_TRACKER->level1, s_dustpuff);
+			GAME_TRACKER->ptrSmoking = (u32)DecalGlobal_FindInLEV(GAME_TRACKER->level1, s_smokering); // "Smoke Ring"
+			GAME_TRACKER->ptrSparkle = (u32)DecalGlobal_FindInLEV(GAME_TRACKER->level1, s_sparkle);
 		}
 
 		// if linked list of icons exists
 		if (GAME_TRACKER->mpkIcons != 0)
 		{
-			GAME_TRACKER->trafficLights.all[0] = DecalGlobal_FindInMPK((struct Icon *)*(u32 *)(GAME_TRACKER->mpkIcons + 4), GAME_RDATA_NAME(s_lightredoff));
-			GAME_TRACKER->trafficLights.all[1] = DecalGlobal_FindInMPK((struct Icon *)*(u32 *)(GAME_TRACKER->mpkIcons + 4), GAME_RDATA_NAME(s_lightredon));
-			GAME_TRACKER->trafficLights.all[2] = DecalGlobal_FindInMPK((struct Icon *)*(u32 *)(GAME_TRACKER->mpkIcons + 4), GAME_RDATA_NAME(s_lightgreenoff));
-			GAME_TRACKER->trafficLights.all[3] = DecalGlobal_FindInMPK((struct Icon *)*(u32 *)(GAME_TRACKER->mpkIcons + 4), GAME_RDATA_NAME(s_lightgreenon));
+			GAME_TRACKER->trafficLights.all[0] = DecalGlobal_FindInMPK((struct Icon *)*(u32 *)(GAME_TRACKER->mpkIcons + 4), s_lightredoff);
+			GAME_TRACKER->trafficLights.all[1] = DecalGlobal_FindInMPK((struct Icon *)*(u32 *)(GAME_TRACKER->mpkIcons + 4), s_lightredon);
+			GAME_TRACKER->trafficLights.all[2] = DecalGlobal_FindInMPK((struct Icon *)*(u32 *)(GAME_TRACKER->mpkIcons + 4), s_lightgreenoff);
+			GAME_TRACKER->trafficLights.all[3] = DecalGlobal_FindInMPK((struct Icon *)*(u32 *)(GAME_TRACKER->mpkIcons + 4), s_lightgreenon);
 		}
 
 		GAME_TRACKER->gameMode1_prevFrame = 1;

@@ -1,6 +1,8 @@
 #include <common.h>
 #include <ctr_gte_transfer.h>
 
+char s_lensflare[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_lensflare") = "lensflare";
+
 struct FlareObject
 {
 	s32 frameCount;
@@ -231,7 +233,7 @@ void FLARE_ThTick(struct Thread *th)
 void FLARE_Init(s16 *pos)
 {
 	// Twelve-byte object in the small-stack pool, attached to the OTHER thread bucket.
-	struct Thread *th = PROC_BirthWithObject(0xc030d, FLARE_ThTick, rdata.s_lensflare, NULL);
+	struct Thread *th = PROC_BirthWithObject(0xc030d, FLARE_ThTick, s_lensflare, NULL);
 	if (th != NULL)
 	{
 		struct FlareObject *flare = th->object;

@@ -1,5 +1,8 @@
 #include <common.h>
 
+// NOTE(aalhendi): Retail pre-shapes this buffer and UI_DrawRaceClock patches digits in place.
+char s_timeString_empty[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_timeString_empty") = "  :  :  ";
+
 enum
 {
 	UI_RACE_CLOCK_EXTENDED_MINUTE_LAP_COUNT = 7,
@@ -200,8 +203,8 @@ clockDigitsReady:
 	if (GAME_TRACKER->numLaps == UI_RACE_CLOCK_EXTENDED_MINUTE_LAP_COUNT)
 	{
 		// String for amount of time in total race
-		GAME_RDATA_NAME(s_timeString_empty)[0] = minutesTens + '0';
-		totalTimeString = GAME_RDATA_NAME(s_timeString_empty);
+		s_timeString_empty[0] = minutesTens + '0';
+		totalTimeString = s_timeString_empty;
 		totalTimeString[1] = minutesOnes + '0';
 		UI_RACE_CLOCK_WRITE_SECOND_DIGITS(totalTimeString, 3);
 	}
@@ -385,8 +388,8 @@ clockDigitsReady:
 				}
 
 				// set slot for the tens place of a minute to nothing
-				GAME_RDATA_NAME(s_timeString_empty)[0] = ' ';
-				lapTimeString = GAME_RDATA_NAME(s_timeString_empty);
+				s_timeString_empty[0] = ' ';
+				lapTimeString = s_timeString_empty;
 
 				// Convert each number from the binary version of the number to the ascii version of the number by adding ascii value of '0'
 				// This is dynamically programmed to handle time for more than one player, see UI_SaveLapTime

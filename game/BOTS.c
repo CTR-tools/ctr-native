@@ -1,5 +1,7 @@
 #include <common.h>
 
+char s_asphalt2_thisAppearsTwice[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_asphalt2_thisAppearsTwice") = "asphalt2";
+char s_robotcar[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_robotcar") = "robotcar";
 s16 *arcade_difficultyParams CTR_PSX_MATCH_SECTION(".sdata.arcade_difficultyParams") = &arcadeDiff[0];
 s16 *cup_difficultyParams CTR_PSX_MATCH_SECTION(".sdata.cup_difficultyParams") = &cupDiff[0];
 char driver_pathIndexIDs[8] CTR_PSX_MATCH_SECTION(".sdata.driver_pathIndexIDs") = {0, -1, -1, 2, 0, -1, -1, 2};
@@ -26,11 +28,6 @@ struct NavHeader *NavPath_ptrHeader[3] CTR_PSX_MATCH_SECTION(".bss.NavPath_ptrHe
 struct LinkedList navBotList[3] CTR_PSX_MATCH_SECTION(".bss.navBotList") = {0};
 MATRIX rotXYZ CTR_PSX_MATCH_SECTION(".bss.rotXYZ") = {0};
 MATRIX rotXZ CTR_PSX_MATCH_SECTION(".bss.rotXZ") = {0};
-
-#ifndef BOTS_ROBOT_DEBUG_NAME
-// NOTE(aalhendi): Native omits debug names; retail supplies the resident robot string.
-#define BOTS_ROBOT_DEBUG_NAME NULL
-#endif
 
 enum
 {
@@ -1357,10 +1354,10 @@ void BOTS_Killplane(struct Thread *botThread)
 	register const char *arenaName CTR_PSX_REGISTER("$5");
 	CTR_PSX_BIND_VALUE_CLOBBER(savedThread, "$17");
 	usingTinyArenaOverride = false;
-	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(arenaPage, "rdata", usingTinyArenaOverride);
+	CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(arenaPage, "s_asphalt2_thisAppearsTwice", usingTinyArenaOverride);
 	tracker = GAME_TRACKER;
 	CTR_PSX_DEPEND_VALUE(arenaPage, tracker);
-	CTR_PSX_ADD_SYMBOL_LOW(arenaName, arenaPage, "rdata", rdata.s_asphalt2_thisAppearsTwice);
+	CTR_PSX_ADD_SYMBOL_LOW(arenaName, arenaPage, "s_asphalt2_thisAppearsTwice", s_asphalt2_thisAppearsTwice);
 	CTR_PSX_DEPEND_VALUE(savedThread, arenaName);
 	bot = savedThread->object;
 
@@ -4036,7 +4033,7 @@ struct Driver *BOTS_Driver_Init(int driverID)
 	CTR_PSX_COPY_VALUE(points, pathFound);
 	if (points)
 	{
-		t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(DRIVER_NTSC_RETAIL_SIZE, NONE, LARGE, ROBOT), BOTS_ThTick_Drive, BOTS_ROBOT_DEBUG_NAME, 0);
+		t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(DRIVER_NTSC_RETAIL_SIZE, NONE, LARGE, ROBOT), BOTS_ThTick_Drive, s_robotcar, 0);
 		d = t->object;
 		memset(d, 0, DRIVER_NTSC_RETAIL_SIZE);
 		VehBirth_NonGhost(t, id);

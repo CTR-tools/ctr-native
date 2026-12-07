@@ -1,5 +1,6 @@
 #include <common.h>
 
+char s_PathTo_Bigfile[0x14] CTR_PSX_MATCH_SECTION(".rdata.s_PathTo_Bigfile") = "\\BIGFILE.BIG;1";
 s32 mainGameState CTR_PSX_MATCH_SECTION(".sdata.mainGameState") = 0;
 LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".sdata.g_loadingStage") = LOAD_IDLE;
 u32 g_loadingLevIdToLoad CTR_PSX_MATCH_SECTION(".sdata.g_loadingLevIdToLoad") = MAIN_MENU_LEVEL;
@@ -154,14 +155,8 @@ static inline void Main_StateZeroBody(void)
 	VSync(0);
 	GAMEPAD_GetNumConnected(GAMEPADS);
 
-#ifdef CTR_NATIVE
-#define BIGPATH "\\BIGFILE.BIG;1"
-#else
-#define BIGPATH rdata.s_PathTo_Bigfile
-#endif
-
 	// Get CD Position of BIGFILE
-	ptrBigfile1 = LOAD_ReadDirectory(BIGPATH);
+	ptrBigfile1 = LOAD_ReadDirectory(s_PathTo_Bigfile);
 
 	// English=1
 	LOAD_LangFile((int)ptrBigfile1, 1);

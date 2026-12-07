@@ -1,5 +1,7 @@
 #include <common.h>
 
+char s_LoadSave[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_LoadSave") = "LoadSave";
+char s_loadsave[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_loadsave") = "loadsave";
 s32 unk_8008d73C_relatedToRowHighlighted CTR_PSX_MATCH_SECTION(".bss.unk_8008d73C_relatedToRowHighlighted") = 0;
 s32 ptrLoadSaveObj CTR_PSX_MATCH_SECTION(".sbss.ptrLoadSaveObj") = 0;
 s16 selectProfileMode CTR_PSX_MATCH_SECTION(".sbss.selectProfileMode") = 0;
@@ -20,9 +22,6 @@ extern b16 boolSaveCupProgress CTR_PSX_MATCH_SECTION(".sbss");
 // NOTE(aalhendi): Resident bindings name the same canonical native storage.
 #ifndef SELECT_PROFILE_LOAD_SAVE_META
 #define SELECT_PROFILE_LOAD_SAVE_META data.MetaDataLoadSave
-#endif
-#ifndef SELECT_PROFILE_INSTANCE_NAME
-#define SELECT_PROFILE_INSTANCE_NAME rdata.s_loadsave
 #endif
 #ifndef SELECT_PROFILE_MENU_GREEN_LOAD_SAVE
 #define SELECT_PROFILE_MENU_GREEN_LOAD_SAVE data.menuGreenLoadSave
@@ -242,13 +241,6 @@ void SelectProfile_GetTrackID()
 }
 
 
-#ifdef CTR_NATIVE
-// NOTE(aalhendi): Retail stores these debug names in EXE RDATA; native does not
-// expose the full retail RDATA struct.
-static char s_SelectProfileThreadName[] = "LoadSave";
-static char s_SelectProfileInstName[] = "loadsave";
-#endif
-
 // NOTE(aalhendi): Retail callers pass the draw style as a signed halfword.
 void SelectProfile_Init(s16 flags)
 {
@@ -264,13 +256,8 @@ void SelectProfile_Init(s16 flags)
 	if (ptrLoadSaveObj == 0)
 	{
 		struct SelectProfileLoadSaveObj *obj;
-#ifdef CTR_NATIVE
-		char *threadName = &s_SelectProfileThreadName[0];
-#else
-		char *threadName = rdata.s_LoadSave;
-#endif
 
-		t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct SelectProfileLoadSaveObj), NONE, SMALL, OTHER), SelectProfile_ThTick, threadName,
+		t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct SelectProfileLoadSaveObj), NONE, SMALL, OTHER), SelectProfile_ThTick, s_LoadSave,
 		                         NULL);
 		// NOTE(aalhendi): Native low-RAM audit candidate only. Retail writes
 		// through this allocation result before its later null check; keep
@@ -312,13 +299,7 @@ void SelectProfile_Init(s16 flags)
 
 			if (model != NULL)
 			{
-#ifdef CTR_NATIVE
-				char *instName = &s_SelectProfileInstName[0];
-#else
-				char *instName = SELECT_PROFILE_INSTANCE_NAME;
-#endif
-
-				inst = INSTANCE_Birth3D(model, instName, ((struct SelectProfileLoadSaveObj *)ptrLoadSaveObj)->thread);
+				inst = INSTANCE_Birth3D(model, s_loadsave, ((struct SelectProfileLoadSaveObj *)ptrLoadSaveObj)->thread);
 				icon->inst = inst;
 
 				if (inst != NULL)

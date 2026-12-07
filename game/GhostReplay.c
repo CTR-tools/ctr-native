@@ -1,5 +1,7 @@
 #include <common.h>
 
+char s_ghost_record_buffer[0x14] CTR_PSX_MATCH_SECTION(".rdata.s_ghost_record_buffer") = "ghost record buffer";
+char s_GhostTape_[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_GhostTape_") = "ghost tape";
 char s_ghost[8] CTR_PSX_MATCH_SECTION(".data.s_ghost") = "ghost";
 b16 boolGhostsDrawing CTR_PSX_MATCH_SECTION(".sbss.boolGhostsDrawing") = 0;
 struct GhostTape *ptrGhostTape[2] CTR_PSX_MATCH_SECTION(".bss.ptrGhostTape") = {0};
@@ -9,16 +11,6 @@ struct GhostTape *ptrGhostTape[2] CTR_PSX_MATCH_SECTION(".bss.ptrGhostTape") = {
 extern s16 ghostOverflowTextTimer CTR_PSX_MATCH_SECTION(".sbss");
 extern struct GhostHeader *ptrGhostTapePlaying CTR_PSX_MATCH_SECTION(".sbss");
 extern b16 boolCanSaveGhost CTR_PSX_MATCH_SECTION(".sbss");
-
-#if defined(CTR_NATIVE)
-// NOTE(aalhendi): Allocation labels live in resident read-only data on PSX;
-// native does not load that executable region as live string storage.
-#define GHOST_RECORD_BUFFER_NAME "ghost record buffer"
-#define GHOST_TAPE_NAME          "ghost tape"
-#else
-#define GHOST_RECORD_BUFFER_NAME rdata.s_ghost_record_buffer
-#define GHOST_TAPE_NAME          rdata.s_GhostTape_
-#endif
 
 internal inline s32 Ghost_LerpRot12(s32 curr, s32 next, s32 t)
 {
@@ -342,7 +334,7 @@ void GhostReplay_Init1(void)
 		return;
 	}
 
-	GhostRecording.ptrGhost = MEMPACK_AllocMem(GHOST_RECORD_BUFFER_SIZE, GHOST_RECORD_BUFFER_NAME);
+	GhostRecording.ptrGhost = MEMPACK_AllocMem(GHOST_RECORD_BUFFER_SIZE, s_ghost_record_buffer);
 	GhostRecording.ptrStartOffset = GHOSTHEADER_GETRECORDBUFFER(GhostRecording.ptrGhost);
 	GhostRecording.ptrEndOffset = (char *)GhostRecording.ptrGhost + 0x3dfc;
 
@@ -350,7 +342,7 @@ void GhostReplay_Init1(void)
 	for (i = 0; i < 2; i++)
 	{
 		struct GhostTape *tape;
-		ptrGhostTape[i] = MEMPACK_AllocMem(sizeof(struct GhostTape), GHOST_TAPE_NAME);
+		ptrGhostTape[i] = MEMPACK_AllocMem(sizeof(struct GhostTape), s_GhostTape_);
 		tape = ptrGhostTape[i];
 
 		switch (i)

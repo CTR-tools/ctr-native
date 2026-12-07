@@ -1,5 +1,8 @@
 #include <common.h>
 
+char s_crystal1[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_crystal1") = "crystal1";
+char s_fruitdisp[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_fruitdisp") = "fruitdisp";
+char s_timebox1[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_timebox1") = "timebox1";
 s32 boolOpenTokenRelicMenu CTR_PSX_MATCH_SECTION(".data.boolOpenTokenRelicMenu") = 0;
 s32 ptrPushBufferUI CTR_PSX_MATCH_SECTION(".sdata.ptrPushBufferUI") = 0;
 s32 ptrFruitDisp CTR_PSX_MATCH_SECTION(".sdata.ptrFruitDisp") = 0;
@@ -277,8 +280,8 @@ void UI_INSTANCE_InitAll(void)
 	// If you're in Crystal Challenge
 	if ((gameMode1 & CRYSTAL_CHALLENGE) != 0)
 	{
-		ptrMenuCrystal = UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (s32)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (s32)GAME_RDATA_NAME(s_crystal1));
-		ptrHudCrystal = UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (s32)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (s32)GAME_RDATA_NAME(s_crystal1));
+		ptrMenuCrystal = UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (s32)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (s32)s_crystal1);
+		ptrHudCrystal = UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (s32)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (s32)s_crystal1);
 
 		// Make a token
 		ptrToken = UI_INSTANCE_BirthWithThread(STATIC_TOKEN, (s32)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)s_token);
@@ -347,8 +350,8 @@ void UI_INSTANCE_InitAll(void)
 	pushBuffer_DecalMP.ptrOT = copyTracker->pushBuffer_UI.ptrOT;
 	pushBuffer_DecalMP.distanceToScreen_PREV = copyTracker->pushBuffer_UI.distanceToScreen_PREV;
 
-	ptrFruitDisp = (s32)UI_INSTANCE_BirthWithThread(STATIC_FRUITDISP, (s32)UI_ThTick_CountPickup, UI_HUD_SLOT_FRUIT_MODEL, 1, ptrPushBufferUI,
-	                                                (s32)GAME_RDATA_NAME(s_fruitdisp));
+	ptrFruitDisp =
+	    (s32)UI_INSTANCE_BirthWithThread(STATIC_FRUITDISP, (s32)UI_ThTick_CountPickup, UI_HUD_SLOT_FRUIT_MODEL, 1, ptrPushBufferUI, (s32)s_fruitdisp);
 
 	if ((GAME_TRACKER->numPlyrCurrGame < 3) &&
 
@@ -430,7 +433,7 @@ InitRankIcons:
 		return;
 	}
 	ptrRelic = UI_INSTANCE_BirthWithThread(STATIC_RELIC, (s32)UI_ThTick_Reward, UI_HUD_SLOT_RELIC, 1, 0, (s32)s_relic1);
-	ptrTimebox1 = UI_INSTANCE_BirthWithThread(STATIC_TIME_CRATE_01, (s32)UI_ThTick_CountPickup, UI_HUD_SLOT_TIMEBOX, 1, 0, (s32)GAME_RDATA_NAME(s_timebox1));
+	ptrTimebox1 = UI_INSTANCE_BirthWithThread(STATIC_TIME_CRATE_01, (s32)UI_ThTick_CountPickup, UI_HUD_SLOT_TIMEBOX, 1, 0, (s32)s_timebox1);
 	relic = ptrRelic;
 	if (relic != 0)
 	{

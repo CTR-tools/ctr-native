@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            24u
+#define NATIVE_CHECKPOINT_VERSION            25u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -495,6 +495,7 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {&g_memcardState, (u32)sizeof(g_memcardState), NATIVE_CHECKPOINT_FOURCC('M', 'C', 'S', 'T')},
     {&veh_physCrashForward, (u32)sizeof(veh_physCrashForward), 0u},
     {&veh_physCrashMatrix, (u32)sizeof(veh_physCrashMatrix), 0u},
+    {s_timeString_empty, (u32)sizeof(s_timeString_empty), NATIVE_CHECKPOINT_FOURCC('T', 'S', 'T', 'R')},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)

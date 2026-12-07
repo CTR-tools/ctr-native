@@ -1,5 +1,7 @@
 #include <common.h>
 
+char s_lapString[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_lapString") = "%2.02d/%ld";
+
 #ifndef UI_NUM_COLORS
 #define UI_NUM_COLORS data.ptrColor
 #endif
@@ -71,7 +73,7 @@ void UI_DrawNumTimebox(s16 posX, s16 posY, struct Driver *d)
 
 	DecalFont_DrawLine(s_x, posX + UI_DRAWNUM_TIMEBOX_X_OFFSET_X, posY + UI_DRAWNUM_TIMEBOX_X_OFFSET_Y, FONT_SMALL, ORANGE);
 
-	sprintf(string, rdata.s_lapString, d->numTimeCrates, CTR_PRINTF_PSX_LONG(GAME_TRACKER->timeCratesInLEV));
+	sprintf(string, s_lapString, d->numTimeCrates, CTR_PRINTF_PSX_LONG(GAME_TRACKER->timeCratesInLEV));
 
 	DecalFont_DrawLine(string, posX + UI_DRAWNUM_TIMEBOX_TEXT_OFFSET_X, posY + UI_DRAWNUM_TIMEBOX_TEXT_OFFSET_Y, FONT_BIG, ORANGE);
 }
@@ -144,7 +146,7 @@ void UI_DrawNumCrystal(s16 posX, s16 posY, struct Driver *d)
 
 	DecalFont_DrawLine(s_x, posX, posY + UI_DRAWNUM_SMALL_X_OFFSET_Y, FONT_SMALL, ORANGE);
 
-	sprintf(string, rdata.s_lapString, d->numCrystals, CTR_PRINTF_PSX_LONG(GAME_TRACKER->numCrystalsInLEV));
+	sprintf(string, s_lapString, d->numCrystals, CTR_PRINTF_PSX_LONG(GAME_TRACKER->numCrystalsInLEV));
 
 	DecalFont_DrawLine(string, posX + UI_DRAWNUM_BIG_TEXT_OFFSET_X, posY, FONT_BIG, ORANGE);
 }

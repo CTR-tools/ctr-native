@@ -1,5 +1,6 @@
 #include <common.h>
 
+char s_LoadSampleBlock[0x14] CTR_PSX_MATCH_SECTION(".rdata.s_LoadSampleBlock") = "_LoadSampleBlock";
 s32 audioAllocSize CTR_PSX_MATCH_SECTION(".sbss.audioAllocSize") = 0;
 s32 numAudioSectors CTR_PSX_MATCH_SECTION(".sbss.numAudioSectors") = 0;
 u8 numAudioBanks CTR_PSX_MATCH_SECTION(".sbss.numAudioBanks") = 0;
@@ -55,7 +56,7 @@ int Bank_Alloc(int bankID, struct Bank *ptrBank)
 	// sending data to SPU, then erasing RAM
 	MEMPACK_PushState();
 
-	sampleBlock = MEMPACK_AllocMem(0x800, GAME_HOWL_SAMPLE_BLOCK_NAME);
+	sampleBlock = MEMPACK_AllocMem(0x800, s_LoadSampleBlock);
 	ptrSampleBlock2 = sampleBlock;
 	// NOTE(aalhendi): Retail stores the allocation before testing it for failure.
 	CTR_PSX_MEMORY_BARRIER();

@@ -343,11 +343,8 @@ struct MetaDataCHAR
 // which is 0x800 bytes into the EXE file
 struct rData
 {
-	// 80010000
-	char s_asphalt2_thisAppearsTwice[0xC];
-
-	// 8001000C
-	char s_robotcar[0xC];
+	// 80010000..80010017: extracted to BOTS.c
+	u8 pad_80010000_botsRdata[0x18];
 
 	// 80010018
 	// used in the following funcs:
@@ -1024,26 +1021,20 @@ struct rData
 	// for pause screenshot
 	char rdataPauseData[0x10];
 
-	// 80011074
-	char s_lensflare[0xC];
-
-	// 80011080
-	char s_ghost_record_buffer[0x14];
-
-	// 80011094
-	char s_GhostTape_[0xC];
+	// 80011074..8001109f: extracted to FLARE.c / GhostReplay.c
+	u8 pad_80011074_ghostRdata[0x2c];
 
 	// 800110A0
 	void *jumpPointers2[0xB]; // 0x2C bytes
 
-	// 800110CC
-	char s_LoadSampleBlock[0x14];
+	// 800110CC..800110df: extracted to HOWL_Bank.c
+	u8 pad_800110cc_sampleRdata[0x14];
 
 	// 800110e0
 	void *jumpPointers3[0x25]; // 0x94 bytes
 
-	// 80011174
-	char s_lang_buffer[0xC];
+	// 80011174..8001117f: extracted to LOAD_LangFile.c
+	u8 pad_80011174_langRdata[0xc];
 
 	// 80011180
 	struct
@@ -1054,172 +1045,26 @@ struct rData
 
 	} MetaDataHubs[5];
 
-	// 800111bc
-	char s_HUB_ALLOC[0xC];
-
-	// 800111c8
-	char s_Patch_Table_Memory[0x14];
-
-	// 800111dc
-	char s_circle[0x10];
-
-	// 800111ec
-	char s_clod[0x10];
-
-	// 800111fc
-	char s_dustpuff[0x10];
-
-	// 8001120c
-	char s_smokering[0x10];
-
-	// 8001121c
-	char s_sparkle[0x10];
-
-	// 8001122c
-	char s_lightredoff[0x1c];
-
-	// 80011248
-	char s_lightredon[0x1c];
-
-	// 80011264
-	char s_lightgreenoff[0x20];
-
-	// 80011284
-	char s_lightgreenon[0x20];
-
+	// 800111bc..800112a3: extracted to LOAD_TenStages.c
+	u8 pad_800111bc_resourceRdata[0xe8];
 
 	// 800112a4
 	void *LOAD_TenStages_jumpPointers4[0x10];
 
-	// 800112e4
-	char s_screen18[0xC];
-
-	// 800112f0
-	char s_credit20[0xC];
-
-	// 800112fc
-	char s_credit19[0xC];
-
-	// 80011308
-	char s_credit18[0xC];
-
-	// 80011314
-	char s_credit17[0xC];
-
-	// 80011320
-	char s_credit16[0xC];
-
-	// 8001132c
-	char s_credit15[0xC];
-
-	// 80011338
-	char s_credit14[0xC];
-
-	// 80011344
-	char s_credit13[0xC];
-
-	// 80011350
-	char s_credit12[0xC];
-
-	// 8001135c
-	char s_credit11[0xC];
-
-	// 80011368
-	char s_credit10[0xC];
-
-	// 80011374
-	// wipe to break main menu
-	char s_screen15[0xC];
-
-	// 80011380
-	char s_asphalt2[0xC];
-
-	// 8001138c
-	char s_asphalt1[0xC];
-
-	// 80011398
-	char s_ThreadPool[0xC];
-
-	// 800113a4
-	char s_InstancePool[0x10];
-
-	// 800113b4
-	char s_SmallStackPool[0x10];
-
-	// 800113c4
-	char s_MediumStackPool[0x10];
-
-	// 800113d4
-	char s_LargeStackPool[0x10];
-
-	// 800113e4
-	char s_ParticlePool[0x10];
-
-	// 800113f4
-	char s_OscillatorPool[0x10];
-
-	// 80011404
-	char s_RainPool[0xC];
-
-	// 80011410
-	char s_RENDER_BUCKET_INSTANCE[0x18];
-
-	// 80011428
-	char s_Clip_Buffer[0xC];
-
-	// 80011434
-	char s_TRACKING[0xC];
-
-	// 80011440
-	char s_FOLLOWER[0xC];
-
-	// 8001144C
-	char s_STARTTEXT[0xC];
-
-	// 80011458
-	char s_PathTo_SpyroExe[0x14];
-
-	// 8001146c
-	char s_VlcTable[0xC];
-
-	// 80011478
-	char s_PathTo_Bigfile[0x14];
-
+	// 800112e4..8001148b: extracted to LOAD_Level.c / MAIN/*.c
+	u8 pad_800112e4_loadingRdata[0x1a8];
 
 	// 8001148C
 	void *jumpPointers5[0x65];
 
-	// 80011620
-	char s_timeString[0x14];
-
-	// 80011634
-	char s_LoadSave[0xC];
-
-	// 80011640
-	char s_loadsave[0x10];
+	// 80011620..8001164f: extracted to RECTMENU.c / SelectProfile.c
+	u8 pad_80011620_menuRdata[0x30];
 
 	// 80011650
 	void *jumpPointers6[0x18]; // 0x60 bytes
 
-	// 800116B0
-	char s_crystal1[0xC];
-
-	// 800116BC
-	char s_fruitdisp[0xc];
-
-	// 800116C8
-	char s_timebox1[0xc];
-
-	// 800116d4
-	// for 7 lap races up to 99:59:99
-	char s_timeString_empty[0xc];
-
-
-	// 800116e0
-	char s_lapString[0xc];
-
-	// 800116ec
-	struct UI_VsWaitRdata uiVsWait;
+	// 800116B0..80011707: extracted to UI_Instance.c / UI_Clock.c / UI_DrawNum.c / UI_VsWait.c
+	u8 pad_800116b0_hudVsWaitRdata[0x58];
 
 	// 80011708
 	char uiRaceFormatStorage[0x10];
