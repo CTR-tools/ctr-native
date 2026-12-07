@@ -354,6 +354,18 @@ static void Controls_AdjustDeadzone(int device, int tapped, int held)
 	}
 }
 
+static void Controls_ToggleVibration(int device, u32 tapped)
+{
+	if (!NativeControls_CanVibrate(device))
+	{
+		OtherFX_Play(2, 1);
+		return;
+	}
+
+	NativeControls_SetPlayerVibration(s_player, !NativeControls_GetPlayerVibration(s_player));
+	FullScreenMenu_PlayChoiceSound(tapped);
+}
+
 static void Controls_HandleConfirm(int device, const struct ControlsRow *row)
 {
 	switch (row->kind)
@@ -369,13 +381,7 @@ static void Controls_HandleConfirm(int device, const struct ControlsRow *row)
 		break;
 
 	case CONTROLS_ROW_VIBRATION:
-		if (!NativeControls_CanVibrate(device))
-		{
-			OtherFX_Play(2, 1);
-			break;
-		}
-		NativeControls_SetPlayerVibration(s_player, !NativeControls_GetPlayerVibration(s_player));
-		OtherFX_Play(1, 1);
+		Controls_ToggleVibration(device, BTN_CROSS);
 		break;
 
 	case CONTROLS_ROW_BINDING:
@@ -639,6 +645,10 @@ static void Controls_HandleInput(struct RectMenu *menu, u32 tapped, u32 held, in
 	else if (s_rows[menu->rowSelected].kind == CONTROLS_ROW_DEADZONE)
 	{
 		Controls_AdjustDeadzone(device, (int)tapped, (int)held);
+	}
+	else if (s_rows[menu->rowSelected].kind == CONTROLS_ROW_VIBRATION && (tapped & (BTN_LEFT | BTN_RIGHT)) != 0)
+	{
+		Controls_ToggleVibration(device, tapped);
 	}
 
 	if ((tapped & BTN_CROSS) != 0)

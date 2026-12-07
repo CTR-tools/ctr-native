@@ -261,6 +261,31 @@ static inline void FullScreenMenu_PlayMoveSound(void)
 	OtherFX_Play(0, 1);
 }
 
+// The sound of a toggle or choice that just changed: Confirm's own, or the cursor's for the
+// directions.
+static inline void FullScreenMenu_PlayChoiceSound(u32 tapped)
+{
+	OtherFX_Play((tapped & (BTN_CROSS | BTN_CIRCLE)) != 0 ? 1 : 0, 1);
+}
+
+// Which way a choice moves for these tapped buttons: Left goes back, Right and the confirm
+// buttons go forward, and 0 when none was pressed.
+static inline int FullScreenMenu_ChoiceDirection(u32 tapped)
+{
+	return (tapped & BTN_LEFT) != 0 ? -1 : (tapped & (BTN_RIGHT | BTN_CROSS | BTN_CIRCLE)) != 0;
+}
+
+// The choice `direction` steps from `value` in a list of `count`, wrapping at either end.
+static inline int FullScreenMenu_CycleChoice(int value, int count, int direction)
+{
+	if (count <= 0)
+	{
+		return value;
+	}
+
+	return (value + count + direction) % count;
+}
+
 // Steps a value when `button` was tapped, or held long enough to repeat, this frame, and
 // makes the move sound when it moved. Reports whether the value moved.
 static bool FullScreenMenu_OptionStepButton(int *value, u32 tapped, u32 held, u32 button, int direction,
@@ -492,25 +517,9 @@ static inline void FullScreenMenu_DrawRowValue(const struct FullScreenMenu_Row *
 	}
 }
 
-// What the directions do to a row. Only a row with a range to move within answers them, which
-// is what the options menu does with its sliders: a choice and a toggle are changed by the
-// confirm button and not by the directions, so a held direction cannot run them. Reports
-// whether the value moved.
-static inline bool FullScreenMenu_RowAdjust(const struct FullScreenMenu_Row *row, int *value, u32 tapped, u32 held)
-{
-	if (row->kind != FULLSCREEN_ROW_STEP)
-	{
-		return false;
-	}
-
-	return FullScreenMenu_OptionAdjust(value, tapped, held, row->min, row->max, row->step);
-}
-
-// What the confirm button does to a row that holds a value: a toggle flips and a choice
-// moves to the next name, round the end of the list and back to the first. A row with a
-// range has no single next value, so the button leaves it to the directions, and neither
-// touches a row the screen answers itself. Reports whether the value moved.
-static inline bool FullScreenMenu_RowActivate(const struct FullScreenMenu_Row *row, int *value)
+// What a direction does to a row that holds a value. A toggle flips and a choice moves to the
+// next or previous name, round the end of the list. Reports whether the value moved.
+static inline bool FullScreenMenu_RowChange(const struct FullScreenMenu_Row *row, int *value, int direction)
 {
 	switch (row->kind)
 	{
@@ -519,15 +528,13 @@ static inline bool FullScreenMenu_RowActivate(const struct FullScreenMenu_Row *r
 		return true;
 
 	case FULLSCREEN_ROW_CHOICE:
-	{
 		if (row->numChoices <= 0)
 		{
 			return false;
 		}
 
-		*value = (*value + 1) % row->numChoices;
+		*value = FullScreenMenu_CycleChoice(*value, row->numChoices, direction);
 		return true;
-	}
 
 	case FULLSCREEN_ROW_STEP:
 	case FULLSCREEN_ROW_ACTION:
@@ -535,6 +542,27 @@ static inline bool FullScreenMenu_RowActivate(const struct FullScreenMenu_Row *r
 	}
 
 	return false;
+}
+
+// What the directions do to a row: a range steps, and holding runs it; a toggle or a choice
+// changes once per tap. Reports whether the value moved.
+static inline bool FullScreenMenu_RowAdjust(const struct FullScreenMenu_Row *row, int *value, u32 tapped, u32 held)
+{
+	if (row->kind == FULLSCREEN_ROW_STEP)
+	{
+		return FullScreenMenu_OptionAdjust(value, tapped, held, row->min, row->max, row->step);
+	}
+
+	const int direction = ((tapped & (BTN_LEFT | BTN_RIGHT)) != 0) ? FullScreenMenu_ChoiceDirection(tapped) : 0;
+
+	if (direction == 0 || !FullScreenMenu_RowChange(row, value, direction))
+	{
+		return false;
+	}
+
+	FullScreenMenu_PlayMoveSound();
+
+	return true;
 }
 
 // Keeps the selection inside the list and the list scrolled to it, for when rows have been

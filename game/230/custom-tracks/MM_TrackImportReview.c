@@ -332,15 +332,16 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	int back = FullScreenMenu_Back(buttons);
 	int confirm = !back && FullScreenMenu_Confirm(buttons);
 	int count = (int)NativeTrackRegistry_Count(s_trackReviewRegistry);
-	if (!back && s_trackReviewRow == TRACK_REVIEW_TRACKROM_LOD && ((buttons & (BTN_LEFT | BTN_RIGHT)) != 0 || confirm))
+	const int direction = FullScreenMenu_ChoiceDirection(buttons);
+	if (!back && s_trackReviewRow == TRACK_REVIEW_TRACKROM_LOD && direction != 0)
 	{
-		int mode = (track->trackRomLodOverride + ((buttons & BTN_LEFT) ? NATIVE_TRACK_ROM_LOD_COUNT - 1 : 1)) % NATIVE_TRACK_ROM_LOD_COUNT;
+		int mode = FullScreenMenu_CycleChoice(track->trackRomLodOverride, NATIVE_TRACK_ROM_LOD_COUNT, direction);
 		if (!NativeTrackLibrary_SetTrackRomLod(track, mode)) { s_contentImportMessage = LNG_EXPANDED_TRACKS_SAVE_DETAILS_FAILED; }
 		else if (!MM_TrackImport_ReviewRescan(track->identity)) { s_contentImportMessage = LNG_EXPANDED_TRACKS_REFRESH_REVIEW_FAILED; }
 		else { s_contentImportMessage = LNG_TRACK_RESULT_OK; }
 		return;
 	}
-	if (!back && s_trackReviewRow == TRACK_REVIEW_INCLUDE && ((buttons & (BTN_LEFT | BTN_RIGHT)) != 0 || confirm))
+	if (!back && s_trackReviewRow == TRACK_REVIEW_INCLUDE && direction != 0)
 	{
 		if (!NativeContentPatch_ReviewSetIncluded(track->identity, !NativeContentPatch_ReviewIncluded(track->identity)))
 		{
@@ -355,12 +356,11 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 		}
 	}
 	if (!back && (s_trackReviewRow == TRACK_REVIEW_MUSIC_SOURCE || s_trackReviewRow == TRACK_REVIEW_MUSIC_TRACK) &&
-	    ((buttons & (BTN_LEFT | BTN_RIGHT)) != 0 || confirm))
+	    direction != 0)
 	{
 		int custom;
 		int choice = MM_TrackImport_MusicChoice(track, &custom);
 		int customCount = MM_TrackImport_CustomMusicCount();
-		int direction = (buttons & BTN_LEFT) != 0 ? -1 : 1;
 		if (s_trackReviewRow == TRACK_REVIEW_MUSIC_SOURCE)
 		{
 			if (customCount == 0) { return; }
@@ -370,7 +370,7 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 		else
 		{
 			int choices = custom ? customCount : NATIVE_TRACK_RETAIL_MUSIC_COUNT;
-			choice = (choice + choices + direction) % choices;
+			choice = FullScreenMenu_CycleChoice(choice, choices, direction);
 		}
 		const struct NativeTrackMetadata *music = custom ? MM_TrackImport_CustomMusic(choice) : NULL;
 		int saved = custom ? NativeContentPatch_ReviewSetMusic(track->identity, music->identity) :
@@ -385,9 +385,8 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	}
 	if (s_trackReviewRow == TRACK_REVIEW_TRACK && count > 0)
 	{
-		if (buttons & BTN_LEFT) { s_trackReviewIndex = (s_trackReviewIndex + count - 1) % count; OtherFX_Play(0, 1); }
-		if (buttons & BTN_RIGHT) { s_trackReviewIndex = (s_trackReviewIndex + 1) % count; OtherFX_Play(0, 1); }
-		if (confirm) { s_trackReviewIndex = (s_trackReviewIndex + 1) % count; }
+		s_trackReviewIndex = FullScreenMenu_CycleChoice(s_trackReviewIndex, count, direction);
+		if (direction != 0 && !confirm) { OtherFX_Play(0, 1); }
 	}
 	if (back || (confirm && s_trackReviewRow == TRACK_REVIEW_CANCEL))
 	{

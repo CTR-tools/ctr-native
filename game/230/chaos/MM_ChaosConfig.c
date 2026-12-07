@@ -218,7 +218,7 @@ static void Chaos_ActivateSetting(enum ChaosSetting setting)
 	const struct FullScreenMenu_Row spec = Chaos_SettingSpec(setting);
 	int value = Chaos_SettingValue(setting);
 
-	if (FullScreenMenu_RowActivate(&spec, &value))
+	if (FullScreenMenu_RowChange(&spec, &value, 1))
 	{
 		Chaos_CommitSetting(setting, value);
 	}
@@ -451,9 +451,12 @@ static void MM_MenuProc_ChaosConfig(struct RectMenu *menu)
 	{
 		OtherFX_Play(MENU_SFX_LOCKED, 1);
 	}
-	if ((pad->buttonsTapped & (BTN_CROSS | BTN_CIRCLE)) != 0 && (!readOnly || effectsAction || playersAction) && !confirmDisabled)
+	// Left and Right also flip the entries of the Players and Effects pages.
+	const bool sideToggle = !readOnly && (state->page == CHAOS_PAGE_PLAYERS || state->page == CHAOS_PAGE_EFFECTS) &&
+	                        (pad->buttonsTapped & (BTN_LEFT | BTN_RIGHT)) != 0;
+	if (sideToggle || ((pad->buttonsTapped & (BTN_CROSS | BTN_CIRCLE)) != 0 && (!readOnly || effectsAction || playersAction) && !confirmDisabled))
 	{
-		OtherFX_Play(1, 1);
+		FullScreenMenu_PlayChoiceSound((u32)pad->buttonsTapped);
 		if (state->page == CHAOS_PAGE_PLAYERS)
 		{
 			settings->disabledPlayers[selected] = !settings->disabledPlayers[selected];

@@ -1243,6 +1243,16 @@ static void TestEditing(enum ConfigMenuContext context)
 			UpdateMenu();
 			CTR_TEST_CHECK(EntryValue(entry) == before, "a tapped left arrow steps it back");
 		}
+		if (editable && (entry->type == CFG_BOOL || (entry->type == CFG_ENUM && !Config_IsLanguageEntry(entry) && entry->numEnumValues > 1)))
+		{
+			const int current = EntryValue(entry);
+			SetInput(BTN_RIGHT, 0);
+			UpdateMenu();
+			CTR_TEST_CHECK(EntryValue(entry) != current, "a tapped right arrow picks the next choice");
+			SetInput(BTN_LEFT, 0);
+			UpdateMenu();
+			CTR_TEST_CHECK(EntryValue(entry) == current, "a tapped left arrow picks the previous choice");
+		}
 		// Held through the delay, the arrow repeats once for every numeric row.
 		HoldThroughDelay(BTN_RIGHT);
 		if (entry->type == CFG_INT)
@@ -1841,8 +1851,7 @@ static void TestSharedCharacterVoiceMenu(void)
 int main(void)
 {
 	// Other unity-build menus use these shared helpers; this suite tests Config only.
-	(void)FullScreenMenu_RowActivate;
-	(void)FullScreenMenu_RowAdjust;
+		(void)FullScreenMenu_RowAdjust;
 	(void)FullScreenMenu_DrawRowValue;
 	sdata->gGT = &s_tracker;
 	s_initialConfig = g_config;

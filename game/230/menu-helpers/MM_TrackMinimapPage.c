@@ -65,11 +65,11 @@ static bool TrackMinimapPage_Choose(const struct NativeTrackMetadata *track, int
 	return saved;
 }
 
-static int TrackMinimapPage_NextChoice(int choice, int step)
+static int TrackMinimapPage_NextChoice(int choice, int direction)
 {
 	do
 	{
-		choice = (choice + step) % NATIVE_TRACK_MAP_CHOICES;
+		choice = FullScreenMenu_CycleChoice(choice, NATIVE_TRACK_MAP_CHOICES, direction);
 	} while (!s_trackMinimapPage.offered[choice]);
 	return choice;
 }
@@ -86,10 +86,10 @@ static bool TrackMinimapPage_Update(const struct NativeTrackMetadata *track, u32
 		TrackMinimapPage_Close();
 		return false;
 	}
-	if (s_trackMinimapPage.row == TRACK_MINIMAP_ROW_STYLE && (confirm || (buttons & (BTN_LEFT | BTN_RIGHT)) != 0))
+	const int direction = FullScreenMenu_ChoiceDirection(buttons);
+	if (s_trackMinimapPage.row == TRACK_MINIMAP_ROW_STYLE && direction != 0)
 	{
-		int step = (buttons & BTN_LEFT) != 0 ? NATIVE_TRACK_MAP_CHOICES - 1 : 1;
-		int choice = TrackMinimapPage_NextChoice(track->minimap, step);
+		int choice = TrackMinimapPage_NextChoice(track->minimap, direction);
 		if (choice == (int)track->minimap)
 		{
 			return false;

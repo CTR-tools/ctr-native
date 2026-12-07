@@ -274,7 +274,7 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 	int row = menu->rowSelected;
 	bool back = FullScreenMenu_Back(buttons);
 	bool confirm = !back && FullScreenMenu_Confirm(buttons);
-	int direction = (buttons & BTN_LEFT) != 0 ? -1 : (buttons & BTN_RIGHT) != 0 ? 1 : 0;
+	int direction = FullScreenMenu_ChoiceDirection(buttons);
 	if (back || (confirm && row == CUSTOM_CHARACTERS_ROW_BACK))
 	{
 		s_customCharactersPage = CUSTOM_CHARACTERS_LIST;
@@ -282,7 +282,7 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 		menu->rowSelected = CustomCharacters_IndexOf(entry);
 		return;
 	}
-	if (!CustomCharacters_RowEnabled(row) || (!confirm && direction == 0)) { return; }
+	if (!CustomCharacters_RowEnabled(row) || direction == 0) { return; }
 	switch (row)
 	{
 	case CUSTOM_CHARACTERS_ROW_ACTIVE:
@@ -293,7 +293,7 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 	case CUSTOM_CHARACTERS_ROW_MASK:
 	case CUSTOM_CHARACTERS_ROW_ENGINE:
 	case CUSTOM_CHARACTERS_ROW_WHEELS:
-		CustomCharacters_Step(entry, row, direction != 0 ? direction : 1);
+		CustomCharacters_Step(entry, row, direction);
 		break;
 	case CUSTOM_CHARACTERS_ROW_MAP_COLOR:
 		if (!confirm) { break; }

@@ -351,7 +351,11 @@ static void TestLiveValuesAndInputKinds(void)
 	CTR_TEST_CHECK_EQ(sdata->chaosSettings.durationSeconds, 40, "a slider steps from the live value rather than a mirror");
 	MM_menuChaosConfig.rowSelected = 1;
 	HoldStep(BTN_RIGHT);
-	CTR_TEST_CHECK_EQ(sdata->chaosSettings.trigger, CHAOS_TRIGGER_RANDOM, "directions do not cycle enum choices");
+	CTR_TEST_CHECK_EQ(sdata->chaosSettings.trigger, CHAOS_TRIGGER_RANDOM, "a held direction does not cycle enum choices");
+	Frame(BTN_RIGHT, BTN_RIGHT);
+	CTR_TEST_CHECK(sdata->chaosSettings.trigger != CHAOS_TRIGGER_RANDOM, "a tapped right arrow picks the next choice");
+	Frame(BTN_LEFT, BTN_LEFT);
+	CTR_TEST_CHECK_EQ(sdata->chaosSettings.trigger, CHAOS_TRIGGER_RANDOM, "a tapped left arrow picks the previous choice");
 	Frame(BTN_TRIANGLE, 0);
 	CTR_TEST_CHECK_EQ(s_returns, 1, "Settings Back returns to the chain once");
 	CTR_TEST_CHECK(s_drewBeforeExit, "Settings Back draws before handing control back to the chain");

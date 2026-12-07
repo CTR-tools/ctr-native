@@ -59,9 +59,9 @@ void MM_MenuProc_Audio(struct RectMenu *menu)
 	if (row == AUDIO_CONFIG_ROW_MODE)
 	{
 		OptionsMenu_TestSound(HOWL_VOLUME_TYPE_FX, false);
-		if ((pad->buttonsTapped & (BTN_CROSS | BTN_CIRCLE)) != 0)
+		if (FullScreenMenu_ChoiceDirection((u32)pad->buttonsTapped) != 0)
 		{
-			OtherFX_Play(1, 1);
+			FullScreenMenu_PlayChoiceSound((u32)pad->buttonsTapped);
 			howl_ModeSet(howl_ModeGet() == 0);
 		}
 	}

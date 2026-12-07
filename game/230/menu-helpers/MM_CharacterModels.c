@@ -132,7 +132,7 @@ int MM_CharacterModels_Update(struct CharacterModelMenu *menu, const struct Nati
 	struct FullScreenMenu_Scroll scroll = CharacterModels_Scroll(menu);
 	FullScreenMenu_NavTapped(buttons, &scroll, &menu->row, CharacterModels_Rows(menu));
 	menu->firstRow = scroll.offset;
-	int direction = (buttons & BTN_LEFT) != 0 ? -1 : (buttons & (BTN_RIGHT | BTN_CROSS | BTN_CIRCLE)) != 0 ? 1 : 0;
+	int direction = FullScreenMenu_ChoiceDirection(buttons);
 	if (direction != 0)
 	{
 		int ok = CharacterModels_Save(menu, entry, direction, save);

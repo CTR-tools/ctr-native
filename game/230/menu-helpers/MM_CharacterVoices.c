@@ -139,7 +139,7 @@ int MM_CharacterVoices_Update(struct CharacterVoiceMenu *menu, const struct Nati
 		if (confirm) { CharacterVoices_Play(entry, menu->row); }
 		return 1;
 	}
-	int direction = (buttons & BTN_LEFT) != 0 ? -1 : (buttons & BTN_RIGHT) != 0 || confirm ? 1 : 0;
+	int direction = FullScreenMenu_ChoiceDirection(buttons);
 	if (direction == 0 || (menu->row == CHARACTER_VOICE_MENU_MISSING && !CharacterVoices_MissingApplies(entry))) { return 1; }
 	int ok = CharacterVoices_Save(menu, entry, direction, save);
 	menu->message = ok ? NULL : LANG_GetString(LNG_EXPANDED_CHARACTERS_SAVE_FAILED);

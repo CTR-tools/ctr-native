@@ -411,7 +411,8 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 			menu->rowSelected = s_customTracksIndex;
 			return;
 		}
-		if (menu->rowSelected == TRACK_REVIEW_INCLUDE && ((buttons & (BTN_LEFT | BTN_RIGHT)) || confirm))
+		const int choiceDirection = FullScreenMenu_ChoiceDirection(buttons);
+		if (menu->rowSelected == TRACK_REVIEW_INCLUDE && choiceDirection != 0)
 		{
 			if (!NativeTrackLibrary_SetEnabled(track, !NativeTrackLibrary_IsEnabled(track))) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_STATUS_FAILED); OtherFX_Play(2, 1); }
 			else { s_customTracksMessage = NULL; if (!confirm) { OtherFX_Play(0, 1); } }
@@ -421,9 +422,9 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 			s_customContentPage = CUSTOM_TRACKS_DELETE;
 			return;
 		}
-		else if (s_customContentEditingEnabled && menu->rowSelected == TRACK_REVIEW_TRACKROM_LOD && ((buttons & (BTN_LEFT | BTN_RIGHT)) || confirm))
+		else if (s_customContentEditingEnabled && menu->rowSelected == TRACK_REVIEW_TRACKROM_LOD && choiceDirection != 0)
 		{
-			int mode = (track->trackRomLodOverride + ((buttons & BTN_LEFT) ? NATIVE_TRACK_ROM_LOD_COUNT - 1 : 1)) % NATIVE_TRACK_ROM_LOD_COUNT;
+			int mode = FullScreenMenu_CycleChoice(track->trackRomLodOverride, NATIVE_TRACK_ROM_LOD_COUNT, choiceDirection);
 			if (!NativeTrackLibrary_SetTrackRomLod(track, mode)) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_SAVE_DETAILS_FAILED); }
 			else if (!CustomTracks_Rescan(track->identity)) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_REFRESH_DETAILS_FAILED); }
 			else { s_customTracksMessage = NULL; }
@@ -448,7 +449,7 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 			s_relicPage = 1; s_relicRow = 0; s_relicMessage = NULL;
 		}
 		else if (s_customContentEditingEnabled && (menu->rowSelected == TRACK_REVIEW_MUSIC_SOURCE || menu->rowSelected == TRACK_REVIEW_MUSIC_TRACK) &&
-		         ((buttons & (BTN_LEFT | BTN_RIGHT)) || confirm))
+		         choiceDirection != 0)
 		{
 			int custom, choice = CustomTracks_MusicChoice(registry, track, &custom);
 			if (menu->rowSelected == TRACK_REVIEW_MUSIC_SOURCE)
@@ -460,8 +461,7 @@ static void CustomTracks_Detail(struct RectMenu *menu, struct GamepadBuffer *pad
 			else
 			{
 				if (custom) { goto draw; }
-				int choices = NATIVE_TRACK_RETAIL_MUSIC_COUNT;
-				choice = (choice + choices + ((buttons & BTN_LEFT) ? -1 : 1)) % choices;
+				choice = FullScreenMenu_CycleChoice(choice, NATIVE_TRACK_RETAIL_MUSIC_COUNT, choiceDirection);
 			}
 			int ok = NativeTrackLibrary_SetMusic(track, custom ? -1 : choice, custom);
 			if (!ok) { s_customTracksMessage = LANG_GetString(LNG_EXPANDED_TRACKS_MUSIC_FAILED); OtherFX_Play(2, 1); }
