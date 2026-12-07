@@ -288,6 +288,20 @@ void SelectProfile_GetTrackID()
 	sdata->advProgress.HubLevYouSavedOn = sdata->gGT->levelID;
 }
 
+// The save machine keeps the retail green look; the SELECT shortcut uses the plain look of the main menu.
+void SelectProfile_ShowSaveMenu(b32 useGreenStyle)
+{
+	SelectProfile_GetTrackID();
+
+	data.menuGreenLoadSave.drawStyle &= ~SELECT_PROFILE_DRAW_STYLE_GREEN;
+	if (useGreenStyle)
+	{
+		data.menuGreenLoadSave.drawStyle |= SELECT_PROFILE_DRAW_STYLE_GREEN;
+	}
+
+	RECTMENU_Show(&data.menuGreenLoadSave);
+}
+
 // NOTE(aalhendi): Retail stores these debug names in EXE RDATA; native does not
 // expose the full retail RDATA struct.
 static char s_SelectProfileThreadName[] = "LoadSave";
@@ -418,6 +432,12 @@ void SelectProfile_Init(u16 flags)
 		}
 	}
 
+	// A frozen game does not run the icon thread, so, like the hub pause menu,
+	// the menu spins its own icons from its per-frame draw.
+	if ((gGT->gameMode1 & PAUSE_ALL) != 0)
+	{
+		SelectProfile_ThTick(obj->thread);
+	}
 }
 
 
@@ -470,7 +490,7 @@ void SelectProfile_AdvPickMode_MenuProc(struct RectMenu *menu)
 		SelectProfile_Init(menu->drawStyle);
 		// A file being written out has no slot yet, so the marker follows what was
 		// picked on the creation path rather than what any slot currently holds.
-		SelectProfile_DrawAdvProfile(&sdata->advProgress, 0x92, 0x32, 0, 0, sdata->chaosSettings.armed, SELECT_PROFILE_DRAW_STYLE_GREEN);
+		SelectProfile_DrawAdvProfile(&sdata->advProgress, 0x92, 0x32, 0, 0, sdata->chaosSettings.armed, menu->drawStyle);
 		return;
 	}
 
@@ -588,7 +608,8 @@ void SelectProfile_ToggleMode(u32 mode)
 
 	data.menuFourAdvProfiles.drawStyle &= ~SELECT_PROFILE_DRAW_STYLE_GREEN;
 	data.menuOverwriteAdv.drawStyle &= ~SELECT_PROFILE_DRAW_STYLE_GREEN;
-	if (*SelectProfile_Mode() == SELECT_PROFILE_SCREEN_GREEN_LOAD_SAVE)
+	if (*SelectProfile_Mode() == SELECT_PROFILE_SCREEN_GREEN_LOAD_SAVE &&
+	    (data.menuGreenLoadSave.drawStyle & SELECT_PROFILE_DRAW_STYLE_GREEN) != 0)
 	{
 		data.menuFourAdvProfiles.drawStyle |= SELECT_PROFILE_DRAW_STYLE_GREEN;
 		data.menuOverwriteAdv.drawStyle |= SELECT_PROFILE_DRAW_STYLE_GREEN;

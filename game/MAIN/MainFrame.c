@@ -436,6 +436,10 @@ void MainFrame_GameLogic(struct GameTracker *gGT, struct GamepadSystem *gGamepad
 			if (s_selectOpenedSaveMenu && sdata->ptrActiveMenu == NULL)
 			{
 				s_selectOpenedSaveMenu = 0;
+				if ((gGT->gameMode1 & PAUSE_1) != 0)
+				{
+					MainFrame_TogglePauseAudio(0);
+				}
 				gGT->gameMode1 &= ~PAUSE_1;
 			}
 		}
@@ -471,10 +475,10 @@ void MainFrame_GameLogic(struct GameTracker *gGT, struct GamepadSystem *gGamepad
 								    gGT->overlayIndex_Threads != OVERLAY_INDEX_NONE)
 								{
 									s_selectOpenedSaveMenu = 1;
-									SelectProfile_GetTrackID();
 									gGT->gameMode1 |= PAUSE_1;
 									gGT->gameModeEnd = (gGT->gameMode1 & GAME_MODE_END_RETAINED_MODE_MASK) | PAUSE_1;
-									RECTMENU_Show(&data.menuGreenLoadSave);
+									MainFrame_TogglePauseAudio(1);
+									SelectProfile_ShowSaveMenu(false);
 									OtherFX_Play(1, 1);
 									gGT->cooldownfromPauseUntilUnpause = 5;
 								}
