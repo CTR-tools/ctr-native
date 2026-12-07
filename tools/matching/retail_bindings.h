@@ -148,12 +148,12 @@
 #include <common.h>
 
 // NOTE(aalhendi): Bind SDK pointer storage, not MMIO pointees. Declare these
-// before hwregs.h; GCC 2.8.1 keeps the first declaration's assembler name.
-extern volatile u8 *psxCdReg0 asm("data+48448");
-extern volatile u8 *psxCdReg1 asm("data+48452");
-extern volatile u8 *psxCdReg2 asm("data+48456");
-extern volatile u8 *psxCdReg3 asm("data+48460");
-extern volatile u16 *psxSpuRegs asm("data+48468");
+// before hwregs.h; GCC 2.8.1 keeps the first declaration's section and name.
+extern volatile u8 *psxCdReg0 CTR_PSX_MATCH_SECTION(".data");
+extern volatile u8 *psxCdReg1 asm("psxSdkCdReg1") CTR_PSX_MATCH_SECTION(".data");
+extern volatile u8 *psxCdReg2 CTR_PSX_MATCH_SECTION(".data");
+extern volatile u8 *psxCdReg3 CTR_PSX_MATCH_SECTION(".data");
+extern volatile u16 *psxSpuRegs asm("psxSdkCdSpuReg") CTR_PSX_MATCH_SECTION(".data");
 
 // Consolidated resident extern declarations.
 // --- decal-font/retail_symbols.h ---
@@ -164,7 +164,7 @@ extern void fontDrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *pri
 
 // --- psx-spu-setters/retail_symbols.h ---
 // NOTE(aalhendi): SDK setters and CD initialization own distinct stored register pointers.
-extern volatile u16 *psxSpuSdkRegs asm("data+47636");
+extern volatile u16 *psxSpuSdkRegs CTR_PSX_MATCH_SECTION(".data");
 
 // --- rectmenu/retail_symbols.h ---
 // NOTE(aalhendi): This wrapper zero-extends the byte transparency and sign-extends

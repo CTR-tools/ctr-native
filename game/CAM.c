@@ -393,11 +393,6 @@ void CAM_EndOfRace(struct CameraDC *cDC, struct Driver *d)
 	return;
 }
 
-static s32 CAM_MulLo(s32 a, s32 b)
-{
-	return (s32)(u32)((s64)a * (s64)b);
-}
-
 void CAM_ProcessTransition(SVec3 *currPos, SVec3 *currRot, SVec3 *startPos, SVec3 *startRot, SVec3 *endPos, SVec3 *endRot, s32 frame)
 {
 	s32 deltaRot;

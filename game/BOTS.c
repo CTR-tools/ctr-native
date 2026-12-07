@@ -2602,6 +2602,7 @@ UpdateTireColorTimer:
 			// GCC 2.8.1 allocates unreferenced BLKmode locals without a
 			// liveness check, matching the original source's unused local.
 			Vec3 otherVelocity;
+			(void)sizeof(otherVelocity);
 
 			driverSearch.bucket.pos.x = (s16)CTR_MipsSra(botDriver->posCurr.x, FRACTIONAL_BITS_8);
 			driverSearch.bucket.pos.y = (s16)CTR_MipsSra(botDriver->posCurr.y, FRACTIONAL_BITS_8);

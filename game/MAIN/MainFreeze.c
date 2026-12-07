@@ -1098,7 +1098,7 @@ void MainFreeze_MenuPtrOptions(struct RectMenu *inputMenu)
 		Options_HighlightBar[i + 4].posY = i * 10 + 79;
 	for (i = 0; i < numAnalogs; i++)
 	{
-		__typeof__(Options_HighlightBar[0]) *rows = Options_HighlightBar;
+		struct OptionsHighlightBar *rows = Options_HighlightBar;
 		s32 highlightRow = i + 4;
 		u16 *position;
 		s32 playerRow;
