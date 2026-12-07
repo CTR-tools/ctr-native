@@ -1058,7 +1058,11 @@ void VehBirth_NonGhost(struct Thread *t, int index)
 #ifdef CTR_NATIVE
 	// NOTE(aalhendi): Retail leaves terrainMeta2 unset until COLL_FIXED;
 	// native cannot dereference the PS1 low-memory null-space before then.
-	d->terrainMeta2 = d->terrainMeta1;
+	// Supply the words retail reads there instead: the BIOS leaves its exception
+	// jump in low memory, so speedMultiplier is 0x03400008 until first ground
+	// contact, which changes the launch.
+	local_persist struct Terrain lowMemoryTerrain = {.flags = 0x275a0c80, .speedMultiplier = 0x03400008};
+	d->terrainMeta2 = &lowMemoryTerrain;
 #endif
 	VehBirth_SetConsts(d);
 

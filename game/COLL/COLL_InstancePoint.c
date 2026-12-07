@@ -315,16 +315,13 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 		doCOP2(0x0406012);
 	}
 
+	len = SquareRoot0_stub(MFC2_S(25));
 #ifdef CTR_NATIVE
-	// NOTE(aalhendi): Native keeps SDK approximation without GTE writes; the game root has different rounding/state.
-	len = SquareRoot0(MFC2_S(25));
 	// NOTE(aalhendi): The fixed positive inverse numerator can trap only on zero.
 	if (len == 0)
 	{
 		CTR_TRAP();
 	}
-#else
-	len = SquareRoot0_stub(MFC2_S(25));
 #endif
 	{
 		register s32 inverseNumerator CTR_PSX_REGISTER("$3") = 0x1000000;
