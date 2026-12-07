@@ -565,6 +565,7 @@ int SelectProfile_UI_ConvertX(int screenX, int scale);
 int SelectProfile_UI_ConvertY(int screenY, int scale);
 void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s16 isHighlighted, s16 slotIndex, b32 isChaos, u16 menuFlag);
 void SelectProfile_GetTrackID(void);
+void SelectProfile_ShowSaveMenu(b32 useGreenStyle);
 void SelectProfile_Init(u16 flags);
 void SelectProfile_Destroy(void);
 void SelectProfile_Close(struct RectMenu *menu);
