@@ -386,7 +386,7 @@ void VehStuckProc_MaskGrab_Particles(struct Driver *d)
 	for (i = 10; i != 0; i--)
 	{
 		// Create instance in particle pool
-		p = Particle_Init(0, GAME_TRACKER->iconGroup[0], &data.emSet_Maskgrab[0]);
+		p = Particle_Init(0, GAME_TRACKER->iconGroup[0], &emSet_Maskgrab[0]);
 
 		if (p == NULL)
 		{
@@ -662,7 +662,7 @@ void VehStuckProc_MaskGrab_Init(struct Thread *t, struct Driver *d)
 
 			for (i = 10; i != 0; i--)
 			{
-				struct Particle *p = Particle_Init(0, GAME_TRACKER->iconGroup[9], &data.emSet_Falling[0]);
+				struct Particle *p = Particle_Init(0, GAME_TRACKER->iconGroup[9], &emSet_Falling[0]);
 				if (p == NULL)
 				{
 					continue;
@@ -1438,7 +1438,7 @@ void VehStuckProc_Tumble_Animate(struct Thread *thread, struct Driver *driver)
 	matrixIndex = CTR_MipsSra(driver->NoInputTimer, VEH_TUMBLE_ANIM_FRAME_TIME_SHIFT);
 
 	driver->matrixArray = BAKED_GTE_MATRIX_BLASTED;
-	arrLength = data.bakedGteMath[BAKED_GTE_MATRIX_BLASTED].numEntries;
+	arrLength = bakedGteMath[BAKED_GTE_MATRIX_BLASTED].numEntries;
 
 	// modulus to wrap repeat animation
 	matrixIndex %= arrLength;
@@ -1612,7 +1612,7 @@ void VehStuckProc_Warp_AddDustPuff1(struct ScratchpadStruct *sps)
 		return;
 	}
 
-	p = Particle_Init(0, gGT->iconGroup[1], &data.emSet_Warppad[0]);
+	p = Particle_Init(0, gGT->iconGroup[1], &emSet_Warppad[0]);
 
 	if (p == NULL)
 	{

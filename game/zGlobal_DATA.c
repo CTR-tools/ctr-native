@@ -955,49 +955,49 @@ struct Data
 
             // used for BOTS
             .identity = {.m =
-                             {
+			                 {
                                  {0x1000, 0x0, 0x0},
                                  {0x0, 0x1000, 0x0},
                                  {0x0, 0x0, 0x1000},
                              },
 
-                         .t = {0, -0x20, 0}},
+			             .t = {0, -0x20, 0}},
 
             .NearCam4x3 = {.distMin = 0xB3,
-                           .distMax = 0xE0,
-                           .speedMin = 0x400,
-                           .speedMax = 0x1400,
-                           .percentage1 = 0xF0, // 90%
-                           .percentage2 = 0xFF, // 99%
-                           .angle = {0x80, 0xE0, 0x70},
-                           .vertDistance = 0x40},
+			               .distMax = 0xE0,
+			               .speedMin = 0x400,
+			               .speedMax = 0x1400,
+			               .percentage1 = 0xF0, // 90%
+			               .percentage2 = 0xFF, // 99%
+			               .angle = {0x80, 0xE0, 0x70},
+			               .vertDistance = 0x40},
 
             .NearCam8x3 = {.distMin = 0x133,
-                           .distMax = 0x14c,
-                           .speedMin = 0x400,
-                           .speedMax = 0x1400,
-                           .percentage1 = 0xF0, // 90%
-                           .percentage2 = 0xFF, // 99%
-                           .angle = {0x80, 0xE0, 0x60},
-                           .vertDistance = 0x60},
+			               .distMax = 0x14c,
+			               .speedMin = 0x400,
+			               .speedMax = 0x1400,
+			               .percentage1 = 0xF0, // 90%
+			               .percentage2 = 0xFF, // 99%
+			               .angle = {0x80, 0xE0, 0x60},
+			               .vertDistance = 0x60},
 
             .FarCam4x3 = {.distMin = 0xE0,
-                          .distMax = 0x120,
-                          .speedMin = 0x400,
-                          .speedMax = 0x1400,
-                          .percentage1 = 0xF0, // 90%
-                          .percentage2 = 0xFF, // 99%
-                          .angle = {0x80, 0xE0, 0x60},
-                          .vertDistance = 0x60},
+			              .distMax = 0x120,
+			              .speedMin = 0x400,
+			              .speedMax = 0x1400,
+			              .percentage1 = 0xF0, // 90%
+			              .percentage2 = 0xFF, // 99%
+			              .angle = {0x80, 0xE0, 0x60},
+			              .vertDistance = 0x60},
 
             .FarCam8x3 = {.distMin = 0x180,
-                          .distMax = 0x1B3,
-                          .speedMin = 0x400,
-                          .speedMax = 0x1400,
-                          .percentage1 = 0xF0, // 90%
-                          .percentage2 = 0xFF, // 99%
-                          .angle = {0x80, 0xE0, 0x60},
-                          .vertDistance = 0xA0},
+			              .distMax = 0x1B3,
+			              .speedMin = 0x400,
+			              .speedMax = 0x1400,
+			              .percentage1 = 0xF0, // 90%
+			              .percentage2 = 0xFF, // 99%
+			              .angle = {0x80, 0xE0, 0x60},
+			              .vertDistance = 0xA0},
 
             .EndOfRace_Camera_Size =
                 {
@@ -1045,22 +1045,23 @@ struct Data
 
             .xaLanguagePtrs = {s_JPN, s_ENG, s_FRN, s_GRM, s_ITL, s_SPN, s_DCH},
 
-            .audioMeta = {
-                [0] = {.stringIndex_char1 = 0xB,
-                       .stringIndex_char2 = 0xC,
+            .audioMeta =
+                {
+                    [0] = {.stringIndex_char1 = 0xB,
+					       .stringIndex_char2 = 0xC,
 
-                       .name = data.s_XA_MUSIC},
+					       .name = data.s_XA_MUSIC},
 
-                [1] = {.stringIndex_char1 = 0xF,
-                       .stringIndex_char2 = 0x10,
+                    [1] = {.stringIndex_char1 = 0xF,
+					       .stringIndex_char2 = 0x10,
 
-                       .name = data.s_XA_ENG_EXTRA},
+					       .name = data.s_XA_ENG_EXTRA},
 
-                [2] = {.stringIndex_char1 = 0xE,
-                       .stringIndex_char2 = 0xF,
+                    [2] = {.stringIndex_char1 = 0xE,
+					       .stringIndex_char2 = 0xF,
 
-                       .name = data.s_XA_ENG_GAME},
-            },
+					       .name = data.s_XA_ENG_GAME},
+                },
 
             .MetaDataModels =
                 {
@@ -1757,7 +1758,7 @@ struct Data
                 },
 
             .ptrRenderedQuadblockDestination_forEachPlayer = {&quadBlocksRendered[0], &quadBlocksRendered[0x40], &quadBlocksRendered[0x80],
-                                                              &quadBlocksRendered[0xC0]},
+			                                                  &quadBlocksRendered[0xC0]},
 
             .ptrRenderedQuadblockDestination_again = {&quadBlocksRendered[0], &quadBlocksRendered[0x40], &quadBlocksRendered[0x80], &quadBlocksRendered[0xC0]},
 
@@ -2592,7 +2593,7 @@ struct Data
                     0x2C, // .
                     0x30, // /
 
-                    // '0' to '9'
+					// '0' to '9'
                     0,
                     1,
                     2,
@@ -2612,7 +2613,7 @@ struct Data
                     0x2E, // ?
                     0x33, // @ (circle)
 
-                    // lowercase 'A' to 'Z'
+					// lowercase 'A' to 'Z'
                     0x0A,
                     0x0B,
                     0x0C,
@@ -2647,7 +2648,7 @@ struct Data
                     0x2F, // _
                     0xFF, // `
 
-                    // lowercase 'a' to 'z'
+					// lowercase 'a' to 'z'
                     0x0A,
                     0x0B,
                     0x0C,
@@ -2682,7 +2683,7 @@ struct Data
                     0xFF, // DEL
 
 
-                    // reserved kana character slots
+					// reserved kana character slots
                     0x80,
                     0x81,
                     0x82,
@@ -2886,99 +2887,99 @@ struct Data
             .gamepadMapBtn =
                 {
                     {// RAW_BTN_UP = 0x10
-                     .rawInput = 0x10001000,
+					 .rawInput = 0x10001000,
 
-                     .buttons = BTN_UP},
+					 .buttons = BTN_UP},
 
                     {// RAW_BTN_DOWN = 0x40
-                     .rawInput = 0x40004000,
+					 .rawInput = 0x40004000,
 
-                     .buttons = BTN_DOWN},
+					 .buttons = BTN_DOWN},
 
                     {// RAW_BTN_LEFT = 0x80
-                     .rawInput = 0x80008000,
+					 .rawInput = 0x80008000,
 
-                     .buttons = BTN_LEFT},
+					 .buttons = BTN_LEFT},
 
                     {// RAW_BTN_RIGHT = 0x20
-                     .rawInput = 0x20002000,
+					 .rawInput = 0x20002000,
 
-                     .buttons = BTN_RIGHT},
+					 .buttons = BTN_RIGHT},
 
                     {// RAW_BTN_TRIANGLE = 0x1000
-                     .rawInput = 0x00080010,
+					 .rawInput = 0x00080010,
 
-                     .buttons = BTN_TRIANGLE},
+					 .buttons = BTN_TRIANGLE},
 
                     {// RAW_BTN_CROSS = 0x4000
-                     .rawInput = 0x00400040,
+					 .rawInput = 0x00400040,
 
-                     .buttons = BTN_CROSS_one},
+					 .buttons = BTN_CROSS_one},
 
                     {// RAW_BTN_SQUARE = 0x8000
-                     .rawInput = 0x00040080,
+					 .rawInput = 0x00040080,
 
-                     .buttons = BTN_SQUARE_one},
+					 .buttons = BTN_SQUARE_one},
 
                     {// RAW_BTN_CIRCLE = 0x2000
-                     .rawInput = 0x00200020,
+					 .rawInput = 0x00200020,
 
-                     .buttons = BTN_CIRCLE},
-
-                    {// RAW_BTN_L2 = 0x100
-                     .rawInput = 0x00010001,
-
-                     .buttons = BTN_L2_one},
+					 .buttons = BTN_CIRCLE},
 
                     {// RAW_BTN_L2 = 0x100
-                     .rawInput = 0x00010001,
+					 .rawInput = 0x00010001,
 
-                     .buttons = BTN_L2_two},
+					 .buttons = BTN_L2_one},
+
+                    {// RAW_BTN_L2 = 0x100
+					 .rawInput = 0x00010001,
+
+					 .buttons = BTN_L2_two},
 
                     {// RAW_BTN_R2 = 0x200
-                     .rawInput = 0x00800002,
+					 .rawInput = 0x00800002,
 
-                     .buttons = BTN_R2},
+					 .buttons = BTN_R2},
 
                     {// RAW_BTN_START = 8
-                     .rawInput = 0x08000800,
+					 .rawInput = 0x08000800,
 
-                     .buttons = BTN_START},
+					 .buttons = BTN_START},
 
                     {// RAW_BTN_SELECT = 1
-                     .rawInput = 0x01000100,
+					 .rawInput = 0x01000100,
 
-                     .buttons = BTN_SELECT},
+					 .buttons = BTN_SELECT},
 
                     {// RAW_BTN_CROSS = 0x4000
-                     .rawInput = 0x00400040,
+					 .rawInput = 0x00400040,
 
-                     .buttons = BTN_CROSS_two},
+					 .buttons = BTN_CROSS_two},
 
                     {// RAW_BTN_SQUARE = 0x8000
-                     .rawInput = 0x00040080,
+					 .rawInput = 0x00040080,
 
-                     .buttons = BTN_SQUARE_two},
+					 .buttons = BTN_SQUARE_two},
 
                     {// RAW_BTN_L1 = 0x400
-                     .rawInput = 0x00020004,
+					 .rawInput = 0x00020004,
 
-                     .buttons = BTN_L1},
+					 .buttons = BTN_L1},
 
                     {// RAW_BTN_R1 = 0x800
-                     .rawInput = 0x00100008,
+					 .rawInput = 0x00100008,
 
-                     .buttons = BTN_R1},
+					 .buttons = BTN_R1},
 
                     {// RAW_BTN_L3 = 0x2
-                     .rawInput = 0x02000200,
+					 .rawInput = 0x02000200,
 
-                     .buttons = BTN_L3},
+					 .buttons = BTN_L3},
 
                     {// RAW_BTN_R3 = 0x4
-                     .rawInput = 0x04000400,
+					 .rawInput = 0x04000400,
 
-                     .buttons = BTN_R3},
+					 .buttons = BTN_R3},
 
                     //{} - null
                 },
@@ -2997,89 +2998,89 @@ struct Data
                 },
 
             .distortConst_Engine = {0x4000,  0x40B2,  0x4166,  0x421D,  0x42D5,  0x438F,  0x444C,  0x450A,  0x45CA,  0x468D,  0x4752,  0x4818,  0x48E1,
-                                    0x49AD,  0x4A7A,  0x4B4A,  0x4C1B,  0x4CF0,  0x4DC6,  0x4E9F,  0x4F7A,  0x5058,  0x5138,  0x521A,  0x52FF,  0x53E6,
-                                    0x54D0,  0x55BD,  0x56AC,  0x579D,  0x5891,  0x5988,  0x5A82,  0x5B7E,  0x5C7D,  0x5D7F,  0x5E84,  0x5F8B,  0x6096,
-                                    0x61A3,  0x62B3,  0x63C6,  0x64DC,  0x65F6,  0x6712,  0x6831,  0x6954,  0x6A79,  0x6BA2,  0x6CCE,  0x6DFD,  0x6F30,
-                                    0x7066,  0x719F,  0x72DC,  0x741C,  0x7560,  0x76A7,  0x77F2,  0x7940,  0x7A92,  0x7BE8,  0x7D41,  0x7E9F,  0x8000,
-                                    0x8164,  0x82CD,  0x843A,  0x85AA,  0x871F,  0x8898,  0x8A14,  0x8B95,  0x8D1A,  0x8EA4,  0x9031,  0x91C3,  0x935A,
-                                    0x94F4,  0x9694,  0x9837,  0x99E0,  0x9B8D,  0x9D3E,  0x9EF5,  0xA0B0,  0xA270,  0xA435,  0xA5FE,  0xA7CD,  0xA9A1,
-                                    0xAB7A,  0xAD58,  0xAF3B,  0xB123,  0xB311,  0xB504,  0xB6FD,  0xB8FB,  0xBAFF,  0xBD08,  0xBF17,  0xC12C,  0xC346,
-                                    0xC567,  0xC78D,  0xC9B9,  0xCBEC,  0xCE24,  0xD063,  0xD2A8,  0xD4F3,  0xD744,  0xD99D,  0xDBFB,  0xDE60,  0xE0CC,
-                                    0xE33F,  0xE5B9,  0xE839,  0xEAC0,  0xED4F,  0xEFE4,  0xF281,  0xF525,  0xF7D0,  0xFA83,  0xFD3E,
+			                        0x49AD,  0x4A7A,  0x4B4A,  0x4C1B,  0x4CF0,  0x4DC6,  0x4E9F,  0x4F7A,  0x5058,  0x5138,  0x521A,  0x52FF,  0x53E6,
+			                        0x54D0,  0x55BD,  0x56AC,  0x579D,  0x5891,  0x5988,  0x5A82,  0x5B7E,  0x5C7D,  0x5D7F,  0x5E84,  0x5F8B,  0x6096,
+			                        0x61A3,  0x62B3,  0x63C6,  0x64DC,  0x65F6,  0x6712,  0x6831,  0x6954,  0x6A79,  0x6BA2,  0x6CCE,  0x6DFD,  0x6F30,
+			                        0x7066,  0x719F,  0x72DC,  0x741C,  0x7560,  0x76A7,  0x77F2,  0x7940,  0x7A92,  0x7BE8,  0x7D41,  0x7E9F,  0x8000,
+			                        0x8164,  0x82CD,  0x843A,  0x85AA,  0x871F,  0x8898,  0x8A14,  0x8B95,  0x8D1A,  0x8EA4,  0x9031,  0x91C3,  0x935A,
+			                        0x94F4,  0x9694,  0x9837,  0x99E0,  0x9B8D,  0x9D3E,  0x9EF5,  0xA0B0,  0xA270,  0xA435,  0xA5FE,  0xA7CD,  0xA9A1,
+			                        0xAB7A,  0xAD58,  0xAF3B,  0xB123,  0xB311,  0xB504,  0xB6FD,  0xB8FB,  0xBAFF,  0xBD08,  0xBF17,  0xC12C,  0xC346,
+			                        0xC567,  0xC78D,  0xC9B9,  0xCBEC,  0xCE24,  0xD063,  0xD2A8,  0xD4F3,  0xD744,  0xD99D,  0xDBFB,  0xDE60,  0xE0CC,
+			                        0xE33F,  0xE5B9,  0xE839,  0xEAC0,  0xED4F,  0xEFE4,  0xF281,  0xF525,  0xF7D0,  0xFA83,  0xFD3E,
 
-                                    0x10000, 0x102C9, 0x1059B, 0x10874, 0x10B55, 0x10E3E, 0x11130, 0x11429, 0x1172B, 0x11A35, 0x11D48, 0x12063, 0x12387,
-                                    0x126B4, 0x129E9, 0x12D28, 0x1306F, 0x133C0, 0x1371A, 0x13A7D, 0x13DEA, 0x14160, 0x144E0, 0x1486A, 0x14BFD, 0x14F9B,
-                                    0x15342, 0x156F4, 0x15AB0, 0x15E76, 0x16247, 0x16623, 0x16A09, 0x16DFB, 0x171F7, 0x175FE, 0x17A11, 0x17E2F, 0x18258,
-                                    0x1868D, 0x18ACE, 0x18F1A, 0x19373, 0x197D8, 0x19C49, 0x1A0C6, 0x1A550, 0x1A9E6, 0x1AE89, 0x1B33A, 0x1B7F7, 0x1BCC1,
-                                    0x1C199, 0x1C67F, 0x1CB72, 0x1D072, 0x1D581, 0x1DA9E, 0x1DFC9, 0x1E502, 0x1EA4A, 0x1EFA1, 0x1F507, 0x1FA7C, 0x20000,
-                                    0x20593, 0x20B36, 0x210E8, 0x216AB, 0x21C7D, 0x22260, 0x22853, 0x22E57, 0x2346B, 0x23A90, 0x240C7, 0x2470F, 0x24D68,
-                                    0x253D3, 0x25A50, 0x260DF, 0x26781, 0x26E34, 0x274FB, 0x27BD4, 0x282C1, 0x289C1, 0x290D4, 0x297FB, 0x29F36, 0x2A685,
-                                    0x2ADE8, 0x2B560, 0x2BCED, 0x2C48F, 0x2CC47, 0x2D413, 0x2DBF6, 0x2E3EE, 0x2EBFD, 0x2F422, 0x2FC5E, 0x304B1, 0x30D1B,
-                                    0x3159C, 0x31E35, 0x326E6, 0x32FB0, 0x33892, 0x3418C, 0x34AA0, 0x353CD, 0x35D13, 0x36674, 0x36FEE, 0x37983, 0x38333,
-                                    0x38CFE, 0x396E4, 0x3A0E5, 0x3AB03, 0x3B53C, 0x3BF92, 0x3CA05, 0x3D495, 0x3DF43, 0x3EA0E, 0x3F4F8},
+			                        0x10000, 0x102C9, 0x1059B, 0x10874, 0x10B55, 0x10E3E, 0x11130, 0x11429, 0x1172B, 0x11A35, 0x11D48, 0x12063, 0x12387,
+			                        0x126B4, 0x129E9, 0x12D28, 0x1306F, 0x133C0, 0x1371A, 0x13A7D, 0x13DEA, 0x14160, 0x144E0, 0x1486A, 0x14BFD, 0x14F9B,
+			                        0x15342, 0x156F4, 0x15AB0, 0x15E76, 0x16247, 0x16623, 0x16A09, 0x16DFB, 0x171F7, 0x175FE, 0x17A11, 0x17E2F, 0x18258,
+			                        0x1868D, 0x18ACE, 0x18F1A, 0x19373, 0x197D8, 0x19C49, 0x1A0C6, 0x1A550, 0x1A9E6, 0x1AE89, 0x1B33A, 0x1B7F7, 0x1BCC1,
+			                        0x1C199, 0x1C67F, 0x1CB72, 0x1D072, 0x1D581, 0x1DA9E, 0x1DFC9, 0x1E502, 0x1EA4A, 0x1EFA1, 0x1F507, 0x1FA7C, 0x20000,
+			                        0x20593, 0x20B36, 0x210E8, 0x216AB, 0x21C7D, 0x22260, 0x22853, 0x22E57, 0x2346B, 0x23A90, 0x240C7, 0x2470F, 0x24D68,
+			                        0x253D3, 0x25A50, 0x260DF, 0x26781, 0x26E34, 0x274FB, 0x27BD4, 0x282C1, 0x289C1, 0x290D4, 0x297FB, 0x29F36, 0x2A685,
+			                        0x2ADE8, 0x2B560, 0x2BCED, 0x2C48F, 0x2CC47, 0x2D413, 0x2DBF6, 0x2E3EE, 0x2EBFD, 0x2F422, 0x2FC5E, 0x304B1, 0x30D1B,
+			                        0x3159C, 0x31E35, 0x326E6, 0x32FB0, 0x33892, 0x3418C, 0x34AA0, 0x353CD, 0x35D13, 0x36674, 0x36FEE, 0x37983, 0x38333,
+			                        0x38CFE, 0x396E4, 0x3A0E5, 0x3AB03, 0x3B53C, 0x3BF92, 0x3CA05, 0x3D495, 0x3DF43, 0x3EA0E, 0x3F4F8},
 
             .distortConst_OtherFX = {0x8000,  0x80B1,  0x8164,  0x8218,  0x82CD,  0x8383,  0x843A,  0x84F1,  0x85AA,  0x8664,  0x871F,  0x87DB,  0x8898,
-                                     0x8955,  0x8A14,  0x8AD4,  0x8B95,  0x8C57,  0x8D1A,  0x8DDF,  0x8EA4,  0x8F6A,  0x9031,  0x90FA,  0x91C3,  0x928E,
-                                     0x935A,  0x9426,  0x94F4,  0x95C3,  0x9694,  0x9765,  0x9837,  0x990B,  0x99E0,  0x9AB6,  0x9B8D,  0x9C65,  0x9D3E,
-                                     0x9E19,  0x9EF5,  0x9FD2,  0xA0B0,  0xA18F,  0xA270,  0xA352,  0xA435,  0xA519,  0xA5FE,  0xA6E5,  0xA7CD,  0xA8B6,
-                                     0xA9A1,  0xAA8D,  0xAB7A,  0xAC68,  0xAD58,  0xAE49,  0xAF3B,  0xB02F,  0xB123,  0xB21A,  0xB311,  0xB40A,  0xB504,
-                                     0xB600,  0xB6FD,  0xB7FB,  0xB8FB,  0xB9FC,  0xBAFF,  0xBC03,  0xBD08,  0xBE0F,  0xBF17,  0xC021,  0xC12C,  0xC238,
-                                     0xC346,  0xC456,  0xC567,  0xC679,  0xC78D,  0xC8A2,  0xC9B9,  0xCAD2,  0xCBEC,  0xCD07,  0xCE24,  0xCF43,  0xD063,
-                                     0xD184,  0xD2A8,  0xD3CC,  0xD4F3,  0xD61B,  0xD744,  0xD870,  0xD99D,  0xDACB,  0xDBFB,  0xDD2D,  0xDE60,  0xDF96,
-                                     0xE0CC,  0xE205,  0xE33F,  0xE47B,  0xE5B9,  0xE6F8,  0xE839,  0xE97C,  0xEAC0,  0xEC07,  0xED4F,  0xEE99,  0xEFE4,
-                                     0xF132,  0xF281,  0xF3D2,  0xF525,  0xF67A,  0xF7D0,  0xF929,  0xFA83,  0xFBDF,  0xFD3E,  0xFE9E,
+			                         0x8955,  0x8A14,  0x8AD4,  0x8B95,  0x8C57,  0x8D1A,  0x8DDF,  0x8EA4,  0x8F6A,  0x9031,  0x90FA,  0x91C3,  0x928E,
+			                         0x935A,  0x9426,  0x94F4,  0x95C3,  0x9694,  0x9765,  0x9837,  0x990B,  0x99E0,  0x9AB6,  0x9B8D,  0x9C65,  0x9D3E,
+			                         0x9E19,  0x9EF5,  0x9FD2,  0xA0B0,  0xA18F,  0xA270,  0xA352,  0xA435,  0xA519,  0xA5FE,  0xA6E5,  0xA7CD,  0xA8B6,
+			                         0xA9A1,  0xAA8D,  0xAB7A,  0xAC68,  0xAD58,  0xAE49,  0xAF3B,  0xB02F,  0xB123,  0xB21A,  0xB311,  0xB40A,  0xB504,
+			                         0xB600,  0xB6FD,  0xB7FB,  0xB8FB,  0xB9FC,  0xBAFF,  0xBC03,  0xBD08,  0xBE0F,  0xBF17,  0xC021,  0xC12C,  0xC238,
+			                         0xC346,  0xC456,  0xC567,  0xC679,  0xC78D,  0xC8A2,  0xC9B9,  0xCAD2,  0xCBEC,  0xCD07,  0xCE24,  0xCF43,  0xD063,
+			                         0xD184,  0xD2A8,  0xD3CC,  0xD4F3,  0xD61B,  0xD744,  0xD870,  0xD99D,  0xDACB,  0xDBFB,  0xDD2D,  0xDE60,  0xDF96,
+			                         0xE0CC,  0xE205,  0xE33F,  0xE47B,  0xE5B9,  0xE6F8,  0xE839,  0xE97C,  0xEAC0,  0xEC07,  0xED4F,  0xEE99,  0xEFE4,
+			                         0xF132,  0xF281,  0xF3D2,  0xF525,  0xF67A,  0xF7D0,  0xF929,  0xFA83,  0xFBDF,  0xFD3E,  0xFE9E,
 
-                                     0x10000, 0x10163, 0x102C9, 0x10431, 0x1059B, 0x10706, 0x10874, 0x109E3, 0x10B55, 0x10CC9, 0x10E3E, 0x10FB6, 0x11130,
-                                     0x112AB, 0x11429, 0x115A9, 0x1172B, 0x118AF, 0x11A35, 0x11BBE, 0x11D48, 0x11ED5, 0x12063, 0x121F4, 0x12387, 0x1251C,
-                                     0x126B4, 0x1284D, 0x129E9, 0x12B87, 0x12D28, 0x12ECA, 0x1306F, 0x13217, 0x133C0, 0x1356C, 0x1371A, 0x138CA, 0x13A7D,
-                                     0x13C32, 0x13DEA, 0x13FA4, 0x14160, 0x1431F, 0x144E0, 0x146A4, 0x1486A, 0x14A32, 0x14BFD, 0x14DCB, 0x14F9B, 0x1516D,
-                                     0x15342, 0x1551A, 0x156F4, 0x158D1, 0x15AB0, 0x15C92, 0x15E76, 0x1605E, 0x16247, 0x16434, 0x16623, 0x16815, 0x16A09,
-                                     0x16C01, 0x16DFB, 0x16FF7, 0x171F7, 0x173F9, 0x175FE, 0x17806, 0x17A11, 0x17C1E, 0x17E2F, 0x18042, 0x18258, 0x18471,
-                                     0x1868D, 0x188AC, 0x18ACE, 0x18CF3, 0x18F1A, 0x19145, 0x19373, 0x195A4, 0x197D8, 0x19A0F, 0x19C49, 0x19E86, 0x1A0C6,
-                                     0x1A309, 0x1A550, 0x1A799, 0x1A9E6, 0x1AC36, 0x1AE89, 0x1B0E0, 0x1B33A, 0x1B597, 0x1B7F7, 0x1BA5B, 0x1BCC1, 0x1BF2C,
-                                     0x1C199, 0x1C40A, 0x1C67F, 0x1C8F6, 0x1CB72, 0x1CDF0, 0x1D072, 0x1D2F8, 0x1D581, 0x1D80E, 0x1DA9E, 0x1DD32, 0x1DFC9,
-                                     0x1E264, 0x1E502, 0x1E7A5, 0x1EA4A, 0x1ECF4, 0x1EFA1, 0x1F252, 0x1F507, 0x1F7BF, 0x1FA7C, 0x1FD3C},
+			                         0x10000, 0x10163, 0x102C9, 0x10431, 0x1059B, 0x10706, 0x10874, 0x109E3, 0x10B55, 0x10CC9, 0x10E3E, 0x10FB6, 0x11130,
+			                         0x112AB, 0x11429, 0x115A9, 0x1172B, 0x118AF, 0x11A35, 0x11BBE, 0x11D48, 0x11ED5, 0x12063, 0x121F4, 0x12387, 0x1251C,
+			                         0x126B4, 0x1284D, 0x129E9, 0x12B87, 0x12D28, 0x12ECA, 0x1306F, 0x13217, 0x133C0, 0x1356C, 0x1371A, 0x138CA, 0x13A7D,
+			                         0x13C32, 0x13DEA, 0x13FA4, 0x14160, 0x1431F, 0x144E0, 0x146A4, 0x1486A, 0x14A32, 0x14BFD, 0x14DCB, 0x14F9B, 0x1516D,
+			                         0x15342, 0x1551A, 0x156F4, 0x158D1, 0x15AB0, 0x15C92, 0x15E76, 0x1605E, 0x16247, 0x16434, 0x16623, 0x16815, 0x16A09,
+			                         0x16C01, 0x16DFB, 0x16FF7, 0x171F7, 0x173F9, 0x175FE, 0x17806, 0x17A11, 0x17C1E, 0x17E2F, 0x18042, 0x18258, 0x18471,
+			                         0x1868D, 0x188AC, 0x18ACE, 0x18CF3, 0x18F1A, 0x19145, 0x19373, 0x195A4, 0x197D8, 0x19A0F, 0x19C49, 0x19E86, 0x1A0C6,
+			                         0x1A309, 0x1A550, 0x1A799, 0x1A9E6, 0x1AC36, 0x1AE89, 0x1B0E0, 0x1B33A, 0x1B597, 0x1B7F7, 0x1BA5B, 0x1BCC1, 0x1BF2C,
+			                         0x1C199, 0x1C40A, 0x1C67F, 0x1C8F6, 0x1CB72, 0x1CDF0, 0x1D072, 0x1D2F8, 0x1D581, 0x1D80E, 0x1DA9E, 0x1DD32, 0x1DFC9,
+			                         0x1E264, 0x1E502, 0x1E7A5, 0x1EA4A, 0x1ECF4, 0x1EFA1, 0x1F252, 0x1F507, 0x1F7BF, 0x1FA7C, 0x1FD3C},
 
             .volumeLR = {0x00, 0x01, 0x03, 0x04, 0x06, 0x07, 0x09, 0x0A, 0x0C, 0x0E, 0x0F, 0x11, 0x12, 0x14, 0x15, 0x17, 0x19, 0x1A, 0x1C, 0x1D, 0x1F, 0x20,
-                         0x22, 0x24, 0x25, 0x27, 0x28, 0x2A, 0x2B, 0x2D, 0x2E, 0x30, 0x31, 0x33, 0x35, 0x36, 0x38, 0x39, 0x3B, 0x3C, 0x3E, 0x3F, 0x41, 0x42,
-                         0x44, 0x45, 0x47, 0x48, 0x4A, 0x4B, 0x4D, 0x4E, 0x50, 0x51, 0x53, 0x54, 0x56, 0x57, 0x59, 0x5A, 0x5C, 0x5D, 0x5F, 0x60, 0x61, 0x63,
-                         0x64, 0x66, 0x67, 0x69, 0x6A, 0x6C, 0x6D, 0x6E, 0x70, 0x71, 0x73, 0x74, 0x75, 0x77, 0x78, 0x7A, 0x7B, 0x7C, 0x7E, 0x7F, 0x80, 0x82,
-                         0x83, 0x84, 0x86, 0x87, 0x88, 0x8A, 0x8B, 0x8C, 0x8E, 0x8F, 0x90, 0x92, 0x93, 0x94, 0x95, 0x97, 0x98, 0x99, 0x9B, 0x9C, 0x9D, 0x9E,
-                         0x9F, 0xA1, 0xA2, 0xA3, 0xA4, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB, 0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0xB2, 0xB3, 0xB5, 0xB6, 0xB7, 0xB8,
-                         0xB9, 0xBA, 0xBB, 0xBC, 0xBD, 0xBE, 0xBF, 0xC0, 0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE,
-                         0xCF, 0xD0, 0xD1, 0xD2, 0xD3, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9, 0xD9, 0xDA, 0xDB, 0xDC, 0xDD, 0xDD, 0xDE, 0xDF, 0xE0, 0xE1,
-                         0xE1, 0xE2, 0xE3, 0xE3, 0xE4, 0xE5, 0xE6, 0xE6, 0xE7, 0xE8, 0xE8, 0xE9, 0xEA, 0xEA, 0xEB, 0xEB, 0xEC, 0xED, 0xED, 0xEE, 0xEE, 0xEF,
-                         0xEF, 0xF0, 0xF1, 0xF1, 0xF2, 0xF2, 0xF3, 0xF3, 0xF4, 0xF4, 0xF4, 0xF5, 0xF5, 0xF6, 0xF6, 0xF7, 0xF7, 0xF7, 0xF8, 0xF8, 0xF9, 0xF9,
-                         0xF9, 0xFA, 0xFA, 0xFA, 0xFB, 0xFB, 0xFB, 0xFB, 0xFC, 0xFC, 0xFC, 0xFC, 0xFD, 0xFD, 0xFD, 0xFD, 0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xFE,
-                         0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF},
+			             0x22, 0x24, 0x25, 0x27, 0x28, 0x2A, 0x2B, 0x2D, 0x2E, 0x30, 0x31, 0x33, 0x35, 0x36, 0x38, 0x39, 0x3B, 0x3C, 0x3E, 0x3F, 0x41, 0x42,
+			             0x44, 0x45, 0x47, 0x48, 0x4A, 0x4B, 0x4D, 0x4E, 0x50, 0x51, 0x53, 0x54, 0x56, 0x57, 0x59, 0x5A, 0x5C, 0x5D, 0x5F, 0x60, 0x61, 0x63,
+			             0x64, 0x66, 0x67, 0x69, 0x6A, 0x6C, 0x6D, 0x6E, 0x70, 0x71, 0x73, 0x74, 0x75, 0x77, 0x78, 0x7A, 0x7B, 0x7C, 0x7E, 0x7F, 0x80, 0x82,
+			             0x83, 0x84, 0x86, 0x87, 0x88, 0x8A, 0x8B, 0x8C, 0x8E, 0x8F, 0x90, 0x92, 0x93, 0x94, 0x95, 0x97, 0x98, 0x99, 0x9B, 0x9C, 0x9D, 0x9E,
+			             0x9F, 0xA1, 0xA2, 0xA3, 0xA4, 0xA6, 0xA7, 0xA8, 0xA9, 0xAA, 0xAB, 0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0xB2, 0xB3, 0xB5, 0xB6, 0xB7, 0xB8,
+			             0xB9, 0xBA, 0xBB, 0xBC, 0xBD, 0xBE, 0xBF, 0xC0, 0xC1, 0xC2, 0xC3, 0xC4, 0xC5, 0xC6, 0xC7, 0xC8, 0xC9, 0xCA, 0xCB, 0xCC, 0xCD, 0xCE,
+			             0xCF, 0xD0, 0xD1, 0xD2, 0xD3, 0xD3, 0xD4, 0xD5, 0xD6, 0xD7, 0xD8, 0xD9, 0xD9, 0xDA, 0xDB, 0xDC, 0xDD, 0xDD, 0xDE, 0xDF, 0xE0, 0xE1,
+			             0xE1, 0xE2, 0xE3, 0xE3, 0xE4, 0xE5, 0xE6, 0xE6, 0xE7, 0xE8, 0xE8, 0xE9, 0xEA, 0xEA, 0xEB, 0xEB, 0xEC, 0xED, 0xED, 0xEE, 0xEE, 0xEF,
+			             0xEF, 0xF0, 0xF1, 0xF1, 0xF2, 0xF2, 0xF3, 0xF3, 0xF4, 0xF4, 0xF4, 0xF5, 0xF5, 0xF6, 0xF6, 0xF7, 0xF7, 0xF7, 0xF8, 0xF8, 0xF9, 0xF9,
+			             0xF9, 0xFA, 0xFA, 0xFA, 0xFB, 0xFB, 0xFB, 0xFB, 0xFC, 0xFC, 0xFC, 0xFC, 0xFD, 0xFD, 0xFD, 0xFD, 0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xFE,
+			             0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF},
 
             .noteFrequency = {0x0080, 0x0087, 0x008F, 0x0098, 0x00A1, 0x00AA, 0x00B5, 0x00BF, 0x00CB, 0x00D7, 0x00E4, 0x00F1, 0x0100, 0x010F, 0x011F, 0x0130,
-                              0x0142, 0x0155, 0x016A, 0x017F, 0x0196, 0x01AE, 0x01C8, 0x01E3, 0x0200, 0x021E, 0x023E, 0x0260, 0x0285, 0x02AB, 0x02D4, 0x02FF,
-                              0x032C, 0x035D, 0x0390, 0x03C6, 0x0400, 0x043C, 0x047D, 0x04C1, 0x050A, 0x0556, 0x05A8, 0x05FE, 0x0659, 0x06BA, 0x0720, 0x078D,
-                              0x0800, 0x0879, 0x08FA, 0x0983, 0x0A14, 0x0AAD, 0x0B50, 0x0BFC, 0x0CB2, 0x0D74, 0x0E41, 0x0F1A, 0x1000, 0x10F3, 0x11F5, 0x1306,
-                              0x1428, 0x155B, 0x16A0, 0x17F9, 0x1965, 0x1AE8, 0x1C82, 0x1E34, 0x2000, 0x21E7, 0x23EB, 0x260D, 0x2851, 0x2AB7, 0x2D41, 0x2FF2,
-                              0x32CB, 0x35D1, 0x3904, 0x3C68, 0x4000, 0x43CE, 0x47D6, 0x4C1B, 0x50A2, 0x556E, 0x5A82, 0x5FE4, 0x6597, 0x6BA2, 0x7208, 0x78D0,
-                              0x8000, 0x879C, 0x8FAC, 0x9837, 0xA145, 0xAADC, 0xB504, 0xBFC8, 0xCB2F, 0xD744, 0xE411, 0xF1A1},
+			                  0x0142, 0x0155, 0x016A, 0x017F, 0x0196, 0x01AE, 0x01C8, 0x01E3, 0x0200, 0x021E, 0x023E, 0x0260, 0x0285, 0x02AB, 0x02D4, 0x02FF,
+			                  0x032C, 0x035D, 0x0390, 0x03C6, 0x0400, 0x043C, 0x047D, 0x04C1, 0x050A, 0x0556, 0x05A8, 0x05FE, 0x0659, 0x06BA, 0x0720, 0x078D,
+			                  0x0800, 0x0879, 0x08FA, 0x0983, 0x0A14, 0x0AAD, 0x0B50, 0x0BFC, 0x0CB2, 0x0D74, 0x0E41, 0x0F1A, 0x1000, 0x10F3, 0x11F5, 0x1306,
+			                  0x1428, 0x155B, 0x16A0, 0x17F9, 0x1965, 0x1AE8, 0x1C82, 0x1E34, 0x2000, 0x21E7, 0x23EB, 0x260D, 0x2851, 0x2AB7, 0x2D41, 0x2FF2,
+			                  0x32CB, 0x35D1, 0x3904, 0x3C68, 0x4000, 0x43CE, 0x47D6, 0x4C1B, 0x50A2, 0x556E, 0x5A82, 0x5FE4, 0x6597, 0x6BA2, 0x7208, 0x78D0,
+			                  0x8000, 0x879C, 0x8FAC, 0x9837, 0xA145, 0xAADC, 0xB504, 0xBFC8, 0xCB2F, 0xD744, 0xE411, 0xF1A1},
 
             .distortConst_Music = {0x0000, 0x03B2, 0x0766, 0x0B1A, 0x0ED0, 0x1286, 0x163D, 0x19F5, 0x1DAE, 0x2168, 0x2522, 0x28DD, 0x2C9A,
-                                   0x3057, 0x3415, 0x37D4, 0x3B93, 0x3F54, 0x4315, 0x46D8, 0x4A9B, 0x4E5F, 0x5224, 0x55EA, 0x59B0, 0x5D78,
-                                   0x6140, 0x650A, 0x68D4, 0x6C9F, 0x706B, 0x7437, 0x7805, 0x7BD4, 0x7FA3, 0x8373, 0x8745, 0x8B17, 0x8EEA,
-                                   0x92BD, 0x9692, 0x9A68, 0x9E3E, 0xA216, 0xA5EE, 0xA9C7, 0xADA1, 0xB17C, 0xB558, 0xB935, 0xBD12, 0xC0F1,
-                                   0xC4D0, 0xC8B0, 0xCC92, 0xD074, 0xD457, 0xD83B, 0xDC1F, 0xE005, 0xE3EC, 0xE7D3, 0xEBBC, 0xEFA5},
+			                       0x3057, 0x3415, 0x37D4, 0x3B93, 0x3F54, 0x4315, 0x46D8, 0x4A9B, 0x4E5F, 0x5224, 0x55EA, 0x59B0, 0x5D78,
+			                       0x6140, 0x650A, 0x68D4, 0x6C9F, 0x706B, 0x7437, 0x7805, 0x7BD4, 0x7FA3, 0x8373, 0x8745, 0x8B17, 0x8EEA,
+			                       0x92BD, 0x9692, 0x9A68, 0x9E3E, 0xA216, 0xA5EE, 0xA9C7, 0xADA1, 0xB17C, 0xB558, 0xB935, 0xBD12, 0xC0F1,
+			                       0xC4D0, 0xC8B0, 0xCC92, 0xD074, 0xD457, 0xD83B, 0xDC1F, 0xE005, 0xE3EC, 0xE7D3, 0xEBBC, 0xEFA5},
 
             .opcodeFunc = {cseq_opcode00_empty, // should remove
-                           cseq_opcode01_noteoff,
-                           cseq_opcode02_empty, // should remove
-                           cseq_opcode03,
-                           cseq_opcode04_empty, // should remove
-                           cseq_opcode05_noteon, cseq_opcode06, cseq_opcode07, cseq_opcode08, cseq_opcode09, cseq_opcode0a},
+			               cseq_opcode01_noteoff,
+			               cseq_opcode02_empty, // should remove
+			               cseq_opcode03,
+			               cseq_opcode04_empty, // should remove
+			               cseq_opcode05_noteon, cseq_opcode06, cseq_opcode07, cseq_opcode08, cseq_opcode09, cseq_opcode0a},
 
             .opcodeOffset = {0x01, 0x02, 0x02, 0x01, 0x02, 0x03, 0x02, 0x02, 0x02, 0x02, 0x02},
 
             .voiceData = {[0] = {.index = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 0, 17, 0, 18, 0},
 
-                                 .voiceSet =
-                                     {
+			                     .voiceSet =
+			                         {
                                          {&data.voiceData[0].index[0], 2},
                                          {&data.voiceData[0].index[2], 2},
                                          {&data.voiceData[0].index[4], 2},
@@ -3092,10 +3093,10 @@ struct Data
                                          {&data.voiceData[0].index[18], 1},
                                          {&data.voiceData[0].index[20], 1},
                                      }},
-                          [1] = {.index = {19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 0, 36, 0, 37, 0},
+			              [1] = {.index = {19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 0, 36, 0, 37, 0},
 
-                                 .voiceSet =
-                                     {
+			                     .voiceSet =
+			                         {
                                          {&data.voiceData[1].index[0], 2},
                                          {&data.voiceData[1].index[2], 2},
                                          {&data.voiceData[1].index[4], 2},
@@ -3108,10 +3109,10 @@ struct Data
                                          {&data.voiceData[1].index[18], 1},
                                          {&data.voiceData[1].index[20], 1},
                                      }},
-                          [2] = {.index = {38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 0, 55, 0, 56, 0},
+			              [2] = {.index = {38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 0, 55, 0, 56, 0},
 
-                                 .voiceSet =
-                                     {
+			                     .voiceSet =
+			                         {
                                          {&data.voiceData[2].index[0], 2},
                                          {&data.voiceData[2].index[2], 2},
                                          {&data.voiceData[2].index[4], 2},
@@ -3124,10 +3125,10 @@ struct Data
                                          {&data.voiceData[2].index[18], 1},
                                          {&data.voiceData[2].index[20], 1},
                                      }},
-                          [3] = {.index = {57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 0, 74, 0, 75, 0},
+			              [3] = {.index = {57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 0, 74, 0, 75, 0},
 
-                                 .voiceSet =
-                                     {
+			                     .voiceSet =
+			                         {
                                          {&data.voiceData[3].index[0], 2},
                                          {&data.voiceData[3].index[2], 2},
                                          {&data.voiceData[3].index[4], 2},
@@ -3140,10 +3141,10 @@ struct Data
                                          {&data.voiceData[3].index[18], 1},
                                          {&data.voiceData[3].index[20], 1},
                                      }},
-                          [4] = {.index = {76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 0, 93, 0, 94, 0},
+			              [4] = {.index = {76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 0, 93, 0, 94, 0},
 
-                                 .voiceSet =
-                                     {
+			                     .voiceSet =
+			                         {
                                          {&data.voiceData[4].index[0], 2},
                                          {&data.voiceData[4].index[2], 2},
                                          {&data.voiceData[4].index[4], 2},
@@ -3156,10 +3157,10 @@ struct Data
                                          {&data.voiceData[4].index[18], 1},
                                          {&data.voiceData[4].index[20], 1},
                                      }},
-                          [5] = {.index = {95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 0, 112, 0, 113, 0},
+			              [5] = {.index = {95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 0, 112, 0, 113, 0},
 
-                                 .voiceSet =
-                                     {
+			                     .voiceSet =
+			                         {
                                          {&data.voiceData[5].index[0], 2},
                                          {&data.voiceData[5].index[2], 2},
                                          {&data.voiceData[5].index[4], 2},
@@ -3172,10 +3173,10 @@ struct Data
                                          {&data.voiceData[5].index[18], 1},
                                          {&data.voiceData[5].index[20], 1},
                                      }},
-                          [6] = {.index = {114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 0, 131, 0, 132, 0},
+			              [6] = {.index = {114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 0, 131, 0, 132, 0},
 
-                                 .voiceSet =
-                                     {
+			                     .voiceSet =
+			                         {
                                          {&data.voiceData[6].index[0], 2},
                                          {&data.voiceData[6].index[2], 2},
                                          {&data.voiceData[6].index[4], 2},
@@ -3188,10 +3189,10 @@ struct Data
                                          {&data.voiceData[6].index[18], 1},
                                          {&data.voiceData[6].index[20], 1},
                                      }},
-                          [7] = {.index = {133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 0, 150, 0, 151, 0},
+			              [7] = {.index = {133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 0, 150, 0, 151, 0},
 
-                                 .voiceSet =
-                                     {
+			                     .voiceSet =
+			                         {
                                          {&data.voiceData[7].index[0], 2},
                                          {&data.voiceData[7].index[2], 2},
                                          {&data.voiceData[7].index[4], 2},
@@ -3204,10 +3205,10 @@ struct Data
                                          {&data.voiceData[7].index[18], 1},
                                          {&data.voiceData[7].index[20], 1},
                                      }},
-                          [8] = {.index = {152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 0, 169, 0, 170, 0},
+			              [8] = {.index = {152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 0, 169, 0, 170, 0},
 
-                                 .voiceSet =
-                                     {
+			                     .voiceSet =
+			                         {
                                          {&data.voiceData[8].index[0], 2},
                                          {&data.voiceData[8].index[2], 2},
                                          {&data.voiceData[8].index[4], 2},
@@ -3220,10 +3221,10 @@ struct Data
                                          {&data.voiceData[8].index[18], 1},
                                          {&data.voiceData[8].index[20], 1},
                                      }},
-                          [9] = {.index = {171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 0, 188, 0, 189, 0},
+			              [9] = {.index = {171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 0, 188, 0, 189, 0},
 
-                                 .voiceSet =
-                                     {
+			                     .voiceSet =
+			                         {
                                          {&data.voiceData[9].index[0], 2},
                                          {&data.voiceData[9].index[2], 2},
                                          {&data.voiceData[9].index[4], 2},
@@ -3237,13 +3238,13 @@ struct Data
                                          {&data.voiceData[9].index[20], 1},
                                      }},
 
-                          // This one breaks the pattern,
+			              // This one breaks the pattern,
                           // index is out of order
-                          [10] = {.index = {0xc8, 0xc9, 0xc0, 0xc1, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0xc8,
-                                            0xc9, 0xcA, 0xcB, 0xcC, 0xcD, 0xcE, 0,    0xcF, 0,    0xd0, 0},
+			              [10] = {.index = {0xc8, 0xc9, 0xc0, 0xc1, 0xc2, 0xc3, 0xc4, 0xc5, 0xc6, 0xc7, 0xc8,
+			                                0xc9, 0xcA, 0xcB, 0xcC, 0xcD, 0xcE, 0,    0xcF, 0,    0xd0, 0},
 
-                                  .voiceSet =
-                                      {
+			                      .voiceSet =
+			                          {
                                           {&data.voiceData[10].index[0], 2},
                                           {&data.voiceData[10].index[2], 2},
                                           {&data.voiceData[10].index[4], 2},
@@ -3257,10 +3258,10 @@ struct Data
                                           {&data.voiceData[10].index[20], 1},
                                       }},
 
-                          [11] = {.index = {209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 0, 226, 0, 227, 0},
+			              [11] = {.index = {209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 0, 226, 0, 227, 0},
 
-                                  .voiceSet =
-                                      {
+			                      .voiceSet =
+			                          {
                                           {&data.voiceData[11].index[0], 2},
                                           {&data.voiceData[11].index[2], 2},
                                           {&data.voiceData[11].index[4], 2},
@@ -3273,10 +3274,10 @@ struct Data
                                           {&data.voiceData[11].index[18], 1},
                                           {&data.voiceData[11].index[20], 1},
                                       }},
-                          [12] = {.index = {228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 0, 245, 0, 246, 0},
+			              [12] = {.index = {228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 0, 245, 0, 246, 0},
 
-                                  .voiceSet =
-                                      {
+			                      .voiceSet =
+			                          {
                                           {&data.voiceData[12].index[0], 2},
                                           {&data.voiceData[12].index[2], 2},
                                           {&data.voiceData[12].index[4], 2},
@@ -3289,10 +3290,10 @@ struct Data
                                           {&data.voiceData[12].index[18], 1},
                                           {&data.voiceData[12].index[20], 1},
                                       }},
-                          [13] = {.index = {247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 0, 264, 0, 265, 0},
+			              [13] = {.index = {247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 0, 264, 0, 265, 0},
 
-                                  .voiceSet =
-                                      {
+			                      .voiceSet =
+			                          {
                                           {&data.voiceData[13].index[0], 2},
                                           {&data.voiceData[13].index[2], 2},
                                           {&data.voiceData[13].index[4], 2},
@@ -3305,10 +3306,10 @@ struct Data
                                           {&data.voiceData[13].index[18], 1},
                                           {&data.voiceData[13].index[20], 1},
                                       }},
-                          [14] = {.index = {266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 0, 283, 0, 284, 0},
+			              [14] = {.index = {266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 0, 283, 0, 284, 0},
 
-                                  .voiceSet =
-                                      {
+			                      .voiceSet =
+			                          {
                                           {&data.voiceData[14].index[0], 2},
                                           {&data.voiceData[14].index[2], 2},
                                           {&data.voiceData[14].index[4], 2},
@@ -3321,10 +3322,10 @@ struct Data
                                           {&data.voiceData[14].index[18], 1},
                                           {&data.voiceData[14].index[20], 1},
                                       }},
-                          [15] = {.index = {285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 0, 302, 0, 303, 0},
+			              [15] = {.index = {285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 0, 302, 0, 303, 0},
 
-                                  .voiceSet =
-                                      {
+			                      .voiceSet =
+			                          {
                                           {&data.voiceData[15].index[0], 2},
                                           {&data.voiceData[15].index[2], 2},
                                           {&data.voiceData[15].index[4], 2},
@@ -3339,11 +3340,11 @@ struct Data
                                       }}},
 
             .voiceSetPtr = {(int)&data.voiceData[0].voiceSet[0], (int)&data.voiceData[1].voiceSet[0], (int)&data.voiceData[2].voiceSet[0],
-                            (int)&data.voiceData[3].voiceSet[0], (int)&data.voiceData[4].voiceSet[0], (int)&data.voiceData[5].voiceSet[0],
-                            (int)&data.voiceData[6].voiceSet[0], (int)&data.voiceData[7].voiceSet[0], (int)&data.voiceData[8].voiceSet[0],
-                            (int)&data.voiceData[9].voiceSet[0], (int)&data.voiceData[10].voiceSet[0], (int)&data.voiceData[11].voiceSet[0],
-                            (int)&data.voiceData[12].voiceSet[0], (int)&data.voiceData[13].voiceSet[0], (int)&data.voiceData[14].voiceSet[0],
-                            (int)&data.voiceData[15].voiceSet[0]},
+			                (int)&data.voiceData[3].voiceSet[0], (int)&data.voiceData[4].voiceSet[0], (int)&data.voiceData[5].voiceSet[0],
+			                (int)&data.voiceData[6].voiceSet[0], (int)&data.voiceData[7].voiceSet[0], (int)&data.voiceData[8].voiceSet[0],
+			                (int)&data.voiceData[9].voiceSet[0], (int)&data.voiceData[10].voiceSet[0], (int)&data.voiceData[11].voiceSet[0],
+			                (int)&data.voiceData[12].voiceSet[0], (int)&data.voiceData[13].voiceSet[0], (int)&data.voiceData[14].voiceSet[0],
+			                (int)&data.voiceData[15].voiceSet[0]},
 
             .voiceID = {4, 1, 5, 2, 1, 1, 1, 3, 6, 6, 7, 7, 7, 7, 7, 4, 0, 0, 0, 0, 0, 8, 8, 8},
 
@@ -3511,11 +3512,12 @@ struct Data
                     0x00,
                 },
 
-            .driverModelExtras = {
-                [0] = {.fileBase = 0},
-                [1] = {.fileBase = 0},
-                [2] = {.fileBase = 0},
-            },
+            .driverModelExtras =
+                {
+                    [0] = {.fileBase = 0},
+                    [1] = {.fileBase = 0},
+                    [2] = {.fileBase = 0},
+                },
 
             .podiumModel_firstPlace = 0,
             .podiumModel_secondPlace = 0,
@@ -3528,13 +3530,13 @@ struct Data
             .podiumModel_podiumStands = 0,
 
             .currSlot = {.ptrBigfileCdPos_UNUSED = 0,
-                         .type_UNUSED = 0,
-                         .size_UNUSED = 0,
+			             .type_UNUSED = 0,
+			             .size_UNUSED = 0,
 
-                         .flags = 0,
-                         .subfileIndex = -1,
-                         .ptrDestination = 0,
-                         .callbackFuncPtr = 0},
+			             .flags = 0,
+			             .subfileIndex = -1,
+			             .ptrDestination = 0,
+			             .callbackFuncPtr = 0},
 
             .characterIDs_2P_AIs =
                 {
@@ -3567,560 +3569,560 @@ struct Data
             .metaDataLEV =
                 {
                     [DINGO_CANYON] = {.hubID = 2,
-                                      .name_Debug = s_proto8,
-                                      .name_LNG = 110,
-                                      .timeTrial = 110400,
-                                      .numTrophiesToOpen = 7,
-                                      .ctrTokenGroupID = 3,
-                                      .characterID_Boss = -1,
-                                      .characterID_Champion = DINGODILE},
+					                  .name_Debug = s_proto8,
+					                  .name_LNG = 110,
+					                  .timeTrial = 110400,
+					                  .numTrophiesToOpen = 7,
+					                  .ctrTokenGroupID = 3,
+					                  .characterID_Boss = -1,
+					                  .characterID_Champion = DINGODILE},
                     [DRAGON_MINES] = {.hubID = 3,
-                                      .name_Debug = s_proto9,
-                                      .name_LNG = 111,
-                                      .timeTrial = 110400,
-                                      .numTrophiesToOpen = 9,
-                                      .ctrTokenGroupID = 2,
-                                      .characterID_Boss = KOMODO_JOE,
-                                      .characterID_Champion = KOMODO_JOE},
+					                  .name_Debug = s_proto9,
+					                  .name_LNG = 111,
+					                  .timeTrial = 110400,
+					                  .numTrophiesToOpen = 9,
+					                  .ctrTokenGroupID = 2,
+					                  .characterID_Boss = KOMODO_JOE,
+					                  .characterID_Champion = KOMODO_JOE},
                     [BLIZZARD_BLUFF] = {.hubID = 3,
-                                        .name_Debug = s_desert2,
-                                        .name_LNG = 112,
-                                        .timeTrial = 106560,
-                                        .numTrophiesToOpen = 8,
-                                        .ctrTokenGroupID = 0,
-                                        .characterID_Boss = -1,
-                                        .characterID_Champion = PENTA_PENGUIN},
+					                    .name_Debug = s_desert2,
+					                    .name_LNG = 112,
+					                    .timeTrial = 106560,
+					                    .numTrophiesToOpen = 8,
+					                    .ctrTokenGroupID = 0,
+					                    .characterID_Boss = -1,
+					                    .characterID_Champion = PENTA_PENGUIN},
                     [CRASH_COVE] = {.hubID = 1,
-                                    .name_Debug = s_island1,
-                                    .name_LNG = 113,
-                                    .timeTrial = 103680,
-                                    .numTrophiesToOpen = 0,
-                                    .ctrTokenGroupID = 0,
-                                    .characterID_Boss = -1,
-                                    .characterID_Champion = CRASH_BANDICOOT},
+					                .name_Debug = s_island1,
+					                .name_LNG = 113,
+					                .timeTrial = 103680,
+					                .numTrophiesToOpen = 0,
+					                .ctrTokenGroupID = 0,
+					                .characterID_Boss = -1,
+					                .characterID_Champion = CRASH_BANDICOOT},
                     [TIGER_TEMPLE] = {.hubID = 2,
-                                      .name_Debug = s_temple1,
-                                      .name_LNG = 114,
-                                      .timeTrial = 130560,
-                                      .numTrophiesToOpen = 4,
-                                      .ctrTokenGroupID = 2,
-                                      .characterID_Boss = -1,
-                                      .characterID_Champion = PURA},
+					                  .name_Debug = s_temple1,
+					                  .name_LNG = 114,
+					                  .timeTrial = 130560,
+					                  .numTrophiesToOpen = 4,
+					                  .ctrTokenGroupID = 2,
+					                  .characterID_Boss = -1,
+					                  .characterID_Champion = PURA},
                     [PAPU_PYRAMID] = {.hubID = 2,
-                                      .name_Debug = s_temple2,
-                                      .name_LNG = 115,
-                                      .timeTrial = 127680,
-                                      .numTrophiesToOpen = 6,
-                                      .ctrTokenGroupID = 0,
-                                      .characterID_Boss = PAPU_PAPU,
-                                      .characterID_Champion = PAPU_PAPU},
+					                  .name_Debug = s_temple2,
+					                  .name_LNG = 115,
+					                  .timeTrial = 127680,
+					                  .numTrophiesToOpen = 6,
+					                  .ctrTokenGroupID = 0,
+					                  .characterID_Boss = PAPU_PAPU,
+					                  .characterID_Champion = PAPU_PAPU},
                     [ROO_TUBES] = {.hubID = 1,
-                                   .name_Debug = s_tube1,
-                                   .name_LNG = 116,
-                                   .timeTrial = 105600,
-                                   .numTrophiesToOpen = 0,
-                                   .ctrTokenGroupID = 1,
-                                   .characterID_Boss = RIPPER_ROO,
-                                   .characterID_Champion = RIPPER_ROO},
+					               .name_Debug = s_tube1,
+					               .name_LNG = 116,
+					               .timeTrial = 105600,
+					               .numTrophiesToOpen = 0,
+					               .ctrTokenGroupID = 1,
+					               .characterID_Boss = RIPPER_ROO,
+					               .characterID_Champion = RIPPER_ROO},
                     [HOT_AIR_SKYWAY] = {.hubID = 4,
-                                        .name_Debug = s_blimp1,
-                                        .name_LNG = 117,
-                                        .timeTrial = 208320,
-                                        .numTrophiesToOpen = 14,
-                                        .ctrTokenGroupID = 3,
-                                        .characterID_Boss = PINSTRIPE,
-                                        .characterID_Champion = PINSTRIPE},
+					                    .name_Debug = s_blimp1,
+					                    .name_LNG = 117,
+					                    .timeTrial = 208320,
+					                    .numTrophiesToOpen = 14,
+					                    .ctrTokenGroupID = 3,
+					                    .characterID_Boss = PINSTRIPE,
+					                    .characterID_Champion = PINSTRIPE},
                     [SEWER_SPEEDWAY] = {.hubID = 1,
-                                        .name_Debug = s_sewer1,
-                                        .name_LNG = 118,
-                                        .timeTrial = 138240,
-                                        .numTrophiesToOpen = 3,
-                                        .ctrTokenGroupID = 2,
-                                        .characterID_Boss = -1,
-                                        .characterID_Champion = N_TROPY},
+					                    .name_Debug = s_sewer1,
+					                    .name_LNG = 118,
+					                    .timeTrial = 138240,
+					                    .numTrophiesToOpen = 3,
+					                    .ctrTokenGroupID = 2,
+					                    .characterID_Boss = -1,
+					                    .characterID_Champion = N_TROPY},
                     [MYSTERY_CAVES] = {.hubID = 1,
-                                       .name_Debug = s_cave1,
-                                       .name_LNG = 119,
-                                       .timeTrial = 145920,
-                                       .numTrophiesToOpen = 1,
-                                       .ctrTokenGroupID = 0,
-                                       .characterID_Boss = -1,
-                                       .characterID_Champion = FAKE_CRASH},
+					                   .name_Debug = s_cave1,
+					                   .name_LNG = 119,
+					                   .timeTrial = 145920,
+					                   .numTrophiesToOpen = 1,
+					                   .ctrTokenGroupID = 0,
+					                   .characterID_Boss = -1,
+					                   .characterID_Champion = FAKE_CRASH},
                     [CORTEX_CASTLE] = {.hubID = 4,
-                                       .name_Debug = s_castle1,
-                                       .name_LNG = 120,
-                                       .timeTrial = 157440,
-                                       .numTrophiesToOpen = 12,
-                                       .ctrTokenGroupID = 1,
-                                       .characterID_Boss = -1,
-                                       .characterID_Champion = NEO_CORTEX},
+					                   .name_Debug = s_castle1,
+					                   .name_LNG = 120,
+					                   .timeTrial = 157440,
+					                   .numTrophiesToOpen = 12,
+					                   .ctrTokenGroupID = 1,
+					                   .characterID_Boss = -1,
+					                   .characterID_Champion = NEO_CORTEX},
                     [N_GIN_LABS] = {.hubID = 4,
-                                    .name_Debug = s_labs1,
-                                    .name_LNG = 121,
-                                    .timeTrial = 177600,
-                                    .numTrophiesToOpen = 12,
-                                    .ctrTokenGroupID = 2,
-                                    .characterID_Boss = -1,
-                                    .characterID_Champion = N_GIN},
+					                .name_Debug = s_labs1,
+					                .name_LNG = 121,
+					                .timeTrial = 177600,
+					                .numTrophiesToOpen = 12,
+					                .ctrTokenGroupID = 2,
+					                .characterID_Boss = -1,
+					                .characterID_Champion = N_GIN},
                     [POLAR_PASS] = {.hubID = 3,
-                                    .name_Debug = s_ice1,
-                                    .name_LNG = 122,
-                                    .timeTrial = 188160,
-                                    .numTrophiesToOpen = 10,
-                                    .ctrTokenGroupID = 1,
-                                    .characterID_Boss = -1,
-                                    .characterID_Champion = POLAR},
+					                .name_Debug = s_ice1,
+					                .name_LNG = 122,
+					                .timeTrial = 188160,
+					                .numTrophiesToOpen = 10,
+					                .ctrTokenGroupID = 1,
+					                .characterID_Boss = -1,
+					                .characterID_Champion = POLAR},
                     [OXIDE_STATION] = {.hubID = 4,
-                                       .name_Debug = s_space,
-                                       .name_LNG = 123,
-                                       .timeTrial = 204480,
-                                       .numTrophiesToOpen = 15,
-                                       .ctrTokenGroupID = 3,
-                                       .characterID_Boss = NITROS_OXIDE,
-                                       .characterID_Champion = NITROS_OXIDE},
+					                   .name_Debug = s_space,
+					                   .name_LNG = 123,
+					                   .timeTrial = 204480,
+					                   .numTrophiesToOpen = 15,
+					                   .ctrTokenGroupID = 3,
+					                   .characterID_Boss = NITROS_OXIDE,
+					                   .characterID_Champion = NITROS_OXIDE},
                     [COCO_PARK] = {.hubID = 2,
-                                   .name_Debug = s_asphalt1,
-                                   .name_LNG = 124,
-                                   .timeTrial = 103680,
-                                   .numTrophiesToOpen = 4,
-                                   .ctrTokenGroupID = 1,
-                                   .characterID_Boss = -1,
-                                   .characterID_Champion = COCO_BANDICOOT},
+					               .name_Debug = s_asphalt1,
+					               .name_LNG = 124,
+					               .timeTrial = 103680,
+					               .numTrophiesToOpen = 4,
+					               .ctrTokenGroupID = 1,
+					               .characterID_Boss = -1,
+					               .characterID_Champion = COCO_BANDICOOT},
                     [TINY_ARENA] = {.hubID = 3,
-                                    .name_Debug = s_asphalt2,
-                                    .name_LNG = 125,
-                                    .timeTrial = 232320,
-                                    .numTrophiesToOpen = 11,
-                                    .ctrTokenGroupID = 3,
-                                    .characterID_Boss = -1,
-                                    .characterID_Champion = TINY_TIGER},
+					                .name_Debug = s_asphalt2,
+					                .name_LNG = 125,
+					                .timeTrial = 232320,
+					                .numTrophiesToOpen = 11,
+					                .ctrTokenGroupID = 3,
+					                .characterID_Boss = -1,
+					                .characterID_Champion = TINY_TIGER},
                     [SLIDE_COLISEUM] = {.hubID = 0,
-                                        .name_Debug = s_secret1,
-                                        .name_LNG = 126,
-                                        .timeTrial = 138240,
-                                        .numTrophiesToOpen = 10,
-                                        .ctrTokenGroupID = 0,
-                                        .characterID_Boss = -1,
-                                        .characterID_Champion = CRASH_BANDICOOT},
+					                    .name_Debug = s_secret1,
+					                    .name_LNG = 126,
+					                    .timeTrial = 138240,
+					                    .numTrophiesToOpen = 10,
+					                    .ctrTokenGroupID = 0,
+					                    .characterID_Boss = -1,
+					                    .characterID_Champion = CRASH_BANDICOOT},
                     [TURBO_TRACK] = {.hubID = 0,
-                                     .name_Debug = s_secret2,
-                                     .name_LNG = 127,
-                                     .timeTrial = 144000,
-                                     .numTrophiesToOpen = 15,
-                                     .ctrTokenGroupID = 0,
-                                     .characterID_Boss = -1,
-                                     .characterID_Champion = CRASH_BANDICOOT},
+					                 .name_Debug = s_secret2,
+					                 .name_LNG = 127,
+					                 .timeTrial = 144000,
+					                 .numTrophiesToOpen = 15,
+					                 .ctrTokenGroupID = 0,
+					                 .characterID_Boss = -1,
+					                 .characterID_Champion = CRASH_BANDICOOT},
                     [NITRO_COURT] = {.hubID = 4,
-                                     .name_Debug = s_battle1,
-                                     .name_LNG = 98,
-                                     .timeTrial = 172800,
-                                     .numTrophiesToOpen = 4,
-                                     .ctrTokenGroupID = 4,
-                                     .characterID_Boss = -1,
-                                     .characterID_Champion = -1},
+					                 .name_Debug = s_battle1,
+					                 .name_LNG = 98,
+					                 .timeTrial = 172800,
+					                 .numTrophiesToOpen = 4,
+					                 .ctrTokenGroupID = 4,
+					                 .characterID_Boss = -1,
+					                 .characterID_Champion = -1},
                     [RAMPAGE_RUINS] = {.hubID = 2,
-                                       .name_Debug = s_battle2,
-                                       .name_LNG = 99,
-                                       .timeTrial = 172800,
-                                       .numTrophiesToOpen = 2,
-                                       .ctrTokenGroupID = 4,
-                                       .characterID_Boss = -1,
-                                       .characterID_Champion = -1},
+					                   .name_Debug = s_battle2,
+					                   .name_LNG = 99,
+					                   .timeTrial = 172800,
+					                   .numTrophiesToOpen = 2,
+					                   .ctrTokenGroupID = 4,
+					                   .characterID_Boss = -1,
+					                   .characterID_Champion = -1},
                     [PARKING_LOT] = {.hubID = -1,
-                                     .name_Debug = s_battle3,
-                                     .name_LNG = 100,
-                                     .timeTrial = 172800,
-                                     .numTrophiesToOpen = 0,
-                                     .ctrTokenGroupID = 4,
-                                     .characterID_Boss = -1,
-                                     .characterID_Champion = -1},
+					                 .name_Debug = s_battle3,
+					                 .name_LNG = 100,
+					                 .timeTrial = 172800,
+					                 .numTrophiesToOpen = 0,
+					                 .ctrTokenGroupID = 4,
+					                 .characterID_Boss = -1,
+					                 .characterID_Champion = -1},
                     [SKULL_ROCK] = {.hubID = 1,
-                                    .name_Debug = s_battle4,
-                                    .name_LNG = 101,
-                                    .timeTrial = 172800,
-                                    .numTrophiesToOpen = 1,
-                                    .ctrTokenGroupID = 4,
-                                    .characterID_Boss = -1,
-                                    .characterID_Champion = -1},
+					                .name_Debug = s_battle4,
+					                .name_LNG = 101,
+					                .timeTrial = 172800,
+					                .numTrophiesToOpen = 1,
+					                .ctrTokenGroupID = 4,
+					                .characterID_Boss = -1,
+					                .characterID_Champion = -1},
                     [THE_NORTH_BOWL] = {.hubID = -1,
-                                        .name_Debug = s_battle5,
-                                        .name_LNG = 102,
-                                        .timeTrial = 172800,
-                                        .numTrophiesToOpen = 0,
-                                        .ctrTokenGroupID = 4,
-                                        .characterID_Boss = -1,
-                                        .characterID_Champion = -1},
+					                    .name_Debug = s_battle5,
+					                    .name_LNG = 102,
+					                    .timeTrial = 172800,
+					                    .numTrophiesToOpen = 0,
+					                    .ctrTokenGroupID = 4,
+					                    .characterID_Boss = -1,
+					                    .characterID_Champion = -1},
                     [ROCKY_ROAD] = {.hubID = 3,
-                                    .name_Debug = s_battle6,
-                                    .name_LNG = 103,
-                                    .timeTrial = 172800,
-                                    .numTrophiesToOpen = 3,
-                                    .ctrTokenGroupID = 4,
-                                    .characterID_Boss = -1,
-                                    .characterID_Champion = -1},
+					                .name_Debug = s_battle6,
+					                .name_LNG = 103,
+					                .timeTrial = 172800,
+					                .numTrophiesToOpen = 3,
+					                .ctrTokenGroupID = 4,
+					                .characterID_Boss = -1,
+					                .characterID_Champion = -1},
                     [LAB_BASEMENT] = {.hubID = -1,
-                                      .name_Debug = s_battle7,
-                                      .name_LNG = 104,
-                                      .timeTrial = 172800,
-                                      .numTrophiesToOpen = 0,
-                                      .ctrTokenGroupID = 4,
-                                      .characterID_Boss = -1,
-                                      .characterID_Champion = -1},
+					                  .name_Debug = s_battle7,
+					                  .name_LNG = 104,
+					                  .timeTrial = 172800,
+					                  .numTrophiesToOpen = 0,
+					                  .ctrTokenGroupID = 4,
+					                  .characterID_Boss = -1,
+					                  .characterID_Champion = -1},
                     [GEM_STONE_VALLEY] = {.hubID = -1,
-                                          .name_Debug = s_hub1,
-                                          .name_LNG = 128,
-                                          .timeTrial = 172800,
-                                          .numTrophiesToOpen = 0,
-                                          .ctrTokenGroupID = 0,
-                                          .characterID_Boss = -1,
-                                          .characterID_Champion = -1},
+					                      .name_Debug = s_hub1,
+					                      .name_LNG = 128,
+					                      .timeTrial = 172800,
+					                      .numTrophiesToOpen = 0,
+					                      .ctrTokenGroupID = 0,
+					                      .characterID_Boss = -1,
+					                      .characterID_Champion = -1},
                     [N_SANITY_BEACH] = {.hubID = -1,
-                                        .name_Debug = s_hub2,
-                                        .name_LNG = 129,
-                                        .timeTrial = 172800,
-                                        .numTrophiesToOpen = 0,
-                                        .ctrTokenGroupID = 0,
-                                        .characterID_Boss = -1,
-                                        .characterID_Champion = -1},
+					                    .name_Debug = s_hub2,
+					                    .name_LNG = 129,
+					                    .timeTrial = 172800,
+					                    .numTrophiesToOpen = 0,
+					                    .ctrTokenGroupID = 0,
+					                    .characterID_Boss = -1,
+					                    .characterID_Champion = -1},
                     [THE_LOST_RUINS] = {.hubID = -1,
-                                        .name_Debug = s_hub3,
-                                        .name_LNG = 130,
-                                        .timeTrial = 172800,
-                                        .numTrophiesToOpen = 0,
-                                        .ctrTokenGroupID = 0,
-                                        .characterID_Boss = -1,
-                                        .characterID_Champion = -1},
+					                    .name_Debug = s_hub3,
+					                    .name_LNG = 130,
+					                    .timeTrial = 172800,
+					                    .numTrophiesToOpen = 0,
+					                    .ctrTokenGroupID = 0,
+					                    .characterID_Boss = -1,
+					                    .characterID_Champion = -1},
                     [GLACIER_PARK] = {.hubID = -1,
-                                      .name_Debug = s_hub4,
-                                      .name_LNG = 131,
-                                      .timeTrial = 172800,
-                                      .numTrophiesToOpen = 1,
-                                      .ctrTokenGroupID = 0,
-                                      .characterID_Boss = -1,
-                                      .characterID_Champion = -1},
+					                  .name_Debug = s_hub4,
+					                  .name_LNG = 131,
+					                  .timeTrial = 172800,
+					                  .numTrophiesToOpen = 1,
+					                  .ctrTokenGroupID = 0,
+					                  .characterID_Boss = -1,
+					                  .characterID_Champion = -1},
                     [CITADEL_CITY] = {.hubID = -1,
-                                      .name_Debug = s_hub5,
-                                      .name_LNG = 132,
-                                      .timeTrial = 172800,
-                                      .numTrophiesToOpen = 2,
-                                      .ctrTokenGroupID = 0,
-                                      .characterID_Boss = -1,
-                                      .characterID_Champion = -1},
+					                  .name_Debug = s_hub5,
+					                  .name_LNG = 132,
+					                  .timeTrial = 172800,
+					                  .numTrophiesToOpen = 2,
+					                  .ctrTokenGroupID = 0,
+					                  .characterID_Boss = -1,
+					                  .characterID_Champion = -1},
                     [INTRO_RACE_TODAY] = {.hubID = -1,
-                                          .name_Debug = s_intro1,
-                                          .name_LNG = 0,
-                                          .timeTrial = 172800,
-                                          .numTrophiesToOpen = 2,
-                                          .ctrTokenGroupID = 0,
-                                          .characterID_Boss = -1,
-                                          .characterID_Champion = -1},
+					                      .name_Debug = s_intro1,
+					                      .name_LNG = 0,
+					                      .timeTrial = 172800,
+					                      .numTrophiesToOpen = 2,
+					                      .ctrTokenGroupID = 0,
+					                      .characterID_Boss = -1,
+					                      .characterID_Champion = -1},
                     [INTRO_COCO] = {.hubID = -1,
-                                    .name_Debug = s_intro2,
-                                    .name_LNG = 0,
-                                    .timeTrial = 172800,
-                                    .numTrophiesToOpen = 2,
-                                    .ctrTokenGroupID = 0,
-                                    .characterID_Boss = -1,
-                                    .characterID_Champion = -1},
+					                .name_Debug = s_intro2,
+					                .name_LNG = 0,
+					                .timeTrial = 172800,
+					                .numTrophiesToOpen = 2,
+					                .ctrTokenGroupID = 0,
+					                .characterID_Boss = -1,
+					                .characterID_Champion = -1},
                     [INTRO_TINY] = {.hubID = -1,
-                                    .name_Debug = s_intro3,
-                                    .name_LNG = 0,
-                                    .timeTrial = 172800,
-                                    .numTrophiesToOpen = 2,
-                                    .ctrTokenGroupID = 0,
-                                    .characterID_Boss = -1,
-                                    .characterID_Champion = -1},
+					                .name_Debug = s_intro3,
+					                .name_LNG = 0,
+					                .timeTrial = 172800,
+					                .numTrophiesToOpen = 2,
+					                .ctrTokenGroupID = 0,
+					                .characterID_Boss = -1,
+					                .characterID_Champion = -1},
                     [INTRO_POLAR] = {.hubID = -1,
-                                     .name_Debug = s_intro4,
-                                     .name_LNG = 0,
-                                     .timeTrial = 172800,
-                                     .numTrophiesToOpen = 2,
-                                     .ctrTokenGroupID = 0,
-                                     .characterID_Boss = -1,
-                                     .characterID_Champion = -1},
+					                 .name_Debug = s_intro4,
+					                 .name_LNG = 0,
+					                 .timeTrial = 172800,
+					                 .numTrophiesToOpen = 2,
+					                 .ctrTokenGroupID = 0,
+					                 .characterID_Boss = -1,
+					                 .characterID_Champion = -1},
                     [INTRO_DINGODILE] = {.hubID = -1,
-                                         .name_Debug = s_intro5,
-                                         .name_LNG = 0,
-                                         .timeTrial = 172800,
-                                         .numTrophiesToOpen = 2,
-                                         .ctrTokenGroupID = 0,
-                                         .characterID_Boss = -1,
-                                         .characterID_Champion = -1},
+					                     .name_Debug = s_intro5,
+					                     .name_LNG = 0,
+					                     .timeTrial = 172800,
+					                     .numTrophiesToOpen = 2,
+					                     .ctrTokenGroupID = 0,
+					                     .characterID_Boss = -1,
+					                     .characterID_Champion = -1},
                     [INTRO_CORTEX] = {.hubID = -1,
-                                      .name_Debug = s_intro6,
-                                      .name_LNG = 0,
-                                      .timeTrial = 172800,
-                                      .numTrophiesToOpen = 2,
-                                      .ctrTokenGroupID = 0,
-                                      .characterID_Boss = -1,
-                                      .characterID_Champion = -1},
+					                  .name_Debug = s_intro6,
+					                  .name_LNG = 0,
+					                  .timeTrial = 172800,
+					                  .numTrophiesToOpen = 2,
+					                  .ctrTokenGroupID = 0,
+					                  .characterID_Boss = -1,
+					                  .characterID_Champion = -1},
                     [INTRO_SPACE] = {.hubID = -1,
-                                     .name_Debug = s_intro7,
-                                     .name_LNG = 0,
-                                     .timeTrial = 172800,
-                                     .numTrophiesToOpen = 2,
-                                     .ctrTokenGroupID = 0,
-                                     .characterID_Boss = -1,
-                                     .characterID_Champion = -1},
+					                 .name_Debug = s_intro7,
+					                 .name_LNG = 0,
+					                 .timeTrial = 172800,
+					                 .numTrophiesToOpen = 2,
+					                 .ctrTokenGroupID = 0,
+					                 .characterID_Boss = -1,
+					                 .characterID_Champion = -1},
                     [INTRO_CRASH] = {.hubID = -1,
-                                     .name_Debug = s_intro8,
-                                     .name_LNG = 0,
-                                     .timeTrial = 172800,
-                                     .numTrophiesToOpen = 2,
-                                     .ctrTokenGroupID = 0,
-                                     .characterID_Boss = -1,
-                                     .characterID_Champion = -1},
+					                 .name_Debug = s_intro8,
+					                 .name_LNG = 0,
+					                 .timeTrial = 172800,
+					                 .numTrophiesToOpen = 2,
+					                 .ctrTokenGroupID = 0,
+					                 .characterID_Boss = -1,
+					                 .characterID_Champion = -1},
                     [INTRO_OXIDE] = {.hubID = -1,
-                                     .name_Debug = s_intro9,
-                                     .name_LNG = 0,
-                                     .timeTrial = 172800,
-                                     .numTrophiesToOpen = 2,
-                                     .ctrTokenGroupID = 0,
-                                     .characterID_Boss = -1,
-                                     .characterID_Champion = -1},
+					                 .name_Debug = s_intro9,
+					                 .name_LNG = 0,
+					                 .timeTrial = 172800,
+					                 .numTrophiesToOpen = 2,
+					                 .ctrTokenGroupID = 0,
+					                 .characterID_Boss = -1,
+					                 .characterID_Champion = -1},
                     [MAIN_MENU_LEVEL] = {.hubID = -1,
-                                         .name_Debug = s_screen15,
-                                         .name_LNG = 0,
-                                         .timeTrial = 172800,
-                                         .numTrophiesToOpen = 2,
-                                         .ctrTokenGroupID = 0,
-                                         .characterID_Boss = -1,
-                                         .characterID_Champion = -1},
+					                     .name_Debug = s_screen15,
+					                     .name_LNG = 0,
+					                     .timeTrial = 172800,
+					                     .numTrophiesToOpen = 2,
+					                     .ctrTokenGroupID = 0,
+					                     .characterID_Boss = -1,
+					                     .characterID_Champion = -1},
                     [ADVENTURE_GARAGE] = {.hubID = -1,
-                                          .name_Debug = s_garage1,
-                                          .name_LNG = 0,
-                                          .timeTrial = 172800,
-                                          .numTrophiesToOpen = 2,
-                                          .ctrTokenGroupID = 0,
-                                          .characterID_Boss = -1,
-                                          .characterID_Champion = -1},
+					                      .name_Debug = s_garage1,
+					                      .name_LNG = 0,
+					                      .timeTrial = 172800,
+					                      .numTrophiesToOpen = 2,
+					                      .ctrTokenGroupID = 0,
+					                      .characterID_Boss = -1,
+					                      .characterID_Champion = -1},
                     [NAUGHTY_DOG_CRATE] = {.hubID = -1,
-                                           .name_Debug = s_ndi_needToRename,
-                                           .name_LNG = 0,
-                                           .timeTrial = 172800,
-                                           .numTrophiesToOpen = 2,
-                                           .ctrTokenGroupID = 0,
-                                           .characterID_Boss = -1,
-                                           .characterID_Champion = -1},
+					                       .name_Debug = s_ndi_needToRename,
+					                       .name_LNG = 0,
+					                       .timeTrial = 172800,
+					                       .numTrophiesToOpen = 2,
+					                       .ctrTokenGroupID = 0,
+					                       .characterID_Boss = -1,
+					                       .characterID_Champion = -1},
                     [OXIDE_ENDING] = {.hubID = -1,
-                                      .name_Debug = s_ending1,
-                                      .name_LNG = 0,
-                                      .timeTrial = 172800,
-                                      .numTrophiesToOpen = 2,
-                                      .ctrTokenGroupID = 0,
-                                      .characterID_Boss = -1,
-                                      .characterID_Champion = -1},
+					                  .name_Debug = s_ending1,
+					                  .name_LNG = 0,
+					                  .timeTrial = 172800,
+					                  .numTrophiesToOpen = 2,
+					                  .ctrTokenGroupID = 0,
+					                  .characterID_Boss = -1,
+					                  .characterID_Champion = -1},
                     [OXIDE_TRUE_ENDING] = {.hubID = -1,
-                                           .name_Debug = s_ending2,
-                                           .name_LNG = 0,
-                                           .timeTrial = 172800,
-                                           .numTrophiesToOpen = 2,
-                                           .ctrTokenGroupID = 0,
-                                           .characterID_Boss = -1,
-                                           .characterID_Champion = -1},
+					                       .name_Debug = s_ending2,
+					                       .name_LNG = 0,
+					                       .timeTrial = 172800,
+					                       .numTrophiesToOpen = 2,
+					                       .ctrTokenGroupID = 0,
+					                       .characterID_Boss = -1,
+					                       .characterID_Champion = -1},
                     [CREDITS_CRASH] = {.hubID = -1,
-                                       .name_Debug = s_credit1,
-                                       .name_LNG = 0,
-                                       .timeTrial = 172800,
-                                       .numTrophiesToOpen = 2,
-                                       .ctrTokenGroupID = 0,
-                                       .characterID_Boss = -1,
-                                       .characterID_Champion = -1},
+					                   .name_Debug = s_credit1,
+					                   .name_LNG = 0,
+					                   .timeTrial = 172800,
+					                   .numTrophiesToOpen = 2,
+					                   .ctrTokenGroupID = 0,
+					                   .characterID_Boss = -1,
+					                   .characterID_Champion = -1},
                     [CREDITS_CORTEX] = {.hubID = -1,
-                                        .name_Debug = s_credit2,
-                                        .name_LNG = 0,
-                                        .timeTrial = 172800,
-                                        .numTrophiesToOpen = 2,
-                                        .ctrTokenGroupID = 0,
-                                        .characterID_Boss = -1,
-                                        .characterID_Champion = -1},
+					                    .name_Debug = s_credit2,
+					                    .name_LNG = 0,
+					                    .timeTrial = 172800,
+					                    .numTrophiesToOpen = 2,
+					                    .ctrTokenGroupID = 0,
+					                    .characterID_Boss = -1,
+					                    .characterID_Champion = -1},
                     [CREDITS_TINY] = {.hubID = -1,
-                                      .name_Debug = s_credit3,
-                                      .name_LNG = 0,
-                                      .timeTrial = 172800,
-                                      .numTrophiesToOpen = 2,
-                                      .ctrTokenGroupID = 0,
-                                      .characterID_Boss = -1,
-                                      .characterID_Champion = -1},
+					                  .name_Debug = s_credit3,
+					                  .name_LNG = 0,
+					                  .timeTrial = 172800,
+					                  .numTrophiesToOpen = 2,
+					                  .ctrTokenGroupID = 0,
+					                  .characterID_Boss = -1,
+					                  .characterID_Champion = -1},
                     [CREDITS_COCO] = {.hubID = -1,
-                                      .name_Debug = s_credit4,
-                                      .name_LNG = 0,
-                                      .timeTrial = 172800,
-                                      .numTrophiesToOpen = 2,
-                                      .ctrTokenGroupID = 0,
-                                      .characterID_Boss = -1,
-                                      .characterID_Champion = -1},
+					                  .name_Debug = s_credit4,
+					                  .name_LNG = 0,
+					                  .timeTrial = 172800,
+					                  .numTrophiesToOpen = 2,
+					                  .ctrTokenGroupID = 0,
+					                  .characterID_Boss = -1,
+					                  .characterID_Champion = -1},
                     [CREDITS_N_GIN] = {.hubID = -1,
-                                       .name_Debug = s_credit5,
-                                       .name_LNG = 0,
-                                       .timeTrial = 172800,
-                                       .numTrophiesToOpen = 2,
-                                       .ctrTokenGroupID = 0,
-                                       .characterID_Boss = -1,
-                                       .characterID_Champion = -1},
+					                   .name_Debug = s_credit5,
+					                   .name_LNG = 0,
+					                   .timeTrial = 172800,
+					                   .numTrophiesToOpen = 2,
+					                   .ctrTokenGroupID = 0,
+					                   .characterID_Boss = -1,
+					                   .characterID_Champion = -1},
                     [CREDITS_DINGO] = {.hubID = -1,
-                                       .name_Debug = s_credit6,
-                                       .name_LNG = 0,
-                                       .timeTrial = 172800,
-                                       .numTrophiesToOpen = 2,
-                                       .ctrTokenGroupID = 0,
-                                       .characterID_Boss = -1,
-                                       .characterID_Champion = -1},
+					                   .name_Debug = s_credit6,
+					                   .name_LNG = 0,
+					                   .timeTrial = 172800,
+					                   .numTrophiesToOpen = 2,
+					                   .ctrTokenGroupID = 0,
+					                   .characterID_Boss = -1,
+					                   .characterID_Champion = -1},
                     [CREDITS_POLAR] = {.hubID = -1,
-                                       .name_Debug = s_credit7,
-                                       .name_LNG = 0,
-                                       .timeTrial = 172800,
-                                       .numTrophiesToOpen = 2,
-                                       .ctrTokenGroupID = 0,
-                                       .characterID_Boss = -1,
-                                       .characterID_Champion = -1},
+					                   .name_Debug = s_credit7,
+					                   .name_LNG = 0,
+					                   .timeTrial = 172800,
+					                   .numTrophiesToOpen = 2,
+					                   .ctrTokenGroupID = 0,
+					                   .characterID_Boss = -1,
+					                   .characterID_Champion = -1},
                     [CREDITS_PURA] = {.hubID = -1,
-                                      .name_Debug = s_credit8,
-                                      .name_LNG = 0,
-                                      .timeTrial = 172800,
-                                      .numTrophiesToOpen = 2,
-                                      .ctrTokenGroupID = 0,
-                                      .characterID_Boss = -1,
-                                      .characterID_Champion = -1},
+					                  .name_Debug = s_credit8,
+					                  .name_LNG = 0,
+					                  .timeTrial = 172800,
+					                  .numTrophiesToOpen = 2,
+					                  .ctrTokenGroupID = 0,
+					                  .characterID_Boss = -1,
+					                  .characterID_Champion = -1},
                     [CREDITS_PINSTRIPE] = {.hubID = -1,
-                                           .name_Debug = s_credit9,
-                                           .name_LNG = 0,
-                                           .timeTrial = 172800,
-                                           .numTrophiesToOpen = 2,
-                                           .ctrTokenGroupID = 0,
-                                           .characterID_Boss = -1,
-                                           .characterID_Champion = -1},
+					                       .name_Debug = s_credit9,
+					                       .name_LNG = 0,
+					                       .timeTrial = 172800,
+					                       .numTrophiesToOpen = 2,
+					                       .ctrTokenGroupID = 0,
+					                       .characterID_Boss = -1,
+					                       .characterID_Champion = -1},
                     [CREDITS_PAPU] = {.hubID = -1,
-                                      .name_Debug = s_credit10,
-                                      .name_LNG = 0,
-                                      .timeTrial = 172800,
-                                      .numTrophiesToOpen = 2,
-                                      .ctrTokenGroupID = 0,
-                                      .characterID_Boss = -1,
-                                      .characterID_Champion = -1},
+					                  .name_Debug = s_credit10,
+					                  .name_LNG = 0,
+					                  .timeTrial = 172800,
+					                  .numTrophiesToOpen = 2,
+					                  .ctrTokenGroupID = 0,
+					                  .characterID_Boss = -1,
+					                  .characterID_Champion = -1},
                     [CREDITS_ROO] = {.hubID = -1,
-                                     .name_Debug = s_credit11,
-                                     .name_LNG = 0,
-                                     .timeTrial = 172800,
-                                     .numTrophiesToOpen = 2,
-                                     .ctrTokenGroupID = 0,
-                                     .characterID_Boss = -1,
-                                     .characterID_Champion = -1},
+					                 .name_Debug = s_credit11,
+					                 .name_LNG = 0,
+					                 .timeTrial = 172800,
+					                 .numTrophiesToOpen = 2,
+					                 .ctrTokenGroupID = 0,
+					                 .characterID_Boss = -1,
+					                 .characterID_Champion = -1},
                     [CREDITS_JOE] = {.hubID = -1,
-                                     .name_Debug = s_credit12,
-                                     .name_LNG = 0,
-                                     .timeTrial = 172800,
-                                     .numTrophiesToOpen = 2,
-                                     .ctrTokenGroupID = 0,
-                                     .characterID_Boss = -1,
-                                     .characterID_Champion = -1},
+					                 .name_Debug = s_credit12,
+					                 .name_LNG = 0,
+					                 .timeTrial = 172800,
+					                 .numTrophiesToOpen = 2,
+					                 .ctrTokenGroupID = 0,
+					                 .characterID_Boss = -1,
+					                 .characterID_Champion = -1},
                     [CREDITS_TROPY] = {.hubID = -1,
-                                       .name_Debug = s_credit13,
-                                       .name_LNG = 0,
-                                       .timeTrial = 172800,
-                                       .numTrophiesToOpen = 2,
-                                       .ctrTokenGroupID = 0,
-                                       .characterID_Boss = -1,
-                                       .characterID_Champion = -1},
+					                   .name_Debug = s_credit13,
+					                   .name_LNG = 0,
+					                   .timeTrial = 172800,
+					                   .numTrophiesToOpen = 2,
+					                   .ctrTokenGroupID = 0,
+					                   .characterID_Boss = -1,
+					                   .characterID_Champion = -1},
                     [CREDITS_PENTA] = {.hubID = -1,
-                                       .name_Debug = s_credit14,
-                                       .name_LNG = 0,
-                                       .timeTrial = 172800,
-                                       .numTrophiesToOpen = 2,
-                                       .ctrTokenGroupID = 0,
-                                       .characterID_Boss = -1,
-                                       .characterID_Champion = -1},
+					                   .name_Debug = s_credit14,
+					                   .name_LNG = 0,
+					                   .timeTrial = 172800,
+					                   .numTrophiesToOpen = 2,
+					                   .ctrTokenGroupID = 0,
+					                   .characterID_Boss = -1,
+					                   .characterID_Champion = -1},
                     [CREDITS_FAKE_CRASH] = {.hubID = -1,
-                                            .name_Debug = s_credit15,
-                                            .name_LNG = 0,
-                                            .timeTrial = 172800,
-                                            .numTrophiesToOpen = 2,
-                                            .ctrTokenGroupID = 0,
-                                            .characterID_Boss = -1,
-                                            .characterID_Champion = -1},
+					                        .name_Debug = s_credit15,
+					                        .name_LNG = 0,
+					                        .timeTrial = 172800,
+					                        .numTrophiesToOpen = 2,
+					                        .ctrTokenGroupID = 0,
+					                        .characterID_Boss = -1,
+					                        .characterID_Champion = -1},
                     [CREDITS_OXIDE] = {.hubID = -1,
-                                       .name_Debug = s_credit16,
-                                       .name_LNG = 0,
-                                       .timeTrial = 172800,
-                                       .numTrophiesToOpen = 2,
-                                       .ctrTokenGroupID = 0,
-                                       .characterID_Boss = -1,
-                                       .characterID_Champion = -1},
+					                   .name_Debug = s_credit16,
+					                   .name_LNG = 0,
+					                   .timeTrial = 172800,
+					                   .numTrophiesToOpen = 2,
+					                   .ctrTokenGroupID = 0,
+					                   .characterID_Boss = -1,
+					                   .characterID_Champion = -1},
                     [CREDITS_AMI] = {.hubID = -1,
-                                     .name_Debug = s_credit17,
-                                     .name_LNG = 0,
-                                     .timeTrial = 172800,
-                                     .numTrophiesToOpen = 2,
-                                     .ctrTokenGroupID = 0,
-                                     .characterID_Boss = -1,
-                                     .characterID_Champion = -1},
+					                 .name_Debug = s_credit17,
+					                 .name_LNG = 0,
+					                 .timeTrial = 172800,
+					                 .numTrophiesToOpen = 2,
+					                 .ctrTokenGroupID = 0,
+					                 .characterID_Boss = -1,
+					                 .characterID_Champion = -1},
                     [CREDITS_ISABELLA] = {.hubID = -1,
-                                          .name_Debug = s_credit18,
-                                          .name_LNG = 0,
-                                          .timeTrial = 172800,
-                                          .numTrophiesToOpen = 2,
-                                          .ctrTokenGroupID = 0,
-                                          .characterID_Boss = -1,
-                                          .characterID_Champion = -1},
+					                      .name_Debug = s_credit18,
+					                      .name_LNG = 0,
+					                      .timeTrial = 172800,
+					                      .numTrophiesToOpen = 2,
+					                      .ctrTokenGroupID = 0,
+					                      .characterID_Boss = -1,
+					                      .characterID_Champion = -1},
                     [CREDITS_LIZ] = {.hubID = -1,
-                                     .name_Debug = s_credit19,
-                                     .name_LNG = 0,
-                                     .timeTrial = 172800,
-                                     .numTrophiesToOpen = 2,
-                                     .ctrTokenGroupID = 0,
-                                     .characterID_Boss = -1,
-                                     .characterID_Champion = -1},
+					                 .name_Debug = s_credit19,
+					                 .name_LNG = 0,
+					                 .timeTrial = 172800,
+					                 .numTrophiesToOpen = 2,
+					                 .ctrTokenGroupID = 0,
+					                 .characterID_Boss = -1,
+					                 .characterID_Champion = -1},
                     [CREDITS_MEGUMI] = {.hubID = -1,
-                                        .name_Debug = s_credit20,
-                                        .name_LNG = 0,
-                                        .timeTrial = 172800,
-                                        .numTrophiesToOpen = 2,
-                                        .ctrTokenGroupID = 0,
-                                        .characterID_Boss = -1,
-                                        .characterID_Champion = -1},
+					                    .name_Debug = s_credit20,
+					                    .name_LNG = 0,
+					                    .timeTrial = 172800,
+					                    .numTrophiesToOpen = 2,
+					                    .ctrTokenGroupID = 0,
+					                    .characterID_Boss = -1,
+					                    .characterID_Champion = -1},
                     [SCRAPBOOK] = {.hubID = -1,
-                                   .name_Debug = s_screen18,
-                                   .name_LNG = 0,
-                                   .timeTrial = 172800,
-                                   .numTrophiesToOpen = 2,
-                                   .ctrTokenGroupID = 0,
-                                   .characterID_Boss = -1,
-                                   .characterID_Champion = -1},
+					               .name_Debug = s_screen18,
+					               .name_LNG = 0,
+					               .timeTrial = 172800,
+					               .numTrophiesToOpen = 2,
+					               .ctrTokenGroupID = 0,
+					               .characterID_Boss = -1,
+					               .characterID_Champion = -1},
                 },
 
             .BeatBossPrize = {0x62, 0x5E, 0x5F, 0x60, 0x61},
 
             .advCupTrackIDs =
                 {// Red Gem Cup
-                 CRASH_COVE, MYSTERY_CAVES, BLIZZARD_BLUFF, PAPU_PYRAMID,
+				 CRASH_COVE, MYSTERY_CAVES, BLIZZARD_BLUFF, PAPU_PYRAMID,
 
-                 // Green Gem Cup
-                 ROO_TUBES, COCO_PARK, POLAR_PASS, CORTEX_CASTLE,
+				 // Green Gem Cup
+				 ROO_TUBES, COCO_PARK, POLAR_PASS, CORTEX_CASTLE,
 
-                 // Blue Gem Cup
-                 TIGER_TEMPLE,
-                 SEWER_SPEEDWAY, DRAGON_MINES, N_GIN_LABS,
+				 // Blue Gem Cup
+				 TIGER_TEMPLE,
+				 SEWER_SPEEDWAY, DRAGON_MINES, N_GIN_LABS,
 
-                 // Yellow Gem Cup
-                 DINGO_CANYON,
-                 TINY_ARENA, HOT_AIR_SKYWAY, OXIDE_STATION,
+				 // Yellow Gem Cup
+				 DINGO_CANYON,
+				 TINY_ARENA, HOT_AIR_SKYWAY, OXIDE_STATION,
 
-                 // Purple Gem Cup
-                 ROO_TUBES, PAPU_PYRAMID, DRAGON_MINES, HOT_AIR_SKYWAY},
+				 // Purple Gem Cup
+				 ROO_TUBES, PAPU_PYRAMID, DRAGON_MINES, HOT_AIR_SKYWAY},
 
             .advHubTrackIDs =
                 {// N Sane Beach
-                 CRASH_COVE, ROO_TUBES, MYSTERY_CAVES, SEWER_SPEEDWAY,
+				 CRASH_COVE, ROO_TUBES, MYSTERY_CAVES, SEWER_SPEEDWAY,
 
-                 // Lost Ruins
-                 TIGER_TEMPLE,
-                 COCO_PARK, DINGO_CANYON, PAPU_PYRAMID,
+				 // Lost Ruins
+				 TIGER_TEMPLE,
+				 COCO_PARK, DINGO_CANYON, PAPU_PYRAMID,
 
-                 // Glacier Park
-                 BLIZZARD_BLUFF, DRAGON_MINES, POLAR_PASS, TINY_ARENA,
+				 // Glacier Park
+				 BLIZZARD_BLUFF, DRAGON_MINES, POLAR_PASS, TINY_ARENA,
 
-                 // Citadel City
-                 CORTEX_CASTLE, HOT_AIR_SKYWAY, N_GIN_LABS, OXIDE_STATION},
+				 // Citadel City
+				 CORTEX_CASTLE, HOT_AIR_SKYWAY, N_GIN_LABS, OXIDE_STATION},
 
             .AdvCups =
                 {
@@ -4144,36 +4146,36 @@ struct Data
 
             .ArcadeCups =
                 {// Wumpa Cup
-                 {.lngIndex_CupName = 0xC0,
-                  .CupTrack =
-                      {
+				 {.lngIndex_CupName = 0xC0,
+				  .CupTrack =
+				      {
                           {0x3, 0x51}, // Crash Cove
                           {0x4, 0x59}, // Tiger Temple
                           {0x2, 0x4F}, // Blizzard Bluff
                           {0xE, 0x43}  // Coco Park
                       }},
 
-                 {.lngIndex_CupName = 0xC1,
-                  .CupTrack =
-                      {
+				 {.lngIndex_CupName = 0xC1,
+				  .CupTrack =
+				      {
                           {0x6, 0x5B}, // Roo Tubes
                           {0x0, 0x53}, // Dingo Canyon
                           {0x1, 0x54}, // Dragon Mines
                           {0x8, 0x57}  // Sewer Speedway
                       }},
 
-                 {.lngIndex_CupName = 0xC2,
-                  .CupTrack =
-                      {
+				 {.lngIndex_CupName = 0xC2,
+				  .CupTrack =
+				      {
                           {0x9, 0x4e}, // Mystery Caves
                           {0x5, 0x5A}, // Papu Pyramid
                           {0xA, 0x4D}, // Cortex Castle
                           {0xF, 0x44}  // Tiny Arena
                       }},
 
-                 {.lngIndex_CupName = 0xC3,
-                  .CupTrack =
-                      {
+				 {.lngIndex_CupName = 0xC3,
+				  .CupTrack =
+				      {
                           {0xC, 0x50}, // Polar Pass
                           {0xB, 0x52}, // N Gin Labs
                           {0x7, 0x4C}, // Hot Air Skyway
@@ -4456,13 +4458,13 @@ struct Data
                 },
 
             .primMem_SizePerLEV_1P = {0x5f, 0x67, 0x67, 0x5f, 0x6e, 0x5f, 0x67, 0x67, 0x67, 0x5f, 0x67, 0x5f, 0x5f, 0x5f,
-                                      0x5f, 0x67, 0x5f, 0x5f, 0x5f, 0x5f, 0x5f, 0x5f, 0x5f, 0x5f, 0x5f, 0x00, 0x00, 0x00},
+			                          0x5f, 0x67, 0x5f, 0x5f, 0x5f, 0x5f, 0x5f, 0x5f, 0x5f, 0x5f, 0x5f, 0x00, 0x00, 0x00},
 
             .primMem_SizePerLEV_2P = {0xdc, 0x78, 0xa0, 0x88, 0x78, 0x78, 0xaa, 0x7d, 0x78, 0x78, 0x8a, 0x7a, 0x7e, 0x78,
-                                      0xdc, 0x91, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x00, 0x00, 0x00},
+			                          0xdc, 0x91, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x78, 0x00, 0x00, 0x00},
 
             .primMem_SizePerLEV_4P = {0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x91, 0x96,
-                                      0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x00, 0x00, 0x00},
+			                          0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x96, 0x00, 0x00, 0x00},
 
             .trigApprox =
                 {
@@ -4753,17 +4755,17 @@ struct Data
                 },
 
             .menuQueueLoadTrack = {.stringIndexTitle = RECTMENU_STRING_NONE,
-                                   .state = DISABLE_INPUT_ALLOW_FUNCPTRS, // no input, just funcPtr
-                                   .funcPtr = QueueLoadTrack_MenuProc},
+			                       .state = DISABLE_INPUT_ALLOW_FUNCPTRS, // no input, just funcPtr
+			                       .funcPtr = QueueLoadTrack_MenuProc},
 
             .matrixTitleFlag = {.m =
-                                    {
+			                        {
                                         {-0xe93, -0x2aa, -0x607},
                                         {0xEA, -0x8cc, 0x1A9},
                                         {-0x662, 0x214, 0xE84},
                                     },
 
-                                .t = {0, 0, 0}},
+			                    .t = {0, 0, 0}},
 
             .checkerFlagVariables = {0, 0x96, 0, 0xB4, 0},
 
@@ -4784,7 +4786,7 @@ struct Data
                 },
 
             .lngIndex_FinishOrLoser = {0x13C, // FINISHED!
-                                       0xFFFF, 0xFFFF, 0xFFFF},
+			                           0xFFFF, 0xFFFF, 0xFFFF},
 
             .rowsGreenLoadSave =
                 {
@@ -4900,57 +4902,169 @@ struct Data
             .lngStringsSaveLoadDelete = {0xD6, 0xD7, 0xD4, 0xD5, 0xD8, 0xD9},
 
             .unicodeAscii = {'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T',
-                             'U', 'V', 'W', 'X', 'Y', 'Z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '_', '<', 0},
+			                 'U', 'V', 'W', 'X', 'Y', 'Z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '_', '<', 0},
 
             .soundIndexArray = {0, 0, 1, 2, 3, 5},
 
             .hudElements =
                 {
                     // 1P
-                    {232, 5, 0, 4096},    {484, 8, 0, 0},       {50, 191, 256, 5120}, {316, 24, 512, 4096}, {336, 16, 0, 0},
-                    {70, 171, 0, 0},      {491, 206, 0, 0},     {475, 164, 0, 0},     {490, 206, 0, 0},     {414, 145, 0, 4096},
-                    {20, 57, 0, 4096},    {209, -5, 0, 4096},   {286, 9, 0, 2457},    {454, 8, 0, 0},       {50, 24, 256, 1536},
-                    {256, 24, 512, 3072}, {406, 24, 512, 6144}, {389, 30, 512, 2048}, {145, 30, 512, 2048}, {200, 30, 256, 768},
+                    {232, 5, 0, 4096},
+                    {484, 8, 0, 0},
+                    {50, 191, 256, 5120},
+                    {316, 24, 512, 4096},
+                    {336, 16, 0, 0},
+                    {70, 171, 0, 0},
+                    {491, 206, 0, 0},
+                    {475, 164, 0, 0},
+                    {490, 206, 0, 0},
+                    {414, 145, 0, 4096},
+                    {20, 57, 0, 4096},
+                    {209, -5, 0, 4096},
+                    {286, 9, 0, 2457},
+                    {454, 8, 0, 0},
+                    {50, 24, 256, 1536},
+                    {256, 24, 512, 3072},
+                    {406, 24, 512, 6144},
+                    {389, 30, 512, 2048},
+                    {145, 30, 512, 2048},
+                    {200, 30, 256, 768},
 
                     // 2P, player 1
-                    {20, 8, 0, 4096},    {501, 71, 0, 0},      {40, 83, 256, 4096},  {430, 18, 512, 4096}, {454, 10, 0, 0},
-                    {60, 80, 0, 0},      {490, 67, 0, 0},      {461, 72, 0, 0},      {498, 102, 0, 0},     {414, 22, 0, 2730},
-                    {20, 112, 0, 4096},  {-3, -2, 0, 4096},    {397, 4, 0, 2457},    {425, 83, 0, 0},      {430, 18, 256, 2048},
-                    {40, 83, 256, 4096}, {430, 18, 512, 4096}, {430, 18, 512, 4096}, {430, 18, 512, 4096}, {430, 18, 512, 4096},
+                    {20, 8, 0, 4096},
+                    {501, 71, 0, 0},
+                    {40, 83, 256, 4096},
+                    {430, 18, 512, 4096},
+                    {454, 10, 0, 0},
+                    {60, 80, 0, 0},
+                    {490, 67, 0, 0},
+                    {461, 72, 0, 0},
+                    {498, 102, 0, 0},
+                    {414, 22, 0, 2730},
+                    {20, 112, 0, 4096},
+                    {-3, -2, 0, 4096},
+                    {397, 4, 0, 2457},
+                    {425, 83, 0, 0},
+                    {430, 18, 256, 2048},
+                    {40, 83, 256, 4096},
+                    {430, 18, 512, 4096},
+                    {430, 18, 512, 4096},
+                    {430, 18, 512, 4096},
+                    {430, 18, 512, 4096},
 
                     // Player 2
-                    {20, 112, 0, 4096},   {501, 181, 0, 0},      {40, 194, 257, 4112},  {430, 122, 512, 4096}, {454, 114, 0, 0},
-                    {60, 191, 0, 0},      {490, 177, 0, 0},      {461, 182, 0, 0},      {498, 212, 0, 0},      {414, 132, 0, 2730},
-                    {461, 182, 0, 0},     {-3, -8, 0, 4096},     {402, -2, 0, 2457},    {425, 193, 0, 0},      {430, 122, 256, 2048},
-                    {40, 194, 257, 4112}, {430, 122, 512, 4096}, {430, 122, 512, 4096}, {430, 122, 512, 4096}, {430, 122, 512, 4096},
+                    {20, 112, 0, 4096},
+                    {501, 181, 0, 0},
+                    {40, 194, 257, 4112},
+                    {430, 122, 512, 4096},
+                    {454, 114, 0, 0},
+                    {60, 191, 0, 0},
+                    {490, 177, 0, 0},
+                    {461, 182, 0, 0},
+                    {498, 212, 0, 0},
+                    {414, 132, 0, 2730},
+                    {461, 182, 0, 0},
+                    {-3, -8, 0, 4096},
+                    {402, -2, 0, 2457},
+                    {425, 193, 0, 0},
+                    {430, 122, 256, 2048},
+                    {40, 194, 257, 4112},
+                    {430, 122, 512, 4096},
+                    {430, 122, 512, 4096},
+                    {430, 122, 512, 4096},
+                    {430, 122, 512, 4096},
 
                     // 4P, player 1
-                    {10, 5, 0, 3072},    {207, 83, 0, 4096},   {10, 80, 256, 3584},  {225, 14, 512, 3072}, {213, 11, 0, 0},      {38, 77, 0, 0},
-                    {10, 72, 0, 0},      {10, 77, 0, 0},       {244, 102, 0, 0},
+                    {10, 5, 0, 3072},
+                    {207, 83, 0, 4096},
+                    {10, 80, 256, 3584},
+                    {225, 14, 512, 3072},
+                    {213, 11, 0, 0},
+                    {38, 77, 0, 0},
+                    {10, 72, 0, 0},
+                    {10, 77, 0, 0},
+                    {244, 102, 0, 0},
 
-                    {10, 77, 0, 0},      {20, 112, 0, 4096},   {-8, -1, 0, 3072},    {203, 3, 0, 1843},    {185, 87, 0, 4096},   {225, 14, 256, 1536},
-                    {10, 80, 256, 3584}, {225, 14, 512, 3072}, {225, 14, 512, 3072}, {225, 14, 512, 3072}, {225, 14, 512, 3072},
+                    {10, 77, 0, 0},
+                    {20, 112, 0, 4096},
+                    {-8, -1, 0, 3072},
+                    {203, 3, 0, 1843},
+                    {185, 87, 0, 4096},
+                    {225, 14, 256, 1536},
+                    {10, 80, 256, 3584},
+                    {225, 14, 512, 3072},
+                    {225, 14, 512, 3072},
+                    {225, 14, 512, 3072},
+                    {225, 14, 512, 3072},
 
                     // Player 2
-                    {470, 5, 0, 3072},    {267, 83, 0, 4096},   {434, 80, 256, 3584}, {279, 14, 512, 3072}, {267, 11, 0, 0},      {462, 77, 0, 0},
-                    {490, 72, 0, 0},      {461, 77, 0, 0},      {315, 102, 0, 0},
+                    {470, 5, 0, 3072},
+                    {267, 83, 0, 4096},
+                    {434, 80, 256, 3584},
+                    {279, 14, 512, 3072},
+                    {267, 11, 0, 0},
+                    {462, 77, 0, 0},
+                    {490, 72, 0, 0},
+                    {461, 77, 0, 0},
+                    {315, 102, 0, 0},
 
-                    {461, 77, 0, 0},      {461, 77, 0, 0},      {194, -1, 0, 3072},   {-1, 3, 0, 1843},     {267, 87, 0, 4096},   {279, 14, 256, 1536},
-                    {434, 80, 256, 3584}, {279, 14, 512, 3072}, {279, 14, 512, 3072}, {279, 14, 512, 3072}, {279, 14, 512, 3072},
+                    {461, 77, 0, 0},
+                    {461, 77, 0, 0},
+                    {194, -1, 0, 3072},
+                    {-1, 3, 0, 1843},
+                    {267, 87, 0, 4096},
+                    {279, 14, 256, 1536},
+                    {434, 80, 256, 3584},
+                    {279, 14, 512, 3072},
+                    {279, 14, 512, 3072},
+                    {279, 14, 512, 3072},
+                    {279, 14, 512, 3072},
 
                     // Player 3
-                    {10, 112, 0, 3072},   {207, 193, 0, 4096},   {10, 192, 256, 3584},  {225, 120, 512, 3072}, {213, 117, 0, 0},      {38, 189, 0, 0},
-                    {10, 181, 0, 0},      {10, 186, 0, 0},       {244, 212, 0, 0},
+                    {10, 112, 0, 3072},
+                    {207, 193, 0, 4096},
+                    {10, 192, 256, 3584},
+                    {225, 120, 512, 3072},
+                    {213, 117, 0, 0},
+                    {38, 189, 0, 0},
+                    {10, 181, 0, 0},
+                    {10, 186, 0, 0},
+                    {244, 212, 0, 0},
 
-                    {10, 186, 0, 0},      {10, 186, 0, 0},       {-8, -4, 0, 3072},     {203, -1, 0, 1843},    {185, 197, 0, 4096},   {225, 120, 256, 1536},
-                    {10, 192, 256, 3584}, {225, 120, 512, 3072}, {225, 120, 512, 3072}, {225, 120, 512, 3072}, {225, 120, 512, 3072},
+                    {10, 186, 0, 0},
+                    {10, 186, 0, 0},
+                    {-8, -4, 0, 3072},
+                    {203, -1, 0, 1843},
+                    {185, 197, 0, 4096},
+                    {225, 120, 256, 1536},
+                    {10, 192, 256, 3584},
+                    {225, 120, 512, 3072},
+                    {225, 120, 512, 3072},
+                    {225, 120, 512, 3072},
+                    {225, 120, 512, 3072},
 
                     // Player 4
-                    {470, 112, 0, 3072},   {267, 193, 0, 4096},   {434, 192, 256, 3584}, {279, 120, 512, 3072}, {267, 117, 0, 0},      {462, 189, 0, 0},
-                    {490, 181, 0, 0},      {461, 186, 0, 0},      {315, 212, 0, 0},
+                    {470, 112, 0, 3072},
+                    {267, 193, 0, 4096},
+                    {434, 192, 256, 3584},
+                    {279, 120, 512, 3072},
+                    {267, 117, 0, 0},
+                    {462, 189, 0, 0},
+                    {490, 181, 0, 0},
+                    {461, 186, 0, 0},
+                    {315, 212, 0, 0},
 
-                    {461, 186, 0, 0},      {461, 186, 0, 0},      {194, -4, 0, 3072},    {-1, -1, 0, 1843},     {267, 197, 0, 4096},   {279, 120, 256, 1536},
-                    {434, 192, 256, 3584}, {279, 120, 512, 3072}, {279, 120, 512, 3072}, {279, 120, 512, 3072}, {279, 120, 512, 3072},
+                    {461, 186, 0, 0},
+                    {461, 186, 0, 0},
+                    {194, -4, 0, 3072},
+                    {-1, -1, 0, 1843},
+                    {267, 197, 0, 4096},
+                    {279, 120, 256, 1536},
+                    {434, 192, 256, 3584},
+                    {279, 120, 512, 3072},
+                    {279, 120, 512, 3072},
+                    {279, 120, 512, 3072},
+                    {279, 120, 512, 3072},
                 },
 
             .hudStructPtr =
@@ -5034,7 +5148,7 @@ struct Data
 
             .stringIndexSuffix =
                 {// st, nd, rd, th, th, th...
-                 0x19, 0x1A, 0x1B, 0x1C, 0x1C, 0x1C, 0x1C, 0x1C},
+				 0x19, 0x1A, 0x1B, 0x1C, 0x1C, 0x1C, 0x1C, 0x1C},
 
             .battleScoreColor =
                 {
@@ -5082,3721 +5196,100 @@ struct Data
 
             .endRaceQuips =
                 {
-                    .vsStrings = {
-                        {0x1b8, 0, 2},
-                        {0x1b9, 0, 2},
-                        {0x1ba, 0, 2},
-                        {0x1bb, 0, 2},
-                        {0x1bc, 0, 2},
-                        {0x1bd, 0, 2},
-                        {0x1be, 0, 2},
-                        {0x1bf, 0, 2},
-                        {0x1c0, 0, 2},
-                        {0x1c1, 1, 2},
-                        {0x1c2, 0, 2},
-                        {0x1c3, 0, 2},
-                        {0x1c4, 0, 2},
-                        {0x1c5, 0, 2},
-                        {0x1c6, 0, 2},
-                        {0x1c7, 0, 2},
-                        {0x1c8, 0, 2},
-                        {0x1c9, 0, 2},
-                        {0x1ca, 0, 2},
-                        {0x1cb, 0, 2},
-                        {0x1cc, 0, 2},
-                        {0x1cd, 0, 2},
-                        {0x1ce, 0, 2},
-                        {0x1cf, 0, 2},
-                        {0x1d0, 0, 2},
-                        {0x1d1, 0, 2},
-                        {0x1d2, 0, 2},
-                        {0x1d3, 0, 2},
-                        {0x1d4, 0, 2},
-                        {0x1d5, 0, 2},
-                        {0x1d6, 0, 2},
-                        {0x1d7, 0, 2},
-                        {0x1d8, 0, 2},
-                        {0x1d9, 0, 2},
-                        {0x1da, 0, 2},
-                        {0x1db, 0, 2},
-                        {0x1dc, 0, 2},
-                        {0x1dd, 0, 2},
-                        {0x1de, 0, 2},
-                        {0x1df, 0, 2},
-                        {0x1e0, 0, 2},
-                        {0x1e1, 0, 2},
-                        {0x1e2, 0, 2},
-                        {0x1e3, 0, 2},
-                        {0x1e4, 0, 2},
-                        {0x1e5, 0, 2},
-                    },
-                    .vsMetadata = {
-                        {&data.endRaceQuips.vsStrings[0], &data.endRaceQuips.vsStrings[1], 0, 1, 40, 0x554, 2},
-                        {&data.endRaceQuips.vsStrings[1], &data.endRaceQuips.vsStrings[2], 1, 1, 4800, 0x53c, 4},
-                        {&data.endRaceQuips.vsStrings[2], &data.endRaceQuips.vsStrings[3], 0, 1, 3840, 0x530, 4},
-                        {&data.endRaceQuips.vsStrings[3], &data.endRaceQuips.vsStrings[4], 0, 0, 2, 0x55d, 1},
-                        {&data.endRaceQuips.vsStrings[4], &data.endRaceQuips.vsStrings[5], 0, 0, 2, 0x55e, 1},
-                        {&data.endRaceQuips.vsStrings[5], &data.endRaceQuips.vsStrings[6], 1, 1, 1, 0x568, 1},
-                        {&data.endRaceQuips.vsStrings[6], &data.endRaceQuips.vsStrings[7], 1, 0, 4000, 0x518, 4},
-                        {&data.endRaceQuips.vsStrings[7], &data.endRaceQuips.vsStrings[8], 0, 1, 2880, 0x540, 4},
-                        {&data.endRaceQuips.vsStrings[8], &data.endRaceQuips.vsStrings[9], 4, 0, 3, 0x57c, 4},
-                        {&data.endRaceQuips.vsStrings[9], &data.endRaceQuips.vsStrings[10], 3, 0, 3, 0x560, 8},
-                        {&data.endRaceQuips.vsStrings[10], &data.endRaceQuips.vsStrings[11], 1, 0, 2048, 0x574, 4},
-                        {&data.endRaceQuips.vsStrings[11], &data.endRaceQuips.vsStrings[12], 0, 0, 3, 0x56a, 1},
-                        {&data.endRaceQuips.vsStrings[12], &data.endRaceQuips.vsStrings[13], 1, 1, 6, 0x569, 1},
-                        {&data.endRaceQuips.vsStrings[13], &data.endRaceQuips.vsStrings[14], 0, 1, 1, 0x55f, 1},
-                        {&data.endRaceQuips.vsStrings[14], &data.endRaceQuips.vsStrings[15], 0, 1, 3840, 0x524, 4},
-                        {&data.endRaceQuips.vsStrings[15], &data.endRaceQuips.vsStrings[16], 0, 0, 2880, 0x548, 4},
-                        {&data.endRaceQuips.vsStrings[16], &data.endRaceQuips.vsStrings[17], 0, 1, 3840, 0x54c, 4},
-                        {&data.endRaceQuips.vsStrings[17], &data.endRaceQuips.vsStrings[18], 0, 1, 4800, 0x544, 4},
-                        {&data.endRaceQuips.vsStrings[18], &data.endRaceQuips.vsStrings[19], 0, 1, 7680, 0x520, 4},
-                        {&data.endRaceQuips.vsStrings[19], &data.endRaceQuips.vsStrings[20], 0, 1, 4800, 0x51c, 4},
-                        {&data.endRaceQuips.vsStrings[20], &data.endRaceQuips.vsStrings[21], 0, 1, 19200, 0x534, 4},
-                        {&data.endRaceQuips.vsStrings[21], &data.endRaceQuips.vsStrings[22], 0, 1, 19200, 0x538, 4},
-                        {&data.endRaceQuips.vsStrings[22], &data.endRaceQuips.vsStrings[23], 0, 1, 7680, 0x53c, 4},
-                        {&data.endRaceQuips.vsStrings[23], &data.endRaceQuips.vsStrings[24], 0, 0, 960, 0x550, 2},
-                        {&data.endRaceQuips.vsStrings[24], &data.endRaceQuips.vsStrings[25], 0, 0, 0, 0x556, 1},
-                        {&data.endRaceQuips.vsStrings[25], &data.endRaceQuips.vsStrings[26], 0, 0, 2, 0x557, 1},
-                        {&data.endRaceQuips.vsStrings[26], &data.endRaceQuips.vsStrings[27], 0, 1, 2, 0x568, 1},
-                        {&data.endRaceQuips.vsStrings[27], &data.endRaceQuips.vsStrings[28], 0, 0, 4000, 0x518, 4},
-                        {&data.endRaceQuips.vsStrings[28], &data.endRaceQuips.vsStrings[29], 0, 0, 3, 0x559, 1},
-                        {&data.endRaceQuips.vsStrings[29], &data.endRaceQuips.vsStrings[30], 1, 0, 1, 0x57c, 4},
-                        {&data.endRaceQuips.vsStrings[30], &data.endRaceQuips.vsStrings[31], 0, 0, 2048, 0x574, 4},
-                        {&data.endRaceQuips.vsStrings[31], &data.endRaceQuips.vsStrings[32], 0, 0, 960, 0x552, 2},
-                        {&data.endRaceQuips.vsStrings[32], &data.endRaceQuips.vsStrings[33], 0, 1, 4800, 0x52c, 4},
-                        {&data.endRaceQuips.vsStrings[33], &data.endRaceQuips.vsStrings[34], 0, 1, 12, 0x569, 1},
-                        {&data.endRaceQuips.vsStrings[34], &data.endRaceQuips.vsStrings[35], 0, 0, 9600, 0x578, 4},
-                        {&data.endRaceQuips.vsStrings[35], &data.endRaceQuips.vsStrings[36], 0, 0, 1, 0x558, 1},
-                        {&data.endRaceQuips.vsStrings[36], &data.endRaceQuips.vsStrings[37], 5, 0, 9600, 0x514, 4},
-                        {&data.endRaceQuips.vsStrings[37], &data.endRaceQuips.vsStrings[38], 0, 0, 1, 0x55b, 1},
-                        {&data.endRaceQuips.vsStrings[38], &data.endRaceQuips.vsStrings[46], 9, 0, 0, 0x559, 1},
-                    },
-                    .battleStrings = {
-                        {0x1e6, 0, 2},
-                        {0x1e7, 0, 2},
-                        {0x1e8, 0, 2},
-                        {0x1e9, 0, 2},
-                        {0x1ea, 0, 2},
-                        {0x1eb, 0, 2},
-                        {0x1ec, 0, 2},
-                        {0x1ed, 0, 2},
-                        {0x1ee, 0, 2},
-                        {0x1ef, 0, 2},
-                        {0x1f0, 0, 2},
-                        {0x1f1, 0, 2},
-                        {0x1f2, 0, 2},
-                        {0x1f3, 0, 2},
-                        {0x1f4, 0, 2},
-                        {0x1f5, 0, 2},
-                        {0x1f6, 0, 2},
-                        {0x1f7, 0, 2},
-                        {0x1f8, 0, 2},
-                        {0x1f9, 0, 2},
-                        {0x1fa, 0, 2},
-                        {0x1fb, 0, 2},
-                        {0x1fc, 0, 2},
-                        {0x1fd, 0, 2},
-                        {0x1fe, 0, 2},
-                        {0x1ff, 0, 2},
-                        {0x200, 0, 2},
-                        {0x201, 0, 2},
-                        {0x202, 0, 2},
-                        {0x203, 0, 2},
-                        {0x1de, 0, 2},
-                        {0x1df, 0, 2},
-                        {0x1e0, 0, 2},
-                        {0x1e1, 0, 2},
-                        {0x1e2, 0, 2},
-                        {0x1e3, 0, 2},
-                        {0x1e4, 0, 2},
-                        {0x1e5, 0, 2},
-                        {0x204, 0, 2},
-                        {0x205, 0, 2},
-                        {0x206, 0, 2},
-                        {0x207, 0, 2},
-                        {0x208, 0, 2},
-                        {0x209, 0, 2},
-                        {0x20a, 0, 2},
-                        {0x20b, 0, 2},
-                        {0x20c, 0, 2},
-                        {0x20d, 0, 2},
-                        {0x20e, 0, 2},
-                        {0x20f, 0, 2},
-                        {0x210, 0, 2},
-                        {0x211, 0, 2},
-                        {0x212, 0, 2},
-                        {0x213, 0, 2},
-                        {0x214, 0, 2},
-                        {0x215, 0, 2},
-                        {0x216, 0, 2},
-                        {0x217, 0, 2},
-                        {0x218, 0, 2},
-                        {0x219, 0, 2},
-                        {0x21a, 0, 2},
-                        {0x21b, 0, 2},
-                        {0x21c, 0, 2},
-                        {0x21d, 0, 2},
-                        {0x21e, 0, 2},
-                        {0x21f, 0, 2},
-                        {0x221, 0, 2},
-                    },
-                    .battleMetadata = {
-                        {&data.endRaceQuips.battleStrings[46], &data.endRaceQuips.battleStrings[59], 7, 0, 0, 0x559, 1},
-                        {&data.endRaceQuips.battleStrings[38], &data.endRaceQuips.battleStrings[46], 7, 0, 1, 0x559, 1},
-                        {&data.endRaceQuips.battleStrings[0], &data.endRaceQuips.battleStrings[7], 8, 8, 0, 0x559, 1},
-                        {&data.endRaceQuips.battleStrings[59], &data.endRaceQuips.battleStrings[60], 8, 2, 15, 0x4f6, 2},
-                        {&data.endRaceQuips.battleStrings[60], &data.endRaceQuips.battleStrings[61], 4, 6, 2, 0x559, 1},
-                        {&data.endRaceQuips.battleStrings[61], &data.endRaceQuips.battleStrings[62], 0, 6, 3, 0x4f2, 2},
-                        {&data.endRaceQuips.battleStrings[62], &data.endRaceQuips.battleStrings[63], 0, 2, 2, 0x4f4, 2},
-                        {&data.endRaceQuips.battleStrings[63], &data.endRaceQuips.battleStrings[64], 8, 6, 6, 0x4f0, 2},
-                        {&data.endRaceQuips.battleStrings[64], &data.endRaceQuips.battleStrings[65], 8, 6, 4, 0x4f0, 2},
-                        {&data.endRaceQuips.battleStrings[65], &data.endRaceQuips.battleStrings[66], 8, 4, 1, 0x4f0, 2},
-                        {&data.endRaceQuips.battleStrings[66], &data.endRaceQuips.battleStrings[67], 6, 4, 0, 0x557, 1},
-                        {&data.endRaceQuips.battleStrings[7], &data.endRaceQuips.battleStrings[38], 9, 0, 0, 0x559, 1},
-                    },
+                    .vsStrings =
+                        {
+                            {0x1b8, 0, 2}, {0x1b9, 0, 2}, {0x1ba, 0, 2}, {0x1bb, 0, 2}, {0x1bc, 0, 2}, {0x1bd, 0, 2}, {0x1be, 0, 2}, {0x1bf, 0, 2},
+                            {0x1c0, 0, 2}, {0x1c1, 1, 2}, {0x1c2, 0, 2}, {0x1c3, 0, 2}, {0x1c4, 0, 2}, {0x1c5, 0, 2}, {0x1c6, 0, 2}, {0x1c7, 0, 2},
+                            {0x1c8, 0, 2}, {0x1c9, 0, 2}, {0x1ca, 0, 2}, {0x1cb, 0, 2}, {0x1cc, 0, 2}, {0x1cd, 0, 2}, {0x1ce, 0, 2}, {0x1cf, 0, 2},
+                            {0x1d0, 0, 2}, {0x1d1, 0, 2}, {0x1d2, 0, 2}, {0x1d3, 0, 2}, {0x1d4, 0, 2}, {0x1d5, 0, 2}, {0x1d6, 0, 2}, {0x1d7, 0, 2},
+                            {0x1d8, 0, 2}, {0x1d9, 0, 2}, {0x1da, 0, 2}, {0x1db, 0, 2}, {0x1dc, 0, 2}, {0x1dd, 0, 2}, {0x1de, 0, 2}, {0x1df, 0, 2},
+                            {0x1e0, 0, 2}, {0x1e1, 0, 2}, {0x1e2, 0, 2}, {0x1e3, 0, 2}, {0x1e4, 0, 2}, {0x1e5, 0, 2},
+                        },
+                    .vsMetadata =
+                        {
+                            {&data.endRaceQuips.vsStrings[0], &data.endRaceQuips.vsStrings[1], 0, 1, 40, 0x554, 2},
+                            {&data.endRaceQuips.vsStrings[1], &data.endRaceQuips.vsStrings[2], 1, 1, 4800, 0x53c, 4},
+                            {&data.endRaceQuips.vsStrings[2], &data.endRaceQuips.vsStrings[3], 0, 1, 3840, 0x530, 4},
+                            {&data.endRaceQuips.vsStrings[3], &data.endRaceQuips.vsStrings[4], 0, 0, 2, 0x55d, 1},
+                            {&data.endRaceQuips.vsStrings[4], &data.endRaceQuips.vsStrings[5], 0, 0, 2, 0x55e, 1},
+                            {&data.endRaceQuips.vsStrings[5], &data.endRaceQuips.vsStrings[6], 1, 1, 1, 0x568, 1},
+                            {&data.endRaceQuips.vsStrings[6], &data.endRaceQuips.vsStrings[7], 1, 0, 4000, 0x518, 4},
+                            {&data.endRaceQuips.vsStrings[7], &data.endRaceQuips.vsStrings[8], 0, 1, 2880, 0x540, 4},
+                            {&data.endRaceQuips.vsStrings[8], &data.endRaceQuips.vsStrings[9], 4, 0, 3, 0x57c, 4},
+                            {&data.endRaceQuips.vsStrings[9], &data.endRaceQuips.vsStrings[10], 3, 0, 3, 0x560, 8},
+                            {&data.endRaceQuips.vsStrings[10], &data.endRaceQuips.vsStrings[11], 1, 0, 2048, 0x574, 4},
+                            {&data.endRaceQuips.vsStrings[11], &data.endRaceQuips.vsStrings[12], 0, 0, 3, 0x56a, 1},
+                            {&data.endRaceQuips.vsStrings[12], &data.endRaceQuips.vsStrings[13], 1, 1, 6, 0x569, 1},
+                            {&data.endRaceQuips.vsStrings[13], &data.endRaceQuips.vsStrings[14], 0, 1, 1, 0x55f, 1},
+                            {&data.endRaceQuips.vsStrings[14], &data.endRaceQuips.vsStrings[15], 0, 1, 3840, 0x524, 4},
+                            {&data.endRaceQuips.vsStrings[15], &data.endRaceQuips.vsStrings[16], 0, 0, 2880, 0x548, 4},
+                            {&data.endRaceQuips.vsStrings[16], &data.endRaceQuips.vsStrings[17], 0, 1, 3840, 0x54c, 4},
+                            {&data.endRaceQuips.vsStrings[17], &data.endRaceQuips.vsStrings[18], 0, 1, 4800, 0x544, 4},
+                            {&data.endRaceQuips.vsStrings[18], &data.endRaceQuips.vsStrings[19], 0, 1, 7680, 0x520, 4},
+                            {&data.endRaceQuips.vsStrings[19], &data.endRaceQuips.vsStrings[20], 0, 1, 4800, 0x51c, 4},
+                            {&data.endRaceQuips.vsStrings[20], &data.endRaceQuips.vsStrings[21], 0, 1, 19200, 0x534, 4},
+                            {&data.endRaceQuips.vsStrings[21], &data.endRaceQuips.vsStrings[22], 0, 1, 19200, 0x538, 4},
+                            {&data.endRaceQuips.vsStrings[22], &data.endRaceQuips.vsStrings[23], 0, 1, 7680, 0x53c, 4},
+                            {&data.endRaceQuips.vsStrings[23], &data.endRaceQuips.vsStrings[24], 0, 0, 960, 0x550, 2},
+                            {&data.endRaceQuips.vsStrings[24], &data.endRaceQuips.vsStrings[25], 0, 0, 0, 0x556, 1},
+                            {&data.endRaceQuips.vsStrings[25], &data.endRaceQuips.vsStrings[26], 0, 0, 2, 0x557, 1},
+                            {&data.endRaceQuips.vsStrings[26], &data.endRaceQuips.vsStrings[27], 0, 1, 2, 0x568, 1},
+                            {&data.endRaceQuips.vsStrings[27], &data.endRaceQuips.vsStrings[28], 0, 0, 4000, 0x518, 4},
+                            {&data.endRaceQuips.vsStrings[28], &data.endRaceQuips.vsStrings[29], 0, 0, 3, 0x559, 1},
+                            {&data.endRaceQuips.vsStrings[29], &data.endRaceQuips.vsStrings[30], 1, 0, 1, 0x57c, 4},
+                            {&data.endRaceQuips.vsStrings[30], &data.endRaceQuips.vsStrings[31], 0, 0, 2048, 0x574, 4},
+                            {&data.endRaceQuips.vsStrings[31], &data.endRaceQuips.vsStrings[32], 0, 0, 960, 0x552, 2},
+                            {&data.endRaceQuips.vsStrings[32], &data.endRaceQuips.vsStrings[33], 0, 1, 4800, 0x52c, 4},
+                            {&data.endRaceQuips.vsStrings[33], &data.endRaceQuips.vsStrings[34], 0, 1, 12, 0x569, 1},
+                            {&data.endRaceQuips.vsStrings[34], &data.endRaceQuips.vsStrings[35], 0, 0, 9600, 0x578, 4},
+                            {&data.endRaceQuips.vsStrings[35], &data.endRaceQuips.vsStrings[36], 0, 0, 1, 0x558, 1},
+                            {&data.endRaceQuips.vsStrings[36], &data.endRaceQuips.vsStrings[37], 5, 0, 9600, 0x514, 4},
+                            {&data.endRaceQuips.vsStrings[37], &data.endRaceQuips.vsStrings[38], 0, 0, 1, 0x55b, 1},
+                            {&data.endRaceQuips.vsStrings[38], &data.endRaceQuips.vsStrings[46], 9, 0, 0, 0x559, 1},
+                        },
+                    .battleStrings =
+                        {
+                            {0x1e6, 0, 2}, {0x1e7, 0, 2}, {0x1e8, 0, 2}, {0x1e9, 0, 2}, {0x1ea, 0, 2}, {0x1eb, 0, 2}, {0x1ec, 0, 2}, {0x1ed, 0, 2},
+                            {0x1ee, 0, 2}, {0x1ef, 0, 2}, {0x1f0, 0, 2}, {0x1f1, 0, 2}, {0x1f2, 0, 2}, {0x1f3, 0, 2}, {0x1f4, 0, 2}, {0x1f5, 0, 2},
+                            {0x1f6, 0, 2}, {0x1f7, 0, 2}, {0x1f8, 0, 2}, {0x1f9, 0, 2}, {0x1fa, 0, 2}, {0x1fb, 0, 2}, {0x1fc, 0, 2}, {0x1fd, 0, 2},
+                            {0x1fe, 0, 2}, {0x1ff, 0, 2}, {0x200, 0, 2}, {0x201, 0, 2}, {0x202, 0, 2}, {0x203, 0, 2}, {0x1de, 0, 2}, {0x1df, 0, 2},
+                            {0x1e0, 0, 2}, {0x1e1, 0, 2}, {0x1e2, 0, 2}, {0x1e3, 0, 2}, {0x1e4, 0, 2}, {0x1e5, 0, 2}, {0x204, 0, 2}, {0x205, 0, 2},
+                            {0x206, 0, 2}, {0x207, 0, 2}, {0x208, 0, 2}, {0x209, 0, 2}, {0x20a, 0, 2}, {0x20b, 0, 2}, {0x20c, 0, 2}, {0x20d, 0, 2},
+                            {0x20e, 0, 2}, {0x20f, 0, 2}, {0x210, 0, 2}, {0x211, 0, 2}, {0x212, 0, 2}, {0x213, 0, 2}, {0x214, 0, 2}, {0x215, 0, 2},
+                            {0x216, 0, 2}, {0x217, 0, 2}, {0x218, 0, 2}, {0x219, 0, 2}, {0x21a, 0, 2}, {0x21b, 0, 2}, {0x21c, 0, 2}, {0x21d, 0, 2},
+                            {0x21e, 0, 2}, {0x21f, 0, 2}, {0x221, 0, 2},
+                        },
+                    .battleMetadata =
+                        {
+                            {&data.endRaceQuips.battleStrings[46], &data.endRaceQuips.battleStrings[59], 7, 0, 0, 0x559, 1},
+                            {&data.endRaceQuips.battleStrings[38], &data.endRaceQuips.battleStrings[46], 7, 0, 1, 0x559, 1},
+                            {&data.endRaceQuips.battleStrings[0], &data.endRaceQuips.battleStrings[7], 8, 8, 0, 0x559, 1},
+                            {&data.endRaceQuips.battleStrings[59], &data.endRaceQuips.battleStrings[60], 8, 2, 15, 0x4f6, 2},
+                            {&data.endRaceQuips.battleStrings[60], &data.endRaceQuips.battleStrings[61], 4, 6, 2, 0x559, 1},
+                            {&data.endRaceQuips.battleStrings[61], &data.endRaceQuips.battleStrings[62], 0, 6, 3, 0x4f2, 2},
+                            {&data.endRaceQuips.battleStrings[62], &data.endRaceQuips.battleStrings[63], 0, 2, 2, 0x4f4, 2},
+                            {&data.endRaceQuips.battleStrings[63], &data.endRaceQuips.battleStrings[64], 8, 6, 6, 0x4f0, 2},
+                            {&data.endRaceQuips.battleStrings[64], &data.endRaceQuips.battleStrings[65], 8, 6, 4, 0x4f0, 2},
+                            {&data.endRaceQuips.battleStrings[65], &data.endRaceQuips.battleStrings[66], 8, 4, 1, 0x4f0, 2},
+                            {&data.endRaceQuips.battleStrings[66], &data.endRaceQuips.battleStrings[67], 6, 4, 0, 0x557, 1},
+                            {&data.endRaceQuips.battleStrings[7], &data.endRaceQuips.battleStrings[38], 9, 0, 0, 0x559, 1},
+                        },
                 },
 
             .advCupStringIndex = {0xB9, // RED
-                                  0xBA, // GREEN
-                                  0xBB, // BLUE
-                                  0xBC, // YELLOW
-                                  0xBD, // PURPLE
-                                  0},
+			                      0xBA, // GREEN
+			                      0xBB, // BLUE
+			                      0xBC, // YELLOW
+			                      0xBD, // PURPLE
+			                      0},
 
             .arcadeVsCupStringIndex = {0xC0, // WUMPA
-                                       0xC1, // CRYSTAL
-                                       0xC2, // NITRO
-                                       0xC3, // CRASH
-                                       0, 0},
+			                           0xC1, // CRYSTAL
+			                           0xC2, // NITRO
+			                           0xC3, // CRASH
+			                           0, 0},
 
             .cupPositionPerPlayer = {0, 1, 2, 3, 4, 5, 6, 7},
 
             .cupPointsPerPosition = {9, 6, 3, 1, 0, 0, 0, 0},
-
-            // By default, can NOT remove rdata name_Debug,
-            // the strings are needed for model lookup
-            .MetaDataCharacters = {[CRASH_BANDICOOT] =
-                                       {
-                                           .name_Debug = s_crash,
-                                           .name_LNG_long = 44,
-                                           .name_LNG_short = 60,
-                                           .iconID = 32,
-                                           .engineID = BALANCED,
-                                       },
-                                   [NEO_CORTEX] =
-                                       {
-                                           .name_Debug = s_cortex,
-                                           .name_LNG_long = 45,
-                                           .name_LNG_short = 61,
-                                           .iconID = 33,
-                                           .engineID = BALANCED,
-                                       },
-                                   [TINY_TIGER] =
-                                       {
-                                           .name_Debug = s_tiny,
-                                           .name_LNG_long = 46,
-                                           .name_LNG_short = 62,
-                                           .iconID = 34,
-                                           .engineID = SPEED,
-                                       },
-                                   [COCO_BANDICOOT] =
-                                       {
-                                           .name_Debug = s_coco,
-                                           .name_LNG_long = 47,
-                                           .name_LNG_short = 63,
-                                           .iconID = 35,
-                                           .engineID = ACCEL,
-                                       },
-                                   [N_GIN] =
-                                       {
-                                           .name_Debug = s_ngin,
-                                           .name_LNG_long = 48,
-                                           .name_LNG_short = 64,
-                                           .iconID = 36,
-                                           .engineID = ACCEL,
-                                       },
-                                   [DINGODILE] =
-                                       {
-                                           .name_Debug = s_dingo,
-                                           .name_LNG_long = 49,
-                                           .name_LNG_short = 65,
-                                           .iconID = 37,
-                                           .engineID = SPEED,
-                                       },
-                                   [POLAR] =
-                                       {
-                                           .name_Debug = s_polar,
-                                           .name_LNG_long = 50,
-                                           .name_LNG_short = 66,
-                                           .iconID = 38,
-                                           .engineID = TURN,
-                                       },
-                                   [PURA] =
-                                       {
-                                           .name_Debug = s_pura,
-                                           .name_LNG_long = 51,
-                                           .name_LNG_short = 67,
-                                           .iconID = 39,
-                                           .engineID = TURN,
-                                       },
-                                   [PINSTRIPE] =
-                                       {
-                                           .name_Debug = s_pinstripe,
-                                           .name_LNG_long = 52,
-                                           .name_LNG_short = 68,
-                                           .iconID = 43,
-                                           .engineID = ACCEL,
-                                       },
-                                   [PAPU_PAPU] =
-                                       {
-                                           .name_Debug = s_papu,
-                                           .name_LNG_long = 53,
-                                           .name_LNG_short = 69,
-                                           .iconID = 41,
-                                           .engineID = SPEED,
-                                       },
-                                   [RIPPER_ROO] =
-                                       {
-                                           .name_Debug = s_roo,
-                                           .name_LNG_long = 54,
-                                           .name_LNG_short = 70,
-                                           .iconID = 40,
-                                           .engineID = TURN,
-                                       },
-                                   [KOMODO_JOE] =
-                                       {
-                                           .name_Debug = s_joe,
-                                           .name_LNG_long = 55,
-                                           .name_LNG_short = 71,
-                                           .iconID = 42,
-                                           .engineID = BALANCED,
-                                       },
-                                   [N_TROPY] =
-                                       {
-                                           .name_Debug = s_ntropy,
-                                           .name_LNG_long = 56,
-                                           .name_LNG_short = 72,
-                                           .iconID = 44,
-                                           .engineID = SPEED,
-                                       },
-                                   [PENTA_PENGUIN] =
-                                       {
-                                           .name_Debug = s_pen,
-                                           .name_LNG_long = 58,
-                                           .name_LNG_short = 74,
-                                           .iconID = 53,
-                                           .engineID = TURN,
-                                       },
-                                   [FAKE_CRASH] =
-                                       {
-                                           .name_Debug = s_fake,
-                                           .name_LNG_long = 59,
-                                           .name_LNG_short = 75,
-                                           .iconID = 54,
-                                           .engineID = BALANCED,
-                                       },
-                                   [NITROS_OXIDE] =
-                                       {
-                                           .name_Debug = s_oxide,
-                                           .name_LNG_long = 57,
-                                           .name_LNG_short = 73,
-                                           .iconID = 55,
-                                           .engineID = BALANCED,
-                                       }},
-
-            .characterIDs = {0, 1, 2, 3, 4, 5, 6, 7},
-
-            .matArr01 =
-                {
-                    [0] = {.m =
-                               {
-                                   {0, -19, -537},
-                                   {0, -26, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4262, // Sneaky ND trick
-                           .t = {3686, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {0, 45, -789},
-                                   {0, -53, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4429, // Sneaky ND trick
-                           .t = {3276, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {0, 359, -162},
-                                   {0, -82, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {3596, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {0, 779, 720},
-                                   {0, -112, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4420, // Sneaky ND trick
-                           .t = {4300, 0, 0}},
-                    [4] = {.m =
-                               {
-                                   {0, 1234, 1471},
-                                   {0, -142, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4217, // Sneaky ND trick
-                           .t = {5004, 0, 0}},
-                    [5] = {.m =
-                               {
-                                   {0, 1685, 1994},
-                                   {0, -171, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 3974, // Sneaky ND trick
-                           .t = {5324, 0, 0}},
-                    [6] = {.m =
-                               {
-                                   {0, 2093, 1958},
-                                   {0, -198, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 3771, // Sneaky ND trick
-                           .t = {5233, 0, 0}},
-                    [7] = {.m =
-                               {
-                                   {0, 2385, 1690},
-                                   {0, -222, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 3686, // Sneaky ND trick
-                           .t = {5006, 0, 0}},
-                    [8] = {.m =
-                               {
-                                   {0, 2431, 1398},
-                                   {0, -243, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 3750, // Sneaky ND trick
-                           .t = {4710, 0, 0}},
-                    [9] = {.m =
-                               {
-                                   {0, 2361, 1115},
-                                   {0, -259, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 3891, // Sneaky ND trick
-                           .t = {4414, 0, 0}},
-                    [10] = {.m =
-                                {
-                                    {0, 2232, 946},
-                                    {0, -269, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4032, // Sneaky ND trick
-                            .t = {4186, 0, 0}},
-                },
-
-            .matArr02 =
-                {
-                    [0] = {.m =
-                               {
-                                   {0, 2132, 879},
-                                   {0, -273, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                },
-
-            .matArr03 =
-                {
-                    [0] = {.m =
-                               {
-                                   {0, 1896, 865},
-                                   {0, -243, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4057, // Sneaky ND trick
-                           .t = {4171, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {0, 1502, 844},
-                                   {0, -171, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 3974, // Sneaky ND trick
-                           .t = {4338, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {0, 716, 792},
-                                   {0, -82, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 3891, // Sneaky ND trick
-                           .t = {4505, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {0, 481, 1014},
-                                   {0, -2, 0},
-                                   {0, 0, 4915},
-                               },
-                           .extraShort = 3276, // Sneaky ND trick
-                           .t = {4915, 0, 0}},
-                    [4] = {.m =
-                               {
-                                   {0, 297, 541},
-                                   {0, -2, 0},
-                                   {0, 0, 4596},
-                               },
-                           .extraShort = 3595, // Sneaky ND trick
-                           .t = {4596, 0, 0}},
-                    [5] = {.m =
-                               {
-                                   {0, -22, -203},
-                                   {0, -2, 0},
-                                   {0, 0, 4005},
-                               },
-                           .extraShort = 4186, // Sneaky ND trick
-                           .t = {4005, 0, 0}},
-                    [6] = {.m =
-                               {
-                                   {0, -224, -389},
-                                   {0, -2, 0},
-                                   {0, 0, 3686},
-                               },
-                           .extraShort = 4505, // Sneaky ND trick
-                           .t = {3686, 0, 0}},
-                    [7] = {.m =
-                               {
-                                   {0, -287, -439},
-                                   {0, -2, 0},
-                                   {0, 0, 3792},
-                               },
-                           .extraShort = 4399, // Sneaky ND trick
-                           .t = {3792, 0, 0}},
-                    [8] = {.m =
-                               {
-                                   {0, -142, -220},
-                                   {0, -2, 0},
-                                   {0, 0, 3989},
-                               },
-                           .extraShort = 4202, // Sneaky ND trick
-                           .t = {3989, 0, 0}},
-                },
-
-            .matArr04 =
-                {
-                    [0] = {.m =
-                               {
-                                   {0, 5954, 491},
-                                   {0, 341, 0},
-                                   {0, 0, 5632},
-                               },
-                           .extraShort = 3328, // Sneaky ND trick
-                           .t = {4403, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {0, 11000, 4199},
-                                   {0, 682, 0},
-                                   {0, 0, 7168},
-                               },
-                           .extraShort = 2560, // Sneaky ND trick
-                           .t = {4710, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {0, 10893, 3886},
-                                   {0, 682, 0},
-                                   {0, 0, 6345},
-                               },
-                           .extraShort = 3011, // Sneaky ND trick
-                           .t = {4524, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {0, 10546, 3394},
-                                   {0, 682, 0},
-                                   {0, 0, 4816},
-                               },
-                           .extraShort = 3849, // Sneaky ND trick
-                           .t = {4179, 0, 0}},
-                    [4] = {.m =
-                               {
-                                   {0, 9675, 2322},
-                                   {0, 633, 0},
-                                   {0, 0, 3993},
-                               },
-                           .extraShort = 4300, // Sneaky ND trick
-                           .t = {3993, 0, 0}},
-                    [5] = {.m =
-                               {
-                                   {0, 8182, 1161},
-                                   {0, 507, 0},
-                                   {0, 0, 4020},
-                               },
-                           .extraShort = 4247, // Sneaky ND trick
-                           .t = {4020, 0, 0}},
-                    [6] = {.m =
-                               {
-                                   {0, 5619, 171},
-                                   {0, 338, 0},
-                                   {0, 0, 4069},
-                               },
-                           .extraShort = 4149, // Sneaky ND trick
-                           .t = {4069, 0, 0}},
-                    [7] = {.m =
-                               {
-                                   {0, 2727, -357},
-                                   {0, 158, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [8] = {.m =
-                               {
-                                   {0, 182, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4710},
-                               },
-                           .extraShort = 3788, // Sneaky ND trick
-                           .t = {4710, 0, 0}},
-                    [9] = {.m =
-                               {
-                                   {0, 1255, -108},
-                                   {0, 69, 0},
-                                   {0, 0, 5324},
-                               },
-                           .extraShort = 3481, // Sneaky ND trick
-                           .t = {5324, 0, 0}},
-                    [10] = {.m =
-                                {
-                                    {0, 2330, -218},
-                                    {0, 139, 0},
-                                    {0, 0, 5057},
-                                },
-                            .extraShort = 3690, // Sneaky ND trick
-                            .t = {5057, 0, 0}},
-                    [11] = {.m =
-                                {
-                                    {0, 2818, -267},
-                                    {0, 170, 0},
-                                    {0, 0, 4468},
-                                },
-                            .extraShort = 4151, // Sneaky ND trick
-                            .t = {4468, 0, 0}},
-                    [12] = {.m =
-                                {
-                                    {0, 2342, -331},
-                                    {0, 158, 0},
-                                    {0, 0, 3879},
-                                },
-                            .extraShort = 4612, // Sneaky ND trick
-                            .t = {3879, 0, 0}},
-                    [13] = {.m =
-                                {
-                                    {0, 1665, -315},
-                                    {0, 126, 0},
-                                    {0, 0, 3612},
-                                },
-                            .extraShort = 4821, // Sneaky ND trick
-                            .t = {3612, 0, 0}},
-                    [14] = {.m =
-                                {
-                                    {0, 1019, -270},
-                                    {0, 84, 0},
-                                    {0, 0, 3737},
-                                },
-                            .extraShort = 4633, // Sneaky ND trick
-                            .t = {3737, 0, 0}},
-                    [15] = {.m =
-                                {
-                                    {0, 487, -112},
-                                    {0, 39, 0},
-                                    {0, 0, 3970},
-                                },
-                            .extraShort = 4284, // Sneaky ND trick
-                            .t = {3970, 0, 0}},
-                },
-
-            .matArr05 =
-                {
-                    [0] = {.m =
-                               {
-                                   {0, 3091, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 2227, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {0, 3896, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 3704},
-                               },
-                           .extraShort = 4456, // Sneaky ND trick
-                           .t = {3704, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {0, 4418, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 3200},
-                               },
-                           .extraShort = 5869, // Sneaky ND trick
-                           .t = {3200, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {0, 4636, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 3086},
-                               },
-                           .extraShort = 6116, // Sneaky ND trick
-                           .t = {3086, 0, 0}},
-                    [4] = {.m =
-                               {
-                                   {0, 4418, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 3200},
-                               },
-                           .extraShort = 5869, // Sneaky ND trick
-                           .t = {3200, 0, 0}},
-                    [5] = {.m =
-                               {
-                                   {0, 3338, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 3758},
-                               },
-                           .extraShort = 5251, // Sneaky ND trick
-                           .t = {3758, 0, 0}},
-                    [6] = {.m =
-                               {
-                                   {0, 1669, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4550},
-                               },
-                           .extraShort = 4217, // Sneaky ND trick
-                           .t = {4550, 0, 0}},
-                    [7] = {.m =
-                               {
-                                   {0, 0, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4952},
-                               },
-                           .extraShort = 3246, // Sneaky ND trick
-                           .t = {4952, 0, 0}},
-                    [8] = {.m =
-                               {
-                                   {0, 0, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4670},
-                               },
-                           .extraShort = 2816, // Sneaky ND trick
-                           .t = {4670, 0, 0}},
-                    [9] = {.m =
-                               {
-                                   {0, 0, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4049},
-                               },
-                           .extraShort = 3073, // Sneaky ND trick
-                           .t = {4049, 0, 0}},
-                    [10] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 3427},
-                                },
-                            .extraShort = 3639, // Sneaky ND trick
-                            .t = {3427, 0, 0}},
-                    [11] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 3145},
-                                },
-                            .extraShort = 4205, // Sneaky ND trick
-                            .t = {3145, 0, 0}},
-                    [12] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 3294},
-                                },
-                            .extraShort = 4463, // Sneaky ND trick
-                            .t = {3294, 0, 0}},
-                    [13] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 3620},
-                                },
-                            .extraShort = 4367, // Sneaky ND trick
-                            .t = {3620, 0, 0}},
-                    [14] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 3947},
-                                },
-                            .extraShort = 4191, // Sneaky ND trick
-                            .t = {3947, 0, 0}},
-                },
-
-            .matArr06 =
-                {
-                    [0] = {.m =
-                               {
-                                   {0, 0, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {0, 0, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {0, 0, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {0, 0, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [4] = {.m =
-                               {
-                                   {0, 0, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [5] = {.m =
-                               {
-                                   {0, 0, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [6] = {.m =
-                               {
-                                   {0, 0, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [7] = {.m =
-                               {
-                                   {0, 0, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [8] = {.m =
-                               {
-                                   {0, 0, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [9] = {.m =
-                               {
-                                   {0, 0, 0},
-                                   {0, 0, 0},
-                                   {0, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [10] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [11] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [12] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [13] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [14] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [15] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [16] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [17] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [18] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [19] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [20] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [21] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [22] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [23] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [24] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [25] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                    [26] = {.m =
-                                {
-                                    {0, 0, 0},
-                                    {0, 0, 0},
-                                    {0, 0, 4096},
-                                },
-                            .extraShort = 4096, // Sneaky ND trick
-                            .t = {4096, 0, 0}},
-                },
-
-            .matArr07 =
-                {
-                    [0] = {.m =
-                               {
-                                   {-209, 664, 179},
-                                   {0, -3, 2},
-                                   {-41, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {-672, 2127, 574},
-                                   {0, -6, 9},
-                                   {-132, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {-1133, 3591, 969},
-                                   {0, -10, 15},
-                                   {-224, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {-1343, 4255, 1149},
-                                   {0, -11, 18},
-                                   {-265, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                },
-
-            .matArr08 =
-                {
-                    [0] = {.m =
-                               {
-                                   {-157, 43, 121},
-                                   {0, -49, 0},
-                                   {-27, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {-503, 137, 389},
-                                   {0, -153, 0},
-                                   {-88, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {-849, 231, 656},
-                                   {0, -256, 0},
-                                   {-148, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {-1006, 275, 778},
-                                   {0, -303, 0},
-                                   {-176, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                },
-
-            .matArr09 =
-                {
-                    [0] = {.m =
-                               {
-                                   {78, 328, -103},
-                                   {0, 35, 0},
-                                   {-17, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {252, 1051, -330},
-                                   {0, 113, 0},
-                                   {-56, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {425, 1774, -557},
-                                   {0, 192, 0},
-                                   {-96, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {505, 2103, -659},
-                                   {0, 227, 0},
-                                   {-113, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                },
-
-            .matArr0A =
-                {
-                    [0] = {.m =
-                               {
-                                   {-83, 252, 0},
-                                   {0, -20, 0},
-                                   {-10, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {-267, 808, 0},
-                                   {0, -62, 0},
-                                   {-32, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {-452, 1364, 0},
-                                   {0, -103, 0},
-                                   {-54, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {-536, 1617, 0},
-                                   {0, -121, 0},
-                                   {-64, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                },
-
-            .matArr0B =
-                {
-                    [0] = {.m =
-                               {
-                                   {11, 176, -96},
-                                   {0, 19, 0},
-                                   {-13, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {38, 566, -310},
-                                   {0, 60, 0},
-                                   {-44, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {62, 954, -524},
-                                   {0, 102, 0},
-                                   {-74, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {74, 1131, -621},
-                                   {0, 121, 0},
-                                   {-88, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                },
-
-            .matArr0C =
-                {
-                    [0] = {.m =
-                               {
-                                   {-107, 313, -298},
-                                   {0, 31, 0},
-                                   {-14, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {-342, 1004, -954},
-                                   {0, 100, 0},
-                                   {-44, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {-576, 1693, -1610},
-                                   {0, 169, 0},
-                                   {-75, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {-684, 2008, -1909},
-                                   {0, 201, 0},
-                                   {-89, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                },
-
-            .matArr0D =
-                {
-                    [0] = {.m =
-                               {
-                                   {-61, 81, 115},
-                                   {0, -20, 0},
-                                   {-11, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {-196, 259, 369},
-                                   {0, -64, 0},
-                                   {-37, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {-331, 437, 625},
-                                   {0, -108, 0},
-                                   {-63, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {-393, 519, 740},
-                                   {0, -128, 0},
-                                   {-75, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                },
-
-            .matArr0E =
-                {
-                    [0] = {.m =
-                               {
-                                   {-62, 180, -81},
-                                   {0, 20, 0},
-                                   {-9, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {-199, 578, -260},
-                                   {0, 65, 0},
-                                   {-30, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {-336, 976, -440},
-                                   {0, 111, 0},
-                                   {-51, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {-399, 1157, -521},
-                                   {0, 131, 0},
-                                   {-61, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                },
-
-            .matArr0F =
-                {
-                    [0] = {.m =
-                               {
-                                   {-150, 114, 0},
-                                   {0, -4, 0},
-                                   {-28, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {-481, 363, 0},
-                                   {0, -13, 0},
-                                   {-92, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {-812, 613, 0},
-                                   {0, -22, 0},
-                                   {-155, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {-963, 727, 0},
-                                   {0, -26, 0},
-                                   {-184, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                },
-
-            .matArr10 =
-                {
-                    [0] = {.m =
-                               {
-                                   {0, 57, 38},
-                                   {0, -7, 0},
-                                   {-2, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {0, 199, 132},
-                                   {0, -25, 0},
-                                   {-7, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {0, 374, 247},
-                                   {0, -47, 0},
-                                   {-14, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {0, 533, 352},
-                                   {0, -67, 0},
-                                   {-20, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                },
-
-            .matArr11 =
-                {
-                    [0] = {.m =
-                               {
-                                   {0, 238, -83},
-                                   {0, 18, 0},
-                                   {-6, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {0, 761, -267},
-                                   {0, 58, 0},
-                                   {-20, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {0, 1284, -450},
-                                   {0, 98, 0},
-                                   {-34, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {0, 1523, -534},
-                                   {0, 117, 0},
-                                   {-40, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                },
-
-            .matArr12 =
-                {
-                    [0] = {.m =
-                               {
-                                   {-145, 0, 148},
-                                   {0, -19, 0},
-                                   {-14, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {-463, 0, 475},
-                                   {0, -62, 0},
-                                   {-45, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {-782, 0, 803},
-                                   {0, -105, 0},
-                                   {-76, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {-927, 0, 951},
-                                   {0, -125, 0},
-                                   {-91, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                },
-
-            .matArr13 =
-                {
-                    [0] = {.m =
-                               {
-                                   {-237, 373, 55},
-                                   {0, -10, 0},
-                                   {-19, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [1] = {.m =
-                               {
-                                   {-760, 1196, 174},
-                                   {0, -34, 0},
-                                   {-62, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [2] = {.m =
-                               {
-                                   {-1281, 2018, 294},
-                                   {0, -58, 0},
-                                   {-105, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                    [3] = {.m =
-                               {
-                                   {-1520, 2392, 349},
-                                   {0, -69, 0},
-                                   {-125, 0, 4096},
-                               },
-                           .extraShort = 4096, // Sneaky ND trick
-                           .t = {4096, 0, 0}},
-                },
-
-            .bakedGteMath =
-                {
-                    // first one is empty
-                    {0, 0},
-
-                    {&data.matArr01[0], 0xB},
-                    {&data.matArr02[0], 0x1},
-                    {&data.matArr03[0], 0x9},
-                    {&data.matArr04[0], 0x10},
-                    {&data.matArr05[0], 0xF},
-                    {&data.matArr06[0], 0x1B},
-
-                    {&data.matArr07[0], 0x4},
-                    {&data.matArr08[0], 0x4},
-                    {&data.matArr09[0], 0x4},
-                    {&data.matArr0A[0], 0x4},
-                    {&data.matArr0B[0], 0x4},
-                    {&data.matArr0C[0], 0x4},
-                    {&data.matArr0D[0], 0x4},
-                    {&data.matArr0E[0], 0x4},
-                    {&data.matArr0F[0], 0x4},
-                    {&data.matArr10[0], 0x4},
-                    {&data.matArr11[0], 0x4},
-                    {&data.matArr12[0], 0x4},
-                    {&data.matArr13[0], 0x4},
-                },
-
-            .MetaDataScrub =
-                {
-                    // SOLID
-                    {s_SOILD, 0x3, 0xD00, 700},
-
-                    // RUBBER
-                    {s_RUBBER, 0x1, 0xD00, 0},
-
-                    // SANDBAG
-                    {s_SANDBAG, 0x3, 0xD00, 0x100},
-
-                    // SLOWDOWN
-                    {s_SLOWDOWN, 0xC, 0xF00, 0},
-
-                    // NO EFFECT
-                    {s_NO_EFFECT, 0xC, 0x3E800, 0},
-
-                    // ROAD
-                    {s_ROAD, 0xD, 0x3E800, 0},
-
-                    // NO SCRUB
-                    {s_NOSCRUB, 0x3, 0x3E800, 700},
-                },
-
-            .emSet_DirtLR =
-                {
-                    {.flags = 1,
-                     .initOffset = 12,
-                     .InitTypes = {.FuncInit = {
-                             .particle_funcPtr = 0x00000000,
-                             .particle_colorFlags = 0x58a2,
-                             .particle_lifespan = 0x000a,
-                             .particle_Type = 0,
-                         }}},
-
-                    {.flags = 27,
-                     .initOffset = 0,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = -2560,
-                                                    .velocity = -500,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 5120,
-                                                    .velocity = 1000,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 27,
-                     .initOffset = 2,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = -2560,
-                                                    .velocity = -500,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 5120,
-                                                    .velocity = 1000,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 23,
-                     .initOffset = 1,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 2560,
-                                                    .velocity = 1500,
-                                                    .accel = -300,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 400,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 3,
-                     .initOffset = 7,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 65280,
-                                                    .velocity = -2048,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 3,
-                     .initOffset = 8,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 32768,
-                                                    .velocity = -1024,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 1,
-                     .initOffset = 9,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 1,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                }}}},
-
-                    // null terminator
-                    //{},
-                },
-
-            .emSet_GrassL =
-                {
-                    {.flags = 1,
-                     .initOffset = 12,
-                     .InitTypes = {.FuncInit = {
-                             .particle_funcPtr = 0x00000000,
-                             .particle_colorFlags = 0x1800,
-                             .particle_lifespan = 0x000a,
-                             .particle_Type = 0,
-                         }}},
-
-                    {.flags = 27,
-                     .initOffset = 0,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = -2560,
-                                                    .velocity = -500,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 5120,
-                                                    .velocity = 1000,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 27,
-                     .initOffset = 2,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = -2560,
-                                                    .velocity = -500,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 5120,
-                                                    .velocity = 1000,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 23,
-                     .initOffset = 1,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 2560,
-                                                    .velocity = 2000,
-                                                    .accel = -300,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 400,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 64,
-                     .initOffset = 1,
-                     .tail = {.oscillator = {
-                             .flags = PARTICLE_OSC_MODE_SQUARE,
-                             .range = {.period = 0x9600, .scale = 0x100, .offset = 0x1000, .min = 1, .max = 0x200},
-                         }}},
-
-                    {.flags = 1,
-                     .initOffset = 5,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 131072,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 1,
-                     .initOffset = 7,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 15360,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 1,
-                     .initOffset = 8,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 65280,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 0,
-                     .initOffset = 9,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                }}}},
-
-                    // null terminator
-                    //{},
-                },
-
-            .emSet_GrassR =
-                {
-                    {.flags = 1,
-                     .initOffset = 12,
-                     .InitTypes = {.FuncInit = {
-                             .particle_funcPtr = 0x00000000,
-                             .particle_colorFlags = 0x1800,
-                             .particle_lifespan = 0x000a,
-                             .particle_Type = 0,
-                         }}},
-
-                    {.flags = 27,
-                     .initOffset = 0,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = -2560,
-                                                    .velocity = -500,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 5120,
-                                                    .velocity = 1000,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 27,
-                     .initOffset = 2,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = -2560,
-                                                    .velocity = -500,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 5120,
-                                                    .velocity = 1000,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 23,
-                     .initOffset = 1,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 2560,
-                                                    .velocity = 2000,
-                                                    .accel = -300,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 400,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 64,
-                     .initOffset = 1,
-                     .tail = {.oscillator = {
-                             .flags = PARTICLE_OSC_MODE_SQUARE,
-                             .range = {.period = 0x9600, .scale = 0x100, .offset = 0x1000, .min = 1, .max = 0x200},
-                         }}},
-
-                    {.flags = 1,
-                     .initOffset = 5,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 131072,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 1,
-                     .initOffset = 7,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 1,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 1,
-                     .initOffset = 8,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 40960,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 0,
-                     .initOffset = 9,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                }}}},
-
-                    // null terminator
-                    //{},
-                },
-
-            .emSet_SnowLR =
-                {
-                    {.flags = 1,
-                     .initOffset = 12,
-                     .InitTypes = {.FuncInit = {
-                             .particle_funcPtr = 0x00000000,
-                             .particle_colorFlags = 0x58a2,
-                             .particle_lifespan = 0x000a,
-                             .particle_Type = 0,
-                         }}},
-
-                    {.flags = 27,
-                     .initOffset = 0,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = -2560,
-                                                    .velocity = -500,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 5120,
-                                                    .velocity = 1000,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 27,
-                     .initOffset = 2,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = -2560,
-                                                    .velocity = -500,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 5120,
-                                                    .velocity = 1000,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 23,
-                     .initOffset = 1,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 2560,
-                                                    .velocity = 2000,
-                                                    .accel = -300,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 400,
-                                                    .accel = 0,
-                                                }}}},
-
-                    {.flags = 1,
-                     .initOffset = 7,
-                     .InitTypes = {.AxisInit = {.baseValue =
-                                                {
-                                                    .startVal = 65280,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                },
-                                            .rngSeed =
-                                                {
-                                                    .startVal = 0,
-                                                    .velocity = 0,
-                                                    .accel = 0,
-                                                }}}},
-
-                    // null terminator
-                    //{},
-                },
-
-            .MetaDataTerrain =
-                {
-                    // asphalt
-                    [TERRAIN_ASPHALT] = {s_asphalt, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0xffff, 0x0040, 0x0100, 0x0100}}, 0x0100},
-
-                    // dirt
-                    [TERRAIN_DIRT] = {s_dirt,
-                                      0,
-                                      140,
-                                      180,
-                                      256,
-                                      256,
-                                      &data.emSet_DirtLR[0],
-                                      &data.emSet_DirtLR[0],
-                                      256,
-                                      256,
-                                      256,
-                                      {4, 5, 4, 64},
-                                      18,
-                                      24,
-                                      {{0xffff, 0x0000, 0x008c, 0x00b4}},
-                                      0x0100},
-
-                    // grass
-                    [TERRAIN_GRASS] = {s_grass,
-                                       0,
-                                       140,
-                                       180,
-                                       256,
-                                       256,
-                                       &data.emSet_GrassL[0],
-                                       &data.emSet_GrassR[0],
-                                       256,
-                                       256,
-                                       256,
-                                       {4, 4, 4, 56},
-                                       18,
-                                       24,
-                                       {{0xffff, 0x0000, 0x008c, 0x00b4}},
-                                       0x0100},
-
-                    // wood
-                    [TERRAIN_WOOD] = {s_wood, 33, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 4, 64}, 17, 21, {{0xffff, 0x0021, 0x0100, 0x0100}}, 0x0100},
-
-                    // water
-                    [TERRAIN_WATER] = {s_water, 0, 180, 200, 256, 256, 0, 0, 256, 256, 256, {4, 3, 4, 56}, -1, 25, {{0xffff, 0x0000, 0x00b4, 0x00c8}}, 0x0100},
-
-                    // stone
-                    [TERRAIN_STONE] = {s_stone, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0xffff, 0x0040, 0x0100, 0x0100}}, 0x0100},
-
-                    // ice
-                    [TERRAIN_ICE] = {s_ice, 28, 256, 100, 0, 0, 0, 0, 32, 128, 32, {0, 0, 0, 0}, -1, 22, {{0xffff, 0x001c, 0x0100, 0x0064}}, 0x0020},
-
-                    // track
-                    [TERRAIN_TRACK] = {s_track, 33, 140, 180, 256, 256, 0, 0, 256, 256, 256, {0, 0, 4, 64}, 17, 21, {{0xffff, 0x0021, 0x008c, 0x00b4}}, 0x0100},
-
-                    // icy road
-                    [TERRAIN_ICY_ROAD] = {s_icy_road, 64, 256, 256, 256, 256, 0, 0, 128, 256, 256, {0, 0, 0, 0}, 19, -1, {{0xffff, 0x0040, 0x0100, 0x0100}}, 0x0080},
-
-                    // snow
-                    [TERRAIN_SNOW] = {s_snow,
-                                      0,
-                                      140,
-                                      180,
-                                      256,
-                                      256,
-                                      &data.emSet_SnowLR[0],
-                                      &data.emSet_SnowLR[0],
-                                      128,
-                                      256,
-                                      256,
-                                      {0, 0, 4, 56},
-                                      19,
-                                      23,
-                                      {{0xffff, 0x0000, 0x008c, 0x00b4}},
-                                      0x0080},
-
-                    // none
-                    [TERRAIN_NONE] = {s_none, 0, 256, 256, 0, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, -1, -1, {{0xffff, 0x0000, 0x0100, 0x0100}}, 0x0100},
-
-                    // hardpack
-                    [TERRAIN_HARDPACK] = {s_hardpack, 0, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 18, -1, {{0xffff, 0x0000, 0x0100, 0x0100}}, 0x0100},
-
-                    // metal
-                    [TERRAIN_METAL] = {s_metal, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {4, 10, 0, 0}, 17, 26, {{0xffff, 0x0040, 0x0100, 0x0100}}, 0x0100},
-
-                    // fastwater
-                    [TERRAIN_FASTWATER] = {s_fastwater, 0, 256, 256, 256, 256, 0, 0, 256, 256, 256, {4, 3, 4, 56}, -1, 25, {{0xffff, 0x0000, 0x0100, 0x0100}}, 0x0100},
-
-                    // mud
-                    [TERRAIN_MUD] = {s_mud, 128, 140, 180, 256, 256, 0, 0, 512, 256, 256, {4, 5, 4, 64}, -1, 27, {{0xffff, 0x0080, 0x008c, 0x00b4}}, 0x0200},
-
-                    // sideslip
-                    [TERRAIN_SIDESLIP] = {s_sideslip, 320, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0xffff, 0x0140, 0x0100, 0x0100}}, 0x0100},
-
-                    // riverasphalt
-                    [TERRAIN_RIVERASPHALT] = {s_riverasphalt, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0x0088, 0x0040, 0x0100, 0x0100}}, 0x0100},
-
-                    // steamasphalt
-                    [TERRAIN_STEAMASPHALT] = {s_steamasphalt, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0x008b, 0x0040, 0x0100, 0x0100}}, 0x0100},
-
-                    // oceanasphalt
-                    [TERRAIN_OCEANASPHALT] = {s_oceanasphalt, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0x0087, 0x0040, 0x0100, 0x0100}}, 0x0100},
-
-                    // slowgrass
-                    [TERRAIN_SLOWGRASS] = {s_slowgrass,
-                                           0,
-                                           100,
-                                           180,
-                                           256,
-                                           256,
-                                           &data.emSet_GrassL[0],
-                                           &data.emSet_GrassR[0],
-                                           256,
-                                           256,
-                                           256,
-                                           {4, 4, 4, 56},
-                                           18,
-                                           24,
-                                           {{0xffff, 0x0000, 0x0064, 0x00b4}},
-                                           0x0100},
-
-                    // slowdirt
-                    [TERRAIN_SLOWDIRT] = {s_slowdirt,
-                                          0,
-                                          100,
-                                          180,
-                                          256,
-                                          256,
-                                          &data.emSet_DirtLR[0],
-                                          &data.emSet_DirtLR[0],
-                                          256,
-                                          256,
-                                          256,
-                                          {4, 5, 4, 64},
-                                          18,
-                                          24,
-                                          {{0xffff, 0x0000, 0x0064, 0x00b4}},
-                                          0x0100},
-                },
-
-#define PHYSWRAP(b, c, d, e, f, g) .unusedDebugStr = 0, .offset = b, .size = c, .value = {d, e, f, g}
-
-
-            // Each line is one stat with four engine-class values.
-            // Layout is: unused debug word, driver offset, size, BALANCED, ACCEL, SPEED, TURN.
-            .metaPhys =
-                {
-                    {PHYSWRAP(GRAVITY_OFFSET, 2, 900, 900, 900, 900)},
-                    {PHYSWRAP(JUMP_OFFSET, 2, 4596, 4596, 4596, 4596)},
-                    {PHYSWRAP(PEDAL_FRICTION_PERPENDICULAR_OFFSET, 2, 350, 350, 350, 350)},
-                    {PHYSWRAP(PEDAL_FRICTION_FORWARD_OFFSET, 2, 120, 120, 120, 120)},
-                    {PHYSWRAP(NO_PEDAL_FRICTION_PERPENDICULAR_OFFSET, 2, 425, 425, 425, 425)},
-                    {PHYSWRAP(NO_PEDAL_FRICTION_FORWARD_OFFSET, 2, 120, 120, 120, 120)},
-                    {PHYSWRAP(BRAKE_FRICTION_OFFSET, 2, 260, 260, 260, 260)},
-                    {PHYSWRAP(DRIFT_CURVE_OFFSET, 2, 120, 120, 120, 120)},
-                    {PHYSWRAP(DRIFT_FRICTION_OFFSET, 2, 120, 120, 120, 120)},
-                    {PHYSWRAP(ACCEL_CLASS_STAT_OFFSET, 2, 480, 544, 448, 512)},
-                    {PHYSWRAP(ACCEL_RESERVES_OFFSET, 2, 1152, 1152, 1152, 1152)},
-                    {PHYSWRAP(SPEED_CLASS_STAT_OFFSET, 2, 13140, 13520, 13900, 12950)},
-                    {PHYSWRAP(ACCEL_SPEED_CLASS_STAT_OFFSET, 2, 14640, 15020, 15400, 14450)},
-                    {PHYSWRAP(SINGLE_TURBO_SPEED_OFFSET, 2, 2048, 2048, 2048, 2048)},
-                    {PHYSWRAP(SACRED_FIRE_SPEED_OFFSET, 2, 4096, 4096, 4096, 4096)},
-                    {PHYSWRAP(BACKWARD_SPEED_OFFSET, 2, 5120, 5120, 5120, 5120)},
-                    {PHYSWRAP(MASK_SPEED_OFFSET, 2, 3900, 3900, 3900, 3900)},
-                    {PHYSWRAP(DAMAGED_SPEED_OFFSET, 2, 4096, 4096, 4096, 4096)},
-                    {PHYSWRAP(TURN_RATE_OFFSET, 1, 28, 26, 24, 30)},
-                    {PHYSWRAP(BACKWARD_TURN_RATE_OFFSET, 1, 48, 48, 48, 48)},
-                    {PHYSWRAP(TURN_DECREASE_RATE_OFFSET, 2, 4080, 9080, 5666, 7252)},
-                    {PHYSWRAP(TURN_INPUT_DELAY_OFFSET, 2, 5000, 4500, 4000, 5500)},
-                    {PHYSWRAP(PRE_TURBO_OFFSET, 2, 1000, 750, 500, 1250)},
-                    {PHYSWRAP(TERMINAL_VELOCITY_OFFSET, 2, 20480, 20480, 20480, 20480)},
-                    {PHYSWRAP(TERRAIN_FRICTION_BOOST_OFFSET, 2, 256, 256, 256, 256)},
-                    {PHYSWRAP(STEER_ACCEL_STAGE4_FIRST_FRAME_OFFSET, 1, 64, 64, 64, 64)},
-                    {PHYSWRAP(STEER_ACCEL_STAGE2_FIRST_FRAME_OFFSET, 1, 4, 4, 4, 4)},
-                    {PHYSWRAP(STEER_ACCEL_STAGE2_FRAME_LENGTH_OFFSET, 1, 8, 8, 8, 8)},
-                    {PHYSWRAP(STEER_ACCEL_STAGE1_MAX_STEER_OFFSET, 2, 3072, 3072, 3072, 3072)},
-                    {PHYSWRAP(STEER_ACCEL_STAGE1_MIN_STEER_OFFSET, 2, 0, 0, 0, 0)},
-                    {PHYSWRAP(STEER_ACCEL_TURN_VEL_SCALE_OFFSET, 2, 128, 128, 128, 128)},
-                    {PHYSWRAP(STEER_ACCEL_TURN_VEL_LIMIT_OFFSET, 2, 0, 0, 0, 0)},
-                    {PHYSWRAP(MODEL_ROT_VEL_MAX_OFFSET, 2, 350, 350, 350, 350)},
-                    {PHYSWRAP(MODEL_ROT_VEL_MIN_OFFSET, 2, 450, 450, 450, 450)},
-                    {PHYSWRAP(MODEL_TURN_COUNTER_STEER_STRENGTH_OFFSET, 1, 30, 30, 30, 30)},
-                    {PHYSWRAP(MODEL_TURN_RETURN_STRENGTH_OFFSET, 1, 20, 20, 20, 20)},
-                    {PHYSWRAP(MODEL_TURN_NEGATIVE_RETURN_STRENGTH_OFFSET, 1, 60, 60, 60, 60)},
-                    {PHYSWRAP(MODEL_TURN_VELOCITY_LERP_OFFSET, 1, 10, 10, 10, 10)},
-                    {PHYSWRAP(TURN_RESIST_MIN_OFFSET, 1, 32, 32, 32, 32)},
-                    {PHYSWRAP(TURN_RESIST_MAX_OFFSET, 1, 224, 224, 224, 224)},
-                    {PHYSWRAP(STEER_VEL_DRIFT_SWITCH_WAY_OFFSET, 1, -10, -10, -10, -10)},
-                    {PHYSWRAP(STEER_VEL_DRIFT_STANDARD_OFFSET, 1, 22, 22, 22, 22)},
-                    {PHYSWRAP(DRIFT_TURN_BASE_OFFSET, 1, 14, 10, 5, 18)},
-                    {PHYSWRAP(DRIFT_TURN_STARTUP_SCALE_OFFSET, 1, 100, 100, 100, 100)},
-                    {PHYSWRAP(DRIFT_TURN_RAMP_FRAMES_OFFSET, 1, 60, 60, 60, 60)},
-                    {PHYSWRAP(DRIFT_FRAMES_TILL_SPINOUT_OFFSET, 1, 60, 60, 60, 60)},
-                    {PHYSWRAP(DRIFT_SPIN_RATE_ACCEL_OFFSET, 2, 3000, 3000, 3000, 3000)},
-                    {PHYSWRAP(DRIFT_SPIN_RATE_DECEL_OFFSET, 2, 500, 500, 500, 500)},
-                    {PHYSWRAP(DRIFT_CAMERA_SPIN_RATE_OFFSET, 2, 384, 384, 384, 384)},
-                    {PHYSWRAP(DRIFT_CAMERA_LERP_STEP_OFFSET, 1, 16, 16, 16, 16)},
-                    {PHYSWRAP(DRIFT_RELEASE_TURN_ASSIST_FRAMES_OFFSET, 1, 15, 15, 15, 15)},
-                    {PHYSWRAP(METAPHYS_33_OFFSET, 2, 8192, 8192, 8192, 8192)},
-                    {PHYSWRAP(METAPHYS_34_OFFSET, 2, 8192, 8192, 8192, 8192)},
-                    {PHYSWRAP(DRIFT_TURN_SAME_DIRECTION_ANGLE_OFFSET, 2, 300, 300, 300, 300)},
-                    {PHYSWRAP(DRIFT_TURN_OPPOSITE_DIRECTION_ANGLE_OFFSET, 2, -128, -128, -128, -128)},
-                    {PHYSWRAP(DRIFT_TURN_ANGLE_SCALE_OFFSET, 2, 768, 768, 768, 768)},
-                    {PHYSWRAP(TURBO_MAX_ROOM_OFFSET, 1, 30, 30, 30, 30)},
-                    {PHYSWRAP(TURBO_LOW_ROOM_WARNING_OFFSET, 1, 15, 15, 15, 15)},
-                    {PHYSWRAP(TURBO_FULL_BAR_RESERVE_GAIN_OFFSET, 1, 60, 60, 60, 60)},
-                    {PHYSWRAP(DRIFT_BOOST_DURATION_FRAMES_OFFSET, 1, 15, 15, 15, 15)},
-                    {PHYSWRAP(DRIFT_BOOST_AXIS_KICK_RATE_OFFSET, 1, 36, 36, 36, 36)},
-                    {PHYSWRAP(COLLISION_WEIGHT_OFFSET, 2, 256, 256, 300, 200)},
-                    {PHYSWRAP(SLOPE_FORWARD_SPEED_BONUS_OFFSET, 2, 5120, 5120, 5120, 5120)},
-                    {PHYSWRAP(SIDE_SPEED_CLAMP_OFFSET, 2, 2560, 2560, 2560, 2560)},
-                    {PHYSWRAP(PROTOTYPE_KEY_OFFSET, 4, 15, 15, 15, 15)},
-                },
-
-            .emSet_Exhaust_Water =
-                {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x08a0,
-                                   .particle_lifespan = 0x001e,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 27,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -512,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 1024,
-                                                          .velocity = 1024,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 36,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 100,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 200,
-                                                      }}}},
-                    [3] = {.flags = 27,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -512,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 1024,
-                                                          .velocity = 1024,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 1,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 512,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 1,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[6] = {},
-                },
-
-            .emSet_Exhaust_High =
-                {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x08a3,
-
-                                   // less particles on-screen
-                                   .particle_lifespan = 0x0005,
-
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 18,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -250,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 500,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 22,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -250,
-                                                          .accel = -256,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 500,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 18,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -250,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 500,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 3,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1536,
-                                                          .velocity = 400,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 16384,
-                                                          .velocity = -2560,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 26,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 256,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -512,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[7] = {},
-                },
-
-            .emSet_Exhaust_Med =
-                {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x08a3,
-                                   .particle_lifespan = 0x0005,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 18,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -200,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 400,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 22,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -200,
-                                                          .accel = -256,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 400,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 18,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -200,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 400,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 3,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1736,
-                                                          .velocity = 400,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32768,
-                                                          .velocity = -4608,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 26,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 200,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -400,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[7] = {},
-                },
-
-            .emSet_Exhaust_Low =
-                {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x08a3,
-                                   .particle_lifespan = 0x0005,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 18,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -1,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 2,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 22,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -1,
-                                                          .accel = -256,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 2,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 18,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -1,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 2,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 3,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 2000,
-                                                          .velocity = 200,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 40960,
-                                                          .velocity = -6144,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 26,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 64,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -128,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[7] = {},
-                },
-
-            .emSet_GroundSparks =
-                {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x58a2,
-                                   .particle_lifespan = 0x0008,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 18,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -500,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 1000,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 18,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -500,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 1000,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 55,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 2048,
-                                                          .velocity = 1000,
-                                                          .accel = -300,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 800,
-                                                          .accel = 100,
-                                                      }}}},
-                    [4] = {.flags = 17,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 131072,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 200,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 65280,
-                                                          .velocity = -7680,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 3,
-                           .initOffset = 8,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 65280,
-                                                          .velocity = -7680,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [7] = {.flags = 3,
-                           .initOffset = 9,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32768,
-                                                          .velocity = -3840,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[8] = {},
-                },
-
-            .emSet_WallSparks =
-                {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x58a2,
-                                   .particle_lifespan = 0x0008,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 18,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -500,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 1000,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 18,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -500,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 1000,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 22,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 2000,
-                                                          .accel = -200,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 400,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 1,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 131072,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 65280,
-                                                          .velocity = -2048,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 3,
-                           .initOffset = 8,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 65280,
-                                                          .velocity = -3072,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [7] = {.flags = 1,
-                           .initOffset = 9,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[8] = {},
-                },
-
-            .emSet_MudSplash =
-                {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x8880,
-                                   .particle_lifespan = 0x000f,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 27,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -512,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 1024,
-                                                          .velocity = 1024,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 27,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -512,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 1024,
-                                                          .velocity = 1024,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 62,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 1536,
-                                                          .accel = -200,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 2048,
-                                                          .velocity = 128,
-                                                          .accel = -60,
-                                                      }}}},
-                    [4] = {.flags = 11,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 2048,
-                                                          .velocity = -100,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 300,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 19,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 4096,
-                                                          .velocity = -128,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 512,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 1,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 16384,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [7] = {.flags = 1,
-                           .initOffset = 8,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 9216,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [8] = {.flags = 1,
-                           .initOffset = 9,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 4352,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[9] = {},
-                },
-
-            .emSet_BurnSmoke =
-                {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x08c2,
-                                   .particle_lifespan = 0x000a,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 27,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -8192,
-                                                          .velocity = -2048,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 16384,
-                                                          .velocity = 4096,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 27,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 4096,
-                                                          .velocity = -2048,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 8192,
-                                                          .velocity = 4096,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 27,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -8192,
-                                                          .velocity = -2048,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 16384,
-                                                          .velocity = 4096,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 9,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 4096,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 300,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 9,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 50,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = -100,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32768,
-                                                          .velocity = -3072,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[7] = {},
-                },
-
-            .emSet_Falling =
-                {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x88a0,
-                                   .particle_lifespan = 0x000f,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 27,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -8192,
-                                                          .velocity = -2048,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 16384,
-                                                          .velocity = 4096,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 27,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -8192,
-                                                          .velocity = -2048,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 16384,
-                                                          .velocity = 4096,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 62,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 4096,
-                                                          .accel = -600,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 2048,
-                                                          .velocity = 2048,
-                                                          .accel = -200,
-                                                      }}}},
-                    [4] = {.flags = 9,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1024,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 300,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[5] = {},
-                },
-
-            .RNG_itemSetRace1 =
-                {
-                    // 8/20 potion
-                    // 8/20 tnt
-                    // 2/20 bomb
-                    // 1/20 turbo
-                    // 1/20 shield
-                    4, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 1, 1, 0, 6,
-                },
-
-            .RNG_itemSetRace2 =
-                {
-                    // 10/52 potion
-                    // 8/52 tnt
-                    // 5/52 bomb
-                    // 3/52 bomb x3
-                    // 5/52 turbo
-                    // 3/52 shield
-                    // 3/52 missile
-                    // 2/52 missile x3
-                    // 5/52 warpball
-                    // 7/52 mask
-                    // 1/52 n tropy clock
-
-                    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 3,  3,  3, 3, 3, 3, 3, 1, 1, 1, 1, 1, 10, 10, 10,
-                    0, 0, 0, 0, 0, 6, 6, 6, 2, 2, 2, 11, 11, 9, 9, 9, 9, 9, 7, 7, 7, 7, 7, 7,  7,  8,
-                },
-
-            .RNG_itemSetRace3 =
-                {
-                    // 1/20 potion
-                    // 1/20 tnt
-                    // 1/20 bomb x1
-                    // 2/20 bomb x3
-                    // 2/20 turbo
-                    // 1/20 shield
-                    // 2/20 missile x1
-                    // 1/20 missile x3
-                    // 3/20 warpball
-                    // 5/20 mask
-                    // 1/20 clock
-
-                    4, 3, 1, 10, 10, 0, 0, 6, 2, 2, 11, 9, 9, 9, 7, 7, 7, 7, 7, 8,
-                },
-
-            .RNG_itemSetRace4 =
-                {
-                    // 2/20 turbo (one zero at the start, and one at the end)
-                    // 1/20 shield
-                    // 1/20 missile x1
-                    // 1/20 missile x3
-                    // 5/20 warpball
-                    // 8/20 mask
-                    // 2/20 clock
-
-                    0, 6, 2, 11, 9, 9, 9, 9, 9, 7, 7, 7, 7, 7, 7, 7, 7, 8, 8, 0,
-                },
-
-            .RNG_itemSetBossrace =
-                {
-                    4, 3, 1, 10, 10, 0, 0, 6, 2, 11, 9, 9, 9, 7, 7, 7, 7, 7, 8, 8,
-                },
-
-            .RNG_itemSetBattleDefault =
-                {
-                    4, 3, 1, 1, 1, 10, 10, 6, 6, 2, 2, 2, 2, 2, 7, 7, 7, 13, 13, 12,
-                },
-
-            // 0xB
-            .emSet_Warpball =
-                {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x0000,
-                                   .particle_lifespan = AS(0xffffffff),
-                                   .particle_Type = 1,
-                               }}},
-                    [1] = {.flags = 1,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 1,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 1,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 1,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32768,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 1,
-                           .initOffset = 8,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32768,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 1,
-                           .initOffset = 9,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32768,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [7] = {.flags = 1,
-                           .initOffset = 3,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 8192,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [8] = {.flags = 1,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 6144,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [9] = {.flags = 1,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 4096,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[10] = {},
-                },
-
-            // 0x1C
-            .emSet_Maskgrab =
-                {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x50a2,
-                                   .particle_lifespan = 0x0020,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 18,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -900,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 1800,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 18,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -900,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 1800,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 23,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 16384,
-                                                          .velocity = 3500,
-                                                          .accel = -400,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 700,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 1,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 131072,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32512,
-                                                          .velocity = -1024,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 3,
-                           .initOffset = 9,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 65280,
-                                                          .velocity = -2048,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[7] = {},
-
-                    [8] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x00a3,
-                                   .particle_lifespan = 0x0014,
-                                   .particle_Type = 0,
-                               }}},
-                    [9] = {.flags = 16,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 400,
-                                                          .accel = 0,
-                                                      }}}},
-                    [10] = {.flags = 18,
-                            .initOffset = 1,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 2500,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 500,
-                                                           .accel = 0,
-                                                       }}}},
-                    [11] = {.flags = 16,
-                            .initOffset = 2,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 4096,
-                                                           .accel = 0,
-                                                       }}}},
-                    [12] = {.flags = 1,
-                            .initOffset = 5,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 3000,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [13] = {.flags = 11,
-                            .initOffset = 7,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 8192,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [14] = {.flags = 11,
-                            .initOffset = 8,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 8192,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [15] = {.flags = 11,
-                            .initOffset = 9,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 8192,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [16] = {.flags = 26,
-                            .initOffset = 4,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 256,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = -512,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       }}}},
-
-                    // null
-                    //[17] = {},
-
-                    [18] = {.flags = 1,
-                            .initOffset = 12,
-                            .InitTypes = {.FuncInit = {
-                                    .particle_funcPtr = 0x00000000,
-                                    .particle_colorFlags = 0x00c3,
-                                    .particle_lifespan = 0x0014,
-                                    .particle_Type = 0,
-                                }}},
-                    [19] = {.flags = 16,
-                            .initOffset = 0,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 400,
-                                                           .accel = 0,
-                                                       }}}},
-                    [20] = {.flags = 1,
-                            .initOffset = 1,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 1024,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [21] = {.flags = 16,
-                            .initOffset = 2,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 4096,
-                                                           .accel = 0,
-                                                       }}}},
-                    [22] = {.flags = 1,
-                            .initOffset = 5,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 3000,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [23] = {.flags = 11,
-                            .initOffset = 7,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [24] = {.flags = 11,
-                            .initOffset = 8,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [25] = {.flags = 11,
-                            .initOffset = 9,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 8192,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [26] = {.flags = 26,
-                            .initOffset = 4,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 256,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = -512,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       }}}},
-
-                    // null
-                    //[27] = {}
-                },
-
-            // 0x8
-            .emSet_Warppad =
-                {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x00c2,
-                                   .particle_lifespan = 0x0014,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 16,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 256,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 2,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 512,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 16,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 256,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 3,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 2000,
-                                                          .velocity = 100,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32768,
-                                                          .velocity = -2560,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 26,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 128,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -256,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[7] = {},
-                },
-
-            // .confetti = {}
 };
-
-#undef AS

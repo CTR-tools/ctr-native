@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            26u
+#define NATIVE_CHECKPOINT_VERSION            27u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  64u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -496,6 +496,7 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {&veh_physCrashMatrix, (u32)sizeof(veh_physCrashMatrix), 0u},
     {s_timeString_empty, (u32)sizeof(s_timeString_empty), NATIVE_CHECKPOINT_FOURCC('T', 'S', 'T', 'R')},
     {g_nativeRenderBucketScratch, (u32)sizeof(g_nativeRenderBucketScratch), NATIVE_CHECKPOINT_FOURCC('R', 'B', 'S', 'C')},
+    {g_characterIDs, (u32)sizeof(g_characterIDs), NATIVE_CHECKPOINT_FOURCC('C', 'I', 'D', 'S')},
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -1242,8 +1243,8 @@ internal void NativeCheckpoint_RelocateDriver(const struct NativeCheckpointHeade
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, currBlockTouching),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, underDriver),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, lastValid),
-	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, terrainMeta1),
-	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, terrainMeta2),
+	    NATIVE_CHECKPOINT_FIELD_PTR_OR_IMAGE(struct Driver, terrainMeta1),
+	    NATIVE_CHECKPOINT_FIELD_PTR_OR_IMAGE(struct Driver, terrainMeta2),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, instBigNum),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, instFruitDisp),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, thCloud),
@@ -1765,14 +1766,6 @@ internal void NativeCheckpoint_RelocateDataPointers(const struct NativeCheckpoin
 	{
 		NativeCheckpoint_RelocateMetaDataModel(oldHeader, liveHeader, &data.MetaDataModels[i]);
 	}
-	for (u32 i = 0; i < len(data.MetaDataScrub); i++)
-	{
-		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &data.MetaDataScrub[i].name);
-	}
-	for (u32 i = 0; i < len(data.MetaDataTerrain); i++)
-	{
-		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &data.MetaDataTerrain[i].name);
-	}
 	for (u32 i = 0; i < len(data.ptrRenderedQuadblockDestination_forEachPlayer); i++)
 	{
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.ptrRenderedQuadblockDestination_forEachPlayer[i]);
@@ -1839,10 +1832,6 @@ internal void NativeCheckpoint_RelocateDataPointers(const struct NativeCheckpoin
 	{
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.endRaceQuips.vsMetadata[i].ptrQuipStrCurr);
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.endRaceQuips.vsMetadata[i].ptrQuipStrNext);
-	}
-	for (u32 i = 0; i < len(data.MetaDataCharacters); i++)
-	{
-		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &data.MetaDataCharacters[i].name_Debug);
 	}
 	for (u32 i = 0; i < len(data.endRaceQuips.battleMetadata); i++)
 	{

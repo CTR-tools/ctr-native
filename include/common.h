@@ -41,11 +41,12 @@
 #define GAME_LEVEL_PREFIX_CREDIT   (s_credit)
 #define GAME_AUDIO_ENABLED         (boolAudioEnabled)
 
+#define GAME_CHARACTER_METADATA    MetaDataCharacters
+#define GAME_CHARACTER_IDS         g_characterIDs
+
 #ifndef GAME_POSITION_SUFFIX_INDICES
 #define GAME_POSITION_SUFFIX_INDICES (data.stringIndexSuffix)
 #define GAME_BATTLE_SCORE_COLORS     (data.battleScoreColor)
-#define GAME_CHARACTER_METADATA      (data.MetaDataCharacters)
-#define GAME_CHARACTER_IDS           (data.characterIDs)
 #define GAME_2P_AI_SETS              (data.characterIDs_2P_AIs)
 #define GAME_OVERLAY_CALLBACKS       (data.overlayCallbackFuncs)
 #define GAME_LEVEL_METADATA          (data.metaDataLEV)
@@ -624,36 +625,38 @@ extern char s_PU_LARGE_BOMB[] CTR_PSX_MATCH_SECTION(".rdata");
 extern char s_PU_SMALL_BOMB[] CTR_PSX_MATCH_SECTION(".rdata");
 extern char s_PU_WUMPA_FRUIT[] CTR_PSX_MATCH_SECTION(".rdata");
 extern char s_ANIMATE_IF_HIT[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_oxide[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_fake[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_pen[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_ntropy[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_joe[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_roo[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_papu[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_pinstripe[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_pura[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_polar[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_dingo[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_ngin[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_coco[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_tiny[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_cortex[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_crash[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_NO_EFFECT[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_SLOWDOWN[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_slowdirt[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_slowgrass[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_oceanasphalt[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_steamasphalt[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_riverasphalt[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_sideslip[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_fastwater[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_hardpack[] CTR_PSX_MATCH_SECTION(".rdata");
-extern char s_icy_road[] CTR_PSX_MATCH_SECTION(".rdata");
 #ifdef CTR_NATIVE
 extern u32 g_nativeRenderBucketScratch[0x2000 / sizeof(u32)];
 #endif
+
+extern struct MetaDataCHAR MetaDataCharacters[0x10] CTR_PSX_MATCH_SECTION(".data");
+extern s16 g_characterIDs[8] CTR_PSX_MATCH_SECTION(".data");
+extern struct BakedGteMatrixTable bakedGteMath[BAKED_GTE_MATRIX_COUNT] CTR_PSX_MATCH_SECTION(".data");
+extern struct Scrub MetaDataScrub[7] CTR_PSX_MATCH_SECTION(".data");
+extern struct Terrain MetaDataTerrain[0x15] CTR_PSX_MATCH_SECTION(".data");
+extern struct MetaPhys g_metaPhys[65] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_DirtLR[8] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_GrassL[10] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_GrassR[10] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_SnowLR[6] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_Exhaust_Water[7] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_Exhaust_High[8] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_Exhaust_Med[8] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_Exhaust_Low[8] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_GroundSparks[9] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_WallSparks[9] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_MudSplash[0xA] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_BurnSmoke[8] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_Falling[6] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_Warpball[0xB] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_Maskgrab[0x1C] CTR_PSX_MATCH_SECTION(".data");
+extern struct ParticleEmitter emSet_Warppad[0x8] CTR_PSX_MATCH_SECTION(".data");
+extern char RNG_itemSetRace1[0x14] CTR_PSX_MATCH_SECTION(".data");
+extern char RNG_itemSetRace2[0x34] CTR_PSX_MATCH_SECTION(".data");
+extern char RNG_itemSetRace3[0x14] CTR_PSX_MATCH_SECTION(".data");
+extern char RNG_itemSetRace4[0x14] CTR_PSX_MATCH_SECTION(".data");
+extern char RNG_itemSetBossrace[0x14] CTR_PSX_MATCH_SECTION(".data");
+extern char RNG_itemSetBattleDefault[0x14] CTR_PSX_MATCH_SECTION(".data");
 
 extern s16 CupCompletion_curr[] CTR_PSX_MATCH_SECTION(".data");
 extern s16 CupCompletion_prev[] CTR_PSX_MATCH_SECTION(".data");

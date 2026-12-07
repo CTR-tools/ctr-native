@@ -30,29 +30,16 @@
 	} while (0)
 #endif
 
-#ifndef VEH_META_PHYS
-#define VEH_META_PHYS (data.metaPhys)
-#endif
-
 #ifndef VEH_BAKED_GTE_PHYS_ENTRY
-#define VEH_BAKED_GTE_PHYS_ENTRY(index) (data.bakedGteMath[(index)].physEntry)
+#define VEH_BAKED_GTE_PHYS_ENTRY(index) (bakedGteMath[(index)].physEntry)
 #endif
 
 #ifndef VEH_BAKED_GTE_NUM_ENTRIES
-#define VEH_BAKED_GTE_NUM_ENTRIES(index) (data.bakedGteMath[(index)].numEntries)
+#define VEH_BAKED_GTE_NUM_ENTRIES(index) (bakedGteMath[(index)].numEntries)
 #endif
 
 #ifndef VEH_TRIG_APPROX
 #define VEH_TRIG_APPROX(index) CTR_ReadU32AlignedLE(&data.trigApprox[(index)])
-#endif
-
-#ifndef VEH_ITEM_SET_RACE1
-#define VEH_ITEM_SET_RACE1          (data.RNG_itemSetRace1)
-#define VEH_ITEM_SET_RACE2          (data.RNG_itemSetRace2)
-#define VEH_ITEM_SET_RACE3          (data.RNG_itemSetRace3)
-#define VEH_ITEM_SET_RACE4          (data.RNG_itemSetRace4)
-#define VEH_ITEM_SET_BOSS_RACE      (data.RNG_itemSetBossrace)
-#define VEH_ITEM_SET_BATTLE_DEFAULT (data.RNG_itemSetBattleDefault)
 #endif
 
 #ifndef VEH_MODEL_MASK_HINTS_3D
@@ -85,7 +72,7 @@
 	do                                        \
 	{                                         \
 		(void)sizeof(page);                   \
-		(result) = VEH_META_PHYS;             \
+		(result) = g_metaPhys;                \
 	} while (0)
 #endif
 

@@ -88,7 +88,7 @@ u32 VehFrameInst_GetNumAnimFrames(struct Instance *inst, int animIndex)
 
 static inline void VehFrameProc_Driving_SpawnBurnSmoke(struct Driver *d)
 {
-	struct Particle *p = Particle_Init(0, GAME_TRACKER->iconGroup[VEH_FRAME_BURN_SMOKE_ICON_GROUP], &data.emSet_BurnSmoke[0]);
+	struct Particle *p = Particle_Init(0, GAME_TRACKER->iconGroup[VEH_FRAME_BURN_SMOKE_ICON_GROUP], &emSet_BurnSmoke[0]);
 
 	if (p != NULL)
 	{

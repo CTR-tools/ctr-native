@@ -1104,7 +1104,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 		tw->dir.y = d->angle;
 		tw->instParent = d->instSelf;
 
-		p = Particle_Init(0, GAME_TRACKER->iconGroup[WARPBALL_PARTICLE_ICON_GROUP], &data.emSet_Warpball[0]);
+		p = Particle_Init(0, GAME_TRACKER->iconGroup[WARPBALL_PARTICLE_ICON_GROUP], &emSet_Warpball[0]);
 
 		tw->ptrParticle = p;
 

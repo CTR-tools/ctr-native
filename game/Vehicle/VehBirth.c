@@ -19,6 +19,206 @@ char s_crash[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "crash";
 // NOTE(aalhendi): The first-key exit compares this exact, zero-padded door name.
 char s_door5[0x18] CTR_PSX_MATCH_SECTION(".rdata.s_door5") = "door#5";
 
+struct MetaDataCHAR MetaDataCharacters[0x10] CTR_PSX_MATCH_SECTION(".data.MetaDataCharacters") = {[CRASH_BANDICOOT] =
+                                                                                                      {
+                                                                                                          .name_Debug = s_crash,
+                                                                                                          .name_LNG_long = 44,
+                                                                                                          .name_LNG_short = 60,
+                                                                                                          .iconID = 32,
+                                                                                                          .engineID = BALANCED,
+                                                                                                      },
+                                                                                                  [NEO_CORTEX] =
+                                                                                                      {
+                                                                                                          .name_Debug = s_cortex,
+                                                                                                          .name_LNG_long = 45,
+                                                                                                          .name_LNG_short = 61,
+                                                                                                          .iconID = 33,
+                                                                                                          .engineID = BALANCED,
+                                                                                                      },
+                                                                                                  [TINY_TIGER] =
+                                                                                                      {
+                                                                                                          .name_Debug = s_tiny,
+                                                                                                          .name_LNG_long = 46,
+                                                                                                          .name_LNG_short = 62,
+                                                                                                          .iconID = 34,
+                                                                                                          .engineID = SPEED,
+                                                                                                      },
+                                                                                                  [COCO_BANDICOOT] =
+                                                                                                      {
+                                                                                                          .name_Debug = s_coco,
+                                                                                                          .name_LNG_long = 47,
+                                                                                                          .name_LNG_short = 63,
+                                                                                                          .iconID = 35,
+                                                                                                          .engineID = ACCEL,
+                                                                                                      },
+                                                                                                  [N_GIN] =
+                                                                                                      {
+                                                                                                          .name_Debug = s_ngin,
+                                                                                                          .name_LNG_long = 48,
+                                                                                                          .name_LNG_short = 64,
+                                                                                                          .iconID = 36,
+                                                                                                          .engineID = ACCEL,
+                                                                                                      },
+                                                                                                  [DINGODILE] =
+                                                                                                      {
+                                                                                                          .name_Debug = s_dingo,
+                                                                                                          .name_LNG_long = 49,
+                                                                                                          .name_LNG_short = 65,
+                                                                                                          .iconID = 37,
+                                                                                                          .engineID = SPEED,
+                                                                                                      },
+                                                                                                  [POLAR] =
+                                                                                                      {
+                                                                                                          .name_Debug = s_polar,
+                                                                                                          .name_LNG_long = 50,
+                                                                                                          .name_LNG_short = 66,
+                                                                                                          .iconID = 38,
+                                                                                                          .engineID = TURN,
+                                                                                                      },
+                                                                                                  [PURA] =
+                                                                                                      {
+                                                                                                          .name_Debug = s_pura,
+                                                                                                          .name_LNG_long = 51,
+                                                                                                          .name_LNG_short = 67,
+                                                                                                          .iconID = 39,
+                                                                                                          .engineID = TURN,
+                                                                                                      },
+                                                                                                  [PINSTRIPE] =
+                                                                                                      {
+                                                                                                          .name_Debug = s_pinstripe,
+                                                                                                          .name_LNG_long = 52,
+                                                                                                          .name_LNG_short = 68,
+                                                                                                          .iconID = 43,
+                                                                                                          .engineID = ACCEL,
+                                                                                                      },
+                                                                                                  [PAPU_PAPU] =
+                                                                                                      {
+                                                                                                          .name_Debug = s_papu,
+                                                                                                          .name_LNG_long = 53,
+                                                                                                          .name_LNG_short = 69,
+                                                                                                          .iconID = 41,
+                                                                                                          .engineID = SPEED,
+                                                                                                      },
+                                                                                                  [RIPPER_ROO] =
+                                                                                                      {
+                                                                                                          .name_Debug = s_roo,
+                                                                                                          .name_LNG_long = 54,
+                                                                                                          .name_LNG_short = 70,
+                                                                                                          .iconID = 40,
+                                                                                                          .engineID = TURN,
+                                                                                                      },
+                                                                                                  [KOMODO_JOE] =
+                                                                                                      {
+                                                                                                          .name_Debug = s_joe,
+                                                                                                          .name_LNG_long = 55,
+                                                                                                          .name_LNG_short = 71,
+                                                                                                          .iconID = 42,
+                                                                                                          .engineID = BALANCED,
+                                                                                                      },
+                                                                                                  [N_TROPY] =
+                                                                                                      {
+                                                                                                          .name_Debug = s_ntropy,
+                                                                                                          .name_LNG_long = 56,
+                                                                                                          .name_LNG_short = 72,
+                                                                                                          .iconID = 44,
+                                                                                                          .engineID = SPEED,
+                                                                                                      },
+                                                                                                  [PENTA_PENGUIN] =
+                                                                                                      {
+                                                                                                          .name_Debug = s_pen,
+                                                                                                          .name_LNG_long = 58,
+                                                                                                          .name_LNG_short = 74,
+                                                                                                          .iconID = 53,
+                                                                                                          .engineID = TURN,
+                                                                                                      },
+                                                                                                  [FAKE_CRASH] =
+                                                                                                      {
+                                                                                                          .name_Debug = s_fake,
+                                                                                                          .name_LNG_long = 59,
+                                                                                                          .name_LNG_short = 75,
+                                                                                                          .iconID = 54,
+                                                                                                          .engineID = BALANCED,
+                                                                                                      },
+                                                                                                  [NITROS_OXIDE] = {
+                                                                                                      .name_Debug = s_oxide,
+                                                                                                      .name_LNG_long = 57,
+                                                                                                      .name_LNG_short = 73,
+                                                                                                      .iconID = 55,
+                                                                                                      .engineID = BALANCED,
+                                                                                                  }};
+s16 g_characterIDs[8] CTR_PSX_MATCH_SECTION(".data.g_characterIDs") = {0, 1, 2, 3, 4, 5, 6, 7};
+
+#define PHYSWRAP(b, c, d, e, f, g) .unusedDebugStr = 0, .offset = b, .size = c, .value = {d, e, f, g}
+struct MetaPhys g_metaPhys[65] CTR_PSX_MATCH_SECTION(".data.g_metaPhys") = {
+    {PHYSWRAP(GRAVITY_OFFSET, 2, 900, 900, 900, 900)},
+    {PHYSWRAP(JUMP_OFFSET, 2, 4596, 4596, 4596, 4596)},
+    {PHYSWRAP(PEDAL_FRICTION_PERPENDICULAR_OFFSET, 2, 350, 350, 350, 350)},
+    {PHYSWRAP(PEDAL_FRICTION_FORWARD_OFFSET, 2, 120, 120, 120, 120)},
+    {PHYSWRAP(NO_PEDAL_FRICTION_PERPENDICULAR_OFFSET, 2, 425, 425, 425, 425)},
+    {PHYSWRAP(NO_PEDAL_FRICTION_FORWARD_OFFSET, 2, 120, 120, 120, 120)},
+    {PHYSWRAP(BRAKE_FRICTION_OFFSET, 2, 260, 260, 260, 260)},
+    {PHYSWRAP(DRIFT_CURVE_OFFSET, 2, 120, 120, 120, 120)},
+    {PHYSWRAP(DRIFT_FRICTION_OFFSET, 2, 120, 120, 120, 120)},
+    {PHYSWRAP(ACCEL_CLASS_STAT_OFFSET, 2, 480, 544, 448, 512)},
+    {PHYSWRAP(ACCEL_RESERVES_OFFSET, 2, 1152, 1152, 1152, 1152)},
+    {PHYSWRAP(SPEED_CLASS_STAT_OFFSET, 2, 13140, 13520, 13900, 12950)},
+    {PHYSWRAP(ACCEL_SPEED_CLASS_STAT_OFFSET, 2, 14640, 15020, 15400, 14450)},
+    {PHYSWRAP(SINGLE_TURBO_SPEED_OFFSET, 2, 2048, 2048, 2048, 2048)},
+    {PHYSWRAP(SACRED_FIRE_SPEED_OFFSET, 2, 4096, 4096, 4096, 4096)},
+    {PHYSWRAP(BACKWARD_SPEED_OFFSET, 2, 5120, 5120, 5120, 5120)},
+    {PHYSWRAP(MASK_SPEED_OFFSET, 2, 3900, 3900, 3900, 3900)},
+    {PHYSWRAP(DAMAGED_SPEED_OFFSET, 2, 4096, 4096, 4096, 4096)},
+    {PHYSWRAP(TURN_RATE_OFFSET, 1, 28, 26, 24, 30)},
+    {PHYSWRAP(BACKWARD_TURN_RATE_OFFSET, 1, 48, 48, 48, 48)},
+    {PHYSWRAP(TURN_DECREASE_RATE_OFFSET, 2, 4080, 9080, 5666, 7252)},
+    {PHYSWRAP(TURN_INPUT_DELAY_OFFSET, 2, 5000, 4500, 4000, 5500)},
+    {PHYSWRAP(PRE_TURBO_OFFSET, 2, 1000, 750, 500, 1250)},
+    {PHYSWRAP(TERMINAL_VELOCITY_OFFSET, 2, 20480, 20480, 20480, 20480)},
+    {PHYSWRAP(TERRAIN_FRICTION_BOOST_OFFSET, 2, 256, 256, 256, 256)},
+    {PHYSWRAP(STEER_ACCEL_STAGE4_FIRST_FRAME_OFFSET, 1, 64, 64, 64, 64)},
+    {PHYSWRAP(STEER_ACCEL_STAGE2_FIRST_FRAME_OFFSET, 1, 4, 4, 4, 4)},
+    {PHYSWRAP(STEER_ACCEL_STAGE2_FRAME_LENGTH_OFFSET, 1, 8, 8, 8, 8)},
+    {PHYSWRAP(STEER_ACCEL_STAGE1_MAX_STEER_OFFSET, 2, 3072, 3072, 3072, 3072)},
+    {PHYSWRAP(STEER_ACCEL_STAGE1_MIN_STEER_OFFSET, 2, 0, 0, 0, 0)},
+    {PHYSWRAP(STEER_ACCEL_TURN_VEL_SCALE_OFFSET, 2, 128, 128, 128, 128)},
+    {PHYSWRAP(STEER_ACCEL_TURN_VEL_LIMIT_OFFSET, 2, 0, 0, 0, 0)},
+    {PHYSWRAP(MODEL_ROT_VEL_MAX_OFFSET, 2, 350, 350, 350, 350)},
+    {PHYSWRAP(MODEL_ROT_VEL_MIN_OFFSET, 2, 450, 450, 450, 450)},
+    {PHYSWRAP(MODEL_TURN_COUNTER_STEER_STRENGTH_OFFSET, 1, 30, 30, 30, 30)},
+    {PHYSWRAP(MODEL_TURN_RETURN_STRENGTH_OFFSET, 1, 20, 20, 20, 20)},
+    {PHYSWRAP(MODEL_TURN_NEGATIVE_RETURN_STRENGTH_OFFSET, 1, 60, 60, 60, 60)},
+    {PHYSWRAP(MODEL_TURN_VELOCITY_LERP_OFFSET, 1, 10, 10, 10, 10)},
+    {PHYSWRAP(TURN_RESIST_MIN_OFFSET, 1, 32, 32, 32, 32)},
+    {PHYSWRAP(TURN_RESIST_MAX_OFFSET, 1, 224, 224, 224, 224)},
+    {PHYSWRAP(STEER_VEL_DRIFT_SWITCH_WAY_OFFSET, 1, -10, -10, -10, -10)},
+    {PHYSWRAP(STEER_VEL_DRIFT_STANDARD_OFFSET, 1, 22, 22, 22, 22)},
+    {PHYSWRAP(DRIFT_TURN_BASE_OFFSET, 1, 14, 10, 5, 18)},
+    {PHYSWRAP(DRIFT_TURN_STARTUP_SCALE_OFFSET, 1, 100, 100, 100, 100)},
+    {PHYSWRAP(DRIFT_TURN_RAMP_FRAMES_OFFSET, 1, 60, 60, 60, 60)},
+    {PHYSWRAP(DRIFT_FRAMES_TILL_SPINOUT_OFFSET, 1, 60, 60, 60, 60)},
+    {PHYSWRAP(DRIFT_SPIN_RATE_ACCEL_OFFSET, 2, 3000, 3000, 3000, 3000)},
+    {PHYSWRAP(DRIFT_SPIN_RATE_DECEL_OFFSET, 2, 500, 500, 500, 500)},
+    {PHYSWRAP(DRIFT_CAMERA_SPIN_RATE_OFFSET, 2, 384, 384, 384, 384)},
+    {PHYSWRAP(DRIFT_CAMERA_LERP_STEP_OFFSET, 1, 16, 16, 16, 16)},
+    {PHYSWRAP(DRIFT_RELEASE_TURN_ASSIST_FRAMES_OFFSET, 1, 15, 15, 15, 15)},
+    {PHYSWRAP(METAPHYS_33_OFFSET, 2, 8192, 8192, 8192, 8192)},
+    {PHYSWRAP(METAPHYS_34_OFFSET, 2, 8192, 8192, 8192, 8192)},
+    {PHYSWRAP(DRIFT_TURN_SAME_DIRECTION_ANGLE_OFFSET, 2, 300, 300, 300, 300)},
+    {PHYSWRAP(DRIFT_TURN_OPPOSITE_DIRECTION_ANGLE_OFFSET, 2, -128, -128, -128, -128)},
+    {PHYSWRAP(DRIFT_TURN_ANGLE_SCALE_OFFSET, 2, 768, 768, 768, 768)},
+    {PHYSWRAP(TURBO_MAX_ROOM_OFFSET, 1, 30, 30, 30, 30)},
+    {PHYSWRAP(TURBO_LOW_ROOM_WARNING_OFFSET, 1, 15, 15, 15, 15)},
+    {PHYSWRAP(TURBO_FULL_BAR_RESERVE_GAIN_OFFSET, 1, 60, 60, 60, 60)},
+    {PHYSWRAP(DRIFT_BOOST_DURATION_FRAMES_OFFSET, 1, 15, 15, 15, 15)},
+    {PHYSWRAP(DRIFT_BOOST_AXIS_KICK_RATE_OFFSET, 1, 36, 36, 36, 36)},
+    {PHYSWRAP(COLLISION_WEIGHT_OFFSET, 2, 256, 256, 300, 200)},
+    {PHYSWRAP(SLOPE_FORWARD_SPEED_BONUS_OFFSET, 2, 5120, 5120, 5120, 5120)},
+    {PHYSWRAP(SIDE_SPEED_CLAMP_OFFSET, 2, 2560, 2560, 2560, 2560)},
+    {PHYSWRAP(PROTOTYPE_KEY_OFFSET, 4, 15, 15, 15, 15)},
+};
+#undef PHYSWRAP
+
+
 enum
 {
 	VEH_BIRTH_ADV_RETURN_LEVEL_COUNT = 0x14,
@@ -35,7 +235,7 @@ enum
 	VEH_BIRTH_CHEAT_ITEM_MASK = HELD_ITEM_MASK,
 	VEH_BIRTH_CHEAT_ITEM_COUNT = 9,
 	VEH_BIRTH_CHEAT_DURATION = 0x2d00,
-	VEH_BIRTH_META_PHYS_COUNT = len(data.metaPhys),
+	VEH_BIRTH_META_PHYS_COUNT = len(g_metaPhys),
 	VEH_BIRTH_WHEEL_SIZE = 0xccc,
 	VEH_BIRTH_RESERVED_0x412_INITIAL = 0x600,
 	VEH_BIRTH_STEERING_FRAMES_RESET = 10000,

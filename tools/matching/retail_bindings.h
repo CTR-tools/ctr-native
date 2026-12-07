@@ -8,8 +8,8 @@
 #define RETAIL_GAME_TRACKER_ASM_NAME "g_gameTrackerPtr"
 #endif
 #define RETAIL_LANGUAGE_STRINGS_ASM_NAME                     "lngStrings"
-#define RETAIL_CHARACTER_METADATA_ASM_NAME                   "data+25572"
-#define RETAIL_CHARACTER_IDS_ASM_NAME                        "data+25828"
+#define RETAIL_CHARACTER_METADATA_ASM_NAME                   "MetaDataCharacters"
+#define RETAIL_CHARACTER_IDS_ASM_NAME                        "g_characterIDs"
 #define RETAIL_2P_AI_SETS_ASM_NAME                           "data+12468"
 #define RETAIL_OVERLAY_CALLBACKS_ASM_NAME                    "data+12496"
 #define RETAIL_CURR_SLOT_ASM_NAME                            "data+12444"
@@ -48,8 +48,6 @@
 #define GAME_TRACKER_SYMBOLIC                                g_gameTrackerPtr
 #define GAME_POSITION_SUFFIX_INDICES                         ctr_positionSuffixIndices
 #define GAME_BATTLE_SCORE_COLORS                             ctr_battleScoreColors
-#define GAME_CHARACTER_METADATA                              ctr_characterMetadata
-#define GAME_CHARACTER_IDS                                   ctr_characterIDs
 #define GAME_HUD_LAYOUTS                                     ctr_hudLayouts
 // NOTE(aalhendi): Retain the page owner separately from the indexed table;
 // unsplit loads otherwise merge these address producers in the HUD loop.
@@ -218,22 +216,15 @@
 
 
 // --- vehicle/retail_symbols.h ---
-#define VEH_BAKED_GTE_MATH_ASM_NAME      "data+30036"
+#define VEH_BAKED_GTE_MATH_ASM_NAME                                                    "bakedGteMath"
 #define VEH_TRIG_APPROX_ASM_NAME         "data+15360"
 #define VEH_TUMBLE_INIT_PAGE                                                           0x80070000
 #define VEH_TUMBLE_INIT_FROM_PAGE(page)                                                ((DriverFunc)((u32)(page) - 32092))
 #define VEH_LOAD_CHARACTER_IDS_PAGE(page)                                              CTR_PSX_LOAD_SYMBOL_PAGE((page), RETAIL_CHARACTER_IDS_ASM_NAME)
 #define VEH_ADD_CHARACTER_IDS_LOW(result, page) CTR_PSX_ADD_SYMBOL_LOW((result), (page), RETAIL_CHARACTER_IDS_ASM_NAME, GAME_CHARACTER_IDS)
-#define VEH_META_PHYS                                                                  veh_metaPhys
 #define VEH_BAKED_GTE_PHYS_ENTRY(index)                                                ((void *)(u32)veh_bakedGteMathWords[(index) * 2])
 #define VEH_BAKED_GTE_NUM_ENTRIES(index)                                               ((int)veh_bakedGteMathWords[((index) * 2) + 1])
 #define VEH_TRIG_APPROX(index)                                                         veh_trigApprox[(index)]
-#define VEH_ITEM_SET_RACE1                                                             veh_itemSetRace1
-#define VEH_ITEM_SET_RACE2                                                             veh_itemSetRace2
-#define VEH_ITEM_SET_RACE3                                                             veh_itemSetRace3
-#define VEH_ITEM_SET_RACE4                                                             veh_itemSetRace4
-#define VEH_ITEM_SET_BOSS_RACE                                                         veh_itemSetBossRace
-#define VEH_ITEM_SET_BATTLE_DEFAULT                                                    veh_itemSetBattleDefault
 #define VEH_PICKUP_SHOOT_NOW_DISPATCH(weaponId)                                        goto *veh_pickupShootNowJumpTable[(weaponId)]
 #define VEH_CONVERT_VEC_TO_SPEED(driver, velocity)                                     veh_convertVecToSpeedThreeArgs((driver), (velocity), 0)
 #define VEH_MAP_TO_RANGE_STAGED_FIFTH(value, inputMin, inputMax, outputMin, outputMax) veh_mapToRangeFourArgs((value), (inputMin), (inputMax), (outputMin))
@@ -245,11 +236,11 @@
 		__asm__("" : "=r"(driverArg));                               \
 		veh_emitterJogCon1(driverArg, (value), (duration));          \
 	} while (0)
-#define VEH_LOAD_META_PHYS_BASE(result, page)                                  \
-	do                                                                         \
-	{                                                                          \
-		CTR_PSX_LOAD_SYMBOL_PAGE((page), "data+32876");                        \
-		CTR_PSX_ADD_SYMBOL_LOW((result), (page), "data+32876", VEH_META_PHYS); \
+#define VEH_LOAD_META_PHYS_BASE(result, page)                               \
+	do                                                                      \
+	{                                                                       \
+		CTR_PSX_LOAD_SYMBOL_PAGE((page), "g_metaPhys");                     \
+		CTR_PSX_ADD_SYMBOL_LOW((result), (page), "g_metaPhys", g_metaPhys); \
 	} while (0)
 #define VEH_LOAD_GAME_TRACKER(result)                                                                \
 	do                                                                                               \
@@ -275,8 +266,6 @@ extern s16 ctr_positionSuffixIndices[8] asm("data+23196");
 extern s16 ctr_battleScoreColors[4][4] asm("data+23212");
 extern s16 ctr_data_font_charPixWidth[] asm("data+6592");
 extern s16 ctr_data_font_charPixHeight[] asm("data+6600");
-extern struct MetaDataCHAR ctr_characterMetadata[16] asm(RETAIL_CHARACTER_METADATA_ASM_NAME);
-extern s16 ctr_characterIDs[8] asm(RETAIL_CHARACTER_IDS_ASM_NAME);
 // NOTE(aalhendi): The owned HUD-layout pointer table is indexed by player count minus one.
 extern struct UiElement2D *ctr_hudLayouts[4] asm("data+22716");
 extern __typeof__(data.trackerAnim1) ctr_data_trackerAnim1 asm("data+22732");
@@ -443,15 +432,8 @@ extern s32 uiMapArrowColors[2][3] asm("data+23172");
 
 // --- vehicle/retail_symbols.h ---
 // NOTE(aalhendi): Share address expressions between C bindings and scheduled assembly.
-extern struct MetaPhys veh_metaPhys[65] asm("data+32876");
 extern CtrPackedU32 veh_bakedGteMathWords[BAKED_GTE_MATRIX_COUNT * 2] asm(VEH_BAKED_GTE_MATH_ASM_NAME);
 extern CtrPackedU32 veh_trigApprox[0x400] asm(VEH_TRIG_APPROX_ASM_NAME);
-extern char veh_itemSetRace1[0x14] asm("data+37324");
-extern char veh_itemSetRace2[0x34] asm("data+37344");
-extern char veh_itemSetRace3[0x14] asm("data+37396");
-extern char veh_itemSetRace4[0x14] asm("data+37416");
-extern char veh_itemSetBossRace[0x14] asm("data+37436");
-extern char veh_itemSetBattleDefault[0x14] asm("data+37456");
 extern void *const veh_pickupShootNowJumpTable[] asm("rdata+6648");
 
 // NOTE(aalhendi): These aliases preserve retail call sites where a value was

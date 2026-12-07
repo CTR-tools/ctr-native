@@ -1440,7 +1440,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 
 		// Make P2 the character that is saved in the header of the
 		// ghost that you will see in the race
-		data.characterIDs[1] = ptrGhostTapePlaying->characterID;
+		g_characterIDs[1] = ptrGhostTapePlaying->characterID;
 		return;
 	}
 

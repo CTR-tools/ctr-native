@@ -3651,12 +3651,12 @@ u32 BOTS_ChangeState(struct Driver *driverVictim, int damageType, struct Driver 
 		{
 			// Keep the canonical character array address whole during the first lookup.
 			CTR_PSX_LOAD_IMMEDIATE(spinState, BOTS_DAMAGE_STATE_SPIN);
-			CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(characterPage, "data+25828", spinState);
+			CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(characterPage, "g_characterIDs", spinState);
 			CTR_PSX_STORE_HALF(driverVictim->botData.aiDamageState, spinState);
 			CTR_PSX_BIND_VALUE_CLOBBER(characterPage, "$2");
 			victimID = driverVictim->driverID;
 			CTR_PSX_DEPEND_VALUE(characterPage, victimID);
-			CTR_PSX_ADD_SYMBOL_LOW(characters, characterPage, "data+25828", data.characterIDs);
+			CTR_PSX_ADD_SYMBOL_LOW(characters, characterPage, "g_characterIDs", g_characterIDs);
 			CTR_PSX_FORGET_VALUE(characters);
 			driverVictim->botData.aiPhysics.turboMeter = 0;
 			CTR_PSX_DEPEND_MEMORY(&driverVictim->botData.aiPhysics.turboMeter, characters);
@@ -3745,7 +3745,7 @@ u32 BOTS_ChangeState(struct Driver *driverVictim, int damageType, struct Driver 
 			CTR_PSX_BIND_VALUE_CLOBBER(characterPage, "$2");
 			victimID = driverVictim->driverID;
 			CTR_PSX_DEPEND_VALUE(characterPage, victimID);
-			CTR_PSX_ADD_PAGE_OFFSET(characters, characterPage, 0x6e84, data.characterIDs);
+			CTR_PSX_ADD_PAGE_OFFSET(characters, characterPage, 0x6e84, g_characterIDs);
 			CTR_PSX_FORGET_VALUE(characters);
 			victimOffset = (u32)CTR_MipsSll(victimID, voiceKind);
 			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(characterEntry, characters, victimOffset);

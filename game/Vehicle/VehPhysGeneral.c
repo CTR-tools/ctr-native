@@ -1,5 +1,62 @@
 #include "VehCommon.h"
 
+char RNG_itemSetRace1[0x14] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetRace1") = {
+    // 8/20 potion
+    // 8/20 tnt
+    // 2/20 bomb
+    // 1/20 turbo
+    // 1/20 shield
+    4, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 1, 1, 0, 6,
+};
+char RNG_itemSetRace2[0x34] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetRace2") = {
+    // 10/52 potion
+    // 8/52 tnt
+    // 5/52 bomb
+    // 3/52 bomb x3
+    // 5/52 turbo
+    // 3/52 shield
+    // 3/52 missile
+    // 2/52 missile x3
+    // 5/52 warpball
+    // 7/52 mask
+    // 1/52 n tropy clock
+
+    4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 3,  3,  3, 3, 3, 3, 3, 1, 1, 1, 1, 1, 10, 10, 10,
+    0, 0, 0, 0, 0, 6, 6, 6, 2, 2, 2, 11, 11, 9, 9, 9, 9, 9, 7, 7, 7, 7, 7, 7,  7,  8,
+};
+char RNG_itemSetRace3[0x14] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetRace3") = {
+    // 1/20 potion
+    // 1/20 tnt
+    // 1/20 bomb x1
+    // 2/20 bomb x3
+    // 2/20 turbo
+    // 1/20 shield
+    // 2/20 missile x1
+    // 1/20 missile x3
+    // 3/20 warpball
+    // 5/20 mask
+    // 1/20 clock
+
+    4, 3, 1, 10, 10, 0, 0, 6, 2, 2, 11, 9, 9, 9, 7, 7, 7, 7, 7, 8,
+};
+char RNG_itemSetRace4[0x14] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetRace4") = {
+    // 2/20 turbo (one zero at the start, and one at the end)
+    // 1/20 shield
+    // 1/20 missile x1
+    // 1/20 missile x3
+    // 5/20 warpball
+    // 8/20 mask
+    // 2/20 clock
+
+    0, 6, 2, 11, 9, 9, 9, 9, 9, 7, 7, 7, 7, 7, 7, 7, 7, 8, 8, 0,
+};
+char RNG_itemSetBossrace[0x14] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetBossrace") = {
+    4, 3, 1, 10, 10, 0, 0, 6, 2, 11, 9, 9, 9, 7, 7, 7, 7, 7, 8, 8,
+};
+char RNG_itemSetBattleDefault[0x14] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetBattleDefault") = {
+    4, 3, 1, 1, 1, 10, 10, 6, 6, 2, 2, 2, 2, 2, 7, 7, 7, 13, 13, 12,
+};
+
 char s_NOSCRUB[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "NOSCRUB";
 char s_ROAD[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "ROAD";
 char s_SANDBAG[8] CTR_PSX_MATCH_SECTION(".data.vehTerrainStrings") = "SANDBAG";
@@ -1837,33 +1894,33 @@ void VehPhysGeneral_SetHeldItem(struct Driver *driver)
 	switch (itemSet)
 	{
 	case ITEMSET_Race1:
-		selectedItem = VEH_ITEM_SET_RACE1[(rng * ITEMSET_WEAPON_COUNT_RACE1) / ITEMSET_RNG_BUCKET_COUNT];
+		selectedItem = RNG_itemSetRace1[(rng * ITEMSET_WEAPON_COUNT_RACE1) / ITEMSET_RNG_BUCKET_COUNT];
 		CTR_PSX_OBSERVE_VALUE(selectedItem);
 		driver->heldItemID = (u8)selectedItem;
 		break;
 	case ITEMSET_Race2:
-		selectedItem = VEH_ITEM_SET_RACE2[(rng * ITEMSET_WEAPON_COUNT_RACE2) / ITEMSET_RNG_BUCKET_COUNT];
+		selectedItem = RNG_itemSetRace2[(rng * ITEMSET_WEAPON_COUNT_RACE2) / ITEMSET_RNG_BUCKET_COUNT];
 		CTR_PSX_OBSERVE_VALUE(selectedItem);
 		driver->heldItemID = (u8)selectedItem;
 		break;
 	case ITEMSET_Race3:
-		selectedItem = VEH_ITEM_SET_RACE3[(rng * ITEMSET_WEAPON_COUNT_RACE3) / ITEMSET_RNG_BUCKET_COUNT];
+		selectedItem = RNG_itemSetRace3[(rng * ITEMSET_WEAPON_COUNT_RACE3) / ITEMSET_RNG_BUCKET_COUNT];
 		CTR_PSX_OBSERVE_VALUE(selectedItem);
 		driver->heldItemID = (u8)selectedItem;
 		break;
 	case ITEMSET_Race4:
 		// NOTE(aalhendi): Race4 storage is 0x14 bytes, but retail samples 0x13 entries.
-		selectedItem = VEH_ITEM_SET_RACE4[(rng * ITEMSET_WEAPON_COUNT_RACE4) / ITEMSET_RNG_BUCKET_COUNT];
+		selectedItem = RNG_itemSetRace4[(rng * ITEMSET_WEAPON_COUNT_RACE4) / ITEMSET_RNG_BUCKET_COUNT];
 		CTR_PSX_OBSERVE_VALUE(selectedItem);
 		driver->heldItemID = (u8)selectedItem;
 		break;
 	case ITEMSET_BossRace:
-		selectedItem = VEH_ITEM_SET_BOSS_RACE[(rng * ITEMSET_WEAPON_COUNT_BOSS) / ITEMSET_RNG_BUCKET_COUNT];
+		selectedItem = RNG_itemSetBossrace[(rng * ITEMSET_WEAPON_COUNT_BOSS) / ITEMSET_RNG_BUCKET_COUNT];
 		CTR_PSX_OBSERVE_VALUE(selectedItem);
 		driver->heldItemID = (u8)selectedItem;
 		break;
 	case ITEMSET_BattleDefault:
-		selectedItem = VEH_ITEM_SET_BATTLE_DEFAULT[(rng * ITEMSET_WEAPON_COUNT_BATTLE_DEFAULT) / ITEMSET_RNG_BUCKET_COUNT];
+		selectedItem = RNG_itemSetBattleDefault[(rng * ITEMSET_WEAPON_COUNT_BATTLE_DEFAULT) / ITEMSET_RNG_BUCKET_COUNT];
 		CTR_PSX_OBSERVE_VALUE(selectedItem);
 		driver->heldItemID = (u8)selectedItem;
 		break;

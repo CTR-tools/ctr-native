@@ -171,7 +171,7 @@ void Vector_BakeMatrixTable(void)
 
 	// NOTE(aalhendi): Generate blasted rotation/scale values before the
 	// in-place matrix bake replaces those authored slots.
-	table = &data.bakedGteMath[BAKED_GTE_MATRIX_BLASTED];
+	table = &bakedGteMath[BAKED_GTE_MATRIX_BLASTED];
 	for (i = 0; i < table->numEntries; i++)
 	{
 		entry = &table->physEntry[i];
@@ -196,7 +196,7 @@ void Vector_BakeMatrixTable(void)
 	scale.m[2][2] = 0;
 	for (i = 0; (u32)i < BAKED_GTE_MATRIX_COUNT; i++)
 	{
-		table = &data.bakedGteMath[i];
+		table = &bakedGteMath[i];
 		if ((table->numEntries == 0) || (table->physEntry == NULL))
 		{
 			continue;
@@ -219,7 +219,7 @@ void Vector_BakeMatrixTable(void)
 
 	// NOTE(aalhendi): Rotate the negative Y pivot, then translate back.
 	// Store MAC, not saturated IR, and leave the final GTE state loaded.
-	table = &data.bakedGteMath[BAKED_GTE_MATRIX_BLASTED];
+	table = &bakedGteMath[BAKED_GTE_MATRIX_BLASTED];
 	i = 0;
 	if (table->numEntries > 0)
 	{
