@@ -788,5 +788,7 @@ extern char rb_nameBurstExplosion[28];
 extern struct LinkedList rb_minePoolTaken;
 extern struct LinkedList rb_minePoolFree;
 extern struct WeaponSlot231 rb_minePoolItems[50];
+extern struct BoundingBox plantBounds;
+extern struct BoundingBox fjBounds;
 
 #endif

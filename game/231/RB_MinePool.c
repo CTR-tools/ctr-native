@@ -97,6 +97,8 @@ static const struct NativeOverlayVar s_ovr231MutableVars[] = {
     {&rb_minePoolTaken, (uint32_t)sizeof(rb_minePoolTaken), NATIVE_OVERLAY_FOURCC('M', 'P', 'T', 'K'), 1},
     {&rb_minePoolFree, (uint32_t)sizeof(rb_minePoolFree), NATIVE_OVERLAY_FOURCC('M', 'P', 'F', 'R'), 1},
     {rb_minePoolItems, (uint32_t)sizeof(rb_minePoolItems), NATIVE_OVERLAY_FOURCC('M', 'P', 'I', 'T'), 1},
+    {&plantBounds, (uint32_t)sizeof(plantBounds), 0u, 1},
+    {&fjBounds, (uint32_t)sizeof(fjBounds), 0u, 1},
 };
 
 static struct NativeOverlayState s_ovr231State = {

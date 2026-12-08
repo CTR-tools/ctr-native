@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            40u
+#define NATIVE_CHECKPOINT_VERSION            41u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  128u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -2512,8 +2512,11 @@ int NativeCheckpoint_Restore(const void *src, int srcSize)
 		return 0;
 	}
 
-	// NOTE(aalhendi): Restore defaults for uncaptured data, such as the credits
-	// position prefix. The regions restored below include the complete D233 image.
+	// NOTE(aalhendi): Snapshot pristine overlay defaults before checkpoint
+	// restoration overwrites mutable overlay globals.
+	OVR230_ResetRuntimeState();
+	OVR231_ResetRuntimeState();
+	OVR232_ResetRuntimeState();
 	OVR233_ResetRuntimeState();
 
 	for (u32 i = 0; i < header->regionCount; i++)

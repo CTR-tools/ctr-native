@@ -58,6 +58,11 @@ static inline void NativeOverlay_ResetState(struct NativeOverlayState *state)
 	uint32_t i;
 	uint32_t offset = 0;
 
+	if (state == NULL)
+	{
+		return;
+	}
+
 	if (!state->initialized)
 	{
 		uint32_t total = 0;
@@ -72,16 +77,17 @@ static inline void NativeOverlay_ResetState(struct NativeOverlayState *state)
 		if (total > 0)
 		{
 			state->snapshot = (uint8_t *)malloc(total);
-			state->snapshotSize = total;
-			if (state->snapshot != NULL)
+			if (state->snapshot == NULL)
 			{
-				for (i = 0; i < state->count; i++)
+				return;
+			}
+			state->snapshotSize = total;
+			for (i = 0; i < state->count; i++)
+			{
+				if (!state->vars[i].zeroInit)
 				{
-					if (!state->vars[i].zeroInit)
-					{
-						memcpy(state->snapshot + offset, state->vars[i].ptr, state->vars[i].size);
-						offset += state->vars[i].size;
-					}
+					memcpy(state->snapshot + offset, state->vars[i].ptr, state->vars[i].size);
+					offset += state->vars[i].size;
 				}
 			}
 		}
