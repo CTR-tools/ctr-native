@@ -24,7 +24,7 @@ enum
 	TEXTURE_CLUT_X_MASK = 0x3f,
 	TEXTURE_CLUT_Y_SHIFT = 6,
 	TEXTURE_BLOCK_LIMIT = 2048,
-	TEXTURE_MODEL_LIMIT = NATIVE_CHARACTER_RACER_DETAILS,
+	TEXTURE_MODEL_LIMIT = NATIVE_CHARACTER_MODEL_DETAILS,
 	TEXTURE_NO_ENTRY = -1,
 };
 
@@ -509,7 +509,7 @@ static void TextureModels_Free(struct TextureModels *models)
 static bool TextureModels_Load(struct TextureModels *models, const struct NativeCharacterMetadata *metadata)
 {
 	models->count = 0;
-	for (int detail = 0; detail < NATIVE_CHARACTER_RACER_DETAILS; detail++)
+	for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
 	{
 		const char *path = NativeCharacterLibrary_ModelPath(metadata, detail);
 		bool known = false;

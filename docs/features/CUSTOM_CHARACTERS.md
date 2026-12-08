@@ -47,6 +47,10 @@ VRAM or in the texture sets it loads with its own code, the importer copies thos
 texels into the character's package (`textures.ctx`) and the models use them in the
 game. A model whose textures the importer cannot find is  imported with them untouched, so it can still look wrong.
 
+A podium model a patch adds, named after a racer (`<racer>_podium`), is imported for all four podium rows;
+change them in **Models**. Its textures are recovered like those of the racing
+models, but a patch may leave them blank, in which case it looks wrong.
+
 ## Character folder layout
 
 A character folder for import holds:

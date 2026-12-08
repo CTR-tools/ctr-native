@@ -29,6 +29,7 @@ struct NativeCharacterImport
 };
 
 /* 64-bit FNV-1a, for package identities and retail model fingerprints. */
+static const char CHARACTER_IMPORT_PODIUM_FILE[] = "podium.ctr";
 static const uint64_t CHARACTER_IMPORT_HASH_SEED = UINT64_C(14695981039346656037);
 
 static uint64_t CharacterImport_HashByte(uint64_t hash, unsigned int byte)
@@ -525,6 +526,13 @@ static void CharacterImport_DefaultModels(struct NativeCharacterMetadata *metada
 			/* Assignment refuses a podium pose for a racer role and vice versa. */
 			if (SDL_strcasecmp(file, expected) == 0) { NativeCharacterLibrary_AssignModel(metadata, detail, relative); }
 		}
+		if (SDL_strcasecmp(file, CHARACTER_IMPORT_PODIUM_FILE) == 0)
+		{
+			for (int detail = NATIVE_CHARACTER_RACER_DETAILS; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
+			{
+				NativeCharacterLibrary_AssignModel(metadata, detail, relative);
+			}
+		}
 	}
 	const char *best = NULL;
 	for (int detail = 0; best == NULL && detail < NATIVE_CHARACTER_RACER_DETAILS; detail++)
@@ -708,8 +716,11 @@ static enum ExpandedLngString CharacterImport_ScanAppended(struct CharacterImpor
 		char header[NATIVE_CHARACTER_MODEL_NAME_BYTES];
 		bool racer = bytes != NULL && size <= APPENDED_MODEL_MAX_BYTES && NativeCharacterModel_RacerNames(bytes, size, model->name, header);
 		SDL_free(bytes);
-		/* Podium poses are named "<racer>_podium"; the 16-byte field may cut the word short. */
-		model->detail = racer && SDL_strcasestr(model->name, "_podi") == NULL ? CharacterImport_HeaderDetail(header) : -1;
+		/* A patch's podium model is named "<racer>_podium", the 16-byte field cutting the word
+		   short, and joins its racer's group as a pose. */
+		char *podium = racer ? SDL_strcasestr(model->name, "_podi") : NULL;
+		if (podium != NULL) { *podium = '\0'; }
+		model->detail = !racer ? -1 : podium != NULL ? NATIVE_CHARACTER_MODEL_PODIUM_WIN : CharacterImport_HeaderDetail(header);
 		if (model->detail < 0 || !CharacterImport_ValidModel(model->path)) { continue; }
 		int isRetail = CharacterImport_IsRetailModel(retail, model->path, cancel);
 		if (isRetail < 0) { return SDL_GetAtomicInt(cancel) ? LNG_EXPANDED_PATCH_CANCELLED : LNG_EXPANDED_IMPORT_INVALID_FILES; }
@@ -738,13 +749,36 @@ static int CharacterImport_GuessBase(const struct NativeCharacterImport *batch, 
 	return best;
 }
 
+/* A group is a character when it has a racing model; a podium pose alone is not one. */
+static bool CharacterImport_GroupRaces(const struct CharacterImportAppendedFiles *files, size_t first)
+{
+	for (size_t i = first; i < files->count; i++)
+	{
+		if (strcmp(files->models[i].name, files->models[first].name) == 0 && files->models[i].detail < NATIVE_CHARACTER_RACER_DETAILS) { return true; }
+	}
+	return false;
+}
+
+/* A patch's podium model has no role the patch names, so it is staged as
+   models/podium.ctr and assigned to every podium role by default. */
+static bool CharacterImport_StagePose(const char *source, const char *models)
+{
+	char target[NATIVE_CHARACTER_PATH_BYTES];
+	size_t size = 0;
+	unsigned char *bytes = SDL_LoadFile(source, &size);
+	bool ok = bytes != NULL && NativeCharacterModel_MarkPodiumPose(bytes, size) && CharacterImport_Path(target, models, CHARACTER_IMPORT_PODIUM_FILE) &&
+	          SDL_SaveFile(target, bytes, size);
+	SDL_free(bytes);
+	return ok;
+}
+
 /* Copies a group's first model of each detail into a package folder; false when it
    cannot be written. */
 static bool CharacterImport_StageGroup(struct CharacterImportAppendedFiles *files, size_t first, const char *folder)
 {
 	char models[NATIVE_CHARACTER_PATH_BYTES];
 	if (!CharacterImport_Path(models, folder, "models") || !SDL_CreateDirectory(models)) { return false; }
-	bool staged[NATIVE_CHARACTER_RACER_DETAILS] = {false};
+	bool staged[NATIVE_CHARACTER_MODEL_DETAILS] = {false};
 	for (size_t i = first; i < files->count; i++)
 	{
 		struct CharacterImportAppendedModel *model = &files->models[i];
@@ -753,8 +787,12 @@ static bool CharacterImport_StageGroup(struct CharacterImportAppendedFiles *file
 		char file[32], target[NATIVE_CHARACTER_PATH_BYTES];
 		SDL_snprintf(file, sizeof(file), "%s.ctr", NativeCharacterLibrary_ModelKey(model->detail));
 		if (staged[model->detail]) { continue; }
-		if (!CharacterImport_Path(target, models, file) || !SDL_CopyFile(model->path, target)) { return false; }
 		staged[model->detail] = true;
+		if (model->detail >= NATIVE_CHARACTER_RACER_DETAILS)
+		{
+			if (!CharacterImport_StagePose(model->path, models)) { return false; }
+		}
+		else if (!CharacterImport_Path(target, models, file) || !SDL_CopyFile(model->path, target)) { return false; }
 	}
 	return true;
 }
@@ -781,7 +819,7 @@ enum ExpandedLngString NativeCharacterImport_DiscoverAppended(struct NativeChara
 	{
 		struct CharacterImportAppendedModel *model = &files->models[i];
 		char key[NATIVE_CHARACTER_TEXT_BYTES - 32], folder[NATIVE_CHARACTER_PATH_BYTES];
-		if (model->grouped) { continue; }
+		if (model->grouped || !CharacterImport_GroupRaces(files, i)) { continue; }
 		CharacterImport_Key(key, sizeof(key), model->name);
 		if (SDL_GetAtomicInt(cancel)) { error = LNG_EXPANDED_PATCH_CANCELLED; }
 		else if (key[0] == '\0' || !CharacterImport_Path(folder, groups, key) || !CharacterImport_StageGroup(files, i, folder))

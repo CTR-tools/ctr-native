@@ -17,6 +17,7 @@ enum
 	CHARACTER_MODEL_HEADER_BYTES = 64,
 	CHARACTER_MODEL_ID_OFFSET = 16,
 	CHARACTER_MODEL_NO_ID = 0xffff,
+	CHARACTER_MODEL_POSE_ID = 0x7ffe, /* any ID but the no-ID marker */
 	CHARACTER_MODEL_COUNT_OFFSET = 18,
 	CHARACTER_MODEL_HEADERS_OFFSET = 20,
 	/* ModelHeader fields. */
@@ -380,6 +381,15 @@ bool NativeCharacterModel_RacerNames(const void *data, size_t size, char name[NA
 	if (header == NULL) { return true; }
 	uint32_t at = NativeDramValidate_Read32(payload + CHARACTER_MODEL_HEADERS_OFFSET);
 	return at <= payloadSize && payloadSize - at >= NATIVE_CHARACTER_MODEL_NAME_BYTES - 1 && CharacterModel_Name(payload + at, header);
+}
+
+bool NativeCharacterModel_MarkPodiumPose(void *data, size_t size)
+{
+	if (data == NULL || size < CHARACTER_MODEL_FILE_PREFIX_BYTES + CHARACTER_MODEL_ID_OFFSET + 2) { return false; }
+	unsigned char *id = (unsigned char *)data + CHARACTER_MODEL_FILE_PREFIX_BYTES + CHARACTER_MODEL_ID_OFFSET;
+	id[0] = CHARACTER_MODEL_POSE_ID & 0xff;
+	id[1] = CHARACTER_MODEL_POSE_ID >> 8;
+	return true;
 }
 
 int NativeCharacterModel_Validate(const void *data, size_t size)

@@ -119,13 +119,19 @@ bytes are copied once and share that file.
 Racers appended to the BIGFILE use `NativeCharacterImport_DiscoverAppended`, after
 the slot detector. The content patch job writes every appended entry whose header
 `NativeCharacterModel_RacerNames` accepts to `work/appended-models`. Models are
-kept when their draw header name ends in `_hi`, `_med` or `_low`, the name is not
-a podium pose, they pass `NativeCharacterModel_Read` and equal no retail model.
+kept when their draw header name ends in `_hi`, `_med` or `_low`, or the model is named
+`<racer>_podium`, they pass `NativeCharacterModel_Read` and equal no retail model.
+A podium model has no role the patch names, so it joins the racer of its name as
+`models/podium.ctr`, assigned to every podium role, with the pose ID `NativeCharacterModel_MarkPodiumPose`
+stamps (a patch's own models carry none, which would make them racers).
+A name with no racing model is not a character.
 Files are grouped by model name (first file wins per detail) into a staged folder
 package that goes through the folder-package path, so identity is
 `folder:<key>:<hash>` and the candidate has no source slot. The base starts from the
 longest retail name contained in the model name. Their animations, voices and
-portraits depend on the patch's own code and are not read.
+portraits depend on the patch's own code and are not read; podium models are repacked like
+racing ones, but a patch that leaves their texture layouts blank (Bearmin Panic) has no
+texture data to recover.
 
 Candidate identity is `xdelta:<key>:<hash>` and its package directory `<key>-<hash>`.
 The key is the custom short name, lowercased with each run of other characters

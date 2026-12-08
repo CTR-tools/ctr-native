@@ -23,6 +23,9 @@ enum { NATIVE_CHARACTER_MODEL_NAME_BYTES = 17 };
    "crash" and "crash_hi". This only reads the header; it does not validate the model. */
 bool NativeCharacterModel_RacerNames(const void *data, size_t size, char name[NATIVE_CHARACTER_MODEL_NAME_BYTES],
                                      char header[NATIVE_CHARACTER_MODEL_NAME_BYTES]);
+/* Gives a racer-style model the ID podium poses carry, so it is read as a pose; the
+   loader replaces it with the rank's dance model ID. False when the file is too short. */
+bool NativeCharacterModel_MarkPodiumPose(void *data, size_t size);
 
 /* Offsets, from the start of the file, of the distinct texture layouts a validated
    model's draw commands index, in table order. Returns how many were stored, or 0

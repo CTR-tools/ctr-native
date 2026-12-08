@@ -465,6 +465,7 @@ static void CharacterImportTest_Appended(const char *root)
 	CharacterImportTest_WriteAppended(work, "0609.ctr", "polarbot", "polarbot_med", 0x32);
 	CharacterImportTest_WriteAppended(work, "0610.ctr", "polarbot_podium", "polarbot_podium_hi", 0x33);
 	CharacterImportTest_WriteAppended(work, "0611.ctr", "plain", "plain", 0x34);
+	CharacterImportTest_WriteAppended(work, "0614.ctr", "loner_podium", "loner_podium_hi", 0x36);
 	CharacterImportFixture_WriteModel(work, "appended-models/0612.ctr", 0x35);
 	CharacterImport_Path(path, work, "original/models/racers/hi/crash.ctr");
 	size_t size = 0;
@@ -481,6 +482,11 @@ static void CharacterImportTest_Appended(const char *root)
 	               strncmp(candidate->metadata.identity, "folder:polarbot:", 16) == 0 && candidate->included &&
 	               candidate->sourceID == NATIVE_CHARACTER_IMPORT_NO_SOURCE,
 	               "the base is guessed from the model name and the candidate has no source slot");
+	CharacterImport_Path(path, candidate != NULL ? candidate->metadata.directory : work, "models/podium.ctr");
+	CTR_TEST_CHECK(NativeCharacterModel_IsPodiumPose(path) &&
+	               strstr(candidate->metadata.models[NATIVE_CHARACTER_MODEL_PODIUM_WIN], "/models/podium.ctr") != NULL &&
+	               strcmp(candidate->metadata.models[NATIVE_CHARACTER_MODEL_PODIUM_LOSE_2], candidate->metadata.models[NATIVE_CHARACTER_MODEL_PODIUM_WIN]) == 0,
+	               "a podium model joins its racer assigned to every podium role, and a podium alone is no character");
 	CTR_TEST_CHECK(candidate != NULL && strstr(candidate->metadata.models[NATIVE_CHARACTER_MODEL_HI], "/models/hi.ctr") != NULL &&
 	               strstr(candidate->metadata.models[NATIVE_CHARACTER_MODEL_MED], "/models/med.ctr") != NULL &&
 	               strcmp(candidate->metadata.models[NATIVE_CHARACTER_MODEL_LOW], candidate->metadata.models[NATIVE_CHARACTER_MODEL_HI]) == 0,
