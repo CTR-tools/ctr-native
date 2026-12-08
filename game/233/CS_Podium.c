@@ -1,5 +1,7 @@
 #include <common.h>
 
+static const char s_cs_podium[8];
+
 enum PodiumDanceModelOffset
 {
 	PODIUM_DANCE_CRASH = STATIC_CRASHDANCE - STATIC_CRASHDANCE,
@@ -147,7 +149,7 @@ void CS_Podium_Stand_ThTick(struct Thread *t)
 
 void CS_Podium_Stand_Init(struct CsThreadInitData *podiumData)
 {
-	struct Instance *inst = INSTANCE_BirthWithThread(STATIC_PODIUM, csPodiumNames.s_podium, SMALL, OTHER, CS_Podium_Stand_ThTick, 0, 0);
+	struct Instance *inst = INSTANCE_BirthWithThread(STATIC_PODIUM, (char *)s_cs_podium, SMALL, OTHER, CS_Podium_Stand_ThTick, 0, 0);
 
 	// if the instance was built
 	if (inst == NULL)
@@ -612,15 +614,7 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	}
 }
 
-const struct CsPodiumNames csPodiumNames = {
-    .s_podium = "podium",
-    .s_third = "third",
-    .s_second = "second",
-    .s_first = "first",
-    .s_tawna = "tawna",
-    .s_prize = "prize",
-    .s_victorycam = "victorycam",
-};
+static const char s_cs_podium[8] = "podium";
 
 void CS_Podium_FullScene_Init(void)
 {
@@ -714,7 +708,7 @@ void CS_Podium_FullScene_Init(void)
 		init->characterPos.z = PODIUM_THIRD_POS_Z;
 
 		// create thread for "third"
-		CS_Thread_Init(gGT->podium_modelIndex_Third, &csPodiumNames.s_third[0], init, PODIUM_THIRD_YAW_OFFSET, 0);
+		CS_Thread_Init(gGT->podium_modelIndex_Third, "third", init, PODIUM_THIRD_YAW_OFFSET, 0);
 	}
 
 	// if someone placed second
@@ -728,7 +722,7 @@ void CS_Podium_FullScene_Init(void)
 			init->characterPos.z = PODIUM_SECOND_POS_Z;
 
 			// create thread for "second"
-			CS_Thread_Init(gtSecond->podium_modelIndex_Second, &csPodiumNames.s_second[0], init, PODIUM_SECOND_YAW_OFFSET, 0);
+			CS_Thread_Init(gtSecond->podium_modelIndex_Second, "second", init, PODIUM_SECOND_YAW_OFFSET, 0);
 		}
 	}
 	init->characterPos.x = PODIUM_FIRST_POS_X;
@@ -736,21 +730,20 @@ void CS_Podium_FullScene_Init(void)
 	init->characterPos.z = PODIUM_FIRST_POS_Z;
 
 	// create thread for "first"
-	CS_Thread_Init(GAME_TRACKER->podium_modelIndex_First, CS_PODIUM_FIRST_NAME, init, 0, 0);
+	CS_Thread_Init(GAME_TRACKER->podium_modelIndex_First, "first", init, 0, 0);
 
 	init->characterPos.x = PODIUM_TAWNA_POS_X;
 	init->characterPos.y = PODIUM_TAWNA_POS_Y;
 	init->characterPos.z = PODIUM_TAWNA_POS_Z;
 
 	// create thread for trophy girl (internally called "tawna")
-	CS_Thread_Init(GAME_TRACKER->podium_modelIndex_tawna, CS_PODIUM_TAWNA_NAME, init, PODIUM_TAWNA_YAW_OFFSET, 0);
+	CS_Thread_Init(GAME_TRACKER->podium_modelIndex_tawna, "tawna", init, PODIUM_TAWNA_YAW_OFFSET, 0);
 
-	CS_Podium_Prize_Init(GAME_TRACKER->podiumRewardID, CS_PODIUM_PRIZE_NAME, &init->podiumPos);
+	CS_Podium_Prize_Init(GAME_TRACKER->podiumRewardID, "prize", &init->podiumPos);
 
 	CS_Podium_Stand_Init(init);
 
-	victoryCamThread =
-	    (struct Thread *)PROC_BirthWithObject(PODIUM_VICTORY_CAMERA_THREAD_FLAGS, (void *)CS_Camera_ThTick_Podium, CS_PODIUM_VICTORYCAM_NAME, NULL);
+	victoryCamThread = (struct Thread *)PROC_BirthWithObject(PODIUM_VICTORY_CAMERA_THREAD_FLAGS, (void *)CS_Camera_ThTick_Podium, "victorycam", NULL);
 
 	// if it allocated correctly
 	if (victoryCamThread != 0)

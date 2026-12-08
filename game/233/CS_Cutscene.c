@@ -10,7 +10,7 @@ void CS_Cutscene_Start(void)
 	struct GameTracker *gGT;
 	(void)unusedWorkspace;
 
-	CS_Thread_Init(0, CS_INTRO_NAME(s_introcam), 0, 0, 0);
+	CS_Thread_Init(0, "introcam", 0, 0, 0);
 
 	gGT = GAME_TRACKER;
 	if ((gGT->gameMode2 & CREDITS) != 0)
@@ -40,23 +40,23 @@ void CS_Cutscene_Start(void)
 	initData.characterPos.y = 0;
 	initData.characterPos.z = 0;
 
-	CS_Thread_Init(NDI_BOX_BOX_01, CS_INTRO_NAME(s_box1), &initData, 0, 0);
-	CS_Thread_Init(NDI_BOX_BOX_02, CS_INTRO_NAME(s_box2), &initData, 0, 0);
-	CS_Thread_Init(NDI_BOX_BOX_02_BOTTOM, CS_INTRO_NAME(s_box2_bottom), &initData, 0, 0);
-	CS_Thread_Init(NDI_BOX_BOX_02_FRONT, CS_INTRO_NAME(s_box2_front), &initData, 0, 0);
-	CS_Thread_Init(NDI_BOX_BOX_02A, CS_INTRO_NAME(s_box2_A), &initData, 0, 0);
-	CS_Thread_Init(NDI_BOX_BOX_03, CS_INTRO_NAME(s_box3), &initData, 0, 0);
-	CS_Thread_Init(NDI_BOX_CODE, CS_INTRO_NAME(s_code), &initData, 0, 0);
-	CS_Thread_Init(NDI_BOX_GLOW, CS_INTRO_NAME(s_glow), &initData, 0, 0);
-	CS_Thread_Init(NDI_BOX_LID, CS_INTRO_NAME(s_lid), &initData, 0, 0);
-	CS_Thread_Init(NDI_BOX_LIDB, CS_INTRO_NAME(s_lidb), &initData, 0, 0);
-	CS_Thread_Init(NDI_BOX_LIDC, CS_INTRO_NAME(s_lidc), &initData, 0, 0);
-	CS_Thread_Init(NDI_BOX_LIDD, CS_INTRO_NAME(s_lidd), &initData, 0, 0);
-	CS_Thread_Init(NDI_BOX_LID2, CS_INTRO_NAME(s_lid2), &initData, 0, 0);
-	CS_Thread_Init(NDI_KART0, CS_INTRO_NAME(s_kart0), &initData, 0, 0);
-	CS_Thread_Init(NDI_KART1, CS_INTRO_NAME(s_kart1), &initData, 0, 0);
-	CS_Thread_Init(NDI_KART2, CS_INTRO_NAME(s_kart2), &initData, 0, 0);
-	CS_Thread_Init(NDI_KART3, CS_INTRO_NAME(s_kart3), &initData, 0, 0);
-	CS_Thread_Init(NDI_KART6, CS_INTRO_NAME(s_kart6), &initData, 0, 0);
-	CS_Thread_Init(NDI_KART7, CS_INTRO_NAME(s_kart7), &initData, 0, 0);
+	CS_Thread_Init(NDI_BOX_BOX_01, "BOX_01", &initData, 0, 0);
+	CS_Thread_Init(NDI_BOX_BOX_02, "BOX_02", &initData, 0, 0);
+	CS_Thread_Init(NDI_BOX_BOX_02_BOTTOM, "BOX_02_BOTTOM", &initData, 0, 0);
+	CS_Thread_Init(NDI_BOX_BOX_02_FRONT, "BOX_02_FRONT", &initData, 0, 0);
+	CS_Thread_Init(NDI_BOX_BOX_02A, "BOX_02A", &initData, 0, 0);
+	CS_Thread_Init(NDI_BOX_BOX_03, "BOX_03", &initData, 0, 0);
+	CS_Thread_Init(NDI_BOX_CODE, "CODE", &initData, 0, 0);
+	CS_Thread_Init(NDI_BOX_GLOW, "GLOW", &initData, 0, 0);
+	CS_Thread_Init(NDI_BOX_LID, "LID", &initData, 0, 0);
+	CS_Thread_Init(NDI_BOX_LIDB, "LIDB", &initData, 0, 0);
+	CS_Thread_Init(NDI_BOX_LIDC, "LIDC", &initData, 0, 0);
+	CS_Thread_Init(NDI_BOX_LIDD, "LIDD", &initData, 0, 0);
+	CS_Thread_Init(NDI_BOX_LID2, "LID2", &initData, 0, 0);
+	CS_Thread_Init(NDI_KART0, "KART0", &initData, 0, 0);
+	CS_Thread_Init(NDI_KART1, "KART1", &initData, 0, 0);
+	CS_Thread_Init(NDI_KART2, "KART2", &initData, 0, 0);
+	CS_Thread_Init(NDI_KART3, "KART3", &initData, 0, 0);
+	CS_Thread_Init(NDI_KART6, "KART6", &initData, 0, 0);
+	CS_Thread_Init(NDI_KART7, "KART7", &initData, 0, 0);
 }

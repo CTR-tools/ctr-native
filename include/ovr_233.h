@@ -436,67 +436,6 @@ struct Ovr233InitMatrixTableEntry
 
 CTR_STATIC_ASSERT(sizeof(struct Ovr233InitMatrixTableEntry) == 0x8);
 
-struct CsThreadNames
-{
-	char s_spawn[8];
-	char s_g_dancer[16];
-};
-
-extern const struct CsThreadNames csThreadNames;
-
-struct CsPodiumNames
-{
-	char s_podium[8];
-	char s_third[8];
-	char s_second[8];
-	char s_first[8];
-	char s_tawna[8];
-	char s_prize[8];
-	char s_victorycam[16];
-};
-
-extern const struct CsPodiumNames csPodiumNames;
-
-struct CsIntroNames
-{
-	char s_introguy[12];
-	char s_introcam[12];
-	char s_box1[8];
-	char s_box2[8];
-	char s_box2_bottom[16];
-	char s_box2_front[16];
-	char s_box2_A[8];
-	char s_box3[8];
-	char s_code[8];
-	char s_glow[8];
-	char s_lid[4];
-	char s_lidb[8];
-	char s_lidc[8];
-	char s_lidd[8];
-	char s_lid2[8];
-	char s_kart0[8];
-	char s_kart1[8];
-	char s_kart2[8];
-	char s_kart3[8];
-	char s_kart6[8];
-	char s_kart7[8];
-};
-
-extern const struct CsIntroNames csIntroNames;
-
-#ifndef CS_INTRO_NAME
-#define CS_INTRO_NAME(field) (csIntroNames.field)
-#endif
-
-struct CsCreditsNames
-{
-	char credits[8];
-	char creditGhost[12];
-	char creditStrings[16];
-};
-
-extern const struct CsCreditsNames csCreditsNames;
-
 struct OverlayDATA_233
 {
 	// 800b0b7c
@@ -671,13 +610,6 @@ extern struct OverlayDATA_233 D233;
 #define CS_FX_VOLUME_BACKUP    (CS_VOLUME_BACKUP[HOWL_VOLUME_TYPE_FX])
 #define CS_MUSIC_VOLUME_BACKUP (CS_VOLUME_BACKUP[HOWL_VOLUME_TYPE_MUSIC])
 #define CS_VOICE_VOLUME_BACKUP (CS_VOLUME_BACKUP[HOWL_VOLUME_TYPE_VOICE])
-
-#ifndef CS_PODIUM_FIRST_NAME
-#define CS_PODIUM_FIRST_NAME      (csPodiumNames.s_first)
-#define CS_PODIUM_TAWNA_NAME      (csPodiumNames.s_tawna)
-#define CS_PODIUM_PRIZE_NAME      (csPodiumNames.s_prize)
-#define CS_PODIUM_VICTORYCAM_NAME (csPodiumNames.s_victorycam)
-#endif
 
 #ifndef CS_INTRO_MODEL_SCRIPTS
 #define CS_INTRO_MODEL_SCRIPTS (D233.introModelScripts)

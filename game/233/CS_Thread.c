@@ -1,4 +1,6 @@
 #include <common.h>
+
+static char s_cs_introguy[12] CTR_PSX_MATCH_SECTION(".rodata.cs_introguy") = "introguy";
 #include <ctr_gte_transfer.h>
 
 struct CSThreadParentFrameScratch
@@ -685,7 +687,7 @@ afterCameraAndSkipChecks:
 					initData->rot.z = 0;
 				}
 
-				CS_Thread_Init(opcodeMeta->arg1.i, csThreadNames.s_spawn, initData, 0, instance->thread);
+				CS_Thread_Init(opcodeMeta->arg1.i, "spawn", initData, 0, instance->thread);
 			}
 			goto nextOpcode;
 
@@ -722,7 +724,7 @@ afterCameraAndSkipChecks:
 			initData->rot.y += CS_SCRIPT(creditsDancerRotOffset).y;
 			initData->rot.z += CS_SCRIPT(creditsDancerRotOffset).z;
 
-			dancerThread = (struct Thread *)CS_Thread_Init(opcodeMeta->arg1.i, csThreadNames.s_g_dancer, initData, 0, 0);
+			dancerThread = (struct Thread *)CS_Thread_Init(opcodeMeta->arg1.i, "g-dancer", initData, 0, 0);
 			CS_Credits_NewDancer(dancerThread, (s32)(s16)opcodeMeta->arg1.i);
 		}
 			goto nextOpcode;
@@ -1440,7 +1442,7 @@ void CS_Thread_LInB(struct Instance *inst)
 		goto check_polar;
 	}
 
-	t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct CutsceneObj), NONE, MEDIUM, STATIC), CS_Thread_ThTick, csIntroNames.s_introguy, 0);
+	t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct CutsceneObj), NONE, MEDIUM, STATIC), CS_Thread_ThTick, s_cs_introguy, 0);
 
 	inst->thread = t;
 

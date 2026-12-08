@@ -592,35 +592,6 @@ enum
 /* Generated from assets/bigfile/overlays/233_Threads_Cutscene.bin. */
 /* Embedded retail pointer words are translated by native opcode dispatch. */
 
-const struct CsThreadNames csThreadNames CTR_PSX_MATCH_SECTION(".CS_thread_names") = {
-    .s_spawn = "spawn",
-    .s_g_dancer = "g-dancer",
-};
-
-const struct CsIntroNames csIntroNames CTR_PSX_MATCH_SECTION(".CS_intro_names") = {
-    .s_introguy = "introguy",
-    .s_introcam = "introcam",
-    .s_box1 = "BOX_01",
-    .s_box2 = "BOX_02",
-    .s_box2_bottom = "BOX_02_BOTTOM",
-    .s_box2_front = "BOX_02_FRONT",
-    .s_box2_A = "BOX_02A",
-    .s_box3 = "BOX_03",
-    .s_code = "CODE",
-    .s_glow = "GLOW",
-    .s_lid = "LID",
-    .s_lidb = "LIDB",
-    .s_lidc = "LIDC",
-    .s_lidd = "LIDD",
-    .s_lid2 = "LID2",
-    .s_kart0 = "KART0",
-    .s_kart1 = "KART1",
-    .s_kart2 = "KART2",
-    .s_kart3 = "KART3",
-    .s_kart6 = "KART6",
-    .s_kart7 = "KART7",
-};
-
 // NOTE(aalhendi): Retail reloads initial data from disc with the overlay.
 // Native keeps overlays resident, so retain an immutable reset copy.
 // Both objects use one initializer to keep their initial values identical.

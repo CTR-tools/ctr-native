@@ -105,8 +105,6 @@ void CS_Credits_AnimateCreditGhost(struct Instance *dst, struct Instance *src, s
 	}
 }
 
-const struct CsCreditsNames csCreditsNames CTR_PSX_MATCH_SECTION(".CS_credits_names") = {"credits", "creditghost", "credit strings"};
-
 void CS_Credits_ThDestroy(struct Thread *self)
 {
 	(void)self;
@@ -138,7 +136,7 @@ void CS_Credits_Init(void)
 		gGT->confetti.vanishRate = CS_CREDITS_CONFETTI_PARTICLE_COUNT;
 		gGT->renderFlags |= RENDER_FLAG_CONFETTI;
 	}
-	creditThread = PROC_BirthWithObject(CS_CREDITS_THREAD_FLAGS, CS_Credits_ThTick, csCreditsNames.credits, NULL);
+	creditThread = PROC_BirthWithObject(CS_CREDITS_THREAD_FLAGS, CS_Credits_ThTick, "credits", NULL);
 	creditsObj = &creditsBSS.creditsObj;
 	creditThread->funcThDestroy = CS_Credits_ThDestroy;
 	CS_CREDITS_THREAD = creditThread;
@@ -150,7 +148,7 @@ void CS_Credits_Init(void)
 		struct Instance *inst;
 		s16 j;
 		creditsObj->creditGhostInst[CS_CREDITS_GHOST_COUNT - 1 - i] = inst =
-		    INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_AKUAKU], csCreditsNames.creditGhost, creditThread);
+		    INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_AKUAKU], "creditghost", creditThread);
 		CTR_WriteU32AlignedLE(&inst->matrix.m[0][0], FP_ONE);
 		CTR_WriteU32AlignedLE(&inst->matrix.m[0][2], 0);
 		CTR_WriteU32AlignedLE(&inst->matrix.m[1][1], FP_ONE);
@@ -165,7 +163,7 @@ void CS_Credits_Init(void)
 	// the string offsets. Byte access keeps the shared path alias-safe.
 	creditsData = (u8 *)(ST1_GETPOINTERS(GAME_TRACKER->level1->ptrSpawnType1))[ST1_CREDITS];
 	CS_CREDITS_DANCER = NULL;
-	creditsDst = MEMPACK_AllocHighMem(CTR_ReadU32AlignedLE(creditsData), csCreditsNames.creditStrings);
+	creditsDst = MEMPACK_AllocHighMem(CTR_ReadU32AlignedLE(creditsData), "credit strings");
 	memcpy(creditsDst, creditsData, ((struct CreditsLevHeader *)creditsData)->size);
 	creditsData = (u8 *)creditsDst;
 	creditsData += sizeof(u32);

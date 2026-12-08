@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            35u
+#define NATIVE_CHECKPOINT_VERSION            36u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  128u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -28,10 +28,6 @@ enum NativeCheckpointRegionKind
 	NATIVE_CHECKPOINT_REGION_V230 = NATIVE_CHECKPOINT_FOURCC('V', '2', '3', '0'),  // main-menu video BSS
 	NATIVE_CHECKPOINT_REGION_D231 = NATIVE_CHECKPOINT_FOURCC('D', '2', '3', '1'),  // race/battle overlay data
 	NATIVE_CHECKPOINT_REGION_D232 = NATIVE_CHECKPOINT_FOURCC('D', '2', '3', '2'),  // adventure overlay data
-	NATIVE_CHECKPOINT_REGION_CSTN = NATIVE_CHECKPOINT_FOURCC('C', 'S', 'T', 'N'),  // cutscene thread names
-	NATIVE_CHECKPOINT_REGION_CSPN = NATIVE_CHECKPOINT_FOURCC('C', 'S', 'P', 'N'),  // podium names
-	NATIVE_CHECKPOINT_REGION_CSIN = NATIVE_CHECKPOINT_FOURCC('C', 'S', 'I', 'N'),  // intro names
-	NATIVE_CHECKPOINT_REGION_CSCN = NATIVE_CHECKPOINT_FOURCC('C', 'S', 'C', 'N'),  // credits names
 	NATIVE_CHECKPOINT_REGION_D233 = NATIVE_CHECKPOINT_FOURCC('D', '2', '3', '3'),  // cutscene overlay mutable data
 	NATIVE_CHECKPOINT_REGION_GAR3 = NATIVE_CHECKPOINT_FOURCC('G', 'A', 'R', '3'),  // garage runtime state
 	NATIVE_CHECKPOINT_REGION_CRD3 = NATIVE_CHECKPOINT_FOURCC('C', 'R', 'D', '3'),  // credits runtime state
@@ -690,14 +686,6 @@ internal int NativeCheckpoint_GetRegionSize(u32 kind)
 		return (int)sizeof(D231);
 	case NATIVE_CHECKPOINT_REGION_D232:
 		return (int)sizeof(D232);
-	case NATIVE_CHECKPOINT_REGION_CSTN:
-		return (int)sizeof(csThreadNames);
-	case NATIVE_CHECKPOINT_REGION_CSPN:
-		return (int)sizeof(csPodiumNames);
-	case NATIVE_CHECKPOINT_REGION_CSIN:
-		return (int)sizeof(csIntroNames);
-	case NATIVE_CHECKPOINT_REGION_CSCN:
-		return (int)sizeof(csCreditsNames);
 	case NATIVE_CHECKPOINT_REGION_D233:
 		return (int)sizeof(D233);
 	case NATIVE_CHECKPOINT_REGION_GAR3:
@@ -731,14 +719,6 @@ internal void *NativeCheckpoint_GetRegionPtr(u32 kind)
 		return &D231;
 	case NATIVE_CHECKPOINT_REGION_D232:
 		return &D232;
-	case NATIVE_CHECKPOINT_REGION_CSTN:
-		return (void *)&csThreadNames;
-	case NATIVE_CHECKPOINT_REGION_CSPN:
-		return (void *)&csPodiumNames;
-	case NATIVE_CHECKPOINT_REGION_CSIN:
-		return (void *)&csIntroNames;
-	case NATIVE_CHECKPOINT_REGION_CSCN:
-		return (void *)&csCreditsNames;
 	case NATIVE_CHECKPOINT_REGION_D233:
 		return &D233;
 	case NATIVE_CHECKPOINT_REGION_GAR3:
@@ -798,10 +778,9 @@ internal int NativeCheckpoint_AddAddressRange(struct NativeCheckpointHeader *hea
 internal int NativeCheckpoint_FillAddressRanges(struct NativeCheckpointHeader *header)
 {
 	local_persist const u32 rangeKinds[] = {
-	    NATIVE_CHECKPOINT_REGION_D230, NATIVE_CHECKPOINT_REGION_V230, NATIVE_CHECKPOINT_REGION_D231, NATIVE_CHECKPOINT_REGION_D232,
-	    NATIVE_CHECKPOINT_REGION_CSTN, NATIVE_CHECKPOINT_REGION_CSPN, NATIVE_CHECKPOINT_REGION_CSIN, NATIVE_CHECKPOINT_REGION_D233,
-	    NATIVE_CHECKPOINT_REGION_CSCN, NATIVE_CHECKPOINT_REGION_GAR3, NATIVE_CHECKPOINT_REGION_CRD3, NATIVE_CHECKPOINT_REGION_MPAK,
-	    NATIVE_CHECKPOINT_REGION_SCRP,
+	    NATIVE_CHECKPOINT_REGION_D230, NATIVE_CHECKPOINT_REGION_V230, NATIVE_CHECKPOINT_REGION_D231,
+	    NATIVE_CHECKPOINT_REGION_D232, NATIVE_CHECKPOINT_REGION_D233, NATIVE_CHECKPOINT_REGION_GAR3,
+	    NATIVE_CHECKPOINT_REGION_CRD3, NATIVE_CHECKPOINT_REGION_MPAK, NATIVE_CHECKPOINT_REGION_SCRP,
 	};
 
 	if (header == NULL)

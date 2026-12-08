@@ -7,13 +7,13 @@ SECTIONS
 	.overlay __overlay_load_address : SUBALIGN(4)
 	{
 		LONG(__overlay_id)
-		*(.CS_thread_names)
 		__cs_thread_rodata = .;
 		*CS_Thread.o(.rodata)
 		. = __cs_thread_rodata + ALIGN(. - __cs_thread_rodata, 8);
 		*CS_Camera.o(.rodata)
 		*CS_Podium.o(.rodata)
-		*(.CS_intro_names)
+		*(.rodata.cs_introguy)
+		*CS_Cutscene.o(.rodata)
 		*(.CS_Thread_Particles)
 		*(.CS_ScriptCmd_ReadOpcode_GetShort)
 		*(.CS_ScriptCmd_ReadOpcode_GetInt)
@@ -58,7 +58,7 @@ SECTIONS
 		*(.CS_Garage_GetMenuPtr)
 		*(.CS_Garage_Init)
 		*(.CS_garage_data)
-		*(.CS_credits_names)
+		*CS_Credits.o(.rodata)
 		*(.CS_Credits_AnimateCreditGhost)
 		*(.CS_Credits_GetNextString)
 		*(.CS_Credits_DestroyCreditGhost)
