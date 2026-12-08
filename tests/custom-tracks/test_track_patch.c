@@ -5,6 +5,7 @@
 #include <platform/custom-tracks/native_track_file.c>
 #include <platform/custom-tracks/native_track_import.c>
 #include <platform/custom-characters/native_character_model.c>
+#include <platform/custom-characters/native_character_textures.c>
 #include <platform/custom-characters/native_character_library.c>
 #include <platform/custom-characters/native_character_import.c>
 #include <platform/custom-content/native_content_patch.c>
@@ -60,16 +61,16 @@ static void PatchTest_Disc(const char *root)
 	CtrTest_PutLE32(big + 12, 3);
 	memcpy(big + PATCH_DISC_DATA_BYTES, "LOD", 3);
 	CtrTest_WriteFile(disc, big, sizeof(big));
-	CTR_TEST_CHECK(TrackPatch_BigEntry(disc, 0, output), "a referenced BIGFILE entry can be extracted independently of its LOD name");
+	CTR_TEST_CHECK(PatchExtract_BigEntry(disc, 0, output), "a referenced BIGFILE entry can be extracted independently of its LOD name");
 	size_t size = 0;
 	char *data = SDL_LoadFile(output, &size);
 	CTR_TEST_CHECK(data != NULL && size == 3 && memcmp(data, "LOD", 3) == 0,
 	               "BIGFILE entry extraction respects its exact length");
 	SDL_free(data);
-	CTR_TEST_CHECK(!TrackPatch_BigEntry(disc, 1, output), "a BIGFILE index outside the table is rejected");
+	CTR_TEST_CHECK(!PatchExtract_BigEntry(disc, 1, output), "a BIGFILE index outside the table is rejected");
 	CtrTest_PutLE32(big + 12, PATCH_DISC_DATA_BYTES + 1);
 	CtrTest_WriteFile(disc, big, sizeof(big));
-	CTR_TEST_CHECK(!TrackPatch_BigEntry(disc, 0, output), "a BIGFILE entry outside the archive is rejected");
+	CTR_TEST_CHECK(!PatchExtract_BigEntry(disc, 0, output), "a BIGFILE entry outside the archive is rejected");
 }
 
 static void PatchTest_RetailNames(const char *root)
@@ -447,7 +448,7 @@ static void PatchTest_Appended(const char *root)
 	TrackPatch_Path(path, work, "patched.big");
 	PatchTest_WriteBig(path, patched, patchedSizes, SDL_arraysize(patched));
 	CTR_TEST_CHECK(ContentPatch_AddsEntries(work), "extra BIGFILE entries mark a custom loader");
-	CTR_TEST_CHECK(TrackPatch_BigCount(path) == SDL_arraysize(patched), "the entry count comes from the BIGFILE header");
+	CTR_TEST_CHECK(PatchExtract_BigCount(path) == SDL_arraysize(patched), "the entry count comes from the BIGFILE header");
 	struct TrackPatchJob job = {0};
 	struct PatchMusic music = {0};
 	int count = 0;
@@ -1059,6 +1060,38 @@ static int PatchTest_EqualXA(const char *left, const char *right)
 	return equal;
 }
 
+static int s_textureUploads;
+static unsigned int s_textureWords;
+static void PatchTest_CountUpload(int x, int y, int width, int height, const uint16_t *pixels)
+{
+	(void)x; (void)y; (void)pixels;
+	s_textureUploads++;
+	s_textureWords += (unsigned int)(width * height);
+}
+
+/* Binds the HI model of a character like the game would and checks where its layouts end up. */
+static void PatchTest_PrintTextures(const struct NativeCharacterMetadata *entry)
+{
+	const char *path = NativeCharacterLibrary_ModelPath(entry, NATIVE_CHARACTER_MODEL_HI);
+	size_t size = 0;
+	unsigned char *bytes = path != NULL ? SDL_LoadFile(path, &size) : NULL;
+	NativeCharacterTextures_Reset();
+	s_textureUploads = 0;
+	s_textureWords = 0;
+	enum NativeCharacterTexturesBind bound = bytes != NULL ? NativeCharacterTextures_Bind(path, bytes, size, PatchTest_CountUpload) : NATIVE_CHARACTER_TEXTURES_FAILED;
+	uint32_t layouts[1024];
+	size_t count = bytes != NULL ? NativeCharacterModel_TextureLayouts(bytes, size, layouts, SDL_arraysize(layouts)) : 0, outside = 0;
+	for (size_t i = 0; bound == NATIVE_CHARACTER_TEXTURES_BOUND && i < count; i++)
+	{
+		unsigned int page = bytes[layouts[i] + 6] | bytes[layouts[i] + 7] << 8, clut = bytes[layouts[i] + 2] | bytes[layouts[i] + 3] << 8;
+		outside += (page & 0x800) == 0 || (clut >> 6) < 768 || (clut & 63) < 60;
+	}
+	printf("textures=%s uploads=%d words=%u layouts=%zu outside=%zu\n", bound == NATIVE_CHARACTER_TEXTURES_BOUND ? "bound" : bound == NATIVE_CHARACTER_TEXTURES_NONE ? "none" : "failed",
+	       s_textureUploads, s_textureWords, count, outside);
+	CTR_TEST_CHECK(bound != NATIVE_CHARACTER_TEXTURES_FAILED && outside == 0, "imported textures bind into the extension and the palette strip");
+	SDL_free(bytes);
+}
+
 int main(int argc, char **argv)
 {
 	if (argc == 4 && strcmp(argv[1], "--extract-big") == 0)
@@ -1172,6 +1205,7 @@ int main(int argc, char **argv)
 					printf("%s=%s%s", NativeCharacterLibrary_ModelKey(detail), model != NULL ? strrchr(model, '/') + 1 : "fallback",
 					       detail + 1 < NATIVE_CHARACTER_MODEL_DETAILS ? " " : "\n");
 				}
+				PatchTest_PrintTextures(entry);
 				printf("icon=%s XA=%d\n", entry->iconPixels[0] && strstr(entry->iconPixels, "/icon/pixels.bin") != NULL ? "custom" : "fallback", lines);
 				if (argc == 5)
 				{

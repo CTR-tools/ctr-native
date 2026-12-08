@@ -331,59 +331,6 @@ static enum ExpandedLngString TrackPatch_Collect(const char *patchName, SDL_Atom
 	return *count == 1 && music != NULL ? TrackPatch_WriteAuthor(prepared, singleName, music) : LNG_TRACK_RESULT_OK;
 }
 
-enum { PATCH_BIG_HEADER_BYTES = 8, PATCH_BIG_ENTRY_BYTES = 8, PATCH_BIG_INDEX_LIMIT = 4096, PATCH_BIG_ENTRY_LIMIT = 64 * 1024 * 1024 };
-
-/* Number of entries in a BIGFILE, or 0 when it is unreadable. */
-static unsigned int TrackPatch_BigCount(const char *big)
-{
-	FILE *in = fopen(big, "rb");
-	unsigned char header[PATCH_BIG_HEADER_BYTES];
-	unsigned int count = 0;
-	if (in != NULL && fread(header, 1, sizeof(header), in) == sizeof(header))
-	{
-		count = NativeBytes_ReadLE32(header + 4);
-	}
-	if (in != NULL) { fclose(in); }
-	return count <= PATCH_BIG_INDEX_LIMIT ? count : 0;
-}
-
-/* Reads a BIGFILE entry independently of bigtool's LOD directory names. */
-static unsigned char *TrackPatch_BigLoad(const char *big, unsigned int index, size_t *size)
-{
-	FILE *in = fopen(big, "rb");
-	if (in == NULL) { return NULL; }
-	unsigned char header[PATCH_BIG_HEADER_BYTES], entry[PATCH_BIG_ENTRY_BYTES];
-	int ok = fread(header, 1, sizeof(header), in) == sizeof(header) && index < NativeBytes_ReadLE32(header + 4) &&
-	         index < PATCH_BIG_INDEX_LIMIT && fseek(in, PATCH_BIG_HEADER_BYTES + (long)index * PATCH_BIG_ENTRY_BYTES, SEEK_SET) == 0 &&
-	         fread(entry, 1, sizeof(entry), in) == sizeof(entry);
-	uint32_t sector = ok ? NativeBytes_ReadLE32(entry) : 0, length = ok ? NativeBytes_ReadLE32(entry + 4) : 0;
-	uint64_t start = (uint64_t)sector * PATCH_DISC_DATA_BYTES;
-	if (length == 0 || length > PATCH_BIG_ENTRY_LIMIT || start > INT32_MAX || fseek(in, 0, SEEK_END) != 0) { ok = 0; }
-	long total = ok ? ftell(in) : -1;
-	if (total < 0 || start + length > (uint64_t)total || fseek(in, (long)start, SEEK_SET) != 0) { ok = 0; }
-	unsigned char *bytes = ok ? SDL_malloc(length) : NULL;
-	if (bytes != NULL && fread(bytes, 1, length, in) != length)
-	{
-		SDL_free(bytes);
-		bytes = NULL;
-	}
-	fclose(in);
-	*size = bytes != NULL ? length : 0;
-	return bytes;
-}
-
-static int TrackPatch_BigEntry(const char *big, unsigned int index, const char *output)
-{
-	size_t size;
-	unsigned char *bytes = TrackPatch_BigLoad(big, index, &size);
-	if (bytes == NULL) { return 0; }
-	FILE *out = fopen(output, "wb");
-	int ok = out != NULL && fwrite(bytes, 1, size, out) == size;
-	if (out != NULL && fclose(out) != 0) { ok = 0; }
-	SDL_free(bytes);
-	return ok;
-}
-
 struct TrackPatchPairCheck
 {
 	const char *lev, *vrm;
@@ -432,8 +379,8 @@ static enum ExpandedLngString TrackPatch_CollectAdventure(const char *patchName,
 		int repeated = 0;
 		for (int j = 0; j < i; j++) { if (vrm[j] == id && lev[j] == lev[i]) { repeated = 1; } }
 		if (repeated) { continue; }
-		if (!TrackPatch_BigEntry(original, id, oldVrm) || !TrackPatch_BigEntry(original, lev[i], oldLev) ||
-		    !TrackPatch_BigEntry(patched, id, newVrm) || !TrackPatch_BigEntry(patched, lev[i], newLev))
+		if (!PatchExtract_BigEntry(original, id, oldVrm) || !PatchExtract_BigEntry(original, lev[i], oldLev) ||
+		    !PatchExtract_BigEntry(patched, id, newVrm) || !PatchExtract_BigEntry(patched, lev[i], newLev))
 		{
 			return LNG_EXPANDED_PATCH_EXTRACT_EXTRA_FAILED;
 		}
@@ -477,30 +424,6 @@ static enum ExpandedLngString TrackPatch_CollectAdventure(const char *patchName,
 	return LNG_TRACK_RESULT_OK;
 }
 
-enum TrackPatchEntryKind { TRACK_PATCH_ENTRY_OTHER, TRACK_PATCH_ENTRY_VRM, TRACK_PATCH_ENTRY_LEV };
-
-struct TrackPatchAppendedEntry
-{
-	enum TrackPatchEntryKind kind;
-	bool claimed;
-};
-
-/* A character model has the same relocation table as a LEV; its name field and
- * the 0xffff marker after it tell them apart. */
-static bool TrackPatch_ModelHeader(const unsigned char *data, size_t size)
-{
-	enum { MODEL_NAME_OFFSET = 4, MODEL_NAME_BYTES = 16, MODEL_NAME_MIN = 3 };
-	if (size < MODEL_NAME_OFFSET + MODEL_NAME_BYTES + 2) { return false; }
-	const unsigned char *name = data + MODEL_NAME_OFFSET;
-	size_t length = 0;
-	while (length < MODEL_NAME_BYTES && (SDL_isalnum(name[length]) || name[length] == '_')) { length++; }
-	for (size_t i = length; i < MODEL_NAME_BYTES; i++)
-	{
-		if (name[i] != 0) { return false; }
-	}
-	return length >= MODEL_NAME_MIN && name[MODEL_NAME_BYTES] == 0xff && name[MODEL_NAME_BYTES + 1] == 0xff;
-}
-
 /* Level and quadblock layout of the retail LEV, which the renderer reads as is. */
 enum { LEV_MESH_INFO_BYTES = 16, LEV_QUADBLOCK_BYTES = 0x5c, LEV_QUADBLOCK_TEXTURES = 0x1c, LEV_QUADBLOCK_TEXTURE_COUNT = 4,
        LEV_TEXTURE_ALIGNMENT = 4, LEV_TAGGED_TEXTURE_PERCENT_MAX = 25 };
@@ -529,13 +452,21 @@ static bool TrackPatch_RetailTextures(const unsigned char *lev, size_t size)
 	return tagged * 100 <= pointers * LEV_TAGGED_TEXTURE_PERCENT_MAX;
 }
 
+enum TrackPatchEntryKind { TRACK_PATCH_ENTRY_OTHER, TRACK_PATCH_ENTRY_VRM, TRACK_PATCH_ENTRY_LEV };
+
+struct TrackPatchAppendedEntry
+{
+	enum TrackPatchEntryKind kind;
+	bool claimed;
+};
+
 static enum TrackPatchEntryKind TrackPatch_EntryKind(const char *big, unsigned int index)
 {
 	size_t size;
-	unsigned char *bytes = TrackPatch_BigLoad(big, index, &size);
+	unsigned char *bytes = PatchExtract_BigLoad(big, index, &size);
 	enum TrackPatchEntryKind kind = TRACK_PATCH_ENTRY_OTHER;
 	if (bytes != NULL && NativeTrackValidate_Vrm(bytes, size)) { kind = TRACK_PATCH_ENTRY_VRM; }
-	else if (bytes != NULL && !TrackPatch_ModelHeader(bytes, size) && NativeTrackValidate_Lev(bytes, size) &&
+	else if (bytes != NULL && !NativeCharacterModel_RacerNames(bytes, size, NULL, NULL) && NativeTrackValidate_Lev(bytes, size) &&
 	         TrackPatch_RetailTextures(bytes, size)) { kind = TRACK_PATCH_ENTRY_LEV; }
 	SDL_free(bytes);
 	return kind;
@@ -567,7 +498,7 @@ static enum ExpandedLngString TrackPatch_ImportAppended(const char *patchName, c
 	{
 		return LNG_EXPANDED_PATCH_PREPARE_EXTRA_FAILED;
 	}
-	if (!TrackPatch_BigEntry(patched, firstIndex + lev, levPath) || !TrackPatch_BigEntry(patched, firstIndex + vrm, vrmPath))
+	if (!PatchExtract_BigEntry(patched, firstIndex + lev, levPath) || !PatchExtract_BigEntry(patched, firstIndex + vrm, vrmPath))
 	{
 		return LNG_EXPANDED_PATCH_EXTRACT_EXTRA_FAILED;
 	}
@@ -601,7 +532,7 @@ static enum ExpandedLngString TrackPatch_CollectAppended(const char *patchName, 
 	{
 		return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
 	}
-	unsigned int retail = TrackPatch_BigCount(original), total = TrackPatch_BigCount(patched);
+	unsigned int retail = PatchExtract_BigCount(original), total = PatchExtract_BigCount(patched);
 	if (retail == 0 || total <= retail) { return LNG_TRACK_RESULT_OK; }
 	unsigned int appended = total - retail;
 	struct TrackPatchAppendedEntry *entries = SDL_calloc(appended, sizeof(*entries));

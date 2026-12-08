@@ -122,6 +122,11 @@ region, and a capture stores only its live part, so checkpoint sizes vary.
 ## Native VRAM
 
 Native keeps the PS1-visible VRAM contract at `1024x512x16`, but the platform layer owns the host backing and presentation path.
+The backing is `1024x1024` (`VRAM_HEIGHT`): rows from `VRAM_EXTENSION_Y` are an extension retail
+never addresses. A texture page selects it with `TPAGE_EXTENSION_BIT` (0x800), which adds 512 rows to
+the page; the CLUT field is unsigned in vertices, so palettes can sit there too. Custom character
+textures use the extension for pages, with the bank's last page holding their palettes. Quick
+states store the whole backing, so their GPU state version changed.
 
 | Layer | Responsibility |
 |-------|----------------|

@@ -849,7 +849,7 @@ GLint u_viewPaletteLoc;
 	"	}\n"
 
 #define GPU_FETCH_VRAM_FUNC                                        \
-	"	const vec2 c_VRAMTexel = vec2(1.0 / 1024.0, 1.0 / 512.0);\n" \
+	"	const vec2 c_VRAMTexel = vec2(1.0 / 1024.0, 1.0 / 1024.0);\n" \
 	"	uniform sampler2D s_texture;\n"                              \
 	"	vec2 VRAM(vec2 uv) { return texture2D(s_texture, uv).rg; }\n"
 
@@ -1061,7 +1061,7 @@ const char *gte_shader_32_rgba = "	uniform sampler2D s_texture;\n"
 	"		v_page_clut.x = fract(a_page_clut.x / 16.0) * 1024.0;\n"                                                   \
 	"		v_page_clut.y = floor(a_page_clut.x / 16.0) * 256.0;\n"                                                    \
 	"		v_page_clut.z = fract(a_page_clut.y / 64.0);\n"                                                            \
-	"		v_page_clut.w = floor(a_page_clut.y / 64.0) / 512.0;\n"                                                    \
+	"		v_page_clut.w = floor(a_page_clut.y / 64.0) / 1024.0;\n"                                                    \
 	"		v_page_clut.xy += c_UVFudge;\n"                                                                             \
 	"		v_page_clut.zw += c_UVFudge;\n" GTE_PERSPECTIVE_CORRECTION \
 	"	}\n"
@@ -1483,7 +1483,7 @@ global_variable const char *ctr_present_vram_shader = "#ifdef VERTEX\n"
                                                       "void main() {\n"
                                                       "\tvec2 screenUV = a_position * 0.5 + 0.5;\n"
                                                       "\tvec2 sourcePixel = sourceRect.xy + vec2(screenUV.x, 1.0 - screenUV.y) * sourceRect.zw;\n"
-                                                      "\tv_uv = sourcePixel / vec2(1024.0, 512.0);\n"
+                                                      "\tv_uv = sourcePixel / vec2(1024.0, 1024.0);\n"
                                                       "\tgl_Position = vec4(a_position, 0.0, 1.0);\n"
                                                       "}\n"
                                                       "#endif\n"
@@ -1676,7 +1676,7 @@ int NativeRenderer_InitialisePSX(void)
 			glEnableVertexAttribArray(a_page_clut);
 
 			glVertexAttribPointer(a_position, 4, GL_FLOAT, GL_FALSE, sizeof(GrVertex), &((GrVertex *)NULL)->x);
-			glVertexAttribPointer(a_page_clut, 2, GL_SHORT, GL_FALSE, sizeof(GrVertex), &((GrVertex *)NULL)->page);
+			glVertexAttribPointer(a_page_clut, 2, GL_UNSIGNED_SHORT, GL_FALSE, sizeof(GrVertex), &((GrVertex *)NULL)->page);
 			glVertexAttribPointer(a_texcoord, 4, GL_UNSIGNED_BYTE, GL_FALSE, sizeof(GrVertex), &((GrVertex *)NULL)->u);
 			glVertexAttribPointer(a_color, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(GrVertex), &((GrVertex *)NULL)->r);
 			glVertexAttribPointer(a_extra, 4, GL_BYTE, GL_FALSE, sizeof(GrVertex), &((GrVertex *)NULL)->tcx);
@@ -2089,7 +2089,7 @@ internal void NativeRenderer_AppendCpuDirtyRect(const RECT16 *rect)
 // write bumps the epoch, which retires the cached answers.
 enum
 {
-	CLUT_STP_KEY_COUNT = 1 << 16,
+	CLUT_STP_KEY_COUNT = 1 << 17,
 	CLUT_STP_X_UNIT = 16,
 	CLUT_STP_Y_SHIFT = 6,
 	CLUT_STP_X_MASK = 0x3f,
@@ -2104,7 +2104,7 @@ global_variable u8 s_clutStpValue[CLUT_STP_KEY_COUNT];
 
 bool NativeRenderer_ClutHasStp(u16 clut, bool eightBit)
 {
-	const u32 key = ((u32)(clut & 0x7fff) << 1) | (eightBit ? 1u : 0u);
+	const u32 key = ((u32)clut << 1) | (eightBit ? 1u : 0u);
 	if (s_clutStpStamp[key] == s_clutStpEpoch)
 	{
 		return s_clutStpValue[key] != 0;

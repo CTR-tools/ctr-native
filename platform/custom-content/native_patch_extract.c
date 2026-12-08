@@ -110,6 +110,59 @@ static int TrackPatch_Different(const char *a, const char *b)
 }
 
 
+enum { PATCH_BIG_HEADER_BYTES = 8, PATCH_BIG_ENTRY_BYTES = 8, PATCH_BIG_INDEX_LIMIT = 4096, PATCH_BIG_ENTRY_LIMIT = 64 * 1024 * 1024 };
+
+/* Number of entries in a BIGFILE, or 0 when it is unreadable. */
+static unsigned int PatchExtract_BigCount(const char *big)
+{
+	FILE *in = fopen(big, "rb");
+	unsigned char header[PATCH_BIG_HEADER_BYTES];
+	unsigned int count = 0;
+	if (in != NULL && fread(header, 1, sizeof(header), in) == sizeof(header))
+	{
+		count = NativeBytes_ReadLE32(header + 4);
+	}
+	if (in != NULL) { fclose(in); }
+	return count <= PATCH_BIG_INDEX_LIMIT ? count : 0;
+}
+
+/* Reads a BIGFILE entry independently of bigtool's LOD directory names. */
+static unsigned char *PatchExtract_BigLoad(const char *big, unsigned int index, size_t *size)
+{
+	FILE *in = fopen(big, "rb");
+	if (in == NULL) { return NULL; }
+	unsigned char header[PATCH_BIG_HEADER_BYTES], entry[PATCH_BIG_ENTRY_BYTES];
+	int ok = fread(header, 1, sizeof(header), in) == sizeof(header) && index < NativeBytes_ReadLE32(header + 4) &&
+	         index < PATCH_BIG_INDEX_LIMIT && fseek(in, PATCH_BIG_HEADER_BYTES + (long)index * PATCH_BIG_ENTRY_BYTES, SEEK_SET) == 0 &&
+	         fread(entry, 1, sizeof(entry), in) == sizeof(entry);
+	uint32_t sector = ok ? NativeBytes_ReadLE32(entry) : 0, length = ok ? NativeBytes_ReadLE32(entry + 4) : 0;
+	uint64_t start = (uint64_t)sector * PATCH_DISC_DATA_BYTES;
+	if (length == 0 || length > PATCH_BIG_ENTRY_LIMIT || start > INT32_MAX || fseek(in, 0, SEEK_END) != 0) { ok = 0; }
+	long total = ok ? ftell(in) : -1;
+	if (total < 0 || start + length > (uint64_t)total || fseek(in, (long)start, SEEK_SET) != 0) { ok = 0; }
+	unsigned char *bytes = ok ? SDL_malloc(length) : NULL;
+	if (bytes != NULL && fread(bytes, 1, length, in) != length)
+	{
+		SDL_free(bytes);
+		bytes = NULL;
+	}
+	fclose(in);
+	*size = bytes != NULL ? length : 0;
+	return bytes;
+}
+
+static int PatchExtract_BigEntry(const char *big, unsigned int index, const char *output)
+{
+	size_t size;
+	unsigned char *bytes = PatchExtract_BigLoad(big, index, &size);
+	if (bytes == NULL) { return 0; }
+	FILE *out = fopen(output, "wb");
+	int ok = out != NULL && fwrite(bytes, 1, size, out) == size;
+	if (out != NULL && fclose(out) != 0) { ok = 0; }
+	SDL_free(bytes);
+	return ok;
+}
+
 /* Ends the list line at line, returning the next one or NULL past the last. */
 static char *ContentPatch_ListLine(char *line)
 {

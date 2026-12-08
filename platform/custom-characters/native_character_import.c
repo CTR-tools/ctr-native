@@ -14,6 +14,9 @@ struct CharacterImportItem
 	struct NativeCharacterImportCandidate candidate;
 	char target[NATIVE_CHARACTER_PATH_BYTES];
 	bool published;
+	/* Disc entry of the model of a character the patch appended to its BIGFILE. */
+	bool appended;
+	int entry;
 };
 
 /* Source slots are retail IDs. A slot only groups changed variants; the user may
@@ -561,11 +564,11 @@ static void CharacterImport_DefaultVoices(struct NativeCharacterMetadata *metada
    candidate: the folder name, the first retail base, and an identity from the
    folder name and the HI model's bytes. */
 static enum ExpandedLngString CharacterImport_DefaultPackage(const struct NativeCharacterImport *batch,
-    struct NativeCharacterMetadata *metadata, const char *staged, const char *name, SDL_AtomicInt *cancel)
+    struct NativeCharacterMetadata *metadata, const char *staged, const char *name, int baseSlot, SDL_AtomicInt *cancel)
 {
 	struct NativeCharacterRetailSource source = {0};
 	memset(metadata, 0, sizeof(*metadata));
-	if (!batch->retail(0, &source) || SDL_strlcpy(metadata->directory, staged, sizeof(metadata->directory)) >= sizeof(metadata->directory))
+	if (!batch->retail(baseSlot, &source) || SDL_strlcpy(metadata->directory, staged, sizeof(metadata->directory)) >= sizeof(metadata->directory))
 	{
 		return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
 	}
@@ -597,8 +600,10 @@ static enum ExpandedLngString CharacterImport_DefaultPackage(const struct Native
 	return NativeCharacterLibrary_WriteImportManifest(metadata) ? LNG_TRACK_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
 }
 
-enum ExpandedLngString NativeCharacterImport_AddFolder(struct NativeCharacterImport *batch,
-    const char *work, const char *source, const char *name, SDL_AtomicInt *cancel)
+/* Stages the package at source as a candidate; a package without character.ini
+   starts from the retail racer in baseSlot. */
+static enum ExpandedLngString CharacterImport_AddPackage(struct NativeCharacterImport *batch,
+    const char *work, const char *source, const char *name, int baseSlot, SDL_AtomicInt *cancel)
 {
 	if (batch == NULL || batch->count >= batch->slots) { return LNG_EXPANDED_PATCH_READ_PREPARED_FAILED; }
 	char prepared[NATIVE_CHARACTER_PATH_BYTES], staged[NATIVE_CHARACTER_PATH_BYTES];
@@ -616,7 +621,7 @@ enum ExpandedLngString NativeCharacterImport_AddFolder(struct NativeCharacterImp
 	enum ExpandedLngString error = LNG_TRACK_RESULT_OK;
 	if (!SDL_GetPathInfo(manifest, &info))
 	{
-		error = CharacterImport_DefaultPackage(batch, &item->candidate.metadata, staged, name, cancel);
+		error = CharacterImport_DefaultPackage(batch, &item->candidate.metadata, staged, name, baseSlot, cancel);
 	}
 	else if (!NativeCharacterLibrary_ReadMetadata(staged, &item->candidate.metadata))
 	{
@@ -628,6 +633,177 @@ enum ExpandedLngString NativeCharacterImport_AddFolder(struct NativeCharacterImp
 	item->candidate.sourceID = NATIVE_CHARACTER_IMPORT_NO_SOURCE;
 	batch->count++;
 	return LNG_TRACK_RESULT_OK;
+}
+
+enum ExpandedLngString NativeCharacterImport_AddFolder(struct NativeCharacterImport *batch,
+    const char *work, const char *source, const char *name, SDL_AtomicInt *cancel)
+{
+	return CharacterImport_AddPackage(batch, work, source, name, 0, cancel);
+}
+
+/* Racer models of appended BIGFILE entries: a model's draw header names its detail,
+   as "crash_hi", "crash_med" and "crash_low" do in retail. Podium and other models
+   have another suffix and are not racing roles. */
+enum { APPENDED_MODEL_LIMIT = 64, APPENDED_MODEL_MAX_BYTES = 16 * 1024 * 1024 };
+
+struct CharacterImportAppendedModel
+{
+	char path[NATIVE_CHARACTER_PATH_BYTES];
+	char name[NATIVE_CHARACTER_MODEL_NAME_BYTES];
+	int detail;
+	unsigned int entry;
+	bool grouped;
+};
+
+struct CharacterImportAppendedFiles
+{
+	char directory[NATIVE_CHARACTER_PATH_BYTES];
+	struct CharacterImportAppendedModel models[APPENDED_MODEL_LIMIT];
+	size_t count;
+};
+
+static int CharacterImport_HeaderDetail(const char *header)
+{
+	const char *suffix = strrchr(header, '_');
+	if (suffix == NULL) { return -1; }
+	suffix++;
+	if (SDL_strncasecmp(suffix, "hi", 2) == 0) { return NATIVE_CHARACTER_MODEL_HI; }
+	if (SDL_strncasecmp(suffix, "me", 2) == 0 || SDL_strncasecmp(suffix, "mi", 2) == 0) { return NATIVE_CHARACTER_MODEL_MED; }
+	if (SDL_strncasecmp(suffix, "lo", 2) == 0) { return NATIVE_CHARACTER_MODEL_LOW; }
+	return -1;
+}
+
+static int CharacterImport_ComparePaths(const void *a, const void *b)
+{
+	return strcmp(((const struct CharacterImportAppendedModel *)a)->path, ((const struct CharacterImportAppendedModel *)b)->path);
+}
+
+static SDL_EnumerationResult SDLCALL CharacterImport_VisitAppended(void *context, const char *directory, const char *file)
+{
+	struct CharacterImportAppendedFiles *files = context;
+	const char *extension = strrchr(file, '.');
+	if (extension == NULL || SDL_strcasecmp(extension, ".ctr") != 0) { return SDL_ENUM_CONTINUE; }
+	if (files->count == APPENDED_MODEL_LIMIT || !CharacterImport_Path(files->models[files->count].path, directory, file)) { return SDL_ENUM_FAILURE; }
+	files->models[files->count].grouped = false;
+	files->models[files->count].entry = (unsigned int)SDL_strtoul(file, NULL, 10);
+	files->count++;
+	return SDL_ENUM_CONTINUE;
+}
+
+/* Keeps the files that are racing-detail models and not retail ones, in file name order,
+   which is the BIGFILE order. */
+static enum ExpandedLngString CharacterImport_ScanAppended(struct CharacterImportAppendedFiles *files, const char *work,
+    const struct CharacterImportRetailModels *retail, SDL_AtomicInt *cancel)
+{
+	if (!CharacterImport_Path(files->directory, work, "appended-models")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
+	if (!SDL_EnumerateDirectory(files->directory, CharacterImport_VisitAppended, files)) { return LNG_EXPANDED_IMPORT_READ_FOLDER_FAILED; }
+	qsort(files->models, files->count, sizeof(files->models[0]), CharacterImport_ComparePaths);
+	size_t kept = 0;
+	for (size_t i = 0; i < files->count; i++)
+	{
+		if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
+		struct CharacterImportAppendedModel *model = &files->models[i];
+		size_t size = 0;
+		unsigned char *bytes = SDL_LoadFile(model->path, &size);
+		char header[NATIVE_CHARACTER_MODEL_NAME_BYTES];
+		bool racer = bytes != NULL && size <= APPENDED_MODEL_MAX_BYTES && NativeCharacterModel_RacerNames(bytes, size, model->name, header);
+		SDL_free(bytes);
+		/* Podium poses are named "<racer>_podium"; the 16-byte field may cut the word short. */
+		model->detail = racer && SDL_strcasestr(model->name, "_podi") == NULL ? CharacterImport_HeaderDetail(header) : -1;
+		if (model->detail < 0 || !CharacterImport_ValidModel(model->path)) { continue; }
+		int isRetail = CharacterImport_IsRetailModel(retail, model->path, cancel);
+		if (isRetail < 0) { return SDL_GetAtomicInt(cancel) ? LNG_EXPANDED_PATCH_CANCELLED : LNG_EXPANDED_IMPORT_INVALID_FILES; }
+		if (isRetail == 0) { files->models[kept++] = *model; }
+	}
+	files->count = kept;
+	return LNG_TRACK_RESULT_OK;
+}
+
+/* The retail racer whose name the model's contains, longest first ("robotpolar" is polar's),
+   else the first racer. Review can change it. */
+static int CharacterImport_GuessBase(const struct NativeCharacterImport *batch, const char *name)
+{
+	int best = 0;
+	size_t bestLength = 0;
+	for (size_t slot = 0; slot < batch->slots; slot++)
+	{
+		struct NativeCharacterRetailSource source = {0};
+		size_t length = batch->retail((int)slot, &source) ? strlen(source.fileName) : 0;
+		if (length > bestLength && SDL_strcasestr(name, source.fileName) != NULL)
+		{
+			best = (int)slot;
+			bestLength = length;
+		}
+	}
+	return best;
+}
+
+/* Copies a group's first model of each detail into a package folder; false when it
+   cannot be written. */
+static bool CharacterImport_StageGroup(struct CharacterImportAppendedFiles *files, size_t first, const char *folder)
+{
+	char models[NATIVE_CHARACTER_PATH_BYTES];
+	if (!CharacterImport_Path(models, folder, "models") || !SDL_CreateDirectory(models)) { return false; }
+	bool staged[NATIVE_CHARACTER_RACER_DETAILS] = {false};
+	for (size_t i = first; i < files->count; i++)
+	{
+		struct CharacterImportAppendedModel *model = &files->models[i];
+		if (model->grouped || strcmp(model->name, files->models[first].name) != 0) { continue; }
+		model->grouped = true;
+		char file[32], target[NATIVE_CHARACTER_PATH_BYTES];
+		SDL_snprintf(file, sizeof(file), "%s.ctr", NativeCharacterLibrary_ModelKey(model->detail));
+		if (staged[model->detail]) { continue; }
+		if (!CharacterImport_Path(target, models, file) || !SDL_CopyFile(model->path, target)) { return false; }
+		staged[model->detail] = true;
+	}
+	return true;
+}
+
+enum ExpandedLngString NativeCharacterImport_DiscoverAppended(struct NativeCharacterImport *batch,
+    const char *work, SDL_AtomicInt *cancel)
+{
+	if (batch == NULL) { return LNG_EXPANDED_PATCH_READ_PREPARED_FAILED; }
+	struct CharacterImportAppendedFiles *files = calloc(1, sizeof(*files));
+	struct CharacterImportRetailModels retail;
+	enum ExpandedLngString error = LNG_EXPANDED_PATCH_READ_PREPARED_FAILED;
+	if (files != NULL && CharacterImport_PrepareRetailModels(&retail, batch, work, cancel))
+	{
+		error = CharacterImport_ScanAppended(files, work, &retail, cancel);
+		CharacterImport_FreeRetailModels(&retail);
+	}
+	else if (SDL_GetAtomicInt(cancel)) { error = LNG_EXPANDED_PATCH_CANCELLED; }
+	char groups[NATIVE_CHARACTER_PATH_BYTES];
+	if (error == LNG_TRACK_RESULT_OK && (!CharacterImport_Path(groups, work, "appended-characters") || !SDL_CreateDirectory(groups)))
+	{
+		error = LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
+	}
+	for (size_t i = 0; error == LNG_TRACK_RESULT_OK && i < files->count && batch->count < batch->slots; i++)
+	{
+		struct CharacterImportAppendedModel *model = &files->models[i];
+		char key[NATIVE_CHARACTER_TEXT_BYTES - 32], folder[NATIVE_CHARACTER_PATH_BYTES];
+		if (model->grouped) { continue; }
+		CharacterImport_Key(key, sizeof(key), model->name);
+		if (SDL_GetAtomicInt(cancel)) { error = LNG_EXPANDED_PATCH_CANCELLED; }
+		else if (key[0] == '\0' || !CharacterImport_Path(folder, groups, key) || !CharacterImport_StageGroup(files, i, folder))
+		{
+			error = LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
+		}
+		else
+		{
+			size_t added = batch->count;
+			error = CharacterImport_AddPackage(batch, work, folder, model->name, CharacterImport_GuessBase(batch, model->name), cancel);
+			if (batch->count > added)
+			{
+				batch->items[added].appended = true;
+				batch->items[added].entry = (int)model->entry;
+			}
+			/* A group that is not a loadable package is not a character. */
+			if (error == LNG_EXPANDED_IMPORT_MISSING_FILES || error == LNG_EXPANDED_IMPORT_INVALID_FILES ||
+			    error == LNG_EXPANDED_IMPORT_INVALID_METADATA_FILES) { error = LNG_TRACK_RESULT_OK; }
+		}
+	}
+	free(files);
+	return error;
 }
 
 static struct NativeCharacterMetadata *CharacterImport_BeginEdit(const struct NativeCharacterImport *batch, size_t index)
@@ -796,3 +972,4 @@ int NativeCharacterImport_Rollback(struct NativeCharacterImport *batch)
 }
 
 #include "native_character_import_resources.c"
+#include "native_character_import_textures.c"

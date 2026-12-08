@@ -46,6 +46,16 @@ enum ExpandedLngString NativeCharacterImport_Discover(struct NativeCharacterImpo
    names valid and at least one valid model in models/. */
 enum ExpandedLngString NativeCharacterImport_AddFolder(struct NativeCharacterImport *batch,
     const char *work, const char *source, const char *name, struct SDL_AtomicInt *cancel);
+/* Adds the racer models a patch appended to its BIGFILE, extracted as .ctr files into
+   work/appended-models. Models are grouped by name into one candidate each, and the
+   retail base is guessed from the name. Models equal to a retail one are ignored. Run
+   after the slot discovery and its resources, which only know retail slots. */
+enum ExpandedLngString NativeCharacterImport_DiscoverAppended(struct NativeCharacterImport *batch,
+    const char *work, struct SDL_AtomicInt *cancel);
+/* Repacks the textures of every candidate's racer models into the package, from the
+   patch's shared VRAM and the texture sets it appended. Run after all discovery. */
+enum ExpandedLngString NativeCharacterImport_CollectTextures(struct NativeCharacterImport *batch,
+    const char *work, struct SDL_AtomicInt *cancel);
 size_t NativeCharacterImport_Count(const struct NativeCharacterImport *batch);
 size_t NativeCharacterImport_IncludedCount(const struct NativeCharacterImport *batch);
 const struct NativeCharacterImportCandidate *NativeCharacterImport_Get(const struct NativeCharacterImport *batch, size_t index);

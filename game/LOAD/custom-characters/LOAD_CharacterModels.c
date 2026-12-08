@@ -1,7 +1,9 @@
 #include <common.h>
 #include <custom-characters/character_resources.h>
 #include <platform/custom-characters/native_character_model.h>
+#include <platform/custom-characters/native_character_textures.h>
 #include <platform/native_external_file.h>
+#include <platform/native_renderer_types.h>
 #include <platform/native_log.h>
 #include <platform/native_memory.h>
 #include <game/custom-characters/character_policy.h>
@@ -17,9 +19,15 @@ enum { LOAD_CHARACTER_MODEL_HOST_MAX_BYTES = 1024 * 1024 };
 // so with more entries than viewports the least recently used one is never shown.
 enum { LOAD_CHARACTER_PREVIEW_CACHE_COUNT = 2 * len(((struct GameTracker *)0)->pushBuffer) };
 
+// The extension and strip custom character textures use are the renderer's.
+CTR_STATIC_ASSERT(NATIVE_CHARACTER_TEXTURE_EXTENSION_BIT == TPAGE_EXTENSION_BIT);
+CTR_STATIC_ASSERT(NATIVE_CHARACTER_TEXTURE_BANK_Y == VRAM_EXTENSION_Y);
+
 struct LOAD_CharacterPreview
 {
 	char identity[NATIVE_CHARACTER_TEXT_BYTES];
+	char path[NATIVE_CHARACTER_PATH_BYTES];
+	bool textures;
 	void *buffer;
 	// NULL when the model could not be loaded: the retail base is shown instead.
 	struct Model *model;
@@ -31,12 +39,14 @@ static u32 s_characterPreviewClock;
 
 static void LOAD_ReleaseCharacterPreview(struct LOAD_CharacterPreview *preview)
 {
+	if (preview->textures) { NativeCharacterTextures_Release(preview->path); }
 	free(preview->buffer);
 	memset(preview, 0, sizeof(*preview));
 }
 
 void LOAD_ResetCharacterModelCache(void)
 {
+	NativeCharacterTextures_Reset();
 	memset(sdata->customDriverModels, 0, sizeof(sdata->customDriverModels));
 	LOAD_ResetModelFootprints();
 	Platform_ResetCharacterArena();
@@ -47,9 +57,17 @@ void LOAD_ResetCharacterModelCache(void)
 	s_characterPreviewClock = 0;
 }
 
-// Reads a validated model envelope into host memory. maxBytes bounds the file size.
-static void *LOAD_ReadCustomCharacterFile(const char *path, size_t maxBytes, size_t *size)
+static void LOAD_UploadCharacterTexels(int x, int y, int width, int height, const uint16_t *pixels)
 {
+	RECT16 rect = {(s16)x, (s16)y, (s16)width, (s16)height};
+	LoadImage(&rect, (void *)pixels);
+}
+
+// Reads a validated model envelope into host memory and gives it its textures, which a
+// caller that sets *textures must release with the path. maxBytes bounds the file size.
+static void *LOAD_ReadCustomCharacterFile(const char *path, size_t maxBytes, size_t *size, bool *textures)
+{
+	if (textures != NULL) { *textures = false; }
 	struct NativeExternalFile *file = NativeExternalFile_Open(path);
 	if (file == NULL)
 	{
@@ -71,6 +89,14 @@ static void *LOAD_ReadCustomCharacterFile(const char *path, size_t maxBytes, siz
 			free(bytes);
 			bytes = NULL;
 		}
+		enum NativeCharacterTexturesBind bound = bytes != NULL ?
+		    NativeCharacterTextures_Bind(path, bytes, *size, LOAD_UploadCharacterTexels) : NATIVE_CHARACTER_TEXTURES_NONE;
+		if (bound == NATIVE_CHARACTER_TEXTURES_FAILED)
+		{
+			free(bytes);
+			bytes = NULL;
+		}
+		else if (textures != NULL) { *textures = bound == NATIVE_CHARACTER_TEXTURES_BOUND; }
 		if (bytes == NULL) { Platform_LogWarn("[Custom Characters] Cannot load %s; using the retail base\n", path); }
 	}
 	NativeExternalFile_Close(file);
@@ -90,7 +116,7 @@ static struct Model *LOAD_RelocateCustomCharacterModel(char *buffer)
 static struct Model *LOAD_ReadCustomDriverModel(const char *path)
 {
 	size_t size;
-	void *temporary = LOAD_ReadCustomCharacterFile(path, LOAD_CHARACTER_MODEL_HOST_MAX_BYTES, &size);
+	void *temporary = LOAD_ReadCustomCharacterFile(path, LOAD_CHARACTER_MODEL_HOST_MAX_BYTES, &size, NULL);
 	if (temporary == NULL) { return NULL; }
 	char *buffer = Platform_CharacterArenaAlloc((int)size);
 	if (buffer != NULL)
@@ -323,7 +349,8 @@ static struct LOAD_CharacterPreview *LOAD_LoadCharacterPreview(const struct Char
 	snprintf(slot->identity, sizeof(slot->identity), "%s", request->identity);
 	size_t size;
 	// Previews hold the rest pose, which rebuilt animations leave unchanged.
-	slot->buffer = LOAD_ReadCustomCharacterFile(path, LOAD_CHARACTER_MODEL_HOST_MAX_BYTES, &size);
+	snprintf(slot->path, sizeof(slot->path), "%s", path);
+	slot->buffer = LOAD_ReadCustomCharacterFile(path, LOAD_CHARACTER_MODEL_HOST_MAX_BYTES, &size, &slot->textures);
 	if (slot->buffer != NULL) { slot->model = LOAD_RelocateCustomCharacterModel(slot->buffer); }
 	return slot;
 }
@@ -364,6 +391,7 @@ static struct
 	int baseID;
 	unsigned char animations[NATIVE_CHARACTER_ANIMATIONS];
 	bool animated;
+	bool textures;
 	void *buffer;
 	void *animationBuffer;
 	struct Model *model;
@@ -372,6 +400,7 @@ static struct
 
 void LOAD_ReleaseCharacterModelCandidate(void)
 {
+	if (s_characterModelCandidate.textures) { NativeCharacterTextures_Release(s_characterModelCandidate.path); }
 	free(s_characterModelCandidate.buffer);
 	free(s_characterModelCandidate.animationBuffer);
 	memset(&s_characterModelCandidate, 0, sizeof(s_characterModelCandidate));
@@ -398,7 +427,8 @@ struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *modelPath,
 		s_characterModelCandidate.animated = animations != NULL;
 		if (animations != NULL) { memcpy(s_characterModelCandidate.animations, animations, sizeof(s_characterModelCandidate.animations)); }
 		size_t size;
-		s_characterModelCandidate.buffer = LOAD_ReadCustomCharacterFile(modelPath, LOAD_CHARACTER_MODEL_HOST_MAX_BYTES, &size);
+		s_characterModelCandidate.buffer = LOAD_ReadCustomCharacterFile(modelPath, LOAD_CHARACTER_MODEL_HOST_MAX_BYTES, &size,
+		                                                                &s_characterModelCandidate.textures);
 		if (s_characterModelCandidate.buffer != NULL)
 		{
 			s_characterModelCandidate.model = LOAD_RelocateCustomCharacterModel(s_characterModelCandidate.buffer);

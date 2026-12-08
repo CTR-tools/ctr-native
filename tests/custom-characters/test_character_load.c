@@ -93,6 +93,14 @@ void *Platform_CharacterArenaAlloc(int size)
 
 void Platform_ResetCharacterArena(void) { s_arenaUsed = 0; }
 
+static int s_vramUploads;
+int LoadImage(RECT16 *rect, void *pixels)
+{
+	(void)rect; (void)pixels;
+	s_vramUploads++;
+	return 0;
+}
+
 void LOAD_RunPtrMap(char *origin, int *offsets, int count)
 {
 	s_relocations++;

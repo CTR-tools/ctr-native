@@ -116,6 +116,17 @@ copied; they default to the highest-quality imported variant, never to retail
 fallback, which review can still select explicitly. Changed variants with identical
 bytes are copied once and share that file.
 
+Racers appended to the BIGFILE use `NativeCharacterImport_DiscoverAppended`, after
+the slot detector. The content patch job writes every appended entry whose header
+`NativeCharacterModel_RacerNames` accepts to `work/appended-models`. Models are
+kept when their draw header name ends in `_hi`, `_med` or `_low`, the name is not
+a podium pose, they pass `NativeCharacterModel_Read` and equal no retail model.
+Files are grouped by model name (first file wins per detail) into a staged folder
+package that goes through the folder-package path, so identity is
+`folder:<key>:<hash>` and the candidate has no source slot. The base starts from the
+longest retail name contained in the model name. Their animations, voices and
+portraits depend on the patch's own code and are not read.
+
 Candidate identity is `xdelta:<key>:<hash>` and its package directory `<key>-<hash>`.
 The key is the custom short name, lowercased with each run of other characters
 replaced by `-`, or the slot name when the patch keeps the retail short name. The
@@ -445,8 +456,37 @@ checks every model before import and before each load, against what
 An invalid model fails the import with an error; at load time the racer falls back to
 the retail base. Commands address 256 stack entries, more than the PS1 scratchpad
 holds, so the native scratchpad extends past it (`include/render_bucket_scratch.h`).
-Validation keeps drawing in bounds; it does not make a model look right, such as one
-whose textures or palettes the patch changed in `packs/shared.vrm`.
+Validation keeps drawing in bounds; it does not make a model look right. Textures
+come from the package's own bundle, below.
+
+### Textures
+
+Racing models draw 4-bit textures from VRAM pages and palettes that retail loads once
+(`packs/shared.vrm`). A patch that retextures a character changes that VRAM, or has its
+own code upload rectangles into it, so the importer rebuilds what the patch's VRAM held
+for each candidate (`native_character_import_textures.c`, run by
+`NativeCharacterImport_CollectTextures` after all discovery):
+
+- A canvas is built from the patched `shared.vrm` and, for appended characters, from the
+  texture sets of the appended BIGFILE entries (`CTV1`: a count, then x, y, width, height,
+  offset and size of each rectangle). The content patch job extracts those entries to
+  `work/appended-textures/<entry>.ctv`. The set used is the one that lets the most
+  layouts resolve beyond the shared VRAM, the nearest after the model's entry on a tie.
+- A layout counts when its texel rectangle and palette are on the canvas. The character is
+  repacked when any counted layout reads words that differ from the unpatched canvas.
+- Counted layouts' rectangles are merged per source page, packed into as few 256x256 pages
+  as possible, and each layout gets the moved vertices, a local page and a local palette
+  index. Layouts of other color modes, or reading nothing known, are left alone.
+- `textures.ctx` (`native_character_textures.h`) holds the pages' pixels and the palettes;
+  the model files are rewritten once it is written.
+
+At load, `LOAD_ReadCustomCharacterFile` calls `NativeCharacterTextures_Bind` for each model
+file. Binding is per package: the first model assigns free pages of the VRAM extension and
+free palette slots of the bank's last page, uploads the pixels with `LoadImage`, and every model of the
+package then gets its layouts rewritten with the real page and palette. Previews and the
+review candidate release their bind; driver models are released with the character model
+cache at each level load (`NativeCharacterTextures_Reset`). Without free space, or with a
+damaged bundle, the model does not load and the racer uses the retail base.
 
 Karts without wheels (`driver->wheelSize == 0`) cast a ground shadow shaped like their model
 instead of the retail texture, which has wheels baked in: `LOAD_GetModelFootprint` measures the
