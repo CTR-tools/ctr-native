@@ -21,6 +21,10 @@
 #ifndef GAMEPADS
 #define GAMEPADS (g_gamepadsPtr)
 #endif
+#ifdef CTR_NATIVE
+// distToFinish as retail reads it through a null restart table: the halfword at 0x80000006.
+#define CTR_LOW_MEMORY_DIST_TO_FINISH 0x275a
+#endif
 #define GAME_LOADING_STAGE         (g_loadingStage)
 #define GAME_LANGUAGE_STRING_COUNT (numLngStrings)
 #define GAME_ADD_CONFIG_0          (g_loadingAddBitsConfig0)

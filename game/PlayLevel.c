@@ -25,6 +25,13 @@ enum PlayLevelConstants
 	PLAYLEVEL_BLASTED_DAMAGE = 2,
 };
 
+#ifdef CTR_NATIVE
+// Levels without a restart table make retail read this from low memory.
+#define PLAYLEVEL_FIRST_DIST_TO_FINISH(level) \
+	(((level)->ptr_restart_points != NULL) ? (level)->ptr_restart_points[0].distToFinish : CTR_LOW_MEMORY_DIST_TO_FINISH)
+#else
+#define PLAYLEVEL_FIRST_DIST_TO_FINISH(level) ((level)->ptr_restart_points[0].distToFinish)
+#endif
 
 void PlayLevel_UpdateLapStats(void)
 {
@@ -234,7 +241,7 @@ void PlayLevel_UpdateLapStats(void)
 				        (currDriver->distanceToFinish_checkpoint - ((s32)currDriver->distanceToFinish_curr)) <=
 
 				        // level's distance to finish
-				        (u32)((gGT->level1->ptr_restart_points[0].distToFinish >> 2) << 3)))
+				        (u32)((PLAYLEVEL_FIRST_DIST_TO_FINISH(gGT->level1) >> 2) << 3)))
 				{
 					// save distance for next frame
 					currDriver->distanceToFinish_checkpoint = currDriver->distanceToFinish_curr;

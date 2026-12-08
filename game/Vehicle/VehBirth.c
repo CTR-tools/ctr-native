@@ -468,8 +468,8 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 			if (tracker->level1->ptr_restart_points == NULL)
 			{
 				// NOTE(aalhendi): Retail does an unguarded low-address read here;
-				// native cannot dereference PS1 null-space for menu/hub-style LEVs.
-				driver->distanceToFinish_checkpoint = 0;
+				// native cannot dereference PS1 null-space for levels without a restart table.
+				driver->distanceToFinish_checkpoint = CTR_LOW_MEMORY_DIST_TO_FINISH << 3;
 			}
 			else
 #endif
