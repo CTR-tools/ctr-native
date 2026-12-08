@@ -785,29 +785,6 @@ extern char rb_nameBlowup[24];
 extern char rb_nameShockwave[28];
 extern char rb_nameBurstExplosion[28];
 
-struct OverlayRDATA_231
-{
-	// 0x800b2ae4
-	struct ParticleEmitter emSet_Missile[11];
-
-	// 0x800b2c70
-	u16 warpballParticleHeight[11];
-	u16 padding;
-
-	// 0x800b2c88
-	s16 warpballFadeScale[6][3];
-	s32 warpballFadeY[6];
-
-	// 0x800b2cc4
-	s16 maskPosArr[24];
-	s16 shieldGrowScale[8][2];
-	s16 shieldPopScale[11][2];
-	s16 shieldPulseScale[6][2];
-
-	// 0x800b2d58
-	struct ParticleEmitter emSet_PotionShatter[9];
-};
-
 struct OverlayDATA_231
 {
 	// 0x800b2e9c
@@ -821,7 +798,6 @@ struct OverlayDATA_231
 	struct WeaponSlot231 minePoolItem[50];
 };
 
-extern struct OverlayRDATA_231 R231;
 extern struct OverlayDATA_231 D231;
 
 #endif

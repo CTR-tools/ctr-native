@@ -5,7 +5,12 @@ SECTIONS
 	.overlay __overlay_load_address :
 	{
 		LONG(__overlay_id)
-		*(.RB_names)
+		*(.RB_names.prefix)
+		*(.RB_names.shatter)
+		*(.RB_names.explosion)
+		*(.RB_names.blowup)
+		*(.RB_names.shockwave)
+		*(.RB_names.burst)
 		*(.RB_MakeInstanceReflective)
 		*(.RB_Player_KillPlayer)
 		*(.RB_Player_ModifyWumpa)
@@ -66,7 +71,16 @@ SECTIONS
 		*RB_TNT.o(.rodata)
 		/* Retail's shared tables precede the mine pool and level behaviors. */
 		. = 0x70f4;
-		*R231.o(.data)
+		*(.data.emSet_Missile)
+		*(.data.rb_warpballParticleHeight)
+		. = ALIGN(4);
+		*(.data.rb_warpballFadeScale)
+		*(.data.rb_warpballFadeY)
+		*(.data.rb_maskPosition)
+		*(.data.rb_shieldGrowScale)
+		*(.data.rb_shieldPopScale)
+		*(.data.rb_shieldPulseScale)
+		*(.data.emSet_PotionShatter)
 		*D231.o(.bss)
 		*RB_Baron.o(.rodata)
 		*(.RB_Baron_ThTick)
@@ -177,7 +191,7 @@ SECTIONS
 		*(.data)
 		*(.sdata)
 	}
-	ASSERT(R231 == __overlay_load_address + 0x70f4, "231 shared table placement")
+	ASSERT(emSet_Missile == __overlay_load_address + 0x70f4, "231 shared table placement")
 	ASSERT(RB_MakeInstanceReflective == __overlay_load_address + 0xc0, "231 opening data extent")
 	ASSERT(D231 == __overlay_load_address + 0x74ac, "231 mine pool placement")
 	ASSERT(RB_Baron_ThTick == __overlay_load_address + 0x7730, "231 mine pool and Baron name extent")

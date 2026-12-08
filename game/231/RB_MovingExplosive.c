@@ -1,5 +1,59 @@
 #include <common.h>
 
+struct ParticleEmitter emSet_Missile[11] CTR_PSX_MATCH_SECTION(".data.emSet_Missile") = {
+    {
+        .flags = 1,
+        .initOffset = 0xc,
+        .InitTypes = {.FuncInit = {.particle_funcPtr = NULL, .particle_colorFlags = 0, .particle_lifespan = 5, .particle_Type = 1}},
+    },
+    {
+        .flags = 1,
+        .initOffset = 0,
+        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1}}},
+    },
+    {
+        .flags = 1,
+        .initOffset = 1,
+        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1}}},
+    },
+    {
+        .flags = 1,
+        .initOffset = 2,
+        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1}}},
+    },
+    {
+        .flags = 1,
+        .initOffset = 7,
+        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x8000}}},
+    },
+    {
+        .flags = 1,
+        .initOffset = 8,
+        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x8000}}},
+    },
+    {
+        .flags = 1,
+        .initOffset = 9,
+        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x8000}}},
+    },
+    {
+        .flags = 3,
+        .initOffset = 3,
+        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x2000, .velocity = 0x666}}},
+    },
+    {
+        .flags = 3,
+        .initOffset = 4,
+        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x1800, .velocity = 0x666}}},
+    },
+    {
+        .flags = 3,
+        .initOffset = 5,
+        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x1000, .velocity = 0x6cc}}},
+    },
+    {0},
+};
+
 static inline void RB_MovingExplosive_CollideAndExplode(struct Thread *hit, struct Thread *t, struct Instance *inst, struct TrackerWeapon *tw)
 {
 	((ThreadScratchCollideFunc)hit->funcThCollide)(hit, t, hit->funcThCollide, NULL);
@@ -186,7 +240,7 @@ void RB_MovingExplosive_ThTick(struct Thread *t)
 	if ((inst->model->id == DYNAMIC_ROCKET) && (GAME_TRACKER->numPlyrCurrGame < 2))
 	{
 		struct Particle *p;
-		p = Particle_Init(0, GAME_TRACKER->iconGroup[0], &R231.emSet_Missile[0]);
+		p = Particle_Init(0, GAME_TRACKER->iconGroup[0], &emSet_Missile[0]);
 
 		if (p != 0)
 		{

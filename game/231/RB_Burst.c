@@ -1,4 +1,6 @@
 #include <common.h>
+
+char rb_nameBurstExplosion[28] CTR_PSX_MATCH_SECTION(".RB_names.burst") = "explosion2";
 #include <ctr_gte_transfer.h>
 #include "RB_Effect.h"
 

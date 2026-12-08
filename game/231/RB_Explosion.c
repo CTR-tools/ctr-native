@@ -1,5 +1,20 @@
 #include <common.h>
 
+char rb_nameShatter[28] CTR_PSX_MATCH_SECTION(".RB_names.shatter") = "shatter1";
+char rb_nameExplosion[28] CTR_PSX_MATCH_SECTION(".RB_names.explosion") = "explosion1";
+
+static struct ParticleEmitter emSet_PotionShatter[9] CTR_PSX_MATCH_SECTION(".data.emSet_PotionShatter") = {
+    {.flags = 1, .initOffset = 0xc, .InitTypes = {.FuncInit = {.particle_colorFlags = 0xa1, .particle_lifespan = 20}}},
+    {.flags = 1, .initOffset = 0, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1}}}},
+    {.flags = 1, .initOffset = 2, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1}}}},
+    {.flags = 0x17, .initOffset = 1, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1, .velocity = 0xed8, .accel = -280}, .rngSeed = {.velocity = 400}}}},
+    {.flags = 1, .initOffset = 5, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x1000}}}},
+    {.flags = 1, .initOffset = 7, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1}}}},
+    {.flags = 1, .initOffset = 8, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0xc800}}}},
+    {.flags = 1, .initOffset = 9, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1}}}},
+    {0},
+};
+
 void RB_Explosion_ThTick(struct Thread *t)
 {
 	struct Instance *inst = t->inst;
@@ -56,7 +71,7 @@ void RB_Explosion_InitPotion(struct Instance *inst)
 		for (i = 0; i < 5; i++)
 		{
 			// Create instance in particle pool
-			p = Particle_Init(0, GAME_TRACKER->iconGroup[1], R231.emSet_PotionShatter);
+			p = Particle_Init(0, GAME_TRACKER->iconGroup[1], emSet_PotionShatter);
 
 			if (p == NULL)
 			{

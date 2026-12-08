@@ -1,20 +1,17 @@
 #include <common.h>
 
-#ifndef RB_SHIELD_POP_SCALE
-#define RB_SHIELD_POP_SCALE R231.shieldPopScale
-#endif
-
-#ifndef RB_MASK_POSITION
-#define RB_MASK_POSITION R231.maskPosArr
-#endif
-
-#ifndef RB_SHIELD_GROW_SCALE
-#define RB_SHIELD_GROW_SCALE R231.shieldGrowScale
-#endif
-
-#ifndef RB_SHIELD_PULSE_SCALE
-#define RB_SHIELD_PULSE_SCALE R231.shieldPulseScale
-#endif
+static s16 rb_maskPosition[24] CTR_PSX_MATCH_SECTION(".data.rb_maskPosition") = {
+    0, 0, -2, -4, -8, -12, -16, -19, -23, -27, -29, -31, -32, -31, -29, -27, -23, -19, -16, -12, -8, -4, -2, 0,
+};
+static s16 rb_shieldGrowScale[8][2] CTR_PSX_MATCH_SECTION(".data.rb_shieldGrowScale") = {
+    {977, 1835}, {1792, 2936}, {2205, 2095}, {2335, 1254}, {1884, 1612}, {1433, 1971}, {1612, 1881}, {1792, 1792},
+};
+static s16 rb_shieldPopScale[11][2] CTR_PSX_MATCH_SECTION(".data.rb_shieldPopScale") = {
+    {2150, 1612}, {2419, 1433}, {2508, 1344}, {2329, 1523}, {1792, 1792}, {1254, 2150}, {896, 2419}, {716, 2508}, {537, 2150}, {358, 1254}, {179, 537},
+};
+static s16 rb_shieldPulseScale[6][2] CTR_PSX_MATCH_SECTION(".data.rb_shieldPulseScale") = {
+    {1845, 1756}, {1899, 1720}, {1971, 1684}, {1899, 1720}, {1845, 1756}, {1792, 1792},
+};
 
 void RB_MaskWeapon_FadeAway(struct Thread *t)
 {
@@ -134,7 +131,7 @@ void RB_MaskWeapon_ThTick(struct Thread *maskTh)
 	maskInst->depthBiasSecondary = driverInst->depthBiasSecondary;
 
 	mhs->posOffset.x = CTR_MipsMulLo(CTR_MipsSll(MATH_Sin(mask->rot.y), 6) >> 12, mask->scale) >> 12;
-	mhs->posOffset.y = RB_MASK_POSITION[mask->maskBeamInst->animFrame] + 0x40;
+	mhs->posOffset.y = rb_maskPosition[mask->maskBeamInst->animFrame] + 0x40;
 	mhs->posOffset.z = CTR_MipsMulLo(CTR_MipsSll(MATH_Cos(mask->rot.y), 6) >> 12, mask->scale) >> 12;
 	mhs->rot.x = 0;
 	mhs->rot.y = mask->rot.y;
@@ -240,14 +237,14 @@ void RB_ShieldDark_ThTick_Pop(struct Thread *t)
 	if (sh->animFrame < 0xb)
 	{
 		// set scale
-		instDark->scale.x = RB_SHIELD_POP_SCALE[sh->animFrame][0];
-		instDark->scale.y = RB_SHIELD_POP_SCALE[sh->animFrame][1];
-		instDark->scale.z = RB_SHIELD_POP_SCALE[sh->animFrame][0];
+		instDark->scale.x = rb_shieldPopScale[sh->animFrame][0];
+		instDark->scale.y = rb_shieldPopScale[sh->animFrame][1];
+		instDark->scale.z = rb_shieldPopScale[sh->animFrame][0];
 
 		// set scale
-		sh->instColor->scale.x = RB_SHIELD_POP_SCALE[sh->animFrame][0];
-		sh->instColor->scale.y = RB_SHIELD_POP_SCALE[sh->animFrame][1];
-		sh->instColor->scale.z = RB_SHIELD_POP_SCALE[sh->animFrame][0];
+		sh->instColor->scale.x = rb_shieldPopScale[sh->animFrame][0];
+		sh->instColor->scale.y = rb_shieldPopScale[sh->animFrame][1];
+		sh->instColor->scale.z = rb_shieldPopScale[sh->animFrame][0];
 
 		// next frame
 		sh->animFrame += 1;
@@ -350,25 +347,25 @@ void RB_ShieldDark_ThTick_Grow(struct Thread *th)
 	// The highlight keeps its own scale during growth, then joins the shared pulse.
 	if (shield->animFrame < 8)
 	{
-		shieldInst->scale.x = RB_SHIELD_GROW_SCALE[shield->animFrame][0];
-		shieldInst->scale.y = RB_SHIELD_GROW_SCALE[shield->animFrame][1];
-		shieldInst->scale.z = RB_SHIELD_GROW_SCALE[shield->animFrame][0];
-		shield->instColor->scale.x = RB_SHIELD_GROW_SCALE[shield->animFrame][0];
-		shield->instColor->scale.y = RB_SHIELD_GROW_SCALE[shield->animFrame][1];
-		shield->instColor->scale.z = RB_SHIELD_GROW_SCALE[shield->animFrame][0];
+		shieldInst->scale.x = rb_shieldGrowScale[shield->animFrame][0];
+		shieldInst->scale.y = rb_shieldGrowScale[shield->animFrame][1];
+		shieldInst->scale.z = rb_shieldGrowScale[shield->animFrame][0];
+		shield->instColor->scale.x = rb_shieldGrowScale[shield->animFrame][0];
+		shield->instColor->scale.y = rb_shieldGrowScale[shield->animFrame][1];
+		shield->instColor->scale.z = rb_shieldGrowScale[shield->animFrame][0];
 		shield->animFrame++;
 	}
 	else
 	{
-		shieldInst->scale.x = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][0];
-		shieldInst->scale.y = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][1];
-		shieldInst->scale.z = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][0];
-		shield->instColor->scale.x = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][0];
-		shield->instColor->scale.y = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][1];
-		shield->instColor->scale.z = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][0];
-		shield->instHighlight->scale.x = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][0];
-		shield->instHighlight->scale.y = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][1];
-		shield->instHighlight->scale.z = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][0];
+		shieldInst->scale.x = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][0];
+		shieldInst->scale.y = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][1];
+		shieldInst->scale.z = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][0];
+		shield->instColor->scale.x = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][0];
+		shield->instColor->scale.y = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][1];
+		shield->instColor->scale.z = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][0];
+		shield->instHighlight->scale.x = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][0];
+		shield->instHighlight->scale.y = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][1];
+		shield->instHighlight->scale.z = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][0];
 	}
 
 	if (!(shield->flags & SHIELD_FLAG_BLUE))

@@ -1,5 +1,12 @@
 #include <common.h>
 
+// NOTE(aalhendi): Short-name reads span the following buffer; preserve their shared
+// backing storage. The longer buffers have independent addresses in retail code.
+char rb_namePrefix[52] CTR_PSX_MATCH_SECTION(".RB_names.prefix") = "nitro\0\0\0"
+                                                                   "tnt1\0\0\0\0"
+                                                                   "shieldbomb\0\0"
+                                                                   "cloud1";
+
 void RB_GenericMine_LInB(struct Instance *inst)
 {
 	struct Thread *t;
