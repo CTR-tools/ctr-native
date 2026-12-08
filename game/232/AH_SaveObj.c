@@ -228,7 +228,7 @@ void AH_SaveObj_LInB(struct Instance *savInst)
 	{
 		struct Thread *t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct SaveObj), NONE, SMALL, STATIC),
 
-		                                        AH_SaveObj_ThTick, AH_SAVE_OBJECT_NAME, 0);
+		                                        AH_SaveObj_ThTick, "saveobj", 0);
 
 		savInst->thread = t;
 
@@ -251,7 +251,7 @@ void AH_SaveObj_LInB(struct Instance *savInst)
 			if (GAME_TRACKER->level1->numSpawnType2_PosRot != 0)
 			{
 				SVec3 rot;
-				struct Instance *inst = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_SCAN], AH_SCAN_NAME, t);
+				struct Instance *inst = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_SCAN], "scan", t);
 				save->inst = inst;
 
 				// NOTE(aalhendi): Native low-RAM audit candidate only. Retail

@@ -338,7 +338,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			translation->x = SelectProfile_UI_ConvertX(instPosX, AH_PAUSE_UI_COORD_SCALE);
 			translation->y = SelectProfile_UI_ConvertY(instPosY + AH_PAUSE_TOKEN_TOTAL_ICON_Y, AH_PAUSE_UI_COORD_SCALE);
 			SelectProfile_PrintInteger(totals[i], (s16)(instPosX + AH_PAUSE_TOKEN_TOTAL_NUMBER_X), instPosY + AH_PAUSE_TOKEN_TOTAL_NUMBER_Y, 0, 0);
-			DecalFont_DrawLine(AH_PAUSE_X_GLYPH, instPosX + AH_PAUSE_TOKEN_TOTAL_X_GLYPH_X, instPosY + AH_PAUSE_TOKEN_TOTAL_X_GLYPH_Y, FONT_SMALL, 0);
+			DecalFont_DrawLine("X", instPosX + AH_PAUSE_TOKEN_TOTAL_X_GLYPH_X, instPosY + AH_PAUSE_TOKEN_TOTAL_X_GLYPH_Y, FONT_SMALL, 0);
 		}
 		break;
 	}
@@ -367,9 +367,9 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			translation->x = SelectProfile_UI_ConvertX(instPosX, AH_PAUSE_UI_COORD_SCALE);
 			translation->y = SelectProfile_UI_ConvertY(AH_PAUSE_RELIC_TOTAL_Y, AH_PAUSE_UI_COORD_SCALE);
 			SelectProfile_PrintInteger(totals[i], (s16)(instPosX + AH_PAUSE_RELIC_TOTAL_NUMBER_X), AH_PAUSE_RELIC_TOTAL_Y, 0, 0);
-			DecalFont_DrawLine(AH_PAUSE_X_GLYPH, instPosX + AH_PAUSE_RELIC_TOTAL_X_GLYPH_X, AH_PAUSE_RELIC_TOTAL_X_GLYPH_Y, FONT_SMALL, 0);
+			DecalFont_DrawLine("X", instPosX + AH_PAUSE_RELIC_TOTAL_X_GLYPH_X, AH_PAUSE_RELIC_TOTAL_X_GLYPH_Y, FONT_SMALL, 0);
 		}
-		sprintf(totalString, AH_PAUSE_TOTAL_FORMAT, lngStrings[LNG_TOTAL], totals[0] + totals[1] + totals[2]);
+		sprintf(totalString, "%s %d", lngStrings[LNG_TOTAL], totals[0] + totals[1] + totals[2]);
 		DecalFont_DrawLine(totalString, savedPosX + AH_PAUSE_TITLE_CENTER_X, AH_PAUSE_TOTAL_TEXT_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 		break;
 	}
@@ -473,7 +473,7 @@ void AH_Pause_Update(void)
 		// 0 = no relation to param4
 		// 0x300 = SmallStackPool
 		// 0xd = "other" thread bucket
-		t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(0, NONE, SMALL, OTHER), 0, AH_PAUSE_THREAD_NAME, 0);
+		t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(0, NONE, SMALL, OTHER), 0, "PAUSE", 0);
 
 		ptrPauseObject = &AH_PAUSE_STORAGE;
 		AH_PAUSE_OBJECT = ptrPauseObject;
@@ -485,7 +485,7 @@ void AH_Pause_Update(void)
 			for (i = 0; i < AH_PAUSE_MEMBER_COUNT; i++, member++)
 			{
 				struct InstDrawPerPlayer *idpp;
-				struct Instance *inst = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_GEM], AH_PAUSE_INSTANCE_NAME, t);
+				struct Instance *inst = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_GEM], "pause", t);
 
 				member->inst = inst;
 

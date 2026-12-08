@@ -15,12 +15,8 @@
 #define AH_PAUSE_PREVIOUS_PAGE     ah_pausePreviousPage
 #define AH_PAUSE_CURRENT_PAGE      ah_pauseCurrentPage
 #define AH_PAUSE_FLIP_DIRECTION    ah_pauseFlipDirection
-#define AH_PAUSE_THREAD_NAME       ah_pauseThreadName
-#define AH_PAUSE_INSTANCE_NAME     ah_pauseInstanceName
-#define AH_PAUSE_TOTAL_FORMAT      ah_pauseTotalFormat
 #define AH_PAUSE_PAGES             ah_pausePages
 #define AH_PAUSE_ICONS             ah_pauseIcons
-#define AH_PAUSE_X_GLYPH           ah_pauseXGlyph
 #define AH_COLOR_POINTERS          ah_colorPointers
 #define AH_DECALHUD_ARROW_2D       ah_decalHudArrow2D
 #define AH_DECALHUD_DRAW_POLY_GT4  ah_decalHudDrawPolyGT4
@@ -38,14 +34,8 @@
 #define AH_MASK_HINT_ROTATIONS     ah_maskHintRotations
 #define AH_SAVE_MENU               ah_saveMenu
 #define AH_SAVE_CAMERA_ROT         ah_saveCameraRot
-#define AH_SAVE_OBJECT_NAME        ah_saveObjectName
-#define AH_SCAN_NAME               ah_scanName
-#define AH_GARAGE_NAME             ah_garageName
-#define AH_GARAGE_TOP_NAME         ah_garageTopName
 #define AH_HUB_TRACK_IDS           ah_hubTrackIDs
 #define AH_BOSS_REWARDS            ah_bossRewards
-#define AH_DOOR_NAME               ah_doorName
-#define AH_KEY_NAME                ah_keyName
 #define AH_MAP_ARROW_DRAWN         ah_mapArrowDrawn
 #define AH_MASK_CAM_POS_START      ah_maskCamPosStart
 #define AH_MASK_CAM_ROT_START      ah_maskCamRotStart
@@ -74,7 +64,6 @@
 #define AH_WARP_LIGHT_GEM          ah_warpLightGem
 #define AH_WARP_LIGHT_RELIC        ah_warpLightRelic
 #define AH_WARP_LIGHT_TOKEN        ah_warpLightToken
-#define AH_WARP_BATTLE_OFFSETS     ah_warpBattleOffsets
 #define AH_WARP_NEAREST_ID         ah_warpNearestID
 #define AH_WARP_MENU               ah_warpMenu
 #define AH_WARP_BATTLE_TIMES       ah_warpBattleTimes
@@ -89,7 +78,6 @@ extern __typeof__(D232.keysNeededByHub) ah_hubRequiredKeys asm("D232+160");
 extern __typeof__(D232.lightDirGem) ah_warpLightGem asm("D232");
 extern __typeof__(D232.lightDirRelic) ah_warpLightRelic asm("D232+32");
 extern __typeof__(D232.lightDirToken) ah_warpLightToken asm("D232+64");
-extern __typeof__(R232.battleTrackPurpleTokenOffset) ah_warpBattleOffsets asm("R232");
 extern __typeof__(D232.levelID) ah_warpNearestID asm("D232+170");
 extern __typeof__(D232.menuTokenRelic) ah_warpMenu asm("D232+116");
 extern __typeof__(D232.battleCrystalEventTime) ah_warpBattleTimes asm("D232+172");
@@ -108,12 +96,8 @@ extern __typeof__(D232.pausePageTimer) ah_pauseTimer asm("D232+1906");
 extern __typeof__(D232.pausePagePrev) ah_pausePreviousPage asm("D232+1908");
 extern __typeof__(D232.pausePageCurr) ah_pauseCurrentPage asm("D232+1910");
 extern __typeof__(D232.pausePageDir_dup) ah_pauseFlipDirection asm("D232+1912");
-extern __typeof__(R232.s_PAUSE) ah_pauseThreadName asm("R232+144");
-extern __typeof__(R232.s_pause) ah_pauseInstanceName asm("R232+152");
-extern __typeof__(R232.s_format) ah_pauseTotalFormat asm("R232+136");
 extern __typeof__(D232.advPausePages) ah_pausePages asm("D232+588");
 extern __typeof__(D232.advPauseInst) ah_pauseIcons asm("D232+644");
-extern __typeof__(R232.s_x) ah_pauseXGlyph asm("R232+132");
 extern u32 *ah_colorPointers[NUM_COLORS] asm("g_ptrColor");
 extern void ah_decalHudArrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2, Color color3,
                                s32 transparency, s32 scale, u16 rotation) asm("DecalHUD_Arrow2D");
@@ -133,14 +117,8 @@ extern __typeof__(D232.maskHintOffsets.pos) ah_maskHintPositions asm("D232+1060"
 extern __typeof__(D232.maskHintOffsets.rot) ah_maskHintRotations asm("D232+1072");
 extern __typeof__(menuGreenLoadSave) ah_saveMenu asm("menuGreenLoadSave");
 extern __typeof__(D232.saveObjCameraOffset) ah_saveCameraRot asm("D232+200");
-extern __typeof__(R232.s_saveobj) ah_saveObjectName asm("R232+60");
-extern __typeof__(R232.s_scan) ah_scanName asm("R232+68");
-extern __typeof__(R232.s_garage) ah_garageName asm("R232+40");
-extern __typeof__(R232.s_garagetop) ah_garageTopName asm("R232+48");
 extern s16 ah_hubTrackIDs[16] asm("advHubTrackIDs");
 extern s16 ah_bossRewards[6] asm("BeatBossPrize");
-extern __typeof__(R232.s_door) ah_doorName asm("R232+104");
-extern __typeof__(R232.s_key) ah_keyName asm("R232+76");
 extern __typeof__(D232.mapPriorityArrowDrawn) ah_mapArrowDrawn asm("D232+2196");
 extern __typeof__(D232.maskCamPosStart) ah_maskCamPosStart asm("D232+1924");
 extern __typeof__(D232.maskCamRotStart) ah_maskCamRotStart asm("D232+1932");

@@ -1473,8 +1473,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 	else if ((u16)(warppadObj->levelID - AH_WP_ID_FIRST_BATTLE_TRACK) < 2 || warppadObj->levelID == AH_WP_ID_SKULL_ROCK ||
 	         warppadObj->levelID == AH_WP_ID_ROCKY_ROAD)
 	{
-		s16 battleOffsets[7];
-		memcpy(battleOffsets, AH_WARP_BATTLE_OFFSETS, sizeof(battleOffsets));
+		s16 battleOffsets[7] = {3, 1, -1, 0, -1, 2, -1};
 		t->modelIndex = AH_WP_VISUAL_COMPLETE;
 		if (!CHECK_ADV_BIT(advProgress.rewards, battleOffsets[warppadObj->levelID - AH_WP_ID_FIRST_BATTLE_TRACK] + ADV_REWARD_FIRST_PURPLE_TOKEN))
 		{

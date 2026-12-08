@@ -1130,9 +1130,6 @@
         "tools/matching/overlays/232/retail_symbols.h"
       ],
       "linker_script": "tools/matching/overlays/232/overlay.ld",
-      "linker_flags": [
-        "--no-check-sections"
-      ],
       "output_section": ".overlay",
       "overlay_id": 18,
       "compiler_flags": [

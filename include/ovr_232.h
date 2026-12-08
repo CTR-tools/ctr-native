@@ -474,46 +474,6 @@ CTR_STATIC_ASSERT(sizeof(struct AHMaskHintOffsets) == 0x18);
 CTR_STATIC_ASSERT(offsetof(struct AHMaskHintOffsets, pos) == 0x0);
 CTR_STATIC_ASSERT(offsetof(struct AHMaskHintOffsets, rot) == 0xc);
 
-struct OverlayRDATA_232
-{
-	// 0x800aba3c
-	s16 battleTrackPurpleTokenOffset[8];
-
-	// 0x800aba4c
-	s16 bossRaceLevelIDs[6];
-
-	// 0x800aba58
-	s16 bossCharacterIDs[6];
-
-	// 0x800aba64
-	char s_garage[8];
-	char s_garagetop[0xc];
-	char s_saveobj[8];
-	char s_scan[8];
-	char s_key[4];
-
-	// 0x800aba8c
-	s16 doorKeyShrinkScale[0xc];
-
-	// 0x800abaa4
-	char s_door[8];
-
-	// 0x800abaac
-	u32 warppadColorJumpTable[AH_WP_VISUAL_COUNT];
-
-	// 0x800abac0
-	char s_x[4];
-
-	// 0x800abac4
-	char s_format[8];
-
-	// 0x800abacc
-	char s_PAUSE[8];
-
-	// 0x800abad4
-	char s_pause[8];
-};
-
 struct OverlayDATA_232
 {
 	// 800b4ddc (5 light directions plus padding)
@@ -747,7 +707,6 @@ CTR_STATIC_ASSERT(OFFSETOF_D232(maskWarppadBoolInterrupt) == 0x800b5574);
 CTR_STATIC_ASSERT(OFFSETOF_D232(ptrPauseObject) == 0x800b5578);
 CTR_STATIC_ASSERT(OFFSETOF_D232(pauseObject) == 0x800b557c);
 
-extern struct OverlayRDATA_232 R232;
 extern struct OverlayDATA_232 D232;
 
 #define AH_BOSS_RACE_LEVELS       OXIDE_STATION, ROO_TUBES, PAPU_PYRAMID, DRAGON_MINES, HOT_AIR_SKYWAY
@@ -772,12 +731,8 @@ extern struct OverlayDATA_232 D232;
 #define AH_PAUSE_PREVIOUS_PAGE     D232.pausePagePrev
 #define AH_PAUSE_CURRENT_PAGE      D232.pausePageCurr
 #define AH_PAUSE_FLIP_DIRECTION    D232.pausePageDir_dup
-#define AH_PAUSE_THREAD_NAME       R232.s_PAUSE
-#define AH_PAUSE_INSTANCE_NAME     R232.s_pause
-#define AH_PAUSE_TOTAL_FORMAT      R232.s_format
 #define AH_PAUSE_PAGES             D232.advPausePages
 #define AH_PAUSE_ICONS             D232.advPauseInst
-#define AH_PAUSE_X_GLYPH           R232.s_x
 #define AH_COLOR_POINTERS          g_ptrColor
 #define AH_TRIG_TABLE              g_trigApprox
 #define AH_ARROW_PRIM_OFFSETS      D232.hubArrowPrimOffset
@@ -793,14 +748,8 @@ extern struct OverlayDATA_232 D232;
 #define AH_MASK_HINT_ROTATIONS     D232.maskHintOffsets.rot
 #define AH_SAVE_MENU               menuGreenLoadSave
 #define AH_SAVE_CAMERA_ROT         D232.saveObjCameraOffset
-#define AH_SAVE_OBJECT_NAME        R232.s_saveobj
-#define AH_SCAN_NAME               R232.s_scan
-#define AH_GARAGE_NAME             R232.s_garage
-#define AH_GARAGE_TOP_NAME         R232.s_garagetop
 #define AH_HUB_TRACK_IDS           advHubTrackIDs
 #define AH_BOSS_REWARDS            BeatBossPrize
-#define AH_DOOR_NAME               R232.s_door
-#define AH_KEY_NAME                R232.s_key
 #define AH_MAP_ARROW_DRAWN         D232.mapPriorityArrowDrawn
 #define AH_MASK_CAM_POS_START      D232.maskCamPosStart
 #define AH_MASK_CAM_ROT_START      D232.maskCamRotStart
@@ -829,7 +778,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_WARP_LIGHT_GEM          D232.lightDirGem
 #define AH_WARP_LIGHT_RELIC        D232.lightDirRelic
 #define AH_WARP_LIGHT_TOKEN        D232.lightDirToken
-#define AH_WARP_BATTLE_OFFSETS     R232.battleTrackPurpleTokenOffset
 #define AH_WARP_NEAREST_ID         D232.levelID
 #define AH_WARP_MENU               D232.menuTokenRelic
 #define AH_WARP_BATTLE_TIMES       D232.battleCrystalEventTime

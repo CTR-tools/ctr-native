@@ -380,7 +380,7 @@ void AH_Garage_LInB(struct Instance *inst)
 	t = inst->thread = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct BossGarageDoor), NONE, SMALL, STATIC),
 
 	                                        AH_Garage_ThTick, // behavior
-	                                        AH_GARAGE_NAME,   // debug name
+	                                        "garage",         // debug name
 	                                        0                 // thread relative
 	);
 
@@ -401,7 +401,7 @@ void AH_Garage_LInB(struct Instance *inst)
 	{
 		// make a "garagetop" to make door appear to roll up
 
-		garageTop = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_GARAGETOP], AH_GARAGE_TOP_NAME, t);
+		garageTop = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_GARAGETOP], "garagetop", t);
 
 		garage->garageTopInst = garageTop;
 		garageTop->matrix = inst->matrix;

@@ -201,7 +201,7 @@ void AH_Door_ThTick(struct Thread *t)
 					{
 						for (i = 0; i < numKeys; i++)
 						{
-							door->keyInst[i] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_KEY], AH_KEY_NAME, t);
+							door->keyInst[i] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_KEY], "key", t);
 							door->keyInst[i]->colorRGBA = INST_COLOR_KEY;
 
 							door->keyInst[i]->flags |= USE_SPECULAR_LIGHT;
@@ -428,7 +428,7 @@ void AH_Door_LInB(struct Instance *inst)
 	if (t != NULL)
 		return;
 
-	t = inst->thread = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct WoodDoor), NONE, SMALL, STATIC), AH_Door_ThTick, AH_DOOR_NAME, 0);
+	t = inst->thread = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct WoodDoor), NONE, SMALL, STATIC), AH_Door_ThTick, "door", 0);
 	if (t == NULL)
 		return;
 
@@ -463,21 +463,21 @@ void AH_Door_LInB(struct Instance *inst)
 	if (levelID == GLACIER_PARK)
 	{
 		// Two key holes.
-		door->otherDoor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_DOOR3], AH_DOOR_NAME, t);
+		door->otherDoor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_DOOR3], "door", t);
 	}
 	else if (levelID == N_SANITY_BEACH && door->doorID == AH_DOOR_BEACH_TO_GEMSTONE_VALLEY)
 	{
 		// No key holes.
 		model = GAME_TRACKER->modelPtr[STATIC_DOOR2];
 		if (model != NULL)
-			door->otherDoor = INSTANCE_Birth3D(model, AH_DOOR_NAME, t);
+			door->otherDoor = INSTANCE_Birth3D(model, "door", t);
 		else
 			door->otherDoor = NULL;
 	}
 	else
 	{
 		// One key hole.
-		door->otherDoor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_DOOR], AH_DOOR_NAME, t);
+		door->otherDoor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_DOOR], "door", t);
 	}
 
 	door->otherDoor->flags |= SPLIT_SPECIAL | REVERSE_CULL_DIRECTION;
