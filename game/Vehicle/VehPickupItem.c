@@ -346,6 +346,27 @@ struct MaskHeadWeapon *VehPickupItem_MaskUseWeapon(struct Driver *driver, b32 bo
 	return maskObj;
 }
 
+#ifdef CTR_NATIVE
+// NOTE(aalhendi): Retail indexes pushBuffer[driverID] for all 8 drivers even
+// though pushBuffer only has 4 entries, spilling into GameTracker::DecalMP for
+// drivers 4-7. Read the same GameTracker byte offset without array-bounds UB.
+static inline s16 VehPickupItem_MissileViewExtent(const struct GameTracker *tracker, u8 driverID, size_t rectMemberOffset)
+{
+	const size_t byteOffset =
+	    offsetof(struct GameTracker, pushBuffer) + (size_t)driverID * sizeof(struct PushBuffer) + offsetof(struct PushBuffer, rect) + rectMemberOffset;
+	s16 value;
+
+	memcpy(&value, (const u8 *)tracker + byteOffset, sizeof(value));
+	return value;
+}
+
+#define VEH_MISSILE_VIEW_WIDTH(tracker, driverID)  VehPickupItem_MissileViewExtent((tracker), (driverID), offsetof(RECT, w))
+#define VEH_MISSILE_VIEW_HEIGHT(tracker, driverID) VehPickupItem_MissileViewExtent((tracker), (driverID), offsetof(RECT, h))
+#else
+#define VEH_MISSILE_VIEW_WIDTH(tracker, driverID)  ((tracker)->pushBuffer[(driverID)].rect.w)
+#define VEH_MISSILE_VIEW_HEIGHT(tracker, driverID) ((tracker)->pushBuffer[(driverID)].rect.h)
+#endif
+
 struct Driver *VehPickupItem_MissileGetTargetDriver(struct Driver *driver)
 {
 	SVec3 rotation;
@@ -468,32 +489,33 @@ struct Driver *VehPickupItem_MissileGetTargetDriver(struct Driver *driver)
 			continue;
 		}
 
-		screenX = (s16)projection.screenPosition;
-		if (screenX < MISSILE_TARGET_SCREEN_LEFT)
-		{
-			continue;
-		}
-		if (screenX >= GAME_TRACKER->pushBuffer[driver->driverID].rect.w - MISSILE_TARGET_SCREEN_RIGHT_MARGIN)
-		{
-			continue;
-		}
-
 #ifdef CTR_NATIVE
-		// Retail reads past its four views for drivers 4-7. Driver 5's view height is
-		// the high half of DecalMP[1].inst: zero or a negative PS1 address, so it never
-		// finds a target. A host pointer's high half can be positive.
+		// NOTE(aalhendi): Retail reads past pushBuffer[4] for drivers 4-7.
+		// Driver 5's view height lands on the high half of DecalMP[1].inst
+		// (NULL or negative 0x80xxxxxx on PS1), so it never locks onto a target.
+		// Skip before reading either half of the host pointer on native.
 		if (driver->driverID == 5)
 		{
 			continue;
 		}
 #endif
 
+		screenX = (s16)projection.screenPosition;
+		if (screenX < MISSILE_TARGET_SCREEN_LEFT)
+		{
+			continue;
+		}
+		if (screenX >= VEH_MISSILE_VIEW_WIDTH(GAME_TRACKER, driver->driverID) - MISSILE_TARGET_SCREEN_RIGHT_MARGIN)
+		{
+			continue;
+		}
+
 		screenY = (s16)CTR_ReadU16LE((const u8 *)screenPositionPtr + sizeof(u16));
 		if (screenY < MISSILE_TARGET_SCREEN_TOP)
 		{
 			continue;
 		}
-		if (screenY >= GAME_TRACKER->pushBuffer[driver->driverID].rect.h - MISSILE_TARGET_SCREEN_BOTTOM_MARGIN)
+		if (screenY >= VEH_MISSILE_VIEW_HEIGHT(GAME_TRACKER, driver->driverID) - MISSILE_TARGET_SCREEN_BOTTOM_MARGIN)
 		{
 			continue;
 		}
