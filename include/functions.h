@@ -945,6 +945,7 @@ b32 MM_CustomCharacters_Update(struct RectMenu *menu, struct GamepadBuffer *pad,
 void MM_ContentImport_OpenPatch(void);
 int MM_ContentImport_Update(u32 buttons);
 const char *MM_ContentImport_Message(void);
+bool MM_ContentImport_DrawLog(struct GameTracker *gGT, uint32_t *ot);
 b32 MM_ConfigMenu_IsActive(void);
 void MM_MenuProc_Audio(struct RectMenu *menu);
 void MM_AudioConfig_Leave(void);

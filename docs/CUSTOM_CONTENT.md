@@ -51,10 +51,18 @@ commit and poll API shared by both imports; `xdelta/content_xdelta_job.c` and
 `platform/custom-content/xdelta/xdelta_attempts.c` is the one place that orders the
 attempts. Track attempts: named levels, loader tables, appended entries. Character
 attempts: retail slots, short voices, appended entries, then portraits and voice lines
-and textures. Each is logged as found (it added candidates), not applicable (it
-recognized nothing) or failed (the run stops with its error). Folder imports live
+and textures. Each is logged as found (it produced something), not applicable (it
+recognized nothing) or failed (the run stops with its error). The searches count
+the candidates they add; the steps that complete them count the candidates that gained
+short voices, portraits or voice lines, or textures. Folder imports live
 in the `folder/` directories beside the `xdelta/` ones and share only the review and
 publication code.
+
+The job keeps a log of its stages and attempts (`NativeContentImport_Log*`): each line is a
+text key, limited to one small-font row, and the number it reports as `{count}`.
+While the patch is processed the menu lists the lines in order with the newest
+highlighted. When the job ends without being cancelled, the list stays open to scroll
+and a prompt asks for X before the review, or the error, is shown.
 
 The disc is extracted once, then the track detector and
 `platform/custom-characters/native_character_import.c` run in that order. Zero

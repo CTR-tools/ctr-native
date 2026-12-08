@@ -51,6 +51,11 @@ int NativeContentImport_ReviewCommitStart(void);
 struct NativeTrackRegistry *NativeContentImport_TakeRegistry(void);
 int NativeContentImport_ReviewDiscard(void);
 int NativeContentImport_ReviewDiscardStart(void);
+/* The lines the import has logged, oldest first: a message and the number it reports,
+   which the message shows as {count} when it has one. */
+size_t NativeContentImport_LogCount(void);
+enum ExpandedLngString NativeContentImport_LogMessage(size_t index);
+int NativeContentImport_LogValue(size_t index);
 int NativeContentImport_Poll(void); /* 0 running, 1 success, -1 failure/cancel */
 enum ExpandedLngString NativeContentImport_Message(void);
 int NativeContentImport_ResultCount(void);

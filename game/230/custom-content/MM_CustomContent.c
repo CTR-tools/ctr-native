@@ -587,7 +587,7 @@ b32 MM_CustomContent_Update(struct RectMenu *menu)
 		struct CharacterImportReviewView characterView;
 		if (MM_TrackImport_GetReview(&view)) { CustomTracks_DrawImportReview(&view, gGT, ot); }
 		else if (MM_ContentImport_GetCharacterReview(&characterView)) { ContentImport_DrawCharacters(&characterView, gGT, ot); }
-		else { FullScreenMenu_DrawMessage(LANG_GetString(LNG_EXPANDED_CONTENT_IMPORT_TITLE), MM_ContentImport_Message(), gGT, ot); }
+		else if (!MM_ContentImport_DrawLog(gGT, ot)) { FullScreenMenu_DrawMessage(LANG_GetString(LNG_EXPANDED_CONTENT_IMPORT_TITLE), MM_ContentImport_Message(), gGT, ot); }
 		return true;
 	}
 	if (s_customContentPage == CUSTOM_CONTENT_REFRESH_RESULT)

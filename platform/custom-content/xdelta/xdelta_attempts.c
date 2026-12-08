@@ -16,11 +16,15 @@ struct XdeltaRun
 
 enum XdeltaOutcome { XDELTA_NOT_APPLICABLE, XDELTA_FOUND, XDELTA_FAILED };
 
+/* count measures what the attempt produces: candidates for the ones that find them, the
+   candidates holding a resource for the steps that complete them. */
 struct XdeltaAttempt
 {
 	const char *name;
+	enum ExpandedLngString label;
 	enum ExpandedLngString (*run)(struct XdeltaRun *run);
 	bool needsNamed;
+	size_t (*count)(const struct XdeltaRun *run);
 };
 
 static const char *XdeltaOutcome_Name(enum XdeltaOutcome outcome)
@@ -32,17 +36,57 @@ static const char *XdeltaOutcome_Name(enum XdeltaOutcome outcome)
 static size_t XdeltaRun_TrackCount(const struct XdeltaRun *run) { return (size_t)*run->trackCount; }
 static size_t XdeltaRun_CharacterCount(const struct XdeltaRun *run) { return NativeCharacterImport_Count(run->job->characters); }
 
+static bool XdeltaCharacter_HasShortVoice(const struct NativeCharacterMetadata *metadata)
+{
+	for (size_t i = 0; i < NATIVE_CHARACTER_SHORT_VOICES; i++)
+	{
+		if (metadata->shortVoices[i][0] != '\0') { return true; }
+	}
+	return false;
+}
+
+static bool XdeltaCharacter_HasPortraitOrVoiceLine(const struct NativeCharacterMetadata *metadata)
+{
+	for (size_t i = 0; i < NATIVE_CHARACTER_XA_VOICES; i++)
+	{
+		if (metadata->xaVoices[i][0] != '\0') { return true; }
+	}
+	return metadata->iconPixels[0] != '\0';
+}
+
+static bool XdeltaCharacter_HasTextures(const struct NativeCharacterMetadata *metadata)
+{
+	char path[PATCH_PATH_BYTES];
+	SDL_PathInfo info;
+	return ContentImport_Path(path, metadata->directory, NATIVE_CHARACTER_TEXTURES_FILE) && SDL_GetPathInfo(path, &info);
+}
+
+static size_t XdeltaRun_CharactersWith(const struct XdeltaRun *run, bool (*has)(const struct NativeCharacterMetadata *metadata))
+{
+	size_t total = 0;
+	for (size_t i = 0, count = NativeCharacterImport_Count(run->job->characters); i < count; i++)
+	{
+		total += has(&NativeCharacterImport_Get(run->job->characters, i)->metadata) ? 1 : 0;
+	}
+	return total;
+}
+
+static size_t XdeltaRun_ShortVoiceCount(const struct XdeltaRun *run) { return XdeltaRun_CharactersWith(run, XdeltaCharacter_HasShortVoice); }
+static size_t XdeltaRun_ResourceCount(const struct XdeltaRun *run) { return XdeltaRun_CharactersWith(run, XdeltaCharacter_HasPortraitOrVoiceLine); }
+static size_t XdeltaRun_TextureCount(const struct XdeltaRun *run) { return XdeltaRun_CharactersWith(run, XdeltaCharacter_HasTextures); }
+
 static enum ExpandedLngString XdeltaAttempts_Run(struct XdeltaRun *run, const char *kind, const struct XdeltaAttempt *attempts,
-    size_t count, size_t (*found)(const struct XdeltaRun *run))
+    size_t count)
 {
 	for (size_t i = 0; i < count; i++)
 	{
 		if (attempts[i].needsNamed && !run->named) { continue; }
-		size_t before = found(run);
+		size_t before = attempts[i].count(run);
 		enum ExpandedLngString error = attempts[i].run(run);
-		size_t added = found(run) - before;
+		size_t added = attempts[i].count(run) - before;
 		enum XdeltaOutcome outcome = error != LNG_RESULT_OK ? XDELTA_FAILED : added != 0 ? XDELTA_FOUND : XDELTA_NOT_APPLICABLE;
 		SDL_Log("Xdelta import, %s attempt %s: %s (%u)", kind, attempts[i].name, XdeltaOutcome_Name(outcome), (unsigned)added);
+		ContentImportProgress_Add(&run->job->progress, attempts[i].label, (int)added);
 		if (error != LNG_RESULT_OK) { return error; }
 	}
 	return LNG_RESULT_OK;
@@ -74,11 +118,11 @@ static enum ExpandedLngString XdeltaTrack_AppendedEntries(struct XdeltaRun *run)
 static enum ExpandedLngString XdeltaAttempts_Tracks(struct XdeltaRun *run)
 {
 	static const struct XdeltaAttempt attempts[] = {
-		{"named levels", XdeltaTrack_NamedLevels, true},
-		{"loader tables", XdeltaTrack_LoaderTables, false},
-		{"appended entries", XdeltaTrack_AppendedEntries, false},
+		{"named levels", LNG_EXPANDED_CONTENT_LOG_NAMED_LEVELS, XdeltaTrack_NamedLevels, true, XdeltaRun_TrackCount},
+		{"loader tables", LNG_EXPANDED_CONTENT_LOG_LOADER_TABLES, XdeltaTrack_LoaderTables, false, XdeltaRun_TrackCount},
+		{"appended entries", LNG_EXPANDED_CONTENT_LOG_APPENDED_TRACKS, XdeltaTrack_AppendedEntries, false, XdeltaRun_TrackCount},
 	};
-	return XdeltaAttempts_Run(run, "track", attempts, SDL_arraysize(attempts), XdeltaRun_TrackCount);
+	return XdeltaAttempts_Run(run, "track", attempts, SDL_arraysize(attempts));
 }
 
 static enum ExpandedLngString XdeltaCharacter_RetailSlots(struct XdeltaRun *run)
@@ -114,16 +158,16 @@ static enum ExpandedLngString XdeltaCharacter_Textures(struct XdeltaRun *run)
 static enum ExpandedLngString XdeltaAttempts_Characters(struct XdeltaRun *run)
 {
 	static const struct XdeltaAttempt attempts[] = {
-		{"retail slots", XdeltaCharacter_RetailSlots, false},
-		{"short voices", XdeltaCharacter_ShortVoices, false},
-		{"appended entries", XdeltaCharacter_AppendedEntries, false},
-		{"portraits and voice lines", XdeltaCharacter_Resources, false},
-		{"textures", XdeltaCharacter_Textures, false},
+		{"retail slots", LNG_EXPANDED_CONTENT_LOG_RETAIL_SLOTS, XdeltaCharacter_RetailSlots, false, XdeltaRun_CharacterCount},
+		{"short voices", LNG_EXPANDED_CONTENT_LOG_SHORT_VOICES, XdeltaCharacter_ShortVoices, false, XdeltaRun_ShortVoiceCount},
+		{"appended entries", LNG_EXPANDED_CONTENT_LOG_APPENDED_CHARACTERS, XdeltaCharacter_AppendedEntries, false, XdeltaRun_CharacterCount},
+		{"portraits and voice lines", LNG_EXPANDED_CONTENT_LOG_PORTRAITS_VOICES, XdeltaCharacter_Resources, false, XdeltaRun_ResourceCount},
+		{"textures", LNG_EXPANDED_CONTENT_LOG_TEXTURES, XdeltaCharacter_Textures, false, XdeltaRun_TextureCount},
 	};
 	struct ContentImportJob *job = run->job;
 	job->characters = NativeCharacterImport_Create(job->retail);
 	if (job->characters == NULL) { return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED; }
-	enum ExpandedLngString error = XdeltaAttempts_Run(run, "character", attempts, SDL_arraysize(attempts), XdeltaRun_CharacterCount);
+	enum ExpandedLngString error = XdeltaAttempts_Run(run, "character", attempts, SDL_arraysize(attempts));
 	job->characterCount = NativeCharacterImport_Count(job->characters);
 	return error;
 }

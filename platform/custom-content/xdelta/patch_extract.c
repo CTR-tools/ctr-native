@@ -218,7 +218,7 @@ static const char s_patchXdelta[] = "tools/xdelta3", s_patchBigtool[] = "tools/b
 /* Works only on temporary images: copies the retail ROM, applies the patch and
  * extracts both BIGFILEs. */
 static enum ExpandedLngString PatchExtract_Images(const char *assets, const char *patch, const char *work,
-    SDL_AtomicInt *cancel, SDL_AtomicInt *stage)
+    SDL_AtomicInt *cancel, struct ContentImportProgress *progress)
 {
 	char base[PATCH_PATH_BYTES], copy[PATCH_PATH_BYTES], patched[PATCH_PATH_BYTES];
 	char originalBig[PATCH_PATH_BYTES], patchedBig[PATCH_PATH_BYTES], tool[PATCH_PATH_BYTES];
@@ -231,12 +231,12 @@ static enum ExpandedLngString PatchExtract_Images(const char *assets, const char
 	enum ExpandedLngString error = PatchExtract_Tool(assets, s_patchBigtool, tool, LNG_EXPANDED_PATCH_MISSING_BIGTOOL);
 	if (error == LNG_RESULT_OK) { error = PatchExtract_Tool(assets, s_patchXdelta, tool, LNG_EXPANDED_PATCH_MISSING_XDELTA); }
 	if (error != LNG_RESULT_OK) { return error; }
-	SDL_SetAtomicInt(stage, NATIVE_CONTENT_IMPORT_COPY);
+	ContentImportProgress_Stage(progress, NATIVE_CONTENT_IMPORT_COPY);
 	if (!PatchExtract_Copy(cancel, base, copy)) { return ContentImport_Error(cancel, LNG_EXPANDED_PATCH_COPY_ROM_FAILED); }
-	SDL_SetAtomicInt(stage, NATIVE_CONTENT_IMPORT_APPLY);
+	ContentImportProgress_Stage(progress, NATIVE_CONTENT_IMPORT_APPLY);
 	const char *decode[] = {tool, "-d", "-s", copy, patch, patched, NULL};
 	if (!PatchExtract_Process(cancel, decode)) { return ContentImport_Error(cancel, LNG_EXPANDED_PATCH_APPLY_FAILED); }
-	SDL_SetAtomicInt(stage, NATIVE_CONTENT_IMPORT_EXTRACT);
+	ContentImportProgress_Stage(progress, NATIVE_CONTENT_IMPORT_EXTRACT);
 	if (!PatchDisc_ExtractBig(copy, originalBig, cancel) || !PatchDisc_ExtractBig(patched, patchedBig, cancel))
 	{
 		return ContentImport_Error(cancel, LNG_EXPANDED_PATCH_EXTRACT_BIGFILE_FAILED);

@@ -57,7 +57,7 @@ static enum ExpandedLngString XdeltaJob_Run(struct ContentImportJob *job, const 
 	{
 		return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
 	}
-	enum ExpandedLngString error = PatchExtract_Images(job->assets, job->patch, work, &job->cancel, &job->stage);
+	enum ExpandedLngString error = PatchExtract_Images(job->assets, job->patch, work, &job->cancel, &job->progress);
 	if (error != LNG_RESULT_OK) { return error; }
 	struct PatchMusic music;
 	PatchMusic_Open(&music, copy, patched, &job->cancel);
@@ -71,7 +71,7 @@ static enum ExpandedLngString XdeltaJob_Run(struct ContentImportJob *job, const 
 		PatchMusic_Close(&music);
 		return ContentImport_Error(&job->cancel, LNG_EXPANDED_PATCH_BIGTOOL_FAILED);
 	}
-	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_IMPORT_TRACKS);
+	ContentImportProgress_Stage(&job->progress, NATIVE_CONTENT_IMPORT_TRACKS);
 	*count = 0;
 	if (!SDL_CreateDirectory(prepared)) { PatchMusic_Close(&music); return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED; }
 	struct XdeltaRun run = {job, work, &music, count, extracted != 0};
@@ -84,7 +84,7 @@ static enum ExpandedLngString XdeltaJob_Run(struct ContentImportJob *job, const 
 	   Only named extraction can currently identify standalone racer resources. */
 	if (error == LNG_RESULT_OK && extracted)
 	{
-		SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_IMPORT_CHARACTERS);
+		ContentImportProgress_Stage(&job->progress, NATIVE_CONTENT_IMPORT_CHARACTERS);
 		error = XdeltaAttempts_Characters(&run);
 	}
 	if (error == LNG_RESULT_OK && *count == 0 && job->characterCount == 0)
@@ -98,7 +98,7 @@ static enum ExpandedLngString XdeltaJob_Run(struct ContentImportJob *job, const 
 	PatchMusic_Close(&music);
 	if (error != LNG_RESULT_OK) { return error; }
 	if (job->review) { return LNG_RESULT_OK; }
-	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_IMPORT_INSTALL);
+	ContentImportProgress_Stage(&job->progress, NATIVE_CONTENT_IMPORT_INSTALL);
 	job->resultCount = *count;
 	return XdeltaJob_Install(job, prepared, library);
 }
@@ -123,7 +123,7 @@ static int SDLCALL XdeltaJob_Worker(void *userdata)
 		else
 		{
 			if (error == LNG_RESULT_OK && job->review) { error = LNG_EXPANDED_PATCH_CANCELLED; }
-			SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_IMPORT_CLEANUP);
+			ContentImportProgress_Stage(&job->progress, NATIVE_CONTENT_IMPORT_CLEANUP);
 			int removed = NativeExternalFile_RemoveTree(work);
 			if (!removed) { error = LNG_EXPANDED_PATCH_TEMP_CLEANUP_FAILED; }
 			NativeCharacterImport_Destroy(job->characters);
@@ -143,6 +143,7 @@ static int SDLCALL XdeltaJob_Worker(void *userdata)
 		job->result = LNG_RESULT_SKIPPED;
 	}
 	else { job->result = LNG_EXPANDED_PATCH_IMPORTED_MUSIC_COUNT; }
+	ContentImportProgress_Add(&job->progress, job->succeeded ? LNG_EXPANDED_CONTENT_LOG_DONE : LNG_EXPANDED_CONTENT_LOG_FAILED, 0);
 	SDL_SetAtomicInt(&job->done, 1);
 	return 0;
 }

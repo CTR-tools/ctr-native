@@ -16,11 +16,16 @@
 #include "../menu-helpers/MM_CharacterModels.c"
 #include "../menu-helpers/MM_CharacterVoices.c"
 
-enum ContentImportState { CONTENT_IMPORT_CLOSED, CONTENT_IMPORT_CHOOSING, CONTENT_IMPORT_PATCHING, CONTENT_IMPORT_PREVIEWS, CONTENT_IMPORT_REVIEW, CONTENT_IMPORT_CHARACTER_REVIEW, CONTENT_IMPORT_INSTALLING, CONTENT_IMPORT_DISCARDING, CONTENT_IMPORT_DISCARD_FAILED, CONTENT_IMPORT_RESULT };
+enum ContentImportState { CONTENT_IMPORT_CLOSED, CONTENT_IMPORT_CHOOSING, CONTENT_IMPORT_PATCHING, CONTENT_IMPORT_LOG, CONTENT_IMPORT_PREVIEWS, CONTENT_IMPORT_REVIEW, CONTENT_IMPORT_CHARACTER_REVIEW, CONTENT_IMPORT_INSTALLING, CONTENT_IMPORT_DISCARDING, CONTENT_IMPORT_DISCARD_FAILED, CONTENT_IMPORT_RESULT };
 static enum ContentImportState s_contentImportState;
 /* The review to return to while installation waits for the previews. */
 static enum ContentImportState s_contentImportWaiting;
 static enum ExpandedLngString s_contentImportMessage;
+/* The import's log lines: followed while it runs, then scrolled until the user continues. */
+enum { CONTENT_IMPORT_LOG_TEXT_BYTES = 96 };
+static struct FullScreenMenu_Scroll s_contentImportLogScroll;
+static s16 s_contentImportLogSelected;
+static int s_contentImportLogResult;
 static bool s_contentImportIsPatch;
 static enum ContentImportFolder s_contentImportFolder;
 static void MM_ContentImport_ReviewClose(void);
@@ -43,7 +48,7 @@ static void MM_ContentImport_ReviewClose(void)
 void MM_ContentImport_Reset(void)
 {
 	if (s_contentImportState == CONTENT_IMPORT_PREVIEWS || s_contentImportState == CONTENT_IMPORT_REVIEW ||
-	    s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW)
+	    s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW || s_contentImportState == CONTENT_IMPORT_LOG)
 	{
 		MM_ContentImport_ReviewClose();
 		NativeContentImport_ReviewDiscard();
@@ -187,6 +192,50 @@ static void MM_ContentImport_PrepareFolder(const char *path)
 	else { s_contentImportMessage = error; s_contentImportState = CONTENT_IMPORT_RESULT; }
 }
 
+// Opens the review of a successful patch import, or shows why it failed.
+static void MM_ContentImport_FinishPatching(int result)
+{
+	if (result > 0) { MM_ContentImport_ReviewOpen(); }
+	else { s_contentImportState = CONTENT_IMPORT_RESULT; }
+}
+
+// Keeps the newest log line selected, so the list follows the import.
+static void MM_ContentImport_FollowLog(void)
+{
+	const int count = (int)NativeContentImport_LogCount();
+	s_contentImportLogSelected = (s16)(count - 1);
+	FullScreenMenu_FollowScroll(&s_contentImportLogScroll, &s_contentImportLogSelected, count);
+}
+
+static void MM_ContentImport_LogRow(const void *context, int row, int y, bool selected, uint32_t *ot)
+{
+	(void)context;
+	(void)selected;
+	static char text[CONTENT_IMPORT_LOG_TEXT_BYTES];
+	char count[16];
+	snprintf(count, sizeof(count), "%d", NativeContentImport_LogValue((size_t)row));
+	const struct TextFormatValue values[] = {{"count", count}};
+	const char *format = LANG_GetString(NativeContentImport_LogMessage((size_t)row));
+	if (!TextFormat_Apply(text, sizeof(text), format, values, len(values))) { snprintf(text, sizeof(text), "%s", format); }
+	FullScreenMenu_DrawRowLabel(text, y, ot);
+}
+
+bool MM_ContentImport_DrawLog(struct GameTracker *gGT, uint32_t *ot)
+{
+	const int count = (int)NativeContentImport_LogCount();
+	if ((s_contentImportState != CONTENT_IMPORT_PATCHING && s_contentImportState != CONTENT_IMPORT_LOG) || count == 0)
+	{
+		return false;
+	}
+	if (s_contentImportState == CONTENT_IMPORT_LOG)
+	{
+		FullScreenMenu_DrawPrompt(LANG_GetString(LNG_EXPANDED_CONTENT_IMPORT_CONTINUE), ot);
+	}
+	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CONTENT_IMPORT_TITLE), 0, &s_contentImportLogScroll, count,
+	                          s_contentImportLogSelected, MM_ContentImport_LogRow, NULL, gGT, ot);
+	return true;
+}
+
 int MM_ContentImport_Update(u32 buttons)
 {
 	if (s_contentImportState == CONTENT_IMPORT_CLOSED)
@@ -236,13 +285,19 @@ int MM_ContentImport_Update(u32 buttons)
 		if (result != 0)
 		{
 			s_contentImportMessage = NativeContentImport_Message();
-			if (result > 0)
+			if (s_contentImportMessage != LNG_EXPANDED_PATCH_CANCELLED && NativeContentImport_LogCount() != 0)
 			{
-				MM_ContentImport_ReviewOpen();
-				return 1;
+				s_contentImportLogResult = result;
+				s_contentImportState = CONTENT_IMPORT_LOG;
 			}
-			s_contentImportState = CONTENT_IMPORT_RESULT;
+			else { MM_ContentImport_FinishPatching(result); }
 		}
+		MM_ContentImport_FollowLog();
+	}
+	else if (s_contentImportState == CONTENT_IMPORT_LOG)
+	{
+		FullScreenMenu_NavTapped(buttons, &s_contentImportLogScroll, &s_contentImportLogSelected, (int)NativeContentImport_LogCount());
+		if (FullScreenMenu_Confirm(buttons)) { MM_ContentImport_FinishPatching(s_contentImportLogResult); }
 	}
 	else if (s_contentImportState == CONTENT_IMPORT_PREVIEWS)
 	{

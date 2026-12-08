@@ -27,6 +27,41 @@ static enum ExpandedLngString ContentImport_Error(SDL_AtomicInt *cancel, enum Ex
 	return SDL_GetAtomicInt(cancel) ? LNG_EXPANDED_PATCH_CANCELLED : error;
 }
 
+enum { CONTENT_IMPORT_LOG_LINES = 128 };
+
+/* What the import has done so far, shared with the interface thread. Each line is a
+   message with the number it reports, if any. Only the worker appends; a line is
+   published by raising count after it is written. */
+struct ContentImportProgress
+{
+	SDL_AtomicInt stage, count;
+	enum ExpandedLngString messages[CONTENT_IMPORT_LOG_LINES];
+	int values[CONTENT_IMPORT_LOG_LINES];
+};
+
+static enum ExpandedLngString ContentImportProgress_StageMessage(int stage)
+{
+	static const enum ExpandedLngString stages[] = {LNG_EXPANDED_TRACKS_COPY_ROM, LNG_EXPANDED_TRACKS_APPLY_PATCH, LNG_EXPANDED_TRACKS_EXTRACT_ROM,
+	                                     LNG_EXPANDED_TRACKS_FIND_CIRCUITS, LNG_EXPANDED_CONTENT_FIND_CHARACTERS,
+	                                     LNG_EXPANDED_CONTENT_INSTALLING, LNG_EXPANDED_TRACKS_REMOVE_TEMP};
+	return stages[stage];
+}
+
+static void ContentImportProgress_Add(struct ContentImportProgress *progress, enum ExpandedLngString message, int value)
+{
+	int index = SDL_GetAtomicInt(&progress->count);
+	if (index >= CONTENT_IMPORT_LOG_LINES) { return; }
+	progress->messages[index] = message;
+	progress->values[index] = value;
+	SDL_AddAtomicInt(&progress->count, 1);
+}
+
+static void ContentImportProgress_Stage(struct ContentImportProgress *progress, enum NativeContentImportStage stage)
+{
+	SDL_SetAtomicInt(&progress->stage, stage);
+	ContentImportProgress_Add(progress, ContentImportProgress_StageMessage(stage), 0);
+}
+
 #include "xdelta/patch_extract.c"
 #include "../custom-characters/import/xdelta/character_collect_short_voices.c"
 #include "../custom-characters/import/xdelta/character_attempt_memory_pack.c"
@@ -44,7 +79,8 @@ struct ContentImportJob
 {
 	bool installedTracks;
 	SDL_Thread *thread;
-	SDL_AtomicInt done, cancel, stage;
+	SDL_AtomicInt done, cancel;
+	struct ContentImportProgress progress;
 	int succeeded;
 	int review, reviewReady;
 	int musicGenerated, musicSkipped, resultCount;
@@ -176,14 +212,14 @@ static enum ExpandedLngString ContentImport_Commit(struct ContentImportJob *job,
 {
 	char prepared[PATCH_PATH_BYTES], library[PATCH_PATH_BYTES];
 	if (!ContentImport_Path(prepared, job->work, "prepared") || !ContentImport_Path(library, job->assets, "tracks")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_IMPORT_INSTALL);
+	ContentImportProgress_Stage(&job->progress, NATIVE_CONTENT_IMPORT_INSTALL);
 	enum ExpandedLngString error = XdeltaJob_Install(job, prepared, library);
 	if (error != LNG_RESULT_OK) { return error; }
 	job->reviewReady = 0;
 	NativeCharacterImport_Destroy(job->characters);
 	job->characters = NULL;
 	if (scan && job->installedTracks) { job->replacement = NativeTrackLibrary_Scan(library, NULL); }
-	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_IMPORT_CLEANUP);
+	ContentImportProgress_Stage(&job->progress, NATIVE_CONTENT_IMPORT_CLEANUP);
 	if (!NativeExternalFile_RemoveTree(job->work)) { return LNG_EXPANDED_PATCH_IMPORTED_CLEANUP_FAILED; }
 	job->work[0] = '\0';
 	if (scan && job->installedTracks && job->replacement == NULL) { return LNG_EXPANDED_PATCH_IMPORTED_RESTART; }
@@ -212,7 +248,7 @@ int NativeContentImport_ReviewCommitStart(void)
 	if (job->thread != NULL || !job->reviewReady) { return 0; }
 	SDL_SetAtomicInt(&job->done, 0);
 	SDL_SetAtomicInt(&job->cancel, 0);
-	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_IMPORT_INSTALL);
+	ContentImportProgress_Stage(&job->progress, NATIVE_CONTENT_IMPORT_INSTALL);
 	job->thread = SDL_CreateThread(ContentImport_CommitWorker, "track-install", job);
 	return job->thread != NULL;
 }
@@ -259,7 +295,7 @@ int NativeContentImport_ReviewDiscardStart(void)
 	if (job->thread != NULL || !job->reviewReady) { return 0; }
 	SDL_SetAtomicInt(&job->done, 0);
 	SDL_SetAtomicInt(&job->cancel, 0);
-	SDL_SetAtomicInt(&job->stage, NATIVE_CONTENT_IMPORT_CLEANUP);
+	ContentImportProgress_Stage(&job->progress, NATIVE_CONTENT_IMPORT_CLEANUP);
 	job->thread = SDL_CreateThread(ContentImport_DiscardWorker, "track-discard", job);
 	return job->thread != NULL;
 }
@@ -275,12 +311,24 @@ int NativeContentImport_Poll(void)
 
 enum ExpandedLngString NativeContentImport_Message(void)
 {
-	static const enum ExpandedLngString stages[] = {LNG_EXPANDED_TRACKS_COPY_ROM, LNG_EXPANDED_TRACKS_APPLY_PATCH, LNG_EXPANDED_TRACKS_EXTRACT_ROM,
-	                                     LNG_EXPANDED_TRACKS_FIND_CIRCUITS, LNG_EXPANDED_CONTENT_FIND_CHARACTERS,
-	                                     LNG_EXPANDED_CONTENT_INSTALLING, LNG_EXPANDED_TRACKS_REMOVE_TEMP};
 	if (SDL_GetAtomicInt(&s_contentImportJob.done)) { return s_contentImportJob.result; }
 	if (SDL_GetAtomicInt(&s_contentImportJob.cancel)) { return LNG_EXPANDED_TRACKS_CANCELLING; }
-	return stages[SDL_GetAtomicInt(&s_contentImportJob.stage)];
+	return ContentImportProgress_StageMessage(SDL_GetAtomicInt(&s_contentImportJob.progress.stage));
+}
+
+size_t NativeContentImport_LogCount(void)
+{
+	return (size_t)SDL_GetAtomicInt(&s_contentImportJob.progress.count);
+}
+
+enum ExpandedLngString NativeContentImport_LogMessage(size_t index)
+{
+	return index < NativeContentImport_LogCount() ? s_contentImportJob.progress.messages[index] : LNG_RESULT_OK;
+}
+
+int NativeContentImport_LogValue(size_t index)
+{
+	return index < NativeContentImport_LogCount() ? s_contentImportJob.progress.values[index] : 0;
 }
 
 int NativeContentImport_ResultCount(void) { return s_contentImportJob.resultCount; }

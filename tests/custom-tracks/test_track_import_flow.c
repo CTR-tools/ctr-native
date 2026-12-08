@@ -247,6 +247,10 @@ int NativeContentImport_StartReview(const char *assets, const char *patch, Nativ
 int NativeContentImport_Poll(void) { return s_patchResult; }
 static enum ExpandedLngString s_patchMessage = LNG_EXPANDED_IMPORT_INVALID_SOURCE;
 enum ExpandedLngString NativeContentImport_Message(void) { return s_patchMessage; }
+static size_t s_logLines;
+size_t NativeContentImport_LogCount(void) { return s_logLines; }
+enum ExpandedLngString NativeContentImport_LogMessage(size_t index) { (void)index; return LNG_EXPANDED_TRACKS_APPLY_PATCH; }
+int NativeContentImport_LogValue(size_t index) { return (int)index; }
 int NativeContentImport_ResultCount(void) { return 3; }
 int NativeContentImport_SkippedMusicCount(void) { return 2; }
 void NativeContentImport_Cancel(void) { s_cancel++; }
@@ -513,6 +517,26 @@ int main(void)
 	CTR_TEST_CHECK(strcmp(MM_ContentImport_Message(), "LOCALIZED SOURCE ERROR") == 0, "platform error keys are localized when displayed");
 	s_contentImportMessage = LNG_RESULT_SKIPPED;
 	CTR_TEST_CHECK(strcmp(MM_ContentImport_Message(), "2 SKIPPED; 3 IMPORTED") == 0, "translations can reorder import counts");
+	s_contentImportState = CONTENT_IMPORT_CLOSED;
+	CTR_TEST_SECTION("import log");
+	s_logLines = 3;
+	s_contentImportState = CONTENT_IMPORT_PATCHING;
+	s_patchResult = -1;
+	s_patchMessage = LNG_EXPANDED_IMPORT_INVALID_SOURCE;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_LOG && s_contentImportLogSelected == 2,
+	               "a finished import keeps its log open, on the last line");
+	MM_ContentImport_Update(BTN_UP);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_LOG && s_contentImportLogSelected == 1, "the log can be scrolled");
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT && s_contentImportMessage == LNG_EXPANDED_IMPORT_INVALID_SOURCE,
+	               "confirming leaves the log for the import result");
+	s_contentImportState = CONTENT_IMPORT_PATCHING;
+	s_patchMessage = LNG_EXPANDED_PATCH_CANCELLED;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT, "a cancelled import skips the log");
+	s_logLines = 0;
+	s_patchResult = 0;
 	s_contentImportState = CONTENT_IMPORT_CLOSED;
 	CTR_TEST_SECTION("folder review and cancellation");
 	MM_ContentImport_OpenFolder(CONTENT_IMPORT_FOLDER_TRACK);
