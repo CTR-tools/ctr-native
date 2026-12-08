@@ -3,7 +3,7 @@
 #include <platform/custom-tracks/native_track_library.c>
 #include <platform/custom-tracks/native_track_validate.c>
 #include <platform/custom-tracks/native_track_file.c>
-#include <platform/custom-tracks/native_track_import.c>
+#include <platform/custom-tracks/import/folder/track_folder_import.c>
 #include <platform/custom-tracks/native_track_preview.c>
 
 static void WriteImportFixture(const char *dir, const char *name, const void *data, size_t size)

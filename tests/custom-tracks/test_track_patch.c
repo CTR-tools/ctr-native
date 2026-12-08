@@ -3,7 +3,7 @@
 #include <platform/custom-tracks/native_track_library.c>
 #include <platform/custom-tracks/native_track_validate.c>
 #include <platform/custom-tracks/native_track_file.c>
-#include <platform/custom-tracks/native_track_import.c>
+#include <platform/custom-tracks/import/folder/track_folder_import.c>
 #include <platform/custom-characters/native_character_model.c>
 #include <platform/custom-characters/native_character_textures.c>
 #include <platform/custom-characters/native_character_library.c>
@@ -299,7 +299,7 @@ static void PatchTest_Collect(const char *root)
 	int count = 0;
 	unsigned char credits[] = "created by Example Author";
 	struct PatchMusic music = {.menu = {credits, sizeof(credits)}};
-	enum ExpandedLngString error = TrackPatch_Collect(job.name, &job.cancel, root, &count, &music, NULL);
+	enum ExpandedLngString error = TrackAttempt_NamedLevels(job.name, &job.cancel, root, &count, &music, NULL);
 	if (error != LNG_TRACK_RESULT_OK) { printf("Discovery error: %d\n", error); }
 	CTR_TEST_CHECK(error == LNG_TRACK_RESULT_OK && count == 3, "identical LEV/VRM pairs are imported once while distinct pairs remain separate");
 	char candidate[PATCH_PATH_BYTES];
@@ -335,7 +335,7 @@ static void PatchTest_Collect(const char *root)
 	               "a multi-circuit conflict preserves existing content and rolls back newly published tracks");
 	NativeTrackRegistry_Destroy(registry);
 	SDL_SetAtomicInt(&job.cancel, 1);
-	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL, NULL) == LNG_EXPANDED_PATCH_CANCELLED, "cancellation stops circuit discovery");
+	CTR_TEST_CHECK(TrackAttempt_NamedLevels(job.name, &job.cancel, root, &count, NULL, NULL) == LNG_EXPANDED_PATCH_CANCELLED, "cancellation stops circuit discovery");
 	SDL_SetAtomicInt(&job.cancel, 0);
 	NativeExternalFile_RemoveTree(prepared);
 	char originalLevels[PATCH_PATH_BYTES];
@@ -350,12 +350,12 @@ static void PatchTest_Collect(const char *root)
 			SDL_CopyFile(original, patched);
 		}
 	}
-	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL, NULL) == LNG_TRACK_RESULT_OK && count == 0,
+	CTR_TEST_CHECK(TrackAttempt_NamedLevels(job.name, &job.cancel, root, &count, NULL, NULL) == LNG_TRACK_RESULT_OK && count == 0,
 	               "unchanged circuits produce no candidates without preventing other detectors from running");
 	char missing[PATCH_PATH_BYTES];
 	TrackPatch_Path(missing, root, "patched/levels/tracks/proto8/1P/data.vrm");
 	SDL_RemovePath(missing);
-	CTR_TEST_CHECK(TrackPatch_Collect(job.name, &job.cancel, root, &count, NULL, NULL) != LNG_TRACK_RESULT_OK, "an incomplete extracted pair is an error, not a guessed match");
+	CTR_TEST_CHECK(TrackAttempt_NamedLevels(job.name, &job.cancel, root, &count, NULL, NULL) != LNG_TRACK_RESULT_OK, "an incomplete extracted pair is an error, not a guessed match");
 }
 
 enum { PATCH_TEST_LEV_BYTES = 4 + NATIVE_TRACK_LEV_HEADER_MIN_BYTES + 8, PATCH_TEST_VRM_BYTES = 36, PATCH_TEST_BIG_ENTRIES = 16 };
@@ -452,7 +452,7 @@ static void PatchTest_Appended(const char *root)
 	struct TrackPatchJob job = {0};
 	struct PatchMusic music = {0};
 	int count = 0;
-	CTR_TEST_CHECK(TrackPatch_CollectAppended("Example", &job.cancel, work, &count, &music) == LNG_TRACK_RESULT_OK,
+	CTR_TEST_CHECK(TrackAttempt_AppendedEntries("Example", &job.cancel, work, &count, &music) == LNG_TRACK_RESULT_OK,
 	               "appended entries are scanned without error");
 	CTR_TEST_CHECK(count == 3 && music.skipped == 3,
 	               "only a LEV with an adjacent VRM is a track; a racer model, an orphan LEV and other data are not");
@@ -475,7 +475,7 @@ static void PatchTest_Appended(const char *root)
 	SDL_free(bytes);
 	count = 0;
 	SDL_SetAtomicInt(&job.cancel, 1);
-	CTR_TEST_CHECK(TrackPatch_CollectAppended("Example", &job.cancel, work, &count, NULL) == LNG_EXPANDED_PATCH_CANCELLED,
+	CTR_TEST_CHECK(TrackAttempt_AppendedEntries("Example", &job.cancel, work, &count, NULL) == LNG_EXPANDED_PATCH_CANCELLED,
 	               "cancellation stops the scan of appended entries");
 }
 
@@ -759,22 +759,22 @@ static void PatchTest_Music(const char *root)
 	CtrTest_PutLE32(modified + PATCH_MUSIC_LOADER_START + 16, UINT32_C(0x0c00cb4c));
 	for (int i = 0; i < 27; i++) { modified[arrays + i] = i * 2; modified[arrays + 32 + i] = i * 2 + 1; }
 	unsigned char vrmIDs[27], levIDs[27];
-	CTR_TEST_CHECK(PatchMusic_AdventureFiles(&modifiedExe, vrmIDs, levIDs) && vrmIDs[3] == 6 && levIDs[3] == 7,
-	               "a recognized adventure loader exposes its actual BIGFILE pairs");
+	CTR_TEST_CHECK(PatchLoader_Files(&modifiedExe, vrmIDs, levIDs) && vrmIDs[3] == 6 && levIDs[3] == 7,
+	               "a recognized custom loader exposes its actual BIGFILE pairs");
 	static const uint32_t titleLoader[] = {0x3c02807f, 0x3c05807f, 0x27a40020, 0x24421200,
 	                                       0x00001825, 0x24a51300, 0x2408001b};
 	for (size_t i = 0; i < SDL_arraysize(titleLoader); i++) { CtrTest_PutLE32(modified + 0x1000 + i * 4, titleLoader[i]); }
-	unsigned char adventure[0x400] = {0};
-	for (int i = 0; i < 27; i++) { CtrTest_PutLE32(adventure + 0x200 + i * 4, UINT32_C(0x807f1300)); }
-	memcpy(adventure + 0x300, "Imperial Grand Prix", sizeof("Imperial Grand Prix"));
-	struct PatchMusicBytes advBytes = {adventure, sizeof(adventure)};
-	CTR_TEST_CHECK(PatchMusic_AdventureTitle(&modifiedExe, &advBytes, 3, title, sizeof(title)) &&
-	               strcmp(title, "Imperial Grand Prix") == 0, "a matched adventure title follows the selected pair index");
-	CtrTest_PutLE32(adventure + 0x200 + 4, UINT32_C(0x807f0000));
-	CTR_TEST_CHECK(!PatchMusic_AdventureTitle(&modifiedExe, &advBytes, 3, title, sizeof(title)),
+	unsigned char loaderTitles[0x400] = {0};
+	for (int i = 0; i < 27; i++) { CtrTest_PutLE32(loaderTitles + 0x200 + i * 4, UINT32_C(0x807f1300)); }
+	memcpy(loaderTitles + 0x300, "Imperial Grand Prix", sizeof("Imperial Grand Prix"));
+	struct PatchMusicBytes advBytes = {loaderTitles, sizeof(loaderTitles)};
+	CTR_TEST_CHECK(PatchLoader_Title(&modifiedExe, &advBytes, 3, title, sizeof(title)) &&
+	               strcmp(title, "Imperial Grand Prix") == 0, "a matched loader title follows the selected pair index");
+	CtrTest_PutLE32(loaderTitles + 0x200 + 4, UINT32_C(0x807f0000));
+	CTR_TEST_CHECK(!PatchLoader_Title(&modifiedExe, &advBytes, 3, title, sizeof(title)),
 	               "an out-of-range title pointer rejects the table");
 	modified[arrays + 32 + 3] = 8;
-	CTR_TEST_CHECK(!PatchMusic_AdventureFiles(&modifiedExe, vrmIDs, levIDs),
+	CTR_TEST_CHECK(!PatchLoader_Files(&modifiedExe, vrmIDs, levIDs),
 	               "mismatched VRM and LEV indices reject the entire inferred mapping");
 	free(retail);
 	free(modified);
@@ -1105,13 +1105,13 @@ int main(int argc, char **argv)
 		struct PatchMusic music;
 		PatchMusic_Open(&music, argv[2], argv[3], &cancel);
 		unsigned char vrm[27], lev[27];
-		int adventure = PatchMusic_AdventureFiles(&music.exe, vrm, lev);
+		int hasLoader = PatchLoader_Files(&music.exe, vrm, lev);
 		char title[256];
 		int level = PatchMusic_AllBinTrack(&music.exe, &music.all, 10, title, sizeof(title));
-		printf("adventure=%d all-level=%d title=%s\n", adventure, level, level >= 0 ? title : "-");
-		if (adventure)
+		printf("loader=%d all-level=%d title=%s\n", hasLoader, level, level >= 0 ? title : "-");
+		if (hasLoader)
 		{
-			int found = PatchMusic_AdventureTitle(&music.exe, &music.adventure, 0, title, sizeof(title));
+			int found = PatchLoader_Title(&music.exe, &music.loaderTitles, 0, title, sizeof(title));
 			printf("first pair: %u/%u title=%s\n", vrm[0], lev[0], found ? title : "-");
 		}
 		struct TrackPatchUnlimited unlimited;

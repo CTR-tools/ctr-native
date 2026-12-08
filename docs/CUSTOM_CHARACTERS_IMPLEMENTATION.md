@@ -477,7 +477,7 @@ come from the package's own bundle, below.
 Racing models draw 4-bit textures from VRAM pages and palettes that retail loads once
 (`packs/shared.vrm`). A patch that retextures a character changes that VRAM, or has its
 own code upload rectangles into it, so the importer rebuilds what the patch's VRAM held
-for each candidate (`native_character_import_textures.c`, run by
+for each candidate (`platform/custom-characters/import/xdelta/character_collect_textures.c`, run by
 `NativeCharacterImport_CollectTextures` after all discovery):
 
 - A canvas is built from the patched `shared.vrm` and, for appended characters, from the

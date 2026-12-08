@@ -59,7 +59,7 @@
 #include "platform/custom-characters/native_character_textures.c"
 #include "platform/custom-characters/native_character_library.c"
 #include "platform/custom-characters/native_character_import.c"
-#include "platform/custom-tracks/native_track_import.c"
+#include "platform/custom-tracks/import/folder/track_folder_import.c"
 #include "platform/custom-content/native_content_patch.c"
 #include "platform/custom-tracks/native_track_records.c"
 #include "platform/custom-cups/native_custom_cup_storage.c"

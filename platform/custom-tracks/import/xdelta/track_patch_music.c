@@ -3,7 +3,7 @@
 #include <string.h>
 #include <platform/native_bytes.h>
 
-#include "native_track_patch_audio_map.c"
+#include "track_patch_music_map.c"
 
 enum { PATCH_HWL_LIMIT = 32 * 1024 * 1024, PATCH_EXE_LIMIT = 2 * 1024 * 1024,
        PATCH_MENU_LIMIT = 2 * 1024 * 1024, PATCH_SCA_LIMIT = 1024 * 1024,
@@ -24,7 +24,7 @@ struct PatchBank
 
 struct PatchMusic
 {
-	struct PatchMusicBytes originalExe, exe, menu, all, adventure;
+	struct PatchMusicBytes originalExe, exe, menu, all, loaderTitles;
 	struct PatchHowl original, patched;
 	int available, skipped, generated;
 };
@@ -341,7 +341,7 @@ static struct PatchMusicBytes PatchMusic_Menu(const char *disc, SDL_AtomicInt *c
 static void PatchMusic_Close(struct PatchMusic *m)
 {
 	SDL_free(m->originalExe.data); SDL_free(m->exe.data); SDL_free(m->menu.data); SDL_free(m->all.data);
-	SDL_free(m->adventure.data);
+	SDL_free(m->loaderTitles.data);
 	SDL_free(m->original.bytes.data); SDL_free(m->patched.bytes.data);
 }
 
@@ -352,7 +352,7 @@ static void PatchMusic_Open(struct PatchMusic *m, const char *original, const ch
 	m->exe = PatchMusic_Load(patched, "SCUS_944.26;1", PATCH_EXE_LIMIT, cancel);
 	m->menu = PatchMusic_Menu(patched, cancel);
 	m->all = PatchMusic_Load(patched, "ALL.BIN;1", PATCH_EXE_LIMIT, cancel);
-	m->adventure = PatchMusic_Load(patched, "ADVC.BIN;1", PATCH_EXE_LIMIT, cancel);
+	m->loaderTitles = PatchMusic_Load(patched, "ADVC.BIN;1", PATCH_EXE_LIMIT, cancel);
 	m->original.bytes = PatchMusic_Load(original, "SOUNDS/KART.HWL;1", PATCH_HWL_LIMIT, cancel);
 	m->patched.bytes = PatchMusic_Load(patched, "SOUNDS/KART.HWL;1", PATCH_HWL_LIMIT, cancel);
 	m->available = m->originalExe.data != NULL && m->exe.data != NULL && m->original.bytes.data != NULL &&
@@ -364,8 +364,8 @@ static int PatchMusic_SelectLevel(const struct PatchMusic *m, int slot)
 	if (!m->available || slot < 0 || slot >= 18) { return -1; }
 	unsigned char vrm[27], lev[27];
 	/* A physical slot can hold unrelated tracks at different LODs. The original
-	 * runtime level is not established by the adventure file-index arrays. */
-	if (PatchMusic_AdventureFiles(&m->exe, vrm, lev)) { return -1; }
+	 * runtime level is not established by the loader file-index arrays. */
+	if (PatchLoader_Files(&m->exe, vrm, lev)) { return -1; }
 	/* Prefer an explicit multi-track mapping, then retail/TrackROM recognition,
 	 * then the older ALL.BIN lookup signature. These return a logical level,
 	 * which WriteSca resolves through the patched bank and song tables. */

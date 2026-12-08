@@ -1,6 +1,6 @@
 /* Included by the character importer: resources use its private staged entries.
    The independent disc reader never changes the live game's CD/audio streams. */
-#include "../custom-content/native_patch_disc.c"
+#include "../../../custom-content/xdelta/patch_disc.c"
 #include <platform/native_xa_table.h>
 
 enum { CHARACTER_IMPORT_ICON_BYTES = NATIVE_CHARACTER_ICON_WIDTH * NATIVE_CHARACTER_ICON_HEIGHT / 2,

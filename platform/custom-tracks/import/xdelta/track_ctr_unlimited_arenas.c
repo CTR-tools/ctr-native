@@ -1,6 +1,6 @@
 /* CTR Unlimited and the mods built on it add HOOKSC.BIN to the disc. It is not a
  * retail file, so every other patch has none and its arena candidates stay
- * untitled. Included by native_track_patch.c after the arena slots. */
+ * untitled. Included by track_slots.c after the arena slots. */
 
 struct TrackPatchUnlimited
 {

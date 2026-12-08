@@ -104,11 +104,11 @@ static int PatchMusic_ExeValid(const struct PatchMusicBytes *exe)
 	       NativeBytes_ReadLE32(exe->data + 28) <= exe->size - PATCH_MUSIC_EXE_HEADER;
 }
 
-/* Adventure loaders copy two 27/28-byte BIGFILE index arrays to the stack,
+/* Custom loaders copy two 27/28-byte BIGFILE index arrays to the stack,
  * then use the first for VRM and the second for LEV. Match the copy and queue
  * instructions, validate every pair, and reject ambiguous signatures. The
  * returned array index is the loader's selection index, not a retail level. */
-static int PatchMusic_AdventureFiles(const struct PatchMusicBytes *exe, unsigned char vrm[27], unsigned char lev[27])
+static int PatchLoader_Files(const struct PatchMusicBytes *exe, unsigned char vrm[27], unsigned char lev[27])
 {
 	if (!PatchMusic_ExeValid(exe)) { return 0; }
 	int matches = 0;
@@ -176,12 +176,12 @@ static int PatchMusic_CopyTitle(const struct PatchMusicBytes *bytes, size_t offs
 
 /* The LEGO-style menu copies 27 title pointers in the same selection order as
  * its BIGFILE arrays. Refuse unknown loading addresses and invalid pointers. */
-static int PatchMusic_AdventureTitle(const struct PatchMusicBytes *exe, const struct PatchMusicBytes *adventure,
+static int PatchLoader_Title(const struct PatchMusicBytes *exe, const struct PatchMusicBytes *titles,
                                      int index, char *title, size_t capacity)
 {
-	if (!PatchMusic_ExeValid(exe) || adventure->data == NULL || index < 0 || index >= 27 || capacity < 2) { return 0; }
+	if (!PatchMusic_ExeValid(exe) || titles->data == NULL || index < 0 || index >= 27 || capacity < 2) { return 0; }
 	unsigned char vrm[27], lev[27];
-	if (!PatchMusic_AdventureFiles(exe, vrm, lev)) { return 0; }
+	if (!PatchLoader_Files(exe, vrm, lev)) { return 0; }
 	const uint32_t base = UINT32_C(0x807f1000);
 	size_t table = SIZE_MAX;
 	for (size_t at = PATCH_MUSIC_EXE_HEADER; at + 28 <= exe->size; at += 4)
@@ -196,17 +196,17 @@ static int PatchMusic_AdventureTitle(const struct PatchMusicBytes *exe, const st
 		    (NativeBytes_ReadLE32(p + 20) & UINT32_C(0xffff0000)) != UINT32_C(0x24a50000) ||
 		    NativeBytes_ReadLE32(p + 24) != UINT32_C(0x2408001b)) { continue; }
 		uint32_t address = ((upper & 0xffff) << 16) + (int16_t)lower;
-		if (address < base || (uint64_t)address - base + 27 * 4 > adventure->size || table != SIZE_MAX) { return 0; }
+		if (address < base || (uint64_t)address - base + 27 * 4 > titles->size || table != SIZE_MAX) { return 0; }
 		table = address - base;
 	}
 	if (table == SIZE_MAX) { return 0; }
 	for (int i = 0; i < 27; i++)
 	{
-		uint32_t address = NativeBytes_ReadLE32(adventure->data + table + i * 4);
-		if (address < base || (uint64_t)address - base >= adventure->size) { return 0; }
+		uint32_t address = NativeBytes_ReadLE32(titles->data + table + i * 4);
+		if (address < base || (uint64_t)address - base >= titles->size) { return 0; }
 	}
-	uint32_t address = NativeBytes_ReadLE32(adventure->data + table + index * 4);
-	return PatchMusic_CopyTitle(adventure, address - base, title, capacity);
+	uint32_t address = NativeBytes_ReadLE32(titles->data + table + index * 4);
+	return PatchMusic_CopyTitle(titles, address - base, title, capacity);
 }
 
 /* One multi-track loader keeps its code, music map and title pointers in an

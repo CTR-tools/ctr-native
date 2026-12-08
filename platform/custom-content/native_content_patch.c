@@ -9,16 +9,22 @@
 #include <platform/custom-characters/native_character_import.h>
 #include <platform/custom-characters/native_character_model.h>
 
-#include "native_patch_disc.c"
-#include "../custom-tracks/native_track_patch_audio.c"
+#include "xdelta/patch_disc.c"
+#include "../custom-tracks/import/xdelta/track_patch_music.c"
 
 enum { PATCH_PATH_BYTES = 1024, PATCH_NAME_BYTES = 200, PATCH_TRACK_COUNT = 18, PATCH_TRACK_LIMIT = 64,
        PATCH_TRACK_GROUPS = 25, PATCH_FILES_PER_GROUP = 8 };
 enum { PATCH_AUTHOR_BYTES = 256, PATCH_AUTHOR_FILE_LIMIT = 16 * 1024 * 1024 };
 
-#include "native_patch_extract.c"
-#include "../custom-characters/native_character_patch_voices.c"
-#include "../custom-tracks/native_track_patch.c"
+#include "xdelta/patch_extract.c"
+#include "../custom-characters/import/xdelta/character_collect_short_voices.c"
+#include "../custom-tracks/import/track_review_choices.c"
+#include "../custom-tracks/import/xdelta/track_slots.c"
+#include "../custom-tracks/import/xdelta/track_prepare_pair.c"
+#include "../custom-tracks/import/xdelta/track_attempt_named_levels.c"
+#include "../custom-tracks/import/xdelta/track_attempt_loader_tables.c"
+#include "../custom-tracks/import/xdelta/track_attempt_appended_entries.c"
+#include "../custom-tracks/import/track_install_prepared.c"
 
 
 struct TrackPatchJob
@@ -175,11 +181,11 @@ static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const ch
 	struct PatchMusic music;
 	PatchMusic_Open(&music, copy, patched, &job->cancel);
 	unsigned char vrm[27], lev[27];
-	int adventureLoader = PatchMusic_AdventureFiles(&music.exe, vrm, lev);
+	int loaderTables = PatchLoader_Files(&music.exe, vrm, lev);
 	int extracted = PatchExtract_Named(job->assets, work, &job->cancel);
 	/* bigtool supplies named 1P folders for the generic strategy. A recognized
-	 * adventure can still use direct BIGFILE indices if that extraction fails. */
-	if (!extracted && (!adventureLoader || SDL_GetAtomicInt(&job->cancel)))
+	 * custom loader can still use direct BIGFILE indices if that extraction fails. */
+	if (!extracted && (!loaderTables || SDL_GetAtomicInt(&job->cancel)))
 	{
 		PatchMusic_Close(&music);
 		return TrackPatch_Error(&job->cancel, LNG_EXPANDED_PATCH_BIGTOOL_FAILED);
@@ -191,13 +197,13 @@ static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const ch
 	{
 		struct TrackPatchUnlimited unlimited;
 		TrackPatchUnlimited_Open(&unlimited, patched, &job->cancel);
-		error = TrackPatch_Collect(job->name, &job->cancel, work, count, &music, &unlimited);
+		error = TrackAttempt_NamedLevels(job->name, &job->cancel, work, count, &music, &unlimited);
 		TrackPatchUnlimited_Close(&unlimited);
 	}
 	/* Try the loader-specific strategy in addition to the generic scan. Both
 	 * prepare validated pairs before publication; failures leave the library untouched. */
-	if (error == LNG_TRACK_RESULT_OK) { error = TrackPatch_CollectAdventure(job->name, &job->cancel, work, count, &music); }
-	if (error == LNG_TRACK_RESULT_OK) { error = TrackPatch_CollectAppended(job->name, &job->cancel, work, count, &music); }
+	if (error == LNG_TRACK_RESULT_OK) { error = TrackAttempt_LoaderTables(job->name, &job->cancel, work, count, &music); }
+	if (error == LNG_TRACK_RESULT_OK) { error = TrackAttempt_AppendedEntries(job->name, &job->cancel, work, count, &music); }
 	if (error != LNG_TRACK_RESULT_OK && error != LNG_EXPANDED_PATCH_CANCELLED && extracted)
 	{
 		error = ContentPatch_DropTracks(job, prepared, count, &music, error);
@@ -320,71 +326,7 @@ int NativeContentPatch_StartReview(const char *assets, const char *patch, Native
 	return TrackPatch_Start(assets, patch, 1, retail);
 }
 
-/* Opens a folder review job with its temporary directory; name is the folder's last component. */
-static enum ExpandedLngString ContentPatch_BeginFolder(struct TrackPatchJob *job, const char *assets, const char *source,
-    char trimmed[PATCH_PATH_BYTES], const char **name)
-{
-	if (job->thread != NULL || job->reviewReady) { return LNG_EXPANDED_PATCH_ALREADY_ACTIVE; }
-	if (assets == NULL || source == NULL || strlen(assets) >= sizeof(job->assets) || strlen(source) >= PATCH_PATH_BYTES)
-	{
-		return LNG_EXPANDED_PATCH_INVALID_PATH;
-	}
-	SDL_strlcpy(trimmed, source, PATCH_PATH_BYTES);
-	*name = NativeTrackLibrary_FolderName(trimmed);
-	if (**name == '\0') { return LNG_EXPANDED_IMPORT_INVALID_SOURCE; }
-	memset(job, 0, sizeof(*job));
-	SDL_strlcpy(job->assets, assets, sizeof(job->assets));
-	int n = SDL_snprintf(job->work, sizeof(job->work), "%s/.import-folder-%llu", assets,
-	                     (unsigned long long)SDL_GetTicksNS());
-	SDL_PathInfo info;
-	if (n < 0 || (size_t)n >= sizeof(job->work) || SDL_GetPathInfo(job->work, &info) || !SDL_CreateDirectory(job->work))
-	{
-		job->work[0] = '\0';
-		return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
-	}
-	return LNG_TRACK_RESULT_OK;
-}
-
-/* Publishes the prepared folder for review, or removes it with its error. */
-static enum ExpandedLngString ContentPatch_FinishFolder(struct TrackPatchJob *job, enum ExpandedLngString error)
-{
-	if (error != LNG_TRACK_RESULT_OK)
-	{
-		NativeCharacterImport_Destroy(job->characters);
-		job->characters = NULL;
-		if (!NativeExternalFile_RemoveTree(job->work)) { return LNG_EXPANDED_PATCH_TEMP_CLEANUP_FAILED; }
-		job->work[0] = '\0';
-		return error;
-	}
-	job->reviewReady = 1;
-	return LNG_TRACK_RESULT_OK;
-}
-
-enum ExpandedLngString NativeContentPatch_PrepareFolder(const char *assets, const char *source)
-{
-	struct TrackPatchJob *job = &s_trackPatchJob;
-	char trimmed[PATCH_PATH_BYTES], prepared[PATCH_PATH_BYTES];
-	const char *name;
-	enum ExpandedLngString error = ContentPatch_BeginFolder(job, assets, source, trimmed, &name);
-	if (error != LNG_TRACK_RESULT_OK) { return error; }
-	error = TrackPatch_Path(prepared, job->work, "prepared") ? NativeTrackImport_Directory(prepared, trimmed, name) : LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
-	job->resultCount = 1;
-	return ContentPatch_FinishFolder(job, error);
-}
-
-enum ExpandedLngString NativeContentPatch_PrepareCharacterFolder(const char *assets, const char *source, NativeCharacterRetailLookup retail)
-{
-	struct TrackPatchJob *job = &s_trackPatchJob;
-	char trimmed[PATCH_PATH_BYTES];
-	const char *name;
-	enum ExpandedLngString error = ContentPatch_BeginFolder(job, assets, source, trimmed, &name);
-	if (error != LNG_TRACK_RESULT_OK) { return error; }
-	job->characters = NativeCharacterImport_Create(retail);
-	error = job->characters != NULL ? NativeCharacterImport_AddFolder(job->characters, job->work, trimmed, name, &job->cancel)
-	                                : LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
-	job->characterCount = NativeCharacterImport_Count(job->characters);
-	return ContentPatch_FinishFolder(job, error);
-}
+#include "folder/content_folder_job.c"
 
 enum ExpandedLngString NativeContentPatch_TrackError(void)
 {
