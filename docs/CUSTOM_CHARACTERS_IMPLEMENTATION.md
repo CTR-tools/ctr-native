@@ -107,7 +107,13 @@ candidate, with retail racing models. Every compared role contributes to the ide
 A role counts as changed only when its patched file equals no retail model of the
 original extraction, of any character or role: patches can write retail bytes into
 roles they did not replace. Discovery fingerprints those models once (size and
-64-bit FNV-1a) and confirms a matching fingerprint byte for byte. A slot without
+64-bit FNV-1a) and confirms a matching fingerprint byte for byte. A racing role whose file equals the retail one also counts as changed when
+the patch changed what its layouts draw: the texels and palette each layout reads in
+`packs/shared.vrm`, original against patched, are compared (`TextureRetail_Retextured`),
+and the changed texels join the identity hash. The role is then copied like any
+changed one and its textures are repacked by the texture step. Without a
+`shared.vrm` on both sides nothing counts as retextured.
+A slot without
 changed roles is not a candidate. Display names come from `lang/en.lng`, so they
 do not depend on this comparison.
 Changed models must pass `NativeCharacterModel_Read` (see [model

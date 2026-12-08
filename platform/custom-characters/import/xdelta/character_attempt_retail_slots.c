@@ -2,6 +2,12 @@
 #define CTR_NATIVE_CHARACTER_ATTEMPT_RETAIL_SLOTS_C
 /* Attempt: characters of the retail slots a patch changed. Included by native_character_import.c. */
 
+/* Whether the patch changed what a retail model draws, from character_collect_textures.c. */
+struct TextureRetail;
+static struct TextureRetail *TextureRetail_Open(const char *work);
+static bool TextureRetail_Retextured(const struct TextureRetail *retail, const char *modelPath, uint64_t *hash);
+static void TextureRetail_Close(struct TextureRetail *retail);
+
 /* The patched display name, when it differs from retail and is valid manifest text. */
 static const char *CharacterRetail_CustomText(const struct CharacterImportText *text, int index)
 {
@@ -146,7 +152,8 @@ static int CharacterRetail_IsRetailModel(const struct CharacterRetailModels *ret
 }
 
 static enum ExpandedLngString CharacterRetail_DiscoverSlots(struct NativeCharacterImport *batch, const char *work, const char *name,
-    const struct CharacterImportText *text, const struct CharacterRetailModels *retail, SDL_AtomicInt *cancel)
+    const struct CharacterImportText *text, const struct CharacterRetailModels *retail, const struct TextureRetail *textures,
+    SDL_AtomicInt *cancel)
 {
 	char prepared[NATIVE_CHARACTER_PATH_BYTES];
 	if (!CharacterImport_Path(prepared, work, "characters") || !SDL_CreateDirectory(prepared))
@@ -186,8 +193,10 @@ static enum ExpandedLngString CharacterRetail_DiscoverSlots(struct NativeCharact
 			int retailModel = different > 0 ? CharacterRetail_IsRetailModel(retail, sources[detail], cancel) : 1;
 			if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
 			if (different < 0 || retailModel < 0) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
+			/* A racing model equal to the retail one still counts when it is drawn with other texels. */
+			bool retextured = different == 0 && detail < NATIVE_CHARACTER_RACER_DETAILS && TextureRetail_Retextured(textures, sources[detail], &hash);
 			// A changed model the game cannot load keeps its fallback rather than failing
-			changed[detail] = retailModel == 0 && CharacterImport_ValidModel(sources[detail]);
+			changed[detail] = (retailModel == 0 || retextured) && CharacterImport_ValidModel(sources[detail]);
 			any = any || changed[detail];
 		}
 		/* A slot whose models all equal retail ones is not a custom character. */
@@ -266,7 +275,9 @@ enum ExpandedLngString NativeCharacterImport_DiscoverRetailSlots(struct NativeCh
 	enum ExpandedLngString result = LNG_EXPANDED_PATCH_READ_PREPARED_FAILED;
 	if (CharacterRetail_PrepareRetailModels(&retail, batch, work, cancel))
 	{
-		result = CharacterRetail_DiscoverSlots(batch, work, name, &text, &retail, cancel);
+		struct TextureRetail *textures = TextureRetail_Open(work);
+		result = CharacterRetail_DiscoverSlots(batch, work, name, &text, &retail, textures, cancel);
+		TextureRetail_Close(textures);
 	}
 	else if (SDL_GetAtomicInt(cancel))
 	{

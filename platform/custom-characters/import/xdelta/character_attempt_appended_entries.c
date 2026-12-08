@@ -57,6 +57,9 @@ static enum ExpandedLngString CharacterAppended_Scan(struct CharacterAppendedFil
     const struct CharacterRetailModels *retail, SDL_AtomicInt *cancel)
 {
 	if (!CharacterImport_Path(files->directory, work, "appended-models")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
+	/* A patch that appends no entries leaves no directory. */
+	SDL_PathInfo info;
+	if (!SDL_GetPathInfo(files->directory, &info)) { return LNG_RESULT_OK; }
 	if (!SDL_EnumerateDirectory(files->directory, CharacterAppended_Visit, files)) { return LNG_EXPANDED_IMPORT_READ_FOLDER_FAILED; }
 	qsort(files->models, files->count, sizeof(files->models[0]), CharacterAppended_ComparePaths);
 	size_t kept = 0;

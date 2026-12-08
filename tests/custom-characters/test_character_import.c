@@ -732,6 +732,61 @@ static void CharacterImportTest_Textures(const char *root)
 	NativeCharacterImport_Destroy(batch);
 }
 
+/* A racer model the patch leaves alone is still a custom character when its layouts read
+   other texels, and a patch that appends no entries has no appended racers. */
+static void CharacterImportTest_Retextured(const char *root)
+{
+	CTR_TEST_SECTION("retail models drawn with other textures");
+	enum { PALETTE_Y = 300, PAGE = 2, LAYOUTS = 2, CHANGED_WORD = 44 };
+	char work[NATIVE_CHARACTER_PATH_BYTES], path[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterImport_Path(work, root, "retexture-work");
+	SDL_CreateDirectory(work);
+	CharacterImportFixture_WriteRetail(work);
+	static unsigned char model[4096], vrm[4096], changed[4096];
+	const struct TextureFixtureLayout layouts[LAYOUTS] = {
+		{{0, 3, 0, 3}, {0, 0, 3, 3}, PAGE, PALETTE_Y << 6},
+		{{4, 7, 4, 7}, {0, 0, 3, 3}, PAGE, PALETTE_Y << 6},
+	};
+	const unsigned int rects[2][4] = {{128, 0, 8, 16}, {0, PALETTE_Y, 16, 1}};
+	size_t modelSize = TextureFixture_Model(model, layouts, LAYOUTS);
+	size_t vrmSize = TextureFixture_Vrm(vrm, rects, 2);
+	memcpy(changed, vrm, vrmSize);
+	changed[CHANGED_WORD] ^= 1;
+	const char *sides[2] = {"original", "patched"};
+	for (int side = 0; side < 2; side++)
+	{
+		char relative[160];
+		SDL_snprintf(relative, sizeof(relative), "%s/packs", sides[side]);
+		CharacterImport_Path(path, work, relative);
+		SDL_CreateDirectory(path);
+		SDL_snprintf(relative, sizeof(relative), "%s/models/racers/hi/crash.ctr", sides[side]);
+		CharacterImport_Path(path, work, relative);
+		CtrTest_WriteFile(path, model, modelSize);
+		SDL_snprintf(relative, sizeof(relative), "%s/packs/shared.vrm", sides[side]);
+		CharacterImport_Path(path, work, relative);
+		CtrTest_WriteFile(path, side == 1 ? changed : vrm, vrmSize);
+	}
+	SDL_AtomicInt cancel = {0};
+	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
+	const struct NativeCharacterImportCandidate *candidate = NULL;
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(batch, work, "Retextured", &cancel) == LNG_RESULT_OK &&
+	               NativeCharacterImport_Count(batch) == 1 && (candidate = NativeCharacterImport_Get(batch, 0)) != NULL &&
+	               strcmp(candidate->metadata.base, "crash") == 0 &&
+	               strstr(candidate->metadata.models[NATIVE_CHARACTER_MODEL_HI], "/models/hi.ctr") != NULL,
+	               "a model equal to retail is imported when its texels changed");
+	NativeCharacterImport_Destroy(batch);
+	CharacterImport_Path(path, work, "patched/packs/shared.vrm");
+	CtrTest_WriteFile(path, vrm, vrmSize);
+	batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(batch, work, "Retextured", &cancel) == LNG_RESULT_OK &&
+	               NativeCharacterImport_Count(batch) == 0, "a model equal to retail with the same texels is not");
+	NativeCharacterImport_Destroy(batch);
+	batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverAppendedEntries(batch, work, &cancel) == LNG_RESULT_OK &&
+	               NativeCharacterImport_Count(batch) == 0, "a patch that appends no entries adds no appended racers");
+	NativeCharacterImport_Destroy(batch);
+}
+
 int main(void)
 {
 	/* Shared disc reader: the content patch job extracts BIGFILE, this suite does not. */
@@ -746,6 +801,7 @@ int main(void)
 	CharacterImportTest_Folder(root);
 	CharacterImportTest_Appended(root);
 	CharacterImportTest_Textures(root);
+	CharacterImportTest_Retextured(root);
 	NativeExternalFile_RemoveTree(root);
 	CtrTestScratch_Remove("test-character-import", NULL);
 	return CtrTest_Summary();

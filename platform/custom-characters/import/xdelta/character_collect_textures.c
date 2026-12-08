@@ -613,6 +613,75 @@ static void TexturePlan_Pack(const struct NativeCharacterMetadata *metadata, con
 	free(plan);
 }
 
+/* The retail shared VRAM before and after the patch, to tell whether a model the patch left
+   alone is drawn with other texels. */
+struct TextureRetail
+{
+	struct TextureSources sources;
+	struct TextureCanvas before, after;
+};
+
+static void TextureRetail_Close(struct TextureRetail *retail)
+{
+	if (retail == NULL) { return; }
+	TextureSources_Free(&retail->sources);
+	TextureCanvas_Destroy(&retail->before);
+	TextureCanvas_Destroy(&retail->after);
+	free(retail);
+}
+
+/* NULL when the extraction has no shared VRAM on either side, so nothing can differ. */
+static struct TextureRetail *TextureRetail_Open(const char *work)
+{
+	struct TextureRetail *retail = calloc(1, sizeof(*retail));
+	if (retail == NULL) { return NULL; }
+	TextureSources_Open(&retail->sources, work);
+	if (retail->sources.original == NULL || retail->sources.patched == NULL || !TextureCanvas_Create(&retail->before) ||
+	    !TextureCanvas_Create(&retail->after))
+	{
+		TextureRetail_Close(retail);
+		return NULL;
+	}
+	TextureCanvas_PaintVrm(&retail->before, retail->sources.original, retail->sources.originalSize);
+	TextureCanvas_PaintVrm(&retail->after, retail->sources.patched, retail->sources.patchedSize);
+	return retail;
+}
+
+/* Whether a layout of the model reads texels or a palette the patch changed; the changed
+   texels are mixed into hash so that different retextures get different identities. */
+static bool TextureRetail_Retextured(const struct TextureRetail *retail, const char *modelPath, uint64_t *hash)
+{
+	size_t size = 0;
+	unsigned char *bytes = retail != NULL ? SDL_LoadFile(modelPath, &size) : NULL;
+	if (bytes == NULL) { return false; }
+	uint32_t offsets[TEXTURE_LAYOUT_LIMIT];
+	size_t count = NativeCharacterModel_TextureLayouts(bytes, size, offsets, SDL_arraysize(offsets));
+	bool retextured = false;
+	for (size_t i = 0; i < count; i++)
+	{
+		struct ModelLayout layout;
+		if (offsets[i] > size - TEXTURE_LAYOUT_BYTES || !ModelLayout_Read(&layout, bytes, 0, offsets[i]) ||
+		    (layout.page & NATIVE_CHARACTER_TEXTURE_LOCAL_BIT) != 0 || !ModelLayout_Resolves(&layout, &retail->after) ||
+		    !ModelLayout_Differs(&layout, &retail->before, &retail->after))
+		{
+			continue;
+		}
+		unsigned int x, y, width, height;
+		ModelLayout_Words(&layout, &x, &y, &width, &height);
+		for (unsigned int row = 0; row < height; row++)
+		{
+			for (unsigned int column = 0; column < width; column++)
+			{
+				unsigned int word = retail->after.pixels[(size_t)(y + row) * TEXTURE_VRAM_WIDTH + x + column];
+				*hash = CharacterImport_HashByte(CharacterImport_HashByte(*hash, word & 0xff), word >> 8);
+			}
+		}
+		retextured = true;
+	}
+	SDL_free(bytes);
+	return retextured;
+}
+
 /* A patch loads its portraits from the set just before its racer models: one pixel and one
    palette rectangle per racer, in racer order. */
 static bool TextureSources_StageIcon(struct CharacterImportItem *item, const struct TextureSources *sources)
