@@ -18,6 +18,10 @@
 #ifndef GAME_TRACKER
 #define GAME_TRACKER (g_gameTrackerPtr)
 #endif
+#ifdef CTR_NATIVE
+// distToFinish as retail reads it through a null restart table: the halfword at 0x80000006.
+#define CTR_LOW_MEMORY_DIST_TO_FINISH 0x275a
+#endif
 
 #ifndef GAME_LOAD_UI_COLOR_TABLE
 #define GAME_LOAD_UI_COLOR_TABLE(result) ((result) = g_ptrColor)

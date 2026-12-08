@@ -478,6 +478,16 @@ struct Driver *VehPickupItem_MissileGetTargetDriver(struct Driver *driver)
 			continue;
 		}
 
+#ifdef CTR_NATIVE
+		// Retail reads past its four views for drivers 4-7. Driver 5's view height is
+		// the high half of DecalMP[1].inst: zero or a negative PS1 address, so it never
+		// finds a target. A host pointer's high half can be positive.
+		if (driver->driverID == 5)
+		{
+			continue;
+		}
+#endif
+
 		screenY = (s16)CTR_ReadU16LE((const u8 *)screenPositionPtr + sizeof(u16));
 		if (screenY < MISSILE_TARGET_SCREEN_TOP)
 		{

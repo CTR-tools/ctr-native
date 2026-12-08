@@ -1223,10 +1223,9 @@ DrawFinalLap:
 			}
 
 #if defined(CTR_NATIVE)
-			// NOTE(aalhendi): Native menu/adventure-hub LEVs may publish no
-			// restart table. Retail lap stats assume the table exists whenever
-			// this caller reaches them; keep the retail lap path intact.
-			if ((gGT->level1 != NULL) && (gGT->level1->ptr_restart_points != NULL) && (gGT->level1->cnt_restart_points != 0))
+			// Battle arenas have no restart table, but retail still updates their
+			// ranks and end-of-battle check here.
+			if (gGT->level1 != NULL)
 			{
 				PlayLevel_UpdateLapStats();
 			}

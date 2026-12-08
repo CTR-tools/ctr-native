@@ -468,8 +468,8 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 			if (tracker->level1->ptr_restart_points == NULL)
 			{
 				// NOTE(aalhendi): Retail does an unguarded low-address read here;
-				// native cannot dereference PS1 null-space for menu/hub-style LEVs.
-				driver->distanceToFinish_checkpoint = 0;
+				// native cannot dereference PS1 null-space for levels without a restart table.
+				driver->distanceToFinish_checkpoint = CTR_LOW_MEMORY_DIST_TO_FINISH << 3;
 			}
 			else
 #endif
@@ -1058,7 +1058,11 @@ void VehBirth_NonGhost(struct Thread *t, int index)
 #ifdef CTR_NATIVE
 	// NOTE(aalhendi): Retail leaves terrainMeta2 unset until COLL_FIXED;
 	// native cannot dereference the PS1 low-memory null-space before then.
-	d->terrainMeta2 = d->terrainMeta1;
+	// Supply the words retail reads there instead: the BIOS leaves its exception
+	// jump in low memory, so speedMultiplier is 0x03400008 until first ground
+	// contact, which changes the launch.
+	local_persist struct Terrain lowMemoryTerrain = {.flags = 0x275a0c80, .speedMultiplier = 0x03400008};
+	d->terrainMeta2 = &lowMemoryTerrain;
 #endif
 	VehBirth_SetConsts(d);
 
