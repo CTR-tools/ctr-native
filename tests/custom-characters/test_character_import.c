@@ -280,14 +280,19 @@ static void CharacterImportTest_CharacterResources(const char *root)
 	CTR_TEST_CHECK(clip.bytes == NULL, "cancellation releases a partially extracted XA voice");
 	SDL_SetAtomicInt(&cancel, 0);
 	struct CharacterResourceXACache cache[NATIVE_CHARACTER_XA_VOICES] = {0};
-	CTR_TEST_CHECK(CharacterResource_VoicesChanged(disc, disc, xnf, sizeof(xnf), xnf, sizeof(xnf), 0, &cancel, cache) == 0,
+	const struct CharacterResourceVoices retailVoices = {0, -1};
+	CTR_TEST_CHECK(CharacterResource_VoicesChanged(disc, disc, xnf, sizeof(xnf), xnf, sizeof(xnf), &retailVoices, &cancel, cache) == 0,
 	               "an unchanged voice set retains retail fallback instead of bundling an unrelated source voice");
+	const struct CharacterResourceVoices appendedVoices = {0, 0};
+	for (int role = 0; role < NATIVE_CHARACTER_XA_VOICES; role++) { free(cache[role].clip.bytes); cache[role] = (struct CharacterResourceXACache){0}; }
+	CTR_TEST_CHECK(CharacterResource_VoicesChanged(disc, disc, xnf, sizeof(xnf), xnf, sizeof(xnf), &appendedVoices, &cancel, cache) == 1,
+	               "a character the patch appended always brings its voice lines");
 	CharacterResource_FreeXACache(cache);
 	memset(cache, 0, sizeof(cache));
 	char patchedDisc[NATIVE_CHARACTER_PATH_BYTES]; CharacterImport_Path(patchedDisc, root, "character-xa-patched.bin");
 	image[24 * PATCH_DISC_RAW_BYTES + 24] ^= 1;
 	CtrTest_WriteFile(patchedDisc, image, sizeof(image));
-	CTR_TEST_CHECK(CharacterResource_VoicesChanged(disc, patchedDisc, xnf, sizeof(xnf), xnf, sizeof(xnf), 0, &cancel, cache) == 1,
+	CTR_TEST_CHECK(CharacterResource_VoicesChanged(disc, patchedDisc, xnf, sizeof(xnf), xnf, sizeof(xnf), &retailVoices, &cancel, cache) == 1,
 	               "one changed audio role admits the voice set for complete semantic-role extraction");
 	CTR_TEST_CHECK(cache[0].read && cache[0].clip.bytes != NULL && cache[0].clip.bytes[24] == (unsigned char)(24 ^ 1),
 	               "the changed patched clip is retained for publication rather than read twice");

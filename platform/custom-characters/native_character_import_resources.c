@@ -5,7 +5,7 @@
 
 enum { CHARACTER_IMPORT_ICON_BYTES = NATIVE_CHARACTER_ICON_WIDTH * NATIVE_CHARACTER_ICON_HEIGHT / 2,
        CHARACTER_IMPORT_PALETTE_BYTES = 32, CHARACTER_IMPORT_XA_LIMIT = 32 * 1024 * 1024,
-       CHARACTER_IMPORT_ROO_SOURCE = 10 };
+       CHARACTER_IMPORT_ROO_SOURCE = 10, CHARACTER_IMPORT_VOICE_CATEGORY = 2 };
 
 /* Find the unique retail portrait descriptor, not a guessed location inferred
    from whichever bytes changed in shared.vrm. Descriptor fields are disk LE. */
@@ -125,6 +125,15 @@ static int CharacterResource_VoiceID(int source, int role)
 	return source == CHARACTER_IMPORT_ROO_SOURCE ? roo[role] : source * RETAIL_CHARACTER_XA_VOICES + role;
 }
 
+/* Where a character's voice lines are: a retail character's block, or for a character a patch
+   appended, its block among the tracks the patch added at the end of the voice category. */
+struct CharacterResourceVoices { int source, first; };
+
+static int CharacterResource_VoiceTrack(const struct CharacterResourceVoices *voices, int role)
+{
+	return voices->first >= 0 ? voices->first + role : CharacterResource_VoiceID(voices->source, role);
+}
+
 struct CharacterResourceXA { unsigned char *bytes; size_t size, capacity; };
 struct CharacterResourceXACache { struct CharacterResourceXA clip; bool read; };
 
@@ -192,16 +201,16 @@ static int CharacterResource_XAEqual(const struct CharacterResourceXA *a, const 
 }
 
 static int CharacterResource_VoicesChanged(const char *original, const char *patched,
-    const unsigned char *oldXnf, size_t oldSize, const unsigned char *newXnf, size_t newSize, int source, SDL_AtomicInt *cancel,
+    const unsigned char *oldXnf, size_t oldSize, const unsigned char *newXnf, size_t newSize, const struct CharacterResourceVoices *voices, SDL_AtomicInt *cancel,
     struct CharacterResourceXACache *cache)
 {
 	size_t cached = 0;
 	for (int role = 0; role < NATIVE_CHARACTER_XA_VOICES; role++)
 	{
-		int id = CharacterResource_VoiceID(source, role);
+		int id = CharacterResource_VoiceTrack(voices, role);
 		struct CharacterResourceXA old = CharacterResource_ReadXA(original, oldXnf, oldSize, id, cancel);
 		struct CharacterResourceXA next = CharacterResource_ReadXA(patched, newXnf, newSize, id, cancel);
-		bool changed = old.bytes != NULL && next.bytes != NULL && !CharacterResource_XAEqual(&old, &next);
+		bool changed = next.bytes != NULL && (voices->first >= 0 || (old.bytes != NULL && !CharacterResource_XAEqual(&old, &next)));
 		free(old.bytes);
 		if (next.capacity <= CHARACTER_IMPORT_XA_LIMIT - cached)
 		{
@@ -221,6 +230,26 @@ static void CharacterResource_FreeXACache(struct CharacterResourceXACache *cache
 	for (int role = 0; role < NATIVE_CHARACTER_XA_VOICES; role++) { free(cache[role].clip.bytes); }
 }
 
+static uint32_t CharacterResource_VoiceTracks(const unsigned char *xnf, size_t size)
+{
+	uint32_t first, count;
+	struct NativeXATable table;
+	return NativeXA_Parse(xnf, size, &table) == NATIVE_XA_OK && NativeXA_Category(&table, CHARACTER_IMPORT_VOICE_CATEGORY, &first, &count) == NATIVE_XA_OK ? count : 0;
+}
+
+/* A patch adds the lines of its characters after the retail voices, sixteen per character in
+   the order of their podium models. */
+static struct CharacterResourceVoices CharacterResource_ItemVoices(const struct NativeCharacterImport *batch, size_t index,
+    const unsigned char *oldXnf, size_t oldSize, const unsigned char *newXnf, size_t newSize)
+{
+	const struct CharacterImportItem *item = &batch->items[index];
+	struct CharacterResourceVoices voices = {item->candidate.sourceID, -1};
+	if (!item->appended || item->voiceSlot < 0) { return voices; }
+	int64_t first = (int64_t)CharacterResource_VoiceTracks(oldXnf, oldSize) + (int64_t)item->voiceSlot * NATIVE_CHARACTER_XA_VOICES;
+	if (first + NATIVE_CHARACTER_XA_VOICES <= (int64_t)CharacterResource_VoiceTracks(newXnf, newSize)) { voices.first = (int)first; }
+	return voices;
+}
+
 enum ExpandedLngString NativeCharacterImport_CollectResources(struct NativeCharacterImport *batch,
     const char *work, SDL_AtomicInt *cancel)
 {
@@ -236,8 +265,8 @@ enum ExpandedLngString NativeCharacterImport_CollectResources(struct NativeChara
 	{
 		struct NativeCharacterMetadata *entry = &batch->items[i].candidate.metadata;
 		struct CharacterResourceXACache cache[NATIVE_CHARACTER_XA_VOICES] = {0};
-		int changed = CharacterResource_VoicesChanged(original, patched, oldXnf, oldSize, newXnf, newSize,
-		    batch->items[i].candidate.sourceID, cancel, cache);
+		struct CharacterResourceVoices voices = CharacterResource_ItemVoices(batch, i, oldXnf, oldSize, newXnf, newSize);
+		int changed = CharacterResource_VoicesChanged(original, patched, oldXnf, oldSize, newXnf, newSize, &voices, cancel, cache);
 		if (changed <= 0)
 		{
 			CharacterResource_FreeXACache(cache);
@@ -249,7 +278,7 @@ enum ExpandedLngString NativeCharacterImport_CollectResources(struct NativeChara
 		   lines with another character's speech. Invalid individual clips fall back. */
 		for (int role = 0; role < NATIVE_CHARACTER_XA_VOICES; role++)
 		{
-			int id = CharacterResource_VoiceID(batch->items[i].candidate.sourceID, role);
+			int id = CharacterResource_VoiceTrack(&voices, role);
 			struct CharacterResourceXA next = cache[role].read ? cache[role].clip : CharacterResource_ReadXA(patched, newXnf, newSize, id, cancel);
 			cache[role].clip = (struct CharacterResourceXA){0};
 			if (SDL_GetAtomicInt(cancel)) { error = LNG_EXPANDED_PATCH_CANCELLED; }

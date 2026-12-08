@@ -211,9 +211,9 @@ static enum ExpandedLngString TrackPatch_Run(struct TrackPatchJob *job, const ch
 		error = job->characters != NULL ? NativeCharacterImport_Discover(job->characters, work, job->name, &job->cancel) : LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
 		job->characterCount = NativeCharacterImport_Count(job->characters);
 		if (error == LNG_TRACK_RESULT_OK) { error = ContentPatch_CollectShortVoices(job->characters, &music, &job->cancel); }
-		if (error == LNG_TRACK_RESULT_OK) { error = NativeCharacterImport_CollectResources(job->characters, work, &job->cancel); }
 		if (error == LNG_TRACK_RESULT_OK) { error = ContentPatch_ExtractAppendedModels(work, &job->cancel); }
 		if (error == LNG_TRACK_RESULT_OK) { error = NativeCharacterImport_DiscoverAppended(job->characters, work, &job->cancel); }
+		if (error == LNG_TRACK_RESULT_OK) { error = NativeCharacterImport_CollectResources(job->characters, work, &job->cancel); }
 		if (error == LNG_TRACK_RESULT_OK) { error = NativeCharacterImport_CollectTextures(job->characters, work, &job->cancel); }
 		job->characterCount = NativeCharacterImport_Count(job->characters);
 	}

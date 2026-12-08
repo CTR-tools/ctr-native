@@ -17,6 +17,8 @@ struct CharacterImportItem
 	/* Disc entry of the model of a character the patch appended to its BIGFILE. */
 	bool appended;
 	int entry;
+	/* Position of its podium model among the patch's, which is its voice block; -1 without one. */
+	int voiceSlot;
 };
 
 /* Source slots are retail IDs. A slot only groups changed variants; the user may
@@ -773,6 +775,22 @@ static int CharacterImport_GroupEntry(const struct CharacterImportAppendedFiles 
 	return (int)files->models[first].entry;
 }
 
+/* Podium models follow the order of the patch's characters; -1 when the group has none. */
+static int CharacterImport_PodiumSlot(const struct CharacterImportAppendedFiles *files, size_t first)
+{
+	int slot = -1;
+	unsigned int entry = 0;
+	for (size_t i = 0; i < files->count; i++)
+	{
+		if (files->models[i].detail == NATIVE_CHARACTER_MODEL_PODIUM_WIN && strcmp(files->models[i].name, files->models[first].name) == 0) { entry = files->models[i].entry; slot = 0; }
+	}
+	for (size_t i = 0; slot >= 0 && i < files->count; i++)
+	{
+		slot += files->models[i].detail == NATIVE_CHARACTER_MODEL_PODIUM_WIN && files->models[i].entry < entry;
+	}
+	return slot;
+}
+
 /* A patch's podium model has no role the patch names, so it is staged as
    models/podium.ctr and assigned to every podium role by default. */
 static bool CharacterImport_StagePose(const char *source, const char *models)
@@ -848,6 +866,7 @@ enum ExpandedLngString NativeCharacterImport_DiscoverAppended(struct NativeChara
 			{
 				batch->items[added].appended = true;
 				batch->items[added].entry = CharacterImport_GroupEntry(files, i);
+				batch->items[added].voiceSlot = CharacterImport_PodiumSlot(files, i);
 			}
 			/* A group that is not a loadable package is not a character. */
 			if (error == LNG_EXPANDED_IMPORT_MISSING_FILES || error == LNG_EXPANDED_IMPORT_INVALID_FILES ||

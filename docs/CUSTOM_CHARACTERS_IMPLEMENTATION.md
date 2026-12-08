@@ -125,6 +125,10 @@ A podium model has no role the patch names, so it joins the racer of its name as
 `models/podium.ctr`, assigned to every podium role, with the pose ID `NativeCharacterModel_MarkPodiumPose`
 stamps (a patch's own models carry none, which would make them racers).
 A name with no racing model is not a character.
+Voices: a patch appends sixteen tracks per character after the retail voice category, in the
+order of its podium models (`CharacterImportItem.voiceSlot`); the disc entries behind them are
+read like retail lines. `NativeCharacterImport_CollectResources` therefore runs after appended
+discovery.
 Portraits: the patch stores them in the CTV1 set just before its racer models, a pixel and a
 palette rectangle per racer; `TextureSources_StageIcon` writes `icon/pixels.bin` and `palette.bin`
 from the record at the racer's entry minus the set's entry minus one.
