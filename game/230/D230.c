@@ -541,7 +541,7 @@ struct OverlayDATA_230 D230 CTR_PSX_MATCH_SECTION(".D230") =
                 .slideDistance = 0x8C,
             },
 
-        .playerNumberStrings = {&R230.s_1[0], &R230.s_2[0], &R230.s_3[0], &R230.s_4[0]},
+        .playerNumberStrings = {mm_playerNum1, mm_playerNum2, mm_playerNum3, mm_playerNum4},
 
         .characterSelectFallbackDirection1 = {2, 2, 1, 1},
 

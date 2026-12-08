@@ -6,7 +6,6 @@
 #define MM_OVERLAY_PAGE_VALUE                             0U
 #define MM_OVERLAY_PAGE_UPPER_ASM                         ""
 #define MM_REQUEST_LEVEL                                  MainRaceTrack_RequestLoad
-#define MM_DEFAULT_CHARACTER_ID_WORDS                     (R230.packedDefaultCharacterIDWords)
 #define MM_TITLE_OBJECT                                   (D230.titleObj)
 #define MM_TITLE_INTRO_FRAME                              (D230.titleIntroFrame)
 #define MM_TITLE_INTRO_FRAME_ASM_NAME                     ""
@@ -18,7 +17,6 @@
 #define MM_TITLE_INSTANCES                                (D230.titleInstances)
 #define MM_MENU_MAIN                                      (D230.menuMainMenu)
 #define MM_TITLE_MENU_STATE                               (D230.titleMenuState)
-#define MM_TITLE_OBJECT_NAME                              (R230.s_title)
 #define MM_MENU_PLAYERS_1P2P                              (D230.menuPlayers1P2P)
 #define MM_MENU_PLAYERS_2P3P4P                            (D230.menuPlayers2P3P4P)
 #define MM_MENU_DIFFICULTY                                (D230.menuDifficulty)
@@ -266,7 +264,6 @@
 #define MM_HIGHSCORE_GHOST_STAR_FLAGS_ASM_NAME           ""
 #define MM_MENU_GHOST_SELECTION                          (menuGhostSelection)
 #define MM_MENU_QUEUE_LOAD_TRACK                         (menuQueueLoadTrack)
-#define MM_LOADED_GHOST_DATA                             (R230.s_loaded_ghost_data)
 #define MM_ALLOC_HIGH_MEM                                MEMPACK_AllocHighMem
 #define MM_LEVEL_METADATA                                (metaDataLEV)
 #define MM_LEVEL_METADATA_ASM_NAME                       ""
@@ -288,7 +285,6 @@
 #define MM_DRAW_LINE_WIDE_FLAGS         DecalFont_DrawLine
 #endif
 
-#include "230/R230.c"
 #include "230/D230.c"
 #include "230/MM_Battle.c"
 #include "230/MM_MenuFlow.c"

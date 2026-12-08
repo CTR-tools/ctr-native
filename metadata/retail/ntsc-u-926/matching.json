@@ -1052,9 +1052,6 @@
         "tools/matching/overlays/230/retail_symbols.h"
       ],
       "linker_script": "tools/matching/overlays/230/overlay.ld",
-      "linker_flags": [
-        "--no-check-sections"
-      ],
       "output_section": ".overlay",
       "overlay_id": 16,
       "compiler_flags": [
@@ -1069,13 +1066,6 @@
         "V230": "0x800b67ac"
       },
       "ranges": [
-        {
-          "name": "R230",
-          "kind": "data",
-          "candidate_symbol": "R230",
-          "offset": "0x0",
-          "size": "0xb8"
-        },
         {
           "name": "D230",
           "kind": "data",

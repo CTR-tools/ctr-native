@@ -572,52 +572,6 @@ CTR_STATIC_ASSERT(offsetof(struct MainMenuCheatCode, buttons) == 0x4);
 CTR_STATIC_ASSERT(offsetof(struct MainMenuCheatCode, handler) == 0x2c);
 
 // 800ab9f0
-struct OverlayRDATA_230
-{
-	// (tag given by compiler, meaningless to game)
-	// do not compile this "tag" in the struct when we're actually building the overlay
-	s32 overlayTag;
-
-	// 800ab9f4
-	u32 jmpPtrs_Title_MenuUpdate[6];
-
-	// 800aba0c
-	// "title"
-	char s_title[8];
-
-	// 800aba14
-	// 0,1,2,3,4,5,6,7
-	u32 packedDefaultCharacterIDWords[2];
-
-	// strings for the player numbers in the character select screen
-	//
-
-	// "4"
-	char s_4[4];
-	// "3"
-	char s_3[4];
-	// "2"
-	char s_2[4];
-	// "1"
-	char s_1[4];
-
-	// 800aba2c
-	u32 jmpPtrs_Characters_MenuProc[6];
-
-	// 800aba44
-	char s_loaded_ghost_data[0x18];
-
-	// 800aba6c
-	u32 jmpPtrs_Battle_MenuProc[11];
-
-	// 800aba88
-	// " test.str 1"
-	char s_teststr1[12];
-
-	// 800aba94
-	u32 jmpPtrs_Scrapbook_PlayMovie[5];
-};
-
 // 800b44e4
 struct OverlayDATA_230
 {
@@ -1160,7 +1114,11 @@ CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, unused_0x38) == 0x38);
 CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, ringSectorCount) == 0x40);
 CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, dctOutputDone) == 0x44);
 
-extern struct OverlayRDATA_230 R230;
+extern const u32 mm_defaultCharacterIDWords[2];
+extern char mm_playerNum4[4];
+extern char mm_playerNum3[4];
+extern char mm_playerNum2[4];
+extern char mm_playerNum1[4];
 extern struct OverlayDATA_230 D230;
 extern struct OVR_230_VideoBSS V230;
 
@@ -1168,10 +1126,6 @@ extern struct OVR_230_VideoBSS V230;
 CTR_STATIC_ASSERT(sizeof(struct MainMenu_LevelRow) == 0x10);
 CTR_STATIC_ASSERT(offsetof(struct MainMenu_LevelRow, previewVideoFileIndex) == 0x8);
 CTR_STATIC_ASSERT(offsetof(struct MainMenu_LevelRow, previewVideoFrameCount) == 0xc);
-CTR_STATIC_ASSERT(offsetof(struct OverlayRDATA_230, overlayTag) == 0x0);
-CTR_STATIC_ASSERT(offsetof(struct OverlayRDATA_230, s_title) == 0x1c);
-CTR_STATIC_ASSERT(offsetof(struct OverlayRDATA_230, packedDefaultCharacterIDWords) == 0x24);
-CTR_STATIC_ASSERT(sizeof(struct OverlayRDATA_230) == 0xb8);
 CTR_STATIC_ASSERT(sizeof(struct CharacterSelectMeta) == 0xC);
 CTR_STATIC_ASSERT(offsetof(struct CharacterSelectMeta, nextIconByDirection) == 0x4);
 CTR_STATIC_ASSERT(offsetof(struct CharacterSelectMeta, characterID) == 0x8);

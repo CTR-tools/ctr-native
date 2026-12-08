@@ -591,7 +591,7 @@ void MM_Title_Init(void)
 		// pointer to Intro Cam, to view Crash holding Trophy in main menu
 		MM_TITLE_CAMERA_PATH = pointers[ST1_CAMERA_PATH];
 
-		t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct Title), NONE, MEDIUM, OTHER), MM_Title_ThTick, MM_TITLE_OBJECT_NAME, 0);
+		t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct Title), NONE, MEDIUM, OTHER), MM_Title_ThTick, "title", 0);
 
 		title = t->object;
 
@@ -613,7 +613,7 @@ void MM_Title_Init(void)
 		// create title instances
 		for (instanceIndex = 0; (u16)instanceIndex < TITLE_INSTANCE_COUNT; instanceIndex++, titleInstanceSlot++)
 		{
-			inst = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[MM_TITLE_INSTANCES[(s16)instanceIndex].modelID], MM_TITLE_OBJECT_NAME, t);
+			inst = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[MM_TITLE_INSTANCES[(s16)instanceIndex].modelID], "title", t);
 
 			// store instance
 			*titleInstanceSlot = inst;

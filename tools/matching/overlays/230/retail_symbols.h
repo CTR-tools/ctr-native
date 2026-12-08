@@ -10,7 +10,6 @@
 #define MM_OVERLAY_PAGE_VALUE 0x800b0000U
 #define MM_OVERLAY_PAGE_UPPER_ASM "0x800b"
 #define MM_REQUEST_LEVEL              mm_mainRaceTrackRequestLoad
-#define MM_DEFAULT_CHARACTER_ID_WORDS mm_defaultCharacterIDWords
 #define MM_TITLE_OBJECT               mm_titleObject
 #define MM_TITLE_INTRO_FRAME          mm_titleIntroFrame
 #define MM_TITLE_INTRO_FRAME_ASM_NAME "D230+5424"
@@ -22,7 +21,6 @@
 #define MM_TITLE_INSTANCES            mm_titleInstances
 #define MM_MENU_MAIN                  mm_menuMain
 #define MM_TITLE_MENU_STATE           mm_titleMenuState
-#define MM_TITLE_OBJECT_NAME          mm_titleObjectName
 #define MM_MENU_PLAYERS_1P2P          mm_menuPlayers1P2P
 #define MM_MENU_PLAYERS_2P3P4P        mm_menuPlayers2P3P4P
 #define MM_MENU_DIFFICULTY             mm_menuDifficulty
@@ -268,7 +266,6 @@
 #define MM_HIGHSCORE_GHOST_STAR_FLAGS_ASM_NAME "D230+5224"
 #define MM_MENU_GHOST_SELECTION mm_menuGhostSelection
 #define MM_MENU_QUEUE_LOAD_TRACK mm_menuQueueLoadTrack
-#define MM_LOADED_GHOST_DATA mm_loadedGhostData
 #define MM_ALLOC_HIGH_MEM MEMPACK_AllocHighMem
 #define MM_LEVEL_METADATA mm_levelMetadata
 #define MM_LEVEL_METADATA_ASM_NAME                        "metaDataLEV"
@@ -331,7 +328,6 @@ extern void mm_cupSelectDrawTrack(struct Icon *icon, s32 posX, s32 posY,
 	} while (0)
 
 extern void mm_mainRaceTrackRequestLoad(s32 levelID) asm("MainRaceTrack_RequestLoad");
-extern const u32 mm_defaultCharacterIDWords[2] asm("R230+36");
 extern struct Title *mm_titleObject asm("D230+5308");
 extern u16 mm_titleIntroFrame asm("D230+5424");
 extern SVec3 mm_titleCameraPos asm("D230+844");
@@ -341,7 +337,6 @@ extern struct TitleSoundCue mm_titleSounds[TITLE_SOUND_COUNT] asm("D230+992");
 extern struct TitleInstanceMeta mm_titleInstances[TITLE_INSTANCE_COUNT] asm("D230+796");
 extern struct RectMenu mm_menuMain asm("D230+92");
 extern s16 mm_titleMenuState asm("D230+5432");
-extern const char mm_titleObjectName[8] asm("R230+28");
 extern struct RectMenu mm_menuPlayers1P2P asm("D230+156");
 extern struct RectMenu mm_menuPlayers2P3P4P asm("D230+224");
 extern struct RectMenu mm_menuDifficulty asm("D230+292");
@@ -510,7 +505,6 @@ extern u16 mm_highScoreGhostStarColors[2] asm("D230+5220");
 extern u16 mm_highScoreGhostStarFlags[2] asm("D230+5224");
 extern struct RectMenu mm_menuGhostSelection asm("menuGhostSelection");
 extern struct RectMenu mm_menuQueueLoadTrack asm("menuQueueLoadTrack");
-extern char mm_loadedGhostData[0x18] asm("R230+84");
 extern struct MetaDataLEV mm_levelMetadata[0x41] asm("metaDataLEV");
 extern struct ArcadeCup mm_arcadeCups[4] asm("ArcadeCups");
 // NOTE(aalhendi): These retail call sites prepare full-width scalar arguments.

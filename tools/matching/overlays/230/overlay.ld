@@ -2,32 +2,18 @@ OUTPUT_ARCH(mips)
 
 SECTIONS
 {
-	/*
-	 * The retail linker laid each source file's compiler-generated switch table
-	 * over the corresponding words already present in R230.  Keep those input
-	 * sections as address-only views so code relocations resolve to the retail
-	 * table addresses without emitting duplicate bytes.
-	 */
-	.title_jump_table __overlay_load_address + 0x4 (NOLOAD) : SUBALIGN(4)
+	.overlay __overlay_load_address : SUBALIGN(4)
 	{
+		LONG(__overlay_id)
 		*MM_Title.o(.rodata)
-	}
-	.characters_jump_table __overlay_load_address + 0x3c (NOLOAD) : SUBALIGN(4)
-	{
+		*(.rodata.mm_default_chars)
+		*(.rodata.mm_player_nums)
 		*MM_Characters.o(.rodata)
-	}
-	.battle_jump_table __overlay_load_address + 0x6c (NOLOAD) : SUBALIGN(4)
-	{
+		*(.rodata.mm_loaded_ghost_data)
 		*MM_Battle.o(.rodata)
-	}
-	.scrapbook_jump_table __overlay_load_address + 0xa4 (NOLOAD) : SUBALIGN(4)
-	{
+		*(.rodata.mm_test_str)
 		*MM_Scrapbook.o(.rodata)
-	}
-
-	.overlay __overlay_load_address :
-	{
-		*(.R230)
+		*(.rodata)
 		*(.MM_Battle_DrawIcon_Character)
 		*(.MM_TransitionInOut)
 		*(.MM_Title_MenuUpdate)

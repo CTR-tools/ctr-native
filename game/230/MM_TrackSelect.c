@@ -1,5 +1,7 @@
 #include <common.h>
 
+static char s_mm_loadedGhostData[0x18] CTR_PSX_MATCH_SECTION(".rodata.mm_loaded_ghost_data") = "loaded ghost data";
+
 enum TrackSelectVideoState
 {
 	MM_TRACK_VIDEO_ICON = 1,
@@ -523,7 +525,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 				}
 				if ((GAME_TRACKER->gameMode1 & TIME_TRIAL) != 0)
 				{
-					ptrGhostTapePlaying = MM_ALLOC_HIGH_MEM(MM_TRACK_SELECT_GHOST_TAPE_ALLOC_SIZE, MM_LOADED_GHOST_DATA);
+					ptrGhostTapePlaying = MM_ALLOC_HIGH_MEM(MM_TRACK_SELECT_GHOST_TAPE_ALLOC_SIZE, s_mm_loadedGhostData);
 					memset(ptrGhostTapePlaying, 0, MM_TRACK_SELECT_GHOST_TAPE_CLEAR_SIZE);
 					boolReplayHumanGhost = 0;
 					SelectProfile_ToggleMode(SELECT_PROFILE_SCREEN_GHOST);

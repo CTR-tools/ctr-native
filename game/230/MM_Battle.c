@@ -1108,7 +1108,7 @@ LAB_Battle_ValidSetup:
 					CTR_PSX_OBSERVE_VALUE(weaponGridY);
 					if (((weaponIndex - 7U) & 0xffffU) < 2U)
 					{
-						DecalFont_DrawLine(&R230.s_3[0], weaponPosX, weaponPosY, 2, weaponTextColor);
+						DecalFont_DrawLine(mm_playerNum3, weaponPosX, weaponPosY, 2, weaponTextColor);
 					}
 					MM_Battle_DrawIcon_Weapon(
 					    CTR_PSX_PAGE_LVALUE(struct GameTracker *, weaponTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)->ptrIcons[weaponItem->iconID],

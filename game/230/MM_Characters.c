@@ -1,5 +1,11 @@
 #include <common.h>
 
+const u32 mm_defaultCharacterIDWords[2] CTR_PSX_MATCH_SECTION(".rodata.mm_default_chars") = {0x03020100, 0x07060504};
+char mm_playerNum4[4] CTR_PSX_MATCH_SECTION(".rodata.mm_player_nums") = "4";
+char mm_playerNum3[4] CTR_PSX_MATCH_SECTION(".rodata.mm_player_nums") = "3";
+char mm_playerNum2[4] CTR_PSX_MATCH_SECTION(".rodata.mm_player_nums") = "2";
+char mm_playerNum1[4] CTR_PSX_MATCH_SECTION(".rodata.mm_player_nums") = "1";
+
 enum
 {
 	MM_CHARACTER_SELECT_SCREEN_W = 0x200,
@@ -667,9 +673,9 @@ void MM_Characters_PreventOverlap(void)
 
 	// default 0,1,2,3,4,5,6,7
 #ifdef CTR_NATIVE
-	memcpy(&availableDefaultCharacters, MM_DEFAULT_CHARACTER_ID_WORDS, sizeof(availableDefaultCharacters));
+	memcpy(&availableDefaultCharacters, mm_defaultCharacterIDWords, sizeof(availableDefaultCharacters));
 #else
-	availableDefaultCharacters = *(const struct PackedCharacterIDs *)MM_DEFAULT_CHARACTER_ID_WORDS;
+	availableDefaultCharacters = *(const struct PackedCharacterIDs *)mm_defaultCharacterIDWords;
 #endif
 
 	for (playerIndex = 0; playerIndex < GAME_TRACKER->numPlyrNextGame; playerIndex++)

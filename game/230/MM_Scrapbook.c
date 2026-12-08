@@ -1,5 +1,9 @@
 #include <common.h>
 
+#ifndef CTR_NATIVE
+static char s_mm_testStr[12] CTR_PSX_MATCH_SECTION(".rodata.mm_test_str") = "\\TEST.STR;1";
+#endif
+
 void MM_Scrapbook_Init(void)
 {
 	D230.scrapbookState = SCRAP_INIT;
@@ -101,7 +105,7 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 #else
 		// \TEST.STR;1
 		// if file was found
-		if (CdSearchFile(&cdlFile, R230.s_teststr1) != 0)
+		if (CdSearchFile(&cdlFile, s_mm_testStr) != 0)
 		{
 			SpuSetCommonCDVolume(vol_Music << 7, vol_Music << 7);
 
