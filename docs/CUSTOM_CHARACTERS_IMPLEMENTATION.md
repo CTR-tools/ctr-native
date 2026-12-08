@@ -116,6 +116,15 @@ copied; they default to the highest-quality imported variant, never to retail
 fallback, which review can still select explicitly. Changed variants with identical
 bytes are copied once and share that file.
 
+An appended entry can also be an `MP29` memory pack: the in-memory images of several models
+with absolute pointers (base `0x80260000`). `character_attempt_memory_pack.c` finds each model by
+its name, the no-ID marker, a header count and a pointer into the pack, takes it up to the next
+model, and writes it as `<entry>-<n>.ctr` to `work/appended-models`, where the detector above
+reads it. The pointer map is derived from the model structure (headers, command lists, layout
+tables, animations); a value-range scan relocates words that only look like pointers and
+crashed the Models screen. Retail models in the pack equal their files, except where the patch
+changed their texture layouts; those are offered like any other model.
+
 Racers appended to the BIGFILE use `NativeCharacterImport_DiscoverAppendedEntries`, after
 the slot detector. The content patch job writes every appended entry whose header
 `NativeCharacterModel_RacerNames` accepts to `work/appended-models`. Models are

@@ -1092,6 +1092,46 @@ static void PatchTest_PrintTextures(const struct NativeCharacterMetadata *entry)
 	SDL_free(bytes);
 }
 
+/* One model in an MP29 pack: a header of its own, a command list that uses two layouts, and
+   a word that only looks like a pointer, which a map built from the structure leaves alone. */
+static void PatchTest_MemoryPack(const char *root)
+{
+	CTR_TEST_SECTION("racer models in a memory pack");
+	enum { MODEL = 0x10, HEADER = 0x30, COMMANDS = 0x80, LAYOUTS = 0x90, COLORS = 0xa0, LOOKALIKE = 0xb0, SIZE = 0xc0 };
+	unsigned char pack[SIZE] = {0};
+	memcpy(pack, "MP29", 4);
+	memcpy(pack + MODEL, "polodile", 8);
+	NativeBytes_WriteLE16(pack + MODEL + 16, 0xffff);
+	NativeBytes_WriteLE16(pack + MODEL + 18, 1);
+	CtrTest_PutLE32(pack + MODEL + 20, MEMORY_PACK_BASE + HEADER);
+	memcpy(pack + HEADER, "polodile_hi", sizeof("polodile_hi"));
+	CtrTest_PutLE32(pack + HEADER + 0x20, MEMORY_PACK_BASE + COMMANDS);
+	CtrTest_PutLE32(pack + HEADER + 0x28, MEMORY_PACK_BASE + LAYOUTS);
+	CtrTest_PutLE32(pack + HEADER + 0x2c, MEMORY_PACK_BASE + COLORS);
+	CtrTest_PutLE32(pack + COMMANDS, 0x01);
+	CtrTest_PutLE32(pack + COMMANDS + 4, 0x02);
+	CtrTest_PutLE32(pack + COMMANDS + 8, 0xffffffff);
+	CtrTest_PutLE32(pack + LAYOUTS, MEMORY_PACK_BASE + COLORS);
+	CtrTest_PutLE32(pack + LAYOUTS + 4, MEMORY_PACK_BASE + COLORS);
+	CtrTest_PutLE32(pack + LOOKALIKE, MEMORY_PACK_BASE + COLORS);
+	char directory[PATCH_PATH_BYTES], path[PATCH_PATH_BYTES];
+	ContentImport_Path(directory, root, "memory-pack");
+	SDL_CreateDirectory(directory);
+	CTR_TEST_CHECK(MemoryPack_ExtractModels(pack, sizeof(pack), 609, directory), "a pack's models are written");
+	ContentImport_Path(path, directory, "0609-00.ctr");
+	size_t size = 0;
+	unsigned char *file = SDL_LoadFile(path, &size);
+	CTR_TEST_CHECK(file != NULL && size > sizeof(pack), "the model becomes a file of its own");
+	if (file == NULL) { return; }
+	uint32_t mapBytes = NativeBytes_ReadLE32(file + 4 + sizeof(pack) - MODEL);
+	/* headers pointer, three header pointers and two layouts; the lookalike is not mapped */
+	CTR_TEST_CHECK(mapBytes == 6 * sizeof(uint32_t), "its pointer map follows the structure, not the values");
+	CTR_TEST_CHECK(NativeBytes_ReadLE32(file + 4 + 20) == HEADER - MODEL, "pointers become relative to the model");
+	SDL_free(file);
+	pack[MODEL + 20] = 0;
+	CTR_TEST_CHECK(MemoryPack_ExtractModels(pack, sizeof(pack), 610, directory), "a model that does not validate is skipped");
+}
+
 int main(int argc, char **argv)
 {
 	if (argc == 4 && strcmp(argv[1], "--extract-big") == 0)
@@ -1271,6 +1311,7 @@ int main(int argc, char **argv)
 		PatchTest_RetailNames(root);
 		PatchTest_Collect(root);
 		PatchTest_Appended(root);
+		PatchTest_MemoryPack(root);
 		PatchTest_MixedCharacters(root);
 		PatchTest_Author(root);
 		PatchTest_Worker(root);

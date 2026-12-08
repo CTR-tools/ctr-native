@@ -29,6 +29,7 @@ static enum ExpandedLngString ContentImport_Error(SDL_AtomicInt *cancel, enum Ex
 
 #include "xdelta/patch_extract.c"
 #include "../custom-characters/import/xdelta/character_collect_short_voices.c"
+#include "../custom-characters/import/xdelta/character_attempt_memory_pack.c"
 #include "../custom-characters/import/xdelta/character_extract_appended_entries.c"
 #include "../custom-tracks/import/track_review_choices.c"
 #include "../custom-tracks/import/xdelta/track_slots.c"
