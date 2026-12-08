@@ -785,19 +785,8 @@ extern char rb_nameBlowup[24];
 extern char rb_nameShockwave[28];
 extern char rb_nameBurstExplosion[28];
 
-struct OverlayDATA_231
-{
-	// 0x800b2e9c
-	struct LinkedList minePoolTaken;
-
-	// 0x800b2ea8
-	struct LinkedList minePoolFree;
-
-	// 0x800b2eb4
-	// NOTE(aalhendi): Retail reserves 50 slots but puts at most 40 on the free list.
-	struct WeaponSlot231 minePoolItem[50];
-};
-
-extern struct OverlayDATA_231 D231;
+extern struct LinkedList rb_minePoolTaken;
+extern struct LinkedList rb_minePoolFree;
+extern struct WeaponSlot231 rb_minePoolItems[50];
 
 #endif

@@ -81,7 +81,9 @@ SECTIONS
 		*(.data.rb_shieldPopScale)
 		*(.data.rb_shieldPulseScale)
 		*(.data.emSet_PotionShatter)
-		*D231.o(.bss)
+		*(.bss.rb_minePoolTaken)
+		*(.bss.rb_minePoolFree)
+		*(.bss.rb_minePoolItems)
 		*RB_Baron.o(.rodata)
 		*(.RB_Baron_ThTick)
 		*(.RB_Baron_LInB)
@@ -193,7 +195,7 @@ SECTIONS
 	}
 	ASSERT(emSet_Missile == __overlay_load_address + 0x70f4, "231 shared table placement")
 	ASSERT(RB_MakeInstanceReflective == __overlay_load_address + 0xc0, "231 opening data extent")
-	ASSERT(D231 == __overlay_load_address + 0x74ac, "231 mine pool placement")
+	ASSERT(rb_minePoolTaken == __overlay_load_address + 0x74ac, "231 mine pool placement")
 	ASSERT(RB_Baron_ThTick == __overlay_load_address + 0x7730, "231 mine pool and Baron name extent")
 	ASSERT(RB_CrateAny_ThTick_Explode == __overlay_load_address + 0x8314, "231 bubble and pickup data extent")
 	ASSERT(crystalLightDir == __overlay_load_address + 0x9f78 && letterLightDir == __overlay_load_address + 0x9f80,

@@ -1090,9 +1090,6 @@
       "include_directories": [
         "include"
       ],
-      "forced_includes": [
-        "tools/matching/overlays/231/retail_symbols.h"
-      ],
       "linker_script": "tools/matching/overlays/231/overlay.ld",
       "output_section": ".overlay",
       "overlay_id": 17,

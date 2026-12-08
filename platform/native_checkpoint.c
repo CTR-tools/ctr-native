@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            36u
+#define NATIVE_CHECKPOINT_VERSION            37u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  128u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -26,7 +26,6 @@ enum NativeCheckpointRegionKind
 {
 	NATIVE_CHECKPOINT_REGION_D230 = NATIVE_CHECKPOINT_FOURCC('D', '2', '3', '0'),  // main-menu overlay data
 	NATIVE_CHECKPOINT_REGION_V230 = NATIVE_CHECKPOINT_FOURCC('V', '2', '3', '0'),  // main-menu video BSS
-	NATIVE_CHECKPOINT_REGION_D231 = NATIVE_CHECKPOINT_FOURCC('D', '2', '3', '1'),  // race/battle overlay data
 	NATIVE_CHECKPOINT_REGION_D232 = NATIVE_CHECKPOINT_FOURCC('D', '2', '3', '2'),  // adventure overlay data
 	NATIVE_CHECKPOINT_REGION_D233 = NATIVE_CHECKPOINT_FOURCC('D', '2', '3', '3'),  // cutscene overlay mutable data
 	NATIVE_CHECKPOINT_REGION_GAR3 = NATIVE_CHECKPOINT_FOURCC('G', 'A', 'R', '3'),  // garage runtime state
@@ -538,6 +537,12 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
     {g_colors, (u32)sizeof(g_colors), 0u},
 };
 
+typedef const struct NativeOverlayVar *(*NativeOverlayVarsGetter)(uint32_t *outCount);
+
+global_variable const NativeOverlayVarsGetter s_nativeCheckpointOverlayGetters[] = {
+    OVR231_GetMutableVars,
+};
+
 internal int NativeCheckpoint_GetGlobalsSize(void)
 {
 	u32 total = 0;
@@ -545,6 +550,16 @@ internal int NativeCheckpoint_GetGlobalsSize(void)
 	for (u32 i = 0; i < len(s_nativeCheckpointGlobals); i++)
 	{
 		total += s_nativeCheckpointGlobals[i].size;
+	}
+	for (u32 o = 0; o < len(s_nativeCheckpointOverlayGetters); o++)
+	{
+		uint32_t count = 0;
+		const struct NativeOverlayVar *vars = s_nativeCheckpointOverlayGetters[o](&count);
+
+		for (uint32_t i = 0; i < count; i++)
+		{
+			total += vars[i].size;
+		}
 	}
 
 	return (int)total;
@@ -565,6 +580,17 @@ internal int NativeCheckpoint_CaptureGlobals(void *dst, int dstSize)
 		memcpy(cursor, s_nativeCheckpointGlobals[i].ptr, s_nativeCheckpointGlobals[i].size);
 		cursor += s_nativeCheckpointGlobals[i].size;
 	}
+	for (u32 o = 0; o < len(s_nativeCheckpointOverlayGetters); o++)
+	{
+		uint32_t count = 0;
+		const struct NativeOverlayVar *vars = s_nativeCheckpointOverlayGetters[o](&count);
+
+		for (uint32_t i = 0; i < count; i++)
+		{
+			memcpy(cursor, vars[i].ptr, vars[i].size);
+			cursor += vars[i].size;
+		}
+	}
 
 	return 1;
 }
@@ -583,6 +609,17 @@ internal int NativeCheckpoint_RestoreGlobals(const void *src, int srcSize)
 	{
 		memcpy(s_nativeCheckpointGlobals[i].ptr, cursor, s_nativeCheckpointGlobals[i].size);
 		cursor += s_nativeCheckpointGlobals[i].size;
+	}
+	for (u32 o = 0; o < len(s_nativeCheckpointOverlayGetters); o++)
+	{
+		uint32_t count = 0;
+		const struct NativeOverlayVar *vars = s_nativeCheckpointOverlayGetters[o](&count);
+
+		for (uint32_t i = 0; i < count; i++)
+		{
+			memcpy(vars[i].ptr, cursor, vars[i].size);
+			cursor += vars[i].size;
+		}
 	}
 
 	return 1;
@@ -682,8 +719,6 @@ internal int NativeCheckpoint_GetRegionSize(u32 kind)
 		return (int)sizeof(D230);
 	case NATIVE_CHECKPOINT_REGION_V230:
 		return (int)sizeof(V230);
-	case NATIVE_CHECKPOINT_REGION_D231:
-		return (int)sizeof(D231);
 	case NATIVE_CHECKPOINT_REGION_D232:
 		return (int)sizeof(D232);
 	case NATIVE_CHECKPOINT_REGION_D233:
@@ -715,8 +750,6 @@ internal void *NativeCheckpoint_GetRegionPtr(u32 kind)
 		return &D230;
 	case NATIVE_CHECKPOINT_REGION_V230:
 		return &V230;
-	case NATIVE_CHECKPOINT_REGION_D231:
-		return &D231;
 	case NATIVE_CHECKPOINT_REGION_D232:
 		return &D232;
 	case NATIVE_CHECKPOINT_REGION_D233:
@@ -778,9 +811,8 @@ internal int NativeCheckpoint_AddAddressRange(struct NativeCheckpointHeader *hea
 internal int NativeCheckpoint_FillAddressRanges(struct NativeCheckpointHeader *header)
 {
 	local_persist const u32 rangeKinds[] = {
-	    NATIVE_CHECKPOINT_REGION_D230, NATIVE_CHECKPOINT_REGION_V230, NATIVE_CHECKPOINT_REGION_D231,
-	    NATIVE_CHECKPOINT_REGION_D232, NATIVE_CHECKPOINT_REGION_D233, NATIVE_CHECKPOINT_REGION_GAR3,
-	    NATIVE_CHECKPOINT_REGION_CRD3, NATIVE_CHECKPOINT_REGION_MPAK, NATIVE_CHECKPOINT_REGION_SCRP,
+	    NATIVE_CHECKPOINT_REGION_D230, NATIVE_CHECKPOINT_REGION_V230, NATIVE_CHECKPOINT_REGION_D232, NATIVE_CHECKPOINT_REGION_D233,
+	    NATIVE_CHECKPOINT_REGION_GAR3, NATIVE_CHECKPOINT_REGION_CRD3, NATIVE_CHECKPOINT_REGION_MPAK, NATIVE_CHECKPOINT_REGION_SCRP,
 	};
 
 	if (header == NULL)
@@ -804,6 +836,22 @@ internal int NativeCheckpoint_FillAddressRanges(struct NativeCheckpointHeader *h
 			                                          s_nativeCheckpointGlobals[i].size))
 			{
 				return 0;
+			}
+		}
+	}
+	for (u32 o = 0; o < len(s_nativeCheckpointOverlayGetters); o++)
+	{
+		uint32_t count = 0;
+		const struct NativeOverlayVar *vars = s_nativeCheckpointOverlayGetters[o](&count);
+
+		for (uint32_t i = 0; i < count; i++)
+		{
+			if (vars[i].rangeKind != 0u)
+			{
+				if (!NativeCheckpoint_AddAddressRangeSpan(header, vars[i].rangeKind, vars[i].ptr, vars[i].size))
+				{
+					return 0;
+				}
 			}
 		}
 	}
@@ -2011,14 +2059,14 @@ internal void NativeCheckpoint_RelocateV230Pointers(const struct NativeCheckpoin
 
 internal void NativeCheckpoint_RelocateD231Pointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	for (u32 i = 0; i < len(D231.minePoolItem); i++)
+	for (u32 i = 0; i < len(rb_minePoolItems); i++)
 	{
-		NativeCheckpoint_RelocateItemLinks(oldHeader, liveHeader, &D231.minePoolItem[i].item);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D231.minePoolItem[i].mineWeapon);
+		NativeCheckpoint_RelocateItemLinks(oldHeader, liveHeader, &rb_minePoolItems[i].item);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &rb_minePoolItems[i].mineWeapon);
 	}
 
-	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &D231.minePoolTaken);
-	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &D231.minePoolFree);
+	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &rb_minePoolTaken);
+	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &rb_minePoolFree);
 }
 
 internal void NativeCheckpoint_RelocateD232Pointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
@@ -2382,9 +2430,9 @@ internal int NativeCheckpoint_InitHeader(struct NativeCheckpointHeader *header)
 {
 	u32 offset = NativeCheckpoint_Align4((u32)sizeof(*header));
 	local_persist const u32 regionKinds[] = {
-	    NATIVE_CHECKPOINT_REGION_D230, NATIVE_CHECKPOINT_REGION_V230, NATIVE_CHECKPOINT_REGION_D231, NATIVE_CHECKPOINT_REGION_D232,
-	    NATIVE_CHECKPOINT_REGION_D233, NATIVE_CHECKPOINT_REGION_GAR3, NATIVE_CHECKPOINT_REGION_CRD3, NATIVE_CHECKPOINT_REGION_MPAK,
-	    NATIVE_CHECKPOINT_REGION_SCRP, NATIVE_CHECKPOINT_REGION_PMAP, NATIVE_CHECKPOINT_REGION_NATS, NATIVE_CHECKPOINT_REGION_GLOB,
+	    NATIVE_CHECKPOINT_REGION_D230, NATIVE_CHECKPOINT_REGION_V230, NATIVE_CHECKPOINT_REGION_D232, NATIVE_CHECKPOINT_REGION_D233,
+	    NATIVE_CHECKPOINT_REGION_GAR3, NATIVE_CHECKPOINT_REGION_CRD3, NATIVE_CHECKPOINT_REGION_MPAK, NATIVE_CHECKPOINT_REGION_SCRP,
+	    NATIVE_CHECKPOINT_REGION_PMAP, NATIVE_CHECKPOINT_REGION_NATS, NATIVE_CHECKPOINT_REGION_GLOB,
 	};
 
 	memset(header, 0, sizeof(*header));
