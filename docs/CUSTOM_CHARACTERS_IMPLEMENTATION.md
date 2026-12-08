@@ -116,7 +116,7 @@ copied; they default to the highest-quality imported variant, never to retail
 fallback, which review can still select explicitly. Changed variants with identical
 bytes are copied once and share that file.
 
-Racers appended to the BIGFILE use `NativeCharacterImport_DiscoverAppended`, after
+Racers appended to the BIGFILE use `NativeCharacterImport_DiscoverAppendedEntries`, after
 the slot detector. The content patch job writes every appended entry whose header
 `NativeCharacterModel_RacerNames` accepts to `work/appended-models`. Models are
 kept when their draw header name ends in `_hi`, `_med` or `_low`, or the model is named

@@ -267,7 +267,7 @@ static SDL_EnumerationResult SDLCALL CharacterImport_CheckIdentity(void *context
 
 enum ExpandedLngString NativeCharacterImport_Preflight(struct NativeCharacterImport *batch, const char *assets)
 {
-	if (batch == NULL) { return LNG_TRACK_RESULT_OK; }
+	if (batch == NULL) { return LNG_RESULT_OK; }
 	char library[NATIVE_CHARACTER_PATH_BYTES];
 	if (!CharacterImport_Path(library, assets, "characters") || !SDL_CreateDirectory(library)) { return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED; }
 	for (size_t i = 0; i < batch->count; i++)
@@ -289,7 +289,7 @@ enum ExpandedLngString NativeCharacterImport_Preflight(struct NativeCharacterImp
 			return LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT;
 		}
 	}
-	return LNG_TRACK_RESULT_OK;
+	return LNG_RESULT_OK;
 }
 
 enum ExpandedLngString NativeCharacterImport_Publish(struct NativeCharacterImport *batch, SDL_AtomicInt *cancel)
@@ -304,7 +304,7 @@ enum ExpandedLngString NativeCharacterImport_Publish(struct NativeCharacterImpor
 		    !SDL_RenamePath(item->candidate.metadata.directory, item->target)) { return LNG_EXPANDED_IMPORT_INVALID_SOURCE; }
 		item->published = true;
 	}
-	return LNG_TRACK_RESULT_OK;
+	return LNG_RESULT_OK;
 }
 
 int NativeCharacterImport_Rollback(struct NativeCharacterImport *batch)

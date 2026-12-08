@@ -40,7 +40,7 @@ typedef bool (*NativeCharacterRetailLookup)(int id, struct NativeCharacterRetail
    An empty successful scan is not an error. Discard is owned by the coordinator. */
 struct NativeCharacterImport *NativeCharacterImport_Create(NativeCharacterRetailLookup retail);
 void NativeCharacterImport_Destroy(struct NativeCharacterImport *batch);
-enum ExpandedLngString NativeCharacterImport_Discover(struct NativeCharacterImport *batch,
+enum ExpandedLngString NativeCharacterImport_DiscoverRetailSlots(struct NativeCharacterImport *batch,
     const char *work, const char *name, struct SDL_AtomicInt *cancel);
 /* Stages a package in the library format: a valid character.ini, every model it
    names valid and at least one valid model in models/. */
@@ -50,7 +50,7 @@ enum ExpandedLngString NativeCharacterImport_AddFolder(struct NativeCharacterImp
    work/appended-models. Models are grouped by name into one candidate each, and the
    retail base is guessed from the name. Models equal to a retail one are ignored. Run
    after the slot discovery and its resources, which only know retail slots. */
-enum ExpandedLngString NativeCharacterImport_DiscoverAppended(struct NativeCharacterImport *batch,
+enum ExpandedLngString NativeCharacterImport_DiscoverAppendedEntries(struct NativeCharacterImport *batch,
     const char *work, struct SDL_AtomicInt *cancel);
 /* Repacks the textures of every candidate's racer models into the package, from the
    patch's shared VRAM and the texture sets it appended. Run after all discovery. */

@@ -17,12 +17,12 @@ static void CharacterImportTest_Discovery(const char *root)
 	CharacterImportFixture_WriteRetail(work);
 	SDL_AtomicInt cancel = {0};
 	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_Discover(batch, work, "Unchanged", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(batch, work, "Unchanged", &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(batch) == 0, "unchanged models produce no custom characters and do not block other detectors");
 	NativeCharacterImport_Destroy(batch);
 	CharacterImportFixture_WriteChanged(work);
 	batch = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_Discover(batch, work, "Example", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(batch, work, "Example", &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(batch) == 2, "changed variants are grouped by source character, independent of track discovery");
 	const struct NativeCharacterImportCandidate *first = NativeCharacterImport_Get(batch, 0);
 	const struct NativeCharacterImportCandidate *second = NativeCharacterImport_Get(batch, 1);
@@ -131,8 +131,8 @@ static void CharacterImportTest_Discovery(const char *root)
 	               "optional portrait and voice paths round trip as package-relative resources");
 	CTR_TEST_CHECK(NativeCharacterLibrary_WriteImportManifest(&first->metadata), "the review snapshot can restore its staged metadata");
 	free(snapshot);
-	CTR_TEST_CHECK(NativeCharacterImport_Preflight(batch, assets) == LNG_TRACK_RESULT_OK &&
-	               NativeCharacterImport_Publish(batch, &cancel) == LNG_TRACK_RESULT_OK,
+	CTR_TEST_CHECK(NativeCharacterImport_Preflight(batch, assets) == LNG_RESULT_OK &&
+	               NativeCharacterImport_Publish(batch, &cancel) == LNG_RESULT_OK,
 	               "character-only publication does not require a selected track");
 	CTR_TEST_CHECK(NativeCharacterImport_Preflight(batch, assets) == LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT,
 	               "an existing character destination cannot be overwritten");
@@ -151,7 +151,7 @@ static void CharacterImportTest_Discovery(const char *root)
 	               NativeCharacterImport_Rollback(batch), "cancellation before publication preserves the staged character packages");
 	SDL_SetAtomicInt(&cancel, 0);
 	struct NativeCharacterImport *again = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_Discover(again, work, "Renamed Patch", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(again, work, "Renamed Patch", &cancel) == LNG_RESULT_OK &&
 	               strcmp(NativeCharacterImport_Get(again, 0)->metadata.identity, identity) == 0,
 	               "renaming the patch file does not change a detected character's identity");
 	NativeCharacterImport_Destroy(again);
@@ -159,7 +159,7 @@ static void CharacterImportTest_Discovery(const char *root)
 	CharacterImport_Path(changed, work, "patched/models/cutscenes2.vrm");
 	CtrTest_WriteFile(changed, "RETEXTURED", 10);
 	again = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_Discover(again, work, "Retextured", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(again, work, "Retextured", &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(again) == 2 &&
 	               NativeCharacterImport_Get(again, 1)->metadata.models[NATIVE_CHARACTER_MODEL_PODIUM_WIN][0] == '\0',
 	               "podium poses are not imported when the patch retextures the cutscene VRAM");
@@ -167,7 +167,7 @@ static void CharacterImportTest_Discovery(const char *root)
 	CharacterImport_Path(changed, work, "patched/models/racers/hi/polar.ctr");
 	CtrTest_WriteFile(changed, "invalid", 7);
 	again = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_Discover(again, work, "Broken", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(again, work, "Broken", &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(again) == 2 &&
 	               strstr(NativeCharacterImport_Get(again, 1)->metadata.models[NATIVE_CHARACTER_MODEL_HI], "/models/low.ctr") != NULL,
 	               "an invalid changed model is not imported; its role reuses the character's best valid model");
@@ -331,7 +331,7 @@ static void CharacterImportTest_Folder(const char *root)
 	SDL_CreateDirectory(assets);
 	CharacterImportTest_WritePackage(package, true, true);
 	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_AddFolder(batch, work, package, "folder-racer", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_AddFolder(batch, work, package, "folder-racer", &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(batch) == 1, "a package with a manifest and a model in models/ is staged for review");
 	const struct NativeCharacterImportCandidate *candidate = NativeCharacterImport_Get(batch, 0);
 	CTR_TEST_CHECK(candidate != NULL && strcmp(candidate->metadata.name, "Folder Racer") == 0 &&
@@ -340,8 +340,8 @@ static void CharacterImportTest_Folder(const char *root)
 	               "the staged copy keeps the manifest metadata and has no disc source");
 	CTR_TEST_CHECK(CharacterImport_Path(path, work, "characters/folder-racer/audio/notes.txt") && SDL_GetPathInfo(path, &info),
 	               "the whole package tree is copied, not only its models");
-	CTR_TEST_CHECK(NativeCharacterImport_Preflight(batch, assets) == LNG_TRACK_RESULT_OK &&
-	               NativeCharacterImport_Publish(batch, &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_Preflight(batch, assets) == LNG_RESULT_OK &&
+	               NativeCharacterImport_Publish(batch, &cancel) == LNG_RESULT_OK &&
 	               CharacterImport_Path(path, assets, "characters/folder-racer/character.ini") && SDL_GetPathInfo(path, &info) &&
 	               CharacterImport_Path(path, package, "character.ini") && SDL_GetPathInfo(path, &info),
 	               "publication installs the staged copy and leaves the source folder in place");
@@ -361,7 +361,7 @@ static void CharacterImportTest_Folder(const char *root)
 	CharacterImport_Path(path, missing, "audio/taunt_1.xa");
 	CtrTest_WriteFile(path, "xa", 2);
 	batch = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_AddFolder(batch, work, missing, "Plain Racer", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_AddFolder(batch, work, missing, "Plain Racer", &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(batch) == 1, "a package without character.ini is staged with default metadata");
 	candidate = NativeCharacterImport_Get(batch, 0);
 	CTR_TEST_CHECK(candidate != NULL && strcmp(candidate->metadata.name, "Plain Racer") == 0 && strcmp(candidate->metadata.base, "crash") == 0 &&
@@ -417,7 +417,7 @@ static void CharacterImportTest_RetailModels(const char *root)
 	CharacterImportFixture_WriteModel(work, "patched/models/racers/hi/pura.ctr", 'D');
 	SDL_AtomicInt cancel = {0};
 	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_Discover(batch, work, "Retail", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(batch, work, "Retail", &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(batch) == 2, "a slot whose models all equal retail ones is not discovered");
 	const struct NativeCharacterMetadata *ngin = NULL, *joe = NULL;
 	for (size_t i = 0; i < NativeCharacterImport_Count(batch); i++)
@@ -463,7 +463,7 @@ static void CharacterImportTest_Appended(const char *root)
 	CharacterImportFixture_WriteRetail(work);
 	SDL_AtomicInt cancel = {0};
 	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_DiscoverAppended(batch, work, &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverAppendedEntries(batch, work, &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(batch) == 0, "a patch without appended racers adds none");
 	NativeCharacterImport_Destroy(batch);
 	CharacterImportTest_WriteAppended(work, "0608.ctr", "polarbot", "polarbot_hi", 0x31);
@@ -479,7 +479,7 @@ static void CharacterImportTest_Appended(const char *root)
 	if (retail != NULL) { CtrTest_WriteFile(path, retail, size); }
 	SDL_free(retail);
 	batch = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_DiscoverAppended(batch, work, &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverAppendedEntries(batch, work, &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(batch) == 1,
 	               "racing details of one name form one character; podium, unnamed, headerless and retail models are ignored");
 	const struct NativeCharacterImportCandidate *candidate = NativeCharacterImport_Get(batch, 0);
@@ -515,13 +515,13 @@ static void CharacterImportTest_Appended(const char *root)
 	SDL_CreateDirectory(path);
 	CharacterImport_Path(path, work, "appended-textures/0607.ctv");
 	CtrTest_WriteFile(path, set, sizeof(set));
-	CTR_TEST_CHECK(NativeCharacterImport_CollectTextures(batch, work, &cancel) == LNG_TRACK_RESULT_OK && candidate != NULL &&
+	CTR_TEST_CHECK(NativeCharacterImport_CollectTextures(batch, work, &cancel) == LNG_RESULT_OK && candidate != NULL &&
 	               strstr(candidate->metadata.iconPixels, "/icon/pixels.bin") != NULL,
 	               "a racer takes its portrait from the texture set before the racer models");
 	NativeCharacterImport_Destroy(batch);
 	SDL_AtomicInt stop = {1};
 	batch = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_DiscoverAppended(batch, work, &stop) == LNG_EXPANDED_PATCH_CANCELLED, "appended discovery honours cancellation");
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverAppendedEntries(batch, work, &stop) == LNG_EXPANDED_PATCH_CANCELLED, "appended discovery honours cancellation");
 	NativeCharacterImport_Destroy(batch);
 }
 
@@ -656,8 +656,8 @@ static void CharacterImportTest_Textures(const char *root)
 	CtrTest_WriteFile(path, model, TextureFixture_Model(model, layouts, LAYOUTS));
 	SDL_AtomicInt cancel = {0};
 	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_AddFolder(batch, work, folder, "texcar", &cancel) == LNG_TRACK_RESULT_OK &&
-	               NativeCharacterImport_CollectTextures(batch, work, &cancel) == LNG_TRACK_RESULT_OK,
+	CTR_TEST_CHECK(NativeCharacterImport_AddFolder(batch, work, folder, "texcar", &cancel) == LNG_RESULT_OK &&
+	               NativeCharacterImport_CollectTextures(batch, work, &cancel) == LNG_RESULT_OK,
 	               "a character whose layouts read texels the patch added is repacked");
 	const struct NativeCharacterImportCandidate *candidate = NativeCharacterImport_Get(batch, 0);
 	const char *hi = candidate != NULL ? NativeCharacterLibrary_ModelPath(&candidate->metadata, NATIVE_CHARACTER_MODEL_HI) : NULL;

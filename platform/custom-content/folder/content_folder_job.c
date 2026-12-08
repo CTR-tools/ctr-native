@@ -1,9 +1,9 @@
 #ifndef CTR_NATIVE_CONTENT_FOLDER_JOB_C
 #define CTR_NATIVE_CONTENT_FOLDER_JOB_C
-/* Review jobs for a track or character folder chosen by the user, without a patch. Included by native_content_patch.c. */
+/* Review jobs for a track or character folder chosen by the user, without a patch. Included by native_content_import.c. */
 
 /* Opens a folder review job with its temporary directory; name is the folder's last component. */
-static enum ExpandedLngString ContentPatch_BeginFolder(struct TrackPatchJob *job, const char *assets, const char *source,
+static enum ExpandedLngString ContentImport_BeginFolder(struct ContentImportJob *job, const char *assets, const char *source,
     char trimmed[PATCH_PATH_BYTES], const char **name)
 {
 	if (job->thread != NULL || job->reviewReady) { return LNG_EXPANDED_PATCH_ALREADY_ACTIVE; }
@@ -24,13 +24,13 @@ static enum ExpandedLngString ContentPatch_BeginFolder(struct TrackPatchJob *job
 		job->work[0] = '\0';
 		return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
 	}
-	return LNG_TRACK_RESULT_OK;
+	return LNG_RESULT_OK;
 }
 
 /* Publishes the prepared folder for review, or removes it with its error. */
-static enum ExpandedLngString ContentPatch_FinishFolder(struct TrackPatchJob *job, enum ExpandedLngString error)
+static enum ExpandedLngString ContentImport_FinishFolder(struct ContentImportJob *job, enum ExpandedLngString error)
 {
-	if (error != LNG_TRACK_RESULT_OK)
+	if (error != LNG_RESULT_OK)
 	{
 		NativeCharacterImport_Destroy(job->characters);
 		job->characters = NULL;
@@ -39,33 +39,33 @@ static enum ExpandedLngString ContentPatch_FinishFolder(struct TrackPatchJob *jo
 		return error;
 	}
 	job->reviewReady = 1;
-	return LNG_TRACK_RESULT_OK;
+	return LNG_RESULT_OK;
 }
 
-enum ExpandedLngString NativeContentPatch_PrepareFolder(const char *assets, const char *source)
+enum ExpandedLngString NativeContentImport_PrepareFolder(const char *assets, const char *source)
 {
-	struct TrackPatchJob *job = &s_trackPatchJob;
+	struct ContentImportJob *job = &s_contentImportJob;
 	char trimmed[PATCH_PATH_BYTES], prepared[PATCH_PATH_BYTES];
 	const char *name;
-	enum ExpandedLngString error = ContentPatch_BeginFolder(job, assets, source, trimmed, &name);
-	if (error != LNG_TRACK_RESULT_OK) { return error; }
-	error = TrackPatch_Path(prepared, job->work, "prepared") ? NativeTrackImport_Directory(prepared, trimmed, name) : LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
+	enum ExpandedLngString error = ContentImport_BeginFolder(job, assets, source, trimmed, &name);
+	if (error != LNG_RESULT_OK) { return error; }
+	error = ContentImport_Path(prepared, job->work, "prepared") ? NativeTrackImport_Directory(prepared, trimmed, name) : LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
 	job->resultCount = 1;
-	return ContentPatch_FinishFolder(job, error);
+	return ContentImport_FinishFolder(job, error);
 }
 
-enum ExpandedLngString NativeContentPatch_PrepareCharacterFolder(const char *assets, const char *source, NativeCharacterRetailLookup retail)
+enum ExpandedLngString NativeContentImport_PrepareCharacterFolder(const char *assets, const char *source, NativeCharacterRetailLookup retail)
 {
-	struct TrackPatchJob *job = &s_trackPatchJob;
+	struct ContentImportJob *job = &s_contentImportJob;
 	char trimmed[PATCH_PATH_BYTES];
 	const char *name;
-	enum ExpandedLngString error = ContentPatch_BeginFolder(job, assets, source, trimmed, &name);
-	if (error != LNG_TRACK_RESULT_OK) { return error; }
+	enum ExpandedLngString error = ContentImport_BeginFolder(job, assets, source, trimmed, &name);
+	if (error != LNG_RESULT_OK) { return error; }
 	job->characters = NativeCharacterImport_Create(retail);
 	error = job->characters != NULL ? NativeCharacterImport_AddFolder(job->characters, job->work, trimmed, name, &job->cancel)
 	                                : LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
 	job->characterCount = NativeCharacterImport_Count(job->characters);
-	return ContentPatch_FinishFolder(job, error);
+	return ContentImport_FinishFolder(job, error);
 }
 
 #endif

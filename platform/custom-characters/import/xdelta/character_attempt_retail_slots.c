@@ -3,7 +3,7 @@
 /* Attempt: characters of the retail slots a patch changed. Included by native_character_import.c. */
 
 /* The patched display name, when it differs from retail and is valid manifest text. */
-static const char *CharacterImport_CustomText(const struct CharacterImportText *text, int index)
+static const char *CharacterRetail_CustomText(const struct CharacterImportText *text, int index)
 {
 	const char *original = NativeLanguageDisc_TextString(text->original, (u32)text->originalSize, index);
 	const char *patched = NativeLanguageDisc_TextString(text->patched, (u32)text->patchedSize, index);
@@ -12,7 +12,7 @@ static const char *CharacterImport_CustomText(const struct CharacterImportText *
 }
 
 /* CTR-tools file of a model role for one side ("original" or "patched") of the patch. */
-static bool CharacterImport_SourcePath(char *out, const char *work, const char *side, const char *slot, int role)
+static bool CharacterRetail_SourcePath(char *out, const char *work, const char *side, const char *slot, int role)
 {
 	static const char *const podiumDirectories[] = {"trophy_win", "trophy_win", "trophy_lose", "trophy_lose"};
 	static const char *const podiumSuffixes[] = {"dance", "dance2", "lose", "lose2"};
@@ -31,7 +31,7 @@ static bool CharacterImport_SourcePath(char *out, const char *work, const char *
 
 /* Podium poses draw from the cutscene VRAM pages; poses of a patch that retextures
    them are not imported. Unreadable pages count as changed. */
-static bool CharacterImport_PodiumTexturesChanged(const char *work, SDL_AtomicInt *cancel)
+static bool CharacterRetail_PodiumTexturesChanged(const char *work, SDL_AtomicInt *cancel)
 {
 	static const char *const pages[] = {"models/cutscenes1.vrm", "models/cutscenes2.vrm"};
 	for (size_t i = 0; i < SDL_arraysize(pages); i++)
@@ -51,7 +51,7 @@ static bool CharacterImport_PodiumTexturesChanged(const char *work, SDL_AtomicIn
 
 /* The file already imported for an earlier role with the same bytes, so identical
    variants share one copy. */
-static const char *CharacterImport_SharedModel(const struct NativeCharacterMetadata *metadata, const bool *changed,
+static const char *CharacterRetail_SharedModel(const struct NativeCharacterMetadata *metadata, const bool *changed,
     char (*sources)[NATIVE_CHARACTER_PATH_BYTES], int detail, SDL_AtomicInt *cancel)
 {
 	for (int earlier = 0; earlier < detail; earlier++)
@@ -68,20 +68,20 @@ static const char *CharacterImport_SharedModel(const struct NativeCharacterMetad
 /* Every retail model in the original extraction, of any character and role. Patches
    can write retail bytes into a role they did not replace, possibly another
    character's or detail's, so only models equal to none of these are imported. */
-struct CharacterImportRetailModel
+struct CharacterRetailModel
 {
 	char path[NATIVE_CHARACTER_PATH_BYTES];
 	uint64_t size, hash;
 };
 
-struct CharacterImportRetailModels
+struct CharacterRetailModels
 {
-	struct CharacterImportRetailModel *models;
+	struct CharacterRetailModel *models;
 	size_t count;
 };
 
 /* Size and FNV-1a hash of a file; false when it cannot be read or the import is cancelled. */
-static bool CharacterImport_Fingerprint(const char *path, uint64_t *size, uint64_t *hash, SDL_AtomicInt *cancel)
+static bool CharacterRetail_Fingerprint(const char *path, uint64_t *size, uint64_t *hash, SDL_AtomicInt *cancel)
 {
 	FILE *file = fopen(path, "rb");
 	if (file == NULL) { return false; }
@@ -100,17 +100,17 @@ static bool CharacterImport_Fingerprint(const char *path, uint64_t *size, uint64
 	return ok;
 }
 
-static void CharacterImport_FreeRetailModels(struct CharacterImportRetailModels *retail)
+static void CharacterRetail_FreeRetailModels(struct CharacterRetailModels *retail)
 {
 	free(retail->models);
-	*retail = (struct CharacterImportRetailModels){0};
+	*retail = (struct CharacterRetailModels){0};
 }
 
 /* Roles the extraction lacks, such as podium poses, are skipped. */
-static bool CharacterImport_PrepareRetailModels(struct CharacterImportRetailModels *retail, const struct NativeCharacterImport *batch,
+static bool CharacterRetail_PrepareRetailModels(struct CharacterRetailModels *retail, const struct NativeCharacterImport *batch,
     const char *work, SDL_AtomicInt *cancel)
 {
-	*retail = (struct CharacterImportRetailModels){0};
+	*retail = (struct CharacterRetailModels){0};
 	retail->models = malloc(batch->slots * NATIVE_CHARACTER_MODEL_DETAILS * sizeof(*retail->models));
 	if (retail->models == NULL) { return false; }
 	for (size_t slot = 0; slot < batch->slots; slot++)
@@ -119,9 +119,9 @@ static bool CharacterImport_PrepareRetailModels(struct CharacterImportRetailMode
 		if (!batch->retail((int)slot, &source)) { return false; }
 		for (int role = 0; role < NATIVE_CHARACTER_MODEL_DETAILS; role++)
 		{
-			struct CharacterImportRetailModel *model = &retail->models[retail->count];
-			if (!CharacterImport_SourcePath(model->path, work, "original", source.fileName, role)) { return false; }
-			if (CharacterImport_Fingerprint(model->path, &model->size, &model->hash, cancel)) { retail->count++; }
+			struct CharacterRetailModel *model = &retail->models[retail->count];
+			if (!CharacterRetail_SourcePath(model->path, work, "original", source.fileName, role)) { return false; }
+			if (CharacterRetail_Fingerprint(model->path, &model->size, &model->hash, cancel)) { retail->count++; }
 			if (SDL_GetAtomicInt(cancel)) { return false; }
 		}
 	}
@@ -129,13 +129,13 @@ static bool CharacterImport_PrepareRetailModels(struct CharacterImportRetailMode
 }
 
 /* 1 when the file equals a retail model, 0 when not, -1 when unreadable or cancelled. */
-static int CharacterImport_IsRetailModel(const struct CharacterImportRetailModels *retail, const char *path, SDL_AtomicInt *cancel)
+static int CharacterRetail_IsRetailModel(const struct CharacterRetailModels *retail, const char *path, SDL_AtomicInt *cancel)
 {
 	uint64_t size, hash;
-	if (!CharacterImport_Fingerprint(path, &size, &hash, cancel)) { return -1; }
+	if (!CharacterRetail_Fingerprint(path, &size, &hash, cancel)) { return -1; }
 	for (size_t i = 0; i < retail->count; i++)
 	{
-		const struct CharacterImportRetailModel *model = &retail->models[i];
+		const struct CharacterRetailModel *model = &retail->models[i];
 		uint64_t unused = 0;
 		if (model->size == size && model->hash == hash && CharacterImport_Compare(model->path, path, &unused, cancel) == 0)
 		{
@@ -145,15 +145,15 @@ static int CharacterImport_IsRetailModel(const struct CharacterImportRetailModel
 	return SDL_GetAtomicInt(cancel) ? -1 : 0;
 }
 
-static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharacterImport *batch, const char *work, const char *name,
-    const struct CharacterImportText *text, const struct CharacterImportRetailModels *retail, SDL_AtomicInt *cancel)
+static enum ExpandedLngString CharacterRetail_DiscoverSlots(struct NativeCharacterImport *batch, const char *work, const char *name,
+    const struct CharacterImportText *text, const struct CharacterRetailModels *retail, SDL_AtomicInt *cancel)
 {
 	char prepared[NATIVE_CHARACTER_PATH_BYTES];
 	if (!CharacterImport_Path(prepared, work, "characters") || !SDL_CreateDirectory(prepared))
 	{
 		return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
 	}
-	int roles = CharacterImport_PodiumTexturesChanged(work, cancel) ? NATIVE_CHARACTER_RACER_DETAILS : NATIVE_CHARACTER_MODEL_DETAILS;
+	int roles = CharacterRetail_PodiumTexturesChanged(work, cancel) ? NATIVE_CHARACTER_RACER_DETAILS : NATIVE_CHARACTER_MODEL_DETAILS;
 	if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
 	for (size_t slot = 0; slot < batch->slots; slot++)
 	{
@@ -169,8 +169,8 @@ static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharact
 		{
 			if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
 			char original[NATIVE_CHARACTER_PATH_BYTES];
-			if (!CharacterImport_SourcePath(original, work, "original", slotName, detail) ||
-			    !CharacterImport_SourcePath(sources[detail], work, "patched", slotName, detail))
+			if (!CharacterRetail_SourcePath(original, work, "original", slotName, detail) ||
+			    !CharacterRetail_SourcePath(sources[detail], work, "patched", slotName, detail))
 			{
 				return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
 			}
@@ -183,7 +183,7 @@ static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharact
 			/* Include the role even when two variants have identical bytes. */
 			hash = CharacterImport_HashByte(hash, (unsigned int)detail);
 			int different = CharacterImport_Compare(original, sources[detail], &hash, cancel);
-			int retailModel = different > 0 ? CharacterImport_IsRetailModel(retail, sources[detail], cancel) : 1;
+			int retailModel = different > 0 ? CharacterRetail_IsRetailModel(retail, sources[detail], cancel) : 1;
 			if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
 			if (different < 0 || retailModel < 0) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
 			// A changed model the game cannot load keeps its fallback rather than failing
@@ -194,8 +194,8 @@ static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharact
 		if (!any) { continue; }
 		struct CharacterImportItem *item = &batch->items[batch->count];
 		struct NativeCharacterMetadata *metadata = &item->candidate.metadata;
-		const char *customName = CharacterImport_CustomText(text, source.longName);
-		const char *customShort = CharacterImport_CustomText(text, source.shortName);
+		const char *customName = CharacterRetail_CustomText(text, source.longName);
+		const char *customShort = CharacterRetail_CustomText(text, source.shortName);
 		/* Leaves room for the "xdelta:" prefix and the ":<hash>" suffix in the identity. */
 		char key[NATIVE_CHARACTER_TEXT_BYTES - 32] = "";
 		if (customShort != NULL) { CharacterImport_Key(key, sizeof(key), customShort); }
@@ -222,7 +222,7 @@ static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharact
 		for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
 		{
 			if (!changed[detail]) { continue; }
-			const char *shared = CharacterImport_SharedModel(metadata, changed, sources, detail, cancel);
+			const char *shared = CharacterRetail_SharedModel(metadata, changed, sources, detail, cancel);
 			if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
 			if (shared != NULL)
 			{
@@ -251,10 +251,10 @@ static enum ExpandedLngString CharacterImport_DiscoverSlots(struct NativeCharact
 		item->candidate.sourceID = (int)slot;
 		batch->count++;
 	}
-	return LNG_TRACK_RESULT_OK;
+	return LNG_RESULT_OK;
 }
 
-enum ExpandedLngString NativeCharacterImport_Discover(struct NativeCharacterImport *batch,
+enum ExpandedLngString NativeCharacterImport_DiscoverRetailSlots(struct NativeCharacterImport *batch,
     const char *work, const char *name, SDL_AtomicInt *cancel)
 {
 	if (batch == NULL || batch->count != 0) { return LNG_EXPANDED_PATCH_READ_PREPARED_FAILED; }
@@ -262,17 +262,17 @@ enum ExpandedLngString NativeCharacterImport_Discover(struct NativeCharacterImpo
 	char path[NATIVE_CHARACTER_PATH_BYTES];
 	if (CharacterImport_Path(path, work, "original/lang/en.lng")) { text.original = SDL_LoadFile(path, &text.originalSize); }
 	if (CharacterImport_Path(path, work, "patched/lang/en.lng")) { text.patched = SDL_LoadFile(path, &text.patchedSize); }
-	struct CharacterImportRetailModels retail;
+	struct CharacterRetailModels retail;
 	enum ExpandedLngString result = LNG_EXPANDED_PATCH_READ_PREPARED_FAILED;
-	if (CharacterImport_PrepareRetailModels(&retail, batch, work, cancel))
+	if (CharacterRetail_PrepareRetailModels(&retail, batch, work, cancel))
 	{
-		result = CharacterImport_DiscoverSlots(batch, work, name, &text, &retail, cancel);
+		result = CharacterRetail_DiscoverSlots(batch, work, name, &text, &retail, cancel);
 	}
 	else if (SDL_GetAtomicInt(cancel))
 	{
 		result = LNG_EXPANDED_PATCH_CANCELLED;
 	}
-	CharacterImport_FreeRetailModels(&retail);
+	CharacterRetail_FreeRetailModels(&retail);
 	SDL_free(text.original);
 	SDL_free(text.patched);
 	return result;

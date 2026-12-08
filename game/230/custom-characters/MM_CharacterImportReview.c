@@ -11,11 +11,11 @@ static short s_characterReviewSkinRow;
 
 static void CharacterImportReview_Prepare(void)
 {
-	s_characterReviewPrepared = NativeContentPatch_CharacterCount() != 0;
+	s_characterReviewPrepared = NativeContentImport_CharacterCount() != 0;
 	CustomCharacter_PrepareLibrary();
-	for (size_t i = 0; i < NativeContentPatch_CharacterCount(); i++)
+	for (size_t i = 0; i < NativeContentImport_CharacterCount(); i++)
 	{
-		LOAD_PrepareCharacterMetadataIcon(&NativeContentPatch_Character(i)->metadata);
+		LOAD_PrepareCharacterMetadataIcon(&NativeContentImport_Character(i)->metadata);
 	}
 }
 
@@ -48,14 +48,14 @@ static void CharacterImportReview_Close(void)
 int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view)
 {
 	if (view == NULL || s_contentImportState != CONTENT_IMPORT_CHARACTER_REVIEW) { return 0; }
-	const struct NativeCharacterImportCandidate *candidate = NativeContentPatch_Character(s_characterReviewIndex);
+	const struct NativeCharacterImportCandidate *candidate = NativeContentImport_Character(s_characterReviewIndex);
 	if (candidate == NULL) { return 0; }
 	*view = (struct CharacterImportReviewView){.candidate = candidate,
 	    .editingValue = s_characterReviewEditing ? NativeTextEdit_Value() : NULL,
 	    .message = MM_ContentImport_ResolveMessage(s_contentImportMessage),
-	    .index = s_characterReviewIndex, .count = (int)NativeContentPatch_CharacterCount(),
+	    .index = s_characterReviewIndex, .count = (int)NativeContentImport_CharacterCount(),
 	    .row = s_characterReviewRow, .editing = s_characterReviewEditing,
-	    .includedCount = (int)NativeContentPatch_IncludedCharacterCount(), .tracksIncluded = MM_TrackImport_IncludedCount() != 0,
+	    .includedCount = (int)NativeContentImport_IncludedCharacterCount(), .tracksIncluded = MM_TrackImport_IncludedCount() != 0,
 	    .modelsPage = s_characterReviewModelsOpen ? &s_characterReviewModels : NULL,
 	    .voicesPage = s_characterReviewVoicesOpen ? &s_characterReviewVoices : NULL,
 	    .colorPage = s_characterReviewColorOpen ? &s_characterReviewColor : NULL,
@@ -68,8 +68,8 @@ static int ContentImport_SaveCharacter(const struct NativeCharacterMetadata *edi
 	const struct NativeCharacterImportFields fields = {.name = edited->name, .shortName = edited->shortName,
 	    .author = edited->author, .base = edited->base, .mask = edited->mask, .engine = edited->engine,
 	    .wheels = edited->wheels, .mapColor = edited->mapColor, .skinOf = edited->skinOf};
-	int ok = NativeContentPatch_UpdateCharacter(s_characterReviewIndex, &fields, included);
-	s_contentImportMessage = ok ? LNG_TRACK_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
+	int ok = NativeContentImport_UpdateCharacter(s_characterReviewIndex, &fields, included);
+	s_contentImportMessage = ok ? LNG_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
 	if (!ok) { OtherFX_Play(2, 1); }
 	return ok;
 }
@@ -77,31 +77,31 @@ static int ContentImport_SaveCharacter(const struct NativeCharacterMetadata *edi
 static int ContentImport_SaveModel(const struct NativeCharacterMetadata *entry, int detail, const char *relative, void *context)
 {
 	(void)entry; (void)context;
-	return NativeContentPatch_SetCharacterModel(s_characterReviewIndex, detail, relative);
+	return NativeContentImport_SetCharacterModel(s_characterReviewIndex, detail, relative);
 }
 
 static int ContentImport_SaveAnimation(const struct NativeCharacterMetadata *entry, int animation, int source, void *context)
 {
 	(void)entry; (void)context;
-	return NativeContentPatch_SetCharacterAnimation(s_characterReviewIndex, animation, source);
+	return NativeContentImport_SetCharacterAnimation(s_characterReviewIndex, animation, source);
 }
 
 static int ContentImport_SaveVoices(const struct NativeCharacterMetadata *entry, int source, bool muteMissing, void *context)
 {
 	(void)entry; (void)context;
-	return NativeContentPatch_SetCharacterVoices(s_characterReviewIndex, source, muteMissing);
+	return NativeContentImport_SetCharacterVoices(s_characterReviewIndex, source, muteMissing);
 }
 
 static int ContentImport_SaveColor(const struct NativeCharacterMetadata *entry, const char *hex)
 {
 	struct NativeCharacterMetadata edited = *entry;
 	snprintf(edited.mapColor, sizeof(edited.mapColor), "%s", hex);
-	return ContentImport_SaveCharacter(&edited, NativeContentPatch_Character(s_characterReviewIndex)->included);
+	return ContentImport_SaveCharacter(&edited, NativeContentImport_Character(s_characterReviewIndex)->included);
 }
 
 static void ContentImport_UpdateCharacter(u32 buttons)
 {
-	const struct NativeCharacterImportCandidate *candidate = NativeContentPatch_Character(s_characterReviewIndex);
+	const struct NativeCharacterImportCandidate *candidate = NativeContentImport_Character(s_characterReviewIndex);
 	if (candidate == NULL) { return; }
 	const struct NativeCharacterMetadata *entry = &candidate->metadata;
 	if (s_characterReviewSkinOpen)
@@ -170,7 +170,7 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 	bool change = direction != 0;
 	if (row == CHARACTER_MENU_SELECTOR && change)
 	{
-		int count = (int)NativeContentPatch_CharacterCount();
+		int count = (int)NativeContentImport_CharacterCount();
 		s_characterReviewIndex = FullScreenMenu_CycleChoice(s_characterReviewIndex, count, direction);
 	}
 	else if (row == CHARACTER_MENU_STATUS && change)
@@ -188,7 +188,7 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 		{
 			s_characterReviewSkinRow = CharacterEdit_SkinChoiceIndex(entry);
 			s_characterReviewSkinOpen = true;
-			s_contentImportMessage = LNG_TRACK_RESULT_OK;
+			s_contentImportMessage = LNG_RESULT_OK;
 		}
 	}
 	else if ((row == CHARACTER_MENU_BASE || row == CHARACTER_MENU_MASK || row == CHARACTER_MENU_ENGINE || row == CHARACTER_MENU_WHEELS) && change)

@@ -5,7 +5,7 @@
 /* Package copies only hold ordinary files and directories, within these bounds. */
 enum { FOLDER_IMPORT_MAX_DEPTH = 4, FOLDER_IMPORT_MAX_FILES = 256, FOLDER_IMPORT_MAX_BYTES = 64 * 1024 * 1024 };
 
-struct CharacterImportCopy
+struct CharacterFolderCopy
 {
 	const char *target;
 	int depth, files;
@@ -14,11 +14,11 @@ struct CharacterImportCopy
 	enum ExpandedLngString error;
 };
 
-static bool CharacterImport_CopyTree(const char *source, const char *target, int depth, struct CharacterImportCopy *copy);
+static bool CharacterFolder_CopyTree(const char *source, const char *target, int depth, struct CharacterFolderCopy *copy);
 
-static SDL_EnumerationResult SDLCALL CharacterImport_CopyEntry(void *context, const char *directory, const char *name)
+static SDL_EnumerationResult SDLCALL CharacterFolder_CopyEntry(void *context, const char *directory, const char *name)
 {
-	struct CharacterImportCopy *copy = context;
+	struct CharacterFolderCopy *copy = context;
 	char from[NATIVE_CHARACTER_PATH_BYTES], to[NATIVE_CHARACTER_PATH_BYTES];
 	SDL_PathInfo info;
 	if (SDL_GetAtomicInt(copy->cancel)) { copy->error = LNG_EXPANDED_PATCH_CANCELLED; return SDL_ENUM_FAILURE; }
@@ -32,7 +32,7 @@ static SDL_EnumerationResult SDLCALL CharacterImport_CopyEntry(void *context, co
 	{
 		const char *parent = copy->target;
 		int depth = copy->depth;
-		bool ok = CharacterImport_CopyTree(from, to, depth + 1, copy);
+		bool ok = CharacterFolder_CopyTree(from, to, depth + 1, copy);
 		copy->target = parent;
 		copy->depth = depth;
 		return ok ? SDL_ENUM_CONTINUE : SDL_ENUM_FAILURE;
@@ -48,20 +48,20 @@ static SDL_EnumerationResult SDLCALL CharacterImport_CopyEntry(void *context, co
 	return SDL_ENUM_CONTINUE;
 }
 
-static bool CharacterImport_CopyTree(const char *source, const char *target, int depth, struct CharacterImportCopy *copy)
+static bool CharacterFolder_CopyTree(const char *source, const char *target, int depth, struct CharacterFolderCopy *copy)
 {
 	if (depth > FOLDER_IMPORT_MAX_DEPTH) { copy->error = LNG_EXPANDED_IMPORT_INVALID_SOURCE; return false; }
 	if (!SDL_CreateDirectory(target)) { copy->error = LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED; return false; }
 	copy->target = target;
 	copy->depth = depth;
-	if (SDL_EnumerateDirectory(source, CharacterImport_CopyEntry, copy)) { return true; }
-	if (copy->error == LNG_TRACK_RESULT_OK) { copy->error = LNG_EXPANDED_IMPORT_READ_FOLDER_FAILED; }
+	if (SDL_EnumerateDirectory(source, CharacterFolder_CopyEntry, copy)) { return true; }
+	if (copy->error == LNG_RESULT_OK) { copy->error = LNG_EXPANDED_IMPORT_READ_FOLDER_FAILED; }
 	return false;
 }
 
 /* The package's models/ directory holds at least one valid model, and every model
    its manifest names is valid. */
-static enum ExpandedLngString CharacterImport_ValidatePackage(const struct NativeCharacterMetadata *metadata)
+static enum ExpandedLngString CharacterFolder_ValidatePackage(const struct NativeCharacterMetadata *metadata)
 {
 	static const char modelsDirectory[] = "models/";
 	struct NativeCharacterModels *models = NativeCharacterLibrary_ScanModels(metadata);
@@ -80,12 +80,12 @@ static enum ExpandedLngString CharacterImport_ValidatePackage(const struct Nativ
 		const char *model = NativeCharacterLibrary_ModelPath(metadata, detail);
 		if (model != NULL && !CharacterImport_ValidModel(model)) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
 	}
-	return LNG_TRACK_RESULT_OK;
+	return LNG_RESULT_OK;
 }
 
 /* Assigns models/<role>.ctr files to their roles; without any racer role, the first
    racer model is HI. Missing racer details reuse the best one, as Xdelta imports do. */
-static void CharacterImport_DefaultModels(struct NativeCharacterMetadata *metadata)
+static void CharacterFolder_DefaultModels(struct NativeCharacterMetadata *metadata)
 {
 	static const char modelsDirectory[] = "models/";
 	struct NativeCharacterModels *models = NativeCharacterLibrary_ScanModels(metadata);
@@ -130,7 +130,7 @@ static void CharacterImport_DefaultModels(struct NativeCharacterMetadata *metada
 }
 
 /* Voices at the paths imports write: audio/<key>.sfx for short ones, audio/<key>.xa for lines. */
-static void CharacterImport_DefaultVoices(struct NativeCharacterMetadata *metadata)
+static void CharacterFolder_DefaultVoices(struct NativeCharacterMetadata *metadata)
 {
 	for (int i = 0; i < NATIVE_CHARACTER_SHORT_VOICES + NATIVE_CHARACTER_XA_VOICES; i++)
 	{
@@ -150,7 +150,7 @@ static void CharacterImport_DefaultVoices(struct NativeCharacterMetadata *metada
 /* Metadata for a package without character.ini, edited in review like an Xdelta
    candidate: the folder name, the first retail base, and an identity from the
    folder name and the HI model's bytes. */
-static enum ExpandedLngString CharacterImport_DefaultPackage(const struct NativeCharacterImport *batch,
+static enum ExpandedLngString CharacterFolder_DefaultPackage(const struct NativeCharacterImport *batch,
     struct NativeCharacterMetadata *metadata, const char *staged, const char *name, int baseSlot, SDL_AtomicInt *cancel)
 {
 	struct NativeCharacterRetailSource source = {0};
@@ -159,8 +159,8 @@ static enum ExpandedLngString CharacterImport_DefaultPackage(const struct Native
 	{
 		return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
 	}
-	CharacterImport_DefaultModels(metadata);
-	CharacterImport_DefaultVoices(metadata);
+	CharacterFolder_DefaultModels(metadata);
+	CharacterFolder_DefaultVoices(metadata);
 	const char *hi = NativeCharacterLibrary_ModelPath(metadata, NATIVE_CHARACTER_MODEL_HI);
 	if (hi == NULL) { return LNG_EXPANDED_IMPORT_MISSING_FILES; }
 	bool validName = NativeIni_ValidText(name, NATIVE_CHARACTER_TEXT_BYTES, false);
@@ -184,12 +184,12 @@ static enum ExpandedLngString CharacterImport_DefaultPackage(const struct Native
 		SDL_strlcpy(metadata->iconPixels, pixels, sizeof(metadata->iconPixels));
 		SDL_strlcpy(metadata->iconClut, palette, sizeof(metadata->iconClut));
 	}
-	return NativeCharacterLibrary_WriteImportManifest(metadata) ? LNG_TRACK_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
+	return NativeCharacterLibrary_WriteImportManifest(metadata) ? LNG_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
 }
 
 /* Stages the package at source as a candidate; a package without character.ini
    starts from the retail racer in baseSlot. */
-static enum ExpandedLngString CharacterImport_AddPackage(struct NativeCharacterImport *batch,
+static enum ExpandedLngString CharacterFolder_AddPackage(struct NativeCharacterImport *batch,
     const char *work, const char *source, const char *name, int baseSlot, SDL_AtomicInt *cancel)
 {
 	if (batch == NULL || batch->count >= batch->slots) { return LNG_EXPANDED_PATCH_READ_PREPARED_FAILED; }
@@ -199,33 +199,33 @@ static enum ExpandedLngString CharacterImport_AddPackage(struct NativeCharacterI
 		return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
 	}
 	if (!SDL_CreateDirectory(prepared)) { return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED; }
-	struct CharacterImportCopy copy = {.cancel = cancel, .error = LNG_TRACK_RESULT_OK};
-	if (!CharacterImport_CopyTree(source, staged, 0, &copy)) { return copy.error; }
+	struct CharacterFolderCopy copy = {.cancel = cancel, .error = LNG_RESULT_OK};
+	if (!CharacterFolder_CopyTree(source, staged, 0, &copy)) { return copy.error; }
 	struct CharacterImportItem *item = &batch->items[batch->count];
 	char manifest[NATIVE_CHARACTER_PATH_BYTES];
 	SDL_PathInfo info;
 	if (!CharacterImport_Path(manifest, staged, "character.ini")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-	enum ExpandedLngString error = LNG_TRACK_RESULT_OK;
+	enum ExpandedLngString error = LNG_RESULT_OK;
 	if (!SDL_GetPathInfo(manifest, &info))
 	{
-		error = CharacterImport_DefaultPackage(batch, &item->candidate.metadata, staged, name, baseSlot, cancel);
+		error = CharacterFolder_DefaultPackage(batch, &item->candidate.metadata, staged, name, baseSlot, cancel);
 	}
 	else if (!NativeCharacterLibrary_ReadMetadata(staged, &item->candidate.metadata))
 	{
 		error = LNG_EXPANDED_IMPORT_INVALID_METADATA_FILES;
 	}
-	if (error == LNG_TRACK_RESULT_OK) { error = CharacterImport_ValidatePackage(&item->candidate.metadata); }
-	if (error != LNG_TRACK_RESULT_OK) { return error; }
+	if (error == LNG_RESULT_OK) { error = CharacterFolder_ValidatePackage(&item->candidate.metadata); }
+	if (error != LNG_RESULT_OK) { return error; }
 	item->candidate.included = true;
 	item->candidate.sourceID = NATIVE_CHARACTER_IMPORT_NO_SOURCE;
 	batch->count++;
-	return LNG_TRACK_RESULT_OK;
+	return LNG_RESULT_OK;
 }
 
 enum ExpandedLngString NativeCharacterImport_AddFolder(struct NativeCharacterImport *batch,
     const char *work, const char *source, const char *name, SDL_AtomicInt *cancel)
 {
-	return CharacterImport_AddPackage(batch, work, source, name, 0, cancel);
+	return CharacterFolder_AddPackage(batch, work, source, name, 0, cancel);
 }
 
 #endif

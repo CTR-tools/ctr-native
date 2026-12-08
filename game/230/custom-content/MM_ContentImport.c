@@ -3,7 +3,7 @@
 #include <platform/native_folder_dialog.h>
 #include <platform/custom-tracks/native_track_import.h>
 #include <platform/custom-tracks/native_track_library.h>
-#include <platform/custom-content/native_content_patch.h>
+#include <platform/custom-content/native_content_import.h>
 #include <platform/text/native_text_edit.h>
 #include <custom-tracks/track_import_view.h>
 #include <custom-content/content_import_view.h>
@@ -46,11 +46,11 @@ void MM_ContentImport_Reset(void)
 	    s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW)
 	{
 		MM_ContentImport_ReviewClose();
-		NativeContentPatch_ReviewDiscard();
+		NativeContentImport_ReviewDiscard();
 	}
 	else if (s_contentImportState == CONTENT_IMPORT_PATCHING || s_contentImportState == CONTENT_IMPORT_INSTALLING || s_contentImportState == CONTENT_IMPORT_DISCARDING)
 	{
-		NativeContentPatch_Shutdown();
+		NativeContentImport_Shutdown();
 		MM_ContentImport_ReviewClose();
 	}
 	s_contentImportState = CONTENT_IMPORT_CLOSED;
@@ -58,16 +58,16 @@ void MM_ContentImport_Reset(void)
 
 static const char *MM_ContentImport_ResolveMessage(enum ExpandedLngString message)
 {
-	if (message == LNG_TRACK_RESULT_OK) { return NULL; }
+	if (message == LNG_RESULT_OK) { return NULL; }
 	if (message == LNG_EXPANDED_PATCH_READY_COUNT || message == LNG_EXPANDED_PATCH_IMPORTED_MUSIC_COUNT ||
-	    message == LNG_TRACK_RESULT_SKIPPED)
+	    message == LNG_RESULT_SKIPPED)
 	{
 		static char result[256];
 		char tracks[32], skipped[32];
-		snprintf(tracks, sizeof(tracks), "%d", NativeContentPatch_ResultCount());
-		snprintf(skipped, sizeof(skipped), "%d", NativeContentPatch_SkippedMusicCount());
+		snprintf(tracks, sizeof(tracks), "%d", NativeContentImport_ResultCount());
+		snprintf(skipped, sizeof(skipped), "%d", NativeContentImport_SkippedMusicCount());
 		const struct TextFormatValue values[] = {{"tracks", tracks}, {"skipped_music", skipped}};
-		int key = message == LNG_TRACK_RESULT_SKIPPED ? LNG_EXPANDED_PATCH_IMPORTED_SKIPPED : message;
+		int key = message == LNG_RESULT_SKIPPED ? LNG_EXPANDED_PATCH_IMPORTED_SKIPPED : message;
 		if (!TextFormat_Apply(result, sizeof(result), LANG_GetString(key), values, len(values)))
 		{
 			return LANG_GetString(key);
@@ -80,14 +80,14 @@ static const char *MM_ContentImport_ResolveMessage(enum ExpandedLngString messag
 static void MM_ContentImport_OpenCharacterReview(void)
 {
 	CharacterImportReview_Open();
-	s_contentImportMessage = NativeContentPatch_TrackError();
+	s_contentImportMessage = NativeContentImport_TrackError();
 	s_contentImportState = CONTENT_IMPORT_CHARACTER_REVIEW;
 }
 
 static void MM_ContentImport_ReviewOpen(void)
 {
 	CharacterImportReview_Prepare();
-	if (NativeContentPatch_ReviewTrackCount() == 0 && NativeContentPatch_CharacterCount() != 0)
+	if (NativeContentImport_ReviewTrackCount() == 0 && NativeContentImport_CharacterCount() != 0)
 	{
 		MM_ContentImport_OpenCharacterReview();
 		return;
@@ -95,12 +95,12 @@ static void MM_ContentImport_ReviewOpen(void)
 	if (!TrackImportReview_Open())
 	{
 		MM_ContentImport_ReviewClose();
-		NativeContentPatch_ReviewDiscard();
+		NativeContentImport_ReviewDiscard();
 		s_contentImportMessage = LNG_EXPANDED_TRACKS_REVIEW_FAILED;
 		s_contentImportState = CONTENT_IMPORT_RESULT;
 		return;
 	}
-	s_contentImportMessage = LNG_TRACK_RESULT_OK;
+	s_contentImportMessage = LNG_RESULT_OK;
 	s_contentImportState = CONTENT_IMPORT_REVIEW;
 }
 
@@ -108,7 +108,7 @@ static void MM_ContentImport_Discard(void)
 {
 	// A running capture holds files open in the folder about to be removed.
 	TrackImportPreviews_Interrupt();
-	if (NativeContentPatch_ReviewDiscardStart())
+	if (NativeContentImport_ReviewDiscardStart())
 	{
 		MM_ContentImport_ReviewClose();
 		s_contentImportState = CONTENT_IMPORT_DISCARDING;
@@ -124,7 +124,7 @@ static void MM_ContentImport_Commit(void)
 		s_contentImportWaiting = s_contentImportState;
 		s_contentImportState = CONTENT_IMPORT_PREVIEWS;
 	}
-	else if (NativeContentPatch_ReviewCommitStart())
+	else if (NativeContentImport_ReviewCommitStart())
 	{
 		if (s_contentImportState == CONTENT_IMPORT_REVIEW) { MusicPreview_Restore(); }
 		s_contentImportState = CONTENT_IMPORT_INSTALLING;
@@ -134,7 +134,7 @@ static void MM_ContentImport_Commit(void)
 
 static void MM_ContentImport_ConfirmTracks(int included)
 {
-	if (NativeContentPatch_CharacterCount() != 0)
+	if (NativeContentImport_CharacterCount() != 0)
 	{
 		MusicPreview_Restore();
 		MM_ContentImport_OpenCharacterReview();
@@ -145,7 +145,7 @@ static void MM_ContentImport_ConfirmTracks(int included)
 
 static void MM_ContentImport_ConfirmCharacters(void)
 {
-	if (NativeContentPatch_IncludedCharacterCount() == 0 && MM_TrackImport_IncludedCount() == 0) { s_contentImportMessage = LNG_EXPANDED_CONTENT_SELECT_ONE; OtherFX_Play(2, 1); }
+	if (NativeContentImport_IncludedCharacterCount() == 0 && MM_TrackImport_IncludedCount() == 0) { s_contentImportMessage = LNG_EXPANDED_CONTENT_SELECT_ONE; OtherFX_Play(2, 1); }
 	else { MM_ContentImport_Commit(); }
 }
 
@@ -181,9 +181,9 @@ void MM_ContentImport_OpenPatch(void)
 static void MM_ContentImport_PrepareFolder(const char *path)
 {
 	enum ExpandedLngString error = s_contentImportFolder == CONTENT_IMPORT_FOLDER_CHARACTER ?
-	    NativeContentPatch_PrepareCharacterFolder(NativeAssets_GetAssetDir(), path, CustomCharacter_ImportSource) :
-	    NativeContentPatch_PrepareFolder(NativeAssets_GetAssetDir(), path);
-	if (error == LNG_TRACK_RESULT_OK) { MM_ContentImport_ReviewOpen(); }
+	    NativeContentImport_PrepareCharacterFolder(NativeAssets_GetAssetDir(), path, CustomCharacter_ImportSource) :
+	    NativeContentImport_PrepareFolder(NativeAssets_GetAssetDir(), path);
+	if (error == LNG_RESULT_OK) { MM_ContentImport_ReviewOpen(); }
 	else { s_contentImportMessage = error; s_contentImportState = CONTENT_IMPORT_RESULT; }
 }
 
@@ -200,7 +200,7 @@ int MM_ContentImport_Update(u32 buttons)
 		{
 			if (s_contentImportIsPatch)
 			{
-				if (NativeContentPatch_StartReview(NativeAssets_GetAssetDir(), NativeFolderDialog_Path(), CustomCharacter_ImportSource))
+				if (NativeContentImport_StartReview(NativeAssets_GetAssetDir(), NativeFolderDialog_Path(), CustomCharacter_ImportSource))
 				{
 					s_contentImportState = CONTENT_IMPORT_PATCHING;
 				}
@@ -230,12 +230,12 @@ int MM_ContentImport_Update(u32 buttons)
 	{
 		if ((buttons & (BTN_TRIANGLE | BTN_START)) != 0)
 		{
-			NativeContentPatch_Cancel();
+			NativeContentImport_Cancel();
 		}
-		int result = NativeContentPatch_Poll();
+		int result = NativeContentImport_Poll();
 		if (result != 0)
 		{
-			s_contentImportMessage = NativeContentPatch_Message();
+			s_contentImportMessage = NativeContentImport_Message();
 			if (result > 0)
 			{
 				MM_ContentImport_ReviewOpen();
@@ -270,17 +270,17 @@ int MM_ContentImport_Update(u32 buttons)
 	}
 	else if (s_contentImportState == CONTENT_IMPORT_INSTALLING)
 	{
-		int result = NativeContentPatch_Poll();
+		int result = NativeContentImport_Poll();
 		if (result != 0)
 		{
-			s_contentImportMessage = NativeContentPatch_Message();
-			if (result < 0 && NativeContentPatch_ReviewDirectory() != NULL)
+			s_contentImportMessage = NativeContentImport_Message();
+			if (result < 0 && NativeContentImport_ReviewDirectory() != NULL)
 			{
-				s_contentImportState = NativeContentPatch_CharacterCount() != 0 ? CONTENT_IMPORT_CHARACTER_REVIEW : CONTENT_IMPORT_REVIEW;
+				s_contentImportState = NativeContentImport_CharacterCount() != 0 ? CONTENT_IMPORT_CHARACTER_REVIEW : CONTENT_IMPORT_REVIEW;
 			}
 			else
 			{
-				struct NativeTrackRegistry *replacement = NativeContentPatch_TakeRegistry();
+				struct NativeTrackRegistry *replacement = NativeContentImport_TakeRegistry();
 				if (replacement != NULL) { NativeTrackLibrary_Replace(replacement); }
 				if (result > 0) { CharacterImportReview_RefreshInstalled(); }
 				MM_ContentImport_ReviewClose();
@@ -290,21 +290,21 @@ int MM_ContentImport_Update(u32 buttons)
 	}
 	else if (s_contentImportState == CONTENT_IMPORT_DISCARDING)
 	{
-		int result = NativeContentPatch_Poll();
-		if (result < 0 && NativeContentPatch_ReviewDirectory() != NULL)
+		int result = NativeContentImport_Poll();
+		if (result < 0 && NativeContentImport_ReviewDirectory() != NULL)
 		{
 			s_contentImportMessage = LNG_EXPANDED_TRACKS_CLEANUP_FAILED;
 			s_contentImportState = CONTENT_IMPORT_DISCARD_FAILED;
 		}
 		else if (result != 0)
 		{
-			s_contentImportMessage = NativeContentPatch_Message();
+			s_contentImportMessage = NativeContentImport_Message();
 			s_contentImportState = CONTENT_IMPORT_RESULT;
 		}
 	}
 	else if (s_contentImportState == CONTENT_IMPORT_DISCARD_FAILED)
 	{
-		if (FullScreenMenu_Confirm(buttons) && NativeContentPatch_ReviewDiscardStart())
+		if (FullScreenMenu_Confirm(buttons) && NativeContentImport_ReviewDiscardStart())
 		{
 			s_contentImportState = CONTENT_IMPORT_DISCARDING;
 		}
@@ -322,7 +322,7 @@ const char *MM_ContentImport_Message(void)
 	if (s_contentImportState == CONTENT_IMPORT_PREVIEWS) { return TrackImportPreviews_Message(); }
 	if (s_contentImportState == CONTENT_IMPORT_PATCHING || s_contentImportState == CONTENT_IMPORT_INSTALLING || s_contentImportState == CONTENT_IMPORT_DISCARDING)
 	{
-		return MM_ContentImport_ResolveMessage(NativeContentPatch_Message());
+		return MM_ContentImport_ResolveMessage(NativeContentImport_Message());
 	}
 	const int choose = s_contentImportIsPatch ? LNG_EXPANDED_TRACKS_CHOOSE_PATCH :
 	                   s_contentImportFolder == CONTENT_IMPORT_FOLDER_CHARACTER ? LNG_EXPANDED_CONTENT_CHOOSE_CHARACTER_FOLDER : LNG_EXPANDED_TRACKS_CHOOSE_FOLDER;

@@ -30,8 +30,8 @@ Shared menu pieces:
 
 ## Xdelta import
 
-`platform/custom-content/native_content_patch.c` (API in
-`include/platform/custom-content/native_content_patch.h`) coordinates the job: the
+`platform/custom-content/native_content_import.c` (API in
+`include/platform/custom-content/native_content_import.h`) coordinates the job: the
 worker, the review state and the shared transaction. It includes its modules,
 which take explicit inputs and never see the job:
 
@@ -40,9 +40,21 @@ which take explicit inputs and never see the job:
   for the retail entry count; the game reads the BIGFILE by index, so entries of a
   patch that appends some are renamed after the retail entry at the same index.
 - `platform/custom-tracks/import/xdelta/track_attempt_*.c` detects tracks in the extraction,
-  owns the review's track choices (`struct TrackPatchSelection`) and publishes them.
+  owns the review's track choices (`struct TrackReviewSelection`) and publishes them.
 - `platform/custom-characters/import/xdelta/character_collect_short_voices.c` collects the short
   voices a patch changed in its HOWL banks.
+
+`platform/custom-content/native_content_import.c` keeps the job state and the review,
+commit and poll API shared by both imports; `xdelta/content_xdelta_job.c` and
+`folder/content_folder_job.c` start each kind of job.
+
+`platform/custom-content/xdelta/xdelta_attempts.c` is the one place that orders the
+attempts. Track attempts: named levels, loader tables, appended entries. Character
+attempts: retail slots, short voices, appended entries, then portraits and voice lines
+and textures. Each is logged as found (it added candidates), not applicable (it
+recognized nothing) or failed (the run stops with its error). Folder imports live
+in the `folder/` directories beside the `xdelta/` ones and share only the review and
+publication code.
 
 The disc is extracted once, then the track detector and
 `platform/custom-characters/native_character_import.c` run in that order. Zero

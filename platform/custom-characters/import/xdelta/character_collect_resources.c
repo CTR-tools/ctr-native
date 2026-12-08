@@ -253,15 +253,15 @@ static struct CharacterResourceVoices CharacterResource_ItemVoices(const struct 
 enum ExpandedLngString NativeCharacterImport_CollectResources(struct NativeCharacterImport *batch,
     const char *work, SDL_AtomicInt *cancel)
 {
-	if (batch == NULL || batch->count == 0) { return LNG_TRACK_RESULT_OK; }
+	if (batch == NULL || batch->count == 0) { return LNG_RESULT_OK; }
 	if (!CharacterResource_CollectIcons(batch, work)) { return LNG_EXPANDED_IMPORT_COPY_FAILED; }
 	char original[NATIVE_CHARACTER_PATH_BYTES], patched[NATIVE_CHARACTER_PATH_BYTES];
 	if (!CharacterImport_Path(original, work, "source.bin") || !CharacterImport_Path(patched, work, "patched.bin")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
 	size_t oldSize, newSize;
 	unsigned char *oldXnf = PatchDisc_Load(original, "XA/ENG.XNF;1", 1024 * 1024, &oldSize, cancel);
 	unsigned char *newXnf = PatchDisc_Load(patched, "XA/ENG.XNF;1", 1024 * 1024, &newSize, cancel);
-	enum ExpandedLngString error = LNG_TRACK_RESULT_OK;
-	for (size_t i = 0; error == LNG_TRACK_RESULT_OK && oldXnf != NULL && newXnf != NULL && i < batch->count; i++)
+	enum ExpandedLngString error = LNG_RESULT_OK;
+	for (size_t i = 0; error == LNG_RESULT_OK && oldXnf != NULL && newXnf != NULL && i < batch->count; i++)
 	{
 		struct NativeCharacterMetadata *entry = &batch->items[i].candidate.metadata;
 		struct CharacterResourceXACache cache[NATIVE_CHARACTER_XA_VOICES] = {0};
@@ -293,10 +293,10 @@ enum ExpandedLngString NativeCharacterImport_CollectResources(struct NativeChara
 				}
 			}
 			free(next.bytes);
-			if (error != LNG_TRACK_RESULT_OK) { break; }
+			if (error != LNG_RESULT_OK) { break; }
 		}
 		CharacterResource_FreeXACache(cache);
-		if (error == LNG_TRACK_RESULT_OK && !NativeCharacterLibrary_WriteImportManifest(entry)) { error = LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED; }
+		if (error == LNG_RESULT_OK && !NativeCharacterLibrary_WriteImportManifest(entry)) { error = LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED; }
 	}
 	SDL_free(oldXnf); SDL_free(newXnf);
 	return SDL_GetAtomicInt(cancel) ? LNG_EXPANDED_PATCH_CANCELLED : error;

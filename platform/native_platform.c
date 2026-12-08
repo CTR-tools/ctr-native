@@ -16,7 +16,7 @@
 
 #include <SDL3/SDL.h>
 #include <platform/native_folder_dialog.h>
-#include <platform/custom-content/native_content_patch.h>
+#include <platform/custom-content/native_content_import.h>
 #include <platform/custom-tracks/native_track_preview.h>
 #include <SDL3/SDL_main.h>
 #include <stdbool.h>
@@ -366,7 +366,7 @@ void Platform_Shutdown(void)
 #if defined(CTR_INTERNAL)
 	NativeRenderer_FinishGpuMeasurements();
 	NativePerf_Shutdown();
-	NativeContentPatch_Shutdown();
+	NativeContentImport_Shutdown();
 	NativeReplayScheduler_Shutdown();
 #endif
 	Platform_InputShutdown();

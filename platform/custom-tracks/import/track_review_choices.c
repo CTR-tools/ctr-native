@@ -1,21 +1,21 @@
 #ifndef CTR_NATIVE_TRACK_REVIEW_CHOICES_C
 #define CTR_NATIVE_TRACK_REVIEW_CHOICES_C
-/* Review choices of a track import: tracks left out and music chosen per track. Included by native_content_patch.c. */
+/* Review choices of a track import: tracks left out and music chosen per track. Included by native_content_import.c. */
 
 enum { TRACK_PATCH_IDENTITY_BYTES = 256 };
 
-struct TrackPatchMusicChoice { char track[TRACK_PATCH_IDENTITY_BYTES], source[TRACK_PATCH_IDENTITY_BYTES]; };
+struct TrackReviewMusicChoice { char track[TRACK_PATCH_IDENTITY_BYTES], source[TRACK_PATCH_IDENTITY_BYTES]; };
 
 /* Review choices by stable track identity: tracks left out and chosen music. */
-struct TrackPatchSelection
+struct TrackReviewSelection
 {
-	struct TrackPatchMusicChoice musicChoices[PATCH_TRACK_LIMIT];
+	struct TrackReviewMusicChoice musicChoices[PATCH_TRACK_LIMIT];
 	int musicChoiceCount;
 	char excluded[PATCH_TRACK_LIMIT][TRACK_PATCH_IDENTITY_BYTES];
 	int excludedCount;
 };
 
-static int TrackPatch_Included(const struct TrackPatchSelection *selection, const char *identity)
+static int TrackReview_Included(const struct TrackReviewSelection *selection, const char *identity)
 {
 	for (int i = 0; identity != NULL && i < selection->excludedCount; i++)
 	{
@@ -24,7 +24,7 @@ static int TrackPatch_Included(const struct TrackPatchSelection *selection, cons
 	return 1;
 }
 
-static const char *TrackPatch_MusicChoice(const struct TrackPatchSelection *selection, const char *identity)
+static const char *TrackReview_MusicChoice(const struct TrackReviewSelection *selection, const char *identity)
 {
 	for (int i = 0; identity != NULL && i < selection->musicChoiceCount; i++)
 	{
@@ -33,14 +33,14 @@ static const char *TrackPatch_MusicChoice(const struct TrackPatchSelection *sele
 	return NULL;
 }
 
-static bool TrackPatch_ValidIdentity(const char *identity)
+static bool TrackReview_ValidIdentity(const char *identity)
 {
 	return identity != NULL && identity[0] != '\0' && strlen(identity) < TRACK_PATCH_IDENTITY_BYTES;
 }
 
-static int TrackPatch_SetIncluded(struct TrackPatchSelection *selection, const char *identity, int included)
+static int TrackReview_SetIncluded(struct TrackReviewSelection *selection, const char *identity, int included)
 {
-	if (!TrackPatch_ValidIdentity(identity)) { return 0; }
+	if (!TrackReview_ValidIdentity(identity)) { return 0; }
 	int i = 0;
 	while (i < selection->excludedCount && strcmp(selection->excluded[i], identity) != 0) { i++; }
 	if (included)
@@ -61,9 +61,9 @@ static int TrackPatch_SetIncluded(struct TrackPatchSelection *selection, const c
 }
 
 /* A NULL source clears the choice. */
-static int TrackPatch_SetMusic(struct TrackPatchSelection *selection, const char *identity, const char *source)
+static int TrackReview_SetMusic(struct TrackReviewSelection *selection, const char *identity, const char *source)
 {
-	if (!TrackPatch_ValidIdentity(identity) || (source != NULL && !TrackPatch_ValidIdentity(source))) { return 0; }
+	if (!TrackReview_ValidIdentity(identity) || (source != NULL && !TrackReview_ValidIdentity(source))) { return 0; }
 	int i = 0;
 	while (i < selection->musicChoiceCount && strcmp(selection->musicChoices[i].track, identity) != 0) { i++; }
 	if (source == NULL)

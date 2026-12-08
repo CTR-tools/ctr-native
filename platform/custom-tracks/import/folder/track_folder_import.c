@@ -24,13 +24,13 @@ enum TrackImportRole
 	TRACK_IMPORT_SCANNED_ROLES,
 };
 
-static int TrackImport_Path(char *out, size_t capacity, const char *dir, const char *name)
+static int TrackFolder_Path(char *out, size_t capacity, const char *dir, const char *name)
 {
 	int length = SDL_snprintf(out, capacity, "%s/%s", dir, name);
 	return length >= 0 && (size_t)length < capacity;
 }
 
-static int TrackImport_ValidateFile(const struct NativeTrackRegistry *registry, enum NativeTrackFileRole role)
+static int TrackFolder_ValidateFile(const struct NativeTrackRegistry *registry, enum NativeTrackFileRole role)
 {
 	struct NativeTrackFile *file = NativeTrackFile_Open(registry, NATIVE_TRACK_CUSTOM_ID_BASE, role);
 	if (file == NULL)
@@ -45,7 +45,7 @@ static int TrackImport_ValidateFile(const struct NativeTrackRegistry *registry, 
 	return valid;
 }
 
-static enum ExpandedLngString TrackImport_Install(const char *library, const char *name, const char *sources[TRACK_IMPORT_ROLES])
+static enum ExpandedLngString TrackFolder_Install(const char *library, const char *name, const char *sources[TRACK_IMPORT_ROLES])
 {
 	const char *image = sources[TRACK_IMPORT_IMAGE];
 	const char *extension = image != NULL ? strrchr(image, '.') : NULL;
@@ -60,7 +60,7 @@ static enum ExpandedLngString TrackImport_Install(const char *library, const cha
 	{
 		return LNG_EXPANDED_IMPORT_INVALID_DESTINATION;
 	}
-	if (!TrackImport_Path(target, sizeof(target), library, name) ||
+	if (!TrackFolder_Path(target, sizeof(target), library, name) ||
 	    SDL_snprintf(staging, sizeof(staging), "%s/.import-%llu", library,
 	                 (unsigned long long)SDL_GetTicksNS()) >= (int)sizeof(staging))
 	{
@@ -78,10 +78,10 @@ static enum ExpandedLngString TrackImport_Install(const char *library, const cha
 	{
 		return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
 	}
-	enum ExpandedLngString error = LNG_TRACK_RESULT_OK;
+	enum ExpandedLngString error = LNG_RESULT_OK;
 	for (size_t i = 0; i < SDL_arraysize(files); i++)
 	{
-		if (!TrackImport_Path(to, sizeof(to), staging, files[i]))
+		if (!TrackFolder_Path(to, sizeof(to), staging, files[i]))
 		{
 			error = LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
 			break;
@@ -102,16 +102,16 @@ static enum ExpandedLngString TrackImport_Install(const char *library, const cha
 		}
 	}
 	struct NativeTrackRegistry *candidate = NativeTrackRegistry_Create();
-	if (error == LNG_TRACK_RESULT_OK && (candidate == NULL || !NativeTrackLibrary_ReadDirectory(candidate, staging, name)))
+	if (error == LNG_RESULT_OK && (candidate == NULL || !NativeTrackLibrary_ReadDirectory(candidate, staging, name)))
 	{
 		error = LNG_EXPANDED_IMPORT_INVALID_METADATA_FILES;
 	}
-	if (error == LNG_TRACK_RESULT_OK && (!TrackImport_ValidateFile(candidate, NATIVE_TRACK_FILE_LEV) ||
-	                      !TrackImport_ValidateFile(candidate, NATIVE_TRACK_FILE_VRM)))
+	if (error == LNG_RESULT_OK && (!TrackFolder_ValidateFile(candidate, NATIVE_TRACK_FILE_LEV) ||
+	                      !TrackFolder_ValidateFile(candidate, NATIVE_TRACK_FILE_VRM)))
 	{
 		error = LNG_EXPANDED_IMPORT_INVALID_FILES;
 	}
-	if (error == LNG_TRACK_RESULT_OK)
+	if (error == LNG_RESULT_OK)
 	{
 		struct NativeTrackRegistry *installed = NativeTrackLibrary_Scan(library, NULL);
 		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(candidate, NATIVE_TRACK_CUSTOM_ID_BASE);
@@ -126,15 +126,15 @@ static enum ExpandedLngString TrackImport_Install(const char *library, const cha
 		NativeTrackRegistry_Destroy(installed);
 	}
 	NativeTrackRegistry_Destroy(candidate);
-	if (error == LNG_TRACK_RESULT_OK && (SDL_GetPathInfo(target, &info) || !SDL_RenamePath(staging, target)))
+	if (error == LNG_RESULT_OK && (SDL_GetPathInfo(target, &info) || !SDL_RenamePath(staging, target)))
 	{
 		error = LNG_EXPANDED_IMPORT_PUBLISH_FAILED;
 	}
-	if (error != LNG_TRACK_RESULT_OK)
+	if (error != LNG_RESULT_OK)
 	{
 		for (size_t i = 0; i < SDL_arraysize(files); i++)
 		{
-			if (TrackImport_Path(to, sizeof(to), staging, files[i]))
+			if (TrackFolder_Path(to, sizeof(to), staging, files[i]))
 			{
 				SDL_RemovePath(to);
 			}
@@ -152,7 +152,7 @@ struct TrackImportDirectory
 	int tooLong;
 };
 
-static SDL_EnumerationResult SDLCALL TrackImport_Visit(void *userdata, const char *directory, const char *name)
+static SDL_EnumerationResult SDLCALL TrackFolder_Visit(void *userdata, const char *directory, const char *name)
 {
 	struct TrackImportDirectory *scan = userdata;
 	const char *ext = strrchr(name, '.');
@@ -171,7 +171,7 @@ static SDL_EnumerationResult SDLCALL TrackImport_Visit(void *userdata, const cha
 	}
 	char path[TRACK_IMPORT_PATH_MAX];
 	SDL_PathInfo info;
-	if (!TrackImport_Path(path, sizeof(path), directory, name))
+	if (!TrackFolder_Path(path, sizeof(path), directory, name))
 	{
 		scan->tooLong = 1;
 		return SDL_ENUM_FAILURE;
@@ -201,7 +201,7 @@ enum ExpandedLngString NativeTrackImport_Directory(const char *library, const ch
 		return LNG_EXPANDED_IMPORT_INVALID_SOURCE;
 	}
 	struct TrackImportDirectory scan = {0};
-	if (!SDL_EnumerateDirectory(source, TrackImport_Visit, &scan))
+	if (!SDL_EnumerateDirectory(source, TrackFolder_Visit, &scan))
 	{
 		return scan.ambiguous ? LNG_EXPANDED_IMPORT_AMBIGUOUS_FILES : scan.tooLong ? LNG_EXPANDED_IMPORT_PATH_TOO_LONG : LNG_EXPANDED_IMPORT_READ_FOLDER_FAILED;
 	}
@@ -222,5 +222,5 @@ enum ExpandedLngString NativeTrackImport_Directory(const char *library, const ch
 	{
 		sources[TRACK_IMPORT_IMAGE] = scan.paths[TRACK_IMPORT_GAME_PREVIEW];
 	}
-	return TrackImport_Install(library, name, sources);
+	return TrackFolder_Install(library, name, sources);
 }

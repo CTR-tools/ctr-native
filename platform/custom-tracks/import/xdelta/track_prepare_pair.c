@@ -1,10 +1,10 @@
 #ifndef CTR_NATIVE_TRACK_PREPARE_PAIR_C
 #define CTR_NATIVE_TRACK_PREPARE_PAIR_C
-/* Author, title and music of a candidate pair written to the prepared directory. Included by native_content_patch.c. */
+/* Author, title and music of a candidate pair written to the prepared directory. Included by native_content_import.c. */
 
 /* Menu credits are free-form strings, not structured track metadata. Only
  * accept a complete NUL-terminated credit and refuse conflicting names. */
-static int TrackPatch_FindAuthor(const unsigned char *data, size_t size, char author[PATCH_AUTHOR_BYTES])
+static int TrackPair_FindAuthor(const unsigned char *data, size_t size, char author[PATCH_AUTHOR_BYTES])
 {
 	static const char prefix[] = "created by";
 	if (data == NULL) { return 1; }
@@ -33,27 +33,27 @@ static int TrackPatch_FindAuthor(const unsigned char *data, size_t size, char au
 	return 1;
 }
 
-static int TrackPatch_ReadAuthorFile(const char *path, char author[PATCH_AUTHOR_BYTES])
+static int TrackPair_ReadAuthorFile(const char *path, char author[PATCH_AUTHOR_BYTES])
 {
 	SDL_PathInfo info;
 	if (!SDL_GetPathInfo(path, &info) || info.type != SDL_PATHTYPE_FILE || info.size > PATCH_AUTHOR_FILE_LIMIT) { return 0; }
 	size_t size = 0;
 	unsigned char *bytes = SDL_LoadFile(path, &size);
 	if (bytes == NULL) { return 0; }
-	int ok = TrackPatch_FindAuthor(bytes, size, author);
+	int ok = TrackPair_FindAuthor(bytes, size, author);
 	SDL_free(bytes);
 	return ok;
 }
 
-static enum ExpandedLngString TrackPatch_WriteAuthor(const char *prepared, const char *name, const struct PatchMusic *music)
+static enum ExpandedLngString TrackPair_WriteAuthor(const char *prepared, const char *name, const struct PatchMusic *music)
 {
 	char author[PATCH_AUTHOR_BYTES] = {0};
 	char directory[PATCH_PATH_BYTES], path[PATCH_PATH_BYTES];
-	if (!TrackPatch_Path(directory, prepared, name) || !TrackPatch_Path(path, directory, "track.lev")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-	if (!TrackPatch_FindAuthor(music->menu.data, music->menu.size, author) ||
-	    !TrackPatch_FindAuthor(music->exe.data, music->exe.size, author) || !TrackPatch_ReadAuthorFile(path, author) || author[0] == '\0')
+	if (!ContentImport_Path(directory, prepared, name) || !ContentImport_Path(path, directory, "track.lev")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
+	if (!TrackPair_FindAuthor(music->menu.data, music->menu.size, author) ||
+	    !TrackPair_FindAuthor(music->exe.data, music->exe.size, author) || !TrackPair_ReadAuthorFile(path, author) || author[0] == '\0')
 	{
-		return LNG_TRACK_RESULT_OK;
+		return LNG_RESULT_OK;
 	}
 	struct NativeTrackRegistry *registry = NativeTrackRegistry_Create();
 	if (registry == NULL || !NativeTrackLibrary_ReadDirectory(registry, directory, name))
@@ -64,23 +64,23 @@ static enum ExpandedLngString TrackPatch_WriteAuthor(const char *prepared, const
 	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE);
 	int ok = track->author != NULL || NativeTrackLibrary_SetDetails(track, track->title, author);
 	NativeTrackRegistry_Destroy(registry);
-	return ok ? LNG_TRACK_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
+	return ok ? LNG_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
 }
 
-static enum ExpandedLngString TrackPatch_WriteTitle(const char *prepared, const char *name, const char *title)
+static enum ExpandedLngString TrackPair_WriteTitle(const char *prepared, const char *name, const char *title)
 {
 	char directory[PATCH_PATH_BYTES], manifest[PATCH_PATH_BYTES];
-	if (!TrackPatch_Path(directory, prepared, name) || !TrackPatch_Path(manifest, directory, "track.ini")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
+	if (!ContentImport_Path(directory, prepared, name) || !ContentImport_Path(manifest, directory, "track.ini")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
 	SDL_PathInfo existing;
-	if (SDL_GetPathInfo(manifest, &existing)) { return LNG_TRACK_RESULT_OK; }
+	if (SDL_GetPathInfo(manifest, &existing)) { return LNG_RESULT_OK; }
 	FILE *file = fopen(manifest, "wb");
 	if (file == NULL) { return LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED; }
 	int ok = fprintf(file, "title = %s\n", title) > 0;
 	if (fclose(file) != 0) { ok = 0; }
-	return ok ? LNG_TRACK_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
+	return ok ? LNG_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
 }
 
-static int TrackPatch_WriteRetailMusic(const char *directory, const char *name, int level)
+static int TrackPair_WriteRetailMusic(const char *directory, const char *name, int level)
 {
 	struct NativeTrackRegistry *registry = NativeTrackRegistry_Create();
 	int ok = registry != NULL && NativeTrackLibrary_ReadDirectory(registry, directory, name);
@@ -94,29 +94,29 @@ static int TrackPatch_WriteRetailMusic(const char *directory, const char *name, 
 }
 
 /* Title and music of a prepared pair; an arena slot plays its arena's song. */
-static enum ExpandedLngString TrackPatch_PrepareMusic(const char *prepared, const char *name, int pair, struct PatchMusic *music,
-                                                      const struct TrackPatchUnlimited *unlimited)
+static enum ExpandedLngString TrackPair_PrepareMusic(const char *prepared, const char *name, int pair, struct PatchMusic *music,
+                                                      const struct TrackUnlimited *unlimited)
 {
 	char directory[PATCH_PATH_BYTES], sca[PATCH_PATH_BYTES], title[256];
-	if (!TrackPatch_Path(directory, prepared, name) || !TrackPatch_Path(sca, directory, "track.sca")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-	bool arena = TrackPatch_ArenaPair(pair);
+	if (!ContentImport_Path(directory, prepared, name) || !ContentImport_Path(sca, directory, "track.sca")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
+	bool arena = TrackSlots_ArenaPair(pair);
 	int arenaIndex = (pair - PATCH_TRACK_COUNT) / PATCH_ARENA_LODS;
-	bool titled = arena ? TrackPatchUnlimited_Title(unlimited, arenaIndex, title, sizeof(title))
+	bool titled = arena ? TrackUnlimited_Title(unlimited, arenaIndex, title, sizeof(title))
 	                    : PatchMusic_AllBinTrack(&music->exe, &music->all, pair, title, sizeof(title)) >= 0 && title[0] != '\0';
 	if (titled)
 	{
-		enum ExpandedLngString error = TrackPatch_WriteTitle(prepared, name, title);
-		if (error != LNG_TRACK_RESULT_OK) { return error; }
+		enum ExpandedLngString error = TrackPair_WriteTitle(prepared, name, title);
+		if (error != LNG_RESULT_OK) { return error; }
 	}
 	int level = arena ? PATCH_TRACK_COUNT + arenaIndex : PatchMusic_SelectLevel(music, pair);
 	int retail = level >= 0 ? PatchMusic_RetailMatch(music, level) : -1;
 	if (retail >= 0)
 	{
-		if (!TrackPatch_WriteRetailMusic(directory, name, retail)) { return LNG_EXPANDED_PATCH_SAVE_RETAIL_MUSIC_FAILED; }
+		if (!TrackPair_WriteRetailMusic(directory, name, retail)) { return LNG_EXPANDED_PATCH_SAVE_RETAIL_MUSIC_FAILED; }
 	}
 	else if (level >= 0 && PatchMusic_WriteSca(music, level, sca)) { music->generated++; }
 	else { music->skipped++; }
-	return LNG_TRACK_RESULT_OK;
+	return LNG_RESULT_OK;
 }
 
 #endif

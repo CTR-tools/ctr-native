@@ -585,7 +585,7 @@ static bool TexturePlan_Commit(struct TexturePlan *plan, struct TextureModels *m
 /* Repacks the textures of one character's racer models into the package, when the
    patch changed any of them. A character that cannot be repacked keeps its models
    as they were. */
-static void CharacterImport_PackTextures(const struct NativeCharacterMetadata *metadata, const struct TextureSources *sources, int entry)
+static void TexturePlan_Pack(const struct NativeCharacterMetadata *metadata, const struct TextureSources *sources, int entry)
 {
 	struct TextureCanvas before = {0}, after = {0};
 	struct TextureModels models = {0};
@@ -650,8 +650,8 @@ enum ExpandedLngString NativeCharacterImport_CollectTextures(struct NativeCharac
 	{
 		struct CharacterImportItem *item = &batch->items[i];
 		if (item->appended) { TextureSources_StageIcon(item, &sources); }
-		CharacterImport_PackTextures(&item->candidate.metadata, &sources, item->appended ? item->entry : TEXTURE_NO_ENTRY);
+		TexturePlan_Pack(&item->candidate.metadata, &sources, item->appended ? item->entry : TEXTURE_NO_ENTRY);
 	}
 	TextureSources_Free(&sources);
-	return SDL_GetAtomicInt(cancel) ? LNG_EXPANDED_PATCH_CANCELLED : LNG_TRACK_RESULT_OK;
+	return SDL_GetAtomicInt(cancel) ? LNG_EXPANDED_PATCH_CANCELLED : LNG_RESULT_OK;
 }

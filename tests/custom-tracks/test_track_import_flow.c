@@ -5,7 +5,7 @@
 #include <platform/native_folder_dialog.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include <platform/custom-tracks/native_track_preview.h>
-#include <platform/custom-content/native_content_patch.h>
+#include <platform/custom-content/native_content_import.h>
 #include <platform/text/native_text_edit.h>
 #include <custom-tracks/track_import_view.h>
 #include <custom-characters/character_model_menu.h>
@@ -70,12 +70,12 @@ static int s_musicRetail = -1;
 static char s_musicIdentity[256];
 static int s_musicAvailable;
 static unsigned int s_excluded;
-int NativeContentPatch_ReviewIncluded(const char *identity)
+int NativeContentImport_ReviewIncluded(const char *identity)
 {
 	unsigned int bit = strcmp(identity, "local:other") == 0 ? 2u : 1u;
 	return (s_excluded & bit) == 0;
 }
-int NativeContentPatch_ReviewSetIncluded(const char *identity, int included)
+int NativeContentImport_ReviewSetIncluded(const char *identity, int included)
 {
 	unsigned int bit = strcmp(identity, "local:other") == 0 ? 2u : 1u;
 	if (included) { s_excluded &= ~bit; } else { s_excluded |= bit; }
@@ -85,13 +85,13 @@ static struct NativeTrackRegistry *s_installedRegistry;
 static size_t s_characterCount;
 static bool s_noTracks;
 static int s_trackScans;
-size_t NativeContentPatch_ReviewTrackCount(void) { return s_noTracks ? 0 : 1; }
+size_t NativeContentImport_ReviewTrackCount(void) { return s_noTracks ? 0 : 1; }
 static struct NativeCharacterImportCandidate s_characterCandidate;
-size_t NativeContentPatch_CharacterCount(void) { return s_characterCount; }
-size_t NativeContentPatch_IncludedCharacterCount(void) { return s_characterCount != 0 && s_characterCandidate.included ? 1 : 0; }
-const struct NativeCharacterImportCandidate *NativeContentPatch_Character(size_t index)
+size_t NativeContentImport_CharacterCount(void) { return s_characterCount; }
+size_t NativeContentImport_IncludedCharacterCount(void) { return s_characterCount != 0 && s_characterCandidate.included ? 1 : 0; }
+const struct NativeCharacterImportCandidate *NativeContentImport_Character(size_t index)
 { return index < s_characterCount ? &s_characterCandidate : NULL; }
-int NativeContentPatch_UpdateCharacter(size_t index, const struct NativeCharacterImportFields *fields, bool included)
+int NativeContentImport_UpdateCharacter(size_t index, const struct NativeCharacterImportFields *fields, bool included)
 {
 	(void)index;
 	char skin[NATIVE_CHARACTER_TEXT_BYTES];
@@ -108,8 +108,8 @@ const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *id
 void LOAD_PrepareCharacterMetadataIcon(const struct NativeCharacterMetadata *entry) { (void)entry; }
 void LOAD_RefreshCharacterIcons(void) {}
 static int s_modelChanges;
-int NativeContentPatch_SetCharacterAnimation(size_t index, int animation, int source) { (void)index; (void)animation; (void)source; return 1; }
-int NativeContentPatch_SetCharacterVoices(size_t index, int source, bool muteMissing) { (void)index; (void)source; (void)muteMissing; return 1; }
+int NativeContentImport_SetCharacterAnimation(size_t index, int animation, int source) { (void)index; (void)animation; (void)source; return 1; }
+int NativeContentImport_SetCharacterVoices(size_t index, int source, bool muteMissing) { (void)index; (void)source; (void)muteMissing; return 1; }
 const char *NativeCharacterLibrary_GetVoicePath(const char *directory, int index, int xa) { (void)directory; (void)index; (void)xa; return NULL; }
 const char *NativeCharacterLibrary_VoicePath(const struct NativeCharacterMetadata *entry, int index, bool xa) { (void)entry; (void)index; (void)xa; return NULL; }
 void CDSYS_XAPauseForce(void) {}
@@ -117,7 +117,7 @@ int CDSYS_XAPlay(int category, int voice) { (void)category; (void)voice; return 
 s32 DecalFont_DrawMultiLine(char *text, s16 x, s16 y, s16 width, s16 font, s16 flags) { (void)text; (void)x; (void)y; (void)width; (void)font; (void)flags; return 8; }
 s32 DecalFont_GetLineWidth(char *text, s16 font) { (void)font; return (s32)strlen(text) * 8; }
 void RECTMENU_DrawInnerRect(RECT *rect, int inset, u32 *ot) { (void)rect; (void)inset; (void)ot; }
-int NativeContentPatch_SetCharacterModel(size_t index, int detail, const char *relative)
+int NativeContentImport_SetCharacterModel(size_t index, int detail, const char *relative)
 {
 	(void)index; (void)detail; (void)relative;
 	s_modelChanges++;
@@ -135,8 +135,8 @@ int MM_CharacterModels_Update(struct CharacterModelMenu *menu, const struct Nati
 	if (buttons & BTN_RIGHT) { save->model(entry, menu->row, "models/hi.ctr", save->context); }
 	return 1;
 }
-const char *NativeContentPatch_ReviewMusic(const char *identity) { (void)identity; return s_musicIdentity[0] ? s_musicIdentity : NULL; }
-int NativeContentPatch_ReviewSetMusic(const char *identity, const char *source)
+const char *NativeContentImport_ReviewMusic(const char *identity) { (void)identity; return s_musicIdentity[0] ? s_musicIdentity : NULL; }
+int NativeContentImport_ReviewSetMusic(const char *identity, const char *source)
 {
 	(void)identity;
 	snprintf(s_musicIdentity, sizeof(s_musicIdentity), "%s", source != NULL ? source : "");
@@ -232,38 +232,38 @@ void MM_TrackPreview_DrawWindow(const RECT *window)
 	(void)window;
 }
 const char *NativeAssets_GetAssetDir(void) { return "C:/assets"; }
-enum ExpandedLngString NativeContentPatch_PrepareFolder(const char *assets, const char *source) { (void)assets; (void)source; s_prepared++; return s_prepareError; }
+enum ExpandedLngString NativeContentImport_PrepareFolder(const char *assets, const char *source) { (void)assets; (void)source; s_prepared++; return s_prepareError; }
 static int s_preparedCharacters;
-static enum ExpandedLngString s_trackError = LNG_TRACK_RESULT_OK;
-enum ExpandedLngString NativeContentPatch_PrepareCharacterFolder(const char *assets, const char *source, NativeCharacterRetailLookup retail)
+static enum ExpandedLngString s_trackError = LNG_RESULT_OK;
+enum ExpandedLngString NativeContentImport_PrepareCharacterFolder(const char *assets, const char *source, NativeCharacterRetailLookup retail)
 {
 	(void)assets; (void)source; (void)retail; s_preparedCharacters++; return s_prepareError;
 }
-enum ExpandedLngString NativeContentPatch_TrackError(void) { return s_trackError; }
-int NativeContentPatch_StartReview(const char *assets, const char *patch, NativeCharacterRetailLookup retail)
+enum ExpandedLngString NativeContentImport_TrackError(void) { return s_trackError; }
+int NativeContentImport_StartReview(const char *assets, const char *patch, NativeCharacterRetailLookup retail)
 {
 	(void)assets; (void)patch; (void)retail; s_patchResult = 0; return 1;
 }
-int NativeContentPatch_Poll(void) { return s_patchResult; }
+int NativeContentImport_Poll(void) { return s_patchResult; }
 static enum ExpandedLngString s_patchMessage = LNG_EXPANDED_IMPORT_INVALID_SOURCE;
-enum ExpandedLngString NativeContentPatch_Message(void) { return s_patchMessage; }
-int NativeContentPatch_ResultCount(void) { return 3; }
-int NativeContentPatch_SkippedMusicCount(void) { return 2; }
-void NativeContentPatch_Cancel(void) { s_cancel++; }
-void NativeContentPatch_Shutdown(void) { s_cancel++; }
-const char *NativeContentPatch_ReviewDirectory(void) { return "C:/staged"; }
-enum ExpandedLngString NativeContentPatch_ReviewCommit(void) { s_commits++; return LNG_TRACK_RESULT_OK; }
-int NativeContentPatch_ReviewCommitStart(void) { s_commits++; s_patchResult = 0; return 1; }
-struct NativeTrackRegistry *NativeContentPatch_TakeRegistry(void) { return NativeTrackRegistry_Create(); }
+enum ExpandedLngString NativeContentImport_Message(void) { return s_patchMessage; }
+int NativeContentImport_ResultCount(void) { return 3; }
+int NativeContentImport_SkippedMusicCount(void) { return 2; }
+void NativeContentImport_Cancel(void) { s_cancel++; }
+void NativeContentImport_Shutdown(void) { s_cancel++; }
+const char *NativeContentImport_ReviewDirectory(void) { return "C:/staged"; }
+enum ExpandedLngString NativeContentImport_ReviewCommit(void) { s_commits++; return LNG_RESULT_OK; }
+int NativeContentImport_ReviewCommitStart(void) { s_commits++; s_patchResult = 0; return 1; }
+struct NativeTrackRegistry *NativeContentImport_TakeRegistry(void) { return NativeTrackRegistry_Create(); }
 void NativeTrackLibrary_Replace(struct NativeTrackRegistry *registry) { s_refresh++; NativeTrackRegistry_Destroy(registry); }
-int NativeContentPatch_ReviewDiscard(void) { s_discards++; return 1; }
-int NativeContentPatch_ReviewDiscardStart(void) { s_discards++; s_patchResult = 0; return 1; }
-enum ExpandedLngString NativeContentPatch_ReviewUpdate(const char *identity, const char *title, const char *author)
+int NativeContentImport_ReviewDiscard(void) { s_discards++; return 1; }
+int NativeContentImport_ReviewDiscardStart(void) { s_discards++; s_patchResult = 0; return 1; }
+enum ExpandedLngString NativeContentImport_ReviewUpdate(const char *identity, const char *title, const char *author)
 {
 	(void)identity;
 	snprintf(s_lastTitle, sizeof(s_lastTitle), "%s", title);
 	snprintf(s_lastAuthor, sizeof(s_lastAuthor), "%s", author);
-	return LNG_TRACK_RESULT_OK;
+	return LNG_RESULT_OK;
 }
 struct NativeTrackRegistry *NativeTrackLibrary_Scan(const char *directory, struct NativeTrackScanResult *result)
 {
@@ -511,7 +511,7 @@ int main(void)
 	s_contentImportState = CONTENT_IMPORT_RESULT;
 	s_contentImportMessage = LNG_EXPANDED_IMPORT_INVALID_SOURCE;
 	CTR_TEST_CHECK(strcmp(MM_ContentImport_Message(), "LOCALIZED SOURCE ERROR") == 0, "platform error keys are localized when displayed");
-	s_contentImportMessage = LNG_TRACK_RESULT_SKIPPED;
+	s_contentImportMessage = LNG_RESULT_SKIPPED;
 	CTR_TEST_CHECK(strcmp(MM_ContentImport_Message(), "2 SKIPPED; 3 IMPORTED") == 0, "translations can reorder import counts");
 	s_contentImportState = CONTENT_IMPORT_CLOSED;
 	CTR_TEST_SECTION("folder review and cancellation");
@@ -637,7 +637,7 @@ int main(void)
 	CTR_TEST_CHECK(s_preparedCharacters == 1 && s_prepared == 2 && s_contentImportState == CONTENT_IMPORT_RESULT,
 	               "a character folder is prepared by the character importer, not the track importer");
 	MM_ContentImport_Update(BTN_CROSS);
-	s_prepareError = LNG_TRACK_RESULT_OK;
+	s_prepareError = LNG_RESULT_OK;
 	s_musicAvailable = 1;
 	s_musicRetail = -1;
 	s_musicIdentity[0] = '\0';

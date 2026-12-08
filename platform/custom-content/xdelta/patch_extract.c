@@ -3,17 +3,11 @@
 /* Produces a patch's temporary images and both BIGFILE extractions under work:
  * source.bin, patched.bin, original.big, patched.big and bigtool's named trees in
  * original/ and patched/. Knows nothing about tracks or characters.
- * Included by native_content_patch.c, which defines PATCH_PATH_BYTES. */
-
-static int TrackPatch_Path(char *out, const char *directory, const char *name)
-{
-	int length = SDL_snprintf(out, PATCH_PATH_BYTES, "%s/%s", directory, name);
-	return length >= 0 && length < PATCH_PATH_BYTES;
-}
+ * Included by native_content_import.c, which defines PATCH_PATH_BYTES. */
 
 /* SDL passes an argv vector directly, including paths containing spaces. Never
  * invoke a command shell for user-selected patch paths. */
-static int TrackPatch_Process(SDL_AtomicInt *cancel, const char *const *args)
+static int PatchExtract_Process(SDL_AtomicInt *cancel, const char *const *args)
 {
 	SDL_PropertiesID props = SDL_CreateProperties();
 	SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, (void *)args);
@@ -41,7 +35,7 @@ static int TrackPatch_Process(SDL_AtomicInt *cancel, const char *const *args)
 	return code == 0 && !SDL_GetAtomicInt(cancel);
 }
 
-static int TrackPatch_Copy(SDL_AtomicInt *cancel, const char *source, const char *target)
+static int PatchExtract_Copy(SDL_AtomicInt *cancel, const char *source, const char *target)
 {
 	FILE *in = fopen(source, "rb");
 	if (in == NULL)
@@ -72,13 +66,8 @@ static int TrackPatch_Copy(SDL_AtomicInt *cancel, const char *source, const char
 	return ok;
 }
 
-static enum ExpandedLngString TrackPatch_Error(SDL_AtomicInt *cancel, enum ExpandedLngString error)
-{
-	return SDL_GetAtomicInt(cancel) ? LNG_EXPANDED_PATCH_CANCELLED : error;
-}
-
 /* Return -1 for unreadable files rather than misidentifying them as changes. */
-static int TrackPatch_Different(const char *a, const char *b)
+static int PatchExtract_Different(const char *a, const char *b)
 {
 	FILE *left = fopen(a, "rb"), *right = fopen(b, "rb");
 	int result = -1;
@@ -164,7 +153,7 @@ static int PatchExtract_BigEntry(const char *big, unsigned int index, const char
 }
 
 /* Ends the list line at line, returning the next one or NULL past the last. */
-static char *ContentPatch_ListLine(char *line)
+static char *PatchExtract_ListLine(char *line)
 {
 	char *end = strchr(line, '\n');
 	if (end == NULL) { return NULL; }
@@ -174,11 +163,11 @@ static char *ContentPatch_ListLine(char *line)
 	return end + 1;
 }
 
-static int ContentPatch_MoveEntry(const char *root, const char *from, const char *to)
+static int PatchExtract_MoveEntry(const char *root, const char *from, const char *to)
 {
 	char source[PATCH_PATH_BYTES], target[PATCH_PATH_BYTES];
 	SDL_PathInfo info;
-	if (!TrackPatch_Path(source, root, from) || !TrackPatch_Path(target, root, to)) { return 0; }
+	if (!ContentImport_Path(source, root, from) || !ContentImport_Path(target, root, to)) { return 0; }
 	/* bigtool lists empty entries without writing them. */
 	if (!SDL_GetPathInfo(source, &info)) { return 1; }
 	if (SDL_GetPathInfo(target, &info)) { return 0; }
@@ -191,18 +180,18 @@ static int ContentPatch_MoveEntry(const char *root, const char *from, const char
 
 /* bigtool names entries only when the count is retail. The game reads the BIGFILE
    by index, so a patch that appends entries keeps the retail name of each retail index. */
-static int ContentPatch_NameRetailEntries(const char *work)
+static int PatchExtract_NameRetailEntries(const char *work)
 {
 	char originalList[PATCH_PATH_BYTES], patchedList[PATCH_PATH_BYTES], root[PATCH_PATH_BYTES];
-	if (!TrackPatch_Path(originalList, work, "original.txt") || !TrackPatch_Path(patchedList, work, "patched.txt") ||
-	    !TrackPatch_Path(root, work, "patched")) { return 0; }
+	if (!ContentImport_Path(originalList, work, "original.txt") || !ContentImport_Path(patchedList, work, "patched.txt") ||
+	    !ContentImport_Path(root, work, "patched")) { return 0; }
 	char *original = SDL_LoadFile(originalList, NULL), *patched = SDL_LoadFile(patchedList, NULL);
 	int ok = original != NULL && patched != NULL;
 	for (char *a = original, *b = patched; ok && a != NULL && b != NULL;)
 	{
-		char *nextA = ContentPatch_ListLine(a), *nextB = ContentPatch_ListLine(b);
+		char *nextA = PatchExtract_ListLine(a), *nextB = PatchExtract_ListLine(b);
 		if (nextA == NULL || nextB == NULL) { break; }
-		if (strcmp(a, b) != 0) { ok = ContentPatch_MoveEntry(root, b, a); }
+		if (strcmp(a, b) != 0) { ok = PatchExtract_MoveEntry(root, b, a); }
 		a = nextA;
 		b = nextB;
 	}
@@ -216,8 +205,8 @@ static int ContentPatch_NameRetailEntries(const char *work)
 static enum ExpandedLngString PatchExtract_Tool(const char *assets, const char *name, char out[PATCH_PATH_BYTES], enum ExpandedLngString missing)
 {
 	SDL_PathInfo info;
-	if (!TrackPatch_Path(out, assets, name)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-	return SDL_GetPathInfo(out, &info) && info.type == SDL_PATHTYPE_FILE ? LNG_TRACK_RESULT_OK : missing;
+	if (!ContentImport_Path(out, assets, name)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
+	return SDL_GetPathInfo(out, &info) && info.type == SDL_PATHTYPE_FILE ? LNG_RESULT_OK : missing;
 }
 
 #if defined(_WIN32)
@@ -233,41 +222,41 @@ static enum ExpandedLngString PatchExtract_Images(const char *assets, const char
 {
 	char base[PATCH_PATH_BYTES], copy[PATCH_PATH_BYTES], patched[PATCH_PATH_BYTES];
 	char originalBig[PATCH_PATH_BYTES], patchedBig[PATCH_PATH_BYTES], tool[PATCH_PATH_BYTES];
-	if (!TrackPatch_Path(base, assets, "ctr-u.bin") || !TrackPatch_Path(copy, work, "source.bin") ||
-	    !TrackPatch_Path(patched, work, "patched.bin") || !TrackPatch_Path(originalBig, work, "original.big") ||
-	    !TrackPatch_Path(patchedBig, work, "patched.big"))
+	if (!ContentImport_Path(base, assets, "ctr-u.bin") || !ContentImport_Path(copy, work, "source.bin") ||
+	    !ContentImport_Path(patched, work, "patched.bin") || !ContentImport_Path(originalBig, work, "original.big") ||
+	    !ContentImport_Path(patchedBig, work, "patched.big"))
 	{
 		return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
 	}
 	enum ExpandedLngString error = PatchExtract_Tool(assets, s_patchBigtool, tool, LNG_EXPANDED_PATCH_MISSING_BIGTOOL);
-	if (error == LNG_TRACK_RESULT_OK) { error = PatchExtract_Tool(assets, s_patchXdelta, tool, LNG_EXPANDED_PATCH_MISSING_XDELTA); }
-	if (error != LNG_TRACK_RESULT_OK) { return error; }
-	SDL_SetAtomicInt(stage, NATIVE_CONTENT_PATCH_COPY);
-	if (!TrackPatch_Copy(cancel, base, copy)) { return TrackPatch_Error(cancel, LNG_EXPANDED_PATCH_COPY_ROM_FAILED); }
-	SDL_SetAtomicInt(stage, NATIVE_CONTENT_PATCH_APPLY);
+	if (error == LNG_RESULT_OK) { error = PatchExtract_Tool(assets, s_patchXdelta, tool, LNG_EXPANDED_PATCH_MISSING_XDELTA); }
+	if (error != LNG_RESULT_OK) { return error; }
+	SDL_SetAtomicInt(stage, NATIVE_CONTENT_IMPORT_COPY);
+	if (!PatchExtract_Copy(cancel, base, copy)) { return ContentImport_Error(cancel, LNG_EXPANDED_PATCH_COPY_ROM_FAILED); }
+	SDL_SetAtomicInt(stage, NATIVE_CONTENT_IMPORT_APPLY);
 	const char *decode[] = {tool, "-d", "-s", copy, patch, patched, NULL};
-	if (!TrackPatch_Process(cancel, decode)) { return TrackPatch_Error(cancel, LNG_EXPANDED_PATCH_APPLY_FAILED); }
-	SDL_SetAtomicInt(stage, NATIVE_CONTENT_PATCH_EXTRACT);
+	if (!PatchExtract_Process(cancel, decode)) { return ContentImport_Error(cancel, LNG_EXPANDED_PATCH_APPLY_FAILED); }
+	SDL_SetAtomicInt(stage, NATIVE_CONTENT_IMPORT_EXTRACT);
 	if (!PatchDisc_ExtractBig(copy, originalBig, cancel) || !PatchDisc_ExtractBig(patched, patchedBig, cancel))
 	{
-		return TrackPatch_Error(cancel, LNG_EXPANDED_PATCH_EXTRACT_BIGFILE_FAILED);
+		return ContentImport_Error(cancel, LNG_EXPANDED_PATCH_EXTRACT_BIGFILE_FAILED);
 	}
-	return LNG_TRACK_RESULT_OK;
+	return LNG_RESULT_OK;
 }
 
 /* Runs bigtool on both BIGFILEs; false when either has no named tree. */
 static int PatchExtract_Named(const char *assets, const char *work, SDL_AtomicInt *cancel)
 {
 	char tool[PATCH_PATH_BYTES], originalBig[PATCH_PATH_BYTES], patchedBig[PATCH_PATH_BYTES];
-	if (PatchExtract_Tool(assets, s_patchBigtool, tool, LNG_EXPANDED_PATCH_MISSING_BIGTOOL) != LNG_TRACK_RESULT_OK ||
-	    !TrackPatch_Path(originalBig, work, "original.big") || !TrackPatch_Path(patchedBig, work, "patched.big"))
+	if (PatchExtract_Tool(assets, s_patchBigtool, tool, LNG_EXPANDED_PATCH_MISSING_BIGTOOL) != LNG_RESULT_OK ||
+	    !ContentImport_Path(originalBig, work, "original.big") || !ContentImport_Path(patchedBig, work, "patched.big"))
 	{
 		return 0;
 	}
 	const char *extractOriginal[] = {tool, originalBig, NULL};
 	const char *extractPatched[] = {tool, patchedBig, NULL};
-	return TrackPatch_Process(cancel, extractOriginal) && TrackPatch_Process(cancel, extractPatched) &&
-	       ContentPatch_NameRetailEntries(work);
+	return PatchExtract_Process(cancel, extractOriginal) && PatchExtract_Process(cancel, extractPatched) &&
+	       PatchExtract_NameRetailEntries(work);
 }
 
 #endif
