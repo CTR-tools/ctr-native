@@ -1,5 +1,69 @@
 #include <common.h>
 
+struct TransitionMeta mm_battleTransitions[11] CTR_PSX_MATCH_SECTION(".data.mm_battleTransitions") = {
+    {400, 0, 5, 0, 0}, {-200, 0, 5, 0, 0}, {400, 0, 4, 0, 0}, {-200, 0, 4, 0, 0}, {400, 0, 3, 0, 0}, {-200, 0, 3, 0, 0},
+    {400, 0, 2, 0, 0}, {-200, 0, 2, 0, 0}, {400, 0, 0, 0, 0}, {0, -100, 0, 0, 0}, {0, 0, -1, 0, 0}};
+static struct MenuRow mm_rowsBattleType[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsBattleType") = {
+    {0x92, 0, 1, 0, 0}, {0x93, 0, 2, 1, 1}, {0x94, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_menuBattleType CTR_PSX_MATCH_SECTION(".data.mm_menuBattleType") = {.stringIndexTitle = RECTMENU_STRING_NONE,
+
+                                                                                      .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT | USE_SMALL_FONT,
+                                                                                      .rows = &mm_rowsBattleType[0],
+                                                                                      .funcPtr = MM_Battle_CloseSubMenu};
+static struct MenuRow mm_rowsBattleLengthLifeTime[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsBattleLengthLifeTime") = {
+    {0xA4, 0, 1, 0, 0}, {0xA5, 0, 2, 1, 1}, {0xA6, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_menuBattleLengthLifeTime CTR_PSX_MATCH_SECTION(".data.mm_menuBattleLengthLifeTime") = {.stringIndexTitle = RECTMENU_STRING_NONE,
+
+                                                                                                          .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT |
+                                                                                                                   USE_SMALL_FONT,
+                                                                                                          .rows = &mm_rowsBattleLengthLifeTime[0],
+                                                                                                          .funcPtr = MM_Battle_CloseSubMenu};
+static struct MenuRow mm_rowsBattleLengthTimeTime[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsBattleLengthTimeTime") = {
+    {0xA7, 0, 1, 0, 0}, {0xA8, 0, 2, 1, 1}, {0xA9, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_menuBattleLengthTimeTime CTR_PSX_MATCH_SECTION(".data.mm_menuBattleLengthTimeTime") = {.stringIndexTitle = RECTMENU_STRING_NONE,
+
+                                                                                                          .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT |
+                                                                                                                   USE_SMALL_FONT,
+                                                                                                          .rows = &mm_rowsBattleLengthTimeTime[0],
+                                                                                                          .funcPtr = MM_Battle_CloseSubMenu};
+static struct MenuRow mm_rowsBattleLengthPoints[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsBattleLengthPoints") = {
+    {0xA1, 0, 1, 0, 0}, {0xA2, 0, 2, 1, 1}, {0xA3, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_menuBattleLengthPoints CTR_PSX_MATCH_SECTION(".data.mm_menuBattleLengthPoints") = {.stringIndexTitle = RECTMENU_STRING_NONE,
+
+                                                                                                      .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT |
+                                                                                                               USE_SMALL_FONT,
+                                                                                                      .rows = &mm_rowsBattleLengthPoints[0],
+                                                                                                      .funcPtr = MM_Battle_CloseSubMenu};
+static struct MenuRow mm_rowsBattleLengthLifeLife[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsBattleLengthLifeLife") = {
+    {0x9e, 0, 1, 0, 0}, {0x9f, 0, 2, 1, 1}, {0xA0, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_menuBattleLengthLifeLife CTR_PSX_MATCH_SECTION(".data.mm_menuBattleLengthLifeLife") = {.stringIndexTitle = RECTMENU_STRING_NONE,
+
+                                                                                                          .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT |
+                                                                                                                   USE_SMALL_FONT,
+                                                                                                          .rows = &mm_rowsBattleLengthLifeLife[0],
+                                                                                                          .funcPtr = MM_Battle_CloseSubMenu};
+static struct MenuRow mm_rowsBattleStartGame[2] CTR_PSX_MATCH_SECTION(".data.mm_rowsBattleStartGame") = {{0xAE, 0, 0, 0, 0},
+                                                                                                         {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_menuBattleStartGame CTR_PSX_MATCH_SECTION(".data.mm_menuBattleStartGame") = {.stringIndexTitle = RECTMENU_STRING_NONE,
+
+                                                                                                .state = KEEP_INPUTS_IN_SUBMENU | CENTER_MENU_TEXT |
+                                                                                                         USE_SMALL_FONT,
+                                                                                                .rows = &mm_rowsBattleStartGame[0],
+                                                                                                .funcPtr = MM_Battle_CloseSubMenu};
+static struct RectMenu *mm_battleMenuArray[5] CTR_PSX_MATCH_SECTION(".data.mm_battleMenuArray") = {
+    &mm_menuBattleType, &mm_menuBattleLengthTimeTime, &mm_menuBattleLengthPoints, &mm_menuBattleLengthLifeLife, &mm_menuBattleLengthLifeTime};
+struct BattleWeaponMenuItem mm_battleWeaponItems[11] CTR_PSX_MATCH_SECTION(".data.mm_battleWeaponItems") = {
+    {0x1, 0x2, 0},  {0x2, 0x6, 0},   {0x4, 0x7, 0},    {0x8, 0x8, 0},     {0x10, 0x9, 0},   {0x40, 0xB, 0},
+    {0x80, 0xC, 0}, {0x400, 0xF, 0}, {0x800, 0x10, 0}, {0x1000, 0x11, 0}, {0x2000, 0x12, 0}};
+static u32 mm_battleTypeModeFlags[3] CTR_PSX_MATCH_SECTION(".data.mm_battleTypeModeFlags") = {POINT_LIMIT, TIME_LIMIT, LIFE_LIMIT};
+static u8 mm_battleTimeLimitMinutes[4] CTR_PSX_MATCH_SECTION(".data.mm_battleTimeLimitMinutes") = {3, 6, 9, 0};
+static s8 mm_battleLifeTimeLimitMinutes[4] CTR_PSX_MATCH_SECTION(".data.mm_battleLifeTimeLimitMinutes") = {3, 6, -1, 0};
+static u8 mm_battleLifeLimitValues[4] CTR_PSX_MATCH_SECTION(".data.mm_battleLifeLimitValues") = {3, 6, 9, 0};
+static u8 mm_battlePointLimitValues[4] CTR_PSX_MATCH_SECTION(".data.mm_battlePointLimitValues") = {5, 10, 15, 0};
+static Color mm_battleWeaponEnabledColor CTR_PSX_MATCH_SECTION(".data.mm_battleWeaponEnabledColor") = COLOR_CODE_PACKED_INIT(0x808080);
+static Color mm_battleWeaponDisabledColor CTR_PSX_MATCH_SECTION(".data.mm_battleWeaponDisabledColor") = COLOR_CODE_PACKED_INIT(0x101010);
+static Color mm_battleWeaponPanelColor CTR_PSX_MATCH_SECTION(".data.mm_battleWeaponPanelColor") = COLOR_CODE_PACKED_INIT(0x806050);
+
 void MM_Battle_DrawIcon_Character(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, u8 transparency, s16 scale)
 {
 	if (icon == 0)
@@ -287,8 +351,8 @@ cleanup:
 
 void MM_Battle_Init(void)
 {
-	MM_BATTLE_TRANSITION_FRAME = BATTLE_TRANSITION_FRAME_COUNT;
-	MM_BATTLE_TRANSITION_STATE = ENTERING_MENU;
+	mm_battleTransitionFrame = BATTLE_TRANSITION_FRAME_COUNT;
+	mm_battleTransitionState = ENTERING_MENU;
 }
 
 // NOTE(aalhendi): Retail carries several menu values in fixed MIPS registers.
@@ -309,51 +373,51 @@ void MM_Battle_MenuProc(struct RectMenu *unused)
 	// Restore the selected row for each battle setting menu.
 	for (settingIndex = 0; settingIndex < BATTLE_SETTINGS_COUNT; settingIndex++)
 	{
-		MM_BATTLE_MENU_ARRAY[settingIndex]->rowSelected = battleSettings[settingIndex];
+		mm_battleMenuArray[settingIndex]->rowSelected = battleSettings[settingIndex];
 	}
 
-	if (MM_BATTLE_TRANSITION_STATE == IN_MENU)
+	if (mm_battleTransitionState == IN_MENU)
 	{
 		goto LAB_Battle_DrawMenu;
 	}
-	if (MM_BATTLE_TRANSITION_STATE < EXITING_MENU)
+	if (mm_battleTransitionState < EXITING_MENU)
 	{
-		if (MM_BATTLE_TRANSITION_STATE == ENTERING_MENU)
+		if (mm_battleTransitionState == ENTERING_MENU)
 		{
 			goto LAB_Battle_EnterMenu;
 		}
 		goto LAB_Battle_DrawMenu;
 	}
-	if (MM_BATTLE_TRANSITION_STATE == EXITING_MENU)
+	if (mm_battleTransitionState == EXITING_MENU)
 	{
 		goto LAB_Battle_ExitMenu;
 	}
 	goto LAB_Battle_DrawMenu;
 LAB_Battle_EnterMenu:
-	MM_TransitionInOut(MM_BATTLE_TRANSITIONS, (int)MM_BATTLE_TRANSITION_FRAME, BATTLE_ANIMATED_TRANSITION_META_COUNT);
+	MM_TransitionInOut(mm_battleTransitions, (int)mm_battleTransitionFrame, BATTLE_ANIMATED_TRANSITION_META_COUNT);
 
-	if (MM_BATTLE_TRANSITION_FRAME != 0)
+	if (mm_battleTransitionFrame != 0)
 	{
-		MM_BATTLE_TRANSITION_FRAME--;
+		mm_battleTransitionFrame--;
 	}
 	else
 	{
-		MM_BATTLE_TRANSITION_STATE = IN_MENU;
+		mm_battleTransitionState = IN_MENU;
 	}
 	goto LAB_Battle_DrawMenu;
 LAB_Battle_ExitMenu:
-	MM_TransitionInOut(MM_BATTLE_TRANSITIONS, (int)MM_BATTLE_TRANSITION_FRAME, BATTLE_ANIMATED_TRANSITION_META_COUNT);
+	MM_TransitionInOut(mm_battleTransitions, (int)mm_battleTransitionFrame, BATTLE_ANIMATED_TRANSITION_META_COUNT);
 
-	MM_BATTLE_TRANSITION_FRAME++;
-	if (BATTLE_TRANSITION_FRAME_COUNT < MM_BATTLE_TRANSITION_FRAME)
+	mm_battleTransitionFrame++;
+	if (BATTLE_TRANSITION_FRAME_COUNT < mm_battleTransitionFrame)
 	{
-		if (MM_BATTLE_TRANSITION_START_AFTER_EXIT != 0)
+		if (mm_battleTransitionStartAfterExit != 0)
 		{
 			ptrDesiredMenu = &menuQueueLoadTrack;
 			return;
 		}
 		MM_TrackSelect_Init();
-		ptrDesiredMenu = &MM_MENU_TRACK_SELECT;
+		ptrDesiredMenu = &mm_menuTrackSelect;
 		return;
 	}
 LAB_Battle_DrawMenu:
@@ -427,7 +491,7 @@ LAB_Battle_ValidSetup:
 
 	CTR_PSX_CLOBBER("$18");
 	// Process navigation only while the menu is fully in focus.
-	if ((MM_BATTLE_TRANSITION_STATE == IN_MENU) && ((buttonTapPerPlayer[0] & BATTLE_MENU_INPUT) != 0))
+	if ((mm_battleTransitionState == IN_MENU) && ((buttonTapPerPlayer[0] & BATTLE_MENU_INPUT) != 0))
 	{
 		if (((s16)battleSetupExpandMenu) < 0)
 		{
@@ -435,7 +499,7 @@ LAB_Battle_ValidSetup:
 			register u16 previousHighlightedRow CTR_PSX_REGISTER("$20") = battleSetupRowHighlighted;
 			if ((buttonTapP1 & BTN_UP) != 0)
 			{
-				if ((MM_MENU_BATTLE_TYPE.rowSelected == BATTLE_LIFE_LIMIT_TYPE_ROW) && (((s16)previousHighlightedRow) == BATTLE_ROW_LIFE_COUNT))
+				if ((mm_menuBattleType.rowSelected == BATTLE_LIFE_LIMIT_TYPE_ROW) && (((s16)previousHighlightedRow) == BATTLE_ROW_LIFE_COUNT))
 				{
 					goto LAB_800b1d7c;
 				}
@@ -452,7 +516,7 @@ LAB_Battle_ValidSetup:
 			}
 			else if ((buttonTapP1 & BTN_DOWN) != 0)
 			{
-				register s32 battleTypeRow CTR_PSX_REGISTER("$4") = (s16)MM_MENU_BATTLE_TYPE.rowSelected;
+				register s32 battleTypeRow CTR_PSX_REGISTER("$4") = (s16)mm_menuBattleType.rowSelected;
 				if ((battleTypeRow == BATTLE_LIFE_LIMIT_TYPE_ROW) && (((s16)previousHighlightedRow) == BATTLE_ROW_LIFE_COUNT))
 				{
 					battleSetupRowHighlighted = battleTypeRow;
@@ -472,13 +536,13 @@ LAB_Battle_ValidSetup:
 				{
 					battleSetupWeaponHighlighted--;
 				}
-				else if ((MM_MENU_BATTLE_TYPE.rowSelected == BATTLE_LIFE_LIMIT_TYPE_ROW) && (((s16)previousHighlightedRow) == BATTLE_ROW_LIFE_COUNT))
+				else if ((mm_menuBattleType.rowSelected == BATTLE_LIFE_LIMIT_TYPE_ROW) && (((s16)previousHighlightedRow) == BATTLE_ROW_LIFE_COUNT))
 				{
 				LAB_800b1d7c:
 				{
 					register s32 transitionState CTR_PSX_REGISTER("$6");
 					register u32 rowStatePage CTR_PSX_REGISTER("$16");
-					CTR_PSX_CAPTURE_REGISTER(transitionState, MM_BATTLE_TRANSITION_STATE);
+					CTR_PSX_CAPTURE_REGISTER(transitionState, mm_battleTransitionState);
 					CTR_PSX_CAPTURE_REGISTER(rowStatePage, 0);
 					CTR_PSX_PAGE_LVALUE(u16, rowStatePage, MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET, battleSetupRowHighlighted) = transitionState;
 				}
@@ -490,7 +554,7 @@ LAB_Battle_ValidSetup:
 				{
 					battleSetupWeaponHighlighted++;
 				}
-				else if ((MM_MENU_BATTLE_TYPE.rowSelected == BATTLE_LIFE_LIMIT_TYPE_ROW) && (((s16)previousHighlightedRow) == MM_BATTLE_TRANSITION_STATE))
+				else if ((mm_menuBattleType.rowSelected == BATTLE_LIFE_LIMIT_TYPE_ROW) && (((s16)previousHighlightedRow) == mm_battleTransitionState))
 				{
 					battleSetupRowHighlighted = BATTLE_ROW_LIFE_COUNT;
 				}
@@ -526,7 +590,7 @@ LAB_Battle_ValidSetup:
 					CTR_PSX_LOAD_SYMBOL_PAGE(itemIndex, RETAIL_GAME_TRACKER_ASM_NAME);
 					CTR_PSX_LOAD_SYMBOL_PAGE(gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME);
 					CTR_PSX_LOAD_SYMBOL_PAGE(weaponItemsAddress, MM_BATTLE_WEAPON_ITEMS_ASM_NAME);
-					CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(weaponItemsAddress, MM_BATTLE_WEAPON_ITEMS_ASM_NAME, (u32)MM_BATTLE_WEAPON_ITEMS);
+					CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(weaponItemsAddress, MM_BATTLE_WEAPON_ITEMS_ASM_NAME, (u32)mm_battleWeaponItems);
 					itemIndex = CTR_PSX_PAGE_LVALUE(u16, itemIndex, MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET, battleSetupRowHighlighted);
 					CTR_PSX_LOAD_SYMBOL_PAGE(rowPage, RETAIL_GAME_TRACKER_ASM_NAME);
 					itemIndex = (s16)(itemIndex - BATTLE_ROW_WEAPON_TOP);
@@ -542,13 +606,13 @@ LAB_Battle_ValidSetup:
 
 				case BATTLE_ROW_START:
 					GAME_TRACKER->gameMode1 &= ~((POINT_LIMIT | LIFE_LIMIT) | TIME_LIMIT);
-					battleModeFlags = MM_BATTLE_TYPE_MODE_FLAGS[MM_MENU_BATTLE_TYPE.rowSelected];
+					battleModeFlags = mm_battleTypeModeFlags[mm_menuBattleType.rowSelected];
 					GAME_TRACKER->gameMode1 |= battleModeFlags;
 					if ((GAME_TRACKER->gameMode1 & TIME_LIMIT) != 0)
 					{
 						GAME_TRACKER->gameMode1 |= POINT_LIMIT;
 					}
-					if (((GAME_TRACKER->gameMode1 & LIFE_LIMIT) != 0) && (0 < MM_BATTLE_LIFE_TIME_LIMIT_MINUTES[MM_MENU_BATTLE_LENGTH_LIFE_TIME.rowSelected]))
+					if (((GAME_TRACKER->gameMode1 & LIFE_LIMIT) != 0) && (0 < mm_battleLifeTimeLimitMinutes[mm_menuBattleLengthLifeTime.rowSelected]))
 					{
 						GAME_TRACKER->gameMode1 |= TIME_LIMIT;
 					}
@@ -563,14 +627,14 @@ LAB_Battle_ValidSetup:
 						register const u8 *lifeLimits CTR_PSX_REGISTER("$2");
 						register const u8 *lifeLimitAddress CTR_PSX_REGISTER("$3");
 						u32 lifeLimit;
-						battleTracker->battleSetup.killLimit = MM_BATTLE_POINT_LIMIT_VALUES[MM_MENU_BATTLE_LENGTH_POINTS.rowSelected];
-						if (MM_MENU_BATTLE_TYPE.rowSelected == BATTLE_TIME_LIMIT_TYPE_ROW)
+						battleTracker->battleSetup.killLimit = mm_battlePointLimitValues[mm_menuBattleLengthPoints.rowSelected];
+						if (mm_menuBattleType.rowSelected == BATTLE_TIME_LIMIT_TYPE_ROW)
 						{
-							eventTimeMinutes = MM_BATTLE_TIME_LIMIT_MINUTES[MM_MENU_BATTLE_LENGTH_TIME_TIME.rowSelected];
+							eventTimeMinutes = mm_battleTimeLimitMinutes[mm_menuBattleLengthTimeTime.rowSelected];
 						}
 						else
 						{
-							eventTimeMinutes = MM_BATTLE_LIFE_TIME_LIMIT_MINUTES[MM_MENU_BATTLE_LENGTH_LIFE_TIME.rowSelected];
+							eventTimeMinutes = mm_battleLifeTimeLimitMinutes[mm_menuBattleLengthLifeTime.rowSelected];
 						}
 						gameTrackerPage = MM_GAME_TRACKER_PAGE_VALUE;
 						timeTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
@@ -583,8 +647,8 @@ LAB_Battle_ValidSetup:
 						}
 						weaponFlagIndex = 0;
 						weaponFlagBase = 1;
-						lifeLimits = MM_BATTLE_LIFE_LIMIT_VALUES;
-						lifeLimitAddress = &lifeLimits[MM_MENU_BATTLE_LENGTH_LIFE_LIFE.rowSelected];
+						lifeLimits = mm_battleLifeLimitValues;
+						lifeLimitAddress = &lifeLimits[mm_menuBattleLengthLifeLife.rowSelected];
 						CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(setupTrackerWork, gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME, GAME_TRACKER, lifeLimitAddress);
 						CTR_PSX_KEEP_VALUE(setupTrackerWork);
 						lifeLimit = *lifeLimitAddress;
@@ -605,8 +669,8 @@ LAB_Battle_ValidSetup:
 							}
 							weaponFlagIndex++;
 						} while (weaponFlagIndex < BATTLE_WEAPON_FLAG_COUNT);
-						MM_BATTLE_TRANSITION_START_AFTER_EXIT = 1;
-						MM_BATTLE_TRANSITION_STATE = EXITING_MENU;
+						mm_battleTransitionStartAfterExit = 1;
+						mm_battleTransitionState = EXITING_MENU;
 						for (playerIndex = 0; playerIndex < GAME_TRACKER->numPlyrNextGame; playerIndex++)
 						{
 							if (teamOfEachPlayer[playerIndex] != GAME_TRACKER->battleSetup.teamOfEachPlayer[playerIndex])
@@ -625,8 +689,8 @@ LAB_Battle_ValidSetup:
 			else if ((buttonTapP1 & BATTLE_BACK_INPUT) != 0)
 			{
 				OtherFX_Play(2, 1);
-				MM_BATTLE_TRANSITION_START_AFTER_EXIT = 0;
-				MM_BATTLE_TRANSITION_STATE = EXITING_MENU;
+				mm_battleTransitionStartAfterExit = 0;
+				mm_battleTransitionState = EXITING_MENU;
 			}
 			{
 				register u32 highlightedRow CTR_PSX_REGISTER("$3") = (u16)battleSetupRowHighlighted;
@@ -682,42 +746,42 @@ LAB_Battle_ValidSetup:
 			}
 			goto LAB_Battle_DropdownSelected;
 		LAB_Battle_DropdownType:
-			dropdownMenu = &MM_MENU_BATTLE_TYPE;
+			dropdownMenu = &mm_menuBattleType;
 
 			goto LAB_Battle_DropdownSelected;
 		LAB_Battle_DropdownLength:
-			if (MM_MENU_BATTLE_TYPE.rowSelected == BATTLE_TIME_LIMIT_TYPE_ROW)
+			if (mm_menuBattleType.rowSelected == BATTLE_TIME_LIMIT_TYPE_ROW)
 			{
 				goto LAB_Battle_DropdownTimeTime;
 			}
 
-			if (MM_MENU_BATTLE_TYPE.rowSelected < BATTLE_LIFE_LIMIT_TYPE_ROW)
+			if (mm_menuBattleType.rowSelected < BATTLE_LIFE_LIMIT_TYPE_ROW)
 			{
-				if (MM_MENU_BATTLE_TYPE.rowSelected == BATTLE_ROW_TYPE)
+				if (mm_menuBattleType.rowSelected == BATTLE_ROW_TYPE)
 				{
 					goto LAB_Battle_DropdownPoints;
 				}
 				goto LAB_Battle_DropdownSelected;
 			}
-			if (MM_MENU_BATTLE_TYPE.rowSelected == BATTLE_LIFE_LIMIT_TYPE_ROW)
+			if (mm_menuBattleType.rowSelected == BATTLE_LIFE_LIMIT_TYPE_ROW)
 			{
 				goto LAB_Battle_DropdownLifeTime;
 			}
 			goto LAB_Battle_DropdownSelected;
 		LAB_Battle_DropdownPoints:
-			dropdownMenu = &MM_MENU_BATTLE_LENGTH_POINTS;
+			dropdownMenu = &mm_menuBattleLengthPoints;
 
 			goto LAB_Battle_DropdownSelected;
 		LAB_Battle_DropdownTimeTime:
-			dropdownMenu = &MM_MENU_BATTLE_LENGTH_TIME_TIME;
+			dropdownMenu = &mm_menuBattleLengthTimeTime;
 
 			goto LAB_Battle_DropdownSelected;
 		LAB_Battle_DropdownLifeTime:
-			dropdownMenu = &MM_MENU_BATTLE_LENGTH_LIFE_TIME;
+			dropdownMenu = &mm_menuBattleLengthLifeTime;
 
 			goto LAB_Battle_DropdownSelected;
 		LAB_Battle_DropdownLifeCount:
-			dropdownMenu = &MM_MENU_BATTLE_LENGTH_LIFE_LIFE;
+			dropdownMenu = &mm_menuBattleLengthLifeLife;
 
 		LAB_Battle_DropdownSelected:
 			if (dropdownMenu != ((void *)0))
@@ -733,7 +797,7 @@ LAB_Battle_ValidSetup:
 		RECTMENU_ClearInput();
 	}
 	{
-		struct TransitionMeta *battleTransitions = MM_BATTLE_TRANSITIONS;
+		struct TransitionMeta *battleTransitions = mm_battleTransitions;
 		s16 *menuHeightPtr;
 		struct RectMenu *lengthMenu;
 		s16 afterLengthY;
@@ -759,7 +823,7 @@ LAB_Battle_ValidSetup:
 		                   battleTransitions[BATTLE_TITLE_META_INDEX].currY + BATTLE_TITLE_Y_OFFSET, FONT_BIG, (s16)BATTLE_TITLE_TEXT_FLAGS);
 		DecalFont_DrawLine(lngStrings[LNG_TYPE], battleTransitions[BATTLE_ROW_TYPE_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
 		                   battleTransitions[BATTLE_ROW_TYPE_LABEL_META_INDEX].currY + BATTLE_TYPE_ROW_Y_OFFSET, FONT_BIG, BATTLE_LABEL_TEXT_FLAGS);
-		battleTypeMenu = &MM_MENU_BATTLE_TYPE;
+		battleTypeMenu = &mm_menuBattleType;
 #ifdef CTR_NATIVE
 		menuStateMask = ~(HIDE_ROW_HIGHLIGHT | SHOW_ONLY_HIGHLIT_ROW);
 #else
@@ -804,11 +868,11 @@ LAB_Battle_ValidSetup:
 		}
 		goto LAB_800b25f0;
 	LAB_Battle_PointLength:
-		lengthMenu = &MM_MENU_BATTLE_LENGTH_POINTS;
+		lengthMenu = &mm_menuBattleLengthPoints;
 
 		goto LAB_Battle_DrawLength;
 	LAB_Battle_TimeLength:
-		lengthMenu = &MM_MENU_BATTLE_LENGTH_TIME_TIME;
+		lengthMenu = &mm_menuBattleLengthTimeTime;
 
 	LAB_Battle_DrawLength:
 	{
@@ -848,11 +912,11 @@ LAB_Battle_ValidSetup:
 	}
 
 	LAB_Battle_LifeLength:
-		MM_MENU_BATTLE_LENGTH_LIFE_TIME.state &= menuStateMask;
+		mm_menuBattleLengthLifeTime.state &= menuStateMask;
 
 		if (battleSetupExpandMenu != BATTLE_ROW_LENGTH)
 		{
-			MM_MENU_BATTLE_LENGTH_LIFE_TIME.state |= SHOW_ONLY_HIGHLIT_ROW;
+			mm_menuBattleLengthLifeTime.state |= SHOW_ONLY_HIGHLIT_ROW;
 		}
 		{
 			register s32 highlightedRow CTR_PSX_REGISTER("$2");
@@ -863,28 +927,28 @@ LAB_Battle_ValidSetup:
 #endif
 			if (highlightedRow != BATTLE_ROW_LENGTH)
 			{
-				MM_MENU_BATTLE_LENGTH_LIFE_TIME.state |= HIDE_ROW_HIGHLIGHT;
+				mm_menuBattleLengthLifeTime.state |= HIDE_ROW_HIGHLIGHT;
 			}
 		}
-		RECTMENU_DrawSelf(&MM_MENU_BATTLE_LENGTH_LIFE_TIME, (s16)(((u16)battleTransitions[BATTLE_ROW_LENGTH_MENU_META_INDEX].currX) + BATTLE_MENU_X_OFFSET),
+		RECTMENU_DrawSelf(&mm_menuBattleLengthLifeTime, (s16)(((u16)battleTransitions[BATTLE_ROW_LENGTH_MENU_META_INDEX].currX) + BATTLE_MENU_X_OFFSET),
 		                  (battleTransitions[BATTLE_ROW_LENGTH_MENU_META_INDEX].currY + lengthRowY) + BATTLE_LENGTH_LABEL_Y_OFFSET,
 		                  BATTLE_LENGTH_DUAL_MENU_WIDTH);
-		MM_MENU_BATTLE_LENGTH_LIFE_LIFE.state &= menuStateMask;
+		mm_menuBattleLengthLifeLife.state &= menuStateMask;
 		if (battleSetupExpandMenu != BATTLE_ROW_LIFE_COUNT)
 		{
-			MM_MENU_BATTLE_LENGTH_LIFE_LIFE.state |= SHOW_ONLY_HIGHLIT_ROW;
+			mm_menuBattleLengthLifeLife.state |= SHOW_ONLY_HIGHLIT_ROW;
 		}
 		if (battleSetupRowHighlighted != BATTLE_ROW_LIFE_COUNT)
 		{
-			MM_MENU_BATTLE_LENGTH_LIFE_LIFE.state |= HIDE_ROW_HIGHLIGHT;
+			mm_menuBattleLengthLifeLife.state |= HIDE_ROW_HIGHLIGHT;
 		}
 		RECTMENU_DrawSelf(
-		    &MM_MENU_BATTLE_LENGTH_LIFE_LIFE, (s16)(((u16)battleTransitions[BATTLE_ROW_LENGTH_MENU_META_INDEX].currX) + BATTLE_LENGTH_DUAL_MENU_X_OFFSET),
+		    &mm_menuBattleLengthLifeLife, (s16)(((u16)battleTransitions[BATTLE_ROW_LENGTH_MENU_META_INDEX].currX) + BATTLE_LENGTH_DUAL_MENU_X_OFFSET),
 		    (battleTransitions[BATTLE_ROW_LENGTH_MENU_META_INDEX].currY + lengthRowY) + BATTLE_LENGTH_LABEL_Y_OFFSET, BATTLE_LENGTH_DUAL_MENU_WIDTH);
 		menuHeight = BATTLE_MENU_DEFAULT_HEIGHT;
-		RECTMENU_GetHeight(&MM_MENU_BATTLE_LENGTH_LIFE_TIME, menuHeightPtr, 0);
+		RECTMENU_GetHeight(&mm_menuBattleLengthLifeTime, menuHeightPtr, 0);
 		lifeCountMenuHeight = defaultMenuHeight;
-		RECTMENU_GetHeight(&MM_MENU_BATTLE_LENGTH_LIFE_LIFE, &lifeCountMenuHeight, 0);
+		RECTMENU_GetHeight(&mm_menuBattleLengthLifeLife, &lifeCountMenuHeight, 0);
 		{
 			s16 selectedHeight = lifeCountMenuHeight;
 			if (lifeCountMenuHeight < menuHeight)
@@ -907,8 +971,8 @@ LAB_Battle_ValidSetup:
 
 		teamPanelX = BATTLE_TEAM_PANEL_START_X;
 		CTR_PSX_OBSERVE_VALUE(teamFont);
-		DecalFont_DrawLine(lngStrings[LNG_TEAMS], MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
-			               (MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_LABEL_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_LABEL_Y_OFFSET, teamFont,
+		DecalFont_DrawLine(lngStrings[LNG_TEAMS], mm_battleTransitions[BATTLE_ROW_TEAM_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
+			               (mm_battleTransitions[BATTLE_ROW_TEAM_LABEL_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_LABEL_Y_OFFSET, teamFont,
 			               BATTLE_LABEL_TEXT_FLAGS);
 		teamIndex = 0;
 		CTR_PSX_COPY_VALUE(accumulatedTeamWidth, teamIndex);
@@ -977,8 +1041,8 @@ LAB_Battle_ValidSetup:
 					s32 shiftedIconX = ((u32)playerIconX) << 16;
 					playerIconX = playerIconX + BATTLE_TEAM_PLAYER_WIDTH;
 					MM_Battle_DrawIcon_Character(GAME_TRACKER->ptrIcons[MetaDataCharacters[g_characterIDs[playerIndex]].iconID],
-						                         ((int)MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currX) + (shiftedIconX >> 16),
-						                         (((int)MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currY) + ((int)afterLengthY)) +
+						                         ((int)mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currX) + (shiftedIconX >> 16),
+						                         (((int)mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currY) + ((int)afterLengthY)) +
 						                             BATTLE_TEAM_PLAYER_ICON_Y_OFFSET,
 						                         &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, 1, BATTLE_ICON_SCALE);
 				}
@@ -986,8 +1050,8 @@ LAB_Battle_ValidSetup:
 
 			teamColorRect.w = teamSegmentWidth;
 			teamColorRect.h = BATTLE_TEAM_COLOR_H;
-			teamColorRect.x = MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currX + ((s16)teamPanelX);
-			teamColorRect.y = (MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_COLOR_Y_OFFSET;
+			teamColorRect.x = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currX + ((s16)teamPanelX);
+			teamColorRect.y = (mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_COLOR_Y_OFFSET;
 			teamPanelX = teamPanelX + ((u32)teamSegmentWidth);
 			MM_DRAW_SOLID_BOX_WITH_PRIM_MEM(&teamColorRect, (const Color *)g_ptrColor[PLAYER_BLUE + teamIndex], GAME_TRACKER->backBuffer->otMem.uiOT,
 				                            &GAME_TRACKER->backBuffer->primMem);
@@ -997,15 +1061,15 @@ LAB_Battle_ValidSetup:
 		{
 			teamHighlightRect.w = BATTLE_TEAM_HIGHLIGHT_W;
 			teamHighlightRect.h = BATTLE_TEAM_HIGHLIGHT_H;
-			teamHighlightRect.x = MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currX + BATTLE_MENU_X_OFFSET;
-			teamHighlightRect.y = (MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_HIGHLIGHT_Y_OFFSET;
+			teamHighlightRect.x = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currX + BATTLE_MENU_X_OFFSET;
+			teamHighlightRect.y = (mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_HIGHLIGHT_Y_OFFSET;
 			MM_DRAW_CLEAR_BOX(&teamHighlightRect, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT,
 				              &GAME_TRACKER->backBuffer->primMem);
 		}
 		menuPanelRect.w = BATTLE_TEAM_PANEL_W;
 		menuPanelRect.h = BATTLE_TEAM_PANEL_H;
-		menuPanelRect.x = MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currX + BATTLE_TEAM_PANEL_X_OFFSET;
-		menuPanelRect.y = MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY;
+		menuPanelRect.x = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currX + BATTLE_TEAM_PANEL_X_OFFSET;
+		menuPanelRect.y = mm_battleTransitions[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY;
 		teamIndex = afterLengthY + BATTLE_WEAPON_PANEL_Y_OFFSET;
 #ifndef CTR_NATIVE
 		asm("" : "+r"(afterLengthY) : "m"(menuPanelRect.y));
@@ -1024,8 +1088,8 @@ LAB_Battle_ValidSetup:
 			s32 errorState;
 			register struct GameTracker *battleTracker CTR_PSX_REGISTER("$4");
 			register s32 weaponIndex CTR_PSX_REGISTER("$19");
-			DecalFont_DrawLine(lngStrings[LNG_WEAPONS], MM_BATTLE_TRANSITIONS[BATTLE_ROW_WEAPON_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
-			                   (MM_BATTLE_TRANSITIONS[BATTLE_ROW_WEAPON_LABEL_META_INDEX].currY + weaponPanelY) + 0x1a, FONT_BIG, BATTLE_LABEL_TEXT_FLAGS);
+			DecalFont_DrawLine(lngStrings[LNG_WEAPONS], mm_battleTransitions[BATTLE_ROW_WEAPON_LABEL_META_INDEX].currX + BATTLE_LABEL_X_OFFSET,
+			                   (mm_battleTransitions[BATTLE_ROW_WEAPON_LABEL_META_INDEX].currY + weaponPanelY) + 0x1a, FONT_BIG, BATTLE_LABEL_TEXT_FLAGS);
 			flashingErrorColor = BATTLE_ERROR_COLOR_A;
 			if ((frameCounter & BATTLE_ERROR_COLOR_FRAME_BIT) != 0)
 			{
@@ -1052,19 +1116,19 @@ LAB_Battle_ValidSetup:
 			}
 			else
 			{
-				MM_MENU_BATTLE_START_GAME.state &= ~(HIDE_ROW_HIGHLIGHT | SHOW_ONLY_HIGHLIT_ROW);
+				mm_menuBattleStartGame.state &= ~(HIDE_ROW_HIGHLIGHT | SHOW_ONLY_HIGHLIT_ROW);
 				if (battleSetupExpandMenu != BATTLE_ROW_START)
 				{
-					MM_MENU_BATTLE_START_GAME.state |= SHOW_ONLY_HIGHLIT_ROW;
+					mm_menuBattleStartGame.state |= SHOW_ONLY_HIGHLIT_ROW;
 				}
 				if (battleSetupRowHighlighted != BATTLE_ROW_START)
 				{
-					MM_MENU_BATTLE_START_GAME.state |= HIDE_ROW_HIGHLIGHT;
+					mm_menuBattleStartGame.state |= HIDE_ROW_HIGHLIGHT;
 				}
-				RECTMENU_DrawSelf(&MM_MENU_BATTLE_START_GAME, (s16)(((u16)MM_BATTLE_TRANSITIONS[BATTLE_ROW_START_META_INDEX].currX) + BATTLE_MENU_X_OFFSET),
-				                  (MM_BATTLE_TRANSITIONS[BATTLE_ROW_START_META_INDEX].currY + afterLengthY) + 4, BATTLE_WIDE_MENU_WIDTH);
+				RECTMENU_DrawSelf(&mm_menuBattleStartGame, (s16)(((u16)mm_battleTransitions[BATTLE_ROW_START_META_INDEX].currX) + BATTLE_MENU_X_OFFSET),
+				                  (mm_battleTransitions[BATTLE_ROW_START_META_INDEX].currY + afterLengthY) + 4, BATTLE_WIDE_MENU_WIDTH);
 				menuHeight = BATTLE_MENU_DEFAULT_HEIGHT;
-				RECTMENU_GetHeight(&MM_MENU_BATTLE_START_GAME, &menuHeight, 0);
+				RECTMENU_GetHeight(&mm_menuBattleStartGame, &menuHeight, 0);
 			}
 			weaponIndex = 0;
 			{
@@ -1072,9 +1136,9 @@ LAB_Battle_ValidSetup:
 				weaponTrackerPage = MM_GAME_TRACKER_PAGE_VALUE;
 				menuPanelRect.w = BATTLE_WEAPON_PANEL_W;
 				menuPanelRect.h = BATTLE_WEAPON_PANEL_H;
-				menuPanelRect.x = MM_BATTLE_TRANSITIONS[BATTLE_ROW_WEAPON_PANEL_META_INDEX].currX + BATTLE_WEAPON_PANEL_X_OFFSET;
+				menuPanelRect.x = mm_battleTransitions[BATTLE_ROW_WEAPON_PANEL_META_INDEX].currX + BATTLE_WEAPON_PANEL_X_OFFSET;
 				weaponPanelOffset = 0x4a;
-				menuPanelRect.y = MM_BATTLE_TRANSITIONS[BATTLE_ROW_WEAPON_PANEL_META_INDEX].currY + (afterLengthY - weaponPanelOffset);
+				menuPanelRect.y = mm_battleTransitions[BATTLE_ROW_WEAPON_PANEL_META_INDEX].currY + (afterLengthY - weaponPanelOffset);
 				// Draw both rows of weapon toggles.
 				for (;;)
 				{
@@ -1090,8 +1154,8 @@ LAB_Battle_ValidSetup:
 					const struct BattleWeaponMenuItem *weaponItem;
 					weaponRow = ((s16)weaponIndex) / BATTLE_WEAPONS_PER_ROW;
 					weaponGridX = ((((s16)weaponIndex) % BATTLE_WEAPONS_PER_ROW) * BATTLE_WEAPON_GRID_X_STEP) + (weaponRow * BATTLE_WEAPON_GRID_ROW_STAGGER_X);
-					weaponItem = &MM_BATTLE_WEAPON_ITEMS[(s16)weaponIndex];
-					weaponColor = &MM_BATTLE_WEAPON_ENABLED_COLOR;
+					weaponItem = &mm_battleWeaponItems[(s16)weaponIndex];
+					weaponColor = &mm_battleWeaponEnabledColor;
 					weaponTextColor = BATTLE_WEAPON_ENABLED_TEXT_COLOR;
 					weaponFlag = weaponItem->enabledWeaponFlag;
 					enabledWeapons =
@@ -1100,7 +1164,7 @@ LAB_Battle_ValidSetup:
 					weaponGridY = weaponRow * BATTLE_WEAPON_GRID_Y_STEP;
 					if ((enabledWeapons & weaponFlag) == 0)
 					{
-						weaponColor = &MM_BATTLE_WEAPON_DISABLED_COLOR;
+						weaponColor = &mm_battleWeaponDisabledColor;
 						weaponTextColor = BATTLE_WEAPON_DISABLED_TEXT_COLOR;
 					}
 					weaponPosX = ((u32)menuPanelRect.x) + (weaponGridX + BATTLE_WEAPON_GRID_X_OFFSET);
@@ -1156,7 +1220,7 @@ LAB_Battle_ValidSetup:
 			teamCountScratch.weaponPanelInsetRect.y = menuPanelRect.y + BATTLE_WEAPON_PANEL_INSET_Y;
 			teamCountScratch.weaponPanelInsetRect.w = menuPanelRect.w - BATTLE_WEAPON_PANEL_INSET_W_SHRINK;
 			teamCountScratch.weaponPanelInsetRect.h = menuPanelRect.h - BATTLE_WEAPON_PANEL_INSET_H_SHRINK;
-			MM_DRAW_CLEAR_BOX(&teamCountScratch.weaponPanelInsetRect, &MM_BATTLE_WEAPON_PANEL_COLOR, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT,
+			MM_DRAW_CLEAR_BOX(&teamCountScratch.weaponPanelInsetRect, &mm_battleWeaponPanelColor, TRANS_50_DECAL, GAME_TRACKER->backBuffer->otMem.uiOT,
 			                  &GAME_TRACKER->backBuffer->primMem);
 			RECTMENU_DrawInnerRect(&menuPanelRect, 0, GAME_TRACKER->backBuffer->otMem.uiOT);
 		}
@@ -1164,7 +1228,7 @@ LAB_Battle_ValidSetup:
 	// Preserve the selected rows for the next frame.
 	for (settingIndex = 0; settingIndex < BATTLE_SETTINGS_COUNT; settingIndex++)
 	{
-		battleSettings[settingIndex] = MM_BATTLE_MENU_ARRAY[settingIndex]->rowSelected;
+		battleSettings[settingIndex] = mm_battleMenuArray[settingIndex]->rowSelected;
 	}
 
 	return;

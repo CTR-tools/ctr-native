@@ -3,10 +3,12 @@
 #ifndef CTR_NATIVE
 static char s_mm_testStr[12] CTR_PSX_MATCH_SECTION(".rodata.mm_test_str") = "\\TEST.STR;1";
 #endif
+ScrapbookState mm_scrapbookState CTR_PSX_MATCH_SECTION(".data.mm_scrapbookState") = SCRAP_INIT;
+
 
 void MM_Scrapbook_Init(void)
 {
-	D230.scrapbookState = SCRAP_INIT;
+	mm_scrapbookState = SCRAP_INIT;
 
 	// change checkered flag
 	RaceFlag_SetDrawOrder(1);
@@ -51,7 +53,7 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 	s32 cdPos;
 #endif
 	// book state (0,1,2,3,4)
-	switch (D230.scrapbookState)
+	switch (mm_scrapbookState)
 	{
 	// Init State,
 	// alter checkered flag
@@ -67,7 +69,7 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 		}
 
 		// go to Load State
-		D230.scrapbookState = stateValue;
+		mm_scrapbookState = stateValue;
 		menu->state &= ~NEEDS_TO_CLOSE;
 		Audio_SetState_Safe(1);
 		break;
@@ -99,7 +101,7 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 				goto GO_BACK;
 			}
 			s_scrapbookNativeNextVBlank = Platform_GetVBlankCount() + SCRAPBOOK_FRAME_VBLANKS;
-			D230.scrapbookState = SCRAP_PLAY;
+			mm_scrapbookState = SCRAP_PLAY;
 			return;
 		}
 #else
@@ -119,7 +121,7 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 			MM_Video_StartStream(cdPos, SCRAPBOOK_STREAM_FRAMES);
 
 			// start playing movie
-			D230.scrapbookState = SCRAP_PLAY;
+			mm_scrapbookState = SCRAP_PLAY;
 
 			return;
 		}
@@ -182,7 +184,7 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 				RaceFlag_SetFullyOnScreen();
 			}
 
-			D230.scrapbookState = SCRAP_STOP;
+			mm_scrapbookState = SCRAP_STOP;
 		}
 #ifdef CTR_NATIVE
 		else
@@ -230,7 +232,7 @@ void MM_Scrapbook_PlayMovie(struct RectMenu *menu)
 		}
 	GO_BACK:
 
-		D230.scrapbookState = SCRAP_EXIT;
+		mm_scrapbookState = SCRAP_EXIT;
 		break;
 
 	case SCRAP_EXIT:

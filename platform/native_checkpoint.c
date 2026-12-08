@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            39u
+#define NATIVE_CHECKPOINT_VERSION            40u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  128u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -24,8 +24,6 @@
 
 enum NativeCheckpointRegionKind
 {
-	NATIVE_CHECKPOINT_REGION_D230 = NATIVE_CHECKPOINT_FOURCC('D', '2', '3', '0'),  // main-menu overlay data
-	NATIVE_CHECKPOINT_REGION_V230 = NATIVE_CHECKPOINT_FOURCC('V', '2', '3', '0'),  // main-menu video BSS
 	NATIVE_CHECKPOINT_REGION_MPAK = NATIVE_CHECKPOINT_FOURCC('M', 'P', 'A', 'K'),  // mempack backing store
 	NATIVE_CHECKPOINT_REGION_SCRP = NATIVE_CHECKPOINT_FOURCC('S', 'C', 'R', 'P'),  // PS1 scratchpad RAM
 	NATIVE_CHECKPOINT_REGION_PMAP = NATIVE_CHECKPOINT_FOURCC('P', 'M', 'A', 'P'),  // native pointer-map relocation slots
@@ -536,6 +534,7 @@ local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[
 typedef const struct NativeOverlayVar *(*NativeOverlayVarsGetter)(uint32_t *outCount);
 
 global_variable const NativeOverlayVarsGetter s_nativeCheckpointOverlayGetters[] = {
+    OVR230_GetMutableVars,
     OVR231_GetMutableVars,
     OVR232_GetMutableVars,
     OVR233_GetMutableVars,
@@ -713,10 +712,6 @@ internal int NativeCheckpoint_GetRegionSize(u32 kind)
 {
 	switch (kind)
 	{
-	case NATIVE_CHECKPOINT_REGION_D230:
-		return (int)sizeof(D230);
-	case NATIVE_CHECKPOINT_REGION_V230:
-		return (int)sizeof(V230);
 	case NATIVE_CHECKPOINT_REGION_MPAK:
 		return Platform_GetMempackBackingSize();
 	case NATIVE_CHECKPOINT_REGION_SCRP:
@@ -736,10 +731,6 @@ internal void *NativeCheckpoint_GetRegionPtr(u32 kind)
 {
 	switch (kind)
 	{
-	case NATIVE_CHECKPOINT_REGION_D230:
-		return &D230;
-	case NATIVE_CHECKPOINT_REGION_V230:
-		return &V230;
 	case NATIVE_CHECKPOINT_REGION_MPAK:
 		return Platform_GetMempackBacking();
 	case NATIVE_CHECKPOINT_REGION_SCRP:
@@ -793,8 +784,6 @@ internal int NativeCheckpoint_AddAddressRange(struct NativeCheckpointHeader *hea
 internal int NativeCheckpoint_FillAddressRanges(struct NativeCheckpointHeader *header)
 {
 	local_persist const u32 rangeKinds[] = {
-	    NATIVE_CHECKPOINT_REGION_D230,
-	    NATIVE_CHECKPOINT_REGION_V230,
 	    NATIVE_CHECKPOINT_REGION_MPAK,
 	    NATIVE_CHECKPOINT_REGION_SCRP,
 	};
@@ -1966,66 +1955,37 @@ internal void NativeCheckpoint_RelocateGlobalPointers(const struct NativeCheckpo
 
 internal void NativeCheckpoint_RelocateD230Pointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuMainMenu);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuPlayers1P2P);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuPlayers2P3P4P);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuDifficulty);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuRaceType);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuAdventure);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuCharacterSelect);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuTrackSelect);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuCupSelect);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuBattleWeapons);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuHighScores);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuScrapbook);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuLapSel);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuBattleType);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuBattleLengthLifeTime);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuBattleLengthTimeTime);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuBattleLengthPoints);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuBattleLengthLifeLife);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuBattleStartGame);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuHighScore);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuMain);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuPlayers1P2P);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuPlayers2P3P4P);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuDifficulty);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuRaceType);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuAdventure);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuCharacterSelect);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuTrackSelect);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuCupSelect);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuBattleWeapons);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuHighScores);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuScrapbook);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuLapSelect);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuBattleType);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuBattleLengthLifeTime);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuBattleLengthTimeTime);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuBattleLengthPoints);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuBattleLengthLifeLife);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuBattleStartGame);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_highScoreMenu);
 
-	for (u32 i = 0; i < len(D230.arrayMenuPtrs); i++)
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mm_titleObject);
+	if (NativeCheckpoint_IsLivePointer(liveHeader, mm_titleObject))
 	{
-		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &D230.arrayMenuPtrs[i]);
-	}
-	for (u32 i = 0; i < len(D230.battleMenuArray); i++)
-	{
-		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &D230.battleMenuArray[i]);
-	}
-	for (u32 i = 0; i < len(D230.cheats); i++)
-	{
-		NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &D230.cheats[i].handler);
-	}
-	for (u32 i = 0; i < len(D230.characterSelectWindowPosByLayout); i++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.characterSelectWindowPosByLayout[i]);
-	}
-	for (u32 i = 0; i < len(D230.characterSelectMetaByLayout); i++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.characterSelectMetaByLayout[i]);
-	}
-	for (u32 i = 0; i < len(D230.characterSelectTransitionByPlayerCount); i++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.characterSelectTransitionByPlayerCount[i]);
-	}
-	for (u32 i = 0; i < len(D230.playerNumberStrings); i++)
-	{
-		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &D230.playerNumberStrings[i]);
+		NativeCheckpoint_RelocateTitle(oldHeader, liveHeader, mm_titleObject);
 	}
 
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.titleObj);
-	if (NativeCheckpoint_IsLivePointer(liveHeader, D230.titleObj))
-	{
-		NativeCheckpoint_RelocateTitle(oldHeader, liveHeader, D230.titleObj);
-	}
-
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.activeCharacterSelectWindowPos);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.activeCharacterSelectMeta);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.titleIntroCameraPath);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.characterSelectTransitionMeta);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &mm_activeCharacterSelectWindowPos);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &mm_activeCharacterSelectMeta);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mm_titleCameraPath);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &mm_characterSelectTransitionMeta);
 }
 
 internal void NativeCheckpoint_RelocateV230Pointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
@@ -2384,8 +2344,8 @@ internal int NativeCheckpoint_InitHeader(struct NativeCheckpointHeader *header)
 {
 	u32 offset = NativeCheckpoint_Align4((u32)sizeof(*header));
 	local_persist const u32 regionKinds[] = {
-	    NATIVE_CHECKPOINT_REGION_D230, NATIVE_CHECKPOINT_REGION_V230, NATIVE_CHECKPOINT_REGION_MPAK, NATIVE_CHECKPOINT_REGION_SCRP,
-	    NATIVE_CHECKPOINT_REGION_PMAP, NATIVE_CHECKPOINT_REGION_NATS, NATIVE_CHECKPOINT_REGION_GLOB,
+	    NATIVE_CHECKPOINT_REGION_MPAK, NATIVE_CHECKPOINT_REGION_SCRP, NATIVE_CHECKPOINT_REGION_PMAP,
+	    NATIVE_CHECKPOINT_REGION_NATS, NATIVE_CHECKPOINT_REGION_GLOB,
 	};
 
 	memset(header, 0, sizeof(*header));

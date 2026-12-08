@@ -1,5 +1,16 @@
 #include <common.h>
 
+struct TransitionMeta mm_cupTransitions[6] CTR_PSX_MATCH_SECTION(".data.mm_cupTransitions") = {
+    {-256, -100, 5, 0, 0}, {256, -100, 4, 0, 0}, {-256, 100, 3, 0, 0}, {256, 100, 2, 0, 0}, {0, -100, 0, 0, 0}, {0, 0, -1, 0, 0}};
+u16 mm_cupStarColors[4] CTR_PSX_MATCH_SECTION(".data.mm_cupStarColors") = {TROPY_LIGHT_BLUE, PAPU_YELLOW, SILVER, 0};
+s16 mm_cupStarWinBits[4] CTR_PSX_MATCH_SECTION(".data.mm_cupStarWinBits") = {
+    GAME_PROGRESS_CUP_CURRENT_WIN_FIRST_BIT,
+    GAME_PROGRESS_CUP_CURRENT_WIN_FIRST_BIT + GAME_PROGRESS_CUP_COUNT,
+    GAME_PROGRESS_CUP_CURRENT_WIN_FIRST_BIT + (GAME_PROGRESS_CUP_COUNT * 2),
+    0,
+};
+Color mm_cupColor CTR_PSX_MATCH_SECTION(".data.mm_cupColor") = COLOR_CODE_PACKED_INIT(0xC0C0C0);
+
 // NOTE(aalhendi): Keeping this shared lookup visible at the call site lets
 // GCC reuse $v1 after storing the ordering-table argument.
 #define MM_CUP_SELECT_STAR_COLOR(colorTableBase, colorIndex) (*(Color **)(((s32)(colorIndex) * (s32)sizeof(*g_ptrColor)) + (colorTableBase)))
@@ -15,13 +26,13 @@ static inline s32 MM_CupSelect_GetStarY(s16 starIndex, s32 startY)
 void MM_CupSelect_Init(void)
 {
 	// reset transition data
-	MM_CUP_TRANSITION_FRAME = MM_CUP_SELECT_INITIAL_TRANSITION_FRAMES;
-	MM_CUP_TRANSITION_STATE = ENTERING_MENU;
+	mm_cupTransitionFrame = MM_CUP_SELECT_INITIAL_TRANSITION_FRAMES;
+	mm_cupTransitionState = ENTERING_MENU;
 
 	// disable menu callback execution while the cup menu transitions in
-	MM_MENU_CUP_SELECT.state &= ~(EXECUTE_FUNCPTR);
+	mm_menuCupSelect.state &= ~(EXECUTE_FUNCPTR);
 	// allow the callback to keep drawing while input stays blocked
-	MM_MENU_CUP_SELECT.state |= DISABLE_INPUT_ALLOW_FUNCPTRS;
+	mm_menuCupSelect.state |= DISABLE_INPUT_ALLOW_FUNCPTRS;
 }
 
 void MM_CupSelect_MenuProc(struct RectMenu *menu)
@@ -37,36 +48,36 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 	{
 		if (menuState->rowSelected == -1)
 		{
-			MM_CUP_TRANSITION_STATE = EXITING_MENU;
-			MM_CUP_TRANSITION_START_AFTER_EXIT = false;
+			mm_cupTransitionState = EXITING_MENU;
+			mm_cupTransitionStartAfterExit = false;
 		}
 		else
 		{
-			MM_CUP_TRANSITION_STATE = EXITING_MENU;
-			MM_CUP_TRANSITION_START_AFTER_EXIT = true;
+			mm_cupTransitionState = EXITING_MENU;
+			mm_cupTransitionStartAfterExit = true;
 		}
 
-		MM_MENU_CUP_SELECT.state &= ~(EXECUTE_FUNCPTR);
-		MM_MENU_CUP_SELECT.state |= DISABLE_INPUT_ALLOW_FUNCPTRS;
+		mm_menuCupSelect.state &= ~(EXECUTE_FUNCPTR);
+		mm_menuCupSelect.state |= DISABLE_INPUT_ALLOW_FUNCPTRS;
 		return;
 	}
 
-	switch (MM_CUP_TRANSITION_STATE)
+	switch (mm_cupTransitionState)
 	{
 	case ENTERING_MENU:
 	{
-		MM_TransitionInOut(MM_CUP_TRANSITIONS, MM_CUP_TRANSITION_FRAME, MM_CUP_SELECT_LERP_FRAMES);
+		MM_TransitionInOut(mm_cupTransitions, mm_cupTransitionFrame, MM_CUP_SELECT_LERP_FRAMES);
 
-		if (MM_CUP_TRANSITION_FRAME != 0)
+		if (mm_cupTransitionFrame != 0)
 		{
-			MM_CUP_TRANSITION_FRAME--;
+			mm_cupTransitionFrame--;
 			break;
 		}
 
 		// menu is now in focus
-		MM_CUP_TRANSITION_STATE = IN_MENU;
-		MM_MENU_CUP_SELECT.state &= ~(DISABLE_INPUT_ALLOW_FUNCPTRS);
-		MM_MENU_CUP_SELECT.state |= EXECUTE_FUNCPTR;
+		mm_cupTransitionState = IN_MENU;
+		mm_menuCupSelect.state &= ~(DISABLE_INPUT_ALLOW_FUNCPTRS);
+		mm_menuCupSelect.state |= EXECUTE_FUNCPTR;
 		break;
 	}
 
@@ -75,16 +86,16 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 
 	case EXITING_MENU:
 	{
-		MM_TransitionInOut(MM_CUP_TRANSITIONS, MM_CUP_TRANSITION_FRAME, MM_CUP_SELECT_LERP_FRAMES);
+		MM_TransitionInOut(mm_cupTransitions, mm_cupTransitionFrame, MM_CUP_SELECT_LERP_FRAMES);
 
 		// increase frame count
-		MM_CUP_TRANSITION_FRAME++;
+		mm_cupTransitionFrame++;
 
 		// if more than 12 frames pass
-		if (MM_CUP_TRANSITION_FRAME > MM_CUP_SELECT_TRANSITION_OUT_DONE_FRAME)
+		if (mm_cupTransitionFrame > MM_CUP_SELECT_TRANSITION_OUT_DONE_FRAME)
 		{
 			// if cup selected
-			if (MM_CUP_TRANSITION_START_AFTER_EXIT != 0)
+			if (mm_cupTransitionStartAfterExit != 0)
 			{
 				// set cupID to the cup selected
 				GAME_TRACKER->cup.cupID = menuState->rowSelected;
@@ -108,7 +119,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 			}
 
 			// return to character selection
-			ptrDesiredMenu = &MM_MENU_CHARACTER_SELECT;
+			ptrDesiredMenu = &mm_menuCharacterSelect;
 
 			MM_Characters_RestoreIDs();
 			return;
@@ -126,7 +137,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 			register struct TransitionMeta *transitionBase CTR_PSX_REGISTER("$2");
 			titleFont = FONT_BIG;
 			cupIndex = 0;
-			transitionBase = MM_CUP_TRANSITIONS;
+			transitionBase = mm_cupTransitions;
 			// NOTE(aalhendi): Preserve the symbol's pointer provenance while keeping
 			// retail's temporary address materialization in $v0.
 			CTR_PSX_OBSERVE_VALUE(transitionBase);
@@ -257,7 +268,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 				{
 					register u32 symbolPage CTR_PSX_REGISTER("$2");
 					CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(symbolPage, MM_CUP_STAR_WIN_BITS_ASM_NAME, cupIndex);
-					CTR_PSX_ADD_SYMBOL_LOW(starWinBitsBase, symbolPage, MM_CUP_STAR_WIN_BITS_ASM_NAME, (u32)MM_CUP_STAR_WIN_BITS);
+					CTR_PSX_ADD_SYMBOL_LOW(starWinBitsBase, symbolPage, MM_CUP_STAR_WIN_BITS_ASM_NAME, (u32)mm_cupStarWinBits);
 				}
 				{
 					register s32 cupShift CTR_PSX_REGISTER("$4");
@@ -274,7 +285,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					signedCupIndex = signedCupWork;
 					transitionAddress = signedCupIndex * 10;
 					CTR_PSX_LOAD_SYMBOL_PAGE(transitionPage, MM_CUP_TRANSITIONS_ASM_NAME);
-					CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(transitionPage, MM_CUP_TRANSITIONS_ASM_NAME, (u32)MM_CUP_TRANSITIONS);
+					CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(transitionPage, MM_CUP_TRANSITIONS_ASM_NAME, (u32)mm_cupTransitions);
 					transitionAddress += transitionPage;
 					coordinateOffset = (cupIndex & 1) * MM_CUP_SELECT_COLUMN_WIDTH;
 					CTR_PSX_KEEP_VALUE(coordinateOffset);
@@ -337,7 +348,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 							register u32 workV0 CTR_PSX_REGISTER("$2");
 
 							CTR_PSX_LOAD_SYMBOL_PAGE(workV0, MM_CUP_STAR_COLORS_ASM_NAME);
-							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV0, MM_CUP_STAR_COLORS_ASM_NAME, (u32)MM_CUP_STAR_COLORS);
+							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV0, MM_CUP_STAR_COLORS_ASM_NAME, (u32)mm_cupStarColors);
 							workV0 = starOffset + workV0;
 							starColorIndex = *(u16 *)workV0;
 							CTR_PSX_KEEP_VALUE(starColorIndex);
@@ -427,7 +438,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 						gameTracker = (struct GameTracker *)((u32)gameTracker + iconID);
 
 						// Draw Icon of each track
-						MM_CUP_SELECT_DRAW_TRACK(gameTracker->ptrIcons[0], posX, posY, &backBuffer->primMem, orderingTable, MM_CUP_COLOR);
+						MM_CUP_SELECT_DRAW_TRACK(gameTracker->ptrIcons[0], posX, posY, &backBuffer->primMem, orderingTable, mm_cupColor);
 
 						nextTrackIndex = trackIndex + 1;
 						trackIndex = nextTrackIndex;

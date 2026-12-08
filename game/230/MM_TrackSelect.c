@@ -2,6 +2,92 @@
 
 static char s_mm_loadedGhostData[0x18] CTR_PSX_MATCH_SECTION(".rodata.mm_loaded_ghost_data") = "loaded ghost data";
 
+struct MainMenu_LevelRow mm_arcadeTracks[0x12] CTR_PSX_MATCH_SECTION(".data.mm_arcadeTracks") = {
+    // CRASH_COVE
+    {3, 0x51, 0x6a, 0xFFFF, 0x1e4, 0x258, 0},
+    // ROO_TUBES
+    {6, 0x5b, 0x7e, 0xFFFF, 0x1fa, 0x283, 0},
+    // TIGER_TEMPLE
+    {4, 0x59, 0x7a, 0xFFFF, 0x1e5, 0x31f, 0},
+    // COCO_PARK
+    {14, 0x43, 0x5c, 0xFFFF, 0x1ee, 0x2a1, 0},
+    // MYSTERY_CAVES
+    {9, 0x4e, 0x64, 0xFFFF, 0x1e9, 0x39b, 0},
+    // BLIZZARD_BLUFF
+    {2, 0x4f, 0x66, 0xFFFF, 0x1e3, 0x2cd, 0},
+    // SEWER_SPEEDWAY
+    {8, 0x57, 0x76, 0xFFFF, 0x1e8, 0x374, 0},
+    // DINGO_CANYON
+    {0, 0x53, 0x6e, 0xFFFF, 0x1e1, 0x2a3, 0},
+    // PAPU_PYRAMID
+    {5, 0x5a, 0x7c, 0xFFFF, 0x1e6, 0x309, 0},
+    // DRAGON_MINES
+    {1, 0x54, 0x70, 0xFFFF, 0x1e2, 0x285, 0},
+    // POLAR_PASS
+    {12, 0x50, 0x68, 0xFFFF, 0x1ec, 0x4ca, 0},
+    // CORTEX_CASTLE
+    {10, 0x4d, 0x62, 0xFFFF, 0x1ea, 0x41b, 0},
+    // TINY_ARENA
+    {15, 0x44, 0x5e, 0xFFFF, 0x1ef, 0x58f, 0},
+    // HOT_AIR_SKYWAY
+    {7, 0x4c, 0x60, 0xFFFF, 0x1e7, 0x4f9, 0},
+    // N_GIN_LABS
+    {11, 0x52, 0x6c, 0xFFFF, 0x1eb, 0x448, 0},
+    // OXIDE_STATION
+    {13, 0x58, 0x78, 0xFFFE, 0x1ed, 0x5da, 0},
+    // SLIDE_COLISEUM
+    {16, 0x55, 0x72, 0xFFFF, 0x1f0, 0x39a, 0},
+    // TURBO_TRACK
+    {17, 0x56, 0x74, 0x1, 0x1f1, 0x3d5, 0},
+};
+static struct MainMenu_LevelRow mm_battleTracks[7] CTR_PSX_MATCH_SECTION(".data.mm_battleTracks") = {
+    // NITRO_COURT
+    {18, 0x45, 0xFFFF, 0xFFFF, 0x1f2, 0x197, 0},
+    // RAMPAGE_RUINS
+    {19, 0x46, 0xFFFF, 0xFFFF, 0x1f3, 0x19a, 0},
+    // PARKING_LOT
+    {20, 0x47, 0xFFFF, 0x2, 0x1f4, 0x199, 0},
+    // SKULL_ROCK
+    {21, 0x48, 0xFFFF, 0xFFFF, 0x1f5, 0x19a, 0},
+    // THE_NORTH_BOWL
+    {22, 0x49, 0xFFFF, 0x3, 0x1f6, 0x19a, 0},
+    // ROCKY_ROAD
+    {23, 0x4a, 0xFFFF, 0xFFFF, 0x1f7, 0x19a, 0},
+    // LAB_BASEMENT
+    {24, 0x4b, 0xFFFF, 0x4, 0x1f8, 0x19a, 0},
+};
+struct TransitionMeta mm_trackTransitions[5] CTR_PSX_MATCH_SECTION(".data.mm_trackTransitions") = {
+    {-512, 0, 1, 0, 0}, {0, -200, 2, 0, 0}, {0, 200, 3, 0, 0}, {512, 0, 4, 0, 0}, {0, 0, -1, 0, 0}};
+static struct LapCountMenuRow mm_lapCountByRow[4] CTR_PSX_MATCH_SECTION(".data.mm_lapCountByRow") = {{3, 0}, {5, 0}, {7, 0}, {0, 0}};
+static struct MenuRow mm_rowsLapSelect[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsLapSelect") = {
+    {0x9b, 0, 1, 0, 0}, {0x9c, 0, 2, 1, 1}, {0x9d, 1, 2, 2, 2}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_menuLapSelect CTR_PSX_MATCH_SECTION(".data.mm_menuLapSelect") = {
+    .stringIndexTitle = LNG_LAPS,
+
+    .posX_curr = 0x18C,
+    .posY_curr = 0x7c,
+
+    .state = USE_SMALL_FONT | CENTER_ON_X,
+    .rows = &mm_rowsLapSelect[0],
+};
+Color mm_videoColor CTR_PSX_MATCH_SECTION(".data.mm_videoColor") = COLOR_CODE_PACKED_INIT(0x808080);
+static u16 mm_timeTrialStarColors[2] CTR_PSX_MATCH_SECTION(".data.mm_timeTrialStarColors") = {0xE, 0x16};
+u16 mm_timeTrialStarFlags[2] CTR_PSX_MATCH_SECTION(".data.mm_timeTrialStarFlags") = {0x1, 0x2};
+struct TrackSelectMapOffset mm_trackDrawMapOffset[6] CTR_PSX_MATCH_SECTION(".data.mm_trackDrawMapOffset") = {{0, 0, 1, 0}, {-2, 0, 3, 0}, {2, 0, 3, 0},
+                                                                                                             {0, 1, 3, 0}, {0, -1, 3, 0}, {12, 6, 2, 0}};
+s32 mm_trackChangeFrames CTR_PSX_MATCH_SECTION(".data.mm_trackChangeFrames") = 0;
+s16 mm_trackCurrentTrack CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
+s16 mm_trackChangeDirection CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
+s16 mm_trackLapBoxOpen CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
+s16 mm_trackTransitionState CTR_PSX_MATCH_SECTION(".data.mm_track_state") = ENTERING_MENU;
+s16 mm_trackTransitionStartAfterExit CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
+s16 mm_trackTransitionFrame CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
+s16 mm_trackVideoPreviewFrames CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
+s16 mm_trackVideoMemAllocated CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
+s16 mm_trackVideoStateCurr CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
+s16 mm_trackVideoStatePrev CTR_PSX_MATCH_SECTION(".data.mm_track_state") = 0;
+
+
 enum TrackSelectVideoState
 {
 	MM_TRACK_VIDEO_ICON = 1,
@@ -80,13 +166,13 @@ void MM_TrackSelect_Video_SetDefaults(void)
 	s16 *videoRect;
 
 	// track icon has been viewed for zero frames
-	MM_TRACK_VIDEO_PREVIEW_FRAMES = 0;
+	mm_trackVideoPreviewFrames = 0;
 
 	// Data is not allocated for TrackSel videos
-	MM_TRACK_VIDEO_MEM_ALLOCATED = 0;
+	mm_trackVideoMemAllocated = 0;
 
-	MM_TRACK_VIDEO_STATE_CURR = MM_TRACK_VIDEO_ICON;
-	MM_TRACK_VIDEO_STATE_PREV = MM_TRACK_VIDEO_ICON;
+	mm_trackVideoStateCurr = MM_TRACK_VIDEO_ICON;
+	mm_trackVideoStatePrev = MM_TRACK_VIDEO_ICON;
 
 	// VRAM destination
 	videoSTR_dst_vramX = 0;
@@ -107,26 +193,26 @@ void MM_TrackSelect_Video_State(b32 resetPreview)
 	if (resetPreview == 1)
 	{
 		// player sees a track icon (not video)
-		MM_TRACK_VIDEO_STATE_CURR = MM_TRACK_VIDEO_ICON;
+		mm_trackVideoStateCurr = MM_TRACK_VIDEO_ICON;
 
 		// icon has been viewed for zero frames
-		MM_TRACK_VIDEO_PREVIEW_FRAMES = 0;
+		mm_trackVideoPreviewFrames = 0;
 
 		return;
 	}
 
 	// if player sees a track icon
-	if (MM_TRACK_VIDEO_STATE_CURR == MM_TRACK_VIDEO_ICON)
+	if (mm_trackVideoStateCurr == MM_TRACK_VIDEO_ICON)
 	{
 		// wait before starting the preview video
-		if (MM_TRACK_VIDEO_PREVIEW_FRAMES >= MM_TRACK_VIDEO_PREVIEW_WAIT_FRAMES)
+		if (mm_trackVideoPreviewFrames >= MM_TRACK_VIDEO_PREVIEW_WAIT_FRAMES)
 		{
 			// allocate video memory, prepare to play video
-			MM_TRACK_VIDEO_STATE_CURR = MM_TRACK_VIDEO_START_STREAM;
+			mm_trackVideoStateCurr = MM_TRACK_VIDEO_START_STREAM;
 		}
 		else
 		{
-			MM_TRACK_VIDEO_PREVIEW_FRAMES++;
+			mm_trackVideoPreviewFrames++;
 		}
 	}
 }
@@ -183,22 +269,22 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 	    ((r->y + r->h) < (MM_TRACK_VIDEO_SCREEN_H + 1)))
 #ifdef CTR_NATIVE
 	{
-		if (MM_TRACK_VIDEO_STATE_CURR == MM_TRACK_VIDEO_START_STREAM)
+		if (mm_trackVideoStateCurr == MM_TRACK_VIDEO_START_STREAM)
 		{
-			int previousVideoState = MM_TRACK_VIDEO_STATE_PREV;
+			int previousVideoState = mm_trackVideoStatePrev;
 
 			if (previousVideoState == MM_TRACK_VIDEO_ICON)
 			{
 				if (NativeSTR_StartTrackPreviewFromBigfileSector((BIG_GETENTRY(ptrBigfileCdPos_2))[selectedMenu->previewVideoFileIndex].offset,
 				                                                 selectedMenu->previewVideoFrameCount) != 0)
 				{
-					MM_TRACK_VIDEO_MEM_ALLOCATED = previousVideoState;
+					mm_trackVideoMemAllocated = previousVideoState;
 				}
 			}
 		}
 
-		if (((MM_TRACK_VIDEO_STATE_PREV == MM_TRACK_VIDEO_PLAYING) || (MM_TRACK_VIDEO_STATE_CURR == MM_TRACK_VIDEO_PLAYING)) ||
-		    (MM_TRACK_VIDEO_STATE_CURR == MM_TRACK_VIDEO_START_STREAM))
+		if (((mm_trackVideoStatePrev == MM_TRACK_VIDEO_PLAYING) || (mm_trackVideoStateCurr == MM_TRACK_VIDEO_PLAYING)) ||
+		    (mm_trackVideoStateCurr == MM_TRACK_VIDEO_START_STREAM))
 		{
 			u8 u0;
 			u8 v0;
@@ -212,12 +298,12 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 			srcY = v0 + ((tpage & 0x10) * 0x10 + ((tpage & 0x800) >> 2));
 			uploaded = NativeSTR_UploadNextFrame(srcX, srcY);
 
-			if ((uploaded == 1) && (MM_TRACK_VIDEO_STATE_CURR == MM_TRACK_VIDEO_START_STREAM))
+			if ((uploaded == 1) && (mm_trackVideoStateCurr == MM_TRACK_VIDEO_START_STREAM))
 			{
-				MM_TRACK_VIDEO_STATE_CURR = MM_TRACK_VIDEO_PLAYING;
+				mm_trackVideoStateCurr = MM_TRACK_VIDEO_PLAYING;
 			}
 
-			if (MM_TRACK_VIDEO_STATE_CURR == MM_TRACK_VIDEO_PLAYING)
+			if (mm_trackVideoStateCurr == MM_TRACK_VIDEO_PLAYING)
 			{
 				MM_TrackSelect_Video_DrawNativePreview(r, srcX + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X, srcY + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y);
 			}
@@ -225,20 +311,20 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 	}
 #else
 	{
-		if (MM_TRACK_VIDEO_STATE_CURR == MM_TRACK_VIDEO_START_STREAM)
+		if (mm_trackVideoStateCurr == MM_TRACK_VIDEO_START_STREAM)
 		{
-			int previousVideoState = MM_TRACK_VIDEO_STATE_PREV;
+			int previousVideoState = mm_trackVideoStatePrev;
 
 			if (previousVideoState == MM_TRACK_VIDEO_ICON)
 			{
 				// If you have not allocated memory for video yet
-				if (MM_TRACK_VIDEO_MEM_ALLOCATED == 0)
+				if (mm_trackVideoMemAllocated == 0)
 				{
 					// Allocate memory for video in Track Selection
 					MM_Video_AllocMem(MM_TRACK_VIDEO_WIDTH, MM_TRACK_VIDEO_HEIGHT, MM_TRACK_VIDEO_FLAGS, 0, 0);
 
 					// You have now allocated the memory
-					MM_TRACK_VIDEO_MEM_ALLOCATED = previousVideoState;
+					mm_trackVideoMemAllocated = previousVideoState;
 				}
 
 				// CD position of video, and numFrames
@@ -255,8 +341,8 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 			}
 		}
 
-		if (((MM_TRACK_VIDEO_STATE_PREV == MM_TRACK_VIDEO_PLAYING) || (MM_TRACK_VIDEO_STATE_CURR == MM_TRACK_VIDEO_PLAYING)) ||
-		    (MM_TRACK_VIDEO_STATE_CURR == MM_TRACK_VIDEO_START_STREAM))
+		if (((mm_trackVideoStatePrev == MM_TRACK_VIDEO_PLAYING) || (mm_trackVideoStateCurr == MM_TRACK_VIDEO_PLAYING)) ||
+		    (mm_trackVideoStateCurr == MM_TRACK_VIDEO_START_STREAM))
 		{
 			u8 u0;
 			u8 v0;
@@ -280,12 +366,12 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 			srcY = decodeY;
 			decodedFrame = MM_Video_DecodeFrame(decodeX, decodeY);
 
-			if ((decodedFrame == 1) && (MM_TRACK_VIDEO_STATE_CURR == MM_TRACK_VIDEO_START_STREAM))
+			if ((decodedFrame == 1) && (mm_trackVideoStateCurr == MM_TRACK_VIDEO_START_STREAM))
 			{
-				MM_TRACK_VIDEO_STATE_CURR = MM_TRACK_VIDEO_PLAYING;
+				mm_trackVideoStateCurr = MM_TRACK_VIDEO_PLAYING;
 			}
 
-			if (MM_TRACK_VIDEO_STATE_PREV == MM_TRACK_VIDEO_PLAYING)
+			if (mm_trackVideoStatePrev == MM_TRACK_VIDEO_PLAYING)
 			{
 				// RECT position (x,y)
 				videoRect = &videoSTR_src_vramRect;
@@ -316,69 +402,69 @@ void MM_TrackSelect_Video_Draw(RECT *r, struct MainMenu_LevelRow *selectMenu, s1
 	else
 	{
 		// draw icon
-		MM_TRACK_VIDEO_STATE_CURR = MM_TRACK_VIDEO_ICON;
+		mm_trackVideoStateCurr = MM_TRACK_VIDEO_ICON;
 	}
 
 	// if not playing video, draw icon
-	if (MM_TRACK_VIDEO_STATE_CURR != MM_TRACK_VIDEO_PLAYING)
+	if (mm_trackVideoStateCurr != MM_TRACK_VIDEO_PLAYING)
 	{
 		// Draw Video icon
 		MM_RECTMENU_DRAW_POLY_GT4(GAME_TRACKER->ptrIcons[selectMenu[trackIndex].videoThumbnail], (r->x + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_X),
 		                          (r->y + MM_TRACK_VIDEO_FRAME_SRC_OFFSET_Y), &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
-		                          MM_VIDEO_COLOR, MM_VIDEO_COLOR, MM_VIDEO_COLOR, MM_VIDEO_COLOR, 0, FP(1.0));
+		                          mm_videoColor, mm_videoColor, mm_videoColor, mm_videoColor, 0, FP(1.0));
 	}
 
 #ifndef CTR_NATIVE
-	if (MM_TRACK_VIDEO_STATE_PREV == MM_TRACK_VIDEO_ICON)
+	if (mm_trackVideoStatePrev == MM_TRACK_VIDEO_ICON)
 	{
 		// disable video copy
 		MainFrame_InitVideoSTR(0, 0, 0, 0);
 	}
 
 	// First frame to start video
-	if ((stopVideo == 1) && (MM_TRACK_VIDEO_MEM_ALLOCATED == 1))
+	if ((stopVideo == 1) && (mm_trackVideoMemAllocated == 1))
 	{
-		MM_TRACK_VIDEO_STATE_CURR = MM_TRACK_VIDEO_ICON;
+		mm_trackVideoStateCurr = MM_TRACK_VIDEO_ICON;
 	}
 
 	// First frame to stop video
-	if ((MM_TRACK_VIDEO_STATE_CURR == MM_TRACK_VIDEO_ICON) && (MM_TRACK_VIDEO_STATE_PREV != MM_TRACK_VIDEO_ICON))
+	if ((mm_trackVideoStateCurr == MM_TRACK_VIDEO_ICON) && (mm_trackVideoStatePrev != MM_TRACK_VIDEO_ICON))
 	{
 		MM_Video_StopStream();
 	}
 
 	// First frame to start video,
 	// but this time after stopping video safely
-	if ((stopVideo == 1) && (MM_TRACK_VIDEO_MEM_ALLOCATED == 1))
+	if ((stopVideo == 1) && (mm_trackVideoMemAllocated == 1))
 	{
 		MM_Video_ClearMem();
 
-		MM_TRACK_VIDEO_MEM_ALLOCATED = 0;
+		mm_trackVideoMemAllocated = 0;
 	}
 #else
-	if (MM_TRACK_VIDEO_STATE_PREV == MM_TRACK_VIDEO_ICON)
+	if (mm_trackVideoStatePrev == MM_TRACK_VIDEO_ICON)
 	{
 		MainFrame_InitVideoSTR(0, 0, 0, 0);
 	}
 
-	if ((stopVideo == 1) && (MM_TRACK_VIDEO_MEM_ALLOCATED == 1))
+	if ((stopVideo == 1) && (mm_trackVideoMemAllocated == 1))
 	{
-		MM_TRACK_VIDEO_STATE_CURR = MM_TRACK_VIDEO_ICON;
+		mm_trackVideoStateCurr = MM_TRACK_VIDEO_ICON;
 	}
 
-	if ((MM_TRACK_VIDEO_STATE_CURR == MM_TRACK_VIDEO_ICON) && (MM_TRACK_VIDEO_STATE_PREV != MM_TRACK_VIDEO_ICON))
+	if ((mm_trackVideoStateCurr == MM_TRACK_VIDEO_ICON) && (mm_trackVideoStatePrev != MM_TRACK_VIDEO_ICON))
 	{
 		NativeSTR_Stop();
 	}
 
-	if ((stopVideo == 1) && (MM_TRACK_VIDEO_MEM_ALLOCATED == 1))
+	if ((stopVideo == 1) && (mm_trackVideoMemAllocated == 1))
 	{
 		NativeSTR_Stop();
-		MM_TRACK_VIDEO_MEM_ALLOCATED = 0;
+		mm_trackVideoMemAllocated = 0;
 	}
 #endif
 
-	MM_TRACK_VIDEO_STATE_PREV = MM_TRACK_VIDEO_STATE_CURR;
+	mm_trackVideoStatePrev = mm_trackVideoStateCurr;
 
 	// Draw 2D Menu rectangle background
 	RECTMENU_DrawInnerRect(r, (s16)(rectFlags | 1), GAME_TRACKER->backBuffer->otMem.uiOT);
@@ -407,46 +493,46 @@ void MM_TrackSelect_Init(void)
 	s16 numTracks;
 
 	// lap selection menu is closed by default
-	MM_TRACK_LAP_BOX_OPEN = false;
-	MM_TRACK_TRANSITION_STATE = ENTERING_MENU;
+	mm_trackLapBoxOpen = false;
+	mm_trackTransitionState = ENTERING_MENU;
 
 	// set track index to the index selected in track selection menu, starts at 0 for both Arcade and Battle
-	MM_MENU_TRACK_SELECT.rowSelected = trackSelBackup;
+	mm_menuTrackSelect.rowSelected = trackSelBackup;
 
 	// 12 frames when moving between selection
-	MM_TRACK_TRANSITION_FRAME = MM_TRACK_SELECT_TRANSITION_FRAMES;
+	mm_trackTransitionFrame = MM_TRACK_SELECT_TRANSITION_FRAMES;
 
 	// Set menu and num of tracks based on game mode
 	if ((GAME_TRACKER->gameMode1 & BATTLE_MODE) != 0)
 	{
-		selectMenu = MM_BATTLE_TRACKS;
+		selectMenu = mm_battleTracks;
 		numTracks = MM_TRACK_SELECT_BATTLE_TRACK_COUNT;
 	}
 	else
 	{
-		selectMenu = MM_ARCADE_TRACKS;
+		selectMenu = mm_arcadeTracks;
 		numTracks = MM_TRACK_SELECT_ARCADE_TRACK_COUNT;
 	}
 
 	// If you scroll past the max number of tracks, go back to the first track
-	if (numTracks <= MM_MENU_TRACK_SELECT.rowSelected)
+	if (numTracks <= mm_menuTrackSelect.rowSelected)
 	{
-		MM_MENU_TRACK_SELECT.rowSelected = 0;
+		mm_menuTrackSelect.rowSelected = 0;
 	}
 
 	// Loop through all tracks until an unlocked track is found
-	while (!MM_TrackSelect_boolTrackOpen(&selectMenu[MM_MENU_TRACK_SELECT.rowSelected]))
+	while (!MM_TrackSelect_boolTrackOpen(&selectMenu[mm_menuTrackSelect.rowSelected]))
 	{
-		MM_MENU_TRACK_SELECT.rowSelected++;
+		mm_menuTrackSelect.rowSelected++;
 
 		// If track index goes too high, reset to zero
-		if (numTracks <= MM_MENU_TRACK_SELECT.rowSelected)
+		if (numTracks <= mm_menuTrackSelect.rowSelected)
 		{
-			MM_MENU_TRACK_SELECT.rowSelected = 0;
+			mm_menuTrackSelect.rowSelected = 0;
 		}
 	}
 
-	MM_TRACK_CURRENT_TRACK = MM_MENU_TRACK_SELECT.rowSelected;
+	mm_trackCurrentTrack = mm_menuTrackSelect.rowSelected;
 
 	MM_TrackSelect_Video_SetDefaults();
 }
@@ -468,7 +554,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 	s16 rowIndex;
 	(void)trackCountWork;
 	menuLocal = menu;
-	switch (MM_TRACK_TRANSITION_STATE)
+	switch (mm_trackTransitionState)
 	{
 	case ENTERING_MENU:
 	{
@@ -482,10 +568,10 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 			posIndex = 2;
 		}
 		errorMessagePosIndex = (s16)posIndex;
-		enteringTransitions = MM_TRACK_TRANSITIONS;
+		enteringTransitions = mm_trackTransitions;
 #ifdef CTR_NATIVE
 		enteringFramePage = 0;
-		enteringFrame = MM_TRACK_TRANSITION_FRAME;
+		enteringFrame = mm_trackTransitionFrame;
 #else
 		asm("lui %0,%%hi(" MM_TRACK_TRANSITION_FRAME_ASM_NAME ")" : "=r"(enteringFramePage) : "r"(enteringTransitions));
 #endif
@@ -494,13 +580,13 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		asm("lh %0,%%lo(" MM_TRACK_TRANSITION_FRAME_ASM_NAME ")(%1)" : "=r"(enteringFrame) : "r"(enteringFramePage), "r"(slideFrames));
 #endif
 		MM_TransitionInOut(enteringTransitions, enteringFrame, slideFrames);
-		if (CTR_PSX_PAGE_LVALUE(s16, enteringFramePage, MM_TRACK_TRANSITION_FRAME_PAGE_OFFSET, MM_TRACK_TRANSITION_FRAME) != 0)
+		if (CTR_PSX_PAGE_LVALUE(s16, enteringFramePage, MM_TRACK_TRANSITION_FRAME_PAGE_OFFSET, mm_trackTransitionFrame) != 0)
 		{
-			CTR_PSX_PAGE_LVALUE(s16, enteringFramePage, MM_TRACK_TRANSITION_FRAME_PAGE_OFFSET, MM_TRACK_TRANSITION_FRAME)--;
+			CTR_PSX_PAGE_LVALUE(s16, enteringFramePage, MM_TRACK_TRANSITION_FRAME_PAGE_OFFSET, mm_trackTransitionFrame)--;
 		}
 		else
 		{
-			MM_TRACK_TRANSITION_STATE = IN_MENU;
+			mm_trackTransitionState = IN_MENU;
 		}
 		break;
 	}
@@ -510,16 +596,16 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 
 	case EXITING_MENU:
 	{
-		MM_TransitionInOut(MM_TRACK_TRANSITIONS, MM_TRACK_TRANSITION_FRAME, MM_TRACK_SELECT_SLIDE_FRAMES);
-		MM_TRACK_TRANSITION_FRAME++;
-		if (MM_TRACK_TRANSITION_FRAME > MM_TRACK_SELECT_TRANSITION_FRAMES)
+		MM_TransitionInOut(mm_trackTransitions, mm_trackTransitionFrame, MM_TRACK_SELECT_SLIDE_FRAMES);
+		mm_trackTransitionFrame++;
+		if (mm_trackTransitionFrame > MM_TRACK_SELECT_TRANSITION_FRAMES)
 		{
 			errorMessagePosIndex = 0;
-			if (MM_TRACK_TRANSITION_START_AFTER_EXIT != 0)
+			if (mm_trackTransitionStartAfterExit != 0)
 			{
 				if ((GAME_TRACKER->gameMode1 & BATTLE_MODE) != 0)
 				{
-					ptrDesiredMenu = &MM_MENU_BATTLE_WEAPONS;
+					ptrDesiredMenu = &mm_menuBattleWeapons;
 					MM_Battle_Init();
 					return;
 				}
@@ -535,7 +621,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 				ptrDesiredMenu = &menuQueueLoadTrack;
 				return;
 			}
-			ptrDesiredMenu = &MM_MENU_CHARACTER_SELECT;
+			ptrDesiredMenu = &mm_menuCharacterSelect;
 			MM_Characters_RestoreIDs();
 			return;
 		}
@@ -558,7 +644,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		register s16 trackCountValue CTR_PSX_REGISTER("$12");
 		trackTablePage = MM_OVERLAY_PAGE_VALUE;
 #ifdef CTR_NATIVE
-		selectMenu = MM_BATTLE_TRACKS;
+		selectMenu = mm_battleTracks;
 		(void)trackTablePage;
 #else
 		CTR_PSX_KEEP_VALUE(trackTablePage);
@@ -574,7 +660,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		register s16 trackCountValue CTR_PSX_REGISTER("$13");
 #ifdef CTR_NATIVE
 		trackTablePage = 0;
-		selectMenu = MM_ARCADE_TRACKS;
+		selectMenu = mm_arcadeTracks;
 		(void)trackTablePage;
 #else
 		asm("lui %0," MM_OVERLAY_PAGE_UPPER_ASM : "=r"(trackTablePage));
@@ -591,7 +677,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		register s32 trackChangeValue CTR_PSX_REGISTER("$3");
 #ifdef CTR_NATIVE
 		trackStatePage = 0;
-		trackChangeValue = MM_TRACK_CHANGE_FRAMES;
+		trackChangeValue = mm_trackChangeFrames;
 #else
 		asm("lui %0,%%hi(" MM_TRACK_CHANGE_FRAMES_ASM_NAME ")" : "=r"(trackStatePage));
 #endif
@@ -608,13 +694,13 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 			register u32 lapStatePage CTR_PSX_REGISTER("$19");
 			lapStatePage = MM_OVERLAY_PAGE_VALUE;
 			CTR_PSX_KEEP_VALUE(lapStatePage);
-			if (CTR_PSX_PAGE_LVALUE(s16, lapStatePage, MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET, MM_TRACK_LAP_BOX_OPEN) == 0)
+			if (CTR_PSX_PAGE_LVALUE(s16, lapStatePage, MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET, mm_trackLapBoxOpen) == 0)
 			{
 				register u32 transitionStatePage CTR_PSX_REGISTER("$18");
 				register s32 transitionState CTR_PSX_REGISTER("$16");
 				transitionStatePage = MM_OVERLAY_PAGE_VALUE;
 				CTR_PSX_KEEP_VALUE(transitionStatePage);
-				transitionState = CTR_PSX_PAGE_LVALUE(s16, transitionStatePage, MM_TRACK_TRANSITION_STATE_PAGE_OFFSET, MM_TRACK_TRANSITION_STATE);
+				transitionState = CTR_PSX_PAGE_LVALUE(s16, transitionStatePage, MM_TRACK_TRANSITION_STATE_PAGE_OFFSET, mm_trackTransitionState);
 				if (transitionState == IN_MENU)
 				{
 					register s32 buttonTap CTR_PSX_REGISTER("$4");
@@ -647,9 +733,9 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 											currTrack = 0;
 										}
 									} while (!MM_TrackSelect_boolTrackOpen(&selectMenu[currTrack]));
-									MM_TRACK_CHANGE_FRAMES = MM_TRACK_SELECT_TRACK_CHANGE_FRAMES;
-									MM_TRACK_CHANGE_DIRECTION = -1;
-									MM_TRACK_CURRENT_TRACK = currTrack;
+									mm_trackChangeFrames = MM_TRACK_SELECT_TRACK_CHANGE_FRAMES;
+									mm_trackChangeDirection = -1;
+									mm_trackCurrentTrack = currTrack;
 									break;
 								}
 								else if ((buttonTap & BTN_UP) != 0)
@@ -669,9 +755,9 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 											currTrack = wrapLastTrack;
 										}
 									} while (!MM_TrackSelect_boolTrackOpen(&selectMenu[currTrack]));
-									MM_TRACK_CHANGE_FRAMES = MM_TRACK_SELECT_TRACK_CHANGE_FRAMES;
-									MM_TRACK_CHANGE_DIRECTION = 1;
-									MM_TRACK_CURRENT_TRACK = currTrack;
+									mm_trackChangeFrames = MM_TRACK_SELECT_TRACK_CHANGE_FRAMES;
+									mm_trackChangeDirection = 1;
+									mm_trackCurrentTrack = currTrack;
 									break;
 								}
 								else if ((buttonTap & MM_TRACK_SELECT_INPUT_CONFIRM) != 0)
@@ -685,15 +771,15 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 											startAfterPage = MM_OVERLAY_PAGE_VALUE;
 											CTR_PSX_KEEP_VALUE(startAfterPage);
 											CTR_PSX_PAGE_LVALUE(s16, startAfterPage, MM_TRACK_TRANSITION_START_AFTER_EXIT_PAGE_OFFSET,
-											                    MM_TRACK_TRANSITION_START_AFTER_EXIT) = transitionState;
+											                    mm_trackTransitionStartAfterExit) = transitionState;
 										}
 										else if ((gameMode & TIME_TRIAL) != 0)
 										{
-											MM_TRACK_TRANSITION_START_AFTER_EXIT = transitionState;
+											mm_trackTransitionStartAfterExit = transitionState;
 										}
 										else
 										{
-											CTR_PSX_PAGE_LVALUE(s16, lapStatePage, MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET, MM_TRACK_LAP_BOX_OPEN) = transitionState;
+											CTR_PSX_PAGE_LVALUE(s16, lapStatePage, MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET, mm_trackLapBoxOpen) = transitionState;
 											break;
 										}
 									}
@@ -708,9 +794,9 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 										goto trackClearInput;
 									}
 									OtherFX_Play(2, 1);
-									MM_TRACK_TRANSITION_START_AFTER_EXIT = 0;
+									mm_trackTransitionStartAfterExit = 0;
 								}
-								CTR_PSX_PAGE_LVALUE(s16, transitionStatePage, MM_TRACK_TRANSITION_STATE_PAGE_OFFSET, MM_TRACK_TRANSITION_STATE) = EXITING_MENU;
+								CTR_PSX_PAGE_LVALUE(s16, transitionStatePage, MM_TRACK_TRANSITION_STATE_PAGE_OFFSET, mm_trackTransitionState) = EXITING_MENU;
 							} while (0);
 						trackClearInput:
 							RECTMENU_ClearInput();
@@ -751,7 +837,7 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 		    ".if 0"
 		    : "=r"(lapReloadPage));
 #endif
-		if (CTR_PSX_PAGE_LVALUE(s16, lapReloadPage, MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET, MM_TRACK_LAP_BOX_OPEN) != 0)
+		if (CTR_PSX_PAGE_LVALUE(s16, lapReloadPage, MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET, mm_trackLapBoxOpen) != 0)
 		{
 			s16 lapSelTransitionState;
 			{
@@ -765,25 +851,25 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 			}
 		trackLapMenu:
 			lapSelTransitionState = 0;
-			MM_MENU_LAP_SELECT.rowSelected = uselessLapRowCopy;
-			if (MM_TRACK_TRANSITION_STATE == IN_MENU)
+			mm_menuLapSelect.rowSelected = uselessLapRowCopy;
+			if (mm_trackTransitionState == IN_MENU)
 			{
-				lapSelTransitionState = RECTMENU_ProcessInput(&MM_MENU_LAP_SELECT);
+				lapSelTransitionState = RECTMENU_ProcessInput(&mm_menuLapSelect);
 			}
-			RECTMENU_DrawSelf(&MM_MENU_LAP_SELECT, MM_TRACK_TRANSITIONS[2].currX, MM_TRACK_TRANSITIONS[2].currY, MM_TRACK_SELECT_LAP_MENU_WIDTH);
-			uselessLapRowCopy = MM_MENU_LAP_SELECT.rowSelected;
-			GAME_TRACKER->numLaps = MM_LAP_COUNT_BY_ROW[MM_MENU_LAP_SELECT.rowSelected].lapCount;
+			RECTMENU_DrawSelf(&mm_menuLapSelect, mm_trackTransitions[2].currX, mm_trackTransitions[2].currY, MM_TRACK_SELECT_LAP_MENU_WIDTH);
+			uselessLapRowCopy = mm_menuLapSelect.rowSelected;
+			GAME_TRACKER->numLaps = mm_lapCountByRow[mm_menuLapSelect.rowSelected].lapCount;
 			{
 				s32 lapResult;
 				lapResult = (s16)lapSelTransitionState;
 				if (lapResult == 1)
 				{
-					MM_TRACK_TRANSITION_START_AFTER_EXIT = lapResult;
-					MM_TRACK_TRANSITION_STATE = EXITING_MENU;
+					mm_trackTransitionStartAfterExit = lapResult;
+					mm_trackTransitionState = EXITING_MENU;
 				}
 				else if (lapResult == (-1))
 				{
-					MM_TRACK_LAP_BOX_OPEN = 0;
+					mm_trackLapBoxOpen = 0;
 				}
 			}
 			if ((GAME_TRACKER->gameMode2 & CHEAT_ONELAP) != 0)
@@ -802,17 +888,17 @@ trackSelectionMenuDone:
 #else
 		asm volatile("$LPSXTrackSelectionDone:" : "+r"(trackChangePage));
 #endif
-		trackChangeFrames = CTR_PSX_PAGE_LVALUE(s32, trackChangePage, MM_TRACK_CHANGE_FRAMES_PAGE_OFFSET, MM_TRACK_CHANGE_FRAMES);
+		trackChangeFrames = CTR_PSX_PAGE_LVALUE(s32, trackChangePage, MM_TRACK_CHANGE_FRAMES_PAGE_OFFSET, mm_trackChangeFrames);
 		if (0 < trackChangeFrames)
 		{
 			trackChangeFrames--;
-			CTR_PSX_PAGE_LVALUE(s32, trackChangePage, MM_TRACK_CHANGE_FRAMES_PAGE_OFFSET, MM_TRACK_CHANGE_FRAMES) = trackChangeFrames;
+			CTR_PSX_PAGE_LVALUE(s32, trackChangePage, MM_TRACK_CHANGE_FRAMES_PAGE_OFFSET, mm_trackChangeFrames) = trackChangeFrames;
 			if (trackChangeFrames == 0)
 			{
 				register u32 currentTrack CTR_PSX_REGISTER("$2");
 				register struct RectMenu *menuUpdate CTR_PSX_REGISTER("$13");
 #ifdef CTR_NATIVE
-				currentTrack = MM_TRACK_CURRENT_TRACK;
+				currentTrack = mm_trackCurrentTrack;
 #else
 				asm("lui %0,%%hi(" MM_TRACK_CURRENT_TRACK_ASM_NAME ")" : "=r"(currentTrack));
 				asm volatile("lhu %0,%%lo(" MM_TRACK_CURRENT_TRACK_ASM_NAME ")(%0)" : "+r"(currentTrack));
@@ -827,7 +913,7 @@ trackSelectionMenuDone:
 	}
 
 	resetPreviewVideo = 0;
-	if ((MM_TRACK_CHANGE_FRAMES != 0) || (MM_TRACK_TRANSITION_STATE == EXITING_MENU))
+	if ((mm_trackChangeFrames != 0) || (mm_trackTransitionState == EXITING_MENU))
 	{
 		resetPreviewVideo = 1;
 	}
@@ -920,7 +1006,7 @@ trackSelectionMenuDone:
 			CTR_PSX_KEEP_VALUE_RELAXED(rowPhaseTemp);
 			rowBaseAngle = rowPhaseTemp - rowBaseIndex;
 			CTR_PSX_KEEP_VALUE_RELAXED(rowBaseAngle);
-			changeFrames = MM_TRACK_CHANGE_FRAMES;
+			changeFrames = mm_trackChangeFrames;
 			rowAngle = rowBaseAngle;
 			if (changeFrames <= 0)
 			{
@@ -931,7 +1017,7 @@ trackSelectionMenuDone:
 				s32 angleStep;
 				s32 angleOffset;
 				angleStep = ((MM_TRACK_SELECT_TRACK_CHANGE_FRAMES - changeFrames) * MM_TRACK_SELECT_ROW_ANGLE_STEP) / MM_TRACK_SELECT_TRACK_CHANGE_FRAMES;
-				angleOffset = angleStep * MM_TRACK_CHANGE_DIRECTION;
+				angleOffset = angleStep * mm_trackChangeDirection;
 				rowAngle = rowBaseAngle + angleOffset;
 			}
 #else
@@ -1000,7 +1086,7 @@ trackSelectionMenuDone:
 			CTR_PSX_MEMORY_BARRIER();
 			rowCalc = (rowCos * MM_TRACK_SELECT_ROW_X_RADIUS) >> MM_TRACK_SELECT_ROW_X_SHIFT;
 #ifdef CTR_NATIVE
-			rowTransition = MM_TRACK_TRANSITIONS;
+			rowTransition = mm_trackTransitions;
 #else
 			asm(".set $5,$a1\n\t"
 			    "lui %0,%%hi(" MM_TRACK_TRANSITIONS_ASM_NAME ")\n\t"
@@ -1042,7 +1128,7 @@ trackSelectionMenuDone:
 					CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)->levelID = timeTrialTrack->levID;
 					GAMEPROG_GetPtrHighScoreTrack();
 #ifdef CTR_NATIVE
-					beatenFlagBit = MM_TIME_TRIAL_STAR_FLAGS[starIndex];
+					beatenFlagBit = mm_timeTrialStarFlags[starIndex];
 					timeTrialFlags = gameSave.progress.highScoreTracks[rowTracker->levelID].timeTrialFlags;
 #else
 					{
@@ -1076,7 +1162,7 @@ trackSelectionMenuDone:
 #endif
 						{
 							register u16 *starColors CTR_PSX_REGISTER("$2");
-							starColors = MM_TIME_TRIAL_STAR_COLORS;
+							starColors = mm_timeTrialStarColors;
 							starColorIndex = starColors[starIndex];
 						}
 #ifndef CTR_NATIVE
@@ -1143,7 +1229,7 @@ trackSelectionMenuDone:
 				MM_DRAW_LINE_WIDE_FLAGS(CTR_PSX_PAGE_LVALUE(char **, uiPage, MM_LANGUAGE_STRINGS_PAGE_OFFSET, lngStrings)[trackNameIndex], rowNameX, rowNameY,
 				                        FONT_BIG, ORANGE);
 				rowDrawRectArg = &rowRect;
-				if ((MM_TRACK_CHANGE_FRAMES == 0) && (((s16)rowIndex) == MM_TRACK_SELECT_CENTER_ROW))
+				if ((mm_trackChangeFrames == 0) && (((s16)rowIndex) == MM_TRACK_SELECT_CENTER_ROW))
 				{
 					RECT16 highlightRect;
 					register RECT16 *clearRectArg CTR_PSX_REGISTER("$4");
@@ -1232,8 +1318,8 @@ trackSelectionMenuDone:
 				previewRect.w = MM_TRACK_VIDEO_WIDTH;
 				previewRect.h = MM_TRACK_VIDEO_HEIGHT;
 #ifdef CTR_NATIVE
-				previewX = MM_TRACK_TRANSITIONS[1].currX;
-				previewY = MM_TRACK_TRANSITIONS[1].currY;
+				previewX = mm_trackTransitions[1].currX;
+				previewY = mm_trackTransitions[1].currY;
 #else
 				asm volatile("lui %1," MM_OVERLAY_PAGE_UPPER_ASM "\n\taddiu %1,%1," MM_TRACK_TRANSITIONS_PAGE_OFFSET_ASM
 				             "\n\tlhu %0,0x10(%1)\n\tlhu %1,0x12(%1)"
@@ -1263,10 +1349,10 @@ trackSelectionMenuDone:
 #endif
 					titleFont = FONT_BIG;
 					(void)titleFont;
-					if (CTR_PSX_PAGE_LVALUE(s16, previewLapPage, MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET, MM_TRACK_LAP_BOX_OPEN) == 0)
+					if (CTR_PSX_PAGE_LVALUE(s16, previewLapPage, MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET, mm_trackLapBoxOpen) == 0)
 					{
 #ifdef CTR_NATIVE
-						levelTitleTransition = MM_TRACK_TRANSITIONS;
+						levelTitleTransition = mm_trackTransitions;
 						DecalFont_DrawLine(lngStrings[LNG_SELECT_LEVEL_SELECT], levelTitleTransition[3].currX + MM_TRACK_SELECT_TITLE_X,
 						                   levelTitleTransition[3].currY + (u16)previewRect.y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 						DecalFont_DrawLine(lngStrings[LNG_LEVEL], levelTitleTransition[3].currX + MM_TRACK_SELECT_TITLE_X,
@@ -1326,7 +1412,7 @@ trackSelectionMenuDone:
 						asm volatile(".set $18,$s2\n\t.set $17,$s1" : "+r"(mapCheckMenu));
 #endif
 						if (((-1) < selectMenu[mapCheckMenu->rowSelected].mapTextureID) &&
-						    (CTR_PSX_PAGE_LVALUE(s16, previewLapPage, MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET, MM_TRACK_LAP_BOX_OPEN) == 0))
+						    (CTR_PSX_PAGE_LVALUE(s16, previewLapPage, MM_TRACK_LAP_BOX_OPEN_PAGE_OFFSET, mm_trackLapBoxOpen) == 0))
 						{
 							register struct TransitionMeta *mapTransitions CTR_PSX_REGISTER("$4");
 							s32 mapID;
@@ -1347,7 +1433,7 @@ trackSelectionMenuDone:
 							mapLayer = 0;
 							mapBoxHeight = MM_TRACK_SELECT_MAP_BOX_H;
 #ifdef CTR_NATIVE
-							mapTransitions = MM_TRACK_TRANSITIONS;
+							mapTransitions = mm_trackTransitions;
 							mapRect = previewRect;
 #else
 							asm("lui %0," MM_OVERLAY_PAGE_UPPER_ASM "\n\taddiu %0,%0," MM_TRACK_TRANSITIONS_PAGE_OFFSET_ASM : "=r"(mapTransitions));
@@ -1418,7 +1504,7 @@ trackSelectionMenuDone:
 							mapHeight += (s32)mapBottomV2;
 							mapHeight -= (s32)mapBottomV0;
 #ifdef CTR_NATIVE
-							mapOffsetBase = MM_TRACK_DRAW_MAP_OFFSET;
+							mapOffsetBase = mm_trackDrawMapOffset;
 #else
 							{
 								register u32 mapOffsetPage CTR_PSX_REGISTER("$4");
@@ -1532,7 +1618,7 @@ trackSelectionMenuDone:
 						}
 					}
 				}
-				MM_TrackSelect_Video_Draw(&previewRect, selectMenu, (int)((s16)MM_TRACK_CURRENT_TRACK), (u32)(MM_TRACK_TRANSITION_STATE == EXITING_MENU), 0);
+				MM_TrackSelect_Video_Draw(&previewRect, selectMenu, (int)((s16)mm_trackCurrentTrack), (u32)(mm_trackTransitionState == EXITING_MENU), 0);
 				return;
 			}
 		} while (1);
@@ -1541,5 +1627,5 @@ trackSelectionMenuDone:
 
 struct RectMenu *MM_TrackSelect_GetMenuPtr(void)
 {
-	return &MM_MENU_TRACK_SELECT;
+	return &mm_menuTrackSelect;
 }

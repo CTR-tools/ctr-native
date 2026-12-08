@@ -6,6 +6,225 @@ char mm_playerNum3[4] CTR_PSX_MATCH_SECTION(".rodata.mm_player_nums") = "3";
 char mm_playerNum2[4] CTR_PSX_MATCH_SECTION(".rodata.mm_player_nums") = "2";
 char mm_playerNum1[4] CTR_PSX_MATCH_SECTION(".rodata.mm_player_nums") = "1";
 
+static SVec2 mm_characterSelectWindowPos[0xD] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectWindowPos") = {
+    // 1P full menu
+    {.x = 0x7F, .y = 0xA},
+
+    // 1P small menu
+    {.x = 0x4D, .y = 0x1E},
+
+    // 2P full menu
+    {.x = 0xA, .y = 0xA},
+    {.x = 0x110, .y = 0xA},
+
+    // 2P small menu
+    {.x = 0x1E, .y = 0x1E},
+    {.x = 0x100, .y = 0x1E},
+
+    // 3P menu
+    {.x = 0x136, .y = 0x4},
+    {.x = 0x136, .y = 0x4A},
+    {.x = 0x136, .y = 0x90},
+
+    // 4P menu
+    {.x = 0x15, .y = 0x1},
+    {.x = 0x13F, .y = 0x1},
+    {.x = 0x15, .y = 0x95},
+    {.x = 0x13F, .y = 0x95},
+};
+static SVec2 *mm_characterSelectWindowPosByLayout[6] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectWindowPosByLayout") = {
+    // full menus, 1p2p3p4p
+    &mm_characterSelectWindowPos[0],
+    &mm_characterSelectWindowPos[2],
+    &mm_characterSelectWindowPos[6],
+    &mm_characterSelectWindowPos[9],
+
+    // small menus, 1p2p
+    &mm_characterSelectWindowPos[1],
+    &mm_characterSelectWindowPos[4],
+};
+static s16 mm_characterSelectLayoutWindowW[6] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectLayoutWindowW") = {0xF6, 0xD6, 0xA0, 0xA0, 0x15A, 0xD6};
+static s16 mm_characterSelectLayoutWindowH[6] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectLayoutWindowH") = {0x50, 0x50, 0x40, 0x40, 0x5C, 0x5C};
+static s16 mm_characterSelectLayoutDriverPosZ[6] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectLayoutDriverPosZ") = {0xC8, 0xC8, 0xFa, 0xFa, 0xAA, 0xAA};
+static s16 mm_characterSelectLayoutDriverPosY[6] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectLayoutDriverPosY") = {0x28, 0x28, 0x28, 0x28, 0x28, 0x28};
+static s16 mm_characterSelectLayoutTextY[6] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectLayoutTextY") = {0x46, 0x46, 0x36, 0x36, 0x52, 0x52};
+static struct CharacterSelectMeta mm_characterSelectMeta1P2PLimited[0xF] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMeta1P2PLimited") = {
+    // Crash
+    {0x80, 0x80, {0, 4, 8, 1}, 0, 0xFFFF},
+    // Cortex
+    {0xC0, 0x80, {1, 5, 0, 2}, 1, 0xFFFF},
+    // Tiny
+    {0x100, 0x80, {2, 6, 1, 3}, 2, 0xFFFF},
+    // Coco
+    {0x140, 0x80, {3, 7, 2, 9}, 3, 0xFFFF},
+    // N. Gin
+    {0x80, 0xA7, {0, 12, 10, 5}, 4, 0xFFFF},
+    // Dingo
+    {0xC0, 0xA7, {1, 13, 4, 6}, 5, 0xFFFF},
+    // Polar
+    {0x100, 0xA7, {2, 14, 5, 7}, 6, 0xFFFF},
+    // Pura
+    {0x140, 0xA7, {3, 14, 6, 11}, 7, 0xFFFF},
+    // N. Tropy
+    {0x40, 0x80, {8, 10, 8, 0}, 12, 0x5},
+    // Pinstripe
+    {0x180, 0x80, {9, 11, 3, 9}, 8, 0xA},
+    // Roo
+    {0x40, 0xA7, {8, 10, 10, 4}, 10, 0x7},
+    // Papu
+    {0x180, 0xA7, {9, 11, 7, 11}, 9, 0x8},
+    // Komodo Joe
+    {0xA0, 0xCE, {4, 12, 12, 13}, 11, 0x9},
+    // Penta
+    {0xE0, 0xCE, {5, 13, 12, 14}, 13, 0x6},
+    // Fake Crash
+    {0x120, 0xCE, {6, 14, 13, 14}, 14, 0xB}};
+static struct CharacterSelectMeta mm_characterSelectMeta1P2P[0xF] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMeta1P2P") = {
+    // Crash
+    {0x80, 0x60, {0, 4, 8, 1}, 0, 0xFFFF},
+    // Cortex
+    {0xC0, 0x60, {1, 5, 0, 2}, 1, 0xFFFF},
+    // Tiny
+    {0x100, 0x60, {2, 6, 1, 3}, 2, 0xFFFF},
+    // Coco
+    {0x140, 0x60, {3, 7, 2, 9}, 3, 0xFFFF},
+    // N. Gin
+    {0x80, 0x87, {0, 12, 10, 5}, 4, 0xFFFF},
+    // Dingo
+    {0xC0, 0x87, {1, 13, 4, 6}, 5, 0xFFFF},
+    // Polar
+    {0x100, 0x87, {2, 14, 5, 7}, 6, 0xFFFF},
+    // Pura
+    {0x140, 0x87, {3, 14, 6, 11}, 7, 0xFFFF},
+    // N. Tropy
+    {0x40, 0x60, {8, 10, 8, 0}, 12, 0x5},
+    // Pinstripe
+    {0x180, 0x60, {9, 11, 3, 9}, 8, 0xA},
+    // Roo
+    {0x40, 0x87, {8, 10, 10, 4}, 10, 0x7},
+    // Papu
+    {0x180, 0x87, {9, 11, 7, 11}, 9, 0x8},
+    // Komodo Joe
+    {0xA0, 0xAE, {4, 12, 12, 13}, 11, 0x9},
+    // Penta
+    {0xE0, 0xAE, {5, 13, 12, 14}, 13, 0x6},
+    // Fake Crash
+    {0x120, 0xAE, {6, 14, 13, 14}, 14, 0xB}};
+static struct CharacterSelectMeta mm_characterSelectMeta3P[0xF] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMeta3P") = {
+    // Crash
+    {0x20, 0x47, {12, 4, 0, 1}, 0, 0xFFFF},
+    // Cortex
+    {0x60, 0x47, {13, 5, 0, 2}, 1, 0xFFFF},
+    // Tiny
+    {0xA0, 0x47, {14, 6, 1, 3}, 2, 0xFFFF},
+    // Coco
+    {0xE0, 0x47, {14, 7, 2, 3}, 3, 0xFFFF},
+    // N. Gin
+    {0x20, 0x6E, {0, 8, 4, 5}, 4, 0xFFFF},
+    // Dingo
+    {0x60, 0x6E, {1, 9, 4, 6}, 5, 0xFFFF},
+    // Polar
+    {0xA0, 0x6E, {2, 10, 5, 7}, 6, 0xFFFF},
+    // Pura
+    {0xE0, 0x6E, {3, 11, 6, 7}, 7, 0xFFFF},
+    // N. Tropy
+    {0x20, 0x95, {4, 8, 8, 9}, 12, 0x5},
+    // Pinstripe
+    {0x60, 0x95, {5, 9, 8, 10}, 8, 0xA},
+    // Roo
+    {0xA0, 0x95, {6, 10, 9, 11}, 10, 0x7},
+    // Papu
+    {0xE0, 0x95, {7, 11, 10, 11}, 9, 0x8},
+    // Komodo Joe
+    {0x40, 0x20, {12, 1, 12, 13}, 11, 0x9},
+    // Penta
+    {0x80, 0x20, {13, 2, 12, 14}, 13, 0x6},
+    // Fake Crash
+    {0xC0, 0x20, {14, 3, 13, 14}, 14, 0xB}};
+static struct CharacterSelectMeta mm_characterSelectMeta4P[0xF] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMeta4P") = {
+    // Crash
+    {0x80, 0x47, {0, 4, 10, 1}, 0, 0xFFFF},
+    // Cortex
+    {0xC0, 0x47, {14, 5, 0, 2}, 1, 0xFFFF},
+    // Tiny
+    {0x100, 0x47, {14, 6, 1, 3}, 2, 0xFFFF},
+    // Coco
+    {0x140, 0x47, {3, 7, 2, 11}, 3, 0xFFFF},
+    // N. Gin
+    {0x80, 0x6E, {0, 4, 12, 5}, 4, 0xFFFF},
+    // Dingo
+    {0xC0, 0x6E, {1, 8, 4, 6}, 5, 0xFFFF},
+    // Polar
+    {0x100, 0x6E, {2, 9, 5, 7}, 6, 0xFFFF},
+    // Pura
+    {0x140, 0x6E, {3, 7, 6, 13}, 7, 0xFFFF},
+    // N. Tropy
+    {0xC0, 0x95, {5, 8, 8, 9}, 12, 0x5},
+    // Fake Crash
+    {0x100, 0x95, {6, 9, 8, 9}, 14, 0xB},
+    // Roo
+    {0x40, 0x47, {10, 12, 10, 0}, 10, 0x7},
+    // Papu
+    {0x180, 0x47, {11, 13, 3, 11}, 9, 0x8},
+    // Komodo Joe
+    {0x40, 0x6E, {10, 12, 12, 4}, 11, 0x9},
+    // Pinstripe
+    {0x180, 0x6E, {11, 13, 7, 13}, 8, 0xA},
+    // Penta
+    {0xE0, 0x20, {14, 1, 14, 14}, 13, 0x6}};
+static struct CharacterSelectMeta *mm_characterSelectMetaByLayout[6] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMetaByLayout") = {
+    &mm_characterSelectMeta1P2P[0], &mm_characterSelectMeta1P2P[0],        &mm_characterSelectMeta3P[0],
+    &mm_characterSelectMeta4P[0],   &mm_characterSelectMeta1P2PLimited[0], &mm_characterSelectMeta1P2PLimited[0]};
+s16 mm_characterMenuID[0x10] CTR_PSX_MATCH_SECTION(".data.mm_characterMenuID") = {
+    -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+};
+struct TransitionMeta mm_characterSelectTransition1P2P[0x15] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectTransition1P2P") = {
+    {0, 0xC8, 6, 0, 0}, {0, 0xC8, 5, 0, 0}, {0, 0xC8, 4, 0, 0}, {0, 0xC8, 3, 0, 0}, {0, 0xC8, 5, 0, 0}, {0, 0xC8, 4, 0, 0}, {0, 0xC8, 3, 0, 0},
+    {0, 0xC8, 2, 0, 0}, {0, 0xC8, 7, 0, 0}, {0, 0xC8, 1, 0, 0}, {0, 0xC8, 6, 0, 0}, {0, 0xC8, 0, 0, 0}, {0, 0xC8, 4, 0, 0}, {0, 0xC8, 3, 0, 0},
+    {0, 0xC8, 2, 0, 0}, {-512, 0, 0, 0, 0}, {512, 0, 3, 0, 0},  {512, 0, 1, 0, 0},  {512, 0, 7, 0, 0},  {512, 0, 5, 0, 0},  {0, 0, -1, 0, 0},
+};
+struct TransitionMeta mm_characterSelectTransition3P[0x15] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectTransition3P") = {
+    {-512, 0, 2, 0, 0}, {-512, 0, 3, 0, 0}, {-512, 0, 4, 0, 0}, {-512, 0, 5, 0, 0}, {-512, 0, 1, 0, 0}, {-512, 0, 2, 0, 0}, {-512, 0, 3, 0, 0},
+    {-512, 0, 4, 0, 0}, {-512, 0, 0, 0, 0}, {-512, 0, 1, 0, 0}, {-512, 0, 2, 0, 0}, {-512, 0, 3, 0, 0}, {-512, 0, 2, 0, 0}, {-512, 0, 3, 0, 0},
+    {-512, 0, 4, 0, 0}, {-512, 0, 0, 0, 0}, {512, 0, 5, 0, 0},  {512, 0, 3, 0, 0},  {512, 0, 1, 0, 0},  {512, 0, 5, 0, 0},  {0, 0, -1, 0, 0},
+};
+struct TransitionMeta mm_characterSelectTransition4P[0x15] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectTransition4P") = {
+    {-512, 0, 1, 0, 0}, {-512, 0, 2, 0, 0}, {-512, 0, 3, 0, 0}, {-512, 0, 4, 0, 0}, {-512, 0, 2, 0, 0}, {-512, 0, 3, 0, 0}, {-512, 0, 4, 0, 0},
+    {-512, 0, 5, 0, 0}, {-512, 0, 3, 0, 0}, {-512, 0, 4, 0, 0}, {-512, 0, 0, 0, 0}, {-512, 0, 5, 0, 0}, {-512, 0, 1, 0, 0}, {-512, 0, 6, 0, 0},
+    {-512, 0, 2, 0, 0}, {-512, 0, 0, 0, 0}, {512, 0, 3, 0, 0},  {512, 0, 1, 0, 0},  {512, 0, 7, 0, 0},  {512, 0, 5, 0, 0},  {0, 0, -1, 0, 0},
+};
+static struct TransitionMeta *mm_characterSelectTransitionByPlayerCount[4] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectTransitionByPlayerCount") = {
+    &mm_characterSelectTransition1P2P[0], &mm_characterSelectTransition1P2P[0], &mm_characterSelectTransition3P[0], &mm_characterSelectTransition4P[0]};
+SVec3 mm_characterSelectDriverPos CTR_PSX_MATCH_SECTION(".data.mm_characterSelectDriverPos") = {0, 0x28, 0xFA};
+SVec3 mm_characterSelectDriverRot CTR_PSX_MATCH_SECTION(".data.mm_char_driver_rot") = {0x800, 0, 0};
+static s16 mm_characterSelectMoveFrames CTR_PSX_MATCH_SECTION(".data.mm_char_driver_rot") = 4;
+static s16 mm_characterSelectSlideDistance CTR_PSX_MATCH_SECTION(".data.mm_characterSelectSlideDistance") = 0x8C;
+static char *mm_playerNumberStrings[4] CTR_PSX_MATCH_SECTION(".data.mm_playerNumberStrings") = {mm_playerNum1, mm_playerNum2, mm_playerNum3, mm_playerNum4};
+u8 mm_characterSelectFallback1[CHARACTER_SELECT_DIRECTION_COUNT] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectFallback1") = {2, 2, 1, 1};
+u8 mm_characterSelectFallback2[CHARACTER_SELECT_DIRECTION_COUNT] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectFallback2") = {3, 3, 0, 0};
+static Color mm_characterSelectOutlineColor CTR_PSX_MATCH_SECTION(".data.mm_characterSelectOutlineColor") = COLOR_CODE_PACKED_INIT(0);
+static Color mm_characterSelectNeutralColor CTR_PSX_MATCH_SECTION(".data.mm_characterSelectNeutralColor") = COLOR_CODE_PACKED_INIT(0x808080);
+static Color mm_characterSelectChosenColor CTR_PSX_MATCH_SECTION(".data.mm_characterSelectChosenColor") = COLOR_CODE_PACKED_INIT(0);
+static char mm_characterSelectBlueRectColors[0x18] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectBlueRectColors") = {
+    0x1b, 0x6a, 0xcb, 0x00, 0x9b, 0xd2, 0xf2, 0x40, 0xb7, 0xe1, 0xed, 0x43, 0x65, 0x4b, 0x03, 0x46, 0xa6, 0x83, 0x23, 0x50, 0xdf, 0xc8, 0x95, 0x64};
+s16 mm_characterSelectWindowHeight CTR_PSX_MATCH_SECTION(".data.mm_characterSelectWindowHeight") = 0;
+s16 mm_characterSelectExitsForward CTR_PSX_MATCH_SECTION(".data.mm_characterSelectExitsForward") = 0;
+s16 mm_characterSelectMoveDir[4] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMoveDir") = {0};
+s16 mm_characterSelectDesiredIDs[4] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectDesiredIDs") = {0};
+s16 mm_characterSelectCurrentIDs[4] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectCurrentIDs") = {0};
+s16 mm_characterSelectAngle[4] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectAngle") = {0};
+SVec2 *mm_activeCharacterSelectWindowPos CTR_PSX_MATCH_SECTION(".data.mm_activeCharacterSelectWindowPos") = NULL;
+s16 mm_characterSelectLayoutIndex CTR_PSX_MATCH_SECTION(".data.mm_characterSelectLayoutIndex") = 0;
+struct CharacterSelectMeta *mm_activeCharacterSelectMeta CTR_PSX_MATCH_SECTION(".data.mm_activeCharacterSelectMeta") = NULL;
+s16 mm_characterSelectMenuState CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMenuState") = ENTERING_MENU;
+s16 mm_characterSelectMoveTimers[4] CTR_PSX_MATCH_SECTION(".data.mm_characterSelectMoveTimers") = {0};
+b16 mm_characterSelectRosterExpanded CTR_PSX_MATCH_SECTION(".data.mm_characterSelectRosterExpanded") = 0;
+u16 mm_characterSelectWindowWidth CTR_PSX_MATCH_SECTION(".data.mm_characterSelectWindowWidth") = 0;
+s16 mm_characterSelectNameTextY CTR_PSX_MATCH_SECTION(".data.mm_characterSelectNameTextY") = 0;
+struct TransitionMeta *mm_characterSelectTransitionMeta CTR_PSX_MATCH_SECTION(".data.mm_characterSelectTransitionMeta") = NULL;
+s16 mm_characterSelectTransitionFrame CTR_PSX_MATCH_SECTION(".data.mm_characterSelectTransitionFrame") = 0;
+
+
 enum
 {
 	MM_CHARACTER_SELECT_SCREEN_W = 0x200,
@@ -175,8 +394,8 @@ s32 MM_Characters_GetNextDriver(s32 direction, s16 characterID)
 
 	characterIndex = (s16)characterID;
 	directionIndex = (s16)direction;
-	nextIcon = *(u8 *)(directionIndex + &MM_ACTIVE_CHARACTER_SELECT_META[characterIndex].nextIconByDirection[0]);
-	unlocked = MM_ACTIVE_CHARACTER_SELECT_META[(s32)nextIcon].unlockFlags;
+	nextIcon = *(u8 *)(directionIndex + &mm_activeCharacterSelectMeta[characterIndex].nextIconByDirection[0]);
+	unlocked = mm_activeCharacterSelectMeta[(s32)nextIcon].unlockFlags;
 
 	if (
 	    // if desired driver is not unlocked by default
@@ -302,16 +521,16 @@ void MM_Characters_DrawWindows(b32 showDrivers)
 	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, RETAIL_CHARACTER_METADATA_ASM_NAME);
 	CTR_PSX_ADD_SYMBOL_LOW(characterMetadata, dataPointer, RETAIL_CHARACTER_METADATA_ASM_NAME, MetaDataCharacters);
 	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_CHARACTER_SELECT_DESIRED_IDS_ASM_NAME);
-	CTR_PSX_ADD_SYMBOL_LOW(desiredCharacterIDs, dataPointer, MM_CHARACTER_SELECT_DESIRED_IDS_ASM_NAME, MM_CHARACTER_SELECT_DESIRED_IDS);
+	CTR_PSX_ADD_SYMBOL_LOW(desiredCharacterIDs, dataPointer, MM_CHARACTER_SELECT_DESIRED_IDS_ASM_NAME, mm_characterSelectDesiredIDs);
 
 LAB_Characters_DrawWindows_Loop:
 	playerWindowIndex = playerIndex;
 	pushBufferOffset = playerWindowIndex * sizeof(*pb) + offsetof(struct GameTracker, pushBuffer);
 	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_ACTIVE_CHARACTER_SELECT_WINDOW_POS_ASM_NAME);
 	transitionOffsetOrPointer = playerWindowIndex * sizeof(*windowPos);
-	CTR_PSX_LOAD_WORD_FROM_PAGE(windowPos, dataPointer, MM_ACTIVE_CHARACTER_SELECT_WINDOW_POS_ASM_NAME, MM_ACTIVE_CHARACTER_SELECT_WINDOW_POS);
+	CTR_PSX_LOAD_WORD_FROM_PAGE(windowPos, dataPointer, MM_ACTIVE_CHARACTER_SELECT_WINDOW_POS_ASM_NAME, mm_activeCharacterSelectWindowPos);
 	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_CHARACTER_SELECT_TRANSITION_META_ASM_NAME);
-	CTR_PSX_LOAD_WORD_FROM_PAGE(dataPointer, dataPointer, MM_CHARACTER_SELECT_TRANSITION_META_ASM_NAME, (u32)MM_CHARACTER_SELECT_TRANSITION_META);
+	CTR_PSX_LOAD_WORD_FROM_PAGE(dataPointer, dataPointer, MM_CHARACTER_SELECT_TRANSITION_META_ASM_NAME, (u32)mm_characterSelectTransitionMeta);
 	CTR_PSX_LOAD_WORD_FROM_PAGE(gameTrackerPage, gameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME, (u32)GAME_TRACKER);
 	windowPos = (SVec2 *)(transitionOffsetOrPointer + (u32)windowPos);
 	transitionOffsetOrPointer += playerWindowIndex;
@@ -321,8 +540,8 @@ LAB_Characters_DrawWindows_Loop:
 	pb = (struct PushBuffer *)(gameTrackerPage + pushBufferOffset);
 	pb->rect.x = windowPos->x + ((struct TransitionMeta *)transitionOffsetOrPointer)->currX;
 	pb->rect.y = windowPos->y + ((struct TransitionMeta *)transitionOffsetOrPointer)->currY;
-	pb->rect.w = MM_CHARACTER_SELECT_WINDOW_WIDTH;
-	pb->rect.h = MM_CHARACTER_SELECT_WINDOW_HEIGHT;
+	pb->rect.w = mm_characterSelectWindowWidth;
+	pb->rect.h = mm_characterSelectWindowHeight;
 
 	// negative StartX
 	if ((s16)pb->rect.x < 0)
@@ -459,7 +678,7 @@ LAB_Characters_DrawWindows_Loop:
 
 	CTR_PSX_CLOBBER("$2");
 	CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_CHARACTER_SELECT_CURRENT_IDS_ASM_NAME);
-	CTR_PSX_ADD_SYMBOL_LOW(dataPointer, dataPointer, MM_CHARACTER_SELECT_CURRENT_IDS_ASM_NAME, (u32)MM_CHARACTER_SELECT_CURRENT_IDS);
+	CTR_PSX_ADD_SYMBOL_LOW(dataPointer, dataPointer, MM_CHARACTER_SELECT_CURRENT_IDS_ASM_NAME, (u32)mm_characterSelectCurrentIDs);
 	currCharacterID = (s16 *)(indexOrSlideFactor * sizeof(*currCharacterID) + dataPointer);
 
 	driverInst->animFrame = 0;
@@ -476,15 +695,15 @@ LAB_Characters_DrawWindows_Loop:
 	// Set position of player
 	CTR_PSX_CLOBBER("$3");
 	CTR_PSX_LOAD_SYMBOL_PAGE(transitionOffsetOrPointer, MM_CHARACTER_SELECT_DRIVER_POS_ASM_NAME);
-	dataPointer = CTR_PSX_PAGE_LVALUE(s16, transitionOffsetOrPointer, MM_CHARACTER_SELECT_DRIVER_POS_PAGE_OFFSET, MM_CHARACTER_SELECT_DRIVER_POS.x);
-	CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, transitionOffsetOrPointer, MM_CHARACTER_SELECT_DRIVER_POS_ASM_NAME, (u32)&MM_CHARACTER_SELECT_DRIVER_POS);
+	dataPointer = CTR_PSX_PAGE_LVALUE(s16, transitionOffsetOrPointer, MM_CHARACTER_SELECT_DRIVER_POS_PAGE_OFFSET, mm_characterSelectDriverPos.x);
+	CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, transitionOffsetOrPointer, MM_CHARACTER_SELECT_DRIVER_POS_ASM_NAME, (u32)&mm_characterSelectDriverPos);
 	driverInst->matrix.t[0] = dataPointer;
 	dataPointer = ((s16 *)transitionOffsetOrPointer)[1];
 	driverInst->matrix.t[1] = dataPointer;
 	dataPointer = ((s16 *)transitionOffsetOrPointer)[2];
 	driverInst->matrix.t[2] = dataPointer;
 
-	moveTimer = &MM_CHARACTER_SELECT_MOVE_TIMERS[indexOrSlideFactor];
+	moveTimer = &mm_characterSelectMoveTimers[indexOrSlideFactor];
 
 	// if transition between players
 	if (*moveTimer != 0)
@@ -494,7 +713,7 @@ LAB_Characters_DrawWindows_Loop:
 		// get timer
 		nextMoveTimer = *moveTimer + -1;
 		*moveTimer = nextMoveTimer;
-		moveFrames = MM_CHARACTER_SELECT_MOVE_FRAMES;
+		moveFrames = mm_characterSelectMoveFrames;
 
 		// if timer is before midpoint
 		if ((int)nextMoveTimer < (int)moveFrames)
@@ -505,10 +724,10 @@ LAB_Characters_DrawWindows_Loop:
 			*currCharacterID = desiredCharacterIDs[indexOrSlideFactor];
 			moveFrameScale = RaceFlag_MoveModels((int)nextMoveTimer, (int)moveFrames);
 
-			transitionOffsetOrPointer = (s16)MM_CHARACTER_SELECT_SLIDE_DISTANCE;
+			transitionOffsetOrPointer = (s16)mm_characterSelectSlideDistance;
 			slideProduct = moveFrameScale * (s32)transitionOffsetOrPointer;
 			CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_CHARACTER_SELECT_MOVE_DIR_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW(dataPointer, dataPointer, MM_CHARACTER_SELECT_MOVE_DIR_ASM_NAME, (u32)MM_CHARACTER_SELECT_MOVE_DIR);
+			CTR_PSX_ADD_SYMBOL_LOW(dataPointer, dataPointer, MM_CHARACTER_SELECT_MOVE_DIR_ASM_NAME, (u32)mm_characterSelectMoveDir);
 			dataPointer = (indexOrSlideFactor * (s32)sizeof(s16)) + dataPointer;
 			dataPointer = *(s16 *)dataPointer;
 			CTR_PSX_OBSERVE_VALUE(slideProduct);
@@ -527,11 +746,11 @@ LAB_Characters_DrawWindows_Loop:
 			moveFrameScale = RaceFlag_MoveModels((int)nextMoveTimer - (int)moveFrames, (int)moveFrames);
 
 			moveFactor = MM_CHARACTER_SELECT_MODEL_MOVE_FP;
-			transitionOffsetOrPointer = (s16)MM_CHARACTER_SELECT_SLIDE_DISTANCE;
+			transitionOffsetOrPointer = (s16)mm_characterSelectSlideDistance;
 			moveFactor -= moveFrameScale;
 			slideProduct = moveFactor * (s32)transitionOffsetOrPointer;
 			CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_CHARACTER_SELECT_MOVE_DIR_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW(dataPointer, dataPointer, MM_CHARACTER_SELECT_MOVE_DIR_ASM_NAME, (u32)MM_CHARACTER_SELECT_MOVE_DIR);
+			CTR_PSX_ADD_SYMBOL_LOW(dataPointer, dataPointer, MM_CHARACTER_SELECT_MOVE_DIR_ASM_NAME, (u32)mm_characterSelectMoveDir);
 			dataPointer = (indexOrSlideFactor * (s32)sizeof(s16)) + dataPointer;
 			CTR_PSX_OBSERVE_VALUE(slideProduct);
 			transitionOffsetOrPointer = *(s16 *)dataPointer;
@@ -549,7 +768,7 @@ LAB_Characters_DrawWindows_Loop:
 		// compare to character ID
 		if (*currCharacterID != g_characterIDs[indexOrSlideFactor])
 		{
-			*moveTimer = MM_CHARACTER_SELECT_MOVE_FRAMES * 2;
+			*moveTimer = mm_characterSelectMoveFrames * 2;
 			desiredCharacterIDs[indexOrSlideFactor] = g_characterIDs[indexOrSlideFactor];
 		}
 	}
@@ -560,14 +779,14 @@ LAB_Characters_DrawWindows_Loop:
 
 		// driver rotation
 		CTR_PSX_LOAD_SYMBOL_PAGE(dataPointer, MM_CHARACTER_SELECT_DRIVER_ROT_ASM_NAME);
-		CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, dataPointer, MM_CHARACTER_SELECT_DRIVER_ROT_ASM_NAME, (u32)&MM_CHARACTER_SELECT_DRIVER_ROT);
-		dataPointer = CTR_PSX_PAGE_LVALUE(u16, dataPointer, MM_CHARACTER_SELECT_DRIVER_ROT_PAGE_OFFSET, (u16)MM_CHARACTER_SELECT_DRIVER_ROT.x);
+		CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, dataPointer, MM_CHARACTER_SELECT_DRIVER_ROT_ASM_NAME, (u32)&mm_characterSelectDriverRot);
+		dataPointer = CTR_PSX_PAGE_LVALUE(u16, dataPointer, MM_CHARACTER_SELECT_DRIVER_ROT_PAGE_OFFSET, (u16)mm_characterSelectDriverRot.x);
 		rotationY = ((u16 *)transitionOffsetOrPointer)[1];
 		transitionOffsetOrPointer = ((u16 *)transitionOffsetOrPointer)[2];
 		driverMatrix = &driverInst->matrix;
 		rot.z = transitionOffsetOrPointer;
 		CTR_PSX_LOAD_SYMBOL_PAGE(transitionOffsetOrPointer, MM_CHARACTER_SELECT_ANGLE_ASM_NAME);
-		CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, transitionOffsetOrPointer, MM_CHARACTER_SELECT_ANGLE_ASM_NAME, (u32)MM_CHARACTER_SELECT_ANGLE);
+		CTR_PSX_ADD_SYMBOL_LOW(transitionOffsetOrPointer, transitionOffsetOrPointer, MM_CHARACTER_SELECT_ANGLE_ASM_NAME, (u32)mm_characterSelectAngle);
 		rot.x = dataPointer;
 		rot.y = rotationY;
 		dataPointer = ((u16 *)transitionOffsetOrPointer)[playerIndex];
@@ -600,12 +819,12 @@ void MM_Characters_SetMenuLayout(void)
 	expandRoster = false;
 	iconIndex = MM_CHARACTER_SELECT_EXPANSION_ICON_FIRST;
 	progress = &gameSave.progress;
-	meta1P2P = MM_CHARACTER_SELECT_META_1P2P;
+	meta1P2P = mm_characterSelectMeta1P2P;
 
 	layoutIndex = GAME_TRACKER->numPlyrNextGame - 1;
 
 	// By default, draw "Select character" in 3P menu
-	MM_CHARACTER_SELECT_ROSTER_EXPANDED = false;
+	mm_characterSelectRosterExpanded = false;
 
 	// Loop through bottom characters,
 	// if any are unlocked, use expanded
@@ -617,7 +836,7 @@ void MM_Characters_SetMenuLayout(void)
 		if ((unlockWord[1] >> (unlocked & 0x1f)) & 1)
 		{
 			expandRoster = true;
-			MM_CHARACTER_SELECT_ROSTER_EXPANDED = true;
+			mm_characterSelectRosterExpanded = true;
 		}
 	}
 
@@ -632,18 +851,18 @@ void MM_Characters_SetMenuLayout(void)
 		layoutIndex += MM_CHARACTER_SELECT_LIMITED_LAYOUT_OFFSET;
 	}
 
-	MM_CHARACTER_SELECT_LAYOUT_INDEX = layoutIndex;
+	mm_characterSelectLayoutIndex = layoutIndex;
 
-	MM_ACTIVE_CHARACTER_SELECT_WINDOW_POS = MM_CHARACTER_SELECT_WINDOW_POS_BY_LAYOUT[layoutIndex];
-	MM_ACTIVE_CHARACTER_SELECT_META = MM_CHARACTER_SELECT_META_BY_LAYOUT[layoutIndex];
+	mm_activeCharacterSelectWindowPos = mm_characterSelectWindowPosByLayout[layoutIndex];
+	mm_activeCharacterSelectMeta = mm_characterSelectMetaByLayout[layoutIndex];
 
-	MM_CHARACTER_SELECT_WINDOW_WIDTH = MM_CHARACTER_SELECT_LAYOUT_WINDOW_W[layoutIndex];
-	MM_CHARACTER_SELECT_WINDOW_HEIGHT = MM_CHARACTER_SELECT_LAYOUT_WINDOW_H[layoutIndex];
-	MM_CHARACTER_SELECT_NAME_TEXT_Y = MM_CHARACTER_SELECT_LAYOUT_TEXT_Y[layoutIndex];
-	MM_CHARACTER_SELECT_DRIVER_POS.y = MM_CHARACTER_SELECT_LAYOUT_DRIVER_POS_Y[layoutIndex];
-	MM_CHARACTER_SELECT_DRIVER_POS.z = MM_CHARACTER_SELECT_LAYOUT_DRIVER_POS_Z[layoutIndex];
+	mm_characterSelectWindowWidth = mm_characterSelectLayoutWindowW[layoutIndex];
+	mm_characterSelectWindowHeight = mm_characterSelectLayoutWindowH[layoutIndex];
+	mm_characterSelectNameTextY = mm_characterSelectLayoutTextY[layoutIndex];
+	mm_characterSelectDriverPos.y = mm_characterSelectLayoutDriverPosY[layoutIndex];
+	mm_characterSelectDriverPos.z = mm_characterSelectLayoutDriverPosZ[layoutIndex];
 
-	MM_CHARACTER_SELECT_TRANSITION_META = MM_CHARACTER_SELECT_TRANSITION_BY_PLAYER_COUNT[GAME_TRACKER->numPlyrNextGame - 1];
+	mm_characterSelectTransitionMeta = mm_characterSelectTransitionByPlayerCount[GAME_TRACKER->numPlyrNextGame - 1];
 }
 void MM_Characters_BackupIDs(void)
 {
@@ -731,8 +950,8 @@ void MM_Characters_RestoreIDs(void)
 
 	// erase select bits
 	characterSelectFlags = 0;
-	MM_CHARACTER_SELECT_TRANSITION_FRAME = MM_CHARACTER_SELECT_TRANSITION_FRAMES;
-	MM_CHARACTER_SELECT_MENU_STATE = ENTERING_MENU;
+	mm_characterSelectTransitionFrame = MM_CHARACTER_SELECT_TRANSITION_FRAMES;
+	mm_characterSelectMenuState = ENTERING_MENU;
 
 	// This uses 80086e84, which controls character IDs
 	for (driverIndex = 0; driverIndex < MM_CHARACTER_SELECT_DEFAULT_DRIVER_COUNT; driverIndex++)
@@ -751,7 +970,7 @@ void MM_Characters_RestoreIDs(void)
 		// Basically sets them to 0, 1, 2, 3, 4... up to 0xE,
 		// setting Oxide's manually to 0xF is needed to make his icon appear
 
-		MM_CHARACTER_MENU_ID[(s32)MM_ACTIVE_CHARACTER_SELECT_META[iconIndex].characterID] = iconIndex;
+		mm_characterMenuID[(s32)mm_activeCharacterSelectMeta[iconIndex].characterID] = iconIndex;
 	}
 
 	{
@@ -770,7 +989,7 @@ void MM_Characters_RestoreIDs(void)
 		if (gGT->numPlyrNextGame != 0)
 		{
 			characterIDs = g_characterIDs;
-			activeMeta = MM_ACTIVE_CHARACTER_SELECT_META;
+			activeMeta = mm_activeCharacterSelectMeta;
 			unlockAlways = MM_CHARACTER_UNLOCK_ALWAYS;
 			CTR_PSX_LOAD_SYMBOL_PAGE(progressPage, RETAIL_GAME_SAVE_ASM_NAME);
 			CTR_PSX_ADD_SYMBOL_LOW(progress, progressPage, RETAIL_GAME_SAVE_ASM_NAME, &gameSave.progress);
@@ -810,16 +1029,16 @@ void MM_Characters_RestoreIDs(void)
 
 		// set name string ID to the character ID of each player.
 		// The string will only draw if both these variables match
-		characterID = MM_CHARACTER_SELECT_DESIRED_IDS[playerIndex] = (MM_CHARACTER_SELECT_CURRENT_IDS[playerIndex] = g_characterIDs[playerIndex]);
+		characterID = mm_characterSelectDesiredIDs[playerIndex] = (mm_characterSelectCurrentIDs[playerIndex] = g_characterIDs[playerIndex]);
 #ifdef CTR_NATIVE
 		(void)characterID;
 #endif
 
 		// something to do with transitioning between icons
-		MM_CHARACTER_SELECT_MOVE_TIMERS[playerIndex] = 0;
+		mm_characterSelectMoveTimers[playerIndex] = 0;
 
 		// rotation of each driver, 90 degrees difference
-		MM_CHARACTER_SELECT_ANGLE[playerIndex] = (playerIndex * MM_CHARACTER_SELECT_ANGLE_STEP) + MM_CHARACTER_SELECT_ANGLE_OFFSET;
+		mm_characterSelectAngle[playerIndex] = (playerIndex * MM_CHARACTER_SELECT_ANGLE_STEP) + MM_CHARACTER_SELECT_ANGLE_OFFSET;
 	}
 
 	MM_Characters_DrawWindows(0);
@@ -866,23 +1085,23 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 
 	for (playerIndex = 0; playerIndex < MM_CHARACTER_SELECT_MAX_PLAYERS; playerIndex++)
 	{
-		iconPerPlayer[playerIndex] = MM_CHARACTER_MENU_ID[g_characterIDs[playerIndex]];
+		iconPerPlayer[playerIndex] = mm_characterMenuID[g_characterIDs[playerIndex]];
 	}
 
-	switch (MM_CHARACTER_SELECT_MENU_STATE)
+	switch (mm_characterSelectMenuState)
 	{
 	case ENTERING_MENU:
-		MM_TransitionInOut(MM_CHARACTER_SELECT_TRANSITION_META, (int)MM_CHARACTER_SELECT_TRANSITION_FRAME, MM_CHARACTER_SELECT_TRANSITION_STEP);
+		MM_TransitionInOut(mm_characterSelectTransitionMeta, (int)mm_characterSelectTransitionFrame, MM_CHARACTER_SELECT_TRANSITION_STEP);
 		MM_Characters_SetMenuLayout();
 		MM_Characters_DrawWindows(1);
 
-		if (MM_CHARACTER_SELECT_TRANSITION_FRAME != 0)
+		if (mm_characterSelectTransitionFrame != 0)
 		{
-			MM_CHARACTER_SELECT_TRANSITION_FRAME--;
+			mm_characterSelectTransitionFrame--;
 		}
 		else
 		{
-			MM_CHARACTER_SELECT_MENU_STATE = IN_MENU;
+			mm_characterSelectMenuState = IN_MENU;
 		}
 		break;
 
@@ -892,35 +1111,35 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 		break;
 
 	case EXITING_MENU:
-		MM_TransitionInOut(MM_CHARACTER_SELECT_TRANSITION_META, (int)MM_CHARACTER_SELECT_TRANSITION_FRAME, MM_CHARACTER_SELECT_TRANSITION_STEP);
+		MM_TransitionInOut(mm_characterSelectTransitionMeta, (int)mm_characterSelectTransitionFrame, MM_CHARACTER_SELECT_TRANSITION_STEP);
 		MM_Characters_SetMenuLayout();
 		MM_Characters_DrawWindows(1);
 
 		// increase frame
-		MM_CHARACTER_SELECT_TRANSITION_FRAME++;
+		mm_characterSelectTransitionFrame++;
 
 		// if more than 12 frames
-		if (MM_CHARACTER_SELECT_TRANSITION_FRAME > MM_CHARACTER_SELECT_TRANSITION_FRAMES)
+		if (mm_characterSelectTransitionFrame > MM_CHARACTER_SELECT_TRANSITION_FRAMES)
 		{
 			// Make a backup of the characters
 			// you selected in character selection screen
 			MM_Characters_BackupIDs();
 
 			// if advancing to cup or track selection
-			if (MM_CHARACTER_SELECT_EXITS_FORWARD != 0)
+			if (mm_characterSelectExitsForward != 0)
 			{
 				MM_Characters_HideDrivers();
 
 				// if you are in a cup
 				if ((GAME_TRACKER->gameMode2 & CUP_ANY_KIND) != 0)
 				{
-					ptrDesiredMenu = &MM_MENU_CUP_SELECT;
+					ptrDesiredMenu = &mm_menuCupSelect;
 					MM_CupSelect_Init();
 					return;
 				}
 
 				// if going to track selection
-				ptrDesiredMenu = &MM_MENU_TRACK_SELECT;
+				ptrDesiredMenu = &mm_menuTrackSelect;
 				MM_TrackSelect_Init();
 				return;
 			}
@@ -936,7 +1155,7 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 		break;
 	}
 
-	switch (MM_CHARACTER_SELECT_LAYOUT_INDEX)
+	switch (mm_characterSelectLayoutIndex)
 	{
 	case MM_CHARACTER_SELECT_LAYOUT_1P:
 	case MM_CHARACTER_SELECT_LAYOUT_2P:
@@ -946,18 +1165,18 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 	case MM_CHARACTER_SELECT_LAYOUT_3P:
 
 		// If you have a lot of characters unlocked, do not draw SELECT CHARACTER
-		if (MM_CHARACTER_SELECT_ROSTER_EXPANDED)
+		if (mm_characterSelectRosterExpanded)
 		{
 			goto dontDrawSelectCharacter;
 		}
 
 		DecalFont_DrawLine(lngStrings[LNG_SELECT_CHARACTER_SELECT],
-		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currX + MM_CHARACTER_SELECT_3P_TITLE_X,
-		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currY + MM_CHARACTER_SELECT_3P_SELECT_Y, FONT_BIG,
+		                   mm_characterSelectTransitionMeta[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currX + MM_CHARACTER_SELECT_3P_TITLE_X,
+		                   mm_characterSelectTransitionMeta[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currY + MM_CHARACTER_SELECT_3P_SELECT_Y, FONT_BIG,
 		                   (JUSTIFY_CENTER | ORANGE));
 		DecalFont_DrawLine(lngStrings[LNG_CHARACTER],
-		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currX + MM_CHARACTER_SELECT_3P_TITLE_X,
-		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currY + MM_CHARACTER_SELECT_3P_CHARACTER_Y, FONT_BIG,
+		                   mm_characterSelectTransitionMeta[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currX + MM_CHARACTER_SELECT_3P_TITLE_X,
+		                   mm_characterSelectTransitionMeta[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currY + MM_CHARACTER_SELECT_3P_CHARACTER_Y, FONT_BIG,
 		                   (JUSTIFY_CENTER | ORANGE));
 		break;
 
@@ -971,12 +1190,12 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 		}
 
 		DecalFont_DrawLine(lngStrings[LNG_SELECT_CHARACTER_SELECT],
-		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currX + MM_CHARACTER_SELECT_4P_TITLE_X,
-		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currY + MM_CHARACTER_SELECT_4P_SELECT_Y,
-		                   FONT_CREDITS, (JUSTIFY_CENTER | ORANGE));
+		                   mm_characterSelectTransitionMeta[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currX + MM_CHARACTER_SELECT_4P_TITLE_X,
+		                   mm_characterSelectTransitionMeta[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currY + MM_CHARACTER_SELECT_4P_SELECT_Y, FONT_CREDITS,
+		                   (JUSTIFY_CENTER | ORANGE));
 		DecalFont_DrawLine(lngStrings[LNG_CHARACTER],
-		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currX + MM_CHARACTER_SELECT_4P_TITLE_X,
-		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currY + MM_CHARACTER_SELECT_4P_CHARACTER_Y,
+		                   mm_characterSelectTransitionMeta[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currX + MM_CHARACTER_SELECT_4P_TITLE_X,
+		                   mm_characterSelectTransitionMeta[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currY + MM_CHARACTER_SELECT_4P_CHARACTER_Y,
 		                   FONT_CREDITS, (JUSTIFY_CENTER | ORANGE));
 		break;
 
@@ -985,9 +1204,9 @@ void MM_Characters_MenuProc(struct RectMenu *unused)
 	case MM_CHARACTER_SELECT_LAYOUT_1P_LIMITED:
 	case MM_CHARACTER_SELECT_LAYOUT_2P_LIMITED:
 		DecalFont_DrawLine(lngStrings[LNG_SELECT_CHARACTER],
-		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currX + MM_CHARACTER_SELECT_LIMITED_TITLE_X,
-		                   MM_CHARACTER_SELECT_TRANSITION_META[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currY + MM_CHARACTER_SELECT_LIMITED_TITLE_Y,
-		                   FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+		                   mm_characterSelectTransitionMeta[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currX + MM_CHARACTER_SELECT_LIMITED_TITLE_X,
+		                   mm_characterSelectTransitionMeta[MM_CHARACTER_SELECT_TITLE_TRANSITION_INDEX].currY + MM_CHARACTER_SELECT_LIMITED_TITLE_Y, FONT_BIG,
+		                   (JUSTIFY_CENTER | ORANGE));
 		break;
 
 	default:
@@ -1023,9 +1242,9 @@ dontDrawSelectCharacter:
 		navigationIconBase = iconPerPlayer;
 		MM_Characters_AnimateColors((u8 *)&playerColor, playerIndex, (int)(s16)(characterSelectFlags & (u16)(1 << playerIndex)));
 
-		preInputCharacterMeta = &MM_ACTIVE_CHARACTER_SELECT_META[(s16)candidateIcon];
+		preInputCharacterMeta = &mm_activeCharacterSelectMeta[(s16)candidateIcon];
 
-		if ((MM_CHARACTER_SELECT_MENU_STATE == IN_MENU) &&
+		if ((mm_characterSelectMenuState == IN_MENU) &&
 		    // If you press the D-Pad, or Cross, Square, Triangle, Circle
 		    (((button = buttonTapPerPlayer[playerIndex]) & (MM_CHARACTER_SELECT_INPUT_DPAD | MM_CHARACTER_SELECT_INPUT_MENU)) != 0))
 		{
@@ -1060,22 +1279,22 @@ dontDrawSelectCharacter:
 					if ((button & BTN_UP) != 0)
 					{
 						inputDirection = CHARACTER_SELECT_DIR_UP;
-						MM_CHARACTER_SELECT_MOVE_DIR[playerIndex] = MM_CHARACTER_SELECT_MODEL_MOVE_PREV;
+						mm_characterSelectMoveDir[playerIndex] = MM_CHARACTER_SELECT_MODEL_MOVE_PREV;
 					}
 					else if ((button & BTN_DOWN) != 0)
 					{
 						inputDirection = CHARACTER_SELECT_DIR_DOWN;
-						MM_CHARACTER_SELECT_MOVE_DIR[playerIndex] = MM_CHARACTER_SELECT_MODEL_MOVE_NEXT;
+						mm_characterSelectMoveDir[playerIndex] = MM_CHARACTER_SELECT_MODEL_MOVE_NEXT;
 					}
 					else if ((button & BTN_LEFT) != 0)
 					{
 						inputDirection = CHARACTER_SELECT_DIR_LEFT;
-						MM_CHARACTER_SELECT_MOVE_DIR[playerIndex] = MM_CHARACTER_SELECT_MODEL_MOVE_PREV;
+						mm_characterSelectMoveDir[playerIndex] = MM_CHARACTER_SELECT_MODEL_MOVE_PREV;
 					}
 					else
 					{
 						inputDirection = CHARACTER_SELECT_DIR_RIGHT;
-						MM_CHARACTER_SELECT_MOVE_DIR[playerIndex] = MM_CHARACTER_SELECT_MODEL_MOVE_NEXT;
+						mm_characterSelectMoveDir[playerIndex] = MM_CHARACTER_SELECT_MODEL_MOVE_NEXT;
 					}
 
 					collisionPlayerIndexStart = 0;
@@ -1094,7 +1313,7 @@ dontDrawSelectCharacter:
 						{
 							hitNavigationDeadEnd = 1;
 							stepIcon = (s16)MM_Characters_GetNextDriver(direction, *playerIconPtr);
-							candidateIcon = MM_Characters_GetNextDriver(MM_CHARACTER_SELECT_FALLBACK_1[direction], stepIcon);
+							candidateIcon = MM_Characters_GetNextDriver(mm_characterSelectFallback1[direction], stepIcon);
 
 							if (((s16)candidateIcon == alternateIcon) || (stepIcon == alternateIcon) || (stepIcon == (s16)candidateIcon) ||
 							    ((navigationCandidateInvalid = MM_Characters_boolIsInvalid(navigationIconBase, candidateIcon, navigationPlayerIndex)),
@@ -1112,7 +1331,7 @@ dontDrawSelectCharacter:
 								     ((u32)navigationCandidateInvalid << 16) != 0))
 								{
 									stepIcon = (s16)MM_Characters_GetNextDriver(direction, *playerIconPtr);
-									candidateIcon = MM_Characters_GetNextDriver(MM_CHARACTER_SELECT_FALLBACK_2[direction], stepIcon);
+									candidateIcon = MM_Characters_GetNextDriver(mm_characterSelectFallback2[direction], stepIcon);
 
 									if (((s16)candidateIcon == (s16)previousCandidateIcon) || (stepIcon == (s16)previousCandidateIcon) ||
 									    (stepIcon == (s16)candidateIcon) ||
@@ -1230,8 +1449,8 @@ dontDrawSelectCharacter:
 					if ((u32)(int)(s16)characterSelectFlags == selectedPlayerMask)
 					{
 						// exit toward cup or track selection
-						MM_CHARACTER_SELECT_EXITS_FORWARD = 1;
-						MM_CHARACTER_SELECT_MENU_STATE = EXITING_MENU;
+						mm_characterSelectExitsForward = 1;
+						mm_characterSelectMenuState = EXITING_MENU;
 					}
 				}
 
@@ -1243,8 +1462,8 @@ dontDrawSelectCharacter:
 				    ((buttonTapPerPlayer[0] & MM_CHARACTER_SELECT_INPUT_BACK) != 0))
 				{
 					// return to main menu
-					MM_CHARACTER_SELECT_EXITS_FORWARD = 0;
-					MM_CHARACTER_SELECT_MENU_STATE = EXITING_MENU;
+					mm_characterSelectExitsForward = 0;
+					mm_characterSelectMenuState = EXITING_MENU;
 
 					// Play sound
 					OtherFX_Play(2, 1);
@@ -1268,7 +1487,7 @@ dontDrawSelectCharacter:
 		iconPerPlayer[playerIndex] = candidateIcon;
 
 		// transition of each icon
-		currentIconTransitionBase = MM_CHARACTER_SELECT_TRANSITION_META;
+		currentIconTransitionBase = mm_characterSelectTransitionMeta;
 		currentIconTransitionOffset = candidateIconIndex * sizeof(*currentIconTransition);
 		currentIconTransition = (struct TransitionMeta *)(currentIconTransitionOffset + (u32)currentIconTransitionBase);
 
@@ -1289,13 +1508,13 @@ dontDrawSelectCharacter:
 		{
 			// draw string
 			// "1", "2", "3", "4", above the character icon
-			DecalFont_DrawLine(MM_PLAYER_NUMBER_STRINGS[playerIndex], currentIconTransition->currX + (u32)preInputCharacterMeta->posX - 6,
+			DecalFont_DrawLine(mm_playerNumberStrings[playerIndex], currentIconTransition->currX + (u32)preInputCharacterMeta->posX - 6,
 			                   currentIconTransition->currY + (u32)preInputCharacterMeta->posY - 3, FONT_BIG, WHITE);
 			outlineColor = &playerColor;
 		}
 		else
 		{
-			outlineColor = &MM_CHARACTER_SELECT_OUTLINE_COLOR;
+			outlineColor = &mm_characterSelectOutlineColor;
 		}
 
 		MM_CHARACTERS_LOAD_OUTLINE_GAME_TRACKER(outlineGameTrackerPage);
@@ -1308,7 +1527,7 @@ outerPlayerLoopComplete:
 	MM_Characters_PreventOverlap();
 
 	{
-		preInputCharacterMeta = MM_ACTIVE_CHARACTER_SELECT_META;
+		preInputCharacterMeta = mm_activeCharacterSelectMeta;
 		iconMetaTail = &preInputCharacterMeta->posY;
 
 		// loop through character icons
@@ -1335,7 +1554,7 @@ outerPlayerLoopComplete:
 				s32 iconTransitionByteOffset;
 				s16 selectedPlayerIndex;
 
-				iconColor = &MM_CHARACTER_SELECT_NEUTRAL_COLOR;
+				iconColor = &mm_characterSelectNeutralColor;
 
 				for (selectedPlayerIndex = 0; selectedPlayerIndex < GAME_TRACKER->numPlyrNextGame; selectedPlayerIndex++)
 				{
@@ -1344,7 +1563,7 @@ outerPlayerLoopComplete:
 					    // if player selected a character
 					    ((((int)(s16)characterSelectFlags >> selectedPlayerIndex) & 1U) != 0))
 					{
-						iconColor = &MM_CHARACTER_SELECT_CHOSEN_COLOR;
+						iconColor = &mm_characterSelectChosenColor;
 					}
 				}
 
@@ -1355,7 +1574,7 @@ outerPlayerLoopComplete:
 				iconTransitionByteOffset = iconWork * sizeof(*iconTransition);
 				CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(iconGameTrackerPage, RETAIL_GAME_TRACKER_ASM_NAME, iconTransitionByteOffset);
 				CTR_PSX_LOAD_WORD_FROM_PAGE(iconWork, iconCharacterMetadata, MM_CHARACTER_SELECT_TRANSITION_META_ASM_NAME,
-				                            (u32)MM_CHARACTER_SELECT_TRANSITION_META);
+				                            (u32)mm_characterSelectTransitionMeta);
 				iconCharacterMetadata = (struct MetaDataCHAR *)MM_CHARACTER_METADATA_PAGE_VALUE;
 				CTR_PSX_FORGET_VALUE(iconCharacterMetadata);
 #if defined(CTR_NATIVE)
@@ -1392,7 +1611,7 @@ outerPlayerLoopComplete:
 		playerIndex = 0;
 		characterIDOutput = g_characterIDs;
 		iconPerPlayerBase = iconPerPlayer;
-		characterIDMeta = MM_ACTIVE_CHARACTER_SELECT_META;
+		characterIDMeta = mm_activeCharacterSelectMeta;
 
 		for (; playerIndex < MM_CHARACTER_SELECT_MAX_PLAYERS; playerIndex++)
 		{
@@ -1419,7 +1638,7 @@ outerPlayerLoopComplete:
 
 			menuPlayerIndex = playerIndex;
 			playerIcon = iconPerPlayer[menuPlayerIndex];
-			preInputCharacterMeta = &MM_ACTIVE_CHARACTER_SELECT_META[playerIcon];
+			preInputCharacterMeta = &mm_activeCharacterSelectMeta[playerIcon];
 			playerSelected = (((int)(s16)characterSelectFlags >> menuPlayerIndex) & 1U) != 0;
 
 			// if player has not selected a character
@@ -1441,10 +1660,10 @@ outerPlayerLoopComplete:
 				animatedColor.g = MM_Characters_ScaleColor(animatedColor.g);
 				animatedColor.b = MM_Characters_ScaleColor(animatedColor.b);
 
-				drawRect.x = MM_CHARACTER_SELECT_TRANSITION_META[playerIcon].currX + preInputCharacterMeta->posX + MM_CHARACTER_SELECT_HIGHLIGHT_OFFSET_X;
+				drawRect.x = mm_characterSelectTransitionMeta[playerIcon].currX + preInputCharacterMeta->posX + MM_CHARACTER_SELECT_HIGHLIGHT_OFFSET_X;
 				highlightRect = &drawRect;
 				CTR_PSX_OBSERVE_VALUE(highlightRect);
-				highlightTransitionY = (u16)MM_CHARACTER_SELECT_TRANSITION_META[playerIcon].currY;
+				highlightTransitionY = (u16)mm_characterSelectTransitionMeta[playerIcon].currY;
 				highlightMetadataY = (u16)preInputCharacterMeta->posY;
 				CTR_PSX_OBSERVE_VALUE(highlightTransitionY);
 				CTR_PSX_OBSERVE_VALUE(highlightMetadataY);
@@ -1457,8 +1676,7 @@ outerPlayerLoopComplete:
 				MM_DRAW_SOLID_BOX_WITH_PRIM_MEM(highlightRect, animatedColorPtr, highlightGameTracker->backBuffer->otMem.uiOT,
 				                                &highlightGameTracker->backBuffer->primMem);
 			}
-			if ((MM_CHARACTER_SELECT_MOVE_TIMERS[menuPlayerIndex] == 0) &&
-			    (MM_CHARACTER_SELECT_CURRENT_IDS[menuPlayerIndex] == g_characterIDs[menuPlayerIndex]))
+			if ((mm_characterSelectMoveTimers[menuPlayerIndex] == 0) && (mm_characterSelectCurrentIDs[menuPlayerIndex] == g_characterIDs[menuPlayerIndex]))
 			{
 				struct TransitionMeta *driverWindowTransition;
 				struct TransitionMeta *transitionBase;
@@ -1494,21 +1712,21 @@ outerPlayerLoopComplete:
 				transitionWordOffset = menuPlayerIndex * (sizeof(*driverWindowTransition) / sizeof(s16));
 				characterNameOffset = MetaDataCharacters[preInputCharacterMeta->characterID].name_LNG_long * sizeof(*localizedStrings);
 				characterNameSlot = (char **)(characterNameOffset + (u32)localizedStrings);
-				transitionBase = MM_CHARACTER_SELECT_TRANSITION_META;
-				characterSelectWindowWidth = MM_CHARACTER_SELECT_WINDOW_WIDTH;
+				transitionBase = mm_characterSelectTransitionMeta;
+				characterSelectWindowWidth = mm_characterSelectWindowWidth;
 				driverWindowTransition =
 				    (struct TransitionMeta *)((s16 *)transitionBase - -transitionWordOffset +
 				                              MM_CHARACTER_SELECT_DRIVER_WINDOW_TRANSITION_FIRST * (sizeof(*driverWindowTransition) / sizeof(s16)));
-				namePosX = (s16)((u16)driverWindowTransition->currX + (u16)MM_ACTIVE_CHARACTER_SELECT_WINDOW_POS[menuPlayerIndex].x +
-				                 (int)characterSelectWindowWidth / 2);
-				nameBaseY = driverWindowTransition->currY + MM_ACTIVE_CHARACTER_SELECT_WINDOW_POS[menuPlayerIndex].y;
+				namePosX =
+				    (s16)((u16)driverWindowTransition->currX + (u16)mm_activeCharacterSelectWindowPos[menuPlayerIndex].x + (int)characterSelectWindowWidth / 2);
+				nameBaseY = driverWindowTransition->currY + mm_activeCharacterSelectWindowPos[menuPlayerIndex].y;
 				signedNameYOffset = (s16)nameYOffset;
 
 				if ((numPlyrNextGame != 4) || (menuPlayerIndex < 2))
 				{
 					s32 nameTextY;
 
-					nameTextY = MM_CHARACTER_SELECT_NAME_TEXT_Y;
+					nameTextY = mm_characterSelectNameTextY;
 					nameYOffset = nameBaseY + nameTextY + signedNameYOffset;
 				}
 				else
@@ -1526,14 +1744,14 @@ outerPlayerLoopComplete:
 			}
 
 			// spin the character
-			MM_CHARACTER_SELECT_ANGLE[playerIndex] += MM_CHARACTER_SELECT_SPIN_STEP;
+			mm_characterSelectAngle[playerIndex] += MM_CHARACTER_SELECT_SPIN_STEP;
 			playerIndex++;
 		} while (playerIndex < GAME_TRACKER->numPlyrNextGame);
 	}
 
 	// reset
 	playerIndex = 0;
-	preInputCharacterMeta = MM_ACTIVE_CHARACTER_SELECT_META;
+	preInputCharacterMeta = mm_activeCharacterSelectMeta;
 
 	// loop through all icons
 	for (; playerIndex < MM_CHARACTER_SELECT_ICON_COUNT; playerIndex++, preInputCharacterMeta++)
@@ -1553,8 +1771,8 @@ outerPlayerLoopComplete:
 		    // also the variable written by cheats
 		    CHECK_ADV_BIT(gameSave.progress.unlocks, unlockRequirement))
 		{
-			iconRect.x = MM_CHARACTER_SELECT_TRANSITION_META[playerIndex].currX + preInputCharacterMeta->posX;
-			iconRect.y = MM_CHARACTER_SELECT_TRANSITION_META[playerIndex].currY + (s16)iconMetaTail[0];
+			iconRect.x = mm_characterSelectTransitionMeta[playerIndex].currX + preInputCharacterMeta->posX;
+			iconRect.y = mm_characterSelectTransitionMeta[playerIndex].currY + (s16)iconMetaTail[0];
 			iconRect.w = MM_CHARACTER_SELECT_ICON_RECT_W;
 			iconRect.h = MM_CHARACTER_SELECT_ICON_RECT_H;
 
@@ -1563,7 +1781,7 @@ outerPlayerLoopComplete:
 		}
 	}
 
-	windowPos = MM_ACTIVE_CHARACTER_SELECT_WINDOW_POS;
+	windowPos = mm_activeCharacterSelectWindowPos;
 
 	for (playerIndex = 0; playerIndex < GAME_TRACKER->numPlyrNextGame; playerIndex++)
 	{
@@ -1574,10 +1792,10 @@ outerPlayerLoopComplete:
 		menuPlayerIndex = playerIndex;
 
 		// store window width and height in one 4-byte variable
-		windowRect.x = MM_CHARACTER_SELECT_TRANSITION_META[menuPlayerIndex + MM_CHARACTER_SELECT_DRIVER_WINDOW_TRANSITION_FIRST].currX + windowPos->x;
-		windowRect.y = MM_CHARACTER_SELECT_TRANSITION_META[menuPlayerIndex + MM_CHARACTER_SELECT_DRIVER_WINDOW_TRANSITION_FIRST].currY + windowPos->y;
-		windowRect.w = MM_CHARACTER_SELECT_WINDOW_WIDTH;
-		windowRect.h = MM_CHARACTER_SELECT_WINDOW_HEIGHT;
+		windowRect.x = mm_characterSelectTransitionMeta[menuPlayerIndex + MM_CHARACTER_SELECT_DRIVER_WINDOW_TRANSITION_FIRST].currX + windowPos->x;
+		windowRect.y = mm_characterSelectTransitionMeta[menuPlayerIndex + MM_CHARACTER_SELECT_DRIVER_WINDOW_TRANSITION_FIRST].currY + windowPos->y;
+		windowRect.w = mm_characterSelectWindowWidth;
+		windowRect.h = mm_characterSelectWindowHeight;
 
 		MM_Characters_AnimateColors((u8 *)&animatedColor, menuPlayerIndex,
 
@@ -1615,7 +1833,7 @@ outerPlayerLoopComplete:
 		windowRect.x = 0;
 		windowRect.y = 0;
 
-		RECTMENU_DrawRwdBlueRect(&windowRect, &MM_CHARACTER_SELECT_BLUE_RECT_COLORS[0], &GAME_TRACKER->pushBuffer[playerIndex].ptrOT[0x3ff],
+		RECTMENU_DrawRwdBlueRect(&windowRect, &mm_characterSelectBlueRectColors[0], &GAME_TRACKER->pushBuffer[playerIndex].ptrOT[0x3ff],
 		                         &GAME_TRACKER->backBuffer->primMem);
 	}
 	return;

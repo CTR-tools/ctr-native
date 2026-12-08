@@ -1,5 +1,32 @@
 #include <common.h>
 
+struct TransitionMeta mm_highScoreTransitions[0xC] CTR_PSX_MATCH_SECTION(".data.mm_highScoreTransitions") = {
+    {0, -100, 0, 0, 0}, {-256, 0, 6, 0, 0}, {-256, 0, 5, 0, 0}, {-256, 0, 4, 0, 0}, {-256, 0, 3, 0, 0}, {-256, 0, 2, 0, 0},
+    {-256, 0, 1, 0, 0}, {256, 0, 3, 0, 0},  {256, 0, 2, 0, 0},  {256, 0, 1, 0, 0},  {256, 0, 0, 0, 0},  {0, 0, -1, 0, 0}};
+u16 mm_highScoreGhostStarColors[2] CTR_PSX_MATCH_SECTION(".data.mm_highScoreGhostStarColors") = {0xE, 0x16};
+u16 mm_highScoreGhostStarFlags[2] CTR_PSX_MATCH_SECTION(".data.mm_highScoreGhostStarFlags") = {0x1, 0x2};
+Color mm_highScoreIconColor CTR_PSX_MATCH_SECTION(".data.mm_highScoreIconColor") = COLOR_CODE_PACKED_INIT(0x808080);
+static struct MenuRow mm_rowsHighScore[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsHighScore") = {
+    {0xAF, 0, 1, 0, 0}, {0xB1, 0, 2, 0, 0}, {0xB2, 1, 2, 0, 0}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
+struct RectMenu mm_highScoreMenu CTR_PSX_MATCH_SECTION(".data.mm_highScoreMenu") = {.stringIndexTitle = RECTMENU_STRING_NONE,
+                                                                                    .posX_curr = 0x17C,
+                                                                                    .posY_curr = 0xAF,
+
+                                                                                    .state = USE_SMALL_FONT | CENTER_ON_X,
+                                                                                    .rows = &mm_rowsHighScore[0]};
+s16 mm_highScoreTargetTrack CTR_PSX_MATCH_SECTION(".data.mm_hs_sel") = 0;
+s16 mm_highScoreTargetRow CTR_PSX_MATCH_SECTION(".data.mm_hs_sel") = 0;
+s16 mm_highScoreCurrentTrack CTR_PSX_MATCH_SECTION(".data.mm_hs_sel") = 0;
+s16 mm_highScoreCurrentRow CTR_PSX_MATCH_SECTION(".data.mm_hs_sel") = 0;
+s16 mm_highScoreTransitionState CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = ENTERING_MENU;
+s16 mm_highScoreTransitionMainFrame CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = 0;
+s16 mm_highScoreTransitionTrackFrame CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = 0;
+s16 mm_highScoreTransitionRowFrame CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = 0;
+s16 mm_highScoreActiveHorizontalMove CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = 0;
+s16 mm_highScorePendingHorizontalMove CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = 0;
+s16 mm_highScoreActiveVerticalMove CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = 0;
+s16 mm_highScorePendingVerticalMove CTR_PSX_MATCH_SECTION(".data.mm_hs_trans") = 0;
+
 enum
 {
 	MM_HIGHSCORE_MAIN_TRANSITION_MAX_FRAME = 0xc,
@@ -174,7 +201,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		register struct MetaDataLEV *lineMetadata CTR_PSX_REGISTER("$12");
 
 #ifdef CTR_NATIVE
-		trackTable = MM_ARCADE_TRACKS;
+		trackTable = mm_arcadeTracks;
 		displayData = &trackTable[(s16)draw.trackIndex];
 		lineMetadata = metaDataLEV;
 #else
@@ -219,9 +246,9 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		posYShift = *(volatile u32 *)&draw.posY;
 		sharedS2 = posYShift << 0x10;
 		sharedS2 = (s32)sharedS2 >> 0x10;
-		leftArrowY = MM_HIGHSCORE_TRANSITIONS[MM_HIGHSCORE_TITLE_META_INDEX].currY + sharedS2 + MM_HIGHSCORE_ARROW_Y_OFFSET;
+		leftArrowY = mm_highScoreTransitions[MM_HIGHSCORE_TITLE_META_INDEX].currY + sharedS2 + MM_HIGHSCORE_ARROW_Y_OFFSET;
 		MM_DECALHUD_ARROW_2D((ICONGROUP_GETICONS(iconGroup))[MM_HIGHSCORE_ARROW_ICON_ID],
-		                     ((scoreRowIndex = (s16)draw.posX) - lineWidth) + MM_HIGHSCORE_TRANSITIONS[MM_HIGHSCORE_TITLE_META_INDEX].currX +
+		                     ((scoreRowIndex = (s16)draw.posX) - lineWidth) + mm_highScoreTransitions[MM_HIGHSCORE_TITLE_META_INDEX].currX +
 		                         MM_HIGHSCORE_ARROW_LEFT_X_OFFSET,
 		                     leftArrowY, &backBuffer->primMem, orderingTable, MM_HIGHSCORE_COLOR((u32 **)sharedS1, 0), MM_HIGHSCORE_COLOR((u32 **)sharedS1, 1),
 		                     MM_HIGHSCORE_COLOR((u32 **)sharedS1, 2), MM_HIGHSCORE_COLOR((u32 **)sharedS1, 3), 0, (sharedS5 = MM_HIGHSCORE_ARROW_SCALE),
@@ -300,12 +327,12 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 #endif
 	}
 
-	trackOffsetWork = MM_HIGHSCORE_TRANSITIONS[MM_HIGHSCORE_TITLE_META_INDEX].currY + (s16)sharedS2;
+	trackOffsetWork = mm_highScoreTransitions[MM_HIGHSCORE_TITLE_META_INDEX].currY + (s16)sharedS2;
 	zeroValue = 0;
 
 	// Draw arrow pointing Right
 	MM_DECALHUD_ARROW_2D((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[MM_HIGHSCORE_ARROW_ICON_GROUP]))[MM_HIGHSCORE_ARROW_ICON_ID],
-	                     MM_HIGHSCORE_TRANSITIONS[MM_HIGHSCORE_TITLE_META_INDEX].currX + (lineWidth + scoreRowIndex) + MM_HIGHSCORE_ARROW_RIGHT_X_OFFSET,
+	                     mm_highScoreTransitions[MM_HIGHSCORE_TITLE_META_INDEX].currX + (lineWidth + scoreRowIndex) + MM_HIGHSCORE_ARROW_RIGHT_X_OFFSET,
 	                     trackOffsetWork + MM_HIGHSCORE_ARROW_Y_OFFSET, &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
 	                     MM_HIGHSCORE_COLOR((u32 **)sharedS1, 0), MM_HIGHSCORE_COLOR((u32 **)sharedS1, 1), MM_HIGHSCORE_COLOR((u32 **)sharedS1, 2),
 	                     MM_HIGHSCORE_COLOR((u32 **)sharedS1, 3), zeroValue, sharedS5, zeroValue);
@@ -368,9 +395,8 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	// draw track name
 	levelMetadata = metaDataLEV;
 	titleOffsetX = draw.posX + MM_HIGHSCORE_TITLE_X_OFFSET;
-	DecalFont_DrawLine(lngStrings[levelMetadata[displayData->levID].name_LNG],
-	                   MM_HIGHSCORE_TRANSITIONS[MM_HIGHSCORE_TITLE_META_INDEX].currX + (s16)titleOffsetX,
-	                   MM_HIGHSCORE_TRANSITIONS[MM_HIGHSCORE_TITLE_META_INDEX].currY + (s16)(titleOffsetY = draw.posY + MM_HIGHSCORE_TITLE_Y_OFFSET), FONT_BIG,
+	DecalFont_DrawLine(lngStrings[levelMetadata[displayData->levID].name_LNG], mm_highScoreTransitions[MM_HIGHSCORE_TITLE_META_INDEX].currX + (s16)titleOffsetX,
+	                   mm_highScoreTransitions[MM_HIGHSCORE_TITLE_META_INDEX].currY + (s16)(titleOffsetY = draw.posY + MM_HIGHSCORE_TITLE_Y_OFFSET), FONT_BIG,
 	                   (s16)JUSTIFY_CENTER);
 #ifndef CTR_NATIVE
 	asm volatile(".endif\n\t"
@@ -424,9 +450,9 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		CTR_PSX_LOAD_SYMBOL_PAGE(ghostV0, RETAIL_GAME_SAVE_ASM_NAME);
 		CTR_PSX_ADD_SYMBOL_LOW(sharedS5, ghostV0, RETAIL_GAME_SAVE_ASM_NAME, (u32)&gameSave.progress);
 		CTR_PSX_LOAD_SYMBOL_PAGE(ghostV0, MM_HIGHSCORE_GHOST_STAR_FLAGS_ASM_NAME);
-		CTR_PSX_ADD_SYMBOL_LOW(displayData, ghostV0, MM_HIGHSCORE_GHOST_STAR_FLAGS_ASM_NAME, (void *)MM_HIGHSCORE_GHOST_STAR_FLAGS);
+		CTR_PSX_ADD_SYMBOL_LOW(displayData, ghostV0, MM_HIGHSCORE_GHOST_STAR_FLAGS_ASM_NAME, (void *)mm_highScoreGhostStarFlags);
 		ghostV0 = (u32)CTR_PSX_PAGE_LVALUE(struct GameTracker *, sharedS1, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
-		sharedS2 = (u32)MM_HIGHSCORE_TRANSITIONS;
+		sharedS2 = (u32)mm_highScoreTransitions;
 		scoreRowIndex = ((struct GameTracker *)ghostV0)->levelID;
 
 		// draw ghost stars
@@ -443,7 +469,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 			register u32 trackPage CTR_PSX_REGISTER("$12");
 
 			CTR_PSX_LOAD_SYMBOL_PAGE(trackPage, MM_ARCADE_TRACKS_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(trackPage, MM_ARCADE_TRACKS_ASM_NAME, (u32)MM_ARCADE_TRACKS);
+			CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(trackPage, MM_ARCADE_TRACKS_ASM_NAME, (u32)mm_arcadeTracks);
 			setTracker = CTR_PSX_PAGE_LVALUE(struct GameTracker *, sharedS1, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER);
 			CTR_PSX_KEEP_VALUE_RELAXED(setTracker);
 			setTracker->levelID = ((struct MainMenu_LevelRow *)trackPage)[(s16) * (volatile u16 *)&draw.trackIndex].levID;
@@ -476,7 +502,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 				register s32 ghostY CTR_PSX_REGISTER("$6");
 
 				CTR_PSX_LOAD_SYMBOL_PAGE(colorTablePage, MM_HIGHSCORE_GHOST_STAR_COLORS_ASM_NAME);
-				CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(colorTablePage, MM_HIGHSCORE_GHOST_STAR_COLORS_ASM_NAME, (u32)MM_HIGHSCORE_GHOST_STAR_COLORS);
+				CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(colorTablePage, MM_HIGHSCORE_GHOST_STAR_COLORS_ASM_NAME, (u32)mm_highScoreGhostStarColors);
 				colorIndex = *(u16 *)((u8 *)colorTablePage + doubledGhostStarIndex);
 				CTR_PSX_KEEP_VALUE_RELAXED(colorIndex);
 				CTR_PSX_LOAD_SYMBOL_PAGE(colorTablePage, MM_COLOR_POINTERS_ASM_NAME);
@@ -514,14 +540,14 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 	{
 		register s16 selectedScoreMode CTR_PSX_REGISTER("$16");
 
-		sharedS1 = (u32)MM_HIGHSCORE_TRANSITIONS;
+		sharedS1 = (u32)mm_highScoreTransitions;
 		selectedScoreMode = (s16)draw.scoreMode;
 		sharedS5 = MM_HIGHSCORE_BEST_TRACK_LABEL_Y_OFFSET;
 		CTR_PSX_KEEP_VALUE(sharedS5);
 
 		// first entry: Time Trial or Relic
 		displayData =
-		    (struct MainMenu_LevelRow *)&gameSave.progress.highScoreTracks[MM_ARCADE_TRACKS[(s16)draw.trackIndex].levID].scoreEntry[selectedScoreMode][0];
+		    (struct MainMenu_LevelRow *)&gameSave.progress.highScoreTracks[mm_arcadeTracks[(s16)draw.trackIndex].levID].scoreEntry[selectedScoreMode][0];
 		CTR_PSX_KEEP_VALUE_RELAXED(displayData);
 
 		MM_HighScore_Text3D(
@@ -563,8 +589,8 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 			                          bestLapTransitions[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currX + (s16)offsetX + MM_HIGHSCORE_BEST_LAP_ICON_X_OFFSET,
 			                          ((struct TransitionMeta *)sharedS1)[MM_HIGHSCORE_BEST_LAP_ENTRY_META_INDEX].currY + (s16)offsetY +
 			                              MM_HIGHSCORE_BEST_LAP_ICON_Y_OFFSET,
-			                          &GAME_TRACKER->backBuffer->primMem, (GAME_TRACKER->pushBuffer_UI).ptrOT, MM_HIGHSCORE_ICON_COLOR, MM_HIGHSCORE_ICON_COLOR,
-			                          MM_HIGHSCORE_ICON_COLOR, MM_HIGHSCORE_ICON_COLOR, MM_HIGHSCORE_ICON_TRANSPARENCY, MM_HIGHSCORE_ICON_SCALE);
+			                          &GAME_TRACKER->backBuffer->primMem, (GAME_TRACKER->pushBuffer_UI).ptrOT, mm_highScoreIconColor, mm_highScoreIconColor,
+			                          mm_highScoreIconColor, mm_highScoreIconColor, MM_HIGHSCORE_ICON_TRANSPARENCY, MM_HIGHSCORE_ICON_SCALE);
 		}
 	}
 
@@ -589,8 +615,8 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		                          ((struct TransitionMeta *)sharedS1)[0].currX + (s16)offsetX + MM_HIGHSCORE_SCORE_ICON_X_OFFSET,
 		                          ((struct TransitionMeta *)sharedS1)[0].currY + (s16)offsetY + sharedS5 + (s16)sharedS2 +
 		                              (MM_HIGHSCORE_SCORE_NAME_Y_OFFSET - MM_HIGHSCORE_BEST_TRACK_LABEL_Y_OFFSET),
-		                          &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, MM_HIGHSCORE_ICON_COLOR, MM_HIGHSCORE_ICON_COLOR,
-		                          MM_HIGHSCORE_ICON_COLOR, MM_HIGHSCORE_ICON_COLOR, MM_HIGHSCORE_ICON_TRANSPARENCY, MM_HIGHSCORE_ICON_SCALE);
+		                          &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, mm_highScoreIconColor, mm_highScoreIconColor,
+		                          mm_highScoreIconColor, mm_highScoreIconColor, MM_HIGHSCORE_ICON_TRANSPARENCY, MM_HIGHSCORE_ICON_SCALE);
 
 		// draw the name string
 		{
@@ -620,12 +646,11 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 
 	draw.videoBox.w = MM_HIGHSCORE_VIDEO_BOX_W;
 	draw.videoBox.h = MM_HIGHSCORE_VIDEO_BOX_H;
-	draw.videoBox.x = (u16)MM_HIGHSCORE_TRANSITIONS[MM_HIGHSCORE_VIDEO_META_INDEX].currX + (u16)offsetX + MM_HIGHSCORE_VIDEO_BOX_X_OFFSET;
-	videoTransitionY = (u16)MM_HIGHSCORE_TRANSITIONS[MM_HIGHSCORE_VIDEO_META_INDEX].currY;
+	draw.videoBox.x = (u16)mm_highScoreTransitions[MM_HIGHSCORE_VIDEO_META_INDEX].currX + (u16)offsetX + MM_HIGHSCORE_VIDEO_BOX_X_OFFSET;
+	videoTransitionY = (u16)mm_highScoreTransitions[MM_HIGHSCORE_VIDEO_META_INDEX].currY;
 	draw.videoBox.y = videoTransitionY + (u16)offsetY + MM_HIGHSCORE_VIDEO_BOX_Y_OFFSET;
 
-	MM_TrackSelect_Video_Draw(&draw.videoBox, &MM_ARCADE_TRACKS[0], (s16) * (volatile u16 *)&draw.trackIndex, (MM_HIGHSCORE_TRANSITION_STATE == EXITING_MENU),
-	                          0);
+	MM_TrackSelect_Video_Draw(&draw.videoBox, &mm_arcadeTracks[0], (s16) * (volatile u16 *)&draw.trackIndex, (mm_highScoreTransitionState == EXITING_MENU), 0);
 #ifndef CTR_NATIVE
 	// NOTE(aalhendi): The C above remains the native implementation. On PSX,
 	// this block replaces GCC's divergent tail with the retail sequence.
@@ -1146,10 +1171,10 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 
 void MM_HighScore_Init(void)
 {
-	MM_HIGHSCORE_TRANSITION_STATE = ENTERING_MENU;
-	MM_HIGHSCORE_TRANSITION_MAIN_FRAME = MM_HIGHSCORE_MAIN_TRANSITION_MAX_FRAME;
-	MM_HIGHSCORE_TARGET_ROW = 0;
-	MM_HIGHSCORE_CURRENT_ROW = 0;
+	mm_highScoreTransitionState = ENTERING_MENU;
+	mm_highScoreTransitionMainFrame = MM_HIGHSCORE_MAIN_TRANSITION_MAX_FRAME;
+	mm_highScoreTargetRow = 0;
+	mm_highScoreCurrentRow = 0;
 
 	// reset all video variables
 	MM_TrackSelect_Video_SetDefaults();
@@ -1175,40 +1200,40 @@ void MM_HighScore_MenuProc(struct RectMenu *menu_unused)
 	(void)menu_unused;
 
 	videoResetRequested = false;
-	if (MM_HIGHSCORE_TRANSITION_STATE == IN_MENU)
+	if (mm_highScoreTransitionState == IN_MENU)
 	{
 		goto LAB_HIGHSCORE_PROCESS_INPUT;
 	}
-	if (MM_HIGHSCORE_TRANSITION_STATE < EXITING_MENU)
+	if (mm_highScoreTransitionState < EXITING_MENU)
 	{
-		if (MM_HIGHSCORE_TRANSITION_STATE == ENTERING_MENU)
+		if (mm_highScoreTransitionState == ENTERING_MENU)
 		{
 			goto LAB_HIGHSCORE_ENTERING;
 		}
 		goto LAB_HIGHSCORE_TRANSITION_DONE;
 	}
-	if (MM_HIGHSCORE_TRANSITION_STATE == EXITING_MENU)
+	if (mm_highScoreTransitionState == EXITING_MENU)
 	{
 		goto LAB_HIGHSCORE_EXITING;
 	}
 	goto LAB_HIGHSCORE_TRANSITION_DONE;
 
 LAB_HIGHSCORE_ENTERING:
-	MM_TransitionInOut(MM_HIGHSCORE_TRANSITIONS, MM_HIGHSCORE_TRANSITION_MAIN_FRAME, MM_HIGHSCORE_SLIDE_TRANSITION_FRAMES);
-	if (MM_HIGHSCORE_TRANSITION_MAIN_FRAME != 0)
+	MM_TransitionInOut(mm_highScoreTransitions, mm_highScoreTransitionMainFrame, MM_HIGHSCORE_SLIDE_TRANSITION_FRAMES);
+	if (mm_highScoreTransitionMainFrame != 0)
 	{
-		MM_HIGHSCORE_TRANSITION_MAIN_FRAME--;
+		mm_highScoreTransitionMainFrame--;
 		goto LAB_HIGHSCORE_TRANSITION_DONE;
 	}
-	MM_HIGHSCORE_TRANSITION_STATE = IN_MENU;
+	mm_highScoreTransitionState = IN_MENU;
 	goto LAB_HIGHSCORE_TRANSITION_DONE;
 
 LAB_HIGHSCORE_EXITING:
-	if ((MM_HIGHSCORE_TRANSITION_TRACK_FRAME == 0) && (MM_HIGHSCORE_TRANSITION_ROW_FRAME == 0))
+	if ((mm_highScoreTransitionTrackFrame == 0) && (mm_highScoreTransitionRowFrame == 0))
 	{
-		MM_TransitionInOut(MM_HIGHSCORE_TRANSITIONS, MM_HIGHSCORE_TRANSITION_MAIN_FRAME, MM_HIGHSCORE_SLIDE_TRANSITION_FRAMES);
-		MM_HIGHSCORE_TRANSITION_MAIN_FRAME++;
-		if (MM_HIGHSCORE_MAIN_TRANSITION_MAX_FRAME < MM_HIGHSCORE_TRANSITION_MAIN_FRAME)
+		MM_TransitionInOut(mm_highScoreTransitions, mm_highScoreTransitionMainFrame, MM_HIGHSCORE_SLIDE_TRANSITION_FRAMES);
+		mm_highScoreTransitionMainFrame++;
+		if (MM_HIGHSCORE_MAIN_TRANSITION_MAX_FRAME < mm_highScoreTransitionMainFrame)
 		{
 			MM_JumpTo_Title_Returning();
 			return;
@@ -1216,7 +1241,7 @@ LAB_HIGHSCORE_EXITING:
 	}
 
 LAB_HIGHSCORE_TRANSITION_DONE:
-	if (MM_HIGHSCORE_TRANSITION_STATE != IN_MENU)
+	if (mm_highScoreTransitionState != IN_MENU)
 	{
 		goto LAB_OVR_230__800b3c78;
 	}
@@ -1224,12 +1249,12 @@ LAB_HIGHSCORE_TRANSITION_DONE:
 LAB_HIGHSCORE_PROCESS_INPUT:
 	if ((buttonTapPerPlayer[0] & BTN_UP) != 0)
 	{
-		if (MM_HIGHSCORE_MENU.rowSelected == 1)
+		if (mm_highScoreMenu.rowSelected == 1)
 		{
 			videoResetRequested = true;
 		}
 	}
-	else if (((buttonTapPerPlayer[0] & BTN_DOWN) != 0) && (MM_HIGHSCORE_MENU.rowSelected < 1))
+	else if (((buttonTapPerPlayer[0] & BTN_DOWN) != 0) && (mm_highScoreMenu.rowSelected < 1))
 	{
 		videoResetRequested = true;
 	}
@@ -1238,43 +1263,43 @@ LAB_HIGHSCORE_PROCESS_INPUT:
 	{
 		videoResetRequested = true;
 		OtherFX_Play(2, 1);
-		MM_HIGHSCORE_TRANSITION_STATE = EXITING_MENU;
+		mm_highScoreTransitionState = EXITING_MENU;
 	}
 	else if ((buttonTapPerPlayer[0] & BTN_LEFT) != 0)
 	{
 		b32 trackOpen;
 		videoResetRequested = true;
-		MM_HIGHSCORE_PENDING_HORIZONTAL_MOVE = -1;
+		mm_highScorePendingHorizontalMove = -1;
 
 		do
 		{
-			MM_HIGHSCORE_TARGET_TRACK = MM_HIGHSCORE_TARGET_TRACK - 1;
-			if (MM_HIGHSCORE_TARGET_TRACK < 0)
+			mm_highScoreTargetTrack = mm_highScoreTargetTrack - 1;
+			if (mm_highScoreTargetTrack < 0)
 			{
-				MM_HIGHSCORE_TARGET_TRACK = MM_HIGHSCORE_LAST_ARCADE_TRACK;
+				mm_highScoreTargetTrack = MM_HIGHSCORE_LAST_ARCADE_TRACK;
 			}
-			trackOpen = MM_TrackSelect_boolTrackOpen(MM_ARCADE_TRACKS + MM_HIGHSCORE_TARGET_TRACK);
+			trackOpen = MM_TrackSelect_boolTrackOpen(mm_arcadeTracks + mm_highScoreTargetTrack);
 		} while (!trackOpen);
 	}
 	else if ((buttonTapPerPlayer[0] & BTN_RIGHT) != 0)
 	{
 		b32 trackOpen;
 		videoResetRequested = true;
-		MM_HIGHSCORE_PENDING_HORIZONTAL_MOVE = 1;
+		mm_highScorePendingHorizontalMove = 1;
 
 		do
 		{
-			MM_HIGHSCORE_TARGET_TRACK = MM_HIGHSCORE_TARGET_TRACK + 1;
-			if (MM_HIGHSCORE_LAST_ARCADE_TRACK < MM_HIGHSCORE_TARGET_TRACK)
+			mm_highScoreTargetTrack = mm_highScoreTargetTrack + 1;
+			if (MM_HIGHSCORE_LAST_ARCADE_TRACK < mm_highScoreTargetTrack)
 			{
-				MM_HIGHSCORE_TARGET_TRACK = 0;
+				mm_highScoreTargetTrack = 0;
 			}
-			trackOpen = MM_TrackSelect_boolTrackOpen(MM_ARCADE_TRACKS + MM_HIGHSCORE_TARGET_TRACK);
+			trackOpen = MM_TrackSelect_boolTrackOpen(mm_arcadeTracks + mm_highScoreTargetTrack);
 		} while (!trackOpen);
 	}
 	else
 	{
-		s32 menuResult = RECTMENU_ProcessInput(&MM_HIGHSCORE_MENU);
+		s32 menuResult = RECTMENU_ProcessInput(&mm_highScoreMenu);
 		if ((s16)menuResult == -1)
 		{
 			goto LAB_HIGHSCORE_MENU_BACK;
@@ -1286,150 +1311,150 @@ LAB_HIGHSCORE_PROCESS_INPUT:
 		goto LAB_HIGHSCORE_MENU_RESULT_DONE;
 
 	LAB_HIGHSCORE_MENU_BACK:
-		MM_HIGHSCORE_TRANSITION_STATE = EXITING_MENU;
+		mm_highScoreTransitionState = EXITING_MENU;
 		goto LAB_HIGHSCORE_MENU_RESULT_DONE;
 
 	LAB_HIGHSCORE_MENU_CONFIRM:
-		if (MM_HIGHSCORE_MENU.rowSelected == 2)
+		if (mm_highScoreMenu.rowSelected == 2)
 		{
-			MM_HIGHSCORE_TRANSITION_STATE = EXITING_MENU;
+			mm_highScoreTransitionState = EXITING_MENU;
 		}
 
 	LAB_HIGHSCORE_MENU_RESULT_DONE:
-		if (((u16)MM_HIGHSCORE_MENU.rowSelected < 2) && (MM_HIGHSCORE_TARGET_ROW != MM_HIGHSCORE_MENU.rowSelected))
+		if (((u16)mm_highScoreMenu.rowSelected < 2) && (mm_highScoreTargetRow != mm_highScoreMenu.rowSelected))
 		{
 			pendingVerticalMove = -1;
-			if (MM_HIGHSCORE_MENU.rowSelected != 0)
+			if (mm_highScoreMenu.rowSelected != 0)
 			{
 				pendingVerticalMove = 1;
 			}
-			MM_HIGHSCORE_PENDING_VERTICAL_MOVE = pendingVerticalMove;
-			MM_HIGHSCORE_TARGET_ROW = MM_HIGHSCORE_MENU.rowSelected;
+			mm_highScorePendingVerticalMove = pendingVerticalMove;
+			mm_highScoreTargetRow = mm_highScoreMenu.rowSelected;
 		}
 	}
 
 LAB_OVR_230__800b3c78:
 
 {
-	b32 videoState = (((videoResetRequested) || (MM_HIGHSCORE_TRANSITION_TRACK_FRAME != 0)) || (MM_HIGHSCORE_TRANSITION_ROW_FRAME != 0)) ||
-	                 (MM_HIGHSCORE_TRANSITION_STATE == EXITING_MENU);
+	b32 videoState = (((videoResetRequested) || (mm_highScoreTransitionTrackFrame != 0)) || (mm_highScoreTransitionRowFrame != 0)) ||
+		             (mm_highScoreTransitionState == EXITING_MENU);
 	MM_TrackSelect_Video_State(videoState);
 }
-	if (MM_HIGHSCORE_TRANSITION_TRACK_FRAME != 0)
+if (mm_highScoreTransitionTrackFrame != 0)
+{
+	mm_highScoreTransitionTrackFrame--;
+	if (mm_highScoreTransitionTrackFrame == 0)
 	{
-		MM_HIGHSCORE_TRANSITION_TRACK_FRAME--;
-		if (MM_HIGHSCORE_TRANSITION_TRACK_FRAME == 0)
-		{
-			MM_HIGHSCORE_CURRENT_TRACK = MM_HIGHSCORE_TARGET_TRACK;
-		}
+		mm_highScoreCurrentTrack = mm_highScoreTargetTrack;
 	}
-	else if (MM_HIGHSCORE_TRANSITION_ROW_FRAME == 0)
+}
+else if (mm_highScoreTransitionRowFrame == 0)
+{
+	if (mm_highScoreCurrentTrack != mm_highScoreTargetTrack)
 	{
-		if (MM_HIGHSCORE_CURRENT_TRACK != MM_HIGHSCORE_TARGET_TRACK)
-		{
-			MM_HIGHSCORE_TRANSITION_TRACK_FRAME = MM_HIGHSCORE_SLIDE_TRANSITION_FRAMES;
-			MM_HIGHSCORE_ACTIVE_HORIZONTAL_MOVE = MM_HIGHSCORE_PENDING_HORIZONTAL_MOVE;
-		}
-		else if (MM_HIGHSCORE_CURRENT_ROW != MM_HIGHSCORE_TARGET_ROW)
-		{
-			MM_HIGHSCORE_TRANSITION_ROW_FRAME = MM_HIGHSCORE_SLIDE_TRANSITION_FRAMES;
-			MM_HIGHSCORE_ACTIVE_VERTICAL_MOVE = MM_HIGHSCORE_PENDING_VERTICAL_MOVE;
-		}
+		mm_highScoreTransitionTrackFrame = MM_HIGHSCORE_SLIDE_TRANSITION_FRAMES;
+		mm_highScoreActiveHorizontalMove = mm_highScorePendingHorizontalMove;
 	}
-	else
+	else if (mm_highScoreCurrentRow != mm_highScoreTargetRow)
 	{
-		MM_HIGHSCORE_TRANSITION_ROW_FRAME--;
-		if (MM_HIGHSCORE_TRANSITION_ROW_FRAME == 0)
-		{
-			MM_HIGHSCORE_CURRENT_ROW = MM_HIGHSCORE_TARGET_ROW;
-		}
+		mm_highScoreTransitionRowFrame = MM_HIGHSCORE_SLIDE_TRANSITION_FRAMES;
+		mm_highScoreActiveVerticalMove = mm_highScorePendingVerticalMove;
 	}
+}
+else
+{
+	mm_highScoreTransitionRowFrame--;
+	if (mm_highScoreTransitionRowFrame == 0)
+	{
+		mm_highScoreCurrentRow = mm_highScoreTargetRow;
+	}
+}
 
-	RECTMENU_DrawSelf(&MM_HIGHSCORE_MENU, MM_HIGHSCORE_TRANSITIONS[MM_HIGHSCORE_MENU_META_INDEX].currX,
-	                  MM_HIGHSCORE_TRANSITIONS[MM_HIGHSCORE_MENU_META_INDEX].currY, MM_HIGHSCORE_MENU_WIDTH);
+RECTMENU_DrawSelf(&mm_highScoreMenu, mm_highScoreTransitions[MM_HIGHSCORE_MENU_META_INDEX].currX, mm_highScoreTransitions[MM_HIGHSCORE_MENU_META_INDEX].currY,
+	              MM_HIGHSCORE_MENU_WIDTH);
 
-	currOffsetX = 0;
-	currOffsetY = 0;
-	currentTransitionTrackFrame = MM_HIGHSCORE_TRANSITION_TRACK_FRAME;
+currOffsetX = 0;
+currOffsetY = 0;
+currentTransitionTrackFrame = mm_highScoreTransitionTrackFrame;
 
-	if (currentTransitionTrackFrame != 0)
+if (currentTransitionTrackFrame != 0)
+{
+	sharedV1 = MM_HIGHSCORE_SLIDE_TRANSITION_FRAMES;
+	sharedV0 = mm_highScoreActiveHorizontalMove;
+	sharedV1 -= currentTransitionTrackFrame;
+	sharedV0 *= MM_HIGHSCORE_TRACK_SLIDE_STEP_X;
+	currOffsetX = sharedV1 * sharedV0;
+}
+else
+{
+	CTR_PSX_LOAD_SYMBOL_PAGE(sharedV1, MM_HIGHSCORE_TRANSITION_ROW_FRAME_ASM_NAME);
+	compareOffsetY = MM_HIGHSCORE_SLIDE_TRANSITION_FRAMES;
+	activeVerticalMoveAddress = &mm_highScoreActiveVerticalMove;
+	currentTransitionTrackFrame = CTR_PSX_PAGE_LVALUE(s16, sharedV1, MM_HIGHSCORE_TRANSITION_ROW_FRAME_PAGE_OFFSET, mm_highScoreTransitionRowFrame);
+	CTR_PSX_KEEP_VALUE(currentTransitionTrackFrame);
+	sharedV1 = *activeVerticalMoveAddress;
+	compareOffsetY -= currentTransitionTrackFrame;
+	sharedV0 = sharedV1 * MM_HIGHSCORE_ROW_SLIDE_STEP_Y;
+	currOffsetY = compareOffsetY * sharedV0;
+}
+if (((currOffsetX != -MM_HIGHSCORE_OFFSCREEN_X) && (currOffsetX != MM_HIGHSCORE_OFFSCREEN_X)) &&
+	((currOffsetY != -MM_HIGHSCORE_OFFSCREEN_Y && (currOffsetY != MM_HIGHSCORE_OFFSCREEN_Y))))
+{
+	MM_HighScore_Draw((int)mm_highScoreCurrentTrack, (int)mm_highScoreCurrentRow, (int)(s16)currOffsetX, (int)(s16)currOffsetY);
+	if (mm_highScoreTransitionRowFrame != 0)
 	{
-		sharedV1 = MM_HIGHSCORE_SLIDE_TRANSITION_FRAMES;
-		sharedV0 = MM_HIGHSCORE_ACTIVE_HORIZONTAL_MOVE;
-		sharedV1 -= currentTransitionTrackFrame;
-		sharedV0 *= MM_HIGHSCORE_TRACK_SLIDE_STEP_X;
-		currOffsetX = sharedV1 * sharedV0;
+		// draw rectangle
+		sharedV0 = MM_HIGHSCORE_WIPE_RECT_W;
+		CTR_PSX_KEEP_VALUE(sharedV0);
+		titleMeta = &mm_highScoreTransitions[MM_HIGHSCORE_TITLE_META_INDEX];
+		sharedV1 = MM_HIGHSCORE_WIPE_RECT_H;
+		wipeRect.w = sharedV0;
+		sharedV0 = (u16)titleMeta->currX;
+		compareOffsetY = currOffsetY + MM_HIGHSCORE_WIPE_RECT_Y_OFFSET;
+		wipeRect.h = sharedV1;
+		wipeRect.x = sharedV0 + MM_HIGHSCORE_WIPE_RECT_X_OFFSET;
+		wipeRect.y = titleMeta->currY + (s16)compareOffsetY;
+		RECTMENU_DrawInnerRect(&wipeRect, 0, GAME_TRACKER->backBuffer->otMem.uiOT);
 	}
-	else
-	{
-		CTR_PSX_LOAD_SYMBOL_PAGE(sharedV1, MM_HIGHSCORE_TRANSITION_ROW_FRAME_ASM_NAME);
-		compareOffsetY = MM_HIGHSCORE_SLIDE_TRANSITION_FRAMES;
-		activeVerticalMoveAddress = &MM_HIGHSCORE_ACTIVE_VERTICAL_MOVE;
-		currentTransitionTrackFrame = CTR_PSX_PAGE_LVALUE(s16, sharedV1, MM_HIGHSCORE_TRANSITION_ROW_FRAME_PAGE_OFFSET, MM_HIGHSCORE_TRANSITION_ROW_FRAME);
-		CTR_PSX_KEEP_VALUE(currentTransitionTrackFrame);
-		sharedV1 = *activeVerticalMoveAddress;
-		compareOffsetY -= currentTransitionTrackFrame;
-		sharedV0 = sharedV1 * MM_HIGHSCORE_ROW_SLIDE_STEP_Y;
-		currOffsetY = compareOffsetY * sharedV0;
-	}
-	if (((currOffsetX != -MM_HIGHSCORE_OFFSCREEN_X) && (currOffsetX != MM_HIGHSCORE_OFFSCREEN_X)) &&
-	    ((currOffsetY != -MM_HIGHSCORE_OFFSCREEN_Y && (currOffsetY != MM_HIGHSCORE_OFFSCREEN_Y))))
-	{
-		MM_HighScore_Draw((int)MM_HIGHSCORE_CURRENT_TRACK, (int)MM_HIGHSCORE_CURRENT_ROW, (int)(s16)currOffsetX, (int)(s16)currOffsetY);
-		if (MM_HIGHSCORE_TRANSITION_ROW_FRAME != 0)
-		{
-			// draw rectangle
-			sharedV0 = MM_HIGHSCORE_WIPE_RECT_W;
-			CTR_PSX_KEEP_VALUE(sharedV0);
-			titleMeta = &MM_HIGHSCORE_TRANSITIONS[MM_HIGHSCORE_TITLE_META_INDEX];
-			sharedV1 = MM_HIGHSCORE_WIPE_RECT_H;
-			wipeRect.w = sharedV0;
-			sharedV0 = (u16)titleMeta->currX;
-			compareOffsetY = currOffsetY + MM_HIGHSCORE_WIPE_RECT_Y_OFFSET;
-			wipeRect.h = sharedV1;
-			wipeRect.x = sharedV0 + MM_HIGHSCORE_WIPE_RECT_X_OFFSET;
-			wipeRect.y = titleMeta->currY + (s16)compareOffsetY;
-			RECTMENU_DrawInnerRect(&wipeRect, 0, GAME_TRACKER->backBuffer->otMem.uiOT);
-		}
-	}
-	nextOffsetX = 0;
-	nextOffsetY = 0;
-	compareOffsetX = currOffsetX;
-	compareOffsetY = currOffsetY;
-	sharedV0 = MM_HIGHSCORE_TRANSITION_TRACK_FRAME;
-	if (sharedV0 != 0)
-	{
-		sharedV0 *= MM_HIGHSCORE_TRACK_SLIDE_STEP_X;
-		sharedV1 = MM_HIGHSCORE_ACTIVE_HORIZONTAL_MOVE;
-		sharedV0 = -sharedV0;
-		nextOffsetX = sharedV0 * sharedV1;
-	}
-	else
-	{
-		currentTransitionTrackFrame = MM_HIGHSCORE_TRANSITION_ROW_FRAME;
-		sharedV1 = MM_HIGHSCORE_ACTIVE_VERTICAL_MOVE;
-		currentTransitionTrackFrame *= -MM_HIGHSCORE_ROW_SLIDE_STEP_Y;
-		nextOffsetY = currentTransitionTrackFrame * sharedV1;
-	}
-	if (((compareOffsetX != nextOffsetX) || (compareOffsetY != nextOffsetY)) &&
-	    ((nextOffsetX != -MM_HIGHSCORE_OFFSCREEN_X &&
-	      (((nextOffsetX != MM_HIGHSCORE_OFFSCREEN_X && (nextOffsetY != -MM_HIGHSCORE_OFFSCREEN_Y)) && (nextOffsetY != MM_HIGHSCORE_OFFSCREEN_Y))))))
-	{
-		MM_HighScore_Draw((int)MM_HIGHSCORE_TARGET_TRACK, (int)MM_HIGHSCORE_TARGET_ROW, (int)(s16)nextOffsetX, (int)(s16)nextOffsetY);
-	}
+}
+nextOffsetX = 0;
+nextOffsetY = 0;
+compareOffsetX = currOffsetX;
+compareOffsetY = currOffsetY;
+sharedV0 = mm_highScoreTransitionTrackFrame;
+if (sharedV0 != 0)
+{
+	sharedV0 *= MM_HIGHSCORE_TRACK_SLIDE_STEP_X;
+	sharedV1 = mm_highScoreActiveHorizontalMove;
+	sharedV0 = -sharedV0;
+	nextOffsetX = sharedV0 * sharedV1;
+}
+else
+{
+	currentTransitionTrackFrame = mm_highScoreTransitionRowFrame;
+	sharedV1 = mm_highScoreActiveVerticalMove;
+	currentTransitionTrackFrame *= -MM_HIGHSCORE_ROW_SLIDE_STEP_Y;
+	nextOffsetY = currentTransitionTrackFrame * sharedV1;
+}
+if (((compareOffsetX != nextOffsetX) || (compareOffsetY != nextOffsetY)) &&
+	((nextOffsetX != -MM_HIGHSCORE_OFFSCREEN_X &&
+	  (((nextOffsetX != MM_HIGHSCORE_OFFSCREEN_X && (nextOffsetY != -MM_HIGHSCORE_OFFSCREEN_Y)) && (nextOffsetY != MM_HIGHSCORE_OFFSCREEN_Y))))))
+{
+	MM_HighScore_Draw((int)mm_highScoreTargetTrack, (int)mm_highScoreTargetRow, (int)(s16)nextOffsetX, (int)(s16)nextOffsetY);
+}
 
-	// draw rectangle
-	sharedV0 = MM_HIGHSCORE_WIPE_RECT_W;
-	CTR_PSX_KEEP_VALUE(sharedV0);
-	titleMeta = &MM_HIGHSCORE_TRANSITIONS[MM_HIGHSCORE_TITLE_META_INDEX];
-	sharedV1 = MM_HIGHSCORE_WIPE_RECT_H;
-	wipeRect.w = sharedV0;
-	sharedV0 = (u16)titleMeta->currX;
-	compareOffsetY = nextOffsetY + MM_HIGHSCORE_WIPE_RECT_Y_OFFSET;
-	wipeRect.h = sharedV1;
-	wipeRect.x = sharedV0 + MM_HIGHSCORE_WIPE_RECT_X_OFFSET;
-	wipeRect.y = titleMeta->currY + (s16)compareOffsetY;
-	RECTMENU_DrawInnerRect(&wipeRect, 0, GAME_TRACKER->backBuffer->otMem.uiOT);
+// draw rectangle
+sharedV0 = MM_HIGHSCORE_WIPE_RECT_W;
+CTR_PSX_KEEP_VALUE(sharedV0);
+titleMeta = &mm_highScoreTransitions[MM_HIGHSCORE_TITLE_META_INDEX];
+sharedV1 = MM_HIGHSCORE_WIPE_RECT_H;
+wipeRect.w = sharedV0;
+sharedV0 = (u16)titleMeta->currX;
+compareOffsetY = nextOffsetY + MM_HIGHSCORE_WIPE_RECT_Y_OFFSET;
+wipeRect.h = sharedV1;
+wipeRect.x = sharedV0 + MM_HIGHSCORE_WIPE_RECT_X_OFFSET;
+wipeRect.y = titleMeta->currY + (s16)compareOffsetY;
+RECTMENU_DrawInnerRect(&wipeRect, 0, GAME_TRACKER->backBuffer->otMem.uiOT);
 
-	return;
+return;
 }

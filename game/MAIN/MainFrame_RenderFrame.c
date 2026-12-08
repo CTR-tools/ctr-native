@@ -984,7 +984,7 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 		if (LOAD_IsOpen_MainMenu())
 		{
 			activeMenu = ptrActiveMenu;
-			if (activeMenu == (&D230.menuMainMenu))
+			if (activeMenu == (&mm_menuMain))
 			{
 				u32 menuHierarchy = activeMenu->state & 0x10;
 

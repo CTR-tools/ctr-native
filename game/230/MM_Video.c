@@ -1,5 +1,12 @@
 #include <common.h>
 
+static const char mm_videoSliceBufferName[0xC] CTR_PSX_MATCH_SECTION(".data.mm_videoSliceBufferName") = "SliceBuf";
+static const char mm_videoVlcBufferName[8] CTR_PSX_MATCH_SECTION(".data.mm_videoVlcBufferName") = "VlcBuf";
+static const char mm_videoRingBufferName[8] CTR_PSX_MATCH_SECTION(".data.mm_videoRingBufferName") = "RingBuf";
+#ifdef CTR_NATIVE
+struct OVR_230_VideoBSS V230;
+#endif
+
 #ifndef CTR_NATIVE
 
 void MM_Video_DecDCToutCallbackFunc(void)
@@ -501,13 +508,13 @@ void MM_Video_AllocMem(s32 width, s16 height, s32 flags, s32 ringSectorCount, s3
 	MM_VIDEO_DCT_OUT_SLICE_SIZE = (s32)dctRowSize >> 1;
 	MM_VIDEO_VLC_BUFFER_SIZE = (s32)((vlcRowSize >> 1) * paddedHeight) >> (vlcBufferShift + 1);
 
-	MM_VIDEO_OUT_BUFFERS[0] = MM_VIDEO_ALLOC_MEM(MM_VIDEO_DCT_OUT_SLICE_SIZE << 3, MM_VIDEO_SLICE_BUFFER_NAME);
+	MM_VIDEO_OUT_BUFFERS[0] = MM_VIDEO_ALLOC_MEM(MM_VIDEO_DCT_OUT_SLICE_SIZE << 3, mm_videoSliceBufferName);
 	MM_VIDEO_OUT_BUFFERS[1] = (u32 *)(((int)MM_VIDEO_OUT_BUFFERS[0]) + MM_VIDEO_DCT_OUT_SLICE_SIZE * 4);
 
-	MM_VIDEO_IN_BUFFERS[0] = MM_VIDEO_ALLOC_MEM(MM_VIDEO_VLC_BUFFER_SIZE << 3, MM_VIDEO_VLC_BUFFER_NAME);
+	MM_VIDEO_IN_BUFFERS[0] = MM_VIDEO_ALLOC_MEM(MM_VIDEO_VLC_BUFFER_SIZE << 3, mm_videoVlcBufferName);
 	MM_VIDEO_IN_BUFFERS[1] = (u32 *)(((int)MM_VIDEO_IN_BUFFERS[0]) + MM_VIDEO_VLC_BUFFER_SIZE * 4);
 
-	MM_VIDEO_RING_BUFFER = MM_VIDEO_ALLOC_MEM(MM_VIDEO_RING_SECTOR_COUNT << LOAD_CD_DATA_SECTOR_SHIFT, MM_VIDEO_RING_BUFFER_NAME);
+	MM_VIDEO_RING_BUFFER = MM_VIDEO_ALLOC_MEM(MM_VIDEO_RING_SECTOR_COUNT << LOAD_CD_DATA_SECTOR_SHIFT, mm_videoRingBufferName);
 
 	MM_VIDEO_SLICE.x = 0;
 	MM_VIDEO_SLICE.y = 0;
@@ -665,5 +672,119 @@ b32 MM_Video_CheckIfFinished(s32 pollCdReady)
 	}
 
 	return (u16)MM_VIDEO_END_OF_STREAM;
+}
+#endif
+
+#ifdef CTR_NATIVE
+static const struct NativeOverlayVar s_ovr230MutableVars[] = {
+    {&mm_menuMain, (uint32_t)sizeof(mm_menuMain), NATIVE_OVERLAY_FOURCC('M', 'M', '0', '0'), 0},
+    {mm_rowsPlayers1P2P, (uint32_t)sizeof(mm_rowsPlayers1P2P), NATIVE_OVERLAY_FOURCC('M', 'R', '1', '2'), 0},
+    {&mm_menuPlayers1P2P, (uint32_t)sizeof(mm_menuPlayers1P2P), NATIVE_OVERLAY_FOURCC('M', 'M', '0', '1'), 0},
+    {mm_rowsPlayers2P3P4P, (uint32_t)sizeof(mm_rowsPlayers2P3P4P), NATIVE_OVERLAY_FOURCC('M', 'R', '3', '4'), 0},
+    {&mm_menuPlayers2P3P4P, (uint32_t)sizeof(mm_menuPlayers2P3P4P), NATIVE_OVERLAY_FOURCC('M', 'M', '0', '2'), 0},
+    {mm_rowsDifficulty, (uint32_t)sizeof(mm_rowsDifficulty), NATIVE_OVERLAY_FOURCC('M', 'R', 'D', 'F'), 0},
+    {&mm_menuDifficulty, (uint32_t)sizeof(mm_menuDifficulty), NATIVE_OVERLAY_FOURCC('M', 'M', '0', '3'), 0},
+    {&mm_menuRaceType, (uint32_t)sizeof(mm_menuRaceType), NATIVE_OVERLAY_FOURCC('M', 'M', '0', '4'), 0},
+    {&mm_menuAdventure, (uint32_t)sizeof(mm_menuAdventure), NATIVE_OVERLAY_FOURCC('M', 'M', '0', '5'), 0},
+    {&mm_menuCharacterSelect, (uint32_t)sizeof(mm_menuCharacterSelect), NATIVE_OVERLAY_FOURCC('M', 'M', '0', '6'), 0},
+    {&mm_menuTrackSelect, (uint32_t)sizeof(mm_menuTrackSelect), NATIVE_OVERLAY_FOURCC('M', 'M', '0', '7'), 0},
+    {&mm_menuCupSelect, (uint32_t)sizeof(mm_menuCupSelect), NATIVE_OVERLAY_FOURCC('M', 'M', '0', '8'), 0},
+    {&mm_menuBattleWeapons, (uint32_t)sizeof(mm_menuBattleWeapons), NATIVE_OVERLAY_FOURCC('M', 'M', '0', '9'), 0},
+    {&mm_menuHighScores, (uint32_t)sizeof(mm_menuHighScores), NATIVE_OVERLAY_FOURCC('M', 'M', '1', '0'), 0},
+    {&mm_menuScrapbook, (uint32_t)sizeof(mm_menuScrapbook), NATIVE_OVERLAY_FOURCC('M', 'M', '1', '1'), 0},
+    {&mm_titleCameraPos, (uint32_t)sizeof(mm_titleCameraPos), 0u, 0},
+    {mm_titleTransitions, (uint32_t)sizeof(mm_titleTransitions), 0u, 0},
+    {mm_cheatButtonHistory, (uint32_t)sizeof(mm_cheatButtonHistory), 0u, 1},
+    {mm_characterMenuID, (uint32_t)sizeof(mm_characterMenuID), 0u, 0},
+    {mm_characterSelectTransition1P2P, (uint32_t)sizeof(mm_characterSelectTransition1P2P), NATIVE_OVERLAY_FOURCC('C', 'S', 'T', '1'), 0},
+    {mm_characterSelectTransition3P, (uint32_t)sizeof(mm_characterSelectTransition3P), NATIVE_OVERLAY_FOURCC('C', 'S', 'T', '3'), 0},
+    {mm_characterSelectTransition4P, (uint32_t)sizeof(mm_characterSelectTransition4P), NATIVE_OVERLAY_FOURCC('C', 'S', 'T', '4'), 0},
+    {&mm_characterSelectDriverPos, (uint32_t)sizeof(mm_characterSelectDriverPos), 0u, 0},
+    {mm_trackTransitions, (uint32_t)sizeof(mm_trackTransitions), 0u, 0},
+    {&mm_menuLapSelect, (uint32_t)sizeof(mm_menuLapSelect), NATIVE_OVERLAY_FOURCC('M', 'M', '1', '2'), 0},
+    {mm_cupTransitions, (uint32_t)sizeof(mm_cupTransitions), 0u, 0},
+    {mm_battleTransitions, (uint32_t)sizeof(mm_battleTransitions), 0u, 0},
+    {&mm_menuBattleType, (uint32_t)sizeof(mm_menuBattleType), NATIVE_OVERLAY_FOURCC('M', 'M', '1', '3'), 0},
+    {&mm_menuBattleLengthLifeTime, (uint32_t)sizeof(mm_menuBattleLengthLifeTime), NATIVE_OVERLAY_FOURCC('M', 'M', '1', '4'), 0},
+    {&mm_menuBattleLengthTimeTime, (uint32_t)sizeof(mm_menuBattleLengthTimeTime), NATIVE_OVERLAY_FOURCC('M', 'M', '1', '5'), 0},
+    {&mm_menuBattleLengthPoints, (uint32_t)sizeof(mm_menuBattleLengthPoints), NATIVE_OVERLAY_FOURCC('M', 'M', '1', '6'), 0},
+    {&mm_menuBattleLengthLifeLife, (uint32_t)sizeof(mm_menuBattleLengthLifeLife), NATIVE_OVERLAY_FOURCC('M', 'M', '1', '7'), 0},
+    {&mm_menuBattleStartGame, (uint32_t)sizeof(mm_menuBattleStartGame), NATIVE_OVERLAY_FOURCC('M', 'M', '1', '8'), 0},
+    {mm_highScoreTransitions, (uint32_t)sizeof(mm_highScoreTransitions), 0u, 0},
+    {&mm_highScoreMenu, (uint32_t)sizeof(mm_highScoreMenu), NATIVE_OVERLAY_FOURCC('M', 'M', '1', '9'), 0},
+    {&mm_highScoreTargetTrack, (uint32_t)sizeof(mm_highScoreTargetTrack), 0u, 1},
+    {&mm_highScoreTargetRow, (uint32_t)sizeof(mm_highScoreTargetRow), 0u, 1},
+    {&mm_highScoreCurrentTrack, (uint32_t)sizeof(mm_highScoreCurrentTrack), 0u, 1},
+    {&mm_highScoreCurrentRow, (uint32_t)sizeof(mm_highScoreCurrentRow), 0u, 1},
+    {&mm_titleObject, (uint32_t)sizeof(mm_titleObject), 0u, 1},
+    {&mm_trackChangeFrames, (uint32_t)sizeof(mm_trackChangeFrames), 0u, 1},
+    {&mm_trackCurrentTrack, (uint32_t)sizeof(mm_trackCurrentTrack), 0u, 1},
+    {&mm_trackChangeDirection, (uint32_t)sizeof(mm_trackChangeDirection), 0u, 1},
+    {&mm_trackLapBoxOpen, (uint32_t)sizeof(mm_trackLapBoxOpen), 0u, 1},
+    {&mm_trackTransitionState, (uint32_t)sizeof(mm_trackTransitionState), 0u, 0},
+    {&mm_trackTransitionStartAfterExit, (uint32_t)sizeof(mm_trackTransitionStartAfterExit), 0u, 1},
+    {&mm_trackTransitionFrame, (uint32_t)sizeof(mm_trackTransitionFrame), 0u, 1},
+    {&mm_trackVideoPreviewFrames, (uint32_t)sizeof(mm_trackVideoPreviewFrames), 0u, 1},
+    {&mm_trackVideoMemAllocated, (uint32_t)sizeof(mm_trackVideoMemAllocated), 0u, 1},
+    {&mm_trackVideoStateCurr, (uint32_t)sizeof(mm_trackVideoStateCurr), 0u, 1},
+    {&mm_trackVideoStatePrev, (uint32_t)sizeof(mm_trackVideoStatePrev), 0u, 1},
+    {&mm_cupTransitionState, (uint32_t)sizeof(mm_cupTransitionState), 0u, 0},
+    {&mm_cupTransitionStartAfterExit, (uint32_t)sizeof(mm_cupTransitionStartAfterExit), 0u, 1},
+    {&mm_cupTransitionFrame, (uint32_t)sizeof(mm_cupTransitionFrame), 0u, 1},
+    {&mm_battleTransitionState, (uint32_t)sizeof(mm_battleTransitionState), 0u, 0},
+    {&mm_battleTransitionStartAfterExit, (uint32_t)sizeof(mm_battleTransitionStartAfterExit), 0u, 1},
+    {&mm_battleTransitionFrame, (uint32_t)sizeof(mm_battleTransitionFrame), 0u, 1},
+    {&mm_highScoreTransitionState, (uint32_t)sizeof(mm_highScoreTransitionState), 0u, 0},
+    {&mm_highScoreTransitionMainFrame, (uint32_t)sizeof(mm_highScoreTransitionMainFrame), 0u, 1},
+    {&mm_highScoreTransitionTrackFrame, (uint32_t)sizeof(mm_highScoreTransitionTrackFrame), 0u, 1},
+    {&mm_highScoreTransitionRowFrame, (uint32_t)sizeof(mm_highScoreTransitionRowFrame), 0u, 1},
+    {&mm_highScoreActiveHorizontalMove, (uint32_t)sizeof(mm_highScoreActiveHorizontalMove), 0u, 1},
+    {&mm_highScorePendingHorizontalMove, (uint32_t)sizeof(mm_highScorePendingHorizontalMove), 0u, 1},
+    {&mm_highScoreActiveVerticalMove, (uint32_t)sizeof(mm_highScoreActiveVerticalMove), 0u, 1},
+    {&mm_highScorePendingVerticalMove, (uint32_t)sizeof(mm_highScorePendingVerticalMove), 0u, 1},
+    {&mm_scrapbookState, (uint32_t)sizeof(mm_scrapbookState), 0u, 0},
+    {&mm_characterSelectWindowHeight, (uint32_t)sizeof(mm_characterSelectWindowHeight), 0u, 1},
+    {&mm_desiredMenuIndex, (uint32_t)sizeof(mm_desiredMenuIndex), 0u, 0},
+    {&mm_characterSelectExitsForward, (uint32_t)sizeof(mm_characterSelectExitsForward), 0u, 1},
+    {mm_characterSelectMoveDir, (uint32_t)sizeof(mm_characterSelectMoveDir), 0u, 1},
+    {mm_characterSelectDesiredIDs, (uint32_t)sizeof(mm_characterSelectDesiredIDs), 0u, 1},
+    {mm_characterSelectCurrentIDs, (uint32_t)sizeof(mm_characterSelectCurrentIDs), 0u, 1},
+    {mm_characterSelectAngle, (uint32_t)sizeof(mm_characterSelectAngle), 0u, 1},
+    {&mm_characterSelectTransitionState, (uint32_t)sizeof(mm_characterSelectTransitionState), 0u, 0},
+    {&mm_activeCharacterSelectWindowPos, (uint32_t)sizeof(mm_activeCharacterSelectWindowPos), 0u, 1},
+    {&mm_characterSelectLayoutIndex, (uint32_t)sizeof(mm_characterSelectLayoutIndex), 0u, 1},
+    {&mm_titleIntroFrame, (uint32_t)sizeof(mm_titleIntroFrame), 0u, 1},
+    {&mm_activeCharacterSelectMeta, (uint32_t)sizeof(mm_activeCharacterSelectMeta), 0u, 1},
+    {&mm_titleMenuState, (uint32_t)sizeof(mm_titleMenuState), 0u, 0},
+    {&mm_characterSelectMenuState, (uint32_t)sizeof(mm_characterSelectMenuState), 0u, 0},
+    {mm_characterSelectMoveTimers, (uint32_t)sizeof(mm_characterSelectMoveTimers), 0u, 1},
+    {&mm_characterSelectRosterExpanded, (uint32_t)sizeof(mm_characterSelectRosterExpanded), 0u, 1},
+    {&mm_characterSelectWindowWidth, (uint32_t)sizeof(mm_characterSelectWindowWidth), 0u, 1},
+    {&mm_titleCameraPath, (uint32_t)sizeof(mm_titleCameraPath), 0u, 1},
+    {&mm_characterSelectNameTextY, (uint32_t)sizeof(mm_characterSelectNameTextY), 0u, 1},
+    {&mm_characterSelectTransitionMeta, (uint32_t)sizeof(mm_characterSelectTransitionMeta), 0u, 1},
+    {&mm_titleMenuTransitionFrame, (uint32_t)sizeof(mm_titleMenuTransitionFrame), 0u, 1},
+    {&mm_characterSelectTransitionFrame, (uint32_t)sizeof(mm_characterSelectTransitionFrame), 0u, 1},
+    {&V230, (uint32_t)sizeof(V230), NATIVE_OVERLAY_FOURCC('V', '2', '3', '0'), 1},
+};
+
+static struct NativeOverlayState s_ovr230State = {
+    s_ovr230MutableVars, (uint32_t)(sizeof(s_ovr230MutableVars) / sizeof(s_ovr230MutableVars[0])), NULL, 0, 0,
+};
+
+const struct NativeOverlayVar *OVR230_GetMutableVars(uint32_t *outCount)
+{
+	*outCount = s_ovr230State.count;
+	return s_ovr230State.vars;
+}
+
+void OVR230_ResetRuntimeState(void)
+{
+	NativeOverlay_ResetState(&s_ovr230State);
+}
+
+void OVR230_InitData(void)
+{
+	OVR230_ResetRuntimeState();
 }
 #endif

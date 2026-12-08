@@ -103,6 +103,7 @@ static inline void NativeOverlay_ResetState(struct NativeOverlayState *state)
 	}
 }
 
+const struct NativeOverlayVar *OVR230_GetMutableVars(uint32_t *outCount);
 const struct NativeOverlayVar *OVR231_GetMutableVars(uint32_t *outCount);
 const struct NativeOverlayVar *OVR232_GetMutableVars(uint32_t *outCount);
 const struct NativeOverlayVar *OVR233_GetMutableVars(uint32_t *outCount);

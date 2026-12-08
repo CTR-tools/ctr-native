@@ -339,5 +339,5 @@
 8009f6fc _bss_end
 800a0458 menu224
 800a04a4 menu224NoSave
-800b44e4 D230
+800b4540 mm_menuMain
 800b518c ah_menuHintMenu

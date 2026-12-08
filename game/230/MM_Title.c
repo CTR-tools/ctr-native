@@ -1,5 +1,33 @@
 #include <common.h>
 
+static struct TitleInstanceMeta mm_titleInstances[TITLE_INSTANCE_COUNT] CTR_PSX_MATCH_SECTION(".data.mm_titleInstances") = {
+    {.modelID = 0x68, .animStartFrame = 0x4e, .unusedMenuReadyFrame = TITLE_INTRO_MENU_READY_FRAME, .isTrophy = 0},
+    {.modelID = 0x66, .animStartFrame = 0, .unusedMenuReadyFrame = TITLE_INTRO_MENU_READY_FRAME, .isTrophy = 1},
+    {.modelID = 0x67, .animStartFrame = 0x14, .unusedMenuReadyFrame = TITLE_INTRO_MENU_READY_FRAME, .isTrophy = 0},
+    {.modelID = 0x69, .animStartFrame = 0x4e, .unusedMenuReadyFrame = TITLE_INTRO_MENU_READY_FRAME, .isTrophy = 0},
+    {.modelID = 0x6a, .animStartFrame = 0x8c, .unusedMenuReadyFrame = TITLE_INTRO_MENU_READY_FRAME, .isTrophy = 0},
+    {.modelID = 0x6b, .animStartFrame = 0xd7, .unusedMenuReadyFrame = TITLE_INTRO_MENU_READY_FRAME, .isTrophy = 0},
+};
+SVec3 mm_titleCameraPos CTR_PSX_MATCH_SECTION(".data.mm_titleCameraPos") = {0x32, 0xFFE2, 0x64};
+static SVec3 mm_titleCameraRot CTR_PSX_MATCH_SECTION(".data.mm_titleCameraRot") = {0, 0xFF9C, 0};
+s32 mm_titleTransitionDuration CTR_PSX_MATCH_SECTION(".data.mm_titleTransitionDuration") = 0xC;
+static s16 mm_titleTransitionStep CTR_PSX_MATCH_SECTION(".data.mm_titleTransitionStep") = 8;
+static struct TitleMenuPositionLayout mm_titleMenuLayout CTR_PSX_MATCH_SECTION(".data.mm_titleMenuLayout") = {
+    .menuPos = {{0x180, 0x6c}, {0, 0}, {0, 0}, {0, 0}, {0, 0}},
+    .baseCameraPos = {0x32, 0xFFE2, 0x64},
+};
+struct TransitionMeta mm_titleTransitions[TITLE_TRANSITION_COUNT] CTR_PSX_MATCH_SECTION(".data.mm_titleTransitions") = {
+    {512, 0, 0, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 1, 0, 0}, {0, 0, 2, 0, 0}, {0, 0, 3, 0, 0}, {0x4B0, 0xFFE2, 0, 0, 0}, {0x64, 0xC8, 0, 0, 0}, {0, 0, -1, 0, 0},
+};
+static struct TitleSoundCue mm_titleSounds[TITLE_SOUND_COUNT] CTR_PSX_MATCH_SECTION(".data.mm_titleSounds") = {
+    {0x94, 0x9B}, {0x9E, 0x9C}, {0xAA, 0x9D}, {0xB4, 0x9E}, {0x6C, 0x9F}, {0x49, 0xA0}, {0x84, 0xA1}, {0xC8, 0xA2},
+};
+struct Title *mm_titleObject CTR_PSX_MATCH_SECTION(".data.mm_titleObject") = NULL;
+u16 mm_titleIntroFrame CTR_PSX_MATCH_SECTION(".data.mm_titleIntroFrame") = 0;
+s16 mm_titleMenuState CTR_PSX_MATCH_SECTION(".data.mm_titleMenuState") = TITLE_MENU_STATE_INTRO;
+struct TitleCameraPathFrame *mm_titleCameraPath CTR_PSX_MATCH_SECTION(".data.mm_titleCameraPath") = NULL;
+s16 mm_titleMenuTransitionFrame CTR_PSX_MATCH_SECTION(".data.mm_titleMenuTransitionFrame") = 0;
+
 void MM_Title_MenuUpdate(void)
 {
 	u16 seenDemo;
@@ -17,27 +45,27 @@ void MM_Title_MenuUpdate(void)
 	// 3 - coming back to main menu after exiting another menu
 
 	// If main menu is in focus
-	if (MM_TITLE_MENU_STATE == TITLE_MENU_STATE_IN_MENU)
+	if (mm_titleMenuState == TITLE_MENU_STATE_IN_MENU)
 	{
 		// no transitioning action is needed,
 		// skip to end of function
 		goto END_FUNCTION;
 	}
 
-	if (MM_TITLE_MENU_STATE < TITLE_MENU_STATE_EXITING)
+	if (mm_titleMenuState < TITLE_MENU_STATE_EXITING)
 	{
-		if (MM_TITLE_MENU_STATE == TITLE_MENU_STATE_INTRO)
+		if (mm_titleMenuState == TITLE_MENU_STATE_INTRO)
 		{
 			goto HANDLE_INTRO;
 		}
 		goto END_FUNCTION;
 	}
 
-	if (MM_TITLE_MENU_STATE == TITLE_MENU_STATE_EXITING)
+	if (mm_titleMenuState == TITLE_MENU_STATE_EXITING)
 	{
 		goto HANDLE_EXITING;
 	}
-	if (MM_TITLE_MENU_STATE == TITLE_MENU_STATE_RETURNING)
+	if (mm_titleMenuState == TITLE_MENU_STATE_RETURNING)
 	{
 		goto HANDLE_RETURNING;
 	}
@@ -48,43 +76,43 @@ HANDLE_INTRO:
 	// if you are transitioning in
 
 	// if not done watching C-T-R letters
-	if ((s16)MM_TITLE_INTRO_FRAME < TITLE_INTRO_MENU_READY_FRAME)
+	if ((s16)mm_titleIntroFrame < TITLE_INTRO_MENU_READY_FRAME)
 	{
-		MM_TITLE_MENU_TRANSITION_FRAME = MM_TITLE_TRANSITION_DURATION;
+		mm_titleMenuTransitionFrame = mm_titleTransitionDuration;
 
 		// end function
 		goto END_FUNCTION;
 	}
 
-	MM_MENU_MAIN.state &= ~(DISABLE_INPUT_ALLOW_FUNCPTRS);
-	MM_MENU_MAIN.state |= EXECUTE_FUNCPTR;
+	mm_menuMain.state &= ~(DISABLE_INPUT_ALLOW_FUNCPTRS);
+	mm_menuMain.state |= EXECUTE_FUNCPTR;
 
-	MM_TransitionInOut(MM_TITLE_TRANSITIONS, MM_TITLE_MENU_TRANSITION_FRAME, MM_TITLE_TRANSITION_STEP);
+	MM_TransitionInOut(mm_titleTransitions, mm_titleMenuTransitionFrame, mm_titleTransitionStep);
 
 	// If the animation is not done
-	if (MM_TITLE_MENU_TRANSITION_FRAME != 0)
+	if (mm_titleMenuTransitionFrame != 0)
 	{
 		// decrease amount of time remaining in animation
-		MM_TITLE_MENU_TRANSITION_FRAME -= 1;
+		mm_titleMenuTransitionFrame -= 1;
 		goto END_FUNCTION;
 	}
 
 	// you are now in main menu
-	MM_TITLE_MENU_STATE = TITLE_MENU_STATE_IN_MENU;
+	mm_titleMenuState = TITLE_MENU_STATE_IN_MENU;
 	goto END_FUNCTION;
 
 HANDLE_EXITING:
 	// assume title menu state = TITLE_MENU_STATE_EXITING
 	// If you are transitioning out
 
-	MM_TransitionInOut(MM_TITLE_TRANSITIONS, MM_TITLE_MENU_TRANSITION_FRAME, MM_TITLE_TRANSITION_STEP);
+	MM_TransitionInOut(mm_titleTransitions, mm_titleMenuTransitionFrame, mm_titleTransitionStep);
 
 	// Increment frame timer, increase time left in "fade-in"
 	// animation, which plays it in reverse, as "fade-out"
-	MM_TITLE_MENU_TRANSITION_FRAME += 1;
+	mm_titleMenuTransitionFrame += 1;
 
 	// If the "fade-out" animation is not over, skip the switch statement
-	if (MM_TITLE_MENU_TRANSITION_FRAME <= MM_TITLE_TRANSITION_DURATION)
+	if (mm_titleMenuTransitionFrame <= mm_titleTransitionDuration)
 	{
 		goto END_FUNCTION;
 	}
@@ -92,7 +120,7 @@ HANDLE_EXITING:
 	// If you are transitioning out of the menu,
 	// and if the "fade-out" animation is done,
 	// time to figure out where you're going next
-	switch (MM_DESIRED_MENU_INDEX)
+	switch (mm_desiredMenuIndex)
 	{
 	// adventure character selection
 	case MM_EXIT_ROUTE_ADV_NEW:
@@ -126,7 +154,7 @@ HANDLE_EXITING:
 		MM_Title_KillThread();
 
 		// return to character selection
-		ptrDesiredMenu = &MM_MENU_CHARACTER_SELECT;
+		ptrDesiredMenu = &mm_menuCharacterSelect;
 
 		MM_Characters_RestoreIDs();
 		break;
@@ -138,7 +166,7 @@ HANDLE_EXITING:
 		MM_HighScore_Init();
 
 		// Go to high score menu
-		ptrDesiredMenu = &MM_MENU_HIGH_SCORES;
+		ptrDesiredMenu = &mm_menuHighScores;
 		break;
 
 	// demo mode
@@ -182,7 +210,7 @@ HANDLE_EXITING:
 
 			// get trackID from demo mode index,
 			// in order of Single Race track selection
-			cutsceneLev = MM_ARCADE_TRACKS[demoModeIndex & TITLE_DEMO_INDEX_MASK].levID;
+			cutsceneLev = mm_arcadeTracks[demoModeIndex & TITLE_DEMO_INDEX_MASK].levID;
 
 			// increment counter
 			demoModeIndex += 1;
@@ -207,56 +235,56 @@ HANDLE_EXITING:
 		MainRaceTrack_RequestLoad(cutsceneLev);
 
 		// make main menu disappear
-		RECTMENU_Hide(&MM_MENU_MAIN);
+		RECTMENU_Hide(&mm_menuMain);
 	}
 	goto END_FUNCTION;
 
 HANDLE_RETURNING:
 	// assume title menu state = TITLE_MENU_STATE_RETURNING
 	// if you are returning from another menu
-	MM_TransitionInOut(MM_TITLE_TRANSITIONS, MM_TITLE_MENU_TRANSITION_FRAME, MM_TITLE_TRANSITION_STEP);
+	MM_TransitionInOut(mm_titleTransitions, mm_titleMenuTransitionFrame, mm_titleTransitionStep);
 
 	// If "fade-in" animation from other menu is not done
-	if (MM_TITLE_MENU_TRANSITION_FRAME != 0)
+	if (mm_titleMenuTransitionFrame != 0)
 	{
-		MM_TITLE_MENU_TRANSITION_FRAME -= 1;
+		mm_titleMenuTransitionFrame -= 1;
 		goto END_FUNCTION;
 	}
 
 	// you are now in main menu
-	MM_TITLE_MENU_STATE = TITLE_MENU_STATE_IN_MENU;
+	mm_titleMenuState = TITLE_MENU_STATE_IN_MENU;
 
 END_FUNCTION:
-	mainMenu = &MM_MENU_MAIN;
-	menuPos = MM_TITLE_MENU_LAYOUT.menuPos;
-	transition = MM_TITLE_TRANSITIONS;
+	mainMenu = &mm_menuMain;
+	menuPos = mm_titleMenuLayout.menuPos;
+	transition = mm_titleTransitions;
 
 	mainMenu->posX_curr = menuPos[TITLE_MENU_POS_MAIN].x + transition[TITLE_TRANSITION_MAIN].currX;
 	mainMenu->posY_curr = menuPos[TITLE_MENU_POS_MAIN].y + transition[TITLE_TRANSITION_MAIN].currY;
-	MM_MENU_ADVENTURE.posX_curr = menuPos[TITLE_MENU_POS_ADVENTURE].x + transition[TITLE_TRANSITION_ADVENTURE].currX;
-	MM_MENU_ADVENTURE.posY_curr = menuPos[TITLE_MENU_POS_ADVENTURE].y + transition[TITLE_TRANSITION_ADVENTURE].currY;
-	MM_MENU_RACE_TYPE.posX_curr = menuPos[TITLE_MENU_POS_RACE_TYPE].x + transition[TITLE_TRANSITION_RACE_TYPE].currX;
-	MM_MENU_RACE_TYPE.posY_curr = menuPos[TITLE_MENU_POS_RACE_TYPE].y + transition[TITLE_TRANSITION_RACE_TYPE].currY;
-	MM_MENU_PLAYERS_1P2P.posX_curr = menuPos[TITLE_MENU_POS_PLAYERS].x + transition[TITLE_TRANSITION_PLAYERS].currX;
-	MM_MENU_PLAYERS_1P2P.posY_curr = menuPos[TITLE_MENU_POS_PLAYERS].y + transition[TITLE_TRANSITION_PLAYERS].currY;
-	MM_MENU_PLAYERS_2P3P4P.posX_curr = menuPos[TITLE_MENU_POS_PLAYERS].x + transition[TITLE_TRANSITION_PLAYERS].currX;
-	MM_MENU_PLAYERS_2P3P4P.posY_curr = menuPos[TITLE_MENU_POS_PLAYERS].y + transition[TITLE_TRANSITION_PLAYERS].currY;
-	MM_MENU_DIFFICULTY.posX_curr = menuPos[TITLE_MENU_POS_DIFFICULTY].x + transition[TITLE_TRANSITION_DIFFICULTY].currX;
-	MM_MENU_DIFFICULTY.posY_curr = menuPos[TITLE_MENU_POS_DIFFICULTY].y + transition[TITLE_TRANSITION_DIFFICULTY].currY;
+	mm_menuAdventure.posX_curr = menuPos[TITLE_MENU_POS_ADVENTURE].x + transition[TITLE_TRANSITION_ADVENTURE].currX;
+	mm_menuAdventure.posY_curr = menuPos[TITLE_MENU_POS_ADVENTURE].y + transition[TITLE_TRANSITION_ADVENTURE].currY;
+	mm_menuRaceType.posX_curr = menuPos[TITLE_MENU_POS_RACE_TYPE].x + transition[TITLE_TRANSITION_RACE_TYPE].currX;
+	mm_menuRaceType.posY_curr = menuPos[TITLE_MENU_POS_RACE_TYPE].y + transition[TITLE_TRANSITION_RACE_TYPE].currY;
+	mm_menuPlayers1P2P.posX_curr = menuPos[TITLE_MENU_POS_PLAYERS].x + transition[TITLE_TRANSITION_PLAYERS].currX;
+	mm_menuPlayers1P2P.posY_curr = menuPos[TITLE_MENU_POS_PLAYERS].y + transition[TITLE_TRANSITION_PLAYERS].currY;
+	mm_menuPlayers2P3P4P.posX_curr = menuPos[TITLE_MENU_POS_PLAYERS].x + transition[TITLE_TRANSITION_PLAYERS].currX;
+	mm_menuPlayers2P3P4P.posY_curr = menuPos[TITLE_MENU_POS_PLAYERS].y + transition[TITLE_TRANSITION_PLAYERS].currY;
+	mm_menuDifficulty.posX_curr = menuPos[TITLE_MENU_POS_DIFFICULTY].x + transition[TITLE_TRANSITION_DIFFICULTY].currX;
+	mm_menuDifficulty.posY_curr = menuPos[TITLE_MENU_POS_DIFFICULTY].y + transition[TITLE_TRANSITION_DIFFICULTY].currY;
 
 	// if you're entering menu for first time in
 	// Crash + C-T-R animation cutscene
-	if (MM_TITLE_MENU_STATE != TITLE_MENU_STATE_INTRO)
+	if (mm_titleMenuState != TITLE_MENU_STATE_INTRO)
 	{
-		MM_TITLE_CAMERA_POS.x = MM_TITLE_MENU_LAYOUT.baseCameraPos.x + transition[TITLE_TRANSITION_CAMERA_XY].currX;
-		MM_TITLE_CAMERA_POS.y = MM_TITLE_MENU_LAYOUT.baseCameraPos.y + transition[TITLE_TRANSITION_CAMERA_XY].currY;
-		MM_TITLE_CAMERA_POS.z = MM_TITLE_MENU_LAYOUT.baseCameraPos.z + transition[TITLE_TRANSITION_CAMERA_Z].currX;
+		mm_titleCameraPos.x = mm_titleMenuLayout.baseCameraPos.x + transition[TITLE_TRANSITION_CAMERA_XY].currX;
+		mm_titleCameraPos.y = mm_titleMenuLayout.baseCameraPos.y + transition[TITLE_TRANSITION_CAMERA_XY].currY;
+		mm_titleCameraPos.z = mm_titleMenuLayout.baseCameraPos.z + transition[TITLE_TRANSITION_CAMERA_Z].currX;
 	}
 	else
 	{
-		MM_TITLE_CAMERA_POS.x = MM_TITLE_MENU_LAYOUT.baseCameraPos.x;
-		MM_TITLE_CAMERA_POS.y = MM_TITLE_MENU_LAYOUT.baseCameraPos.y;
-		MM_TITLE_CAMERA_POS.z = MM_TITLE_MENU_LAYOUT.baseCameraPos.z;
+		mm_titleCameraPos.x = mm_titleMenuLayout.baseCameraPos.x;
+		mm_titleCameraPos.y = mm_titleMenuLayout.baseCameraPos.y;
+		mm_titleCameraPos.z = mm_titleMenuLayout.baseCameraPos.z;
 	}
 }
 
@@ -266,18 +294,18 @@ void MM_Title_KillThread(void)
 	struct Title *title;
 	s16 instanceIndex;
 
-	if (                               // if "title" object exists
-	    (MM_TITLE_OBJECT != NULL) && ( // if you are in main menu
-	                                     (GAME_TRACKER->gameMode1 & MAIN_MENU) != 0))
+	if (                              // if "title" object exists
+	    (mm_titleObject != NULL) && ( // if you are in main menu
+	                                    (GAME_TRACKER->gameMode1 & MAIN_MENU) != 0))
 	{
 		// destroy title instances
 		for (instanceIndex = 0; (u16)instanceIndex < TITLE_INSTANCE_COUNT; instanceIndex++)
 		{
-			INSTANCE_Death(MM_TITLE_OBJECT->i[(s16)instanceIndex]);
+			INSTANCE_Death(mm_titleObject->i[(s16)instanceIndex]);
 		}
 
-		title = MM_TITLE_OBJECT;
-		MM_TITLE_OBJECT = NULL;
+		title = mm_titleObject;
+		mm_titleObject = NULL;
 		gGT = GAME_TRACKER;
 		title->t->flags |= THREAD_FLAG_DEAD;
 
@@ -296,7 +324,7 @@ void MM_Title_SetTrophyDPP(void)
 	register u32 drawFlags CTR_PSX_REGISTER("$2");
 	register u32 primaryFlags CTR_PSX_REGISTER("$3");
 
-	title = MM_TITLE_OBJECT;
+	title = mm_titleObject;
 
 	if (title == NULL)
 	{
@@ -330,19 +358,19 @@ void MM_Title_CameraMove(struct Title *title, s16 frameIndex)
 
 	// after frame 0xe6, make the intro models transition from the center
 	// of the screen, to the left of the screen, over the course of 15 frames
-	result = RaceFlag_MoveModels((s16)(MM_TITLE_INTRO_FRAME - TITLE_INTRO_MENU_READY_FRAME), TITLE_CAMERA_MOVE_FRAMES);
-	cameraPath = (const s16 *)&MM_TITLE_CAMERA_PATH[frameIndex];
+	result = RaceFlag_MoveModels((s16)(mm_titleIntroFrame - TITLE_INTRO_MENU_READY_FRAME), TITLE_CAMERA_MOVE_FRAMES);
+	cameraPath = (const s16 *)&mm_titleCameraPath[frameIndex];
 	gGT = GAME_TRACKER;
 	pushBuffer = &gGT->pushBuffer[0];
 
-	pushBuffer->pos.x = title->cameraPosOffset.x + (cameraPath[0] + (s16)((MM_TITLE_CAMERA_POS.x * result) >> 0xc));
-	pushBuffer->pos.y = title->cameraPosOffset.y + (cameraPath[1] + (s16)((MM_TITLE_CAMERA_POS.y * result) >> 0xc));
-	pushBuffer->pos.z = title->cameraPosOffset.z + (cameraPath[2] + (s16)((MM_TITLE_CAMERA_POS.z * result) >> 0xc));
+	pushBuffer->pos.x = title->cameraPosOffset.x + (cameraPath[0] + (s16)((mm_titleCameraPos.x * result) >> 0xc));
+	pushBuffer->pos.y = title->cameraPosOffset.y + (cameraPath[1] + (s16)((mm_titleCameraPos.y * result) >> 0xc));
+	pushBuffer->pos.z = title->cameraPosOffset.z + (cameraPath[2] + (s16)((mm_titleCameraPos.z * result) >> 0xc));
 
 	cameraPath += 3;
-	pushBuffer->rot.x = cameraPath[0] + (s16)((MM_TITLE_CAMERA_ROT.x * result) >> 0xc);
-	pushBuffer->rot.y = cameraPath[1] + (s16)((MM_TITLE_CAMERA_ROT.y * result) >> 0xc);
-	pushBuffer->rot.z = cameraPath[2] + (s16)((MM_TITLE_CAMERA_ROT.z * result) >> 0xc);
+	pushBuffer->rot.x = cameraPath[0] + (s16)((mm_titleCameraRot.x * result) >> 0xc);
+	pushBuffer->rot.y = cameraPath[1] + (s16)((mm_titleCameraRot.y * result) >> 0xc);
+	pushBuffer->rot.z = cameraPath[2] + (s16)((mm_titleCameraRot.z * result) >> 0xc);
 }
 
 static inline void MM_Title_RotMatrixMul(const SVec3 *input, VECTOR *mac)
@@ -443,7 +471,7 @@ u16 MM_Title_ThTick(struct Thread *title)
 	s16 animFram;
 
 	// frame counters
-	timer = MM_TITLE_INTRO_FRAME;
+	timer = mm_titleIntroFrame;
 	ptrTitle = (struct Title *)title->object;
 
 	// If you press Cross, Circle, Triangle, or Square
@@ -453,7 +481,7 @@ u16 MM_Title_ThTick(struct Thread *title)
 		RECTMENU_ClearInput();
 
 		// set frame to 1000, skip the animation
-		MM_TITLE_INTRO_FRAME = TITLE_INTRO_SKIP_FRAME;
+		mm_titleIntroFrame = TITLE_INTRO_SKIP_FRAME;
 	}
 
 	// cap at 230
@@ -462,7 +490,7 @@ u16 MM_Title_ThTick(struct Thread *title)
 		timer = TITLE_INTRO_MENU_READY_FRAME;
 	}
 	index = 0;
-	sounds = MM_TITLE_SOUNDS;
+	sounds = mm_titleSounds;
 	CTR_PSX_CLOBBER("$16");
 	timerSigned = (s16)timer;
 
@@ -485,7 +513,7 @@ u16 MM_Title_ThTick(struct Thread *title)
 		titleInst->flags &= ~HIDE_MODEL;
 
 		// the frame of title screen that each instance should start animation
-		animFram = MM_TITLE_INSTANCES[(s16)index].animStartFrame;
+		animFram = mm_titleInstances[(s16)index].animStartFrame;
 
 		// set all instances to first animation
 		titleInst->animIndex = 0;
@@ -506,7 +534,7 @@ u16 MM_Title_ThTick(struct Thread *title)
 			titleInst->animFrame = 0;
 		}
 
-		if ((MM_TITLE_INSTANCES[(s16)index].isTrophy) != 0)
+		if ((mm_titleInstances[(s16)index].isTrophy) != 0)
 		{
 			// if frame is anywhere in the two seconds
 			// that the trophy is in the air
@@ -531,22 +559,22 @@ u16 MM_Title_ThTick(struct Thread *title)
 
 	MM_Title_CameraMove(ptrTitle, (s16)timer);
 
-	if ((s16)MM_TITLE_INTRO_FRAME < (TITLE_INTRO_END_FRAME + 1))
+	if ((s16)mm_titleIntroFrame < (TITLE_INTRO_END_FRAME + 1))
 	{
-		MM_TITLE_INTRO_FRAME++;
+		mm_titleIntroFrame++;
 	}
 	else
 	{
 		// animation is over
-		MM_MENU_MAIN.state &= ~(DISABLE_INPUT_ALLOW_FUNCPTRS);
-		MM_MENU_MAIN.state |= EXECUTE_FUNCPTR;
+		mm_menuMain.state &= ~(DISABLE_INPUT_ALLOW_FUNCPTRS);
+		mm_menuMain.state |= EXECUTE_FUNCPTR;
 	}
 
 	{
 		register u32 introFramePage CTR_PSX_REGISTER("$3");
 
 		CTR_PSX_LOAD_SYMBOL_PAGE(introFramePage, MM_TITLE_INTRO_FRAME_ASM_NAME);
-		return CTR_PSX_PAGE_LVALUE(u16, introFramePage, MM_TITLE_INTRO_FRAME_PAGE_OFFSET, MM_TITLE_INTRO_FRAME);
+		return CTR_PSX_PAGE_LVALUE(u16, introFramePage, MM_TITLE_INTRO_FRAME_PAGE_OFFSET, mm_titleIntroFrame);
 	}
 }
 
@@ -567,13 +595,13 @@ void MM_Title_Init(void)
 
 	if (
 	    // if "title" object is nullptr
-	    (MM_TITLE_OBJECT == NULL) &&
+	    (mm_titleObject == NULL) &&
 
 	    // if you are in main menu
 	    ((GAME_TRACKER->gameMode1 & MAIN_MENU) != 0) &&
 
 	    // You're not in transition between menus
-	    (MM_TITLE_MENU_STATE != TITLE_MENU_STATE_EXITING) &&
+	    (mm_titleMenuState != TITLE_MENU_STATE_EXITING) &&
 
 	    // model ptr (Title blue Ring)
 	    (GAME_TRACKER->modelPtr[STATIC_RINGTOP] != 0) &&
@@ -589,13 +617,13 @@ void MM_Title_Init(void)
 		pointers = ST1_GETPOINTERS(GAME_TRACKER->level1->ptrSpawnType1);
 
 		// pointer to Intro Cam, to view Crash holding Trophy in main menu
-		MM_TITLE_CAMERA_PATH = pointers[ST1_CAMERA_PATH];
+		mm_titleCameraPath = pointers[ST1_CAMERA_PATH];
 
 		t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct Title), NONE, MEDIUM, OTHER), MM_Title_ThTick, "title", 0);
 
 		title = t->object;
 
-		MM_TITLE_OBJECT = title;
+		mm_titleObject = title;
 
 		memset(title, 0, sizeof(*title));
 
@@ -613,12 +641,12 @@ void MM_Title_Init(void)
 		// create title instances
 		for (instanceIndex = 0; (u16)instanceIndex < TITLE_INSTANCE_COUNT; instanceIndex++, titleInstanceSlot++)
 		{
-			inst = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[MM_TITLE_INSTANCES[(s16)instanceIndex].modelID], "title", t);
+			inst = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[mm_titleInstances[(s16)instanceIndex].modelID], "title", t);
 
 			// store instance
 			*titleInstanceSlot = inst;
 
-			if (MM_TITLE_INSTANCES[(s16)instanceIndex].isTrophy)
+			if (mm_titleInstances[(s16)instanceIndex].isTrophy)
 			{
 				inst->flags |= VISIBLE_DURING_GAMEPLAY;
 			}
@@ -652,7 +680,7 @@ void MM_Title_Init(void)
 
 void MM_Title_CameraReset(void)
 {
-	struct Title *title = MM_TITLE_OBJECT;
+	struct Title *title = mm_titleObject;
 
 	if (title == NULL)
 	{
