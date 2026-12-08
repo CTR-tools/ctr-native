@@ -39,14 +39,11 @@
 #define MM_ARCADE_TRACKS_PAGE_OFFSET   0x53b0
 #define MM_DESIRED_MENU_INDEX          mm_desiredMenuIndex
 #define MM_TITLE_MENU_TRANSITION_FRAME mm_titleMenuTransitionFrame
-#define MM_MENU_FOUR_ADV_PROFILES      mm_menuFourAdvProfiles
 #define MM_CHEATS                      mm_cheats
 #define MM_CHEAT_BUTTON_HISTORY        mm_cheatButtonHistory
-#define MM_COLOR_POINTERS              mm_colorPointers
 #define MM_COLOR_POINTERS_ASM_NAME                        "g_ptrColor"
 #define MM_FRAME_COUNTER_ASM_NAME                         "frameCounter"
 #define MM_FRAME_COUNTER_PAGE_OFFSET   -9872
-#define MM_TRIG_APPROX                 mm_trigApprox
 #define MM_ACTIVE_CHARACTER_SELECT_META mm_activeCharacterSelectMeta
 #define MM_CHARACTER_METADATA_PAGE_VALUE  0x80080000U
 #define MM_CHARACTER_METADATA_PAGE_OFFSET 0x6d84
@@ -236,9 +233,9 @@
 #define MM_BATTLE_WEAPON_DISABLED_COLOR mm_battleWeaponDisabledColor
 #define MM_BATTLE_WEAPON_PANEL_COLOR mm_battleWeaponPanelColor
 #define MM_BATTLE_EXPAND_MENU_ASM_NAME "battleSetupExpandMenu"
+#define MM_BATTLE_ROW_HIGHLIGHTED_UPDATE                  mm_battleRowHighlightedUpdate
 #define MM_BATTLE_ROW_HIGHLIGHTED_ASM_NAME "battleSetupRowHighlighted"
 #define MM_BATTLE_ROW_HIGHLIGHTED_PAGE_OFFSET -11214
-#define MM_BATTLE_ROW_HIGHLIGHTED_UPDATE mm_battleRowHighlightedUpdate
 #define MM_BATTLE_WEAPON_HIGHLIGHTED_PAGE_OFFSET -11212
 #define MM_HIGHSCORE_MENU mm_highScoreMenu
 #define MM_HIGHSCORE_TARGET_TRACK mm_highScoreTargetTrack
@@ -264,15 +261,11 @@
 #define MM_HIGHSCORE_GHOST_STAR_COLORS_ASM_NAME "D230+5220"
 #define MM_HIGHSCORE_GHOST_STAR_FLAGS mm_highScoreGhostStarFlags
 #define MM_HIGHSCORE_GHOST_STAR_FLAGS_ASM_NAME "D230+5224"
-#define MM_MENU_GHOST_SELECTION mm_menuGhostSelection
-#define MM_MENU_QUEUE_LOAD_TRACK mm_menuQueueLoadTrack
 #define MM_ALLOC_HIGH_MEM MEMPACK_AllocHighMem
-#define MM_LEVEL_METADATA mm_levelMetadata
 #define MM_LEVEL_METADATA_ASM_NAME                        "metaDataLEV"
 #define MM_LEVEL_METADATA_PAGE_VALUE 0x80080000U
 #define MM_LEVEL_METADATA_PAGE_UPPER_ASM "0x8008"
 #define MM_LEVEL_METADATA_PAGE_OFFSET_ASM "0x3a80"
-#define MM_ARCADE_CUPS mm_arcadeCups
 #define MM_ARCADE_CUPS_ASM_NAME                           "ArcadeCups"
 #define MM_MENU_ROW_HIGHLIGHT_NORMAL_PAGE_OFFSET -0x26b4
 #define MM_DECALHUD_DRAW_POLY_GT4 mm_decalHudDrawPolyGT4
@@ -353,11 +346,8 @@ extern struct TransitionMeta mm_titleTransitions[TITLE_TRANSITION_COUNT] asm("D2
 extern struct MainMenu_LevelRow mm_arcadeTracks[0x12] asm("D230+3788");
 extern s16 mm_desiredMenuIndex asm("D230+5372");
 extern s16 mm_titleMenuTransitionFrame asm("D230+5468");
-extern struct RectMenu mm_menuFourAdvProfiles asm("menuFourAdvProfiles");
 extern struct MainMenuCheatCode mm_cheats[MM_CHEAT_COUNT] asm("D230+1024");
 extern u32 mm_cheatButtonHistory[MM_CHEAT_BUTTON_HISTORY_COUNT] asm("D230+2080");
-extern u32 *mm_colorPointers[NUM_COLORS] asm("g_ptrColor");
-extern struct TrigTable mm_trigApprox[0x400] asm("g_trigApprox");
 extern struct CharacterSelectMeta *mm_activeCharacterSelectMeta asm("D230+5428");
 extern s16 mm_characterSelectDesiredIDs[4] asm("D230+5388");
 extern SVec2 *mm_activeCharacterSelectWindowPos asm("D230+5416");
@@ -485,7 +475,6 @@ extern u8 mm_battlePointLimitValues[4] asm("D230+5084");
 extern Color mm_battleWeaponEnabledColor asm("D230+5088");
 extern Color mm_battleWeaponDisabledColor asm("D230+5092");
 extern Color mm_battleWeaponPanelColor asm("D230+5096");
-extern s16 mm_battleRowHighlightedUpdate asm("battleSetupRowHighlighted");
 extern struct RectMenu mm_highScoreMenu asm("D230+5256");
 extern s16 mm_highScoreTargetTrack asm("D230+5300");
 extern s16 mm_highScoreTransitionState asm("D230+5348");
@@ -497,16 +486,13 @@ extern s16 mm_highScorePendingHorizontalMove asm("D230+5358");
 extern s16 mm_highScoreActiveVerticalMove asm("D230+5360");
 extern s16 mm_highScorePendingVerticalMove asm("D230+5362");
 extern s16 mm_highScoreTargetRow asm("D230+5302");
+extern s16 mm_battleRowHighlightedUpdate asm("battleSetupRowHighlighted");
 extern s16 mm_highScoreCurrentTrack asm("D230+5304");
 extern s16 mm_highScoreCurrentRow asm("D230+5306");
 extern Color mm_highScoreIconColor asm("D230+5228");
 extern struct TransitionMeta mm_highScoreTransitions[0xc] asm("D230+5100");
 extern u16 mm_highScoreGhostStarColors[2] asm("D230+5220");
 extern u16 mm_highScoreGhostStarFlags[2] asm("D230+5224");
-extern struct RectMenu mm_menuGhostSelection asm("menuGhostSelection");
-extern struct RectMenu mm_menuQueueLoadTrack asm("menuQueueLoadTrack");
-extern struct MetaDataLEV mm_levelMetadata[0x41] asm("metaDataLEV");
-extern struct ArcadeCup mm_arcadeCups[4] asm("ArcadeCups");
 // NOTE(aalhendi): These retail call sites prepare full-width scalar arguments.
 // The callee consumes their low 16 bits; this alias prevents caller-side
 // truncation without changing DecalFont_DrawLine's canonical declaration.

@@ -2,7 +2,7 @@
 
 // NOTE(aalhendi): Keeping this shared lookup visible at the call site lets
 // GCC reuse $v1 after storing the ordering-table argument.
-#define MM_CUP_SELECT_STAR_COLOR(colorTableBase, colorIndex) (*(Color **)(((s32)(colorIndex) * (s32)sizeof(*MM_COLOR_POINTERS)) + (colorTableBase)))
+#define MM_CUP_SELECT_STAR_COLOR(colorTableBase, colorIndex) (*(Color **)(((s32)(colorIndex) * (s32)sizeof(*g_ptrColor)) + (colorTableBase)))
 
 static inline s32 MM_CupSelect_GetStarY(s16 starIndex, s32 startY)
 {
@@ -100,10 +100,10 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 				}
 
 				// set current level
-				GAME_TRACKER->currLEV = MM_ARCADE_CUPS[GAME_TRACKER->cup.cupID].CupTrack[GAME_TRACKER->cup.trackIndex].trackID;
+				GAME_TRACKER->currLEV = ArcadeCups[GAME_TRACKER->cup.cupID].CupTrack[GAME_TRACKER->cup.trackIndex].trackID;
 
 				// passthrough Menu for the function
-				ptrDesiredMenu = &MM_MENU_QUEUE_LOAD_TRACK;
+				ptrDesiredMenu = &menuQueueLoadTrack;
 				return;
 			}
 
@@ -137,7 +137,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 		{
 			register u32 arcadeCupsPage CTR_PSX_REGISTER("$2");
 			CTR_PSX_LOAD_SYMBOL_PAGE(arcadeCupsPage, MM_ARCADE_CUPS_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW(arcadeCupsAddress, arcadeCupsPage, MM_ARCADE_CUPS_ASM_NAME, (u32)MM_ARCADE_CUPS);
+			CTR_PSX_ADD_SYMBOL_LOW(arcadeCupsAddress, arcadeCupsPage, MM_ARCADE_CUPS_ASM_NAME, (u32)ArcadeCups);
 		}
 
 		// Draw the four cup names before the cup contents.
@@ -361,7 +361,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 							backBuffer = gameTracker->backBuffer;
 							CTR_PSX_OBSERVE_VALUE(backBuffer);
 							CTR_PSX_LOAD_SYMBOL_PAGE(workV0, MM_COLOR_POINTERS_ASM_NAME);
-							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV0, MM_COLOR_POINTERS_ASM_NAME, (u32)MM_COLOR_POINTERS);
+							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV0, MM_COLOR_POINTERS_ASM_NAME, (u32)g_ptrColor);
 							{
 								MM_DECALHUD_DRAW_POLY_GT4(
 								    (ICONGROUP_GETICONS(iconGroup))[MM_CUP_SELECT_STAR_ICON_ID], starX, MM_CupSelect_GetStarY(starIndex, startY),
@@ -386,7 +386,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					{
 						register u32 symbolPage CTR_PSX_REGISTER("$2");
 						CTR_PSX_LOAD_SYMBOL_PAGE(symbolPage, MM_ARCADE_CUPS_ASM_NAME);
-						CTR_PSX_ADD_SYMBOL_LOW(arcadeCupsBase, symbolPage, MM_ARCADE_CUPS_ASM_NAME, (u32)MM_ARCADE_CUPS);
+						CTR_PSX_ADD_SYMBOL_LOW(arcadeCupsBase, symbolPage, MM_ARCADE_CUPS_ASM_NAME, (u32)ArcadeCups);
 					}
 					{
 						register s32 signedCupWork CTR_PSX_REGISTER("$3");

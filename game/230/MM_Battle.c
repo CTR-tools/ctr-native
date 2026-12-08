@@ -349,7 +349,7 @@ LAB_Battle_ExitMenu:
 	{
 		if (MM_BATTLE_TRANSITION_START_AFTER_EXIT != 0)
 		{
-			ptrDesiredMenu = &MM_MENU_QUEUE_LOAD_TRACK;
+			ptrDesiredMenu = &menuQueueLoadTrack;
 			return;
 		}
 		MM_TrackSelect_Init();
@@ -989,8 +989,8 @@ LAB_Battle_ValidSetup:
 			teamColorRect.x = MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currX + ((s16)teamPanelX);
 			teamColorRect.y = (MM_BATTLE_TRANSITIONS[BATTLE_ROW_TEAM_META_INDEX].currY + afterLengthY) + BATTLE_TEAM_COLOR_Y_OFFSET;
 			teamPanelX = teamPanelX + ((u32)teamSegmentWidth);
-			MM_DRAW_SOLID_BOX_WITH_PRIM_MEM(&teamColorRect, (const Color *)MM_COLOR_POINTERS[PLAYER_BLUE + teamIndex], GAME_TRACKER->backBuffer->otMem.uiOT,
-			                                &GAME_TRACKER->backBuffer->primMem);
+			MM_DRAW_SOLID_BOX_WITH_PRIM_MEM(&teamColorRect, (const Color *)g_ptrColor[PLAYER_BLUE + teamIndex], GAME_TRACKER->backBuffer->otMem.uiOT,
+				                            &GAME_TRACKER->backBuffer->primMem);
 		}
 
 		if (battleSetupRowHighlighted == BATTLE_ROW_TEAMS)

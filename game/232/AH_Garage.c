@@ -213,7 +213,7 @@ checkRewards:
 	else
 	{
 		u32 *rewards = advProgress.rewards;
-		const s16 *tracks = AH_HUB_TRACK_IDS;
+		const s16 *tracks = advHubTrackIDs;
 		s32 byteOffset = (hubLevel - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
 		for (; i < AH_HUB_TRACK_COUNT; i++)
 		{
@@ -254,7 +254,7 @@ checkRewards:
 			// draw string, lng_challenge
 			DecalFont_DrawLine(
 
-			    lngStrings[AH_BOSS_CHALLENGE_TEXT[challengeBosses[GAME_TRACKER->levelID - GEM_STONE_VALLEY]]],
+			    lngStrings[lng_challenge[challengeBosses[GAME_TRACKER->levelID - GEM_STONE_VALLEY]]],
 
 			    view->rect.x + (view->rect.w >> 1), ((view->rect.y + view->rect.h) - 0x1e), FONT_BIG, JUSTIFY_CENTER | ORANGE);
 		}
@@ -351,7 +351,7 @@ openGarage:
 		}
 
 		// Set the boss character (P2)
-		g_characterIDs[1] = AH_LEVEL_METADATA[raceLevels[GAME_TRACKER->levelID - GEM_STONE_VALLEY]].characterID_Boss;
+		g_characterIDs[1] = metaDataLEV[raceLevels[GAME_TRACKER->levelID - GEM_STONE_VALLEY]].characterID_Boss;
 
 		// NOTE(aalhendi): Retail reloads the destination after the callback.
 		RaceFlag_SetDrawOrder(1);
@@ -444,7 +444,7 @@ void AH_Garage_LInB(struct Instance *inst)
 	else
 	{
 		u32 *rewards = advProgress.rewards;
-		const s16 *tracks = AH_HUB_TRACK_IDS;
+		const s16 *tracks = advHubTrackIDs;
 		s32 trackOffset = (levelID - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
 		// NOTE(aalhendi): Both targets have 32-bit addresses. Keep the byte
 		// offset separate from the table base, as in retail's trophy traversal.
@@ -467,7 +467,7 @@ void AH_Garage_LInB(struct Instance *inst)
 	{
 		u32 *rewards = advProgress.rewards;
 		// check if boss was NOT beaten on this hub (levelID - 0x19)
-		bitIndex = AH_BOSS_REWARDS[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
+		bitIndex = BeatBossPrize[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
 		if (CHECK_ADV_BIT(rewards, (s16)bitIndex))
 		{
 			t->modelIndex = 2;

@@ -296,13 +296,12 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 		nameLen = (s16)DecalFont_GetLineWidth(lngStrings[MetaDataCharacters[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long], FONT_BIG) / 2;
 		CS_DECALHUD_ARROW_2D((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[4]))[GARAGE_CHARACTER_ARROW_ICON_INDEX], GARAGE_CHARACTER_ARROW_LEFT_BASE_X - nameLen,
 		                     GARAGE_CHARACTER_ARROW_Y, &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
-		                     ((Color *)CS_COLOR_POINTERS[arrowColor])[0], ((Color *)CS_COLOR_POINTERS[arrowColor])[1],
-		                     ((Color *)CS_COLOR_POINTERS[arrowColor])[2], ((Color *)CS_COLOR_POINTERS[arrowColor])[3], 0, GARAGE_CHARACTER_ARROW_SCALE,
-		                     GARAGE_CHARACTER_ARROW_ROT_LEFT);
+		                     ((Color *)g_ptrColor[arrowColor])[0], ((Color *)g_ptrColor[arrowColor])[1], ((Color *)g_ptrColor[arrowColor])[2],
+		                     ((Color *)g_ptrColor[arrowColor])[3], 0, GARAGE_CHARACTER_ARROW_SCALE, GARAGE_CHARACTER_ARROW_ROT_LEFT);
 		CS_DECALHUD_ARROW_2D((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[4]))[GARAGE_CHARACTER_ARROW_ICON_INDEX], GARAGE_CHARACTER_ARROW_RIGHT_BASE_X + nameLen,
 		                     GARAGE_CHARACTER_ARROW_Y, &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
-		                     ((Color *)CS_COLOR_POINTERS[arrowColor])[0], ((Color *)CS_COLOR_POINTERS[arrowColor])[1],
-		                     ((Color *)CS_COLOR_POINTERS[arrowColor])[2], ((Color *)CS_COLOR_POINTERS[arrowColor])[3], 0, GARAGE_CHARACTER_ARROW_SCALE, 0);
+		                     ((Color *)g_ptrColor[arrowColor])[0], ((Color *)g_ptrColor[arrowColor])[1], ((Color *)g_ptrColor[arrowColor])[2],
+		                     ((Color *)g_ptrColor[arrowColor])[3], 0, GARAGE_CHARACTER_ARROW_SCALE, 0);
 
 		if (((GAME_TRACKER->renderFlags & RENDER_FLAG_CHECKERED_FLAG) != 0) ||
 		    (((AnyPlayerTap & GARAGE_INPUT_MENU) == 0) && ((AnyPlayerHold & GARAGE_INPUT_HORIZONTAL) == 0)))

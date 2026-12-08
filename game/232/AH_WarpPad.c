@@ -207,7 +207,7 @@ static inline s16 AH_WarpPad_Champion(s32 levelID)
 	}
 }
 #else
-#define AH_WarpPad_Champion(levelID) (AH_LEVEL_METADATA[(levelID)].characterID_Champion)
+#define AH_WarpPad_Champion(levelID) (metaDataLEV[(levelID)].characterID_Champion)
 #endif
 
 void AH_WarpPad_ThTick(struct Thread *t)
@@ -372,7 +372,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 				{
 					s16 titleCup = warppadObj->levelID - AH_WP_ID_FIRST_GEM_CUP;
 					if (AkuAkuHintState == 0)
-						DecalFont_DrawLine(lngStrings[AH_WARP_CUPS[titleCup].lngIndex_CupName], pushBuffer->rect.x + (pushBuffer->rect.w >> 1),
+						DecalFont_DrawLine(lngStrings[AdvCups[titleCup].lngIndex_CupName], pushBuffer->rect.x + (pushBuffer->rect.w >> 1),
 						                   pushBuffer->rect.y + pushBuffer->rect.h - 30, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 					if (!(advProgress.rewards[ADV_REWARD_HINT_GEM_CUPS_CHALLENGE / 32] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_GEM_CUPS_CHALLENGE)) &&
 					    warppadObj->slots.inst[WPIS_CLOSED_1S])
@@ -381,7 +381,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 				else
 				{
 					if (AkuAkuHintState == 0)
-						DecalFont_DrawLine(lngStrings[AH_LEVEL_METADATA[warppadObj->levelID].name_LNG], pushBuffer->rect.x + (pushBuffer->rect.w >> 1),
+						DecalFont_DrawLine(lngStrings[metaDataLEV[warppadObj->levelID].name_LNG], pushBuffer->rect.x + (pushBuffer->rect.w >> 1),
 						                   pushBuffer->rect.y + pushBuffer->rect.h - 30, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 					if (warppadObj->levelID == AH_WP_ID_SLIDE_COLISEUM)
 					{
@@ -459,7 +459,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 		{
 			s16 colorIndex = ((u32)GAME_TRACKER->timer / 60) % 5;
 			closedItemInst->colorRGBA =
-			    ((u32)AH_WARP_CUPS[colorIndex].color[0] << 20) | ((u32)AH_WARP_CUPS[colorIndex].color[1] << 12) | ((u32)AH_WARP_CUPS[colorIndex].color[2] << 4);
+			    ((u32)AdvCups[colorIndex].color[0] << 20) | ((u32)AdvCups[colorIndex].color[1] << 12) | ((u32)AdvCups[colorIndex].color[2] << 4);
 		}
 		modelID = warppadObj->slots.inst[WPIS_CLOSED_ITEM]->model->id;
 		if (modelID == STATIC_TROPHY)
@@ -572,7 +572,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 					s32 cupOffset;
 					register const u8 *cupTracks CTR_PSX_REGISTER("$4");
 					trackOffset = GAME_TRACKER->cup.trackIndex;
-					cupTracks = (const u8 *)AH_WARP_CUP_TRACKS;
+					cupTracks = (const u8 *)advCupTrackIDs;
 
 					cupOffset = cupID;
 					// NOTE(aalhendi): Each track occupies a word slot; this
@@ -639,7 +639,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 		if (!(CHECK_ADV_BIT(advProgress.rewards, destination + ADV_REWARD_FIRST_TROPHY)))
 			goto WarpPad_DefaultEnter;
 		// Token/relic selection is unlocked by the hub's key requirement.
-		if (GAME_TRACKER->currAdvProfile.numKeys < AH_HUB_REQUIRED_KEYS[AH_LEVEL_METADATA[destination].hubID])
+		if (GAME_TRACKER->currAdvProfile.numKeys < AH_HUB_REQUIRED_KEYS[metaDataLEV[destination].hubID])
 			goto WarpPad_OtherTrack;
 		if (warppadObj->framesWarping < AH_WP_WARP_LOAD_FRAMES)
 		{
@@ -713,7 +713,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 	WarpPad_OtherTrack:
 		if (CHECK_ADV_BIT(advProgress.rewards, warppadObj->levelID + ADV_REWARD_FIRST_TROPHY))
 		{
-			s32 bossReward = AH_LEVEL_METADATA[warppadObj->levelID].hubID + ADV_REWARD_BOSS_KEY_HUB_ID_BASE;
+			s32 bossReward = metaDataLEV[warppadObj->levelID].hubID + ADV_REWARD_BOSS_KEY_HUB_ID_BASE;
 
 			if (!CHECK_ADV_BIT(advProgress.rewards, bossReward))
 			{
@@ -1002,7 +1002,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 			// keys needed to unlock track again
 			unlockItem_modelID = STATIC_KEY;
 			unlockItem_numOwned = GAME_TRACKER->currAdvProfile.numKeys;
-			unlockItem_numNeeded = AH_HUB_REQUIRED_KEYS[AH_LEVEL_METADATA[warppadObj->levelID].hubID];
+			unlockItem_numNeeded = AH_HUB_REQUIRED_KEYS[metaDataLEV[warppadObj->levelID].hubID];
 		}
 
 		// if trophy not owned
@@ -1067,7 +1067,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 		else if (unlockItem_modelID == STATIC_GEM)
 			unlockItem_numNeeded = 5;
 		else
-			unlockItem_numNeeded = AH_LEVEL_METADATA[warppadObj->levelID].numTrophiesToOpen;
+			unlockItem_numNeeded = metaDataLEV[warppadObj->levelID].numTrophiesToOpen;
 	}
 	if (unlockItem_numOwned < unlockItem_numNeeded)
 	{
@@ -1129,8 +1129,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 			// Gem
 			else if (unlockItem_modelID == STATIC_GEM)
 			{
-				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->colorRGBA =
-				    INST_PackColorRGB(AH_WARP_CUPS[0].color[0], AH_WARP_CUPS[0].color[1], AH_WARP_CUPS[0].color[2]);
+				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->colorRGBA = INST_PackColorRGB(AdvCups[0].color[0], AdvCups[0].color[1], AdvCups[0].color[2]);
 
 				// store in Gem array
 				warppadObj->lightDirGem.x = (AH_WARP_LIGHT_GEM[0]).x;
@@ -1146,7 +1145,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 
 				// token color
 				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->colorRGBA =
-				    INST_PackColorRGB(AH_WARP_CUPS[tokenGroupID].color[0], AH_WARP_CUPS[tokenGroupID].color[1], AH_WARP_CUPS[tokenGroupID].color[2]);
+				    INST_PackColorRGB(AdvCups[tokenGroupID].color[0], AdvCups[tokenGroupID].color[1], AdvCups[tokenGroupID].color[2]);
 
 				warppadObj->lightDirToken.x = (AH_WARP_LIGHT_TOKEN[tokenGroupID]).x;
 				warppadObj->lightDirToken.y = (AH_WARP_LIGHT_TOKEN[tokenGroupID]).y;
@@ -1352,8 +1351,8 @@ void AH_WarpPad_LInB(struct Instance *inst)
 				else if (rewardModels[i] == STATIC_TOKEN)
 				{
 					{
-						const struct MetaDataLEV *level = AH_LEVEL_METADATA;
-						struct AdventureCup *cups = AH_WARP_CUPS;
+						const struct MetaDataLEV *level = metaDataLEV;
+						struct AdventureCup *cups = AdvCups;
 						tokenIndex = level[warppadObj->levelID].ctrTokenGroupID;
 
 						// token color
@@ -1419,7 +1418,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 			return;
 		}
 
-		tokenGroupID = AH_LEVEL_METADATA[warppadObj->levelID].ctrTokenGroupID;
+		tokenGroupID = metaDataLEV[warppadObj->levelID].ctrTokenGroupID;
 
 		// open for relic/token
 		t->modelIndex = AH_WP_VISUAL_RELIC_TOKEN_OPEN;
@@ -1428,7 +1427,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 
 		// token color
 		warppadObj->slots.inst[WPIS_OPEN_PRIZE2]->colorRGBA =
-		    INST_PackColorRGB(AH_WARP_CUPS[tokenGroupID].color[0], AH_WARP_CUPS[tokenGroupID].color[1], AH_WARP_CUPS[tokenGroupID].color[2]);
+		    INST_PackColorRGB(AdvCups[tokenGroupID].color[0], AdvCups[tokenGroupID].color[1], AdvCups[tokenGroupID].color[2]);
 
 		warppadObj->slots.inst[WPIS_OPEN_PRIZE2]->flags |= (DRAW_TRANSPARENT | USE_SPECULAR_LIGHT);
 
@@ -1479,8 +1478,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 		{
 			t->modelIndex = AH_WP_VISUAL_COLOR_CYCLE_OPEN;
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_TOKEN], "prize2", t);
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->colorRGBA =
-			    INST_PackColorRGB(AH_WARP_CUPS[4].color[0], AH_WARP_CUPS[4].color[1], AH_WARP_CUPS[4].color[2]);
+			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->colorRGBA = INST_PackColorRGB(AdvCups[4].color[0], AdvCups[4].color[1], AdvCups[4].color[2]);
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->flags |= USE_SPECULAR_LIGHT;
 			warppadObj->lightDirToken.x = AH_WARP_LIGHT_TOKEN[4].x;
 			warppadObj->lightDirToken.y = AH_WARP_LIGHT_TOKEN[4].y;
@@ -1507,7 +1505,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_GEM], "prize2", t);
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->colorRGBA =
-			    INST_PackColorRGB(AH_WARP_CUPS[gemLevel].color[0], AH_WARP_CUPS[gemLevel].color[1], AH_WARP_CUPS[gemLevel].color[2]);
+			    INST_PackColorRGB(AdvCups[gemLevel].color[0], AdvCups[gemLevel].color[1], AdvCups[gemLevel].color[2]);
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->flags |= USE_SPECULAR_LIGHT;
 			warppadObj->lightDirGem.x = AH_WARP_LIGHT_GEM[gemLevel].x;
 			warppadObj->lightDirGem.y = AH_WARP_LIGHT_GEM[gemLevel].y;

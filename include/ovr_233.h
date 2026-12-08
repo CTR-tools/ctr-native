@@ -1019,8 +1019,6 @@ extern struct Ovr233_Credits_BSS creditsBSS;
 #endif
 
 #ifndef CS_COLOR_POINTERS
-#define CS_COLOR_POINTERS       (g_ptrColor)
-#define CS_CREDITS_FADE_PALETTE (g_colors[CREDITS_FADE])
 #endif
 
 #ifndef CS_GARAGE_ZOOM_FRAMES

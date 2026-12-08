@@ -157,7 +157,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 
 	s32 titleX = posX + AH_PAUSE_TITLE_CENTER_X;
 	if (page->titleLng < 0)
-		lngIndex = AH_LEVEL_METADATA[page->hubID].name_LNG;
+		lngIndex = metaDataLEV[page->hubID].name_LNG;
 	DecalFont_DrawLine(lngStrings[lngIndex], titleX, AH_PAUSE_TITLE_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 	{
 		s32 colorIndex = AH_PAUSE_ARROW_COLOR_PRIMARY;
@@ -170,13 +170,12 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		posX = (s16)posX;
 		AH_DECALHUD_ARROW_2D((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[AH_PAUSE_ICON_GROUP_HUD]))[AH_PAUSE_HUD_ICON_PAGE_ARROW],
 		                     posX - titleHalfWidth + AH_PAUSE_ARROW_LEFT_X_OFFSET, AH_PAUSE_ARROW_Y, &GAME_TRACKER->backBuffer->primMem,
-		                     GAME_TRACKER->pushBuffer_UI.ptrOT, ((Color *)AH_COLOR_POINTERS[colorIndex])[0], ((Color *)AH_COLOR_POINTERS[colorIndex])[1],
-		                     ((Color *)AH_COLOR_POINTERS[colorIndex])[2], ((Color *)AH_COLOR_POINTERS[colorIndex])[3], 0, AH_PAUSE_ARROW_SCALE,
-		                     AH_PAUSE_ARROW_LEFT_ROT_Y);
+		                     GAME_TRACKER->pushBuffer_UI.ptrOT, ((Color *)g_ptrColor[colorIndex])[0], ((Color *)g_ptrColor[colorIndex])[1],
+		                     ((Color *)g_ptrColor[colorIndex])[2], ((Color *)g_ptrColor[colorIndex])[3], 0, AH_PAUSE_ARROW_SCALE, AH_PAUSE_ARROW_LEFT_ROT_Y);
 		AH_DECALHUD_ARROW_2D((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[AH_PAUSE_ICON_GROUP_HUD]))[AH_PAUSE_HUD_ICON_PAGE_ARROW],
 		                     titleHalfWidth + posX + AH_PAUSE_ARROW_RIGHT_X_OFFSET, AH_PAUSE_ARROW_Y, &GAME_TRACKER->backBuffer->primMem,
-		                     GAME_TRACKER->pushBuffer_UI.ptrOT, ((Color *)AH_COLOR_POINTERS[colorIndex])[0], ((Color *)AH_COLOR_POINTERS[colorIndex])[1],
-		                     ((Color *)AH_COLOR_POINTERS[colorIndex])[2], ((Color *)AH_COLOR_POINTERS[colorIndex])[3], 0, AH_PAUSE_ARROW_SCALE, 0);
+		                     GAME_TRACKER->pushBuffer_UI.ptrOT, ((Color *)g_ptrColor[colorIndex])[0], ((Color *)g_ptrColor[colorIndex])[1],
+		                     ((Color *)g_ptrColor[colorIndex])[2], ((Color *)g_ptrColor[colorIndex])[3], 0, AH_PAUSE_ARROW_SCALE, 0);
 	}
 	member = AH_PAUSE_OBJECT->members;
 	for (i = 0; i < AH_PAUSE_MEMBER_COUNT; i++, member++)
@@ -207,7 +206,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		}
 		for (trackID = 0; trackID < AH_PAUSE_LEVEL_SCAN_COUNT; trackID++)
 		{
-			if (AH_LEVEL_METADATA[trackID].hubID != hubID)
+			if (metaDataLEV[trackID].hubID != hubID)
 				continue;
 			if (trackID >= AH_PAUSE_FIRST_CRYSTAL_LEVEL)
 			{
@@ -241,7 +240,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			member++;
 			if (hubID != 0)
 			{
-				member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + AH_LEVEL_METADATA[trackID].ctrTokenGroupID;
+				member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + metaDataLEV[trackID].ctrTokenGroupID;
 				if (CHECK_ADV_BIT(advProgress.rewards, trackID + ADV_REWARD_FIRST_CTR_TOKEN))
 					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 				member++;
@@ -258,7 +257,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 				translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + AH_PAUSE_ROW_ICON_STEP_X, AH_PAUSE_UI_COORD_SCALE);
 				translation->y = SelectProfile_UI_ConvertY(rowY + AH_PAUSE_ROW_ICON_Y, AH_PAUSE_UI_COORD_SCALE);
 			}
-			DecalFont_DrawLine(lngStrings[AH_LEVEL_METADATA[trackID].name_LNG], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, 0);
+			DecalFont_DrawLine(lngStrings[metaDataLEV[trackID].name_LNG], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, 0);
 			rowY += AH_PAUSE_ROW_STEP_Y;
 		}
 		DecalFont_DrawLine(lngStrings[MetaDataCharacters[page->characterID_Boss].name_LNG_long], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG,
@@ -267,7 +266,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		{
 			Vec3 *translation;
 			member->iconIndex = AH_PAUSE_ICON_BOSS_KEY;
-			if (CHECK_ADV_BIT(advProgress.rewards, AH_BOSS_REWARDS[hubID]))
+			if (CHECK_ADV_BIT(advProgress.rewards, BeatBossPrize[hubID]))
 				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 			translation = (Vec3 *)member->inst->matrix.t;
 			translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + AH_PAUSE_ROW_ICON_STEP_X, AH_PAUSE_UI_COORD_SCALE);
@@ -277,13 +276,12 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		else
 		{
 			s16 colorIndex = AH_PAUSE_BOSS_STAR_LOCKED_COLOR;
-			if (CHECK_ADV_BIT(advProgress.rewards, AH_BOSS_REWARDS[0]))
+			if (CHECK_ADV_BIT(advProgress.rewards, BeatBossPrize[0]))
 				colorIndex = AH_PAUSE_BOSS_STAR_UNLOCKED_COLOR;
 			AH_DECALHUD_DRAW_POLY_GT4((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[AH_PAUSE_ICON_GROUP_MISC]))[AH_PAUSE_HUD_ICON_BOSS_STAR],
 			                          savedPosX + iconX + AH_PAUSE_BOSS_STAR_X_OFFSET, rowY + AH_PAUSE_BOSS_STAR_Y_OFFSET, &GAME_TRACKER->backBuffer->primMem,
-			                          GAME_TRACKER->pushBuffer_UI.ptrOT, ((Color *)AH_COLOR_POINTERS[colorIndex])[0],
-			                          ((Color *)AH_COLOR_POINTERS[colorIndex])[1], ((Color *)AH_COLOR_POINTERS[colorIndex])[2],
-			                          ((Color *)AH_COLOR_POINTERS[colorIndex])[3], 0, AH_PAUSE_ARROW_SCALE);
+			                          GAME_TRACKER->pushBuffer_UI.ptrOT, ((Color *)g_ptrColor[colorIndex])[0], ((Color *)g_ptrColor[colorIndex])[1],
+			                          ((Color *)g_ptrColor[colorIndex])[2], ((Color *)g_ptrColor[colorIndex])[3], 0, AH_PAUSE_ARROW_SCALE);
 		}
 		if (crystalID >= 0)
 		{
@@ -291,8 +289,8 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			s16 crystalRowY = rowY + AH_PAUSE_ROW_STEP_Y;
 			// NOTE(aalhendi): Both draw calls retain this short row coordinate.
 			CTR_PSX_KEEP_VALUE_RELAXED(crystalRowY);
-			DecalFont_DrawLine(lngStrings[AH_LEVEL_METADATA[crystalID].name_LNG], savedPosX + textX, crystalRowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, PERIWINKLE);
-			member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + AH_LEVEL_METADATA[crystalID].ctrTokenGroupID;
+			DecalFont_DrawLine(lngStrings[metaDataLEV[crystalID].name_LNG], savedPosX + textX, crystalRowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, PERIWINKLE);
+			member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + metaDataLEV[crystalID].ctrTokenGroupID;
 			if (CHECK_ADV_BIT(advProgress.rewards, hubID + ADV_REWARD_PURPLE_TOKEN_HUB_ID_BASE))
 				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 			translation = (Vec3 *)member->inst->matrix.t;
@@ -323,7 +321,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			totals[i] = 0;
 		for (i = 0; i < AH_PAUSE_CTR_TOKEN_TRACK_COUNT; i++)
 			if (CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_CTR_TOKEN))
-				totals[AH_LEVEL_METADATA[i].ctrTokenGroupID]++;
+				totals[metaDataLEV[i].ctrTokenGroupID]++;
 		for (i = 0; i < AH_PAUSE_PURPLE_TOKEN_COUNT; i++)
 			if (CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_PURPLE_TOKEN))
 				totals[AH_PAUSE_PURPLE_TOKEN_INDEX]++;

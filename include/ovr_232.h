@@ -733,8 +733,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_PAUSE_FLIP_DIRECTION    D232.pausePageDir_dup
 #define AH_PAUSE_PAGES             D232.advPausePages
 #define AH_PAUSE_ICONS             D232.advPauseInst
-#define AH_COLOR_POINTERS          g_ptrColor
-#define AH_TRIG_TABLE              g_trigApprox
 #define AH_ARROW_PRIM_OFFSETS      D232.hubArrowPrimOffset
 #define AH_TRIANGLE_COLOR          D232.colorTri
 #define AH_SAVE_PRIM_OFFSETS       D232.loadSavePrimOffset
@@ -746,10 +744,7 @@ extern struct OverlayDATA_232 D232;
 #define AH_MASK_OFFSET_ROT         D232.maskOffsetRot
 #define AH_MASK_HINT_POSITIONS     D232.maskHintOffsets.pos
 #define AH_MASK_HINT_ROTATIONS     D232.maskHintOffsets.rot
-#define AH_SAVE_MENU               menuGreenLoadSave
 #define AH_SAVE_CAMERA_ROT         D232.saveObjCameraOffset
-#define AH_HUB_TRACK_IDS           advHubTrackIDs
-#define AH_BOSS_REWARDS            BeatBossPrize
 #define AH_MAP_ARROW_DRAWN         D232.mapPriorityArrowDrawn
 #define AH_MASK_CAM_POS_START      D232.maskCamPosStart
 #define AH_MASK_CAM_ROT_START      D232.maskCamRotStart
@@ -771,9 +766,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_HINT_MENU_SCROLL        D232.hintMenu_scrollIndex
 #define AH_HINT_MENU_VIEW          D232.hintMenu_boolViewHint
 #define AH_MASK_COOLDOWN           D232.maskCooldown
-#define AH_BOSS_CHALLENGE_TEXT     lng_challenge
-#define AH_LEVEL_METADATA          metaDataLEV
-#define AH_WARP_CUPS               AdvCups
 #define AH_HUB_REQUIRED_KEYS       D232.keysNeededByHub
 #define AH_WARP_LIGHT_GEM          D232.lightDirGem
 #define AH_WARP_LIGHT_RELIC        D232.lightDirRelic
@@ -781,7 +773,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_WARP_NEAREST_ID         D232.levelID
 #define AH_WARP_MENU               D232.menuTokenRelic
 #define AH_WARP_BATTLE_TIMES       D232.battleCrystalEventTime
-#define AH_WARP_CUP_TRACKS         advCupTrackIDs
 #endif
 
 #define AH_HINT_MODEL       modelMaskHints3D

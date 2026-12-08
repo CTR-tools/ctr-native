@@ -176,7 +176,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 #ifdef CTR_NATIVE
 		trackTable = MM_ARCADE_TRACKS;
 		displayData = &trackTable[(s16)draw.trackIndex];
-		lineMetadata = MM_LEVEL_METADATA;
+		lineMetadata = metaDataLEV;
 #else
 		asm(".endif\n\t"
 		    "sll %0,%3,16\n\t"
@@ -213,7 +213,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 		iconGroup = ((struct GameTracker *)workV1)->iconGroup[MM_HIGHSCORE_ARROW_ICON_GROUP];
 		backBuffer = ((struct GameTracker *)workV1)->backBuffer;
 		CTR_PSX_LOAD_SYMBOL_PAGE(workV1, MM_COLOR_POINTERS_ASM_NAME);
-		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV1, MM_COLOR_POINTERS_ASM_NAME, (u32)MM_COLOR_POINTERS);
+		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV1, MM_COLOR_POINTERS_ASM_NAME, (u32)g_ptrColor);
 		sharedS1 += workV1;
 		CTR_PSX_KEEP_VALUE(sharedS1);
 		posYShift = *(volatile u32 *)&draw.posY;
@@ -366,7 +366,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 #endif
 
 	// draw track name
-	levelMetadata = MM_LEVEL_METADATA;
+	levelMetadata = metaDataLEV;
 	titleOffsetX = draw.posX + MM_HIGHSCORE_TITLE_X_OFFSET;
 	DecalFont_DrawLine(lngStrings[levelMetadata[displayData->levID].name_LNG],
 	                   MM_HIGHSCORE_TRANSITIONS[MM_HIGHSCORE_TITLE_META_INDEX].currX + (s16)titleOffsetX,
@@ -480,7 +480,7 @@ void MM_HighScore_Draw(s16 trackIndex, s32 rowIndex, s32 posX, s32 posY)
 				colorIndex = *(u16 *)((u8 *)colorTablePage + doubledGhostStarIndex);
 				CTR_PSX_KEEP_VALUE_RELAXED(colorIndex);
 				CTR_PSX_LOAD_SYMBOL_PAGE(colorTablePage, MM_COLOR_POINTERS_ASM_NAME);
-				CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(colorTablePage, MM_COLOR_POINTERS_ASM_NAME, (u32)MM_COLOR_POINTERS);
+				CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(colorTablePage, MM_COLOR_POINTERS_ASM_NAME, (u32)g_ptrColor);
 				orderingTable = drawTracker->pushBuffer_UI.ptrOT;
 				CTR_PSX_KEEP_VALUE_RELAXED(orderingTable);
 				ghostIconGroup = drawTracker->iconGroup[MM_HIGHSCORE_GHOST_STAR_ICON_GROUP];

@@ -125,7 +125,7 @@ void MM_Characters_AnimateColors(u8 *colorData, s16 playerID, s16 flag)
 
 	// access int RGBA as a char array,
 	// for editing components of color
-	ptrColor = (u8 *)MM_COLOR_POINTERS[playerID + PLAYER_BLUE];
+	ptrColor = (u8 *)g_ptrColor[playerID + PLAYER_BLUE];
 
 	trigApprox = 0;
 
@@ -133,7 +133,7 @@ void MM_Characters_AnimateColors(u8 *colorData, s16 playerID, s16 flag)
 	// see MM_Characters_MenuProc
 	if (flag == 0)
 	{
-		trigApprox = (u32)MM_TRIG_APPROX;
+		trigApprox = (u32)g_trigApprox;
 		trigApproximationIndex = (s16)frameCounter * MM_CHARACTER_SELECT_COLOR_PHASE_FRAME_STEP + playerID * MM_CHARACTER_SELECT_COLOR_PHASE_PLAYER_STEP;
 
 		// approximate trigonometry

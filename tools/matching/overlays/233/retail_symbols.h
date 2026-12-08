@@ -36,8 +36,6 @@
 #define CS_CREDITS_GHOST_POS      cs_creditsGhostPos
 #define CS_CREDITS_TEXT_X         cs_creditsTextX
 
-#define CS_COLOR_POINTERS         cs_colorPointers
-#define CS_CREDITS_FADE_PALETTE   cs_creditsFadePalette
 
 #define CS_GARAGE_ZOOM_FRAMES     cs_garageZoomFrames
 #define CS_GARAGE_MOVE_FRAME      cs_garageMoveFrame
@@ -104,8 +102,6 @@ extern __typeof__(csIntroNames.s_kart3) cs_intro_s_kart3 asm("csIntroNames+164")
 extern __typeof__(csIntroNames.s_kart6) cs_intro_s_kart6 asm("csIntroNames+172");
 extern __typeof__(csIntroNames.s_kart7) cs_intro_s_kart7 asm("csIntroNames+180");
 
-extern u32 *cs_colorPointers[NUM_COLORS] asm("g_ptrColor");
-extern u32 cs_creditsFadePalette[4] asm("g_colors+496");
 
 extern __typeof__(creditsBSS.creditThread) cs_creditsThread asm("creditsBSS+20");
 extern __typeof__(creditsBSS.dancerThread) cs_dancerThread asm("creditsBSS+24");

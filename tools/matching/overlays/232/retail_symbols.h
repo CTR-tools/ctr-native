@@ -17,10 +17,8 @@
 #define AH_PAUSE_FLIP_DIRECTION    ah_pauseFlipDirection
 #define AH_PAUSE_PAGES             ah_pausePages
 #define AH_PAUSE_ICONS             ah_pauseIcons
-#define AH_COLOR_POINTERS          ah_colorPointers
 #define AH_DECALHUD_ARROW_2D       ah_decalHudArrow2D
 #define AH_DECALHUD_DRAW_POLY_GT4  ah_decalHudDrawPolyGT4
-#define AH_TRIG_TABLE              ah_trigTable
 #define AH_ARROW_PRIM_OFFSETS      ah_arrowPrimOffsets
 #define AH_TRIANGLE_COLOR          ah_triangleColor
 #define AH_SAVE_PRIM_OFFSETS       ah_savePrimOffsets
@@ -32,10 +30,7 @@
 #define AH_MASK_OFFSET_ROT         ah_maskOffsetRot
 #define AH_MASK_HINT_POSITIONS     ah_maskHintPositions
 #define AH_MASK_HINT_ROTATIONS     ah_maskHintRotations
-#define AH_SAVE_MENU               ah_saveMenu
 #define AH_SAVE_CAMERA_ROT         ah_saveCameraRot
-#define AH_HUB_TRACK_IDS           ah_hubTrackIDs
-#define AH_BOSS_REWARDS            ah_bossRewards
 #define AH_MAP_ARROW_DRAWN         ah_mapArrowDrawn
 #define AH_MASK_CAM_POS_START      ah_maskCamPosStart
 #define AH_MASK_CAM_ROT_START      ah_maskCamRotStart
@@ -57,9 +52,6 @@
 #define AH_HINT_MENU_SCROLL        ah_hintMenuScroll
 #define AH_HINT_MENU_VIEW          ah_hintMenuView
 #define AH_MASK_COOLDOWN           ah_maskCooldown
-#define AH_BOSS_CHALLENGE_TEXT     ah_bossChallengeText
-#define AH_LEVEL_METADATA          ah_levelMetadata
-#define AH_WARP_CUPS               ah_warpCups
 #define AH_HUB_REQUIRED_KEYS       ah_hubRequiredKeys
 #define AH_WARP_LIGHT_GEM          ah_warpLightGem
 #define AH_WARP_LIGHT_RELIC        ah_warpLightRelic
@@ -67,13 +59,11 @@
 #define AH_WARP_NEAREST_ID         ah_warpNearestID
 #define AH_WARP_MENU               ah_warpMenu
 #define AH_WARP_BATTLE_TIMES       ah_warpBattleTimes
-#define AH_WARP_CUP_TRACKS         ah_warpCupTracks
 
 #include "../../retail_bindings.h"
 
 // NOTE(aalhendi): Derive ordinary views from the shared fields. Explicit types
 // below join the arrow colors, narrow the frame counter, or adapt HUD colors.
-extern struct AdventureCup ah_warpCups[5] asm("AdvCups");
 extern __typeof__(D232.keysNeededByHub) ah_hubRequiredKeys asm("D232+160");
 extern __typeof__(D232.lightDirGem) ah_warpLightGem asm("D232");
 extern __typeof__(D232.lightDirRelic) ah_warpLightRelic asm("D232+32");
@@ -81,7 +71,6 @@ extern __typeof__(D232.lightDirToken) ah_warpLightToken asm("D232+64");
 extern __typeof__(D232.levelID) ah_warpNearestID asm("D232+170");
 extern __typeof__(D232.menuTokenRelic) ah_warpMenu asm("D232+116");
 extern __typeof__(D232.battleCrystalEventTime) ah_warpBattleTimes asm("D232+172");
-extern int ah_warpCupTracks[5 * 4] asm("advCupTrackIDs");
 
 extern __typeof__(D232.audioBackup) ah_maskAudioBackup asm("D232+2188");
 extern __typeof__(D232.maskAudioTargetVolume) ah_maskAudioTarget asm("D232+1808");
@@ -98,12 +87,10 @@ extern __typeof__(D232.pausePageCurr) ah_pauseCurrentPage asm("D232+1910");
 extern __typeof__(D232.pausePageDir_dup) ah_pauseFlipDirection asm("D232+1912");
 extern __typeof__(D232.advPausePages) ah_pausePages asm("D232+588");
 extern __typeof__(D232.advPauseInst) ah_pauseIcons asm("D232+644");
-extern u32 *ah_colorPointers[NUM_COLORS] asm("g_ptrColor");
 extern void ah_decalHudArrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2, Color color3,
                                s32 transparency, s32 scale, u16 rotation) asm("DecalHUD_Arrow2D");
 extern void ah_decalHudDrawPolyGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2,
                                    Color color3, s32 transparency, s32 scale) asm("DecalHUD_DrawPolyGT4");
-extern __typeof__(g_trigApprox) ah_trigTable asm("g_trigApprox");
 extern __typeof__(D232.hubArrowPrimOffset) ah_arrowPrimOffsets asm("D232+228");
 extern __typeof__(D232.colorTri) ah_triangleColor asm("D232+1892");
 extern __typeof__(D232.loadSavePrimOffset) ah_savePrimOffsets asm("D232+208");
@@ -115,10 +102,7 @@ extern __typeof__(D232.maskOffsetPos) ah_maskOffsetPos asm("D232+1044");
 extern __typeof__(D232.maskOffsetRot) ah_maskOffsetRot asm("D232+1052");
 extern __typeof__(D232.maskHintOffsets.pos) ah_maskHintPositions asm("D232+1060");
 extern __typeof__(D232.maskHintOffsets.rot) ah_maskHintRotations asm("D232+1072");
-extern __typeof__(menuGreenLoadSave) ah_saveMenu asm("menuGreenLoadSave");
 extern __typeof__(D232.saveObjCameraOffset) ah_saveCameraRot asm("D232+200");
-extern s16 ah_hubTrackIDs[16] asm("advHubTrackIDs");
-extern s16 ah_bossRewards[6] asm("BeatBossPrize");
 extern __typeof__(D232.mapPriorityArrowDrawn) ah_mapArrowDrawn asm("D232+2196");
 extern __typeof__(D232.maskCamPosStart) ah_maskCamPosStart asm("D232+1924");
 extern __typeof__(D232.maskCamRotStart) ah_maskCamRotStart asm("D232+1932");
@@ -140,7 +124,5 @@ extern __typeof__(D232.hubArrowOuterOffset) ah_mapOuterOffsets asm("D232+480");
 extern __typeof__(D232.hintMenu_scrollIndex) ah_hintMenuScroll asm("D232+2184");
 extern __typeof__(D232.hintMenu_boolViewHint) ah_hintMenuView asm("D232+2180");
 extern __typeof__(D232.maskCooldown) ah_maskCooldown asm("D232+1042");
-extern s16 ah_bossChallengeText[6] asm("lng_challenge");
-extern struct MetaDataLEV ah_levelMetadata[0x41] asm("metaDataLEV");
 
 #endif

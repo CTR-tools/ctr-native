@@ -370,15 +370,15 @@ void CS_Credits_DrawNames(struct CreditsObj *co)
 				colorSlot = CREDITS_FADE;
 				for (i = 0; i < 4; i++)
 				{
-					u8 *dst = (u8 *)&CS_CREDITS_FADE_PALETTE[i];
+					u8 *dst = (u8 *)&g_colors[CREDITS_FADE][i];
 					u8 *src;
-					src = (u8 *)CS_COLOR_POINTERS[charId];
+					src = (u8 *)g_ptrColor[charId];
 					src += i * 4;
 					dst[0] = src[0] * fadeAmount >> 8;
-					src = (u8 *)CS_COLOR_POINTERS[charId];
+					src = (u8 *)g_ptrColor[charId];
 					src += i * 4;
 					dst[1] = src[1] * fadeAmount >> 8;
-					src = (u8 *)CS_COLOR_POINTERS[charId];
+					src = (u8 *)g_ptrColor[charId];
 					src += i * 4;
 					dst[2] = src[2] * fadeAmount >> 8;
 				}
@@ -423,15 +423,15 @@ void CS_Credits_DrawEpilogue(struct CreditsObj *co)
 
 			for (i = 0; i < 4; i++)
 			{
-				u8 *dst = (u8 *)&CS_CREDITS_FADE_PALETTE[i];
+				u8 *dst = (u8 *)&g_colors[CREDITS_FADE][i];
 				u8 *src;
-				src = (u8 *)CS_COLOR_POINTERS[WHITE];
+				src = (u8 *)g_ptrColor[WHITE];
 				src += i * 4;
 				dst[0] = src[0] * fadeAmount >> 8;
-				src = (u8 *)CS_COLOR_POINTERS[WHITE];
+				src = (u8 *)g_ptrColor[WHITE];
 				src += i * 4;
 				dst[1] = src[1] * fadeAmount >> 8;
-				src = (u8 *)CS_COLOR_POINTERS[WHITE];
+				src = (u8 *)g_ptrColor[WHITE];
 				src += i * 4;
 				dst[2] = src[2] * fadeAmount >> 8;
 			}

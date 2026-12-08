@@ -77,7 +77,7 @@ void AH_SaveObj_ThTick(struct Thread *t)
 					SelectProfile_GetTrackID();
 
 					// enable menu for green load/save screen
-					RECTMENU_Show(&AH_SAVE_MENU);
+					RECTMENU_Show(&menuGreenLoadSave);
 				}
 
 				// if it is time to return to player

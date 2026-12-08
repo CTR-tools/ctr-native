@@ -529,10 +529,10 @@ void MM_TrackSelect_MenuProc(struct RectMenu *menu)
 					memset(ptrGhostTapePlaying, 0, MM_TRACK_SELECT_GHOST_TAPE_CLEAR_SIZE);
 					boolReplayHumanGhost = 0;
 					SelectProfile_ToggleMode(SELECT_PROFILE_SCREEN_GHOST);
-					ptrDesiredMenu = &MM_MENU_GHOST_SELECTION;
+					ptrDesiredMenu = &menuGhostSelection;
 					return;
 				}
-				ptrDesiredMenu = &MM_MENU_QUEUE_LOAD_TRACK;
+				ptrDesiredMenu = &menuQueueLoadTrack;
 				return;
 			}
 			ptrDesiredMenu = &MM_MENU_CHARACTER_SELECT;
@@ -963,7 +963,7 @@ trackSelectionMenuDone:
 		trackRowAngleReady:
 			trigIndex = (rowAngle & (((0x1000 / 2) / 2) - 1)) * (sizeof(*trigTable));
 
-			trigTable = MM_TRIG_APPROX;
+			trigTable = g_trigApprox;
 #ifndef CTR_NATIVE
 			asm volatile(".set $5,$3" : "+r"(trigTable), "+r"(trigIndex));
 #endif
@@ -1097,7 +1097,7 @@ trackSelectionMenuDone:
 						starBackBuffer = starTracker->backBuffer;
 						iconPtrArray = (struct Icon **)(((u32)starIconGroup) + (sizeof(struct IconGroup)));
 #ifdef CTR_NATIVE
-						colorPtr = &MM_COLOR_POINTERS[starColorIndex];
+						colorPtr = &g_ptrColor[starColorIndex];
 #else
 						colorPtr = (u32 **)((starColorIndex * (sizeof(u32 *))) + colorPointerPage);
 #endif
@@ -1121,7 +1121,7 @@ trackSelectionMenuDone:
 #ifdef CTR_NATIVE
 				uiPage = 0;
 				rowNameX = (s16)(rowX + MM_TRACK_SELECT_ROW_NAME_X_OFFSET);
-				levelMeta = MM_LEVEL_METADATA;
+				levelMeta = metaDataLEV;
 				trackEntry = &selectMenu[currTrack];
 				rowNameY = (s16)(rowY + MM_TRACK_SELECT_ROW_NAME_Y_OFFSET - MM_TRACK_SELECT_ROW_Y_OFFSET);
 				trackLevelID = trackEntry->levID;

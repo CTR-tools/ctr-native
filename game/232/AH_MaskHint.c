@@ -135,7 +135,7 @@ void AH_MaskHint_SetAnim(int scale)
 
 	angle = CTR_MipsSll(scale, 15) >> 12;
 	{
-		const struct TrigTable *table = AH_TRIG_TABLE;
+		const struct TrigTable *table = g_trigApprox;
 		sin = CTR_ReadU32AlignedLE(&table[angle & 0x3ff]);
 	}
 	AH_MASK_ANGLE = angle;
@@ -169,7 +169,7 @@ void AH_MaskHint_SetAnim(int scale)
 
 	angle = ((s16)frameCounter + GAME_TRACKER->timer) * 0x20;
 	{
-		const struct TrigTable *table = AH_TRIG_TABLE;
+		const struct TrigTable *table = g_trigApprox;
 		sin = CTR_ReadU32AlignedLE(&table[angle & 0x3ff]);
 	}
 	// NOTE(aalhendi): Keep sign extension in each branch; factoring it out

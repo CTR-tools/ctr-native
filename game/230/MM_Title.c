@@ -113,7 +113,7 @@ HANDLE_EXITING:
 	case MM_EXIT_ROUTE_ADV_LOAD:
 
 		// Go to save/load
-		ptrDesiredMenu = &MM_MENU_FOUR_ADV_PROFILES;
+		ptrDesiredMenu = &menuFourAdvProfiles;
 
 		MM_Title_CameraReset();
 		SelectProfile_ToggleMode(SELECT_PROFILE_SCREEN_ADV_LOAD);

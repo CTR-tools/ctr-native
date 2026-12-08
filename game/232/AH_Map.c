@@ -124,7 +124,7 @@ void AH_Map_LoadSave_Full(s32 inputX, s32 inputY, const SVec2 *positions, char *
 	SVec2 drawPos[4];
 	register s32 sin CTR_PSX_REGISTER("$8");
 	s32 cos;
-	const struct TrigTable *table = AH_TRIG_TABLE;
+	const struct TrigTable *table = g_trigApprox;
 	s32 scaleX;
 	scaleX = (scale * 8) / 5;
 	sin = CTR_ReadU32AlignedLE(&table[angle & 0x3ff]);
@@ -192,7 +192,7 @@ void AH_Map_HubArrow(s32 inputX, s32 inputY, const SVec2 *positions, char *color
 	SVec2 drawPos[3];
 	register s32 sin CTR_PSX_REGISTER("$8");
 	s32 cos;
-	const struct TrigTable *table = AH_TRIG_TABLE;
+	const struct TrigTable *table = g_trigApprox;
 	s32 scaleX;
 	scaleX = (scale * 8) / 5;
 	sin = CTR_ReadU32AlignedLE(&table[angle & 0x3ff]);
@@ -342,7 +342,7 @@ void AH_Map_HubArrowOuter(struct UIMap *map, s32 arrowIndex, s32 inputX, s32 inp
 		if (limit != 0)
 		{
 			s32 heading = angleBits >> 16;
-			const struct TrigTable *table = AH_TRIG_TABLE;
+			const struct TrigTable *table = g_trigApprox;
 			do
 			{
 				s32 angle, cos, shift;
@@ -446,7 +446,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 				s32 base = (GAME_TRACKER->levelID - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
 				for (i = 0; i < AH_HUB_TRACK_COUNT; i++)
 				{
-					if (!CHECK_ADV_BIT(advProgress.rewards, *(s16 *)((u8 *)AH_HUB_TRACK_IDS + base + i * sizeof(s16)) + ADV_REWARD_FIRST_TROPHY))
+					if (!CHECK_ADV_BIT(advProgress.rewards, *(s16 *)((u8 *)advHubTrackIDs + base + i * sizeof(s16)) + ADV_REWARD_FIRST_TROPHY))
 					{
 						open = false;
 						break;
