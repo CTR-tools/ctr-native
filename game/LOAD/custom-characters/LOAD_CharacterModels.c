@@ -86,20 +86,6 @@ static struct Model *LOAD_RelocateCustomCharacterModel(char *buffer)
 	return (struct Model *)payload;
 }
 
-// Copies a validated model file into the current pack, leaving reservedBytes free.
-static char *LOAD_ReadCustomCharacterBuffer(const char *path, int reservedBytes, const char *label)
-{
-	int freeBytes = MEMPACK_GetFreeBytes();
-	size_t available = reservedBytes < 0 || freeBytes < reservedBytes ? 0 : (size_t)(freeBytes - reservedBytes);
-	size_t size;
-	void *temporary = LOAD_ReadCustomCharacterFile(path, available, &size);
-	if (temporary == NULL) { return NULL; }
-	char *buffer = MEMPACK_AllocMem((int)size, (char *)label);
-	memcpy(buffer, temporary, size);
-	free(temporary);
-	return buffer;
-}
-
 // Driver models live in the host character arena, so a full grid cannot exhaust MEMPACK.
 static struct Model *LOAD_ReadCustomDriverModel(const char *path)
 {
@@ -177,14 +163,15 @@ static void *LOAD_AnimateCharacterModel(struct Model *model, int baseID, int det
 	return host ? destination : NULL;
 }
 
-void *LOAD_ReadCustomPodiumModel(const char *path, int modelID, bool racer, int reservedBytes)
+// Podium models share the driver arena, so the podium's retail files keep all of their pack.
+// The result points at the file start, like a retail file loaded by address.
+void *LOAD_ReadCustomPodiumModel(const char *path, int modelID, bool racer)
 {
-	char *buffer = path != NULL ? LOAD_ReadCustomCharacterBuffer(path, reservedBytes, "custom podium model") : NULL;
-	if (buffer == NULL) { return NULL; }
-	struct Model *model = LOAD_RelocateCustomCharacterModel(buffer);
+	struct Model *model = path != NULL ? LOAD_ReadCustomDriverModel(path) : NULL;
+	if (model == NULL) { return NULL; }
 	model->id = (s16)modelID;
 	if (racer) { LOAD_FreezeCharacterModel(model); }
-	return buffer;
+	return (char *)model - sizeof(u32);
 }
 
 enum CharacterModelContext

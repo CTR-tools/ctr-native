@@ -468,22 +468,22 @@ int main(void)
 	snprintf(path, sizeof(path), "%smodel.ctr", directory);
 	WriteModel(path, true);
 
-	CTR_TEST_SECTION("custom model memory reserve");
-	s_freeBytes = 1024 + 104;
-	char *buffer = LOAD_ReadCustomCharacterBuffer(path, 1024, "test");
-	struct Model *model = buffer != NULL ? LOAD_RelocateCustomCharacterModel(buffer) : NULL;
-	CTR_TEST_CHECK(buffer == (char *)s_buffer, "a model fitting exactly beside the reserve is loaded");
-	CTR_TEST_CHECK(s_freeBytes == 1024 && s_allocations == 1 && s_relocations == 1, "the aligned allocation retains the complete reserve");
-	CTR_TEST_CHECK(model != NULL && model->headers == (struct ModelHeader *)((char *)model + 24), "accepted models are relocated before use");
-
-	s_freeBytes = 1024 + 103;
-	CTR_TEST_CHECK(LOAD_ReadCustomCharacterBuffer(path, 1024, "test") == NULL, "alignment cannot consume the last bytes of the reserve");
-	CTR_TEST_CHECK(s_freeBytes == 1127 && s_allocations == 1 && s_relocations == 1, "a rejected model never reaches allocation or relocation");
-	s_freeBytes = 1023;
-	CTR_TEST_CHECK(LOAD_ReadCustomCharacterBuffer(path, 1024, "test") == NULL, "a reserve larger than free memory cannot wrap into available space");
-	CTR_TEST_CHECK(LOAD_ReadCustomCharacterBuffer(path, -1, "test") == NULL, "a negative reserve is rejected");
-	s_freeBytes = 104;
-	CTR_TEST_CHECK(LOAD_ReadCustomCharacterBuffer(path, 0, "test") != NULL && s_freeBytes == 0, "a menu preview only needs the actual aligned model allocation");
+	CTR_TEST_SECTION("custom podium model");
+	s_freeBytes = 0;
+	s_arenaFree = 4096;
+	int podiumPackAllocations = s_allocations;
+	void *file = LOAD_ReadCustomPodiumModel(path, 7, false);
+	struct Model *model = file != NULL ? (struct Model *)((char *)file + sizeof(u32)) : NULL;
+	CTR_TEST_CHECK(file == (char *)s_arena && s_arenaAllocations == 1 && s_allocations == podiumPackAllocations,
+	               "a podium model lives in the character arena, never in the pack");
+	CTR_TEST_CHECK(model != NULL && model->id == 7 && s_relocations == 1 &&
+	                   model->headers == (struct ModelHeader *)((char *)model + 24),
+	               "podium models are relocated and take the dance model ID");
+	s_arenaFree = 0;
+	CTR_TEST_CHECK(LOAD_ReadCustomPodiumModel(path, 7, false) == NULL && s_arenaAllocations == 1, "a full arena keeps the retail file");
+	CTR_TEST_CHECK(LOAD_ReadCustomPodiumModel(NULL, 7, false) == NULL, "a rank without a custom model keeps its retail file");
+	Platform_ResetCharacterArena();
+	s_arenaAllocations = 0;
 
 	CTR_TEST_SECTION("race admission and fallback");
 	static struct GameTracker tracker;
@@ -553,10 +553,10 @@ int main(void)
 	TestMultiplayerModels(path, &tracker);
 
 	WriteModel(path, false);
-	s_freeBytes = 4096;
-	int allocations = s_allocations;
-	CTR_TEST_CHECK(LOAD_ReadCustomCharacterBuffer(path, 1024, "test") == NULL && s_allocations == allocations, "invalid models are rejected before committing arena memory");
-	CTR_TEST_CHECK(s_warnings == 5, "each rejected model emits one fallback warning");
+	s_arenaFree = 4096;
+	int allocations = s_arenaAllocations;
+	CTR_TEST_CHECK(LOAD_ReadCustomPodiumModel(path, 7, false) == NULL && s_arenaAllocations == allocations, "invalid models are rejected before committing arena memory");
+	CTR_TEST_CHECK(s_warnings == 3, "each rejected model emits one fallback warning");
 	CtrTestScratch_Remove("test-character-load", "model.ctr");
 	return CtrTest_Summary();
 }

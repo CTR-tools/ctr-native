@@ -126,19 +126,9 @@ static void LOAD_PodiumRankFiles(const struct GameTracker *gGT, int variant, int
 	}
 }
 
-// Loads custom podium models synchronously, leaving room for every retail file the
-// podium may still queue. A rank whose model does not fit keeps its retail file.
-static void LOAD_PodiumCustomModels(struct BigHeader *bigfile, const struct GameTracker *gGT, int variant,
-                                    const int *rankFiles, int tawnaFile, struct Model **models)
+// Loads custom podium models synchronously. A rank whose model cannot load keeps its retail file.
+static void LOAD_PodiumCustomModels(const struct GameTracker *gGT, int variant, struct Model **models)
 {
-	const int retailFiles[] = {tawnaFile, BI_PODIUM + variant, BI_DINGOFIRE + variant,
-	                           rankFiles[PODIUM_RANK_FIRST], rankFiles[PODIUM_RANK_SECOND], rankFiles[PODIUM_RANK_THIRD]};
-	int reserve = 0;
-	for (size_t i = 0; i < len(retailFiles); i++)
-	{
-		int bytes = LOAD_GetBigfileEntryBytes(bigfile, retailFiles[i]);
-		if (bytes > 0) { reserve += bytes; }
-	}
 	for (int rank = 0; rank < PODIUM_RANK_COUNT; rank++)
 	{
 		int modelID = Podium_RankModelID(gGT, rank);
@@ -146,7 +136,7 @@ static void LOAD_PodiumCustomModels(struct BigHeader *bigfile, const struct Game
 		if (modelID == 0) { continue; }
 		bool pose;
 		const char *path = CustomCharacter_PodiumModelPath(rank, Podium_RankCelebrates(gGT, rank), variant, &pose);
-		models[rank] = LOAD_ReadCustomPodiumModel(path, modelID, !pose, reserve);
+		models[rank] = LOAD_ReadCustomPodiumModel(path, modelID, !pose);
 		sdata->customPodiumShowsKart[rank] = models[rank] != NULL && !pose;
 	}
 }
@@ -728,7 +718,7 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 		int rankFiles[PODIUM_RANK_COUNT];
 		LOAD_PodiumRankFiles(gGT, podiumFileVariant, rankFiles);
 		int tawnaFile = BI_DANCETAWNAGIRL + podiumFileVariant + (gGT->podium_modelIndex_tawna - STATIC_TAWNA1) * LOAD_PODIUM_MODEL_FILE_STRIDE;
-		LOAD_PodiumCustomModels(bigfile, gGT, podiumFileVariant, rankFiles, tawnaFile, ptrModelPtrArr);
+		LOAD_PodiumCustomModels(gGT, podiumFileVariant, ptrModelPtrArr);
 		for (int rank = 0; rank < PODIUM_RANK_COUNT; rank++)
 		{
 			if (rankFiles[rank] >= 0 && ptrModelPtrArr[rank] == NULL)
