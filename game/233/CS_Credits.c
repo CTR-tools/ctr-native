@@ -1,5 +1,21 @@
 #include <common.h>
 
+static SVec3 cs_creditsGhostPos CTR_PSX_MATCH_SECTION(".CS_credits_ghost_pos") = {0x64, 0x3c, 0x12c};
+#ifndef CTR_NATIVE
+static SVec3 cs_creditsUnusedPos CTR_PSX_MATCH_SECTION(".CS_credits_unused_pos") = {0};
+#endif
+static int cs_creditsTextX CTR_PSX_MATCH_SECTION(".CS_credits_text_x") = 0x14;
+struct Thread *cs_creditsThread CTR_PSX_MATCH_SECTION(".CS_credits_thread") = NULL;
+struct Thread *cs_dancerThread CTR_PSX_MATCH_SECTION(".CS_credits_dancer_thread") = NULL;
+struct Instance *cs_dancer CTR_PSX_MATCH_SECTION(".CS_credits_dancer") = NULL;
+s16 cs_creditsStringCount CTR_PSX_MATCH_SECTION(".CS_credits_string_count") = 0;
+char **cs_creditsStrings CTR_PSX_MATCH_SECTION(".CS_credits_strings") = NULL;
+s16 cs_creditsAllBlue CTR_PSX_MATCH_SECTION(".CS_credits_all_blue") = 0;
+#ifndef CTR_NATIVE
+static int cs_creditsUnused[2] CTR_PSX_MATCH_SECTION(".CS_credits_unused") = {0};
+#endif
+struct CreditsObj cs_creditsObj CTR_PSX_MATCH_SECTION(".CS_credits_obj") = {0};
+
 enum CreditsRuntimeConstants
 {
 	CS_CREDITS_RELIC_TRACK_COUNT = ADV_REWARD_RELIC_TRACK_COUNT,
@@ -63,7 +79,7 @@ char *CS_Credits_GetNextString(char *str)
 void CS_Credits_DestroyCreditGhost(void)
 {
 	s16 i;
-	struct CreditsObj *co = &creditsBSS.creditsObj;
+	struct CreditsObj *co = &cs_creditsObj;
 
 	for (i = 0; i < CS_CREDITS_GHOST_COUNT; i++)
 	{
@@ -90,9 +106,9 @@ void CS_Credits_AnimateCreditGhost(struct Instance *dst, struct Instance *src, s
 	if (dst->model == NULL)
 		dst->flags |= HIDE_MODEL;
 	dst->alphaScale = (index + 1) * CS_CREDITS_GHOST_ALPHA_STEP;
-	dst->model = &creditsBSS.creditsObj.creditGhostModelCopies[index];
+	dst->model = &cs_creditsObj.creditGhostModelCopies[index];
 	*dst->model = *src->model;
-	dst->model->headers = creditsBSS.creditsObj.creditGhostHeaders[index];
+	dst->model->headers = cs_creditsObj.creditGhostHeaders[index];
 	count = src->model->numHeaders;
 	if (count > 0)
 	{
@@ -120,12 +136,12 @@ void CS_Credits_Init(void)
 	u8 *creditsData;
 	struct GameTracker *gGT;
 	u32 *rewards = advProgress.rewards;
-	CS_CREDITS_DANCER_THREAD = NULL;
-	CS_CREDITS_ALL_BLUE = 1;
+	cs_dancerThread = NULL;
+	cs_creditsAllBlue = 1;
 	for (; i < CS_CREDITS_RELIC_TRACK_COUNT; i++)
 	{
 		boolAllGold = boolAllGold && CHECK_ADV_BIT(rewards, i + ADV_REWARD_FIRST_GOLD_RELIC);
-		CS_CREDITS_ALL_BLUE = CS_CREDITS_ALL_BLUE && CHECK_ADV_BIT(rewards, i + ADV_REWARD_FIRST_SAPPHIRE_RELIC);
+		cs_creditsAllBlue = cs_creditsAllBlue && CHECK_ADV_BIT(rewards, i + ADV_REWARD_FIRST_SAPPHIRE_RELIC);
 	}
 	if (boolAllGold)
 	{
@@ -137,9 +153,9 @@ void CS_Credits_Init(void)
 		gGT->renderFlags |= RENDER_FLAG_CONFETTI;
 	}
 	creditThread = PROC_BirthWithObject(CS_CREDITS_THREAD_FLAGS, CS_Credits_ThTick, "credits", NULL);
-	creditsObj = &creditsBSS.creditsObj;
+	creditsObj = &cs_creditsObj;
 	creditThread->funcThDestroy = CS_Credits_ThDestroy;
-	CS_CREDITS_THREAD = creditThread;
+	cs_creditsThread = creditThread;
 	memset(creditsObj, 0, sizeof(*creditsObj));
 	creditsObj->countdown = CS_CREDITS_COUNTDOWN_FRAMES;
 	// Credit ghosts use a placeholder model until the dancer supplies its mesh.
@@ -162,26 +178,26 @@ void CS_Credits_Init(void)
 	// NOTE(aalhendi): Walk the serialized size/count words before relocating
 	// the string offsets. Byte access keeps the shared path alias-safe.
 	creditsData = (u8 *)(ST1_GETPOINTERS(GAME_TRACKER->level1->ptrSpawnType1))[ST1_CREDITS];
-	CS_CREDITS_DANCER = NULL;
+	cs_dancer = NULL;
 	creditsDst = MEMPACK_AllocHighMem(CTR_ReadU32AlignedLE(creditsData), "credit strings");
 	memcpy(creditsDst, creditsData, ((struct CreditsLevHeader *)creditsData)->size);
 	creditsData = (u8 *)creditsDst;
 	creditsData += sizeof(u32);
-	CS_CREDITS_STRING_COUNT = CTR_ReadU16AlignedLE(creditsData);
+	cs_creditsStringCount = CTR_ReadU16AlignedLE(creditsData);
 	creditsData += sizeof(u32);
-	CS_CREDITS_STRINGS = (char **)creditsData;
-	for (i = 0; i < CS_CREDITS_STRING_COUNT; i++)
+	cs_creditsStrings = (char **)creditsData;
+	for (i = 0; i < cs_creditsStringCount; i++)
 	{
 		CTR_WriteU32AlignedLE(creditsData, (u32)creditsDst + CTR_ReadU32AlignedLE(creditsData));
 		creditsData += sizeof(u32);
 	}
 	creditsObj->creditsPosY = CS_CREDITS_NAME_START_Y;
-	creditsObj->creditsTopString = CS_CREDITS_STRINGS[CS_CREDITS_TEXT_START_STRING_INDEX];
+	creditsObj->creditsTopString = cs_creditsStrings[CS_CREDITS_TEXT_START_STRING_INDEX];
 }
 
 b32 CS_Credits_IsTextValid(void)
 {
-	struct CreditsObj *creditsObj = &creditsBSS.creditsObj;
+	struct CreditsObj *creditsObj = &cs_creditsObj;
 
 	if (creditsObj->epilogueTopString == 0)
 	{
@@ -194,30 +210,30 @@ b32 CS_Credits_IsTextValid(void)
 
 void CS_Credits_NewDancer(struct Thread *dancerTh, s16 dancerModelID)
 {
-	struct CreditsObj *creditsObj = &creditsBSS.creditsObj;
+	struct CreditsObj *creditsObj = &cs_creditsObj;
 
 	// kill any living thread
-	struct Thread *oldDancerThread = CS_CREDITS_DANCER_THREAD;
+	struct Thread *oldDancerThread = cs_dancerThread;
 	if (oldDancerThread != 0)
 	{
-		CS_CREDITS_DANCER_THREAD = 0;
+		cs_dancerThread = 0;
 		oldDancerThread->flags |= THREAD_FLAG_DEAD;
 	}
 
 	// store globally, make instance invisible
-	CS_CREDITS_DANCER_THREAD = dancerTh;
-	CS_CREDITS_DANCER = dancerTh->inst;
-	CS_CREDITS_DANCER->flags |= HIDE_MODEL;
+	cs_dancerThread = dancerTh;
+	cs_dancer = dancerTh->inst;
+	cs_dancer->flags |= HIDE_MODEL;
 
 	creditsObj->countdown = CS_CREDITS_COUNTDOWN_FRAMES;
 
 	if (dancerModelID >= STATIC_TAWNA1)
 	{
-		creditsObj->epilogueTopString = CS_CREDITS_STRINGS[dancerModelID - STATIC_CRASHDANCE - 1];
+		creditsObj->epilogueTopString = cs_creditsStrings[dancerModelID - STATIC_CRASHDANCE - 1];
 	}
 	else
 	{
-		creditsObj->epilogueTopString = CS_CREDITS_STRINGS[dancerModelID - STATIC_CRASHDANCE];
+		creditsObj->epilogueTopString = cs_creditsStrings[dancerModelID - STATIC_CRASHDANCE];
 	}
 
 	creditsObj->epilogueFramesLeft = CS_CREDITS_EPILOGUE_DURATION_FRAMES;
@@ -230,8 +246,8 @@ void CS_Credits_NewDancer(struct Thread *dancerTh, s16 dancerModelID)
 int CS_Credits_NewCreditGhosts(void)
 {
 	s16 i;
-	struct CreditsObj *co = &creditsBSS.creditsObj;
-	struct Model *model = CS_CREDITS_DANCER->model;
+	struct CreditsObj *co = &cs_creditsObj;
+	struct Model *model = cs_dancer->model;
 	for (i = 0; i < CS_CREDITS_GHOST_COUNT; i++)
 	{
 		if (co->creditGhostModel[i] != model)
@@ -243,7 +259,7 @@ int CS_Credits_NewCreditGhosts(void)
 #if defined(CTR_NATIVE)
 static void CS_Credits_RestorePodiumAudioForNativeHandoff(void)
 {
-	if ((CS_CONTROLS_AUDIO == 0) || (howl_VolumeGet(HOWL_VOLUME_TYPE_FX) != 0) || (CS_FX_VOLUME_BACKUP == 0))
+	if ((cs_CutsceneManipulatesAudio == 0) || (howl_VolumeGet(HOWL_VOLUME_TYPE_FX) != 0) || (CS_FX_VOLUME_BACKUP == 0))
 	{
 		return;
 	}
@@ -264,11 +280,11 @@ void CS_Credits_End(void)
 {
 	int levID;
 	CS_Credits_DestroyCreditGhost();
-	CS_CREDITS_THREAD->flags |= THREAD_FLAG_DEAD;
+	cs_creditsThread->flags |= THREAD_FLAG_DEAD;
 #ifdef CTR_NATIVE
 	CS_Credits_RestorePodiumAudioForNativeHandoff();
 #endif
-	if (CS_CREDITS_ALL_BLUE != 0)
+	if (cs_creditsAllBlue != 0)
 	{
 		mainMenuState = MAIN_MENU_SCRAPBOOK;
 		levID = SCRAPBOOK;
@@ -355,7 +371,7 @@ void CS_Credits_DrawNames(struct CreditsObj *co)
 		else
 			strLen = strlen(str);
 		fadeAmount = CS_Credits_FadeAmount(posY, CS_CREDITS_LINE_HEIGHT, CS_CREDITS_NAME_FADE_BOTTOM_Y);
-		if (fadeAmount >= CS_CREDITS_LINE_HEIGHT || !CS_CREDITS_ALL_BLUE)
+		if (fadeAmount >= CS_CREDITS_LINE_HEIGHT || !cs_creditsAllBlue)
 			colorSlot = charId;
 		else
 		{
@@ -384,7 +400,7 @@ void CS_Credits_DrawNames(struct CreditsObj *co)
 		}
 
 		if (colorSlot >= 0)
-			DecalFont_DrawLineStrlen(str, strLen, (s16)CS_CREDITS_TEXT_X, posY, FONT_CREDITS, (s16)(colorSlot | textFlags));
+			DecalFont_DrawLineStrlen(str, strLen, (s16)cs_creditsTextX, posY, FONT_CREDITS, (s16)(colorSlot | textFlags));
 		if (nextStr == NULL)
 			return;
 		posY += CS_CREDITS_LINE_HEIGHT;
@@ -435,7 +451,7 @@ void CS_Credits_DrawEpilogue(struct CreditsObj *co)
 			}
 		}
 	}
-	if ((colorSlot >= 0) && CS_CREDITS_ALL_BLUE)
+	if ((colorSlot >= 0) && cs_creditsAllBlue)
 	{
 		s32 strLen;
 		if (co->epilogueNextString == NULL)
@@ -450,20 +466,20 @@ void CS_Credits_DrawEpilogue(struct CreditsObj *co)
 void CS_Credits_ThTick(void)
 {
 	s16 i;
-	struct CreditsObj *co = &creditsBSS.creditsObj;
+	struct CreditsObj *co = &cs_creditsObj;
 	struct Instance *danceInst;
 	struct GameTracker *gGT;
 
-	co->creditDanceInst = CS_CREDITS_DANCER;
+	co->creditDanceInst = cs_dancer;
 
 	if (co->creditDanceInst != NULL)
 	{
 		danceInst = co->creditDanceInst;
 		danceInst->flags |= HIDE_MODEL;
 
-		danceInst->matrix.t[0] = (int)CS_CREDITS_GHOST_POS.x;
-		danceInst->matrix.t[1] = (int)CS_CREDITS_GHOST_POS.y;
-		danceInst->matrix.t[2] = (int)CS_CREDITS_GHOST_POS.z;
+		danceInst->matrix.t[0] = (int)cs_creditsGhostPos.x;
+		danceInst->matrix.t[1] = (int)cs_creditsGhostPos.y;
+		danceInst->matrix.t[2] = (int)cs_creditsGhostPos.z;
 
 		gGT = GAME_TRACKER;
 

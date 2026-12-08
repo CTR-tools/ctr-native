@@ -1,5 +1,7 @@
 #include <common.h>
 
+int cs_VertSplitLine CTR_PSX_MATCH_SECTION(".data.cs_VertSplitLine") = 0;
+
 void CS_BoxScene_InstanceSplitLines(void)
 {
 	s16 split;
@@ -7,7 +9,7 @@ void CS_BoxScene_InstanceSplitLines(void)
 
 	if (t == NULL)
 		return;
-	split = CS_VERT_SPLIT;
+	split = cs_VertSplitLine;
 	do
 	{
 		t->inst->vertSplit = split;

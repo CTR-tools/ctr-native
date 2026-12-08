@@ -1,5 +1,13 @@
 #include <common.h>
 
+int cs_boolLoadNextSwap CTR_PSX_MATCH_SECTION(".data.cs_boolLoadNextSwap") = 0;
+int cs_boolStartToSkip CTR_PSX_MATCH_SECTION(".data.cs_boolStartToSkip") = 0;
+int cs_bossCutsceneIndex CTR_PSX_MATCH_SECTION(".data.cs_bossCutsceneIndex") = -1;
+b16 cs_CutsceneManipulatesAudio CTR_PSX_MATCH_SECTION(".data.cs_CutsceneManipulatesAudio") = 0;
+int cs_isCutsceneOver CTR_PSX_MATCH_SECTION(".data.cs_isCutsceneOver") = 0;
+s16 cs_volumeBackup[3] CTR_PSX_MATCH_SECTION(".data.cs_volumeBackup") = {0};
+int cs_cutsceneState CTR_PSX_MATCH_SECTION(".data.cs_cutsceneState") = 0;
+
 static char s_cs_introguy[12] CTR_PSX_MATCH_SECTION(".rodata.cs_introguy") = "introguy";
 #include <ctr_gte_transfer.h>
 
@@ -97,12 +105,11 @@ enum CsThreadConstants
 CTR_STATIC_ASSERT(offsetof(struct CSThreadParentFrameScratch, parentPos) == 0x00);
 CTR_STATIC_ASSERT(offsetof(struct CSThreadParentFrameScratch, parentRot) == 0x10);
 CTR_STATIC_ASSERT((u16)CS_FADE_FROM_BLACK_STEP == 0xfd56);
-CTR_STATIC_ASSERT(CS_INTRO_MODEL_SCRIPT_COUNT == sizeof(D233.introModelScripts) / sizeof(D233.introModelScripts[0]));
-CTR_STATIC_ASSERT(CS_BOX_MODEL_SCRIPT_COUNT == sizeof(D233.boxModelScripts) / sizeof(D233.boxModelScripts[0]));
-CTR_STATIC_ASSERT(CS_DANCE_MODEL_SCRIPT_COUNT == sizeof(D233.danceFirstScripts) / sizeof(D233.danceFirstScripts[0]));
-CTR_STATIC_ASSERT(CS_DANCE_MODEL_SCRIPT_COUNT == sizeof(D233.danceOtherScripts) / sizeof(D233.danceOtherScripts[0]));
-CTR_STATIC_ASSERT(CS_KART_FRAME_OVERRIDE_COUNT ==
-                  sizeof(((struct OverlayDATA_233 *)0)->cs_initMatrixTable) / sizeof(((struct OverlayDATA_233 *)0)->cs_initMatrixTable[0]));
+CTR_STATIC_ASSERT(CS_INTRO_MODEL_SCRIPT_COUNT == sizeof(cs_introModelScripts) / sizeof(cs_introModelScripts[0]));
+CTR_STATIC_ASSERT(CS_BOX_MODEL_SCRIPT_COUNT == sizeof(cs_boxModelScripts) / sizeof(cs_boxModelScripts[0]));
+CTR_STATIC_ASSERT(CS_DANCE_MODEL_SCRIPT_COUNT == sizeof(cs_danceFirstScripts) / sizeof(cs_danceFirstScripts[0]));
+CTR_STATIC_ASSERT(CS_DANCE_MODEL_SCRIPT_COUNT == sizeof(cs_danceOtherScripts) / sizeof(cs_danceOtherScripts[0]));
+CTR_STATIC_ASSERT(CS_KART_FRAME_OVERRIDE_COUNT == sizeof(cs_cs_initMatrixTable) / sizeof(cs_cs_initMatrixTable[0]));
 CTR_STATIC_ASSERT(CS_INTERPOLATE_LINE_FADE_END_DEPTH - CS_INTERPOLATE_LINE_FADE_START_DEPTH == 0x800);
 CTR_STATIC_ASSERT(OFFSETOF(struct CsOpcodeMeta, animIndex) == CS_AUDIO_VOLUME_FX_BYTE_OFFSET);
 CTR_STATIC_ASSERT(OFFSETOF(struct CsOpcodeMeta, frameStart) == CS_AUDIO_VOLUME_MUSIC_BYTE_OFFSET);
@@ -145,12 +152,12 @@ int CS_Thread_UseOpcode(struct Instance *instance, struct CutsceneObj *cs)
 	{
 		if ((instance->flags & SPLIT_LINE) != 0)
 		{
-			instance->vertSplit = CS_VERT_SPLIT;
+			instance->vertSplit = cs_VertSplitLine;
 		}
 
 		if ((s32)instance->model->id == (s32)(u8)gGT->podium_modelIndex_Second)
 		{
-			if ((u32)(CS_PODIUM_CAMERA_FRAME - CS_PODIUM_SECOND_HIDE_START_FRAME) < CS_PODIUM_SECOND_HIDE_FRAME_COUNT)
+			if ((u32)(cs_podiumCameraFrame - CS_PODIUM_SECOND_HIDE_START_FRAME) < CS_PODIUM_SECOND_HIDE_FRAME_COUNT)
 			{
 				instance->flags |= HIDE_MODEL;
 			}
@@ -169,7 +176,7 @@ int CS_Thread_UseOpcode(struct Instance *instance, struct CutsceneObj *cs)
 
 		if ((s32)instance->model->id == (s32)(u8)gGT->podium_modelIndex_First)
 		{
-			if ((u32)(CS_PODIUM_CAMERA_FRAME - CS_PODIUM_FIRST_HIDE_START_FRAME) < CS_PODIUM_FIRST_HIDE_FRAME_COUNT)
+			if ((u32)(cs_podiumCameraFrame - CS_PODIUM_FIRST_HIDE_START_FRAME) < CS_PODIUM_FIRST_HIDE_FRAME_COUNT)
 			{
 				instance->flags |= HIDE_MODEL;
 			}
@@ -188,7 +195,7 @@ int CS_Thread_UseOpcode(struct Instance *instance, struct CutsceneObj *cs)
 
 		if ((cs->flags & CS_FLAG_ADV_CHAR_SELECT_LOGIC) != 0)
 		{
-			if (((s32)instance->model->id - STATIC_CRASHSELECT == (s32)CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]) && (CS_GARAGE_SELECTED == 1))
+			if (((s32)instance->model->id - STATIC_CRASHSELECT == (s32)cs_garageCharacters[advCharSelectIndex_curr]) && (cs_garageSelected == 1))
 			{
 				if ((cs->flags & CS_FLAG_ADV_CHAR_SELECT_SELECTED) == 0)
 				{
@@ -196,7 +203,7 @@ int CS_Thread_UseOpcode(struct Instance *instance, struct CutsceneObj *cs)
 					gGT->pushBuffer[0].fadeFromBlack_desiredResult = CS_FADE_FROM_BLACK_TARGET;
 					gGT->pushBuffer[0].fade_step = CS_FADE_FROM_BLACK_STEP;
 					cs->flags |= CS_FLAG_ADV_CHAR_SELECT_SELECTED;
-					CS_ScriptCmd_OpcodeAt(cs, CS_SCRIPT(advCharSelectSelectOpcodes)[(s32)instance->model->id - STATIC_CRASHSELECT]);
+					CS_ScriptCmd_OpcodeAt(cs, cs_advCharSelectSelectOpcodes[(s32)instance->model->id - STATIC_CRASHSELECT]);
 					metadataBackup = cs->decodedOpcode;
 					{
 						s32 rng;
@@ -217,7 +224,7 @@ int CS_Thread_UseOpcode(struct Instance *instance, struct CutsceneObj *cs)
 				if ((cs->flags & CS_FLAG_ADV_CHAR_SELECT_SELECTED) != 0)
 				{
 					cs->flags &= ~CS_FLAG_ADV_CHAR_SELECT_SELECTED;
-					CS_ScriptCmd_OpcodeAt(cs, CS_SCRIPT(advCharSelectDeselectOpcodes)[(s32)instance->model->id - STATIC_CRASHSELECT]);
+					CS_ScriptCmd_OpcodeAt(cs, cs_advCharSelectDeselectOpcodes[(s32)instance->model->id - STATIC_CRASHSELECT]);
 					metadataBackup = cs->decodedOpcode;
 					{
 						s32 rng;
@@ -299,7 +306,7 @@ int CS_Thread_UseOpcode(struct Instance *instance, struct CutsceneObj *cs)
 
 			if (((camPathFlags & CAM_PATH_FLAG_RANDOM_CLEAR_BOX) != 0) && ((MixRNG_Scramble() & CS_RANDOM_CLEAR_BOX_MASK) == 0))
 			{
-				CTR_Box_DrawClearBox(&CS_SCRIPT(introClearBoxRect), &CS_SCRIPT(introClearBoxColor), 1, gGT->backBuffer->otMem.uiOT, &gGT->backBuffer->primMem);
+				CTR_Box_DrawClearBox(&cs_introClearBoxRect, &cs_introClearBoxColor, 1, gGT->backBuffer->otMem.uiOT, &gGT->backBuffer->primMem);
 			}
 
 			if (GAME_TRACKER->levelID == NAUGHTY_DOG_CRATE)
@@ -352,7 +359,7 @@ int CS_Thread_UseOpcode(struct Instance *instance, struct CutsceneObj *cs)
 				MainRaceTrack_RequestLoad(levelToLoad);
 				{
 					struct GameTracker *currentTracker = GAME_TRACKER;
-					CS_FINISHED = 1;
+					cs_isCutsceneOver = 1;
 					currentTracker->gameMode2 &= ~VEH_FREEZE_PODIUM;
 				}
 				cs->decodedOpcode = metadataBackup;
@@ -366,7 +373,7 @@ int CS_Thread_UseOpcode(struct Instance *instance, struct CutsceneObj *cs)
 reselectCreditsScript:
 {
 	s32 scriptIndex;
-	cutsceneOpcodes = CS_SCRIPT(creditsCutsceneOpcodes);
+	cutsceneOpcodes = cs_creditsCutsceneOpcodes;
 	scriptIndex = gGT->levelID - CREDITS_CRASH;
 	CS_ScriptCmd_OpcodeAt(cs, cutsceneOpcodes[scriptIndex]);
 }
@@ -408,19 +415,19 @@ afterCameraAndSkipChecks:
 		}
 
 		case CS_OPCODE_SET_BOSS_CUTSCENE_INDEX:
-			CS_BOSS_INDEX = opcodeMeta->arg1.i;
-			if ((CS_BOSS_INDEX == 0) && (GAME_TRACKER->currAdvProfile.numRelics >= ADV_OXIDE_FINAL_RELIC_COUNT))
+			cs_bossCutsceneIndex = opcodeMeta->arg1.i;
+			if ((cs_bossCutsceneIndex == 0) && (GAME_TRACKER->currAdvProfile.numRelics >= ADV_OXIDE_FINAL_RELIC_COUNT))
 			{
-				CS_BOSS_INDEX = 9;
+				cs_bossCutsceneIndex = 9;
 			}
-			CS_PHASE = CS_WAIT_INPUT;
+			cs_cutsceneState = CS_WAIT_INPUT;
 			goto nextOpcode;
 		case CS_OPCODE_END_BOSS_CUTSCENE:
 		{
 			struct GameTracker *tracker;
-			CS_FINISHED = 1;
+			cs_isCutsceneOver = 1;
 			CS_DestroyPodium_StartDriving();
-			CS_BOSS_INDEX = -1;
+			cs_bossCutsceneIndex = -1;
 			tracker = GAME_TRACKER;
 			tracker->overlayTransition = CS_BOSS_END_OVERLAY_TRANSITION_FRAMES;
 			tracker->gameMode2 &= ~VEH_FREEZE_PODIUM;
@@ -530,7 +537,7 @@ afterCameraAndSkipChecks:
 			gGT->stars.spread = gGT->level1->stars.spread;
 			gGT->stars.seed = gGT->level1->stars.seed;
 			gGT->stars.distance = gGT->level1->stars.distance;
-			CS_LOAD_NEXT_SWAP = 0;
+			cs_boolLoadNextSwap = 0;
 			CS_ScriptCmd_OpcodeNext(cs);
 			goto finishOpcodeStep;
 		case CS_OPCODE_RESELECT_LEVEL_SCRIPT:
@@ -539,7 +546,7 @@ afterCameraAndSkipChecks:
 				goto reselectCreditsScript;
 			{
 				s32 scriptIndex;
-				cutsceneOpcodes = CS_SCRIPT(introCutsceneOpcodes);
+				cutsceneOpcodes = cs_introCutsceneOpcodes;
 				scriptIndex = gGT->levelID - INTRO_RACE_TODAY;
 				CS_ScriptCmd_OpcodeAt(cs, cutsceneOpcodes[scriptIndex]);
 			}
@@ -570,7 +577,7 @@ afterCameraAndSkipChecks:
 				MainRaceTrack_RequestLoad(MAIN_MENU_LEVEL);
 				break;
 			default:
-				CS_LOAD_NEXT_SWAP = 1;
+				cs_boolLoadNextSwap = 1;
 				LOAD_Hub_ReadFile(CS_BIGFILE_HEADER, nextFrameTime, 3 - (s32)gGT->activeMempackIndex);
 				break;
 			}
@@ -578,7 +585,7 @@ afterCameraAndSkipChecks:
 		}
 
 		case CS_OPCODE_WAIT_SWAP_QUEUE:
-			if ((CS_LOAD_NEXT_SWAP == 0) || (CS_QUEUE_READY == 0) || (CS_QUEUE_LENGTH != 0))
+			if ((cs_boolLoadNextSwap == 0) || (CS_QUEUE_READY == 0) || (CS_QUEUE_LENGTH != 0))
 			{
 				goto updateInstanceAndReturn;
 			}
@@ -720,9 +727,9 @@ afterCameraAndSkipChecks:
 				initData->rot.y += ANG_PI;
 			}
 
-			initData->rot.x += CS_SCRIPT(creditsDancerRotOffset).x;
-			initData->rot.y += CS_SCRIPT(creditsDancerRotOffset).y;
-			initData->rot.z += CS_SCRIPT(creditsDancerRotOffset).z;
+			initData->rot.x += cs_creditsDancerRotOffset.x;
+			initData->rot.y += cs_creditsDancerRotOffset.y;
+			initData->rot.z += cs_creditsDancerRotOffset.z;
 
 			dancerThread = (struct Thread *)CS_Thread_Init(opcodeMeta->arg1.i, "g-dancer", initData, 0, 0);
 			CS_Credits_NewDancer(dancerThread, (s32)(s16)opcodeMeta->arg1.i);
@@ -841,7 +848,7 @@ afterCameraAndSkipChecks:
 			char *branchTarget;
 			if (opcodeMeta->frameEnd == 0)
 			{
-				if (opcodeMeta->arg0.i != (s32)CS_GARAGE_CHARACTERS[advCharSelectIndex_curr] || CS_GARAGE_SELECTED == 0)
+				if (opcodeMeta->arg0.i != (s32)cs_garageCharacters[advCharSelectIndex_curr] || cs_garageSelected == 0)
 				{
 					branchCs = cs;
 					branchTarget = opcodeMeta->arg1.ptr;
@@ -851,7 +858,7 @@ afterCameraAndSkipChecks:
 			}
 			else
 			{
-				if (opcodeMeta->arg0.i == (s32)CS_GARAGE_CHARACTERS[advCharSelectIndex_curr] && CS_GARAGE_SELECTED == 1)
+				if (opcodeMeta->arg0.i == (s32)cs_garageCharacters[advCharSelectIndex_curr] && cs_garageSelected == 1)
 				{
 					branchCs = cs;
 					branchTarget = opcodeMeta->arg1.ptr;
@@ -944,7 +951,7 @@ afterCameraAndSkipChecks:
 		{
 			const u8 *opcodeBytes = (const u8 *)opcodeMeta;
 
-			CS_CONTROLS_AUDIO = 1;
+			cs_CutsceneManipulatesAudio = 1;
 			howl_VolumeSet(HOWL_VOLUME_TYPE_FX, opcodeBytes[CS_AUDIO_VOLUME_FX_BYTE_OFFSET]);
 			howl_VolumeSet(HOWL_VOLUME_TYPE_MUSIC, opcodeBytes[CS_AUDIO_VOLUME_MUSIC_BYTE_OFFSET]);
 			howl_VolumeSet(HOWL_VOLUME_TYPE_VOICE, opcodeBytes[CS_AUDIO_VOLUME_VOICE_BYTE_OFFSET]);
@@ -1295,13 +1302,13 @@ void CS_Thread_Particles(struct Thread *t)
 #ifdef CTR_NATIVE
 	// NOTE(aalhendi): Retail also admits ID 8, but that points into opcode metadata,
 	// not a particle record. Reject it before dereferencing the table on native.
-	if ((u8)particleID >= sizeof(D233.particleConfigs) / sizeof(D233.particleConfigs[0]))
+	if ((u8)particleID >= sizeof(cs_particleConfigs) / sizeof(cs_particleConfigs[0]))
 	{
 		return;
 	}
 #endif
 
-	entry = &D233.particleConfigs[(int)particleID];
+	entry = &cs_particleConfigs[(int)particleID];
 
 	while (1)
 	{
@@ -1435,7 +1442,7 @@ void CS_Thread_LInB(struct Instance *inst)
 	struct CutsceneObj *cs;
 	s16 modelID;
 
-	CS_FINISHED = 0;
+	cs_isCutsceneOver = 0;
 
 	if (inst->thread != 0)
 	{
@@ -1462,11 +1469,11 @@ void CS_Thread_LInB(struct Instance *inst)
 	modelID = inst->model->id;
 
 	if (modelID >= NDI_BOX_BOX_01)
-		CS_ScriptCmd_OpcodeAt(cs, CS_BOX_MODEL_SCRIPTS[modelID - NDI_BOX_BOX_01]);
+		CS_ScriptCmd_OpcodeAt(cs, cs_boxModelScripts[modelID - NDI_BOX_BOX_01]);
 	else if ((u16)(modelID - STATIC_CRASHINTRO) < CS_INTRO_MODEL_SCRIPT_COUNT)
-		CS_ScriptCmd_OpcodeAt(cs, CS_INTRO_MODEL_SCRIPTS[modelID - STATIC_CRASHINTRO]);
+		CS_ScriptCmd_OpcodeAt(cs, cs_introModelScripts[modelID - STATIC_CRASHINTRO]);
 	else
-		CS_ScriptCmd_OpcodeAt(cs, (char *)D233.script_default);
+		CS_ScriptCmd_OpcodeAt(cs, (char *)cs_script_default);
 
 	cs->animFrame32 = cs->metadataMeta->arg0.i;
 
@@ -1597,7 +1604,8 @@ void CS_Thread_ThTick(struct Thread *t)
 			CS_Instance_GetFrameData(inst, inst->animIndex, inst->animFrame, &local.bonePos, 0, 0);
 
 			// Publish the split line before reading the possibly replaced instance.
-			D233.VertSplitLine = local.bonePos.y;
+			cs_VertSplitLine = local.bonePos.y;
+			CTR_PSX_OBSERVE_MEMORY(cs_VertSplitLine);
 
 			effect = t->inst;
 			if (effect == 0)
@@ -1635,7 +1643,7 @@ thTick_subtitles:
 		RECTMENU_DrawInnerRect(&local.textRect, CS_SUBTITLE_BOX_DRAW_STYLE, GAME_TRACKER->backBuffer->otMem.uiOT);
 	}
 
-	if (CS_FINISHED != 0)
+	if (cs_isCutsceneOver != 0)
 	{
 		t->flags |= THREAD_FLAG_DEAD;
 	}
@@ -1702,23 +1710,23 @@ struct Thread *CS_Thread_Init(s32 modelID, const char *name, struct CsThreadInit
 
 		if (level == NAUGHTY_DOG_CRATE)
 		{
-			CS_ScriptCmd_OpcodeAt(cs, &CS_SCRIPT(creditsOpcodeData)[CS_CREDITS_ND_CRATE_SCRIPT_OFFSET]);
+			CS_ScriptCmd_OpcodeAt(cs, &cs_creditsOpcodeData[CS_CREDITS_ND_CRATE_SCRIPT_OFFSET]);
 		}
 		else if (level == OXIDE_ENDING)
 		{
-			CS_ScriptCmd_OpcodeAt(cs, &CS_SCRIPT(introEndingOpcodeData)[0]);
+			CS_ScriptCmd_OpcodeAt(cs, &cs_introEndingOpcodeData[0]);
 		}
 		else if (level == OXIDE_TRUE_ENDING)
 		{
-			CS_ScriptCmd_OpcodeAt(cs, &CS_SCRIPT(introEndingOpcodeData)[CS_TRUE_ENDING_SCRIPT_OFFSET]);
+			CS_ScriptCmd_OpcodeAt(cs, &cs_introEndingOpcodeData[CS_TRUE_ENDING_SCRIPT_OFFSET]);
 		}
 		else if ((GAME_TRACKER->gameMode2 & CREDITS) != 0)
 		{
-			CS_ScriptCmd_OpcodeAt(cs, CS_SCRIPT(creditsCutsceneOpcodes)[level - CREDITS_CRASH]);
+			CS_ScriptCmd_OpcodeAt(cs, cs_creditsCutsceneOpcodes[level - CREDITS_CRASH]);
 		}
 		else
 		{
-			CS_ScriptCmd_OpcodeAt(cs, CS_SCRIPT(introCutsceneOpcodes)[level - INTRO_RACE_TODAY]);
+			CS_ScriptCmd_OpcodeAt(cs, cs_introCutsceneOpcodes[level - INTRO_RACE_TODAY]);
 		}
 	}
 	else
@@ -1727,18 +1735,18 @@ struct Thread *CS_Thread_Init(s32 modelID, const char *name, struct CsThreadInit
 		{
 			if ((u32)(value = CTR_MipsSubLo(modelID, NDI_BOX_BOX_01)) >= CS_BOX_MODEL_SCRIPT_COUNT)
 			{
-				CS_ScriptCmd_OpcodeAt(cs, CS_SCRIPT(script_default));
+				CS_ScriptCmd_OpcodeAt(cs, cs_script_default);
 			}
 			else
 			{
-				CS_ScriptCmd_OpcodeAt(cs, CS_BOX_MODEL_SCRIPTS[value]);
+				CS_ScriptCmd_OpcodeAt(cs, cs_boxModelScripts[value]);
 			}
 
 
 			// Intro kart scripts can override frames with the compact matrix table.
 			if (((u32)modelID - NDI_KART0) < CS_KART_FRAME_OVERRIDE_COUNT)
 			{
-				cs->frameOverrideRoot = &CS_MATRIX_TABLE[modelID - NDI_KART0];
+				cs->frameOverrideRoot = &cs_cs_initMatrixTable[modelID - NDI_KART0];
 			}
 
 			goto after_opcode;
@@ -1746,34 +1754,34 @@ struct Thread *CS_Thread_Init(s32 modelID, const char *name, struct CsThreadInit
 
 		if (((u32)modelID - STATIC_PINHEAD) < CS_PINHEAD_DEFAULT_SCRIPT_COUNT)
 		{
-			CS_ScriptCmd_OpcodeAt(cs, CS_SCRIPT(script_default));
+			CS_ScriptCmd_OpcodeAt(cs, cs_script_default);
 		}
 		else if (modelID == STATIC_DINGOFIRE)
 		{
-			CS_ScriptCmd_OpcodeAt(cs, CS_SCRIPT(script_dingofire));
+			CS_ScriptCmd_OpcodeAt(cs, cs_script_dingofire);
 		}
 		else if (((u32)modelID - STATIC_TAWNA1) < CS_TAWNA_MODEL_SCRIPT_COUNT)
 		{
 			if (GAME_TRACKER->gameMode2 & CREDITS)
 			{
-				scriptPtr = CS_SCRIPT(script_tawnaCredits);
+				scriptPtr = cs_script_tawnaCredits;
 			}
 			else
 			{
-				scriptPtr = CS_SCRIPT(script_tawnaNormal);
+				scriptPtr = cs_script_tawnaNormal;
 			}
 			CS_ScriptCmd_OpcodeAt(cs, scriptPtr);
 		}
 		else if ((u32)(value = CTR_MipsSubLo(modelID, STATIC_CRASHDANCE)) >= CS_DANCE_MODEL_SCRIPT_COUNT)
 		{
-			CS_ScriptCmd_OpcodeAt(cs, CS_SCRIPT(script_default));
+			CS_ScriptCmd_OpcodeAt(cs, cs_script_default);
 		}
 		else
 		{
 			if (modelID == GAME_TRACKER->podium_modelIndex_First)
-				CS_ScriptCmd_OpcodeAt(cs, CS_SCRIPT(danceFirstScripts)[value]);
+				CS_ScriptCmd_OpcodeAt(cs, cs_danceFirstScripts[value]);
 			else
-				CS_ScriptCmd_OpcodeAt(cs, CS_SCRIPT(danceOtherScripts)[value]);
+				CS_ScriptCmd_OpcodeAt(cs, cs_danceOtherScripts[value]);
 		}
 	}
 

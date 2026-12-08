@@ -16,7 +16,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            38u
+#define NATIVE_CHECKPOINT_VERSION            39u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  128u
 #define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
@@ -26,9 +26,6 @@ enum NativeCheckpointRegionKind
 {
 	NATIVE_CHECKPOINT_REGION_D230 = NATIVE_CHECKPOINT_FOURCC('D', '2', '3', '0'),  // main-menu overlay data
 	NATIVE_CHECKPOINT_REGION_V230 = NATIVE_CHECKPOINT_FOURCC('V', '2', '3', '0'),  // main-menu video BSS
-	NATIVE_CHECKPOINT_REGION_D233 = NATIVE_CHECKPOINT_FOURCC('D', '2', '3', '3'),  // cutscene overlay mutable data
-	NATIVE_CHECKPOINT_REGION_GAR3 = NATIVE_CHECKPOINT_FOURCC('G', 'A', 'R', '3'),  // garage runtime state
-	NATIVE_CHECKPOINT_REGION_CRD3 = NATIVE_CHECKPOINT_FOURCC('C', 'R', 'D', '3'),  // credits runtime state
 	NATIVE_CHECKPOINT_REGION_MPAK = NATIVE_CHECKPOINT_FOURCC('M', 'P', 'A', 'K'),  // mempack backing store
 	NATIVE_CHECKPOINT_REGION_SCRP = NATIVE_CHECKPOINT_FOURCC('S', 'C', 'R', 'P'),  // PS1 scratchpad RAM
 	NATIVE_CHECKPOINT_REGION_PMAP = NATIVE_CHECKPOINT_FOURCC('P', 'M', 'A', 'P'),  // native pointer-map relocation slots
@@ -541,6 +538,7 @@ typedef const struct NativeOverlayVar *(*NativeOverlayVarsGetter)(uint32_t *outC
 global_variable const NativeOverlayVarsGetter s_nativeCheckpointOverlayGetters[] = {
     OVR231_GetMutableVars,
     OVR232_GetMutableVars,
+    OVR233_GetMutableVars,
 };
 
 internal int NativeCheckpoint_GetGlobalsSize(void)
@@ -719,12 +717,6 @@ internal int NativeCheckpoint_GetRegionSize(u32 kind)
 		return (int)sizeof(D230);
 	case NATIVE_CHECKPOINT_REGION_V230:
 		return (int)sizeof(V230);
-	case NATIVE_CHECKPOINT_REGION_D233:
-		return (int)sizeof(D233);
-	case NATIVE_CHECKPOINT_REGION_GAR3:
-		return (int)sizeof(gGarage);
-	case NATIVE_CHECKPOINT_REGION_CRD3:
-		return (int)sizeof(creditsBSS) - OFFSETOF(struct Ovr233_Credits_BSS, creditThread);
 	case NATIVE_CHECKPOINT_REGION_MPAK:
 		return Platform_GetMempackBackingSize();
 	case NATIVE_CHECKPOINT_REGION_SCRP:
@@ -748,12 +740,6 @@ internal void *NativeCheckpoint_GetRegionPtr(u32 kind)
 		return &D230;
 	case NATIVE_CHECKPOINT_REGION_V230:
 		return &V230;
-	case NATIVE_CHECKPOINT_REGION_D233:
-		return &D233;
-	case NATIVE_CHECKPOINT_REGION_GAR3:
-		return &gGarage;
-	case NATIVE_CHECKPOINT_REGION_CRD3:
-		return &creditsBSS.creditThread;
 	case NATIVE_CHECKPOINT_REGION_MPAK:
 		return Platform_GetMempackBacking();
 	case NATIVE_CHECKPOINT_REGION_SCRP:
@@ -807,8 +793,10 @@ internal int NativeCheckpoint_AddAddressRange(struct NativeCheckpointHeader *hea
 internal int NativeCheckpoint_FillAddressRanges(struct NativeCheckpointHeader *header)
 {
 	local_persist const u32 rangeKinds[] = {
-	    NATIVE_CHECKPOINT_REGION_D230, NATIVE_CHECKPOINT_REGION_V230, NATIVE_CHECKPOINT_REGION_D233, NATIVE_CHECKPOINT_REGION_GAR3,
-	    NATIVE_CHECKPOINT_REGION_CRD3, NATIVE_CHECKPOINT_REGION_MPAK, NATIVE_CHECKPOINT_REGION_SCRP,
+	    NATIVE_CHECKPOINT_REGION_D230,
+	    NATIVE_CHECKPOINT_REGION_V230,
+	    NATIVE_CHECKPOINT_REGION_MPAK,
+	    NATIVE_CHECKPOINT_REGION_SCRP,
 	};
 
 	if (header == NULL)
@@ -1550,10 +1538,10 @@ internal void NativeCheckpoint_RelocateCutsceneObj(const struct NativeCheckpoint
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cutscene->metadataMeta);
 	for (u32 i = 0; i < len(cutscene->currOpcode); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cutscene->currOpcode[i]);
+		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &cutscene->currOpcode[i]);
 	}
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cutscene->prevOpcode);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cutscene->frameOverrideRoot);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &cutscene->prevOpcode);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &cutscene->frameOverrideRoot);
 }
 
 internal void NativeCheckpoint_RelocateSelectProfileLoadSaveObj(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader,
@@ -2080,33 +2068,8 @@ internal void NativeCheckpoint_RelocateD232Pointers(const struct NativeCheckpoin
 
 internal void NativeCheckpoint_RelocateD233Pointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	struct
-	{
-		char **slots;
-		u32 count;
-	} tables[] = {
-	    {D233.danceFirstScripts, len(D233.danceFirstScripts)},
-	    {D233.danceOtherScripts, len(D233.danceOtherScripts)},
-	    {D233.introModelScripts, len(D233.introModelScripts)},
-	    {D233.introCutsceneOpcodes, len(D233.introCutsceneOpcodes)},
-	    {D233.creditsCutsceneOpcodes, len(D233.creditsCutsceneOpcodes)},
-	    {D233.boxModelScripts, len(D233.boxModelScripts)},
-	    {D233.advCharSelectSelectOpcodes, len(D233.advCharSelectSelectOpcodes)},
-	    {D233.advCharSelectDeselectOpcodes, len(D233.advCharSelectDeselectOpcodes)},
-	    {D233.boxAndAdvCharSelectExtraOpcodes, len(D233.boxAndAdvCharSelectExtraOpcodes)},
-	};
-
-	for (u32 i = 0; i < len(tables); i++)
-		for (u32 j = 0; j < tables[i].count; j++)
-			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &tables[i].slots[j]);
-	for (u32 i = 0; i < len(D233.particleConfigs); i++)
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D233.particleConfigs[i].emitter);
-	for (u32 i = 0; i < len(D233.cs_initMatrixTable); i++)
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D233.cs_initMatrixTable[i].data);
-	for (u32 i = 0; i < len(D233.bossCS); i++)
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D233.bossCS[i].opcode);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D233.bossModels[CS_BOSS_MODEL_HEAD]);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D233.bossModels[CS_BOSS_MODEL_BODY]);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cs_bossModels[CS_BOSS_MODEL_HEAD]);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cs_bossModels[CS_BOSS_MODEL_BODY]);
 }
 
 internal void NativeCheckpoint_RelocateCreditsObjPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader,
@@ -2137,21 +2100,21 @@ internal void NativeCheckpoint_RelocateCreditsObjPointers(const struct NativeChe
 
 internal void NativeCheckpoint_RelocateCreditsPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &creditsBSS.creditThread);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &creditsBSS.dancerThread);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &creditsBSS.dancerInst_invisible);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &creditsBSS.ptrStrings);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cs_creditsThread);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cs_dancerThread);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cs_dancer);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cs_creditsStrings);
 
-	if ((creditsBSS.numStrings > 0) && ((u32)creditsBSS.numStrings <= NATIVE_CHECKPOINT_CREDITS_STRING_CAP) &&
-	    NativeCheckpoint_IsLivePointer(liveHeader, creditsBSS.ptrStrings))
+	if ((cs_creditsStringCount > 0) && ((u32)cs_creditsStringCount <= NATIVE_CHECKPOINT_CREDITS_STRING_CAP) &&
+	    NativeCheckpoint_IsLivePointer(liveHeader, cs_creditsStrings))
 	{
-		for (s32 i = 0; i < creditsBSS.numStrings; i++)
+		for (s32 i = 0; i < cs_creditsStringCount; i++)
 		{
-			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &creditsBSS.ptrStrings[i]);
+			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cs_creditsStrings[i]);
 		}
 	}
 
-	NativeCheckpoint_RelocateCreditsObjPointers(oldHeader, liveHeader, &creditsBSS.creditsObj);
+	NativeCheckpoint_RelocateCreditsObjPointers(oldHeader, liveHeader, &cs_creditsObj);
 }
 
 internal void NativeCheckpoint_RelocateGameTrackerPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
@@ -2272,7 +2235,7 @@ internal void NativeCheckpoint_RelocateRuntimePointers(const struct NativeCheckp
 	NativeCheckpoint_RelocateD231Pointers(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateD232Pointers(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateD233Pointers(oldHeader, liveHeader);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &gGarage.menuGarage);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &cs_menuGarage);
 	NativeCheckpoint_RelocateCreditsPointers(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateGameTrackerPointers(oldHeader, liveHeader);
 }
@@ -2421,9 +2384,8 @@ internal int NativeCheckpoint_InitHeader(struct NativeCheckpointHeader *header)
 {
 	u32 offset = NativeCheckpoint_Align4((u32)sizeof(*header));
 	local_persist const u32 regionKinds[] = {
-	    NATIVE_CHECKPOINT_REGION_D230, NATIVE_CHECKPOINT_REGION_V230, NATIVE_CHECKPOINT_REGION_D233, NATIVE_CHECKPOINT_REGION_GAR3,
-	    NATIVE_CHECKPOINT_REGION_CRD3, NATIVE_CHECKPOINT_REGION_MPAK, NATIVE_CHECKPOINT_REGION_SCRP, NATIVE_CHECKPOINT_REGION_PMAP,
-	    NATIVE_CHECKPOINT_REGION_NATS, NATIVE_CHECKPOINT_REGION_GLOB,
+	    NATIVE_CHECKPOINT_REGION_D230, NATIVE_CHECKPOINT_REGION_V230, NATIVE_CHECKPOINT_REGION_MPAK, NATIVE_CHECKPOINT_REGION_SCRP,
+	    NATIVE_CHECKPOINT_REGION_PMAP, NATIVE_CHECKPOINT_REGION_NATS, NATIVE_CHECKPOINT_REGION_GLOB,
 	};
 
 	memset(header, 0, sizeof(*header));

@@ -1,5 +1,41 @@
 #include <common.h>
 
+struct RectMenu cs_menuGarage CTR_PSX_MATCH_SECTION(".CS_garage_menu") = {
+    .stringIndexTitle = RECTMENU_STRING_NONE,
+    .posX_curr = 0x100,
+    .posY_curr = 0x6c,
+    .unk1 = 0,
+    .state = RECTMENU_STATE_CALLBACK_CENTERED,
+    .rows = 0,
+    .funcPtr = CS_Garage_MenuProc,
+    .drawStyle = 0,
+};
+static int cs_garageMoveFrames CTR_PSX_MATCH_SECTION(".CS_garage_move_frames") = 0x1d;
+#ifndef CTR_NATIVE
+static int cs_garagePad1 CTR_PSX_MATCH_SECTION(".CS_garage_pad1") = 0x14;
+#endif
+static int cs_garageZoomFrames CTR_PSX_MATCH_SECTION(".CS_garage_zoom_frames") = 0x14;
+static int cs_garageFovMin CTR_PSX_MATCH_SECTION(".CS_garage_fov_min") = 0x12c;
+static int cs_garageFovMax CTR_PSX_MATCH_SECTION(".CS_garage_fov_max") = 0x190;
+s16 cs_garageCharacters[8] CTR_PSX_MATCH_SECTION(".CS_garage_characters") = {0, 1, 2, 3, 4, 5, 6, 7};
+s16 cs_garageStatLengths[3] CTR_PSX_MATCH_SECTION(".CS_garage_bars") = {0};
+s16 cs_garageUnusedFrames CTR_PSX_MATCH_SECTION(".CS_garage_bars") = 0;
+static s16 cs_garageClassStrings[4] CTR_PSX_MATCH_SECTION(".CS_garage_class_strings") = {LNG_BEGINNER, LNG_INTERMEDIATE, LNG_ADVANCED, 0};
+static s16 cs_garageStatTargets[3 * 4] CTR_PSX_MATCH_SECTION(".CS_garage_stat_targets") = {
+    0x37, 0x37, 0x37, 0x30, 0x50, 0x20, 0x50, 0x20, 0xA, 0x1c, 0x30, 0x50,
+};
+#ifndef CTR_NATIVE
+static int cs_garageUnusedColors[3] CTR_PSX_MATCH_SECTION(".CS_garage_unused_colors") = {0xff, 0xff00, 0xff00ff};
+#endif
+static u32 cs_garageStatColors[7] CTR_PSX_MATCH_SECTION(".CS_garage_stat_colors") = {
+    0xc80000, 0xA8700, 0xb428, 0xb4b4, 0x64dc, 0x28dc, 0xeb,
+};
+s16 cs_garageMoveFrame CTR_PSX_MATCH_SECTION(".CS_garage_state") = 0;
+s16 cs_garageZoomIn CTR_PSX_MATCH_SECTION(".CS_garage_state") = 0;
+s16 cs_garageZoomOut CTR_PSX_MATCH_SECTION(".CS_garage_state") = 0;
+s16 cs_garageDelay CTR_PSX_MATCH_SECTION(".CS_garage_state") = 0;
+s16 cs_garageSelected CTR_PSX_MATCH_SECTION(".CS_garage_state") = 0;
+
 enum GarageInputMask
 {
 	GARAGE_INPUT_HORIZONTAL = BTN_LEFT | BTN_RIGHT,
@@ -46,18 +82,18 @@ void CS_Garage_ZoomOut(s16 zoomState)
 	{
 		// number of frames to zoom in, or out,
 		// when selecting or cancelling OSK
-		CS_GARAGE_ZOOM_IN = CS_GARAGE_ZOOM_FRAMES;
-		CS_GARAGE_ZOOM_OUT = CS_GARAGE_ZOOM_FRAMES;
+		cs_garageZoomIn = cs_garageZoomFrames;
+		cs_garageZoomOut = cs_garageZoomFrames;
 	}
 	else
 	{
-		CS_GARAGE_ZOOM_IN = 0;
-		CS_GARAGE_ZOOM_OUT = 0;
+		cs_garageZoomIn = 0;
+		cs_garageZoomOut = 0;
 	}
 
-	CS_GARAGE_MOVE_FRAME = 0;
-	CS_GARAGE_SELECTED = 0;
-	CS_GARAGE_DELAY = 0;
+	cs_garageMoveFrame = 0;
+	cs_garageSelected = 0;
+	cs_garageDelay = 0;
 
 	GAME_TRACKER->gameMode2 &= ~(GARAGE_OSK);
 
@@ -109,21 +145,21 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 	GAME_TRACKER->cameraDC[0].cameraMode = CAMERA_MODE_FREECAM;
 
 	// Draw and accept input only while the selection camera is stationary.
-	if (CS_GARAGE_MOVE_FRAME == 0)
+	if (cs_garageMoveFrame == 0)
 	{
 		// Retain the unused garage-frame counter.
-		CS_GARAGE_UNUSED_FRAMES++;
+		cs_garageUnusedFrames++;
 
 		// Animate each bar toward the selected engine class.
 		{
 			s16 *selectedID;
-			const void *selectedBase = CS_GARAGE_CHARACTERS;
+			const void *selectedBase = cs_garageCharacters;
 			selectedID = (s16 *)((const u8 *)selectedBase + advCharSelectIndex_curr * 2);
 			for (i = 0; i < 3; i++)
 			{
-				const void *targetBase = CS_GARAGE_STAT_TARGETS;
+				const void *targetBase = cs_garageStatTargets;
 
-				statBarLength = &CS_GARAGE_STAT_LENGTHS[i];
+				statBarLength = &cs_garageStatLengths[i];
 
 				if (*statBarLength < *(s16 *)((MetaDataCharacters[*selectedID].engineID * 6 + i * 2) + (u8 *)targetBase))
 				{
@@ -136,11 +172,11 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 			}
 		}
 
-		if ((MetaDataCharacters[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long != LNG_TINY_TIGER) &&
+		if ((MetaDataCharacters[cs_garageCharacters[advCharSelectIndex_curr]].name_LNG_long != LNG_TINY_TIGER) &&
 
 		    (statNamePosX = 383,
 
-		     MetaDataCharacters[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long != LNG_PURA_FULL))
+		     MetaDataCharacters[cs_garageCharacters[advCharSelectIndex_curr]].name_LNG_long != LNG_PURA_FULL))
 		{
 			classNamePosX = 384;
 			statBarPosX = 393;
@@ -156,7 +192,7 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 		DecalFont_DrawLine(lngStrings[LNG_ACCEL], statNamePosX, GARAGE_STAT_NAME_ACCEL_Y, FONT_BIG, JUSTIFY_RIGHT | LIME_GREEN);
 		DecalFont_DrawLine(lngStrings[LNG_TURN], statNamePosX, GARAGE_STAT_NAME_TURN_Y, FONT_BIG, JUSTIFY_RIGHT | BLUE);
 
-		engineID = MetaDataCharacters[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].engineID;
+		engineID = MetaDataCharacters[cs_garageCharacters[advCharSelectIndex_curr]].engineID;
 		if (engineID == 3)
 		{
 			classStringIndex = 0;
@@ -171,13 +207,13 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 		}
 
 		// Draw class name
-		DecalFont_DrawLine(lngStrings[CS_GARAGE_CLASS_STRINGS[classStringIndex]], classNamePosX, GARAGE_CLASS_NAME_Y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+		DecalFont_DrawLine(lngStrings[cs_garageClassStrings[classStringIndex]], classNamePosX, GARAGE_CLASS_NAME_Y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 		// NOTE(aalhendi): Keep the drawing row separate from the loop count so
 		// GCC advances the row coordinates before the length pointer, as in retail.
 		i = 0;
 		rowIndex = 0;
-		for (statBarLength = CS_GARAGE_STAT_LENGTHS; i < 3; rowIndex++, statBarLength++, i++)
+		for (statBarLength = cs_garageStatLengths; i < 3; rowIndex++, statBarLength++, i++)
 		{
 			s32 segmentStart;
 			s32 segmentEnd;
@@ -214,7 +250,7 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 				for (; segmentIndex < GARAGE_STAT_BAR_SEGMENT_COUNT; segmentIndex++)
 				{
 					// Each segment blends adjacent colors in the seven-color ramp.
-					u32 *barColor = &CS_GARAGE_STAT_COLORS[segmentIndex];
+					u32 *barColor = &cs_garageStatColors[segmentIndex];
 					s32 segmentWidth = GARAGE_STAT_BAR_SEGMENT_WIDTH;
 					s16 currSegmentLen;
 					s32 primitiveColorCode = GARAGE_STAT_BAR_POLY_G4_COLOR_CODE;
@@ -250,9 +286,9 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 						}
 						// color data
 						CtrGpu_WriteColorCode(&p->r0, barColor[0] | primitiveColorCode);
-						CtrGpu_WriteColorCode(&p->r1, CS_GARAGE_STAT_COLORS[segmentIndex + 1] | primitiveColorCode);
+						CtrGpu_WriteColorCode(&p->r1, cs_garageStatColors[segmentIndex + 1] | primitiveColorCode);
 						CtrGpu_WriteColorCode(&p->r2, barColor[0] | primitiveColorCode);
-						CtrGpu_WriteColorCode(&p->r3, CS_GARAGE_STAT_COLORS[segmentIndex + 1] | primitiveColorCode);
+						CtrGpu_WriteColorCode(&p->r3, cs_garageStatColors[segmentIndex + 1] | primitiveColorCode);
 
 						// NOTE(aalhendi): Narrow the signed offset before packing X; this keeps
 						// GCC from creating a second, absolute-X induction counter.
@@ -286,14 +322,14 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 		// Draw 2D Menu rectangle background
 		RECTMENU_DrawInnerRect(&r, 4, GAME_TRACKER->backBuffer->otMem.uiOT);
 
-		DecalFont_DrawLine(lngStrings[MetaDataCharacters[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long], GARAGE_CHARACTER_NAME_X,
+		DecalFont_DrawLine(lngStrings[MetaDataCharacters[cs_garageCharacters[advCharSelectIndex_curr]].name_LNG_long], GARAGE_CHARACTER_NAME_X,
 		                   GARAGE_CHARACTER_NAME_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 		arrowColor = ORANGE;
 		if ((frameCounter & 4) == 0)
 		{
 			arrowColor = RED;
 		}
-		nameLen = (s16)DecalFont_GetLineWidth(lngStrings[MetaDataCharacters[CS_GARAGE_CHARACTERS[advCharSelectIndex_curr]].name_LNG_long], FONT_BIG) / 2;
+		nameLen = (s16)DecalFont_GetLineWidth(lngStrings[MetaDataCharacters[cs_garageCharacters[advCharSelectIndex_curr]].name_LNG_long], FONT_BIG) / 2;
 		CS_DECALHUD_ARROW_2D((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[4]))[GARAGE_CHARACTER_ARROW_ICON_INDEX], GARAGE_CHARACTER_ARROW_LEFT_BASE_X - nameLen,
 		                     GARAGE_CHARACTER_ARROW_Y, &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
 		                     ((Color *)g_ptrColor[arrowColor])[0], ((Color *)g_ptrColor[arrowColor])[1], ((Color *)g_ptrColor[arrowColor])[2],
@@ -315,7 +351,7 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 
 			for (i = 2; i > -1; i--)
 			{
-				statBarLength = &CS_GARAGE_STAT_LENGTHS[i];
+				statBarLength = &cs_garageStatLengths[i];
 				*statBarLength = 0;
 			}
 
@@ -336,14 +372,14 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 			}
 
 			// reset frame counter to max number of frames
-			CS_GARAGE_MOVE_FRAME = CS_GARAGE_MOVE_FRAMES;
+			cs_garageMoveFrame = cs_garageMoveFrames;
 
-			if (CS_GARAGE_ZOOM_IN < CS_GARAGE_ZOOM_FRAMES)
+			if (cs_garageZoomIn < cs_garageZoomFrames)
 			{
-				CS_GARAGE_ZOOM_OUT = CS_GARAGE_ZOOM_FRAMES - CS_GARAGE_ZOOM_IN;
+				cs_garageZoomOut = cs_garageZoomFrames - cs_garageZoomIn;
 			}
 
-			CS_GARAGE_SELECTED = 0;
+			cs_garageSelected = 0;
 			GAME_TRACKER->gameMode2 &= ~GARAGE_OSK;
 		}
 		else
@@ -351,11 +387,11 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 			if ((AnyPlayerTap & GARAGE_INPUT_CONFIRM) != 0)
 			{
 				// First confirm selects the character; a second confirm skips the wait.
-				switch (CS_GARAGE_SELECTED)
+				switch (cs_garageSelected)
 				{
 				case 0:
 				{
-					CS_GARAGE_SELECTED = 1;
+					cs_garageSelected = 1;
 					break;
 				}
 				case 1:
@@ -364,7 +400,7 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 					ptrDesiredMenu = &menuSubmitName;
 
 					{
-						s16 character = CS_GARAGE_CHARACTERS[advCharSelectIndex_curr];
+						s16 character = cs_garageCharacters[advCharSelectIndex_curr];
 						advProgress.characterID = character;
 						g_characterIDs[0] = character;
 					}
@@ -383,14 +419,14 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 					// Play Sound
 					OtherFX_Play(2, 1);
 
-					if (CS_GARAGE_SELECTED == 1)
+					if (cs_garageSelected == 1)
 					{
-						CS_GARAGE_SELECTED = 0;
+						cs_garageSelected = 0;
 						GAME_TRACKER->gameMode2 &= ~GARAGE_OSK;
 
-						if (CS_GARAGE_ZOOM_IN < CS_GARAGE_ZOOM_FRAMES)
+						if (cs_garageZoomIn < cs_garageZoomFrames)
 						{
-							CS_GARAGE_ZOOM_OUT = CS_GARAGE_ZOOM_FRAMES - CS_GARAGE_ZOOM_IN;
+							cs_garageZoomOut = cs_garageZoomFrames - cs_garageZoomIn;
 						}
 					}
 					else
@@ -411,29 +447,29 @@ void CS_Garage_MenuProc(struct RectMenu *menu)
 	}
 	else
 	{
-		CS_GARAGE_MOVE_FRAME--;
+		cs_garageMoveFrame--;
 	}
 update_garage_camera:
 
 	// Advance the selection zoom and delayed name-entry transition.
-	if (0 < CS_GARAGE_ZOOM_IN)
+	if (0 < cs_garageZoomIn)
 	{
 		// decrease zoom frame timer
-		CS_GARAGE_ZOOM_IN--;
+		cs_garageZoomIn--;
 	}
 
 	// if pressed X once, and waited for countdown clock
-	if ((CS_GARAGE_SELECTED == 1) && (CS_GARAGE_ZOOM_IN == 0))
+	if ((cs_garageSelected == 1) && (cs_garageZoomIn == 0))
 	{
 		if (
 		    // frames remaining for animation
-		    (GARAGE_OSK_DELAY_FRAMES <= CS_GARAGE_DELAY) || ((GAME_TRACKER->gameMode2 & GARAGE_OSK) != 0))
+		    (GARAGE_OSK_DELAY_FRAMES <= cs_garageDelay) || ((GAME_TRACKER->gameMode2 & GARAGE_OSK) != 0))
 		{
 			// set desiredMenu to OSK (on-screen keyboard)
 			ptrDesiredMenu = &menuSubmitName;
 
 			{
-				s16 character = CS_GARAGE_CHARACTERS[advCharSelectIndex_curr];
+				s16 character = cs_garageCharacters[advCharSelectIndex_curr];
 				advProgress.characterID = character;
 				g_characterIDs[0] = character;
 			}
@@ -443,7 +479,7 @@ update_garage_camera:
 		}
 		else
 		{
-			CS_GARAGE_DELAY++;
+			cs_garageDelay++;
 		}
 	}
 
@@ -456,14 +492,14 @@ update_garage_camera:
 	}
 #endif
 
-	if (CS_GARAGE_SELECTED == 0)
+	if (cs_garageSelected == 0)
 	{
-		CS_GARAGE_ZOOM_IN = CS_GARAGE_ZOOM_FRAMES;
+		cs_garageZoomIn = cs_garageZoomFrames;
 	}
 
-	if (CS_GARAGE_ZOOM_OUT != 0)
+	if (cs_garageZoomOut != 0)
 	{
-		CS_GARAGE_ZOOM_OUT--;
+		cs_garageZoomOut--;
 	}
 
 	pushBuffer = &GAME_TRACKER->pushBuffer[0];
@@ -471,22 +507,22 @@ update_garage_camera:
 	// Pura->Crash
 	if ((advCharSelectIndex_curr == 0) && (advCharSelectIndex_prev == 7))
 	{
-		garageFrames = GARAGE_CAMERA_WRAP_RIGHT_FRAME - CS_GARAGE_MOVE_FRAME;
+		garageFrames = GARAGE_CAMERA_WRAP_RIGHT_FRAME - cs_garageMoveFrame;
 	}
 	// Crash->Pura
 	else if ((advCharSelectIndex_curr == 7) && (advCharSelectIndex_prev == 0))
 	{
-		garageFrames = CS_GARAGE_MOVE_FRAME + GARAGE_CAMERA_WRAP_LEFT_FRAME;
+		garageFrames = cs_garageMoveFrame + GARAGE_CAMERA_WRAP_LEFT_FRAME;
 	}
 	// Move Right
 	else if (advCharSelectIndex_curr > advCharSelectIndex_prev)
 	{
-		garageFrames = advCharSelectIndex_curr * GARAGE_CAMERA_FRAME_STEP - CS_GARAGE_MOVE_FRAME;
+		garageFrames = advCharSelectIndex_curr * GARAGE_CAMERA_FRAME_STEP - cs_garageMoveFrame;
 	}
 	// Move Left
 	else
 	{
-		garageFrames = advCharSelectIndex_curr * GARAGE_CAMERA_FRAME_STEP + CS_GARAGE_MOVE_FRAME;
+		garageFrames = advCharSelectIndex_curr * GARAGE_CAMERA_FRAME_STEP + cs_garageMoveFrame;
 	}
 
 	// animation frame index,
@@ -504,13 +540,13 @@ update_garage_camera:
 	pushBuffer->rot.y = camRot.y;
 	pushBuffer->rot.z = camRot.z;
 
-	if (CS_GARAGE_ZOOM_OUT != 0)
+	if (cs_garageZoomOut != 0)
 	{
-		zoom = CS_GARAGE_FOV_MIN + CS_GARAGE_ZOOM_OUT * (CS_GARAGE_FOV_MAX - CS_GARAGE_FOV_MIN) / CS_GARAGE_ZOOM_FRAMES;
+		zoom = cs_garageFovMin + cs_garageZoomOut * (cs_garageFovMax - cs_garageFovMin) / cs_garageZoomFrames;
 	}
 	else
 	{
-		zoom = CS_GARAGE_FOV_MIN + (CS_GARAGE_ZOOM_FRAMES - CS_GARAGE_ZOOM_IN) * (CS_GARAGE_FOV_MAX - CS_GARAGE_FOV_MIN) / CS_GARAGE_ZOOM_FRAMES;
+		zoom = cs_garageFovMin + (cs_garageZoomFrames - cs_garageZoomIn) * (cs_garageFovMax - cs_garageFovMin) / cs_garageZoomFrames;
 	}
 	pushBuffer->distanceToScreen_CURR = zoom;
 	pushBuffer->distanceToScreen_PREV = zoom;
@@ -518,12 +554,12 @@ update_garage_camera:
 
 struct RectMenu *CS_Garage_GetMenuPtr(void)
 {
-	return &gGarage.menuGarage;
+	return &cs_menuGarage;
 }
 
 void CS_Garage_Init(void)
 {
-	struct RectMenu *menu = &gGarage.menuGarage;
+	struct RectMenu *menu = &cs_menuGarage;
 
 	// go to 3D character selection
 	ptrActiveMenu = menu;

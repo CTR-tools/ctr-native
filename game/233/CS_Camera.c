@@ -1,5 +1,7 @@
 #include <common.h>
 
+int cs_podiumCameraFrame CTR_PSX_MATCH_SECTION(".data.cs_podiumCameraFrame") = 0;
+
 enum CutsceneCameraConstants
 {
 	CS_CAMERA_FADE_FULL = FP_ONE,
@@ -53,8 +55,8 @@ void CS_Camera_ThTick_Boss(struct Thread *t)
 	// NOTE(aalhendi): Retail reserves 32 unused bytes after the thread setup.
 	u8 unusedWorkspace[32];
 	(void)unusedWorkspace;
-	if (CS_BOSS_INDEX >= 0)
-		bcd = &D233.bossCS[CS_BOSS_INDEX];
+	if (cs_bossCutsceneIndex >= 0)
+		bcd = &cs_bossCS[cs_bossCutsceneIndex];
 	else
 	{
 		struct GameTracker *gt = GAME_TRACKER;
@@ -62,9 +64,9 @@ void CS_Camera_ThTick_Boss(struct Thread *t)
 		i = (gt->levelID - GEM_STONE_VALLEY) * 2;
 		if (gt->podiumRewardID == STATIC_KEY)
 			i++;
-		bcd = &D233.bossCS[i];
+		bcd = &cs_bossCS[i];
 	}
-	switch (CS_PHASE)
+	switch (cs_cutsceneState)
 	{
 	case CS_CAMERA_PAN:
 	case CS_WAIT_INPUT:
@@ -72,7 +74,7 @@ void CS_Camera_ThTick_Boss(struct Thread *t)
 		struct GameTracker *gt = GAME_TRACKER;
 		gt->pushBuffer_UI.fadeFromBlack_desiredResult = 0;
 		gt->pushBuffer_UI.fade_step = -CS_CAMERA_FADE_STEP;
-		CS_PHASE = CS_FADE_OUT;
+		cs_cutsceneState = CS_FADE_OUT;
 		break;
 	}
 	case CS_FADE_OUT:
@@ -87,7 +89,7 @@ void CS_Camera_ThTick_Boss(struct Thread *t)
 		if (GAME_TRACKER->threadBuckets[OTHER].thread != NULL)
 			break;
 		CS_LoadBoss(bcd);
-		CS_PHASE = CS_LOADING;
+		cs_cutsceneState = CS_LOADING;
 		break;
 	}
 	case CS_LOADING:
@@ -104,11 +106,11 @@ void CS_Camera_ThTick_Boss(struct Thread *t)
 			modelTracker = GAME_TRACKER;
 			for (; i < 2; i++)
 			{
-				if (CS_BOSS_MODELS[i] != NULL)
+				if (cs_bossModels[i] != NULL)
 				{
 					if (i != 0)
-						CS_BOSS_MODELS[i] = (struct Model *)((u8 *)CS_BOSS_MODELS[i] + 4);
-					modelTracker->modelPtr[CS_BOSS_MODELS[i]->id] = CS_BOSS_MODELS[i];
+						cs_bossModels[i] = (struct Model *)((u8 *)cs_bossModels[i] + 4);
+					modelTracker->modelPtr[cs_bossModels[i]->id] = cs_bossModels[i];
 				}
 			}
 		}
@@ -130,9 +132,9 @@ void CS_Camera_ThTick_Boss(struct Thread *t)
 			// Spawn the body first, then attach the scripted head to it.
 			if (i > 0)
 				spawned = NULL;
-			if (CS_BOSS_MODELS[i] == NULL)
+			if (cs_bossModels[i] == NULL)
 				continue;
-			spawned = CS_Thread_Init(CS_BOSS_MODELS[i]->id, CS_BOSS_MODELS[i]->name, &initData, 0, spawned);
+			spawned = CS_Thread_Init(cs_bossModels[i]->id, cs_bossModels[i]->name, &initData, 0, spawned);
 			if (spawned == NULL)
 				continue;
 			inst = spawned->inst;
@@ -160,16 +162,16 @@ void CS_Camera_ThTick_Boss(struct Thread *t)
 		pb->rot.z = bcd->camRot.z;
 		gt->pushBuffer_UI.fadeFromBlack_desiredResult = CS_CAMERA_FADE_FULL;
 		gt->pushBuffer_UI.fade_step = CS_CAMERA_FADE_STEP;
-		CS_PHASE = CS_FADE_IN;
+		cs_cutsceneState = CS_FADE_IN;
 		break;
 	}
 	case CS_FADE_IN:
 		if (GAME_TRACKER->pushBuffer_UI.fadeFromBlack_currentValue != CS_CAMERA_FADE_FULL)
 			break;
-		CS_PHASE = CS_WAIT_END;
+		cs_cutsceneState = CS_WAIT_END;
 		break;
 	case CS_WAIT_END:
-		if (CS_FINISHED != 1)
+		if (cs_isCutsceneOver != 1)
 			break;
 		GAME_TRACKER->podiumRewardID = NOFUNC;
 		t->flags |= THREAD_FLAG_DEAD;
@@ -188,15 +190,15 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 
 	if (GAME_TRACKER->cameraDC[0].cameraMode != CAMERA_MODE_FREECAM)
 	{
-		if (CS_PHASE < CS_WAIT_INPUT)
+		if (cs_cutsceneState < CS_WAIT_INPUT)
 		{
-			CS_PHASE = CS_WAIT_INPUT;
+			cs_cutsceneState = CS_WAIT_INPUT;
 		}
 
-		CS_PRIZE_DROP_READY = 1;
+		cs_podiumPrizeDropReady = 1;
 	}
 
-	if (((CS_PHASE != CS_CAMERA_PAN || CS_CAN_SKIP != 0) && ((GAME_TRACKER->gameMode2 & CUP_NEW_WIN) != 0)) && ptrActiveMenu == NULL)
+	if (((cs_cutsceneState != CS_CAMERA_PAN || cs_boolStartToSkip != 0) && ((GAME_TRACKER->gameMode2 & CUP_NEW_WIN) != 0)) && ptrActiveMenu == NULL)
 	{
 		s16 stringIndex = LNG_SAVE_YOUR_CUP_PROGRESS;
 
@@ -215,7 +217,7 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 		}
 	}
 
-	if (CS_PHASE != CS_CAMERA_PAN && ptrActiveMenu == NULL)
+	if (cs_cutsceneState != CS_CAMERA_PAN && ptrActiveMenu == NULL)
 	{
 		if ((GAME_TRACKER->gameMode2 & CUP_NEW_WIN) != 0)
 		{
@@ -241,21 +243,21 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 
 			if (maxFrame - CS_PODIUM_PRIZE_DROP_LEAD_TIME < frameTimeSigned)
 			{
-				CS_PRIZE_DROP_READY = 1;
+				cs_podiumPrizeDropReady = 1;
 			}
 
 			if (maxFrame <= frameTimeSigned)
 			{
 				frameTime = numPoints * CS_PODIUM_PATH_FRAME_UNIT - 1;
 
-				if (CS_PHASE < CS_WAIT_INPUT)
+				if (cs_cutsceneState < CS_WAIT_INPUT)
 				{
-					CS_PHASE = CS_WAIT_INPUT;
+					cs_cutsceneState = CS_WAIT_INPUT;
 				}
 			}
 
 			frame = (s16)frameTime >> CS_PODIUM_PATH_FRAME_FRACTION_BITS;
-			CS_PODIUM_CAMERA_FRAME = frame;
+			cs_podiumCameraFrame = frame;
 			podium->pathFrame32 = frameTime;
 
 			CAM_Path_Move(frame, CTR_VECTOR_DATA(&(pos)), CTR_VECTOR_DATA(&(rot)), camPath);
@@ -281,7 +283,7 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 		u32 tapped = g_gamepadsPtr->gamepad[0].buttonsTapped;
 		s32 rewardId;
 
-		if (((tapped & BTN_START) == 0) && ((CS_PHASE == CS_CAMERA_PAN || (tapped & (BTN_START | BTN_CROSS_one)) == 0)) &&
+		if (((tapped & BTN_START) == 0) && ((cs_cutsceneState == CS_CAMERA_PAN || (tapped & (BTN_START | BTN_CROSS_one)) == 0)) &&
 		    ((modeFlags & VEH_FREEZE_PODIUM) != 0))
 		{
 			return;
@@ -290,7 +292,7 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 		gGT = GAME_TRACKER;
 		if ((gGT->gameMode1 & ADVENTURE_MODE) != 0)
 		{
-			CS_PRIZE_DROP_READY = 1;
+			cs_podiumPrizeDropReady = 1;
 			rewardId = gGT->podiumRewardID;
 			gGT->numWinners = 0;
 			gGT->renderFlags &= ~RENDER_FLAG_CONFETTI;
@@ -315,7 +317,7 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 				{
 					s32 hintID;
 
-					CS_FINISHED = 1;
+					cs_isCutsceneOver = 1;
 					th->flags |= THREAD_FLAG_DEAD;
 
 					CS_DestroyPodium_StartDriving();
@@ -357,12 +359,12 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 					th->funcThTick = CS_Camera_ThTick_Boss;
 					bossTracker = GAME_TRACKER;
 
-					CS_BOSS_INDEX = -1;
+					cs_bossCutsceneIndex = -1;
 					if (bossTracker->podiumRewardID != STATIC_RELIC)
 						return;
 					if (bossTracker->currAdvProfile.numRelics < ADV_OXIDE_FINAL_RELIC_COUNT)
 						return;
-					CS_BOSS_INDEX = bossTracker->levelID - GEM_STONE_VALLEY + OXIDE_RELICS_GEMSTONE;
+					cs_bossCutsceneIndex = bossTracker->levelID - GEM_STONE_VALLEY + OXIDE_RELICS_GEMSTONE;
 					return;
 				}
 			}
@@ -382,6 +384,6 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 check_skip_button:
 	if ((g_gamepadsPtr->gamepad[0].buttonsTapped & BTN_START) != 0)
 	{
-		CS_CAN_SKIP = 1;
+		cs_boolStartToSkip = 1;
 	}
 }

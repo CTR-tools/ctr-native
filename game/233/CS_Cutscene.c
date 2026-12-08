@@ -15,7 +15,7 @@ void CS_Cutscene_Start(void)
 	gGT = GAME_TRACKER;
 	if ((gGT->gameMode2 & CREDITS) != 0)
 	{
-		CS_FINISHED = 0;
+		cs_isCutsceneOver = 0;
 
 		CS_Credits_Init();
 

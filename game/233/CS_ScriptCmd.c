@@ -1,10 +1,5 @@
 #include <common.h>
 
-#ifndef CS_OPCODE_META_TABLE
-// NOTE(aalhendi): Retail indexes the overlay bytes here, including the script
-// bytes following the metadata prefix for otherwise undefined opcode values.
-#define CS_OPCODE_META_TABLE ((const u8 *)&D233 + OFFSETOF(struct OverlayDATA_233, csOpcodeMetaPrefix))
-#endif
 
 s16 CS_ScriptCmd_ReadOpcode_GetShort(char **cursor)
 {
@@ -53,7 +48,7 @@ void CS_ScriptCmd_ReadOpcode_Main(struct CutsceneObj *cs)
 	cursor = opcodes + 1;
 	// NOTE(aalhendi): The field-address form preserves GCC 2.8.1's opcode
 	// reload after advancing the cursor, without changing the native access.
-	metaFlags = CS_OPCODE_META_TABLE[*(&decoded->opcode)];
+	metaFlags = ((const u8 *)cs_csOpcodeMetaPrefix)[*(&decoded->opcode)];
 	if (metaFlags & CS_OPCODE_META_HAS_ANIM_INDEX)
 	{
 		decoded->animIndex = CS_ScriptCmd_ReadOpcode_GetShort(&cursor);

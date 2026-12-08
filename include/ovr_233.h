@@ -436,343 +436,77 @@ struct Ovr233InitMatrixTableEntry
 
 CTR_STATIC_ASSERT(sizeof(struct Ovr233InitMatrixTableEntry) == 0x8);
 
-struct OverlayDATA_233
-{
-	// 800b0b7c
-	int VertSplitLine;
+extern int cs_VertSplitLine;
+extern int cs_boolLoadNextSwap;
+extern int cs_boolStartToSkip;
+extern int cs_bossCutsceneIndex;
+extern b16 cs_CutsceneManipulatesAudio;
+extern struct ParticleEmitter cs_particleEmitterData[63];
+extern struct CsParticleConfig cs_particleConfigs[8];
+extern char cs_csOpcodeMetaPrefix[0x34];
+extern char cs_bossOpcodeData[0x2b4];
+extern char cs_script_tawnaNormal[0x28];
+extern char cs_script_tawnaCredits[0x164c];
+extern char cs_script_default[0x18];
+extern char cs_script_dingofire[0x38];
+extern char *cs_danceFirstScripts[0x10];
+extern char cs_danceOtherOpcodeData[0x12d4];
+extern char *cs_danceOtherScripts[0x10];
+extern char cs_introModelOpcodeData[0x3b0];
+extern char *cs_introModelScripts[0x10];
+extern char cs_introCutsceneOpcodeData[0x11c];
+extern char *cs_introCutsceneOpcodes[9];
+extern char cs_introEndingOpcodeData[0x50];
+extern char cs_creditsCutsceneOpcodeData[0x1dc];
+extern char *cs_creditsCutsceneOpcodes[20];
+extern char cs_creditsOpcodeData[0x40];
+extern char cs_boxAndAdvCharSelectOpcodeData[0x10c4];
+extern char *cs_boxModelScripts[0x2b];
+extern char *cs_advCharSelectSelectOpcodes[8];
+extern char *cs_advCharSelectDeselectOpcodes[8];
+extern char *cs_boxAndAdvCharSelectExtraOpcodes[2];
+extern struct CsInitMatrixEntry cs_cs_initMatrixData[190];
+extern struct Ovr233InitMatrixTableEntry cs_cs_initMatrixTable[4];
+extern char cs_cs_initMatrixBool;
+extern Color cs_introClearBoxColor;
+extern RECT cs_introClearBoxRect;
+extern SVec3 cs_creditsDancerRotOffset;
+extern struct BossCutsceneData cs_bossCS[0xE];
+extern int cs_isCutsceneOver;
+extern int cs_podiumCameraFrame;
+extern s16 cs_volumeBackup[3];
+extern int cs_podiumPrizeDropReady;
+extern int cs_cutsceneState;
+extern struct Model *cs_bossModels[CS_BOSS_MODEL_COUNT];
 
-	// 800b0b80
-	int boolLoadNextSwap;
+extern struct RectMenu cs_menuGarage;
+extern s16 cs_garageCharacters[8];
+extern s16 cs_garageStatLengths[3];
+extern s16 cs_garageUnusedFrames;
+extern s16 cs_garageMoveFrame;
+extern s16 cs_garageZoomIn;
+extern s16 cs_garageZoomOut;
+extern s16 cs_garageDelay;
+extern s16 cs_garageSelected;
 
-	// 800b0b84
-	int boolStartToSkip;
-
-	// 800b0b88
-	int bossCutsceneIndex;
-
-	// 800b0b8c
-	b16 CutsceneManipulatesAudio;
-	u16 audioControlPadding;
-
-	// 800b0b90
-	struct ParticleEmitter particleEmitterData[63];
-
-	// 800b146c
-	struct CsParticleConfig particleConfigs[8];
-
-	// 800b14cc
-	// Opcode format flags, followed immediately by the first cutscene script.
-	char csOpcodeMetaPrefix[0x34];
-
-	// 800b1500
-	char bossOpcodeData[0x2b4];
-
-	// 800b17b4
-	char script_tawnaNormal[0x28];
-
-	// 800b17dc
-	char script_tawnaCredits[0x164c];
-
-	// 800b2e28
-	char script_default[0x18];
-
-	// 800b2e40
-	char script_dingofire[0x38];
-
-	// 800b2e78
-	char *danceFirstScripts[0x10];
-
-	// 800b2eb8
-	char danceOtherOpcodeData[0x12d4];
-
-	// 800b418c
-	char *danceOtherScripts[0x10];
-
-	// 800b41cc
-	char introModelOpcodeData[0x3b0];
-
-	// 800b457c
-	char *introModelScripts[0x10];
-
-	// 800b45bc
-	char introCutsceneOpcodeData[0x11c];
-
-	// 800b46d8
-	// NOTE(aalhendi): Retail PTR_DAT_800b45bc_800b46d8.
-	char *introCutsceneOpcodes[9];
-
-	// 800b46fc
-	char introEndingOpcodeData[0x50];
-
-	// 800b474c
-	char creditsCutsceneOpcodeData[0x1dc];
-
-	// 800b4928
-	// NOTE(aalhendi): Retail PTR_DAT_800b474c_800b4928.
-	char *creditsCutsceneOpcodes[20];
-
-	// 800b4978
-	// ND crate intro script starts at offset 0x18.
-	char creditsOpcodeData[0x40];
-
-	// 800b49b8
-	char boxAndAdvCharSelectOpcodeData[0x10c4];
-
-	// 800b5a7c
-	// NOTE(aalhendi): Retail PTR_DAT_800b49b8_800b5a7c.
-	char *boxModelScripts[0x2b];
-
-	// 800b5b28
-	// NOTE(aalhendi): Retail PTR_DAT_800b4fe4_800b5b28.
-	char *advCharSelectSelectOpcodes[8];
-
-	// 800b5b48
-	// NOTE(aalhendi): Retail PTR_DAT_800b5024_800b5b48.
-	char *advCharSelectDeselectOpcodes[8];
-
-	char *boxAndAdvCharSelectExtraOpcodes[2];
-
-	// 800b5b70
-	struct CsInitMatrixEntry cs_initMatrixData[190];
-
-	// 800b7330
-	// NOTE(aalhendi): Retail PTR_DAT_800b5b70_800b7330.
-	struct Ovr233InitMatrixTableEntry cs_initMatrixTable[4];
-
-	// 800b7350
-	char cs_initMatrixBool;
-
-	// 800b7351
-	u8 pad_afterInitMatrix[3];
-	struct ParticleEmitter unusedIntroEmitter[8];
-
-	// 800b7474
-	Color introClearBoxColor;
-
-	// 800b7478
-	RECT introClearBoxRect;
-
-	// 800b7480
-	SVec3 creditsDancerRotOffset;
-	s16 _pad_creditsDancerRotOffset;
-
-
-	// 800B7488
-	struct BossCutsceneData bossCS[0xE];
-
-	// 800b7760
-	int isCutsceneOver;
-	// 800b7764
-	int podiumCameraFrame;
-	// 800b7768
-	s16 volumeBackup[3];
-	// 800b776e
-	s16 audioVolumeBackupPad;
-
-	// 800b7770
-	int podiumPrizeDropReady;
-	// 800b7774
-	CutscenePhase cutsceneState;
-
-	// 800b7778
-	struct Model *bossModels[CS_BOSS_MODEL_COUNT];
-
-	// 800b7780
-};
-
-
-extern struct OverlayDATA_233 D233;
-
-#ifndef CS_VERT_SPLIT
-#define CS_VERT_SPLIT          (D233.VertSplitLine)
-#define CS_LOAD_NEXT_SWAP      (D233.boolLoadNextSwap)
-#define CS_CAN_SKIP            (D233.boolStartToSkip)
-#define CS_BOSS_INDEX          (D233.bossCutsceneIndex)
-#define CS_CONTROLS_AUDIO      (D233.CutsceneManipulatesAudio)
-#define CS_MATRIX_TABLE        (D233.cs_initMatrixTable)
-#define CS_MATRIX_INITIALIZED  (D233.cs_initMatrixBool)
-#define CS_FINISHED            (D233.isCutsceneOver)
-#define CS_PODIUM_CAMERA_FRAME (D233.podiumCameraFrame)
-#define CS_VOLUME_BACKUP       (D233.volumeBackup)
-#define CS_PRIZE_DROP_READY    (D233.podiumPrizeDropReady)
-#define CS_PHASE               (D233.cutsceneState)
-#define CS_BOSS_MODELS         (D233.bossModels)
-#endif
+extern struct Thread *cs_creditsThread;
+extern struct Thread *cs_dancerThread;
+extern struct Instance *cs_dancer;
+extern s16 cs_creditsStringCount;
+extern char **cs_creditsStrings;
+extern s16 cs_creditsAllBlue;
 
 #define CS_BIGFILE_HEADER      (ptrBigfileCdPos_2)
 #define CS_LOAD_IN_PROGRESS    (load_inProgress)
 #define CS_QUEUE_READY         (queueReady)
 #define CS_QUEUE_LENGTH        (g_loadQueueLength)
 
-#define CS_BOSS_HEAD_MODEL     (CS_BOSS_MODELS[CS_BOSS_MODEL_HEAD])
-#define CS_BOSS_BODY_MODEL     (CS_BOSS_MODELS[CS_BOSS_MODEL_BODY])
+#define CS_BOSS_HEAD_MODEL     (cs_bossModels[CS_BOSS_MODEL_HEAD])
+#define CS_BOSS_BODY_MODEL     (cs_bossModels[CS_BOSS_MODEL_BODY])
 
-#define CS_FX_VOLUME_BACKUP    (CS_VOLUME_BACKUP[HOWL_VOLUME_TYPE_FX])
-#define CS_MUSIC_VOLUME_BACKUP (CS_VOLUME_BACKUP[HOWL_VOLUME_TYPE_MUSIC])
-#define CS_VOICE_VOLUME_BACKUP (CS_VOLUME_BACKUP[HOWL_VOLUME_TYPE_VOICE])
-
-#ifndef CS_INTRO_MODEL_SCRIPTS
-#define CS_INTRO_MODEL_SCRIPTS (D233.introModelScripts)
-#define CS_BOX_MODEL_SCRIPTS   (D233.boxModelScripts)
-#endif
-
-#ifndef CS_SCRIPT
-#define CS_SCRIPT(field) (D233.field)
-#endif
-
-// Cutscene data begins at retail 0x800b0b7c; code is linked separately.
-#define OVR233_LAYOUT_ASSERT(ELEMENT, OFFSET, SIZE)                                    \
-	CTR_STATIC_ASSERT(OFFSETOF(struct OverlayDATA_233, ELEMENT) == (OFFSET) - 0x518c); \
-	CTR_STATIC_ASSERT(sizeof(((struct OverlayDATA_233 *)0)->ELEMENT) == (SIZE))
-
-CTR_STATIC_ASSERT(sizeof(void *) == 4);
-OVR233_LAYOUT_ASSERT(VertSplitLine, 0x518c, 0x4);
-OVR233_LAYOUT_ASSERT(boolLoadNextSwap, 0x5190, 0x4);
-OVR233_LAYOUT_ASSERT(boolStartToSkip, 0x5194, 0x4);
-OVR233_LAYOUT_ASSERT(bossCutsceneIndex, 0x5198, 0x4);
-OVR233_LAYOUT_ASSERT(CutsceneManipulatesAudio, 0x519c, 0x2);
-OVR233_LAYOUT_ASSERT(audioControlPadding, 0x519e, 0x2);
-OVR233_LAYOUT_ASSERT(particleEmitterData, 0x51a0, 0x8dc);
-OVR233_LAYOUT_ASSERT(particleConfigs, 0x5a7c, 0x60);
-OVR233_LAYOUT_ASSERT(csOpcodeMetaPrefix, 0x5adc, 0x34);
-OVR233_LAYOUT_ASSERT(bossOpcodeData, 0x5b10, 0x2b4);
-OVR233_LAYOUT_ASSERT(script_tawnaNormal, 0x5dc4, 0x28);
-OVR233_LAYOUT_ASSERT(script_tawnaCredits, 0x5dec, 0x164c);
-OVR233_LAYOUT_ASSERT(script_default, 0x7438, 0x18);
-OVR233_LAYOUT_ASSERT(script_dingofire, 0x7450, 0x38);
-OVR233_LAYOUT_ASSERT(danceFirstScripts, 0x7488, 0x40);
-OVR233_LAYOUT_ASSERT(danceOtherOpcodeData, 0x74c8, 0x12d4);
-OVR233_LAYOUT_ASSERT(danceOtherScripts, 0x879c, 0x40);
-OVR233_LAYOUT_ASSERT(introModelOpcodeData, 0x87dc, 0x3b0);
-OVR233_LAYOUT_ASSERT(introModelScripts, 0x8b8c, 0x40);
-OVR233_LAYOUT_ASSERT(introCutsceneOpcodeData, 0x8bcc, 0x11c);
-OVR233_LAYOUT_ASSERT(introCutsceneOpcodes, 0x8ce8, 0x24);
-OVR233_LAYOUT_ASSERT(introEndingOpcodeData, 0x8d0c, 0x50);
-OVR233_LAYOUT_ASSERT(creditsCutsceneOpcodeData, 0x8d5c, 0x1dc);
-OVR233_LAYOUT_ASSERT(creditsCutsceneOpcodes, 0x8f38, 0x50);
-OVR233_LAYOUT_ASSERT(creditsOpcodeData, 0x8f88, 0x40);
-OVR233_LAYOUT_ASSERT(boxAndAdvCharSelectOpcodeData, 0x8fc8, 0x10c4);
-OVR233_LAYOUT_ASSERT(boxModelScripts, 0xa08c, 0xac);
-OVR233_LAYOUT_ASSERT(advCharSelectSelectOpcodes, 0xa138, 0x20);
-OVR233_LAYOUT_ASSERT(advCharSelectDeselectOpcodes, 0xa158, 0x20);
-OVR233_LAYOUT_ASSERT(boxAndAdvCharSelectExtraOpcodes, 0xa178, 0x8);
-OVR233_LAYOUT_ASSERT(cs_initMatrixData, 0xa180, 0x17c0);
-OVR233_LAYOUT_ASSERT(cs_initMatrixTable, 0xb940, 0x20);
-OVR233_LAYOUT_ASSERT(cs_initMatrixBool, 0xb960, 0x1);
-OVR233_LAYOUT_ASSERT(introClearBoxColor, 0xba84, 0x4);
-OVR233_LAYOUT_ASSERT(introClearBoxRect, 0xba88, 0x8);
-OVR233_LAYOUT_ASSERT(creditsDancerRotOffset, 0xba90, 0x6);
-OVR233_LAYOUT_ASSERT(_pad_creditsDancerRotOffset, 0xba96, 0x2);
-OVR233_LAYOUT_ASSERT(bossCS, 0xba98, 0x2d8);
-OVR233_LAYOUT_ASSERT(isCutsceneOver, 0xbd70, 0x4);
-OVR233_LAYOUT_ASSERT(podiumCameraFrame, 0xbd74, 0x4);
-OVR233_LAYOUT_ASSERT(volumeBackup, 0xbd78, 0x6);
-OVR233_LAYOUT_ASSERT(audioVolumeBackupPad, 0xbd7e, 0x2);
-OVR233_LAYOUT_ASSERT(podiumPrizeDropReady, 0xbd80, 0x4);
-OVR233_LAYOUT_ASSERT(cutsceneState, 0xbd84, 0x4);
-OVR233_LAYOUT_ASSERT(bossModels, 0xbd88, 0x8);
-CTR_STATIC_ASSERT(sizeof(struct OverlayDATA_233) == 0x6c04);
-
-#undef OVR233_LAYOUT_ASSERT
-
-// starts at 800b8598,
-// last byte of Garage Functions
-struct OVR233_Garage
-{
-	// 800b8598
-	struct RectMenu menuGarage;
-
-	// 800b85c4
-	int numFramesMax_GarageMove;
-	int padding1;
-
-	// 800b85cc
-	int numFramesMax_Zoom;
-
-	// 800b85d0
-	int fovMin;
-
-	// 800b85d4
-	int fovMax;
-
-	// 800b85d8
-	s16 garageCharacterIDs[8];
-
-	// 800b85e8
-	s16 statBarLengths[3];
-
-	// 800b85ee
-	s16 unusedFrameCount;
-
-	// 800b85f0
-	s16 classStringIDs[4];
-
-	// 800b85f8
-	s16 statBarTargetLengths[3 * 4];
-
-	// 800b8610
-	int unusedArr_Colors[3];
-
-	// 800b861c
-	u32 statBarSegmentColors[7];
-
-	// 800b8638
-	s16 numFramesCurr_GarageMove;
-
-	// 800b863a
-	s16 numFramesCurr_ZoomIn;
-
-	// 800b863c
-	s16 numFramesCurr_ZoomOut;
-
-	// 800b863e
-	s16 delayOneSecond;
-
-	// 800b8640
-	s16 boolSelected;
-	s16 padding2;
-
-	// === End of Garage Data ===
-	// Credits RDATA starts next byte
-};
-
-// Garage data starts at 0x800b8598.
-#define OVR233_GARAGE_ASSERT(ELEMENT, OFFSET, SIZE)                         \
-	CTR_STATIC_ASSERT(OFFSETOF(struct OVR233_Garage, ELEMENT) == (OFFSET)); \
-	CTR_STATIC_ASSERT(sizeof(((struct OVR233_Garage *)0)->ELEMENT) == (SIZE))
-
-OVR233_GARAGE_ASSERT(menuGarage, 0x0, 0x2c);
-OVR233_GARAGE_ASSERT(numFramesMax_GarageMove, 0x2c, 0x4);
-OVR233_GARAGE_ASSERT(padding1, 0x30, 0x4);
-OVR233_GARAGE_ASSERT(numFramesMax_Zoom, 0x34, 0x4);
-OVR233_GARAGE_ASSERT(fovMin, 0x38, 0x4);
-OVR233_GARAGE_ASSERT(fovMax, 0x3c, 0x4);
-OVR233_GARAGE_ASSERT(garageCharacterIDs, 0x40, 0x10);
-OVR233_GARAGE_ASSERT(statBarLengths, 0x50, 0x6);
-OVR233_GARAGE_ASSERT(unusedFrameCount, 0x56, 0x2);
-OVR233_GARAGE_ASSERT(classStringIDs, 0x58, 0x8);
-OVR233_GARAGE_ASSERT(statBarTargetLengths, 0x60, 0x18);
-OVR233_GARAGE_ASSERT(unusedArr_Colors, 0x78, 0xc);
-OVR233_GARAGE_ASSERT(statBarSegmentColors, 0x84, 0x1c);
-OVR233_GARAGE_ASSERT(numFramesCurr_GarageMove, 0xa0, 0x2);
-OVR233_GARAGE_ASSERT(numFramesCurr_ZoomIn, 0xa2, 0x2);
-OVR233_GARAGE_ASSERT(numFramesCurr_ZoomOut, 0xa4, 0x2);
-OVR233_GARAGE_ASSERT(delayOneSecond, 0xa6, 0x2);
-OVR233_GARAGE_ASSERT(boolSelected, 0xa8, 0x2);
-CTR_STATIC_ASSERT(sizeof(struct OVR233_Garage) == 0xac);
-
-#undef OVR233_GARAGE_ASSERT
-
-extern struct OVR233_Garage gGarage;
-
-#if 0
-800b8644 - CREDITS RDATA
-800b8668 - first byte of credits func (CREDITS TEXT)
-#endif
-
-// === Credits Functions Here ===
-
-// 800b9488 - first byte after last func (CREDITS BSS)
+#define CS_FX_VOLUME_BACKUP    (cs_volumeBackup[HOWL_VOLUME_TYPE_FX])
+#define CS_MUSIC_VOLUME_BACKUP (cs_volumeBackup[HOWL_VOLUME_TYPE_MUSIC])
+#define CS_VOICE_VOLUME_BACKUP (cs_volumeBackup[HOWL_VOLUME_TYPE_VOICE])
 
 struct CreditsLevHeader
 {
@@ -850,51 +584,6 @@ CTR_STATIC_ASSERT(OFFSETOF(struct CreditsObj, creditsTopString) == 0x330);
 CTR_STATIC_ASSERT(sizeof(struct CreditsObj) == 0x340);
 #endif
 
-struct Ovr233_Credits_BSS
-{
-	// 800b9488
-	SVec3 creditGhostPos;
-	s16 _pad_creditGhostPos;
-
-	// 800b9490
-	SVec3 unused_Pos;
-	s16 _pad_unused_Pos;
-
-	// 800b9498
-	int creditTextPosX;
-
-	// 800b949c
-	struct Thread *creditThread;
-
-	// 800b94a0
-	struct Thread *dancerThread;
-
-	// 800b94a4
-	struct Instance *dancerInst_invisible;
-
-	// 800b94a8
-	s16 numStrings;
-
-	// 800b94aa
-	s16 unused_94aa;
-
-	// 800b94ac
-	char **ptrStrings;
-
-	// 800b94b0
-	s16 boolAllBlue;
-
-	// 800b94b2
-	s16 unused_94b2;
-
-	// 800b94b4
-	int unused[2];
-
-	// 800b94bc - CreditsObj (0x340 large)
-	struct CreditsObj creditsObj;
-};
-
-// Credits BSS starts at 0x800b9488.
 #define OVR233_CREDITS_OBJ_ASSERT(ELEMENT, OFFSET, SIZE)                 \
 	CTR_STATIC_ASSERT(OFFSETOF(struct CreditsObj, ELEMENT) == (OFFSET)); \
 	CTR_STATIC_ASSERT(sizeof(((struct CreditsObj *)0)->ELEMENT) == (SIZE))
@@ -916,60 +605,7 @@ CTR_STATIC_ASSERT(sizeof(struct CreditsObj) == 0x340);
 
 #undef OVR233_CREDITS_OBJ_ASSERT
 
-#define OVR233_CREDITS_BSS_ASSERT(ELEMENT, OFFSET, SIZE)                         \
-	CTR_STATIC_ASSERT(OFFSETOF(struct Ovr233_Credits_BSS, ELEMENT) == (OFFSET)); \
-	CTR_STATIC_ASSERT(sizeof(((struct Ovr233_Credits_BSS *)0)->ELEMENT) == (SIZE))
-
-OVR233_CREDITS_BSS_ASSERT(creditGhostPos, 0x0, 0x6);
-OVR233_CREDITS_BSS_ASSERT(_pad_creditGhostPos, 0x6, 0x2);
-OVR233_CREDITS_BSS_ASSERT(unused_Pos, 0x8, 0x6);
-OVR233_CREDITS_BSS_ASSERT(_pad_unused_Pos, 0xe, 0x2);
-OVR233_CREDITS_BSS_ASSERT(creditTextPosX, 0x10, 0x4);
-OVR233_CREDITS_BSS_ASSERT(creditThread, 0x14, 0x4);
-OVR233_CREDITS_BSS_ASSERT(dancerThread, 0x18, 0x4);
-OVR233_CREDITS_BSS_ASSERT(dancerInst_invisible, 0x1c, 0x4);
-OVR233_CREDITS_BSS_ASSERT(numStrings, 0x20, 0x2);
-OVR233_CREDITS_BSS_ASSERT(ptrStrings, 0x24, 0x4);
-OVR233_CREDITS_BSS_ASSERT(boolAllBlue, 0x28, 0x2);
-OVR233_CREDITS_BSS_ASSERT(unused, 0x2c, 0x8);
-OVR233_CREDITS_BSS_ASSERT(creditsObj, 0x34, 0x340);
-CTR_STATIC_ASSERT(sizeof(struct Ovr233_Credits_BSS) == 0x374);
-
-#undef OVR233_CREDITS_BSS_ASSERT
-
-extern struct Ovr233_Credits_BSS creditsBSS;
-
-#ifndef CS_CREDITS_THREAD
-#define CS_CREDITS_THREAD        (creditsBSS.creditThread)
-#define CS_CREDITS_DANCER_THREAD (creditsBSS.dancerThread)
-#define CS_CREDITS_DANCER        (creditsBSS.dancerInst_invisible)
-#define CS_CREDITS_STRING_COUNT  (creditsBSS.numStrings)
-#define CS_CREDITS_STRINGS       (creditsBSS.ptrStrings)
-#define CS_CREDITS_ALL_BLUE      (creditsBSS.boolAllBlue)
-#define CS_CREDITS_GHOST_POS     (creditsBSS.creditGhostPos)
-#define CS_CREDITS_TEXT_X        (creditsBSS.creditTextPosX)
-#endif
-
-#ifndef CS_COLOR_POINTERS
-#endif
-
-#ifndef CS_GARAGE_ZOOM_FRAMES
-#define CS_GARAGE_ZOOM_FRAMES   (gGarage.numFramesMax_Zoom)
-#define CS_GARAGE_MOVE_FRAME    (gGarage.numFramesCurr_GarageMove)
-#define CS_GARAGE_ZOOM_IN       (gGarage.numFramesCurr_ZoomIn)
-#define CS_GARAGE_ZOOM_OUT      (gGarage.numFramesCurr_ZoomOut)
-#define CS_GARAGE_SELECTED      (gGarage.boolSelected)
-#define CS_GARAGE_DELAY         (gGarage.delayOneSecond)
-#define CS_GARAGE_CHARACTERS    (gGarage.garageCharacterIDs)
-#define CS_GARAGE_STAT_LENGTHS  (gGarage.statBarLengths)
-#define CS_GARAGE_UNUSED_FRAMES (gGarage.unusedFrameCount)
-#define CS_GARAGE_CLASS_STRINGS (gGarage.classStringIDs)
-#define CS_GARAGE_STAT_TARGETS  (gGarage.statBarTargetLengths)
-#define CS_GARAGE_STAT_COLORS   (gGarage.statBarSegmentColors)
-#define CS_GARAGE_MOVE_FRAMES   (gGarage.numFramesMax_GarageMove)
-#define CS_GARAGE_FOV_MIN       (gGarage.fovMin)
-#define CS_GARAGE_FOV_MAX       (gGarage.fovMax)
-#endif
+extern struct CreditsObj cs_creditsObj;
 
 extern const Color csGarageWhite;
 

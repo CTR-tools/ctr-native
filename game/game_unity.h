@@ -418,7 +418,6 @@
 #include "233/CS_Cutscene.c"
 #include "233/CS_Credits.c"
 #include "233/CS_Garage.c"
-#include "233/R233.c"
-#include "233/D233.c"
+#include "233/CS_Scripts.c"
 
 #endif

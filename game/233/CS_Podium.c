@@ -1,5 +1,7 @@
 #include <common.h>
 
+int cs_podiumPrizeDropReady CTR_PSX_MATCH_SECTION(".data.cs_podiumPrizeDropReady") = 0;
+
 static const char s_cs_podium[8];
 
 enum PodiumDanceModelOffset
@@ -124,7 +126,7 @@ void CS_DestroyPodium_StartDriving(void)
 	d->funcPtrs[DRIVER_FUNC_INIT] = VehPhysProc_Driving_Init;
 
 	// if cutscene changed audio, restore backup
-	if (CS_CONTROLS_AUDIO != 0)
+	if (cs_CutsceneManipulatesAudio != 0)
 	{
 		// restore backup of volume variables
 		howl_VolumeSet(HOWL_VOLUME_TYPE_FX, CS_FX_VOLUME_BACKUP);
@@ -141,7 +143,7 @@ void CS_DestroyPodium_StartDriving(void)
 
 void CS_Podium_Stand_ThTick(struct Thread *t)
 {
-	if (CS_FINISHED != 0)
+	if (cs_isCutsceneOver != 0)
 	{
 		t->flags |= THREAD_FLAG_DEAD;
 	}
@@ -422,7 +424,7 @@ void CS_Podium_Prize_ThTick1(struct Thread *th)
 	struct Prize *prize = th->object;
 	int trig;
 
-	if (CS_PRIZE_DROP_READY != 0)
+	if (cs_podiumPrizeDropReady != 0)
 	{
 		if (th->modelIndex != STATIC_BIG1)
 		{
@@ -440,7 +442,7 @@ void CS_Podium_Prize_ThTick1(struct Thread *th)
 	trig = MATH_Cos(prize->rot.y);
 	inst->matrix.t[2] = prize->posStart.z + ((prize->orbitRadius * trig) >> FRACTIONAL_BITS);
 
-	if (CS_FINISHED != 0)
+	if (cs_isCutsceneOver != 0)
 	{
 		prize->flyToHudFramesTotal = PODIUM_PRIZE_FLY_TO_HUD_FRAMES;
 		prize->flyToHudFramesLeft = PODIUM_PRIZE_FLY_TO_HUD_FRAMES;
@@ -490,9 +492,9 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	inst = INSTANCE_BirthWithThread(prizeModel, prizeName, MEDIUM, OTHER, CS_Podium_Prize_ThTick1, sizeof(struct Prize), NULL);
 	if (inst == NULL)
 	{
-		if (CS_PHASE < CS_WAIT_INPUT)
+		if (cs_cutsceneState < CS_WAIT_INPUT)
 		{
-			CS_PHASE = CS_WAIT_INPUT;
+			cs_cutsceneState = CS_WAIT_INPUT;
 		}
 
 		// NOTE(aalhendi): Read the active tracker after birth, even on failure.
@@ -630,7 +632,7 @@ void CS_Podium_FullScene_Init(void)
 	struct GameTracker *gGT;
 
 	// assume cutscene did not manipulate audio
-	CS_CONTROLS_AUDIO = 0;
+	cs_CutsceneManipulatesAudio = 0;
 
 	// Make a backup of FX volume, masked to a byte
 	CS_FX_VOLUME_BACKUP = howl_VolumeGet(HOWL_VOLUME_TYPE_FX);
@@ -645,15 +647,15 @@ void CS_Podium_FullScene_Init(void)
 	CS_VOICE_VOLUME_BACKUP &= PODIUM_VOLUME_BACKUP_MASK;
 
 	// Cutscene is now starting
-	CS_FINISHED = 0;
-	CS_PHASE = CS_CAMERA_PAN;
+	cs_isCutsceneOver = 0;
+	cs_cutsceneState = CS_CAMERA_PAN;
 
-	CS_PRIZE_DROP_READY = 0;
+	cs_podiumPrizeDropReady = 0;
 
 	driver = GAME_TRACKER->drivers[0];
 	driverInstSelf = driver->instSelf;
 
-	CS_PODIUM_CAMERA_FRAME = 0;
+	cs_podiumCameraFrame = 0;
 
 	driverInstSelf->flags |= HIDE_MODEL;
 
