@@ -1,128 +1,14 @@
 #ifndef CTR_MATCHING_OVERLAY_232_RETAIL_SYMBOLS_H
 #define CTR_MATCHING_OVERLAY_232_RETAIL_SYMBOLS_H
 
-#define AH_MASK_AUDIO_BACKUP       ah_maskAudioBackup
-#define AH_MASK_AUDIO_TARGET       ah_maskAudioTarget
-#define AH_MASK_ROT                ah_maskRot
-#define AH_MASK_POS                ah_maskPos
-#define AH_MASK_SCALE              ah_maskScale
-#define AH_FIVE_ARROW_COLOR_1      ah_fiveArrowColors
-#define AH_FIVE_ARROW_COLOR_2      (ah_fiveArrowColors + 3)
-#define AH_PAUSE_OBJECT            ah_pauseObject
-#define AH_PAUSE_STORAGE           ah_pauseStorage
-#define AH_PAUSE_DIRECTION         ah_pauseDirection
-#define AH_PAUSE_TIMER             ah_pauseTimer
-#define AH_PAUSE_PREVIOUS_PAGE     ah_pausePreviousPage
-#define AH_PAUSE_CURRENT_PAGE      ah_pauseCurrentPage
-#define AH_PAUSE_FLIP_DIRECTION    ah_pauseFlipDirection
-#define AH_PAUSE_PAGES             ah_pausePages
-#define AH_PAUSE_ICONS             ah_pauseIcons
-#define AH_DECALHUD_ARROW_2D       ah_decalHudArrow2D
-#define AH_DECALHUD_DRAW_POLY_GT4  ah_decalHudDrawPolyGT4
-#define AH_ARROW_PRIM_OFFSETS      ah_arrowPrimOffsets
-#define AH_TRIANGLE_COLOR          ah_triangleColor
-#define AH_SAVE_PRIM_OFFSETS       ah_savePrimOffsets
-#define AH_QUAD_COLOR              ah_quadColor
-#define AH_HINT_ID                 ah_hintID
-#define AH_HINT_INTERRUPTS_WARPPAD ah_hintInterruptsWarppad
-#define AH_MASK_SPAWN_FRAME        ah_maskSpawnFrame
-#define AH_MASK_OFFSET_POS         ah_maskOffsetPos
-#define AH_MASK_OFFSET_ROT         ah_maskOffsetRot
-#define AH_MASK_HINT_POSITIONS     ah_maskHintPositions
-#define AH_MASK_HINT_ROTATIONS     ah_maskHintRotations
-#define AH_SAVE_CAMERA_ROT         ah_saveCameraRot
-#define AH_MAP_ARROW_DRAWN         ah_mapArrowDrawn
-#define AH_MASK_CAM_POS_START      ah_maskCamPosStart
-#define AH_MASK_CAM_ROT_START      ah_maskCamRotStart
-#define AH_MASK_FRAME_CURR         ah_maskFrameCurr
-#define AH_MASK_DELAY              ah_maskDelay
-#define AH_MASK_EYE                ah_maskEye
-#define AH_MASK_LOOK               ah_maskLook
-#define AH_MASK_SPAWN_EMITTERS     ah_maskSpawnEmitters
-#define AH_MASK_LEAVE_EMITTERS     ah_maskLeaveEmitters
-#define AH_MASK_HINT_INDICES       ah_maskHintIndices
-#define AH_MASK_ANGLE              ah_maskAngle
-#define AH_MAP_HUB_ITEMS           ah_mapHubItems
-#define AH_MAP_SAVE_POS            ah_mapSavePos
-#define AH_MAP_SAVE_COLORS         ah_mapSaveColors
-#define AH_MAP_ARROW_POS           ah_mapArrowPos
-#define AH_MAP_ARROW_COLORS        ah_mapArrowColors
-#define AH_MAP_INNER_OFFSETS       ah_mapInnerOffsets
-#define AH_MAP_OUTER_OFFSETS       ah_mapOuterOffsets
-#define AH_HINT_MENU_SCROLL        ah_hintMenuScroll
-#define AH_HINT_MENU_VIEW          ah_hintMenuView
-#define AH_MASK_COOLDOWN           ah_maskCooldown
-#define AH_HUB_REQUIRED_KEYS       ah_hubRequiredKeys
-#define AH_WARP_LIGHT_GEM          ah_warpLightGem
-#define AH_WARP_LIGHT_RELIC        ah_warpLightRelic
-#define AH_WARP_LIGHT_TOKEN        ah_warpLightToken
-#define AH_WARP_NEAREST_ID         ah_warpNearestID
-#define AH_WARP_MENU               ah_warpMenu
-#define AH_WARP_BATTLE_TIMES       ah_warpBattleTimes
+#define AH_DECALHUD_ARROW_2D      ah_decalHudArrow2D
+#define AH_DECALHUD_DRAW_POLY_GT4 ah_decalHudDrawPolyGT4
 
 #include "../../retail_bindings.h"
 
-// NOTE(aalhendi): Derive ordinary views from the shared fields. Explicit types
-// below join the arrow colors, narrow the frame counter, or adapt HUD colors.
-extern __typeof__(D232.keysNeededByHub) ah_hubRequiredKeys asm("D232+160");
-extern __typeof__(D232.lightDirGem) ah_warpLightGem asm("D232");
-extern __typeof__(D232.lightDirRelic) ah_warpLightRelic asm("D232+32");
-extern __typeof__(D232.lightDirToken) ah_warpLightToken asm("D232+64");
-extern __typeof__(D232.levelID) ah_warpNearestID asm("D232+170");
-extern __typeof__(D232.menuTokenRelic) ah_warpMenu asm("D232+116");
-extern __typeof__(D232.battleCrystalEventTime) ah_warpBattleTimes asm("D232+172");
-
-extern __typeof__(D232.audioBackup) ah_maskAudioBackup asm("D232+2188");
-extern __typeof__(D232.maskAudioTargetVolume) ah_maskAudioTarget asm("D232+1808");
-extern __typeof__(D232.maskRot) ah_maskRot asm("D232+1032");
-extern __typeof__(D232.maskPos) ah_maskPos asm("D232+1024");
-extern __typeof__(D232.maskScale) ah_maskScale asm("D232+1040");
-extern u32 ah_fiveArrowColors[6] asm("D232+1000");
-extern __typeof__(D232.ptrPauseObject) ah_pauseObject asm("D232+1948");
-extern __typeof__(D232.pauseObject) ah_pauseStorage asm("D232+1952");
-extern __typeof__(D232.pausePageDir) ah_pauseDirection asm("D232+1904");
-extern __typeof__(D232.pausePageTimer) ah_pauseTimer asm("D232+1906");
-extern __typeof__(D232.pausePagePrev) ah_pausePreviousPage asm("D232+1908");
-extern __typeof__(D232.pausePageCurr) ah_pauseCurrentPage asm("D232+1910");
-extern __typeof__(D232.pausePageDir_dup) ah_pauseFlipDirection asm("D232+1912");
-extern __typeof__(D232.advPausePages) ah_pausePages asm("D232+588");
-extern __typeof__(D232.advPauseInst) ah_pauseIcons asm("D232+644");
 extern void ah_decalHudArrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2, Color color3,
                                s32 transparency, s32 scale, u16 rotation) asm("DecalHUD_Arrow2D");
 extern void ah_decalHudDrawPolyGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2,
                                    Color color3, s32 transparency, s32 scale) asm("DecalHUD_DrawPolyGT4");
-extern __typeof__(D232.hubArrowPrimOffset) ah_arrowPrimOffsets asm("D232+228");
-extern __typeof__(D232.colorTri) ah_triangleColor asm("D232+1892");
-extern __typeof__(D232.loadSavePrimOffset) ah_savePrimOffsets asm("D232+208");
-extern __typeof__(D232.colorQuad) ah_quadColor asm("D232+1876");
-extern __typeof__(D232.maskHintID) ah_hintID asm("D232+1916");
-extern __typeof__(D232.maskWarppadBoolInterrupt) ah_hintInterruptsWarppad asm("D232+1944");
-extern __typeof__(D232.maskSpawnFrame) ah_maskSpawnFrame asm("D232+2192");
-extern __typeof__(D232.maskOffsetPos) ah_maskOffsetPos asm("D232+1044");
-extern __typeof__(D232.maskOffsetRot) ah_maskOffsetRot asm("D232+1052");
-extern __typeof__(D232.maskHintOffsets.pos) ah_maskHintPositions asm("D232+1060");
-extern __typeof__(D232.maskHintOffsets.rot) ah_maskHintRotations asm("D232+1072");
-extern __typeof__(D232.saveObjCameraOffset) ah_saveCameraRot asm("D232+200");
-extern __typeof__(D232.mapPriorityArrowDrawn) ah_mapArrowDrawn asm("D232+2196");
-extern __typeof__(D232.maskCamPosStart) ah_maskCamPosStart asm("D232+1924");
-extern __typeof__(D232.maskCamRotStart) ah_maskCamRotStart asm("D232+1932");
-extern __typeof__(D232.maskFrameCurr) ah_maskFrameCurr asm("D232+1084");
-extern __typeof__(D232.maskWarppadDelayFrames) ah_maskDelay asm("D232+1940");
-extern __typeof__(D232.eyePos) ah_maskEye asm("D232+1860");
-extern __typeof__(D232.lookAtPos) ah_maskLook asm("D232+1868");
-extern __typeof__(D232.emSet_maskSpawn) ah_maskSpawnEmitters asm("D232+1088");
-extern __typeof__(D232.emSet_maskLeave) ah_maskLeaveEmitters asm("D232+1448");
-extern __typeof__(D232.hintMenuLngIndex) ah_maskHintIndices asm("D232+1816");
-extern __typeof__(D232.maskAngle) ah_maskAngle asm("D232+1920");
-extern __typeof__(D232.hubItemsXY_ptrArray) ah_mapHubItems asm("D232+448");
-extern __typeof__(D232.loadSavePos) ah_mapSavePos asm("D232+496");
-extern __typeof__(D232.loadSave_col) ah_mapSaveColors asm("D232+512");
-extern __typeof__(D232.hubArrowPos) ah_mapArrowPos asm("D232+528");
-extern __typeof__(D232.hubArrowColors) ah_mapArrowColors asm("D232+540");
-extern __typeof__(D232.hubArrowInnerOffset) ah_mapInnerOffsets asm("D232+468");
-extern __typeof__(D232.hubArrowOuterOffset) ah_mapOuterOffsets asm("D232+480");
-extern __typeof__(D232.hintMenu_scrollIndex) ah_hintMenuScroll asm("D232+2184");
-extern __typeof__(D232.hintMenu_boolViewHint) ah_hintMenuView asm("D232+2180");
-extern __typeof__(D232.maskCooldown) ah_maskCooldown asm("D232+1042");
 
 #endif

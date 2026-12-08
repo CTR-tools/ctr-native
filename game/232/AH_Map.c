@@ -1,5 +1,59 @@
 #include <common.h>
 
+static SVec2 ah_loadSavePrimOffset[5] CTR_PSX_MATCH_SECTION(".data.ah_loadSavePrimOffset") = {{0, 0}, {-2, 0}, {2, 0}, {0, -1}, {0, 1}};
+static SVec2 ah_hubArrowPrimOffset[5] CTR_PSX_MATCH_SECTION(".data.ah_hubArrowPrimOffset") = {{0, 0}, {-2, 0}, {2, 0}, {0, -1}, {0, 1}};
+static struct HubItem ah_hubItems_hub1[5] CTR_PSX_MATCH_SECTION(".data.ah_hubItems_hub1") = {{0xB780, 0x3D00, 0, AH_HUB_ITEM_OXIDE_WARPPAD},
+                                                                                             {0xC824, 0x46e, 0, AH_HUB_ITEM_ROUTE_OPEN_A},
+                                                                                             {0xFB50, 0x44c0, 0xc00, AH_HUB_ITEM_ROUTE_OPEN_B},
+                                                                                             {0xbcd0, 0x1482, 0x800, AH_HUB_ITEM_SAVE_LOAD_MARKER},
+                                                                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
+static struct HubItem ah_hubItems_hub2[5] CTR_PSX_MATCH_SECTION(".data.ah_hubItems_hub2") = {{0xC178, 0xE493, 0, AH_HUB_ITEM_RIPPER_ROO_GARAGE},
+                                                                                             {0xD6FC, 0x1093, 0x800, AH_HUB_ITEM_ROUTE_KEY1_IF_BEACH},
+                                                                                             {0xE890, 0xDECC, 0xc00, AH_HUB_ITEM_ROUTE_KEY2},
+                                                                                             {0xCC0C, 0xE764, 0x400, AH_HUB_ITEM_SAVE_LOAD_MARKER},
+                                                                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
+static struct HubItem ah_hubItems_hub3[5] CTR_PSX_MATCH_SECTION(".data.ah_hubItems_hub3") = {{0x1099, 0x38b3, 0, AH_HUB_ITEM_PAPU_PAPU_GARAGE},
+                                                                                             {0x23C9, 0x1ffc, 0, AH_HUB_ITEM_ROUTE_KEY2},
+                                                                                             {0xDE99, 0x3EB3, 0x400, AH_HUB_ITEM_ROUTE_KEY1_IF_BEACH},
+                                                                                             {0xEA6, 0x4556, 0x400, AH_HUB_ITEM_SAVE_LOAD_MARKER},
+                                                                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
+static struct HubItem ah_hubItems_hub4[6] CTR_PSX_MATCH_SECTION(".data.ah_hubItems_hub4") = {
+    {0x2AF8, 0xEE13, 0, AH_HUB_ITEM_KOMODO_JOE_GARAGE}, {0xd5f8, 0xc993, 0x400, AH_HUB_ITEM_ROUTE_OPEN_A},     {0x1678, 0xc593, 0, AH_HUB_ITEM_ROUTE_KEY3},
+    {0x2ee0, 0x32c8, 0x800, AH_HUB_ITEM_ROUTE_OPEN_B},  {0x109a, 0xdcd8, 0x576, AH_HUB_ITEM_SAVE_LOAD_MARKER}, {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
+static struct HubItem ah_hubItems_hub5[4] CTR_PSX_MATCH_SECTION(".data.ah_hubItems_hub5") = {{0x9f8, 0xac93, 0, AH_HUB_ITEM_PINSTRIPE_GARAGE},
+                                                                                             {0x5dc, 0xd493, 0x800, AH_HUB_ITEM_ROUTE_KEY2},
+                                                                                             {0x157c, 0xab3c, 0, AH_HUB_ITEM_SAVE_LOAD_MARKER},
+                                                                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
+static struct HubItem *ah_hubItemsXY_ptrArray[5] CTR_PSX_MATCH_SECTION(".data.ah_hubItemsXY_ptrArray") = {
+    &ah_hubItems_hub1[0], &ah_hubItems_hub2[0], &ah_hubItems_hub3[0], &ah_hubItems_hub4[0], &ah_hubItems_hub5[0],
+};
+static SVec2 ah_hubArrowInnerOffset[3] CTR_PSX_MATCH_SECTION(".data.ah_hubArrowInnerOffset") = {{3, 4}, {6, 2}, {5, 4}};
+static SVec2 ah_hubArrowOuterOffset[4] CTR_PSX_MATCH_SECTION(".data.ah_hubArrowOuterOffset") = {
+    {0, 3},
+    {-2, 1},
+    {0, 0},
+    {2, 1},
+};
+static SVec2 ah_loadSavePos[4] CTR_PSX_MATCH_SECTION(".data.ah_loadSavePos") = {
+    {-4, -2},
+    {4, -2},
+    {-4, 2},
+    {4, 2},
+};
+static u32 ah_loadSave_col[4] CTR_PSX_MATCH_SECTION(".data.ah_loadSave_col") = {
+    0xBEFFBE,
+    0xFF00,
+    0xFF00,
+    0xBEFFBE,
+};
+static SVec2 ah_hubArrowPos[3] CTR_PSX_MATCH_SECTION(".data.ah_hubArrowPos") = {{0, 0xFFF8}, {0xFFF8, 8}, {8, 8}};
+static u32 ah_hubArrowColors[12] CTR_PSX_MATCH_SECTION(".data.ah_hubArrowColors") = {
+    0xFF00FF, 0xFF0000, 0xFF0000, 0x80FFFF, 0xFF0000, 0xFF0000, 0x808080, 0x808080, 0x808080, 0x808080, 0x808080, 0x808080,
+};
+static u32 ah_colorQuad[4] CTR_PSX_MATCH_SECTION(".data.ah_colorQuad") = {0};
+static u32 ah_colorTri[3] CTR_PSX_MATCH_SECTION(".data.ah_colorTri") = {0};
+s16 ah_mapPriorityArrowDrawn CTR_PSX_MATCH_SECTION(".data.ah_mapPriorityArrowDrawn") = 0;
+
 enum AHMapIconID
 {
 	AH_MAP_ICON_WARPPAD = 0x31,
@@ -170,15 +224,15 @@ void AH_Map_LoadSave_Full(s32 inputX, s32 inputY, const SVec2 *positions, char *
 				s16 j;
 				for (j = 0; j < 4; j++)
 				{
-					drawPos[j].x = basePos[j].x + AH_SAVE_PRIM_OFFSETS[i].x;
+					drawPos[j].x = basePos[j].x + ah_loadSavePrimOffset[i].x;
 
-					drawPos[j].y = basePos[j].y + AH_SAVE_PRIM_OFFSETS[i].y;
+					drawPos[j].y = basePos[j].y + ah_loadSavePrimOffset[i].y;
 				}
 			}
 
 			AH_Map_LoadSave_Prim(&drawPos[0], colors, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 
-			colors = (char *)AH_QUAD_COLOR;
+			colors = (char *)ah_colorQuad;
 		}
 	}
 }
@@ -238,15 +292,15 @@ void AH_Map_HubArrow(s32 inputX, s32 inputY, const SVec2 *positions, char *color
 				s16 j;
 				for (j = 0; j < 3; j++)
 				{
-					drawPos[j].x = basePos[j].x + AH_ARROW_PRIM_OFFSETS[i].x;
+					drawPos[j].x = basePos[j].x + ah_hubArrowPrimOffset[i].x;
 
-					drawPos[j].y = basePos[j].y + AH_ARROW_PRIM_OFFSETS[i].y;
+					drawPos[j].y = basePos[j].y + ah_hubArrowPrimOffset[i].y;
 				}
 			}
 
 			RECTMENU_DrawRwdTriangle(CTR_VECTOR_DATA(&(drawPos[0])), colors, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 
-			colors = (char *)AH_TRIANGLE_COLOR;
+			colors = (char *)ah_colorTri;
 		}
 	}
 }
@@ -255,7 +309,7 @@ void AH_Map_HubArrowOuter(struct UIMap *map, s32 arrowIndex, s32 inputX, s32 inp
 {
 	register s32 posX CTR_PSX_REGISTER("$23");
 	register s32 posY CTR_PSX_REGISTER("$22");
-	const SVec2 *innerOffsets = AH_MAP_INNER_OFFSETS;
+	const SVec2 *innerOffsets = ah_hubArrowInnerOffset;
 	u32 timer, phase;
 	s32 red;
 	s32 green;
@@ -300,7 +354,7 @@ void AH_Map_HubArrowOuter(struct UIMap *map, s32 arrowIndex, s32 inputX, s32 inp
 		blue = red;
 		green = (timer & 1) ? 0xe0 : 0x40;
 		step = AH_MAP_ARROW_OUTLINE_ROUTE_STEP;
-		routeOffsets = AH_MAP_OUTER_OFFSETS;
+		routeOffsets = ah_hubArrowOuterOffset;
 		index = ((u32)inputAngle >> 10) & 3;
 		posX += routeOffsets[index].x;
 		posY += routeOffsets[index].y;
@@ -399,7 +453,7 @@ void AH_Map_HubArrowOuter(struct UIMap *map, s32 arrowIndex, s32 inputX, s32 inp
 
 void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 {
-	struct HubItem *item = AH_MAP_HUB_ITEMS[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
+	struct HubItem *item = ah_hubItemsXY_ptrArray[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
 	Vec3 pos3D;
 
 	if (item->posX != AH_HUB_ITEM_LIST_END_POS_X)
@@ -418,7 +472,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 				s32 saveLoadPosX = item->posX - 0x200;
 				s32 saveLoadPosY = item->posY - 0x100;
 				UI_Map_GetIconPos(map, &saveLoadPosX, &saveLoadPosY);
-				AH_Map_LoadSave_Full((s16)saveLoadPosX, (s16)saveLoadPosY, AH_MAP_SAVE_POS, (char *)AH_MAP_SAVE_COLORS, 0x800, item->angle);
+				AH_Map_LoadSave_Full((s16)saveLoadPosX, (s16)saveLoadPosY, ah_loadSavePos, (char *)ah_loadSave_col, 0x800, item->angle);
 				break;
 			}
 			case AH_HUB_ITEM_ROUTE_KEY3:
@@ -488,14 +542,14 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 				int routePosY = (int)item->posY - 0x100;
 
 				UI_Map_GetIconPos(map, &routePosX, &routePosY);
-				if ((routeLockState == 0) && (AH_MAP_ARROW_DRAWN == 0))
+				if ((routeLockState == 0) && (ah_mapPriorityArrowDrawn == 0))
 				{
 					AH_Map_HubArrowOuter(map, (int)*arrowCounter, routePosX, routePosY, (s16)(0x1000 - (u16)item->angle), AH_MAP_ARROW_HUB_ROUTE);
 					*arrowCounter = *arrowCounter + 1;
 				}
 
 				{
-					SVec2 *arrowPos = AH_MAP_ARROW_POS;
+					SVec2 *arrowPos = ah_hubArrowPos;
 					register s32 colorByteOffset CTR_PSX_REGISTER("$3") = routeLockState;
 					s32 twiceState = colorByteOffset * 2;
 					s32 x = (s16)routePosX;
@@ -508,7 +562,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 					else
 						colorByteOffset = colorByteOffset * 4 + twiceState;
 					colorByteOffset *= sizeof(u32);
-					colors = (char *)AH_MAP_ARROW_COLORS + colorByteOffset;
+					colors = (char *)ah_hubArrowColors + colorByteOffset;
 
 					// NOTE(aalhendi): Keep the color address complete before preparing
 					// the stack arguments; native needs no scheduling constraint.
@@ -544,7 +598,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 					{
 						int bossArrowPosX;
 						int bossArrowPosY;
-						AH_MAP_ARROW_DRAWN = state;
+						ah_mapPriorityArrowDrawn = state;
 
 						bossArrowPosX = pos3D.x;
 						bossArrowPosY = pos3D.z;
@@ -619,7 +673,7 @@ void AH_Map_Warppads(struct UIMap *map, struct Thread *warppadThread, s16 *arrow
 				int arrowPosX = warppadInst->matrix.t[0];
 				int arrowPosY = warppadInst->matrix.t[2];
 
-				AH_MAP_ARROW_DRAWN = 1;
+				ah_mapPriorityArrowDrawn = 1;
 
 				// Get Icon Dimensions
 				UI_Map_GetIconPos(map, &arrowPosX, &arrowPosY);
@@ -723,7 +777,7 @@ void AH_Map_Main(void)
 	{
 		arrowCounter = 0;
 
-		AH_MAP_ARROW_DRAWN = 0;
+		ah_mapPriorityArrowDrawn = 0;
 
 		UI_Map_DrawDrivers(map, GAME_TRACKER->threadBuckets[PLAYER].thread, &driverIconCounter);
 

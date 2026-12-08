@@ -1,4 +1,50 @@
 #include <common.h>
+
+static struct AHPausePage ah_advPausePages[AH_PAUSE_MENU_PAGE_COUNT] CTR_PSX_MATCH_SECTION(".data.ah_advPausePages") = {
+    // hubs and bosses
+    {GEM_STONE_VALLEY, -1, AH_PAUSE_PAGE_HUB, 0xF},
+    {N_SANITY_BEACH, -1, AH_PAUSE_PAGE_HUB, 0xA},
+    {THE_LOST_RUINS, -1, AH_PAUSE_PAGE_HUB, 0x9},
+    {GLACIER_PARK, -1, AH_PAUSE_PAGE_HUB, 0xB},
+    {CITADEL_CITY, -1, AH_PAUSE_PAGE_HUB, 0x8},
+
+    // gems and relics
+    {-1, LNG_CTR_TOKENS, AH_PAUSE_PAGE_TOKEN_TOTALS, 0},
+    {-1, LNG_RELICS, AH_PAUSE_PAGE_RELIC_TOTALS, 0},
+};
+static struct AHPauseInstance ah_advPauseInst[AH_PAUSE_ICON_COUNT] CTR_PSX_MATCH_SECTION(".data.ah_advPauseInst") = {
+    // gems: red, green, blue, yellow, purple
+    {0x5F, 0xAF0, 0x8086c, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
+    {0x5F, 0xAF0, 0x86c08, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
+    {0x5F, 0xAF0, 0x808000, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
+    {0x5F, 0xAF0, 0x8080, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
+    {0x5F, 0xAF0, 0x6c086c, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
+
+    // key
+    {0x63, 0x30D, 0xA6DC, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0xfd28}, 0},
+
+    // relic: blue, gold, platinum
+    {0x61, 0x30D, 0xFFA560, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0x232}, 0},
+    {0x61, 0x30D, 0x9d2d8, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0x232}, 0},
+    {0x61, 0x30D, 0xe9edff, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0x232}, 0},
+
+    // token: red, green, blue, yellow, purple
+    {0x7d, 0x500, 0x8086c, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
+    {0x7d, 0x500, 0x86c08, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
+    {0x7d, 0x500, 0x800000, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
+    {0x7d, 0x500, 0x8080, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
+    {0x7d, 0x500, 0x6c086c, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
+
+    // trophy
+    {0x62, 0x500, 0x808080, 0, {0xf368, 0x99f, 0x232}, 0}};
+s16 ah_pausePageDir CTR_PSX_MATCH_SECTION(".data.ah_pause_state") = 0;
+s16 ah_pausePageTimer CTR_PSX_MATCH_SECTION(".data.ah_pause_state") = 0;
+s16 ah_pausePagePrev CTR_PSX_MATCH_SECTION(".data.ah_pause_state") = 0;
+s16 ah_pausePageCurr CTR_PSX_MATCH_SECTION(".data.ah_pause_state") = 0;
+s16 ah_pausePageDir_dup CTR_PSX_MATCH_SECTION(".data.ah_pause_state") = 0;
+struct PauseObject *ah_ptrPauseObject CTR_PSX_MATCH_SECTION(".data.ah_ptrPauseObject") = NULL;
+struct PauseObject ah_pauseObject CTR_PSX_MATCH_SECTION(".data.ah_pauseObject") = {0};
+
 #include "AH_UI.h"
 
 enum AHPauseIconGroupID
@@ -119,7 +165,7 @@ void AH_Pause_Destroy(void)
 	u32 memberAddress;
 
 	// global -> register
-	struct PauseObject *ptrPauseObject = AH_PAUSE_OBJECT;
+	struct PauseObject *ptrPauseObject = ah_ptrPauseObject;
 
 	// check register
 	if (ptrPauseObject == 0)
@@ -139,8 +185,8 @@ void AH_Pause_Destroy(void)
 	} while (i < AH_PAUSE_MEMBER_COUNT);
 
 	// kill thread
-	t = AH_PAUSE_OBJECT->t;
-	AH_PAUSE_OBJECT = 0;
+	t = ah_ptrPauseObject->t;
+	ah_ptrPauseObject = 0;
 	t->flags |= THREAD_FLAG_DEAD;
 }
 
@@ -152,7 +198,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 	s16 i;
 	struct AHPauseMember *member;
 	s16 savedPosX = posX;
-	struct AHPausePage *page = &AH_PAUSE_PAGES[(s16)pageID];
+	struct AHPausePage *page = &ah_advPausePages[(s16)pageID];
 	s16 lngIndex = page->titleLng;
 
 	s32 titleX = posX + AH_PAUSE_TITLE_CENTER_X;
@@ -177,13 +223,13 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		                     GAME_TRACKER->pushBuffer_UI.ptrOT, ((Color *)g_ptrColor[colorIndex])[0], ((Color *)g_ptrColor[colorIndex])[1],
 		                     ((Color *)g_ptrColor[colorIndex])[2], ((Color *)g_ptrColor[colorIndex])[3], 0, AH_PAUSE_ARROW_SCALE, 0);
 	}
-	member = AH_PAUSE_OBJECT->members;
+	member = ah_ptrPauseObject->members;
 	for (i = 0; i < AH_PAUSE_MEMBER_COUNT; i++, member++)
 	{
 		member->iconIndex = AH_PAUSE_ICON_NONE;
 		member->unlockFlags &= ~AH_PAUSE_MEMBER_UNLOCKED;
 	}
-	member = AH_PAUSE_OBJECT->members;
+	member = ah_ptrPauseObject->members;
 	switch (page->type)
 	{
 	case AH_PAUSE_PAGE_HUB:
@@ -392,14 +438,14 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		r.h = AH_PAUSE_INNER_RECT_H;
 		RECTMENU_DrawInnerRect(&r, AH_PAUSE_INNER_RECT_COLOR, &GAME_TRACKER->backBuffer->otMem.uiOT[AH_PAUSE_INNER_RECT_OT_OFFSET]);
 	}
-	member = AH_PAUSE_OBJECT->members;
+	member = ah_ptrPauseObject->members;
 	for (i = 0; i < AH_PAUSE_MEMBER_COUNT; i++, member++)
 	{
 		s16 index = member->iconIndex;
 		struct Instance *inst = member->inst;
 		if (index >= 0)
 		{
-			struct AHPauseInstance *info = &AH_PAUSE_ICONS[index];
+			struct AHPauseInstance *info = &ah_advPauseInst[index];
 			s16 scale;
 			register s32 lockedAlpha CTR_PSX_REGISTER("$2");
 			inst->flags &= ~AH_PAUSE_INSTANCE_DYNAMIC_FLAGS;
@@ -459,13 +505,13 @@ void AH_Pause_Update(void)
 	s32 pageID;
 	s32 posX;
 
-	if (AH_PAUSE_OBJECT == 0)
+	if (ah_ptrPauseObject == 0)
 	{
 		struct Thread *t;
 		struct PauseObject *ptrPauseObject;
 
-		AH_PAUSE_TIMER = 0;
-		GAME_TRACKER->advPausePage = AH_PAUSE_CURRENT_PAGE = GAME_TRACKER->levelID - GEM_STONE_VALLEY;
+		ah_pausePageTimer = 0;
+		GAME_TRACKER->advPausePage = ah_pausePageCurr = GAME_TRACKER->levelID - GEM_STONE_VALLEY;
 
 		// 0 = size
 		// 0 = no relation to param4
@@ -473,8 +519,8 @@ void AH_Pause_Update(void)
 		// 0xd = "other" thread bucket
 		t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(0, NONE, SMALL, OTHER), 0, "PAUSE", 0);
 
-		ptrPauseObject = &AH_PAUSE_STORAGE;
-		AH_PAUSE_OBJECT = ptrPauseObject;
+		ptrPauseObject = &ah_pauseObject;
+		ah_ptrPauseObject = ptrPauseObject;
 		ptrPauseObject->t = t;
 
 		{
@@ -516,7 +562,7 @@ void AH_Pause_Update(void)
 	{
 		if ((tap & BTN_LEFT) != 0)
 		{
-			AH_PAUSE_DIRECTION = -1;
+			ah_pausePageDir = -1;
 			GAME_TRACKER->advPausePage += -1;
 
 			if (GAME_TRACKER->advPausePage < 0)
@@ -532,7 +578,7 @@ void AH_Pause_Update(void)
 			{
 				goto noInput;
 			}
-			AH_PAUSE_DIRECTION = 1;
+			ah_pausePageDir = 1;
 			GAME_TRACKER->advPausePage += 1;
 
 			if ((u16)GAME_TRACKER->advPausePage >= AH_PAUSE_MENU_PAGE_COUNT)
@@ -546,31 +592,31 @@ void AH_Pause_Update(void)
 
 noInput:
 	// page is flipping
-	if (AH_PAUSE_TIMER > 0)
+	if (ah_pausePageTimer > 0)
 	{
-		AH_PAUSE_TIMER--;
+		ah_pausePageTimer--;
 	}
 	// page is not flipping, flip desired
-	else if (GAME_TRACKER->advPausePage != AH_PAUSE_CURRENT_PAGE)
+	else if (GAME_TRACKER->advPausePage != ah_pausePageCurr)
 	{
-		AH_PAUSE_PREVIOUS_PAGE = AH_PAUSE_CURRENT_PAGE;
+		ah_pausePagePrev = ah_pausePageCurr;
 
-		AH_PAUSE_TIMER = AH_PAUSE_PAGE_FLIP_FRAMES;
+		ah_pausePageTimer = AH_PAUSE_PAGE_FLIP_FRAMES;
 
-		AH_PAUSE_CURRENT_PAGE = GAME_TRACKER->advPausePage;
-		AH_PAUSE_FLIP_DIRECTION = AH_PAUSE_DIRECTION;
+		ah_pausePageCurr = GAME_TRACKER->advPausePage;
+		ah_pausePageDir_dup = ah_pausePageDir;
 	}
 
 
-	pageID = AH_PAUSE_TIMER;
+	pageID = ah_pausePageTimer;
 	if (pageID >= AH_PAUSE_PAGE_FLIP_SECOND_HALF)
 	{
 		s32 remaining = AH_PAUSE_PAGE_FLIP_FRAMES - pageID;
-		posX = remaining * CTR_MipsSll(AH_PAUSE_DIRECTION, 7);
+		posX = remaining * CTR_MipsSll(ah_pausePageDir, 7);
 		// NOTE(aalhendi): Keep the page read after the slide product without
 		// forcing an early read of the MIPS multiply result.
-		CTR_PSX_OBSERVE_MEMORY(AH_PAUSE_PREVIOUS_PAGE);
-		pageID = AH_PAUSE_PREVIOUS_PAGE;
+		CTR_PSX_OBSERVE_MEMORY(ah_pausePagePrev);
+		pageID = ah_pausePagePrev;
 	}
 	else
 	{
@@ -579,8 +625,8 @@ noInput:
 		s32 shifted = CTR_MipsSll(pageID, 9);
 		register s32 offset CTR_PSX_REGISTER("$5") = -shifted;
 		CTR_PSX_ORDER_VALUES(offset, shifted);
-		pageID = AH_PAUSE_CURRENT_PAGE;
-		posX = (offset / 4) * AH_PAUSE_DIRECTION;
+		pageID = ah_pausePageCurr;
+		posX = (offset / 4) * ah_pausePageDir;
 	}
 
 	AH_Pause_Draw(pageID, (s16)posX);

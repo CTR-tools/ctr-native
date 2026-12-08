@@ -1505,7 +1505,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 	if ((u16)(stringID - 11) < 2)
 	{
 		// Set Menu to Hints
-		ptrDesiredMenu = &D232.menuHintMenu; // in 232
+		ptrDesiredMenu = &ah_menuHintMenu; // in 232
 		return;
 	}
 

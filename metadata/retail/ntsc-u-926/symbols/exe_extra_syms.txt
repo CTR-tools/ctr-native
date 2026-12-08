@@ -340,4 +340,4 @@
 800a0458 menu224
 800a04a4 menu224NoSave
 800b44e4 D230
-800b4ddc D232
+800b518c ah_menuHintMenu

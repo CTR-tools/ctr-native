@@ -1,4 +1,58 @@
 #include <common.h>
+
+SVec3 ah_maskOffsetPos CTR_PSX_MATCH_SECTION(".data.ah_maskOffsetPos") = {-0x14, 0, 0x50};
+SVec3 ah_maskOffsetRot CTR_PSX_MATCH_SECTION(".data.ah_maskOffsetRot") = {0x7AF, 0x258, 0x78};
+static SVec3 ah_maskHintPositions[2] CTR_PSX_MATCH_SECTION(".data.ah_maskHintPositions") = {{-0x46, 0, 0x140}, {-0x3C, 0, 0x118}};
+static SVec3 ah_maskHintRotations[2] CTR_PSX_MATCH_SECTION(".data.ah_maskHintRotations") = {{0x7af, 0x258, 0x78}, {0x800, 0x64, 0}};
+int ah_maskFrameCurr CTR_PSX_MATCH_SECTION(".data.ah_maskFrameCurr") = 0;
+static struct ParticleEmitter ah_emSet_maskSpawn[0xA] CTR_PSX_MATCH_SECTION(".data.ah_emSet_maskSpawn") = {
+    {.flags = 1, .initOffset = 12, .InitTypes = {.FuncInit = {.particle_colorFlags = 0xa1, .particle_lifespan = 20}}},
+    {.flags = 0x1b,
+	 .initOffset = 0,
+	 .InitTypes = {.AxisInit = {.baseValue = {.startVal = -0x1900, .velocity = -0x640}, .rngSeed = {.startVal = 0x3200, .velocity = 0xc80}}}},
+    {.flags = 0x1b,
+	 .initOffset = 2,
+	 .InitTypes = {.AxisInit = {.baseValue = {.startVal = -0x1900, .velocity = -0x640}, .rngSeed = {.startVal = 0x3200, .velocity = 0xc80}}}},
+    {.flags = 0x1b,
+	 .initOffset = 1,
+	 .InitTypes = {.AxisInit = {.baseValue = {.startVal = -0xc80, .velocity = 0x190}, .rngSeed = {.startVal = 0x1900, .velocity = 0x640}}}},
+    {.flags = 3, .initOffset = 5, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x800, .velocity = -0x20}}}},
+    {.flags = 9, .initOffset = 4, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1}, .rngSeed = {.startVal = 0x1000}}}},
+    {.flags = 5, .initOffset = 7, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x8000, .accel = -0x100}}}},
+    {.flags = 5, .initOffset = 8, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x8000, .accel = -0x100}}}},
+    {.flags = 5, .initOffset = 9, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x8000, .accel = -0x100}}}},
+    {0},
+};
+static struct ParticleEmitter ah_emSet_maskLeave[0xA] CTR_PSX_MATCH_SECTION(".data.ah_emSet_maskLeave") = {
+    {.flags = 1, .initOffset = 12, .InitTypes = {.FuncInit = {.particle_colorFlags = 0xa1, .particle_lifespan = 20}}},
+    {.flags = 0x1b,
+	 .initOffset = 0,
+	 .InitTypes = {.AxisInit = {.baseValue = {.startVal = -0x640, .velocity = -0xc80}, .rngSeed = {.startVal = 0xc80, .velocity = 0x1900}}}},
+    {.flags = 0x1b,
+	 .initOffset = 2,
+	 .InitTypes = {.AxisInit = {.baseValue = {.startVal = -0x640, .velocity = -0xc80}, .rngSeed = {.startVal = 0xc80, .velocity = 0x1900}}}},
+    {.flags = 0x1b,
+	 .initOffset = 1,
+	 .InitTypes = {.AxisInit = {.baseValue = {.startVal = -0x190, .velocity = -0x4b0}, .rngSeed = {.startVal = 0xc80, .velocity = 0xc80}}}},
+    {.flags = 3, .initOffset = 5, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x1000, .velocity = -0x80}}}},
+    {.flags = 9, .initOffset = 4, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1}, .rngSeed = {.startVal = 0x1000}}}},
+    {.flags = 5, .initOffset = 7, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x8000, .accel = -0x100}}}},
+    {.flags = 5, .initOffset = 8, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x8000, .accel = -0x100}}}},
+    {.flags = 5, .initOffset = 9, .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x8000, .accel = -0x100}}}},
+    {0},
+};
+static s16 ah_maskAudioTargetVolume[4] CTR_PSX_MATCH_SECTION(".data.ah_maskAudioTargetVolume") = {0x0, 0x28, 0xFF};
+static SVec3 ah_eyePos CTR_PSX_MATCH_SECTION(".data.ah_eyePos") = {0x6d, 0x84, 0x85};
+static SVec3 ah_lookAtPos CTR_PSX_MATCH_SECTION(".data.ah_lookAtPos") = {-0x2E5, -0x12D, -0xF1};
+s16 ah_maskHintID CTR_PSX_MATCH_SECTION(".data.ah_maskHintID") = 0;
+int ah_maskAngle CTR_PSX_MATCH_SECTION(".data.ah_maskAngle") = 0;
+SVec3 ah_maskCamPosStart CTR_PSX_MATCH_SECTION(".data.ah_maskCamPosStart") = {0};
+SVec3 ah_maskCamRotStart CTR_PSX_MATCH_SECTION(".data.ah_maskCamRotStart") = {0};
+s16 ah_maskWarppadDelayFrames CTR_PSX_MATCH_SECTION(".data.ah_maskWarppadDelayFrames") = 0;
+s16 ah_maskWarppadBoolInterrupt CTR_PSX_MATCH_SECTION(".data.ah_maskWarppadBoolInterrupt") = 0;
+u8 ah_audioBackup[4] CTR_PSX_MATCH_SECTION(".data.ah_audioBackup") = {0};
+s32 ah_maskSpawnFrame CTR_PSX_MATCH_SECTION(".data.ah_maskSpawnFrame") = 0;
+
 #include <ctr_gte_transfer.h>
 
 void AH_MaskHint_Start(s16 hintId, b16 bool_interruptWarppad)
@@ -11,8 +65,8 @@ void AH_MaskHint_Start(s16 hintId, b16 bool_interruptWarppad)
 	s16 i;
 	// copy parameters
 	boolDraw3D_AdvMask = 1;
-	AH_HINT_INTERRUPTS_WARPPAD = bool_interruptWarppad;
-	AH_HINT_ID = hintId;
+	ah_maskWarppadBoolInterrupt = bool_interruptWarppad;
+	ah_maskHintID = hintId;
 
 	d = GAME_TRACKER->drivers[0];
 	d->funcPtrs[DRIVER_FUNC_INIT] = VehPhysProc_FreezeEndEvent_Init;
@@ -36,32 +90,32 @@ void AH_MaskHint_Start(s16 hintId, b16 bool_interruptWarppad)
 		LOAD_TalkingMask(pack, !(s16)VehPickupItem_MaskBoolGoodGuy(d));
 
 		// 3.0s to spawn mask
-		AH_MASK_SPAWN_FRAME = AH_MASKHINT_LONG_SPAWN_FRAMES;
+		ah_maskSpawnFrame = AH_MASKHINT_LONG_SPAWN_FRAMES;
 	}
 
 	// if model is not nullptr
 	else
 	{
 		// 0.667s to spawn mask
-		AH_MASK_SPAWN_FRAME = AH_MASKHINT_SHORT_SPAWN_FRAMES;
+		ah_maskSpawnFrame = AH_MASKHINT_SHORT_SPAWN_FRAMES;
 	}
 
 	offsetSlot = bool_interruptWarppad & AH_MASKHINT_OFFSET_WARPPAD_INTERRUPT;
 
-	offset = &AH_MASK_HINT_POSITIONS[offsetSlot];
-	AH_MASK_OFFSET_POS.x = offset->x;
-	AH_MASK_OFFSET_POS.y = offset->y;
-	AH_MASK_OFFSET_POS.z = offset->z;
-	offset = &AH_MASK_HINT_ROTATIONS[offsetSlot];
-	AH_MASK_OFFSET_ROT.x = offset->x;
-	AH_MASK_OFFSET_ROT.y = offset->y;
-	AH_MASK_OFFSET_ROT.z = offset->z;
+	offset = &ah_maskHintPositions[offsetSlot];
+	ah_maskOffsetPos.x = offset->x;
+	ah_maskOffsetPos.y = offset->y;
+	ah_maskOffsetPos.z = offset->z;
+	offset = &ah_maskHintRotations[offsetSlot];
+	ah_maskOffsetRot.x = offset->x;
+	ah_maskOffsetRot.y = offset->y;
+	ah_maskOffsetRot.z = offset->z;
 
 	{
 		for (i = 0; i < 3; i++)
 		{
 			// 4 bytes for 4 volumes
-			AH_MASK_AUDIO_BACKUP[i] = howl_VolumeGet(i);
+			ah_audioBackup[i] = howl_VolumeGet(i);
 		}
 	}
 
@@ -98,8 +152,8 @@ void AH_MaskHint_SetAnim(int scale)
 
 	CTR_GteSetRotMatrix(cameraMatrix);
 	CTR_GteSetTransMatrix(cameraMatrix);
-	MTC2((u16)AH_MASK_OFFSET_POS.x | ((u32)AH_MASK_OFFSET_POS.y << 16), 0);
-	MTC2((u16)AH_MASK_OFFSET_POS.z, 1);
+	MTC2((u16)ah_maskOffsetPos.x | ((u32)ah_maskOffsetPos.y << 16), 0);
+	MTC2((u16)ah_maskOffsetPos.z, 1);
 	CTR_GteLoadDelay();
 	gte_rt();
 	{
@@ -115,15 +169,15 @@ void AH_MaskHint_SetAnim(int scale)
 	posEnd.z = posEndInt.z;
 
 
-	rotEnd.x = gGT->pushBuffer[0].rot.x - AH_MASK_OFFSET_ROT.x;
-	rotEnd.y = gGT->pushBuffer[0].rot.y + AH_MASK_OFFSET_ROT.y;
-	rotEnd.z = gGT->pushBuffer[0].rot.z - AH_MASK_OFFSET_ROT.z;
+	rotEnd.x = gGT->pushBuffer[0].rot.x - ah_maskOffsetRot.x;
+	rotEnd.y = gGT->pushBuffer[0].rot.y + ah_maskOffsetRot.y;
+	rotEnd.z = gGT->pushBuffer[0].rot.z - ah_maskOffsetRot.z;
 
 
-	CAM_ProcessTransition(&posCurr, &rotCurr, &AH_MASK_CAM_POS_START, &AH_MASK_CAM_ROT_START, &posEnd, &rotEnd, scale);
+	CAM_ProcessTransition(&posCurr, &rotCurr, &ah_maskCamPosStart, &ah_maskCamRotStart, &posEnd, &rotEnd, scale);
 
-	frameCurrent = AH_MASK_FRAME_CURR;
-	frameSpawn = AH_MASK_SPAWN_FRAME;
+	frameCurrent = ah_maskFrameCurr;
+	frameSpawn = ah_maskSpawnFrame;
 	if (frameSpawn - AH_MASKHINT_SPAWN_RING_FRAMES < frameCurrent)
 	{
 		rot = ((frameSpawn - frameCurrent) * AH_MASKHINT_FULL_BLEND) / AH_MASKHINT_SPAWN_RING_FRAMES;
@@ -138,7 +192,7 @@ void AH_MaskHint_SetAnim(int scale)
 		const struct TrigTable *table = g_trigApprox;
 		sin = CTR_ReadU32AlignedLE(&table[angle & 0x3ff]);
 	}
-	AH_MASK_ANGLE = angle;
+	ah_maskAngle = angle;
 	if (angle & 0x400)
 	{
 		cos = (s16)sin;
@@ -160,7 +214,7 @@ void AH_MaskHint_SetAnim(int scale)
 		}
 	}
 	radius = (rot * AH_MASKHINT_SPAWN_SPIRAL_RADIUS) >> 0xc;
-	rotCurr.y += AH_MASK_ANGLE;
+	rotCurr.y += ah_maskAngle;
 	posCurr.x += (s16)((sin * radius) >> 0xc);
 	posCurr.z += (s16)((cos * radius) >> 0xc);
 	ConvertRotToMatrix(&instMaskHints3D->matrix, &rotCurr);
@@ -242,9 +296,9 @@ void AH_MaskHint_LerpVol(int blend)
 		s16 i;
 		for (i = 0; i < 3; i++)
 		{
-			backup = AH_MASK_AUDIO_BACKUP[i];
+			backup = ah_audioBackup[i];
 
-			diff = AH_MASK_AUDIO_TARGET[i] - backup;
+			diff = ah_maskAudioTargetVolume[i] - backup;
 			volume = backup + ((diff * blend) >> 12);
 
 			// restore backups of Volume settings,
@@ -258,9 +312,9 @@ static inline b32 AH_MaskHint_IsListed(void)
 {
 	s16 i;
 	b32 found = 0;
-	for (i = 0; AH_MASK_HINT_INDICES[i] >= 0; i++)
+	for (i = 0; ah_hintMenuLngIndex[i] >= 0; i++)
 	{
-		if (AH_HINT_ID == (AH_MASK_HINT_INDICES[i] - AH_HINTMENU_HINT_LNG_FIRST) / 2)
+		if (ah_maskHintID == (ah_hintMenuLngIndex[i] - AH_HINTMENU_HINT_LNG_FIRST) / 2)
 		{
 			found = 1;
 			break;
@@ -339,18 +393,18 @@ void AH_MaskHint_Update(void)
 			return;
 		}
 
-		if ((AH_HINT_INTERRUPTS_WARPPAD & 1) == 0)
+		if ((ah_maskWarppadBoolInterrupt & 1) == 0)
 		{
 			struct GameTracker *gGT = GAME_TRACKER;
 			SVec3 *dst;
 			dst = &gGT->cameraDC[0].driverOffset_CamEyePos;
-			dst->x = AH_MASK_EYE.x;
-			dst->y = AH_MASK_EYE.y;
-			dst->z = AH_MASK_EYE.z;
+			dst->x = ah_eyePos.x;
+			dst->y = ah_eyePos.y;
+			dst->z = ah_eyePos.z;
 			dst = &gGT->cameraDC[0].driverOffset_CamLookAtPos;
-			dst->x = AH_MASK_LOOK.x;
-			dst->y = AH_MASK_LOOK.y;
-			dst->z = AH_MASK_LOOK.z;
+			dst->x = ah_lookAtPos.x;
+			dst->y = ah_lookAtPos.y;
+			dst->z = ah_lookAtPos.z;
 			gGT->cameraDC[0].flags |= 8;
 
 			// NOTE(aalhendi): Retail passes a stack work buffer here, not 0x1f800108.
@@ -358,7 +412,7 @@ void AH_MaskHint_Update(void)
 			CAM_SetDesiredPosRot(&GAME_TRACKER->cameraDC[0], &pos, &rot);
 		}
 
-		AH_MASK_DELAY = AH_MASKHINT_CAMERA_DELAY_FRAMES;
+		ah_maskWarppadDelayFrames = AH_MASKHINT_CAMERA_DELAY_FRAMES;
 
 		AkuAkuHintState++;
 	}
@@ -366,8 +420,8 @@ void AH_MaskHint_Update(void)
 
 	case 2:
 	{
-		if (((AH_HINT_INTERRUPTS_WARPPAD & 1) == 0) && ((cdc->flags & CAMERA_FLAG_TRANSITION_HOLD) == 0) &&
-		    (AH_MASK_SPAWN_FRAME != AH_MASKHINT_SHORT_SPAWN_FRAMES))
+		if (((ah_maskWarppadBoolInterrupt & 1) == 0) && ((cdc->flags & CAMERA_FLAG_TRANSITION_HOLD) == 0) &&
+		    (ah_maskSpawnFrame != AH_MASKHINT_SHORT_SPAWN_FRAMES))
 		{
 			return;
 		}
@@ -378,26 +432,26 @@ void AH_MaskHint_Update(void)
 		CTR_MatrixToRot(&work.ui.matrixRot, &d->instSelf->matrix, 0x11);
 
 		// NOTE(aalhendi): Camera pitch and yaw use the opposite matrix axes.
-		AH_MASK_CAM_ROT_START.x = work.ui.matrixRot.vy & 0xfff;
-		AH_MASK_CAM_ROT_START.y = work.ui.matrixRot.vx & 0xfff;
-		AH_MASK_CAM_ROT_START.z = work.ui.matrixRot.vz & 0xfff;
+		ah_maskCamRotStart.x = work.ui.matrixRot.vy & 0xfff;
+		ah_maskCamRotStart.y = work.ui.matrixRot.vx & 0xfff;
+		ah_maskCamRotStart.z = work.ui.matrixRot.vz & 0xfff;
 
-		AH_MASK_CAM_POS_START.x = d->instSelf->matrix.t[0];
-		AH_MASK_CAM_POS_START.y = d->instSelf->matrix.t[1];
-		AH_MASK_CAM_POS_START.z = d->instSelf->matrix.t[2];
+		ah_maskCamPosStart.x = d->instSelf->matrix.t[0];
+		ah_maskCamPosStart.y = d->instSelf->matrix.t[1];
+		ah_maskCamPosStart.z = d->instSelf->matrix.t[2];
 
 		((struct MaskHint *)instMaskHints3D->thread->object)->scale = 0;
 
 		AH_MaskHint_SetAnim(0);
 
-		AH_MASK_FRAME_CURR = 0;
+		ah_maskFrameCurr = 0;
 
 		AkuAkuHintState++;
 		break;
 	}
 	case 3:
 	{
-		s32 *frame = &AH_MASK_FRAME_CURR;
+		s32 *frame = &ah_maskFrameCurr;
 
 		// first frame "whoosh" sound
 		if ((*frame) == 0)
@@ -406,7 +460,7 @@ void AH_MaskHint_Update(void)
 		}
 
 		// if 3-second spawn, play more sounds
-		if (AH_MASK_SPAWN_FRAME == AH_MASKHINT_LONG_SPAWN_FRAMES)
+		if (ah_maskSpawnFrame == AH_MASKHINT_LONG_SPAWN_FRAMES)
 		{
 			if ((*frame) == 10)
 			{
@@ -426,27 +480,27 @@ void AH_MaskHint_Update(void)
 			}
 		}
 
-		timer4096 = CTR_MipsSll(AH_MASK_FRAME_CURR, 12) / AH_MASK_SPAWN_FRAME;
+		timer4096 = CTR_MipsSll(ah_maskFrameCurr, 12) / ah_maskSpawnFrame;
 
 		AH_MaskHint_SetAnim(timer4096);
 
-		AH_MaskHint_SpawnParticles(AH_MASKHINT_SPAWN_PARTICLES, &AH_MASK_SPAWN_EMITTERS[0], CTR_MipsSll(AH_MASK_FRAME_CURR, 12) / AH_MASK_SPAWN_FRAME);
+		AH_MaskHint_SpawnParticles(AH_MASKHINT_SPAWN_PARTICLES, &ah_emSet_maskSpawn[0], CTR_MipsSll(ah_maskFrameCurr, 12) / ah_maskSpawnFrame);
 
-		if (AH_HINT_MODEL != 0 && AH_MASK_FRAME_CURR >= AH_MASK_SPAWN_FRAME &&
-		    ((cdc->flags & CAMERA_FLAG_TRANSITION_HOLD) != 0 || (AH_HINT_INTERRUPTS_WARPPAD & 1)))
+		if (AH_HINT_MODEL != 0 && ah_maskFrameCurr >= ah_maskSpawnFrame &&
+		    ((cdc->flags & CAMERA_FLAG_TRANSITION_HOLD) != 0 || (ah_maskWarppadBoolInterrupt & 1)))
 		{
 			AH_MaskHint_LerpVol(AH_MASKHINT_FULL_BLEND);
-			AH_MaskHint_SpawnParticles(AH_MASKHINT_LEAVE_PARTICLES, &AH_MASK_LEAVE_EMITTERS[0], AH_MASKHINT_FULL_BLEND);
-			VehTalkMask_PlayXA(instMaskHints3D, AH_HINT_ID);
-			if ((GAME_TRACKER->gameMode1 & ADVENTURE_ARENA) && AH_HINT_ID != ADV_MASK_HINT_ID_WELCOME_TO_ARENA &&
-			    AH_HINT_ID != ADV_MASK_HINT_ID_MAP_INFORMATION)
+			AH_MaskHint_SpawnParticles(AH_MASKHINT_LEAVE_PARTICLES, &ah_emSet_maskLeave[0], AH_MASKHINT_FULL_BLEND);
+			VehTalkMask_PlayXA(instMaskHints3D, ah_maskHintID);
+			if ((GAME_TRACKER->gameMode1 & ADVENTURE_ARENA) && ah_maskHintID != ADV_MASK_HINT_ID_WELCOME_TO_ARENA &&
+			    ah_maskHintID != ADV_MASK_HINT_ID_MAP_INFORMATION)
 				GAME_TRACKER->hudFlags |= HUD_FLAG_HIDE_ADVENTURE_MAP;
 			AkuAkuHintState++;
 			break;
 		}
-		if (AH_MASK_FRAME_CURR < AH_MASK_SPAWN_FRAME)
-			AH_MASK_FRAME_CURR++;
-		AH_MaskHint_LerpVol(CTR_MipsSll(AH_MASK_FRAME_CURR, 12) / AH_MASK_SPAWN_FRAME);
+		if (ah_maskFrameCurr < ah_maskSpawnFrame)
+			ah_maskFrameCurr++;
+		AH_MaskHint_LerpVol(CTR_MipsSll(ah_maskFrameCurr, 12) / ah_maskSpawnFrame);
 		break;
 	}
 	case 4:
@@ -474,11 +528,11 @@ void AH_MaskHint_Update(void)
 
 		AH_MaskHint_SetAnim(AH_MASKHINT_FULL_BLEND);
 
-		delayComplete = AH_MASK_DELAY == 0;
+		delayComplete = ah_maskWarppadDelayFrames == 0;
 		if (!delayComplete)
 		{
-			AH_MASK_DELAY--;
-			delayComplete = AH_MASK_DELAY == 0;
+			ah_maskWarppadDelayFrames--;
+			delayComplete = ah_maskWarppadDelayFrames == 0;
 		}
 
 		if ((delayComplete && ((s16)VehTalkMask_boolNoXA() || ((g_gamepadsPtr->gamepad[0].buttonsTapped & BTN_TRIANGLE) != 0))) &&
@@ -495,14 +549,14 @@ void AH_MaskHint_Update(void)
 
 	case 5:
 
-		AH_MaskHint_SpawnParticles(AH_MASKHINT_VANISH_PARTICLES, &AH_MASK_LEAVE_EMITTERS[0], AH_MASKHINT_FULL_BLEND);
+		AH_MaskHint_SpawnParticles(AH_MASKHINT_VANISH_PARTICLES, &ah_emSet_maskLeave[0], AH_MASKHINT_FULL_BLEND);
 
 		// vanish sound
 		OtherFX_Play(AH_MASKHINT_SFX_VANISH, 1);
 
 		VehTalkMask_End();
 
-		if ((AH_HINT_INTERRUPTS_WARPPAD & 1) == 0)
+		if ((ah_maskWarppadBoolInterrupt & 1) == 0)
 		{
 			// transition back to player
 			cdc->flags |= CAMERA_FLAG_TRANSITION_BACK;
@@ -515,16 +569,16 @@ void AH_MaskHint_Update(void)
 
 		AH_MaskHint_LerpVol(AH_MASKHINT_FULL_BLEND - GAME_TRACKER->cameraDC[0].transitionBlend);
 
-		if (((cdc->flags & CAMERA_FLAG_TRANSITION_AWAY) == 0) || ((AH_HINT_INTERRUPTS_WARPPAD & 1) != 0))
+		if (((cdc->flags & CAMERA_FLAG_TRANSITION_AWAY) == 0) || ((ah_maskWarppadBoolInterrupt & 1) != 0))
 		{
 			AH_MaskHint_SetAnim(0);
 			AH_MaskHint_LerpVol(0);
 
 			{
 				s32 delay = 0;
-				if ((AH_HINT_INTERRUPTS_WARPPAD & 1) != 0)
+				if ((ah_maskWarppadBoolInterrupt & 1) != 0)
 					delay = AH_MASKHINT_INTERRUPT_DONE_DELAY_FRAMES;
-				AH_MASK_DELAY = delay;
+				ah_maskWarppadDelayFrames = delay;
 			}
 
 			AkuAkuHintState++;
@@ -535,9 +589,9 @@ void AH_MaskHint_Update(void)
 
 		AH_MaskHint_LerpVol(0);
 
-		AH_MASK_DELAY--;
+		ah_maskWarppadDelayFrames--;
 
-		if (AH_MASK_DELAY < 1)
+		if (ah_maskWarppadDelayFrames < 1)
 		{
 			RECTMENU_ClearInput();
 
@@ -551,3 +605,53 @@ void AH_MaskHint_Update(void)
 		break;
 	}
 }
+
+#ifdef CTR_NATIVE
+static const struct NativeOverlayVar s_ovr232MutableVars[] = {
+    {&ah_menuTokenRelic, (uint32_t)sizeof(ah_menuTokenRelic), NATIVE_OVERLAY_FOURCC('A', 'H', 'T', 'M'), 0},
+    {&ah_warpNearestLevelID, (uint32_t)sizeof(ah_warpNearestLevelID), 0u, 0},
+    {&ah_menuHintMenu, (uint32_t)sizeof(ah_menuHintMenu), NATIVE_OVERLAY_FOURCC('A', 'H', 'H', 'M'), 0},
+    {&ah_maskCooldown, (uint32_t)sizeof(ah_maskCooldown), 0u, 1},
+    {&ah_maskOffsetPos, (uint32_t)sizeof(ah_maskOffsetPos), 0u, 0},
+    {&ah_maskOffsetRot, (uint32_t)sizeof(ah_maskOffsetRot), 0u, 0},
+    {&ah_maskFrameCurr, (uint32_t)sizeof(ah_maskFrameCurr), 0u, 1},
+    {&ah_pausePageDir, (uint32_t)sizeof(ah_pausePageDir), 0u, 1},
+    {&ah_pausePageTimer, (uint32_t)sizeof(ah_pausePageTimer), 0u, 1},
+    {&ah_pausePagePrev, (uint32_t)sizeof(ah_pausePagePrev), 0u, 1},
+    {&ah_pausePageCurr, (uint32_t)sizeof(ah_pausePageCurr), 0u, 1},
+    {&ah_pausePageDir_dup, (uint32_t)sizeof(ah_pausePageDir_dup), 0u, 1},
+    {&ah_maskHintID, (uint32_t)sizeof(ah_maskHintID), 0u, 1},
+    {&ah_maskAngle, (uint32_t)sizeof(ah_maskAngle), 0u, 1},
+    {&ah_maskCamPosStart, (uint32_t)sizeof(ah_maskCamPosStart), 0u, 1},
+    {&ah_maskCamRotStart, (uint32_t)sizeof(ah_maskCamRotStart), 0u, 1},
+    {&ah_maskWarppadDelayFrames, (uint32_t)sizeof(ah_maskWarppadDelayFrames), 0u, 1},
+    {&ah_maskWarppadBoolInterrupt, (uint32_t)sizeof(ah_maskWarppadBoolInterrupt), 0u, 1},
+    {&ah_ptrPauseObject, (uint32_t)sizeof(ah_ptrPauseObject), 0u, 1},
+    {&ah_pauseObject, (uint32_t)sizeof(ah_pauseObject), NATIVE_OVERLAY_FOURCC('A', 'H', 'P', 'O'), 1},
+    {&ah_hintMenu_boolViewHint, (uint32_t)sizeof(ah_hintMenu_boolViewHint), 0u, 1},
+    {&ah_hintMenu_scrollIndex, (uint32_t)sizeof(ah_hintMenu_scrollIndex), 0u, 1},
+    {ah_audioBackup, (uint32_t)sizeof(ah_audioBackup), 0u, 1},
+    {&ah_maskSpawnFrame, (uint32_t)sizeof(ah_maskSpawnFrame), 0u, 1},
+    {&ah_mapPriorityArrowDrawn, (uint32_t)sizeof(ah_mapPriorityArrowDrawn), 0u, 1},
+};
+
+static struct NativeOverlayState s_ovr232State = {
+    s_ovr232MutableVars, (uint32_t)(sizeof(s_ovr232MutableVars) / sizeof(s_ovr232MutableVars[0])), NULL, 0, 0,
+};
+
+const struct NativeOverlayVar *OVR232_GetMutableVars(uint32_t *outCount)
+{
+	*outCount = s_ovr232State.count;
+	return s_ovr232State.vars;
+}
+
+void OVR232_ResetRuntimeState(void)
+{
+	NativeOverlay_ResetState(&s_ovr232State);
+}
+
+void OVR232_InitData(void)
+{
+	OVR232_ResetRuntimeState();
+}
+#endif

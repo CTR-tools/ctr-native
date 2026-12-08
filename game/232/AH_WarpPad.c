@@ -1,5 +1,40 @@
 #include <common.h>
 
+static SVec3 ah_lightDirGem[5] CTR_PSX_MATCH_SECTION(".data.ah_lightDirGem") = {
+    {0xA0A, 0xF5F6, 0x787}, {0xA0A, 0xF5F6, 0x787}, {0xA0A, 0xF5F6, 0x787}, {0xA0A, 0xF5F6, 0x787}, {0xA0A, 0xF5F6, 0x787}};
+static SVec3 ah_lightDirRelic[5] CTR_PSX_MATCH_SECTION(".data.ah_lightDirRelic") = {
+    {0x690, 0xD20, 0x690}, {0x690, 0xD20, 0x690}, {0x690, 0xD20, 0x690}, {0x690, 0xD20, 0x690}, {0x690, 0xD20, 0x690},
+};
+static SVec3 ah_lightDirToken[5] CTR_PSX_MATCH_SECTION(".data.ah_lightDirToken") = {
+    {0xF5F6, 0x787, 0xA0A}, {0xF5F6, 0x787, 0xA0A}, {0xF5F6, 0x787, 0xA0A}, {0xF5F6, 0x787, 0xA0A}, {0xF5F6, 0x787, 0xA0A},
+};
+static struct MenuRow ah_rowsTokenRelic[3] CTR_PSX_MATCH_SECTION(".data.ah_rowsTokenRelic") = {
+    {0x176, 0, 1, 0, 0}, // CTR CHALLENGE
+    {0xb8, 0, 1, 1, 1},  // RELIC RACE
+    {-1, 0, 0, 0, 0}     // NULL
+};
+struct RectMenu ah_menuTokenRelic CTR_PSX_MATCH_SECTION(".data.ah_menuTokenRelic") = {
+    .stringIndexTitle = LNG_CHOOSE_RACE_TYPE,
+    .posX_curr = 0x100,
+    .posY_curr = 0x6c,
+    .unk1 = 0,
+    .state = RECTMENU_STATE_CENTERED | MENU_CANT_GO_BACK,
+    .rows = &ah_rowsTokenRelic[0],
+    .funcPtr = AH_WarpPad_MenuProc,
+    .drawStyle = 4,
+};
+s16 ah_keysNeededByHub[5] CTR_PSX_MATCH_SECTION(".data.ah_warp_keys") = {2, 1, 2, 3, 4};
+s16 ah_warpNearestLevelID CTR_PSX_MATCH_SECTION(".data.ah_warp_keys") = -1;
+static int ah_battleCrystalEventTime[7] CTR_PSX_MATCH_SECTION(".data.ah_battleCrystalEventTime") = {
+    0x1c200, // NITRO_COURT
+    0x13ec0, // RAMPAGE_RUINS
+    0xe100,  // PARKING_LOT (null)
+    0x13740, // SKULL_ROCK
+    0xe100,  // THE_NORTH_BOWL (null)
+    0x12c00, // ROCKY_ROAD
+    0xe100,  // LAB_BASEMENT (null)
+};
+
 // NOTE(aalhendi): WarpPad level IDs come from "warppad#NN" instance names
 // and use retail adventure numbering, not the native LevelID enum.
 enum AdventureWarpPadID
@@ -362,10 +397,10 @@ void AH_WarpPad_ThTick(struct Thread *t)
 		// determined as near the same warppad in the last frame,
 		// then use this warppad as the "closest". Otherwise the
 		// game could run this for two warppads right next to each other
-		if ((AH_WARP_NEAREST_ID == -1) || (AH_WARP_NEAREST_ID == warppadObj->levelID))
+		if ((ah_warpNearestLevelID == -1) || (ah_warpNearestLevelID == warppadObj->levelID))
 		{
 			// saved as nearest warppad
-			AH_WARP_NEAREST_ID = warppadObj->levelID;
+			ah_warpNearestLevelID = warppadObj->levelID;
 			{
 				struct PushBuffer *pushBuffer = &GAME_TRACKER->pushBuffer[0];
 				if (warppadObj->levelID >= AH_WP_ID_FIRST_GEM_CUP)
@@ -403,7 +438,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 	// not near portal
 	else
 	{
-		AH_WARP_NEAREST_ID = -1;
+		ah_warpNearestLevelID = -1;
 	}
 
 	// if warppad is locked
@@ -628,7 +663,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 			}
 
 			g_loadingRemBitsConfig0 |= ADVENTURE_ARENA;
-			GAME_TRACKER->originalEventTime = AH_WARP_BATTLE_TIMES[warppadObj->levelID - AH_WP_ID_FIRST_BATTLE_TRACK];
+			GAME_TRACKER->originalEventTime = ah_battleCrystalEventTime[warppadObj->levelID - AH_WP_ID_FIRST_BATTLE_TRACK];
 			g_loadingAddBitsConfig0 |= CRYSTAL_CHALLENGE;
 			MainRaceTrack_RequestLoad(warppadObj->levelID);
 			goto WarpPad_AnimateOpen;
@@ -639,7 +674,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 		if (!(CHECK_ADV_BIT(advProgress.rewards, destination + ADV_REWARD_FIRST_TROPHY)))
 			goto WarpPad_DefaultEnter;
 		// Token/relic selection is unlocked by the hub's key requirement.
-		if (GAME_TRACKER->currAdvProfile.numKeys < AH_HUB_REQUIRED_KEYS[metaDataLEV[destination].hubID])
+		if (GAME_TRACKER->currAdvProfile.numKeys < ah_keysNeededByHub[metaDataLEV[destination].hubID])
 			goto WarpPad_OtherTrack;
 		if (warppadObj->framesWarping < AH_WP_WARP_LOAD_FRAMES)
 		{
@@ -651,9 +686,9 @@ void AH_WarpPad_ThTick(struct Thread *t)
 		{
 			if ((GAME_TRACKER->gameMode1 & ADVENTURE_ARENA) != 0)
 			{
-				AH_WARP_MENU.rowSelected = CHECK_ADV_BIT(advProgress.rewards, destination + ADV_REWARD_FIRST_CTR_TOKEN);
+				ah_menuTokenRelic.rowSelected = CHECK_ADV_BIT(advProgress.rewards, destination + ADV_REWARD_FIRST_CTR_TOKEN);
 
-				RECTMENU_Show(&AH_WARP_MENU);
+				RECTMENU_Show(&ah_menuTokenRelic);
 
 				// now opened
 				boolOpenTokenRelicMenu = 1;
@@ -661,7 +696,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 		}
 
 		// if opened, but not closed yet
-		if (!(s16)RECTMENU_BoolHidden(&AH_WARP_MENU))
+		if (!(s16)RECTMENU_BoolHidden(&ah_menuTokenRelic))
 		{
 			goto WarpPad_TrophyAnimateOnly;
 		}
@@ -762,7 +797,7 @@ WarpPad_AnimateOpen:
 			wispMaxHeight = AH_WP_WISP_FAR_MAX_HEIGHT;
 
 			// if close to this warppad
-			if (AH_WARP_NEAREST_ID != -1)
+			if (ah_warpNearestLevelID != -1)
 			{
 				wispMaxHeight = AH_WP_WISP_NEAR_MAX_HEIGHT;
 			}
@@ -1002,7 +1037,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 			// keys needed to unlock track again
 			unlockItem_modelID = STATIC_KEY;
 			unlockItem_numOwned = GAME_TRACKER->currAdvProfile.numKeys;
-			unlockItem_numNeeded = AH_HUB_REQUIRED_KEYS[metaDataLEV[warppadObj->levelID].hubID];
+			unlockItem_numNeeded = ah_keysNeededByHub[metaDataLEV[warppadObj->levelID].hubID];
 		}
 
 		// if trophy not owned
@@ -1107,9 +1142,9 @@ void AH_WarpPad_LInB(struct Instance *inst)
 				// Relic blue color
 				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->colorRGBA = INST_COLOR_SAPPHIRE_RELIC;
 
-				warppadObj->lightDirRelic.x = (AH_WARP_LIGHT_RELIC[0]).x;
-				warppadObj->lightDirRelic.y = (AH_WARP_LIGHT_RELIC[0]).y;
-				warppadObj->lightDirRelic.z = (AH_WARP_LIGHT_RELIC[0]).z;
+				warppadObj->lightDirRelic.x = (ah_lightDirRelic[0]).x;
+				warppadObj->lightDirRelic.y = (ah_lightDirRelic[0]).y;
+				warppadObj->lightDirRelic.z = (ah_lightDirRelic[0]).z;
 				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->flags |= USE_SPECULAR_LIGHT;
 			}
 
@@ -1120,9 +1155,9 @@ void AH_WarpPad_LInB(struct Instance *inst)
 				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->colorRGBA = INST_COLOR_KEY;
 
 				// store in Gem array (intended by ND, not a bug)
-				warppadObj->lightDirGem.x = (AH_WARP_LIGHT_GEM[0]).x;
-				warppadObj->lightDirGem.y = (AH_WARP_LIGHT_GEM[0]).y;
-				warppadObj->lightDirGem.z = (AH_WARP_LIGHT_GEM[0]).z;
+				warppadObj->lightDirGem.x = (ah_lightDirGem[0]).x;
+				warppadObj->lightDirGem.y = (ah_lightDirGem[0]).y;
+				warppadObj->lightDirGem.z = (ah_lightDirGem[0]).z;
 				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->flags |= USE_SPECULAR_LIGHT;
 			}
 
@@ -1132,9 +1167,9 @@ void AH_WarpPad_LInB(struct Instance *inst)
 				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->colorRGBA = INST_PackColorRGB(AdvCups[0].color[0], AdvCups[0].color[1], AdvCups[0].color[2]);
 
 				// store in Gem array
-				warppadObj->lightDirGem.x = (AH_WARP_LIGHT_GEM[0]).x;
-				warppadObj->lightDirGem.y = (AH_WARP_LIGHT_GEM[0]).y;
-				warppadObj->lightDirGem.z = (AH_WARP_LIGHT_GEM[0]).z;
+				warppadObj->lightDirGem.x = (ah_lightDirGem[0]).x;
+				warppadObj->lightDirGem.y = (ah_lightDirGem[0]).y;
+				warppadObj->lightDirGem.z = (ah_lightDirGem[0]).z;
 				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->flags |= USE_SPECULAR_LIGHT;
 			}
 
@@ -1147,9 +1182,9 @@ void AH_WarpPad_LInB(struct Instance *inst)
 				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->colorRGBA =
 				    INST_PackColorRGB(AdvCups[tokenGroupID].color[0], AdvCups[tokenGroupID].color[1], AdvCups[tokenGroupID].color[2]);
 
-				warppadObj->lightDirToken.x = (AH_WARP_LIGHT_TOKEN[tokenGroupID]).x;
-				warppadObj->lightDirToken.y = (AH_WARP_LIGHT_TOKEN[tokenGroupID]).y;
-				warppadObj->lightDirToken.z = (AH_WARP_LIGHT_TOKEN[tokenGroupID]).z;
+				warppadObj->lightDirToken.x = (ah_lightDirToken[tokenGroupID]).x;
+				warppadObj->lightDirToken.y = (ah_lightDirToken[tokenGroupID]).y;
+				warppadObj->lightDirToken.z = (ah_lightDirToken[tokenGroupID]).z;
 				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->flags |= USE_SPECULAR_LIGHT;
 			}
 		}
@@ -1362,9 +1397,9 @@ void AH_WarpPad_LInB(struct Instance *inst)
 						warppadObj->slots.visuals.prizes[i]->flags |= (DRAW_TRANSPARENT | USE_SPECULAR_LIGHT);
 					}
 					{
-						warppadObj->lightDirToken.x = AH_WARP_LIGHT_TOKEN[tokenIndex].x;
-						warppadObj->lightDirToken.y = AH_WARP_LIGHT_TOKEN[tokenIndex].y;
-						warppadObj->lightDirToken.z = AH_WARP_LIGHT_TOKEN[tokenIndex].z;
+						warppadObj->lightDirToken.x = ah_lightDirToken[tokenIndex].x;
+						warppadObj->lightDirToken.y = ah_lightDirToken[tokenIndex].y;
+						warppadObj->lightDirToken.z = ah_lightDirToken[tokenIndex].z;
 					}
 
 					warppadObj->slots.visuals.prizes[i]->scale.x = AH_WP_STANDARD_ITEM_SCALE;
@@ -1398,9 +1433,9 @@ void AH_WarpPad_LInB(struct Instance *inst)
 
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->flags |= USE_SPECULAR_LIGHT;
 
-			warppadObj->lightDirRelic.x = (AH_WARP_LIGHT_RELIC[0]).x;
-			warppadObj->lightDirRelic.y = (AH_WARP_LIGHT_RELIC[0]).y;
-			warppadObj->lightDirRelic.z = (AH_WARP_LIGHT_RELIC[0]).z;
+			warppadObj->lightDirRelic.x = (ah_lightDirRelic[0]).x;
+			warppadObj->lightDirRelic.y = (ah_lightDirRelic[0]).y;
+			warppadObj->lightDirRelic.z = (ah_lightDirRelic[0]).z;
 
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix = inst->matrix;
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[0] = inst->matrix.t[0];
@@ -1431,9 +1466,9 @@ void AH_WarpPad_LInB(struct Instance *inst)
 
 		warppadObj->slots.inst[WPIS_OPEN_PRIZE2]->flags |= (DRAW_TRANSPARENT | USE_SPECULAR_LIGHT);
 
-		warppadObj->lightDirToken.x = (AH_WARP_LIGHT_TOKEN[tokenGroupID]).x;
-		warppadObj->lightDirToken.y = (AH_WARP_LIGHT_TOKEN[tokenGroupID]).y;
-		warppadObj->lightDirToken.z = (AH_WARP_LIGHT_TOKEN[tokenGroupID]).z;
+		warppadObj->lightDirToken.x = (ah_lightDirToken[tokenGroupID]).x;
+		warppadObj->lightDirToken.y = (ah_lightDirToken[tokenGroupID]).y;
+		warppadObj->lightDirToken.z = (ah_lightDirToken[tokenGroupID]).z;
 
 		warppadObj->slots.inst[WPIS_OPEN_PRIZE2]->matrix = inst->matrix;
 		warppadObj->slots.inst[WPIS_OPEN_PRIZE2]->matrix.t[0] = inst->matrix.t[0];
@@ -1457,9 +1492,9 @@ void AH_WarpPad_LInB(struct Instance *inst)
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_RELIC], "prize2", t);
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->colorRGBA = INST_COLOR_SAPPHIRE_RELIC;
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->flags |= USE_SPECULAR_LIGHT;
-			warppadObj->lightDirRelic.x = AH_WARP_LIGHT_RELIC[0].x;
-			warppadObj->lightDirRelic.y = AH_WARP_LIGHT_RELIC[0].y;
-			warppadObj->lightDirRelic.z = AH_WARP_LIGHT_RELIC[0].z;
+			warppadObj->lightDirRelic.x = ah_lightDirRelic[0].x;
+			warppadObj->lightDirRelic.y = ah_lightDirRelic[0].y;
+			warppadObj->lightDirRelic.z = ah_lightDirRelic[0].z;
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix = inst->matrix;
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[0] = inst->matrix.t[0];
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[1] = inst->matrix.t[1] + AH_WP_FLOATING_OBJECT_HEIGHT;
@@ -1480,9 +1515,9 @@ void AH_WarpPad_LInB(struct Instance *inst)
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_TOKEN], "prize2", t);
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->colorRGBA = INST_PackColorRGB(AdvCups[4].color[0], AdvCups[4].color[1], AdvCups[4].color[2]);
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->flags |= USE_SPECULAR_LIGHT;
-			warppadObj->lightDirToken.x = AH_WARP_LIGHT_TOKEN[4].x;
-			warppadObj->lightDirToken.y = AH_WARP_LIGHT_TOKEN[4].y;
-			warppadObj->lightDirToken.z = AH_WARP_LIGHT_TOKEN[4].z;
+			warppadObj->lightDirToken.x = ah_lightDirToken[4].x;
+			warppadObj->lightDirToken.y = ah_lightDirToken[4].y;
+			warppadObj->lightDirToken.z = ah_lightDirToken[4].z;
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix = inst->matrix;
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[0] = inst->matrix.t[0];
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[1] = inst->matrix.t[1] + AH_WP_FLOATING_OBJECT_HEIGHT;
@@ -1507,9 +1542,9 @@ void AH_WarpPad_LInB(struct Instance *inst)
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->colorRGBA =
 			    INST_PackColorRGB(AdvCups[gemLevel].color[0], AdvCups[gemLevel].color[1], AdvCups[gemLevel].color[2]);
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->flags |= USE_SPECULAR_LIGHT;
-			warppadObj->lightDirGem.x = AH_WARP_LIGHT_GEM[gemLevel].x;
-			warppadObj->lightDirGem.y = AH_WARP_LIGHT_GEM[gemLevel].y;
-			warppadObj->lightDirGem.z = AH_WARP_LIGHT_GEM[gemLevel].z;
+			warppadObj->lightDirGem.x = ah_lightDirGem[gemLevel].x;
+			warppadObj->lightDirGem.y = ah_lightDirGem[gemLevel].y;
+			warppadObj->lightDirGem.z = ah_lightDirGem[gemLevel].z;
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix = inst->matrix;
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[0] = inst->matrix.t[0];
 			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[1] = inst->matrix.t[1] + AH_WP_FLOATING_OBJECT_HEIGHT;

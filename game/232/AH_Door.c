@@ -114,7 +114,7 @@ void AH_Door_ThTick(struct Thread *t)
 	}
 
 	if (GAME_TRACKER->levelID != N_SANITY_BEACH)
-		requiredCount = AH_HUB_REQUIRED_KEYS[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
+		requiredCount = ah_keysNeededByHub[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
 	else
 	{
 		requiredCount = 1;

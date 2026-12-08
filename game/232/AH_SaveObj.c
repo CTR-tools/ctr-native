@@ -1,5 +1,7 @@
 #include <common.h>
 
+static SVec3 ah_saveObjCameraOffset CTR_PSX_MATCH_SECTION(".data.ah_saveObjCameraOffset") = {0x800, 0, 0};
+
 void AH_SaveObj_ThDestroy(struct Thread *t)
 {
 	struct SaveObj *save = t->object;
@@ -141,9 +143,9 @@ void AH_SaveObj_ThTick(struct Thread *t)
 				               (s16)((int)saveInst->matrix.m[2][0] * AH_SAVEOBJ_CAMERA_FORWARD_OFFSET >> 7);
 
 				// desired transition rotation (x,y,z)
-				desiredRot.x = GAME_TRACKER->level1->ptrSpawnType2_PosRot->coords.posRot->rot.x + AH_SAVE_CAMERA_ROT.x;
-				desiredRot.y = GAME_TRACKER->level1->ptrSpawnType2_PosRot->coords.posRot->rot.y + AH_SAVE_CAMERA_ROT.y;
-				desiredRot.z = GAME_TRACKER->level1->ptrSpawnType2_PosRot->coords.posRot->rot.z + AH_SAVE_CAMERA_ROT.z;
+				desiredRot.x = GAME_TRACKER->level1->ptrSpawnType2_PosRot->coords.posRot->rot.x + ah_saveObjCameraOffset.x;
+				desiredRot.y = GAME_TRACKER->level1->ptrSpawnType2_PosRot->coords.posRot->rot.y + ah_saveObjCameraOffset.y;
+				desiredRot.z = GAME_TRACKER->level1->ptrSpawnType2_PosRot->coords.posRot->rot.z + ah_saveObjCameraOffset.z;
 
 				// VehBirth_NullThread is an empty function that does nothing
 				GAME_TRACKER->drivers[0]->instSelf->thread->funcThTick = VehBirth_NullThread;

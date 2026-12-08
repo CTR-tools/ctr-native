@@ -419,7 +419,7 @@ void MainFrame_GameLogic(struct GameTracker *frameTracker, struct GamepadSystem 
 			}
 			else
 			{
-				if (((ptrActiveMenu != &menuRacingWheelConfig) && (ptrActiveMenu != &D232.menuHintMenu) // in 232
+				if (((ptrActiveMenu != &menuRacingWheelConfig) && (ptrActiveMenu != &ah_menuHintMenu) // in 232
 				     ) &&
 				    ((AnyPlayerTap & BTN_START) != 0))
 				{
