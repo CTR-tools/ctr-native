@@ -125,6 +125,9 @@ A podium model has no role the patch names, so it joins the racer of its name as
 `models/podium.ctr`, assigned to every podium role, with the pose ID `NativeCharacterModel_MarkPodiumPose`
 stamps (a patch's own models carry none, which would make them racers).
 A name with no racing model is not a character.
+Portraits: the patch stores them in the CTV1 set just before its racer models, a pixel and a
+palette rectangle per racer; `TextureSources_StageIcon` writes `icon/pixels.bin` and `palette.bin`
+from the record at the racer's entry minus the set's entry minus one.
 Files are grouped by model name (first file wins per detail) into a staged folder
 package that goes through the folder-package path, so identity is
 `folder:<key>:<hash>` and the candidate has no source slot. The base starts from the

@@ -25,6 +25,7 @@ enum
 	TEXTURE_CLUT_Y_SHIFT = 6,
 	TEXTURE_BLOCK_LIMIT = 2048,
 	TEXTURE_MODEL_LIMIT = NATIVE_CHARACTER_MODEL_DETAILS,
+	TEXTURE_ICON_RECORDS = 2,
 	TEXTURE_NO_ENTRY = -1,
 };
 
@@ -612,6 +613,34 @@ static void CharacterImport_PackTextures(const struct NativeCharacterMetadata *m
 	free(plan);
 }
 
+/* A patch loads its portraits from the set just before its racer models: one pixel and one
+   palette rectangle per racer, in racer order. */
+static bool TextureSources_StageIcon(struct CharacterImportItem *item, const struct TextureSources *sources)
+{
+	const struct TextureSet *set = NULL;
+	for (size_t i = 0; i < sources->setCount; i++)
+	{
+		const struct TextureSet *candidate = &sources->sets[i];
+		if (candidate->entry < (unsigned int)item->entry && (set == NULL || candidate->entry > set->entry)) { set = candidate; }
+	}
+	if (set == NULL) { return false; }
+	size_t index = (size_t)item->entry - set->entry - 1;
+	unsigned int pixelRect[4], paletteRect[4];
+	const unsigned char *pixels, *palette;
+	if (index >= TextureSet_Count(set) / TEXTURE_ICON_RECORDS ||
+	    !TextureSet_Record(set, index * TEXTURE_ICON_RECORDS, pixelRect, &pixels) ||
+	    !TextureSet_Record(set, index * TEXTURE_ICON_RECORDS + 1, paletteRect, &palette) ||
+	    pixelRect[2] != NATIVE_CHARACTER_ICON_WIDTH / TEXTURE_TEXELS_PER_WORD || pixelRect[3] != NATIVE_CHARACTER_ICON_HEIGHT ||
+	    paletteRect[2] != CHARACTER_IMPORT_PALETTE_BYTES / 2 || paletteRect[3] != 1) { return false; }
+	struct NativeCharacterMetadata *entry = &item->candidate.metadata;
+	char directory[NATIVE_CHARACTER_PATH_BYTES];
+	return CharacterImport_Path(directory, entry->directory, "icon") && SDL_CreateDirectory(directory) &&
+	       CharacterImport_Path(entry->iconPixels, directory, "pixels.bin") && CharacterImport_Path(entry->iconClut, directory, "palette.bin") &&
+	       CharacterImport_Write(entry->iconPixels, NULL, 0, pixels, CHARACTER_IMPORT_ICON_BYTES) &&
+	       CharacterImport_Write(entry->iconClut, NULL, 0, palette, CHARACTER_IMPORT_PALETTE_BYTES) &&
+	       NativeCharacterLibrary_WriteImportManifest(entry);
+}
+
 enum ExpandedLngString NativeCharacterImport_CollectTextures(struct NativeCharacterImport *batch, const char *work, SDL_AtomicInt *cancel)
 {
 	if (batch == NULL) { return LNG_EXPANDED_PATCH_READ_PREPARED_FAILED; }
@@ -619,7 +648,8 @@ enum ExpandedLngString NativeCharacterImport_CollectTextures(struct NativeCharac
 	TextureSources_Open(&sources, work);
 	for (size_t i = 0; i < batch->count && !SDL_GetAtomicInt(cancel); i++)
 	{
-		const struct CharacterImportItem *item = &batch->items[i];
+		struct CharacterImportItem *item = &batch->items[i];
+		if (item->appended) { TextureSources_StageIcon(item, &sources); }
 		CharacterImport_PackTextures(&item->candidate.metadata, &sources, item->appended ? item->entry : TEXTURE_NO_ENTRY);
 	}
 	TextureSources_Free(&sources);

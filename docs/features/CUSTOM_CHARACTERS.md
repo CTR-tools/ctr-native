@@ -23,6 +23,8 @@ shared with track import. The importer finds the retail characters whose models 
 patch changed, with their changed portrait and voices:
 
 - Changed HI/MED/LOW models and changed podium poses are imported.
+- A character the patch appends to its disc brings its own portrait when the patch stores it as
+  a texture set before the racer models.
 - When the patch renames the character, **Name** and **Short name** start from its
   new English names; otherwise the name combines the patch filename and the
   original character.

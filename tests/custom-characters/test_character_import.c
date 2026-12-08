@@ -491,6 +491,28 @@ static void CharacterImportTest_Appended(const char *root)
 	               strstr(candidate->metadata.models[NATIVE_CHARACTER_MODEL_MED], "/models/med.ctr") != NULL &&
 	               strcmp(candidate->metadata.models[NATIVE_CHARACTER_MODEL_LOW], candidate->metadata.models[NATIVE_CHARACTER_MODEL_HI]) == 0,
 	               "details come from the header names and missing ones reuse the best model");
+	/* The set before the racer models holds a pixel and a palette rectangle per racer. */
+	enum { ICON_WORDS = 11, ICON_ROWS = 26, ICON_BYTES = ICON_WORDS * ICON_ROWS * 2, PALETTE_BYTES = 32, SET_HEADER = 8 + 2 * 16 };
+	unsigned char set[SET_HEADER + ICON_BYTES + PALETTE_BYTES] = {'C', 'T', 'V', '1', 2};
+	const unsigned int rects[2][6] = {{512, 0, ICON_WORDS, ICON_ROWS, SET_HEADER, ICON_BYTES}, {1008, 511, 16, 1, SET_HEADER + ICON_BYTES, PALETTE_BYTES}};
+	for (int i = 0; i < 2; i++)
+	{
+		unsigned char *record = set + 8 + i * 16;
+		for (int field = 0; field < 6; field++)
+		{
+			unsigned int width = field < 4 ? 2 : 4;
+			unsigned int offset = field < 4 ? field * 2 : 8 + (field - 4) * 4;
+			for (unsigned int byte = 0; byte < width; byte++) { record[offset + byte] = (unsigned char)(rects[i][field] >> (8 * byte)); }
+		}
+	}
+	memset(set + SET_HEADER, 0x5a, ICON_BYTES);
+	CharacterImport_Path(path, work, "appended-textures");
+	SDL_CreateDirectory(path);
+	CharacterImport_Path(path, work, "appended-textures/0607.ctv");
+	CtrTest_WriteFile(path, set, sizeof(set));
+	CTR_TEST_CHECK(NativeCharacterImport_CollectTextures(batch, work, &cancel) == LNG_TRACK_RESULT_OK && candidate != NULL &&
+	               strstr(candidate->metadata.iconPixels, "/icon/pixels.bin") != NULL,
+	               "a racer takes its portrait from the texture set before the racer models");
 	NativeCharacterImport_Destroy(batch);
 	SDL_AtomicInt stop = {1};
 	batch = NativeCharacterImport_Create(TestRetailSource);

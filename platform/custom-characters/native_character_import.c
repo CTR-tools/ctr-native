@@ -28,8 +28,9 @@ struct NativeCharacterImport
 	struct CharacterImportItem items[];
 };
 
-/* 64-bit FNV-1a, for package identities and retail model fingerprints. */
 static const char CHARACTER_IMPORT_PODIUM_FILE[] = "podium.ctr";
+
+/* 64-bit FNV-1a, for package identities and retail model fingerprints. */
 static const uint64_t CHARACTER_IMPORT_HASH_SEED = UINT64_C(14695981039346656037);
 
 static uint64_t CharacterImport_HashByte(uint64_t hash, unsigned int byte)
@@ -759,6 +760,19 @@ static bool CharacterImport_GroupRaces(const struct CharacterImportAppendedFiles
 	return false;
 }
 
+/* Disc entry of a group's first racing model; its podium pose may precede it. */
+static int CharacterImport_GroupEntry(const struct CharacterImportAppendedFiles *files, size_t first)
+{
+	for (size_t i = first; i < files->count; i++)
+	{
+		if (strcmp(files->models[i].name, files->models[first].name) == 0 && files->models[i].detail < NATIVE_CHARACTER_RACER_DETAILS)
+		{
+			return (int)files->models[i].entry;
+		}
+	}
+	return (int)files->models[first].entry;
+}
+
 /* A patch's podium model has no role the patch names, so it is staged as
    models/podium.ctr and assigned to every podium role by default. */
 static bool CharacterImport_StagePose(const char *source, const char *models)
@@ -833,7 +847,7 @@ enum ExpandedLngString NativeCharacterImport_DiscoverAppended(struct NativeChara
 			if (batch->count > added)
 			{
 				batch->items[added].appended = true;
-				batch->items[added].entry = (int)model->entry;
+				batch->items[added].entry = CharacterImport_GroupEntry(files, i);
 			}
 			/* A group that is not a loadable package is not a character. */
 			if (error == LNG_EXPANDED_IMPORT_MISSING_FILES || error == LNG_EXPANDED_IMPORT_INVALID_FILES ||
