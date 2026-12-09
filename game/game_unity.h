@@ -74,6 +74,7 @@
 #include "adventure-rules/AdventureRetailBits.c"
 #include "adventure-rules/AdventureSave.c"
 #include "adventure-rules/AdventureSession.c"
+#include "adventure-rules/AdventureSlots.c"
 #include "GAMEPROG.c"
 
 #include "GhostReplay.c"

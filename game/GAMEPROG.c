@@ -1,5 +1,6 @@
 #include <common.h>
 #include <game/adventure-rules/AdventureSession.h>
+#include <game/adventure-rules/AdventureSlots.h>
 #include <game/custom-characters/character_adventure.h>
 #include <game/custom-characters/character_records.h>
 #include <platform/custom-tracks/native_track_library.h>
@@ -404,6 +405,7 @@ void GAMEPROG_InitFullMemcard(struct MemcardData *mcd)
 	// clear, this port's extension included
 	memset(mcd, 0, sizeof(struct MemcardData));
 	CustomCharacter_ResetAdventureCard();
+	AdventureSlots_ResetCard();
 	memset(sdata->customRecordIdentitiesSaved, 0, sizeof(sdata->customRecordIdentitiesSaved));
 	GAMEPROG_NewProfile_OutsideAdv(save);
 	i = 0;
@@ -429,6 +431,7 @@ void GAMEPROG_NewProfile_InsideAdv(struct AdvProgress *adv)
 	if (adv == &sdata->advProgress)
 	{
 		CustomCharacter_ResetAdventure();
+		AdventureSession_EndCustom();
 	}
 	// clear
 	memset(adv, 0x0, sizeof(struct AdvProgress));

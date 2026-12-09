@@ -29,6 +29,8 @@ int NativeTrackRecords_LoadCurrent(enum NativeTrackRecordKind kind, const struct
 int NativeTrackRecords_SaveCurrent(enum NativeTrackRecordKind kind, const struct NativeTrackMetadata *track, const struct NativeTrackRecordKey *key, const void *data, size_t size)
 { (void)kind; (void)track; (void)key; (void)data; (void)size; return 0; }
 // These saves are retail adventures.
+void AdventureSlots_ResetCard(void) {}
+void AdventureSession_EndCustom(void) {}
 int AdventureSession_CompletionPercent(const u32 *rewards) { (void)rewards; return 0; }
 void Platform_LogWarn(const char *fmt, ...) { (void)fmt; }
 

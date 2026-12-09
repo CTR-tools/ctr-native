@@ -1,5 +1,6 @@
 #include <common.h>
 #include <platform/native_memcard.h>
+#include <game/adventure-rules/AdventureSlots.h>
 
 static u8 s_memcardNativeInfoSeen[2];
 
@@ -79,6 +80,62 @@ static void MEMCARD_NativeLoadCharacters(const char *name, int dataOffset)
 	{
 		memcpy(sdata->customCharacterAdventureSaved, legacy.slots, sizeof(legacy.slots));
 	}
+}
+
+// After the character trailer, the custom adventure each profile slot keeps beside it. A
+// slot that is not custom is stored as an empty entry, and a file without this trailer
+// (an older build wrote it) leaves every slot retail.
+static const u8 s_memcardAdventureTag[8] = {'C', 'T', 'R', 'A', 'D', 'V', 'R', 1};
+
+struct NativeMemcardAdventureSlot
+{
+	u8 custom;
+	u8 record[ADV_SAVE_ENCODED_SIZE];
+};
+
+struct NativeMemcardAdventureTrailer
+{
+	u8 tag[8];
+	struct NativeMemcardAdventureSlot slots[MEMCARD_ADV_PROFILE_COUNT];
+	u8 checksum[MEMCARD_FILE_CHECKSUM_SIZE];
+};
+
+static void MEMCARD_NativeLoadAdventures(const char *name, int dataOffset)
+{
+	struct NativeMemcardAdventureTrailer trailer;
+	AdventureSlots_ResetCard();
+	if (NativeMemcard_ReadSaveData(name, (u8 *)&trailer, sizeof(trailer), dataOffset) != NATIVE_MEMCARD_OK ||
+	    memcmp(trailer.tag, s_memcardAdventureTag, sizeof(trailer.tag)) != 0)
+	{
+		return;
+	}
+	u32 crc = 0;
+	for (size_t byte = 0; byte < sizeof(trailer); byte++) { crc = MEMCARD_CRC16(crc, ((const u8 *)&trailer)[byte]); }
+	if (crc != 0) { return; }
+	for (int slot = 0; slot < MEMCARD_ADV_PROFILE_COUNT; slot++)
+	{
+		struct AdventureSaveRecord record;
+		if (trailer.slots[slot].custom == 1 && AdventureSave_Decode(&record, trailer.slots[slot].record))
+		{
+			AdventureSlots_SetRecord(slot, &record);
+		}
+	}
+}
+
+static void MEMCARD_NativeFillAdventures(struct NativeMemcardAdventureTrailer *trailer)
+{
+	memset(trailer, 0, sizeof(*trailer));
+	memcpy(trailer->tag, s_memcardAdventureTag, sizeof(trailer->tag));
+	for (int slot = 0; slot < MEMCARD_ADV_PROFILE_COUNT; slot++)
+	{
+		struct AdventureSaveRecord record;
+		trailer->slots[slot].custom = AdventureSlots_Record(slot, &record);
+		if (trailer->slots[slot].custom)
+		{
+			AdventureSave_Encode(&record, trailer->slots[slot].record);
+		}
+	}
+	MEMCARD_ChecksumSave((u8 *)trailer, sizeof(*trailer));
 }
 
 static bool MEMCARD_NativeIsMainProfile(const u8 *bytes, int size)
@@ -248,6 +305,7 @@ s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int memcardFileSize, u
 	if (MEMCARD_NativeIsMainProfile(ptrMemcard, memcardFileSize))
 	{
 		MEMCARD_NativeLoadCharacters(nativeName, 0x100 + memcardFileSize);
+		MEMCARD_NativeLoadAdventures(nativeName, 0x100 + memcardFileSize + (int)sizeof(struct NativeMemcardCharacterTrailer));
 	}
 	return MC_RETURN_IOE;
 }
@@ -262,7 +320,7 @@ s32 MEMCARD_Save(int slotIdx, char *name, char *icon, u8 *ptrMemcard, int memcar
 
 	u8 *cardIcon = MEMCARD_NativePrepareIcon(icon, memcardFileSize, saveFlags);
 	MEMCARD_StringSet(nativeName, slotIdx, name);
-	u8 extended[MEMCARD_FILE_DATA_SIZE + sizeof(struct NativeMemcardCharacterTrailer)];
+	u8 extended[MEMCARD_FILE_DATA_SIZE + sizeof(struct NativeMemcardCharacterTrailer) + sizeof(struct NativeMemcardAdventureTrailer)];
 	const u8 *bytes = ptrMemcard;
 	int byteCount = memcardFileSize;
 	if (MEMCARD_NativeIsMainProfile(ptrMemcard, memcardFileSize))
@@ -274,8 +332,11 @@ s32 MEMCARD_Save(int slotIdx, char *name, char *icon, u8 *ptrMemcard, int memcar
 		MEMCARD_ChecksumSave((u8 *)&trailer, sizeof(trailer));
 		memcpy(extended, ptrMemcard, memcardFileSize);
 		memcpy(extended + memcardFileSize, &trailer, sizeof(trailer));
+		struct NativeMemcardAdventureTrailer adventures;
+		MEMCARD_NativeFillAdventures(&adventures);
+		memcpy(extended + memcardFileSize + sizeof(trailer), &adventures, sizeof(adventures));
 		bytes = extended;
-		byteCount = sizeof(extended);
+		byteCount = memcardFileSize + (int)sizeof(trailer) + (int)sizeof(adventures);
 	}
 	enum NativeMemcardResult nativeResult = NativeMemcard_WriteSaveData(nativeName, cardIcon, sdata->memcardIconSize, bytes, byteCount);
 	if (nativeResult == NATIVE_MEMCARD_OPEN_FAILED)

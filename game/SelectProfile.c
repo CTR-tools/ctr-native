@@ -1,6 +1,7 @@
 #include <common.h>
 #include <chaos/chaos_save.h>
 #include <adventure_difficulty_save.h>
+#include <game/adventure-rules/AdventureSlots.h>
 #include <game/custom-characters/character_adventure.h>
 #include <game/custom-characters/character_records.h>
 #include <character_icon.h>
@@ -963,6 +964,7 @@ static void SelectProfile_LoadAdvProfile(int slot)
 	data.characterIDs[0] = sdata->advProgress.characterID;
 	SelectProfile_ApplyAdvMultiplayerCharacter();
 	CustomCharacter_LoadAdventure(slot);
+	AdventureSlots_Load(slot);
 	memmove(gGT->prevNameEntered, sdata->advProgress.name, sizeof(gGT->prevNameEntered));
 }
 
@@ -975,6 +977,7 @@ static void SelectProfile_SaveAdvProfile(int slot)
 	memcard->advProgress[slot] = sdata->advProgress;
 	SelectProfile_SaveAdvMultiplayer(slot);
 	CustomCharacter_SaveAdventure(slot);
+	AdventureSlots_Save(slot);
 	SelectProfile_SaveChaosSettings(slot);
 	SelectProfile_MemcardData()->extension.difficulty[slot] = AdvDifficultySave_Encode(sdata->advDifficulty);
 	MEMCARD_SetIcon(0);
@@ -1396,6 +1399,7 @@ static int SelectProfile_HandleSelection(struct RectMenu *menu, int rowCount)
 		GAMEPROG_NewProfile_InsideAdv(&SelectProfile_MemcardProfile()->advProgress[menu->rowSelected]);
 		SelectProfile_ClearAdvMultiplayer(menu->rowSelected);
 		CustomCharacter_ClearAdventureSlot(menu->rowSelected);
+		AdventureSlots_Clear(menu->rowSelected);
 		SelectProfile_ClearChaosSettings(menu->rowSelected);
 		SelectProfile_MemcardData()->extension.difficulty[menu->rowSelected] = DIFFICULTY_NORMAL;
 		MEMCARD_SetIcon(0);

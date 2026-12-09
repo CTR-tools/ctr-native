@@ -13,6 +13,7 @@ struct OverlayDATA_232 D232;
 #include <game/adventure-rules/AdventureRetailBits.c>
 #include <game/adventure-rules/AdventureSave.c>
 #include <game/adventure-rules/AdventureSession.c>
+#include <game/adventure-rules/AdventureSlots.c>
 
 static bool BossGarageOpen(int hubLevel)
 {
@@ -168,6 +169,22 @@ int main(void)
 	AdventureSession_ResumeCustom(&custom, &saved);
 	CTR_TEST_CHECK(AdventureSession_Won(trophy), "a resumed adventure has what it had collected");
 	AdventureSession_EndCustom();
+
+	CTR_TEST_SECTION("Profile slots");
+	AdventureSlots_ResetCard();
+	struct AdventureSaveRecord slotRecord;
+	AdventureSlots_Save(1);
+	CTR_TEST_CHECK(!AdventureSlots_Record(1, &slotRecord), "saving a retail adventure stores no custom record");
+	AdventureSession_BeginCustom(&custom, "0123456789abcdef0123456789abcdef", 77);
+	AdventureSlots_Save(2);
+	CTR_TEST_CHECK(AdventureSlots_Record(2, &slotRecord) && slotRecord.rulesDigest == 77, "saving a custom adventure stores its record");
+	AdventureSlots_Clear(2);
+	CTR_TEST_CHECK(!AdventureSlots_Record(2, &slotRecord), "clearing a slot returns it to retail");
+	AdventureSlots_Save(2);
+	CTR_TEST_CHECK(!AdventureSlots_Load(2), "a custom slot cannot load until its rules can be provided");
+	CTR_TEST_CHECK(AdventureSlots_Load(1), "a retail slot loads");
+	CTR_TEST_CHECK(AdventureSession_Rules()->events[customRelic].enabled, "loading a retail slot leaves the retail rules active");
+	CTR_TEST_CHECK(!AdventureSlots_Load(MEMCARD_ADV_PROFILE_COUNT), "a slot out of range is refused");
 
 	return CtrTest_Summary();
 }
