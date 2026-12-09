@@ -153,3 +153,22 @@ int AdventureSession_BossEvent(int hubLevel)
 {
 	return AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_BOSS, AdventureRules_HubOfLevel(hubLevel), ADV_RULES_OXIDE_PORTAL);
 }
+
+int AdventureSession_RelicBest(int level)
+{
+	int event = AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, level);
+	for (int grade = ADV_RELIC_PLATINUM; grade >= ADV_RELIC_SAPPHIRE; grade--)
+	{
+		if (event >= 0 && AdventureProgress_IsGranted(AdventureSession_Progress(), event, grade))
+		{
+			return grade;
+		}
+	}
+	return -1;
+}
+
+int AdventureSession_RelicNext(int level)
+{
+	int best = AdventureSession_RelicBest(level);
+	return best >= ADV_RELIC_PLATINUM ? ADV_RELIC_PLATINUM : best + 1;
+}

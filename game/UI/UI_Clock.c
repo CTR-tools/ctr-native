@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <extended_lap_times.h>
 #include <widescreen.h>
 
@@ -433,60 +434,15 @@ void UI_DrawRaceClock(s16 labelPosX, s16 labelPosY, u32 flags, struct Driver *dr
 		return;
 	}
 
-	u32 *rewardsSet = sdata->advProgress.rewards;
-
-	// If did not unlock relic, draw NEXT goal
-	if ((gGT->gameModeEnd & NEW_RELIC) == 0)
+	// The relic just won, or else the one still to win.
+	int grade = (gGT->gameModeEnd & NEW_RELIC) == 0 ? AdventureSession_RelicNext(gGT->levelID) : AdventureSession_RelicBest(gGT->levelID);
+	if (grade < ADV_RELIC_SAPPHIRE)
 	{
-		// if you have gold or platinum, draw platinum
-		if (CHECK_ADV_BIT(rewardsSet, gGT->levelID + ADV_REWARD_FIRST_PLATINUM_RELIC) || CHECK_ADV_BIT(rewardsSet, gGT->levelID + ADV_REWARD_FIRST_GOLD_RELIC))
-		{
-		DrawPlatinum:
-			lngIndex = LNG_PLATINUM;
-			lapOrRelicColor = SILVER;
-			goto LAB_8004f378;
-		}
-
-		// If you have not unlocked Gold or Plat relic on this track
-
-		// if no blue relic, draw blue,
-		// if owned blue relic, draw gold
-		lapIndex = CHECK_ADV_BIT(rewardsSet, gGT->levelID + ADV_REWARD_FIRST_SAPPHIRE_RELIC);
+		grade = ADV_RELIC_SAPPHIRE;
 	}
+	lngIndex = labels[grade];
+	lapOrRelicColor = colors[grade];
 
-	// Draw (blue,gold,plat) based on which you have unlocked
-	else
-	{
-		// if owned plat, draw plat
-		if (CHECK_ADV_BIT(rewardsSet, gGT->levelID + ADV_REWARD_FIRST_PLATINUM_RELIC))
-		{
-			goto DrawPlatinum;
-		}
-
-		// if own gold, draw gold,
-		// if own blue, draw blue
-		lapIndex = CHECK_ADV_BIT(rewardsSet, gGT->levelID + ADV_REWARD_FIRST_GOLD_RELIC);
-	}
-
-	if ((lapIndex & 1) == 0)
-	{
-		// SAPPHIRE
-		lngIndex = LNG_SAPPHIRE;
-
-		// blue color
-		lapOrRelicColor = TROPY_LIGHT_BLUE;
-	}
-
-	else
-	{
-		// GOLD
-		lngIndex = LNG_GOLD;
-
-		// yellow color
-		lapOrRelicColor = PAPU_YELLOW;
-	}
-
-LAB_8004f378:
 	fontType = FONT_BIG;
 	lapOrRelicColor = lapOrRelicColor | JUSTIFY_RIGHT;
 	relicLabelY = textPosY - UI_RACE_CLOCK_RELIC_RESULTS_Y_OFFSET;

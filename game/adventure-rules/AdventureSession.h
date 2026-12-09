@@ -49,4 +49,8 @@ bool AdventureSession_DoorRequirementMet(int door);
 bool AdventureSession_DoorUnlockProgress(int door, struct AdventureUnlockProgress *result);
 void AdventureSession_OpenDoor(int door);
 
+// The best relic grade owned on a track, or -1, and the grade its next relic would be.
+int AdventureSession_RelicBest(int level);
+int AdventureSession_RelicNext(int level);
+
 #endif

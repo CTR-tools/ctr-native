@@ -62,5 +62,27 @@ int main(void)
 	CTR_TEST_CHECK_EQ(AdventureSession_RaceDestination(SKULL_ROCK), SKULL_ROCK, "a pad without a race event plays the track of its number");
 	s_retailRules.events[AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, CRASH_COVE)].level = ROO_TUBES;
 	CTR_TEST_CHECK_EQ(AdventureSession_RaceDestination(CRASH_COVE), ROO_TUBES, "a reassigned destination is read from the event");
+	CTR_TEST_SECTION("Relic grades");
+	int gradeMismatches = 0;
+	for (int combo = 0; combo < 8; combo++)
+	{
+		memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
+		bool sapphire = combo & 1;
+		bool gold = combo & 2;
+		bool platinum = combo & 4;
+		for (int i = 0; i < ADV_REWARD_RELIC_TRACK_COUNT; i++)
+		{
+			if (sapphire) { UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_SAPPHIRE_RELIC + i); }
+			if (gold) { UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_GOLD_RELIC + i); }
+			if (platinum) { UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_PLATINUM_RELIC + i); }
+		}
+		// What the clock and the HUD worked out from the bits.
+		int legacyNext = gold || platinum ? ADV_RELIC_PLATINUM : (sapphire ? ADV_RELIC_GOLD : ADV_RELIC_SAPPHIRE);
+		int legacyBest = platinum ? ADV_RELIC_PLATINUM : (gold ? ADV_RELIC_GOLD : (sapphire ? ADV_RELIC_SAPPHIRE : -1));
+		gradeMismatches += AdventureSession_RelicNext(CRASH_COVE) != legacyNext;
+		gradeMismatches += AdventureSession_RelicBest(CRASH_COVE) != legacyBest;
+	}
+	CTR_TEST_CHECK_EQ(gradeMismatches, 0, "relic grades follow the owned relic bits as the clock and HUD did");
+
 	return CtrTest_Summary();
 }
