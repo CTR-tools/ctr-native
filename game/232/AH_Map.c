@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <character_icon.h>
 #include <widescreen.h>
 
@@ -407,6 +408,26 @@ void AH_Map_HubArrowOuter(struct UIMap *map, s32 arrowIndex, s32 inputX, s32 inp
 	}
 }
 
+// Whether the door a route marker stands for is still locked: the markers name the keys
+// that route asks for, and the two-key one leads out of the beach or the ruins.
+static s16 AH_Map_RouteLocked(s16 iconType)
+{
+	int door = -1;
+	if (iconType == AH_HUB_ITEM_ROUTE_KEY3)
+	{
+		door = ADV_DOOR_GLACIER_PARK_TO_CITADEL_CITY;
+	}
+	else if (iconType == AH_HUB_ITEM_ROUTE_KEY2)
+	{
+		door = GAME_TRACKER->levelID == N_SANITY_BEACH ? ADV_DOOR_BEACH_TO_GLACIER_PARK : ADV_DOOR_LOST_RUINS_TO_GLACIER_PARK;
+	}
+	else if (GAME_TRACKER->levelID == N_SANITY_BEACH)
+	{
+		door = ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY;
+	}
+	return door >= 0 && !AdventureSession_DoorRequirementMet(door);
+}
+
 void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 {
 	struct HubItem *item = AH_MAP_HUB_ITEMS[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
@@ -418,8 +439,6 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 		{
 			s16 bossState = AH_MAP_BOSS_ITEM_NONE;
 			s16 routeLockState = -1;
-			b32 open = true;
-			s16 i;
 
 			switch (item->iconType)
 			{
@@ -432,15 +451,9 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 				break;
 			}
 			case AH_HUB_ITEM_ROUTE_KEY3:
-				routeLockState = GAME_TRACKER->currAdvProfile.numKeys < 3;
-				break;
 			case AH_HUB_ITEM_ROUTE_KEY2:
-				routeLockState = GAME_TRACKER->currAdvProfile.numKeys < 2;
-				break;
 			case AH_HUB_ITEM_ROUTE_KEY1_IF_BEACH:
-				routeLockState = 0;
-				if (GAME_TRACKER->levelID == N_SANITY_BEACH)
-					routeLockState = GAME_TRACKER->currAdvProfile.numKeys < 1;
+				routeLockState = AH_Map_RouteLocked(item->iconType);
 				break;
 			case AH_HUB_ITEM_ROUTE_OPEN_B:
 				routeLockState = 0;
@@ -452,44 +465,16 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 			case AH_HUB_ITEM_PAPU_PAPU_GARAGE:
 			case AH_HUB_ITEM_KOMODO_JOE_GARAGE:
 			case AH_HUB_ITEM_PINSTRIPE_GARAGE:
+			case AH_HUB_ITEM_OXIDE_WARPPAD:
 			{
-				s32 base = (GAME_TRACKER->levelID - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
-				for (i = 0; i < AH_HUB_TRACK_COUNT; i++)
+				int boss = AdventureSession_BossEvent(GAME_TRACKER->levelID);
+				bossState = AH_MAP_BOSS_ITEM_LOCKED;
+				if (AdventureSession_Met(boss))
 				{
-					if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, *(s16 *)((u8 *)AH_HUB_TRACK_IDS + base + i * sizeof(s16)) + ADV_REWARD_FIRST_TROPHY))
-					{
-						open = false;
-						break;
-					}
+					bossState = AdventureSession_Won(boss) ? AH_MAP_BOSS_ITEM_COMPLETE : AH_MAP_BOSS_ITEM_OPEN;
 				}
-				if ((s16)open)
-				{
-					bossState = AH_MAP_BOSS_ITEM_OPEN;
-					if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_BOSS_KEY - N_SANITY_BEACH))
-						bossState = AH_MAP_BOSS_ITEM_COMPLETE;
-				}
-				else
-					bossState = AH_MAP_BOSS_ITEM_LOCKED;
 				break;
 			}
-			case AH_HUB_ITEM_OXIDE_WARPPAD:
-				for (i = 0; i < AH_BOSS_KEY_COUNT; i++)
-				{
-					if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
-					{
-						open = false;
-						break;
-					}
-				}
-				if ((s16)open)
-				{
-					bossState = AH_MAP_BOSS_ITEM_OPEN;
-					if (GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_BEAT_OXIDE_FIRST_BOSS_MASK)
-						bossState = AH_MAP_BOSS_ITEM_COMPLETE;
-				}
-				else
-					bossState = AH_MAP_BOSS_ITEM_LOCKED;
-				break;
 			}
 
 			if (routeLockState >= 0)

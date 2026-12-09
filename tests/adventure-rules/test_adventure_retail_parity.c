@@ -121,6 +121,11 @@ int main(void)
 			                                                 AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL));
 			mismatches += legacy != modern;
 			openCases += legacy;
+			// The map also shows whether the boss was beaten: the hub's key bit, or Oxide's first win.
+			int boss = AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL);
+			bool legacyBeaten = CHECK_ADV_BIT(rewards, hub == ADV_HUB_GEM_STONE_VALLEY ? ADV_REWARD_BEAT_OXIDE_FIRST_BOSS
+			                                                                            : ADV_REWARD_BOSS_KEY_HUB_ID_BASE + hub);
+			mismatches += legacyBeaten != AdventureProgress_IsGranted(&progress, boss, 0);
 		}
 	}
 	CTR_TEST_CHECK_EQ(mismatches, 0, "the rules open each boss garage exactly when the legacy check did");
