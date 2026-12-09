@@ -1,0 +1,73 @@
+#include "AdventureSession.h"
+
+#include "AdventureRetailBits.h"
+#include "AdventureValidation.h"
+
+#include <ovr_232.h>
+#include <string.h>
+
+// Retail: rules built once from the game's own tables, progress read from the slot's reward bits.
+static struct AdventureRules s_retailRules;
+static bool s_retailRulesReady;
+static struct AdventureProgress s_retailProgress;
+static u32 s_retailProgressBits[ADV_PROGRESS_WORD_COUNT];
+static bool s_retailProgressReady;
+
+static const struct AdventureRules *AdventureSession_RetailRules(void)
+{
+	if (!s_retailRulesReady)
+	{
+		s16 tokenColors[ADV_RULES_RETAIL_LEVEL_COUNT];
+		s16 trophiesToOpen[ADV_RULES_RETAIL_LEVEL_COUNT];
+		for (int level = 0; level < ADV_RULES_RETAIL_LEVEL_COUNT; level++)
+		{
+			tokenColors[level] = data.metaDataLEV[level].ctrTokenGroupID;
+			trophiesToOpen[level] = data.metaDataLEV[level].numTrophiesToOpen;
+		}
+		const struct AdventureRetailSource source = {
+		    .hubTrackIDs = data.advHubTrackIDs,
+		    .tokenColorByLevel = tokenColors,
+		    .trophiesToOpenByLevel = trophiesToOpen,
+		    .keysNeededByHubID = D232.keysNeededByHub,
+		    .arenaLevels = {[ADV_HUB_N_SANITY_BEACH] = SKULL_ROCK,
+		                    [ADV_HUB_THE_LOST_RUINS] = RAMPAGE_RUINS,
+		                    [ADV_HUB_GLACIER_PARK] = ROCKY_ROAD,
+		                    [ADV_HUB_CITADEL_CITY] = NITRO_COURT},
+		    .relicOnlyLevels = {SLIDE_COLISEUM, TURBO_TRACK},
+		};
+		AdventureRules_InitRetail(&s_retailRules, &source);
+		s_retailRulesReady = true;
+	}
+	return &s_retailRules;
+}
+
+// Rebuilt only when the reward bits differ from the ones it was read from, so
+// no write to them needs to announce itself.
+static const struct AdventureProgress *AdventureSession_RetailProgress(void)
+{
+	const u32 *rewards = GAME_ADV_PROGRESS.rewards;
+	if (!s_retailProgressReady || memcmp(s_retailProgressBits, rewards, sizeof(s_retailProgressBits)) != 0)
+	{
+		AdventureRetailBits_ReadProgress(rewards, AdventureSession_RetailRules(), &s_retailProgress);
+		memcpy(s_retailProgressBits, rewards, sizeof(s_retailProgressBits));
+		s_retailProgressReady = true;
+	}
+	return &s_retailProgress;
+}
+
+// Every slot plays the retail rules until a slot can carry a profile of its own.
+const struct AdventureRules *AdventureSession_Rules(void)
+{
+	return AdventureSession_RetailRules();
+}
+
+const struct AdventureProgress *AdventureSession_Progress(void)
+{
+	return AdventureSession_RetailProgress();
+}
+
+bool AdventureSession_RequirementMet(int kind, int hub, int portal)
+{
+	const struct AdventureRules *rules = AdventureSession_Rules();
+	return AdventureValidation_RequirementMet(rules, AdventureSession_Progress(), AdventureRules_FindEvent(rules, kind, hub, portal));
+}

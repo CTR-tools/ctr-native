@@ -1,0 +1,54 @@
+#include <shared/ctr_test.h>
+#include <string.h>
+#include "retail_fixture.h"
+#include <ovr_232.h>
+
+struct sData sdata_static;
+struct Data data;
+struct OverlayDATA_232 D232;
+
+#include <game/adventure-rules/AdventureRules.c>
+#include <game/adventure-rules/AdventureProgress.c>
+#include <game/adventure-rules/AdventureValidation.c>
+#include <game/adventure-rules/AdventureRetailBits.c>
+#include <game/adventure-rules/AdventureSession.c>
+
+static bool BossGarageOpen(int hubLevel)
+{
+	return AdventureSession_RequirementMet(ADV_EVENT_BOSS, hubLevel - GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL);
+}
+
+int main(void)
+{
+	struct RetailFixture retail;
+	RetailFixture_Init(&retail);
+	for (int level = 0; level < ADV_RULES_RETAIL_LEVEL_COUNT; level++)
+	{
+		data.metaDataLEV[level].ctrTokenGroupID = retail.colors[level];
+		data.metaDataLEV[level].numTrophiesToOpen = retail.trophiesToOpen[level];
+	}
+	memcpy(data.advHubTrackIDs, retail.hubTracks, sizeof(retail.hubTracks));
+	memcpy(D232.keysNeededByHub, retail.keysNeeded, sizeof(retail.keysNeeded));
+
+	CTR_TEST_SECTION("Session follows the slot's reward bits");
+	CTR_TEST_CHECK(!BossGarageOpen(N_SANITY_BEACH), "a new slot has every boss garage closed");
+	for (int i = 0; i < ADV_RULES_HUB_PORTAL_COUNT; i++)
+	{
+		UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_TROPHY + retail.hubTracks[i]);
+		CTR_TEST_CHECK(BossGarageOpen(N_SANITY_BEACH) == (i == ADV_RULES_HUB_PORTAL_COUNT - 1),
+		               "the beach garage opens with its fourth trophy and not before");
+	}
+	CTR_TEST_CHECK(!BossGarageOpen(THE_LOST_RUINS), "other hubs stay closed");
+	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
+	CTR_TEST_CHECK(!BossGarageOpen(N_SANITY_BEACH), "a slot reset closes the garage again");
+
+	CTR_TEST_SECTION("Oxide's garage");
+	for (int key = 0; key < ADV_REWARD_BOSS_KEY_COUNT; key++)
+	{
+		CTR_TEST_CHECK(!BossGarageOpen(GEM_STONE_VALLEY), "Oxide stays closed until every key is held");
+		UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_BOSS_KEY + key);
+	}
+	CTR_TEST_CHECK(BossGarageOpen(GEM_STONE_VALLEY), "Oxide opens with the fourth key");
+	CTR_TEST_CHECK(AdventureSession_Progress()->totals.keys == ADV_REWARD_BOSS_KEY_COUNT, "the session progress counts the keys");
+	return CtrTest_Summary();
+}

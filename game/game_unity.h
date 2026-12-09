@@ -72,6 +72,7 @@
 #include "adventure-rules/AdventureProgress.c"
 #include "adventure-rules/AdventureValidation.c"
 #include "adventure-rules/AdventureRetailBits.c"
+#include "adventure-rules/AdventureSession.c"
 #include "GAMEPROG.c"
 
 #include "GhostReplay.c"

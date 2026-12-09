@@ -328,12 +328,13 @@ enum AdvProgressWord
 	ADV_PROGRESS_WORD_STORY = 3,
 	ADV_PROGRESS_WORD_HINT = 4,
 	ADV_PROGRESS_WORD_RESERVED = 5,
+	ADV_PROGRESS_WORD_COUNT = 6,
 };
 
 struct AdvProgress
 {
 	// 8008fba4
-	u32 rewards[6];
+	u32 rewards[ADV_PROGRESS_WORD_COUNT];
 
 	/*
 	    // 0x00:

@@ -1,4 +1,12 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
+#include <game/adventure-rules/AdventureValidation.h>
+
+// The boss garage of a hub level opens on that hub's trophies; Oxide's on all four keys.
+static bool AH_BossGarageOpen(int hubLevel)
+{
+	return AdventureSession_RequirementMet(ADV_EVENT_BOSS, hubLevel - GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL);
+}
 
 enum AHGarageConstants
 {
