@@ -147,6 +147,18 @@ discovery.
 Portraits: the patch stores them in the CTV1 set just before its racer models, a pixel and a
 palette rectangle per racer; `TextureSources_StageIcon` writes `icon/pixels.bin` and `palette.bin`
 from the record at the racer's entry minus the set's entry minus one.
+Skins: a model of a detail its name already has starts the next candidate of that name
+(`crash`, `crash 2`, ...), so a patch that appends several skins of a racer yields one
+candidate per skin. Candidates hold up to `CHARACTER_IMPORT_APPENDED_CAPACITY` appended models
+beyond the retail roster. Two completion steps then use the patch's own lists, which give one
+entry per racer model in disc order (`CharacterImport_AppendedOrder`) and apply only when they
+have an entry for every appended candidate: `NativeCharacterImport_NameAppended` and
+`NativeCharacterImport_IconAppended`. A skin name another candidate has too gets the retail
+base's name in front. An `ADVC.BIN` overlay (`character_patch_advc_skins.c`) supplies them: the
+skin names are the non-null entries of a pointer table read as `table[racer * 6 + skin]`, and
+the portraits are twelve-byte records (racer, first and last skin, pixel and palette addresses)
+whose range holds the skin; the record with the 0xff range is the picture past the last skin and
+is not used. Both tables are found by their lookup instructions.
 Files are grouped by model name (first file wins per detail) into a staged folder
 package that goes through the folder-package path, so identity is
 `folder:<key>:<hash>` and the candidate has no source slot. The base starts from the

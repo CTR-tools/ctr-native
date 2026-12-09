@@ -75,7 +75,7 @@ static enum ExpandedLngString XdeltaJob_Run(struct ContentImportJob *job, const 
 	*count = 0;
 	if (!SDL_CreateDirectory(prepared)) { PatchMusic_Close(&music); return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED; }
 	struct TrackOrigins origins = {0};
-	struct XdeltaRun run = {job, work, &music, &origins, count, extracted != 0};
+	struct XdeltaRun run = {.job = job, .work = work, .music = &music, .origins = &origins, .trackCount = count, .named = extracted != 0};
 	error = XdeltaAttempts_Tracks(&run);
 	if (error != LNG_RESULT_OK && error != LNG_EXPANDED_PATCH_CANCELLED && extracted)
 	{

@@ -452,6 +452,50 @@ static void CharacterImportTest_WriteAppended(const char *work, const char *file
 	CtrTest_WriteFile(path, model, sizeof(model));
 }
 
+static const char *CharacterImportTest_Name(const struct NativeCharacterImport *batch, size_t index)
+{
+	const struct NativeCharacterImportCandidate *candidate = NativeCharacterImport_Get(batch, index);
+	return candidate != NULL ? candidate->metadata.name : "";
+}
+
+/* A patch adds several skins of a racer as models of one name. */
+static void CharacterImportTest_Skins(const char *root)
+{
+	CTR_TEST_SECTION("skins of one racer");
+	char work[NATIVE_CHARACTER_PATH_BYTES], path[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterImport_Path(work, root, "skin-work");
+	CharacterImport_Path(path, work, "appended-models");
+	SDL_CreateDirectory(work);
+	SDL_CreateDirectory(path);
+	CharacterImportFixture_WriteRetail(work);
+	CharacterImportTest_WriteAppended(work, "0620.ctr", "polarbot", "polarbot_hi", 0x41);
+	CharacterImportTest_WriteAppended(work, "0621.ctr", "polarbot", "polarbot_hi", 0x42);
+	CharacterImportTest_WriteAppended(work, "0622.ctr", "polarbot", "polarbot_hi", 0x43);
+	SDL_AtomicInt cancel = {0};
+	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverAppendedEntries(batch, work, &cancel) == LNG_RESULT_OK && NativeCharacterImport_Count(batch) == 3,
+	               "a racing detail a name already has starts the next skin");
+	size_t named = 99, iconed = 99;
+	const char shortList[2][16] = {"Retro", "Kart"};
+	CTR_TEST_CHECK(NativeCharacterImport_NameAppended(batch, shortList[0], sizeof(shortList[0]), 2, &named) == LNG_RESULT_OK && named == 0 &&
+	               strcmp(CharacterImportTest_Name(batch, 0), "polarbot") == 0,
+	               "a list that does not match the characters names none");
+	const char names[3][16] = {"Retro", "Retro", "Neo"};
+	CTR_TEST_CHECK(NativeCharacterImport_NameAppended(batch, names[0], sizeof(names[0]), 3, &named) == LNG_RESULT_OK && named == 3 &&
+	               strcmp(CharacterImportTest_Name(batch, 0), "Polar Retro") == 0 &&
+	               strcmp(CharacterImportTest_Name(batch, 1), "Polar Retro") == 0 &&
+	               strcmp(CharacterImportTest_Name(batch, 2), "Neo") == 0,
+	               "skins are named in disc order, a name shared by several racers gets the base in front");
+	struct NativeCharacterImportIcon icons[3] = {0};
+	icons[1].present = true;
+	memset(icons[1].pixels, 0x11, sizeof(icons[1].pixels));
+	CTR_TEST_CHECK(NativeCharacterImport_IconAppended(batch, icons, 3, &iconed) == LNG_RESULT_OK && iconed == 1 &&
+	               NativeCharacterImport_Get(batch, 0)->metadata.iconPixels[0] == '\0' &&
+	               NativeCharacterImport_Get(batch, 1)->metadata.iconPixels[0] != '\0',
+	               "a portrait goes to the skin at its position");
+	NativeCharacterImport_Destroy(batch);
+}
+
 static void CharacterImportTest_Appended(const char *root)
 {
 	CTR_TEST_SECTION("racers appended to the BIGFILE");
@@ -800,6 +844,7 @@ int main(void)
 	CharacterImportTest_CharacterResources(root);
 	CharacterImportTest_Folder(root);
 	CharacterImportTest_Appended(root);
+	CharacterImportTest_Skins(root);
 	CharacterImportTest_Textures(root);
 	CharacterImportTest_Retextured(root);
 	NativeExternalFile_RemoveTree(root);

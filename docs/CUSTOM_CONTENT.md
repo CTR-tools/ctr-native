@@ -50,8 +50,8 @@ commit and poll API shared by both imports; `xdelta/content_xdelta_job.c` and
 
 `platform/custom-content/xdelta/xdelta_attempts.c` is the one place that orders the
 attempts. Track attempts: named levels, loader tables, appended entries. Character
-attempts: retail slots, short voices, appended entries, then portraits and voice lines
-and textures. Each is logged as found (it produced something), not applicable (it
+attempts: retail slots, short voices, appended entries, then names, portraits, portraits
+and voice lines and textures. Each is logged as found (it produced something), not applicable (it
 recognized nothing) or failed (the run stops with its error). The searches count
 the candidates they add; the steps that complete them count the candidates that gained
 short voices, portraits or voice lines, or textures. Folder imports live

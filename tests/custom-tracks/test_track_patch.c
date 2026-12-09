@@ -706,6 +706,60 @@ static void PatchTest_AdvcMenu(void)
 	CTR_TEST_CHECK(PatchAdvc_Level(&bytes, 0) < 0, "a dispatch that does not cover the menu is not recognized");
 }
 
+/* The skin names and portraits of an ADVC.BIN character menu. */
+static void PatchTest_AdvcSkins(void)
+{
+	CTR_TEST_SECTION("ADVC.BIN skins and portraits");
+	enum { SIZE = 0xe00, PORTRAIT_CODE = 0x100, TABLE = 0x200, STRINGS = 0x500, RECORDS = 0x600, PALETTE_A = 0x700, PALETTE_B = 0x960 };
+	const uint32_t base = UINT32_C(0x807f1000);
+	static unsigned char advc[SIZE];
+	memset(advc, 0, sizeof(advc));
+	/* sll/addu/sll multiply the racer by six, then lui, sll by two, addiu and addu address the table. */
+	static const uint32_t lookup[] = {0x00031040, 0x00431021, 0x00021040, 0x00441021, 0x3c03807f, 0x00021080, 0x24631200, 0x00431021, 0x8c440000};
+	for (size_t i = 0; i < SDL_arraysize(lookup); i++) { CtrTest_PutLE32(advc + i * 4, lookup[i]); }
+	static const char *const names[] = {"Classic Tawna", "NST Tawna"};
+	static const int entries[] = {3 * ADVC_SKINS_PER_RACER, 3 * ADVC_SKINS_PER_RACER + 1};
+	for (size_t i = 0; i < SDL_arraysize(names); i++)
+	{
+		SDL_strlcpy((char *)advc + STRINGS + i * 32, names[i], 32);
+		CtrTest_PutLE32(advc + TABLE + entries[i] * 4, base + STRINGS + (uint32_t)i * 32);
+	}
+	static struct AdvcSkins skins;
+	struct PatchMusicBytes bytes = {advc, sizeof(advc)};
+	CTR_TEST_CHECK(PatchAdvc_Skins(&bytes, &skins) && skins.count == 2 && strcmp(skins.names[1], "NST Tawna") == 0 &&
+	               skins.racer[0] == 3 && skins.skin[0] == 0 && skins.skin[1] == 1,
+	               "skin names are the non-null entries of each racer's row, in order");
+	CtrTest_PutLE32(advc + TABLE + 4, base + SIZE);
+	CTR_TEST_CHECK(!PatchAdvc_Skins(&bytes, &skins), "a pointer outside the overlay is not a skin table");
+	CtrTest_PutLE32(advc + TABLE + 4, 0);
+
+	CtrTest_PutLE32(advc + PORTRAIT_CODE, 0x3c02807f);
+	CtrTest_PutLE32(advc + PORTRAIT_CODE + 4, 0x24441600);
+	CtrTest_PutLE32(advc + PORTRAIT_CODE + 8, 0x24870024);
+	static const uint32_t records[3][3] = {{0x00010003, base + PALETTE_A + 32, base + PALETTE_A},
+	                                       {0x00020203, base + PALETTE_B + 32, base + PALETTE_B},
+	                                       {0x00ffff03, base + PALETTE_B + 32, base + PALETTE_B}};
+	for (size_t i = 0; i < 3; i++)
+	{
+		CtrTest_PutLE32(advc + RECORDS + i * 12, records[i][0]);
+		CtrTest_PutLE32(advc + RECORDS + i * 12 + 4, records[i][1]);
+		CtrTest_PutLE32(advc + RECORDS + i * 12 + 8, records[i][2]);
+	}
+	advc[PALETTE_A] = 0x12;
+	advc[PALETTE_A + 32] = 0x34;
+	advc[PALETTE_B + 32] = 0x56;
+	struct NativeCharacterImportIcon icon = {0};
+	CTR_TEST_CHECK(PatchAdvc_Portrait(&bytes, 3, 1, &icon) && icon.present && icon.palette[0] == 0x12 && icon.pixels[0] == 0x34,
+	               "a skin inside a record's range takes its portrait");
+	memset(&icon, 0, sizeof(icon));
+	CTR_TEST_CHECK(PatchAdvc_Portrait(&bytes, 3, 2, &icon) && icon.pixels[0] == 0x56, "the next record covers the next skin");
+	memset(&icon, 0, sizeof(icon));
+	CTR_TEST_CHECK(!PatchAdvc_Portrait(&bytes, 3, 3, &icon) && !PatchAdvc_Portrait(&bytes, 4, 0, &icon) && !icon.present,
+	               "the picture past the last skin and other racers' skins have no portrait here");
+	CtrTest_PutLE32(advc + RECORDS + 4, base + PALETTE_A + 31);
+	CTR_TEST_CHECK(!PatchAdvc_Portrait(&bytes, 3, 0, &icon), "records whose palette does not precede the pixels are not a portrait table");
+}
+
 static void PatchTest_Origins(void)
 {
 	CTR_TEST_SECTION("track origins");
@@ -842,6 +896,7 @@ static void PatchTest_Music(const char *root)
 	free(modified);
 	PatchTest_AdvcMenu();
 	PatchTest_Origins();
+	PatchTest_AdvcSkins();
 
 	unsigned char original[8192] = {0}, patched[8192] = {0}, exe[PATCH_MUSIC_SONG_TABLE + NATIVE_TRACK_RETAIL_MUSIC_COUNT] = {0};
 	memcpy(original, "HOWL", 4);

@@ -76,6 +76,32 @@ static int CharacterResource_ReadIcon(const unsigned char *mpk, size_t mpkSize, 
 	return 1;
 }
 
+/* Stores a portrait in the candidate's package and its manifest. */
+static int CharacterResource_WriteIcon(struct NativeCharacterMetadata *entry, const unsigned char *pixels, const unsigned char *palette)
+{
+	char directory[NATIVE_CHARACTER_PATH_BYTES];
+	return CharacterImport_Path(directory, entry->directory, "icon") && SDL_CreateDirectory(directory) &&
+	       CharacterImport_Path(entry->iconPixels, directory, "pixels.bin") && CharacterImport_Path(entry->iconClut, directory, "palette.bin") &&
+	       CharacterImport_Write(entry->iconPixels, NULL, 0, pixels, CHARACTER_IMPORT_ICON_BYTES) &&
+	       CharacterImport_Write(entry->iconClut, NULL, 0, palette, CHARACTER_IMPORT_PALETTE_BYTES) &&
+	       NativeCharacterLibrary_WriteImportManifest(entry);
+}
+
+enum ExpandedLngString NativeCharacterImport_IconAppended(struct NativeCharacterImport *batch, const struct NativeCharacterImportIcon *icons,
+    size_t count, size_t *iconed)
+{
+	*iconed = 0;
+	size_t order[CHARACTER_IMPORT_APPENDED_CAPACITY];
+	if (batch == NULL || icons == NULL || CharacterImport_AppendedOrder(batch, order) != count) { return LNG_RESULT_OK; }
+	for (size_t i = 0; i < count; i++)
+	{
+		if (!icons[i].present) { continue; }
+		if (!CharacterResource_WriteIcon(&batch->items[order[i]].candidate.metadata, icons[i].pixels, icons[i].palette)) { return LNG_EXPANDED_IMPORT_COPY_FAILED; }
+		(*iconed)++;
+	}
+	return LNG_RESULT_OK;
+}
+
 static int CharacterResource_CollectIcons(struct NativeCharacterImport *batch, const char *work)
 {
 	const char *names[] = {"original/packs/shared.mpk", "original/packs/shared.vrm", "patched/packs/shared.mpk", "patched/packs/shared.vrm"};
@@ -102,12 +128,7 @@ static int CharacterResource_CollectIcons(struct NativeCharacterImport *batch, c
 		if (!CharacterResource_ReadIcon(data[0], sizes[0], data[1], sizes[1], candidate->sourceID, oldPixels, oldPalette) ||
 		    !CharacterResource_ReadIcon(data[2], sizes[2], data[3], sizes[3], candidate->sourceID, pixels, palette)) { continue; }
 		if (memcmp(oldPixels, pixels, sizeof(pixels)) == 0 && memcmp(oldPalette, palette, sizeof(palette)) == 0) { continue; }
-		struct NativeCharacterMetadata *entry = &candidate->metadata;
-		char directory[NATIVE_CHARACTER_PATH_BYTES];
-		ok = CharacterImport_Path(directory, entry->directory, "icon") && SDL_CreateDirectory(directory) &&
-		     CharacterImport_Path(entry->iconPixels, directory, "pixels.bin") && CharacterImport_Path(entry->iconClut, directory, "palette.bin") &&
-		     CharacterImport_Write(entry->iconPixels, NULL, 0, pixels, sizeof(pixels)) && CharacterImport_Write(entry->iconClut, NULL, 0, palette, sizeof(palette)) &&
-		     NativeCharacterLibrary_WriteImportManifest(entry);
+		ok = CharacterResource_WriteIcon(&candidate->metadata, pixels, palette);
 	}
 	for (size_t i = 0; i < 4; i++) { SDL_free(data[i]); }
 	return ok;

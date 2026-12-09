@@ -13,6 +13,7 @@ struct XdeltaRun
 	struct TrackOrigins *origins;
 	int *trackCount;
 	bool named; /* bigtool's named extraction is available */
+	size_t characterNames, characterIcons;
 };
 
 enum XdeltaOutcome { XDELTA_NOT_APPLICABLE, XDELTA_FOUND, XDELTA_FAILED };
@@ -37,6 +38,8 @@ static const char *XdeltaOutcome_Name(enum XdeltaOutcome outcome)
 static size_t XdeltaRun_TrackCount(const struct XdeltaRun *run) { return (size_t)*run->trackCount; }
 static size_t XdeltaRun_TitleCount(const struct XdeltaRun *run) { return (size_t)run->origins->titled; }
 static size_t XdeltaRun_MusicCount(const struct XdeltaRun *run) { return (size_t)run->origins->scored; }
+static size_t XdeltaRun_CharacterNameCount(const struct XdeltaRun *run) { return run->characterNames; }
+static size_t XdeltaRun_CharacterIconCount(const struct XdeltaRun *run) { return run->characterIcons; }
 static size_t XdeltaRun_CharacterCount(const struct XdeltaRun *run) { return NativeCharacterImport_Count(run->job->characters); }
 
 static bool XdeltaCharacter_HasShortVoice(const struct NativeCharacterMetadata *metadata)
@@ -163,6 +166,35 @@ static enum ExpandedLngString XdeltaCharacter_AppendedEntries(struct XdeltaRun *
 	       NativeCharacterImport_DiscoverAppendedEntries(run->job->characters, run->work, &run->job->cancel);
 }
 
+static enum ExpandedLngString XdeltaCharacter_Names(struct XdeltaRun *run)
+{
+	struct AdvcSkins *skins = calloc(1, sizeof(*skins));
+	if (skins == NULL) { return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED; }
+	enum ExpandedLngString error = LNG_RESULT_OK;
+	if (PatchAdvc_Skins(&run->music->loaderTitles, skins))
+	{
+		error = NativeCharacterImport_NameAppended(run->job->characters, skins->names[0], sizeof(skins->names[0]), skins->count, &run->characterNames);
+	}
+	free(skins);
+	return error;
+}
+
+static enum ExpandedLngString XdeltaCharacter_Icons(struct XdeltaRun *run)
+{
+	struct AdvcSkins *skins = calloc(1, sizeof(*skins));
+	struct NativeCharacterImportIcon *icons = calloc(ADVC_SKIN_ENTRIES, sizeof(*icons));
+	enum ExpandedLngString error = LNG_RESULT_OK;
+	if (skins == NULL || icons == NULL) { error = LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED; }
+	else if (PatchAdvc_Skins(&run->music->loaderTitles, skins))
+	{
+		for (size_t i = 0; i < skins->count; i++) { PatchAdvc_Portrait(&run->music->loaderTitles, skins->racer[i], skins->skin[i], &icons[i]); }
+		error = NativeCharacterImport_IconAppended(run->job->characters, icons, skins->count, &run->characterIcons);
+	}
+	free(skins);
+	free(icons);
+	return error;
+}
+
 static enum ExpandedLngString XdeltaCharacter_Resources(struct XdeltaRun *run)
 {
 	return NativeCharacterImport_CollectResources(run->job->characters, run->work, &run->job->cancel);
@@ -174,7 +206,7 @@ static enum ExpandedLngString XdeltaCharacter_Textures(struct XdeltaRun *run)
 }
 
 /* Characters: the attempts that find them, each followed by the steps that complete
- * what the earlier ones found (short voices, then portraits, voice lines and textures).
+ * what the earlier ones found (short voices, then names, portraits, voice lines and textures).
  * Only named extraction can identify standalone racer resources. */
 static enum ExpandedLngString XdeltaAttempts_Characters(struct XdeltaRun *run)
 {
@@ -182,6 +214,8 @@ static enum ExpandedLngString XdeltaAttempts_Characters(struct XdeltaRun *run)
 		{"retail slots", LNG_EXPANDED_CONTENT_LOG_RETAIL_SLOTS, XdeltaCharacter_RetailSlots, false, XdeltaRun_CharacterCount},
 		{"short voices", LNG_EXPANDED_CONTENT_LOG_SHORT_VOICES, XdeltaCharacter_ShortVoices, false, XdeltaRun_ShortVoiceCount},
 		{"appended entries", LNG_EXPANDED_CONTENT_LOG_APPENDED_CHARACTERS, XdeltaCharacter_AppendedEntries, false, XdeltaRun_CharacterCount},
+		{"names", LNG_EXPANDED_CONTENT_LOG_CHARACTER_NAMES, XdeltaCharacter_Names, false, XdeltaRun_CharacterNameCount},
+		{"portraits", LNG_EXPANDED_CONTENT_LOG_CHARACTER_PORTRAITS, XdeltaCharacter_Icons, false, XdeltaRun_CharacterIconCount},
 		{"portraits and voice lines", LNG_EXPANDED_CONTENT_LOG_PORTRAITS_VOICES, XdeltaCharacter_Resources, false, XdeltaRun_ResourceCount},
 		{"textures", LNG_EXPANDED_CONTENT_LOG_TEXTURES, XdeltaCharacter_Textures, false, XdeltaRun_TextureCount},
 	};

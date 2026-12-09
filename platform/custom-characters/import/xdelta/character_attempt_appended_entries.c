@@ -13,7 +13,7 @@ struct CharacterAppendedModel
 	char name[NATIVE_CHARACTER_MODEL_NAME_BYTES];
 	int detail;
 	unsigned int entry;
-	bool grouped;
+	bool grouped, head;
 };
 
 struct CharacterAppendedFiles
@@ -105,12 +105,13 @@ static int CharacterAppended_GuessBase(const struct NativeCharacterImport *batch
 	return best;
 }
 
-/* A group is a character when it has a racing model; a podium pose alone is not one. */
+/* A group is a character when it has a racing model left; a podium pose alone is not one. */
 static bool CharacterAppended_GroupRaces(const struct CharacterAppendedFiles *files, size_t first)
 {
 	for (size_t i = first; i < files->count; i++)
 	{
-		if (strcmp(files->models[i].name, files->models[first].name) == 0 && files->models[i].detail < NATIVE_CHARACTER_RACER_DETAILS) { return true; }
+		if (!files->models[i].grouped && strcmp(files->models[i].name, files->models[first].name) == 0 &&
+		    files->models[i].detail < NATIVE_CHARACTER_RACER_DETAILS) { return true; }
 	}
 	return false;
 }
@@ -120,7 +121,8 @@ static int CharacterAppended_GroupEntry(const struct CharacterAppendedFiles *fil
 {
 	for (size_t i = first; i < files->count; i++)
 	{
-		if (strcmp(files->models[i].name, files->models[first].name) == 0 && files->models[i].detail < NATIVE_CHARACTER_RACER_DETAILS)
+		if (!files->models[i].grouped && strcmp(files->models[i].name, files->models[first].name) == 0 &&
+		    files->models[i].detail < NATIVE_CHARACTER_RACER_DETAILS)
 		{
 			return (int)files->models[i].entry;
 		}
@@ -128,14 +130,27 @@ static int CharacterAppended_GroupEntry(const struct CharacterAppendedFiles *fil
 	return (int)files->models[first].entry;
 }
 
-/* Podium models follow the order of the patch's characters; -1 when the group has none. */
+/* 1 for the first variant of a model name, then 2, 3 ... as the later ones are staged. */
+static int CharacterAppended_Variant(const struct CharacterAppendedFiles *files, size_t first)
+{
+	int variant = 1;
+	for (size_t i = 0; i < first; i++)
+	{
+		variant += files->models[i].head && strcmp(files->models[i].name, files->models[first].name) == 0;
+	}
+	return variant;
+}
+
+/* Podium models follow the order of the patch's characters; -1 when the group has none
+   left, as for the later variants of a name. Call before staging the group. */
 static int CharacterAppended_PodiumSlot(const struct CharacterAppendedFiles *files, size_t first)
 {
 	int slot = -1;
 	unsigned int entry = 0;
 	for (size_t i = 0; i < files->count; i++)
 	{
-		if (files->models[i].detail == NATIVE_CHARACTER_MODEL_PODIUM_WIN && strcmp(files->models[i].name, files->models[first].name) == 0) { entry = files->models[i].entry; slot = 0; }
+		if (!files->models[i].grouped && files->models[i].detail == NATIVE_CHARACTER_MODEL_PODIUM_WIN &&
+		    strcmp(files->models[i].name, files->models[first].name) == 0) { entry = files->models[i].entry; slot = 0; }
 	}
 	for (size_t i = 0; slot >= 0 && i < files->count; i++)
 	{
@@ -158,7 +173,8 @@ static bool CharacterAppended_StagePose(const char *source, const char *models)
 }
 
 /* Copies a group's first model of each detail into a package folder; false when it
-   cannot be written. */
+   cannot be written. A model of a detail the group has already is the next variant's
+   (several skins of one racer) and stays for it. */
 static bool CharacterAppended_StageGroup(struct CharacterAppendedFiles *files, size_t first, const char *folder)
 {
 	char models[NATIVE_CHARACTER_PATH_BYTES];
@@ -167,12 +183,11 @@ static bool CharacterAppended_StageGroup(struct CharacterAppendedFiles *files, s
 	for (size_t i = first; i < files->count; i++)
 	{
 		struct CharacterAppendedModel *model = &files->models[i];
-		if (model->grouped || strcmp(model->name, files->models[first].name) != 0) { continue; }
+		if (model->grouped || strcmp(model->name, files->models[first].name) != 0 || staged[model->detail]) { continue; }
 		model->grouped = true;
+		staged[model->detail] = true;
 		char file[32], target[NATIVE_CHARACTER_PATH_BYTES];
 		SDL_snprintf(file, sizeof(file), "%s.ctr", NativeCharacterLibrary_ModelKey(model->detail));
-		if (staged[model->detail]) { continue; }
-		staged[model->detail] = true;
 		if (model->detail >= NATIVE_CHARACTER_RACER_DETAILS)
 		{
 			if (!CharacterAppended_StagePose(model->path, models)) { return false; }
@@ -200,12 +215,16 @@ enum ExpandedLngString NativeCharacterImport_DiscoverAppendedEntries(struct Nati
 	{
 		error = LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
 	}
-	for (size_t i = 0; error == LNG_RESULT_OK && i < files->count && batch->count < batch->slots; i++)
+	for (size_t i = 0; error == LNG_RESULT_OK && i < files->count && batch->count < batch->capacity; i++)
 	{
 		struct CharacterAppendedModel *model = &files->models[i];
-		char key[NATIVE_CHARACTER_TEXT_BYTES - 32], folder[NATIVE_CHARACTER_PATH_BYTES];
 		if (model->grouped || !CharacterAppended_GroupRaces(files, i)) { continue; }
-		CharacterImport_Key(key, sizeof(key), model->name);
+		/* Several variants of a name are told apart by their order. */
+		int variant = CharacterAppended_Variant(files, i);
+		char label[NATIVE_CHARACTER_MODEL_NAME_BYTES + 16], key[NATIVE_CHARACTER_TEXT_BYTES - 32], folder[NATIVE_CHARACTER_PATH_BYTES];
+		SDL_snprintf(label, sizeof(label), variant > 1 ? "%s %d" : "%s", model->name, variant);
+		CharacterImport_Key(key, sizeof(key), label);
+		int entry = CharacterAppended_GroupEntry(files, i), voiceSlot = CharacterAppended_PodiumSlot(files, i);
 		if (SDL_GetAtomicInt(cancel)) { error = LNG_EXPANDED_PATCH_CANCELLED; }
 		else if (key[0] == '\0' || !CharacterImport_Path(folder, groups, key) || !CharacterAppended_StageGroup(files, i, folder))
 		{
@@ -214,17 +233,18 @@ enum ExpandedLngString NativeCharacterImport_DiscoverAppendedEntries(struct Nati
 		else
 		{
 			size_t added = batch->count;
-			error = CharacterFolder_AddPackage(batch, work, folder, model->name, CharacterAppended_GuessBase(batch, model->name), cancel);
+			error = CharacterFolder_AddPackage(batch, work, folder, label, CharacterAppended_GuessBase(batch, model->name), cancel);
 			if (batch->count > added)
 			{
 				batch->items[added].appended = true;
-				batch->items[added].entry = CharacterAppended_GroupEntry(files, i);
-				batch->items[added].voiceSlot = CharacterAppended_PodiumSlot(files, i);
+				batch->items[added].entry = entry;
+				batch->items[added].voiceSlot = voiceSlot;
 			}
 			/* A group that is not a loadable package is not a character. */
 			if (error == LNG_EXPANDED_IMPORT_MISSING_FILES || error == LNG_EXPANDED_IMPORT_INVALID_FILES ||
 			    error == LNG_EXPANDED_IMPORT_INVALID_METADATA_FILES) { error = LNG_RESULT_OK; }
 		}
+		model->head = true;
 	}
 	free(files);
 	return error;

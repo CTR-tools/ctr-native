@@ -9,6 +9,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Candidates a patch can add beyond the retail roster: one per appended racer model. */
+enum { CHARACTER_IMPORT_APPENDED_CAPACITY = 64 };
+
 struct CharacterImportItem
 {
 	struct NativeCharacterImportCandidate candidate;
@@ -26,7 +29,7 @@ struct CharacterImportItem
 struct NativeCharacterImport
 {
 	NativeCharacterRetailLookup retail;
-	size_t slots, count;
+	size_t slots, capacity, count;
 	struct CharacterImportItem items[];
 };
 
@@ -69,11 +72,13 @@ struct NativeCharacterImport *NativeCharacterImport_Create(NativeCharacterRetail
 	size_t slots = 0;
 	struct NativeCharacterRetailSource source;
 	while (retail != NULL && retail((int)slots, &source)) { slots++; }
-	struct NativeCharacterImport *batch = slots != 0 ? calloc(1, sizeof(*batch) + slots * sizeof(batch->items[0])) : NULL;
+	size_t capacity = slots + CHARACTER_IMPORT_APPENDED_CAPACITY;
+	struct NativeCharacterImport *batch = slots != 0 ? calloc(1, sizeof(*batch) + capacity * sizeof(batch->items[0])) : NULL;
 	if (batch != NULL)
 	{
 		batch->retail = retail;
 		batch->slots = slots;
+		batch->capacity = capacity;
 	}
 	return batch;
 }
@@ -156,6 +161,7 @@ static void CharacterImport_Key(char *out, size_t size, const char *text)
 
 
 #include "import/xdelta/character_attempt_appended_entries.c"
+#include "import/xdelta/character_complete_names.c"
 
 static struct NativeCharacterMetadata *CharacterImport_BeginEdit(const struct NativeCharacterImport *batch, size_t index)
 {

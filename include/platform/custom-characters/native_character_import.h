@@ -52,6 +52,21 @@ enum ExpandedLngString NativeCharacterImport_AddFolder(struct NativeCharacterImp
    after the slot discovery and its resources, which only know retail slots. */
 enum ExpandedLngString NativeCharacterImport_DiscoverAppendedEntries(struct NativeCharacterImport *batch,
     const char *work, struct SDL_AtomicInt *cancel);
+/* Names the appended characters from a list of fixed-size names, one per racer model in
+   disc order, and how many it named. Nothing changes unless the list has a name for each. */
+enum ExpandedLngString NativeCharacterImport_NameAppended(struct NativeCharacterImport *batch, const char *names,
+    size_t stride, size_t count, size_t *named);
+/* A portrait as the game draws it: 4bpp pixels and a 16-colour palette. */
+struct NativeCharacterImportIcon
+{
+	bool present;
+	unsigned char pixels[NATIVE_CHARACTER_ICON_WIDTH * NATIVE_CHARACTER_ICON_HEIGHT / 2], palette[32];
+};
+/* Gives the appended characters their portraits from a list with one entry per racer
+   model in disc order, and counts them. Nothing changes unless the list has an entry
+   for each. */
+enum ExpandedLngString NativeCharacterImport_IconAppended(struct NativeCharacterImport *batch,
+    const struct NativeCharacterImportIcon *icons, size_t count, size_t *iconed);
 /* Repacks the textures of every candidate's racer models into the package, from the
    patch's shared VRAM and the texture sets it appended. Run after all discovery. */
 enum ExpandedLngString NativeCharacterImport_CollectTextures(struct NativeCharacterImport *batch,

@@ -192,7 +192,7 @@ static enum ExpandedLngString CharacterFolder_DefaultPackage(const struct Native
 static enum ExpandedLngString CharacterFolder_AddPackage(struct NativeCharacterImport *batch,
     const char *work, const char *source, const char *name, int baseSlot, SDL_AtomicInt *cancel)
 {
-	if (batch == NULL || batch->count >= batch->slots) { return LNG_EXPANDED_PATCH_READ_PREPARED_FAILED; }
+	if (batch == NULL || batch->count >= batch->capacity) { return LNG_EXPANDED_PATCH_READ_PREPARED_FAILED; }
 	char prepared[NATIVE_CHARACTER_PATH_BYTES], staged[NATIVE_CHARACTER_PATH_BYTES];
 	if (!CharacterImport_Path(prepared, work, "characters") || !CharacterImport_Path(staged, prepared, name))
 	{
