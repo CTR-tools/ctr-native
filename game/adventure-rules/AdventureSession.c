@@ -191,3 +191,19 @@ bool AdventureSession_AllRelicsOfGrade(int grade)
 	}
 	return true;
 }
+
+bool AdventureSession_PadWon(int kind, int pad)
+{
+	return AdventureSession_Won(AdventureSession_PadEvent(kind, pad));
+}
+
+bool AdventureSession_ArenaWon(int hubLevel)
+{
+	return AdventureSession_Won(AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_CRYSTAL_ARENA, AdventureRules_HubOfLevel(hubLevel),
+	                                                     ADV_RULES_ARENA_PORTAL));
+}
+
+bool AdventureSession_GemWon(int cup)
+{
+	return AdventureSession_Won(AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup));
+}

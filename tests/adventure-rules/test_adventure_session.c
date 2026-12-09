@@ -97,5 +97,18 @@ int main(void)
 	CTR_TEST_CHECK(AdventureSession_AllRelicsOfGrade(ADV_RELIC_SAPPHIRE), "every sapphire relic is a complete set");
 	CTR_TEST_CHECK(!AdventureSession_AllRelicsOfGrade(ADV_RELIC_GOLD), "sapphire relics alone are not a gold set");
 
+	CTR_TEST_SECTION("Pause page reads");
+	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
+	UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_TROPHY + TIGER_TEMPLE);
+	UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_CTR_TOKEN + TIGER_TEMPLE);
+	UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_GEM + 2);
+	UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_PURPLE_TOKEN);
+	CTR_TEST_CHECK(AdventureSession_PadWon(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE), "the trophy of a track is read by its pad");
+	CTR_TEST_CHECK(!AdventureSession_PadWon(ADV_EVENT_TROPHY_RACE, COCO_PARK), "another track has no trophy");
+	CTR_TEST_CHECK(AdventureSession_PadWon(ADV_EVENT_CTR_CHALLENGE, TIGER_TEMPLE), "the CTR token of a track is read by its pad");
+	CTR_TEST_CHECK(AdventureSession_GemWon(2) && !AdventureSession_GemWon(1), "gems are read by cup");
+	CTR_TEST_CHECK(AdventureSession_ArenaWon(N_SANITY_BEACH + 0) && !AdventureSession_ArenaWon(THE_LOST_RUINS),
+	               "the first purple token belongs to the beach arena");
+
 	return CtrTest_Summary();
 }

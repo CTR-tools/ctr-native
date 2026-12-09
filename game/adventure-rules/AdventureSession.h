@@ -57,4 +57,10 @@ int AdventureSession_RelicNext(int level);
 bool AdventureSession_FinaleWon(void);
 bool AdventureSession_AllRelicsOfGrade(int grade);
 
+// Whether the event of a kind standing on a pad was won. A hub's crystal arena and a gem cup
+// are found by hub level and by cup number.
+bool AdventureSession_PadWon(int kind, int pad);
+bool AdventureSession_ArenaWon(int hubLevel);
+bool AdventureSession_GemWon(int cup);
+
 #endif

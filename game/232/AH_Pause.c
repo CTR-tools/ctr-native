@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <widescreen.h>
 #include "AH_UI.h"
 
@@ -219,31 +220,25 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			if (hubID != 0)
 			{
 				member->iconIndex = AH_PAUSE_ICON_TROPHY;
-				if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, trackID + ADV_REWARD_FIRST_TROPHY))
+				if (AdventureSession_PadWon(ADV_EVENT_TROPHY_RACE, trackID))
 					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 				member++;
 			}
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, trackID + ADV_REWARD_FIRST_PLATINUM_RELIC))
 			{
-				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
-				member->iconIndex = AH_PAUSE_ICON_PLATINUM_RELIC;
-			}
-			else if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, trackID + ADV_REWARD_FIRST_GOLD_RELIC))
-			{
-				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
-				member->iconIndex = AH_PAUSE_ICON_GOLD_RELIC;
-			}
-			else
-			{
-				member->iconIndex = AH_PAUSE_ICON_SAPPHIRE_RELIC;
-				if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, trackID + ADV_REWARD_FIRST_SAPPHIRE_RELIC))
+				// The icon shows the best relic owned, or the sapphire one to win.
+				static const s16 relicIcons[] = {AH_PAUSE_ICON_SAPPHIRE_RELIC, AH_PAUSE_ICON_GOLD_RELIC, AH_PAUSE_ICON_PLATINUM_RELIC};
+				int best = AdventureSession_RelicBest(trackID);
+				member->iconIndex = relicIcons[best > ADV_RELIC_SAPPHIRE ? best : ADV_RELIC_SAPPHIRE];
+				if (best >= ADV_RELIC_SAPPHIRE)
+				{
 					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
+				}
 			}
 			member++;
 			if (hubID != 0)
 			{
 				member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + AH_LEVEL_METADATA[trackID].ctrTokenGroupID;
-				if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, trackID + ADV_REWARD_FIRST_CTR_TOKEN))
+				if (AdventureSession_PadWon(ADV_EVENT_CTR_CHALLENGE, trackID))
 					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 				member++;
 				for (i = 0; i < AH_PAUSE_HUB_REWARD_ICON_COUNT; i++)
@@ -268,7 +263,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		{
 			Vec3 *translation;
 			member->iconIndex = AH_PAUSE_ICON_BOSS_KEY;
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, AH_BOSS_REWARDS[hubID]))
+			if (AdventureSession_Won(AdventureSession_BossEvent(page->hubID)))
 				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 			translation = (Vec3 *)member->inst->matrix.t;
 			translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + Widescreen_ScaleWidth(AH_PAUSE_ROW_ICON_STEP_X), AH_PAUSE_UI_COORD_SCALE);
@@ -278,7 +273,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		else
 		{
 			s16 colorIndex = AH_PAUSE_BOSS_STAR_LOCKED_COLOR;
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, AH_BOSS_REWARDS[0]))
+			if (AdventureSession_Won(AdventureSession_BossEvent(page->hubID)))
 				colorIndex = AH_PAUSE_BOSS_STAR_UNLOCKED_COLOR;
 			AH_DECALHUD_DRAW_POLY_GT4((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[AH_PAUSE_ICON_GROUP_MISC]))[AH_PAUSE_HUD_ICON_BOSS_STAR],
 			                          savedPosX + iconX + AH_PAUSE_BOSS_STAR_X_OFFSET, rowY + AH_PAUSE_BOSS_STAR_Y_OFFSET, &GAME_TRACKER->backBuffer->primMem,
@@ -295,7 +290,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[AH_LEVEL_METADATA[crystalID].name_LNG], savedPosX + textX, crystalRowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG,
 			                   PERIWINKLE);
 			member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + AH_LEVEL_METADATA[crystalID].ctrTokenGroupID;
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, hubID + ADV_REWARD_PURPLE_TOKEN_HUB_ID_BASE))
+			if (AdventureSession_ArenaWon(page->hubID))
 				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 			translation = (Vec3 *)member->inst->matrix.t;
 			translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + Widescreen_ScaleWidth(AH_PAUSE_ROW_ICON_STEP_X), AH_PAUSE_UI_COORD_SCALE);
@@ -308,7 +303,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			{
 				Vec3 *translation;
 				member->iconIndex = AH_PAUSE_ICON_FIRST_GEM + i;
-				if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_GEM))
+				if (AdventureSession_GemWon(i))
 					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 				translation = (Vec3 *)member->inst->matrix.t;
 				translation->x = SelectProfile_UI_ConvertX(
@@ -324,10 +319,10 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		for (i = 0; i < AH_PAUSE_TOKEN_ICON_COUNT; i++)
 			totals[i] = 0;
 		for (i = 0; i < AH_PAUSE_CTR_TOKEN_TRACK_COUNT; i++)
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_CTR_TOKEN))
+			if (AdventureSession_PadWon(ADV_EVENT_CTR_CHALLENGE, i))
 				totals[AH_LEVEL_METADATA[i].ctrTokenGroupID]++;
 		for (i = 0; i < AH_PAUSE_PURPLE_TOKEN_COUNT; i++)
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_PURPLE_TOKEN))
+			if (AdventureSession_ArenaWon(GEM_STONE_VALLEY + ADV_HUB_N_SANITY_BEACH + i))
 				totals[AH_PAUSE_PURPLE_TOKEN_INDEX]++;
 		for (i = 0; i < AH_PAUSE_TOKEN_ICON_COUNT; i++, member++)
 		{
@@ -352,12 +347,11 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			totals[i] = 0;
 		for (i = 0; i < AH_PAUSE_RELIC_TRACK_COUNT; i++)
 		{
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_PLATINUM_RELIC))
-				totals[2]++;
-			else if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_GOLD_RELIC))
-				totals[1]++;
-			else if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_SAPPHIRE_RELIC))
-				totals[0]++;
+			int best = AdventureSession_RelicBest(i);
+			if (best >= ADV_RELIC_SAPPHIRE)
+			{
+				totals[best]++;
+			}
 		}
 		for (i = 0; i < AH_PAUSE_RELIC_ICON_COUNT; i++, member++)
 		{
