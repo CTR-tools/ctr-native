@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <widescreen.h>
 
 #include <platform/native_log.h>
@@ -153,6 +154,25 @@ static void CC_EndEvent_UnlockRewardBit(struct AdvProgress *adv, s32 rewardBit)
 	memcpy(wordBytes, &rewardWord, sizeof(rewardWord));
 }
 
+// An arena the adventure rules know awards its event's token; any other level keeps the
+// retail residue bit.
+static b32 CC_EndEvent_TokenOwned(int arenaEvent, s32 residueBit)
+{
+	return arenaEvent >= 0 ? AdventureSession_Won(arenaEvent) : CC_EndEvent_HasRewardBit(&GAME_ADV_PROGRESS, residueBit);
+}
+
+static void CC_EndEvent_GrantToken(int arenaEvent, s32 residueBit)
+{
+	if (arenaEvent >= 0)
+	{
+		AdventureSession_Grant(arenaEvent, 0);
+	}
+	else
+	{
+		CC_EndEvent_UnlockRewardBit(&GAME_ADV_PROGRESS, residueBit);
+	}
+}
+
 void CC_EndEvent_DrawMenu()
 {
 	struct GameTracker *comparisonGT;
@@ -161,7 +181,8 @@ void CC_EndEvent_DrawMenu()
 	b32 didWin;
 	register b32 canAward;
 	register s32 currentFrames;
-	s32 tokenRewardBit;
+	int tokenArena;
+	s32 tokenResidueBit;
 	SVec2 promptPos;
 	s16 resultsYOffset;
 
@@ -227,8 +248,9 @@ void CC_EndEvent_DrawMenu()
 			goto DrawAlreadyAwardedMenu;
 		}
 
-		tokenRewardBit = CC_EndEvent_GetRewardOffset(GAME_TRACKER) + ADV_REWARD_FIRST_PURPLE_TOKEN;
-		if (CC_EndEvent_HasRewardBit(&GAME_ADV_PROGRESS, tokenRewardBit))
+		tokenArena = AdventureSession_PadEvent(ADV_EVENT_CRYSTAL_ARENA, GAME_TRACKER->levelID);
+		tokenResidueBit = CC_EndEvent_GetRewardOffset(GAME_TRACKER) + ADV_REWARD_FIRST_PURPLE_TOKEN;
+		if (CC_EndEvent_TokenOwned(tokenArena, tokenResidueBit))
 		{
 			goto DrawAlreadyAwardedMenu;
 		}
@@ -286,7 +308,7 @@ void CC_EndEvent_DrawMenu()
 				GAME_REMOVE_CONFIG_0 |= CRYSTAL_CHALLENGE;
 				returnGT = GAME_TRACKER;
 				addConfig = &GAME_ADD_CONFIG_0;
-				CC_EndEvent_UnlockRewardBit(&GAME_ADV_PROGRESS, tokenRewardBit);
+				CC_EndEvent_GrantToken(tokenArena, tokenResidueBit);
 				*addConfig |= ADVENTURE_ARENA;
 				MainRaceTrack_RequestLoad(returnGT->prevLEV); // Adventure hub.
 			}

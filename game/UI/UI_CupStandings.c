@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <character_icon.h>
 #include <level_info.h>
 #include <text/content_text.h>
@@ -674,15 +675,10 @@ void UI_CupStandings_InputAndDraw(void)
 					// partner entirely.
 					if (MainGameEnd_AdventureRaceWon(gGT))
 					{
-						int bitIndex = ADV_REWARD_FIRST_GEM + i;
-						u32 *rewardsSet = sdata->advProgress.rewards;
-
-						if (!CHECK_ADV_BIT(rewardsSet, bitIndex))
+						if (AdventureSession_GrantPad(ADV_EVENT_GEM_CUP, gGT->levelID, 0))
 						{
-							UNLOCK_ADV_BIT(rewardsSet, bitIndex);
-
 							// unlock Roo, Papu, Joe, Pinstripe, FCrash
-							bitIndex = GAME_UNLOCK_BIT_BOSS_CHARACTER_FIRST + i;
+							int bitIndex = GAME_UNLOCK_BIT_BOSS_CHARACTER_FIRST + i;
 							UNLOCK_ADV_BIT(sdata->gameSave.progress.unlocks, bitIndex);
 
 							// Set podium reward model to Gem

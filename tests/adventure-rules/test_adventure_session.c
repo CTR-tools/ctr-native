@@ -133,5 +133,10 @@ int main(void)
 	               "it sets both story flags");
 	CTR_TEST_CHECK(!AdventureSession_Grant(AdventureSession_BossEventByID(ADV_REWARD_BOSS_KEY_COUNT), 0), "Oxide's first win is granted once");
 
+	CTR_TEST_CHECK(AdventureSession_GrantPad(ADV_EVENT_CRYSTAL_ARENA, SKULL_ROCK, 0), "the beach arena grants its token");
+	CTR_TEST_CHECK(CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_PURPLE_TOKEN), "on the first purple token bit");
+	CTR_TEST_CHECK(AdventureSession_GrantPad(ADV_EVENT_GEM_CUP, ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + 3, 0), "a gem cup grants its gem");
+	CTR_TEST_CHECK(CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_GEM + 3), "on that cup's gem bit");
+
 	return CtrTest_Summary();
 }
