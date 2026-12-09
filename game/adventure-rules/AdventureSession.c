@@ -172,3 +172,22 @@ int AdventureSession_RelicNext(int level)
 	int best = AdventureSession_RelicBest(level);
 	return best >= ADV_RELIC_PLATINUM ? ADV_RELIC_PLATINUM : best + 1;
 }
+
+bool AdventureSession_FinaleWon(void)
+{
+	return AdventureSession_Won(AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0));
+}
+
+bool AdventureSession_AllRelicsOfGrade(int grade)
+{
+	const struct AdventureRules *rules = AdventureSession_Rules();
+	for (int event = 0; event < rules->eventCount; event++)
+	{
+		if (rules->events[event].enabled && rules->events[event].kind == ADV_EVENT_RELIC_RACE &&
+		    !AdventureProgress_IsGranted(AdventureSession_Progress(), event, grade))
+		{
+			return false;
+		}
+	}
+	return true;
+}

@@ -84,5 +84,18 @@ int main(void)
 	}
 	CTR_TEST_CHECK_EQ(gradeMismatches, 0, "relic grades follow the owned relic bits as the clock and HUD did");
 
+	CTR_TEST_SECTION("Finale and complete relic sets");
+	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
+	CTR_TEST_CHECK(!AdventureSession_FinaleWon(), "the finale is not won on a new slot");
+	UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_BEAT_OXIDE_SECOND_BOSS);
+	CTR_TEST_CHECK(AdventureSession_FinaleWon(), "the second Oxide win marks the finale");
+	CTR_TEST_CHECK(!AdventureSession_AllRelicsOfGrade(ADV_RELIC_SAPPHIRE), "no relics is not a complete set");
+	for (int i = 0; i < ADV_REWARD_RELIC_TRACK_COUNT; i++)
+	{
+		UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_SAPPHIRE_RELIC + i);
+	}
+	CTR_TEST_CHECK(AdventureSession_AllRelicsOfGrade(ADV_RELIC_SAPPHIRE), "every sapphire relic is a complete set");
+	CTR_TEST_CHECK(!AdventureSession_AllRelicsOfGrade(ADV_RELIC_GOLD), "sapphire relics alone are not a gold set");
+
 	return CtrTest_Summary();
 }

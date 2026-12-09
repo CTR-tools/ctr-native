@@ -37,6 +37,12 @@ void CDSYS_XAPauseForce(void)
 	s_stops++;
 }
 
+// A fresh adventure has not beaten Oxide twice.
+bool AdventureSession_FinaleWon(void)
+{
+	return false;
+}
+
 void CS_Podium_ClearTires(void)
 {
 }

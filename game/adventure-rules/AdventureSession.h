@@ -53,4 +53,8 @@ void AdventureSession_OpenDoor(int door);
 int AdventureSession_RelicBest(int level);
 int AdventureSession_RelicNext(int level);
 
+// Whether the final boss was beaten, and whether every relic race has a relic of the grade.
+bool AdventureSession_FinaleWon(void);
+bool AdventureSession_AllRelicsOfGrade(int grade);
+
 #endif

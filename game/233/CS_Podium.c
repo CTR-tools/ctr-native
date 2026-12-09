@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <game/Podium.h>
 
 enum PodiumDanceModelOffset
@@ -576,26 +577,10 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	{
 	case STATIC_RELIC:
 	{
-		u32 *rewards = GAME_ADV_PROGRESS.rewards;
-		s32 level = GAME_TRACKER->prevLEV;
-		s32 platinumBit = level + ADV_REWARD_FIRST_PLATINUM_RELIC;
+		static const u32 relicColors[] = {INST_COLOR_SAPPHIRE_RELIC, INST_COLOR_GOLD_RELIC, INST_COLOR_PLATINUM_RELIC};
+		int grade = AdventureSession_RelicBest(GAME_TRACKER->prevLEV);
 
-		if ((rewards[platinumBit >> 5] >> (platinumBit & 31)) & 1)
-		{
-			inst->colorRGBA = INST_COLOR_PLATINUM_RELIC;
-		}
-		else
-		{
-			s32 goldBit = level + ADV_REWARD_FIRST_GOLD_RELIC;
-			if ((rewards[goldBit >> 5] >> (goldBit & 31)) & 1)
-			{
-				inst->colorRGBA = INST_COLOR_GOLD_RELIC;
-			}
-			else
-			{
-				inst->colorRGBA = INST_COLOR_SAPPHIRE_RELIC;
-			}
-		}
+		inst->colorRGBA = relicColors[grade > ADV_RELIC_SAPPHIRE ? grade : ADV_RELIC_SAPPHIRE];
 		prize->specLightVerticalStart = PODIUM_RELIC_SPEC_LIGHT_VERTICAL_START;
 		prize->specLightHorizontalStart = PODIUM_RELIC_SPEC_LIGHT_HORIZONTAL_START;
 		prize->specLightVerticalEnd = PODIUM_RELIC_SPEC_LIGHT_VERTICAL_END;
