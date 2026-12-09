@@ -15,6 +15,10 @@ void AdventureRetailBits_ReadProgress(const u32 *rewards, const struct Adventure
 // marks both, as the game always did.
 void AdventureRetailBits_OpenDoor(u32 *rewards, int door);
 
+// Sets the reward bits of one position. Oxide's wins also set the story flags the game
+// keeps for them.
+void AdventureRetailBits_Grant(u32 *rewards, const struct AdventureEvent *event, int position);
+
 // The retail completion percent of a reward word array: two points per relic and trophy,
 // one per key, token, gem and purple token, Oxide's wins and the all-gold bonus.
 int AdventureRetailBits_Percent(const u32 *rewards);

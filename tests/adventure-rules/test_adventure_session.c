@@ -115,5 +115,23 @@ int main(void)
 	UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_TROPHY + TIGER_TEMPLE);
 	CTR_TEST_CHECK_EQ(AdventureSession_CompletionPercent(GAME_ADV_PROGRESS.rewards), 2, "the retail adventure keeps the retail points");
 
+	CTR_TEST_SECTION("Granting rewards");
+	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
+	CTR_TEST_CHECK(AdventureSession_GrantPad(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE, 0), "a first trophy is granted");
+	CTR_TEST_CHECK(CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_TROPHY + TIGER_TEMPLE), "it lands on the retail trophy bit");
+	CTR_TEST_CHECK(!AdventureSession_GrantPad(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE, 0), "a second grant reports nothing new");
+	CTR_TEST_CHECK(!AdventureSession_GrantPad(ADV_EVENT_TROPHY_RACE, SLIDE_COLISEUM, 0), "a track without a trophy grants nothing");
+
+	CTR_TEST_CHECK(AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE, ADV_RELIC_GOLD), "a gold relic is granted without the sapphire one");
+	CTR_TEST_CHECK(!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_SAPPHIRE_RELIC + TIGER_TEMPLE), "grades are independent");
+	CTR_TEST_CHECK(CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_GOLD_RELIC + TIGER_TEMPLE), "it lands on the gold relic bit");
+
+	CTR_TEST_CHECK(AdventureSession_Grant(AdventureSession_BossEventByID(1), 0), "the second boss grants a key");
+	CTR_TEST_CHECK(CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_BOSS_KEY + 1), "it lands on that hub's key bit");
+	CTR_TEST_CHECK(AdventureSession_Grant(AdventureSession_BossEventByID(ADV_REWARD_BOSS_KEY_COUNT), 0), "Oxide's first win is granted");
+	CTR_TEST_CHECK((GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_OXIDE_FIRST_WIN_FLAGS) == ADV_REWARD_OXIDE_FIRST_WIN_FLAGS,
+	               "it sets both story flags");
+	CTR_TEST_CHECK(!AdventureSession_Grant(AdventureSession_BossEventByID(ADV_REWARD_BOSS_KEY_COUNT), 0), "Oxide's first win is granted once");
+
 	return CtrTest_Summary();
 }

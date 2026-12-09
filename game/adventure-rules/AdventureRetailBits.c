@@ -51,6 +51,27 @@ void AdventureRetailBits_ReadProgress(const u32 *rewards, const struct Adventure
 	}
 }
 
+void AdventureRetailBits_Grant(u32 *rewards, const struct AdventureEvent *event, int position)
+{
+	int bit = AdventureRetailBits_Bit(event, position);
+	if (bit < 0)
+	{
+		return;
+	}
+	if (bit == ADV_REWARD_BEAT_OXIDE_FIRST_BOSS)
+	{
+		rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_OXIDE_FIRST_WIN_FLAGS;
+	}
+	else if (bit == ADV_REWARD_BEAT_OXIDE_SECOND_BOSS)
+	{
+		rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_OXIDE_SECOND_WIN_FLAGS;
+	}
+	else
+	{
+		UNLOCK_ADV_BIT(rewards, bit);
+	}
+}
+
 void AdventureRetailBits_OpenDoor(u32 *rewards, int door)
 {
 	if (door == ADV_DOOR_BEACH_TO_GLACIER_PARK || door == ADV_DOOR_LOST_RUINS_TO_GLACIER_PARK)

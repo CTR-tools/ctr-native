@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <character_icon.h>
 
 extern struct RectMenu menuArcadeRaceEnd;
@@ -105,18 +106,13 @@ void RR_EndEvent_UnlockAward(void)
 
 	{
 		struct GameTracker *gGT;
-		u32 *rewards;
-		s32 rewardBit;
 
 		gGT = GAME_TRACKER;
 
 		if (tier >= RR_SAPPHIRE_RELIC_INDEX)
 		{
-			rewards = GAME_ADV_PROGRESS.rewards;
-			rewardBit = gGT->levelID + ADV_REWARD_FIRST_SAPPHIRE_RELIC;
-			if (!CHECK_ADV_BIT(rewards, rewardBit))
+			if (AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, gGT->levelID, ADV_RELIC_SAPPHIRE))
 			{
-				UNLOCK_ADV_BIT(rewards, rewardBit);
 				gGT->podiumRewardID = STATIC_RELIC;
 				gGT->gameModeEnd |= NEW_RELIC;
 
@@ -130,17 +126,12 @@ void RR_EndEvent_UnlockAward(void)
 
 	{
 		struct GameTracker *gGT;
-		u32 *rewards;
-		s32 rewardBit;
 
 		gGT = GAME_TRACKER;
 		if (tier >= RR_GOLD_RELIC_INDEX)
 		{
-			rewards = GAME_ADV_PROGRESS.rewards;
-			rewardBit = gGT->levelID + ADV_REWARD_FIRST_GOLD_RELIC;
-			if (!CHECK_ADV_BIT(rewards, rewardBit))
+			if (AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, gGT->levelID, ADV_RELIC_GOLD))
 			{
-				UNLOCK_ADV_BIT(rewards, rewardBit);
 				gGT->podiumRewardID = STATIC_RELIC;
 				gGT->gameModeEnd |= NEW_RELIC;
 
@@ -155,17 +146,12 @@ void RR_EndEvent_UnlockAward(void)
 
 	{
 		struct GameTracker *gGT;
-		u32 *rewards;
-		s32 rewardBit;
 
 		gGT = GAME_TRACKER;
 		if (tier >= RR_PLATINUM_RELIC_INDEX)
 		{
-			rewards = GAME_ADV_PROGRESS.rewards;
-			rewardBit = gGT->levelID + ADV_REWARD_FIRST_PLATINUM_RELIC;
-			if (!CHECK_ADV_BIT(rewards, rewardBit))
+			if (AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, gGT->levelID, ADV_RELIC_PLATINUM))
 			{
-				UNLOCK_ADV_BIT(rewards, rewardBit);
 				gGT->podiumRewardID = STATIC_RELIC;
 				gGT->gameModeEnd |= NEW_RELIC;
 

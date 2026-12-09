@@ -67,4 +67,12 @@ bool AdventureSession_GemWon(int cup);
 // adventure, the share of its own reward positions for a custom one.
 int AdventureSession_CompletionPercent(const u32 *rewards);
 
+// Awards one reward position of the active adventure. True only when it was not owned
+// before, so the caller shows the prize once.
+bool AdventureSession_Grant(int event, int position);
+bool AdventureSession_GrantPad(int kind, int pad, int position);
+
+// A boss race's event, from the boss ID the race carries: the hub bosses and then Oxide.
+int AdventureSession_BossEventByID(int bossID);
+
 #endif

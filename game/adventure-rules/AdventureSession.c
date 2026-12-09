@@ -227,3 +227,25 @@ int AdventureSession_CompletionPercent(const u32 *rewards)
 	return AdventureProgress_Percent(AdventureProgress_CompletedCount(AdventureSession_Progress()),
 	                                 AdventureRules_PositionTotal(AdventureSession_Rules()));
 }
+
+bool AdventureSession_Grant(int event, int position)
+{
+	const struct AdventureRules *rules = AdventureSession_Rules();
+	if (event < 0 || event >= rules->eventCount || !rules->events[event].enabled || AdventureProgress_IsGranted(AdventureSession_Progress(), event, position))
+	{
+		return false;
+	}
+	AdventureRetailBits_Grant(GAME_ADV_PROGRESS.rewards, &rules->events[event], position);
+	return true;
+}
+
+bool AdventureSession_GrantPad(int kind, int pad, int position)
+{
+	return AdventureSession_Grant(AdventureSession_PadEvent(kind, pad), position);
+}
+
+int AdventureSession_BossEventByID(int bossID)
+{
+	int hub = bossID < ADV_REWARD_BOSS_KEY_COUNT ? ADV_HUB_N_SANITY_BEACH + bossID : ADV_HUB_GEM_STONE_VALLEY;
+	return AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL);
+}
