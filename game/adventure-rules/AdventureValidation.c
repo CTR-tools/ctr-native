@@ -6,7 +6,7 @@ static bool AdventureClause_ValidReference(const struct AdventureRules *rules, c
 {
 	switch (clause->counter)
 	{
-	case ADV_COUNTER_HUB_TROPHIES: return clause->arg >= 0 && clause->arg < ADV_REWARD_HUB_COUNT;
+	case ADV_COUNTER_HUB_TROPHIES: return clause->arg >= 0 && clause->arg < LOAD_ADV_HUB_COUNT;
 	case ADV_COUNTER_TOKEN_COLOR: return clause->arg >= 0 && clause->arg < ADV_RULES_TOKEN_COLOR_COUNT;
 	case ADV_COUNTER_EVENT_WON: return clause->arg >= 0 && clause->arg < rules->eventCount;
 	case ADV_COUNTER_COUNT: return false;
@@ -56,6 +56,11 @@ static bool AdventureProgress_Won(const struct AdventureProgress *progress, int 
 }
 
 // Wins an enabled event the player may enter. Returns true when it changed the state.
+static const struct AdventureRequirement *AdventureValidation_HubAccess(const struct AdventureRules *rules, int hub)
+{
+	return hub >= 0 && hub < LOAD_ADV_HUB_COUNT ? &rules->hubAccess[hub] : NULL;
+}
+
 static bool AdventureValidation_TryWin(const struct AdventureRules *rules, struct AdventureProgress *sim, int event)
 {
 	const struct AdventureEvent *entry = &rules->events[event];
@@ -63,8 +68,8 @@ static bool AdventureValidation_TryWin(const struct AdventureRules *rules, struc
 	{
 		return false;
 	}
-	bool hubOpen = entry->hub < 0 || entry->hub >= ADV_REWARD_HUB_COUNT ||
-	               AdventureRequirement_FirstUnmet(rules, sim, &rules->hubAccess[entry->hub]) == -1;
+	const struct AdventureRequirement *access = AdventureValidation_HubAccess(rules, entry->hub);
+	bool hubOpen = access == NULL || AdventureRequirement_FirstUnmet(rules, sim, access) == -1;
 	if (!hubOpen || AdventureRequirement_FirstUnmet(rules, sim, &rules->eventRequirement[event]) != -1)
 	{
 		return false;
@@ -79,17 +84,19 @@ static void AdventureValidation_Explain(const struct AdventureRules *rules, cons
 	struct AdventureBlock *block = &result->blocks[result->blockCount];
 	int unmet = -1;
 	block->event = event;
-	block->accessHub = -1;
-	if (entry->hub >= 0 && entry->hub < ADV_REWARD_HUB_COUNT)
+	block->blockedByHub = false;
+	block->hub = entry->hub;
+	const struct AdventureRequirement *access = AdventureValidation_HubAccess(rules, entry->hub);
+	if (access != NULL)
 	{
-		unmet = AdventureRequirement_FirstUnmet(rules, sim, &rules->hubAccess[entry->hub]);
+		unmet = AdventureRequirement_FirstUnmet(rules, sim, access);
 		if (unmet != -1)
 		{
-			block->accessHub = entry->hub;
+			block->blockedByHub = true;
 		}
 	}
-	const struct AdventureRequirement *source = block->accessHub >= 0 ? &rules->hubAccess[entry->hub] : &rules->eventRequirement[event];
-	if (block->accessHub < 0)
+	const struct AdventureRequirement *source = block->blockedByHub ? access : &rules->eventRequirement[event];
+	if (!block->blockedByHub)
 	{
 		unmet = AdventureRequirement_FirstUnmet(rules, sim, source);
 	}
@@ -149,4 +156,21 @@ void AdventureValidation_Run(const struct AdventureRules *rules, const struct Ad
 	}
 	result->finaleReachable &= anyFinale;
 	result->everythingReachable = result->unreachableCount == 0;
+}
+
+bool AdventureValidation_RequirementMet(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event)
+{
+	return event >= 0 && event < rules->eventCount &&
+	       AdventureRequirement_FirstUnmet(rules, progress, &rules->eventRequirement[event]) == -1;
+}
+
+bool AdventureValidation_EventOpen(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event)
+{
+	if (event < 0 || event >= rules->eventCount)
+	{
+		return false;
+	}
+	const struct AdventureRequirement *access = AdventureValidation_HubAccess(rules, rules->events[event].hub);
+	return (access == NULL || AdventureRequirement_FirstUnmet(rules, progress, access) == -1) &&
+	       AdventureValidation_RequirementMet(rules, progress, event);
 }

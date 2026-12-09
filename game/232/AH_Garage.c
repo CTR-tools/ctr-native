@@ -196,37 +196,9 @@ void AH_Garage_ThTick(struct Thread *t)
 	}
 checkRewards:
 
-if (!g_config.unlockAllPortals) {
-  {
-    s32 hubLevel = GAME_TRACKER->levelID;
-    i = 0;
-    if (hubLevel == GEM_STONE_VALLEY)
-    {
-      for (; i < AH_BOSS_KEY_COUNT; i++)
-      {
-        if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
-        {
-          bossIsOpen = false;
-          break;
-        }
-      }
-    }
-    else
-    {
-      u32 *rewards = GAME_ADV_PROGRESS.rewards;
-      const s16 *tracks = AH_HUB_TRACK_IDS;
-      s32 byteOffset = (hubLevel - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
-      for (; i < AH_HUB_TRACK_COUNT; i++)
-      {
-        if (!CHECK_ADV_BIT(rewards, *(s16 *)(byteOffset + (u32)tracks) + ADV_REWARD_FIRST_TROPHY))
-        {
-          bossIsOpen = false;
-          break;
-        }
-        byteOffset += sizeof(s16);
-      }
-    }
-  }
+if (!g_config.unlockAllPortals)
+{
+	bossIsOpen = AH_BossGarageOpen(GAME_TRACKER->levelID);
 }
 
 
@@ -367,13 +339,11 @@ openGarage:
 void AH_Garage_LInB(struct Instance *inst)
 {
 	b32 bossIsOpen = true;
-	s32 i;
 	s16 bitIndex;
 	s32 ratio;
 	struct Thread *t = inst->thread;
 	struct Instance *garageTop;
 	struct BossGarageDoor *garage;
-	s32 levelID;
 
 	if (t != NULL)
 	{
@@ -427,45 +397,10 @@ void AH_Garage_LInB(struct Instance *inst)
 		garage->garageTopInst = NULL;
 	}
 
-        if (!g_config.unlockAllPortals) {
-          levelID = GAME_TRACKER->levelID;
-          i = 0;
-          if (levelID == GEM_STONE_VALLEY)
-          {
-            // ripper roo boss key
-            // check all boss keys
-            for (; i < AH_BOSS_KEY_COUNT; i++)
-            {
-              if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
-              {
-                bossIsOpen = false;
-                break;
-              }
-            }
-          }
-
-          // if not gemstone valley
-          else
-          {
-            u32 *rewards = GAME_ADV_PROGRESS.rewards;
-            const s16 *tracks = AH_HUB_TRACK_IDS;
-            s32 trackOffset = (levelID - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
-            // NOTE(aalhendi): Both targets have 32-bit addresses. Keep the byte
-            // offset separate from the table base, as in retail's trophy traversal.
-            // check all tracks on hub
-            for (; i < AH_HUB_TRACK_COUNT; i++)
-            {
-              // if any trophy on this hub is not unlocked
-              if (!CHECK_ADV_BIT(rewards, *(s16 *)(trackOffset + (u32)tracks) + ADV_REWARD_FIRST_TROPHY))
-              {
-                // boss is not open
-                bossIsOpen = false;
-                break;
-              }
-              trackOffset += sizeof(s16);
-            }
-          }
-        }
+	if (!g_config.unlockAllPortals)
+	{
+		bossIsOpen = AH_BossGarageOpen(GAME_TRACKER->levelID);
+	}
 
 	// if boss is open
 	if ((s16)bossIsOpen)

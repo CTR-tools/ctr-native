@@ -2,11 +2,6 @@
 
 #include <string.h>
 
-enum
-{
-	RETAIL_GEMSTONE_HUB = -1,
-	FINAL_BOSS_HUB = ADV_REWARD_HUB_COUNT,
-};
 
 static struct AdventureEvent *AdventureRules_Add(struct AdventureRules *rules, int kind, int hub, int portal, int level)
 {
@@ -22,7 +17,7 @@ static struct AdventureEvent *AdventureRules_Add(struct AdventureRules *rules, i
 	event->hub = (int8_t)hub;
 	event->portal = (int8_t)portal;
 	event->level = (int16_t)level;
-	rules->lookup[kind][hub + 1][portal] = (int8_t)index;
+	rules->lookup[kind][hub][portal] = (int8_t)index;
 	return event;
 }
 
@@ -51,6 +46,66 @@ static void AdventureRules_InitRetailRelic(struct AdventureEvent *relic)
 	}
 }
 
+static struct AdventureRequirement *AdventureRules_EventRequirement(struct AdventureRules *rules, int kind, int hub, int portal)
+{
+	int event = AdventureRules_FindEvent(rules, kind, hub, portal);
+	return event >= 0 ? &rules->eventRequirement[event] : NULL;
+}
+
+// Retail requirements: portal locks, token/relic selection, doors and boss garages.
+static void AdventureRules_InitRetailRequirements(struct AdventureRules *rules, const struct AdventureRetailSource *source)
+{
+	const int16_t *keys = source->keysNeededByHubID;
+	// Doors: Beach to Gem Stone Valley, Lost Ruins and Beach to Glacier Park, Glacier Park to Citadel City.
+	AdventureRules_AddClause(AdventureRules_HubAccess(rules, ADV_HUB_GEM_STONE_VALLEY), ADV_COUNTER_KEYS, 0, keys[ADV_HUB_N_SANITY_BEACH]);
+	AdventureRules_AddClause(AdventureRules_HubAccess(rules, ADV_HUB_GLACIER_PARK), ADV_COUNTER_KEYS, 0, keys[ADV_HUB_THE_LOST_RUINS]);
+	AdventureRules_AddClause(AdventureRules_HubAccess(rules, ADV_HUB_CITADEL_CITY), ADV_COUNTER_KEYS, 0, keys[ADV_HUB_GLACIER_PARK]);
+
+	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
+	{
+		int keysNeeded = keys[hub];
+		for (int portal = 0; portal < ADV_RULES_HUB_PORTAL_COUNT; portal++)
+		{
+			int trophy = AdventureRules_FindEvent(rules, ADV_EVENT_TROPHY_RACE, hub, portal);
+			AdventureRules_AddClause(&rules->eventRequirement[trophy], ADV_COUNTER_TROPHIES, 0,
+			                         source->trophiesToOpenByLevel[rules->events[trophy].level]);
+			// The token and relic selection needs the trophy and the hub's keys.
+			const int selectionKinds[] = {ADV_EVENT_CTR_CHALLENGE, ADV_EVENT_RELIC_RACE};
+			for (int i = 0; i < 2; i++)
+			{
+				struct AdventureRequirement *requirement = AdventureRules_EventRequirement(rules, selectionKinds[i], hub, portal);
+				AdventureRules_AddClause(requirement, ADV_COUNTER_EVENT_WON, trophy, 1);
+				AdventureRules_AddClause(requirement, ADV_COUNTER_KEYS, 0, keysNeeded);
+			}
+		}
+		AdventureRules_AddClause(AdventureRules_EventRequirement(rules, ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL), ADV_COUNTER_HUB_TROPHIES, hub,
+		                         ADV_RULES_HUB_PORTAL_COUNT);
+		AdventureRules_AddClause(AdventureRules_EventRequirement(rules, ADV_EVENT_CRYSTAL_ARENA, hub, ADV_RULES_ARENA_PORTAL), ADV_COUNTER_KEYS, 0,
+		                         source->trophiesToOpenByLevel[source->arenaLevels[hub]]);
+	}
+
+	// Slide Coliseum asks for relics and Turbo Track for every gem.
+	AdventureRules_AddClause(AdventureRules_EventRequirement(rules, ADV_EVENT_RELIC_RACE, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_RELIC_ONLY_SLIDE), ADV_COUNTER_RELICS, 0,
+	                         source->trophiesToOpenByLevel[source->relicOnlyLevels[ADV_RULES_RELIC_ONLY_SLIDE]]);
+	AdventureRules_AddClause(AdventureRules_EventRequirement(rules, ADV_EVENT_RELIC_RACE, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_RELIC_ONLY_TURBO), ADV_COUNTER_GEMS, 0,
+	                         ADV_REWARD_GEM_COUNT);
+
+	// The cups sit behind a door; each asks for four tokens of its color.
+	for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
+	{
+		struct AdventureRequirement *requirement = AdventureRules_EventRequirement(rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup);
+		AdventureRules_AddClause(requirement, ADV_COUNTER_KEYS, 0, keys[ADV_HUB_GEM_STONE_VALLEY]);
+		AdventureRules_AddClause(requirement, ADV_COUNTER_TOKEN_COLOR, cup, ADV_RULES_CUP_TOKENS_NEEDED);
+	}
+
+	// Oxide opens with every key; the final challenge needs the first win and every relic.
+	int oxide = AdventureRules_FindEvent(rules, ADV_EVENT_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL);
+	AdventureRules_AddClause(&rules->eventRequirement[oxide], ADV_COUNTER_KEYS, 0, ADV_REWARD_BOSS_KEY_COUNT);
+	struct AdventureRequirement *finale = AdventureRules_EventRequirement(rules, ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0);
+	AdventureRules_AddClause(finale, ADV_COUNTER_EVENT_WON, oxide, 1);
+	AdventureRules_AddClause(finale, ADV_COUNTER_RELICS, 0, ADV_OXIDE_FINAL_RELIC_COUNT);
+}
+
 void AdventureRules_InitRetail(struct AdventureRules *rules, const struct AdventureRetailSource *source)
 {
 	memset(rules, 0, sizeof(*rules));
@@ -58,7 +113,7 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 
 	for (int slot = 0; slot < ADV_REWARD_RACE_TRACK_COUNT; slot++)
 	{
-		int hub = slot / ADV_RULES_HUB_PORTAL_COUNT;
+		int hub = ADV_HUB_N_SANITY_BEACH + slot / ADV_RULES_HUB_PORTAL_COUNT;
 		int portal = slot % ADV_RULES_HUB_PORTAL_COUNT;
 		int level = source->hubTrackIDs[slot];
 
@@ -76,7 +131,7 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 	// Relic-only portals sit outside the four hubs; the portal index continues after them.
 	for (int i = 0; i < ADV_REWARD_RELIC_TRACK_COUNT - ADV_REWARD_RACE_TRACK_COUNT; i++)
 	{
-		struct AdventureEvent *relic = AdventureRules_Add(rules, ADV_EVENT_RELIC_RACE, RETAIL_GEMSTONE_HUB, i, source->relicOnlyLevels[i]);
+		struct AdventureEvent *relic = AdventureRules_Add(rules, ADV_EVENT_RELIC_RACE, ADV_HUB_GEM_STONE_VALLEY, i, source->relicOnlyLevels[i]);
 		if (relic != NULL)
 		{
 			AdventureRules_InitRetailRelic(relic);
@@ -84,17 +139,20 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 	}
 
 	// Each hub's boss grants its key; the arena grants the purple (fifth color) token.
-	for (int hub = 0; hub < ADV_REWARD_HUB_COUNT; hub++)
+	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
 	{
-		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, hub, ADV_RULES_HUB_PORTAL_COUNT, -1), ADV_REWARD_KIND_KEY, hub);
-		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_CRYSTAL_ARENA, hub, ADV_RULES_HUB_PORTAL_COUNT + 1, -1),
+		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL, -1), ADV_REWARD_KIND_KEY, hub);
+		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_CRYSTAL_ARENA, hub, ADV_RULES_ARENA_PORTAL, source->arenaLevels[hub]),
 		                         ADV_REWARD_KIND_TOKEN, ADV_RULES_TOKEN_COLOR_COUNT - 1);
 	}
 	for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
 	{
-		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_GEM_CUP, RETAIL_GEMSTONE_HUB, cup, -1), ADV_REWARD_KIND_GEM, cup);
+		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup, -1), ADV_REWARD_KIND_GEM, cup);
 	}
-	AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_FINAL_BOSS, FINAL_BOSS_HUB, 0, -1), ADV_REWARD_KIND_FINALE, 0);
+	// Oxide's first race sits at Gem Stone Valley; the final challenge follows it.
+	AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL, -1), ADV_REWARD_KIND_FINALE, 0);
+	AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0, -1), ADV_REWARD_KIND_FINALE, 1);
+	AdventureRules_InitRetailRequirements(rules, source);
 
 	for (int i = 0; i < rules->eventCount; i++)
 	{
@@ -119,16 +177,25 @@ int AdventureRules_PositionTotal(const struct AdventureRules *rules)
 
 int AdventureRules_FindEvent(const struct AdventureRules *rules, int kind, int hub, int portal)
 {
-	if (kind < 0 || kind >= ADV_EVENT_KIND_COUNT || hub < -1 || hub >= ADV_RULES_HUB_LOOKUP_COUNT - 1 || portal < 0 ||
+	if (kind < 0 || kind >= ADV_EVENT_KIND_COUNT || hub < 0 || hub >= ADV_RULES_HUB_LOOKUP_COUNT || portal < 0 ||
 	    portal >= ADV_RULES_PORTAL_LOOKUP_COUNT)
 	{
 		return -1;
 	}
-	return rules->lookup[kind][hub + 1][portal];
+	return rules->lookup[kind][hub][portal];
+}
+
+struct AdventureRequirement *AdventureRules_HubAccess(struct AdventureRules *rules, int hub)
+{
+	return hub >= 0 && hub < LOAD_ADV_HUB_COUNT ? &rules->hubAccess[hub] : NULL;
 }
 
 bool AdventureRules_AddClause(struct AdventureRequirement *requirement, int counter, int arg, int amount)
 {
+	if (requirement == NULL)
+	{
+		return false;
+	}
 	if (requirement->clauseCount >= ADV_RULES_MAX_CLAUSES)
 	{
 		return false;

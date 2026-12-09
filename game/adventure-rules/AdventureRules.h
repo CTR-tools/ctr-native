@@ -16,13 +16,40 @@ enum
 	ADV_RULES_TOKEN_COLOR_COUNT = 5,
 	ADV_RULES_RELIC_GRADE_COUNT = 3,
 	ADV_RULES_MAX_POSITIONS = ADV_RULES_RELIC_GRADE_COUNT,
-	ADV_RULES_MAX_EVENTS = 64,
+	// A portal hosts one kind of event. A race portal, including the two relic-only
+	// ones, can offer a trophy race, a CTR challenge and a relic race.
+	ADV_RULES_RACE_PORTAL_EVENTS = 3,
+	// Events per physical portal type: race portals, one arena and one boss garage per
+	// hub, the gem cups, and Oxide's garage with its first race and final challenge.
+	ADV_RULES_MAX_EVENTS = ADV_REWARD_RELIC_TRACK_COUNT * ADV_RULES_RACE_PORTAL_EVENTS + ADV_REWARD_HUB_COUNT +
+	                       ADV_REWARD_HUB_COUNT + ADV_REWARD_GEM_COUNT + 2,
+	ADV_RULES_CUP_TOKENS_NEEDED = 4,
+	// Portal slots past a hub's race tracks, and the two relic-only portals at Gem Stone Valley.
+	ADV_RULES_OXIDE_PORTAL = ADV_RULES_HUB_PORTAL_COUNT,
+	ADV_RULES_ARENA_PORTAL = ADV_RULES_HUB_PORTAL_COUNT + 1,
+	ADV_RULES_RELIC_ONLY_SLIDE = 0,
+	ADV_RULES_RELIC_ONLY_TURBO = 1,
+	// Retail per-level tables are indexed by the race and battle levels, which precede the hubs.
+	ADV_RULES_RETAIL_LEVEL_COUNT = GEM_STONE_VALLEY,
 	ADV_RULES_MAX_CLAUSES = 4,
 	ADV_RULES_FULL_PERCENT = 101,
-	// Event lookup axes: hub -1 (outside the hubs) through the final-boss pseudo hub,
-	// and the portal slots of a hub plus its boss and arena portals.
-	ADV_RULES_HUB_LOOKUP_COUNT = ADV_REWARD_HUB_COUNT + 2,
+	// Event lookup axes: every hub through the final-boss pseudo hub, and the portal
+	// slots of a hub plus its boss and arena portals.
+	ADV_RULES_HUB_LOOKUP_COUNT = LOAD_ADV_HUB_COUNT + 1,
 	ADV_RULES_PORTAL_LOOKUP_COUNT = ADV_RULES_HUB_PORTAL_COUNT + 2,
+};
+
+// Hubs use the retail hub ID, which is the hub's level ID counted from Gem Stone
+// Valley, so tables such as keysNeededByHub index by it directly.
+enum AdventureHub
+{
+	ADV_HUB_GEM_STONE_VALLEY = GEM_STONE_VALLEY - GEM_STONE_VALLEY,
+	ADV_HUB_N_SANITY_BEACH = N_SANITY_BEACH - GEM_STONE_VALLEY,
+	ADV_HUB_THE_LOST_RUINS = THE_LOST_RUINS - GEM_STONE_VALLEY,
+	ADV_HUB_GLACIER_PARK = GLACIER_PARK - GEM_STONE_VALLEY,
+	ADV_HUB_CITADEL_CITY = CITADEL_CITY - GEM_STONE_VALLEY,
+	// Not a place: the hub of the event that ends the adventure.
+	ADV_HUB_FINAL = LOAD_ADV_HUB_COUNT,
 };
 
 enum AdventureEventKind
@@ -111,18 +138,23 @@ struct AdventureRules
 	int positionTotal;
 	struct AdventureEvent events[ADV_RULES_MAX_EVENTS];
 	struct AdventureRequirement eventRequirement[ADV_RULES_MAX_EVENTS];
-	// Needed to enter each hub; the first hub is the start and has none.
-	struct AdventureRequirement hubAccess[ADV_REWARD_HUB_COUNT];
-	// Event index by kind, hub + 1 and portal; -1 where no event sits.
+	// Needed to enter each hub, by hub ID.
+	struct AdventureRequirement hubAccess[LOAD_ADV_HUB_COUNT];
+	// Event index by kind, hub and portal; -1 where no event sits.
 	int8_t lookup[ADV_EVENT_KIND_COUNT][ADV_RULES_HUB_LOOKUP_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
 };
 
-// Inputs retail owns outside this module: the four hubs' race tracks in portal
-// order, the token color group per level, and the two relic-only levels.
+// Inputs retail owns outside this module: the four hubs' race tracks in hub and portal
+// order, the per-level token color group and trophies needed to open (ADV_RULES_RETAIL_LEVEL_COUNT entries), the keys
+// each retail hub ID asks for, each hub's arena, and the two relic-only levels.
 struct AdventureRetailSource
 {
 	const int16_t *hubTrackIDs;
 	const int16_t *tokenColorByLevel;
+	const int16_t *trophiesToOpenByLevel;
+	const int16_t *keysNeededByHubID;
+	// By hub ID; Gem Stone Valley has none.
+	int16_t arenaLevels[LOAD_ADV_HUB_COUNT];
 	int16_t relicOnlyLevels[ADV_REWARD_RELIC_TRACK_COUNT - ADV_REWARD_RACE_TRACK_COUNT];
 };
 
@@ -138,6 +170,9 @@ void AdventureRules_SetEventEnabled(struct AdventureRules *rules, int event, boo
 
 // Returns the event index for a physical portal and kind, or -1.
 int AdventureRules_FindEvent(const struct AdventureRules *rules, int kind, int hub, int portal);
+
+// Requirement to enter a hub; NULL for a hub that cannot be entered.
+struct AdventureRequirement *AdventureRules_HubAccess(struct AdventureRules *rules, int hub);
 
 bool AdventureRules_AddClause(struct AdventureRequirement *requirement, int counter, int arg, int amount);
 

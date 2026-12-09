@@ -1,0 +1,63 @@
+#ifndef ADVENTURE_RETAIL_FIXTURE_H
+#define ADVENTURE_RETAIL_FIXTURE_H
+
+// Retail tables as the game holds them: advHubTrackIDs, ctrTokenGroupID and
+// numTrophiesToOpen per level, and keysNeededByHub.
+
+#include <common.h>
+#include <game/adventure-rules/AdventureRules.h>
+
+struct RetailFixture
+{
+	int16_t hubTracks[ADV_REWARD_RACE_TRACK_COUNT];
+	int16_t colors[ADV_RULES_RETAIL_LEVEL_COUNT];
+	int16_t trophiesToOpen[ADV_RULES_RETAIL_LEVEL_COUNT];
+	int16_t keysNeeded[LOAD_ADV_HUB_COUNT];
+	struct AdventureRetailSource source;
+};
+
+static void RetailFixture_Init(struct RetailFixture *f)
+{
+	static const int16_t hubTracks[ADV_REWARD_RACE_TRACK_COUNT] = {
+	    CRASH_COVE, ROO_TUBES, MYSTERY_CAVES, SEWER_SPEEDWAY, TIGER_TEMPLE, COCO_PARK, DINGO_CANYON, PAPU_PYRAMID,
+	    BLIZZARD_BLUFF, DRAGON_MINES, POLAR_PASS, TINY_ARENA, CORTEX_CASTLE, HOT_AIR_SKYWAY, N_GIN_LABS, OXIDE_STATION};
+	static const struct {int level, color, open;} levels[] = {
+	    {DINGO_CANYON, 3, 7}, {DRAGON_MINES, 2, 9}, {BLIZZARD_BLUFF, 0, 8}, {CRASH_COVE, 0, 0}, {TIGER_TEMPLE, 2, 4},
+	    {PAPU_PYRAMID, 0, 6}, {ROO_TUBES, 1, 0}, {HOT_AIR_SKYWAY, 3, 14}, {SEWER_SPEEDWAY, 2, 3}, {MYSTERY_CAVES, 0, 1},
+	    {CORTEX_CASTLE, 1, 12}, {N_GIN_LABS, 2, 12}, {POLAR_PASS, 1, 10}, {OXIDE_STATION, 3, 15}, {COCO_PARK, 1, 4},
+	    {TINY_ARENA, 3, 11}, {SLIDE_COLISEUM, 0, 10}, {TURBO_TRACK, 0, 15}, {NITRO_COURT, 4, 4}, {RAMPAGE_RUINS, 4, 2},
+	    {SKULL_ROCK, 4, 1}, {ROCKY_ROAD, 4, 3}};
+	static const int16_t keysNeeded[LOAD_ADV_HUB_COUNT] = {2, 1, 2, 3, 4};
+
+	for (int i = 0; i < ADV_REWARD_RACE_TRACK_COUNT; i++)
+	{
+		f->hubTracks[i] = hubTracks[i];
+	}
+	for (int i = 0; i < LOAD_ADV_HUB_COUNT; i++)
+	{
+		f->keysNeeded[i] = keysNeeded[i];
+	}
+	for (int i = 0; i < ADV_RULES_RETAIL_LEVEL_COUNT; i++)
+	{
+		f->colors[i] = 0;
+		f->trophiesToOpen[i] = 0;
+	}
+	for (size_t i = 0; i < sizeof(levels) / sizeof(levels[0]); i++)
+	{
+		f->colors[levels[i].level] = (int16_t)levels[i].color;
+		f->trophiesToOpen[levels[i].level] = (int16_t)levels[i].open;
+	}
+	f->source = (struct AdventureRetailSource){
+	    .hubTrackIDs = f->hubTracks,
+	    .tokenColorByLevel = f->colors,
+	    .trophiesToOpenByLevel = f->trophiesToOpen,
+	    .keysNeededByHubID = f->keysNeeded,
+	    .arenaLevels = {[ADV_HUB_N_SANITY_BEACH] = SKULL_ROCK,
+	                    [ADV_HUB_THE_LOST_RUINS] = RAMPAGE_RUINS,
+	                    [ADV_HUB_GLACIER_PARK] = ROCKY_ROAD,
+	                    [ADV_HUB_CITADEL_CITY] = NITRO_COURT},
+	    .relicOnlyLevels = {SLIDE_COLISEUM, TURBO_TRACK},
+	};
+}
+
+#endif

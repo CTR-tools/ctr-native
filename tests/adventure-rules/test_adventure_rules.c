@@ -1,5 +1,7 @@
 #include <shared/ctr_test.h>
 #include <common.h>
+#include <string.h>
+#include "retail_fixture.h"
 #include <game/adventure-rules/AdventureRules.c>
 #include <game/adventure-rules/AdventureProgress.c>
 #include <game/adventure-rules/AdventureValidation.c>
@@ -26,17 +28,17 @@ static bool GrantFirstRelicOnly(const struct AdventureEvent *event, int position
 	return event->kind == ADV_EVENT_RELIC_RACE && position == ADV_RELIC_SAPPHIRE;
 }
 
+static void ClearRequirements(struct AdventureRules *rules)
+{
+	memset(rules->eventRequirement, 0, sizeof(rules->eventRequirement));
+	memset(rules->hubAccess, 0, sizeof(rules->hubAccess));
+}
+
 int main(void)
 {
-	// Hub tracks in retail portal order; the values only need to be distinct levels.
-	int16_t hubTracks[16];
-	int16_t colors[32] = {0};
-	for (int i = 0; i < 16; i++)
-	{
-		hubTracks[i] = (int16_t)i;
-		colors[i] = (int16_t)(i % 4);
-	}
-	struct AdventureRetailSource source = {hubTracks, colors, {16, 17}};
+	struct RetailFixture retail;
+	RetailFixture_Init(&retail);
+	struct AdventureRetailSource source = retail.source;
 	struct AdventureRules rules;
 	struct AdventureRewardTotals totals;
 
@@ -47,7 +49,7 @@ int main(void)
 	CTR_TEST_CHECK_EQ(totals.relics, 18, "retail counts one relic per track");
 	CTR_TEST_CHECK_EQ(totals.keys, 4, "retail has four boss keys");
 	CTR_TEST_CHECK_EQ(totals.gems, 5, "retail has five gem cups");
-	CTR_TEST_CHECK_EQ(totals.finales, 1, "retail has one finale");
+	CTR_TEST_CHECK_EQ(totals.finales, 2, "retail has two Oxide wins");
 	CTR_TEST_CHECK_EQ(totals.tokensTotal, 20, "retail has sixteen CTR tokens and four purple tokens");
 	CTR_TEST_CHECK_EQ(totals.tokensByColor[4], 4, "purple tokens use the fifth color");
 	CTR_TEST_CHECK_EQ(totals.tokensByColor[0], 4, "each retail color has four CTR tokens");
@@ -77,8 +79,8 @@ int main(void)
 	CTR_TEST_SECTION("Collection state");
 	AdventureRules_InitRetail(&rules, &source);
 	struct AdventureProgress progress = {0};
-	int relicEvent = AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, 1, 2);
-	int ctrEvent = AdventureRules_FindEvent(&rules, ADV_EVENT_CTR_CHALLENGE, 1, 2);
+	int relicEvent = AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_THE_LOST_RUINS, 2);
+	int ctrEvent = AdventureRules_FindEvent(&rules, ADV_EVENT_CTR_CHALLENGE, ADV_HUB_THE_LOST_RUINS, 2);
 	int newly[ADV_RULES_MAX_POSITIONS];
 	CTR_TEST_CHECK(relicEvent >= 0 && ctrEvent >= 0 && relicEvent != ctrEvent, "portals resolve to distinct events");
 	CTR_TEST_CHECK_EQ(AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, 9, 9), -1, "an unknown portal has no event");
@@ -100,10 +102,13 @@ int main(void)
 	struct AdventureValidation check;
 	AdventureRules_InitRetail(&rules, &source);
 	AdventureValidation_Run(&rules, NULL, &check);
+	CTR_TEST_CHECK(check.everythingReachable && check.finaleReachable && check.blockCount == 0, "retail requirements are fully completable");
+	ClearRequirements(&rules);
+	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(check.everythingReachable && check.finaleReachable && check.blockCount == 0, "a rules set without requirements is fully reachable");
 
-	int eventA = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, 0, 0);
-	int eventB = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, 0, 1);
+	int eventA = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0);
+	int eventB = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 1);
 	AdventureRules_AddClause(&rules.eventRequirement[eventA], ADV_COUNTER_EVENT_WON, eventB, 1);
 	AdventureRules_AddClause(&rules.eventRequirement[eventB], ADV_COUNTER_EVENT_WON, eventA, 1);
 	AdventureValidation_Run(&rules, NULL, &check);
@@ -111,11 +116,12 @@ int main(void)
 	               "a circular dependency blocks both events");
 
 	AdventureRules_InitRetail(&rules, &source);
-	int cup = AdventureRules_FindEvent(&rules, ADV_EVENT_GEM_CUP, -1, 0);
+	ClearRequirements(&rules);
+	int cup = AdventureRules_FindEvent(&rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, 0);
 	AdventureRules_AddClause(&rules.eventRequirement[cup], ADV_COUNTER_TOKEN_COLOR, 0, 4);
 	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(check.everythingReachable, "four tokens of a color are obtainable when four events award them");
-	AdventureRules_SetEventEnabled(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_CTR_CHALLENGE, 0, 0), false);
+	AdventureRules_SetEventEnabled(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_CTR_CHALLENGE, ADV_HUB_N_SANITY_BEACH, 0), false);
 	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(!check.everythingReachable && check.finaleReachable && check.blockCount == 1, "a blocked optional cup leaves the finale reachable");
 	CTR_TEST_CHECK(check.blocks[0].event == cup && check.blocks[0].clause.counter == ADV_COUNTER_TOKEN_COLOR &&
@@ -123,21 +129,36 @@ int main(void)
 	               "the diagnosis names four tokens needed and three obtainable");
 
 	AdventureRules_InitRetail(&rules, &source);
-	for (int hub = 1; hub < ADV_REWARD_HUB_COUNT; hub++)
+	ClearRequirements(&rules);
+	for (int hub = ADV_HUB_THE_LOST_RUINS; hub <= ADV_HUB_CITADEL_CITY; hub++)
 	{
 		AdventureRules_AddClause(&rules.hubAccess[hub], ADV_COUNTER_KEYS, 0, 1);
 	}
 	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(check.everythingReachable, "hubs gated by a key open when the first hub's boss is reachable");
-	AdventureRules_SetEventEnabled(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, 0, ADV_RULES_HUB_PORTAL_COUNT), false);
+	AdventureRules_SetEventEnabled(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, ADV_HUB_N_SANITY_BEACH, ADV_RULES_OXIDE_PORTAL), false);
 	AdventureValidation_Run(&rules, NULL, &check);
-	CTR_TEST_CHECK(!check.everythingReachable && check.blocks[0].accessHub == 1 && check.blocks[0].obtainable == 0,
+	CTR_TEST_CHECK(!check.everythingReachable && check.blocks[0].blockedByHub && check.blocks[0].hub == ADV_HUB_THE_LOST_RUINS && check.blocks[0].obtainable == 0,
 	               "hubs whose keys sit behind each other report the access requirement");
 
 	AdventureRules_InitRetail(&rules, &source);
-	int finale = AdventureRules_FindEvent(&rules, ADV_EVENT_FINAL_BOSS, ADV_REWARD_HUB_COUNT, 0);
+	ClearRequirements(&rules);
+	int finale = AdventureRules_FindEvent(&rules, ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0);
 	AdventureRules_AddClause(&rules.eventRequirement[finale], ADV_COUNTER_EVENT_WON, 99, 1);
 	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(!check.finaleReachable && check.firstError == ADV_DIAG_BAD_REFERENCE, "a reference to a missing event is a structural error");
+
+	CTR_TEST_SECTION("Retail requirements");
+	AdventureRules_InitRetail(&rules, &source);
+	AdventureRules_SetEventEnabled(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_N_SANITY_BEACH, 0), false);
+	AdventureValidation_Run(&rules, NULL, &check);
+	CTR_TEST_CHECK(!check.finaleReachable && check.blocks[check.blockCount - 1].clause.counter == ADV_COUNTER_RELICS &&
+	               check.blocks[check.blockCount - 1].clause.amount == ADV_OXIDE_FINAL_RELIC_COUNT &&
+	               check.blocks[check.blockCount - 1].obtainable == ADV_OXIDE_FINAL_RELIC_COUNT - 1,
+	               "Oxide's final challenge needs all eighteen relics");
+	AdventureRules_InitRetail(&rules, &source);
+	AdventureRules_SetEventEnabled(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, ADV_HUB_N_SANITY_BEACH, ADV_RULES_OXIDE_PORTAL), false);
+	AdventureValidation_Run(&rules, NULL, &check);
+	CTR_TEST_CHECK(!check.finaleReachable, "without the first hub's key the later hubs and Oxide stay closed");
 	return CtrTest_Summary();
 }

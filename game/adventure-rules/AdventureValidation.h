@@ -17,8 +17,9 @@ enum AdventureDiagnosisKind
 struct AdventureBlock
 {
 	int event;
-	// Hub whose access is the unmet requirement, or -1 when the event's own requirement is.
-	int accessHub;
+	int hub;
+	// True when the unmet clause is the hub's access requirement, not the event's own.
+	bool blockedByHub;
 	struct AdventureClause clause;
 	// What the whole reachable adventure provides for that clause.
 	int obtainable;
@@ -38,5 +39,11 @@ struct AdventureValidation
 // wins every enabled event it may enter and collects every reward, until nothing changes.
 void AdventureValidation_Run(const struct AdventureRules *rules, const struct AdventureProgress *start,
                              struct AdventureValidation *result);
+
+// Whether the event's own requirement holds against the given progress.
+bool AdventureValidation_RequirementMet(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event);
+
+// The hub's access requirement and the event's own, as a player would meet them.
+bool AdventureValidation_EventOpen(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event);
 
 #endif

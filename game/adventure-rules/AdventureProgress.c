@@ -8,7 +8,7 @@ static void AdventureRewardTotals_Add(struct AdventureRewardTotals *totals, cons
 	{
 	case ADV_REWARD_KIND_TROPHY:
 		totals->trophies++;
-		if (event->hub >= 0 && event->hub < ADV_REWARD_HUB_COUNT)
+		if (event->hub >= 0 && event->hub < LOAD_ADV_HUB_COUNT)
 		{
 			totals->trophiesByHub[event->hub]++;
 		}

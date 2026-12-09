@@ -13,7 +13,7 @@ struct AdventureRewardTotals
 	int gems;
 	int finales;
 	int tokensTotal;
-	int trophiesByHub[ADV_REWARD_HUB_COUNT];
+	int trophiesByHub[LOAD_ADV_HUB_COUNT];
 	int tokensByColor[ADV_RULES_TOKEN_COLOR_COUNT];
 };
 
