@@ -178,6 +178,10 @@ ctr_add_test_suite(test_native_text_edit
     LIBRARIES SDL3::SDL3
 )
 
+ctr_add_test_suite(test_adventure_rules
+    SOURCES adventure-rules/test_adventure_rules.c
+)
+
 ctr_add_test_suite(test_level_info
     SOURCES test_level_info.c
 )
