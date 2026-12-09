@@ -4,6 +4,7 @@
 
 static struct NativeTrackRegistry *s_trackReviewRegistry;
 static int s_trackReviewIndex, s_trackReviewRow, s_trackReviewEditing;
+static struct FullScreenMenu_Scroll s_trackReviewScroll;
 /* Previews generated in the background of the review. */
 static struct NativeTrackRegistry *s_previewFailed;
 static char s_previewCapturing[256];
@@ -96,6 +97,7 @@ static int TrackImportReview_Open(void)
 	s_trackReviewRegistry = directory != NULL ? TrackImportReview_Prepare(directory) : NULL;
 	if (s_trackReviewRegistry == NULL || NativeTrackRegistry_Count(s_trackReviewRegistry) == 0) { return 0; }
 	s_trackReviewIndex = s_trackReviewRow = s_trackReviewEditing = 0;
+	s_trackReviewScroll = (struct FullScreenMenu_Scroll){0};
 	MM_TrackImport_PreviewMusic();
 	TrackImportPreviews_Open();
 	return 1;
@@ -257,6 +259,7 @@ int MM_TrackImport_GetReview(struct TrackImportReviewView *view)
 	    .editingValue = s_trackReviewEditing ? NativeTextEdit_Value() : NULL,
 	    .message = MM_ContentImport_ResolveMessage(s_contentImportMessage), .index = s_trackReviewIndex,
 	    .count = (int)NativeTrackRegistry_Count(s_trackReviewRegistry), .row = s_trackReviewRow,
+	    .scrollOffset = s_trackReviewScroll.offset,
 	    .editing = s_trackReviewEditing,
 	    .musicSource = LANG_GetString(custom ? LNG_EXPANDED_TRACKS_CUSTOM : LNG_EXPANDED_TRACKS_RETAIL),
 	    .musicTrack = custom ? NULL : sdata->lngStrings[data.metaDataLEV[choice].name_LNG],
@@ -326,8 +329,7 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 		return;
 	}
 	short selected = (short)s_trackReviewRow;
-	struct FullScreenMenu_Scroll scroll = {0};
-	FullScreenMenu_NavTapped(buttons, &scroll, &selected, TRACK_REVIEW_ROWS);
+	FullScreenMenu_NavTapped(buttons, &s_trackReviewScroll, &selected, TRACK_REVIEW_ROWS);
 	s_trackReviewRow = selected;
 	int back = FullScreenMenu_Back(buttons);
 	int confirm = !back && FullScreenMenu_Confirm(buttons);

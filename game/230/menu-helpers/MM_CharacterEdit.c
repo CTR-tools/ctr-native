@@ -87,13 +87,6 @@ static inline void CharacterEdit_DrawTitleIcon(const struct NativeCharacterMetad
 	CharacterEdit_DrawIcon(entry, x, FullScreenMenu_TitleY(rows) - CHARACTER_EDIT_ICON_OFFSET_Y, gGT, ot);
 }
 
-// Scroll of a detail screen that keeps the selected row visible.
-static inline struct FullScreenMenu_Scroll CharacterEdit_Scroll(int row, int rows)
-{
-	const struct FullScreenMenu_Scroll top = {0};
-	return (struct FullScreenMenu_Scroll){.offset = FullScreenMenu_ScrollOffsetFor(&top, row, rows)};
-}
-
 static inline const char *CharacterEdit_Value(const struct NativeCharacterMetadata *entry, int field)
 {
 	switch (field)

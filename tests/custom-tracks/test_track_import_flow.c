@@ -518,6 +518,15 @@ int main(void)
 	s_contentImportMessage = LNG_RESULT_SKIPPED;
 	CTR_TEST_CHECK(strcmp(MM_ContentImport_Message(), "2 SKIPPED; 3 IMPORTED") == 0, "translations can reorder import counts");
 	s_contentImportState = CONTENT_IMPORT_CLOSED;
+	CTR_TEST_SECTION("review rows beyond the page");
+	struct FullScreenMenu_Scroll scroll = {0};
+	short row = TRACK_REVIEW_TRACK;
+	FullScreenMenu_NavTapped(BTN_UP, &scroll, &row, TRACK_REVIEW_ROWS);
+	CTR_TEST_CHECK(row == TRACK_REVIEW_CANCEL && scroll.offset == TRACK_REVIEW_ROWS - FULLSCREEN_MENU_MAX_VISIBLE_ROWS,
+	               "the last review row scrolls into view instead of staying hidden");
+	FullScreenMenu_NavTapped(BTN_UP, &scroll, &row, TRACK_REVIEW_ROWS);
+	CTR_TEST_CHECK(row == TRACK_REVIEW_CONFIRM && scroll.offset == TRACK_REVIEW_ROWS - FULLSCREEN_MENU_MAX_VISIBLE_ROWS,
+	               "moving back inside the page keeps the window where it is");
 	CTR_TEST_SECTION("import log");
 	s_logLines = 3;
 	s_contentImportState = CONTENT_IMPORT_PATCHING;

@@ -307,6 +307,7 @@ static void CustomTracks_DrawImportReview(const struct TrackImportReviewView *vi
 		                          view->row, CustomTracks_DrawRelicRow, view, gGT, ot);
 		return;
 	}
+	scroll.offset = view->scrollOffset;
 	FullScreenMenu_DrawScreen(LANG_GetString(view->installed ? LNG_EXPANDED_TRACKS_DETAILS : LNG_EXPANDED_TRACKS_REVIEW_IMPORT), 0, &scroll,
 	                          TRACK_REVIEW_ROWS - view->installed, view->row - view->installed,
 	                          CustomTracks_DrawReviewRow, view, gGT, ot);
@@ -550,7 +551,7 @@ static void ContentImport_DrawCharacters(const struct CharacterImportReviewView 
 		MM_CharacterVoices_Draw(view->voicesPage, &view->candidate->metadata, gGT, ot);
 		return;
 	}
-	struct FullScreenMenu_Scroll scroll = CharacterEdit_Scroll(view->row, CHARACTER_MENU_ROWS);
+	struct FullScreenMenu_Scroll scroll = {.offset = view->scrollOffset};
 	const char *prompt = view->editing ? LANG_GetString(LNG_EXPANDED_TRACKS_EDIT_PROMPT) : view->message;
 	if (prompt != NULL)
 	{

@@ -61,6 +61,7 @@ enum
 };
 
 static enum CustomCharactersPage s_customCharactersPage;
+static struct FullScreenMenu_Scroll s_customCharactersDetailScroll;
 static b32 s_customCharactersEditable;
 static char s_customCharactersIdentity[NATIVE_CHARACTER_TEXT_BYTES];
 static const char *s_customCharactersMessage;
@@ -189,6 +190,7 @@ static void CustomCharacters_UpdateList(struct RectMenu *menu, struct GamepadBuf
 		memcpy(s_customCharactersIdentity, entry->identity, sizeof(s_customCharactersIdentity));
 		s_customCharactersPage = CUSTOM_CHARACTERS_DETAIL;
 		s_customCharactersMessage = NULL;
+		s_customCharactersDetailScroll = (struct FullScreenMenu_Scroll){0};
 		menu->rowSelected = CUSTOM_CHARACTERS_ROW_ACTIVE;
 		return;
 	}
@@ -269,8 +271,7 @@ static void CustomCharacters_OpenModels(struct RectMenu *menu, const struct Nati
 
 static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const struct NativeCharacterMetadata *entry, u32 buttons)
 {
-	struct FullScreenMenu_Scroll scroll = {0};
-	FullScreenMenu_NavTapped(buttons, &scroll, &menu->rowSelected, CUSTOM_CHARACTERS_DETAIL_ROWS);
+	FullScreenMenu_NavTapped(buttons, &s_customCharactersDetailScroll, &menu->rowSelected, CUSTOM_CHARACTERS_DETAIL_ROWS);
 	int row = menu->rowSelected;
 	bool back = FullScreenMenu_Back(buttons);
 	bool confirm = !back && FullScreenMenu_Confirm(buttons);
@@ -387,8 +388,7 @@ static void CustomCharacters_UpdateDetail(struct RectMenu *menu, struct GamepadB
 	CustomCharacters_DrawPrompt(s_customCharactersEditing ? LANG_GetString(LNG_EXPANDED_TRACKS_EDIT_PROMPT) : NULL, ot);
 	FullScreenMenu_DrawFrameEdges(CUSTOM_CHARACTERS_DETAIL_ROWS, ot);
 	CharacterEdit_DrawTitleIcon(entry, CUSTOM_CHARACTERS_DETAIL_ROWS, gGT, ot);
-	const struct FullScreenMenu_Scroll scroll = CharacterEdit_Scroll(menu->rowSelected, CUSTOM_CHARACTERS_DETAIL_ROWS);
-	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CHARACTERS_DETAILS), 0, &scroll, CUSTOM_CHARACTERS_DETAIL_ROWS, menu->rowSelected,
+	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CHARACTERS_DETAILS), 0, &s_customCharactersDetailScroll, CUSTOM_CHARACTERS_DETAIL_ROWS, menu->rowSelected,
 	                          CustomCharacters_DrawDetailRow, entry, gGT, ot);
 }
 

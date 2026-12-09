@@ -1,4 +1,5 @@
 static int s_characterReviewIndex, s_characterReviewRow, s_characterReviewEditing;
+static struct FullScreenMenu_Scroll s_characterReviewScroll;
 static struct CharacterModelMenu s_characterReviewModels;
 static bool s_characterReviewModelsOpen;
 static struct CharacterVoiceMenu s_characterReviewVoices;
@@ -22,6 +23,7 @@ static void CharacterImportReview_Prepare(void)
 static void CharacterImportReview_Open(void)
 {
 	s_characterReviewIndex = s_characterReviewRow = s_characterReviewEditing = 0;
+	s_characterReviewScroll = (struct FullScreenMenu_Scroll){0};
 	s_characterReviewSkinOpen = false;
 }
 
@@ -54,7 +56,7 @@ int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view)
 	    .editingValue = s_characterReviewEditing ? NativeTextEdit_Value() : NULL,
 	    .message = MM_ContentImport_ResolveMessage(s_contentImportMessage),
 	    .index = s_characterReviewIndex, .count = (int)NativeContentImport_CharacterCount(),
-	    .row = s_characterReviewRow, .editing = s_characterReviewEditing,
+	    .row = s_characterReviewRow, .editing = s_characterReviewEditing, .scrollOffset = s_characterReviewScroll.offset,
 	    .includedCount = (int)NativeContentImport_IncludedCharacterCount(), .tracksIncluded = MM_TrackImport_IncludedCount() != 0,
 	    .modelsPage = s_characterReviewModelsOpen ? &s_characterReviewModels : NULL,
 	    .voicesPage = s_characterReviewVoicesOpen ? &s_characterReviewVoices : NULL,
@@ -156,8 +158,7 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 		return;
 	}
 	short row = (short)s_characterReviewRow;
-	struct FullScreenMenu_Scroll scroll = {0};
-	FullScreenMenu_NavTapped(buttons, &scroll, &row, CHARACTER_MENU_ROWS);
+	FullScreenMenu_NavTapped(buttons, &s_characterReviewScroll, &row, CHARACTER_MENU_ROWS);
 	s_characterReviewRow = row;
 	bool back = FullScreenMenu_Back(buttons);
 	bool confirm = !back && FullScreenMenu_Confirm(buttons);
