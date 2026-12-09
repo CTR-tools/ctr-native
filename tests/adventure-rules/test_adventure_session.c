@@ -110,5 +110,10 @@ int main(void)
 	CTR_TEST_CHECK(AdventureSession_ArenaWon(N_SANITY_BEACH + 0) && !AdventureSession_ArenaWon(THE_LOST_RUINS),
 	               "the first purple token belongs to the beach arena");
 
+	CTR_TEST_SECTION("Completion percent");
+	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
+	UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_TROPHY + TIGER_TEMPLE);
+	CTR_TEST_CHECK_EQ(AdventureSession_CompletionPercent(GAME_ADV_PROGRESS.rewards), 2, "the retail adventure keeps the retail points");
+
 	return CtrTest_Summary();
 }

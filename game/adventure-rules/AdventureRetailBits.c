@@ -62,3 +62,44 @@ void AdventureRetailBits_OpenDoor(u32 *rewards, int door)
 		rewards[ADV_PROGRESS_WORD_STORY] |= MEMCARD_BIT_MASK(ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY + door);
 	}
 }
+
+enum
+{
+	RETAIL_PERCENT_PER_RELIC_OR_TROPHY = 2,
+	RETAIL_PERCENT_OXIDE_FIRST_WIN = 2,
+	RETAIL_PERCENT_OXIDE_SECOND_WIN = 3,
+	RETAIL_PERCENT_ALL_GOLD_BONUS = 1,
+};
+
+static int AdventureRetailBits_Count(const u32 *rewards, int firstBit, int count)
+{
+	int owned = 0;
+	for (int i = 0; i < count; i++)
+	{
+		owned += CHECK_ADV_BIT(rewards, firstBit + i) != 0;
+	}
+	return owned;
+}
+
+int AdventureRetailBits_Percent(const u32 *rewards)
+{
+	int percent = RETAIL_PERCENT_PER_RELIC_OR_TROPHY * (AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_SAPPHIRE_RELIC, ADV_REWARD_RELIC_TRACK_COUNT) +
+	                                                    AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_TROPHY, ADV_REWARD_RACE_TRACK_COUNT));
+	percent += AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_BOSS_KEY, ADV_REWARD_HUB_COUNT);
+	percent += AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_CTR_TOKEN, ADV_REWARD_RACE_TRACK_COUNT);
+	percent += AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_PURPLE_TOKEN, ADV_REWARD_HUB_COUNT);
+	percent += AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_GEM, ADV_REWARD_GEM_COUNT);
+	if (CHECK_ADV_BIT(rewards, ADV_REWARD_BEAT_OXIDE_SECOND))
+	{
+		percent += RETAIL_PERCENT_OXIDE_SECOND_WIN;
+	}
+	else if (CHECK_ADV_BIT(rewards, ADV_REWARD_BEAT_OXIDE_FIRST))
+	{
+		percent += RETAIL_PERCENT_OXIDE_FIRST_WIN;
+	}
+	if (AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_GOLD_RELIC, ADV_REWARD_RELIC_TRACK_COUNT) == ADV_REWARD_RELIC_TRACK_COUNT)
+	{
+		percent += RETAIL_PERCENT_ALL_GOLD_BONUS;
+	}
+	return percent;
+}

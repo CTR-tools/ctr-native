@@ -15,4 +15,8 @@ void AdventureRetailBits_ReadProgress(const u32 *rewards, const struct Adventure
 // marks both, as the game always did.
 void AdventureRetailBits_OpenDoor(u32 *rewards, int door);
 
+// The retail completion percent of a reward word array: two points per relic and trophy,
+// one per key, token, gem and purple token, Oxide's wins and the all-gold bonus.
+int AdventureRetailBits_Percent(const u32 *rewards);
+
 #endif

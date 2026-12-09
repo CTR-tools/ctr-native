@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <game/custom-characters/character_adventure.h>
 #include <game/custom-characters/character_records.h>
 #include <platform/custom-tracks/native_track_library.h>
@@ -213,11 +214,6 @@ int GAMEPROG_CustomSaveGhost(int levelID, const struct GhostHeader *ghost)
 
 void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 {
-	s32 goldBonus = 0;
-	s16 numGems = 0;
-	s16 numPurple = 0;
-	s32 oxidePercent = 0;
-	b16 allGoldOrPlatinumRelics = true;
 	struct GameTracker *gGT;
 	struct MetaDataLEV *mdLev;
 	s32 i;
@@ -274,58 +270,17 @@ void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 			}
 		}
 
-		// Gem cups
-		if (i < ADV_REWARD_GEM_COUNT)
-		{
-			if (CHECK_ADV_BIT(adv->rewards, ADV_REWARD_FIRST_GEM + i))
-			{
-				numGems++;
-			}
-		}
-
 		if (i < ADV_REWARD_HUB_COUNT)
 		{
 			if (CHECK_ADV_BIT(adv->rewards, ADV_REWARD_FIRST_PURPLE_TOKEN + i))
 			{
-				numPurple++;
 				// Purple tokens also occupy the fifth color group.
 				gGT->currAdvProfile.numCtrTokens.color[4]++;
 			}
 		}
-
-		// The second Oxide win upgrades the bonus from 2% to 3%.
-		if (i < ADV_REWARD_OXIDE_BEAT_COUNT)
-		{
-			if (CHECK_ADV_BIT(adv->rewards, ADV_REWARD_BEAT_OXIDE_FIRST + i))
-			{
-				if (i == 0)
-				{
-					oxidePercent = 2;
-				}
-				else if (i == 1)
-				{
-					oxidePercent = 3;
-				}
-			}
-		}
 	}
 
-	// The final percent requires every track's gold-or-platinum reward bit.
-	for (i = 0; i < ADV_REWARD_RELIC_TRACK_COUNT; i++)
-	{
-		allGoldOrPlatinumRelics = allGoldOrPlatinumRelics && CHECK_ADV_BIT(adv->rewards, ADV_REWARD_FIRST_GOLD_RELIC + i);
-	}
-
-	if (allGoldOrPlatinumRelics)
-	{
-		goldBonus = 1;
-	}
-	{
-		struct GameTracker *completedGT = GAME_TRACKER;
-		completedGT->currAdvProfile.completionPercent =
-		    goldBonus + (oxidePercent + ((completedGT->currAdvProfile.numRelics + completedGT->currAdvProfile.numTrophies) * 2 +
-		                                 completedGT->currAdvProfile.numKeys + completedGT->currAdvProfile.numCtrTokens.total + numPurple + numGems));
-	}
+	GAME_TRACKER->currAdvProfile.completionPercent = AdventureSession_CompletionPercent(adv->rewards);
 }
 
 

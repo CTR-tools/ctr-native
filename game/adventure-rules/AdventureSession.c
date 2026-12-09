@@ -207,3 +207,19 @@ bool AdventureSession_GemWon(int cup)
 {
 	return AdventureSession_Won(AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup));
 }
+
+// The session only has the retail rules until slots carry a custom snapshot.
+static bool AdventureSession_IsCustom(void)
+{
+	return false;
+}
+
+int AdventureSession_CompletionPercent(const u32 *rewards)
+{
+	if (!AdventureSession_IsCustom())
+	{
+		return AdventureRetailBits_Percent(rewards);
+	}
+	return AdventureProgress_Percent(AdventureProgress_CompletedCount(AdventureSession_Progress()),
+	                                 AdventureRules_PositionTotal(AdventureSession_Rules()));
+}

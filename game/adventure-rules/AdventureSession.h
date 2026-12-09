@@ -63,4 +63,8 @@ bool AdventureSession_PadWon(int kind, int pad);
 bool AdventureSession_ArenaWon(int hubLevel);
 bool AdventureSession_GemWon(int cup);
 
+// The completion percent of an adventure's rewards: the retail sum for the retail
+// adventure, the share of its own reward positions for a custom one.
+int AdventureSession_CompletionPercent(const u32 *rewards);
+
 #endif

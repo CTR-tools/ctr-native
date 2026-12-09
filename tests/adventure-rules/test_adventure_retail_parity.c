@@ -80,6 +80,36 @@ struct LegacyDoor
 	u32 writtenMask;
 };
 
+// The retail sum GAMEPROG_AdvPercent computed from the reward bits before it asked the rules.
+static int LegacyPercent(const u32 *rewards)
+{
+	int relics = 0, trophies = 0, keys = 0, tokens = 0, gems = 0, purple = 0, oxide = 0, gold = 1;
+	for (int i = 0; i < ADV_REWARD_RELIC_TRACK_COUNT; i++)
+	{
+		relics += CHECK_ADV_BIT(rewards, ADV_REWARD_FIRST_SAPPHIRE_RELIC + i) != 0;
+		gold &= CHECK_ADV_BIT(rewards, ADV_REWARD_FIRST_GOLD_RELIC + i) != 0;
+		if (i < ADV_REWARD_RACE_TRACK_COUNT)
+		{
+			trophies += CHECK_ADV_BIT(rewards, ADV_REWARD_FIRST_TROPHY + i) != 0;
+			tokens += CHECK_ADV_BIT(rewards, ADV_REWARD_FIRST_CTR_TOKEN + i) != 0;
+		}
+		if (i < ADV_REWARD_HUB_COUNT)
+		{
+			keys += CHECK_ADV_BIT(rewards, ADV_REWARD_FIRST_BOSS_KEY + i) != 0;
+			purple += CHECK_ADV_BIT(rewards, ADV_REWARD_FIRST_PURPLE_TOKEN + i) != 0;
+		}
+		if (i < ADV_REWARD_GEM_COUNT)
+		{
+			gems += CHECK_ADV_BIT(rewards, ADV_REWARD_FIRST_GEM + i) != 0;
+		}
+		if (i < ADV_REWARD_OXIDE_BEAT_COUNT && CHECK_ADV_BIT(rewards, ADV_REWARD_BEAT_OXIDE_FIRST + i))
+		{
+			oxide = i == 0 ? 2 : 3;
+		}
+	}
+	return gold + oxide + (relics + trophies) * 2 + keys + tokens + purple + gems;
+}
+
 static uint32_t s_seed = 0x2545f491u;
 
 static uint32_t NextRandom(void)
@@ -262,6 +292,23 @@ int main(void)
 		}
 	}
 	CTR_TEST_CHECK_EQ(doorMismatches, 0, "doors are found, asked for keys, read and written as the legacy door code did");
+
+	CTR_TEST_SECTION("Percent parity");
+	int percentMismatches = 0;
+	for (int round = 0; round < 5000; round++)
+	{
+		u32 rewards[6] = {0};
+		uint32_t density = 1 + NextRandom() % 15;
+		for (int bit = 0; bit < 6 * 32; bit++)
+		{
+			if (NextRandom() % 16 < density)
+			{
+				UNLOCK_ADV_BIT(rewards, bit);
+			}
+		}
+		percentMismatches += AdventureRetailBits_Percent(rewards) != LegacyPercent(rewards);
+	}
+	CTR_TEST_CHECK_EQ(percentMismatches, 0, "the retail percent matches the legacy sum on random saves");
 
 	CTR_TEST_SECTION("Retail bit mapping");
 	u32 rewards[6] = {0};
