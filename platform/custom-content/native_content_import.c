@@ -72,6 +72,7 @@ static void ContentImportProgress_Stage(struct ContentImportProgress *progress, 
 #include "../custom-tracks/import/xdelta/track_attempt_named_levels.c"
 #include "../custom-tracks/import/xdelta/track_attempt_loader_tables.c"
 #include "../custom-tracks/import/xdelta/track_attempt_appended_entries.c"
+#include "../custom-tracks/import/xdelta/track_complete.c"
 #include "../custom-tracks/import/track_install_prepared.c"
 
 

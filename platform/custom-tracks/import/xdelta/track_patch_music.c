@@ -34,6 +34,8 @@ static int PatchMusic_Range(size_t size, size_t offset, size_t length)
 	return offset <= size && length <= size - offset;
 }
 
+#include "track_patch_advc_menu.c"
+
 static int PatchMusic_Howl(struct PatchHowl *h)
 {
 	const unsigned char *p = h->bytes.data;

@@ -5,7 +5,7 @@
 /* Generic strategy: compare bigtool's named 1P circuit and arena LOD pairs against
  * retail. This also handles single-track patches without knowing their custom loader. */
 static enum ExpandedLngString TrackAttempt_NamedLevels(const char *patchName, SDL_AtomicInt *cancel, const char *work, int *count,
-    struct PatchMusic *music, const struct TrackUnlimited *unlimited)
+    const struct PatchMusic *music, struct TrackOrigins *origins)
 {
 	char original[PATCH_PATH_BYTES], patched[PATCH_PATH_BYTES], prepared[PATCH_PATH_BYTES];
 	if (!ContentImport_Path(original, work, "original/levels") ||
@@ -18,7 +18,6 @@ static enum ExpandedLngString TrackAttempt_NamedLevels(const char *patchName, SD
 	unsigned char loaderVrm[27], loaderLev[27];
 	int loaderTables = music != NULL && PatchLoader_Files(&music->exe, loaderVrm, loaderLev);
 	int accepted[PATCH_PAIR_COUNT];
-	char singleName[PATCH_NAME_BYTES] = {0};
 	for (int i = 0; i < PATCH_PAIR_COUNT; i++)
 	{
 		if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
@@ -56,22 +55,18 @@ static enum ExpandedLngString TrackAttempt_NamedLevels(const char *patchName, SD
 			if (tolerated && (error == LNG_EXPANDED_IMPORT_INVALID_FILES || error == LNG_EXPANDED_IMPORT_INVALID_METADATA_FILES)) { continue; }
 			return error;
 		}
-		SDL_strlcpy(singleName, name, sizeof(singleName));
-		if (music != NULL)
-		{
-			error = TrackPair_PrepareMusic(prepared, name, i, music, unlimited);
-			if (error != LNG_RESULT_OK) { return error; }
-		}
+		TrackOrigins_Add(origins, name, TrackSlots_VrmOfPair(i));
 		accepted[(*count)++] = i;
 	}
-	/* A global menu credit cannot be attributed to one of several circuits. */
-	return *count == 1 && music != NULL ? TrackPair_WriteAuthor(prepared, singleName, music) : LNG_RESULT_OK;
+	return LNG_RESULT_OK;
 }
 
 struct TrackPairCheck
 {
 	const char *lev, *vrm;
 	int duplicate, failed;
+	/* The prepared track a duplicate repeats. */
+	char match[PATCH_NAME_BYTES];
 };
 
 #endif

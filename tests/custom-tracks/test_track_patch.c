@@ -299,7 +299,8 @@ static void PatchTest_Collect(const char *root)
 	int count = 0;
 	unsigned char credits[] = "created by Example Author";
 	struct PatchMusic music = {.menu = {credits, sizeof(credits)}};
-	enum ExpandedLngString error = TrackAttempt_NamedLevels(job.name, &job.cancel, root, &count, &music, NULL);
+	struct TrackOrigins origins = {0};
+	enum ExpandedLngString error = TrackAttempt_NamedLevels(job.name, &job.cancel, root, &count, &music, &origins);
 	if (error != LNG_RESULT_OK) { printf("Discovery error: %d\n", error); }
 	CTR_TEST_CHECK(error == LNG_RESULT_OK && count == 3, "identical LEV/VRM pairs are imported once while distinct pairs remain separate");
 	char candidate[PATCH_PATH_BYTES];
@@ -314,6 +315,10 @@ static void PatchTest_Collect(const char *root)
 	ContentImport_Path(reviewSource, prepared, "Example-proto8");
 	PatchTest_Review(root, reviewSource);
 	char manifest[PATCH_PATH_BYTES];
+	CTR_TEST_CHECK(origins.count == 3 && origins.items[0].vrm[0] == TrackSlots_VrmOfPair(0),
+	               "each prepared circuit remembers the VRM file it was found in");
+	CTR_TEST_CHECK(TrackComplete_Titles(&origins, prepared, &music, NULL, &job.cancel) == LNG_RESULT_OK,
+	               "titles are completed for the prepared circuits");
 	ContentImport_Path(manifest, prepared, "Example-proto8/track.ini");
 	SDL_PathInfo manifestInfo;
 	CTR_TEST_CHECK(!SDL_GetPathInfo(manifest, &manifestInfo), "global credits are not attributed to multiple imported circuits");
@@ -450,11 +455,11 @@ static void PatchTest_Appended(const char *root)
 	CTR_TEST_CHECK(XdeltaJob_AddsEntries(work), "extra BIGFILE entries mark a custom loader");
 	CTR_TEST_CHECK(PatchExtract_BigCount(path) == SDL_arraysize(patched), "the entry count comes from the BIGFILE header");
 	struct ContentImportJob job = {0};
-	struct PatchMusic music = {0};
+	struct TrackOrigins origins = {0};
 	int count = 0;
-	CTR_TEST_CHECK(TrackAttempt_AppendedEntries("Example", &job.cancel, work, &count, &music) == LNG_RESULT_OK,
+	CTR_TEST_CHECK(TrackAttempt_AppendedEntries("Example", &job.cancel, work, &count, &origins) == LNG_RESULT_OK,
 	               "appended entries are scanned without error");
-	CTR_TEST_CHECK(count == 3 && music.skipped == 3,
+	CTR_TEST_CHECK(count == 3 && origins.count == 3,
 	               "only a LEV with an adjacent VRM is a track; a racer model, an orphan LEV and other data are not");
 	ContentImport_Path(prepared, work, "prepared/Example-entry14/track.lev");
 	SDL_PathInfo info;
@@ -658,6 +663,63 @@ static void PatchTest_UnlimitedTitles(void)
 	               "a patch without HOOKSC.BIN has no arena titles");
 }
 
+/* An ADVC.BIN menu: names through an order table, and a jump table of handlers that
+   store the level each selection starts. Addresses are relative to 0x807f1000. */
+static void PatchTest_AdvcMenu(void)
+{
+	CTR_TEST_SECTION("ADVC.BIN track menu");
+	enum { SIZE = 0x600, ORDER = 0x180, NAMES = 0x200, STRINGS = 0x300, DISPATCH = 0x40, TABLE = 0x400, HANDLERS = 0x500 };
+	const uint32_t base = UINT32_C(0x807f1000);
+	unsigned char advc[SIZE] = {0};
+	static const uint32_t lookup[] = {0x3c04807f, 0, 0, 0x3c02807f, 0x24421180, 0x01021021, 0x90420000, 0x24841200, 0x00021080};
+	for (size_t i = 0; i < SDL_arraysize(lookup); i++) { CtrTest_PutLE32(advc + i * 4, lookup[i]); }
+	for (int i = 0; i < ADVC_SELECTIONS; i++)
+	{
+		advc[ORDER + i] = (unsigned char)(ADVC_SELECTIONS - 1 - i);
+		CtrTest_PutLE32(advc + NAMES + i * 4, base + STRINGS + (uint32_t)i * 16);
+		SDL_snprintf((char *)advc + STRINGS + i * 16, 16, "Name %d", i);
+	}
+	struct PatchMusicBytes bytes = {advc, sizeof(advc)};
+	char title[32];
+	CTR_TEST_CHECK(PatchAdvc_Title(&bytes, 3, title, sizeof(title)) && strcmp(title, "Name 3") == 0,
+	               "a selection's title is its entry in the names table");
+	CTR_TEST_CHECK(!PatchAdvc_Title(&bytes, ADVC_FIRST_BOSS_LEVEL, title, sizeof(title)), "a boss race is named after its character, not a track");
+	advc[ORDER] = advc[ORDER + 1];
+	CTR_TEST_CHECK(!PatchAdvc_Title(&bytes, 3, title, sizeof(title)), "an order table that is not a permutation is not the menu's");
+	advc[ORDER] = ADVC_SELECTIONS - 1;
+
+	static const uint32_t dispatch[] = {0x2c43001c, 0x10600010, 0x00021880, 0x3c02807f, 0x24421400, 0x00431021, 0x8c4e0000, 0, 0x01c00008};
+	for (size_t i = 0; i < SDL_arraysize(dispatch); i++) { CtrTest_PutLE32(advc + DISPATCH + i * 4, dispatch[i]); }
+	static const uint32_t handlers[] = {0x240e0007, 0xa1ae99f4, 0, 0, 0x10000002, 0x240e0009, 0, 0xa1ae99f4, 0xa1a099f4, 0, 0, 0, 0x0c000000};
+	for (size_t i = 0; i < SDL_arraysize(handlers); i++) { CtrTest_PutLE32(advc + HANDLERS + i * 4, handlers[i]); }
+	static const uint32_t entry[] = {0x00, 0x10, 0x20, 0x30};
+	for (int i = 0; i < 28; i++)
+	{
+		CtrTest_PutLE32(advc + TABLE + i * 4, base + HANDLERS + (i < 4 ? entry[i] : 0));
+	}
+	CTR_TEST_CHECK(PatchAdvc_Level(&bytes, 0) == 7, "a handler stores the level it loads");
+	CTR_TEST_CHECK(PatchAdvc_Level(&bytes, 1) == 9, "a branch runs its delay slot before the target");
+	CTR_TEST_CHECK(PatchAdvc_Level(&bytes, 2) == 0, "a handler that stores zero starts level zero");
+	CTR_TEST_CHECK(PatchAdvc_Level(&bytes, 3) < 0, "a handler with a call cannot be followed");
+	CTR_TEST_CHECK(PatchAdvc_Level(&bytes, ADVC_SELECTIONS) < 0, "a selection past the menu has no level");
+	CtrTest_PutLE32(advc + DISPATCH, 0x2c430010);
+	CTR_TEST_CHECK(PatchAdvc_Level(&bytes, 0) < 0, "a dispatch that does not cover the menu is not recognized");
+}
+
+static void PatchTest_Origins(void)
+{
+	CTR_TEST_SECTION("track origins");
+	struct TrackOrigins origins = {0};
+	TrackOrigins_Add(&origins, "a", 8);
+	TrackOrigins_Add(&origins, "b", 70);
+	TrackOrigins_Add(&origins, "a", 70);
+	TrackOrigins_Add(&origins, "a", 70);
+	CTR_TEST_CHECK(origins.count == 2 && origins.items[0].vrmCount == 2 && origins.items[1].vrmCount == 1,
+	               "a track found again gains the file once");
+	CTR_TEST_CHECK(TrackSlots_PairOfVrm(TrackSlots_VrmOfPair(PATCH_TRACK_COUNT + 5)) == PATCH_TRACK_COUNT + 5 && TrackSlots_PairOfVrm(70) < 0,
+	               "only retail 1P and arena files are candidate pairs");
+}
+
 static void PatchTest_Music(const char *root)
 {
 	CTR_TEST_SECTION("bounded patch music parsing");
@@ -778,6 +840,8 @@ static void PatchTest_Music(const char *root)
 	               "mismatched VRM and LEV indices reject the entire inferred mapping");
 	free(retail);
 	free(modified);
+	PatchTest_AdvcMenu();
+	PatchTest_Origins();
 
 	unsigned char original[8192] = {0}, patched[8192] = {0}, exe[PATCH_MUSIC_SONG_TABLE + NATIVE_TRACK_RETAIL_MUSIC_COUNT] = {0};
 	memcpy(original, "HOWL", 4);
@@ -836,7 +900,9 @@ static void PatchTest_Music(const char *root)
 		ContentImport_Path(arenaFile, arenaTrack, arenaFiles[i]);
 		CtrTest_WriteFile(arenaFile, sequence, sizeof(sequence));
 	}
-	CTR_TEST_CHECK(TrackPair_PrepareMusic(arenaPrepared, "arena", PATCH_TEST_ARENA_CIRCUIT, &music, NULL) == LNG_RESULT_OK,
+	struct TrackOrigins arenaOrigins = {0};
+	CTR_TEST_CHECK(TrackPair_WriteMusic(arenaPrepared, "arena", PATCH_TRACK_COUNT + 3, &music, &arenaOrigins) == LNG_RESULT_OK &&
+	               arenaOrigins.scored == 1,
 	               "an arena candidate's music is prepared");
 	struct NativeTrackRegistry *arenaRegistry = NativeTrackRegistry_Create();
 	const struct NativeTrackMetadata *arenaMetadata = arenaRegistry != NULL && NativeTrackLibrary_ReadDirectory(arenaRegistry, arenaTrack, "arena") ?

@@ -69,7 +69,7 @@ static int TrackAppended_AppendedVrm(struct TrackAppendedEntry *entries, unsigne
 }
 
 static enum ExpandedLngString TrackAppended_ImportAppended(const char *patchName, const char *patched, const char *prepared,
-    const char *directory, unsigned int firstIndex, unsigned int lev, unsigned int vrm, int *count, struct PatchMusic *music)
+    const char *directory, unsigned int firstIndex, unsigned int lev, unsigned int vrm, int *count, struct TrackOrigins *origins)
 {
 	char levPath[PATCH_PATH_BYTES], vrmPath[PATCH_PATH_BYTES], name[PATCH_NAME_BYTES];
 	if (!ContentImport_Path(levPath, directory, "data.lev") || !ContentImport_Path(vrmPath, directory, "data.vrm"))
@@ -80,20 +80,23 @@ static enum ExpandedLngString TrackAppended_ImportAppended(const char *patchName
 	{
 		return LNG_EXPANDED_PATCH_EXTRACT_EXTRA_FAILED;
 	}
-	struct TrackPairCheck check = {levPath, vrmPath, 0, 0};
+	struct TrackPairCheck check = {.lev = levPath, .vrm = vrmPath};
 	if (!SDL_EnumerateDirectory(prepared, TrackLoaderTables_CheckPreparedPair, &check) || check.failed)
 	{
 		return LNG_EXPANDED_PATCH_COMPARE_EXTRA_FAILED;
 	}
-	if (check.duplicate) { return LNG_RESULT_OK; }
+	if (check.duplicate)
+	{
+		TrackOrigins_Add(origins, check.match, (int)(firstIndex + vrm));
+		return LNG_RESULT_OK;
+	}
 	SDL_snprintf(name, sizeof(name), "%s-entry%u", patchName, firstIndex + lev);
 	enum ExpandedLngString error = NativeTrackImport_Directory(prepared, directory, name);
 	if (error == LNG_EXPANDED_IMPORT_INVALID_FILES || error == LNG_EXPANDED_IMPORT_INVALID_METADATA_FILES) { return LNG_RESULT_OK; }
 	if (error == LNG_RESULT_OK)
 	{
 		(*count)++;
-		/* Nothing names the music a custom loader plays. */
-		if (music != NULL) { music->skipped++; }
+		TrackOrigins_Add(origins, name, (int)(firstIndex + vrm));
 	}
 	return error;
 }
@@ -102,7 +105,7 @@ static enum ExpandedLngString TrackAppended_ImportAppended(const char *patchName
  * as new BIGFILE entries, loaded by code of their own. Entries are recognized by
  * content, as no loader signature is known. Music and titles are not recovered. */
 static enum ExpandedLngString TrackAttempt_AppendedEntries(const char *patchName, SDL_AtomicInt *cancel, const char *work, int *count,
-                                                         struct PatchMusic *music)
+                                                         struct TrackOrigins *origins)
 {
 	char original[PATCH_PATH_BYTES], patched[PATCH_PATH_BYTES], prepared[PATCH_PATH_BYTES], directory[PATCH_PATH_BYTES];
 	if (!ContentImport_Path(original, work, "original.big") || !ContentImport_Path(patched, work, "patched.big") ||
@@ -130,7 +133,7 @@ static enum ExpandedLngString TrackAttempt_AppendedEntries(const char *patchName
 		int vrm = entries[i].kind == TRACK_APPENDED_ENTRY_LEV ? TrackAppended_AppendedVrm(entries, appended, i) : -1;
 		if (vrm >= 0)
 		{
-			error = TrackAppended_ImportAppended(patchName, patched, prepared, directory, retail, i, (unsigned int)vrm, count, music);
+			error = TrackAppended_ImportAppended(patchName, patched, prepared, directory, retail, i, (unsigned int)vrm, count, origins);
 		}
 		if (SDL_GetAtomicInt(cancel)) { error = LNG_EXPANDED_PATCH_CANCELLED; }
 	}

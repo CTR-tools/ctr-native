@@ -25,6 +25,64 @@ static const char *const s_patchArenaSlots[PATCH_ARENA_COUNT] = {
 
 static bool TrackSlots_ArenaPair(int pair) { return pair >= PATCH_TRACK_COUNT; }
 
+/* The VRM file of a candidate pair: the 1P file of a circuit, or the arena's file
+ * for its LOD. Arena LODs are the even files after the arena's first. */
+static int TrackSlots_VrmOfPair(int pair)
+{
+	if (!TrackSlots_ArenaPair(pair)) { return pair * PATCH_FILES_PER_GROUP; }
+	int arena = (pair - PATCH_TRACK_COUNT) / PATCH_ARENA_LODS, lod = (pair - PATCH_TRACK_COUNT) % PATCH_ARENA_LODS;
+	return (PATCH_TRACK_COUNT + arena) * PATCH_FILES_PER_GROUP + lod * 2;
+}
+
+/* The candidate pair a retail VRM file is, or -1 for any other file. */
+static int TrackSlots_PairOfVrm(int vrm)
+{
+	for (int pair = 0; pair < PATCH_PAIR_COUNT; pair++)
+	{
+		if (TrackSlots_VrmOfPair(pair) == vrm) { return pair; }
+	}
+	return -1;
+}
+
+/* The BIGFILE VRM files each prepared track was found in, kept for the steps that
+ * give it a title and music. A track a later attempt found again gains its file. */
+enum { TRACK_ORIGIN_FILES = 4 };
+struct TrackOrigin
+{
+	char name[PATCH_NAME_BYTES];
+	int vrm[TRACK_ORIGIN_FILES], vrmCount;
+};
+
+struct TrackOrigins
+{
+	struct TrackOrigin items[PATCH_TRACK_LIMIT];
+	int count;
+	/* What the completing steps have found. */
+	int titled, scored;
+};
+
+static void TrackOrigins_Add(struct TrackOrigins *origins, const char *name, int vrm)
+{
+	if (origins == NULL) { return; }
+	struct TrackOrigin *origin = NULL;
+	for (int i = 0; i < origins->count; i++)
+	{
+		if (strcmp(origins->items[i].name, name) == 0) { origin = &origins->items[i]; }
+	}
+	if (origin == NULL)
+	{
+		if (origins->count == PATCH_TRACK_LIMIT) { return; }
+		origin = &origins->items[origins->count++];
+		SDL_strlcpy(origin->name, name, sizeof(origin->name));
+		origin->vrmCount = 0;
+	}
+	for (int i = 0; i < origin->vrmCount; i++)
+	{
+		if (origin->vrm[i] == vrm) { return; }
+	}
+	if (origin->vrmCount < TRACK_ORIGIN_FILES) { origin->vrm[origin->vrmCount++] = vrm; }
+}
+
 /* A candidate pair's folder under levels/ and its name in the patch: the 1P
  * circuits first, then every arena LOD. */
 static void TrackSlots_PairNames(int pair, char *directory, size_t directorySize, char *name, size_t nameSize)

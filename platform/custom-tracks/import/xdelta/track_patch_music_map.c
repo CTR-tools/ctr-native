@@ -155,6 +155,18 @@ static int PatchLoader_Files(const struct PatchMusicBytes *exe, unsigned char vr
 	return matches == 1;
 }
 
+/* Selection index of the loader entry that loads a BIGFILE VRM, or -1. */
+static int PatchLoader_Selection(const struct PatchMusicBytes *exe, int vrmFile)
+{
+	unsigned char vrm[27], lev[27];
+	if (!PatchLoader_Files(exe, vrm, lev)) { return -1; }
+	for (int i = 0; i < 27; i++)
+	{
+		if (vrm[i] == vrmFile) { return i; }
+	}
+	return -1;
+}
+
 /* Length of a NUL-terminated manifest-safe title at offset, or 0. */
 static size_t PatchMusic_TitleLength(const struct PatchMusicBytes *bytes, size_t offset)
 {

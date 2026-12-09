@@ -10,6 +10,7 @@ struct XdeltaRun
 	struct ContentImportJob *job;
 	const char *work;
 	struct PatchMusic *music;
+	struct TrackOrigins *origins;
 	int *trackCount;
 	bool named; /* bigtool's named extraction is available */
 };
@@ -34,6 +35,8 @@ static const char *XdeltaOutcome_Name(enum XdeltaOutcome outcome)
 }
 
 static size_t XdeltaRun_TrackCount(const struct XdeltaRun *run) { return (size_t)*run->trackCount; }
+static size_t XdeltaRun_TitleCount(const struct XdeltaRun *run) { return (size_t)run->origins->titled; }
+static size_t XdeltaRun_MusicCount(const struct XdeltaRun *run) { return (size_t)run->origins->scored; }
 static size_t XdeltaRun_CharacterCount(const struct XdeltaRun *run) { return NativeCharacterImport_Count(run->job->characters); }
 
 static bool XdeltaCharacter_HasShortVoice(const struct NativeCharacterMetadata *metadata)
@@ -94,33 +97,51 @@ static enum ExpandedLngString XdeltaAttempts_Run(struct XdeltaRun *run, const ch
 
 static enum ExpandedLngString XdeltaTrack_NamedLevels(struct XdeltaRun *run)
 {
-	char patched[PATCH_PATH_BYTES];
-	if (!ContentImport_Path(patched, run->work, "patched.bin")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-	struct TrackUnlimited unlimited;
-	TrackUnlimited_Open(&unlimited, patched, &run->job->cancel);
-	enum ExpandedLngString error = TrackAttempt_NamedLevels(run->job->name, &run->job->cancel, run->work, run->trackCount, run->music, &unlimited);
-	TrackUnlimited_Close(&unlimited);
-	return error;
+	return TrackAttempt_NamedLevels(run->job->name, &run->job->cancel, run->work, run->trackCount, run->music, run->origins);
 }
 
 static enum ExpandedLngString XdeltaTrack_LoaderTables(struct XdeltaRun *run)
 {
-	return TrackAttempt_LoaderTables(run->job->name, &run->job->cancel, run->work, run->trackCount, run->music);
+	return TrackAttempt_LoaderTables(run->job->name, &run->job->cancel, run->work, run->trackCount, run->music, run->origins);
 }
 
 static enum ExpandedLngString XdeltaTrack_AppendedEntries(struct XdeltaRun *run)
 {
-	return TrackAttempt_AppendedEntries(run->job->name, &run->job->cancel, run->work, run->trackCount, run->music);
+	return TrackAttempt_AppendedEntries(run->job->name, &run->job->cancel, run->work, run->trackCount, run->origins);
 }
 
-/* Tracks: the generic scan, then the loader-specific ones. Each prepares validated pairs
- * before publication, so a failure leaves the library untouched. */
+static enum ExpandedLngString XdeltaTrack_Titles(struct XdeltaRun *run)
+{
+	char patched[PATCH_PATH_BYTES], prepared[PATCH_PATH_BYTES];
+	if (!ContentImport_Path(patched, run->work, "patched.bin") || !ContentImport_Path(prepared, run->work, "prepared"))
+	{
+		return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
+	}
+	struct TrackUnlimited unlimited;
+	TrackUnlimited_Open(&unlimited, patched, &run->job->cancel);
+	enum ExpandedLngString error = TrackComplete_Titles(run->origins, prepared, run->music, &unlimited, &run->job->cancel);
+	TrackUnlimited_Close(&unlimited);
+	return error;
+}
+
+static enum ExpandedLngString XdeltaTrack_Music(struct XdeltaRun *run)
+{
+	char prepared[PATCH_PATH_BYTES];
+	if (!ContentImport_Path(prepared, run->work, "prepared")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
+	return TrackComplete_Music(run->origins, prepared, run->music, &run->job->cancel);
+}
+
+/* Tracks: the generic scan, then the loader-specific ones, each preparing validated pairs
+ * before publication, so a failure leaves the library untouched. Then the steps that give
+ * every prepared track its title and music, whichever attempt found it. */
 static enum ExpandedLngString XdeltaAttempts_Tracks(struct XdeltaRun *run)
 {
 	static const struct XdeltaAttempt attempts[] = {
 		{"named levels", LNG_EXPANDED_CONTENT_LOG_NAMED_LEVELS, XdeltaTrack_NamedLevels, true, XdeltaRun_TrackCount},
 		{"loader tables", LNG_EXPANDED_CONTENT_LOG_LOADER_TABLES, XdeltaTrack_LoaderTables, false, XdeltaRun_TrackCount},
 		{"appended entries", LNG_EXPANDED_CONTENT_LOG_APPENDED_TRACKS, XdeltaTrack_AppendedEntries, false, XdeltaRun_TrackCount},
+		{"titles", LNG_EXPANDED_CONTENT_LOG_TRACK_TITLES, XdeltaTrack_Titles, false, XdeltaRun_TitleCount},
+		{"music", LNG_EXPANDED_CONTENT_LOG_TRACK_MUSIC, XdeltaTrack_Music, false, XdeltaRun_MusicCount},
 	};
 	return XdeltaAttempts_Run(run, "track", attempts, SDL_arraysize(attempts));
 }

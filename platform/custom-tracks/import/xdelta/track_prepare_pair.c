@@ -93,28 +93,24 @@ static int TrackPair_WriteRetailMusic(const char *directory, const char *name, i
 	return ok;
 }
 
-/* Title and music of a prepared pair; an arena slot plays its arena's song. */
-static enum ExpandedLngString TrackPair_PrepareMusic(const char *prepared, const char *name, int pair, struct PatchMusic *music,
-                                                      const struct TrackUnlimited *unlimited)
+/* Music of a prepared pair for the level it starts: the retail song it equals, else
+ * a song file. A negative level, or a song that cannot be built, counts as skipped. */
+static enum ExpandedLngString TrackPair_WriteMusic(const char *prepared, const char *name, int level, struct PatchMusic *music,
+                                                    struct TrackOrigins *origins)
 {
-	char directory[PATCH_PATH_BYTES], sca[PATCH_PATH_BYTES], title[256];
+	char directory[PATCH_PATH_BYTES], sca[PATCH_PATH_BYTES];
 	if (!ContentImport_Path(directory, prepared, name) || !ContentImport_Path(sca, directory, "track.sca")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-	bool arena = TrackSlots_ArenaPair(pair);
-	int arenaIndex = (pair - PATCH_TRACK_COUNT) / PATCH_ARENA_LODS;
-	bool titled = arena ? TrackUnlimited_Title(unlimited, arenaIndex, title, sizeof(title))
-	                    : PatchMusic_AllBinTrack(&music->exe, &music->all, pair, title, sizeof(title)) >= 0 && title[0] != '\0';
-	if (titled)
-	{
-		enum ExpandedLngString error = TrackPair_WriteTitle(prepared, name, title);
-		if (error != LNG_RESULT_OK) { return error; }
-	}
-	int level = arena ? PATCH_TRACK_COUNT + arenaIndex : PatchMusic_SelectLevel(music, pair);
 	int retail = level >= 0 ? PatchMusic_RetailMatch(music, level) : -1;
 	if (retail >= 0)
 	{
 		if (!TrackPair_WriteRetailMusic(directory, name, retail)) { return LNG_EXPANDED_PATCH_SAVE_RETAIL_MUSIC_FAILED; }
+		origins->scored++;
 	}
-	else if (level >= 0 && PatchMusic_WriteSca(music, level, sca)) { music->generated++; }
+	else if (level >= 0 && PatchMusic_WriteSca(music, level, sca))
+	{
+		music->generated++;
+		origins->scored++;
+	}
 	else { music->skipped++; }
 	return LNG_RESULT_OK;
 }

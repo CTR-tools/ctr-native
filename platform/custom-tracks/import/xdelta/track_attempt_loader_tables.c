@@ -10,7 +10,11 @@ static SDL_EnumerationResult SDLCALL TrackLoaderTables_CheckPreparedPair(void *u
 	    !ContentImport_Path(vrm, dir, "track.vrm")) { check->failed = 1; return SDL_ENUM_FAILURE; }
 	int a = PatchExtract_Different(check->lev, lev), b = PatchExtract_Different(check->vrm, vrm);
 	if (a < 0 || b < 0) { check->failed = 1; return SDL_ENUM_FAILURE; }
-	if (a == 0 && b == 0) { check->duplicate = 1; }
+	if (a == 0 && b == 0)
+	{
+		check->duplicate = 1;
+		SDL_strlcpy(check->match, name, sizeof(check->match));
+	}
 	return SDL_ENUM_CONTINUE;
 }
 
@@ -18,7 +22,7 @@ static SDL_EnumerationResult SDLCALL TrackLoaderTables_CheckPreparedPair(void *u
  * directly. Different LODs of one retail slot can contain different tracks.
  * Unknown loaders return without adding anything, not a guessed LOD mapping. */
 static enum ExpandedLngString TrackAttempt_LoaderTables(const char *patchName, SDL_AtomicInt *cancel, const char *work, int *count,
-                                               struct PatchMusic *music)
+                                               const struct PatchMusic *music, struct TrackOrigins *origins)
 {
 	unsigned char vrm[27], lev[27];
 	if (music == NULL || !PatchLoader_Files(&music->exe, vrm, lev)) { return LNG_RESULT_OK; }
@@ -54,12 +58,16 @@ static enum ExpandedLngString TrackAttempt_LoaderTables(const char *patchName, S
 		if (!changedLev) { continue; }
 		/* The generic 1P scan or another loader entry may already have installed
 		 * this exact pair in prepared; only merge duplicates within this patch. */
-		struct TrackPairCheck check = {newLev, newVrm, 0, 0};
+		struct TrackPairCheck check = {.lev = newLev, .vrm = newVrm};
 		if (!SDL_EnumerateDirectory(prepared, TrackLoaderTables_CheckPreparedPair, &check) || check.failed)
 		{
 			return LNG_EXPANDED_PATCH_COMPARE_EXTRA_FAILED;
 		}
-		if (check.duplicate) { continue; }
+		if (check.duplicate)
+		{
+			TrackOrigins_Add(origins, check.match, (int)id);
+			continue;
+		}
 		char name[PATCH_NAME_BYTES];
 		unsigned int group = id / PATCH_FILES_PER_GROUP;
 		if (group < PATCH_TRACK_COUNT)
@@ -77,14 +85,7 @@ static enum ExpandedLngString TrackAttempt_LoaderTables(const char *patchName, S
 			return error;
 		}
 		(*count)++;
-		/* The file-index signature does not identify the runtime music level. */
-		music->skipped++;
-		char title[256];
-		if (PatchLoader_Title(&music->exe, &music->loaderTitles, i, title, sizeof(title)))
-		{
-			enum ExpandedLngString titleError = TrackPair_WriteTitle(prepared, name, title);
-			if (titleError != LNG_RESULT_OK) { return titleError; }
-		}
+		TrackOrigins_Add(origins, name, (int)id);
 	}
 	return LNG_RESULT_OK;
 }
