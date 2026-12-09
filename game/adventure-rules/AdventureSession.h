@@ -18,6 +18,10 @@ bool AdventureSession_RequirementMet(int kind, int hub, int portal);
 // The event of a kind at the physical pad with this retail number, or -1.
 int AdventureSession_PadEvent(int kind, int pad);
 
+// The track a race pad plays: its trophy race's or, for a relic-only pad, its relic
+// race's destination. Unknown pads play the track of their own number.
+int AdventureSession_RaceDestination(int pad);
+
 // Whether the event's own requirement holds, and whether it has been won (its first
 // reward position collected); both false for event -1.
 bool AdventureSession_Met(int event);

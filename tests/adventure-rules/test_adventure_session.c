@@ -50,5 +50,17 @@ int main(void)
 	}
 	CTR_TEST_CHECK(BossGarageOpen(GEM_STONE_VALLEY), "Oxide opens with the fourth key");
 	CTR_TEST_CHECK(AdventureSession_Progress()->totals.keys == ADV_REWARD_BOSS_KEY_COUNT, "the session progress counts the keys");
+
+	CTR_TEST_SECTION("Race destinations");
+	bool samePads = true;
+	for (int slot = 0; slot < ADV_REWARD_RACE_TRACK_COUNT; slot++)
+	{
+		samePads &= AdventureSession_RaceDestination(retail.hubTracks[slot]) == retail.hubTracks[slot];
+	}
+	CTR_TEST_CHECK(samePads, "retail pads play the track of their own number");
+	CTR_TEST_CHECK_EQ(AdventureSession_RaceDestination(SLIDE_COLISEUM), SLIDE_COLISEUM, "a relic-only pad plays its own track");
+	CTR_TEST_CHECK_EQ(AdventureSession_RaceDestination(SKULL_ROCK), SKULL_ROCK, "a pad without a race event plays the track of its number");
+	s_retailRules.events[AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, CRASH_COVE)].level = ROO_TUBES;
+	CTR_TEST_CHECK_EQ(AdventureSession_RaceDestination(CRASH_COVE), ROO_TUBES, "a reassigned destination is read from the event");
 	return CtrTest_Summary();
 }

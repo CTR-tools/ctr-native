@@ -523,7 +523,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 
 			GAME_ADD_CONFIG_0 |= RELIC_RACE;
 			GAME_REMOVE_CONFIG_0 |= ADVENTURE_ARENA;
-			MainRaceTrack_RequestLoad(warppadObj->levelID);
+			MainRaceTrack_RequestLoad(AdventureSession_RaceDestination(warppadObj->levelID));
 			goto WarpPad_AnimateOpen;
 		}
 
@@ -622,7 +622,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 		// Rem Adventure Arena
 		GAME_REMOVE_CONFIG_0 |= ADVENTURE_ARENA;
 
-		AH_WarpPad_RequestRace(warppadObj->levelID);
+		AH_WarpPad_RequestRace(AdventureSession_RaceDestination(warppadObj->levelID));
 	WarpPad_TrophyAnimateOnly:
 
 		if (warppadObj->framesWarping < AH_WP_TROPHY_PORTAL_HOLD_FRAMES)
@@ -659,7 +659,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 		// Rem Adventure Arena
 		GAME_REMOVE_CONFIG_0 |= ADVENTURE_ARENA;
 
-		AH_WarpPad_RequestRace(warppadObj->levelID);
+		AH_WarpPad_RequestRace(AdventureSession_RaceDestination(warppadObj->levelID));
 		goto WarpPad_AnimateOpen;
 	}
 WarpPad_AnimateOpen:
