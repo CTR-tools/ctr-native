@@ -11,6 +11,7 @@ struct OverlayDATA_232 D232;
 #include <game/adventure-rules/AdventureProgress.c>
 #include <game/adventure-rules/AdventureValidation.c>
 #include <game/adventure-rules/AdventureRetailBits.c>
+#include <game/adventure-rules/AdventureSave.c>
 #include <game/adventure-rules/AdventureSession.c>
 
 static bool BossGarageOpen(int hubLevel)
@@ -137,6 +138,36 @@ int main(void)
 	CTR_TEST_CHECK(CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_PURPLE_TOKEN), "on the first purple token bit");
 	CTR_TEST_CHECK(AdventureSession_GrantPad(ADV_EVENT_GEM_CUP, ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + 3, 0), "a gem cup grants its gem");
 	CTR_TEST_CHECK(CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_GEM + 3), "on that cup's gem bit");
+
+	CTR_TEST_SECTION("Custom adventure");
+	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
+	struct AdventureRules custom;
+	AdventureRules_InitRetail(&custom, &retail.source);
+	int customRelic = AdventureRules_FindEventByPad(&custom, ADV_EVENT_RELIC_RACE, TIGER_TEMPLE);
+	AdventureRules_SetEventEnabled(&custom, customRelic, false);
+	AdventureSession_BeginCustom(&custom, "0123456789abcdef0123456789abcdef", 77);
+	int trophy = AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE);
+	CTR_TEST_CHECK(AdventureSession_Rules()->events[customRelic].enabled == false, "the session reads the custom rules");
+	CTR_TEST_CHECK(AdventureSession_Grant(trophy, 0) && AdventureSession_Won(trophy), "a custom grant is recorded");
+	CTR_TEST_CHECK(!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_TROPHY + TIGER_TEMPLE), "it does not touch the retail bits");
+	CTR_TEST_CHECK(!AdventureSession_Grant(trophy, 0), "a custom reward is granted once");
+	CTR_TEST_CHECK(!AdventureSession_Grant(customRelic, 0), "a disabled event grants nothing");
+	AdventureSession_OpenDoor(ADV_DOOR_BEACH_TO_GLACIER_PARK);
+	CTR_TEST_CHECK(AdventureSession_DoorOpen(ADV_DOOR_BEACH_TO_GLACIER_PARK) && !AdventureSession_DoorOpen(ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY),
+	               "a custom door opens on its own");
+	CTR_TEST_CHECK_EQ(AdventureSession_CompletionPercent(NULL), AdventureProgress_Percent(1, AdventureRules_PositionTotal(&custom)),
+	                  "the custom percent counts the active positions");
+
+	struct AdventureSaveRecord saved;
+	CTR_TEST_CHECK(AdventureSession_ExportCustom(&saved), "an active custom adventure exports its record");
+	AdventureSession_EndCustom();
+	CTR_TEST_CHECK(!AdventureSession_Won(AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE)), "ending it returns to the retail progress");
+	CTR_TEST_CHECK(!AdventureSession_ExportCustom(&saved), "the retail adventure has no custom record");
+	CTR_TEST_CHECK(AdventureSession_Rules()->events[customRelic].enabled, "and the retail rules");
+
+	AdventureSession_ResumeCustom(&custom, &saved);
+	CTR_TEST_CHECK(AdventureSession_Won(trophy), "a resumed adventure has what it had collected");
+	AdventureSession_EndCustom();
 
 	return CtrTest_Summary();
 }

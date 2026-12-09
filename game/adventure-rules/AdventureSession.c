@@ -1,6 +1,7 @@
 #include "AdventureSession.h"
 
 #include "AdventureRetailBits.h"
+#include "AdventureSave.h"
 #include "AdventureValidation.h"
 
 #include <ovr_232.h>
@@ -55,15 +56,59 @@ static const struct AdventureProgress *AdventureSession_RetailProgress(void)
 	return &s_retailProgress;
 }
 
-// Every slot plays the retail rules until a slot can carry a profile of its own.
+// Custom: the rules a slot was created with and what its player has collected under them.
+static struct
+{
+	bool active;
+	struct AdventureRules rules;
+	struct AdventureProgress progress;
+	char rulesId[ADV_SAVE_RULES_ID_SIZE];
+	uint32_t rulesDigest;
+} s_custom;
+
+static bool AdventureSession_IsCustom(void)
+{
+	return s_custom.active;
+}
+
 const struct AdventureRules *AdventureSession_Rules(void)
 {
-	return AdventureSession_RetailRules();
+	return s_custom.active ? &s_custom.rules : AdventureSession_RetailRules();
 }
 
 const struct AdventureProgress *AdventureSession_Progress(void)
 {
-	return AdventureSession_RetailProgress();
+	return s_custom.active ? &s_custom.progress : AdventureSession_RetailProgress();
+}
+
+void AdventureSession_BeginCustom(const struct AdventureRules *rules, const char *rulesId, uint32_t rulesDigest)
+{
+	memset(&s_custom, 0, sizeof(s_custom));
+	s_custom.rules = *rules;
+	strncpy(s_custom.rulesId, rulesId, ADV_SAVE_RULES_ID_SIZE - 1);
+	s_custom.rulesDigest = rulesDigest;
+	s_custom.active = true;
+}
+
+void AdventureSession_ResumeCustom(const struct AdventureRules *rules, const struct AdventureSaveRecord *record)
+{
+	AdventureSession_BeginCustom(rules, record->rulesId, record->rulesDigest);
+	AdventureSave_ToProgress(record, rules, &s_custom.progress);
+}
+
+bool AdventureSession_ExportCustom(struct AdventureSaveRecord *record)
+{
+	if (!s_custom.active)
+	{
+		return false;
+	}
+	AdventureSave_FromProgress(record, s_custom.rulesId, s_custom.rulesDigest, &s_custom.progress);
+	return true;
+}
+
+void AdventureSession_EndCustom(void)
+{
+	memset(&s_custom, 0, sizeof(s_custom));
 }
 
 bool AdventureSession_RequirementMet(int kind, int hub, int portal)
@@ -150,6 +195,11 @@ bool AdventureSession_DoorUnlockProgress(int door, struct AdventureUnlockProgres
 
 void AdventureSession_OpenDoor(int door)
 {
+	if (s_custom.active)
+	{
+		AdventureProgress_OpenDoor(&s_custom.progress, door);
+		return;
+	}
 	AdventureRetailBits_OpenDoor(GAME_ADV_PROGRESS.rewards, door);
 }
 
@@ -212,12 +262,6 @@ bool AdventureSession_GemWon(int cup)
 	return AdventureSession_Won(AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup));
 }
 
-// The session only has the retail rules until slots carry a custom snapshot.
-static bool AdventureSession_IsCustom(void)
-{
-	return false;
-}
-
 int AdventureSession_CompletionPercent(const u32 *rewards)
 {
 	if (!AdventureSession_IsCustom())
@@ -234,6 +278,10 @@ bool AdventureSession_Grant(int event, int position)
 	if (event < 0 || event >= rules->eventCount || !rules->events[event].enabled || AdventureProgress_IsGranted(AdventureSession_Progress(), event, position))
 	{
 		return false;
+	}
+	if (s_custom.active)
+	{
+		return AdventureProgress_Grant(&s_custom.progress, rules, event, position);
 	}
 	AdventureRetailBits_Grant(GAME_ADV_PROGRESS.rewards, &rules->events[event], position);
 	return true;
