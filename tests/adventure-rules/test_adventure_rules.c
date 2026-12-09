@@ -42,7 +42,7 @@ int main(void)
 	AdventureRules_InitRetail(&rules, &source);
 	AdventureRules_CountRewards(&rules, GrantAll, NULL, &totals);
 	CTR_TEST_CHECK_EQ(totals.trophies, 16, "retail has sixteen trophies");
-	CTR_TEST_CHECK_EQ(totals.relics, 54, "retail has three relic grades on eighteen tracks");
+	CTR_TEST_CHECK_EQ(totals.relics, 18, "retail counts one relic per track");
 	CTR_TEST_CHECK_EQ(totals.keys, 4, "retail has four boss keys");
 	CTR_TEST_CHECK_EQ(totals.gems, 5, "retail has five gem cups");
 	CTR_TEST_CHECK_EQ(totals.finales, 1, "retail has one finale");
@@ -54,7 +54,7 @@ int main(void)
 	AdventureRules_CountRewards(&rules, GrantNone, NULL, &totals);
 	CTR_TEST_CHECK_EQ(totals.trophies + totals.relics + totals.keys + totals.gems + totals.tokensTotal, 0, "nothing granted counts nothing");
 	AdventureRules_CountRewards(&rules, GrantFirstRelicOnly, NULL, &totals);
-	CTR_TEST_CHECK_EQ(totals.relics, 18, "one grade per relic race counts once each");
+	CTR_TEST_CHECK_EQ(totals.relics, 18, "the sapphire position counts once per relic race");
 	int before = AdventureRules_PositionTotal(&rules);
 	for (int i = 0; i < rules.eventCount; i++)
 	{
@@ -64,5 +64,12 @@ int main(void)
 		}
 	}
 	CTR_TEST_CHECK_EQ(before - AdventureRules_PositionTotal(&rules), 3, "disabling a relic race removes its three positions");
+
+	CTR_TEST_SECTION("Completion percent");
+	CTR_TEST_CHECK_EQ(AdventureRules_Percent(0, 10), 0, "nothing completed is 0%");
+	CTR_TEST_CHECK_EQ(AdventureRules_Percent(9, 10), 90, "the last missing objective stays below 101%");
+	CTR_TEST_CHECK_EQ(AdventureRules_Percent(10, 10), 101, "everything completed is 101%");
+	CTR_TEST_CHECK_EQ(AdventureRules_Percent(1, 0), 0, "an empty adventure does not divide by zero");
+	CTR_TEST_CHECK_EQ(AdventureRules_Percent(1, 101), 1, "percent is floored, not rounded");
 	return CtrTest_Summary();
 }

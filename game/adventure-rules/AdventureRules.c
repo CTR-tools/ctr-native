@@ -35,6 +35,20 @@ static void AdventureRules_SetSingle(struct AdventureEvent *event, int rewardKin
 	event->positions[0].variant = (uint8_t)variant;
 }
 
+// Retail counts a relic once, at the sapphire grade; gold and platinum only
+// upgrade it, so those positions are conditions that grant nothing.
+static void AdventureRules_InitRetailRelic(struct AdventureEvent *relic)
+{
+	relic->positionCount = ADV_RULES_RELIC_GRADE_COUNT;
+	relic->positions[ADV_RELIC_SAPPHIRE].kind = ADV_REWARD_KIND_RELIC;
+	relic->positions[ADV_RELIC_SAPPHIRE].variant = ADV_RELIC_SAPPHIRE;
+	for (int grade = ADV_RELIC_GOLD; grade < ADV_RULES_RELIC_GRADE_COUNT; grade++)
+	{
+		relic->positions[grade].kind = ADV_REWARD_KIND_NONE;
+		relic->positions[grade].variant = (uint8_t)grade;
+	}
+}
+
 void AdventureRules_InitRetail(struct AdventureRules *rules, const struct AdventureRetailSource *source)
 {
 	memset(rules, 0, sizeof(*rules));
@@ -52,12 +66,7 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 		struct AdventureEvent *relic = AdventureRules_Add(rules, ADV_EVENT_RELIC_RACE, hub, portal, level);
 		if (relic != NULL)
 		{
-			relic->positionCount = ADV_RULES_RELIC_GRADE_COUNT;
-			for (int grade = 0; grade < ADV_RULES_RELIC_GRADE_COUNT; grade++)
-			{
-				relic->positions[grade].kind = ADV_REWARD_KIND_RELIC;
-				relic->positions[grade].variant = (uint8_t)grade;
-			}
+			AdventureRules_InitRetailRelic(relic);
 		}
 	}
 
@@ -67,12 +76,7 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 		struct AdventureEvent *relic = AdventureRules_Add(rules, ADV_EVENT_RELIC_RACE, RETAIL_GEMSTONE_HUB, i, source->relicOnlyLevels[i]);
 		if (relic != NULL)
 		{
-			relic->positionCount = ADV_RULES_RELIC_GRADE_COUNT;
-			for (int grade = 0; grade < ADV_RULES_RELIC_GRADE_COUNT; grade++)
-			{
-				relic->positions[grade].kind = ADV_REWARD_KIND_RELIC;
-				relic->positions[grade].variant = (uint8_t)grade;
-			}
+			AdventureRules_InitRetailRelic(relic);
 		}
 	}
 
@@ -136,4 +140,17 @@ void AdventureRules_CountRewards(const struct AdventureRules *rules,
 			}
 		}
 	}
+}
+
+int AdventureRules_Percent(int completed, int total)
+{
+	if (total <= 0 || completed < 0)
+	{
+		return 0;
+	}
+	if (completed > total)
+	{
+		completed = total;
+	}
+	return (int)((int64_t)ADV_RULES_FULL_PERCENT * completed / total);
 }

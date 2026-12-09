@@ -17,6 +17,7 @@ enum
 	ADV_RULES_RELIC_GRADE_COUNT = 3,
 	ADV_RULES_MAX_POSITIONS = ADV_RULES_RELIC_GRADE_COUNT,
 	ADV_RULES_MAX_EVENTS = 64,
+	ADV_RULES_FULL_PERCENT = 101,
 };
 
 enum AdventureEventKind
@@ -102,6 +103,10 @@ void AdventureRules_CountRewards(const struct AdventureRules *rules,
                                  bool (*isGranted)(const struct AdventureEvent *event, int position, void *user), void *user,
                                  struct AdventureRewardTotals *totals);
 
+// floor(101 * completed / total); a zero total yields 0 rather than dividing.
+int AdventureRules_Percent(int completed, int total);
+
+// Reward conditions of enabled events, including relic grades that grant nothing.
 int AdventureRules_PositionTotal(const struct AdventureRules *rules);
 
 #endif
