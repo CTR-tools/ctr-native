@@ -60,7 +60,7 @@ int main(void)
 	{
 		if (rules.events[i].kind == ADV_EVENT_RELIC_RACE && rules.events[i].level == 3)
 		{
-			rules.events[i].enabled = false;
+			AdventureRules_SetEventEnabled(&rules, i, false);
 		}
 	}
 	CTR_TEST_CHECK_EQ(before - AdventureRules_PositionTotal(&rules), 3, "disabling a relic race removes its three positions");
@@ -71,5 +71,27 @@ int main(void)
 	CTR_TEST_CHECK_EQ(AdventureRules_Percent(10, 10), 101, "everything completed is 101%");
 	CTR_TEST_CHECK_EQ(AdventureRules_Percent(1, 0), 0, "an empty adventure does not divide by zero");
 	CTR_TEST_CHECK_EQ(AdventureRules_Percent(1, 101), 1, "percent is floored, not rounded");
+
+	CTR_TEST_SECTION("Collection state");
+	AdventureRules_InitRetail(&rules, &source);
+	struct AdventureProgress progress = {0};
+	int relicEvent = AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, 1, 2);
+	int ctrEvent = AdventureRules_FindEvent(&rules, ADV_EVENT_CTR_CHALLENGE, 1, 2);
+	int newly[ADV_RULES_MAX_POSITIONS];
+	CTR_TEST_CHECK(relicEvent >= 0 && ctrEvent >= 0 && relicEvent != ctrEvent, "portals resolve to distinct events");
+	CTR_TEST_CHECK_EQ(AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, 9, 9), -1, "an unknown portal has no event");
+	CTR_TEST_CHECK_EQ(AdventureProgress_GrantThrough(&progress, &rules, relicEvent, ADV_RELIC_PLATINUM, newly), 3, "platinum first grants all three positions");
+	CTR_TEST_CHECK_EQ(AdventureProgress_GrantThrough(&progress, &rules, relicEvent, ADV_RELIC_PLATINUM, newly), 0, "a repeat grants nothing");
+	struct AdventureProgress second = {0};
+	CTR_TEST_CHECK_EQ(AdventureProgress_GrantThrough(&second, &rules, relicEvent, ADV_RELIC_SAPPHIRE, newly), 1, "sapphire grants one position");
+	CTR_TEST_CHECK_EQ(AdventureProgress_GrantThrough(&second, &rules, relicEvent, ADV_RELIC_PLATINUM, newly), 2, "platinum afterwards grants only the missing two");
+	CTR_TEST_CHECK(newly[0] == ADV_RELIC_GOLD && newly[1] == ADV_RELIC_PLATINUM, "the missing positions are reported in order");
+	CTR_TEST_CHECK_EQ(AdventureProgress_CompletedCount(&second), 3, "completed positions count each condition once");
+	AdventureProgress_Grant(&second, &rules, ctrEvent, 0);
+	totals = *AdventureProgress_Totals(&second);
+	CTR_TEST_CHECK_EQ(totals.relics, 1, "only the sapphire relic position counts as a relic");
+	CTR_TEST_CHECK_EQ(totals.tokensTotal, 1, "a granted token is counted");
+	AdventureRules_SetEventEnabled(&rules, relicEvent, false);
+	CTR_TEST_CHECK(!AdventureProgress_Grant(&second, &rules, relicEvent, 0), "a disabled event grants nothing");
 	return CtrTest_Summary();
 }
