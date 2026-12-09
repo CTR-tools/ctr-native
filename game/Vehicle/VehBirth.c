@@ -1,5 +1,6 @@
 #include "VehCommon.h"
 #include "VehicleRetailMemory.h"
+#include <game/adventure-rules/AdventureSession.h>
 #include <custom-characters/character_resources.h>
 
 enum
@@ -114,38 +115,9 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 		}
 		else if (GAME_TRACKER->podiumRewardID == STATIC_TROPHY)
 		{
-			register int rewardIndex CTR_PSX_REGISTER("$6");
-			u32 *rewards;
-			s16 *trackIDs;
-			int trackOffset;
-
-			spawnOutsideBoss = 1;
-			rewardIndex = 0;
-			rewards = GAME_ADV_PROGRESS.rewards;
-			trackIDs = data.advHubTrackIDs;
-			trackOffset = (GAME_TRACKER->levelID - N_SANITY_BEACH) * 8;
-			do
-			{
-				int reward = *(s16 *)((size_t)trackOffset + (size_t)trackIDs) + ADV_REWARD_FIRST_TROPHY;
-
-				if (!CHECK_ADV_BIT(rewards, reward))
-				{
-					spawnOutsideBoss = 0;
-					break;
-				}
-
-				rewardIndex++;
-				trackOffset += sizeof(s16);
-			} while (rewardIndex < 4);
-
-			{
-				register int hasAllTrophies CTR_PSX_REGISTER("$2") = spawnOutsideBoss;
-
-				if (hasAllTrophies && CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID - N_SANITY_BEACH + ADV_REWARD_FIRST_BOSS_KEY))
-				{
-					spawnOutsideBoss = 0;
-				}
-			}
+			// A trophy that opens the boss garage puts the player outside it, until the boss is beaten.
+			int boss = AdventureSession_BossEvent(GAME_TRACKER->levelID);
+			spawnOutsideBoss = AdventureSession_Met(boss) && !AdventureSession_Won(boss);
 		}
 
 		if ((GAME_TRACKER->gameMode2 & SPAWN_AT_BOSS) != 0)
