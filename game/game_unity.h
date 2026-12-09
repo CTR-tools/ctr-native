@@ -69,6 +69,8 @@
 #include "GAMEPAD.c"
 
 #include "adventure-rules/AdventureRules.c"
+#include "adventure-rules/AdventureProgress.c"
+#include "adventure-rules/AdventureValidation.c"
 #include "GAMEPROG.c"
 
 #include "GhostReplay.c"

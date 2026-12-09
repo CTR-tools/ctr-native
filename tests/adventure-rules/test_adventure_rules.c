@@ -1,6 +1,8 @@
 #include <shared/ctr_test.h>
 #include <common.h>
 #include <game/adventure-rules/AdventureRules.c>
+#include <game/adventure-rules/AdventureProgress.c>
+#include <game/adventure-rules/AdventureValidation.c>
 
 static bool GrantAll(const struct AdventureEvent *event, int position, void *user)
 {
@@ -40,7 +42,7 @@ int main(void)
 
 	CTR_TEST_SECTION("Retail baseline");
 	AdventureRules_InitRetail(&rules, &source);
-	AdventureRules_CountRewards(&rules, GrantAll, NULL, &totals);
+	AdventureTotals_CountGranted(&rules, GrantAll, NULL, &totals);
 	CTR_TEST_CHECK_EQ(totals.trophies, 16, "retail has sixteen trophies");
 	CTR_TEST_CHECK_EQ(totals.relics, 18, "retail counts one relic per track");
 	CTR_TEST_CHECK_EQ(totals.keys, 4, "retail has four boss keys");
@@ -51,9 +53,9 @@ int main(void)
 	CTR_TEST_CHECK_EQ(totals.tokensByColor[0], 4, "each retail color has four CTR tokens");
 
 	CTR_TEST_SECTION("Partial and disabled counting");
-	AdventureRules_CountRewards(&rules, GrantNone, NULL, &totals);
+	AdventureTotals_CountGranted(&rules, GrantNone, NULL, &totals);
 	CTR_TEST_CHECK_EQ(totals.trophies + totals.relics + totals.keys + totals.gems + totals.tokensTotal, 0, "nothing granted counts nothing");
-	AdventureRules_CountRewards(&rules, GrantFirstRelicOnly, NULL, &totals);
+	AdventureTotals_CountGranted(&rules, GrantFirstRelicOnly, NULL, &totals);
 	CTR_TEST_CHECK_EQ(totals.relics, 18, "the sapphire position counts once per relic race");
 	int before = AdventureRules_PositionTotal(&rules);
 	for (int i = 0; i < rules.eventCount; i++)
@@ -66,11 +68,11 @@ int main(void)
 	CTR_TEST_CHECK_EQ(before - AdventureRules_PositionTotal(&rules), 3, "disabling a relic race removes its three positions");
 
 	CTR_TEST_SECTION("Completion percent");
-	CTR_TEST_CHECK_EQ(AdventureRules_Percent(0, 10), 0, "nothing completed is 0%");
-	CTR_TEST_CHECK_EQ(AdventureRules_Percent(9, 10), 90, "the last missing objective stays below 101%");
-	CTR_TEST_CHECK_EQ(AdventureRules_Percent(10, 10), 101, "everything completed is 101%");
-	CTR_TEST_CHECK_EQ(AdventureRules_Percent(1, 0), 0, "an empty adventure does not divide by zero");
-	CTR_TEST_CHECK_EQ(AdventureRules_Percent(1, 101), 1, "percent is floored, not rounded");
+	CTR_TEST_CHECK_EQ(AdventureProgress_Percent(0, 10), 0, "nothing completed is 0%");
+	CTR_TEST_CHECK_EQ(AdventureProgress_Percent(9, 10), 90, "the last missing objective stays below 101%");
+	CTR_TEST_CHECK_EQ(AdventureProgress_Percent(10, 10), 101, "everything completed is 101%");
+	CTR_TEST_CHECK_EQ(AdventureProgress_Percent(1, 0), 0, "an empty adventure does not divide by zero");
+	CTR_TEST_CHECK_EQ(AdventureProgress_Percent(1, 101), 1, "percent is floored, not rounded");
 
 	CTR_TEST_SECTION("Collection state");
 	AdventureRules_InitRetail(&rules, &source);
@@ -93,5 +95,49 @@ int main(void)
 	CTR_TEST_CHECK_EQ(totals.tokensTotal, 1, "a granted token is counted");
 	AdventureRules_SetEventEnabled(&rules, relicEvent, false);
 	CTR_TEST_CHECK(!AdventureProgress_Grant(&second, &rules, relicEvent, 0), "a disabled event grants nothing");
+
+	CTR_TEST_SECTION("Progression validation");
+	struct AdventureValidation check;
+	AdventureRules_InitRetail(&rules, &source);
+	AdventureValidation_Run(&rules, NULL, &check);
+	CTR_TEST_CHECK(check.everythingReachable && check.finaleReachable && check.blockCount == 0, "a rules set without requirements is fully reachable");
+
+	int eventA = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, 0, 0);
+	int eventB = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, 0, 1);
+	AdventureRules_AddClause(&rules.eventRequirement[eventA], ADV_COUNTER_EVENT_WON, eventB, 1);
+	AdventureRules_AddClause(&rules.eventRequirement[eventB], ADV_COUNTER_EVENT_WON, eventA, 1);
+	AdventureValidation_Run(&rules, NULL, &check);
+	CTR_TEST_CHECK(!check.everythingReachable && check.unreachableCount == 2 && check.blockCount == 2 && check.firstError == ADV_DIAG_BLOCKED,
+	               "a circular dependency blocks both events");
+
+	AdventureRules_InitRetail(&rules, &source);
+	int cup = AdventureRules_FindEvent(&rules, ADV_EVENT_GEM_CUP, -1, 0);
+	AdventureRules_AddClause(&rules.eventRequirement[cup], ADV_COUNTER_TOKEN_COLOR, 0, 4);
+	AdventureValidation_Run(&rules, NULL, &check);
+	CTR_TEST_CHECK(check.everythingReachable, "four tokens of a color are obtainable when four events award them");
+	AdventureRules_SetEventEnabled(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_CTR_CHALLENGE, 0, 0), false);
+	AdventureValidation_Run(&rules, NULL, &check);
+	CTR_TEST_CHECK(!check.everythingReachable && check.finaleReachable && check.blockCount == 1, "a blocked optional cup leaves the finale reachable");
+	CTR_TEST_CHECK(check.blocks[0].event == cup && check.blocks[0].clause.counter == ADV_COUNTER_TOKEN_COLOR &&
+	               check.blocks[0].clause.amount == 4 && check.blocks[0].obtainable == 3,
+	               "the diagnosis names four tokens needed and three obtainable");
+
+	AdventureRules_InitRetail(&rules, &source);
+	for (int hub = 1; hub < ADV_REWARD_HUB_COUNT; hub++)
+	{
+		AdventureRules_AddClause(&rules.hubAccess[hub], ADV_COUNTER_KEYS, 0, 1);
+	}
+	AdventureValidation_Run(&rules, NULL, &check);
+	CTR_TEST_CHECK(check.everythingReachable, "hubs gated by a key open when the first hub's boss is reachable");
+	AdventureRules_SetEventEnabled(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, 0, ADV_RULES_HUB_PORTAL_COUNT), false);
+	AdventureValidation_Run(&rules, NULL, &check);
+	CTR_TEST_CHECK(!check.everythingReachable && check.blocks[0].accessHub == 1 && check.blocks[0].obtainable == 0,
+	               "hubs whose keys sit behind each other report the access requirement");
+
+	AdventureRules_InitRetail(&rules, &source);
+	int finale = AdventureRules_FindEvent(&rules, ADV_EVENT_FINAL_BOSS, ADV_REWARD_HUB_COUNT, 0);
+	AdventureRules_AddClause(&rules.eventRequirement[finale], ADV_COUNTER_EVENT_WON, 99, 1);
+	AdventureValidation_Run(&rules, NULL, &check);
+	CTR_TEST_CHECK(!check.finaleReachable && check.firstError == ADV_DIAG_BAD_REFERENCE, "a reference to a missing event is a structural error");
 	return CtrTest_Summary();
 }
