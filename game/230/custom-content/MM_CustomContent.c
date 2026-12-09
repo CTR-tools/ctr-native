@@ -557,7 +557,6 @@ static void ContentImport_DrawCharacters(const struct CharacterImportReviewView 
 	{
 		FullScreenMenu_DrawPrompt(prompt, ot);
 	}
-	FullScreenMenu_DrawFrameEdges(CHARACTER_MENU_ROWS, ot);
 	CharacterEdit_DrawTitleIcon(&view->candidate->metadata, CHARACTER_MENU_ROWS, gGT, ot);
 	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CONTENT_REVIEW_CHARACTERS), 0, &scroll,
 	    CHARACTER_MENU_ROWS, view->row, ContentImport_DrawCharacterRow, view, gGT, ot);

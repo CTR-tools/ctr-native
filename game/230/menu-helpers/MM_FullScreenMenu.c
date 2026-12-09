@@ -434,6 +434,22 @@ static int FullScreenMenu_TitleY(int numRows)
 	return s_frameCenterY - FullScreenMenu_Height(numRows) / 2 + 4;
 }
 
+// Where a picture of the given proportions sits in the title row: the space between
+// the frame's top border and the separator below the title, with an equal gap on both sides, against the right edge, so it
+// needs no draw order of its own.
+enum { FULLSCREEN_MENU_FRAME_BORDER = 2, FULLSCREEN_MENU_TITLE_SEPARATOR_OFFSET = 6, FULLSCREEN_MENU_FRAME_TOP_OFFSET = 4, FULLSCREEN_MENU_TITLE_SLOT_GAP = 1 };
+
+static RECT FullScreenMenu_TitleSlot(int numRows, int sourceWidth, int sourceHeight)
+{
+	const int top = FullScreenMenu_TitleY(numRows) - FULLSCREEN_MENU_FRAME_TOP_OFFSET + FULLSCREEN_MENU_FRAME_BORDER +
+	                FULLSCREEN_MENU_TITLE_SLOT_GAP;
+	const int separator = FullScreenMenu_TitleY(numRows) - FULLSCREEN_MENU_FRAME_TOP_OFFSET +
+	                      FULLSCREEN_MENU_TITLE_SEPARATOR_OFFSET + data.font_charPixHeight[FONT_BIG];
+	const int height = separator - FULLSCREEN_MENU_TITLE_SLOT_GAP - top;
+	const int width = sourceWidth * height / sourceHeight;
+	return (RECT){FULLSCREEN_MENU_CONTENT_X + FULLSCREEN_MENU_CONTENT_W - width - FULLSCREEN_MENU_ROW_PADDING, top, width, height};
+}
+
 // Y of the row at visible index `i`, counted from the top of the list.
 static int FullScreenMenu_RowY(int i, int numRows)
 {
@@ -891,19 +907,6 @@ static inline void FullScreenMenu_DrawGroupedScreenSized(const char *title, int 
 		}
 	}
 	FullScreenMenu_DrawFrame(visibleRows);
-}
-
-// Submit before an overlapping portrait: OT insertion reverses the draw order,
-// so these edges land above it while the normal frame fill remains behind it.
-static inline void FullScreenMenu_DrawFrameEdges(int numRows, u32 *ot)
-{
-	RECT bounds = {FULLSCREEN_MENU_CONTENT_X - FULLSCREEN_MENU_FRAME_MARGIN, FullScreenMenu_TitleY(numRows) - 4,
-	               FULLSCREEN_MENU_CONTENT_W + 2 * FULLSCREEN_MENU_FRAME_MARGIN, FullScreenMenu_Height(numRows)};
-	Color color;
-	ColorCode_SetPacked(&color, sdata->battleSetup_Color_UI_1);
-	RECT separator = {bounds.x + 3, bounds.y + 6 + data.font_charPixHeight[FONT_BIG], bounds.w - 6, 2};
-	RECTMENU_DrawOuterRect_Edge(&separator, &color, s_frameDrawStyle | 0x20, ot);
-	RECTMENU_DrawOuterRect_HighLevel(&bounds, &color, s_frameDrawStyle | 0x20, ot);
 }
 
 static inline void FullScreenMenu_DrawGroupedScreen(const char *title, int rowsPerItem, int numItems, int selected,

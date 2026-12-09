@@ -18,8 +18,6 @@ enum
 	CHARACTER_COLOR_BAR_VALUE_WIDTH = 28,
 	CHARACTER_COLOR_BAR_EMPTY = 0x303030,
 	CHARACTER_COLOR_PALETTE_OFFSET = 5,
-	CHARACTER_COLOR_SWATCH_MARGIN = 8,
-	CHARACTER_COLOR_SWATCH_OFFSET_Y = 4,
 };
 
 static u32 CharacterColor_Rgb(const struct CharacterColorMenu *menu)
@@ -182,12 +180,9 @@ static void CharacterColor_DrawRow(const void *context, int row, int y, bool sel
 void MM_CharacterColor_Draw(const struct CharacterColorMenu *menu, struct GameTracker *gGT, uint32_t *ot)
 {
 	if (menu->editing) { FullScreenMenu_DrawPrompt(LANG_GetString(LNG_EXPANDED_TRACKS_EDIT_PROMPT), ot); }
-	FullScreenMenu_DrawFrameEdges(CHARACTER_COLOR_MENU_ROWS, ot);
 	// The colour takes the portrait's place beside the title.
 	const Color color = Character_RgbToColor(CharacterColor_Rgb(menu));
-	RECT swatch = {.x = (s16)(FULLSCREEN_MENU_CONTENT_X + FULLSCREEN_MENU_CONTENT_W - NATIVE_CHARACTER_ICON_WIDTH - CHARACTER_COLOR_SWATCH_MARGIN),
-	               .y = (s16)(FullScreenMenu_TitleY(CHARACTER_COLOR_MENU_ROWS) - CHARACTER_COLOR_SWATCH_OFFSET_Y),
-	               .w = NATIVE_CHARACTER_ICON_WIDTH, .h = NATIVE_CHARACTER_ICON_HEIGHT};
+	RECT swatch = FullScreenMenu_TitleSlot(CHARACTER_COLOR_MENU_ROWS, NATIVE_CHARACTER_ICON_WIDTH, NATIVE_CHARACTER_ICON_HEIGHT);
 	CTR_Box_DrawSolidBox(&swatch, &color, ot, &gGT->backBuffer->primMem);
 	const struct FullScreenMenu_Scroll top = {0};
 	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CHARACTERS_MAP_COLOR), 0, &top, CHARACTER_COLOR_MENU_ROWS, menu->row,
