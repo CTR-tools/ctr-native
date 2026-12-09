@@ -5,7 +5,9 @@
 #include <SDL3/SDL.h>
 
 #include <stdint.h>
+#include <ctype.h>
 #include <stdlib.h>
+#include <string.h>
 
 enum
 {
@@ -15,6 +17,7 @@ enum
 	CHARACTER_MODEL_HEADER_BYTES = 64,
 	CHARACTER_MODEL_ID_OFFSET = 16,
 	CHARACTER_MODEL_NO_ID = 0xffff,
+	CHARACTER_MODEL_POSE_ID = 0x7ffe, /* any ID but the no-ID marker */
 	CHARACTER_MODEL_COUNT_OFFSET = 18,
 	CHARACTER_MODEL_HEADERS_OFFSET = 20,
 	/* ModelHeader fields. */
@@ -268,20 +271,28 @@ static bool CharacterModel_CheckHeader(const struct CharacterModelData *model, u
 	       CharacterModel_CheckAnimations(model, header, commands.vertices);
 }
 
-/* Runs after the pointer map has been checked against the payload. */
-static bool CharacterModel_CheckData(const unsigned char *bytes, size_t size, uint32_t headers, unsigned int count)
+/* Marks the pointers the relocation map lists; false when memory runs out. */
+static bool CharacterModel_Open(struct CharacterModelData *model, const unsigned char *bytes, size_t size)
 {
-	struct CharacterModelData model = {.payload = bytes + CHARACTER_MODEL_FILE_PREFIX_BYTES,
-	                                   .size = NativeDramValidate_Read32(bytes),
-	                                   .loaded = (uint32_t)(size - CHARACTER_MODEL_FILE_PREFIX_BYTES)};
-	model.relocated = calloc(model.size / CHARACTER_MODEL_WORD_BYTES + 1, sizeof(*model.relocated));
-	if (model.relocated == NULL) { return false; }
-	const unsigned char *map = model.payload + model.size;
+	*model = (struct CharacterModelData){.payload = bytes + CHARACTER_MODEL_FILE_PREFIX_BYTES,
+	                                     .size = NativeDramValidate_Read32(bytes),
+	                                     .loaded = (uint32_t)(size - CHARACTER_MODEL_FILE_PREFIX_BYTES)};
+	model->relocated = calloc(model->size / CHARACTER_MODEL_WORD_BYTES + 1, sizeof(*model->relocated));
+	if (model->relocated == NULL) { return false; }
+	const unsigned char *map = model->payload + model->size;
 	uint32_t mapSize = NativeDramValidate_Read32(map);
 	for (uint32_t i = 0; i < mapSize; i += CHARACTER_MODEL_WORD_BYTES)
 	{
-		model.relocated[NativeDramValidate_Read32(map + CHARACTER_MODEL_WORD_BYTES + i) / CHARACTER_MODEL_WORD_BYTES] = true;
+		model->relocated[NativeDramValidate_Read32(map + CHARACTER_MODEL_WORD_BYTES + i) / CHARACTER_MODEL_WORD_BYTES] = true;
 	}
+	return true;
+}
+
+/* Runs after the pointer map has been checked against the payload. */
+static bool CharacterModel_CheckData(const unsigned char *bytes, size_t size, uint32_t headers, unsigned int count)
+{
+	struct CharacterModelData model;
+	if (!CharacterModel_Open(&model, bytes, size)) { return false; }
 	bool valid = true;
 	for (unsigned int i = 0; valid && i < count; i++)
 	{
@@ -289,6 +300,96 @@ static bool CharacterModel_CheckData(const unsigned char *bytes, size_t size, ui
 	}
 	free(model.relocated);
 	return valid;
+}
+
+/* Adds the layouts one header's commands index that are not stored yet. */
+static bool CharacterModel_AddLayouts(const struct CharacterModelData *model, uint32_t header, uint32_t *offsets,
+    size_t capacity, size_t *count)
+{
+	struct CharacterModelCommands commands = {0};
+	uint32_t list = 0, table = 0;
+	bool hasList = false, hasTable = false;
+	if (!CharacterModel_Pointer(model, header + CHARACTER_MODEL_COMMANDS_OFFSET, &list, &hasList) ||
+	    !CharacterModel_Pointer(model, header + CHARACTER_MODEL_TEXTURES_OFFSET, &table, &hasTable) ||
+	    (hasList && !CharacterModel_ScanCommands(model, list, &commands)))
+	{
+		return false;
+	}
+	for (uint32_t i = 0; hasTable && i < commands.textures; i++)
+	{
+		uint32_t layout = 0;
+		bool exists = false;
+		if (!CharacterModel_Pointer(model, table + i * CHARACTER_MODEL_WORD_BYTES, &layout, &exists)) { return false; }
+		uint32_t offset = layout + CHARACTER_MODEL_FILE_PREFIX_BYTES;
+		size_t known = 0;
+		while (exists && known < *count && offsets[known] != offset) { known++; }
+		if (!exists || known < *count) { continue; }
+		if (*count == capacity) { return false; }
+		offsets[(*count)++] = offset;
+	}
+	return true;
+}
+
+size_t NativeCharacterModel_TextureLayouts(const void *data, size_t size, uint32_t *offsets, size_t capacity)
+{
+	const unsigned char *bytes = data;
+	struct CharacterModelData model;
+	if (!NativeCharacterModel_Validate(data, size) || !CharacterModel_Open(&model, bytes, size)) { return 0; }
+	const unsigned char *group = bytes + CHARACTER_MODEL_FILE_PREFIX_BYTES;
+	unsigned int count = (unsigned int)group[CHARACTER_MODEL_COUNT_OFFSET] | (unsigned int)group[CHARACTER_MODEL_COUNT_OFFSET + 1] << 8;
+	uint32_t headers = NativeDramValidate_Read32(group + CHARACTER_MODEL_HEADERS_OFFSET);
+	size_t stored = 0;
+	bool ok = true;
+	for (unsigned int i = 0; ok && i < count; i++)
+	{
+		ok = CharacterModel_AddLayouts(&model, headers + i * CHARACTER_MODEL_HEADER_BYTES, offsets, capacity, &stored);
+	}
+	free(model.relocated);
+	return ok ? stored : 0;
+}
+
+/* A model name is letters, digits and underscores, null padded to its 16 bytes. */
+static bool CharacterModel_Name(const unsigned char *bytes, char out[NATIVE_CHARACTER_MODEL_NAME_BYTES])
+{
+	enum { NAME_BYTES = NATIVE_CHARACTER_MODEL_NAME_BYTES - 1, NAME_MIN = 3 };
+	size_t length = 0;
+	while (length < NAME_BYTES && (isalnum(bytes[length]) || bytes[length] == '_')) { length++; }
+	for (size_t i = length; i < NAME_BYTES; i++)
+	{
+		if (bytes[i] != 0) { return false; }
+	}
+	if (length < NAME_MIN) { return false; }
+	if (out != NULL)
+	{
+		memcpy(out, bytes, length);
+		out[length] = '\0';
+	}
+	return true;
+}
+
+bool NativeCharacterModel_RacerNames(const void *data, size_t size, char name[NATIVE_CHARACTER_MODEL_NAME_BYTES],
+                                     char header[NATIVE_CHARACTER_MODEL_NAME_BYTES])
+{
+	if (data == NULL || size < CHARACTER_MODEL_FILE_PREFIX_BYTES + CHARACTER_MODEL_HEADERS_OFFSET + CHARACTER_MODEL_WORD_BYTES) { return false; }
+	const unsigned char *payload = (const unsigned char *)data + CHARACTER_MODEL_FILE_PREFIX_BYTES;
+	size_t payloadSize = size - CHARACTER_MODEL_FILE_PREFIX_BYTES;
+	if (!CharacterModel_Name(payload, name) ||
+	    (payload[CHARACTER_MODEL_ID_OFFSET] | payload[CHARACTER_MODEL_ID_OFFSET + 1] << 8) != CHARACTER_MODEL_NO_ID)
+	{
+		return false;
+	}
+	if (header == NULL) { return true; }
+	uint32_t at = NativeDramValidate_Read32(payload + CHARACTER_MODEL_HEADERS_OFFSET);
+	return at <= payloadSize && payloadSize - at >= NATIVE_CHARACTER_MODEL_NAME_BYTES - 1 && CharacterModel_Name(payload + at, header);
+}
+
+bool NativeCharacterModel_MarkPodiumPose(void *data, size_t size)
+{
+	if (data == NULL || size < CHARACTER_MODEL_FILE_PREFIX_BYTES + CHARACTER_MODEL_ID_OFFSET + 2) { return false; }
+	unsigned char *id = (unsigned char *)data + CHARACTER_MODEL_FILE_PREFIX_BYTES + CHARACTER_MODEL_ID_OFFSET;
+	id[0] = CHARACTER_MODEL_POSE_ID & 0xff;
+	id[1] = CHARACTER_MODEL_POSE_ID >> 8;
+	return true;
 }
 
 int NativeCharacterModel_Validate(const void *data, size_t size)

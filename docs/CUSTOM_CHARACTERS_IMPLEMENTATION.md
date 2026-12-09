@@ -107,7 +107,13 @@ candidate, with retail racing models. Every compared role contributes to the ide
 A role counts as changed only when its patched file equals no retail model of the
 original extraction, of any character or role: patches can write retail bytes into
 roles they did not replace. Discovery fingerprints those models once (size and
-64-bit FNV-1a) and confirms a matching fingerprint byte for byte. A slot without
+64-bit FNV-1a) and confirms a matching fingerprint byte for byte. A racing role whose file equals the retail one also counts as changed when
+the patch changed what its layouts draw: the texels and palette each layout reads in
+`packs/shared.vrm`, original against patched, are compared (`TextureRetail_Retextured`),
+and the changed texels join the identity hash. The role is then copied like any
+changed one and its textures are repacked by the texture step. Without a
+`shared.vrm` on both sides nothing counts as retextured.
+A slot without
 changed roles is not a candidate. Display names come from `lang/en.lng`, so they
 do not depend on this comparison.
 Changed models must pass `NativeCharacterModel_Read` (see [model
@@ -115,6 +121,51 @@ validation](#model-validation)). Unchanged variants are not
 copied; they default to the highest-quality imported variant, never to retail
 fallback, which review can still select explicitly. Changed variants with identical
 bytes are copied once and share that file.
+
+An appended entry can also be an `MP29` memory pack: the in-memory images of several models
+with absolute pointers (base `0x80260000`). `character_attempt_memory_pack.c` finds each model by
+its name, the no-ID marker, a header count and a pointer into the pack, takes it up to the next
+model, and writes it as `<entry>-<n>.ctr` to `work/appended-models`, where the detector above
+reads it. The pointer map is derived from the model structure (headers, command lists, layout
+tables, animations); a value-range scan relocates words that only look like pointers and
+crashed the Models screen. Retail models in the pack equal their files, except where the patch
+changed their texture layouts; those are offered like any other model.
+
+Racers appended to the BIGFILE use `NativeCharacterImport_DiscoverAppendedEntries`, after
+the slot detector. The content patch job writes every appended entry whose header
+`NativeCharacterModel_RacerNames` accepts to `work/appended-models`. Models are
+kept when their draw header name ends in `_hi`, `_med` or `_low`, or the model is named
+`<racer>_podium`, they pass `NativeCharacterModel_Read` and equal no retail model.
+A podium model has no role the patch names, so it joins the racer of its name as
+`models/podium.ctr`, assigned to every podium role, with the pose ID `NativeCharacterModel_MarkPodiumPose`
+stamps (a patch's own models carry none, which would make them racers).
+A name with no racing model is not a character.
+Voices: a patch appends sixteen tracks per character after the retail voice category, in the
+order of its podium models (`CharacterImportItem.voiceSlot`); the disc entries behind them are
+read like retail lines. `NativeCharacterImport_CollectResources` therefore runs after appended
+discovery.
+Portraits: the patch stores them in the CTV1 set just before its racer models, a pixel and a
+palette rectangle per racer; `TextureSources_StageIcon` writes `icon/pixels.bin` and `palette.bin`
+from the record at the racer's entry minus the set's entry minus one.
+Skins: a model of a detail its name already has starts the next candidate of that name
+(`crash`, `crash 2`, ...), so a patch that appends several skins of a racer yields one
+candidate per skin. Candidates hold up to `CHARACTER_IMPORT_APPENDED_CAPACITY` appended models
+beyond the retail roster. Two completion steps then use the patch's own lists, which give one
+entry per racer model in disc order (`CharacterImport_AppendedOrder`) and apply only when they
+have an entry for every appended candidate: `NativeCharacterImport_NameAppended` and
+`NativeCharacterImport_IconAppended`. A skin name another candidate has too gets the retail
+base's name in front. An `ADVC.BIN` overlay (`character_patch_advc_skins.c`) supplies them: the
+skin names are the non-null entries of a pointer table read as `table[racer * 6 + skin]`, and
+the portraits are twelve-byte records (racer, first and last skin, pixel and palette addresses)
+whose range holds the skin; the record with the 0xff range is the picture past the last skin and
+is not used. Both tables are found by their lookup instructions.
+Files are grouped by model name (first file wins per detail) into a staged folder
+package that goes through the folder-package path, so identity is
+`folder:<key>:<hash>` and the candidate has no source slot. The base starts from the
+longest retail name contained in the model name. Their animations, voices and
+portraits depend on the patch's own code and are not read; podium models are repacked like
+racing ones, but a patch that leaves their texture layouts blank (Bearmin Panic) has no
+texture data to recover.
 
 Candidate identity is `xdelta:<key>:<hash>` and its package directory `<key>-<hash>`.
 The key is the custom short name, lowercased with each run of other characters
@@ -445,8 +496,37 @@ checks every model before import and before each load, against what
 An invalid model fails the import with an error; at load time the racer falls back to
 the retail base. Commands address 256 stack entries, more than the PS1 scratchpad
 holds, so the native scratchpad extends past it (`include/render_bucket_scratch.h`).
-Validation keeps drawing in bounds; it does not make a model look right, such as one
-whose textures or palettes the patch changed in `packs/shared.vrm`.
+Validation keeps drawing in bounds; it does not make a model look right. Textures
+come from the package's own bundle, below.
+
+### Textures
+
+Racing models draw 4-bit textures from VRAM pages and palettes that retail loads once
+(`packs/shared.vrm`). A patch that retextures a character changes that VRAM, or has its
+own code upload rectangles into it, so the importer rebuilds what the patch's VRAM held
+for each candidate (`platform/custom-characters/import/xdelta/character_collect_textures.c`, run by
+`NativeCharacterImport_CollectTextures` after all discovery):
+
+- A canvas is built from the patched `shared.vrm` and, for appended characters, from the
+  texture sets of the appended BIGFILE entries (`CTV1`: a count, then x, y, width, height,
+  offset and size of each rectangle). The content patch job extracts those entries to
+  `work/appended-textures/<entry>.ctv`. The set used is the one that lets the most
+  layouts resolve beyond the shared VRAM, the nearest after the model's entry on a tie.
+- A layout counts when its texel rectangle and palette are on the canvas. The character is
+  repacked when any counted layout reads words that differ from the unpatched canvas.
+- Counted layouts' rectangles are merged per source page, packed into as few 256x256 pages
+  as possible, and each layout gets the moved vertices, a local page and a local palette
+  index. Layouts of other color modes, or reading nothing known, are left alone.
+- `textures.ctx` (`native_character_textures.h`) holds the pages' pixels and the palettes;
+  the model files are rewritten once it is written.
+
+At load, `LOAD_ReadCustomCharacterFile` calls `NativeCharacterTextures_Bind` for each model
+file. Binding is per package: the first model assigns free pages of the VRAM extension and
+free palette slots of the bank's last page, uploads the pixels with `LoadImage`, and every model of the
+package then gets its layouts rewritten with the real page and palette. Previews and the
+review candidate release their bind; driver models are released with the character model
+cache at each level load (`NativeCharacterTextures_Reset`). Without free space, or with a
+damaged bundle, the model does not load and the racer uses the retail base.
 
 Karts without wheels (`driver->wheelSize == 0`) cast a ground shadow shaped like their model
 instead of the retail texture, which has wheels baked in: `LOAD_GetModelFootprint` measures the

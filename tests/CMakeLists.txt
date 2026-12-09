@@ -80,7 +80,11 @@ ctr_add_test_suite(test_character_model
     LIBRARIES SDL3::SDL3
 )
 ctr_add_test_suite(test_character_import SOURCES custom-characters/test_character_import.c LIBRARIES SDL3::SDL3)
-ctr_add_test_suite(test_character_load SOURCES custom-characters/test_character_load.c ${CMAKE_SOURCE_DIR}/platform/custom-characters/native_character_model.c LIBRARIES SDL3::SDL3)
+ctr_add_test_suite(test_character_load
+    SOURCES custom-characters/test_character_load.c
+            ${CMAKE_SOURCE_DIR}/platform/custom-characters/native_character_model.c
+            ${CMAKE_SOURCE_DIR}/platform/custom-characters/native_character_textures.c
+    LIBRARIES SDL3::SDL3)
 ctr_add_test_suite(test_native_text_vertices SOURCES graphics/test_native_text_vertices.c)
 ctr_add_test_suite(test_slide_meter SOURCES hud/test_slide_meter.c)
 ctr_add_test_suite(test_pos_suffix SOURCES hud/test_pos_suffix.c)

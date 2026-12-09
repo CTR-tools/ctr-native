@@ -15,7 +15,12 @@
 #define LUT_HEIGHT             (256)
 
 #define VRAM_WIDTH             (1024)
-#define VRAM_HEIGHT            (512)
+// The PS1 VRAM is 1024x512. Rows below VRAM_EXTENSION_Y are an extension the retail
+// game never addresses; custom character textures live there, selected by
+// TPAGE_EXTENSION_BIT in a texture page.
+#define VRAM_EXTENSION_Y       (512)
+#define VRAM_HEIGHT            (1024)
+#define TPAGE_EXTENSION_BIT    (0x800)
 
 
 // Max detail subdivides all level geometry, and one 1P frame can pass 64K
@@ -33,7 +38,7 @@ typedef struct
 	// Texture page and CLUT are per-polygon constants. Moving them out of the
 	// position attribute keeps them out of the interpolated varyings, so scaling
 	// clip w cannot perturb the texture lookup.
-	s16 page, clut;
+	u16 page, clut;
 
 	u8 u, v, bright, dither;
 	u8 r, g, b, a;

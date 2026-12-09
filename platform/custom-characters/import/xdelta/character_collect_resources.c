@@ -1,11 +1,11 @@
 /* Included by the character importer: resources use its private staged entries.
    The independent disc reader never changes the live game's CD/audio streams. */
-#include "../custom-content/native_patch_disc.c"
+#include "../../../custom-content/xdelta/patch_disc.c"
 #include <platform/native_xa_table.h>
 
 enum { CHARACTER_IMPORT_ICON_BYTES = NATIVE_CHARACTER_ICON_WIDTH * NATIVE_CHARACTER_ICON_HEIGHT / 2,
        CHARACTER_IMPORT_PALETTE_BYTES = 32, CHARACTER_IMPORT_XA_LIMIT = 32 * 1024 * 1024,
-       CHARACTER_IMPORT_ROO_SOURCE = 10 };
+       CHARACTER_IMPORT_ROO_SOURCE = 10, CHARACTER_IMPORT_VOICE_CATEGORY = 2 };
 
 /* Find the unique retail portrait descriptor, not a guessed location inferred
    from whichever bytes changed in shared.vrm. Descriptor fields are disk LE. */
@@ -76,6 +76,32 @@ static int CharacterResource_ReadIcon(const unsigned char *mpk, size_t mpkSize, 
 	return 1;
 }
 
+/* Stores a portrait in the candidate's package and its manifest. */
+static int CharacterResource_WriteIcon(struct NativeCharacterMetadata *entry, const unsigned char *pixels, const unsigned char *palette)
+{
+	char directory[NATIVE_CHARACTER_PATH_BYTES];
+	return CharacterImport_Path(directory, entry->directory, "icon") && SDL_CreateDirectory(directory) &&
+	       CharacterImport_Path(entry->iconPixels, directory, "pixels.bin") && CharacterImport_Path(entry->iconClut, directory, "palette.bin") &&
+	       CharacterImport_Write(entry->iconPixels, NULL, 0, pixels, CHARACTER_IMPORT_ICON_BYTES) &&
+	       CharacterImport_Write(entry->iconClut, NULL, 0, palette, CHARACTER_IMPORT_PALETTE_BYTES) &&
+	       NativeCharacterLibrary_WriteImportManifest(entry);
+}
+
+enum ExpandedLngString NativeCharacterImport_IconAppended(struct NativeCharacterImport *batch, const struct NativeCharacterImportIcon *icons,
+    size_t count, size_t *iconed)
+{
+	*iconed = 0;
+	size_t order[CHARACTER_IMPORT_APPENDED_CAPACITY];
+	if (batch == NULL || icons == NULL || CharacterImport_AppendedOrder(batch, order) != count) { return LNG_RESULT_OK; }
+	for (size_t i = 0; i < count; i++)
+	{
+		if (!icons[i].present) { continue; }
+		if (!CharacterResource_WriteIcon(&batch->items[order[i]].candidate.metadata, icons[i].pixels, icons[i].palette)) { return LNG_EXPANDED_IMPORT_COPY_FAILED; }
+		(*iconed)++;
+	}
+	return LNG_RESULT_OK;
+}
+
 static int CharacterResource_CollectIcons(struct NativeCharacterImport *batch, const char *work)
 {
 	const char *names[] = {"original/packs/shared.mpk", "original/packs/shared.vrm", "patched/packs/shared.mpk", "patched/packs/shared.vrm"};
@@ -102,12 +128,7 @@ static int CharacterResource_CollectIcons(struct NativeCharacterImport *batch, c
 		if (!CharacterResource_ReadIcon(data[0], sizes[0], data[1], sizes[1], candidate->sourceID, oldPixels, oldPalette) ||
 		    !CharacterResource_ReadIcon(data[2], sizes[2], data[3], sizes[3], candidate->sourceID, pixels, palette)) { continue; }
 		if (memcmp(oldPixels, pixels, sizeof(pixels)) == 0 && memcmp(oldPalette, palette, sizeof(palette)) == 0) { continue; }
-		struct NativeCharacterMetadata *entry = &candidate->metadata;
-		char directory[NATIVE_CHARACTER_PATH_BYTES];
-		ok = CharacterImport_Path(directory, entry->directory, "icon") && SDL_CreateDirectory(directory) &&
-		     CharacterImport_Path(entry->iconPixels, directory, "pixels.bin") && CharacterImport_Path(entry->iconClut, directory, "palette.bin") &&
-		     CharacterImport_Write(entry->iconPixels, NULL, 0, pixels, sizeof(pixels)) && CharacterImport_Write(entry->iconClut, NULL, 0, palette, sizeof(palette)) &&
-		     NativeCharacterLibrary_WriteImportManifest(entry);
+		ok = CharacterResource_WriteIcon(&candidate->metadata, pixels, palette);
 	}
 	for (size_t i = 0; i < 4; i++) { SDL_free(data[i]); }
 	return ok;
@@ -123,6 +144,15 @@ static int CharacterResource_VoiceID(int source, int role)
 	static const int roo[NATIVE_CHARACTER_XA_VOICES] = {200, 201, 192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205};
 	if (source < 0 || role < 0 || role >= NATIVE_CHARACTER_XA_VOICES) { return -1; }
 	return source == CHARACTER_IMPORT_ROO_SOURCE ? roo[role] : source * RETAIL_CHARACTER_XA_VOICES + role;
+}
+
+/* Where a character's voice lines are: a retail character's block, or for a character a patch
+   appended, its block among the tracks the patch added at the end of the voice category. */
+struct CharacterResourceVoices { int source, first; };
+
+static int CharacterResource_VoiceTrack(const struct CharacterResourceVoices *voices, int role)
+{
+	return voices->first >= 0 ? voices->first + role : CharacterResource_VoiceID(voices->source, role);
 }
 
 struct CharacterResourceXA { unsigned char *bytes; size_t size, capacity; };
@@ -192,16 +222,16 @@ static int CharacterResource_XAEqual(const struct CharacterResourceXA *a, const 
 }
 
 static int CharacterResource_VoicesChanged(const char *original, const char *patched,
-    const unsigned char *oldXnf, size_t oldSize, const unsigned char *newXnf, size_t newSize, int source, SDL_AtomicInt *cancel,
+    const unsigned char *oldXnf, size_t oldSize, const unsigned char *newXnf, size_t newSize, const struct CharacterResourceVoices *voices, SDL_AtomicInt *cancel,
     struct CharacterResourceXACache *cache)
 {
 	size_t cached = 0;
 	for (int role = 0; role < NATIVE_CHARACTER_XA_VOICES; role++)
 	{
-		int id = CharacterResource_VoiceID(source, role);
+		int id = CharacterResource_VoiceTrack(voices, role);
 		struct CharacterResourceXA old = CharacterResource_ReadXA(original, oldXnf, oldSize, id, cancel);
 		struct CharacterResourceXA next = CharacterResource_ReadXA(patched, newXnf, newSize, id, cancel);
-		bool changed = old.bytes != NULL && next.bytes != NULL && !CharacterResource_XAEqual(&old, &next);
+		bool changed = next.bytes != NULL && (voices->first >= 0 || (old.bytes != NULL && !CharacterResource_XAEqual(&old, &next)));
 		free(old.bytes);
 		if (next.capacity <= CHARACTER_IMPORT_XA_LIMIT - cached)
 		{
@@ -221,23 +251,43 @@ static void CharacterResource_FreeXACache(struct CharacterResourceXACache *cache
 	for (int role = 0; role < NATIVE_CHARACTER_XA_VOICES; role++) { free(cache[role].clip.bytes); }
 }
 
+static uint32_t CharacterResource_VoiceTracks(const unsigned char *xnf, size_t size)
+{
+	uint32_t first, count;
+	struct NativeXATable table;
+	return NativeXA_Parse(xnf, size, &table) == NATIVE_XA_OK && NativeXA_Category(&table, CHARACTER_IMPORT_VOICE_CATEGORY, &first, &count) == NATIVE_XA_OK ? count : 0;
+}
+
+/* A patch adds the lines of its characters after the retail voices, sixteen per character in
+   the order of their podium models. */
+static struct CharacterResourceVoices CharacterResource_ItemVoices(const struct NativeCharacterImport *batch, size_t index,
+    const unsigned char *oldXnf, size_t oldSize, const unsigned char *newXnf, size_t newSize)
+{
+	const struct CharacterImportItem *item = &batch->items[index];
+	struct CharacterResourceVoices voices = {item->candidate.sourceID, -1};
+	if (!item->appended || item->voiceSlot < 0) { return voices; }
+	int64_t first = (int64_t)CharacterResource_VoiceTracks(oldXnf, oldSize) + (int64_t)item->voiceSlot * NATIVE_CHARACTER_XA_VOICES;
+	if (first + NATIVE_CHARACTER_XA_VOICES <= (int64_t)CharacterResource_VoiceTracks(newXnf, newSize)) { voices.first = (int)first; }
+	return voices;
+}
+
 enum ExpandedLngString NativeCharacterImport_CollectResources(struct NativeCharacterImport *batch,
     const char *work, SDL_AtomicInt *cancel)
 {
-	if (batch == NULL || batch->count == 0) { return LNG_TRACK_RESULT_OK; }
+	if (batch == NULL || batch->count == 0) { return LNG_RESULT_OK; }
 	if (!CharacterResource_CollectIcons(batch, work)) { return LNG_EXPANDED_IMPORT_COPY_FAILED; }
 	char original[NATIVE_CHARACTER_PATH_BYTES], patched[NATIVE_CHARACTER_PATH_BYTES];
 	if (!CharacterImport_Path(original, work, "source.bin") || !CharacterImport_Path(patched, work, "patched.bin")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
 	size_t oldSize, newSize;
 	unsigned char *oldXnf = PatchDisc_Load(original, "XA/ENG.XNF;1", 1024 * 1024, &oldSize, cancel);
 	unsigned char *newXnf = PatchDisc_Load(patched, "XA/ENG.XNF;1", 1024 * 1024, &newSize, cancel);
-	enum ExpandedLngString error = LNG_TRACK_RESULT_OK;
-	for (size_t i = 0; error == LNG_TRACK_RESULT_OK && oldXnf != NULL && newXnf != NULL && i < batch->count; i++)
+	enum ExpandedLngString error = LNG_RESULT_OK;
+	for (size_t i = 0; error == LNG_RESULT_OK && oldXnf != NULL && newXnf != NULL && i < batch->count; i++)
 	{
 		struct NativeCharacterMetadata *entry = &batch->items[i].candidate.metadata;
 		struct CharacterResourceXACache cache[NATIVE_CHARACTER_XA_VOICES] = {0};
-		int changed = CharacterResource_VoicesChanged(original, patched, oldXnf, oldSize, newXnf, newSize,
-		    batch->items[i].candidate.sourceID, cancel, cache);
+		struct CharacterResourceVoices voices = CharacterResource_ItemVoices(batch, i, oldXnf, oldSize, newXnf, newSize);
+		int changed = CharacterResource_VoicesChanged(original, patched, oldXnf, oldSize, newXnf, newSize, &voices, cancel, cache);
 		if (changed <= 0)
 		{
 			CharacterResource_FreeXACache(cache);
@@ -249,7 +299,7 @@ enum ExpandedLngString NativeCharacterImport_CollectResources(struct NativeChara
 		   lines with another character's speech. Invalid individual clips fall back. */
 		for (int role = 0; role < NATIVE_CHARACTER_XA_VOICES; role++)
 		{
-			int id = CharacterResource_VoiceID(batch->items[i].candidate.sourceID, role);
+			int id = CharacterResource_VoiceTrack(&voices, role);
 			struct CharacterResourceXA next = cache[role].read ? cache[role].clip : CharacterResource_ReadXA(patched, newXnf, newSize, id, cancel);
 			cache[role].clip = (struct CharacterResourceXA){0};
 			if (SDL_GetAtomicInt(cancel)) { error = LNG_EXPANDED_PATCH_CANCELLED; }
@@ -264,10 +314,10 @@ enum ExpandedLngString NativeCharacterImport_CollectResources(struct NativeChara
 				}
 			}
 			free(next.bytes);
-			if (error != LNG_TRACK_RESULT_OK) { break; }
+			if (error != LNG_RESULT_OK) { break; }
 		}
 		CharacterResource_FreeXACache(cache);
-		if (error == LNG_TRACK_RESULT_OK && !NativeCharacterLibrary_WriteImportManifest(entry)) { error = LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED; }
+		if (error == LNG_RESULT_OK && !NativeCharacterLibrary_WriteImportManifest(entry)) { error = LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED; }
 	}
 	SDL_free(oldXnf); SDL_free(newXnf);
 	return SDL_GetAtomicInt(cancel) ? LNG_EXPANDED_PATCH_CANCELLED : error;

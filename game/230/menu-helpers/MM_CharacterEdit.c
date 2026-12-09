@@ -8,7 +8,7 @@
 #include "MM_ContentMenu.c"
 #include "MM_CharacterColor.c"
 
-enum { CHARACTER_EDIT_ICON_MARGIN = 8, CHARACTER_EDIT_ICON_OFFSET_Y = 4, CHARACTER_EDIT_ICON_SCALE = 0x1000 };
+enum { CHARACTER_EDIT_ICON_MARGIN = 8, CHARACTER_EDIT_ICON_SCALE = 0x1000, CHARACTER_EDIT_ICON_SHIFT = 12 };
 
 // Choices are standalone, retail characters, then active standalone customs.
 static inline const char *CharacterEdit_SkinChoice(const struct NativeCharacterMetadata *entry, int index, bool label)
@@ -70,28 +70,47 @@ static inline void CharacterEdit_DrawSkinChoices(const struct NativeCharacterMet
 	                          CharacterEdit_DrawSkinRow, entry, gGT, ot);
 }
 
-static inline void CharacterEdit_DrawIcon(const struct NativeCharacterMetadata *entry, int x, int y, struct GameTracker *gGT, u32 *ot)
+static inline void CharacterEdit_DrawIcon(const struct NativeCharacterMetadata *entry, int x, int y, int scale, struct GameTracker *gGT, u32 *ot)
 {
 	struct CharacterReference reference = {.baseID = CustomCharacter_GetBaseID(entry->base), .identity = entry->identity};
 	struct Icon *icon = LOAD_GetCharacterIcon(reference);
 	if (icon == NULL) { return; }
 	Color color;
 	ColorCode_SetPacked(&color, (u32)sdata->ghostIconColor);
-	RECTMENU_DrawPolyGT4(icon, x, y, &gGT->backBuffer->primMem, ot, color, color, color, color, TRANS_50_DECAL, CHARACTER_EDIT_ICON_SCALE);
+	RECTMENU_DrawPolyGT4(icon, x, y, &gGT->backBuffer->primMem, ot, color, color, color, color, TRANS_50_DECAL, scale);
 }
 
-// Portrait beside the title of a detail screen with the given row count.
+// Portrait inside the title row of a detail screen with the given row count, scaled from the
+// icon's real size to the slot's height and centred in it.
 static inline void CharacterEdit_DrawTitleIcon(const struct NativeCharacterMetadata *entry, int rows, struct GameTracker *gGT, u32 *ot)
 {
-	int x = FULLSCREEN_MENU_CONTENT_X + FULLSCREEN_MENU_CONTENT_W - NATIVE_CHARACTER_ICON_WIDTH - CHARACTER_EDIT_ICON_MARGIN;
-	CharacterEdit_DrawIcon(entry, x, FullScreenMenu_TitleY(rows) - CHARACTER_EDIT_ICON_OFFSET_Y, gGT, ot);
+	struct CharacterReference reference = {.baseID = CustomCharacter_GetBaseID(entry->base), .identity = entry->identity};
+	const struct Icon *icon = LOAD_GetCharacterIcon(reference);
+	if (icon == NULL) { return; }
+	const int iconWidth = icon->texLayout.u1 - icon->texLayout.u0;
+	const int iconHeight = icon->texLayout.v2 - icon->texLayout.v0;
+	const RECT slot = FullScreenMenu_TitleSlot(rows, NATIVE_CHARACTER_ICON_WIDTH, NATIVE_CHARACTER_ICON_HEIGHT);
+	const int scale = CHARACTER_EDIT_ICON_SCALE * slot.h / iconHeight;
+	const int x = slot.x + (slot.w - (iconWidth * scale >> CHARACTER_EDIT_ICON_SHIFT)) / 2;
+	const int y = slot.y + (slot.h - (iconHeight * scale >> CHARACTER_EDIT_ICON_SHIFT)) / 2;
+	CharacterEdit_DrawIcon(entry, x, y, scale, gGT, ot);
 }
 
-// Scroll of a detail screen that keeps the selected row visible.
-static inline struct FullScreenMenu_Scroll CharacterEdit_Scroll(int row, int rows)
+// Display name of the character an installed skin belongs to, or NULL when it has none.
+static inline const char *CharacterEdit_SkinParentName(const struct NativeCharacterMetadata *entry)
 {
-	const struct FullScreenMenu_Scroll top = {0};
-	return (struct FullScreenMenu_Scroll){.offset = FullScreenMenu_ScrollOffsetFor(&top, row, rows)};
+	int retailID;
+	const struct NativeCharacterMetadata *parent;
+	if (entry->skinOf[0] == '\0' || !NativeCharacterLibrary_SkinParent(entry, &retailID, &parent)) { return NULL; }
+	return parent != NULL ? parent->name : sdata->lngStrings[GAME_CHARACTER_METADATA[retailID].name_LNG_long];
+}
+
+// "parent - skin" for a skin, otherwise the character's own name.
+static inline void CharacterEdit_FullName(const struct NativeCharacterMetadata *entry, char *out, size_t size)
+{
+	const char *parentName = CharacterEdit_SkinParentName(entry);
+	if (parentName != NULL) { snprintf(out, size, "%s - %s", parentName, entry->name); }
+	else { snprintf(out, size, "%s", entry->name); }
 }
 
 static inline const char *CharacterEdit_Value(const struct NativeCharacterMetadata *entry, int field)
@@ -109,12 +128,8 @@ static inline const char *CharacterEdit_Value(const struct NativeCharacterMetada
 	case CHARACTER_MENU_SKIN:
 	{
 		if (entry->skinOf[0] == '\0') { return LANG_GetString(LNG_EXPANDED_CHARACTERS_STANDALONE); }
-		int retailID;
-		const struct NativeCharacterMetadata *parent;
-		if (NativeCharacterLibrary_SkinParent(entry, &retailID, &parent))
-		{
-			return parent != NULL ? parent->name : sdata->lngStrings[GAME_CHARACTER_METADATA[retailID].name_LNG_long];
-		}
+		const char *parentName = CharacterEdit_SkinParentName(entry);
+		if (parentName != NULL) { return parentName; }
 		// Import review edits a staged copy, not an installed library entry.
 		if (NativeCharacterLibrary_Find(entry->identity) != entry)
 		{

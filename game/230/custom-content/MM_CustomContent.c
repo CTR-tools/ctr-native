@@ -307,6 +307,7 @@ static void CustomTracks_DrawImportReview(const struct TrackImportReviewView *vi
 		                          view->row, CustomTracks_DrawRelicRow, view, gGT, ot);
 		return;
 	}
+	scroll.offset = view->scrollOffset;
 	FullScreenMenu_DrawScreen(LANG_GetString(view->installed ? LNG_EXPANDED_TRACKS_DETAILS : LNG_EXPANDED_TRACKS_REVIEW_IMPORT), 0, &scroll,
 	                          TRACK_REVIEW_ROWS - view->installed, view->row - view->installed,
 	                          CustomTracks_DrawReviewRow, view, gGT, ot);
@@ -550,13 +551,12 @@ static void ContentImport_DrawCharacters(const struct CharacterImportReviewView 
 		MM_CharacterVoices_Draw(view->voicesPage, &view->candidate->metadata, gGT, ot);
 		return;
 	}
-	struct FullScreenMenu_Scroll scroll = CharacterEdit_Scroll(view->row, CHARACTER_MENU_ROWS);
+	struct FullScreenMenu_Scroll scroll = {.offset = view->scrollOffset};
 	const char *prompt = view->editing ? LANG_GetString(LNG_EXPANDED_TRACKS_EDIT_PROMPT) : view->message;
 	if (prompt != NULL)
 	{
 		FullScreenMenu_DrawPrompt(prompt, ot);
 	}
-	FullScreenMenu_DrawFrameEdges(CHARACTER_MENU_ROWS, ot);
 	CharacterEdit_DrawTitleIcon(&view->candidate->metadata, CHARACTER_MENU_ROWS, gGT, ot);
 	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CONTENT_REVIEW_CHARACTERS), 0, &scroll,
 	    CHARACTER_MENU_ROWS, view->row, ContentImport_DrawCharacterRow, view, gGT, ot);
@@ -587,7 +587,7 @@ b32 MM_CustomContent_Update(struct RectMenu *menu)
 		struct CharacterImportReviewView characterView;
 		if (MM_TrackImport_GetReview(&view)) { CustomTracks_DrawImportReview(&view, gGT, ot); }
 		else if (MM_ContentImport_GetCharacterReview(&characterView)) { ContentImport_DrawCharacters(&characterView, gGT, ot); }
-		else { FullScreenMenu_DrawMessage(LANG_GetString(LNG_EXPANDED_CONTENT_IMPORT_TITLE), MM_ContentImport_Message(), gGT, ot); }
+		else if (!MM_ContentImport_DrawLog(gGT, ot)) { FullScreenMenu_DrawMessage(LANG_GetString(LNG_EXPANDED_CONTENT_IMPORT_TITLE), MM_ContentImport_Message(), gGT, ot); }
 		return true;
 	}
 	if (s_customContentPage == CUSTOM_CONTENT_REFRESH_RESULT)

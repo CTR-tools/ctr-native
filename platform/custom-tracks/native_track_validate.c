@@ -48,7 +48,7 @@ int NativeTrackValidate_Range(size_t size, size_t at, size_t count, size_t strid
 	return at <= size && count <= (size - at) / stride;
 }
 
-static int NativeTrackValidate_VramImage(const unsigned char *bytes, size_t size)
+static int NativeTrackValidate_VramImage(const unsigned char *bytes, size_t size, NativeTrackVramImageVisitor visit, void *context)
 {
 	if (size < NATIVE_TRACK_VRAM_HEADER_BYTES)
 	{
@@ -59,14 +59,19 @@ static int NativeTrackValidate_VramImage(const unsigned char *bytes, size_t size
 	unsigned int width = NativeTrackValidate_Read16(bytes + 16);
 	unsigned int height = NativeTrackValidate_Read16(bytes + 18);
 	if (width == 0 || height == 0 || x >= NATIVE_TRACK_VRAM_WIDTH || y >= NATIVE_TRACK_VRAM_HEIGHT ||
-	    width > NATIVE_TRACK_VRAM_WIDTH - x || height > NATIVE_TRACK_VRAM_HEIGHT - y)
+	    width > NATIVE_TRACK_VRAM_WIDTH - x || height > NATIVE_TRACK_VRAM_HEIGHT - y ||
+	    (size_t)width * height * 2 > size - NATIVE_TRACK_VRAM_HEADER_BYTES)
 	{
 		return 0;
 	}
-	return (size_t)width * height * 2 <= size - NATIVE_TRACK_VRAM_HEADER_BYTES;
+	if (visit != NULL)
+	{
+		visit(context, (int)x, (int)y, (int)width, (int)height, bytes + NATIVE_TRACK_VRAM_HEADER_BYTES);
+	}
+	return 1;
 }
 
-int NativeTrackValidate_Vrm(const void *data, size_t size)
+int NativeTrackValidate_VrmImages(const void *data, size_t size, NativeTrackVramImageVisitor visit, void *context)
 {
 	if (data == NULL || size < NATIVE_TRACK_WORD_BYTES)
 	{
@@ -75,7 +80,7 @@ int NativeTrackValidate_Vrm(const void *data, size_t size)
 	const unsigned char *bytes = data;
 	if (NativeTrackValidate_Read32(bytes) != NATIVE_TRACK_VRAM_MULTI)
 	{
-		return NativeTrackValidate_VramImage(bytes, size);
+		return NativeTrackValidate_VramImage(bytes, size, visit, context);
 	}
 	size_t position = NATIVE_TRACK_WORD_BYTES;
 	while (position <= size && size - position >= NATIVE_TRACK_WORD_BYTES)
@@ -87,11 +92,16 @@ int NativeTrackValidate_Vrm(const void *data, size_t size)
 			return 1;
 		}
 		size_t imageSize = rawSize & ~UINT32_C(3);
-		if (imageSize > size - position || !NativeTrackValidate_VramImage(bytes + position, imageSize))
+		if (imageSize > size - position || !NativeTrackValidate_VramImage(bytes + position, imageSize, visit, context))
 		{
 			return 0;
 		}
 		position += imageSize;
 	}
 	return 0;
+}
+
+int NativeTrackValidate_Vrm(const void *data, size_t size)
+{
+	return NativeTrackValidate_VrmImages(data, size, NULL, NULL);
 }

@@ -4,6 +4,7 @@
 
 static struct NativeTrackRegistry *s_trackReviewRegistry;
 static int s_trackReviewIndex, s_trackReviewRow, s_trackReviewEditing;
+static struct FullScreenMenu_Scroll s_trackReviewScroll;
 /* Previews generated in the background of the review. */
 static struct NativeTrackRegistry *s_previewFailed;
 static char s_previewCapturing[256];
@@ -36,7 +37,7 @@ static const struct NativeTrackMetadata *MM_TrackImport_CustomMusic(int index)
 static int MM_TrackImport_MusicChoice(const struct NativeTrackMetadata *track, int *custom)
 {
 	int retail = NativeTrackLibrary_Music(track);
-	const char *selected = NativeContentPatch_ReviewMusic(track->identity);
+	const char *selected = NativeContentImport_ReviewMusic(track->identity);
 	int count = MM_TrackImport_CustomMusicCount();
 	if (count == 0 || (selected == NULL && (retail >= 0 || track->scaPath == NULL)))
 	{ *custom = 0; return retail >= 0 ? retail : CRASH_COVE; }
@@ -60,7 +61,7 @@ static int MM_TrackImport_IncludedCount(void)
 	for (int i = 0; i < (int)NativeTrackRegistry_Count(s_trackReviewRegistry); i++)
 	{
 		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(s_trackReviewRegistry, NATIVE_TRACK_CUSTOM_ID_BASE + i);
-		if (track != NULL && NativeContentPatch_ReviewIncluded(track->identity)) { count++; }
+		if (track != NULL && NativeContentImport_ReviewIncluded(track->identity)) { count++; }
 	}
 	return count;
 }
@@ -92,10 +93,11 @@ static struct NativeTrackRegistry *TrackImportReview_Prepare(const char *directo
 
 static int TrackImportReview_Open(void)
 {
-	const char *directory = NativeContentPatch_ReviewDirectory();
+	const char *directory = NativeContentImport_ReviewDirectory();
 	s_trackReviewRegistry = directory != NULL ? TrackImportReview_Prepare(directory) : NULL;
 	if (s_trackReviewRegistry == NULL || NativeTrackRegistry_Count(s_trackReviewRegistry) == 0) { return 0; }
 	s_trackReviewIndex = s_trackReviewRow = s_trackReviewEditing = 0;
+	s_trackReviewScroll = (struct FullScreenMenu_Scroll){0};
 	MM_TrackImport_PreviewMusic();
 	TrackImportPreviews_Open();
 	return 1;
@@ -108,7 +110,7 @@ static const struct NativeTrackMetadata *TrackImportPreviews_Next(int *index)
 	{
 		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(s_trackReviewRegistry, NATIVE_TRACK_CUSTOM_ID_BASE + (*index)++);
 		int level;
-		if (track != NULL && NativeContentPatch_ReviewIncluded(track->identity) && !NativeTrackPreview_Exists(track) &&
+		if (track != NULL && NativeContentImport_ReviewIncluded(track->identity) && !NativeTrackPreview_Exists(track) &&
 		    !NativeTrackRegistry_Find(s_previewFailed, track->identity, &level))
 		{
 			return track;
@@ -154,7 +156,7 @@ static void TrackImportPreviews_Interrupt(void)
 // An excluded track is not worth waiting for; an included one may be missing.
 static void TrackImportPreviews_SelectionChanged(const char *identity)
 {
-	if (!NativeContentPatch_ReviewIncluded(identity) && strcmp(identity, s_previewCapturing) == 0) { TrackImportPreviews_Interrupt(); }
+	if (!NativeContentImport_ReviewIncluded(identity) && strcmp(identity, s_previewCapturing) == 0) { TrackImportPreviews_Interrupt(); }
 	TrackImportPreviews_Count();
 }
 
@@ -232,7 +234,7 @@ static int MM_TrackImport_ReviewRescan(const char *identity)
 {
 	char saved[256];
 	snprintf(saved, sizeof(saved), "%s", identity);
-	struct NativeTrackRegistry *updated = NativeTrackLibrary_Scan(NativeContentPatch_ReviewDirectory(), NULL);
+	struct NativeTrackRegistry *updated = NativeTrackLibrary_Scan(NativeContentImport_ReviewDirectory(), NULL);
 	int level;
 	if (updated == NULL || !NativeTrackRegistry_Find(updated, saved, &level))
 	{
@@ -257,13 +259,14 @@ int MM_TrackImport_GetReview(struct TrackImportReviewView *view)
 	    .editingValue = s_trackReviewEditing ? NativeTextEdit_Value() : NULL,
 	    .message = MM_ContentImport_ResolveMessage(s_contentImportMessage), .index = s_trackReviewIndex,
 	    .count = (int)NativeTrackRegistry_Count(s_trackReviewRegistry), .row = s_trackReviewRow,
+	    .scrollOffset = s_trackReviewScroll.offset,
 	    .editing = s_trackReviewEditing,
 	    .musicSource = LANG_GetString(custom ? LNG_EXPANDED_TRACKS_CUSTOM : LNG_EXPANDED_TRACKS_RETAIL),
 	    .musicTrack = custom ? NULL : sdata->lngStrings[data.metaDataLEV[choice].name_LNG],
 	    .musicIndex = custom ? choice + 1 : 0,
 	    .trackRomLodOverride = track->trackRomLodOverride, .trackRomLodEnabled = NativeTrackLibrary_TrackRomLod(track),
-	    .included = NativeContentPatch_ReviewIncluded(track->identity), .includedCount = MM_TrackImport_IncludedCount(),
-	    .hasCharacterReview = NativeContentPatch_CharacterCount() != 0,
+	    .included = NativeContentImport_ReviewIncluded(track->identity), .includedCount = MM_TrackImport_IncludedCount(),
+	    .hasCharacterReview = NativeContentImport_CharacterCount() != 0,
 	    .relicAvailable = NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC),
 	};
 	if (view->message == NULL && s_previewPending && s_previewNumber > 0) { view->message = TrackImportPreviews_Message(); }
@@ -312,10 +315,10 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 		if (result == NATIVE_TEXT_EDIT_ACCEPTED)
 		{
 			const char *value = NativeTextEdit_Value();
-			enum ExpandedLngString error = NativeContentPatch_ReviewUpdate(track->identity,
+			enum ExpandedLngString error = NativeContentImport_ReviewUpdate(track->identity,
 			    s_trackReviewRow == TRACK_REVIEW_TITLE ? value : track->title,
 			    s_trackReviewRow == TRACK_REVIEW_AUTHOR ? value : (track->author != NULL ? track->author : ""));
-			if (error == LNG_TRACK_RESULT_OK)
+			if (error == LNG_RESULT_OK)
 			{
 				if (!MM_TrackImport_ReviewRescan(track->identity)) { s_contentImportMessage = LNG_EXPANDED_TRACKS_REFRESH_REVIEW_FAILED; }
 			}
@@ -326,8 +329,7 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 		return;
 	}
 	short selected = (short)s_trackReviewRow;
-	struct FullScreenMenu_Scroll scroll = {0};
-	FullScreenMenu_NavTapped(buttons, &scroll, &selected, TRACK_REVIEW_ROWS);
+	FullScreenMenu_NavTapped(buttons, &s_trackReviewScroll, &selected, TRACK_REVIEW_ROWS);
 	s_trackReviewRow = selected;
 	int back = FullScreenMenu_Back(buttons);
 	int confirm = !back && FullScreenMenu_Confirm(buttons);
@@ -338,19 +340,19 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 		int mode = FullScreenMenu_CycleChoice(track->trackRomLodOverride, NATIVE_TRACK_ROM_LOD_COUNT, direction);
 		if (!NativeTrackLibrary_SetTrackRomLod(track, mode)) { s_contentImportMessage = LNG_EXPANDED_TRACKS_SAVE_DETAILS_FAILED; }
 		else if (!MM_TrackImport_ReviewRescan(track->identity)) { s_contentImportMessage = LNG_EXPANDED_TRACKS_REFRESH_REVIEW_FAILED; }
-		else { s_contentImportMessage = LNG_TRACK_RESULT_OK; }
+		else { s_contentImportMessage = LNG_RESULT_OK; }
 		return;
 	}
 	if (!back && s_trackReviewRow == TRACK_REVIEW_INCLUDE && direction != 0)
 	{
-		if (!NativeContentPatch_ReviewSetIncluded(track->identity, !NativeContentPatch_ReviewIncluded(track->identity)))
+		if (!NativeContentImport_ReviewSetIncluded(track->identity, !NativeContentImport_ReviewIncluded(track->identity)))
 		{
 			s_contentImportMessage = LNG_EXPANDED_TRACKS_SELECTION_FAILED;
 			OtherFX_Play(2, 1);
 		}
 		else
 		{
-			s_contentImportMessage = LNG_TRACK_RESULT_OK;
+			s_contentImportMessage = LNG_RESULT_OK;
 			TrackImportPreviews_SelectionChanged(track->identity);
 			if (!confirm) { OtherFX_Play(0, 1); }
 		}
@@ -373,8 +375,8 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 			choice = FullScreenMenu_CycleChoice(choice, choices, direction);
 		}
 		const struct NativeTrackMetadata *music = custom ? MM_TrackImport_CustomMusic(choice) : NULL;
-		int saved = custom ? NativeContentPatch_ReviewSetMusic(track->identity, music->identity) :
-		    NativeTrackLibrary_SetMusic(track, choice, 0) && NativeContentPatch_ReviewSetMusic(track->identity, NULL);
+		int saved = custom ? NativeContentImport_ReviewSetMusic(track->identity, music->identity) :
+		    NativeTrackLibrary_SetMusic(track, choice, 0) && NativeContentImport_ReviewSetMusic(track->identity, NULL);
 		if (!saved)
 		{
 			s_contentImportMessage = LNG_EXPANDED_TRACKS_MUSIC_FAILED;

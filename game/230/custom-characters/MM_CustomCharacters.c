@@ -61,6 +61,7 @@ enum
 };
 
 static enum CustomCharactersPage s_customCharactersPage;
+static struct FullScreenMenu_Scroll s_customCharactersDetailScroll;
 static b32 s_customCharactersEditable;
 static char s_customCharactersIdentity[NATIVE_CHARACTER_TEXT_BYTES];
 static const char *s_customCharactersMessage;
@@ -74,9 +75,66 @@ static const struct NativeCharacterMetadata *CustomCharacters_Current(void)
 	return NativeCharacterLibrary_Find(s_customCharactersIdentity);
 }
 
+/* The management list is ordered by full name, so a skin sorts under its character; the
+   library order stays by plain name for the rosters. Built when the list opens and again
+   after anything that can change names, parents or the roster: leaving a detail page and
+   deleting a character. */
+struct CustomCharactersListItem
+{
+	const struct NativeCharacterMetadata *entry;
+	char name[CUSTOM_CHARACTERS_TEXT_BYTES];
+};
+
+static struct CustomCharactersListItem *s_customCharactersList;
+static size_t s_customCharactersListCapacity, s_customCharactersListCount;
+
+static int CustomCharacters_CompareNames(const char *left, const char *right)
+{
+	while (*left != '\0' && tolower((unsigned char)*left) == tolower((unsigned char)*right))
+	{
+		left++;
+		right++;
+	}
+	return tolower((unsigned char)*left) - tolower((unsigned char)*right);
+}
+
+static int CustomCharacters_CompareItems(const void *a, const void *b)
+{
+	const struct CustomCharactersListItem *left = a, *right = b;
+	int order = CustomCharacters_CompareNames(left->name, right->name);
+	return order != 0 ? order : strcmp(left->entry->identity, right->entry->identity);
+}
+
+static void CustomCharacters_SortList(void)
+{
+	size_t count = NativeCharacterLibrary_Count();
+	if (count > s_customCharactersListCapacity)
+	{
+		struct CustomCharactersListItem *grown = realloc(s_customCharactersList, count * sizeof(*grown));
+		if (grown != NULL)
+		{
+			s_customCharactersList = grown;
+			s_customCharactersListCapacity = count;
+		}
+	}
+	s_customCharactersListCount = count < s_customCharactersListCapacity ? count : s_customCharactersListCapacity;
+	for (size_t i = 0; i < s_customCharactersListCount; i++)
+	{
+		struct CustomCharactersListItem *item = &s_customCharactersList[i];
+		item->entry = NativeCharacterLibrary_Get(i);
+		CharacterEdit_FullName(item->entry, item->name, sizeof(item->name));
+	}
+	qsort(s_customCharactersList, s_customCharactersListCount, sizeof(*s_customCharactersList), CustomCharacters_CompareItems);
+}
+
+/* Position of an entry in the list order. */
 static int CustomCharacters_IndexOf(const struct NativeCharacterMetadata *entry)
 {
-	return (int)NativeCharacterLibrary_IndexOf(entry);
+	for (size_t i = 0; i < s_customCharactersListCount; i++)
+	{
+		if (s_customCharactersList[i].entry == entry) { return (int)i; }
+	}
+	return 0;
 }
 
 static void CustomCharacters_CloseModels(void)
@@ -107,6 +165,7 @@ void MM_CustomCharacters_Open(struct RectMenu *menu, b32 allowEditing)
 	s_customCharactersPage = CUSTOM_CHARACTERS_LIST;
 	menu->rowSelected = 0;
 	CustomCharacter_PrepareLibrary();
+	CustomCharacters_SortList();
 	// Portraits are uploaded here, never while drawing.
 	LOAD_PrepareCharacterIcons();
 }
@@ -155,15 +214,16 @@ static void CustomCharacters_DrawPrompt(const char *fallback, uint32_t *ot)
 static void CustomCharacters_DrawListRow(const void *context, int row, int y, bool selected, uint32_t *ot)
 {
 	(void)selected;
-	const struct NativeCharacterMetadata *entry = NativeCharacterLibrary_Get((size_t)(row / CUSTOM_CHARACTERS_LIST_ROWS_PER_ITEM));
-	if (entry == NULL) { return; }
+	const size_t position = (size_t)(row / CUSTOM_CHARACTERS_LIST_ROWS_PER_ITEM);
+	if (position >= s_customCharactersListCount) { return; }
+	const struct NativeCharacterMetadata *entry = s_customCharactersList[position].entry;
 	if (row % CUSTOM_CHARACTERS_LIST_ROWS_PER_ITEM == 0)
 	{
 		char title[CUSTOM_CHARACTERS_TEXT_BYTES];
 		int indent = NATIVE_CHARACTER_ICON_WIDTH + CHARACTER_EDIT_ICON_MARGIN;
-		ContentText_Fit(title, sizeof(title), entry->name, FULLSCREEN_MENU_CONTENT_W - CUSTOM_CHARACTERS_TOGGLE_WIDTH - indent, FONT_SMALL);
+		ContentText_Fit(title, sizeof(title), s_customCharactersList[position].name, FULLSCREEN_MENU_CONTENT_W - CUSTOM_CHARACTERS_TOGGLE_WIDTH - indent, FONT_SMALL);
 		DecalFont_DrawLineOT(title, FULLSCREEN_MENU_LABEL_X + indent, y, FONT_SMALL, ORANGE, ot);
-		CharacterEdit_DrawIcon(entry, FULLSCREEN_MENU_LABEL_X, y, (struct GameTracker *)context, ot);
+		CharacterEdit_DrawIcon(entry, FULLSCREEN_MENU_LABEL_X, y, CHARACTER_EDIT_ICON_SCALE, (struct GameTracker *)context, ot);
 		FullScreenMenu_DrawOnOff(CustomCharacter_IsActive(entry), y, ot);
 		return;
 	}
@@ -175,7 +235,7 @@ static void CustomCharacters_DrawListRow(const void *context, int row, int y, bo
 
 static void CustomCharacters_UpdateList(struct RectMenu *menu, struct GamepadBuffer *pad, struct GameTracker *gGT, uint32_t *ot)
 {
-	int count = (int)NativeCharacterLibrary_Count();
+	int count = (int)s_customCharactersListCount;
 	if (count == 0)
 	{
 		FullScreenMenu_DrawMessage(LANG_GetString(LNG_EXPANDED_CHARACTERS_AVAILABLE), LANG_GetString(LNG_EXPANDED_CHARACTERS_NONE_INSTALLED), gGT, ot);
@@ -183,12 +243,13 @@ static void CustomCharacters_UpdateList(struct RectMenu *menu, struct GamepadBuf
 	}
 	struct FullScreenMenu_Scroll scroll = FullScreenMenu_GroupedScroll(CUSTOM_CHARACTERS_LIST_ITEM_HEIGHT);
 	FullScreenMenu_NavScroll(pad, &scroll, &menu->rowSelected, count);
-	const struct NativeCharacterMetadata *entry = NativeCharacterLibrary_Get((size_t)menu->rowSelected);
+	const struct NativeCharacterMetadata *entry = menu->rowSelected < count ? s_customCharactersList[menu->rowSelected].entry : NULL;
 	if (entry != NULL && FullScreenMenu_Confirm((u32)pad->buttonsTapped))
 	{
 		memcpy(s_customCharactersIdentity, entry->identity, sizeof(s_customCharactersIdentity));
 		s_customCharactersPage = CUSTOM_CHARACTERS_DETAIL;
 		s_customCharactersMessage = NULL;
+		s_customCharactersDetailScroll = (struct FullScreenMenu_Scroll){0};
 		menu->rowSelected = CUSTOM_CHARACTERS_ROW_ACTIVE;
 		return;
 	}
@@ -269,8 +330,7 @@ static void CustomCharacters_OpenModels(struct RectMenu *menu, const struct Nati
 
 static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const struct NativeCharacterMetadata *entry, u32 buttons)
 {
-	struct FullScreenMenu_Scroll scroll = {0};
-	FullScreenMenu_NavTapped(buttons, &scroll, &menu->rowSelected, CUSTOM_CHARACTERS_DETAIL_ROWS);
+	FullScreenMenu_NavTapped(buttons, &s_customCharactersDetailScroll, &menu->rowSelected, CUSTOM_CHARACTERS_DETAIL_ROWS);
 	int row = menu->rowSelected;
 	bool back = FullScreenMenu_Back(buttons);
 	bool confirm = !back && FullScreenMenu_Confirm(buttons);
@@ -279,6 +339,7 @@ static void CustomCharacters_HandleDetailInput(struct RectMenu *menu, const stru
 	{
 		s_customCharactersPage = CUSTOM_CHARACTERS_LIST;
 		s_customCharactersMessage = NULL;
+		CustomCharacters_SortList();
 		menu->rowSelected = CustomCharacters_IndexOf(entry);
 		return;
 	}
@@ -385,10 +446,8 @@ static void CustomCharacters_UpdateDetail(struct RectMenu *menu, struct GamepadB
 		return;
 	}
 	CustomCharacters_DrawPrompt(s_customCharactersEditing ? LANG_GetString(LNG_EXPANDED_TRACKS_EDIT_PROMPT) : NULL, ot);
-	FullScreenMenu_DrawFrameEdges(CUSTOM_CHARACTERS_DETAIL_ROWS, ot);
 	CharacterEdit_DrawTitleIcon(entry, CUSTOM_CHARACTERS_DETAIL_ROWS, gGT, ot);
-	const struct FullScreenMenu_Scroll scroll = CharacterEdit_Scroll(menu->rowSelected, CUSTOM_CHARACTERS_DETAIL_ROWS);
-	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CHARACTERS_DETAILS), 0, &scroll, CUSTOM_CHARACTERS_DETAIL_ROWS, menu->rowSelected,
+	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_CHARACTERS_DETAILS), 0, &s_customCharactersDetailScroll, CUSTOM_CHARACTERS_DETAIL_ROWS, menu->rowSelected,
 	                          CustomCharacters_DrawDetailRow, entry, gGT, ot);
 }
 
@@ -490,6 +549,7 @@ static void CustomCharacters_UpdateDelete(struct RectMenu *menu, struct GamepadB
 	int index = CustomCharacters_IndexOf(entry);
 	bool deleted = NativeCharacterLibrary_Delete(entry);
 	CustomCharacter_PrepareLibrary();
+	CustomCharacters_SortList();
 	int count = (int)NativeCharacterLibrary_Count();
 	s_customCharactersPage = CUSTOM_CHARACTERS_LIST;
 	menu->rowSelected = (s16)(count > 0 && index >= count ? count - 1 : index);

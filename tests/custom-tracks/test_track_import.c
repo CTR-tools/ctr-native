@@ -3,7 +3,7 @@
 #include <platform/custom-tracks/native_track_library.c>
 #include <platform/custom-tracks/native_track_validate.c>
 #include <platform/custom-tracks/native_track_file.c>
-#include <platform/custom-tracks/native_track_import.c>
+#include <platform/custom-tracks/import/folder/track_folder_import.c>
 #include <platform/custom-tracks/native_track_preview.c>
 
 static void WriteImportFixture(const char *dir, const char *name, const void *data, size_t size)
@@ -75,11 +75,11 @@ static void CheckPreviews(const char *root, const char *library, const struct Na
 	               !NativeTrackPreview_IsCurrent(&shown),
 	               "a later load takes over the single texture");
 
-	CTR_TEST_CHECK(NativeTrackImport_Directory(library, root, "no-track") != LNG_TRACK_RESULT_OK, "a preview alone is not a track");
+	CTR_TEST_CHECK(NativeTrackImport_Directory(library, root, "no-track") != LNG_RESULT_OK, "a preview alone is not a track");
 	char directory[900], copies[900];
 	CTR_TEST_CHECK(NativeTrackLibrary_TrackPath(track, "", directory, sizeof(directory)), "the track directory is known");
 	snprintf(copies, sizeof(copies), "%s/copies", root);
-	CTR_TEST_CHECK(NativeTrackImport_Directory(copies, directory, "copied") == LNG_TRACK_RESULT_OK, "a track with a preview installs");
+	CTR_TEST_CHECK(NativeTrackImport_Directory(copies, directory, "copied") == LNG_RESULT_OK, "a track with a preview installs");
 	struct NativeTrackRegistry *registry = NativeTrackLibrary_Scan(copies, NULL);
 	CTR_TEST_CHECK(NativeTrackPreview_Exists(NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE)),
 	               "the generated preview follows the installed track");
@@ -99,19 +99,19 @@ static void CheckPreviews(const char *root, const char *library, const struct Na
 	snprintf(image2, sizeof(image2), "%s/Cover Art.PNG", named);
 	CTR_TEST_CHECK(SDL_CopyFile(path, image2), "the named image fixture is written");
 	snprintf(other, sizeof(other), "%s/other-library", copies);
-	CTR_TEST_CHECK(NativeTrackImport_Directory(other, named, "renamed") == LNG_TRACK_RESULT_OK, "a freely named PNG is accepted");
+	CTR_TEST_CHECK(NativeTrackImport_Directory(other, named, "renamed") == LNG_RESULT_OK, "a freely named PNG is accepted");
 	snprintf(installedPng, sizeof(installedPng), "%s/renamed/preview.png", other);
 	SDL_PathInfo info;
 	CTR_TEST_CHECK(SDL_GetPathInfo(installedPng, &info), "it is installed as preview.png");
 	WriteImportFixture(named, "second.jpg", "junk", 4);
 	snprintf(other, sizeof(other), "%s/unnamed-library", copies);
-	CTR_TEST_CHECK(NativeTrackImport_Directory(other, named, "unnamed") == LNG_TRACK_RESULT_OK, "several unrelated images do not stop an import");
+	CTR_TEST_CHECK(NativeTrackImport_Directory(other, named, "unnamed") == LNG_RESULT_OK, "several unrelated images do not stop an import");
 	snprintf(installedPng, sizeof(installedPng), "%s/unnamed/preview.png", other);
 	CTR_TEST_CHECK(!SDL_GetPathInfo(installedPng, &info), "and none of them becomes the preview");
 	snprintf(image2, sizeof(image2), "%s/preview.jpg", named);
 	SDL_CopyFile(path, image2);
 	snprintf(other, sizeof(other), "%s/preferred-library", copies);
-	CTR_TEST_CHECK(NativeTrackImport_Directory(other, named, "preferred") == LNG_TRACK_RESULT_OK, "a folder with preview.jpg and other images imports");
+	CTR_TEST_CHECK(NativeTrackImport_Directory(other, named, "preferred") == LNG_RESULT_OK, "a folder with preview.jpg and other images imports");
 	snprintf(installedPng, sizeof(installedPng), "%s/preferred/preview.jpg", other);
 	CTR_TEST_CHECK(SDL_GetPathInfo(installedPng, &info), "preview.jpg wins over unrelated images");
 	/* The suite removes its fixtures by name, so drop what this block added. */
@@ -153,7 +153,7 @@ int main(void)
 	CTR_TEST_SECTION("local track import");
 	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "../escape") == LNG_EXPANDED_IMPORT_INVALID_DESTINATION, "destination traversal is refused");
 	enum ExpandedLngString error = NativeTrackImport_Directory(library, source, "installed");
-	CTR_TEST_CHECK(error == LNG_TRACK_RESULT_OK, "a valid directory is installed");
+	CTR_TEST_CHECK(error == LNG_RESULT_OK, "a valid directory is installed");
 	struct NativeTrackScanResult result;
 	struct NativeTrackRegistry *registry = NativeTrackLibrary_Scan(library, &result);
 	CTR_TEST_CHECK(registry != NULL && result.installed == 1 && NativeTrackRegistry_Find(registry, "example:1", NULL),
@@ -174,34 +174,34 @@ int main(void)
 	CTR_TEST_CHECK(installed != NULL && installed->detectionKnown && !(installed->detectedModes & NATIVE_TRACK_DETECTED_RELIC),
 	               "rescanning uses the current LEV instead of stale import results");
 	NativeTrackRegistry_Destroy(registry);
-	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "installed") != LNG_TRACK_RESULT_OK, "existing tracks are not overwritten");
-	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "duplicate") != LNG_TRACK_RESULT_OK, "duplicate identities are refused");
+	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "installed") != LNG_RESULT_OK, "existing tracks are not overwritten");
+	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "duplicate") != LNG_RESULT_OK, "duplicate identities are refused");
 	char otherSource[800], otherTarget[900];
 	snprintf(otherSource, sizeof(otherSource), "%s/other-source", root);
 	snprintf(otherTarget, sizeof(otherTarget), "%s/named-files", library);
 	SDL_CreateDirectory(otherSource);
 	WriteImportFixture(otherSource, "custom.LEV", lev, sizeof(lev));
 	WriteImportFixture(otherSource, "textures.VRM", vrm, sizeof(vrm));
-	CTR_TEST_CHECK(NativeTrackImport_Directory(library, otherSource, "named-files") == LNG_TRACK_RESULT_OK,
+	CTR_TEST_CHECK(NativeTrackImport_Directory(library, otherSource, "named-files") == LNG_RESULT_OK,
 	               "folder import accepts uniquely named files and case-insensitive extensions");
 	WriteImportFixture(otherSource, "second.lev", lev, sizeof(lev));
-	CTR_TEST_CHECK(NativeTrackImport_Directory(library, otherSource, "ambiguous") != LNG_TRACK_RESULT_OK,
+	CTR_TEST_CHECK(NativeTrackImport_Directory(library, otherSource, "ambiguous") != LNG_RESULT_OK,
 	               "a folder with multiple LEV files is refused rather than chosen arbitrarily");
  	const unsigned char emptyLev[8] = {0};
 	WriteImportFixture(source, "track.lev", emptyLev, sizeof(emptyLev));
-	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "empty") != LNG_TRACK_RESULT_OK,
+	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "empty") != LNG_RESULT_OK,
 	               "an empty LEV with a bounded pointer map cannot be imported");
 	snprintf(path, sizeof(path), "%s/empty", library);
 	SDL_PathInfo info;
 	CTR_TEST_CHECK(!SDL_GetPathInfo(path, &info), "a truncated LEV is not published");
 	lev[0] = 255;
 	WriteImportFixture(source, "track.lev", lev, sizeof(lev));
-	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "invalid") != LNG_TRACK_RESULT_OK, "invalid LEV data is refused");
+	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "invalid") != LNG_RESULT_OK, "invalid LEV data is refused");
 	snprintf(path, sizeof(path), "%s/invalid", library);
 	CTR_TEST_CHECK(!SDL_GetPathInfo(path, &info), "a rejected import does not publish a track");
 	snprintf(path, sizeof(path), "%s/track.vrm", source);
 	SDL_RemovePath(path);
-	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "missing") != LNG_TRACK_RESULT_OK, "a missing VRM is refused");
+	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "missing") != LNG_RESULT_OK, "a missing VRM is refused");
 	const char *files[] = {"track.lev", "track.vrm", "track.ini"};
 	for (size_t i = 0; i < SDL_arraysize(files); i++)
 	{

@@ -89,12 +89,12 @@ the file cannot be used, the level's own map is drawn.
 
 ## Import and runtime
 
-`NativeTrackImport_Directory` (`platform/custom-tracks/native_track_import.c`)
+`NativeTrackImport_Directory` (`platform/custom-tracks/import/folder/track_folder_import.c`)
 validates a folder and prepares it as a candidate; folder and Xdelta imports then
 share the review and transaction of the
 [custom content reference](CUSTOM_CONTENT.md#xdelta-import).
 
-The Xdelta detector (`platform/custom-tracks/native_track_patch.c`) compares the
+The Xdelta detector (`platform/custom-tracks/import/xdelta/track_attempt_*.c`) compares the
 18 retail 1P circuit LEV/VRM pairs and the four LOD pairs of each battle arena in
 the extracted discs, and prepares pairs with a changed LEV through the same
 importer; a changed VRM alone only retextures the retail level. Patches such as
@@ -104,17 +104,31 @@ excluded in review. An arena candidate plays its arena's song: retail when it
 matches a retail song, otherwise a generated SCA. Retail music therefore covers
 the battle arenas as well as the circuits. CTR Unlimited and mods built on it add
 a non-retail `HOOKSC.BIN` to the disc
-(`platform/custom-tracks/native_track_patch_unlimited.c`); its seven-pointer table titles the arena
+(`platform/custom-tracks/import/xdelta/track_ctr_unlimited_arenas.c`); its seven-pointer table titles the arena
 candidates, which stay untitled when the file is missing. That
 mod adds bot paths and item crates at runtime from each level's restart points;
 its LEVs hold neither, so imported tracks have no bots or crates. For recognized
-adventure loaders it also follows their
+custom loaders it also follows their
 BIGFILE index arrays to such pairs in the circuit and arena groups, whose LOD
 slots can hold independent tracks. Byte-identical pairs are prepared once.
-Recognized loader signatures also supply titles, author credits and music
-mappings; when an adventure mapping cannot be established, music is skipped rather
-than taken from an unrelated slot. Tracks that a patch's own code loads from other
-BIGFILE entries or disc files are not found.
+Attempts only find pairs and note the BIGFILE VRM file each was found in; a pair
+a later attempt finds again gains that file. Two steps then complete every prepared
+track whichever attempt found it (`track_complete.c`): titles and music, each trying
+its sources in order until one answers. Titles come from `HOOKSC.BIN` (arenas), an
+`ALL.BIN` loader, the LEGO-style menu of `ADVC.BIN` and the `ADVC.BIN` menu that
+indexes its names through an order table. Music levels come from the `ADVC.BIN`
+menu's jump table, which stores the level each selection starts, then from the arena
+and slot assumptions. When no level can be established, music is skipped rather
+than taken from an unrelated slot. A last strategy, `TrackAttempt_AppendedEntries`,
+covers patches that add entries after the retail ones and load them with code of
+their own: each appended entry is classified by content (a valid VRM, or a LEV
+that is not a racer model and whose quadblock texture pointers are retail-shaped:
+more than a quarter of them misaligned marks a level for a modified renderer), and
+a LEV takes the unclaimed VRM before or after it.
+Such tracks have no source for a title or music, a LEV without an adjacent VRM is skipped, and
+tracks loaded from disc files other than the BIGFILE are not found. When a patch
+adds BIGFILE entries but nothing is recognized, the import reports unsupported
+custom code instead of a generic empty result.
 
 The main-menu track details screen can update metadata and music, toggle the
 disabled marker, or delete the track directory. In the pause menu only the

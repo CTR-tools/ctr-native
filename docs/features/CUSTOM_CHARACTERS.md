@@ -40,9 +40,16 @@ import only.
 **Confirm import** installs the selected characters; see
 [review and confirm](CUSTOM_CONTENT.md#review-and-confirm).
 
-Damaged models are refused with an error. A valid model can still look wrong, for
-example when a patch also changed its textures, which are not imported. Imported
-characters start active.
+Damaged models are refused with an error. Imported characters start active.
+
+When the patch changed the textures a character's racing models use, in the shared
+VRAM or in the texture sets it loads with its own code, the importer copies those
+texels into the character's package (`textures.ctx`) and the models use them in the
+game. A model whose textures the importer cannot find is  imported with them untouched, so it can still look wrong.
+
+A podium model a patch adds, named after a racer (`<racer>_podium`), is imported for all four podium rows;
+change them in **Models**. Its textures are recovered like those of the racing
+models, but a patch may leave them blank, in which case it looks wrong.
 
 ## Character folder layout
 

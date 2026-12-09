@@ -28,6 +28,8 @@ struct TrackImportReviewView
 	const char *musicSource, *musicTrack;
 	int musicIndex;
 	int index, count, row, editing;
+	/* First visible row of the list, kept by the screen that owns the selection. */
+	int scrollOffset;
 	int included, includedCount;
 	int hasCharacterReview;
 	int installed;

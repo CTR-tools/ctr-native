@@ -1,12 +1,12 @@
 #ifndef CTR_NATIVE_CHARACTER_PATCH_VOICES_C
 #define CTR_NATIVE_CHARACTER_PATCH_VOICES_C
 /* Short racer voices a patch changed in its HOWL banks. Included by
- * native_content_patch.c after the patch audio parser. */
+ * native_content_import.c after the patch audio parser. */
 
 /* The source retail ID, not the user-selected fallback, determines the two
    OtherFX records. Resolve samples through HOWL banks rather than offsets from
    the patched file's unrelated sample sizes. */
-static const unsigned char *ContentPatch_VoiceSample(const struct PatchHowl *howl, unsigned int effect,
+static const unsigned char *CharacterShortVoices_Sample(const struct PatchHowl *howl, unsigned int effect,
     const unsigned char **header, size_t *size)
 {
 	size_t offset = 40 + (size_t)howl->samples * 4 + (size_t)effect * 8;
@@ -24,11 +24,11 @@ static const unsigned char *ContentPatch_VoiceSample(const struct PatchHowl *how
 	return NULL;
 }
 
-static enum ExpandedLngString ContentPatch_CollectShortVoices(struct NativeCharacterImport *characters,
+static enum ExpandedLngString CharacterShortVoices_Collect(struct NativeCharacterImport *characters,
     const struct PatchMusic *music, SDL_AtomicInt *cancel)
 {
 	enum { CHARACTER_FIRST_SHORT_FX = 28, CHARACTER_SECOND_SHORT_FX = 44 };
-	if (!music->available) { return LNG_TRACK_RESULT_OK; }
+	if (!music->available) { return LNG_RESULT_OK; }
 	for (size_t i = 0; i < NativeCharacterImport_Count(characters); i++)
 	{
 		const struct NativeCharacterImportCandidate *candidate = NativeCharacterImport_Get(characters, i);
@@ -39,8 +39,8 @@ static enum ExpandedLngString ContentPatch_CollectShortVoices(struct NativeChara
 			unsigned int effect = (unsigned int)(CHARACTER_FIRST_SHORT_FX + id + voice * (CHARACTER_SECOND_SHORT_FX - CHARACTER_FIRST_SHORT_FX));
 			const unsigned char *oldHeader = NULL, *newHeader = NULL;
 			size_t oldSize = 0, newSize = 0;
-			const unsigned char *oldSample = ContentPatch_VoiceSample(&music->original, effect, &oldHeader, &oldSize);
-			const unsigned char *newSample = ContentPatch_VoiceSample(&music->patched, effect, &newHeader, &newSize);
+			const unsigned char *oldSample = CharacterShortVoices_Sample(&music->original, effect, &oldHeader, &oldSize);
+			const unsigned char *newSample = CharacterShortVoices_Sample(&music->patched, effect, &newHeader, &newSize);
 			if (oldSample == NULL || newSample == NULL) { continue; }
 			if (oldSize == newSize && memcmp(oldHeader, newHeader, 8) == 0 && memcmp(oldSample, newSample, oldSize) == 0) { continue; }
 			if (!NativeCharacterImport_SetShortVoice(characters, i, voice, newHeader, newSample, newSize))
@@ -49,7 +49,7 @@ static enum ExpandedLngString ContentPatch_CollectShortVoices(struct NativeChara
 			}
 		}
 	}
-	return LNG_TRACK_RESULT_OK;
+	return LNG_RESULT_OK;
 }
 
 #endif

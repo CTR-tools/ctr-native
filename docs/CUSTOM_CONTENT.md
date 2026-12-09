@@ -30,19 +30,39 @@ Shared menu pieces:
 
 ## Xdelta import
 
-`platform/custom-content/native_content_patch.c` (API in
-`include/platform/custom-content/native_content_patch.h`) coordinates the job: the
+`platform/custom-content/native_content_import.c` (API in
+`include/platform/custom-content/native_content_import.h`) coordinates the job: the
 worker, the review state and the shared transaction. It includes its modules,
 which take explicit inputs and never see the job:
 
-- `platform/custom-content/native_patch_extract.c` copies the retail image, applies
+- `platform/custom-content/xdelta/patch_extract.c` copies the retail image, applies
   the patch and extracts both BIGFILEs with CTR-tools. bigtool names entries only
   for the retail entry count; the game reads the BIGFILE by index, so entries of a
   patch that appends some are renamed after the retail entry at the same index.
-- `platform/custom-tracks/native_track_patch.c` detects tracks in the extraction,
-  owns the review's track choices (`struct TrackPatchSelection`) and publishes them.
-- `platform/custom-characters/native_character_patch_voices.c` collects the short
+- `platform/custom-tracks/import/xdelta/track_attempt_*.c` detects tracks in the extraction,
+  owns the review's track choices (`struct TrackReviewSelection`) and publishes them.
+- `platform/custom-characters/import/xdelta/character_collect_short_voices.c` collects the short
   voices a patch changed in its HOWL banks.
+
+`platform/custom-content/native_content_import.c` keeps the job state and the review,
+commit and poll API shared by both imports; `xdelta/content_xdelta_job.c` and
+`folder/content_folder_job.c` start each kind of job.
+
+`platform/custom-content/xdelta/xdelta_attempts.c` is the one place that orders the
+attempts. Track attempts: named levels, loader tables, appended entries. Character
+attempts: retail slots, short voices, appended entries, then names, portraits, portraits
+and voice lines and textures. Each is logged as found (it produced something), not applicable (it
+recognized nothing) or failed (the run stops with its error). The searches count
+the candidates they add; the steps that complete them count the candidates that gained
+short voices, portraits or voice lines, or textures. Folder imports live
+in the `folder/` directories beside the `xdelta/` ones and share only the review and
+publication code.
+
+The job keeps a log of its stages and attempts (`NativeContentImport_Log*`): each line is a
+text key, limited to one small-font row, and the number it reports as `{count}`.
+While the patch is processed the menu lists the lines in order with the newest
+highlighted. When the job ends without being cancelled, the list stays open to scroll
+and a prompt asks for X before the review, or the error, is shown.
 
 The disc is extracted once, then the track detector and
 `platform/custom-characters/native_character_import.c` run in that order. Zero
@@ -81,7 +101,7 @@ packages. A track publication failure also returns the characters to staging, an
 cleanup failures are reported. The libraries are refreshed after a successful
 commit; activation is left to each library's normal preparation.
 
-`platform/custom-content/native_patch_disc.c` reads raw disc sectors for both detectors, and
+`platform/custom-content/xdelta/patch_disc.c` reads raw disc sectors for both detectors, and
 `include/platform/native_xa_table.h` holds the XNF bounds shared with XA playback.
 
 ## Tools and diagnostics
@@ -90,7 +110,7 @@ Windows builds set up verified xdelta3 and CTR-tools under `assets/tools/`; rele
 archives include them. See `packaging/TRACK_TOOLS.txt` and
 `scripts/setup-track-tools.ps1` for versions, licenses and manual setup. Other
 hosts must provide compatible executables at the paths expected by
-`platform/custom-content/native_patch_extract.c`.
+`platform/custom-content/xdelta/patch_extract.c`.
 
 The automated suites use synthetic fixtures. Optional integration diagnostics in
 `tests/custom-tracks/test_track_patch.c` work on a supplied retail image or patch

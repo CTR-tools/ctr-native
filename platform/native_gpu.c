@@ -33,7 +33,7 @@ extern int g_dbg_polygonSelected;
 
 // NOTE(aalhendi): Little-endian tag `CTRG` = CTR native GPU snapshot.
 #define NATIVE_GPU_STATE_MAGIC     0x47525443
-#define NATIVE_GPU_STATE_VERSION   1
+#define NATIVE_GPU_STATE_VERSION   2
 
 #define GET_TPAGE_BLEND(tpage)     ((BlendMode)(((tpage >> 5) & 3) + 1))
 
@@ -58,7 +58,7 @@ internal short GetTPageBase(int tpage)
 
 	// NOTE(aalhendi): ctr-native local divergence for CTR retail emitters. The
 	// shader wants xPage + yPage * 16, not raw draw-mode bits.
-	return (s16)((page & 0xf) | ((page & 0x10) ? 0x10 : 0));
+	return (s16)((page & 0xf) | ((page & 0x10) ? 0x10 : 0) | ((page & TPAGE_EXTENSION_BIT) ? 0x20 : 0));
 }
 
 internal s16 NativeGpu_SignExtend11(u32 value)
@@ -478,7 +478,7 @@ void MakeVertexRect(GrVertex *vertex, VERTTYPE *p0, s16 w, s16 h)
 	vertex[3].y = vertex[0].y;
 }
 
-void MakeTexcoordQuad(GrVertex *vertex, u8 *uv0, u8 *uv1, u8 *uv2, u8 *uv3, s16 page, s16 clut, u8 dither)
+void MakeTexcoordQuad(GrVertex *vertex, u8 *uv0, u8 *uv1, u8 *uv2, u8 *uv3, s16 page, u16 clut, u8 dither)
 {
 	assert(uv0);
 	assert(uv1);
@@ -532,7 +532,7 @@ void MakeTexcoordQuad(GrVertex *vertex, u8 *uv0, u8 *uv1, u8 *uv2, u8 *uv3, s16 
 	}*/
 }
 
-void MakeTexcoordTriangle(GrVertex *vertex, u8 *uv0, u8 *uv1, u8 *uv2, s16 page, s16 clut, u8 dither)
+void MakeTexcoordTriangle(GrVertex *vertex, u8 *uv0, u8 *uv1, u8 *uv2, s16 page, u16 clut, u8 dither)
 {
 	assert(uv0);
 	assert(uv1);
@@ -578,7 +578,7 @@ void MakeTexcoordTriangle(GrVertex *vertex, u8 *uv0, u8 *uv1, u8 *uv2, s16 page,
 	}*/
 }
 
-void MakeTexcoordRect(GrVertex *vertex, u8 *uv, s16 page, s16 clut, s16 w, s16 h)
+void MakeTexcoordRect(GrVertex *vertex, u8 *uv, s16 page, u16 clut, s16 w, s16 h)
 {
 	assert(uv);
 

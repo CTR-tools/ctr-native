@@ -1,5 +1,7 @@
 #include <shared/ctr_test_scratch.h>
 #include <platform/custom-characters/native_character_model.c>
+#include <platform/custom-characters/native_character_textures.c>
+#include <platform/custom-tracks/native_track_validate.c>
 #include <platform/custom-characters/native_character_library.c>
 #include <platform/custom-characters/native_character_import.c>
 #include "character_import_fixture.h"
@@ -15,12 +17,12 @@ static void CharacterImportTest_Discovery(const char *root)
 	CharacterImportFixture_WriteRetail(work);
 	SDL_AtomicInt cancel = {0};
 	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_Discover(batch, work, "Unchanged", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(batch, work, "Unchanged", &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(batch) == 0, "unchanged models produce no custom characters and do not block other detectors");
 	NativeCharacterImport_Destroy(batch);
 	CharacterImportFixture_WriteChanged(work);
 	batch = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_Discover(batch, work, "Example", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(batch, work, "Example", &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(batch) == 2, "changed variants are grouped by source character, independent of track discovery");
 	const struct NativeCharacterImportCandidate *first = NativeCharacterImport_Get(batch, 0);
 	const struct NativeCharacterImportCandidate *second = NativeCharacterImport_Get(batch, 1);
@@ -129,8 +131,8 @@ static void CharacterImportTest_Discovery(const char *root)
 	               "optional portrait and voice paths round trip as package-relative resources");
 	CTR_TEST_CHECK(NativeCharacterLibrary_WriteImportManifest(&first->metadata), "the review snapshot can restore its staged metadata");
 	free(snapshot);
-	CTR_TEST_CHECK(NativeCharacterImport_Preflight(batch, assets) == LNG_TRACK_RESULT_OK &&
-	               NativeCharacterImport_Publish(batch, &cancel) == LNG_TRACK_RESULT_OK,
+	CTR_TEST_CHECK(NativeCharacterImport_Preflight(batch, assets) == LNG_RESULT_OK &&
+	               NativeCharacterImport_Publish(batch, &cancel) == LNG_RESULT_OK,
 	               "character-only publication does not require a selected track");
 	CTR_TEST_CHECK(NativeCharacterImport_Preflight(batch, assets) == LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT,
 	               "an existing character destination cannot be overwritten");
@@ -149,7 +151,7 @@ static void CharacterImportTest_Discovery(const char *root)
 	               NativeCharacterImport_Rollback(batch), "cancellation before publication preserves the staged character packages");
 	SDL_SetAtomicInt(&cancel, 0);
 	struct NativeCharacterImport *again = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_Discover(again, work, "Renamed Patch", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(again, work, "Renamed Patch", &cancel) == LNG_RESULT_OK &&
 	               strcmp(NativeCharacterImport_Get(again, 0)->metadata.identity, identity) == 0,
 	               "renaming the patch file does not change a detected character's identity");
 	NativeCharacterImport_Destroy(again);
@@ -157,7 +159,7 @@ static void CharacterImportTest_Discovery(const char *root)
 	CharacterImport_Path(changed, work, "patched/models/cutscenes2.vrm");
 	CtrTest_WriteFile(changed, "RETEXTURED", 10);
 	again = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_Discover(again, work, "Retextured", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(again, work, "Retextured", &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(again) == 2 &&
 	               NativeCharacterImport_Get(again, 1)->metadata.models[NATIVE_CHARACTER_MODEL_PODIUM_WIN][0] == '\0',
 	               "podium poses are not imported when the patch retextures the cutscene VRAM");
@@ -165,7 +167,7 @@ static void CharacterImportTest_Discovery(const char *root)
 	CharacterImport_Path(changed, work, "patched/models/racers/hi/polar.ctr");
 	CtrTest_WriteFile(changed, "invalid", 7);
 	again = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_Discover(again, work, "Broken", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(again, work, "Broken", &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(again) == 2 &&
 	               strstr(NativeCharacterImport_Get(again, 1)->metadata.models[NATIVE_CHARACTER_MODEL_HI], "/models/low.ctr") != NULL,
 	               "an invalid changed model is not imported; its role reuses the character's best valid model");
@@ -278,14 +280,19 @@ static void CharacterImportTest_CharacterResources(const char *root)
 	CTR_TEST_CHECK(clip.bytes == NULL, "cancellation releases a partially extracted XA voice");
 	SDL_SetAtomicInt(&cancel, 0);
 	struct CharacterResourceXACache cache[NATIVE_CHARACTER_XA_VOICES] = {0};
-	CTR_TEST_CHECK(CharacterResource_VoicesChanged(disc, disc, xnf, sizeof(xnf), xnf, sizeof(xnf), 0, &cancel, cache) == 0,
+	const struct CharacterResourceVoices retailVoices = {0, -1};
+	CTR_TEST_CHECK(CharacterResource_VoicesChanged(disc, disc, xnf, sizeof(xnf), xnf, sizeof(xnf), &retailVoices, &cancel, cache) == 0,
 	               "an unchanged voice set retains retail fallback instead of bundling an unrelated source voice");
+	const struct CharacterResourceVoices appendedVoices = {0, 0};
+	for (int role = 0; role < NATIVE_CHARACTER_XA_VOICES; role++) { free(cache[role].clip.bytes); cache[role] = (struct CharacterResourceXACache){0}; }
+	CTR_TEST_CHECK(CharacterResource_VoicesChanged(disc, disc, xnf, sizeof(xnf), xnf, sizeof(xnf), &appendedVoices, &cancel, cache) == 1,
+	               "a character the patch appended always brings its voice lines");
 	CharacterResource_FreeXACache(cache);
 	memset(cache, 0, sizeof(cache));
 	char patchedDisc[NATIVE_CHARACTER_PATH_BYTES]; CharacterImport_Path(patchedDisc, root, "character-xa-patched.bin");
 	image[24 * PATCH_DISC_RAW_BYTES + 24] ^= 1;
 	CtrTest_WriteFile(patchedDisc, image, sizeof(image));
-	CTR_TEST_CHECK(CharacterResource_VoicesChanged(disc, patchedDisc, xnf, sizeof(xnf), xnf, sizeof(xnf), 0, &cancel, cache) == 1,
+	CTR_TEST_CHECK(CharacterResource_VoicesChanged(disc, patchedDisc, xnf, sizeof(xnf), xnf, sizeof(xnf), &retailVoices, &cancel, cache) == 1,
 	               "one changed audio role admits the voice set for complete semantic-role extraction");
 	CTR_TEST_CHECK(cache[0].read && cache[0].clip.bytes != NULL && cache[0].clip.bytes[24] == (unsigned char)(24 ^ 1),
 	               "the changed patched clip is retained for publication rather than read twice");
@@ -324,7 +331,7 @@ static void CharacterImportTest_Folder(const char *root)
 	SDL_CreateDirectory(assets);
 	CharacterImportTest_WritePackage(package, true, true);
 	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_AddFolder(batch, work, package, "folder-racer", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_AddFolder(batch, work, package, "folder-racer", &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(batch) == 1, "a package with a manifest and a model in models/ is staged for review");
 	const struct NativeCharacterImportCandidate *candidate = NativeCharacterImport_Get(batch, 0);
 	CTR_TEST_CHECK(candidate != NULL && strcmp(candidate->metadata.name, "Folder Racer") == 0 &&
@@ -333,8 +340,8 @@ static void CharacterImportTest_Folder(const char *root)
 	               "the staged copy keeps the manifest metadata and has no disc source");
 	CTR_TEST_CHECK(CharacterImport_Path(path, work, "characters/folder-racer/audio/notes.txt") && SDL_GetPathInfo(path, &info),
 	               "the whole package tree is copied, not only its models");
-	CTR_TEST_CHECK(NativeCharacterImport_Preflight(batch, assets) == LNG_TRACK_RESULT_OK &&
-	               NativeCharacterImport_Publish(batch, &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_Preflight(batch, assets) == LNG_RESULT_OK &&
+	               NativeCharacterImport_Publish(batch, &cancel) == LNG_RESULT_OK &&
 	               CharacterImport_Path(path, assets, "characters/folder-racer/character.ini") && SDL_GetPathInfo(path, &info) &&
 	               CharacterImport_Path(path, package, "character.ini") && SDL_GetPathInfo(path, &info),
 	               "publication installs the staged copy and leaves the source folder in place");
@@ -354,7 +361,7 @@ static void CharacterImportTest_Folder(const char *root)
 	CharacterImport_Path(path, missing, "audio/taunt_1.xa");
 	CtrTest_WriteFile(path, "xa", 2);
 	batch = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_AddFolder(batch, work, missing, "Plain Racer", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_AddFolder(batch, work, missing, "Plain Racer", &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(batch) == 1, "a package without character.ini is staged with default metadata");
 	candidate = NativeCharacterImport_Get(batch, 0);
 	CTR_TEST_CHECK(candidate != NULL && strcmp(candidate->metadata.name, "Plain Racer") == 0 && strcmp(candidate->metadata.base, "crash") == 0 &&
@@ -410,7 +417,7 @@ static void CharacterImportTest_RetailModels(const char *root)
 	CharacterImportFixture_WriteModel(work, "patched/models/racers/hi/pura.ctr", 'D');
 	SDL_AtomicInt cancel = {0};
 	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
-	CTR_TEST_CHECK(NativeCharacterImport_Discover(batch, work, "Retail", &cancel) == LNG_TRACK_RESULT_OK &&
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(batch, work, "Retail", &cancel) == LNG_RESULT_OK &&
 	               NativeCharacterImport_Count(batch) == 2, "a slot whose models all equal retail ones is not discovered");
 	const struct NativeCharacterMetadata *ngin = NULL, *joe = NULL;
 	for (size_t i = 0; i < NativeCharacterImport_Count(batch); i++)
@@ -430,6 +437,420 @@ static void CharacterImportTest_RetailModels(const char *root)
 	NativeCharacterImport_Destroy(batch);
 }
 
+/* Writes a racer model of an appended BIGFILE entry: file name, draw header name. */
+static void CharacterImportTest_WriteAppended(const char *work, const char *file, const char *name, const char *header, unsigned char tag)
+{
+	enum { NAME_OFFSET = 4, HEADER_OFFSET = 4 + 24 };
+	unsigned char model[CHARACTER_FIXTURE_MODEL_BYTES];
+	char path[NATIVE_CHARACTER_PATH_BYTES], relative[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterModelFixture_Build(model, tag, false);
+	memset(model + NAME_OFFSET, 0, 16);
+	memcpy(model + NAME_OFFSET, name, strlen(name));
+	memcpy(model + HEADER_OFFSET, header, strlen(header));
+	SDL_snprintf(relative, sizeof(relative), "appended-models/%s", file);
+	CharacterImport_Path(path, work, relative);
+	CtrTest_WriteFile(path, model, sizeof(model));
+}
+
+static const char *CharacterImportTest_Name(const struct NativeCharacterImport *batch, size_t index)
+{
+	const struct NativeCharacterImportCandidate *candidate = NativeCharacterImport_Get(batch, index);
+	return candidate != NULL ? candidate->metadata.name : "";
+}
+
+/* A patch adds several skins of a racer as models of one name. */
+static void CharacterImportTest_Skins(const char *root)
+{
+	CTR_TEST_SECTION("skins of one racer");
+	char work[NATIVE_CHARACTER_PATH_BYTES], path[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterImport_Path(work, root, "skin-work");
+	CharacterImport_Path(path, work, "appended-models");
+	SDL_CreateDirectory(work);
+	SDL_CreateDirectory(path);
+	CharacterImportFixture_WriteRetail(work);
+	CharacterImportTest_WriteAppended(work, "0620.ctr", "polarbot", "polarbot_hi", 0x41);
+	CharacterImportTest_WriteAppended(work, "0621.ctr", "polarbot", "polarbot_hi", 0x42);
+	CharacterImportTest_WriteAppended(work, "0622.ctr", "polarbot", "polarbot_hi", 0x43);
+	SDL_AtomicInt cancel = {0};
+	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverAppendedEntries(batch, work, &cancel) == LNG_RESULT_OK && NativeCharacterImport_Count(batch) == 3,
+	               "a racing detail a name already has starts the next skin");
+	size_t named = 99, iconed = 99;
+	const char shortList[2][16] = {"Retro", "Kart"};
+	CTR_TEST_CHECK(NativeCharacterImport_NameAppended(batch, shortList[0], sizeof(shortList[0]), 2, &named) == LNG_RESULT_OK && named == 0 &&
+	               strcmp(CharacterImportTest_Name(batch, 0), "polarbot") == 0,
+	               "a list that does not match the characters names none");
+	const char names[3][16] = {"Retro", "Retro", "Neo"};
+	CTR_TEST_CHECK(NativeCharacterImport_NameAppended(batch, names[0], sizeof(names[0]), 3, &named) == LNG_RESULT_OK && named == 3 &&
+	               strcmp(CharacterImportTest_Name(batch, 0), "Polar Retro") == 0 &&
+	               strcmp(CharacterImportTest_Name(batch, 1), "Polar Retro") == 0 &&
+	               strcmp(CharacterImportTest_Name(batch, 2), "Neo") == 0,
+	               "skins are named in disc order, a name shared by several racers gets the base in front");
+	struct NativeCharacterImportIcon icons[3] = {0};
+	icons[1].present = true;
+	memset(icons[1].pixels, 0x11, sizeof(icons[1].pixels));
+	CTR_TEST_CHECK(NativeCharacterImport_IconAppended(batch, icons, 3, &iconed) == LNG_RESULT_OK && iconed == 1 &&
+	               NativeCharacterImport_Get(batch, 0)->metadata.iconPixels[0] == '\0' &&
+	               NativeCharacterImport_Get(batch, 1)->metadata.iconPixels[0] != '\0',
+	               "a portrait goes to the skin at its position");
+	const struct NativeCharacterImportCandidate *first = NativeCharacterImport_Get(batch, 0);
+	const char *folderName = first != NULL ? strrchr(first->metadata.directory, '/') : NULL;
+	CTR_TEST_CHECK(folderName != NULL && strncmp(folderName + 1, "polarbot-", 9) == 0 && strlen(folderName + 1) == 9 + 16,
+	               "an appended character's folder carries the hash of its models");
+	NativeCharacterImport_Destroy(batch);
+
+	CharacterImport_Path(work, root, "limit-work");
+	CharacterImport_Path(path, work, "appended-models");
+	SDL_CreateDirectory(work);
+	SDL_CreateDirectory(path);
+	CharacterImportFixture_WriteRetail(work);
+	for (int i = 0; i < 105; i++)
+	{
+		char file[32];
+		SDL_snprintf(file, sizeof(file), "%04d.ctr", 700 + i);
+		CharacterImportTest_WriteAppended(work, file, "bulk", "bulk_hi", (unsigned char)(0x50 + i));
+	}
+	batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverAppendedEntries(batch, work, &cancel) == LNG_RESULT_OK && NativeCharacterImport_Count(batch) > 1 && NativeCharacterImport_Count(batch) <= 100,
+	               "models past the limit are left out without failing the import");
+	NativeCharacterImport_Destroy(batch);
+}
+
+static void CharacterImportTest_Appended(const char *root)
+{
+	CTR_TEST_SECTION("racers appended to the BIGFILE");
+	char work[NATIVE_CHARACTER_PATH_BYTES], path[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterImport_Path(work, root, "appended-work");
+	CharacterImport_Path(path, work, "appended-models");
+	SDL_CreateDirectory(work);
+	SDL_CreateDirectory(path);
+	CharacterImportFixture_WriteRetail(work);
+	SDL_AtomicInt cancel = {0};
+	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverAppendedEntries(batch, work, &cancel) == LNG_RESULT_OK &&
+	               NativeCharacterImport_Count(batch) == 0, "a patch without appended racers adds none");
+	NativeCharacterImport_Destroy(batch);
+	CharacterImportTest_WriteAppended(work, "0608.ctr", "polarbot", "polarbot_hi", 0x31);
+	CharacterImportTest_WriteAppended(work, "0609.ctr", "polarbot", "polarbot_med", 0x32);
+	CharacterImportTest_WriteAppended(work, "0610.ctr", "polarbot_podium", "polarbot_podium_hi", 0x33);
+	CharacterImportTest_WriteAppended(work, "0611.ctr", "plain", "plain", 0x34);
+	CharacterImportTest_WriteAppended(work, "0614.ctr", "loner_podium", "loner_podium_hi", 0x36);
+	CharacterImportFixture_WriteModel(work, "appended-models/0612.ctr", 0x35);
+	CharacterImport_Path(path, work, "original/models/racers/hi/crash.ctr");
+	size_t size = 0;
+	unsigned char *retail = SDL_LoadFile(path, &size);
+	CharacterImport_Path(path, work, "appended-models/0613.ctr");
+	if (retail != NULL) { CtrTest_WriteFile(path, retail, size); }
+	SDL_free(retail);
+	batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverAppendedEntries(batch, work, &cancel) == LNG_RESULT_OK &&
+	               NativeCharacterImport_Count(batch) == 1,
+	               "racing details of one name form one character; podium, unnamed, headerless and retail models are ignored");
+	const struct NativeCharacterImportCandidate *candidate = NativeCharacterImport_Get(batch, 0);
+	CTR_TEST_CHECK(candidate != NULL && strcmp(candidate->metadata.name, "polarbot") == 0 && strcmp(candidate->metadata.base, "polar") == 0 &&
+	               strncmp(candidate->metadata.identity, "folder:polarbot:", 16) == 0 && candidate->included &&
+	               candidate->sourceID == NATIVE_CHARACTER_IMPORT_NO_SOURCE,
+	               "the base is guessed from the model name and the candidate has no source slot");
+	CharacterImport_Path(path, candidate != NULL ? candidate->metadata.directory : work, "models/podium.ctr");
+	CTR_TEST_CHECK(NativeCharacterModel_IsPodiumPose(path) &&
+	               strstr(candidate->metadata.models[NATIVE_CHARACTER_MODEL_PODIUM_WIN], "/models/podium.ctr") != NULL &&
+	               strcmp(candidate->metadata.models[NATIVE_CHARACTER_MODEL_PODIUM_LOSE_2], candidate->metadata.models[NATIVE_CHARACTER_MODEL_PODIUM_WIN]) == 0,
+	               "a podium model joins its racer assigned to every podium role, and a podium alone is no character");
+	CTR_TEST_CHECK(candidate != NULL && strstr(candidate->metadata.models[NATIVE_CHARACTER_MODEL_HI], "/models/hi.ctr") != NULL &&
+	               strstr(candidate->metadata.models[NATIVE_CHARACTER_MODEL_MED], "/models/med.ctr") != NULL &&
+	               strcmp(candidate->metadata.models[NATIVE_CHARACTER_MODEL_LOW], candidate->metadata.models[NATIVE_CHARACTER_MODEL_HI]) == 0,
+	               "details come from the header names and missing ones reuse the best model");
+	/* The set before the racer models holds a pixel and a palette rectangle per racer. */
+	enum { ICON_WORDS = 11, ICON_ROWS = 26, ICON_BYTES = ICON_WORDS * ICON_ROWS * 2, PALETTE_BYTES = 32, SET_HEADER = 8 + 2 * 16 };
+	unsigned char set[SET_HEADER + ICON_BYTES + PALETTE_BYTES] = {'C', 'T', 'V', '1', 2};
+	const unsigned int rects[2][6] = {{512, 0, ICON_WORDS, ICON_ROWS, SET_HEADER, ICON_BYTES}, {1008, 511, 16, 1, SET_HEADER + ICON_BYTES, PALETTE_BYTES}};
+	for (int i = 0; i < 2; i++)
+	{
+		unsigned char *record = set + 8 + i * 16;
+		for (int field = 0; field < 6; field++)
+		{
+			unsigned int width = field < 4 ? 2 : 4;
+			unsigned int offset = field < 4 ? field * 2 : 8 + (field - 4) * 4;
+			for (unsigned int byte = 0; byte < width; byte++) { record[offset + byte] = (unsigned char)(rects[i][field] >> (8 * byte)); }
+		}
+	}
+	memset(set + SET_HEADER, 0x5a, ICON_BYTES);
+	CharacterImport_Path(path, work, "appended-textures");
+	SDL_CreateDirectory(path);
+	CharacterImport_Path(path, work, "appended-textures/0607.ctv");
+	CtrTest_WriteFile(path, set, sizeof(set));
+	CTR_TEST_CHECK(NativeCharacterImport_CollectTextures(batch, work, &cancel) == LNG_RESULT_OK && candidate != NULL &&
+	               strstr(candidate->metadata.iconPixels, "/icon/pixels.bin") != NULL,
+	               "a racer takes its portrait from the texture set before the racer models");
+	NativeCharacterImport_Destroy(batch);
+	SDL_AtomicInt stop = {1};
+	batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverAppendedEntries(batch, work, &stop) == LNG_EXPANDED_PATCH_CANCELLED, "appended discovery honours cancellation");
+	NativeCharacterImport_Destroy(batch);
+}
+
+/* A texture layout of a fixture model: four texel corners, page and palette. */
+struct TextureFixtureLayout
+{
+	unsigned char u[4], v[4];
+	unsigned int page, clut;
+};
+
+static void TextureFixture_Put16(unsigned char *at, unsigned int value)
+{
+	at[0] = (unsigned char)value;
+	at[1] = (unsigned char)(value >> 8);
+}
+
+/* A racer model whose only header draws one textured command for each layout. */
+static size_t TextureFixture_Model(unsigned char *file, const struct TextureFixtureLayout *layouts, unsigned int count)
+{
+	enum { GROUP = 24, HEADER = 64, ID = 16, COUNT = 18, HEADERS = 20, COMMANDS = 0x20, TEXTURES = 0x28, LAYOUT_BYTES = 12 };
+	const unsigned int commands = GROUP + HEADER, table = commands + 8 + 4 * count, first = table + 4 * count;
+	const unsigned int payload = first + LAYOUT_BYTES * count;
+	unsigned char *p = file + 4;
+	memset(file, 0, 4 + payload + 4 + 4 * (3 + count));
+	CtrTest_PutLE32(file, payload);
+	memcpy(p, "texcar", 6);
+	TextureFixture_Put16(p + ID, 0xffff);
+	TextureFixture_Put16(p + COUNT, 1);
+	CtrTest_PutLE32(p + HEADERS, GROUP);
+	memcpy(p + GROUP, "texcar_hi", 9);
+	CtrTest_PutLE32(p + GROUP + COMMANDS, commands);
+	CtrTest_PutLE32(p + GROUP + TEXTURES, table);
+	for (unsigned int i = 0; i < count; i++)
+	{
+		CtrTest_PutLE32(p + commands + 4 + 4 * i, 0x10000u | (i + 1));
+		CtrTest_PutLE32(p + table + 4 * i, first + LAYOUT_BYTES * i);
+		unsigned char *layout = p + first + LAYOUT_BYTES * i;
+		const struct TextureFixtureLayout *l = &layouts[i];
+		static const int uOffsets[4] = {0, 4, 8, 10}, vOffsets[4] = {1, 5, 9, 11};
+		for (int j = 0; j < 4; j++) { layout[uOffsets[j]] = l->u[j]; layout[vOffsets[j]] = l->v[j]; }
+		TextureFixture_Put16(layout + 2, l->clut);
+		TextureFixture_Put16(layout + 6, l->page);
+	}
+	CtrTest_PutLE32(p + commands + 4 + 4 * count, 0xffffffffu);
+	unsigned char *map = p + payload;
+	CtrTest_PutLE32(map, 4 * (3 + count));
+	CtrTest_PutLE32(map + 4, HEADERS);
+	CtrTest_PutLE32(map + 8, GROUP + COMMANDS);
+	CtrTest_PutLE32(map + 12, GROUP + TEXTURES);
+	for (unsigned int i = 0; i < count; i++) { CtrTest_PutLE32(map + 16 + 4 * i, table + 4 * i); }
+	return 4 + payload + 4 + 4 * (3 + count);
+}
+
+/* A multi-image VRAM file with one image per rectangle; pixel (x, y) holds a value derived from both. */
+static size_t TextureFixture_Vrm(unsigned char *file, const unsigned int (*rects)[4], unsigned int count)
+{
+	size_t at = 0;
+	CtrTest_PutLE32(file + at, 0x20);
+	at += 4;
+	for (unsigned int i = 0; i < count; i++)
+	{
+		unsigned int x = rects[i][0], y = rects[i][1], w = rects[i][2], h = rects[i][3];
+		CtrTest_PutLE32(file + at, 20 + w * h * 2);
+		memset(file + at + 4, 0, 20);
+		for (int j = 0; j < 4; j++) { TextureFixture_Put16(file + at + 4 + 12 + 2 * j, rects[i][j]); }
+		for (unsigned int row = 0; row < h; row++)
+		{
+			for (unsigned int column = 0; column < w; column++)
+			{
+				TextureFixture_Put16(file + at + 24 + 2 * (row * w + column), 0x8000 | (((x + column) * 0x111 + (y + row) * 0x1357) & 0x7fff));
+			}
+		}
+		at += 4 + 20 + w * h * 2;
+	}
+	CtrTest_PutLE32(file + at, 0);
+	return at + 4;
+}
+
+static uint16_t s_textureVram[1024 * 1024];
+static int s_textureUploads;
+
+static void TextureFixture_Upload(int x, int y, int width, int height, const uint16_t *pixels)
+{
+	s_textureUploads++;
+	for (int row = 0; row < height; row++) { memcpy(&s_textureVram[(size_t)(y + row) * 1024 + x], pixels + row * width, width * sizeof(*pixels)); }
+}
+
+/* The colour a layout gives a texel, read from the fixture's VRAM image. */
+static unsigned int TextureFixture_Color(const uint16_t *vram, unsigned int page, unsigned int clut, unsigned int u, unsigned int v)
+{
+	unsigned int x = (page & 15) * 64 + u / 4, y = ((page & 16) != 0 ? 256 : 0) + ((page & 0x800) != 0 ? 512 : 0) + v;
+	unsigned int index = (vram[(size_t)y * 1024 + x] >> ((u & 3) * 4)) & 15;
+	return vram[(size_t)(clut >> 6) * 1024 + (clut & 63) * 16 + index];
+}
+
+static unsigned int TextureFixture_Corner(const unsigned char *layout, int corner, bool v)
+{
+	static const int uOffsets[4] = {0, 4, 8, 10}, vOffsets[4] = {1, 5, 9, 11};
+	return layout[v ? vOffsets[corner] : uOffsets[corner]];
+}
+
+static void CharacterImportTest_Textures(const char *root)
+{
+	CTR_TEST_SECTION("character textures");
+	enum { PALETTE_Y = 300, PAGE = 2, LAYOUTS = 3 };
+	char work[NATIVE_CHARACTER_PATH_BYTES], folder[NATIVE_CHARACTER_PATH_BYTES], path[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterImport_Path(work, root, "texture-work");
+	CharacterImport_Path(folder, root, "texture-package");
+	CharacterImport_Path(path, work, "original/packs");
+	SDL_CreateDirectory(work);
+	SDL_CreateDirectory(path);
+	CharacterImport_Path(path, work, "patched/packs");
+	SDL_CreateDirectory(path);
+	static unsigned char vrm[4096], model[4096];
+	const unsigned int retailRects[1][4] = {{896, 0, 4, 4}};
+	const unsigned int patchedRects[3][4] = {{896, 0, 4, 4}, {128, 0, 8, 16}, {0, PALETTE_Y, 16, 1}};
+	CharacterImport_Path(path, work, "original/packs/shared.vrm");
+	CtrTest_WriteFile(path, vrm, TextureFixture_Vrm(vrm, retailRects, 1));
+	CharacterImport_Path(path, work, "patched/packs/shared.vrm");
+	CtrTest_WriteFile(path, vrm, TextureFixture_Vrm(vrm, patchedRects, 3));
+	const unsigned int clut = PALETTE_Y << 6;
+	const struct TextureFixtureLayout layouts[LAYOUTS] = {
+		{{0, 31, 0, 31}, {0, 0, 7, 7}, PAGE, clut},
+		{{16, 31, 16, 31}, {8, 8, 15, 15}, PAGE, clut | 0},
+		{{0, 3, 0, 3}, {0, 0, 3, 3}, 5, clut}, /* reads texels no file has: left alone */
+	};
+	char models[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterImport_Path(models, folder, "models");
+	SDL_CreateDirectory(folder);
+	SDL_CreateDirectory(models);
+	CharacterImport_Path(path, models, "hi.ctr");
+	CtrTest_WriteFile(path, model, TextureFixture_Model(model, layouts, LAYOUTS));
+	SDL_AtomicInt cancel = {0};
+	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_AddFolder(batch, work, folder, "texcar", &cancel) == LNG_RESULT_OK &&
+	               NativeCharacterImport_CollectTextures(batch, work, &cancel) == LNG_RESULT_OK,
+	               "a character whose layouts read texels the patch added is repacked");
+	const struct NativeCharacterImportCandidate *candidate = NativeCharacterImport_Get(batch, 0);
+	const char *hi = candidate != NULL ? NativeCharacterLibrary_ModelPath(&candidate->metadata, NATIVE_CHARACTER_MODEL_HI) : NULL;
+	size_t size = 0;
+	unsigned char *packed = hi != NULL ? SDL_LoadFile(hi, &size) : NULL;
+	char bundle[NATIVE_CHARACTER_PATH_BYTES];
+	SDL_PathInfo info;
+	CTR_TEST_CHECK(candidate != NULL && packed != NULL && CharacterImport_Path(bundle, candidate->metadata.directory, NATIVE_CHARACTER_TEXTURES_FILE) &&
+	               SDL_GetPathInfo(bundle, &info) && NativeCharacterModel_Validate(packed, size),
+	               "the package holds its textures and a model that still validates");
+	uint32_t offsets[LAYOUTS];
+	CTR_TEST_CHECK(packed != NULL && NativeCharacterModel_TextureLayouts(packed, size, offsets, LAYOUTS) == LAYOUTS &&
+	               (packed[offsets[0] + 7] & 0x10) != 0 && (packed[offsets[1] + 7] & 0x10) != 0 && (packed[offsets[2] + 7] & 0x10) == 0 &&
+	               packed[offsets[2] + 6] == 5,
+	               "resolved layouts name local pages and the unresolved one is untouched");
+	memset(s_textureVram, 0, sizeof(s_textureVram));
+	NativeCharacterTextures_Reset();
+	unsigned char *first = packed != NULL ? memcpy(malloc(size), packed, size) : NULL;
+	enum NativeCharacterTexturesBind bound = first != NULL ? NativeCharacterTextures_Bind(hi, first, size, TextureFixture_Upload) : NATIVE_CHARACTER_TEXTURES_FAILED;
+	CTR_TEST_CHECK(bound == NATIVE_CHARACTER_TEXTURES_BOUND && s_textureUploads > 0, "binding uploads the textures");
+	/* The source image, to compare every texel's colour. */
+	static uint16_t source[1024 * 1024];
+	for (unsigned int i = 0; i < 3; i++)
+	{
+		for (unsigned int row = 0; row < patchedRects[i][3]; row++)
+		{
+			for (unsigned int column = 0; column < patchedRects[i][2]; column++)
+			{
+				unsigned int x = patchedRects[i][0] + column, y = patchedRects[i][1] + row;
+				source[(size_t)y * 1024 + x] = (uint16_t)(0x8000 | ((x * 0x111 + y * 0x1357) & 0x7fff));
+			}
+		}
+	}
+	bool same = first != NULL && bound == NATIVE_CHARACTER_TEXTURES_BOUND;
+	for (int l = 0; same && l < 2; l++)
+	{
+		const unsigned char *layout = first + offsets[l];
+		unsigned int page = layout[6] | layout[7] << 8, newClut = layout[2] | layout[3] << 8;
+		same = (page & 0x800) != 0 && (page & 0x1000) == 0 && (newClut >> 6) >= 768 && (newClut & 63) >= 60;
+		/* Every vertex moved by the same offset, and every texel between them keeps its colour. */
+		int du = (int)TextureFixture_Corner(layout, 0, false) - layouts[l].u[0], dv = (int)TextureFixture_Corner(layout, 0, true) - layouts[l].v[0];
+		for (int corner = 1; corner < 4; corner++)
+		{
+			same = same && (int)TextureFixture_Corner(layout, corner, false) - layouts[l].u[corner] == du &&
+			       (int)TextureFixture_Corner(layout, corner, true) - layouts[l].v[corner] == dv;
+		}
+		unsigned int minU = layouts[l].u[0], maxU = layouts[l].u[1], minV = layouts[l].v[0], maxV = layouts[l].v[2];
+		for (unsigned int u = minU; same && u <= maxU; u++)
+		{
+			for (unsigned int v = minV; same && v <= maxV; v++)
+			{
+				same = TextureFixture_Color(s_textureVram, page, newClut, (unsigned int)((int)u + du), (unsigned int)((int)v + dv)) ==
+				       TextureFixture_Color(source, PAGE, clut, u, v);
+			}
+		}
+	}
+	CTR_TEST_CHECK(same, "after binding, the corners of each layout read the colours the patch gave them");
+	int uploads = s_textureUploads;
+	unsigned char *second = packed != NULL ? memcpy(malloc(size), packed, size) : NULL;
+	CTR_TEST_CHECK(second != NULL && NativeCharacterTextures_Bind(hi, second, size, TextureFixture_Upload) == NATIVE_CHARACTER_TEXTURES_BOUND &&
+	               s_textureUploads == uploads && memcmp(first + offsets[0], second + offsets[0], 12) == 0,
+	               "another model of the same package shares its pages and palettes");
+	NativeCharacterTextures_Release(hi);
+	NativeCharacterTextures_Release(hi);
+	bool freed = true;
+	for (size_t i = 0; i < SDL_arraysize(s_pageUsed); i++) { freed &= !s_pageUsed[i]; }
+	for (size_t i = 0; i < SDL_arraysize(s_paletteUsed); i++) { freed &= !s_paletteUsed[i]; }
+	CTR_TEST_CHECK(freed, "the last release gives the pages and palettes back");
+	free(first);
+	free(second);
+	SDL_free(packed);
+	NativeCharacterImport_Destroy(batch);
+}
+
+/* A racer model the patch leaves alone is still a custom character when its layouts read
+   other texels, and a patch that appends no entries has no appended racers. */
+static void CharacterImportTest_Retextured(const char *root)
+{
+	CTR_TEST_SECTION("retail models drawn with other textures");
+	enum { PALETTE_Y = 300, PAGE = 2, LAYOUTS = 2, CHANGED_WORD = 44 };
+	char work[NATIVE_CHARACTER_PATH_BYTES], path[NATIVE_CHARACTER_PATH_BYTES];
+	CharacterImport_Path(work, root, "retexture-work");
+	SDL_CreateDirectory(work);
+	CharacterImportFixture_WriteRetail(work);
+	static unsigned char model[4096], vrm[4096], changed[4096];
+	const struct TextureFixtureLayout layouts[LAYOUTS] = {
+		{{0, 3, 0, 3}, {0, 0, 3, 3}, PAGE, PALETTE_Y << 6},
+		{{4, 7, 4, 7}, {0, 0, 3, 3}, PAGE, PALETTE_Y << 6},
+	};
+	const unsigned int rects[2][4] = {{128, 0, 8, 16}, {0, PALETTE_Y, 16, 1}};
+	size_t modelSize = TextureFixture_Model(model, layouts, LAYOUTS);
+	size_t vrmSize = TextureFixture_Vrm(vrm, rects, 2);
+	memcpy(changed, vrm, vrmSize);
+	changed[CHANGED_WORD] ^= 1;
+	const char *sides[2] = {"original", "patched"};
+	for (int side = 0; side < 2; side++)
+	{
+		char relative[160];
+		SDL_snprintf(relative, sizeof(relative), "%s/packs", sides[side]);
+		CharacterImport_Path(path, work, relative);
+		SDL_CreateDirectory(path);
+		SDL_snprintf(relative, sizeof(relative), "%s/models/racers/hi/crash.ctr", sides[side]);
+		CharacterImport_Path(path, work, relative);
+		CtrTest_WriteFile(path, model, modelSize);
+		SDL_snprintf(relative, sizeof(relative), "%s/packs/shared.vrm", sides[side]);
+		CharacterImport_Path(path, work, relative);
+		CtrTest_WriteFile(path, side == 1 ? changed : vrm, vrmSize);
+	}
+	SDL_AtomicInt cancel = {0};
+	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
+	const struct NativeCharacterImportCandidate *candidate = NULL;
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(batch, work, "Retextured", &cancel) == LNG_RESULT_OK &&
+	               NativeCharacterImport_Count(batch) == 1 && (candidate = NativeCharacterImport_Get(batch, 0)) != NULL &&
+	               strcmp(candidate->metadata.base, "crash") == 0 &&
+	               strstr(candidate->metadata.models[NATIVE_CHARACTER_MODEL_HI], "/models/hi.ctr") != NULL,
+	               "a model equal to retail is imported when its texels changed");
+	NativeCharacterImport_Destroy(batch);
+	CharacterImport_Path(path, work, "patched/packs/shared.vrm");
+	CtrTest_WriteFile(path, vrm, vrmSize);
+	batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverRetailSlots(batch, work, "Retextured", &cancel) == LNG_RESULT_OK &&
+	               NativeCharacterImport_Count(batch) == 0, "a model equal to retail with the same texels is not");
+	NativeCharacterImport_Destroy(batch);
+	batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverAppendedEntries(batch, work, &cancel) == LNG_RESULT_OK &&
+	               NativeCharacterImport_Count(batch) == 0, "a patch that appends no entries adds no appended racers");
+	NativeCharacterImport_Destroy(batch);
+}
+
 int main(void)
 {
 	/* Shared disc reader: the content patch job extracts BIGFILE, this suite does not. */
@@ -442,6 +863,10 @@ int main(void)
 	CharacterImportTest_RetailModels(root);
 	CharacterImportTest_CharacterResources(root);
 	CharacterImportTest_Folder(root);
+	CharacterImportTest_Appended(root);
+	CharacterImportTest_Skins(root);
+	CharacterImportTest_Textures(root);
+	CharacterImportTest_Retextured(root);
 	NativeExternalFile_RemoveTree(root);
 	CtrTestScratch_Remove("test-character-import", NULL);
 	return CtrTest_Summary();

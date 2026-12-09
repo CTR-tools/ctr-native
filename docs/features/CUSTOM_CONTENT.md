@@ -65,6 +65,8 @@ content added by this import is removed where possible.
   .NET installation on Windows and the free disk space.
 - **Nothing is found, or only part of the patch:** the patch may change assets the
   importer does not recognize, such as code, arenas or composite model packs, or
-  load its tracks through its own code instead of the retail track slots.
+  load its content through its own code instead of the retail slots. Tracks and characters added
+  as extra disc entries are found as well.
+  The game says so when a patch adds entries but nothing could be imported.
 - **An item cannot be installed:** content with the same directory or identity is
   already installed. Delete it from **Manage** first.
