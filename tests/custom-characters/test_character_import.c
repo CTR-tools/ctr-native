@@ -493,6 +493,26 @@ static void CharacterImportTest_Skins(const char *root)
 	               NativeCharacterImport_Get(batch, 0)->metadata.iconPixels[0] == '\0' &&
 	               NativeCharacterImport_Get(batch, 1)->metadata.iconPixels[0] != '\0',
 	               "a portrait goes to the skin at its position");
+	const struct NativeCharacterImportCandidate *first = NativeCharacterImport_Get(batch, 0);
+	const char *folderName = first != NULL ? strrchr(first->metadata.directory, '/') : NULL;
+	CTR_TEST_CHECK(folderName != NULL && strncmp(folderName + 1, "polarbot-", 9) == 0 && strlen(folderName + 1) == 9 + 16,
+	               "an appended character's folder carries the hash of its models");
+	NativeCharacterImport_Destroy(batch);
+
+	CharacterImport_Path(work, root, "limit-work");
+	CharacterImport_Path(path, work, "appended-models");
+	SDL_CreateDirectory(work);
+	SDL_CreateDirectory(path);
+	CharacterImportFixture_WriteRetail(work);
+	for (int i = 0; i < 105; i++)
+	{
+		char file[32];
+		SDL_snprintf(file, sizeof(file), "%04d.ctr", 700 + i);
+		CharacterImportTest_WriteAppended(work, file, "bulk", "bulk_hi", (unsigned char)(0x50 + i));
+	}
+	batch = NativeCharacterImport_Create(TestRetailSource);
+	CTR_TEST_CHECK(NativeCharacterImport_DiscoverAppendedEntries(batch, work, &cancel) == LNG_RESULT_OK && NativeCharacterImport_Count(batch) > 1 && NativeCharacterImport_Count(batch) <= 100,
+	               "models past the limit are left out without failing the import");
 	NativeCharacterImport_Destroy(batch);
 }
 

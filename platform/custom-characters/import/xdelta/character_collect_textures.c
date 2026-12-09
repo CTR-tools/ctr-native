@@ -701,13 +701,7 @@ static bool TextureSources_StageIcon(struct CharacterImportItem *item, const str
 	    !TextureSet_Record(set, index * TEXTURE_ICON_RECORDS + 1, paletteRect, &palette) ||
 	    pixelRect[2] != NATIVE_CHARACTER_ICON_WIDTH / TEXTURE_TEXELS_PER_WORD || pixelRect[3] != NATIVE_CHARACTER_ICON_HEIGHT ||
 	    paletteRect[2] != CHARACTER_IMPORT_PALETTE_BYTES / 2 || paletteRect[3] != 1) { return false; }
-	struct NativeCharacterMetadata *entry = &item->candidate.metadata;
-	char directory[NATIVE_CHARACTER_PATH_BYTES];
-	return CharacterImport_Path(directory, entry->directory, "icon") && SDL_CreateDirectory(directory) &&
-	       CharacterImport_Path(entry->iconPixels, directory, "pixels.bin") && CharacterImport_Path(entry->iconClut, directory, "palette.bin") &&
-	       CharacterImport_Write(entry->iconPixels, NULL, 0, pixels, CHARACTER_IMPORT_ICON_BYTES) &&
-	       CharacterImport_Write(entry->iconClut, NULL, 0, palette, CHARACTER_IMPORT_PALETTE_BYTES) &&
-	       NativeCharacterLibrary_WriteImportManifest(entry);
+	return CharacterResource_WriteIcon(&item->candidate.metadata, pixels, palette);
 }
 
 enum ExpandedLngString NativeCharacterImport_CollectTextures(struct NativeCharacterImport *batch, const char *work, SDL_AtomicInt *cancel)
@@ -718,7 +712,8 @@ enum ExpandedLngString NativeCharacterImport_CollectTextures(struct NativeCharac
 	for (size_t i = 0; i < batch->count && !SDL_GetAtomicInt(cancel); i++)
 	{
 		struct CharacterImportItem *item = &batch->items[i];
-		if (item->appended) { TextureSources_StageIcon(item, &sources); }
+		/* A portrait an earlier step staged stays. */
+		if (item->appended && item->candidate.metadata.iconPixels[0] == '\0') { TextureSources_StageIcon(item, &sources); }
 		TexturePlan_Pack(&item->candidate.metadata, &sources, item->appended ? item->entry : TEXTURE_NO_ENTRY);
 	}
 	TextureSources_Free(&sources);

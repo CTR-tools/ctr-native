@@ -5,7 +5,7 @@
 /* Racer models of appended BIGFILE entries: a model's draw header names its detail,
    as "crash_hi", "crash_med" and "crash_low" do in retail. Podium and other models
    have another suffix and are not racing roles. */
-enum { APPENDED_MODEL_LIMIT = 64, APPENDED_MODEL_MAX_BYTES = 16 * 1024 * 1024 };
+enum { APPENDED_MODEL_LIMIT = 100, APPENDED_MODEL_MAX_BYTES = 16 * 1024 * 1024 };
 
 struct CharacterAppendedModel
 {
@@ -44,7 +44,9 @@ static SDL_EnumerationResult SDLCALL CharacterAppended_Visit(void *context, cons
 	struct CharacterAppendedFiles *files = context;
 	const char *extension = strrchr(file, '.');
 	if (extension == NULL || SDL_strcasecmp(extension, ".ctr") != 0) { return SDL_ENUM_CONTINUE; }
-	if (files->count == APPENDED_MODEL_LIMIT || !CharacterImport_Path(files->models[files->count].path, directory, file)) { return SDL_ENUM_FAILURE; }
+	/* Models past the limit are not read; the characters before them still import. */
+	if (files->count == APPENDED_MODEL_LIMIT) { return SDL_ENUM_SUCCESS; }
+	if (!CharacterImport_Path(files->models[files->count].path, directory, file)) { return SDL_ENUM_FAILURE; }
 	files->models[files->count].grouped = false;
 	files->models[files->count].entry = (unsigned int)SDL_strtoul(file, NULL, 10);
 	files->count++;
@@ -197,6 +199,26 @@ static bool CharacterAppended_StageGroup(struct CharacterAppendedFiles *files, s
 	return true;
 }
 
+/* The staging and library folder of a group: its key and the hash of its staged models, so
+   characters of another patch that share a model name do not collide. */
+static bool CharacterAppended_Directory(char *out, size_t capacity, const char *key, const char *folder, SDL_AtomicInt *cancel)
+{
+	uint64_t hash = CHARACTER_IMPORT_HASH_SEED;
+	char models[NATIVE_CHARACTER_PATH_BYTES], path[NATIVE_CHARACTER_PATH_BYTES];
+	if (!CharacterImport_Path(models, folder, "models")) { return false; }
+	for (int detail = 0; detail <= NATIVE_CHARACTER_RACER_DETAILS; detail++)
+	{
+		char file[32];
+		SDL_PathInfo info;
+		SDL_snprintf(file, sizeof(file), "%s", detail < NATIVE_CHARACTER_RACER_DETAILS ? NativeCharacterLibrary_ModelKey(detail) : CHARACTER_IMPORT_PODIUM_FILE);
+		if (detail < NATIVE_CHARACTER_RACER_DETAILS) { SDL_strlcat(file, ".ctr", sizeof(file)); }
+		if (!CharacterImport_Path(path, models, file) || !SDL_GetPathInfo(path, &info)) { continue; }
+		/* Comparing a model with itself hashes its bytes. */
+		if (CharacterImport_Compare(path, path, &hash, cancel) < 0) { return false; }
+	}
+	return SDL_snprintf(out, capacity, "%s-%016llx", key, (unsigned long long)hash) < (int)capacity;
+}
+
 enum ExpandedLngString NativeCharacterImport_DiscoverAppendedEntries(struct NativeCharacterImport *batch,
     const char *work, SDL_AtomicInt *cancel)
 {
@@ -222,6 +244,7 @@ enum ExpandedLngString NativeCharacterImport_DiscoverAppendedEntries(struct Nati
 		/* Several variants of a name are told apart by their order. */
 		int variant = CharacterAppended_Variant(files, i);
 		char label[NATIVE_CHARACTER_MODEL_NAME_BYTES + 16], key[NATIVE_CHARACTER_TEXT_BYTES - 32], folder[NATIVE_CHARACTER_PATH_BYTES];
+		char directory[NATIVE_CHARACTER_TEXT_BYTES];
 		SDL_snprintf(label, sizeof(label), variant > 1 ? "%s %d" : "%s", model->name, variant);
 		CharacterImport_Key(key, sizeof(key), label);
 		int entry = CharacterAppended_GroupEntry(files, i), voiceSlot = CharacterAppended_PodiumSlot(files, i);
@@ -233,7 +256,9 @@ enum ExpandedLngString NativeCharacterImport_DiscoverAppendedEntries(struct Nati
 		else
 		{
 			size_t added = batch->count;
-			error = CharacterFolder_AddPackage(batch, work, folder, label, CharacterAppended_GuessBase(batch, model->name), cancel);
+			error = CharacterAppended_Directory(directory, sizeof(directory), key, folder, cancel) ?
+			        CharacterFolder_AddPackage(batch, work, folder, label, directory, CharacterAppended_GuessBase(batch, model->name), cancel) :
+			        LNG_EXPANDED_IMPORT_INVALID_FILES;
 			if (batch->count > added)
 			{
 				batch->items[added].appended = true;

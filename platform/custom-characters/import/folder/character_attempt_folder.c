@@ -187,14 +187,15 @@ static enum ExpandedLngString CharacterFolder_DefaultPackage(const struct Native
 	return NativeCharacterLibrary_WriteImportManifest(metadata) ? LNG_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
 }
 
-/* Stages the package at source as a candidate; a package without character.ini
-   starts from the retail racer in baseSlot. */
+/* Stages the package at source as a candidate in the staging folder `directory`, which
+   becomes its library folder; a package without character.ini starts from the retail
+   racer in baseSlot. */
 static enum ExpandedLngString CharacterFolder_AddPackage(struct NativeCharacterImport *batch,
-    const char *work, const char *source, const char *name, int baseSlot, SDL_AtomicInt *cancel)
+    const char *work, const char *source, const char *name, const char *directory, int baseSlot, SDL_AtomicInt *cancel)
 {
 	if (batch == NULL || batch->count >= batch->capacity) { return LNG_EXPANDED_PATCH_READ_PREPARED_FAILED; }
 	char prepared[NATIVE_CHARACTER_PATH_BYTES], staged[NATIVE_CHARACTER_PATH_BYTES];
-	if (!CharacterImport_Path(prepared, work, "characters") || !CharacterImport_Path(staged, prepared, name))
+	if (!CharacterImport_Path(prepared, work, "characters") || !CharacterImport_Path(staged, prepared, directory))
 	{
 		return LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
 	}
@@ -225,7 +226,7 @@ static enum ExpandedLngString CharacterFolder_AddPackage(struct NativeCharacterI
 enum ExpandedLngString NativeCharacterImport_AddFolder(struct NativeCharacterImport *batch,
     const char *work, const char *source, const char *name, SDL_AtomicInt *cancel)
 {
-	return CharacterFolder_AddPackage(batch, work, source, name, 0, cancel);
+	return CharacterFolder_AddPackage(batch, work, source, name, name, 0, cancel);
 }
 
 #endif
