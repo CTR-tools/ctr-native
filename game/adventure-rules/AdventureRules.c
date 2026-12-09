@@ -156,12 +156,15 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
 	{
 		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL, -1), ADV_REWARD_KIND_KEY, hub);
-		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_CRYSTAL_ARENA, hub, ADV_RULES_ARENA_PORTAL, source->arenaLevels[hub]),
-		                         ADV_REWARD_KIND_TOKEN, ADV_RULES_TOKEN_COLOR_COUNT - 1);
+		struct AdventureEvent *arena = AdventureRules_Add(rules, ADV_EVENT_CRYSTAL_ARENA, hub, ADV_RULES_ARENA_PORTAL, source->arenaLevels[hub]);
+		AdventureRules_SetSingle(arena, ADV_REWARD_KIND_TOKEN, ADV_RULES_TOKEN_COLOR_COUNT - 1);
+		AdventureRules_BindPad(rules, arena, source->arenaLevels[hub]);
 	}
 	for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
 	{
-		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup, -1), ADV_REWARD_KIND_GEM, cup);
+		struct AdventureEvent *gemCup = AdventureRules_Add(rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup, -1);
+		AdventureRules_SetSingle(gemCup, ADV_REWARD_KIND_GEM, cup);
+		AdventureRules_BindPad(rules, gemCup, ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + cup);
 	}
 	// Oxide's first race sits at Gem Stone Valley; the final challenge follows it.
 	AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL, -1), ADV_REWARD_KIND_FINALE, 0);
@@ -199,9 +202,22 @@ int AdventureRules_FindEvent(const struct AdventureRules *rules, int kind, int h
 	return rules->lookup[kind][hub][portal];
 }
 
+bool AdventureRules_UnlockClause(const struct AdventureRequirement *requirement, struct AdventureClause *unlock)
+{
+	for (int i = requirement->clauseCount - 1; i >= 0; i--)
+	{
+		if (requirement->clauses[i].counter != ADV_COUNTER_EVENT_WON)
+		{
+			*unlock = requirement->clauses[i];
+			return true;
+		}
+	}
+	return false;
+}
+
 int AdventureRules_FindEventByPad(const struct AdventureRules *rules, int kind, int pad)
 {
-	if (kind < 0 || kind >= ADV_EVENT_KIND_COUNT || pad < 0 || pad >= ADV_REWARD_RELIC_TRACK_COUNT)
+	if (kind < 0 || kind >= ADV_EVENT_KIND_COUNT || pad < 0 || pad >= ADV_RULES_PAD_COUNT)
 	{
 		return -1;
 	}

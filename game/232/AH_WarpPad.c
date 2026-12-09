@@ -860,6 +860,21 @@ void AH_WarpPad_ThDestroy(struct Thread *t)
 	}
 }
 
+static s32 AH_WarpPad_UnlockModel(int counter)
+{
+	switch (counter)
+	{
+	case ADV_COUNTER_TROPHIES:
+	case ADV_COUNTER_HUB_TROPHIES: return STATIC_TROPHY;
+	case ADV_COUNTER_RELICS: return STATIC_RELIC;
+	case ADV_COUNTER_GEMS: return STATIC_GEM;
+	case ADV_COUNTER_TOKENS:
+	case ADV_COUNTER_TOKEN_COLOR: return STATIC_TOKEN;
+	case ADV_COUNTER_KEYS:
+	default: return STATIC_KEY;
+	}
+}
+
 void AH_WarpPad_LInB(struct Instance *inst)
 {
 	s32 i;
@@ -919,81 +934,16 @@ void AH_WarpPad_LInB(struct Instance *inst)
 		warppadObj->levelID += (s16)((u8)inst->name[nameIndex] - '0');
 	}
 
-	// Trophy Track
-	if (warppadObj->levelID < AH_WP_ID_SLIDE_COLISEUM)
 	{
-		// if trophy owned
-		if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, warppadObj->levelID + ADV_REWARD_FIRST_TROPHY))
+		struct AdventureUnlockProgress unlock;
+		if (AdventureSession_UnlockProgress(warppadObj->levelID, &unlock))
 		{
-			// keys needed to unlock track again
-			unlockItem_modelID = STATIC_KEY;
-			unlockItem_numOwned = GAME_TRACKER->currAdvProfile.numKeys;
-			unlockItem_numNeeded = AH_HUB_REQUIRED_KEYS[AH_LEVEL_METADATA[warppadObj->levelID].hubID];
-		}
-
-		// if trophy not owned
-		else
-		{
-			// number trophies needed to open
-			unlockItem_modelID = STATIC_TROPHY;
-			unlockItem_numOwned = GAME_TRACKER->currAdvProfile.numTrophies;
+			unlockItem_modelID = AH_WarpPad_UnlockModel(unlock.counter);
+			unlockItem_numOwned = unlock.owned;
+			unlockItem_numNeeded = unlock.needed;
 		}
 	}
 
-	// Slide Col
-	else if (warppadObj->levelID == AH_WP_ID_SLIDE_COLISEUM)
-	{
-		// number relics needed to open
-		unlockItem_modelID = STATIC_RELIC;
-		unlockItem_numOwned = GAME_TRACKER->currAdvProfile.numRelics;
-	}
-
-	// Turbo Track
-	else if (warppadObj->levelID == AH_WP_ID_TURBO_TRACK)
-	{
-		// number gems needed to open
-		unlockItem_modelID = STATIC_GEM;
-
-		// count number of gems owned
-		for (i = 0; i < AH_WP_GEM_CUP_COUNT; i++)
-		{
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_GEM + i))
-			{
-				unlockItem_numOwned++;
-			}
-		}
-	}
-
-	// battle maps
-	else if (AH_WarpPad_IsBattleTrack(warppadObj->levelID))
-	{
-		unlockItem_modelID = STATIC_KEY;
-		unlockItem_numOwned = GAME_TRACKER->currAdvProfile.numKeys;
-	}
-
-	// gem cups
-	else if (((u16)(warppadObj->levelID - AH_WP_ID_FIRST_GEM_CUP)) < AH_WP_GEM_CUP_COUNT)
-	{
-		const u8 *arrTokenCount;
-		// number tokens needed to open
-		unlockItem_modelID = STATIC_TOKEN;
-
-		// NOTE(aalhendi): The five color counts follow total. Read through the
-		// owning struct's bytes instead of indexing past its scalar red member.
-		arrTokenCount = (const u8 *)&GAME_TRACKER->currAdvProfile.numCtrTokens;
-		unlockItem_numOwned = (s32)CTR_ReadU32AlignedLE(arrTokenCount + sizeof(s32) + (s16)(warppadObj->levelID - AH_WP_ID_FIRST_GEM_CUP) * sizeof(s32));
-	}
-
-
-	if (unlockItem_numNeeded < 0)
-	{
-		if (unlockItem_modelID == STATIC_TOKEN)
-			unlockItem_numNeeded = 4;
-		else if (unlockItem_modelID == STATIC_GEM)
-			unlockItem_numNeeded = 5;
-		else
-			unlockItem_numNeeded = AH_LEVEL_METADATA[warppadObj->levelID].numTrophiesToOpen;
-	}
 	if (!g_config.unlockAllPortals && unlockItem_numOwned < unlockItem_numNeeded)
 	{
 		// NOTE(aalhendi): Pool objects are not zeroed. Each visual path initializes

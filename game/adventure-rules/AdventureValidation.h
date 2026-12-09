@@ -40,6 +40,9 @@ struct AdventureValidation
 void AdventureValidation_Run(const struct AdventureRules *rules, const struct AdventureProgress *start,
                              struct AdventureValidation *result);
 
+// How much of a clause's counter the progress holds.
+int AdventureValidation_ClauseHave(const struct AdventureProgress *progress, const struct AdventureClause *clause);
+
 // Whether the event's own requirement holds against the given progress.
 bool AdventureValidation_RequirementMet(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event);
 

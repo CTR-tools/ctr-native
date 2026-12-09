@@ -42,6 +42,33 @@ static int LegacyKeysHeld(const u32 *rewards)
 	return keys;
 }
 
+static int LegacyCount(const u32 *rewards, int firstBit, int count)
+{
+	int owned = 0;
+	for (int i = 0; i < count; i++)
+	{
+		owned += CHECK_ADV_BIT(rewards, firstBit + i);
+	}
+	return owned;
+}
+
+static int LegacyTokensOfColor(const u32 *rewards, const struct RetailFixture *retail, int color)
+{
+	int owned = color == ADV_RULES_TOKEN_COLOR_COUNT - 1 ? LegacyCount(rewards, ADV_REWARD_FIRST_PURPLE_TOKEN, ADV_REWARD_HUB_COUNT) : 0;
+	for (int level = 0; level < ADV_REWARD_RACE_TRACK_COUNT; level++)
+	{
+		owned += retail->colors[level] == color && CHECK_ADV_BIT(rewards, ADV_REWARD_FIRST_CTR_TOKEN + level);
+	}
+	return owned;
+}
+
+static bool UnlockMatches(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event, int counter, int owned, int needed)
+{
+	struct AdventureClause unlock;
+	return event >= 0 && AdventureRules_UnlockClause(&rules->eventRequirement[event], &unlock) && unlock.counter == counter && unlock.amount == needed &&
+	       AdventureValidation_ClauseHave(progress, &unlock) == owned;
+}
+
 static uint32_t s_seed = 0x2545f491u;
 
 static uint32_t NextRandom(void)
@@ -125,6 +152,52 @@ int main(void)
 			}
 		}
 	}
+	CTR_TEST_SECTION("Warp pad unlock parity");
+	int unlockMismatches = 0;
+	for (int round = 0; round < 2000; round++)
+	{
+		u32 rewards[6] = {0};
+		uint32_t density = 1 + NextRandom() % 15;
+		for (int bit = 0; bit < 6 * 32; bit++)
+		{
+			if (NextRandom() % 16 < density)
+			{
+				UNLOCK_ADV_BIT(rewards, bit);
+			}
+		}
+		struct AdventureProgress progress;
+		AdventureRetailBits_ReadProgress(rewards, &rules, &progress);
+		int keys = LegacyCount(rewards, ADV_REWARD_FIRST_BOSS_KEY, ADV_REWARD_BOSS_KEY_COUNT);
+		for (int slot = 0; slot < ADV_REWARD_RACE_TRACK_COUNT; slot++)
+		{
+			int level = retail.hubTracks[slot];
+			int hubID = ADV_HUB_N_SANITY_BEACH + slot / ADV_RULES_HUB_PORTAL_COUNT;
+			bool won = CHECK_ADV_BIT(rewards, level + ADV_REWARD_FIRST_TROPHY);
+			int event = AdventureProgress_PadUnlockEvent(&progress, &rules, level);
+			unlockMismatches += !(won ? UnlockMatches(&rules, &progress, event, ADV_COUNTER_KEYS, keys, retail.keysNeeded[hubID])
+			                        : UnlockMatches(&rules, &progress, event, ADV_COUNTER_TROPHIES,
+			                                      LegacyCount(rewards, ADV_REWARD_FIRST_TROPHY, ADV_REWARD_TROPHY_TRACK_COUNT),
+			                                      retail.trophiesToOpen[level]));
+		}
+		unlockMismatches += !UnlockMatches(&rules, &progress, AdventureProgress_PadUnlockEvent(&progress, &rules, SLIDE_COLISEUM),
+		                               ADV_COUNTER_RELICS, LegacyCount(rewards, ADV_REWARD_FIRST_SAPPHIRE_RELIC, ADV_REWARD_RELIC_TRACK_COUNT),
+		                               retail.trophiesToOpen[SLIDE_COLISEUM]);
+		unlockMismatches += !UnlockMatches(&rules, &progress, AdventureProgress_PadUnlockEvent(&progress, &rules, TURBO_TRACK), ADV_COUNTER_GEMS,
+		                               LegacyCount(rewards, ADV_REWARD_FIRST_GEM, ADV_REWARD_GEM_COUNT), ADV_REWARD_GEM_COUNT);
+		for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
+		{
+			int arena = retail.source.arenaLevels[hub];
+			unlockMismatches += !UnlockMatches(&rules, &progress, AdventureProgress_PadUnlockEvent(&progress, &rules, arena), ADV_COUNTER_KEYS,
+			                               keys, retail.trophiesToOpen[arena]);
+		}
+		for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
+		{
+			int event = AdventureProgress_PadUnlockEvent(&progress, &rules, ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + cup);
+			unlockMismatches += !UnlockMatches(&rules, &progress, event, ADV_COUNTER_TOKEN_COLOR, LegacyTokensOfColor(rewards, &retail, cup),
+			                               ADV_RULES_CUP_TOKENS_NEEDED);
+		}
+	}
+	CTR_TEST_CHECK_EQ(unlockMismatches, 0, "every pad advertises the item, amount held and amount needed the legacy code computed");
 	CTR_TEST_CHECK_EQ(padMismatches, 0, "the token and relic selection and the stay-on-pad rule match the legacy checks");
 	CTR_TEST_CHECK(selectionCases > 1000, "the random saves exercise won trophies");
 	CTR_TEST_CHECK(openCases > 100, "the random saves exercise open garages");

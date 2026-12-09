@@ -29,6 +29,8 @@ enum
 	ADV_RULES_ARENA_PORTAL = ADV_RULES_HUB_PORTAL_COUNT + 1,
 	ADV_RULES_RELIC_ONLY_SLIDE = 0,
 	ADV_RULES_RELIC_ONLY_TURBO = 1,
+	// Pads are numbered after the race and battle levels, and the cups after them.
+	ADV_RULES_PAD_COUNT = ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + ADV_REWARD_GEM_COUNT,
 	// Retail per-level tables are indexed by the race and battle levels, which precede the hubs.
 	ADV_RULES_RETAIL_LEVEL_COUNT = GEM_STONE_VALLEY,
 	ADV_RULES_MAX_CLAUSES = 4,
@@ -125,7 +127,7 @@ struct AdventureEvent
 	bool enabled;
 	int8_t hub;
 	int8_t portal;
-	// The physical pad's retail number (warppad#NN) for race portals, else -1. It stays
+	// The physical pad's retail number (warppad#NN) for race, arena and cup portals, else -1. It stays
 	// fixed when the destination changes.
 	int8_t pad;
 	// Stable per-adventure identity of the playable destination (retail level ID for now).
@@ -146,7 +148,7 @@ struct AdventureRules
 	// Event index by kind, hub and portal; -1 where no event sits.
 	int8_t lookup[ADV_EVENT_KIND_COUNT][ADV_RULES_HUB_LOOKUP_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
 	// Event index by kind and physical pad number.
-	int8_t padLookup[ADV_EVENT_KIND_COUNT][ADV_REWARD_RELIC_TRACK_COUNT];
+	int8_t padLookup[ADV_EVENT_KIND_COUNT][ADV_RULES_PAD_COUNT];
 };
 
 // Inputs retail owns outside this module: the four hubs' race tracks in hub and portal
@@ -175,6 +177,10 @@ void AdventureRules_SetEventEnabled(struct AdventureRules *rules, int event, boo
 
 // Returns the event index for a physical portal and kind, or -1.
 int AdventureRules_FindEvent(const struct AdventureRules *rules, int kind, int hub, int portal);
+
+// The clause a pad advertises for a requirement: the last one that is not a won event,
+// so clauses run from prerequisites to the unlock itself. False when there is none.
+bool AdventureRules_UnlockClause(const struct AdventureRequirement *requirement, struct AdventureClause *unlock);
 
 // Returns the event of a kind at the physical pad with this retail number, or -1.
 int AdventureRules_FindEventByPad(const struct AdventureRules *rules, int kind, int pad);

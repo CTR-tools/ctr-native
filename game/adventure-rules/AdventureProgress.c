@@ -111,3 +111,24 @@ const struct AdventureRewardTotals *AdventureProgress_Totals(const struct Advent
 {
 	return &progress->totals;
 }
+
+int AdventureProgress_PadUnlockEvent(const struct AdventureProgress *progress, const struct AdventureRules *rules, int pad)
+{
+	// A pad offers its trophy race first, then the token and relic races that follow it.
+	static const int padKinds[] = {ADV_EVENT_TROPHY_RACE, ADV_EVENT_CTR_CHALLENGE, ADV_EVENT_RELIC_RACE, ADV_EVENT_CRYSTAL_ARENA, ADV_EVENT_GEM_CUP};
+	int last = -1;
+	for (size_t i = 0; i < sizeof(padKinds) / sizeof(padKinds[0]); i++)
+	{
+		int event = AdventureRules_FindEventByPad(rules, padKinds[i], pad);
+		if (event < 0)
+		{
+			continue;
+		}
+		if (!AdventureProgress_IsGranted(progress, event, 0))
+		{
+			return event;
+		}
+		last = event;
+	}
+	return last;
+}

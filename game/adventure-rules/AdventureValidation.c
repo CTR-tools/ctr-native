@@ -14,7 +14,7 @@ static bool AdventureClause_ValidReference(const struct AdventureRules *rules, c
 	}
 }
 
-static int AdventureClause_Have(const struct AdventureProgress *progress, const struct AdventureClause *clause)
+int AdventureValidation_ClauseHave(const struct AdventureProgress *progress, const struct AdventureClause *clause)
 {
 	const struct AdventureRewardTotals *totals = &progress->totals;
 	switch (clause->counter)
@@ -42,7 +42,7 @@ static int AdventureRequirement_FirstUnmet(const struct AdventureRules *rules, c
 		{
 			return -2;
 		}
-		if (AdventureClause_Have(progress, clause) < clause->amount)
+		if (AdventureValidation_ClauseHave(progress, clause) < clause->amount)
 		{
 			return i;
 		}
@@ -110,7 +110,7 @@ static void AdventureValidation_Explain(const struct AdventureRules *rules, cons
 		return;
 	}
 	block->clause = source->clauses[unmet];
-	block->obtainable = AdventureClause_Have(sim, &block->clause);
+	block->obtainable = AdventureValidation_ClauseHave(sim, &block->clause);
 	result->blockCount++;
 	if (result->firstError == ADV_DIAG_NONE)
 	{

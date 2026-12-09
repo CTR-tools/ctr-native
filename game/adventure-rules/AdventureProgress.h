@@ -51,4 +51,8 @@ int AdventureProgress_CompletedCount(const struct AdventureProgress *progress);
 
 const struct AdventureRewardTotals *AdventureProgress_Totals(const struct AdventureProgress *progress);
 
+// The event whose requirement a pad advertises: the first event at the pad that is not
+// won yet, or the last one once all are. -1 for a pad without events.
+int AdventureProgress_PadUnlockEvent(const struct AdventureProgress *progress, const struct AdventureRules *rules, int pad);
+
 #endif

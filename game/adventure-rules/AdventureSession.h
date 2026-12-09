@@ -27,4 +27,15 @@ int AdventureSession_RaceDestination(int pad);
 bool AdventureSession_Met(int event);
 bool AdventureSession_Won(int event);
 
+// What a pad advertises as the thing to collect: the counter, how much is held and how
+// much its current event asks for. False for a pad without events or unlocks.
+struct AdventureUnlockProgress
+{
+	int counter;
+	int owned;
+	int needed;
+};
+
+bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *result);
+
 #endif

@@ -96,3 +96,19 @@ int AdventureSession_RaceDestination(int pad)
 	}
 	return event < 0 ? pad : AdventureSession_Rules()->events[event].level;
 }
+
+bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *result)
+{
+	struct AdventureClause clause;
+	const struct AdventureRules *rules = AdventureSession_Rules();
+	const struct AdventureProgress *progress = AdventureSession_Progress();
+	int event = AdventureProgress_PadUnlockEvent(progress, rules, pad);
+	if (event < 0 || !AdventureRules_UnlockClause(&rules->eventRequirement[event], &clause))
+	{
+		return false;
+	}
+	result->counter = clause.counter;
+	result->needed = clause.amount;
+	result->owned = AdventureValidation_ClauseHave(progress, &clause);
+	return true;
+}
