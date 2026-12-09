@@ -94,6 +94,10 @@ int AdventureSession_RaceDestination(int pad)
 	{
 		event = AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, pad);
 	}
+	if (event < 0)
+	{
+		event = AdventureSession_PadEvent(ADV_EVENT_CRYSTAL_ARENA, pad);
+	}
 	return event < 0 ? pad : AdventureSession_Rules()->events[event].level;
 }
 

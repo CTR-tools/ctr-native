@@ -293,6 +293,19 @@ int main(void)
 	}
 	CTR_TEST_CHECK_EQ(doorMismatches, 0, "doors are found, asked for keys, read and written as the legacy door code did");
 
+	CTR_TEST_SECTION("Arena parity");
+	// The purple token bit offset the warp pad read for each battle track, from the retail table.
+	static const s16 battleOffsets[] = {3, 1, -1, 0, -1, 2, -1};
+	int arenaMismatches = 0;
+	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
+	{
+		int arena = AdventureRules_FindEvent(&rules, ADV_EVENT_CRYSTAL_ARENA, hub, ADV_RULES_ARENA_PORTAL);
+		int pad = rules.events[arena].level;
+		arenaMismatches += AdventureRules_FindEventByPad(&rules, ADV_EVENT_CRYSTAL_ARENA, pad) != arena;
+		arenaMismatches += ADV_REWARD_FIRST_PURPLE_TOKEN + battleOffsets[pad - NITRO_COURT] != AdventureRetailBits_Bit(&rules.events[arena], 0);
+	}
+	CTR_TEST_CHECK_EQ(arenaMismatches, 0, "every arena pad reads the purple token bit the retail table gave");
+
 	CTR_TEST_SECTION("Percent parity");
 	int percentMismatches = 0;
 	for (int round = 0; round < 5000; round++)
