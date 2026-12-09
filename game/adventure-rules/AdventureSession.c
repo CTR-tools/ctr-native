@@ -112,3 +112,44 @@ bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *re
 	result->owned = AdventureValidation_ClauseHave(progress, &clause);
 	return true;
 }
+
+int AdventureSession_FindDoor(int hubLevel, int id)
+{
+	return AdventureRules_FindDoor(AdventureSession_Rules(), AdventureRules_HubOfLevel(hubLevel), id);
+}
+
+bool AdventureSession_DoorOpen(int door)
+{
+	return AdventureProgress_IsDoorOpen(AdventureSession_Progress(), door);
+}
+
+bool AdventureSession_DoorRequirementMet(int door)
+{
+	const struct AdventureRules *rules = AdventureSession_Rules();
+	return door >= 0 && door < ADV_RULES_DOOR_COUNT &&
+	       AdventureValidation_RequirementSatisfied(rules, AdventureSession_Progress(), &rules->doors[door].requirement);
+}
+
+bool AdventureSession_DoorUnlockProgress(int door, struct AdventureUnlockProgress *result)
+{
+	struct AdventureClause clause;
+	const struct AdventureRules *rules = AdventureSession_Rules();
+	if (door < 0 || door >= ADV_RULES_DOOR_COUNT || !AdventureRules_UnlockClause(&rules->doors[door].requirement, &clause))
+	{
+		return false;
+	}
+	result->counter = clause.counter;
+	result->needed = clause.amount;
+	result->owned = AdventureValidation_ClauseHave(AdventureSession_Progress(), &clause);
+	return true;
+}
+
+void AdventureSession_OpenDoor(int door)
+{
+	AdventureRetailBits_OpenDoor(GAME_ADV_PROGRESS.rewards, door);
+}
+
+int AdventureSession_BossEvent(int hubLevel)
+{
+	return AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_BOSS, AdventureRules_HubOfLevel(hubLevel), ADV_RULES_OXIDE_PORTAL);
+}

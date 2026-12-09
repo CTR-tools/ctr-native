@@ -171,5 +171,11 @@ int main(void)
 	rules.events[pad].level = ROO_TUBES;
 	CTR_TEST_CHECK_EQ(AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, CRASH_COVE), pad, "changing the destination keeps the pad's event");
 	CTR_TEST_CHECK_EQ(AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, ROO_TUBES) == pad, 0, "the new destination does not take over another pad's event");
+
+	CTR_TEST_SECTION("Hub levels");
+	CTR_TEST_CHECK_EQ(AdventureRules_HubOfLevel(GEM_STONE_VALLEY), ADV_HUB_GEM_STONE_VALLEY, "Gem Stone Valley is the first hub");
+	CTR_TEST_CHECK_EQ(AdventureRules_HubOfLevel(CITADEL_CITY), ADV_HUB_CITADEL_CITY, "Citadel City is the last hub");
+	CTR_TEST_CHECK_EQ(AdventureRules_HubOfLevel(CRASH_COVE), -1, "a race track is not a hub");
+	CTR_TEST_CHECK_EQ(AdventureRules_HubOfLevel(CITADEL_CITY + 1), -1, "a level past the hubs is not a hub");
 	return CtrTest_Summary();
 }

@@ -24,6 +24,12 @@ enum
 	ADV_RULES_MAX_EVENTS = ADV_REWARD_RELIC_TRACK_COUNT * ADV_RULES_RACE_PORTAL_EVENTS + ADV_REWARD_HUB_COUNT +
 	                       ADV_REWARD_HUB_COUNT + ADV_REWARD_GEM_COUNT + 2,
 	ADV_RULES_CUP_TOKENS_NEEDED = 4,
+	// The hub doors are the retail door reward bits, in bit order.
+	ADV_RULES_DOOR_COUNT = ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY - ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY + 1,
+	// A hub's only door, which needs no instance ID to tell it from another.
+	ADV_RULES_ANY_DOOR_ID = -1,
+	// Keys the beach door to Glacier Park asks for; the game hardcodes it.
+	ADV_RULES_BEACH_GLACIER_DOOR_KEYS = 2,
 	// Portal slots past a hub's race tracks, and the two relic-only portals at Gem Stone Valley.
 	ADV_RULES_OXIDE_PORTAL = ADV_RULES_HUB_PORTAL_COUNT,
 	ADV_RULES_ARENA_PORTAL = ADV_RULES_HUB_PORTAL_COUNT + 1,
@@ -52,6 +58,15 @@ enum AdventureHub
 	ADV_HUB_CITADEL_CITY = CITADEL_CITY - GEM_STONE_VALLEY,
 	// Not a place: the hub of the event that ends the adventure.
 	ADV_HUB_FINAL = LOAD_ADV_HUB_COUNT,
+};
+
+enum AdventureDoorIndex
+{
+	ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY = ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY - ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY,
+	ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS = ADV_REWARD_DOOR_GEMSTONE_VALLEY_TO_CUPS - ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY,
+	ADV_DOOR_BEACH_TO_GLACIER_PARK = ADV_REWARD_DOOR_BEACH_TO_GLACIER_PARK - ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY,
+	ADV_DOOR_LOST_RUINS_TO_GLACIER_PARK = ADV_REWARD_DOOR_LOST_RUINS_TO_GLACIER_PARK - ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY,
+	ADV_DOOR_GLACIER_PARK_TO_CITADEL_CITY = ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY - ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY,
 };
 
 enum AdventureEventKind
@@ -121,6 +136,16 @@ struct AdventureRequirement
 	struct AdventureClause clauses[ADV_RULES_MAX_CLAUSES];
 };
 
+// A door between areas: it opens once its requirement is met and the player has seen
+// it open, which is progress of its own and not derived from the requirement.
+struct AdventureDoor
+{
+	// The hub the door stands in and the instance ID that tells it from the hub's others.
+	int8_t hub;
+	int16_t id;
+	struct AdventureRequirement requirement;
+};
+
 struct AdventureEvent
 {
 	uint8_t kind;
@@ -143,6 +168,7 @@ struct AdventureRules
 	int positionTotal;
 	struct AdventureEvent events[ADV_RULES_MAX_EVENTS];
 	struct AdventureRequirement eventRequirement[ADV_RULES_MAX_EVENTS];
+	struct AdventureDoor doors[ADV_RULES_DOOR_COUNT];
 	// Needed to enter each hub, by hub ID.
 	struct AdventureRequirement hubAccess[LOAD_ADV_HUB_COUNT];
 	// Event index by kind, hub and portal; -1 where no event sits.
@@ -174,6 +200,12 @@ int AdventureRules_PositionTotal(const struct AdventureRules *rules);
 
 // Enables or disables an event, keeping the position total in step.
 void AdventureRules_SetEventEnabled(struct AdventureRules *rules, int event, bool enabled);
+
+// The hub a hub level is, or -1 for any other level.
+int AdventureRules_HubOfLevel(int level);
+
+// Returns the door index for a door standing in a hub, or -1.
+int AdventureRules_FindDoor(const struct AdventureRules *rules, int hub, int id);
 
 // Returns the event index for a physical portal and kind, or -1.
 int AdventureRules_FindEvent(const struct AdventureRules *rules, int kind, int hub, int portal);

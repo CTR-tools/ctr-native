@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 
 enum AHDoorConstants
 {
@@ -67,8 +68,6 @@ void AH_Door_ThTick(struct Thread *t)
 	s32 distY;
 	s32 distZ;
 	s32 dist;
-	s32 levelID;
-	s32 beachLevel;
 	SVec3 desiredPos;
 	SVec3 desiredRot;
 
@@ -78,21 +77,11 @@ void AH_Door_ThTick(struct Thread *t)
 	register struct Instance *doorInst CTR_PSX_REGISTER("$21") = t->inst;
 	struct Driver *driver = initialTracker->drivers[0];
 	struct WoodDoor *door = t->object;
+	const int doorIndex = AdventureSession_FindDoor(GAME_TRACKER->levelID, door->doorID);
 	// Each route has its own reward bit, including the two beach doors.
 	doorIsOpen = false;
 
-	if (GAME_TRACKER->levelID == N_SANITY_BEACH && door->doorID == AH_DOOR_BEACH_TO_GLACIER_PARK &&
-	    (AH_STORY_REWARDS & ADV_REWARD_DOOR_BEACH_TO_GLACIER_PARK_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == N_SANITY_BEACH && door->doorID == AH_DOOR_BEACH_TO_GEMSTONE_VALLEY &&
-	         (AH_STORY_REWARDS & ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == GEM_STONE_VALLEY && (AH_STORY_REWARDS & ADV_REWARD_DOOR_GEMSTONE_VALLEY_TO_CUPS_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == THE_LOST_RUINS && (AH_STORY_REWARDS & ADV_REWARD_DOOR_LOST_RUINS_TO_GLACIER_PARK_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == GLACIER_PARK && (AH_STORY_REWARDS & ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY_MASK))
-		doorIsOpen = true;
+	doorIsOpen = AdventureSession_DoorOpen(AdventureSession_FindDoor(GAME_TRACKER->levelID, door->doorID));
     if (g_config.unlockAllGates)
     {
       doorIsOpen = true;
@@ -117,14 +106,9 @@ void AH_Door_ThTick(struct Thread *t)
 		}
 	}
 
-	if (GAME_TRACKER->levelID != N_SANITY_BEACH)
-		requiredCount = AH_HUB_REQUIRED_KEYS[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
-	else
-	{
-		requiredCount = 1;
-		if (door->doorID == AH_DOOR_BEACH_TO_GLACIER_PARK)
-			requiredCount = 2;
-	}
+	struct AdventureUnlockProgress unlock = {0};
+	AdventureSession_DoorUnlockProgress(doorIndex, &unlock);
+	requiredCount = (s16)unlock.needed;
 	// A boss-key cutscene elsewhere owns the player until it finishes.
 	gGT = GAME_TRACKER;
 	if ((gGT->gameMode2 & 4) != 0)
@@ -141,7 +125,7 @@ void AH_Door_ThTick(struct Thread *t)
 	}
 
 	// Queue each missing-key hint once; an open door has a separate greeting.
-	if (gGT->currAdvProfile.numKeys < requiredCount)
+	if (!AdventureSession_DoorRequirementMet(doorIndex))
 	{
 		if (requiredCount == 1)
 		{
@@ -379,26 +363,7 @@ checkOpening:
 		return;
 	}
 	// Persist the newly opened route, then return camera, physics, and HUD control.
-	levelID = GAME_TRACKER->levelID;
-	beachLevel = N_SANITY_BEACH;
-
-	if (((levelID == beachLevel) && (door->doorID == AH_DOOR_BEACH_TO_GLACIER_PARK)) || (levelID == THE_LOST_RUINS))
-	{
-		GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOORS_TO_GLACIER_PARK_MASK;
-	}
-
-	else if ((levelID == beachLevel) && (door->doorID == AH_DOOR_BEACH_TO_GEMSTONE_VALLEY))
-	{
-		GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY_MASK;
-	}
-	else if (GAME_TRACKER->levelID == GEM_STONE_VALLEY)
-	{
-		GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOOR_GEMSTONE_VALLEY_TO_CUPS_MASK;
-	}
-	else
-	{
-		GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY_MASK;
-	}
+	AdventureSession_OpenDoor(doorIndex);
 
 	cDC->flags |= CAMERA_FLAG_TRANSITION_BACK;
 
@@ -498,18 +463,7 @@ void AH_Door_LInB(struct Instance *inst)
 	inst->model->headers->flags |= 2;
 	door->otherDoor->model->headers->flags |= 2;
 
-	if (GAME_TRACKER->levelID == N_SANITY_BEACH && door->doorID == AH_DOOR_BEACH_TO_GLACIER_PARK &&
-	    (AH_STORY_REWARDS & ADV_REWARD_DOOR_BEACH_TO_GLACIER_PARK_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == N_SANITY_BEACH && door->doorID == AH_DOOR_BEACH_TO_GEMSTONE_VALLEY &&
-	         (AH_STORY_REWARDS & ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == GEM_STONE_VALLEY && (AH_STORY_REWARDS & ADV_REWARD_DOOR_GEMSTONE_VALLEY_TO_CUPS_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == THE_LOST_RUINS && (AH_STORY_REWARDS & ADV_REWARD_DOOR_LOST_RUINS_TO_GLACIER_PARK_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == GLACIER_PARK && (AH_STORY_REWARDS & ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY_MASK))
-		doorIsOpen = true;
+	doorIsOpen = AdventureSession_DoorOpen(AdventureSession_FindDoor(GAME_TRACKER->levelID, door->doorID));
     if (g_config.unlockAllGates)
     {
         doorIsOpen = true;

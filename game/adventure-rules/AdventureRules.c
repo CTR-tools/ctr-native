@@ -1,5 +1,6 @@
 #include "AdventureRules.h"
 
+#include <ovr_232.h>
 #include <string.h>
 
 
@@ -67,13 +68,44 @@ static struct AdventureRequirement *AdventureRules_EventRequirement(struct Adven
 }
 
 // Retail requirements: portal locks, token/relic selection, doors and boss garages.
+static void AdventureRules_SetDoor(struct AdventureRules *rules, int door, int hub, int id, int keysNeeded)
+{
+	rules->doors[door].hub = (int8_t)hub;
+	rules->doors[door].id = (int16_t)id;
+	AdventureRules_AddClause(&rules->doors[door].requirement, ADV_COUNTER_KEYS, 0, keysNeeded);
+}
+
+static void AdventureRules_CopyRequirement(struct AdventureRequirement *to, const struct AdventureRequirement *from)
+{
+	for (int i = 0; i < from->clauseCount; i++)
+	{
+		AdventureRules_AddClause(to, from->clauses[i].counter, from->clauses[i].arg, from->clauses[i].amount);
+	}
+}
+
+// The doors ask for keys, and what lies behind each door asks for the same keys.
+static void AdventureRules_InitRetailDoors(struct AdventureRules *rules, const int16_t *keys)
+{
+	AdventureRules_SetDoor(rules, ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY, ADV_HUB_N_SANITY_BEACH, AH_DOOR_BEACH_TO_GEMSTONE_VALLEY,
+	                       keys[ADV_HUB_N_SANITY_BEACH]);
+	AdventureRules_SetDoor(rules, ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_ANY_DOOR_ID,
+	                       keys[ADV_HUB_GEM_STONE_VALLEY]);
+	AdventureRules_SetDoor(rules, ADV_DOOR_BEACH_TO_GLACIER_PARK, ADV_HUB_N_SANITY_BEACH, AH_DOOR_BEACH_TO_GLACIER_PARK,
+	                       ADV_RULES_BEACH_GLACIER_DOOR_KEYS);
+	AdventureRules_SetDoor(rules, ADV_DOOR_LOST_RUINS_TO_GLACIER_PARK, ADV_HUB_THE_LOST_RUINS, ADV_RULES_ANY_DOOR_ID,
+	                       keys[ADV_HUB_THE_LOST_RUINS]);
+	AdventureRules_SetDoor(rules, ADV_DOOR_GLACIER_PARK_TO_CITADEL_CITY, ADV_HUB_GLACIER_PARK, ADV_RULES_ANY_DOOR_ID,
+	                       keys[ADV_HUB_GLACIER_PARK]);
+
+	AdventureRules_CopyRequirement(AdventureRules_HubAccess(rules, ADV_HUB_GEM_STONE_VALLEY), &rules->doors[ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY].requirement);
+	AdventureRules_CopyRequirement(AdventureRules_HubAccess(rules, ADV_HUB_GLACIER_PARK), &rules->doors[ADV_DOOR_BEACH_TO_GLACIER_PARK].requirement);
+	AdventureRules_CopyRequirement(AdventureRules_HubAccess(rules, ADV_HUB_CITADEL_CITY), &rules->doors[ADV_DOOR_GLACIER_PARK_TO_CITADEL_CITY].requirement);
+}
+
 static void AdventureRules_InitRetailRequirements(struct AdventureRules *rules, const struct AdventureRetailSource *source)
 {
 	const int16_t *keys = source->keysNeededByHubID;
-	// Doors: Beach to Gem Stone Valley, Lost Ruins and Beach to Glacier Park, Glacier Park to Citadel City.
-	AdventureRules_AddClause(AdventureRules_HubAccess(rules, ADV_HUB_GEM_STONE_VALLEY), ADV_COUNTER_KEYS, 0, keys[ADV_HUB_N_SANITY_BEACH]);
-	AdventureRules_AddClause(AdventureRules_HubAccess(rules, ADV_HUB_GLACIER_PARK), ADV_COUNTER_KEYS, 0, keys[ADV_HUB_THE_LOST_RUINS]);
-	AdventureRules_AddClause(AdventureRules_HubAccess(rules, ADV_HUB_CITADEL_CITY), ADV_COUNTER_KEYS, 0, keys[ADV_HUB_GLACIER_PARK]);
+	AdventureRules_InitRetailDoors(rules, keys);
 
 	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
 	{
@@ -108,7 +140,7 @@ static void AdventureRules_InitRetailRequirements(struct AdventureRules *rules, 
 	for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
 	{
 		struct AdventureRequirement *requirement = AdventureRules_EventRequirement(rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup);
-		AdventureRules_AddClause(requirement, ADV_COUNTER_KEYS, 0, keys[ADV_HUB_GEM_STONE_VALLEY]);
+		AdventureRules_CopyRequirement(requirement, &rules->doors[ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS].requirement);
 		AdventureRules_AddClause(requirement, ADV_COUNTER_TOKEN_COLOR, cup, ADV_RULES_CUP_TOKENS_NEEDED);
 	}
 
@@ -244,4 +276,22 @@ bool AdventureRules_AddClause(struct AdventureRequirement *requirement, int coun
 	clause->arg = (int8_t)arg;
 	clause->amount = (int16_t)amount;
 	return true;
+}
+
+int AdventureRules_FindDoor(const struct AdventureRules *rules, int hub, int id)
+{
+	for (int i = 0; i < ADV_RULES_DOOR_COUNT; i++)
+	{
+		if (rules->doors[i].hub == hub && (rules->doors[i].id == ADV_RULES_ANY_DOOR_ID || rules->doors[i].id == id))
+		{
+			return i;
+		}
+	}
+	return -1;
+}
+
+int AdventureRules_HubOfLevel(int level)
+{
+	int hub = level - GEM_STONE_VALLEY;
+	return hub >= 0 && hub < LOAD_ADV_HUB_COUNT ? hub : -1;
 }

@@ -174,3 +174,9 @@ bool AdventureValidation_EventOpen(const struct AdventureRules *rules, const str
 	return (access == NULL || AdventureRequirement_FirstUnmet(rules, progress, access) == -1) &&
 	       AdventureValidation_RequirementMet(rules, progress, event);
 }
+
+bool AdventureValidation_RequirementSatisfied(const struct AdventureRules *rules, const struct AdventureProgress *progress,
+                                              const struct AdventureRequirement *requirement)
+{
+	return AdventureRequirement_FirstUnmet(rules, progress, requirement) == -1;
+}

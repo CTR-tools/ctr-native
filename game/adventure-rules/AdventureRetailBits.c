@@ -42,4 +42,23 @@ void AdventureRetailBits_ReadProgress(const u32 *rewards, const struct Adventure
 			}
 		}
 	}
+	for (int door = 0; door < ADV_RULES_DOOR_COUNT; door++)
+	{
+		if (CHECK_ADV_BIT(rewards, ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY + door))
+		{
+			AdventureProgress_OpenDoor(progress, door);
+		}
+	}
+}
+
+void AdventureRetailBits_OpenDoor(u32 *rewards, int door)
+{
+	if (door == ADV_DOOR_BEACH_TO_GLACIER_PARK || door == ADV_DOOR_LOST_RUINS_TO_GLACIER_PARK)
+	{
+		rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOORS_TO_GLACIER_PARK_MASK;
+	}
+	else if (door >= 0 && door < ADV_RULES_DOOR_COUNT)
+	{
+		rewards[ADV_PROGRESS_WORD_STORY] |= MEMCARD_BIT_MASK(ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY + door);
+	}
 }

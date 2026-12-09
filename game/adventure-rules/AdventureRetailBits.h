@@ -11,4 +11,8 @@ int AdventureRetailBits_Bit(const struct AdventureEvent *event, int position);
 
 void AdventureRetailBits_ReadProgress(const u32 *rewards, const struct AdventureRules *rules, struct AdventureProgress *progress);
 
+// Retail marks a door opened in the story reward word. Opening either door to Glacier Park
+// marks both, as the game always did.
+void AdventureRetailBits_OpenDoor(u32 *rewards, int door);
+
 #endif

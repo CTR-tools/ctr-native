@@ -1,6 +1,7 @@
 #include <shared/ctr_test.h>
 #include <string.h>
 #include "retail_fixture.h"
+#include <ovr_232.h>
 #include <game/adventure-rules/AdventureRules.c>
 #include <game/adventure-rules/AdventureProgress.c>
 #include <game/adventure-rules/AdventureValidation.c>
@@ -68,6 +69,16 @@ static bool UnlockMatches(const struct AdventureRules *rules, const struct Adven
 	return event >= 0 && AdventureRules_UnlockClause(&rules->eventRequirement[event], &unlock) && unlock.counter == counter && unlock.amount == needed &&
 	       AdventureValidation_ClauseHave(progress, &unlock) == owned;
 }
+
+// The door checks AH_Door made before it asked the rules, by where the door stands.
+struct LegacyDoor
+{
+	int level;
+	int id;
+	int index;
+	int keysNeeded;
+	u32 writtenMask;
+};
 
 static uint32_t s_seed = 0x2545f491u;
 
@@ -201,6 +212,51 @@ int main(void)
 	CTR_TEST_CHECK_EQ(padMismatches, 0, "the token and relic selection and the stay-on-pad rule match the legacy checks");
 	CTR_TEST_CHECK(selectionCases > 1000, "the random saves exercise won trophies");
 	CTR_TEST_CHECK(openCases > 100, "the random saves exercise open garages");
+
+	CTR_TEST_SECTION("Door parity");
+	const struct LegacyDoor doors[] = {
+	    {N_SANITY_BEACH, AH_DOOR_BEACH_TO_GEMSTONE_VALLEY, ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY, 1, ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY_MASK},
+	    {N_SANITY_BEACH, AH_DOOR_BEACH_TO_GLACIER_PARK, ADV_DOOR_BEACH_TO_GLACIER_PARK, 2, ADV_REWARD_DOORS_TO_GLACIER_PARK_MASK},
+	    {GEM_STONE_VALLEY, 0, ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS, retail.keysNeeded[0], ADV_REWARD_DOOR_GEMSTONE_VALLEY_TO_CUPS_MASK},
+	    {THE_LOST_RUINS, 0, ADV_DOOR_LOST_RUINS_TO_GLACIER_PARK, retail.keysNeeded[2], ADV_REWARD_DOORS_TO_GLACIER_PARK_MASK},
+	    {GLACIER_PARK, 0, ADV_DOOR_GLACIER_PARK_TO_CITADEL_CITY, retail.keysNeeded[3], ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY_MASK},
+	};
+	int doorMismatches = 0;
+	for (size_t i = 0; i < sizeof(doors) / sizeof(doors[0]); i++)
+	{
+		const struct LegacyDoor *door = &doors[i];
+		int found = AdventureRules_FindDoor(&rules, door->level - GEM_STONE_VALLEY, door->id);
+		doorMismatches += found != door->index;
+
+		struct AdventureClause unlock;
+		doorMismatches += !AdventureRules_UnlockClause(&rules.doors[door->index].requirement, &unlock) || unlock.amount != door->keysNeeded;
+
+		u32 written[6] = {0};
+		AdventureRetailBits_OpenDoor(written, door->index);
+		doorMismatches += written[ADV_PROGRESS_WORD_STORY] != door->writtenMask;
+	}
+	for (int round = 0; round < 2000; round++)
+	{
+		u32 rewards[6] = {0};
+		uint32_t density = 1 + NextRandom() % 15;
+		for (int bit = 0; bit < 6 * 32; bit++)
+		{
+			if (NextRandom() % 16 < density)
+			{
+				UNLOCK_ADV_BIT(rewards, bit);
+			}
+		}
+		struct AdventureProgress progress;
+		AdventureRetailBits_ReadProgress(rewards, &rules, &progress);
+		int keys = LegacyKeysHeld(rewards);
+		for (size_t i = 0; i < sizeof(doors) / sizeof(doors[0]); i++)
+		{
+			const struct LegacyDoor *door = &doors[i];
+			doorMismatches += AdventureProgress_IsDoorOpen(&progress, door->index) != (bool)CHECK_ADV_BIT(rewards, ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY + door->index);
+			doorMismatches += AdventureValidation_RequirementSatisfied(&rules, &progress, &rules.doors[door->index].requirement) != (keys >= door->keysNeeded);
+		}
+	}
+	CTR_TEST_CHECK_EQ(doorMismatches, 0, "doors are found, asked for keys, read and written as the legacy door code did");
 
 	CTR_TEST_SECTION("Retail bit mapping");
 	u32 rewards[6] = {0};

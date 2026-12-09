@@ -132,3 +132,16 @@ int AdventureProgress_PadUnlockEvent(const struct AdventureProgress *progress, c
 	}
 	return last;
 }
+
+bool AdventureProgress_IsDoorOpen(const struct AdventureProgress *progress, int door)
+{
+	return door >= 0 && door < ADV_RULES_DOOR_COUNT && progress->doorOpened[door];
+}
+
+void AdventureProgress_OpenDoor(struct AdventureProgress *progress, int door)
+{
+	if (door >= 0 && door < ADV_RULES_DOOR_COUNT)
+	{
+		progress->doorOpened[door] = true;
+	}
+}

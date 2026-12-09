@@ -22,6 +22,9 @@ int AdventureSession_PadEvent(int kind, int pad);
 // race's destination. Unknown pads play the track of their own number.
 int AdventureSession_RaceDestination(int pad);
 
+// The boss event of a hub level; -1 for another level.
+int AdventureSession_BossEvent(int hubLevel);
+
 // Whether the event's own requirement holds, and whether it has been won (its first
 // reward position collected); both false for event -1.
 bool AdventureSession_Met(int event);
@@ -37,5 +40,13 @@ struct AdventureUnlockProgress
 };
 
 bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *result);
+
+// Doors, by index from AdventureSession_FindDoor, given the hub level a door stands in and its instance ID. `OpenDoor` records that the player has
+// seen the door open; a door's requirement is read through its unlock progress.
+int AdventureSession_FindDoor(int hubLevel, int id);
+bool AdventureSession_DoorOpen(int door);
+bool AdventureSession_DoorRequirementMet(int door);
+bool AdventureSession_DoorUnlockProgress(int door, struct AdventureUnlockProgress *result);
+void AdventureSession_OpenDoor(int door);
 
 #endif
