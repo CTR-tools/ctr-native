@@ -71,3 +71,18 @@ bool AdventureSession_RequirementMet(int kind, int hub, int portal)
 	const struct AdventureRules *rules = AdventureSession_Rules();
 	return AdventureValidation_RequirementMet(rules, AdventureSession_Progress(), AdventureRules_FindEvent(rules, kind, hub, portal));
 }
+
+bool AdventureSession_Met(int event)
+{
+	return AdventureValidation_RequirementMet(AdventureSession_Rules(), AdventureSession_Progress(), event);
+}
+
+bool AdventureSession_Won(int event)
+{
+	return AdventureProgress_IsGranted(AdventureSession_Progress(), event, 0);
+}
+
+int AdventureSession_PadEvent(int kind, int pad)
+{
+	return AdventureRules_FindEventByPad(AdventureSession_Rules(), kind, pad);
+}

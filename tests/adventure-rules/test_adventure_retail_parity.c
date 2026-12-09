@@ -30,6 +30,18 @@ static bool LegacyBossGarageOpen(const u32 *rewards, const int16_t *hubTracks, i
 	return true;
 }
 
+// AH_WarpPad's former checks for a trophy track: keys held against the hub's need, and
+// the stay-on-pad rule when the trophy is won but the hub's boss key is not.
+static int LegacyKeysHeld(const u32 *rewards)
+{
+	int keys = 0;
+	for (int i = 0; i < ADV_REWARD_HUB_COUNT; i++)
+	{
+		keys += CHECK_ADV_BIT(rewards, ADV_REWARD_FIRST_BOSS_KEY + i);
+	}
+	return keys;
+}
+
 static uint32_t s_seed = 0x2545f491u;
 
 static uint32_t NextRandom(void)
@@ -74,6 +86,47 @@ int main(void)
 		}
 	}
 	CTR_TEST_CHECK_EQ(mismatches, 0, "the rules open each boss garage exactly when the legacy check did");
+
+	CTR_TEST_SECTION("Warp pad parity");
+	int padMismatches = 0;
+	int selectionCases = 0;
+	for (int round = 0; round < 4000; round++)
+	{
+		u32 rewards[6] = {0};
+		uint32_t density = 1 + NextRandom() % 15;
+		for (int bit = 0; bit < 6 * 32; bit++)
+		{
+			if (NextRandom() % 16 < density)
+			{
+				UNLOCK_ADV_BIT(rewards, bit);
+			}
+		}
+		struct AdventureProgress progress;
+		AdventureRetailBits_ReadProgress(rewards, &rules, &progress);
+		for (int slot = 0; slot < ADV_REWARD_RACE_TRACK_COUNT; slot++)
+		{
+			int level = retail.hubTracks[slot];
+			int hubID = ADV_HUB_N_SANITY_BEACH + slot / ADV_RULES_HUB_PORTAL_COUNT;
+			int trophy = AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, level);
+			int ctr = AdventureRules_FindEventByPad(&rules, ADV_EVENT_CTR_CHALLENGE, level);
+			int relic = AdventureRules_FindEventByPad(&rules, ADV_EVENT_RELIC_RACE, level);
+			bool legacyTrophy = CHECK_ADV_BIT(rewards, level + ADV_REWARD_FIRST_TROPHY);
+			bool legacyKeysOk = LegacyKeysHeld(rewards) >= retail.keysNeeded[hubID];
+			bool legacyStay = legacyTrophy && !CHECK_ADV_BIT(rewards, ADV_REWARD_BOSS_KEY_HUB_ID_BASE + hubID);
+			int boss = AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, hubID, ADV_RULES_OXIDE_PORTAL);
+
+			padMismatches += legacyTrophy != AdventureProgress_IsGranted(&progress, trophy, 0);
+			padMismatches += legacyStay != (AdventureProgress_IsGranted(&progress, trophy, 0) && !AdventureProgress_IsGranted(&progress, boss, 0));
+			if (legacyTrophy)
+			{
+				selectionCases++;
+				padMismatches += legacyKeysOk != AdventureValidation_RequirementMet(&rules, &progress, ctr);
+				padMismatches += legacyKeysOk != AdventureValidation_RequirementMet(&rules, &progress, relic);
+			}
+		}
+	}
+	CTR_TEST_CHECK_EQ(padMismatches, 0, "the token and relic selection and the stay-on-pad rule match the legacy checks");
+	CTR_TEST_CHECK(selectionCases > 1000, "the random saves exercise won trophies");
 	CTR_TEST_CHECK(openCases > 100, "the random saves exercise open garages");
 
 	CTR_TEST_SECTION("Retail bit mapping");

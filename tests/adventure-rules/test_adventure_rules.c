@@ -160,5 +160,16 @@ int main(void)
 	AdventureRules_SetEventEnabled(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, ADV_HUB_N_SANITY_BEACH, ADV_RULES_OXIDE_PORTAL), false);
 	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(!check.finaleReachable, "without the first hub's key the later hubs and Oxide stay closed");
+
+	CTR_TEST_SECTION("Physical pads");
+	AdventureRules_InitRetail(&rules, &source);
+	int slidePad = AdventureRules_FindEventByPad(&rules, ADV_EVENT_RELIC_RACE, SLIDE_COLISEUM);
+	CTR_TEST_CHECK(slidePad >= 0 && rules.events[slidePad].hub == ADV_HUB_GEM_STONE_VALLEY, "a relic-only pad resolves to its Gem Stone Valley event");
+	CTR_TEST_CHECK_EQ(AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, SLIDE_COLISEUM), -1, "a relic-only pad has no trophy race");
+	CTR_TEST_CHECK_EQ(AdventureRules_FindEventByPad(&rules, ADV_EVENT_CTR_CHALLENGE, -1), -1, "a pad outside the table has no event");
+	int pad = AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, CRASH_COVE);
+	rules.events[pad].level = ROO_TUBES;
+	CTR_TEST_CHECK_EQ(AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, CRASH_COVE), pad, "changing the destination keeps the pad's event");
+	CTR_TEST_CHECK_EQ(AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, ROO_TUBES) == pad, 0, "the new destination does not take over another pad's event");
 	return CtrTest_Summary();
 }

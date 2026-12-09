@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 
 // NOTE(aalhendi): WarpPad level IDs come from "warppad#NN" instance names
 // and use retail adventure numbering, not the native LevelID enum.
@@ -558,11 +559,12 @@ void AH_WarpPad_ThTick(struct Thread *t)
 
 		if (destination >= AH_WP_ID_SLIDE_COLISEUM)
 			goto WarpPad_OtherTrack;
-		if (!(CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, destination + ADV_REWARD_FIRST_TROPHY)))
+		if (!AdventureSession_Won(AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, destination)))
 			goto WarpPad_DefaultEnter;
 		// Token/relic selection is unlocked by the hub's key requirement,
 		// which the all-portals option waives along with the pad's own lock.
-		if (!g_config.unlockAllPortals && (GAME_TRACKER->currAdvProfile.numKeys < AH_HUB_REQUIRED_KEYS[AH_LEVEL_METADATA[destination].hubID]))
+		if (!g_config.unlockAllPortals &&
+		    !AdventureSession_Met(AdventureSession_PadEvent(ADV_EVENT_CTR_CHALLENGE, destination)))
 			goto WarpPad_OtherTrack;
 		if (warppadObj->framesWarping < AH_WP_WARP_LOAD_FRAMES)
 		{
@@ -634,11 +636,12 @@ void AH_WarpPad_ThTick(struct Thread *t)
 
 		goto WarpPad_AnimateOpen;
 	WarpPad_OtherTrack:
-		if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, warppadObj->levelID + ADV_REWARD_FIRST_TROPHY))
+		if (AdventureSession_Won(AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, warppadObj->levelID)))
 		{
-			s32 bossReward = AH_LEVEL_METADATA[warppadObj->levelID].hubID + ADV_REWARD_BOSS_KEY_HUB_ID_BASE;
+			int hubBoss = AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_BOSS, AH_LEVEL_METADATA[warppadObj->levelID].hubID,
+			                                       ADV_RULES_OXIDE_PORTAL);
 
-			if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, bossReward))
+			if (!AdventureSession_Won(hubBoss))
 			{
 				goto WarpPad_AnimateOpen;
 			}

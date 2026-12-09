@@ -15,4 +15,12 @@ const struct AdventureProgress *AdventureSession_Progress(void);
 // Whether the event at a portal has its own requirement met; false for a portal without one.
 bool AdventureSession_RequirementMet(int kind, int hub, int portal);
 
+// The event of a kind at the physical pad with this retail number, or -1.
+int AdventureSession_PadEvent(int kind, int pad);
+
+// Whether the event's own requirement holds, and whether it has been won (its first
+// reward position collected); both false for event -1.
+bool AdventureSession_Met(int event);
+bool AdventureSession_Won(int event);
+
 #endif

@@ -125,6 +125,9 @@ struct AdventureEvent
 	bool enabled;
 	int8_t hub;
 	int8_t portal;
+	// The physical pad's retail number (warppad#NN) for race portals, else -1. It stays
+	// fixed when the destination changes.
+	int8_t pad;
 	// Stable per-adventure identity of the playable destination (retail level ID for now).
 	int16_t level;
 	uint8_t positionCount;
@@ -142,6 +145,8 @@ struct AdventureRules
 	struct AdventureRequirement hubAccess[LOAD_ADV_HUB_COUNT];
 	// Event index by kind, hub and portal; -1 where no event sits.
 	int8_t lookup[ADV_EVENT_KIND_COUNT][ADV_RULES_HUB_LOOKUP_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
+	// Event index by kind and physical pad number.
+	int8_t padLookup[ADV_EVENT_KIND_COUNT][ADV_REWARD_RELIC_TRACK_COUNT];
 };
 
 // Inputs retail owns outside this module: the four hubs' race tracks in hub and portal
@@ -170,6 +175,9 @@ void AdventureRules_SetEventEnabled(struct AdventureRules *rules, int event, boo
 
 // Returns the event index for a physical portal and kind, or -1.
 int AdventureRules_FindEvent(const struct AdventureRules *rules, int kind, int hub, int portal);
+
+// Returns the event of a kind at the physical pad with this retail number, or -1.
+int AdventureRules_FindEventByPad(const struct AdventureRules *rules, int kind, int pad);
 
 // Requirement to enter a hub; NULL for a hub that cannot be entered.
 struct AdventureRequirement *AdventureRules_HubAccess(struct AdventureRules *rules, int hub);

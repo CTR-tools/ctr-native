@@ -16,9 +16,19 @@ static struct AdventureEvent *AdventureRules_Add(struct AdventureRules *rules, i
 	event->enabled = true;
 	event->hub = (int8_t)hub;
 	event->portal = (int8_t)portal;
+	event->pad = -1;
 	event->level = (int16_t)level;
 	rules->lookup[kind][hub][portal] = (int8_t)index;
 	return event;
+}
+
+static void AdventureRules_BindPad(struct AdventureRules *rules, struct AdventureEvent *event, int pad)
+{
+	if (event != NULL)
+	{
+		event->pad = (int8_t)pad;
+		rules->padLookup[event->kind][pad] = (int8_t)(event - rules->events);
+	}
 }
 
 static void AdventureRules_SetSingle(struct AdventureEvent *event, int rewardKind, int variant)
@@ -36,6 +46,10 @@ static void AdventureRules_SetSingle(struct AdventureEvent *event, int rewardKin
 // upgrade it, so those positions are conditions that grant nothing.
 static void AdventureRules_InitRetailRelic(struct AdventureEvent *relic)
 {
+	if (relic == NULL)
+	{
+		return;
+	}
 	relic->positionCount = ADV_RULES_RELIC_GRADE_COUNT;
 	relic->positions[ADV_RELIC_SAPPHIRE].kind = ADV_REWARD_KIND_RELIC;
 	relic->positions[ADV_RELIC_SAPPHIRE].variant = ADV_RELIC_SAPPHIRE;
@@ -110,6 +124,7 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 {
 	memset(rules, 0, sizeof(*rules));
 	memset(rules->lookup, -1, sizeof(rules->lookup));
+	memset(rules->padLookup, -1, sizeof(rules->padLookup));
 
 	for (int slot = 0; slot < ADV_REWARD_RACE_TRACK_COUNT; slot++)
 	{
@@ -117,25 +132,24 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 		int portal = slot % ADV_RULES_HUB_PORTAL_COUNT;
 		int level = source->hubTrackIDs[slot];
 
-		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_TROPHY_RACE, hub, portal, level), ADV_REWARD_KIND_TROPHY, 0);
-		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_CTR_CHALLENGE, hub, portal, level), ADV_REWARD_KIND_TOKEN,
-		                         source->tokenColorByLevel[level]);
-
+		struct AdventureEvent *trophy = AdventureRules_Add(rules, ADV_EVENT_TROPHY_RACE, hub, portal, level);
+		struct AdventureEvent *token = AdventureRules_Add(rules, ADV_EVENT_CTR_CHALLENGE, hub, portal, level);
 		struct AdventureEvent *relic = AdventureRules_Add(rules, ADV_EVENT_RELIC_RACE, hub, portal, level);
-		if (relic != NULL)
-		{
-			AdventureRules_InitRetailRelic(relic);
-		}
+		AdventureRules_SetSingle(trophy, ADV_REWARD_KIND_TROPHY, 0);
+		AdventureRules_SetSingle(token, ADV_REWARD_KIND_TOKEN, source->tokenColorByLevel[level]);
+		AdventureRules_InitRetailRelic(relic);
+		// Retail numbers each pad after the track it plays.
+		AdventureRules_BindPad(rules, trophy, level);
+		AdventureRules_BindPad(rules, token, level);
+		AdventureRules_BindPad(rules, relic, level);
 	}
 
 	// Relic-only portals sit outside the four hubs; the portal index continues after them.
 	for (int i = 0; i < ADV_REWARD_RELIC_TRACK_COUNT - ADV_REWARD_RACE_TRACK_COUNT; i++)
 	{
 		struct AdventureEvent *relic = AdventureRules_Add(rules, ADV_EVENT_RELIC_RACE, ADV_HUB_GEM_STONE_VALLEY, i, source->relicOnlyLevels[i]);
-		if (relic != NULL)
-		{
-			AdventureRules_InitRetailRelic(relic);
-		}
+		AdventureRules_InitRetailRelic(relic);
+		AdventureRules_BindPad(rules, relic, source->relicOnlyLevels[i]);
 	}
 
 	// Each hub's boss grants its key; the arena grants the purple (fifth color) token.
@@ -183,6 +197,15 @@ int AdventureRules_FindEvent(const struct AdventureRules *rules, int kind, int h
 		return -1;
 	}
 	return rules->lookup[kind][hub][portal];
+}
+
+int AdventureRules_FindEventByPad(const struct AdventureRules *rules, int kind, int pad)
+{
+	if (kind < 0 || kind >= ADV_EVENT_KIND_COUNT || pad < 0 || pad >= ADV_REWARD_RELIC_TRACK_COUNT)
+	{
+		return -1;
+	}
+	return rules->padLookup[kind][pad];
 }
 
 struct AdventureRequirement *AdventureRules_HubAccess(struct AdventureRules *rules, int hub)
