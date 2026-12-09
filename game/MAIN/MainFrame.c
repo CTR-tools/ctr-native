@@ -28,6 +28,16 @@ static void MainFrame_RegisterGpuLinkRanges(struct GameTracker *gGT)
 
 static b32 s_selectOpenedSaveMenu = 0;
 
+// Podium, rewards, boss cutscenes and warp pad entry must not be interrupted by saving.
+// The reward ID stays set until a boss cutscene following the podium has finished.
+static b32 MainFrame_IsSaveMenuBlocked(const struct GameTracker *gGT)
+{
+	const struct Driver *driver = gGT->drivers[0];
+
+	return (gGT->gameMode2 & VEH_FREEZE_PODIUM) != 0 || gGT->podiumRewardID != NOFUNC || sdata->AkuHint_RequestedHint != -1 ||
+	       sdata->AkuAkuHintState != 0 || sdata->XA_State != 0 || (driver != NULL && driver->kartState == KS_WARP_PAD);
+}
+
 // NOTE(aalhendi): ASM-verified NTSC-U 926 0x80034b48-0x80034bbc.
 void MainFrame_TogglePauseAudio(b32 bool_pause)
 {
@@ -470,6 +480,7 @@ void MainFrame_GameLogic(struct GameTracker *gGT, struct GamepadSystem *gGamepad
 								}
 
 								if (g_config.saveAnywhere &&
+								    !MainFrame_IsSaveMenuBlocked(gGT) &&
 								    (gGT->gameMode1 & ADVENTURE_ARENA) != 0 &&
 								    (gGamepads->gamepad[iVar4].buttonsTapped & BTN_SELECT) != 0 &&
 								    gGT->overlayIndex_Threads != OVERLAY_INDEX_NONE)
