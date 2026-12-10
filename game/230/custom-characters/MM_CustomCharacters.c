@@ -82,7 +82,8 @@ static const struct NativeCharacterMetadata *CustomCharacters_Current(void)
 struct CustomCharactersListItem
 {
 	const struct NativeCharacterMetadata *entry;
-	char name[CUSTOM_CHARACTERS_TEXT_BYTES];
+	// Two complete metadata names, their separator and one shared terminator.
+	char name[2 * sizeof(((struct NativeCharacterMetadata *)0)->name) + sizeof(" - ") - 2];
 };
 
 static struct CustomCharactersListItem *s_customCharactersList;
