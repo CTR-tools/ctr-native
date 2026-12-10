@@ -76,6 +76,7 @@ struct NativeInputStateSnapshot
 };
 
 global_variable struct NativeInputController s_controllers[NATIVE_INPUT_MAX_CONTROLLERS];
+global_variable Uint64 s_vibrationPreviewUntil[NATIVE_INPUT_MAX_CONTROLLERS];
 global_variable struct PlatformInputPadSnapshot s_installedSnapshots[NATIVE_INPUT_MAX_CONTROLLERS];
 global_variable u8 *s_padSlotData[NATIVE_INPUT_PHYSICAL_SLOT_COUNT];
 global_variable const bool *s_keyboardState;
@@ -716,6 +717,22 @@ int Platform_InputRestoreState(const void *src, int srcSize)
 	return 1;
 }
 
+enum { VIBRATION_PREVIEW_MS = 500, VIBRATION_PREVIEW_STRENGTH = 40000 };
+
+void Platform_InputPreviewVibration(int player)
+{
+	if (!NativeInput_IsValidControllerSlot(player))
+	{
+		return;
+	}
+	int device = NativeControls_GetPlayerDevice(player);
+	SDL_Gamepad *gamepad = (SDL_Gamepad *)NativeControls_GetGamepadHandle(device);
+	if (gamepad != NULL && SDL_RumbleGamepad(gamepad, VIBRATION_PREVIEW_STRENGTH, 0, VIBRATION_PREVIEW_MS))
+	{
+		s_vibrationPreviewUntil[player] = SDL_GetTicks() + VIBRATION_PREVIEW_MS;
+	}
+}
+
 void Platform_InputPadVibrate(int port, unsigned char *table, int len)
 {
 	// On the multitap bus the four pads all sit on port 0 and the low bits of the
@@ -731,6 +748,10 @@ void Platform_InputPadVibrate(int port, unsigned char *table, int len)
 	{
 		return;
 	}
+	if (SDL_GetTicks() < s_vibrationPreviewUntil[port & 3])
+	{
+		return;
+	}
 
 	SDL_Gamepad *gamepad = NativeInput_GamepadForSlot(port & 3);
 	if (gamepad == NULL)
@@ -738,8 +759,9 @@ void Platform_InputPadVibrate(int port, unsigned char *table, int len)
 		return;
 	}
 
-	u16 freqHigh = table[0] * 255;
-	u16 freqLow = len > 1 ? table[1] * 255 : 0;
+	// The legacy pad protocol uses a binary small motor and an 8-bit large motor.
+	u16 freqHigh = table[0] != 0 ? UINT16_MAX : 0;
+	u16 freqLow = len > 1 ? table[1] * 257 : 0;
 
 	if ((freqLow != 0) && (freqLow < 4096))
 	{

@@ -69,12 +69,14 @@ void GAMEPAD_ProcessState(struct GamepadBuffer *pad, int padState, s16 id)
 				pad->motorPower[iVar3] = (u8)PadInfoAct(id, iVar3, 4);
 			}
 
-			PadSetAct(id, &pad->motorSubmit[0], sizeof(pad->motorSubmit));
-
 			if (PadSetActAlign(id, &sdata->unkPadSetActAlign[0]) != 0)
 			{
 				pad->gamepadType = 2;
 			}
+		}
+		if (pad->gamepadType == 2)
+		{
+			PadSetAct(id, &pad->motorSubmit[0], sizeof(pad->motorSubmit));
 		}
 		break;
 	}
