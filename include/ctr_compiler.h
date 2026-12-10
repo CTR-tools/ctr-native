@@ -93,6 +93,14 @@
 #define CTR_PSX_NEGATE(result, value)                                            ((result) = CTR_MipsNegLo(value))
 #define CTR_PSX_LOAD_IMMEDIATE(result, value)                                    ((result) = (value))
 #define CTR_PSX_LOAD_STACK_WORD(result, byteOffset, nativeValue)                 ((result) = (nativeValue))
+#define CTR_PSX_LOAD_STACK_WORD_AFTER(result, byteOffset, nativeValue, dependency) \
+	do \
+	{ \
+		(result) = (nativeValue); \
+		(void)(dependency); \
+	} while (0)
+#define CTR_PSX_STORE_ABSOLUTE_HALF(lvalue, address, value) ((lvalue) = (s16)(value))
+#define CTR_PSX_BIND_ABSOLUTE_PAGE_PTR(result, lvalue, address) ((result) = &(lvalue))
 #define CTR_PSX_LOAD_WORD(result, nativeValue)                                   ((result) = (nativeValue))
 #define CTR_PSX_LOAD_WORD_DELAYED(result, nativeValue)                           ((result) = (nativeValue))
 #define CTR_PSX_LOAD_WORD_VOLATILE(result, nativeValue)                          ((result) = (nativeValue))
