@@ -34,20 +34,6 @@ struct DrawTiresSolidProjectedWheel
 	int jumpIndex;
 };
 
-static int DrawTiresSolid_CountLeadingSignBits(int value)
-{
-	u32 bits = value;
-	u32 sign = bits >> 31;
-	int count = 0;
-
-	while (count < 32 && (((bits >> (31 - count)) & 1) == sign))
-	{
-		count++;
-	}
-
-	return count;
-}
-
 static int DrawTiresSolid_ReadMatrixWord(const MATRIX *matrix, int offset)
 {
 	// MATRIX contains s16 elements; an int pointer violates strict aliasing.
@@ -101,26 +87,27 @@ static void DrawTiresSolid_AddHazardOffset(struct DrawTiresPackedVec3 *rim, int 
 
 s32 Unknown_8006ef98(s32 radicand)
 {
-	int root = 0;
-	int remainder = 0;
+	u32 root = 0;
+	u32 remainder = 0;
 
-	// NOTE(aalhendi): Retail input is s5 and output is s6.
+	// The retail helper writes LZCS even on the zero path.
+	MTC2((u32)radicand, 30);
 	if (radicand == 0)
 	{
 		return 0;
 	}
 
-	int bitCount = DrawTiresSolid_CountLeadingSignBits(radicand) & 0x1e;
+	int bitCount = MFC2(31) & 0x1e;
 	u32 work = ((u32)radicand) << bitCount;
 
 	for (bitCount ^= 0x1e; bitCount >= 0; bitCount -= 2)
 	{
 		remainder |= work >> 30;
-		int trial = remainder - ((root << 2) + 1);
+		u32 trial = remainder - ((root << 2) + 1);
 		root <<= 1;
 		work <<= 2;
 
-		if (trial >= 0)
+		if ((s32)trial >= 0)
 		{
 			root++;
 			remainder = trial << 2;
@@ -131,7 +118,7 @@ s32 Unknown_8006ef98(s32 radicand)
 		}
 	}
 
-	return root;
+	return (s32)root;
 }
 
 static void DrawTiresSolid_BuildWheelLocalPairs(struct DrawTiresScratch *scratch, struct Driver *driver, struct Instance *inst, struct InstDrawPerPlayer *idpp)

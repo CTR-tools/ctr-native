@@ -414,6 +414,15 @@ static void TestWideProjectionCompatibility(void)
 int main(void)
 {
 	setbuf(stdout, NULL);
+	CTR_TEST_SECTION("wheel square roots retain their GTE side effects");
+	const s32 radicands[] = {0, 1, 4, 65536, 2147395600};
+	const s32 roots[] = {0, 1, 2, 256, 46340};
+	for (u32 i = 0; i < len(radicands); i++)
+	{
+		MTC2(0x12345678, 30);
+		CTR_TEST_CHECK_EQ(Unknown_8006ef98(radicands[i]), roots[i], "wheel square roots retain the integer floor");
+		CTR_TEST_CHECK_EQ(MFC2(30), (u32)radicands[i], "every square-root path publishes its radicand to LZCS");
+	}
 	TestMatrixLoads();
 	TestIssue57Scene();
 	TestSignedCoordinateBoundaries();

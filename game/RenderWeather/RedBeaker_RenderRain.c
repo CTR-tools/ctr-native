@@ -20,12 +20,12 @@ CTR_STATIC_ASSERT(offsetof(LINE_G2, x1) == 0x10);
 
 static u32 RedBeaker_ReadWord(const void *base, int offset)
 {
-	return *(const u32 *)(const void *)((const char *)base + offset);
+	return CTR_ReadU32LE((const u8 *)base + offset);
 }
 
 static s16 RedBeaker_ReadS16(const void *base, int offset)
 {
-	return *(const s16 *)(const void *)((const char *)base + offset);
+	return (s16)CTR_ReadU16LE((const u8 *)base + offset);
 }
 
 static s8 RedBeaker_ReadS8(const void *base, int offset)
@@ -248,7 +248,7 @@ void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct
 			if (gameMode1 == 0)
 			{
 				CTR_WriteU32LE(&rainLocal->scroll.x, nextScrollXY);
-				rainLocal->scroll.z = (s16)nextScrollZ;
+				CTR_WriteU32LE(&rainLocal->scroll.z, (u32)nextScrollZ);
 			}
 
 			instBase = (char *)rainLocal->cloudInst + playerOffset;

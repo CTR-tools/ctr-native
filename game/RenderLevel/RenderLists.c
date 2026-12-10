@@ -26,7 +26,7 @@ static int RenderLists_IsVisible(const int *visLeafList, BspChildId childID)
 		return 1;
 	}
 
-	return ((s32)visLeafList[(rawChildID >> 5) & 0x1ff] << (rawChildID & 0x1f)) < 0;
+	return (((u32)visLeafList[(rawChildID >> 5) & 0x1ff] << (rawChildID & 0x1f)) & 0x80000000u) != 0;
 }
 
 static int RenderLists_BoxOverlapsPushBuffer(const struct BoundingBox *box, const struct BoundingBox *pbBox)
@@ -53,7 +53,9 @@ static void RenderLists_Load1P2PGteState(struct PushBuffer *pb)
 	// NOTE(aalhendi): Retail 0x8006fecc loads RT/TR/OFX/OFY/H once before traversal; frustum helpers only touch the light-matrix/RBK controls.
 	gte_SetRotMatrix(&pb->matrix_ViewProj);
 	gte_SetTransMatrix(&pb->matrix_ViewProj);
-	gte_SetGeomOffset(pb->rect.w >> 1, pb->rect.h >> 1);
+	// Retain the half-pixel origin of odd-sized split-screen viewports.
+	CTC2((u32)(s32)pb->rect.w << 15, 24);
+	CTC2((u32)(s32)pb->rect.h << 15, 25);
 	gte_SetGeomScreen(pb->distanceToScreen_PREV);
 }
 

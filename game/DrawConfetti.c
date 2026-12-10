@@ -26,7 +26,7 @@ CTR_STATIC_ASSERT(offsetof(struct DrawConfettiScratch, colorTable) == 0x28);
 
 static u32 DrawConfetti_ReadWord(const void *base, int offset)
 {
-	return *(const u32 *)(const void *)((const char *)base + offset);
+	return CTR_ReadU32LE((const u8 *)base + offset);
 }
 
 static struct TrigPair DrawConfetti_TrigAngleSinCos(int angle)
@@ -273,7 +273,7 @@ void DrawConfetti(struct PushBuffer *pb, struct PrimMem *primMem, struct GameTra
 		scratch->remainingParticles = particleCount;
 
 		x = (((s32)rng.x >> 21) + baseX) & 0x7ff;
-		y = (((s32)rng.y >> 21) + baseY) & 0x7ff;
+		y = (s32)(((u32)((s32)rng.y >> 21) + (u32)baseY) & 0x7ffu);
 		z = (((s32)rng.z >> 21) + baseZ) & 0x7ff;
 		x -= centerX;
 		y -= 0x400;
