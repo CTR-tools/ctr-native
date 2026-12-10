@@ -59,11 +59,11 @@ int main(void)
 	data.stringIndexSuffix[0] = 0;
 	data.stringIndexSuffix[1] = 1;
 	data.stringIndexSuffix[2] = 2;
-	data.hudStructPtr[0] = data.hud_1P_P1;
-	data.hudStructPtr[1] = data.hud_2P_P1;
-	data.hud_2P_P1[UI_HUD_SLOT_BIG1] = (struct UiElement2D){40, 83, 256, 4096};
-	data.hud_2P_P2[UI_HUD_SLOT_BIG1] = (struct UiElement2D){40, 194, 257, 4112};
-	data.hud_1P_P1[UI_HUD_SLOT_BIG1] = (struct UiElement2D){50, 191, 256, 5120};
+	data.hudStructPtr[0] = data.hudElements;
+	data.hudStructPtr[1] = data.hudElements + UI_HUD_SLOT_COUNT;
+	data.hudElements[UI_HUD_SLOT_COUNT + UI_HUD_SLOT_BIG1] = (struct UiElement2D){40, 83, 256, 4096};
+	data.hudElements[2 * UI_HUD_SLOT_COUNT + UI_HUD_SLOT_BIG1] = (struct UiElement2D){40, 194, 257, 4112};
+	data.hudElements[UI_HUD_SLOT_BIG1] = (struct UiElement2D){50, 191, 256, 5120};
 	data.hudStructPtr[2] = s_hud;
 	data.hudStructPtr[3] = s_hud;
 	s_hud[UI_HUD_SLOT_BIG1].x = 10;
@@ -214,7 +214,7 @@ int main(void)
 	driver.driverID = 0;
 	const int soloSuffixX = 70;
 	const int soloSuffixY = 171;
-	const int soloNumberY = data.hud_1P_P1[UI_HUD_SLOT_BIG1].y;
+	const int soloNumberY = data.hudElements[UI_HUD_SLOT_BIG1].y;
 	s_tracker.ptrIcons[UI_POS_SUFFIX_FIRST_DIGIT_ICON + 5] = NULL;
 	bigNum.flags = 0;
 	bigNum.matrix.m[0][0] = bigNum.matrix.m[1][1] = bigNum.matrix.m[2][2] = FP(1.0);

@@ -137,9 +137,9 @@ void UI_BattleDrawHeadArrows(struct Driver *player)
 		struct Instance *playerInst = player->instSelf;
 
 		// Get X distance and Z distance between two players
-		int xDistance = playerInst->matrix.t[0] - currInst->matrix.t[0];
-		int zDistance = playerInst->matrix.t[2] - currInst->matrix.t[2];
-		int playerDistance = ((xDistance * xDistance) + (zDistance * zDistance));
+		int xDistance = CTR_MipsSubLo(playerInst->matrix.t[0], currInst->matrix.t[0]);
+		int zDistance = CTR_MipsSubLo(playerInst->matrix.t[2], currInst->matrix.t[2]);
+		int playerDistance = CTR_MipsAddLo(CTR_MipsMulLo(xDistance, xDistance), CTR_MipsMulLo(zDistance, zDistance));
 
 		// sqrt(0x90000) is 768
 
