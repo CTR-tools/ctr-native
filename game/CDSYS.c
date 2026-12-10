@@ -48,7 +48,7 @@ b32 CDSYS_Init(b32 boolUseDisc)
 
 	sdata->irqAddr = 0;
 
-	// unused_8008d700
+	sdata->unused_8008d700 = 0;
 
 	sdata->XA_CurrPos = 0;
 	sdata->XA_PauseFrame = 0;
@@ -328,7 +328,7 @@ half.
 // from TOMB5
 // https://github.com/TOMB5/TOMB5/blob/master/EMULATOR/LIBSPU.H
 #define SPU_CDONLY 5
-	SpuReadDecodedData((SpuDecodedData *)sdata->SpuDecodedBuf, SPU_CDONLY);
+	SpuReadDecodedData(sdata->SpuDecodedBuf, SPU_CDONLY);
 
 	if ((sdata->XA_boolFinished == 0) &&
 
@@ -490,11 +490,6 @@ void CDSYS_SpuGetMaxSample(void)
 		return;
 	}
 
-	if (sdata->boolUseDisc == 0)
-	{
-		return;
-	}
-
 	int start = CDSYS_SPU_DECODED_HALF_SAMPLES;
 	int end = CDSYS_SPU_DECODED_BUFFER_SAMPLES;
 	if (sdata->irqAddr == 0)
@@ -503,7 +498,7 @@ void CDSYS_SpuGetMaxSample(void)
 		end = CDSYS_SPU_DECODED_HALF_SAMPLES;
 	}
 
-	s16 *ptrSpuBuf = (s16 *)&sdata->SpuDecodedBuf[start];
+	s16 *ptrSpuBuf = &sdata->SpuDecodedBuf[start];
 
 	// absolute value, find max in block
 	for (int i = start; i < end; i++)
@@ -569,7 +564,7 @@ int CDSYS_XASeek(b32 boolCdControl, int categoryID, int xaID)
 	}
 
 	struct XaSize *xas = &sdata->ptrArray_XaSize[sdata->ptrArray_firstSongIndex[categoryID] + xaID];
-	int sum = sdata->ptrArray_XaCdPos[sdata->ptrArray_firstXaIndex[categoryID] + xas->XaPrefix];
+	int sum = sdata->ptrArray_XaCdPos[sdata->ptrArray_firstXaIndex[categoryID] + (u8)xas->XaPrefix];
 
 	CdIntToPos(sum, &loc);
 
@@ -703,7 +698,7 @@ int CDSYS_XAPlay(int categoryID, int xaID)
 	sdata->XA_Playing_Category = categoryID;
 
 	struct XaSize *xas = &sdata->ptrArray_XaSize[sdata->ptrArray_firstSongIndex[categoryID] + xaID];
-	int sum = sdata->ptrArray_XaCdPos[sdata->ptrArray_firstXaIndex[categoryID] + xas->XaPrefix];
+	int sum = sdata->ptrArray_XaCdPos[sdata->ptrArray_firstXaIndex[categoryID] + (u8)xas->XaPrefix];
 
 	buf1[0] = 1;
 	buf1[1] = xas->XaIndex;
