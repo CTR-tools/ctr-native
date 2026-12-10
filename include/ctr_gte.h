@@ -166,6 +166,21 @@ static inline s32 CTR_GteReadMAC1(void)
 
 #define CTR_GteLoadLightMatrix(matrix) gte_SetLightMatrix(matrix)
 
+static inline void CTR_GteStoreMAC1(s32 *out)
+{
+	*out = MFC2_S(25);
+}
+
+static inline void CTR_GteStoreMAC2(s32 *out)
+{
+	*out = MFC2_S(26);
+}
+
+static inline void CTR_GteStoreMAC3(s32 *out)
+{
+	*out = MFC2_S(27);
+}
+
 static inline void CTR_GteStoreMAC(s32 *out)
 {
 	out[0] = (s32)MFC2(25);

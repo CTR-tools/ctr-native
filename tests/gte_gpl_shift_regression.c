@@ -2,6 +2,7 @@
 #include <psx/gtereg.h>
 #include <shared/ctr_test.h>
 #include <common.h>
+#include <ctr_gte_transfer.h>
 
 #include <stdint.h>
 #include <stdio.h>
@@ -12,6 +13,7 @@ struct sData sdata_static;
 
 #include <platform/native_pgxp.c>
 #include <platform/native_gte_core.c>
+#include <platform/native_inline_c.c>
 
 #define CHECK(condition)                                                 \
 	do                                                                   \
@@ -111,6 +113,23 @@ static int RunMvmvaCase(const struct MvmvaCase *test, int cv, int lane, int sf)
 
 int main(void)
 {
+	CTR_TEST_SECTION("typed MAC transfers preserve signed full-width values");
+	memset(&gteRegs, 0, sizeof(gteRegs));
+	C2_MAC1 = -123456;
+	C2_MAC2 = 789012;
+	C2_MAC3 = INT32_MIN;
+	s32 mac[3];
+	CTR_GteStoreMAC1(&mac[0]);
+	CTR_GteStoreMAC2(&mac[1]);
+	CTR_GteStoreMAC3(&mac[2]);
+	CTR_TEST_CHECK(mac[0] == -123456 && mac[1] == 789012 && mac[2] == INT32_MIN, "individual MAC stores do not clamp to IR halfwords");
+	CTR_GteMoveMACToTranslation();
+	CTR_TEST_CHECK(C2_TRX == mac[0] && C2_TRY == mac[1] && C2_TRZ == mac[2], "MAC-to-translation preserves all signed component bits");
+	VECTOR translation = {.vx = -200000, .vy = 300000, .vz = -400000};
+	CTR_GteSetTransVector(&translation);
+	CTR_TEST_CHECK(C2_TRX == translation.vx && C2_TRY == translation.vy && C2_TRZ == translation.vz,
+	               "typed translation vectors retain full component precision");
+
 	static const struct GplCase cases[] = {
 	    {-5659, 0, 0, {-5659, -5659}, {{-5659, 0}, {-5659, 0}}, {0, 0}, {1, 1}},
 	    {-8755, 0, 0, {-8755, -8755}, {{-8755, 0}, {-8755, 0}}, {0, 0}, {1, 1}},

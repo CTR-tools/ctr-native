@@ -1,7 +1,35 @@
+/*
+ * SPDX-License-Identifier: MPL-2.0
+ *
+ * Includes GTE code adapted from PSn00bSDK's inline_c.h.
+ * (C) 2019 Lameguy64
+ * (C) 2021-2022 Soapy (tweaked by spicyjpeg)
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/.
+ */
+
 #ifndef CTR_GTE_TRANSFER_H
 #define CTR_GTE_TRANSFER_H
 
 #include <ctr_gte.h>
+
+#define CTR_GteComposeRotationWords(r0, r1, r2, r3, r4) Unknown_8006c49c(r0, r1, r2, r3, r4)
+
+// Adapted from PSn00bSDK's gte_mvlvtr; see THIRD_PARTY_NOTICES.md.
+static inline void CTR_GteMoveMACToTranslation(void)
+{
+	s32 mac1 = MFC2_S(25);
+	s32 mac2 = MFC2_S(26);
+	s32 mac3 = MFC2_S(27);
+	gte_ldtr(mac1, mac2, mac3);
+}
+
+static inline void CTR_GteSetTransVector(const VECTOR *translation)
+{
+	gte_SetTransVector(translation);
+}
 
 // NOTE(aalhendi): Word-aligned data-register input with a literal reg; caller owns the load delay.
 #define CTR_GteLoadDataWord(address, reg) MTC2(CTR_ReadU32LE(address), reg)
