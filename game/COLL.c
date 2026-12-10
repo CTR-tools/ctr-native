@@ -1592,8 +1592,9 @@ BlendNormal:
 				if ((screenOffset < 4) && ((d->terrainMeta1->flags & TERRAIN_FLAG_RAISE_GROUND_OFFSET) != 0))
 				{
 					d->distanceFromGround = 4;
-					goto UpdateGroundOffset;
 				}
+				// High-speed frames retain the previous raise counter otherwise.
+				goto UpdateGroundOffset;
 			}
 		}
 
@@ -2336,12 +2337,12 @@ void COLL_MOVED_PlayerSearch(struct Thread *t, struct Driver *d)
 
 		if (sps->boolDidTouchHitbox != 0)
 		{
-			struct BSP *bspHitbox = sps->bspHitbox;
-
 			sps->Union.QuadBlockColl.searchFlags &= ~COLL_SEARCH_REUSE_NORMALS;
 			d->collisionFlags &= ~DRIVER_COLL_FLAG_SURFACE_PUSHBACK;
 
 			s32 hitboxResult = CollMoved_PlayerSearch_RunHitboxLInC(sps, t);
+			// LInC can replace the selected hitbox before impact dispatch.
+			struct BSP *bspHitbox = sps->bspHitbox;
 			u8 hitboxId = Coll_BspHitboxClass(bspHitbox);
 
 			if ((hitboxResult == 2) || (hitboxId == BSP_HITBOX_CLASS_TOUCH && hitboxResult != COLL_HITBOX_FORCE_SOLID))
