@@ -944,7 +944,7 @@ void BOTS_CollideWithOtherAI(struct Driver *first, struct Driver *second)
 	(void)first; (void)second;
 	CtrTest_Bail("squash checks must not run bot navigation");
 }
-void GAMEPAD_JogCon1(struct Driver *driver, u8 value, u16 timeMS)
+void GAMEPAD_JogCon1(struct Driver *driver, s32 value, u16 timeMS)
 {
 	(void)driver; (void)value; (void)timeMS;
 	CtrTest_Bail("scale/contact checks must not run ordinary crash rumble");
