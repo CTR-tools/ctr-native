@@ -73,6 +73,7 @@ ctr_add_test_suite(test_character_select_grid SOURCES character-select/test_char
 ctr_add_test_suite(test_character_select_list SOURCES character-select/test_character_select_list.c)
 ctr_add_test_suite(test_character_policy SOURCES custom-characters/test_character_policy.c)
 ctr_add_test_suite(test_lap_clock SOURCES test_lap_clock.c)
+ctr_add_test_suite(test_native_libpad SOURCES config/test_native_libpad.c ${CMAKE_SOURCE_DIR}/platform/native_libpad.c)
 ctr_add_test_suite(test_character_model
     SOURCES custom-characters/test_character_model.c
             ${CMAKE_SOURCE_DIR}/platform/custom-characters/native_character_model.c

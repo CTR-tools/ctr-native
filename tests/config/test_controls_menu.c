@@ -18,6 +18,8 @@ static int s_vibrationColor;
 static char s_vibrationValue[2 * NATIVE_CONTROLS_NAME_LENGTH];
 static int s_restores;
 static int s_preferenceChanges;
+static int s_previewCount;
+static int s_previewPlayer;
 static const char *s_gamepadName = "Gamepad";
 
 const char *LANG_GetString(s32 index)
@@ -53,6 +55,7 @@ bool NativeControls_CanVibrate(int device)
 }
 bool NativeControls_GetPlayerVibration(int player) { return s_vibration[player]; }
 void NativeControls_SetPlayerVibration(int player, bool enabled) { s_vibration[player] = enabled; }
+void Platform_InputPreviewVibration(int player) { s_previewCount++; s_previewPlayer = player; }
 const char *NativeControls_GetDeviceName(int device) { return device == TEST_KEYBOARD_DEVICE ? "Keyboard" : s_gamepadName; }
 int NativeControls_GetAvailableDevices(int player, int *dst, int max)
 {
@@ -168,10 +171,13 @@ static void TestPlayers(int mode)
 		               "Vibration is directly below Device for each selected player");
 		const int before = s_tracker.gameMode1;
 		const bool enabled = s_vibration[player];
+		const int previews = s_previewCount;
 		CTR_TEST_CHECK(strcmp(s_vibrationValue, LANG_GetString(enabled ? LNG_EXPANDED_ON : LNG_EXPANDED_OFF)) == 0,
 		               "the displayed value follows the player's Controls preference");
 		CTR_TEST_CHECK(s_vibrationColor == (JUSTIFY_RIGHT | WHITE), "rumble-capable devices can edit Vibration");
 		Press(BTN_CROSS);
+		CTR_TEST_CHECK(s_previewCount == previews + !enabled && (enabled || s_previewPlayer == player),
+		               "only enabling vibration previews on the selected player");
 		for (int other = 0; other < PLATFORM_INPUT_PAD_COUNT; other++)
 		{
 			CTR_TEST_CHECK(s_vibration[other] == (other == player ? !enabled : other % 2 == 0),
@@ -181,6 +187,8 @@ static void TestPlayers(int mode)
 		CTR_TEST_CHECK(strcmp(s_vibrationValue, LANG_GetString(enabled ? LNG_EXPANDED_OFF : LNG_EXPANDED_ON)) == 0,
 		               "the displayed value updates immediately after toggling");
 		Press(BTN_CROSS);
+		CTR_TEST_CHECK(s_previewCount == previews + 1 && s_previewPlayer == player,
+		               "toggling twice previews exactly once on the selected player");
 		CTR_TEST_CHECK(s_vibration[player] == enabled, "toggling back restores the initial Controls preference");
 	}
 }

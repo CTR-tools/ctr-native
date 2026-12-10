@@ -32,8 +32,15 @@ int PadGetState(int port)
 int PadInfoAct(int port, int acno, int term)
 {
 	(void)port;
-	(void)acno;
-	(void)term;
+	// The game's legacy pad protocol expects two actuators and their power cost.
+	if (acno == -1 && term == 0)
+	{
+		return 2;
+	}
+	if (term == 4 && (acno == 0 || acno == 1))
+	{
+		return acno == 0 ? 10 : 20;
+	}
 	return 0;
 }
 
@@ -49,7 +56,7 @@ int PadSetMainMode(int socket, int offs, int lock)
 	(void)socket;
 	(void)offs;
 	(void)lock;
-	return 0;
+	return 1;
 }
 
 void PadSetAct(int port, unsigned char *table, int len)

@@ -3,6 +3,7 @@
 #include <text/content_text.h>
 
 #include <platform/config/native_controls.h>
+#include <platform/native_input.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -362,7 +363,12 @@ static void Controls_ToggleVibration(int device, u32 tapped)
 		return;
 	}
 
-	NativeControls_SetPlayerVibration(s_player, !NativeControls_GetPlayerVibration(s_player));
+	bool enabled = !NativeControls_GetPlayerVibration(s_player);
+	NativeControls_SetPlayerVibration(s_player, enabled);
+	if (enabled)
+	{
+		Platform_InputPreviewVibration(s_player);
+	}
 	FullScreenMenu_PlayChoiceSound(tapped);
 }
 
