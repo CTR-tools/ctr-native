@@ -96,6 +96,25 @@ enum UIMapMode
 	UI_MAP_MODES,
 };
 
+enum UILapTimeCapacity
+{
+	UI_LAP_TIME_PLAYER_COUNT = 4,
+	UI_LAP_TIME_SLOTS_PER_PLAYER = 7,
+	UI_LAP_TIME_SLOT_COUNT = UI_LAP_TIME_PLAYER_COUNT * UI_LAP_TIME_SLOTS_PER_PLAYER,
+};
+
+struct UILapTimes
+{
+	// Each digit has seven lap slots for each of four players.
+	s32 minuteUnits[UI_LAP_TIME_SLOT_COUNT];
+	s32 centisecondTens[UI_LAP_TIME_SLOT_COUNT];
+	s32 centisecondUnits[UI_LAP_TIME_SLOT_COUNT];
+	s32 secondTens[UI_LAP_TIME_SLOT_COUNT];
+	s32 secondUnits[UI_LAP_TIME_SLOT_COUNT];
+};
+
+CTR_STATIC_ASSERT(sizeof(struct UILapTimes) == 0x230);
+
 struct UIMap
 {
 	s16 worldEndX;
@@ -135,6 +154,21 @@ struct QuipMeta
 	int dataSize;
 };
 
+// NOTE(aalhendi): Quip ranges point into these owned arrays on both targets.
+struct EndRaceQuipData
+{
+	struct QuipStr vsStrings[46];
+	struct QuipMeta vsMetadata[39];
+	struct QuipStr battleStrings[67];
+	struct QuipMeta battleMetadata[12];
+};
+
+struct UI_VsWaitRdata
+{
+	SVec2 positions3P4P[4];
+	char statFormat[12];
+};
+
 CTR_STATIC_ASSERT(sizeof(struct UiElement2D) == 0x8);
 CTR_STATIC_ASSERT(OFFSETOF(struct UiElement3D, rot) == 0x0);
 CTR_STATIC_ASSERT(OFFSETOF(struct UiElement3D, scale) == 0x6);
@@ -146,5 +180,11 @@ CTR_STATIC_ASSERT(offsetof(struct UIMapSpawnMetadata, topHalfMode) == 0x12);
 CTR_STATIC_ASSERT(sizeof(struct UIMapSpawnMetadata) == 0x14);
 CTR_STATIC_ASSERT(sizeof(struct QuipStr) == 0x8);
 CTR_STATIC_ASSERT(sizeof(struct QuipMeta) == 0x18);
+CTR_STATIC_ASSERT(offsetof(struct EndRaceQuipData, vsMetadata) == 0x170);
+CTR_STATIC_ASSERT(offsetof(struct EndRaceQuipData, battleStrings) == 0x518);
+CTR_STATIC_ASSERT(offsetof(struct EndRaceQuipData, battleMetadata) == 0x730);
+CTR_STATIC_ASSERT(sizeof(struct EndRaceQuipData) == 0x850);
+CTR_STATIC_ASSERT(offsetof(struct UI_VsWaitRdata, statFormat) == 0x10);
+CTR_STATIC_ASSERT(sizeof(struct UI_VsWaitRdata) == 0x1c);
 
 #endif

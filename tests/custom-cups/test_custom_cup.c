@@ -22,6 +22,13 @@ int main(void)
 	CTR_TEST_SECTION("Best lap without history");
 	ExtendedLapTimes_RecordBest(0, 0, 500);
 	ExtendedLapTimes_RecordBest(1, 0, 600);
+	ExtendedLapTimes_RecordBest(2, 0, 800);
+	ExtendedLapTimes_RecordBest(3, 0, 900);
+	ExtendedLapTimes_RecordBest(3, 6, 750);
+	CTR_TEST_CHECK(ExtendedLapTimes_PlayerSlots(2)[0] == 800 && ExtendedLapTimes_PlayerSlots(3)[0] == 750,
+	               "third and fourth player histories retain independent slots");
+	CTR_TEST_CHECK(sdata->LapTimes.centisecondTens[0] == 0,
+	               "fourth player history does not overlap the next digit array");
 	ExtendedLapTimes_RecordBest(0, 7, 400);
 	ExtendedLapTimes_RecordBest(0, 98, 450);
 	CTR_TEST_CHECK(ExtendedLapTimes_PlayerSlots(0)[0] == 400 && ExtendedLapTimes_PlayerSlots(0)[1] == 7,

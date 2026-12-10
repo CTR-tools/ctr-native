@@ -1233,7 +1233,14 @@ struct rData
 	char s_lapString[0xc];
 
 	// 800116ec
-	char rdata54[0x54];
+	struct UI_VsWaitRdata uiVsWait;
+
+	// 80011708
+	char uiRaceFormatStorage[0x10];
+
+	// 80011718
+	// Compiler-owned UI_VsQuipAssignAll dispatch table.
+	char uiVsQuipDispatchStorage[0x28];
 
 	// 80011740
 	char s_oxide[0x18];
@@ -2111,8 +2118,8 @@ struct Data
 	Point speedometerBG_vertData[2][14];
 
 	// 0x800864DC
-	// LNG index for end-of-race comments
-	u8 data850[0x850];
+	struct EndRaceQuipData endRaceQuips;
+
 	// 0x80086d2c
 	// Red, Green, Blue, Yellow, Purple, NULL
 	s16 advCupStringIndex[6];
@@ -2913,8 +2920,8 @@ struct sData
 	char s_str[4];
 
 	// 8008d554
-	// one for each player
-	int multiplayerWumpaHudData[4];
+	// 2P and 3P/4P render-to-texture viewports
+	RECT multiplayerWumpaHudData[2];
 
 	// 8008d564
 	struct
@@ -4029,44 +4036,7 @@ struct sData
 	struct MemcardState memcard;
 
 	// 8009AC00
-	struct
-	{
-		// 8009AC00
-		// 0x:00:00
-		int p1_Min1s[7];
-		int p2_Min1s[7];
-		int p3_Min1s[7];
-		int p4_Min1s[7];
-
-		// 8009AC38
-		// 00:00:x0
-		int p1_Ms10s[7];
-		int p2_Ms10s[7];
-		int p3_Ms10s[7];
-		int p4_Ms10s[7];
-
-		// 8009ac70
-		// 00:00:0x
-		int p1_Ms1s[7];
-		int p2_Ms1s[7];
-		int p3_Ms1s[7];
-		int p4_Ms1s[7];
-
-		// 8009aca8
-		// 00:x0:00
-		int p1_Sec10s[7];
-		int p2_Sec10s[7];
-		int p3_Sec10s[7];
-		int p4_Sec10s[7];
-
-		// 8009ace0
-		// 00:0x:00
-		int p1_Sec1s[7];
-		int p2_Sec1s[7];
-		int p3_Sec1s[7];
-		int p4_Sec1s[7];
-
-	} LapTimes;
+	struct UILapTimes LapTimes;
 
 	// 8009ad18 -- 1c34 from mempack
 

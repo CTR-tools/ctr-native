@@ -2,6 +2,7 @@
 
 // MainInit reuses part of rdata as RenderBucket scratch; keep it writable.
 struct rData rdata = {
+    .uiVsWait = {{{0x55, 0x35}, {0xaa, 0x35}, {0x55, 0x43}, {0xaa, 0x43}}, "p%d:%2.02d"},
 #define RDATA_MODEL_STRING(field, text) .field = text,
 #include "zGlobal_RDATA_models.inc"
 #undef RDATA_MODEL_STRING

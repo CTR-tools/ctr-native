@@ -4,18 +4,15 @@
 /* The existing per-player timing slots are part of resident state and therefore
    follow race resets and checkpoints. For long races only slots 0 and 1 are
    used, for the best completed lap and its zero-based index. */
-enum { EXTENDED_LAP_HISTORY_CAPACITY = 7 };
+enum { EXTENDED_LAP_HISTORY_CAPACITY = UI_LAP_TIME_SLOTS_PER_PLAYER };
 
 static inline int *ExtendedLapTimes_PlayerSlots(int driverID)
 {
-	switch (driverID)
+	if ((unsigned int)driverID >= UI_LAP_TIME_PLAYER_COUNT)
 	{
-	case 0: return sdata->LapTimes.p1_Min1s;
-	case 1: return sdata->LapTimes.p2_Min1s;
-	case 2: return sdata->LapTimes.p3_Min1s;
-	case 3: return sdata->LapTimes.p4_Min1s;
-	default: return NULL;
+		return NULL;
 	}
+	return &sdata->LapTimes.minuteUnits[driverID * UI_LAP_TIME_SLOTS_PER_PLAYER];
 }
 
 static inline void ExtendedLapTimes_RecordBest(int driverID, int lapIndex, int lapTime)
