@@ -4,18 +4,19 @@
 
 u32 howl_InstrumentPitch(int basePitch, int pitchIndex, u32 distort)
 {
-	// param_3
-	// (>> 0) & 0x40 - distortion
-	// (>> 6) & 0xXX - pitch/octave?
+	u32 distortIndex;
+	u32 freq;
+	u32 distortScale;
+	int noteOffset = CTR_MipsSra((s32)distort, 6) - 2;
 
-	u32 freq = CTR_MipsSrl(CTR_MipsMulLo(data.noteFrequency[pitchIndex + CTR_MipsSra((s32)distort, 6) - 2], basePitch), 12);
+	freq = CTR_MipsSrl(CTR_MipsMulLo(GAME_NOTE_FREQUENCY[pitchIndex + noteOffset], basePitch), 12);
 
-	distort &= 0x3f;
-	freq &= 0xffff;
+	distortIndex = distort & 0x3f;
 
-	if (distort != 0)
+	if (distortIndex != 0)
 	{
-		freq = CTR_MipsSrl(CTR_MipsMulLo(freq, CTR_MipsAddLo(data.distortConst_Music[distort], 0x100000)), 20);
+		distortScale = CTR_MipsAddLo(GAME_DISTORT_CONST_MUSIC[distortIndex], 0x100000);
+		freq = CTR_MipsSrl(CTR_MipsMulLo((u16)freq, distortScale), 20);
 	}
 
 	return freq & 0xffff;
@@ -23,7 +24,7 @@ u32 howl_InstrumentPitch(int basePitch, int pitchIndex, u32 distort)
 
 int howl_InitGlobals(char *filename)
 {
-	if (sdata->boolAudioEnabled == 1)
+	if (sdata->boolAudioEnabled != 0)
 	{
 		return 0;
 	}
@@ -61,32 +62,44 @@ int howl_InitGlobals(char *filename)
 
 void howl_ParseHeader(struct HowlHeader *hh)
 {
-	u32 addr = (u32)hh;
-
-	sdata->ptrHowlHeader = (struct HowlHeader *)addr;
-	addr += sizeof(struct HowlHeader);
+	u32 numSpuAddrs = hh->numSpuAddrs;
+	u32 numOtherFX = hh->numOtherFX;
+	u32 addr = (u32)hh + sizeof(struct HowlHeader);
+	u32 numEngineFX;
+	u32 numBanks;
+	u32 numSequences;
 
 	sdata->howl_spuAddrs = (struct SpuAddrEntry *)addr;
-	addr += sizeof(struct SpuAddrEntry) * hh->numSpuAddrs;
+	addr += sizeof(struct SpuAddrEntry) * numSpuAddrs;
 
 	sdata->howl_metaOtherFX = (struct OtherFX *)addr;
-	addr += sizeof(struct OtherFX) * hh->numOtherFX;
+	addr += sizeof(struct OtherFX) * numOtherFX;
 
+	numEngineFX = hh->numEngineFX;
+	numBanks = hh->numBanks;
+	// NOTE(aalhendi): Keep the header/count lifetimes in retail's load/store order.
+	CTR_PSX_DEPEND_VALUE(hh, addr);
+	sdata->ptrHowlHeader = hh;
 	sdata->howl_metaEngineFX = (struct EngineFX *)addr;
-	addr += sizeof(struct EngineFX) * hh->numEngineFX;
+	addr += sizeof(struct EngineFX) * numEngineFX;
 
+	numSequences = hh->numSequences;
+	CTR_PSX_KEEP_VALUE(hh);
 	sdata->howl_bankOffsets = (u16 *)addr;
-	addr += sizeof(s16) * hh->numBanks;
+	addr += sizeof(s16) * numBanks;
 
 	sdata->howl_songOffsets = (u16 *)addr;
-	addr += sizeof(s16) * hh->numSequences;
+	addr += sizeof(s16) * numSequences;
 
-	sdata->howl_endOfHowl = addr;
+	// NOTE(aalhendi): Retail stores this before the return, not in its delay slot.
+	*(volatile u32 *)&sdata->howl_endOfHowl = addr;
 }
 
 void howl_ParseCseqHeader(struct CseqHeader *ch)
 {
 	u32 addr = (u32)ch;
+	u32 numSongs;
+	u32 alignedAddr;
 
 	sdata->ptrCseqHeader = (struct CseqHeader *)addr;
 	addr += sizeof(struct CseqHeader);
@@ -95,24 +108,37 @@ void howl_ParseCseqHeader(struct CseqHeader *ch)
 	addr += sizeof(struct SampleInstrument) * ch->numLongSamples;
 
 	sdata->ptrCseqShortSamples = (struct SampleDrums *)addr;
+	numSongs = ch->numSongs;
 	addr += sizeof(struct SampleDrums) * ch->numShortSamples;
 
 	sdata->ptrCseqSongStartOffset = (s16 *)addr;
-	addr += sizeof(s16) * ch->numSongs;
+	addr += sizeof(s16) * numSongs;
 
-	addr = (addr + 3) & ~3;
-
-	sdata->ptrCseqSongData = (char *)addr;
+	// NOTE(aalhendi): Retail stores the unaligned pointer before either correction branch.
+	*(char *volatile *)&sdata->ptrCseqSongData = (char *)addr;
+	if (addr & 1)
+	{
+		sdata->ptrCseqSongData = (char *)(addr + 1);
+	}
+	alignedAddr = (u32)sdata->ptrCseqSongData;
+	if (alignedAddr & 2)
+	{
+		sdata->ptrCseqSongData = (char *)(alignedAddr + 2);
+	}
 }
 
 int howl_LoadHeader(char *filename)
 {
 	struct HowlHeader *alloc;
+	struct HowlHeader *header;
 	int howlHeaderSize;
 	int numSector;
 	int ret;
+	u32 magicPage;
+	u32 headerMagic;
+	u32 expectedMagic;
 
-	if (LOAD_FindFile(filename, &sdata->KartHWL_CdFile) == 0)
+	if (LOAD_FindFile(filename, &GAME_HOWL_CD_FILE) == 0)
 	{
 		return 0;
 	}
@@ -120,37 +146,34 @@ int howl_LoadHeader(char *filename)
 	MEMPACK_PushState();
 
 	// allocate room for one sector
-	alloc = MEMPACK_AllocMem(0x800, NULL /* filename */);
+	alloc = MEMPACK_AllocMem(0x800, filename);
 
 	if (alloc != 0)
 	{
 		// read sector #1 of HOWL, just for header
-		ret = LOAD_HowlHeaderSectors(&sdata->KartHWL_CdFile, alloc, 0, 1);
+		ret = LOAD_HowlHeaderSectors(&GAME_HOWL_CD_FILE, alloc, 0, 1);
+		header = alloc;
 
-		if (
-		    // confirm first sector loaded properly
-		    (ret != 0) && (alloc->magic == *(int *)&sdata->s_HOWL[0]) && (alloc->version == 0x80) // different in other CTR builds
-		)
+		if (ret != 0)
 		{
-			// allocate room for howlHeader + pointerTable
-			howlHeaderSize = sizeof(struct HowlHeader) + alloc->headerSize;
-
-			// align up for sector size
-			numSector = CTR_MipsSra(CTR_MipsAddLo(howlHeaderSize, 0x7ff), 11);
-			MEMPACK_ReallocMem(numSector << 0xb);
-
-			// if header needs more sectors loaded, like CTR-U which needs 3 sectors
-			if (numSector < 2 || LOAD_HowlHeaderSectors(&sdata->KartHWL_CdFile, (void *)((int)alloc + 0x800), 1, numSector - 1) != 0)
+			// NOTE(aalhendi): Retail forms the magic address before reading the header word.
+			CTR_PSX_LOAD_SYMBOL_PAGE(magicPage, RETAIL_HOWL_MAGIC_ASM_NAME);
+			headerMagic = header->magic;
+			CTR_PSX_LOAD_WORD_FROM_PAGE(expectedMagic, magicPage, RETAIL_HOWL_MAGIC_ASM_NAME, CTR_ReadU32LE(sdata->s_HOWL));
+			if (headerMagic == expectedMagic && header->version == 0x80)
 			{
-				// initilaize header and pointer table
-				howl_ParseHeader(alloc);
+				// Allocate the header and pointer table, rounded up to sectors.
+				howlHeaderSize = sizeof(struct HowlHeader) + header->headerSize;
+				numSector = CTR_MipsSra(CTR_MipsAddLo(howlHeaderSize, 0x7ff), 11);
+				MEMPACK_ReallocMem(numSector << 0xb);
 
-				// reallocate room just howlHeader + pointerTable,
-				// deallocate sector-alignment padding
-				MEMPACK_ReallocMem(howlHeaderSize);
-
-				// do NOT PopState
-				return 1;
+				if (numSector < 2 || LOAD_HowlHeaderSectors(&GAME_HOWL_CD_FILE, (void *)((int)header + 0x800), 1, numSector - 1) != 0)
+				{
+					howl_ParseHeader(header);
+					// Drop sector padding, retaining the allocation and push state.
+					MEMPACK_ReallocMem(howlHeaderSize);
+					return 1;
+				}
 			}
 		}
 	}
@@ -184,6 +207,7 @@ int howl_SetSong(int songID)
 int howl_LoadSong()
 {
 	int ret;
+	int numSector;
 
 	// Stage 3: Finished
 	if (sdata->songLoadStage == 3)
@@ -218,7 +242,7 @@ int howl_LoadSong()
 		}
 
 		// CseqHeader->songSize, aligned up to sector size
-		int numSector = CTR_MipsSrl(CTR_MipsAddLo(*(s32 *)&sdata->sampleBlock1[0], 0x7ff), 11);
+		numSector = CTR_MipsSrl(CTR_MipsAddLo(*(s32 *)&sdata->sampleBlock1[0], 0x7ff), 11);
 
 		ret = LOAD_HowlSectorChainStart(&sdata->KartHWL_CdFile,      // CdLoc of HOWL
 		                                sdata->tenSampleBlocks,      // (sampleBlock1+0x800) RAM destination
@@ -254,33 +278,30 @@ int howl_LoadSong()
 
 void howl_ErasePtrCseqHeader()
 {
-	// can not play a song anymore
-	sdata->ptrCseqHeader = 0;
+	// NOTE(aalhendi): Retail clears this pointer before the return delay slot.
+	*(struct CseqHeader *volatile *)&sdata->ptrCseqHeader = 0;
 }
 
 u8 *howl_GetNextNote(u8 *currNote, int *noteLen)
 {
-	int var1;
+	u8 *cursor = currNote;
+	u32 noteLength = cursor[0];
+	u32 nextByte;
 
-	var1 = currNote[0] & 0x7f;
-
-	// find the end opcode of currNote
-	while ((currNote[0] & 0x80) != 0)
+	cursor++;
+	if ((noteLength & 0x80) != 0)
 	{
-		currNote++;
-
-		// what on earth?
-		// from DCxDemo: its delta time.
-		// midi format uses a kind of compression. every byte is
-		// 1 bit "has next byte flag".
-		// 7 bits is number data
-		// so that code skips proper amount of bytes it uses.
-		// it allows to send only 1 byte for s16 events.
-		var1 = CTR_MipsAddLo(CTR_MipsSll(var1, 7), currNote[0] & 0x7f);
+		// NOTE(aalhendi): The top bit continues a variable-length Cseq note delay.
+		noteLength &= 0x7f;
+		do
+		{
+			nextByte = *cursor++;
+			noteLength = CTR_MipsAddLo(CTR_MipsSll(noteLength, 7), nextByte & 0x7f);
+		} while ((nextByte & 0x80) != 0);
 	}
 
-	*noteLen = var1;
-	return currNote + 1;
+	*noteLen = noteLength;
+	return cursor;
 }
 
 void cseq_opcode00_empty(struct SongSeq *seq)
