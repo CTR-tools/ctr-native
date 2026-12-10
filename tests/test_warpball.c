@@ -17,6 +17,11 @@ static int s_dropModel;
 static int s_dropProbeCount;
 static u32 s_dropSearchFlags[2];
 static SVec3 s_dropNormal;
+static bool s_failureTest;
+static struct Instance *s_shieldParts[2];
+static int s_partBirths;
+static int s_partDeaths;
+static int s_threadDeaths;
 
 void Chaos_InheritParticleOwner(struct Particle *particle, const struct Thread *source)
 {
@@ -138,6 +143,15 @@ struct Instance *INSTANCE_BirthWithThread(s32 model, const char *name, s32 pool,
                                         void *tick, s32 size, struct Thread *parent)
 {
 	(void)name; (void)pool; (void)bucket; (void)size; (void)parent;
+	if (s_failureTest)
+	{
+		if (s_spawnedOrb != NULL)
+		{
+			s_spawnedOrb->thread->siblingThread = parent->childThread;
+			parent->childThread = s_spawnedOrb->thread;
+		}
+		return s_spawnedOrb;
+	}
 	CTR_TEST_CHECK_EQ(model, s_dropTest ? s_dropModel : WARPBALL_MODEL, "launch allocates the requested weapon model");
 	s_spawnedOrb->thread->funcThTick = tick;
 	return s_spawnedOrb;
@@ -179,8 +193,23 @@ void RB_Follower_Init(struct Driver *driver, struct Thread *mine)
 struct Instance *INSTANCE_Birth3D(struct Model *model, const char *name, struct Thread *thread)
 {
 	(void)model; (void)name; (void)thread;
+	if (s_failureTest)
+	{
+		CTR_TEST_CHECK(s_partBirths < (int)len(s_shieldParts), "shield birth attempts only its two visual parts");
+		return s_shieldParts[s_partBirths++];
+	}
 	CtrTest_Bail("orb launch needs only its threaded instance");
 	return NULL;
+}
+void INSTANCE_Death(struct Instance *instance)
+{
+	CTR_TEST_CHECK(s_failureTest && instance == s_shieldParts[0], "failed highlight birth releases the color instance");
+	s_partDeaths++;
+}
+void PROC_DestroySelf(struct Thread *thread)
+{
+	CTR_TEST_CHECK(s_failureTest && thread == s_spawnedOrb->thread, "failed shield birth destroys only its new thread");
+	s_threadDeaths++;
 }
 int OtherFX_Play(u32 sound, int flags) { (void)sound; (void)flags; CtrTest_Bail("orb launch uses spatial audio"); return 0; }
 void OtherFX_Play_Echo(u32 sound, int flags, int echo) { (void)sound; (void)flags; (void)echo; CtrTest_Bail("orb launch uses spatial audio"); }
@@ -399,10 +428,58 @@ static void TestDroppedItemGroundLod(void)
 	sdata->highDetailSplitScreenLevel = false;
 }
 
+static void TestShieldBirthFailures(void)
+{
+	CTR_TEST_SECTION("shield allocation failures preserve existing child threads");
+	s_failureTest = true;
+	sdata->gGT = &s_tracker;
+	struct Thread existing = {0};
+	struct Thread parent = {.childThread = &existing};
+	struct Instance driverInstance = {.thread = &parent};
+	struct Driver driver = {.instSelf = &driverInstance};
+	s_spawnedOrb = NULL;
+	VehPickupItem_ShootNow(&driver, WEAPON_ID_SHIELD, 0);
+	CTR_TEST_CHECK(driver.instBubbleHold == NULL && parent.childThread == &existing,
+	               "a failed threaded birth leaves the driver and its children untouched");
+
+	// Exercise the private preparation operation to isolate allocation rollback
+	// from unrelated shield audio and rendering initialization.
+	for (int availableParts = 0; availableParts <= 2; availableParts++)
+	{
+		struct Shield shield = {0};
+		struct Thread thread = {.object = &shield};
+		struct Instance instance = {.thread = &thread};
+		struct Instance color = {0};
+		struct Instance highlight = {0};
+		parent.childThread = &existing;
+		s_spawnedOrb = &instance;
+		s_shieldParts[0] = availableParts >= 1 ? &color : NULL;
+		s_shieldParts[1] = availableParts >= 2 ? &highlight : NULL;
+		s_partBirths = 0;
+		s_partDeaths = 0;
+		s_threadDeaths = 0;
+		struct Instance *result = VehPickupItem_BirthShield(&driver);
+		if (availableParts == 2)
+		{
+			CTR_TEST_CHECK(result == &instance && parent.childThread == &thread && thread.siblingThread == &existing,
+			               "a complete shield retains its new thread ahead of existing children");
+			CTR_TEST_CHECK(s_partDeaths == 0 && s_threadDeaths == 0, "successful preparation releases no resources");
+		}
+		else
+		{
+			CTR_TEST_CHECK(result == NULL && parent.childThread == &existing, "a partial shield is detached without losing existing children");
+			CTR_TEST_CHECK_EQ(s_threadDeaths, 1, "a partial shield recycles its threaded instance exactly once");
+			CTR_TEST_CHECK_EQ(s_partDeaths, availableParts, "only successfully created visual parts need cleanup");
+		}
+	}
+	s_failureTest = false;
+}
+
 int main(void)
 {
 	TestArenaWarpball();
 	TestExpandedTargetSelection();
 	TestDroppedItemGroundLod();
+	TestShieldBirthFailures();
 	return CtrTest_Summary();
 }

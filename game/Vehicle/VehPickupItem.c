@@ -554,6 +554,34 @@ b32 VehPickupItem_PotionThrow(struct MineWeapon *mine, struct Instance *inst, u3
 	return result;
 }
 
+// Adapted from upstream bf2ed389c: unwind a failed shield birth without
+// disturbing the driver's existing children or an already active shield.
+static struct Instance *VehPickupItem_BirthShield(struct Driver *d)
+{
+	struct Instance *instance = INSTANCE_BirthWithThread(SHIELD_DARK_MODEL, VEH_PICKUP_SHIELD_DARK_NAME, MEDIUM, OTHER,
+	                                                   RB_ShieldDark_ThTick_Grow, sizeof(struct Shield), d->instSelf->thread);
+	if (instance == NULL)
+	{
+		return NULL;
+	}
+	struct Shield *shield = instance->thread->object;
+	const int colorModel = d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT ? DYNAMIC_SHIELD : DYNAMIC_SHIELD_GREEN;
+	shield->instColor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[colorModel], VEH_PICKUP_SHIELD_NAME, instance->thread);
+	if (shield->instColor != NULL)
+	{
+		shield->instHighlight = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[DYNAMIC_HIGHLIGHT], VEH_PICKUP_HIGHLIGHT_NAME, instance->thread);
+		if (shield->instHighlight != NULL)
+		{
+			return instance;
+		}
+		INSTANCE_Death(shield->instColor);
+	}
+	// Birth prepends the new thread to the driver's children.
+	d->instSelf->thread->childThread = instance->thread->siblingThread;
+	PROC_DestroySelf(instance->thread);
+	return NULL;
+}
+
 static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flags, struct Driver *orbTarget)
 {
 	union
@@ -673,6 +701,12 @@ static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flag
 			                                      d->instSelf->thread);
 		}
 
+		if (weaponInst == NULL)
+		{
+			d->numTimesMissileLaunched--;
+			GAME_TRACKER->numMissiles--;
+			return;
+		}
 		weaponMatrix = &weaponInst->matrix;
 		{
 			register MATRIX *matrixArgument CTR_PSX_REGISTER("$4");
@@ -819,14 +853,13 @@ static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flag
 		weaponInst = d->instBubbleHold;
 		if (weaponInst == NULL)
 		{
-			weaponInst = INSTANCE_BirthWithThread(SHIELD_DARK_MODEL, VEH_PICKUP_SHIELD_DARK_NAME, MEDIUM, OTHER, RB_ShieldDark_ThTick_Grow, sizeof(struct Shield),
-			                                      d->instSelf->thread);
-			shieldObj = weaponInst->thread->object;
-			const int colorModel = d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT ? DYNAMIC_SHIELD : DYNAMIC_SHIELD_GREEN;
-			shieldObj->instColor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[colorModel], VEH_PICKUP_SHIELD_NAME, weaponInst->thread);
-			shieldObj->instHighlight = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[DYNAMIC_HIGHLIGHT], VEH_PICKUP_HIGHLIGHT_NAME, weaponInst->thread);
+			weaponInst = VehPickupItem_BirthShield(d);
 		}
 
+		if (weaponInst == NULL)
+		{
+			return;
+		}
 		weaponInst->scale.x = SHIELD_SCALE;
 		weaponInst->scale.y = SHIELD_SCALE;
 		weaponInst->scale.z = SHIELD_SCALE;
@@ -866,6 +899,7 @@ static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flag
 		shieldObj->animFrame = 0;
 		d->instBubbleHold = weaponInst;
 		break;
+
 	}
 
 	// Warpball
@@ -881,6 +915,10 @@ static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flag
 
 		weaponInst = INSTANCE_BirthWithThread(WARPBALL_MODEL, rdata.s_warpball, MEDIUM, TRACKING, RB_Warpball_ThTick, sizeof(struct TrackerWeapon), 0);
 
+		if (weaponInst == NULL)
+		{
+			return;
+		}
 		weaponInst->matrix.t[0] = CTR_MipsSra(d->posCurr.x, WARPBALL_POS_SHIFT);
 		weaponInst->matrix.t[1] = CTR_MipsSra(d->posCurr.y, WARPBALL_POS_SHIFT);
 		weaponInst->matrix.t[2] = CTR_MipsSra(d->posCurr.z, WARPBALL_POS_SHIFT);
@@ -995,6 +1033,10 @@ static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flag
 			weaponInst = INSTANCE_BirthWithThread(STATIC_CRATE_TNT, VEH_PICKUP_TNT_NAME, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
 		}
 
+		if (weaponInst == NULL)
+		{
+			return;
+		}
 		{
 			register const struct Instance *copySource CTR_PSX_REGISTER("$2");
 
@@ -1146,6 +1188,10 @@ static void VehPickupItem_ShootTargeted(struct Driver *d, s32 weaponID, s32 flag
 		if (d->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
 		{
 			weaponInst = INSTANCE_BirthWithThread(STATIC_BEAKER_RED, VEH_PICKUP_BEAKER_NAME, SMALL, MINE, RB_GenericMine_ThTick, sizeof(struct MineWeapon), 0);
+			if (weaponInst == NULL)
+			{
+				return;
+			}
 			mw = weaponInst->thread->object;
 			mw->flags = MINE_WEAPON_FLAG_RED_BEAKER;
 		}
