@@ -89,7 +89,7 @@ void MainFrame_ResetDB(struct GameTracker *gGT)
 	MainFrame_RegisterGpuLinkRanges(gGT);
 
 	CTR_EmptyFunc_MainFrame_ResetDB();
-	DecalGlobal_EmptyFunc_MainFrame_ResetDB();
+	DecalGlobal_EmptyFunc_MainFrame_ResetDB(gGT);
 
 	ClearOTagR((u32 *)otSwapchainDB, sdata->gGT->numPlyrCurrGame << 10 | 6);
 
