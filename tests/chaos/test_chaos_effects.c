@@ -3319,13 +3319,13 @@ static void TestGhosting(void)
 	Chaos_TagAudioChannel(&menuSound);
 	Chaos_SetAudioOwner(previousAudio);
 	kartSound.link.links.next = &menuSound;
-	sdata->channelTaken.first = (struct Item *)&kartSound;
+	sdata->channelTaken.first = &kartSound.link.item;
 	Chaos_UpdateAudioMix();
 	CTR_TEST_CHECK_EQ(s_mutedVoices, 1u << kartSound.channelID, "only the ghost's sounds are muted");
 	sdata->channelTaken.first = NULL;
 	kartSound.link.links.next = NULL;
 	struct Item *previousFree = sdata->channelFree.first;
-	sdata->channelFree.first = (struct Item *)&kartSound;
+	sdata->channelFree.first = &kartSound.link.item;
 	Chaos_UpdateAudioMix();
 	CTR_TEST_CHECK_EQ(s_mutedVoices, 1u << kartSound.channelID, "a finished sound's release stays muted");
 	sdata->channelFree.first = previousFree;

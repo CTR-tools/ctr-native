@@ -85,7 +85,7 @@ static void CheckPreviews(const char *root, const char *library, const struct Na
 	               "the generated preview follows the installed track");
 	NativeTrackRegistry_Destroy(registry);
 
-	char named[900], image2[1000], installedPng[1000], other[900];
+	char named[920], image2[1024], installedPng[1024], other[920];
 	snprintf(named, sizeof(named), "%s/named-image", copies);
 	SDL_CreateDirectory(named);
 	const char *trackFiles[] = {"track.lev", "track.vrm", "track.ini"};

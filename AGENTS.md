@@ -117,3 +117,4 @@ commit message.
 - Extracting common functionality into a shared helper is allowed when it makes sense.
 - Put new code where it belongs, not in random files because it seems conveniente. If necessary, you can create new thematic files with clear responsibilities.
 - Favor readable booleans or array of booleans over integer masks.
+- Treat compiler warnings seriously and resolve them before considering work complete, including in test code.
