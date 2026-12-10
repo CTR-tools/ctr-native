@@ -2,6 +2,7 @@
 #include <common.h>
 
 struct sData sdata_static;
+struct Data data;
 
 uint32_t NativeGpuLinks_FromHostPointerAt(const void *hostPtr, const char *file, int line, const char *function)
 {
@@ -14,6 +15,9 @@ uint32_t NativeGpuLinks_FromHostPointerAt(const void *hostPtr, const char *file,
 }
 
 #include <game/CTR/CTR_CycleTex.c>
+#include <game/CTR/CTR_Visibility.c>
+#include <game/CTR/CTR_RenderLists.c>
+#include <game/CTR/CTR_Ghost.c>
 
 int main(void)
 {
@@ -52,5 +56,44 @@ int main(void)
 	CTR_CycleTex_LEV(&list.first, 6);
 	CTR_TEST_CHECK(list.second.frameCurr == 0 && (void *)list.second.ptrActiveTex == &textures[0],
 	               "the later animation wraps without treating the terminator as an entry");
+
+	CTR_TEST_SECTION("resident visibility decoders and render-list reset");
+	u8 encoded[] = {2, 0x80, 0x01, (u8)-2, 0x40, 0};
+	u8 decoded[6] = {0};
+	const u8 expected[] = {0x80, 0x01, 0x40, 0x40, 0x40, 0};
+	CTR_unknownMaybeThunk1(decoded, encoded);
+	CTR_TEST_CHECK(memcmp(decoded, expected, sizeof(decoded)) == 0, "signed runs copy literals and repeat negative counts plus one");
+	memset(decoded, 2, sizeof(decoded));
+	CTR_unknownMaybeThunk2(decoded, encoded);
+	CTR_TEST_CHECK(decoded[0] == 0x82 && decoded[1] == 3 && decoded[4] == 0x42 && decoded[5] == 2,
+	               "visibility union preserves existing bits and stops before the sentinel");
+	static struct GameTracker tracker;
+	int destination;
+	data.ptrRenderedQuadblockDestination_forEachPlayer[0] = &destination;
+	memset(&tracker.LevRenderLists[0], 0xff, sizeof(tracker.LevRenderLists[0]));
+	CTR_ClearRenderLists_1P2P(&tracker, 1);
+	for (int i = 0; i < (int)len(tracker.LevRenderLists[0].list); i++)
+	{
+		CTR_TEST_CHECK(tracker.LevRenderLists[0].list[i].bspListStart == NULL &&
+		               (void *)tracker.LevRenderLists[0].list[i].ptrQuadBlocksRendered == &destination,
+		               "each single-player list resets its BSP and retains the player's output buffer");
+	}
+	CTR_TEST_CHECK(tracker.LevRenderLists[0].bspListStart_FullDynamic == NULL &&
+	               tracker.LevRenderLists[0].ptrQuadBlocksRendered_FullDynamic == NULL, "dynamic lists are reset with the normal lists");
+	data.ptrRenderedQuadblockDestination_again[0] = &destination;
+	CTR_ClearRenderLists_3P4P(&tracker, 1);
+	CTR_TEST_CHECK((void *)tracker.LevRenderLists[0].list[3].ptrQuadBlocksRendered == &destination &&
+	               tracker.LevRenderLists[0].list[4].ptrQuadBlocksRendered == NULL, "split-screen resets four lists and disables the fifth output");
+
+	CTR_TEST_SECTION("ghost string mapping treats high source bytes as unsigned");
+	data.ghostScrambleData[0] = 0x1234;
+	data.ghostScrambleData[1] = 0x80;
+	data.ghostScrambleData[2] = 0x5678;
+	data.ghostScrambleData[3] = 0x0255;
+	data.ghostScrambleData[5] = 0xffff;
+	char scrambled[5] = {0};
+	CTR_ScrambleGhostString(scrambled, "\x80\x02\x55");
+	CTR_TEST_CHECK(memcmp(scrambled, "\x12\x34\x56\x78", sizeof(scrambled)) == 0,
+	               "single-byte and two-byte keys produce the mapped sequence and terminator");
 	return CtrTest_Summary();
 }

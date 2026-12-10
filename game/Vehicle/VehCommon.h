@@ -35,10 +35,6 @@
 
 #define VEH_TURBO2_NAME (sdata->s_turbo2)
 
-#define VEH_DRIVER_MODEL_EXTRAS (data.driverModelExtras)
-
-#define VEH_PLAYER_OBJECT_LIST ((struct Model **)sdata->PLYROBJECTLIST)
-
 #define VEH_META_PHYS (data.metaPhys)
 
 #define VEH_BAKED_GTE_PHYS_ENTRY(index) (data.bakedGteMath[(index)].physEntry)
