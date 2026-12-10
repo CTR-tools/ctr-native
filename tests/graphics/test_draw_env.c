@@ -153,5 +153,16 @@ int main(void)
 	SetDrawEnv(&packet, &env);
 	CTR_TEST_CHECK_EQ(packet.code[8], (VRAM_WIDTH - 1) | ((VRAM_HEIGHT - 1) << 16),
 	                  "background dimensions stay within GPU limits");
+	CTR_TEST_SECTION("VRAM moves preserve signed coordinate halfwords");
+	DR_MOVE move = {0};
+	RECT16 source = {-12, -34, 56, 78};
+	SetDrawMove(&move, &source, -90, -123);
+	CTR_TEST_CHECK_EQ(move.code[2], CTR_PackS16Pair(-12, -34), "source coordinates retain both signed halfwords");
+	CTR_TEST_CHECK_EQ(move.code[3], CTR_PackS16Pair(-90, -123), "negative destinations pack without signed shifts");
+	CTR_TEST_CHECK_EQ(move.code[4], CTR_PackS16Pair(56, 78), "move dimensions retain both halfwords");
+	CTR_TEST_CHECK_EQ(move.tag >> 24, 5u, "nonempty moves emit five command words");
+	source.w = 0;
+	SetDrawMove(&move, &source, 0, 0);
+	CTR_TEST_CHECK_EQ(move.tag >> 24, 0u, "zero-width moves are empty packets");
 	return CtrTest_Summary();
 }

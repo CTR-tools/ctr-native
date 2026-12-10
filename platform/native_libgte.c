@@ -58,8 +58,8 @@ void InitGeom()
 
 void SetGeomOffset(int ofx, int ofy)
 {
-	C2_OFX = (ofx << 16);
-	C2_OFY = (ofy << 16);
+	C2_OFX = (u32)ofx << 16;
+	C2_OFY = (u32)ofy << 16;
 }
 
 void SetGeomScreen(int h)
