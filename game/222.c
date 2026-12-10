@@ -147,8 +147,8 @@ void AA_EndEvent_DrawMenu(void)
 
 	adventureGameTracker = GAME_TRACKER;
 
-	// If adventure mode
-	if ((adventureGameTracker->gameMode1 & ADVENTURE_MODE) != 0)
+	// The letter and token HUD instances exist only during token races.
+	if ((adventureGameTracker->gameMode1 & ADVENTURE_MODE) != 0 && (adventureGameTracker->gameMode2 & TOKEN_RACE) != 0)
 	{
 		if (!MainGameEnd_AdventureRaceWon(adventureGameTracker) ||
 		    !MainGameEnd_AllCTRLettersCollected(adventureGameTracker))

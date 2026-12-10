@@ -439,7 +439,7 @@ static int FullScreenMenu_TitleY(int numRows)
 // needs no draw order of its own.
 enum { FULLSCREEN_MENU_FRAME_BORDER = 2, FULLSCREEN_MENU_TITLE_SEPARATOR_OFFSET = 6, FULLSCREEN_MENU_FRAME_TOP_OFFSET = 4, FULLSCREEN_MENU_TITLE_SLOT_GAP = 1 };
 
-static RECT FullScreenMenu_TitleSlot(int numRows, int sourceWidth, int sourceHeight)
+static inline RECT FullScreenMenu_TitleSlot(int numRows, int sourceWidth, int sourceHeight)
 {
 	const int top = FullScreenMenu_TitleY(numRows) - FULLSCREEN_MENU_FRAME_TOP_OFFSET + FULLSCREEN_MENU_FRAME_BORDER +
 	                FULLSCREEN_MENU_TITLE_SLOT_GAP;
