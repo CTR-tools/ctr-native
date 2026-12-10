@@ -667,10 +667,10 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 		{
 			struct Icon *mpkIconList = (struct Icon *)*(u32 *)(gGT->mpkIcons + 4);
 
-			gGT->trafficLightIcon[0] = DecalGlobal_FindInMPK(mpkIconList, rdata.s_lightredoff);
-			gGT->trafficLightIcon[1] = DecalGlobal_FindInMPK(mpkIconList, rdata.s_lightredon);
-			gGT->trafficLightIcon[2] = DecalGlobal_FindInMPK(mpkIconList, rdata.s_lightgreenoff);
-			gGT->trafficLightIcon[3] = DecalGlobal_FindInMPK(mpkIconList, rdata.s_lightgreenon);
+			gGT->trafficLights.all[0] = DecalGlobal_FindInMPK(mpkIconList, rdata.s_lightredoff);
+			gGT->trafficLights.all[1] = DecalGlobal_FindInMPK(mpkIconList, rdata.s_lightredon);
+			gGT->trafficLights.all[2] = DecalGlobal_FindInMPK(mpkIconList, rdata.s_lightgreenoff);
+			gGT->trafficLights.all[3] = DecalGlobal_FindInMPK(mpkIconList, rdata.s_lightgreenon);
 		}
 
 		gGT->gameMode1_prevFrame = 1;

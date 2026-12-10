@@ -4,7 +4,8 @@
 struct Instance *LinkedCollide_Radius(struct Instance *objInst, struct Thread *_objTh, struct Thread *thBucket, u32 hitRadius)
 {
 	(void)_objTh;
-	int diff_z, diff_y, diff_x;
+	u32 diff_z, diff_x;
+	s32 diff_y;
 	u32 diff_dist;
 	struct Instance *thInst;
 
@@ -20,9 +21,9 @@ struct Instance *LinkedCollide_Radius(struct Instance *objInst, struct Thread *_
 		const u32 reach = Chaos_SquaredHitRadius(thBucket, hitRadius);
 
 		// get difference in X, Y, and Z, from both instances
-		diff_x = thInst->matrix.t[0] - objInst->matrix.t[0];
-		diff_y = thInst->matrix.t[1] - objInst->matrix.t[1];
-		diff_z = thInst->matrix.t[2] - objInst->matrix.t[2];
+		diff_x = (u32)thInst->matrix.t[0] - (u32)objInst->matrix.t[0];
+		diff_y = (s32)((u32)thInst->matrix.t[1] - (u32)objInst->matrix.t[1]);
+		diff_z = (u32)thInst->matrix.t[2] - (u32)objInst->matrix.t[2];
 
 		diff_dist = diff_x * diff_x + diff_z * diff_z;
 
@@ -37,7 +38,7 @@ struct Instance *LinkedCollide_Radius(struct Instance *objInst, struct Thread *_
 		}
 
 		// Spherical collision for everything else
-		else if (diff_dist + diff_y * diff_y < reach)
+		else if (diff_dist + (u32)diff_y * (u32)diff_y < reach)
 		{
 			return thInst;
 		}

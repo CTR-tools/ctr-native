@@ -1830,7 +1830,7 @@ static void TestPersonalViewportHud(void)
 			struct Icon icon = {0};
 			icon.texLayout.u1 = 16;
 			icon.texLayout.v2 = 32;
-			s_tracker.trafficLightIcon[0] = &icon;
+			s_tracker.trafficLights.all[0] = &icon;
 			for (int player = 0; player < players; player++)
 			{
 				sdata->chaosRuntime.restart[player].active = true;
@@ -4059,7 +4059,7 @@ static void TestFreshStart(void)
 	s_tracker.trafficLightsTimer = DOT_LIGHT_TIMER_SHOW_MIN - 1;
 	for (int i = 0; i < 4; i++)
 	{
-		s_tracker.trafficLightIcon[i] = &icon;
+		s_tracker.trafficLights.all[i] = &icon;
 	}
 	for (int i = 0; i < 2; i++)
 	{

@@ -745,7 +745,7 @@ static void TestFourPlayerHudReservations(void)
 		struct Icon icon = {0};
 		icon.texLayout.u1 = 16;
 		icon.texLayout.v2 = 32;
-		s_tracker.trafficLightIcon[0] = &icon;
+		s_tracker.trafficLights.all[0] = &icon;
 		for (int player = 0; player < players; player++)
 		{
 			s_tracker.pushBuffer[player].rect = (RECT){
@@ -922,7 +922,7 @@ static void TestNotificationRows(void)
 	struct Icon lightIcon = {0};
 	lightIcon.texLayout.u1 = 24;
 	lightIcon.texLayout.v2 = 24;
-	s_tracker.trafficLightIcon[0] = &lightIcon;
+	s_tracker.trafficLights.all[0] = &lightIcon;
 	const int lightTimers[] = {2880, 960, 0, -480};
 	for (int players = 1; players <= 2; players++)
 	{

@@ -636,7 +636,7 @@ int main(void)
 	NativeGpuLinks_RegisterRangeChecked("starting light primitives", lights, sizeof(lights));
 	for (int i = 0; i < 4; i++)
 	{
-		s_tracker.trafficLightIcon[i] = &s_icon;
+		s_tracker.trafficLights.all[i] = &s_icon;
 	}
 	s_icon.texLayout.u1 = s_icon.texLayout.u3 = 24;
 	s_icon.texLayout.v2 = s_icon.texLayout.v3 = 24;

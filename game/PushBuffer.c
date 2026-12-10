@@ -863,9 +863,9 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 
 	PushBuffer_UpdateFrustum_ReadMAC(&retX, &retY, &retZ);
 
-	*(s16 *)&pb->data6[0] = retX + cameraPosX;
-	*(s16 *)&pb->data6[2] = retY + cameraPosY;
-	*(s16 *)&pb->data6[4] = retZ + cameraPosZ;
+	pb->frustumReferencePoint.x = retX + cameraPosX;
+	pb->frustumReferencePoint.y = retY + cameraPosY;
+	pb->frustumReferencePoint.z = retZ + cameraPosZ;
 	return;
 }
 

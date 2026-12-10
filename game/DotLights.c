@@ -56,7 +56,7 @@ static void DotLights_Video(struct GameTracker *gGT, s32 timer, u32 players)
 			continue;
 		}
 		const int sizeX = bounds.w / DOT_LIGHT_COUNT;
-		const int rawWidth = FP_Mult(gGT->trafficLightIcon[0]->texLayout.u1 - gGT->trafficLightIcon[0]->texLayout.u0, scale);
+		const int rawWidth = FP_Mult(gGT->trafficLights.all[0]->texLayout.u1 - gGT->trafficLights.all[0]->texLayout.u0, scale);
 		const int newPosX = bounds.x - pb->rect.x - Widescreen_CenteredEdgeShift(rawWidth);
 		const int newPosY = bounds.y - pb->rect.y;
 
@@ -64,7 +64,7 @@ static void DotLights_Video(struct GameTracker *gGT, s32 timer, u32 players)
 		{
 			const int iconIndex = (timer <= s_dotLightThresholds[lightIndex]) +
 			    DOT_LIGHT_GREEN_ICON_OFFSET * (lightIndex == DOT_LIGHT_GREEN_INDEX);
-			DecalHUD_DrawPolyFT4(gGT->trafficLightIcon[iconIndex], newPosX + (sizeX * lightIndex), newPosY, &gGT->backBuffer->primMem, pb->ptrOT, 0, scale);
+			DecalHUD_DrawPolyFT4(gGT->trafficLights.all[iconIndex], newPosX + (sizeX * lightIndex), newPosY, &gGT->backBuffer->primMem, pb->ptrOT, 0, scale);
 		}
 	}
 }
@@ -83,7 +83,7 @@ bool DotLights_GetBounds(struct GameTracker *gGT, int player, s32 timer, RECT *b
 		return false;
 	}
 	const struct PushBuffer *pb = &gGT->pushBuffer[player];
-	const struct Icon *icon = gGT->trafficLightIcon[0];
+	const struct Icon *icon = gGT->trafficLights.all[0];
 	const int scale = DotLights_Scale(gGT);
 	int posY = FP(1.0);
 	if (timer <= DOT_LIGHT_TIMER_GREEN)
