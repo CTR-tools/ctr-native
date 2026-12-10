@@ -539,9 +539,8 @@ void COLL_FIXED_BSPLEAF_TestInstance(struct BSP *node, struct ScratchpadStruct *
 		return;
 	}
 
-	// check every instance hitbox until
-	// end of list (null flag) is found
-	for (/**/; bspArray->flag != 0; bspArray++)
+	// The terminator is the complete flag/id word, not just the flag halfword.
+	for (/**/; CTR_ReadU32LE(bspArray) != 0; bspArray++)
 	{
 		struct BoundingBox *bbox = &bspArray->box;
 
