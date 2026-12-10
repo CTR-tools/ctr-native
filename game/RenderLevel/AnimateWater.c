@@ -80,8 +80,6 @@ void AnimateQuad(int timer, int numSCVert, struct SCVert *scVert, int *visSCVert
 	CTC2(0, 22);
 	CTC2(0, 23);
 
-	scVert--;
-
 	while (numSCVert != 0)
 	{
 		numSCVert--;
@@ -96,8 +94,8 @@ void AnimateQuad(int timer, int numSCVert, struct SCVert *scVert, int *visSCVert
 			bitCount--;
 		}
 
-		scVert++;
 		AnimateQuadVertex(timer, scVert, &visBits);
+		scVert++;
 	}
 }
 
@@ -176,8 +174,6 @@ static void AnimateWater_Common(int timer, int numWaterVertices, struct WaterVer
 
 	MTC2((timer & 7) << 9, 8);
 
-	waterVert--;
-
 	while (numWaterVertices != 0)
 	{
 		numWaterVertices--;
@@ -198,8 +194,8 @@ static void AnimateWater_Common(int timer, int numWaterVertices, struct WaterVer
 			bitCount--;
 		}
 
-		waterVert++;
 		AnimateWaterVertex(waterVert, colorOffset, firstOffset, secondOffset, &visBits);
+		waterVert++;
 	}
 }
 
