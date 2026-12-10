@@ -995,10 +995,11 @@ void COLL_FIXED_QUADBLK_TestTriangles(struct QuadBlock *quad, struct ScratchpadS
 {
 	struct BspSearchVertex *bsv = &sps->bspSearchVert[0];
 	b32 hasSecondTriangle = quad->index[2] != quad->index[3];
+	u32 quadFlags = (u32)(s32)(s16)quad->quadFlags;
 
 	sps->candidate.ptrQuadblock = quad;
 
-	if (((sps->Union.QuadBlockColl.quadFlagsWanted & quad->quadFlags) == 0) || ((sps->Union.QuadBlockColl.quadFlagsIgnored & quad->quadFlags) != 0) ||
+	if (((sps->Union.QuadBlockColl.quadFlagsWanted & quadFlags) == 0) || ((sps->Union.QuadBlockColl.quadFlagsIgnored & quadFlags) != 0) ||
 	    (quad->bbox.min.x > sps->bbox.max.x) || (quad->bbox.min.y > sps->bbox.max.y) || (quad->bbox.min.z > sps->bbox.max.z) ||
 	    (sps->bbox.min.x > quad->bbox.max.x) || (sps->bbox.min.y > quad->bbox.max.y) || (sps->bbox.min.z > quad->bbox.max.z))
 	{
@@ -2028,10 +2029,11 @@ void COLL_MOVED_QUADBLK_TestTriangles(struct QuadBlock *quad, struct ScratchpadS
 {
 	struct BspSearchVertex *bsv = &sps->bspSearchVert[0];
 	b32 hasSecondTriangle = quad->index[2] != quad->index[3];
+	u32 quadFlags = (u32)(s32)(s16)quad->quadFlags;
 
 	sps->candidate.ptrQuadblock = quad;
 
-	if (((sps->Union.QuadBlockColl.quadFlagsWanted & quad->quadFlags) == 0) || ((sps->Union.QuadBlockColl.quadFlagsIgnored & quad->quadFlags) != 0) ||
+	if (((sps->Union.QuadBlockColl.quadFlagsWanted & quadFlags) == 0) || ((sps->Union.QuadBlockColl.quadFlagsIgnored & quadFlags) != 0) ||
 	    (quad->bbox.min.x > sps->bbox.max.x) || (quad->bbox.min.y > sps->bbox.max.y) || (quad->bbox.min.z > sps->bbox.max.z) ||
 	    (sps->bbox.min.x > quad->bbox.max.x) || (sps->bbox.min.y > quad->bbox.max.y) || (sps->bbox.min.z > quad->bbox.max.z))
 	{
@@ -2075,7 +2077,7 @@ void COLL_MOVED_QUADBLK_TestTriangles(struct QuadBlock *quad, struct ScratchpadS
 		COLL_MOVED_TRIANGL_TestPoint(sps, &bsv[4], &bsv[6], &bsv[5]); // 4, 6, 5
 		sps->candidate.triangleID = COLL_QUAD_TRIANGLE_HI_2;
 		COLL_MOVED_TRIANGL_TestPoint(sps, &bsv[6], &bsv[4], &bsv[1]); // 6, 4, 1
-		sps->candidate.triangleID = COLL_QUAD_TRIANGLE_HI_3;
+		// Retail retains HI_2 for this fourth high-LOD point query.
 		COLL_MOVED_TRIANGL_TestPoint(sps, &bsv[5], &bsv[6], &bsv[2]); // 5, 6, 2
 
 		sps->candidate.triangleID = COLL_QUAD_TRIANGLE_HI_4;
