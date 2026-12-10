@@ -175,14 +175,18 @@ internal void BOTS_Adv_LerpDifficulty(s16 *dst, s16 factor)
 
 	for (s32 i = 0; i < BOTS_DIFFICULTY_PARAM_COUNT; i++)
 	{
-		dst[i] = lo[i] + (s16)((factor * (hi[i] - lo[i])) / BOTS_DIFFICULTY_BLEND_DENOMINATOR);
+		s16 low;
+		s16 high;
+		memcpy(&low, &lo[i], sizeof(low));
+		memcpy(&high, &hi[i], sizeof(high));
+		dst[i] = (u16)low + (factor * (high - low)) / BOTS_DIFFICULTY_BLEND_DENOMINATOR;
 	}
 }
 
 internal void BOTS_Adv_CopySpawnOrder(s32 first, s32 second)
 {
-	*(s32 *)&sdata->kartSpawnOrderArray[0] = first;
-	*(s32 *)&sdata->kartSpawnOrderArray[4] = second;
+	memcpy(&sdata->kartSpawnOrderArray[0], &first, sizeof(first));
+	memcpy(&sdata->kartSpawnOrderArray[4], &second, sizeof(second));
 	for (int i = RACE_FIELD_FULL_GRID_RACERS; i < RACE_FIELD_CONFIG_MAX_RACERS; i++)
 	{
 		sdata->kartSpawnOrderArray[i] = -1;

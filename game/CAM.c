@@ -652,7 +652,7 @@ void CAM_FindClosestQuadblock(struct ScratchpadStruct *sps, struct CameraDC *cDC
 	gGT->unk1cac[0] = quad - meshInfo->ptrQuadBlockArray;
 }
 
-void CAM_StartLine_FlyIn_FixY(SVec3 *posRot)
+struct ScratchpadStruct *CAM_StartLine_FlyIn_FixY(SVec3 *posRot)
 {
 	struct ScratchpadStruct *sps = &sdata->scratchpadStruct;
 	SVec3 pos;
@@ -692,6 +692,7 @@ void CAM_StartLine_FlyIn_FixY(SVec3 *posRot)
 	}
 
 	posRot->y = pos.y;
+	return &sdata->scratchpadStruct;
 }
 
 static s32 CAM_FollowDriver_AngleAxis_MulLo(s32 a, s32 b)
