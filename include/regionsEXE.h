@@ -46,6 +46,12 @@ static inline MatrixNDAuthored *MatrixND_GetAuthored(struct MatrixND *matrix)
 	return (MatrixNDAuthored *)matrix;
 }
 
+struct BakedGteMatrixTable
+{
+	struct MatrixND *physEntry;
+	s32 numEntries;
+};
+
 enum
 {
 	BAKED_GTE_MATRIX_NONE = 0,
@@ -2174,11 +2180,7 @@ struct Data
 	// (0xF) oxide uses crash bandicoot
 
 	// 0x80087EF4 - pointer to 0x80086e94
-	struct
-	{
-		void *physEntry;
-		int numEntries;
-	} bakedGteMath[BAKED_GTE_MATRIX_COUNT];
+	struct BakedGteMatrixTable bakedGteMath[BAKED_GTE_MATRIX_COUNT];
 
 	// 0x80087f94
 	struct Scrub MetaDataScrub[7];
@@ -2961,7 +2963,8 @@ struct sData
 	} UnlockBitIndex;
 
 	// 8008D590
-	int matrixTableBaked;
+	u8 matrixTableBaked;
+	u8 _pad_matrixTableBaked[3];
 
 	// 8008D594
 	char s_NOSCRUB[8];
