@@ -72,7 +72,7 @@ int Channel_FindSound(int soundID)
 	return 0;
 }
 
-struct ChannelStats *Channel_AllocSlot_AntiSpam(s16 soundID, u8 boolUseAntiSpam, int flags, struct ChannelAttr *attr)
+struct ChannelStats *Channel_AllocSlot_AntiSpam(u16 soundID, u8 boolUseAntiSpam, int flags, struct ChannelAttr *attr)
 {
 	struct ChannelStats *curr, *backupNext;
 

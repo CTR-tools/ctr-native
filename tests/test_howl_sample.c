@@ -155,7 +155,7 @@ int SpuIsTransferCompleted(int flag) { (void)flag; return 1; }
 
 void Smart_EnterCriticalSection(void) {}
 void Smart_ExitCriticalSection(void) {}
-struct ChannelStats *Channel_AllocSlot_AntiSpam(s16 sound, u8 antiSpam, int flags, struct ChannelAttr *attr)
+struct ChannelStats *Channel_AllocSlot_AntiSpam(u16 sound, u8 antiSpam, int flags, struct ChannelAttr *attr)
 {
 	(void)sound; (void)antiSpam;
 	s_previewUIAudio = sdata->chaosRuntime.audioOwner == CHAOS_AUDIO_UI;

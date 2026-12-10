@@ -3,6 +3,9 @@
 
 #include <ctr_gte.h>
 
+// NOTE(aalhendi): Word-aligned data-register input with a literal reg; caller owns the load delay.
+#define CTR_GteLoadDataWord(address, reg) MTC2(CTR_ReadU32LE(address), reg)
+
 // NOTE(aalhendi): Keep the read delay inside the transfer when writing directly
 // to a signed C destination. The compiler owns the register and final store.
 #define CTR_GteReadDataDelayed(dst, reg) ((dst) = MFC2_S(reg))

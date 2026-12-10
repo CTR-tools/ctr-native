@@ -110,7 +110,7 @@ int Bank_AssignSpuAddrs()
 
 		for (i = 0; i < sdata->ptrSampleBlock1->numSamples; i++)
 		{
-			s16 *spuIndexArr = SBHEADER_GETARR(sdata->ptrSampleBlock1);
+			u16 *spuIndexArr = SBHEADER_GETARR(sdata->ptrSampleBlock1);
 			sdata->audioAllocSize += sdata->howl_spuAddrs[spuIndexArr[i]].spuSize;
 		}
 
@@ -170,7 +170,7 @@ int Bank_AssignSpuAddrs()
 
 		for (i = 0; i < sdata->ptrSampleBlock1->numSamples; i++)
 		{
-			s16 *spuIndexArr = SBHEADER_GETARR(sdata->ptrSampleBlock1);
+			u16 *spuIndexArr = SBHEADER_GETARR(sdata->ptrSampleBlock1);
 			sae = &sdata->howl_spuAddrs[spuIndexArr[i]];
 
 			if (sae->spuAddr == 0)
