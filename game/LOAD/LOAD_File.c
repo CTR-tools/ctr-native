@@ -154,7 +154,8 @@ void *LOAD_DramFile(void *bigfilePtr, int subfileIndex, void *ptrDestination, u3
 
 		LOAD_DramFileCallback(&lqs);
 
-		return loadedFile;
+		// Relocation advances the destination past the DRAM file header.
+		return lqs.ptrDestination;
 	}
 
 	if (callbackOrFlags == -2)
