@@ -75,7 +75,7 @@ void SelectProfile_ThTick(struct Thread *t)
 }
 
 
-void SelectProfile_PrintInteger(int value, int posX, int posY, b32 usePaddedFormat, int color)
+void SelectProfile_PrintInteger(int value, int posX, int posY, b16 usePaddedFormat, int color)
 {
 	char text[64];
 	char *format;
@@ -163,7 +163,7 @@ static void SelectProfile_DrawEngineLabel(const struct AdvProgress *adv, int slo
 	}
 }
 
-void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s16 isHighlighted, s16 slotIndex, b32 isChaos, u16 menuFlag)
+void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s16 isHighlighted, s16 slotIndex, b32 isChaos, s16 menuFlag)
 {
 	struct GameTracker *gGT = sdata->gGT;
 	RECT profileRect;
@@ -322,7 +322,7 @@ static u32 SelectProfile_LoadSave_Color(int index, u32 flags)
 	return (red << 0x14) | (green << 0xc) | (blue << 4);
 }
 
-void SelectProfile_Init(u16 flags)
+void SelectProfile_Init(s16 flags)
 {
 	struct GameTracker *gGT;
 	struct SelectProfileLoadSaveObj *obj;
@@ -1182,7 +1182,7 @@ static void SelectProfile_DrawAdvRows(struct RectMenu *menu, int color)
 		SelectProfile_DrawAdvProfile(&memcard->advProgress[i], ((i & 1) * 0xea) + 0x1a, ((i >> 1) * 0x43) + 0x3c, i == menu->rowSelected, i, SelectProfile_CardSlotIsChaos(i), menu->drawStyle);
 	}
 
-	if ((sdata->memcardAction == SELECT_PROFILE_ACTION_SAVE) && (sdata->boolMemcardDataValid != 0))
+	if ((sdata->memcardAction == SELECT_PROFILE_ACTION_SAVE) && (sdata->boolMemcardDataOutdated != 0))
 	{
 		DecalFont_DrawLine(sdata->lngStrings[LNG_DATA_ON_MEMORY_CARD_IS_OUT_OF_DATE], 0x100, 0xc3, FONT_SMALL, JUSTIFY_CENTER | RED);
 	}
@@ -1448,7 +1448,7 @@ static void SelectProfile_DrawMemcardMessage(int screen, int color, int menuFlag
 		firstString = 0x106;
 	}
 
-	if ((*SelectProfile_AllProfiles_Mode() != SELECT_PROFILE_SCREEN_GHOST) && (screen == MC_SCREEN_ERROR_NODATA) && (sdata->boolMemcardDataValid != 0))
+	if ((*SelectProfile_AllProfiles_Mode() != SELECT_PROFILE_SCREEN_GHOST) && (screen == MC_SCREEN_ERROR_NODATA) && (sdata->boolMemcardDataOutdated != 0))
 	{
 		DecalFont_DrawLine(sdata->lngStrings[LNG_DATA_ON_MEMORY_CARD_IS_OUT_OF_DATE], 0x100, 0xc3, FONT_SMALL, JUSTIFY_CENTER | RED);
 	}

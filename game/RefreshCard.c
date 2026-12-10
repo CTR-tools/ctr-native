@@ -141,7 +141,7 @@ static int RefreshCard_GhostProfileNameExists(char *profileName)
 	return 0;
 }
 
-void RefreshCard_GhostEncodeProfile(u32 slotIndex, u16 characterID, u16 levelID, int time, char *name)
+void RefreshCard_GhostEncodeProfile(u32 slotIndex, s16 characterID, s16 levelID, int time, char *name)
 {
 	char description[0x80];
 	char scrambled[0x80] = {0};
@@ -492,7 +492,7 @@ void RefreshCard_Unknown3(void)
 
 	if (RefreshCard_GetResult(MC_RESULT_ERROR_NODATA))
 	{
-		sdata->boolMemcardDataValid = 0;
+		sdata->boolMemcardDataOutdated = 0;
 		RefreshCard_Unknown2();
 		sdata->boolError = 1;
 
@@ -619,14 +619,14 @@ void RefreshCard_Unknown3(void)
 	}
 	else if (CTR_ReadU32LE(sdata->ptrToMemcardBuffer2) == 0x1600ffee)
 	{
-		sdata->boolMemcardDataValid = 0;
+		sdata->boolMemcardDataOutdated = 0;
 		RefreshCard_GameProgressAndOptions();
 		LOAD_PrepareCharacterIcons();
 		RefreshCard_SetScreenText(MC_SCREEN_NULL);
 	}
 	else
 	{
-		sdata->boolMemcardDataValid = 1;
+		sdata->boolMemcardDataOutdated = 1;
 		RefreshCard_Unknown2();
 		RefreshCard_SetScreenText(MC_SCREEN_ERROR_NODATA);
 	}
