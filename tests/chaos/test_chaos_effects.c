@@ -3996,8 +3996,9 @@ static void TestKartParticleScale(void)
 	               "attached effects scale their complete rotated geometry");
 	CTR_TEST_CHECK(matrix.t[0] == 100 && matrix.t[1] == 200 && matrix.t[2] == 300,
 	               "scaling an attached effect does not scale its world-space position");
-	struct ParticleOscillator color = {.scale = 400, .offset = 200, .period = 12};
-	struct ParticleOscillator size = {.next = &color, .previousValue = 100, .scale = 200, .offset = 400, .min = -100, .max = 500, .period = 16, .phase = 8};
+	struct ParticleOscillator color = {.config = {.range = {.scale = 400, .offset = 200, .period = 12}}};
+	struct ParticleOscillator size = {.next = &color, .config = {.previousValue = 100,
+	    .range = {.scale = 200, .offset = 400, .min = -100, .max = 500, .period = 16, .phase = 8}}};
 	struct Particle particle = {
 		.oscillator = &size, .framesLeftInLife = 30,
 		.flagsOscillatorAxis = PARTICLE_AXIS_FLAG_SCALE_X | PARTICLE_AXIS_FLAG_COLOR_R,
@@ -4020,9 +4021,11 @@ static void TestKartParticleScale(void)
 	               "sprite angles and angular motion keep their original values");
 	CTR_TEST_CHECK(memcmp(&particle.axis[7], &original.axis[7], 4 * sizeof(struct ParticleAxis)) == 0 && particle.framesLeftInLife == 30,
 	               "particle color, fade, icon animation and lifetime stay unchanged");
-	CTR_TEST_CHECK(size.scale == 100 && size.offset == 200 && size.previousValue == 50 && size.min == -50 && size.max == 250,
+	CTR_TEST_CHECK(size.config.range.scale == 100 && size.config.range.offset == 200 && size.config.previousValue == 50 &&
+	               size.config.range.min == -50 && size.config.range.max == 250,
 	               "size oscillator values follow the same scale as their axis");
-	CTR_TEST_CHECK(size.period == 16 && size.phase == 8 && size.next == &color && color.scale == 400 && color.offset == 200,
+	CTR_TEST_CHECK(size.config.range.period == 16 && size.config.range.phase == 8 && size.next == &color &&
+	               color.config.range.scale == 400 && color.config.range.offset == 200,
 	               "oscillator timing, links and color oscillation remain intact");
 	particle.flagsSetColor = PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE;
 	VehPhysForce_ScaleParticle(&driver, &particle);

@@ -241,12 +241,12 @@ static u32 Particle_GetAxisFlags(const struct Particle *p)
 	return CTR_ReadU32LE(&p->flagsAxis);
 }
 
-static int Particle_OscillatorValue(struct ParticleOscillator *osc)
+static int Particle_OscillatorValue(struct ParticleOscillatorConfig *osc)
 {
 	int value;
 	int timer = sdata->gGT->frameTimer_Confetti;
-	int phase = timer + osc->phase;
-	int product = (int)osc->period * phase;
+	int phase = timer + osc->range.phase;
+	int product = (s32)((u32)osc->range.period * (u32)phase);
 
 	switch (osc->flags & PARTICLE_OSC_FLAG_MODE_MASK)
 	{
@@ -298,21 +298,21 @@ static int Particle_OscillatorValue(struct ParticleOscillator *osc)
 		break;
 	}
 
-	value = ((value + osc->offset) * (int)osc->scale) >> PARTICLE_OSC_SCALE_SHIFT;
+	value = (s32)((u32)(value + osc->range.offset) * osc->range.scale) >> PARTICLE_OSC_SCALE_SHIFT;
 
-	if (value > osc->max)
+	if (value > osc->range.max)
 	{
-		value = osc->max;
+		value = osc->range.max;
 	}
-	if (value < osc->min)
+	if (value < osc->range.min)
 	{
-		value = osc->min;
+		value = osc->range.min;
 	}
 
 	return value;
 }
 
-static void Particle_ApplyOscillator(struct ParticleAxis *axis, struct ParticleOscillator *osc)
+static void Particle_ApplyOscillator(struct ParticleAxis *axis, struct ParticleOscillatorConfig *osc)
 {
 	int value;
 
@@ -470,7 +470,7 @@ void Particle_UpdateList(struct Particle **listHead, struct Particle *p)
 
 				if (((axisFlags >> 16) & 1) != 0 && osc != NULL)
 				{
-					Particle_ApplyOscillator(axis, osc);
+					Particle_ApplyOscillator(axis, &osc->config);
 					osc = osc->next;
 				}
 			}
@@ -1317,10 +1317,7 @@ static void ParticleEmitter_CopyOscillator(struct ParticleOscillator *osc, const
 {
 	const struct ParticleOscillatorConfig *src = &emSet->tail.oscillator;
 
-	CTR_WriteU32LE(&osc->flags, CTR_ReadU32LE(&src->flags));
-	CTR_WriteU32LE((u8 *)&osc->flags + 4, CTR_ReadU32LE(&src->range.period));
-	CTR_WriteU32LE((u8 *)&osc->flags + 8, CTR_ReadU32LE(&src->range.scale));
-	CTR_WriteU32LE((u8 *)&osc->flags + 12, CTR_ReadU32LE(&src->range.min));
+	memcpy(&osc->config, src, sizeof(osc->config));
 }
 
 static void Particle_InitAxis(struct Particle *p, const struct ParticleEmitter *emSet, u8 axisIndex, u32 *flagsAxis)
@@ -1391,14 +1388,14 @@ static void Particle_InitOscillator(struct Particle *p, struct ParticleOscillato
 
 	ParticleEmitter_CopyOscillator(osc, emSet);
 
-	if ((osc->flags & PARTICLE_OSC_FLAG_PHASE_RELATIVE_TO_NOW) != 0)
+	if ((osc->config.flags & PARTICLE_OSC_FLAG_PHASE_RELATIVE_TO_NOW) != 0)
 	{
-		osc->phase = (s16)(osc->phase - (u16)sdata->gGT->frameTimer_Confetti);
+		osc->config.range.phase = (s16)(osc->config.range.phase - (u16)sdata->gGT->frameTimer_Confetti);
 	}
 
-	if ((osc->flags & PARTICLE_OSC_FLAG_MODE_MASK) == PARTICLE_OSC_MODE_SEEDED_RANDOM)
+	if ((osc->config.flags & PARTICLE_OSC_FLAG_MODE_MASK) == PARTICLE_OSC_MODE_SEEDED_RANDOM)
 	{
-		osc->previousValue = osc->phase;
+		osc->config.previousValue = osc->config.range.phase;
 	}
 
 	*flagsAxis |= oscBit;
@@ -1429,27 +1426,27 @@ static void Particle_RandomizeOscillator(struct ParticleOscillator *localOsc[12]
 
 	if (rng->period != 0)
 	{
-		osc->period = (u16)(osc->period + MixRNG_Particles(rng->period));
+		osc->config.range.period = (u16)(osc->config.range.period + MixRNG_Particles(rng->period));
 	}
 	if (rng->phase != 0)
 	{
-		osc->phase = (s16)(osc->phase + MixRNG_Particles(rng->phase));
+		osc->config.range.phase = (s16)(osc->config.range.phase + MixRNG_Particles(rng->phase));
 	}
 	if (rng->scale != 0)
 	{
-		osc->scale = (u16)(osc->scale + MixRNG_Particles(rng->scale));
+		osc->config.range.scale = (u16)(osc->config.range.scale + MixRNG_Particles(rng->scale));
 	}
 	if (rng->offset != 0)
 	{
-		osc->offset = (s16)(osc->offset + MixRNG_Particles(rng->offset));
+		osc->config.range.offset = (s16)(osc->config.range.offset + MixRNG_Particles(rng->offset));
 	}
 	if (rng->min != 0)
 	{
-		osc->min = (s16)(osc->min + MixRNG_Particles(rng->min));
+		osc->config.range.min = (s16)(osc->config.range.min + MixRNG_Particles(rng->min));
 	}
 	if (rng->max != 0)
 	{
-		osc->max = (s16)(osc->max + MixRNG_Particles(rng->max));
+		osc->config.range.max = (s16)(osc->config.range.max + MixRNG_Particles(rng->max));
 	}
 }
 
