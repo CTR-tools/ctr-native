@@ -54,20 +54,20 @@ int main(void)
 	CTR_TEST_CHECK_EQ(totals.tokensByColor[4], 4, "purple tokens use the fifth color");
 	CTR_TEST_CHECK_EQ(totals.tokensByColor[0], 4, "each retail color has four CTR tokens");
 
-	CTR_TEST_SECTION("Partial and disabled counting");
+	CTR_TEST_SECTION("Partial counting and removal");
 	AdventureTotals_CountGranted(&rules, GrantNone, NULL, &totals);
 	CTR_TEST_CHECK_EQ(totals.trophies + totals.relics + totals.keys + totals.gems + totals.tokensTotal, 0, "nothing granted counts nothing");
 	AdventureTotals_CountGranted(&rules, GrantFirstRelicOnly, NULL, &totals);
 	CTR_TEST_CHECK_EQ(totals.relics, 18, "the sapphire position counts once per relic race");
 	int before = AdventureRules_PositionTotal(&rules);
-	for (int i = 0; i < rules.eventCount; i++)
+	for (int i = rules.eventCount - 1; i >= 0; i--)
 	{
 		if (rules.events[i].kind == ADV_EVENT_RELIC_RACE && rules.events[i].level == 3)
 		{
-			AdventureRules_SetEventEnabled(&rules, i, false);
+			AdventureRules_RemoveEvent(&rules, i);
 		}
 	}
-	CTR_TEST_CHECK_EQ(before - AdventureRules_PositionTotal(&rules), 3, "disabling a relic race removes its three positions");
+	CTR_TEST_CHECK_EQ(before - AdventureRules_PositionTotal(&rules), 3, "removing a relic race removes its three positions");
 
 	CTR_TEST_SECTION("Completion percent");
 	CTR_TEST_CHECK_EQ(AdventureProgress_Percent(0, 10), 0, "nothing completed is 0%");
@@ -95,8 +95,8 @@ int main(void)
 	totals = *AdventureProgress_Totals(&second);
 	CTR_TEST_CHECK_EQ(totals.relics, 1, "only the sapphire relic position counts as a relic");
 	CTR_TEST_CHECK_EQ(totals.tokensTotal, 1, "a granted token is counted");
-	AdventureRules_SetEventEnabled(&rules, relicEvent, false);
-	CTR_TEST_CHECK(!AdventureProgress_Grant(&second, &rules, relicEvent, 0), "a disabled event grants nothing");
+	AdventureRules_RemoveEvent(&rules, relicEvent);
+	CTR_TEST_CHECK_EQ(AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_THE_LOST_RUINS, 2), -1, "a removed event leaves its portal");
 
 	CTR_TEST_SECTION("Progression validation");
 	struct AdventureValidation check;
@@ -121,9 +121,10 @@ int main(void)
 	AdventureRules_AddClause(&rules.eventRequirement[cup], ADV_COUNTER_TOKEN_COLOR, 0, 4);
 	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(check.everythingReachable, "four tokens of a color are obtainable when four events award them");
-	AdventureRules_SetEventEnabled(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_CTR_CHALLENGE, ADV_HUB_N_SANITY_BEACH, 0), false);
+	AdventureRules_RemoveEvent(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_CTR_CHALLENGE, ADV_HUB_N_SANITY_BEACH, 0));
 	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(!check.everythingReachable && check.finaleReachable && check.blockCount == 1, "a blocked optional cup leaves the finale reachable");
+	cup = AdventureRules_FindEvent(&rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, 0);
 	CTR_TEST_CHECK(check.blocks[0].event == cup && check.blocks[0].clause.counter == ADV_COUNTER_TOKEN_COLOR &&
 	               check.blocks[0].clause.amount == 4 && check.blocks[0].obtainable == 3,
 	               "the diagnosis names four tokens needed and three obtainable");
@@ -136,7 +137,7 @@ int main(void)
 	}
 	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(check.everythingReachable, "hubs gated by a key open when the first hub's boss is reachable");
-	AdventureRules_SetEventEnabled(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, ADV_HUB_N_SANITY_BEACH, ADV_RULES_OXIDE_PORTAL), false);
+	AdventureRules_RemoveEvent(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, ADV_HUB_N_SANITY_BEACH, ADV_RULES_OXIDE_PORTAL));
 	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(!check.everythingReachable && check.blocks[0].blockedByHub && check.blocks[0].hub == ADV_HUB_THE_LOST_RUINS && check.blocks[0].obtainable == 0,
 	               "hubs whose keys sit behind each other report the access requirement");
@@ -150,14 +151,14 @@ int main(void)
 
 	CTR_TEST_SECTION("Retail requirements");
 	AdventureRules_InitRetail(&rules, &source);
-	AdventureRules_SetEventEnabled(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_N_SANITY_BEACH, 0), false);
+	AdventureRules_RemoveEvent(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_N_SANITY_BEACH, 0));
 	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(!check.finaleReachable && check.blocks[check.blockCount - 1].clause.counter == ADV_COUNTER_RELICS &&
 	               check.blocks[check.blockCount - 1].clause.amount == ADV_OXIDE_FINAL_RELIC_COUNT &&
 	               check.blocks[check.blockCount - 1].obtainable == ADV_OXIDE_FINAL_RELIC_COUNT - 1,
 	               "Oxide's final challenge needs all eighteen relics");
 	AdventureRules_InitRetail(&rules, &source);
-	AdventureRules_SetEventEnabled(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, ADV_HUB_N_SANITY_BEACH, ADV_RULES_OXIDE_PORTAL), false);
+	AdventureRules_RemoveEvent(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, ADV_HUB_N_SANITY_BEACH, ADV_RULES_OXIDE_PORTAL));
 	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(!check.finaleReachable, "without the first hub's key the later hubs and Oxide stay closed");
 
@@ -171,6 +172,22 @@ int main(void)
 	rules.events[pad].level = ROO_TUBES;
 	CTR_TEST_CHECK_EQ(AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, CRASH_COVE), pad, "changing the destination keeps the pad's event");
 	CTR_TEST_CHECK_EQ(AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, ROO_TUBES) == pad, 0, "the new destination does not take over another pad's event");
+
+	CTR_TEST_SECTION("Removing events");
+	AdventureRules_InitRetail(&rules, &source);
+	int removed = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0);
+	int removedPad = rules.events[removed].pad;
+	int oxideEvent = AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL);
+	int eventsBefore = rules.eventCount;
+	AdventureRules_RemoveEvent(&rules, removed);
+	CTR_TEST_CHECK(rules.eventCount == eventsBefore - 1 && AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, removedPad) == -1,
+	               "a removed event is gone from its pad");
+	int challenge = AdventureRules_FindEventByPad(&rules, ADV_EVENT_CTR_CHALLENGE, removedPad);
+	CTR_TEST_CHECK(challenge >= 0 && rules.eventRequirement[challenge].clauseCount == 1 &&
+	               rules.eventRequirement[challenge].clauses[0].counter == ADV_COUNTER_KEYS,
+	               "the clause that asked for it is dropped and the others stay");
+	int last = AdventureRules_FindEvent(&rules, ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0);
+	CTR_TEST_CHECK_EQ(rules.eventRequirement[last].clauses[0].arg, oxideEvent - 1, "clauses on later events follow them");
 
 	CTR_TEST_SECTION("Hub levels");
 	CTR_TEST_CHECK_EQ(AdventureRules_HubOfLevel(GEM_STONE_VALLEY), ADV_HUB_GEM_STONE_VALLEY, "Gem Stone Valley is the first hub");

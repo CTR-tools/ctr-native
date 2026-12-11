@@ -63,6 +63,7 @@
 #include "platform/custom-content/native_content_import.c"
 #include "platform/custom-tracks/native_track_records.c"
 #include "platform/custom-cups/native_custom_cup_storage.c"
+#include "platform/adventure-rules/native_adventure_rules_toml.c"
 #include "platform/custom-tracks/native_track_preview.c"
 #include "platform/custom-tracks/native_track_map.c"
 #include "platform/custom-tracks/native_track_minimap.c"

@@ -29,7 +29,7 @@ struct AdventureProgress
 	bool doorOpened[ADV_RULES_DOOR_COUNT];
 };
 
-// Counts every reward position of an enabled event once, as granted by `isGranted`.
+// Counts every reward position of every event once, as granted by `isGranted`.
 void AdventureTotals_CountGranted(const struct AdventureRules *rules,
                                  bool (*isGranted)(const struct AdventureEvent *event, int position, void *user), void *user,
                                  struct AdventureRewardTotals *totals);
@@ -39,7 +39,7 @@ int AdventureProgress_Percent(int completed, int total);
 
 bool AdventureProgress_IsGranted(const struct AdventureProgress *progress, int event, int position);
 
-// Grants one position of an enabled event; false when it was already granted or unavailable.
+// Grants one position of an event; false when it was already granted or unavailable.
 bool AdventureProgress_Grant(struct AdventureProgress *progress, const struct AdventureRules *rules, int event, int position);
 
 // Grants every ungranted position from the first up to `lastPosition`, as a relic race

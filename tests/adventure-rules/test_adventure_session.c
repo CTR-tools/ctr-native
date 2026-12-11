@@ -145,14 +145,14 @@ int main(void)
 	struct AdventureRules custom;
 	AdventureRules_InitRetail(&custom, &retail.source);
 	int customRelic = AdventureRules_FindEventByPad(&custom, ADV_EVENT_RELIC_RACE, TIGER_TEMPLE);
-	AdventureRules_SetEventEnabled(&custom, customRelic, false);
+	AdventureRules_RemoveEvent(&custom, customRelic);
 	AdventureSession_BeginCustom(&custom, "0123456789abcdef0123456789abcdef", 77);
 	int trophy = AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE);
-	CTR_TEST_CHECK(AdventureSession_Rules()->events[customRelic].enabled == false, "the session reads the custom rules");
+	CTR_TEST_CHECK(AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE) == -1, "the session reads the custom rules");
 	CTR_TEST_CHECK(AdventureSession_Grant(trophy, 0) && AdventureSession_Won(trophy), "a custom grant is recorded");
 	CTR_TEST_CHECK(!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_TROPHY + TIGER_TEMPLE), "it does not touch the retail bits");
 	CTR_TEST_CHECK(!AdventureSession_Grant(trophy, 0), "a custom reward is granted once");
-	CTR_TEST_CHECK(!AdventureSession_Grant(customRelic, 0), "a disabled event grants nothing");
+	CTR_TEST_CHECK(!AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE, 0), "a removed event grants nothing");
 	AdventureSession_OpenDoor(ADV_DOOR_BEACH_TO_GLACIER_PARK);
 	CTR_TEST_CHECK(AdventureSession_DoorOpen(ADV_DOOR_BEACH_TO_GLACIER_PARK) && !AdventureSession_DoorOpen(ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY),
 	               "a custom door opens on its own");
@@ -164,7 +164,7 @@ int main(void)
 	AdventureSession_EndCustom();
 	CTR_TEST_CHECK(!AdventureSession_Won(AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE)), "ending it returns to the retail progress");
 	CTR_TEST_CHECK(!AdventureSession_ExportCustom(&saved), "the retail adventure has no custom record");
-	CTR_TEST_CHECK(AdventureSession_Rules()->events[customRelic].enabled, "and the retail rules");
+	CTR_TEST_CHECK(AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE) >= 0, "and the retail rules");
 
 	AdventureSession_ResumeCustom(&custom, &saved);
 	CTR_TEST_CHECK(AdventureSession_Won(trophy), "a resumed adventure has what it had collected");
@@ -183,7 +183,7 @@ int main(void)
 	AdventureSlots_Save(2);
 	CTR_TEST_CHECK(!AdventureSlots_Load(2), "a custom slot cannot load until its rules can be provided");
 	CTR_TEST_CHECK(AdventureSlots_Load(1), "a retail slot loads");
-	CTR_TEST_CHECK(AdventureSession_Rules()->events[customRelic].enabled, "loading a retail slot leaves the retail rules active");
+	CTR_TEST_CHECK(AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE) >= 0, "loading a retail slot leaves the retail rules active");
 	CTR_TEST_CHECK(!AdventureSlots_Load(MEMCARD_ADV_PROFILE_COUNT), "a slot out of range is refused");
 
 	return CtrTest_Summary();

@@ -1,0 +1,113 @@
+#include <shared/ctr_test.h>
+#include <string.h>
+#include "retail_fixture.h"
+#include <ovr_232.h>
+#include <game/adventure-rules/AdventureRules.c>
+#include <platform/custom-tracks/native_track_registry.c>
+#include <game/TrackIdentity.c>
+#include <platform/adventure-rules/native_adventure_rules_toml.h>
+
+static char s_text[NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE];
+
+static bool Decode(const char *text, struct AdventureRules *rules, struct NativeAdventureRulesTomlError *error)
+{
+	return NativeAdventureRulesToml_Decode(text, strlen(text), NULL, rules, error);
+}
+
+// A one-event adventure to build the error cases from.
+#define HEADER "schemaVersion = 1\n"
+#define TROPHY "[[event]]\nkind = \"trophy-race\"\nhub = \"n-sanity-beach\"\nportal = 0\npad = 1\ndestination = \"retail:dragon-mines\"\nrewards = [\"trophy\"]\n"
+
+int main(void)
+{
+	struct RetailFixture retail;
+	RetailFixture_Init(&retail);
+	struct AdventureRules original;
+	AdventureRules_InitRetail(&original, &retail.source);
+
+	CTR_TEST_SECTION("Round trip");
+	size_t needed = NativeAdventureRulesToml_Encode(&original, NULL, s_text, sizeof(s_text));
+	CTR_TEST_CHECK(needed > 0 && needed < sizeof(s_text), "the retail rules fit the size limit");
+	struct AdventureRules decoded;
+	struct NativeAdventureRulesTomlError error;
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error), "the encoded retail rules decode");
+	if (error.message[0] != '\0') { printf("    %s (line %d)\n", error.message, error.line); }
+	CTR_TEST_CHECK(memcmp(&original, &decoded, sizeof(original)) == 0, "decoding gives back the same rules, lookups included");
+	char again[NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE];
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Encode(&decoded, NULL, again, sizeof(again)) == needed && strcmp(again, s_text) == 0, "encoding is stable");
+
+	CTR_TEST_SECTION("Edits survive");
+	struct AdventureRules edited = original;
+	int relic = AdventureRules_FindEventByPad(&edited, ADV_EVENT_RELIC_RACE, TIGER_TEMPLE);
+	AdventureRules_RemoveEvent(&edited, relic);
+	int trophy = AdventureRules_FindEventByPad(&edited, ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE);
+	edited.events[trophy].level = ROO_TUBES;
+	edited.hubAccess[ADV_HUB_GLACIER_PARK].clauses[0].amount = 3;
+	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
+	               "a removed event, a new destination and a new requirement come back");
+
+	CTR_TEST_SECTION("Readable names");
+	NativeAdventureRulesToml_Encode(&original, NULL, s_text, sizeof(s_text));
+	CTR_TEST_CHECK(strstr(s_text, "destination = \"retail:crash-cove\"") != NULL && strstr(s_text, "destination = \"retail:skull-rock\"") != NULL,
+	               "tracks and arenas are named");
+	CTR_TEST_CHECK(strstr(s_text, "rewards = [\"purple-token\"]") != NULL && strstr(s_text, "color = \"red\"") != NULL,
+	               "token colors are named in rewards and requirements");
+
+	CTR_TEST_SECTION("Custom destinations");
+	struct NativeTrackRegistry *tracks = NativeTrackRegistry_Create();
+	struct NativeTrackMetadata metadata = {.identity = "my \"odd\" track", .title = "Custom", .levPath = "track.lev", .vrmPath = "track.vrm"};
+	int customID = -1;
+	CTR_TEST_CHECK(NativeTrackRegistry_Add(tracks, &metadata, &customID), "a custom track is installed");
+	edited = original;
+	edited.events[AdventureRules_FindEventByPad(&edited, ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE)].level = (int16_t)customID;
+	needed = NativeAdventureRulesToml_Encode(&edited, tracks, s_text, sizeof(s_text));
+	CTR_TEST_CHECK(needed > 0 && NativeAdventureRulesToml_Decode(s_text, needed, tracks, &decoded, &error) &&
+	               memcmp(&edited, &decoded, sizeof(edited)) == 0,
+	               "a custom destination comes back by identity");
+	CTR_TEST_CHECK(!NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && strstr(error.message, "custom:") != NULL,
+	               "a destination that is not installed is refused by name");
+	CTR_TEST_CHECK_EQ(NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text)), 0, "rules with an unnamed destination are not written");
+	NativeTrackRegistry_Destroy(tracks);
+
+	CTR_TEST_SECTION("Truncated output");
+	char tiny[32];
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Encode(&original, NULL, tiny, sizeof(tiny)) > sizeof(tiny) && tiny[sizeof(tiny) - 1] == '\0',
+	               "a short buffer reports the size needed and stays terminated");
+
+	CTR_TEST_SECTION("Refused files");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 1\n[[event]\n", &decoded, &error) && error.message[0] != '\0', "malformed TOML is refused with a message");
+	CTR_TEST_CHECK(!Decode(HEADER, &decoded, &error), "an adventure without events is refused");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n" TROPHY, &decoded, &error), "another schema version is refused");
+	CTR_TEST_CHECK(!Decode(TROPHY, &decoded, &error), "a missing schema version is refused");
+	CTR_TEST_CHECK(Decode(HEADER TROPHY, &decoded, &error), "the minimal adventure decodes");
+	CTR_TEST_CHECK_EQ(decoded.positionTotal, 1, "its positions are counted");
+	CTR_TEST_CHECK(!Decode(HEADER TROPHY TROPHY, &decoded, &error), "the same portal twice is refused");
+	CTR_TEST_CHECK(!Decode(HEADER TROPHY "extra = 1\n", &decoded, &error), "an unknown field is refused");
+	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"nope\"\nhub = \"n-sanity-beach\"\nportal = 0\n", &decoded, &error), "an unknown kind is refused");
+	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"boss\"\nhub = \"n-sanity-beach\"\nportal = 99\n", &decoded, &error), "a portal out of range is refused");
+	CTR_TEST_CHECK(!Decode(HEADER TROPHY "requirement = [{ counter = \"event-won\", event = { kind = \"boss\", hub = \"final\", portal = 0 } }]\n", &decoded, &error),
+	               "a requirement on an event that does not exist is refused");
+	CTR_TEST_CHECK(Decode(HEADER TROPHY "requirement = [{ counter = \"event-won\", event = { kind = \"trophy-race\", hub = \"n-sanity-beach\", portal = 0 } }]\n",
+	                      &decoded, &error),
+	               "a requirement on an existing event decodes");
+	CTR_TEST_CHECK(!Decode(HEADER TROPHY "requirement = [{ counter = \"keys\", amount = 1 }, { counter = \"keys\", amount = 1 }, { counter = \"keys\", amount = 1 }, "
+	                                     "{ counter = \"keys\", amount = 1 }, { counter = \"keys\", amount = 1 }]\n",
+	                       &decoded, &error),
+	               "more clauses than a requirement holds are refused");
+	CTR_TEST_CHECK(!Decode(HEADER TROPHY "requirement = [{ counter = \"keys\", amount = 99999 }]\n", &decoded, &error), "an amount out of range is refused");
+	CTR_TEST_CHECK(!Decode(HEADER TROPHY "requirement = [{ counter = \"hub-trophies\", amount = 1 }]\n", &decoded, &error), "a clause missing its hub is refused");
+	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"boss\"\nhub = \"final\"\nportal = 0\nrewards = [\"token\"]\n", &decoded, &error),
+	               "a token without a color is refused");
+	CTR_TEST_CHECK(!Decode(HEADER TROPHY "enabled = false\n", &decoded, &error), "events cannot be switched off");
+	CTR_TEST_CHECK(!Decode(HEADER TROPHY "[[door]]\ndoor = \"nowhere\"\n", &decoded, &error), "an unknown door is refused");
+	Decode(HEADER TROPHY "extra = 1\n", &decoded, &error);
+	CTR_TEST_CHECK(error.line > 0, "the error names the line of the field");
+	CTR_TEST_CHECK(!NativeAdventureRulesToml_Decode(s_text, NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE + 1, NULL, &decoded, &error), "an oversized file is refused");
+
+	CTR_TEST_SECTION("Digest");
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Digest("a", 1) != NativeAdventureRulesToml_Digest("b", 1), "a changed byte changes the digest");
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Digest("abc", 3) == NativeAdventureRulesToml_Digest("abc", 3), "the same bytes give the same digest");
+
+	return CtrTest_Summary();
+}

@@ -103,8 +103,8 @@ enum AdventureRelicGrade
 struct AdventureReward
 {
 	uint8_t kind;
-	// Token color group (0-4) for tokens, relic grade for relics.
-	uint8_t variant;
+	// The color group of a token; unused by other rewards.
+	uint8_t color;
 };
 
 // Requirements only ever compare a non-consumable counter or a completed event
@@ -149,13 +149,12 @@ struct AdventureDoor
 struct AdventureEvent
 {
 	uint8_t kind;
-	bool enabled;
 	int8_t hub;
 	int8_t portal;
 	// The physical pad's retail number (warppad#NN) for race, arena and cup portals, else -1. It stays
 	// fixed when the destination changes.
 	int8_t pad;
-	// Stable per-adventure identity of the playable destination (retail level ID for now).
+	// The level the portal plays, or -1. Custom tracks have runtime IDs; files name them by identity.
 	int16_t level;
 	uint8_t positionCount;
 	struct AdventureReward positions[ADV_RULES_MAX_POSITIONS];
@@ -164,7 +163,7 @@ struct AdventureEvent
 struct AdventureRules
 {
 	int eventCount;
-	// Enabled event positions, kept current by AdventureRules_SetEventEnabled.
+	// Reward positions of all events, see RecountPositions.
 	int positionTotal;
 	struct AdventureEvent events[ADV_RULES_MAX_EVENTS];
 	struct AdventureRequirement eventRequirement[ADV_RULES_MAX_EVENTS];
@@ -193,13 +192,22 @@ struct AdventureRetailSource
 
 void AdventureRules_InitRetail(struct AdventureRules *rules, const struct AdventureRetailSource *source);
 
-void AdventureRules_InitRetail(struct AdventureRules *rules, const struct AdventureRetailSource *source);
+// An empty rules set: no events, no requirements, the doors in their places. Add events
+// with AdventureRules_AddEvent, fill the requirements, then call RecountPositions.
+void AdventureRules_Clear(struct AdventureRules *rules);
 
-// Reward conditions of enabled events, including relic grades that grant nothing.
+// Appends a copy of the event; its index, or -1 when the set is full, a field is out of
+// range, or the portal or pad already hosts an event of that kind.
+int AdventureRules_AddEvent(struct AdventureRules *rules, const struct AdventureEvent *event);
+
+void AdventureRules_RecountPositions(struct AdventureRules *rules);
+
+// Reward conditions of all events, including relic grades that grant nothing.
 int AdventureRules_PositionTotal(const struct AdventureRules *rules);
 
-// Enables or disables an event, keeping the position total in step.
-void AdventureRules_SetEventEnabled(struct AdventureRules *rules, int event, bool enabled);
+// Takes an event out for good, with every clause that asked for it. Later events move down
+// one index, so this edits rules before any progress is kept under them.
+void AdventureRules_RemoveEvent(struct AdventureRules *rules, int event);
 
 // The hub a hub level is, or -1 for any other level.
 int AdventureRules_HubOfLevel(int level);

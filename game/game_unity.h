@@ -8,6 +8,7 @@
 
 #include "LevelInfo.c"
 #include "custom-characters/character_reference.c"
+#include "TrackIdentity.c"
 #include "custom-cups/CustomCup.c"
 
 #include "226/R226.c"

@@ -19,9 +19,9 @@ static void AdventureRewardTotals_Add(struct AdventureRewardTotals *totals, cons
 	case ADV_REWARD_KIND_FINALE: totals->finales++; break;
 	case ADV_REWARD_KIND_TOKEN:
 		totals->tokensTotal++;
-		if (reward->variant < ADV_RULES_TOKEN_COLOR_COUNT)
+		if (reward->color < ADV_RULES_TOKEN_COLOR_COUNT)
 		{
-			totals->tokensByColor[reward->variant]++;
+			totals->tokensByColor[reward->color]++;
 		}
 		break;
 	default: break;
@@ -36,7 +36,7 @@ void AdventureTotals_CountGranted(const struct AdventureRules *rules,
 	for (int i = 0; i < rules->eventCount; i++)
 	{
 		const struct AdventureEvent *event = &rules->events[i];
-		for (int position = 0; event->enabled && position < event->positionCount; position++)
+		for (int position = 0; position < event->positionCount; position++)
 		{
 			if (!isGranted(event, position, user))
 			{
@@ -62,7 +62,7 @@ int AdventureProgress_Percent(int completed, int total)
 
 static bool AdventureProgress_ValidPosition(const struct AdventureRules *rules, int event, int position)
 {
-	return event >= 0 && event < rules->eventCount && rules->events[event].enabled && position >= 0 &&
+	return event >= 0 && event < rules->eventCount && position >= 0 &&
 	       position < rules->events[event].positionCount;
 }
 

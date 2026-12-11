@@ -55,7 +55,7 @@ static bool AdventureProgress_Won(const struct AdventureProgress *progress, int 
 	return progress->granted[event][0];
 }
 
-// Wins an enabled event the player may enter. Returns true when it changed the state.
+// Wins an event the player may enter. Returns true when it changed the state.
 static const struct AdventureRequirement *AdventureValidation_HubAccess(const struct AdventureRules *rules, int hub)
 {
 	return hub >= 0 && hub < LOAD_ADV_HUB_COUNT ? &rules->hubAccess[hub] : NULL;
@@ -64,7 +64,7 @@ static const struct AdventureRequirement *AdventureValidation_HubAccess(const st
 static bool AdventureValidation_TryWin(const struct AdventureRules *rules, struct AdventureProgress *sim, int event)
 {
 	const struct AdventureEvent *entry = &rules->events[event];
-	if (!entry->enabled || entry->positionCount == 0 || AdventureProgress_Won(sim, event))
+	if (entry->positionCount == 0 || AdventureProgress_Won(sim, event))
 	{
 		return false;
 	}
@@ -141,7 +141,7 @@ void AdventureValidation_Run(const struct AdventureRules *rules, const struct Ad
 	for (int event = 0; event < rules->eventCount; event++)
 	{
 		const struct AdventureEvent *entry = &rules->events[event];
-		if (!entry->enabled || entry->positionCount == 0)
+		if (entry->positionCount == 0)
 		{
 			continue;
 		}

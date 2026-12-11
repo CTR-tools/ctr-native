@@ -194,6 +194,11 @@ ctr_add_test_suite(test_adventure_save
     SOURCES adventure-rules/test_adventure_save.c
 )
 
+ctr_add_test_suite(test_adventure_rules_toml
+    SOURCES adventure-rules/test_adventure_rules_toml.c ${CMAKE_SOURCE_DIR}/platform/adventure-rules/native_adventure_rules_toml.c
+    LIBRARIES tomlc17
+)
+
 ctr_add_test_suite(test_level_info
     SOURCES test_level_info.c
 )

@@ -1,27 +1,12 @@
 #include <common.h>
 #include <custom-cups/custom_cup.h>
+#include <track_identity.h>
 #include <platform/custom-tracks/native_track_registry.h>
 #include <platform/custom-tracks/native_track_library.h>
 
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
-
-static const struct
-{
-	const char *slug;
-	int levelID;
-} s_customCupRetailTracks[] = {
-	{"dingo-canyon", DINGO_CANYON}, {"dragon-mines", DRAGON_MINES}, {"blizzard-bluff", BLIZZARD_BLUFF},
-	{"crash-cove", CRASH_COVE}, {"tiger-temple", TIGER_TEMPLE}, {"papu-pyramid", PAPU_PYRAMID},
-	{"roo-tubes", ROO_TUBES}, {"hot-air-skyway", HOT_AIR_SKYWAY}, {"sewer-speedway", SEWER_SPEEDWAY},
-	{"mystery-caves", MYSTERY_CAVES}, {"cortex-castle", CORTEX_CASTLE}, {"n-gin-labs", N_GIN_LABS},
-	{"polar-pass", POLAR_PASS}, {"oxide-station", OXIDE_STATION}, {"coco-park", COCO_PARK},
-	{"tiny-arena", TINY_ARENA}, {"slide-coliseum", SLIDE_COLISEUM}, {"turbo-track", TURBO_TRACK},
-};
-
-static const char s_customCupRetailPrefix[] = "retail:";
-static const char s_customCupCustomPrefix[] = "custom:";
 
 static bool CustomCup_HasPrefix(const char *identity, const char *prefix)
 {
@@ -60,7 +45,7 @@ static bool CustomCup_LapsAreValid(int laps)
 static char *CustomCup_CopyTrack(const char *identity, int laps)
 {
 	if (!CustomCup_LapsAreValid(laps) ||
-	    (!CustomCup_HasPrefix(identity, s_customCupRetailPrefix) && !CustomCup_HasPrefix(identity, s_customCupCustomPrefix)))
+	    (!CustomCup_HasPrefix(identity, TRACK_IDENTITY_RETAIL_PREFIX) && !CustomCup_HasPrefix(identity, TRACK_IDENTITY_CUSTOM_PREFIX)))
 	{
 		return NULL;
 	}
@@ -175,25 +160,24 @@ bool CustomCup_Copy(struct CustomCup *destination, const struct CustomCup *sourc
 	return true;
 }
 
+// Cups race on tracks only, never on the retail arenas.
+static bool CustomCup_IsRaceLevel(int levelID)
+{
+	return levelID <= TURBO_TRACK || levelID >= NATIVE_TRACK_CUSTOM_ID_BASE;
+}
+
 bool CustomCup_ResolveTrack(const char *identity, const struct NativeTrackRegistry *registry, int *levelID)
 {
-	if (CustomCup_HasPrefix(identity, s_customCupRetailPrefix))
+	int resolved;
+	if (!TrackIdentity_Resolve(identity, registry, &resolved) || !CustomCup_IsRaceLevel(resolved))
 	{
-		const char *slug = identity + sizeof(s_customCupRetailPrefix) - 1;
-		for (size_t i = 0; i < sizeof(s_customCupRetailTracks) / sizeof(s_customCupRetailTracks[0]); i++)
-		{
-			if (strcmp(slug, s_customCupRetailTracks[i].slug) == 0)
-			{
-				if (levelID != NULL) { *levelID = s_customCupRetailTracks[i].levelID; }
-				return true;
-			}
-		}
+		return false;
 	}
-	else if (CustomCup_HasPrefix(identity, s_customCupCustomPrefix))
+	if (levelID != NULL)
 	{
-		return NativeTrackRegistry_Find(registry, identity + sizeof(s_customCupCustomPrefix) - 1, levelID) != 0;
+		*levelID = resolved;
 	}
-	return false;
+	return true;
 }
 
 static int CustomCup_ResolveTracks(const struct CustomCup *cup, const struct NativeTrackRegistry *registry, bool arcade, int *levelIDs)
@@ -216,15 +200,9 @@ static int CustomCup_ResolveTracks(const struct CustomCup *cup, const struct Nat
 
 char *CustomCup_TrackIdentity(int levelID, const struct NativeTrackRegistry *registry)
 {
-	for (size_t i = 0; i < sizeof(s_customCupRetailTracks) / sizeof(s_customCupRetailTracks[0]); i++)
-	{
-		if (levelID == s_customCupRetailTracks[i].levelID)
-		{
-			return CustomCup_Join(s_customCupRetailPrefix, s_customCupRetailTracks[i].slug);
-		}
-	}
-	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, levelID);
-	return track != NULL ? CustomCup_Join(s_customCupCustomPrefix, track->identity) : NULL;
+	const char *prefix;
+	const char *name;
+	return CustomCup_IsRaceLevel(levelID) && TrackIdentity_Of(levelID, registry, &prefix, &name) ? CustomCup_Join(prefix, name) : NULL;
 }
 
 bool CustomCup_NameIsValid(const char *name)
@@ -294,8 +272,8 @@ bool CustomCup_IsValid(const struct CustomCup *cup)
 	}
 	for (int i = 0; i < cup->trackCount; i++)
 	{
-		if ((!CustomCup_HasPrefix(cup->tracks[i], s_customCupRetailPrefix) &&
-		     !CustomCup_HasPrefix(cup->tracks[i], s_customCupCustomPrefix)) ||
+		if ((!CustomCup_HasPrefix(cup->tracks[i], TRACK_IDENTITY_RETAIL_PREFIX) &&
+		     !CustomCup_HasPrefix(cup->tracks[i], TRACK_IDENTITY_CUSTOM_PREFIX)) ||
 		    !CustomCup_LapsAreValid(cup->laps[i]))
 		{
 			return false;

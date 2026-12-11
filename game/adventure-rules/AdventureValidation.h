@@ -36,7 +36,7 @@ struct AdventureValidation
 };
 
 // Replays progression from `start` (NULL for a fresh adventure): crosses accessible hubs,
-// wins every enabled event it may enter and collects every reward, until nothing changes.
+// wins every event it may enter and collects every reward, until nothing changes.
 void AdventureValidation_Run(const struct AdventureRules *rules, const struct AdventureProgress *start,
                              struct AdventureValidation *result);
 

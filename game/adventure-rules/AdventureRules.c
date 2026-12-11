@@ -4,6 +4,25 @@
 #include <string.h>
 
 
+static void AdventureRules_PlaceDoors(struct AdventureRules *rules);
+
+void AdventureRules_Clear(struct AdventureRules *rules)
+{
+	memset(rules, 0, sizeof(*rules));
+	memset(rules->lookup, -1, sizeof(rules->lookup));
+	memset(rules->padLookup, -1, sizeof(rules->padLookup));
+	AdventureRules_PlaceDoors(rules);
+}
+
+void AdventureRules_RecountPositions(struct AdventureRules *rules)
+{
+	rules->positionTotal = 0;
+	for (int i = 0; i < rules->eventCount; i++)
+	{
+		rules->positionTotal += rules->events[i].positionCount;
+	}
+}
+
 static struct AdventureEvent *AdventureRules_Add(struct AdventureRules *rules, int kind, int hub, int portal, int level)
 {
 	if (rules->eventCount >= ADV_RULES_MAX_EVENTS)
@@ -14,7 +33,6 @@ static struct AdventureEvent *AdventureRules_Add(struct AdventureRules *rules, i
 	struct AdventureEvent *event = &rules->events[index];
 	memset(event, 0, sizeof(*event));
 	event->kind = (uint8_t)kind;
-	event->enabled = true;
 	event->hub = (int8_t)hub;
 	event->portal = (int8_t)portal;
 	event->pad = -1;
@@ -32,7 +50,7 @@ static void AdventureRules_BindPad(struct AdventureRules *rules, struct Adventur
 	}
 }
 
-static void AdventureRules_SetSingle(struct AdventureEvent *event, int rewardKind, int variant)
+static void AdventureRules_SetSingle(struct AdventureEvent *event, int rewardKind, int color)
 {
 	if (event == NULL)
 	{
@@ -40,7 +58,7 @@ static void AdventureRules_SetSingle(struct AdventureEvent *event, int rewardKin
 	}
 	event->positionCount = 1;
 	event->positions[0].kind = (uint8_t)rewardKind;
-	event->positions[0].variant = (uint8_t)variant;
+	event->positions[0].color = (uint8_t)color;
 }
 
 // Retail counts a relic once, at the sapphire grade; gold and platinum only
@@ -53,11 +71,9 @@ static void AdventureRules_InitRetailRelic(struct AdventureEvent *relic)
 	}
 	relic->positionCount = ADV_RULES_RELIC_GRADE_COUNT;
 	relic->positions[ADV_RELIC_SAPPHIRE].kind = ADV_REWARD_KIND_RELIC;
-	relic->positions[ADV_RELIC_SAPPHIRE].variant = ADV_RELIC_SAPPHIRE;
 	for (int grade = ADV_RELIC_GOLD; grade < ADV_RULES_RELIC_GRADE_COUNT; grade++)
 	{
 		relic->positions[grade].kind = ADV_REWARD_KIND_NONE;
-		relic->positions[grade].variant = (uint8_t)grade;
 	}
 }
 
@@ -68,10 +84,29 @@ static struct AdventureRequirement *AdventureRules_EventRequirement(struct Adven
 }
 
 // Retail requirements: portal locks, token/relic selection, doors and boss garages.
-static void AdventureRules_SetDoor(struct AdventureRules *rules, int door, int hub, int id, int keysNeeded)
+// Where each door stands is a fact of the hub geometry, not a rule.
+static void AdventureRules_PlaceDoors(struct AdventureRules *rules)
 {
-	rules->doors[door].hub = (int8_t)hub;
-	rules->doors[door].id = (int16_t)id;
+	static const struct
+	{
+		int hub;
+		int id;
+	} places[ADV_RULES_DOOR_COUNT] = {
+	    [ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY] = {ADV_HUB_N_SANITY_BEACH, AH_DOOR_BEACH_TO_GEMSTONE_VALLEY},
+	    [ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS] = {ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_ANY_DOOR_ID},
+	    [ADV_DOOR_BEACH_TO_GLACIER_PARK] = {ADV_HUB_N_SANITY_BEACH, AH_DOOR_BEACH_TO_GLACIER_PARK},
+	    [ADV_DOOR_LOST_RUINS_TO_GLACIER_PARK] = {ADV_HUB_THE_LOST_RUINS, ADV_RULES_ANY_DOOR_ID},
+	    [ADV_DOOR_GLACIER_PARK_TO_CITADEL_CITY] = {ADV_HUB_GLACIER_PARK, ADV_RULES_ANY_DOOR_ID},
+	};
+	for (int door = 0; door < ADV_RULES_DOOR_COUNT; door++)
+	{
+		rules->doors[door].hub = (int8_t)places[door].hub;
+		rules->doors[door].id = (int16_t)places[door].id;
+	}
+}
+
+static void AdventureRules_SetDoor(struct AdventureRules *rules, int door, int keysNeeded)
+{
 	AdventureRules_AddClause(&rules->doors[door].requirement, ADV_COUNTER_KEYS, 0, keysNeeded);
 }
 
@@ -86,16 +121,11 @@ static void AdventureRules_CopyRequirement(struct AdventureRequirement *to, cons
 // The doors ask for keys, and what lies behind each door asks for the same keys.
 static void AdventureRules_InitRetailDoors(struct AdventureRules *rules, const int16_t *keys)
 {
-	AdventureRules_SetDoor(rules, ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY, ADV_HUB_N_SANITY_BEACH, AH_DOOR_BEACH_TO_GEMSTONE_VALLEY,
-	                       keys[ADV_HUB_N_SANITY_BEACH]);
-	AdventureRules_SetDoor(rules, ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_ANY_DOOR_ID,
-	                       keys[ADV_HUB_GEM_STONE_VALLEY]);
-	AdventureRules_SetDoor(rules, ADV_DOOR_BEACH_TO_GLACIER_PARK, ADV_HUB_N_SANITY_BEACH, AH_DOOR_BEACH_TO_GLACIER_PARK,
-	                       ADV_RULES_BEACH_GLACIER_DOOR_KEYS);
-	AdventureRules_SetDoor(rules, ADV_DOOR_LOST_RUINS_TO_GLACIER_PARK, ADV_HUB_THE_LOST_RUINS, ADV_RULES_ANY_DOOR_ID,
-	                       keys[ADV_HUB_THE_LOST_RUINS]);
-	AdventureRules_SetDoor(rules, ADV_DOOR_GLACIER_PARK_TO_CITADEL_CITY, ADV_HUB_GLACIER_PARK, ADV_RULES_ANY_DOOR_ID,
-	                       keys[ADV_HUB_GLACIER_PARK]);
+	AdventureRules_SetDoor(rules, ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY, keys[ADV_HUB_N_SANITY_BEACH]);
+	AdventureRules_SetDoor(rules, ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS, keys[ADV_HUB_GEM_STONE_VALLEY]);
+	AdventureRules_SetDoor(rules, ADV_DOOR_BEACH_TO_GLACIER_PARK, ADV_RULES_BEACH_GLACIER_DOOR_KEYS);
+	AdventureRules_SetDoor(rules, ADV_DOOR_LOST_RUINS_TO_GLACIER_PARK, keys[ADV_HUB_THE_LOST_RUINS]);
+	AdventureRules_SetDoor(rules, ADV_DOOR_GLACIER_PARK_TO_CITADEL_CITY, keys[ADV_HUB_GLACIER_PARK]);
 
 	AdventureRules_CopyRequirement(AdventureRules_HubAccess(rules, ADV_HUB_GEM_STONE_VALLEY), &rules->doors[ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY].requirement);
 	AdventureRules_CopyRequirement(AdventureRules_HubAccess(rules, ADV_HUB_GLACIER_PARK), &rules->doors[ADV_DOOR_BEACH_TO_GLACIER_PARK].requirement);
@@ -154,9 +184,7 @@ static void AdventureRules_InitRetailRequirements(struct AdventureRules *rules, 
 
 void AdventureRules_InitRetail(struct AdventureRules *rules, const struct AdventureRetailSource *source)
 {
-	memset(rules, 0, sizeof(*rules));
-	memset(rules->lookup, -1, sizeof(rules->lookup));
-	memset(rules->padLookup, -1, sizeof(rules->padLookup));
+	AdventureRules_Clear(rules);
 
 	for (int slot = 0; slot < ADV_REWARD_RACE_TRACK_COUNT; slot++)
 	{
@@ -187,7 +215,7 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 	// Each hub's boss grants its key; the arena grants the purple (fifth color) token.
 	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
 	{
-		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL, -1), ADV_REWARD_KIND_KEY, hub);
+		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL, -1), ADV_REWARD_KIND_KEY, 0);
 		struct AdventureEvent *arena = AdventureRules_Add(rules, ADV_EVENT_CRYSTAL_ARENA, hub, ADV_RULES_ARENA_PORTAL, source->arenaLevels[hub]);
 		AdventureRules_SetSingle(arena, ADV_REWARD_KIND_TOKEN, ADV_RULES_TOKEN_COLOR_COUNT - 1);
 		AdventureRules_BindPad(rules, arena, source->arenaLevels[hub]);
@@ -195,28 +223,72 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 	for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
 	{
 		struct AdventureEvent *gemCup = AdventureRules_Add(rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup, -1);
-		AdventureRules_SetSingle(gemCup, ADV_REWARD_KIND_GEM, cup);
+		AdventureRules_SetSingle(gemCup, ADV_REWARD_KIND_GEM, 0);
 		AdventureRules_BindPad(rules, gemCup, ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + cup);
 	}
 	// Oxide's first race sits at Gem Stone Valley; the final challenge follows it.
 	AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL, -1), ADV_REWARD_KIND_FINALE, 0);
-	AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0, -1), ADV_REWARD_KIND_FINALE, 1);
+	AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0, -1), ADV_REWARD_KIND_FINALE, 0);
 	AdventureRules_InitRetailRequirements(rules, source);
-
-	for (int i = 0; i < rules->eventCount; i++)
-	{
-		rules->positionTotal += rules->events[i].positionCount;
-	}
+	AdventureRules_RecountPositions(rules);
 }
 
-void AdventureRules_SetEventEnabled(struct AdventureRules *rules, int event, bool enabled)
+static void AdventureRules_ForgetEvent(struct AdventureRequirement *requirement, int event)
 {
-	if (event < 0 || event >= rules->eventCount || rules->events[event].enabled == enabled)
+	int kept = 0;
+	for (int i = 0; i < requirement->clauseCount; i++)
+	{
+		struct AdventureClause clause = requirement->clauses[i];
+		if (clause.counter == ADV_COUNTER_EVENT_WON)
+		{
+			if (clause.arg == event)
+			{
+				continue;
+			}
+			if (clause.arg > event)
+			{
+				clause.arg--;
+			}
+		}
+		requirement->clauses[kept++] = clause;
+	}
+	memset(&requirement->clauses[kept], 0, (size_t)(requirement->clauseCount - kept) * sizeof(requirement->clauses[0]));
+	requirement->clauseCount = kept;
+}
+
+void AdventureRules_RemoveEvent(struct AdventureRules *rules, int event)
+{
+	if (event < 0 || event >= rules->eventCount)
 	{
 		return;
 	}
-	rules->events[event].enabled = enabled;
-	rules->positionTotal += enabled ? rules->events[event].positionCount : -rules->events[event].positionCount;
+	int last = --rules->eventCount;
+	memmove(&rules->events[event], &rules->events[event + 1], (size_t)(last - event) * sizeof(rules->events[0]));
+	memmove(&rules->eventRequirement[event], &rules->eventRequirement[event + 1], (size_t)(last - event) * sizeof(rules->eventRequirement[0]));
+	memset(&rules->events[last], 0, sizeof(rules->events[0]));
+	memset(&rules->eventRequirement[last], 0, sizeof(rules->eventRequirement[0]));
+
+	memset(rules->lookup, -1, sizeof(rules->lookup));
+	memset(rules->padLookup, -1, sizeof(rules->padLookup));
+	for (int i = 0; i < rules->eventCount; i++)
+	{
+		const struct AdventureEvent *entry = &rules->events[i];
+		rules->lookup[entry->kind][entry->hub][entry->portal] = (int8_t)i;
+		if (entry->pad >= 0)
+		{
+			rules->padLookup[entry->kind][entry->pad] = (int8_t)i;
+		}
+		AdventureRules_ForgetEvent(&rules->eventRequirement[i], event);
+	}
+	for (int door = 0; door < ADV_RULES_DOOR_COUNT; door++)
+	{
+		AdventureRules_ForgetEvent(&rules->doors[door].requirement, event);
+	}
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		AdventureRules_ForgetEvent(&rules->hubAccess[hub], event);
+	}
+	AdventureRules_RecountPositions(rules);
 }
 
 int AdventureRules_PositionTotal(const struct AdventureRules *rules)
@@ -294,4 +366,24 @@ int AdventureRules_HubOfLevel(int level)
 {
 	int hub = level - GEM_STONE_VALLEY;
 	return hub >= 0 && hub < LOAD_ADV_HUB_COUNT ? hub : -1;
+}
+
+int AdventureRules_AddEvent(struct AdventureRules *rules, const struct AdventureEvent *event)
+{
+	if (event->kind >= ADV_EVENT_KIND_COUNT || event->hub < 0 || event->hub >= ADV_RULES_HUB_LOOKUP_COUNT || event->portal < 0 ||
+	    event->portal >= ADV_RULES_PORTAL_LOOKUP_COUNT || event->pad < -1 || event->pad >= ADV_RULES_PAD_COUNT ||
+	    event->positionCount > ADV_RULES_MAX_POSITIONS || rules->eventCount >= ADV_RULES_MAX_EVENTS ||
+	    AdventureRules_FindEvent(rules, event->kind, event->hub, event->portal) >= 0 ||
+	    (event->pad >= 0 && AdventureRules_FindEventByPad(rules, event->kind, event->pad) >= 0))
+	{
+		return -1;
+	}
+	struct AdventureEvent *added = AdventureRules_Add(rules, event->kind, event->hub, event->portal, event->level);
+	added->positionCount = event->positionCount;
+	memcpy(added->positions, event->positions, sizeof(added->positions));
+	if (event->pad >= 0)
+	{
+		AdventureRules_BindPad(rules, added, event->pad);
+	}
+	return (int)(added - rules->events);
 }
