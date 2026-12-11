@@ -58,7 +58,7 @@ void VehFire_Audio(struct Driver *driver, int speed_cap)
 
 	volume = VEH_FIRE_AUDIO_VOLUME_HIGH;
 	distortion = VEH_FIRE_AUDIO_DISTORT_HIGH;
-	Voiceline_RequestPlay(VEH_FIRE_VOICELINE_HIGH_BOOST_ID, g_characterIDs[audioDriver->driverID], VEH_FIRE_VOICELINE_PRIORITY);
+	Voiceline_RequestPlayOwned(VEH_FIRE_VOICELINE_HIGH_BOOST_ID, GAME_CHARACTER_IDS[audioDriver->driverID], VEH_FIRE_VOICELINE_PRIORITY, audioDriver);
 	CTR_PSX_KEEP_VALUE(volume);
 	volumeFlags = volume << HOWL_SFX_VOLUME_SHIFT;
 	goto AudioFlags;
@@ -86,12 +86,41 @@ AudioFlags:
 PlayAudio:
 	audioFlags = packedAudio | HOWL_SFX_LR_CENTER;
 	CTR_PSX_KEEP_VALUE(audioFlags);
+	// The jump meter grants boosts outside the driver's audio context.
+	const enum ChaosAudioOwner previousAudio = Chaos_SetDriverAudio(audioDriver);
 	OtherFX_Play_LowLevel(VEH_FIRE_AUDIO_SFX, 1, audioFlags);
+	Chaos_SetAudioOwner(previousAudio);
 
 	// turbo audio cooldown 0.24s
 	audioDriver->VehFire_AudioCooldown = VEH_FIRE_AUDIO_COOLDOWN;
 }
 
+
+void VehFire_SetReserves(struct Driver *driver, int reserves)
+{
+	driver->reserves = (s16)Chaos_ReservesForDriver(driver, reserves);
+}
+
+void VehFire_SetLevel(struct Driver *driver, struct Turbo *turbo, int fireLevel)
+{
+	const int speedCap = CTR_MipsAddLo(
+	    CTR_MipsSra(CTR_MipsMulLo(fireLevel, CTR_MipsSubLo(driver->const_SacredFireSpeed, driver->const_SingleTurboSpeed)), VEH_FIRE_SPEED_CAP_SHIFT),
+	    driver->const_SingleTurboSpeed);
+	if (driver->reserves == 0 || driver->fireSpeedCap < speedCap ||
+	    (driver->fireSpeedCap > driver->const_SacredFireSpeed &&
+	     (driver->stepFlagSet & COLL_STEP_TRIGGER_SUPER_TURBO_PAD) == 0))
+	{
+		driver->fireSpeedCap = (s16)speedCap;
+		if (turbo != NULL)
+		{
+			turbo->fireSize = (s16)CTR_MipsAddLo(CTR_MipsSra(fireLevel, VEH_FIRE_SIZE_SHIFT), VEH_FIRE_SIZE_BASE);
+			if (turbo->fireSize > VEH_FIRE_SIZE_MAX)
+			{
+				turbo->fireSize = VEH_FIRE_SIZE_MAX;
+			}
+		}
+	}
+}
 
 // param1 - driver
 // param2 - reserves to add
@@ -102,11 +131,10 @@ void VehFire_Increment(struct Driver *driverArg, int reservesArg, u32 typeArg, i
 	register struct Driver *driver CTR_PSX_REGISTER("$18") = driverArg;
 	register int reserves CTR_PSX_REGISTER("$20") = reservesArg;
 	register u32 type CTR_PSX_REGISTER("$19") = typeArg;
-	register int fireLevel CTR_PSX_REGISTER("$21") = fireLevelArg;
+	register int fireLevel CTR_PSX_REGISTER("$21") = Chaos_FireLevelForDriver(driverArg, fireLevelArg);
 	u8 kartState;
 	s8 count;
 
-	int newFireSpeedCap;
 	int oldOTT;
 	int reserveDelta;
 
@@ -232,7 +260,7 @@ void VehFire_Increment(struct Driver *driverArg, int reservesArg, u32 typeArg, i
 	{
 		driver->numTurbos = 1;
 
-		turboInst1 = INSTANCE_BirthWithThread(STATIC_TURBO_EFFECT, s_turbo1, SMALL, TURBO, VehTurbo_ThTick, sizeof(struct Turbo), 0);
+		turboInst1 = INSTANCE_BirthWithThread(STATIC_TURBO_EFFECT, VEH_TURBO1_NAME, SMALL, TURBO, VehTurbo_ThTick, sizeof(struct Turbo), 0);
 
 		turboObj = 0;
 
@@ -261,8 +289,8 @@ void VehFire_Increment(struct Driver *driverArg, int reservesArg, u32 typeArg, i
 
 			// turbo #2
 			turboObj->inst = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_TURBO_EFFECT], // model
-			                                  s_turbo2,                                    // name
-			                                  turboInst1->thread                           // parent thread
+			                                  VEH_TURBO2_NAME,                                 // name
+			                                  turboInst1->thread                               // parent thread
 			);
 
 			// 2P 3P 4P flags
@@ -295,42 +323,7 @@ void VehFire_Increment(struct Driver *driverArg, int reservesArg, u32 typeArg, i
 		}
 	}
 
-	newFireSpeedCap = CTR_MipsAddLo(
-	    CTR_MipsSra(CTR_MipsMulLo(fireLevel, CTR_MipsSubLo(driver->const_SacredFireSpeed, driver->const_SingleTurboSpeed)), VEH_FIRE_SPEED_CAP_SHIFT),
-	    driver->const_SingleTurboSpeed);
-
-	if (
-	    // any gain in boost,
-	    // resize to gain boost
-	    (
-	        // Reserves are equal to zero
-	        // OR
-	        // speed cap has been raised
-	        (driver->reserves == 0) || (driver->fireSpeedCap < newFireSpeedCap)) ||
-
-	    // OR
-
-	    // you have USF, and boosted on a non-STP,
-	    // resize fire to lose size
-	    (
-	        // Current speed cap is greater than 0x1000
-	        // AND
-	        // You are not on a super turbo pad
-	        (int)driver->const_SacredFireSpeed < (int)driver->fireSpeedCap && ((driver->stepFlagSet & COLL_STEP_TRIGGER_SUPER_TURBO_PAD) == 0)))
-
-	{
-		driver->fireSpeedCap = (s16)newFireSpeedCap;
-
-		if (turboObj != 0)
-		{
-			// modify, cap, and save the size of the fire
-			turboObj->fireSize = (s16)CTR_MipsAddLo(CTR_MipsSra(fireLevel, VEH_FIRE_SIZE_SHIFT), VEH_FIRE_SIZE_BASE);
-			if (turboObj->fireSize > VEH_FIRE_SIZE_MAX)
-			{
-				turboObj->fireSize = VEH_FIRE_SIZE_MAX;
-			}
-		}
-	}
+	VehFire_SetLevel(driver, turboObj, fireLevel);
 
 	// turbo item boost
 	if ((type & TURBO_ITEM) != 0)
@@ -338,7 +331,7 @@ void VehFire_Increment(struct Driver *driverArg, int reservesArg, u32 typeArg, i
 		driver->actionsFlagSet |= ACTION_TURBO_ITEM;
 	}
 
-	// turbo pad, boost powerup
+ 	// turbo pad, boost powerup
 	if ((type & FREEZE_RESERVES_ON_TURBO_PAD) != 0)
 	{
 		// this adds reserves on the first frame you touch the turbo pad,

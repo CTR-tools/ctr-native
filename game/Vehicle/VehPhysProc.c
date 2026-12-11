@@ -1,4 +1,6 @@
 #include "VehCommon.h"
+#include "VehPhysProc_Input.c"
+#include "VehPhysProc_Items.c"
 
 // budget: 4624
 // curr: 4380
@@ -13,13 +15,8 @@ enum
 	VEH_PHYS_PROC_ITEM_ROLL_FAST_STOP_FRAMES = 70,
 	VEH_PHYS_PROC_WEAPON_COOLDOWN_EMPTY_FRAMES = 0x1e,
 	VEH_PHYS_PROC_WEAPON_COOLDOWN_STACK_FRAMES = 5,
-	VEH_PHYS_PROC_JUMP_BUTTON_MASK = BTN_R1 | BTN_L1,
-	VEH_PHYS_PROC_DEFAULT_DRIFT_BUTTON = BTN_R1,
-	VEH_PHYS_PROC_JUMP_BUFFER_FRAMES = 10,
 	VEH_PHYS_PROC_ASSUMED_CROSS_BUTTON = BTN_CROSS_one,
 	VEH_PHYS_PROC_INVISIBLE_REAPPEAR_FX = 0x62,
-	VEH_PHYS_PROC_ITEM_ROLL_NORMAL_FX = 0x5e,
-	VEH_PHYS_PROC_ITEM_ROLL_JUICED_FX = 0x41,
 	VEH_PHYS_PROC_DISTANCE_SPEED_SHIFT = 8,
 	VEH_PHYS_PROC_TEN_WUMPA_COUNT = 10,
 	VEH_PHYS_PROC_HAZARD_MOVING_SPEED_MIN = 0x100,
@@ -33,7 +30,6 @@ enum
 	VEH_PHYS_PROC_CLOCK_WADDLE_TRIG_FORCE_SHIFT = 5,
 	VEH_PHYS_PROC_CLOCK_WADDLE_RUMBLE_CHANNEL = 4,
 	VEH_PHYS_PROC_CLOCK_WADDLE_FORCE_BASE = 0x18,
-	VEH_PHYS_PROC_STICK_CENTER = 0x80,
 	VEH_PHYS_PROC_REVERSE_STICK_THRESHOLD = 100,
 	VEH_PHYS_PROC_BRAKE_HIGH_SPEED_THRESHOLD = 0x300,
 	VEH_PHYS_PROC_REVERSE_SPEED_COMPARE = 0x301,
@@ -121,13 +117,8 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 {
 	struct Driver *driver;
 	struct Thread *driverThread;
-#if !defined(CTR_NATIVE)
-	int mapCallStackPad0;
-	int mapCallStackPad1;
-#endif
 	int kartState;
 	register u8 heldItemID CTR_PSX_REGISTER("$3");
-	u8 hasJuicedWumpa;
 	u16 driverTimerNegativeFinal;
 	int approxTrig;
 	int approximateSpeed;
@@ -138,11 +129,12 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	register int tireSpeedRaw CTR_PSX_REGISTER("$3");
 	register int tireApproximateSpeed CTR_PSX_REGISTER("$24");
 	int steerStrength;
+	int steeringInput;
 	register u32 buttonsTapped CTR_PSX_REGISTER("$4");
 	int timerHazard;
 	int airborneTimer;
 	register int trigForce CTR_PSX_REGISTER("$2");
-	u16 clockReceiveRaw;
+	s32 clockReceiveRaw;
 	register int clockWaddleTimer CTR_PSX_REGISTER("$6");
 	register u32 actionsFlagSetCopy CTR_PSX_REGISTER("$18");
 	register int targetBaseSpeed CTR_PSX_REGISTER("$23");
@@ -152,11 +144,6 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 
 	int msPerFrameNeg;
 	int msPerFrame;
-#if !defined(CTR_NATIVE)
-	int distanceSpeed;
-	int distanceDriven;
-	int distanceScaled;
-#endif
 	register int reservesTimer CTR_PSX_REGISTER("$3");
 	register int turboTimer CTR_PSX_REGISTER("$4");
 	register int audioTimer CTR_PSX_REGISTER("$5");
@@ -173,10 +160,10 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	register int superEngineTimer CTR_PSX_REGISTER("$14");
 	register int jumpTenBuffer CTR_PSX_REGISTER("$18");
 	register int rainCloudEffect CTR_PSX_REGISTER("$20");
-	u32 itemSound;
 	register u32 actionsFlagSetNext CTR_PSX_REGISTER("$18");
 	register u32 buttonsHeld CTR_PSX_REGISTER("$5");
-	register int stickRY CTR_PSX_REGISTER("$21");
+	int stickRY;
+	int gasStickLY;
 	int scratchValue;
 	struct Shield *shield;
 	struct TrackerWeapon *bomb;
@@ -196,19 +183,7 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 		// set racer's timer to the time on the clock
 		driver->timeElapsedInRace = GAME_TRACKER->elapsedEventTime;
 	}
-#if !defined(CTR_NATIVE)
-	// NOTE(aalhendi): Keep the thread live at retail's first scheduling
-	// boundary so GCC saves s5 before assigning the driver to s1.
-	__asm__("" : "+r"(driverThread));
-#endif
 	CTR_PSX_KEEP_VALUE(driver);
-#if !defined(CTR_NATIVE)
-	// NOTE(aalhendi): The matching call below writes its fifth argument
-	// explicitly. Preserve the two-word frame alignment GCC would remove.
-	CTR_PSX_OBSERVE_MEMORY(mapCallStackPad0);
-	CTR_PSX_OBSERVE_MEMORY(mapCallStackPad1);
-#endif
-
 
 	// === Count Timers ===
 
@@ -219,16 +194,8 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 
 	if ((GAME_TRACKER->elapsedEventTime < 10 * MINUTE) && ((driver->actionsFlagSet & ACTION_RACE_TIMER_FROZEN) == 0))
 	{
-#if defined(CTR_NATIVE)
 		driver->distanceDriven =
 		    CTR_MipsAddLo(driver->distanceDriven, CTR_MipsSra(CTR_MipsMulLo(driver->speedApprox, msPerFrame), VEH_PHYS_PROC_DISTANCE_SPEED_SHIFT));
-#else
-		distanceSpeed = driver->speedApprox;
-		__asm__("mult %0,%1" : : "r"(distanceSpeed), "r"(msPerFrame));
-		distanceDriven = driver->distanceDriven;
-		__asm__("mflo $24\n\tsra %0,$24,8" : "=r"(distanceScaled));
-		driver->distanceDriven = CTR_MipsAddLo(distanceDriven, distanceScaled);
-#endif
 	}
 
 	reservesTimer = driver->reserves;
@@ -255,7 +222,7 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 		{
 			reservesTimer = 0;
 		}
-		driver->reserves = (s16)reservesTimer;
+		VehFire_SetReserves(driver, reservesTimer);
 		driver->timeSpentUsingReserves = CTR_MipsSubLo(driver->timeSpentUsingReserves, msPerFrameNeg);
 	}
 	if (turboTimer > 0)
@@ -355,7 +322,7 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	// If Super Engine Cheat is not enabled
 	if ((GAME_TRACKER->gameMode2 & CHEAT_ENGINE) == 0)
 	{
-		if (superEngineTimer > 0)
+		if (superEngineTimer > 0 && !Chaos_IsTimeStopped())
 		{
 			superEngineTimer = CTR_MipsAddLo(superEngineTimer, msPerFrameNeg);
 			if (superEngineTimer < 0)
@@ -366,14 +333,14 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 		}
 	}
 
-	if (clockTimer > 0)
+	if (clockTimer > 0 && !Chaos_IsTimeStopped())
 	{
 		clockTimer = CTR_MipsAddLo(clockTimer, msPerFrameNeg);
 		if (clockTimer < 0)
 		{
 			clockTimer = 0;
 		}
-		driver->clockReceive = (s16)clockTimer;
+		driver->clockReceive = clockTimer;
 	}
 	if (accelTapTimer > 0)
 	{
@@ -461,19 +428,15 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 		{
 			goto speedIsLow;
 		}
-		clockReceiveRaw = (u16)driver->clockReceive;
+		clockReceiveRaw = driver->clockReceive;
 		scratchValue = normalVecIndex;
 		if (normalVecIndex < 0)
 		{
 			scratchValue = CTR_MipsNegLo(scratchValue);
 		}
 
-#if defined(CTR_NATIVE)
-		normalVecIndex = (s16)clockReceiveRaw;
+		normalVecIndex = clockReceiveRaw;
 		clockWaddleTimer = CTR_MipsSra(normalVecIndex, VEH_PHYS_PROC_CLOCK_WADDLE_TIMER_SHIFT);
-#else
-		__asm__("sll %2,%2,16\n\tsra %0,%2,16\n\tsra %1,%2,22" : "=r"(normalVecIndex), "=r"(clockWaddleTimer), "+r"(clockReceiveRaw));
-#endif
 		if (clockWaddleTimer > VEH_PHYS_PROC_CLOCK_WADDLE_TIMER_MAX)
 		{
 			clockWaddleTimer = VEH_PHYS_PROC_CLOCK_WADDLE_TIMER_MAX;
@@ -494,16 +457,9 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 
 		trigForce = CTR_MipsSra(approxTrig, VEH_PHYS_PROC_CLOCK_WADDLE_TRIG_FORCE_SHIFT);
 		CTR_PSX_KEEP_VALUE(trigForce);
-#if defined(CTR_NATIVE)
 		clockWaddleTimer = CTR_MipsAddLo(clockWaddleTimer, trigForce);
 		approximateSpeedRaw = approximateSpeed;
 		normalVecIndex = CTR_MipsSra(approximateSpeedRaw, VEH_PHYS_PROC_CLOCK_WADDLE_SPEED_SHIFT);
-#else
-		__asm__ volatile("lw %0,32($sp)\n\taddu %1,%1,%3\n\tsra %2,%0,8"
-		                 : "=r"(approximateSpeedRaw), "+r"(clockWaddleTimer), "=r"(normalVecIndex)
-		                 : "r"(trigForce)
-		                 : "memory");
-#endif
 		if (normalVecIndex > VEH_PHYS_PROC_CLOCK_WADDLE_SPEED_MAX)
 		{
 			normalVecIndex = VEH_PHYS_PROC_CLOCK_WADDLE_SPEED_MAX;
@@ -548,11 +504,7 @@ void VehPhysProc_Driving_PhysLinear(struct Thread *thread, struct Driver *driver
 	goto hazardDone;
 
 applyNormalHazard:
-#if defined(CTR_NATIVE)
 	approximateSpeedRaw = approximateSpeed;
-#else
-	__asm__ volatile("lw %0,32($sp)" : "=r"(approximateSpeedRaw) : : "memory");
-#endif
 	timerHazard = driver->hazardTimer;
 	trigForce = approximateSpeedRaw < (VEH_PHYS_PROC_HAZARD_MOVING_SPEED_MIN + 1);
 	CTR_PSX_KEEP_VALUE(trigForce);
@@ -591,19 +543,7 @@ hazardDone:
 		// Select a random weapon for driver.
 		VehPhysGeneral_SetHeldItem(driver);
 
-		itemSound = VEH_PHYS_PROC_ITEM_ROLL_NORMAL_FX;
-		if (driver->numWumpas >= DRIVER_WUMPA_JUICED_COUNT)
-		{
-			// Juiced wumpa count uses the alternate "ka-ching" sound.
-			itemSound = VEH_PHYS_PROC_ITEM_ROLL_JUICED_FX;
-			hasJuicedWumpa = true;
-		}
-		else
-		{
-			hasJuicedWumpa = false;
-		}
-
-		OtherFX_Play(itemSound, hasJuicedWumpa);
+		VehPhysProc_PlayItemAcquireSound(driver);
 	}
 itemRollDone:
 	CTR_PSX_KEEP_VALUE(normalVecIndex);
@@ -619,17 +559,7 @@ itemRollDone:
 		// if Item is about to be gone and Number of Items = 0
 		if ((normalVecIndex == 1) && (driver->numHeldItems == 0))
 		{
-			if (
-			    // multiplayer game, not battle, weapon was 3 missiles
-			    (2 < GAME_TRACKER->numPlyrCurrGame) && ((GAME_TRACKER->gameMode1 & BATTLE_MODE) == 0) && (driver->heldItemID == HELD_ITEM_MISSILE_3X) &&
-			    (GAME_TRACKER->numPlayersWith3Missiles > 0))
-			{
-				// keep count
-				GAME_TRACKER->numPlayersWith3Missiles--;
-			}
-
-			// take away weapon
-			driver->heldItemID = HELD_ITEM_NONE;
+			VehPhysProc_RemoveHeldItem(driver);
 		}
 
 		driver->noItemTimer = (s16)CTR_MipsSubLo(normalVecIndex, 1);
@@ -648,7 +578,7 @@ itemRollDone:
 	// If invisible, without Permanent Invisibility cheat,
 	// dont remove invisibleTimer check, or an invalid
 	// instFlagsBackup overwrites instFlags
-	if ((driver->invisibleTimer != 0) && ((GAME_TRACKER->gameMode2 & CHEAT_INVISIBLE) == 0))
+	if ((driver->invisibleTimer != 0) && ((GAME_TRACKER->gameMode2 & CHEAT_INVISIBLE) == 0) && !Chaos_IsTimeStopped())
 	{
 		driver->invisibleTimer = CTR_MipsSubLo(driver->invisibleTimer, GAME_TRACKER->elapsedTimeMS);
 
@@ -768,20 +698,20 @@ itemRollDone:
 
 
 	// pointer to gamepad input of current player (driver)
-	ptrgamepad = &g_gamepadsPtr->gamepad[(u32)driver->driverID];
+	struct GamepadBuffer drivingPad = GAMEPADS->gamepad[(u32)driver->driverID];
+	Chaos_ApplyInputRules(driver, &drivingPad);
+	ptrgamepad = &drivingPad;
 
-	// no hold
 	buttonsHeld = 0;
+	buttonsTapped = 0;
+	stickRY = VEH_PHYS_PROC_STICK_CENTER;
+	gasStickLY = VEH_PHYS_PROC_STICK_CENTER;
 	if ((GAME_TRACKER->gameMode1 & END_OF_RACE) == 0)
 	{
 		buttonsHeld = ptrgamepad->buttonsHeldCurrFrame;
-	}
-
-	// no tap
-	buttonsTapped = 0;
-	if ((GAME_TRACKER->gameMode1 & END_OF_RACE) == 0)
-	{
 		buttonsTapped = ptrgamepad->buttonsTapped;
+		stickRY = ptrgamepad->stickRY;
+		gasStickLY = ptrgamepad->stickLY;
 	}
 
 	approximateSpeedRaw = buttonsHeld & BTN_CROSS_one;
@@ -858,7 +788,7 @@ itemRollDone:
 		{
 			goto CheckItemRollTimer;
 		}
-		if (driver->clockReceive != 0)
+	    if (driver->clockReceive != 0  && !g_config.allowWeaponsDuringClock)
 		{
 			goto CheckItemRollTimer;
 		}
@@ -906,71 +836,24 @@ CheckJumpButtons:
 	normalVecIndex = buttonsTapped & VEH_PHYS_PROC_JUMP_BUTTON_MASK;
 
 CheckJumpButtonsReady:
-	if ((normalVecIndex != 0) && (driver->kartState != KS_DRIFTING))
-	{
-		// if L1 and R1 were tapped at once, prefer R1
-		if (normalVecIndex == VEH_PHYS_PROC_JUMP_BUTTON_MASK)
-		{
-			driver->buttonUsedToStartDrift = VEH_PHYS_PROC_DEFAULT_DRIFT_BUTTON;
-		}
-		else
-		{
-			driver->buttonUsedToStartDrift = normalVecIndex;
-		}
-
-		if (rainCloudEffect != RAIN_CLOUD_EFFECT_JUMP_LOCKOUT)
-		{
-			driver->jump_TenBuffer = VEH_PHYS_PROC_JUMP_BUFFER_FRAMES;
-			goto SetJumpButtonHeld;
-		}
-		goto CheckJumpDone;
-	}
-
-	if (((buttonsHeld & VEH_PHYS_PROC_JUMP_BUTTON_MASK) != 0) && (rainCloudEffect != RAIN_CLOUD_EFFECT_JUMP_LOCKOUT))
-	{
-		if ((actionsFlagSetCopy & ACTION_JUMP_BUTTON_HELD) == 0)
-		{
-			// 10 frame jump buffer
-			driver->jump_TenBuffer = VEH_PHYS_PROC_JUMP_BUFFER_FRAMES;
-		}
-		goto SetJumpButtonHeld;
-	}
-	goto ClearJumpButtonHeld;
-
-SetJumpButtonHeld:
-	actionsFlagSetCopy |= ACTION_JUMP_BUTTON_HELD;
-	goto CheckJumpDone;
-
-ClearJumpButtonHeld:
-	actionsFlagSetCopy &= ~ACTION_JUMP_BUTTON_HELD;
-	if (driver->jump_TenBuffer > 0)
-	{
-		driver->jump_TenBuffer = 0;
-	}
-
-CheckJumpDone:
+	actionsFlagSetCopy = VehPhysProc_JumpInput(driver, (u32)normalVecIndex, buttonsHeld, rainCloudEffect, actionsFlagSetCopy);
+	steeringInput = ptrgamepad->stickLX;
+	// Apply after input resolution, before jump and steering consumers use the result.
+	actionsFlagSetCopy = Chaos_ApplyDriver(driver, actionsFlagSetCopy);
 	CTR_PSX_OBSERVE_VALUE(buttonsHeld);
 	CTR_PSX_LOAD_WORD(approximateSpeedRaw, square);
-	if (
+	const bool brakingOffTurboPad =
 	    // If you are holding Square
 	    (approximateSpeedRaw != 0) &&
 
 	    // if you're not on any turbo pad
-	    ((driver->stepFlagSet & COLL_STEP_TRIGGER_TURBO_PAD_MASK) == 0))
+	    ((driver->stepFlagSet & COLL_STEP_TRIGGER_TURBO_PAD_MASK) == 0);
+	if (brakingOffTurboPad)
 	{
 		// Set Reserves to zero
-		driver->reserves = 0;
+		VehFire_SetReserves(driver, 0);
 	}
-
-	// assume normal gas pedal
-	stickRY = VEH_PHYS_PROC_STICK_CENTER;
-
-	// If you're not in End-Of-Race menu
-	if ((GAME_TRACKER->gameMode1 & END_OF_RACE) == 0)
-	{
-		// gamepadBuffer -> stickRY (for gas or reverse)
-		stickRY = (int)ptrgamepad->stickRY;
-	}
+	Chaos_UpdateBrakeReserves(driver, brakingOffTurboPad);
 
 	if (
 	    // If Reserves are not zero
@@ -986,9 +869,6 @@ CheckJumpDone:
 			register int gasCenterArg CTR_PSX_REGISTER("$5");
 			register struct RacingWheelData *gasWheelArg CTR_PSX_REGISTER("$6");
 
-#if !defined(CTR_NATIVE)
-			__asm__("" : "=r"(approximateSpeedRaw) : "0"(approximateSpeedRaw));
-#endif
 			gasStickArg = stickRY;
 			gasCenterArg = VEH_PHYS_PROC_STICK_CENTER;
 			gasWheelArg = NULL;
@@ -1035,16 +915,7 @@ CheckJumpDone:
 
 	{
 		register int gasTargetSpeed CTR_PSX_REGISTER("$19");
-		register int gasStickLY CTR_PSX_REGISTER("$20");
 		register int gasScratchValue CTR_PSX_REGISTER("$16");
-
-		gasStickLY = VEH_PHYS_PROC_STICK_CENTER;
-
-		// If you're not in End-Of-Race menu
-		if ((GAME_TRACKER->gameMode1 & END_OF_RACE) == 0)
-		{
-			gasStickLY = ptrgamepad->stickLY;
-		}
 
 		if (((s8)driver->simpTurnState < 0) || (actionsFlagSetCopy &= ~ACTION_REVERSE_STEER_LEFT, (s8)driver->simpTurnState < 1))
 		{
@@ -1077,11 +948,7 @@ CheckJumpDone:
 			goto gasNoBrake;
 		}
 
-#if defined(CTR_NATIVE)
 		gasScratchValue = VehPhysJoystick_ReturnToRest(gasStickLY, VEH_PHYS_PROC_STICK_CENTER, NULL);
-#else
-		gasScratchValue = VehPhysJoystick_ReturnToRest(gasStickLY, VEH_PHYS_PROC_STICK_CENTER, (struct RacingWheelData *)gasTargetSpeed);
-#endif
 		if (gasScratchValue >= VEH_PHYS_PROC_REVERSE_STICK_THRESHOLD)
 		{
 			goto gasBrakeReverse;
@@ -1207,11 +1074,7 @@ CheckJumpDone:
 	gasReverseFromNeutral:
 		tireSpeedRaw = driver->const_BackwardSpeed;
 		CTR_PSX_OBSERVE_VALUE(tireSpeedRaw);
-#if defined(CTR_NATIVE)
 		trigForce = ACTION_REVERSING_ENGINE;
-#else
-		__asm__ volatile("lui %0,0x2" : "=r"(trigForce));
-#endif
 		actionsFlagSetCopy |= (u32)trigForce;
 		gasTargetSpeed = CTR_MipsNegLo(tireSpeedRaw);
 		goto gasClearSteerFlags;
@@ -1371,17 +1234,9 @@ CheckJumpDone:
 				// Base Speed = 0xB4 (at Cove water) * Base Speed >> 8
 				tireSpeedRaw = CTR_MipsMulLo(gasScratchValue, gasTargetSpeed);
 				CTR_PSX_OBSERVE_VALUE(tireSpeedRaw);
-#if defined(CTR_NATIVE)
 				gasTargetSpeed = CTR_MipsSra(tireSpeedRaw, VEH_PHYS_PROC_TERRAIN_SPEED_SHIFT);
 				approxTrig = CTR_MipsMulLo(gasScratchValue, targetBaseSpeed);
 				targetBaseSpeed = CTR_MipsSra(approxTrig, VEH_PHYS_PROC_TERRAIN_SPEED_SHIFT);
-#else
-				__asm__ volatile("nop\n\tnop\n\tmult %0,%1" : : "r"(gasScratchValue), "r"(targetBaseSpeed));
-				gasTargetSpeed = CTR_MipsSra(tireSpeedRaw, VEH_PHYS_PROC_TERRAIN_SPEED_SHIFT);
-				__asm__ volatile("mflo %0" : "=r"(trigForce));
-				CTR_PSX_OBSERVE_VALUE(trigForce);
-				targetBaseSpeed = CTR_MipsSra(trigForce, VEH_PHYS_PROC_TERRAIN_SPEED_SHIFT);
-#endif
 			}
 		}
 		driver->terrainScaledBaseSpeed = (s16)targetBaseSpeed;
@@ -1398,28 +1253,12 @@ CheckJumpDone:
 		if ((GAME_TRACKER->gameMode1 & END_OF_RACE) == 0)
 		{
 			// gamepadBuffer -> stickLX
-			gasScratchValue = (int)ptrgamepad->stickLX;
+			gasScratchValue = steeringInput;
 		}
 
 		// default steer strength from class stats
-#if defined(CTR_NATIVE)
 		steerStrength = CTR_MipsAddLo(driver->const_TurnRate,
 		                              CTR_MipsSll((s8)driver->turnConst, VEH_PHYS_PROC_STEER_TURN_CONST_SHIFT) / VEH_PHYS_PROC_STEER_TURN_CONST_DIVISOR);
-#else
-		tireSpeedRaw = 0x66666667;
-		trigForce = CTR_MipsSll((s8)driver->turnConst, VEH_PHYS_PROC_STEER_TURN_CONST_SHIFT);
-		__asm__("mult %0,%1" : : "r"(trigForce), "r"(tireSpeedRaw));
-		buttonsTapped = driver->const_TurnRate;
-		CTR_PSX_OBSERVE_VALUE(buttonsTapped);
-		trigForce = CTR_MipsSra(trigForce, 31);
-		__asm__("mfhi %0" : "=r"(approximateSpeedRaw) : "r"(trigForce));
-		CTR_PSX_OBSERVE_VALUE(approximateSpeedRaw);
-		tireSpeedRaw = CTR_MipsSra(approximateSpeedRaw, 1);
-		CTR_PSX_OBSERVE_VALUE(tireSpeedRaw);
-		tireSpeedRaw = CTR_MipsSubLo(tireSpeedRaw, trigForce);
-		CTR_PSX_OBSERVE_VALUE(tireSpeedRaw);
-		steerStrength = CTR_MipsAddLo((int)buttonsTapped, tireSpeedRaw);
-#endif
 
 		// if mashing X button
 		if (driver->accelTapCount < DRIVER_ACCEL_TAP_STEER_COUNT)
@@ -1470,14 +1309,7 @@ CheckJumpDone:
 
 			// absolute value driver speed
 			driverSpeedCopy = driver->speed;
-#if defined(CTR_NATIVE)
 			mapOutputMin = VEH_PHYS_PROC_STEER_BRAKE_STRENGTH;
-#else
-			// NOTE(aalhendi): Retail prepares the last two MapToRange arguments before
-			// the speed sign branch instead of in the call delay slot.
-			__asm__ volatile("li %0,%1" : "=r"(mapOutputMin) : "i"(VEH_PHYS_PROC_STEER_BRAKE_STRENGTH));
-			__asm__ volatile("sw %0,16($sp)" : : "r"(steerStrength) : "memory");
-#endif
 			if (driverSpeedCopy < 0)
 			{
 				driverSpeedCopy = CTR_MipsNegLo(driverSpeedCopy);
@@ -1638,6 +1470,8 @@ void VehPhysProc_Driving_Audio(struct Thread *t, struct Driver *d)
 void VehPhysProc_Driving_Update(struct Thread *t, struct Driver *d)
 {
 	u8 turnRate;
+	struct GamepadBuffer drivingPad = GAMEPADS->gamepad[d->driverID];
+	Chaos_ApplyInputRules(d, &drivingPad);
 
 	// if racer touched the ground in this frame
 	if ((d->actionsFlagSet & ACTION_STARTED_TOUCH_GROUND) != 0)
@@ -1661,7 +1495,7 @@ void VehPhysProc_Driving_Update(struct Thread *t, struct Driver *d)
 		if (((((turnRate + turnConstTerm) >> VEH_PHYS_PROC_HALF_SPEED_SHIFT) < simpTurnState) &&
 
 		     // player has jump buttons held
-		     ((g_gamepadsPtr->gamepad[d->driverID].buttonsHeldCurrFrame) & d->buttonUsedToStartDrift) != 0) &&
+		     (drivingPad.buttonsHeldCurrFrame & d->buttonUsedToStartDrift) != 0) &&
 
 		    // player is not in accel prevention or braking and
 		    ((d->actionsFlagSet & ACTION_ACCEL_PREVENTION) == 0) && ((d->const_Speed_ClassStat >> 1) <= d->speedApprox))
@@ -1698,9 +1532,15 @@ void VehPhysProc_Driving_Update(struct Thread *t, struct Driver *d)
 }
 
 
+#include "VehPhysProc_TakeControl.c"
+
 void VehPhysProc_Driving_Init(struct Thread *t, struct Driver *d)
 {
-	(void)t;
+	if (Chaos_IsWaitingForStart(d))
+	{
+		VehStuckProc_RevEngine_Init(t, d);
+		return;
+	}
 
 	if (((u32)(GAME_TRACKER->levelID - GEM_STONE_VALLEY) >= 5) || LOAD_IsOpen_AdvHub())
 	{
@@ -1891,9 +1731,7 @@ void VehPhysProc_PowerSlide_PhysAngular(struct Thread *th, struct Driver *driver
 	register int driftMapEnd CTR_PSX_REGISTER("$7");
 	register int driftTurnBase CTR_PSX_REGISTER("$8");
 	register int driftAngleScale CTR_PSX_REGISTER("$2");
-#if defined(CTR_NATIVE)
 	s64 driftTurnProduct;
-#endif
 	int numFramesDriftingAbs;
 	int turnWobbleAngleAbs;
 	int turnWobbleAngleCurrent;
@@ -2162,11 +2000,7 @@ driftFrameDone:
 	driftTurnScaled = CTR_MipsSll((s8)driver->turnConst, VEH_PHYS_PROC_DRIFT_TURN_CONST_SHIFT);
 	CTR_PSX_KEEP_VALUE_RELAXED(driftTurnScaled);
 	driftTurnMagic = 0x66666667;
-#if defined(CTR_NATIVE)
 	driftTurnProduct = (s64)driftTurnScaled * driftTurnMagic;
-#else
-	__asm__("mult %0,%1" : : "r"(driftTurnScaled), "r"(driftTurnMagic));
-#endif
 	driftTurnInputAbs = driftTurnInput;
 	if (driftTurnInput < 0)
 	{
@@ -2181,16 +2015,7 @@ driftFrameDone:
 	driftAngleScale = (int)driver->const_DriftTurnAngleScale;
 	CTR_PSX_KEEP_VALUE_RELAXED(driftAngleScale);
 	driftTurnScaled = CTR_MipsSra(driftTurnScaled, 31);
-#if !defined(CTR_NATIVE)
-	__asm__ volatile("sw %0,16($sp)" : : "r"(driftAngleScale) : "memory");
-#endif
-#if defined(CTR_NATIVE)
 	driftTurnQuotient = CTR_MipsSra((s32)(driftTurnProduct >> 32), 1);
-#else
-	__asm__("mfhi $9\n\t"
-	        "sra %0,$9,1"
-	        : "=r"(driftTurnQuotient));
-#endif
 	driftTurnQuotient = CTR_MipsSubLo(driftTurnQuotient, driftTurnScaled);
 	driftTurnAngleBase = VEH_MAP_TO_RANGE_STAGED_FIFTH(driftTurnInputAbs, driftMapZero, CTR_MipsAddLo(driftTurnBase, driftTurnQuotient), driftMapEnd, driftAngleScale);
 	if (driftTurnInput < 0)
@@ -2387,9 +2212,6 @@ driftFrameDone:
 	{
 		register int axisKick CTR_PSX_REGISTER("$16");
 		register int axisKickRate CTR_PSX_REGISTER("$3");
-#if !defined(CTR_NATIVE)
-		register int axisKickElapsed CTR_PSX_REGISTER("$2");
-#endif
 		register int axisKickProduct CTR_PSX_REGISTER("$9");
 		register int turnAngleForKick CTR_PSX_REGISTER("$2");
 
@@ -2403,27 +2225,13 @@ driftFrameDone:
 		}
 
 		axisKickRate = (u8)driver->const_DriftBoostAxisKickRate;
-#if defined(CTR_NATIVE)
 		axisKickProduct = CTR_MipsMulLo(axisKickRate, GAME_TRACKER->elapsedTimeMS);
-#else
-		axisKickElapsed = GAME_TRACKER->elapsedTimeMS;
-		__asm__("mult %0,%1" : : "r"(axisKickRate), "r"(axisKickElapsed));
-#endif
 		turnAngleForKick = driver->turnAngleCurr;
-#if !defined(CTR_NATIVE)
-		__asm__ volatile("mflo $9");
-		__asm__(".word 0x04410002\n\t"
-		        "sra %0,$9,5\n\t"
-		        "negu %0,%0"
-		        : "=r"(axisKick)
-		        : "r"(turnAngleForKick));
-#else
 		axisKick = CTR_MipsSra(axisKickProduct, VEH_PHYS_PROC_DRIFT_MS_SCALE_SHIFT);
 		if (turnAngleForKick < 0)
 		{
 			axisKick = CTR_MipsNegLo(axisKick);
 		}
-#endif
 		CTR_PSX_KEEP_VALUE(axisKick);
 
 		driver->axisRotationX = (s16)ANG_MODULO_TWO_PI(CTR_MipsAddLo((u16)driver->axisRotationX, axisKick));
@@ -2472,8 +2280,14 @@ void VehPhysProc_PowerSlide_Finalize(struct Driver *d)
 
 void VehPhysProc_PowerSlide_Update(struct Thread *t, struct Driver *d)
 {
+	struct GamepadBuffer drivingPad = GAMEPADS->gamepad[d->driverID];
+	Chaos_ApplyInputRules(d, &drivingPad);
 	// If you press L1 or R1, attempt to convert the drift meter to reserves.
-	if ((g_gamepadsPtr->gamepad[d->driverID].buttonsTapped & VEH_PHYS_PROC_JUMP_BUTTON_MASK) != 0)
+	if (Chaos_ChargeDrift(d))
+	{
+		// The charge replaces the meter and its timed button press.
+	}
+	else if ((drivingPad.buttonsTapped & VEH_PHYS_PROC_JUMP_BUTTON_MASK) != 0)
 	{
 		int meterLeft = d->turbo_MeterRoomLeft;
 
@@ -2561,12 +2375,13 @@ void VehPhysProc_PowerSlide_Update(struct Thread *t, struct Driver *d)
 		       ((d->actionsFlagSet & (ACTION_DRIVING_AGAINST_WALL | ACTION_ACCEL_PREVENTION | ACTION_BRAKE_WITH_ACCEL)) != 0)) ||
 
 		      // If the gamepad input is...
-		      ((g_gamepadsPtr->gamepad[d->driverID].buttonsHeldCurrFrame &
+		      ((drivingPad.buttonsHeldCurrFrame &
 
 		        // does not include the jump button that you used to start drifting
 		        d->buttonUsedToStartDrift) == 0))))
 		{
 			// Stop drifting, just drive
+			Chaos_ReleaseDrift(d, drivingPad.buttonsHeldCurrFrame);
 			VehPhysProc_PowerSlide_Finalize(d);
 			VehPhysProc_Driving_Init(t, d);
 		}
@@ -2690,6 +2505,11 @@ void VehPhysProc_SlamWall_Animate(struct Thread *t, struct Driver *d)
 
 	animFrame = inst->animFrame;
 	numFrames = VehFrameInst_GetNumAnimFrames(inst, inst->animIndex);
+	if (numFrames <= 0)
+	{
+		// Static models still run the wall-impact transform and must finish it.
+		numFrames = VEH_BAKED_GTE_NUM_ENTRIES(BAKED_GTE_MATRIX_CRASH_FALL);
+	}
 
 	if (animFrame < (numFrames - 1))
 	{
@@ -2697,13 +2517,10 @@ void VehPhysProc_SlamWall_Animate(struct Thread *t, struct Driver *d)
 	}
 
 	numFrames = VehFrameInst_GetNumAnimFrames(inst, 0);
-	if (numFrames > 0)
-	{
-		inst->animIndex = 0;
-		inst->animFrame = VehFrameInst_GetStartFrame(0, numFrames);
-		d->matrixArray = BAKED_GTE_MATRIX_NONE;
-		d->matrixIndex = 0;
-	}
+	inst->animIndex = 0;
+	inst->animFrame = VehFrameInst_GetStartFrame(0, numFrames);
+	d->matrixArray = BAKED_GTE_MATRIX_NONE;
+	d->matrixIndex = 0;
 
 	d->funcPtrs[DRIVER_FUNC_INIT] = VehPhysProc_Driving_Init;
 }
@@ -2732,7 +2549,7 @@ void VehPhysProc_SlamWall_Init(struct Thread *t, struct Driver *d)
 	d->velocity.y = 0;
 	d->velocity.z = 0;
 	d->speedometerNeedleValue = 0;
-	d->reserves = 0;
+	VehFire_SetReserves(d, 0);
 	d->turbo_outsideTimer = 0;
 	d->VehFire_AudioCooldown = 0;
 	d->Screen_OffsetY = 0;
@@ -2744,8 +2561,8 @@ void VehPhysProc_SlamWall_Init(struct Thread *t, struct Driver *d)
 	d->fireSpeed = 0;
 
 	// NOTE(aalhendi): Retail only writes X/Y scale here.
-	inst->scale.y = VEH_PHYS_PROC_CRASH_SCALE_XY;
-	inst->scale.x = VEH_PHYS_PROC_CRASH_SCALE_XY;
+	inst->scale.y = (s16)VehPhysForce_ScaleValue(d, VEH_PHYS_PROC_CRASH_SCALE_XY);
+	inst->scale.x = (s16)VehPhysForce_ScaleValue(d, VEH_PHYS_PROC_CRASH_SCALE_XY);
 
 	d->funcPtrs[DRIVER_FUNC_UPDATE] = VehPhysProc_SlamWall_Update;
 	d->funcPtrs[DRIVER_FUNC_INIT] = NULL;
@@ -2870,7 +2687,7 @@ void VehPhysProc_SpinFirst_Init(struct Thread *t, struct Driver *d)
 		RB_Player_ModifyWumpa(d, -1);
 	}
 
-	Voiceline_RequestPlay(VEH_PHYS_PROC_SPIN_VOICELINE_ID, g_characterIDs[d->driverID], VEH_PHYS_PROC_SPIN_VOICELINE_PRIORITY);
+	Voiceline_RequestPlayOwned(VEH_PHYS_PROC_SPIN_VOICELINE_ID, GAME_CHARACTER_IDS[d->driverID], VEH_PHYS_PROC_SPIN_VOICELINE_PRIORITY, d);
 
 	// if spinning left
 	d->KartStates.Spinning.spinDir = 1;

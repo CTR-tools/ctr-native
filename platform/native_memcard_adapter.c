@@ -3,21 +3,104 @@
 
 static u8 s_memcardNativeInfoSeen[2];
 
-static u8 *MEMCARD_NativePrepareIcon(char *iconHeader, int fileSize, u32 saveFlags)
+// Keep the retail payload and its checksum unchanged. Native identities travel
+// in the same SLOTS file, so card cloning and replay isolation include them too.
+// Version 1 holds the Adventure identities; version 2 adds the records' identities.
+enum
 {
-	u8 *icon = (u8 *)&memcardIcon_PsyqHand[0];
+	MEMCARD_CHARACTER_TAG_VERSION_BYTE = 7,
+	MEMCARD_CHARACTER_TRAILER_ADVENTURE = 1,
+	MEMCARD_CHARACTER_TRAILER_RECORDS = 2,
+};
 
-	memcardIconSize = 0x100;
+struct NativeMemcardCharacterTrailer
+{
+	u8 tag[8];
+	struct CustomCharacterAdventureSelection slots[MEMCARD_ADV_PROFILE_COUNT];
+	u8 records[sizeof(((struct sData *)0)->customRecordIdentitiesSaved)];
+	u8 checksum[MEMCARD_FILE_CHECKSUM_SIZE];
+};
 
-	if (((saveFlags & MEMCARD_SAVE_FORCE_BACKUP_COPY) == 0) && (((memcardIconSize + fileSize * 2 + 0x1fff) >> 13) >= 2))
+struct NativeMemcardCharacterTrailerV1
+{
+	u8 tag[8];
+	struct CustomCharacterAdventureSelection slots[MEMCARD_ADV_PROFILE_COUNT];
+	u8 checksum[MEMCARD_FILE_CHECKSUM_SIZE];
+};
+
+CTR_STATIC_ASSERT(sizeof(struct NativeMemcardCharacterTrailer) ==
+                  8 + sizeof(((struct sData *)0)->customCharacterAdventureSaved) +
+                  sizeof(((struct sData *)0)->customRecordIdentitiesSaved) + MEMCARD_FILE_CHECKSUM_SIZE);
+CTR_STATIC_ASSERT(sizeof(struct NativeMemcardCharacterTrailerV1) ==
+                  8 + sizeof(((struct sData *)0)->customCharacterAdventureSaved) + MEMCARD_FILE_CHECKSUM_SIZE);
+
+static const u8 s_memcardCharacterTag[8] = {'C', 'T', 'R', 'C', 'H', 'A', 'R', MEMCARD_CHARACTER_TRAILER_RECORDS};
+
+// Reads one trailer version; false when it is absent, damaged or another version.
+static bool MEMCARD_NativeReadTrailer(const char *name, int dataOffset, u8 *trailer, int size, u8 version)
+{
+	if (NativeMemcard_ReadSaveData(name, trailer, size, dataOffset) != NATIVE_MEMCARD_OK ||
+	    memcmp(trailer, s_memcardCharacterTag, MEMCARD_CHARACTER_TAG_VERSION_BYTE) != 0 ||
+	    trailer[MEMCARD_CHARACTER_TAG_VERSION_BYTE] != version)
 	{
-		icon[3] = (memcardIconSize + fileSize + 0x1fff) >> 13;
-		memcardStatusFlags |= MEMCARD_STATUS_NO_BACKUP_COPY;
+		return false;
+	}
+	u32 crc = 0;
+	for (int byte = 0; byte < size; byte++) { crc = MEMCARD_CRC16(crc, trailer[byte]); }
+	return crc == 0;
+}
+
+static bool MEMCARD_NativeValidAdventure(const struct CustomCharacterAdventureSelection *slots)
+{
+	for (int slot = 0; slot < MEMCARD_ADV_PROFILE_COUNT; slot++)
+	{
+		for (int player = 0; player < (int)len(slots[slot].identity); player++)
+		{
+			if (memchr(slots[slot].identity[player], '\0', sizeof(slots[slot].identity[player])) == NULL) { return false; }
+		}
+	}
+	return true;
+}
+
+static void MEMCARD_NativeLoadCharacters(const char *name, int dataOffset)
+{
+	struct NativeMemcardCharacterTrailer trailer;
+	struct NativeMemcardCharacterTrailerV1 legacy;
+	memset(sdata->customCharacterAdventureSaved, 0, sizeof(sdata->customCharacterAdventureSaved));
+	memset(sdata->customRecordIdentitiesSaved, 0, sizeof(sdata->customRecordIdentitiesSaved));
+	if (MEMCARD_NativeReadTrailer(name, dataOffset, (u8 *)&trailer, sizeof(trailer), MEMCARD_CHARACTER_TRAILER_RECORDS))
+	{
+		if (!MEMCARD_NativeValidAdventure(trailer.slots)) { return; }
+		memcpy(sdata->customCharacterAdventureSaved, trailer.slots, sizeof(trailer.slots));
+		memcpy(sdata->customRecordIdentitiesSaved, trailer.records, sizeof(trailer.records));
+	}
+	else if (MEMCARD_NativeReadTrailer(name, dataOffset, (u8 *)&legacy, sizeof(legacy), MEMCARD_CHARACTER_TRAILER_ADVENTURE) &&
+	         MEMCARD_NativeValidAdventure(legacy.slots))
+	{
+		memcpy(sdata->customCharacterAdventureSaved, legacy.slots, sizeof(legacy.slots));
+	}
+}
+
+static bool MEMCARD_NativeIsMainProfile(const u8 *bytes, int size)
+{
+	return bytes == (const u8 *)sdata->ptrToMemcardBuffer1 && size == MEMCARD_FILE_DATA_SIZE;
+}
+
+static u8 *MEMCARD_NativePrepareIcon(char *iconHeader, int memcardFileSize, u32 saveFlags)
+{
+	u8 *icon = (u8 *)&data.memcardIcon_PsyqHand[0];
+
+	sdata->memcardIconSize = 0x100;
+
+	if (((saveFlags & MEMCARD_SAVE_FORCE_BACKUP_COPY) == 0) && (((sdata->memcardIconSize + memcardFileSize * 2 + 0x1fff) >> 13) >= 2))
+	{
+		icon[3] = (sdata->memcardIconSize + memcardFileSize + 0x1fff) >> 13;
+		sdata->memcardStatusFlags |= MEMCARD_STATUS_NO_BACKUP_COPY;
 	}
 	else
 	{
-		memcardStatusFlags &= ~MEMCARD_STATUS_NO_BACKUP_COPY;
-		icon[3] = (memcardIconSize + fileSize * 2 + 0x1fff) >> 13;
+		sdata->memcardStatusFlags &= ~MEMCARD_STATUS_NO_BACKUP_COPY;
+		icon[3] = (sdata->memcardIconSize + memcardFileSize * 2 + 0x1fff) >> 13;
 	}
 
 	for (int i = 0; i < 0x40; i += 2)
@@ -43,7 +126,7 @@ static u8 *MEMCARD_NativePrepareIcon(char *iconHeader, int fileSize, u32 saveFla
 void MEMCARD_GetFreeBytes(int slotIdx)
 {
 	(void)slotIdx;
-	memoryCard_SizeRemaining = 0x1e000;
+	sdata->memoryCard_SizeRemaining = 0x1e000;
 }
 
 s32 MEMCARD_GetInfo(int slotIdx)
@@ -79,36 +162,36 @@ int MEMCARD_IsFile(int slotIdx, char *save_name)
 
 char *MEMCARD_FindFirstGhost(int slotIdx, char *srcString)
 {
-	if (memcard_stage != MC_STAGE_IDLE)
+	if (sdata->memcard_stage != MC_STAGE_IDLE)
 	{
 		return NULL;
 	}
 
-	MEMCARD_StringSet(s_memcardFileCurr, slotIdx, srcString);
+	MEMCARD_StringSet(sdata->s_memcardFileCurr, slotIdx, srcString);
 
-	if (NativeMemcard_FindFirstFile(s_memcardFileCurr, &s_memcardFindGhostFile[0], sizeof(s_memcardFindGhostFile)) == 0)
+	if (NativeMemcard_FindFirstFile(sdata->s_memcardFileCurr, &sdata->s_memcardFindGhostFile[0], sizeof(sdata->s_memcardFindGhostFile)) == 0)
 	{
 		return NULL;
 	}
 
-	memcard_stage = MC_STAGE_GHOST_FOUND;
-	return &s_memcardFindGhostFile[0];
+	sdata->memcard_stage = MC_STAGE_GHOST_FOUND;
+	return &sdata->s_memcardFindGhostFile[0];
 }
 
 char *MEMCARD_FindNextGhost(void)
 {
-	if (memcard_stage != MC_STAGE_GHOST_FOUND)
+	if (sdata->memcard_stage != MC_STAGE_GHOST_FOUND)
 	{
 		return NULL;
 	}
 
-	if (NativeMemcard_FindNextFile(&s_memcardFindGhostFile[0], sizeof(s_memcardFindGhostFile)) == 0)
+	if (NativeMemcard_FindNextFile(&sdata->s_memcardFindGhostFile[0], sizeof(sdata->s_memcardFindGhostFile)) == 0)
 	{
-		memcard_stage = MC_STAGE_IDLE;
+		sdata->memcard_stage = MC_STAGE_IDLE;
 		return NULL;
 	}
 
-	return &s_memcardFindGhostFile[0];
+	return &sdata->s_memcardFindGhostFile[0];
 }
 
 s32 MEMCARD_EraseFile(int slotIdx, char *srcString)
@@ -127,38 +210,15 @@ int MEMCARD_HandleEvent(void)
 	return MC_RETURN_TIMEOUT;
 }
 
-// NOTE(aalhendi): Native keeps the card setup flow through its SDK shims;
-// retail selects the instruction-exact implementation in game_unity.h.
-void MEMCARD_InitCard(void)
+// Reads a file's first data bytes, past the icon header, without a checksum.
+bool MEMCARD_ReadPrefix(int slotIdx, const char *name, u8 *dst, int byteCount)
 {
-	EnterCriticalSection();
-	SwCARD_EvSpIOE = OpenEvent(SwCARD, EvSpIOE, EvMdNOINTR, NULL);
-	SwCARD_EvSpERROR = OpenEvent(SwCARD, EvSpERROR, EvMdNOINTR, NULL);
-	SwCARD_EvSpTIMOUT = OpenEvent(SwCARD, EvSpTIMOUT, EvMdNOINTR, NULL);
-	SwCARD_EvSpNEW = OpenEvent(SwCARD, EvSpNEW, EvMdNOINTR, NULL);
-	HwCARD_EvSpIOE = OpenEvent(HwCARD, EvSpIOE, EvMdNOINTR, NULL);
-	HwCARD_EvSpERROR = OpenEvent(HwCARD, EvSpERROR, EvMdNOINTR, NULL);
-	HwCARD_EvSpTIMOUT = OpenEvent(HwCARD, EvSpTIMOUT, EvMdNOINTR, NULL);
-	HwCARD_EvSpNEW = OpenEvent(HwCARD, EvSpNEW, EvMdNOINTR, NULL);
-	EnableEvent(SwCARD_EvSpIOE);
-	EnableEvent(SwCARD_EvSpERROR);
-	EnableEvent(SwCARD_EvSpTIMOUT);
-	EnableEvent(SwCARD_EvSpNEW);
-	EnableEvent(HwCARD_EvSpIOE);
-	EnableEvent(HwCARD_EvSpERROR);
-	EnableEvent(HwCARD_EvSpTIMOUT);
-	EnableEvent(HwCARD_EvSpNEW);
-	ExitCriticalSection();
-
-	InitCARD(0);
-	StartCARD();
-	_bu_init();
-	// NOTE(aalhendi): Bit 0 makes the first successful card-info event enter
-	// the new-card path; with both bits 0 and 1 clear it is unformatted.
-	memcardStatusFlags = 1;
+	char nativeName[64];
+	MEMCARD_StringSet(nativeName, slotIdx, (char *)name);
+	return NativeMemcard_ReadSaveData(nativeName, dst, byteCount, 0x100) == NATIVE_MEMCARD_OK;
 }
 
-s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int fileSize, u32 loadFlags)
+s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int memcardFileSize, u32 loadFlags)
 {
 	char nativeName[64];
 	int checksumResult;
@@ -166,7 +226,7 @@ s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int fileSize, u32 load
 	(void)loadFlags;
 
 	MEMCARD_StringSet(nativeName, slotIdx, name);
-	enum NativeMemcardResult nativeResult = NativeMemcard_ReadSaveData(nativeName, ptrMemcard, fileSize, 0x100);
+	enum NativeMemcardResult nativeResult = NativeMemcard_ReadSaveData(nativeName, ptrMemcard, memcardFileSize, 0x100);
 	if (nativeResult == NATIVE_MEMCARD_NOT_FOUND)
 	{
 		return MC_RETURN_NODATA;
@@ -177,27 +237,47 @@ s32 MEMCARD_Load(int slotIdx, char *name, u8 *ptrMemcard, int fileSize, u32 load
 		return MC_RETURN_TIMEOUT;
 	}
 
-	crc16_checkpoint_byteIndex = 0;
-	crc16_checkpoint_status = 0;
+	sdata->crc16_checkpoint_byteIndex = 0;
+	sdata->crc16_checkpoint_status = 0;
 	do
 	{
-		checksumResult = MEMCARD_ChecksumLoad(ptrMemcard, fileSize);
+		checksumResult = MEMCARD_ChecksumLoad(ptrMemcard, memcardFileSize);
 	} while (checksumResult == MC_RETURN_PENDING);
 
-	return checksumResult == MC_RETURN_IOE ? MC_RETURN_IOE : MC_RETURN_TIMEOUT;
+	if (checksumResult != MC_RETURN_IOE) { return MC_RETURN_TIMEOUT; }
+	if (MEMCARD_NativeIsMainProfile(ptrMemcard, memcardFileSize))
+	{
+		MEMCARD_NativeLoadCharacters(nativeName, 0x100 + memcardFileSize);
+	}
+	return MC_RETURN_IOE;
 }
 
-s32 MEMCARD_Save(int slotIdx, char *name, char *icon, u8 *ptrMemcard, int fileSize, u32 saveFlags)
+s32 MEMCARD_Save(int slotIdx, char *name, char *icon, u8 *ptrMemcard, int memcardFileSize, u32 saveFlags)
 {
 	char nativeName[64];
 
-	crc16_checkpoint_byteIndex = 0;
-	crc16_checkpoint_status = 0;
-	MEMCARD_ChecksumSave(ptrMemcard, fileSize);
+	sdata->crc16_checkpoint_byteIndex = 0;
+	sdata->crc16_checkpoint_status = 0;
+	MEMCARD_ChecksumSave(ptrMemcard, memcardFileSize);
 
-	u8 *cardIcon = MEMCARD_NativePrepareIcon(icon, fileSize, saveFlags);
+	u8 *cardIcon = MEMCARD_NativePrepareIcon(icon, memcardFileSize, saveFlags);
 	MEMCARD_StringSet(nativeName, slotIdx, name);
-	enum NativeMemcardResult nativeResult = NativeMemcard_WriteSaveData(nativeName, cardIcon, memcardIconSize, ptrMemcard, fileSize);
+	u8 extended[MEMCARD_FILE_DATA_SIZE + sizeof(struct NativeMemcardCharacterTrailer)];
+	const u8 *bytes = ptrMemcard;
+	int byteCount = memcardFileSize;
+	if (MEMCARD_NativeIsMainProfile(ptrMemcard, memcardFileSize))
+	{
+		struct NativeMemcardCharacterTrailer trailer = {0};
+		memcpy(trailer.tag, s_memcardCharacterTag, sizeof(trailer.tag));
+		memcpy(trailer.slots, sdata->customCharacterAdventureSaved, sizeof(trailer.slots));
+		memcpy(trailer.records, sdata->customRecordIdentitiesSaved, sizeof(trailer.records));
+		MEMCARD_ChecksumSave((u8 *)&trailer, sizeof(trailer));
+		memcpy(extended, ptrMemcard, memcardFileSize);
+		memcpy(extended + memcardFileSize, &trailer, sizeof(trailer));
+		bytes = extended;
+		byteCount = sizeof(extended);
+	}
+	enum NativeMemcardResult nativeResult = NativeMemcard_WriteSaveData(nativeName, cardIcon, sdata->memcardIconSize, bytes, byteCount);
 	if (nativeResult == NATIVE_MEMCARD_OPEN_FAILED)
 	{
 		return MC_RETURN_FULL;

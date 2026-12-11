@@ -1,58 +1,6 @@
 #include <common.h>
-
-static SVec2 ah_loadSavePrimOffset[5] CTR_PSX_MATCH_SECTION(".data.ah_loadSavePrimOffset") = {{0, 0}, {-2, 0}, {2, 0}, {0, -1}, {0, 1}};
-static SVec2 ah_hubArrowPrimOffset[5] CTR_PSX_MATCH_SECTION(".data.ah_hubArrowPrimOffset") = {{0, 0}, {-2, 0}, {2, 0}, {0, -1}, {0, 1}};
-static struct HubItem ah_hubItems_hub1[5] CTR_PSX_MATCH_SECTION(".data.ah_hubItems_hub1") = {{0xB780, 0x3D00, 0, AH_HUB_ITEM_OXIDE_WARPPAD},
-                                                                                             {0xC824, 0x46e, 0, AH_HUB_ITEM_ROUTE_OPEN_A},
-                                                                                             {0xFB50, 0x44c0, 0xc00, AH_HUB_ITEM_ROUTE_OPEN_B},
-                                                                                             {0xbcd0, 0x1482, 0x800, AH_HUB_ITEM_SAVE_LOAD_MARKER},
-                                                                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
-static struct HubItem ah_hubItems_hub2[5] CTR_PSX_MATCH_SECTION(".data.ah_hubItems_hub2") = {{0xC178, 0xE493, 0, AH_HUB_ITEM_RIPPER_ROO_GARAGE},
-                                                                                             {0xD6FC, 0x1093, 0x800, AH_HUB_ITEM_ROUTE_KEY1_IF_BEACH},
-                                                                                             {0xE890, 0xDECC, 0xc00, AH_HUB_ITEM_ROUTE_KEY2},
-                                                                                             {0xCC0C, 0xE764, 0x400, AH_HUB_ITEM_SAVE_LOAD_MARKER},
-                                                                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
-static struct HubItem ah_hubItems_hub3[5] CTR_PSX_MATCH_SECTION(".data.ah_hubItems_hub3") = {{0x1099, 0x38b3, 0, AH_HUB_ITEM_PAPU_PAPU_GARAGE},
-                                                                                             {0x23C9, 0x1ffc, 0, AH_HUB_ITEM_ROUTE_KEY2},
-                                                                                             {0xDE99, 0x3EB3, 0x400, AH_HUB_ITEM_ROUTE_KEY1_IF_BEACH},
-                                                                                             {0xEA6, 0x4556, 0x400, AH_HUB_ITEM_SAVE_LOAD_MARKER},
-                                                                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
-static struct HubItem ah_hubItems_hub4[6] CTR_PSX_MATCH_SECTION(".data.ah_hubItems_hub4") = {
-    {0x2AF8, 0xEE13, 0, AH_HUB_ITEM_KOMODO_JOE_GARAGE}, {0xd5f8, 0xc993, 0x400, AH_HUB_ITEM_ROUTE_OPEN_A},     {0x1678, 0xc593, 0, AH_HUB_ITEM_ROUTE_KEY3},
-    {0x2ee0, 0x32c8, 0x800, AH_HUB_ITEM_ROUTE_OPEN_B},  {0x109a, 0xdcd8, 0x576, AH_HUB_ITEM_SAVE_LOAD_MARKER}, {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
-static struct HubItem ah_hubItems_hub5[4] CTR_PSX_MATCH_SECTION(".data.ah_hubItems_hub5") = {{0x9f8, 0xac93, 0, AH_HUB_ITEM_PINSTRIPE_GARAGE},
-                                                                                             {0x5dc, 0xd493, 0x800, AH_HUB_ITEM_ROUTE_KEY2},
-                                                                                             {0x157c, 0xab3c, 0, AH_HUB_ITEM_SAVE_LOAD_MARKER},
-                                                                                             {.posX = AH_HUB_ITEM_LIST_END_POS_X}};
-static struct HubItem *ah_hubItemsXY_ptrArray[5] CTR_PSX_MATCH_SECTION(".data.ah_hubItemsXY_ptrArray") = {
-    &ah_hubItems_hub1[0], &ah_hubItems_hub2[0], &ah_hubItems_hub3[0], &ah_hubItems_hub4[0], &ah_hubItems_hub5[0],
-};
-static SVec2 ah_hubArrowInnerOffset[3] CTR_PSX_MATCH_SECTION(".data.ah_hubArrowInnerOffset") = {{3, 4}, {6, 2}, {5, 4}};
-static SVec2 ah_hubArrowOuterOffset[4] CTR_PSX_MATCH_SECTION(".data.ah_hubArrowOuterOffset") = {
-    {0, 3},
-    {-2, 1},
-    {0, 0},
-    {2, 1},
-};
-static SVec2 ah_loadSavePos[4] CTR_PSX_MATCH_SECTION(".data.ah_loadSavePos") = {
-    {-4, -2},
-    {4, -2},
-    {-4, 2},
-    {4, 2},
-};
-static u32 ah_loadSave_col[4] CTR_PSX_MATCH_SECTION(".data.ah_loadSave_col") = {
-    0xBEFFBE,
-    0xFF00,
-    0xFF00,
-    0xBEFFBE,
-};
-static SVec2 ah_hubArrowPos[3] CTR_PSX_MATCH_SECTION(".data.ah_hubArrowPos") = {{0, 0xFFF8}, {0xFFF8, 8}, {8, 8}};
-static u32 ah_hubArrowColors[12] CTR_PSX_MATCH_SECTION(".data.ah_hubArrowColors") = {
-    0xFF00FF, 0xFF0000, 0xFF0000, 0x80FFFF, 0xFF0000, 0xFF0000, 0x808080, 0x808080, 0x808080, 0x808080, 0x808080, 0x808080,
-};
-static u32 ah_colorQuad[4] CTR_PSX_MATCH_SECTION(".data.ah_colorQuad") = {0};
-static u32 ah_colorTri[3] CTR_PSX_MATCH_SECTION(".data.ah_colorTri") = {0};
-s16 ah_mapPriorityArrowDrawn CTR_PSX_MATCH_SECTION(".data.ah_mapPriorityArrowDrawn") = 0;
+#include <character_icon.h>
+#include <widescreen.h>
 
 enum AHMapIconID
 {
@@ -100,6 +48,14 @@ enum AHMapMainConstants
 	AH_MAP_HUD_SLOT_TROPHY_COUNT = 0x10,
 	AH_MAP_HUD_COUNTER_OFFSET_X = 0x10,
 	AH_MAP_HUD_COUNTER_OFFSET_Y = -10,
+
+	// Co-op indicator, in the bottom left corner the hub HUD leaves free: the
+	// label of the racer count, then the head of the partner beside it.
+	AH_MAP_MULTIPLAYER_LABEL_X = 0x19,
+	AH_MAP_MULTIPLAYER_LABEL_Y = 0xba,
+	AH_MAP_MULTIPLAYER_ICON_GAP_X = 0x2,
+	AH_MAP_MULTIPLAYER_ICON_OFFSET_Y = -0x8,
+	AH_MAP_MULTIPLAYER_ICON_SCALE = 0x1000,
 };
 
 enum AHMapArrowOutlineConstants
@@ -178,7 +134,7 @@ void AH_Map_LoadSave_Full(s32 inputX, s32 inputY, const SVec2 *positions, char *
 	SVec2 drawPos[4];
 	register s32 sin CTR_PSX_REGISTER("$8");
 	s32 cos;
-	const struct TrigTable *table = g_trigApprox;
+	const struct TrigTable *table = AH_TRIG_TABLE;
 	s32 scaleX;
 	scaleX = (scale * 8) / 5;
 	sin = CTR_ReadU32AlignedLE(&table[angle & 0x3ff]);
@@ -224,15 +180,15 @@ void AH_Map_LoadSave_Full(s32 inputX, s32 inputY, const SVec2 *positions, char *
 				s16 j;
 				for (j = 0; j < 4; j++)
 				{
-					drawPos[j].x = basePos[j].x + ah_loadSavePrimOffset[i].x;
+					drawPos[j].x = basePos[j].x + AH_SAVE_PRIM_OFFSETS[i].x;
 
-					drawPos[j].y = basePos[j].y + ah_loadSavePrimOffset[i].y;
+					drawPos[j].y = basePos[j].y + AH_SAVE_PRIM_OFFSETS[i].y;
 				}
 			}
 
 			AH_Map_LoadSave_Prim(&drawPos[0], colors, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 
-			colors = (char *)ah_colorQuad;
+			colors = (char *)AH_QUAD_COLOR;
 		}
 	}
 }
@@ -246,7 +202,7 @@ void AH_Map_HubArrow(s32 inputX, s32 inputY, const SVec2 *positions, char *color
 	SVec2 drawPos[3];
 	register s32 sin CTR_PSX_REGISTER("$8");
 	s32 cos;
-	const struct TrigTable *table = g_trigApprox;
+	const struct TrigTable *table = AH_TRIG_TABLE;
 	s32 scaleX;
 	scaleX = (scale * 8) / 5;
 	sin = CTR_ReadU32AlignedLE(&table[angle & 0x3ff]);
@@ -292,15 +248,15 @@ void AH_Map_HubArrow(s32 inputX, s32 inputY, const SVec2 *positions, char *color
 				s16 j;
 				for (j = 0; j < 3; j++)
 				{
-					drawPos[j].x = basePos[j].x + ah_hubArrowPrimOffset[i].x;
+					drawPos[j].x = basePos[j].x + AH_ARROW_PRIM_OFFSETS[i].x;
 
-					drawPos[j].y = basePos[j].y + ah_hubArrowPrimOffset[i].y;
+					drawPos[j].y = basePos[j].y + AH_ARROW_PRIM_OFFSETS[i].y;
 				}
 			}
 
 			RECTMENU_DrawRwdTriangle(CTR_VECTOR_DATA(&(drawPos[0])), colors, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 
-			colors = (char *)ah_colorTri;
+			colors = (char *)AH_TRIANGLE_COLOR;
 		}
 	}
 }
@@ -309,7 +265,7 @@ void AH_Map_HubArrowOuter(struct UIMap *map, s32 arrowIndex, s32 inputX, s32 inp
 {
 	register s32 posX CTR_PSX_REGISTER("$23");
 	register s32 posY CTR_PSX_REGISTER("$22");
-	const SVec2 *innerOffsets = ah_hubArrowInnerOffset;
+	const SVec2 *innerOffsets = AH_MAP_INNER_OFFSETS;
 	u32 timer, phase;
 	s32 red;
 	s32 green;
@@ -354,7 +310,7 @@ void AH_Map_HubArrowOuter(struct UIMap *map, s32 arrowIndex, s32 inputX, s32 inp
 		blue = red;
 		green = (timer & 1) ? 0xe0 : 0x40;
 		step = AH_MAP_ARROW_OUTLINE_ROUTE_STEP;
-		routeOffsets = ah_hubArrowOuterOffset;
+		routeOffsets = AH_MAP_OUTER_OFFSETS;
 		index = ((u32)inputAngle >> 10) & 3;
 		posX += routeOffsets[index].x;
 		posY += routeOffsets[index].y;
@@ -396,7 +352,7 @@ void AH_Map_HubArrowOuter(struct UIMap *map, s32 arrowIndex, s32 inputX, s32 inp
 		if (limit != 0)
 		{
 			s32 heading = angleBits >> 16;
-			const struct TrigTable *table = g_trigApprox;
+			const struct TrigTable *table = AH_TRIG_TABLE;
 			do
 			{
 				s32 angle, cos, shift;
@@ -453,7 +409,7 @@ void AH_Map_HubArrowOuter(struct UIMap *map, s32 arrowIndex, s32 inputX, s32 inp
 
 void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 {
-	struct HubItem *item = ah_hubItemsXY_ptrArray[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
+	struct HubItem *item = AH_MAP_HUB_ITEMS[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
 	Vec3 pos3D;
 
 	if (item->posX != AH_HUB_ITEM_LIST_END_POS_X)
@@ -472,7 +428,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 				s32 saveLoadPosX = item->posX - 0x200;
 				s32 saveLoadPosY = item->posY - 0x100;
 				UI_Map_GetIconPos(map, &saveLoadPosX, &saveLoadPosY);
-				AH_Map_LoadSave_Full((s16)saveLoadPosX, (s16)saveLoadPosY, ah_loadSavePos, (char *)ah_loadSave_col, 0x800, item->angle);
+				AH_Map_LoadSave_Full((s16)saveLoadPosX, (s16)saveLoadPosY, AH_MAP_SAVE_POS, (char *)AH_MAP_SAVE_COLORS, 0x800, item->angle);
 				break;
 			}
 			case AH_HUB_ITEM_ROUTE_KEY3:
@@ -500,7 +456,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 				s32 base = (GAME_TRACKER->levelID - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
 				for (i = 0; i < AH_HUB_TRACK_COUNT; i++)
 				{
-					if (!CHECK_ADV_BIT(advProgress.rewards, *(s16 *)((u8 *)advHubTrackIDs + base + i * sizeof(s16)) + ADV_REWARD_FIRST_TROPHY))
+					if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, *(s16 *)((u8 *)AH_HUB_TRACK_IDS + base + i * sizeof(s16)) + ADV_REWARD_FIRST_TROPHY))
 					{
 						open = false;
 						break;
@@ -509,7 +465,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 				if ((s16)open)
 				{
 					bossState = AH_MAP_BOSS_ITEM_OPEN;
-					if (CHECK_ADV_BIT(advProgress.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_BOSS_KEY - N_SANITY_BEACH))
+					if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_BOSS_KEY - N_SANITY_BEACH))
 						bossState = AH_MAP_BOSS_ITEM_COMPLETE;
 				}
 				else
@@ -519,7 +475,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 			case AH_HUB_ITEM_OXIDE_WARPPAD:
 				for (i = 0; i < AH_BOSS_KEY_COUNT; i++)
 				{
-					if (!CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
+					if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
 					{
 						open = false;
 						break;
@@ -528,7 +484,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 				if ((s16)open)
 				{
 					bossState = AH_MAP_BOSS_ITEM_OPEN;
-					if (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_BEAT_OXIDE_FIRST_BOSS_MASK)
+					if (GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_BEAT_OXIDE_FIRST_BOSS_MASK)
 						bossState = AH_MAP_BOSS_ITEM_COMPLETE;
 				}
 				else
@@ -542,14 +498,14 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 				int routePosY = (int)item->posY - 0x100;
 
 				UI_Map_GetIconPos(map, &routePosX, &routePosY);
-				if ((routeLockState == 0) && (ah_mapPriorityArrowDrawn == 0))
+				if ((routeLockState == 0) && (AH_MAP_ARROW_DRAWN == 0))
 				{
 					AH_Map_HubArrowOuter(map, (int)*arrowCounter, routePosX, routePosY, (s16)(0x1000 - (u16)item->angle), AH_MAP_ARROW_HUB_ROUTE);
 					*arrowCounter = *arrowCounter + 1;
 				}
 
 				{
-					SVec2 *arrowPos = ah_hubArrowPos;
+					SVec2 *arrowPos = AH_MAP_ARROW_POS;
 					register s32 colorByteOffset CTR_PSX_REGISTER("$3") = routeLockState;
 					s32 twiceState = colorByteOffset * 2;
 					s32 x = (s16)routePosX;
@@ -562,7 +518,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 					else
 						colorByteOffset = colorByteOffset * 4 + twiceState;
 					colorByteOffset *= sizeof(u32);
-					colors = (char *)ah_hubArrowColors + colorByteOffset;
+					colors = (char *)AH_MAP_ARROW_COLORS + colorByteOffset;
 
 					// NOTE(aalhendi): Keep the color address complete before preparing
 					// the stack arguments; native needs no scheduling constraint.
@@ -598,7 +554,7 @@ void AH_Map_HubItems(struct UIMap *map, s16 *arrowCounter)
 					{
 						int bossArrowPosX;
 						int bossArrowPosY;
-						ah_mapPriorityArrowDrawn = state;
+						AH_MAP_ARROW_DRAWN = state;
 
 						bossArrowPosX = pos3D.x;
 						bossArrowPosY = pos3D.z;
@@ -673,7 +629,7 @@ void AH_Map_Warppads(struct UIMap *map, struct Thread *warppadThread, s16 *arrow
 				int arrowPosX = warppadInst->matrix.t[0];
 				int arrowPosY = warppadInst->matrix.t[2];
 
-				ah_mapPriorityArrowDrawn = 1;
+				AH_MAP_ARROW_DRAWN = 1;
 
 				// Get Icon Dimensions
 				UI_Map_GetIconPos(map, &arrowPosX, &arrowPosY);
@@ -714,9 +670,38 @@ void AH_Map_Warppads(struct UIMap *map, struct Thread *warppadThread, s16 *arrow
 	return;
 }
 
-#if defined(CTR_NATIVE)
 static void AH_MaskHint_DrawRepeatPrompt(void);
-#endif
+
+// The hub shows who the second racer is while the profile in play plays co-op.
+// The hub reads the live settings of that profile, which are what a save of it is
+// about to write, so an entry without a partner draws nothing here.
+static void AH_Map_DrawMultiplayer(void)
+{
+	struct GameTracker *gGT = GAME_TRACKER;
+	s16 characterID2 = SelectProfile_AdvMultiplayerPartner(&sdata->advMultiplayer);
+	if (characterID2 == ADV_MULTIPLAYER_NO_CHARACTER)
+	{
+		return;
+	}
+
+	char *label = GAME_LANGUAGE_STRINGS[LNG_2P];
+	// The indicator is ambient hub dressing, so it is emitted in the lowest UI
+	// layer: everything else must stay on top of it.
+	u32 *ot = &gGT->pushBuffer_UI.ptrOT[UI_HUD_ORDERING_SLOT_LOWEST];
+
+	struct Icon *icon = LOAD_GetCharacterIcon(Character_FromAdventure(&sdata->advProgress, sdata->advProfileIndex, 1));
+	int iconX = AH_MAP_MULTIPLAYER_LABEL_X + DecalFont_GetLineWidth(label, FONT_BIG) + Widescreen_ScaleWidth(AH_MAP_MULTIPLAYER_ICON_GAP_X);
+	if (icon != NULL)
+	{
+		iconX -= Widescreen_CenteredEdgeShift(icon->texLayout.u1 - icon->texLayout.u0);
+	}
+
+	DecalFont_DrawLineOT(label, AH_MAP_MULTIPLAYER_LABEL_X, AH_MAP_MULTIPLAYER_LABEL_Y, FONT_BIG, ORANGE, ot);
+
+	DecalHUD_DrawPolyFT4(icon, iconX,
+	                     AH_MAP_MULTIPLAYER_LABEL_Y + AH_MAP_MULTIPLAYER_ICON_OFFSET_Y, &gGT->backBuffer->primMem,
+	                     ot, TRANS_50_DECAL, AH_MAP_MULTIPLAYER_ICON_SCALE);
+}
 
 void AH_Map_Main(void)
 {
@@ -731,9 +716,9 @@ void AH_Map_Main(void)
 
 	playerCount = gGT->numPlyrCurrGame;
 	driverIconCounter = 0;
-	HudAndDebugFlags &= ~AH_MAP_HUD_AND_DEBUG_SPEEDOMETER;
+	AH_HUD_FLAGS &= ~AH_MAP_HUD_AND_DEBUG_SPEEDOMETER;
 	advDriver = gGT->drivers[0];
-	hud = g_hudStructPtr[playerCount - 1];
+	hud = AH_HUD_LAYOUTS[playerCount - 1];
 	map = NULL;
 
 	raceFlagState = RaceFlag_GetCanDraw();
@@ -744,7 +729,7 @@ void AH_Map_Main(void)
 
 	if (
 	    // if Aku Hint is not unlocked
-	    (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_HINT_WELCOME_TO_ARENA_MASK) == 0 &&
+	    (AH_STORY_REWARDS & ADV_REWARD_HINT_WELCOME_TO_ARENA_MASK) == 0 &&
 
 	    RaceFlag_IsFullyOffScreen())
 	{
@@ -757,7 +742,7 @@ void AH_Map_Main(void)
 	// NOTE(aalhendi): Retail keeps this AI-only Adventure Hub speedometer fallback.
 	if ((GAME_TRACKER->numPlyrCurrGame == 0) && ((GAME_TRACKER->drivers[0]->actionsFlagSet & ACTION_BOT) != 0))
 	{
-		HudAndDebugFlags = AH_MAP_HUD_AND_DEBUG_SPEEDOMETER;
+		AH_HUD_FLAGS = AH_MAP_HUD_AND_DEBUG_SPEEDOMETER;
 	}
 
 	if (GAME_TRACKER->level1->ptrSpawnType1->count != 0)
@@ -777,7 +762,7 @@ void AH_Map_Main(void)
 	{
 		arrowCounter = 0;
 
-		ah_mapPriorityArrowDrawn = 0;
+		AH_MAP_ARROW_DRAWN = 0;
 
 		UI_Map_DrawDrivers(map, GAME_TRACKER->threadBuckets[PLAYER].thread, &driverIconCounter);
 
@@ -794,20 +779,20 @@ void AH_Map_Main(void)
 		UI_DrawSlideMeter(hud[AH_MAP_HUD_SLOT_SLIDE_METER].x, hud[AH_MAP_HUD_SLOT_SLIDE_METER].y, advDriver);
 	}
 
-	UI_DrawNumRelic(hud[AH_MAP_HUD_SLOT_RELIC_COUNT].x + AH_MAP_HUD_COUNTER_OFFSET_X, hud[AH_MAP_HUD_SLOT_RELIC_COUNT].y + AH_MAP_HUD_COUNTER_OFFSET_Y,
+	UI_DrawNumRelic(hud[AH_MAP_HUD_SLOT_RELIC_COUNT].x + Widescreen_ScaleWidth(AH_MAP_HUD_COUNTER_OFFSET_X), hud[AH_MAP_HUD_SLOT_RELIC_COUNT].y + AH_MAP_HUD_COUNTER_OFFSET_Y,
 	                advDriver);
-	UI_DrawNumKey(hud[AH_MAP_HUD_SLOT_KEY_COUNT].x + AH_MAP_HUD_COUNTER_OFFSET_X, hud[AH_MAP_HUD_SLOT_KEY_COUNT].y + AH_MAP_HUD_COUNTER_OFFSET_Y, advDriver);
-	UI_DrawNumTrophy(hud[AH_MAP_HUD_SLOT_TROPHY_COUNT].x + AH_MAP_HUD_COUNTER_OFFSET_X, hud[AH_MAP_HUD_SLOT_TROPHY_COUNT].y + AH_MAP_HUD_COUNTER_OFFSET_Y,
+	UI_DrawNumKey(hud[AH_MAP_HUD_SLOT_KEY_COUNT].x + Widescreen_ScaleWidth(AH_MAP_HUD_COUNTER_OFFSET_X), hud[AH_MAP_HUD_SLOT_KEY_COUNT].y + AH_MAP_HUD_COUNTER_OFFSET_Y, advDriver);
+	UI_DrawNumTrophy(hud[AH_MAP_HUD_SLOT_TROPHY_COUNT].x + Widescreen_ScaleWidth(AH_MAP_HUD_COUNTER_OFFSET_X), hud[AH_MAP_HUD_SLOT_TROPHY_COUNT].y + AH_MAP_HUD_COUNTER_OFFSET_Y,
 	                 advDriver);
 
-#if defined(CTR_NATIVE)
+	AH_Map_DrawMultiplayer();
+
 	// NOTE(aalhendi): Retail appends this prompt after DrawOTag starts; the PS1
 	// GPU can still consume that late OT write. Native DrawOTag parses
 	// synchronously, so emit only this static prompt during the hub UI pass and
 	// leave AH_MaskHint_Update to run the real state/audio timing later.
-	if (AkuAkuHintState == 5)
+	if (sdata->AkuAkuHintState == 5)
 	{
 		AH_MaskHint_DrawRepeatPrompt();
 	}
-#endif
 }

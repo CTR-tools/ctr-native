@@ -1,69 +1,21 @@
 #include <common.h>
 
-struct ParticleEmitter emSet_Missile[11] CTR_PSX_MATCH_SECTION(".data.emSet_Missile") = {
-    {
-        .flags = 1,
-        .initOffset = 0xc,
-        .InitTypes = {.FuncInit = {.particle_funcPtr = NULL, .particle_colorFlags = 0, .particle_lifespan = 5, .particle_Type = 1}},
-    },
-    {
-        .flags = 1,
-        .initOffset = 0,
-        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1}}},
-    },
-    {
-        .flags = 1,
-        .initOffset = 1,
-        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1}}},
-    },
-    {
-        .flags = 1,
-        .initOffset = 2,
-        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 1}}},
-    },
-    {
-        .flags = 1,
-        .initOffset = 7,
-        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x8000}}},
-    },
-    {
-        .flags = 1,
-        .initOffset = 8,
-        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x8000}}},
-    },
-    {
-        .flags = 1,
-        .initOffset = 9,
-        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x8000}}},
-    },
-    {
-        .flags = 3,
-        .initOffset = 3,
-        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x2000, .velocity = 0x666}}},
-    },
-    {
-        .flags = 3,
-        .initOffset = 4,
-        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x1800, .velocity = 0x666}}},
-    },
-    {
-        .flags = 3,
-        .initOffset = 5,
-        .InitTypes = {.AxisInit = {.baseValue = {.startVal = 0x1000, .velocity = 0x6cc}}},
-    },
-    {0},
-};
-
 static inline void RB_MovingExplosive_CollideAndExplode(struct Thread *hit, struct Thread *t, struct Instance *inst, struct TrackerWeapon *tw)
 {
-	((ThreadScratchCollideFunc)hit->funcThCollide)(hit, t, hit->funcThCollide, NULL);
+	if (!Chaos_DeferImpact(CHAOS_IMPACT_HAZARD_THREAD, t, hit, NULL))
+	{
+		((ThreadScratchCollideFunc)hit->funcThCollide)(hit, t, hit->funcThCollide, NULL);
+	}
 	// NOTE(aalhendi): The callback can rebind thread state; cleanup uses the tick's original instance and weapon.
 	RB_MovingExplosive_Explode(t, inst, tw);
 }
 
 static inline void RB_MovingExplosive_NotifyCollision(struct Thread *hit, struct Thread *other)
 {
-	((ThreadScratchCollideFunc)hit->funcThCollide)(hit, other, hit->funcThCollide, NULL);
+	if (!Chaos_DeferImpact(CHAOS_IMPACT_HAZARD_THREAD, other, hit, NULL))
+	{
+		((ThreadScratchCollideFunc)hit->funcThCollide)(hit, other, hit->funcThCollide, NULL);
+	}
 	// NOTE(aalhendi): Keep this callback site separate from the mine callback.
 	// GCC 2.8.1 otherwise folds their identical tails. This compiler-only boundary
 	// emits no PSX instructions and is a no-op on native; the call stays typed C.
@@ -116,11 +68,9 @@ void RB_MovingExplosive_ThTick(struct Thread *t)
 		struct Driver *visibleTarget = tw->driverTarget;
 
 		if (
-#ifdef CTR_NATIVE
 		    // NOTE(aalhendi): Shieldbombs can have no target; native cannot read PS1 null space.
 		    visibleTarget == NULL ||
-#endif
-		    visibleTarget->invisibleTimer != 0)
+		    !VehPickupItem_IsTargetable(visibleTarget))
 		{
 			tw->driverTarget = NULL;
 		}
@@ -194,6 +144,12 @@ void RB_MovingExplosive_ThTick(struct Thread *t)
 				tw->vel.z = -tw->vel.z;
 				tw->vel.x = -tw->vel.x;
 			}
+
+		        if (inst->model->id == DYNAMIC_BOMB)
+		        {
+		                tw->vel.x = tw->vel.x * g_config.bombSpeedMultiplier / 100;
+		                tw->vel.z = tw->vel.z * g_config.bombSpeedMultiplier / 100;
+		        }
 		}
 
 		// Missiles steer and rotate to face their target.
@@ -215,6 +171,9 @@ void RB_MovingExplosive_ThTick(struct Thread *t)
 				tw->vel.x = (u32)(MATH_Sin(tw->rotY) * 5) >> 8;
 				tw->vel.z = (u32)(MATH_Cos(tw->rotY) * 5) >> 8;
 			}
+
+		        tw->vel.x = tw->vel.x * g_config.missileSpeedMultiplier / 100;
+		        tw->vel.z = tw->vel.z * g_config.missileSpeedMultiplier / 100;
 
 			tw->dir.x = 0;
 			tw->dir.z = 0;
@@ -240,10 +199,11 @@ void RB_MovingExplosive_ThTick(struct Thread *t)
 	if ((inst->model->id == DYNAMIC_ROCKET) && (GAME_TRACKER->numPlyrCurrGame < 2))
 	{
 		struct Particle *p;
-		p = Particle_Init(0, GAME_TRACKER->iconGroup[0], &emSet_Missile[0]);
+		p = Particle_Init(0, GAME_TRACKER->iconGroup[0], &R231.emSet_Missile[0]);
 
 		if (p != 0)
 		{
+			Chaos_InheritParticleOwner(p, t);
 			p->axis[0].startVal = (u32)inst->matrix.t[0] << 8;
 			p->axis[1].startVal = (u32)inst->matrix.t[1] << 8;
 			p->axis[2].startVal = (u32)inst->matrix.t[2] << 8;
@@ -281,12 +241,7 @@ void RB_MovingExplosive_ThTick(struct Thread *t)
 
 	sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND | QUADBLOCK_FLAG_TRIGGER;
 	sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
-	sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_FORCE_INSTANCE_HIT;
-
-	if (GAME_TRACKER->numPlyrCurrGame < 3)
-	{
-		sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_HIGH_LOD | COLL_SEARCH_FORCE_INSTANCE_HIT;
-	}
+	sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_FORCE_INSTANCE_HIT | COLL_SearchLodFlag();
 
 	sps->ptr_mesh_info = GAME_TRACKER->level1->ptr_mesh_info;
 
@@ -323,7 +278,8 @@ void RB_MovingExplosive_ThTick(struct Thread *t)
 
 			// Temple teeth open when a weapon hits their level instance.
 			if (((u8)bspHitbox->flag & 0x80) && (instDef = bspHitbox->data.hitbox.instDef) != NULL && instDef->ptrInstance != NULL &&
-			    (s16)instDef->modelID == STATIC_TEETH)
+			    (s16)instDef->modelID == STATIC_TEETH &&
+			    !Chaos_DeferImpact(CHAOS_IMPACT_HAZARD_LEVEL, t, NULL, bspHitbox))
 			{
 				RB_Teeth_OpenDoor(instDef->ptrInstance);
 			}
@@ -379,12 +335,8 @@ void RB_MovingExplosive_ThTick(struct Thread *t)
 	hitInst = RB_Hazard_CollideWithDrivers(inst, tw->parentSafetyFrames, 0x2400, tw->instParent);
 	if (hitInst != NULL)
 	{
-		((struct Driver *)hitInst->thread->object)->damageColorTimer = 0x1e;
-		if ((struct Driver *)hitInst->thread->object == tw->driverTarget)
-		{
-			tw->flags |= 0x10;
-		}
-		goto explode;
+		RB_MovingExplosive_CollideDriver(t, hitInst->thread);
+		return;
 	}
 
 	hitInst = RB_Hazard_CollideWithBucket(inst, t, GAME_TRACKER->threadBuckets[MINE].thread, tw->parentSafetyFrames, 0x2400, tw->instParent);
@@ -419,6 +371,22 @@ void RB_MovingExplosive_ThTick(struct Thread *t)
 	{
 		tw->parentSafetyFrames--;
 	}
+}
+
+void RB_MovingExplosive_CollideDriver(struct Thread *t, struct Thread *driverThread)
+{
+	if (Chaos_DeferImpact(CHAOS_IMPACT_MOVING_DRIVER, t, driverThread, NULL))
+	{
+		return;
+	}
+	struct TrackerWeapon *tw = t->object;
+	struct Driver *driver = driverThread->object;
+	driver->damageColorTimer = 0x1e;
+	if (driver == tw->driverTarget)
+	{
+		tw->flags |= 0x10;
+	}
+	RB_MovingExplosive_Explode(t, t->inst, tw);
 }
 
 void RB_MovingExplosive_Explode(struct Thread *t, struct Instance *inst, struct TrackerWeapon *tw)

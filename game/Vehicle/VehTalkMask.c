@@ -1,9 +1,6 @@
 #include "VehCommon.h"
 
-u8 boolIsMaskThreadAlive CTR_PSX_MATCH_SECTION(".sdata.boolIsMaskThreadAlive") = 0;
-s32 talkMaskXASamplePeak CTR_PSX_MATCH_SECTION(".sbss.talkMaskXASamplePeak") = 0;
-s32 talkMaskMaxMouthFrame CTR_PSX_MATCH_SECTION(".sbss.talkMaskMaxMouthFrame") = 0;
-u8 talkMask_boolDead CTR_PSX_MATCH_SECTION(".sbss.talkMask_boolDead") = 0;
+#define VEH_TALK_MASK_HEAD (sdata->s_head)
 
 enum
 {
@@ -80,16 +77,16 @@ void VehTalkMask_ThTick(struct Thread *t)
 
 ModelSelected:
 
-	xaSamplePeak = XA_MaxSampleValInArr;
+	xaSamplePeak = VEH_XA_MAX_SAMPLE_VALUE;
 	scale = (mhObj->scale * modelScale) >> TALK_MASK_SCALE_SHIFT;
-	talkMaskXASamplePeak = xaSamplePeak;
+	sdata->talkMaskXASamplePeak = xaSamplePeak;
 	mhInst->scale.z = scale;
 	mhInst->scale.y = scale;
 	mhInst->scale.x = scale;
 
 	numAnimFrames = VehFrameInst_GetNumAnimFrames(mhInst, 0);
 
-	mouthSampleProduct = talkMaskXASamplePeak * TALK_MASK_MOUTH_SAMPLE_MULTIPLIER;
+	mouthSampleProduct = sdata->talkMaskXASamplePeak * TALK_MASK_MOUTH_SAMPLE_MULTIPLIER;
 
 	if (mouthSampleProduct < 0)
 	{
@@ -98,9 +95,9 @@ ModelSelected:
 
 	targetMouthFrame = mouthSampleProduct >> TALK_MASK_MOUTH_SAMPLE_SHIFT;
 
-	if (talkMaskMaxMouthFrame < targetMouthFrame)
+	if (sdata->talkMaskMaxMouthFrame < targetMouthFrame)
 	{
-		talkMaskMaxMouthFrame = targetMouthFrame;
+		sdata->talkMaskMaxMouthFrame = targetMouthFrame;
 	}
 
 	if (targetMouthFrame < TALK_MASK_MOUTH_SILENCE_FRAME_THRESHOLD)
@@ -171,10 +168,10 @@ SkipLerp:
 		mhInst->animFrame = (s16)(numAnimFrames - 1);
 	}
 
-	if (talkMask_boolDead != 0)
+	if (sdata->talkMask_boolDead != 0)
 	{
 		threadFlags = t->flags;
-		talkMask_boolDead = 0;
+		sdata->talkMask_boolDead = 0;
 
 		// dead thread
 		t->flags = threadFlags | THREAD_FLAG_DEAD;
@@ -186,10 +183,10 @@ struct Instance *VehTalkMask_Init(void)
 	struct Instance *mhInst;
 	struct Thread *mhTh;
 
-	boolIsMaskThreadAlive = 1;
-	talkMask_boolDead = 0;
+	VEH_MASK_THREAD_ALIVE = 1;
+	VEH_TALK_MASK_DEAD = 0;
 
-	mhInst = INSTANCE_BirthWithThread(TALK_MASK_INIT_MODEL, s_head, SMALL, AKUAKU, VehTalkMask_ThTick, TALK_MASK_INIT_OBJECT_SIZE, 0);
+	mhInst = INSTANCE_BirthWithThread(TALK_MASK_INIT_MODEL, VEH_TALK_MASK_HEAD, SMALL, AKUAKU, VehTalkMask_ThTick, TALK_MASK_INIT_OBJECT_SIZE, 0);
 
 	mhTh = mhInst->thread;
 	mhTh->funcThDestroy = PROC_DestroyInstance;
@@ -225,13 +222,13 @@ void VehTalkMask_PlayXA(struct Instance *i, s32 id)
 
 b32 VehTalkMask_boolNoXA(void)
 {
-	return XA_State == 0;
+	return VEH_XA_STATE == 0;
 }
 
 void VehTalkMask_End(void)
 {
 	CDSYS_XAPauseRequest();
 
-	talkMask_boolDead = 1;
-	boolIsMaskThreadAlive = 0;
+	VEH_TALK_MASK_DEAD = 1;
+	VEH_MASK_THREAD_ALIVE = 0;
 }

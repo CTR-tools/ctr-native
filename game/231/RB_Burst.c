@@ -1,6 +1,4 @@
 #include <common.h>
-
-char rb_nameBurstExplosion[28] CTR_PSX_MATCH_SECTION(".RB_names.burst") = "explosion2";
 #include <ctr_gte_transfer.h>
 #include "RB_Effect.h"
 
@@ -72,6 +70,10 @@ static inline void RB_Burst_CollThread(struct ScratchpadStruct *sps, struct Thre
 	struct Thread *weaponTh;
 
 	weaponTh = sps->Union.ThBuckColl.thread;
+	if (Chaos_DeferImpact(CHAOS_IMPACT_BURST_THREAD, weaponTh, t, NULL))
+	{
+		return;
+	}
 	tw = weaponTh->object;
 	weaponObj = weaponTh->object;
 	model = t->modelIndex;
@@ -171,6 +173,10 @@ void RB_Burst_CollLevInst(struct ScratchpadStruct *sps, void *hitObject)
 	{
 		return;
 	}
+	if (Chaos_DeferImpact(CHAOS_IMPACT_BURST_LEVEL, sps->Union.ThBuckColl.thread, NULL, bspHitbox))
+	{
+		return;
+	}
 
 	model = instdef->modelID;
 	switch (model)
@@ -211,7 +217,7 @@ static inline void RB_Burst_SetPosition(struct Instance *inst, struct Instance *
 	inst->matrix.t[2] = weaponInst->matrix.t[2];
 
 	// Smaller effects leave more of each split-screen view visible.
-	if (GAME_TRACKER->numPlyrCurrGame > 2)
+	if (GAME_IsReducedDetailSplitScreen())
 	{
 		inst->scale.x >>= 1;
 		inst->scale.y >>= 1;
@@ -219,16 +225,13 @@ static inline void RB_Burst_SetPosition(struct Instance *inst, struct Instance *
 	}
 }
 
-void RB_Burst_Init(struct Instance *weaponInst)
+void RB_Burst_InitVisual(struct Instance *weaponInst)
 {
-	struct TrackerWeapon *tw;
 	struct InstanceBirthParams birth;
 	struct Instance *currInst;
 	struct Thread *t;
 	struct Burst *burst;
-	struct ScratchpadStruct *sps;
 
-	tw = weaponInst->thread->object;
 	birth.modelID = STATIC_WARPEDBURST;
 	birth.name = rb_nameExplosion;
 	birth.poolType = SMALL;
@@ -239,6 +242,7 @@ void RB_Burst_Init(struct Instance *weaponInst)
 	currInst = INSTANCE_BirthWithThread_Stack(&birth);
 
 	t = currInst->thread;
+	Chaos_InheritThreadOwner(t, weaponInst->thread);
 	burst = t->object;
 	burst->explosion = currInst;
 	currInst->depthBiasNormal -= 2;
@@ -283,6 +287,13 @@ void RB_Burst_Init(struct Instance *weaponInst)
 		struct ModelHeader *headers = currInst->model->headers;
 		headers[1].flags |= 2;
 	}
+}
+
+void RB_Burst_Init(struct Instance *weaponInst)
+{
+	struct TrackerWeapon *tw = weaponInst->thread->object;
+	struct ScratchpadStruct *sps;
+	RB_Burst_InitVisual(weaponInst);
 
 	// Damage originates at the weapon, not the lowered visual effects.
 	sps = CTR_SCRATCHPAD_PTR(struct ScratchpadStruct, 0x108);
@@ -305,6 +316,12 @@ void RB_Burst_Init(struct Instance *weaponInst)
 		sps->Input1.hitRadius = 0x140;
 		sps->Input1.hitRadiusSquared = 0x19000;
 	}
+
+    if (weaponInst->model->id == DYNAMIC_BOMB)
+    {
+      sps->Input1.hitRadius = sps->Input1.hitRadius * g_config.bombExplosionRadiusMultiplier / 100;
+      sps->Input1.hitRadiusSquared = sps->Input1.hitRadius * sps->Input1.hitRadius;
+    }
 
 	sps->Union.ThBuckColl.funcCallback = RB_Burst_CollThBucket;
 	sps->Union.ThBuckColl.thread = weaponInst->thread;
@@ -350,13 +367,11 @@ void RB_Burst_DrawAll(struct GameTracker *gGT)
 			burst = thread->object;
 			burstInst = burst->explosion;
 
-#ifdef CTR_NATIVE
 			// NOTE(aalhendi): Retail can survive the one-frame null low-RAM read.
 			if (burstInst == NULL)
 			{
 				continue;
 			}
-#endif
 
 			pos.x = burstInst->matrix.t[0];
 			pos.y = burstInst->matrix.t[1];

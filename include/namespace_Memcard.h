@@ -1,6 +1,8 @@
 #ifndef CTR_NATIVE_NAMESPACE_MEMCARD_H
 #define CTR_NATIVE_NAMESPACE_MEMCARD_H
 
+#include <chaos/chaos_effect.h>
+
 // Modified from original game
 enum MC_STAGE
 {
@@ -88,6 +90,21 @@ enum MC_SCREEN
 	MC_SCREEN_ERROR_TIMEOUT = 7,
 	MC_SCREEN_NULL = 8,
 	MC_SCREEN_ERROR_NODATA = 9,
+};
+
+enum MemcardFileConstants
+{
+	// Card data bytes per file: the retail profile, this port's extension in the
+	// padding retail left over, and the trailing checksum.
+	MEMCARD_FILE_DATA_SIZE = 0x1680,
+	MEMCARD_FILE_CHECKSUM_SIZE = 2,
+};
+
+enum AdvMultiplayerConstants
+{
+	ADV_MULTIPLAYER_NO_CHARACTER = -1,
+	ADV_MULTIPLAYER_DEFAULT_PLAYERS = 1,
+	ADV_MULTIPLAYER_NUM_PLAYERS_MAX = 2,
 };
 
 enum HighScoreConstants
@@ -555,6 +572,8 @@ struct GhostProfile
 	// 0x34 -- size of struct
 };
 
+enum { MEMCARD_GHOST_PROFILE_COUNT = 7 };
+
 enum GameOptionsVolume
 {
 	GAME_OPTIONS_VOLUME_FX,
@@ -604,6 +623,117 @@ struct MemcardProfile
 	// 0x1600 - size of profile
 };
 
+// Co-op Adventure settings. The same shape is the live copy in sData and the
+// per-profile copy in the card extension.
+struct AdvMultiplayerSettings
+{
+	s16 numPlayers;
+	s16 characterID2;
+};
+
+// What makes an effect activate.
+enum ChaosTrigger
+{
+	CHAOS_TRIGGER_RANDOM = 0,
+	CHAOS_TRIGGER_PICKUP = 1,
+	CHAOS_TRIGGER_INTERVAL = 2,
+	CHAOS_TRIGGER_EXTERNAL = 3,
+	CHAOS_TRIGGER_COUNT,
+};
+
+enum ChaosDistribution
+{
+	CHAOS_DISTRIBUTION_SHARED,
+	CHAOS_DISTRIBUTION_PER_PLAYER,
+	CHAOS_DISTRIBUTION_COUNT,
+};
+
+enum
+{
+	CHAOS_DURATION_DEFAULT_SECONDS = 10,
+	CHAOS_TRIGGER_INTERVAL_DEFAULT_SECONDS = 10,
+	CHAOS_COOLDOWN_DEFAULT_SECONDS = 40,
+};
+
+// Live settings only. Disk encoding is independent of this growable array.
+// All-zero settings are unarmed; new files select every implemented effect.
+struct ChaosSettings
+{
+	u16 durationSeconds;              // how long one activation lasts
+	u16 triggerIntervalSeconds;       // cadence for Random and Interval
+	u8 trigger;                       // enum ChaosTrigger
+	u8 enabledCount;                  // how many entries below are on
+	bool effects[CHAOS_EFFECT_COUNT]; // one entry per effect, in enum order
+	bool armed;
+	u8 distribution;                  // enum ChaosDistribution
+	u8 cooldownSeconds;               // zero disables cooldowns
+	bool disabledPlayers[CHAOS_MAX_HUMAN_PLAYERS]; // zero keeps everyone enabled
+};
+
+enum ChaosSaveConstants
+{
+	CHAOS_SAVE_EFFECT_BYTES = 16,
+	CHAOS_SAVE_EFFECT_CAPACITY = CHAOS_SAVE_EFFECT_BYTES * 8,
+	// V2 keeps the slot size by assigning V1's unused tail to byte-sized options.
+	CHAOS_SAVE_V2_EFFECT_BYTES = CHAOS_SAVE_EFFECT_BYTES - 1 - CHAOS_MAX_HUMAN_PLAYERS,
+	CHAOS_SAVE_V2_EFFECT_CAPACITY = CHAOS_SAVE_V2_EFFECT_BYTES * 8,
+	// V3 gives up one more bitset byte to the cooldown.
+	CHAOS_SAVE_V3_EFFECT_BYTES = CHAOS_SAVE_V2_EFFECT_BYTES - 1,
+	CHAOS_SAVE_V3_EFFECT_CAPACITY = CHAOS_SAVE_V3_EFFECT_BYTES * 8,
+	// Low byte identifies Chaos ('C'); high byte is the format version.
+	CHAOS_SAVE_FORMAT_V1 = 0x0143,
+	CHAOS_SAVE_FORMAT_V2 = 0x0243,
+	CHAOS_SAVE_FORMAT_V3 = 0x0343,
+};
+
+// Fixed 24-byte disk entry. V2 and V3 interpret the tail as options.
+struct ChaosSettingsSaved
+{
+	u16 durationSeconds;
+	u16 triggerIntervalSeconds;
+	u8 trigger;
+	u8 armed;
+	union
+	{
+		u8 effectBits[CHAOS_SAVE_EFFECT_BYTES];
+		struct
+		{
+			u8 effectBits[CHAOS_SAVE_V2_EFFECT_BYTES];
+			u8 distribution;
+			u8 disabledPlayers[CHAOS_MAX_HUMAN_PLAYERS];
+		} v2;
+		// Written format; the player options keep their V2 offsets.
+		struct
+		{
+			u8 effectBits[CHAOS_SAVE_V3_EFFECT_BYTES];
+			u8 cooldownSeconds;
+			u8 distribution;
+			u8 disabledPlayers[CHAOS_MAX_HUMAN_PLAYERS];
+		} v3;
+	};
+	u16 format;
+};
+
+// Per-slot co-op, Chaos and difficulty settings in the retail padding.
+// Zeroed entries load as solo, Regular and Normal.
+struct MemcardExtension
+{
+	struct AdvMultiplayerSettings adventure[MEMCARD_ADV_PROFILE_COUNT];
+	struct ChaosSettingsSaved chaos[MEMCARD_ADV_PROFILE_COUNT];
+	u8 difficulty[MEMCARD_ADV_PROFILE_COUNT];
+	// Tagged engine choices: high nibble 0xa, low nibble class plus one.
+	u8 engines[MEMCARD_ADV_PROFILE_COUNT][2];
+};
+
+// The whole SLOTS file payload: the retail profile followed by this port's
+// extension. header[1] keeps advertising the retail profile size, so retail and
+// older builds still accept the card.
+struct MemcardData
+{
+	struct MemcardProfile profile;
+	struct MemcardExtension extension;
+};
+
 CTR_STATIC_ASSERT(sizeof(struct HighScoreEntry) == 0x18);
 CTR_STATIC_ASSERT(sizeof(struct HighScoreTrack) == 0x124);
 CTR_STATIC_ASSERT((u16)MEMCARD_PROFILE_VERSION == 0xffee);
@@ -630,60 +760,30 @@ CTR_STATIC_ASSERT(OFFSETOF(struct MemcardProfile, advProgress) == 0x4);
 CTR_STATIC_ASSERT(OFFSETOF(struct MemcardProfile, gameSave) == 0x144);
 CTR_STATIC_ASSERT(sizeof(struct MemcardProfile) == 0x1600);
 CTR_STATIC_ASSERT(sizeof(struct AdvProgress) == 0x50);
+// Only the disk shape is pinned; catalogue growth leaves the slot stride alone.
+CTR_STATIC_ASSERT((int)CHAOS_EFFECT_COUNT <= (int)CHAOS_SAVE_V3_EFFECT_CAPACITY);
+CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, durationSeconds) == 0x0);
+CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, triggerIntervalSeconds) == 0x2);
+CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, trigger) == 0x4);
+CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, armed) == 0x5);
+CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, effectBits) == 0x6);
+CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, v2.distribution) == 0x11);
+CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, v2.disabledPlayers) == 0x12);
+CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, v3.cooldownSeconds) == 0x10);
+CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, v3.distribution) == 0x11);
+CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, v3.disabledPlayers) == 0x12);
+CTR_STATIC_ASSERT(OFFSETOF(struct ChaosSettingsSaved, format) == 0x16);
+CTR_STATIC_ASSERT(sizeof(struct ChaosSettingsSaved) == 0x18);
+CTR_STATIC_ASSERT(OFFSETOF(struct MemcardExtension, chaos) == 0x10);
+CTR_STATIC_ASSERT(CTR_OFFSET_OF_ARRAY(struct MemcardExtension, chaos, 1) == 0x28);
+CTR_STATIC_ASSERT(sizeof(struct MemcardExtension) == 0x7c);
+CTR_STATIC_ASSERT(OFFSETOF(struct MemcardData, extension) == sizeof(struct MemcardProfile));
+CTR_STATIC_ASSERT(sizeof(struct MemcardData) == 0x167c);
+CTR_STATIC_ASSERT(sizeof(struct MemcardData) <= (MEMCARD_FILE_DATA_SIZE - MEMCARD_FILE_CHECKSUM_SIZE));
 CTR_STATIC_ASSERT(sizeof(struct GhostProfile) == 0x34);
 CTR_STATIC_ASSERT(OFFSETOF(struct GameOptions, rwd) == 0x6);
 CTR_STATIC_ASSERT(OFFSETOF(struct GameOptions, audioMode) == 0x24);
 CTR_STATIC_ASSERT(sizeof(struct GameOptions) == 0x28);
 CTR_STATIC_ASSERT(OFFSETOF(struct GameSave, options) == 0x1494);
-
-extern struct GameSave gameSave;
-extern struct AdvProgress advProgress;
-
-extern s32 memcardFileSize;
-extern s32 memoryCard_SizeRemaining CTR_PSX_MATCH_SECTION(".bss");
-extern s32 crc16_checkpoint_byteIndex;
-extern s32 HwCARD_EvSpERROR;
-extern s32 memcardSlot;
-extern s32 HwCARD_EvSpNEW;
-extern s32 SwCARD_EvSpNEW;
-extern s32 SwCARD_EvSpERROR;
-extern s32 HwCARD_EvSpIOE;
-extern u32 memcardStatusFlags;
-extern s32 crc16_checkpoint_status;
-extern s32 SwCARD_EvSpIOE;
-extern s32 memcardIconSize;
-extern s32 HwCARD_EvSpTIMOUT;
-extern s32 SwCARD_EvSpTIMOUT;
-extern b16 unk_memcardRelated_8008d928;
-extern b16 boolMemcardDataOutdated;
-extern b16 unk8008d95c;
-extern b16 unk8008d964;
-extern b16 boolAdvProfilesChecked;
-extern s16 advProfileIndex;
-extern s16 memcardAction;
-extern b16 boolError;
-extern char s_memcardFileCurr[0x20];
-extern char ghostFileNameFinal[0x20];
-extern char memcardBytes[0x1680];
-extern s32 memcard_stage;
-extern u8 *memcard_ptrStart;
-extern s32 memcard_fd;
-extern s32 memcard_remainingAttempts;
-extern char s_memcardDirHeader[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_AnyFile[] CTR_PSX_MATCH_SECTION(".data");
-extern void *ptrToMemcardBuffer1;
-extern void *ptrToMemcardBuffer2;
-extern s16 mcStart;
-extern s16 mcScreenText;
-extern s16 LoadSave_SpinRateY[4] CTR_PSX_MATCH_SECTION(".data");
-extern char stringFormat1[] CTR_PSX_MATCH_SECTION(".data");
-extern char stringFormat2[] CTR_PSX_MATCH_SECTION(".data");
-extern s32 greyColor CTR_PSX_MATCH_SECTION(".data");
-extern s32 greenColor CTR_PSX_MATCH_SECTION(".data");
-extern s32 s_percent_sign CTR_PSX_MATCH_SECTION(".data");
-extern s32 redColor CTR_PSX_MATCH_SECTION(".data");
-extern s32 ghostIconColor CTR_PSX_MATCH_SECTION(".data");
-extern char unk_BeforeTokenMenu[] CTR_PSX_MATCH_SECTION(".data");
-extern char str_underscore[] CTR_PSX_MATCH_SECTION(".data");
 
 #endif

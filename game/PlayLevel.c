@@ -1,8 +1,9 @@
 #include <common.h>
+#include <extended_lap_times.h>
+#include "Vehicle/VehicleRetailMemory.h"
 
 enum PlayLevelConstants
 {
-	PLAYLEVEL_DRIVER_COUNT = 8,
 	PLAYLEVEL_FINISHLINE_NEAR_DISTANCE = 1200,
 	PLAYLEVEL_FINISHLINE_FAR_DISTANCE = 32000,
 	PLAYLEVEL_REVERSE_DISTANCE_MAX = 1000,
@@ -25,51 +26,264 @@ enum PlayLevelConstants
 	PLAYLEVEL_BLASTED_DAMAGE = 2,
 };
 
-#ifdef CTR_NATIVE
-// Levels without a restart table make retail read this from low memory.
-#define PLAYLEVEL_FIRST_DIST_TO_FINISH(level) \
-	(((level)->ptr_restart_points != NULL) ? (level)->ptr_restart_points[0].distToFinish : CTR_LOW_MEMORY_DIST_TO_FINISH)
-#else
-#define PLAYLEVEL_FIRST_DIST_TO_FINISH(level) ((level)->ptr_restart_points[0].distToFinish)
-#endif
+// Events where the driver shares the track with nobody else, so
+// "all other racers have arrived" would already be true on lap one.
+static bool PlayLevel_IsSoloOnlyRaceMode(u32 gameMode1)
+{
+	return ((gameMode1 & TIME_TRIAL) != 0) || ((gameMode1 & RELIC_RACE) != 0) || ((gameMode1 & CRYSTAL_CHALLENGE) != 0);
+}
+
+// Whether the auto-end option is allowed to decide the end of this event
+bool PlayLevel_CanAutoEndRace(struct GameTracker *gGT)
+{
+	// Off keeps the retail rules only
+	if (!g_config.autoEndRaceWhenOthersFinish)
+	{
+		return false;
+	}
+
+	// Battle ends through its own rules and never runs the lap stats
+	if ((gGT->gameMode1 & BATTLE_MODE) != 0)
+	{
+		return false;
+	}
+
+	if (PlayLevel_IsSoloOnlyRaceMode(gGT->gameMode1))
+	{
+		return false;
+	}
+
+	// Levels that are not a race, where nobody can arrive at all. Menus, the
+	// adventure hub and cutscenes reach the lap stats in some level builds,
+	// and the attract demo races on its own
+	if ((gGT->gameMode1 & (MAIN_MENU | ADVENTURE_ARENA | GAME_CUTSCENE)) != 0 || (gGT->boolDemoMode != 0))
+	{
+		return false;
+	}
+
+	return true;
+}
+
+// Optional generalization of the multiplayer VS rule: end the race as soon
+// as every other racer has arrived, instead of waiting for the last kart
+static bool PlayLevel_ShouldEndWhenOthersArrived(struct GameTracker *gGT)
+{
+	// Off, solo-only events and battle keep the retail rules only
+	if (!PlayLevel_CanAutoEndRace(gGT))
+	{
+		return false;
+	}
+
+	int totalRacerCount = gGT->numPlyrNextGame + gGT->numBotsNextGame;
+
+	// Everyone arrived except at most the one kart still driving
+	return sdata->numPlayersFinishedRace >= (totalRacerCount - 1);
+}
+
+// Confetti celebrates the result of the round, so it only belongs to racers that
+// actually won it. Retail gives it to whoever crosses the line first, which in
+// Adventure co-op happens before the pair knows the outcome, so the co-op pair is
+// celebrated from the race-end block instead.
+static void PlayLevel_CelebrateWinner(struct GameTracker *gGT, struct Driver *winner, int winnerIndex, int winnerCount)
+{
+	u8 driverID = winner->driverID;
+
+	// amount of confetti particles
+	gGT->confetti.numParticles_max = PLAYLEVEL_CONFETTI_PARTICLES;
+	gGT->confetti.vanishRate = PLAYLEVEL_CONFETTI_PARTICLES;
+
+	// how many racers are being celebrated, and the slot this driver ID lands in
+	gGT->numWinners = winnerCount;
+	gGT->winnerIndex[winnerIndex] = driverID;
+
+	// edit window variables for confetti
+	gGT->pushBuffer[driverID].fadeFromBlack_currentValue = PLAYLEVEL_WINNER_FADE_CURRENT;
+	gGT->pushBuffer[driverID].fadeFromBlack_desiredResult = PLAYLEVEL_WINNER_FADE_DESIRED;
+	gGT->pushBuffer[driverID].fade_step = PLAYLEVEL_WINNER_FADE_STEP;
+}
+
+// The next forward crossing only clears the mark instead of completing a lap.
+void PlayLevel_MarkBackwardsCrossing(struct Driver *driver)
+{
+	driver->distanceDrivenBackwards = PLAYLEVEL_REVERSE_CROSSING_PENALTY;
+	driver->actionsFlagSet |= ACTION_BEHIND_START_LINE;
+}
+
+void PlayLevel_CrossFinishLine(struct Driver *driver, bool leadingHuman, bool coopRace)
+{
+	struct GameTracker *tracker = GAME_TRACKER;
+	driver->distanceDrivenBackwards = 0;
+	if ((driver->actionsFlagSet & ACTION_BEHIND_START_LINE) != 0)
+	{
+		driver->actionsFlagSet &= ~ACTION_BEHIND_START_LINE;
+		return;
+	}
+	driver->distanceToFinish_checkpoint = driver->distanceToFinish_curr;
+	if (driver->lapIndex < tracker->numLaps)
+	{
+		if ((tracker->gameMode1 & GAME_MODE_SAVE_LAP_TIME_MASK) != 0 && driver->instSelf->thread->modelIndex == DYNAMIC_PLAYER)
+		{
+			int lapTime = CTR_MipsSubLo(tracker->elapsedEventTime, driver->lapTime);
+			if (tracker->numLaps > EXTENDED_LAP_HISTORY_CAPACITY)
+			{
+				ExtendedLapTimes_RecordBest(driver->driverID, driver->lapIndex, lapTime);
+			}
+			else
+			{
+				UI_SaveLapTime(driver->lapIndex, lapTime, driver->driverID);
+				tracker->lapTime[driver->lapIndex] = lapTime;
+			}
+		}
+		driver->lapTime = tracker->elapsedEventTime;
+		driver->lapIndex++;
+		if (leadingHuman)
+		{
+			OtherFX_Play(PLAYLEVEL_FINAL_LAP_SOUND, 1);
+			Voiceline_ClearTimeStamp();
+		}
+		if (driver->lapIndex == tracker->numLaps - 1 && (driver->actionsFlagSet & ACTION_BOT) == 0)
+		{
+			sdata->finalLapTextTimer[driver->driverID] = PLAYLEVEL_FINAL_LAP_TEXT_FRAMES;
+		}
+	}
+	if (driver->lapIndex != tracker->numLaps || (driver->actionsFlagSet & ACTION_RACE_FINISHED) != 0)
+	{
+		return;
+	}
+	driver->actionsFlagSet |= ACTION_RACE_FINISHED;
+	if ((tracker->gameMode1 & END_OF_RACE) == 0)
+	{
+		driver->driverRank = sdata->numPlayersFinishedRace++;
+	}
+	driver->heldItemID = HELD_ITEM_NONE;
+	if ((driver->actionsFlagSet & ACTION_BOT) == 0)
+	{
+		if (!coopRace && driver->driverRank == PLAYLEVEL_FIRST_PLACE_RANK)
+		{
+			PlayLevel_CelebrateWinner(tracker, driver, PLAYLEVEL_FIRST_WINNER_INDEX, PLAYLEVEL_SINGLE_WINNER_COUNT);
+		}
+		driver->noItemTimer = 0;
+		BOTS_Driver_Convert(driver);
+	}
+}
+
+// Finishes every racer still driving and opens the end-of-race flow.
+void PlayLevel_EndRace(struct GameTracker *gGT, bool endedByOthersArrived)
+{
+	const int driverCapacity = len(gGT->drivers);
+	const int humanPlayerCount = gGT->numPlyrCurrGame;
+	const b32 coopRace = MainGameEnd_IsCoopRace(gGT);
+
+	// End race for all drivers
+	for (int driverIndex = 0; driverIndex < driverCapacity; driverIndex++)
+	{
+		// Get address of each player structure
+		struct Driver *driver = gGT->drivers[driverIndex];
+
+		if (driver == NULL || (driver->actionsFlagSet & ACTION_RACE_FINISHED) != 0)
+		{
+			continue;
+		}
+
+		driver->actionsFlagSet |= ACTION_RACE_FINISHED;
+
+		// remove weapon
+		driver->heldItemID = HELD_ITEM_NONE;
+
+		// skip AIs
+		if ((driver->actionsFlagSet & ACTION_BOT) != 0)
+		{
+			continue;
+		}
+
+		// Blasting the driver still out on track is a retail VS ending only
+		if (endedByOthersArrived)
+		{
+			continue;
+		}
+
+		// === VS Mode ===
+
+		// Adventure co-op has no losing racer, so nobody is blasted
+		if (coopRace)
+		{
+			continue;
+		}
+
+		// Make the player Blasted
+		VehPickState_NewState(driver, PLAYLEVEL_BLASTED_DAMAGE, driver, 0);
+
+		// Reduce counters for AttackingPlayer and AttackedByPlayer
+		driver->numTimesAttackedByPlayer[driver->driverID]--;
+		driver->numTimesAttackingPlayer[driver->driverID]--;
+	}
+
+	// Adventure co-op has one result for the pair, so the confetti waits until
+	// this frame, where it is known whether the pair took the top two places.
+	if (coopRace && MainGameEnd_AdventureRaceWon(gGT))
+	{
+		for (int playerIndex = 0; playerIndex < humanPlayerCount; playerIndex++)
+		{
+			struct Driver *driver = gGT->drivers[playerIndex];
+
+			if (driver != NULL)
+			{
+				PlayLevel_CelebrateWinner(gGT, driver, playerIndex, humanPlayerCount);
+			}
+		}
+	}
+
+	MainGameEnd_Initialize();
+}
+
+// Developer hack support: completes the driver's last lap through the regular
+// finish line path, so placing, lap times and rewards follow the usual rules.
+void PlayLevel_FinishRaceNow(struct Driver *driver, bool coopRace)
+{
+	driver->actionsFlagSet &= ~ACTION_BEHIND_START_LINE;
+	driver->lapIndex = GAME_TRACKER->numLaps - 1;
+	PlayLevel_CrossFinishLine(driver, true, coopRace);
+}
 
 void PlayLevel_UpdateLapStats(void)
 {
-	s32 bestDriverIndex;
+	int bestDriverIndex;
+	int effectiveLapIndex;
 	struct Driver *farthestHuman;
 	struct Driver *currDriver;
-	s32 distToFinish_prev;
-	s32 minDistance;
-	s32 bestLapIndex;
-	s32 driverIndex;
-	s32 finishedHumanCount;
-	s32 firstUnfinishedRank;
-	struct GameTracker *gGT = GAME_TRACKER;
+	int distToFinish_prev;
+	int distToFinish_curr;
+	int minDistance;
+	int bestLapIndex;
+	int driverIndex;
+	int finishedHumanCount;
+	int currRank;
+	b32 coopRace;
+	struct GameTracker *gGT = sdata->gGT;
 
-	firstUnfinishedRank = 0;
 	finishedHumanCount = 0;
+	const int driverCapacity = len(gGT->drivers);
+	currRank = 0;
+	coopRace = MainGameEnd_IsCoopRace(gGT);
 
-	// Driver leading the previous race order, not a rank index.
+	// driver pointer,
+	// unlike other "rank" index variables
 	farthestHuman = NULL;
 
 	// find farthest-ahead human
-	for (driverIndex = 0; driverIndex < PLAYLEVEL_DRIVER_COUNT; driverIndex++)
+	for (int raceOrderIndex = 0; raceOrderIndex < driverCapacity; raceOrderIndex++)
 	{
-		struct Driver *orderedDriver;
+		currDriver = gGT->driversInRaceOrder[raceOrderIndex];
 
-		orderedDriver = gGT->driversInRaceOrder[driverIndex];
-
-		if ((orderedDriver != 0) && ((orderedDriver->actionsFlagSet & ACTION_BOT) == 0))
+		if ((currDriver != 0) && ((currDriver->actionsFlagSet & ACTION_BOT) == 0))
 		{
-			farthestHuman = orderedDriver;
+			farthestHuman = currDriver;
 			break;
 		}
 	}
 
-	for (driverIndex = 0; driverIndex < PLAYLEVEL_DRIVER_COUNT; driverIndex++)
+	for (driverIndex = 0; driverIndex < driverCapacity; driverIndex++)
 	{
-		s32 newRank;
-
 		gGT->driversInRaceOrder[driverIndex] = NULL;
 
 		currDriver = gGT->drivers[driverIndex];
@@ -82,18 +296,25 @@ void PlayLevel_UpdateLapStats(void)
 		// before and after
 		distToFinish_prev = currDriver->distanceToFinish_curr;
 		VehLap_UpdateProgress(currDriver);
+		distToFinish_curr = currDriver->distanceToFinish_curr;
+		const bool teleportedAcrossFinish = Chaos_ConsumeTeleportLapCrossing(currDriver);
 
-		// NOTE(aalhendi): Publish progress before clamping; lap checks reread the driver owner.
-		currDriver->distanceDrivenBackwards += currDriver->distanceToFinish_curr - (u32)distToFinish_prev;
+		int drivenBackwards = CTR_MipsAddLo(currDriver->distanceDrivenBackwards, CTR_MipsSubLo(distToFinish_curr, distToFinish_prev));
 
-		if ((s32)currDriver->distanceDrivenBackwards < 0)
+		// clamp minimum
+		if (drivenBackwards < 0)
 		{
-			currDriver->distanceDrivenBackwards = 0;
+			drivenBackwards = 0;
 		}
-		else if ((s32)currDriver->distanceDrivenBackwards > PLAYLEVEL_REVERSE_DISTANCE_MAX)
+
+		// clamp to max
+		else if (drivenBackwards > PLAYLEVEL_REVERSE_DISTANCE_MAX)
 		{
-			currDriver->distanceDrivenBackwards = PLAYLEVEL_REVERSE_DISTANCE_MAX;
+			drivenBackwards = PLAYLEVEL_REVERSE_DISTANCE_MAX;
 		}
+
+		// update distance driven backwards
+		currDriver->distanceDrivenBackwards = drivenBackwards;
 
 		// === Natty Video ===
 		// https://www.youtube.com/watch?v=lDaT2rY6GKI
@@ -102,119 +323,12 @@ void PlayLevel_UpdateLapStats(void)
 		// Part B: 32000 distToFinish -> 1200 distToFinish
 		// Part C: 1200 distToFinish -> Finish-line
 
-		if (
+		if ((gGT->gameMode1 & BATTLE_MODE) == 0 &&
 		    // crossed finishline (forwards)
-		    (distToFinish_prev < PLAYLEVEL_FINISHLINE_NEAR_DISTANCE) && (((s32)currDriver->distanceToFinish_curr) > PLAYLEVEL_FINISHLINE_FAR_DISTANCE))
+		    (teleportedAcrossFinish ||
+		     ((distToFinish_prev < PLAYLEVEL_FINISHLINE_NEAR_DISTANCE) && (distToFinish_curr > PLAYLEVEL_FINISHLINE_FAR_DISTANCE))))
 		{
-			// Set racer's distance driven backwards to zero
-			currDriver->distanceDrivenBackwards = 0;
-
-			if ((currDriver->actionsFlagSet & ACTION_BEHIND_START_LINE) != 0)
-			{
-				currDriver->actionsFlagSet &= ~ACTION_BEHIND_START_LINE;
-
-				goto UpdateFinishedDriverRank;
-			}
-
-			// update checkpoint with distToFinish
-			currDriver->distanceToFinish_checkpoint = currDriver->distanceToFinish_curr;
-
-			if (gGT->numLaps >= (currDriver->lapIndex + 1))
-			{
-				if (
-				    // If you're in Arcade, or
-				    // If you're in Adventure, or
-				    // If you're in Time Trial
-				    ((gGT->gameMode1 & GAME_MODE_SAVE_LAP_TIME_MASK) != 0) &&
-
-				    // player of any kind
-				    (currDriver->instSelf->thread->modelIndex == DYNAMIC_PLAYER))
-				{
-					UI_SaveLapTime(currDriver->lapIndex, (s32)((u32)gGT->elapsedEventTime - (u32)currDriver->lapTime), currDriver->driverID);
-
-					gGT->lapTime[currDriver->lapIndex] = (s32)((u32)gGT->elapsedEventTime - (u32)currDriver->lapTime);
-				}
-
-				// time on the clock
-				currDriver->lapTime = gGT->elapsedEventTime;
-
-				// lap counter = lap counter + 1
-				currDriver->lapIndex++;
-
-				// if farthest-ahead human
-				if (currDriver == farthestHuman)
-				{
-					OtherFX_Play(PLAYLEVEL_FINAL_LAP_SOUND, 1);
-					Voiceline_ClearTimeStamp();
-				}
-
-				// If Final Lap
-				if (currDriver->lapIndex == (GAME_TRACKER->numLaps - 1))
-				{
-					if ((currDriver->actionsFlagSet & ACTION_BOT) == 0)
-					{
-						// frames, so the animation lasts 3 seconds
-						finalLapTextTimer[driverIndex] = PLAYLEVEL_FINAL_LAP_TEXT_FRAMES;
-					}
-				}
-			}
-
-			// If did not just finish race
-			if (currDriver->lapIndex != gGT->numLaps)
-			{
-				goto UpdateFinishedDriverRank;
-			}
-
-			// === If did just finish race ===
-
-			if ((currDriver->actionsFlagSet & ACTION_RACE_FINISHED) == 0)
-			{
-				currDriver->actionsFlagSet |= ACTION_RACE_FINISHED;
-
-				// === Run on first frame that race ends ===
-
-				// if total event hasn't finished (gGT->gameMode1)
-				if ((gGT->gameMode1 & END_OF_RACE) == 0)
-				{
-					// set driver placement rank, based on
-					// how many drivers have finished the race
-					currDriver->driverRank = numPlayersFinishedRace;
-					numPlayersFinishedRace++;
-				}
-
-				// you have no weapon
-				currDriver->heldItemID = HELD_ITEM_NONE;
-
-				if ((currDriver->actionsFlagSet & ACTION_BOT) == 0)
-				{
-					// If this racer is in first place
-					if (currDriver->driverRank == PLAYLEVEL_FIRST_PLACE_RANK)
-					{
-						// amount of confetti particles
-						gGT->confetti.numParticles_max = PLAYLEVEL_CONFETTI_PARTICLES;
-						gGT->confetti.vanishRate = PLAYLEVEL_CONFETTI_PARTICLES;
-
-						// one person won,
-						// one person gets confetti
-						gGT->winnerIndex[PLAYLEVEL_FIRST_WINNER_INDEX] = currDriver->driverID;
-						gGT->numWinners = PLAYLEVEL_SINGLE_WINNER_COUNT;
-
-						// edit window variables for confetti
-						gGT->pushBuffer[gGT->winnerIndex[PLAYLEVEL_FIRST_WINNER_INDEX]].fadeFromBlack_currentValue = PLAYLEVEL_WINNER_FADE_CURRENT;
-						gGT->pushBuffer[gGT->winnerIndex[PLAYLEVEL_FIRST_WINNER_INDEX]].fadeFromBlack_desiredResult = PLAYLEVEL_WINNER_FADE_DESIRED;
-						gGT->pushBuffer[gGT->winnerIndex[PLAYLEVEL_FIRST_WINNER_INDEX]].fade_step = PLAYLEVEL_WINNER_FADE_STEP;
-					}
-					if (currDriver->noItemTimer != 0)
-					{
-						currDriver->noItemTimer = 0;
-						currDriver->heldItemID = HELD_ITEM_NONE;
-					}
-
-					// turn driver into robotcar
-					BOTS_Driver_Convert(currDriver);
-				}
-				goto UpdateFinishedDriverRank;
-			}
+			PlayLevel_CrossFinishLine(currDriver, currDriver == farthestHuman, coopRace);
 		}
 
 		// if player did not just finish a lap (correctly)
@@ -222,40 +336,37 @@ void PlayLevel_UpdateLapStats(void)
 		{
 			if (
 			    // crossed startline backwards
-			    (((s32)currDriver->distanceToFinish_curr) < PLAYLEVEL_FINISHLINE_NEAR_DISTANCE) && (distToFinish_prev > PLAYLEVEL_FINISHLINE_FAR_DISTANCE))
+			    (distToFinish_curr < PLAYLEVEL_FINISHLINE_NEAR_DISTANCE) && (distToFinish_prev > PLAYLEVEL_FINISHLINE_FAR_DISTANCE))
 			{
 				// automatic backwards penalty
-				currDriver->distanceDrivenBackwards = PLAYLEVEL_REVERSE_CROSSING_PENALTY;
-				currDriver->actionsFlagSet |= ACTION_BEHIND_START_LINE;
+				PlayLevel_MarkBackwardsCrossing(currDriver);
 			}
 
 			// if player did not JUST cross finish backwards
 			else
 			{
+				u32 trackLen = gGT->level1->ptr_restart_points != NULL ? gGT->level1->ptr_restart_points[0].distToFinish : VEH_RETAIL_LOW_MEMORY_DIST_TO_FINISH;
+
 				if (
 				    // if player did not EVER cross finish backwards
 				    ((currDriver->actionsFlagSet & ACTION_BEHIND_START_LINE) == 0) &&
 
 				    (
 				        // if distance driven this frame is less than...
-				        (currDriver->distanceToFinish_checkpoint - ((s32)currDriver->distanceToFinish_curr)) <=
+				        (currDriver->distanceToFinish_checkpoint - distToFinish_curr) <=
 
 				        // level's distance to finish
-				        (u32)((PLAYLEVEL_FIRST_DIST_TO_FINISH(gGT->level1) >> 2) << 3)))
+				        ((trackLen >> 2) << 3)))
 				{
 					// save distance for next frame
-					currDriver->distanceToFinish_checkpoint = currDriver->distanceToFinish_curr;
+					currDriver->distanceToFinish_checkpoint = distToFinish_curr;
 				}
 			}
-
-		UpdateFinishedDriverRank:
-			if ((currDriver->actionsFlagSet & ACTION_RACE_FINISHED) == 0)
-			{
-				// set rank to "unsorted"
-				currDriver->driverRank = PLAYLEVEL_UNSORTED_RANK;
-
-				continue;
-			}
+		}
+		if ((currDriver->actionsFlagSet & ACTION_RACE_FINISHED) == 0)
+		{
+			currDriver->driverRank = PLAYLEVEL_UNSORTED_RANK;
+			continue;
 		}
 
 		// === Driver Finished Race ===
@@ -267,20 +378,18 @@ void PlayLevel_UpdateLapStats(void)
 		}
 
 		// increase your rank in the race, someone passed you
-		newRank = currDriver->driverRank + 1;
+		int newRank = currDriver->driverRank + 1;
 
 		// get human in last
-		if (firstUnfinishedRank < newRank)
+		if (currRank < newRank)
 		{
-			firstUnfinishedRank = newRank;
+			currRank = newRank;
 		}
 	}
 
 	// sort all drivers that have NOT finished race
-	for (driverIndex = firstUnfinishedRank; driverIndex < PLAYLEVEL_DRIVER_COUNT; driverIndex++)
+	for (; currRank < driverCapacity; currRank++)
 	{
-		s32 candidateIndex;
-
 		// set "min" distance to max
 		minDistance = PLAYLEVEL_DISTANCE_SENTINEL;
 
@@ -292,27 +401,28 @@ void PlayLevel_UpdateLapStats(void)
 
 		// look for "next" farthest driver,
 		// out of all unsorted drivers remaining
-		for (candidateIndex = 0; candidateIndex < PLAYLEVEL_DRIVER_COUNT; candidateIndex++)
+		for (driverIndex = 0; driverIndex < driverCapacity; driverIndex++)
 		{
-			struct Driver *candidateDriver;
-			s32 effectiveLapIndex;
-
 			// get current driver
-			candidateDriver = gGT->drivers[candidateIndex];
+			currDriver = gGT->drivers[driverIndex];
 
-			if (candidateDriver == NULL)
+			if (currDriver == NULL)
 			{
 				continue;
 			}
 
-			if (candidateDriver->driverRank != PLAYLEVEL_UNSORTED_RANK)
+			if (currDriver->driverRank != PLAYLEVEL_UNSORTED_RANK)
 			{
 				continue;
 			}
 
-			// NOTE(aalhendi): Being behind the start line subtracts one effective lap.
-			effectiveLapIndex = candidateDriver->lapIndex;
-			effectiveLapIndex -= (candidateDriver->actionsFlagSet & ACTION_BEHIND_START_LINE) != 0;
+			// driver lap index
+			effectiveLapIndex = currDriver->lapIndex;
+
+			if ((currDriver->actionsFlagSet & ACTION_BEHIND_START_LINE) != 0)
+			{
+				effectiveLapIndex -= 1;
+			}
 
 			if (
 			    // new highest lap
@@ -322,58 +432,68 @@ void PlayLevel_UpdateLapStats(void)
 
 			    (
 			        // same lap
-			        (effectiveLapIndex == bestLapIndex) &&
+			        (bestLapIndex == effectiveLapIndex) &&
 
 			        // AND
 
 			        // new lowest distance (max progress)
-			        ((s32)candidateDriver->distanceToFinish_curr < minDistance)))
+			        ((s32)currDriver->distanceToFinish_curr < minDistance)))
 			{
 				// set new min distToFinish (max progress)
-				minDistance = candidateDriver->distanceToFinish_curr;
-
-				// index of driver closest to finish
-				bestDriverIndex = candidateIndex;
+				minDistance = currDriver->distanceToFinish_curr;
 
 				// highest lap
 				bestLapIndex = effectiveLapIndex;
+
+				// index of driver closest to finish
+				bestDriverIndex = driverIndex;
 			}
 		}
 
 		if (bestDriverIndex != PLAYLEVEL_UNSORTED_RANK)
 		{
-			if (gGT->trafficLightsTimer > 0)
+			// If traffic lights run out
+			if (gGT->trafficLightsTimer < 1)
 			{
-				gGT->drivers[bestDriverIndex]->driverRank = kartSpawnOrderArray[bestDriverIndex];
-				gGT->humanPlayerPositions[bestDriverIndex] = kartSpawnOrderArray[bestDriverIndex];
+				gGT->drivers[bestDriverIndex]->driverRank = currRank;
 			}
+
+			// if traffic lights >= 1
 			else
 			{
-				gGT->drivers[bestDriverIndex]->driverRank = driverIndex;
+				// set every driver position rank,
+				// to the order that they spawn on the starting line
+				gGT->drivers[bestDriverIndex]->driverRank = sdata->kartSpawnOrderArray[bestDriverIndex];
+				if (bestDriverIndex < gGT->numPlyrCurrGame)
+				{
+					gGT->humanPlayerPositions[bestDriverIndex] = sdata->kartSpawnOrderArray[bestDriverIndex];
+				}
 			}
+		}
+		else
+		{
+			break;
 		}
 	}
 
-	for (driverIndex = 0; driverIndex < PLAYLEVEL_DRIVER_COUNT; driverIndex++)
+	for (driverIndex = 0; driverIndex < driverCapacity; driverIndex++)
 	{
-		struct Driver *rankedDriver;
-
 		// get pointer to each player structure
-		rankedDriver = gGT->drivers[driverIndex];
+		currDriver = gGT->drivers[driverIndex];
 
-		if (rankedDriver == NULL)
+		if (currDriver == NULL)
 		{
 			continue;
 		}
 
 		// should be impossible to be -1 here
-		if (rankedDriver->driverRank > PLAYLEVEL_UNSORTED_RANK)
+		if (currDriver->driverRank > PLAYLEVEL_UNSORTED_RANK && currDriver->driverRank < driverCapacity)
 		{
-			gGT->driversInRaceOrder[rankedDriver->driverRank] = rankedDriver;
+			gGT->driversInRaceOrder[currDriver->driverRank] = currDriver;
 		}
 	}
 
-	for (driverIndex = 0; driverIndex < GAME_TRACKER->numPlyrCurrGame; driverIndex++)
+	for (driverIndex = 0; driverIndex < gGT->numPlyrCurrGame; driverIndex++)
 	{
 		// pointer to each player structure
 		currDriver = gGT->drivers[driverIndex];
@@ -383,15 +503,17 @@ void PlayLevel_UpdateLapStats(void)
 			continue;
 		}
 
-		if ((PLAYLEVEL_UNSORTED_RANK < currDriver->driverRank) && (PLAYLEVEL_PASS_VOICELINE_DELAY < gGT->elapsedEventTime) &&
-		    ((s8)gGT->humanPlayerPositions[driverIndex] < currDriver->driverRank))
+		int currRank = currDriver->driverRank;
+
+		if ((PLAYLEVEL_UNSORTED_RANK < currRank) && (PLAYLEVEL_PASS_VOICELINE_DELAY < gGT->elapsedEventTime) &&
+		    ((s8)gGT->humanPlayerPositions[driverIndex] < currRank))
 		{
-			s32 characterID = g_characterIDs[GAME_TRACKER->driversInRaceOrder[currDriver->driverRank - 1]->driverID];
+			int characterID = data.characterIDs[gGT->driversInRaceOrder[currRank - 1]->driverID];
 
 			// Make driver talk
-			Voiceline_RequestPlay(PLAYLEVEL_PASS_VOICELINE, characterID, PLAYLEVEL_VOICELINE_FLAGS);
+			Voiceline_RequestPlayOwned(PLAYLEVEL_PASS_VOICELINE, characterID, PLAYLEVEL_VOICELINE_FLAGS, gGT->driversInRaceOrder[currRank - 1]);
 		}
-		gGT->humanPlayerPositions[driverIndex] = currDriver->driverRank;
+		gGT->humanPlayerPositions[driverIndex] = currRank;
 	}
 
 	// If already finished race
@@ -400,59 +522,46 @@ void PlayLevel_UpdateLapStats(void)
 		return;
 	}
 
+	int humanPlayerCount = gGT->numPlyrCurrGame;
 
 	// Check if race should end
+	bool shouldEndRace = false;
+
+	// Retail only ever leaves a human driving after the trigger below in
+	// multiplayer VS, and that is where the end-of-race blast belongs
+	bool endedByOthersArrived = false;
+
+	// Retail rules: 1P ends when the human finishes, multiplayer VS ends one
+	// human early, and arcade waits for every human player
 	if ((
 	        // 1P game, with 1 human finished
-	        (gGT->numPlyrCurrGame == 1) && (finishedHumanCount > 0)
+	        (humanPlayerCount == 1) && (finishedHumanCount > 0)
 
 	            ) ||
 
 	    (
-	        // Multiplayer VS, all finished except one
-	        (finishedHumanCount >= (gGT->numPlyrCurrGame - 1)) && (gGT->numPlyrCurrGame > 1) && ((gGT->gameMode1 & ARCADE_MODE) == 0)) ||
+	        // Multiplayer VS, all finished except one; an Adventure co-op race is
+	        // not a versus round, so it waits for the last racer below instead
+	        (humanPlayerCount > 1) && !coopRace && ((gGT->gameMode1 & ARCADE_MODE) == 0) &&
+	            (finishedHumanCount >= (humanPlayerCount - 1))) ||
 
 	    (
-	        // Arcade mode, all humans finished
-	        ((gGT->gameMode1 & ARCADE_MODE) != 0) && (gGT->numPlyrCurrGame <= finishedHumanCount)))
+	        // Arcade mode or Adventure co-op, all humans finished
+	        ((gGT->gameMode1 & ARCADE_MODE) != 0 || coopRace) && (humanPlayerCount <= finishedHumanCount))
+	  )
 	{
-		// End race for all drivers
-		for (driverIndex = 0; driverIndex < PLAYLEVEL_DRIVER_COUNT; driverIndex++)
-		{
-			// Get address of each player structure
-			currDriver = gGT->drivers[driverIndex];
+		shouldEndRace = true;
+	}
 
-			if (currDriver == NULL)
-			{
-				continue;
-			}
+	// Optional: also end the race once every other racer has arrived
+	else if (PlayLevel_ShouldEndWhenOthersArrived(gGT))
+	{
+		shouldEndRace = true;
+		endedByOthersArrived = true;
+	}
 
-			if ((currDriver->actionsFlagSet & ACTION_RACE_FINISHED) != 0)
-			{
-				continue;
-			}
-
-			currDriver->actionsFlagSet |= ACTION_RACE_FINISHED;
-
-			// remove weapon
-			currDriver->heldItemID = HELD_ITEM_NONE;
-
-			// skip AIs
-			if ((currDriver->actionsFlagSet & ACTION_BOT) != 0)
-			{
-				continue;
-			}
-
-			// === VS Mode ===
-
-			// Make the player Blasted
-			VehPickState_NewState(currDriver, PLAYLEVEL_BLASTED_DAMAGE, currDriver, 0);
-
-			// Reduce counters for AttackingPlayer and AttackedByPlayer
-			currDriver->numTimesAttackedByPlayer[currDriver->driverID]--;
-			currDriver->numTimesAttackingPlayer[currDriver->driverID]--;
-		}
-
-		MainGameEnd_Initialize();
+	if (shouldEndRace)
+	{
+		PlayLevel_EndRace(gGT, endedByOthersArrived);
 	}
 }

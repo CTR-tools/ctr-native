@@ -1,41 +1,12 @@
 #include <common.h>
 
-void (*opcodeFunc[0xb])(struct SongSeq *)
-    CTR_PSX_MATCH_SECTION(".data.opcodeFunc") = {cseq_opcode00_empty, // should remove
-	                                             cseq_opcode01_noteoff,
-	                                             cseq_opcode02_empty, // should remove
-	                                             cseq_opcode03,
-	                                             cseq_opcode04_empty, // should remove
-	                                             cseq_opcode05_noteon,  cseq_opcode06, cseq_opcode07, cseq_opcode08, cseq_opcode09, cseq_opcode0a};
-int opcodeOffset[0xb] CTR_PSX_MATCH_SECTION(".data.opcodeOffset") = {0x01, 0x02, 0x02, 0x01, 0x02, 0x03, 0x02, 0x02, 0x02, 0x02, 0x02};
-
-// NOTE(aalhendi): Sibling HOWL units address boolAudioEnabled via $gp in retail.
-extern u8 boolAudioEnabled CTR_PSX_MATCH_SECTION(".sdata");
-
-s32 criticalSectionCount CTR_PSX_MATCH_SECTION(".sbss.criticalSectionCount") = 0;
-u32 ChannelUpdateFlags[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.ChannelUpdateFlags") = {0};
-struct ChannelAttr channelAttrNew[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.channelAttrNew") = {{0}};
-struct ChannelAttr channelAttrCur[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.channelAttrCur") = {{0}};
-struct LinkedList channelTaken CTR_PSX_MATCH_SECTION(".bss.channelTaken") = {0};
-struct LinkedList channelFree CTR_PSX_MATCH_SECTION(".bss.channelFree") = {0};
-// NOTE(aalhendi): HOWL_Channel shared the retail HOWL_Load TU, so ptrCseqHeader uses $gp.
-extern struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss");
-
 void Smart_EnterCriticalSection(void)
 {
-	int count = criticalSectionCount;
-	int previous;
+	int count = sdata->criticalSectionCount;
 
-	previous = count;
-	// NOTE(aalhendi): Preserve the pre-increment copy and the increment operand.
-	CTR_PSX_KEEP_VALUE_RELAXED(count);
+	sdata->criticalSectionCount = count + 1;
 
-	count = CTR_MipsAddLo(count, 1);
-	criticalSectionCount = count;
-	// Complete the store before testing whether to enter or leave the SDK section.
-	CTR_PSX_MEMORY_BARRIER();
-
-	if (previous == 0)
+	if (count == 0)
 	{
 		EnterCriticalSection();
 	}
@@ -43,17 +14,15 @@ void Smart_EnterCriticalSection(void)
 
 void Smart_ExitCriticalSection(void)
 {
-	int count = criticalSectionCount;
+	int count = sdata->criticalSectionCount;
 
 	if (count == 0)
 	{
 		return;
 	}
 
-	count = CTR_MipsSubLo(count, 1);
-	criticalSectionCount = count;
-	// Complete the store before testing whether to enter or leave the SDK section.
-	CTR_PSX_MEMORY_BARRIER();
+	count--;
+	sdata->criticalSectionCount = count;
 
 	if (count == 0)
 	{
@@ -68,11 +37,11 @@ void Channel_SetVolume(struct ChannelAttr *attr, int volume, int LR)
 		volume = 0x3fff;
 	}
 
-	if (boolStereoEnabled == 1)
+	if (sdata->boolStereoEnabled == 1)
 	{
 		// NOTE(aalhendi): The clamp makes volume nonnegative; retail shifts the products logically.
-		attr->audioL = (u32)(volume * volumeLR[0xFF - LR]) >> 8;
-		attr->audioR = (u32)(volume * volumeLR[0x00 + LR]) >> 8;
+		attr->audioL = (u32)(volume * GAME_VOLUME_LR[0xFF - LR]) >> 8;
+		attr->audioR = (u32)(volume * GAME_VOLUME_LR[0x00 + LR]) >> 8;
 		return;
 	}
 
@@ -85,7 +54,7 @@ int Channel_FindSound(int soundID)
 {
 	struct ChannelStats *curr, *backupNext;
 
-	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = backupNext)
+	for (curr = (struct ChannelStats *)GAME_CHANNEL_TAKEN.first; curr != NULL; curr = backupNext)
 	{
 		backupNext = curr->link.links.next;
 
@@ -103,62 +72,6 @@ int Channel_FindSound(int soundID)
 	return 0;
 }
 
-// NOTE(aalhendi): Keep both helper definitions before AntiSpam so GCC 2.8.1 inlines their retail paths.
-inline void Channel_DestroySelf(struct ChannelStats *stats)
-{
-	// NOTE(aalhendi): Retail performs separate flag updates and reloads the channel index.
-	// Set the channel to OFF, then remove the PLAYING bit.
-	ChannelUpdateFlags[stats->channelID] |= HOWL_CHANNEL_UPDATE_OFF;
-	ChannelUpdateFlags[stats->channelID] &= ~HOWL_CHANNEL_UPDATE_KEY_ON;
-
-	stats->flags &= ~(1);
-
-	// recycle
-	LIST_RemoveMember(&channelTaken, (struct Item *)stats);
-	LIST_AddBack(&channelFree, (struct Item *)stats);
-}
-
-inline struct ChannelStats *Channel_AllocSlot(int flags, struct ChannelAttr *attr)
-{
-	struct ChannelAttr *newAttr;
-	struct ChannelAttr *attrBase;
-	// NOTE(aalhendi): Retail keeps the return pointer in v0 through the attribute copy,
-	// both here and when this helper is inlined into the anti-spam allocator.
-	register struct ChannelStats *result CTR_PSX_REGISTER("$2");
-	struct ChannelStats *stats;
-
-	// get free slot
-	stats = (struct ChannelStats *)channelFree.first;
-
-	// NOTE(aalhendi): The shared return preserves retail's null-path branch layout.
-	if (stats == NULL)
-	{
-		result = NULL;
-	}
-	else
-	{
-		// allocate
-		LIST_RemoveMember(&channelFree, (struct Item *)stats);
-		LIST_AddBack(&channelTaken, (struct Item *)stats);
-
-		// start playing
-		ChannelUpdateFlags[stats->channelID] |= (flags | HOWL_CHANNEL_UPDATE_KEY_ON);
-
-		result = stats;
-
-		// NOTE(aalhendi): A separate attribute base preserves retail's address evaluation order.
-		attrBase = channelAttrNew;
-		newAttr = &attrBase[result->channelID];
-
-		// NOTE(aalhendi): Retail copies four ChannelAttr words; keep the native
-		// copy defined so optimization preserves the caller's field writes.
-		*newAttr = *attr;
-
-		result->flags = 1;
-	}
-	return result;
-}
-
 struct ChannelStats *Channel_AllocSlot_AntiSpam(u16 soundID, u8 boolUseAntiSpam, int flags, struct ChannelAttr *attr)
 {
 	struct ChannelStats *curr, *backupNext;
@@ -171,9 +84,7 @@ struct ChannelStats *Channel_AllocSlot_AntiSpam(u16 soundID, u8 boolUseAntiSpam,
 
 	if (boolUseAntiSpam == 1)
 	{
-		// NOTE(aalhendi): Retail snapshots the frame before traversing the list.
-		u32 frame = GAME_TRACKER->frameTimer_MainFrame_ResetDB;
-		for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = backupNext)
+		for (curr = (struct ChannelStats *)sdata->channelTaken.first; curr != NULL; curr = backupNext)
 		{
 			backupNext = curr->link.links.next;
 
@@ -182,7 +93,7 @@ struct ChannelStats *Channel_AllocSlot_AntiSpam(u16 soundID, u8 boolUseAntiSpam,
 			    // matching ID
 			    ((curr->soundID & 0xffff) == ((u16)soundID)))
 			{
-				u32 duration = frame - (u32)curr->startFrame;
+				u32 duration = (u32)sdata->gGT->frameTimer_MainFrame_ResetDB - (u32)curr->startFrame;
 
 				// if started within 10 frames, cancel old and start new,
 				// otherwise you'll allocate too many sounds and overflow
@@ -197,26 +108,76 @@ struct ChannelStats *Channel_AllocSlot_AntiSpam(u16 soundID, u8 boolUseAntiSpam,
 	return Channel_AllocSlot(flags, attr);
 }
 
+void Channel_DestroySelf(struct ChannelStats *stats)
+{
+	// set channel to OFF, and remove PLAYING bit
+	u32 *flagPtr = &sdata->ChannelUpdateFlags[stats->channelID];
+	*flagPtr |= HOWL_CHANNEL_UPDATE_OFF;
+	*flagPtr &= ~HOWL_CHANNEL_UPDATE_KEY_ON;
+
+	stats->flags &= ~(1);
+
+	// recycle
+	LIST_RemoveMember(&sdata->channelTaken, (struct Item *)stats);
+	LIST_AddBack(&sdata->channelFree, (struct Item *)stats);
+}
+
+struct ChannelStats *Channel_AllocSlot(int flags, struct ChannelAttr *attr)
+{
+	struct ChannelAttr *newAttr;
+	struct ChannelStats *stats;
+
+	// get free slot
+	stats = (struct ChannelStats *)sdata->channelFree.first;
+
+	// quit if no free slots
+	if (stats == NULL)
+	{
+		return NULL;
+	}
+
+	// allocate
+	LIST_RemoveMember(&sdata->channelFree, (struct Item *)stats);
+	LIST_AddBack(&sdata->channelTaken, (struct Item *)stats);
+
+	// start playing
+	sdata->ChannelUpdateFlags[stats->channelID] |= (flags | HOWL_CHANNEL_UPDATE_KEY_ON);
+
+	// make new ChanenlAttr
+	newAttr = &sdata->channelAttrNew[stats->channelID];
+
+	// NOTE(aalhendi): Retail copies four ChannelAttr words; keep the native
+	// copy defined so optimization preserves the caller's field writes.
+	*newAttr = *attr;
+
+	stats->flags = 1;
+	Chaos_TagAudioChannel(stats);
+
+	return stats;
+}
+
 struct ChannelStats *Channel_SearchFX_EditAttr(int type, int soundID, int updateFlags, struct ChannelAttr *attr)
 {
 	struct ChannelAttr *editAttr;
 
-	struct ChannelStats *curr;
+	struct ChannelStats *curr, *backupNext;
 
-	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = curr->link.links.next)
+	for (curr = (struct ChannelStats *)sdata->channelTaken.first; curr != NULL; curr = backupNext)
 	{
+		backupNext = curr->link.links.next;
+
 		if (
 		    // matching type
-		    (curr->type == (u8)type) &&
+		    (curr->type == type) &&
 
 		    // matching ID
 		    (curr->soundID == soundID))
 		{
 			// update flags
-			ChannelUpdateFlags[curr->channelID] |= updateFlags;
+			sdata->ChannelUpdateFlags[curr->channelID] |= updateFlags;
 
-			// edit ChannelAttr
-			editAttr = &channelAttrNew[curr->channelID];
+			// edit ChanenlAttr
+			editAttr = &sdata->channelAttrNew[curr->channelID];
 
 			// change in spu addr
 			if ((updateFlags & HOWL_CHANNEL_UPDATE_SPU_ADDR) != 0)
@@ -246,14 +207,9 @@ struct ChannelStats *Channel_SearchFX_EditAttr(int type, int soundID, int update
 			// change in volume
 			if ((updateFlags & HOWL_CHANNEL_UPDATE_VOLUME) != 0)
 			{
-				// NOTE(aalhendi): Retail copies the adjacent volumes with one unaligned word.
-				// The aliasing aggregate retains their two-byte alignment and permits a self-copy.
-				struct ChannelVolumePair
-				{
-					s16 left;
-					s16 right;
-				} CTR_MAY_ALIAS;
-				*(struct ChannelVolumePair *)&editAttr->audioL = *(const struct ChannelVolumePair *)&attr->audioL;
+				// OG game treats this as one int
+				editAttr->audioL = attr->audioL;
+				editAttr->audioR = attr->audioR;
 			}
 
 			// OG code does this, but what if
@@ -273,13 +229,13 @@ struct ChannelStats *Channel_SearchFX_Destroy(int type, int soundID, int flags)
 {
 	struct ChannelStats *curr, *backupNext;
 
-	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = backupNext)
+	for (curr = (struct ChannelStats *)sdata->channelTaken.first; curr != NULL; curr = backupNext)
 	{
 		backupNext = curr->link.links.next;
 
 		if (
 		    // matching type
-		    (curr->type == (u8)type) &&
+		    (curr->type == type) &&
 
 		    // matching ID and bit-shifted soundCount
 		    ((curr->soundID & flags) == (soundID & flags)))
@@ -307,13 +263,16 @@ void Channel_DestroyAll_LowLevel(int opt1, b32 boolKeepMusic, u8 type)
 {
 	struct ChannelStats *curr, *backupNext;
 
-	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = backupNext)
+	for (curr = (struct ChannelStats *)sdata->channelTaken.first; curr != NULL; curr = backupNext)
 	{
 		backupNext = curr->link.links.next;
 
 		if (
 		    // destroy if not music
-		    (boolKeepMusic == 0) || (curr->type != type))
+		    (curr->type != type) ||
+
+		    // override and remove music too
+		    (boolKeepMusic == 0))
 		{
 			if (
 			    // if override
@@ -333,245 +292,353 @@ void Channel_DestroyAll_LowLevel(int opt1, b32 boolKeepMusic, u8 type)
 	}
 }
 
-void Channel_ParseSongToChannels(void)
+void Channel_ParseSongToChannels()
 {
 	struct Song *song;
 	struct SongSeq *seq;
-	int songIndex;
-	int seqIndex;
+	struct SongSeq **seqEntry;
 	b32 boolVolumeChange;
-	u32 ticks;
-	int volCurr, volStepped;
-	// NOTE(aalhendi): Retail reuses v1 for the timer total and fade target.
-	register int volNew CTR_PSX_REGISTER("$3");
-	b32 boolFinalStep;
 
-	if (boolAudioEnabled == 0)
-		return;
-	if (ptrCseqHeader == 0)
-		return;
-	boolVolumeChange = 0;
-	for (songIndex = 0; songIndex < 2; songIndex++)
+	if (sdata->boolAudioEnabled == 0)
 	{
-		register u32 total CTR_PSX_REGISTER("$3");
-		u32 played;
-		register u32 low CTR_PSX_REGISTER("$4");
-		song = &songPool[songIndex];
+		return;
+	}
+	if (sdata->ptrCseqHeader == 0)
+	{
+		return;
+	}
+
+	boolVolumeChange = false;
+
+	for (song = &sdata->songPool[0]; song < &sdata->songPool[2]; song++)
+	{
+		int unk10_total;
+		int volCurr;
+		int volNew;
+		int volStepRate;
+		int volStepped;
+		b32 boolFinalStep;
+
+		// if not playing, skip
 		if ((song->flags & 1) == 0)
+		{
 			continue;
-		if ((song->flags & 2) != 0)
+		}
+
+		// if paused, skip
+		if ((song->flags & 2) != 0 || (Chaos_IsTimeStopped() && !Chaos_IsMenuPreviewSong(song)))
+		{
 			continue;
+		}
+
+		// song playing offset?
+		song->unk10 += song->tempo;
+		unk10_total = song->unk10;
+
+		song->timeSpentPlaying += unk10_total >> 0x10;
+		song->unk10 = (u16)unk10_total;
+
 		volCurr = song->vol_Curr;
-		// The fixed-point timer wraps at 32 bits and yields unsigned whole ticks.
-		total = (u32)song->unk10;
-		total += (u32)song->tempo;
-		played = song->timeSpentPlaying;
-		// NOTE(aalhendi): Keep the elapsed-time load before the timer split.
-		CTR_PSX_DEPEND_VALUE(total, played);
-		song->unk10 = total;
-		ticks = total >> 16;
-		low = (u16)song->unk10;
-		song->timeSpentPlaying = CTR_MipsAddLo(played, ticks);
-		song->unk10 = low;
 		volNew = song->vol_New;
+		volStepRate = song->vol_StepRate;
+
+		// === Copy/Paste ===
 		if (volCurr != volNew)
 		{
-			volStepped = volCurr;
-			if (volStepped < volNew)
+			if (volCurr < volNew)
 			{
-				volStepped += song->vol_StepRate;
+				volStepped = volCurr + volStepRate;
 				boolFinalStep = volStepped > volNew;
 			}
-			else
+
+			else // volCurr > volNew
 			{
-				volStepped -= song->vol_StepRate;
+				volStepped = volCurr - volStepRate;
 				boolFinalStep = volStepped < volNew;
 			}
+
 			if (boolFinalStep)
 			{
 				volStepped = volNew;
+
+				// song is over
 				if ((song->flags & 4) != 0)
 				{
+					song->flags &= ~(4);
+
 					SongPool_StopAllCseq(song);
 					Music_End();
-					// Retail clears the stop flag after stopping sequences and ending music.
-					song->flags &= ~4;
 				}
 			}
+
 			song->vol_Curr = volStepped;
-			boolVolumeChange = 1;
+			boolVolumeChange = true;
 		}
-		for (seqIndex = 0; seqIndex < song->numSequences; seqIndex++)
+
+		for (seqEntry = &song->CseqSequences[0]; seqEntry < &song->CseqSequences[song->numSequences]; seqEntry++)
 		{
-			int seqCurrent;
-			seq = song->CseqSequences[seqIndex];
-			seqCurrent = seq->vol_Curr;
-			if (seqCurrent != seq->vol_New)
+			seq = seqEntry[0];
+
+			volCurr = seq->vol_Curr;
+			volNew = seq->vol_New;
+			volStepRate = seq->vol_StepRate;
+
+			// === Copy/Paste ===
+			if (volCurr != volNew)
 			{
-				volStepped = seqCurrent;
-				volNew = seq->vol_New;
-				if (volStepped < volNew)
+				if (volCurr < volNew)
 				{
-					volStepped += seq->vol_StepRate;
+					volStepped = volCurr + volStepRate;
 					boolFinalStep = volStepped > volNew;
 				}
-				else
+
+				else // volCurr > volNew
 				{
-					volStepped -= seq->vol_StepRate;
+					volStepped = volCurr - volStepRate;
 					boolFinalStep = volStepped < volNew;
 				}
+
 				if (boolFinalStep)
+				{
 					volStepped = volNew;
+				}
+
 				seq->vol_Curr = volStepped;
-				boolVolumeChange = 1;
+				boolVolumeChange = true;
 			}
+
+			// if sequence is playing
 			if ((seq->flags & 1) != 0)
 			{
-				seq->NoteTimeElapsed = CTR_MipsAddLo(seq->NoteTimeElapsed, ticks);
-				while ((u32)seq->NoteLength <= (u32)seq->NoteTimeElapsed)
+				seq->NoteTimeElapsed += unk10_total >> 0x10;
+
+				// === need to work on this variable naming ===
+
+				while (seq->NoteLength <= seq->NoteTimeElapsed)
 				{
-					u32 opcode;
+					int opcode;
+
+					// if reached end, quit
 					if ((seq->flags & 1) == 0)
-						break;
-					seq->NoteTimeElapsed = CTR_MipsSubLo(seq->NoteTimeElapsed, seq->NoteLength);
-					opcode = seq->currNote[0];
-					if (opcode < 11u)
 					{
-						(*opcodeFunc[opcode])(seq);
-						if ((seq->flags & 1) != 0)
+						break;
+					}
+
+					seq->NoteTimeElapsed -= seq->NoteLength;
+
+					// currNote->opcode
+					opcode = (u8)seq->currNote[0];
+
+					if (opcode < 0xb)
+					{
+						// call opcode from funcPtr array,
+						// this is OG until DATA is rewritten
+						(*data.opcodeFunc[opcode])(seq);
+
+						// if reached end, quit
+						if ((seq->flags & 1) == 0)
 						{
-							register u8 *note CTR_PSX_REGISTER("$4");
-							int *length = &seq->NoteLength;
-							if ((seq->flags & 8) != 0)
-							{
-								seq->flags &= ~8;
-								note = seq->firstNote;
-							}
-							else
-							{
-								seq->currNote += opcodeOffset[opcode];
-								note = seq->currNote;
-							}
-							seq->currNote = howl_GetNextNote(note, length);
+							break;
 						}
+
+						// if song restarting (opcode03)
+						if ((seq->flags & 8) != 0)
+						{
+							seq->flags &= ~(8);
+
+							seq->currNote = seq->firstNote;
+						}
+
+						// if song not restarting (opcode03)
+						else
+						{
+							seq->currNote += data.opcodeOffset[opcode];
+						}
+
+						seq->currNote = howl_GetNextNote(seq->currNote, &seq->NoteLength);
 					}
 				}
 			}
 		}
 	}
+
 	if (boolVolumeChange)
+	{
 		UpdateChannelVol_Music_All();
+	}
 }
 
-void Channel_UpdateChannels(void)
+void Channel_UpdateChannels()
 {
+	// int voice_bit;
 	int vNum;
-	u32 voiceBits = 0;
+
+	// find all OFF channels
+	int voiceBitOn = 0;
+	int voiceBitOff = 0;
+
 	struct ChannelAttr *cur;
 	struct ChannelAttr *new;
 	u32 *ptrFlag;
-	u32 *firstFlag;
-	u32 *flagsBase;
-	u32 updateFlags;
-	u32 voiceBit;
-	u32 keepFlags;
 
-	vNum = voiceBits;
-	voiceBit = 1u;
-	keepFlags = ~HOWL_CHANNEL_UPDATE_OFF;
-	for (firstFlag = ChannelUpdateFlags; vNum < NUM_SFX_CHANNELS; vNum++, firstFlag++)
+	for (vNum = 0, ptrFlag = &sdata->ChannelUpdateFlags[0];
+
+	     vNum < NUM_SFX_CHANNELS;
+
+	     vNum++, ptrFlag++)
 	{
-		updateFlags = *firstFlag;
-		if (updateFlags == 0)
-			continue;
+		u32 updateFlags = *ptrFlag;
+
+		// if need to turn off
 		if ((updateFlags & HOWL_CHANNEL_UPDATE_OFF) != 0)
 		{
-			voiceBits |= voiceBit << vNum;
+			voiceBitOff |= 1 << vNum;
+
 			if ((updateFlags & HOWL_CHANNEL_UPDATE_KEY_ON) != 0)
-				*firstFlag = updateFlags & keepFlags;
+			{
+				*ptrFlag &= ~HOWL_CHANNEL_UPDATE_OFF;
+			}
+
 			else
-				*firstFlag = 0;
+			{
+				*ptrFlag = 0;
+			}
 		}
 	}
-	SpuSetKey(0, voiceBits);
-	vNum = voiceBits = 0;
-	flagsBase = ChannelUpdateFlags;
-	for (; vNum < NUM_SFX_CHANNELS; vNum++)
+
+	SpuSetKey(0, voiceBitOff);
+
+	for (vNum = 0, cur = &sdata->channelAttrCur[0], new = &sdata->channelAttrNew[0], ptrFlag = &sdata->ChannelUpdateFlags[0];
+
+	     vNum < NUM_SFX_CHANNELS;
+
+	     vNum++, cur++, new++, ptrFlag++)
 	{
-		register u32 *entry CTR_PSX_REGISTER("$2");
-		// NOTE(aalhendi): Keep indexed traversal and the retail index-before-base operand order.
-		CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, flagsBase, vNum * sizeof(u32));
-		ptrFlag = entry;
-		updateFlags = *entry;
-		if (updateFlags == 0)
-			continue;
-		cur = &channelAttrCur[vNum];
-		new = &channelAttrNew[vNum];
+		u32 updateFlags = *ptrFlag;
+
+		// if need to turn on
 		if ((updateFlags & HOWL_CHANNEL_UPDATE_KEY_ON) != 0)
-			voiceBits |= 1u << vNum;
+		{
+			voiceBitOn |= 1 << vNum;
+		}
+
+		// start address needs to change
 		if ((updateFlags & HOWL_CHANNEL_UPDATE_SPU_ADDR) != 0)
 		{
-			void *oldAddr = cur->spuStartAddr;
 			void *startAddr = new->spuStartAddr;
-			if (oldAddr != startAddr)
+
+			if (startAddr != cur->spuStartAddr)
 			{
 				cur->spuStartAddr = startAddr;
-				SpuSetVoiceStartAddr(vNum, (u32)startAddr);
+
+				SpuSetVoiceStartAddr(vNum, (int)startAddr);
 			}
 		}
+
+		// ADSR needs to change
 		if ((updateFlags & HOWL_CHANNEL_UPDATE_ADSR) != 0)
 		{
-			if (CTR_ReadU32AlignedLE(&cur->ad) != CTR_ReadU32AlignedLE(&new->ad))
+			int adsr = (int)CTR_ReadU32LE(&new->ad);
+
+			if (adsr != (int)CTR_ReadU32LE(&cur->ad))
 			{
-				u16 ad, sr;
-				ad = (u16)new->ad;
+				int ad = new->ad;
+				int sr = new->sr;
+				int local_38;
+				int local_34;
+				int RRmode;
+
 				cur->ad = ad;
-				sr = (u16)(cur->sr = new->sr);
-				// NOTE(aalhendi): Direct mode expressions preserve retail outgoing-argument order.
-				SpuSetVoiceADSRAttr(vNum, (ad >> 8) & 127, (ad >> 4) & 15, (sr >> 6) & 127, sr & 31, ad & 15, (ad >> 15) ? 5 : 1,
-				                    (sr >> 15) ? (((sr >> 14) & 1) ? 7 : 5) : (((sr >> 14) & 1) ? 3 : 1), ((sr >> 5) & 1) ? 7 : 3);
+				cur->sr = sr;
+
+				if ((s16)ad < 0)
+				{
+					local_38 = 5;
+				}
+				else
+				{
+					local_38 = 1;
+				}
+
+				if ((s16)sr < 0)
+				{
+					if ((sr >> 0xe & 1) == 0)
+					{
+						local_34 = 5;
+					}
+					else
+					{
+						local_34 = 7;
+					}
+				}
+				else
+				{
+					if ((sr >> 0xe & 1) == 0)
+					{
+						local_34 = 1;
+					}
+					else
+					{
+						local_34 = 3;
+					}
+				}
+
+				if ((sr >> 5 & 1) == 0)
+				{
+					RRmode = 3;
+				}
+				else
+				{
+					RRmode = 7;
+				}
+
+				SpuSetVoiceADSRAttr(vNum, (ad >> 8) & 0x7f, (ad >> 4) & 0xf, (sr >> 6) & 0x7f, sr & 0x1f, ad & 0xf, local_38, local_34, RRmode);
 			}
 		}
+
+		// pitch needs to change
 		if ((updateFlags & HOWL_CHANNEL_UPDATE_PITCH) != 0)
 		{
-			u32 pitch = (u16)new->pitch;
-			u32 pitchArg;
-			// NOTE(aalhendi): Preserve separate full-width comparison and narrowed SDK argument lifetimes.
-			pitchArg = pitch & 0xffff;
-			if ((u16)cur->pitch != pitch)
+			int pitch = new->pitch;
+
+			if (pitch != cur->pitch)
 			{
 				cur->pitch = pitch;
-				SpuSetVoicePitch(vNum, pitchArg);
+				SpuSetVoicePitch(vNum, pitch);
 			}
 		}
+
+		// reverb needs to change
 		if ((updateFlags & HOWL_CHANNEL_UPDATE_REVERB) != 0)
 		{
-			register u16 reverb CTR_PSX_REGISTER("$4") = (u16)new->reverb;
-			if ((u16)cur->reverb != reverb)
+			int reverb = new->reverb;
+
+			if (reverb != cur->reverb)
 			{
 				cur->reverb = reverb;
-				// Normalize the SDK argument only after publishing the original reverb value.
-				{
-					int enabled = 0;
-					if (reverb != 0)
-					{
-						enabled = 1;
-						CTR_PSX_KEEP_VALUE_RELAXED(enabled);
-					}
-					SpuSetReverbVoice(enabled, 1u << vNum);
-				}
+				SpuSetReverbVoice(reverb != 0, 1 << vNum);
 			}
 		}
+
+		// volume needs to change
 		if ((updateFlags & HOWL_CHANNEL_UPDATE_VOLUME) != 0)
 		{
-			if (CTR_ReadU32AlignedLE(&cur->audioL) != CTR_ReadU32AlignedLE(&new->audioL))
+			int audioLR = (int)CTR_ReadU32LE(&new->audioL);
+
+			if (audioLR != (int)CTR_ReadU32LE(&cur->audioL))
 			{
-				cur->audioL = new->audioL;
-				cur->audioR = new->audioR;
-				SpuSetVoiceVolume(vNum, cur->audioL, cur->audioR);
+				int audioL = new->audioL;
+				int audioR = new->audioR;
+
+				cur->audioL = audioL;
+				cur->audioR = audioR;
+
+				SpuSetVoiceVolume(vNum, audioL, audioR);
 			}
 		}
+
 		*ptrFlag = 0;
 	}
-	SpuSetKey(1, voiceBits);
+
+	SpuSetKey(1, voiceBitOn);
 }

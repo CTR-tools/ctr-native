@@ -1,11 +1,11 @@
 #include <common.h>
+
+CTR_STATIC_ASSERT(RACE_FIELD_CONFIG_MAX_RACERS <= 8 * sizeof(((struct TrackerWeapon *)0)->driversHit));
 #include <ctr_gte_transfer.h>
 
-static u16 rb_warpballParticleHeight[11] CTR_PSX_MATCH_SECTION(".data.rb_warpballParticleHeight") = {0, 27, 59, 92, 126, 160, 189, 216, 237, 251, 255};
-static s16 rb_warpballFadeScale[6][3] CTR_PSX_MATCH_SECTION(".data.rb_warpballFadeScale") = {
-    {4505, 5120, 4096}, {5226, 8192, 4096}, {5600, 5501, 4096}, {5272, 3183, 4096}, {4242, 1411, 3337}, {2878, 437, 1668},
-};
-static s32 rb_warpballFadeY[6] CTR_PSX_MATCH_SECTION(".data.rb_warpballFadeY") = {-64, -256, -87, 57, 167, 228};
+#define RB_WARPBALL_FADE_Y R231.warpballFadeY
+
+#define RB_WARPBALL_PARTICLE_HEIGHT R231.warpballParticleHeight
 
 void RB_Warpball_FadeAway(struct Thread *t)
 {
@@ -27,22 +27,20 @@ void RB_Warpball_FadeAway(struct Thread *t)
 			d->actionsFlagSet &= ~ACTION_TRACKER_TARGETED;
 		}
 
-		// remove active warpball flag
-		GAME_TRACKER->gameMode1 &= ~WARPBALL_HELD;
-
 		// This thread is now dead
 		t->flags |= THREAD_FLAG_DEAD;
+		VehPhysProc_RefreshWarpballHeld();
 		return;
 	}
 
 	// set scale (x, y, z)
 	frameId = tw->fadeFrame;
-	scale = rb_warpballFadeScale;
+	scale = R231.warpballFadeScale;
 	inst->scale.x = scale[frameId][0];
 	inst->scale.y = scale[frameId][1];
 	inst->scale.z = scale[frameId][2];
 
-	inst->matrix.t[1] = CTR_MipsAddLo(tw->distFromGround, rb_warpballFadeY[frameId]);
+	inst->matrix.t[1] = CTR_MipsAddLo(tw->distFromGround, RB_WARPBALL_FADE_Y[frameId]);
 
 	tw->fadeFrame = CTR_MipsAddLo(tw->fadeFrame, 1);
 
@@ -57,7 +55,10 @@ void RB_Warpball_Death(struct Thread *t)
 	inst = t->inst;
 	tw = t->object;
 	tw->distFromGround = inst->matrix.t[1];
-	tw->ptrParticle->framesLeftInLife = 0;
+	if (tw->ptrParticle != NULL)
+	{
+		tw->ptrParticle->framesLeftInLife = 0;
+	}
 	tw->fadeFrame = 0;
 
 	// play sound of warpball death
@@ -70,41 +71,7 @@ void RB_Warpball_Death(struct Thread *t)
 	return;
 }
 
-struct CheckpointNode *RB_Warpball_NewPathNode(struct CheckpointNode *cn, struct Driver *d)
-{
-	struct CheckpointNode *currNode;
-	struct CheckpointNode *nodes;
-	b16 foundLeftPath;
-	s16 i;
-
-	foundLeftPath = 0;
-	if (d != NULL)
-	{
-		currNode = cn;
-		if (d->checkpoint.branchChoiceIndex == cn->nextIndex_left)
-		{
-			return &GAME_TRACKER->level1->ptr_restart_points[cn->nextIndex_left];
-		}
-		if (cn->nextIndex_left != 0xff)
-		{
-			nodes = GAME_TRACKER->level1->ptr_restart_points;
-			for (i = 0; i < 3; i++)
-			{
-				currNode = currNode->nextIndex_left == 0xff ? &nodes[currNode->nextIndex_forward] : &nodes[currNode->nextIndex_left];
-				if (d->checkpoint.branchChoiceIndex == currNode->nextIndex_forward)
-				{
-					foundLeftPath = 1;
-					break;
-				}
-			}
-		}
-		if (foundLeftPath)
-		{
-			return &GAME_TRACKER->level1->ptr_restart_points[cn->nextIndex_left];
-		}
-	}
-	return &GAME_TRACKER->level1->ptr_restart_points[cn->nextIndex_forward];
-}
+#include "RB_Warpball_Path.c"
 
 void RB_Warpball_Start(struct TrackerWeapon *tw)
 {
@@ -135,6 +102,10 @@ struct Driver *RB_Warpball_GetDriverTarget(struct TrackerWeapon *tw, struct Inst
 	s16 i;
 
 	bestDriver = NULL;
+	if (tw->flags & TRACKER_FLAG_WARPBALL_FIXED_TARGET)
+	{
+		return tw->driverTarget;
+	}
 	if (tw->flags & TRACKER_FLAG_POWERED_UP)
 	{
 		nodes = GAME_TRACKER->level1->ptr_restart_points;
@@ -161,7 +132,7 @@ struct Driver *RB_Warpball_GetDriverTarget(struct TrackerWeapon *tw, struct Inst
 		distanceAlongTrack += 0x200;
 		distanceAlongTrack %= trackDistance;
 
-		for (i = 0; i < 8; i++)
+		for (i = 0; i < (int)len(GAME_TRACKER->drivers); i++)
 		{
 			struct Driver *driver = GAME_TRACKER->drivers[i];
 			if (driver != NULL && !(tw->driversHit & (1u << i)) && !(driver->actionsFlagSet & ACTION_RACE_FINISHED) && driver->kartState != KS_MASK_GRABBED)
@@ -182,7 +153,7 @@ struct Driver *RB_Warpball_GetDriverTarget(struct TrackerWeapon *tw, struct Inst
 	else
 	{
 		s16 rank;
-		for (rank = 0; rank < 8; rank++)
+		for (rank = 0; rank < (int)len(GAME_TRACKER->driversInRaceOrder); rank++)
 		{
 			struct Driver *driver = GAME_TRACKER->driversInRaceOrder[rank];
 			if (driver != NULL && driver != tw->driverParent && !(driver->actionsFlagSet & ACTION_RACE_FINISHED))
@@ -409,6 +380,12 @@ void RB_Warpball_ThTick(struct Thread *t)
 	inst = t->inst;
 	tw = t->object;
 	sps = CTR_SCRATCHPAD_PTR(struct ScratchpadStruct, 0x108);
+	if ((tw->flags & TRACKER_FLAG_WARPBALL_FIXED_TARGET) &&
+	    (tw->driverTarget->actionsFlagSet & ACTION_RACE_FINISHED))
+	{
+		RB_Warpball_Death(t);
+		return;
+	}
 
 	tw->savedPos.x = inst->matrix.t[0];
 	tw->savedPos.y = inst->matrix.t[1];
@@ -507,6 +484,9 @@ void RB_Warpball_ThTick(struct Thread *t)
 			tw->vel.x = ((u32)MATH_Sin(tw->dir.y) * 7) >> 8;
 			tw->vel.z = ((u32)MATH_Cos(tw->dir.y) * 7) >> 8;
 
+		    tw->vel.x = tw->vel.x * g_config.warpballSpeedMultiplier / 100;
+		    tw->vel.z = tw->vel.z * g_config.warpballSpeedMultiplier / 100;
+
 			if (distY > 0)
 			{
 				tw->vel.y = (u32)tw->vel.y + (CTR_MipsSll(GAME_TRACKER->elapsedTimeMS, 2) >> 5);
@@ -544,7 +524,8 @@ void RB_Warpball_ThTick(struct Thread *t)
 			struct CheckpointNode *curr = tw->ptrNodeCurr;
 			Vec3 delta;
 			s32 segmentLength = RB_Warpball_NodeDeltaLength(curr, next, &delta);
-			s32 progress = CTR_MipsAddLo(tw->pathProgress, (s32)((u32)GAME_TRACKER->elapsedTimeMS * 0x70) >> 5);
+		    s32 progress =  CTR_MipsAddLo(tw->pathProgress,
+		      (s32)((((u32)GAME_TRACKER->elapsedTimeMS * 0x70) >> 5) * g_config.warpballSpeedMultiplier / 100));
 			s32 yaw;
 
 			if (segmentLength <= progress)
@@ -593,6 +574,9 @@ void RB_Warpball_ThTick(struct Thread *t)
 			tw->vel.x = ((u32)MATH_Sin(yaw) * 7) >> 8;
 			tw->vel.z = ((u32)MATH_Cos(yaw) * 7) >> 8;
 			tw->vel.y = 0;
+
+		    tw->vel.x = tw->vel.x * g_config.warpballSpeedMultiplier / 100;
+		    tw->vel.z = tw->vel.z * g_config.warpballSpeedMultiplier / 100;
 		}
 	}
 	else
@@ -611,12 +595,7 @@ void RB_Warpball_ThTick(struct Thread *t)
 
 	sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND | QUADBLOCK_FLAG_TRIGGER;
 	sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
-	sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_FORCE_INSTANCE_HIT;
-
-	if (GAME_TRACKER->numPlyrCurrGame < 3)
-	{
-		sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_HIGH_LOD | COLL_SEARCH_FORCE_INSTANCE_HIT;
-	}
+	sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_FORCE_INSTANCE_HIT | COLL_SearchLodFlag();
 
 	sps->ptr_mesh_info = GAME_TRACKER->level1->ptr_mesh_info;
 	COLL_SearchBSP_CallbackQUADBLK(&posTop, &posBottom, sps, 0);
@@ -673,7 +652,7 @@ void RB_Warpball_ThTick(struct Thread *t)
 		u16 *sample;
 		s32 sampleOffset;
 
-		curve = rb_warpballParticleHeight;
+		curve = RB_WARPBALL_PARTICLE_HEIGHT;
 		sampleOffset = 10;
 
 		// NOTE(aalhendi): Retail always uses the final glow sample. Preserve its
@@ -707,13 +686,17 @@ void RB_Warpball_ThTick(struct Thread *t)
 			b16 hadTargetPathFlag = tw->flags & TRACKER_FLAG_WARPBALL_TARGET_PATH;
 			TrackerWeaponFlags flagsBeforeHit;
 
-			RB_Hazard_HurtDriver(hitDriver, 2, tw->driverParent, 0);
-			hitDriver->damageColorTimer = 0x1e;
+			if (!Chaos_DeferDriverDamage(hitDriver, 2, tw->driverParent, 0))
+			{
+				RB_Hazard_HurtDriver(hitDriver, 2, tw->driverParent, 0);
+				hitDriver->damageColorTimer = 0x1e;
+			}
 
 			flagsBeforeHit = tw->flags | TRACKER_FLAG_WARPBALL_HIT_DRIVER;
 			tw->flags = flagsBeforeHit;
 
-			if ((((flagsBeforeHit & TRACKER_FLAG_POWERED_UP) == 0) && (tw->driverTarget == hitDriver)) || (hitDriver->driverRank == 0))
+			if ((((flagsBeforeHit & TRACKER_FLAG_POWERED_UP) == 0) && (tw->driverTarget == hitDriver)) ||
+			    (!(flagsBeforeHit & TRACKER_FLAG_WARPBALL_FIXED_TARGET) && hitDriver->driverRank == 0))
 			{
 				tw->driverParent->instBombThrow = NULL;
 				RB_Warpball_Death(t);
@@ -724,7 +707,7 @@ void RB_Warpball_ThTick(struct Thread *t)
 
 			{
 				s16 rank;
-				for (rank = hitDriver->driverRank; rank < 8; rank++)
+				for (rank = hitDriver->driverRank; rank < (int)len(GAME_TRACKER->driversInRaceOrder); rank++)
 				{
 					struct Driver *rankDriver = GAME_TRACKER->driversInRaceOrder[rank];
 

@@ -1,93 +1,5 @@
 #include <common.h>
 
-struct EndRaceQuipData
-    endRaceQuips
-        CTR_PSX_MATCH_SECTION(".data.endRaceQuips") =
-            {
-                .vsStrings =
-                    {
-                        {0x1b8, 0, 2}, {0x1b9, 0, 2}, {0x1ba, 0, 2}, {0x1bb, 0, 2}, {0x1bc, 0, 2}, {0x1bd, 0, 2}, {0x1be, 0, 2}, {0x1bf, 0, 2},
-                        {0x1c0, 0, 2}, {0x1c1, 1, 2}, {0x1c2, 0, 2}, {0x1c3, 0, 2}, {0x1c4, 0, 2}, {0x1c5, 0, 2}, {0x1c6, 0, 2}, {0x1c7, 0, 2},
-                        {0x1c8, 0, 2}, {0x1c9, 0, 2}, {0x1ca, 0, 2}, {0x1cb, 0, 2}, {0x1cc, 0, 2}, {0x1cd, 0, 2}, {0x1ce, 0, 2}, {0x1cf, 0, 2},
-                        {0x1d0, 0, 2}, {0x1d1, 0, 2}, {0x1d2, 0, 2}, {0x1d3, 0, 2}, {0x1d4, 0, 2}, {0x1d5, 0, 2}, {0x1d6, 0, 2}, {0x1d7, 0, 2},
-                        {0x1d8, 0, 2}, {0x1d9, 0, 2}, {0x1da, 0, 2}, {0x1db, 0, 2}, {0x1dc, 0, 2}, {0x1dd, 0, 2}, {0x1de, 0, 2}, {0x1df, 0, 2},
-                        {0x1e0, 0, 2}, {0x1e1, 0, 2}, {0x1e2, 0, 2}, {0x1e3, 0, 2}, {0x1e4, 0, 2}, {0x1e5, 0, 2},
-                    },
-                .vsMetadata =
-                    {
-                        {&endRaceQuips.vsStrings[0], &endRaceQuips.vsStrings[1], 0, 1, 40, 0x554, 2},
-                        {&endRaceQuips.vsStrings[1], &endRaceQuips.vsStrings[2], 1, 1, 4800, 0x53c, 4},
-                        {&endRaceQuips.vsStrings[2], &endRaceQuips.vsStrings[3], 0, 1, 3840, 0x530, 4},
-                        {&endRaceQuips.vsStrings[3], &endRaceQuips.vsStrings[4], 0, 0, 2, 0x55d, 1},
-                        {&endRaceQuips.vsStrings[4], &endRaceQuips.vsStrings[5], 0, 0, 2, 0x55e, 1},
-                        {&endRaceQuips.vsStrings[5], &endRaceQuips.vsStrings[6], 1, 1, 1, 0x568, 1},
-                        {&endRaceQuips.vsStrings[6], &endRaceQuips.vsStrings[7], 1, 0, 4000, 0x518, 4},
-                        {&endRaceQuips.vsStrings[7], &endRaceQuips.vsStrings[8], 0, 1, 2880, 0x540, 4},
-                        {&endRaceQuips.vsStrings[8], &endRaceQuips.vsStrings[9], 4, 0, 3, 0x57c, 4},
-                        {&endRaceQuips.vsStrings[9], &endRaceQuips.vsStrings[10], 3, 0, 3, 0x560, 8},
-                        {&endRaceQuips.vsStrings[10], &endRaceQuips.vsStrings[11], 1, 0, 2048, 0x574, 4},
-                        {&endRaceQuips.vsStrings[11], &endRaceQuips.vsStrings[12], 0, 0, 3, 0x56a, 1},
-                        {&endRaceQuips.vsStrings[12], &endRaceQuips.vsStrings[13], 1, 1, 6, 0x569, 1},
-                        {&endRaceQuips.vsStrings[13], &endRaceQuips.vsStrings[14], 0, 1, 1, 0x55f, 1},
-                        {&endRaceQuips.vsStrings[14], &endRaceQuips.vsStrings[15], 0, 1, 3840, 0x524, 4},
-                        {&endRaceQuips.vsStrings[15], &endRaceQuips.vsStrings[16], 0, 0, 2880, 0x548, 4},
-                        {&endRaceQuips.vsStrings[16], &endRaceQuips.vsStrings[17], 0, 1, 3840, 0x54c, 4},
-                        {&endRaceQuips.vsStrings[17], &endRaceQuips.vsStrings[18], 0, 1, 4800, 0x544, 4},
-                        {&endRaceQuips.vsStrings[18], &endRaceQuips.vsStrings[19], 0, 1, 7680, 0x520, 4},
-                        {&endRaceQuips.vsStrings[19], &endRaceQuips.vsStrings[20], 0, 1, 4800, 0x51c, 4},
-                        {&endRaceQuips.vsStrings[20], &endRaceQuips.vsStrings[21], 0, 1, 19200, 0x534, 4},
-                        {&endRaceQuips.vsStrings[21], &endRaceQuips.vsStrings[22], 0, 1, 19200, 0x538, 4},
-                        {&endRaceQuips.vsStrings[22], &endRaceQuips.vsStrings[23], 0, 1, 7680, 0x53c, 4},
-                        {&endRaceQuips.vsStrings[23], &endRaceQuips.vsStrings[24], 0, 0, 960, 0x550, 2},
-                        {&endRaceQuips.vsStrings[24], &endRaceQuips.vsStrings[25], 0, 0, 0, 0x556, 1},
-                        {&endRaceQuips.vsStrings[25], &endRaceQuips.vsStrings[26], 0, 0, 2, 0x557, 1},
-                        {&endRaceQuips.vsStrings[26], &endRaceQuips.vsStrings[27], 0, 1, 2, 0x568, 1},
-                        {&endRaceQuips.vsStrings[27], &endRaceQuips.vsStrings[28], 0, 0, 4000, 0x518, 4},
-                        {&endRaceQuips.vsStrings[28], &endRaceQuips.vsStrings[29], 0, 0, 3, 0x559, 1},
-                        {&endRaceQuips.vsStrings[29], &endRaceQuips.vsStrings[30], 1, 0, 1, 0x57c, 4},
-                        {&endRaceQuips.vsStrings[30], &endRaceQuips.vsStrings[31], 0, 0, 2048, 0x574, 4},
-                        {&endRaceQuips.vsStrings[31], &endRaceQuips.vsStrings[32], 0, 0, 960, 0x552, 2},
-                        {&endRaceQuips.vsStrings[32], &endRaceQuips.vsStrings[33], 0, 1, 4800, 0x52c, 4},
-                        {&endRaceQuips.vsStrings[33], &endRaceQuips.vsStrings[34], 0, 1, 12, 0x569, 1},
-                        {&endRaceQuips.vsStrings[34], &endRaceQuips.vsStrings[35], 0, 0, 9600, 0x578, 4},
-                        {&endRaceQuips.vsStrings[35], &endRaceQuips.vsStrings[36], 0, 0, 1, 0x558, 1},
-                        {&endRaceQuips.vsStrings[36], &endRaceQuips.vsStrings[37], 5, 0, 9600, 0x514, 4},
-                        {&endRaceQuips.vsStrings[37], &endRaceQuips.vsStrings[38], 0, 0, 1, 0x55b, 1},
-                        {&endRaceQuips.vsStrings[38], &endRaceQuips.vsStrings[46], 9, 0, 0, 0x559, 1},
-                    },
-                .battleStrings =
-                    {
-                        {0x1e6, 0, 2}, {0x1e7, 0, 2}, {0x1e8, 0, 2}, {0x1e9, 0, 2}, {0x1ea, 0, 2}, {0x1eb, 0, 2}, {0x1ec, 0, 2}, {0x1ed, 0, 2}, {0x1ee, 0, 2},
-                        {0x1ef, 0, 2}, {0x1f0, 0, 2}, {0x1f1, 0, 2}, {0x1f2, 0, 2}, {0x1f3, 0, 2}, {0x1f4, 0, 2}, {0x1f5, 0, 2}, {0x1f6, 0, 2}, {0x1f7, 0, 2},
-                        {0x1f8, 0, 2}, {0x1f9, 0, 2}, {0x1fa, 0, 2}, {0x1fb, 0, 2}, {0x1fc, 0, 2}, {0x1fd, 0, 2}, {0x1fe, 0, 2}, {0x1ff, 0, 2}, {0x200, 0, 2},
-                        {0x201, 0, 2}, {0x202, 0, 2}, {0x203, 0, 2}, {0x1de, 0, 2}, {0x1df, 0, 2}, {0x1e0, 0, 2}, {0x1e1, 0, 2}, {0x1e2, 0, 2}, {0x1e3, 0, 2},
-                        {0x1e4, 0, 2}, {0x1e5, 0, 2}, {0x204, 0, 2}, {0x205, 0, 2}, {0x206, 0, 2}, {0x207, 0, 2}, {0x208, 0, 2}, {0x209, 0, 2}, {0x20a, 0, 2},
-                        {0x20b, 0, 2}, {0x20c, 0, 2}, {0x20d, 0, 2}, {0x20e, 0, 2}, {0x20f, 0, 2}, {0x210, 0, 2}, {0x211, 0, 2}, {0x212, 0, 2}, {0x213, 0, 2},
-                        {0x214, 0, 2}, {0x215, 0, 2}, {0x216, 0, 2}, {0x217, 0, 2}, {0x218, 0, 2}, {0x219, 0, 2}, {0x21a, 0, 2}, {0x21b, 0, 2}, {0x21c, 0, 2},
-                        {0x21d, 0, 2}, {0x21e, 0, 2}, {0x21f, 0, 2}, {0x221, 0, 2},
-                    },
-                .battleMetadata =
-                    {
-                        {&endRaceQuips.battleStrings[46], &endRaceQuips.battleStrings[59], 7, 0, 0, 0x559, 1},
-                        {&endRaceQuips.battleStrings[38], &endRaceQuips.battleStrings[46], 7, 0, 1, 0x559, 1},
-                        {&endRaceQuips.battleStrings[0], &endRaceQuips.battleStrings[7], 8, 8, 0, 0x559, 1},
-                        {&endRaceQuips.battleStrings[59], &endRaceQuips.battleStrings[60], 8, 2, 15, 0x4f6, 2},
-                        {&endRaceQuips.battleStrings[60], &endRaceQuips.battleStrings[61], 4, 6, 2, 0x559, 1},
-                        {&endRaceQuips.battleStrings[61], &endRaceQuips.battleStrings[62], 0, 6, 3, 0x4f2, 2},
-                        {&endRaceQuips.battleStrings[62], &endRaceQuips.battleStrings[63], 0, 2, 2, 0x4f4, 2},
-                        {&endRaceQuips.battleStrings[63], &endRaceQuips.battleStrings[64], 8, 6, 6, 0x4f0, 2},
-                        {&endRaceQuips.battleStrings[64], &endRaceQuips.battleStrings[65], 8, 6, 4, 0x4f0, 2},
-                        {&endRaceQuips.battleStrings[65], &endRaceQuips.battleStrings[66], 8, 4, 1, 0x4f0, 2},
-                        {&endRaceQuips.battleStrings[66], &endRaceQuips.battleStrings[67], 6, 4, 0, 0x557, 1},
-                        {&endRaceQuips.battleStrings[7], &endRaceQuips.battleStrings[38], 9, 0, 0, 0x559, 1},
-                    },
-};
-
-struct BattleEndOfRaceState Battle_EndOfRace CTR_PSX_MATCH_SECTION(".data.Battle_EndOfRace") = {
-    {0},
-    {{0x100, 0x35}, {0x100, 0x43}},
-};
-
 u32 UI_VsQuipReadDriver(struct Driver *d, int offset, int size)
 {
 	switch (size)
@@ -213,12 +125,12 @@ void UI_VsQuipAssignAll(void)
 
 	if ((gGT->gameMode1 & BATTLE_MODE) != 0)
 	{
-		metaStart = endRaceQuips.battleMetadata;
+		metaStart = data.endRaceQuips.battleMetadata;
 		metaEnd = metaStart + 12;
 	}
 	else
 	{
-		metaStart = endRaceQuips.vsMetadata;
+		metaStart = data.endRaceQuips.vsMetadata;
 		metaEnd = metaStart + 39;
 	}
 
@@ -542,9 +454,9 @@ void UI_VsQuipDrawAll(void)
 		d = (struct Driver *)thread->object;
 
 		// NOTE(aalhendi): Snapshot the metadata and resident press array here.
-		characterMetadata = MetaDataCharacters;
+		characterMetadata = GAME_CHARACTER_METADATA;
 		pressIndex = (s16)playerIndex;
-		pressX = Battle_EndOfRace.boolPressX;
+		pressX = sdata_static.Battle_EndOfRace.boolPressX;
 		// Draw only while this player is active and has a selected quip.
 		if ((pressX[pressIndex] & 2) == 0)
 		{
@@ -556,12 +468,13 @@ void UI_VsQuipDrawAll(void)
 				// NOTE(aalhendi): Keep each branch's formatting and draw arguments together.
 				if ((quip->flags & 1) != 0)
 				{
-					sprintf(printBuffer, lngStrings[(u16)quip->lngIndex], lngStrings[characterMetadata[d->EndOfRaceComment_characterID].name_LNG_long]);
+					sprintf(printBuffer, GAME_LANGUAGE_STRINGS[(u16)quip->lngIndex],
+					        GAME_LANGUAGE_STRINGS[characterMetadata[d->EndOfRaceComment_characterID].name_LNG_long]);
 					RECTMENU_DrawQuip(printBuffer, centerX, centerY, 0, fontType, JUSTIFY_CENTER | ORANGE, 4);
 				}
 				else
 				{
-					RECTMENU_DrawQuip(lngStrings[(u16)quip->lngIndex], centerX, centerY, 0, fontType, JUSTIFY_CENTER | ORANGE, 4);
+					RECTMENU_DrawQuip(GAME_LANGUAGE_STRINGS[(u16)quip->lngIndex], centerX, centerY, 0, fontType, JUSTIFY_CENTER | ORANGE, 4);
 				}
 			}
 		}

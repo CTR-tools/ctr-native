@@ -103,13 +103,14 @@ internal s32 NativeSaveState_SaveQuick(void)
 		return 0;
 	}
 
-	if (!NativeCheckpoint_Capture(s_quickPayload, s_quickPayloadSize))
+	const int capturedSize = NativeCheckpoint_Capture(s_quickPayload, s_quickPayloadSize);
+	if (capturedSize == 0)
 	{
 		Platform_Log("[CTR State] failed to capture quick state\n");
 		return 0;
 	}
 
-	if (!NativeCheckpointFile_WriteSingle(NATIVE_SAVESTATE_QUICK_PATH, s_quickPayload, s_quickPayloadSize, 0, 0))
+	if (!NativeCheckpointFile_WriteSingle(NATIVE_SAVESTATE_QUICK_PATH, s_quickPayload, capturedSize, 0, 0))
 	{
 		Platform_Log("[CTR State] failed to write quick state: %s\n", NATIVE_SAVESTATE_QUICK_PATH);
 		return 0;
@@ -134,7 +135,7 @@ internal s32 NativeSaveState_LoadQuick(void)
 		return 0;
 	}
 
-	if (!NativeCheckpoint_Restore(s_quickPayload, s_quickPayloadSize))
+	if (!NativeCheckpoint_Restore(s_quickPayload, (int)info.payloadSize))
 	{
 		Platform_Log("[CTR State] failed to restore quick state: %s\n", NATIVE_SAVESTATE_QUICK_PATH);
 		return 0;

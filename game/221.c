@@ -1,8 +1,7 @@
 #include <common.h>
+#include <widescreen.h>
 
-#if defined(CTR_NATIVE)
 #include <platform/native_log.h>
-#endif
 
 enum CrystalChallengeEndMenuConstants
 {
@@ -11,6 +10,9 @@ enum CrystalChallengeEndMenuConstants
 	CC_TOKEN_GROW_LIMIT = 0x2001,
 	CC_TOKEN_GROW_STEP = 0x200,
 	CC_CONFIRM_BUTTON_MASK = BTN_CROSS_one | BTN_CIRCLE,
+	CC_COOP_RESULTS_Y_OFFSET = -15,
+	// 4:3 distance from a result row's left anchor to its visual center.
+	CC_ROW_HALF_WIDTH = 0x33,
 	// NOTE(aalhendi): Native sentinel for retail stack residue that has not
 	// been modeled yet.
 	CC_UNMODELED_REWARD_OFFSET = -0x400000,
@@ -18,15 +20,17 @@ enum CrystalChallengeEndMenuConstants
 
 #define CC_BATTLE_TRACK_PURPLE_TOKEN_OFFSETS 3, 1, -1, 0, -1, 2, -1
 
-#if defined(CTR_NATIVE)
 global_variable const s16 s_battleTrackPurpleTokenOffset[LAB_BASEMENT - NITRO_COURT + 1] = {
     CC_BATTLE_TRACK_PURPLE_TOKEN_OFFSETS,
 };
-#endif
 
-extern struct RectMenu menu221;
+extern struct RectMenu menuArcadeRaceEnd;
 
-#if defined(CTR_NATIVE)
+// NOTE(aalhendi): The overlay-private matching ABI overrides these defaults
+// before compiling the retail artifact.
+#define CC_HUD_CRYSTAL             (sdata->ptrHudCrystal)
+#define CC_MENU_CRYSTAL            (sdata->ptrMenuCrystal)
+
 static void CC_EndEvent_LogUnmodeledRewardOffset(const s32 levelID)
 {
 	static u64 s_loggedLevelMask[2];
@@ -56,9 +60,7 @@ static void CC_EndEvent_LogUnmodeledRewardOffset(const s32 levelID)
 
 	Platform_LogWarn("[CTR 221] unmodeled CC reward residue: levelID=%d\n", levelID);
 }
-#endif
 
-#if defined(CTR_NATIVE)
 static s32 CC_EndEvent_GetRewardOffset(struct GameTracker *gGT)
 {
 	s32 levelID = gGT->levelID;
@@ -102,27 +104,24 @@ static u32 CC_EndEvent_GetRewardBitMask(s32 rewardBit)
 	return 1u << ((u32)rewardBit & 0x1f);
 }
 
+CTR_STATIC_ASSERT(OFFSETOF(struct sData, gameSave.options) + sizeof(struct GameOptions) == OFFSETOF(struct sData, advProgress));
+
 static u8 *CC_EndEvent_GetNativeRewardWordBytes(s32 rewardBit)
 {
 	s32 wordIndex = CTR_MipsSra(rewardBit, 5);
-	s64 byteOffsetFromAdv = (s64)OFFSETOF(struct AdvProgress, rewards) + (s64)wordIndex * (s64)sizeof(u32);
+	s64 rewardByteOffset = (s64)OFFSETOF(struct sData, advProgress.rewards) + (s64)wordIndex * (s64)sizeof(u32);
+	s64 windowStart = (s64)OFFSETOF(struct sData, gameSave.options);
+	s64 windowEnd = (s64)OFFSETOF(struct sData, advProgress) + (s64)sizeof(struct AdvProgress);
 
 	// NOTE(aalhendi): Retail applies the unchecked residue index to
 	// advProgress.rewards, so Dingo Bingo can touch adjacent saved options words.
-	// Native maps that retail window across advProgress and gameSave.options
-	// without doing host out-of-bounds access.
-	if ((byteOffsetFromAdv >= 0) && (byteOffsetFromAdv <= (s64)sizeof(struct AdvProgress) - (s64)sizeof(u32)))
+	// Native bounds that retail window without doing host out-of-bounds access.
+	if ((rewardByteOffset < windowStart) || (rewardByteOffset > windowEnd - (s32)sizeof(u32)))
 	{
-		return (u8 *)&advProgress + (s32)byteOffsetFromAdv;
+		return NULL;
 	}
 
-	s64 optionsOffset = (s64)sizeof(struct GameOptions) + byteOffsetFromAdv;
-	if ((optionsOffset >= 0) && (optionsOffset <= (s64)sizeof(struct GameOptions) - (s64)sizeof(u32)))
-	{
-		return (u8 *)&gameSave.options + (s32)optionsOffset;
-	}
-
-	return NULL;
+	return (u8 *)sdata + (s32)rewardByteOffset;
 }
 
 static b32 CC_EndEvent_HasRewardBit(struct AdvProgress *adv, s32 rewardBit)
@@ -153,38 +152,24 @@ static void CC_EndEvent_UnlockRewardBit(struct AdvProgress *adv, s32 rewardBit)
 	rewardWord |= CC_EndEvent_GetRewardBitMask(rewardBit);
 	memcpy(wordBytes, &rewardWord, sizeof(rewardWord));
 }
-#endif
 
 void CC_EndEvent_DrawMenu()
 {
 	struct GameTracker *comparisonGT;
-	struct Driver *driver;
 	s16 pos[2];
 	s32 resultStringIndex;
 	b32 didWin;
-#if defined(CTR_NATIVE)
 	register b32 canAward;
 	register s32 currentFrames;
-#else
-	// NOTE(aalhendi): Retail-path register bindings preserve two GCC allocation
-	// and scheduling decisions without embedding instructions.
-	register b32 canAward asm("$2");
-	u32 *rewardWords;
-	register s32 currentFrames asm("$3");
-#endif
 	s32 tokenRewardBit;
+	SVec2 promptPos;
+	s16 resultsYOffset;
 
-	driver = GAME_TRACKER_RELOAD()->drivers[0];
 	comparisonGT = GAME_TRACKER_RELOAD();
+	UI_RaceEnd_SetMenuLayout(&data.menuRetryExit, &promptPos);
+	resultsYOffset = MainGameEnd_IsCoopRace(comparisonGT) ? CC_COOP_RESULTS_Y_OFFSET : 0;
 
-#if !defined(CTR_NATIVE)
-	// NOTE(aalhendi): This block lets GCC 2.8.1 declare the retail stack table
-	// after the entry loads while keeping it live through the reward paths.
-	{
-		s16 battleTrackPurpleTokenOffset[LAB_BASEMENT - NITRO_COURT + 1] = {CC_BATTLE_TRACK_PURPLE_TOKEN_OFFSETS};
-#endif
-
-		if (driver->numCrystals >= comparisonGT->numCrystalsInLEV)
+		if (UI_Crystal_CountCollected(comparisonGT) >= comparisonGT->numCrystalsInLEV)
 		{
 			didWin = true;
 			resultStringIndex = LNG_YOU_WIN;
@@ -195,89 +180,81 @@ void CC_EndEvent_DrawMenu()
 			resultStringIndex = LNG_TRY_AGAIN;
 		}
 
-		if (framesSinceRaceEnded < CTR_SECONDS_TO_FRAMES(30))
+		if (GAME_FRAMES_SINCE_RACE_ENDED < CTR_SECONDS_TO_FRAMES(30))
 		{
-			framesSinceRaceEnded++;
+			GAME_FRAMES_SINCE_RACE_ENDED++;
 		}
 
-#if defined(CTR_NATIVE)
 		// NOTE(aalhendi): Menu-storage can enter this flow in tracks without
 		// crystal HUD instances; keep reward/menu logic and skip missing models.
-		if (ptrHudCrystal != NULL)
-#endif
+		if (CC_HUD_CRYSTAL != NULL)
+
 		{
-			ptrHudCrystal->flags = ptrHudCrystal->flags | HIDE_MODEL;
+			CC_HUD_CRYSTAL->flags = CC_HUD_CRYSTAL->flags | HIDE_MODEL;
 		}
 
-		currentFrames = framesSinceRaceEnded;
+		currentFrames = GAME_FRAMES_SINCE_RACE_ENDED;
 
 		// fly in from left
 		UI_Lerp2D_Linear(&pos[0], -0x64, 0x18, 0x100, 0x18, currentFrames, CC_FLY_IN_FRAMES);
-		DecalFont_DrawLine(lngStrings[LNG_TIME_REMAINING], pos[0], pos[1], FONT_BIG, (JUSTIFY_CENTER | ORANGE));
-		UI_DrawLimitClock(pos[0] - 0x33, pos[1] + 0x11, FONT_BIG);
+		pos[1] += resultsYOffset;
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_TIME_REMAINING], pos[0], pos[1], FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+		UI_DrawLimitClock(pos[0] - Widescreen_ScaleWidth(CC_ROW_HALF_WIDTH), pos[1] + 0x11, FONT_BIG);
 
 		// fly in from right
-		UI_Lerp2D_Linear(&pos[0], 0x264, 0x56, 0xcd, 0x56, framesSinceRaceEnded, CC_FLY_IN_FRAMES);
+		UI_Lerp2D_Linear(&pos[0], 0x264, 0x56, 0xcd, 0x56, GAME_FRAMES_SINCE_RACE_ENDED, CC_FLY_IN_FRAMES);
+		pos[1] += resultsYOffset;
+
+		// Keep the crystal row centered over the result message at any aspect ratio.
+		const s16 resultCenterX = pos[0] + CC_ROW_HALF_WIDTH;
+		const s16 crystalX = resultCenterX - Widescreen_ScaleWidth(CC_ROW_HALF_WIDTH);
 
 		// Crystal count
-#if defined(CTR_NATIVE)
-		if (ptrMenuCrystal != NULL)
-#endif
+		if (CC_MENU_CRYSTAL != NULL)
+
 		{
-			ptrMenuCrystal->matrix.t[0] = UI_ConvertX_2(pos[0], CC_SCREEN_DEPTH);
-			ptrMenuCrystal->matrix.t[1] = UI_ConvertY_2(pos[1], CC_SCREEN_DEPTH);
+			CC_MENU_CRYSTAL->matrix.t[0] = UI_ConvertX_2(crystalX, CC_SCREEN_DEPTH);
+			CC_MENU_CRYSTAL->matrix.t[1] = UI_ConvertY_2(pos[1], CC_SCREEN_DEPTH);
 		}
-		UI_DrawNumCrystal(pos[0] + 0xf, pos[1] - 0x10, driver);
+		UI_DrawNumCrystal(crystalX + Widescreen_ScaleWidth(0xf), pos[1] - 0x10);
 
 		// YOU WIN, or TRY AGAIN
-		DecalFont_DrawLine(lngStrings[resultStringIndex], pos[0] + 0x33, pos[1] + 8, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[resultStringIndex], resultCenterX, pos[1] + 8, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
-		canAward = didWin;
+		canAward = didWin && (comparisonGT->gameMode1 & ADVENTURE_MODE) != 0;
 		if (!canAward)
 		{
 			goto DrawAlreadyAwardedMenu;
 		}
 
-#if defined(CTR_NATIVE)
 		tokenRewardBit = CC_EndEvent_GetRewardOffset(GAME_TRACKER) + ADV_REWARD_FIRST_PURPLE_TOKEN;
-		if (CC_EndEvent_HasRewardBit(&advProgress, tokenRewardBit))
-#else
-	// NOTE(aalhendi): Retail intentionally indexes this stack table without
-	// bounds checks.
-	    rewardWords = advProgress.rewards;
-	    tokenRewardBit = battleTrackPurpleTokenOffset[GAME_TRACKER->levelID - NITRO_COURT] + ADV_REWARD_FIRST_PURPLE_TOKEN;
-	    if (CHECK_ADV_BIT(rewardWords, tokenRewardBit))
-#endif
+		if (CC_EndEvent_HasRewardBit(&GAME_ADV_PROGRESS, tokenRewardBit))
 		{
 			goto DrawAlreadyAwardedMenu;
 		}
 
 		{
-			UI_Lerp2D_Linear(&pos[0], -0x64, 0xA2, 0x100, 0xA2, framesSinceRaceEnded, CC_FLY_IN_FRAMES);
+			UI_Lerp2D_Linear(&pos[0], -0x64, 0xA2, 0x100, 0xA2, GAME_FRAMES_SINCE_RACE_ENDED, CC_FLY_IN_FRAMES);
 
-			DecalFont_DrawLine(lngStrings[LNG_CTR_TOKEN_AWARDED], pos[0], pos[1], FONT_BIG,
+			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_CTR_TOKEN_AWARDED], pos[0], pos[1], FONT_BIG,
 			                   (GAME_TRACKER->timer != 0) ? (s16)(JUSTIFY_CENTER | ORANGE) : (s16)(JUSTIFY_CENTER | WHITE));
-#if defined(CTR_NATIVE)
-			if (ptrToken != NULL)
-#endif
+			if (GAME_TOKEN != NULL)
 			{
-				ptrToken->flags &= ~(HIDE_MODEL);
-				ptrToken->matrix.t[0] = UI_ConvertX_2(pos[0], CC_SCREEN_DEPTH);
-				ptrToken->matrix.t[1] = UI_ConvertY_2(pos[1] - 0x18, CC_SCREEN_DEPTH);
+				GAME_TOKEN->flags &= ~(HIDE_MODEL);
+				GAME_TOKEN->matrix.t[0] = UI_ConvertX_2(pos[0], CC_SCREEN_DEPTH);
+				GAME_TOKEN->matrix.t[1] = UI_ConvertY_2(pos[1] - 0x18, CC_SCREEN_DEPTH);
 			}
 
-			if (framesSinceRaceEnded == CTR_SECONDS_TO_FRAMES(1))
+			if (GAME_FRAMES_SINCE_RACE_ENDED == CTR_SECONDS_TO_FRAMES(1))
 			{
 				OtherFX_Play(0x67, 1);
 			}
 
-			if (framesSinceRaceEnded > CTR_SECONDS_TO_FRAMES(1))
+			if (GAME_FRAMES_SINCE_RACE_ENDED > CTR_SECONDS_TO_FRAMES(1))
 			{
-				struct Instance *token = ptrToken;
+				struct Instance *token = GAME_TOKEN;
 
-#if defined(CTR_NATIVE)
 				if (token != NULL)
-#endif
 				{
 					if (token->scale.x < CC_TOKEN_GROW_LIMIT)
 					{
@@ -288,10 +265,10 @@ void CC_EndEvent_DrawMenu()
 				}
 			}
 
-			DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], promptPos.x, promptPos.y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 			// if still waiting to press X/O, quit function
-			if ((AnyPlayerTap & CC_CONFIRM_BUTTON_MASK) == 0)
+			if ((GAME_ANY_PLAYER_TAP & CC_CONFIRM_BUTTON_MASK) == 0)
 			{
 				return;
 			}
@@ -300,20 +277,16 @@ void CC_EndEvent_DrawMenu()
 			// unlock token and leave level
 
 			RECTMENU_ClearInput();
-			framesSinceRaceEnded = 0;
+			GAME_FRAMES_SINCE_RACE_ENDED = 0;
 
 			{
 				struct GameTracker *returnGT;
 				u32 *addConfig;
 
-				g_loadingRemBitsConfig0 |= CRYSTAL_CHALLENGE;
+				GAME_REMOVE_CONFIG_0 |= CRYSTAL_CHALLENGE;
 				returnGT = GAME_TRACKER;
-				addConfig = &g_loadingAddBitsConfig0;
-#if defined(CTR_NATIVE)
-				CC_EndEvent_UnlockRewardBit(&advProgress, tokenRewardBit);
-#else
-			    UNLOCK_ADV_BIT(advProgress.rewards, battleTrackPurpleTokenOffset[returnGT->levelID - NITRO_COURT] + ADV_REWARD_FIRST_PURPLE_TOKEN);
-#endif
+				addConfig = &GAME_ADD_CONFIG_0;
+				CC_EndEvent_UnlockRewardBit(&GAME_ADV_PROGRESS, tokenRewardBit);
 				*addConfig |= ADVENTURE_ARENA;
 				MainRaceTrack_RequestLoad(returnGT->prevLEV); // Adventure hub.
 			}
@@ -323,66 +296,21 @@ void CC_EndEvent_DrawMenu()
 
 	DrawAlreadyAwardedMenu:
 	{
-		if ((menuReadyToPass & 1) != 0)
+		if ((GAME_MENU_READY & 1) != 0)
 		{
 			return;
 		}
 
-		DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], promptPos.x, promptPos.y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
-		if ((AnyPlayerTap & CC_CONFIRM_BUTTON_MASK) == 0)
+		if ((GAME_ANY_PLAYER_TAP & CC_CONFIRM_BUTTON_MASK) == 0)
 		{
 			return;
 		}
 
 		RECTMENU_ClearInput();
-		RECTMENU_Show(&menu221); // Retry / Exit To Map menu
-		menuReadyToPass |= 1;
+		RECTMENU_Show((comparisonGT->gameMode1 & ARCADE_MODE) != 0 ? &menuArcadeRaceEnd : &data.menuRetryExit);
+		GAME_MENU_READY |= 1;
 	}
-#if !defined(CTR_NATIVE)
-	}
-#endif
 }
 
-struct MenuRow rows221[3] = {
-    // Retry
-    {
-        .stringIndex = LNG_RETRY,
-        .rowOnPressUp = 0,
-        .rowOnPressDown = 1,
-        .rowOnPressLeft = 0,
-        .rowOnPressRight = 0,
-    },
-
-    // Exit to map
-    {
-        .stringIndex = LNG_EXIT_TO_MAP,
-        .rowOnPressUp = 0,
-        .rowOnPressDown = 1,
-        .rowOnPressLeft = 1,
-        .rowOnPressRight = 1,
-    },
-
-    // NULL, end of menu
-    {
-        .stringIndex = RECTMENU_STRING_NONE,
-        .rowOnPressUp = 0,
-        .rowOnPressDown = 0,
-        .rowOnPressLeft = 0,
-        .rowOnPressRight = 0,
-    }};
-
-struct RectMenu menu221 = {
-    .stringIndexTitle = RECTMENU_STRING_NONE,
-    .posX_curr = 0x100,
-    .posY_curr = 0xB4,
-
-    .unk1 = 0,
-
-    .state = RECTMENU_STATE_CENTERED,
-    .rows = rows221,
-    .funcPtr = UI_RaceEnd_MenuProc,
-    .drawStyle = 4,
-
-    // rest of variables all default zero
-};

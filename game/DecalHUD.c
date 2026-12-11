@@ -1,4 +1,6 @@
 #include <common.h>
+#include <widescreen.h>
+#include "DecalGlobal.h"
 
 enum
 {
@@ -8,6 +10,36 @@ enum
 	DECAL_HUD_TPAGE_TRANSPARENCY_MASK = 0xff9fffffu,
 };
 
+
+static void DecalHUD_IconTextureCommand(u32 texture, int width, int height, struct PrimMem *primMem, u32 *ot)
+{
+	DR_PSYX_TEX *command = primMem->cursor;
+	SetPsyXTexture(command, texture, width, height);
+	AddPrim(ot, command);
+	primMem->cursor = command + 1;
+}
+
+int DecalHUD_BeginIcon(struct Icon *icon, struct PrimMem *primMem, u32 *ot, size_t primitiveBytes, u32 *texture)
+{
+	if (icon == NULL) { return 0; }
+	*texture = DecalGlobal_GetIconTexture(icon);
+	if (*texture == 0) { return 1; }
+	size_t needed = primitiveBytes + 2 * sizeof(DR_PSYX_TEX);
+	if ((uintptr_t)primMem->cursor > (uintptr_t)primMem->guardEnd ||
+	    (uintptr_t)primMem->guardEnd - (uintptr_t)primMem->cursor < needed) { return 0; }
+	// OT prepends packets: bind, draw, then reset when the chain is rendered.
+	DecalHUD_IconTextureCommand(0, 0, 0, primMem, ot);
+	return 1;
+}
+
+void DecalHUD_EndIcon(struct Icon *icon, u32 texture, struct PrimMem *primMem, u32 *ot)
+{
+	if (texture != 0)
+	{
+		DecalHUD_IconTextureCommand(texture, icon->texLayout.u1 - icon->texLayout.u0 + 1,
+		                            icon->texLayout.v2 - icon->texLayout.v0 + 1, primMem, ot);
+	}
+}
 
 void DecalHUD_DrawPolyFT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, u8 transparency, s16 scale)
 {
@@ -19,8 +51,8 @@ void DecalHUD_DrawPolyFT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem 
 
 	POLY_FT4 *p;
 
-	if (!icon)
-		return;
+	u32 texture;
+	if (!DecalHUD_BeginIcon(icon, primMem, ot, sizeof(POLY_FT4), &texture)) { return; }
 	uvTopRight = CTR_ReadU32LE(&icon->texLayout.u1);
 	uvTopLeft = CTR_ReadU32LE(&icon->texLayout.u0);
 	width = (s32)(((uvTopRight & 0xff) - (uvTopLeft & 0xff)) * scale) >> 12;
@@ -52,9 +84,11 @@ void DecalHUD_DrawPolyFT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem 
 	CtrGpu_WritePackedXY(&p->x2, posX | (posY + ((u32)height << 16)));
 	CtrGpu_WritePackedXY(&p->x3, ((u32)posX + width) | (posY + ((u32)height << 16)));
 
+        Widescreen_CompressFT4(p);
 	p->tag = *ot | 0x09000000;
 	*ot = CtrGpu_PrimToOTLink24(p);
 	primMem->cursor = p + 1;
+	DecalHUD_EndIcon(icon, texture, primMem, ot);
 }
 
 
@@ -68,8 +102,8 @@ void DecalHUD_DrawWeapon(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *
 
 	POLY_FT4 *p;
 
-	if (!icon)
-		return;
+	u32 texture;
+	if (!DecalHUD_BeginIcon(icon, primMem, ot, sizeof(POLY_FT4), &texture)) { return; }
 	uvTopRight = CTR_ReadU32LE(&icon->texLayout.u1);
 	uvTopLeft = CTR_ReadU32LE(&icon->texLayout.u0);
 	width = (s32)(((uvTopRight & 0xff) - (uvTopLeft & 0xff)) * scale) >> 12;
@@ -143,9 +177,40 @@ void DecalHUD_DrawWeapon(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *
 			CtrGpu_WritePackedXY(&p->x0, bottomRight);
 		}
 	}
+        int len;
+
+        if (rot == 0)
+        {
+          Widescreen_CompressFT4(p);
+        }
+        else if (rot == 1)
+        {
+          len = Widescreen_CenteredEdgeShift(p->x2 - p->x0);
+          p->x0 += len;
+          p->x1 += len;
+          p->x2 -= len;
+          p->x3 -= len;
+        }
+        else if (rot == 2)
+        {
+          len = Widescreen_CenteredEdgeShift(p->x2 - p->x3);
+          p->x3 += len;
+          p->x1 += len;
+          p->x2 -= len;
+          p->x0 -= len;
+        }
+        else
+        {
+          len = Widescreen_CenteredEdgeShift(p->x0 - p->x2);
+          p->x2 += len;
+          p->x3 += len;
+          p->x0 -= len;
+          p->x1 -= len;
+        }
 	p->tag = *ot | 0x09000000;
 	*ot = CtrGpu_PrimToOTLink24(p);
 	primMem->cursor = p + 1;
+	DecalHUD_EndIcon(icon, texture, primMem, ot);
 }
 
 
@@ -159,8 +224,8 @@ void DecalHUD_DrawPolyGT4(struct Icon *icon, s32 posX, s32 inputY, struct PrimMe
 	u32 tint, right, bottom, xy0, xy1, xy2, xy3;
 	register u32 code CTR_PSX_REGISTER("$3");
 
-	if (!icon)
-		return;
+	u32 texture;
+	if (!DecalHUD_BeginIcon(icon, primMem, ot, sizeof(POLY_GT4), &texture)) { return; }
 
 	uv1 = CTR_ReadU32LE(&icon->texLayout.u1);
 	uv0 = CTR_ReadU32LE(&icon->texLayout.u0);
@@ -205,6 +270,7 @@ void DecalHUD_DrawPolyGT4(struct Icon *icon, s32 posX, s32 inputY, struct PrimMe
 	CtrGpu_WritePackedXY(&p->x1, xy1);
 	CtrGpu_WritePackedXY(&p->x2, xy2);
 	CtrGpu_WritePackedXY(&p->x3, xy3);
+	Widescreen_CompressGT4Scaled(p, (uv1 & 0xff) - (uv0 & 0xff), scale);
 	CtrGpu_WriteColorCode(&p->r1, ColorCode_GetPacked(&color1));
 	CtrGpu_WriteColorCode(&p->r2, ColorCode_GetPacked(&color2));
 	CtrGpu_WriteColorCode(&p->r3, ColorCode_GetPacked(&color3));
@@ -212,6 +278,7 @@ void DecalHUD_DrawPolyGT4(struct Icon *icon, s32 posX, s32 inputY, struct PrimMe
 	p->tag = *ot | DECAL_HUD_GPU_TAG_LENGTH_POLY_GT4;
 	*ot = CtrGpu_PrimToOTLink24(p);
 	primMem->cursor = p + 1;
+	DecalHUD_EndIcon(icon, texture, primMem, ot);
 }
 
 
@@ -268,7 +335,7 @@ void DecalHUD_Arrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *pri
 	// NOTE(aalhendi): Finish the command/color store before setting up the rotated vertices.
 	CTR_PSX_OBSERVE_MEMORY(p->r0);
 	posX &= 0xffff;
-	table = g_trigApprox;
+	table = data.trigApprox;
 	CtrGpu_WritePackedUVWord(&p->u0, uv0);
 	CtrGpu_WritePackedUV(&p->u2, uv2);
 	halfHeight = height >> 1;
@@ -327,6 +394,10 @@ void DecalHUD_Arrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *pri
 	CtrGpu_WritePackedXY(&p->x2, xy2);
 	CtrGpu_WritePackedXY(&p->x3, xy3);
 	// NOTE(aalhendi): Retain raw products through the XY stores so their shifts use scratch registers.
+	p->x0 = (s16)posX + Widescreen_ScaleWidth(p->x0 - (s16)posX);
+	p->x1 = (s16)posX + Widescreen_ScaleWidth(p->x1 - (s16)posX);
+	p->x2 = (s16)posX + Widescreen_ScaleWidth(p->x2 - (s16)posX);
+	p->x3 = (s16)posX + Widescreen_ScaleWidth(p->x3 - (s16)posX);
 	CTR_PSX_OBSERVE_VALUE(rightSin);
 	{
 		register s32 bottomRightSin CTR_PSX_REGISTER("$8") = lowerRightSin;

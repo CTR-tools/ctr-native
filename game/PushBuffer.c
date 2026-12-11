@@ -1,4 +1,6 @@
 #include <common.h>
+#include <platform/graphics/native_draw_distance.h>
+#include <platform/native_pgxp.h>
 
 
 void PushBuffer_Init(struct PushBuffer *pb, int id, int total)
@@ -7,13 +9,12 @@ void PushBuffer_Init(struct PushBuffer *pb, int id, int total)
 #define SIZEY_1P  0xD8
 #define STARTY_2P 0x6e
 
+	pb->fade_step = 0x88;
+	pb->matrix_Proj.m[0][0] = 0x1c71;
 	*(u8 *)&pb->cameraID = (u8)id;
 
 	pb->fadeFromBlack_currentValue = 0x1000;
 	pb->fadeFromBlack_desiredResult = 0x1000;
-
-	pb->fade_step = 0x88;
-	pb->matrix_Proj.m[0][0] = 0x1c71;
 
 	pb->matrix_Proj.m[0][1] = 0;
 	pb->matrix_Proj.m[0][2] = 0;
@@ -27,9 +28,8 @@ void PushBuffer_Init(struct PushBuffer *pb, int id, int total)
 	pb->matrix_Proj.t[1] = 0;
 	pb->matrix_Proj.t[2] = 0;
 
-	switch (total)
+	if (total == 1)
 	{
-	case 1:
 		pb->rect.w = 0x200;
 		pb->rect.h = SIZEY_1P;
 
@@ -41,11 +41,12 @@ void PushBuffer_Init(struct PushBuffer *pb, int id, int total)
 		pb->rect.y = 0;
 		pb->aspectY = 3;
 		return;
+	}
 
-	case 2:
-		switch (id)
+	if (total == 2)
+	{
+		if (id == 0)
 		{
-		case 0:
 			pb->rect.w = 0x200;
 			pb->rect.h = SIZEY_TOP;
 
@@ -57,8 +58,10 @@ void PushBuffer_Init(struct PushBuffer *pb, int id, int total)
 			pb->rect.y = 0;
 			pb->aspectY = 3;
 			return;
+		}
 
-		case 1:
+		if (id == 1)
+		{
 			pb->rect.y = STARTY_2P;
 			pb->rect.w = 0x200;
 			pb->rect.h = SIZEY_TOP;
@@ -69,93 +72,93 @@ void PushBuffer_Init(struct PushBuffer *pb, int id, int total)
 			pb->aspectX = 8;
 			pb->rect.x = 0;
 			pb->aspectY = 3;
-			return;
-
-		default:
-			return;
 		}
 
-	case 3:
-	case 4:
-		switch (id)
-		{
-		case 0:
-			pb->rect.w = 0xfd;
-			pb->rect.h = SIZEY_TOP;
-
-			pb->distanceToScreen_PREV = 0x80;
-			pb->distanceToScreen_CURR = 0x80;
-
-			pb->aspectX = 4;
-			pb->rect.x = 0;
-			pb->rect.y = 0;
-			pb->aspectY = 3;
-			return;
-
-		case 1:
-			pb->rect.x = 0x103;
-			pb->rect.w = 0xfd;
-			pb->rect.h = SIZEY_TOP;
-
-			pb->distanceToScreen_PREV = 0x80;
-			pb->distanceToScreen_CURR = 0x80;
-
-			pb->aspectX = 4;
-			pb->rect.y = 0;
-			pb->aspectY = 3;
-			return;
-
-		case 2:
-			pb->rect.y = STARTY_2P;
-			pb->rect.w = 0xfd;
-			pb->rect.h = SIZEY_TOP;
-
-			pb->distanceToScreen_PREV = 0x80;
-			pb->distanceToScreen_CURR = 0x80;
-
-			pb->aspectX = 4;
-			pb->rect.x = 0;
-			pb->aspectY = 3;
-			return;
-
-		case 3:
-			pb->rect.x = 0x103;
-			pb->rect.y = STARTY_2P;
-			pb->rect.w = 0xfd;
-			pb->rect.h = SIZEY_TOP;
-
-			pb->distanceToScreen_PREV = 0x80;
-			pb->distanceToScreen_CURR = 0x80;
-
-			pb->aspectX = 4;
-			pb->aspectY = 3;
-			return;
-
-		default:
-			return;
-		}
-
-	default:
 		return;
 	}
+
+	if ((total < 3) || (total > 4))
+	{
+		return;
+	}
+
+	if (id == 0)
+	{
+		pb->rect.w = 0xfd;
+		pb->rect.h = SIZEY_TOP;
+
+		pb->distanceToScreen_PREV = 0x80;
+		pb->distanceToScreen_CURR = 0x80;
+
+		pb->aspectX = 4;
+		pb->rect.x = 0;
+		pb->rect.y = 0;
+		pb->aspectY = 3;
+		return;
+	}
+
+	if (id == 1)
+	{
+		pb->rect.x = 0x103;
+		pb->rect.w = 0xfd;
+		pb->rect.h = SIZEY_TOP;
+
+		pb->distanceToScreen_PREV = 0x80;
+		pb->distanceToScreen_CURR = 0x80;
+
+		pb->aspectX = 4;
+		pb->rect.y = 0;
+		pb->aspectY = 3;
+		return;
+	}
+
+	if (id == 2)
+	{
+		pb->rect.y = STARTY_2P;
+		pb->rect.w = 0xfd;
+		pb->rect.h = SIZEY_TOP;
+
+		pb->distanceToScreen_PREV = 0x80;
+		pb->distanceToScreen_CURR = 0x80;
+
+		pb->aspectX = 4;
+		pb->rect.x = 0;
+		pb->aspectY = 3;
+		return;
+	}
+
+	if (id == 3)
+	{
+		pb->rect.x = 0x103;
+		pb->rect.y = STARTY_2P;
+		pb->rect.w = 0xfd;
+		pb->rect.h = SIZEY_TOP;
+
+		pb->distanceToScreen_PREV = 0x80;
+		pb->distanceToScreen_CURR = 0x80;
+
+		pb->aspectX = 4;
+		pb->aspectY = 3;
+	}
+
+	return;
 }
 
 
 void PushBuffer_SetPsyqGeom(struct PushBuffer *pb)
 {
-	SetGeomOffset(pb->rect.w / 2, pb->rect.h / 2);
-	SetGeomScreen(pb->distanceToScreen_PREV);
+	gte_SetGeomOffset(pb->rect.w / 2, pb->rect.h / 2);
+	gte_SetGeomScreen(pb->distanceToScreen_PREV);
 	return;
 }
 
 
+// Upstream CTR-tools/ctr-native cd1a02c13: these arguments are RGB, dtd, isbg.
 void PushBuffer_SetDrawEnv_DecalMP(void *ot, struct DB *backBuffer, RECT *viewport, s16 offsetX, s16 offsetY, u8 r0, u8 g0, u8 b0, s32 dtd, s32 isbg)
 {
+	void *p;
 	DRAWENV newDrawEnv;
-	struct PrimMem *primMem;
-	void *prim;
 
-#ifdef CTR_NATIVE
 	// NOTE(aalhendi): Retail receives PS1 RAM OT slots here. Native translates
 	// 24-bit OT tokens back to host pointers, so stale DecalMP range metadata
 	// must not splice a DR_ENV packet into unrelated current-frame memory.
@@ -163,55 +166,77 @@ void PushBuffer_SetDrawEnv_DecalMP(void *ot, struct DB *backBuffer, RECT *viewpo
 	{
 		return;
 	}
-#endif
 
-	primMem = &backBuffer->primMem;
-	newDrawEnv = backBuffer->drawEnv;
+	// Copy DrawEnv from gGT->backBuffer
+	for (u32 i = 0; i < sizeof(DRAWENV) / 4; i++)
+	{
+		CTR_WriteU32LE((u8 *)&newDrawEnv + i * 4, CTR_ReadU32LE((u8 *)&backBuffer->drawEnv + i * 4));
+	}
+
+	// Now modify DrawEnv...
+
+	// RECT viewport (startX, startY, endX, endY)
 	newDrawEnv.clip.x = viewport->x;
 	newDrawEnv.clip.y = viewport->y;
 	newDrawEnv.clip.w = viewport->w;
 	newDrawEnv.clip.h = viewport->h;
-	newDrawEnv.ofs[0] = offsetX;
+
 	newDrawEnv.ofs[1] = offsetY;
+
 	newDrawEnv.r0 = r0;
 	newDrawEnv.g0 = g0;
 	newDrawEnv.b0 = b0;
-	newDrawEnv.isbg = isbg;
+
+	// dtd (dithering)
 	newDrawEnv.dtd = dtd;
 
-	prim = NULL;
-	if (primMem->cursor <= primMem->guardEnd)
+	// The native renderer uses dfe to select the render target. Decals must
+	// stay offscreen rather than inherit the main framebuffer's dfe=1.
+	newDrawEnv.dfe = 0;
+	newDrawEnv.isbg = isbg;
+
+	p = backBuffer->primMem.cursor;
+	void *prim = NULL;
+
+	// cursor < guardEnd
+	if (p <= backBuffer->primMem.guardEnd)
 	{
-		prim = primMem->cursor;
-		primMem->cursor = (u8 *)prim + 0x40;
+		// advance curr
+		backBuffer->primMem.cursor = (void *)((u32)backBuffer->primMem.cursor + 0x40);
+
+		prim = p;
 	}
 
-	if (prim != NULL)
+	if (prim == NULL)
 	{
-		SetDrawEnv(prim, &newDrawEnv);
-		AddPrim(ot, prim);
+		return;
 	}
+
+	// ofs[X]
+	newDrawEnv.ofs[0] = offsetX;
+
+	// DrawEnv just built
+	SetDrawEnv(prim, &newDrawEnv);
+
+	// This doesn't really draw a primitive,
+	// it links the ptrOT from the camera,
+	// into the ptrOT of backBuffer DB, allowing
+	// this camera's primitives to draw
+	AddPrim(ot, prim);
 }
 
 
 void PushBuffer_SetDrawEnv_Normal(void *ot, struct PushBuffer *pb, struct DB *backBuffer, s16 *copyDrawEnvNULL, int isbg)
 {
 	DRAWENV newDrawEnv;
-	struct PrimMem *primMem;
-	void *prim;
 
-	primMem = &backBuffer->primMem;
-	newDrawEnv = backBuffer->drawEnv;
-	if (copyDrawEnvNULL != NULL)
+	for (u32 i = 0; i < sizeof(DRAWENV) / 4; i++)
 	{
-		newDrawEnv.clip.x = copyDrawEnvNULL[0];
-		newDrawEnv.clip.y = copyDrawEnvNULL[1];
-		newDrawEnv.clip.w = copyDrawEnvNULL[2];
-		newDrawEnv.clip.h = copyDrawEnvNULL[3];
-		newDrawEnv.ofs[0] = copyDrawEnvNULL[0];
-		newDrawEnv.ofs[1] = copyDrawEnvNULL[1];
+		CTR_WriteU32LE((u8 *)&newDrawEnv + i * 4, CTR_ReadU32LE((u8 *)&backBuffer->drawEnv + i * 4));
 	}
-	else
+
+	// always?
+	if (copyDrawEnvNULL == 0)
 	{
 		newDrawEnv.clip.x += pb->rect.x;
 		newDrawEnv.clip.y += pb->rect.y;
@@ -220,29 +245,627 @@ void PushBuffer_SetDrawEnv_Normal(void *ot, struct PushBuffer *pb, struct DB *ba
 		newDrawEnv.ofs[0] += pb->rect.x;
 		newDrawEnv.ofs[1] += pb->rect.y;
 	}
-	newDrawEnv.isbg = isbg;
 
-	prim = NULL;
-	if (primMem->cursor <= primMem->guardEnd)
+	else
 	{
-		prim = primMem->cursor;
-		primMem->cursor = (u8 *)prim + 0x40;
+		newDrawEnv.clip.x = copyDrawEnvNULL[0];
+		newDrawEnv.clip.y = copyDrawEnvNULL[1];
+		newDrawEnv.clip.w = copyDrawEnvNULL[2];
+		newDrawEnv.clip.h = copyDrawEnvNULL[3];
+		newDrawEnv.ofs[0] = copyDrawEnvNULL[0];
+		newDrawEnv.ofs[1] = copyDrawEnvNULL[1];
 	}
 
-	if (prim != NULL)
+	newDrawEnv.isbg = isbg;
+
+	void *p = backBuffer->primMem.cursor;
+	if (p <= backBuffer->primMem.guardEnd)
 	{
-		SetDrawEnv(prim, &newDrawEnv);
-		AddPrim(ot, prim);
+		backBuffer->primMem.cursor = (void *)((u32)backBuffer->primMem.cursor + 0x40);
+
+		SetDrawEnv(p, &newDrawEnv);
+
+		// This doesn't really draw a primitive,
+		// it links the ptrOT from the camera,
+		// into the ptrOT of backBuffer DB, allowing
+		// this camera's primitives to draw
+		AddPrim(ot, p);
 	}
 }
 
-#include "PushBuffer/PushBuffer_SetMatrixVP.c"
+void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
+{
+	// CameraMatrix
+	u32 uVar3;
+	u32 uVar4;
+	u32 uVar5;
+	u32 uVar6;
+	s16 sVar7;
+
+	u32 view0;
+	u32 view4;
+	u32 view8;
+	u32 viewC;
+
+	// originally used 556 bytes
+	struct PushBufferSetMatrixVPScratch *scratch = CTR_SCRATCHPAD_PTR(struct PushBufferSetMatrixVPScratch, 0);
+	MATRIX *matrixDST = &scratch->matrixVP.cameraMatrix;
+
+	scratch->matrixVP.rot = pb->rot;
+	ConvertRotToMatrix(matrixDST, &scratch->matrixVP.rot);
+
+	SVec3 negPos;
+
+	pb->matrix_Camera.t[0] = pb->pos.x;
+	pb->matrix_Camera.t[1] = pb->pos.y;
+	pb->matrix_Camera.t[2] = pb->pos.z;
+
+	negPos.x = -pb->pos.x;
+	negPos.y = -pb->pos.y;
+	negPos.z = -pb->pos.z;
+
+	// load inverted camera position
+	CTR_GteLoadSVec3V0(&negPos);
+
+	// CameraMatrix
+	uVar3 = CTR_ReadU32LE(&matrixDST->m[0][0]);
+	uVar4 = CTR_ReadU32LE(&matrixDST->m[0][2]);
+	uVar5 = CTR_ReadU32LE(&matrixDST->m[1][1]);
+	uVar6 = CTR_ReadU32LE(&matrixDST->m[2][0]);
+	sVar7 = matrixDST->m[2][2];
+
+	// CameraMatrix, for shadows, particles, and audio
+	CTR_WriteU32LE(&pb->matrix_Camera.m[0][0], uVar3);
+	CTR_WriteU32LE(&pb->matrix_Camera.m[0][2], uVar4);
+	CTR_WriteU32LE(&pb->matrix_Camera.m[1][1], uVar5);
+	CTR_WriteU32LE(&pb->matrix_Camera.m[2][0], uVar6);
+	pb->matrix_Camera.m[2][2] = sVar7;
+
+	// transpose the camera matrix
+	view0 = (uVar3 & 0xffff) | (uVar4 & 0xffff0000);
+	view4 = (uVar6 & 0xffff) | (uVar3 & 0xffff0000);
+	view8 = (uVar5 & 0xffff) | (uVar6 & 0xffff0000);
+	viewC = (uVar4 & 0xffff) | (uVar5 & 0xffff0000);
+
+	// CameraTranspose, for lightning during Driver Warping effect
+	CTR_WriteU32LE(&pb->matrix_CameraTranspose.m[0][0], view0);
+	CTR_WriteU32LE(&pb->matrix_CameraTranspose.m[0][2], view4);
+	CTR_WriteU32LE(&pb->matrix_CameraTranspose.m[1][1], view8);
+	CTR_WriteU32LE(&pb->matrix_CameraTranspose.m[2][0], viewC);
+	pb->matrix_CameraTranspose.m[2][2] = sVar7;
+
+	// load transpose camera matrix
+	// similar to gte_SetLightMatrix
+	gte_SetLightMatrix(&pb->matrix_CameraTranspose);
+
+	// multiply inverted camera position,
+	// by transpose camera matrix
+	gte_llv0();
+
+	CTR_GteStoreMAC(&pb->matrix_CameraTranspose.t[0]);
+	CTR_GteStoreMAC(&pb->matrix_ViewProj.t[0]);
+
+	// start with transpose camera matrix
+	CTR_WriteU32LE(&pb->matrix_ViewProj.m[0][0], view0);
+	CTR_WriteU32LE(&pb->matrix_ViewProj.m[0][2], view4);
+	CTR_WriteU32LE(&pb->matrix_ViewProj.m[1][1], view8);
+	CTR_WriteU32LE(&pb->matrix_ViewProj.m[2][0], viewC);
+	pb->matrix_ViewProj.m[2][2] = sVar7;
+
+	// 0x360/0x600 = 9/16 aspect,
+	// 9/16 * 512/216 = 4/3
+
+	// Do NOT set to 0x480
+	// to change 4/3 to 16/9,
+	// it will zoom "in" instead of "out"
+	// because of stretching Y instead of X
+
+#define r360 0x360
+
+// constant denomenator
+#define r600 0x600
+
+	// scale position
+	pb->matrix_ViewProj.t[1] = CTR_MipsMulLo(pb->matrix_ViewProj.t[1], r360) / r600;
+
+	// scale Y axis (1)
+	pb->matrix_ViewProj.m[1][0] = pb->matrix_ViewProj.m[1][0] * r360 / r600;
+
+	// scale Y axis (2)
+	pb->matrix_ViewProj.m[1][1] = pb->matrix_ViewProj.m[1][1] * r360 / r600;
+
+	// scale Y axis (3)
+	pb->matrix_ViewProj.m[1][2] = pb->matrix_ViewProj.m[1][2] * r360 / r600;
+
+	// widescreen: scale X by ws/r800 to widen horizontal FOV
+	if (g_config.aspectRatio != 0)
+	{
+		int ws = Widescreen_GetFactor() * 0x800 / 1000;
+#define r800 0x800
+		pb->matrix_ViewProj.t[0] = pb->matrix_ViewProj.t[0] * ws / r800;
+		pb->matrix_ViewProj.m[0][0] = pb->matrix_ViewProj.m[0][0] * ws / r800;
+		pb->matrix_ViewProj.m[0][1] = pb->matrix_ViewProj.m[0][1] * ws / r800;
+		pb->matrix_ViewProj.m[0][2] = pb->matrix_ViewProj.m[0][2] * ws / r800;
+#undef r800
+	}
+
+	// store camera matrix,
+	// otherwise oxide intro cutscene bugs out,
+	// when crash is sleeping on the grassy hill
+
+	gte_SetLightMatrix(matrixDST);
+
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		// Mirror of the retail matrix setup above, in double and without the Q12
+		// rounding ConvertRotToMatrix and the view-projection scaling apply. The
+		// GTE transforms every level vertex through these matrices, so keeping
+		// the unrounded values is what lets a sub-pixel position and a retail
+		// integer describe the same edge.
+		float pos[3], rot[3];
+		NativePgxp_GetPosition(&pb->pos, &pb->pos.x, pos);
+		NativePgxp_GetPosition(&pb->rot, &pb->rot.x, rot);
+		double camera[9];
+		NativePgxp_CameraRotation(rot, camera);
+		double view[9], translation[3];
+		const double cameraPos[3] = {pos[0], pos[1], pos[2]};
+
+		for (int row = 0; row < 3; row++)
+		{
+			translation[row] = 0.0;
+			for (int col = 0; col < 3; col++)
+			{
+				view[row * 3 + col] = camera[col * 3 + row] * 4096.0;
+				translation[row] -= camera[col * 3 + row] * pos[col];
+			}
+		}
+		for (int i = 0; i < 9; i++)
+		{
+			camera[i] *= 4096.0;
+		}
+		NativePgxp_SetTransform(&pb->matrix_Camera, &pb->matrix_Camera.m[0][0], pb->matrix_Camera.t, camera, cameraPos);
+		NativePgxp_SetTransform(&pb->matrix_CameraTranspose, &pb->matrix_CameraTranspose.m[0][0], pb->matrix_CameraTranspose.t, view,
+		                        translation);
+
+		// The retail code above scales the same axes; mirror those factors.
+		for (int col = 0; col < 3; col++)
+		{
+			view[3 + col] *= (double)r360 / r600;
+		}
+		translation[1] *= (double)r360 / r600;
+		if (g_config.aspectRatio != 0)
+		{
+			const int ws = Widescreen_GetFactor() * 0x800 / 1000;
+#define r800 0x800
+			for (int col = 0; col < 3; col++)
+			{
+				view[col] *= (double)ws / r800;
+			}
+			translation[0] *= (double)ws / r800;
+#undef r800
+		}
+		NativePgxp_SetTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, view, translation);
+	}
+
+	return;
+}
 
 
-#include "PushBuffer/PushBuffer_SetFrustumPlane.c"
+static void PushBuffer_SetFrustumPlane_LoadAxisVector(int x, int y, int z)
+{
+	CTC2((u32)(s32)x, 0);
+	CTC2((u32)(s32)y, 2);
+	CTC2((u32)(s32)z, 4);
+}
+
+static void PushBuffer_SetFrustumPlane_LoadIRVector(int x, int y, int z)
+{
+	MTC2_S(x, 9);
+	MTC2_S(y, 10);
+	MTC2_S(z, 11);
+}
+
+static int PushBuffer_SetFrustumPlane_ReadLeadingZeroes(u32 value)
+{
+	MTC2(value, 30);
+	return MFC2_S(31);
+}
+
+static s32 PushBuffer_SetFrustumPlane_Abs(s32 value)
+{
+	return (value < 0) ? -value : value;
+}
+
+int PushBuffer_SetFrustumPlane(struct PushBufferFrustumPlane *frustumPlane, struct FrustumCornerOUT *fc1, const SVec3 *camPos, struct FrustumCornerOUT *fc2)
+{
+	int leadingZeroBits;
+	int temp;
+	s32 normalX;
+	s32 normalY;
+	s32 normalZ;
+	int cameraPosX = camPos->x;
+	int cameraPosY = camPos->y;
+	int cameraPosZ = camPos->z;
+
+	PushBuffer_SetFrustumPlane_LoadAxisVector(fc2->pos.x - cameraPosX, fc2->pos.y - cameraPosY, fc2->pos.z - cameraPosZ);
+	PushBuffer_SetFrustumPlane_LoadIRVector(fc1->pos.x - cameraPosX, fc1->pos.y - cameraPosY, fc1->pos.z - cameraPosZ);
+
+	gte_op0();
+
+	normalX = MFC2_S(25);
+	normalY = MFC2_S(26);
+	normalZ = MFC2_S(27);
+
+	leadingZeroBits = PushBuffer_SetFrustumPlane_ReadLeadingZeroes((u32)PushBuffer_SetFrustumPlane_Abs(normalX));
+
+	temp = PushBuffer_SetFrustumPlane_ReadLeadingZeroes((u32)PushBuffer_SetFrustumPlane_Abs(normalY));
+	if (temp < leadingZeroBits)
+	{
+		leadingZeroBits = temp;
+	}
+
+	temp = PushBuffer_SetFrustumPlane_ReadLeadingZeroes((u32)PushBuffer_SetFrustumPlane_Abs(normalZ));
+	if (temp < leadingZeroBits)
+	{
+		leadingZeroBits = temp;
+	}
+
+	if (leadingZeroBits < 0x12)
+	{
+		int vecBitShift = 0x12 - leadingZeroBits;
+		normalX >>= vecBitShift & 0x1f;
+		normalY >>= vecBitShift & 0x1f;
+		normalZ >>= vecBitShift & 0x1f;
+	}
+
+	int length = SquareRoot0_stub(normalX * normalX + normalY * normalY + normalZ * normalZ);
+	if (length != 0)
+	{
+		normalX = (normalX << 12) / length;
+		normalY = (normalY << 12) / length;
+		normalZ = (normalZ << 12) / length;
+	}
+
+	int planeD = (normalX * cameraPosX + normalY * cameraPosY + normalZ * cameraPosZ) >> 13;
+
+	frustumPlane->normal.x = (s16)normalX;
+	frustumPlane->normal.y = (s16)normalY;
+	frustumPlane->normal.z = (s16)normalZ;
+	frustumPlane->halfDistance = (s16)planeD;
+
+	u32 planeType = (u32)normalX >> 31;
+	if (normalY < 0)
+	{
+		planeType |= 2;
+	}
+	if (normalZ < 0)
+	{
+		planeType |= 4;
+	}
+
+	return planeType;
+}
 
 
-#include "PushBuffer/PushBuffer_UpdateFrustum.c"
+static void PushBuffer_UpdateFrustum_LoadV0(int xy, int z)
+{
+	MTC2((u32)xy, 0);
+	MTC2((u32)(s32)z, 1);
+}
+
+static void PushBuffer_UpdateFrustum_ReadMAC(s32 *x, s32 *y, s32 *z)
+{
+	*x = MFC2_S(25);
+	*y = MFC2_S(26);
+	*z = MFC2_S(27);
+}
+
+global_variable s32 s_pushBufferFrustumSavedCameraZ;
+
+s32 PushBuffer_GetFrustumSavedCameraZ(void)
+{
+	return s_pushBufferFrustumSavedCameraZ;
+}
+
+void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
+{
+	int cameraPosX;
+	int cameraPosY;
+	int cameraPosZ;
+
+	int val_X;
+	int val_Y;
+
+	// Retail packs screen-space corner x/y into a single GTE VXY word.
+	struct FrustumCornerIN frustumCorner[4];
+
+	int iVar19;
+
+	int tx;
+	int ty;
+	int tz;
+
+	int posX;
+	int posY;
+	int posZ;
+
+	int min_X;
+	int min_Y;
+	int min_Z;
+	int max_X;
+	int max_Y;
+	int max_Z;
+
+	struct ScratchpadFrustum *spf = CTR_SCRATCHPAD_PTR(struct ScratchpadFrustum, 0);
+	PushBuffer_SetMatrixVP(pb);
+
+	cameraPosX = pb->pos.x;
+	cameraPosY = pb->pos.y;
+	cameraPosZ = pb->pos.z;
+	s_pushBufferFrustumSavedCameraZ = cameraPosZ;
+
+	val_X = pb->rect.w;
+	val_X = val_X / 2;
+
+	if (g_config.aspectRatio != 0)
+	{
+		int ws = Widescreen_GetFactor() * 0x800 / 1000;
+		val_X = val_X * 0x800 / ws;
+	}
+
+	val_Y = ((pb->rect.h * 0x600) / 0x360);
+	val_Y = val_Y / 2;
+
+	frustumCorner[0].x = val_X;
+	frustumCorner[0].y = val_Y;
+
+	frustumCorner[1].x = -val_X;
+	frustumCorner[1].y = val_Y;
+
+	frustumCorner[2].x = val_X;
+	frustumCorner[2].y = -val_Y;
+
+	frustumCorner[3].x = -val_X;
+	frustumCorner[3].y = -val_Y;
+
+	min_X = cameraPosX;
+	min_Y = cameraPosY;
+	min_Z = cameraPosZ;
+
+	max_X = cameraPosX;
+	max_Y = cameraPosY;
+	max_Z = cameraPosZ;
+
+	int farClip = NativeDrawDistance_FarClip(g_config.increaseDrawDistance);
+
+	for (int i = 0; i < 4; i++)
+	{
+		struct FrustumCornerOUT *fcOUT = &spf->fc[3 - i];
+		// multiply corner of screen,
+		// by view-projection matrix,
+		// to get frustum plane world-pos
+		PushBuffer_UpdateFrustum_LoadV0(CTR_PackS16Pair(frustumCorner[i].x, frustumCorner[i].y), pb->distanceToScreen_PREV);
+		gte_llv0();
+
+		// this is ViewProj matrix, loaded into GTE
+		// from end of PushBuffer_SetMatrixVP (called earlier)
+		PushBuffer_UpdateFrustum_ReadMAC(&tx, &ty, &tz);
+
+		// far clip: pos + dir*farClip
+		posX = CTR_MipsAddLo(CTR_MipsMulLo(tx, farClip), cameraPosX);
+		posY = CTR_MipsAddLo(CTR_MipsMulLo(ty, farClip), cameraPosY);
+		posZ = CTR_MipsAddLo(CTR_MipsMulLo(tz, farClip), cameraPosZ);
+
+		iVar19 = 0x1000;
+
+		fcOUT->pos.x = tx + cameraPosX;
+		fcOUT->pos.y = ty + cameraPosY;
+		fcOUT->pos.z = tz + cameraPosZ;
+
+		spf->clippedFarPos.x = posX;
+		spf->clippedFarPos.y = posY;
+		spf->clippedFarPos.z = posZ;
+
+		// === X Axis ===
+		if (((cameraPosX < -0x8000) && (-0x8000 < posX)) || ((-0x8000 < cameraPosX && (posX < -0x8000))))
+		{
+			ty = (-0x8000 - cameraPosX) * 0x1000;
+			tx = posX - cameraPosX;
+			tz = ty / tx;
+
+			if (tz < 0x1000)
+			{
+				spf->clippedFarPos.x = -0x8000;
+				spf->clippedFarPos.y = cameraPosY + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posY, cameraPosY)), 12);
+				spf->clippedFarPos.z = cameraPosZ + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posZ, cameraPosZ)), 12);
+				iVar19 = tz;
+			}
+		}
+
+		// === Y Axis ===
+		if (((cameraPosY < -0x8000) && (-0x8000 < posY)) || ((-0x8000 < cameraPosY && (posY < -0x8000))))
+		{
+			ty = (-0x8000 - cameraPosY) * 0x1000;
+			tx = posY - cameraPosY;
+			tz = ty / tx;
+
+			if (tz < iVar19)
+			{
+				spf->clippedFarPos.y = -0x8000;
+				spf->clippedFarPos.x = cameraPosX + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posX, cameraPosX)), 12);
+				spf->clippedFarPos.z = cameraPosZ + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posZ, cameraPosZ)), 12);
+				iVar19 = tz;
+			}
+		}
+
+		// === Z Axis ===
+		if (((cameraPosZ < -0x8000) && (-0x8000 < posZ)) || ((-0x8000 < cameraPosZ && (posZ < -0x8000))))
+		{
+			ty = (-0x8000 - cameraPosZ) * 0x1000;
+			tx = posZ - cameraPosZ;
+			tz = ty / tx;
+
+			if (tz < iVar19)
+			{
+				spf->clippedFarPos.z = -0x8000;
+				spf->clippedFarPos.x = cameraPosX + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posX, cameraPosX)), 12);
+				spf->clippedFarPos.y = cameraPosY + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posY, cameraPosY)), 12);
+				iVar19 = tz;
+			}
+		}
+
+		// === X Axis ===
+		if (((cameraPosX < 0x7fff) && (0x7fff < posX)) || ((0x7fff < cameraPosX && (posX < 0x7fff))))
+		{
+			ty = (0x7fff - cameraPosX) * 0x1000;
+			tx = posX - cameraPosX;
+			tz = ty / tx;
+
+			if (tz < iVar19)
+			{
+				spf->clippedFarPos.x = 0x7fff;
+				spf->clippedFarPos.y = cameraPosY + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posY, cameraPosY)), 12);
+				spf->clippedFarPos.z = cameraPosZ + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posZ, cameraPosZ)), 12);
+				iVar19 = tz;
+			}
+		}
+
+		// === Y Axis ===
+		if (((cameraPosY < 0x7fff) && (0x7fff < posY)) || ((0x7fff < cameraPosY && (posY < 0x7fff))))
+		{
+			ty = (0x7fff - cameraPosY) * 0x1000;
+			tx = posY - cameraPosY;
+			tz = ty / tx;
+
+			if (tz < iVar19)
+			{
+				spf->clippedFarPos.y = 0x7fff;
+				spf->clippedFarPos.x = cameraPosX + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posX, cameraPosX)), 12);
+				spf->clippedFarPos.z = cameraPosZ + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posZ, cameraPosZ)), 12);
+				iVar19 = tz;
+			}
+		}
+
+		// === Z Axis ===
+		if (((cameraPosZ < 0x7fff) && (0x7fff < posZ)) || ((0x7fff < cameraPosZ && (posZ < 0x7fff))))
+		{
+			tx = (0x7fff - cameraPosZ) * 0x1000;
+			posZ = posZ - cameraPosZ;
+			ty = tx / posZ;
+
+			if (ty < iVar19)
+			{
+				spf->clippedFarPos.z = 0x7fff;
+				spf->clippedFarPos.x = cameraPosX + CTR_MipsSra(CTR_MipsMulLo(ty, CTR_MipsSubLo(posX, cameraPosX)), 12);
+				spf->clippedFarPos.y = cameraPosY + CTR_MipsSra(CTR_MipsMulLo(ty, CTR_MipsSubLo(posY, cameraPosY)), 12);
+			}
+		}
+
+		// === Set 6 Min/Max X,Y,Z variables ===
+
+		if (min_X > spf->clippedFarPos.x)
+		{
+			min_X = spf->clippedFarPos.x;
+		}
+		if (min_Y > spf->clippedFarPos.y)
+		{
+			min_Y = spf->clippedFarPos.y;
+		}
+		if (min_Z > spf->clippedFarPos.z)
+		{
+			min_Z = spf->clippedFarPos.z;
+		}
+
+		if (max_X < spf->clippedFarPos.x)
+		{
+			max_X = spf->clippedFarPos.x;
+		}
+		if (max_Y < spf->clippedFarPos.y)
+		{
+			max_Y = spf->clippedFarPos.y;
+		}
+		if (max_Z < spf->clippedFarPos.z)
+		{
+			max_Z = spf->clippedFarPos.z;
+		}
+
+	}
+
+	pb->bbox.min.x = (s16)min_X;
+	pb->bbox.min.y = (s16)min_Y;
+	pb->bbox.min.z = (s16)min_Z;
+
+	pb->bbox.max.x = (s16)max_X;
+	pb->bbox.max.y = (s16)max_Y;
+	pb->bbox.max.z = (s16)max_Z;
+
+	// cameraPos (x,y,z)
+	spf->camPos.x = cameraPosX;
+	spf->camPos.y = cameraPosY;
+	spf->camPos.z = cameraPosZ;
+
+	// PushBuffer_SetFrustumPlane (x4)
+	val_Y = PushBuffer_SetFrustumPlane(&pb->frustumPlanes[0], &spf->fc[0], &spf->camPos, &spf->fc[1]);
+	pb->RenderListJmpIndex[0] = ~val_Y & 7;
+
+	val_Y = PushBuffer_SetFrustumPlane(&pb->frustumPlanes[1], &spf->fc[1], &spf->camPos, &spf->fc[3]);
+	pb->RenderListJmpIndex[1] = ~val_Y & 7;
+
+	val_Y = PushBuffer_SetFrustumPlane(&pb->frustumPlanes[2], &spf->fc[3], &spf->camPos, &spf->fc[2]);
+	pb->RenderListJmpIndex[2] = ~val_Y & 7;
+
+	val_Y = PushBuffer_SetFrustumPlane(&pb->frustumPlanes[3], &spf->fc[2], &spf->camPos, &spf->fc[0]);
+	pb->RenderListJmpIndex[3] = ~val_Y & 7;
+
+	PushBuffer_UpdateFrustum_LoadV0(0, 0x1000);
+	gte_llv0();
+
+	int retX;
+	int retY;
+	int retZ;
+	PushBuffer_UpdateFrustum_ReadMAC(&retX, &retY, &retZ);
+
+	pb->frustumPlanes[4].normal.x = -retX;
+	pb->frustumPlanes[4].normal.y = -retY;
+	pb->frustumPlanes[4].normal.z = -retZ;
+
+
+	int distToScreen = pb->distanceToScreen_PREV;
+
+	int iVar9 = distToScreen;
+	if (distToScreen < 0)
+	{
+		iVar9 = distToScreen + 3;
+	}
+
+	u32 planeDot = (u32)cameraPosX * (u32)retX + (u32)cameraPosY * (u32)retY + (u32)cameraPosZ * (u32)retZ;
+	pb->frustumPlanes[4].halfDistance = CTR_MipsSra((s32)(0u - planeDot), 13) - (iVar9 >> 2);
+
+	// Negation Flags
+	int flags = (u32)retX >> 0x1f;
+	if (retY < 0)
+	{
+		flags = flags | 2;
+	}
+	if (retZ < 0)
+	{
+		flags = flags | 4;
+	}
+
+	// 0xE0, 0xE4
+	pb->RenderListJmpIndex[4] = ~flags & 7;
+	pb->RenderListJmpIndex[5] = flags;
+
+	PushBuffer_UpdateFrustum_LoadV0(0, distToScreen / 2);
+	gte_llv0();
+
+	PushBuffer_UpdateFrustum_ReadMAC(&retX, &retY, &retZ);
+
+	pb->frustumReferencePoint.x = retX + cameraPosX;
+	pb->frustumReferencePoint.y = retY + cameraPosY;
+	pb->frustumReferencePoint.z = retZ + cameraPosZ;
+	return;
+}
 
 
 void PushBuffer_FadeOneWindow(struct PushBuffer *pb)
@@ -257,42 +880,48 @@ void PushBuffer_FadeOneWindow(struct PushBuffer *pb)
 	int fadeStrength;
 	multiCmdPacket *p = NULL;
 
-	if (pb->fadeFromBlack_currentValue != 0x1000)
-	{
-		if (pb->fadeFromBlack_currentValue > 0x1000)
-		{
-			p = (multiCmdPacket *)GAME_TRACKER->backBuffer->primMem.cursor;
+	struct DB *backBuffer = sdata->gGT->backBuffer;
 
-			setlen(p, 7);
-			p->f4.code = 0x2a;
-			p->tpage = 0xe1000a20;
-			p->f4.tag = 0;
-			fadeStrength = pb->fadeFromBlack_currentValue - 0x1000;
-			p->f4.x0 = 0;
-			p->f4.y0 = 0;
+	s16 currValue = pb->fadeFromBlack_currentValue;
+
+	// if not 0x1000, which means there must be
+	// some amount of fading
+	if (currValue != 0x1000)
+	{
+		p = (multiCmdPacket *)backBuffer->primMem.cursor;
+
+		setlen(p, 7);
+		p->f4.tag = 0;
+		p->f4.code = 0x2a;
+		p->f4.x0 = 0;
+		p->f4.y0 = 0;
+
+		// if we are fading to black
+		if (currValue < 0x1001)
+		{
+			p->tpage = 0xe1000a40;
+
+			// get strength of fade (0 to 0x1000)
+			fadeStrength = 0xfff - currValue;
 		}
 		else
 		{
-			p = (multiCmdPacket *)GAME_TRACKER->backBuffer->primMem.cursor;
+			// fade to white
+			p->tpage = 0xe1000a20;
 
-			setlen(p, 7);
-			p->f4.code = 0x2a;
-			p->tpage = 0xe1000a40;
-			p->f4.tag = 0;
-			fadeStrength = 0xfff - pb->fadeFromBlack_currentValue;
-			p->f4.x0 = 0;
-			p->f4.y0 = 0;
+			// get strength of fade (0 to 0x1000)
+			fadeStrength = currValue - 0x1000;
 		}
 
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): Native PsyCross needs dfe=1 for this full-window fade.
 		p->tpage |= 0x400; // set dfe=1
-#endif
 
 		// strength of fade
 		fadeStrength = fadeStrength >> 4;
 
-		p->f4.r0 = p->f4.g0 = p->f4.b0 = (u8)fadeStrength;
+		p->f4.r0 = (u8)fadeStrength;
+		p->f4.g0 = (u8)fadeStrength;
+		p->f4.b0 = (u8)fadeStrength;
 		p->f4.x1 = pb->rect.w;
 		p->f4.y1 = 0;
 		p->f4.x2 = 0;
@@ -302,40 +931,47 @@ void PushBuffer_FadeOneWindow(struct PushBuffer *pb)
 		AddPrim(pb->ptrOT, p);
 
 		// move pointer after writing polygons
-		{
-			struct DB *backBuffer = GAME_TRACKER->backBuffer;
-			backBuffer->primMem.cursor = (u8 *)backBuffer->primMem.cursor + sizeof(multiCmdPacket);
-		}
+		backBuffer->primMem.cursor = p + 1;
 	}
 
-	// NOTE(aalhendi): Narrow the updated fade state before clamping its field.
-	pb->fadeFromBlack_currentValue += pb->fade_step;
+	// alter the fade value by the fade velocity
+	currValue += pb->fade_step;
 
-	if (pb->fade_step > 0)
+	// if fade velocity is negative
+	if (pb->fade_step < 1)
 	{
-		if (pb->fadeFromBlack_desiredResult < pb->fadeFromBlack_currentValue)
+		// if we go lower than the desired fade
+		if (currValue < pb->fadeFromBlack_desiredResult)
 		{
-			pb->fadeFromBlack_currentValue = pb->fadeFromBlack_desiredResult;
+			// set to desired fade
+			currValue = pb->fadeFromBlack_desiredResult;
 		}
 	}
+
+	// if fade velocity is positive
 	else
 	{
-		if (pb->fadeFromBlack_currentValue < pb->fadeFromBlack_desiredResult)
+		// if we go higher than the desired fade value
+		if (pb->fadeFromBlack_desiredResult < currValue)
 		{
-			pb->fadeFromBlack_currentValue = pb->fadeFromBlack_desiredResult;
+			// set to desired fade value
+			currValue = pb->fadeFromBlack_desiredResult;
 		}
 	}
+
+	// set new fade value
+	pb->fadeFromBlack_currentValue = currValue;
 }
 
 
 void PushBuffer_FadeAllWindows()
 {
-	int i;
+	struct GameTracker *gGT = sdata->gGT;
 
-	for (i = 0; i < GAME_TRACKER->numPlyrCurrGame; i++)
+	for (int i = 0; i < gGT->numPlyrCurrGame; i++)
 	{
-		PushBuffer_FadeOneWindow(&GAME_TRACKER->pushBuffer[i]);
+		PushBuffer_FadeOneWindow(&gGT->pushBuffer[i]);
 	}
 
-	PushBuffer_FadeOneWindow(&GAME_TRACKER->pushBuffer_UI);
+	PushBuffer_FadeOneWindow(&gGT->pushBuffer_UI);
 }

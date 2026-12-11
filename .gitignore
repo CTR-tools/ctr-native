@@ -15,7 +15,11 @@
 
 # Runtime state.
 /memcards/
+/chaos/
 *.log
+
+Temporary/
+CTestCostData.txt
 
 # Compiler outputs.
 *.exe
@@ -38,3 +42,6 @@ __pycache__/
 .idea/
 *.swp
 *~
+
+# Feature plans
+/.plans

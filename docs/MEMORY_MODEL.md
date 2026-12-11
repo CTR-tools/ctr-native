@@ -19,18 +19,20 @@ The 24-bit constraint appears in GPU primitive tags and ordering table links, no
 
 ## Resident Executable Memory
 
-The main executable stays resident in RAM. Resident globals are defined directly in their owning modules and placed at their exact retail sections on PS1 via `CTR_PSX_MATCH_SECTION(...)` and `metadata/retail/ntsc-u-926/exe_layout.json`.
+The main executable stays resident in RAM. `include/regionsEXE.h` maps its fixed data ranges as C structs.
 
 See `docs/DATA_SECTIONS.md` for the full table. The NTSC-U retail executable has
 these relevant ranges:
 
-| Section | Address Range | Native Ownership |
-|---------|---------------|------------------|
-| `.rdata` | `0x80010000`-`0x800123df` | Per-module read-only constants and string tables |
-| `.text` | `0x800123e0`-`0x8008099f` | Per-module function symbols |
-| `.data` | `0x800809a0`-`0x8008cf6b` | Per-module initialized globals |
-| `.sdata` | `0x8008cf6c`-`0x8008d667` | Per-module small initialized globals |
-| `.sbss` / `.bss` | `0x8008d668`-`0x8009f6fc` | Per-module zero-initialized globals |
+| Section | Address Range | Native Symbol |
+|---------|---------------|---------------|
+| `.rdata` | `0x80010000`-`0x800123df` | `rdata` |
+| `.text` | `0x800123e0`-`0x8008099f` | function symbols |
+| `.data` | `0x800809a0`-`0x8008cf6b` | `data` |
+| `.sdata` | `0x8008cf6c`-`0x8008d667` | `sdata_static` |
+| `.bss` | `0x8008d668`-`0x8009f6fc` | `bss` |
+
+The named structs are layout maps. Their field offsets matter because retail code often cares about the address, not only the C field name.
 
 ## Overlay Regions
 
@@ -97,22 +99,34 @@ The split is intentional:
 
 | Layer | Responsibility |
 |-------|----------------|
-| Platform, `Platform_InitMempackArena` | Creates and clears the host backing storage, chooses the native test mode, reports the exposed arena |
-| Game, `MEMPACK_Init` | Keeps the retail allocator lifecycle and initializes `PtrMempack` from the platform-provided arena |
+| Platform, `Platform_InitMempackArena` | Creates and clears the host backing storage, reports the exposed arena |
+| Game, `MEMPACK_Init` | Keeps the retail allocator lifecycle and initializes `sdata->PtrMempack` from the platform-provided arena |
 
-`CTR_NATIVE_MEMPACK_RETAIL_PRESSURE` controls the current mode:
+Native retains the retail `0xba9f0` start offset and `0x800` end guard, but
+extends the backing storage by 6 MiB. The usable allocation window is derived from those values rather than hard-coded:
 
-| Mode | Backing Buffer | Exposed Mempack Window | Purpose |
-|------|----------------|------------------------|---------|
-| `1` | `0x200000` bytes | `0xba9f0`-`0x1ff800` | Test native under retail-like memory pressure |
-| `0` | `0x800000` bytes | `0x0`-`0x800000` | Expanded native mode with extra low-address host memory |
+| Backing Buffer   | Exposed Mempack Window | Usable Size |
+|------------------|------------------------|-------------|
+| `0x800000` bytes | `0xba9f0`-`0x27f800` | `0x1c4e10` bytes |
 
-The pressure mode is useful for finding native paths that silently rely on more dynamic memory than retail had.
 The PS1 path does not call the platform arena hook; it computes the allocator window from retail overlay symbols.
+
+## Native Character Arena
+
+`platform/native_memory.c` also owns a 32 MiB host arena, outside MEMPACK, for custom
+driver models and their rebuilt animations. `LOAD_CharacterModels.c` is its only
+consumer and releases it with its model cache. It is a checkpoint region, so quick
+states restore it together with the instances that point into it. It is the last
+region, and a capture stores only its live part, so checkpoint sizes vary.
 
 ## Native VRAM
 
 Native keeps the PS1-visible VRAM contract at `1024x512x16`, but the platform layer owns the host backing and presentation path.
+The backing is `1024x1024` (`VRAM_HEIGHT`): rows from `VRAM_EXTENSION_Y` are an extension retail
+never addresses. A texture page selects it with `TPAGE_EXTENSION_BIT` (0x800), which adds 512 rows to
+the page; the CLUT field is unsigned in vertices, so palettes can sit there too. Custom character
+textures use the extension for pages, with the bank's last page holding their palettes. Quick
+states store the whole backing, so their GPU state version changed.
 
 | Layer | Responsibility |
 |-------|----------------|
@@ -154,8 +168,8 @@ u32 size : 8;
 ```
 
 Native keeps the retail packet layout and routes primitive/OT links through the
-native GPU link bridge. Under `CTR_NATIVE`, the 24-bit field is a bridge token,
-not a truncated host pointer.
+native GPU link bridge. The 24-bit field is a bridge token, not a truncated
+host pointer.
 
 Keep game-visible primitive packets retail-shaped; do not reintroduce
 PsyCross's widened primitive packets.

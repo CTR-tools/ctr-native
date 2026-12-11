@@ -1,7 +1,5 @@
 #include <common.h>
 
-static SVec3 ah_saveObjCameraOffset CTR_PSX_MATCH_SECTION(".data.ah_saveObjCameraOffset") = {0x800, 0, 0};
-
 void AH_SaveObj_ThDestroy(struct Thread *t)
 {
 	struct SaveObj *save = t->object;
@@ -48,18 +46,14 @@ void AH_SaveObj_ThTick(struct Thread *t)
 			driverInst->thread->funcThTick = NULL;
 
 			save->flags |= AH_SAVEOBJ_FLAG_HUD_RESTORED;
-#if defined(CTR_NATIVE)
 			// NOTE(aalhendi): Retail hides the HUD before queueing a hub
 			// load while levelID is temporarily MAIN_MENU_LEVEL. Native can
 			// keep this save object ticking during that transition, so do not
 			// restore the hub HUD/map until loading is idle again.
-			if (g_loadingStage == LOAD_IDLE)
+			if (sdata->Loading.stage == LOAD_IDLE)
 			{
-#endif
 				GAME_TRACKER->hudFlags = (u8)save->hudFlagBackup;
-#if defined(CTR_NATIVE)
 			}
-#endif
 		}
 
 		// if camera is transitioning
@@ -76,10 +70,8 @@ void AH_SaveObj_ThTick(struct Thread *t)
 				{
 					save->flags |= AH_SAVEOBJ_FLAG_MENU_SHOWN;
 
-					SelectProfile_GetTrackID();
-
 					// enable menu for green load/save screen
-					RECTMENU_Show(&menuGreenLoadSave);
+					SelectProfile_ShowSaveMenu(true);
 				}
 
 				// if it is time to return to player
@@ -90,7 +82,7 @@ void AH_SaveObj_ThTick(struct Thread *t)
 					    ((cameraFlags & CAMERA_FLAG_TRANSITION_BACK) == 0) &&
 
 					    // if there's no Menu active
-					    (ptrActiveMenu == NULL))
+					    (AH_ACTIVE_MENU == NULL))
 					{
 						// toggle flag to return, this either snaps back
 						// or transitions back depending on & 0x200 (like 0x600 or 0xe00)
@@ -115,7 +107,7 @@ void AH_SaveObj_ThTick(struct Thread *t)
 		}
 
 		// If hint is not unlocked
-		if ((advProgress.rewards[MEMCARD_BIT_WORD(ADV_REWARD_HINT_SAVE_LOAD_SCREEN)] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_SAVE_LOAD_SCREEN)) == 0)
+		if ((GAME_ADV_PROGRESS.rewards[MEMCARD_BIT_WORD(ADV_REWARD_HINT_SAVE_LOAD_SCREEN)] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_SAVE_LOAD_SCREEN)) == 0)
 		{
 			// Aku Hint "This is the load/save screen..."
 			MainFrame_RequestMaskHint(ADV_MASK_HINT_ID_SAVE_LOAD_SCREEN, 0);
@@ -143,9 +135,9 @@ void AH_SaveObj_ThTick(struct Thread *t)
 				               (s16)((int)saveInst->matrix.m[2][0] * AH_SAVEOBJ_CAMERA_FORWARD_OFFSET >> 7);
 
 				// desired transition rotation (x,y,z)
-				desiredRot.x = GAME_TRACKER->level1->ptrSpawnType2_PosRot->coords.posRot->rot.x + ah_saveObjCameraOffset.x;
-				desiredRot.y = GAME_TRACKER->level1->ptrSpawnType2_PosRot->coords.posRot->rot.y + ah_saveObjCameraOffset.y;
-				desiredRot.z = GAME_TRACKER->level1->ptrSpawnType2_PosRot->coords.posRot->rot.z + ah_saveObjCameraOffset.z;
+				desiredRot.x = GAME_TRACKER->level1->ptrSpawnType2_PosRot->coords.posRot->rot.x + AH_SAVE_CAMERA_ROT.x;
+				desiredRot.y = GAME_TRACKER->level1->ptrSpawnType2_PosRot->coords.posRot->rot.y + AH_SAVE_CAMERA_ROT.y;
+				desiredRot.z = GAME_TRACKER->level1->ptrSpawnType2_PosRot->coords.posRot->rot.z + AH_SAVE_CAMERA_ROT.z;
 
 				// VehBirth_NullThread is an empty function that does nothing
 				GAME_TRACKER->drivers[0]->instSelf->thread->funcThTick = VehBirth_NullThread;
@@ -230,7 +222,7 @@ void AH_SaveObj_LInB(struct Instance *savInst)
 	{
 		struct Thread *t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct SaveObj), NONE, SMALL, STATIC),
 
-		                                        AH_SaveObj_ThTick, "saveobj", 0);
+		                                        AH_SaveObj_ThTick, AH_SAVE_OBJECT_NAME, 0);
 
 		savInst->thread = t;
 
@@ -253,7 +245,7 @@ void AH_SaveObj_LInB(struct Instance *savInst)
 			if (GAME_TRACKER->level1->numSpawnType2_PosRot != 0)
 			{
 				SVec3 rot;
-				struct Instance *inst = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_SCAN], "scan", t);
+				struct Instance *inst = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_SCAN], AH_SCAN_NAME, t);
 				save->inst = inst;
 
 				// NOTE(aalhendi): Native low-RAM audit candidate only. Retail

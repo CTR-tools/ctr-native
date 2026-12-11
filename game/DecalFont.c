@@ -1,410 +1,75 @@
 #include <common.h>
+#include <platform/native_gpu.h>
 
-u32 g_colors[NUM_COLORS][4] CTR_PSX_MATCH_SECTION(".data.g_colors") = {
-    {0xC8FF, 0xC8FF, 0xFF, 0xFF},             // ORANGE
-    {0xFFC8C8, 0xFFC8C8, 0xE1A0A0, 0xE1A0A0}, // PERIWINKLE
-    {0xC880, 0xC880, 0x80, 0x80},             // ORANGE_DARKENED
-    {0xFF, 0xFF, 0x80, 0x80},                 // RED
-    {0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF}, // WHITE
+#define FONT_ICON_GROUP        data.font_IconGroupID
+#define FONT_CHAR_WIDTH        data.font_charPixWidth
+#define FONT_CHAR_HEIGHT       data.font_charPixHeight
+#define FONT_PUNCT_WIDTH       data.font_puncPixWidth
+#define FONT_CHARACTER_ICONS   data.font_characterIconID
+#define FONT_BUTTON_SCALE      data.font_buttonScale
+#define FONT_BUTTON_WIDTH      data.font_buttonPixWidth
+#define FONT_BUTTON_HEIGHT     data.font_buttonPixHeight
+#define FONT_INDENT_ICONS      data.font_indentIconID
+#define FONT_INDENT_DIMENSIONS data.font_indentPixDimensions
+#define FONT_COLORS            data.ptrColor
 
-#define ALL4(x) {x, x, x, x}
-    ALL4(0xF56600), // CRASH_BLUE
-    ALL4(0xF6),     // CORTEX_RED
-    ALL4(0xDC5B),   // TINY_GREEN
-    ALL4(0xF500F5), // COCO_MAGENTA
-    ALL4(0xFF00A9), // N_GIN_PURPLE
-    ALL4(0xCCAA),   // DINGODILE_OLIVE
-    ALL4(0xE6E600), // POLAR_CYAN
-    ALL4(0xFF0055), // PURA_VIOLET
-    ALL4(0x806040), // PINSTRIPE_PALE_DARK_BLUE
-    ALL4(0xD3E6),   // PAPU_YELLOW
-    ALL4(0x7FFF),   // ROO_ORANGE
-    ALL4(0x4797CC), // JOE_COLOR
-    ALL4(0xFFBF40), // TROPY_LIGHT_BLUE
-    ALL4(0xFFFFFF), // PENTA_WHITE
-    ALL4(0x808080), // FAKE_CRASH_GRAY
-    ALL4(0x50E680), // OXIDE_LIGHT_GREEN
-
-    {0, 0, 0, 0},                             // BLACK
-    {0x404040, 0xFFFFFF, 0xFFFFFF, 0x404040}, // SILVER
-    {0x808080, 0x808080, 0x808080, 0x808080}, // GRAY
-
-    ALL4(0xFF4800), // PLAYER_BLUE
-    ALL4(0x7F4),    // PLAYER_RED
-    ALL4(0xAA00),   // PLAYER_GREEN
-    ALL4(0xBCFF),   // PLAYER_YELLOW
-
-    {0xC0, 0xC0, 0x80, 0x80},                 // DARK_RED
-    {0x88FF88, 0x88FF88, 0x208120, 0x208120}, // LIGHT_GREEN
-    {0x28CF28, 0x28CF28, 0x4100, 0x4100},     // FORREST_GREEN
-    {0x28CF28, 0x28CF28, 0x4100, 0x4100},     // CREDITS_FADE (dynamic)
-
-    {0xFFD207, 0xFFD207, 0xFF6200, 0xFF6200}, // BLUE
-    {0xEE6D, 0xEE6D, 0x8E09, 0x8E09},         // LIME_GREEN
-    {0x40FF, 0x40FF, 0xC0, 0xC0},             // ORANGE_RED
-};
-u32 *g_ptrColor[NUM_COLORS] CTR_PSX_MATCH_SECTION(".data.g_ptrColor") = {
-    &g_colors[ORANGE][0],
-    &g_colors[PERIWINKLE][0],
-    &g_colors[ORANGE_DARKENED][0],
-    &g_colors[RED][0],
-    &g_colors[WHITE][0],
-    &g_colors[CRASH_BLUE][0],
-    &g_colors[CORTEX_RED][0],
-    &g_colors[TINY_GREEN][0],
-    &g_colors[COCO_MAGENTA][0],
-    &g_colors[N_GIN_PURPLE][0],
-    &g_colors[DINGODILE_OLIVE][0],
-    &g_colors[POLAR_CYAN][0],
-    &g_colors[PURA_VIOLET][0],
-    &g_colors[PINSTRIPE_PALE_DARK_BLUE][0],
-    &g_colors[PAPU_YELLOW][0],
-    &g_colors[ROO_ORANGE][0],
-    &g_colors[JOE_COLOR][0],
-    &g_colors[TROPY_LIGHT_BLUE][0],
-    &g_colors[PENTA_WHITE][0],
-    &g_colors[FAKE_CRASH_GRAY][0],
-    &g_colors[OXIDE_LIGHT_GREEN][0],
-    &g_colors[BLACK][0],
-    &g_colors[SILVER][0],
-    &g_colors[GRAY][0],
-    &g_colors[PLAYER_BLUE][0],
-    &g_colors[PLAYER_RED][0],
-    &g_colors[PLAYER_GREEN][0],
-    &g_colors[PLAYER_YELLOW][0],
-    &g_colors[DARK_RED][0],
-    &g_colors[LIGHT_GREEN][0],
-    &g_colors[FOREST_GREEN][0],
-    &g_colors[CREDITS_FADE][0],
-
-    &g_colors[BLUE][0],
-    &g_colors[LIME_GREEN][0],
-    &g_colors[ORANGE_RED][0],
-};
-s16 font_IconGroupID[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_IconGroupID") = {
-    0, // DEBUG (removed)
-    4, // BIG
-    5, // SMALL
-    4, // CREDITS
-};
-s16 font_charPixWidth[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_charPixWidth") = {
-    0,  // DEBUG (removed)
-    17, // BIG
-    13, // SMALL
-    14, // CREDITS
-};
-s16 font_charPixHeight[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_charPixHeight") = {
-    0,  // DEBUG (removed)
-    17, // BIG
-    8,  // SMALL
-    17, // CREDITS
-};
-s16 font_puncPixWidth[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_puncPixWidth") = {
-    0,  // DEBUG (removed)
-    11, // BIG
-    7,  // SMALL
-    11, // CREDITS
-};
-u8 font_characterIconID[0xE0] CTR_PSX_MATCH_SECTION(".data.font_characterIconID") = {
-    0x25, // !
-    0xFF, // "
-    0xFF, // #
-    0xFF, // $
-    0x2B, // %
-    0xFF, // &
-    0x24, // '
-    0xFF, // (
-    0xFF, // )
-    0x34, // * (cross)
-    0x2D, // +
-    0x27, // ,
-    0x2A, // -
-    0x2C, // .
-    0x30, // /
-
-	// '0' to '9'
-    0,
-    1,
-    2,
-    3,
-    4,
-    5,
-    6,
-    7,
-    8,
-    9,
-
-    0x26, // :
-    0xFF, // ;
-    0x28, // <
-    0x29, // =
-    0x2A, // >
-    0x2E, // ?
-    0x33, // @ (circle)
-
-	// lowercase 'A' to 'Z'
-    0x0A,
-    0x0B,
-    0x0C,
-    0x0D,
-    0x0E,
-    0x0F,
-    0x10,
-    0x11,
-    0x12,
-    0x13,
-    0x14,
-    0x15,
-    0x16,
-    0x17,
-    0x18,
-    0x19,
-    0x1A,
-    0x1B,
-    0x1C,
-    0x1D,
-    0x1E,
-    0x1F,
-    0x20,
-    0x21,
-    0x22,
-    0x23,
-
-    0x35, // [ (square)
-    0xFF, // slash
-    0xFF, // ]
-    0x36, // ^ (triangle)
-    0x2F, // _
-    0xFF, // `
-
-	// lowercase 'a' to 'z'
-    0x0A,
-    0x0B,
-    0x0C,
-    0x0D,
-    0x0E,
-    0x0F,
-    0x10,
-    0x11,
-    0x12,
-    0x13,
-    0x14,
-    0x15,
-    0x16,
-    0x17,
-    0x18,
-    0x19,
-    0x1A,
-    0x1B,
-    0x1C,
-    0x1D,
-    0x1E,
-    0x1F,
-    0x20,
-    0x21,
-    0x22,
-    0x23,
-
-    0xFF, // {
-    0xFF, // |
-    0xFF, // }
-    0xFF, // ~
-    0xFF, // DEL
-
-	// reserved kana character slots
-    0x80,
-    0x81,
-    0x82,
-    0x83,
-    0x84,
-    0x85,
-    0x86,
-    0x87,
-    0x88,
-    0x89,
-    0x8A,
-    0x8B,
-    0x8C,
-    0x8D,
-    0x8E,
-    0x8F,
-    0x90,
-    0x91,
-    0x92,
-    0x93,
-    0x94,
-    0x95,
-    0x96,
-    0x97,
-    0x98,
-    0x99,
-    0x9A,
-    0x9B,
-    0x9C,
-    0x9D,
-    0x9E,
-    0x9F,
-    0xA0,
-    0xA1,
-    0xA2,
-    0xA3,
-    0xA4,
-    0xA5,
-    0xA6,
-    0xA7,
-    0xA8,
-    0xA9,
-    0xAA,
-    0xAB,
-    0xAC,
-    0xAD,
-    0xAE,
-    0xAF,
-    0xB0,
-    0xB1,
-    0xB2,
-    0xB3,
-    0xB4,
-    0xB5,
-    0xB6,
-    0xEE,
-    0xEF,
-    0xF0,
-    0xF1,
-    0xF2,
-    0xF3,
-    0xF4,
-    0xF5,
-    0xFF,
-    0xB7,
-    0xB8,
-    0xB9,
-    0xBA,
-    0xBB,
-    0xBC,
-    0xBD,
-    0xBE,
-    0xBF,
-    0xC0,
-    0xC1,
-    0xC2,
-    0xC3,
-    0xC4,
-    0xC5,
-    0xC6,
-    0xC7,
-    0xC8,
-    0xC9,
-    0xCA,
-    0xCB,
-    0xCC,
-    0xCD,
-    0xCE,
-    0xCF,
-    0xD0,
-    0xD1,
-    0xD2,
-    0xD3,
-    0xD4,
-    0xD5,
-    0xD6,
-    0xD7,
-    0xD8,
-    0xD9,
-    0xDA,
-    0xDB,
-    0xDC,
-    0xDD,
-    0xDE,
-    0xDF,
-    0xE0,
-    0xE1,
-    0xE2,
-    0xE3,
-    0xE4,
-    0xE5,
-    0xE6,
-    0xE7,
-    0xE8,
-    0xE9,
-    0xEA,
-    0xEB,
-    0xEC,
-    0xED,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-    0xFF,
-
-};
-s16 font_buttonScale[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_buttonScale") = {
-    0,      // DEBUG (removed)
-    0x1000, // BIG
-    0x1000, // SMALL
-    0,      // CREDITS
-};
-s16 font_buttonPixWidth[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_buttonPixWidth") = {
-    0,    // DEBUG (removed)
-    0x10, // BIG
-    0x2,  // SMALL
-    0,    // CREDITS
-};
-s16 font_buttonPixHeight[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_buttonPixHeight") = {
-    0,  // DEBUG (removed)
-    0,  // BIG
-    -1, // SMALL
-    0,  // CREDITS
-};
-char font_indentIconID[FONT_NUM * 2] CTR_PSX_MATCH_SECTION(".data.font_indentIconID") = {
-    0,
-    0, // DEBUG (removed)
-    0xF4,
-    0xF3, // BIG
-    0xF4,
-    0xF3, // SMALL
-    0xF4,
-    0xF3, // CREDITS
-};
-s16 font_indentPixDimensions[FONT_NUM * 2] CTR_PSX_MATCH_SECTION(".data.font_indentPixDimensions") = {
-    0,
-    0, // DEBUG (removed)
-    3,
-    -3, // BIG
-    2,
-    -2, // SMALL
-    3,
-    -3, // CREDITS
+// PAL character semantics adapted from CTR-ModSDK's ExpandedFont module.
+enum
+{
+	FONT_PAL_TILDE = 3,
+	FONT_APOSTROPHE_ICON = 0x24,
+	FONT_EXCLAMATION_ICON = 0x25,
+	FONT_PERIOD_ICON = 0x2c,
+	FONT_QUESTION_ICON = 0x2e,
+	FONT_UNDERSCORE_ICON = 0x2f,
 };
 
-#ifndef FONT_DRAW_POLY_GT4
+// SCES_021.05 PAL data at 0x80082948-0x8008299f.
+static const s16 s_palTilde[FONT_NUM][3] = {{0, 0, 0}, {2, -11, 0xc00}, {2, -5, 0xc00}, {2, -11, 0xc00}};
+static const s16 s_palQuoteOffset[FONT_NUM] = {0, -3, -2, -3};
+static const s16 s_palQuoteSpacing[FONT_NUM] = {0, 6, 4, 5};
+static const s16 s_palInvertedOffset[FONT_NUM][2] = {{0, 0}, {8, 7}, {5, 3}, {8, 7}};
+static const s16 s_palOrdinalOffset[FONT_NUM][2] = {{0, 0}, {-2, -8}, {-2, -3}, {0, -8}};
+
+static int DecalFont_InlineColor(const u8 *text, s16 len)
+{
+	if ((len >= 0 && len < 3) || text[0] != '~' || text[1] == 0 || text[2] == 0 ||
+	    text[1] < '0' || text[1] > '9' || text[2] < '0' || text[2] > '9')
+	{
+		return -1;
+	}
+	int color = (text[1] - '0') * 10 + text[2] - '0';
+	return color < NUM_COLORS ? color : -1;
+}
+
 #define FONT_DRAW_POLY_GT4(icon, x, y, primMem, ot, c0, c1, c2, c3, transparency, scale)                                                                \
 	DecalHUD_DrawPolyGT4((icon), (x), (y), (primMem), (ot), ColorCode_Load(&(c0)), ColorCode_Load(&(c1)), ColorCode_Load(&(c2)), ColorCode_Load(&(c3)), \
 	                     (transparency), (scale))
-#endif
 
-s32 DecalFont_GetLineWidthStrlen(char *str, s16 len, s16 fontType)
+static s32 DecalFont_GetLineWidthRaw(char *str, s16 len, s16 fontType)
 {
 	s16 width = 0;
 	while (*str != 0 && len != 0)
 	{
 		u8 c = *str;
+		if (DecalFont_InlineColor((const u8 *)str, len) >= 0)
+		{
+			str += 3;
+			len -= 3;
+			continue;
+		}
 		if (c == '@' || c == '[' || c == '^' || c == '*')
 		{
 			// NOTE(aalhendi): @, [, ^ and * encode circle, square, triangle and cross.
-			width += font_charPixWidth[fontType] + font_buttonPixWidth[fontType];
+			width += FONT_CHAR_WIDTH[fontType] + FONT_BUTTON_WIDTH[fontType];
 		}
 		else if (c == ':' || c == '.')
 		{
-			width += font_puncPixWidth[fontType];
+			width += FONT_PUNCT_WIDTH[fontType];
 		}
-		else if (c > 2)
+		else if (c > FONT_PAL_TILDE)
 		{
-			width += font_charPixWidth[fontType];
+			width += FONT_CHAR_WIDTH[fontType];
 		}
 		str++;
 		len--;
@@ -412,50 +77,100 @@ s32 DecalFont_GetLineWidthStrlen(char *str, s16 len, s16 fontType)
 	return width;
 }
 
+static int DecalFont_ScaleX(int value, s32 scale)
+{
+	return (s64)value * scale * Widescreen_GetFactor() / ((s64)FP(1.0) * 1000);
+}
+
+s32 DecalFont_GetLineWidthStrlen(char *str, s16 len, s16 fontType)
+{
+	return DecalFont_ScaleX(DecalFont_GetLineWidthRaw(str, len, fontType), FP(1.0));
+}
+
+
 s32 DecalFont_GetLineWidth(char *str, s16 fontType)
 {
 	return (s16)DecalFont_GetLineWidthStrlen(str, -1, fontType);
 }
 
-void DecalFont_DrawLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 fontType, s16 flags)
+static void DecalFont_SetGlyphGeometry(POLY_GT4 *glyph, const struct Icon *icon, int glyphX, int glyphOffset,
+                                       int startX, float preciseStartX, float horizontalScale, int iconScale, s32 scale, int aspectFactor)
+{
+	int iconWidth = icon->texLayout.u1 - icon->texLayout.u0;
+	s64 right = ((s64)glyphOffset * FP(1.0) + (s64)iconWidth * iconScale) * scale * aspectFactor;
+	int rightX = startX + right / ((s64)FP(1.0) * FP(1.0) * 1000);
+	glyph->x0 = glyph->x2 = glyphX;
+	glyph->x1 = glyph->x3 = rightX;
+	float left = preciseStartX + glyphOffset * horizontalScale;
+	float glyphWidth = (float)iconWidth * iconScale / FP(1.0);
+	NativeGpu_SetTextX(glyph, left, preciseStartX + (glyphOffset + glyphWidth) * horizontalScale);
+}
+
+
+static void DecalFont_DrawLineStrlenScaled(char *str, s16 len, s16 posX, s16 posY, s16 fontType, s16 flags, s32 scale)
 {
 	s16 x = posX;
 	u8 *character;
+	int rawWidth = DecalFont_GetLineWidthRaw(str, len, fontType);
 
 	if (flags & JUSTIFY_CENTER)
 	{
-		x = posX - ((s16)DecalFont_GetLineWidthStrlen(str, len, fontType) >> 1);
+		x = posX - ((s16)DecalFont_ScaleX(rawWidth, scale) >> 1);
 	}
 	else if (flags & JUSTIFY_RIGHT)
 	{
-		x = posX - DecalFont_GetLineWidthStrlen(str, len, fontType);
+		x = posX - DecalFont_ScaleX(rawWidth, scale);
 	}
 
+	const s16 startX = x;
+	const int aspectFactor = Widescreen_GetFactor();
+	const float horizontalScale = (float)scale * aspectFactor / (FP(1.0) * 1000.0f);
+	float preciseStartX = posX;
+	if (flags & JUSTIFY_CENTER)
+	{
+		preciseStartX -= rawWidth * horizontalScale / 2.0f;
+	}
+	else if (flags & JUSTIFY_RIGHT)
+	{
+		preciseStartX -= rawWidth * horizontalScale;
+	}
+	int advance = 0;
 	flags &= 0xfff;
 	for (character = (u8 *)str; *character != 0 && len != 0; character++, len--)
 	{
+		int inlineColor = DecalFont_InlineColor(character, len);
+		if (inlineColor >= 0)
+		{
+			flags = (s16)inlineColor;
+			character += 2;
+			len -= 2;
+			continue;
+		}
 		s16 extraX = 0;
 		u16 iconID = 0xff;
 		s16 extraY = 0;
-		s16 iconGroupID = font_IconGroupID[fontType];
-		Color *colors = (Color *)g_ptrColor[flags];
-		s16 charWidth = font_charPixWidth[fontType];
+		s16 iconGroupID = FONT_ICON_GROUP[fontType];
+		Color *colors = (Color *)FONT_COLORS[flags];
+		s16 charWidth = FONT_CHAR_WIDTH[fontType];
 		s16 iconScale = FP(1.0);
+		int copies = 1;
+		int copyOffset = 0;
+		bool inverted = false;
 		s32 rawCode = *character;
 		// NOTE(aalhendi): Keep the raw byte separate from the classifier's retail scratch register.
 		register s32 c CTR_PSX_REGISTER("$3") = rawCode;
 
 		if (c == ':' || c == '.')
 		{
-			charWidth = font_puncPixWidth[fontType];
+			charWidth = FONT_PUNCT_WIDTH[fontType];
 		}
 		else if (c == '@' || c == '[' || c == '^' || c == '*')
 		{
 			// NOTE(aalhendi): Button glyphs have their own scale, baseline and neutral palette.
-			iconScale = font_buttonScale[fontType];
-			extraY = font_buttonPixHeight[fontType];
-			charWidth = font_charPixWidth[fontType] + font_buttonPixWidth[fontType];
-			colors = (Color *)g_ptrColor[GRAY];
+			iconScale = FONT_BUTTON_SCALE[fontType];
+			extraY = FONT_BUTTON_HEIGHT[fontType];
+			charWidth = FONT_CHAR_WIDTH[fontType] + FONT_BUTTON_WIDTH[fontType];
+			colors = (Color *)FONT_COLORS[GRAY];
 		}
 
 		c = rawCode;
@@ -463,15 +178,44 @@ void DecalFont_DrawLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 fontTy
 		{
 			// NOTE(aalhendi): Bytes 1 and 2 select zero-advance accent placeholders.
 			s32 indentBase = fontType * 2 - 1;
-			s16 *dimensions = font_indentPixDimensions + fontType * 2;
-			iconID = (u8)font_indentIconID[c + indentBase];
+			s16 *dimensions = FONT_INDENT_DIMENSIONS + fontType * 2;
+			iconID = (u8)FONT_INDENT_ICONS[c + indentBase];
 			extraX = dimensions[0];
 			extraY = dimensions[1];
 			charWidth = 0;
 		}
+		else if (c == FONT_PAL_TILDE)
+		{
+			// PAL composes Ñ from a reduced underscore followed by N.
+			iconID = FONT_UNDERSCORE_ICON;
+			extraX = s_palTilde[fontType][0];
+			extraY = s_palTilde[fontType][1];
+			iconScale = s_palTilde[fontType][2];
+			charWidth = 0;
+		}
+		else if (c == '"')
+		{
+			iconID = FONT_APOSTROPHE_ICON;
+			extraX = s_palQuoteOffset[fontType];
+			copyOffset = s_palQuoteSpacing[fontType];
+			copies = 2;
+		}
+		else if (c == '#' || c == '$')
+		{
+			iconID = c == '#' ? FONT_EXCLAMATION_ICON : FONT_QUESTION_ICON;
+			extraX = s_palInvertedOffset[fontType][0];
+			extraY = s_palInvertedOffset[fontType][1];
+			inverted = true;
+		}
+		else if (c == '&')
+		{
+			iconID = FONT_PERIOD_ICON;
+			extraX = s_palOrdinalOffset[fontType][0];
+			extraY = s_palOrdinalOffset[fontType][1];
+		}
 		else if ((u32)(c - 0x21) < 0xdf && iconID == 0xff)
 		{
-			iconID = font_characterIconID[c - 0x21];
+			iconID = FONT_CHARACTER_ICONS[c - 0x21];
 		}
 
 		if (iconID != 0xff)
@@ -492,27 +236,62 @@ void DecalFont_DrawLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 fontTy
 			}
 			gGT = GAME_TRACKER;
 			group = gGT->iconGroup[iconGroupID];
-#ifdef CTR_NATIVE
 			// NOTE(aalhendi): Native can boot before every retail icon group is loaded.
 			if (group != NULL)
-#endif
 			{
 				if (iconID < group->numIcons)
 				{
 					struct Icon **icons = ICONGROUP_GETICONS(group);
-					FONT_DRAW_POLY_GT4(icons[iconID], x + extraX, posY + extraY, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT, colors[0], colors[1],
-					                   colors[2], colors[3], 0, iconScale);
+					for (int i = 0; i < copies; i++)
+					{
+						int glyphOffset = advance + extraX + i * copyOffset;
+						int glyphX = startX + DecalFont_ScaleX(glyphOffset, scale);
+						int glyphY = posY + extraY * scale / FP(1.0);
+						if (inverted)
+						{
+							DecalHUD_Arrow2D(icons[iconID], glyphX, glyphY, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT,
+							                 ColorCode_Load(&colors[2]), ColorCode_Load(&colors[3]), ColorCode_Load(&colors[0]),
+							                 ColorCode_Load(&colors[1]), 0, iconScale * scale / FP(1.0), 0x800);
+						}
+						else
+						{
+							POLY_GT4 *glyph = gGT->backBuffer->primMem.cursor;
+							FONT_DRAW_POLY_GT4(icons[iconID], glyphX, glyphY, &gGT->backBuffer->primMem,
+							                   gGT->pushBuffer_UI.ptrOT, colors[0], colors[1], colors[2], colors[3],
+							                   0, iconScale * scale / FP(1.0));
+							if (icons[iconID] != NULL && (aspectFactor != 1000 || scale != FP(1.0)))
+							{
+								DecalFont_SetGlyphGeometry(glyph, icons[iconID], glyphX, glyphOffset, startX, preciseStartX,
+								                           horizontalScale, iconScale, scale, aspectFactor);
+							}
+						}
+					}
 				}
 			}
 		}
-		x += charWidth;
+		advance += charWidth;
 	}
 }
+
+void DecalFont_DrawLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 fontType, s16 flags)
+{
+	DecalFont_DrawLineStrlenScaled(str, len, posX, posY, fontType, flags, FP(1.0));
+}
+
+void DecalFont_DrawLineScaledOT(char *str, s16 posX, s16 posY, s16 fontType, s16 flags, s32 scale, u32 *ot)
+{
+	u32 *backupOT = GAME_TRACKER->pushBuffer_UI.ptrOT;
+	GAME_TRACKER->pushBuffer_UI.ptrOT = ot;
+	DecalFont_DrawLineStrlenScaled(str, -1, posX, posY, fontType, flags, scale);
+	GAME_TRACKER->pushBuffer_UI.ptrOT = backupOT;
+}
+
 
 void DecalFont_DrawLine(char *str, s16 posX, s16 posY, s16 fontType, s16 flags)
 {
 	DecalFont_DrawLineStrlen(str, -1, (s16)posX, (s16)posY, fontType, (s16)flags);
 }
+
 
 void DecalFont_DrawLineOT(char *str, s16 posX, s16 posY, s16 fontType, s16 flags, u32 *ot)
 {
@@ -529,6 +308,7 @@ void DecalFont_DrawLineOT(char *str, s16 posX, s16 posY, s16 fontType, s16 flags
 	// NOTE(aalhendi): Reload the tracker after drawing before restoring its UI table.
 	GAME_TRACKER->pushBuffer_UI.ptrOT = backupOT;
 }
+
 
 s32 DecalFont_DrawMultiLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 maxPixLen, s16 fontType, s16 flags)
 {
@@ -595,7 +375,7 @@ s32 DecalFont_DrawMultiLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 ma
 
 		DecalFont_DrawLineStrlen(lineStart, (s16)(str - lineStart), posX, posY + totalHeight, fontType, flags);
 		len = remainingAtBreak;
-		totalHeight += font_charPixHeight[fontType];
+		totalHeight += FONT_CHAR_HEIGHT[fontType];
 		if (*str == 0)
 		{
 			break;
@@ -612,6 +392,7 @@ s32 DecalFont_DrawMultiLineStrlen(char *str, s16 len, s16 posX, s16 posY, s16 ma
 	} while (1);
 	return totalHeight;
 }
+
 
 s32 DecalFont_DrawMultiLine(char *str, s16 posX, s16 posY, s16 maxPixLen, s16 fontType, s16 flags)
 {

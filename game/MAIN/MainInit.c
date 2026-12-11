@@ -1,202 +1,433 @@
 #include <common.h>
+#include <platform/custom-tracks/native_track_library.h>
+#include <platform/graphics/native_draw_distance.h>
 
-s32 LevClearColorR CTR_PSX_MATCH_SECTION(".data.LevClearColorR") = 0;
-s32 LevClearColorG CTR_PSX_MATCH_SECTION(".data.LevClearColorG") = 0;
-s32 LevClearColorB CTR_PSX_MATCH_SECTION(".data.LevClearColorB") = 0;
-struct GamepadSystem g_gamepadSystem CTR_PSX_MATCH_SECTION(".bss.g_gamepadSystem") = {0};
-struct GameTracker g_gameTracker CTR_PSX_MATCH_SECTION(".bss.g_gameTracker") = {0};
-struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata.g_gameTrackerPtr") = &g_gameTracker;
-struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata.g_gamepadsPtr") = &g_gamepadSystem;
-u16 finalLapTextTimer[4] CTR_PSX_MATCH_SECTION(".data.finalLapTextTimer") = {0};
-char s_PrimMem[8] CTR_PSX_MATCH_SECTION(".data.s_PrimMem") = "PrimMem";
-char s_OTMem[8] CTR_PSX_MATCH_SECTION(".data.s_OTMem") = "OTMem";
-char levelLodTable[8] CTR_PSX_MATCH_SECTION(".data.levelLodTable") = {1, 2, 4, 4, 8, 8, 8, 8};
-// NOTE(aalhendi): MainFreeze indexes every other halfword in these word-sized slots.
-s16 posY_MultiLine[4] CTR_PSX_MATCH_SECTION(".data.posY_MultiLine") = {0x92, 0, 0xA0, 0};
-s16 posY_Arrows[4] CTR_PSX_MATCH_SECTION(".data.posY_Arrows") = {0x81, 0, 0x8F, 0};
-s32 analogConfigWheelCenterY CTR_PSX_MATCH_SECTION(".sdata.analogConfigWheelCenterY") = 0x3C;
-s32 analogConfigNamcoCenterY CTR_PSX_MATCH_SECTION(".sdata.analogConfigNamcoCenterY") = 0x64;
-const struct MainGameEndTieSlots MainGameEnd_TieSeed CTR_PSX_MATCH_SECTION(".data.MainGameEnd_TieSeed") = {{-1, -1, -1, -1}};
-char s_ot0[8] CTR_PSX_MATCH_SECTION(".data.s_ot0") = "ot[0]";
-char s_ot1[8] CTR_PSX_MATCH_SECTION(".data.s_ot1") = "ot[1]";
-u32 doorAccessFlags CTR_PSX_MATCH_SECTION(".bss.doorAccessFlags") = 0;
-s16 battleSetupExpandMenu CTR_PSX_MATCH_SECTION(".data.battleSetupExpandMenu") = -1;
-s16 battleSetupRowHighlighted CTR_PSX_MATCH_SECTION(".data.battleSetupRowHighlighted") = 5;
-s16 battleSetupWeaponHighlighted CTR_PSX_MATCH_SECTION(".data.battleSetupWeaponHighlighted") = 0;
-u32 battleSetup_Color_UI_1 CTR_PSX_MATCH_SECTION(".data.battleSetup_Color_UI_1") = 0x405000;
-u32 battleSetup_Color_UI_2 CTR_PSX_MATCH_SECTION(".data.battleSetup_Color_UI_2") = 0x60A000;
-Color DrawSolidBoxColor0 CTR_PSX_MATCH_SECTION(".data.DrawSolidBoxColor0") = COLOR_CODE_PACKED_INIT(0);
-Color DrawSolidBoxColor1 CTR_PSX_MATCH_SECTION(".data.DrawSolidBoxColor1") = COLOR_CODE_PACKED_INIT(0xc0c0c0);
-Color DrawSolidBoxColor2 CTR_PSX_MATCH_SECTION(".data.DrawSolidBoxColor2") = COLOR_CODE_PACKED_INIT(0);
-char strcatData1_colon[4] CTR_PSX_MATCH_SECTION(".data.strcatData1_colon") = ":";
-struct Instance *instMaskHints3D CTR_PSX_MATCH_SECTION(".bss.instMaskHints3D") = NULL;
-s16 advCharSelectIndex_curr CTR_PSX_MATCH_SECTION(".bss.advCharSelectIndex_curr") = 0;
-s16 advCharSelectIndex_prev CTR_PSX_MATCH_SECTION(".bss.advCharSelectIndex_prev") = 0;
-u16 uselessLapRowCopy CTR_PSX_MATCH_SECTION(".bss.uselessLapRowCopy") = 0;
-s16 trackSelBackup CTR_PSX_MATCH_SECTION(".bss.trackSelBackup") = 0;
-u16 characterSelectFlags CTR_PSX_MATCH_SECTION(".bss.characterSelectFlags") = 0;
-u8 teamOfEachPlayer[4] CTR_PSX_MATCH_SECTION(".bss.teamOfEachPlayer") = {0};
-s16 demoModeIndex CTR_PSX_MATCH_SECTION(".bss.demoModeIndex") = 0;
-u32 flags_timeTrialEndOfRace CTR_PSX_MATCH_SECTION(".bss.flags_timeTrialEndOfRace") = 0;
-s16 battleSettings[6] CTR_PSX_MATCH_SECTION(".bss.battleSettings") = {0};
-s16 characterIDs_backup[8] CTR_PSX_MATCH_SECTION(".bss.characterIDs_backup") = {0};
+// MainInit_Drivers spawns one driver per racer counted here.
+#include <race_field.h>
+#include <custom-characters/character_resources.h>
 
-#ifdef CTR_NATIVE
-// NOTE(aalhendi): Native retains its pre-callback level snapshot; PSX rereads
-// the live level, including across aliasing color publications.
-#define MAININIT_LEVEL(tracker, cachedLevel) (cachedLevel)
-#else
-#define MAININIT_LEVEL(tracker, cachedLevel) ((tracker)->level1)
+#if defined(CTR_INTERNAL)
+#include <platform/native_checkpoint.h>
 #endif
+
+static void MainInit_SetRenderedQuadBlockDestinations(int numPlayers)
+{
+	const int playerCount = (int)len(data.ptrRenderedQuadblockDestination_forEachPlayer);
+	const int retailCapacityPerPlayer = (int)len(sdata_static.quadBlocksRendered) / playerCount;
+
+	for (int playerIndex = 0; playerIndex < playerCount; playerIndex++)
+	{
+		struct QuadBlock **retailDestination = &sdata_static.quadBlocksRendered[playerIndex * retailCapacityPerPlayer];
+
+		data.ptrRenderedQuadblockDestination_forEachPlayer[playerIndex] = retailDestination;
+		data.ptrRenderedQuadblockDestination_again[playerIndex] = retailDestination;
+	}
+
+	if (!sdata->fullDetailSplitScreenLevel)
+	{
+		return;
+	}
+
+	for (int playerIndex = 0; playerIndex < numPlayers; playerIndex++)
+	{
+		memset(sdata_static.highDetailQuadBlocksRendered[playerIndex], 0, sizeof(sdata_static.highDetailQuadBlocksRendered[playerIndex]));
+		data.ptrRenderedQuadblockDestination_forEachPlayer[playerIndex] = sdata_static.highDetailQuadBlocksRendered[playerIndex];
+		data.ptrRenderedQuadblockDestination_again[playerIndex] = sdata_static.highDetailQuadBlocksRendered[playerIndex];
+	}
+}
+
+static void MainInit_AllocVisLists(int **lists, int numPlayers, int byteCount)
+{
+	if (byteCount == 0)
+	{
+		return;
+	}
+
+	for (int playerIndex = 0; playerIndex < numPlayers; playerIndex++)
+	{
+		lists[playerIndex] = MEMPACK_AllocMem(byteCount, NULL);
+		memset(lists[playerIndex], 0, byteCount);
+#if defined(CTR_INTERNAL)
+		NativeCheckpoint_RegisterPointerSlot(&lists[playerIndex]);
+#endif
+	}
+}
+
+static void MainInit_InitFullDetailVisMem(struct VisMem *visMem, struct Level *level, int numPlayers)
+{
+	struct mesh_info *mesh = level->ptr_mesh_info;
+
+	if (!sdata->fullDetailSplitScreenLevel || (numPlayers < 2) || (mesh == NULL))
+	{
+		return;
+	}
+
+	// A 1P LEV does not reserve multiplayer visibility destinations. Allocate
+	// each list from the full-detail object counts before multiplayer updates it.
+	MainInit_AllocVisLists(visMem->visLeafList, numPlayers, ((mesh->numBspNodes + 0x1f) >> 5) << 2);
+	MainInit_AllocVisLists(visMem->visFaceList, numPlayers, ((mesh->numQuadBlock + 0x1f) >> 5) << 2);
+	MainInit_AllocVisLists(visMem->visOVertList, numPlayers, ((level->numWaterVertices + 0x1f) >> 5) << 2);
+	MainInit_AllocVisLists(visMem->visSCVertList, numPlayers, ((level->numSCVert + 0x1f) >> 5) << 2);
+}
+
+static void MainInit_InitVisMemBspListNodes(struct VisMem *visMem, struct mesh_info *mesh, int numPlayers, b32 useLevelBspList)
+{
+	if (mesh == NULL || mesh->bspRoot == NULL)
+	{
+		return;
+	}
+
+	for (int playerIndex = 0; playerIndex < numPlayers; playerIndex++)
+	{
+		struct VisMemBspListNode *bspList = visMem->bspList[playerIndex];
+
+		// The 1P LEV already reserves one node per BSP. Adventure hub packs are
+		// tightly sized, so allocating a replacement list here exhausts the pack
+		// during a hub swap.
+		if (!useLevelBspList || numPlayers > 2)
+		{
+			// Retail 4P visibility assets can provide a BSP-list array smaller than
+			// the level's actual BSP tree. Native rewrites every node anyway, so own
+			// an exactly sized array rather than relying on that PS1-era allocation.
+			bspList = MEMPACK_AllocMem(mesh->numBspNodes * sizeof(*bspList), NULL);
+		}
+		visMem->bspList[playerIndex] = bspList;
+#if defined(CTR_INTERNAL)
+		NativeCheckpoint_RegisterPointerSlot(&visMem->bspList[playerIndex]);
+#endif
+
+		for (int bspIndex = 0; bspIndex < mesh->numBspNodes; bspIndex++)
+		{
+			// NOTE(aalhendi): Native 226 reads the retained BSP pointer; RenderLists only rewrites the link word.
+			bspList[bspIndex].next = NULL;
+			bspList[bspIndex].bsp = &mesh->bspRoot[bspIndex];
+#if defined(CTR_INTERNAL)
+			NativeCheckpoint_RegisterPointerSlot(&bspList[bspIndex].next);
+			NativeCheckpoint_RegisterPointerSlot(&bspList[bspIndex].bsp);
+#endif
+		}
+	}
+}
+
+void MainInit_VisMem(struct GameTracker *gGT)
+{
+	struct Level *level = gGT->level1;
+	struct VisMem *visMem = level->visMem;
+	gGT->visMem1 = visMem;
+
+	MainInit_SetRenderedQuadBlockDestinations(gGT->numPlyrCurrGame);
+
+	if (visMem == NULL)
+	{
+		return;
+	}
+
+	for (int i = 0; i < gGT->numPlyrCurrGame; i++)
+	{
+		visMem->visLeafSrc[i] = NULL;
+		visMem->visFaceSrc[i] = NULL;
+		visMem->visOVertSrc[i] = NULL;
+		visMem->visSCVertSrc[i] = NULL;
+	}
+
+	MainInit_InitFullDetailVisMem(visMem, level, gGT->numPlyrCurrGame);
+	// Hubs, the intro and the credits swap LEVs between tightly sized packs.
+	MainInit_InitVisMemBspListNodes(visMem, level->ptr_mesh_info, gGT->numPlyrCurrGame, (gGT->gameMode2 & LEV_SWAP) != 0);
+}
+
+void MainInit_RainBuffer(struct GameTracker *gGT)
+{
+	u8 numPlyr = gGT->numPlyrCurrGame;
+
+	if (numPlyr == 0)
+	{
+		return;
+	}
+
+	for (int i = 0; i < numPlyr; i++)
+	{
+		struct RainBuffer *dst = &gGT->rainBuffer[i];
+		const u32 *srcWords = (const u32 *)(const void *)&gGT->level1->rainBuffer;
+		u32 *dstWords = (u32 *)(void *)dst;
+
+		for (int word = 0; word < (int)(sizeof(struct RainBuffer) / sizeof(u32)); word += 4)
+		{
+			dstWords[word + 0] = srcWords[word + 0];
+			dstWords[word + 1] = srcWords[word + 1];
+			dstWords[word + 2] = srcWords[word + 2];
+			dstWords[word + 3] = srcWords[word + 3];
+		}
+
+		if (!sdata->highDetailSplitScreenLevel)
+		{
+			dst->numParticles_curr /= numPlyr;
+			dst->numParticles_max = (s16)((u16)dst->numParticles_max / numPlyr);
+		}
+	}
+}
+
+static int MainInit_GetRetailPrimMemSize(struct GameTracker *gGT)
+{
+	int levelID;
+
+	// adv garage
+	if (gGT->levelID == ADVENTURE_GARAGE)
+	{
+		return 0x1b800;
+	}
+
+	// main menu
+	if ((gGT->gameMode1 & MAIN_MENU) != 0)
+	{
+		return 0x17c00;
+	}
+
+	levelID = gGT->levelID;
+
+	switch (gGT->numPlyrCurrGame)
+	{
+	case 0:
+		return 0x25800;
+
+	case 1:
+		if ((gGT->gameMode1 & ADVENTURE_ARENA) != 0)
+		{
+			return 0x1c000;
+		}
+
+		if ((u32)(levelID - INTRO_RACE_TODAY) < 9)
+		{
+			return 0x1e000;
+		}
+
+		if (levelID < GEM_STONE_VALLEY)
+		{
+			return data.primMem_SizePerLEV_1P[levelID] << 10;
+		}
+
+		return 0x17c00;
+
+	case 2:
+		if (levelID < GEM_STONE_VALLEY)
+		{
+			int retailSize = data.primMem_SizePerLEV_2P[levelID] << 10;
+			int fullDetailSize = (data.primMem_SizePerLEV_1P[levelID] << 10) * 2;
+
+			return sdata->fullDetailSplitScreenLevel && retailSize < fullDetailSize ? fullDetailSize : retailSize;
+		}
+
+		return 0x1e000;
+
+	case 3:
+	case 4:
+		if (levelID < GEM_STONE_VALLEY)
+		{
+			int retailSize = data.primMem_SizePerLEV_4P[levelID] << 10;
+			int fullDetailSize = (data.primMem_SizePerLEV_1P[levelID] << 10) * gGT->numPlyrCurrGame;
+
+			return sdata->fullDetailSplitScreenLevel && retailSize < fullDetailSize ? fullDetailSize : retailSize;
+		}
+
+		return 0x25800;
+
+	default:
+		return 0;
+	}
+}
+
+// The level renderer stops mid-walk when primMem runs out, so a draw distance
+// beyond retail's needs more than retail's arena. Same factor as the ordering
+// table and the clip records.
+static int MainInit_GetPrimMemSize(struct GameTracker *gGT)
+{
+	return MainInit_GetRetailPrimMemSize(gGT) * NATIVE_DRAW_DISTANCE_SCALE;
+}
+
+// Custom tracks can be far denser than retail ones, so they draw into the
+// platform's dedicated arenas instead of competing with the level for MEMPACK.
+static void MainInit_PrimMemFromArena(struct GameTracker *gGT)
+{
+	for (int i = 0; i < (int)(sizeof(gGT->db) / sizeof(gGT->db[0])); i++)
+	{
+		int size;
+		void *start = Platform_GetPrimArena(i, &size);
+
+		MainDB_PrimMemAt(&gGT->db[i].primMem, start, size);
+		MainDB_BindPrimMemRegion(i, start, size);
+	}
+}
+
+void MainInit_PrimMem(struct GameTracker *gGT)
+{
+	int size = MainInit_GetPrimMemSize(gGT);
+
+	if (size == 0)
+	{
+		return;
+	}
+
+	// A level that ran with a different band reported its peaks against the
+	// previous arena, so start the new one from zero.
+	NativeMemTrack_ResetPeaks();
+
+	if (NativeTrackRegistry_Get(NativeTrackLibrary_Current(), gGT->levelID) != NULL)
+	{
+		MainInit_PrimMemFromArena(gGT);
+		return;
+	}
+
+	MainDB_PrimMem(&gGT->db[0].primMem, size);
+	MainDB_PrimMem(&gGT->db[1].primMem, size);
+
+	// Both allocations move on every level load, so the PGXP shadow tables only
+	// stay valid if they are re-registered here rather than once at startup.
+	MainDB_BindPrimMemRegion(0, gGT->db[0].primMem.start, size);
+	MainDB_BindPrimMemRegion(1, gGT->db[1].primMem.start, size);
+}
+
+void MainInit_OTMem(struct GameTracker *gGT)
+{
+	int size = MainDB_GetOTMemSize(gGT->gameMode1, gGT->numPlyrCurrGame);
+
+	MainDB_OTMem(&gGT->db[0].otMem, size);
+	MainDB_OTMem(&gGT->db[1].otMem, size);
+
+	// 0x1000 per player, plus 0x18 for linking
+	size = ((gGT->numPlyrCurrGame) << 0xC) | 0x18;
+	gGT->otSwapchainDB[0] = MEMPACK_AllocMem(size, NULL); // "ot1"
+	gGT->otSwapchainDB[1] = MEMPACK_AllocMem(size, NULL); // "ot2"
+}
+
+// Racers the loaded field holds, players included, before dropping bots whose model is missing.
+int MainInit_ConfiguredDriverCount(struct GameTracker *gGT)
+{
+	const int numPlyrCurrGame = gGT->numPlyrCurrGame;
+	if (sdata->loadedRaceFieldSize >= numPlyrCurrGame && sdata->loadedRaceFieldSize > 0)
+	{
+		return sdata->loadedRaceFieldSize;
+	}
+	return RaceField_RacerCount(gGT->gameMode1, gGT->cup.cupID, numPlyrCurrGame, g_config.extendedMultiplayer);
+}
+
+void MainInit_Drivers(struct GameTracker *gGT)
+{
+	u8 numPlyrCurrGame = gGT->numPlyrCurrGame;
+	int gameMode = gGT->gameMode1;
+	int numDrivers = MainInit_ConfiguredDriverCount(gGT);
+	if (sdata->loadedRaceFieldSize >= numPlyrCurrGame && sdata->loadedRaceFieldSize > 0)
+	{
+		for (int i = numPlyrCurrGame; i < numDrivers; i++)
+		{
+			if (VehBirth_GetModelByName(GAME_CHARACTER_METADATA[data.characterIDs[i]].name_Debug) == NULL)
+			{
+				numDrivers = i;
+				break;
+			}
+		}
+	}
+
+	memset(gGT->drivers, 0, sizeof(gGT->drivers));
+	memset(gGT->driversInRaceOrder, 0, sizeof(gGT->driversInRaceOrder));
+
+	gGT->numBotsNextGame = 0;
+
+	if ((gameMode & (GAME_CUTSCENE | ADVENTURE_ARENA | MAIN_MENU)) == 0)
+	{
+		BOTS_Adv_AdjustDifficulty(numDrivers);
+	}
+
+	GhostReplay_Init1();
+
+	if (LOAD_IsOpen_RacingOrBattle())
+	{
+		RB_MinePool_Init();
+	}
+
+	// Spawn all players,
+	// This MUST be in reverse order,
+	// because of threadBucket linked list order
+	for (int i = numPlyrCurrGame - 1; i >= 0; i--)
+	{
+		gGT->drivers[i] = VehBirth_Player(i);
+	}
+
+	// Spawn the bots admitted by the model batch.
+	for (int i = numPlyrCurrGame; i < numDrivers; i++)
+	{
+		if (BOTS_Driver_Init(i) == NULL && sdata->loadedRaceFieldSize != 0)
+		{
+			// Keep the admitted prefix contiguous if a bot still cannot spawn.
+			RaceField_CompactSpawnOrder(sdata->kartSpawnOrderArray, i);
+			break;
+		}
+	}
+
+	// If number of AIs is not zero
+	if (gGT->numBotsNextGame != 0)
+	{
+		// Init AI engine sounds
+		EngineAudio_InitOnce(0x10, HOWL_SFX_CENTER_NO_DISTORTION);
+		EngineAudio_InitOnce(0x11, HOWL_SFX_CENTER_NO_DISTORTION);
+	}
+
+	// if this is main menu
+	if ((gameMode & MAIN_MENU) != 0)
+	{
+		// fill up 4 players
+		for (int i = numPlyrCurrGame; i < 4; i++)
+		{
+			gGT->drivers[i] = VehBirth_Player(i);
+		}
+	}
+
+	// if you're in time trial, not main menu, not cutscene.
+	// basically, if you're in time trial gameplay
+	if ((gameMode & GAME_MODE_TIME_TRIAL_GAMEPLAY_MASK) == TIME_TRIAL)
+	{
+		GhostReplay_Init2();
+
+		GhostTape_Start();
+
+		struct Model **humanPlyrDriverModel = &gGT->threadBuckets[PLAYER].thread->inst->model;
+
+		// that's characterIDs[1] from the MPK
+		// humanGhost = *humanPlyrDriverModel,
+
+		// then replace with intended P1 model: the standalone high detail model,
+		// or P1's custom character model
+		*humanPlyrDriverModel = LOAD_GetDriverModel(0, data.characterIDs[0]);
+	}
+}
 
 void MainInit_FinalizeInit(struct GameTracker *gGT)
 {
 	int i;
 	int numPlyr;
 	struct Driver *d;
+	struct Level *lev1;
 	struct Instance *inst;
 
-#ifdef CTR_NATIVE
-	struct Level *lev1;
-
-	// NOTE(aalhendi): Native repairs the race-quit warpball lock; retail deliberately retains it.
+	// === Naughty Dog Bug ===
+	// Quitting a race while heldItem is warpball,
+	// never resets this flag, and then the game
+	// can not give warpball again until you reboot
 	gGT->gameMode1 &= ~(WARPBALL_HELD);
-#endif
 
 	// enable collisions with all temporary walls
 	// (adv hub doors, tiger temple teeth, etc)
-	doorAccessFlags = 0;
+	sdata->doorAccessFlags = 0;
 
 	// add a bookmark
 	MEMPACK_PushState();
 
-	{
-		struct GameTracker *tracker = GAME_TRACKER;
-		tracker->pushBuffer[0].distanceToScreen_PREV = 0x100;
-		tracker->pushBuffer[0].distanceToScreen_CURR = 0x100;
-	}
+	gGT->pushBuffer[0].distanceToScreen_PREV = 0x100;
+	gGT->pushBuffer[0].distanceToScreen_CURR = 0x100;
 
 	memset(gGT->threadBuckets, 0, sizeof(gGT->threadBuckets));
-	// Initialize bucket names, pause policy, and debug colors.
-
-	gGT->threadBuckets[PLAYER].s_longName = s_PLAYER;
-	gGT->threadBuckets[PLAYER].s_shortName = s_PLYR;
-	gGT->threadBuckets[PLAYER].boolCantPause = 0;
-	gGT->threadBuckets[PLAYER].rectCol[0] = 64;
-	gGT->threadBuckets[PLAYER].rectCol[1] = 64;
-	gGT->threadBuckets[PLAYER].rectCol[2] = 128;
-
-	gGT->threadBuckets[ROBOT].s_longName = s_ROBOT;
-	gGT->threadBuckets[ROBOT].s_shortName = s_RBOT;
-	gGT->threadBuckets[ROBOT].boolCantPause = 0;
-	gGT->threadBuckets[ROBOT].rectCol[0] = 64;
-	gGT->threadBuckets[ROBOT].rectCol[1] = 128;
-	gGT->threadBuckets[ROBOT].rectCol[2] = 64;
-
-	gGT->threadBuckets[STATIC].s_longName = s_STATIC;
-	gGT->threadBuckets[STATIC].s_shortName = s_STAT;
 	gGT->threadBuckets[STATIC].boolCantPause = 1;
-	gGT->threadBuckets[STATIC].rectCol[0] = 64;
-	gGT->threadBuckets[STATIC].rectCol[1] = 128;
-	gGT->threadBuckets[STATIC].rectCol[2] = 128;
-
-	gGT->threadBuckets[MINE].s_longName = s_MINE;
-	gGT->threadBuckets[MINE].s_shortName = s_MINE;
-	gGT->threadBuckets[MINE].boolCantPause = 0;
-	gGT->threadBuckets[MINE].rectCol[0] = 128;
-	gGT->threadBuckets[MINE].rectCol[1] = 128;
-	gGT->threadBuckets[MINE].rectCol[2] = 128;
-
-	gGT->threadBuckets[WARPPAD].s_longName = s_WARPPAD;
-	gGT->threadBuckets[WARPPAD].s_shortName = s_WRPD;
 	gGT->threadBuckets[WARPPAD].boolCantPause = 1;
-	gGT->threadBuckets[WARPPAD].rectCol[0] = 128;
-	gGT->threadBuckets[WARPPAD].rectCol[1] = 64;
-	gGT->threadBuckets[WARPPAD].rectCol[2] = 128;
-
-	gGT->threadBuckets[TRACKING].s_longName = s_TRACKING;
-	gGT->threadBuckets[TRACKING].s_shortName = s_TRKG;
-	gGT->threadBuckets[TRACKING].boolCantPause = 0;
-	gGT->threadBuckets[TRACKING].rectCol[0] = 128;
-	gGT->threadBuckets[TRACKING].rectCol[1] = 128;
-	gGT->threadBuckets[TRACKING].rectCol[2] = 128;
-
-	gGT->threadBuckets[BURST].s_longName = s_BURST;
-	gGT->threadBuckets[BURST].s_shortName = s_BRST;
-	gGT->threadBuckets[BURST].boolCantPause = 0;
-	gGT->threadBuckets[BURST].rectCol[0] = 128;
-	gGT->threadBuckets[BURST].rectCol[1] = 64;
-	gGT->threadBuckets[BURST].rectCol[2] = 128;
-
-	gGT->threadBuckets[BLOWUP].s_longName = s_BLOWUP;
-	gGT->threadBuckets[BLOWUP].s_shortName = s_BLWP;
-	gGT->threadBuckets[BLOWUP].boolCantPause = 0;
-	gGT->threadBuckets[BLOWUP].rectCol[0] = 128;
-	gGT->threadBuckets[BLOWUP].rectCol[1] = 128;
-	gGT->threadBuckets[BLOWUP].rectCol[2] = 0;
-
-	gGT->threadBuckets[TURBO].s_longName = s_TURBO_again;
-	gGT->threadBuckets[TURBO].s_shortName = s_TRBO;
-	gGT->threadBuckets[TURBO].boolCantPause = 0;
-	gGT->threadBuckets[TURBO].rectCol[0] = 0;
-	gGT->threadBuckets[TURBO].rectCol[1] = 0;
-	gGT->threadBuckets[TURBO].rectCol[2] = 128;
-
-	gGT->threadBuckets[SPIDER].s_longName = s_SPIDER;
-	gGT->threadBuckets[SPIDER].s_shortName = s_SPDR;
-	gGT->threadBuckets[SPIDER].boolCantPause = 0;
-	gGT->threadBuckets[SPIDER].rectCol[0] = 128;
-	gGT->threadBuckets[SPIDER].rectCol[1] = 64;
-	gGT->threadBuckets[SPIDER].rectCol[2] = 128;
-
-	gGT->threadBuckets[FOLLOWER].s_longName = s_FOLLOWER;
-	gGT->threadBuckets[FOLLOWER].s_shortName = s_FLWR;
-	gGT->threadBuckets[FOLLOWER].boolCantPause = 0;
-	gGT->threadBuckets[FOLLOWER].rectCol[0] = 64;
-	gGT->threadBuckets[FOLLOWER].rectCol[1] = 64;
-	gGT->threadBuckets[FOLLOWER].rectCol[2] = 128;
-
-	gGT->threadBuckets[STARTTEXT].s_longName = s_STARTTEXT;
-	gGT->threadBuckets[STARTTEXT].s_shortName = s_STXT;
-	gGT->threadBuckets[STARTTEXT].boolCantPause = 0;
-	gGT->threadBuckets[STARTTEXT].rectCol[0] = 128;
-	gGT->threadBuckets[STARTTEXT].rectCol[1] = 128;
-	gGT->threadBuckets[STARTTEXT].rectCol[2] = 64;
-
-	gGT->threadBuckets[OTHER].s_longName = s_OTHER;
-	gGT->threadBuckets[OTHER].s_shortName = s_OTHR;
-	gGT->threadBuckets[OTHER].boolCantPause = 0;
-	gGT->threadBuckets[OTHER].rectCol[0] = 128;
-	gGT->threadBuckets[OTHER].rectCol[1] = 64;
-	gGT->threadBuckets[OTHER].rectCol[2] = 64;
-
-	gGT->threadBuckets[AKUAKU].s_longName = s_AKUAKU;
-	gGT->threadBuckets[AKUAKU].s_shortName = s_AKUU;
-	gGT->threadBuckets[AKUAKU].boolCantPause = 0;
-	gGT->threadBuckets[AKUAKU].rectCol[0] = 128;
-	gGT->threadBuckets[AKUAKU].rectCol[1] = 64;
-	gGT->threadBuckets[AKUAKU].rectCol[2] = 64;
-
-	gGT->threadBuckets[CAMERA].s_longName = s_CAMERA;
-	gGT->threadBuckets[CAMERA].s_shortName = s_CAMR;
 	gGT->threadBuckets[CAMERA].boolCantPause = 1;
-	gGT->threadBuckets[CAMERA].rectCol[0] = 128;
-	gGT->threadBuckets[CAMERA].rectCol[1] = 128;
-	gGT->threadBuckets[CAMERA].rectCol[2] = 64;
-
-	gGT->threadBuckets[HUD].s_longName = s_HUD;
-	gGT->threadBuckets[HUD].s_shortName = s_THUD;
 	gGT->threadBuckets[HUD].boolCantPause = 1;
-	gGT->threadBuckets[HUD].rectCol[0] = 128;
-	gGT->threadBuckets[HUD].rectCol[1] = 128;
-	gGT->threadBuckets[HUD].rectCol[2] = 128;
-
-	gGT->threadBuckets[PAUSE].s_longName = s_PAUSE;
-	gGT->threadBuckets[PAUSE].s_shortName = s_PAUS;
-	gGT->threadBuckets[PAUSE].boolCantPause = 0;
-	gGT->threadBuckets[PAUSE].rectCol[0] = 0;
-	gGT->threadBuckets[PAUSE].rectCol[1] = 128;
-	gGT->threadBuckets[PAUSE].rectCol[2] = 0;
 
 	// particles
 	gGT->particleList_ordinary = NULL;
@@ -218,24 +449,33 @@ void MainInit_FinalizeInit(struct GameTracker *gGT)
 	}
 
 	MainInit_JitPoolsReset(gGT);
+	// Tracker animation and cached distances do not belong to the next race.
+	memset(data.trackerTimer, 0, sizeof(data.trackerTimer));
+	memset(data.trackerDist, 0, sizeof(data.trackerDist));
+	memset(data.trackerType, 0, sizeof(data.trackerType));
 
-#ifdef CTR_NATIVE
+	int customLaps;
+	if (CustomCupRace_IsCustomCup(&sdata->customCupRace, gGT) &&
+	    CustomCupRace_Current(&sdata->customCupRace, NULL, &customLaps))
+	{
+		gGT->numLaps = customLaps;
+	}
+
+	// Developer hack: force every race down to a single lap, with no exception
+	// for mode. Applied here because this runs on the first frame after a level
+	// loads.
+	if (g_config.oneLapRaces)
+	{
+		gGT->numLaps = 1;
+	}
+
 	lev1 = gGT->level1;
 
 	// NOTE(aalhendi): Native menu LEVs may publish no restart table.
 	if (lev1->ptr_restart_points != NULL)
-#endif
+	// 0x1d7c
 	{
-		struct Level *lapLevel = gGT->level1;
-		struct CheckpointNode *restartPoints = lapLevel->ptr_restart_points;
-		struct GameTracker *lapTracker = GAME_TRACKER;
-		int lapScale;
-		int lapCount;
-		int distance;
-		lapCount = lapTracker->numLaps;
-		distance = restartPoints[0].distToFinish;
-		lapScale = lapCount * 8;
-		gGT->trackLength_x_numLaps_x_8 = distance * lapScale;
+		gGT->trackLength_x_numLaps_x_8 = lev1->ptr_restart_points[0].distToFinish * gGT->numLaps * 8;
 	}
 
 	MainInit_Drivers(gGT);
@@ -255,191 +495,247 @@ void MainInit_FinalizeInit(struct GameTracker *gGT)
 	PushBuffer_Init(&gGT->pushBuffer[2], 2, numPlyr);
 	PushBuffer_Init(&gGT->pushBuffer[3], 3, numPlyr);
 
+	struct PushBuffer *pb;
+
+	pb = &gGT->pushBuffer_UI;
+	PushBuffer_Init(pb, 0, 1);
+
+	pb->rot.x = 0x800;
+	PushBuffer_SetPsyqGeom(pb);
+	PushBuffer_SetMatrixVP(pb);
+
+	if ((gGT->hudFlags & HUD_FLAG_INIT_UI_INSTANCES) != 0)
 	{
-		struct PushBuffer *pb;
+		UI_INSTANCE_InitAll();
+	}
 
-		pb = &gGT->pushBuffer_UI;
-		PushBuffer_Init(pb, 0, 1);
+	gGT->unk1cac[4] = 2;
 
-		gGT->pushBuffer_UI.rot.x = 0x800;
-		PushBuffer_SetPsyqGeom(pb);
-		PushBuffer_SetMatrixVP(pb);
+	for (i = 0; i < (int)len(gGT->drivers); i++)
+	{
+		// get pointer to player structure of each driver
+		d = gGT->drivers[i];
 
-		if ((GAME_TRACKER->hudFlags & HUD_FLAG_INIT_UI_INSTANCES) != 0)
+		// if pointer is not nullptr
+		if (d == NULL)
 		{
-			UI_INSTANCE_InitAll();
+			continue;
 		}
 
-		GAME_TRACKER->unk1cac[4] = 2;
-
-		for (i = 0; i < 8; i++)
+		inst = d->instSelf;
+		if (inst != 0)
 		{
-			// get pointer to player structure of each driver
-			struct GameTracker *driverTracker = GAME_TRACKER_RELOAD();
-			d = driverTracker->drivers[i];
-
-			// if pointer is not nullptr
-			if (d == NULL)
-			{
-				continue;
-			}
-
-			inst = d->instSelf;
-			if (i < driverTracker->numPlyrCurrGame)
-			{
-				CAM_Init(&gGT->cameraDC[i], i, d, &gGT->pushBuffer[i]);
-
-				// NOTE(aalhendi): Freeze secondary cameras in the main menu.
-				if ((GAME_TRACKER->gameMode1 & MAIN_MENU) != 0 && i > 0)
-				{
-					gGT->cameraDC[i].flags |= CAMERA_FLAG_FROZEN;
-				}
-				else
-				{
-					gGT->cameraDC[i].flags &= ~CAMERA_FLAG_FROZEN;
-				}
-			}
-			if (inst != NULL)
-			{
-				inst->scale.x = 0xccc;
-				inst->scale.y = 0xccc;
-				inst->scale.z = 0xccc;
-			}
+			inst->scale = (SVec3){0xccc, 0xccc, 0xccc};
 		}
 
+		if (i < gGT->numPlyrCurrGame)
 		{
-			struct GameTracker *menuTracker = GAME_TRACKER;
-			if (menuTracker->levelID == MAIN_MENU_LEVEL)
+			CAM_Init(&gGT->cameraDC[i], i, d, &gGT->pushBuffer[i]);
+
+			// freeze camera of P1, only in main menu
+			if (((gGT->gameMode1 & MAIN_MENU) == 0) || (i < 1))
 			{
-				// 30 seconds
-				menuTracker->demoCountdownTimer = 900;
-			}
-		}
-
-		// copy InstDef to InstancePool
-		INSTANCE_LevInitAll(MAININIT_LEVEL(gGT, lev1)->ptrInstDefs, MAININIT_LEVEL(gGT, lev1)->numInstances);
-
-		// Debug_ToggleNormalSpawn == normal spawn
-		if (GAME_TRACKER->Debug_ToggleNormalSpawn != 0)
-		{
-			MainGameStart_Initialize(gGT, 1);
-
-			if (GAME_TRACKER->boolDemoMode != 0)
-			{
-				for (i = 0; i < GAME_TRACKER->numPlyrCurrGame; i++)
-				{
-					BOTS_Driver_Convert(GAME_TRACKER->drivers[i]);
-				}
-			}
-		}
-
-		// execute all camera thread update functions
-		ThTick_RunBucket(gGT->threadBuckets[CAMERA].thread);
-
-		{
-			struct GameTracker *clearTracker = GAME_TRACKER;
-			// NOTE(aalhendi): Character alias reads expose the three unsigned bytes of the level word.
-			LevClearColorR = ((u8 *)&MAININIT_LEVEL(clearTracker, lev1)->clearColorRGBA)[0];
-			LevClearColorG = ((u8 *)&MAININIT_LEVEL(clearTracker, lev1)->clearColorRGBA)[1];
-			LevClearColorB = ((u8 *)&MAININIT_LEVEL(clearTracker, lev1)->clearColorRGBA)[2];
-			if (clearTracker->numPlyrCurrGame == 1 && MAININIT_LEVEL(clearTracker, lev1)->clearColor[0].enable != 0 &&
-			    MAININIT_LEVEL(clearTracker, lev1)->clearColor[1].enable != 0)
-			{
-				clearTracker->db[0].drawEnv.isbg = 0;
-				GAME_TRACKER_RELOAD()->db[1].drawEnv.isbg = 0;
+				// remove frozen camera flag
+				gGT->cameraDC[i].flags &= ~CAMERA_FLAG_FROZEN;
 			}
 			else
 			{
-				GAME_TRACKER_RELOAD()->db[0].drawEnv.isbg = 1;
-				GAME_TRACKER_RELOAD()->db[1].drawEnv.isbg = 1;
+				gGT->cameraDC[i].flags |= CAMERA_FLAG_FROZEN;
 			}
 		}
+	}
+
+	if (gGT->levelID == MAIN_MENU_LEVEL)
+	{
+		// 30 seconds
+		gGT->demoCountdownTimer = 900;
+	}
+
+	// copy InstDef to InstancePool
+	INSTANCE_LevInitAll(lev1->ptrInstDefs, lev1->numInstances);
+
+	// Debug_ToggleNormalSpawn == normal spawn
+	if (gGT->Debug_ToggleNormalSpawn != 0)
+	{
+		MainGameStart_Initialize(gGT, 1);
+
+		if (g_config.skipStartCountdown)
 		{
-			struct GameTracker *rgbTracker;
-			// NOTE(aalhendi): Each retail component publication reacquires one source/destination tracker.
-			rgbTracker = GAME_TRACKER_RELOAD();
-			rgbTracker->db[0].drawEnv.r0 = ((u8 *)&MAININIT_LEVEL(rgbTracker, lev1)->clearColorRGBA)[0];
-			rgbTracker = GAME_TRACKER_RELOAD();
-			rgbTracker->db[0].drawEnv.g0 = ((u8 *)&MAININIT_LEVEL(rgbTracker, lev1)->clearColorRGBA)[1];
-			rgbTracker = GAME_TRACKER_RELOAD();
-			rgbTracker->db[0].drawEnv.b0 = ((u8 *)&MAININIT_LEVEL(rgbTracker, lev1)->clearColorRGBA)[2];
-			rgbTracker = GAME_TRACKER_RELOAD();
-			rgbTracker->db[1].drawEnv.r0 = ((u8 *)&MAININIT_LEVEL(rgbTracker, lev1)->clearColorRGBA)[0];
-			rgbTracker = GAME_TRACKER_RELOAD();
-			rgbTracker->db[1].drawEnv.g0 = ((u8 *)&MAININIT_LEVEL(rgbTracker, lev1)->clearColorRGBA)[1];
-			rgbTracker = GAME_TRACKER_RELOAD();
-			rgbTracker->db[1].drawEnv.b0 = ((u8 *)&MAININIT_LEVEL(rgbTracker, lev1)->clearColorRGBA)[2];
+			MainGameStart_SkipCountdown(gGT);
 		}
 
+		if (gGT->boolDemoMode != 0)
 		{
-			struct Level *meshLevel = MAININIT_LEVEL(gGT, lev1);
-			if (meshLevel != NULL)
+			for (i = 0; i < gGT->numPlyrCurrGame; i++)
 			{
-				if (meshLevel->ptr_mesh_info != NULL)
-				{
-					LevInstDef_UnPack(meshLevel->ptr_mesh_info);
-				}
+				BOTS_Driver_Convert(gGT->drivers[i]);
 			}
 		}
+	}
 
-		MainInit_VisMem(gGT);
+	// execute all camera thread update functions
+	ThTick_RunBucket(gGT->threadBuckets[CAMERA].thread);
 
-		MainInit_RainBuffer(gGT);
+// dont write unused variables
 
-		// animates water, 1P mode
+	// Used in Coco Park, encoded as Blue
+	*(int *)&gGT->db[0].drawEnv.isbg = lev1->clearColorRGBA << 8;
+	*(int *)&gGT->db[1].drawEnv.isbg = lev1->clearColorRGBA << 8;
+
+	if ((gGT->numPlyrCurrGame == 1) && (lev1->clearColor[0].enable != 0) && (lev1->clearColor[1].enable != 0))
+	{
+		// set isbg of both DBs to false
+		gGT->db[0].drawEnv.isbg = 0;
+		gGT->db[1].drawEnv.isbg = 0;
+	}
+	else
+	{
+		// set isbg of both DBs to true
+		gGT->db[0].drawEnv.isbg = 1;
+		gGT->db[1].drawEnv.isbg = 1;
+	}
+
+	if (lev1 != NULL)
+	{
+		if (lev1->ptr_mesh_info != NULL)
 		{
-			struct Level *waterLevel = MAININIT_LEVEL(gGT, lev1);
-			AnimateWater1P(gGT->timer, waterLevel->numWaterVertices, waterLevel->ptr_water, waterLevel->ptr_tex_waterEnvMap, waterLevel->visOVertSrc);
+			LevInstDef_UnPack(lev1->ptr_mesh_info);
 		}
+	}
 
-		gGT->pushBuffer_UI.fadeFromBlack_desiredResult = 0x1000;
-		gGT->pushBuffer_UI.fade_step = 0x200;
+	MainInit_VisMem(gGT);
 
-		// stars
-		gGT->stars.numStars = (s16)(MAININIT_LEVEL(gGT, lev1)->stars.numStars / gGT->numPlyrCurrGame);
-		gGT->stars.spread = MAININIT_LEVEL(gGT, lev1)->stars.spread;
-		gGT->stars.seed = MAININIT_LEVEL(gGT, lev1)->stars.seed;
-		gGT->stars.distance = MAININIT_LEVEL(gGT, lev1)->stars.distance;
+	MainInit_RainBuffer(gGT);
 
-		// confetti
+	// animates water, 1P mode
+	AnimateWater1P(gGT->timer, lev1->numWaterVertices, lev1->ptr_water, lev1->ptr_tex_waterEnvMap, lev1->visOVertSrc);
+
+	gGT->pushBuffer_UI.fadeFromBlack_desiredResult = 0x1000;
+	gGT->pushBuffer_UI.fade_step = 0x200;
+
+	numPlyr = gGT->numPlyrCurrGame;
+
+	// stars
+	gGT->stars.numStars = sdata->highDetailSplitScreenLevel ? lev1->stars.numStars : (s16)(lev1->stars.numStars / numPlyr);
+	gGT->stars.spread = lev1->stars.spread;
+	gGT->stars.seed = lev1->stars.seed;
+	gGT->stars.distance = lev1->stars.distance;
+
+	// confetti
+	gGT->confetti.numParticles_currWord = 0;
+	gGT->confetti.numParticles_max = 0;
+	gGT->confetti.vanishRate = 0;
+	gGT->confetti.velY = -10;
+
+	for (i = 0; i < 4; i++)
+	{
+		gGT->winnerIndex[i] = 0;
+	}
+	if ((gGT->gameMode1 & GAME_CUTSCENE) != 0)
+	{
+		// freecam mode
+		gGT->cameraDC[0].cameraMode = CAMERA_MODE_FREECAM;
+
+		// disable all HUD flags
+		gGT->hudFlags = 0;
+
+		CS_Cutscene_Start();
+	}
+
+	DrawTires_SetStandIns(NULL);
+	if ((gGT->gameMode1 & ADVENTURE_ARENA) != 0)
+	{
+		// 0
+		if (gGT->podiumRewardID != NOFUNC)
 		{
-			struct GameTracker *endTracker = GAME_TRACKER;
-			endTracker->confetti.numParticles_currWord = 0;
-			endTracker->confetti.numParticles_max = 0;
-			endTracker->confetti.vanishRate = 0;
-			endTracker->confetti.velY = -10;
-
-			for (i = 0; i < 4; i++)
-			{
-				endTracker->winnerIndex[i] = 0;
-			}
+			CS_Podium_FullScene_Init();
 		}
+	}
 
-		{
-			struct GameTracker *sceneTracker = GAME_TRACKER;
-			if ((sceneTracker->gameMode1 & GAME_CUTSCENE) != 0)
-			{
-				sceneTracker->cameraDC[0].cameraMode = CAMERA_MODE_FREECAM;
-				sceneTracker->hudFlags = 0;
-			}
-		}
+	PickupBots_Init();
 
-		BOTS_EmptyFunc();
-
-		{
-			struct GameTracker *sceneTracker = GAME_TRACKER;
-			if ((sceneTracker->gameMode1 & ADVENTURE_ARENA) != 0 && sceneTracker->podiumRewardID != NOFUNC)
-			{
-				CS_Podium_FullScene_Init();
-			}
-		}
-
-		if ((GAME_TRACKER->gameMode1 & GAME_CUTSCENE) != 0)
-		{
-			CS_Cutscene_Start();
-		}
-		PickupBots_Init();
+	if (MM_TrackPreviewCapture_SceneOnly())
+	{
+		// Also drops its shadow, tires and exhaust.
+		gGT->drivers[0]->instSelf->flags |= HIDE_MODEL;
 	}
 }
 
-#undef MAININIT_LEVEL
+int MainInit_StringToLevID(char *str)
+{
+	for (int levelID = 0; levelID < 0x41; levelID++)
+	{
+		char *debugName = data.metaDataLEV[levelID].name_Debug;
+
+		if (strncmp(debugName, str, strlen(debugName)) == 0)
+		{
+			return levelID;
+		}
+	}
+
+	return 0;
+}
+
+void MainInit_VRAMClear()
+{
+	DRAWENV drawEnv;
+
+	struct
+	{
+		int a;
+		s16 b1, b2, c, d, e, f;
+	} commands;
+
+	SetDefDrawEnv(&drawEnv, 0, 0, 0x400, 0x200);
+	drawEnv.dfe = '\x01';
+	PutDrawEnv(&drawEnv);
+
+	commands.a = 0x3ffffff;
+	commands.b1 = 0;
+	commands.b2 = 0x200;
+	commands.c = 0;
+	commands.d = 0;
+	commands.e = 0x3ff;
+	commands.f = 0x1ff;
+	DrawOTag(&commands);
+
+	commands.d = 0x1ff;
+	commands.f = 1;
+	DrawOTag(&commands);
+}
+
+// Native wraps the VRAM page moves in a platform frame for presentation.
+void MainInit_VRAMDisplay()
+{
+	RECT r;
+	DR_MOVE move;
+
+	s16 x[2];
+	s16 y[2];
+
+	x[0] = 0;
+	x[1] = 0x100;
+
+	y[0] = 0;
+	y[1] = 0x128;
+
+	for (int i = 0; i < 2; i++)
+	{
+		for (int j = 0; j < 2; j++)
+		{
+			r.x = x[i] + 0x200;
+			r.y = 0x10c;
+			r.w = 0x100;
+			r.h = 0xd8;
+
+			SetDrawMove(&move, &r, x[i], y[j]);
+
+			move.tag |= 0xffffff;
+
+			DrawOTag(&move);
+			DrawSync(0);
+		}
+	}
+
+	Platform_PresentVRAMDisplay();
+}

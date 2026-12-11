@@ -8,8 +8,17 @@
 #define INLINE_C_H
 
 #include <macros.h>
+#include <psx/libgte.h>
+#include <platform/native_pgxp.h>
 
-#ifdef CTR_NATIVE
+// Matrix loads hand the source MATRIX to PGXP through its own fields, so callers
+// need no s16/s32 pointer casts that would break strict aliasing.
+static inline void NativeGte_PgxpLoadMatrix(const void *key, int bank)
+{
+	const MATRIX *m = (const MATRIX *)key;
+
+	NativePgxp_LoadTransform(key, &m->m[0][0], m->t, bank);
+}
 
 /* Psy-X simulates the GTE through host calls. */
 
@@ -32,28 +41,8 @@ extern int CFC2_S(int reg);
 /* performs cop2 opcode */
 extern int doCOP2(int op);
 
-#else
-
-#define CTR_GTE_STRINGIFY_IMPL(value) #value
-#define CTR_GTE_STRINGIFY(value)      CTR_GTE_STRINGIFY_IMPL(value)
-#define MTC2(value, reg)              __asm__ volatile("mtc2 %0,$" CTR_GTE_STRINGIFY(reg) : : "r"(value))
-#define MTC2_S(value, reg)            MTC2(value, reg)
-#define CTC2(value, reg)              __asm__ volatile("ctc2 %0,$" CTR_GTE_STRINGIFY(reg) : : "r"(value))
-#define CTC2_S(value, reg)            CTC2(value, reg)
-#define CTR_GTE_READ(instruction, reg, type)                                        \
-	({                                                                              \
-		type value;                                                                 \
-		__asm__ volatile(instruction " %0,$" CTR_GTE_STRINGIFY(reg) : "=r"(value)); \
-		value;                                                                      \
-	})
-#define MFC2(reg)   CTR_GTE_READ("mfc2", reg, unsigned int)
-#define MFC2_S(reg) CTR_GTE_READ("mfc2", reg, int)
-#define CFC2(reg)   CTR_GTE_READ("cfc2", reg, unsigned int)
-#define CFC2_S(reg) CTR_GTE_READ("cfc2", reg, int)
-#define doCOP2(op)  __asm__ volatile("cop2 " CTR_GTE_STRINGIFY(op))
-
-#endif
-
+// Native RTPS with a full-width input position; preserves the usual GTE FIFOs.
+extern void NativeGte_ProjectWide(s32 x, s32 y, s32 z);
 
 /*
  * Type 1 functions
@@ -253,16 +242,6 @@ extern int doCOP2(int op);
 		CTC2(r2 << 4, 23);          \
 	}
 
-// load ctc2 8-11
-#define gte_SetLightMatrix(r0)                      \
-	{                                               \
-		CTC2(CTR_ReadU32LE((char *)(r0)), 8);       \
-		CTC2(CTR_ReadU32LE((char *)(r0) + 4), 9);   \
-		CTC2(CTR_ReadU32LE((char *)(r0) + 8), 10);  \
-		CTC2(CTR_ReadU32LE((char *)(r0) + 12), 11); \
-		CTC2(CTR_ReadU32LE((char *)(r0) + 16), 12); \
-	}
-
 // load ctc2 16-20
 #define gte_SetColorMatrix(r0)                      \
 	{                                               \
@@ -281,6 +260,7 @@ extern int doCOP2(int op);
 		CTC2(CTR_ReadU32LE((char *)(r0) + 8), 2);  \
 		CTC2(CTR_ReadU32LE((char *)(r0) + 12), 3); \
 		CTC2(CTR_ReadU32LE((char *)(r0) + 16), 4); \
+		NativeGte_PgxpLoadMatrix((r0), 0);        \
 	}
 
 // load ctc2 5-7
@@ -297,6 +277,7 @@ extern int doCOP2(int op);
 		CTC2(CTR_ReadU32LE((char *)(r0) + 20), 5); \
 		CTC2(CTR_ReadU32LE((char *)(r0) + 24), 6); \
 		CTC2(CTR_ReadU32LE((char *)(r0) + 28), 7); \
+		NativeGte_PgxpLoadMatrix((r0), 4);        \
 	}
 
 // ctc2 8-12
@@ -307,6 +288,7 @@ extern int doCOP2(int op);
 		CTC2(CTR_ReadU32LE((char *)(r0) + 8), 10);  \
 		CTC2(CTR_ReadU32LE((char *)(r0) + 12), 11); \
 		CTC2(CTR_ReadU32LE((char *)(r0) + 16), 12); \
+		NativeGte_PgxpLoadMatrix((r0), 1);          \
 	}
 
 // mtc2 9,10,11
@@ -699,27 +681,12 @@ extern int doCOP2(int op);
 	}
 
 // mfc2 9, 10, 11
-#ifdef CTR_NATIVE
 #define gte_stsv(r0)                                \
 	{                                               \
 		CTR_WriteU16LE((char *)(r0), MFC2(9));      \
 		CTR_WriteU16LE((char *)(r0) + 2, MFC2(10)); \
 		CTR_WriteU16LE((char *)(r0) + 4, MFC2(11)); \
 	}
-#else
-// NOTE(aalhendi): Match PsyQ inline_c.h's pipelined gte_stsv on retail MIPS
-// (mfc2 $t4..$t6 followed by sh stores) instead of byte-wise CTR_WriteU16LE.
-#define gte_stsv(r0)                     \
-	__asm__ volatile("mfc2 $12,$9\n\t"   \
-	                 "mfc2 $13,$10\n\t"  \
-	                 "mfc2 $14,$11\n\t"  \
-	                 "sh $12,0(%0)\n\t"  \
-	                 "sh $13,2(%0)\n\t"  \
-	                 "sh $14,4(%0)"      \
-	                 :                   \
-	                 : "r"(r0)           \
-	                 : "$12", "$13", "$14", "memory")
-#endif
 
 // mfc2 9,10
 #define gte_stbv(r0)                           \

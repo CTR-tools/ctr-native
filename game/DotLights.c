@@ -1,115 +1,130 @@
 #include <common.h>
-
-s32 trafficLightsTimer_prevFrame CTR_PSX_MATCH_SECTION(".sdata") = 0;
+#include "DotLights.h"
+#include <widescreen.h>
 
 enum
 {
 	DOT_LIGHT_COUNT = 4,
+	DOT_LIGHT_GREEN_INDEX = 3,
 
 	DOT_LIGHT_SCALE_1P = FP(1.0),
 	DOT_LIGHT_SCALE_2P = 0xaaa,
 	DOT_LIGHT_SCALE_3P4P = FP(0.5),
 
-	DOT_LIGHT_STATE_OFF = 0,
-	DOT_LIGHT_STATE_ON = 1,
+	DOT_LIGHT_GREEN_ICON_OFFSET = 2,
 
-	DOT_LIGHT_TIMER_SHOW_MIN = -0x3bf,
-	DOT_LIGHT_TIMER_GREEN = 0,
-	DOT_LIGHT_TIMER_RED3 = 0x3c0,
-	DOT_LIGHT_TIMER_RED2 = 0x780,
-	DOT_LIGHT_TIMER_RED1 = 0xb40,
-	DOT_LIGHT_TIMER_HIDE = 0xf00,
+	DOT_LIGHT_TWEEN_RECIPROCAL_960 = -0x77777777,
+	DOT_LIGHT_TWEEN_SHIFT = 9,
 
 	DOT_LIGHT_FX_COUNTDOWN = 0x45,
 	DOT_LIGHT_FX_GREEN = 0x46,
-	DOT_LIGHT_FX_FLAGS = 0,
+	DOT_LIGHT_FX_VOL = 0,
 };
 
+static const s32 s_dotLightThresholds[DOT_LIGHT_COUNT] = {
+	DOT_LIGHT_TIMER_RED1, DOT_LIGHT_TIMER_RED2, DOT_LIGHT_TIMER_RED3, DOT_LIGHT_TIMER_GREEN,
+};
 
-void DotLights_Video(struct GameTracker *gGT, s32 red1, s32 red2, s32 red3, s32 green, s32 posY)
+static int DotLights_Scale(const struct GameTracker *gGT)
 {
-	s32 playerIndex;
-	for (playerIndex = 0; playerIndex < gGT->numPlyrCurrGame; playerIndex++)
+	if (gGT->numPlyrCurrGame == 1)
 	{
-		struct PushBuffer *pb = &gGT->pushBuffer[playerIndex];
-		struct Icon *icon;
-		s32 scale;
-		s32 sizeX;
-		s32 newPosX;
-		s32 newPosY;
-		// NOTE(aalhendi): Scale follows the global count; viewports and primitives belong to the passed tracker.
-		if (GAME_TRACKER->numPlyrCurrGame < 3)
-		{
-			if (GAME_TRACKER->numPlyrCurrGame == 1)
-			{
-				scale = DOT_LIGHT_SCALE_1P;
-			}
-			else
-			{
-				scale = DOT_LIGHT_SCALE_2P;
-			}
-		}
-		else
-		{
-			scale = DOT_LIGHT_SCALE_3P4P;
-		}
-		icon = gGT->trafficLights.all[0];
-		sizeX = FP_Mult(icon->texLayout.u1 - icon->texLayout.u0, scale);
-		newPosX = (pb->rect.w - sizeX * DOT_LIGHT_COUNT) / 2;
-		newPosY = -FP_Mult(icon->texLayout.v2 - icon->texLayout.v0, scale) + FP_Mult((s16)(pb->rect.h / 3), posY);
-		// NOTE(aalhendi): Separate calls retain live icon, back-buffer and OT reads between lights.
-		DecalHUD_DrawPolyFT4(gGT->trafficLights.color.red[red1], newPosX, newPosY, &gGT->backBuffer->primMem, pb->ptrOT, 0, scale);
-		DecalHUD_DrawPolyFT4(gGT->trafficLights.color.red[red2], newPosX + sizeX, newPosY, &gGT->backBuffer->primMem, pb->ptrOT, 0, scale);
-		DecalHUD_DrawPolyFT4(gGT->trafficLights.color.red[red3], newPosX + sizeX * 2, newPosY, &gGT->backBuffer->primMem, pb->ptrOT, 0, scale);
-		DecalHUD_DrawPolyFT4(gGT->trafficLights.color.green[green], newPosX + sizeX * 3, newPosY, &gGT->backBuffer->primMem, pb->ptrOT, 0, scale);
+		return DOT_LIGHT_SCALE_1P;
 	}
+	return gGT->numPlyrCurrGame == 2 ? DOT_LIGHT_SCALE_2P : DOT_LIGHT_SCALE_3P4P;
+}
+
+static void DotLights_Video(struct GameTracker *gGT, s32 timer, u32 players)
+{
+	if (gGT->numPlyrCurrGame == 0)
+	{
+		return;
+	}
+
+	const int scale = DotLights_Scale(gGT);
+	for (s32 playerIndex = 0; playerIndex < gGT->numPlyrCurrGame; playerIndex++)
+	{
+		if ((players & (1u << playerIndex)) == 0)
+		{
+			continue;
+		}
+		struct PushBuffer *pb = &gGT->pushBuffer[playerIndex];
+
+		RECT bounds;
+		if (!DotLights_GetBounds(gGT, playerIndex, timer, &bounds))
+		{
+			continue;
+		}
+		const int sizeX = bounds.w / DOT_LIGHT_COUNT;
+		const int rawWidth = FP_Mult(gGT->trafficLights.all[0]->texLayout.u1 - gGT->trafficLights.all[0]->texLayout.u0, scale);
+		const int newPosX = bounds.x - pb->rect.x - Widescreen_CenteredEdgeShift(rawWidth);
+		const int newPosY = bounds.y - pb->rect.y;
+
+		for (s32 lightIndex = 0; lightIndex < DOT_LIGHT_COUNT; lightIndex++)
+		{
+			const int iconIndex = (timer <= s_dotLightThresholds[lightIndex]) +
+			    DOT_LIGHT_GREEN_ICON_OFFSET * (lightIndex == DOT_LIGHT_GREEN_INDEX);
+			DecalHUD_DrawPolyFT4(gGT->trafficLights.all[iconIndex], newPosX + (sizeX * lightIndex), newPosY, &gGT->backBuffer->primMem, pb->ptrOT, 0, scale);
+		}
+	}
+}
+
+
+static s32 DotLights_TweenPos(s32 value)
+{
+	s32 quotient = (s32)((s64)((s64)value * DOT_LIGHT_TWEEN_RECIPROCAL_960) >> 0x20);
+	return ((quotient + value) >> DOT_LIGHT_TWEEN_SHIFT) - (value >> 0x1f);
+}
+
+bool DotLights_GetBounds(struct GameTracker *gGT, int player, s32 timer, RECT *bounds)
+{
+	if (timer < DOT_LIGHT_TIMER_SHOW_MIN)
+	{
+		return false;
+	}
+	const struct PushBuffer *pb = &gGT->pushBuffer[player];
+	const struct Icon *icon = gGT->trafficLights.all[0];
+	const int scale = DotLights_Scale(gGT);
+	int posY = FP(1.0);
+	if (timer <= DOT_LIGHT_TIMER_GREEN)
+	{
+		posY = DotLights_TweenPos((timer + DOT_LIGHT_TIMER_RED3) * FP(1.0));
+	}
+	else if (timer > DOT_LIGHT_TIMER_RED1)
+	{
+		posY = DotLights_TweenPos((DOT_LIGHT_TIMER_HIDE - timer) * FP(1.0));
+	}
+	const int width = FP_Mult(icon->texLayout.u1 - icon->texLayout.u0, scale);
+	bounds->w = (width - 2 * Widescreen_CenteredEdgeShift(width)) * DOT_LIGHT_COUNT;
+	bounds->h = FP_Mult(icon->texLayout.v2 - icon->texLayout.v0, scale);
+	bounds->x = pb->rect.x + (pb->rect.w - bounds->w) / 2;
+	bounds->y = pb->rect.y + FP_Mult(pb->rect.h / 3, posY) - bounds->h;
+	return bounds->h > 0;
+}
+
+void DotLights_Sequence(struct GameTracker *gGT, s32 timer, s32 previous, u32 players)
+{
+	if (timer < DOT_LIGHT_TIMER_SHOW_MIN)
+	{
+		return;
+	}
+	// At most one cue per frame, even when a long frame skips several lights.
+	for (int light = DOT_LIGHT_GREEN_INDEX; light >= 0; light--)
+	{
+		if (timer <= s_dotLightThresholds[light])
+		{
+			if (previous > s_dotLightThresholds[light])
+			{
+				OtherFX_Play(light == DOT_LIGHT_GREEN_INDEX ? DOT_LIGHT_FX_GREEN : DOT_LIGHT_FX_COUNTDOWN, DOT_LIGHT_FX_VOL);
+			}
+			break;
+		}
+	}
+	DotLights_Video(gGT, timer, players);
 }
 
 void DotLights_AudioAndVideo(struct GameTracker *gGT)
 {
-	// NOTE(aalhendi): Countdown uses the global tracker; final publication rereads the passed tracker after drawing.
-	struct GameTracker *tracker = GAME_TRACKER;
-	s32 timer = tracker->trafficLightsTimer;
-	if (timer >= DOT_LIGHT_TIMER_SHOW_MIN)
-	{
-		if (timer <= DOT_LIGHT_TIMER_GREEN)
-		{
-			if (trafficLightsTimer_prevFrame > DOT_LIGHT_TIMER_GREEN)
-			{
-				OtherFX_Play(DOT_LIGHT_FX_GREEN, DOT_LIGHT_FX_FLAGS);
-			}
-			DotLights_Video(gGT, DOT_LIGHT_STATE_ON, DOT_LIGHT_STATE_ON, DOT_LIGHT_STATE_ON, DOT_LIGHT_STATE_ON,
-			                (s32)(((u32)GAME_TRACKER->trafficLightsTimer + DOT_LIGHT_TIMER_RED3) << FRACTIONAL_BITS) / DOT_LIGHT_TIMER_RED3);
-		}
-		else if (timer <= DOT_LIGHT_TIMER_RED3)
-		{
-			if (trafficLightsTimer_prevFrame > DOT_LIGHT_TIMER_RED3)
-			{
-				OtherFX_Play(DOT_LIGHT_FX_COUNTDOWN, DOT_LIGHT_FX_FLAGS);
-			}
-			DotLights_Video(gGT, DOT_LIGHT_STATE_ON, DOT_LIGHT_STATE_ON, DOT_LIGHT_STATE_ON, DOT_LIGHT_STATE_OFF, FP(1.0));
-		}
-		else if (timer <= DOT_LIGHT_TIMER_RED2)
-		{
-			if (trafficLightsTimer_prevFrame > DOT_LIGHT_TIMER_RED2)
-			{
-				OtherFX_Play(DOT_LIGHT_FX_COUNTDOWN, DOT_LIGHT_FX_FLAGS);
-			}
-			DotLights_Video(gGT, DOT_LIGHT_STATE_ON, DOT_LIGHT_STATE_ON, DOT_LIGHT_STATE_OFF, DOT_LIGHT_STATE_OFF, FP(1.0));
-		}
-		else if (timer <= DOT_LIGHT_TIMER_RED1)
-		{
-			if (trafficLightsTimer_prevFrame > DOT_LIGHT_TIMER_RED1)
-			{
-				OtherFX_Play(DOT_LIGHT_FX_COUNTDOWN, DOT_LIGHT_FX_FLAGS);
-			}
-			DotLights_Video(gGT, DOT_LIGHT_STATE_ON, DOT_LIGHT_STATE_OFF, DOT_LIGHT_STATE_OFF, DOT_LIGHT_STATE_OFF, FP(1.0));
-		}
-		else
-		{
-			DotLights_Video(gGT, DOT_LIGHT_STATE_OFF, DOT_LIGHT_STATE_OFF, DOT_LIGHT_STATE_OFF, DOT_LIGHT_STATE_OFF,
-			                (s32)(((u32)DOT_LIGHT_TIMER_HIDE - (u32)tracker->trafficLightsTimer) << FRACTIONAL_BITS) / DOT_LIGHT_TIMER_RED3);
-		}
-	}
-	trafficLightsTimer_prevFrame = gGT->trafficLightsTimer;
+	DotLights_Sequence(gGT, gGT->trafficLightsTimer, sdata->trafficLightsTimer_prevFrame, UINT32_MAX);
+	sdata->trafficLightsTimer_prevFrame = gGT->trafficLightsTimer;
 }

@@ -1,46 +1,54 @@
 #include <common.h>
 
-struct RacingWheelData g_rwd[4] CTR_PSX_MATCH_SECTION(".data.g_rwd") = {{0x80, 7, 0x5F}, {0x80, 7, 0x5F}, {0x80, 7, 0x5F}, {0x80, 7, 0x5F}};
+#define RACECONFIG_OPTIONS_LOADED sdata->boolHasLoadedOptions
 
-b16 boolHasLoadedOptions CTR_PSX_MATCH_SECTION(".sbss.boolHasLoadedOptions") = 0;
+// config.ini keeps the audio options; the memory card's copy is only the fallback until they are saved there.
+bool RaceConfig_ApplyAudioConfig(void)
+{
+	if (!g_config.audioSaved)
+	{
+		return false;
+	}
+
+	howl_VolumeSet(HOWL_VOLUME_TYPE_FX, (u8)g_config.audioFxVolume);
+	howl_VolumeSet(HOWL_VOLUME_TYPE_MUSIC, (u8)g_config.audioMusicVolume);
+	howl_VolumeSet(HOWL_VOLUME_TYPE_VOICE, (u8)g_config.audioVoiceVolume);
+	howl_ModeSet(g_config.audioStereo);
+
+	return true;
+}
+
+void RaceConfig_StoreAudioConfig(void)
+{
+	g_config.audioFxVolume = howl_VolumeGet(HOWL_VOLUME_TYPE_FX) & CONFIG_AUDIO_VOLUME_MAX;
+	g_config.audioMusicVolume = howl_VolumeGet(HOWL_VOLUME_TYPE_MUSIC) & CONFIG_AUDIO_VOLUME_MAX;
+	g_config.audioVoiceVolume = howl_VolumeGet(HOWL_VOLUME_TYPE_VOICE) & CONFIG_AUDIO_VOLUME_MAX;
+	g_config.audioStereo = howl_ModeGet() != 0;
+	g_config.audioSaved = true;
+}
 
 void RaceConfig_LoadGameOptions(void)
 {
-	struct GameSave *save;
-	s16 i;
+	struct GameSave *save = &GAME_SAVE;
 
-	if (boolHasLoadedOptions != 0)
+	if (RACECONFIG_OPTIONS_LOADED != 0)
 	{
 		return;
 	}
 
-	boolHasLoadedOptions = 1;
-	i = 0;
-	save = &gameSave;
+	RACECONFIG_OPTIONS_LOADED = 1;
 
-	for (; i < GAME_OPTIONS_VOLUME_COUNT; i++)
+	if (RaceConfig_ApplyAudioConfig())
 	{
-		// NOTE(aalhendi): Index-first addition preserves the retail address operands.
-		howl_VolumeSet(i, (u8) * (i + save->options.volumes));
-		// Retail refreshes the wheel settings after each volume channel.
-		memcpy(&g_rwd[0], &save->options.rwd[0], sizeof(g_rwd));
+		return;
 	}
 
-	GAME_TRACKER->gameMode1 |= gameSave.options.gameMode1_vibrationFlags & GAME_MODE_VIBRATION_MASK;
-	howl_ModeSet((u8)gameSave.options.audioMode & 1);
-}
-
-void RaceConfig_SaveGameOptions(void)
-{
-	s16 i = 0;
-	struct GameSave *save = &gameSave;
-
-	for (; i < GAME_OPTIONS_VOLUME_COUNT; i++)
+	// Without audio in config.ini the card's values apply and are adopted, so the file never receives the defaults.
+	for (s16 i = 0; i < GAME_OPTIONS_VOLUME_COUNT; i++)
 	{
-		*(i + save->options.volumes) = howl_VolumeGet(i) & 0xff;
+		howl_VolumeSet(i, (u8)save->options.volumes[i]);
 	}
 
-	memcpy(&gameSave.options.rwd[0], &g_rwd[0], sizeof(g_rwd));
-	gameSave.options.gameMode1_vibrationFlags = GAME_TRACKER->gameMode1 & GAME_MODE_VIBRATION_MASK;
-	gameSave.options.audioMode = (u8)howl_ModeGet() != 0;
+	howl_ModeSet((u8)save->options.audioMode & 1);
+	RaceConfig_StoreAudioConfig();
 }

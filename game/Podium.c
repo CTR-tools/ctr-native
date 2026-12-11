@@ -1,71 +1,98 @@
 #include <common.h>
+#include <game/Podium.h>
+#include <game/custom-characters/character_podium.h>
 
-enum PodiumConstants
+bool Podium_RankCelebrates(const struct GameTracker *gGT, int rank)
 {
-	PODIUM_DRIVER_COUNT = 8,
-	PODIUM_RANK_FIRST = 0,
-	PODIUM_RANK_SECOND = 1,
-	PODIUM_RANK_THIRD = 2,
-};
+	return rank == PODIUM_RANK_FIRST || (rank == PODIUM_RANK_SECOND && gGT->podium_secondPlaceCelebrates);
+}
 
+int Podium_RankModelID(const struct GameTracker *gGT, int rank)
+{
+	return rank >= 0 && rank < PODIUM_RANK_COUNT ? (&gGT->podium_modelIndex_First)[rank] : 0;
+}
+
+struct Model *Podium_RankModel(int rank)
+{
+	return rank >= 0 && rank < PODIUM_RANK_COUNT ? (&data.podiumModel_firstPlace)[rank] : NULL;
+}
 
 void Podium_InitModels(struct GameTracker *gGT)
 {
-	s32 i;
-	struct Driver *driver;
-	struct Driver **drivers;
-
 	gGT->podium_modelIndex_First = 0;
 	gGT->podium_modelIndex_Second = 0;
 	gGT->podium_modelIndex_Third = 0;
 	gGT->podium_modelIndex_tawna = STATIC_TAWNA1;
+	CustomCharacter_ClearPodium();
 
-	for (i = 0, drivers = gGT->drivers; i < PODIUM_DRIVER_COUNT; i++, drivers++)
+	// This is the last point where the finishing order is still readable: by the time
+	// the podium overlay runs the racers have been replaced by the hub's single player.
+	gGT->podium_secondPlaceCelebrates = MainGameEnd_PodiumSharesWin(gGT);
+
+	for (int i = 0; i < (int)len(gGT->drivers); i++)
 	{
-		driver = *drivers;
-		if (driver != 0)
+		struct Driver *driver = gGT->drivers[i];
+
+		if (driver == NULL)
 		{
-			// NOTE(aalhendi): Each rank writes a named byte field, not an element of a C array.
-			switch (driver->driverRank)
+			continue;
+		}
+
+		s16 rank = driver->driverRank;
+
+		switch (rank)
+		{
+		case PODIUM_RANK_FIRST:
+		case PODIUM_RANK_SECOND:
+		case PODIUM_RANK_THIRD:
+		{
+			u8 characterID = data.characterIDs[driver->driverID];
+			u8 modelIndex = characterID + STATIC_CRASHDANCE;
+			switch (rank)
 			{
 			case PODIUM_RANK_FIRST:
-			{
-				gGT->podium_modelIndex_First = (u8)g_characterIDs[driver->driverID] + STATIC_CRASHDANCE;
-				// NOTE(aalhendi): Select Tawna from the stored model byte; unlisted winners keep the current selection.
-				switch (gGT->podium_modelIndex_First)
-				{
-				case STATIC_CRASHDANCE + CRASH_BANDICOOT:
-				case STATIC_CRASHDANCE + COCO_BANDICOOT:
-				{
-					gGT->podium_modelIndex_tawna = STATIC_TAWNA2;
-					break;
-				}
-				case STATIC_CRASHDANCE + POLAR:
-				case STATIC_CRASHDANCE + PURA:
-				{
-					gGT->podium_modelIndex_tawna = STATIC_TAWNA3;
-					break;
-				}
-				case STATIC_CRASHDANCE + NEO_CORTEX:
-				case STATIC_CRASHDANCE + N_GIN:
-				{
-					gGT->podium_modelIndex_tawna = STATIC_TAWNA4;
-					break;
-				}
-				}
+				gGT->podium_modelIndex_First = modelIndex;
 				break;
-			}
 			case PODIUM_RANK_SECOND:
-			{
-				gGT->podium_modelIndex_Second = (u8)g_characterIDs[driver->driverID] + STATIC_CRASHDANCE;
+				gGT->podium_modelIndex_Second = modelIndex;
 				break;
-			}
 			case PODIUM_RANK_THIRD:
-			{
-				gGT->podium_modelIndex_Third = (u8)g_characterIDs[driver->driverID] + STATIC_CRASHDANCE;
+				gGT->podium_modelIndex_Third = modelIndex;
 				break;
 			}
+			CustomCharacter_CapturePodium(rank, driver->driverID);
+
+			if (rank != PODIUM_RANK_FIRST)
+			{
+				break;
 			}
+
+			switch (characterID)
+			{
+			case CRASH_BANDICOOT:
+			case COCO_BANDICOOT:
+				gGT->podium_modelIndex_tawna = STATIC_TAWNA2;
+				break;
+
+			case POLAR:
+			case PURA:
+				gGT->podium_modelIndex_tawna = STATIC_TAWNA3;
+				break;
+
+			case NEO_CORTEX:
+			case N_GIN:
+				gGT->podium_modelIndex_tawna = STATIC_TAWNA4;
+				break;
+
+			default:
+				gGT->podium_modelIndex_tawna = STATIC_TAWNA1;
+				break;
+			}
+			break;
+		}
+
+		default:
+			break;
 		}
 	}
 }

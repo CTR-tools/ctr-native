@@ -14,7 +14,6 @@ enum PlantAnim
 	PlantAnim_Spit
 };
 
-extern struct BoundingBox plantBounds;
 
 extern struct ParticleEmitter emSet_PlantTires[8];
 
@@ -126,10 +125,8 @@ void RB_Plant_ThTick_Eat(struct Thread *t)
 			}
 		}
 		ThTick_FastRET(t);
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): Native ticks return as callbacks; retail yields through FastRET.
 		return;
-#endif
 	} while (1);
 }
 
@@ -146,7 +143,7 @@ void RB_Plant_ThTick_Grab(struct Thread *t)
 	plantInst = t->inst;
 	hitbox.query.inst = plantInst;
 	hitbox.query.thread = t;
-	hitbox.query.bbox = plantBounds;
+	hitbox.query.bbox = D231.plantBounds;
 	hitbox.collision.other = t;
 	hitbox.collision.sps = NULL;
 
@@ -187,10 +184,8 @@ void RB_Plant_ThTick_Grab(struct Thread *t)
 			}
 		}
 		ThTick_FastRET(t);
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): Native ticks return as callbacks; retail yields through FastRET.
 		return;
-#endif
 	} while (1);
 }
 
@@ -212,10 +207,8 @@ void RB_Plant_ThTick_Transition_HungryToRest(struct Thread *t)
 			ThTick_SetAndExec(t, RB_Plant_ThTick_Rest);
 		}
 		ThTick_FastRET(t);
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): Native ticks return as callbacks; retail yields through FastRET.
 		return;
-#endif
 	} while (1);
 }
 
@@ -231,8 +224,16 @@ void RB_Plant_ThTick_Hungry(struct Thread *t)
 	plantInst = t->inst;
 	hitbox.inst = plantInst;
 	hitbox.thread = t;
-	hitbox.bbox = plantBounds;
+	hitbox.bbox = D231.plantBounds;
 
+	if (Chaos_IsFrozenWorldThread(t))
+	{
+		if (plantInst->animIndex != PlantAnim_Hungry)
+		{
+			return;
+		}
+		goto checkCollision;
+	}
 	do
 	{
 		if (plantInst->animIndex != PlantAnim_Hungry)
@@ -255,6 +256,7 @@ void RB_Plant_ThTick_Hungry(struct Thread *t)
 			}
 		}
 
+	checkCollision:
 		hitbox.bucket = GAME_TRACKER->threadBuckets[PLAYER].thread;
 		hitInst = LinkedCollide_Hitbox_Desc(&hitbox);
 		if (hitInst != NULL)
@@ -288,10 +290,8 @@ void RB_Plant_ThTick_Hungry(struct Thread *t)
 		}
 	yield:
 		ThTick_FastRET(t);
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): Native ticks return as callbacks; retail yields through FastRET.
 		return;
-#endif
 	} while (1);
 }
 
@@ -346,10 +346,8 @@ void RB_Plant_ThTick_Rest(struct Thread *t)
 		}
 	yield:
 		ThTick_FastRET(t);
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): Native ticks return as callbacks; retail yields through FastRET.
 		return;
-#endif
 	} while (1);
 }
 
@@ -385,12 +383,12 @@ void RB_Plant_LInB(struct Instance *inst)
 	inst->animFrame = 0;
 	inst->animIndex = PlantAnim_Rest;
 
-	plantBounds.max.x = 0x40;
-	plantBounds.min.x = -0x40;
-	plantBounds.max.y = 0x80;
-	plantBounds.min.y = -0x40;
-	plantBounds.max.z = 0x1e0;
-	plantBounds.min.z = 0;
+	D231.plantBounds.max.x = 0x40;
+	D231.plantBounds.min.x = -0x40;
+	D231.plantBounds.max.y = 0x80;
+	D231.plantBounds.min.y = -0x40;
+	D231.plantBounds.max.z = 0x1e0;
+	D231.plantBounds.min.z = 0;
 
 	if (GAME_TRACKER->level1->ptrSpawnType1->count > 0)
 	{
@@ -558,5 +556,3 @@ struct ParticleEmitter emSet_PlantTires[8] = {{.flags = 1,
 
                                               // null terminator
                                               {0}};
-
-struct BoundingBox plantBounds = {0};

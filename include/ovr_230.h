@@ -40,6 +40,7 @@ enum
 	MM_EXIT_ROUTE_HIGH_SCORE = 3,
 	MM_EXIT_ROUTE_DEMO = 4,
 	MM_EXIT_ROUTE_SCRAPBOOK = 5,
+	MM_EXIT_ROUTE_QUICK_RACE = 6,
 };
 typedef s32 MainMenuExitRoute;
 
@@ -91,7 +92,7 @@ enum MainMenuCheatConstants
 	MM_CHEAT_SUCCESS_SFX = 0x67,
 	MM_CHEAT_BUTTON_HISTORY_COUNT = 10,
 
-	MM_CHEAT_COUNT = 0x16,
+	MM_CHEAT_COUNT = 0x17,
 };
 
 enum CharacterSelectDirection
@@ -111,20 +112,25 @@ enum CharacterSelectUnlockRequirement
 
 enum MainMenuFlowConstants
 {
-	MM_TRANSITION_SWISH_SFX = 0x65,
 	MM_TRANSITION_SWISH_FRAME = 4,
 	MM_DEFAULT_LAP_COUNT = 3,
 	MM_ONE_LAP_CHEAT_COUNT = 1,
 	MM_MENU_RESET_DONE_FRAMES = 0xf,
 	MM_PLAYER_1P2P_SELECTABLE_ROWS = 2,
+	MM_PLAYER_1P2P3P4P_SELECTABLE_ROWS = 4,
 	MM_PLAYER_2P3P4P_SELECTABLE_ROWS = 3,
 	MM_RACE_TYPE_SELECTABLE_ROWS = 2,
 	MM_ADV_NEW_LOAD_ROUTE_COUNT = 2,
 	MM_DIFFICULTY_COUNT = 3,
+	MM_EXTRA_DIFFICULTY_COUNT = 5,
 	MM_CUP_TRACK_COUNT = 4,
 	MM_TITLE_TM_X = 0x10e,
 	MM_TITLE_TM_Y = 0x9c,
 	MM_TITLE_TM_OT_INDEX = 3,
+	MM_TITLE_RING_CENTER_X_4_3 = 160,
+	MM_TITLE_EXPANDED_Y = 177,
+	MM_TITLE_VERSION_X = 4,
+	MM_TITLE_VERSION_Y = 208,
 
 	MM_MENU_RESET_COUNT = 9,
 };
@@ -135,7 +141,6 @@ enum MainMenuCupSelectConstants
 	MM_CUP_SELECT_INITIAL_TRANSITION_FRAMES = 0xc,
 	MM_CUP_SELECT_LERP_FRAMES = 8,
 	MM_CUP_SELECT_TRANSITION_OUT_DONE_FRAME = 12,
-	MM_CUP_SELECT_DRIVER_SLOT_COUNT = 8,
 	MM_CUP_SELECT_TITLE_META_INDEX = 4,
 	MM_CUP_SELECT_TITLE_X_OFFSET = 0x100,
 	MM_CUP_SELECT_TITLE_Y_OFFSET = 0x10,
@@ -221,7 +226,6 @@ enum MMVideoConstants
 	MM_VIDEO_GPU_IDLE_TIMEOUT = 10000,
 };
 
-#define MM_VIDEO_STREAM_END_FRAME_NONE 0xffffffffu
 
 
 enum MainMenuTrackUnlockRequirement
@@ -247,7 +251,7 @@ struct MainMenu_LevelRow
 
 	// MM_TRACK_UNLOCK_ALWAYS for unlock by default,
 	// otherwise has a flag for what is needed.
-	// MM_TRACK_UNLOCK_1P_ONLY means only show in 1P mode (Oxide Station).
+	// Retail marks Oxide Station as 1P-only; native can lift this restriction.
 	s16 unlock;
 
 
@@ -261,6 +265,8 @@ struct MainMenu_LevelRow
 	// Complete 0x10-byte structure
 };
 
+#include <game/230/character-select/character_grid_types.h>
+
 struct CharacterSelectMeta
 {
 	// 0x0
@@ -268,8 +274,8 @@ struct CharacterSelectMeta
 	s16 posY;
 
 	// 0x4
-	// up, down, left, right
-	u8 nextIconByDirection[CHARACTER_SELECT_DIRECTION_COUNT];
+	// Preserve the stride used by the menu's packed metadata access.
+	u32 reserved;
 
 	// 0x8
 	s16 characterID;
@@ -572,6 +578,488 @@ CTR_STATIC_ASSERT(offsetof(struct MainMenuCheatCode, buttons) == 0x4);
 CTR_STATIC_ASSERT(offsetof(struct MainMenuCheatCode, handler) == 0x2c);
 
 // 800ab9f0
+struct OverlayRDATA_230
+{
+	// (tag given by compiler, meaningless to game)
+	// do not compile this "tag" in the struct when we're actually building the overlay
+	s32 overlayTag;
+
+	// 800ab9f4
+	u32 jmpPtrs_Title_MenuUpdate[6];
+
+	// 800aba0c
+	// "title"
+	char s_title[8];
+
+	// 800aba14
+	// 0,1,2,3,4,5,6,7
+	u32 packedDefaultCharacterIDWords[2];
+
+	// strings for the player numbers in the character select screen
+	//
+
+	// "4"
+	char s_4[4];
+	// "3"
+	char s_3[4];
+	// "2"
+	char s_2[4];
+	// "1"
+	char s_1[4];
+
+	// 800aba2c
+	u32 jmpPtrs_Characters_MenuProc[6];
+
+	// 800aba44
+	char s_loaded_ghost_data[0x18];
+
+	// 800aba6c
+	u32 jmpPtrs_Battle_MenuProc[11];
+
+	// 800aba88
+	// " test.str 1"
+	char s_teststr1[12];
+
+	// 800aba94
+	u32 jmpPtrs_Scrapbook_PlayMovie[5];
+};
+
+// 800b44e4
+enum
+{
+	CHARACTER_SELECT_RETAIL_SLOT_COUNT = 16,
+	CHARACTER_SELECT_EXTRA_SLOT_CAPACITY = 8,
+	CHARACTER_SELECT_RETAIL_TRANSITION_COUNT = 22,
+};
+
+struct OverlayDATA_230
+{
+	// =========== Main Menu CONST =============
+
+	struct MenuRow rowsMainMenuBasic[9];
+	char padding800b450E[2];
+
+	struct MenuRow rowsMainMenuWithScrapbook[10];
+	struct MenuRow rowsQuitConfirm[3];
+	struct RectMenu menuQuitConfirm;
+
+	// 800b4540
+	struct RectMenu menuMainMenu;
+
+	// 800b456c
+	struct MenuRow rowsPlayers1P2P[MM_PLAYER_1P2P_SELECTABLE_ROWS + 1];
+	struct MenuRow rowsPlayers1P2P3P4P[MM_PLAYER_1P2P3P4P_SELECTABLE_ROWS + 1];
+
+	// ????
+	char padding800b4cf2[2];
+
+	// 800b4580
+	struct RectMenu menuPlayers1P2P;
+
+	// 800b45ac
+	struct MenuRow rowsPlayers2P3P4P[MM_PLAYER_2P3P4P_SELECTABLE_ROWS + 1];
+
+	// 800b45c4
+	struct RectMenu menuPlayers2P3P4P;
+
+	// 800b45f0
+	struct MenuRow rowsDifficulty[MM_EXTRA_DIFFICULTY_COUNT + 1];
+
+	// 800b4608
+	struct RectMenu menuDifficulty;
+
+	// 800b4634
+	struct MenuRow rowsRaceType[3];
+
+	char padding800b4dba[2];
+
+	// 800b4648
+	struct RectMenu menuRaceType;
+
+	// 800b4674
+	struct MenuRow rowsAdventure[3];
+
+	// ???
+	char padding800b4dfa[2];
+
+	// 800b4688
+	struct RectMenu menuAdventure;
+
+
+	// 800b46b4
+	struct RectMenu menuCharacterSelect;
+
+	// 800b46e0
+	struct RectMenu menuTrackSelect;
+
+	// 800b470c
+	struct MenuRow rowsCupSelect[5];
+
+	// ????
+	char padding800b4f02[2];
+
+	// 800b472c
+	struct RectMenu menuCupSelect;
+
+	// 800b4758
+	struct RectMenu menuBattleWeapons;
+
+	// 800b4784
+	struct RectMenu menuHighScores;
+
+	// 800b47b0
+	struct RectMenu menuScrapbook;
+
+	// 800b47dc
+	// array of menu pointers
+	struct RectMenu *arrayMenuPtrs[MM_MENU_RESET_COUNT];
+
+
+	// 800B4800
+	struct TitleInstanceMeta titleInstances[TITLE_INSTANCE_COUNT];
+
+	// 800B4830
+	SVec3 titleCameraPos;
+	s16 _pad_titleCameraPos;
+	SVec3 titleCameraRot;
+	s16 _pad_titleCameraRot;
+
+	// 800B4840
+	// random stuff related to the title animation,
+	// come up with better names later
+
+	// Full block is 0x84 bytes
+
+	// 800B4840
+	struct TitleTransitionLayout titleTransition;
+
+
+	// 800b48c4
+	struct TitleSoundCue titleSounds[8];
+
+	// 800b48e4
+	struct MainMenuCheatCode cheats[MM_CHEAT_COUNT];
+
+	// 800B4D04
+	u32 cheatButtonHistory[MM_CHEAT_BUTTON_HISTORY_COUNT];
+
+	// 800B4D2C
+	struct CupDifficultyTables cupDifficulty;
+
+	// ============= Character Select CONST ================
+
+	// 800B4D44
+	SVec2 characterSelectWindowPos[0xD];
+
+	// pointer
+	// 800b4d78
+	SVec2 *characterSelectWindowPosByLayout[6];
+
+	// 800B4D90
+	struct CharacterSelectLayoutTables characterSelectLayout;
+
+	// Native matrix layouts and their derived per-entry draw data.
+	struct CharacterGrid characterSelectGrids[4];
+
+	struct CharacterSelectMeta characterSelectEntries[CHARACTER_SELECT_RETAIL_SLOT_COUNT + CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
+
+	// 24 roster entries + title + 4 kart screens + one terminator.
+
+	// 800b50D4
+	// 1P/2P mode
+	struct TransitionMeta characterSelectTransition1P2P[CHARACTER_SELECT_RETAIL_TRANSITION_COUNT + CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
+
+	// 0x2 byte padding
+	s16 padding800b51A6;
+
+	// 3P mode
+	// 800b51A8
+	struct TransitionMeta characterSelectTransition3P[CHARACTER_SELECT_RETAIL_TRANSITION_COUNT + CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
+
+	// 0x2 byte padding
+	s16 padding800B527A;
+
+	// 4P mode
+	// 800b527c
+	struct TransitionMeta characterSelectTransition4P[CHARACTER_SELECT_RETAIL_TRANSITION_COUNT + CHARACTER_SELECT_EXTRA_SLOT_CAPACITY];
+
+	// 0x2 byte padding
+	s16 padding800B534E;
+
+	// 800B5350
+	struct TransitionMeta *characterSelectTransitionByPlayerCount[4];
+
+	// 800B5360
+	struct CharacterSelectDriverModelConfig characterSelectDriverModel;
+
+	// 800b5374
+	// points to s_1, s_2, s_3, s_4
+	char *playerNumberStrings[4];
+
+	// 800b5384
+
+	// 800b5388
+
+	// 800b538c
+	Color characterSelect_Outline;
+
+	// 800b5390
+	Color characterSelect_NeutralColor;
+
+	// 800b5394
+	Color characterSelect_ChosenColor;
+
+	// 800b5398
+	char characterSelect_BlueRectColors[0x18];
+	// u32 characterSelect_BlueRectColors[6];
+
+	// =========== Track Select CONST ============
+
+	// 800b53b0
+	struct MainMenu_LevelRow arcadeTracks[0x12];
+
+	// 800b54d0
+	struct MainMenu_LevelRow battleTracks[0x7];
+
+	// 800b5540
+	union
+	{
+		struct TransitionMeta transitionMeta_trackSel[5];
+		struct
+		{
+			struct TransitionMeta trackSelect_rowListTransition;
+			struct TransitionMeta trackSelect_previewTransition;
+			struct TransitionMeta trackSelect_lapMenuTransition;
+			struct TransitionMeta trackSelect_titleTransition;
+			struct TransitionMeta trackSelect_transitionEnd;
+		} named;
+	} trackTransitions;
+	s16 padding_800B5572;
+
+	// 800b5574
+	struct LapCountMenuRow lapCountByRow[4];
+
+	// 800b557c
+	struct MenuRow rowsLapSel[4];
+
+	// 800B5594
+	struct RectMenu menuLapSel;
+
+	// 800B55C0
+	Color videoCol;
+
+	// 800B55C4
+	struct TimeTrialStarTables timeTrialStars;
+
+
+	// 800b55cc
+	struct TrackSelectMapOffset drawMapOffset[6];
+
+	// ============== Cup Select ==================
+
+	// 800b55f0
+	struct TransitionMeta transitionMeta_cupSel[0x6];
+
+	// 800b562c
+	struct CupSelectStarTables cupSelectStars;
+
+	// 800b563c
+	Color cupSel_Color;
+
+	// ============= Battle CONST ================
+
+	// 800b5640
+	struct TransitionMeta transitionMeta_battle[0xB];
+
+	// 2 byte padding
+	s16 padding800b56ae;
+
+	// 800b56b0
+	struct MenuRow rowsBattleType[4];
+
+	// 800b56c8
+	struct RectMenu menuBattleType;
+
+	// 800b56f4
+	struct MenuRow rowsBattleLengthLifeTime[4];
+
+	// 800b570c
+	struct RectMenu menuBattleLengthLifeTime;
+
+	// 800b5738
+	struct MenuRow rowsBattleLengthTimeTime[4];
+
+	// 800b5750
+	struct RectMenu menuBattleLengthTimeTime;
+
+	// 800b577c
+	struct MenuRow rowsBattleLengthPoints[4];
+
+	// 800b5794
+	struct RectMenu menuBattleLengthPoints;
+
+	// 800b57c0
+	struct MenuRow rowsBattleLengthLifeLife[4];
+
+	// 800b57d8
+	struct RectMenu menuBattleLengthLifeLife;
+
+	// 800b5804
+	struct MenuRow rowsBattleStartGame[2];
+
+	// 800b5810
+	struct RectMenu menuBattleStartGame;
+
+	// 800b583c
+	struct RectMenu *battleMenuArray[5];
+
+	// 800b5850
+	struct BattleWeaponMenuItem battleWeaponItems[11];
+
+	// 800b58a8
+	struct BattleSetupTables battleSetupTables;
+
+	// 800b58c4
+	Color battleWeaponEnabledColor;
+	Color battleWeaponDisabledColor;
+	Color battleWeaponPanelColor;
+
+	// ================ High Score CONST ==================
+
+	// 800b58d0
+	struct TransitionMeta transitionMeta_HighScores[0xC];
+
+	// 800b5948
+	struct HighScoreGhostStarTables highScoreGhostStars;
+
+	// 800b5950
+	Color highscore_iconColor;
+
+	// 800b5954
+	struct MenuRow rowsHighScore[4];
+
+	// 800b596c
+	struct RectMenu menuHighScore;
+
+	// 800B5998
+	struct HighScoreSelectionState highScoreSelection;
+
+
+	// 800b59a0
+	struct Title *titleObj;
+
+	// ============== Track Select DYN ====================
+
+	// 800b59a4
+	struct TrackSelectRuntimeState trackSelect;
+
+	// ============== Cup Select DYN ========================
+
+	// 800b59bc
+	struct MenuExitTransitionState cupSelectTransition;
+
+	// ============== Battle DYN ==========================
+
+	// 800b59c2
+	struct MenuExitTransitionState battleTransition;
+
+	// =============== High Score DYN ===================
+
+	// 800b59c8
+	struct HighScoreTransitionState highScoreTransition;
+
+	// =============== Scrapbook ===================
+
+	// 800b59d8
+	ScrapbookState scrapbookState;
+
+	// ============= Character Select DYN ====================
+
+	// 800b59dc
+	s16 characterSelectWindowHeight;
+	s16 pad_afterCharacterSelectWindowHeight;
+
+	// 800b59e0
+	MainMenuExitRoute desiredMenuIndex;
+
+	// 800b59e4
+	s16 characterSelectExitsForward;
+	s16 pad_afterCharacterSelectExitsForward;
+
+	// 800b59e8
+	struct CharacterSelectPlayerState characterSelectPlayerState;
+
+	// 800b5a08
+	enum TransitionState characterSelectTransitionState;
+
+	// 800b5a0c
+	SVec2 *activeCharacterSelectWindowPos;
+
+	// 800b5a10
+	s32 characterSelectLayoutIndex;
+
+	// 800b5a14
+	s32 titleIntroFrame;
+
+	// 800b5a18
+	struct CharacterSelectMeta *activeCharacterSelectMeta;
+
+	// 800b5a1c
+	enum TitleMenuState titleMenuState;
+
+	// 800b5a20
+	// 0 = transitioning in, 1 = in focus/still, 2 = transitioning out
+	enum TransitionState characterSelectMenuState;
+
+	// 800b5a24
+	s16 characterSelectModelMoveTimer[4];
+
+
+	// 800b5a2c
+	b32 characterSelectRosterExpanded;
+
+	// 800b5a30
+	u16 characterSelectWindowWidth;
+	u16 padding800b5a32;
+
+	// 800b5a34
+	struct TitleCameraPathFrame *titleIntroCameraPath;
+
+	// 800b5a38
+	s16 characterSelectNameTextY;
+	u16 padding800b5a3a;
+
+	// 800b5a3c
+	struct TransitionMeta *characterSelectTransitionMeta;
+
+	// 800b5a40
+	s32 titleMenuTransitionFrame;
+
+	// 800b5a44
+	s32 characterSelectTransitionFrame;
+
+	// ================= Video RDATA ===========================
+
+	// 800b5a48
+	char s_SliceBuf[0xC];
+	char s_VlcBuf[8];
+	char s_RingBuf[8];
+
+	// 800b5a64 MM_Video_DecDCToutCallbackFunc
+
+	// ================= Chaos ===========================
+
+	struct MenuRow rowsChaosPrompt[3]; // Chaos, Regular, NULL
+	struct RectMenu menuChaosPrompt;
+
+	// Native selection cursors and preview slots, separate from retail base IDs.
+	struct CharacterGridPosition nativeCharacterCursor[4];
+	s16 nativeCharacterSlotCount;
+	s16 nativeCharacterPreviewCurrent[4];
+	s16 nativeCharacterPreviewDesired[4];
+};
+
+// starts at 800b67ac
 struct OVR_230_VideoBSS
 {
 	s32 loopStartBackloc;
@@ -678,124 +1166,20 @@ CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, unused_0x38) == 0x38);
 CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, ringSectorCount) == 0x40);
 CTR_STATIC_ASSERT(offsetof(struct OVR_230_VideoBSS, dctOutputDone) == 0x44);
 
-extern const u32 mm_defaultCharacterIDWords[2];
-extern char mm_playerNum4[4];
-extern char mm_playerNum3[4];
-extern char mm_playerNum2[4];
-extern char mm_playerNum1[4];
-extern struct MenuRow mm_rowsMainWithScrapbook[8];
-extern struct RectMenu mm_menuMain;
-extern struct MenuRow mm_rowsPlayers1P2P[MM_PLAYER_1P2P_SELECTABLE_ROWS + 1];
-extern struct RectMenu mm_menuPlayers1P2P;
-extern struct MenuRow mm_rowsPlayers2P3P4P[MM_PLAYER_2P3P4P_SELECTABLE_ROWS + 1];
-extern struct RectMenu mm_menuPlayers2P3P4P;
-extern struct MenuRow mm_rowsDifficulty[4];
-extern struct RectMenu mm_menuDifficulty;
-extern struct RectMenu mm_menuRaceType;
-extern struct RectMenu mm_menuAdventure;
-extern struct RectMenu mm_menuCharacterSelect;
-extern struct RectMenu mm_menuTrackSelect;
-extern struct RectMenu mm_menuCupSelect;
-extern struct RectMenu mm_menuBattleWeapons;
-extern struct RectMenu mm_menuHighScores;
-extern struct RectMenu mm_menuScrapbook;
-extern SVec3 mm_titleCameraPos;
-extern s32 mm_titleTransitionDuration;
-extern struct TransitionMeta mm_titleTransitions[TITLE_TRANSITION_COUNT];
-extern u32 mm_cheatButtonHistory[MM_CHEAT_BUTTON_HISTORY_COUNT];
-extern s16 mm_cupDifficultyStringIndex[4];
-extern s16 mm_characterMenuID[0x10];
-extern struct TransitionMeta mm_characterSelectTransition1P2P[0x15];
-extern struct TransitionMeta mm_characterSelectTransition3P[0x15];
-extern struct TransitionMeta mm_characterSelectTransition4P[0x15];
-extern SVec3 mm_characterSelectDriverPos;
-extern SVec3 mm_characterSelectDriverRot;
-extern u8 mm_characterSelectFallback1[CHARACTER_SELECT_DIRECTION_COUNT];
-extern u8 mm_characterSelectFallback2[CHARACTER_SELECT_DIRECTION_COUNT];
-extern struct MainMenu_LevelRow mm_arcadeTracks[0x12];
-extern struct TransitionMeta mm_trackTransitions[5];
-extern struct RectMenu mm_menuLapSelect;
-extern Color mm_videoColor;
-extern u16 mm_timeTrialStarFlags[2];
-extern struct TrackSelectMapOffset mm_trackDrawMapOffset[6];
-extern struct TransitionMeta mm_cupTransitions[6];
-extern u16 mm_cupStarColors[4];
-extern s16 mm_cupStarWinBits[4];
-extern Color mm_cupColor;
-extern struct TransitionMeta mm_battleTransitions[11];
-extern struct RectMenu mm_menuBattleType;
-extern struct RectMenu mm_menuBattleLengthLifeTime;
-extern struct RectMenu mm_menuBattleLengthTimeTime;
-extern struct RectMenu mm_menuBattleLengthPoints;
-extern struct RectMenu mm_menuBattleLengthLifeLife;
-extern struct RectMenu mm_menuBattleStartGame;
-extern struct BattleWeaponMenuItem mm_battleWeaponItems[11];
-extern struct TransitionMeta mm_highScoreTransitions[0xC];
-extern u16 mm_highScoreGhostStarColors[2];
-extern u16 mm_highScoreGhostStarFlags[2];
-extern Color mm_highScoreIconColor;
-extern struct RectMenu mm_highScoreMenu;
-extern s16 mm_highScoreTargetTrack;
-extern s16 mm_highScoreTargetRow;
-extern s16 mm_highScoreCurrentTrack;
-extern s16 mm_highScoreCurrentRow;
-extern struct Title *mm_titleObject;
-extern s32 mm_trackChangeFrames;
-extern s16 mm_trackCurrentTrack;
-extern s16 mm_trackChangeDirection;
-extern s16 mm_trackLapBoxOpen;
-extern s16 mm_trackTransitionState;
-extern s16 mm_trackTransitionStartAfterExit;
-extern s16 mm_trackTransitionFrame;
-extern s16 mm_trackVideoPreviewFrames;
-extern s16 mm_trackVideoMemAllocated;
-extern s16 mm_trackVideoStateCurr;
-extern s16 mm_trackVideoStatePrev;
-extern s16 mm_cupTransitionState;
-extern s16 mm_cupTransitionStartAfterExit;
-extern s16 mm_cupTransitionFrame;
-extern s16 mm_battleTransitionState;
-extern s16 mm_battleTransitionStartAfterExit;
-extern s16 mm_battleTransitionFrame;
-extern s16 mm_highScoreTransitionState;
-extern s16 mm_highScoreTransitionMainFrame;
-extern s16 mm_highScoreTransitionTrackFrame;
-extern s16 mm_highScoreTransitionRowFrame;
-extern s16 mm_highScoreActiveHorizontalMove;
-extern s16 mm_highScorePendingHorizontalMove;
-extern s16 mm_highScoreActiveVerticalMove;
-extern s16 mm_highScorePendingVerticalMove;
-extern ScrapbookState mm_scrapbookState;
-extern s16 mm_characterSelectWindowHeight;
-extern s16 mm_desiredMenuIndex;
-extern s16 mm_characterSelectExitsForward;
-extern s16 mm_characterSelectMoveDir[4];
-extern s16 mm_characterSelectDesiredIDs[4];
-extern s16 mm_characterSelectCurrentIDs[4];
-extern s16 mm_characterSelectAngle[4];
-extern s16 mm_characterSelectTransitionState;
-extern SVec2 *mm_activeCharacterSelectWindowPos;
-extern s16 mm_characterSelectLayoutIndex;
-extern u16 mm_titleIntroFrame;
-extern struct CharacterSelectMeta *mm_activeCharacterSelectMeta;
-extern s16 mm_titleMenuState;
-extern s16 mm_characterSelectMenuState;
-extern s16 mm_characterSelectMoveTimers[4];
-extern b16 mm_characterSelectRosterExpanded;
-extern u16 mm_characterSelectWindowWidth;
-extern struct TitleCameraPathFrame *mm_titleCameraPath;
-extern s16 mm_characterSelectNameTextY;
-extern struct TransitionMeta *mm_characterSelectTransitionMeta;
-extern s16 mm_titleMenuTransitionFrame;
-extern s16 mm_characterSelectTransitionFrame;
+extern struct OverlayRDATA_230 R230;
+extern struct OverlayDATA_230 D230;
 extern struct OVR_230_VideoBSS V230;
 
 
 CTR_STATIC_ASSERT(sizeof(struct MainMenu_LevelRow) == 0x10);
 CTR_STATIC_ASSERT(offsetof(struct MainMenu_LevelRow, previewVideoFileIndex) == 0x8);
 CTR_STATIC_ASSERT(offsetof(struct MainMenu_LevelRow, previewVideoFrameCount) == 0xc);
+CTR_STATIC_ASSERT(offsetof(struct OverlayRDATA_230, overlayTag) == 0x0);
+CTR_STATIC_ASSERT(offsetof(struct OverlayRDATA_230, s_title) == 0x1c);
+CTR_STATIC_ASSERT(offsetof(struct OverlayRDATA_230, packedDefaultCharacterIDWords) == 0x24);
+CTR_STATIC_ASSERT(sizeof(struct OverlayRDATA_230) == 0xb8);
 CTR_STATIC_ASSERT(sizeof(struct CharacterSelectMeta) == 0xC);
-CTR_STATIC_ASSERT(offsetof(struct CharacterSelectMeta, nextIconByDirection) == 0x4);
+CTR_STATIC_ASSERT(offsetof(struct CharacterSelectMeta, reserved) == 0x4);
 CTR_STATIC_ASSERT(offsetof(struct CharacterSelectMeta, characterID) == 0x8);
 CTR_STATIC_ASSERT(offsetof(struct CharacterSelectMeta, unlockFlags) == 0xa);
 CTR_STATIC_ASSERT(sizeof(struct CupDifficultyTables) == 0x18);
@@ -867,5 +1251,4 @@ CTR_STATIC_ASSERT(offsetof(struct TrackSelectRuntimeState, videoStatePrev) == 0x
 CTR_STATIC_ASSERT(sizeof(struct TransitionMeta) == 0xA);
 CTR_STATIC_ASSERT(sizeof(struct TitleMenuPositionLayout) == 0x1c);
 CTR_STATIC_ASSERT(sizeof(struct TitleTransitionLayout) == 0x84);
-
 #endif

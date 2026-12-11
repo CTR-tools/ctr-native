@@ -78,7 +78,7 @@ void AH_Garage_Open(struct ScratchpadStruct *sps, void *hitObject)
 	garage->direction = BOSS_GARAGE_DOOR_OPENING;
 
 	// enable access through a door (disable collision)
-	doorAccessFlags |= AH_GARAGE_ACCESS_FLAG;
+	GAME_DOOR_ACCESS_FLAGS |= AH_GARAGE_ACCESS_FLAG;
 }
 
 void AH_Garage_ThTick(struct Thread *t)
@@ -143,7 +143,7 @@ void AH_Garage_ThTick(struct Thread *t)
 			garage->cooldown = 0;
 
 			// Enable door collision
-			doorAccessFlags &= ~AH_GARAGE_ACCESS_FLAG;
+			GAME_DOOR_ACCESS_FLAGS &= ~AH_GARAGE_ACCESS_FLAG;
 		}
 		// If the door is between the top and bottom positions
 		else if (garage->garageTopInst != 0)
@@ -196,36 +196,39 @@ void AH_Garage_ThTick(struct Thread *t)
 	}
 checkRewards:
 
-{
-	s32 hubLevel = GAME_TRACKER->levelID;
-	i = 0;
-	if (hubLevel == GEM_STONE_VALLEY)
-	{
-		for (; i < AH_BOSS_KEY_COUNT; i++)
-		{
-			if (!CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
-			{
-				bossIsOpen = false;
-				break;
-			}
-		}
-	}
-	else
-	{
-		u32 *rewards = advProgress.rewards;
-		const s16 *tracks = advHubTrackIDs;
-		s32 byteOffset = (hubLevel - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
-		for (; i < AH_HUB_TRACK_COUNT; i++)
-		{
-			if (!CHECK_ADV_BIT(rewards, *(s16 *)(byteOffset + (u32)tracks) + ADV_REWARD_FIRST_TROPHY))
-			{
-				bossIsOpen = false;
-				break;
-			}
-			byteOffset += sizeof(s16);
-		}
-	}
+if (!g_config.unlockAllPortals) {
+  {
+    s32 hubLevel = GAME_TRACKER->levelID;
+    i = 0;
+    if (hubLevel == GEM_STONE_VALLEY)
+    {
+      for (; i < AH_BOSS_KEY_COUNT; i++)
+      {
+        if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
+        {
+          bossIsOpen = false;
+          break;
+        }
+      }
+    }
+    else
+    {
+      u32 *rewards = GAME_ADV_PROGRESS.rewards;
+      const s16 *tracks = AH_HUB_TRACK_IDS;
+      s32 byteOffset = (hubLevel - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
+      for (; i < AH_HUB_TRACK_COUNT; i++)
+      {
+        if (!CHECK_ADV_BIT(rewards, *(s16 *)(byteOffset + (u32)tracks) + ADV_REWARD_FIRST_TROPHY))
+        {
+          bossIsOpen = false;
+          break;
+        }
+        byteOffset += sizeof(s16);
+      }
+    }
+  }
 }
+
 
 	distX = drv_inst->matrix.t[0] - inst->instDef->pos.x;
 	distY = drv_inst->matrix.t[1] - inst->instDef->pos.y;
@@ -249,12 +252,12 @@ checkRewards:
 		s16 challengeBosses[5] = {AH_BOSS_CHARACTER_IDS};
 
 		// if aku is not giving a hint
-		if (AkuAkuHintState == 0)
+		if (AH_HINT_STATE == 0)
 		{
 			// draw string, lng_challenge
 			DecalFont_DrawLine(
 
-			    lngStrings[lng_challenge[challengeBosses[GAME_TRACKER->levelID - GEM_STONE_VALLEY]]],
+			    GAME_LANGUAGE_STRINGS[AH_BOSS_CHALLENGE_TEXT[challengeBosses[GAME_TRACKER->levelID - GEM_STONE_VALLEY]]],
 
 			    view->rect.x + (view->rect.w >> 1), ((view->rect.y + view->rect.h) - 0x1e), FONT_BIG, JUSTIFY_CENTER | ORANGE);
 		}
@@ -268,7 +271,7 @@ checkRewards:
 	if (GAME_TRACKER->levelID == GEM_STONE_VALLEY)
 	{
 		// if hint is not unlocked "need 4 keys for oxide"
-		if (!(advProgress.rewards[ADV_PROGRESS_WORD_STORY] & (1u << (ADV_REWARD_HINT_NEED_FOUR_KEYS_FOR_OXIDE & 31))))
+		if (!(AH_STORY_REWARDS & (1u << (ADV_REWARD_HINT_NEED_FOUR_KEYS_FOR_OXIDE & 31))))
 		{
 			// HintID: need four keys to race oxide
 			MainFrame_RequestMaskHint(ADV_MASK_HINT_ID_NEED_FOUR_KEYS_FOR_OXIDE, 0);
@@ -278,7 +281,7 @@ checkRewards:
 	else
 	{
 		//  if hint is not unlocked "to access this boss garage..."
-		if (!(advProgress.rewards[ADV_PROGRESS_WORD_STORY] & (1u << (ADV_REWARD_HINT_NEED_FOUR_TROPHIES_FOR_BOSS & 31))))
+		if (!(AH_STORY_REWARDS & (1u << (ADV_REWARD_HINT_NEED_FOUR_TROPHIES_FOR_BOSS & 31))))
 		{
 			// HintID: need four trophies to enter boss
 			MainFrame_RequestMaskHint(ADV_MASK_HINT_ID_NEED_FOUR_TROPHIES_FOR_BOSS, 0);
@@ -336,8 +339,8 @@ openGarage:
 	// If fade complete, start loading level
 	if (GAME_TRACKER->pushBuffer_UI.fadeFromBlack_currentValue == 0)
 	{
-		g_loadingRemBitsConfig0 |= ADVENTURE_ARENA;
-		g_loadingAddBitsConfig0 |= ADVENTURE_BOSS;
+		GAME_REMOVE_CONFIG_0 |= ADVENTURE_ARENA;
+		GAME_ADD_CONFIG_0 |= ADVENTURE_BOSS;
 
 		if ((GAME_TRACKER->levelID == GEM_STONE_VALLEY) && (GAME_TRACKER->currAdvProfile.numRelics == ADV_OXIDE_FINAL_RELIC_COUNT))
 		{
@@ -350,8 +353,8 @@ openGarage:
 			GAME_TRACKER->bossID = bosses[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
 		}
 
-		// Set the boss character (P2)
-		g_characterIDs[1] = metaDataLEV[raceLevels[GAME_TRACKER->levelID - GEM_STONE_VALLEY]].characterID_Boss;
+		// Set the boss character, in the driver slot past the players
+		GAME_CHARACTER_IDS[LOAD_AdventureBossDriverSlot()] = AH_LEVEL_METADATA[raceLevels[GAME_TRACKER->levelID - GEM_STONE_VALLEY]].characterID_Boss;
 
 		// NOTE(aalhendi): Retail reloads the destination after the callback.
 		RaceFlag_SetDrawOrder(1);
@@ -380,7 +383,7 @@ void AH_Garage_LInB(struct Instance *inst)
 	t = inst->thread = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct BossGarageDoor), NONE, SMALL, STATIC),
 
 	                                        AH_Garage_ThTick, // behavior
-	                                        "garage",         // debug name
+	                                        AH_GARAGE_NAME,   // debug name
 	                                        0                 // thread relative
 	);
 
@@ -401,7 +404,7 @@ void AH_Garage_LInB(struct Instance *inst)
 	{
 		// make a "garagetop" to make door appear to roll up
 
-		garageTop = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_GARAGETOP], "garagetop", t);
+		garageTop = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_GARAGETOP], AH_GARAGE_TOP_NAME, t);
 
 		garage->garageTopInst = garageTop;
 		garageTop->matrix = inst->matrix;
@@ -424,50 +427,52 @@ void AH_Garage_LInB(struct Instance *inst)
 		garage->garageTopInst = NULL;
 	}
 
-	levelID = GAME_TRACKER->levelID;
-	i = 0;
-	if (levelID == GEM_STONE_VALLEY)
-	{
-		// ripper roo boss key
-		// check all boss keys
-		for (; i < AH_BOSS_KEY_COUNT; i++)
-		{
-			if (!CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
-			{
-				bossIsOpen = false;
-				break;
-			}
-		}
-	}
+        if (!g_config.unlockAllPortals) {
+          levelID = GAME_TRACKER->levelID;
+          i = 0;
+          if (levelID == GEM_STONE_VALLEY)
+          {
+            // ripper roo boss key
+            // check all boss keys
+            for (; i < AH_BOSS_KEY_COUNT; i++)
+            {
+              if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
+              {
+                bossIsOpen = false;
+                break;
+              }
+            }
+          }
 
-	// if not gemstone valley
-	else
-	{
-		u32 *rewards = advProgress.rewards;
-		const s16 *tracks = advHubTrackIDs;
-		s32 trackOffset = (levelID - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
-		// NOTE(aalhendi): Both targets have 32-bit addresses. Keep the byte
-		// offset separate from the table base, as in retail's trophy traversal.
-		// check all tracks on hub
-		for (; i < AH_HUB_TRACK_COUNT; i++)
-		{
-			// if any trophy on this hub is not unlocked
-			if (!CHECK_ADV_BIT(rewards, *(s16 *)(trackOffset + (u32)tracks) + ADV_REWARD_FIRST_TROPHY))
-			{
-				// boss is not open
-				bossIsOpen = false;
-				break;
-			}
-			trackOffset += sizeof(s16);
-		}
-	}
+          // if not gemstone valley
+          else
+          {
+            u32 *rewards = GAME_ADV_PROGRESS.rewards;
+            const s16 *tracks = AH_HUB_TRACK_IDS;
+            s32 trackOffset = (levelID - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
+            // NOTE(aalhendi): Both targets have 32-bit addresses. Keep the byte
+            // offset separate from the table base, as in retail's trophy traversal.
+            // check all tracks on hub
+            for (; i < AH_HUB_TRACK_COUNT; i++)
+            {
+              // if any trophy on this hub is not unlocked
+              if (!CHECK_ADV_BIT(rewards, *(s16 *)(trackOffset + (u32)tracks) + ADV_REWARD_FIRST_TROPHY))
+              {
+                // boss is not open
+                bossIsOpen = false;
+                break;
+              }
+              trackOffset += sizeof(s16);
+            }
+          }
+        }
 
 	// if boss is open
 	if ((s16)bossIsOpen)
 	{
-		u32 *rewards = advProgress.rewards;
+		u32 *rewards = GAME_ADV_PROGRESS.rewards;
 		// check if boss was NOT beaten on this hub (levelID - 0x19)
-		bitIndex = BeatBossPrize[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
+		bitIndex = AH_BOSS_REWARDS[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
 		if (CHECK_ADV_BIT(rewards, (s16)bitIndex))
 		{
 			t->modelIndex = 2;

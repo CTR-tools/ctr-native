@@ -1,6 +1,12 @@
 #ifndef CTR_NATIVE_NAMESPACE_RECTMENU_H
 #define CTR_NATIVE_NAMESPACE_RECTMENU_H
 
+enum ConfigMenuContext
+{
+	CONFIG_MENU_MAIN,
+	CONFIG_MENU_PAUSE,
+};
+
 enum MenuFlags
 {
 	// menu's X position will be used to center it horizontally
@@ -71,6 +77,14 @@ enum RectMenuState
 	RECTMENU_STATE_INVISIBLE_CALLBACK = RECTMENU_STATE_CALLBACK | INVISIBLE,
 };
 
+enum MenuSfx
+{
+	MENU_SFX_MOVE = 0,
+	MENU_SFX_BACK = 1,
+	MENU_SFX_CONFIRM = 2,
+	MENU_SFX_LOCKED = 5,
+};
+
 enum MenuRowFlags
 {
 	RECTMENU_STRING_NONE = -1,
@@ -118,6 +132,12 @@ struct MenuRow
 
 	// 0x5
 	char rowOnPressRight;
+};
+
+struct FullScreenMenu_Scroll
+{
+	int offset; // first visible row
+	int visibleRows; // rows shown at once; 0 for the shared default
 };
 
 struct RectMenu
@@ -195,28 +215,66 @@ struct RectMenu
 	// End of 0x2c-byte struct
 };
 
+enum NewLoadStep
+{
+	NEWLOAD_STEP_NONE,
+	NEWLOAD_STEP_DIFFICULTY,
+	NEWLOAD_STEP_CHAOS,
+	NEWLOAD_STEP_PLAYERS,
+	NEWLOAD_STEP_COUNT,
+};
+
+enum ChaosSetting
+{
+	CHAOS_SETTING_DURATION,
+	CHAOS_SETTING_TRIGGER,
+	CHAOS_SETTING_INTERVAL,
+	CHAOS_SETTING_COOLDOWN,
+	CHAOS_SETTING_DISTRIBUTION,
+	CHAOS_SETTING_PLAYERS,
+	CHAOS_SETTING_EFFECTS,
+	CHAOS_SETTING_CONFIRM,
+	CHAOS_SETTING_COUNT,
+};
+
+enum ChaosPage
+{
+	CHAOS_PAGE_SETTINGS,
+	CHAOS_PAGE_EFFECTS,
+	CHAOS_PAGE_PLAYERS,
+	CHAOS_PAGE_COUNT,
+};
+
+// Resident creation and inspection state survives overlays and checkpoints.
+// Titles and row specifications are immutable and stay in the menu implementation.
+struct NewLoadState
+{
+	enum NewLoadStep step; // zero is inactive, including at startup
+	bool chaosSetupOffered;
+	struct RectMenu *previousMenu;
+	struct RectMenu *parentOf[NEWLOAD_STEP_COUNT];
+};
+
+struct ChaosMenuState
+{
+	struct RectMenu menu;
+	// Non-NULL selects the read-only pause view and its return destination.
+	struct RectMenu *returnMenu;
+	bool sessionSetup;
+	enum ChaosPage page;
+	struct FullScreenMenu_Scroll scroll[CHAOS_PAGE_COUNT];
+	enum ChaosSetting visibleSettings[CHAOS_SETTING_COUNT];
+	int numSettings;
+	int effectsRow;
+	int playersRow;
+};
+
+enum
+{
+	CHAOS_PAUSE_ROW_CAPACITY = 9, // seven retail Battle actions, Chaos Rules and a terminator
+};
+
 CTR_STATIC_ASSERT(sizeof(struct MenuRow) == 6);
 CTR_STATIC_ASSERT(sizeof(struct RectMenu) == 0x2C);
-
-extern u32 battleSetup_Color_UI_1 CTR_PSX_MATCH_SECTION(".data");
-extern u32 battleSetup_Color_UI_2 CTR_PSX_MATCH_SECTION(".data");
-extern Color DrawSolidBoxColor0 CTR_PSX_MATCH_SECTION(".data");
-extern Color DrawSolidBoxColor1 CTR_PSX_MATCH_SECTION(".data");
-extern Color DrawSolidBoxColor2 CTR_PSX_MATCH_SECTION(".data");
-extern char strcatData1_colon[] CTR_PSX_MATCH_SECTION(".data");
-extern s16 framesRemainingInMenu;
-extern struct RectMenu *activeSubMenu;
-extern s16 stringIndexSaveCupProgress;
-// NOTE(aalhendi): External callers address these small globals absolutely on
-// PSX; the owning units override tap, hold, cup-save, and desired-menu slots to .sbss.
-extern b16 boolSaveCupProgress CTR_PSX_MATCH_SECTION(".bss");
-extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".bss");
-extern Color menuRowHighlight_Green CTR_PSX_MATCH_SECTION(".bss");
-extern Color menuRowHighlight_Normal CTR_PSX_MATCH_SECTION(".bss");
-extern s32 AnyPlayerTap CTR_PSX_MATCH_SECTION(".bss");
-extern s32 AnyPlayerHold CTR_PSX_MATCH_SECTION(".bss");
-extern char ghostStrTrackTime[0x20];
-extern s32 buttonHeldPerPlayer[4];
-extern u32 buttonTapPerPlayer[4];
 
 #endif

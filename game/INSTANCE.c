@@ -7,13 +7,9 @@ void INSTANCE_Birth(struct Instance *inst, struct Model *model, const char *name
 	char *dst = inst->name;
 	char *last = &inst->name[sizeof(inst->name) - 1];
 
-#if defined(CTR_NATIVE)
 	// NOTE(aalhendi): Retail copies a fixed 15-byte field. Native also accepts
 	// NULL and short C strings, so stop at their terminator and zero-pad.
 	while (dst < last && name != NULL && *name != '\0')
-#else
-	while (dst < last)
-#endif
 	{
 		*dst++ = *name++;
 	}
@@ -78,14 +74,12 @@ struct Instance *INSTANCE_Birth2D(struct Model *model, const char *name, struct 
 	{
 		INSTANCE_Birth(inst, model, name, th, 0x40f);
 	}
-#if defined(CTR_NATIVE)
 	else
 	{
 		// NOTE(aalhendi): Retail assumes capacity; native cannot write through
 		// the null instance when the shared pool is exhausted.
 		return NULL;
 	}
-#endif
 
 	gGT = GAME_TRACKER;
 	inst->idpp[0].pushBuffer = &gGT->pushBuffer_UI;
@@ -106,8 +100,6 @@ struct Instance *INSTANCE_Birth2D(struct Model *model, const char *name, struct 
 	return inst;
 }
 
-
-#if defined(CTR_NATIVE)
 static void INSTANCE_RollbackThreadBirth(struct Thread *t, struct Thread *relativeTh)
 {
 	struct GameTracker *gGT = GAME_TRACKER;
@@ -132,9 +124,9 @@ static void INSTANCE_RollbackThreadBirth(struct Thread *t, struct Thread *relati
 	PROC_DestroyObject(t->object, t->flags);
 	LIST_AddFront(&gGT->JitPools.thread.free, (struct Item *)t);
 }
-#endif
 
-struct Instance *INSTANCE_BirthWithThread(s32 modelID, const char *name, s32 poolType, s32 bucket, void *funcThTick, s32 objSize, struct Thread *parent)
+static struct Instance *INSTANCE_BirthWithThreadInternal(s32 modelID, const char *name, s32 poolType, s32 bucket,
+                                                         void *funcThTick, s32 objSize, struct Thread *parent, bool hud)
 {
 	struct Model *lookupModel;
 	struct Model *model;
@@ -172,29 +164,35 @@ struct Instance *INSTANCE_BirthWithThread(s32 modelID, const char *name, s32 poo
 	CTR_PSX_OBSERVE_VALUE(sizeFlags);
 	t = PROC_BirthWithObject(sizeFlags | bucket, funcThTick, name, parent);
 
-#if defined(CTR_NATIVE)
 	// NOTE(aalhendi): Retail assumes the thread and instance pools have capacity.
 	// Native returns failure instead of writing through PS1 low memory.
 	if (t == NULL)
 	{
 		return NULL;
 	}
-#endif
 
 	t->modelIndex = modelID;
-	inst = INSTANCE_Birth3D(model, name, t);
+	inst = hud ? INSTANCE_Birth2D(model, NULL, t) : INSTANCE_Birth3D(model, name, t);
 
-#if defined(CTR_NATIVE)
 	if (inst == NULL)
 	{
 		INSTANCE_RollbackThreadBirth(t, parent);
 		return NULL;
 	}
-#endif
 
 	t->inst = inst;
 
 	return inst;
+}
+
+struct Instance *INSTANCE_BirthWithThread(s32 modelID, const char *name, s32 poolType, s32 bucket, void *funcThTick, s32 objSize, struct Thread *parent)
+{
+	return INSTANCE_BirthWithThreadInternal(modelID, name, poolType, bucket, funcThTick, objSize, parent, false);
+}
+
+struct Instance *INSTANCE_Birth2DWithThread(s32 modelID, const char *name, s32 poolType, s32 bucket, void *funcThTick, s32 objSize, struct Thread *parent)
+{
+	return INSTANCE_BirthWithThreadInternal(modelID, name, poolType, bucket, funcThTick, objSize, parent, true);
 }
 
 
@@ -209,6 +207,30 @@ void INSTANCE_Death(struct Instance *inst)
 	JitPool_Remove(&GAME_TRACKER->JitPools.instance, (struct Item *)inst);
 }
 
+
+static bool INSTANCE_IsRaceItem(s32 modelID)
+{
+	switch (modelID)
+	{
+	case PU_WUMPA_FRUIT:
+	case PU_EXPLOSIVE_CRATE:
+	case PU_FRUIT_CRATE:
+	case PU_RANDOM_CRATE:
+	case STATIC_TIME_CRATE_01:
+	case STATIC_TIME_CRATE_02:
+	case STATIC_TIME_CRATE_03:
+	case STATIC_GEM:
+	case STATIC_CRYSTAL:
+	case STATIC_RELIC:
+	case STATIC_TOKEN:
+	case STATIC_C:
+	case STATIC_T:
+	case STATIC_R:
+		return true;
+	default:
+		return false;
+	}
+}
 
 void INSTANCE_LevInitAll(struct InstDef *definitions, s32 count)
 {
@@ -275,6 +297,11 @@ void INSTANCE_LevInitAll(struct InstDef *definitions, s32 count)
 			}
 		}
 
+		if (MM_TrackPreviewCapture_SceneOnly() && INSTANCE_IsRaceItem(levInstDef->model->id))
+		{
+			inst->flags &= ~DRAW_COLLISION_MASK;
+		}
+
 		// Time trials hide pickups and time crates; relic races count time crates.
 		// NOTE(aalhendi): Separate predicates preserve retail's signed loads
 		// and branch sharing; the callback above may also replace the model.
@@ -322,9 +349,9 @@ void INSTANCE_LevInitAll(struct InstDef *definitions, s32 count)
 			}
 		}
 
-		if ((GAME_TRACKER->gameMode1 & ADVENTURE_MODE) == 0 || (GAME_TRACKER->gameMode2 & TOKEN_RACE) == 0)
+		if ((GAME_TRACKER->gameMode2 & TOKEN_RACE) == 0)
 		{
-			// C-T-R letters are only active in adventure token races.
+			// C-T-R letters are only active in token races.
 			if ((u32)((u16)levInstDef->model->id - STATIC_C) < 3)
 			{
 				inst->flags &= ~DRAW_COLLISION_MASK;

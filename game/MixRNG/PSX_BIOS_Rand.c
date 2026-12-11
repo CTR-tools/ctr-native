@@ -1,10 +1,10 @@
 #include <common.h>
 
-#ifdef CTR_NATIVE
 static u32 psxRandSeed = 1;
 
-// NOTE(aalhendi): Native reproduces the PSX BIOS generator and exposes its
-// seed to the checkpoint system. Retail calls BIOS A(2F) instead.
+// NOTE(aalhendi): Retail `rand` is the PSX BIOS A(2F) stub at 0x80078be8,
+// not the host C runtime. Keep this global symbol so retail call sites that
+// use `rand()` resolve to the PSX BIOS sequence on native too.
 int rand(void)
 {
 	psxRandSeed = psxRandSeed * 0x41c64e6dU + 0x3039U;
@@ -25,20 +25,3 @@ void PSX_BIOS_SetRandSeed(u32 seed)
 {
 	psxRandSeed = seed;
 }
-#else
-// NOTE(aalhendi): Retail's 16-byte rand entry is a BIOS A(2F) call stub.
-// It jumps to the A0 vector with the function number in the delay slot.
-__asm__(".section .rand,\"ax\",@progbits\n"
-        ".align 2\n"
-        ".ent rand\n"
-        ".set noreorder\n"
-        ".globl rand\n"
-        "rand:\n"
-        "li $t2,0xa0\n"
-        "jr $t2\n"
-        "li $t1,0x2f\n"
-        "nop\n"
-        ".end rand\n"
-        ".set reorder\n"
-        ".text\n");
-#endif

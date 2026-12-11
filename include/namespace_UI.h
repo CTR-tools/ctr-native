@@ -9,6 +9,16 @@ struct UiElement2D
 	s16 scale;
 };
 
+// A driver's position indicator: the number and its ordinal suffix.
+struct UiPositionBlock
+{
+	// Centre of the number, or of its leading digit when it grows to the right.
+	SVec2 number;
+	SVec2 suffix;
+	// Two digits grow away from the viewport edge the block is aligned to.
+	bool rightAligned;
+};
+
 enum UIHudSlot
 {
 	UI_HUD_SLOT_WEAPON = 0x0,
@@ -32,6 +42,19 @@ enum UIHudSlot
 	UI_HUD_SLOT_COUNT = 0x14,
 };
 
+// The frame ordering table is one chain of slots that the GPU walks from its last
+// slot down to the first, so a higher slot index is emitted first and therefore
+// sits at a lower layer. Primitives sharing one slot are emitted in reverse call
+// order. The UI table holds five slots: 0 is the default layer for HUD, prompt and
+// menu primitives, 1 carries secondary text behind the HUD, 3 carries boxes and bars,
+// and 4 is the lowest layer, where the UI draw environment and full-screen
+// backgrounds go.
+enum UIHudOrderingSlot
+{
+	UI_HUD_ORDERING_SLOT_BEHIND_HUD = 0x1,
+	UI_HUD_ORDERING_SLOT_LOWEST = 0x4,
+};
+
 enum UIRaceClockFlags
 {
 	UI_RACE_CLOCK_SHOW_CURRENT_TIME = 0x0,
@@ -41,33 +64,7 @@ enum UIRaceClockFlags
 	UI_RACE_CLOCK_FLASH_LAP_1 = 0x8,
 	UI_RACE_CLOCK_FLASH_LAP_2 = 0x10,
 	UI_RACE_CLOCK_FLASH_LAP_3 = 0x20,
-};
-
-enum UIWeaponBGConstants
-{
-	UI_WEAPON_BG_SHINE_THETA_STEP = 0x100,
-	UI_WEAPON_BG_SHINE_SCALE_MUL = 0xd000,
-	UI_WEAPON_BG_SHINE_SCALE_SHIFT = 0x10,
-	UI_WEAPON_BG_SHINE_ICON_INDEX = 0x31,
-	UI_WEAPON_BG_SHINE_TRANSPARENCY_BASE = 2,
-};
-
-enum UIJumpMeterConstants
-{
-	UI_JUMP_METER_SIGNIFICANT_THRESHOLD = 0x150,
-	UI_JUMP_METER_HANG_TIME_SMALL = 640,
-	UI_JUMP_METER_HANG_TIME_MEDIUM = 960,
-	UI_JUMP_METER_HANG_TIME_LARGE = 1440,
-	UI_JUMP_METER_HANG_TIME_RESERVES = 960,
-	UI_JUMP_METER_HANG_TIME_FIRE_SMALL = 0,
-	UI_JUMP_METER_HANG_TIME_FIRE_MEDIUM = 0x80,
-	UI_JUMP_METER_HANG_TIME_FIRE_LARGE = 0x100,
-	UI_JUMP_METER_LANDING_VOICELINE_MIN = 0x480,
-	UI_JUMP_METER_LANDING_VOICELINE_CUTOFF = 0x481,
-	UI_JUMP_METER_LANDING_VOICELINE_ID = 7,
-	UI_JUMP_METER_LANDING_VOICELINE_FLAGS = 0x10,
-	UI_JUMP_METER_MAX = 0x960,
-	UI_JUMP_METER_DISPLAY_TIMER = 0x5a0,
+	UI_RACE_CLOCK_COMPACT_RESULTS = 0x40,
 };
 
 struct UiElement3D
@@ -88,6 +85,35 @@ struct UiElement3D
 
 	// 0x38 bytes
 };
+
+// struct UIMap.mode: quarter turns of the world on screen.
+enum UIMapMode
+{
+	UI_MAP_MODE_0_DEGREES,
+	UI_MAP_MODE_90_DEGREES,
+	UI_MAP_MODE_180_DEGREES,
+	UI_MAP_MODE_270_DEGREES,
+	UI_MAP_MODES,
+};
+
+enum UILapTimeCapacity
+{
+	UI_LAP_TIME_PLAYER_COUNT = 4,
+	UI_LAP_TIME_SLOTS_PER_PLAYER = 7,
+	UI_LAP_TIME_SLOT_COUNT = UI_LAP_TIME_PLAYER_COUNT * UI_LAP_TIME_SLOTS_PER_PLAYER,
+};
+
+struct UILapTimes
+{
+	// Each digit has seven lap slots for each of four players.
+	s32 minuteUnits[UI_LAP_TIME_SLOT_COUNT];
+	s32 centisecondTens[UI_LAP_TIME_SLOT_COUNT];
+	s32 centisecondUnits[UI_LAP_TIME_SLOT_COUNT];
+	s32 secondTens[UI_LAP_TIME_SLOT_COUNT];
+	s32 secondUnits[UI_LAP_TIME_SLOT_COUNT];
+};
+
+CTR_STATIC_ASSERT(sizeof(struct UILapTimes) == 0x230);
 
 struct UIMap
 {
@@ -160,74 +186,5 @@ CTR_STATIC_ASSERT(offsetof(struct EndRaceQuipData, battleMetadata) == 0x730);
 CTR_STATIC_ASSERT(sizeof(struct EndRaceQuipData) == 0x850);
 CTR_STATIC_ASSERT(offsetof(struct UI_VsWaitRdata, statFormat) == 0x10);
 CTR_STATIC_ASSERT(sizeof(struct UI_VsWaitRdata) == 0x1c);
-
-struct BattleEndOfRaceState
-{
-	char boolPressX[4];
-	SVec2 textPos2P[2];
-};
-
-CTR_STATIC_ASSERT(sizeof(struct BattleEndOfRaceState) == 0xc);
-
-extern s32 boolOpenTokenRelicMenu CTR_PSX_MATCH_SECTION(".data");
-extern s32 ptrPushBufferUI;
-extern s32 ptrFruitDisp;
-extern s32 menuReadyToPass;
-extern char s_token[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_relic1[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_key1[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_trophy1[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_big1[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_hudc[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_hudt[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_hudr[] CTR_PSX_MATCH_SECTION(".data");
-extern s32 unknownWhatThisIs CTR_PSX_MATCH_SECTION(".data");
-extern char raceClockStr[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_Ln[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_int[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_intDividing[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_printDividing[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_longInt[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_spacebar[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_x[] CTR_PSX_MATCH_SECTION(".data");
-extern s32 framesSinceRaceEnded;
-extern char s_subtractLongInt[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_additionLongInt[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_subtractInt[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_999[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_intSpace[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_uiStr[] CTR_PSX_MATCH_SECTION(".data");
-extern RECT multiplayerWumpaHud2P[] CTR_PSX_MATCH_SECTION(".data");
-extern RECT multiplayerWumpaHud3P4P[] CTR_PSX_MATCH_SECTION(".data");
-extern struct BattleEndOfRaceState Battle_EndOfRace;
-extern s16 numIconsEOR;
-extern char s_additionInt[] CTR_PSX_MATCH_SECTION(".data");
-
-extern s32 wumpaShineTheta;
-extern s32 wumpaShineResult;
-extern u8 wumpaShineColor1[3][4];
-extern u8 wumpaShineColor2[3][4];
-extern s32 relicTime_1min;
-extern struct Instance *ptrRelic;
-extern s32 relicTime_1ms;
-extern struct Instance *ptrHudCrystal;
-extern struct Instance *ptrMenuCrystal;
-extern struct Instance *ptrHudT;
-extern struct Instance *ptrHudR;
-extern struct Instance *ptrHudC;
-extern struct Instance *ptrToken;
-extern s32 relicTime_10ms;
-extern struct Instance *ptrTimebox1;
-extern s32 relicTime_10sec;
-extern s32 relicTime_1sec;
-// NOTE(aalhendi): External audio callers address wrong-way state absolutely on
-// PSX; the owning UI_RenderFrame translation unit overrides to .sbss.
-extern u8 WrongWayDirection_bool CTR_PSX_MATCH_SECTION(".bss");
-extern s32 framesDrivingSameDirection CTR_PSX_MATCH_SECTION(".bss");
-extern s32 lapMinuteUnits[14];
-extern s32 lapCentisecondTens[14];
-extern s32 lapCentisecondUnits[14];
-extern s32 lapSecondTens[14];
-extern s32 lapSecondUnits[14];
 
 #endif

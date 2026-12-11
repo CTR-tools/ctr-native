@@ -2,7 +2,11 @@
 #include <platform/native_audio.h>
 #include <platform/native_assets.h>
 #include <platform/native_disc_image.h>
+#include <platform/native_log.h>
+#include <platform/config/native_config.h>
+#include <platform/text/native_language_disc.h>
 #include <platform/native_perf.h>
+#include <platform/native_spu_memory.h>
 
 #include <SDL3/SDL.h>
 #include <limits.h>
@@ -13,7 +17,7 @@
 #define NATIVE_AUDIO_SAMPLE_RATE             44100
 #define NATIVE_AUDIO_CHANNELS                2
 #define NATIVE_AUDIO_SPU_VOICE_COUNT         24
-#define NATIVE_AUDIO_SPU_MEMSIZE             (512 * 1024)
+#define NATIVE_AUDIO_SPU_MEMSIZE             CTR_SPU_BYTES
 // streaming ADPCM decode like the real SPU: 16-byte blocks decoded on the fly
 // per voice, reading SPU RAM live (psx-spx "SPU ADPCM Samples/Pitch") -penta3
 #define NATIVE_AUDIO_ADPCM_BLOCK_BYTES       16
@@ -23,7 +27,6 @@
 #define NATIVE_AUDIO_PITCH_BLOCK_SPAN        ((u32)NATIVE_AUDIO_ADPCM_SAMPLES_PER_BLOCK << NATIVE_AUDIO_PITCH_SAMPLE_SHIFT)
 #define NATIVE_AUDIO_FP_SHIFT                16
 #define NATIVE_AUDIO_FP_ONE                  (1 << NATIVE_AUDIO_FP_SHIFT)
-#define NATIVE_AUDIO_GAUSS_INDEX_SHIFT       8
 // NOTE(aalhendi): Matches PSX SPU Q15 direct-volume semantics. The SPU treats
 // each volume register (voice VOLL/VOLR, CD CDVOLL/CDVOLR, master MVOLL/MVOR)
 // as a signed 16-bit value with effective gain = value / 0x8000, so two stages
@@ -42,7 +45,8 @@
 // NOTE(aalhendi): Little-endian tag `CTRA` = CTR native Audio snapshot.
 #define NATIVE_AUDIO_STATE_MAGIC             0x41525443
 // v2: voices snapshot streaming decode state, not decoded-PCM indices -penta3
-#define NATIVE_AUDIO_STATE_VERSION           2
+#define NATIVE_AUDIO_STATE_VERSION           5
+#define NATIVE_AUDIO_CUSTOM_PATH_BYTES       1024
 #define NATIVE_AUDIO_ADSR_MIN                (-0x8000)
 #define NATIVE_AUDIO_ADSR_MAX                0x7fff
 #define NATIVE_AUDIO_ADSR_STEP_BIT           0x8000u
@@ -51,12 +55,6 @@
 #define NATIVE_AUDIO_REVERB_FIR_TAPS         39
 
 #define XA_NUM_TYPES                         3
-#define XA_HEADER_SIZE                       0x44
-#define XA_NUM_XAS_TOTAL_OFFSET              0x0c
-#define XA_NUM_TRACKS_TOTAL_OFFSET           0x10
-#define XA_NUM_SONGS_OFFSET                  0x2c
-#define XA_FIRST_SONG_INDEX_OFFSET           0x38
-#define XA_SIZE_ENTRY_BYTES                  4
 #define XA_FORM2_SECTOR_SIZE                 2336
 #define XA_FULL_SECTOR_SIZE                  2352
 #define XA_FRAMES_PER_SECTOR                 18
@@ -212,6 +210,7 @@ struct NativeAudioXaDecodeState
 
 struct NativeAudioXA
 {
+	char customSourcePath[NATIVE_AUDIO_CUSTOM_PATH_BYTES];
 	int frameCount;
 	int sampleRate;
 	int categoryID;
@@ -238,6 +237,7 @@ struct NativeAudioXaSource
 {
 	FILE *file;
 	struct NativeDiscImageFile discFile;
+	enum NativeDiscImageId discImage;
 	int kind;
 	int sectorSize;
 	int sectorBase;
@@ -275,6 +275,10 @@ struct NativeAudioState
 {
 	b32 init;
 	b32 muted;
+	u32 pausedVoices;
+	b32 pauseXA;
+	u32 mutedVoices;
+	b32 muteXA;
 	b32 reverbEnabled;
 	b32 cdMixEnabled;
 	b32 cdReverbEnabled;
@@ -326,6 +330,7 @@ struct NativeAudioVoiceState
 
 struct NativeAudioXAState
 {
+	char customSourcePath[NATIVE_AUDIO_CUSTOM_PATH_BYTES];
 	int frameCount;
 	int sampleRate;
 	int categoryID;
@@ -346,6 +351,8 @@ struct NativeAudioSnapshot
 	u32 size;
 	b32 init;
 	b32 muted;
+	u32 pausedVoices;
+	b32 pauseXA;
 	int spuAllocCursor;
 	b32 reverbEnabled;
 	b32 cdMixEnabled;
@@ -364,6 +371,12 @@ struct NativeAudioSnapshot
 };
 
 global_variable struct NativeAudioState s_audio;
+static NativeAudioXaOverrideResolver s_audioXaOverrideResolver;
+
+void NativeAudio_SetXaOverrideResolver(NativeAudioXaOverrideResolver resolver)
+{
+	s_audioXaOverrideResolver = resolver;
+}
 
 internal b32 NativeAudio_OutputOpen(void)
 {
@@ -1289,11 +1302,6 @@ internal void NativeAudio_DecodePackedAdsrToFields(struct NativeAudioVoice *voic
 	}
 }
 
-internal int NativeAudio_ReadLE32(const u8 *bytes)
-{
-	return (int)((u32)bytes[0] | ((u32)bytes[1] << 8) | ((u32)bytes[2] << 16) | ((u32)bytes[3] << 24));
-}
-
 internal int NativeAudio_ReadLE16Signed(const u8 *bytes)
 {
 	return (s16)((u16)bytes[0] | ((u16)bytes[1] << 8));
@@ -1486,6 +1494,7 @@ internal void NativeAudio_CopyStateToVoice(struct NativeAudioVoice *dst, const s
 
 internal void NativeAudio_CopyXAToState(struct NativeAudioXAState *dst, const struct NativeAudioXA *src)
 {
+	memcpy(dst->customSourcePath, src->customSourcePath, sizeof(dst->customSourcePath));
 	dst->frameCount = src->frameCount;
 	dst->sampleRate = src->sampleRate;
 	dst->categoryID = src->categoryID;
@@ -1635,32 +1644,24 @@ internal void NativeAudio_SelectDriverHint(void)
 	}
 }
 
-internal int NativeAudio_BuildXAPath(char *path, size_t pathSize, int categoryID, int fileNumber)
+internal int NativeAudio_BuildXAPath(char *path, size_t pathSize, int categoryID, int fileNumber, int language)
 {
-	const char *dir = NULL;
-
 	if (categoryID == 0)
 	{
-		dir = "XA/MUSIC";
+		int written = snprintf(path, pathSize, "XA/MUSIC/S%02d.XA", fileNumber);
+		return written > 0 && (size_t)written < pathSize;
 	}
-	else if (categoryID == 1)
-	{
-		dir = "XA/ENG/EXTRA";
-	}
-	else if (categoryID == 2)
-	{
-		dir = "XA/ENG/GAME";
-	}
-	else
+	if (categoryID != 1 && categoryID != 2)
 	{
 		return 0;
 	}
-
-	int written = snprintf(path, pathSize, "%s/S%02d.XA", dir, fileNumber);
+	int written = snprintf(path, pathSize, "XA/%s/%s/S%02d.XA", NativeLanguageDisc_VoiceCode(language), categoryID == 1 ? "EXTRA" : "GAME", fileNumber);
 	return (written > 0) && ((size_t)written < pathSize);
 }
 
-internal int NativeAudio_LookupXATrackInfo(int categoryID, int xaID, struct NativeAudioXaTrackInfo *info)
+#include <platform/native_xa_table.h>
+
+internal int NativeAudio_LookupXATrackInfo(int categoryID, int xaID, int language, struct NativeAudioXaTrackInfo *info)
 {
 	struct NativeAudioByteBuffer xnf;
 
@@ -1669,62 +1670,20 @@ internal int NativeAudio_LookupXATrackInfo(int categoryID, int xaID, struct Nati
 		return 0;
 	}
 
-	if (!NativeAudio_ReadFileBytes("XA/ENG.XNF", &xnf))
+	char xnfPath[32];
+	snprintf(xnfPath, sizeof(xnfPath), "XA/%s.XNF", NativeLanguageDisc_VoiceCode(language));
+	if (language == 1 ? !NativeAudio_ReadFileBytes(xnfPath, &xnf) :
+	    !NativeDiscImage_ReadFileBytesOn(NATIVE_DISC_IMAGE_EUROPE, xnfPath, 0, &xnf.data, &xnf.size))
 	{
 		return 0;
 	}
 
-	if (xnf.size < XA_HEADER_SIZE)
-	{
-		NativeAudio_FreeByteBuffer(&xnf);
-		return 0;
-	}
-
-	if ((NativeAudio_ReadLE32(&xnf.data[0]) != 0x464e4958) || (NativeAudio_ReadLE32(&xnf.data[4]) != 102) ||
-	    (NativeAudio_ReadLE32(&xnf.data[8]) != XA_NUM_TYPES))
+	const u8 *entry = NativeXA_TrackEntry(xnf.data, xnf.size, categoryID, xaID);
+	if (entry == NULL)
 	{
 		NativeAudio_FreeByteBuffer(&xnf);
 		return 0;
 	}
-
-	int numXasTotal = NativeAudio_ReadLE32(&xnf.data[XA_NUM_XAS_TOTAL_OFFSET]);
-	int numTracksTotal = NativeAudio_ReadLE32(&xnf.data[XA_NUM_TRACKS_TOTAL_OFFSET]);
-	if ((numXasTotal < 0) || (numTracksTotal < 0) || (numXasTotal > ((INT_MAX - XA_HEADER_SIZE) / 4)))
-	{
-		NativeAudio_FreeByteBuffer(&xnf);
-		return 0;
-	}
-
-	int xaSizeOffset = XA_HEADER_SIZE + numXasTotal * 4;
-	if (numTracksTotal > ((INT_MAX - xaSizeOffset) / XA_SIZE_ENTRY_BYTES))
-	{
-		NativeAudio_FreeByteBuffer(&xnf);
-		return 0;
-	}
-
-	int xaSizeEnd = xaSizeOffset + numTracksTotal * XA_SIZE_ENTRY_BYTES;
-	if ((xaSizeEnd < xaSizeOffset) || (xaSizeEnd > xnf.size))
-	{
-		NativeAudio_FreeByteBuffer(&xnf);
-		return 0;
-	}
-
-	int numSongs = NativeAudio_ReadLE32(&xnf.data[XA_NUM_SONGS_OFFSET + categoryID * 4]);
-	int firstSongIndex = NativeAudio_ReadLE32(&xnf.data[XA_FIRST_SONG_INDEX_OFFSET + categoryID * 4]);
-	if (xaID >= numSongs)
-	{
-		NativeAudio_FreeByteBuffer(&xnf);
-		return 0;
-	}
-
-	int entryIndex = firstSongIndex + xaID;
-	if ((entryIndex < 0) || (entryIndex >= numTracksTotal))
-	{
-		NativeAudio_FreeByteBuffer(&xnf);
-		return 0;
-	}
-
-	const u8 *entry = &xnf.data[xaSizeOffset + entryIndex * XA_SIZE_ENTRY_BYTES];
 	info->channelFilter = entry[0];
 	info->fileNumber = entry[1];
 	info->numSectors = NativeAudio_ReadLE16Signed(entry + 2);
@@ -1913,7 +1872,7 @@ internal void NativeAudio_XaSourceClose(struct NativeAudioXaSource *src)
 }
 
 // Open the temporary preparation source: a host handle or disc-image extent.
-internal int NativeAudio_XaSourceOpen(const char *path, struct NativeAudioXaSource *src)
+internal int NativeAudio_XaSourceOpenOn(const char *path, enum NativeDiscImageId discImage, struct NativeAudioXaSource *src)
 {
 	char resolved[512];
 
@@ -1938,7 +1897,8 @@ internal int NativeAudio_XaSourceOpen(const char *path, struct NativeAudioXaSour
 		return 1;
 	}
 
-	if (NativeDiscImage_FindFile(path, &src->discFile))
+	src->discImage = discImage;
+	if (NativeDiscImage_FindFileOn(src->discImage, path, &src->discFile))
 	{
 		// raw disc reads deliver the 2336-byte mode2 payload per sector
 		src->kind = NATIVE_AUDIO_XA_SOURCE_DISC;
@@ -1956,6 +1916,23 @@ internal int NativeAudio_XaSourceOpen(const char *path, struct NativeAudioXaSour
 	}
 
 	return 0;
+}
+
+// Arbitrary paths do not carry a language, so infer their disc as before.
+internal int NativeAudio_XaSourceOpen(const char *path, struct NativeAudioXaSource *src)
+{
+	enum NativeDiscImageId discImage = NATIVE_DISC_IMAGE_BASE;
+	for (int slot = NATIVE_LANGUAGE_FRENCH; slot <= NATIVE_LANGUAGE_DUTCH; slot++)
+	{
+		char prefix[8];
+		snprintf(prefix, sizeof(prefix), "XA/%s/", NativeLanguageDisc_VoiceCode(slot));
+		if (strncmp(path, prefix, strlen(prefix)) == 0)
+		{
+			discImage = NATIVE_DISC_IMAGE_EUROPE;
+			break;
+		}
+	}
+	return NativeAudio_XaSourceOpenOn(path, discImage, src);
 }
 
 // One raw sector into dst - the exact unit the CD drive delivers.
@@ -1977,10 +1954,88 @@ internal int NativeAudio_XaSourceReadSector(struct NativeAudioXaSource *src, int
 
 	if (src->kind == NATIVE_AUDIO_XA_SOURCE_DISC)
 	{
-		return NativeDiscImage_ReadRawSectors(&src->discFile, (u32)sector, 1, dst);
+		return NativeDiscImage_ReadRawSectorsOn(src->discImage, &src->discFile, (u32)sector, 1, dst);
 	}
 
 	return 0;
+}
+
+/* Imported clips are local raw XA sectors, isolated from the retail stream. */
+internal int NativeAudio_OpenCharacterXA(const char *path, struct NativeAudioXaTrackInfo *info, struct NativeAudioXaSource *source)
+{
+	memset(source, 0, sizeof(*source));
+	source->file = fopen(path, "rb");
+	if (source->file == NULL) { return 0; }
+	long size;
+	if (fseek(source->file, 0, SEEK_END) != 0 || (size = ftell(source->file)) <= 0 || size > INT_MAX ||
+	    !NativeAudio_GetXASectorLayout((int)size, &source->sectorSize, &source->sectorBase, &source->totalSectors))
+	{
+		NativeAudio_XaSourceClose(source);
+		return 0;
+	}
+	source->kind = NATIVE_AUDIO_XA_SOURCE_HOST_FILE;
+	u8 sector[XA_FULL_SECTOR_SIZE];
+	if (!NativeAudio_XaSourceReadSector(source, 0, sector) ||
+	    !NativeAudio_IsXAAudioSector(sector, source->sectorBase, sector[source->sectorBase + 1]))
+	{
+		NativeAudio_XaSourceClose(source);
+		return 0;
+	}
+	info->channelFilter = sector[source->sectorBase + 1];
+	info->numSectors = source->totalSectors;
+	info->fileNumber = 0;
+	return 1;
+}
+
+// Resolve metadata and audio from the same language and disc; a missing
+// individual European resource falls back to its base English counterpart.
+internal int NativeAudio_ResolveRetailXATrack(int category, int track, struct NativeAudioXaTrackInfo *info, struct NativeAudioXaSource *source, bool localizedOnly)
+{
+	char path[128];
+	int language = category == 1 || category == 2 ? g_config.voiceLanguage : 1;
+	int palTrack = NativeLanguageDisc_PalXaIndex(category, track);
+	if (palTrack < 0)
+	{
+		language = 1;
+	}
+	if (strcmp(NativeLanguageDisc_VoiceCode(language), "ENG") == 0)
+	{
+		language = 1;
+	}
+	if (localizedOnly && language == 1)
+	{
+		return 0;
+	}
+	for (int attempt = 0; attempt < 2; attempt++)
+	{
+		int sourceTrack = language == 1 ? track : palTrack;
+		if (NativeAudio_LookupXATrackInfo(category, sourceTrack, language, info) &&
+		    NativeAudio_BuildXAPath(path, sizeof(path), category, info->fileNumber, language) &&
+		    NativeAudio_XaSourceOpenOn(path, language == 1 ? NATIVE_DISC_IMAGE_BASE : NATIVE_DISC_IMAGE_EUROPE, source))
+		{
+			return 1;
+		}
+		if (language == 1 || localizedOnly)
+		{
+			break;
+		}
+		language = 1;
+	}
+	return 0;
+}
+
+internal int NativeAudio_ResolveXATrack(int category, int track, struct NativeAudioXaTrackInfo *info,
+                                      struct NativeAudioXaSource *source, bool localizedOnly, char *customPath)
+{
+	customPath[0] = '\0';
+	const char *override = s_audioXaOverrideResolver != NULL ? s_audioXaOverrideResolver(category, track) : NULL;
+	if (override != NULL && override[0] != '\0' && strlen(override) < NATIVE_AUDIO_CUSTOM_PATH_BYTES &&
+	    NativeAudio_OpenCharacterXA(override, info, source))
+	{
+		memcpy(customPath, override, strlen(override) + 1);
+		return 1;
+	}
+	return NativeAudio_ResolveRetailXATrack(category, track, info, source, localizedOnly);
 }
 
 internal void NativeAudio_XaPreparedStreamClose(struct NativeAudioXaPreparedStream *prepared)
@@ -2496,6 +2551,8 @@ int NativeAudio_CaptureState(void *dst, int dstSize)
 	snapshot->size = sizeof(*snapshot);
 	snapshot->init = s_audio.init;
 	snapshot->muted = s_audio.muted;
+	snapshot->pausedVoices = s_audio.pausedVoices;
+	snapshot->pauseXA = s_audio.pauseXA;
 	snapshot->spuAllocCursor = s_audio.spu.allocCursor;
 	snapshot->reverbEnabled = s_audio.reverbEnabled;
 	snapshot->cdMixEnabled = s_audio.cdMixEnabled;
@@ -2526,7 +2583,6 @@ int NativeAudio_RestoreState(const void *src, int srcSize)
 	struct NativeAudioXaSource xaSource;
 	struct NativeAudioXaPreparedStream xaPrepared;
 	struct NativeAudioXaTrackInfo xaInfo;
-	char xaPath[128];
 	int i;
 
 	memset(&xaSource, 0, sizeof(xaSource));
@@ -2559,6 +2615,7 @@ int NativeAudio_RestoreState(const void *src, int srcSize)
 	{
 		return 0;
 	}
+	if (memchr(snapshot->xa.customSourcePath, '\0', sizeof(snapshot->xa.customSourcePath)) == NULL) { return 0; }
 	if (!NativeAudio_ValidateReverbSnapshot(&snapshot->reverb))
 	{
 		return 0;
@@ -2572,8 +2629,10 @@ int NativeAudio_RestoreState(const void *src, int srcSize)
 
 	if (snapshot->xa.active && snapshot->xa.hasTrackIdentity)
 	{
-		if (!NativeAudio_LookupXATrackInfo(snapshot->xa.categoryID, snapshot->xa.xaID, &xaInfo) ||
-		    !NativeAudio_BuildXAPath(xaPath, sizeof(xaPath), snapshot->xa.categoryID, xaInfo.fileNumber) || !NativeAudio_XaSourceOpen(xaPath, &xaSource))
+		int opened = snapshot->xa.customSourcePath[0] != '\0' ?
+		             NativeAudio_OpenCharacterXA(snapshot->xa.customSourcePath, &xaInfo, &xaSource) :
+		             NativeAudio_ResolveRetailXATrack(snapshot->xa.categoryID, snapshot->xa.xaID, &xaInfo, &xaSource, false);
+		if (!opened)
 		{
 			return 0;
 		}
@@ -2591,6 +2650,8 @@ int NativeAudio_RestoreState(const void *src, int srcSize)
 
 	s_audio.init = restoreInit;
 	s_audio.muted = snapshot->muted;
+	s_audio.pausedVoices = snapshot->pausedVoices;
+	s_audio.pauseXA = snapshot->pauseXA;
 	s_audio.spu.allocCursor = snapshot->spuAllocCursor;
 	s_audio.reverbEnabled = snapshot->reverbEnabled;
 	s_audio.cdMixEnabled = snapshot->cdMixEnabled;
@@ -2602,6 +2663,7 @@ int NativeAudio_RestoreState(const void *src, int srcSize)
 	s_audio.reverbAttr = snapshot->reverbAttr;
 	s_audio.reverb = snapshot->reverb;
 	s_audio.commonAttr = snapshot->commonAttr;
+	memcpy(s_audio.xa.customSourcePath, snapshot->xa.customSourcePath, sizeof(s_audio.xa.customSourcePath));
 	memcpy(s_audio.spu.memory, snapshot->spuSampleMem, sizeof(s_audio.spu.memory));
 	s_audio.spu.transferOffset = snapshot->spuTransferOffset;
 	for (i = 0; i < NATIVE_AUDIO_SPU_VOICE_COUNT; i++)
@@ -2649,6 +2711,22 @@ int NativeAudio_RestoreState(const void *src, int srcSize)
 	return 1;
 }
 
+void NativeAudio_SetPausedVoices(u32 voices, b32 pauseXA)
+{
+	NativeAudio_LockOutput();
+	s_audio.pausedVoices = voices;
+	s_audio.pauseXA = pauseXA;
+	NativeAudio_UnlockOutput();
+}
+
+void NativeAudio_SetMutedVoices(u32 voices, b32 muteXA)
+{
+	NativeAudio_LockOutput();
+	s_audio.mutedVoices = voices;
+	s_audio.muteXA = muteXA;
+	NativeAudio_UnlockOutput();
+}
+
 internal void NativeAudio_MixFrame(s16 *outLeft, s16 *outRight)
 {
 	int mixLeft = 0;
@@ -2659,7 +2737,7 @@ internal void NativeAudio_MixFrame(s16 *outLeft, s16 *outRight)
 	int reverbWetRight = 0;
 	int i;
 
-	if (s_audio.xa.active && (s_audio.xaStream.sectors != NULL))
+	if (s_audio.xa.active && !s_audio.pauseXA && (s_audio.xaStream.sectors != NULL))
 	{
 		u64 outputFrameCount = NativeAudio_GetXAOutputFrameCount(s_audio.xa.frameCount, s_audio.xa.sampleRate);
 
@@ -2667,7 +2745,7 @@ internal void NativeAudio_MixFrame(s16 *outLeft, s16 *outRight)
 		{
 			s_audio.xa.active = 0;
 		}
-		else if (!s_audio.cdMixEnabled)
+		else if (!s_audio.cdMixEnabled || s_audio.muteXA)
 		{
 			NativeAudio_AdvanceXAOutputFrameNoLock();
 		}
@@ -2694,7 +2772,8 @@ internal void NativeAudio_MixFrame(s16 *outLeft, s16 *outRight)
 		{
 			struct NativeAudioVoice *voice = &s_audio.voices[i];
 
-			if (!voice->active || !voice->stream.valid || voice->adsrPhase == NATIVE_AUDIO_ADSR_OFF)
+			if ((s_audio.pausedVoices & (1u << i)) != 0 ||
+			    !voice->active || !voice->stream.valid || voice->adsrPhase == NATIVE_AUDIO_ADSR_OFF)
 			{
 				continue;
 			}
@@ -2707,6 +2786,10 @@ internal void NativeAudio_MixFrame(s16 *outLeft, s16 *outRight)
 
 			int sample = NativeAudio_InterpolateVoiceSample(voice);
 			sample = NativeAudio_ApplyAdsrEnvelope(sample, voice->adsrLevel);
+			if ((s_audio.mutedVoices & (1u << i)) != 0)
+			{
+				sample = 0;
+			}
 			int left = NativeAudio_ApplyVolume(sample, voice->attr.volume.left, s_audio.masterVolumeLeft);
 			int right = NativeAudio_ApplyVolume(sample, voice->attr.volume.right, s_audio.masterVolumeRight);
 			NativeAudio_MixSample(&mixLeft, &mixRight, left, right);
@@ -2822,7 +2905,7 @@ void NativeAudio_StepVBlank(void)
 #ifdef CTR_INTERNAL
 	if (shouldReportStats)
 	{
-		printf("[CTR Native] Audio output stats: underrunFrames=%d overflowFrames=%d queuedFrames=%d callbackMaxRequestFrames=%d\n", underrunFrames,
+		printf(NATIVE_LOG_PREFIX "Audio output stats: underrunFrames=%d overflowFrames=%d queuedFrames=%d callbackMaxRequestFrames=%d\n", underrunFrames,
 		       overflowFrames, queuedFrames, s_audio.output.callbackMaxRequestFrames);
 	}
 #endif
@@ -2859,7 +2942,7 @@ internal int NativeAudio_OpenDevice(void)
 	s_audio.output.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &want, NativeAudio_StreamCallback, NULL);
 	if (s_audio.output.stream == NULL)
 	{
-		fprintf(stderr, "[CTR Native] SDL audio unavailable: %s\n", SDL_GetError());
+		fprintf(stderr, NATIVE_LOG_PREFIX "SDL audio unavailable: %s\n", SDL_GetError());
 		return 0;
 	}
 
@@ -2870,7 +2953,7 @@ internal int NativeAudio_OpenDevice(void)
 	}
 	if (!SDL_GetAudioStreamFormat(s_audio.output.stream, &srcSpec, &dstSpec))
 	{
-		fprintf(stderr, "[CTR Native] SDL audio stream format unavailable: %s\n", SDL_GetError());
+		fprintf(stderr, NATIVE_LOG_PREFIX "SDL audio stream format unavailable: %s\n", SDL_GetError());
 		SDL_DestroyAudioStream(s_audio.output.stream);
 		s_audio.output.stream = NULL;
 		s_audio.output.device = 0;
@@ -2879,7 +2962,7 @@ internal int NativeAudio_OpenDevice(void)
 
 	if ((srcSpec.freq != want.freq) || (srcSpec.format != want.format) || (srcSpec.channels != want.channels))
 	{
-		fprintf(stderr, "[CTR Native] SDL audio rejected fixed PCM contract: got %d Hz format 0x%x channels %d\n", srcSpec.freq, srcSpec.format,
+		fprintf(stderr, NATIVE_LOG_PREFIX "SDL audio rejected fixed PCM contract: got %d Hz format 0x%x channels %d\n", srcSpec.freq, srcSpec.format,
 		        srcSpec.channels);
 		SDL_DestroyAudioStream(s_audio.output.stream);
 		s_audio.output.stream = NULL;
@@ -2887,12 +2970,12 @@ internal int NativeAudio_OpenDevice(void)
 		return 0;
 	}
 
-	printf("[CTR Native] SDL audio stream opened: driver=%s src=%d Hz/%d ch dst=%d Hz/%d ch device=%d Hz/%d ch sampleFrames=%d\n", SDL_GetCurrentAudioDriver(),
+	printf(NATIVE_LOG_PREFIX "SDL audio stream opened: driver=%s src=%d Hz/%d ch dst=%d Hz/%d ch device=%d Hz/%d ch sampleFrames=%d\n", SDL_GetCurrentAudioDriver(),
 	       srcSpec.freq, srcSpec.channels, dstSpec.freq, dstSpec.channels, deviceSpec.freq, deviceSpec.channels, deviceSampleFrames);
 	NativeAudio_ClearOutputQueueNoLock();
 	if (!SDL_ResumeAudioStreamDevice(s_audio.output.stream))
 	{
-		fprintf(stderr, "[CTR Native] SDL audio stream resume failed: %s\n", SDL_GetError());
+		fprintf(stderr, NATIVE_LOG_PREFIX "SDL audio stream resume failed: %s\n", SDL_GetError());
 		SDL_DestroyAudioStream(s_audio.output.stream);
 		s_audio.output.stream = NULL;
 		s_audio.output.device = 0;
@@ -3265,11 +3348,14 @@ void NativeAudio_SpuSetCommonCDReverb(s32 enabled)
 int NativeAudio_GetXATrackLength(int categoryID, int xaID)
 {
 	struct NativeAudioXaTrackInfo info;
+	struct NativeAudioXaSource source;
+	char customPath[NATIVE_AUDIO_CUSTOM_PATH_BYTES];
 
-	if (!NativeAudio_LookupXATrackInfo(categoryID, xaID, &info))
+	if (!NativeAudio_ResolveXATrack(categoryID, xaID, &info, &source, false, customPath))
 	{
 		return 0;
 	}
+	NativeAudio_XaSourceClose(&source);
 
 	return info.numSectors;
 }
@@ -3307,34 +3393,35 @@ int NativeAudio_IsXAPlaying(void)
 	return playing;
 }
 
-int NativeAudio_PlayXATrack(int categoryID, int xaID, int volumeLeft, int volumeRight)
+internal int NativeAudio_PlayXATrackInternal(int categoryID, int xaID, int volumeLeft, int volumeRight, bool localizedOnly)
 {
 	struct NativeAudioXaTrackInfo info;
 	struct NativeAudioXaSource source;
 	struct NativeAudioXaPreparedStream prepared;
-	char path[128];
+	char customPath[NATIVE_AUDIO_CUSTOM_PATH_BYTES];
 
 	if (!NativeAudio_SpuInit())
 	{
 		return 0;
 	}
 
-	if (!NativeAudio_LookupXATrackInfo(categoryID, xaID, &info))
-	{
-		return 0;
-	}
-	if (!NativeAudio_BuildXAPath(path, sizeof(path), categoryID, info.fileNumber))
-	{
-		return 0;
-	}
-	if (!NativeAudio_XaSourceOpen(path, &source))
+	if (!NativeAudio_ResolveXATrack(categoryID, xaID, &info, &source, localizedOnly, customPath))
 	{
 		return 0;
 	}
 	if (!NativeAudio_PrepareXAStream(&source, info.channelFilter, info.numSectors, &prepared))
 	{
 		NativeAudio_XaSourceClose(&source);
-		return 0;
+		if (customPath[0] == '\0' || !NativeAudio_ResolveRetailXATrack(categoryID, xaID, &info, &source, localizedOnly))
+		{
+			return 0;
+		}
+		customPath[0] = '\0';
+		if (!NativeAudio_PrepareXAStream(&source, info.channelFilter, info.numSectors, &prepared))
+		{
+			NativeAudio_XaSourceClose(&source);
+			return 0;
+		}
 	}
 	NativeAudio_XaSourceClose(&source);
 
@@ -3347,6 +3434,7 @@ int NativeAudio_PlayXATrack(int categoryID, int xaID, int volumeLeft, int volume
 	s_audio.xa.categoryID = categoryID;
 	s_audio.xa.xaID = xaID;
 	s_audio.xa.hasTrackIdentity = 1;
+	memcpy(s_audio.xa.customSourcePath, customPath, strlen(customPath) + 1);
 	s_audio.xa.positionFp = 0;
 	s_audio.xa.outputFrame = 0;
 	s_audio.xa.stepFp = (u32)(((u64)prepared.sampleRate << NATIVE_AUDIO_FP_SHIFT) / NATIVE_AUDIO_SAMPLE_RATE);
@@ -3361,6 +3449,36 @@ int NativeAudio_PlayXATrack(int categoryID, int xaID, int volumeLeft, int volume
 	NativeAudio_XaPreparedStreamClose(&prepared);
 
 	return 1;
+}
+
+int NativeAudio_PlayXATrack(int categoryID, int xaID, int volumeLeft, int volumeRight)
+{
+	return NativeAudio_PlayXATrackInternal(categoryID, xaID, volumeLeft, volumeRight, false);
+}
+
+int NativeAudio_PlayLocalizedXATrack(int categoryID, int xaID, int volumeLeft, int volumeRight)
+{
+	return NativeAudio_PlayXATrackInternal(categoryID, xaID, volumeLeft, volumeRight, true);
+}
+
+void NativeAudio_RefreshVoiceLanguage(void)
+{
+	int category, track, left, right, restart;
+	NativeAudio_LockOutput();
+	restart = s_audio.xa.active && s_audio.xa.hasTrackIdentity && s_audio.xa.categoryID != 0 && s_audio.xa.customSourcePath[0] == '\0';
+	category = s_audio.xa.categoryID;
+	track = s_audio.xa.xaID;
+	left = s_audio.xa.volumeLeft;
+	right = s_audio.xa.volumeRight;
+	NativeAudio_UnlockOutput();
+	if (restart)
+	{
+		if (!NativeAudio_PlayXATrack(category, track, left, right))
+		{
+			NativeAudio_StopXA();
+		}
+		NativeAudio_ClearOutputQueue();
+	}
 }
 
 int NativeAudio_PlayXAFile(const char *relativePath, int channelFilter, int volumeLeft, int volumeRight)

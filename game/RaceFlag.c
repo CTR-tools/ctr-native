@@ -1,41 +1,38 @@
 #include <common.h>
-
-MATRIX matrixTitleFlag CTR_PSX_MATCH_SECTION(".data.matrixTitleFlag") = {.m =
-                                                                             {
-                                                                                 {-0xe93, -0x2aa, -0x607},
-                                                                                 {0xEA, -0x8cc, 0x1A9},
-                                                                                 {-0x662, 0x214, 0xE84},
-                                                                             },
-
-                                                                         .t = {0, 0, 0}};
-int checkerFlagVariables[5] CTR_PSX_MATCH_SECTION(".data.checkerFlagVariables") = {0, 0x96, 0, 0xB4, 0};
-
 #include <ctr_gte_transfer.h>
+#include <widescreen.h>
 
-s32 RaceFlag_AnimationType CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s16 RaceFlag_Position CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s16 RaceFlag_TransitionSpeed CTR_PSX_MATCH_SECTION(".sdata") = 300;
-s16 RaceFlag_CanDraw CTR_PSX_MATCH_SECTION(".sdata") = 1;
-s16 RaceFlag_DrawInitialized CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s16 RaceFlag_DrawOrder CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 RaceFlag_LoadingTextAnimFrame CTR_PSX_MATCH_SECTION(".sdata") = -1;
-s32 RaceFlag_Transition CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 RaceFlag_ElapsedTime CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 RaceFlag_CopyLoadStage CTR_PSX_MATCH_SECTION(".sdata") = -1;
+#define RACE_FLAG_MATRIX data.matrixTitleFlag
+#define RACE_FLAG_WAVE   data.checkerFlagVariables
+#define RACE_FLAG_TRIG   data.trigApprox
+#define RACE_FLAG_CAN_DRAW sdata->RaceFlag_CanDraw
 
 // NOTE(aalhendi): The strip cursor starts one word before its first vertex.
 // Reserve that word inside native scratch RAM; PSX keeps its hardware addresses.
-#ifdef CTR_NATIVE
 #define RACE_FLAG_SCREEN_BASE CTR_SCRATCHPAD_PTR(u32, 4)
-#else
-#define RACE_FLAG_SCREEN_BASE CTR_SCRATCHPAD_PTR(u32, 0)
-#endif
+
+#define RACE_FLAG_LOADING_STAGE sdata->Loading.stage
+
+static b32 s_raceFlagLoadingFadeActive;
+static s32 s_raceFlagMenuFadeElapsed;
+
+void RaceFlag_BeginMenuFade(void)
+{
+	if (g_config.loadingScreen == LOADING_SCREEN_FADE)
+	{
+		s_raceFlagLoadingFadeActive = 1;
+		s_raceFlagMenuFadeElapsed = 0;
+	}
+}
 
 enum RaceFlagScratchConstants
 {
 	RACE_FLAG_SCREEN_ROWS = 10,
 	RACE_FLAG_SCREEN_POINTS_PER_ROW = 3,
-	RACE_FLAG_SCREEN_POINTS_PER_COLUMN = RACE_FLAG_SCREEN_ROWS * RACE_FLAG_SCREEN_POINTS_PER_ROW,
+	RACE_FLAG_COLUMNS = 35,
+	RACE_FLAG_COLUMN_WIDTH = 100,
+	RACE_FLAG_ROW_HEIGHT = 282,
+	RACE_FLAG_RIPPLE_STEP = 300,
 };
 
 enum RaceFlagConstants
@@ -59,6 +56,7 @@ enum RaceFlagConstants
 	RACE_FLAG_TRANSITION_ONSCREEN_POSITION_SHIFT = 3,
 	RACE_FLAG_TRANSITION_OFFSCREEN_POSITION_SHIFT = 2,
 	RACE_FLAG_TRANSITION_TIME_SHIFT = 5,
+	RACE_FLAG_LOADING_FADE_DURATION_MS = 100,
 	RACE_FLAG_LOADING_IDLE_SLIDE_LIMIT = -1000,
 	RACE_FLAG_LOADING_IDLE_SLIDE_STEP = 0x28,
 	RACE_FLAG_LOADING_OFFSCREEN_X = 0x23c,
@@ -83,6 +81,17 @@ enum RaceFlagConstants
 	RACE_FLAG_TRIG_HIGH_HALF_MASK = 0x400,
 	RACE_FLAG_TRIG_NEGATE_MASK = 0x800,
 };
+
+static s32 RaceFlag_LoadingFadeStep(s32 remaining)
+{
+	s32 step = RACE_FLAG_POSITION_OFFSCREEN * GAME_TRACKER->elapsedTimeMS / RACE_FLAG_LOADING_FADE_DURATION_MS;
+	if (step < 1)
+	{
+		step = 1;
+	}
+	return step < remaining ? step : remaining;
+}
+
 
 s32 RaceFlag_MoveModels(s32 frameIndex, s32 numFrames)
 {
@@ -123,23 +132,26 @@ s32 RaceFlag_MoveModels(s32 frameIndex, s32 numFrames)
 	return result;
 }
 
+
 b32 RaceFlag_IsFullyOnScreen(void)
 {
 	// return true if flag is fully on screen
 	// return false if flag is not fully on screen
-	return (RaceFlag_Position == RACE_FLAG_POSITION_ONSCREEN);
+	return (sdata->RaceFlag_Position == RACE_FLAG_POSITION_ONSCREEN);
 }
+
 
 b32 RaceFlag_IsFullyOffScreen(void)
 {
 	// return false, "not true", if flag is < 5000, partially on-screen
 	// return true, "not false", if flag is >= 5000, fully off-screen
-	return ((((u32)(u16)RaceFlag_Position + RACE_FLAG_OFFSCREEN_CHECK_BIAS) & 0xffff) < RACE_FLAG_OFFSCREEN_CHECK_WIDTH) ^ 1;
+	return ((((u32)(u16)sdata->RaceFlag_Position + RACE_FLAG_OFFSCREEN_CHECK_BIAS) & 0xffff) < RACE_FLAG_OFFSCREEN_CHECK_WIDTH) ^ 1;
 }
+
 
 b32 RaceFlag_IsTransitioning(void)
 {
-	int pos = RaceFlag_Position;
+	int pos = sdata->RaceFlag_Position;
 
 	return
 	    // if checkered flag is not fully on-screen and not fully off-screen
@@ -149,29 +161,31 @@ b32 RaceFlag_IsTransitioning(void)
 	    ((GAME_TRACKER->renderFlags & RENDER_FLAG_CHECKERED_FLAG) != 0);
 }
 
+
 void RaceFlag_SetDrawOrder(b32 drawAfterFlag)
 {
 	// NOTE(aalhendi): Individual volatile stores keep these writes out of return delay slots.
 	if (drawAfterFlag)
 	{
-		*(volatile s16 *)&RaceFlag_DrawOrder = RACE_FLAG_DRAW_ORDER_AFTER_FLAG;
+		*(volatile s16 *)&sdata->RaceFlag_DrawOrder = RACE_FLAG_DRAW_ORDER_AFTER_FLAG;
 	}
 	else
 	{
-		*(volatile s16 *)&RaceFlag_DrawOrder = RACE_FLAG_DRAW_ORDER_BEFORE_FLAG;
+		*(volatile s16 *)&sdata->RaceFlag_DrawOrder = RACE_FLAG_DRAW_ORDER_BEFORE_FLAG;
 	}
 }
+
 
 void RaceFlag_BeginTransition(s32 direction)
 {
 	// Begin Transition on-screen
 	if (direction == RACE_FLAG_TRANSITION_BEGIN_ONSCREEN)
 	{
-		RaceFlag_LoadingTextAnimFrame = -1;
+		sdata->RaceFlag_LoadingTextAnimFrame = -1;
 
-		RaceFlag_Position = RACE_FLAG_POSITION_OFFSCREEN;
+		sdata->RaceFlag_Position = RACE_FLAG_POSITION_OFFSCREEN;
 
-		*(volatile s32 *)&RaceFlag_AnimationType = RACE_FLAG_TRANSITION_ONSCREEN;
+		*(volatile s32 *)&sdata->RaceFlag_AnimationType = RACE_FLAG_TRANSITION_ONSCREEN;
 	}
 
 	// Begin Transition off-screen
@@ -179,82 +193,91 @@ void RaceFlag_BeginTransition(s32 direction)
 	{
 		RaceFlag_SetDrawOrder(0);
 
-		RaceFlag_Position = RACE_FLAG_POSITION_ONSCREEN;
+		sdata->RaceFlag_Position = RACE_FLAG_POSITION_ONSCREEN;
 
-		RaceFlag_AnimationType = direction;
+		sdata->RaceFlag_AnimationType = direction;
 	}
 
 	// enable loading screen's checkered flag
 	GAME_TRACKER->renderFlags |= RENDER_FLAG_CHECKERED_FLAG;
 }
 
+
 void RaceFlag_SetFullyOnScreen(void)
 {
 	struct GameTracker *gGT = GAME_TRACKER;
 	// NOTE(aalhendi): Keep the pending flags separate from the transition-state stores.
 	register u32 flags CTR_PSX_REGISTER("$3") = gGT->renderFlags;
-	RaceFlag_Position = RACE_FLAG_POSITION_ONSCREEN;
-	RaceFlag_AnimationType = RACE_FLAG_TRANSITION_ONSCREEN;
-	RaceFlag_LoadingTextAnimFrame = -1;
+	sdata->RaceFlag_Position = RACE_FLAG_POSITION_ONSCREEN;
+	sdata->RaceFlag_AnimationType = RACE_FLAG_TRANSITION_ONSCREEN;
+	sdata->RaceFlag_LoadingTextAnimFrame = -1;
 
 	// enable loading screen's checkered flag
 	gGT->renderFlags = flags | RENDER_FLAG_CHECKERED_FLAG;
 }
 
+
 void RaceFlag_SetFullyOffScreen(void)
 {
 	struct GameTracker *gGT = GAME_TRACKER;
 	u32 flags;
-	RaceFlag_LoadingTextAnimFrame = -1;
+	sdata->RaceFlag_LoadingTextAnimFrame = -1;
 
 	// flag is now fully off-screen
-	RaceFlag_Position = RACE_FLAG_POSITION_OFFSCREEN;
+	sdata->RaceFlag_Position = RACE_FLAG_POSITION_OFFSCREEN;
 	flags = gGT->renderFlags;
-	RaceFlag_AnimationType = RACE_FLAG_TRANSITION_ONSCREEN;
+	sdata->RaceFlag_AnimationType = RACE_FLAG_TRANSITION_ONSCREEN;
 
 	// disable loading screen's checkered flag
 	gGT->renderFlags = flags & ~RENDER_FLAG_CHECKERED_FLAG;
 }
 
+
 void RaceFlag_SetCanDraw(s16 canDraw)
 {
-	*(volatile s16 *)&RaceFlag_CanDraw = canDraw;
+	*(volatile s16 *)&sdata->RaceFlag_CanDraw = canDraw;
 }
+
 
 s32 RaceFlag_GetCanDraw(void)
 {
-	return RaceFlag_CanDraw;
+	return sdata->RaceFlag_CanDraw;
 }
+
 
 u32 *RaceFlag_GetOT(void)
 {
 	s32 drawAfterFlag;
 
-	if (RaceFlag_DrawInitialized == 0)
-		RaceFlag_DrawInitialized = 1;
+	if (sdata->RaceFlag_DrawInitialized == 0)
+		sdata->RaceFlag_DrawInitialized = 1;
 
 	// NOTE(aalhendi): Keep the draw-order comparison value live across the transition dispatch.
 	drawAfterFlag = RACE_FLAG_DRAW_ORDER_AFTER_FLAG;
-	switch ((u32)RaceFlag_AnimationType)
+	switch ((u32)sdata->RaceFlag_AnimationType)
 	{
 	case RACE_FLAG_TRANSITION_ONSCREEN:
 	{
 		u16 position;
-		if (RaceFlag_Position < 0)
-			RaceFlag_Position = RACE_FLAG_POSITION_OFFSCREEN;
-		position = RaceFlag_Position;
-		RaceFlag_TransitionSpeed = RACE_FLAG_TRANSITION_ONSCREEN_SPEED;
+		if (sdata->RaceFlag_Position < 0)
+			sdata->RaceFlag_Position = RACE_FLAG_POSITION_OFFSCREEN;
+		position = sdata->RaceFlag_Position;
+		sdata->RaceFlag_TransitionSpeed = RACE_FLAG_TRANSITION_ONSCREEN_SPEED;
 		if ((s16)position > 0)
 		{
 			struct GameTracker *gGT;
 			if ((s16)position < RACE_FLAG_TRANSITION_ONSCREEN_SNAP_DISTANCE)
-				*(volatile s16 *)&RaceFlag_Position = RACE_FLAG_POSITION_ONSCREEN;
+				*(volatile s16 *)&sdata->RaceFlag_Position = RACE_FLAG_POSITION_ONSCREEN;
 			else
 			{
 				s32 step = (((s16)position >> RACE_FLAG_TRANSITION_ONSCREEN_POSITION_SHIFT) * GAME_TRACKER->elapsedTimeMS) >> RACE_FLAG_TRANSITION_TIME_SHIFT;
+				if (g_config.loadingScreen == LOADING_SCREEN_FADE && s_raceFlagLoadingFadeActive)
+				{
+					step = RaceFlag_LoadingFadeStep((s16)position);
+				}
 				if (step <= 0)
 					step = 1;
-				RaceFlag_Position = position - step;
+				sdata->RaceFlag_Position = position - step;
 			}
 			gGT = GAME_TRACKER;
 			return gGT->otSwapchainDB[gGT->swapchainIndex];
@@ -262,16 +285,16 @@ u32 *RaceFlag_GetOT(void)
 		else
 		{
 			// NOTE(aalhendi): Classification retains its signed word while the update uses the raw halfword.
-			register s32 order CTR_PSX_REGISTER("$4") = RaceFlag_DrawOrder;
-			u16 rawOrder = RaceFlag_DrawOrder;
-			*(volatile s16 *)&RaceFlag_Position = RACE_FLAG_POSITION_ONSCREEN;
+			register s32 order CTR_PSX_REGISTER("$4") = sdata->RaceFlag_DrawOrder;
+			u16 rawOrder = sdata->RaceFlag_DrawOrder;
+			*(volatile s16 *)&sdata->RaceFlag_Position = RACE_FLAG_POSITION_ONSCREEN;
 			if (order == drawAfterFlag)
 			{
 				struct GameTracker *gGT = GAME_TRACKER;
 				return gGT->otSwapchainDB[gGT->swapchainIndex];
 			}
 			if (order == RACE_FLAG_DRAW_ORDER_BEFORE_FLAG)
-				*(volatile s16 *)&RaceFlag_DrawOrder = rawOrder + 1;
+				*(volatile s16 *)&sdata->RaceFlag_DrawOrder = rawOrder + 1;
 			else
 				return GAME_TRACKER->pushBuffer[0].ptrOT + 0x3ff;
 		}
@@ -281,29 +304,33 @@ u32 *RaceFlag_GetOT(void)
 		break;
 	case RACE_FLAG_TRANSITION_OFFSCREEN:
 	{
-		s16 speed = RaceFlag_TransitionSpeed;
-		u16 rawSpeed = RaceFlag_TransitionSpeed;
+		s16 speed = sdata->RaceFlag_TransitionSpeed;
+		u16 rawSpeed = sdata->RaceFlag_TransitionSpeed;
 		s16 position;
 		u16 rawPosition;
 		if (speed < RACE_FLAG_TRANSITION_OFFSCREEN_SPEED_MAX)
-			RaceFlag_TransitionSpeed =
+			sdata->RaceFlag_TransitionSpeed =
 			    rawSpeed + ((GAME_TRACKER->elapsedTimeMS * RACE_FLAG_TRANSITION_OFFSCREEN_ACCEL_SCALE) >> RACE_FLAG_TRANSITION_TIME_SHIFT);
-		position = RaceFlag_Position;
-		rawPosition = RaceFlag_Position;
+		position = sdata->RaceFlag_Position;
+		rawPosition = sdata->RaceFlag_Position;
 		if (position > RACE_FLAG_POSITION_OFFSCREEN_LEFT)
 		{
-			u16 nextSpeed = RaceFlag_TransitionSpeed;
-			*(volatile s16 *)&RaceFlag_Position =
-			    rawPosition -
-			    ((((s16)nextSpeed >> RACE_FLAG_TRANSITION_OFFSCREEN_POSITION_SHIFT) * GAME_TRACKER->elapsedTimeMS) >> RACE_FLAG_TRANSITION_TIME_SHIFT);
+			u16 nextSpeed = sdata->RaceFlag_TransitionSpeed;
+			s32 step = (((s16)nextSpeed >> RACE_FLAG_TRANSITION_OFFSCREEN_POSITION_SHIFT) * GAME_TRACKER->elapsedTimeMS) >> RACE_FLAG_TRANSITION_TIME_SHIFT;
+			if (g_config.loadingScreen == LOADING_SCREEN_FADE && s_raceFlagLoadingFadeActive)
+			{
+				step = RaceFlag_LoadingFadeStep(position - RACE_FLAG_POSITION_OFFSCREEN_LEFT);
+			}
+			*(volatile s16 *)&sdata->RaceFlag_Position =
+			    rawPosition - step;
 		}
 		else
 		{
 			struct GameTracker *gGT = GAME_TRACKER;
 			u32 flags;
-			RaceFlag_Position = RACE_FLAG_POSITION_OFFSCREEN;
+			sdata->RaceFlag_Position = RACE_FLAG_POSITION_OFFSCREEN;
 			flags = gGT->renderFlags;
-			RaceFlag_AnimationType = RACE_FLAG_TRANSITION_ONSCREEN;
+			sdata->RaceFlag_AnimationType = RACE_FLAG_TRANSITION_ONSCREEN;
 			gGT->renderFlags = flags & ~RENDER_FLAG_CHECKERED_FLAG;
 		}
 		break;
@@ -315,10 +342,12 @@ u32 *RaceFlag_GetOT(void)
 	}
 }
 
+
 void RaceFlag_ResetTextAnim(void)
 {
-	*(volatile s32 *)&RaceFlag_LoadingTextAnimFrame = -1;
+	*(volatile s32 *)&sdata->RaceFlag_LoadingTextAnimFrame = -1;
 }
+
 
 void RaceFlag_DrawLoadingString(void)
 {
@@ -336,18 +365,16 @@ void RaceFlag_DrawLoadingString(void)
 	u32 *oldOT;
 	u8 glyph[3];
 
-#ifdef CTR_NATIVE
 	// NOTE(aalhendi): Font loops look ahead before checking the glyph count.
 	// Keep that byte inside initialized storage for either one- or two-byte glyphs.
 	glyph[1] = 0;
 	glyph[2] = 0;
-#endif
 
 	// Draw loading text into the active swapchain's ordering table.
 	oldOT = (u32 *)gGT->pushBuffer_UI.ptrOT;
 
 	gGT->pushBuffer_UI.ptrOT = gGT->otSwapchainDB[gGT->swapchainIndex];
-	loadingText = lngStrings[LNG_LOADING];
+	loadingText = GAME_LANGUAGE_STRINGS[LNG_LOADING];
 
 	// get length of "LOADING..." string
 	loadingTextBytes = strlen(loadingText);
@@ -358,25 +385,25 @@ void RaceFlag_DrawLoadingString(void)
 	textByteIndex = 0;
 
 	// if game is not loading
-	if (g_loadingStage == LOAD_IDLE)
+	if (RACE_FLAG_LOADING_STAGE == LOAD_IDLE)
 	{
-		s32 transition = RaceFlag_Transition;
+		s32 transition = sdata->RaceFlag_Transition;
 		b32 atLimit = transition <= RACE_FLAG_LOADING_IDLE_SLIDE_LIMIT;
 		if (!atLimit)
 		{
 			// NOTE(aalhendi): Keep the decision live until the update so width narrowing cannot fill its branch delay slot.
 			CTR_PSX_KEEP_VALUE(atLimit);
-			*(volatile s32 *)&RaceFlag_Transition = transition - RACE_FLAG_LOADING_IDLE_SLIDE_STEP;
+			*(volatile s32 *)&sdata->RaceFlag_Transition = transition - RACE_FLAG_LOADING_IDLE_SLIDE_STEP;
 		}
 	}
 	else
 	{
-		RaceFlag_Transition = 0;
+		sdata->RaceFlag_Transition = 0;
 	}
 
-	drawX = (u16)RaceFlag_Transition - (s16)textWidth / 2;
+	drawX = (u16)sdata->RaceFlag_Transition - (s16)textWidth / 2;
 
-	letterAnimFrame = RaceFlag_LoadingTextAnimFrame;
+	letterAnimFrame = sdata->RaceFlag_LoadingTextAnimFrame;
 
 	if (0 < loadingTextBytes)
 	{
@@ -417,7 +444,7 @@ void RaceFlag_DrawLoadingString(void)
 
 				glyphByteCount = 2;
 			}
-			if ((s16)letterX != RACE_FLAG_LOADING_OFFSCREEN_X)
+			if ((s16)letterX != RACE_FLAG_LOADING_OFFSCREEN_X && g_config.loadingScreen != LOADING_SCREEN_NO_TEXT)
 			{
 				DecalFont_DrawLineStrlen((char *)glyph, glyphByteCount, (s16)(drawX + letterX), RACE_FLAG_LOADING_Y, RACE_FLAG_LOADING_FONT_SIZE,
 				                         RACE_FLAG_LOADING_TEXT_FLAGS);
@@ -450,17 +477,17 @@ void RaceFlag_DrawLoadingString(void)
 			frameAdvance = RACE_FLAG_LOADING_MIN_FRAME_ADVANCE;
 		}
 
-		RaceFlag_LoadingTextAnimFrame += frameAdvance;
+		sdata->RaceFlag_LoadingTextAnimFrame += frameAdvance;
 	}
 
 	else
 	{
-		if ((u32)(g_loadingStage - RACE_FLAG_LOADING_REPEAT_STAGE_FIRST) < RACE_FLAG_LOADING_REPEAT_STAGE_COUNT)
+		if ((u32)(RACE_FLAG_LOADING_STAGE - RACE_FLAG_LOADING_REPEAT_STAGE_FIRST) < RACE_FLAG_LOADING_REPEAT_STAGE_COUNT)
 		{
-			*(volatile s32 *)&RaceFlag_LoadingTextAnimFrame = 0;
+			*(volatile s32 *)&sdata->RaceFlag_LoadingTextAnimFrame = 0;
 		}
 		else
-			RaceFlag_LoadingTextAnimFrame = -1;
+			sdata->RaceFlag_LoadingTextAnimFrame = -1;
 	}
 	return;
 }
@@ -485,7 +512,7 @@ static inline s32 RaceFlag_DecodeSine(u32 angle, s32 sine)
 
 static inline s32 RaceFlag_Sin(u32 angle)
 {
-	const struct TrigTable *table = g_trigApprox;
+	const struct TrigTable *table = RACE_FLAG_TRIG;
 	return RaceFlag_DecodeSine(angle, (s32)CTR_ReadU32AlignedLE(&table[angle & RACE_FLAG_TRIG_TABLE_MASK]));
 }
 
@@ -505,7 +532,7 @@ static inline s32 RaceFlag_StepWave(s32 *wave, s32 advance, s32 *light)
 		angle = (u32)wave[0] + 512;
 		wave[0] = (s32)angle;
 		{
-			const struct TrigTable *table = g_trigApprox;
+			const struct TrigTable *table = RACE_FLAG_TRIG;
 			sine = (s32)CTR_ReadU32AlignedLE(&table[angle & RACE_FLAG_TRIG_TABLE_MASK]);
 			CTR_PSX_OBSERVE_VALUE(sine);
 			sine = RaceFlag_DecodeSine(angle, sine);
@@ -514,7 +541,7 @@ static inline s32 RaceFlag_StepWave(s32 *wave, s32 advance, s32 *light)
 		angle = (u32)wave[2] + 200;
 		wave[2] = (s32)angle;
 		{
-			const struct TrigTable *table = g_trigApprox;
+			const struct TrigTable *table = RACE_FLAG_TRIG;
 			sine = (s32)CTR_ReadU32AlignedLE(&table[angle & RACE_FLAG_TRIG_TABLE_MASK]);
 			CTR_PSX_OBSERVE_VALUE(sine);
 			sine = RaceFlag_DecodeSine(angle, sine);
@@ -536,9 +563,69 @@ static inline u32 RaceFlag_ScreenSignMask(void)
 	return 0x80008000u;
 }
 
-void RaceFlag_DrawSelf(void)
+static void RaceFlag_DrawFade(u32 *ot, s32 position)
+{
+	typedef struct
+	{
+		u32 tag;
+		u32 tpage;
+		POLY_F4 quad;
+	} RaceFlagFadePacket;
+	struct PrimMem *primMem = &GAME_TRACKER->backBuffer->primMem;
+	RaceFlagFadePacket *packet = primMem->cursor;
+	int strength;
+
+	if (position < 0)
+	{
+		position = -position;
+	}
+	if (position >= RACE_FLAG_POSITION_OFFSCREEN)
+	{
+		return;
+	}
+	if ((u8 *)(packet + 1) > (u8 *)primMem->guardEnd)
+	{
+		return;
+	}
+	strength = (RACE_FLAG_POSITION_OFFSCREEN - position) * 255 / RACE_FLAG_POSITION_OFFSCREEN;
+	setlen(packet, 7);
+	packet->tpage = 0xe1000e40;
+	packet->quad.tag = 0;
+	packet->quad.code = 0x2a;
+	packet->quad.r0 = strength;
+	packet->quad.g0 = strength;
+	packet->quad.b0 = strength;
+	packet->quad.x0 = 0;
+	packet->quad.y0 = 0;
+	packet->quad.x1 = 512;
+	packet->quad.y1 = 0;
+	packet->quad.x2 = 0;
+	packet->quad.y2 = 240;
+	packet->quad.x3 = 512;
+	packet->quad.y3 = 240;
+	AddPrim(ot, packet);
+	primMem->cursor = packet + 1;
+}
+
+static void RaceFlag_ScaleScreenX(u32 *points, int count, int factor)
+{
+	const int centerX = 256;
+	if (factor == 1000)
+	{
+		return;
+	}
+	for (int i = 0; i < count; i++)
+	{
+		int x = (s16)points[i];
+		x = centerX + (x - centerX) * factor / 1000;
+		points[i] = (points[i] & 0xffff0000u) | (u16)x;
+	}
+}
+
+static void RaceFlag_DrawFlag(u32 *ot, s16 flagPosition)
 {
 	SVECTOR positions[3];
+	MATRIX flagMatrix = RACE_FLAG_MATRIX;
 	s32 columnWave[5];
 	u8 colors[2];
 	s32 leftLight;
@@ -557,105 +644,87 @@ void RaceFlag_DrawSelf(void)
 	s32 height;
 	register s32 rightLight CTR_PSX_REGISTER("$25");
 	u32 rippleAngle;
-	u32 *ot;
 	register u32 *writeScreen CTR_PSX_REGISTER("$9");
 	u32 *readScreen;
 	s32 packedRight;
 	register POLY_G4 *poly CTR_PSX_REGISTER("$8");
-	s16 flagPosition;
-	if (!RaceFlag_CanDraw)
-	{
-		return;
-	}
-	if (RaceFlag_LoadingTextAnimFrame < 0)
-	{
-		s32 stage = g_loadingStage;
-		b32 tooEarly = stage < 6;
-
-		if ((!tooEarly) && (stage < 8))
-		{
-			RaceFlag_LoadingTextAnimFrame = 0;
-		}
-		if (RaceFlag_LoadingTextAnimFrame < 0)
-		{
-			goto SkipText;
-		}
-	}
-	RaceFlag_DrawLoadingString();
-SkipText:
-	*((volatile s32 *)(&RaceFlag_CopyLoadStage)) = g_loadingStage;
-
-	ot = RaceFlag_GetOT();
-	CTR_GteSetRotMatrix(&matrixTitleFlag);
-	CTR_GteSetTransMatrix(&matrixTitleFlag);
+	const int aspectFactor = Widescreen_GetFactor();
+	const int extraColumns = (RACE_FLAG_COLUMNS * (1000 - aspectFactor) + 2 * aspectFactor - 1) / (2 * aspectFactor);
+	const int extraRows = (RACE_FLAG_SCREEN_ROWS * (1000 - aspectFactor) + 2 * aspectFactor - 1) / (2 * aspectFactor);
+	const int screenRows = RACE_FLAG_SCREEN_ROWS + 2 * extraRows;
+	const int pointsPerColumn = screenRows * RACE_FLAG_SCREEN_POINTS_PER_ROW;
+	// Reduce horizontal recession so the compressed flag still spans the viewport.
+	flagMatrix.m[2][0] = flagMatrix.m[2][0] * aspectFactor / 1000;
+	CTR_GteSetRotMatrix(&flagMatrix);
+	CTR_GteSetTransMatrix(&flagMatrix);
 	CTR_GteSetGeomOffset(256, 120);
 	gte_SetGeomScreen(256);
-	firstWave = checkerFlagVariables;
+	firstWave = RACE_FLAG_WAVE;
 	poly = 0;
 	writeScreen = RACE_FLAG_SCREEN_BASE;
 	toggle = 1;
-	columnPhase = RaceFlag_ElapsedTime >> 5;
-	rippleAngle = columnPhase;
+	columnPhase = (sdata->RaceFlag_ElapsedTime >> 5) - extraColumns * 256;
+	rippleAngle = columnPhase - extraRows * RACE_FLAG_SCREEN_POINTS_PER_ROW * RACE_FLAG_RIPPLE_STEP;
 	height = RaceFlag_StepWave(firstWave, firstWave[3] * GAME_TRACKER->elapsedTimeMS, &leftLight);
-	depth = ((height * checkerFlagVariables[1]) >> 13) + 640;
-	positions[0].vy = -910;
-	flagPosition = RaceFlag_Position;
-	positions[1].vy = -816;
-	positions[2].vy = -722;
-	flagPosition = (-3006) - flagPosition;
+	depth = ((height * RACE_FLAG_WAVE[1]) >> 13) + 640;
+	positions[0].vy = -910 - extraRows * RACE_FLAG_ROW_HEIGHT;
+	positions[1].vy = -816 - extraRows * RACE_FLAG_ROW_HEIGHT;
+	positions[2].vy = -722 - extraRows * RACE_FLAG_ROW_HEIGHT;
+	flagPosition = (-3006) - flagPosition - extraColumns * RACE_FLAG_COLUMN_WIDTH;
 	positions[0].vx = flagPosition;
 	positions[1].vx = flagPosition;
 	positions[2].vx = flagPosition;
-	for (row = 0; row < RACE_FLAG_SCREEN_ROWS; ++row)
+	for (row = 0; row < screenRows; ++row)
 	{
 		for (firstPoint = 0; firstPoint < RACE_FLAG_SCREEN_POINTS_PER_ROW; ++firstPoint)
 		{
 			sine = RaceFlag_Sin(rippleAngle) + 4095;
 			positions[firstPoint].vz = depth + ((sine * 32) >> 13);
-			rippleAngle += 300;
+			rippleAngle += RACE_FLAG_RIPPLE_STEP;
 		}
 
 		CTR_GteLoadPositionsV0V1V2(positions, &positions[1], &positions[2]);
 		gte_rtpt();
-		positions[0].vy += 282;
-		positions[1].vy += 282;
-		positions[2].vy = positions[2].vy + 282;
+		positions[0].vy += RACE_FLAG_ROW_HEIGHT;
+		positions[1].vy += RACE_FLAG_ROW_HEIGHT;
+		positions[2].vy += RACE_FLAG_ROW_HEIGHT;
 		CTR_GteStorePositionsXY(writeScreen, writeScreen + 1, writeScreen + 2);
+		RaceFlag_ScaleScreenX(writeScreen, RACE_FLAG_SCREEN_POINTS_PER_ROW, aspectFactor);
 		writeScreen += 3;
 	}
 
 	rightLight = leftLight;
-	columnWave[0] = checkerFlagVariables[0];
-	columnWave[1] = checkerFlagVariables[1];
-	columnWave[2] = checkerFlagVariables[2];
-	columnWave[3] = checkerFlagVariables[3];
-	columnWave[4] = checkerFlagVariables[4];
+	columnWave[0] = RACE_FLAG_WAVE[0];
+	columnWave[1] = RACE_FLAG_WAVE[1];
+	columnWave[2] = RACE_FLAG_WAVE[2];
+	columnWave[3] = RACE_FLAG_WAVE[3];
+	columnWave[4] = RACE_FLAG_WAVE[4];
 
-	for (column = 1; column < 35; ++column)
+	for (column = 1; column < RACE_FLAG_COLUMNS + 2 * extraColumns; ++column)
 	{
 		{
-			// Alternate two 30-vertex scratch banks; keep the byte offset separate from the cursor base.
+			// Alternate two scratch banks sized for the extended columns.
 			register u8 *columnBase CTR_PSX_REGISTER("$3") = (u8 *)(RACE_FLAG_SCREEN_BASE - 1);
-			register s32 byteOffset CTR_PSX_REGISTER("$2") = toggle * (RACE_FLAG_SCREEN_POINTS_PER_COLUMN * 4);
+			register s32 byteOffset CTR_PSX_REGISTER("$2") = toggle * (pointsPerColumn * 4);
 			writeScreen = (u32 *)(columnBase + byteOffset);
 		}
 		toggle ^= 1;
-		readScreen = RACE_FLAG_SCREEN_BASE + (toggle * RACE_FLAG_SCREEN_POINTS_PER_COLUMN);
+		readScreen = RACE_FLAG_SCREEN_BASE + (toggle * pointsPerColumn);
 		columnPhase += 256;
-		rippleAngle = columnPhase;
+		rippleAngle = columnPhase - extraRows * RACE_FLAG_SCREEN_POINTS_PER_ROW * RACE_FLAG_RIPPLE_STEP;
 		height = RaceFlag_StepWave(columnWave, columnWave[3] * 64, &leftLight);
 		depth = ((height * columnWave[1]) >> 13) + 640;
-		positions[0].vy = -910;
-		positions[1].vy = -816;
-		positions[2].vy = -722;
-		positions[0].vx += 100;
-		positions[1].vx += 100;
-		positions[2].vx += 100;
+		positions[0].vy = -910 - extraRows * RACE_FLAG_ROW_HEIGHT;
+		positions[1].vy = -816 - extraRows * RACE_FLAG_ROW_HEIGHT;
+		positions[2].vy = -722 - extraRows * RACE_FLAG_ROW_HEIGHT;
+		positions[0].vx += RACE_FLAG_COLUMN_WIDTH;
+		positions[1].vx += RACE_FLAG_COLUMN_WIDTH;
+		positions[2].vx += RACE_FLAG_COLUMN_WIDTH;
 		for (point = 0; point < RACE_FLAG_SCREEN_POINTS_PER_ROW; ++point)
 		{
-			sine = RaceFlag_DecodeSine(rippleAngle, (s32)CTR_ReadU32AlignedLE(&g_trigApprox[rippleAngle & RACE_FLAG_TRIG_TABLE_MASK])) + 4095;
+			sine = RaceFlag_DecodeSine(rippleAngle, (s32)CTR_ReadU32AlignedLE(&RACE_FLAG_TRIG[rippleAngle & RACE_FLAG_TRIG_TABLE_MASK])) + 4095;
 			positions[point].vz = depth + ((sine * 32) >> 13);
-			rippleAngle += 300;
+			rippleAngle += RACE_FLAG_RIPPLE_STEP;
 		}
 
 		CTR_GteLoadPositionsV0V1V2(positions, &positions[1], &positions[2]);
@@ -669,21 +738,22 @@ SkipText:
 			s32 shadeScale;
 			register s32 inverseRight CTR_PSX_REGISTER("$10");
 			++row;
-			if (row < RACE_FLAG_SCREEN_ROWS + 1)
+			if (row < screenRows + 1)
 			{
 				CTR_GteStorePositionsXY(writeScreen + 1, writeScreen + 2, writeScreen + 3);
-				if (row < RACE_FLAG_SCREEN_ROWS)
+				RaceFlag_ScaleScreenX(writeScreen + 1, RACE_FLAG_SCREEN_POINTS_PER_ROW, aspectFactor);
+				if (row < screenRows)
 				{
 					for (point = 0; point < RACE_FLAG_SCREEN_POINTS_PER_ROW; ++point)
 					{
-						sine = RaceFlag_DecodeSine(rippleAngle, (s32)CTR_ReadU32AlignedLE(&g_trigApprox[rippleAngle & RACE_FLAG_TRIG_TABLE_MASK])) + 4095;
+						sine = RaceFlag_DecodeSine(rippleAngle, (s32)CTR_ReadU32AlignedLE(&RACE_FLAG_TRIG[rippleAngle & RACE_FLAG_TRIG_TABLE_MASK])) + 4095;
 						positions[point].vz = depth + ((sine * 32) >> 13);
-						rippleAngle += 300;
+						rippleAngle += RACE_FLAG_RIPPLE_STEP;
 					}
 
-					positions[0].vy += 282;
-					positions[1].vy += 282;
-					positions[2].vy += 282;
+					positions[0].vy += RACE_FLAG_ROW_HEIGHT;
+					positions[1].vy += RACE_FLAG_ROW_HEIGHT;
+					positions[2].vy += RACE_FLAG_ROW_HEIGHT;
 					CTR_GteLoadPositionsV0V1V2(positions, &positions[1], &positions[2]);
 					gte_rtpt();
 				}
@@ -724,17 +794,17 @@ SkipText:
 							back->primMem.cursor = next + 1;
 						}
 
-#ifdef CTR_NATIVE
 						// NOTE(aalhendi): Retail reuses the last packet on exhaustion, which can
 						// create a cyclic OT link. Native stops before relinking that packet.
 						else
+						{
 							return;
-#endif
+						}
 						if (!poly)
 						{
 							return;
 						}
-						if (((column >> 2) + (segment >> 2)) & 1)
+						if ((((column - extraColumns) >> 2) + ((segment - extraRows * RACE_FLAG_SCREEN_POINTS_PER_ROW) >> 2)) & 1)
 						{
 							s32 left = *((volatile s32 *)(&leftLight));
 							colors[0] = darkRight;
@@ -776,9 +846,80 @@ SkipText:
 					++segment;
 				} while (quadPoint < RACE_FLAG_SCREEN_POINTS_PER_ROW);
 			}
-		} while (row < RACE_FLAG_SCREEN_ROWS);
+		} while (row < screenRows);
 		rightLight = leftLight;
 	}
 
-	RaceFlag_ElapsedTime = (s32)(((u32)RaceFlag_ElapsedTime) + (GAME_TRACKER->elapsedTimeMS * 100));
+	sdata->RaceFlag_ElapsedTime = (s32)(((u32)sdata->RaceFlag_ElapsedTime) + (GAME_TRACKER->elapsedTimeMS * 100));
+}
+
+void RaceFlag_DrawSelf(void)
+{
+	u32 *ot;
+	if (!RACE_FLAG_CAN_DRAW)
+	{
+		return;
+	}
+	if (RACE_FLAG_LOADING_STAGE != LOAD_IDLE)
+	{
+		s_raceFlagLoadingFadeActive = 1;
+		s_raceFlagMenuFadeElapsed = 0;
+	}
+	else if (g_config.loadingScreen == LOADING_SCREEN_FADE && s_raceFlagLoadingFadeActive &&
+	         GAME_TRACKER->levelID == MAIN_MENU_LEVEL)
+	{
+		s_raceFlagMenuFadeElapsed += GAME_TRACKER->elapsedTimeMS;
+		if (s_raceFlagMenuFadeElapsed >= RACE_FLAG_LOADING_FADE_DURATION_MS)
+		{
+			s_raceFlagLoadingFadeActive = 0;
+		}
+		else
+		{
+			RaceFlag_DrawFade(GAME_TRACKER->otSwapchainDB[GAME_TRACKER->swapchainIndex],
+			                  s_raceFlagMenuFadeElapsed * RACE_FLAG_POSITION_OFFSCREEN / RACE_FLAG_LOADING_FADE_DURATION_MS);
+			RaceFlag_DrawFlag(GAME_TRACKER->pushBuffer[0].ptrOT + 0x3ff, RACE_FLAG_POSITION_ONSCREEN);
+			return;
+		}
+	}
+	else if (sdata->RaceFlag_AnimationType != RACE_FLAG_TRANSITION_OFFSCREEN &&
+	         !((sdata->mainGameState == 1 || sdata->mainGameState == 2) && GAME_TRACKER->levelID != MAIN_MENU_LEVEL))
+	{
+		s_raceFlagLoadingFadeActive = 0;
+	}
+	if (g_config.loadingScreen == LOADING_SCREEN_FADE && s_raceFlagLoadingFadeActive)
+	{
+		// Advance the transition, but always draw the fade in front of the UI.
+		RaceFlag_GetOT();
+		RaceFlag_DrawFade(GAME_TRACKER->otSwapchainDB[GAME_TRACKER->swapchainIndex], sdata->RaceFlag_Position);
+		// The main menu uses the flag as its background.
+		if (RACE_FLAG_LOADING_STAGE == LOAD_REQUESTED && (GAME_TRACKER->gameMode1 & MAIN_MENU) != 0)
+		{
+			RaceFlag_DrawFlag(GAME_TRACKER->pushBuffer[0].ptrOT + 0x3ff, RACE_FLAG_POSITION_ONSCREEN);
+		}
+		if (RACE_FLAG_LOADING_STAGE == LOAD_IDLE && RaceFlag_IsFullyOffScreen())
+		{
+			s_raceFlagLoadingFadeActive = 0;
+		}
+		return;
+	}
+	if (sdata->RaceFlag_LoadingTextAnimFrame < 0)
+	{
+		s32 stage = RACE_FLAG_LOADING_STAGE;
+		b32 tooEarly = stage < 6;
+
+		if ((!tooEarly) && (stage < 8))
+		{
+			sdata->RaceFlag_LoadingTextAnimFrame = 0;
+		}
+		if (sdata->RaceFlag_LoadingTextAnimFrame < 0)
+		{
+			goto SkipText;
+		}
+	}
+	RaceFlag_DrawLoadingString();
+SkipText:
+	*((volatile s32 *)(&sdata->RaceFlag_CopyLoadStage)) = RACE_FLAG_LOADING_STAGE;
+
+	ot = RaceFlag_GetOT();
+	RaceFlag_DrawFlag(ot, sdata->RaceFlag_Position);
 }

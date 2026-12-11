@@ -187,7 +187,7 @@ static int DrawLevelOvr4P_DrawViewportBucket(struct DrawLevelOvr1PRenderList *re
 	void *bucketValue = DrawLevelOvr1P_GetRenderListBucketValue(renderList, bucket);
 	u32 setupAddress = R229.bucketSetupAddresses[bucketIndex];
 	u32 handlerAddress = R229.bucketHandlerAddresses[bucketIndex];
-	struct QuadBlock **renderedOverflowBase = (struct QuadBlock **)ptrRenderedQuadblockDestination_forEachPlayer[playerIndex];
+	struct QuadBlock **renderedOverflowBase = (struct QuadBlock **)data.ptrRenderedQuadblockDestination_forEachPlayer[playerIndex];
 
 	*didDispatch = 0;
 
@@ -202,7 +202,7 @@ static int DrawLevelOvr4P_DrawViewportBucket(struct DrawLevelOvr1PRenderList *re
 		DrawLevelOvr4P_ApplyBucketSetup(setupAddress, handlerAddress);
 	}
 
-	DrawLevelOvr1P_SetViewportScratchContext(pb, visFaceList, PtrClipBuffer[playerIndex], *clipCursor, renderedOverflowBase);
+	DrawLevelOvr1P_SetViewportScratchContext(pb, visFaceList, data.PtrClipBuffer[playerIndex], *clipCursor, renderedOverflowBase);
 	if (!DrawLevelOvr4P_DispatchBucketHandler(handlerAddress, bucketValue, pb, mesh, primMem, visFaceList))
 	{
 		return 0;
@@ -378,10 +378,10 @@ void DrawLevelOvr4P(void *LevRenderList, struct PushBuffer *pb, struct BSP *bspL
 		return;
 	}
 
-	clipCursors[0] = PtrClipBuffer[0];
-	clipCursors[1] = PtrClipBuffer[1];
-	clipCursors[2] = PtrClipBuffer[2];
-	clipCursors[3] = PtrClipBuffer[3];
+	clipCursors[0] = data.PtrClipBuffer[0];
+	clipCursors[1] = data.PtrClipBuffer[1];
+	clipCursors[2] = data.PtrClipBuffer[2];
+	clipCursors[3] = data.PtrClipBuffer[3];
 
 	DrawLevelOvr1P_Scratch()->pushBufferPtr32[0] = (u32)(u32)&pb[0];
 	DrawLevelOvr1P_Scratch()->pushBufferPtr32[1] = (u32)(u32)&pb[1];

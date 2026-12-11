@@ -17,7 +17,10 @@ void RB_Potion_OnShatter_TeethCallback(struct ScratchpadStruct *sps, void *hitOb
 		{
 			if ((s16)instDef->modelID == STATIC_TEETH) // tiger temple door
 			{
-				RB_Teeth_OpenDoor(teethInst);
+				if (!Chaos_DeferImpact(CHAOS_IMPACT_BURST_LEVEL, sps->Union.ThBuckColl.thread, NULL, bspHitbox))
+				{
+					RB_Teeth_OpenDoor(teethInst);
+				}
 			}
 		}
 	}
@@ -91,13 +94,9 @@ void RB_Potion_ThTick_InAir(struct Thread *t)
 
 	sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND | QUADBLOCK_FLAG_TRIGGER;
 	sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
-	sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_FORCE_INSTANCE_HIT;
+	sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_FORCE_INSTANCE_HIT | COLL_SearchLodFlag();
 
 	collisionTracker = GAME_TRACKER;
-	if (collisionTracker->numPlyrCurrGame < 3)
-	{
-		sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_TEST_INSTANCES | COLL_SEARCH_HIGH_LOD | COLL_SEARCH_FORCE_INSTANCE_HIT;
-	}
 
 	sps->ptr_mesh_info = collisionTracker->level1->ptr_mesh_info;
 
@@ -119,7 +118,7 @@ void RB_Potion_ThTick_InAir(struct Thread *t)
 		if ((((u8)bspHitbox->flag & 0x80) != 0) && (instDef = bspHitbox->data.hitbox.instDef, instDef != NULL) && ((s16)instDef->modelID == STATIC_TEETH) &&
 		    (instDef->ptrInstance != NULL))
 		{
-			if ((doorAccessFlags & 1) != 0)
+			if ((sdata->doorAccessFlags & 1) != 0)
 			{
 				destroy = 0;
 			}

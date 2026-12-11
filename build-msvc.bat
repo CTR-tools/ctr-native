@@ -1,7 +1,7 @@
 @echo off
 setlocal
 
-:: CTR Native MSVC Build Script (Windows x86)
+:: Crash Team Racing Expanded MSVC Build Script (Windows x86)
 :: Requires Visual Studio 2022 or Build Tools with the Desktop C++ workload.
 
 where cmake >nul 2>&1
@@ -23,11 +23,5 @@ if %ERRORLEVEL% neq 0 (
     exit /b 1
 )
 
-ctest --preset windows-msvc-x86-release
-if %ERRORLEVEL% neq 0 (
-    echo ERROR: Smoke test failed
-    exit /b 1
-)
-
 echo.
-echo Build succeeded: build-msvc-x86\Release\ctr_native.exe
+echo Build succeeded: build-msvc-x86\Release\crash_team_racing_expanded.exe

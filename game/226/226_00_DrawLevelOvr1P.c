@@ -1,4 +1,5 @@
 #include <common.h>
+#include "../RenderLevel/RenderLevelLod.h"
 
 struct DrawLevelOvr1PFaceSelector
 {
@@ -31,8 +32,6 @@ enum DrawLevelOvr1PDepth
 	DRAW_LEVEL_OVR1P_MAX_OT_INDEX = 1020,
 	DRAW_LEVEL_OVR1P_RECURSION_FRAME_SIZE = 0xb8,
 	DRAW_LEVEL_OVR1P_MAX_NEAR_SUBDIV_DEPTH = 2,
-	DRAW_LEVEL_OVR1P_CLIP_RECORD_GT3_SIZE = 0x30,
-	DRAW_LEVEL_OVR1P_CLIP_RECORD_GT4_SIZE = 0x3c,
 	DRAW_LEVEL_OVR1P_CLIP_RECORD_PRIM_RESERVE = 0xd68,
 	DRAW_LEVEL_OVR1P_BUCKET_RESERVE_4X1 = 0x1040,
 	DRAW_LEVEL_OVR1P_BUCKET_RESERVE_4X2 = 0x1380,
@@ -376,7 +375,6 @@ static int DrawLevelOvr1P_IsPlausibleTextureLayout(const struct TextureLayout *t
 	return (texture->tpage & 0xfe00) == 0;
 }
 
-#ifdef CTR_NATIVE
 // NOTE(aalhendi): Native data-boundary shim. Retail ptrmap leaves PSX address
 // words in level data; native level loads store host-rebased pointers instead.
 static int DrawLevelOvr1P_MempackContains(const struct Mempack *pack, u32 ptr, u32 *span)
@@ -406,19 +404,19 @@ static const struct Mempack *DrawLevelOvr1P_FindMempackContaining(u32 ptr)
 {
 	const struct Mempack *bestPack = NULL;
 	u32 bestSpan = UINTPTR_MAX;
-	struct GameTracker *gGT = GAME_TRACKER;
+	struct GameTracker *gGT = sdata->gGT;
 
 	// PtrMempack can point at inactive mask/podium loads while level1 renders.
 	if ((gGT == NULL) || ((gGT->gameMode2 & LEV_SWAP) == 0))
 	{
-		const struct Mempack *mainPack = &mempack[0];
+		const struct Mempack *mainPack = &sdata->mempack[0];
 
 		return DrawLevelOvr1P_MempackContains(mainPack, ptr, NULL) ? mainPack : NULL;
 	}
 
 	for (s32 packIndex = 0; packIndex < 4; packIndex++)
 	{
-		const struct Mempack *pack = &mempack[packIndex];
+		const struct Mempack *pack = &sdata->mempack[packIndex];
 		u32 span;
 
 		if (DrawLevelOvr1P_MempackContains(pack, ptr, &span))
@@ -462,11 +460,9 @@ static int DrawLevelOvr1P_IsNativeLevelSpan(u32 ptr, u32 size)
 	return end <= (u32)pack->start + span;
 }
 
-#endif
 
 static int DrawLevelOvr1P_IsNativeLevelTexturePointer(u32 value)
 {
-#ifdef CTR_NATIVE
 	// NOTE(aalhendi): Native classifies host-rebased level texture pointers at
 	// the data boundary; renderer control flow still follows retail sign tests.
 	u32 ptr = (u32)value;
@@ -477,10 +473,6 @@ static int DrawLevelOvr1P_IsNativeLevelTexturePointer(u32 value)
 	}
 
 	return DrawLevelOvr1P_IsPlausibleTextureLayout((const struct TextureLayout *)ptr);
-#else
-	(void)value;
-	return 0;
-#endif
 }
 
 static int DrawLevelOvr1P_TreatAsRetailNegativeTextureWord(u32 value)
@@ -505,38 +497,32 @@ static u32 DrawLevelOvr1P_GetProjectedOtSlotWord(const struct DrawLevelOvr1PScra
 	return slotWord;
 }
 
-#ifdef CTR_NATIVE
 static int DrawLevelOvr1P_TryConvertNativeMempackPointerToPsxWord(u32 hostWord, u32 *psxWord)
 {
 	const u32 psxRamBase = 0x80000000u;
-	const u32 psxRamSize = 0x200000u;
 	u32 hostPtr = (u32)hostWord;
 	const struct Mempack *pack = DrawLevelOvr1P_FindMempackContaining(hostPtr);
-	if (pack == NULL || pack->endOfMemory == NULL)
+	const struct PlatformMempackArena *arena = Platform_GetMempackArena();
+	if (pack == NULL || arena == NULL || arena->base == NULL || arena->backingSize <= 0)
 	{
 		return 0;
 	}
 
-	u32 hostEnd = (u32)pack->endOfMemory;
-	if (hostEnd < psxRamSize)
+	u32 hostBase = (u32)arena->base;
+	u32 hostEnd = hostBase + (u32)arena->backingSize;
+	if ((hostEnd < hostBase) || (hostPtr < hostBase) || (hostPtr >= hostEnd))
 	{
 		return 0;
 	}
 
-	u32 hostBase = hostEnd - psxRamSize;
-	if (hostPtr < hostBase || hostPtr >= hostEnd)
-	{
-		return 0;
-	}
-
+	// Preserve the PS1-shaped address bytes even when native allocations use
+	// the arena extension above the original 2 MiB address space.
 	*psxWord = psxRamBase + (u32)(hostPtr - hostBase);
 	return 1;
 }
-#endif
 
 static struct TextureLayout *DrawLevelOvr1P_ResolveTexturePointerChecked(u32 texturePtr)
 {
-#ifdef CTR_NATIVE
 	struct TextureLayout *texture;
 
 	if (texturePtr == 0)
@@ -566,14 +552,10 @@ static struct TextureLayout *DrawLevelOvr1P_ResolveTexturePointerChecked(u32 tex
 	}
 
 	return DrawLevelOvr1P_IsPlausibleTextureLayout(texture) ? texture : NULL;
-#else
-	return DrawLevelOvr1P_ResolveTexturePointer(texturePtr);
-#endif
 }
 
 static s8 DrawLevelOvr1P_ReadRetailQuadBlockByte(const struct QuadBlock *block, u32 byteOffset)
 {
-#ifdef CTR_NATIVE
 	if (byteOffset >= 0x1c && byteOffset < 0x2c)
 	{
 		u32 pointerWordOffset = byteOffset & ~3u;
@@ -587,7 +569,6 @@ static s8 DrawLevelOvr1P_ReadRetailQuadBlockByte(const struct QuadBlock *block, 
 			return (s8)((psxWord >> ((byteOffset & 3u) * 8)) & 0xff);
 		}
 	}
-#endif
 
 	return *(const s8 *)((const u8 *)block + byteOffset);
 }
@@ -830,7 +811,6 @@ static void DrawLevelOvr1P_PrepareDeepestMosaicUv(const struct DrawLevelOvr1PScr
 	}
 
 	u32 mosaicBase = DrawLevelOvr1P_Scratch()->mosaicTextureWord;
-#ifdef CTR_NATIVE
 	// NOTE(aalhendi): Retail uses scratch 0x84 directly. Native can inherit
 	// host-rebased pointer words when a wide slot preserves texture state, so
 	// only dereference values that are valid level texture data.
@@ -839,7 +819,7 @@ static void DrawLevelOvr1P_PrepareDeepestMosaicUv(const struct DrawLevelOvr1PScr
 		DrawLevelOvr1P_RestoreProjectedUvScratch();
 		return;
 	}
-#endif
+
 	// NOTE(aalhendi): Retail 0x800a8714/0x800aa334 restores saved UV scratch
 	// for positive inline sentinels, but rebased native hi-texture pointers must
 	// still follow PS1's negative-pointer reload path.
@@ -942,7 +922,7 @@ static u8 *DrawLevelOvr1P_GetClipRecordStart(void)
 		return sDrawLevelOvr1P_ClipRecordStart;
 	}
 
-	return PtrClipBuffer[0];
+	return data.PtrClipBuffer[0];
 }
 
 static void DrawLevelOvr1P_SetClipRecordStart(u8 *start)
@@ -953,7 +933,7 @@ static void DrawLevelOvr1P_SetClipRecordStart(u8 *start)
 static u8 *DrawLevelOvr1P_GetClipRecordEnd(void)
 {
 	u8 *start = DrawLevelOvr1P_GetClipRecordStart();
-	struct GameTracker *gGT = GAME_TRACKER;
+	struct GameTracker *gGT = sdata->gGT;
 
 	if (start == NULL || gGT == NULL)
 	{
@@ -961,20 +941,6 @@ static u8 *DrawLevelOvr1P_GetClipRecordEnd(void)
 	}
 
 	return start + ((u32)MainDB_GetClipSize(gGT->levelID, gGT->numPlyrCurrGame) << 2);
-}
-
-static u32 DrawLevelOvr1P_GetClipRecordSize(int count)
-{
-	return count == 4 ? DRAW_LEVEL_OVR1P_CLIP_RECORD_GT4_SIZE : DRAW_LEVEL_OVR1P_CLIP_RECORD_GT3_SIZE;
-}
-
-static int DrawLevelOvr1P_HasClipRecordSpace(u32 size)
-{
-	u8 *start = DrawLevelOvr1P_GetClipRecordStart();
-	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
-	u8 *end = DrawLevelOvr1P_GetClipRecordEnd();
-
-	return start != NULL && cursor != NULL && end != NULL && cursor >= start && cursor <= end && size <= (u32)(end - cursor);
 }
 
 static u8 DrawLevelOvr1P_MipsSubuSignBit(u32 lhs, u32 rhs)
@@ -987,10 +953,67 @@ static void DrawLevelOvr1P_CopyColorWord(u8 *dst, const u8 *src)
 	DrawLevelOvr1P_WritePackedWord(dst, DrawLevelOvr1P_ReadPackedWord(src));
 }
 
+// PGXP CPU-side precision for the vertices retail builds itself: subdivision
+// midpoints, LOD fades and near-plane clip vertices (see native_pgxp.h).
+
+// Must run before the retail code overwrites dstMid->pos with the truncated
+// average. The recorded value is only trusted while the triplet still holds the
+// integers it was stored with.
+static void DrawLevelOvr1P_PgxpMidpointPos(const struct DrawLevelOvr1PScratchVertex *dstMid, const struct DrawLevelOvr1PScratchVertex *srcA,
+                                           const struct DrawLevelOvr1PScratchVertex *srcB)
+{
+	float a[3];
+	float b[3];
+	float mid[3];
+	s16 vector[3];
+
+	if (!NATIVE_PGXP_ACTIVE())
+	{
+		return;
+	}
+
+	NativePgxp_GetPosition(&srcA->pos[0], &srcA->pos[0], a);
+	NativePgxp_GetPosition(&srcB->pos[0], &srcB->pos[0], b);
+	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
+	{
+		mid[axisIndex] = (a[axisIndex] + b[axisIndex]) * 0.5f;
+		vector[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
+	}
+
+	NativePgxp_SetPosition(&dstMid->pos[0], vector, mid);
+}
+
+// A midpoint that is also a copy of one endpoint keeps that endpoint's exact
+// position, which is what makes a shared edge stay shared.
+static void DrawLevelOvr1P_PgxpCopyPos(const struct DrawLevelOvr1PScratchVertex *dst, const struct DrawLevelOvr1PScratchVertex *src)
+{
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_CopyPosition(&dst->pos[0], &src->pos[0], &src->pos[0]);
+	}
+}
+
+// Must run after the vector has been loaded into GTE V0, which drops V0's exact
+// value on the way in.
+static void DrawLevelOvr1P_PgxpLoadV0(const s16 *pos)
+{
+	float precise[3];
+
+	if (NATIVE_PGXP_ACTIVE() && NativePgxp_GetPosition(pos, pos, precise))
+	{
+		NativePgxp_GteSetInput(0, pos, precise);
+	}
+}
+
 static void DrawLevelOvr1P_CopySourcePosFlags(struct DrawLevelOvr1PScratchVertex *projected, const struct LevVertex *vertex)
 {
 	CTR_COPY_VEC3(projected->pos, CTR_VECTOR_DATA(&vertex->pos));
 	projected->flags = vertex->flags;
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		// The slot now holds a fresh retail vertex, not a subdivision result.
+		NativePgxp_ClearPosition(&projected->pos[0]);
+	}
 }
 
 static void DrawLevelOvr1P_CopySourceVertex(struct DrawLevelOvr1PScratchVertex *projected, const struct LevVertex *vertex)
@@ -1001,8 +1024,10 @@ static void DrawLevelOvr1P_CopySourceVertex(struct DrawLevelOvr1PScratchVertex *
 
 static void DrawLevelOvr1P_CopyProjectedScreenDepth(struct DrawLevelOvr1PScratchVertex *dst, const struct DrawLevelOvr1PScratchVertex *src)
 {
-	dst->posScreen[0] = src->posScreen[0];
-	dst->posScreen[1] = src->posScreen[1];
+	// Subdivision copies an already-projected vertex to a new scratch slot, so
+	// the precise position has to follow it or the copy loses precision.
+	CtrGpu_CopyPackedXY(&dst->posScreen[0], &src->posScreen[0],
+	                   (u16)src->posScreen[0] | ((u32)(u16)src->posScreen[1] << 16));
 	dst->depth = src->depth;
 	dst->clipNear = src->clipNear;
 	dst->clipHalfNear = src->clipHalfNear;
@@ -1078,7 +1103,7 @@ static void Ovr226_800a0f78_ProjectFullDynamicLowQuad(struct LevVertex *vertices
 
 static void Ovr226_800a0d20_SeedEntryScratchPointers(struct DrawLevelOvr1PRenderList *renderList, struct PushBuffer *pb)
 {
-	DrawLevelOvr1P_Scratch()->entry.clip.clipCursorPtr32 = (u32)(u32)PtrClipBuffer[0];
+	DrawLevelOvr1P_Scratch()->entry.clip.clipCursorPtr32 = (u32)(u32)data.PtrClipBuffer[0];
 	DrawLevelOvr1P_Scratch()->pushBufferPtr32[0] = (u32)(u32)pb;
 	DrawLevelOvr1P_Scratch()->renderListPtr32 = (u32)(u32)renderList;
 }
@@ -1346,6 +1371,12 @@ static int DrawLevelOvr1P_NclipProjected(const struct DrawLevelOvr1PScratchVerte
 	MTC2(sxy0, 12);
 	MTC2(sxy1, 13);
 	MTC2(sxy2, 14);
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_GteLoadSXY(12, &vertex0->posScreen[0], sxy0);
+		NativePgxp_GteLoadSXY(13, &vertex1->posScreen[0], sxy1);
+		NativePgxp_GteLoadSXY(14, &vertex2->posScreen[0], sxy2);
+	}
 	gte_nclip();
 	gte_stopz(&nclip);
 
@@ -1355,6 +1386,16 @@ static int DrawLevelOvr1P_NclipProjected(const struct DrawLevelOvr1PScratchVerte
 static u32 DrawLevelOvr1P_PackProjectedSxy(const struct DrawLevelOvr1PScratchVertex *projected)
 {
 	return (u16)projected->posScreen[0] | ((u32)(u16)projected->posScreen[1] << 16);
+}
+
+// Packing a projected vertex into a packet is a copy from one buffer to another,
+// so it has to carry the precise vertex across by address. CtrGpu_WritePackedXY
+// binds by value through the recent-vertex ring instead, which a subdivided quad
+// grid evicts before the packet is written, so those vertices fall back to retail
+// while their neighbours stay sub-pixel (see native_pgxp.h).
+static void DrawLevelOvr1P_WriteProjectedXY(VERTTYPE *xy, const struct DrawLevelOvr1PScratchVertex *projected)
+{
+	CtrGpu_CopyPackedXY(xy, &projected->posScreen[0], DrawLevelOvr1P_PackProjectedSxy(projected));
 }
 
 static int DrawLevelOvr1P_IsProjectedPolyOffscreenPacked(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count)
@@ -1457,6 +1498,7 @@ static void DrawLevelOvr1P_ProjectCopiedGridListMidpoint(struct DrawLevelOvr1PSc
 	u32 depth;
 
 	CTR_GteLoadS16TripletV0(&projected->pos[0]);
+	DrawLevelOvr1P_PgxpLoadV0(&projected->pos[0]);
 	gte_rtps();
 	CTR_GteStoreSXY(&projected->posScreen[0]);
 	gte_stsz(&depth);
@@ -1471,6 +1513,7 @@ static void DrawLevelOvr1P_ProjectCopiedGridRenderedMidpoint(struct DrawLevelOvr
 	u32 threshold = (u32)DrawLevelOvr1P_GetDepthClipThreshold();
 
 	CTR_GteLoadS16TripletV0(&projected->pos[0]);
+	DrawLevelOvr1P_PgxpLoadV0(&projected->pos[0]);
 	gte_rtps();
 	CTR_GteStoreSXY(&projected->posScreen[0]);
 	gte_stsz(&depth);
@@ -1483,6 +1526,7 @@ static void DrawLevelOvr1P_ProjectCopiedGridRenderedMidpoint(struct DrawLevelOvr
 static void DrawLevelOvr1P_BuildMidpointValue(struct DrawLevelOvr1PScratchVertex *dstMid, const struct DrawLevelOvr1PScratchVertex *srcA,
                                               const struct DrawLevelOvr1PScratchVertex *srcB, int writeClipBytes)
 {
+	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
 	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
 	{
 		dstMid->pos[axisIndex] = (s16)(((s32)srcA->pos[axisIndex] + (s32)srcB->pos[axisIndex]) >> 1);
@@ -1523,6 +1567,9 @@ static void Ovr226_800a3a78_BuildGround4x1ListMidpointPair(struct DrawLevelOvr1P
 	const u8 *srcBBytes = (const u8 *)srcB;
 	u32 depth;
 
+	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
+	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
+	DrawLevelOvr1P_PgxpCopyPos(dstB, srcB);
 	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
 	{
 		dstA->pos[axisIndex] = srcA->pos[axisIndex];
@@ -1531,6 +1578,7 @@ static void Ovr226_800a3a78_BuildGround4x1ListMidpointPair(struct DrawLevelOvr1P
 	}
 
 	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
+	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
 	gte_rtps();
 
 	for (int offset = 8; offset <= 10; offset++)
@@ -1570,6 +1618,8 @@ static void Ovr226_800a560c_BuildGround4x2ListEdgeMidpoint(struct DrawLevelOvr1P
 	const u8 *srcBBytes = (const u8 *)srcB;
 	u32 depth;
 
+	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
+	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
 	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
 	{
 		dstA->pos[axisIndex] = srcA->pos[axisIndex];
@@ -1577,6 +1627,7 @@ static void Ovr226_800a560c_BuildGround4x2ListEdgeMidpoint(struct DrawLevelOvr1P
 	}
 
 	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
+	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
 	gte_rtps();
 
 	for (int offset = 8; offset <= 10; offset++)
@@ -1608,6 +1659,9 @@ static void Ovr226_800a56f4_BuildGround4x2ListPairMidpoint(struct DrawLevelOvr1P
 	const u8 *srcBBytes = (const u8 *)srcB;
 	u32 depth;
 
+	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
+	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
+	DrawLevelOvr1P_PgxpCopyPos(dstB, srcB);
 	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
 	{
 		dstA->pos[axisIndex] = srcA->pos[axisIndex];
@@ -1616,6 +1670,7 @@ static void Ovr226_800a56f4_BuildGround4x2ListPairMidpoint(struct DrawLevelOvr1P
 	}
 
 	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
+	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
 	gte_rtps();
 
 	for (int offset = 8; offset <= 10; offset++)
@@ -1664,6 +1719,8 @@ static void Ovr226_800a6510_BuildGround4x2RenderedEdgeMidpoint(struct DrawLevelO
 	const u8 *srcBBytes = (const u8 *)srcB;
 	u32 depth;
 
+	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
+	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
 	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
 	{
 		dstA->pos[axisIndex] = srcA->pos[axisIndex];
@@ -1671,6 +1728,7 @@ static void Ovr226_800a6510_BuildGround4x2RenderedEdgeMidpoint(struct DrawLevelO
 	}
 
 	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
+	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
 	gte_rtps();
 
 	for (int offset = 8; offset <= 10; offset++)
@@ -1710,6 +1768,8 @@ static void Ovr226_800a74a0_BuildDynamicListSubdivideMidpoint(struct DrawLevelOv
 	u8 *dstMidUv = (u8 *)&dstMid->flags;
 	u32 depth;
 
+	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
+	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
 	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
 	{
 		dstA->pos[axisIndex] = srcA->pos[axisIndex];
@@ -1717,6 +1777,7 @@ static void Ovr226_800a74a0_BuildDynamicListSubdivideMidpoint(struct DrawLevelOv
 	}
 
 	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
+	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
 	gte_rtps();
 
 	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
@@ -1767,6 +1828,8 @@ static void Ovr226_800a8150_BuildDynamicRenderedSubdivideMidpoint(struct DrawLev
 	u8 *dstMidUv = (u8 *)&dstMid->flags;
 	u32 depth;
 
+	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
+	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
 	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
 	{
 		dstA->pos[axisIndex] = srcA->pos[axisIndex];
@@ -1774,6 +1837,7 @@ static void Ovr226_800a8150_BuildDynamicRenderedSubdivideMidpoint(struct DrawLev
 	}
 
 	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
+	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
 	gte_rtps();
 
 	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
@@ -1825,6 +1889,9 @@ static void Ovr226_800a4594_BuildGround4x1RenderedMidpointPair(struct DrawLevelO
 	const u8 *srcBBytes = (const u8 *)srcB;
 	u32 depth;
 
+	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
+	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
+	DrawLevelOvr1P_PgxpCopyPos(dstB, srcB);
 	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
 	{
 		dstA->pos[axisIndex] = srcA->pos[axisIndex];
@@ -1833,6 +1900,7 @@ static void Ovr226_800a4594_BuildGround4x1RenderedMidpointPair(struct DrawLevelO
 	}
 
 	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
+	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
 	gte_rtps();
 
 	for (int offset = 8; offset <= 10; offset++)
@@ -1881,6 +1949,8 @@ static void Ovr226_800a17d8_BuildFullDynamicSubdivideMidpoint(struct DrawLevelOv
 	u8 *dstMidBytes = (u8 *)&dstMid->flags;
 	u32 depth;
 
+	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
+	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
 	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
 	{
 		dstA->pos[axisIndex] = srcA->pos[axisIndex];
@@ -1888,6 +1958,7 @@ static void Ovr226_800a17d8_BuildFullDynamicSubdivideMidpoint(struct DrawLevelOv
 	}
 
 	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
+	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
 	gte_rtps();
 
 	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
@@ -2084,13 +2155,13 @@ static void DrawLevelOvr1P_WriteProjectedGT3(POLY_GT3 *poly, const struct DrawLe
                                              u32 uv1, u32 uv2)
 {
 	CtrGpu_WriteColorCode(&poly->r0, DrawLevelOvr1P_GetProjectedColorCode(&projected[indices[0]], code));
-	CtrGpu_WritePackedXY(&poly->x0, DrawLevelOvr1P_PackProjectedSxy(&projected[indices[0]]));
+	DrawLevelOvr1P_WriteProjectedXY(&poly->x0, &projected[indices[0]]);
 	CtrGpu_WritePackedUVWord(&poly->u0, uv0);
 	CtrGpu_WriteColorCode(&poly->r1, DrawLevelOvr1P_GetProjectedColorCode(&projected[indices[1]], 0));
-	CtrGpu_WritePackedXY(&poly->x1, DrawLevelOvr1P_PackProjectedSxy(&projected[indices[1]]));
+	DrawLevelOvr1P_WriteProjectedXY(&poly->x1, &projected[indices[1]]);
 	CtrGpu_WritePackedUVWord(&poly->u1, uv1);
 	CtrGpu_WriteColorCode(&poly->r2, DrawLevelOvr1P_GetProjectedColorCode(&projected[indices[2]], 0));
-	CtrGpu_WritePackedXY(&poly->x2, DrawLevelOvr1P_PackProjectedSxy(&projected[indices[2]]));
+	DrawLevelOvr1P_WriteProjectedXY(&poly->x2, &projected[indices[2]]);
 	CtrGpu_WritePackedUVWord(&poly->u2, uv2);
 }
 
@@ -2099,7 +2170,7 @@ static void DrawLevelOvr1P_WriteProjectedGT4(POLY_GT4 *poly, const struct DrawLe
 {
 	DrawLevelOvr1P_WriteProjectedGT3((POLY_GT3 *)poly, projected, indices, code, uv0, uv1, uv2);
 	CtrGpu_WriteColorCode(&poly->r3, DrawLevelOvr1P_GetProjectedColorCode(&projected[indices[3]], 0));
-	CtrGpu_WritePackedXY(&poly->x3, DrawLevelOvr1P_PackProjectedSxy(&projected[indices[3]]));
+	DrawLevelOvr1P_WriteProjectedXY(&poly->x3, &projected[indices[3]]);
 	CtrGpu_WritePackedUVWord(&poly->u3, uv2 >> 16);
 }
 
@@ -2290,6 +2361,26 @@ static void Ovr226_800a1408_AdjustFullDynamicMidVertex(struct DrawLevelOvr1PScra
 		midpoint[2] = (s16)MFC2_S(27);
 	}
 
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		// Exact counterpart of the edge midpoint and the GPL12 fade above, so the
+		// faded midpoint still lands on the edge between the two endpoints.
+		float midPrecise[3];
+		float a[3];
+		float b[3];
+
+		NativePgxp_GetPosition(&mid->pos[0], &mid->pos[0], midPrecise);
+		NativePgxp_GetPosition(&endpointA->pos[0], &endpointA->pos[0], a);
+		NativePgxp_GetPosition(&endpointB->pos[0], &endpointB->pos[0], b);
+		for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
+		{
+			const float edgeMid = (a[axisIndex] + b[axisIndex]) * 0.5f;
+			midPrecise[axisIndex] =
+			    (factor < 0x1000) ? midPrecise[axisIndex] + (edgeMid - midPrecise[axisIndex]) * ((float)factor / 4096.0f) : edgeMid;
+		}
+		NativePgxp_SetPosition(&mid->pos[0], midpoint, midPrecise);
+	}
+
 	mid->pos[0] = midpoint[0];
 	mid->pos[1] = midpoint[1];
 	mid->pos[2] = midpoint[2];
@@ -2298,6 +2389,7 @@ static void Ovr226_800a1408_AdjustFullDynamicMidVertex(struct DrawLevelOvr1PScra
 	u32 depth;
 	MTC2(DrawLevelOvr1P_ReadWord(&mid->pos[0], 0), 0);
 	MTC2((u32)(s32)mid->pos[2], 1);
+	DrawLevelOvr1P_PgxpLoadV0(&mid->pos[0]);
 	gte_rtps();
 	CTR_GteStoreSXY(&mid->posScreen[0]);
 	gte_stsz(&depth);
@@ -2314,73 +2406,6 @@ static void DrawLevelOvr1P_AdjustFullDynamicMidVertices(struct DrawLevelOvr1PScr
 	Ovr226_800a1408_AdjustFullDynamicMidVertex(projected, vertices, block, 8, 2, 3);
 }
 
-static u32 DrawLevelOvr1P_GetPreparedProjectedMaxDepthCount(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count)
-{
-	u32 maxDepth = projected[indices[0]].depth;
-
-	for (s32 vertexIndex = 1; vertexIndex < count; vertexIndex++)
-	{
-		if (maxDepth < projected[indices[vertexIndex]].depth)
-		{
-			maxDepth = projected[indices[vertexIndex]].depth;
-		}
-	}
-
-	return maxDepth;
-}
-
-static int DrawLevelOvr1P_SourceInsideClipRecordWindow(const struct DrawLevelOvr1PScratchVertex *src)
-{
-	const s16 *center = CTR_VECTOR_DATA(&(DrawLevelOvr1P_Scratch()->projectedCenter));
-	s32 x = (s32)src->pos[0] - center[0];
-	s32 y = (s32)src->pos[1] - center[1];
-	s32 z = (s32)src->pos[2] - center[2];
-
-	if (x < 0)
-	{
-		x = -x;
-	}
-
-	if (y < 0)
-	{
-		y = -y;
-	}
-
-	if (z < 0)
-	{
-		z = -z;
-	}
-
-	// NOTE(aalhendi): Retail 0x800a4f38/0x800a3640 use the sign bit of these
-	// extent checks ANDed together; negative means the source point is inside.
-	u32 insideBits = (u32)(x - 0x100) & (u32)(y - 0x180) & (u32)(z - 0x100);
-	return (s32)insideBits < 0;
-}
-
-static int DrawLevelOvr1P_ShouldWriteRenderedClippedRecord(const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count)
-{
-	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
-	{
-		if (DrawLevelOvr1P_SourceInsideClipRecordWindow(&projected[indices[vertexIndex]]))
-		{
-			return 1;
-		}
-	}
-
-	return 0;
-}
-
-static void DrawLevelOvr1P_CopyClipRecordVertex(struct DrawLevelOvr1PClipRecordVertex *dst, const struct DrawLevelOvr1PScratchVertex *src)
-{
-	CTR_COPY_VEC3(dst->pos, src->pos);
-	dst->flags = src->flags;
-	DrawLevelOvr1P_CopyColorWord(dst->color_hi, src->color_hi);
-
-	// NOTE(aalhendi): Retail 0x800a4f78/0x800a3680 OR scratch byte 0x13 into
-	// the record color/code word; the 0x800aa790 consumer uses it for near masks.
-	dst->color_hi[3] |= src->clipHalfNear;
-}
-
 static void DrawLevelOvr1P_StoreRenderedClipRecordHeader(u32 tableWord)
 {
 	// NOTE(aalhendi): Retail rendered helpers 0x800a84dc/0x800aa0fc store
@@ -2388,134 +2413,7 @@ static void DrawLevelOvr1P_StoreRenderedClipRecordHeader(u32 tableWord)
 	DrawLevelOvr1P_Scratch()->clipRecordHeader = (DrawLevelOvr1P_GetActiveDrawOrderLow() & 0x80000000u) | ((tableWord & 0x80000000u) >> 1);
 }
 
-static u32 DrawLevelOvr1P_GetRenderedClipRecordHeader(const struct QuadBlock *block, int count)
-{
-	u32 header = DrawLevelOvr1P_Scratch()->clipRecordHeader;
-
-	(void)block;
-
-	// NOTE(aalhendi): Retail 0x800a4dcc/0x800a4e70 ORs the GT4 count bit into
-	// the stored scratch 0x80 polarity word when writing clipped records.
-	if (count == 4)
-	{
-		header |= 1;
-	}
-
-	return header;
-}
-
-static int DrawLevelOvr1P_WriteRenderedClippedRecordAtOt(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                         const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count, int faceIndex,
-                                                         const struct TextureLayout *texture, int otIndexOverride)
-{
-	struct DrawLevelOvr1PClipRecord *record;
-	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
-	u32 recordSize = DrawLevelOvr1P_GetClipRecordSize(count);
-	u32 maxDepth;
-	int otIndex;
-
-	(void)texture;
-
-	if (!DrawLevelOvr1P_ShouldWriteRenderedClippedRecord(projected, indices, count))
-	{
-		return 1;
-	}
-
-	if (!DrawLevelOvr1P_HasClipRecordSpace(recordSize))
-	{
-		return 1;
-	}
-
-	maxDepth = DrawLevelOvr1P_GetPreparedProjectedMaxDepthCount(projected, indices, count);
-	otIndex = DrawLevelOvr1P_ResolveProjectedOtIndex(block, projected, maxDepth, faceIndex, otIndexOverride);
-
-	record = (struct DrawLevelOvr1PClipRecord *)cursor;
-	record->header = DrawLevelOvr1P_GetRenderedClipRecordHeader(block, count);
-	record->otEntry = (u32)(u32)&pb->ptrOT[otIndex];
-	// NOTE(aalhendi): Retail terminal near writers 0x800a89dc/0x800aa5fc
-	// store the freshly selected scratch UV metadata, not the caller texture.
-	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
-	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
-
-	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
-	{
-		DrawLevelOvr1P_CopyClipRecordVertex(&record->vertex[vertexIndex], &projected[indices[vertexIndex]]);
-	}
-
-	DrawLevelOvr1P_SetClipRecordCursor(cursor + recordSize);
-	return 1;
-}
-
-static int DrawLevelOvr1P_WriteWaterRenderedClippedRecordAtOt(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                              const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count, int faceIndex,
-                                                              int otIndexOverride)
-{
-	struct DrawLevelOvr1PClipRecord *record;
-	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
-	u32 recordSize = DrawLevelOvr1P_GetClipRecordSize(count);
-	u32 maxDepth;
-	int otIndex;
-
-	if (!DrawLevelOvr1P_ShouldWriteRenderedClippedRecord(projected, indices, count))
-	{
-		return 1;
-	}
-
-	if (!DrawLevelOvr1P_HasClipRecordSpace(recordSize))
-	{
-		return 1;
-	}
-
-	maxDepth = DrawLevelOvr1P_GetPreparedProjectedMaxDepthCount(projected, indices, count);
-	otIndex = DrawLevelOvr1P_ResolveProjectedOtIndex(block, projected, maxDepth, faceIndex, otIndexOverride);
-
-	record = (struct DrawLevelOvr1PClipRecord *)cursor;
-	// NOTE(aalhendi): Retail water direct helpers 0x800a34d4/0x800a3578 set
-	// bit 31 on clipped-record headers so the consumer keeps the NCLIP result.
-	record->header = count == 4 ? 0x80000001u : 0x80000000u;
-	record->otEntry = (u32)(u32)&pb->ptrOT[otIndex];
-	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
-	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
-
-	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
-	{
-		DrawLevelOvr1P_CopyClipRecordVertex(&record->vertex[vertexIndex], &projected[indices[vertexIndex]]);
-	}
-
-	DrawLevelOvr1P_SetClipRecordCursor(cursor + recordSize);
-	return 1;
-}
-
-static int Ovr226_800a34d4_WriteWaterRenderedClippedRecordAtOtEntry(struct PushBuffer *pb, const struct DrawLevelOvr1PScratchVertex *projected,
-                                                                    const int *indices, int count, u32 *otEntry)
-{
-	struct DrawLevelOvr1PClipRecord *record;
-	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
-	u32 recordSize = DrawLevelOvr1P_GetClipRecordSize(count);
-
-	(void)pb;
-
-	if (!DrawLevelOvr1P_ShouldWriteRenderedClippedRecord(projected, indices, count))
-	{
-		return 1;
-	}
-
-	record = (struct DrawLevelOvr1PClipRecord *)cursor;
-	// NOTE(aalhendi): Retail water-rendered clipped-record writers
-	// 0x800a34d4/0x800a3578 store the inherited GP/OT pointer directly.
-	record->header = count == 4 ? 0x80000001u : 0x80000000u;
-	record->otEntry = (u32)(u32)otEntry;
-	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
-	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
-
-	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
-	{
-		DrawLevelOvr1P_CopyClipRecordVertex(&record->vertex[vertexIndex], &projected[indices[vertexIndex]]);
-	}
-
-	DrawLevelOvr1P_SetClipRecordCursor(cursor + recordSize);
-	return 1;
-}
+#include "226_clip_records.h"
 
 static int DrawLevelOvr1P_ShouldEmitClipRecordNclip(s32 nclip, const struct DrawLevelOvr1PClipRecord *record)
 {
@@ -2579,13 +2477,13 @@ static u32 DrawLevelOvr1P_StoreClipRecordUvScratch(const struct DrawLevelOvr1PSc
 static void DrawLevelOvr1P_WriteClipRecordGT3(POLY_GT3 *poly, const struct DrawLevelOvr1PScratchVertex *emit, u32 code, u32 uv0, u32 uv1, u32 uv2)
 {
 	CtrGpu_WriteColorCode(&poly->r0, DrawLevelOvr1P_GetClipRecordColorCode(&emit[0], code));
-	CtrGpu_WritePackedXY(&poly->x0, DrawLevelOvr1P_PackProjectedSxy(&emit[0]));
+	DrawLevelOvr1P_WriteProjectedXY(&poly->x0, &emit[0]);
 	CtrGpu_WritePackedUVWord(&poly->u0, uv0);
 	CtrGpu_WriteColorCode(&poly->r1, DrawLevelOvr1P_GetClipRecordColorCode(&emit[1], 0));
-	CtrGpu_WritePackedXY(&poly->x1, DrawLevelOvr1P_PackProjectedSxy(&emit[1]));
+	DrawLevelOvr1P_WriteProjectedXY(&poly->x1, &emit[1]);
 	CtrGpu_WritePackedUVWord(&poly->u1, uv1);
 	CtrGpu_WriteColorCode(&poly->r2, DrawLevelOvr1P_GetClipRecordColorCode(&emit[2], 0));
-	CtrGpu_WritePackedXY(&poly->x2, DrawLevelOvr1P_PackProjectedSxy(&emit[2]));
+	DrawLevelOvr1P_WriteProjectedXY(&poly->x2, &emit[2]);
 	CtrGpu_WritePackedUVWord(&poly->u2, uv2);
 }
 
@@ -2593,7 +2491,7 @@ static void DrawLevelOvr1P_WriteClipRecordGT4(POLY_GT4 *poly, const struct DrawL
 {
 	DrawLevelOvr1P_WriteClipRecordGT3((POLY_GT3 *)poly, emit, code, uv0, uv1, uv2);
 	CtrGpu_WriteColorCode(&poly->r3, DrawLevelOvr1P_GetClipRecordColorCode(&emit[3], 0));
-	CtrGpu_WritePackedXY(&poly->x3, DrawLevelOvr1P_PackProjectedSxy(&emit[3]));
+	DrawLevelOvr1P_WriteProjectedXY(&poly->x3, &emit[3]);
 	CtrGpu_WritePackedUVWord(&poly->u3, DrawLevelOvr1P_GetClipRecordSignedUvWord(&emit[3]));
 }
 
@@ -2625,6 +2523,41 @@ static void DrawLevelOvr1P_GetClipRecordSourceVector(const struct DrawLevelOvr1P
 	source->pad = 0;
 }
 
+// Retail re-projects vertices nearer than the threshold from doubled view
+// coordinates (0x800aaad0) so the GTE divide cannot overflow, and the
+// interpolated near-plane vertices are built in that doubled space. The identity
+// projection is scale invariant for SX/SY but not for the depth PGXP uses as W,
+// so one polygon would otherwise mix 1x and 2x depths and warp its perspective
+// mapping. Feed the true view-space position.
+static void DrawLevelOvr1P_PgxpLoadClipSource(int slot, const struct DrawLevelOvr1PScratchVertex *projected, const SVECTOR *source)
+{
+	const s16 vector[3] = {source->vx, source->vy, source->vz};
+	const b32 fromScreen = DrawLevelOvr1P_GetClipRecordSourceDelta(projected) < 0;
+	const void *key = fromScreen ? (const void *)&projected->posScreen[0] : (const void *)&projected->pos[0];
+	const uintptr_t clipVertices = (uintptr_t)DrawLevelOvr1P_TerminalClipVertex(0);
+	const b32 interpolated = ((uintptr_t)projected - clipVertices) < 3 * sizeof(struct DrawLevelOvr1PScratchVertex);
+	const b32 doubled = fromScreen || interpolated;
+	float precise[3];
+
+	if (!NATIVE_PGXP_ACTIVE())
+	{
+		return;
+	}
+
+	// A doubled vertex has no exact position of its own; halve whatever was
+	// found so one polygon never mixes 1x and 2x depths.
+	if (NativePgxp_GetPosition(key, vector, precise) || doubled)
+	{
+		if (doubled)
+		{
+			precise[0] *= 0.5f;
+			precise[1] *= 0.5f;
+			precise[2] *= 0.5f;
+		}
+		NativePgxp_GteSetInput(slot, vector, precise);
+	}
+}
+
 static s32 DrawLevelOvr1P_ProjectClipRecordEmitVertices(struct DrawLevelOvr1PScratchVertex *dst, const struct DrawLevelOvr1PScratchVertex *projected,
                                                         const int *indices, int count)
 {
@@ -2638,6 +2571,10 @@ static s32 DrawLevelOvr1P_ProjectClipRecordEmitVertices(struct DrawLevelOvr1PScr
 	}
 
 	CTR_GteLoadSV3(&source[0], &source[1], &source[2]);
+	for (s32 vertexIndex = 0; vertexIndex < 3; vertexIndex++)
+	{
+		DrawLevelOvr1P_PgxpLoadClipSource(vertexIndex, &projected[indices[vertexIndex]], &source[vertexIndex]);
+	}
 	gte_rtpt();
 	CTR_GteStoreSXY3(&dst[0].posScreen[0], &dst[1].posScreen[0], &dst[2].posScreen[0]);
 	gte_nclip();
@@ -2646,6 +2583,7 @@ static s32 DrawLevelOvr1P_ProjectClipRecordEmitVertices(struct DrawLevelOvr1PScr
 	if (count == 4)
 	{
 		CTR_GteLoadSV0(&source[3]);
+		DrawLevelOvr1P_PgxpLoadClipSource(0, &projected[indices[3]], &source[3]);
 		gte_rtps();
 		CTR_GteStoreSXY(&dst[3].posScreen[0]);
 	}
@@ -2661,6 +2599,7 @@ static void DrawLevelOvr1P_ProjectClipRecordEmitVertex(struct DrawLevelOvr1PScra
 	DrawLevelOvr1P_GetClipRecordSourceVector(projected, &source);
 
 	CTR_GteLoadSV0(&source);
+	DrawLevelOvr1P_PgxpLoadClipSource(0, projected, &source);
 	gte_rtps();
 	CTR_GteStoreSXY(&dst->posScreen[0]);
 }
@@ -2741,25 +2680,10 @@ static int Ovr226_800aac00_EmitClipRecordGT3(struct PushBuffer *pb, struct PrimM
 
 static void DrawLevelOvr1P_StoreCurrentIrVector(s16 *out)
 {
-#ifdef CTR_NATIVE
 	// NOTE(aalhendi): Native reads PsyCross-backed GTE IR registers directly.
 	out[0] = (s16)MFC2_S(9);
 	out[1] = (s16)MFC2_S(10);
 	out[2] = (s16)MFC2_S(11);
-#else
-	s32 ir0;
-	s32 ir1;
-	s32 ir2;
-
-	__asm__ volatile("mfc2 %0,$9\n"
-	                 "mfc2 %1,$10\n"
-	                 "mfc2 %2,$11\n"
-	                 : "=r"(ir0), "=r"(ir1), "=r"(ir2));
-
-	out[0] = (s16)ir0;
-	out[1] = (s16)ir1;
-	out[2] = (s16)ir2;
-#endif
 }
 
 static void Ovr226_800aaad0_PrepareClipRecordDepthScratch(struct DrawLevelOvr1PScratchVertex *projected, s32 threshold)
@@ -2770,6 +2694,33 @@ static void Ovr226_800aaad0_PrepareClipRecordDepthScratch(struct DrawLevelOvr1PS
 	projected->posScreen[1] = DrawLevelOvr1P_ShiftLeft1S16Wrap(projected->pos[1]);
 	projected->depth = (u16)DrawLevelOvr1P_ShiftLeft1S16Wrap(projected->pos[2]);
 	DrawLevelOvr1P_SetClipRecordSourceDelta(projected, (s16)((s32)projected->pos[2] - threshold));
+
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		// The doubled-space source needs an exact position too, or a re-projected
+		// near-plane corner cannot meet the unclipped polygons beside it. The
+		// doubling wraps, so only take this path where it did not.
+		const s16 doubled[3] = {projected->posScreen[0], projected->posScreen[1], (s16)projected->depth};
+		float view[3];
+		int wrapped = 0;
+
+		for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
+		{
+			wrapped |= (s32)doubled[axisIndex] != (s32)projected->pos[axisIndex] * 2;
+		}
+
+		if (!wrapped && NativePgxp_GetPosition(&projected->pos[0], &projected->pos[0], view))
+		{
+			view[0] *= 2.0f;
+			view[1] *= 2.0f;
+			view[2] *= 2.0f;
+			NativePgxp_SetPosition(&projected->posScreen[0], doubled, view);
+		}
+		else
+		{
+			NativePgxp_ClearPosition(&projected->posScreen[0]);
+		}
+	}
 }
 
 static void Ovr226_800aa858_ProjectClipRecordRawVertex(struct DrawLevelOvr1PScratchVertex *projected, const struct DrawLevelOvr1PClipRecordVertex *src)
@@ -2779,8 +2730,13 @@ static void Ovr226_800aa858_ProjectClipRecordRawVertex(struct DrawLevelOvr1PScra
 	CTR_COPY_VEC3(projected->pos, src->pos);
 	projected->flags = src->flags;
 	DrawLevelOvr1P_CopyColorWord(projected->color_hi, src->color_hi);
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_CopyPosition(&projected->pos[0], &src->pos[0], &src->pos[0]);
+	}
 
 	CTR_GteLoadS16TripletV0(&projected->pos[0]);
+	DrawLevelOvr1P_PgxpLoadV0(&projected->pos[0]);
 	// NOTE(aalhendi): Retail 0x800aa86c/0x800aa8b0/0x800aa8e8/0x800aaee4
 	// uses LLV0BK for this source-vector transform.
 	gte_llv0bk_b();
@@ -2789,6 +2745,22 @@ static void Ovr226_800aa858_ProjectClipRecordRawVertex(struct DrawLevelOvr1PScra
 	projected->pos[0] = ir[0];
 	projected->pos[1] = ir[1];
 	projected->pos[2] = ir[2];
+
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		// Exact view-space position, so re-projected corners of a clipped polygon
+		// still meet the unclipped polygons around it.
+		float view[3];
+
+		if (NativePgxp_GteGetMvmvaResult(ir, view))
+		{
+			NativePgxp_SetPosition(&projected->pos[0], ir, view);
+		}
+		else
+		{
+			NativePgxp_ClearPosition(&projected->pos[0]);
+		}
+	}
 }
 
 static void DrawLevelOvr1P_PrepareClipRecordDepthScratchRange(struct DrawLevelOvr1PScratchVertex *projected, int count)
@@ -2846,6 +2818,30 @@ static void Ovr226_800aab00_InterpolateClipRecordVertex(struct DrawLevelOvr1PScr
 	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
 	{
 		dst->color_hi[colorChannel] = DrawLevelOvr1P_LerpU8_16(inside->color_hi[colorChannel], outside->color_hi[colorChannel], factor);
+	}
+
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		// Interpolate the exact positions in that same doubled space, or the
+		// clipped vertex lands on a different edge than the polygon it continues.
+		const s16 insideDoubled[3] = {inside->posScreen[0], inside->posScreen[1], (s16)inside->depth};
+		const s16 outsideDoubled[3] = {outside->posScreen[0], outside->posScreen[1], (s16)outside->depth};
+		float in[3];
+		float out[3];
+
+		NativePgxp_GetPosition(&inside->posScreen[0], insideDoubled, in);
+		NativePgxp_GetPosition(&outside->posScreen[0], outsideDoubled, out);
+		if (out[2] != in[2])
+		{
+			const float t = ((float)threshold - in[2]) / (out[2] - in[2]);
+			const float clipped[3] = {in[0] + (out[0] - in[0]) * t, in[1] + (out[1] - in[1]) * t, (float)dst->pos[2]};
+
+			NativePgxp_SetPosition(&dst->pos[0], &dst->pos[0], clipped);
+		}
+		else
+		{
+			NativePgxp_ClearPosition(&dst->pos[0]);
+		}
 	}
 }
 
@@ -3177,6 +3173,9 @@ static int Ovr226_800aa790_TerminalPreamble(struct PushBuffer *pb, const u8 *cur
 		CTC2(DrawLevelOvr1P_ReadWord(&pb->matrix_ViewProj, controlWordIndex * 4), 8 + controlWordIndex);
 	}
 
+	NativePgxp_LoadTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, 1);
+	NativePgxp_LoadTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, 5);
+
 	CTC2((u32)(s32)pb->rect.w << 15, 24);
 	CTC2((u32)(s32)pb->rect.h << 15, 25);
 	CTC2((u32)pb->distanceToScreen_PREV, 26);
@@ -3233,6 +3232,12 @@ static int DrawLevelOvr1P_ConsumeClipRecords(struct PushBuffer *pb, struct PrimM
 	u8 *cursor = start;
 	u8 *end = DrawLevelOvr1P_GetClipRecordCursor();
 	u8 *bufferEnd = DrawLevelOvr1P_GetClipRecordEnd();
+
+	// Taken before the cursor is rewound below, so it is the frame's whole peak.
+	if (start != NULL && bufferEnd != NULL && end != NULL && cursor >= start && end >= cursor && end <= bufferEnd)
+	{
+		NativeMemTrack_Observe(NATIVE_MEMTRACK_CLIP_RECORDS, (u32)(end - start), (u32)(bufferEnd - start));
+	}
 
 	if (start == NULL || end == NULL || bufferEnd == NULL)
 	{
@@ -4492,7 +4497,6 @@ static void Ovr226_800a3f74_PrepareGround4x1DeepestUv(const struct DrawLevelOvr1
 	}
 
 	u32 mosaicBase = DrawLevelOvr1P_Scratch()->mosaicTextureWord;
-#ifdef CTR_NATIVE
 	// NOTE(aalhendi): Retail dereferences scratch 0x84 directly. Native can
 	// carry host-rebased level words here, so only follow pointer-shaped
 	// values that belong to level texture data.
@@ -4501,7 +4505,7 @@ static void Ovr226_800a3f74_PrepareGround4x1DeepestUv(const struct DrawLevelOvr1
 		DrawLevelOvr1P_RestoreProjectedUvScratch();
 		return;
 	}
-#endif
+
 	if ((s32)mosaicBase > 0 && !DrawLevelOvr1P_IsNativeLevelTexturePointer(mosaicBase))
 	{
 		DrawLevelOvr1P_RestoreProjectedUvScratch();
@@ -4697,40 +4701,6 @@ static void Ovr226_800a4950_StoreGround4x1RenderedClipHeader(u32 tableWord)
 	DrawLevelOvr1P_StoreRenderedClipRecordHeader(tableWord);
 }
 
-static int Ovr226_800a4dcc_WriteGround4x1RenderedClippedRecordAtOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                                        const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count,
-                                                                        u32 *otEntry)
-{
-	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
-	u32 recordSize = DrawLevelOvr1P_GetClipRecordSize(count);
-
-	(void)pb;
-
-	if (otEntry == NULL)
-	{
-		return 1;
-	}
-
-	if (!DrawLevelOvr1P_ShouldWriteRenderedClippedRecord(projected, indices, count))
-	{
-		return 1;
-	}
-
-	struct DrawLevelOvr1PClipRecord *record = (struct DrawLevelOvr1PClipRecord *)cursor;
-	record->header = DrawLevelOvr1P_GetRenderedClipRecordHeader(block, count);
-	record->otEntry = (u32)(u32)otEntry;
-	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
-	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
-
-	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
-	{
-		DrawLevelOvr1P_CopyClipRecordVertex(&record->vertex[vertexIndex], &projected[indices[vertexIndex]]);
-	}
-
-	DrawLevelOvr1P_SetClipRecordCursor(cursor + recordSize);
-	return 1;
-}
-
 static int Ovr226_800a4c14_EmitGround4x1RenderedGT3RawOrClip(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
                                                              const struct DrawLevelOvr1PScratchVertex *projected, const int *indices,
                                                              const struct TextureLayout *texture, u32 *inheritedOtEntry, int secondary)
@@ -4822,7 +4792,6 @@ static void Ovr226_800a4b54_PrepareGround4x1RenderedDeepestUv(const struct DrawL
 	}
 
 	u32 mosaicBase = DrawLevelOvr1P_Scratch()->mosaicTextureWord;
-#ifdef CTR_NATIVE
 	// NOTE(aalhendi): Native keeps this as a data-boundary guard for
 	// host-rebased level texture words; non-native code follows retail.
 	if (mosaicBase == 0 || ((s32)mosaicBase < 0 && !DrawLevelOvr1P_IsNativeLevelTexturePointer(mosaicBase)))
@@ -4830,7 +4799,7 @@ static void Ovr226_800a4b54_PrepareGround4x1RenderedDeepestUv(const struct DrawL
 		DrawLevelOvr1P_RestoreProjectedUvScratch();
 		return;
 	}
-#endif
+
 	if ((s32)mosaicBase > 0 && !DrawLevelOvr1P_IsNativeLevelTexturePointer(mosaicBase))
 	{
 		DrawLevelOvr1P_RestoreProjectedUvScratch();
@@ -6021,40 +5990,6 @@ static void Ovr226_800a6970_WriteGround4x2RenderedUv(struct DrawLevelOvr1PScratc
 	DrawLevelOvr1P_WriteProjectedUv(projected, indices, texture, tableWord);
 }
 
-static int Ovr226_800a6d6c_WriteGround4x2RenderedClippedRecordAtOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                                        const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count,
-                                                                        u32 *otEntry)
-{
-	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
-	u32 recordSize = DrawLevelOvr1P_GetClipRecordSize(count);
-
-	(void)pb;
-
-	if (otEntry == NULL)
-	{
-		return 1;
-	}
-
-	if (!DrawLevelOvr1P_ShouldWriteRenderedClippedRecord(projected, indices, count))
-	{
-		return 1;
-	}
-
-	struct DrawLevelOvr1PClipRecord *record = (struct DrawLevelOvr1PClipRecord *)cursor;
-	record->header = DrawLevelOvr1P_GetRenderedClipRecordHeader(block, count);
-	record->otEntry = (u32)(u32)otEntry;
-	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
-	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
-
-	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
-	{
-		DrawLevelOvr1P_CopyClipRecordVertex(&record->vertex[vertexIndex], &projected[indices[vertexIndex]]);
-	}
-
-	DrawLevelOvr1P_SetClipRecordCursor(cursor + recordSize);
-	return 1;
-}
-
 static int Ovr226_800a6bb4_EmitGround4x2RenderedGT3RawOrClip(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
                                                              const struct DrawLevelOvr1PScratchVertex *projected, const int *indices,
                                                              const struct TextureLayout *texture, u32 *inheritedOtEntry, int secondary)
@@ -6482,41 +6417,6 @@ static void Ovr226_800a85b0_WriteDynamicRenderedUv(struct DrawLevelOvr1PScratchV
 	DrawLevelOvr1P_WriteProjectedUv(projected, indices, texture, tableWord);
 }
 
-static int Ovr226_800a898c_WriteDynamicRenderedClippedRecordAtOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                                      const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count,
-                                                                      u32 *otEntry)
-{
-	struct DrawLevelOvr1PClipRecord *record;
-	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
-	u32 recordSize = DrawLevelOvr1P_GetClipRecordSize(count);
-
-	(void)pb;
-
-	if (otEntry == NULL)
-	{
-		return 1;
-	}
-
-	if (!DrawLevelOvr1P_ShouldWriteRenderedClippedRecord(projected, indices, count))
-	{
-		return 1;
-	}
-
-	record = (struct DrawLevelOvr1PClipRecord *)cursor;
-	record->header = DrawLevelOvr1P_GetRenderedClipRecordHeader(block, count);
-	record->otEntry = (u32)(u32)otEntry;
-	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
-	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
-
-	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
-	{
-		DrawLevelOvr1P_CopyClipRecordVertex(&record->vertex[vertexIndex], &projected[indices[vertexIndex]]);
-	}
-
-	DrawLevelOvr1P_SetClipRecordCursor(cursor + recordSize);
-	return 1;
-}
-
 static int Ovr226_800a87d4_EmitDynamicRenderedGT3RawOrClip(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
                                                            const struct DrawLevelOvr1PScratchVertex *projected, const int *indices,
                                                            const struct TextureLayout *texture, u32 *inheritedOtEntry, int secondary)
@@ -6911,40 +6811,6 @@ static void Ovr226_800aa1d0_WriteQuad4x4RenderedUv(struct DrawLevelOvr1PScratchV
 	DrawLevelOvr1P_WriteProjectedUv(projected, indices, texture, tableWord);
 }
 
-static int Ovr226_800aa5ac_WriteQuad4x4RenderedClippedRecordAtOtEntry(struct PushBuffer *pb, const struct QuadBlock *block,
-                                                                      const struct DrawLevelOvr1PScratchVertex *projected, const int *indices, int count,
-                                                                      u32 *otEntry)
-{
-	u8 *cursor = DrawLevelOvr1P_GetClipRecordCursor();
-	u32 recordSize = DrawLevelOvr1P_GetClipRecordSize(count);
-
-	(void)pb;
-
-	if (otEntry == NULL)
-	{
-		return 1;
-	}
-
-	if (!DrawLevelOvr1P_ShouldWriteRenderedClippedRecord(projected, indices, count))
-	{
-		return 1;
-	}
-
-	struct DrawLevelOvr1PClipRecord *record = (struct DrawLevelOvr1PClipRecord *)cursor;
-	record->header = DrawLevelOvr1P_GetRenderedClipRecordHeader(block, count);
-	record->otEntry = (u32)(u32)otEntry;
-	record->tpage = DrawLevelOvr1P_Scratch()->uv.uv1.halves.high;
-	record->clut = DrawLevelOvr1P_Scratch()->uv.uv0.halves.high;
-
-	for (s32 vertexIndex = 0; vertexIndex < count; vertexIndex++)
-	{
-		DrawLevelOvr1P_CopyClipRecordVertex(&record->vertex[vertexIndex], &projected[indices[vertexIndex]]);
-	}
-
-	DrawLevelOvr1P_SetClipRecordCursor(cursor + recordSize);
-	return 1;
-}
-
 static int Ovr226_800aa3f4_EmitQuad4x4RenderedGT3RawOrClip(struct PushBuffer *pb, struct PrimMem *primMem, const struct QuadBlock *block,
                                                            const struct DrawLevelOvr1PScratchVertex *projected, const int *indices,
                                                            const struct TextureLayout *texture, u32 *inheritedOtEntry, int secondary)
@@ -7331,7 +7197,7 @@ static void DrawLevelOvr1P_SetViewportScratchContext(struct PushBuffer *pb, cons
 
 static void DrawLevelOvr_ClearRenderedOverflowBase(int playerIndex)
 {
-	struct QuadBlock **renderedOverflowBase = (struct QuadBlock **)ptrRenderedQuadblockDestination_forEachPlayer[playerIndex];
+	struct QuadBlock **renderedOverflowBase = (struct QuadBlock **)data.ptrRenderedQuadblockDestination_forEachPlayer[playerIndex];
 
 	if (renderedOverflowBase != NULL)
 	{
@@ -7342,7 +7208,7 @@ static void DrawLevelOvr_ClearRenderedOverflowBase(int playerIndex)
 static int DrawLevelOvr_ConsumeClipRecordsForViewport(struct PushBuffer *pb, struct PrimMem *primMem, u8 *clipCursor, int playerIndex,
                                                       int (*consume)(struct PushBuffer *pb, struct PrimMem *primMem, u8 *clipCursor, int playerIndex))
 {
-	u8 *start = PtrClipBuffer[playerIndex];
+	u8 *start = data.PtrClipBuffer[playerIndex];
 
 	DrawLevelOvr1P_SetClipRecordStart(start);
 	DrawLevelOvr1P_SetClipRecordCursor(clipCursor);
@@ -7356,7 +7222,7 @@ static struct QuadBlock **DrawLevelOvr1P_GetRenderedOverflowBase(void)
 		return sDrawLevelOvr1P_RenderedOverflowBase;
 	}
 
-	return quadBlocksRendered;
+	return sdata_static.quadBlocksRendered;
 }
 
 static struct QuadBlock **DrawLevelOvr1P_GetRenderedListCursor(void)
@@ -7384,6 +7250,7 @@ static void DrawLevelOvr1P_TerminateRenderedListCursor(void)
 	if (renderedList != NULL)
 	{
 		*renderedList = NULL;
+		NativeMemTrack_ObserveRenderedQuadblocks(renderedList);
 	}
 }
 
@@ -7991,7 +7858,7 @@ static int Ovr226_800a0f78_EmitFullDynamicQuadBlock(struct PushBuffer *pb, struc
 static void Ovr226_800a0f0c_SeedFullDynamicVisibilityScratch(const int *visFaceList, const struct QuadBlock *block)
 {
 	u32 blockID = (u16)block->blockID;
-	const u32 *word = (const u32 *)((const u8 *)visFaceList + ((blockID >> 3) & 0x1fc));
+	const u32 *word = (const u32 *)((const u8 *)visFaceList + ((blockID >> 3) & ~3u));
 
 	DrawLevelOvr1P_Scratch()->visibilityWordPtr32 = (u32)(u32)word;
 	DrawLevelOvr1P_Scratch()->visibilityBitIndex = blockID & 0x1f;
@@ -8044,7 +7911,7 @@ static int Ovr226_800a0ef4_DrawFullDynamicBspList(struct VisMemBspListNode *slot
 				return 0;
 			}
 
-			if (Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit())
+			if (Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit() && !Chaos_HideCameraQuadBlock(pb, block, mesh->ptrVertexArray))
 			{
 				if (!Ovr226_800a0f78_EmitFullDynamicQuadBlock(pb, primMem, block, vertices))
 				{
@@ -8065,11 +7932,7 @@ static int Ovr226_800a0ef4_DrawFullDynamicBspList(struct VisMemBspListNode *slot
 
 static void DrawLevelOvr1P_SetSplitGroundThresholdScratch(void)
 {
-	DrawLevelOvr1P_RenderScratch()->depthScale = 0x780;
-	DrawLevelOvr1P_RenderScratch()->textureLodDepthThreshold0 = 0x640;
-	DrawLevelOvr1P_RenderScratch()->textureLodDepthThreshold1 = 0x500;
-	DrawLevelOvr1P_RenderScratch()->topLevelNearDepthThreshold = 0x280;
-	DrawLevelOvr1P_RenderScratch()->recursiveNearDepthThreshold = 0x140;
+	RenderLevelLod_InitSplitGround(DrawLevelOvr1P_RenderScratch(), g_config.increaseDrawDistance);
 }
 
 static int DrawLevelOvr1P_ProjectSplitGroundListALowGrid(struct LevVertex *vertices, const struct QuadBlock *block,
@@ -8148,7 +8011,7 @@ static int DrawLevelOvr1P_DrawSplitGroundListABspList(struct VisMemBspListNode *
 				return 0;
 			}
 
-			if (Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit())
+			if (Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit() && !Chaos_HideCameraQuadBlock(pb, block, mesh->ptrVertexArray))
 			{
 				if (!DrawLevelOvr1P_EmitSplitGroundListAQuadBlock(pb, primMem, mesh, block))
 				{
@@ -8404,7 +8267,7 @@ static int DrawLevelOvr1P_DrawBspListQuadBlocks(struct VisMemBspListNode *slot, 
 				return 0;
 			}
 
-			if (Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit())
+			if (Ovr226_800a0f34_ConsumeFullDynamicVisibilityBit() && !Chaos_HideCameraQuadBlock(pb, block, mesh->ptrVertexArray))
 			{
 				if (!DrawLevelOvr1P_EmitBspListQuadBlock(pb, primMem, mesh, block, role))
 				{
@@ -8510,6 +8373,8 @@ static void Ovr226_800a24e8_BuildWaterListSubdivideMidpoint(struct DrawLevelOvr1
 	u8 *dstMidUv = (u8 *)&dstMid->flags;
 	u32 depth;
 
+	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
+	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
 	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
 	{
 		dstA->pos[axisIndex] = srcA->pos[axisIndex];
@@ -8517,6 +8382,7 @@ static void Ovr226_800a24e8_BuildWaterListSubdivideMidpoint(struct DrawLevelOvr1
 	}
 
 	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
+	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
 	gte_rtps();
 
 	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
@@ -8556,6 +8422,8 @@ static void Ovr226_800a2fe4_BuildWaterRenderedSubdivideMidpoint(struct DrawLevel
 	u8 *dstMidUv = (u8 *)&dstMid->flags;
 	u32 depth;
 
+	DrawLevelOvr1P_PgxpMidpointPos(dstMid, srcA, srcB);
+	DrawLevelOvr1P_PgxpCopyPos(dstA, srcA);
 	for (s32 axisIndex = 0; axisIndex < 3; axisIndex++)
 	{
 		dstA->pos[axisIndex] = srcA->pos[axisIndex];
@@ -8563,6 +8431,7 @@ static void Ovr226_800a2fe4_BuildWaterRenderedSubdivideMidpoint(struct DrawLevel
 	}
 
 	CTR_GteLoadS16TripletV0(&dstMid->pos[0]);
+	DrawLevelOvr1P_PgxpLoadV0(&dstMid->pos[0]);
 	gte_rtps();
 
 	for (s32 colorChannel = 0; colorChannel < 3; colorChannel++)
@@ -9084,7 +8953,7 @@ static int Ovr226_800a1e30_DrawWaterBspList(struct VisMemBspListNode *slot, stru
 				return 0;
 			}
 
-			if (Ovr226_800a1eb0_ConsumeWaterVisibilityBit())
+			if (Ovr226_800a1eb0_ConsumeWaterVisibilityBit() && !Chaos_HideCameraQuadBlock(pb, block, mesh->ptrVertexArray))
 			{
 				if (!Ovr226_800a1ee0_EmitWaterListQuadBlock(pb, primMem, mesh, block))
 				{
@@ -9643,6 +9512,9 @@ static void Ovr226_800a0d34_SetEntryGteAndCameraScratch(struct PushBuffer *pb)
 		CTC2(DrawLevelOvr1P_ReadWord(&pb->matrix_ViewProj, (u32)(controlWordIndex * 4)), controlWordIndex);
 	}
 
+	NativePgxp_LoadTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, 0);
+	NativePgxp_LoadTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, 4);
+
 	DrawLevelOvr1P_Scratch()->projectedCenter = pb->frustumReferencePoint;
 
 	CTC2((u32)(s32)pb->rect.w << 15, 24);
@@ -9708,7 +9580,7 @@ static int Ovr226_800a0e78_DispatchBucketHandler(u32 handlerAddress, void *bucke
 }
 
 static int Ovr226_800a0e10_DispatchBucketTable(struct DrawLevelOvr1PRenderList *renderList, struct PushBuffer *pb, struct mesh_info *mesh,
-                                               struct PrimMem *primMem, const int *visFaceList)
+                                                struct PrimMem *primMem, const int *visFaceList)
 {
 	for (s32 renderListOffset = DRAW_LEVEL_OVR1P_RENDER_LIST_OFFSET_FULL_DYNAMIC_LIST; renderListOffset >= 0; renderListOffset -= (s32)sizeof(u32))
 	{
@@ -9739,6 +9611,89 @@ static int Ovr226_800a0e10_DispatchBucketTable(struct DrawLevelOvr1PRenderList *
 	return 1;
 }
 
+void DrawLevelOvr1P_DrawMultiViewport(void *LevRenderList, struct PushBuffer *pb, struct BSP *bspList, struct PrimMem *primMem,
+                                      const int *const *visFaceLists, int numViewports, const struct TextureLayout *waterEnvMap)
+{
+	struct DrawLevelOvr1PRenderList *renderLists = LevRenderList;
+	struct mesh_info *mesh = (struct mesh_info *)bspList;
+	u8 *clipCursors[4];
+	u32 hostStackAnchor;
+
+	if ((numViewports < 1) || (numViewports > 4) || (mesh->ptrQuadBlockArray == NULL))
+	{
+		return;
+	}
+
+	for (int playerIndex = 0; playerIndex < numViewports; playerIndex++)
+	{
+		if (visFaceLists[playerIndex] == NULL)
+		{
+			return;
+		}
+
+		clipCursors[playerIndex] = data.PtrClipBuffer[playerIndex];
+		DrawLevelOvr1P_Scratch()->visFaceListArgPtr32[playerIndex] = (u32)(u32)visFaceLists[playerIndex];
+		DrawLevelOvr1P_Scratch()->pushBufferPtr32[playerIndex] = (u32)(u32)&pb[playerIndex];
+		DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[playerIndex] = (u32)(u32)clipCursors[playerIndex];
+	}
+
+	DrawLevelOvr1P_Scratch()->savedStackPtr32 = (u32)(u32)&hostStackAnchor;
+	DrawLevelOvr1P_Scratch()->primMemEndPtr32 = (u32)(u32)primMem->end;
+	DrawLevelOvr1P_Scratch()->waterEnvMapPtr32 = (u32)(u32)waterEnvMap;
+	DrawLevelOvr1P_Scratch()->renderListPtr32 = (u32)(u32)LevRenderList;
+	DrawLevelOvr1P_SetPrimReserveBias(0);
+	DrawLevelOvr1P_SetListHandlersSeedRenderedCursor(0);
+	Ovr226_800a0dc4_ClearProjectedScratch();
+	Ovr226_800a0ddc_CopyScratchInitTable();
+
+	for (s32 renderListOffset = DRAW_LEVEL_OVR1P_RENDER_LIST_OFFSET_FULL_DYNAMIC_LIST; renderListOffset >= 0; renderListOffset -= (s32)sizeof(u32))
+	{
+		u32 bucketIndex = (u32)renderListOffset / sizeof(u32);
+		const struct DrawLevelOvr1PBucket *bucket = &sDrawLevelOvr1PBuckets[bucketIndex];
+		int setupApplied = 0;
+
+		DrawLevelOvr1P_Scratch()->currentBucketOffset = (u32)renderListOffset;
+		for (int playerIndex = 0; playerIndex < numViewports; playerIndex++)
+		{
+			void *bucketValue = DrawLevelOvr1P_GetRenderListBucketValue(&renderLists[playerIndex], bucket);
+			struct QuadBlock **overflowBase = (struct QuadBlock **)data.ptrRenderedQuadblockDestination_forEachPlayer[playerIndex];
+
+			if (bucketValue == NULL)
+			{
+				DrawLevelOvr_ClearRenderedOverflowBase(playerIndex);
+				continue;
+			}
+
+			if (!setupApplied)
+			{
+				Ovr226_800a0e44_ApplyBucketSetup(R226.bucketSetupAddresses[bucketIndex]);
+				setupApplied = 1;
+			}
+
+			DrawLevelOvr1P_SetViewportScratchContext(&pb[playerIndex], visFaceLists[playerIndex], data.PtrClipBuffer[playerIndex], clipCursors[playerIndex], overflowBase);
+			if (!Ovr226_800a0e78_DispatchBucketHandler(R226.bucketHandlerAddresses[bucketIndex], bucketValue, &pb[playerIndex], mesh, primMem,
+			                                          visFaceLists[playerIndex]))
+			{
+				return;
+			}
+
+			clipCursors[playerIndex] = DrawLevelOvr1P_GetClipRecordCursor();
+			DrawLevelOvr1P_Scratch()->entry.clip.playerClipCursorPtr32[playerIndex] = (u32)(u32)clipCursors[playerIndex];
+		}
+	}
+
+	Ovr226_800ab3dc_CopyClipRecordJumpTable();
+	for (int playerIndex = 0; playerIndex < numViewports; playerIndex++)
+	{
+		DrawLevelOvr1P_SetClipRecordStart(data.PtrClipBuffer[playerIndex]);
+		DrawLevelOvr1P_SetClipRecordCursor(clipCursors[playerIndex]);
+		if (!DrawLevelOvr1P_ConsumeClipRecords(&pb[playerIndex], primMem))
+		{
+			return;
+		}
+	}
+}
+
 void DrawLevelOvr1P(void *LevRenderList, struct PushBuffer *pb, struct BSP *bspList, struct PrimMem *primMem, const int *visFaceList,
                     const struct TextureLayout *waterEnvMap)
 {
@@ -9766,8 +9721,8 @@ void DrawLevelOvr1P(void *LevRenderList, struct PushBuffer *pb, struct BSP *bspL
 		return;
 	}
 
-	DrawLevelOvr1P_SetClipRecordStart(PtrClipBuffer[0]);
-	DrawLevelOvr1P_SetRenderedOverflowBase(quadBlocksRendered);
+	DrawLevelOvr1P_SetClipRecordStart(data.PtrClipBuffer[0]);
+	DrawLevelOvr1P_SetRenderedOverflowBase(sdata_static.quadBlocksRendered);
 	DrawLevelOvr1P_SetPrimReserveBias(0);
 	DrawLevelOvr1P_SetListHandlersSeedRenderedCursor(1);
 	Ovr226_800a0d20_SeedEntryScratchPointers(renderList, pb);

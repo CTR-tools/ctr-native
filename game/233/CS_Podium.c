@@ -1,8 +1,5 @@
 #include <common.h>
-
-int cs_podiumPrizeDropReady CTR_PSX_MATCH_SECTION(".data.cs_podiumPrizeDropReady") = 0;
-
-static const char s_cs_podium[8];
+#include <game/Podium.h>
 
 enum PodiumDanceModelOffset
 {
@@ -92,12 +89,46 @@ enum PodiumPrizeConstants
 	PODIUM_MUSIC_TINY = 0xc,
 };
 
+// A racer model standing in for a missing pose shows its kart, whose wheels only
+// drivers draw: each such rank gets tire appearance for the tire renderer.
+static struct
+{
+	struct Thread threads[PODIUM_RANK_COUNT];
+	struct Driver drivers[PODIUM_RANK_COUNT];
+	struct Thread *list;
+} s_podiumTires;
+
+// Stand-in tires borrow the rank instances: clear them before those are recycled.
+void CS_Podium_ClearTires(void)
+{
+	DrawTires_SetStandIns(NULL);
+	s_podiumTires.list = NULL;
+}
+
+static void CS_Podium_AddTires(int rank, bool wheels, struct Instance *inst)
+{
+	struct Driver *driver = &s_podiumTires.drivers[rank];
+	struct Thread *thread = &s_podiumTires.threads[rank];
+	memset(driver, 0, sizeof(*driver));
+	memset(thread, 0, sizeof(*thread));
+	VehBirth_SetTireAppearance(driver);
+	VehBirth_SetWheels(driver, wheels);
+	driver->kartScale = (float)inst->scale.x / FP_ONE;
+	thread->object = driver;
+	thread->inst = inst;
+	thread->siblingThread = s_podiumTires.list;
+	s_podiumTires.list = thread;
+	DrawTires_SetStandIns(s_podiumTires.list);
+}
+
 void CS_DestroyPodium_StartDriving(void)
 {
 	struct Instance *inst;
 	struct Driver *d;
 	struct GameTracker *gGT;
 	struct Thread *t;
+
+	CS_Podium_ClearTires();
 
 	// enable HUD
 	GAME_TRACKER->hudFlags |= HUD_FLAG_RACE_HUD;
@@ -126,7 +157,7 @@ void CS_DestroyPodium_StartDriving(void)
 	d->funcPtrs[DRIVER_FUNC_INIT] = VehPhysProc_Driving_Init;
 
 	// if cutscene changed audio, restore backup
-	if (cs_CutsceneManipulatesAudio != 0)
+	if (CS_CONTROLS_AUDIO != 0)
 	{
 		// restore backup of volume variables
 		howl_VolumeSet(HOWL_VOLUME_TYPE_FX, CS_FX_VOLUME_BACKUP);
@@ -143,7 +174,7 @@ void CS_DestroyPodium_StartDriving(void)
 
 void CS_Podium_Stand_ThTick(struct Thread *t)
 {
-	if (cs_isCutsceneOver != 0)
+	if (CS_FINISHED != 0)
 	{
 		t->flags |= THREAD_FLAG_DEAD;
 	}
@@ -151,7 +182,7 @@ void CS_Podium_Stand_ThTick(struct Thread *t)
 
 void CS_Podium_Stand_Init(struct CsThreadInitData *podiumData)
 {
-	struct Instance *inst = INSTANCE_BirthWithThread(STATIC_PODIUM, (char *)s_cs_podium, SMALL, OTHER, CS_Podium_Stand_ThTick, 0, 0);
+	struct Instance *inst = INSTANCE_BirthWithThread(STATIC_PODIUM, csPodiumNames.s_podium, SMALL, OTHER, CS_Podium_Stand_ThTick, 0, 0);
 
 	// if the instance was built
 	if (inst == NULL)
@@ -191,7 +222,7 @@ void CS_Podium_Prize_Spin(struct Instance *inst, struct Prize *prize)
 		return;
 	}
 
-	gGS = g_gamepadsPtr;
+	gGS = GAMEPADS;
 	prevAngle = prize->specLightPhase;
 	prize->specLightPhase = prevAngle + PODIUM_PRIZE_SPEC_LIGHT_PHASE_STEP;
 	if ((gGS->gamepad[1].buttonsHeldCurrFrame & BTN_L1) != 0)
@@ -209,7 +240,7 @@ void CS_Podium_Prize_Spin(struct Instance *inst, struct Prize *prize)
 		ratio = abs(ratio);
 		angle = angle + ((delta * ratio) >> PODIUM_PRIZE_SPEC_LIGHT_RATIO_SHIFT);
 		{
-			const void *base = g_trigApprox;
+			const void *base = data.trigApprox;
 			sine1 = CTR_ReadU32AlignedLE((const u8 *)base + (angle & 0x3ff) * 4);
 		}
 		if (angle & 0x400)
@@ -243,7 +274,7 @@ void CS_Podium_Prize_Spin(struct Instance *inst, struct Prize *prize)
 		ratio = abs(ratio);
 		angle = angle + ((delta * ratio) >> PODIUM_PRIZE_SPEC_LIGHT_RATIO_SHIFT);
 		{
-			const void *base = g_trigApprox;
+			const void *base = data.trigApprox;
 			sine2 = CTR_ReadU32AlignedLE((const u8 *)base + (angle & 0x3ff) * 4);
 		}
 		if (angle & 0x400)
@@ -289,7 +320,7 @@ void CS_Podium_Prize_ThTick3(struct Thread *th)
 	{
 		if (!CS_Camera_BoolGotoBoss())
 		{
-			u32 rewards = advProgress.rewards[ADV_PROGRESS_WORD_HINT];
+			u32 rewards = GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_HINT];
 			s16 hintID;
 
 			if ((rewards & ADV_REWARD_HINT_MAP_INFORMATION_MASK) == 0)
@@ -424,7 +455,18 @@ void CS_Podium_Prize_ThTick1(struct Thread *th)
 	struct Prize *prize = th->object;
 	int trig;
 
-	if (cs_podiumPrizeDropReady != 0)
+	if (g_config.skipPodiumCeremonies)
+	{
+		// Complete the reward handoff without the bounce/fly-to-HUD animation.
+		if (CS_FINISHED != 0)
+		{
+			prize->flyToHudFramesLeft = 1;
+			ThTick_SetAndExec(th, CS_Podium_Prize_ThTick3);
+		}
+		return;
+	}
+
+	if (CS_PRIZE_DROP_READY != 0)
 	{
 		if (th->modelIndex != STATIC_BIG1)
 		{
@@ -442,7 +484,7 @@ void CS_Podium_Prize_ThTick1(struct Thread *th)
 	trig = MATH_Cos(prize->rot.y);
 	inst->matrix.t[2] = prize->posStart.z + ((prize->orbitRadius * trig) >> FRACTIONAL_BITS);
 
-	if (cs_isCutsceneOver != 0)
+	if (CS_FINISHED != 0)
 	{
 		prize->flyToHudFramesTotal = PODIUM_PRIZE_FLY_TO_HUD_FRAMES;
 		prize->flyToHudFramesLeft = PODIUM_PRIZE_FLY_TO_HUD_FRAMES;
@@ -492,9 +534,9 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	inst = INSTANCE_BirthWithThread(prizeModel, prizeName, MEDIUM, OTHER, CS_Podium_Prize_ThTick1, sizeof(struct Prize), NULL);
 	if (inst == NULL)
 	{
-		if (cs_cutsceneState < CS_WAIT_INPUT)
+		if (CS_PHASE < CS_WAIT_INPUT)
 		{
-			cs_cutsceneState = CS_WAIT_INPUT;
+			CS_PHASE = CS_WAIT_INPUT;
 		}
 
 		// NOTE(aalhendi): Read the active tracker after birth, even on failure.
@@ -529,12 +571,12 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	prize->posStart.z = podiumPos->z + (s16)offsetZ;
 	prize->targetScreenPos.z = PODIUM_PRIZE_DEFAULT_TARGET_Z;
 
-	hud = g_hudStructPtr[0];
+	hud = data.hudStructPtr[0];
 	switch (prizeModel)
 	{
 	case STATIC_RELIC:
 	{
-		u32 *rewards = advProgress.rewards;
+		u32 *rewards = GAME_ADV_PROGRESS.rewards;
 		s32 level = GAME_TRACKER->prevLEV;
 		s32 platinumBit = level + ADV_REWARD_FIRST_PLATINUM_RELIC;
 
@@ -568,7 +610,7 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 
 	case STATIC_GEM:
 	{
-		const void *cupBase = AdvCups;
+		const void *cupBase = data.AdvCups;
 		const struct AdventureCup *cup = (const void *)((const u8 *)cupBase + GAME_TRACKER->cup.cupID * sizeof(struct AdventureCup));
 
 		inst->colorRGBA = ((u32)cup->color[0] << 20) | ((u32)cup->color[1] << 12) | ((u32)cup->color[2] << 4);
@@ -616,12 +658,84 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	}
 }
 
-static const char s_cs_podium[8] = "podium";
+const struct CsPodiumNames csPodiumNames = {
+    .s_podium = "podium",
+    .s_third = "third",
+    .s_second = "second",
+    .s_first = "first",
+    .s_tawna = "tawna",
+    .s_prize = "prize",
+    .s_victorycam = "victorycam",
+};
+
+static void CS_Podium_CreateCamera(void)
+{
+	struct Thread *victoryCamThread =
+	    (struct Thread *)PROC_BirthWithObject(PODIUM_VICTORY_CAMERA_THREAD_FLAGS, (void *)CS_Camera_ThTick_Podium, CS_PODIUM_VICTORYCAM_NAME, NULL);
+
+	if (victoryCamThread != NULL)
+	{
+		struct CsPodiumCameraThreadObj *podiumCamera = victoryCamThread->object;
+		podiumCamera->pathFrame32 = 0;
+	}
+}
+
+// Camera frames of the pan in which a rank would be drawn over the podium columns,
+// and the depth bias it takes when it reappears. The third rank is never hidden.
+static const struct
+{
+	s16 startFrame;
+	s16 frameCount;
+	s16 depthBias;
+} PODIUM_RANK_HIDE[PODIUM_RANK_COUNT] = {
+    {0x83, 0x69, 6},
+    {0x65, 0x87, 2},
+    {0, 0, 0},
+};
+
+// Ranks are told apart by their own models, since racers with the same base share
+// a model ID. Once the pan ends the frame stops advancing, so every rank shows again.
+void CS_Podium_UpdateRankVisibility(struct Instance *inst)
+{
+	if ((GAME_TRACKER->gameMode2 & VEH_FREEZE_PODIUM) == 0) { return; }
+	for (int rank = 0; rank < PODIUM_RANK_COUNT; rank++)
+	{
+		if (inst->model != Podium_RankModel(rank) || PODIUM_RANK_HIDE[rank].frameCount == 0) { continue; }
+		bool hidden = CS_PHASE == CS_CAMERA_PAN &&
+		              (u32)(CS_PODIUM_CAMERA_FRAME - PODIUM_RANK_HIDE[rank].startFrame) < (u32)PODIUM_RANK_HIDE[rank].frameCount;
+		if (hidden)
+		{
+			inst->flags |= HIDE_MODEL;
+		}
+		else if ((inst->flags & HIDE_MODEL) != 0)
+		{
+			inst->depthBiasNormal -= PODIUM_RANK_HIDE[rank].depthBias;
+			inst->depthBiasSecondary -= PODIUM_RANK_HIDE[rank].depthBias;
+			inst->flags &= ~HIDE_MODEL;
+		}
+		return;
+	}
+}
+
+// Ranks spawn by model ID, but racers with the same base share it: each rank keeps
+// the model loaded for it.
+static void CS_Podium_Racer_Init(int rank, const char *name, struct CsThreadInitData *init, s16 yawOffset)
+{
+	struct GameTracker *gGT = GAME_TRACKER;
+	int modelID = Podium_RankModelID(gGT, rank);
+	struct Thread *t = CS_Thread_Init(modelID, name, init, yawOffset, 0);
+	CS_Thread_SetPodiumModel(t, Podium_RankModel(rank), Podium_RankCelebrates(gGT, rank));
+	if (t != NULL && sdata->customPodiumShowsKart[rank])
+	{
+		bool custom = sdata->customPodium[rank].identity[0] != '\0';
+		bool wheels = custom ? sdata->customPodium[rank].wheels : modelID - STATIC_CRASHDANCE != NITROS_OXIDE;
+		CS_Podium_AddTires(rank, wheels, t->inst);
+	}
+}
 
 void CS_Podium_FullScene_Init(void)
 {
 	struct Instance *driverInstSelf;
-	struct Thread *victoryCamThread;
 	u32 podiumMusic;
 	struct CsThreadInitData InitData;
 	MATRIX podiumMatrix;
@@ -632,7 +746,7 @@ void CS_Podium_FullScene_Init(void)
 	struct GameTracker *gGT;
 
 	// assume cutscene did not manipulate audio
-	cs_CutsceneManipulatesAudio = 0;
+	CS_CONTROLS_AUDIO = 0;
 
 	// Make a backup of FX volume, masked to a byte
 	CS_FX_VOLUME_BACKUP = howl_VolumeGet(HOWL_VOLUME_TYPE_FX);
@@ -647,15 +761,31 @@ void CS_Podium_FullScene_Init(void)
 	CS_VOICE_VOLUME_BACKUP &= PODIUM_VOLUME_BACKUP_MASK;
 
 	// Cutscene is now starting
-	cs_isCutsceneOver = 0;
-	cs_cutsceneState = CS_CAMERA_PAN;
+	CS_FINISHED = 0;
+	CS_PHASE = CS_CAMERA_PAN;
 
-	cs_podiumPrizeDropReady = 0;
+	CS_PRIZE_DROP_READY = 0;
+	CS_PODIUM_CAMERA_FRAME = 0;
+	CS_Podium_ClearTires();
+
+	if (g_config.skipPodiumCeremonies)
+	{
+		SVec3Slot prizePos = {0};
+		gGT = GAME_TRACKER;
+		gGT->numWinners = 0;
+		gGT->renderFlags &= ~RENDER_FLAG_CONFETTI;
+		gGT->gameMode2 |= VEH_FREEZE_PODIUM;
+		driver = gGT->drivers[0];
+		VehPhysProc_FreezeEndEvent_Init(driver->instSelf->thread, driver);
+		// Keep the reward thread and camera's exit logic for hints, saving,
+		// boss encounters, and the ending; no ceremony instances are needed.
+		CS_Podium_Prize_Init(gGT->podiumRewardID, CS_PODIUM_PRIZE_NAME, &prizePos);
+		CS_Podium_CreateCamera();
+		return;
+	}
 
 	driver = GAME_TRACKER->drivers[0];
 	driverInstSelf = driver->instSelf;
-
-	cs_podiumCameraFrame = 0;
 
 	driverInstSelf->flags |= HIDE_MODEL;
 
@@ -710,7 +840,7 @@ void CS_Podium_FullScene_Init(void)
 		init->characterPos.z = PODIUM_THIRD_POS_Z;
 
 		// create thread for "third"
-		CS_Thread_Init(gGT->podium_modelIndex_Third, "third", init, PODIUM_THIRD_YAW_OFFSET, 0);
+		CS_Podium_Racer_Init(PODIUM_RANK_THIRD, &csPodiumNames.s_third[0], init, PODIUM_THIRD_YAW_OFFSET);
 	}
 
 	// if someone placed second
@@ -724,7 +854,7 @@ void CS_Podium_FullScene_Init(void)
 			init->characterPos.z = PODIUM_SECOND_POS_Z;
 
 			// create thread for "second"
-			CS_Thread_Init(gtSecond->podium_modelIndex_Second, "second", init, PODIUM_SECOND_YAW_OFFSET, 0);
+			CS_Podium_Racer_Init(PODIUM_RANK_SECOND, &csPodiumNames.s_second[0], init, PODIUM_SECOND_YAW_OFFSET);
 		}
 	}
 	init->characterPos.x = PODIUM_FIRST_POS_X;
@@ -732,27 +862,20 @@ void CS_Podium_FullScene_Init(void)
 	init->characterPos.z = PODIUM_FIRST_POS_Z;
 
 	// create thread for "first"
-	CS_Thread_Init(GAME_TRACKER->podium_modelIndex_First, "first", init, 0, 0);
+	CS_Podium_Racer_Init(PODIUM_RANK_FIRST, CS_PODIUM_FIRST_NAME, init, 0);
 
 	init->characterPos.x = PODIUM_TAWNA_POS_X;
 	init->characterPos.y = PODIUM_TAWNA_POS_Y;
 	init->characterPos.z = PODIUM_TAWNA_POS_Z;
 
 	// create thread for trophy girl (internally called "tawna")
-	CS_Thread_Init(GAME_TRACKER->podium_modelIndex_tawna, "tawna", init, PODIUM_TAWNA_YAW_OFFSET, 0);
+	CS_Thread_Init(GAME_TRACKER->podium_modelIndex_tawna, CS_PODIUM_TAWNA_NAME, init, PODIUM_TAWNA_YAW_OFFSET, 0);
 
-	CS_Podium_Prize_Init(GAME_TRACKER->podiumRewardID, "prize", &init->podiumPos);
+	CS_Podium_Prize_Init(GAME_TRACKER->podiumRewardID, CS_PODIUM_PRIZE_NAME, &init->podiumPos);
 
 	CS_Podium_Stand_Init(init);
 
-	victoryCamThread = (struct Thread *)PROC_BirthWithObject(PODIUM_VICTORY_CAMERA_THREAD_FLAGS, (void *)CS_Camera_ThTick_Podium, "victorycam", NULL);
-
-	// if it allocated correctly
-	if (victoryCamThread != 0)
-	{
-		struct CsPodiumCameraThreadObj *podiumCamera = victoryCamThread->object;
-		podiumCamera->pathFrame32 = 0;
-	}
+	CS_Podium_CreateCamera();
 
 	// change victory music based on who is first in the podium
 	switch (GAME_TRACKER->podium_modelIndex_First - STATIC_CRASHDANCE)

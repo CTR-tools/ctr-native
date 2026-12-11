@@ -205,6 +205,15 @@ struct VehGroundSkidsScratch
 	Vec3 origin;
 };
 
+// NOTE(aalhendi): Retail VehPhysCrash_AI uses globals 0x8009ae28
+// and 0x8009ae38 for this scratch state.
+struct VehPhysCrashAiScratch
+{
+	Vec3 forward;
+	s32 reserved_0x0c;
+	MATRIX matrix;
+};
+
 enum PhysType
 {
 	// MetaPhys[0]
@@ -565,8 +574,14 @@ enum EngineClass
 	// polar, pura, roo, penta
 	TURN,
 
+	CUSTOM_MAX,
 	NUM_CLASSES
 };
+
+static inline int EngineClass_AudioClass(int engineClass)
+{
+	return engineClass == CUSTOM_MAX ? SPEED : engineClass;
+}
 
 enum
 {
@@ -652,6 +667,12 @@ typedef u8 DriverHeldItem;
 enum HeldItemConstants
 {
 	HELD_ITEM_STACK_COUNT = 3,
+};
+
+enum MaskConstants
+{
+	MASK_GOOD_GUY_CHARACTER_BITS = 0x20c9,
+	MASK_MODEL_COUNT = 2,
 };
 
 enum DriverWumpaConstants
@@ -860,7 +881,7 @@ struct Driver
 	// 0x8
 	u32 tireColor;
 	// 0xC
-	s16 clockReceive;
+	s16 reserved_0xc; // Former 16-bit clockReceive; it now lives in the native tail.
 	// 0xE
 	s16 hazardTimer;
 	// 0x10
@@ -1958,6 +1979,11 @@ struct Driver
 
 	// 0x668 - size of pool object, minus object pool pointers
 	// 0x670 - size of pool object
+
+	s8 maskIsAku; // -1=unset, 0=Uka, 1=Aku — pre-decided at item assignment
+	bool boolHadMaskBeforeOOB; // set by OOB rescue: 1 if player had mask before going OOB
+	s32 clockReceive;
+	float kartScale; // 1.0f = retail; 0.0f falls back to 1.0f.
 };
 
 enum
@@ -1965,7 +1991,7 @@ enum
 	DRIVER_NTSC_RETAIL_SIZE = 0x62c,
 };
 
-CTR_STATIC_ASSERT(sizeof(struct MetaPhys) == 0x1C);
+CTR_STATIC_ASSERT(sizeof(struct MetaPhys) == 0x20);
 CTR_STATIC_ASSERT(sizeof(DriverFunc) == sizeof(void *));
 CTR_STATIC_ASSERT(sizeof(struct DriverCheckpointState) == 0x2);
 CTR_STATIC_ASSERT(offsetof(struct DriverCheckpointState, branchChoiceIndex) == 0x0);
@@ -2028,6 +2054,9 @@ CTR_STATIC_ASSERT(offsetof(struct VehGroundSkidsScratch, currDepth) == 0x70);
 CTR_STATIC_ASSERT(offsetof(struct VehGroundSkidsScratch, prevDepth) == 0x94);
 CTR_STATIC_ASSERT(offsetof(struct VehGroundSkidsScratch, origin) == 0xb8);
 CTR_STATIC_ASSERT(sizeof(struct VehGroundSkidsScratch) == 0xc4);
+CTR_STATIC_ASSERT(offsetof(struct VehPhysCrashAiScratch, forward) == 0x0);
+CTR_STATIC_ASSERT(offsetof(struct VehPhysCrashAiScratch, matrix) == 0x10);
+CTR_STATIC_ASSERT(sizeof(struct VehPhysCrashAiScratch) == 0x30);
 CTR_STATIC_ASSERT(sizeof(ForcedJumpType) == 0x1);
 CTR_STATIC_ASSERT(sizeof(RevEngineChargeState) == 0x1);
 CTR_STATIC_ASSERT(sizeof(RevEngineLockoutFlags) == 0x1);

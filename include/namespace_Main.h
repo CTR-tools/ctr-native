@@ -39,6 +39,11 @@ enum GameMode1
 
 #define ADVENTURE_BOSS 0x80000000u
 
+enum CupID
+{
+	CUP_ID_PURPLE_GEM = 4,
+};
+
 enum GameMode1Masks
 {
 	GAME_MODE_VIBRATION_MASK = P1_VIBRATE | P2_VIBRATE | P3_VIBRATE | P4_VIBRATE,
@@ -120,6 +125,7 @@ enum GameHudFlag
 	HUD_FLAG_INTRO_RACE_TITLE_BARS = 0x8,
 	HUD_FLAG_HIDE_ADVENTURE_MAP = 0x10,
 	HUD_FLAG_RENDER_LESS = 0x20,
+	HUD_FLAG_DISABLE_MASK_RESCUE = 0x1000,
 };
 
 enum GameHudFlagMasks
@@ -150,29 +156,9 @@ enum GameModeEnd
 {
 	PLAYER_GHOST_BEAT = 1,
 	DRAW_HIGH_SCORES = 2,
-
-
-#if 0
-	// Same as GameMode1	
-	BATTLE_MODE         = 0x20,
-#endif
-
-
 	// new flags
 	NTROPY_JUST_OPENED = 0x8000,
 	HIGH_SCORE_SAVED = 0x10000,
-
-
-#if 0
-	// Same as GameMode1
-	TIME_TRIAL          = 0x20000,
-	BETA_UNLIMITED		= 0x40000, // Spyro 2 demo
-	ADVENTURE_MODE      = 0x80000,
-	ADVENTURE_ARENA     = 0x100000,
-	END_OF_RACE 		= 0x200000,
-#endif
-
-
 	// new flags
 	NEW_NAME = 0x1000000,
 	NEW_RELIC = 0x2000000,
@@ -295,6 +281,8 @@ CTR_STATIC_ASSERT(OFFSETOF(struct GameTrackerConfetti, numParticles_max) == 0x4)
 CTR_STATIC_ASSERT(OFFSETOF(struct GameTrackerConfetti, vanishRate) == 0x6);
 CTR_STATIC_ASSERT(OFFSETOF(struct GameTrackerConfetti, velY) == 0x8);
 
+// Race field rules use the mode definitions above; the tracker uses their capacity.
+#include <race_field.h>
 // Pixel-LOD cache entry shared by each remote driver/viewport pair.
 struct DecalMPEntry
 {
@@ -742,13 +730,13 @@ struct GameTracker
 	struct
 	{
 		// 1e58
-		int cupID; // 0-3, or 4 for Purple cup
+		int cupID; // 0-3, or CUP_ID_PURPLE_GEM for the Purple cup
 
 		// 1e5c
 		int trackIndex; // 0-3
 
 		// 1e60
-		int points[8];
+		int points[RACE_FIELD_CONFIG_MAX_RACERS];
 
 	} cup;
 
@@ -1286,10 +1274,10 @@ struct GameTracker
 	// 0xe2 - NUM_TYPES
 
 	// +24EC  8009900C
-	struct Driver *drivers[8];
+	struct Driver *drivers[RACE_FIELD_CONFIG_MAX_RACERS];
 
 	// +250C  8009902C
-	struct Driver *driversInRaceOrder[8];
+	struct Driver *driversInRaceOrder[RACE_FIELD_CONFIG_MAX_RACERS];
 
 	// 252c
 	// this stuct is passed to FUN_8006c684 and updates every frame (this is func with 0xdeadc0ed)
@@ -1389,10 +1377,13 @@ struct GameTracker
 	u8 pad_boolSeenOxideIntro;
 
 	// 2584
-};
 
-#ifndef CTR_NATIVE
-CTR_STATIC_ASSERT(sizeof(struct GameTracker) == 0x2584);
-#endif
+	// Retail celebrates the top podium step and gives the two lower ones the losing
+	// model and dance. An Adventure co-op pair shares one result, so when the team
+	// wins both humans stand on the top two steps and both are celebrated. Written by
+	// Podium_InitModels, which knows the round result while the ranks are still valid,
+	// and read later by the podium model load and by the cutscene dance script.
+	u8 podium_secondPlaceCelebrates;
+};
 
 #endif

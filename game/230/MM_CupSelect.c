@@ -1,19 +1,9 @@
 #include <common.h>
-
-struct TransitionMeta mm_cupTransitions[6] CTR_PSX_MATCH_SECTION(".data.mm_cupTransitions") = {
-    {-256, -100, 5, 0, 0}, {256, -100, 4, 0, 0}, {-256, 100, 3, 0, 0}, {256, 100, 2, 0, 0}, {0, -100, 0, 0, 0}, {0, 0, -1, 0, 0}};
-u16 mm_cupStarColors[4] CTR_PSX_MATCH_SECTION(".data.mm_cupStarColors") = {TROPY_LIGHT_BLUE, PAPU_YELLOW, SILVER, 0};
-s16 mm_cupStarWinBits[4] CTR_PSX_MATCH_SECTION(".data.mm_cupStarWinBits") = {
-    GAME_PROGRESS_CUP_CURRENT_WIN_FIRST_BIT,
-    GAME_PROGRESS_CUP_CURRENT_WIN_FIRST_BIT + GAME_PROGRESS_CUP_COUNT,
-    GAME_PROGRESS_CUP_CURRENT_WIN_FIRST_BIT + (GAME_PROGRESS_CUP_COUNT * 2),
-    0,
-};
-Color mm_cupColor CTR_PSX_MATCH_SECTION(".data.mm_cupColor") = COLOR_CODE_PACKED_INIT(0xC0C0C0);
+#include "custom-cups/MM_CustomCupSelect.c"
 
 // NOTE(aalhendi): Keeping this shared lookup visible at the call site lets
 // GCC reuse $v1 after storing the ordering-table argument.
-#define MM_CUP_SELECT_STAR_COLOR(colorTableBase, colorIndex) (*(Color **)(((s32)(colorIndex) * (s32)sizeof(*g_ptrColor)) + (colorTableBase)))
+#define MM_CUP_SELECT_STAR_COLOR(colorTableBase, colorIndex) (*(Color **)(((s32)(colorIndex) * (s32)sizeof(*MM_COLOR_POINTERS)) + (colorTableBase)))
 
 static inline s32 MM_CupSelect_GetStarY(s16 starIndex, s32 startY)
 {
@@ -25,59 +15,60 @@ static inline s32 MM_CupSelect_GetStarY(s16 starIndex, s32 startY)
 
 void MM_CupSelect_Init(void)
 {
+	MM_CustomCupSelect_Init();
 	// reset transition data
-	mm_cupTransitionFrame = MM_CUP_SELECT_INITIAL_TRANSITION_FRAMES;
-	mm_cupTransitionState = ENTERING_MENU;
+	MM_CUP_TRANSITION_FRAME = MM_CUP_SELECT_INITIAL_TRANSITION_FRAMES;
+	MM_CUP_TRANSITION_STATE = ENTERING_MENU;
 
 	// disable menu callback execution while the cup menu transitions in
-	mm_menuCupSelect.state &= ~(EXECUTE_FUNCPTR);
+	MM_MENU_CUP_SELECT.state &= ~(EXECUTE_FUNCPTR);
 	// allow the callback to keep drawing while input stays blocked
-	mm_menuCupSelect.state |= DISABLE_INPUT_ALLOW_FUNCPTRS;
+	MM_MENU_CUP_SELECT.state |= DISABLE_INPUT_ALLOW_FUNCPTRS;
 }
 
 void MM_CupSelect_MenuProc(struct RectMenu *menu)
 {
+	if (MM_CustomCupSelect_Update(menu)) { return; }
 	// NOTE(aalhendi): Register-shaped intermediates preserve GCC 2.8.1's
 	// retail schedule while CTR_PSX_* keeps the native path semantic.
 	register struct RectMenu *menuState CTR_PSX_REGISTER("$23") = menu;
 	register s16 cupIndex CTR_PSX_REGISTER("$18");
-	s16 driverIndex;
 	RECT cupBox;
 
 	if (menuState->funcState == RECTMENU_FUNC_STATE_INPUT)
 	{
 		if (menuState->rowSelected == -1)
 		{
-			mm_cupTransitionState = EXITING_MENU;
-			mm_cupTransitionStartAfterExit = false;
+			MM_CUP_TRANSITION_STATE = EXITING_MENU;
+			MM_CUP_TRANSITION_START_AFTER_EXIT = false;
 		}
 		else
 		{
-			mm_cupTransitionState = EXITING_MENU;
-			mm_cupTransitionStartAfterExit = true;
+			MM_CUP_TRANSITION_STATE = EXITING_MENU;
+			MM_CUP_TRANSITION_START_AFTER_EXIT = true;
 		}
 
-		mm_menuCupSelect.state &= ~(EXECUTE_FUNCPTR);
-		mm_menuCupSelect.state |= DISABLE_INPUT_ALLOW_FUNCPTRS;
+		MM_MENU_CUP_SELECT.state &= ~(EXECUTE_FUNCPTR);
+		MM_MENU_CUP_SELECT.state |= DISABLE_INPUT_ALLOW_FUNCPTRS;
 		return;
 	}
 
-	switch (mm_cupTransitionState)
+	switch (MM_CUP_TRANSITION_STATE)
 	{
 	case ENTERING_MENU:
 	{
-		MM_TransitionInOut(mm_cupTransitions, mm_cupTransitionFrame, MM_CUP_SELECT_LERP_FRAMES);
+		MM_TransitionInOut(MM_CUP_TRANSITIONS, MM_CUP_TRANSITION_FRAME, MM_CUP_SELECT_LERP_FRAMES);
 
-		if (mm_cupTransitionFrame != 0)
+		if (MM_CUP_TRANSITION_FRAME != 0)
 		{
-			mm_cupTransitionFrame--;
+			MM_CUP_TRANSITION_FRAME--;
 			break;
 		}
 
 		// menu is now in focus
-		mm_cupTransitionState = IN_MENU;
-		mm_menuCupSelect.state &= ~(DISABLE_INPUT_ALLOW_FUNCPTRS);
-		mm_menuCupSelect.state |= EXECUTE_FUNCPTR;
+		MM_CUP_TRANSITION_STATE = IN_MENU;
+		MM_MENU_CUP_SELECT.state &= ~(DISABLE_INPUT_ALLOW_FUNCPTRS);
+		MM_MENU_CUP_SELECT.state |= EXECUTE_FUNCPTR;
 		break;
 	}
 
@@ -86,40 +77,43 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 
 	case EXITING_MENU:
 	{
-		MM_TransitionInOut(mm_cupTransitions, mm_cupTransitionFrame, MM_CUP_SELECT_LERP_FRAMES);
+		MM_TransitionInOut(MM_CUP_TRANSITIONS, MM_CUP_TRANSITION_FRAME, MM_CUP_SELECT_LERP_FRAMES);
 
 		// increase frame count
-		mm_cupTransitionFrame++;
+		MM_CUP_TRANSITION_FRAME++;
 
 		// if more than 12 frames pass
-		if (mm_cupTransitionFrame > MM_CUP_SELECT_TRANSITION_OUT_DONE_FRAME)
+		if (MM_CUP_TRANSITION_FRAME > MM_CUP_SELECT_TRANSITION_OUT_DONE_FRAME)
 		{
 			// if cup selected
-			if (mm_cupTransitionStartAfterExit != 0)
+			if (MM_CUP_TRANSITION_START_AFTER_EXIT != 0)
 			{
+				CustomCupRace_Clear(&sdata->customCupRace);
 				// set cupID to the cup selected
 				GAME_TRACKER->cup.cupID = menuState->rowSelected;
 
 				// set track index to zero, to go to first track
 				GAME_TRACKER->cup.trackIndex = 0;
 
-				// loop through 8 drivers
-				for (driverIndex = 0; driverIndex < MM_CUP_SELECT_DRIVER_SLOT_COUNT; driverIndex++)
-				{
-					// set all points for all 8 drivers to zero
-					GAME_TRACKER->cup.points[driverIndex] = 0;
-				}
+				memset(GAME_TRACKER->cup.points, 0, sizeof(GAME_TRACKER->cup.points));
 
 				// set current level
-				GAME_TRACKER->currLEV = ArcadeCups[GAME_TRACKER->cup.cupID].CupTrack[GAME_TRACKER->cup.trackIndex].trackID;
+				GAME_TRACKER->currLEV = MM_ARCADE_CUPS[GAME_TRACKER->cup.cupID].CupTrack[GAME_TRACKER->cup.trackIndex].trackID;
 
 				// passthrough Menu for the function
-				ptrDesiredMenu = &menuQueueLoadTrack;
+				MM_DESIRED_MENU = &MM_MENU_QUEUE_LOAD_TRACK;
+				return;
+			}
+
+			if (g_config.customCups)
+			{
+				MM_CustomCupSelect_EnterKind(0);
+				RECTMENU_ClearInput();
 				return;
 			}
 
 			// return to character selection
-			ptrDesiredMenu = &mm_menuCharacterSelect;
+			MM_DESIRED_MENU = &MM_MENU_CHARACTER_SELECT;
 
 			MM_Characters_RestoreIDs();
 			return;
@@ -137,18 +131,19 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 			register struct TransitionMeta *transitionBase CTR_PSX_REGISTER("$2");
 			titleFont = FONT_BIG;
 			cupIndex = 0;
-			transitionBase = mm_cupTransitions;
+			transitionBase = MM_CUP_TRANSITIONS;
 			// NOTE(aalhendi): Preserve the symbol's pointer provenance while keeping
 			// retail's temporary address materialization in $v0.
 			CTR_PSX_OBSERVE_VALUE(transitionBase);
 			cupTransitions = transitionBase;
-			DecalFont_DrawLine(lngStrings[LNG_SELECT_CUP_RACE], (u16)cupTransitions[MM_CUP_SELECT_TITLE_META_INDEX].currX + MM_CUP_SELECT_TITLE_X_OFFSET,
+			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_SELECT_CUP_RACE],
+			                   (u16)cupTransitions[MM_CUP_SELECT_TITLE_META_INDEX].currX + MM_CUP_SELECT_TITLE_X_OFFSET,
 			                   (u16)cupTransitions[MM_CUP_SELECT_TITLE_META_INDEX].currY + MM_CUP_SELECT_TITLE_Y_OFFSET, titleFont, MM_CUP_SELECT_TEXT_COLOR);
 		}
 		{
 			register u32 arcadeCupsPage CTR_PSX_REGISTER("$2");
 			CTR_PSX_LOAD_SYMBOL_PAGE(arcadeCupsPage, MM_ARCADE_CUPS_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW(arcadeCupsAddress, arcadeCupsPage, MM_ARCADE_CUPS_ASM_NAME, (u32)ArcadeCups);
+			CTR_PSX_ADD_SYMBOL_LOW(arcadeCupsAddress, arcadeCupsPage, MM_ARCADE_CUPS_ASM_NAME, (u32)MM_ARCADE_CUPS);
 		}
 
 		// Draw the four cup names before the cup contents.
@@ -174,7 +169,8 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					cupOrNameYWork >>= 1;
 					CTR_PSX_LOAD_SYMBOL_PAGE(languageStringAddress, RETAIL_LANGUAGE_STRINGS_ASM_NAME);
 					nameY = (u16)((struct TransitionMeta *)transitionAddressOrNameX)->currX;
-					CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(languageStringAddress, languageStringAddress, RETAIL_LANGUAGE_STRINGS_ASM_NAME, (u32)lngStrings, nameY);
+					CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(languageStringAddress, languageStringAddress, RETAIL_LANGUAGE_STRINGS_ASM_NAME,
+					                                  (u32)GAME_LANGUAGE_STRINGS, nameY);
 					nameY += coordinateOffset;
 					CTR_PSX_OBSERVE_VALUE(nameY);
 					coordinateOffset = cupOrNameYWork << 2;
@@ -216,7 +212,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					nameY = cupOrNameYWork >> 16;
 					if (signedCupIndex == workV0)
 					{
-						workV0 = frameCounter;
+						workV0 = MM_FRAME_COUNTER;
 						workV0 &= MM_CUP_SELECT_FLASH_FRAME_BIT;
 						if (workV0 == 0)
 						{
@@ -256,7 +252,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 		{
 			register u32 symbolPage CTR_PSX_REGISTER("$2");
 			CTR_PSX_LOAD_SYMBOL_PAGE(symbolPage, RETAIL_GAME_SAVE_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW(gameUnlocksBase, symbolPage, RETAIL_GAME_SAVE_ASM_NAME, (u32)gameSave.progress.unlocks - sizeof(u32));
+			CTR_PSX_ADD_SYMBOL_LOW(gameUnlocksBase, symbolPage, RETAIL_GAME_SAVE_ASM_NAME, (u32)MM_GAME_UNLOCKS - sizeof(u32));
 			CTR_PSX_KEEP_VALUE(gameUnlocksBase);
 		}
 		CTR_PSX_ZERO_VALUE(starIndex);
@@ -268,7 +264,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 				{
 					register u32 symbolPage CTR_PSX_REGISTER("$2");
 					CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(symbolPage, MM_CUP_STAR_WIN_BITS_ASM_NAME, cupIndex);
-					CTR_PSX_ADD_SYMBOL_LOW(starWinBitsBase, symbolPage, MM_CUP_STAR_WIN_BITS_ASM_NAME, (u32)mm_cupStarWinBits);
+					CTR_PSX_ADD_SYMBOL_LOW(starWinBitsBase, symbolPage, MM_CUP_STAR_WIN_BITS_ASM_NAME, (u32)MM_CUP_STAR_WIN_BITS);
 				}
 				{
 					register s32 cupShift CTR_PSX_REGISTER("$4");
@@ -285,7 +281,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					signedCupIndex = signedCupWork;
 					transitionAddress = signedCupIndex * 10;
 					CTR_PSX_LOAD_SYMBOL_PAGE(transitionPage, MM_CUP_TRANSITIONS_ASM_NAME);
-					CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(transitionPage, MM_CUP_TRANSITIONS_ASM_NAME, (u32)mm_cupTransitions);
+					CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(transitionPage, MM_CUP_TRANSITIONS_ASM_NAME, (u32)MM_CUP_TRANSITIONS);
 					transitionAddress += transitionPage;
 					coordinateOffset = (cupIndex & 1) * MM_CUP_SELECT_COLUMN_WIDTH;
 					CTR_PSX_KEEP_VALUE(coordinateOffset);
@@ -348,7 +344,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 							register u32 workV0 CTR_PSX_REGISTER("$2");
 
 							CTR_PSX_LOAD_SYMBOL_PAGE(workV0, MM_CUP_STAR_COLORS_ASM_NAME);
-							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV0, MM_CUP_STAR_COLORS_ASM_NAME, (u32)mm_cupStarColors);
+							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV0, MM_CUP_STAR_COLORS_ASM_NAME, (u32)MM_CUP_STAR_COLORS);
 							workV0 = starOffset + workV0;
 							starColorIndex = *(u16 *)workV0;
 							CTR_PSX_KEEP_VALUE(starColorIndex);
@@ -372,7 +368,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 							backBuffer = gameTracker->backBuffer;
 							CTR_PSX_OBSERVE_VALUE(backBuffer);
 							CTR_PSX_LOAD_SYMBOL_PAGE(workV0, MM_COLOR_POINTERS_ASM_NAME);
-							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV0, MM_COLOR_POINTERS_ASM_NAME, (u32)g_ptrColor);
+							CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(workV0, MM_COLOR_POINTERS_ASM_NAME, (u32)MM_COLOR_POINTERS);
 							{
 								MM_DECALHUD_DRAW_POLY_GT4(
 								    (ICONGROUP_GETICONS(iconGroup))[MM_CUP_SELECT_STAR_ICON_ID], starX, MM_CupSelect_GetStarY(starIndex, startY),
@@ -397,7 +393,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					{
 						register u32 symbolPage CTR_PSX_REGISTER("$2");
 						CTR_PSX_LOAD_SYMBOL_PAGE(symbolPage, MM_ARCADE_CUPS_ASM_NAME);
-						CTR_PSX_ADD_SYMBOL_LOW(arcadeCupsBase, symbolPage, MM_ARCADE_CUPS_ASM_NAME, (u32)ArcadeCups);
+						CTR_PSX_ADD_SYMBOL_LOW(arcadeCupsBase, symbolPage, MM_ARCADE_CUPS_ASM_NAME, (u32)MM_ARCADE_CUPS);
 					}
 					{
 						register s32 signedCupWork CTR_PSX_REGISTER("$3");
@@ -438,7 +434,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 						gameTracker = (struct GameTracker *)((u32)gameTracker + iconID);
 
 						// Draw Icon of each track
-						MM_CUP_SELECT_DRAW_TRACK(gameTracker->ptrIcons[0], posX, posY, &backBuffer->primMem, orderingTable, mm_cupColor);
+						MM_CUP_SELECT_DRAW_TRACK(gameTracker->ptrIcons[0], posX, posY, &backBuffer->primMem, orderingTable, MM_CUP_COLOR);
 
 						nextTrackIndex = trackIndex + 1;
 						trackIndex = nextTrackIndex;
@@ -454,7 +450,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 					cupBox.h = MM_CUP_SELECT_HIGHLIGHT_HEIGHT;
 
 					MM_DRAW_CLEAR_BOX(
-					    &cupBox, &menuRowHighlight_Normal, TRANS_50_DECAL,
+					    &cupBox, &GAME_MENU_HIGHLIGHT, TRANS_50_DECAL,
 					    CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)->backBuffer->otMem.uiOT,
 					    &CTR_PSX_PAGE_LVALUE(struct GameTracker *, gameTrackerPage, MM_GAME_TRACKER_PAGE_OFFSET, GAME_TRACKER)->backBuffer->primMem);
 				}

@@ -1,1126 +1,5 @@
 #include "VehCommon.h"
-
-struct MatrixND
-    matArr01[0xB] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") =
-        {
-            [0] = {.m =
-			           {
-                           {0, -19, -537},
-                           {0, -26, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4262, // Sneaky ND trick
-			       .t = {3686, 0, 0}},
-            [1] = {.m =
-			           {
-                           {0, 45, -789},
-                           {0, -53, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4429, // Sneaky ND trick
-			       .t = {3276, 0, 0}},
-            [2] = {.m =
-			           {
-                           {0, 359, -162},
-                           {0, -82, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4096, // Sneaky ND trick
-			       .t = {3596, 0, 0}},
-            [3] = {.m =
-			           {
-                           {0, 779, 720},
-                           {0, -112, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4420, // Sneaky ND trick
-			       .t = {4300, 0, 0}},
-            [4] = {.m =
-			           {
-                           {0, 1234, 1471},
-                           {0, -142, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4217, // Sneaky ND trick
-			       .t = {5004, 0, 0}},
-            [5] = {.m =
-			           {
-                           {0, 1685, 1994},
-                           {0, -171, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 3974, // Sneaky ND trick
-			       .t = {5324, 0, 0}},
-            [6] = {.m =
-			           {
-                           {0, 2093, 1958},
-                           {0, -198, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 3771, // Sneaky ND trick
-			       .t = {5233, 0, 0}},
-            [7] = {.m =
-			           {
-                           {0, 2385, 1690},
-                           {0, -222, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 3686, // Sneaky ND trick
-			       .t = {5006, 0, 0}},
-            [8] = {.m =
-			           {
-                           {0, 2431, 1398},
-                           {0, -243, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 3750, // Sneaky ND trick
-			       .t = {4710, 0, 0}},
-            [9] = {.m =
-			           {
-                           {0, 2361, 1115},
-                           {0, -259, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 3891, // Sneaky ND trick
-			       .t = {4414, 0, 0}},
-            [10] = {.m =
-			            {
-                            {0, 2232, 946},
-                            {0, -269, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4032, // Sneaky ND trick
-			        .t = {4186, 0, 0}},
-};
-struct MatrixND matArr02[0x1] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
-    [0] = {.m =
-	           {
-                   {0, 2132, 879},
-                   {0, -273, 0},
-                   {0, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-};
-struct MatrixND
-    matArr03[0x9] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") =
-        {
-            [0] = {.m =
-			           {
-                           {0, 1896, 865},
-                           {0, -243, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4057, // Sneaky ND trick
-			       .t = {4171, 0, 0}},
-            [1] = {.m =
-			           {
-                           {0, 1502, 844},
-                           {0, -171, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 3974, // Sneaky ND trick
-			       .t = {4338, 0, 0}},
-            [2] = {.m =
-			           {
-                           {0, 716, 792},
-                           {0, -82, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 3891, // Sneaky ND trick
-			       .t = {4505, 0, 0}},
-            [3] = {.m =
-			           {
-                           {0, 481, 1014},
-                           {0, -2, 0},
-                           {0, 0, 4915},
-                       },
-			       .extraShort = 3276, // Sneaky ND trick
-			       .t = {4915, 0, 0}},
-            [4] = {.m =
-			           {
-                           {0, 297, 541},
-                           {0, -2, 0},
-                           {0, 0, 4596},
-                       },
-			       .extraShort = 3595, // Sneaky ND trick
-			       .t = {4596, 0, 0}},
-            [5] = {.m =
-			           {
-                           {0, -22, -203},
-                           {0, -2, 0},
-                           {0, 0, 4005},
-                       },
-			       .extraShort = 4186, // Sneaky ND trick
-			       .t = {4005, 0, 0}},
-            [6] = {.m =
-			           {
-                           {0, -224, -389},
-                           {0, -2, 0},
-                           {0, 0, 3686},
-                       },
-			       .extraShort = 4505, // Sneaky ND trick
-			       .t = {3686, 0, 0}},
-            [7] = {.m =
-			           {
-                           {0, -287, -439},
-                           {0, -2, 0},
-                           {0, 0, 3792},
-                       },
-			       .extraShort = 4399, // Sneaky ND trick
-			       .t = {3792, 0, 0}},
-            [8] = {.m =
-			           {
-                           {0, -142, -220},
-                           {0, -2, 0},
-                           {0, 0, 3989},
-                       },
-			       .extraShort = 4202, // Sneaky ND trick
-			       .t = {3989, 0, 0}},
-};
-struct MatrixND
-    matArr04[0x10] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") =
-        {
-            [0] = {.m =
-			           {
-                           {0, 5954, 491},
-                           {0, 341, 0},
-                           {0, 0, 5632},
-                       },
-			       .extraShort = 3328, // Sneaky ND trick
-			       .t = {4403, 0, 0}},
-            [1] = {.m =
-			           {
-                           {0, 11000, 4199},
-                           {0, 682, 0},
-                           {0, 0, 7168},
-                       },
-			       .extraShort = 2560, // Sneaky ND trick
-			       .t = {4710, 0, 0}},
-            [2] = {.m =
-			           {
-                           {0, 10893, 3886},
-                           {0, 682, 0},
-                           {0, 0, 6345},
-                       },
-			       .extraShort = 3011, // Sneaky ND trick
-			       .t = {4524, 0, 0}},
-            [3] = {.m =
-			           {
-                           {0, 10546, 3394},
-                           {0, 682, 0},
-                           {0, 0, 4816},
-                       },
-			       .extraShort = 3849, // Sneaky ND trick
-			       .t = {4179, 0, 0}},
-            [4] = {.m =
-			           {
-                           {0, 9675, 2322},
-                           {0, 633, 0},
-                           {0, 0, 3993},
-                       },
-			       .extraShort = 4300, // Sneaky ND trick
-			       .t = {3993, 0, 0}},
-            [5] = {.m =
-			           {
-                           {0, 8182, 1161},
-                           {0, 507, 0},
-                           {0, 0, 4020},
-                       },
-			       .extraShort = 4247, // Sneaky ND trick
-			       .t = {4020, 0, 0}},
-            [6] = {.m =
-			           {
-                           {0, 5619, 171},
-                           {0, 338, 0},
-                           {0, 0, 4069},
-                       },
-			       .extraShort = 4149, // Sneaky ND trick
-			       .t = {4069, 0, 0}},
-            [7] = {.m =
-			           {
-                           {0, 2727, -357},
-                           {0, 158, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4096, // Sneaky ND trick
-			       .t = {4096, 0, 0}},
-            [8] = {.m =
-			           {
-                           {0, 182, 0},
-                           {0, 0, 0},
-                           {0, 0, 4710},
-                       },
-			       .extraShort = 3788, // Sneaky ND trick
-			       .t = {4710, 0, 0}},
-            [9] = {.m =
-			           {
-                           {0, 1255, -108},
-                           {0, 69, 0},
-                           {0, 0, 5324},
-                       },
-			       .extraShort = 3481, // Sneaky ND trick
-			       .t = {5324, 0, 0}},
-            [10] = {.m =
-			            {
-                            {0, 2330, -218},
-                            {0, 139, 0},
-                            {0, 0, 5057},
-                        },
-			        .extraShort = 3690, // Sneaky ND trick
-			        .t = {5057, 0, 0}},
-            [11] = {.m =
-			            {
-                            {0, 2818, -267},
-                            {0, 170, 0},
-                            {0, 0, 4468},
-                        },
-			        .extraShort = 4151, // Sneaky ND trick
-			        .t = {4468, 0, 0}},
-            [12] = {.m =
-			            {
-                            {0, 2342, -331},
-                            {0, 158, 0},
-                            {0, 0, 3879},
-                        },
-			        .extraShort = 4612, // Sneaky ND trick
-			        .t = {3879, 0, 0}},
-            [13] = {.m =
-			            {
-                            {0, 1665, -315},
-                            {0, 126, 0},
-                            {0, 0, 3612},
-                        },
-			        .extraShort = 4821, // Sneaky ND trick
-			        .t = {3612, 0, 0}},
-            [14] = {.m =
-			            {
-                            {0, 1019, -270},
-                            {0, 84, 0},
-                            {0, 0, 3737},
-                        },
-			        .extraShort = 4633, // Sneaky ND trick
-			        .t = {3737, 0, 0}},
-            [15] = {.m =
-			            {
-                            {0, 487, -112},
-                            {0, 39, 0},
-                            {0, 0, 3970},
-                        },
-			        .extraShort = 4284, // Sneaky ND trick
-			        .t = {3970, 0, 0}},
-};
-struct MatrixND
-    matArr05[0xF] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") =
-        {
-            [0] = {.m =
-			           {
-                           {0, 3091, 0},
-                           {0, 0, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 2227, // Sneaky ND trick
-			       .t = {4096, 0, 0}},
-            [1] = {.m =
-			           {
-                           {0, 3896, 0},
-                           {0, 0, 0},
-                           {0, 0, 3704},
-                       },
-			       .extraShort = 4456, // Sneaky ND trick
-			       .t = {3704, 0, 0}},
-            [2] = {.m =
-			           {
-                           {0, 4418, 0},
-                           {0, 0, 0},
-                           {0, 0, 3200},
-                       },
-			       .extraShort = 5869, // Sneaky ND trick
-			       .t = {3200, 0, 0}},
-            [3] = {.m =
-			           {
-                           {0, 4636, 0},
-                           {0, 0, 0},
-                           {0, 0, 3086},
-                       },
-			       .extraShort = 6116, // Sneaky ND trick
-			       .t = {3086, 0, 0}},
-            [4] = {.m =
-			           {
-                           {0, 4418, 0},
-                           {0, 0, 0},
-                           {0, 0, 3200},
-                       },
-			       .extraShort = 5869, // Sneaky ND trick
-			       .t = {3200, 0, 0}},
-            [5] = {.m =
-			           {
-                           {0, 3338, 0},
-                           {0, 0, 0},
-                           {0, 0, 3758},
-                       },
-			       .extraShort = 5251, // Sneaky ND trick
-			       .t = {3758, 0, 0}},
-            [6] = {.m =
-			           {
-                           {0, 1669, 0},
-                           {0, 0, 0},
-                           {0, 0, 4550},
-                       },
-			       .extraShort = 4217, // Sneaky ND trick
-			       .t = {4550, 0, 0}},
-            [7] = {.m =
-			           {
-                           {0, 0, 0},
-                           {0, 0, 0},
-                           {0, 0, 4952},
-                       },
-			       .extraShort = 3246, // Sneaky ND trick
-			       .t = {4952, 0, 0}},
-            [8] = {.m =
-			           {
-                           {0, 0, 0},
-                           {0, 0, 0},
-                           {0, 0, 4670},
-                       },
-			       .extraShort = 2816, // Sneaky ND trick
-			       .t = {4670, 0, 0}},
-            [9] = {.m =
-			           {
-                           {0, 0, 0},
-                           {0, 0, 0},
-                           {0, 0, 4049},
-                       },
-			       .extraShort = 3073, // Sneaky ND trick
-			       .t = {4049, 0, 0}},
-            [10] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 3427},
-                        },
-			        .extraShort = 3639, // Sneaky ND trick
-			        .t = {3427, 0, 0}},
-            [11] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 3145},
-                        },
-			        .extraShort = 4205, // Sneaky ND trick
-			        .t = {3145, 0, 0}},
-            [12] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 3294},
-                        },
-			        .extraShort = 4463, // Sneaky ND trick
-			        .t = {3294, 0, 0}},
-            [13] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 3620},
-                        },
-			        .extraShort = 4367, // Sneaky ND trick
-			        .t = {3620, 0, 0}},
-            [14] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 3947},
-                        },
-			        .extraShort = 4191, // Sneaky ND trick
-			        .t = {3947, 0, 0}},
-};
-struct MatrixND
-    matArr06[0x1B] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") =
-        {
-            [0] = {.m =
-			           {
-                           {0, 0, 0},
-                           {0, 0, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4096, // Sneaky ND trick
-			       .t = {4096, 0, 0}},
-            [1] = {.m =
-			           {
-                           {0, 0, 0},
-                           {0, 0, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4096, // Sneaky ND trick
-			       .t = {4096, 0, 0}},
-            [2] = {.m =
-			           {
-                           {0, 0, 0},
-                           {0, 0, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4096, // Sneaky ND trick
-			       .t = {4096, 0, 0}},
-            [3] = {.m =
-			           {
-                           {0, 0, 0},
-                           {0, 0, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4096, // Sneaky ND trick
-			       .t = {4096, 0, 0}},
-            [4] = {.m =
-			           {
-                           {0, 0, 0},
-                           {0, 0, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4096, // Sneaky ND trick
-			       .t = {4096, 0, 0}},
-            [5] = {.m =
-			           {
-                           {0, 0, 0},
-                           {0, 0, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4096, // Sneaky ND trick
-			       .t = {4096, 0, 0}},
-            [6] = {.m =
-			           {
-                           {0, 0, 0},
-                           {0, 0, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4096, // Sneaky ND trick
-			       .t = {4096, 0, 0}},
-            [7] = {.m =
-			           {
-                           {0, 0, 0},
-                           {0, 0, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4096, // Sneaky ND trick
-			       .t = {4096, 0, 0}},
-            [8] = {.m =
-			           {
-                           {0, 0, 0},
-                           {0, 0, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4096, // Sneaky ND trick
-			       .t = {4096, 0, 0}},
-            [9] = {.m =
-			           {
-                           {0, 0, 0},
-                           {0, 0, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4096, // Sneaky ND trick
-			       .t = {4096, 0, 0}},
-            [10] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [11] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [12] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [13] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [14] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [15] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [16] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [17] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [18] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [19] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [20] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [21] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [22] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [23] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [24] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [25] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-            [26] = {.m =
-			            {
-                            {0, 0, 0},
-                            {0, 0, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4096, // Sneaky ND trick
-			        .t = {4096, 0, 0}},
-};
-struct MatrixND matArr07[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
-    [0] = {.m =
-	           {
-                   {-209, 664, 179},
-                   {0, -3, 2},
-                   {-41, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [1] = {.m =
-	           {
-                   {-672, 2127, 574},
-                   {0, -6, 9},
-                   {-132, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [2] = {.m =
-	           {
-                   {-1133, 3591, 969},
-                   {0, -10, 15},
-                   {-224, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [3] = {.m =
-	           {
-                   {-1343, 4255, 1149},
-                   {0, -11, 18},
-                   {-265, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-};
-struct MatrixND matArr08[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
-    [0] = {.m =
-	           {
-                   {-157, 43, 121},
-                   {0, -49, 0},
-                   {-27, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [1] = {.m =
-	           {
-                   {-503, 137, 389},
-                   {0, -153, 0},
-                   {-88, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [2] = {.m =
-	           {
-                   {-849, 231, 656},
-                   {0, -256, 0},
-                   {-148, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [3] = {.m =
-	           {
-                   {-1006, 275, 778},
-                   {0, -303, 0},
-                   {-176, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-};
-struct MatrixND matArr09[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
-    [0] = {.m =
-	           {
-                   {78, 328, -103},
-                   {0, 35, 0},
-                   {-17, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [1] = {.m =
-	           {
-                   {252, 1051, -330},
-                   {0, 113, 0},
-                   {-56, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [2] = {.m =
-	           {
-                   {425, 1774, -557},
-                   {0, 192, 0},
-                   {-96, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [3] = {.m =
-	           {
-                   {505, 2103, -659},
-                   {0, 227, 0},
-                   {-113, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-};
-struct MatrixND matArr0A[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
-    [0] = {.m =
-	           {
-                   {-83, 252, 0},
-                   {0, -20, 0},
-                   {-10, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [1] = {.m =
-	           {
-                   {-267, 808, 0},
-                   {0, -62, 0},
-                   {-32, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [2] = {.m =
-	           {
-                   {-452, 1364, 0},
-                   {0, -103, 0},
-                   {-54, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [3] = {.m =
-	           {
-                   {-536, 1617, 0},
-                   {0, -121, 0},
-                   {-64, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-};
-struct MatrixND matArr0B[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
-    [0] = {.m =
-	           {
-                   {11, 176, -96},
-                   {0, 19, 0},
-                   {-13, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [1] = {.m =
-	           {
-                   {38, 566, -310},
-                   {0, 60, 0},
-                   {-44, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [2] = {.m =
-	           {
-                   {62, 954, -524},
-                   {0, 102, 0},
-                   {-74, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [3] = {.m =
-	           {
-                   {74, 1131, -621},
-                   {0, 121, 0},
-                   {-88, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-};
-struct MatrixND matArr0C[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
-    [0] = {.m =
-	           {
-                   {-107, 313, -298},
-                   {0, 31, 0},
-                   {-14, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [1] = {.m =
-	           {
-                   {-342, 1004, -954},
-                   {0, 100, 0},
-                   {-44, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [2] = {.m =
-	           {
-                   {-576, 1693, -1610},
-                   {0, 169, 0},
-                   {-75, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [3] = {.m =
-	           {
-                   {-684, 2008, -1909},
-                   {0, 201, 0},
-                   {-89, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-};
-struct MatrixND matArr0D[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
-    [0] = {.m =
-	           {
-                   {-61, 81, 115},
-                   {0, -20, 0},
-                   {-11, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [1] = {.m =
-	           {
-                   {-196, 259, 369},
-                   {0, -64, 0},
-                   {-37, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [2] = {.m =
-	           {
-                   {-331, 437, 625},
-                   {0, -108, 0},
-                   {-63, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [3] = {.m =
-	           {
-                   {-393, 519, 740},
-                   {0, -128, 0},
-                   {-75, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-};
-struct MatrixND matArr0E[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
-    [0] = {.m =
-	           {
-                   {-62, 180, -81},
-                   {0, 20, 0},
-                   {-9, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [1] = {.m =
-	           {
-                   {-199, 578, -260},
-                   {0, 65, 0},
-                   {-30, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [2] = {.m =
-	           {
-                   {-336, 976, -440},
-                   {0, 111, 0},
-                   {-51, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [3] = {.m =
-	           {
-                   {-399, 1157, -521},
-                   {0, 131, 0},
-                   {-61, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-};
-struct MatrixND matArr0F[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
-    [0] = {.m =
-	           {
-                   {-150, 114, 0},
-                   {0, -4, 0},
-                   {-28, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [1] = {.m =
-	           {
-                   {-481, 363, 0},
-                   {0, -13, 0},
-                   {-92, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [2] = {.m =
-	           {
-                   {-812, 613, 0},
-                   {0, -22, 0},
-                   {-155, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [3] = {.m =
-	           {
-                   {-963, 727, 0},
-                   {0, -26, 0},
-                   {-184, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-};
-struct MatrixND matArr10[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
-    [0] = {.m =
-	           {
-                   {0, 57, 38},
-                   {0, -7, 0},
-                   {-2, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [1] = {.m =
-	           {
-                   {0, 199, 132},
-                   {0, -25, 0},
-                   {-7, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [2] = {.m =
-	           {
-                   {0, 374, 247},
-                   {0, -47, 0},
-                   {-14, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [3] = {.m =
-	           {
-                   {0, 533, 352},
-                   {0, -67, 0},
-                   {-20, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-};
-struct MatrixND matArr11[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
-    [0] = {.m =
-	           {
-                   {0, 238, -83},
-                   {0, 18, 0},
-                   {-6, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [1] = {.m =
-	           {
-                   {0, 761, -267},
-                   {0, 58, 0},
-                   {-20, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [2] = {.m =
-	           {
-                   {0, 1284, -450},
-                   {0, 98, 0},
-                   {-34, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [3] = {.m =
-	           {
-                   {0, 1523, -534},
-                   {0, 117, 0},
-                   {-40, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-};
-struct MatrixND matArr12[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
-    [0] = {.m =
-	           {
-                   {-145, 0, 148},
-                   {0, -19, 0},
-                   {-14, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [1] = {.m =
-	           {
-                   {-463, 0, 475},
-                   {0, -62, 0},
-                   {-45, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [2] = {.m =
-	           {
-                   {-782, 0, 803},
-                   {0, -105, 0},
-                   {-76, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [3] = {.m =
-	           {
-                   {-927, 0, 951},
-                   {0, -125, 0},
-                   {-91, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-};
-struct MatrixND matArr13[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
-    [0] = {.m =
-	           {
-                   {-237, 373, 55},
-                   {0, -10, 0},
-                   {-19, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [1] = {.m =
-	           {
-                   {-760, 1196, 174},
-                   {0, -34, 0},
-                   {-62, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [2] = {.m =
-	           {
-                   {-1281, 2018, 294},
-                   {0, -58, 0},
-                   {-105, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-    [3] = {.m =
-	           {
-                   {-1520, 2392, 349},
-                   {0, -69, 0},
-                   {-125, 0, 4096},
-               },
-	       .extraShort = 4096, // Sneaky ND trick
-	       .t = {4096, 0, 0}},
-};
-struct BakedGteMatrixTable bakedGteMath[BAKED_GTE_MATRIX_COUNT] CTR_PSX_MATCH_SECTION(".data.bakedGteMath") = {
-    // first one is empty
-    {0, 0},
-
-    {&matArr01[0], 0xB},
-    {&matArr02[0], 0x1},
-    {&matArr03[0], 0x9},
-    {&matArr04[0], 0x10},
-    {&matArr05[0], 0xF},
-    {&matArr06[0], 0x1B},
-
-    {&matArr07[0], 0x4},
-    {&matArr08[0], 0x4},
-    {&matArr09[0], 0x4},
-    {&matArr0A[0], 0x4},
-    {&matArr0B[0], 0x4},
-    {&matArr0C[0], 0x4},
-    {&matArr0D[0], 0x4},
-    {&matArr0E[0], 0x4},
-    {&matArr0F[0], 0x4},
-    {&matArr10[0], 0x4},
-    {&matArr11[0], 0x4},
-    {&matArr12[0], 0x4},
-    {&matArr13[0], 0x4},
-};
+#include "VehPhysForce.h"
 
 void VehPhysForce_ConvertSpeedToVec(struct Driver *driver, Vec3 *velocity)
 {
@@ -1134,7 +13,7 @@ void VehPhysForce_ConvertSpeedToVec(struct Driver *driver, Vec3 *velocity)
 		register u32 yQuadrant CTR_PSX_REGISTER("$2");
 		register const VecElement *yTrigPtr CTR_PSX_REGISTER("$3");
 
-		yTrigPtr = (const VecElement *)&g_trigApprox[ANG_MODULO_HALF_PI(angle)];
+		yTrigPtr = (const VecElement *)&data.trigApprox[ANG_MODULO_HALF_PI(angle)];
 		sine = *yTrigPtr;
 		yQuadrant = angle & ANG_QUADRANT_BIT;
 		if (yQuadrant != 0)
@@ -1171,7 +50,7 @@ void VehPhysForce_ConvertSpeedToVec(struct Driver *driver, Vec3 *velocity)
 		register u32 xTrigIndex CTR_PSX_REGISTER("$2");
 		const VecElement *xTrigPtr;
 
-		xTrigPtr = (const VecElement *)&g_trigApprox[0];
+		xTrigPtr = (const VecElement *)&data.trigApprox[0];
 		angle = (s16)driver->axisRotationX;
 		xTrigIndex = ANG_MODULO_HALF_PI(angle);
 		sine = xTrigPtr[xTrigIndex];
@@ -1224,6 +103,7 @@ enum
 	VEH_PHYS_FORCE_TERRAIN_RUMBLE_FORCE = 0x7f,
 	VEH_PHYS_FORCE_ROLLBACK_WINDOW_TIMER = 0x280,
 	VEH_PHYS_FORCE_MATRIX_BLEND_FULL = 0x100,
+	VEH_PHYS_FORCE_KART_SCALE_NORMAL = 1,
 	VEH_PHYS_FORCE_KART_SCALE_BASE = 0xccc,
 	VEH_PHYS_FORCE_MASK_GRAB_SCALE_XZ_FACTOR = 0x28,
 	VEH_PHYS_FORCE_MIN_SQUASH_XZ_SCALE = 0x400,
@@ -1252,8 +132,6 @@ enum
 	VEH_PHYS_FORCE_WAKE_BURST_PARTICLE_COUNT = 10,
 	VEH_PHYS_FORCE_TURBO_PAD_RESERVES = 0x3c0,
 	VEH_PHYS_FORCE_SUPER_TURBO_PAD_RESERVES = 0x78,
-	VEH_PHYS_FORCE_TURBO_PAD_FIRE_LEVEL = 0x100,
-	VEH_PHYS_FORCE_SUPER_TURBO_PAD_FIRE_LEVEL = 0x800,
 	VEH_PHYS_FORCE_COLLISION_BEST_DIST_INIT = 0x7fffffff,
 	VEH_PHYS_FORCE_SURFACE_PUSHBACK_Y_BIAS = 4,
 	VEH_PHYS_FORCE_SURFACE_PUSHBACK_SHIFT = 6,
@@ -1261,15 +139,35 @@ enum
 
 static inline u16 VehPhysForce_QuadFlags(const struct QuadBlock *quad)
 {
-#if defined(CTR_NATIVE)
 	// NOTE(aalhendi): Native collision searches can leave a missing quad while
 	// retail reaches this helper only with a valid fixed-address quad pointer.
 	return quad != NULL ? quad->quadFlags : 0;
-#else
-	return quad->quadFlags;
-#endif
 }
 
+bool VehPhysForce_IsSlowTerrainType(u32 terrainType)
+{
+	return VehAfterColl_GetTerrain(terrainType)->speedMultiplier < VEH_PHYS_FORCE_TERRAIN_SCALE_NEUTRAL;
+}
+
+bool VehPhysForce_IsOnSlowTerrain(const struct Driver *driver)
+{
+	return VehPhysForce_IsSlowTerrainType(driver->currBlockTouching->terrain_type);
+}
+
+
+static int VehPhysForce_ClampTerminalVelocity(int velocity, int original, int limit)
+{
+	// Overspeed must be allowed to move back toward the limit under gravity.
+	if (velocity > limit && velocity > original)
+	{
+		return original < limit ? limit : original;
+	}
+	if (velocity < -limit && velocity < original)
+	{
+		return original > -limit ? -limit : original;
+	}
+	return velocity;
+}
 
 void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 {
@@ -1301,12 +199,6 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 	register int speedLimit CTR_PSX_REGISTER("$9");
 	TerrainFlags terrainFlags;
 	register int kartState CTR_PSX_REGISTER("$5");
-#if !defined(CTR_NATIVE)
-	register int lowGravityMagicAndQuotient CTR_PSX_REGISTER("$3");
-	register int lowGravityProductHigh CTR_PSX_REGISTER("$10");
-	int lowGravityNumerator;
-	register int lowGravitySign CTR_PSX_REGISTER("$2");
-#endif
 
 	CTR_PSX_OBSERVE_MEMORY(velocity);
 
@@ -1356,7 +248,7 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 		localZ = MFC2_S(27);
 	}
 	gameTracker = GAME_TRACKER;
-	gravityConstant = driver->const_Gravity;
+	gravityConstant = Chaos_GravityForDriver(driver);
 	CTR_PSX_OBSERVE_VALUE(gravityConstant);
 	gravityY = CTR_MipsNegLo(gravityConstant);
 	CTR_PSX_KEEP_VALUE(gravityY);
@@ -1381,20 +273,7 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 	if ((quadFlags & VEH_PHYS_FORCE_QUAD_LOW_GRAVITY) != 0)
 	{
 		int scaledGravity = CTR_MipsAddLo(CTR_MipsSll(gravityY, 2), gravityY);
-#if defined(CTR_NATIVE)
 		gravityY = CTR_MipsAddLo(CTR_MipsSll(scaledGravity, 3), gravityY) / VEH_PHYS_FORCE_LOW_GRAVITY_DIVISOR;
-#else
-		lowGravityMagicAndQuotient = 0x51eb851f;
-		lowGravityNumerator = CTR_MipsAddLo(CTR_MipsSll(scaledGravity, 3), gravityY);
-		__asm__("mult %2,%3\n\t"
-		        "sra %1,%2,31\n\t"
-		        "mfhi %0"
-		        : "=r"(lowGravityProductHigh), "=r"(lowGravitySign)
-		        : "r"(lowGravityNumerator), "r"(lowGravityMagicAndQuotient));
-		__asm__("sra %0,%1,5" : "=r"(lowGravityMagicAndQuotient) : "r"(lowGravityProductHigh));
-		CTR_PSX_OBSERVE_VALUE(lowGravityMagicAndQuotient);
-		gravityY = CTR_MipsSubLo(lowGravityMagicAndQuotient, lowGravitySign);
-#endif
 	}
 
 	CTR_PSX_OBSERVE_MEMORY(elapsedTimeMS);
@@ -1517,29 +396,7 @@ void VehPhysForce_OnGravity(struct Driver *driver, Vec3 *velocity)
 		}
 	}
 
-	if (localY > speedLimit)
-	{
-		localY = originalLocalY;
-		if (localY < speedLimit)
-		{
-			localY = speedLimit;
-		}
-	}
-
-	{
-		register int negativeTerminalLimit CTR_PSX_REGISTER("$3");
-
-		negativeTerminalLimit = CTR_MipsNegLo(speedLimit);
-		CTR_PSX_KEEP_VALUE(negativeTerminalLimit);
-		if (localY < negativeTerminalLimit)
-		{
-			localY = originalLocalY;
-			if (originalLocalY > negativeTerminalLimit)
-			{
-				localY = negativeTerminalLimit;
-			}
-		}
-	}
+	localY = VehPhysForce_ClampTerminalVelocity(localY, originalLocalY, speedLimit);
 
 	kartState = driver->kartState;
 	CTR_PSX_KEEP_VALUE(kartState);
@@ -2109,7 +966,7 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 	driver->velocity.y = CTR_MipsSubLo(driver->velocity.y, driver->accel.y);
 	driver->velocity.z = CTR_MipsSubLo(driver->velocity.z, driver->accel.z);
 
-	if ((stepFlagSet & COLL_STEP_FLAG_KILL_PLANE) != 0)
+	if ((stepFlagSet & COLL_STEP_FLAG_KILL_PLANE) != 0 && (GAME_TRACKER->gameMode1 & BATTLE_MODE) == 0)
 	{
 		driver->collisionFlags |= DRIVER_COLL_FLAG_MASK_GRAB_REQUEST;
 	}
@@ -2151,6 +1008,7 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 
 	TurboPadDone:;
 	}
+	Chaos_OnTurboPadContact(driver, (stepFlagSet & (COLL_STEP_TRIGGER_TURBO_PAD | COLL_STEP_TRIGGER_SUPER_TURBO_PAD)) != 0);
 
 	if ((stepFlagSet & COLL_STEP_FLAG_WATER_BSP) != 0)
 	{
@@ -2164,7 +1022,11 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 		thread->inst->flags &= ~SPLIT_LINE;
 	}
 
-	if ((thread->flags & THREAD_FLAG_DISABLE_COLLISION) == 0)
+	if ((thread->flags & THREAD_FLAG_DISABLE_COLLISION) == 0 && Chaos_IsTimeStopped())
+	{
+		Chaos_RecordFrozenMaskContacts(driver);
+	}
+	if ((thread->flags & THREAD_FLAG_DISABLE_COLLISION) == 0 && !Chaos_IsTimeStopped())
 	{
 		struct DriverCollisionSearch search;
 		int bucketPosY;
@@ -2183,7 +1045,9 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 
 		if (search.bucket.th != NULL)
 		{
-			int radiusSum = CTR_MipsAddLo(thread->driverHitRadius, search.bucket.th->driverHitRadius);
+			struct Driver *other = search.bucket.th->object;
+			int radiusSum = Chaos_CollisionRadius(driver, VehPhysForce_ScaleValue(driver, thread->driverHitRadius)) +
+			                Chaos_CollisionRadius(other, VehPhysForce_ScaleValue(other, search.bucket.th->driverHitRadius));
 
 			CTR_PSX_CLOBBER("$9");
 			if (search.bucket.bestDistSq < CTR_MipsMulLo(radiusSum, radiusSum))
@@ -2207,22 +1071,11 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 		register int productZ CTR_PSX_REGISTER("$3");
 		register int dotProduct CTR_PSX_REGISTER("$2");
 		register int hitY CTR_PSX_REGISTER("$8");
-#if !defined(CTR_NATIVE)
-		register int normalX CTR_PSX_REGISTER("$4");
-		register int posX CTR_PSX_REGISTER("$2");
-		register int hitX CTR_PSX_REGISTER("$3");
-		register int floorPosY CTR_PSX_REGISTER("$2");
-		register int normalY CTR_PSX_REGISTER("$3");
-		register int posCurrZ CTR_PSX_REGISTER("$2");
-		register int hitZ CTR_PSX_REGISTER("$3");
-		register int normalZ CTR_PSX_REGISTER("$4");
-#endif
 		register int posZ CTR_PSX_REGISTER("$3");
 		register int velocityX CTR_PSX_REGISTER("$2");
 
 		// NOTE(aalhendi): GCC 2.8.1 otherwise shortens and reorders these
 		// multiply pipelines. The PSX path retains their retail HI/LO schedule.
-#if defined(CTR_NATIVE)
 		diffX = CTR_MipsSubLo(CTR_MipsSra(driver->posCurr.x, FRACTIONAL_BITS_8), driver->spsHitPos.x);
 		productX = CTR_MipsMulLo(driver->spsNormalVec.x, diffX);
 		posZ = driver->quadBlockHeight;
@@ -2233,41 +1086,6 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 		productZ = CTR_MipsMulLo(driver->spsNormalVec.z, diffZ);
 		dotProduct = CTR_MipsAddLo(CTR_MipsAddLo(productX, productY), productZ);
 		hitY = driver->spsHitPos.y;
-#else
-		posX = driver->posCurr.x;
-		CTR_PSX_MEMORY_BARRIER();
-		hitX = driver->spsHitPos.x;
-		normalX = driver->spsNormalVec.x;
-		posX = CTR_MipsSra(posX, FRACTIONAL_BITS_8);
-		__asm__("subu %0,%1,%2" : "=r"(diffX) : "r"(posX), "r"(hitX));
-		__asm__ volatile("mult %0,%1" : : "r"(normalX), "r"(diffX));
-		hitY = driver->spsHitPos.y;
-		CTR_PSX_MEMORY_BARRIER();
-		floorPosY = driver->quadBlockHeight;
-		CTR_PSX_MEMORY_BARRIER();
-		normalY = driver->spsNormalVec.y;
-		floorPosY = CTR_MipsSra(floorPosY, FRACTIONAL_BITS_8);
-		__asm__ volatile("mflo %0" : "=r"(productX));
-		floorDiffY = CTR_MipsSubLo(floorPosY, hitY);
-		floorDiffY = CTR_MipsAddLo(floorDiffY, VEH_PHYS_FORCE_SURFACE_PUSHBACK_Y_BIAS);
-		__asm__ volatile("mult %0,%1" : : "r"(normalY), "r"(floorDiffY));
-		posCurrZ = driver->posCurr.z;
-		CTR_PSX_OBSERVE_VALUE(posCurrZ);
-		posCurrZ = CTR_MipsSra(posCurrZ, FRACTIONAL_BITS_8);
-		hitZ = driver->spsHitPos.z;
-		CTR_PSX_OBSERVE_VALUE(hitZ);
-		__asm__ volatile("mflo %0" : "=r"(productY));
-		normalZ = driver->spsNormalVec.z;
-		CTR_PSX_MEMORY_BARRIER();
-		diffZ = CTR_MipsSubLo(posCurrZ, hitZ);
-		__asm__ volatile("mult %0,%1" : : "r"(normalZ), "r"(diffZ));
-		__asm__ volatile("addu %0,%1,%2\n\t"
-		                 "mflo $3\n\t"
-		                 "addu %0,%0,$3"
-		                 : "=r"(dotProduct)
-		                 : "r"(productX), "r"(productY)
-		                 : "$3");
-#endif
 
 		CTR_PSX_OBSERVE_MEMORY(retailStackPad0);
 		CTR_PSX_OBSERVE_MEMORY(retailStackPad1);
@@ -2287,14 +1105,8 @@ void VehPhysForce_CollideDrivers(struct Thread *thread, struct Driver *driver)
 			posZ = driver->posCurr.y;
 			velocityX = driver->velocity.x;
 
-#if defined(CTR_NATIVE)
 			diffY = CTR_MipsSubLo(CTR_MipsSra(posZ, FRACTIONAL_BITS_8), hitY);
 			shiftedDiffY = CTR_MipsSll(diffY, VEH_PHYS_FORCE_SURFACE_PUSHBACK_SHIFT);
-#else
-			diffY = CTR_MipsSubLo(CTR_MipsSra(posZ, FRACTIONAL_BITS_8), hitY);
-			CTR_PSX_OBSERVE_VALUE(diffY);
-			__asm__ volatile("sll %0,%1,6" : "=r"(shiftedDiffY) : "r"(diffY));
-#endif
 			driver->velocity.x = CTR_MipsAddLo(velocityX, diffX);
 			CTR_PSX_MEMORY_BARRIER();
 			velocityY = driver->velocity.y;
@@ -2506,26 +1318,9 @@ static inline void VehPhysForce_TranslateMatrix_UpdateInstanceMatrix(struct Inst
 		instMatrix = &inst->matrix;
 		facingWords = (const CtrPackedU32 *)&d->matrixFacingDir;
 		// NOTE(aalhendi): Preserve the retail array-index and MatrixRotate argument lifetimes.
-#if defined(CTR_NATIVE)
 		matrixArrayIndex = matrixArray;
 		facingArgument = (MATRIX *)facingWords;
 		entry = VehPhysForce_TranslateMatrix_GetBakedEntry(matrixArrayIndex, d->matrixIndex);
-#else
-		__asm__("move %0,%2\n\t"
-		        "move %1,%3"
-		        : "=r"(matrixArrayIndex), "=r"(facingArgument)
-		        : "r"(matrixArray), "r"(facingWords), "r"(instMatrix));
-		matrixArrayIndex = CTR_MipsSll(matrixArrayIndex, 3);
-		{
-			register CtrPackedU32 *tableBase CTR_PSX_REGISTER("$2");
-			register CtrPackedU32 *arraySlot CTR_PSX_REGISTER("$3");
-
-			CTR_PSX_LOAD_SYMBOL_PAGE(tableBase, VEH_BAKED_GTE_MATH_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW(tableBase, tableBase, VEH_BAKED_GTE_MATH_ASM_NAME, (CtrPackedU32 *)bakedGteMath);
-			CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(arraySlot, tableBase, matrixArrayIndex);
-			entry = &((struct MatrixND *)(u32)*arraySlot)[d->matrixIndex];
-		}
-#endif
 		entryVec = (s16 *)entry;
 		matrix = MatrixND_GetOverlapMatrix(entry);
 		MatrixRotate(instMatrix, facingArgument, (MATRIX *)matrix);
@@ -2582,10 +1377,11 @@ static inline void VehPhysForce_TranslateMatrix_UpdateInstanceMatrix(struct Inst
 
 static inline void VehPhysForce_TranslateMatrix_SpawnWakeParticle(struct Driver *d)
 {
-	struct Particle *p = Particle_Init(0, GAME_TRACKER->iconGroup[VEH_PHYS_FORCE_WAKE_PARTICLE_ICON_GROUP], &emSet_Falling[0]);
+	struct Particle *p = Particle_Init(0, GAME_TRACKER->iconGroup[VEH_PHYS_FORCE_WAKE_PARTICLE_ICON_GROUP], &data.emSet_Falling[0]);
 
 	if (p != NULL)
 	{
+		VehPhysForce_ScaleParticle(d, p);
 		p->otIndexOffset = d->instSelf->depthBiasNormal;
 		p->owner.driverInst = d->instSelf;
 		p->driverID = d->driverID;
@@ -2630,9 +1426,6 @@ NegateMatrixSin:
 	trigOrSin = CTR_MipsNegLo(trigOrSin);
 
 RotationReady:
-#if !defined(CTR_NATIVE)
-	__asm__("" : : "r"(angle));
-#endif
 
 	*(CtrPackedU32 *)&wake->matrix.m[0][0] = (u32)matrixCos;
 	*(CtrPackedU32 *)&wake->matrix.m[0][2] = (u32)trigOrSin;
@@ -2705,10 +1498,10 @@ static inline void VehPhysForce_TranslateMatrix_UpdateWake(struct Instance *inst
 		}
 	}
 
-	wake->scale.x = d->wakeScale;
+	wake->scale.x = (s16)VehPhysForce_ScaleValue(d, d->wakeScale);
 	visibleWakeScale = (u16)d->wakeScale;
 	CTR_PSX_OBSERVE_VALUE(visibleWakeScale);
-	wake->scale.z = (s16)visibleWakeScale;
+	wake->scale.z = (s16)VehPhysForce_ScaleValue(d, visibleWakeScale);
 	return;
 
 RELOAD_AND_HIDE_WAKE:
@@ -2733,6 +1526,62 @@ HIDE_WAKE:
 	}
 }
 
+float VehPhysForce_GetKartScale(const struct Driver *driver)
+{
+	if ((driver->actionsFlagSet & ACTION_RACE_FINISHED) != 0)
+	{
+		return VEH_PHYS_FORCE_KART_SCALE_NORMAL;
+	}
+	return driver->kartScale != 0 ? driver->kartScale : VEH_PHYS_FORCE_KART_SCALE_NORMAL;
+}
+
+int VehPhysForce_ScaleValue(const struct Driver *driver, int value)
+{
+	return (int)(value * VehPhysForce_GetKartScale(driver));
+}
+
+void VehPhysForce_ScaleMatrix(const struct Driver *driver, MATRIX *matrix)
+{
+	for (int row = 0; row < 3; row++)
+	{
+		for (int column = 0; column < 3; column++)
+		{
+			matrix->m[row][column] = (s16)VehPhysForce_ScaleValue(driver, matrix->m[row][column]);
+		}
+	}
+}
+
+void VehPhysForce_ScaleParticle(const struct Driver *driver, struct Particle *particle)
+{
+	const bool line = (particle->flagsSetColor & PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE) != 0;
+	struct ParticleOscillator *oscillator = particle->oscillator;
+	for (int i = 0; i < (int)len(particle->axis); i++)
+	{
+		const bool spatial = i <= PARTICLE_AXIS_POS_Z ||
+		    i == PARTICLE_AXIS_SCALE_X_OR_LINE_SCALE || i == PARTICLE_AXIS_SCALE_Y_OR_LINE_PREV_Y ||
+		    (line && (i == PARTICLE_AXIS_ROT_X_OR_LINE_PREV_X || i == PARTICLE_AXIS_ROT_Y_OR_LINE_PREV_Z));
+		if (spatial)
+		{
+			struct ParticleAxis *axis = &particle->axis[i];
+			axis->startVal = VehPhysForce_ScaleValue(driver, axis->startVal);
+			axis->velocity = (s16)VehPhysForce_ScaleValue(driver, axis->velocity);
+			axis->accel = (s16)VehPhysForce_ScaleValue(driver, axis->accel);
+		}
+		if ((particle->flagsOscillatorAxis & (1 << i)) != 0 && oscillator != NULL)
+		{
+			if (spatial)
+			{
+				oscillator->config.previousValue = (s16)VehPhysForce_ScaleValue(driver, oscillator->config.previousValue);
+				oscillator->config.range.scale = (u16)VehPhysForce_ScaleValue(driver, oscillator->config.range.scale);
+				oscillator->config.range.offset = (s16)VehPhysForce_ScaleValue(driver, oscillator->config.range.offset);
+				oscillator->config.range.min = (s16)VehPhysForce_ScaleValue(driver, oscillator->config.range.min);
+				oscillator->config.range.max = (s16)VehPhysForce_ScaleValue(driver, oscillator->config.range.max);
+			}
+			oscillator = oscillator->next;
+		}
+	}
+}
+
 void VehPhysForce_TranslateMatrix(struct Thread *thread, struct Driver *driver)
 {
 	struct Instance *inst = thread->inst;
@@ -2748,7 +1597,8 @@ void VehPhysForce_TranslateMatrix(struct Thread *thread, struct Driver *driver)
 
 		if ((driver->kartState == KS_MASK_GRABBED) && ((driver->actionsFlagSet & ACTION_TOUCH_GROUND) == 0))
 		{
-			inst->scale.y = (s16)CTR_MipsAddLo((u16)driver->jumpSquishStretch, VEH_PHYS_FORCE_KART_SCALE_BASE);
+			inst->scale.y = (s16)VehPhysForce_ScaleValue(
+			    driver, CTR_MipsAddLo(driver->jumpSquishStretch, VEH_PHYS_FORCE_KART_SCALE_BASE));
 
 			targetSquish = CTR_MipsSubLo(VEH_PHYS_FORCE_KART_SCALE_BASE,
 			                             VehPhysForce_TranslateMatrix_Div256TowardZero(driver->jumpSquishStretch * VEH_PHYS_FORCE_MASK_GRAB_SCALE_XZ_FACTOR));
@@ -2757,8 +1607,8 @@ void VehPhysForce_TranslateMatrix(struct Thread *thread, struct Driver *driver)
 				targetSquish = VEH_PHYS_FORCE_MIN_SQUASH_XZ_SCALE;
 			}
 
-			inst->scale.x = targetSquish;
-			inst->scale.z = targetSquish;
+			inst->scale.x = (s16)VehPhysForce_ScaleValue(driver, targetSquish);
+			inst->scale.z = inst->scale.x;
 			goto SQUASH_STRETCH_DONE;
 		}
 
@@ -2867,29 +1717,24 @@ void VehPhysForce_TranslateMatrix(struct Thread *thread, struct Driver *driver)
 				OtherFX_Play_Echo(VEH_PHYS_FORCE_SQUISH_RESTORE_SFX, 1, (driver->actionsFlagSet & ACTION_ENGINE_ECHO) != 0);
 			}
 
-			inst->scale.y = (s16)CTR_MipsAddLo((u16)driver->jumpSquishStretch, VEH_PHYS_FORCE_KART_SCALE_BASE);
+			inst->scale.y = (s16)VehPhysForce_ScaleValue(
+			    driver, CTR_MipsAddLo(driver->jumpSquishStretch, VEH_PHYS_FORCE_KART_SCALE_BASE));
 			driver->matrixArray = BAKED_GTE_MATRIX_SQUISH_RECOVER;
 			driver->matrixIndex = 0;
 		}
 		else
 		{
+			int targetScaleY = CTR_MipsAddLo(driver->jumpSquishStretch, VEH_PHYS_FORCE_KART_SCALE_BASE);
 			inst->scale.y = VehCalc_InterpBySpeed(inst->scale.y, VEH_PHYS_FORCE_SQUISH_SCALE_INTERP_SPEED,
-			                                      CTR_MipsAddLo(driver->jumpSquishStretch, VEH_PHYS_FORCE_KART_SCALE_BASE));
+			                                      VehPhysForce_ScaleValue(driver, targetScaleY));
 		}
 
 		{
-			int currentScaleX = inst->scale.x;
-			inst->scale.x = VehCalc_InterpBySpeed(
-			    currentScaleX, VEH_PHYS_FORCE_SQUISH_SCALE_INTERP_SPEED,
-			    CTR_MipsSubLo(VEH_PHYS_FORCE_KART_SCALE_BASE,
-			                  VehPhysForce_TranslateMatrix_Div256TowardZero(driver->jumpSquishStretch * VEH_PHYS_FORCE_SQUISH_SCALE_XZ_FACTOR)));
-		}
-		{
-			int currentScaleZ = inst->scale.z;
-			inst->scale.z = VehCalc_InterpBySpeed(
-			    currentScaleZ, VEH_PHYS_FORCE_SQUISH_SCALE_INTERP_SPEED,
-			    CTR_MipsSubLo(VEH_PHYS_FORCE_KART_SCALE_BASE,
-			                  VehPhysForce_TranslateMatrix_Div256TowardZero(driver->jumpSquishStretch * VEH_PHYS_FORCE_SQUISH_SCALE_XZ_FACTOR)));
+			int targetScaleXZ = CTR_MipsSubLo(VEH_PHYS_FORCE_KART_SCALE_BASE,
+			    VehPhysForce_TranslateMatrix_Div256TowardZero(driver->jumpSquishStretch * VEH_PHYS_FORCE_SQUISH_SCALE_XZ_FACTOR));
+			targetScaleXZ = VehPhysForce_ScaleValue(driver, targetScaleXZ);
+			inst->scale.x = VehCalc_InterpBySpeed(inst->scale.x, VEH_PHYS_FORCE_SQUISH_SCALE_INTERP_SPEED, targetScaleXZ);
+			inst->scale.z = VehCalc_InterpBySpeed(inst->scale.z, VEH_PHYS_FORCE_SQUISH_SCALE_INTERP_SPEED, targetScaleXZ);
 		}
 	}
 
@@ -2902,21 +1747,12 @@ SQUASH_STRETCH_DONE:
 
 // NOTE(aalhendi): Native helpers preserve R3000 wraparound semantics without C
 // overflow UB. The direct operators keep GCC 2.8.1's retail signed-MULT shape.
-#if defined(CTR_NATIVE)
 #define VEH_ROT_MUL_LO(lhs, rhs)       CTR_MipsMulLo((lhs), (rhs))
 #define VEH_ROT_ADD_LO(lhs, rhs)       CTR_MipsAddLo((lhs), (rhs))
 #define VEH_ROT_SUB_LO(lhs, rhs)       CTR_MipsSubLo((lhs), (rhs))
 #define VEH_ROT_NEG_LO(value)          CTR_MipsNegLo(value)
 #define VEH_ROT_SRA(value, shift)      CTR_MipsSra((value), (shift))
 #define VEH_ROT_DIV(dividend, divisor) CTR_MipsDiv((dividend), (divisor))
-#else
-#define VEH_ROT_MUL_LO(lhs, rhs)       ((lhs) * (rhs))
-#define VEH_ROT_ADD_LO(lhs, rhs)       ((lhs) + (rhs))
-#define VEH_ROT_SUB_LO(lhs, rhs)       ((lhs) - (rhs))
-#define VEH_ROT_NEG_LO(value)          (-(value))
-#define VEH_ROT_SRA(value, shift)      ((value) >> (shift))
-#define VEH_ROT_DIV(dividend, divisor) ((dividend) / (divisor))
-#endif
 
 void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
 {
@@ -2946,24 +1782,9 @@ void VehPhysForce_RotAxisAngle(MATRIX *m, s16 *normVec, s32 angle)
 	CTR_PSX_CLOBBER("$3");
 	// NOTE(aalhendi): Retail overlaps the trig-table page setup with the normal-Z
 	// load and sign extension. Keep that scheduling detail out of native builds.
-#if defined(CTR_NATIVE)
 	normalZBits = (u16)normalVector[2];
-#else
-	__asm__ volatile("lui %0,%%hi(" VEH_TRIG_APPROX_ASM_NAME ")\n\t"
-	                 "lhu %1,4(%2)"
-	                 : "=r"(trigBase), "=r"(normalZBits)
-	                 : "r"(normalVector), "m"(normalVector[2]));
-#endif
-	CTR_PSX_ADD_SYMBOL_LOW(trigBase, trigBase, VEH_TRIG_APPROX_ASM_NAME, (const CtrPackedU32 *)g_trigApprox);
-#if defined(CTR_NATIVE)
+	CTR_PSX_ADD_SYMBOL_LOW(trigBase, trigBase, VEH_TRIG_APPROX_ASM_NAME, (const CtrPackedU32 *)data.trigApprox);
 	normalZ = CTR_MipsSra(CTR_MipsSll((s32)normalZBits, 16), 16);
-#else
-	__asm__ volatile("sll $2,%1,16\n\t"
-	                 "sra %0,$2,16"
-	                 : "=r"(normalZ)
-	                 : "r"(normalZBits)
-	                 : "$2");
-#endif
 	matrix->m[2][1] = (s16)normalZBits;
 	packedTrig = trigBase[ANG_MODULO_HALF_PI(angle)];
 
@@ -3003,9 +1824,7 @@ TrigReady:
 	s32 scaledCosY = VEH_ROT_SRA(VEH_ROT_MUL_LO(trigCos, normalY), 12);
 	register s32 outX CTR_PSX_REGISTER("$11");
 	register s32 outZ CTR_PSX_REGISTER("$10");
-#if defined(CTR_NATIVE)
 	s32 outY;
-#endif
 	register int shift CTR_PSX_REGISTER("$3");
 	s16 generatedColumn[3];
 
@@ -3015,7 +1834,6 @@ TrigReady:
 
 	if (denom == 0)
 	{
-#if defined(CTR_NATIVE)
 		s32 dot;
 
 		dot = VEH_ROT_ADD_LO(VEH_ROT_MUL_LO((s32)packedTrig, normalX), VEH_ROT_MUL_LO(trigCos, normalZ));
@@ -3026,27 +1844,6 @@ TrigReady:
 		}
 
 		outY = VEH_ROT_SRA(VEH_ROT_NEG_LO(dot), 12);
-#else
-		// NOTE(aalhendi): The encoded local branch lets the shift occupy its delay
-		// slot; GNU assembler reorder mode would insert a nop for the mnemonic.
-		__asm__ volatile("mult %1,%2\n\t"
-		                 "mflo $2\n\t"
-		                 "nop\n\t"
-		                 "nop\n\t"
-		                 "mult %3,%4\n\t"
-		                 "mflo $3\n\t"
-		                 "addu $2,$2,$3\n\t"
-		                 "subu $2,$0,$2\n\t"
-		                 "lh $3,2(%5)\n\t"
-		                 "nop\n\t"
-		                 ".word 0x04610002\n\t"
-		                 "sra $5,$2,12\n\t"
-		                 "subu %0,$0,%0\n"
-		                 "1:"
-		                 : "+r"(scaledSinY)
-		                 : "r"(packedTrig), "r"(normalX), "r"(trigCos), "r"(normalZ), "r"(normalVector), "m"(normalVector[1])
-		                 : "$2", "$3");
-#endif
 		outX = scaledSinY;
 		outZ = scaledCosY;
 	}
@@ -3070,65 +1867,19 @@ TrigReady:
 		sinRemainder = VEH_ROT_SUB_LO((s32)packedTrig, scaledSinY);
 		cosRemainder = VEH_ROT_SUB_LO(trigCos, scaledCosY);
 		divX = VEH_ROT_DIV(VEH_ROT_ADD_LO(VEH_ROT_MUL_LO(sinRemainder, normalZSq), VEH_ROT_MUL_LO(cosRemainder, crossXZ)), denom);
-#if defined(CTR_NATIVE)
 		divZ = VEH_ROT_DIV(VEH_ROT_ADD_LO(VEH_ROT_MUL_LO(sinRemainder, crossXZ), VEH_ROT_MUL_LO(cosRemainder, normalXSq)), denom);
-#else
-		{
-			s32 sinZProduct = sinRemainder * crossXZ;
-
-			// NOTE(aalhendi): End the first HI/LO lifetime before precoloring the
-			// second product, matching retail without changing native arithmetic.
-			CTR_PSX_KEEP_VALUE(sinZProduct);
-			{
-				register s32 cosXProduct CTR_PSX_REGISTER("$2") = cosRemainder * normalXSq;
-
-				divZ = (sinZProduct + cosXProduct) / denom;
-			}
-		}
-#endif
 		CTR_PSX_CLOBBER("$12");
 		CTR_PSX_CLOBBER("$9");
 		dot = VEH_ROT_ADD_LO(VEH_ROT_MUL_LO((s32)packedTrig, normalX), VEH_ROT_MUL_LO(trigCos, normalZ));
 
-#if defined(CTR_NATIVE)
 		outX = VEH_ROT_ADD_LO(scaledSinY, divX);
 		outY = VEH_ROT_SRA(VEH_ROT_NEG_LO(dot), 12);
 		outZ = VEH_ROT_ADD_LO(scaledCosY, divZ);
-#else
-		(void)dot;
-		// NOTE(aalhendi): Preserve retail's final HI/LO issue order while the C
-		// operands and outputs remain the source of the calculation.
-		__asm__ volatile("nop\n\t"
-		                 "nop\n\t"
-		                 "mult %2,%3\n\t"
-		                 "mflo $2\n\t"
-		                 "nop\n\t"
-		                 "nop\n\t"
-		                 "mult %4,%5\n\t"
-		                 "addu %0,%6,%7\n\t"
-		                 "mflo $7\n\t"
-		                 "addu $2,$2,$7\n\t"
-		                 "subu $2,$0,$2\n\t"
-		                 "sra $5,$2,12\n\t"
-		                 "addu %1,%8,%9"
-		                 : "=r"(outX), "=r"(outZ)
-		                 : "r"(packedTrig), "r"(normalX), "r"(trigCos), "r"(normalZ), "r"(scaledSinY), "r"(divX), "r"(scaledCosY), "r"(divZ)
-		                 : "$2");
-#endif
 	}
 
 	generatedColumn[0] = (s16)outX;
 	matrix->m[0][2] = generatedColumn[0];
-#if defined(CTR_NATIVE)
 	generatedColumn[1] = (s16)outY;
-#else
-	{
-		register s32 outY CTR_PSX_REGISTER("$5");
-
-		__asm__ volatile("" : "=r"(outY));
-		generatedColumn[1] = (s16)outY;
-	}
-#endif
 	matrix->m[1][2] = generatedColumn[1];
 	generatedColumn[2] = (s16)outZ;
 	matrix->m[2][2] = generatedColumn[2];

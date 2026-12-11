@@ -1,7 +1,4 @@
 #include <common.h>
-
-char rb_nameBlowup[24] CTR_PSX_MATCH_SECTION(".RB_names.blowup") = "blowup";
-char rb_nameShockwave[28] CTR_PSX_MATCH_SECTION(".RB_names.shockwave") = "shockwave1";
 #include "RB_Effect.h"
 
 struct Blowup
@@ -51,10 +48,8 @@ void RB_Blowup_ThTick(struct Thread *t)
 			t->flags |= THREAD_FLAG_DEAD;
 		}
 		ThTick_FastRET(t);
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): The native scheduler resumes this callback on the next tick.
 		return;
-#endif
 	}
 }
 
@@ -78,18 +73,17 @@ void RB_Blowup_Init(struct Instance *weaponInst)
 	birth.parent = NULL;
 	effectInst = INSTANCE_BirthWithThread_Stack(&birth);
 
-#if defined(CTR_NATIVE)
 	// NOTE(aalhendi): Retail assumes the thread and instance pools have capacity. Native
 	// preserves the explosion damage when either optional visual cannot spawn.
 	if (effectInst == NULL)
 	{
 		goto ApplyDamage;
 	}
-#endif
 
 	effectInst->flags |= (VISIBLE_DURING_GAMEPLAY | DRAW_BILLBOARD);
 
 	explosionTh = effectInst->thread;
+	Chaos_InheritThreadOwner(explosionTh, weaponInst->thread);
 	blowup = explosionTh->object;
 
 	blowup->explosion = effectInst;
@@ -117,12 +111,10 @@ void RB_Blowup_Init(struct Instance *weaponInst)
 
 	blowup->shockwave = effectInst;
 
-#if defined(CTR_NATIVE)
 	if (effectInst == NULL)
 	{
 		goto ApplyDamage;
 	}
-#endif
 
 	effectInst->flags |= PIXEL_LOD;
 
@@ -137,9 +129,7 @@ void RB_Blowup_Init(struct Instance *weaponInst)
 	headers[1].flags |= 2;
 	CTR_MatrixSetRotIdentity(&effectInst->matrix);
 
-#if defined(CTR_NATIVE)
 ApplyDamage:;
-#endif
 	sps = CTR_SCRATCHPAD_PTR(struct ScratchpadStruct, 0x108);
 
 	// put weapon position on scratchpad
@@ -168,17 +158,16 @@ ApplyDamage:;
 	PROC_CollideHitboxWithBucket(GAME_TRACKER->threadBuckets[ROBOT].thread, sps, 0);
 	PROC_CollideHitboxWithBucket(GAME_TRACKER->threadBuckets[MINE].thread, sps, 0);
 
-	// Nitro has a smaller player damage radius; robots and mines use the full radius.
-	if (weaponInst->model->id == STATIC_CRATE_TNT)
-	{
-		PROC_CollideHitboxWithBucket(GAME_TRACKER->threadBuckets[PLAYER].thread, sps, 0);
-	}
-	else
-	{
-		sps->Input1.hitRadius = 0x80;
-		sps->Input1.hitRadiusSquared = 0x4000;
-		PROC_CollideHitboxWithBucket(GAME_TRACKER->threadBuckets[PLAYER].thread, sps, 0);
-	}
+        if (weaponInst->model->id != STATIC_CRATE_TNT)
+        {
+          /* Nitro has a smaller player-only base radius. */
+          sps->Input1.hitRadius = 0x80;
+        }
+
+        sps->Input1.hitRadius = sps->Input1.hitRadius * g_config.tntExplosionRadiusMultiplier / 100;
+        sps->Input1.hitRadiusSquared = sps->Input1.hitRadius * sps->Input1.hitRadius;
+
+        PROC_CollideHitboxWithBucket(GAME_TRACKER->threadBuckets[PLAYER].thread, sps, 0);
 
 	sps->Union.ThBuckColl.funcCallback = RB_Burst_CollLevInst;
 	return;

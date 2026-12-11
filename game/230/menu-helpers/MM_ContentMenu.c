@@ -1,0 +1,32 @@
+#ifndef CTR_CONTENT_MENU_C
+#define CTR_CONTENT_MENU_C
+
+#include <custom-content/content_limits.h>
+#include <platform/text/native_text_edit.h>
+#include <text/content_text.h>
+#include "MM_FullScreenMenu.c"
+
+static inline int ContentMenu_BeginTextEdit(const char *value, size_t capacity)
+{
+	int editing = NativeTextEdit_BeginForGame(value != NULL ? value : "", capacity);
+	if (editing) { NativeTextEdit_LimitCharacters(CONTENT_METADATA_TEXT_CHARACTERS); }
+	return editing;
+}
+
+static inline void ContentMenu_DrawMetadata(const char *label, const char *value, int x, int width, int y, u32 *ot)
+{
+	char text[512], safe[512];
+	snprintf(text, sizeof(text), "%.*s: %.*s", (int)sizeof(text) / 2 - 2, label,
+	         (int)sizeof(text) / 2 - 1, value != NULL && value[0] != '\0' ? value : LANG_GetString(LNG_EXPANDED_TRACKS_UNKNOWN));
+	ContentText_Fit(safe, sizeof(safe), text, width, FONT_SMALL);
+	DecalFont_DrawLineOT(safe, x, y, FONT_SMALL, WHITE, ot);
+}
+
+static inline void ContentMenu_DrawValue(const char *value, int y, u32 *ot)
+{
+	char safe[256];
+	ContentText_Fit(safe, sizeof(safe), value, FULLSCREEN_MENU_CONTENT_W / 2, FONT_SMALL);
+	FullScreenMenu_DrawValueText(safe, y, ot);
+}
+
+#endif
