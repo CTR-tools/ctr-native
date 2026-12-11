@@ -15,6 +15,9 @@ static u32 s_retailProgressBits[ADV_PROGRESS_WORD_COUNT];
 static bool s_retailProgressReady;
 // The hub and portal of each pad the game has, which no rules change.
 static struct AdventureRetailPad s_pads[ADV_RULES_PAD_COUNT];
+// The reward the last grant handed over.
+static uint8_t s_prize;
+static int s_podiumKind;
 
 const struct AdventureRules *AdventureSession_RetailRules(void)
 {
@@ -43,6 +46,16 @@ const struct AdventureRules *AdventureSession_RetailRules(void)
 		s_retailRulesReady = true;
 	}
 	return &s_retailRules;
+}
+
+int AdventureSession_TokenColor(int level)
+{
+	return level >= 0 && level < ADV_RULES_RETAIL_LEVEL_COUNT ? data.metaDataLEV[level].ctrTokenGroupID : 0;
+}
+
+int AdventureSession_ChallengeKeys(int hub)
+{
+	return D232.keysNeededByHub[hub];
 }
 
 // Rebuilt only when the reward bits differ from the ones it was read from, so
@@ -112,7 +125,7 @@ static void AdventureSession_CustomSummary(struct AdventureSummary *summary)
 	const struct AdventureRewardTotals *totals = AdventureProgress_Totals(&s_custom.progress);
 	summary->trophies = totals->trophies;
 	summary->keys = totals->keys;
-	summary->relics = totals->relics;
+	summary->relics = totals->sapphireRelics;
 	summary->percent = AdventureProgress_Percent(AdventureProgress_CompletedCount(&s_custom.progress), AdventureRules_PositionTotal(&s_custom.rules));
 }
 
@@ -183,11 +196,8 @@ int AdventureSession_PadTokenColor(int pad)
 	{
 		event = AdventureSession_PadEvent(ADV_EVENT_CRYSTAL_ARENA, pad);
 	}
-	if (event < 0 || AdventureSession_Rules()->events[event].positions[0].kind != ADV_REWARD_KIND_TOKEN)
-	{
-		return 0;
-	}
-	return AdventureSession_Rules()->events[event].positions[0].color;
+	const int color = event < 0 ? -1 : AdventureRules_TokenColor(AdventureSession_Rules()->events[event].positions[0]);
+	return color >= 0 ? color : 0;
 }
 
 int AdventureSession_EnterPad(int pad)
@@ -395,12 +405,33 @@ bool AdventureSession_Grant(int event, int position)
 	{
 		return false;
 	}
+	s_prize = rules->events[event].positions[position];
 	if (s_custom.active)
 	{
 		return AdventureProgress_Grant(&s_custom.progress, rules, event, position);
 	}
 	AdventureRetailBits_Grant(GAME_ADV_PROGRESS.rewards, &rules->events[event], position);
 	return true;
+}
+
+int AdventureSession_ShowPrize(void)
+{
+	s_podiumKind = s_prize;
+	switch (s_prize)
+	{
+	case ADV_REWARD_KIND_TROPHY: return STATIC_TROPHY;
+	case ADV_REWARD_KIND_RELIC_SAPPHIRE:
+	case ADV_REWARD_KIND_RELIC_GOLD:
+	case ADV_REWARD_KIND_RELIC_PLATINUM: return STATIC_RELIC;
+	case ADV_REWARD_KIND_KEY: return STATIC_KEY;
+	case ADV_REWARD_KIND_GEM: return STATIC_GEM;
+	default: return AdventureRules_TokenColor(s_prize) >= 0 ? STATIC_TOKEN : NOFUNC;
+	}
+}
+
+int AdventureSession_PodiumColor(void)
+{
+	return AdventureRules_TokenColor(s_podiumKind);
 }
 
 bool AdventureSession_GrantPad(int kind, int pad, int position)

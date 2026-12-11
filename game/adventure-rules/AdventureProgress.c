@@ -2,9 +2,9 @@
 
 #include <string.h>
 
-static void AdventureRewardTotals_Add(struct AdventureRewardTotals *totals, const struct AdventureEvent *event, const struct AdventureReward *reward)
+static void AdventureRewardTotals_Add(struct AdventureRewardTotals *totals, const struct AdventureEvent *event, int reward)
 {
-	switch (reward->kind)
+	switch (reward)
 	{
 	case ADV_REWARD_KIND_TROPHY:
 		totals->trophies++;
@@ -13,18 +13,46 @@ static void AdventureRewardTotals_Add(struct AdventureRewardTotals *totals, cons
 			totals->trophiesByHub[event->hub]++;
 		}
 		break;
-	case ADV_REWARD_KIND_RELIC: totals->relics++; break;
+	case ADV_REWARD_KIND_RELIC_SAPPHIRE: totals->sapphireRelics++; break;
+	case ADV_REWARD_KIND_RELIC_GOLD: totals->goldRelics++; break;
+	case ADV_REWARD_KIND_RELIC_PLATINUM: totals->platinumRelics++; break;
 	case ADV_REWARD_KIND_KEY: totals->keys++; break;
 	case ADV_REWARD_KIND_GEM: totals->gems++; break;
 	case ADV_REWARD_KIND_FINALE: totals->finales++; break;
-	case ADV_REWARD_KIND_TOKEN:
+	case ADV_REWARD_KIND_TOKEN_RED:
 		totals->tokensTotal++;
-		if (reward->color < ADV_RULES_TOKEN_COLOR_COUNT)
-		{
-			totals->tokensByColor[reward->color]++;
-		}
+		totals->redTokens++;
+		break;
+	case ADV_REWARD_KIND_TOKEN_GREEN:
+		totals->tokensTotal++;
+		totals->greenTokens++;
+		break;
+	case ADV_REWARD_KIND_TOKEN_BLUE:
+		totals->tokensTotal++;
+		totals->blueTokens++;
+		break;
+	case ADV_REWARD_KIND_TOKEN_YELLOW:
+		totals->tokensTotal++;
+		totals->yellowTokens++;
+		break;
+	case ADV_REWARD_KIND_TOKEN_PURPLE:
+		totals->tokensTotal++;
+		totals->purpleTokens++;
 		break;
 	default: break;
+	}
+}
+
+int AdventureRewardTotals_TokensOfColor(const struct AdventureRewardTotals *totals, int color)
+{
+	switch (AdventureRules_TokenKind(color))
+	{
+	case ADV_REWARD_KIND_TOKEN_RED: return totals->redTokens;
+	case ADV_REWARD_KIND_TOKEN_GREEN: return totals->greenTokens;
+	case ADV_REWARD_KIND_TOKEN_BLUE: return totals->blueTokens;
+	case ADV_REWARD_KIND_TOKEN_YELLOW: return totals->yellowTokens;
+	case ADV_REWARD_KIND_TOKEN_PURPLE: return totals->purpleTokens;
+	default: return 0;
 	}
 }
 
@@ -42,7 +70,7 @@ void AdventureTotals_CountGranted(const struct AdventureRules *rules,
 			{
 				continue;
 			}
-			AdventureRewardTotals_Add(totals, event, &event->positions[position]);
+			AdventureRewardTotals_Add(totals, event, event->positions[position]);
 		}
 	}
 }
@@ -80,7 +108,7 @@ bool AdventureProgress_Grant(struct AdventureProgress *progress, const struct Ad
 	}
 	progress->granted[event][position] = true;
 	progress->completed++;
-	AdventureRewardTotals_Add(&progress->totals, &rules->events[event], &rules->events[event].positions[position]);
+	AdventureRewardTotals_Add(&progress->totals, &rules->events[event], rules->events[event].positions[position]);
 	return true;
 }
 

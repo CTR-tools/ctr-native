@@ -68,7 +68,7 @@ static bool AdventureRandomizer_Hosts(int kind, int level)
 
 // A track that does not host an event turns a race into the crystal challenge it hosts, or
 // the challenge into a race, and otherwise takes the event away.
-static void AdventureRandomizer_Adapt(struct AdventureRules *rules)
+static void AdventureRandomizer_Withdraw(struct AdventureRules *rules)
 {
 	for (int event = rules->eventCount - 1; event >= 0; event--)
 	{
@@ -87,6 +87,54 @@ static void AdventureRandomizer_Adapt(struct AdventureRules *rules)
 			AdventureRules_RemoveEvent(rules, event);
 		}
 	}
+}
+
+// A track a portal plays brings the challenges it hosts, which follow the portal's trophy race
+// the way the campaign has them.
+static void AdventureRandomizer_Offer(struct AdventureRules *rules, int kind, int hub, int portal, int trophy)
+{
+	const int level = rules->events[trophy].level;
+	if (!AdventureRandomizer_Hosts(kind, level) || AdventureRules_FindEvent(rules, kind, hub, portal) >= 0)
+	{
+		return;
+	}
+	struct AdventureEvent added = {.kind = (uint8_t)kind, .hub = (int8_t)hub, .portal = (int8_t)portal, .level = (int16_t)level};
+	if (kind == ADV_EVENT_CTR_CHALLENGE)
+	{
+		added.positionCount = 1;
+		added.positions[0] = (uint8_t)AdventureRules_TokenKind(AdventureSession_TokenColor(level));
+	}
+	else
+	{
+		added.positionCount = ADV_RULES_RELIC_GRADE_COUNT;
+		added.positions[ADV_RELIC_SAPPHIRE] = ADV_REWARD_KIND_RELIC_SAPPHIRE;
+		added.positions[ADV_RELIC_GOLD] = ADV_REWARD_KIND_RELIC_GOLD;
+		added.positions[ADV_RELIC_PLATINUM] = ADV_REWARD_KIND_RELIC_PLATINUM;
+	}
+	const int event = AdventureRules_AddEvent(rules, &added);
+	if (event >= 0)
+	{
+		AdventureRules_AddClause(&rules->eventRequirement[event], ADV_COUNTER_EVENT_WON, trophy, 1);
+		AdventureRules_AddClause(&rules->eventRequirement[event], ADV_COUNTER_KEYS, 0, AdventureSession_ChallengeKeys(hub));
+	}
+}
+
+static void AdventureRandomizer_Adapt(struct AdventureRules *rules)
+{
+	AdventureRandomizer_Withdraw(rules);
+	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
+	{
+		for (int portal = 0; portal <= ADV_RULES_ARENA_PORTAL; portal++)
+		{
+			const int trophy = AdventureRules_FindEvent(rules, ADV_EVENT_TROPHY_RACE, hub, portal);
+			if (trophy >= 0)
+			{
+				AdventureRandomizer_Offer(rules, ADV_EVENT_CTR_CHALLENGE, hub, portal, trophy);
+				AdventureRandomizer_Offer(rules, ADV_EVENT_RELIC_RACE, hub, portal, trophy);
+			}
+		}
+	}
+	AdventureRules_RecountPositions(rules);
 }
 
 void AdventureRandomizer_Destinations(struct AdventureRules *rules, uint32_t seed)
@@ -110,7 +158,7 @@ void AdventureRandomizer_Destinations(struct AdventureRules *rules, uint32_t see
 	AdventureRandomizer_Adapt(rules);
 }
 
-static struct AdventureReward *AdventureRandomizer_Reward(struct AdventureRules *rules, struct AdventureRandomizerSlot slot)
+static uint8_t *AdventureRandomizer_Reward(struct AdventureRules *rules, struct AdventureRandomizerSlot slot)
 {
 	return &rules->events[slot.event].positions[slot.position];
 }
@@ -123,7 +171,7 @@ static int AdventureRandomizer_Slots(struct AdventureRules *rules, bool keys, st
 	{
 		for (int position = 0; position < rules->events[event].positionCount; position++)
 		{
-			const int kind = rules->events[event].positions[position].kind;
+			const int kind = rules->events[event].positions[position];
 			if (kind != ADV_REWARD_KIND_FINALE && (keys || kind != ADV_REWARD_KIND_KEY))
 			{
 				slots[count++] = (struct AdventureRandomizerSlot){event, position};
@@ -137,9 +185,9 @@ static void AdventureRandomizer_ShuffleRewards(struct RngDeadCoedState *rng, str
 {
 	for (int i = count - 1; i > 0; i--)
 	{
-		struct AdventureReward *first = AdventureRandomizer_Reward(rules, slots[i]);
-		struct AdventureReward *second = AdventureRandomizer_Reward(rules, slots[(uint32_t)RngDeadCoed(rng) % (uint32_t)(i + 1)]);
-		const struct AdventureReward swapped = *first;
+		uint8_t *first = AdventureRandomizer_Reward(rules, slots[i]);
+		uint8_t *second = AdventureRandomizer_Reward(rules, slots[(uint32_t)RngDeadCoed(rng) % (uint32_t)(i + 1)]);
+		const uint8_t swapped = *first;
 		*first = *second;
 		*second = swapped;
 	}
@@ -162,7 +210,7 @@ static int AdventureRandomizer_Group(struct RngDeadCoedState *rng, struct Advent
 	{
 		for (int position = 0; position < rules->events[event].positionCount; position++)
 		{
-			if (rules->events[event].positions[position].kind == ADV_REWARD_KIND_KEY)
+			if (rules->events[event].positions[position] == ADV_REWARD_KIND_KEY)
 			{
 				group[count++] = (struct AdventureRandomizerSlot){event, position};
 			}

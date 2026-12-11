@@ -18,6 +18,10 @@ const struct AdventureRules *AdventureSession_Rules(void);
 
 // The original campaign, whichever adventure is active.
 const struct AdventureRules *AdventureSession_RetailRules(void);
+// What the retail game says of a level's token color group and of the keys a hub's token and
+// relic challenges ask for.
+int AdventureSession_TokenColor(int level);
+int AdventureSession_ChallengeKeys(int hub);
 
 // Progress read against AdventureSession_Rules, current with the slot's saved rewards.
 const struct AdventureProgress *AdventureSession_Progress(void);
@@ -103,6 +107,11 @@ bool AdventureSession_RelicBroughtFinale(void);
 // before, so the caller shows the prize once.
 bool AdventureSession_Grant(int event, int position);
 bool AdventureSession_GrantPad(int kind, int pad, int position);
+
+// Puts the reward the last grant handed over on the podium: returns its model, or NOFUNC for
+// a position that gives nothing, and keeps the color group of a token for the podium to read.
+int AdventureSession_ShowPrize(void);
+int AdventureSession_PodiumColor(void);
 
 // A boss race's event, from the boss ID the race carries.
 int AdventureSession_BossEventByID(int bossID);

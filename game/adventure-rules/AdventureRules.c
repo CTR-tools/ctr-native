@@ -39,19 +39,17 @@ static struct AdventureEvent *AdventureRules_Add(struct AdventureRules *rules, i
 	return event;
 }
 
-static void AdventureRules_SetSingle(struct AdventureEvent *event, int rewardKind, int color)
+static void AdventureRules_SetSingle(struct AdventureEvent *event, int rewardKind)
 {
 	if (event == NULL)
 	{
 		return;
 	}
 	event->positionCount = 1;
-	event->positions[0].kind = (uint8_t)rewardKind;
-	event->positions[0].color = (uint8_t)color;
+	event->positions[0] = (uint8_t)rewardKind;
 }
 
-// Retail counts a relic once, at the sapphire grade; gold and platinum only
-// upgrade it, so those positions are conditions that grant nothing.
+// Retail counts a relic once, at the sapphire grade; the gold and platinum ones only upgrade it.
 static void AdventureRules_InitRetailRelic(struct AdventureEvent *relic)
 {
 	if (relic == NULL)
@@ -59,11 +57,9 @@ static void AdventureRules_InitRetailRelic(struct AdventureEvent *relic)
 		return;
 	}
 	relic->positionCount = ADV_RULES_RELIC_GRADE_COUNT;
-	relic->positions[ADV_RELIC_SAPPHIRE].kind = ADV_REWARD_KIND_RELIC;
-	for (int grade = ADV_RELIC_GOLD; grade < ADV_RULES_RELIC_GRADE_COUNT; grade++)
-	{
-		relic->positions[grade].kind = ADV_REWARD_KIND_NONE;
-	}
+	relic->positions[ADV_RELIC_SAPPHIRE] = ADV_REWARD_KIND_RELIC_SAPPHIRE;
+	relic->positions[ADV_RELIC_GOLD] = ADV_REWARD_KIND_RELIC_GOLD;
+	relic->positions[ADV_RELIC_PLATINUM] = ADV_REWARD_KIND_RELIC_PLATINUM;
 }
 
 static struct AdventureRequirement *AdventureRules_EventRequirement(struct AdventureRules *rules, int kind, int hub, int portal)
@@ -184,8 +180,8 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 		struct AdventureEvent *trophy = AdventureRules_Add(rules, ADV_EVENT_TROPHY_RACE, hub, portal, level);
 		struct AdventureEvent *token = AdventureRules_Add(rules, ADV_EVENT_CTR_CHALLENGE, hub, portal, level);
 		struct AdventureEvent *relic = AdventureRules_Add(rules, ADV_EVENT_RELIC_RACE, hub, portal, level);
-		AdventureRules_SetSingle(trophy, ADV_REWARD_KIND_TROPHY, 0);
-		AdventureRules_SetSingle(token, ADV_REWARD_KIND_TOKEN, source->tokenColorByLevel[level]);
+		AdventureRules_SetSingle(trophy, ADV_REWARD_KIND_TROPHY);
+		AdventureRules_SetSingle(token, AdventureRules_TokenKind(source->tokenColorByLevel[level]));
 		AdventureRules_InitRetailRelic(relic);
 	}
 
@@ -200,18 +196,18 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 	// Each hub's boss grants its key; the arena grants the purple (fifth color) token.
 	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
 	{
-		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL, -1), ADV_REWARD_KIND_KEY, 0);
+		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL, -1), ADV_REWARD_KIND_KEY);
 		struct AdventureEvent *arena = AdventureRules_Add(rules, ADV_EVENT_CRYSTAL_ARENA, hub, ADV_RULES_ARENA_PORTAL, source->arenaLevels[hub]);
-		AdventureRules_SetSingle(arena, ADV_REWARD_KIND_TOKEN, ADV_RULES_TOKEN_COLOR_COUNT - 1);
+		AdventureRules_SetSingle(arena, ADV_REWARD_KIND_TOKEN_PURPLE);
 	}
 	for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
 	{
 		struct AdventureEvent *gemCup = AdventureRules_Add(rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup, -1);
-		AdventureRules_SetSingle(gemCup, ADV_REWARD_KIND_GEM, 0);
+		AdventureRules_SetSingle(gemCup, ADV_REWARD_KIND_GEM);
 	}
 	// Oxide's first race sits at Gem Stone Valley; the final challenge follows it.
-	AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL, -1), ADV_REWARD_KIND_FINALE, 0);
-	AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0, -1), ADV_REWARD_KIND_FINALE, 0);
+	AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL, -1), ADV_REWARD_KIND_FINALE);
+	AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0, -1), ADV_REWARD_KIND_FINALE);
 	AdventureRules_InitRetailRequirements(rules, source);
 	AdventureRules_RecountPositions(rules);
 }
@@ -354,6 +350,26 @@ bool AdventureRules_PortalExists(int kind, int hub, int portal)
 	}
 }
 
+static const uint8_t s_tokenKinds[ADV_RULES_TOKEN_COLOR_COUNT] = {ADV_REWARD_KIND_TOKEN_RED, ADV_REWARD_KIND_TOKEN_GREEN, ADV_REWARD_KIND_TOKEN_BLUE,
+                                                                   ADV_REWARD_KIND_TOKEN_YELLOW, ADV_REWARD_KIND_TOKEN_PURPLE};
+
+int AdventureRules_TokenColor(int rewardKind)
+{
+	for (int color = 0; color < ADV_RULES_TOKEN_COLOR_COUNT; color++)
+	{
+		if (s_tokenKinds[color] == rewardKind)
+		{
+			return color;
+		}
+	}
+	return -1;
+}
+
+int AdventureRules_TokenKind(int color)
+{
+	return color >= 0 && color < ADV_RULES_TOKEN_COLOR_COUNT ? s_tokenKinds[color] : ADV_REWARD_KIND_NONE;
+}
+
 int AdventureRules_AddEvent(struct AdventureRules *rules, const struct AdventureEvent *event)
 {
 	if (event->kind >= ADV_EVENT_KIND_COUNT || !AdventureRules_PortalExists(event->kind, event->hub, event->portal) ||
@@ -376,11 +392,11 @@ void AdventureRules_ChangeKind(struct AdventureRules *rules, int event, int kind
 	rules->lookup[kind][entry->hub][entry->portal] = (int8_t)event;
 	if (kind == ADV_EVENT_TROPHY_RACE)
 	{
-		AdventureRules_SetSingle(entry, ADV_REWARD_KIND_TROPHY, 0);
+		AdventureRules_SetSingle(entry, ADV_REWARD_KIND_TROPHY);
 	}
 	else if (kind == ADV_EVENT_CRYSTAL_ARENA)
 	{
-		AdventureRules_SetSingle(entry, ADV_REWARD_KIND_TOKEN, ADV_RULES_TOKEN_COLOR_COUNT - 1);
+		AdventureRules_SetSingle(entry, ADV_REWARD_KIND_TOKEN_PURPLE);
 	}
 	AdventureRules_RecountPositions(rules);
 }

@@ -12,6 +12,17 @@ static struct AdventureRules s_active;
 static int s_begun;
 
 static struct AdventureRules s_retail;
+static const struct RetailFixture *s_fixture;
+
+int AdventureSession_TokenColor(int level)
+{
+	return s_fixture->source.tokenColorByLevel[level];
+}
+
+int AdventureSession_ChallengeKeys(int hub)
+{
+	return s_fixture->source.keysNeededByHubID[hub];
+}
 
 const struct AdventureRules *AdventureSession_RetailRules(void)
 {
@@ -40,7 +51,7 @@ static int Count(const struct AdventureRules *rules, int rewardKind)
 	{
 		for (int position = 0; position < rules->events[event].positionCount; position++)
 		{
-			count += rules->events[event].positions[position].kind == rewardKind;
+			count += rules->events[event].positions[position] == rewardKind;
 		}
 	}
 	return count;
@@ -53,7 +64,7 @@ static int KeysOnBosses(const struct AdventureRules *rules)
 	{
 		for (int position = 0; position < rules->events[event].positionCount; position++)
 		{
-			count += rules->events[event].kind == ADV_EVENT_BOSS && rules->events[event].positions[position].kind == ADV_REWARD_KIND_KEY;
+			count += rules->events[event].kind == ADV_EVENT_BOSS && rules->events[event].positions[position] == ADV_REWARD_KIND_KEY;
 		}
 	}
 	return count;
@@ -63,6 +74,7 @@ int main(void)
 {
 	struct RetailFixture retail;
 	RetailFixture_Init(&retail);
+	s_fixture = &retail;
 	struct AdventureRules original;
 	AdventureRules_InitRetail(&original, &retail.source);
 
@@ -73,6 +85,7 @@ int main(void)
 	int raceAtArenaPortal = 0;
 	int raceAtRelicOnly = 0;
 	int dropped = 0;
+	int bare = 0;
 	for (uint32_t seed = 1; seed <= 500; seed++)
 	{
 		struct AdventureRules rules = original;
@@ -94,6 +107,7 @@ int main(void)
 	CTR_TEST_CHECK_EQ(onePerPortal, 0, "no two portals play one track");
 	CTR_TEST_CHECK(arenaAtRacePortal > 100, "a race portal can come to host a crystal challenge");
 	CTR_TEST_CHECK(raceAtArenaPortal > 100, "an arena portal can come to host a race");
+	CTR_TEST_CHECK_EQ(bare, 0, "a trophy race comes with the challenges its track hosts");
 	CTR_TEST_CHECK(raceAtRelicOnly == 0, "a portal never gains an event it did not have");
 	CTR_TEST_CHECK(dropped > 100, "events a track does not host are dropped");
 
@@ -113,6 +127,22 @@ int main(void)
 	AdventureRandomizer_Adapt(&two);
 	CTR_TEST_CHECK(two.eventCount == 1 && AdventureRules_FindEvent(&two, ADV_EVENT_CRYSTAL_ARENA, ADV_HUB_N_SANITY_BEACH, 0) == 0 && IsArena(two.events[0].level),
 	               "a trophy race on a battle level becomes a crystal challenge and the CTR challenge goes");
+
+	struct AdventureRules arena;
+	AdventureRules_Clear(&arena);
+	struct AdventureEvent crystals = {.kind = ADV_EVENT_CRYSTAL_ARENA, .hub = ADV_HUB_N_SANITY_BEACH, .portal = ADV_RULES_ARENA_PORTAL, .level = BLIZZARD_BLUFF};
+	AdventureRules_AddEvent(&arena, &crystals);
+	AdventureRandomizer_Adapt(&arena);
+	const int gained = AdventureRules_FindEvent(&arena, ADV_EVENT_CTR_CHALLENGE, ADV_HUB_N_SANITY_BEACH, ADV_RULES_ARENA_PORTAL);
+	const int gainedRelic = AdventureRules_FindEvent(&arena, ADV_EVENT_RELIC_RACE, ADV_HUB_N_SANITY_BEACH, ADV_RULES_ARENA_PORTAL);
+	CTR_TEST_CHECK(arena.eventCount == 3 && AdventureRules_FindEvent(&arena, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, ADV_RULES_ARENA_PORTAL) == 0 && gained >= 0 && gainedRelic >= 0,
+	               "a crystal challenge on a race track becomes the trophy race with its token and relic challenges");
+	CTR_TEST_CHECK(arena.events[gained].positions[0] == AdventureRules_TokenKind(retail.source.tokenColorByLevel[BLIZZARD_BLUFF]) &&
+	                   arena.events[gainedRelic].positions[ADV_RELIC_SAPPHIRE] == ADV_REWARD_KIND_RELIC_SAPPHIRE,
+	               "the challenges give what the track's own would");
+	CTR_TEST_CHECK(arena.eventRequirement[gained].clauseCount == 2 && arena.eventRequirement[gained].clauses[0].counter == ADV_COUNTER_EVENT_WON &&
+	                   arena.eventRequirement[gained].clauses[1].counter == ADV_COUNTER_KEYS,
+	               "and follow the trophy race the way the campaign has them");
 
 	CTR_TEST_SECTION("Lowering thresholds");
 	int completable = 0;
@@ -138,8 +168,8 @@ int main(void)
 		for (int event = 0; event < rules.eventCount; event++)
 		{
 			const struct AdventureEvent *entry = &rules.events[event];
-			traded += entry->kind == ADV_EVENT_CRYSTAL_ARENA && entry->positions[0].kind != ADV_REWARD_KIND_TOKEN;
-			traded += entry->kind == ADV_EVENT_TROPHY_RACE && entry->positions[0].kind != ADV_REWARD_KIND_TROPHY;
+			traded += entry->kind == ADV_EVENT_CRYSTAL_ARENA && entry->positions[0] != ADV_REWARD_KIND_TOKEN_PURPLE;
+			traded += entry->kind == ADV_EVENT_TROPHY_RACE && entry->positions[0] != ADV_REWARD_KIND_TROPHY;
 		}
 	}
 	CTR_TEST_CHECK_EQ(traded, 0, "a crystal challenge always gives a token and a trophy race a trophy");

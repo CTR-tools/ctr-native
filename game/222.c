@@ -641,7 +641,7 @@ race_won:
 				{
 					if (newlyWon)
 					{
-						GAME_TRACKER->podiumRewardID = STATIC_KEY;
+						GAME_TRACKER->podiumRewardID = AdventureSession_ShowPrize();
 					}
 				}
 				else
@@ -665,7 +665,7 @@ race_won:
 	// letters were collected between them, the track's CTR token.
 	if (AdventureSession_GrantPad(ADV_EVENT_TROPHY_RACE, AdventureSession_PadOfLevel(GAME_TRACKER->levelID), 0))
 	{
-		GAME_TRACKER->podiumRewardID = STATIC_TROPHY;
+		GAME_TRACKER->podiumRewardID = AdventureSession_ShowPrize();
 	}
 
 	if (MainGameEnd_AllCTRLettersCollected(GAME_TRACKER))

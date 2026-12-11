@@ -607,6 +607,22 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 		goto center_target;
 	}
 
+	case STATIC_TOKEN:
+	{
+		const void *cupBase = data.AdvCups;
+		const struct AdventureCup *cup = (const void *)((const u8 *)cupBase + AdventureSession_PodiumColor() * sizeof(struct AdventureCup));
+
+		inst->colorRGBA = ((u32)cup->color[0] << 20) | ((u32)cup->color[1] << 12) | ((u32)cup->color[2] << 4);
+		prize->specLightVerticalStart = PODIUM_GEM_SPEC_LIGHT_VERTICAL_START;
+		prize->specLightHorizontalStart = PODIUM_GEM_SPEC_LIGHT_HORIZONTAL_START;
+		prize->specLightVerticalEnd = PODIUM_GEM_SPEC_LIGHT_VERTICAL_END;
+		prize->specLightHorizontalEnd = PODIUM_GEM_SPEC_LIGHT_HORIZONTAL_END;
+		inst->flags |= DRAW_TRANSPARENT | USE_SPECULAR_LIGHT;
+		prize->targetScreenPos.x = PODIUM_PRIZE_HUD_CENTER_X;
+		prize->targetScreenPos.y = PODIUM_PRIZE_HUD_CENTER_Y;
+		return;
+	}
+
 	case STATIC_KEY:
 		inst->colorRGBA = INST_COLOR_KEY;
 		prize->specLightVerticalStart = PODIUM_KEY_SPEC_LIGHT_VERTICAL_START;

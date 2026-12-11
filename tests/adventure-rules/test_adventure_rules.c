@@ -46,19 +46,19 @@ int main(void)
 	AdventureRules_InitRetail(&rules, &source);
 	AdventureTotals_CountGranted(&rules, GrantAll, NULL, &totals);
 	CTR_TEST_CHECK_EQ(totals.trophies, 16, "retail has sixteen trophies");
-	CTR_TEST_CHECK_EQ(totals.relics, 18, "retail counts one relic per track");
+	CTR_TEST_CHECK_EQ(totals.sapphireRelics, 18, "retail counts one relic per track");
 	CTR_TEST_CHECK_EQ(totals.keys, 4, "retail has four boss keys");
 	CTR_TEST_CHECK_EQ(totals.gems, 5, "retail has five gem cups");
 	CTR_TEST_CHECK_EQ(totals.finales, 2, "retail has two Oxide wins");
 	CTR_TEST_CHECK_EQ(totals.tokensTotal, 20, "retail has sixteen CTR tokens and four purple tokens");
-	CTR_TEST_CHECK_EQ(totals.tokensByColor[4], 4, "purple tokens use the fifth color");
-	CTR_TEST_CHECK_EQ(totals.tokensByColor[0], 4, "each retail color has four CTR tokens");
+	CTR_TEST_CHECK_EQ(totals.purpleTokens, 4, "purple tokens use the fifth color");
+	CTR_TEST_CHECK_EQ(totals.redTokens, 4, "each retail color has four CTR tokens");
 
 	CTR_TEST_SECTION("Partial counting and removal");
 	AdventureTotals_CountGranted(&rules, GrantNone, NULL, &totals);
-	CTR_TEST_CHECK_EQ(totals.trophies + totals.relics + totals.keys + totals.gems + totals.tokensTotal, 0, "nothing granted counts nothing");
+	CTR_TEST_CHECK_EQ(totals.trophies + totals.sapphireRelics + totals.keys + totals.gems + totals.tokensTotal, 0, "nothing granted counts nothing");
 	AdventureTotals_CountGranted(&rules, GrantFirstRelicOnly, NULL, &totals);
-	CTR_TEST_CHECK_EQ(totals.relics, 18, "the sapphire position counts once per relic race");
+	CTR_TEST_CHECK_EQ(totals.sapphireRelics, 18, "the sapphire position counts once per relic race");
 	int before = AdventureRules_PositionTotal(&rules);
 	for (int i = rules.eventCount - 1; i >= 0; i--)
 	{
@@ -93,7 +93,8 @@ int main(void)
 	CTR_TEST_CHECK_EQ(AdventureProgress_CompletedCount(&second), 3, "completed positions count each condition once");
 	AdventureProgress_Grant(&second, &rules, ctrEvent, 0);
 	totals = *AdventureProgress_Totals(&second);
-	CTR_TEST_CHECK_EQ(totals.relics, 1, "only the sapphire relic position counts as a relic");
+	CTR_TEST_CHECK_EQ(totals.sapphireRelics, 1, "only the sapphire relic position counts as a relic");
+	CTR_TEST_CHECK(totals.goldRelics == 1 && totals.platinumRelics == 1, "the gold and platinum ones are counted apart");
 	CTR_TEST_CHECK_EQ(totals.tokensTotal, 1, "a granted token is counted");
 	AdventureRules_RemoveEvent(&rules, relicEvent);
 	CTR_TEST_CHECK_EQ(AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_THE_LOST_RUINS, 2), -1, "a removed event leaves its portal");

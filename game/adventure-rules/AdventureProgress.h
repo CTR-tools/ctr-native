@@ -8,14 +8,23 @@
 struct AdventureRewardTotals
 {
 	int trophies;
-	int relics;
+	int sapphireRelics;
+	int goldRelics;
+	int platinumRelics;
 	int keys;
 	int gems;
 	int finales;
 	int tokensTotal;
+	int redTokens;
+	int greenTokens;
+	int blueTokens;
+	int yellowTokens;
+	int purpleTokens;
 	int trophiesByHub[LOAD_ADV_HUB_COUNT];
-	int tokensByColor[ADV_RULES_TOKEN_COLOR_COUNT];
 };
+
+// The tokens of one color group, numbered as the token reward kinds are.
+int AdventureRewardTotals_TokensOfColor(const struct AdventureRewardTotals *totals, int color);
 
 // The figures the game shows and tunes itself on.
 struct AdventureSummary

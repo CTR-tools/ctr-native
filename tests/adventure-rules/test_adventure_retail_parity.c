@@ -336,10 +336,10 @@ int main(void)
 	AdventureRetailBits_ReadProgress(rewards, &rules, &progress);
 	const struct AdventureRewardTotals *totals = AdventureProgress_Totals(&progress);
 	CTR_TEST_CHECK_EQ(totals->trophies, 1, "a trophy bit is one trophy");
-	CTR_TEST_CHECK_EQ(totals->relics, 1, "gold and sapphire bits of one track are one relic");
+	CTR_TEST_CHECK_EQ(totals->sapphireRelics, 1, "gold and sapphire bits of one track are one relic");
 	CTR_TEST_CHECK_EQ(totals->tokensTotal, 2, "a CTR token and a purple token are counted");
-	CTR_TEST_CHECK_EQ(totals->tokensByColor[retail.colors[ROO_TUBES]], 1, "the CTR token takes the track's color");
-	CTR_TEST_CHECK_EQ(totals->tokensByColor[4], 1, "the arena token is purple");
+	CTR_TEST_CHECK_EQ(AdventureRewardTotals_TokensOfColor(totals, retail.colors[ROO_TUBES]), 1, "the CTR token takes the track's color");
+	CTR_TEST_CHECK_EQ(totals->purpleTokens, 1, "the arena token is purple");
 	CTR_TEST_CHECK_EQ(totals->keys, 1, "a key bit is one key");
 	CTR_TEST_CHECK_EQ(totals->gems, 1, "a gem bit is one gem");
 	CTR_TEST_CHECK_EQ(AdventureProgress_CompletedCount(&progress), 7, "every set bit is one completed position");

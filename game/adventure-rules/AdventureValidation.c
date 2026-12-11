@@ -21,11 +21,11 @@ int AdventureValidation_ClauseHave(const struct AdventureProgress *progress, con
 	{
 	case ADV_COUNTER_TROPHIES: return totals->trophies;
 	case ADV_COUNTER_HUB_TROPHIES: return totals->trophiesByHub[clause->arg];
-	case ADV_COUNTER_RELICS: return totals->relics;
+	case ADV_COUNTER_RELICS: return totals->sapphireRelics;
 	case ADV_COUNTER_KEYS: return totals->keys;
 	case ADV_COUNTER_GEMS: return totals->gems;
 	case ADV_COUNTER_TOKENS: return totals->tokensTotal;
-	case ADV_COUNTER_TOKEN_COLOR: return totals->tokensByColor[clause->arg];
+	case ADV_COUNTER_TOKEN_COLOR: return AdventureRewardTotals_TokensOfColor(totals, clause->arg);
 	case ADV_COUNTER_EVENT_WON: return progress->granted[clause->arg][0];
 	default: return 0;
 	}

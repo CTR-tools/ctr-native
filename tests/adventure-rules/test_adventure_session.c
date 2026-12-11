@@ -195,6 +195,17 @@ int main(void)
 	CTR_TEST_CHECK(AdventureSession_GrantPad(ADV_EVENT_GEM_CUP, ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + 3, 0), "a gem cup grants its gem");
 	CTR_TEST_CHECK(CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_GEM + 3), "on that cup's gem bit");
 
+	CTR_TEST_SECTION("Podium prize");
+	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
+	AdventureSession_GrantPad(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE, 0);
+	CTR_TEST_CHECK_EQ(AdventureSession_ShowPrize(), STATIC_TROPHY, "a trophy shows the trophy");
+	AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE, ADV_RELIC_SAPPHIRE);
+	CTR_TEST_CHECK_EQ(AdventureSession_ShowPrize(), STATIC_RELIC, "a sapphire relic shows the relic");
+	AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE, ADV_RELIC_GOLD);
+	CTR_TEST_CHECK_EQ(AdventureSession_ShowPrize(), STATIC_RELIC, "a gold relic shows the relic");
+	AdventureSession_Grant(AdventureSession_BossEventByID(1), 0);
+	CTR_TEST_CHECK_EQ(AdventureSession_ShowPrize(), STATIC_KEY, "a boss shows its key");
+
 	CTR_TEST_SECTION("Custom adventure");
 	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
 	struct AdventureRules custom;
@@ -207,6 +218,23 @@ int main(void)
 	CTR_TEST_CHECK(AdventureSession_Grant(trophy, 0) && AdventureSession_Won(trophy), "a custom grant is recorded");
 	CTR_TEST_CHECK(!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_TROPHY + TIGER_TEMPLE), "it does not touch the retail bits");
 	CTR_TEST_CHECK(!AdventureSession_Grant(trophy, 0), "a custom reward is granted once");
+	custom.events[trophy].positions[0] = ADV_REWARD_KIND_NONE;
+	AdventureSession_BeginCustom(&custom);
+	AdventureSession_Grant(trophy, 0);
+	CTR_TEST_CHECK_EQ(AdventureSession_ShowPrize(), NOFUNC, "a position that gives nothing shows nothing");
+	custom.events[trophy].positions[0] = ADV_REWARD_KIND_TOKEN_BLUE;
+	AdventureSession_BeginCustom(&custom);
+	AdventureSession_Grant(trophy, 0);
+	CTR_TEST_CHECK(AdventureSession_ShowPrize() == STATIC_TOKEN && AdventureSession_PodiumColor() == 2, "a trophy race that gives a token shows that token");
+	custom.events[trophy].positions[0] = ADV_REWARD_KIND_TOKEN_YELLOW;
+	AdventureSession_BeginCustom(&custom);
+	AdventureSession_Grant(trophy, 0);
+	AdventureSession_ShowPrize();
+	AdventureSession_Grant(AdventureSession_PadEvent(ADV_EVENT_CTR_CHALLENGE, TIGER_TEMPLE), 0);
+	CTR_TEST_CHECK_EQ(AdventureSession_PodiumColor(), 3, "a later grant does not change the color the podium shows");
+	custom.events[trophy].positions[0] = ADV_REWARD_KIND_TROPHY;
+	AdventureSession_BeginCustom(&custom);
+	AdventureSession_Grant(trophy, 0);
 	CTR_TEST_CHECK(!AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE, 0), "a removed event grants nothing");
 	AdventureSession_OpenDoor(ADV_DOOR_BEACH_TO_GLACIER_PARK);
 	CTR_TEST_CHECK(AdventureSession_DoorOpen(ADV_DOOR_BEACH_TO_GLACIER_PARK) && !AdventureSession_DoorOpen(ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY),
@@ -248,7 +276,7 @@ int main(void)
 	struct AdventureRules moved;
 	AdventureRules_InitRetail(&moved, &retail.source);
 	int movedToken = RetailFixture_FindEventByPad(&retail, &moved, ADV_EVENT_CTR_CHALLENGE, TIGER_TEMPLE);
-	moved.events[movedToken].positions[0].color = 3;
+	moved.events[movedToken].positions[0] = ADV_REWARD_KIND_TOKEN_YELLOW;
 	AdventureRules_RemoveEvent(&moved, RetailFixture_FindEventByPad(&retail, &moved, ADV_EVENT_TROPHY_RACE, ROO_TUBES));
 	AdventureRules_RemoveEvent(&moved, RetailFixture_FindEventByPad(&retail, &moved, ADV_EVENT_RELIC_RACE, ROO_TUBES));
 	moved.events[RetailFixture_FindEventByPad(&retail, &moved, ADV_EVENT_CTR_CHALLENGE, ROO_TUBES)].level = CRASH_COVE;

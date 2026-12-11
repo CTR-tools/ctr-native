@@ -86,11 +86,18 @@ enum AdventureRewardKind
 {
 	ADV_REWARD_KIND_NONE,
 	ADV_REWARD_KIND_TROPHY,
-	ADV_REWARD_KIND_TOKEN,
-	ADV_REWARD_KIND_RELIC,
+	ADV_REWARD_KIND_TOKEN_RED,
+	ADV_REWARD_KIND_TOKEN_GREEN,
+	ADV_REWARD_KIND_TOKEN_BLUE,
+	ADV_REWARD_KIND_TOKEN_YELLOW,
+	ADV_REWARD_KIND_TOKEN_PURPLE,
+	ADV_REWARD_KIND_RELIC_SAPPHIRE,
+	ADV_REWARD_KIND_RELIC_GOLD,
+	ADV_REWARD_KIND_RELIC_PLATINUM,
 	ADV_REWARD_KIND_KEY,
 	ADV_REWARD_KIND_GEM,
 	ADV_REWARD_KIND_FINALE,
+	ADV_REWARD_KIND_COUNT,
 };
 
 // Relic grades order the reward positions of a relic race by time threshold.
@@ -99,13 +106,6 @@ enum AdventureRelicGrade
 	ADV_RELIC_SAPPHIRE,
 	ADV_RELIC_GOLD,
 	ADV_RELIC_PLATINUM,
-};
-
-struct AdventureReward
-{
-	uint8_t kind;
-	// The color group of a token; unused by other rewards.
-	uint8_t color;
 };
 
 // Requirements only ever compare a non-consumable counter or a completed event
@@ -155,7 +155,8 @@ struct AdventureEvent
 	// The level the portal plays, or -1. Custom tracks have runtime IDs; files name them by identity.
 	int16_t level;
 	uint8_t positionCount;
-	struct AdventureReward positions[ADV_RULES_MAX_POSITIONS];
+	// The reward kind each position grants.
+	uint8_t positions[ADV_RULES_MAX_POSITIONS];
 };
 
 struct AdventureRules
@@ -200,6 +201,9 @@ void AdventureRules_ChangeKind(struct AdventureRules *rules, int event, int kind
 // Appends a copy of the event; its index, or -1 when the set is full, a field is out of
 // range, the game has no such portal, or the portal already hosts an event of that kind.
 int AdventureRules_AddEvent(struct AdventureRules *rules, const struct AdventureEvent *event);
+// The color group of a token reward kind, or -1 for any other kind, and the kind of a color group.
+int AdventureRules_TokenColor(int rewardKind);
+int AdventureRules_TokenKind(int color);
 
 void AdventureRules_RecountPositions(struct AdventureRules *rules);
 

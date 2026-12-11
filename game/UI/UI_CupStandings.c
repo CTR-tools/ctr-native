@@ -681,8 +681,8 @@ void UI_CupStandings_InputAndDraw(void)
 							int bitIndex = GAME_UNLOCK_BIT_BOSS_CHARACTER_FIRST + i;
 							UNLOCK_ADV_BIT(sdata->gameSave.progress.unlocks, bitIndex);
 
-							// Set podium reward model to Gem
-							gGT->podiumRewardID = STATIC_GEM;
+							// Set podium reward model to what the cup gave
+							gGT->podiumRewardID = AdventureSession_ShowPrize();
 						}
 
 						// reset counter for number of times you lost cup, to zero

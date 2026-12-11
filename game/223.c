@@ -84,6 +84,13 @@ static s32 RR_TeamTargetTime(struct GameTracker *gGT, s32 tier)
 	return GAMEPROG_RelicTargetTime(gGT->levelID, tier);
 }
 
+// A better time on a relic race shows the relic when its position gives nothing.
+static s32 RR_EndEvent_PodiumPrize(void)
+{
+	const int prize = AdventureSession_ShowPrize();
+	return prize != NOFUNC ? prize : STATIC_RELIC;
+}
+
 void RR_EndEvent_UnlockAward(void)
 {
 	if ((GAME_TRACKER->gameMode1 & ADVENTURE_MODE) == 0)
@@ -113,7 +120,7 @@ void RR_EndEvent_UnlockAward(void)
 		{
 			if (AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, AdventureSession_PadOfLevel(gGT->levelID), ADV_RELIC_SAPPHIRE))
 			{
-				gGT->podiumRewardID = STATIC_RELIC;
+				gGT->podiumRewardID = RR_EndEvent_PodiumPrize();
 				gGT->gameModeEnd |= NEW_RELIC;
 
 				if (gGT->levelID == TURBO_TRACK)
@@ -132,7 +139,7 @@ void RR_EndEvent_UnlockAward(void)
 		{
 			if (AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, AdventureSession_PadOfLevel(gGT->levelID), ADV_RELIC_GOLD))
 			{
-				gGT->podiumRewardID = STATIC_RELIC;
+				gGT->podiumRewardID = RR_EndEvent_PodiumPrize();
 				gGT->gameModeEnd |= NEW_RELIC;
 
 				RR_RELIC_TIME_1MIN = goldTarget / RR_RACE_TIME_ONE_MINUTE;
@@ -152,7 +159,7 @@ void RR_EndEvent_UnlockAward(void)
 		{
 			if (AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, AdventureSession_PadOfLevel(gGT->levelID), ADV_RELIC_PLATINUM))
 			{
-				gGT->podiumRewardID = STATIC_RELIC;
+				gGT->podiumRewardID = RR_EndEvent_PodiumPrize();
 				gGT->gameModeEnd |= NEW_RELIC;
 
 				RR_RELIC_TIME_1MIN = platinumTarget / RR_RACE_TIME_ONE_MINUTE;

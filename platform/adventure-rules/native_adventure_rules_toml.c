@@ -10,17 +10,20 @@
 
 static const char *const s_kindNames[] = {"trophy-race", "ctr-challenge", "relic-race", "boss", "crystal-arena", "gem-cup", "final-boss"};
 static const char *const s_colorNames[] = {"red", "green", "blue", "yellow", "purple"};
-// A reward is written as one name; a token's name carries its color.
-static const struct
-{
-	const char *name;
-	uint8_t kind;
-	uint8_t color;
-} s_rewards[] = {
-    {"none", ADV_REWARD_KIND_NONE, 0},          {"trophy", ADV_REWARD_KIND_TROPHY, 0},     {"relic", ADV_REWARD_KIND_RELIC, 0},
-    {"key", ADV_REWARD_KIND_KEY, 0},            {"gem", ADV_REWARD_KIND_GEM, 0},           {"finale", ADV_REWARD_KIND_FINALE, 0},
-    {"red-token", ADV_REWARD_KIND_TOKEN, 0},    {"green-token", ADV_REWARD_KIND_TOKEN, 1}, {"blue-token", ADV_REWARD_KIND_TOKEN, 2},
-    {"yellow-token", ADV_REWARD_KIND_TOKEN, 3}, {"purple-token", ADV_REWARD_KIND_TOKEN, 4},
+static const char *const s_rewardNames[] = {
+    [ADV_REWARD_KIND_NONE] = "none",
+    [ADV_REWARD_KIND_TROPHY] = "trophy",
+    [ADV_REWARD_KIND_TOKEN_RED] = "red-token",
+    [ADV_REWARD_KIND_TOKEN_GREEN] = "green-token",
+    [ADV_REWARD_KIND_TOKEN_BLUE] = "blue-token",
+    [ADV_REWARD_KIND_TOKEN_YELLOW] = "yellow-token",
+    [ADV_REWARD_KIND_TOKEN_PURPLE] = "purple-token",
+    [ADV_REWARD_KIND_RELIC_SAPPHIRE] = "sapphire-relic",
+    [ADV_REWARD_KIND_RELIC_GOLD] = "gold-relic",
+    [ADV_REWARD_KIND_RELIC_PLATINUM] = "platinum-relic",
+    [ADV_REWARD_KIND_KEY] = "key",
+    [ADV_REWARD_KIND_GEM] = "gem",
+    [ADV_REWARD_KIND_FINALE] = "finale",
 };
 static const char *const s_counterNames[] = {"trophies", "hub-trophies", "relics", "keys", "gems", "tokens", "token-color", "event-won"};
 static const char *const s_doorNames[] = {"beach-to-gem-stone-valley", "gem-stone-valley-to-cups", "beach-to-glacier-park",
@@ -28,6 +31,7 @@ static const char *const s_doorNames[] = {"beach-to-gem-stone-valley", "gem-ston
 
 CTR_STATIC_ASSERT(LEN(s_kindNames) == ADV_EVENT_KIND_COUNT);
 CTR_STATIC_ASSERT(LEN(s_colorNames) == ADV_RULES_TOKEN_COLOR_COUNT);
+CTR_STATIC_ASSERT(LEN(s_rewardNames) == ADV_REWARD_KIND_COUNT);
 CTR_STATIC_ASSERT(LEN(s_counterNames) == ADV_COUNTER_COUNT);
 CTR_STATIC_ASSERT(LEN(s_doorNames) == ADV_RULES_DOOR_COUNT);
 
@@ -215,14 +219,13 @@ static bool IsString(const toml_datum_t *field)
 	return field->type == TOML_STRING && (int)strlen(field->u.s) == field->u.str.len;
 }
 
-static bool ReadReward(struct Decoder *decoder, toml_datum_t name, struct AdventureReward *reward)
+static bool ReadReward(struct Decoder *decoder, toml_datum_t name, uint8_t *reward)
 {
-	for (int i = 0; IsString(&name) && i < (int)LEN(s_rewards); i++)
+	for (int i = 0; IsString(&name) && i < (int)LEN(s_rewardNames); i++)
 	{
-		if (strcmp(s_rewards[i].name, name.u.s) == 0)
+		if (strcmp(s_rewardNames[i], name.u.s) == 0)
 		{
-			reward->kind = s_rewards[i].kind;
-			reward->color = s_rewards[i].color;
+			*reward = (uint8_t)i;
 			return true;
 		}
 	}
@@ -558,16 +561,9 @@ static void PutDestinations(struct Writer *writer, const struct AdventureRules *
 	}
 }
 
-static const char *RewardName(const struct AdventureReward *reward)
+static const char *RewardName(uint8_t reward)
 {
-	for (int i = 0; i < (int)LEN(s_rewards); i++)
-	{
-		if (s_rewards[i].kind == reward->kind && (reward->kind != ADV_REWARD_KIND_TOKEN || s_rewards[i].color == reward->color))
-		{
-			return s_rewards[i].name;
-		}
-	}
-	return s_rewards[0].name;
+	return reward < LEN(s_rewardNames) ? s_rewardNames[reward] : s_rewardNames[ADV_REWARD_KIND_NONE];
 }
 
 static void PutEvent(struct Writer *writer, const struct AdventureRules *rules, int index)
@@ -584,7 +580,7 @@ static void PutEvent(struct Writer *writer, const struct AdventureRules *rules, 
 		Put(writer, "rewards = [");
 		for (int i = 0; i < event->positionCount; i++)
 		{
-			Put(writer, "%s\"%s\"", i == 0 ? "" : ", ", RewardName(&event->positions[i]));
+			Put(writer, "%s\"%s\"", i == 0 ? "" : ", ", RewardName(event->positions[i]));
 		}
 		Put(writer, "]\n");
 	}

@@ -289,7 +289,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			CTR_PSX_KEEP_VALUE_RELAXED(crystalRowY);
 			int arena = AdventureSession_ArenaEvent(page->hubID);
 			int arenaLevel = arena < 0 ? crystalID : AdventureSession_Rules()->events[arena].level;
-			int arenaColor = arena < 0 ? AH_PAUSE_PURPLE_TOKEN_INDEX : AdventureSession_Rules()->events[arena].positions[0].color;
+			int arenaColor = arena < 0 ? AH_PAUSE_PURPLE_TOKEN_INDEX : AdventureSession_PadTokenColor(crystalID);
 			DecalFont_DrawLine(AH_WarpPad_LevelTitle(arenaLevel), savedPosX + textX, crystalRowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG,
 			                   PERIWINKLE);
 			member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + arenaColor;
@@ -318,7 +318,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 	}
 	case AH_PAUSE_PAGE_TOKEN_TOTALS:
 	{
-		const int *totals = AdventureSession_Progress()->totals.tokensByColor;
+		const struct AdventureRewardTotals *totals = &AdventureSession_Progress()->totals;
 		for (i = 0; i < AH_PAUSE_TOKEN_ICON_COUNT; i++, member++)
 		{
 			Vec3 *translation;
@@ -329,7 +329,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			translation = (Vec3 *)member->inst->matrix.t;
 			translation->x = SelectProfile_UI_ConvertX(instPosX, AH_PAUSE_UI_COORD_SCALE);
 			translation->y = SelectProfile_UI_ConvertY(instPosY + AH_PAUSE_TOKEN_TOTAL_ICON_Y, AH_PAUSE_UI_COORD_SCALE);
-			SelectProfile_PrintInteger(totals[i], (s16)(instPosX + Widescreen_ScaleWidth(AH_PAUSE_TOKEN_TOTAL_NUMBER_X)), instPosY + AH_PAUSE_TOKEN_TOTAL_NUMBER_Y, 0, 0);
+			SelectProfile_PrintInteger(AdventureRewardTotals_TokensOfColor(totals, i), (s16)(instPosX + Widescreen_ScaleWidth(AH_PAUSE_TOKEN_TOTAL_NUMBER_X)), instPosY + AH_PAUSE_TOKEN_TOTAL_NUMBER_Y, 0, 0);
 			DecalFont_DrawLine(AH_PAUSE_X_GLYPH, instPosX + Widescreen_ScaleWidth(AH_PAUSE_TOKEN_TOTAL_X_GLYPH_X), instPosY + AH_PAUSE_TOKEN_TOTAL_X_GLYPH_Y, FONT_SMALL, 0);
 		}
 		break;
