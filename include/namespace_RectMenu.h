@@ -267,6 +267,9 @@ struct ChaosMenuState
 	int numSettings;
 	int effectsRow;
 	int playersRow;
+	// Effect availability inputs: costly to derive, so counted once on entry.
+	int bots;
+	int characters;
 };
 
 enum

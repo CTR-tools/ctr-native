@@ -236,6 +236,20 @@ static void Chaos_AdjustSetting(enum ChaosSetting setting, u32 tapped, u32 held)
 	}
 }
 
+static int Chaos_MenuGameMode(void)
+{
+	const int mode = sdata->gGT->gameMode1;
+	// An Adventure file spans every event type, not just the current hub/race.
+	return (mode & ADVENTURE_MODE) != 0 ? ADVENTURE_MODE : mode & ~MAIN_MENU;
+}
+
+static void Chaos_CountEventRacers(void)
+{
+	const int players = Chaos_MenuPlayerCount();
+	sdata->chaosMenu.bots = LOAD_PredictRaceFieldSize(Chaos_MenuGameMode(), sdata->gGT->cup.cupID, players) - players;
+	sdata->chaosMenu.characters = CustomCharacter_RosterCount();
+}
+
 static void Chaos_OnEnter(struct RectMenu *returnMenu, bool sessionSetup)
 {
 	if (returnMenu == NULL && sdata->gGT->numPlyrNextGame == 1)
@@ -255,17 +269,13 @@ static void Chaos_OnEnter(struct RectMenu *returnMenu, bool sessionSetup)
 	};
 	FullScreenMenu_SetShadedFrame(returnMenu == NULL);
 	Chaos_BuildSettingRows();
+	Chaos_CountEventRacers();
 }
 
 static bool Chaos_EffectIsAvailable(ChaosEffectId effect)
 {
-	const struct GameTracker *tracker = sdata->gGT;
-	const int players = Chaos_MenuPlayerCount();
-	// An Adventure file spans every event type, not just the current hub/race.
-	const int mode = (tracker->gameMode1 & ADVENTURE_MODE) != 0
-	                     ? ADVENTURE_MODE : tracker->gameMode1 & ~MAIN_MENU;
-	const int bots = LOAD_PredictRaceFieldSize(mode, tracker->cup.cupID, players) - players;
-	return ChaosEvent_EffectFits(effect, mode, players, bots, CustomCharacter_RosterCount());
+	return ChaosEvent_EffectFits(effect, Chaos_MenuGameMode(), Chaos_MenuPlayerCount(),
+	                             sdata->chaosMenu.bots, sdata->chaosMenu.characters);
 }
 
 static bool Chaos_CanConfirm(void)

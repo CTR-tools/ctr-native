@@ -24,11 +24,18 @@ static int s_testLevel;
 static int s_sessionFinishes;
 static int s_sessionReturns;
 
+static int s_rosterQueries;
+
 // No custom characters are active in setup tests.
-size_t NativeCharacterLibrary_ActiveCount(void) { return 0; }
+size_t NativeCharacterLibrary_ActiveCount(void)
+{
+	s_rosterQueries++;
+	return 0;
+}
 
 int LOAD_PredictRaceFieldSize(int gameMode1, s32 cupID, int players)
 {
+	s_rosterQueries++;
 	return RaceField_RacerCount(gameMode1, cupID, players, g_config.extendedMultiplayer);
 }
 
@@ -301,6 +308,21 @@ static void TestEffectsCommitAndPageTransitions(void)
 	Frame(BTN_CROSS, 0);
 	CTR_TEST_CHECK_EQ(s_finishes, 1, "Confirm proceeds once");
 	CTR_TEST_CHECK(s_drewBeforeExit, "Confirm draws before handing control back to the chain");
+}
+
+// Roster scans grow with the installed characters, so drawing must not repeat them.
+static void TestRosterIsCountedOnEntry(void)
+{
+	CTR_TEST_SECTION("Effects draws from the roster counted on entry");
+	EnterSetup();
+	s_rosterQueries = 0;
+	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.effectsRow;
+	Frame(BTN_CROSS, 0);
+	Frame(BTN_DOWN, 0);
+	Frame(BTN_CROSS, 0);
+	CTR_TEST_CHECK_EQ(s_rosterQueries, 0, "opening, scrolling and toggling effects never rescans the roster");
+	MM_ChaosConfig_OnEnter();
+	CTR_TEST_CHECK(s_rosterQueries > 0, "a new visit counts the roster again");
 }
 
 static void TestConfirmRequiresAnEffect(void)
@@ -1065,6 +1087,7 @@ int main(void)
 	TestIncompatibleSelectionCannotConfirm();
 	TestTriggerLayoutAndIntervalRetention();
 	TestEffectsCommitAndPageTransitions();
+	TestRosterIsCountedOnEntry();
 	TestConfirmRequiresAnEffect();
 	TestLiveValuesAndInputKinds();
 	TestResidentRestore();

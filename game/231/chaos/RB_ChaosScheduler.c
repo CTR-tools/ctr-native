@@ -18,12 +18,12 @@ static ChaosEffectId Chaos_PickEventEffect(void)
 	bool effects[CHAOS_EFFECT_COUNT];
 	memcpy(effects, settings->effects, sizeof(effects));
 	int enabledCount = ChaosEffect_CountEnabled(effects);
+	const int characters = CustomCharacter_RosterCount();
 	for (int i = 0; i < CHAOS_EFFECT_COUNT; i++)
 	{
 		if (ChaosEffect_IsEnabled(effects, (ChaosEffectId)i) &&
 		    (!Chaos_IsEffectReady((ChaosEffectId)i, 0) ||
-		     !ChaosEvent_EffectFits((ChaosEffectId)i, gGT->gameMode1, gGT->numPlyrCurrGame, gGT->numBotsNextGame,
-		                            CustomCharacter_RosterCount())))
+		     !ChaosEvent_EffectFits((ChaosEffectId)i, gGT->gameMode1, gGT->numPlyrCurrGame, gGT->numBotsNextGame, characters)))
 		{
 			effects[i] = false;
 			enabledCount--;
