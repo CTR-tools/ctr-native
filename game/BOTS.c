@@ -78,6 +78,12 @@ static s16 BOTS_PathChangeCap(void)
 	return (s16)CTR_MipsSll(BOTS_NAV_PATH_COUNT, BOTS_PATH_CHANGE_PATH_SHIFT);
 }
 
+static s8 BOTS_GetInitialNavPath(u8 rawPath)
+{
+	// The RNG endpoint can select path 3; begin the fallback at the last owned path.
+	return rawPath < BOTS_NAV_PATH_COUNT ? (s8)rawPath : BOTS_NAV_PATH_COUNT - 1;
+}
+
 static b32 BOTS_IsAdventureBossOxide(const struct Driver *botDriver)
 {
 	return (sdata->gGT->gameMode1 & ADVENTURE_BOSS) != 0 && data.characterIDs[botDriver->driverID] == NITROS_OXIDE;
@@ -3098,7 +3104,7 @@ void BOTS_GotoStartingLine(struct Driver *d)
 
 struct Driver *BOTS_Driver_Init(int driverID)
 {
-	s8 initialNavPathIndex = sdata->driver_pathIndexIDs[driverID];
+	s8 initialNavPathIndex = BOTS_GetInitialNavPath(sdata->driver_pathIndexIDs[driverID]);
 	s8 navPathIndex = initialNavPathIndex;
 	while (1)
 	{
@@ -3195,7 +3201,7 @@ static bool BOTS_ConvertDriver(struct Driver *d, bool recordFinish)
 		UI_RaceEnd_GetDriverClock(d);
 	}
 
-	s8 initialNavPathIndex = sdata->driver_pathIndexIDs[d->driverID];
+	s8 initialNavPathIndex = BOTS_GetInitialNavPath(sdata->driver_pathIndexIDs[d->driverID]);
 	s8 navPathIndex = initialNavPathIndex;
 	while (1)
 	{
