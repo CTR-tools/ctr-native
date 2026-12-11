@@ -17,7 +17,11 @@ static void AdventureRewardTotals_Add(struct AdventureRewardTotals *totals, cons
 	case ADV_REWARD_KIND_RELIC_GOLD: totals->goldRelics++; break;
 	case ADV_REWARD_KIND_RELIC_PLATINUM: totals->platinumRelics++; break;
 	case ADV_REWARD_KIND_KEY: totals->keys++; break;
-	case ADV_REWARD_KIND_GEM: totals->gems++; break;
+	case ADV_REWARD_KIND_GEM_RED:
+	case ADV_REWARD_KIND_GEM_GREEN:
+	case ADV_REWARD_KIND_GEM_BLUE:
+	case ADV_REWARD_KIND_GEM_YELLOW:
+	case ADV_REWARD_KIND_GEM_PURPLE: totals->gems++; break;
 	case ADV_REWARD_KIND_FINALE: totals->finales++; break;
 	case ADV_REWARD_KIND_TOKEN_RED:
 		totals->tokensTotal++;

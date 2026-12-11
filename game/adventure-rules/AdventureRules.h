@@ -95,7 +95,11 @@ enum AdventureRewardKind
 	ADV_REWARD_KIND_RELIC_GOLD,
 	ADV_REWARD_KIND_RELIC_PLATINUM,
 	ADV_REWARD_KIND_KEY,
-	ADV_REWARD_KIND_GEM,
+	ADV_REWARD_KIND_GEM_RED,
+	ADV_REWARD_KIND_GEM_GREEN,
+	ADV_REWARD_KIND_GEM_BLUE,
+	ADV_REWARD_KIND_GEM_YELLOW,
+	ADV_REWARD_KIND_GEM_PURPLE,
 	ADV_REWARD_KIND_FINALE,
 	ADV_REWARD_KIND_COUNT,
 };
@@ -204,6 +208,8 @@ int AdventureRules_AddEvent(struct AdventureRules *rules, const struct Adventure
 // The color group of a token reward kind, or -1 for any other kind, and the kind of a color group.
 int AdventureRules_TokenColor(int rewardKind);
 int AdventureRules_TokenKind(int color);
+int AdventureRules_GemColor(int rewardKind);
+int AdventureRules_GemKind(int color);
 
 void AdventureRules_RecountPositions(struct AdventureRules *rules);
 

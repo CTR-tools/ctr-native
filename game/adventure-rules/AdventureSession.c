@@ -429,8 +429,12 @@ int AdventureSession_PrizeModel(int rewardKind)
 	case ADV_REWARD_KIND_RELIC_GOLD:
 	case ADV_REWARD_KIND_RELIC_PLATINUM: return STATIC_RELIC;
 	case ADV_REWARD_KIND_KEY: return STATIC_KEY;
-	case ADV_REWARD_KIND_GEM: return STATIC_GEM;
-	default: return AdventureRules_TokenColor(rewardKind) >= 0 ? STATIC_TOKEN : NOFUNC;
+	default:
+		if (AdventureRules_GemColor(rewardKind) >= 0)
+		{
+			return STATIC_GEM;
+		}
+		return AdventureRules_TokenColor(rewardKind) >= 0 ? STATIC_TOKEN : NOFUNC;
 	}
 }
 

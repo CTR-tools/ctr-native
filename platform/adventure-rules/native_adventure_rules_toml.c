@@ -22,7 +22,11 @@ static const char *const s_rewardNames[] = {
     [ADV_REWARD_KIND_RELIC_GOLD] = "gold-relic",
     [ADV_REWARD_KIND_RELIC_PLATINUM] = "platinum-relic",
     [ADV_REWARD_KIND_KEY] = "key",
-    [ADV_REWARD_KIND_GEM] = "gem",
+    [ADV_REWARD_KIND_GEM_RED] = "red-gem",
+    [ADV_REWARD_KIND_GEM_GREEN] = "green-gem",
+    [ADV_REWARD_KIND_GEM_BLUE] = "blue-gem",
+    [ADV_REWARD_KIND_GEM_YELLOW] = "yellow-gem",
+    [ADV_REWARD_KIND_GEM_PURPLE] = "purple-gem",
     [ADV_REWARD_KIND_FINALE] = "finale",
 };
 static const char *const s_counterNames[] = {"trophies", "hub-trophies", "relics", "keys", "gems", "tokens", "token-color", "event-won"};

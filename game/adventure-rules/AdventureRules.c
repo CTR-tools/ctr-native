@@ -203,7 +203,7 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 	for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
 	{
 		struct AdventureEvent *gemCup = AdventureRules_Add(rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup, -1);
-		AdventureRules_SetSingle(gemCup, ADV_REWARD_KIND_GEM);
+		AdventureRules_SetSingle(gemCup, AdventureRules_GemKind(cup));
 	}
 	// Oxide's first race sits at Gem Stone Valley; the final challenge follows it.
 	AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL, -1), ADV_REWARD_KIND_FINALE);
@@ -352,12 +352,14 @@ bool AdventureRules_PortalExists(int kind, int hub, int portal)
 
 static const uint8_t s_tokenKinds[ADV_RULES_TOKEN_COLOR_COUNT] = {ADV_REWARD_KIND_TOKEN_RED, ADV_REWARD_KIND_TOKEN_GREEN, ADV_REWARD_KIND_TOKEN_BLUE,
                                                                    ADV_REWARD_KIND_TOKEN_YELLOW, ADV_REWARD_KIND_TOKEN_PURPLE};
+static const uint8_t s_gemKinds[ADV_RULES_TOKEN_COLOR_COUNT] = {ADV_REWARD_KIND_GEM_RED, ADV_REWARD_KIND_GEM_GREEN, ADV_REWARD_KIND_GEM_BLUE,
+                                                                 ADV_REWARD_KIND_GEM_YELLOW, ADV_REWARD_KIND_GEM_PURPLE};
 
-int AdventureRules_TokenColor(int rewardKind)
+static int AdventureRules_ColorOf(const uint8_t *kinds, int rewardKind)
 {
 	for (int color = 0; color < ADV_RULES_TOKEN_COLOR_COUNT; color++)
 	{
-		if (s_tokenKinds[color] == rewardKind)
+		if (kinds[color] == rewardKind)
 		{
 			return color;
 		}
@@ -365,9 +367,29 @@ int AdventureRules_TokenColor(int rewardKind)
 	return -1;
 }
 
+static int AdventureRules_KindOf(const uint8_t *kinds, int color)
+{
+	return color >= 0 && color < ADV_RULES_TOKEN_COLOR_COUNT ? kinds[color] : ADV_REWARD_KIND_NONE;
+}
+
+int AdventureRules_TokenColor(int rewardKind)
+{
+	return AdventureRules_ColorOf(s_tokenKinds, rewardKind);
+}
+
 int AdventureRules_TokenKind(int color)
 {
-	return color >= 0 && color < ADV_RULES_TOKEN_COLOR_COUNT ? s_tokenKinds[color] : ADV_REWARD_KIND_NONE;
+	return AdventureRules_KindOf(s_tokenKinds, color);
+}
+
+int AdventureRules_GemColor(int rewardKind)
+{
+	return AdventureRules_ColorOf(s_gemKinds, rewardKind);
+}
+
+int AdventureRules_GemKind(int color)
+{
+	return AdventureRules_KindOf(s_gemKinds, color);
 }
 
 int AdventureRules_AddEvent(struct AdventureRules *rules, const struct AdventureEvent *event)

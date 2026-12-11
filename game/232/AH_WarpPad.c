@@ -154,9 +154,10 @@ static s32 AH_WarpPad_PrizeScale(s32 modelID)
 }
 
 // Colors an item and sets its light for the reward it shows; a gem takes the color of its cup.
-static void AH_WarpPad_StyleItem(struct WarpPad *warppadObj, struct Instance *item, int rewardKind, int gemColor)
+static void AH_WarpPad_StyleItem(struct WarpPad *warppadObj, struct Instance *item, int rewardKind)
 {
-	int cupColor = AdventureRules_TokenColor(rewardKind);
+	const int gemColor = AdventureRules_GemColor(rewardKind);
+	const int cupColor = AdventureRules_TokenColor(rewardKind);
 
 	switch (rewardKind)
 	{
@@ -177,11 +178,13 @@ static void AH_WarpPad_StyleItem(struct WarpPad *warppadObj, struct Instance *it
 		item->colorRGBA = INST_COLOR_KEY;
 		warppadObj->lightDirGem = AH_WARP_LIGHT_GEM[0];
 		break;
-	case ADV_REWARD_KIND_GEM:
-		item->colorRGBA = INST_PackColorRGB(AH_WARP_CUPS[gemColor].color[0], AH_WARP_CUPS[gemColor].color[1], AH_WARP_CUPS[gemColor].color[2]);
-		warppadObj->lightDirGem = AH_WARP_LIGHT_GEM[gemColor];
-		break;
 	default:
+		if (gemColor >= 0)
+		{
+			item->colorRGBA = INST_PackColorRGB(AH_WARP_CUPS[gemColor].color[0], AH_WARP_CUPS[gemColor].color[1], AH_WARP_CUPS[gemColor].color[2]);
+			warppadObj->lightDirGem = AH_WARP_LIGHT_GEM[gemColor];
+			break;
+		}
 		if (cupColor < 0)
 		{
 			return;
@@ -923,14 +926,14 @@ static int AH_WarpPad_UnlockKind(const struct AdventureUnlockProgress *unlock)
 	case ADV_COUNTER_TROPHIES:
 	case ADV_COUNTER_HUB_TROPHIES: return ADV_REWARD_KIND_TROPHY;
 	case ADV_COUNTER_RELICS: return ADV_REWARD_KIND_RELIC_SAPPHIRE;
-	case ADV_COUNTER_GEMS: return ADV_REWARD_KIND_GEM;
+	case ADV_COUNTER_GEMS: return AdventureRules_GemKind(0);
 	case ADV_COUNTER_TOKENS:
 	case ADV_COUNTER_TOKEN_COLOR: return AdventureRules_TokenKind(unlock->color);
 	default: return ADV_REWARD_KIND_KEY;
 	}
 }
 
-static struct Instance *AH_WarpPad_BirthPrize(struct WarpPad *warppadObj, struct Thread *t, struct Instance *inst, int reward, int gemColor)
+static struct Instance *AH_WarpPad_BirthPrize(struct WarpPad *warppadObj, struct Thread *t, struct Instance *inst, int reward)
 {
 	const int model = AdventureSession_PrizeModel(reward);
 	if (model == NOFUNC)
@@ -944,7 +947,7 @@ static struct Instance *AH_WarpPad_BirthPrize(struct WarpPad *warppadObj, struct
 	prize->scale.x = AH_WarpPad_PrizeScale(model);
 	prize->scale.y = prize->scale.x;
 	prize->scale.z = prize->scale.x;
-	AH_WarpPad_StyleItem(warppadObj, prize, reward, gemColor);
+	AH_WarpPad_StyleItem(warppadObj, prize, reward);
 	if (model == STATIC_TOKEN)
 	{
 		prize->flags |= DRAW_TRANSPARENT;
@@ -991,7 +994,7 @@ static void AH_WarpPad_ShowPrizes(struct WarpPad *warppadObj, struct Thread *t, 
 			{
 				continue;
 			}
-			struct Instance *prize = AH_WarpPad_BirthPrize(warppadObj, t, inst, reward, rules->events[event].portal);
+			struct Instance *prize = AH_WarpPad_BirthPrize(warppadObj, t, inst, reward);
 			if (prize != NULL)
 			{
 				warppadObj->slots.visuals.prizes[shown++] = prize;
@@ -1108,7 +1111,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 		warppadObj->slots.inst[WPIS_CLOSED_ITEM]->scale.y = AH_WP_STANDARD_ITEM_SCALE;
 		warppadObj->slots.inst[WPIS_CLOSED_ITEM]->scale.z = AH_WP_STANDARD_ITEM_SCALE;
 
-		AH_WarpPad_StyleItem(warppadObj, warppadObj->slots.inst[WPIS_CLOSED_ITEM], unlockItem_kind, 0);
+		AH_WarpPad_StyleItem(warppadObj, warppadObj->slots.inst[WPIS_CLOSED_ITEM], unlockItem_kind);
 
 		// NOTE(aalhendi): Keep these slot-based stores explicit. Passing a cached
 		// MATRIX pointer to the identity helper loses retail's intervening reloads.
