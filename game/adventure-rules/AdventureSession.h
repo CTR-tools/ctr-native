@@ -22,7 +22,8 @@ const struct AdventureProgress *AdventureSession_Progress(void);
 // Whether the event at a portal has its own requirement met; false for a portal without one.
 bool AdventureSession_RequirementMet(int kind, int hub, int portal);
 
-// The event of a kind at the physical pad with this retail number, or -1.
+// The event of a kind at the pad the game numbers so, or -1. A pad is the game's name for a
+// portal; the rules know only hubs and portals.
 int AdventureSession_PadEvent(int kind, int pad);
 
 // The track a pad plays: that of its races or crystal arena. Other pads play the track of

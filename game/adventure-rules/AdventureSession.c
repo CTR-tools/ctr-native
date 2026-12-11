@@ -13,6 +13,8 @@ static bool s_retailRulesReady;
 static struct AdventureProgress s_retailProgress;
 static u32 s_retailProgressBits[ADV_PROGRESS_WORD_COUNT];
 static bool s_retailProgressReady;
+// The hub and portal of each pad the game has, which no rules change.
+static struct AdventureRetailPad s_pads[ADV_RULES_PAD_COUNT];
 
 static const struct AdventureRules *AdventureSession_RetailRules(void)
 {
@@ -37,6 +39,7 @@ static const struct AdventureRules *AdventureSession_RetailRules(void)
 		    .relicOnlyLevels = {SLIDE_COLISEUM, TURBO_TRACK},
 		};
 		AdventureRules_InitRetail(&s_retailRules, &source);
+		AdventureRules_InitPads(s_pads, &source);
 		s_retailRulesReady = true;
 	}
 	return &s_retailRules;
@@ -140,9 +143,23 @@ bool AdventureSession_Won(int event)
 	return AdventureProgress_IsGranted(AdventureSession_Progress(), event, 0);
 }
 
+// The hub and portal of a pad; false for a level that is no pad.
+static bool AdventureSession_PortalOfPad(int pad, int *hub, int *portal)
+{
+	AdventureSession_RetailRules();
+	if (pad < 0 || pad >= ADV_RULES_PAD_COUNT || s_pads[pad].hub < 0)
+	{
+		return false;
+	}
+	*hub = s_pads[pad].hub;
+	*portal = s_pads[pad].portal;
+	return true;
+}
+
 int AdventureSession_PadEvent(int kind, int pad)
 {
-	return AdventureRules_FindEventByPad(AdventureSession_Rules(), kind, pad);
+	int hub, portal;
+	return AdventureSession_PortalOfPad(pad, &hub, &portal) ? AdventureRules_FindEvent(AdventureSession_Rules(), kind, hub, portal) : -1;
 }
 
 int AdventureSession_RaceDestination(int pad)
@@ -195,7 +212,8 @@ bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *re
 	struct AdventureClause clause;
 	const struct AdventureRules *rules = AdventureSession_Rules();
 	const struct AdventureProgress *progress = AdventureSession_Progress();
-	int event = AdventureProgress_PadUnlockEvent(progress, rules, pad);
+	int hub, portal;
+	int event = AdventureSession_PortalOfPad(pad, &hub, &portal) ? AdventureProgress_PortalUnlockEvent(progress, rules, hub, portal) : -1;
 	if (event < 0 || !AdventureRules_UnlockClause(&rules->eventRequirement[event], &clause))
 	{
 		return false;

@@ -8,7 +8,6 @@
 
 #define LEN(array) (sizeof(array) / sizeof((array)[0]))
 
-static const char *const s_hubNames[] = {"gem-stone-valley", "n-sanity-beach", "the-lost-ruins", "glacier-park", "citadel-city", "final"};
 static const char *const s_kindNames[] = {"trophy-race", "ctr-challenge", "relic-race", "boss", "crystal-arena", "gem-cup", "final-boss"};
 static const char *const s_colorNames[] = {"red", "green", "blue", "yellow", "purple"};
 // A reward is written as one name; a token's name carries its color.
@@ -27,7 +26,6 @@ static const char *const s_counterNames[] = {"trophies", "hub-trophies", "relics
 static const char *const s_doorNames[] = {"beach-to-gem-stone-valley", "gem-stone-valley-to-cups", "beach-to-glacier-park",
                                           "lost-ruins-to-glacier-park", "glacier-park-to-citadel-city"};
 
-CTR_STATIC_ASSERT(LEN(s_hubNames) == ADV_RULES_HUB_LOOKUP_COUNT);
 CTR_STATIC_ASSERT(LEN(s_kindNames) == ADV_EVENT_KIND_COUNT);
 CTR_STATIC_ASSERT(LEN(s_colorNames) == ADV_RULES_TOKEN_COLOR_COUNT);
 CTR_STATIC_ASSERT(LEN(s_counterNames) == ADV_COUNTER_COUNT);
@@ -40,6 +38,8 @@ struct Decoder
 	struct NativeAdventureRulesTomlError *error;
 	struct AdventureRules *rules;
 	const struct NativeTrackRegistry *tracks;
+	// The level each portal plays, by hub and portal, or -1 for the track of its own number.
+	int16_t destinations[ADV_RULES_HUB_LOOKUP_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
 };
 
 static bool Fail(struct Decoder *decoder, const toml_datum_t *at, const char *format, ...)
@@ -109,6 +109,27 @@ static bool ReadName(struct Decoder *decoder, toml_datum_t table, const char *ke
 	return Fail(decoder, &field, "'%s' is not a known name", key);
 }
 
+// A hub or portal number, counted from 1 in files and from 0 inside.
+static bool ReadCoordinate(struct Decoder *decoder, toml_datum_t table, const char *key, int count, int *value)
+{
+	const bool read = ReadInt(decoder, table, key, 1, count, true, value);
+	*value -= 1;
+	return read;
+}
+
+// The final challenge stands nowhere in particular, so it has no hub or portal.
+static bool ReadLocation(struct Decoder *decoder, toml_datum_t table, int kind, int *hub, int *portal)
+{
+	if (kind == ADV_EVENT_FINAL_BOSS)
+	{
+		*hub = ADV_HUB_FINAL;
+		*portal = 0;
+		return toml_get(table, "hub").type == TOML_UNKNOWN && toml_get(table, "portal").type == TOML_UNKNOWN ? true
+		       : Fail(decoder, &table, "the final boss has no hub or portal");
+	}
+	return ReadCoordinate(decoder, table, "hub", LOAD_ADV_HUB_COUNT, hub) && ReadCoordinate(decoder, table, "portal", ADV_RULES_PORTAL_LOOKUP_COUNT, portal);
+}
+
 static bool ReadTable(struct Decoder *decoder, toml_datum_t parent, const char *key, bool required, toml_datum_t *table)
 {
 	*table = toml_get(parent, key);
@@ -124,9 +145,7 @@ static bool ReadEventReference(struct Decoder *decoder, toml_datum_t reference, 
 	static const char *const keys[] = {"kind", "hub", "portal"};
 	int kind = 0, hub = 0, portal = 0;
 	if (reference.type != TOML_TABLE || !OnlyKeys(decoder, reference, keys, (int)LEN(keys)) ||
-	    !ReadName(decoder, reference, "kind", s_kindNames, ADV_EVENT_KIND_COUNT, true, &kind) ||
-	    !ReadName(decoder, reference, "hub", s_hubNames, ADV_RULES_HUB_LOOKUP_COUNT, true, &hub) ||
-	    !ReadInt(decoder, reference, "portal", 0, ADV_RULES_PORTAL_LOOKUP_COUNT - 1, true, &portal))
+	    !ReadName(decoder, reference, "kind", s_kindNames, ADV_EVENT_KIND_COUNT, true, &kind) || !ReadLocation(decoder, reference, kind, &hub, &portal))
 	{
 		return reference.type == TOML_TABLE ? false : Fail(decoder, &reference, "'event' must be a table with kind, hub and portal");
 	}
@@ -158,7 +177,7 @@ static bool ReadClause(struct Decoder *decoder, toml_datum_t clause, struct Adve
 		{
 			return false;
 		}
-		if (counter == ADV_COUNTER_HUB_TROPHIES && !ReadName(decoder, clause, "hub", s_hubNames, LOAD_ADV_HUB_COUNT, true, &arg))
+		if (counter == ADV_COUNTER_HUB_TROPHIES && !ReadCoordinate(decoder, clause, "hub", LOAD_ADV_HUB_COUNT, &arg))
 		{
 			return false;
 		}
@@ -232,36 +251,60 @@ static bool ReadRewards(struct Decoder *decoder, toml_datum_t event, struct Adve
 	return true;
 }
 
-static bool ReadDestination(struct Decoder *decoder, toml_datum_t event, int16_t *level)
+// A key of the destinations tables: a hub or portal number.
+static bool ReadNumberKey(struct Decoder *decoder, toml_datum_t table, int index, int count, int *value)
 {
-	toml_datum_t field = toml_get(event, "destination");
-	if (field.type == TOML_UNKNOWN)
+	char *end;
+	*value = (int)strtol(table.u.tab.key[index], &end, 10) - 1;
+	return (*end == '\0' && *value >= 0 && *value < count) ||
+	       Fail(decoder, &table.u.tab.value[index], "'%s' is not a number from 1 to %d", table.u.tab.key[index], count);
+}
+
+// [destinations.<hub>] holds one line per portal that plays a track: <portal> = "<identity>".
+static bool ReadDestinations(struct Decoder *decoder, toml_datum_t root)
+{
+	toml_datum_t hubs = toml_get(root, "destinations");
+	if (hubs.type != TOML_UNKNOWN && hubs.type != TOML_TABLE)
 	{
-		return true;
+		return Fail(decoder, &hubs, "'destinations' must be a table of hubs");
 	}
-	if (!IsString(&field))
+	for (int i = 0; i < (hubs.type == TOML_TABLE ? hubs.u.tab.size : 0); i++)
 	{
-		return Fail(decoder, &field, "'destination' must be a track identity");
+		toml_datum_t portals = hubs.u.tab.value[i];
+		int hub = 0;
+		if (!ReadNumberKey(decoder, hubs, i, LOAD_ADV_HUB_COUNT, &hub) || (portals.type != TOML_TABLE && !Fail(decoder, &portals, "a hub's destinations must be a table")))
+		{
+			return false;
+		}
+		for (int j = 0; j < portals.u.tab.size; j++)
+		{
+			toml_datum_t field = portals.u.tab.value[j];
+			int portal = 0, level = 0;
+			if (!ReadNumberKey(decoder, portals, j, ADV_RULES_PORTAL_LOOKUP_COUNT, &portal))
+			{
+				return false;
+			}
+			if (!IsString(&field) || !TrackIdentity_Resolve(field.u.s, decoder->tracks, &level))
+			{
+				return Fail(decoder, &field, "'%s' is not an installed track", IsString(&field) ? field.u.s : "");
+			}
+			if (!AdventureRules_PortalExists(ADV_EVENT_TROPHY_RACE, hub, portal) && !AdventureRules_PortalExists(ADV_EVENT_CRYSTAL_ARENA, hub, portal))
+			{
+				return Fail(decoder, &field, "no portal plays a track at hub %d, portal %d", hub + 1, portal + 1);
+			}
+			decoder->destinations[hub][portal] = (int16_t)level;
+		}
 	}
-	int resolved = 0;
-	if (!TrackIdentity_Resolve(field.u.s, decoder->tracks, &resolved))
-	{
-		return Fail(decoder, &field, "destination '%s' is not an installed track", field.u.s);
-	}
-	*level = (int16_t)resolved;
 	return true;
 }
 
 static bool ReadEvent(struct Decoder *decoder, toml_datum_t table)
 {
-	static const char *const keys[] = {"kind", "hub", "portal", "pad", "destination", "rewards", "requirement"};
-	struct AdventureEvent event = {.pad = -1, .level = -1};
-	int kind = 0, hub = 0, portal = 0, pad = -1;
+	static const char *const keys[] = {"kind", "hub", "portal", "rewards", "requirement"};
+	struct AdventureEvent event = {.level = -1};
+	int kind = 0, hub = 0, portal = 0;
 	if (table.type != TOML_TABLE || !OnlyKeys(decoder, table, keys, (int)LEN(keys)) ||
-	    !ReadName(decoder, table, "kind", s_kindNames, ADV_EVENT_KIND_COUNT, true, &kind) ||
-	    !ReadName(decoder, table, "hub", s_hubNames, ADV_RULES_HUB_LOOKUP_COUNT, true, &hub) ||
-	    !ReadInt(decoder, table, "portal", 0, ADV_RULES_PORTAL_LOOKUP_COUNT - 1, true, &portal) ||
-	    !ReadInt(decoder, table, "pad", -1, ADV_RULES_PAD_COUNT - 1, false, &pad) || !ReadDestination(decoder, table, &event.level) ||
+	    !ReadName(decoder, table, "kind", s_kindNames, ADV_EVENT_KIND_COUNT, true, &kind) || !ReadLocation(decoder, table, kind, &hub, &portal) ||
 	    !ReadRewards(decoder, table, &event))
 	{
 		return table.type == TOML_TABLE ? false : Fail(decoder, &table, "an event must be a table");
@@ -269,9 +312,9 @@ static bool ReadEvent(struct Decoder *decoder, toml_datum_t table)
 	event.kind = (uint8_t)kind;
 	event.hub = (int8_t)hub;
 	event.portal = (int8_t)portal;
-	event.pad = (int8_t)pad;
+	event.level = decoder->destinations[hub][portal];
 	return AdventureRules_AddEvent(decoder->rules, &event) >= 0 ||
-	       Fail(decoder, &table, "too many events, a destination unfit for a %s, or its portal or pad is already taken", s_kindNames[kind]);
+	       Fail(decoder, &table, "too many events, no such portal for a %s, a destination unfit for it, or the portal is taken", s_kindNames[kind]);
 }
 
 // Requirements name events, so they are read once every event exists, in file order.
@@ -314,7 +357,7 @@ static bool ReadHubAccess(struct Decoder *decoder, toml_datum_t root)
 		toml_datum_t table = list.u.arr.elem[i];
 		int hub = 0;
 		if (table.type != TOML_TABLE || !OnlyKeys(decoder, table, keys, (int)LEN(keys)) ||
-		    !ReadName(decoder, table, "hub", s_hubNames, LOAD_ADV_HUB_COUNT, true, &hub) ||
+		    !ReadCoordinate(decoder, table, "hub", LOAD_ADV_HUB_COUNT, &hub) ||
 		    !ReadRequirement(decoder, table, &decoder->rules->hubAccess[hub]))
 		{
 			return table.type == TOML_TABLE ? false : Fail(decoder, &table, "a hub access must be a table");
@@ -326,8 +369,9 @@ static bool ReadHubAccess(struct Decoder *decoder, toml_datum_t root)
 bool NativeAdventureRulesToml_Decode(const char *text, size_t length, const struct NativeTrackRegistry *tracks, struct AdventureRules *rules,
                                      struct NativeAdventureRulesTomlError *error)
 {
-	static const char *const rootKeys[] = {"schemaVersion", "event", "door", "hubAccess"};
+	static const char *const rootKeys[] = {"schemaVersion", "destinations", "event", "door", "hubAccess"};
 	struct Decoder decoder = {.error = error, .rules = rules, .tracks = tracks};
+	memset(decoder.destinations, -1, sizeof(decoder.destinations));
 	if (error != NULL)
 	{
 		memset(error, 0, sizeof(*error));
@@ -359,6 +403,7 @@ bool NativeAdventureRulesToml_Decode(const char *text, size_t length, const stru
 	{
 		ok = Fail(&decoder, NULL, "the adventure has no events");
 	}
+	ok = ok && ReadDestinations(&decoder, parsed.toptab);
 	for (int i = 0; ok && i < events.u.arr.size; i++)
 	{
 		ok = ReadEvent(&decoder, events.u.arr.elem[i]);
@@ -397,18 +442,29 @@ static void Put(struct Writer *writer, const char *format, ...)
 	}
 }
 
+// Where an event stands; the final challenge has no place to name.
+static void PutLocation(struct Writer *writer, const struct AdventureEvent *event, const char *separator)
+{
+	if (event->kind != ADV_EVENT_FINAL_BOSS)
+	{
+		Put(writer, "hub = %d%sportal = %d", event->hub + 1, separator, event->portal + 1);
+	}
+}
+
 static void PutClause(struct Writer *writer, const struct AdventureRules *rules, const struct AdventureClause *clause)
 {
 	Put(writer, "{ counter = \"%s\"", s_counterNames[clause->counter]);
 	if (clause->counter == ADV_COUNTER_EVENT_WON)
 	{
 		const struct AdventureEvent *event = &rules->events[clause->arg];
-		Put(writer, ", event = { kind = \"%s\", hub = \"%s\", portal = %d } }", s_kindNames[event->kind], s_hubNames[event->hub], event->portal);
+		Put(writer, ", event = { kind = \"%s\"%s", s_kindNames[event->kind], event->kind == ADV_EVENT_FINAL_BOSS ? "" : ", ");
+		PutLocation(writer, event, ", ");
+		Put(writer, " } }");
 		return;
 	}
 	if (clause->counter == ADV_COUNTER_HUB_TROPHIES)
 	{
-		Put(writer, ", hub = \"%s\"", s_hubNames[clause->arg]);
+		Put(writer, ", hub = %d", clause->arg + 1);
 	}
 	else if (clause->counter == ADV_COUNTER_TOKEN_COLOR)
 	{
@@ -453,7 +509,7 @@ static void PutEscaped(struct Writer *writer, const char *text)
 	}
 }
 
-static void PutDestination(struct Writer *writer, int level)
+static void PutDestination(struct Writer *writer, int portal, int level)
 {
 	const char *prefix;
 	const char *name;
@@ -462,9 +518,44 @@ static void PutDestination(struct Writer *writer, int level)
 		writer->failed = true;
 		return;
 	}
-	Put(writer, "destination = \"%s", prefix);
+	Put(writer, "%d = \"%s", portal + 1, prefix);
 	PutEscaped(writer, name);
 	Put(writer, "\"\n");
+}
+
+// The level a portal plays, taken from whichever of its events says so; -1 when none does.
+static int PortalLevel(const struct AdventureRules *rules, int hub, int portal)
+{
+	for (int kind = 0; kind < ADV_EVENT_KIND_COUNT; kind++)
+	{
+		int event = AdventureRules_FindEvent(rules, kind, hub, portal);
+		if (event >= 0 && rules->events[event].level >= 0)
+		{
+			return rules->events[event].level;
+		}
+	}
+	return -1;
+}
+
+static void PutDestinations(struct Writer *writer, const struct AdventureRules *rules)
+{
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		bool named = false;
+		for (int portal = 0; portal < ADV_RULES_PORTAL_LOOKUP_COUNT; portal++)
+		{
+			const int level = PortalLevel(rules, hub, portal);
+			if (level >= 0)
+			{
+				if (!named)
+				{
+					Put(writer, "\n[destinations.%d]\n", hub + 1);
+					named = true;
+				}
+				PutDestination(writer, portal, level);
+			}
+		}
+	}
 }
 
 static const char *RewardName(const struct AdventureReward *reward)
@@ -482,14 +573,11 @@ static const char *RewardName(const struct AdventureReward *reward)
 static void PutEvent(struct Writer *writer, const struct AdventureRules *rules, int index)
 {
 	const struct AdventureEvent *event = &rules->events[index];
-	Put(writer, "\n[[event]]\nkind = \"%s\"\nhub = \"%s\"\nportal = %d\n", s_kindNames[event->kind], s_hubNames[event->hub], event->portal);
-	if (event->pad >= 0)
+	Put(writer, "\n[[event]]\nkind = \"%s\"\n", s_kindNames[event->kind]);
+	PutLocation(writer, event, "\n");
+	if (event->kind != ADV_EVENT_FINAL_BOSS)
 	{
-		Put(writer, "pad = %d\n", event->pad);
-	}
-	if (event->level >= 0)
-	{
-		PutDestination(writer, event->level);
+		Put(writer, "\n");
 	}
 	if (event->positionCount > 0)
 	{
@@ -506,10 +594,11 @@ static void PutEvent(struct Writer *writer, const struct AdventureRules *rules, 
 size_t NativeAdventureRulesToml_Encode(const struct AdventureRules *rules, const struct NativeTrackRegistry *tracks, char *out, size_t capacity)
 {
 	struct Writer writer = {.out = out, .capacity = capacity, .tracks = tracks};
-	Put(&writer, "# Adventure rules. Events are listed with the reward each position grants; a\n"
-	             "# requirement is the list of clauses that must all hold.\n"
+	Put(&writer, "# Adventure rules. Hubs and portals are numbered from 1; each event lists the reward\n"
+	             "# each position grants and a requirement is the list of clauses that must all hold.\n"
 	             "schemaVersion = %d\n",
 	    NATIVE_ADVENTURE_RULES_TOML_VERSION);
+	PutDestinations(&writer, rules);
 	for (int i = 0; i < rules->eventCount; i++)
 	{
 		PutEvent(&writer, rules, i);
@@ -521,7 +610,7 @@ size_t NativeAdventureRulesToml_Encode(const struct AdventureRules *rules, const
 	}
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
-		Put(&writer, "\n[[hubAccess]]\nhub = \"%s\"\n", s_hubNames[hub]);
+		Put(&writer, "\n[[hubAccess]]\nhub = %d\n", hub + 1);
 		PutRequirement(&writer, rules, &rules->hubAccess[hub]);
 	}
 	if (out != NULL && capacity > 0 && writer.length >= capacity)

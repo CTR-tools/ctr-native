@@ -1,9 +1,11 @@
 #ifndef NATIVE_ADVENTURE_RULES_TOML_H
 #define NATIVE_ADVENTURE_RULES_TOML_H
 
-// The text form of an adventure's rules: a TOML file with a schema version, the events,
-// the doors' and hubs' requirements. Decoding checks the structure and every reference but
-// not whether the adventure can be finished; AdventureValidation answers that.
+// The text form of an adventure's rules: a TOML file with a schema version, the track each
+// portal plays, the events, the doors' and hubs' requirements. Hubs and portals are numbered
+// from 1, as the game has them. Decoding checks the structure and
+// every reference but not whether the adventure can be finished; AdventureValidation answers
+// that.
 
 #include <game/adventure-rules/AdventureRules.h>
 #include <stddef.h>

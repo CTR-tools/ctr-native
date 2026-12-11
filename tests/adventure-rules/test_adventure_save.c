@@ -15,8 +15,8 @@ int main(void)
 
 	struct AdventureProgress progress;
 	memset(&progress, 0, sizeof(progress));
-	int trophy = AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE);
-	int relic = AdventureRules_FindEventByPad(&rules, ADV_EVENT_RELIC_RACE, TIGER_TEMPLE);
+	int trophy = RetailFixture_FindEventByPad(&retail, &rules, ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE);
+	int relic = RetailFixture_FindEventByPad(&retail, &rules, ADV_EVENT_RELIC_RACE, TIGER_TEMPLE);
 	AdventureProgress_Grant(&progress, &rules, trophy, 0);
 	AdventureProgress_Grant(&progress, &rules, relic, ADV_RELIC_GOLD);
 	AdventureProgress_OpenDoor(&progress, ADV_DOOR_BEACH_TO_GLACIER_PARK);

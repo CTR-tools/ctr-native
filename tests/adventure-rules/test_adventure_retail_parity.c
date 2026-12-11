@@ -180,9 +180,9 @@ int main(void)
 		{
 			int level = retail.hubTracks[slot];
 			int hubID = ADV_HUB_N_SANITY_BEACH + slot / ADV_RULES_HUB_PORTAL_COUNT;
-			int trophy = AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, level);
-			int ctr = AdventureRules_FindEventByPad(&rules, ADV_EVENT_CTR_CHALLENGE, level);
-			int relic = AdventureRules_FindEventByPad(&rules, ADV_EVENT_RELIC_RACE, level);
+			int trophy = RetailFixture_FindEventByPad(&retail, &rules, ADV_EVENT_TROPHY_RACE, level);
+			int ctr = RetailFixture_FindEventByPad(&retail, &rules, ADV_EVENT_CTR_CHALLENGE, level);
+			int relic = RetailFixture_FindEventByPad(&retail, &rules, ADV_EVENT_RELIC_RACE, level);
 			bool legacyTrophy = CHECK_ADV_BIT(rewards, level + ADV_REWARD_FIRST_TROPHY);
 			bool legacyKeysOk = LegacyKeysHeld(rewards) >= retail.keysNeeded[hubID];
 			bool legacyStay = legacyTrophy && !CHECK_ADV_BIT(rewards, ADV_REWARD_BOSS_KEY_HUB_ID_BASE + hubID);
@@ -219,26 +219,26 @@ int main(void)
 			int level = retail.hubTracks[slot];
 			int hubID = ADV_HUB_N_SANITY_BEACH + slot / ADV_RULES_HUB_PORTAL_COUNT;
 			bool won = CHECK_ADV_BIT(rewards, level + ADV_REWARD_FIRST_TROPHY);
-			int event = AdventureProgress_PadUnlockEvent(&progress, &rules, level);
+			int event = RetailFixture_PadUnlockEvent(&retail, &progress, &rules, level);
 			unlockMismatches += !(won ? UnlockMatches(&rules, &progress, event, ADV_COUNTER_KEYS, keys, retail.keysNeeded[hubID])
 			                        : UnlockMatches(&rules, &progress, event, ADV_COUNTER_TROPHIES,
 			                                      LegacyCount(rewards, ADV_REWARD_FIRST_TROPHY, ADV_REWARD_TROPHY_TRACK_COUNT),
 			                                      retail.trophiesToOpen[level]));
 		}
-		unlockMismatches += !UnlockMatches(&rules, &progress, AdventureProgress_PadUnlockEvent(&progress, &rules, SLIDE_COLISEUM),
+		unlockMismatches += !UnlockMatches(&rules, &progress, RetailFixture_PadUnlockEvent(&retail, &progress, &rules, SLIDE_COLISEUM),
 		                               ADV_COUNTER_RELICS, LegacyCount(rewards, ADV_REWARD_FIRST_SAPPHIRE_RELIC, ADV_REWARD_RELIC_TRACK_COUNT),
 		                               retail.trophiesToOpen[SLIDE_COLISEUM]);
-		unlockMismatches += !UnlockMatches(&rules, &progress, AdventureProgress_PadUnlockEvent(&progress, &rules, TURBO_TRACK), ADV_COUNTER_GEMS,
+		unlockMismatches += !UnlockMatches(&rules, &progress, RetailFixture_PadUnlockEvent(&retail, &progress, &rules, TURBO_TRACK), ADV_COUNTER_GEMS,
 		                               LegacyCount(rewards, ADV_REWARD_FIRST_GEM, ADV_REWARD_GEM_COUNT), ADV_REWARD_GEM_COUNT);
 		for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
 		{
 			int arena = retail.source.arenaLevels[hub];
-			unlockMismatches += !UnlockMatches(&rules, &progress, AdventureProgress_PadUnlockEvent(&progress, &rules, arena), ADV_COUNTER_KEYS,
+			unlockMismatches += !UnlockMatches(&rules, &progress, RetailFixture_PadUnlockEvent(&retail, &progress, &rules, arena), ADV_COUNTER_KEYS,
 			                               keys, retail.trophiesToOpen[arena]);
 		}
 		for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
 		{
-			int event = AdventureProgress_PadUnlockEvent(&progress, &rules, ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + cup);
+			int event = RetailFixture_PadUnlockEvent(&retail, &progress, &rules, ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + cup);
 			unlockMismatches += !UnlockMatches(&rules, &progress, event, ADV_COUNTER_TOKEN_COLOR, LegacyTokensOfColor(rewards, &retail, cup),
 			                               ADV_RULES_CUP_TOKENS_NEEDED);
 		}
@@ -301,7 +301,7 @@ int main(void)
 	{
 		int arena = AdventureRules_FindEvent(&rules, ADV_EVENT_CRYSTAL_ARENA, hub, ADV_RULES_ARENA_PORTAL);
 		int pad = rules.events[arena].level;
-		arenaMismatches += AdventureRules_FindEventByPad(&rules, ADV_EVENT_CRYSTAL_ARENA, pad) != arena;
+		arenaMismatches += RetailFixture_FindEventByPad(&retail, &rules, ADV_EVENT_CRYSTAL_ARENA, pad) != arena;
 		arenaMismatches += ADV_REWARD_FIRST_PURPLE_TOKEN + battleOffsets[pad - NITRO_COURT] != AdventureRetailBits_Bit(&rules.events[arena], 0);
 	}
 	CTR_TEST_CHECK_EQ(arenaMismatches, 0, "every arena pad reads the purple token bit the retail table gave");

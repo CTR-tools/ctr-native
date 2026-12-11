@@ -30,21 +30,22 @@ enum
 	ADV_RULES_ANY_DOOR_ID = -1,
 	// Keys the beach door to Glacier Park asks for; the game hardcodes it.
 	ADV_RULES_BEACH_GLACIER_DOOR_KEYS = 2,
-	// Portal slots past a hub's race tracks, and the two relic-only portals at Gem Stone Valley.
-	ADV_RULES_OXIDE_PORTAL = ADV_RULES_HUB_PORTAL_COUNT,
-	ADV_RULES_ARENA_PORTAL = ADV_RULES_HUB_PORTAL_COUNT + 1,
-	ADV_RULES_RELIC_ONLY_SLIDE = 0,
-	ADV_RULES_RELIC_ONLY_TURBO = 1,
-	// Pads are numbered after the race and battle levels, and the cups after them.
+	// A hub's portals are numbered so that no two physical ones share a number: the race
+	// portals, then the arena and Oxide's garage; Gem Stone Valley numbers its five cups from
+	// 0 and its two relic-only portals after Oxide's garage.
+	ADV_RULES_ARENA_PORTAL = ADV_RULES_HUB_PORTAL_COUNT,
+	ADV_RULES_OXIDE_PORTAL = ADV_RULES_HUB_PORTAL_COUNT + 1,
+	ADV_RULES_RELIC_ONLY_SLIDE = ADV_RULES_OXIDE_PORTAL + 1,
+	ADV_RULES_RELIC_ONLY_TURBO = ADV_RULES_OXIDE_PORTAL + 2,
+	// The game's own numbering of its pads: the race and battle levels, and the cups after them.
 	ADV_RULES_PAD_COUNT = ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + ADV_REWARD_GEM_COUNT,
 	// Retail per-level tables are indexed by the race and battle levels, which precede the hubs.
 	ADV_RULES_RETAIL_LEVEL_COUNT = GEM_STONE_VALLEY,
 	ADV_RULES_MAX_CLAUSES = 4,
 	ADV_RULES_FULL_PERCENT = 101,
-	// Event lookup axes: every hub through the final-boss pseudo hub, and the portal
-	// slots of a hub plus its boss and arena portals.
+	// Event lookup axes: every hub through the final-boss pseudo hub, and every portal number.
 	ADV_RULES_HUB_LOOKUP_COUNT = LOAD_ADV_HUB_COUNT + 1,
-	ADV_RULES_PORTAL_LOOKUP_COUNT = ADV_RULES_HUB_PORTAL_COUNT + 2,
+	ADV_RULES_PORTAL_LOOKUP_COUNT = ADV_RULES_RELIC_ONLY_TURBO + 1,
 };
 
 // Hubs use the retail hub ID, which is the hub's level ID counted from Gem Stone
@@ -151,9 +152,6 @@ struct AdventureEvent
 	uint8_t kind;
 	int8_t hub;
 	int8_t portal;
-	// The physical pad's retail number (warppad#NN) for race, arena and cup portals, else -1. It stays
-	// fixed when the destination changes.
-	int8_t pad;
 	// The level the portal plays, or -1. Custom tracks have runtime IDs; files name them by identity.
 	int16_t level;
 	uint8_t positionCount;
@@ -172,8 +170,6 @@ struct AdventureRules
 	struct AdventureRequirement hubAccess[LOAD_ADV_HUB_COUNT];
 	// Event index by kind, hub and portal; -1 where no event sits.
 	int8_t lookup[ADV_EVENT_KIND_COUNT][ADV_RULES_HUB_LOOKUP_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
-	// Event index by kind and physical pad number.
-	int8_t padLookup[ADV_EVENT_KIND_COUNT][ADV_RULES_PAD_COUNT];
 };
 
 // Inputs retail owns outside this module: the four hubs' race tracks in hub and portal
@@ -197,8 +193,8 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 void AdventureRules_Clear(struct AdventureRules *rules);
 
 // Appends a copy of the event; its index, or -1 when the set is full, a field is out of
-// range, the destination does not suit the kind, the portal already hosts an event of that
-// kind, or the pad hosts something it cannot share.
+// range, the game has no such portal, the destination does not suit the kind, the portal
+// already hosts an event of that kind, or hosts something it cannot share.
 int AdventureRules_AddEvent(struct AdventureRules *rules, const struct AdventureEvent *event);
 
 void AdventureRules_RecountPositions(struct AdventureRules *rules);
@@ -223,8 +219,17 @@ int AdventureRules_FindEvent(const struct AdventureRules *rules, int kind, int h
 // so clauses run from prerequisites to the unlock itself. False when there is none.
 bool AdventureRules_UnlockClause(const struct AdventureRequirement *requirement, struct AdventureClause *unlock);
 
-// Returns the event of a kind at the physical pad with this retail number, or -1.
-int AdventureRules_FindEventByPad(const struct AdventureRules *rules, int kind, int pad);
+// Whether the game has a portal where an event of this kind can stand.
+bool AdventureRules_PortalExists(int kind, int hub, int portal);
+
+// Where the game's own pads stand: the hub and portal of the pad numbered by index, or a hub
+// of -1 for a level that is no pad. A pad keeps its place when it is made to play another track.
+struct AdventureRetailPad
+{
+	int8_t hub;
+	int8_t portal;
+};
+void AdventureRules_InitPads(struct AdventureRetailPad pads[ADV_RULES_PAD_COUNT], const struct AdventureRetailSource *source);
 
 // Requirement to enter a hub; NULL for a hub that cannot be entered.
 struct AdventureRequirement *AdventureRules_HubAccess(struct AdventureRules *rules, int hub);

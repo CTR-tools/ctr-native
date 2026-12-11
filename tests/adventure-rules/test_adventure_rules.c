@@ -162,27 +162,48 @@ int main(void)
 	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(!check.finaleReachable, "without the first hub's key the later hubs and Oxide stay closed");
 
-	CTR_TEST_SECTION("Physical pads");
+	CTR_TEST_SECTION("Pads and portals");
 	AdventureRules_InitRetail(&rules, &source);
-	int slidePad = AdventureRules_FindEventByPad(&rules, ADV_EVENT_RELIC_RACE, SLIDE_COLISEUM);
-	CTR_TEST_CHECK(slidePad >= 0 && rules.events[slidePad].hub == ADV_HUB_GEM_STONE_VALLEY, "a relic-only pad resolves to its Gem Stone Valley event");
-	CTR_TEST_CHECK_EQ(AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, SLIDE_COLISEUM), -1, "a relic-only pad has no trophy race");
-	CTR_TEST_CHECK_EQ(AdventureRules_FindEventByPad(&rules, ADV_EVENT_CTR_CHALLENGE, -1), -1, "a pad outside the table has no event");
-	int pad = AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, CRASH_COVE);
-	rules.events[pad].level = ROO_TUBES;
-	CTR_TEST_CHECK_EQ(AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, CRASH_COVE), pad, "changing the destination keeps the pad's event");
-	CTR_TEST_CHECK_EQ(AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, ROO_TUBES) == pad, 0, "the new destination does not take over another pad's event");
+	struct AdventureRetailPad pads[ADV_RULES_PAD_COUNT];
+	AdventureRules_InitPads(pads, &source);
+	CTR_TEST_CHECK(pads[SLIDE_COLISEUM].hub == ADV_HUB_GEM_STONE_VALLEY && pads[SLIDE_COLISEUM].portal == ADV_RULES_RELIC_ONLY_SLIDE,
+	               "a relic-only pad is a Gem Stone Valley portal");
+	CTR_TEST_CHECK(pads[CRASH_COVE].hub == ADV_HUB_N_SANITY_BEACH && pads[CRASH_COVE].portal == 0, "a race pad is its hub's portal");
+	CTR_TEST_CHECK(pads[SKULL_ROCK].portal == ADV_RULES_ARENA_PORTAL && pads[ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + 2].portal == 2,
+	               "so are the arenas and the cups");
+	CTR_TEST_CHECK_EQ(pads[GEM_STONE_VALLEY].hub, -1, "a level that is no pad has no portal");
+	bool portalsAreUnique = true;
+	for (int a = 0; a < ADV_RULES_PAD_COUNT; a++)
+	{
+		for (int b = a + 1; b < ADV_RULES_PAD_COUNT; b++)
+		{
+			portalsAreUnique &= pads[a].hub < 0 || pads[b].hub < 0 || pads[a].hub != pads[b].hub || pads[a].portal != pads[b].portal;
+		}
+	}
+	CTR_TEST_CHECK(portalsAreUnique, "no two pads share a portal");
+	bool everyPortalExists = true;
+	for (int event = 0; event < rules.eventCount; event++)
+	{
+		everyPortalExists &= AdventureRules_PortalExists(rules.events[event].kind, rules.events[event].hub, rules.events[event].portal);
+	}
+	CTR_TEST_CHECK(everyPortalExists, "every retail event stands at a portal the game has");
+	CTR_TEST_CHECK(!AdventureRules_PortalExists(ADV_EVENT_TROPHY_RACE, ADV_HUB_GEM_STONE_VALLEY, 0) && !AdventureRules_PortalExists(ADV_EVENT_GEM_CUP, ADV_HUB_N_SANITY_BEACH, 0),
+	               "and the game has no others");
+	int crashCove = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0);
+	rules.events[crashCove].level = ROO_TUBES;
+	CTR_TEST_CHECK_EQ(AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0), crashCove, "changing the destination keeps the portal's event");
+	CTR_TEST_CHECK(AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 1) != crashCove,
+	               "the new destination does not take over another portal's event");
 
 	CTR_TEST_SECTION("Removing events");
 	AdventureRules_InitRetail(&rules, &source);
 	int removed = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0);
-	int removedPad = rules.events[removed].pad;
 	int oxideEvent = AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL);
 	int eventsBefore = rules.eventCount;
 	AdventureRules_RemoveEvent(&rules, removed);
-	CTR_TEST_CHECK(rules.eventCount == eventsBefore - 1 && AdventureRules_FindEventByPad(&rules, ADV_EVENT_TROPHY_RACE, removedPad) == -1,
-	               "a removed event is gone from its pad");
-	int challenge = AdventureRules_FindEventByPad(&rules, ADV_EVENT_CTR_CHALLENGE, removedPad);
+	CTR_TEST_CHECK(rules.eventCount == eventsBefore - 1 && AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0) == -1,
+	               "a removed event is gone from its portal");
+	int challenge = AdventureRules_FindEvent(&rules, ADV_EVENT_CTR_CHALLENGE, ADV_HUB_N_SANITY_BEACH, 0);
 	CTR_TEST_CHECK(challenge >= 0 && rules.eventRequirement[challenge].clauseCount == 1 &&
 	               rules.eventRequirement[challenge].clauses[0].counter == ADV_COUNTER_KEYS,
 	               "the clause that asked for it is dropped and the others stay");
@@ -194,23 +215,26 @@ int main(void)
 	CTR_TEST_CHECK_EQ(AdventureRules_HubOfLevel(CITADEL_CITY), ADV_HUB_CITADEL_CITY, "Citadel City is the last hub");
 	CTR_TEST_CHECK_EQ(AdventureRules_HubOfLevel(CRASH_COVE), -1, "a race track is not a hub");
 	CTR_TEST_CHECK_EQ(AdventureRules_HubOfLevel(CITADEL_CITY + 1), -1, "a level past the hubs is not a hub");
-	CTR_TEST_SECTION("What a pad can host");
-	struct AdventureRules pads;
-	AdventureRules_Clear(&pads);
-	struct AdventureEvent race = {.kind = ADV_EVENT_TROPHY_RACE, .hub = ADV_HUB_N_SANITY_BEACH, .portal = 0, .pad = SLIDE_COLISEUM, .level = CRASH_COVE};
-	CTR_TEST_CHECK(AdventureRules_AddEvent(&pads, &race) >= 0, "a trophy race on a relic-only pad");
+	CTR_TEST_SECTION("What a portal can host");
+	struct AdventureRules hosts;
+	AdventureRules_Clear(&hosts);
+	struct AdventureEvent race = {.kind = ADV_EVENT_TROPHY_RACE, .hub = ADV_HUB_GEM_STONE_VALLEY, .portal = ADV_RULES_RELIC_ONLY_SLIDE, .level = CRASH_COVE};
+	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &race) >= 0, "a trophy race on a relic-only portal");
 	struct AdventureEvent other = race;
 	other.kind = ADV_EVENT_RELIC_RACE;
 	other.level = ROO_TUBES;
-	CTR_TEST_CHECK(AdventureRules_AddEvent(&pads, &other) < 0, "a pad's races share one track");
-	struct AdventureEvent cupEvent = {.kind = ADV_EVENT_GEM_CUP, .hub = ADV_HUB_GEM_STONE_VALLEY, .portal = 0, .pad = SLIDE_COLISEUM, .level = -1};
-	CTR_TEST_CHECK(AdventureRules_AddEvent(&pads, &cupEvent) < 0, "and do not share the pad with a cup");
-	cupEvent.pad = TIGER_TEMPLE;
-	CTR_TEST_CHECK(AdventureRules_AddEvent(&pads, &cupEvent) >= 0, "a cup on a race pad");
+	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &other) < 0, "a portal's races share one track");
+	struct AdventureEvent cupEvent = {.kind = ADV_EVENT_GEM_CUP, .hub = ADV_HUB_GEM_STONE_VALLEY, .portal = 0, .level = -1};
+	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &cupEvent) >= 0, "a cup stands at its own portal");
+	cupEvent.portal = ADV_RULES_RELIC_ONLY_SLIDE;
+	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &cupEvent) < 0, "and not where races stand");
+	cupEvent.hub = ADV_HUB_N_SANITY_BEACH;
+	cupEvent.portal = 0;
+	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &cupEvent) < 0, "nor where the game has no cup");
 	other.kind = ADV_EVENT_CTR_CHALLENGE;
-	other.pad = TURBO_TRACK;
+	other.portal = ADV_RULES_RELIC_ONLY_TURBO;
 	other.level = TURBO_TRACK;
-	CTR_TEST_CHECK(AdventureRules_AddEvent(&pads, &other) < 0, "no CTR challenge on a track without letters");
+	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &other) < 0, "no CTR challenge on a track without letters");
 
 	return CtrTest_Summary();
 }

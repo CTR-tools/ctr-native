@@ -5,6 +5,7 @@
 // numTrophiesToOpen per level, and keysNeededByHub.
 
 #include <common.h>
+#include <game/adventure-rules/AdventureProgress.h>
 #include <game/adventure-rules/AdventureRules.h>
 
 struct RetailFixture
@@ -58,6 +59,21 @@ static void RetailFixture_Init(struct RetailFixture *f)
 	                    [ADV_HUB_CITADEL_CITY] = NITRO_COURT},
 	    .relicOnlyLevels = {SLIDE_COLISEUM, TURBO_TRACK},
 	};
+}
+
+// The event of a kind at the pad the game numbers so, found as the session finds it.
+static inline int RetailFixture_FindEventByPad(const struct RetailFixture *f, const struct AdventureRules *rules, int kind, int pad)
+{
+	struct AdventureRetailPad pads[ADV_RULES_PAD_COUNT];
+	AdventureRules_InitPads(pads, &f->source);
+	return pad >= 0 && pad < ADV_RULES_PAD_COUNT && pads[pad].hub >= 0 ? AdventureRules_FindEvent(rules, kind, pads[pad].hub, pads[pad].portal) : -1;
+}
+
+static inline int RetailFixture_PadUnlockEvent(const struct RetailFixture *f, const struct AdventureProgress *progress, const struct AdventureRules *rules, int pad)
+{
+	struct AdventureRetailPad pads[ADV_RULES_PAD_COUNT];
+	AdventureRules_InitPads(pads, &f->source);
+	return AdventureProgress_PortalUnlockEvent(progress, rules, pads[pad].hub, pads[pad].portal);
 }
 
 #endif

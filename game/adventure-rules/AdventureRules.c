@@ -10,7 +10,6 @@ void AdventureRules_Clear(struct AdventureRules *rules)
 {
 	memset(rules, 0, sizeof(*rules));
 	memset(rules->lookup, -1, sizeof(rules->lookup));
-	memset(rules->padLookup, -1, sizeof(rules->padLookup));
 	AdventureRules_PlaceDoors(rules);
 }
 
@@ -35,19 +34,9 @@ static struct AdventureEvent *AdventureRules_Add(struct AdventureRules *rules, i
 	event->kind = (uint8_t)kind;
 	event->hub = (int8_t)hub;
 	event->portal = (int8_t)portal;
-	event->pad = -1;
 	event->level = (int16_t)level;
 	rules->lookup[kind][hub][portal] = (int8_t)index;
 	return event;
-}
-
-static void AdventureRules_BindPad(struct AdventureRules *rules, struct AdventureEvent *event, int pad)
-{
-	if (event != NULL)
-	{
-		event->pad = (int8_t)pad;
-		rules->padLookup[event->kind][pad] = (int8_t)(event - rules->events);
-	}
 }
 
 static void AdventureRules_SetSingle(struct AdventureEvent *event, int rewardKind, int color)
@@ -162,7 +151,7 @@ static void AdventureRules_InitRetailRequirements(struct AdventureRules *rules, 
 
 	// Slide Coliseum asks for relics and Turbo Track for every gem.
 	AdventureRules_AddClause(AdventureRules_EventRequirement(rules, ADV_EVENT_RELIC_RACE, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_RELIC_ONLY_SLIDE), ADV_COUNTER_RELICS, 0,
-	                         source->trophiesToOpenByLevel[source->relicOnlyLevels[ADV_RULES_RELIC_ONLY_SLIDE]]);
+	                         source->trophiesToOpenByLevel[source->relicOnlyLevels[0]]);
 	AdventureRules_AddClause(AdventureRules_EventRequirement(rules, ADV_EVENT_RELIC_RACE, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_RELIC_ONLY_TURBO), ADV_COUNTER_GEMS, 0,
 	                         ADV_REWARD_GEM_COUNT);
 
@@ -198,18 +187,14 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 		AdventureRules_SetSingle(trophy, ADV_REWARD_KIND_TROPHY, 0);
 		AdventureRules_SetSingle(token, ADV_REWARD_KIND_TOKEN, source->tokenColorByLevel[level]);
 		AdventureRules_InitRetailRelic(relic);
-		// Retail numbers each pad after the track it plays.
-		AdventureRules_BindPad(rules, trophy, level);
-		AdventureRules_BindPad(rules, token, level);
-		AdventureRules_BindPad(rules, relic, level);
 	}
 
-	// Relic-only portals sit outside the four hubs; the portal index continues after them.
+	// The relic-only portals sit at Gem Stone Valley, after Oxide's garage.
 	for (int i = 0; i < ADV_REWARD_RELIC_TRACK_COUNT - ADV_REWARD_RACE_TRACK_COUNT; i++)
 	{
-		struct AdventureEvent *relic = AdventureRules_Add(rules, ADV_EVENT_RELIC_RACE, ADV_HUB_GEM_STONE_VALLEY, i, source->relicOnlyLevels[i]);
+		struct AdventureEvent *relic =
+		    AdventureRules_Add(rules, ADV_EVENT_RELIC_RACE, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_RELIC_ONLY_SLIDE + i, source->relicOnlyLevels[i]);
 		AdventureRules_InitRetailRelic(relic);
-		AdventureRules_BindPad(rules, relic, source->relicOnlyLevels[i]);
 	}
 
 	// Each hub's boss grants its key; the arena grants the purple (fifth color) token.
@@ -218,13 +203,11 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 		AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL, -1), ADV_REWARD_KIND_KEY, 0);
 		struct AdventureEvent *arena = AdventureRules_Add(rules, ADV_EVENT_CRYSTAL_ARENA, hub, ADV_RULES_ARENA_PORTAL, source->arenaLevels[hub]);
 		AdventureRules_SetSingle(arena, ADV_REWARD_KIND_TOKEN, ADV_RULES_TOKEN_COLOR_COUNT - 1);
-		AdventureRules_BindPad(rules, arena, source->arenaLevels[hub]);
 	}
 	for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
 	{
 		struct AdventureEvent *gemCup = AdventureRules_Add(rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup, -1);
 		AdventureRules_SetSingle(gemCup, ADV_REWARD_KIND_GEM, 0);
-		AdventureRules_BindPad(rules, gemCup, ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + cup);
 	}
 	// Oxide's first race sits at Gem Stone Valley; the final challenge follows it.
 	AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL, -1), ADV_REWARD_KIND_FINALE, 0);
@@ -269,15 +252,10 @@ void AdventureRules_RemoveEvent(struct AdventureRules *rules, int event)
 	memset(&rules->eventRequirement[last], 0, sizeof(rules->eventRequirement[0]));
 
 	memset(rules->lookup, -1, sizeof(rules->lookup));
-	memset(rules->padLookup, -1, sizeof(rules->padLookup));
 	for (int i = 0; i < rules->eventCount; i++)
 	{
 		const struct AdventureEvent *entry = &rules->events[i];
 		rules->lookup[entry->kind][entry->hub][entry->portal] = (int8_t)i;
-		if (entry->pad >= 0)
-		{
-			rules->padLookup[entry->kind][entry->pad] = (int8_t)i;
-		}
 		AdventureRules_ForgetEvent(&rules->eventRequirement[i], event);
 	}
 	for (int door = 0; door < ADV_RULES_DOOR_COUNT; door++)
@@ -317,15 +295,6 @@ bool AdventureRules_UnlockClause(const struct AdventureRequirement *requirement,
 		}
 	}
 	return false;
-}
-
-int AdventureRules_FindEventByPad(const struct AdventureRules *rules, int kind, int pad)
-{
-	if (kind < 0 || kind >= ADV_EVENT_KIND_COUNT || pad < 0 || pad >= ADV_RULES_PAD_COUNT)
-	{
-		return -1;
-	}
-	return rules->padLookup[kind][pad];
 }
 
 struct AdventureRequirement *AdventureRules_HubAccess(struct AdventureRules *rules, int hub)
@@ -382,18 +351,13 @@ static bool AdventureRules_IsRaceKind(int kind)
 	return kind == ADV_EVENT_TROPHY_RACE || kind == ADV_EVENT_CTR_CHALLENGE || kind == ADV_EVENT_RELIC_RACE;
 }
 
-// A pad hosts either races on one track, a crystal arena or a gem cup.
-static bool AdventureRules_PadAccepts(const struct AdventureRules *rules, const struct AdventureEvent *event)
+// A portal hosts either races on one track, a crystal arena or a gem cup.
+static bool AdventureRules_PortalAccepts(const struct AdventureRules *rules, const struct AdventureEvent *event)
 {
 	for (int kind = 0; kind < ADV_EVENT_KIND_COUNT; kind++)
 	{
-		int other = AdventureRules_FindEventByPad(rules, kind, event->pad);
-		if (other < 0)
-		{
-			continue;
-		}
-		if (kind == event->kind || !AdventureRules_IsRaceKind(kind) || !AdventureRules_IsRaceKind(event->kind) ||
-		    rules->events[other].level != event->level)
+		int other = AdventureRules_FindEvent(rules, kind, event->hub, event->portal);
+		if (other >= 0 && (!AdventureRules_IsRaceKind(kind) || !AdventureRules_IsRaceKind(event->kind) || rules->events[other].level != event->level))
 		{
 			return false;
 		}
@@ -401,22 +365,58 @@ static bool AdventureRules_PadAccepts(const struct AdventureRules *rules, const 
 	return true;
 }
 
+bool AdventureRules_PortalExists(int kind, int hub, int portal)
+{
+	const bool racePortalHub = hub >= ADV_HUB_N_SANITY_BEACH && hub <= ADV_HUB_CITADEL_CITY;
+	switch (kind)
+	{
+	case ADV_EVENT_TROPHY_RACE:
+	case ADV_EVENT_CTR_CHALLENGE:
+	case ADV_EVENT_RELIC_RACE:
+		return (racePortalHub && portal >= 0 && portal < ADV_RULES_HUB_PORTAL_COUNT) ||
+		       (hub == ADV_HUB_GEM_STONE_VALLEY && (portal == ADV_RULES_RELIC_ONLY_SLIDE || portal == ADV_RULES_RELIC_ONLY_TURBO));
+	case ADV_EVENT_BOSS: return hub >= 0 && hub < LOAD_ADV_HUB_COUNT && portal == ADV_RULES_OXIDE_PORTAL;
+	case ADV_EVENT_CRYSTAL_ARENA: return racePortalHub && portal == ADV_RULES_ARENA_PORTAL;
+	case ADV_EVENT_GEM_CUP: return hub == ADV_HUB_GEM_STONE_VALLEY && portal >= 0 && portal < ADV_REWARD_GEM_COUNT;
+	case ADV_EVENT_FINAL_BOSS: return hub == ADV_HUB_FINAL && portal == 0;
+	default: return false;
+	}
+}
+
 int AdventureRules_AddEvent(struct AdventureRules *rules, const struct AdventureEvent *event)
 {
-	if (event->kind >= ADV_EVENT_KIND_COUNT || event->hub < 0 || event->hub >= ADV_RULES_HUB_LOOKUP_COUNT || event->portal < 0 ||
-	    event->portal >= ADV_RULES_PORTAL_LOOKUP_COUNT || event->pad < -1 || event->pad >= ADV_RULES_PAD_COUNT ||
+	if (event->kind >= ADV_EVENT_KIND_COUNT || !AdventureRules_PortalExists(event->kind, event->hub, event->portal) ||
 	    event->positionCount > ADV_RULES_MAX_POSITIONS || rules->eventCount >= ADV_RULES_MAX_EVENTS || !AdventureRules_DestinationFits(event) ||
-	    AdventureRules_FindEvent(rules, event->kind, event->hub, event->portal) >= 0 ||
-	    (event->pad >= 0 && !AdventureRules_PadAccepts(rules, event)))
+	    AdventureRules_FindEvent(rules, event->kind, event->hub, event->portal) >= 0 || !AdventureRules_PortalAccepts(rules, event))
 	{
 		return -1;
 	}
 	struct AdventureEvent *added = AdventureRules_Add(rules, event->kind, event->hub, event->portal, event->level);
 	added->positionCount = event->positionCount;
 	memcpy(added->positions, event->positions, sizeof(added->positions));
-	if (event->pad >= 0)
-	{
-		AdventureRules_BindPad(rules, added, event->pad);
-	}
 	return (int)(added - rules->events);
+}
+
+void AdventureRules_InitPads(struct AdventureRetailPad pads[ADV_RULES_PAD_COUNT], const struct AdventureRetailSource *source)
+{
+	for (int pad = 0; pad < ADV_RULES_PAD_COUNT; pad++)
+	{
+		pads[pad] = (struct AdventureRetailPad){.hub = -1};
+	}
+	for (int slot = 0; slot < ADV_REWARD_RACE_TRACK_COUNT; slot++)
+	{
+		pads[source->hubTrackIDs[slot]] = (struct AdventureRetailPad){ADV_HUB_N_SANITY_BEACH + slot / ADV_RULES_HUB_PORTAL_COUNT, slot % ADV_RULES_HUB_PORTAL_COUNT};
+	}
+	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
+	{
+		pads[source->arenaLevels[hub]] = (struct AdventureRetailPad){hub, ADV_RULES_ARENA_PORTAL};
+	}
+	for (int i = 0; i < ADV_REWARD_RELIC_TRACK_COUNT - ADV_REWARD_RACE_TRACK_COUNT; i++)
+	{
+		pads[source->relicOnlyLevels[i]] = (struct AdventureRetailPad){ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_RELIC_ONLY_SLIDE + i};
+	}
+	for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
+	{
+		pads[ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + cup] = (struct AdventureRetailPad){ADV_HUB_GEM_STONE_VALLEY, cup};
+	}
 }

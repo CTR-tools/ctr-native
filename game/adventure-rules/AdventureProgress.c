@@ -112,14 +112,14 @@ const struct AdventureRewardTotals *AdventureProgress_Totals(const struct Advent
 	return &progress->totals;
 }
 
-int AdventureProgress_PadUnlockEvent(const struct AdventureProgress *progress, const struct AdventureRules *rules, int pad)
+int AdventureProgress_PortalUnlockEvent(const struct AdventureProgress *progress, const struct AdventureRules *rules, int hub, int portal)
 {
-	// A pad offers its trophy race first, then the token and relic races that follow it.
+	// A portal offers its trophy race first, then the token and relic races that follow it.
 	static const int padKinds[] = {ADV_EVENT_TROPHY_RACE, ADV_EVENT_CTR_CHALLENGE, ADV_EVENT_RELIC_RACE, ADV_EVENT_CRYSTAL_ARENA, ADV_EVENT_GEM_CUP};
 	int last = -1;
 	for (size_t i = 0; i < sizeof(padKinds) / sizeof(padKinds[0]); i++)
 	{
-		int event = AdventureRules_FindEventByPad(rules, padKinds[i], pad);
+		int event = AdventureRules_FindEvent(rules, padKinds[i], hub, portal);
 		if (event < 0)
 		{
 			continue;
