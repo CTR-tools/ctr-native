@@ -237,7 +237,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			member++;
 			if (hubID != 0)
 			{
-				member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + AH_LEVEL_METADATA[trackID].ctrTokenGroupID;
+				member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + AdventureSession_PadTokenColor(trackID);
 				if (AdventureSession_PadWon(ADV_EVENT_CTR_CHALLENGE, trackID))
 					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 				member++;
@@ -254,7 +254,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 				translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + Widescreen_ScaleWidth(AH_PAUSE_ROW_ICON_STEP_X), AH_PAUSE_UI_COORD_SCALE);
 				translation->y = SelectProfile_UI_ConvertY(rowY + AH_PAUSE_ROW_ICON_Y, AH_PAUSE_UI_COORD_SCALE);
 			}
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[AH_LEVEL_METADATA[trackID].name_LNG], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, 0);
+			DecalFont_DrawLine(AH_WarpPad_LevelTitle(AdventureSession_RaceDestination(trackID)), savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, 0);
 			rowY += AH_PAUSE_ROW_STEP_Y;
 		}
 		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[GAME_CHARACTER_METADATA[page->characterID_Boss].name_LNG_long], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y,
@@ -287,9 +287,12 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			s16 crystalRowY = rowY + AH_PAUSE_ROW_STEP_Y;
 			// NOTE(aalhendi): Both draw calls retain this short row coordinate.
 			CTR_PSX_KEEP_VALUE_RELAXED(crystalRowY);
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[AH_LEVEL_METADATA[crystalID].name_LNG], savedPosX + textX, crystalRowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG,
+			int arena = AdventureSession_ArenaEvent(page->hubID);
+			int arenaLevel = arena < 0 ? crystalID : AdventureSession_Rules()->events[arena].level;
+			int arenaColor = arena < 0 ? AH_PAUSE_PURPLE_TOKEN_INDEX : AdventureSession_Rules()->events[arena].positions[0].color;
+			DecalFont_DrawLine(AH_WarpPad_LevelTitle(arenaLevel), savedPosX + textX, crystalRowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG,
 			                   PERIWINKLE);
-			member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + AH_LEVEL_METADATA[crystalID].ctrTokenGroupID;
+			member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + arenaColor;
 			if (AdventureSession_ArenaWon(page->hubID))
 				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 			translation = (Vec3 *)member->inst->matrix.t;
@@ -315,15 +318,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 	}
 	case AH_PAUSE_PAGE_TOKEN_TOTALS:
 	{
-		s16 totals[AH_PAUSE_TOKEN_ICON_COUNT];
-		for (i = 0; i < AH_PAUSE_TOKEN_ICON_COUNT; i++)
-			totals[i] = 0;
-		for (i = 0; i < AH_PAUSE_CTR_TOKEN_TRACK_COUNT; i++)
-			if (AdventureSession_PadWon(ADV_EVENT_CTR_CHALLENGE, i))
-				totals[AH_LEVEL_METADATA[i].ctrTokenGroupID]++;
-		for (i = 0; i < AH_PAUSE_PURPLE_TOKEN_COUNT; i++)
-			if (AdventureSession_ArenaWon(GEM_STONE_VALLEY + ADV_HUB_N_SANITY_BEACH + i))
-				totals[AH_PAUSE_PURPLE_TOKEN_INDEX]++;
+		const int *totals = AdventureSession_Progress()->totals.tokensByColor;
 		for (i = 0; i < AH_PAUSE_TOKEN_ICON_COUNT; i++, member++)
 		{
 			Vec3 *translation;

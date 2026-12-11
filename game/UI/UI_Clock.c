@@ -435,7 +435,8 @@ void UI_DrawRaceClock(s16 labelPosX, s16 labelPosY, u32 flags, struct Driver *dr
 	}
 
 	// The relic just won, or else the one still to win.
-	int grade = (gGT->gameModeEnd & NEW_RELIC) == 0 ? AdventureSession_RelicNext(gGT->levelID) : AdventureSession_RelicBest(gGT->levelID);
+	int grade = (gGT->gameModeEnd & NEW_RELIC) == 0 ? AdventureSession_RelicNext(AdventureSession_PadOfLevel(gGT->levelID))
+	                                              : AdventureSession_RelicBest(AdventureSession_PadOfLevel(gGT->levelID));
 	if (grade < ADV_RELIC_SAPPHIRE)
 	{
 		grade = ADV_RELIC_SAPPHIRE;

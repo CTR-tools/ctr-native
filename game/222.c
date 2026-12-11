@@ -663,14 +663,14 @@ race_won:
 
 	// A normal Adventure win awards the first-time trophy and, when all three
 	// letters were collected between them, the track's CTR token.
-	if (AdventureSession_GrantPad(ADV_EVENT_TROPHY_RACE, GAME_TRACKER->levelID, 0))
+	if (AdventureSession_GrantPad(ADV_EVENT_TROPHY_RACE, AdventureSession_PadOfLevel(GAME_TRACKER->levelID), 0))
 	{
 		GAME_TRACKER->podiumRewardID = STATIC_TROPHY;
 	}
 
 	if (MainGameEnd_AllCTRLettersCollected(GAME_TRACKER))
 	{
-		AdventureSession_GrantPad(ADV_EVENT_CTR_CHALLENGE, GAME_TRACKER->levelID, 0);
+		AdventureSession_GrantPad(ADV_EVENT_CTR_CHALLENGE, AdventureSession_PadOfLevel(GAME_TRACKER->levelID), 0);
 	}
 
 	{

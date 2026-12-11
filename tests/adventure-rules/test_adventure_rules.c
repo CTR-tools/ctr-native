@@ -194,5 +194,23 @@ int main(void)
 	CTR_TEST_CHECK_EQ(AdventureRules_HubOfLevel(CITADEL_CITY), ADV_HUB_CITADEL_CITY, "Citadel City is the last hub");
 	CTR_TEST_CHECK_EQ(AdventureRules_HubOfLevel(CRASH_COVE), -1, "a race track is not a hub");
 	CTR_TEST_CHECK_EQ(AdventureRules_HubOfLevel(CITADEL_CITY + 1), -1, "a level past the hubs is not a hub");
+	CTR_TEST_SECTION("What a pad can host");
+	struct AdventureRules pads;
+	AdventureRules_Clear(&pads);
+	struct AdventureEvent race = {.kind = ADV_EVENT_TROPHY_RACE, .hub = ADV_HUB_N_SANITY_BEACH, .portal = 0, .pad = SLIDE_COLISEUM, .level = CRASH_COVE};
+	CTR_TEST_CHECK(AdventureRules_AddEvent(&pads, &race) >= 0, "a trophy race on a relic-only pad");
+	struct AdventureEvent other = race;
+	other.kind = ADV_EVENT_RELIC_RACE;
+	other.level = ROO_TUBES;
+	CTR_TEST_CHECK(AdventureRules_AddEvent(&pads, &other) < 0, "a pad's races share one track");
+	struct AdventureEvent cupEvent = {.kind = ADV_EVENT_GEM_CUP, .hub = ADV_HUB_GEM_STONE_VALLEY, .portal = 0, .pad = SLIDE_COLISEUM, .level = -1};
+	CTR_TEST_CHECK(AdventureRules_AddEvent(&pads, &cupEvent) < 0, "and do not share the pad with a cup");
+	cupEvent.pad = TIGER_TEMPLE;
+	CTR_TEST_CHECK(AdventureRules_AddEvent(&pads, &cupEvent) >= 0, "a cup on a race pad");
+	other.kind = ADV_EVENT_CTR_CHALLENGE;
+	other.pad = TURBO_TRACK;
+	other.level = TURBO_TRACK;
+	CTR_TEST_CHECK(AdventureRules_AddEvent(&pads, &other) < 0, "no CTR challenge on a track without letters");
+
 	return CtrTest_Summary();
 }

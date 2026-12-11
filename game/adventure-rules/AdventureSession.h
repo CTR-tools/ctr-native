@@ -18,12 +18,24 @@ bool AdventureSession_RequirementMet(int kind, int hub, int portal);
 // The event of a kind at the physical pad with this retail number, or -1.
 int AdventureSession_PadEvent(int kind, int pad);
 
-// The track a race pad plays: its trophy race's or, for a relic-only pad, its relic
-// race's destination. Unknown pads play the track of their own number.
+// The track a pad plays: that of its races or crystal arena. Other pads play the track of
+// their own number.
 int AdventureSession_RaceDestination(int pad);
 
-// The boss event of a hub level; -1 for another level.
+// The player goes through a pad: returns the track to load and remembers the pad.
+int AdventureSession_EnterPad(int pad);
+
+// The pad that a race on `level` was entered from, which holds its rewards. Retail numbers
+// every pad after its track; a custom pad may play another one.
+int AdventureSession_PadOfLevel(int level);
+
+// The color of the token a pad's CTR challenge or crystal arena awards; the first color
+// when it awards none.
+int AdventureSession_PadTokenColor(int pad);
+
+// The boss and crystal arena events of a hub level; -1 for another level.
 int AdventureSession_BossEvent(int hubLevel);
+int AdventureSession_ArenaEvent(int hubLevel);
 
 // Whether the event's own requirement holds, and whether it has been won (its first
 // reward position collected); both false for event -1.
@@ -37,6 +49,8 @@ struct AdventureUnlockProgress
 	int counter;
 	int owned;
 	int needed;
+	// The token color asked for, when the counter is a color's tokens.
+	int color;
 };
 
 bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *result);
@@ -84,5 +98,9 @@ bool AdventureSession_IsCustom(void);
 // Fills the record of the active custom adventure.
 void AdventureSession_ExportCustom(struct AdventureSaveRecord *record);
 void AdventureSession_EndCustom(void);
+
+// The adventure state that lives outside the game's memory, for quick states.
+void *AdventureSession_State(void);
+int AdventureSession_StateSize(void);
 
 #endif

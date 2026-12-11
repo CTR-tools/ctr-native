@@ -197,7 +197,8 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 void AdventureRules_Clear(struct AdventureRules *rules);
 
 // Appends a copy of the event; its index, or -1 when the set is full, a field is out of
-// range, or the portal or pad already hosts an event of that kind.
+// range, the destination does not suit the kind, the portal already hosts an event of that
+// kind, or the pad hosts something it cannot share.
 int AdventureRules_AddEvent(struct AdventureRules *rules, const struct AdventureEvent *event);
 
 void AdventureRules_RecountPositions(struct AdventureRules *rules);

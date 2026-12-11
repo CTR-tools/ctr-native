@@ -368,13 +368,46 @@ int AdventureRules_HubOfLevel(int level)
 	return hub >= 0 && hub < LOAD_ADV_HUB_COUNT ? hub : -1;
 }
 
+// Crystal arenas play a retail arena, whose time limit is the game's; races never play one,
+// and CTR challenges need a track with letters, which the relic-only ones lack.
+static bool AdventureRules_DestinationFits(const struct AdventureEvent *event)
+{
+	bool arena = event->level >= NITRO_COURT && event->level <= LAB_BASEMENT;
+	bool lettersMissing = event->level == SLIDE_COLISEUM || event->level == TURBO_TRACK;
+	return (event->kind == ADV_EVENT_CRYSTAL_ARENA) == arena && !(event->kind == ADV_EVENT_CTR_CHALLENGE && lettersMissing);
+}
+
+static bool AdventureRules_IsRaceKind(int kind)
+{
+	return kind == ADV_EVENT_TROPHY_RACE || kind == ADV_EVENT_CTR_CHALLENGE || kind == ADV_EVENT_RELIC_RACE;
+}
+
+// A pad hosts either races on one track, a crystal arena or a gem cup.
+static bool AdventureRules_PadAccepts(const struct AdventureRules *rules, const struct AdventureEvent *event)
+{
+	for (int kind = 0; kind < ADV_EVENT_KIND_COUNT; kind++)
+	{
+		int other = AdventureRules_FindEventByPad(rules, kind, event->pad);
+		if (other < 0)
+		{
+			continue;
+		}
+		if (kind == event->kind || !AdventureRules_IsRaceKind(kind) || !AdventureRules_IsRaceKind(event->kind) ||
+		    rules->events[other].level != event->level)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 int AdventureRules_AddEvent(struct AdventureRules *rules, const struct AdventureEvent *event)
 {
 	if (event->kind >= ADV_EVENT_KIND_COUNT || event->hub < 0 || event->hub >= ADV_RULES_HUB_LOOKUP_COUNT || event->portal < 0 ||
 	    event->portal >= ADV_RULES_PORTAL_LOOKUP_COUNT || event->pad < -1 || event->pad >= ADV_RULES_PAD_COUNT ||
-	    event->positionCount > ADV_RULES_MAX_POSITIONS || rules->eventCount >= ADV_RULES_MAX_EVENTS ||
+	    event->positionCount > ADV_RULES_MAX_POSITIONS || rules->eventCount >= ADV_RULES_MAX_EVENTS || !AdventureRules_DestinationFits(event) ||
 	    AdventureRules_FindEvent(rules, event->kind, event->hub, event->portal) >= 0 ||
-	    (event->pad >= 0 && AdventureRules_FindEventByPad(rules, event->kind, event->pad) >= 0))
+	    (event->pad >= 0 && !AdventureRules_PadAccepts(rules, event)))
 	{
 		return -1;
 	}

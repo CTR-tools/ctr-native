@@ -111,7 +111,7 @@ void RR_EndEvent_UnlockAward(void)
 
 		if (tier >= RR_SAPPHIRE_RELIC_INDEX)
 		{
-			if (AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, gGT->levelID, ADV_RELIC_SAPPHIRE))
+			if (AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, AdventureSession_PadOfLevel(gGT->levelID), ADV_RELIC_SAPPHIRE))
 			{
 				gGT->podiumRewardID = STATIC_RELIC;
 				gGT->gameModeEnd |= NEW_RELIC;
@@ -130,7 +130,7 @@ void RR_EndEvent_UnlockAward(void)
 		gGT = GAME_TRACKER;
 		if (tier >= RR_GOLD_RELIC_INDEX)
 		{
-			if (AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, gGT->levelID, ADV_RELIC_GOLD))
+			if (AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, AdventureSession_PadOfLevel(gGT->levelID), ADV_RELIC_GOLD))
 			{
 				gGT->podiumRewardID = STATIC_RELIC;
 				gGT->gameModeEnd |= NEW_RELIC;
@@ -150,7 +150,7 @@ void RR_EndEvent_UnlockAward(void)
 		gGT = GAME_TRACKER;
 		if (tier >= RR_PLATINUM_RELIC_INDEX)
 		{
-			if (AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, gGT->levelID, ADV_RELIC_PLATINUM))
+			if (AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, AdventureSession_PadOfLevel(gGT->levelID), ADV_RELIC_PLATINUM))
 			{
 				gGT->podiumRewardID = STATIC_RELIC;
 				gGT->gameModeEnd |= NEW_RELIC;

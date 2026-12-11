@@ -192,8 +192,7 @@ struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudS
 		// token
 		else if (createdModelID == STATIC_TOKEN)
 		{
-			// get AdvCup ID from level metadata
-			int advCupID = data.metaDataLEV[gGT->levelID].ctrTokenGroupID;
+			int advCupID = AdventureSession_PadTokenColor(AdventureSession_PadOfLevel(gGT->levelID));
 
 			s16 *cupColor = &data.AdvCups[advCupID].color[0];
 
@@ -453,7 +452,7 @@ void UI_INSTANCE_InitAll(void)
 		}
 		else
 		{
-			relicType = AdventureSession_RelicNext(gGT->levelID);
+			relicType = AdventureSession_RelicNext(AdventureSession_PadOfLevel(gGT->levelID));
 		}
 
 		// get relic time on this track, for this relic type (sapphire, gold, platinum)

@@ -42,6 +42,7 @@ int main(void)
 	AdventureRules_RemoveEvent(&edited, relic);
 	int trophy = AdventureRules_FindEventByPad(&edited, ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE);
 	edited.events[trophy].level = ROO_TUBES;
+	edited.events[AdventureRules_FindEventByPad(&edited, ADV_EVENT_CTR_CHALLENGE, TIGER_TEMPLE)].level = ROO_TUBES;
 	edited.hubAccess[ADV_HUB_GLACIER_PARK].clauses[0].amount = 3;
 	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
 	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
@@ -60,7 +61,11 @@ int main(void)
 	int customID = -1;
 	CTR_TEST_CHECK(NativeTrackRegistry_Add(tracks, &metadata, &customID), "a custom track is installed");
 	edited = original;
-	edited.events[AdventureRules_FindEventByPad(&edited, ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE)].level = (int16_t)customID;
+	const int padKinds[] = {ADV_EVENT_TROPHY_RACE, ADV_EVENT_CTR_CHALLENGE, ADV_EVENT_RELIC_RACE};
+	for (int i = 0; i < 3; i++)
+	{
+		edited.events[AdventureRules_FindEventByPad(&edited, padKinds[i], TIGER_TEMPLE)].level = (int16_t)customID;
+	}
 	needed = NativeAdventureRulesToml_Encode(&edited, tracks, s_text, sizeof(s_text));
 	CTR_TEST_CHECK(needed > 0 && NativeAdventureRulesToml_Decode(s_text, needed, tracks, &decoded, &error) &&
 	               memcmp(&edited, &decoded, sizeof(edited)) == 0,
@@ -100,6 +105,12 @@ int main(void)
 	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"boss\"\nhub = \"final\"\nportal = 0\nrewards = [\"token\"]\n", &decoded, &error),
 	               "a token without a color is refused");
 	CTR_TEST_CHECK(!Decode(HEADER TROPHY "enabled = false\n", &decoded, &error), "events cannot be switched off");
+	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"crystal-arena\"\nhub = \"n-sanity-beach\"\nportal = 4\ndestination = \"retail:crash-cove\"\n",
+	                       &decoded, &error),
+	               "a crystal challenge on a race track is refused");
+	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"trophy-race\"\nhub = \"n-sanity-beach\"\nportal = 0\ndestination = \"retail:skull-rock\"\n",
+	                       &decoded, &error),
+	               "and a race on an arena");
 	CTR_TEST_CHECK(!Decode(HEADER TROPHY "[[door]]\ndoor = \"nowhere\"\n", &decoded, &error), "an unknown door is refused");
 	Decode(HEADER TROPHY "extra = 1\n", &decoded, &error);
 	CTR_TEST_CHECK(error.line > 0, "the error names the line of the field");

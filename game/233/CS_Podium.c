@@ -578,7 +578,7 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	case STATIC_RELIC:
 	{
 		static const u32 relicColors[] = {INST_COLOR_SAPPHIRE_RELIC, INST_COLOR_GOLD_RELIC, INST_COLOR_PLATINUM_RELIC};
-		int grade = AdventureSession_RelicBest(GAME_TRACKER->prevLEV);
+		int grade = AdventureSession_RelicBest(AdventureSession_PadOfLevel(GAME_TRACKER->prevLEV));
 
 		inst->colorRGBA = relicColors[grade > ADV_RELIC_SAPPHIRE ? grade : ADV_RELIC_SAPPHIRE];
 		prize->specLightVerticalStart = PODIUM_RELIC_SPEC_LIGHT_VERTICAL_START;

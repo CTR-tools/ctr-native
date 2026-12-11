@@ -248,7 +248,7 @@ void CC_EndEvent_DrawMenu()
 			goto DrawAlreadyAwardedMenu;
 		}
 
-		tokenArena = AdventureSession_PadEvent(ADV_EVENT_CRYSTAL_ARENA, GAME_TRACKER->levelID);
+		tokenArena = AdventureSession_PadEvent(ADV_EVENT_CRYSTAL_ARENA, AdventureSession_PadOfLevel(GAME_TRACKER->levelID));
 		tokenResidueBit = CC_EndEvent_GetRewardOffset(GAME_TRACKER) + ADV_REWARD_FIRST_PURPLE_TOKEN;
 		if (CC_EndEvent_TokenOwned(tokenArena, tokenResidueBit))
 		{

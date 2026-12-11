@@ -203,7 +203,38 @@ int main(void)
 	CTR_TEST_CHECK(AdventureSession_Won(trophy), "a resumed adventure has what it had collected");
 	AdventureSession_EndCustom();
 
-	CTR_TEST_SECTION("Profile slots");
+	CTR_TEST_SECTION("Entered pad");
+	CTR_TEST_CHECK(AdventureSession_EnterPad(TIGER_TEMPLE) == TIGER_TEMPLE && AdventureSession_PadOfLevel(ROO_TUBES) == ROO_TUBES,
+	               "a retail pad is its track");
+	struct AdventureRules swapped;
+	AdventureRules_InitRetail(&swapped, &retail.source);
+	swapped.events[AdventureRules_FindEventByPad(&swapped, ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE)].level = ROO_TUBES;
+	swapped.events[AdventureRules_FindEventByPad(&swapped, ADV_EVENT_TROPHY_RACE, ROO_TUBES)].level = TIGER_TEMPLE;
+	AdventureSession_BeginCustom(&swapped);
+	CTR_TEST_CHECK_EQ(AdventureSession_PadOfLevel(ROO_TUBES), ROO_TUBES, "before entering a pad a level stands for itself");
+	CTR_TEST_CHECK_EQ(AdventureSession_EnterPad(TIGER_TEMPLE), ROO_TUBES, "a swapped pad loads the other track");
+	CTR_TEST_CHECK_EQ(AdventureSession_PadOfLevel(ROO_TUBES), TIGER_TEMPLE, "and the race counts for the pad entered");
+	CTR_TEST_CHECK(AdventureSession_GrantPad(ADV_EVENT_TROPHY_RACE, AdventureSession_PadOfLevel(ROO_TUBES), 0) &&
+	               AdventureSession_PadWon(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE) && !AdventureSession_PadWon(ADV_EVENT_TROPHY_RACE, ROO_TUBES),
+	               "its trophy goes there");
+	CTR_TEST_CHECK_EQ(AdventureSession_PadOfLevel(CRASH_COVE), CRASH_COVE, "another level is not the entered pad's");
+	AdventureSession_EndCustom();
+	CTR_TEST_CHECK_EQ(AdventureSession_PadOfLevel(ROO_TUBES), ROO_TUBES, "ending the adventure forgets the pad");
+
+	CTR_TEST_SECTION("Pads follow their events");
+	struct AdventureRules moved;
+	AdventureRules_InitRetail(&moved, &retail.source);
+	int movedToken = AdventureRules_FindEventByPad(&moved, ADV_EVENT_CTR_CHALLENGE, TIGER_TEMPLE);
+	moved.events[movedToken].positions[0].color = 3;
+	AdventureRules_RemoveEvent(&moved, AdventureRules_FindEventByPad(&moved, ADV_EVENT_TROPHY_RACE, ROO_TUBES));
+	AdventureRules_RemoveEvent(&moved, AdventureRules_FindEventByPad(&moved, ADV_EVENT_RELIC_RACE, ROO_TUBES));
+	moved.events[AdventureRules_FindEventByPad(&moved, ADV_EVENT_CTR_CHALLENGE, ROO_TUBES)].level = CRASH_COVE;
+	AdventureSession_BeginCustom(&moved);
+	CTR_TEST_CHECK_EQ(AdventureSession_PadTokenColor(TIGER_TEMPLE), 3, "the token has its reward's color");
+	CTR_TEST_CHECK_EQ(AdventureSession_PadTokenColor(SKULL_ROCK), ADV_RULES_TOKEN_COLOR_COUNT - 1, "an arena's too");
+	CTR_TEST_CHECK_EQ(AdventureSession_RaceDestination(ROO_TUBES), CRASH_COVE, "a pad with only a token race still has its track");
+	AdventureSession_EndCustom();
+
 	AdventureSlots_ResetCard();
 	struct AdventureSaveRecord slotRecord;
 	AdventureSlots_Save(1);

@@ -271,7 +271,7 @@ static bool ReadEvent(struct Decoder *decoder, toml_datum_t table)
 	event.portal = (int8_t)portal;
 	event.pad = (int8_t)pad;
 	return AdventureRules_AddEvent(decoder->rules, &event) >= 0 ||
-	       Fail(decoder, &table, "too many events, or this portal or pad already hosts a %s", s_kindNames[kind]);
+	       Fail(decoder, &table, "too many events, a destination unfit for a %s, or its portal or pad is already taken", s_kindNames[kind]);
 }
 
 // Requirements name events, so they are read once every event exists, in file order.

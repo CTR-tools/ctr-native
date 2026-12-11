@@ -62,7 +62,19 @@ static struct
 	bool active;
 	struct AdventureRules rules;
 	struct AdventureProgress progress;
+	bool padEntered;
+	int enteredPad;
 } s_custom;
+
+void *AdventureSession_State(void)
+{
+	return &s_custom;
+}
+
+int AdventureSession_StateSize(void)
+{
+	return (int)sizeof(s_custom);
+}
 
 bool AdventureSession_IsCustom(void)
 {
@@ -125,16 +137,47 @@ int AdventureSession_PadEvent(int kind, int pad)
 
 int AdventureSession_RaceDestination(int pad)
 {
-	int event = AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, pad);
-	if (event < 0)
+	static const int kinds[] = {ADV_EVENT_TROPHY_RACE, ADV_EVENT_CTR_CHALLENGE, ADV_EVENT_RELIC_RACE, ADV_EVENT_CRYSTAL_ARENA};
+	for (int i = 0; i < (int)(sizeof(kinds) / sizeof(kinds[0])); i++)
 	{
-		event = AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, pad);
+		int event = AdventureSession_PadEvent(kinds[i], pad);
+		if (event >= 0)
+		{
+			return AdventureSession_Rules()->events[event].level;
+		}
 	}
+	return pad;
+}
+
+int AdventureSession_PadTokenColor(int pad)
+{
+	int event = AdventureSession_PadEvent(ADV_EVENT_CTR_CHALLENGE, pad);
 	if (event < 0)
 	{
 		event = AdventureSession_PadEvent(ADV_EVENT_CRYSTAL_ARENA, pad);
 	}
-	return event < 0 ? pad : AdventureSession_Rules()->events[event].level;
+	if (event < 0 || AdventureSession_Rules()->events[event].positions[0].kind != ADV_REWARD_KIND_TOKEN)
+	{
+		return 0;
+	}
+	return AdventureSession_Rules()->events[event].positions[0].color;
+}
+
+int AdventureSession_EnterPad(int pad)
+{
+	if (s_custom.active)
+	{
+		s_custom.padEntered = true;
+		s_custom.enteredPad = pad;
+	}
+	return AdventureSession_RaceDestination(pad);
+}
+
+int AdventureSession_PadOfLevel(int level)
+{
+	// A level the entered pad does not play was reached some other way.
+	bool entered = s_custom.active && s_custom.padEntered && AdventureSession_RaceDestination(s_custom.enteredPad) == level;
+	return entered ? s_custom.enteredPad : level;
 }
 
 bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *result)
@@ -150,6 +193,7 @@ bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *re
 	result->counter = clause.counter;
 	result->needed = clause.amount;
 	result->owned = AdventureValidation_ClauseHave(progress, &clause);
+	result->color = clause.counter == ADV_COUNTER_TOKEN_COLOR ? clause.arg : 0;
 	return true;
 }
 
@@ -181,6 +225,7 @@ bool AdventureSession_DoorUnlockProgress(int door, struct AdventureUnlockProgres
 	result->counter = clause.counter;
 	result->needed = clause.amount;
 	result->owned = AdventureValidation_ClauseHave(AdventureSession_Progress(), &clause);
+	result->color = clause.counter == ADV_COUNTER_TOKEN_COLOR ? clause.arg : 0;
 	return true;
 }
 
@@ -242,10 +287,14 @@ bool AdventureSession_PadWon(int kind, int pad)
 	return AdventureSession_Won(AdventureSession_PadEvent(kind, pad));
 }
 
+int AdventureSession_ArenaEvent(int hubLevel)
+{
+	return AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_CRYSTAL_ARENA, AdventureRules_HubOfLevel(hubLevel), ADV_RULES_ARENA_PORTAL);
+}
+
 bool AdventureSession_ArenaWon(int hubLevel)
 {
-	return AdventureSession_Won(AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_CRYSTAL_ARENA, AdventureRules_HubOfLevel(hubLevel),
-	                                                     ADV_RULES_ARENA_PORTAL));
+	return AdventureSession_Won(AdventureSession_ArenaEvent(hubLevel));
 }
 
 bool AdventureSession_GemWon(int cup)

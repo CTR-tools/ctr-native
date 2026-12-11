@@ -1,6 +1,7 @@
 #include "platform/native_checkpoint.h"
 
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <custom-characters/character_resources.h>
 #include <macros.h>
 
@@ -18,7 +19,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            10u
+#define NATIVE_CHECKPOINT_VERSION            11u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  20u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
 #define NATIVE_CHECKPOINT_LNG_STRING_CAP     4096u
@@ -44,6 +45,7 @@ enum NativeCheckpointRegionKind
 	NATIVE_CHECKPOINT_REGION_CRD3 = NATIVE_CHECKPOINT_FOURCC('C', 'R', 'D', '3'),  // credits runtime state
 	NATIVE_CHECKPOINT_REGION_MPAK = NATIVE_CHECKPOINT_FOURCC('M', 'P', 'A', 'K'),  // mempack backing store
 	NATIVE_CHECKPOINT_REGION_CHAR = NATIVE_CHECKPOINT_FOURCC('C', 'H', 'A', 'R'),  // custom character arena
+	NATIVE_CHECKPOINT_REGION_ADVS = NATIVE_CHECKPOINT_FOURCC('A', 'D', 'V', 'S'),  // adventure session
 	NATIVE_CHECKPOINT_REGION_SCRP = NATIVE_CHECKPOINT_FOURCC('S', 'C', 'R', 'P'),  // PS1 scratchpad RAM
 	NATIVE_CHECKPOINT_REGION_PMAP = NATIVE_CHECKPOINT_FOURCC('P', 'M', 'A', 'P'),  // native pointer-map relocation slots
 	NATIVE_CHECKPOINT_REGION_NATS = NATIVE_CHECKPOINT_FOURCC('N', 'A', 'T', 'S'),  // native subsystem state bundle
@@ -105,7 +107,7 @@ struct NativeCheckpointHeader
 	u32 addressRangeCount;
 	u32 codeAnchor;
 	struct NativeCheckpointAddressRange addressRanges[NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP];
-	struct NativeCheckpointRegion regions[15];
+	struct NativeCheckpointRegion regions[16];
 };
 
 global_variable struct NativeCheckpointSlots s_nativeCheckpointSlots;
@@ -224,6 +226,8 @@ internal int NativeCheckpoint_GetRegionSize(u32 kind)
 		return Platform_GetMempackBackingSize();
 	case NATIVE_CHECKPOINT_REGION_CHAR:
 		return Platform_GetCharacterArenaBackingSize();
+	case NATIVE_CHECKPOINT_REGION_ADVS:
+		return AdventureSession_StateSize();
 	case NATIVE_CHECKPOINT_REGION_SCRP:
 		return (int)CTR_SCRATCHPAD_SIZE;
 	case NATIVE_CHECKPOINT_REGION_PMAP:
@@ -277,6 +281,8 @@ internal void *NativeCheckpoint_GetRegionPtr(u32 kind)
 		return Platform_GetMempackBacking();
 	case NATIVE_CHECKPOINT_REGION_CHAR:
 		return Platform_GetCharacterArenaBacking();
+	case NATIVE_CHECKPOINT_REGION_ADVS:
+		return AdventureSession_State();
 	case NATIVE_CHECKPOINT_REGION_SCRP:
 		return CTR_SCRATCHPAD_BASE;
 	}
@@ -2067,7 +2073,7 @@ internal int NativeCheckpoint_InitHeader(struct NativeCheckpointHeader *header)
 	    NATIVE_CHECKPOINT_REGION_RDATA, NATIVE_CHECKPOINT_REGION_DATA, NATIVE_CHECKPOINT_REGION_SDATA, NATIVE_CHECKPOINT_REGION_D230,
 	    NATIVE_CHECKPOINT_REGION_V230,  NATIVE_CHECKPOINT_REGION_D231, NATIVE_CHECKPOINT_REGION_D232,  NATIVE_CHECKPOINT_REGION_D233,
 	    NATIVE_CHECKPOINT_REGION_GAR3,  NATIVE_CHECKPOINT_REGION_CRD3, NATIVE_CHECKPOINT_REGION_MPAK,  NATIVE_CHECKPOINT_REGION_SCRP,
-	    NATIVE_CHECKPOINT_REGION_PMAP,  NATIVE_CHECKPOINT_REGION_NATS,
+	    NATIVE_CHECKPOINT_REGION_PMAP,  NATIVE_CHECKPOINT_REGION_NATS, NATIVE_CHECKPOINT_REGION_ADVS,
 	    NATIVE_CHECKPOINT_REGION_CHAR,
 	};
 
