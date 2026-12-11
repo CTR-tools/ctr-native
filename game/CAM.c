@@ -2101,7 +2101,7 @@ SkipNewCameraEOR:
 						    CTR_MipsAddLo(CTR_MipsAddLo(CAM_MulLo((s32)stackMemPos.x, (s32)stackMemPos.x), CAM_MulLo((s32)stackMemPos.y, (s32)stackMemPos.y)),
 						                  CAM_MulLo((s32)stackMemPos.z, (s32)stackMemPos.z)));
 
-						iVar18 = cDC->trackPathProgress << 0xc;
+						iVar18 = CTR_MipsSll(cDC->trackPathProgress, 12);
 						iVar25 = iVar18 / iVar24;
 						/*
 						if (iVar24 == 0)
