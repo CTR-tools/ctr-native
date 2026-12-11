@@ -10,9 +10,11 @@ enum NativeFolderDialogResult
 };
 
 int NativeFolderDialog_Open(void);
-/* Shares the result/path accessors; only one native import dialog is open. */
+/* Shares the result/path accessors; only one native dialog is open. */
 int NativeFileDialog_OpenPatch(void);
 int NativeFileDialog_OpenImage(void);
+int NativeFileDialog_OpenAdventureRules(void);
+int NativeFileDialog_SaveAdventureRules(void);
 enum NativeFolderDialogResult NativeFolderDialog_Result(void);
 const char *NativeFolderDialog_Path(void);
 

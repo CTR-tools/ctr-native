@@ -1,8 +1,9 @@
 #ifndef NATIVE_ADVENTURE_RULES_STORAGE_H
 #define NATIVE_ADVENTURE_RULES_STORAGE_H
 
-// The rules file of each custom adventure slot. It sits beside the memory card and is named
-// after the slot, so it is written, replaced and deleted with it.
+// Rules files: the one of each custom adventure slot, which sits beside the memory card and
+// is named after the slot, so it is written, replaced and deleted with it, and the copies a
+// player keeps wherever they like.
 
 #include <game/adventure-rules/AdventureRules.h>
 #include <stdint.h>
@@ -25,5 +26,10 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Save(int slot
 enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Load(int slot, uint32_t digest, struct AdventureRules *rules);
 
 void NativeAdventureRulesStorage_Delete(int slot);
+
+// A player's copy, at a UTF-8 path. Export adds ".toml" to a name without an extension and
+// replaces the file only once the new one is complete.
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Export(const char *path, const struct AdventureRules *rules);
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Import(const char *path, struct AdventureRules *rules);
 
 #endif

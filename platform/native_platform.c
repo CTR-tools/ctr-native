@@ -54,7 +54,7 @@ static void SDLCALL NativeFolderDialog_Callback(void *userdata, const char *cons
 	SDL_SetAtomicInt(&s_folderDialogResult, result);
 }
 
-int NativeFolderDialog_Open(void)
+static int NativeFileDialog_Begin(void)
 {
 	if (g_window == NULL)
 	{
@@ -62,6 +62,15 @@ int NativeFolderDialog_Open(void)
 	}
 	s_folderDialogPath[0] = '\0';
 	SDL_SetAtomicInt(&s_folderDialogResult, NATIVE_FOLDER_DIALOG_PENDING);
+	return 1;
+}
+
+int NativeFolderDialog_Open(void)
+{
+	if (!NativeFileDialog_Begin())
+	{
+		return 0;
+	}
 	SDL_ShowOpenFolderDialog(NativeFolderDialog_Callback, NULL, g_window, NULL, false);
 	return 1;
 }
@@ -74,12 +83,10 @@ enum NativeFolderDialogResult NativeFolderDialog_Result(void)
 /* One file at a time, with a single filter. */
 static int NativeFileDialog_Open(const SDL_DialogFileFilter *filter)
 {
-	if (g_window == NULL)
+	if (!NativeFileDialog_Begin())
 	{
 		return 0;
 	}
-	s_folderDialogPath[0] = '\0';
-	SDL_SetAtomicInt(&s_folderDialogResult, NATIVE_FOLDER_DIALOG_PENDING);
 	SDL_ShowOpenFileDialog(NativeFolderDialog_Callback, NULL, g_window, filter, 1, NULL, false);
 	return 1;
 }
@@ -95,6 +102,23 @@ int NativeFileDialog_OpenImage(void)
 {
 	static const SDL_DialogFileFilter filter = {"Image", "png;jpg;jpeg;bmp"};
 	return NativeFileDialog_Open(&filter);
+}
+
+static const SDL_DialogFileFilter s_adventureRulesFilter = {"Adventure configuration", "toml"};
+
+int NativeFileDialog_OpenAdventureRules(void)
+{
+	return NativeFileDialog_Open(&s_adventureRulesFilter);
+}
+
+int NativeFileDialog_SaveAdventureRules(void)
+{
+	if (!NativeFileDialog_Begin())
+	{
+		return 0;
+	}
+	SDL_ShowSaveFileDialog(NativeFolderDialog_Callback, NULL, g_window, &s_adventureRulesFilter, 1, NULL);
+	return 1;
 }
 
 const char *NativeFolderDialog_Path(void)

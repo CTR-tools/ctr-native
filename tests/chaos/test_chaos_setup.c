@@ -1,5 +1,8 @@
 #include <shared/ctr_test.h>
 #include <common.h>
+#include <game/adventure-rules/AdventureRulesFiles.h>
+#include <game/adventure-rules/AdventureSession.h>
+#include <platform/native_folder_dialog.h>
 
 struct sData sdata_static;
 NativeConfig g_config;
@@ -109,6 +112,29 @@ void SubmitName_RestoreName(s16 mode)
 void MM_NewLoad_ReopenCharacterSelect(void)
 {
 	s_racerReturns++;
+}
+
+static enum NativeFolderDialogResult s_dialogResult;
+static int s_loads;
+static int s_saves;
+s32 DecalFont_DrawMultiLine(char *text, s16 x, s16 y, s16 width, s16 font, s16 flags)
+{ (void)text; (void)x; (void)y; (void)width; (void)font; (void)flags; return 0; }
+int NativeFileDialog_OpenAdventureRules(void) { return 1; }
+int NativeFileDialog_SaveAdventureRules(void) { return 1; }
+enum NativeFolderDialogResult NativeFolderDialog_Result(void) { return s_dialogResult; }
+const char *NativeFolderDialog_Path(void) { return "rules.toml"; }
+bool AdventureSession_IsCustom(void) { return s_loads > 0; }
+enum AdventureRulesImport AdventureRulesFiles_Import(const char *path)
+{
+	(void)path;
+	s_loads++;
+	return ADV_RULES_IMPORTED;
+}
+bool AdventureRulesFiles_Export(const char *path)
+{
+	(void)path;
+	s_saves++;
+	return true;
 }
 
 // Exercise the real input callback; drawing doubles record submissions, not pixels.
@@ -1124,9 +1150,26 @@ static void TestAdventureOptionsScreen(void)
 	MM_AdventureOptions_Resume();
 	CTR_TEST_CHECK(sdata->ptrDesiredMenu == menu, "which comes back here");
 
+	for (int row = 4; row <= 5; row++)
+	{
+		menu->rowSelected = (s16)row;
+		s_dialogResult = NATIVE_FOLDER_DIALOG_PENDING;
+		OptionsFrame(0);
+		OptionsFrame(BTN_CROSS);
+		OptionsFrame(BTN_TRIANGLE);
+		s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
+		OptionsFrame(0);
+	}
+	CTR_TEST_CHECK(s_loads == 1 && s_saves == 1, "Load and Save use the file the dialog returns");
+	CTR_TEST_CHECK_EQ(s_racerReturns, 0, "input waits while a dialog is open");
+	s_dialogResult = NATIVE_FOLDER_DIALOG_CANCELLED;
+	OptionsFrame(BTN_CROSS);
+	OptionsFrame(0);
+	CTR_TEST_CHECK_EQ(s_saves, 1, "a cancelled dialog does nothing");
+
 	// Rows still to be built answer nothing.
 	sdata->ptrDesiredMenu = NULL;
-	for (int row = 2; row <= 5; row++)
+	for (int row = 2; row <= 3; row++)
 	{
 		menu->rowSelected = (s16)row;
 		OptionsFrame(0);

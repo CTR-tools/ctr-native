@@ -14,6 +14,7 @@ struct OverlayDATA_232 D232;
 #include <game/adventure-rules/AdventureSave.c>
 #include <game/adventure-rules/AdventureSession.c>
 #include <game/adventure-rules/AdventureSlots.c>
+#include <game/adventure-rules/AdventureRulesFiles.c>
 
 // Stands in for the rules files: one result, and the rules to hand out when it is OK.
 static enum NativeAdventureRulesStorageResult s_storageResult;
@@ -45,6 +46,21 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Load(int slot
 	(void)digest;
 	*rules = s_storedRules;
 	return s_storageResult;
+}
+
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Import(const char *path, struct AdventureRules *rules)
+{
+	(void)path;
+	*rules = s_storedRules;
+	return s_storageResult;
+}
+
+static struct AdventureRules s_exportedRules;
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Export(const char *path, const struct AdventureRules *rules)
+{
+	(void)path;
+	s_exportedRules = *rules;
+	return s_writeFails ? NATIVE_ADVENTURE_RULES_IO_ERROR : NATIVE_ADVENTURE_RULES_OK;
 }
 
 static bool BossGarageOpen(int hubLevel)
@@ -301,6 +317,27 @@ int main(void)
 	CTR_TEST_CHECK_EQ(AdventureSlots_Load(1), ADV_SLOT_LOADED, "a retail slot loads");
 	CTR_TEST_CHECK(AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE) >= 0, "loading a retail slot leaves the retail rules active");
 	CTR_TEST_CHECK_EQ(AdventureSlots_Load(MEMCARD_ADV_PROFILE_COUNT), ADV_SLOT_RULES_UNUSABLE, "a slot out of range is refused");
+
+	CTR_TEST_SECTION("Rules files");
+	AdventureSession_EndCustom();
+	s_writeFails = false;
+	s_storageResult = NATIVE_ADVENTURE_RULES_OK;
+	CTR_TEST_CHECK(AdventureRulesFiles_Export("original") && s_exportedRules.eventCount == AdventureSession_Rules()->eventCount,
+	               "the original campaign can be exported");
+	s_storedRules = s_exportedRules;
+	CTR_TEST_CHECK_EQ(AdventureRulesFiles_Import("original"), ADV_RULES_IMPORTED, "and loaded back");
+	CTR_TEST_CHECK(AdventureSession_IsCustom(), "which makes the new adventure a custom one");
+
+	AdventureSession_EndCustom();
+	s_storageResult = NATIVE_ADVENTURE_RULES_INVALID;
+	CTR_TEST_CHECK_EQ(AdventureRulesFiles_Import("broken"), ADV_RULES_IMPORT_UNREADABLE, "a file that does not decode is refused");
+	s_storageResult = NATIVE_ADVENTURE_RULES_OK;
+	const int boss = AdventureSession_BossEvent(N_SANITY_BEACH);
+	s_storedRules.eventRequirement[boss] = (struct AdventureRequirement){.clauseCount = 1, .clauses = {{.counter = ADV_COUNTER_TROPHIES, .amount = 99}}};
+	CTR_TEST_CHECK_EQ(AdventureRulesFiles_Import("blocked"), ADV_RULES_IMPORT_BLOCKED, "so is one that cannot be completed");
+	CTR_TEST_CHECK(!AdventureSession_IsCustom(), "and neither changes the adventure");
+	s_writeFails = true;
+	CTR_TEST_CHECK(!AdventureRulesFiles_Export("original"), "a failed export is reported");
 
 	return CtrTest_Summary();
 }

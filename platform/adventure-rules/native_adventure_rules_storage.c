@@ -35,27 +35,110 @@ static bool NativeAdventureRulesStorage_Write(FILE *file, const void *context)
 	return fwrite(contents->text, 1, contents->length, file) == contents->length;
 }
 
+// The rules as text, to be freed by the caller. NULL with `result` saying why.
+static char *NativeAdventureRulesStorage_Encode(const struct AdventureRules *rules, size_t *length, enum NativeAdventureRulesStorageResult *result)
+{
+	char *text = malloc(NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE);
+	*result = NATIVE_ADVENTURE_RULES_IO_ERROR;
+	if (text == NULL)
+	{
+		return NULL;
+	}
+	*length = NativeAdventureRulesToml_Encode(rules, NativeTrackLibrary_Current(), text, NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE);
+	if (*length == 0 || *length >= NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE)
+	{
+		*result = NATIVE_ADVENTURE_RULES_INVALID;
+		free(text);
+		return NULL;
+	}
+	*result = NATIVE_ADVENTURE_RULES_OK;
+	return text;
+}
+
+// `name` says whose file it is in the log.
+static bool NativeAdventureRulesStorage_Decode(const char *name, const char *text, size_t length, struct AdventureRules *rules)
+{
+	struct NativeAdventureRulesTomlError error;
+	if (NativeAdventureRulesToml_Decode(text, length, NativeTrackLibrary_Current(), rules, &error))
+	{
+		return true;
+	}
+	SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Adventure rules of %s, line %d: %s", name, error.line, error.message);
+	return false;
+}
+
 enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Save(int slot, const struct AdventureRules *rules, uint32_t *digest)
 {
-	struct NativeAdventureRulesText contents = {.text = malloc(NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE)};
+	enum NativeAdventureRulesStorageResult result;
+	struct NativeAdventureRulesText contents;
+	contents.text = NativeAdventureRulesStorage_Encode(rules, &contents.length, &result);
 	if (contents.text == NULL)
+	{
+		return result;
+	}
+	char path[NATIVE_ADVENTURE_RULES_PATH_SIZE];
+	if (NativeAdventureRulesStorage_Path(path, sizeof(path), slot, 1) && NativeIni_Save(path, NativeAdventureRulesStorage_Write, &contents))
+	{
+		*digest = NativeAdventureRulesToml_Digest(contents.text, contents.length);
+	}
+	else
+	{
+		result = NATIVE_ADVENTURE_RULES_IO_ERROR;
+	}
+	free(contents.text);
+	return result;
+}
+
+static bool NativeAdventureRulesStorage_HasExtension(const char *path)
+{
+	const char *dot = SDL_strrchr(path, '.');
+	return dot != NULL && SDL_strpbrk(dot, "/\\") == NULL;
+}
+
+// SDL's file functions take UTF-8 paths, which the C runtime does not on Windows.
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Export(const char *path, const struct AdventureRules *rules)
+{
+	enum NativeAdventureRulesStorageResult result;
+	size_t length = 0;
+	char *text = NativeAdventureRulesStorage_Encode(rules, &length, &result);
+	if (text == NULL)
+	{
+		return result;
+	}
+	char target[NATIVE_ADVENTURE_RULES_PATH_SIZE];
+	char temporary[NATIVE_ADVENTURE_RULES_PATH_SIZE];
+	int targetLength = snprintf(target, sizeof(target), "%s%s", path, NativeAdventureRulesStorage_HasExtension(path) ? "" : ".toml");
+	int temporaryLength = snprintf(temporary, sizeof(temporary), "%s.tmp", target);
+	result = NATIVE_ADVENTURE_RULES_IO_ERROR;
+	if (targetLength > 0 && temporaryLength > 0 && (size_t)temporaryLength < sizeof(temporary) && SDL_SaveFile(temporary, text, length))
+	{
+		if (SDL_RenamePath(temporary, target))
+		{
+			result = NATIVE_ADVENTURE_RULES_OK;
+		}
+		else
+		{
+			SDL_RemovePath(temporary);
+		}
+	}
+	free(text);
+	return result;
+}
+
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Import(const char *path, struct AdventureRules *rules)
+{
+	size_t length = 0;
+	char *text = SDL_LoadFile(path, &length);
+	if (text == NULL)
 	{
 		return NATIVE_ADVENTURE_RULES_IO_ERROR;
 	}
-	contents.length =
-	    NativeAdventureRulesToml_Encode(rules, NativeTrackLibrary_Current(), contents.text, NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE);
 	enum NativeAdventureRulesStorageResult result = NATIVE_ADVENTURE_RULES_INVALID;
-	if (contents.length > 0 && contents.length < NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE)
+	if (length <= NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE && NativeAdventureRulesStorage_Decode(path, text, length, rules))
 	{
-		char path[NATIVE_ADVENTURE_RULES_PATH_SIZE];
-		result = NATIVE_ADVENTURE_RULES_IO_ERROR;
-		if (NativeAdventureRulesStorage_Path(path, sizeof(path), slot, 1) && NativeIni_Save(path, NativeAdventureRulesStorage_Write, &contents))
-		{
-			*digest = NativeAdventureRulesToml_Digest(contents.text, contents.length);
-			result = NATIVE_ADVENTURE_RULES_OK;
-		}
+		result = NATIVE_ADVENTURE_RULES_OK;
 	}
-	free(contents.text);
+	SDL_free(text);
 	return result;
 }
 
@@ -91,11 +174,10 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Load(int slot
 	{
 		result = NATIVE_ADVENTURE_RULES_CHANGED;
 	}
-	struct NativeAdventureRulesTomlError error;
-	if (result == NATIVE_ADVENTURE_RULES_OK &&
-	    !NativeAdventureRulesToml_Decode(contents.text, contents.length, NativeTrackLibrary_Current(), rules, &error))
+	char name[NATIVE_ADVENTURE_RULES_NAME_SIZE];
+	snprintf(name, sizeof(name), "slot %d", slot + 1);
+	if (result == NATIVE_ADVENTURE_RULES_OK && !NativeAdventureRulesStorage_Decode(name, contents.text, contents.length, rules))
 	{
-		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Adventure rules of slot %d, line %d: %s", slot + 1, error.line, error.message);
 		result = NATIVE_ADVENTURE_RULES_INVALID;
 	}
 	free(contents.text);
