@@ -16,7 +16,7 @@ static bool s_retailProgressReady;
 // The hub and portal of each pad the game has, which no rules change.
 static struct AdventureRetailPad s_pads[ADV_RULES_PAD_COUNT];
 
-static const struct AdventureRules *AdventureSession_RetailRules(void)
+const struct AdventureRules *AdventureSession_RetailRules(void)
 {
 	if (!s_retailRulesReady)
 	{

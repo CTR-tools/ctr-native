@@ -978,6 +978,7 @@ void MM_NewLoad_ReopenCharacterSelect(void);
 // `Resume` comes back to it from Chaos Setup.
 struct RectMenu *MM_AdventureOptions_Enter(void);
 void MM_AdventureOptions_Resume(void);
+struct RectMenu *MM_AdventureRandomize_Enter(void);
 void MM_ChaosConfig_OnEnter(void);
 // Whether the chosen Chaos rules leave something to play with.
 bool MM_ChaosConfig_CanConfirm(void);

@@ -16,6 +16,9 @@ enum
 
 const struct AdventureRules *AdventureSession_Rules(void);
 
+// The original campaign, whichever adventure is active.
+const struct AdventureRules *AdventureSession_RetailRules(void);
+
 // Progress read against AdventureSession_Rules, current with the slot's saved rewards.
 const struct AdventureProgress *AdventureSession_Progress(void);
 

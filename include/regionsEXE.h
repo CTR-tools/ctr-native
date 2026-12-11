@@ -4080,6 +4080,7 @@ struct sData
 	struct NewLoadState newLoad;
 	struct ChaosMenuState chaosMenu;
 	struct RectMenu adventureOptionsMenu;
+	struct RectMenu adventureRandomizeMenu;
 	struct MenuRow chaosPauseRows[CHAOS_PAUSE_ROW_CAPACITY];
 	struct CustomCupRaceState customCupRace;
 

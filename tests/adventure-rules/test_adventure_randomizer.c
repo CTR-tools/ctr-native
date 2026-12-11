@@ -11,9 +11,11 @@
 static struct AdventureRules s_active;
 static int s_begun;
 
-const struct AdventureRules *AdventureSession_Rules(void)
+static struct AdventureRules s_retail;
+
+const struct AdventureRules *AdventureSession_RetailRules(void)
 {
-	return &s_active;
+	return &s_retail;
 }
 
 void AdventureSession_BeginCustom(const struct AdventureRules *rules)
@@ -100,8 +102,13 @@ int main(void)
 	CTR_TEST_CHECK(AdventureValidation_LowerThresholds(&fresh) && memcmp(&fresh, &original, sizeof(fresh)) == 0, "a completable adventure keeps its thresholds");
 
 	CTR_TEST_SECTION("Active adventure");
-	s_active = original;
+	s_retail = original;
+	memset(&s_active, 0, sizeof(s_active));
 	CTR_TEST_CHECK(AdventureRandomizer_Apply(5) && s_begun == 1, "the active adventure becomes the randomized one");
 	CTR_TEST_CHECK(memcmp(&s_active, &original, sizeof(original)) != 0 && AdventureValidation_Playable(&s_active), "which can still be completed");
+	struct AdventureRules clean = s_active;
+	AdventureRules_RemoveEvent(&s_active, 0);
+	AdventureRandomizer_Apply(5);
+	CTR_TEST_CHECK(memcmp(&s_active, &clean, sizeof(clean)) == 0, "the active adventure does not matter, the original campaign is what is shuffled");
 	return CtrTest_Summary();
 }

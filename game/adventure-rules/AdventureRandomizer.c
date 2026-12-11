@@ -103,7 +103,7 @@ void AdventureRandomizer_Destinations(struct AdventureRules *rules, uint32_t see
 
 bool AdventureRandomizer_Apply(uint32_t seed)
 {
-	struct AdventureRules rules = *AdventureSession_Rules();
+	struct AdventureRules rules = *AdventureSession_RetailRules();
 	AdventureRandomizer_Destinations(&rules, seed);
 	if (!AdventureValidation_LowerThresholds(&rules))
 	{

@@ -154,6 +154,7 @@ bool AdventureRulesFiles_Export(const char *path)
 #include <game/230/chaos/MM_ChaosConfig.c>
 #undef MM_AdventureOptions_Resume
 #include <game/230/MM_AdventureOptions.c>
+#include <game/230/MM_AdventureRandomize.c>
 #include <game/MAIN/MainFreeze_Chaos.c>
 
 static const char *s_drawnLabels[FULLSCREEN_MENU_MAX_VISIBLE_ROWS];
@@ -1140,6 +1141,40 @@ static void OptionsFrame(int tapped)
 	sdata->adventureOptionsMenu.funcPtr(&sdata->adventureOptionsMenu);
 }
 
+static void RandomizeFrame(int tapped)
+{
+	sdata->frameCounter++;
+	s_drawnRows = 0;
+	sdata->gGamepads->gamepad[0].buttonsTapped = tapped;
+	sdata->gGamepads->gamepad[0].buttonsHeldCurrFrame = 0;
+	sdata->AnyPlayerHold = 0;
+	sdata->adventureRandomizeMenu.funcPtr(&sdata->adventureRandomizeMenu);
+}
+
+static void TestRandomizeScreen(void)
+{
+	struct RectMenu *menu = MM_AdventureRandomize_Enter();
+	menu->rowSelected = ADV_RANDOMIZE_APPLY;
+	s_randomizeResult = true;
+	RandomizeFrame(BTN_CROSS);
+	CTR_TEST_CHECK(s_randomizes == 1 && s_randomizeNotice == LNG_EXPANDED_ADVENTURE_RANDOMIZED, "Apply rearranges the adventure and says so");
+	s_randomizeResult = false;
+	RandomizeFrame(BTN_CROSS);
+	CTR_TEST_CHECK(s_randomizes == 2 && s_randomizeNotice == LNG_EXPANDED_ADVENTURE_RANDOMIZE_FAILED, "and says when it cannot");
+	menu->rowSelected = ADV_RANDOMIZE_DESTINATIONS;
+	RandomizeFrame(BTN_RIGHT);
+	menu->rowSelected = ADV_RANDOMIZE_APPLY;
+	RandomizeFrame(BTN_CROSS);
+	CTR_TEST_CHECK(!s_randomizeDestinations && s_randomizes == 2, "with nothing to randomize Apply does nothing");
+	menu->rowSelected = ADV_RANDOMIZE_REWARDS;
+	RandomizeFrame(BTN_CROSS);
+	CTR_TEST_CHECK_EQ(s_randomizes, 2, "rows still to be built do nothing");
+	s_randomizeDestinations = true;
+	sdata->ptrDesiredMenu = NULL;
+	RandomizeFrame(BTN_TRIANGLE);
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &sdata->adventureOptionsMenu, "Back returns to Adventure Options");
+}
+
 static void TestAdventureOptionsScreen(void)
 {
 	CTR_TEST_SECTION("Adventure Options sets up Chaos and starts or leaves the new Adventure");
@@ -1178,12 +1213,11 @@ static void TestAdventureOptionsScreen(void)
 	CTR_TEST_CHECK_EQ(s_saves, 1, "a cancelled dialog does nothing");
 
 	menu->rowSelected = 2;
-	s_randomizeResult = true;
+	sdata->ptrDesiredMenu = NULL;
 	OptionsFrame(BTN_CROSS);
-	CTR_TEST_CHECK(s_randomizes == 1 && s_notice == LNG_EXPANDED_ADVENTURE_RANDOMIZED, "Randomize rearranges the adventure and says so");
-	s_randomizeResult = false;
-	OptionsFrame(BTN_CROSS);
-	CTR_TEST_CHECK(s_randomizes == 2 && s_notice == LNG_EXPANDED_ADVENTURE_RANDOMIZE_FAILED, "and says when no arrangement works");
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &sdata->adventureRandomizeMenu && s_randomizes == 0, "Randomize opens its own screen");
+	TestRandomizeScreen();
+	sdata->ptrDesiredMenu = NULL;
 
 	// Rows still to be built answer nothing.
 	sdata->ptrDesiredMenu = NULL;

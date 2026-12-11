@@ -1,7 +1,6 @@
 #include <common.h>
 #include "menu-helpers/MM_FullScreenMenu.c"
 
-#include <game/adventure-rules/AdventureRandomizer.h>
 #include <game/adventure-rules/AdventureRulesFiles.h>
 #include <game/adventure-rules/AdventureSession.h>
 #include <platform/native_folder_dialog.h>
@@ -153,7 +152,8 @@ static void AdventureOptions_Activate(enum AdventureOption option, u32 tapped)
 	}
 	else if (option == ADV_OPTION_RANDOMIZE)
 	{
-		s_notice = AdventureRandomizer_Apply((uint32_t)MixRNG_Scramble()) ? LNG_EXPANDED_ADVENTURE_RANDOMIZED : LNG_EXPANDED_ADVENTURE_RANDOMIZE_FAILED;
+		RECTMENU_ClearInput();
+		sdata->ptrDesiredMenu = MM_AdventureRandomize_Enter();
 	}
 	else if (option == ADV_OPTION_START)
 	{
