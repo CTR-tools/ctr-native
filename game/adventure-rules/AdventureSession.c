@@ -5,6 +5,7 @@
 #include "AdventureValidation.h"
 
 #include <ovr_232.h>
+#include <stdio.h>
 #include <string.h>
 
 // Retail: rules built once from the game's own tables, progress read from the slot's reward bits.
@@ -85,7 +86,7 @@ void AdventureSession_BeginCustom(const struct AdventureRules *rules, const char
 {
 	memset(&s_custom, 0, sizeof(s_custom));
 	s_custom.rules = *rules;
-	strncpy(s_custom.rulesId, rulesId, ADV_SAVE_RULES_ID_SIZE - 1);
+	snprintf(s_custom.rulesId, sizeof(s_custom.rulesId), "%.*s", ADV_SAVE_RULES_ID_SIZE - 1, rulesId);
 	s_custom.rulesDigest = rulesDigest;
 	s_custom.active = true;
 }

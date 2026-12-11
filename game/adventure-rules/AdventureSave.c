@@ -1,11 +1,12 @@
 #include "AdventureSave.h"
+#include <stdio.h>
 #include <string.h>
 
 void AdventureSave_FromProgress(struct AdventureSaveRecord *record, const char *rulesId, uint32_t rulesDigest,
                                 const struct AdventureProgress *progress)
 {
 	memset(record, 0, sizeof(*record));
-	strncpy(record->rulesId, rulesId, ADV_SAVE_RULES_ID_SIZE - 1);
+	snprintf(record->rulesId, sizeof(record->rulesId), "%.*s", ADV_SAVE_RULES_ID_SIZE - 1, rulesId);
 	record->rulesDigest = rulesDigest;
 	memcpy(record->granted, progress->granted, sizeof(record->granted));
 	memcpy(record->doorOpened, progress->doorOpened, sizeof(record->doorOpened));
