@@ -820,6 +820,10 @@ struct OverlayDATA_231
 	// 0x800b2eb4
 	// NOTE(aalhendi): Retail reserves 50 slots but puts at most 40 on the free list.
 	struct WeaponSlot231 minePoolItem[50];
+
+	// Mutable hazard geometry shares the overlay reset/checkpoint lifetime.
+	struct BoundingBox plantBounds;
+	struct BoundingBox flameJetBounds;
 };
 
 extern struct OverlayRDATA_231 R231;
