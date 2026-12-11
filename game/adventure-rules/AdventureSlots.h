@@ -28,6 +28,9 @@ enum AdventureSlotLoad AdventureSlots_Load(int slot);
 
 // What the card file keeps of a slot: false when the slot is a retail adventure.
 bool AdventureSlots_Record(int slot, struct AdventureSaveRecord *record);
+
+// A listed slot's counts and percent, given the reward bits of its profile.
+void AdventureSlots_Summary(int slot, const u32 *rewards, struct AdventureSummary *summary);
 void AdventureSlots_SetRecord(int slot, const struct AdventureSaveRecord *record);
 
 #endif

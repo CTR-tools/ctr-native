@@ -208,7 +208,15 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 	int profileSlot = slotIndex;
 
 	slotIndex *= 3;
-	GAMEPROG_AdvPercent(adv);
+	// The profile being written out is the one being played and has no card slot yet.
+	if (adv == &sdata->advProgress)
+	{
+		GAMEPROG_AdvPercent(adv);
+	}
+	else
+	{
+		GAMEPROG_SlotPercent(profileSlot, adv);
+	}
 
 	if (adv->characterID < 0)
 	{

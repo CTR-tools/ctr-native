@@ -37,6 +37,16 @@ void CDSYS_XAPauseForce(void)
 	s_stops++;
 }
 
+bool AdventureSession_FinaleOffered(void)
+{
+	return s_tracker.currAdvProfile.numRelics >= ADV_OXIDE_FINAL_RELIC_COUNT;
+}
+
+bool AdventureSession_RelicBroughtFinale(void)
+{
+	return AdventureSession_FinaleOffered();
+}
+
 // A fresh adventure has not beaten Oxide twice.
 bool AdventureSession_FinaleWon(void)
 {

@@ -136,6 +136,8 @@ void GAMEPAD_ShockForce2(struct Driver *d, s32 frame, s32 val);
 
 b32 GAMEPROG_CheckGhostsBeaten(s32 ghostID);
 void GAMEPROG_AdvPercent(struct AdvProgress *adv);
+// Like AdvPercent, for the profile of a card slot that need not be the one being played.
+void GAMEPROG_SlotPercent(int slot, struct AdvProgress *adv);
 void GAMEPROG_NewGame_OnBoot(void);
 void GAMEPROG_GetPtrHighScoreTrack(void);
 struct HighScoreTrack *GAMEPROG_CustomHighScoreTrack(int levelID);

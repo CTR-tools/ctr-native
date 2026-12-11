@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <ctr_gte_transfer.h>
 
 struct CSThreadParentFrameScratch
@@ -364,7 +365,7 @@ afterCameraAndSkipChecks:
 
 		case CS_OPCODE_SET_BOSS_CUTSCENE_INDEX:
 			CS_BOSS_INDEX = opcodeMeta->arg1.i;
-			if ((CS_BOSS_INDEX == 0) && (GAME_TRACKER->currAdvProfile.numRelics >= ADV_OXIDE_FINAL_RELIC_COUNT))
+			if (CS_BOSS_INDEX == 0 && AdventureSession_FinaleOffered())
 			{
 				CS_BOSS_INDEX = 9;
 			}

@@ -7,6 +7,13 @@
 
 #include "AdventureProgress.h"
 
+// The boss IDs a boss race carries: the hub bosses, Oxide, and Oxide's final challenge.
+enum
+{
+	ADV_BOSS_ID_OXIDE = ADV_REWARD_BOSS_KEY_COUNT,
+	ADV_BOSS_ID_OXIDE_FINAL,
+};
+
 const struct AdventureRules *AdventureSession_Rules(void);
 
 // Progress read against AdventureSession_Rules, current with the slot's saved rewards.
@@ -77,17 +84,28 @@ bool AdventureSession_PadWon(int kind, int pad);
 bool AdventureSession_ArenaWon(int hubLevel);
 bool AdventureSession_GemWon(int cup);
 
-// The completion percent of an adventure's rewards: the retail sum for the retail
-// adventure, the share of its own reward positions for a custom one.
-int AdventureSession_CompletionPercent(const u32 *rewards);
+// The active adventure's counts and completion percent: the retail sum of `rewards` for the
+// retail adventure, what was collected under its own rules for a custom one.
+void AdventureSession_Summary(const u32 *rewards, struct AdventureSummary *summary);
+
+// Whether Oxide's garage holds the final challenge: everything it asks to be collected is
+// there, whether or not the first race was won.
+bool AdventureSession_FinaleOffered(void);
+
+// Whether the relic just won is the one that brought the final challenge.
+bool AdventureSession_RelicBroughtFinale(void);
 
 // Awards one reward position of the active adventure. True only when it was not owned
 // before, so the caller shows the prize once.
 bool AdventureSession_Grant(int event, int position);
 bool AdventureSession_GrantPad(int kind, int pad, int position);
 
-// A boss race's event, from the boss ID the race carries: the hub bosses and then Oxide.
+// A boss race's event, from the boss ID the race carries.
 int AdventureSession_BossEventByID(int bossID);
+
+// Awards a won boss race; true when that boss had not been beaten. The final challenge
+// also counts as the first win over Oxide.
+bool AdventureSession_GrantBoss(int bossID);
 
 // The active adventure is the retail one until a custom one begins. A custom adventure
 // keeps its own rules and progress, apart from the retail reward bits.

@@ -636,7 +636,7 @@ race_won:
 			// The four area bosses award keys. Oxide records story progress and
 			// uses the empty podium reward.
 			{
-				bool newlyWon = AdventureSession_Grant(AdventureSession_BossEventByID(raceGameTracker->bossID), 0);
+				bool newlyWon = AdventureSession_GrantBoss(raceGameTracker->bossID);
 				if (raceGameTracker->bossID < AA_KEY_BOSS_COUNT)
 				{
 					if (newlyWon)

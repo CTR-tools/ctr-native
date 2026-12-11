@@ -1,6 +1,7 @@
 #include <shared/ctr_test.h>
 #include <common.h>
 #include <chaos/chaos_save.h>
+#include <game/adventure-rules/AdventureSlots.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include <platform/custom-tracks/native_track_records.h>
 
@@ -31,7 +32,8 @@ int NativeTrackRecords_SaveCurrent(enum NativeTrackRecordKind kind, const struct
 // These saves are retail adventures.
 void AdventureSlots_ResetCard(void) {}
 void AdventureSession_EndCustom(void) {}
-int AdventureSession_CompletionPercent(const u32 *rewards) { (void)rewards; return 0; }
+void AdventureSession_Summary(const u32 *rewards, struct AdventureSummary *summary) { (void)rewards; *summary = (struct AdventureSummary){0}; }
+void AdventureSlots_Summary(int slot, const u32 *rewards, struct AdventureSummary *summary) { (void)slot; (void)rewards; *summary = (struct AdventureSummary){0}; }
 void Platform_LogWarn(const char *fmt, ...) { (void)fmt; }
 
 // This fixture exercises the new-file flow without a custom track library.

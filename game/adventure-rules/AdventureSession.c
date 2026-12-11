@@ -104,9 +104,19 @@ void AdventureSession_ResumeCustom(const struct AdventureRules *rules, const str
 	AdventureSave_ToProgress(record, rules, &s_custom.progress);
 }
 
+static void AdventureSession_CustomSummary(struct AdventureSummary *summary)
+{
+	const struct AdventureRewardTotals *totals = AdventureProgress_Totals(&s_custom.progress);
+	summary->trophies = totals->trophies;
+	summary->keys = totals->keys;
+	summary->relics = totals->relics;
+	summary->percent = AdventureProgress_Percent(AdventureProgress_CompletedCount(&s_custom.progress), AdventureRules_PositionTotal(&s_custom.rules));
+}
+
 void AdventureSession_ExportCustom(struct AdventureSaveRecord *record)
 {
 	AdventureSave_FromProgress(record, &s_custom.progress);
+	AdventureSession_CustomSummary(&record->summary);
 }
 
 void AdventureSession_EndCustom(void)
@@ -302,14 +312,62 @@ bool AdventureSession_GemWon(int cup)
 	return AdventureSession_Won(AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup));
 }
 
-int AdventureSession_CompletionPercent(const u32 *rewards)
+void AdventureSession_Summary(const u32 *rewards, struct AdventureSummary *summary)
 {
 	if (!AdventureSession_IsCustom())
 	{
-		return AdventureRetailBits_Percent(rewards);
+		AdventureRetailBits_Summary(rewards, summary);
+		return;
 	}
-	return AdventureProgress_Percent(AdventureProgress_CompletedCount(AdventureSession_Progress()),
-	                                 AdventureRules_PositionTotal(AdventureSession_Rules()));
+	AdventureSession_CustomSummary(summary);
+}
+
+static int AdventureSession_FinaleEvent(void)
+{
+	return AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0);
+}
+
+bool AdventureSession_FinaleOffered(void)
+{
+	int event = AdventureSession_FinaleEvent();
+	if (event < 0)
+	{
+		return false;
+	}
+	const struct AdventureRequirement *requirement = &AdventureSession_Rules()->eventRequirement[event];
+	bool asksToCollect = false;
+	for (int i = 0; i < requirement->clauseCount; i++)
+	{
+		const struct AdventureClause *clause = &requirement->clauses[i];
+		if (clause->counter == ADV_COUNTER_EVENT_WON)
+		{
+			continue;
+		}
+		if (AdventureValidation_ClauseHave(AdventureSession_Progress(), clause) < clause->amount)
+		{
+			return false;
+		}
+		asksToCollect = true;
+	}
+	// A finale that asks for nothing to collect follows the events it names.
+	return asksToCollect || AdventureSession_Met(event);
+}
+
+bool AdventureSession_RelicBroughtFinale(void)
+{
+	if (!AdventureSession_FinaleOffered())
+	{
+		return false;
+	}
+	const struct AdventureRequirement *requirement = &AdventureSession_Rules()->eventRequirement[AdventureSession_FinaleEvent()];
+	for (int i = 0; i < requirement->clauseCount; i++)
+	{
+		if (requirement->clauses[i].counter == ADV_COUNTER_RELICS)
+		{
+			return AdventureValidation_ClauseHave(AdventureSession_Progress(), &requirement->clauses[i]) == requirement->clauses[i].amount;
+		}
+	}
+	return false;
 }
 
 bool AdventureSession_Grant(int event, int position)
@@ -334,6 +392,19 @@ bool AdventureSession_GrantPad(int kind, int pad, int position)
 
 int AdventureSession_BossEventByID(int bossID)
 {
+	if (bossID == ADV_BOSS_ID_OXIDE_FINAL)
+	{
+		return AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0);
+	}
 	int hub = bossID < ADV_REWARD_BOSS_KEY_COUNT ? ADV_HUB_N_SANITY_BEACH + bossID : ADV_HUB_GEM_STONE_VALLEY;
 	return AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL);
+}
+
+bool AdventureSession_GrantBoss(int bossID)
+{
+	if (bossID == ADV_BOSS_ID_OXIDE_FINAL)
+	{
+		AdventureSession_Grant(AdventureSession_BossEventByID(ADV_BOSS_ID_OXIDE), 0);
+	}
+	return AdventureSession_Grant(AdventureSession_BossEventByID(bossID), 0);
 }

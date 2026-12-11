@@ -25,11 +25,14 @@ int main(void)
 	struct AdventureSaveRecord record;
 	AdventureSave_FromProgress(&record, &progress);
 	record.rulesDigest = 0xA1B2C3D4u;
+	record.summary = (struct AdventureSummary){.trophies = 3, .keys = 1, .relics = 2, .percent = 101};
 	uint8_t bytes[ADV_SAVE_ENCODED_SIZE];
 	AdventureSave_Encode(&record, bytes);
 	struct AdventureSaveRecord decoded;
 	CTR_TEST_CHECK(AdventureSave_Decode(&decoded, bytes), "an encoded record decodes");
 	CTR_TEST_CHECK(decoded.rulesDigest == 0xA1B2C3D4u, "the rules fingerprint survives");
+	CTR_TEST_CHECK(decoded.summary.trophies == 3 && decoded.summary.keys == 1 && decoded.summary.relics == 2 && decoded.summary.percent == 101,
+	               "the summary survives");
 	CTR_TEST_CHECK(memcmp(decoded.granted, record.granted, sizeof(record.granted)) == 0 &&
 	                   memcmp(decoded.doorOpened, record.doorOpened, sizeof(record.doorOpened)) == 0,
 	               "collected rewards and doors survive");

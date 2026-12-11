@@ -24,7 +24,7 @@ b32 CS_Camera_BoolGotoBoss(void)
 	struct GameTracker *gGT = GAME_TRACKER;
 
 	// If just got 18th relic
-	if ((gGT->podiumRewardID == STATIC_RELIC) && (gGT->currAdvProfile.numRelics >= ADV_OXIDE_FINAL_RELIC_COUNT))
+	if (gGT->podiumRewardID == STATIC_RELIC && AdventureSession_RelicBroughtFinale())
 	{
 		// If Oxide was not beaten twice yet
 		if (!AdventureSession_FinaleWon())
@@ -81,7 +81,7 @@ static void CS_Camera_SkipBoss(struct Thread *camera, const struct BossCutsceneD
 	if (meta.opcode == CS_OPCODE_SET_BOSS_CUTSCENE_INDEX)
 	{
 		CS_BOSS_INDEX = meta.arg1.i;
-		if (CS_BOSS_INDEX == OXIDE_TROPHIES && GAME_TRACKER->currAdvProfile.numRelics >= ADV_OXIDE_FINAL_RELIC_COUNT)
+		if (CS_BOSS_INDEX == OXIDE_TROPHIES && AdventureSession_FinaleOffered())
 		{
 			CS_BOSS_INDEX = OXIDE_RELICS_GEMSTONE;
 		}
@@ -442,10 +442,10 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 					bossTracker = GAME_TRACKER;
 
 					CS_BOSS_INDEX = -1;
-					if (bossTracker->podiumRewardID != STATIC_RELIC)
+					if (bossTracker->podiumRewardID != STATIC_RELIC || !AdventureSession_FinaleOffered())
+					{
 						return;
-					if (bossTracker->currAdvProfile.numRelics < ADV_OXIDE_FINAL_RELIC_COUNT)
-						return;
+					}
 					CS_BOSS_INDEX = bossTracker->levelID - GEM_STONE_VALLEY + OXIDE_RELICS_GEMSTONE;
 					return;
 				}

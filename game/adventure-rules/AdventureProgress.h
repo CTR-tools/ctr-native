@@ -17,6 +17,15 @@ struct AdventureRewardTotals
 	int tokensByColor[ADV_RULES_TOKEN_COLOR_COUNT];
 };
 
+// The figures the game shows and tunes itself on.
+struct AdventureSummary
+{
+	int trophies;
+	int keys;
+	int relics;
+	int percent;
+};
+
 // What the player has collected, by event index and reward position. It holds
 // no rules: the same state is read against whichever rules set the slot uses.
 struct AdventureProgress

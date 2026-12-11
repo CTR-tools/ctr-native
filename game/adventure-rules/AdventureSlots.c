@@ -1,4 +1,5 @@
 #include "AdventureSlots.h"
+#include "AdventureRetailBits.h"
 
 #include <platform/adventure-rules/native_adventure_rules_storage.h>
 #include <string.h>
@@ -85,6 +86,17 @@ bool AdventureSlots_Record(int slot, struct AdventureSaveRecord *record)
 	}
 	*record = s_slots[slot].record;
 	return true;
+}
+
+void AdventureSlots_Summary(int slot, const u32 *rewards, struct AdventureSummary *summary)
+{
+	struct AdventureSaveRecord record;
+	if (AdventureSlots_Record(slot, &record))
+	{
+		*summary = record.summary;
+		return;
+	}
+	AdventureRetailBits_Summary(rewards, summary);
 }
 
 void AdventureSlots_SetRecord(int slot, const struct AdventureSaveRecord *record)

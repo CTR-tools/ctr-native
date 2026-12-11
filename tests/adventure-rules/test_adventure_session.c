@@ -52,6 +52,13 @@ static bool BossGarageOpen(int hubLevel)
 	return AdventureSession_RequirementMet(ADV_EVENT_BOSS, hubLevel - GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL);
 }
 
+static int ActivePercent(void)
+{
+	struct AdventureSummary summary;
+	AdventureSession_Summary(GAME_ADV_PROGRESS.rewards, &summary);
+	return summary.percent;
+}
+
 int main(void)
 {
 	struct RetailFixture retail;
@@ -147,7 +154,7 @@ int main(void)
 	CTR_TEST_SECTION("Completion percent");
 	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
 	UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_TROPHY + TIGER_TEMPLE);
-	CTR_TEST_CHECK_EQ(AdventureSession_CompletionPercent(GAME_ADV_PROGRESS.rewards), 2, "the retail adventure keeps the retail points");
+	CTR_TEST_CHECK_EQ(ActivePercent(), 2, "the retail adventure keeps the retail points");
 
 	CTR_TEST_SECTION("Granting rewards");
 	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
@@ -188,7 +195,7 @@ int main(void)
 	AdventureSession_OpenDoor(ADV_DOOR_BEACH_TO_GLACIER_PARK);
 	CTR_TEST_CHECK(AdventureSession_DoorOpen(ADV_DOOR_BEACH_TO_GLACIER_PARK) && !AdventureSession_DoorOpen(ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY),
 	               "a custom door opens on its own");
-	CTR_TEST_CHECK_EQ(AdventureSession_CompletionPercent(NULL), AdventureProgress_Percent(1, AdventureRules_PositionTotal(&custom)),
+	CTR_TEST_CHECK_EQ(ActivePercent(), AdventureProgress_Percent(1, AdventureRules_PositionTotal(&custom)),
 	                  "the custom percent counts the active positions");
 
 	struct AdventureSaveRecord saved;
@@ -235,6 +242,24 @@ int main(void)
 	CTR_TEST_CHECK_EQ(AdventureSession_RaceDestination(ROO_TUBES), CRASH_COVE, "a pad with only a token race still has its track");
 	AdventureSession_EndCustom();
 
+	CTR_TEST_SECTION("Oxide and the finale");
+	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
+	CTR_TEST_CHECK(!AdventureSession_FinaleOffered(), "no final challenge without relics");
+	for (int i = 0; i < ADV_OXIDE_FINAL_RELIC_COUNT; i++)
+	{
+		UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_SAPPHIRE_RELIC + i);
+	}
+	CTR_TEST_CHECK(AdventureSession_FinaleOffered() && AdventureSession_RelicBroughtFinale(),
+	               "every relic brings it, before Oxide was ever beaten");
+	CTR_TEST_CHECK(AdventureSession_GrantBoss(ADV_BOSS_ID_OXIDE_FINAL), "winning it is new");
+	CTR_TEST_CHECK(AdventureSession_FinaleWon(), "the finale is won");
+	CTR_TEST_CHECK(AdventureSession_Won(AdventureSession_BossEventByID(ADV_BOSS_ID_OXIDE)), "and counts as the first win over Oxide");
+	CTR_TEST_CHECK(CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_BEAT_OXIDE_SECOND) &&
+	               CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_BEAT_OXIDE_FIRST),
+	               "both story flags are set as in retail");
+	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
+
+	CTR_TEST_SECTION("Profile slots");
 	AdventureSlots_ResetCard();
 	struct AdventureSaveRecord slotRecord;
 	AdventureSlots_Save(1);
@@ -242,6 +267,13 @@ int main(void)
 	AdventureSession_BeginCustom(&custom);
 	AdventureSlots_Save(2);
 	CTR_TEST_CHECK(AdventureSlots_Record(2, &slotRecord) && slotRecord.rulesDigest == 77, "saving a custom adventure stores its record");
+	AdventureSession_GrantPad(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE, 0);
+	AdventureSlots_Save(2);
+	struct AdventureSummary listed;
+	AdventureSlots_Summary(2, GAME_ADV_PROGRESS.rewards, &listed);
+	CTR_TEST_CHECK(listed.trophies == 1 && listed.percent == ActivePercent(), "a custom slot lists its own figures");
+	AdventureSlots_Summary(1, GAME_ADV_PROGRESS.rewards, &listed);
+	CTR_TEST_CHECK(listed.trophies == 0 && listed.percent == 0, "a retail slot lists its profile's");
 	CTR_TEST_CHECK(s_files[2] && !s_files[1], "and writes that slot's rules file");
 	s_writeFails = true;
 	CTR_TEST_CHECK(!AdventureSlots_Save(3) && !AdventureSlots_Record(3, &slotRecord), "a file that cannot be written leaves the slot as it was");

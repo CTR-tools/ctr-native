@@ -23,4 +23,7 @@ void AdventureRetailBits_Grant(u32 *rewards, const struct AdventureEvent *event,
 // one per key, token, gem and purple token, Oxide's wins and the all-gold bonus.
 int AdventureRetailBits_Percent(const u32 *rewards);
 
+// The retail counts and percent of a profile's reward bits.
+void AdventureRetailBits_Summary(const u32 *rewards, struct AdventureSummary *summary);
+
 #endif

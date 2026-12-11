@@ -213,6 +213,15 @@ int GAMEPROG_CustomSaveGhost(int levelID, const struct GhostHeader *ghost)
 	return 1;
 }
 
+static void GAMEPROG_ShowSummary(const struct AdventureSummary *summary)
+{
+	struct GameTracker *gGT = GAME_TRACKER;
+	gGT->currAdvProfile.numTrophies = summary->trophies;
+	gGT->currAdvProfile.numKeys = summary->keys;
+	gGT->currAdvProfile.numRelics = summary->relics;
+	gGT->currAdvProfile.completionPercent = summary->percent;
+}
+
 void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 {
 	struct GameTracker *gGT;
@@ -223,9 +232,6 @@ void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 	// reward-counting, and final-sum register allocation.
 	{
 		struct GameTracker *initialGT = GAME_TRACKER;
-		initialGT->currAdvProfile.numRelics = 0;
-		initialGT->currAdvProfile.numTrophies = 0;
-		initialGT->currAdvProfile.numKeys = 0;
 		initialGT->currAdvProfile.numCtrTokens.total = 0;
 		for (i = 0; i < 5; i++)
 		{
@@ -236,21 +242,11 @@ void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 	i = 0;
 	gGT = GAME_TRACKER;
 	mdLev = &data.metaDataLEV[0];
-	// Count rewards in retail order, including the separate purple-token bonus.
+	// Count tokens in retail order, including the separate purple-token bonus.
 	for (; i < ADV_REWARD_RELIC_TRACK_COUNT; i++)
 	{
-		if (CHECK_ADV_BIT(adv->rewards, ADV_REWARD_FIRST_SAPPHIRE_RELIC + i))
-		{
-			gGT->currAdvProfile.numRelics++;
-		}
-
 		if (i < ADV_REWARD_RACE_TRACK_COUNT)
 		{
-			if (CHECK_ADV_BIT(adv->rewards, ADV_REWARD_FIRST_TROPHY + i))
-			{
-				gGT->currAdvProfile.numTrophies++;
-			}
-
 			if (CHECK_ADV_BIT(adv->rewards, ADV_REWARD_FIRST_CTR_TOKEN + i))
 			{
 				// increment number of tokens, based on
@@ -259,15 +255,6 @@ void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 
 				// increment number of total tokens
 				gGT->currAdvProfile.numCtrTokens.total++;
-			}
-		}
-
-		// Boss keys
-		if (i < ADV_REWARD_HUB_COUNT)
-		{
-			if (CHECK_ADV_BIT(adv->rewards, ADV_REWARD_FIRST_BOSS_KEY + i))
-			{
-				gGT->currAdvProfile.numKeys++;
 			}
 		}
 
@@ -281,7 +268,18 @@ void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 		}
 	}
 
-	GAME_TRACKER->currAdvProfile.completionPercent = AdventureSession_CompletionPercent(adv->rewards);
+	struct AdventureSummary summary;
+	AdventureSession_Summary(adv->rewards, &summary);
+	GAMEPROG_ShowSummary(&summary);
+}
+
+void GAMEPROG_SlotPercent(int slot, struct AdvProgress *adv)
+{
+	GAMEPROG_AdvPercent(adv);
+
+	struct AdventureSummary summary;
+	AdventureSlots_Summary(slot, adv->rewards, &summary);
+	GAMEPROG_ShowSummary(&summary);
 }
 
 

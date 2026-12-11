@@ -38,6 +38,10 @@ void AdventureSave_Encode(const struct AdventureSaveRecord *record, uint8_t out[
 	{
 		*cursor++ = (uint8_t)(record->rulesDigest >> (8 * byte));
 	}
+	*cursor++ = (uint8_t)record->summary.trophies;
+	*cursor++ = (uint8_t)record->summary.keys;
+	*cursor++ = (uint8_t)record->summary.relics;
+	*cursor++ = (uint8_t)record->summary.percent;
 	for (int event = 0; event < ADV_RULES_MAX_EVENTS; event++)
 	{
 		for (int position = 0; position < ADV_RULES_MAX_POSITIONS; position++)
@@ -70,6 +74,10 @@ bool AdventureSave_Decode(struct AdventureSaveRecord *record, const uint8_t in[A
 	{
 		record->rulesDigest |= (uint32_t)*cursor++ << (8 * byte);
 	}
+	record->summary.trophies = *cursor++;
+	record->summary.keys = *cursor++;
+	record->summary.relics = *cursor++;
+	record->summary.percent = *cursor++;
 	for (int event = 0; event < ADV_RULES_MAX_EVENTS; event++)
 	{
 		for (int position = 0; position < ADV_RULES_MAX_POSITIONS; position++)
