@@ -107,44 +107,4 @@ struct AudioMeta
 
 CTR_STATIC_ASSERT(sizeof(struct AudioMeta) == 8);
 
-extern s32 discMode;
-extern s32 boolUseDisc;
-extern s32 bool_XnfLoaded;
-extern s32 XA_boolFinished;
-extern s32 XA_MaxSampleIndex;
-extern s32 XA_MaxSampleNumSaved;
-extern s32 irqAddr;
-extern s32 XA_VolumeDeduct;
-extern s32 *ptrArray_numSongs;
-extern s32 *ptrArray_firstSongIndex;
-extern s32 XA_CurrPos;
-extern s32 countPass_CdTransferCallback;
-extern s32 xa_numTypes;
-extern s32 XA_Playing_Index;
-extern struct XaSize *ptrArray_XaSize;
-extern s32 XA_StartPos;
-extern s32 *ptrArray_NumXAs;
-extern s32 unused_8008d700;
-extern s32 countPass_CdReadyCallback;
-extern s32 XA_VolumeBitshift;
-extern s32 XA_EndPos;
-extern s32 XA_MaxSampleVal;
-extern s32 *ptrArray_XaCdPos;
-extern s32 *ptrArray_firstXaIndex;
-extern s32 countFail_CdSyncCallback;
-extern s32 countFail_CdReadyCallback;
-
-// NOTE(aalhendi): External callers address these XA state scalars absolutely
-// on PSX; CDSYS.c defines them in .sdata for gp-relative local access.
-extern s32 XA_Playing_Category CTR_PSX_MATCH_SECTION(".bss");
-extern s32 XA_PauseFrame CTR_PSX_MATCH_SECTION(".bss");
-extern s32 XA_MaxSampleValInArr CTR_PSX_MATCH_SECTION(".bss");
-extern s32 XA_CurrOffset CTR_PSX_MATCH_SECTION(".bss");
-extern XAState XA_State CTR_PSX_MATCH_SECTION(".bss");
-
-extern s16 SpuDecodedBuf[0x400];
-extern s16 unused400[200];
-extern CdlLOC cdlFile_CdReady[4];
-extern s32 XA_MaxSampleValArr[3];
-
 #endif

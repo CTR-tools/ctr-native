@@ -3,7 +3,9 @@
 #include <macros.h>
 
 #include <platform/native_disc_image.h>
+#include <platform/native_log.h>
 #include <platform/native_path.h>
+#include <platform/native_xa_table.h>
 
 #if defined(_WIN32)
 #include <platform/native_win32.h>
@@ -23,13 +25,6 @@
 #define NATIVE_ASSETS_XNF_PATH                   "XA/ENG.XNF"
 #define NATIVE_ASSETS_DISC_PATH                  "ctr-u.bin"
 
-#define NATIVE_ASSETS_XA_TYPE_COUNT              3
-#define NATIVE_ASSETS_XA_HEADER_SIZE             0x44
-#define NATIVE_ASSETS_XA_NUM_XAS_TOTAL_OFFSET    0x0c
-#define NATIVE_ASSETS_XA_NUM_TRACKS_TOTAL_OFFSET 0x10
-#define NATIVE_ASSETS_XA_NUM_SONGS_OFFSET        0x2c
-#define NATIVE_ASSETS_XA_FIRST_SONG_INDEX_OFFSET 0x38
-#define NATIVE_ASSETS_XA_ENTRY_BYTES             4
 #define NATIVE_ASSETS_XA_MAX_FILE_NUMBER         256
 
 struct NativeAssetIndexEntry
@@ -39,6 +34,7 @@ struct NativeAssetIndexEntry
 };
 
 global_variable char s_nativeAssetsBaseDir[NATIVE_ASSETS_PATH_MAX] = ".";
+global_variable char s_nativeAssetsExecutableDir[NATIVE_ASSETS_PATH_MAX] = ".";
 global_variable char s_nativeAssetsDir[NATIVE_ASSETS_PATH_MAX] = NATIVE_ASSETS_DIR_NAME;
 global_variable int s_nativeAssetsInitialized;
 global_variable struct NativeAssetIndexEntry *s_nativeAssetIndex;
@@ -525,6 +521,10 @@ int NativeAssets_Init(const char *executableBasePath)
 	}
 
 	NativeStr8 exeDir = NativePath_TrimTrailingSeparators(NativeStr8_FromCString(executableBasePath));
+	if (!NativePath_NormalizeSlashes(s_nativeAssetsExecutableDir, sizeof(s_nativeAssetsExecutableDir), exeDir))
+	{
+		return 0;
+	}
 
 	if (NativeAssets_BaseHasRequiredFile(exeDir))
 	{
@@ -557,6 +557,11 @@ int NativeAssets_Init(const char *executableBasePath)
 const char *NativeAssets_GetBaseDir(void)
 {
 	return s_nativeAssetsBaseDir;
+}
+
+const char *NativeAssets_GetExecutableDir(void)
+{
+	return s_nativeAssetsExecutableDir;
 }
 
 const char *NativeAssets_GetAssetDir(void)
@@ -651,11 +656,6 @@ internal int NativeAssets_ReadExact(FILE *file, void *dst, size_t size)
 	return fread(dst, 1, size, file) == size;
 }
 
-internal u32 NativeAssets_ReadLE32(const u8 *data)
-{
-	return ((u32)data[0]) | ((u32)data[1] << 8) | ((u32)data[2] << 16) | ((u32)data[3] << 24);
-}
-
 internal int NativeAssets_ReadHostBytes(const char *path, struct NativeAssetsByteBuffer *bytes)
 {
 	bytes->data = NULL;
@@ -728,15 +728,15 @@ void NativeAssets_FreeBytes(struct NativeAssetsByteBuffer *bytes)
 
 internal void NativeAssets_PrintHeader(void)
 {
-	fprintf(stderr, "[CTR Native] Missing or invalid assets.\n");
-	fprintf(stderr, "[CTR Native] Expected NTSC-U retail assets under: %s\n", NativeAssets_GetAssetDir());
+	fprintf(stderr, NATIVE_LOG_PREFIX "Missing or invalid assets.\n");
+	fprintf(stderr, NATIVE_LOG_PREFIX "Expected NTSC-U retail assets under: %s\n", NativeAssets_GetAssetDir());
 }
 
 internal void NativeAssets_PrintFooter(void)
 {
-	fprintf(stderr, "[CTR Native] Provide either raw NTSC-U disc image %s, or extracted files:\n", NATIVE_ASSETS_DISC_PATH);
-	fprintf(stderr, "[CTR Native]   Required: %s, %s\n", NATIVE_ASSETS_BIGFILE_PATH, NATIVE_ASSETS_KART_HWL_PATH);
-	fprintf(stderr, "[CTR Native]   For complete audio/video: %s, %s, plus XA files referenced by %s\n", NATIVE_ASSETS_TEST_STR_PATH, NATIVE_ASSETS_XNF_PATH,
+	fprintf(stderr, NATIVE_LOG_PREFIX "Provide either raw NTSC-U disc image %s, or extracted files:\n", NATIVE_ASSETS_DISC_PATH);
+	fprintf(stderr, NATIVE_LOG_PREFIX "  Required: %s, %s\n", NATIVE_ASSETS_BIGFILE_PATH, NATIVE_ASSETS_KART_HWL_PATH);
+	fprintf(stderr, NATIVE_LOG_PREFIX "  For complete audio/video: %s, %s, plus XA files referenced by %s\n", NATIVE_ASSETS_TEST_STR_PATH, NATIVE_ASSETS_XNF_PATH,
 	        NATIVE_ASSETS_XNF_PATH);
 }
 
@@ -754,7 +754,7 @@ internal int NativeAssets_CheckRequiredFile(const char *path)
 
 	if (!NativeAssets_BuildPath(path, assetPath, sizeof(assetPath)))
 	{
-		fprintf(stderr, "[CTR Native] asset path too long: %s\n", path);
+		fprintf(stderr, NATIVE_LOG_PREFIX "asset path too long: %s\n", path);
 		return 0;
 	}
 
@@ -763,20 +763,20 @@ internal int NativeAssets_CheckRequiredFile(const char *path)
 		return 1;
 	}
 
-	fprintf(stderr, "[CTR Native] missing asset: %s\n", assetPath);
+	fprintf(stderr, NATIVE_LOG_PREFIX "missing asset: %s\n", assetPath);
 	return 0;
 }
 
 internal int NativeAssets_ValidateXA(u32 *missing)
 {
-	local_persist const char *xaDirs[NATIVE_ASSETS_XA_TYPE_COUNT] = {
+	local_persist const char *xaDirs[NATIVE_XA_CATEGORIES] = {
 	    "XA/MUSIC",
 	    "XA/ENG/EXTRA",
 	    "XA/ENG/GAME",
 	};
 	struct NativeAssetsByteBuffer xnf;
 	char manifestPath[NATIVE_ASSETS_PATH_MAX];
-	u8 required[NATIVE_ASSETS_XA_TYPE_COUNT][NATIVE_ASSETS_XA_MAX_FILE_NUMBER];
+	u8 required[NATIVE_XA_CATEGORIES][NATIVE_ASSETS_XA_MAX_FILE_NUMBER];
 	u32 categoryID;
 
 	memset(required, 0, sizeof(required));
@@ -787,58 +787,39 @@ internal int NativeAssets_ValidateXA(u32 *missing)
 	                 : NativeAssets_ReadBytes(NATIVE_ASSETS_XNF_PATH, NATIVE_ASSET_READ_DATA_FILE, &xnf);
 	if (!loaded)
 	{
-		fprintf(stderr, "[CTR Native] unable to read XA manifest: %s\n", NATIVE_ASSETS_XNF_PATH);
+		fprintf(stderr, NATIVE_LOG_PREFIX "unable to read XA manifest: %s\n", NATIVE_ASSETS_XNF_PATH);
 		return 0;
 	}
 
-	if ((xnf.size < NATIVE_ASSETS_XA_HEADER_SIZE) || (NativeAssets_ReadLE32(&xnf.data[0]) != 0x464e4958) || (NativeAssets_ReadLE32(&xnf.data[4]) != 102) ||
-	    (NativeAssets_ReadLE32(&xnf.data[8]) != NATIVE_ASSETS_XA_TYPE_COUNT))
+	struct NativeXATable table;
+	enum NativeXAResult parsed = NativeXA_Parse(xnf.data, xnf.size, &table);
+	if (parsed != NATIVE_XA_OK)
 	{
 		NativeAssets_FreeBytes(&xnf);
-		fprintf(stderr, "[CTR Native] invalid XA manifest: %s\n", NATIVE_ASSETS_XNF_PATH);
+		const char *reason = parsed == NATIVE_XA_POSITIONS ? "position table" : parsed == NATIVE_XA_ENTRIES ? "entry table" : "manifest";
+		fprintf(stderr, NATIVE_LOG_PREFIX "invalid XA %s: %s\n", reason, NATIVE_ASSETS_XNF_PATH);
 		return 0;
 	}
-
-	u32 numXasTotal = NativeAssets_ReadLE32(&xnf.data[NATIVE_ASSETS_XA_NUM_XAS_TOTAL_OFFSET]);
-	u32 numTracksTotal = NativeAssets_ReadLE32(&xnf.data[NATIVE_ASSETS_XA_NUM_TRACKS_TOTAL_OFFSET]);
-	// Bound both tables before multiplying untrusted counts into byte offsets.
-	if (numXasTotal > ((u32)xnf.size - NATIVE_ASSETS_XA_HEADER_SIZE) / 4u)
+	for (categoryID = 0; categoryID < NATIVE_XA_CATEGORIES; categoryID++)
 	{
-		NativeAssets_FreeBytes(&xnf);
-		fprintf(stderr, "[CTR Native] invalid XA position table: %s\n", NATIVE_ASSETS_XNF_PATH);
-		return 0;
-	}
-	u32 entryOffset = NATIVE_ASSETS_XA_HEADER_SIZE + numXasTotal * 4u;
-
-	if (numTracksTotal > ((u32)xnf.size - entryOffset) / NATIVE_ASSETS_XA_ENTRY_BYTES)
-	{
-		NativeAssets_FreeBytes(&xnf);
-		fprintf(stderr, "[CTR Native] invalid XA entry table: %s\n", NATIVE_ASSETS_XNF_PATH);
-		return 0;
-	}
-
-	for (categoryID = 0; categoryID < NATIVE_ASSETS_XA_TYPE_COUNT; categoryID++)
-	{
-		u32 numSongs = NativeAssets_ReadLE32(&xnf.data[NATIVE_ASSETS_XA_NUM_SONGS_OFFSET + categoryID * 4u]);
-		u32 firstSongIndex = NativeAssets_ReadLE32(&xnf.data[NATIVE_ASSETS_XA_FIRST_SONG_INDEX_OFFSET + categoryID * 4u]);
-
-		if ((firstSongIndex > numTracksTotal) || (numSongs > numTracksTotal) || (firstSongIndex + numSongs > numTracksTotal))
+		uint32_t numSongs, firstSongIndex;
+		if (NativeXA_Category(&table, (int)categoryID, &firstSongIndex, &numSongs) != NATIVE_XA_OK)
 		{
 			NativeAssets_FreeBytes(&xnf);
-			fprintf(stderr, "[CTR Native] invalid XA song range in %s\n", NATIVE_ASSETS_XNF_PATH);
+			fprintf(stderr, NATIVE_LOG_PREFIX "invalid XA song range in %s\n", NATIVE_ASSETS_XNF_PATH);
 			return 0;
 		}
 
 		for (u32 xaID = 0; xaID < numSongs; xaID++)
 		{
-			const u8 *entry = &xnf.data[entryOffset + (firstSongIndex + xaID) * NATIVE_ASSETS_XA_ENTRY_BYTES];
+			const u8 *entry = xnf.data + table.entries + ((size_t)firstSongIndex + xaID) * 4;
 			required[categoryID][entry[1]] = 1;
 		}
 	}
 
 	NativeAssets_FreeBytes(&xnf);
 
-	for (categoryID = 0; categoryID < NATIVE_ASSETS_XA_TYPE_COUNT; categoryID++)
+	for (categoryID = 0; categoryID < NATIVE_XA_CATEGORIES; categoryID++)
 	{
 		for (u32 fileNumber = 0; fileNumber < NATIVE_ASSETS_XA_MAX_FILE_NUMBER; fileNumber++)
 		{
@@ -852,7 +833,7 @@ internal int NativeAssets_ValidateXA(u32 *missing)
 			int written = snprintf(relativePath, sizeof(relativePath), "%s/S%02u.XA", xaDirs[categoryID], (unsigned int)fileNumber);
 			if ((written <= 0) || ((size_t)written >= sizeof(relativePath)))
 			{
-				fprintf(stderr, "[CTR Native] XA asset path too long: %s/S%02u.XA\n", xaDirs[categoryID], (unsigned int)fileNumber);
+				fprintf(stderr, NATIVE_LOG_PREFIX "XA asset path too long: %s/S%02u.XA\n", xaDirs[categoryID], (unsigned int)fileNumber);
 				return 0;
 			}
 
@@ -887,7 +868,7 @@ int NativeAssets_Validate(void)
 		}
 		if (ok && (missingMovie || missingManifest || missingXA))
 		{
-			fprintf(stderr, "[CTR Native] Warning: missing optional media (%s%s%s). Unavailable audio/video will be skipped.\n",
+			fprintf(stderr, NATIVE_LOG_PREFIX "Warning: missing optional media (%s%s%s). Unavailable audio/video will be skipped.\n",
 			        missingMovie ? NATIVE_ASSETS_TEST_STR_PATH : "", missingMovie && (missingManifest || missingXA) ? ", " : "",
 			        missingManifest ? NATIVE_ASSETS_XNF_PATH
 			        : missingXA     ? "XA streams"

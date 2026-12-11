@@ -1,229 +1,10 @@
 #include "VehCommon.h"
-
-char s_oxide[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "oxide";
-char s_fake[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "fake";
-char s_pen[0x14] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "pen";
-char s_ntropy[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "ntropy";
-char s_joe[0x14] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "joe";
-char s_roo[0x14] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "roo";
-char s_papu[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "papu";
-char s_pinstripe[0x1c] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "pinstripe";
-char s_pura[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "pura";
-char s_polar[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "polar";
-char s_dingo[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "dingo";
-char s_ngin[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "ngin";
-char s_coco[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "coco";
-char s_tiny[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "tiny";
-char s_cortex[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "cortex";
-char s_crash[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "crash";
-// NOTE(aalhendi): The first-key exit compares this exact, zero-padded door name.
-char s_door5[0x18] CTR_PSX_MATCH_SECTION(".rdata.s_door5") = "door#5";
-
-struct MetaDataCHAR MetaDataCharacters[0x10] CTR_PSX_MATCH_SECTION(".data.MetaDataCharacters") = {[CRASH_BANDICOOT] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_crash,
-                                                                                                          .name_LNG_long = 44,
-                                                                                                          .name_LNG_short = 60,
-                                                                                                          .iconID = 32,
-                                                                                                          .engineID = BALANCED,
-                                                                                                      },
-                                                                                                  [NEO_CORTEX] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_cortex,
-                                                                                                          .name_LNG_long = 45,
-                                                                                                          .name_LNG_short = 61,
-                                                                                                          .iconID = 33,
-                                                                                                          .engineID = BALANCED,
-                                                                                                      },
-                                                                                                  [TINY_TIGER] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_tiny,
-                                                                                                          .name_LNG_long = 46,
-                                                                                                          .name_LNG_short = 62,
-                                                                                                          .iconID = 34,
-                                                                                                          .engineID = SPEED,
-                                                                                                      },
-                                                                                                  [COCO_BANDICOOT] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_coco,
-                                                                                                          .name_LNG_long = 47,
-                                                                                                          .name_LNG_short = 63,
-                                                                                                          .iconID = 35,
-                                                                                                          .engineID = ACCEL,
-                                                                                                      },
-                                                                                                  [N_GIN] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_ngin,
-                                                                                                          .name_LNG_long = 48,
-                                                                                                          .name_LNG_short = 64,
-                                                                                                          .iconID = 36,
-                                                                                                          .engineID = ACCEL,
-                                                                                                      },
-                                                                                                  [DINGODILE] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_dingo,
-                                                                                                          .name_LNG_long = 49,
-                                                                                                          .name_LNG_short = 65,
-                                                                                                          .iconID = 37,
-                                                                                                          .engineID = SPEED,
-                                                                                                      },
-                                                                                                  [POLAR] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_polar,
-                                                                                                          .name_LNG_long = 50,
-                                                                                                          .name_LNG_short = 66,
-                                                                                                          .iconID = 38,
-                                                                                                          .engineID = TURN,
-                                                                                                      },
-                                                                                                  [PURA] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_pura,
-                                                                                                          .name_LNG_long = 51,
-                                                                                                          .name_LNG_short = 67,
-                                                                                                          .iconID = 39,
-                                                                                                          .engineID = TURN,
-                                                                                                      },
-                                                                                                  [PINSTRIPE] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_pinstripe,
-                                                                                                          .name_LNG_long = 52,
-                                                                                                          .name_LNG_short = 68,
-                                                                                                          .iconID = 43,
-                                                                                                          .engineID = ACCEL,
-                                                                                                      },
-                                                                                                  [PAPU_PAPU] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_papu,
-                                                                                                          .name_LNG_long = 53,
-                                                                                                          .name_LNG_short = 69,
-                                                                                                          .iconID = 41,
-                                                                                                          .engineID = SPEED,
-                                                                                                      },
-                                                                                                  [RIPPER_ROO] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_roo,
-                                                                                                          .name_LNG_long = 54,
-                                                                                                          .name_LNG_short = 70,
-                                                                                                          .iconID = 40,
-                                                                                                          .engineID = TURN,
-                                                                                                      },
-                                                                                                  [KOMODO_JOE] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_joe,
-                                                                                                          .name_LNG_long = 55,
-                                                                                                          .name_LNG_short = 71,
-                                                                                                          .iconID = 42,
-                                                                                                          .engineID = BALANCED,
-                                                                                                      },
-                                                                                                  [N_TROPY] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_ntropy,
-                                                                                                          .name_LNG_long = 56,
-                                                                                                          .name_LNG_short = 72,
-                                                                                                          .iconID = 44,
-                                                                                                          .engineID = SPEED,
-                                                                                                      },
-                                                                                                  [PENTA_PENGUIN] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_pen,
-                                                                                                          .name_LNG_long = 58,
-                                                                                                          .name_LNG_short = 74,
-                                                                                                          .iconID = 53,
-                                                                                                          .engineID = TURN,
-                                                                                                      },
-                                                                                                  [FAKE_CRASH] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_fake,
-                                                                                                          .name_LNG_long = 59,
-                                                                                                          .name_LNG_short = 75,
-                                                                                                          .iconID = 54,
-                                                                                                          .engineID = BALANCED,
-                                                                                                      },
-                                                                                                  [NITROS_OXIDE] = {
-                                                                                                      .name_Debug = s_oxide,
-                                                                                                      .name_LNG_long = 57,
-                                                                                                      .name_LNG_short = 73,
-                                                                                                      .iconID = 55,
-                                                                                                      .engineID = BALANCED,
-                                                                                                  }};
-s16 g_characterIDs[8] CTR_PSX_MATCH_SECTION(".data.g_characterIDs") = {0, 1, 2, 3, 4, 5, 6, 7};
-
-#define PHYSWRAP(b, c, d, e, f, g) .unusedDebugStr = 0, .offset = b, .size = c, .value = {d, e, f, g}
-struct MetaPhys g_metaPhys[65] CTR_PSX_MATCH_SECTION(".data.g_metaPhys") = {
-    {PHYSWRAP(GRAVITY_OFFSET, 2, 900, 900, 900, 900)},
-    {PHYSWRAP(JUMP_OFFSET, 2, 4596, 4596, 4596, 4596)},
-    {PHYSWRAP(PEDAL_FRICTION_PERPENDICULAR_OFFSET, 2, 350, 350, 350, 350)},
-    {PHYSWRAP(PEDAL_FRICTION_FORWARD_OFFSET, 2, 120, 120, 120, 120)},
-    {PHYSWRAP(NO_PEDAL_FRICTION_PERPENDICULAR_OFFSET, 2, 425, 425, 425, 425)},
-    {PHYSWRAP(NO_PEDAL_FRICTION_FORWARD_OFFSET, 2, 120, 120, 120, 120)},
-    {PHYSWRAP(BRAKE_FRICTION_OFFSET, 2, 260, 260, 260, 260)},
-    {PHYSWRAP(DRIFT_CURVE_OFFSET, 2, 120, 120, 120, 120)},
-    {PHYSWRAP(DRIFT_FRICTION_OFFSET, 2, 120, 120, 120, 120)},
-    {PHYSWRAP(ACCEL_CLASS_STAT_OFFSET, 2, 480, 544, 448, 512)},
-    {PHYSWRAP(ACCEL_RESERVES_OFFSET, 2, 1152, 1152, 1152, 1152)},
-    {PHYSWRAP(SPEED_CLASS_STAT_OFFSET, 2, 13140, 13520, 13900, 12950)},
-    {PHYSWRAP(ACCEL_SPEED_CLASS_STAT_OFFSET, 2, 14640, 15020, 15400, 14450)},
-    {PHYSWRAP(SINGLE_TURBO_SPEED_OFFSET, 2, 2048, 2048, 2048, 2048)},
-    {PHYSWRAP(SACRED_FIRE_SPEED_OFFSET, 2, 4096, 4096, 4096, 4096)},
-    {PHYSWRAP(BACKWARD_SPEED_OFFSET, 2, 5120, 5120, 5120, 5120)},
-    {PHYSWRAP(MASK_SPEED_OFFSET, 2, 3900, 3900, 3900, 3900)},
-    {PHYSWRAP(DAMAGED_SPEED_OFFSET, 2, 4096, 4096, 4096, 4096)},
-    {PHYSWRAP(TURN_RATE_OFFSET, 1, 28, 26, 24, 30)},
-    {PHYSWRAP(BACKWARD_TURN_RATE_OFFSET, 1, 48, 48, 48, 48)},
-    {PHYSWRAP(TURN_DECREASE_RATE_OFFSET, 2, 4080, 9080, 5666, 7252)},
-    {PHYSWRAP(TURN_INPUT_DELAY_OFFSET, 2, 5000, 4500, 4000, 5500)},
-    {PHYSWRAP(PRE_TURBO_OFFSET, 2, 1000, 750, 500, 1250)},
-    {PHYSWRAP(TERMINAL_VELOCITY_OFFSET, 2, 20480, 20480, 20480, 20480)},
-    {PHYSWRAP(TERRAIN_FRICTION_BOOST_OFFSET, 2, 256, 256, 256, 256)},
-    {PHYSWRAP(STEER_ACCEL_STAGE4_FIRST_FRAME_OFFSET, 1, 64, 64, 64, 64)},
-    {PHYSWRAP(STEER_ACCEL_STAGE2_FIRST_FRAME_OFFSET, 1, 4, 4, 4, 4)},
-    {PHYSWRAP(STEER_ACCEL_STAGE2_FRAME_LENGTH_OFFSET, 1, 8, 8, 8, 8)},
-    {PHYSWRAP(STEER_ACCEL_STAGE1_MAX_STEER_OFFSET, 2, 3072, 3072, 3072, 3072)},
-    {PHYSWRAP(STEER_ACCEL_STAGE1_MIN_STEER_OFFSET, 2, 0, 0, 0, 0)},
-    {PHYSWRAP(STEER_ACCEL_TURN_VEL_SCALE_OFFSET, 2, 128, 128, 128, 128)},
-    {PHYSWRAP(STEER_ACCEL_TURN_VEL_LIMIT_OFFSET, 2, 0, 0, 0, 0)},
-    {PHYSWRAP(MODEL_ROT_VEL_MAX_OFFSET, 2, 350, 350, 350, 350)},
-    {PHYSWRAP(MODEL_ROT_VEL_MIN_OFFSET, 2, 450, 450, 450, 450)},
-    {PHYSWRAP(MODEL_TURN_COUNTER_STEER_STRENGTH_OFFSET, 1, 30, 30, 30, 30)},
-    {PHYSWRAP(MODEL_TURN_RETURN_STRENGTH_OFFSET, 1, 20, 20, 20, 20)},
-    {PHYSWRAP(MODEL_TURN_NEGATIVE_RETURN_STRENGTH_OFFSET, 1, 60, 60, 60, 60)},
-    {PHYSWRAP(MODEL_TURN_VELOCITY_LERP_OFFSET, 1, 10, 10, 10, 10)},
-    {PHYSWRAP(TURN_RESIST_MIN_OFFSET, 1, 32, 32, 32, 32)},
-    {PHYSWRAP(TURN_RESIST_MAX_OFFSET, 1, 224, 224, 224, 224)},
-    {PHYSWRAP(STEER_VEL_DRIFT_SWITCH_WAY_OFFSET, 1, -10, -10, -10, -10)},
-    {PHYSWRAP(STEER_VEL_DRIFT_STANDARD_OFFSET, 1, 22, 22, 22, 22)},
-    {PHYSWRAP(DRIFT_TURN_BASE_OFFSET, 1, 14, 10, 5, 18)},
-    {PHYSWRAP(DRIFT_TURN_STARTUP_SCALE_OFFSET, 1, 100, 100, 100, 100)},
-    {PHYSWRAP(DRIFT_TURN_RAMP_FRAMES_OFFSET, 1, 60, 60, 60, 60)},
-    {PHYSWRAP(DRIFT_FRAMES_TILL_SPINOUT_OFFSET, 1, 60, 60, 60, 60)},
-    {PHYSWRAP(DRIFT_SPIN_RATE_ACCEL_OFFSET, 2, 3000, 3000, 3000, 3000)},
-    {PHYSWRAP(DRIFT_SPIN_RATE_DECEL_OFFSET, 2, 500, 500, 500, 500)},
-    {PHYSWRAP(DRIFT_CAMERA_SPIN_RATE_OFFSET, 2, 384, 384, 384, 384)},
-    {PHYSWRAP(DRIFT_CAMERA_LERP_STEP_OFFSET, 1, 16, 16, 16, 16)},
-    {PHYSWRAP(DRIFT_RELEASE_TURN_ASSIST_FRAMES_OFFSET, 1, 15, 15, 15, 15)},
-    {PHYSWRAP(METAPHYS_33_OFFSET, 2, 8192, 8192, 8192, 8192)},
-    {PHYSWRAP(METAPHYS_34_OFFSET, 2, 8192, 8192, 8192, 8192)},
-    {PHYSWRAP(DRIFT_TURN_SAME_DIRECTION_ANGLE_OFFSET, 2, 300, 300, 300, 300)},
-    {PHYSWRAP(DRIFT_TURN_OPPOSITE_DIRECTION_ANGLE_OFFSET, 2, -128, -128, -128, -128)},
-    {PHYSWRAP(DRIFT_TURN_ANGLE_SCALE_OFFSET, 2, 768, 768, 768, 768)},
-    {PHYSWRAP(TURBO_MAX_ROOM_OFFSET, 1, 30, 30, 30, 30)},
-    {PHYSWRAP(TURBO_LOW_ROOM_WARNING_OFFSET, 1, 15, 15, 15, 15)},
-    {PHYSWRAP(TURBO_FULL_BAR_RESERVE_GAIN_OFFSET, 1, 60, 60, 60, 60)},
-    {PHYSWRAP(DRIFT_BOOST_DURATION_FRAMES_OFFSET, 1, 15, 15, 15, 15)},
-    {PHYSWRAP(DRIFT_BOOST_AXIS_KICK_RATE_OFFSET, 1, 36, 36, 36, 36)},
-    {PHYSWRAP(COLLISION_WEIGHT_OFFSET, 2, 256, 256, 300, 200)},
-    {PHYSWRAP(SLOPE_FORWARD_SPEED_BONUS_OFFSET, 2, 5120, 5120, 5120, 5120)},
-    {PHYSWRAP(SIDE_SPEED_CLAMP_OFFSET, 2, 2560, 2560, 2560, 2560)},
-    {PHYSWRAP(PROTOTYPE_KEY_OFFSET, 4, 15, 15, 15, 15)},
-};
-#undef PHYSWRAP
-
+#include "VehicleRetailMemory.h"
+#include <custom-characters/character_resources.h>
 
 enum
 {
 	VEH_BIRTH_ADV_RETURN_LEVEL_COUNT = 0x14,
-	VEH_BIRTH_DRIVER_BOTTOM_Y_OFFSET = 0x80,
-	VEH_BIRTH_COLL_PROBE_TOP_Y_OFFSET = 0x100,
 	VEH_BIRTH_DOOR_FORWARD_OFFSET = 800,
 	VEH_BIRTH_DOOR_SIDE_OFFSET = 0x200,
 	VEH_BIRTH_DOOR_Y_OFFSET = 0x17a,
@@ -235,21 +16,19 @@ enum
 	VEH_BIRTH_CHEAT_ITEM_MASK = HELD_ITEM_MASK,
 	VEH_BIRTH_CHEAT_ITEM_COUNT = 9,
 	VEH_BIRTH_CHEAT_DURATION = 0x2d00,
-	VEH_BIRTH_META_PHYS_COUNT = len(g_metaPhys),
-	VEH_BIRTH_WHEEL_SIZE = 0xccc,
-	VEH_BIRTH_RESERVED_0x412_INITIAL = 0x600,
-	VEH_BIRTH_STEERING_FRAMES_RESET = 10000,
-	VEH_BIRTH_QUIP_NONE = -1,
-	VEH_BIRTH_PLAYER_THREAD_FLAGS = SIZE_RELATIVE_POOL_BUCKET(DRIVER_NTSC_RETAIL_SIZE, NONE, LARGE, PLAYER),
+	VEH_BIRTH_PLAYER_THREAD_FLAGS = SIZE_RELATIVE_POOL_BUCKET(sizeof(struct Driver), NONE, LARGE, PLAYER),
 };
+
+CTR_STATIC_ASSERT(sizeof(struct Driver) < THREAD_LARGE_STACK_SIZE - sizeof(struct Item));
 
 typedef u32 VehBirthInstDefNameWord CTR_MAY_ALIAS;
 
 void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 {
-	SVec3 posTop;
 	SVec3 posBottom;
 	SVec3 warppadPos;
+	SVec3 gridRot = {0};
+	bool extraGridSlot = false;
 	struct Driver *driver = d;
 	s16 *warppadRot = NULL;
 	int spawnOutsideBoss = 0;
@@ -270,14 +49,7 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 	}
 
 	sps = CTR_SCRATCHPAD_PTR(struct ScratchpadStruct, 0x108);
-	sps->Union.QuadBlockColl.quadFlagsWanted = QUADBLOCK_FLAG_GROUND | QUADBLOCK_FLAG_COLLISION_SURFACE;
-	sps->Union.QuadBlockColl.quadFlagsIgnored = 0;
-	sps->Union.QuadBlockColl.searchFlags = 0;
-	if (initialTracker->numPlyrCurrGame < 3)
-	{
-		sps->Union.QuadBlockColl.searchFlags = COLL_SEARCH_HIGH_LOD;
-	}
-	sps->ptr_mesh_info = initialTracker->level1->ptr_mesh_info;
+	VehSpawn_InitGroundProbe(initialTracker, sps);
 
 	initialTracker->gameMode2 &= ~VEH_FREEZE_DOOR;
 
@@ -301,8 +73,8 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 			{
 				instIndex = 0;
 				doorModelID = STATIC_DOOR;
-				doorName = (u8 *)s_door5;
-				firstNameWord = ((VehBirthInstDefNameWord *)s_door5)[0];
+				doorName = (u8 *)rdata.s_door5;
+				firstNameWord = ((VehBirthInstDefNameWord *)rdata.s_door5)[0];
 				loopLimit = numInstances;
 				nameCursor = (u8 *)doorInst + 0xc;
 			VehBirth_DoorLoop:
@@ -349,8 +121,8 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 
 			spawnOutsideBoss = 1;
 			rewardIndex = 0;
-			rewards = advProgress.rewards;
-			trackIDs = advHubTrackIDs;
+			rewards = GAME_ADV_PROGRESS.rewards;
+			trackIDs = data.advHubTrackIDs;
 			trackOffset = (GAME_TRACKER->levelID - N_SANITY_BEACH) * 8;
 			do
 			{
@@ -369,7 +141,7 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 			{
 				register int hasAllTrophies CTR_PSX_REGISTER("$2") = spawnOutsideBoss;
 
-				if (hasAllTrophies && CHECK_ADV_BIT(advProgress.rewards, GAME_TRACKER->levelID - N_SANITY_BEACH + ADV_REWARD_FIRST_BOSS_KEY))
+				if (hasAllTrophies && CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID - N_SANITY_BEACH + ADV_REWARD_FIRST_BOSS_KEY))
 				{
 					spawnOutsideBoss = 0;
 				}
@@ -401,7 +173,7 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 			if (shouldSpawnOutside)
 			{
 				posBottom.x = GAME_TRACKER->level1->ptrSpawnType2_PosRot[1].coords.posRot[1].pos.x;
-				posBottom.y = GAME_TRACKER->level1->ptrSpawnType2_PosRot[1].coords.posRot[1].pos.y + VEH_BIRTH_DRIVER_BOTTOM_Y_OFFSET;
+				posBottom.y = GAME_TRACKER->level1->ptrSpawnType2_PosRot[1].coords.posRot[1].pos.y + VEH_SPAWN_DRIVER_BOTTOM_Y_OFFSET;
 				posBottom.z = GAME_TRACKER->level1->ptrSpawnType2_PosRot[1].coords.posRot[1].pos.z;
 				goto VehBirth_PositionReady;
 			}
@@ -411,7 +183,7 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 				if (GAME_TRACKER->podiumRewardID != NOFUNC)
 				{
 					posBottom.x = GAME_TRACKER->level1->ptrSpawnType2_PosRot[1].coords.posRot[0].pos.x;
-					posBottom.y = GAME_TRACKER->level1->ptrSpawnType2_PosRot[1].coords.posRot[0].pos.y + VEH_BIRTH_DRIVER_BOTTOM_Y_OFFSET;
+					posBottom.y = GAME_TRACKER->level1->ptrSpawnType2_PosRot[1].coords.posRot[0].pos.y + VEH_SPAWN_DRIVER_BOTTOM_Y_OFFSET;
 					posBottom.z = GAME_TRACKER->level1->ptrSpawnType2_PosRot[1].coords.posRot[0].pos.z;
 					goto VehBirth_PositionReady;
 				}
@@ -444,7 +216,7 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 
 					warppadRot = AH_WarpPad_GetSpawnPosRot(CTR_VECTOR_DATA(&(warppadPos)));
 					posBottom.x = warppadPos.x;
-					posBottom.y = warppadPos.y + VEH_BIRTH_DRIVER_BOTTOM_Y_OFFSET;
+					posBottom.y = warppadPos.y + VEH_SPAWN_DRIVER_BOTTOM_Y_OFFSET;
 					posBottom.z = warppadPos.z;
 					goto VehBirth_PositionReady;
 				}
@@ -457,44 +229,50 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 			register struct GameTracker *tracker CTR_PSX_REGISTER("$4");
 			register u32 spawnIndex CTR_PSX_REGISTER("$5");
 
-			spawnOrder = (u8 *)kartSpawnOrderArray;
+			spawnOrder = (u8 *)VEH_KART_SPAWN_ORDER;
 			driverID = driver->driverID;
 			tracker = GAME_TRACKER;
 			spawnIndex = spawnOrder[driverID];
 			CTR_PSX_KEEP_VALUE(spawnIndex);
 
+			VehStartGrid_GetTransform(tracker->level1, spawnIndex, &posBottom, &gridRot);
+			extraGridSlot = spawnIndex >= len(tracker->level1->DriverSpawn);
+			if (!extraGridSlot)
+			{
+				posBottom.y += VEH_SPAWN_DRIVER_BOTTOM_Y_OFFSET;
+			}
+
 			driver->actionsFlagSet |= ACTION_BEHIND_START_LINE;
-#ifdef CTR_NATIVE
 			if (tracker->level1->ptr_restart_points == NULL)
 			{
 				// NOTE(aalhendi): Retail does an unguarded low-address read here;
-				// native cannot dereference PS1 null-space for levels without a restart table.
-				driver->distanceToFinish_checkpoint = CTR_LOW_MEMORY_DIST_TO_FINISH << 3;
+				// native cannot dereference PS1 null-space for menu/hub-style LEVs.
+				driver->distanceToFinish_checkpoint = VEH_RETAIL_LOW_MEMORY_DIST_TO_FINISH << 3;
 			}
 			else
-#endif
 			{
 				driver->distanceToFinish_checkpoint = tracker->level1->ptr_restart_points[0].distToFinish << 3;
 			}
-			posBottom.x = tracker->level1->DriverSpawn[spawnIndex].pos.x;
-			posBottom.y = tracker->level1->DriverSpawn[spawnIndex].pos.y + VEH_BIRTH_DRIVER_BOTTOM_Y_OFFSET;
-			posBottom.z = tracker->level1->DriverSpawn[spawnIndex].pos.z;
 		}
 		}
 	}
 	else
 	{
 		posBottom.x = (s16)CTR_MipsSra(driver->posCurr.x, FRACTIONAL_BITS_8);
-		posBottom.y = (s16)CTR_MipsAddLo(CTR_MipsSra(driver->posCurr.y, FRACTIONAL_BITS_8), VEH_BIRTH_DRIVER_BOTTOM_Y_OFFSET);
+		posBottom.y = (s16)CTR_MipsAddLo(CTR_MipsSra(driver->posCurr.y, FRACTIONAL_BITS_8), VEH_SPAWN_DRIVER_BOTTOM_Y_OFFSET);
 		posBottom.z = (s16)CTR_MipsSra(driver->posCurr.z, FRACTIONAL_BITS_8);
 	}
 
 VehBirth_PositionReady:
-	posTop.x = posBottom.x;
-	posTop.y = (s16)CTR_MipsSubLo((u16)posBottom.y, VEH_BIRTH_COLL_PROBE_TOP_Y_OFFSET);
-	posTop.z = posBottom.z;
-
-	COLL_SearchBSP_CallbackQUADBLK(&posTop, &posBottom, sps, 0);
+	if (extraGridSlot)
+	{
+		driver->lastValid = NULL;
+		VehStartGrid_ResolveHeight(&posBottom, sps);
+	}
+	else
+	{
+		VehSpawn_ProbeGround(&posBottom, sps);
+	}
 
 	if (sps->boolDidTouchQuadblock != 0)
 	{
@@ -616,12 +394,9 @@ VehBirth_PositionReady:
 			}
 
 			{
-				u8 spawnIndex = (u8)kartSpawnOrderArray[driver->driverID];
-
-				driver->rotCurr.x = GAME_TRACKER->level1->DriverSpawn[spawnIndex].rot.x;
-				driver->rotCurr.y = GAME_TRACKER->level1->DriverSpawn[spawnIndex].rot.y;
-				driver->rotCurr.z = GAME_TRACKER->level1->DriverSpawn[spawnIndex].rot.z;
-				driver->rotCurr.y = ANG_MODULO_TWO_PI(driver->rotCurr.y + ANG_HALF_PI);
+				driver->rotCurr.x = gridRot.x;
+				driver->rotCurr.y = ANG_MODULO_TWO_PI(gridRot.y + ANG_HALF_PI);
+				driver->rotCurr.z = gridRot.z;
 			}
 		}
 	}
@@ -791,125 +566,12 @@ void VehBirth_TeleportAll(struct GameTracker *gGT, u32 spawnFlags)
 	}
 }
 
-enum
-{
-	VEH_EXTRA_DRIVER_MODEL_COUNT = 3,
-};
-
-typedef u32 VehBirthModelNameWord CTR_MAY_ALIAS;
-typedef u16 VehBirthHalfword CTR_MAY_ALIAS;
-typedef u32 VehBirthWord CTR_MAY_ALIAS;
-
-#define VEH_BIRTH_MODEL_NAME_EQUALS(model, search)                                                          \
-	((((const VehBirthModelNameWord *)(model)->name)[0] == ((const VehBirthModelNameWord *)(search))[0]) && \
-	 (((const VehBirthModelNameWord *)(model)->name)[1] == ((const VehBirthModelNameWord *)(search))[1]) && \
-	 (((const VehBirthModelNameWord *)(model)->name)[2] == ((const VehBirthModelNameWord *)(search))[2]) && \
-	 (((const VehBirthModelNameWord *)(model)->name)[3] == ((const VehBirthModelNameWord *)(search))[3]))
-
 struct Model *VehBirth_GetModelByName(char *searchName)
 {
-	int i;
-	register struct Model *m CTR_PSX_REGISTER("$6");
-	register struct Model **loadedModels CTR_PSX_REGISTER("$2");
-	struct Model *extraModel;
-	struct Model **models;
-
-	m = NULL;
-	i = (s32)(size_t)m;
-	// array to character models loaded,
-	// maximum of 4, used in VS mode
-	for (; i < VEH_EXTRA_DRIVER_MODEL_COUNT; i++)
-	{
-		extraModel = driverModelExtras[i].model;
-
-		if ((extraModel != NULL) && VEH_BIRTH_MODEL_NAME_EQUALS(extraModel, searchName))
-		{
-			// character found, return pointer
-			return extraModel;
-		}
-	}
-
-	loadedModels = PLYROBJECTLIST;
-
-	if (loadedModels != NULL)
-	{
-		models = loadedModels;
-		m = models[0];
-		if (m != NULL)
-		{
-			do
-			{
-				if (VEH_BIRTH_MODEL_NAME_EQUALS(m, searchName))
-				{
-					goto FoundModel;
-				}
-
-				models++;
-				m = models[0];
-			} while (m != NULL);
-		}
-	}
-
-FoundModel:
-	return m;
+	return LOAD_GetRetailCharacterModel(searchName);
 }
 
-#undef VEH_BIRTH_MODEL_NAME_EQUALS
-
-void VehBirth_SetConsts(struct Driver *driver)
-{
-	register struct MetaPhys *metaPhysBase CTR_PSX_REGISTER("$8");
-	register struct MetaPhys *metaPhys CTR_PSX_REGISTER("$5");
-	register u32 metaPhysPage CTR_PSX_REGISTER("$2");
-	register u32 metaPhysByteOffset CTR_PSX_REGISTER("$6");
-	register u32 i CTR_PSX_REGISTER("$7");
-	struct MetaDataCHAR *characterMetadata;
-	register s16 *characterIDs;
-
-	i = 0;
-	characterMetadata = MetaDataCharacters;
-	characterIDs = g_characterIDs;
-	VEH_LOAD_META_PHYS_BASE(metaPhysBase, metaPhysPage);
-	metaPhys = metaPhysBase;
-	metaPhysByteOffset = i;
-	for (; i < VEH_BIRTH_META_PHYS_COUNT; metaPhys++, i++, metaPhysByteOffset += sizeof(*metaPhys))
-	{
-		u32 engineValueOffset;
-		int driverFieldOffset;
-		u8 *metaPhysValue;
-		u8 *driverField;
-
-		switch ((u32)metaPhys->size)
-		{
-		case 1:
-			driverFieldOffset = metaPhys->offset;
-			engineValueOffset = characterMetadata[characterIDs[driver->driverID]].engineID * sizeof(s32);
-			engineValueOffset += metaPhysByteOffset;
-			metaPhysValue = (u8 *)((size_t)engineValueOffset + (size_t)metaPhysBase);
-			driverField = (u8 *)driver + driverFieldOffset;
-			driverField[0] = metaPhysValue[offsetof(struct MetaPhys, value)];
-			break;
-
-		case 2:
-			driverFieldOffset = metaPhys->offset;
-			engineValueOffset = characterMetadata[characterIDs[driver->driverID]].engineID * sizeof(s32);
-			engineValueOffset += metaPhysByteOffset;
-			metaPhysValue = (u8 *)((size_t)engineValueOffset + (size_t)metaPhysBase);
-			driverField = (u8 *)driver + driverFieldOffset;
-			*(VehBirthHalfword *)driverField = *(VehBirthHalfword *)(metaPhysValue + offsetof(struct MetaPhys, value));
-			break;
-
-		case 4:
-			driverFieldOffset = metaPhys->offset;
-			engineValueOffset = characterMetadata[characterIDs[driver->driverID]].engineID * sizeof(s32);
-			engineValueOffset += metaPhysByteOffset;
-			metaPhysValue = (u8 *)((size_t)engineValueOffset + (size_t)metaPhysBase);
-			driverField = (u8 *)driver + driverFieldOffset;
-			*(VehBirthWord *)driverField = *(VehBirthWord *)(metaPhysValue + offsetof(struct MetaPhys, value));
-			break;
-		}
-	}
-}
+#include "VehBirth_Consts.c"
 
 void VehBirth_EngineAudio_AllPlayers(void)
 {
@@ -923,7 +585,9 @@ void VehBirth_EngineAudio_AllPlayers(void)
 	{
 		d = th->object;
 		driverID = d->driverID;
-		engine = MetaDataCharacters[g_characterIDs[driverID]].engineID;
+		engine = Character_DriverEngine(driverID);
+		engine = Chaos_EngineClassForDriver(d, engine);
+		engine = EngineClass_AudioClass(engine);
 		CTR_PSX_MEMORY_BARRIER();
 		engine = (engine * 4) + driverID;
 
@@ -936,57 +600,14 @@ void VehBirth_NullThread(struct Thread *t)
 	(void)t;
 }
 
-void VehBirth_TireSprites(struct Thread *t)
-{
-	struct Driver *d = t->object;
-	struct IconGroup *tireAnim = GAME_TRACKER->iconGroup[0];
-	struct GameTracker *battleGameTracker;
-	int battleTeamID;
-	int battleLifeLimit;
-	int driverID = d->driverID;
-
-	struct Icon **tire = ICONGROUP_GETICONS(tireAnim);
-	d->wheelSprites = tire;
-
-	d->wheelSize = VEH_BIRTH_WHEEL_SIZE;
-
-	if (
-	    // if character ID is oxide
-	    (g_characterIDs[driverID] == NITROS_OXIDE) && (GAME_TRACKER->levelID != MAIN_MENU_LEVEL))
-	{
-		d->wheelSize = 0;
-	}
-
-	d->tireColor = DRIVER_TIRE_COLOR_DEFAULT;
-	d->tireColorCycleTimer = DRIVER_TIRE_COLOR_TIMER_INITIAL;
-	d->heldItemID = HELD_ITEM_NONE;
-
-	d->engineSoundMode = ENGINE_SOUND_DYNAMIC;
-
-	d->AxisAngle1_normalVec.y = FP_ONE;
-	d->AxisAngle2_normalVec.y = FP_ONE;
-	d->reserved_0x412 = VEH_BIRTH_RESERVED_0x412_INITIAL;
-	d->numFramesSpentSteering = VEH_BIRTH_STEERING_FRAMES_RESET;
-
-	d->terrainMeta1 = VehAfterColl_GetTerrain(TERRAIN_NONE);
-
-	battleGameTracker = GAME_TRACKER;
-	battleTeamID = d->driverID;
-	battleLifeLimit = battleGameTracker->battleLifeLimit;
-	d->BattleHUD.teamID = battleTeamID;
-	d->quip1 = VEH_BIRTH_QUIP_NONE;
-	d->quip3 = VEH_BIRTH_QUIP_NONE;
-	d->BattleHUD.numLives = battleLifeLimit;
-}
+#include "VehBirth_Appearance.c"
 
 void VehBirth_NonGhost(struct Thread *t, int index)
 {
 	register int playerIndex CTR_PSX_REGISTER("$19") = index;
 	struct Driver *d;
-	struct MetaDataCHAR *characterMetadata;
 	int collisionValue;
 	int id;
-	size_t characterMetadataAddress;
 	struct Model *m;
 	struct Instance *inst;
 	struct Instance *wakeInst;
@@ -1009,24 +630,25 @@ void VehBirth_NonGhost(struct Thread *t, int index)
 	t->driverCollisionReserved_0x40 = 0;
 
 	d = t->object;
-	characterMetadata = MetaDataCharacters;
+	// The recycled pool payload includes native fields beyond the retail prefix.
+	memset(d, 0, sizeof(*d));
+	d->maskIsAku = -1;
 
 	if ((GAME_TRACKER->gameMode1 & MAIN_MENU) != 0)
 	{
-		id = g_characterIDs[0];
+		id = GAME_CHARACTER_IDS[0];
 	}
 	else
 	{
 		register s16 *characterIDs CTR_PSX_REGISTER("$2");
 		register s16 *characterID CTR_PSX_REGISTER("$3");
 
-		characterIDs = g_characterIDs;
+		characterIDs = GAME_CHARACTER_IDS;
 		characterID = &characterIDs[playerIndex];
 		id = *characterID;
 	}
 
-	characterMetadataAddress = (size_t)characterMetadata + ((size_t)id * sizeof(*characterMetadata));
-	m = VehBirth_GetModelByName(((struct MetaDataCHAR *)characterMetadataAddress)->name_Debug);
+	m = LOAD_GetDriverModel(playerIndex, id);
 
 	inst = INSTANCE_Birth3D(m, m->name, t);
 
@@ -1055,16 +677,22 @@ void VehBirth_NonGhost(struct Thread *t, int index)
 	d->instSelf = inst;
 
 	VehBirth_TireSprites(t);
-#ifdef CTR_NATIVE
 	// NOTE(aalhendi): Retail leaves terrainMeta2 unset until COLL_FIXED;
 	// native cannot dereference the PS1 low-memory null-space before then.
-	// Supply the words retail reads there instead: the BIOS leaves its exception
-	// jump in low memory, so speedMultiplier is 0x03400008 until first ground
-	// contact, which changes the launch.
-	local_persist struct Terrain lowMemoryTerrain = {.flags = 0x275a0c80, .speedMultiplier = 0x03400008};
+	local_persist struct Terrain lowMemoryTerrain = {
+	    .flags = VEH_RETAIL_LOW_MEMORY_TERRAIN_FLAGS,
+	    .speedMultiplier = VEH_RETAIL_LOW_MEMORY_SPEED_MULTIPLIER,
+	};
 	d->terrainMeta2 = &lowMemoryTerrain;
-#endif
-	VehBirth_SetConsts(d);
+	if ((GAME_TRACKER->gameMode1 & GAME_MODE_MENU_OR_CUTSCENE_MASK) == 0 && playerIndex < GAME_TRACKER->numPlyrCurrGame)
+	{
+		const int defaultClass = Character_DriverEngine(playerIndex);
+		VehBirth_SetConstsForClass(d, VehBirth_EngineClassForPlayer(playerIndex, defaultClass));
+	}
+	else
+	{
+		VehBirth_SetConsts(d);
+	}
 
 	// if you are in cutscene or in main menu
 	if ((GAME_TRACKER->gameMode1 & GAME_MODE_MENU_OR_CUTSCENE_MASK) != 0)
@@ -1081,9 +709,8 @@ struct Driver *VehBirth_Player(int index)
 	register struct Driver *d CTR_PSX_REGISTER("$17");
 	int teamID;
 
-	t = PROC_BirthWithObject(VEH_BIRTH_PLAYER_THREAD_FLAGS, 0, s_player, 0);
+	t = PROC_BirthWithObject(VEH_BIRTH_PLAYER_THREAD_FLAGS, 0, VEH_PLAYER_THREAD_NAME, 0);
 	d = t->object;
-	memset(d, 0, DRIVER_NTSC_RETAIL_SIZE);
 
 	VehBirth_NonGhost(t, index);
 

@@ -6,11 +6,12 @@
 
 #define NATIVE_GPU_LINK_TERMINATOR 0x00ffffffu
 
-// NOTE(aalhendi): Native keeps PS1 GPU packet tags retail-shaped:
-// [len:8][link:24]. Under CTR_NATIVE the 24-bit link is a token into
-// registered host ranges, not a truncated host pointer.
+// PS1 GPU packet tags stay retail-shaped: [len:8][link:24].
+// The 24-bit link is a token into registered host ranges, not a truncated
+// host pointer.
 void NativeGpuLinks_Reset(void);
 uint32_t NativeGpuLinks_FromHostPointer(const void *hostPtr);
+uint32_t NativeGpuLinks_FromHostPointerAt(const void *hostPtr, const char *file, int line, const char *function);
 void *NativeGpuLinks_ToHostPointer(uint32_t token);
 int NativeGpuLinks_IsTerminator(uint32_t token);
 int NativeGpuLinks_IsRegisteredHostPointer(const void *hostPtr);

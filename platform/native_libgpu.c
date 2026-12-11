@@ -10,7 +10,9 @@
 
 #include <platform/native_renderer.h>
 #include <platform/native_gpu.h>
+#include <platform/graphics/native_text_vertices.h>
 #include <platform/native_perf.h>
+#include <platform/native_pgxp.h>
 #include <gpu.h>
 #include <platform.h>
 
@@ -174,14 +176,68 @@ DISPENV *PutDispEnv(DISPENV *env)
 	return 0;
 }
 
+DISPENV *SetDefDispEnv(DISPENV *env, int x, int y, int w, int h)
+{
+	env->disp.x = x;
+	env->disp.y = y;
+	env->disp.w = w;
+	env->disp.h = h;
+
+	env->screen.x = 0;
+	env->screen.y = 0;
+	env->screen.w = 0;
+	env->screen.h = 0;
+
+	env->isrgb24 = 0;
+	env->isinter = 0;
+	env->pad1 = 0;
+	env->pad0 = 0;
+
+	return 0;
+}
+
 DRAWENV *PutDrawEnv(DRAWENV *env)
 {
 	memcpy(&activeDrawEnv, env, sizeof(DRAWENV));
 	return 0;
 }
 
+DRAWENV *SetDefDrawEnv(DRAWENV *env, int x, int y, int w, int h)
+{
+	env->clip.x = x;
+	env->clip.y = y;
+	env->clip.w = w;
+	env->clip.h = h;
+
+	env->tw.x = 0;
+	env->tw.y = 0;
+	env->tw.w = 0;
+	env->tw.h = 0;
+	env->r0 = 0;
+	env->g0 = 0;
+	env->b0 = 0;
+	env->dtd = 1;
+
+	if (GetVideoMode() == MODE_NTSC)
+	{
+		env->dfe = h < 289 ? 1 : 0;
+	}
+	else
+	{
+		env->dfe = h < 257 ? 1 : 0;
+	}
+
+	env->ofs[0] = x;
+	env->ofs[1] = y;
+	env->tpage = 10;
+	env->isbg = 0;
+
+	return env;
+}
+
 void SetDrawEnv(DR_ENV *dr_env, DRAWENV *env)
 {
+	// Upstream CTR-tools/ctr-native 48d4c04a6: preserve PsyQ background clears.
 	dr_env->code[0] = ((env->clip.y & 0x3FF) << 10) | (env->clip.x & 0x3FF) | 0xE3000000;
 	dr_env->code[1] = (((env->clip.y + env->clip.h - 1) & 0x3FF) << 10) | ((env->clip.x + env->clip.w - 1) & 0x3FF) | 0xE4000000;
 	dr_env->code[2] = ((env->ofs[1] & 0x7FF) << 11) | (env->ofs[0] & 0x7FF) | 0xE5000000;
@@ -196,13 +252,21 @@ void SetDrawEnv(DR_ENV *dr_env, DRAWENV *env)
 		int width = env->clip.w;
 		int height = env->clip.h;
 		if (width < 0)
+		{
 			width = 0;
+		}
 		else if (width >= VRAM_WIDTH)
+		{
 			width = VRAM_WIDTH - 1;
+		}
 		if (height < 0)
+		{
 			height = 0;
+		}
 		else if (height >= VRAM_HEIGHT)
+		{
 			height = VRAM_HEIGHT - 1;
+		}
 
 		// NOTE(aalhendi): PsyQ queues an opaque TILE after the environment, not
 		// an immediate VRAM clear. Subtract offsets to cover the VRAM clip rectangle.
@@ -212,6 +276,31 @@ void SetDrawEnv(DR_ENV *dr_env, DRAWENV *env)
 		length = 9;
 	}
 	setlen(dr_env, length);
+}
+
+void SetDrawMove(DR_MOVE *p, RECT16 *rect, int x, int y)
+{
+	char len = 5;
+
+	if (rect->w == 0 || rect->h == 0)
+	{
+		len = 0;
+	}
+
+	p->code[0] = 0x1000000;
+	p->code[1] = 0x80000000;
+	p->code[2] = ((u32)(u16)rect->x) | ((u32)(u16)rect->y << 16);
+	p->code[3] = ((u32)y << 16) | (u16)x;
+	p->code[4] = ((u32)(u16)rect->w) | ((u32)(u16)rect->h << 16);
+
+	setlen(p, len);
+}
+
+void SetPsyXTexture(DR_PSYX_TEX *p, u32 texture, int width, int height)
+{
+	p->code[0] = 0xb1000000 | (texture & 0xffffff);
+	p->code[1] = ((u32)width & 0xfff) | (((u32)height & 0xfff) << 16);
+	setlen(p, 2);
 }
 
 uint32_t DrawSyncCallback(void (*func)(void))
@@ -242,6 +331,9 @@ void DrawOTag(void *p)
 		ParsePrimitivesLinkedList((uint32_t *)p, 0);
 		DrawAllSplits();
 	} while (g_dbg_emulatorPaused);
+	// The OT is consumed, so every precise vertex bound to it is now stale.
+	NativePgxp_EndFrame();
+	NativeTextVertices_EndFrame();
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_DRAW_OTAG);
 }
 
@@ -259,4 +351,13 @@ void DrawPrim(void *p)
 	}
 
 	ParsePrimitivesLinkedList((uint32_t *)p, 1);
+}
+
+void AddPrim(void *ot, void *p)
+{
+	u32 otTag = CTR_GPU_ReadTagWord(ot);
+	u32 primTag = CTR_GPU_ReadTagWord(p);
+
+	CTR_GPU_WriteTagWord(p, CtrGpu_PackOTTag(otTag, primTag & 0xff000000u));
+	CTR_GPU_WriteTagWord(ot, CtrGpu_PrimToOTLink24(p));
 }

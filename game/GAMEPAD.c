@@ -1,105 +1,11 @@
 #include <common.h>
+#include <platform/config/native_controls.h>
 
-struct GamepadButtonMap gamepadMapBtn[20] CTR_PSX_MATCH_SECTION(".data.gamepadMapBtn") = {
-    {// RAW_BTN_UP = 0x10
-	 .rawInput = 0x10001000,
-
-	 .buttons = BTN_UP},
-
-    {// RAW_BTN_DOWN = 0x40
-	 .rawInput = 0x40004000,
-
-	 .buttons = BTN_DOWN},
-
-    {// RAW_BTN_LEFT = 0x80
-	 .rawInput = 0x80008000,
-
-	 .buttons = BTN_LEFT},
-
-    {// RAW_BTN_RIGHT = 0x20
-	 .rawInput = 0x20002000,
-
-	 .buttons = BTN_RIGHT},
-
-    {// RAW_BTN_TRIANGLE = 0x1000
-	 .rawInput = 0x00080010,
-
-	 .buttons = BTN_TRIANGLE},
-
-    {// RAW_BTN_CROSS = 0x4000
-	 .rawInput = 0x00400040,
-
-	 .buttons = BTN_CROSS_one},
-
-    {// RAW_BTN_SQUARE = 0x8000
-	 .rawInput = 0x00040080,
-
-	 .buttons = BTN_SQUARE_one},
-
-    {// RAW_BTN_CIRCLE = 0x2000
-	 .rawInput = 0x00200020,
-
-	 .buttons = BTN_CIRCLE},
-
-    {// RAW_BTN_L2 = 0x100
-	 .rawInput = 0x00010001,
-
-	 .buttons = BTN_L2_one},
-
-    {// RAW_BTN_L2 = 0x100
-	 .rawInput = 0x00010001,
-
-	 .buttons = BTN_L2_two},
-
-    {// RAW_BTN_R2 = 0x200
-	 .rawInput = 0x00800002,
-
-	 .buttons = BTN_R2},
-
-    {// RAW_BTN_START = 8
-	 .rawInput = 0x08000800,
-
-	 .buttons = BTN_START},
-
-    {// RAW_BTN_SELECT = 1
-	 .rawInput = 0x01000100,
-
-	 .buttons = BTN_SELECT},
-
-    {// RAW_BTN_CROSS = 0x4000
-	 .rawInput = 0x00400040,
-
-	 .buttons = BTN_CROSS_two},
-
-    {// RAW_BTN_SQUARE = 0x8000
-	 .rawInput = 0x00040080,
-
-	 .buttons = BTN_SQUARE_two},
-
-    {// RAW_BTN_L1 = 0x400
-	 .rawInput = 0x00020004,
-
-	 .buttons = BTN_L1},
-
-    {// RAW_BTN_R1 = 0x800
-	 .rawInput = 0x00100008,
-
-	 .buttons = BTN_R1},
-
-    {// RAW_BTN_L3 = 0x2
-	 .rawInput = 0x02000200,
-
-	 .buttons = BTN_L3},
-
-    {// RAW_BTN_R3 = 0x4
-	 .rawInput = 0x04000400,
-
-	 .buttons = BTN_R3},
-
-    //{} - null
-};
-
-u8 padActuatorAlignment[8] CTR_PSX_MATCH_SECTION(".sdata") = {0, 1, 0xff, 0xff, 0xff, 0xff, 1, 0};
+#ifndef GAMEPAD_ACT_ALIGN
+#define GAMEPAD_ACT_ALIGN  sdata->padActuatorAlignment
+#define GAMEPAD_BUTTON_MAP data.gamepadMapBtn
+#define GAMEPAD_WHEEL_DATA data.rwd
+#endif
 
 void GAMEPAD_Init(struct GamepadSystem *gGamepads)
 {
@@ -123,9 +29,9 @@ void GAMEPAD_Init(struct GamepadSystem *gGamepads)
 	return;
 }
 
-void GAMEPAD_SetMainMode(struct GamepadSystem *gGamepads)
+
+void GAMEPAD_SetMainMode(void)
 {
-	(void)gGamepads;
 	PadSetMainMode(0, 0, 0);
 	PadSetMainMode(1, 0, 0);
 	PadSetMainMode(2, 0, 0);
@@ -135,6 +41,7 @@ void GAMEPAD_SetMainMode(struct GamepadSystem *gGamepads)
 	PadSetMainMode(0x12, 0, 0);
 	PadSetMainMode(0x13, 0, 0);
 }
+
 
 void GAMEPAD_ProcessState(struct GamepadBuffer *pad, s32 padState, s32 id)
 {
@@ -188,19 +95,23 @@ void GAMEPAD_ProcessState(struct GamepadBuffer *pad, s32 padState, s32 id)
 				pad->motorPower[numMotors] = 0;
 			}
 
-			PadSetAct(id, &pad->motorSubmit[0], sizeof(pad->motorSubmit));
-
-			if (PadSetActAlign(id, &padActuatorAlignment[0]) != 0)
+			if (PadSetActAlign(id, &GAMEPAD_ACT_ALIGN[0]) != 0)
 			{
 				pad->gamepadType = 2;
 			}
+			break;
 		}
+		}
+		if (pad->gamepadType == 2)
+		{
+			PadSetAct(id, &pad->motorSubmit[0], sizeof(pad->motorSubmit));
 		}
 		break;
 	}
 	}
 	return;
 }
+
 
 void GAMEPAD_PollVsync(struct GamepadSystem *gGamepads)
 {
@@ -229,6 +140,7 @@ void GAMEPAD_PollVsync(struct GamepadSystem *gGamepads)
 		}
 	}
 
+
 	// loop through all gamepad ports
 	// that gameplay cares about. Either
 	// 1 or 2, main ports on console
@@ -246,17 +158,13 @@ void GAMEPAD_PollVsync(struct GamepadSystem *gGamepads)
 				{
 					pad = &gGamepads->gamepad[padIndex];
 					packet = &gGamepads->slotBuffer[port].controller;
-					if (packet->controllerData == (PAD_ID_MULTITAP << 4))
+					bool connected = packet->plugged == PLUGGED;
+					if (connected && packet->controllerData == (PAD_ID_MULTITAP << 4))
 					{
-						if (packet->plugged != PLUGGED)
-						{
-							goto unplugged;
-						}
 						packet = &gGamepads->slotBuffer[port].multitap.controllers[tap];
 					}
-					if (packet->plugged != PLUGGED)
+					if (!connected || packet->plugged != PLUGGED)
 					{
-					unplugged:
 						// no analog sticks found
 						pad->gamepadType = 0;
 					}
@@ -298,6 +206,7 @@ void GAMEPAD_PollVsync(struct GamepadSystem *gGamepads)
 	}
 }
 
+
 s32 GAMEPAD_GetNumConnected(struct GamepadSystem *gGamepads)
 {
 	s32 bitwiseConnected = 0;
@@ -329,6 +238,7 @@ s32 GAMEPAD_GetNumConnected(struct GamepadSystem *gGamepads)
 		}
 	}
 
+
 	port = 0;
 	if (numPorts != 0)
 	{
@@ -343,20 +253,15 @@ s32 GAMEPAD_GetNumConnected(struct GamepadSystem *gGamepads)
 					slotPacket = &gGamepads->slotBuffer[port];
 					// NOTE(aalhendi): Native can switch between single-pad and multitap
 					// layouts on hotplug. An unplugged slot must not retain the old view.
-#ifdef CTR_NATIVE
 					pad->ptrControllerPacket = NULL;
-#endif
 					packet = &slotPacket->controller;
-					if (slotPacket->multitap.controllerData == (PAD_ID_MULTITAP << 4))
+					bool connected = packet->plugged == PLUGGED;
+					if (connected && slotPacket->multitap.controllerData == (PAD_ID_MULTITAP << 4))
 					{
-						if (slotPacket->multitap.plugged != PLUGGED)
-						{
-							goto nextPad;
-						}
 						packet = &slotPacket->multitap.controllers[tap];
 					}
 
-					if (packet->plugged == PLUGGED)
+					if (connected && packet->plugged == PLUGGED)
 					{
 						bitwiseConnected |= 1 << (port * 4 + tap);
 						gGamepads->numGamepadsConnected = padIndex + 1;
@@ -364,8 +269,6 @@ s32 GAMEPAD_GetNumConnected(struct GamepadSystem *gGamepads)
 						pad->ptrControllerPacket = packet;
 						pad->gamepadID = port * 0x10 + tap;
 					}
-
-				nextPad:
 
 					padIndex += 1;
 					tap++;
@@ -418,6 +321,7 @@ s32 GAMEPAD_ProcessHold(struct GamepadSystem *gGamepads)
 	struct GamepadBuffer *pad;
 	struct ControllerPacket *ptrControllerPacket;
 
+
 	// loop through all 8 gamepadBuffers
 	for (i = 0; i < 8; i++)
 	{
@@ -462,7 +366,7 @@ s32 GAMEPAD_ProcessHold(struct GamepadSystem *gGamepads)
 			}
 
 			// gamepadMapBtn maps RawInput to Buttons to support different controller types.
-			for (buttonMap = &gamepadMapBtn[0]; (buttonMapRawInput = buttonMap->rawInput) != 0; buttonMap++)
+			for (buttonMap = &GAMEPAD_BUTTON_MAP[0]; (buttonMapRawInput = buttonMap->rawInput) != 0; buttonMap++)
 			{
 				if ((rawInput & buttonMapRawInput) != 0)
 				{
@@ -497,6 +401,7 @@ s32 GAMEPAD_ProcessHold(struct GamepadSystem *gGamepads)
 
 	return heldAny;
 }
+
 
 static inline s32 GAMEPAD_ProcessSticks_IsAnalogLike(u8 controllerData)
 {
@@ -636,7 +541,7 @@ void GAMEPAD_ProcessSticks(struct GamepadSystem *gGamepads)
 	register s32 center CTR_PSX_REGISTER("a2") = 0x80;
 	CTR_PSX_OBSERVE_VALUE(center);
 
-	for (rwd = &g_rwd[0]; i < 8; i++)
+	for (rwd = &GAMEPAD_WHEEL_DATA[0]; i < 8; i++)
 	{
 		pad = &gGamepads->gamepad[i];
 		packet = pad->ptrControllerPacket;
@@ -767,15 +672,13 @@ void GAMEPAD_ProcessSticks(struct GamepadSystem *gGamepads)
 			}
 			else if (useRaw)
 			{
-				pad->stickLX = pad->inputStickLX;
-				goto resolveY;
+				axisValue = pad->inputStickLX;
 			}
 			else
 			{
 				axisValue = GAMEPAD_ProcessSticks_StepTowardCenter(pad->stickLX);
 			}
 			pad->stickLX = axisValue;
-		resolveY:;
 			if (pad->buttonsHeldCurrFrame & BTN_UP)
 			{
 				axisValue = GAMEPAD_ProcessSticks_StepTowardZero(pad->stickLY);
@@ -786,15 +689,13 @@ void GAMEPAD_ProcessSticks(struct GamepadSystem *gGamepads)
 			}
 			else if (useRaw)
 			{
-				pad->stickLY = pad->inputStickLY;
-				goto nextPad;
+				axisValue = pad->inputStickLY;
 			}
 			else
 			{
 				axisValue = GAMEPAD_ProcessSticks_StepTowardCenter(pad->stickLY);
 			}
 			pad->stickLY = axisValue;
-		nextPad:;
 		}
 		else
 		{
@@ -802,14 +703,13 @@ void GAMEPAD_ProcessSticks(struct GamepadSystem *gGamepads)
 		}
 		// NOTE(aalhendi): Only four pads can connect. Native must stay within
 		// the wheel table while the remaining, empty gamepad buffers are cleared.
-#ifdef CTR_NATIVE
 		if (i < 3)
-#endif
 		{
 			rwd = (struct RacingWheelData *)((char *)rwd + sizeof(struct RacingWheelData));
 		}
 	}
 }
+
 
 // Writes all gamepad variables
 // for Tap and Release, based on Hold,
@@ -826,7 +726,8 @@ s32 GAMEPAD_ProcessTapRelease(struct GamepadSystem *gGamepads)
 
 	if (numConnected > 0)
 	{
-		analogButtonsEnabled = padActuatorAlignment[6];
+		analogButtonsEnabled = sdata->padActuatorAlignment[6];
+
 
 		do
 		{
@@ -879,6 +780,7 @@ s32 GAMEPAD_ProcessTapRelease(struct GamepadSystem *gGamepads)
 
 	return heldAny;
 }
+
 
 void GAMEPAD_ProcessMotors(struct GamepadSystem *gGS)
 {
@@ -1079,6 +981,7 @@ void GAMEPAD_ProcessMotors(struct GamepadSystem *gGS)
 	}
 }
 
+
 #ifdef CTR_INTERNAL
 // NOTE(aalhendi): Internal GDB input shim for runtime probes.
 // gCtrDebugPadTap is one-frame input; gCtrDebugPadHeld stays pressed until reset.
@@ -1103,7 +1006,6 @@ s32 GAMEPAD_ProcessAnyoneVars(struct GamepadSystem *gGamepads)
 	s32 i;
 	struct GamepadBuffer *pad;
 
-#ifdef CTR_NATIVE
 	// NOTE(aalhendi): Native hotplug/replay can replace the pad bus layout before
 	// input is decoded. Refresh packet views now, but preserve the connection flags
 	// so MainFrame can still acknowledge and report disconnects later.
@@ -1119,7 +1021,6 @@ s32 GAMEPAD_ProcessAnyoneVars(struct GamepadSystem *gGamepads)
 			pad->buttonsReleased = 0;
 		}
 	}
-#endif
 
 	// process gamepads
 	heldAny = GAMEPAD_ProcessHold(gGamepads);
@@ -1171,6 +1072,7 @@ s32 GAMEPAD_ProcessAnyoneVars(struct GamepadSystem *gGamepads)
 	return heldAny;
 }
 
+
 void GAMEPAD_JogCon1(struct Driver *d, s32 val, u16 timeMS)
 {
 	struct GamepadBuffer *gb;
@@ -1179,7 +1081,7 @@ void GAMEPAD_JogCon1(struct Driver *d, s32 val, u16 timeMS)
 		return;
 	}
 
-	gb = &g_gamepadsPtr->gamepad[d->driverID];
+	gb = &GAMEPADS->gamepad[d->driverID];
 
 	if ((gb->jogEffectCommand & 0xf) > (val & 0xf))
 	{
@@ -1190,6 +1092,7 @@ void GAMEPAD_JogCon1(struct Driver *d, s32 val, u16 timeMS)
 	gb->jogEffectTimeMS = timeMS;
 }
 
+
 void GAMEPAD_JogCon2(struct Driver *d, u8 val, s16 timeMS)
 {
 	struct GamepadBuffer *gb;
@@ -1198,11 +1101,12 @@ void GAMEPAD_JogCon2(struct Driver *d, u8 val, s16 timeMS)
 		return;
 	}
 
-	gb = &g_gamepadsPtr->gamepad[d->driverID];
+	gb = &GAMEPADS->gamepad[d->driverID];
 
 	gb->jogRequestedForce = val;
 	gb->jogForceOverrideTimeMS = timeMS;
 }
+
 
 void GAMEPAD_ShockFreq(struct Driver *d, s32 frame, s32 val)
 {
@@ -1212,14 +1116,12 @@ void GAMEPAD_ShockFreq(struct Driver *d, s32 frame, s32 val)
 		return;
 	}
 
-	// 0 for enabled,
-	// 1 for disabled
-	if ((GAME_TRACKER->gameMode1 & (P1_VIBRATE << d->driverID)) != 0)
+	if (!NativeControls_GetPlayerVibration(d->driverID))
 	{
 		return;
 	}
 
-	gb = &g_gamepadsPtr->gamepad[d->driverID];
+	gb = &GAMEPADS->gamepad[d->driverID];
 
 	if (gb->framesSinceLastInput >= 0x385)
 	{
@@ -1235,6 +1137,7 @@ void GAMEPAD_ShockFreq(struct Driver *d, s32 frame, s32 val)
 	gb->shockValFreq = val;
 }
 
+
 void GAMEPAD_ShockForce1(struct Driver *d, s32 frame, s32 val)
 {
 	struct GamepadBuffer *gb;
@@ -1243,14 +1146,12 @@ void GAMEPAD_ShockForce1(struct Driver *d, s32 frame, s32 val)
 		return;
 	}
 
-	// 0 for enabled,
-	// 1 for disabled
-	if ((GAME_TRACKER->gameMode1 & (P1_VIBRATE << d->driverID)) != 0)
+	if (!NativeControls_GetPlayerVibration(d->driverID))
 	{
 		return;
 	}
 
-	gb = &g_gamepadsPtr->gamepad[d->driverID];
+	gb = &GAMEPADS->gamepad[d->driverID];
 
 	if (gb->framesSinceLastInput >= 0x385)
 	{
@@ -1266,6 +1167,7 @@ void GAMEPAD_ShockForce1(struct Driver *d, s32 frame, s32 val)
 	gb->shockValForce1 = (u8)val;
 }
 
+
 void GAMEPAD_ShockForce2(struct Driver *d, s32 frame, s32 val)
 {
 	struct GamepadBuffer *gb;
@@ -1274,14 +1176,12 @@ void GAMEPAD_ShockForce2(struct Driver *d, s32 frame, s32 val)
 		return;
 	}
 
-	// 0 for enabled,
-	// 1 for disabled
-	if ((GAME_TRACKER->gameMode1 & (P1_VIBRATE << d->driverID)) != 0)
+	if (!NativeControls_GetPlayerVibration(d->driverID))
 	{
 		return;
 	}
 
-	gb = &g_gamepadsPtr->gamepad[d->driverID];
+	gb = &GAMEPADS->gamepad[d->driverID];
 
 	if (gb->framesSinceLastInput >= 0x385)
 	{

@@ -2,7 +2,7 @@
 
 int MATH_Cos(u32 angle)
 {
-	struct TrigTable *trigBase = g_trigApprox;
+	struct TrigTable *trigBase = data.trigApprox;
 	u32 trig = CTR_ReadU32LE(&trigBase[ANG_MODULO_HALF_PI(angle)]);
 
 	if ((angle & ANG_QUADRANT_BIT) != 0)

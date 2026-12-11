@@ -1,6 +1,8 @@
 #ifndef CTR_NATIVE_NAMESPACE_LOAD_H
 #define CTR_NATIVE_NAMESPACE_LOAD_H
 
+#include <limits.h>
+
 enum BigIndex
 {
 	// 1p, 2p, 4p, relic
@@ -109,6 +111,17 @@ enum LoadCdSectorConstants
 
 CTR_STATIC_ASSERT((u32)LOAD_CD_DATA_SECTOR_ALIGN_MASK == 0xfffff800u);
 
+// Sector-aligned bytes a bigfile entry occupies once loaded, or -1 for an invalid entry.
+static inline int LOAD_GetBigfileEntryBytes(const struct BigHeader *bigfile, int index)
+{
+	const struct BigEntry *entries = BIG_GETENTRY(bigfile);
+	if (index < 0 || index >= bigfile->numEntry || entries[index].size < 0 || entries[index].size > INT_MAX - LOAD_CD_DATA_SECTOR_ROUND_MASK)
+	{
+		return -1;
+	}
+	return (entries[index].size + LOAD_CD_DATA_SECTOR_ROUND_MASK) & LOAD_CD_DATA_SECTOR_ALIGN_MASK;
+}
+
 enum LoadCharacterConstants
 {
 	LOAD_CHARACTER_ID_COUNT = 8,
@@ -117,6 +130,10 @@ enum LoadCharacterConstants
 	LOAD_2P_AI_SET_RACER_COUNT = 4,
 	LOAD_2P_AI_SET_COUNT = 7,
 	LOAD_PURPLE_GEM_CUP_AI_SET_INDEX = LOAD_2P_AI_SET_COUNT,
+	// Retail boss races are solo, so the boss takes the second driver slot.
+	LOAD_ADVENTURE_BOSS_DRIVER_SLOT_SOLO = 1,
+	// A race that is not part of a gem cup.
+	LOAD_CUP_ID_NONE = -1,
 };
 
 CTR_STATIC_ASSERT((LOAD_2P_AI_SET_COUNT * LOAD_2P_AI_SET_RACER_COUNT) == 0x1c);
@@ -157,7 +174,12 @@ enum LoadHubConstants
 
 enum LoadQueueConstants
 {
-	LOAD_QUEUE_SLOT_COUNT = 8,
+	// Budget 16 standalone racer models, their shared pack, and one existing
+	// batch of up to seven requests (the podium load).
+	LOAD_QUEUE_RACER_MODEL_BUDGET = 16,
+	LOAD_QUEUE_RACER_PACK_BUDGET = 1,
+	LOAD_QUEUE_EXISTING_BATCH_BUDGET = 7,
+	LOAD_QUEUE_SLOT_COUNT = LOAD_QUEUE_RACER_MODEL_BUDGET + LOAD_QUEUE_RACER_PACK_BUDGET + LOAD_QUEUE_EXISTING_BATCH_BUDGET,
 	LOAD_QUEUE_FIRST_PENDING_SLOT = 1,
 	LOAD_QUEUE_VRAM_CALLBACK_DELAY_FRAMES = 3,
 };
@@ -253,7 +275,11 @@ enum LoadTypeLegacy
 	LT_DRAM = 2,
 
 	// read with vram transfer
-	LT_VRAM = 3
+	LT_VRAM = 3,
+
+	// Native library files; subfileIndex contains a custom runtime level ID.
+	LT_NATIVE_TRACK_LEV = 4,
+	LT_NATIVE_TRACK_VRM = 5
 };
 
 // New system

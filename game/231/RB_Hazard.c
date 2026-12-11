@@ -4,6 +4,10 @@
 int RB_Hazard_HurtDriver(struct Driver *driverVictim, int damageType, struct Driver *driverAttacker, int reason)
 {
 	int result;
+	if (Chaos_InterceptDriverDamage(driverVictim, damageType, driverAttacker, reason))
+	{
+		return 0;
+	}
 
 	if ((driverVictim->actionsFlagSet & ACTION_BOT) != 0)
 	{
@@ -30,7 +34,7 @@ struct Instance *RB_Hazard_CollideWithDrivers(struct Instance *weaponInst, s16 p
 
 	{
 		int i;
-		for (i = 0; i < 8; i++)
+		for (i = 0; i < (int)len(GAME_TRACKER->drivers); i++)
 		{
 			struct Instance *driverInst;
 			struct Driver *driver = GAME_TRACKER->drivers[i];
@@ -40,6 +44,10 @@ struct Instance *RB_Hazard_CollideWithDrivers(struct Instance *weaponInst, s16 p
 				continue;
 			}
 			if (driver->kartState == KS_MASK_GRABBED)
+			{
+				continue;
+			}
+			if (Chaos_IgnoresContact(weaponInst->thread, driver->instSelf->thread))
 			{
 				continue;
 			}
@@ -64,8 +72,10 @@ struct Instance *RB_Hazard_CollideWithDrivers(struct Instance *weaponInst, s16 p
 				distCheck = (u32)dx * dx + (u32)dz * dz;
 			}
 
+			const u32 reach = Chaos_SquaredHitRadius(driver->instSelf->thread, (u32)hitRadius);
+
 			// 2D collision, or 3D sphere
-			if (distCheck < (u32)hitRadius)
+			if (distCheck < reach)
 			{
 				if ((parentSafetyFrames != 0) && (driverInst == mineDriverInst))
 				{
@@ -73,7 +83,7 @@ struct Instance *RB_Hazard_CollideWithDrivers(struct Instance *weaponInst, s16 p
 				}
 
 				// The vertical bound also turns the planar test into a cylinder.
-				if ((s32)((u32)dy * dy) < (s32)((u32)hitRadius << 2))
+				if ((s32)((u32)dy * dy) < (s32)(reach << 2))
 				{
 					return driverInst;
 				}
@@ -218,7 +228,7 @@ int RB_Hazard_ThCollide_Generic(struct Thread *thread, struct Thread *other, voi
 
 			// if no driver hit TNT,
 			// then handle explosion here
-			soundID = 0x3d;
+			soundID = HOWL_SFX_TNT_EXPLOSION;
 		}
 
 		PlaySound3D(soundID, inst);
@@ -260,7 +270,11 @@ s32 RB_Hazard_CollLevInst(struct ScratchpadStruct *sps, struct Thread *th)
 
 		if ((meta != NULL) && (meta->LInC != NULL))
 		{
-			s32 flag = meta->LInC(inst, th, sps);
+			s32 flag = 1;
+			if (!Chaos_DeferImpact(CHAOS_IMPACT_HAZARD_LEVEL, th, NULL, sps->bspHitbox))
+			{
+				flag = meta->LInC(inst, th, sps);
+			}
 
 			// NOTE(aalhendi): Pickups receive the collision, but do not stop the hazard.
 			// Classify the original level model, before its callback can change state.

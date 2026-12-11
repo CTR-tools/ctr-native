@@ -5,6 +5,7 @@
  */
 
 #include <macros.h>
+#include <platform/native_pgxp.h>
 #include <psx/gtereg.h>
 #include <psx/libgte.h>
 
@@ -299,13 +300,66 @@ internal int Lm_H(s64 value, int sf)
 	return value_12;
 }
 
-internal int GTE_RotTransPers(int idx, int lm)
+// NOTE: Repeats the RTPS/RTPT projection without the truncations the hardware
+// applies (MAC >> 12, IR clamp to integers, UNR division, SX/SY >> 16) so the
+// GPU can place the vertex at its sub-pixel position. Divide overflow keeps its
+// retail result so the polygon shape matches what the game culled and sorted.
+// Screen saturation does not: SXY still clamps for the game, but the precise
+// vertex keeps its real position and depth.
+#define NATIVE_PGXP_SCREEN_GUARD 16384.0
+internal void GTE_PgxpRotTransPers(double viewX, double viewY, double viewZ, u32 hOverSz3, int lm)
 {
-	// NOTE(aalhendi): Signed translation lanes may be negative. Multiplication
-	// preserves the exact 44-bit scale without undefined signed left shifts.
-	C2_MAC1 = A1(/*int44*/ (s64)C2_TRX * 4096 + (C2_R11 * VX(idx)) + (C2_R12 * VY(idx)) + (C2_R13 * VZ(idx)));
-	C2_MAC2 = A2(/*int44*/ (s64)C2_TRY * 4096 + (C2_R21 * VX(idx)) + (C2_R22 * VY(idx)) + (C2_R23 * VZ(idx)));
-	C2_MAC3 = A3(/*int44*/ (s64)C2_TRZ * 4096 + (C2_R31 * VX(idx)) + (C2_R32 * VY(idx)) + (C2_R33 * VZ(idx)));
+	const double irScale = m_sf ? (1.0 / 4096.0) : 1.0;
+	const double irMin = lm ? 0.0 : -32768.0;
+	const double depth = viewZ / 4096.0;
+	double ir1 = viewX * irScale;
+	double ir2 = viewY * irScale;
+	double hOverDepth;
+	float w = (float)depth;
+
+	ir1 = ir1 < irMin ? irMin : (ir1 > 32767.0 ? 32767.0 : ir1);
+	ir2 = ir2 < irMin ? irMin : (ir2 > 32767.0 ? 32767.0 : ir2);
+
+	if ((hOverSz3 >= 0x1ffff) || !(depth > 0.0))
+	{
+		hOverDepth = (double)hOverSz3 / 65536.0;
+		w = 0.0f;
+	}
+	else
+	{
+		hOverDepth = (double)(u16)C2_H / depth;
+	}
+
+	double screenX = (double)C2_OFX / 65536.0 + ir1 * hOverDepth;
+	double screenY = (double)C2_OFY / 65536.0 + ir2 * hOverDepth;
+
+	// Hardware draws a saturated vertex at the clamped SX/SY, which bends the
+	// polygon. Near the camera that hits most large track polygons (CTR's near
+	// plane magnifies about 4x), and clamping them here would also force the
+	// whole polygon affine. The host rasteriser clips, so keep the unclamped
+	// position and its depth. Only a vertex without usable depth, or one too far
+	// out for float precision, keeps the retail clamp.
+	const b32 unprojected = !(w > 0.0f);
+	const b32 outsideGuard = (screenX < -NATIVE_PGXP_SCREEN_GUARD) || (screenX > NATIVE_PGXP_SCREEN_GUARD) || (screenY < -NATIVE_PGXP_SCREEN_GUARD) ||
+	                         (screenY > NATIVE_PGXP_SCREEN_GUARD);
+	if ((unprojected || outsideGuard) && ((screenX < -1024.0) || (screenX > 1023.0) || (screenY < -1024.0) || (screenY > 1023.0)))
+	{
+		screenX = screenX < -1024.0 ? -1024.0 : (screenX > 1023.0 ? 1023.0 : screenX);
+		screenY = screenY < -1024.0 ? -1024.0 : (screenY > 1023.0 ? 1023.0 : screenY);
+		w = 0.0f;
+	}
+
+	NativePgxp_GteProject((float)screenX, (float)screenY, w, (u32)C2_SXY2);
+}
+
+internal int GTE_RotTransPersInput(s32 vx, s32 vy, s32 vz, int idx, int lm)
+{
+	const s64 viewX = (s64)C2_TRX * 4096 + (s64)C2_R11 * vx + (s64)C2_R12 * vy + (s64)C2_R13 * vz;
+	const s64 viewY = (s64)C2_TRY * 4096 + (s64)C2_R21 * vx + (s64)C2_R22 * vy + (s64)C2_R23 * vz;
+	const s64 viewZ = (s64)C2_TRZ * 4096 + (s64)C2_R31 * vx + (s64)C2_R32 * vy + (s64)C2_R33 * vz;
+	C2_MAC1 = A1(viewX);
+	C2_MAC2 = A2(viewY);
+	C2_MAC3 = A3(viewZ);
 	C2_IR1 = Lm_B1(C2_MAC1, lm);
 	C2_IR2 = Lm_B2(C2_MAC2, lm);
 	C2_IR3 = Lm_B3_sf(m_mac3, m_sf, lm);
@@ -318,8 +372,50 @@ internal int GTE_RotTransPers(int idx, int lm)
 	C2_SXY1 = C2_SXY2;
 	C2_SX2 = Lm_G1(F((s64)C2_OFX + ((s64)C2_IR1 * h_over_sz3)) >> 16);
 	C2_SY2 = Lm_G2(F((s64)C2_OFY + ((s64)C2_IR2 * h_over_sz3)) >> 16);
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		// Rebuild the view-space point through the unrounded matrix, so the
+		// projection starts sub-pixel instead of at the truncated integer.
+		// See NativePgxp_SetTransform for why both sides of an edge have to go
+		// through the same matrix.
+		double input[3];
+		double result[3];
+
+		input[0] = (double)vx;
+		input[1] = (double)vy;
+		input[2] = (double)vz;
+		if (idx >= 0)
+		{
+			NativePgxp_GteGetInput(idx, (s16)vx, (s16)vy, (s16)vz, input);
+		}
+		if (!NativePgxp_TransformPrecise(0, 0, input, result))
+		{
+			const double rotation[9] = {C2_R11, C2_R12, C2_R13, C2_R21, C2_R22, C2_R23, C2_R31, C2_R32, C2_R33};
+			const double translation[3] = {C2_TRX, C2_TRY, C2_TRZ};
+
+			NativePgxp_Transform(0, 0, rotation, translation, input, result);
+		}
+
+		GTE_PgxpRotTransPers(result[0], result[1], result[2], (u32)h_over_sz3, lm);
+	}
 
 	return h_over_sz3;
+}
+
+internal int GTE_RotTransPers(int idx, int lm)
+{
+	return GTE_RotTransPersInput(VX(idx), VY(idx), VZ(idx), idx, lm);
+}
+
+void NativeGte_ProjectWide(s32 x, s32 y, s32 z)
+{
+	// Native geometry can exceed V0's signed-16-bit range. Keep the full input
+	// through rotation, then use the same projection, depth FIFO and PGXP path.
+	m_sf = 1;
+	C2_FLAG = 0;
+	int h_over_sz3 = GTE_RotTransPersInput(x, y, z, -1, 0);
+	C2_MAC0 = (int)F((s64)C2_DQB + (s64)C2_DQA * h_over_sz3);
+	C2_IR0 = Lm_H(m_mac0, 1);
 }
 
 int GTE_operator(int op)
@@ -346,9 +442,17 @@ int GTE_operator(int op)
 		return 1;
 
 	case 0x06:
-		C2_MAC0 = (int)(F((s64)(C2_SX0 * C2_SY1) + (C2_SX1 * C2_SY2) + (C2_SX2 * C2_SY0) - (C2_SX0 * C2_SY2) - (C2_SX1 * C2_SY0) - (C2_SX2 * C2_SY1)));
+	{
+		s64 nclip = (s64)(C2_SX0 * C2_SY1) + (C2_SX1 * C2_SY2) + (C2_SX2 * C2_SY0) -
+		            (C2_SX0 * C2_SY2) - (C2_SX1 * C2_SY0) - (C2_SX2 * C2_SY1);
+		if (NATIVE_PGXP_GEOMETRY_ACTIVE())
+		{
+			NativePgxp_GteNclip(C2_SXY0, C2_SXY1, C2_SXY2, &nclip);
+		}
+		C2_MAC0 = (int)(F(nclip));
 		C2_FLAG = 0;
 		return 1;
+	}
 
 	case 0x0c:
 
@@ -419,6 +523,31 @@ int GTE_operator(int op)
 		C2_IR1 = Lm_B1(C2_MAC1, lm);
 		C2_IR2 = Lm_B2(C2_MAC2, lm);
 		C2_IR3 = Lm_B3(C2_MAC3, lm);
+
+		// MVMVA counterpart: the clip record transforms through LLV0BK and keeps
+		// only the saturated IR vector, so the exact product is kept here for it
+		// to read back.
+		if (NATIVE_PGXP_ACTIVE() && cv != 2 && mx < 3 && v < 3)
+		{
+			double input[3] = {(double)VX(v), (double)VY(v), (double)VZ(v)};
+			double result[3];
+			// A shadow can be evicted by another matrix. Fall back to the banks
+			// selected by MVMVA, not RTPS's bank 0 (the clip pass uses bank 1).
+			const double rotation[9] = {MX11(mx), MX12(mx), MX13(mx), MX21(mx), MX22(mx), MX23(mx), MX31(mx), MX32(mx), MX33(mx)};
+			const double translation[3] = {CV1(cv), CV2(cv), CV3(cv)};
+
+			NativePgxp_GteGetInput(v, (s16)VX(v), (s16)VY(v), (s16)VZ(v), input);
+			NativePgxp_Transform(mx, cv, rotation, translation, input, result);
+
+			const double scale = m_sf ? 1.0 / 4096.0 : 1.0;
+			const double minIr = lm ? 0.0 : -32768.0;
+			for (int axis = 0; axis < 3; axis++)
+			{
+				const double ir = result[axis] * scale;
+				result[axis] = ir < minIr ? minIr : (ir > 32767.0 ? 32767.0 : ir);
+			}
+			NativePgxp_GteSetMvmvaResult(result, C2_IR1, C2_IR2, C2_IR3);
+		}
 		return 1;
 
 	case 0x13:

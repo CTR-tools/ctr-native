@@ -1,14 +1,10 @@
 #include <common.h>
+#include "../RenderLevel/RenderLevelLod.h"
 #include "../RenderLevel/DrawLevelOvr_shared.h"
 
 enum Ovr227DrawLevelConstants
 {
 	OVR227_PRIM_RESERVE_BIAS = 0xd00,
-	OVR227_DEPTH_SCALE = 0x19c0,
-	OVR227_TEXTURE_LOD_DEPTH_THRESHOLD0 = 0x1000,
-	OVR227_TEXTURE_LOD_DEPTH_THRESHOLD1 = 0x800,
-	OVR227_TOP_LEVEL_NEAR_DEPTH_THRESHOLD = 0x600,
-	OVR227_RECURSIVE_NEAR_DEPTH_THRESHOLD = 0x300,
 };
 
 static void DrawLevelOvr2P_CopyClipRecordJumpTable(void);
@@ -105,11 +101,7 @@ static void DrawLevelOvr2P_SeedSharedHelperThresholdScratch(void)
 	// NOTE(aalhendi): Retail 227 bakes these thresholds as immediates in
 	// copied BSP handler bodies. Native reuses 226 C helpers that still read
 	// the equivalent thresholds from scratch, so seed the shared-helper view.
-	DrawLevelOvr1P_RenderScratch()->depthScale = OVR227_DEPTH_SCALE;
-	DrawLevelOvr1P_RenderScratch()->textureLodDepthThreshold0 = OVR227_TEXTURE_LOD_DEPTH_THRESHOLD0;
-	DrawLevelOvr1P_RenderScratch()->textureLodDepthThreshold1 = OVR227_TEXTURE_LOD_DEPTH_THRESHOLD1;
-	DrawLevelOvr1P_RenderScratch()->topLevelNearDepthThreshold = OVR227_TOP_LEVEL_NEAR_DEPTH_THRESHOLD;
-	DrawLevelOvr1P_RenderScratch()->recursiveNearDepthThreshold = OVR227_RECURSIVE_NEAR_DEPTH_THRESHOLD;
+	RenderLevelLod_Init2P(DrawLevelOvr1P_RenderScratch(), g_config.increaseDrawDistance);
 }
 
 static const struct DrawLevelOvr1PBucket *DrawLevelOvr2P_FindBucketByHandler(u32 handlerAddress)
@@ -171,7 +163,7 @@ static int DrawLevelOvr2P_DrawViewportBucket(struct DrawLevelOvr1PRenderList *re
 	void *bucketValue = DrawLevelOvr1P_GetRenderListBucketValue(renderList, bucket);
 	u32 setupAddress = R227.bucketSetupAddresses[bucketIndex];
 	u32 handlerAddress = R227.bucketHandlerAddresses[bucketIndex];
-	struct QuadBlock **renderedOverflowBase = (struct QuadBlock **)ptrRenderedQuadblockDestination_forEachPlayer[playerIndex];
+	struct QuadBlock **renderedOverflowBase = (struct QuadBlock **)data.ptrRenderedQuadblockDestination_forEachPlayer[playerIndex];
 
 	if (bucketValue == NULL)
 	{
@@ -184,7 +176,7 @@ static int DrawLevelOvr2P_DrawViewportBucket(struct DrawLevelOvr1PRenderList *re
 		DrawLevelOvr2P_ApplyBucketSetup(setupAddress, handlerAddress);
 	}
 
-	DrawLevelOvr1P_SetViewportScratchContext(pb, visFaceList, PtrClipBuffer[playerIndex], *clipCursor, renderedOverflowBase);
+	DrawLevelOvr1P_SetViewportScratchContext(pb, visFaceList, data.PtrClipBuffer[playerIndex], *clipCursor, renderedOverflowBase);
 	if (!DrawLevelOvr2P_DispatchBucketHandler(handlerAddress, bucketValue, pb, mesh, primMem, visFaceList))
 	{
 		return 0;
@@ -222,7 +214,7 @@ static int DrawLevelOvr2P_DispatchBucketTable(struct DrawLevelOvr1PRenderList *r
 
 static int DrawLevelOvr2P_ConsumeClipRecordsForViewport(struct PushBuffer *pb, struct PrimMem *primMem, u8 *clipCursor, int playerIndex)
 {
-	u8 *start = PtrClipBuffer[playerIndex];
+	u8 *start = data.PtrClipBuffer[playerIndex];
 
 	DrawLevelOvr1P_SetClipRecordStart(start);
 	DrawLevelOvr1P_SetClipRecordCursor(clipCursor);
@@ -235,7 +227,7 @@ void DrawLevelOvr2P(void *LevRenderList, struct PushBuffer *pb, struct BSP *bspL
 {
 	struct DrawLevelOvr1PRenderList *renderLists = LevRenderList;
 	struct mesh_info *mesh = (struct mesh_info *)bspList;
-	u8 *clipCursors[2] = {PtrClipBuffer[0], PtrClipBuffer[1]};
+	u8 *clipCursors[2] = {data.PtrClipBuffer[0], data.PtrClipBuffer[1]};
 	u32 hostStackAnchor;
 
 	// NOTE(aalhendi): Native keeps explicit host pointers while preserving retail scratch

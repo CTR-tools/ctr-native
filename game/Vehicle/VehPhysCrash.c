@@ -1,9 +1,26 @@
 #include "VehCommon.h"
 
-SVec3 botCrashNavRot CTR_PSX_MATCH_SECTION(".sbss.botCrashNavRot") = {0};
-s32 vehicleCollisionImpactStrength CTR_PSX_MATCH_SECTION(".sbss.vehicleCollisionImpactStrength") = 0;
-Vec3 veh_physCrashForward CTR_PSX_MATCH_SECTION(".bss.veh_physCrashForward") = {0};
-MATRIX veh_physCrashMatrix CTR_PSX_MATCH_SECTION(".bss.veh_physCrashMatrix") = {0};
+bool VehPhysCrash_TrySquashSmallerKart(struct Driver *first, struct Driver *second)
+{
+	float firstScale = VehPhysForce_GetKartScale(first);
+	float secondScale = VehPhysForce_GetKartScale(second);
+	if (firstScale == secondScale)
+	{
+		return false;
+	}
+	struct Driver *large = firstScale > secondScale ? first : second;
+	struct Driver *small = firstScale > secondScale ? second : first;
+	if (small->squishTimer == 0)
+	{
+		if (!VehPickState_TrySquish(small))
+		{
+			return false;
+		}
+		// The Turbo item's squash gives the attacker a high forced hop.
+		large->forcedJumpType = FORCED_JUMP_HIGH;
+	}
+	return true;
+}
 
 enum
 {
@@ -134,7 +151,7 @@ int VehPhysCrash_BounceSelf(const SVec3 *normal, const Vec3 *origin, Vec3 *vel, 
 		return 0;
 	}
 
-	impactStrength = vehicleCollisionImpactStrength;
+	impactStrength = sdata->vehicleCollisionImpactStrength;
 	absDot = dot;
 	if (dot < 0)
 	{
@@ -144,7 +161,7 @@ int VehPhysCrash_BounceSelf(const SVec3 *normal, const Vec3 *origin, Vec3 *vel, 
 
 	if (impactStrength < absDot)
 	{
-		vehicleCollisionImpactStrength = absDot;
+		sdata->vehicleCollisionImpactStrength = absDot;
 	}
 
 	diffX = CTR_MipsSubLo(diffX, VehPhysCrash_ScaleBounceDot(CTR_MipsMulLo(dot, normal->x)));
@@ -167,7 +184,7 @@ int VehPhysCrash_BounceSelf(const SVec3 *normal, const Vec3 *origin, Vec3 *vel, 
 
 void VehPhysCrash_AI(struct Driver *bot, Vec3 *vel)
 {
-	register MATRIX *matrix CTR_PSX_REGISTER("$16") = &veh_physCrashMatrix;
+	register MATRIX *matrix CTR_PSX_REGISTER("$16") = &VEH_PHYS_CRASH_MATRIX;
 	register Vec3 *forward CTR_PSX_REGISTER("$7");
 	register SVec3 *rotationArgument CTR_PSX_REGISTER("$5");
 	s16 matrixForwardZ;
@@ -175,19 +192,14 @@ void VehPhysCrash_AI(struct Driver *bot, Vec3 *vel)
 	int velocityZProduct;
 	int velocityZ;
 
-	{
-		u32 navRotZ;
-		botCrashNavRot.x = (s16)CTR_MipsSll(bot->botData.botNavFrame->rot[0], VEH_PHYS_CRASH_BOT_NAV_ROT_SHIFT);
-		botCrashNavRot.y = (s16)CTR_MipsSll(bot->botData.botNavFrame->rot[1], VEH_PHYS_CRASH_BOT_NAV_ROT_SHIFT);
-		CTR_PSX_OBSERVE_VALUE(matrix);
-		navRotZ = bot->botData.botNavFrame->rot[2];
-		CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(rotationArgument, "botCrashNavRot", navRotZ);
-		CTR_PSX_ADD_SYMBOL_LOW_IN_PLACE(rotationArgument, "botCrashNavRot", &botCrashNavRot);
-		botCrashNavRot.z = (s16)CTR_MipsSll(navRotZ, VEH_PHYS_CRASH_BOT_NAV_ROT_SHIFT);
-	}
+	sdata->botCrashNavRot.x = (s16)CTR_MipsSll(bot->botData.botNavFrame->rot[0], VEH_PHYS_CRASH_BOT_NAV_ROT_SHIFT);
+	sdata->botCrashNavRot.y = (s16)CTR_MipsSll(bot->botData.botNavFrame->rot[1], VEH_PHYS_CRASH_BOT_NAV_ROT_SHIFT);
+	CTR_PSX_OBSERVE_VALUE(matrix);
+	rotationArgument = &VEH_BOT_CRASH_NAV_ROT_ARG;
+	sdata->botCrashNavRot.z = (s16)CTR_MipsSll(bot->botData.botNavFrame->rot[2], VEH_PHYS_CRASH_BOT_NAV_ROT_SHIFT);
 	CTR_PSX_CLOBBER("$4");
 	ConvertRotToMatrix(matrix, rotationArgument);
-	forward = &veh_physCrashForward;
+	forward = &VEH_PHYS_CRASH_FORWARD;
 
 	forward->x = CTR_MipsSra(matrix->m[0][2], VEH_PHYS_CRASH_BOT_NAV_ROT_SHIFT);
 	matrixForwardZ = matrix->m[2][2];
@@ -210,7 +222,7 @@ int VehPhysCrash_Attack(struct Driver *driver1, struct Driver *driver2, b32 canP
 {
 	if ((driver1->actionsFlagSet & ACTION_MASK_WEAPON) == 0)
 	{
-		if ((driver2->actionsFlagSet & ACTION_MASK_WEAPON) != 0)
+		if ((driver2->actionsFlagSet & ACTION_MASK_WEAPON) != 0 && g_config.maskDamagesOthers)
 		{
 			driver1->pendingDamageType = VEH_PHYS_CRASH_DAMAGE_TYPE_MASK;
 			driver1->pendingDamageReasonByte = VEH_PHYS_CRASH_DAMAGE_REASON_MASK;
@@ -219,7 +231,7 @@ int VehPhysCrash_Attack(struct Driver *driver1, struct Driver *driver2, b32 canP
 			if ((canPlayFeedback != 0) && (driver1->kartState != KS_BLASTED) && (driver1->invincibleTimer == 0))
 			{
 				OtherFX_DriverCrashing((driver1->actionsFlagSet & ACTION_ENGINE_ECHO) != 0, VEH_PHYS_CRASH_VOLUME_MAX);
-				Voiceline_RequestPlay(VEH_PHYS_CRASH_VOICELINE_CRASH, g_characterIDs[driver1->driverID], VEH_PHYS_CRASH_VOICELINE_PRIORITY);
+				Voiceline_RequestPlayOwned(VEH_PHYS_CRASH_VOICELINE_CRASH, GAME_CHARACTER_IDS[driver1->driverID], VEH_PHYS_CRASH_VOICELINE_PRIORITY, driver1);
 			}
 		}
 
@@ -243,11 +255,11 @@ int VehPhysCrash_Attack(struct Driver *driver1, struct Driver *driver2, b32 canP
 					OtherFX_Play(VEH_PHYS_CRASH_BUBBLE_POP_FX, 1);
 				}
 
-				Voiceline_RequestPlay(VEH_PHYS_CRASH_VOICELINE_CRASH, g_characterIDs[driver1->driverID], VEH_PHYS_CRASH_VOICELINE_PRIORITY);
+				Voiceline_RequestPlayOwned(VEH_PHYS_CRASH_VOICELINE_CRASH, GAME_CHARACTER_IDS[driver1->driverID], VEH_PHYS_CRASH_VOICELINE_PRIORITY, driver1);
 			}
 		}
 
-		if ((vehicleCollisionImpactStrength > VEH_PHYS_CRASH_TURBO_DAMAGE_IMPACT) && (driver2->reserves != 0) &&
+		if ((sdata->vehicleCollisionImpactStrength > VEH_PHYS_CRASH_TURBO_DAMAGE_IMPACT) && (driver2->reserves != 0) &&
 		    ((driver2->actionsFlagSet & ACTION_TURBO_ITEM) != 0) && (driver1->reserves == 0))
 		{
 			driver2->forcedJumpType = FORCED_JUMP_HIGH;
@@ -274,28 +286,15 @@ static inline int VehPhysCrash_LastFeedbackFrame(void)
 	register u32 page CTR_PSX_REGISTER("$2");
 	register int frame CTR_PSX_REGISTER("$2");
 
-	CTR_PSX_LOAD_SYMBOL_PAGE(page, "lastFeedbackFrame");
-	CTR_PSX_LOAD_WORD_FROM_PAGE(frame, page, "lastFeedbackFrame", lastFeedbackFrame);
+	CTR_PSX_LOAD_SYMBOL_PAGE(page, VEH_LAST_FEEDBACK_FRAME_ASM_NAME);
+	CTR_PSX_LOAD_WORD_FROM_PAGE(frame, page, VEH_LAST_FEEDBACK_FRAME_ASM_NAME, sdata->audioDefaults[8]);
 	CTR_PSX_BIND_VALUE_CLOBBER(frame, "$18");
 	return frame;
 }
 
 static inline void VehPhysCrash_RecordFeedbackFrame(void)
 {
-#if defined(CTR_NATIVE)
-	lastFeedbackFrame = VehPhysCrash_CurrentFrame();
-#else
-	// NOTE(aalhendi): Retail addresses lastFeedbackFrame absolutely and reuses
-	// v0 for both the tracker pointer and frame value.
-	register struct GameTracker *gameTracker CTR_PSX_REGISTER("$2");
-	register int currentFrame CTR_PSX_REGISTER("$2");
-	register u32 page CTR_PSX_REGISTER("$1");
-
-	VEH_LOAD_GAME_TRACKER(gameTracker);
-	currentFrame = gameTracker->frameTimer_MainFrame_ResetDB;
-	CTR_PSX_LOAD_SYMBOL_PAGE(page, "lastFeedbackFrame");
-	__asm__ volatile("sw %0,%%lo(lastFeedbackFrame)(%1)" : : "r"(currentFrame), "r"(page) : "memory");
-#endif
+	sdata->audioDefaults[8] = VehPhysCrash_CurrentFrame();
 }
 
 void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch *searchArg, Vec3 *selfVelArg)
@@ -321,6 +320,10 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 
 	CTR_PSX_KEEP_VALUE(search);
 	CTR_PSX_KEEP_VALUE(selfVel);
+	if (Chaos_IsTimeStopped())
+	{
+		return;
+	}
 	distance = MATH_FastSqrt(search->bucket.bestDistSq, 0);
 	hitDirZ = VEH_PHYS_CRASH_UNIT_VECTOR_SCALE;
 
@@ -343,15 +346,20 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 	otherDriver = search->bucket.th->object;
 	selfDriver = thread->object;
 
-	hitStrength = CTR_MipsSubLo(CTR_MipsAddLo(thread->driverHitRadius, otherDriver->instSelf->thread->driverHitRadius), distance);
+	hitStrength = Chaos_CollisionRadius(selfDriver, VehPhysForce_ScaleValue(selfDriver, thread->driverHitRadius)) +
+	              Chaos_CollisionRadius(otherDriver, VehPhysForce_ScaleValue(otherDriver, otherDriver->instSelf->thread->driverHitRadius)) - distance;
 	if (hitStrength <= 0)
+	{
+		return;
+	}
+	if (VehPhysCrash_TrySquashSmallerKart(selfDriver, otherDriver))
 	{
 		return;
 	}
 
 	botMask = ACTION_BOT;
 	selfActions = selfDriver->actionsFlagSet;
-	vehicleCollisionImpactStrength = 0;
+	sdata->vehicleCollisionImpactStrength = 0;
 	CTR_PSX_MEMORY_BARRIER();
 
 	if ((selfActions & botMask) != 0)
@@ -373,21 +381,15 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 				lhsWeight = selfDriver->const_CollisionWeight;
 				weightedVel.z = CTR_MipsDiv(CTR_MipsAddLo(CTR_MipsMulLo(selfVel->z, lhsWeight), CTR_MipsMulLo(otherVel.z, otherDriver->const_CollisionWeight)),
 				                            CTR_MipsAddLo(lhsWeight, otherDriver->const_CollisionWeight));
-#if defined(CTR_NATIVE)
 				hitDir = &search->hitDir;
-#else
-				// NOTE(aalhendi): Retail rematerializes this pointer after the weighted
-				// calculation; the dead s1 clobber preserves that allocation boundary.
-				__asm__("addiu %0,%1,24" : "+r"(hitDir) : "r"(search) : "$17");
-#endif
 
 				if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, &otherVel, 1) < 0)
 				{
-					vehicleCollisionImpactStrength = 0;
+					sdata->vehicleCollisionImpactStrength = 0;
 				}
 				if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, selfVel, 0) > 0)
 				{
-					vehicleCollisionImpactStrength = 0;
+					sdata->vehicleCollisionImpactStrength = 0;
 				}
 			}
 
@@ -421,11 +423,11 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 
 				if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, &otherVel, 1) < 0)
 				{
-					vehicleCollisionImpactStrength = 0;
+					sdata->vehicleCollisionImpactStrength = 0;
 				}
 				if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, selfVel, 0) > 0)
 				{
-					vehicleCollisionImpactStrength = 0;
+					sdata->vehicleCollisionImpactStrength = 0;
 				}
 			}
 
@@ -466,11 +468,11 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 
 			if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, &otherVel, 1) < 0)
 			{
-				vehicleCollisionImpactStrength = 0;
+				sdata->vehicleCollisionImpactStrength = 0;
 			}
 			if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, selfVel, 0) > 0)
 			{
-				vehicleCollisionImpactStrength = 0;
+				sdata->vehicleCollisionImpactStrength = 0;
 			}
 		}
 
@@ -502,11 +504,11 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 
 			if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, &otherDriver->velocity, 1) < 0)
 			{
-				vehicleCollisionImpactStrength = 0;
+				sdata->vehicleCollisionImpactStrength = 0;
 			}
 			if (VehPhysCrash_BounceSelf(hitDir, &weightedVel, selfVel, 0) > 0)
 			{
-				vehicleCollisionImpactStrength = 0;
+				sdata->vehicleCollisionImpactStrength = 0;
 			}
 		}
 
@@ -530,7 +532,7 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 
 		currentFrame = VehPhysCrash_CurrentFrame();
 		lastFeedbackFrame = VehPhysCrash_LastFeedbackFrame();
-		impactStrength = vehicleCollisionImpactStrength;
+		impactStrength = sdata->vehicleCollisionImpactStrength;
 		CTR_PSX_KEEP_VALUE(impactStrength);
 		frameDelta = CTR_MipsSubLo(currentFrame, lastFeedbackFrame);
 		isCoolingDown = ((u32)frameDelta < VEH_PHYS_CRASH_FEEDBACK_COOLDOWN_FRAMES);
@@ -550,7 +552,7 @@ void VehPhysCrash_AnyTwoCars(struct Thread *thread, struct DriverCollisionSearch
 
 				if ((u32)volume > VEH_PHYS_CRASH_HARD_CRASH_VOLUME)
 				{
-					Voiceline_RequestPlay(VEH_PHYS_CRASH_VOICELINE_HARD_CRASH, g_characterIDs[selfDriver->driverID], VEH_PHYS_CRASH_VOICELINE_PRIORITY);
+					Voiceline_RequestPlayOwned(VEH_PHYS_CRASH_VOICELINE_HARD_CRASH, GAME_CHARACTER_IDS[selfDriver->driverID], VEH_PHYS_CRASH_VOICELINE_PRIORITY, selfDriver);
 				}
 			}
 

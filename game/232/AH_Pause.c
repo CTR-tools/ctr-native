@@ -1,50 +1,5 @@
 #include <common.h>
-
-static struct AHPausePage ah_advPausePages[AH_PAUSE_MENU_PAGE_COUNT] CTR_PSX_MATCH_SECTION(".data.ah_advPausePages") = {
-    // hubs and bosses
-    {GEM_STONE_VALLEY, -1, AH_PAUSE_PAGE_HUB, 0xF},
-    {N_SANITY_BEACH, -1, AH_PAUSE_PAGE_HUB, 0xA},
-    {THE_LOST_RUINS, -1, AH_PAUSE_PAGE_HUB, 0x9},
-    {GLACIER_PARK, -1, AH_PAUSE_PAGE_HUB, 0xB},
-    {CITADEL_CITY, -1, AH_PAUSE_PAGE_HUB, 0x8},
-
-    // gems and relics
-    {-1, LNG_CTR_TOKENS, AH_PAUSE_PAGE_TOKEN_TOTALS, 0},
-    {-1, LNG_RELICS, AH_PAUSE_PAGE_RELIC_TOTALS, 0},
-};
-static struct AHPauseInstance ah_advPauseInst[AH_PAUSE_ICON_COUNT] CTR_PSX_MATCH_SECTION(".data.ah_advPauseInst") = {
-    // gems: red, green, blue, yellow, purple
-    {0x5F, 0xAF0, 0x8086c, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
-    {0x5F, 0xAF0, 0x86c08, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
-    {0x5F, 0xAF0, 0x808000, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
-    {0x5F, 0xAF0, 0x8080, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
-    {0x5F, 0xAF0, 0x6c086c, USE_SPECULAR_LIGHT, {0xfa5b, 0xf0f, 0xfe1f}, 0},
-
-    // key
-    {0x63, 0x30D, 0xA6DC, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0xfd28}, 0},
-
-    // relic: blue, gold, platinum
-    {0x61, 0x30D, 0xFFA560, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0x232}, 0},
-    {0x61, 0x30D, 0x9d2d8, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0x232}, 0},
-    {0x61, 0x30D, 0xe9edff, USE_SPECULAR_LIGHT, {0xf368, 0x99f, 0x232}, 0},
-
-    // token: red, green, blue, yellow, purple
-    {0x7d, 0x500, 0x8086c, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
-    {0x7d, 0x500, 0x86c08, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
-    {0x7d, 0x500, 0x800000, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
-    {0x7d, 0x500, 0x8080, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
-    {0x7d, 0x500, 0x6c086c, USE_SPECULAR_LIGHT, {0xf5f6, 0x787, 0xa0a}, 0},
-
-    // trophy
-    {0x62, 0x500, 0x808080, 0, {0xf368, 0x99f, 0x232}, 0}};
-s16 ah_pausePageDir CTR_PSX_MATCH_SECTION(".data.ah_pause_state") = 0;
-s16 ah_pausePageTimer CTR_PSX_MATCH_SECTION(".data.ah_pause_state") = 0;
-s16 ah_pausePagePrev CTR_PSX_MATCH_SECTION(".data.ah_pause_state") = 0;
-s16 ah_pausePageCurr CTR_PSX_MATCH_SECTION(".data.ah_pause_state") = 0;
-s16 ah_pausePageDir_dup CTR_PSX_MATCH_SECTION(".data.ah_pause_state") = 0;
-struct PauseObject *ah_ptrPauseObject CTR_PSX_MATCH_SECTION(".data.ah_ptrPauseObject") = NULL;
-struct PauseObject ah_pauseObject CTR_PSX_MATCH_SECTION(".data.ah_pauseObject") = {0};
-
+#include <widescreen.h>
 #include "AH_UI.h"
 
 enum AHPauseIconGroupID
@@ -165,7 +120,7 @@ void AH_Pause_Destroy(void)
 	u32 memberAddress;
 
 	// global -> register
-	struct PauseObject *ptrPauseObject = ah_ptrPauseObject;
+	struct PauseObject *ptrPauseObject = AH_PAUSE_OBJECT;
 
 	// check register
 	if (ptrPauseObject == 0)
@@ -185,8 +140,8 @@ void AH_Pause_Destroy(void)
 	} while (i < AH_PAUSE_MEMBER_COUNT);
 
 	// kill thread
-	t = ah_ptrPauseObject->t;
-	ah_ptrPauseObject = 0;
+	t = AH_PAUSE_OBJECT->t;
+	AH_PAUSE_OBJECT = 0;
 	t->flags |= THREAD_FLAG_DEAD;
 }
 
@@ -198,38 +153,39 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 	s16 i;
 	struct AHPauseMember *member;
 	s16 savedPosX = posX;
-	struct AHPausePage *page = &ah_advPausePages[(s16)pageID];
+	struct AHPausePage *page = &AH_PAUSE_PAGES[(s16)pageID];
 	s16 lngIndex = page->titleLng;
 
 	s32 titleX = posX + AH_PAUSE_TITLE_CENTER_X;
 	if (page->titleLng < 0)
-		lngIndex = metaDataLEV[page->hubID].name_LNG;
-	DecalFont_DrawLine(lngStrings[lngIndex], titleX, AH_PAUSE_TITLE_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+		lngIndex = AH_LEVEL_METADATA[page->hubID].name_LNG;
+	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[lngIndex], titleX, AH_PAUSE_TITLE_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 	{
 		s32 colorIndex = AH_PAUSE_ARROW_COLOR_PRIMARY;
 		s16 titleWidth;
 		s32 titleHalfWidth;
-		if ((frameCounter & 4) == 0)
+		if ((AH_FRAME_COUNTER & 4) == 0)
 			colorIndex = AH_PAUSE_ARROW_COLOR_SECONDARY;
-		titleWidth = DecalFont_GetLineWidth(lngStrings[lngIndex], FONT_BIG);
+		titleWidth = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[lngIndex], FONT_BIG);
 		titleHalfWidth = titleWidth / 2;
 		posX = (s16)posX;
 		AH_DECALHUD_ARROW_2D((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[AH_PAUSE_ICON_GROUP_HUD]))[AH_PAUSE_HUD_ICON_PAGE_ARROW],
 		                     posX - titleHalfWidth + AH_PAUSE_ARROW_LEFT_X_OFFSET, AH_PAUSE_ARROW_Y, &GAME_TRACKER->backBuffer->primMem,
-		                     GAME_TRACKER->pushBuffer_UI.ptrOT, ((Color *)g_ptrColor[colorIndex])[0], ((Color *)g_ptrColor[colorIndex])[1],
-		                     ((Color *)g_ptrColor[colorIndex])[2], ((Color *)g_ptrColor[colorIndex])[3], 0, AH_PAUSE_ARROW_SCALE, AH_PAUSE_ARROW_LEFT_ROT_Y);
+		                     GAME_TRACKER->pushBuffer_UI.ptrOT, ((Color *)AH_COLOR_POINTERS[colorIndex])[0], ((Color *)AH_COLOR_POINTERS[colorIndex])[1],
+		                     ((Color *)AH_COLOR_POINTERS[colorIndex])[2], ((Color *)AH_COLOR_POINTERS[colorIndex])[3], 0, AH_PAUSE_ARROW_SCALE,
+		                     AH_PAUSE_ARROW_LEFT_ROT_Y);
 		AH_DECALHUD_ARROW_2D((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[AH_PAUSE_ICON_GROUP_HUD]))[AH_PAUSE_HUD_ICON_PAGE_ARROW],
 		                     titleHalfWidth + posX + AH_PAUSE_ARROW_RIGHT_X_OFFSET, AH_PAUSE_ARROW_Y, &GAME_TRACKER->backBuffer->primMem,
-		                     GAME_TRACKER->pushBuffer_UI.ptrOT, ((Color *)g_ptrColor[colorIndex])[0], ((Color *)g_ptrColor[colorIndex])[1],
-		                     ((Color *)g_ptrColor[colorIndex])[2], ((Color *)g_ptrColor[colorIndex])[3], 0, AH_PAUSE_ARROW_SCALE, 0);
+		                     GAME_TRACKER->pushBuffer_UI.ptrOT, ((Color *)AH_COLOR_POINTERS[colorIndex])[0], ((Color *)AH_COLOR_POINTERS[colorIndex])[1],
+		                     ((Color *)AH_COLOR_POINTERS[colorIndex])[2], ((Color *)AH_COLOR_POINTERS[colorIndex])[3], 0, AH_PAUSE_ARROW_SCALE, 0);
 	}
-	member = ah_ptrPauseObject->members;
+	member = AH_PAUSE_OBJECT->members;
 	for (i = 0; i < AH_PAUSE_MEMBER_COUNT; i++, member++)
 	{
 		member->iconIndex = AH_PAUSE_ICON_NONE;
 		member->unlockFlags &= ~AH_PAUSE_MEMBER_UNLOCKED;
 	}
-	member = ah_ptrPauseObject->members;
+	member = AH_PAUSE_OBJECT->members;
 	switch (page->type)
 	{
 	case AH_PAUSE_PAGE_HUB:
@@ -252,7 +208,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		}
 		for (trackID = 0; trackID < AH_PAUSE_LEVEL_SCAN_COUNT; trackID++)
 		{
-			if (metaDataLEV[trackID].hubID != hubID)
+			if (AH_LEVEL_METADATA[trackID].hubID != hubID)
 				continue;
 			if (trackID >= AH_PAUSE_FIRST_CRYSTAL_LEVEL)
 			{
@@ -263,16 +219,16 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			if (hubID != 0)
 			{
 				member->iconIndex = AH_PAUSE_ICON_TROPHY;
-				if (CHECK_ADV_BIT(advProgress.rewards, trackID + ADV_REWARD_FIRST_TROPHY))
+				if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, trackID + ADV_REWARD_FIRST_TROPHY))
 					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 				member++;
 			}
-			if (CHECK_ADV_BIT(advProgress.rewards, trackID + ADV_REWARD_FIRST_PLATINUM_RELIC))
+			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, trackID + ADV_REWARD_FIRST_PLATINUM_RELIC))
 			{
 				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 				member->iconIndex = AH_PAUSE_ICON_PLATINUM_RELIC;
 			}
-			else if (CHECK_ADV_BIT(advProgress.rewards, trackID + ADV_REWARD_FIRST_GOLD_RELIC))
+			else if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, trackID + ADV_REWARD_FIRST_GOLD_RELIC))
 			{
 				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 				member->iconIndex = AH_PAUSE_ICON_GOLD_RELIC;
@@ -280,54 +236,55 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			else
 			{
 				member->iconIndex = AH_PAUSE_ICON_SAPPHIRE_RELIC;
-				if (CHECK_ADV_BIT(advProgress.rewards, trackID + ADV_REWARD_FIRST_SAPPHIRE_RELIC))
+				if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, trackID + ADV_REWARD_FIRST_SAPPHIRE_RELIC))
 					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 			}
 			member++;
 			if (hubID != 0)
 			{
-				member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + metaDataLEV[trackID].ctrTokenGroupID;
-				if (CHECK_ADV_BIT(advProgress.rewards, trackID + ADV_REWARD_FIRST_CTR_TOKEN))
+				member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + AH_LEVEL_METADATA[trackID].ctrTokenGroupID;
+				if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, trackID + ADV_REWARD_FIRST_CTR_TOKEN))
 					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 				member++;
 				for (i = 0; i < AH_PAUSE_HUB_REWARD_ICON_COUNT; i++)
 				{
 					Vec3 *translation = (Vec3 *)member[i - AH_PAUSE_HUB_REWARD_ICON_COUNT].inst->matrix.t;
-					translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + i * AH_PAUSE_ROW_ICON_STEP_X, AH_PAUSE_UI_COORD_SCALE);
+					translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + Widescreen_ScaleWidth(i * AH_PAUSE_ROW_ICON_STEP_X), AH_PAUSE_UI_COORD_SCALE);
 					translation->y = SelectProfile_UI_ConvertY(rowY + AH_PAUSE_ROW_ICON_Y, AH_PAUSE_UI_COORD_SCALE);
 				}
 			}
 			else
 			{
 				Vec3 *translation = (Vec3 *)member[-1].inst->matrix.t;
-				translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + AH_PAUSE_ROW_ICON_STEP_X, AH_PAUSE_UI_COORD_SCALE);
+				translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + Widescreen_ScaleWidth(AH_PAUSE_ROW_ICON_STEP_X), AH_PAUSE_UI_COORD_SCALE);
 				translation->y = SelectProfile_UI_ConvertY(rowY + AH_PAUSE_ROW_ICON_Y, AH_PAUSE_UI_COORD_SCALE);
 			}
-			DecalFont_DrawLine(lngStrings[metaDataLEV[trackID].name_LNG], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, 0);
+			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[AH_LEVEL_METADATA[trackID].name_LNG], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, 0);
 			rowY += AH_PAUSE_ROW_STEP_Y;
 		}
-		DecalFont_DrawLine(lngStrings[MetaDataCharacters[page->characterID_Boss].name_LNG_long], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG,
-		                   WHITE);
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[GAME_CHARACTER_METADATA[page->characterID_Boss].name_LNG_long], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y,
+		                   FONT_BIG, WHITE);
 		if (hubID != 0)
 		{
 			Vec3 *translation;
 			member->iconIndex = AH_PAUSE_ICON_BOSS_KEY;
-			if (CHECK_ADV_BIT(advProgress.rewards, BeatBossPrize[hubID]))
+			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, AH_BOSS_REWARDS[hubID]))
 				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 			translation = (Vec3 *)member->inst->matrix.t;
-			translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + AH_PAUSE_ROW_ICON_STEP_X, AH_PAUSE_UI_COORD_SCALE);
+			translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + Widescreen_ScaleWidth(AH_PAUSE_ROW_ICON_STEP_X), AH_PAUSE_UI_COORD_SCALE);
 			translation->y = SelectProfile_UI_ConvertY(rowY + AH_PAUSE_ROW_ICON_Y, AH_PAUSE_UI_COORD_SCALE);
 			member++;
 		}
 		else
 		{
 			s16 colorIndex = AH_PAUSE_BOSS_STAR_LOCKED_COLOR;
-			if (CHECK_ADV_BIT(advProgress.rewards, BeatBossPrize[0]))
+			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, AH_BOSS_REWARDS[0]))
 				colorIndex = AH_PAUSE_BOSS_STAR_UNLOCKED_COLOR;
 			AH_DECALHUD_DRAW_POLY_GT4((ICONGROUP_GETICONS(GAME_TRACKER->iconGroup[AH_PAUSE_ICON_GROUP_MISC]))[AH_PAUSE_HUD_ICON_BOSS_STAR],
 			                          savedPosX + iconX + AH_PAUSE_BOSS_STAR_X_OFFSET, rowY + AH_PAUSE_BOSS_STAR_Y_OFFSET, &GAME_TRACKER->backBuffer->primMem,
-			                          GAME_TRACKER->pushBuffer_UI.ptrOT, ((Color *)g_ptrColor[colorIndex])[0], ((Color *)g_ptrColor[colorIndex])[1],
-			                          ((Color *)g_ptrColor[colorIndex])[2], ((Color *)g_ptrColor[colorIndex])[3], 0, AH_PAUSE_ARROW_SCALE);
+			                          GAME_TRACKER->pushBuffer_UI.ptrOT, ((Color *)AH_COLOR_POINTERS[colorIndex])[0],
+			                          ((Color *)AH_COLOR_POINTERS[colorIndex])[1], ((Color *)AH_COLOR_POINTERS[colorIndex])[2],
+			                          ((Color *)AH_COLOR_POINTERS[colorIndex])[3], 0, AH_PAUSE_ARROW_SCALE);
 		}
 		if (crystalID >= 0)
 		{
@@ -335,12 +292,13 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			s16 crystalRowY = rowY + AH_PAUSE_ROW_STEP_Y;
 			// NOTE(aalhendi): Both draw calls retain this short row coordinate.
 			CTR_PSX_KEEP_VALUE_RELAXED(crystalRowY);
-			DecalFont_DrawLine(lngStrings[metaDataLEV[crystalID].name_LNG], savedPosX + textX, crystalRowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, PERIWINKLE);
-			member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + metaDataLEV[crystalID].ctrTokenGroupID;
-			if (CHECK_ADV_BIT(advProgress.rewards, hubID + ADV_REWARD_PURPLE_TOKEN_HUB_ID_BASE))
+			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[AH_LEVEL_METADATA[crystalID].name_LNG], savedPosX + textX, crystalRowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG,
+			                   PERIWINKLE);
+			member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + AH_LEVEL_METADATA[crystalID].ctrTokenGroupID;
+			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, hubID + ADV_REWARD_PURPLE_TOKEN_HUB_ID_BASE))
 				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 			translation = (Vec3 *)member->inst->matrix.t;
-			translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + AH_PAUSE_ROW_ICON_STEP_X, AH_PAUSE_UI_COORD_SCALE);
+			translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + Widescreen_ScaleWidth(AH_PAUSE_ROW_ICON_STEP_X), AH_PAUSE_UI_COORD_SCALE);
 			translation->y = SelectProfile_UI_ConvertY(crystalRowY + AH_PAUSE_ROW_ICON_Y, AH_PAUSE_UI_COORD_SCALE);
 			member++;
 		}
@@ -350,11 +308,11 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			{
 				Vec3 *translation;
 				member->iconIndex = AH_PAUSE_ICON_FIRST_GEM + i;
-				if (CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_GEM))
+				if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_GEM))
 					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 				translation = (Vec3 *)member->inst->matrix.t;
 				translation->x = SelectProfile_UI_ConvertX(
-				    savedPosX + AH_PAUSE_TITLE_CENTER_X + (i - AH_PAUSE_GEM_PAGE_CENTER_INDEX) * AH_PAUSE_GEM_PAGE_ICON_SPACING_X, AH_PAUSE_UI_COORD_SCALE);
+				    savedPosX + AH_PAUSE_TITLE_CENTER_X + Widescreen_ScaleWidth((i - AH_PAUSE_GEM_PAGE_CENTER_INDEX) * AH_PAUSE_GEM_PAGE_ICON_SPACING_X), AH_PAUSE_UI_COORD_SCALE);
 				translation->y = SelectProfile_UI_ConvertY(((i & 1) << AH_PAUSE_GEM_PAGE_Y_ALT_SHIFT) | AH_PAUSE_GEM_PAGE_Y_BASE, AH_PAUSE_UI_COORD_SCALE);
 			}
 		}
@@ -366,23 +324,23 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		for (i = 0; i < AH_PAUSE_TOKEN_ICON_COUNT; i++)
 			totals[i] = 0;
 		for (i = 0; i < AH_PAUSE_CTR_TOKEN_TRACK_COUNT; i++)
-			if (CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_CTR_TOKEN))
-				totals[metaDataLEV[i].ctrTokenGroupID]++;
+			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_CTR_TOKEN))
+				totals[AH_LEVEL_METADATA[i].ctrTokenGroupID]++;
 		for (i = 0; i < AH_PAUSE_PURPLE_TOKEN_COUNT; i++)
-			if (CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_PURPLE_TOKEN))
+			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_PURPLE_TOKEN))
 				totals[AH_PAUSE_PURPLE_TOKEN_INDEX]++;
 		for (i = 0; i < AH_PAUSE_TOKEN_ICON_COUNT; i++, member++)
 		{
 			Vec3 *translation;
-			s16 instPosX = savedPosX + AH_PAUSE_TOKEN_TOTAL_X_BASE + (i - AH_PAUSE_TOKEN_TOTAL_CENTER_INDEX) * AH_PAUSE_TOKEN_TOTAL_SPACING_X;
+			s16 instPosX = savedPosX + AH_PAUSE_TOKEN_TOTAL_X_BASE + Widescreen_ScaleWidth((i - AH_PAUSE_TOKEN_TOTAL_CENTER_INDEX) * AH_PAUSE_TOKEN_TOTAL_SPACING_X);
 			s32 instPosY = (i & 1) * AH_PAUSE_TOKEN_TOTAL_ROW_Y_STEP;
 			member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + i;
 			member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 			translation = (Vec3 *)member->inst->matrix.t;
 			translation->x = SelectProfile_UI_ConvertX(instPosX, AH_PAUSE_UI_COORD_SCALE);
 			translation->y = SelectProfile_UI_ConvertY(instPosY + AH_PAUSE_TOKEN_TOTAL_ICON_Y, AH_PAUSE_UI_COORD_SCALE);
-			SelectProfile_PrintInteger(totals[i], (s16)(instPosX + AH_PAUSE_TOKEN_TOTAL_NUMBER_X), instPosY + AH_PAUSE_TOKEN_TOTAL_NUMBER_Y, 0, 0);
-			DecalFont_DrawLine("X", instPosX + AH_PAUSE_TOKEN_TOTAL_X_GLYPH_X, instPosY + AH_PAUSE_TOKEN_TOTAL_X_GLYPH_Y, FONT_SMALL, 0);
+			SelectProfile_PrintInteger(totals[i], (s16)(instPosX + Widescreen_ScaleWidth(AH_PAUSE_TOKEN_TOTAL_NUMBER_X)), instPosY + AH_PAUSE_TOKEN_TOTAL_NUMBER_Y, 0, 0);
+			DecalFont_DrawLine(AH_PAUSE_X_GLYPH, instPosX + Widescreen_ScaleWidth(AH_PAUSE_TOKEN_TOTAL_X_GLYPH_X), instPosY + AH_PAUSE_TOKEN_TOTAL_X_GLYPH_Y, FONT_SMALL, 0);
 		}
 		break;
 	}
@@ -394,32 +352,32 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			totals[i] = 0;
 		for (i = 0; i < AH_PAUSE_RELIC_TRACK_COUNT; i++)
 		{
-			if (CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_PLATINUM_RELIC))
+			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_PLATINUM_RELIC))
 				totals[2]++;
-			else if (CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_GOLD_RELIC))
+			else if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_GOLD_RELIC))
 				totals[1]++;
-			else if (CHECK_ADV_BIT(advProgress.rewards, i + ADV_REWARD_FIRST_SAPPHIRE_RELIC))
+			else if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_SAPPHIRE_RELIC))
 				totals[0]++;
 		}
 		for (i = 0; i < AH_PAUSE_RELIC_ICON_COUNT; i++, member++)
 		{
 			Vec3 *translation;
-			s16 instPosX = savedPosX + AH_PAUSE_RELIC_TOTAL_X_BASE + (i - AH_PAUSE_RELIC_TOTAL_CENTER_INDEX) * AH_PAUSE_RELIC_TOTAL_SPACING_X;
+			s16 instPosX = savedPosX + AH_PAUSE_RELIC_TOTAL_X_BASE + Widescreen_ScaleWidth((i - AH_PAUSE_RELIC_TOTAL_CENTER_INDEX) * AH_PAUSE_RELIC_TOTAL_SPACING_X);
 			member->iconIndex = AH_PAUSE_ICON_SAPPHIRE_RELIC + i;
 			member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 			translation = (Vec3 *)member->inst->matrix.t;
 			translation->x = SelectProfile_UI_ConvertX(instPosX, AH_PAUSE_UI_COORD_SCALE);
 			translation->y = SelectProfile_UI_ConvertY(AH_PAUSE_RELIC_TOTAL_Y, AH_PAUSE_UI_COORD_SCALE);
-			SelectProfile_PrintInteger(totals[i], (s16)(instPosX + AH_PAUSE_RELIC_TOTAL_NUMBER_X), AH_PAUSE_RELIC_TOTAL_Y, 0, 0);
-			DecalFont_DrawLine("X", instPosX + AH_PAUSE_RELIC_TOTAL_X_GLYPH_X, AH_PAUSE_RELIC_TOTAL_X_GLYPH_Y, FONT_SMALL, 0);
+			SelectProfile_PrintInteger(totals[i], (s16)(instPosX + Widescreen_ScaleWidth(AH_PAUSE_RELIC_TOTAL_NUMBER_X)), AH_PAUSE_RELIC_TOTAL_Y, 0, 0);
+			DecalFont_DrawLine(AH_PAUSE_X_GLYPH, instPosX + Widescreen_ScaleWidth(AH_PAUSE_RELIC_TOTAL_X_GLYPH_X), AH_PAUSE_RELIC_TOTAL_X_GLYPH_Y, FONT_SMALL, 0);
 		}
-		sprintf(totalString, "%s %d", lngStrings[LNG_TOTAL], totals[0] + totals[1] + totals[2]);
+		sprintf(totalString, AH_PAUSE_TOTAL_FORMAT, GAME_LANGUAGE_STRINGS[LNG_TOTAL], totals[0] + totals[1] + totals[2]);
 		DecalFont_DrawLine(totalString, savedPosX + AH_PAUSE_TITLE_CENTER_X, AH_PAUSE_TOTAL_TEXT_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 		break;
 	}
 	}
 	{
-		s32 width = DecalFont_GetLineWidth(lngStrings[lngIndex], FONT_BIG);
+		s32 width = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[lngIndex], FONT_BIG);
 		s32 halfWidth;
 		RECT r;
 		if ((s16)width < AH_PAUSE_TITLE_FRAME_MIN_TEXT_W)
@@ -438,14 +396,14 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		r.h = AH_PAUSE_INNER_RECT_H;
 		RECTMENU_DrawInnerRect(&r, AH_PAUSE_INNER_RECT_COLOR, &GAME_TRACKER->backBuffer->otMem.uiOT[AH_PAUSE_INNER_RECT_OT_OFFSET]);
 	}
-	member = ah_ptrPauseObject->members;
+	member = AH_PAUSE_OBJECT->members;
 	for (i = 0; i < AH_PAUSE_MEMBER_COUNT; i++, member++)
 	{
 		s16 index = member->iconIndex;
 		struct Instance *inst = member->inst;
 		if (index >= 0)
 		{
-			struct AHPauseInstance *info = &ah_advPauseInst[index];
+			struct AHPauseInstance *info = &AH_PAUSE_ICONS[index];
 			s16 scale;
 			register s32 lockedAlpha CTR_PSX_REGISTER("$2");
 			inst->flags &= ~AH_PAUSE_INSTANCE_DYNAMIC_FLAGS;
@@ -495,7 +453,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			inst->flags |= HIDE_MODEL;
 		// NOTE(aalhendi): Retail stores the wrapping 16-bit angle, not a 12-bit mask.
 		member->rot.y = (u32)member->inst->matrix.t[0] * AH_PAUSE_MODEL_ROT_X_WEIGHT + (u32)member->inst->matrix.t[1] * AH_PAUSE_MODEL_ROT_Y_WEIGHT +
-		                (s16)frameCounter * AH_PAUSE_MODEL_ROT_FRAME_WEIGHT;
+		                (s16)AH_FRAME_COUNTER * AH_PAUSE_MODEL_ROT_FRAME_WEIGHT;
 	}
 }
 
@@ -505,22 +463,22 @@ void AH_Pause_Update(void)
 	s32 pageID;
 	s32 posX;
 
-	if (ah_ptrPauseObject == 0)
+	if (AH_PAUSE_OBJECT == 0)
 	{
 		struct Thread *t;
 		struct PauseObject *ptrPauseObject;
 
-		ah_pausePageTimer = 0;
-		GAME_TRACKER->advPausePage = ah_pausePageCurr = GAME_TRACKER->levelID - GEM_STONE_VALLEY;
+		AH_PAUSE_TIMER = 0;
+		GAME_TRACKER->advPausePage = AH_PAUSE_CURRENT_PAGE = GAME_TRACKER->levelID - GEM_STONE_VALLEY;
 
 		// 0 = size
 		// 0 = no relation to param4
 		// 0x300 = SmallStackPool
 		// 0xd = "other" thread bucket
-		t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(0, NONE, SMALL, OTHER), 0, "PAUSE", 0);
+		t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(0, NONE, SMALL, OTHER), 0, AH_PAUSE_THREAD_NAME, 0);
 
-		ptrPauseObject = &ah_pauseObject;
-		ah_ptrPauseObject = ptrPauseObject;
+		ptrPauseObject = &AH_PAUSE_STORAGE;
+		AH_PAUSE_OBJECT = ptrPauseObject;
 		ptrPauseObject->t = t;
 
 		{
@@ -529,7 +487,7 @@ void AH_Pause_Update(void)
 			for (i = 0; i < AH_PAUSE_MEMBER_COUNT; i++, member++)
 			{
 				struct InstDrawPerPlayer *idpp;
-				struct Instance *inst = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_GEM], "pause", t);
+				struct Instance *inst = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_GEM], AH_PAUSE_INSTANCE_NAME, t);
 
 				member->inst = inst;
 
@@ -556,13 +514,13 @@ void AH_Pause_Update(void)
 		}
 	}
 
-	tap = buttonTapPerPlayer[0];
+	tap = AH_PAUSE_BUTTON_TAP;
 
 	if ((tap & (BTN_RIGHT | BTN_LEFT)) != 0)
 	{
 		if ((tap & BTN_LEFT) != 0)
 		{
-			ah_pausePageDir = -1;
+			AH_PAUSE_DIRECTION = -1;
 			GAME_TRACKER->advPausePage += -1;
 
 			if (GAME_TRACKER->advPausePage < 0)
@@ -578,7 +536,7 @@ void AH_Pause_Update(void)
 			{
 				goto noInput;
 			}
-			ah_pausePageDir = 1;
+			AH_PAUSE_DIRECTION = 1;
 			GAME_TRACKER->advPausePage += 1;
 
 			if ((u16)GAME_TRACKER->advPausePage >= AH_PAUSE_MENU_PAGE_COUNT)
@@ -592,31 +550,31 @@ void AH_Pause_Update(void)
 
 noInput:
 	// page is flipping
-	if (ah_pausePageTimer > 0)
+	if (AH_PAUSE_TIMER > 0)
 	{
-		ah_pausePageTimer--;
+		AH_PAUSE_TIMER--;
 	}
 	// page is not flipping, flip desired
-	else if (GAME_TRACKER->advPausePage != ah_pausePageCurr)
+	else if (GAME_TRACKER->advPausePage != AH_PAUSE_CURRENT_PAGE)
 	{
-		ah_pausePagePrev = ah_pausePageCurr;
+		AH_PAUSE_PREVIOUS_PAGE = AH_PAUSE_CURRENT_PAGE;
 
-		ah_pausePageTimer = AH_PAUSE_PAGE_FLIP_FRAMES;
+		AH_PAUSE_TIMER = AH_PAUSE_PAGE_FLIP_FRAMES;
 
-		ah_pausePageCurr = GAME_TRACKER->advPausePage;
-		ah_pausePageDir_dup = ah_pausePageDir;
+		AH_PAUSE_CURRENT_PAGE = GAME_TRACKER->advPausePage;
+		AH_PAUSE_FLIP_DIRECTION = AH_PAUSE_DIRECTION;
 	}
 
 
-	pageID = ah_pausePageTimer;
+	pageID = AH_PAUSE_TIMER;
 	if (pageID >= AH_PAUSE_PAGE_FLIP_SECOND_HALF)
 	{
 		s32 remaining = AH_PAUSE_PAGE_FLIP_FRAMES - pageID;
-		posX = remaining * CTR_MipsSll(ah_pausePageDir, 7);
+		posX = remaining * CTR_MipsSll(AH_PAUSE_DIRECTION, 7);
 		// NOTE(aalhendi): Keep the page read after the slide product without
 		// forcing an early read of the MIPS multiply result.
-		CTR_PSX_OBSERVE_MEMORY(ah_pausePagePrev);
-		pageID = ah_pausePagePrev;
+		CTR_PSX_OBSERVE_MEMORY(AH_PAUSE_PREVIOUS_PAGE);
+		pageID = AH_PAUSE_PREVIOUS_PAGE;
 	}
 	else
 	{
@@ -625,8 +583,8 @@ noInput:
 		s32 shifted = CTR_MipsSll(pageID, 9);
 		register s32 offset CTR_PSX_REGISTER("$5") = -shifted;
 		CTR_PSX_ORDER_VALUES(offset, shifted);
-		pageID = ah_pausePageCurr;
-		posX = (offset / 4) * ah_pausePageDir;
+		pageID = AH_PAUSE_CURRENT_PAGE;
+		posX = (offset / 4) * AH_PAUSE_DIRECTION;
 	}
 
 	AH_Pause_Draw(pageID, (s16)posX);

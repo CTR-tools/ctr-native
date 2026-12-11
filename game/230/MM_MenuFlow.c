@@ -1,138 +1,38 @@
 #include <common.h>
+#include <platform/native_bench.h>
+#include <stdlib.h>
 
-static struct MenuRow mm_rowsMainBasic[7] CTR_PSX_MATCH_SECTION(".data.mm_rowsMainBasic") = {
-    {0x4C, 0, 1, 0, 0}, {0x4D, 0, 2, 1, 1}, {0x4E, 1, 3, 2, 2}, {0x4F, 2, 4, 3, 3}, {0x50, 3, 5, 4, 4}, {0x51, 4, 5, 5, 5}, {RECTMENU_STRING_NONE, 0, 0, 0, 0},
-};
-struct MenuRow mm_rowsMainWithScrapbook[8] CTR_PSX_MATCH_SECTION(".data.mm_rowsMainWithScrapbook") = {
-    {0x4C, 0, 1, 0, 0}, {0x4D, 0, 2, 1, 1}, {0x4E, 1, 3, 2, 2},  {0x4F, 2, 4, 3, 3},
-    {0x50, 3, 5, 4, 4}, {0x51, 4, 6, 5, 5}, {0x234, 5, 6, 6, 6}, {RECTMENU_STRING_NONE, 0, 0, 0, 0},
-};
-struct RectMenu mm_menuMain CTR_PSX_MATCH_SECTION(".data.mm_menuMain") = {
-    .stringIndexTitle = RECTMENU_STRING_NONE,
+extern struct MenuRow s_rowsMainMenuBasicConfig[];
+extern struct MenuRow s_rowsMainMenuWithSBConfig[];
 
-    .posX_curr = 0x180,
-    .posY_curr = 0x6c,
+enum ExpandedArcadeRow
+{
+	EXPANDED_ARCADE_SINGLE,
+	EXPANDED_ARCADE_CUP,
+	EXPANDED_ARCADE_RELIC,
+	EXPANDED_ARCADE_CTR,
+	EXPANDED_ARCADE_CRYSTAL,
+	EXPANDED_ARCADE_ROW_COUNT,
+};
 
-    .state = EXECUTE_FUNCPTR | CENTER_ON_COORDS,
-    .rows = &mm_rowsMainBasic[0],
-    .funcPtr = MM_MenuProc_Main,
+static struct MenuRow s_expandedArcadeRows[] = {
+	{0x15e, 0, 1, 0, 0},
+	{LNG_CUP, 0, 2, 1, 1},
+	{LNG_RELIC_RACE, 1, 3, 2, 2},
+	{LNG_CTR_CHALLENGE_TITLE, 2, 4, 3, 3},
+	{LNG_EXPANDED_CRYSTAL_CHALLENGE, 3, 4, 4, 4},
+	{.stringIndex = RECTMENU_STRING_NONE},
+};
 
+static struct RectMenu s_expandedArcadeMenu = {
+	.stringIndexTitle = LNG_RACE_TYPE,
+	.state = CENTER_ON_X,
+	.rows = s_expandedArcadeRows,
+	.funcPtr = MM_MenuProc_SingleCup,
 };
-struct MenuRow mm_rowsPlayers1P2P[MM_PLAYER_1P2P_SELECTABLE_ROWS + 1] CTR_PSX_MATCH_SECTION(".data.mm_rowsPlayers1P2P") = {
-    {0x54, 0, 1, 0, 0},
-    {0x55, 0, 1, 1, 1},
-    {RECTMENU_STRING_NONE, 0, 0, 0, 0},
-};
-struct RectMenu mm_menuPlayers1P2P CTR_PSX_MATCH_SECTION(".data.mm_menuPlayers1P2P") = {
-    .stringIndexTitle = LNG_PLAYERS,
 
-    .state = CENTER_ON_X,
-    .rows = &mm_rowsPlayers1P2P[0],
-    .funcPtr = MM_MenuProc_1p2p,
-};
-struct MenuRow mm_rowsPlayers2P3P4P[MM_PLAYER_2P3P4P_SELECTABLE_ROWS + 1] CTR_PSX_MATCH_SECTION(".data.mm_rowsPlayers2P3P4P") = {
-    {0x55, 0, 1, 0, 0},
-    {0x56, 0, 2, 1, 1},
-    {0x57, 1, 2, 2, 2},
-    {RECTMENU_STRING_NONE, 0, 0, 0, 0},
-};
-struct RectMenu mm_menuPlayers2P3P4P CTR_PSX_MATCH_SECTION(".data.mm_menuPlayers2P3P4P") = {
-    .stringIndexTitle = LNG_PLAYERS,
-
-    .state = CENTER_ON_X,
-    .rows = &mm_rowsPlayers2P3P4P[0],
-    .funcPtr = MM_MenuProc_2p3p4p,
-};
-struct MenuRow mm_rowsDifficulty[4] CTR_PSX_MATCH_SECTION(".data.mm_rowsDifficulty") = {
-    {0x15A, 0, 1, 0, 0},
-    {0x15B, 0, 2, 1, 1},
-    {0x15C, 1, 2, 2, 2},
-    {RECTMENU_STRING_NONE, 0, 0, 0, 0},
-};
-struct RectMenu mm_menuDifficulty CTR_PSX_MATCH_SECTION(".data.mm_menuDifficulty") = {
-    .stringIndexTitle = LNG_DIFFICULTY,
-
-    .state = CENTER_ON_X,
-    .rows = &mm_rowsDifficulty[0],
-    .funcPtr = MM_MenuProc_Difficulty,
-};
-static struct MenuRow mm_rowsRaceType[3] CTR_PSX_MATCH_SECTION(".data.mm_rowsRaceType") = {
-    {0x15E, 0, 1, 0, 0},
-    {0x15F, 0, 1, 1, 1},
-    {RECTMENU_STRING_NONE, 0, 0, 0, 0},
-};
-struct RectMenu mm_menuRaceType CTR_PSX_MATCH_SECTION(".data.mm_menuRaceType") = {
-    .stringIndexTitle = LNG_RACE_TYPE,
-
-    .state = CENTER_ON_X,
-    .rows = &mm_rowsRaceType[0],
-    .funcPtr = MM_MenuProc_SingleCup,
-};
-static struct MenuRow mm_rowsAdventure[3] CTR_PSX_MATCH_SECTION(".data.mm_rowsAdventure") = {
-    {0x8d, 0, 1, 0, 0},
-    {0x8e, 0, 1, 1, 1},
-    {RECTMENU_STRING_NONE, 0, 0, 0, 0},
-};
-struct RectMenu mm_menuAdventure CTR_PSX_MATCH_SECTION(".data.mm_menuAdventure") = {
-    .stringIndexTitle = RECTMENU_STRING_NONE,
-
-    .state = CENTER_ON_X,
-    .rows = &mm_rowsAdventure[0],
-    .funcPtr = MM_MenuProc_NewLoad,
-};
-struct RectMenu mm_menuCharacterSelect CTR_PSX_MATCH_SECTION(".data.mm_menuCharacterSelect") = {
-    .stringIndexTitle = RECTMENU_STRING_NONE,
-
-    .state = DISABLE_INPUT_ALLOW_FUNCPTRS,
-    .funcPtr = MM_Characters_MenuProc,
-};
-struct RectMenu mm_menuTrackSelect CTR_PSX_MATCH_SECTION(".data.mm_menuTrackSelect") = {
-    .stringIndexTitle = RECTMENU_STRING_NONE,
-
-    .state = DISABLE_INPUT_ALLOW_FUNCPTRS,
-    .funcPtr = MM_TrackSelect_MenuProc,
-};
-static struct MenuRow mm_rowsCupSelect[5] CTR_PSX_MATCH_SECTION(".data.mm_rowsCupSelect") = {
-    {0, 0, 2, 0, 1}, {0, 1, 3, 0, 1}, {0, 0, 2, 2, 3}, {0, 1, 3, 2, 3}, {RECTMENU_STRING_NONE, 0, 0, 0, 0}};
-struct RectMenu mm_menuCupSelect CTR_PSX_MATCH_SECTION(".data.mm_menuCupSelect") = {
-    .stringIndexTitle = RECTMENU_STRING_NONE,
-
-    .state = INVISIBLE | EXECUTE_FUNCPTR,
-    .rows = &mm_rowsCupSelect[0],
-    .funcPtr = MM_CupSelect_MenuProc,
-};
-struct RectMenu mm_menuBattleWeapons CTR_PSX_MATCH_SECTION(".data.mm_menuBattleWeapons") = {
-    .stringIndexTitle = RECTMENU_STRING_NONE,
-
-    .state = DISABLE_INPUT_ALLOW_FUNCPTRS,
-    .funcPtr = MM_Battle_MenuProc,
-};
-struct RectMenu mm_menuHighScores CTR_PSX_MATCH_SECTION(".data.mm_menuHighScores") = {
-    .stringIndexTitle = RECTMENU_STRING_NONE,
-
-    .state = DISABLE_INPUT_ALLOW_FUNCPTRS,
-    .funcPtr = MM_HighScore_MenuProc,
-};
-struct RectMenu mm_menuScrapbook CTR_PSX_MATCH_SECTION(".data.mm_menuScrapbook") = {
-    .stringIndexTitle = RECTMENU_STRING_NONE,
-
-    .state = DISABLE_INPUT_ALLOW_FUNCPTRS,
-    .funcPtr = MM_Scrapbook_PlayMovie,
-};
-static struct RectMenu *mm_menuPointers[MM_MENU_RESET_COUNT] CTR_PSX_MATCH_SECTION(".data.mm_menuPointers") = {
-    &mm_menuMain,        &mm_menuPlayers1P2P, &mm_menuPlayers2P3P4P, &mm_menuAdventure, &mm_menuCharacterSelect,
-    &mm_menuTrackSelect, &mm_menuCupSelect,   &mm_menuBattleWeapons, &mm_menuHighScores};
-static s16 mm_cupDifficultyFirstUnlockBit[4] CTR_PSX_MATCH_SECTION(".data.mm_cupDifficultyFirstUnlockBit") = {-1, 0xC, 0x10, 0};
-s16 mm_cupDifficultyStringIndex[4] CTR_PSX_MATCH_SECTION(".data.mm_cupDifficultyStringIndex") = {0x15A, 0x15B, 0x15C, 0};
-static s16 mm_cupDifficultySpeed[4] CTR_PSX_MATCH_SECTION(".data.mm_cupDifficultySpeed") = {0x50, 0xA0, 0xF0, 0};
-s16 mm_cupTransitionState CTR_PSX_MATCH_SECTION(".data.mm_cup_battle_state") = ENTERING_MENU;
-s16 mm_cupTransitionStartAfterExit CTR_PSX_MATCH_SECTION(".data.mm_cup_battle_state") = 0;
-s16 mm_cupTransitionFrame CTR_PSX_MATCH_SECTION(".data.mm_cup_battle_state") = 0;
-s16 mm_battleTransitionState CTR_PSX_MATCH_SECTION(".data.mm_cup_battle_state") = ENTERING_MENU;
-s16 mm_battleTransitionStartAfterExit CTR_PSX_MATCH_SECTION(".data.mm_cup_battle_state") = 0;
-s16 mm_battleTransitionFrame CTR_PSX_MATCH_SECTION(".data.mm_cup_battle_state") = 0;
-s16 mm_desiredMenuIndex CTR_PSX_MATCH_SECTION(".data.mm_desiredMenuIndex") = MM_EXIT_ROUTE_ADV_NEW;
-s16 mm_characterSelectTransitionState CTR_PSX_MATCH_SECTION(".data.mm_characterSelectTransitionState") = ENTERING_MENU;
+#include "MM_NewLoad.c"
+#include "chaos/MM_ChaosSession.c"
 
 s32 MM_TransitionInOut(struct TransitionMeta *meta, s32 framesPassed, s32 numFrames)
 {
@@ -157,7 +57,7 @@ s32 MM_TransitionInOut(struct TransitionMeta *meta, s32 framesPassed, s32 numFra
 		if ((framesLeft == MM_TRANSITION_SWISH_FRAME) && (transitionIndex == 0))
 		{
 			// Play "swoosh" sound for menu transition
-			OtherFX_Play(MM_TRANSITION_SWISH_SFX, 0);
+			OtherFX_Play(HOWL_SFX_SWISH, 0);
 		}
 
 		if (framesLeft < 1)
@@ -191,14 +91,22 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 	s16 choose;
 
 	mainMenu = menu;
+	if (mainMenu->funcState == RECTMENU_FUNC_STATE_UPDATE && sdata->ptrActiveMenu == mainMenu)
+	{
+		if (MM_ProfileMenu_OpenStartup(mainMenu)) { return; }
+	}
 
 	// if scrapbook is unlocked, change "rows" to extended array
-	if ((gameSave.progress.unlocks[MEMCARD_BIT_WORD(GAME_UNLOCK_BIT_SCRAPBOOK)] & MEMCARD_BIT_MASK(GAME_UNLOCK_BIT_SCRAPBOOK)) != 0)
+	if ((MM_GAME_UNLOCKS[MEMCARD_BIT_WORD(GAME_UNLOCK_BIT_SCRAPBOOK)] & MEMCARD_BIT_MASK(GAME_UNLOCK_BIT_SCRAPBOOK)) != 0)
 	{
-		mm_menuMain.rows = mm_rowsMainWithScrapbook;
+	  mainMenu->rows = &s_rowsMainMenuWithSBConfig[0];
+	} else
+	{
+	  mainMenu->rows = &s_rowsMainMenuBasicConfig[0];
 	}
 
 	MM_ParseCheatCodes();
+	MM_QuickRace_RequestStart(mainMenu);
 	MM_ToggleRows_Difficulty();
 	MM_ToggleRows_PlayerCount();
 
@@ -209,18 +117,18 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 
 		if (
 		    // main menu, "title" exists, and timer >= 230
-		    (mm_titleMenuState == TITLE_MENU_STATE_IN_MENU) && (mm_titleObject != NULL) && (TITLE_INTRO_TM_DRAW_MIN_FRAME < (s16)mm_titleIntroFrame))
+		    (MM_TITLE_MENU_STATE == TITLE_MENU_STATE_IN_MENU) && (MM_TITLE_OBJECT != NULL) && (TITLE_INTRO_TM_DRAW_MIN_FRAME < (s16)MM_TITLE_INTRO_FRAME))
 		{
-			DecalFont_DrawLineOT(lngStrings[LNG_TM], MM_TITLE_TM_X, MM_TITLE_TM_Y, FONT_SMALL, ORANGE,
+			DecalFont_DrawLineOT(GAME_LANGUAGE_STRINGS[LNG_TM], MM_TITLE_TM_X, MM_TITLE_TM_Y, FONT_SMALL, ORANGE,
 			                     &GAME_TRACKER->backBuffer->otMem.uiOT[MM_TITLE_TM_OT_INDEX]);
 		}
 
-		if ((mm_menuMain.state & DRAW_NEXT_MENU_IN_HIERARCHY) == 0)
+		if ((MM_MENU_MAIN.state & DRAW_NEXT_MENU_IN_HIERARCHY) == 0)
 		{
 			GAME_TRACKER->numPlyrNextGame = 1;
 
 			// if button pressed, reset timer
-			if (g_gamepadsPtr->anyoneHeldCurr != 0)
+			if (GAMEPADS->anyoneHeldCurr != 0)
 			{
 				GAME_TRACKER->demoCountdownTimer = TITLE_DEMO_IDLE_FRAMES;
 			}
@@ -228,17 +136,25 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 			// if no buttons pressed, check demo mode
 			else
 			{
-				GAME_TRACKER->demoCountdownTimer--;
+				// An unattended benchmark does not wait for the idle timeout
+				if (NativeBench_Active() && MM_TITLE_MENU_STATE == TITLE_MENU_STATE_IN_MENU)
+				{
+					GAME_TRACKER->demoCountdownTimer = 0;
+				}
+				else
+				{
+					GAME_TRACKER->demoCountdownTimer--;
+				}
 
 				// If time runs out
 				if (GAME_TRACKER->demoCountdownTimer < 1)
 				{
 					// Transition out of main menu
-					mm_titleMenuState = TITLE_MENU_STATE_EXITING;
+					MM_TITLE_MENU_STATE = TITLE_MENU_STATE_EXITING;
 
 					// Go to a cutscene of some kind, either the Oxide intro
 					// or a demo-mode race.
-					mm_desiredMenuIndex = MM_EXIT_ROUTE_DEMO;
+					MM_DESIRED_MENU_INDEX = MM_EXIT_ROUTE_DEMO;
 				}
 			}
 		}
@@ -249,7 +165,7 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 	// if drawing ptrNextBox_InHierarchy
 	if ((mainMenu->state & DRAW_NEXT_MENU_IN_HIERARCHY) != 0)
 	{
-		mm_titleIntroFrame = TITLE_INTRO_SKIP_FRAME;
+		MM_TITLE_INTRO_FRAME = TITLE_INTRO_SKIP_FRAME;
 	}
 
 	// if funcPtr is null
@@ -258,7 +174,7 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 		return;
 	}
 
-	titleObj = mm_titleObject;
+	titleObj = MM_TITLE_OBJECT;
 
 	// if "title" object exists
 	if (titleObj != NULL)
@@ -283,10 +199,12 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 		return;
 	}
 	// clear flags from game mode
-	GAME_TRACKER->gameMode1 &= ~(BATTLE_MODE | ADVENTURE_MODE | TIME_TRIAL | ADVENTURE_ARENA | ARCADE_MODE | ADVENTURE_CUP);
+	CustomCupRace_Clear(&sdata->customCupRace);
+	sdata->chaosSessionNextMenu = NULL;
+	GAME_TRACKER->gameMode1 &= ~(BATTLE_MODE | ADVENTURE_MODE | TIME_TRIAL | ADVENTURE_ARENA | ARCADE_MODE | ADVENTURE_CUP | RELIC_RACE | CRYSTAL_CHALLENGE);
 
 	// clear more game mode flags
-	GAME_TRACKER->gameMode2 &= ~(CUP_ANY_KIND);
+	GAME_TRACKER->gameMode2 &= ~(CUP_ANY_KIND | TOKEN_RACE);
 
 	mainMenu->state |= ONLY_DRAW_TITLE;
 
@@ -311,7 +229,7 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 		adventureTracker->gameMode1 |= ADVENTURE_MODE;
 
 		// menu for new/load
-		mainMenu->ptrNextBox_InHierarchy = &mm_menuAdventure;
+		mainMenu->ptrNextBox_InHierarchy = &MM_MENU_ADVENTURE;
 		mainMenu->state |= DRAW_NEXT_MENU_IN_HIERARCHY;
 
 		// Turn off item cheats
@@ -328,10 +246,10 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 		timeTrialSetupTracker = (u32)GAME_TRACKER;
 		{
 			// Leave main menu hierarchy
-			mm_titleMenuState = TITLE_MENU_STATE_EXITING;
+			MM_TITLE_MENU_STATE = TITLE_MENU_STATE_EXITING;
 
 			// Leave through the normal character-select flow.
-			mm_desiredMenuIndex = MM_EXIT_ROUTE_CHARACTER_SELECT;
+			MM_DESIRED_MENU_INDEX = MM_EXIT_ROUTE_CHARACTER_SELECT;
 
 			// set game mode to Time Trial Mode
 			((struct GameTracker *)timeTrialSetupTracker)->numPlyrNextGame = 1;
@@ -356,10 +274,13 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 
 		// set game mode to Arcade Mode
 		GAME_TRACKER->gameMode1 |= ARCADE_MODE;
+		struct RectMenu *raceTypeMenu = g_config.expandedArcade ? &s_expandedArcadeMenu : &MM_MENU_RACE_TYPE;
+		raceTypeMenu->rowSelected = 0;
+		raceTypeMenu->state &= ~(ONLY_DRAW_TITLE | DRAW_NEXT_MENU_IN_HIERARCHY);
+		raceTypeMenu->ptrNextBox_InHierarchy = NULL;
 
 		// set next menu
-		mainMenu->ptrNextBox_InHierarchy = &mm_menuRaceType;
-		mainMenu->state |= DRAW_NEXT_MENU_IN_HIERARCHY;
+		MM_Menu_Attach(mainMenu, raceTypeMenu);
 		return;
 	}
 
@@ -373,22 +294,20 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 		}
 
 		// next menu is choosing single+cup
-		mainMenu->ptrNextBox_InHierarchy = &mm_menuRaceType;
-		mainMenu->state |= DRAW_NEXT_MENU_IN_HIERARCHY;
+		MM_Menu_Attach(mainMenu, &MM_MENU_RACE_TYPE);
 		return;
 	}
 
 	// Battle
 	case LNG_BATTLE:
 	{
-		mm_characterSelectTransitionState = EXITING_MENU;
+		MM_CHARACTER_SELECT_TRANSITION_STATE = EXITING_MENU;
 
 		// set game mode to Battle Mode
 		GAME_TRACKER->gameMode1 |= BATTLE_MODE;
 
 		// set next menu to 2P,3P,4P
-		mainMenu->ptrNextBox_InHierarchy = &mm_menuPlayers2P3P4P;
-		mainMenu->state |= DRAW_NEXT_MENU_IN_HIERARCHY;
+		MM_Menu_Attach(mainMenu, &MM_MENU_PLAYERS_2P3P4P);
 		return;
 	}
 		CTR_PSX_CLOBBER("$7");
@@ -396,19 +315,28 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 	// High Score
 	case LNG_HIGH_SCORE:
 		// Leave main menu hierarchy
-		mm_titleMenuState = TITLE_MENU_STATE_EXITING;
+		MM_TITLE_MENU_STATE = TITLE_MENU_STATE_EXITING;
 
 		// Set next stage to high score menu
-		mm_desiredMenuIndex = MM_EXIT_ROUTE_HIGH_SCORE;
+		MM_DESIRED_MENU_INDEX = MM_EXIT_ROUTE_HIGH_SCORE;
 		return;
 
 	// Scrapbook
 	case LNG_SCRAPBOOK:
 		// Leave main menu hierarchy
-		mm_titleMenuState = TITLE_MENU_STATE_EXITING;
+		MM_TITLE_MENU_STATE = TITLE_MENU_STATE_EXITING;
 
 		// Set next stage to Scrapbook
-		mm_desiredMenuIndex = MM_EXIT_ROUTE_SCRAPBOOK;
+		MM_DESIRED_MENU_INDEX = MM_EXIT_ROUTE_SCRAPBOOK;
+		return;
+
+	case LNG_OPTIONS:
+		MM_ConfigMenu_Open(mainMenu, CONFIG_MENU_MAIN);
+		return;
+
+	case LNG_QUIT:
+		mainMenu->ptrNextBox_InHierarchy = &D230.menuQuitConfirm;
+		mainMenu->state |= DRAW_NEXT_MENU_IN_HIERARCHY;
 		return;
 
 	default:
@@ -416,14 +344,45 @@ void MM_MenuProc_Main(struct RectMenu *menu)
 	}
 }
 
+void MM_MenuProc_QuitConfirm(struct RectMenu *menu)
+{
+	if (menu->rowSelected < 0)
+	{
+		MM_Menu_Detach(menu);
+		return;
+	}
+	// Called every frame from RECTMENU_ProcessState with funcState=1;
+	// only act on actual button presses (funcState=0 from ProcessInput).
+	if (menu->funcState != 0)
+		return;
+
+	if (menu->rowSelected == 0) // YES
+		exit(0);
+	// NO - go back
+	MM_Menu_Detach(menu);
+}
+
 void MM_ToggleRows_PlayerCount(void)
 {
 	struct MenuRow *row;
 	s16 rowIndex;
+	s16 selectablePlayerCountRows = MM_PLAYER_1P2P_SELECTABLE_ROWS;
+	const b32 adventurePlayerCountSelection = (GAME_TRACKER->gameMode1 & ADVENTURE_MODE) != 0 && g_config.expandedAdventureOptions;
+	const b32 extraArcadePlayerCountSelection = (GAME_TRACKER->gameMode1 & ARCADE_MODE) != 0 &&
+	    ((GAME_TRACKER->gameMode1 & (RELIC_RACE | CRYSTAL_CHALLENGE)) != 0 || (GAME_TRACKER->gameMode2 & TOKEN_RACE) != 0);
+	struct MenuRow *playerCountRows = MM_ROWS_PLAYERS_1P2P;
 
-	for (rowIndex = 0; rowIndex < MM_PLAYER_1P2P_SELECTABLE_ROWS; rowIndex++)
+	if (g_config.extendedMultiplayer && !adventurePlayerCountSelection && !extraArcadePlayerCountSelection)
 	{
-		row = &mm_rowsPlayers1P2P[rowIndex];
+		playerCountRows = MM_ROWS_PLAYERS_1P2P3P4P;
+		selectablePlayerCountRows = MM_PLAYER_1P2P3P4P_SELECTABLE_ROWS;
+	}
+
+	MM_MENU_PLAYERS_1P2P.rows = playerCountRows;
+
+	for (rowIndex = 0; rowIndex < selectablePlayerCountRows; rowIndex++)
+	{
+		row = &playerCountRows[rowIndex];
 
 		// unlock row
 		row->stringIndex &= MENU_ROW_LNG_MASK;
@@ -437,7 +396,7 @@ void MM_ToggleRows_PlayerCount(void)
 
 	for (rowIndex = 0; rowIndex < MM_PLAYER_2P3P4P_SELECTABLE_ROWS; rowIndex++)
 	{
-		row = &mm_rowsPlayers2P3P4P[rowIndex];
+		row = &MM_ROWS_PLAYERS_2P3P4P[rowIndex];
 
 		// unlock row
 		row->stringIndex &= MENU_ROW_LNG_MASK;
@@ -452,11 +411,9 @@ void MM_ToggleRows_PlayerCount(void)
 
 void MM_MenuProc_1p2p(struct RectMenu *menu)
 {
-	struct RectMenu *previousMenuOwner;
-	s16 row;
+	s16 selectableRowCount = 0;
 
-	previousMenuOwner = menu;
-	row = menu->rowSelected;
+	const s16 row = menu->rowSelected;
 
 	// if uninitialized
 	if (row == -1)
@@ -469,27 +426,47 @@ void MM_MenuProc_1p2p(struct RectMenu *menu)
 		return;
 	}
 
-	// if on row 0 or 1
-	if (row >= MM_PLAYER_1P2P_SELECTABLE_ROWS)
+	while (menu->rows[selectableRowCount].stringIndex != RECTMENU_STRING_NONE)
+	{
+		selectableRowCount++;
+	}
+
+	if (row >= selectableRowCount)
 	{
 		return;
 	}
 
-	// row 0 is 1P, row 1 is 2P
-	GAME_TRACKER->numPlyrNextGame = menu->rowSelected + 1;
+	// row N is (N+1)P
+	GAME_TRACKER->numPlyrNextGame = row + 1;
+
+	// The same screen is reached from the main menu, where it leads to the
+	// difficulty box, and from the new-file chain, where answering it just moves
+	// to the next step.
+	if (MM_NewLoad_InChain())
+	{
+		MM_NewLoad_Advance(menu);
+		return;
+	}
 
 	// go to difficulty box
-	menu->ptrNextBox_InHierarchy = &mm_menuDifficulty;
-
-	menu->state |= ONLY_DRAW_TITLE | DRAW_NEXT_MENU_IN_HIERARCHY;
+	MM_ChaosSession_Begin(menu, &MM_MENU_DIFFICULTY);
 	return;
 
 UNINITIALIZED:
-	previousMenuOwner->ptrPrevBox_InHierarchy->state &= ~(ONLY_DRAW_TITLE | DRAW_NEXT_MENU_IN_HIERARCHY);
+	if (MM_NewLoad_InChain())
+	{
+		// "Previous" from a step of the new-file chain, which is the screen before
+		// it,  not the new/load menu it came off.
+		MM_NewLoad_Retreat(menu);
+	}
+	else
+	{
+		MM_Menu_Detach(menu);
+	}
 
 	GAME_TRACKER->numPlyrNextGame = 1;
 
-	mm_characterSelectTransitionState = ENTERING_MENU;
+	MM_CHARACTER_SELECT_TRANSITION_STATE = ENTERING_MENU;
 	return;
 }
 
@@ -522,10 +499,7 @@ void MM_MenuProc_2p3p4p(struct RectMenu *menu)
 	// row 0 is 2P, row 1 is 3P, row 2 is 4P
 	GAME_TRACKER->numPlyrNextGame = selectedMenu->rowSelected + 2;
 
-	mm_titleMenuState = TITLE_MENU_STATE_EXITING;
-	mm_desiredMenuIndex = MM_EXIT_ROUTE_CHARACTER_SELECT;
-
-	selectedMenu->state |= ONLY_DRAW_TITLE;
+	MM_ChaosSession_Begin(selectedMenu, NULL);
 	return;
 
 UNINITIALIZED:
@@ -533,12 +507,16 @@ UNINITIALIZED:
 
 	GAME_TRACKER->numPlyrNextGame = 1;
 
-	mm_characterSelectTransitionState = ENTERING_MENU;
+	MM_CHARACTER_SELECT_TRANSITION_STATE = ENTERING_MENU;
 	return;
 }
 
 void MM_ToggleRows_Difficulty(void)
 {
+	if (sdata->newLoad.step != NEWLOAD_STEP_NONE)
+	{
+		return;
+	}
 	struct RectMenu *difficultyMenu;
 	s16 *firstUnlockBits;
 	struct GameProgress *progress;
@@ -558,10 +536,10 @@ void MM_ToggleRows_Difficulty(void)
 	s32 signedDifficultyIndex;
 	s32 stringIndexOffset;
 
-	difficultyMenu = &mm_menuDifficulty;
+	difficultyMenu = &MM_MENU_DIFFICULTY;
 	difficultyIndex = 0;
-	firstUnlockBits = mm_cupDifficultyFirstUnlockBit;
-	progress = &gameSave.progress;
+	firstUnlockBits = MM_CUP_DIFFICULTY_FIRST_UNLOCK_BIT;
+	progress = &GAME_PROGRESS;
 	gGT = GAME_TRACKER;
 
 	// check 3 modes (easy, medium, hard)
@@ -607,7 +585,7 @@ void MM_ToggleRows_Difficulty(void)
 			register s16 *stringIndices CTR_PSX_REGISTER("$2");
 
 			CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(stringIndices, MM_CUP_DIFFICULTY_STRING_INDEX_ASM_NAME, stringIndexOffset);
-			CTR_PSX_ADD_SYMBOL_LOW(stringIndices, stringIndices, MM_CUP_DIFFICULTY_STRING_INDEX_ASM_NAME, mm_cupDifficultyStringIndex);
+			CTR_PSX_ADD_SYMBOL_LOW(stringIndices, stringIndices, MM_CUP_DIFFICULTY_STRING_INDEX_ASM_NAME, MM_CUP_DIFFICULTY_STRING_INDEX);
 			lngIndex = *(s16 *)((u32)stringIndexOffset + (u32)stringIndices);
 		}
 		difficultyRow = (struct MenuRow *)((u32)(signedDifficultyIndex * sizeof(*difficultyRow)) + (u32)difficultyMenu->rows);
@@ -616,11 +594,8 @@ void MM_ToggleRows_Difficulty(void)
 
 		if (
 		// if locked
-#ifdef CTR_NATIVE
 		    ((u32)(u16)finalUnlockState == isUnlocked) &&
-#else
-		    (finalUnlockState == isUnlocked) &&
-#endif
+		    !g_config.unlockCupDifficulties &&
 
 		    // If you're in Arcade mode
 		    ((gGT->gameMode1 & ARCADE_MODE) != isUnlocked) &&
@@ -635,9 +610,33 @@ void MM_ToggleRows_Difficulty(void)
 		// save new value
 		difficultyRow->stringIndex = lngIndex;
 	}
+
+	// Extra cup levels share Hard's unlock requirement and completion rewards.
+	struct MenuRow *rows = difficultyMenu->rows;
+	rows[2].rowOnPressDown = g_config.extraDifficultyLevels ? 3 : 2;
+	if (g_config.extraDifficultyLevels)
+	{
+		// Five large rows overflow the title menu; keep its title consistent
+		// with the other boxes while using compact rows.
+		difficultyMenu->state |= USE_SMALL_FONT | BIG_TEXT_IN_TITLE;
+		s16 locked = rows[2].stringIndex & MENU_ROW_LOCKED;
+		rows[3] = (struct MenuRow){LNG_EXPANDED_SUPER_HARD | locked, 2, 4, 3, 3};
+		rows[4] = (struct MenuRow){LNG_EXPANDED_ULTRA_HARD | locked, 3, 4, 4, 4};
+		rows[5] = (struct MenuRow){.stringIndex = RECTMENU_STRING_NONE};
+	}
+	else
+	{
+		difficultyMenu->state &= ~(USE_SMALL_FONT | BIG_TEXT_IN_TITLE);
+		rows[3] = (struct MenuRow){.stringIndex = RECTMENU_STRING_NONE};
+	}
 }
 void MM_MenuProc_Difficulty(struct RectMenu *menu)
 {
+	if (sdata->newLoad.step == NEWLOAD_STEP_DIFFICULTY)
+	{
+		MM_MenuProc_AdvDifficulty(menu);
+		return;
+	}
 	register struct RectMenu *menuOwner CTR_PSX_REGISTER("$4") = menu;
 	struct RectMenu *selectedMenu;
 	s16 row;
@@ -657,16 +656,25 @@ void MM_MenuProc_Difficulty(struct RectMenu *menu)
 	}
 
 	// if you are on a valid row
-	if (row >= MM_DIFFICULTY_COUNT)
+	if (row >= (g_config.extraDifficultyLevels ? MM_EXTRA_DIFFICULTY_COUNT : MM_DIFFICULTY_COUNT))
 	{
 		return;
 	}
 
 	// set difficulty to value, from array of fixed difficulty values
-	GAME_TRACKER->arcadeDifficulty = mm_cupDifficultySpeed[row];
+	if (row < MM_DIFFICULTY_COUNT)
+	{
+		GAME_TRACKER->arcadeDifficulty = MM_CUP_DIFFICULTY_SPEED[row];
+	}
+	else
+	{
+		// Ultra Hard's coefficient follows CTR Archipelago's AI difficulty preset.
+		static const int extraDifficulty[] = {ARCADE_DIFFICULTY_SUPER_HARD, ARCADE_DIFFICULTY_ULTRA_HARD};
+		GAME_TRACKER->arcadeDifficulty = extraDifficulty[row - MM_DIFFICULTY_COUNT];
+	}
 
-	mm_titleMenuState = TITLE_MENU_STATE_EXITING;
-	mm_desiredMenuIndex = MM_EXIT_ROUTE_CHARACTER_SELECT;
+	MM_TITLE_MENU_STATE = TITLE_MENU_STATE_EXITING;
+	MM_DESIRED_MENU_INDEX = MM_EXIT_ROUTE_CHARACTER_SELECT;
 
 	selectedMenu->state |= ONLY_DRAW_TITLE;
 	return;
@@ -678,10 +686,8 @@ UNINITIALIZED:
 
 void MM_MenuProc_SingleCup(struct RectMenu *menu)
 {
-	struct RectMenu *previousMenuOwner;
 	s16 row;
 
-	previousMenuOwner = menu;
 	row = menu->rowSelected;
 
 	if (row == -1)
@@ -694,19 +700,37 @@ void MM_MenuProc_SingleCup(struct RectMenu *menu)
 		return;
 	}
 
-	if (row >= MM_RACE_TYPE_SELECTABLE_ROWS)
+	b32 expanded = menu == &s_expandedArcadeMenu;
+	if (row >= (expanded ? EXPANDED_ARCADE_ROW_COUNT : MM_RACE_TYPE_SELECTABLE_ROWS))
 	{
 		return;
 	}
 
 	// disable Cup mode
-	GAME_TRACKER->gameMode2 &= ~(CUP_ANY_KIND);
+	GAME_TRACKER->gameMode2 &= ~(CUP_ANY_KIND | TOKEN_RACE);
+	GAME_TRACKER->gameMode1 &= ~(RELIC_RACE | CRYSTAL_CHALLENGE);
 
 	// if you choose cup mode
-	if (menu->rowSelected != 0)
+	if (row == EXPANDED_ARCADE_CUP)
 	{
 		// enable cup mode
 		GAME_TRACKER->gameMode2 |= CUP_ANY_KIND;
+	}
+	if (expanded && row >= EXPANDED_ARCADE_RELIC)
+	{
+		switch (row)
+		{
+		case EXPANDED_ARCADE_RELIC:
+			GAME_TRACKER->gameMode1 |= RELIC_RACE;
+			break;
+		case EXPANDED_ARCADE_CTR:
+			GAME_TRACKER->gameMode2 |= TOKEN_RACE;
+			break;
+		case EXPANDED_ARCADE_CRYSTAL:
+			GAME_TRACKER->gameMode1 |= CRYSTAL_CHALLENGE;
+			break;
+		}
+		GAME_TRACKER->numLaps = MM_DEFAULT_LAP_COUNT;
 	}
 
 	menu->state |= ONLY_DRAW_TITLE | DRAW_NEXT_MENU_IN_HIERARCHY;
@@ -715,20 +739,20 @@ void MM_MenuProc_SingleCup(struct RectMenu *menu)
 	if ((GAME_TRACKER->gameMode1 & ARCADE_MODE) != 0)
 	{
 		// set next menu to 1P+2P select
-		menu->ptrNextBox_InHierarchy = &mm_menuPlayers1P2P;
-		mm_characterSelectTransitionState = IN_MENU;
+		menu->ptrNextBox_InHierarchy = &MM_MENU_PLAYERS_1P2P;
+		MM_CHARACTER_SELECT_TRANSITION_STATE = IN_MENU;
 		return;
 	}
 
 	// if mode is VS
 
 	// set next menu to 2P+3P+4P (vs or battle)
-	menu->ptrNextBox_InHierarchy = &mm_menuPlayers2P3P4P;
-	mm_characterSelectTransitionState = EXITING_MENU;
+	menu->ptrNextBox_InHierarchy = &MM_MENU_PLAYERS_2P3P4P;
+	MM_CHARACTER_SELECT_TRANSITION_STATE = EXITING_MENU;
 	return;
 
 UNINITIALIZED:
-	previousMenuOwner->ptrPrevBox_InHierarchy->state &= ~(ONLY_DRAW_TITLE | DRAW_NEXT_MENU_IN_HIERARCHY);
+	MM_Menu_Detach(menu);
 }
 
 void MM_MenuProc_NewLoad(struct RectMenu *menu)
@@ -741,21 +765,21 @@ void MM_MenuProc_NewLoad(struct RectMenu *menu)
 	switch (row)
 	{
 	case 0:
-		// MM_Title transitioning out
-		mm_titleMenuState = TITLE_MENU_STATE_EXITING;
-
-		// New was chosen
-		mm_desiredMenuIndex = MM_EXIT_ROUTE_ADV_NEW;
-
-		menu->state |= ONLY_DRAW_TITLE;
+		// "New" enters the chain; the chain decides which screens are actually
+		// in it, from the options.
+		MM_NewLoad_Begin(menu);
 		return;
 
 	case 1:
 		// MM_Title transitioning out
-		mm_titleMenuState = TITLE_MENU_STATE_EXITING;
+		MM_TITLE_MENU_STATE = TITLE_MENU_STATE_EXITING;
 
 		// Load was chosen
-		mm_desiredMenuIndex = MM_EXIT_ROUTE_ADV_LOAD;
+		MM_DESIRED_MENU_INDEX = MM_EXIT_ROUTE_ADV_LOAD;
+
+		// Loading a save is not the new-file chain, so nothing must send character
+		// select back to a step of it.
+		sdata->newLoad.previousMenu = NULL;
 
 		menu->state |= ONLY_DRAW_TITLE;
 		return;
@@ -772,7 +796,7 @@ void MM_MenuProc_NewLoad(struct RectMenu *menu)
 struct RectMenu *MM_AdvNewLoad_GetMenuPtr(void)
 {
 	// menu for new/load
-	return &mm_menuAdventure;
+	return &MM_MENU_ADVENTURE;
 }
 
 void MM_ResetAllMenus(void)
@@ -780,8 +804,7 @@ void MM_ResetAllMenus(void)
 	u16 menuIndex;
 	for (menuIndex = 0; menuIndex < MM_MENU_RESET_COUNT; menuIndex++)
 	{
-#ifdef CTR_NATIVE
-		struct RectMenu *menu = mm_menuPointers[(s16)menuIndex];
+		struct RectMenu *menu = MM_MENU_POINTERS[(s16)menuIndex];
 
 		// NOTE(aalhendi): Retail resets one menu per array slot; native walks
 		// chained menus because overlay 230 data is not reloaded.
@@ -796,27 +819,21 @@ void MM_ResetAllMenus(void)
 
 			menu = next;
 		} while (menu != 0);
-#else
-		mm_menuPointers[(s16)menuIndex]->state |= RECTMENU_CLOSE_TRANSIENT;
-		mm_menuPointers[(s16)menuIndex]->state &= ~(ONLY_DRAW_TITLE | DRAW_NEXT_MENU_IN_HIERARCHY);
-		mm_menuPointers[(s16)menuIndex]->ptrNextBox_InHierarchy = 0;
-		mm_menuPointers[(s16)menuIndex]->ptrPrevBox_InHierarchy = 0;
-#endif
 	}
 
 	// unused
-	framesRemainingInMenu = MM_MENU_RESET_DONE_FRAMES;
+	sdata_static.framesRemainingInMenu = MM_MENU_RESET_DONE_FRAMES;
 }
 
 void MM_JumpTo_Title_Returning(void)
 {
 	// return to main menu from another menu
-	mm_titleMenuState = TITLE_MENU_STATE_RETURNING;
+	MM_TITLE_MENU_STATE = TITLE_MENU_STATE_RETURNING;
 
 	// return to main menu
-	ptrDesiredMenu = &mm_menuMain;
+	MM_DESIRED_MENU = &MM_MENU_MAIN;
 
-	mm_titleMenuTransitionFrame = mm_titleTransitionDuration;
+	MM_TITLE_MENU_TRANSITION_FRAME = MM_TITLE_TRANSITION_DURATION;
 }
 
 void MM_JumpTo_Title_FirstTime(void)
@@ -829,15 +846,15 @@ void MM_JumpTo_Title_FirstTime(void)
 	MainStats_ClearBattleVS();
 
 	// open Main Menu for the first time
-	mainMenu = &mm_menuMain;
-	ptrActiveMenu = mainMenu;
+	mainMenu = &MM_MENU_MAIN;
+	MM_ACTIVE_MENU = mainMenu;
 
-	mm_titleIntroFrame = 0;
+	MM_TITLE_INTRO_FRAME = 0;
 	gGT = GAME_TRACKER;
 
 	// first time in main menu
 	// (play crash trophy anim)
-	mm_titleMenuState = TITLE_MENU_STATE_INTRO;
+	MM_TITLE_MENU_STATE = TITLE_MENU_STATE_INTRO;
 
 	// reset countdown clock for battle or crystal challenge
 	gGT->originalEventTime = TITLE_INITIAL_EVENT_TIME;
@@ -856,8 +873,8 @@ void MM_JumpTo_BattleSetup(void)
 	register struct RectMenu *menu CTR_PSX_REGISTER("$4");
 
 	// Go to battle setup
-	menu = &mm_menuBattleWeapons;
-	ptrActiveMenu = menu;
+	menu = &MM_MENU_BATTLE_WEAPONS;
+	MM_ACTIVE_MENU = menu;
 
 	menu->state &= ~(ONLY_DRAW_TITLE);
 
@@ -869,8 +886,8 @@ void MM_JumpTo_TrackSelect(void)
 	register struct RectMenu *menu CTR_PSX_REGISTER("$4");
 
 	// return to track selection
-	menu = &mm_menuTrackSelect;
-	ptrActiveMenu = menu;
+	menu = &MM_MENU_TRACK_SELECT;
+	MM_ACTIVE_MENU = menu;
 
 	menu->state &= ~(ONLY_DRAW_TITLE);
 
@@ -882,8 +899,8 @@ void MM_JumpTo_Characters(void)
 	register struct RectMenu *menu CTR_PSX_REGISTER("$4");
 
 	// return to character selection
-	menu = &mm_menuCharacterSelect;
-	ptrActiveMenu = menu;
+	menu = &MM_MENU_CHARACTER_SELECT;
+	MM_ACTIVE_MENU = menu;
 
 	menu->state &= ~(ONLY_DRAW_TITLE);
 
@@ -895,8 +912,8 @@ void MM_JumpTo_Scrapbook(void)
 	register struct RectMenu *menu CTR_PSX_REGISTER("$4");
 
 	// go to scrapbook
-	menu = &mm_menuScrapbook;
-	ptrActiveMenu = menu;
+	menu = &MM_MENU_SCRAPBOOK;
+	MM_ACTIVE_MENU = menu;
 
 	menu->state &= ~(ONLY_DRAW_TITLE);
 

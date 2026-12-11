@@ -6,20 +6,101 @@
 #include "platform/native_glad.h"
 #include "platform/native_gpu.h"
 #include "platform/native_input.h"
+#include "platform/config/native_config.h"
 #include "platform/native_log.h"
 #include "platform/native_perf.h"
 #include "platform/native_renderer.h"
+#include "platform/graphics/native_render_scale.h"
 #include "platform/native_replay_scheduler.h"
 #include "platform/native_savestate.h"
 
 #include <SDL3/SDL.h>
+#include <platform/native_folder_dialog.h>
+#include <platform/custom-content/native_content_import.h>
+#include <platform/custom-tracks/native_track_preview.h>
 #include <SDL3/SDL_main.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 SDL_Window *g_window = NULL;
+
+int NativeTextEdit_BeginForGame(const char *initial, size_t maxBytes)
+{
+	return NativeTextEdit_Begin(g_window, initial, maxBytes);
+}
 int g_dbg_polygonSelected = 0;
+
+static char s_folderDialogPath[1024];
+static SDL_AtomicInt s_folderDialogResult;
+
+static void SDLCALL NativeFolderDialog_Callback(void *userdata, const char *const *files, int filter)
+{
+	(void)userdata;
+	(void)filter;
+	int result = NATIVE_FOLDER_DIALOG_ERROR;
+	if (files != NULL)
+	{
+		if (files[0] == NULL)
+		{
+			result = NATIVE_FOLDER_DIALOG_CANCELLED;
+		}
+		else if (strlen(files[0]) < sizeof(s_folderDialogPath))
+		{
+			strcpy(s_folderDialogPath, files[0]);
+			result = NATIVE_FOLDER_DIALOG_SELECTED;
+		}
+	}
+	SDL_SetAtomicInt(&s_folderDialogResult, result);
+}
+
+int NativeFolderDialog_Open(void)
+{
+	if (g_window == NULL)
+	{
+		return 0;
+	}
+	s_folderDialogPath[0] = '\0';
+	SDL_SetAtomicInt(&s_folderDialogResult, NATIVE_FOLDER_DIALOG_PENDING);
+	SDL_ShowOpenFolderDialog(NativeFolderDialog_Callback, NULL, g_window, NULL, false);
+	return 1;
+}
+
+enum NativeFolderDialogResult NativeFolderDialog_Result(void)
+{
+	return (enum NativeFolderDialogResult)SDL_GetAtomicInt(&s_folderDialogResult);
+}
+
+/* One file at a time, with a single filter. */
+static int NativeFileDialog_Open(const SDL_DialogFileFilter *filter)
+{
+	if (g_window == NULL)
+	{
+		return 0;
+	}
+	s_folderDialogPath[0] = '\0';
+	SDL_SetAtomicInt(&s_folderDialogResult, NATIVE_FOLDER_DIALOG_PENDING);
+	SDL_ShowOpenFileDialog(NativeFolderDialog_Callback, NULL, g_window, filter, 1, NULL, false);
+	return 1;
+}
+
+int NativeFileDialog_OpenPatch(void)
+{
+	/* SDL reads the filter after this returns. */
+	static const SDL_DialogFileFilter filter = {"Xdelta patch", "xdelta"};
+	return NativeFileDialog_Open(&filter);
+}
+
+int NativeFileDialog_OpenImage(void)
+{
+	static const SDL_DialogFileFilter filter = {"Image", "png;jpg;jpeg;bmp"};
+	return NativeFileDialog_Open(&filter);
+}
+
+const char *NativeFolderDialog_Path(void)
+{
+	return s_folderDialogPath;
+}
 
 extern int g_cfg_bilinearFiltering;
 extern int g_dbg_emulatorPaused;
@@ -72,7 +153,7 @@ internal void Platform_CalcFPS(void)
 		const f64 elapsedSeconds = (f64)(now - s_fpsLastCounter) / (f64)freq;
 		const f64 fps = (f64)s_fpsFrameCount / elapsedSeconds;
 
-		Platform_Log("[CTR Native] FPS: %.2f (last %d frames)\n", fps, s_fpsFrameCount);
+		Platform_Log(NATIVE_LOG_PREFIX "FPS: %.2f (last %d frames)\n", fps, s_fpsFrameCount);
 	}
 
 	s_fpsFrameCount = 0;
@@ -115,12 +196,14 @@ internal void Platform_UpdateCursorVisibility(void)
 
 internal void Platform_HandleFullscreenToggle(void)
 {
-	int fullscreen = (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN) != 0;
+	bool fullscreen = (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN) != 0;
 
-	SDL_SetWindowFullscreen(g_window, fullscreen == 0);
+	g_config.fullscreen = !fullscreen;
+	SDL_SetWindowFullscreen(g_window, g_config.fullscreen);
 	SDL_GetWindowSize(g_window, &g_windowWidth, &g_windowHeight);
 	Platform_UpdateCursorVisibility();
 	NativeRenderer_ResetDevice();
+	NativeConfig_Save();
 }
 
 internal void Platform_UpdateHostAltKeyState(const s32 key, const s8 down)
@@ -185,12 +268,12 @@ internal void Platform_HandleKey(int key, char down)
 		{
 		case SDL_SCANCODE_F1:
 			g_dbg_wireframeMode ^= 1;
-			Platform_LogWarn("[CTR Native] wireframe mode: %d\n", g_dbg_wireframeMode);
+			Platform_LogWarn(NATIVE_LOG_PREFIX "wireframe mode: %d\n", g_dbg_wireframeMode);
 			break;
 
 		case SDL_SCANCODE_F2:
 			g_dbg_texturelessMode ^= 1;
-			Platform_LogWarn("[CTR Native] textureless mode: %d\n", g_dbg_texturelessMode);
+			Platform_LogWarn(NATIVE_LOG_PREFIX "textureless mode: %d\n", g_dbg_texturelessMode);
 			break;
 		case SDL_SCANCODE_UP:
 		case SDL_SCANCODE_DOWN:
@@ -209,16 +292,18 @@ internal void Platform_HandleKey(int key, char down)
 			NativeReplayScheduler_RequestStop();
 			break;
 		case SDL_SCANCODE_F7:
-			Platform_LogWarn("[CTR Native] saving VRAM.TGA\n");
+			Platform_LogWarn(NATIVE_LOG_PREFIX "saving VRAM.TGA\n");
 			NativeRenderer_SaveVRAM("VRAM.TGA", 0, 0, VRAM_WIDTH, VRAM_HEIGHT, 1);
 			break;
 		case SDL_SCANCODE_F12:
-			Platform_LogWarn("[CTR Native] Saving screenshot...\n");
+			Platform_LogWarn(NATIVE_LOG_PREFIX "Saving screenshot...\n");
 			Platform_TakeScreenshot();
 			break;
 		case SDL_SCANCODE_F3:
-			g_cfg_bilinearFiltering ^= 1;
-			Platform_LogWarn("[CTR Native] filtering mode: %d\n", g_cfg_bilinearFiltering);
+			// Debug toggle for the same option the menu edits; the per-frame
+			// sync in Platform_BeginFrame pushes it into the renderer.
+			g_config.textureFiltering = !g_config.textureFiltering;
+			Platform_LogWarn(NATIVE_LOG_PREFIX "filtering mode: %d\n", g_config.textureFiltering ? 1 : 0);
 			break;
 		case SDL_SCANCODE_F5:
 			NativeSaveState_RequestSave();
@@ -238,27 +323,27 @@ void Platform_Init(const char *title, int width, int height)
 	Platform_LogInit(title);
 	Platform_GetWindowName(title, windowName, sizeof(windowName));
 
-	Platform_Log("[CTR Native] Initialising platform\n");
+	Platform_Log(NATIVE_LOG_PREFIX "Initialising platform\n");
 
 	if (SDL_Init(SDL_INIT_VIDEO) == 0)
 	{
-		Platform_LogError("[CTR Native] Failed to initialise SDL\n");
+		Platform_LogError(NATIVE_LOG_PREFIX "Failed to initialise SDL\n");
 		Platform_LogShutdown();
 		return;
 	}
 
 	s_platformInitialized = 1;
 
-	if (!NativeRenderer_InitialiseRender(windowName, width, height, 0))
+	if (!NativeRenderer_InitialiseRender(windowName, width, height, g_config.fullscreen))
 	{
-		Platform_LogError("[CTR Native] Failed to initialise window\n");
+		Platform_LogError(NATIVE_LOG_PREFIX "Failed to initialise window\n");
 		Platform_Shutdown();
 		return;
 	}
 
 	if (!NativeRenderer_InitialisePSX())
 	{
-		Platform_LogError("[CTR Native] Failed to initialise PSX renderer state\n");
+		Platform_LogError(NATIVE_LOG_PREFIX "Failed to initialise PSX renderer state\n");
 		Platform_Shutdown();
 		return;
 	}
@@ -276,9 +361,12 @@ void Platform_Shutdown(void)
 	}
 
 	s_platformInitialized = 0;
+	// A preview helper must not outlive the game, or hold the review folder open.
+	NativeTrackPreview_CancelCapture();
 #if defined(CTR_INTERNAL)
 	NativeRenderer_FinishGpuMeasurements();
 	NativePerf_Shutdown();
+	NativeContentImport_Shutdown();
 	NativeReplayScheduler_Shutdown();
 #endif
 	Platform_InputShutdown();
@@ -298,9 +386,18 @@ void Platform_Shutdown(void)
 
 void Platform_BeginFrame(void)
 {
-	// NOTE(aalhendi): Normal rendering begins from DrawOTag after the current
-	// draw env is installed. Starting a host scene here clears the previous env
-	// and can force the host GL driver to block before the retail render-submit path.
+	// Keep the renderer's live filtering flag synchronized with the persisted option.
+	g_cfg_bilinearFiltering = g_config.textureFiltering ? 1 : 0;
+
+	// Sync g_config.fullscreen with actual window state.
+	bool isFullscreen = (SDL_GetWindowFlags(g_window) & SDL_WINDOW_FULLSCREEN) != 0;
+	if (g_config.fullscreen != isFullscreen)
+	{
+		SDL_SetWindowFullscreen(g_window, g_config.fullscreen);
+		SDL_GetWindowSize(g_window, &g_windowWidth, &g_windowHeight);
+		Platform_UpdateCursorVisibility();
+		NativeRenderer_ResetDevice();
+	}
 }
 
 int Platform_BeginScene(void)
@@ -311,10 +408,9 @@ int Platform_BeginScene(void)
 	}
 
 	NativePerf_BeginScope(NATIVE_PERF_BUCKET_PLATFORM_BEGIN_SCENE);
-	// NOTE(aalhendi): CTR already throttles through the retail VSync/draw-sync
-	// path. Do not add a second SDL swap wait; some GL drivers charge that wait
-	// to the next frame's first clear instead of SDL_GL_SwapWindow.
-	NativeRenderer_UpdateSwapIntervalState(0);
+	// Retail VSync/draw-sync still paces gameplay; this option synchronizes
+	// presentation to the host display independently.
+	NativeRenderer_UpdateSwapIntervalState(g_config.vsync ? 1 : 0);
 
 	NativeRenderer_BeginScene();
 
@@ -347,12 +443,13 @@ void Platform_EndScene(void)
 	s_platformBeginScene = 0;
 
 	NativeRenderer_EndScene();
+	NativeRenderer_CaptureFrameIfRequested();
 
 	if (s_pinnedVramDisplayFrames > 0)
 	{
 		if (s_pinnedVramDisplayCustomRect)
 		{
-			NativeRenderer_PresentVRAMRect(s_pinnedVramDisplayX, s_pinnedVramDisplayY, s_pinnedVramDisplayW, s_pinnedVramDisplayH);
+			NativeRenderer_PresentVRAMRect4x3(s_pinnedVramDisplayX, s_pinnedVramDisplayY, s_pinnedVramDisplayW, s_pinnedVramDisplayH);
 		}
 		else
 		{
@@ -372,7 +469,19 @@ void Platform_EndScene(void)
 	// NOTE(aalhendi): Keep the displayed VRAM region current for screen-copy
 	// effects without forcing a CPU readback.
 	NativeRenderer_StoreFrameBuffer(activeDispEnv.disp.x, activeDispEnv.disp.y, activeDispEnv.disp.w, activeDispEnv.disp.h);
-	NativeRenderer_PresentVRAMRect(activeDispEnv.disp.x, activeDispEnv.disp.y, activeDispEnv.disp.w, activeDispEnv.disp.h);
+	if (NativeRenderer_UsesDirectPresent())
+	{
+		// Render-scale modes other than Original: the PSX-sized VRAM copy above
+		// keeps every feedback effect fed, but the presented image comes
+		// straight from the scaled main target instead of the 15-bit VRAM
+		// roundtrip. The pinned VRAM-display paths earlier in this function
+		// deliberately keep presenting VRAM: their content exists only there.
+		NativeRenderer_PresentMainRenderTarget();
+	}
+	else
+	{
+		NativeRenderer_PresentVRAMRect(activeDispEnv.disp.x, activeDispEnv.disp.y, activeDispEnv.disp.w, activeDispEnv.disp.h);
+	}
 	NativeRenderer_EndGpuFrame();
 	NativeRenderer_SwapWindow();
 	NativePerf_EndScope(NATIVE_PERF_BUCKET_PLATFORM_END_SCENE);
@@ -404,7 +513,7 @@ void Platform_PinVRAMDisplayFrames(int frameCount)
 	}
 }
 
-void Platform_PinVRAMDisplayRect(int x, int y, int w, int h, int frameCount)
+void Platform_PinVRAMDisplayRect4x3(int x, int y, int w, int h, int frameCount)
 {
 	if ((frameCount <= 0) || (w <= 0) || (h <= 0))
 	{
@@ -425,6 +534,11 @@ void Platform_PollHostEvents(void)
 
 	while (SDL_PollEvent(&event))
 	{
+		if (NativeTextEdit_HandleEvent(&event))
+		{
+			if (event.type == SDL_EVENT_KEY_UP) { Platform_HandleKey(event.key.scancode, 0); }
+			continue;
+		}
 		switch (event.type)
 		{
 		case SDL_EVENT_GAMEPAD_ADDED:
@@ -485,26 +599,12 @@ void Platform_PollHostEvents(void)
 				key = SDL_SCANCODE_LALT;
 			}
 
-			if ((key == SDL_SCANCODE_F4) && (down == 0))
+			if ((key == SDL_SCANCODE_F4 || key == SDL_SCANCODE_F6) && (down == 0))
 			{
 #ifdef CTR_INTERNAL
-				Platform_LogWarn("[CTR Native] Keyboard assigned to player %d\n", Platform_InputCycleKeyboardController());
-#endif
-				break;
-			}
-
-			if ((key == SDL_SCANCODE_F6) && (down == 0))
-			{
-#ifdef CTR_INTERNAL
-				int player = Platform_InputCycleGamepadController();
-				if (player == 0)
-				{
-					Platform_LogWarn("[CTR Native] No gamepad connected\n");
-				}
-				else
-				{
-					Platform_LogWarn("[CTR Native] Gamepad assigned to player %d\n", player);
-				}
+				// Assignment is owned by the controls module and editable in the
+				// options menu, so these only report what it resolved.
+				Platform_InputLogAssignment();
 #endif
 				break;
 			}
@@ -546,6 +646,12 @@ int NikoGetEnterKey(void)
 global_variable u64 s_nextVBlankCounter = 0;
 global_variable u64 s_vblankRemainder = 0;
 global_variable int s_nativeVBlankCount = 0;
+global_variable bool s_unpacedVBlanks = false;
+
+void Platform_RequestUnpacedVBlanks(void)
+{
+	s_unpacedVBlanks = true;
+}
 
 internal u64 Native_CounterFromMicroseconds(u64 freq, u64 microseconds)
 {
@@ -641,6 +747,11 @@ internal int Native_CatchUpDueVBlanks(void)
 {
 	int emittedVBlanks = 0;
 
+	if (s_unpacedVBlanks)
+	{
+		return 0;
+	}
+
 	Native_EnsureVBlankTarget();
 
 	// NOTE(aalhendi): Native host stalls can be much longer than retail frame
@@ -691,6 +802,12 @@ internal int Native_CatchUpDueVBlanks(void)
 
 internal void Native_WaitAndEmitVBlank(void)
 {
+	if (s_unpacedVBlanks)
+	{
+		Native_EmitVBlank();
+		return;
+	}
+
 	Native_EnsureVBlankTarget();
 	Native_WaitUntilVBlankTarget();
 	Native_EmitVBlank();

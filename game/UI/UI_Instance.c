@@ -1,37 +1,5 @@
 #include <common.h>
 
-int RelicTime[3 * 18] CTR_PSX_MATCH_SECTION(".data.RelicTime") = {
-    // one row per track,
-    // sapphire, gold, plat
-    0x00013ec0, 0x000102c0, 0x0000c6c0, 0x00014a00, 0x00010a40, 0x0000ca80, 0x00015180, 0x0000ff00, 0x0000a8c0, 0x000120c0, 0x0000f3c0,
-    0x0000c300, 0x00012c00, 0x0000e880, 0x0000a140, 0x00016080, 0x000102c0, 0x00009d80, 0x00011940, 0x0000f3c0, 0x0000ce40, 0x0002b5c0,
-    0x00024180, 0x0001c980, 0x00015cc0, 0x0000f3c0, 0x00008ac0, 0x0001af40, 0x00018600, 0x00015900, 0x00024540, 0x0001d100, 0x00015900,
-    0x0001fa40, 0x00016080, 0x0000c6c0, 0x0002a300, 0x00023dc0, 0x0001d4c0, 0x0002e2c0, 0x00029400, 0x00024180, 0x00016440, 0x00010e00,
-    0x0000b7c0, 0x00034bc0, 0x0002f580, 0x00029b80, 0x0001af40, 0x000189c0, 0x00017700, 0x000189c0, 0x00015900, 0x00012840,
-};
-
-char s_crystal1[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_crystal1") = "crystal1";
-char s_fruitdisp[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_fruitdisp") = "fruitdisp";
-char s_timebox1[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_timebox1") = "timebox1";
-s32 boolOpenTokenRelicMenu CTR_PSX_MATCH_SECTION(".data.boolOpenTokenRelicMenu") = 0;
-s32 ptrPushBufferUI CTR_PSX_MATCH_SECTION(".sdata.ptrPushBufferUI") = 0;
-s32 ptrFruitDisp CTR_PSX_MATCH_SECTION(".sdata.ptrFruitDisp") = 0;
-s32 menuReadyToPass CTR_PSX_MATCH_SECTION(".sdata.menuReadyToPass") = 0;
-s32 relicTime_1min CTR_PSX_MATCH_SECTION(".sbss.relicTime_1min") = 0;
-struct Instance *ptrRelic CTR_PSX_MATCH_SECTION(".sbss.ptrRelic") = NULL;
-s32 relicTime_1ms CTR_PSX_MATCH_SECTION(".sbss.relicTime_1ms") = 0;
-struct Instance *ptrHudCrystal CTR_PSX_MATCH_SECTION(".sbss.ptrHudCrystal") = NULL;
-struct Instance *ptrMenuCrystal CTR_PSX_MATCH_SECTION(".sbss.ptrMenuCrystal") = NULL;
-struct Instance *ptrHudT CTR_PSX_MATCH_SECTION(".sbss.ptrHudT") = NULL;
-struct Instance *ptrHudR CTR_PSX_MATCH_SECTION(".sbss.ptrHudR") = NULL;
-struct Instance *ptrHudC CTR_PSX_MATCH_SECTION(".sbss.ptrHudC") = NULL;
-struct Instance *ptrToken CTR_PSX_MATCH_SECTION(".sbss.ptrToken") = NULL;
-s32 relicTime_10ms CTR_PSX_MATCH_SECTION(".sbss.relicTime_10ms") = 0;
-struct Instance *ptrTimebox1 CTR_PSX_MATCH_SECTION(".sbss.ptrTimebox1") = NULL;
-s32 relicTime_10sec CTR_PSX_MATCH_SECTION(".sbss.relicTime_10sec") = 0;
-s32 relicTime_1sec CTR_PSX_MATCH_SECTION(".sbss.relicTime_1sec") = 0;
-struct PushBuffer pushBuffer_DecalMP CTR_PSX_MATCH_SECTION(".bss.pushBuffer_DecalMP") = {0};
-
 enum UIInstanceConstants
 {
 	UI_INSTANCE_MENU_READY_SHOW_MENU = 1,
@@ -58,7 +26,7 @@ enum UIInstanceConstants
 	UI_INSTANCE_DEPTH_BIAS = 0x80,
 	UI_INSTANCE_ROTATE_NONE = 0,
 	UI_INSTANCE_SCALE = 0x1000,
-	UI_INSTANCE_RELIC_TYPE_COUNT = 3,
+	UI_INSTANCE_3P4P_BIG_NUM_SCALE = 0xc00,
 	UI_INSTANCE_RELIC_PLATINUM_TYPE = 2,
 	UI_INSTANCE_RANK_TRANSITION_FRAMES = 5,
 	UI_INSTANCE_RELIC_TIME_UNITS_PER_MINUTE = 0xe100,
@@ -71,12 +39,38 @@ enum UIInstanceConstants
 };
 
 
-struct Instance *UI_INSTANCE_BirthWithThread(s32 modelID, s32 tickFunc, s32 hudSlot, b32 rotateToHud, s32 pushBuffer, s32 threadName)
+// A relic race, a crystal challenge and a CTR token run are all shared between
+// the pair, so these models are made once and laid out for the whole display
+// from the 1P HUD. That layout is also the one their overlays animate against,
+// and it keeps the models in the top half of a split screen at their 1P size.
+static b32 UI_INSTANCE_IsSharedHudModel(int modelID)
 {
-	struct GameTracker *gGT = GAME_TRACKER;
-	struct UiElement2D *playerLayouts = g_hudStructPtr[gGT->numPlyrCurrGame - 1];
+	b32 isCtrLetter = (u32)(modelID - STATIC_C) < UI_INSTANCE_CTR_LETTER_COUNT;
+
+	return isCtrLetter || (modelID == STATIC_CRYSTAL) || (modelID == STATIC_TOKEN) || (modelID == STATIC_RELIC) ||
+	       (modelID == STATIC_TIME_CRATE_01);
+}
+
+static void UI_INSTANCE_BirthRankTens(struct Instance *ones)
+{
+	struct Thread *parent = ones->thread;
+	struct Instance *tens = INSTANCE_Birth2DWithThread(STATIC_BIG1, parent->name, SMALL, HUD, NULL, 0, parent);
+	if (tens == NULL)
+	{
+		return;
+	}
+	tens->thread->funcThDestroy = PROC_DestroyInstance;
+	tens->flags |= HIDE_MODEL;
+	tens->depthBiasNormal = ones->depthBiasNormal;
+	tens->depthBiasSecondary = ones->depthBiasSecondary;
+}
+
+struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudSlot, int rotateToHud, int pushBuffer, int threadName)
+{
+	struct GameTracker *gGT = sdata->gGT;
 	struct Model *model = gGT->modelPtr[modelID];
-	struct Instance *lastInst = NULL;
+	struct UiElement2D *hudStruct;
+	struct Instance *inst = NULL;
 	struct Thread *driverThread;
 	SVec3 rot;
 
@@ -85,330 +79,445 @@ struct Instance *UI_INSTANCE_BirthWithThread(s32 modelID, s32 tickFunc, s32 hudS
 		return NULL;
 	}
 
+	hudStruct = data.hudStructPtr[gGT->numPlyrCurrGame - 1];
 	driverThread = gGT->threadBuckets[PLAYER].thread;
 
-	if (driverThread != 0)
+	while (driverThread != 0)
 	{
-		// NOTE(aalhendi): Indexing the player group lets GCC reduce it to the
-		// retail cursor without moving its setup ahead of the light constants.
-		s32 playerIndex = 0;
-		do
+		struct Driver *driver = driverThread->object;
+		struct UiElement3D *ui3D;
+		struct Thread *hudThread;
+		s16 createdModelID;
+		s16 scale;
+		int rewardColor;
+
+		hudThread = PROC_BirthWithObject(UI_INSTANCE_THREAD_FLAGS, (void *)tickFunc, (char *)threadName, NULL);
+
+		// Get the object attached to the thread
+		ui3D = hudThread->object;
+
+		// Big Number HUD element
+		inst = INSTANCE_Birth2D(model, 0, hudThread);
+
+		// give the Instance to the thread
+		hudThread->inst = inst;
+
+		createdModelID = model->id;
+
+		// The Adventure HUD keeps one shared pointer for each CTR letter and
+		// token, and only that instance is ever animated, so it starts hidden
+		// and is revealed by the pickup fly-in or by the end-of-race award.
+		if ((u32)(createdModelID - STATIC_C) < UI_INSTANCE_CTR_LETTER_COUNT || createdModelID == STATIC_TOKEN)
 		{
-			struct UiElement2D *hudStruct = playerLayouts + playerIndex * UI_HUD_SLOT_COUNT;
-			struct Driver *driver = driverThread->object;
-			struct UiElement3D *ui3D;
-			struct Thread *hudThread;
-			struct Instance *inst;
+			inst->flags |= HIDE_MODEL;
+		}
 
-			hudThread = PROC_BirthWithObject(UI_INSTANCE_THREAD_FLAGS, (void *)tickFunc, (char *)threadName, NULL);
+		if (createdModelID == STATIC_TOKEN)
+		{
+			inst->scale.x = 0;
+			inst->scale.y = 0;
+			inst->scale.z = 0;
+		}
 
-			// Get the object attached to the thread
-			ui3D = hudThread->object;
+		// bigNum
+		if (createdModelID == STATIC_BIG1)
+		{
+			driver->instBigNum = inst;
+		}
 
-			// Attach the model instance to the HUD thread.
-			hudThread->inst = INSTANCE_Birth2D(model, 0, hudThread);
-			inst = hudThread->inst;
+		// fruitDisp
+		else if (createdModelID == STATIC_FRUITDISP)
+		{
+			driver->instFruitDisp = inst;
+		}
 
-			// bigNum
-			if (model->id == STATIC_BIG1)
+		// if this is a gem
+		else if (createdModelID == STATIC_GEM)
+		{
+			rewardColor = UI_INSTANCE_GEM_COLOR;
+			goto ApplyDefaultRewardLight;
+		}
+
+		// crystal
+		else if (createdModelID == STATIC_CRYSTAL)
+		{
+			rewardColor = UI_INSTANCE_CRYSTAL_COLOR;
+			ui3D->lightDir.x = UI_INSTANCE_CRYSTAL_LIGHT_X;
+			ui3D->lightDir.y = UI_INSTANCE_CRYSTAL_LIGHT_Y;
+			ui3D->lightDir.z = UI_INSTANCE_CRYSTAL_LIGHT_Z;
+			goto ApplyRewardColor;
+		}
+
+		// relic
+		else if (createdModelID == STATIC_RELIC)
+		{
+			rewardColor = UI_INSTANCE_RELIC_COLOR;
+			goto ApplyDefaultRewardLight;
+		}
+
+		// key
+		else if (createdModelID == STATIC_KEY)
+		{
+			rewardColor = UI_INSTANCE_KEY_COLOR;
+			goto ApplyDefaultRewardLight;
+		}
+		goto AfterRewardSetup;
+
+	ApplyDefaultRewardLight:
+		ui3D->lightDir.x = UI_INSTANCE_DEFAULT_LIGHT_X;
+		ui3D->lightDir.y = UI_INSTANCE_DEFAULT_LIGHT_Y;
+		ui3D->lightDir.z = UI_INSTANCE_DEFAULT_LIGHT_Z;
+	ApplyRewardColor:
+		inst->colorRGBA = rewardColor;
+		inst->flags |= USE_SPECULAR_LIGHT;
+
+	AfterRewardSetup:
+
+		// if C-T-R letters
+		if ((u32)(createdModelID - STATIC_C) < UI_INSTANCE_CTR_LETTER_COUNT)
+		{
+			// -4 for C
+			// +0 for T
+			// +4 for R
+			ui3D->vel[0] = (createdModelID - STATIC_T) * UI_INSTANCE_CTR_LETTER_VEL_STEP;
+			ui3D->vel[1] = UI_INSTANCE_CTR_LETTER_VEL_Y;
+
+			// Set color
+			inst->colorRGBA = UI_INSTANCE_CTR_COLOR;
+
+			goto ApplyDefaultLightTransparent;
+		}
+
+		// token
+		else if (createdModelID == STATIC_TOKEN)
+		{
+			// get AdvCup ID from level metadata
+			int advCupID = data.metaDataLEV[gGT->levelID].ctrTokenGroupID;
+
+			s16 *cupColor = &data.AdvCups[advCupID].color[0];
+
+			inst->colorRGBA = (cupColor[0] << UI_INSTANCE_TOKEN_COLOR_R_SHIFT) | (cupColor[1] << UI_INSTANCE_TOKEN_COLOR_G_SHIFT) |
+			                  (cupColor[2] << UI_INSTANCE_TOKEN_COLOR_B_SHIFT);
+
+		ApplyDefaultLightTransparent:
+
+			ui3D->lightDir.x = UI_INSTANCE_DEFAULT_LIGHT_X;
+			ui3D->lightDir.y = UI_INSTANCE_DEFAULT_LIGHT_Y;
+			ui3D->lightDir.z = UI_INSTANCE_DEFAULT_LIGHT_Z;
+
+			inst->flags |= (DRAW_TRANSPARENT | USE_SPECULAR_LIGHT);
+		}
+
+		// if pushBuffer is not supplied,
+		// which means this draws in Player pushBuffer
+		if (pushBuffer == 0)
+		{
+			struct UiElement2D *currUI2D = &hudStruct[hudSlot];
+
+			// A shared model belongs to the whole display rather than to one
+			// viewport, so read it from the 1P layout instead of shifting it.
+			// Overlays 221 to 223 lay their shared elements out against that
+			// layout, which keeps the models in the top half of a split screen.
+			if (UI_INSTANCE_IsSharedHudModel(createdModelID) && (gGT->numPlyrCurrGame > 1))
 			{
-				driver->instBigNum = inst;
+				currUI2D = &data.hudStructPtr[0][hudSlot];
 			}
 
-			// fruitDisp
-			else if (model->id == STATIC_FRUITDISP)
-			{
-				driver->instFruitDisp = inst;
-			}
+			const int shiftX = createdModelID == STATIC_FRUITDISP ? UI_WumpaHudShift(driver->driverID) : 0;
+			inst->matrix.t[0] = UI_ConvertX_2(currUI2D->x + shiftX, currUI2D->z);
+			inst->matrix.t[1] = UI_ConvertY_2(currUI2D->y, currUI2D->z);
+			inst->matrix.t[2] = currUI2D->z;
+		}
 
-			// if this is a gem
-			if (model->id == STATIC_GEM)
-			{
-				ui3D->lightDir.x = UI_INSTANCE_DEFAULT_LIGHT_X;
-				ui3D->lightDir.y = UI_INSTANCE_DEFAULT_LIGHT_Y;
-				ui3D->lightDir.z = UI_INSTANCE_DEFAULT_LIGHT_Z;
-				inst->colorRGBA = UI_INSTANCE_GEM_COLOR;
-				inst->flags |= USE_SPECULAR_LIGHT;
-			}
+		// if pushBuffer is supplied,
+		// for decalMP and fruitDisp
+		else
+		{
+			struct InstDrawPerPlayer *idpp = INST_GETIDPP(inst);
+			idpp[0].pushBuffer = (struct PushBuffer *)pushBuffer;
 
-			// relic
-			else if (model->id == STATIC_RELIC)
-			{
-				ui3D->lightDir.x = UI_INSTANCE_DEFAULT_LIGHT_X;
-				ui3D->lightDir.y = UI_INSTANCE_DEFAULT_LIGHT_Y;
-				ui3D->lightDir.z = UI_INSTANCE_DEFAULT_LIGHT_Z;
-				inst->colorRGBA = UI_INSTANCE_RELIC_COLOR;
-				inst->flags |= USE_SPECULAR_LIGHT;
-			}
+			inst->flags |= PUSHBUFFER_EXISTS;
 
-			// crystal
-			else if (model->id == STATIC_CRYSTAL)
-			{
-				ui3D->lightDir.x = UI_INSTANCE_CRYSTAL_LIGHT_X;
-				ui3D->lightDir.y = UI_INSTANCE_CRYSTAL_LIGHT_Y;
-				ui3D->lightDir.z = UI_INSTANCE_CRYSTAL_LIGHT_Z;
-				inst->colorRGBA = UI_INSTANCE_CRYSTAL_COLOR;
-				inst->flags |= USE_SPECULAR_LIGHT;
-			}
+			inst->matrix.t[0] = 0;
+			inst->matrix.t[1] = 0;
+			inst->matrix.t[2] = UI_INSTANCE_PUSHBUFFER_Z;
+		}
 
-			// key
-			else if (model->id == STATIC_KEY)
-			{
-				ui3D->lightDir.x = UI_INSTANCE_DEFAULT_LIGHT_X;
-				ui3D->lightDir.y = UI_INSTANCE_DEFAULT_LIGHT_Y;
-				ui3D->lightDir.z = UI_INSTANCE_DEFAULT_LIGHT_Z;
-				inst->colorRGBA = UI_INSTANCE_KEY_COLOR;
-				inst->flags |= USE_SPECULAR_LIGHT;
-			}
-			// if C-T-R letters
-			else if ((u16)(model->id - STATIC_C) < UI_INSTANCE_CTR_LETTER_COUNT)
-			{
-				ui3D->lightDir.x = UI_INSTANCE_DEFAULT_LIGHT_X;
-				ui3D->lightDir.y = UI_INSTANCE_DEFAULT_LIGHT_Y;
-				ui3D->lightDir.z = UI_INSTANCE_DEFAULT_LIGHT_Z;
-				ui3D->vel[1] = UI_INSTANCE_CTR_LETTER_VEL_Y;
-				if (model->id == STATIC_C)
-				{
-					ui3D->vel[0] = -UI_INSTANCE_CTR_LETTER_VEL_STEP;
-				}
-				else if (model->id == STATIC_T)
-				{
-					ui3D->vel[0] = 0;
-				}
-				else if (model->id == STATIC_R)
-				{
-					ui3D->vel[0] = UI_INSTANCE_CTR_LETTER_VEL_STEP;
-				}
+		scale = hudStruct[hudSlot].scale;
+		if (UI_INSTANCE_IsSharedHudModel(createdModelID) && (gGT->numPlyrCurrGame > 1))
+		{
+			// Same as the position above: the 1P layout carries the display scale,
+			// which is the size these elements are authored at.
+			scale = data.hudStructPtr[0][hudSlot].scale;
+		}
 
-				// Set color
-				inst->colorRGBA = UI_INSTANCE_CTR_COLOR;
+		inst->scale.x = scale;
+		inst->scale.y = scale;
+		inst->scale.z = scale;
 
-				inst->flags |= (DRAW_TRANSPARENT | USE_SPECULAR_LIGHT);
-			}
+		inst->depthBiasNormal = UI_INSTANCE_DEPTH_BIAS;
+		inst->depthBiasSecondary = UI_INSTANCE_DEPTH_BIAS;
+		if (rotateToHud == UI_INSTANCE_ROTATE_NONE)
+		{
+			rot.x = 0;
+		}
+		else
+		{
+			s32 xRot = ratan2(inst->matrix.t[1], inst->matrix.t[2]);
+			rot.x = -(s16)xRot;
+		}
+		rot.y = 0;
+		rot.z = 0;
 
-			// token
-			else if (model->id == STATIC_TOKEN)
-			{
-				// get AdvCup ID from level metadata
-				s32 levelID = GAME_TRACKER->levelID;
-				s16 advCupID = metaDataLEV[levelID].ctrTokenGroupID;
+		// converted to TEST in rebuildPS1
+		ConvertRotToMatrix(&ui3D->m, &rot);
 
-				ui3D->lightDir.x = UI_INSTANCE_DEFAULT_LIGHT_X;
-				ui3D->lightDir.y = UI_INSTANCE_DEFAULT_LIGHT_Y;
-				ui3D->lightDir.z = UI_INSTANCE_DEFAULT_LIGHT_Z;
+		ui3D->rot.x = 0;
+		ui3D->rot.y = 0;
+		ui3D->rot.z = 0;
+		ui3D->scale = ((createdModelID == STATIC_BIG1) && (gGT->numPlyrCurrGame > 2)) ? UI_INSTANCE_3P4P_BIG_NUM_SCALE : UI_INSTANCE_SCALE;
+		if (createdModelID == STATIC_BIG1 && gGT->numPlyrCurrGame + gGT->numBotsNextGame >= 10)
+		{
+			UI_INSTANCE_BirthRankTens(inst);
+		}
 
-				inst->colorRGBA = ((u32)AdvCups[advCupID].color[0] << UI_INSTANCE_TOKEN_COLOR_R_SHIFT) |
-				                  ((u32)AdvCups[advCupID].color[1] << UI_INSTANCE_TOKEN_COLOR_G_SHIFT) |
-				                  ((u32)AdvCups[advCupID].color[2] << UI_INSTANCE_TOKEN_COLOR_B_SHIFT);
-				inst->flags |= (DRAW_TRANSPARENT | USE_SPECULAR_LIGHT);
-			}
+		// next thread
+		driverThread = driverThread->siblingThread;
 
-			// Explicit push buffers use fixed depth; otherwise use the player's HUD.
-			if (pushBuffer != 0)
-			{
-				inst->idpp[0].pushBuffer = (struct PushBuffer *)pushBuffer;
+		hudStruct += UI_HUD_SLOT_COUNT;
 
-				inst->flags |= PUSHBUFFER_EXISTS;
-
-				lastInst = inst;
-				lastInst->matrix.t[0] = 0;
-				lastInst->matrix.t[1] = 0;
-				lastInst->matrix.t[2] = UI_INSTANCE_PUSHBUFFER_Z;
-			}
-			else
-			{
-				struct UiElement2D *currUI2D = &hudStruct[hudSlot];
-				inst->matrix.t[0] = UI_ConvertX_2(currUI2D->x, currUI2D->z);
-				inst->matrix.t[1] = UI_ConvertY_2(currUI2D->y, currUI2D->z);
-				inst->matrix.t[2] = currUI2D->z;
-				lastInst = inst;
-			}
-
-			{
-				struct UiElement2D *scaleLayout = hudStruct + hudSlot;
-				inst->scale.x = scaleLayout->scale;
-				inst->scale.y = scaleLayout->scale;
-				inst->scale.z = scaleLayout->scale;
-			}
-
-			inst->depthBiasNormal = UI_INSTANCE_DEPTH_BIAS;
-			inst->depthBiasSecondary = UI_INSTANCE_DEPTH_BIAS;
-			if (rotateToHud != UI_INSTANCE_ROTATE_NONE)
-			{
-				s32 xRot = ratan2(inst->matrix.t[1], inst->matrix.t[2]);
-				rot.x = -(s16)xRot;
-				// NOTE(aalhendi): Complete each branch's rotation before the call;
-				// GCC merges the zero stores without pulling arguments ahead of them.
-				rot.y = 0;
-				rot.z = 0;
-			}
-			else
-			{
-				rot.x = 0;
-				rot.y = 0;
-				rot.z = 0;
-			}
-
-			ConvertRotToMatrix(&ui3D->m, &rot);
-
-			ui3D->rot.x = 0;
-			ui3D->rot.y = 0;
-			ui3D->rot.z = 0;
-			ui3D->scale = UI_INSTANCE_SCALE;
-
-			// next thread
-			driverThread = driverThread->siblingThread;
-
-			playerIndex++;
-		} while (driverThread != 0);
+		// A shared model is one element for the whole display, so keep one
+		// instance instead of one per viewport; the overlays hold a single
+		// pointer to it and the spare ones would sit on the other half of a
+		// split screen. Do not create duplicates for player 2.
+		if (UI_INSTANCE_IsSharedHudModel(createdModelID))
+		{
+			break;
+		}
 	}
 
-	return lastInst;
+	return inst;
+}
+
+int UI_RelicHudShift(void)
+{
+	// The shared 1P weapon and Wumpa slots would cover the time crate counter.
+	enum { RELIC_ITEM_HUD_SHIFT_X = 40 };
+	const struct GameTracker *gGT = sdata->gGT;
+	const bool shifted = (gGT->gameMode1 & RELIC_RACE) != 0 && gGT->numPlyrCurrGame == 1;
+	return shifted ? Widescreen_ScaleWidth(RELIC_ITEM_HUD_SHIFT_X) : 0;
+}
+
+int UI_WumpaHudShift(int driverID)
+{
+	// The shared crystal counter sits right after the 1P Wumpa count, and on top
+	// of P1's slot in a split screen.
+	enum
+	{
+		CRYSTAL_WUMPA_HUD_SHIFT_X = -4,
+		CRYSTAL_2P_FIRST_WUMPA_SHIFT_X = -120,
+	};
+	const struct GameTracker *gGT = sdata->gGT;
+	if ((gGT->gameMode1 & CRYSTAL_CHALLENGE) != 0)
+	{
+		if (gGT->numPlyrCurrGame == 1)
+		{
+			return Widescreen_ScaleWidth(CRYSTAL_WUMPA_HUD_SHIFT_X);
+		}
+		return gGT->numPlyrCurrGame == 2 && driverID == 0 ? CRYSTAL_2P_FIRST_WUMPA_SHIFT_X : 0;
+	}
+	return UI_RelicHudShift();
 }
 
 void UI_INSTANCE_InitAll(void)
 {
 	struct GameTracker *gGT;
-	struct GameTracker *copyTracker;
 	struct Instance *token;
-	struct Instance *crystalToken;
-	struct Instance *hide;
-	struct Instance *hudC;
-	struct Instance *hudT;
-	struct Instance *hudR;
-	struct Instance *relic;
 	u32 gameMode1;
-	s32 relicType;
-	s32 i;
+	u32 relicType;
+	u32 relicTime;
+	int i;
 
-	gGT = GAME_TRACKER;
-	menuReadyToPass &= ~UI_INSTANCE_MENU_READY_SHOW_MENU;
+	gGT = sdata->gGT;
+	sdata->menuReadyToPass &= ~UI_INSTANCE_MENU_READY_SHOW_MENU;
 	gGT->renderFlags |= RENDER_FLAG_SPLIT_SCREEN_LINES;
 
 	gameMode1 = gGT->gameMode1;
 
+	// used for multiplayer wumpa
+	sdata->ptrPushBufferUI = (int)NULL;
+	if ((gGT->numPlyrCurrGame >= 2) && !sdata->fullDetailSplitScreenLevel)
+	{
+		sdata->ptrPushBufferUI = (int)&sdata->pushBuffer_DecalMP;
+	}
+
+	sdata->pushBuffer_DecalMP.matrix_ViewProj = gGT->pushBuffer_UI.matrix_ViewProj;
+	sdata->pushBuffer_DecalMP.pos = gGT->pushBuffer_UI.pos;
+	sdata->pushBuffer_DecalMP.rect = gGT->pushBuffer_UI.rect;
+	sdata->pushBuffer_DecalMP.ptrOT = gGT->pushBuffer_UI.ptrOT;
+	sdata->pushBuffer_DecalMP.distanceToScreen_PREV = gGT->pushBuffer_UI.distanceToScreen_PREV;
+
 	// If you're in Crystal Challenge
 	if ((gameMode1 & CRYSTAL_CHALLENGE) != 0)
 	{
-		ptrMenuCrystal = UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (s32)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (s32)s_crystal1);
-		ptrHudCrystal = UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (s32)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (s32)s_crystal1);
+		sdata->ptrMenuCrystal = UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (int)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (int)rdata.s_crystal1);
+		sdata->ptrHudCrystal = UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (int)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (int)rdata.s_crystal1);
 
 		// Make a token
-		ptrToken = UI_INSTANCE_BirthWithThread(STATIC_TOKEN, (s32)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)s_token);
-		hide = ptrHudCrystal;
+		sdata->ptrToken = UI_INSTANCE_BirthWithThread(STATIC_TOKEN, (int)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (int)sdata->s_token);
 
 		// make Crystal invisible
-#if defined(CTR_NATIVE)
 		// NOTE(aalhendi): Menu-storage can carry CRYSTAL_CHALLENGE into tracks
 		// that did not publish crystal HUD models.
-		if (hide != NULL)
-#endif
+		if (sdata->ptrHudCrystal != NULL)
 		{
-			hide->flags |= HIDE_MODEL;
+			sdata->ptrHudCrystal->flags |= HIDE_MODEL;
 		}
 
 		// make copy of Token pointer
-		crystalToken = ptrToken;
+		token = sdata->ptrToken;
 
-#if defined(CTR_NATIVE)
-		if (crystalToken == NULL)
+		if (token == NULL)
 		{
 			return;
 		}
-#endif
 
 		// set Token scale (x, y, z) to zero
-		crystalToken->scale.x = 0;
-		crystalToken->scale.y = 0;
-		crystalToken->scale.z = 0;
+		token->scale.x = 0;
+		token->scale.y = 0;
+		token->scale.z = 0;
 
 		// make Token invisible
-		crystalToken->flags |= HIDE_MODEL;
+		token->flags |= HIDE_MODEL;
 		return;
 	}
 
 	// If you're in Adventure Arena
 	if ((gameMode1 & ADVENTURE_ARENA) != 0)
 	{
-		// Birth the arena reward HUD elements.
-		UI_INSTANCE_BirthWithThread(STATIC_RELIC, (s32)UI_ThTick_Reward, UI_HUD_SLOT_RELIC, 1, 0, (s32)s_relic1);
-		UI_INSTANCE_BirthWithThread(STATIC_KEY, (s32)UI_ThTick_Reward, UI_HUD_SLOT_KEY, 1, 0, (s32)s_key1);
-		UI_INSTANCE_BirthWithThread(STATIC_TROPHY, (s32)UI_ThTick_Reward, UI_HUD_SLOT_TROPHY, 0, 0, (s32)s_trophy1);
+		// is ignoring the return value of these calls intentional?
+		UI_INSTANCE_BirthWithThread(STATIC_RELIC, (int)UI_ThTick_Reward, UI_HUD_SLOT_RELIC, 1, 0, (int)sdata->s_relic1);
+		UI_INSTANCE_BirthWithThread(STATIC_KEY, (int)UI_ThTick_Reward, UI_HUD_SLOT_KEY, 1, 0, (int)sdata->s_key1);
+		UI_INSTANCE_BirthWithThread(STATIC_TROPHY, (int)UI_ThTick_Reward, UI_HUD_SLOT_TROPHY, 0, 0, (int)sdata->s_trophy1);
 
-		GAMEPROG_AdvPercent(&advProgress);
+		GAMEPROG_AdvPercent(&sdata->advProgress);
 
 		return;
 	}
 
 	if ((gameMode1 & (RELIC_RACE | ADVENTURE_ARENA | TIME_TRIAL)) != 0)
 	{
-		goto InitRankIcons;
+		for (i = 0; i < UI_INSTANCE_DRIVER_COUNT; i++)
+		{
+			// NOTE(aalhendi): PSX low-memory reads are non-fatal for unused driver slots.
+			if (gGT->drivers[i] == NULL)
+			{
+				data.rankIconsCurr[i] = 0;
+			}
+			else
+			{
+				data.rankIconsCurr[i] = gGT->drivers[i]->driverRank;
+			}
+
+			// if more than 1 screen
+			if (1 < gGT->numPlyrCurrGame)
+			{
+				data.rankIconsTransitionTimer[i] = UI_INSTANCE_RANK_TRANSITION_FRAMES;
+			}
+		}
+
+		// If you're not in a Relic Race
+		if ((gameMode1 & RELIC_RACE) == 0)
+		{
+			return;
+		}
+
+		// The rest of this block only happens in Relic Mode
+		sdata->ptrRelic = UI_INSTANCE_BirthWithThread(STATIC_RELIC, (int)UI_ThTick_Reward, UI_HUD_SLOT_RELIC, 1, 0, (int)sdata->s_relic1);
+		sdata->ptrTimebox1 = UI_INSTANCE_BirthWithThread(STATIC_TIME_CRATE_01, (int)UI_ThTick_CountPickup, UI_HUD_SLOT_TIMEBOX, 1, 0, (int)rdata.s_timebox1);
+
+		// if instance
+		if (sdata->ptrRelic != 0)
+		{
+			// set scale to zero
+			sdata->ptrRelic->scale.z = 0;
+			sdata->ptrRelic->scale.y = 0;
+			sdata->ptrRelic->scale.x = 0;
+		}
+
+		// Get Relic Time for next target
+		if ((gameMode1 & ADVENTURE_MODE) == 0)
+		{
+			relicType = 0;
+		}
+		else if (
+		    // no platinum and no gold
+		    !CHECK_ADV_BIT(sdata->advProgress.rewards, gGT->levelID + ADV_REWARD_FIRST_PLATINUM_RELIC) &&
+		    !CHECK_ADV_BIT(sdata->advProgress.rewards, gGT->levelID + ADV_REWARD_FIRST_GOLD_RELIC))
+		{
+			// 0 if sapphire not unlocked, (show sapphire)
+			// 1 if sapphire is unlocked (show gold)
+			relicType = CHECK_ADV_BIT(sdata->advProgress.rewards, gGT->levelID + ADV_REWARD_FIRST_SAPPHIRE_RELIC);
+		}
+
+		// if unlocked gold or unlocked platinum
+		else
+		{
+			// put platinum time on screen
+			relicType = UI_INSTANCE_RELIC_PLATINUM_TYPE;
+		}
+
+		// get relic time on this track, for this relic type (sapphire, gold, platinum)
+		relicTime = GAMEPROG_RelicTargetTime(gGT->levelID, relicType);
+
+		// store globally for HUD to access later
+		sdata->relicTime_1min = relicTime / UI_INSTANCE_RELIC_TIME_UNITS_PER_MINUTE;
+		sdata->relicTime_10sec = (relicTime / UI_INSTANCE_RELIC_TIME_UNITS_PER_10_SECONDS) % UI_INSTANCE_SECONDS_TENS_DIGIT_BASE;
+		sdata->relicTime_1sec = (relicTime / UI_INSTANCE_RELIC_TIME_UNITS_PER_SECOND) % UI_INSTANCE_DECIMAL_DIGIT_BASE;
+		sdata->relicTime_10ms = (relicTime / UI_INSTANCE_RELIC_TIME_UNITS_PER_TENTH_SECOND) % UI_INSTANCE_DECIMAL_DIGIT_BASE;
+		sdata->relicTime_1ms = ((relicTime * UI_INSTANCE_RELIC_HUNDREDTH_SCALE) / UI_INSTANCE_RELIC_TIME_UNITS_PER_SECOND) % UI_INSTANCE_DECIMAL_DIGIT_BASE;
+
+		return;
 	}
 
-	// used for multiplayer wumpa
-	ptrPushBufferUI = gGT->numPlyrCurrGame >= 2 ? (s32)&pushBuffer_DecalMP : 0;
+	sdata->ptrFruitDisp = (int)UI_INSTANCE_BirthWithThread(STATIC_FRUITDISP, (int)UI_ThTick_CountPickup, UI_HUD_SLOT_FRUIT_MODEL, 1, sdata->ptrPushBufferUI,
+	                                                       (int)rdata.s_fruitdisp);
 
-	pushBuffer_DecalMP.matrix_ViewProj = GAME_TRACKER->pushBuffer_UI.matrix_ViewProj;
-	copyTracker = GAME_TRACKER;
-	pushBuffer_DecalMP.pos.x = copyTracker->pushBuffer_UI.pos.x;
-	pushBuffer_DecalMP.pos.y = copyTracker->pushBuffer_UI.pos.y;
-	pushBuffer_DecalMP.pos.z = copyTracker->pushBuffer_UI.pos.z;
-	pushBuffer_DecalMP.rect.x = copyTracker->pushBuffer_UI.rect.x;
-	pushBuffer_DecalMP.rect.y = copyTracker->pushBuffer_UI.rect.y;
-	pushBuffer_DecalMP.rect.w = copyTracker->pushBuffer_UI.rect.w;
-	pushBuffer_DecalMP.rect.h = copyTracker->pushBuffer_UI.rect.h;
-	pushBuffer_DecalMP.ptrOT = copyTracker->pushBuffer_UI.ptrOT;
-	pushBuffer_DecalMP.distanceToScreen_PREV = copyTracker->pushBuffer_UI.distanceToScreen_PREV;
-
-	ptrFruitDisp =
-	    (s32)UI_INSTANCE_BirthWithThread(STATIC_FRUITDISP, (s32)UI_ThTick_CountPickup, UI_HUD_SLOT_FRUIT_MODEL, 1, ptrPushBufferUI, (s32)s_fruitdisp);
-
-	if ((GAME_TRACKER->numPlyrCurrGame < 3) &&
-
-	    // If you're not in Battle Mode
-	    ((GAME_TRACKER->gameMode1 & BATTLE_MODE) == 0))
+	// Every racing viewport uses the same 3D rank-number model.
+	if ((gameMode1 & BATTLE_MODE) == 0)
 	{
-		UI_INSTANCE_BirthWithThread(STATIC_BIG1, (s32)UI_ThTick_big1, UI_HUD_SLOT_BIG1, 0, 0, (s32)s_big1);
+		UI_INSTANCE_BirthWithThread(STATIC_BIG1, (int)UI_ThTick_big1, UI_HUD_SLOT_BIG1, 0, 0, (int)sdata->s_big1);
 	}
 
-	// If you're not in Adventure Mode
-	if ((GAME_TRACKER->gameMode1 & ADVENTURE_MODE) == 0)
+	// If you're not in Token Race
+	if ((gGT->gameMode2 & TOKEN_RACE) == 0)
 	{
 		return;
 	}
 
-	ptrHudC = UI_INSTANCE_BirthWithThread(STATIC_C, (s32)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)s_hudc);
-	ptrHudT = UI_INSTANCE_BirthWithThread(STATIC_T, (s32)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)s_hudt);
-	ptrHudR = UI_INSTANCE_BirthWithThread(STATIC_R, (s32)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)s_hudr);
+	sdata->ptrHudC = UI_INSTANCE_BirthWithThread(STATIC_C, (int)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (int)sdata->s_hudc);
+	sdata->ptrHudT = UI_INSTANCE_BirthWithThread(STATIC_T, (int)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (int)sdata->s_hudt);
+	sdata->ptrHudR = UI_INSTANCE_BirthWithThread(STATIC_R, (int)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (int)sdata->s_hudr);
 
 	// Make a token
-	ptrToken = UI_INSTANCE_BirthWithThread(STATIC_TOKEN, (s32)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (s32)s_token);
-	hudC = ptrHudC;
+	sdata->ptrToken = UI_INSTANCE_BirthWithThread(STATIC_TOKEN, (int)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (int)sdata->s_token);
 
-#if defined(CTR_NATIVE)
 	// NOTE(aalhendi): PSX writes the hidden C/T/R flags through null HUD pointers in Garage; native cannot.
-	if (hudC != NULL)
-#endif
+	if (sdata->ptrHudC != NULL)
 	{
-		hudC->flags |= HIDE_MODEL;
+		sdata->ptrHudC->flags |= HIDE_MODEL;
 	}
-	hudT = ptrHudT;
-#if defined(CTR_NATIVE)
-	if (hudT != NULL)
-#endif
+	if (sdata->ptrHudT != NULL)
 	{
-		hudT->flags |= HIDE_MODEL;
+		sdata->ptrHudT->flags |= HIDE_MODEL;
 	}
-	hudR = ptrHudR;
-#if defined(CTR_NATIVE)
-	if (hudR != NULL)
-#endif
+	if (sdata->ptrHudR != NULL)
 	{
-		hudR->flags |= HIDE_MODEL;
+		sdata->ptrHudR->flags |= HIDE_MODEL;
 	}
 
 	// make copy of Token pointer
-	token = ptrToken;
+	token = sdata->ptrToken;
 
 	// set Token scale (x, y, z) to zero
 	token->scale.x = 0;
@@ -418,57 +527,4 @@ void UI_INSTANCE_InitAll(void)
 	// make Token invisible
 	token->flags |= HIDE_MODEL;
 	return;
-
-InitRankIcons:
-	for (i = 0; i < UI_INSTANCE_DRIVER_COUNT; i++)
-	{
-#if defined(CTR_NATIVE)
-		// NOTE(aalhendi): PSX low-memory reads are non-fatal for unused driver slots.
-		if (gGT->drivers[i] == NULL)
-		{
-			rankIconsCurr[i] = 0;
-		}
-		else
-#endif
-		{
-			rankIconsCurr[i] = gGT->drivers[i]->driverRank;
-		}
-		if (1 < gGT->numPlyrCurrGame)
-		{
-			rankIconsTransitionTimer[i] = UI_INSTANCE_RANK_TRANSITION_FRAMES;
-		}
-	}
-	if ((GAME_TRACKER->gameMode1 & RELIC_RACE) == 0)
-	{
-		return;
-	}
-	ptrRelic = UI_INSTANCE_BirthWithThread(STATIC_RELIC, (s32)UI_ThTick_Reward, UI_HUD_SLOT_RELIC, 1, 0, (s32)s_relic1);
-	ptrTimebox1 = UI_INSTANCE_BirthWithThread(STATIC_TIME_CRATE_01, (s32)UI_ThTick_CountPickup, UI_HUD_SLOT_TIMEBOX, 1, 0, (s32)s_timebox1);
-	relic = ptrRelic;
-	if (relic != 0)
-	{
-		relic->scale.z = 0;
-		relic->scale.y = 0;
-		relic->scale.x = 0;
-	}
-	if (CHECK_ADV_BIT(advProgress.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_PLATINUM_RELIC) ||
-	    CHECK_ADV_BIT(advProgress.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_GOLD_RELIC))
-	{
-		relicType = UI_INSTANCE_RELIC_PLATINUM_TYPE;
-	}
-	else
-	{
-		relicType = CHECK_ADV_BIT(advProgress.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_SAPPHIRE_RELIC);
-	}
-	// Relic thresholds are signed; select this track's entry for each digit.
-	relicTime_1min = (RelicTime + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_MINUTE;
-	relicTime_10sec = ((RelicTime + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_10_SECONDS) %
-	                  UI_INSTANCE_SECONDS_TENS_DIGIT_BASE;
-	relicTime_1sec = ((RelicTime + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_SECOND) %
-	                 UI_INSTANCE_DECIMAL_DIGIT_BASE;
-	relicTime_10ms = ((RelicTime + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] / UI_INSTANCE_RELIC_TIME_UNITS_PER_TENTH_SECOND) %
-	                 UI_INSTANCE_DECIMAL_DIGIT_BASE;
-	relicTime_1ms = (((RelicTime + relicType)[GAME_TRACKER->levelID * UI_INSTANCE_RELIC_TYPE_COUNT] * UI_INSTANCE_RELIC_HUNDREDTH_SCALE) /
-	                 UI_INSTANCE_RELIC_TIME_UNITS_PER_SECOND) %
-	                UI_INSTANCE_DECIMAL_DIGIT_BASE;
 }

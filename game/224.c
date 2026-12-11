@@ -1,4 +1,5 @@
 #include <common.h>
+#include <character_icon.h>
 
 enum TimeTrialEndMenuConstants
 {
@@ -7,6 +8,8 @@ enum TimeTrialEndMenuConstants
 	TT_RESULT_MAX_FRAMES = CTR_SECONDS_TO_FRAMES(30),
 	TT_RESULT_MESSAGE_STEP_FRAMES = CTR_SECONDS_TO_FRAMES(1),
 	TT_NEW_HIGH_SCORE_START_FRAME = TT_RACE_CLOCK_HOLD_FRAMES + TT_RESULT_MESSAGE_STEP_FRAMES,
+	// Height of the three large lap rows the time box is laid out around.
+	TT_LAP_ROWS_HEIGHT = 51,
 	TT_NEW_BEST_LAP_START_FRAME = TT_NEW_HIGH_SCORE_START_FRAME + TT_RESULT_MESSAGE_STEP_FRAMES,
 	TT_NTROPY_MESSAGE_START_FRAME = TT_NEW_BEST_LAP_START_FRAME + TT_RESULT_MESSAGE_STEP_FRAMES,
 	TT_HIGH_SCORE_MENU_START_FRAME = TT_RESULT_MAX_FRAMES + 1,
@@ -38,17 +41,16 @@ global_variable Color s_highScoreIconColor224;
 extern struct RectMenu menu224;
 extern struct RectMenu menu224NoSave;
 
-#ifndef TT_DRAW_POLY_GT4
+#define TT_FLAGS         (sdata->flags_timeTrialEndOfRace)
+#define TT_GHOST_TOO_BIG (sdata->boolGhostTooBigToSave)
+
 #define TT_DRAW_POLY_GT4(icon, posX, posY, primMem, ot, color0, color1, color2, color3, transparency, scale) \
 	RECTMENU_DrawPolyGT4((icon), (s16)(posX), (s32)(posY), (primMem), (ot), (color0), (color1), (color2), (color3), (s8)(transparency), (s16)(scale))
 #define TT_DRAW_CLEAR_BOX CTR_Box_DrawClearBox
-#endif
 
-#if defined(CTR_NATIVE)
 // NOTE(aalhendi): Native uses the shared s16 declaration; retail preserves
 // overlay 224's wider caller-side x argument through its private ABI binding.
 #define TT_DRAW_LINE_WIDE_X DecalFont_DrawLine
-#endif
 
 void TT_EndEvent_DisplayTime(s32 paramX, s16 paramY, u32 raceClockFlags)
 {
@@ -62,24 +64,27 @@ void TT_EndEvent_DisplayTime(s32 paramX, s16 paramY, u32 raceClockFlags)
 
 	d = GAME_TRACKER->drivers[0];
 
-	textWidth = DecalFont_GetLineWidth(lngStrings[LNG_TOTAL], FONT_BIG);
+	textWidth = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_TOTAL], FONT_BIG);
 	startX = (s16)(paramX - (0x88 - textWidth) / 2);
-	textWidth = DecalFont_GetLineWidth(lngStrings[LNG_TOTAL], FONT_BIG);
+	textWidth = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_TOTAL], FONT_BIG);
 	endX = (s16)(paramX - (0x88 - textWidth) / 2);
 
 	// === Naughty Dog Bug ===
 	// Start and End is the same
-	UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), startX, paramY, endX, paramY, framesSinceRaceEnded, TT_LERP_FRAMES);
+	UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), startX, paramY, endX, paramY, GAME_FRAMES_SINCE_RACE_ENDED, TT_LERP_FRAMES);
 
-	DecalFont_DrawLine(lngStrings[LNG_YOUR_TIME], paramX, ((u32)pos.y - 0x4c), FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+	// Without lap rows, close the gap between the header and the total.
+	const int missingRowsHeight = UI_GetRaceClockLapRows() == 0 ? TT_LAP_ROWS_HEIGHT : 0;
+
+	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_YOUR_TIME], paramX, pos.y - 0x4c + missingRowsHeight, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 	UI_DrawRaceClock(pos.x, pos.y, raceClockFlags, d);
 
-	rectangle.x = (pos.x - DecalFont_GetLineWidth(lngStrings[LNG_TOTAL], FONT_BIG)) - 6;
-	rectangle.y = pos.y - 0x50;
+	rectangle.x = (pos.x - DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_TOTAL], FONT_BIG)) - 6;
+	rectangle.y = pos.y - 0x50 + missingRowsHeight;
 
-	rectangle.w = DecalFont_GetLineWidth(lngStrings[LNG_TOTAL], FONT_BIG) + 0x94;
-	rectangle.h = 99;
+	rectangle.w = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_TOTAL], FONT_BIG) + 0x94;
+	rectangle.h = 99 - missingRowsHeight;
 
 	// Draw 2D Menu rectangle background
 	RECTMENU_DrawInnerRect(&rectangle, 4, GAME_TRACKER->backBuffer->otMem.uiOT);
@@ -134,14 +139,16 @@ void TT_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 		scoreModeCopy = scoreMode;
 
 		// 12 entries per track, 6 for Time Trial and 6 for Relic Race
-		scoreEntries = gameSave.progress.highScoreTracks[GAME_TRACKER->levelID].scoreEntry[scoreModeCopy];
+		struct HighScoreTrack *customTrack = GAMEPROG_CustomHighScoreTrack(GAME_TRACKER->levelID);
+		scoreEntries = customTrack != NULL ? customTrack->scoreEntry[scoreModeCopy] :
+		    GAME_PROGRESS.highScoreTracks[GAME_TRACKER->levelID].scoreEntry[scoreModeCopy];
 
 		// NOTE(aalhendi): Retail passes identical start and end points.
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), startX, startYCopy, startX, startYCopy, framesSinceRaceEnded, TT_LERP_FRAMES);
+		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), startX, startYCopy, startX, startYCopy, GAME_FRAMES_SINCE_RACE_ENDED, TT_LERP_FRAMES);
 
 		rowIndex = 0;
 		scoreEntryOffset = sizeof(struct HighScoreEntry) * TT_HIGH_SCORE_FIRST_VISIBLE_ENTRY;
-		DecalFont_DrawLine(lngStrings[LNG_BEST_TIMES], pos.x, pos.y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_BEST_TIMES], pos.x, pos.y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 
 		iconYBase = (s16)iconYBaseSource;
 		timeboxX = timeboxXSource;
@@ -182,7 +189,7 @@ void TT_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 		DecalFont_DrawLine(rankString, iconX + 0x20, currentY - 1, FONT_SMALL, WHITE);
 
 		// Draw Character Icon
-		TT_DRAW_POLY_GT4(GAME_TRACKER->ptrIcons[MetaDataCharacters[(s16)scoreEntry->characterID].iconID], iconX, iconYBase + (s16)rowOffsetYCopy,
+		TT_DRAW_POLY_GT4(LOAD_GetCharacterIcon(Character_FromHighScore(scoreEntry)), iconX, iconYBase + (s16)rowOffsetYCopy,
 		                 &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
 		                 // color of each corner
 		                 s_highScoreIconColor224, s_highScoreIconColor224, s_highScoreIconColor224, s_highScoreIconColor224, TT_HIGH_SCORE_ICON_TRANSPARENCY,
@@ -204,7 +211,7 @@ void TT_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 			box.h = 0x1a;
 
 			// Draw a rectangle to highlight your time on the "Best Times" list
-			TT_DRAW_CLEAR_BOX(&box, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
+			TT_DRAW_CLEAR_BOX(&box, &GAME_MENU_HIGHLIGHT, TRANS_50_DECAL, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 		}
 	}
 
@@ -219,7 +226,7 @@ void TT_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 			timeColor = JUSTIFY_CENTER | WHITE;
 		}
 
-		DecalFont_DrawLine(lngStrings[LNG_BEST_LAP], startX, timeboxYBase + 0x84, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_BEST_LAP], startX, timeboxYBase + 0x84, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 
 		// make a string for best lap
 		timeString = RECTMENU_DrawTime(scoreEntries[0].time);
@@ -227,7 +234,7 @@ void TT_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 	}
 	else
 	{
-		DecalFont_DrawLine(lngStrings[LNG_YOUR_TIME], startX, timeboxYBase + 0x84, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_YOUR_TIME], startX, timeboxYBase + 0x84, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 
 		// make a string for your current track time
 		timeString = RECTMENU_DrawTime(driver->timeElapsedInRace);
@@ -256,9 +263,9 @@ void TT_EndEvent_DrawMenu(void)
 	struct HighScoreTrack *highScoreTracks;
 	SVec2 pos;
 
-	flags_timeTrialEndOfRace |= TT_CLOCK_DISPLAY_FLAG;
+	TT_FLAGS |= TT_CLOCK_DISPLAY_FLAG;
 	gGT = GAME_TRACKER;
-	highScoreTracks = gameSave.progress.highScoreTracks;
+	highScoreTracks = GAME_PROGRESS.highScoreTracks;
 
 	// If you just beat N Tropy && N Tropy was beaten on all tracks
 	if (((gGT->gameModeEnd & NTROPY_JUST_BEAT) != 0) && (s16)GAMEPROG_CheckGhostsBeaten(1))
@@ -267,23 +274,23 @@ void TT_EndEvent_DrawMenu(void)
 		gameProgress->unlocks[0] |= UNLOCK_TROPY;
 	}
 
-	if (framesSinceRaceEnded < TT_RESULT_MAX_FRAMES)
+	if (GAME_FRAMES_SINCE_RACE_ENDED < TT_RESULT_MAX_FRAMES)
 	{
-		framesSinceRaceEnded++;
+		GAME_FRAMES_SINCE_RACE_ENDED++;
 	}
 	else if ((GAME_TRACKER->gameModeEnd & NEW_HIGH_SCORE) == 0)
 	{
-		if ((framesSinceRaceEnded < TT_HIGH_SCORE_EXIT_DONE_FRAME) && ((menuReadyToPass & TT_MENU_READY_HIGH_SCORE_EXIT) != 0))
+		if ((GAME_FRAMES_SINCE_RACE_ENDED < TT_HIGH_SCORE_EXIT_DONE_FRAME) && ((GAME_MENU_READY & TT_MENU_READY_HIGH_SCORE_EXIT) != 0))
 		{
-			framesSinceRaceEnded++;
+			GAME_FRAMES_SINCE_RACE_ENDED++;
 		}
-		else if (framesSinceRaceEnded < TT_HIGH_SCORE_EXIT_START_FRAME)
+		else if (GAME_FRAMES_SINCE_RACE_ENDED < TT_HIGH_SCORE_EXIT_START_FRAME)
 		{
-			framesSinceRaceEnded++;
+			GAME_FRAMES_SINCE_RACE_ENDED++;
 		}
 	}
 
-	elapsedFrames = framesSinceRaceEnded;
+	elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
 
 	if (elapsedFrames > TT_RESULT_MAX_FRAMES)
 	{
@@ -297,7 +304,7 @@ void TT_EndEvent_DrawMenu(void)
 		goto draw_race_clock;
 	}
 
-	elapsedFrames = framesSinceRaceEnded;
+	elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
 	if (elapsedFrames >= TT_NEW_HIGH_SCORE_START_FRAME + 1)
 	{
 		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x264, 122, 0x100, 122, elapsedFrames - TT_NEW_HIGH_SCORE_START_FRAME, TT_LERP_FRAMES);
@@ -308,10 +315,10 @@ void TT_EndEvent_DrawMenu(void)
 
 			// NOTE(aalhendi): This local preserves retail's branch-delay
 			// scheduling around the banner guard.
-			bannerLanguageStrings = lngStrings;
+			bannerLanguageStrings = GAME_LANGUAGE_STRINGS;
 			DecalFont_DrawLine(bannerLanguageStrings[LNG_NEW_HIGH_SCORE], pos.x, pos.y, FONT_BIG,
 			                   (GAME_TRACKER->timer & 1) ? (JUSTIFY_CENTER | ORANGE) : (JUSTIFY_CENTER | WHITE));
-			flags_timeTrialEndOfRace |= TT_TOTAL_TIME_FLASH_FLAG;
+			TT_FLAGS |= TT_TOTAL_TIME_FLASH_FLAG;
 		}
 	}
 
@@ -320,28 +327,28 @@ void TT_EndEvent_DrawMenu(void)
 
 		// NOTE(aalhendi): Retail carries each banner's frame snapshot through
 		// its lerp setup; keeping the lifetimes local reproduces that schedule.
-		messageFrames = framesSinceRaceEnded;
+		messageFrames = GAME_FRAMES_SINCE_RACE_ENDED;
 		if (messageFrames >= TT_NEW_BEST_LAP_START_FRAME + 1)
 		{
 			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x64, 142, 0x100, 142, messageFrames - TT_NEW_BEST_LAP_START_FRAME, TT_LERP_FRAMES);
 
 			if ((GAME_TRACKER->gameModeEnd & NEW_BEST_LAP) != 0)
 			{
-				DecalFont_DrawLine(lngStrings[LNG_NEW_BEST_LAP], pos.x, pos.y, FONT_BIG,
+				DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_NEW_BEST_LAP], pos.x, pos.y, FONT_BIG,
 				                   (GAME_TRACKER->timer & 1) ? (JUSTIFY_CENTER | ORANGE) : (JUSTIFY_CENTER | WHITE));
 
 				if (GAME_TRACKER->lapIndexNewBest == 0)
 				{
-					flags_timeTrialEndOfRace |= 1 << TT_BEST_LAP_FLASH_FLAG_FIRST;
+					TT_FLAGS |= 1 << TT_BEST_LAP_FLASH_FLAG_FIRST;
 				}
 				else if (GAME_TRACKER->lapIndexNewBest == 1)
 				{
-					flags_timeTrialEndOfRace |= 1 << (TT_BEST_LAP_FLASH_FLAG_FIRST + 1);
+					TT_FLAGS |= 1 << (TT_BEST_LAP_FLASH_FLAG_FIRST + 1);
 				}
 
 				if (GAME_TRACKER->lapIndexNewBest == 2)
 				{
-					flags_timeTrialEndOfRace |= 1 << (TT_BEST_LAP_FLASH_FLAG_FIRST + 2);
+					TT_FLAGS |= 1 << (TT_BEST_LAP_FLASH_FLAG_FIRST + 2);
 				}
 			}
 		}
@@ -350,14 +357,14 @@ void TT_EndEvent_DrawMenu(void)
 	{
 		s32 messageFrames;
 
-		messageFrames = framesSinceRaceEnded;
+		messageFrames = GAME_FRAMES_SINCE_RACE_ENDED;
 		if (messageFrames >= TT_NTROPY_MESSAGE_START_FRAME + 1)
 		{
 			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x264, 162, 0x100, 162, messageFrames - TT_NTROPY_MESSAGE_START_FRAME, TT_LERP_FRAMES);
 
 			if ((GAME_TRACKER->gameModeEnd & NTROPY_JUST_OPENED) != 0)
 			{
-				DecalFont_DrawLine(lngStrings[LNG_N_TROPY_OPENED], pos.x, pos.y, FONT_BIG,
+				DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_N_TROPY_OPENED], pos.x, pos.y, FONT_BIG,
 				                   (GAME_TRACKER->timer & 1) ? (JUSTIFY_CENTER | ORANGE) : (JUSTIFY_CENTER | WHITE));
 			}
 			else
@@ -367,20 +374,20 @@ void TT_EndEvent_DrawMenu(void)
 					goto draw_result_time;
 				}
 
-				DecalFont_DrawLine(lngStrings[LNG_N_TROPY_BEATEN], pos.x, pos.y, FONT_BIG,
+				DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_N_TROPY_BEATEN], pos.x, pos.y, FONT_BIG,
 				                   (GAME_TRACKER->timer & 1) ? (JUSTIFY_CENTER | ORANGE) : (JUSTIFY_CENTER | WHITE));
 			}
 		}
 	}
 
 draw_result_time:
-	UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x64, 90, 0x100, 90, framesSinceRaceEnded - TT_RACE_CLOCK_HOLD_FRAMES, TT_LERP_FRAMES);
-	TT_EndEvent_DisplayTime(pos.x, pos.y, flags_timeTrialEndOfRace);
-	DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+	UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x64, 90, 0x100, 90, GAME_FRAMES_SINCE_RACE_ENDED - TT_RACE_CLOCK_HOLD_FRAMES, TT_LERP_FRAMES);
+	TT_EndEvent_DisplayTime(pos.x, pos.y, TT_FLAGS);
+	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 
-	if ((AnyPlayerTap & TT_CONFIRM_BUTTON_MASK) != 0)
+	if ((GAME_ANY_PLAYER_TAP & TT_CONFIRM_BUTTON_MASK) != 0)
 	{
-		framesSinceRaceEnded = TT_HIGH_SCORE_MENU_START_FRAME;
+		GAME_FRAMES_SINCE_RACE_ENDED = TT_HIGH_SCORE_MENU_START_FRAME;
 	}
 
 	goto show_menu;
@@ -415,7 +422,7 @@ draw_high_scores:
 		{
 			s32 highScoreElapsedFrames;
 
-			highScoreElapsedFrames = framesSinceRaceEnded;
+			highScoreElapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
 			if (highScoreElapsedFrames >= TT_HIGH_SCORE_EXIT_START_FRAME + 1)
 			{
 				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x180, 0x82, 0x296, 0x82, highScoreElapsedFrames - TT_HIGH_SCORE_EXIT_START_FRAME, TT_LERP_FRAMES);
@@ -426,23 +433,23 @@ draw_high_scores:
 			}
 		}
 
-		TT_EndEvent_DisplayTime(pos.x, pos.y, flags_timeTrialEndOfRace);
-		DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+		TT_EndEvent_DisplayTime(pos.x, pos.y, TT_FLAGS);
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 
-		if (((AnyPlayerTap & TT_CONFIRM_BUTTON_MASK) != 0) && (framesSinceRaceEnded < TT_HIGH_SCORE_EXIT_START_FRAME + 1))
+		if (((GAME_ANY_PLAYER_TAP & TT_CONFIRM_BUTTON_MASK) != 0) && (GAME_FRAMES_SINCE_RACE_ENDED < TT_HIGH_SCORE_EXIT_START_FRAME + 1))
 		{
-			framesSinceRaceEnded = TT_HIGH_SCORE_EXIT_START_FRAME;
-			menuReadyToPass |= TT_MENU_READY_HIGH_SCORE_EXIT;
+			GAME_FRAMES_SINCE_RACE_ENDED = TT_HIGH_SCORE_EXIT_START_FRAME;
+			GAME_MENU_READY |= TT_MENU_READY_HIGH_SCORE_EXIT;
 		}
 	}
 
 show_menu:
-	if (((menuReadyToPass & TT_MENU_READY_SHOW_MENU) == 0) && (framesSinceRaceEnded >= TT_FINAL_MENU_START_FRAME))
+	if (((GAME_MENU_READY & TT_MENU_READY_SHOW_MENU) == 0) && (GAME_FRAMES_SINCE_RACE_ENDED >= TT_FINAL_MENU_START_FRAME))
 	{
-		menuReadyToPass = (menuReadyToPass | TT_MENU_READY_SHOW_MENU) & ~TT_MENU_READY_HIGH_SCORE_EXIT;
-		flags_timeTrialEndOfRace = 0;
+		GAME_MENU_READY = (GAME_MENU_READY | TT_MENU_READY_SHOW_MENU) & ~TT_MENU_READY_HIGH_SCORE_EXIT;
+		TT_FLAGS = 0;
 
-		if (boolGhostTooBigToSave == 0)
+		if (TT_GHOST_TOO_BIG == 0)
 		{
 			RECTMENU_Show(&menu224);
 		}

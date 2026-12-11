@@ -3,16 +3,8 @@
 
 #include <ctr_types.h>
 
-#if defined(CTR_NATIVE)
 #include <stdbool.h>
 #include <stddef.h>
-#else
-typedef unsigned int size_t;
-#define NULL                   ((void *)0)
-#define false                  0
-#define true                   1
-#define offsetof(type, member) ((size_t)&(((type *)0)->member))
-#endif
 
 #define CTR_JOIN_IMPL(a, b) a##b
 #define CTR_JOIN(a, b)      CTR_JOIN_IMPL(a, b)
@@ -64,51 +56,26 @@ CTR_STATIC_ASSERT(sizeof(void *) == 4);
 
 static inline u16 CTR_ReadU16LE(const void *src)
 {
-#ifdef CTR_NATIVE
 	const u8 *bytes = (const u8 *)src;
 
 	return (u16)((u16)bytes[0] | ((u16)bytes[1] << 8));
-#else
-	return *(const CtrPackedU16 *)src;
-#endif
-}
-
-static inline s16 CTR_ReadS16LE(const void *src)
-{
-#ifdef CTR_NATIVE
-	return (s16)CTR_ReadU16LE(src);
-#else
-	return *(const CtrPackedS16 *)src;
-#endif
 }
 
 static inline u32 CTR_ReadU32LE(const void *src)
 {
-#ifdef CTR_NATIVE
 	const u8 *bytes = (const u8 *)src;
 
 	return (u32)bytes[0] | ((u32)bytes[1] << 8) | ((u32)bytes[2] << 16) | ((u32)bytes[3] << 24);
-#else
-	return *(const CtrPackedU32 *)src;
-#endif
 }
 
 static inline u32 CTR_ReadU32AlignedLE(const void *src)
 {
-#ifdef CTR_NATIVE
 	return CTR_ReadU32LE(src);
-#else
-	return *(const u32 *)src;
-#endif
 }
 
 static inline u16 CTR_ReadU16AlignedLE(const void *src)
 {
-#ifdef CTR_NATIVE
 	return CTR_ReadU16LE(src);
-#else
-	return *(const u16 *)src;
-#endif
 }
 
 static inline void CTR_WriteU16LE(void *dst, u16 value)
@@ -131,11 +98,7 @@ static inline void CTR_WriteU32LE(void *dst, u32 value)
 
 static inline void CTR_WriteU32AlignedLE(void *dst, u32 value)
 {
-#ifdef CTR_NATIVE
 	CTR_WriteU32LE(dst, value);
-#else
-	*(u32 *)dst = value;
-#endif
 }
 
 // Raw [3] vector array helpers. Arguments must be side-effect-free lvalues.

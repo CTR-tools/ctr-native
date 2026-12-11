@@ -19,6 +19,12 @@ void NativeAudio_SpuSetCommonCDVolume(s16 left, s16 right);
 void NativeAudio_SpuSetCommonCDReverb(s32 enabled);
 
 int NativeAudio_PlayXATrack(int categoryID, int xaID, int volumeLeft, int volumeRight);
+int NativeAudio_PlayLocalizedXATrack(int categoryID, int xaID, int volumeLeft, int volumeRight);
+/* Called on the game thread. Return a custom file path, or NULL for normal resolution.
+ * Register at startup; the resolver is application wiring, not checkpoint state. */
+typedef const char *(*NativeAudioXaOverrideResolver)(int categoryID, int xaID);
+void NativeAudio_SetXaOverrideResolver(NativeAudioXaOverrideResolver resolver);
+void NativeAudio_RefreshVoiceLanguage(void);
 int NativeAudio_PlayXAFile(const char *relativePath, int channelFilter, int volumeLeft, int volumeRight);
 int NativeAudio_GetXATrackLength(int categoryID, int xaID);
 int NativeAudio_IsXAPlaying(void);
@@ -33,6 +39,9 @@ void NativeAudio_SetDeterministicRenderMode(int enabled);
 int NativeAudio_IsDeterministicRenderMode(void);
 int NativeAudio_QueueRenderedFrames(const s16 *frames, int frameCount);
 void NativeAudio_ClearOutputQueue(void);
+void NativeAudio_SetPausedVoices(u32 voices, b32 pauseXA);
+// Muted sounds keep playing silently, unlike paused ones.
+void NativeAudio_SetMutedVoices(u32 voices, b32 muteXA);
 void NativeAudio_Shutdown(void);
 #ifdef CTR_INTERNAL
 void NativeAudio_GetOutputStats(int *underrunFrames, int *overflowFrames, int *queuedFrames);

@@ -1,4 +1,6 @@
 #include <common.h>
+#include <character_icon.h>
+#include "UI/UI_ResultGrid.h"
 
 enum ArcadeAdventureEndMenuConstants
 {
@@ -23,6 +25,7 @@ enum ArcadeAdventureEndMenuConstants
 	AA_RESULT_MAX_FRAMES = CTR_SECONDS_TO_FRAMES(30),
 	AA_DRIVER_ICON_STAGGER_FRAMES = 10,
 	AA_DRIVER_ICON_SPACING = 56,
+	AA_DRIVER_ICON_RANK_X = 0x20,
 	AA_DRIVER_ICON_EXIT_FRAME = CTR_SECONDS_TO_FRAMES(10),
 	AA_DRIVER_ICON_SCALE = 0x1000,
 	AA_DRIVER_ICON_GRAY_CHANNEL = 0x80,
@@ -41,20 +44,46 @@ enum ArcadeAdventureEndMenuConstants
 	AA_TIME_BOX_HEIGHT_7_LAPS = 0x49,
 	AA_TIME_BOX_HEIGHT_5_LAPS = 0x39,
 	AA_TIME_BOX_HEIGHT_DEFAULT = 0x44,
+	AA_TIME_BOX_HEIGHT_TOTAL_ONLY = 0x11,
+	// The box extends this far above the total, and past its nominal height.
+	AA_TIME_BOX_TOP_OFFSET = 0xd,
+	AA_TIME_BOX_VERTICAL_PADDING = 6,
+	// Compact boxes leave the same margin under the small font as above it.
+	AA_COMPACT_RESULT_TIME_BOX_MARGIN = 3,
+	AA_COMPACT_RESULT_BIG_NUM_SCALE = 0xa00,
+	AA_COMPACT_RESULT_RANK_X_LEFT = 0x28,
+	AA_COMPACT_RESULT_RANK_X_RIGHT = 0x128,
+	AA_COMPACT_RESULT_RANK_Y_TOP = 0x30,
+	AA_COMPACT_RESULT_RANK_Y_BOTTOM = 0x9c,
+	AA_COMPACT_RESULT_TIME_X_LEFT = 0x9c,
+	AA_COMPACT_RESULT_TIME_X_RIGHT = 0x19c,
+	AA_COMPACT_RESULT_TIME_BOX_PADDING = 0x10,
+	AA_TIME_BOX_HORIZONTAL_PADDING = 6,
+	// Full-size result card: where the number and suffix rest and leave to.
+	AA_RESULT_NUMBER_X = 82,
+	AA_RESULT_NUMBER_EXIT_X = -100,
+	AA_RESULT_NUMBER_Y_TOP = 47,
+	AA_RESULT_NUMBER_Y_BOTTOM = 173,
+	AA_RESULT_SUFFIX_X = 0x78,
+	AA_RESULT_SUFFIX_EXIT_X = -0x3c,
 	AA_ADD_CONFIG_0_PAGE_OFFSET = -0x2f00,
+
 };
 
-// NOTE(aalhendi): Retail stores this writable one-character string before the
-// overlay code.
-global_variable s32 s_driverRankString222 CTR_PSX_MATCH_SECTION(".rodata") = 0x20;
-extern struct RectMenu menu222;
-extern struct RectMenu menu222_2P;
+extern struct RectMenu menuArcadeRaceEnd;
+extern struct RectMenu menuArcadeRaceEnd2P;
 
 // NOTE(aalhendi): The matching build overrides these defaults through its
 // private retail-symbol header. Native code reaches the same state through the
 // canonical aggregates.
-#define gameHudStructs    (g_hudStructPtr)
-#define gameMenuRetryExit (menuRetryExit)
+#define gameHudC                 (sdata->ptrHudC)
+#define gameHudT                 (sdata->ptrHudT)
+#define gameHudR                 (sdata->ptrHudR)
+#define gameNumIconsEOR          (sdata->numIconsEOR)
+#define gameAddConfig8           (sdata->Loading.OnBegin.AddBitsConfig8)
+#define gameRemoveConfig8        (sdata->Loading.OnBegin.RemBitsConfig8)
+#define gameHudStructs           (data.hudStructPtr)
+#define gameMenuRetryExit        (data.menuRetryExit)
 
 void AA_EndEvent_DrawMenu(void)
 {
@@ -69,7 +98,6 @@ void AA_EndEvent_DrawMenu(void)
 	register struct Instance *hudWork CTR_PSX_REGISTER("$4");
 	register struct Instance *hudToken CTR_PSX_REGISTER("$5");
 	register struct UiElement3D *letter CTR_PSX_REGISTER("$5");
-	register char *driverRankString;
 	SVec2 pos;
 	s16 timeOffsetFrames;
 	s16 driverIconFrame;
@@ -88,6 +116,7 @@ void AA_EndEvent_DrawMenu(void)
 	b32 tokenGrowthDelayed;
 	s32 tokenAwardFrame;
 	s32 i;
+	SVec2 promptPos;
 
 	// NOTE(aalhendi): This compiler barrier preserves retail's address-page
 	// allocation across initialization; it does not change game state.
@@ -95,16 +124,21 @@ void AA_EndEvent_DrawMenu(void)
 	timeOffsetFrames = 0;
 	continueDelayOffset = 0;
 	driver = GAME_TRACKER->drivers[0];
-	hudArray = gameHudStructs[GAME_TRACKER->numPlyrCurrGame - 1];
+	// The CTR letters and the token are one shared display, laid out against the
+	// 1P HUD like the models themselves: the split-screen layouts leave that slot
+	// on the Wumpa model at the right edge, which would push the award over there.
+	hudArray = gameHudStructs[0];
 	pushBuffer = &GAME_TRACKER->pushBuffer[0];
-	driverRankString = (char *)&s_driverRankString222;
-	if (framesSinceRaceEnded < AA_RESULT_MAX_FRAMES)
-	{
-		framesSinceRaceEnded++;
-	}
-	CTR_PSX_RELOAD(framesSinceRaceEnded);
 
-	if (driver->instBigNum->scale.x != AA_BIG_NUM_TARGET_SCALE)
+	UI_RaceEnd_SetMenuLayout(&gameMenuRetryExit, &promptPos);
+
+	if (GAME_FRAMES_SINCE_RACE_ENDED < AA_RESULT_MAX_FRAMES)
+	{
+		GAME_FRAMES_SINCE_RACE_ENDED++;
+	}
+	CTR_PSX_RELOAD(GAME_FRAMES_SINCE_RACE_ENDED);
+
+	if (driver->instBigNum != NULL && driver->instBigNum->scale.x != AA_BIG_NUM_TARGET_SCALE)
 	{
 		driver->instFruitDisp->scale.x = 0;
 		driver->instFruitDisp->scale.y = 0;
@@ -113,51 +147,76 @@ void AA_EndEvent_DrawMenu(void)
 
 	adventureGameTracker = GAME_TRACKER;
 
-	// If adventure mode
-	if ((adventureGameTracker->gameMode1 & ADVENTURE_MODE) != 0)
+	// The letter and token HUD instances exist only during token races.
+	if ((adventureGameTracker->gameMode1 & ADVENTURE_MODE) != 0 && (adventureGameTracker->gameMode2 & TOKEN_RACE) != 0)
 	{
-		if ((driver->driverRank != 0) || (driver->PickupLetterHUD.numCollected != 3))
+		if (!MainGameEnd_AdventureRaceWon(adventureGameTracker) ||
+		    !MainGameEnd_AllCTRLettersCollected(adventureGameTracker))
 		{
 			// A lost or incomplete token run drops the letters in a six-frame stagger.
-			if (framesSinceRaceEnded < AA_RESULT_MAX_FRAMES)
+			if (GAME_FRAMES_SINCE_RACE_ENDED < AA_RESULT_MAX_FRAMES)
 			{
-				hudC = ptrHudC;
-				if (((hudC->flags & HIDE_MODEL) == 0) && (hudC->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
+				hudC = gameHudC;
+				if (hudC != NULL && ((hudC->flags & HIDE_MODEL) == 0) && (hudC->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
 				{
-					letter = hudC->thread->object;
-					hudC->matrix.t[0] += letter->vel[0];
-					hudC->matrix.t[1] -= letter->vel[1];
-					if (letter->vel[1] > AA_CTR_LETTER_FALL_MIN_VEL_Y)
+					if (hudC->thread != NULL)
 					{
-						letter->vel[1] -= 2;
+						letter = hudC->thread->object;
+						if (letter != NULL)
+						{
+							hudC->matrix.t[0] += letter->vel[0];
+							hudC->matrix.t[1] -= letter->vel[1];
+							if (letter->vel[1] > AA_CTR_LETTER_FALL_MIN_VEL_Y)
+							{
+								letter->vel[1] -= 2;
+							}
+						}
 					}
 				}
 
 				// NOTE(aalhendi): Retail applies T and R horizontal velocity to C
 				// while each letter keeps its own vertical motion.
-				hudT = ptrHudT;
-				if (((hudT->flags & HIDE_MODEL) == 0) && (framesSinceRaceEnded > AA_CTR_LETTER_FALL_DELAY_FRAMES) &&
+				hudT = gameHudT;
+				if (hudT != NULL && ((hudT->flags & HIDE_MODEL) == 0) && (GAME_FRAMES_SINCE_RACE_ENDED > AA_CTR_LETTER_FALL_DELAY_FRAMES) &&
 				    (hudT->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
 				{
-					letter = hudT->thread->object;
-					ptrHudC->matrix.t[0] += letter->vel[0];
-					hudT->matrix.t[1] -= letter->vel[1];
-					if (letter->vel[1] > AA_CTR_LETTER_FALL_MIN_VEL_Y)
+					if (hudT->thread != NULL)
 					{
-						letter->vel[1] -= 2;
+						letter = hudT->thread->object;
+						if (letter != NULL)
+						{
+							if (gameHudC != NULL)
+							{
+								gameHudC->matrix.t[0] += letter->vel[0];
+							}
+							hudT->matrix.t[1] -= letter->vel[1];
+							if (letter->vel[1] > AA_CTR_LETTER_FALL_MIN_VEL_Y)
+							{
+								letter->vel[1] -= 2;
+							}
+						}
 					}
 				}
 
-				hudT = ptrHudR;
-				if (((hudT->flags & HIDE_MODEL) == 0) && (framesSinceRaceEnded > AA_CTR_LETTER_FALL_DELAY_FRAMES * 2) &&
+				hudT = gameHudR;
+				if (hudT != NULL && ((hudT->flags & HIDE_MODEL) == 0) && (GAME_FRAMES_SINCE_RACE_ENDED > AA_CTR_LETTER_FALL_DELAY_FRAMES * 2) &&
 				    (hudT->matrix.t[1] > AA_CTR_LETTER_FALL_MIN_Y))
 				{
-					letter = hudT->thread->object;
-					ptrHudC->matrix.t[0] += letter->vel[0];
-					hudT->matrix.t[1] -= letter->vel[1];
-					if (letter->vel[1] > AA_CTR_LETTER_FALL_MIN_VEL_Y)
+					if (hudT->thread != NULL)
 					{
-						letter->vel[1] -= 2;
+						letter = hudT->thread->object;
+						if (letter != NULL)
+						{
+							if (gameHudC != NULL)
+							{
+								gameHudC->matrix.t[0] += letter->vel[0];
+							}
+							hudT->matrix.t[1] -= letter->vel[1];
+							if (letter->vel[1] > AA_CTR_LETTER_FALL_MIN_VEL_Y)
+							{
+								letter->vel[1] -= 2;
+							}
+						}
 					}
 				}
 			}
@@ -171,9 +230,9 @@ void AA_EndEvent_DrawMenu(void)
 			CTR_PSX_CLOBBER("$3");
 			tokenRewardBit = adventureGameTracker->levelID + ADV_REWARD_FIRST_CTR_TOKEN;
 
-			if (CHECK_ADV_BIT(advProgress.rewards, tokenRewardBit))
+			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, tokenRewardBit))
 			{
-				ctrAnimationFrame = framesSinceRaceEnded;
+				ctrAnimationFrame = GAME_FRAMES_SINCE_RACE_ENDED;
 				ctrUnlockedFlyoutStartFrame = AA_CTR_ALREADY_UNLOCKED_FLYOUT_FRAME;
 				isCtrUnlockedFlyout = ctrUnlockedFlyoutStartFrame < ctrAnimationFrame;
 				if (isCtrUnlockedFlyout)
@@ -187,23 +246,23 @@ void AA_EndEvent_DrawMenu(void)
 					                 hudArray[AA_CTR_HUD_SLOT].y + 0x10, ctrAnimationFrame, AA_CTR_LETTER_FLYIN_FRAMES);
 				}
 
-				ptrHudC->matrix.t[0] = UI_ConvertX_2(pos.x, AA_SCREEN_DEPTH);
-				ptrHudC->matrix.t[1] = UI_ConvertY_2(pos.y, AA_SCREEN_DEPTH);
-				ptrHudT->matrix.t[0] = UI_ConvertX_2(pos.x + 0x1d, AA_SCREEN_DEPTH);
-				ptrHudT->matrix.t[1] = UI_ConvertY_2(pos.y - 1, AA_SCREEN_DEPTH);
-				ptrHudR->matrix.t[0] = UI_ConvertX_2(pos.x + 0x3a, AA_SCREEN_DEPTH);
-				ptrHudR->matrix.t[1] = UI_ConvertY_2(pos.y, AA_SCREEN_DEPTH);
+				gameHudC->matrix.t[0] = UI_ConvertX_2(pos.x, AA_SCREEN_DEPTH);
+				gameHudC->matrix.t[1] = UI_ConvertY_2(pos.y, AA_SCREEN_DEPTH);
+				gameHudT->matrix.t[0] = UI_ConvertX_2(pos.x + 0x1d, AA_SCREEN_DEPTH);
+				gameHudT->matrix.t[1] = UI_ConvertY_2(pos.y - 1, AA_SCREEN_DEPTH);
+				gameHudR->matrix.t[0] = UI_ConvertX_2(pos.x + 0x3a, AA_SCREEN_DEPTH);
+				gameHudR->matrix.t[1] = UI_ConvertY_2(pos.y, AA_SCREEN_DEPTH);
 			}
 			else
 			{
 				register s32 scaleBaseOffset CTR_PSX_REGISTER("$4");
 				register s32 scaleOffset CTR_PSX_REGISTER("$3");
 
-				scaleBaseOffset = ptrHudC->scale.x - AA_CTR_LETTER_BASE_SCALE;
+				scaleBaseOffset = gameHudC->scale.x - AA_CTR_LETTER_BASE_SCALE;
 				scaleOffset = scaleBaseOffset;
 				if (scaleBaseOffset < 0)
 				{
-					scaleOffset = ptrHudC->scale.x - AA_CTR_LETTER_SCALE_BIAS_LOW;
+					scaleOffset = gameHudC->scale.x - AA_CTR_LETTER_SCALE_BIAS_LOW;
 				}
 				scaleOffset >>= 10;
 				CTR_PSX_KEEP_VALUE(scaleOffset);
@@ -215,7 +274,7 @@ void AA_EndEvent_DrawMenu(void)
 
 				pos.x = hudArray[AA_CTR_HUD_SLOT].x;
 				pos.y = hudArray[AA_CTR_HUD_SLOT].y;
-				ctrAnimationFrame = framesSinceRaceEnded;
+				ctrAnimationFrame = GAME_FRAMES_SINCE_RACE_ENDED;
 				letterROffsetX = scaleOffset * 8;
 
 				if (AA_CTR_TEXT_FLYOUT_START_FRAME < ctrAnimationFrame)
@@ -231,7 +290,7 @@ void AA_EndEvent_DrawMenu(void)
 						                 hudArray[AA_CTR_HUD_SLOT].x - 0x10, hudArray[AA_CTR_HUD_SLOT].y + 0x50,
 						                 ctrAnimationFrame - AA_CTR_TEXT_FLYIN_START_FRAME, AA_CTR_LETTER_FLYIN_FRAMES);
 
-						if (ptrHudC->scale.x == AA_CTR_LETTER_BASE_SCALE)
+						if (gameHudC->scale.x == AA_CTR_LETTER_BASE_SCALE)
 						{
 							OtherFX_Play(0x67, 1);
 						}
@@ -246,23 +305,23 @@ void AA_EndEvent_DrawMenu(void)
 
 							// NOTE(aalhendi): GCC 2.8.1 interleaves the next HUD pointer load
 							// with each letter's scale stores. Keep the split updates in order.
-							hudC = ptrHudC;
+							hudC = gameHudC;
 							growthScale = hudC->scale.x + AA_CTR_LETTER_GROW_STEP;
 							hudC->scale.y += AA_CTR_LETTER_GROW_STEP;
 							CTR_PSX_MEMORY_BARRIER();
-							CTR_PSX_LOAD_SYMBOL_PAGE(growthHudPage, "ptrHudT");
+							CTR_PSX_LOAD_SYMBOL_PAGE(growthHudPage, GAME_HUD_T_ASM_NAME);
 							hudC->scale.x = growthScale;
 							growthScale = hudC->scale.z;
-							CTR_PSX_LOAD_WORD_FROM_PAGE(growthHudT, growthHudPage, "ptrHudT", ptrHudT);
+							CTR_PSX_LOAD_WORD_FROM_PAGE(growthHudT, growthHudPage, GAME_HUD_T_ASM_NAME, gameHudT);
 							hudC->scale.z = growthScale + AA_CTR_LETTER_GROW_STEP;
 
 							growthScale = growthHudT->scale.x + AA_CTR_LETTER_GROW_STEP;
 							growthHudT->scale.y += AA_CTR_LETTER_GROW_STEP;
 							CTR_PSX_MEMORY_BARRIER();
-							CTR_PSX_LOAD_SYMBOL_PAGE(growthHudPage, "ptrHudR");
+							CTR_PSX_LOAD_SYMBOL_PAGE(growthHudPage, GAME_HUD_R_ASM_NAME);
 							growthHudT->scale.x = growthScale;
 							growthScale = growthHudT->scale.z;
-							CTR_PSX_LOAD_WORD_FROM_PAGE(hudWork, growthHudPage, "ptrHudR", ptrHudR);
+							CTR_PSX_LOAD_WORD_FROM_PAGE(hudWork, growthHudPage, GAME_HUD_R_ASM_NAME, gameHudR);
 							growthHudT->scale.z = growthScale + AA_CTR_LETTER_GROW_STEP;
 
 							hudWork->scale.x += AA_CTR_LETTER_GROW_STEP;
@@ -277,41 +336,47 @@ void AA_EndEvent_DrawMenu(void)
 					}
 				}
 
-				ptrHudC->matrix.t[0] = UI_ConvertX_2(pos.x + letterCOffsetX, AA_SCREEN_DEPTH);
-				ptrHudC->matrix.t[1] = UI_ConvertY_2(pos.y, AA_SCREEN_DEPTH);
+				gameHudC->matrix.t[0] = UI_ConvertX_2(pos.x + letterCOffsetX, AA_SCREEN_DEPTH);
+				gameHudC->matrix.t[1] = UI_ConvertY_2(pos.y, AA_SCREEN_DEPTH);
 				letterTPositionOffsetX = letterTOffsetX + 0x1d;
-				ptrHudT->matrix.t[0] = UI_ConvertX_2(pos.x + letterTPositionOffsetX, AA_SCREEN_DEPTH);
-				ptrHudT->matrix.t[1] = UI_ConvertY_2(pos.y - 1, AA_SCREEN_DEPTH);
+				gameHudT->matrix.t[0] = UI_ConvertX_2(pos.x + letterTPositionOffsetX, AA_SCREEN_DEPTH);
+				gameHudT->matrix.t[1] = UI_ConvertY_2(pos.y - 1, AA_SCREEN_DEPTH);
 				letterRPositionOffsetX = letterROffsetX + 0x3a;
-				ptrHudR->matrix.t[0] = UI_ConvertX_2(pos.x + letterRPositionOffsetX, AA_SCREEN_DEPTH);
+				gameHudR->matrix.t[0] = UI_ConvertX_2(pos.x + letterRPositionOffsetX, AA_SCREEN_DEPTH);
 				letterRPositionY = UI_ConvertY_2(pos.y, AA_SCREEN_DEPTH);
-				hudWork = ptrHudR;
+				hudWork = gameHudR;
 				hudWork->depthBiasNormal = 1;
 
-				hudToken = ptrToken;
+				hudToken = GAME_TOKEN;
 				hudWork->matrix.t[1] = letterRPositionY;
-				hudToken->flags &= ~HIDE_MODEL;
-				ptrToken->matrix.t[0] = UI_ConvertX_2(pos.x + letterTPositionOffsetX, AA_SCREEN_DEPTH);
+				if (hudToken != NULL)
+				{
+					hudToken->flags &= ~HIDE_MODEL;
+					hudToken->matrix.t[0] = UI_ConvertX_2(pos.x + letterTPositionOffsetX, AA_SCREEN_DEPTH);
+				}
 				tokenPositionY = UI_ConvertY_2(pos.y + 0x18, AA_SCREEN_DEPTH);
-				tokenGrowthDelayed = framesSinceRaceEnded <= AA_CTR_TEXT_FLYIN_START_FRAME;
-				hudWork = ptrToken;
-				hudWork->matrix.t[1] = tokenPositionY;
+				tokenGrowthDelayed = GAME_FRAMES_SINCE_RACE_ENDED <= AA_CTR_TEXT_FLYIN_START_FRAME;
+				hudWork = GAME_TOKEN;
+				if (hudWork != NULL)
+				{
+					hudWork->matrix.t[1] = tokenPositionY;
+				}
 
-				if (!tokenGrowthDelayed && (hudWork->scale.x < AA_TOKEN_GROW_LIMIT))
+				if (hudWork != NULL && !tokenGrowthDelayed && (hudWork->scale.x < AA_TOKEN_GROW_LIMIT))
 				{
 					hudWork->scale.x += AA_TOKEN_GROW_STEP;
 					hudWork->scale.y += AA_TOKEN_GROW_STEP;
 					hudWork->scale.z += AA_TOKEN_GROW_STEP;
 				}
 
-				tokenAwardFrame = framesSinceRaceEnded;
+				tokenAwardFrame = GAME_FRAMES_SINCE_RACE_ENDED;
 				if (tokenAwardFrame >= AA_CTR_TEXT_FLYOUT_START_FRAME + 1)
 				{
 					// NOTE(aalhendi): Retail uses frames - 50 here, skipping most of
 					// the text fly-out.
 					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), 0x100, 0xa6, -150, 0xa6, tokenAwardFrame - AA_CTR_TEXT_FLYOUT_AWARD_OFFSET,
 					                 AA_TOKEN_AWARD_TEXT_FLY_FRAMES);
-					DecalFont_DrawLine(lngStrings[LNG_CTR_TOKEN_AWARDED], pos.x, pos.y, FONT_BIG,
+					DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_CTR_TOKEN_AWARDED], pos.x, pos.y, FONT_BIG,
 					                   (GAME_TRACKER->timer & 1) ? (s16)(JUSTIFY_CENTER | RED) : (s16)(JUSTIFY_CENTER | WHITE));
 				}
 				else
@@ -322,7 +387,7 @@ void AA_EndEvent_DrawMenu(void)
 					}
 					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), 0x264, 0xa6, 0x100, 0xa6, tokenAwardFrame - AA_CTR_TEXT_FLYIN_START_FRAME,
 					                 AA_TOKEN_AWARD_TEXT_FLY_FRAMES);
-					DecalFont_DrawLine(lngStrings[LNG_CTR_TOKEN_AWARDED], pos.x, pos.y, FONT_BIG,
+					DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_CTR_TOKEN_AWARDED], pos.x, pos.y, FONT_BIG,
 					                   (GAME_TRACKER->timer & 1) ? (s16)(JUSTIFY_CENTER | RED) : (s16)(JUSTIFY_CENTER | WHITE));
 				}
 			finish_token_award_text:
@@ -342,22 +407,21 @@ void AA_EndEvent_DrawMenu(void)
 
 	// NOTE(aalhendi): Keep the repeated frame test. GCC 2.8.1 emits the two
 	// retail branches from this source shape.
-	if ((framesSinceRaceEnded >= AA_RESULT_WAIT_FRAMES) && (framesSinceRaceEnded >= AA_RESULT_WAIT_FRAMES) && (GAME_TRACKER->numPlyrCurrGame == 1))
+	if ((GAME_FRAMES_SINCE_RACE_ENDED >= AA_RESULT_WAIT_FRAMES) && (GAME_FRAMES_SINCE_RACE_ENDED >= AA_RESULT_WAIT_FRAMES) &&
+	    (GAME_TRACKER->numPlyrCurrGame == 1))
 	{
 		struct GameTracker *iconGameTracker;
-		register struct MetaDataCHAR *characterMetadata CTR_PSX_REGISTER("$23");
 		register s32 totalRacers CTR_PSX_REGISTER("$6");
 		register s32 totalRacersPending CTR_PSX_REGISTER("$7");
 		s32 loopTotalRacers;
 		register s32 lastRacerIndex CTR_PSX_REGISTER("$20");
 		s32 driverIconLerpFrame;
 
-		CTR_PSX_KEEP_VALUE(driverRankString);
 		iconGameTracker = GAME_TRACKER;
 		CTR_PSX_CLOBBER("$6");
 
 		// start counting time 1 second after race ends
-		driverIconFrame = (framesSinceRaceEnded & 0xffff) - AA_RESULT_WAIT_FRAMES;
+		driverIconFrame = (GAME_FRAMES_SINCE_RACE_ENDED & 0xffff) - AA_RESULT_WAIT_FRAMES;
 		{
 			register s32 botRacers CTR_PSX_REGISTER("$3");
 
@@ -371,90 +435,84 @@ void AA_EndEvent_DrawMenu(void)
 		    // Every 10 frames
 		    ((s16)(driverIconFrame % AA_DRIVER_ICON_STAGGER_FRAMES) == 0) &&
 
-		    // numIconsEOR is the number of icons being
+		    // gameNumIconsEOR is the number of icons being
 		    // drawn on the end-of-race menu in 1P mode
 
 		    // If you have not drawn all drivers yet
-		    (numIconsEOR < totalRacers))
+		    (gameNumIconsEOR < totalRacers))
 		{
 			// add an icon to draw
-			numIconsEOR++;
+			gameNumIconsEOR++;
 		}
 
 		i = 0;
-		if (numIconsEOR > 0)
+		if (gameNumIconsEOR > 0 && totalRacers > 0)
 		{
-			register u32 characterMetadataPage CTR_PSX_REGISTER("$2");
-
 			loopTotalRacers = totalRacersPending;
 			CTR_PSX_KEEP_VALUE(loopTotalRacers);
 			lastRacerIndex = loopTotalRacers - 1;
 			CTR_PSX_KEEP_VALUE(lastRacerIndex);
-			// NOTE(aalhendi): Materialize the absolute table address in retail's
-			// two steps so the icon loop keeps the same register allocation.
-			CTR_PSX_LOAD_SYMBOL_PAGE(characterMetadataPage, RETAIL_CHARACTER_METADATA_ASM_NAME);
-			CTR_PSX_ADD_SYMBOL_LOW(characterMetadata, characterMetadataPage, RETAIL_CHARACTER_METADATA_ASM_NAME, MetaDataCharacters);
 			driverIconLerpFrame = driverIconFrame;
 
 			// loop through all the driver icons
 			do
 			{
-				register s16 *characterIDs CTR_PSX_REGISTER("$3");
-				register char *rankText CTR_PSX_REGISTER("$4");
+				char rankText[12];
 				u32 iconColor;
-				s32 characterID;
 				s32 driverIconCurrentFrame;
 				s32 driverIconTargetX;
-				s32 iconID;
 
-				driverIconTargetX =
-				    (u16)pushBuffer->rect.x + (pushBuffer->rect.w - (loopTotalRacers * 44 + lastRacerIndex * 12)) / 2 + (i * AA_DRIVER_ICON_SPACING);
+				int row = 0;
+				const bool expanded = loopTotalRacers > RACE_FIELD_FULL_GRID_RACERS;
+				if (expanded)
+				{
+					driverIconTargetX = UI_ResultGrid_X(pushBuffer->rect.x, pushBuffer->rect.w, loopTotalRacers, i, &row);
+				}
+				else
+				{
+					driverIconTargetX = pushBuffer->rect.x + (pushBuffer->rect.w - (loopTotalRacers * 44 + lastRacerIndex * 12)) / 2 +
+					                    i * AA_DRIVER_ICON_SPACING;
+				}
+				const int iconY = UI_ResultGrid_SoloY(expanded, row);
 
-				driverIconCurrentFrame = framesSinceRaceEnded;
+				driverIconCurrentFrame = GAME_FRAMES_SINCE_RACE_ENDED;
 				if (AA_DRIVER_ICON_EXIT_FRAME - timeOffsetFrames < driverIconCurrentFrame)
 				{
 					s32 driverIconExitFrame;
 
 					driverIconExitFrame = driverIconCurrentFrame - AA_DRIVER_ICON_EXIT_FRAME;
-					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), driverIconTargetX, 0x60, -100, 0x60, driverIconExitFrame + timeOffsetFrames,
+					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), driverIconTargetX, iconY, -100, iconY, driverIconExitFrame + timeOffsetFrames,
 					                 AA_DRIVER_ICON_STAGGER_FRAMES);
 				}
 				else
 				{
-					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), 0x218, 0x60, driverIconTargetX, 0x60, driverIconLerpFrame, AA_DRIVER_ICON_STAGGER_FRAMES);
+					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), 0x218, iconY, driverIconTargetX, iconY, driverIconLerpFrame, AA_DRIVER_ICON_STAGGER_FRAMES);
 				}
-				rankText = driverRankString;
-
-				driverRankString[0] = (char)i + '1';
-
-				// print a single character, a number 1-8,
-				DecalFont_DrawLine(rankText, pos.x + 0x20, 0x5f, FONT_SMALL, WHITE);
+				snprintf(rankText, sizeof(rankText), "%d", (int)i + 1);
+				DecalFont_DrawLine(rankText, pos.x + AA_DRIVER_ICON_RANK_X, iconY - 1, FONT_SMALL, WHITE);
 				driverIconLerpFrame -= AA_DRIVER_ICON_STAGGER_FRAMES;
 
 				iconColor = MakeColorPacked(AA_DRIVER_ICON_GRAY_CHANNEL, AA_DRIVER_ICON_GRAY_CHANNEL, AA_DRIVER_ICON_GRAY_CHANNEL);
 				CTR_PSX_FORGET_VALUE(iconColor);
-				characterIDs = g_characterIDs;
-				characterID = characterIDs[GAME_TRACKER->driversInRaceOrder[i]->driverID];
-				iconID = characterMetadata[characterID].iconID;
 
 				// Draw the driver's character icon
 				UI_DrawDriverIcon(
 
-				    GAME_TRACKER->ptrIcons[iconID],
+				    LOAD_GetCharacterIcon(Character_FromDriver(GAME_TRACKER->driversInRaceOrder[i]->driverID)),
 
-				    pos.x, 0x60, &GAME_TRACKER->backBuffer->primMem,
+				    pos.x, iconY, &GAME_TRACKER->backBuffer->primMem,
 
 				    // pointer to OT mem
 				    GAME_TRACKER->pushBuffer_UI.ptrOT,
 
-				    1, AA_DRIVER_ICON_SCALE, iconColor);
+				    1, expanded ? UI_RESULT_GRID_SOLO_ICON_SCALE : AA_DRIVER_ICON_SCALE, iconColor);
 				i++;
-			} while (i < numIconsEOR);
+			} while (i < gameNumIconsEOR && i < loopTotalRacers);
 		}
 	}
 
 	// 0x78 + 0x6e = 0xe6 (230) frames waited for Token Race
-	if (framesSinceRaceEnded < continueDelayOffset + AA_CONTINUE_DELAY_FRAMES)
+	if (GAME_FRAMES_SINCE_RACE_ENDED < continueDelayOffset + AA_CONTINUE_DELAY_FRAMES)
 	{
 		return;
 	}
@@ -468,15 +526,15 @@ void AA_EndEvent_DrawMenu(void)
 	{
 		if (GAME_TRACKER->numPlyrCurrGame == 2)
 		{
-			DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 100, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 100, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 		}
 		else
 		{
-			DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 		}
 
 		// If you do not "Press X to continue"
-		if ((AnyPlayerTap & AA_CONFIRM_BUTTON_MASK) == 0)
+		if ((GAME_ANY_PLAYER_TAP & AA_CONFIRM_BUTTON_MASK) == 0)
 		{
 			return;
 		}
@@ -486,9 +544,9 @@ void AA_EndEvent_DrawMenu(void)
 		// clear gamepad input
 		RECTMENU_ClearInput();
 
-		menuReadyToPass = 0;
-		framesSinceRaceEnded = 0;
-		numIconsEOR = 1;
+		GAME_MENU_READY = 0;
+		GAME_FRAMES_SINCE_RACE_ENDED = 0;
+		gameNumIconsEOR = 1;
 
 		// Disable HUD
 		GAME_TRACKER->hudFlags &= HUD_FLAG_CLEAR_RACE_HUD_MASK;
@@ -501,49 +559,50 @@ void AA_EndEvent_DrawMenu(void)
 	// If you're in Arcade mode
 	if ((GAME_TRACKER->gameMode1 & ARCADE_MODE) != 0)
 	{
-		if (menuReadyToPass & AA_MENU_READY_FLAG)
+		if (GAME_MENU_READY & AA_MENU_READY_FLAG)
 		{
 			return;
 		}
 
 		if (GAME_TRACKER->numPlyrCurrGame == 1)
 		{
-			RECTMENU_Show(&menu222);
+			RECTMENU_Show(&menuArcadeRaceEnd);
 		}
 		else
 		{
-			RECTMENU_Show(&menu222_2P);
+			RECTMENU_Show(&menuArcadeRaceEnd2P);
 		}
 
 		// record that the menu is drawing
-		menuReadyToPass |= AA_MENU_READY_FLAG;
+		GAME_MENU_READY |= AA_MENU_READY_FLAG;
 		return;
 	}
 
-	// Normal Adventure races require first place. Token races also require all
-	// three CTR letters.
+	// A solo Adventure racer needs first place on their own; a co-op pair needs
+	// both of them on the podium. Token races also require all three CTR letters.
 	if ((GAME_TRACKER->gameMode2 & TOKEN_RACE) == 0)
 	{
-		if (driver->driverRank == 0)
+		if (MainGameEnd_AdventureRaceWon(GAME_TRACKER))
 		{
 			goto race_won;
 		}
 	}
-	else if ((driver->driverRank == 0) && (driver->PickupLetterHUD.numCollected == 3))
+	else if (MainGameEnd_AdventureRaceWon(GAME_TRACKER) &&
+	         MainGameEnd_AllCTRLettersCollected(GAME_TRACKER))
 	{
 		goto race_won;
 	}
 	goto race_lost;
 
 race_won:
-	DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
-	if ((AnyPlayerTap & AA_CONFIRM_BUTTON_MASK) == 0)
+	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], promptPos.x, promptPos.y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+	if ((GAME_ANY_PLAYER_TAP & AA_CONFIRM_BUTTON_MASK) == 0)
 	{
 		return;
 	}
 	RECTMENU_ClearInput();
-	framesSinceRaceEnded = 0;
-	numIconsEOR = 1;
+	GAME_FRAMES_SINCE_RACE_ENDED = 0;
+	gameNumIconsEOR = 1;
 	{
 		register u32 arenaConfigMask CTR_PSX_REGISTER("$4");
 		register u32 addConfig0Page CTR_PSX_REGISTER("$3");
@@ -557,8 +616,8 @@ race_won:
 		arenaConfigMask = ADVENTURE_ARENA;
 		gameTrackerSlot = &GAME_TRACKER;
 		raceGameTracker = gameTrackerSlot[0];
-		addConfig0Value = CTR_PSX_PAGE_LVALUE(u32, addConfig0Page, AA_ADD_CONFIG_0_PAGE_OFFSET, g_loadingAddBitsConfig0);
-		CTR_PSX_PAGE_LVALUE(u32, addConfig0Page, AA_ADD_CONFIG_0_PAGE_OFFSET, g_loadingAddBitsConfig0) = addConfig0Value | arenaConfigMask;
+		addConfig0Value = CTR_PSX_PAGE_LVALUE(u32, addConfig0Page, AA_ADD_CONFIG_0_PAGE_OFFSET, GAME_ADD_CONFIG_0);
+		CTR_PSX_PAGE_LVALUE(u32, addConfig0Page, AA_ADD_CONFIG_0_PAGE_OFFSET, GAME_ADD_CONFIG_0) = addConfig0Value | arenaConfigMask;
 	}
 
 	{
@@ -569,33 +628,33 @@ race_won:
 		if (IS_BOSS_RACE(raceGameTracker->gameMode1))
 		{
 			// Return to Adventure with boss spawning enabled and boss mode removed.
-			bossConfig = &g_loadingAddBitsConfig8;
+			bossConfig = &gameAddConfig8;
 			*bossConfig |= SPAWN_AT_BOSS;
-			bossConfig = &g_loadingRemBitsConfig0;
+			bossConfig = &GAME_REMOVE_CONFIG_0;
 			*bossConfig |= bossConfigMask;
 
 			// The four area bosses award keys. Oxide records story progress and
 			// uses the empty podium reward.
 			if (raceGameTracker->bossID < AA_KEY_BOSS_COUNT)
 			{
-				if (!CHECK_ADV_BIT(advProgress.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY))
+				if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY))
 				{
-					UNLOCK_ADV_BIT(advProgress.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY);
+					UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY);
 					GAME_TRACKER->podiumRewardID = STATIC_KEY;
 				}
 			}
 			else
 			{
-				if (!CHECK_ADV_BIT(advProgress.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY))
+				if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY))
 				{
-					UNLOCK_ADV_BIT(advProgress.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY);
-					UNLOCK_ADV_BIT(advProgress.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_PURPLE_TOKEN);
+					UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_BOSS_KEY);
+					UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, raceGameTracker->bossID + ADV_REWARD_FIRST_PURPLE_TOKEN);
 				}
 
 				GAME_TRACKER->podiumRewardID = STATIC_BIG1;
-				if ((advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_BEAT_OXIDE_FIRST_BOSS_MASK) == 0)
+				if ((GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_BEAT_OXIDE_FIRST_BOSS_MASK) == 0)
 				{
-					advProgress.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_OXIDE_FIRST_WIN_FLAGS;
+					GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_OXIDE_FIRST_WIN_FLAGS;
 				}
 			}
 
@@ -611,40 +670,40 @@ race_won:
 	}
 
 	// A normal Adventure win awards the first-time trophy and, when all three
-	// letters were collected, the track's CTR token.
+	// letters were collected between them, the track's CTR token.
 	rewardBit = GAME_TRACKER->levelID;
 	rewardBit += ADV_REWARD_FIRST_TROPHY;
-	if (!CHECK_ADV_BIT(advProgress.rewards, rewardBit))
+	if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, rewardBit))
 	{
-		UNLOCK_ADV_BIT(advProgress.rewards, rewardBit);
+		UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, rewardBit);
 		GAME_TRACKER->podiumRewardID = STATIC_TROPHY;
 	}
 
-	if (driver->PickupLetterHUD.numCollected == 3)
+	if (MainGameEnd_AllCTRLettersCollected(GAME_TRACKER))
 	{
-		UNLOCK_ADV_BIT(advProgress.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_CTR_TOKEN);
+		UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_CTR_TOKEN);
 	}
 
 	{
 		u32 *removeConfig8;
 
 		// Leave token-race mode before returning to the previous Adventure hub.
-		removeConfig8 = &g_loadingRemBitsConfig8;
+		removeConfig8 = &gameRemoveConfig8;
 		*removeConfig8 |= TOKEN_RACE;
 		MainRaceTrack_RequestLoad(gameTrackerSlot[0]->prevLEV);
 	}
 	return;
 
 race_lost:
-	if ((menuReadyToPass & AA_MENU_READY_FLAG) == 0)
+	if ((GAME_MENU_READY & AA_MENU_READY_FLAG) == 0)
 	{
-		DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], promptPos.x, promptPos.y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
-		if ((AnyPlayerTap & AA_CONFIRM_BUTTON_MASK) != 0)
+		if ((GAME_ANY_PLAYER_TAP & AA_CONFIRM_BUTTON_MASK) != 0)
 		{
 			RECTMENU_ClearInput();
 			RECTMENU_Show(&gameMenuRetryExit);
-			menuReadyToPass |= AA_MENU_READY_FLAG;
+			GAME_MENU_READY |= AA_MENU_READY_FLAG;
 		}
 	}
 }
@@ -660,10 +719,14 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 	RECT timeBoxRect;
 	SVec2 pos;
 	s16 timeBoxHeight;
-	s16 bigNumY;
-	s32 suffixY;
+	s16 numberY = AA_RESULT_NUMBER_Y_BOTTOM;
+	s16 rankX = 0;
+	s16 rankY = 0;
+	s16 timeX = 0;
+	s32 suffixY = 0x89;
 	s32 clockY;
 	s32 hudArrayIndex;
+	b32 compactResults;
 
 	// NOTE(aalhendi): Retail materializes both absolute pages before either
 	// lookup. Keeping that order preserves the entry register allocation.
@@ -674,6 +737,7 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 	CTR_PSX_BIND_VALUE_CLOBBER(hudGT, "$31");
 	hudArrayIndex = hudGT->numPlyrCurrGame - 1;
 	hudArray = hudStructs[hudArrayIndex];
+	compactResults = hudGT->numPlyrCurrGame > 2;
 
 	timeBoxHeight = AA_TIME_BOX_HEIGHT_7_LAPS;
 	if (hudGT->numLaps != 7)
@@ -685,18 +749,36 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 		}
 	}
 
-	bigNumY = 0x41;
-	if (driverId == 0)
+	if (compactResults)
 	{
-		bigNumY = -0x3d;
+		timeBoxHeight = UI_GetRaceClockLapRows() * data.font_charPixHeight[FONT_SMALL] + AA_COMPACT_RESULT_TIME_BOX_PADDING;
+		rankX = (driverId & 1) ? AA_COMPACT_RESULT_RANK_X_RIGHT : AA_COMPACT_RESULT_RANK_X_LEFT;
+		rankY = (driverId < 2) ? AA_COMPACT_RESULT_RANK_Y_TOP : AA_COMPACT_RESULT_RANK_Y_BOTTOM;
+		timeX = (driverId & 1) ? AA_COMPACT_RESULT_TIME_X_RIGHT : AA_COMPACT_RESULT_TIME_X_LEFT;
+		numberY = UI_PositionBlockAtSuffix(rankX, rankY).number.y;
+	}
+	else if (driverId == 0)
+	{
+		numberY = AA_RESULT_NUMBER_Y_TOP;
 		suffixY = 9;
-		clockY = 0x3e;
 	}
 	else
 	{
+		numberY = AA_RESULT_NUMBER_Y_BOTTOM;
 		suffixY = 0x89;
-		clockY = 0xc3;
 	}
+
+	if (!compactResults && UI_GetRaceClockLapRows() == 0)
+	{
+		timeBoxHeight = AA_TIME_BOX_HEIGHT_TOTAL_ONLY;
+	}
+
+	// How far the box reaches above and below the total's text position.
+	const int timeBoxRise = timeBoxHeight - AA_TIME_BOX_TOP_OFFSET;
+	const int timeBoxDrop = compactResults ? data.font_charPixHeight[FONT_SMALL] + AA_COMPACT_RESULT_TIME_BOX_MARGIN
+	                                       : AA_TIME_BOX_TOP_OFFSET + AA_TIME_BOX_VERTICAL_PADDING;
+	// Centre the box vertically on the position number.
+	clockY = numberY + (timeBoxRise - timeBoxDrop) / 2;
 
 	gGT = GAME_TRACKER;
 	driver = gGT->drivers[driverId];
@@ -709,96 +791,106 @@ void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames)
 	    (driver->framesSinceRaceEnded_forThisDriver < AA_TIME_DISPLAY_SKIP_FRAME) &&
 
 	    // If you press Cross or Circle
-	    ((AnyPlayerTap & AA_CONFIRM_BUTTON_MASK) != 0) &&
+	    ((GAME_ANY_PLAYER_TAP & AA_CONFIRM_BUTTON_MASK) != 0) &&
 
 	    // only one player
 	    (gGT->numPlyrCurrGame == 1))
 	{
 		// Assume race ended 110 frames ago
 		driver->framesSinceRaceEnded_forThisDriver = AA_TIME_DISPLAY_SKIP_FRAME;
-		framesSinceRaceEnded = AA_TIME_DISPLAY_SKIP_FRAME;
+		GAME_FRAMES_SINCE_RACE_ENDED = AA_TIME_DISPLAY_SKIP_FRAME;
 
-		numIconsEOR = gGT->numPlyrCurrGame + gGT->numBotsNextGame;
+		gameNumIconsEOR = gGT->numPlyrCurrGame + gGT->numBotsNextGame;
 
 		// clear gamepad input (for menus)
 		RECTMENU_ClearInput();
 	}
 
-	// === Draw BigNum ===
-
-	// If race ended more than 10 seconds ago.
-	if (AA_TIME_DISPLAY_LATE_FRAME - timeOffsetFrames < driver->framesSinceRaceEnded_forThisDriver)
+	// === Position number and suffix ===
+	hud = &hudArray[driverId * AA_HUD_ELEMENTS_PER_DRIVER];
+	if (compactResults)
 	{
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), -0xae, bigNumY,
-		                 UI_ConvertX_2(-100, hudArray[driverId * AA_HUD_ELEMENTS_PER_DRIVER + AA_TIME_DISPLAY_BIG_NUM_SLOT].z), bigNumY,
-		                 driver->framesSinceRaceEnded_forThisDriver + (timeOffsetFrames - AA_TIME_DISPLAY_LATE_FRAME), AA_TIME_DISPLAY_FLYOUT_FRAMES);
-	}
+		if (driver->instBigNum != NULL)
+		{
+			driver->instBigNum->scale.x = AA_COMPACT_RESULT_BIG_NUM_SCALE;
+			driver->instBigNum->scale.y = AA_COMPACT_RESULT_BIG_NUM_SCALE;
+			driver->instBigNum->scale.z = AA_COMPACT_RESULT_BIG_NUM_SCALE;
+		}
 
-	// If not
-	else
-	{
-		struct UiElement2D *bigNumHud;
-
-		bigNumHud = (struct UiElement2D *)((u32)(driverId * AA_HUD_ELEMENTS_PER_DRIVER * sizeof(*hudArray)) + (u32)hudArray);
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), UI_ConvertX_2(bigNumHud[AA_TIME_DISPLAY_BIG_NUM_SLOT].x, bigNumHud[AA_TIME_DISPLAY_BIG_NUM_SLOT].z),
-		                 UI_ConvertY_2(bigNumHud[AA_TIME_DISPLAY_BIG_NUM_SLOT].y, bigNumHud[AA_TIME_DISPLAY_BIG_NUM_SLOT].z), -0xae, bigNumY,
-		                 driver->framesSinceRaceEnded_forThisDriver, AA_TIME_DISPLAY_FLYIN_FRAMES);
-	}
-
-	driver->instBigNum->matrix.t[0] = pos.x;
-	driver->instBigNum->matrix.t[1] = pos.y;
-
-	hud = (struct UiElement2D *)((u32)(driverId * AA_HUD_ELEMENTS_PER_DRIVER * sizeof(*hudArray)) + (u32)hudArray);
-
-	// interpolate scale to the target big-number size
-	UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), hud[AA_TIME_DISPLAY_BIG_NUM_SLOT].scale, 0, AA_BIG_NUM_TARGET_SCALE, 0, driver->framesSinceRaceEnded_forThisDriver,
-	                 AA_TIME_DISPLAY_FLYIN_FRAMES);
-
-	driver->instBigNum->scale.x = pos.x;
-	driver->instBigNum->scale.y = pos.x;
-	driver->instBigNum->scale.z = pos.x;
-
-	// === Draw Suffix ===
-
-	if (AA_TIME_DISPLAY_LATE_FRAME - timeOffsetFrames < driver->framesSinceRaceEnded_forThisDriver)
-	{
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), 0x78, suffixY, -0x3c, suffixY,
-		                 driver->framesSinceRaceEnded_forThisDriver + (timeOffsetFrames - AA_TIME_DISPLAY_LATE_FRAME), AA_TIME_DISPLAY_FLYOUT_FRAMES);
+		const struct UiPositionBlock block = UI_PositionBlockAtSuffix(rankX, rankY);
+		UI_DrawPositionBlock(&block, driver, FONT_SMALL, ORANGE);
 	}
 	else
 	{
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), hud[AA_TIME_DISPLAY_SUFFIX_SLOT].x, hud[AA_TIME_DISPLAY_SUFFIX_SLOT].y, 0x78, suffixY,
-		                 driver->framesSinceRaceEnded_forThisDriver, AA_TIME_DISPLAY_FLYIN_FRAMES);
-	}
+		SVec2 number;
+		SVec2 suffix;
+		const struct UiElement2D *numberHud = &hud[AA_TIME_DISPLAY_BIG_NUM_SLOT];
 
-	UI_DrawPosSuffix(pos.x, pos.y, driver, 0);
+		// The scale comes first: it determines the width of a two-digit number.
+		if (driver->instBigNum != NULL)
+		{
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), numberHud->scale, 0, AA_BIG_NUM_TARGET_SCALE, 0, driver->framesSinceRaceEnded_forThisDriver,
+			                 AA_TIME_DISPLAY_FLYIN_FRAMES);
+			driver->instBigNum->scale.x = pos.x;
+			driver->instBigNum->scale.y = pos.x;
+			driver->instBigNum->scale.z = pos.x;
+		}
+
+		// If race ended more than 10 seconds ago.
+		if (AA_TIME_DISPLAY_LATE_FRAME - timeOffsetFrames < driver->framesSinceRaceEnded_forThisDriver)
+		{
+			const int frame = driver->framesSinceRaceEnded_forThisDriver + (timeOffsetFrames - AA_TIME_DISPLAY_LATE_FRAME);
+			// A wider block has to travel further to leave the screen.
+			const int extraWidth = UI_PositionExtraWidth(driver);
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&number), AA_RESULT_NUMBER_X, numberY, AA_RESULT_NUMBER_EXIT_X - extraWidth, numberY, frame,
+			                 AA_TIME_DISPLAY_FLYOUT_FRAMES);
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&suffix), AA_RESULT_SUFFIX_X, suffixY, AA_RESULT_SUFFIX_EXIT_X - extraWidth, suffixY, frame,
+			                 AA_TIME_DISPLAY_FLYOUT_FRAMES);
+		}
+		else
+		{
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&number), numberHud->x, numberHud->y, AA_RESULT_NUMBER_X, numberY,
+			                 driver->framesSinceRaceEnded_forThisDriver, AA_TIME_DISPLAY_FLYIN_FRAMES);
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&suffix), hud[AA_TIME_DISPLAY_SUFFIX_SLOT].x, hud[AA_TIME_DISPLAY_SUFFIX_SLOT].y, AA_RESULT_SUFFIX_X,
+			                 suffixY, driver->framesSinceRaceEnded_forThisDriver, AA_TIME_DISPLAY_FLYIN_FRAMES);
+		}
+
+		const struct UiPositionBlock block = UI_PositionBlockFromAnchors(number, suffix);
+		UI_DrawPositionBlock(&block, driver, FONT_BIG, 0);
+	}
 
 	// === DrawRaceClock ===
 
-	if (AA_TIME_DISPLAY_LATE_FRAME - timeOffsetFrames < driver->framesSinceRaceEnded_forThisDriver)
+	if (!compactResults && AA_TIME_DISPLAY_LATE_FRAME - timeOffsetFrames < driver->framesSinceRaceEnded_forThisDriver)
 	{
 		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), 0x150, clockY, 0x27c, clockY,
 		                 driver->framesSinceRaceEnded_forThisDriver + (timeOffsetFrames - AA_TIME_DISPLAY_LATE_FRAME), AA_TIME_DISPLAY_FLYOUT_FRAMES);
 	}
 
-	else
+	else if (!compactResults)
 	{
 		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), 0x218, clockY, 0x150, clockY, driver->framesSinceRaceEnded_forThisDriver, AA_TIME_DISPLAY_FLYIN_FRAMES);
 	}
+	else
+	{
+		pos.x = timeX;
+		pos.y = clockY;
+	}
 
-	UI_DrawRaceClock(pos.x, pos.y, UI_RACE_CLOCK_SHOW_RESULTS, driver);
+	UI_DrawRaceClock(pos.x, pos.y, UI_RACE_CLOCK_SHOW_RESULTS | (compactResults ? UI_RACE_CLOCK_COMPACT_RESULTS : 0), driver);
 
-	timeBoxRect.x = (pos.x - DecalFont_GetLineWidth(lngStrings[LNG_TOTAL], FONT_BIG)) + -6;
-	timeBoxRect.y = (pos.y - timeBoxHeight) + 0xd;
-	timeBoxRect.w = DecalFont_GetLineWidth(lngStrings[LNG_TOTAL], FONT_BIG) + 0x94;
-	timeBoxRect.h = timeBoxHeight + 6;
+	timeBoxRect.x = pos.x - DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_TOTAL], compactResults ? FONT_SMALL : FONT_BIG) - AA_TIME_BOX_HORIZONTAL_PADDING;
+	timeBoxRect.y = pos.y - timeBoxRise;
+	timeBoxRect.w = DecalFont_GetLineWidth(GAME_LANGUAGE_STRINGS[LNG_TOTAL], compactResults ? FONT_SMALL : FONT_BIG) +
+	                UI_GetRaceClockResultsWidth(compactResults) + 2 * AA_TIME_BOX_HORIZONTAL_PADDING;
+	timeBoxRect.h = timeBoxRise + timeBoxDrop;
 
 	// Draw 2D Menu rectangle background
 	RECTMENU_DrawInnerRect(&timeBoxRect, 4, GAME_TRACKER->backBuffer->otMem.uiOT);
 	return;
 }
 
-struct MenuRow rows222[5] = {
+struct MenuRow rowsArcadeRaceEnd[5] = {
     // Retry
     {
         .stringIndex = LNG_RETRY,
@@ -840,25 +932,25 @@ struct MenuRow rows222[5] = {
         .rowOnPressRight = 0,
     }};
 
-struct RectMenu menu222 = {
+struct RectMenu menuArcadeRaceEnd = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
     .posX_curr = 256,
     .posY_curr = 170,
     .unk1 = 0,
     .state = RECTMENU_STATE_SMALL_CENTERED,
-    .rows = rows222,
+    .rows = rowsArcadeRaceEnd,
     .funcPtr = UI_RaceEnd_MenuProc,
     .drawStyle = 4,
     // rest of variables all default zero
 };
 
-struct RectMenu menu222_2P = {
+struct RectMenu menuArcadeRaceEnd2P = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
     .posX_curr = 256,
     .posY_curr = 108,
     .unk1 = 0,
     .state = RECTMENU_STATE_SMALL_CENTERED,
-    .rows = rows222,
+    .rows = rowsArcadeRaceEnd,
     .funcPtr = UI_RaceEnd_MenuProc,
     .drawStyle = 4,
     // rest of variables all default zero

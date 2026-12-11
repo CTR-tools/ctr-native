@@ -1,14 +1,8 @@
 #include "VehCommon.h"
+#include "VehPickState.h"
 
 enum
 {
-	VEH_PICK_DAMAGE_NONE = 0,
-	VEH_PICK_DAMAGE_SPIN = 1,
-	VEH_PICK_DAMAGE_BLAST = 2,
-	VEH_PICK_DAMAGE_SQUISH = 3,
-	VEH_PICK_DAMAGE_BURN = 4,
-	VEH_PICK_DAMAGE_MASK_GRAB = 5,
-
 	VEH_PICK_REASON_BOMB = 1,
 	VEH_PICK_REASON_MOTIONLESS_POTION = 2,
 	VEH_PICK_REASON_MISSILE = 3,
@@ -45,7 +39,7 @@ enum
 };
 
 
-int VehPickState_NewState(struct Driver *victimDriver, int damageType, struct Driver *attackDriver, int reason)
+static int VehPickState_ApplyDamage(struct Driver *victimDriver, int damageType, struct Driver *attackDriver, int reason, bool bypassProtection)
 {
 	int victimState = victimDriver->kartState;
 	register int victimID CTR_PSX_REGISTER("$2");
@@ -67,19 +61,19 @@ int VehPickState_NewState(struct Driver *victimDriver, int damageType, struct Dr
 		goto ReturnZero;
 	}
 
-	if (
-	    // If player is using mask weapon
-	    ((victimDriver->actionsFlagSet & ACTION_MASK_WEAPON) != 0) ||
+	if (!bypassProtection && (
+	    // If player is using mask weapon and it protects from damage
+	    ((victimDriver->actionsFlagSet & ACTION_MASK_WEAPON) != 0 && g_config.maskProtectsFromDamage) ||
 
-	    (victimDriver->invincibleTimer != 0))
+	    (victimDriver->invincibleTimer != 0)))
 	{
 		voiceType = VEH_PICK_VOICELINE_VICTIM_LAUGH;
-		characterIDs = g_characterIDs;
+		characterIDs = GAME_CHARACTER_IDS;
 		victimID = victimDriver->driverID;
 		goto VictimLaugh;
 	}
 
-	if (victimDriver->instBubbleHold != NULL)
+	if (!bypassProtection && victimDriver->instBubbleHold != NULL)
 	{
 		{
 			register struct Shield *shield CTR_PSX_REGISTER("$3");
@@ -99,7 +93,7 @@ int VehPickState_NewState(struct Driver *victimDriver, int damageType, struct Dr
 			shieldTimer = VEH_PICK_SHIELD_DAMAGE_INVINCIBLE_TIMER;
 			victimDriver->invincibleTimer = shieldTimer;
 		}
-		characterIDs = g_characterIDs;
+		characterIDs = GAME_CHARACTER_IDS;
 		victimID = victimDriver->driverID;
 		victimDriver->instBubbleHold = NULL;
 	}
@@ -109,7 +103,7 @@ int VehPickState_NewState(struct Driver *victimDriver, int damageType, struct Dr
 	}
 
 VictimLaugh:
-	Voiceline_RequestPlay(voiceType, characterIDs[victimID], VEH_PICK_VOICELINE_PRIORITY);
+	Voiceline_RequestPlayOwned(voiceType, characterIDs[victimID], VEH_PICK_VOICELINE_PRIORITY, victimDriver);
 ReturnZero:
 	return 0;
 
@@ -209,7 +203,7 @@ CommonDamageVoice:
 	register s16 *characterEntry CTR_PSX_REGISTER("$2");
 
 	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(characterEntry, characterIDs, CTR_MipsSll((u32)victimID, voiceType));
-	Voiceline_RequestPlay(voiceType, *characterEntry, VEH_PICK_VOICELINE_PRIORITY);
+	Voiceline_RequestPlayOwned(voiceType, *characterEntry, VEH_PICK_VOICELINE_PRIORITY, victimDriver);
 }
 	goto DamageApplied;
 
@@ -217,7 +211,7 @@ Burn:
 	if (victimDriver->burnTimer == 0)
 	{
 		OtherFX_Play(VEH_PICK_SOUND_BURN, 1);
-		Voiceline_RequestPlay(VEH_PICK_VOICELINE_COMMON_DAMAGE, g_characterIDs[victimDriver->driverID], VEH_PICK_VOICELINE_PRIORITY);
+		Voiceline_RequestPlayOwned(VEH_PICK_VOICELINE_COMMON_DAMAGE, GAME_CHARACTER_IDS[victimDriver->driverID], VEH_PICK_VOICELINE_PRIORITY, victimDriver);
 	}
 
 	victimDriver->burnTimer = VEH_PICK_BURN_TIMER;
@@ -228,7 +222,7 @@ Squish:
 	if (victimState != KS_SPINNING)
 	{
 		OtherFX_Play_Echo(VEH_PICK_SOUND_SQUISH, 1, (u16)(victimDriver->actionsFlagSet >> 16) & 1);
-		Voiceline_RequestPlay(VEH_PICK_VOICELINE_SQUISH, g_characterIDs[victimDriver->driverID], VEH_PICK_VOICELINE_PRIORITY);
+		Voiceline_RequestPlayOwned(VEH_PICK_VOICELINE_SQUISH, GAME_CHARACTER_IDS[victimDriver->driverID], VEH_PICK_VOICELINE_PRIORITY, victimDriver);
 	}
 
 	victimDriver->squishTimer = VEH_PICK_SQUISH_TIMER;
@@ -297,7 +291,7 @@ DamageApplied:
 	}
 
 	victimDriver->kartState = KS_NORMAL;
-	victimDriver->reserves = 0;
+	VehFire_SetReserves(victimDriver, 0);
 	victimDriver->turbo_outsideTimer = 0;
 	victimDriver->matrixArray = BAKED_GTE_MATRIX_NONE;
 	victimDriver->matrixIndex = 0;
@@ -307,18 +301,20 @@ DamageApplied:
 
 	if ((attackDriver != NULL) && ((GAME_TRACKER->gameMode1 & END_OF_RACE) == 0))
 	{
-		worldPosition.x = (s16)attackDriver->instSelf->matrix.t[0];
-		worldPosition.y = (s16)attackDriver->instSelf->matrix.t[1];
-		worldPosition.z = (s16)attackDriver->instSelf->matrix.t[2];
-		VehGteSetRotTransMatrix(&GAME_TRACKER->pushBuffer[attackDriver->driverID].matrix_ViewProj);
-		CTR_GteLoadPositionV0(&worldPosition);
-		gte_rtps();
-		screenPosition = CTR_VECTOR_DATA(&posScreen);
-		CTR_GteStorePositionXY(screenPosition);
-
-		// screenPosXY
-		attackDriver->BattleHUD.startX = screenPosition[0] + GAME_TRACKER->pushBuffer[attackDriver->driverID].rect.x;
-		attackDriver->BattleHUD.startY = screenPosition[1] + GAME_TRACKER->pushBuffer[attackDriver->driverID].rect.y - VEH_PICK_BATTLE_HUD_OFFSET_Y;
+		if (attackDriver->driverID < GAME_TRACKER->numPlyrCurrGame)
+		{
+			struct PushBuffer *viewport = &GAME_TRACKER->pushBuffer[attackDriver->driverID];
+			worldPosition.x = (s16)attackDriver->instSelf->matrix.t[0];
+			worldPosition.y = (s16)attackDriver->instSelf->matrix.t[1];
+			worldPosition.z = (s16)attackDriver->instSelf->matrix.t[2];
+			VehGteSetRotTransMatrix(&viewport->matrix_ViewProj);
+			CTR_GteLoadPositionV0(&worldPosition);
+			gte_rtps();
+			screenPosition = CTR_VECTOR_DATA(&posScreen);
+			CTR_GteStorePositionXY(screenPosition);
+			attackDriver->BattleHUD.startX = screenPosition[0] + viewport->rect.x;
+			attackDriver->BattleHUD.startY = screenPosition[1] + viewport->rect.y - VEH_PICK_BATTLE_HUD_OFFSET_Y;
+		}
 
 		battleResultPass = 0;
 		if ((GAME_TRACKER->gameMode1 & LIFE_LIMIT) != 0)
@@ -365,8 +361,15 @@ DamageApplied:
 
 		CTR_PSX_KEEP_VALUE(one);
 		attackDriver->BattleHUD.cooldown = VEH_PICK_BATTLE_HUD_COOLDOWN;
-		victimDriver->numTimesAttackedByPlayer[attackDriver->driverID]++;
-		attackDriver->numTimesAttackingPlayer[victimDriver->driverID]++;
+		// The per-opponent quip tables are retail-sized. Keep the aggregate below.
+		if (attackDriver->driverID < len(victimDriver->numTimesAttackedByPlayer))
+		{
+			victimDriver->numTimesAttackedByPlayer[attackDriver->driverID]++;
+		}
+		if (victimDriver->driverID < len(attackDriver->numTimesAttackingPlayer))
+		{
+			attackDriver->numTimesAttackingPlayer[victimDriver->driverID]++;
+		}
 
 		if (attackDriver != victimDriver)
 		{
@@ -378,4 +381,19 @@ DamageApplied:
 	victimDriver->instSelf->flags &= ~HIDE_MODEL;
 
 	return 1;
+}
+
+int VehPickState_TrySquish(struct Driver *driver)
+{
+	return VehPickState_ApplyDamage(driver, VEH_PICK_DAMAGE_SQUISH, NULL, 0, false);
+}
+
+int VehPickState_NewState(struct Driver *victimDriver, int damageType, struct Driver *attackDriver, int reason)
+{
+	return VehPickState_ApplyDamage(victimDriver, damageType, attackDriver, reason, false);
+}
+
+int VehPickState_ForceDamage(struct Driver *driver, int damageType)
+{
+	return VehPickState_ApplyDamage(driver, damageType, NULL, 0, true);
 }

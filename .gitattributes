@@ -1,6 +1,2 @@
-# Vendored upstream snapshots are byte-preserved.
-/externals/maspsx/** -text
-/externals/old-gcc/** -text
-# Unified-diff context preserves upstream blank lines (including EOF) and tabs.
-/externals/old-gcc/patches/*.patch whitespace=-blank-at-eol,-blank-at-eof,-space-before-tab
-/externals/psx-binutils/** -text
+# Expand the version placeholder when `git archive` builds a source archive.
+.git_archival.txt export-subst

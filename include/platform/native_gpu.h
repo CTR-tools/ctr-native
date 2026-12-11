@@ -16,6 +16,19 @@ extern DRAWENV activeDrawEnv;
 extern int g_GPUDisabledState;
 
 int NativeGpu_HasPendingSplits(void);
+void NativeGpu_SetTimeStopPaletteBoundary(const void *boundary);
+void NativeGpu_SetUiBoundary(const void *boundary);
+// Styles one world viewport from its first ordering-table entry until the next
+// viewport or the UI. A NULL entry forgets the slot.
+struct NativeGpuViewStyle
+{
+	bool wireframe;
+	bool textureless;
+	// NATIVE_VIEW_TONE_COLORS PS1 color words, or NULL.
+	const u16 *tonePalette;
+};
+void NativeGpu_SetViewStyle(int view, const void *firstEntry, struct NativeGpuViewStyle style);
+void NativeGpu_SetTextX(POLY_GT4 *poly, float left, float right);
 void ClearSplits(void);
 void DrawAllSplits(void);
 void ParsePrimitivesLinkedList(u32 *p, int singlePrimitive);

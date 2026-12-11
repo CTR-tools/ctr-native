@@ -1,7 +1,5 @@
 #include <common.h>
 
-char cs_cs_initMatrixBool CTR_PSX_MATCH_SECTION(".data.cs_cs_initMatrixBool") = 0;
-
 enum CsInstanceConstants
 {
 	CS_ANIM_FRAME_COUNT_MASK = 0x7fff,
@@ -223,14 +221,12 @@ b32 CS_Instance_BoolPlaySound(struct CutsceneObj *cs, struct Instance *desiredIn
 	// pointer to array of visible instances
 	visInstSrc = GAME_TRACKER->cameraDC[0].visInstSrc;
 
-#if defined(CTR_NATIVE)
 	// NOTE(aalhendi): Same native low-RAM guard as AH_WarpPad_ThTick:
 	// a null camera list behaves like "desired instance is not visible."
 	if (visInstSrc == NULL)
 	{
 		return 0;
 	}
-#endif
 
 	visible = *visInstSrc;
 	while (visible != NULL)
@@ -258,9 +254,9 @@ void CS_Instance_InitMatrix(void)
 	u32 i;
 	int j;
 	struct Ovr233InitMatrixTableEntry *table;
-	if (cs_cs_initMatrixBool)
+	if (CS_MATRIX_INITIALIZED)
 		return;
-	cs_cs_initMatrixBool = 1;
+	CS_MATRIX_INITIALIZED = 1;
 	CTR_WriteU32AlignedLE(&scale.m[0][0], 0);
 	CTR_WriteU32AlignedLE(&scale.m[0][2], 0);
 	CTR_WriteU32AlignedLE(&scale.m[1][1], 0);
@@ -268,7 +264,7 @@ void CS_Instance_InitMatrix(void)
 	scale.m[2][2] = 0;
 	for (i = 0; i < 4; i++)
 	{
-		table = &cs_cs_initMatrixTable[i];
+		table = &CS_MATRIX_TABLE[i];
 		if (table->count != 0 && table->data != NULL)
 		{
 			for (j = 0; j < table->count; j++)

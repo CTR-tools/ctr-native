@@ -1,12 +1,5 @@
 #include <common.h>
 
-// NOTE(aalhendi): Short-name reads span the following buffer; preserve their shared
-// backing storage. The longer buffers have independent addresses in retail code.
-char rb_namePrefix[52] CTR_PSX_MATCH_SECTION(".RB_names.prefix") = "nitro\0\0\0"
-                                                                   "tnt1\0\0\0\0"
-                                                                   "shieldbomb\0\0"
-                                                                   "cloud1";
-
 void RB_GenericMine_LInB(struct Instance *inst)
 {
 	struct Thread *t;
@@ -67,15 +60,9 @@ void RB_GenericMine_LInB(struct Instance *inst)
 
 void RB_GenericMine_ThTick(struct Thread *t)
 {
-	struct GameTracker *gGT;
 	struct Instance *inst;
 	struct Instance *coll;
 	struct MineWeapon *mw;
-	struct Driver *d;
-	struct Crate *crate;
-	struct Instance *instCrate;
-	struct MineWeapon *tnt;
-	u16 model;
 	inst = t->inst;
 	mw = inst->thread->object;
 
@@ -96,10 +83,8 @@ void RB_GenericMine_ThTick(struct Thread *t)
 			ThTick_SetAndExec(t, RB_TNT_ThTick_ThrowOffHead);
 		}
 
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): Native transitions can return; retail switches out of this tick.
 		return;
-#endif
 	}
 
 	// === If not "thrown" ===
@@ -159,16 +144,33 @@ void RB_GenericMine_ThTick(struct Thread *t)
 	}
 
 	coll = RB_Hazard_CollideWithDrivers(inst, mw->parentSafetyFrames, (u32)(u16)inst->model->id - STATIC_BEAKER_RED < 2 ? 0x1900 : 0x3840, mw->instParent);
+	RB_GenericMine_CollideDriver(t, coll != NULL ? coll->thread : NULL);
+}
+
+void RB_GenericMine_CollideDriver(struct Thread *t, struct Thread *driverThread)
+{
+	struct GameTracker *gGT;
+	struct Instance *inst = t->inst;
+	struct MineWeapon *mw = t->object;
+	struct Driver *d;
+	struct Crate *crate;
+	struct Instance *instCrate;
+	struct MineWeapon *tnt;
+	u16 model;
+	if (driverThread != NULL && Chaos_DeferImpact(CHAOS_IMPACT_MINE_DRIVER, t, driverThread, NULL))
+	{
+		return;
+	}
 
 	// if no collision
-	if (coll == 0)
+	if (driverThread == NULL)
 	{
 		goto checkPoolState;
 	}
 
 	// get driver who hit tnt (or nitro)
 	// from the object attached to thread
-	d = coll->thread->object;
+	d = driverThread->object;
 
 	if (((mw->crateInst != 0) && (mw->crateInst->thread != 0)) && (mw->crateInst->thread->object != 0))
 	{
@@ -301,10 +303,8 @@ void RB_GenericMine_ThTick(struct Thread *t)
 					mw->stopFallAtY = 0x3fff;
 
 					ThTick_SetAndExec(t, RB_TNT_ThTick_ThrowOnHead);
-#ifdef CTR_NATIVE
 					// NOTE(aalhendi): Do not resume this tick after a native transition.
 					return;
-#endif
 				}
 
 				// if this TNT has an InstDef, then it is part of LEV,
@@ -373,6 +373,10 @@ void RB_GenericMine_ThTick(struct Thread *t)
 		}
 	}
 checkPoolState:
+	if (Chaos_ShouldFreezeThread(t))
+	{
+		return;
+	}
 
 	if (mw->parentSafetyFrames != 0)
 	{
@@ -408,7 +412,7 @@ checkPoolState:
 		else if (overflowModel == STATIC_CRATE_TNT)
 		{
 			// tnt explosion sound
-			PlaySound3D(0x3d, inst);
+			PlaySound3D(HOWL_SFX_TNT_EXPLOSION, inst);
 
 			RB_Blowup_Init(inst);
 		}
@@ -446,7 +450,7 @@ void RB_GenericMine_ThDestroy(struct Thread *t, struct Instance *inst, struct Mi
 	else if (model == STATIC_CRATE_TNT)
 	{
 		// tnt explosion sound
-		param = 0x3d;
+		param = HOWL_SFX_TNT_EXPLOSION;
 
 		PlaySound3D(param, inst);
 

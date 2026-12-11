@@ -1,7 +1,12 @@
 #include <common.h>
+#include <character_defaults.h>
+#include <custom-tracks/track_map_view.h>
 
-SVec2 uiMapArrowPos[3] CTR_PSX_MATCH_SECTION(".data.uiMapArrowPos") = {{0, 0xFFF8}, {0xFFF8, 8}, {8, 8}};
-s32 uiMapArrowColors[2][3] CTR_PSX_MATCH_SECTION(".data.uiMapArrowColors") = {{0xFFFF, 0xFF, 0xFF}, {0xFFFF80, 0xFF, 0xFF}};
+#ifndef UI_MAP_COLORS
+#define UI_MAP_COLORS       data.ptrColor
+#define UI_MAP_ARROW_POS    data.playerIconAdvMap.pos
+#define UI_MAP_ARROW_COLORS data.playerIconAdvMap.colors
+#endif
 
 enum UIMapConstants
 {
@@ -12,10 +17,6 @@ enum UIMapConstants
 	UI_MAP_TPAGE_BLEND_MASK = 0xff9f,
 	UI_MAP_TPAGE_BLEND_SHIFT = 5,
 	UI_MAP_SEMI_TRANS_CODE_BIT = 2,
-	UI_MAP_MODE_0_DEGREES = 0,
-	UI_MAP_MODE_90_DEGREES = 1,
-	UI_MAP_MODE_180_DEGREES = 2,
-	UI_MAP_ICON_Y_OFFSET = 0x10,
 	UI_MAP_3P_OFFSET_X = 60,
 	UI_MAP_3P_OFFSET_Y = 10,
 	UI_MAP_PLAYER_ICON_AI = 0x31,
@@ -42,7 +43,7 @@ void UI_Map_DrawMap(struct Icon *mapTop, struct Icon *mapBottom, s32 posX, s32 p
 	POLY_FT4 *p;
 	struct GameTracker *gGT;
 
-	mapMetadata = NULL;
+	gGT = GAME_TRACKER;
 
 	// draw minimap with neutral/none vertex color, minimap's regular color is white
 	color = UI_MAP_NEUTRAL_COLOR;
@@ -63,17 +64,7 @@ void UI_Map_DrawMap(struct Icon *mapTop, struct Icon *mapBottom, s32 posX, s32 p
 		color = UI_MAP_BLUE_OUTLINE_COLOR;
 	}
 
-	gGT = GAME_TRACKER;
-	if (
-#ifdef CTR_NATIVE
-	    // NOTE(aalhendi): Native menu/loading states may lack level spawn data.
-	    gGT->level1 != NULL && gGT->level1->ptrSpawnType1 != NULL &&
-#endif
-	    gGT->level1->ptrSpawnType1->count != 0)
-	{
-		void **pointers = ST1_GETPOINTERS(gGT->level1->ptrSpawnType1);
-		mapMetadata = pointers[ST1_MAP];
-	}
+	mapMetadata = UI_Map_Metadata();
 
 	// The supplied position is the map's bottom-right corner.
 	mapBottomWidth = mapBottom->texLayout.u1 - mapBottom->texLayout.u0;
@@ -83,15 +74,13 @@ void UI_Map_DrawMap(struct Icon *mapTop, struct Icon *mapBottom, s32 posX, s32 p
 	if (((mapMetadata != NULL) && (mapMetadata->topHalfMode == 0)) || ((gGT->gameMode1 & MAIN_MENU) != 0))
 	{
 		p = (POLY_FT4 *)primMem->cursor;
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): Retail assumes HUD packet space remains. Native must
 		// respect the same guard used by the other primitive allocators.
 		if ((u32)p > (u32)primMem->guardEnd)
 		{
 			return;
 		}
-#endif
-		leftX = posX - (mapTop->texLayout.u1 - mapTop->texLayout.u0);
+		leftX = Widescreen_ScaleXFromAnchor(posX - (mapTop->texLayout.u1 - mapTop->texLayout.u0), posX);
 		topY = posY - (mapTop->texLayout.v2 - mapTop->texLayout.v0 + mapBottomHeight);
 		// r0, g0, b0 (vertex color)
 		CtrGpu_WriteColorCode(&p->r0, color);
@@ -118,19 +107,17 @@ void UI_Map_DrawMap(struct Icon *mapTop, struct Icon *mapBottom, s32 posX, s32 p
 	}
 
 	p = (POLY_FT4 *)primMem->cursor;
-#ifdef CTR_NATIVE
 	if ((u32)p > (u32)primMem->guardEnd)
 	{
 		return;
 	}
-#endif
 	// r0, g0, b0 (vertex color)
 	CtrGpu_WriteColorCode(&p->r0, color);
 	CtrGpu_WritePackedUVWord(&p->u0, CTR_ReadU32LE(&mapBottom->texLayout.u0));
 	CtrGpu_WritePackedUVWord(&p->u1, CTR_ReadU32LE(&mapBottom->texLayout.u1));
 	CtrGpu_WritePackedUVWord(&p->u2, CTR_ReadU32LE(&mapBottom->texLayout.u2));
 	CtrGpu_WritePackedUV(&p->u3, CTR_ReadU16LE(&mapBottom->texLayout.u3));
-	bottomX = posX - mapBottomWidth;
+	bottomX = Widescreen_ScaleXFromAnchor(posX - mapBottomWidth, posX);
 	p->y0 = posY - mapBottomHeight;
 	p->y1 = posY - mapBottomHeight;
 	setPolyFT4(p);
@@ -151,48 +138,23 @@ void UI_Map_DrawMap(struct Icon *mapTop, struct Icon *mapBottom, s32 posX, s32 p
 
 void UI_Map_GetIconPos(struct UIMap *map, s32 *posX, s32 *posY)
 {
-	s32 screenX, screenY;
-	s32 originY = map->iconStartY - UI_MAP_ICON_Y_OFFSET;
-	s32 worldRangeX = map->worldEndX - map->worldStartX;
-	s32 worldRangeY = map->worldEndY - map->worldStartY;
-	s32 mode = map->mode;
-
-	if (mode == UI_MAP_MODE_0_DEGREES)
-	{
-		// 0 degrees
-		screenX = map->iconStartX + (s32)((u32)*posX * map->iconSizeX) / worldRangeX;
-		screenY = originY + (s32)((u32)*posY * map->iconSizeY * 2) / worldRangeY;
-	}
-
-	else if (mode == UI_MAP_MODE_90_DEGREES)
-	{
-		// 90 degrees
-		screenY = originY + (s32)((u32)*posX * map->iconSizeY * 2) / worldRangeX;
-		screenX = map->iconStartX - (s32)((u32)*posY * map->iconSizeX) / worldRangeY;
-	}
-
-	else if (mode == UI_MAP_MODE_180_DEGREES)
-	{
-		// 180 degrees
-		screenX = map->iconStartX - (s32)((u32)*posX * map->iconSizeX) / worldRangeX;
-		screenY = originY - (s32)((u32)*posY * map->iconSizeY * 2) / worldRangeY;
-	}
-
-	else
-	{
-		// 270 degrees
-		screenY = originY - (s32)((u32)*posX * map->iconSizeY * 2) / worldRangeX;
-		screenX = map->iconStartX + (s32)((u32)*posY * map->iconSizeX) / worldRangeY;
-	}
+	int addX;
+	int addY;
+	UI_Map_WorldOffset(map, *posX, *posY, &addX, &addY);
 
 	if (GAME_TRACKER->numPlyrCurrGame == 3)
 	{
-		screenX -= UI_MAP_3P_OFFSET_X;
-		screenY += UI_MAP_3P_OFFSET_Y;
+		addX -= UI_MAP_3P_OFFSET_X;
+		addY += UI_MAP_3P_OFFSET_Y;
 	}
 
-	*posX = screenX;
-	*posY = screenY;
+	int rightEdge = UI_MAP_RIGHT_EDGE;
+	if (sdata->gGT->numPlyrCurrGame == 3)
+	{
+		rightEdge -= UI_MAP_3P_OFFSET_X;
+	}
+	*posX = Widescreen_ScaleXFromAnchor(map->iconStartX + addX, rightEdge);
+	*posY = map->iconStartY + addY - UI_MAP_ICON_Y_OFFSET;
 	return;
 }
 
@@ -209,39 +171,55 @@ void UI_Map_DrawAdvPlayer(struct UIMap *map, const s32 worldPos[3], s32 unused1,
 
 	UI_Map_GetIconPos(map, &posX, &posY);
 
-	AH_Map_HubArrow((s16)posX, (s16)posY, uiMapArrowPos, (char *)&uiMapArrowColors + ((GAME_TRACKER->timer & 2) ? sizeof(uiMapArrowColors[0]) : 0), (s16)scale,
-	                (s16)rot);
+	AH_Map_HubArrow((s16)posX, (s16)posY, UI_MAP_ARROW_POS, (char *)&UI_MAP_ARROW_COLORS + ((GAME_TRACKER->timer & 2) ? sizeof(UI_MAP_ARROW_COLORS[0]) : 0),
+	                (s16)scale, (s16)rot);
 
 	return;
 }
 
-// Draw icon on map
-void UI_Map_DrawRawIcon(struct UIMap *map, const s32 worldPos[3], s32 iconID, s32 colorID, s32 unused, s16 scale)
+static void UI_Map_DrawIconColors(struct UIMap *map, const s32 worldPos[3], int iconID, const Color colors[4], s16 scale)
 {
-	s32 posX;
-	s32 posY;
-	struct Icon *icon;
-	struct GameTracker *gGT;
-	u32 **colors;
-
-	(void)unused;
+	int posX;
+	int posY;
+	struct GameTracker *gGT = sdata->gGT;
 
 	posX = worldPos[0];
 	posY = worldPos[2];
 
 	UI_Map_GetIconPos(map, &posX, &posY);
 
-	// NOTE(aalhendi): Narrow the retail indices before advancing the group's
-	// appended pointer array; retain the byte offset until the icon load.
-	iconID = (s16)iconID * sizeof(struct Icon *);
-	colorID = (s16)colorID;
-	gGT = GAME_TRACKER;
-	colors = &g_ptrColor[colorID];
-	icon = *(struct Icon **)((u8 *)gGT->iconGroup[UI_MAP_ICON_GROUP] + iconID + sizeof(struct IconGroup));
-	DecalHUD_DrawPolyGT4(icon, posX, posY, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT, ColorCode_Load(&(*colors)[0]), ColorCode_Load(&(*colors)[1]),
-	                     ColorCode_Load(&(*colors)[2]), ColorCode_Load(&(*colors)[3]), 0, (s32)scale);
+	struct Icon **iconPtrArray = ICONGROUP_GETICONS(sdata->gGT->iconGroup[UI_MAP_ICON_GROUP]);
+	struct Icon *icon = iconPtrArray[(s16)iconID];
+	if (icon != NULL)
+	{
+		// DrawPolyGT4 compresses around the icon's center, but posX is its
+		// original left edge. Keep that edge in the map's coordinate space.
+		int width = ((icon->texLayout.u1 - icon->texLayout.u0) * scale) >> 12;
+		posX -= Widescreen_CenteredEdgeShift(width);
+	}
 
-	return;
+	DecalHUD_DrawPolyGT4(icon, posX, posY, &gGT->backBuffer->primMem, gGT->pushBuffer_UI.ptrOT, colors[0], colors[1], colors[2], colors[3], 0,
+	                     (int)scale);
+}
+
+// Draw icon on map
+void UI_Map_DrawRawIcon(struct UIMap *map, const s32 worldPos[3], s32 iconID, s32 colorID, s32 unused, s16 scale)
+{
+	const u32 *ptrColor = UI_MAP_COLORS[(s16)colorID];
+	const Color colors[4] = {ColorCode_Load(&ptrColor[0]), ColorCode_Load(&ptrColor[1]), ColorCode_Load(&ptrColor[2]), ColorCode_Load(&ptrColor[3])};
+
+	(void)unused;
+
+	UI_Map_DrawIconColors(map, worldPos, iconID, colors, scale);
+}
+
+// Draw icon on map in a flat 0xRRGGBB colour
+static void UI_Map_DrawRgbIcon(struct UIMap *map, const s32 worldPos[3], int iconID, u32 rgb, s16 scale)
+{
+	const Color color = Character_RgbToColor(rgb);
+	const Color colors[4] = {color, color, color, color};
+
+	UI_Map_DrawIconColors(map, worldPos, iconID, colors, scale);
 }
 
 void UI_Map_DrawDrivers(struct UIMap *map, struct Thread *bucket, s16 *driverIconCounter)
@@ -265,7 +243,7 @@ void UI_Map_DrawDrivers(struct UIMap *map, struct Thread *bucket, s16 *driverIco
 		}
 
 		d = bucket->object;
-		kartColor = (u16)g_characterIDs[d->driverID] + CRASH_BLUE;
+		kartColor = (u16)GAME_CHARACTER_IDS[d->driverID] + CRASH_BLUE;
 
 		// NOTE(aalhendi): Prepare one shared icon call in each branch. Separate
 		// calls hoist the scale into an extra saved register with GCC 2.8.1.
@@ -291,6 +269,13 @@ void UI_Map_DrawDrivers(struct UIMap *map, struct Thread *bucket, s16 *driverIco
 			drawMap = map;
 			iconID = UI_MAP_PLAYER_ICON_HUMAN;
 		}
+
+		u32 customColor;
+		if (drawColor != WHITE && Character_DriverMapColor(d->driverID, &customColor))
+		{
+			UI_Map_DrawRgbIcon(drawMap, worldPos, iconID, customColor, UI_MAP_ICON_SCALE);
+			continue;
+		}
 		UI_Map_DrawRawIcon(drawMap, worldPos, iconID, drawColor, 0, UI_MAP_ICON_SCALE);
 	}
 	return;
@@ -306,13 +291,11 @@ void UI_Map_DrawGhosts(struct UIMap *map, struct Thread *bucket)
 	{
 		d = bucket->object;
 		inst = bucket->inst;
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): An absent/unallocated ghost has no drawable instance.
 		if (d == NULL || inst == NULL)
 		{
 			continue;
 		}
-#endif
 
 		// if ghost not initialized
 		if (d->ghostBoolInit == 0)
@@ -323,8 +306,8 @@ void UI_Map_DrawGhosts(struct UIMap *map, struct Thread *bucket)
 		// Staff ghosts: N. Tropy is blue; Oxide flashes white/red.
 		if (d->ghostID != 0)
 		{
-			color = (gameSave.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_BEATEN) ? ((GAME_TRACKER->timer & 1) ? WHITE : RED)
-			                                                                                                     : TROPY_LIGHT_BLUE;
+			color = (GAME_SAVE.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_BEATEN) ? ((GAME_TRACKER->timer & 1) ? WHITE : RED)
+			                                                                                                      : TROPY_LIGHT_BLUE;
 		}
 
 		// The player's recorded ghost flashes blue/red.
@@ -367,12 +350,10 @@ void UI_Map_DrawTracking(struct UIMap *map, struct Thread *bucket)
 		{
 			continue;
 		}
-#ifdef CTR_NATIVE
 		if (d->instSelf == NULL)
 		{
 			continue;
 		}
-#endif
 
 		// The target flashes between the white and red gradients.
 		UI_Map_DrawRawIcon(map, &d->instSelf->matrix.t[0], UI_MAP_WARPBALL_TARGET_ICON, (GAME_TRACKER->timer & 1) ? RED : WHITE, 0, UI_MAP_ICON_SCALE);

@@ -1,13 +1,14 @@
-// NOTE(aalhendi): Include the production source once so only the renderer's
-// reachable sections link in this smoke test.
+// Adapted from aalhendi's upstream particle renderer smoke test (9da9c1183).
+#include <shared/ctr_test.h>
 #include "../game/Particle.c"
+#include <game/LIST.c>
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-struct TrigTable g_trigApprox[0x400];
-struct GameTracker *g_gameTrackerPtr;
+struct Data data;
+struct sData sdata_static;
 u8 *gCTRNativeScratchpadBase;
 
 static u8 scratchpad[0x400];
@@ -17,6 +18,15 @@ static int corners;
 static int lightTransforms;
 static int quadCorners;
 static int lineTransforms;
+static bool freezeParticle;
+
+s32 MixRNG_Scramble(void) { return 0; }
+u32 MixRNG_GetValue(s32 seed) { return (u32)seed; }
+s32 MixRNG_Particles(s32 range) { (void)range; return 0; }
+int MATH_Sin(u32 angle) { (void)angle; return 0; }
+bool Chaos_ShouldFreezeParticle(const struct Particle *particle) { (void)particle; return freezeParticle; }
+void Chaos_ClearParticleOwner(struct Particle *particle) { (void)particle; }
+void NativePgxp_BindWrittenXY(const void *dst, u32 value) { (void)dst; (void)value; }
 
 // NOTE(aalhendi): Deterministic COP2 outputs isolate packet construction and
 // OT linking from GTE arithmetic. The GPU link bridge is the real one.
@@ -76,15 +86,7 @@ int doCOP2(int op)
 	return 0;
 }
 
-#define CHECK(condition)                                                 \
-	do                                                                   \
-	{                                                                    \
-		if (!(condition))                                                \
-		{                                                                \
-			fprintf(stderr, "failed: %s at %d\n", #condition, __LINE__); \
-			return 1;                                                    \
-		}                                                                \
-	} while (0)
+#define CHECK(condition) CTR_TEST_CHECK(condition, #condition)
 
 int main(void)
 {
@@ -94,14 +96,20 @@ int main(void)
 	static struct Particle particle;
 	static struct IconGroup iconGroup;
 	static struct Icon icon;
-	static u32 prim[128];
+	static union
+	{
+		u32 words[128];
+		POLY_FT4 quad;
+		struct ParticleSpecialPacket line;
+	} packets;
+	u32 *prim = packets.words;
 	static u32 ot[0x400];
 	struct ParticleSpecialPacket *line;
 	POLY_FT4 *quad;
 	int i;
 
 	gCTRNativeScratchpadBase = scratchpad;
-	g_gameTrackerPtr = &game;
+	sdata_static.gGT = &game;
 	game.backBuffer = &backBuffer;
 	game.numParticles = 1;
 	backBuffer.primMem.cursor = prim;
@@ -110,9 +118,11 @@ int main(void)
 	pushBuffer.matrix_ViewProj.m[0][0] = 0x111;
 	pushBuffer.matrix_ViewProj.m[0][1] = 0x222;
 	for (i = 0; i < 0x400; i++)
+	{
 		ot[i] = 0x00ffffff;
+	}
 	NativeGpuLinks_Reset();
-	CHECK(NativeGpuLinks_RegisterRange(prim, sizeof(prim), NULL));
+	CHECK(NativeGpuLinks_RegisterRange(prim, sizeof(packets), NULL));
 
 	particle.driverID = -1;
 	particle.renderDepthLimit = 0x400;
@@ -126,7 +136,7 @@ int main(void)
 	icon.texLayout.v0 = 4;
 	icon.texLayout.v2 = 20;
 	Particle_RenderList(&pushBuffer, &particle);
-	quad = (POLY_FT4 *)prim;
+	quad = &packets.quad;
 	CHECK(backBuffer.primMem.cursor == prim + 10);
 	CHECK(quad->tag == 0x09ffffff);
 	CHECK(quad->code == 0x2d);
@@ -139,13 +149,13 @@ int main(void)
 	CHECK(NativeGpuLinks_ToHostPointer(ot[4]) == prim);
 	CHECK(lightTransforms == 1 && quadCorners == 4 && lineTransforms == 0);
 
-	memset(prim, 0, sizeof(prim));
+	memset(&packets, 0, sizeof(packets));
 	backBuffer.primMem.cursor = prim;
 	particle.flagsSetColor = PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE;
 	particle.axis[PARTICLE_AXIS_ICON_FRAME_OR_LINE_COLOR].startVal = 0x11223344;
 	ot[4] = 0x00ffffff;
 	Particle_RenderList(&pushBuffer, &particle);
-	line = (struct ParticleSpecialPacket *)prim;
+	line = &packets.line;
 	CHECK(backBuffer.primMem.cursor == prim + 7);
 	CHECK(line->tag == 0x06ffffff);
 	CHECK(line->drawMode == PARTICLE_GPU_DRAWMODE_BASE);
@@ -156,7 +166,7 @@ int main(void)
 	CHECK(ot[4] == NativeGpuLinks_FromHostPointer(prim));
 	CHECK(lightTransforms == 2 && quadCorners == 4 && lineTransforms == 1);
 
-	memset(prim, 0, sizeof(prim));
+	memset(&packets, 0, sizeof(packets));
 	backBuffer.primMem.cursor = prim;
 	backBuffer.primMem.guardEnd = prim + 10;
 	ot[4] = 0x00ffffff;
@@ -166,6 +176,30 @@ int main(void)
 	CHECK(ot[4] == 0x00ffffff);
 	CHECK(lightTransforms == 2 && quadCorners == 4 && lineTransforms == 1);
 
-	puts("Particle renderer smoke passed: FT4, special line, and guard");
-	return 0;
+	CTR_TEST_SECTION("oscillator configuration and fork particle update guards");
+	struct ParticleEmitter emitter = {0};
+	emitter.tail.oscillator.flags = PARTICLE_OSC_MODE_TIMER;
+	emitter.tail.oscillator.range.scale = 0x1000;
+	emitter.tail.oscillator.range.min = -100;
+	emitter.tail.oscillator.range.max = 100;
+	struct ParticleOscillator oscillator = {0};
+	ParticleEmitter_CopyOscillator(&oscillator, &emitter);
+	CHECK(memcmp(&oscillator.config, &emitter.tail.oscillator, sizeof(oscillator.config)) == 0);
+	game.frameTimer_Confetti = 25;
+	CHECK(Particle_OscillatorValue(&oscillator.config) == 25);
+	struct ParticleAxis axis = {.startVal = 100};
+	oscillator.config.previousValue = 10;
+	Particle_ApplyOscillator(&axis, &oscillator.config);
+	CHECK(axis.startVal == 115 && oscillator.config.previousValue == 25);
+	particle = (struct Particle){.framesLeftInLife = 10, .flagsAxis = PARTICLE_AXIS_FLAG_HUMAN_EFFECT | (1u << PARTICLE_AXIS_POS_X)};
+	particle.axis[PARTICLE_AXIS_POS_X].velocity = 2;
+	struct Particle *head = &particle;
+	freezeParticle = true;
+	Particle_UpdateList(&head, &particle);
+	CHECK(particle.framesLeftInLife == 10 && particle.axis[PARTICLE_AXIS_POS_X].startVal == 0);
+	freezeParticle = false;
+	Particle_UpdateList(&head, &particle);
+	CHECK(particle.framesLeftInLife == 9 && particle.axis[PARTICLE_AXIS_POS_X].startVal == 2 && head == &particle);
+
+	return CtrTest_Summary();
 }

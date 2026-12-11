@@ -15,13 +15,9 @@ void RB_TNT_ThTick_ThrowOffHead(struct Thread *t)
 	// do NOT use parenthesis
 	inst->matrix.t[1] += (mw->velocity.y * GAME_TRACKER->elapsedTimeMS) >> 5;
 
-#if defined(CTR_NATIVE)
 	// NOTE(aalhendi): Retail reads through driverTarget blindly here. Boss-thrown TNT can have
 	// no target, and native cannot mirror PS1 low-memory null reads.
 	if ((mw->stopFallAtY == 0x3fff) && (mw->driverTarget != NULL))
-#else
-	if (mw->stopFallAtY == 0x3fff)
-#endif
 	{
 		mw->stopFallAtY = mw->driverTarget->instSelf->matrix.t[1];
 	}
@@ -29,7 +25,7 @@ void RB_TNT_ThTick_ThrowOffHead(struct Thread *t)
 	if (inst->matrix.t[1] <= mw->stopFallAtY)
 	{
 		// plays tnt explosion sound 3D
-		PlaySound3D(0x3d, inst);
+		PlaySound3D(HOWL_SFX_TNT_EXPLOSION, inst);
 
 		RB_Blowup_Init(inst);
 
@@ -44,16 +40,12 @@ void RB_TNT_ThTick_ThrowOffHead(struct Thread *t)
 		// this thread is now dead
 		t->flags |= THREAD_FLAG_DEAD;
 
-#if defined(CTR_NATIVE)
 		// NOTE(aalhendi): Retail writes through driverTarget blindly; boss-thrown TNT has no
 		// driver-owned instTntRecv slot to clear.
 		if (mw->driverTarget != NULL)
 		{
-#endif
 			mw->driverTarget->instTntRecv = 0;
-#ifdef CTR_NATIVE
 		}
-#endif
 	}
 
 	// decrease velocity (artificial gravity)
@@ -99,6 +91,16 @@ static inline void RB_TNT_Detach(struct Thread *t, struct Instance *inst, struct
 	ThTick_SetAndExec(t, RB_TNT_ThTick_ThrowOffHead);
 }
 
+static void RB_TNT_AttachToDriver(struct Instance *inst, const struct MineWeapon *weapon)
+{
+	const struct Driver *driver = weapon->driverTarget;
+	SVec3 offset = weapon->deltaPos;
+	offset.x = (s16)VehPhysForce_ScaleValue(driver, offset.x);
+	offset.y = (s16)VehPhysForce_ScaleValue(driver, offset.y);
+	offset.z = (s16)VehPhysForce_ScaleValue(driver, offset.z);
+	LHMatrix_Parent(inst, driver->instSelf, &offset);
+}
+
 void RB_TNT_ThTick_SitOnHead(struct Thread *t)
 {
 	struct Instance *inst;
@@ -117,7 +119,7 @@ void RB_TNT_ThTick_SitOnHead(struct Thread *t)
 	// To: TNT instance
 	// From: obj->driverWhoHitMe->instance
 	// Delta: TNT -> 0x1c (position relative to driver)
-	LHMatrix_Parent(inst, mw->driverTarget->instSelf, &mw->deltaPos);
+	RB_TNT_AttachToDriver(inst, mw);
 
 	// Get Kart State
 	state = mw->driverTarget->kartState;
@@ -125,7 +127,7 @@ void RB_TNT_ThTick_SitOnHead(struct Thread *t)
 	if ((state == KS_CRASHING) || (state == KS_MASK_GRABBED) || (state == KS_SPINNING))
 	{
 		// Play explosion sound
-		PlaySound3D(0x3d, inst);
+		PlaySound3D(HOWL_SFX_TNT_EXPLOSION, inst);
 
 		RB_Blowup_Init(inst);
 
@@ -133,7 +135,7 @@ void RB_TNT_ThTick_SitOnHead(struct Thread *t)
 	}
 	if (state == KS_BLASTED)
 	{
-		PlaySound3D(0x3d, inst);
+		PlaySound3D(HOWL_SFX_TNT_EXPLOSION, inst);
 		RB_Explosion_InitGeneric(inst);
 
 	removeTnt:
@@ -152,10 +154,8 @@ void RB_TNT_ThTick_SitOnHead(struct Thread *t)
 		mw->driverTarget->instTntRecv = 0;
 
 		ThTick_FastRET(t);
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): FastRET exits the retail tick; native uses a callback return.
 		return;
-#endif
 	}
 
 	if ((mw->driverTarget->actionsFlagSet & ACTION_BOT) != 0)
@@ -166,10 +166,8 @@ void RB_TNT_ThTick_SitOnHead(struct Thread *t)
 			goto advanceTimer;
 		}
 		RB_TNT_Detach(t, inst, mw);
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): Native transitions can return; do not resume the old tick.
 		return;
-#endif
 	}
 	else
 	{
@@ -186,9 +184,7 @@ void RB_TNT_ThTick_SitOnHead(struct Thread *t)
 		}
 		mw->jumpsRemaining = 0;
 		RB_TNT_Detach(t, inst, mw);
-#ifdef CTR_NATIVE
 		return;
-#endif
 	}
 
 advanceTimer:
@@ -223,7 +219,7 @@ advanceTimer:
 		mw->driverTarget->damageColorTimer = 0x1e;
 
 		// play 3D sound for TNT explosion
-		PlaySound3D(0x3d, inst);
+		PlaySound3D(HOWL_SFX_TNT_EXPLOSION, inst);
 
 		RB_Blowup_Init(inst);
 
@@ -232,10 +228,8 @@ advanceTimer:
 
 		mw->driverTarget->instTntRecv = NULL;
 		ThTick_FastRET(t);
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): FastRET exits before the expired timer indexes the scale table.
 		return;
-#endif
 	}
 
 	// set scale of TNT, given frame of animation
@@ -274,7 +268,7 @@ void RB_TNT_ThTick_ThrowOnHead(struct Thread *t)
 	{
 		array = &s_tntTables[0x5a * 2];
 
-		distHead = array[g_characterIDs[mw->driverTarget->driverID]];
+		distHead = array[GAME_CHARACTER_IDS[mw->driverTarget->driverID]];
 
 		// if TNT landed on head
 		if ((mw->deltaPos.y < distHead) && (mw->deltaPos.y = distHead, inst->scale.x == 0x800))
@@ -294,15 +288,13 @@ void RB_TNT_ThTick_ThrowOnHead(struct Thread *t)
 
 			// assign
 			ThTick_SetAndExec(t, RB_TNT_ThTick_SitOnHead);
-#ifdef CTR_NATIVE
 			// NOTE(aalhendi): Native transitions return; retail resumes the new tick directly.
 			return;
-#endif
 		}
 	}
 
 	// CopyMatrix
-	LHMatrix_Parent(inst, mw->driverTarget->instSelf, &mw->deltaPos);
+	RB_TNT_AttachToDriver(inst, mw);
 
 	// rotation
 	rot.x = 0;

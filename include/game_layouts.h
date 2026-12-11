@@ -2,6 +2,7 @@
 #define GAME_LAYOUTS_H
 
 // Game layout and namespace headers.
+#include <difficulty.h>
 #include <namespace_Bots.h>
 #include <namespace_Camera.h>
 #include <namespace_Cdsys.h>
@@ -14,7 +15,7 @@
 #include <namespace_Howl.h>
 #include <namespace_Instance.h>
 #include <namespace_Level.h>
-#include <namespace_Lng.h>
+#include <text/namespace_Lng.h>
 #include <namespace_JitPool.h>
 #include <namespace_Load.h>
 #include <namespace_Memcard.h>
@@ -26,6 +27,7 @@
 #include <namespace_RenderTires.h>
 #include <namespace_SelectProfile.h>
 #include <namespace_Main.h>
+#include <chaos/chaos_runtime.h>
 #include <namespace_DrawLevel.h>
 #include <namespace_UI.h>
 #include <namespace_Vehicle.h>

@@ -2,7 +2,7 @@
 
 void OVR_Region1(void)
 {
-	struct GameTracker *gGT = GAME_TRACKER;
+	struct GameTracker *gGT = sdata->gGT;
 
 	if (gGT == 0)
 	{

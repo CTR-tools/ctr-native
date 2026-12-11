@@ -1,22 +1,12 @@
 #include <common.h>
+#include <platform/custom-tracks/native_track_library.h>
+#include <stdio.h>
 
-char levBank_FX[0x20] CTR_PSX_MATCH_SECTION(".data.levBank_FX") = {
-    0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10,
-    0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x00, 0x00,
-};
-char levBank_Song[0x20] CTR_PSX_MATCH_SECTION(".data.levBank_Song") = {
-    0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
-    0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x1a, 0x1a, 0x1a, 0x1a, 0x1a, 0x00, 0x00,
-};
-
-s32 bankCount CTR_PSX_MATCH_SECTION(".sbss.bankCount") = 0;
-s32 bankPodiumStage CTR_PSX_MATCH_SECTION(".sbss.bankPodiumStage") = 0;
-u8 bankLoad54 CTR_PSX_MATCH_SECTION(".sbss.bankLoad54") = 0;
-s32 cseqBoolPlay CTR_PSX_MATCH_SECTION(".sbss.cseqBoolPlay") = 0;
-u32 cseqHighestIndex CTR_PSX_MATCH_SECTION(".sbss.cseqHighestIndex") = 0;
-s32 cseqTempo CTR_PSX_MATCH_SECTION(".sbss.cseqTempo") = 0;
-u8 musicLoadInProgress CTR_PSX_MATCH_SECTION(".sbss.musicLoadInProgress") = 0;
-u8 musicLoadStage CTR_PSX_MATCH_SECTION(".sbss.musicLoadStage") = 0;
+enum { MUSIC_PREVIEW_MENU = -1, MUSIC_PREVIEW_CUSTOM = -2 };
+static int s_musicPreviewActive, s_musicPreviewLoading, s_musicPreviewWanted = MUSIC_PREVIEW_MENU;
+static int s_musicPreviewCurrent = MUSIC_PREVIEW_MENU;
+static char s_musicPreviewWantedPath[1024], s_musicPreviewCurrentPath[1024];
+static struct NativeTrackRegistry *s_musicPreviewWantedRegistry, *s_musicPreviewCurrentRegistry;
 
 void Music_SetIntro(void)
 {
@@ -24,7 +14,7 @@ void Music_SetIntro(void)
 	// NOTE(aalhendi): Retail prepares the bank ID before clearing the one-byte loading state.
 	register int bankID CTR_PSX_REGISTER("$4") = 33;
 
-	musicLoadInProgress = 0;
+	*(u8 *)&sdata->audioDefaults[7] = 0;
 	CTR_PSX_MEMORY_BARRIER();
 
 	Bank_Load(bankID, &thisBank);
@@ -42,22 +32,32 @@ void Music_SetIntro(void)
 
 void Music_LoadBanks(void)
 {
+	CustomSca_Reset();
 	u32 bankID;
 	struct Bank thisBank;
-	struct GameTracker *gGT = GAME_TRACKER;
-	s32 level;
+	struct GameTracker *gGT = sdata->gGT;
+	int level = gGT->levelID;
+	if (s_musicPreviewActive && s_musicPreviewCurrent != MUSIC_PREVIEW_MENU)
+	{
+		level = s_musicPreviewCurrent == MUSIC_PREVIEW_CUSTOM ? CRASH_COVE : s_musicPreviewCurrent;
+	}
+	const struct NativeTrackMetadata *customTrack = NativeTrackRegistry_Get(NativeTrackLibrary_Current(), level);
+	int retailMusic = customTrack != NULL ? NativeTrackLibrary_Music(customTrack) : -1;
+	if (customTrack != NULL)
+	{
+		level = retailMusic >= 0 ? retailMusic : CRASH_COVE;
+	}
+	u8 *arr = (u8 *)&sdata->audioDefaults[7];
 
 	Audio_SetReverbMode(
 	    // Level ID
-	    gGT->levelID,
+	    level,
 
-	    (u32)gGT->gameMode1 & ADVENTURE_BOSS,
+	    (IS_BOSS_RACE(gGT->gameMode1)),
 
 	    // Boss ID
 	    gGT->bossID);
 
-	// NOTE(aalhendi): Retail reloads the tracker after configuring reverb.
-	level = GAME_TRACKER->levelID;
 	if (level == INTRO_RACE_TODAY)
 	{
 		Bank_DestroyAll();
@@ -72,325 +72,489 @@ void Music_LoadBanks(void)
 
 	else
 	{
-		goto normalBanks;
+		if (arr[0] == 0)
+		{
+			Bank_DestroyAll();
+
+			Bank_Load(0, &thisBank);
+
+			arr[0] = 1;
+		}
+
+		else
+		{
+			Bank_DestroyUntilIndex(0);
+		}
+
+		// loading state of song (one byte)
+		arr[1] = 0;
+		return;
 	}
 
-	// NOTE(aalhendi): Publish the bank state before preparing the load call.
-	musicLoadInProgress = 0;
-	CTR_PSX_OBSERVE_MEMORY(musicLoadInProgress);
+	arr[0] = 0;
 
 	Bank_Load(bankID, &thisBank);
 
 	// loading state of song (one byte)
-	musicLoadStage = 3;
-	CTR_PSX_OBSERVE_MEMORY(musicLoadStage);
-	return;
-
-normalBanks:
-	if (musicLoadInProgress != 0)
-	{
-		Bank_DestroyUntilIndex(0);
-	}
-	else
-	{
-		Bank_DestroyAll();
-		Bank_Load(0, &thisBank);
-		musicLoadInProgress = 1;
-	}
-
-	// loading state of song (one byte)
-	// NOTE(aalhendi): Both normal-bank paths join before this stage write.
-	CTR_PSX_OBSERVE_MEMORY(musicLoadStage);
-	musicLoadStage = 0;
-	return;
+	arr[1] = 3;
 }
 
 u32 Music_AsyncParseBanks(void)
 {
+	u8 bVar1;
+	u16 index;
+	u32 uVar4;
+	struct GameTracker *gGT = sdata->gGT;
 	struct Bank thisBank;
-	// NOTE(aalhendi): Retail prepares the stack-bank argument before each character lookup finishes.
-	register struct Bank *bank CTR_PSX_REGISTER("$5");
-	u32 nextStage;
-	u32 bankID;
-	u32 songID;
-	u8 podiumModel;
+	int level = gGT->levelID;
+	const struct NativeTrackMetadata *customTrack = NativeTrackRegistry_Get(NativeTrackLibrary_Current(), level);
+	int retailMusic = customTrack != NULL ? NativeTrackLibrary_Music(customTrack) : -1;
+	const struct NativeTrackRegistry *musicRegistry = NativeTrackLibrary_Current();
+	int musicLevel = gGT->levelID;
+	if (s_musicPreviewActive && s_musicPreviewCurrent != MUSIC_PREVIEW_MENU)
+	{
+		retailMusic = s_musicPreviewCurrent;
+		level = retailMusic == MUSIC_PREVIEW_CUSTOM ? CRASH_COVE : retailMusic;
+		musicRegistry = s_musicPreviewCurrentRegistry;
+		musicLevel = NATIVE_TRACK_CUSTOM_ID_BASE;
+		customTrack = retailMusic == MUSIC_PREVIEW_CUSTOM ? NativeTrackRegistry_Get(musicRegistry, musicLevel) : NULL;
+	}
+	if (customTrack != NULL)
+	{
+		level = retailMusic >= 0 ? retailMusic : CRASH_COVE;
+	}
+	u8 *arr = (u8 *)&sdata->audioDefaults[7];
 
-	// NOTE(aalhendi): The entry binding preserves the early byte load; later reads use the shared storage.
-	if (musicLoadStage == 5)
+	if (arr[1] == 5)
 	{
 		return 1;
 	}
+	if (arr[1] > 4)
+	{
+		return 0;
+	}
 
-	switch (musicLoadStage)
+	// loading state of song (one byte)
+	switch (arr[1])
 	{
-	// Finish the previous bank, then start the level FX bank.
+	// Load Level FX Bank
 	case 0:
-	{
-		struct GameTracker *gGT;
-		s32 level;
+		// unsuccessful
 		if (Bank_AssignSpuAddrs() == 0)
+		{
 			goto PARSE_FINISH;
-		gGT = GAME_TRACKER;
+		}
+
+		// If you're in a Boss Race
 		if (IS_BOSS_RACE(gGT->gameMode1))
 		{
 			if (gGT->bossID >= 6)
-				goto LEVEL_FX_DONE;
-			bankID = songBankBossID[gGT->bossID];
+			{
+				break;
+			}
+
+			index = sdata->songBankBossID[gGT->bossID];
 		}
+
+		// any driving track
+		else if (level < INTRO_RACE_TODAY)
+		{
+			if (sdata->boolAudioEnabled && customTrack != NULL && retailMusic < 0)
+			{
+				if (CustomSca_LoadBankFrom(&thisBank, musicRegistry, musicLevel))
+				{
+					break;
+				}
+				Platform_Log("[CUSTOM MUSIC] No usable track audio; using default audio\n");
+			}
+			index = data.levBank_FX[level];
+		}
+
+		else if (level == MAIN_MENU_LEVEL)
+		{
+			index = HOWL_BANK_MENU;
+		}
+
+		// If you're drawing Any% ending cutscene
+		else if (level == OXIDE_ENDING)
+		{
+			index = 0x23;
+		}
+
+		// If you're drawing 100% ending cutscene
+		else if (level == OXIDE_TRUE_ENDING)
+		{
+			index = 0x24;
+		}
+
+		// if you're drawing credits
+		else if (level == CREDITS_CRASH)
+		{
+			index = 0x25;
+		}
+
+		// go to next stage
 		else
 		{
-			level = gGT->levelID;
-			if (level < INTRO_RACE_TODAY)
-			{
-				register u8 *entry CTR_PSX_REGISTER("$2");
-				entry = (u8 *)levBank_FX;
-				// NOTE(aalhendi): The table contains unsigned IDs and retail adds the index before its base.
-				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, entry, level);
-				bankID = *entry;
-			}
-			else if (level == MAIN_MENU_LEVEL)
-				bankID = 0x20;
-			else if (level == OXIDE_ENDING)
-				bankID = 0x23;
-			else if (level == OXIDE_TRUE_ENDING)
-				bankID = 0x24;
-			else if (level == CREDITS_CRASH)
-				bankID = 0x25;
-			else
-				goto LEVEL_FX_DONE;
+			break;
 		}
-		Bank_Load(bankID, &thisBank);
-	LEVEL_FX_DONE:
-		nextStage = 1;
-		goto STORE_STAGE;
-	}
 
-	// Finish the level bank and optionally load the original eight drivers.
+		Bank_Load(index, &thisBank);
+
+		// go to next stage
+		break;
+
+	// Finish Song Bank, Start Default8 Bank
 	case 1:
-	{
-		struct GameTracker *gGT;
-		s32 level;
-		u32 mode;
-		u32 modeBits;
+		// unsuccessful
 		if (Bank_AssignSpuAddrs() == 0)
+		{
 			goto PARSE_FINISH;
-		gGT = GAME_TRACKER;
-		level = gGT->levelID;
-		CTR_PSX_OBSERVE_VALUE(level);
-		bankCount = 0;
-		bankPodiumStage = 0;
-		bankLoad54 = 0;
-		CTR_PSX_OBSERVE_MEMORY(bankLoad54);
-		if (level >= GEM_STONE_VALLEY)
-			goto DEFAULT_DRIVERS_DONE;
-		mode = gGT->gameMode1;
-		// NOTE(aalhendi): Keep the separate retail mask tests instead of a combined comparison.
-		if (CTR_PSX_AND_MASK_NONZERO(modeBits, ADVENTURE_MODE, mode))
-		{
-			if (!CTR_PSX_AND_MASK_NONZERO(modeBits, ADVENTURE_BOSS | ADVENTURE_ARENA | CRYSTAL_CHALLENGE | RELIC_RACE, mode) &&
-			    (!CTR_PSX_AND_MASK_NONZERO(modeBits, ADVENTURE_CUP, mode) || gGT->cup.cupID != 4))
-				goto LOAD_DEFAULT8;
 		}
-		if ((GAME_TRACKER_RELOAD()->gameMode1 & ARCADE_MODE) != 0)
-		LOAD_DEFAULT8:
-		{
-			Bank_Load(54, &thisBank);
-			bankLoad54 = 1;
-		}
-		DEFAULT_DRIVERS_DONE:
-			nextStage = 2;
-		goto STORE_STAGE;
-	}
+		s_scaServing = 0;
 
-	// Load each character bank, followed by any podium character banks.
+		sdata->bankCount = 0;
+		sdata->bankPodiumStage = 0;
+		sdata->bankLoad54 = 0;
+
+		// if not driving track, skip
+		if (level >= GEM_STONE_VALLEY)
+		{
+			break;
+		}
+
+		uVar4 = gGT->gameMode1;
+
+		if (
+
+		    // If this is a race with 8 drivers
+
+		    (
+		        // If you're in Adventure Mode
+		        (uVar4 & ADVENTURE_MODE) != 0 &&
+
+		        // Not in any of these...
+		        // Boss Race or Adventure Arena
+		        // Or Crystal Challenge or Relic Race
+		        ((uVar4 & 0x8c100000) == 0) &&
+
+		        // If not purple gem cup
+		        (((uVar4 & ADVENTURE_CUP) == 0) || (gGT->cup.cupID != CUP_ID_PURPLE_GEM))
+
+		            ) ||
+
+		    ((uVar4 & ARCADE_MODE) != 0))
+		{
+			// Load bank with 8 drivers
+			Bank_Load(54, &thisBank);
+			sdata->bankLoad54 = 1;
+		}
+
+		// go to next stage
+		break;
+
+	// Finish Default8 Bank, start Character Bank
 	case 2:
-	{
-		struct GameTracker *gGT;
-		s32 level;
-		u32 mode;
-		u32 modeBits;
+
 		if (Bank_AssignSpuAddrs() == 0)
+		{
 			goto PARSE_FINISH;
-		gGT = GAME_TRACKER;
-		level = gGT->levelID;
+		}
+
+		// If you're on any Arcade or Battle map
 		if (level < GEM_STONE_VALLEY)
 		{
-			// Purple gem cup loads five character banks; other races use their player count.
-			mode = gGT->gameMode1;
-			if (!CTR_PSX_AND_MASK_NONZERO(modeBits, ADVENTURE_MODE, mode))
-				goto ORDINARY_PLAYERS;
-			if (!CTR_PSX_AND_MASK_NONZERO(modeBits, ADVENTURE_CUP, mode) || gGT->cup.cupID != 4)
-				goto ORDINARY_PLAYERS;
+			// If you're not in Adventure Cup
+			if (((gGT->gameMode1 & ADVENTURE_MODE) == 0) ||
+
+			    // If you're not in Adventure Cup
+			    ((gGT->gameMode1 & ADVENTURE_CUP) == 0) ||
+
+			    // If this is not the purple gem cup
+			    (gGT->cup.cupID != CUP_ID_PURPLE_GEM))
 			{
-				s32 characterIndex = bankCount;
-				if (characterIndex < 5)
+				// numPlyrCurrGame
+				if (sdata->bankCount < gGT->numPlyrCurrGame)
 				{
-					register u16 *character CTR_PSX_REGISTER("$2");
-					s16 *characterBase = g_characterIDs;
-					character = (u16 *)&characterBase[characterIndex];
-					bankID = *character;
-					bank = &thisBank;
-					// NOTE(aalhendi): Consume the character address before forming the bank argument.
-					CTR_PSX_DEPEND_VALUE(bankID, character);
-					bankID = (u16)(bankID + 0x37);
-					Bank_Load(bankID, &thisBank);
-					goto CHARACTER_DONE;
-				}
-				{
-					// NOTE(aalhendi): Keep the purple-cup completion separate from the normal-player exit.
-					CTR_PSX_OBSERVE_VALUE(characterIndex);
-					nextStage = 3;
-					goto STORE_STAGE;
+					if (
+					    // if bank of 8 drivers is loaded
+					    (sdata->bankLoad54 != 0) &&
+
+					    // if characterID is part of original 8
+					    (data.characterIDs[sdata->bankCount] < PINSTRIPE))
+					{
+						// skip load bank
+						goto LAB_8002e178;
+					}
+
+					// load bank for character
+					index = data.characterIDs[sdata->bankCount] + 0x37;
+					goto LOAD_BANK;
 				}
 			}
-		ORDINARY_PLAYERS:
-		{
-			s32 characterIndex;
-			u16 *character;
-			s16 *characterBase;
-			struct GameTracker *playerGT = GAME_TRACKER_RELOAD();
-			characterIndex = bankCount;
-			if (characterIndex >= playerGT->numPlyrCurrGame)
-			{
-				nextStage = 3;
-				goto STORE_STAGE;
-			}
-			if (bankLoad54 != 0 && g_characterIDs[characterIndex] < PINSTRIPE)
-				goto CHARACTER_DONE;
-			characterBase = g_characterIDs;
-			character = (u16 *)&characterBase[characterIndex];
-			bankID = *character;
-			bank = &thisBank;
-			// NOTE(aalhendi): Consume the character address before forming the bank argument.
-			CTR_PSX_DEPEND_VALUE(bankID, character);
-			bankID = (u16)(bankID + 0x37);
-			Bank_Load(bankID, &thisBank);
-			goto CHARACTER_DONE;
-		}
-		}
-		else if ((u32)level - GEM_STONE_VALLEY < INTRO_RACE_TODAY - GEM_STONE_VALLEY)
-		{
-			if (bankCount == 0)
-			{
-				if (bankLoad54 != 0 || g_characterIDs[0] >= PINSTRIPE)
-					goto CHARACTER_DONE;
-				bankID = (u16)(g_characterIDs[0] + 0x37);
-				bank = &thisBank;
-				Bank_Load(bankID, bank);
-			CHARACTER_DONE:
-				bankCount++;
-				CTR_PSX_OBSERVE_MEMORY(bankCount);
-				goto PARSE_FINISH;
-			}
-			if (gGT->podiumRewardID == NOFUNC)
-			{
-				nextStage = 3;
-				goto STORE_STAGE;
-			}
-			if ((mode = bankPodiumStage) == 0)
-			{
-				podiumModel = gGT->podium_modelIndex_First;
-				bank = &thisBank;
-			}
-			else if (mode == 1)
-			{
-				bank = &thisBank;
-				if (gGT->podium_modelIndex_Second == 0)
-					goto PODIUM_DONE;
-				// NOTE(aalhendi): Retail rereads a nonzero podium model for the bank argument.
-				CTR_PSX_RELOAD(gGT->podium_modelIndex_Second);
-				podiumModel = gGT->podium_modelIndex_Second;
-			}
-			else if (mode == 2)
-			{
-				bank = &thisBank;
-				if (gGT->podium_modelIndex_Third == 0)
-					goto PODIUM_DONE;
-				CTR_PSX_RELOAD(gGT->podium_modelIndex_Third);
-				podiumModel = gGT->podium_modelIndex_Third;
-			}
+
+			// if purple gem cup
 			else
 			{
-				nextStage = 3;
-				goto STORE_STAGE;
+				// load 5 banks, one for each driver
+				if (sdata->bankCount < 5)
+				{
+					index = data.characterIDs[sdata->bankCount] + 0x37;
+
+				LOAD_BANK:
+
+					Bank_Load(index, &thisBank);
+
+				LAB_8002e178:
+					sdata->bankCount = sdata->bankCount + 1;
+					goto PARSE_FINISH;
+				}
 			}
-			Bank_Load((u16)(podiumModel - 88), bank);
-		PODIUM_DONE:
-			bankPodiumStage++;
-			CTR_PSX_OBSERVE_MEMORY(bankPodiumStage);
+		}
+
+		// if adventure arena
+		else if (level < INTRO_RACE_TODAY)
+		{
+			if (sdata->bankCount == 0)
+			{
+				if ((sdata->bankLoad54 != 0) ||
+
+				    // characterID is special character
+				    (PURA < data.characterIDs[0]))
+				{
+					goto LAB_8002e178;
+				}
+
+				// bank = characterID + 0x37
+				index = data.characterIDs[0] + 0x37;
+
+				// load bank
+				goto LOAD_BANK;
+			}
+
+			// if no podium reward, or all podium banks
+			// are loaded, then go to next "case 3:" stage
+			if (gGT->podiumRewardID == NOFUNC)
+			{
+				break; // 0
+			}
+			if (sdata->bankPodiumStage >= 3)
+			{
+				break;
+			}
+
+			switch (sdata->bankPodiumStage)
+			{
+			case 0:
+				bVar1 = gGT->podium_modelIndex_First;
+				break;
+
+			case 1:
+				if (gGT->podium_modelIndex_Second == 0)
+				{
+					goto PODIUM_STAGE_DONE;
+				}
+
+				bVar1 = gGT->podium_modelIndex_Second;
+				break;
+
+			default:
+				if (gGT->podium_modelIndex_Third == 0)
+				{
+					goto PODIUM_STAGE_DONE;
+				}
+
+				bVar1 = gGT->podium_modelIndex_Third;
+				break;
+			}
+
+			Bank_Load((u16)(bVar1 - 88), &thisBank);
+
+		PODIUM_STAGE_DONE:
+			sdata->bankPodiumStage++;
 			goto PARSE_FINISH;
 		}
-		nextStage = 3;
-		goto STORE_STAGE;
-	}
+		break;
 
-	// Finish character loading and select the level song.
+	// Finish Character Bank, Start Level Song Bank
 	case 3:
-	{
-		struct GameTracker *gGT;
-		s32 level;
+
 		if (Bank_AssignSpuAddrs() == 0)
+		{
 			goto PARSE_FINISH;
-		gGT = GAME_TRACKER;
+		}
+
+		// If you're in a Boss Race
+		// 0x80000000
 		if (IS_BOSS_RACE(gGT->gameMode1))
 		{
 			if (gGT->bossID >= 6)
-				goto LEVEL_SONG_DONE;
-			songID = HOWL_SONG_BOSS_RACE;
+			{
+				break;
+			}
+
+			index = HOWL_SONG_BOSS_RACE;
 		}
+
+		// any level you can drive on
+		else if (level < INTRO_RACE_TODAY)
+		{
+			if (CustomSca_SetSong())
+			{
+				break;
+			}
+			// Set Song ID depending on track
+			index = data.levBank_Song[level];
+		}
+
+		else if (level == MAIN_MENU_LEVEL)
+		{
+			index = HOWL_SONG_MAIN_MENU;
+		}
+
+		else if (level == INTRO_RACE_TODAY)
+		{
+			index = HOWL_SONG_INTRO_RACE;
+		}
+
+		else if (level == NAUGHTY_DOG_CRATE)
+		{
+			index = HOWL_SONG_ND_CRATE;
+		}
+
+		// any%
+		else if (level == OXIDE_ENDING)
+		{
+			index = HOWL_SONG_OXIDE_END;
+		}
+
+		// 100% ending
+		else if (level == OXIDE_TRUE_ENDING)
+		{
+			index = HOWL_SONG_OXIDE_TRUE;
+		}
+
+		else if (level == CREDITS_CRASH)
+		{
+			index = HOWL_SONG_CREDITS;
+		}
+
 		else
 		{
-			level = gGT->levelID;
-			if (level < INTRO_RACE_TODAY)
-			{
-				register u8 *entry CTR_PSX_REGISTER("$2");
-				entry = (u8 *)levBank_Song;
-				// NOTE(aalhendi): The table contains unsigned IDs and retail adds the index before its base.
-				CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(entry, entry, level);
-				songID = *entry;
-			}
-			else if (level == MAIN_MENU_LEVEL)
-				songID = HOWL_SONG_MAIN_MENU;
-			else if (level == INTRO_RACE_TODAY)
-				songID = HOWL_SONG_INTRO_RACE;
-			else if (level == NAUGHTY_DOG_CRATE)
-				songID = HOWL_SONG_ND_CRATE;
-			else if (level == OXIDE_ENDING)
-				songID = HOWL_SONG_OXIDE_END;
-			else if (level == OXIDE_TRUE_ENDING)
-				songID = HOWL_SONG_OXIDE_TRUE;
-			else if (level == CREDITS_CRASH)
-				songID = HOWL_SONG_CREDITS;
-			else
-				goto LEVEL_SONG_DONE;
+			break;
 		}
-		howl_SetSong(songID);
-	LEVEL_SONG_DONE:
-		nextStage = 4;
-		goto STORE_STAGE;
+
+		howl_SetSong(index);
+		break;
+
+	// Finish Level Song Bank
+	case 4:
+
+		if (howl_LoadSong() == 0)
+		{
+			goto PARSE_FINISH;
+		}
+		if (sdata->chaosSettings.armed && (gGT->gameMode1 & TIME_TRIAL) == 0 &&
+		    level < GEM_STONE_VALLEY)
+		{
+			Bank_EnsureOtherFX(HOWL_SFX_SWISH);
+		}
+
+		// go to next stage
+		break;
+
+	default:
+		return 0;
 	}
 
-	// Finish the level song.
-	case 4:
-		if (howl_LoadSong() == 0)
-			goto PARSE_FINISH;
-		nextStage = 5;
-		goto STORE_STAGE;
-	default:
-		goto PARSE_FINISH;
-	}
-STORE_STAGE:
-	musicLoadStage = nextStage;
+	// loading state of song (one byte)
+	arr[1]++;
+
 PARSE_FINISH:
-	return musicLoadStage == 5;
+	// state == 5 is finished.
+	// if false, function failed.
+	return (arr[1] == 5);
+}
+
+void MusicPreview_Request(int retail, const struct NativeTrackMetadata *track)
+{
+	if (!sdata->boolAudioEnabled) { return; }
+	int wanted = track != NULL ? MUSIC_PREVIEW_CUSTOM : retail;
+	const char *path = track != NULL && track->scaPath != NULL ? track->scaPath : "";
+	if (wanted == s_musicPreviewWanted && strcmp(path, s_musicPreviewWantedPath) == 0 && s_musicPreviewActive) { return; }
+	struct NativeTrackRegistry *registry = NULL;
+	if (track != NULL)
+	{
+		registry = NativeTrackRegistry_Create();
+		if (registry == NULL || !NativeTrackRegistry_Add(registry, track, NULL))
+		{
+			NativeTrackRegistry_Destroy(registry);
+			return;
+		}
+	}
+	NativeTrackRegistry_Destroy(s_musicPreviewWantedRegistry);
+	s_musicPreviewWantedRegistry = registry;
+	s_musicPreviewWanted = wanted;
+	snprintf(s_musicPreviewWantedPath, sizeof(s_musicPreviewWantedPath), "%s", path);
+	s_musicPreviewActive = 1;
+}
+
+void MusicPreview_Restore(void)
+{
+	if (!s_musicPreviewActive) { return; }
+	NativeTrackRegistry_Destroy(s_musicPreviewWantedRegistry);
+	s_musicPreviewWantedRegistry = NULL;
+	s_musicPreviewWanted = MUSIC_PREVIEW_MENU;
+	s_musicPreviewWantedPath[0] = '\0';
+}
+
+int MusicPreview_Busy(void)
+{
+	return s_musicPreviewActive;
+}
+
+void MusicPreview_Update(void)
+{
+	if (!s_musicPreviewActive) { return; }
+	if (s_musicPreviewLoading)
+	{
+		if (!Music_AsyncParseBanks()) { return; }
+		s_musicPreviewLoading = 0;
+		if (s_musicPreviewCurrent == s_musicPreviewWanted &&
+		    strcmp(s_musicPreviewCurrentPath, s_musicPreviewWantedPath) == 0)
+		{
+			Music_Adjust(CSEQ_SONG_LEVEL, 0, NULL, 0);
+			if (s_musicPreviewCurrent == MUSIC_PREVIEW_MENU)
+			{
+				s_musicPreviewActive = 0;
+				NativeTrackRegistry_Destroy(s_musicPreviewCurrentRegistry);
+				s_musicPreviewCurrentRegistry = NULL;
+			}
+		}
+	}
+	if (s_musicPreviewCurrent == s_musicPreviewWanted &&
+	    strcmp(s_musicPreviewCurrentPath, s_musicPreviewWantedPath) == 0)
+	{
+		if (s_musicPreviewCurrent == MUSIC_PREVIEW_MENU) { s_musicPreviewActive = 0; }
+		return;
+	}
+	Music_Stop();
+	CseqMusic_StopAll();
+	NativeTrackRegistry_Destroy(s_musicPreviewCurrentRegistry);
+	s_musicPreviewCurrentRegistry = s_musicPreviewWantedRegistry;
+	s_musicPreviewWantedRegistry = NULL;
+	s_musicPreviewCurrent = s_musicPreviewWanted;
+	snprintf(s_musicPreviewCurrentPath, sizeof(s_musicPreviewCurrentPath), "%s", s_musicPreviewWantedPath);
+	Music_LoadBanks();
+	s_musicPreviewLoading = 1;
 }
 
 void Music_SetDefaults(void)
 {
 	// no music playing
-	cseqBoolPlay = false;
-	cseqHighestIndex = -1;
-	cseqTempo = 0;
+	sdata->cseqBoolPlay = false;
+	sdata->cseqHighestIndex = -1;
+	sdata->cseqTempo = 0;
 	// NOTE(aalhendi): Retail leaves the return delay slot empty after these stores.
 	CTR_PSX_MEMORY_BARRIER();
 }
@@ -399,109 +563,121 @@ void Music_SetDefaults(void)
 // param_2 - deltaBPM
 // param_3 - 8008d068 for AdvHub
 // param_4 - songSetActiveBits
-void Music_Adjust(u32 songID, s32 newTempo, struct SongSet *set, u32 songSetActiveBits)
+void Music_Adjust(u32 songID, int newTempo, struct SongSet *set, u32 songSetActiveBits)
 {
-	u32 selectedSong;
-	// NOTE(aalhendi): Keep the raw input live until the final masked-ID comparison.
-	register u32 rawSong CTR_PSX_REGISTER("$16") = songID;
+	songID &= 0xffff;
 
-	// NOTE(aalhendi): The entry binding keeps the playing-state load before the stack frame.
-	if (cseqBoolPlay != 0)
+	// if cseq music can play
+	if (sdata->cseqBoolPlay != 0)
 	{
-		u32 currentSong = cseqHighestIndex;
-		if (currentSong != (u16)rawSong)
+		if (sdata->cseqHighestIndex == songID)
 		{
-			CseqMusic_Stop(cseqHighestIndex);
+			// if tempo has changed
+			if (sdata->cseqTempo != newTempo)
+			{
+				CseqMusic_ChangeTempo(sdata->cseqHighestIndex, newTempo);
+				sdata->cseqTempo = newTempo;
+			}
 		}
-		else if (cseqTempo != newTempo)
+		else
 		{
-			CseqMusic_ChangeTempo((u16)rawSong, newTempo);
-			cseqTempo = newTempo;
+			CseqMusic_Stop(sdata->cseqHighestIndex);
 		}
 	}
 
-	selectedSong = (u16)rawSong;
-	if (cseqHighestIndex != selectedSong)
+	// if new SongID
+	if (sdata->cseqHighestIndex != songID)
 	{
-		CseqMusic_Start(selectedSong, newTempo, set, songSetActiveBits, 1);
-		cseqBoolPlay = true;
-		cseqHighestIndex = selectedSong;
-		cseqTempo = newTempo;
+		//  (loopAtEnd)
+		CseqMusic_Start(songID, newTempo, set, songSetActiveBits, 1);
+
+		sdata->cseqBoolPlay = true;
+
+		// set active SongID and tempo
+		sdata->cseqHighestIndex = songID;
+		sdata->cseqTempo = newTempo;
 	}
 }
 
 // happens during "FINAL LAP!"
 void Music_LowerVolume(void)
 {
-	if (cseqBoolPlay != 0)
+	u32 setVolume;
+
+	if (sdata->cseqBoolPlay != 0)
 	{
-		// NOTE(aalhendi): Retail loads the song argument in each volume arm before their shared call.
-		if ((cseqHighestIndex - 1u) < 2u)
+		// 50% volume
+		setVolume = 150;
+
+		if ((u32)(sdata->cseqHighestIndex - 1) >= 2)
 		{
-			CseqMusic_ChangeVolume((u16)cseqHighestIndex, 150, 8);
+			// 25% volume
+			setVolume = 90;
 		}
-		else
-		{
-			CseqMusic_ChangeVolume((u16)cseqHighestIndex, 90, 8);
-		}
+
+		CseqMusic_ChangeVolume(sdata->cseqHighestIndex & 0xffff, setVolume, 8);
 	}
 }
 
 // after "FINAL LAP!" is done
 void Music_RaiseVolume(void)
 {
-	if (cseqBoolPlay != 0)
+	u32 setVolume;
+
+	if (sdata->cseqBoolPlay != 0)
 	{
-		if ((cseqHighestIndex - 1u) < 2u)
+		// 100% volume
+		setVolume = 255;
+
+		if ((u32)(sdata->cseqHighestIndex - 1) >= 2)
 		{
-			CseqMusic_ChangeVolume((u16)cseqHighestIndex, 255, 8);
+			// 75% volume
+			setVolume = 190;
 		}
-		else
-		{
-			CseqMusic_ChangeVolume((u16)cseqHighestIndex, 190, 8);
-		}
+
+		CseqMusic_ChangeVolume(sdata->cseqHighestIndex & 0xffff, setVolume, 8);
 	}
 }
 
 void Music_Restart(void)
 {
 	// if cseq music is playing
-	if (cseqBoolPlay != 0)
+	if (sdata->cseqBoolPlay != 0)
 	{
-		CseqMusic_Restart(cseqHighestIndex, 8);
+		CseqMusic_Restart(sdata->cseqHighestIndex, 8);
 	}
 }
 
 void Music_Stop(void)
 {
 	// quit if no music is playing
-	if (cseqBoolPlay == 0)
+	if (sdata->cseqBoolPlay == 0)
 	{
 		return;
 	}
 
-	CseqMusic_Stop(cseqHighestIndex & 0xffff);
+	CseqMusic_Stop(sdata->cseqHighestIndex & 0xffff);
 
-	cseqBoolPlay = 0;
-	cseqHighestIndex = -1;
+	sdata->cseqBoolPlay = 0;
+	sdata->cseqHighestIndex = -1;
 }
 
 void Music_Start(u32 songID)
 {
-	cseqBoolPlay = true;
+	sdata->cseqBoolPlay = true;
 
 	// set highest song index
-	cseqHighestIndex = songID & 0xffff;
+	sdata->cseqHighestIndex = songID & 0xffff;
 	// NOTE(aalhendi): Keep the final store before retail's empty return delay slot.
 	CTR_PSX_MEMORY_BARRIER();
 }
 
 void Music_End(void)
 {
-	cseqBoolPlay = false;
+	sdata->cseqBoolPlay = false;
 
 	// no songs are playing
-	cseqHighestIndex = -1;
+	sdata->cseqHighestIndex = -1;
 	// NOTE(aalhendi): Keep the final store before retail's empty return delay slot.
 	CTR_PSX_MEMORY_BARRIER();
 }
@@ -515,5 +691,5 @@ u32 Music_GetHighestSongPlayIndex(void)
 	// "could" be 2 from [2] (menu aku),
 	// but the game never sets it
 
-	return cseqHighestIndex;
+	return sdata->cseqHighestIndex;
 }

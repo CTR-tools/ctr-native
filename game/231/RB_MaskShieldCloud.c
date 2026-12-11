@@ -1,20 +1,16 @@
 #include <common.h>
 
-static s16 rb_maskPosition[24] CTR_PSX_MATCH_SECTION(".data.rb_maskPosition") = {
-    0, 0, -2, -4, -8, -12, -16, -19, -23, -27, -29, -31, -32, -31, -29, -27, -23, -19, -16, -12, -8, -4, -2, 0,
-};
-static s16 rb_shieldGrowScale[8][2] CTR_PSX_MATCH_SECTION(".data.rb_shieldGrowScale") = {
-    {977, 1835}, {1792, 2936}, {2205, 2095}, {2335, 1254}, {1884, 1612}, {1433, 1971}, {1612, 1881}, {1792, 1792},
-};
-static s16 rb_shieldPopScale[11][2] CTR_PSX_MATCH_SECTION(".data.rb_shieldPopScale") = {
-    {2150, 1612}, {2419, 1433}, {2508, 1344}, {2329, 1523}, {1792, 1792}, {1254, 2150}, {896, 2419}, {716, 2508}, {537, 2150}, {358, 1254}, {179, 537},
-};
-static s16 rb_shieldPulseScale[6][2] CTR_PSX_MATCH_SECTION(".data.rb_shieldPulseScale") = {
-    {1845, 1756}, {1899, 1720}, {1971, 1684}, {1899, 1720}, {1845, 1756}, {1792, 1792},
-};
+#define RB_SHIELD_POP_SCALE R231.shieldPopScale
+
+#define RB_MASK_POSITION R231.maskPosArr
+
+#define RB_SHIELD_GROW_SCALE R231.shieldGrowScale
+
+#define RB_SHIELD_PULSE_SCALE R231.shieldPulseScale
 
 void RB_MaskWeapon_FadeAway(struct Thread *t)
 {
+	const struct Driver *driver = t->parentThread->object;
 	struct MaskHeadScratch *mhs;
 	struct Instance *inst;
 	struct MaskHeadWeapon *mask;
@@ -32,16 +28,20 @@ void RB_MaskWeapon_FadeAway(struct Thread *t)
 	mhs->posOffset.y = height;
 	trig = MATH_Cos(mask->rot.y);
 	mhs->posOffset.z = CTR_MipsMulLo(height - ((mask->duration >> 5) * 4), trig) >> 12;
+	mhs->posOffset.x = (s16)VehPhysForce_ScaleValue(driver, mhs->posOffset.x);
+	mhs->posOffset.y = (s16)VehPhysForce_ScaleValue(driver, mhs->posOffset.y);
+	mhs->posOffset.z = (s16)VehPhysForce_ScaleValue(driver, mhs->posOffset.z);
 
 	// Move and shrink the head before aligning the beam.
 	LHMatrix_Parent(inst, ((struct Driver *)t->parentThread->object)->instSelf, &CTR_SCRATCHPAD_PTR(struct MaskHeadScratch, 0x108)->posOffset);
+	VehPhysForce_ScaleMatrix(driver, &inst->matrix);
 	mask->rot.y -= 0x100;
 	inst->scale.x -= 0x100;
 	inst->scale.y -= 0x100;
 	inst->scale.z -= 0x100;
 
 	mhs->posOffset.x = 0;
-	mhs->posOffset.y = height;
+	mhs->posOffset.y = (s16)VehPhysForce_ScaleValue(driver, height);
 	mhs->posOffset.z = 0;
 	LHMatrix_Parent(mask->maskBeamInst, ((struct Driver *)t->parentThread->object)->instSelf, &CTR_SCRATCHPAD_PTR(struct MaskHeadScratch, 0x108)->posOffset);
 
@@ -52,6 +52,7 @@ void RB_MaskWeapon_FadeAway(struct Thread *t)
 
 	m = &mask->maskBeamInst->matrix;
 	MatrixRotate(m, m, &CTR_SCRATCHPAD_PTR(struct MaskHeadScratch, 0x108)->m);
+	VehPhysForce_ScaleMatrix(driver, m);
 	// The beam shrinks after its rotation has been composed.
 	mask->maskBeamInst->scale.x -= 0x100;
 	mask->maskBeamInst->scale.y -= 0x100;
@@ -80,6 +81,7 @@ void RB_MaskWeapon_FadeAway(struct Thread *t)
 
 void RB_MaskWeapon_ThTick(struct Thread *maskTh)
 {
+	const struct Driver *driver = maskTh->parentThread->object;
 	struct MaskHeadScratch *mhs;
 	struct MaskHeadWeapon *mask;
 	struct Instance *maskInst;
@@ -131,8 +133,11 @@ void RB_MaskWeapon_ThTick(struct Thread *maskTh)
 	maskInst->depthBiasSecondary = driverInst->depthBiasSecondary;
 
 	mhs->posOffset.x = CTR_MipsMulLo(CTR_MipsSll(MATH_Sin(mask->rot.y), 6) >> 12, mask->scale) >> 12;
-	mhs->posOffset.y = rb_maskPosition[mask->maskBeamInst->animFrame] + 0x40;
+	mhs->posOffset.y = RB_MASK_POSITION[mask->maskBeamInst->animFrame] + 0x40;
 	mhs->posOffset.z = CTR_MipsMulLo(CTR_MipsSll(MATH_Cos(mask->rot.y), 6) >> 12, mask->scale) >> 12;
+	mhs->posOffset.x = (s16)VehPhysForce_ScaleValue(driver, mhs->posOffset.x);
+	mhs->posOffset.y = (s16)VehPhysForce_ScaleValue(driver, mhs->posOffset.y);
+	mhs->posOffset.z = (s16)VehPhysForce_ScaleValue(driver, mhs->posOffset.z);
 	mhs->rot.x = 0;
 	mhs->rot.y = mask->rot.y;
 	mhs->rot.z = 0;
@@ -152,8 +157,9 @@ void RB_MaskWeapon_ThTick(struct Thread *maskTh)
 	}
 
 	// NOTE(aalhendi): Resample beam state after the head transforms; it has no horizontal orbit offset.
+	VehPhysForce_ScaleMatrix(driver, &maskInst->matrix);
 	mhs->posOffset.x = 0;
-	mhs->posOffset.y = 0x40;
+	mhs->posOffset.y = (s16)VehPhysForce_ScaleValue(driver, 0x40);
 	mhs->posOffset.z = 0;
 	mhs->rot.x = 0;
 	mhs->rot.y = mask->rot.y;
@@ -174,6 +180,7 @@ void RB_MaskWeapon_ThTick(struct Thread *maskTh)
 		MatrixRotate(m, m, &mhs->m);
 	}
 
+	VehPhysForce_ScaleMatrix(driver, &mask->maskBeamInst->matrix);
 	if ((s32)mask->maskBeamInst->animFrame + 1 < INSTANCE_GetNumAnimFrames(mask->maskBeamInst, 0))
 	{
 		mask->maskBeamInst->animFrame++;
@@ -186,10 +193,13 @@ void RB_MaskWeapon_ThTick(struct Thread *maskTh)
 
 	if (mask->duration != 0)
 	{
-		mask->duration = (u16)mask->duration - (u16)GAME_TRACKER->elapsedTimeMS;
-		if (mask->duration < 0)
+		if (!Chaos_IsTimeStopped())
 		{
-			mask->duration = 0;
+			mask->duration = (u16)mask->duration - (u16)GAME_TRACKER->elapsedTimeMS;
+			if (mask->duration < 0)
+			{
+				mask->duration = 0;
+			}
 		}
 	}
 	else
@@ -233,18 +243,21 @@ void RB_ShieldDark_ThTick_Pop(struct Thread *t)
 	CTR_WriteU32AlignedLE(&sh->instColor->matrix.m[1][1], 0x1000);
 	CTR_WriteU32AlignedLE(&sh->instColor->matrix.m[2][0], 0);
 	sh->instColor->matrix.m[2][2] = 0x1000;
+	const struct Driver *driver = t->parentThread->object;
+	VehPhysForce_ScaleMatrix(driver, &instDark->matrix);
+	VehPhysForce_ScaleMatrix(driver, &sh->instColor->matrix);
 
 	if (sh->animFrame < 0xb)
 	{
 		// set scale
-		instDark->scale.x = rb_shieldPopScale[sh->animFrame][0];
-		instDark->scale.y = rb_shieldPopScale[sh->animFrame][1];
-		instDark->scale.z = rb_shieldPopScale[sh->animFrame][0];
+		instDark->scale.x = RB_SHIELD_POP_SCALE[sh->animFrame][0];
+		instDark->scale.y = RB_SHIELD_POP_SCALE[sh->animFrame][1];
+		instDark->scale.z = RB_SHIELD_POP_SCALE[sh->animFrame][0];
 
 		// set scale
-		sh->instColor->scale.x = rb_shieldPopScale[sh->animFrame][0];
-		sh->instColor->scale.y = rb_shieldPopScale[sh->animFrame][1];
-		sh->instColor->scale.z = rb_shieldPopScale[sh->animFrame][0];
+		sh->instColor->scale.x = RB_SHIELD_POP_SCALE[sh->animFrame][0];
+		sh->instColor->scale.y = RB_SHIELD_POP_SCALE[sh->animFrame][1];
+		sh->instColor->scale.z = RB_SHIELD_POP_SCALE[sh->animFrame][0];
 
 		// next frame
 		sh->animFrame += 1;
@@ -343,29 +356,33 @@ void RB_ShieldDark_ThTick_Grow(struct Thread *th)
 	CTR_WriteU32AlignedLE(&shield->instColor->matrix.m[2][0], 0);
 	shield->instColor->matrix.m[2][2] = 0x1000;
 	ConvertRotToMatrix(&shield->instHighlight->matrix, &shield->highlightRot);
+	const struct Driver *driver = th->parentThread->object;
+	VehPhysForce_ScaleMatrix(driver, &shieldInst->matrix);
+	VehPhysForce_ScaleMatrix(driver, &shield->instColor->matrix);
+	VehPhysForce_ScaleMatrix(driver, &shield->instHighlight->matrix);
 
 	// The highlight keeps its own scale during growth, then joins the shared pulse.
 	if (shield->animFrame < 8)
 	{
-		shieldInst->scale.x = rb_shieldGrowScale[shield->animFrame][0];
-		shieldInst->scale.y = rb_shieldGrowScale[shield->animFrame][1];
-		shieldInst->scale.z = rb_shieldGrowScale[shield->animFrame][0];
-		shield->instColor->scale.x = rb_shieldGrowScale[shield->animFrame][0];
-		shield->instColor->scale.y = rb_shieldGrowScale[shield->animFrame][1];
-		shield->instColor->scale.z = rb_shieldGrowScale[shield->animFrame][0];
+		shieldInst->scale.x = RB_SHIELD_GROW_SCALE[shield->animFrame][0];
+		shieldInst->scale.y = RB_SHIELD_GROW_SCALE[shield->animFrame][1];
+		shieldInst->scale.z = RB_SHIELD_GROW_SCALE[shield->animFrame][0];
+		shield->instColor->scale.x = RB_SHIELD_GROW_SCALE[shield->animFrame][0];
+		shield->instColor->scale.y = RB_SHIELD_GROW_SCALE[shield->animFrame][1];
+		shield->instColor->scale.z = RB_SHIELD_GROW_SCALE[shield->animFrame][0];
 		shield->animFrame++;
 	}
 	else
 	{
-		shieldInst->scale.x = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][0];
-		shieldInst->scale.y = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][1];
-		shieldInst->scale.z = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][0];
-		shield->instColor->scale.x = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][0];
-		shield->instColor->scale.y = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][1];
-		shield->instColor->scale.z = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][0];
-		shield->instHighlight->scale.x = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][0];
-		shield->instHighlight->scale.y = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][1];
-		shield->instHighlight->scale.z = rb_shieldPulseScale[(u32)GAME_TRACKER->timer % 6][0];
+		shieldInst->scale.x = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][0];
+		shieldInst->scale.y = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][1];
+		shieldInst->scale.z = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][0];
+		shield->instColor->scale.x = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][0];
+		shield->instColor->scale.y = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][1];
+		shield->instColor->scale.z = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][0];
+		shield->instHighlight->scale.x = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][0];
+		shield->instHighlight->scale.y = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][1];
+		shield->instHighlight->scale.z = RB_SHIELD_PULSE_SCALE[(u32)GAME_TRACKER->timer % 6][0];
 	}
 
 	if (!(shield->flags & SHIELD_FLAG_BLUE))
@@ -376,7 +393,10 @@ void RB_ShieldDark_ThTick_Grow(struct Thread *th)
 			PlaySound3D(0x58, shieldInst);
 			goto destroyShield;
 		}
-		shield->duration -= 32;
+		if (!Chaos_IsTimeStopped())
+		{
+			shield->duration -= 32;
+		}
 		if (shield->duration < 1920)
 		{
 			s16 alpha = ((60 - (shield->duration >> 5)) * 3072) / 60 + 0x400;
@@ -428,7 +448,7 @@ void RB_ShieldDark_ThTick_Grow(struct Thread *th)
 	}
 	if (!(player->actionsFlagSet & ACTION_BOT))
 	{
-		Voiceline_RequestPlay(13, g_characterIDs[player->driverID], 0x10);
+		Voiceline_RequestPlayOwned(13, GAME_CHARACTER_IDS[player->driverID], 0x10, player);
 	}
 
 	// Inherit the complete world transform before initializing the projectile's motion.
@@ -462,6 +482,7 @@ destroyShield:
 
 void RB_RainCloud_FadeAway(struct Thread *t)
 {
+	const struct Driver *driver = t->parentThread->object;
 	struct Instance *inst;
 	struct Instance *parentInst;
 	struct RainCloud *rcloud;
@@ -472,13 +493,16 @@ void RB_RainCloud_FadeAway(struct Thread *t)
 
 	// Follow the driver halfway, retaining the cloud's upward offset.
 	inst->matrix.t[0] = (s32)((u32)inst->matrix.t[0] + parentInst->matrix.t[0]) >> 1;
-	inst->matrix.t[1] = (s32)((u32)inst->matrix.t[1] + parentInst->matrix.t[1] + 0x80) >> 1;
+	inst->matrix.t[1] = (s32)((u32)inst->matrix.t[1] + parentInst->matrix.t[1] + VehPhysForce_ScaleValue(driver, 0x80)) >> 1;
 	inst->matrix.t[2] = (s32)((u32)inst->matrix.t[2] + parentInst->matrix.t[2]) >> 1;
 
-	inst->scale.x += -0x100;
-	inst->scale.y += -0x100;
-	inst->scale.z += -0x100;
-	rcloud->rainLocal->frameCount = CTR_MipsSubLo(rcloud->rainLocal->frameCount, 2);
+	inst->scale.x -= VehPhysForce_ScaleValue(driver, 0x100);
+	inst->scale.y -= VehPhysForce_ScaleValue(driver, 0x100);
+	inst->scale.z -= VehPhysForce_ScaleValue(driver, 0x100);
+	if (rcloud->rainLocal != NULL)
+	{
+		rcloud->rainLocal->frameCount = CTR_MipsSubLo(rcloud->rainLocal->frameCount, 2);
+	}
 
 	if (inst->scale.x < 0)
 	{
@@ -531,7 +555,10 @@ void RB_RainCloud_ThTick(struct Thread *t)
 	{
 		if (rcloud->timeMS != 0)
 		{
-			rcloud->timeMS = (u16)rcloud->timeMS - (u16)GAME_TRACKER->elapsedTimeMS;
+			if (!Chaos_IsTimeStopped())
+			{
+				rcloud->timeMS = (u16)rcloud->timeMS - (u16)GAME_TRACKER->elapsedTimeMS;
+			}
 			if (rcloud->timeMS < 0)
 			{
 				rcloud->timeMS = 0;
@@ -572,6 +599,10 @@ void RB_RainCloud_Init(struct Driver *d)
 	if (d->thCloud == NULL)
 	{
 		cloudInst = INSTANCE_BirthWithThread(STATIC_CLOUD, rb_nameCloud, SMALL, OTHER, RB_RainCloud_ThTick, sizeof(struct RainCloud), d->instSelf->thread);
+		if (cloudInst == NULL)
+		{
+			return;
+		}
 
 		cloudInst->thread->funcThDestroy = PROC_DestroyInstance;
 
@@ -579,7 +610,7 @@ void RB_RainCloud_Init(struct Driver *d)
 
 		// Follow the owner's position, with the cloud above the kart.
 		cloudInst->matrix.t[0] = d->instSelf->matrix.t[0];
-		cloudInst->matrix.t[1] = CTR_MipsAddLo(d->instSelf->matrix.t[1], 0x80);
+		cloudInst->matrix.t[1] = CTR_MipsAddLo(d->instSelf->matrix.t[1], VehPhysForce_ScaleValue(d, 0x80));
 		cloudInst->matrix.t[2] = d->instSelf->matrix.t[2];
 
 		cloudInst->alphaScale = 0x800;
@@ -604,7 +635,7 @@ void RB_RainCloud_Init(struct Driver *d)
 			rlocal->vel.z = 0;
 
 			rlocal->pos.x = d->instSelf->matrix.t[0];
-			rlocal->pos.y = (u16)d->instSelf->matrix.t[1] + 0x80;
+			rlocal->pos.y = (u16)d->instSelf->matrix.t[1] + VehPhysForce_ScaleValue(d, 0x80);
 			rlocal->pos.z = d->instSelf->matrix.t[2];
 		}
 

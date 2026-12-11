@@ -8,7 +8,7 @@ void RB_Teeth_LInB(struct Instance *inst)
 	if ((GAME_TRACKER->gameMode1 & RELIC_RACE) != 0)
 	{
 		inst->flags |= HIDE_MODEL;
-		doorAccessFlags |= 1;
+		GAME_DOOR_ACCESS_FLAGS |= 1;
 	}
 }
 
@@ -90,7 +90,7 @@ void RB_Teeth_ThTick(struct Thread *t)
 			inst->animFrame = 0;
 			teeth->direction = TEETH_DIRECTION_IDLE;
 			teeth->timeOpen = 0;
-			doorAccessFlags &= ~1u;
+			GAME_DOOR_ACCESS_FLAGS &= ~1u;
 		}
 	}
 	else
@@ -230,5 +230,5 @@ void RB_Teeth_OpenDoor(struct Instance *inst)
 	teeth = teethTh->object;
 	teeth->direction = TEETH_DIRECTION_OPENING;
 	// Collision access is enabled immediately; the opening animation follows.
-	doorAccessFlags |= 1;
+	GAME_DOOR_ACCESS_FLAGS |= 1;
 }

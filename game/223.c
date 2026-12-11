@@ -1,9 +1,13 @@
 #include <common.h>
+#include <character_icon.h>
+
+extern struct RectMenu menuArcadeRaceEnd;
 
 enum RelicRaceEndMenuConstants
 {
-	RR_RELIC_TIERS = 3,
 	RR_SAPPHIRE_RELIC_INDEX = 0,
+	RR_GOLD_RELIC_INDEX = 1,
+	RR_PLATINUM_RELIC_INDEX = 2,
 	RR_RACE_TIME_ONE_SECOND = 0x3c0,
 	RR_RACE_TIME_TEN_SECONDS = 0x2580,
 	RR_RACE_TIME_ONE_MINUTE = 0xe100,
@@ -34,7 +38,6 @@ enum RelicRaceEndMenuConstants
 	RR_PLATINUM_RELIC_COLOR = INST_COLOR_PLATINUM_RELIC,
 	RR_GOLD_RELIC_COLOR = INST_COLOR_GOLD_RELIC,
 	RR_RELIC_AWARD_SFX = 0x67,
-	RR_PERFECT_SFX = 0x65,
 	RR_COUNTDOWN_TICK_SFX = 99,
 	RR_CONFIRM_BUTTON_MASK = BTN_CROSS_one | BTN_CIRCLE,
 	RR_MENU_READY_FLAG = 1,
@@ -57,44 +60,59 @@ global_variable const char s_countdownStartFormat223[4] = "-10";
 global_variable const char s_countdownFormat223[4] = "-%d";
 global_variable Color s_highScoreIconColor223;
 
-#ifndef RR_RELIC_TIMES
-#define RR_RELIC_TIMES ((s32(*)[RR_RELIC_TIERS])RelicTime)
-#endif
+#define RR_RELIC            (sdata->ptrRelic)
+#define RR_TIMEBOX1         (sdata->ptrTimebox1)
+#define RR_RELIC_TIME_1MIN  (sdata->relicTime_1min)
+#define RR_RELIC_TIME_10SEC (sdata->relicTime_10sec)
+#define RR_RELIC_TIME_1SEC  (sdata->relicTime_1sec)
+#define RR_RELIC_TIME_10MS  (sdata->relicTime_10ms)
+#define RR_RELIC_TIME_1MS   (sdata->relicTime_1ms)
 
-#ifndef RR_DRAW_POLY_GT4
 #define RR_DRAW_POLY_GT4(icon, posX, posY, primMem, ot, color0, color1, color2, color3, transparency, scale) \
 	RECTMENU_DrawPolyGT4((icon), (s16)(posX), (s32)(posY), (primMem), (ot), (color0), (color1), (color2), (color3), (s8)(transparency), (s16)(scale))
 #define RR_DRAW_CLEAR_BOX CTR_Box_DrawClearBox
-#endif
 
-#if defined(CTR_NATIVE)
 // NOTE(aalhendi): Native uses the shared s16 declaration; retail preserves
 // overlay 223's wider caller-side x argument through its private ABI binding.
 #define RR_DRAW_LINE_WIDE_X DecalFont_DrawLine
-#endif
+
+// The tier time the team has to beat. Reading the shared accessor keeps the goal
+// shown on the results screen equal to the one the award was decided on.
+static s32 RR_TeamTargetTime(struct GameTracker *gGT, s32 tier)
+{
+	return GAMEPROG_RelicTargetTime(gGT->levelID, tier);
+}
 
 void RR_EndEvent_UnlockAward(void)
 {
-	s32 timeDeduct;
+	if ((GAME_TRACKER->gameMode1 & ADVENTURE_MODE) == 0)
+	{
+		return;
+	}
+	// One clock and one crate pool decide the pair's relic, so both the tier
+	// comparison and the all-crates bonus are read off the team, not off player one.
+	s32 tier;
+	s32 goldTarget;
+	s32 platinumTarget;
+
+	{
+		struct GameTracker *gGT = GAME_TRACKER;
+
+		tier = MainGameEnd_RelicTier(gGT, MainGameEnd_GradeDriver(gGT));
+		goldTarget = RR_TeamTargetTime(gGT, RR_GOLD_RELIC_INDEX);
+		platinumTarget = RR_TeamTargetTime(gGT, RR_PLATINUM_RELIC_INDEX);
+	}
 
 	{
 		struct GameTracker *gGT;
-		struct Driver *driver;
 		u32 *rewards;
 		s32 rewardBit;
 
 		gGT = GAME_TRACKER;
-		driver = gGT->drivers[0];
-		timeDeduct = 0;
 
-		if (driver->numTimeCrates == gGT->timeCratesInLEV)
+		if (tier >= RR_SAPPHIRE_RELIC_INDEX)
 		{
-			timeDeduct = RR_RACE_TIME_TEN_SECONDS;
-		}
-
-		if (driver->timeElapsedInRace - timeDeduct <= RR_RELIC_TIMES[gGT->levelID][RR_SAPPHIRE_RELIC_INDEX])
-		{
-			rewards = advProgress.rewards;
+			rewards = GAME_ADV_PROGRESS.rewards;
 			rewardBit = gGT->levelID + ADV_REWARD_FIRST_SAPPHIRE_RELIC;
 			if (!CHECK_ADV_BIT(rewards, rewardBit))
 			{
@@ -104,7 +122,7 @@ void RR_EndEvent_UnlockAward(void)
 
 				if (gGT->levelID == TURBO_TRACK)
 				{
-					gameSave.progress.unlocks[0] |= GAME_UNLOCK_TURBO_TRACK_MASK;
+					GAME_PROGRESS.unlocks[0] |= GAME_UNLOCK_TURBO_TRACK_MASK;
 				}
 			}
 		}
@@ -112,15 +130,13 @@ void RR_EndEvent_UnlockAward(void)
 
 	{
 		struct GameTracker *gGT;
-		struct Driver *driver;
 		u32 *rewards;
 		s32 rewardBit;
 
 		gGT = GAME_TRACKER;
-		driver = gGT->drivers[0];
-		if (driver->timeElapsedInRace - timeDeduct <= RR_RELIC_TIMES[gGT->levelID][1])
+		if (tier >= RR_GOLD_RELIC_INDEX)
 		{
-			rewards = advProgress.rewards;
+			rewards = GAME_ADV_PROGRESS.rewards;
 			rewardBit = gGT->levelID + ADV_REWARD_FIRST_GOLD_RELIC;
 			if (!CHECK_ADV_BIT(rewards, rewardBit))
 			{
@@ -128,26 +144,24 @@ void RR_EndEvent_UnlockAward(void)
 				gGT->podiumRewardID = STATIC_RELIC;
 				gGT->gameModeEnd |= NEW_RELIC;
 
-				relicTime_1min = RR_RELIC_TIMES[gGT->levelID][1] / RR_RACE_TIME_ONE_MINUTE;
-				relicTime_10sec = (RR_RELIC_TIMES[gGT->levelID][1] / RR_RACE_TIME_TEN_SECONDS) % 6;
-				relicTime_1sec = (RR_RELIC_TIMES[gGT->levelID][1] / RR_RACE_TIME_ONE_SECOND) % 10;
-				relicTime_10ms = (RR_RELIC_TIMES[gGT->levelID][1] / (RR_RACE_TIME_ONE_SECOND / 10)) % 10;
-				relicTime_1ms = ((RR_RELIC_TIMES[gGT->levelID][1] * 100) / RR_RACE_TIME_ONE_SECOND) % 10;
+				RR_RELIC_TIME_1MIN = goldTarget / RR_RACE_TIME_ONE_MINUTE;
+				RR_RELIC_TIME_10SEC = (goldTarget / RR_RACE_TIME_TEN_SECONDS) % 6;
+				RR_RELIC_TIME_1SEC = (goldTarget / RR_RACE_TIME_ONE_SECOND) % 10;
+				RR_RELIC_TIME_10MS = (goldTarget / (RR_RACE_TIME_ONE_SECOND / 10)) % 10;
+				RR_RELIC_TIME_1MS = ((goldTarget * 100) / RR_RACE_TIME_ONE_SECOND) % 10;
 			}
 		}
 	}
 
 	{
 		struct GameTracker *gGT;
-		struct Driver *driver;
 		u32 *rewards;
 		s32 rewardBit;
 
 		gGT = GAME_TRACKER;
-		driver = gGT->drivers[0];
-		if (driver->timeElapsedInRace - timeDeduct <= RR_RELIC_TIMES[gGT->levelID][2])
+		if (tier >= RR_PLATINUM_RELIC_INDEX)
 		{
-			rewards = advProgress.rewards;
+			rewards = GAME_ADV_PROGRESS.rewards;
 			rewardBit = gGT->levelID + ADV_REWARD_FIRST_PLATINUM_RELIC;
 			if (!CHECK_ADV_BIT(rewards, rewardBit))
 			{
@@ -155,11 +169,11 @@ void RR_EndEvent_UnlockAward(void)
 				gGT->podiumRewardID = STATIC_RELIC;
 				gGT->gameModeEnd |= NEW_RELIC;
 
-				relicTime_1min = RR_RELIC_TIMES[gGT->levelID][2] / RR_RACE_TIME_ONE_MINUTE;
-				relicTime_10sec = (RR_RELIC_TIMES[gGT->levelID][2] / RR_RACE_TIME_TEN_SECONDS) % 6;
-				relicTime_1sec = (RR_RELIC_TIMES[gGT->levelID][2] / RR_RACE_TIME_ONE_SECOND) % 10;
-				relicTime_10ms = (RR_RELIC_TIMES[gGT->levelID][2] / (RR_RACE_TIME_ONE_SECOND / 10)) % 10;
-				relicTime_1ms = ((RR_RELIC_TIMES[gGT->levelID][2] * 100) / RR_RACE_TIME_ONE_SECOND) % 10;
+				RR_RELIC_TIME_1MIN = platinumTarget / RR_RACE_TIME_ONE_MINUTE;
+				RR_RELIC_TIME_10SEC = (platinumTarget / RR_RACE_TIME_TEN_SECONDS) % 6;
+				RR_RELIC_TIME_1SEC = (platinumTarget / RR_RACE_TIME_ONE_SECOND) % 10;
+				RR_RELIC_TIME_10MS = (platinumTarget / (RR_RACE_TIME_ONE_SECOND / 10)) % 10;
+				RR_RELIC_TIME_1MS = ((platinumTarget * 100) / RR_RACE_TIME_ONE_SECOND) % 10;
 			}
 		}
 	}
@@ -204,7 +218,7 @@ void RR_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 		timeboxYBase = iconYBaseSource;
 		startYCopy = (s16)startY;
 		rowOffsetY = 0;
-		driver = GAME_TRACKER->drivers[0];
+		driver = MainGameEnd_GradeDriver(GAME_TRACKER);
 		timeboxXSource = (s16)(startX - 0x1f);
 		// NOTE(aalhendi): Removing this otherwise dead retail temporary changes
 		// GCC 2.8.1's register allocation.
@@ -213,14 +227,16 @@ void RR_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 		scoreModeCopy = scoreMode;
 
 		// 12 entries per track, 6 for Time Trial and 6 for Relic Race
-		scoreEntries = gameSave.progress.highScoreTracks[GAME_TRACKER->levelID].scoreEntry[scoreModeCopy];
+		struct HighScoreTrack *customTrack = GAMEPROG_CustomHighScoreTrack(GAME_TRACKER->levelID);
+		scoreEntries = customTrack != NULL ? customTrack->scoreEntry[scoreModeCopy] :
+		    GAME_PROGRESS.highScoreTracks[GAME_TRACKER->levelID].scoreEntry[scoreModeCopy];
 
 		// NOTE(aalhendi): Retail passes identical start and end points.
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), startX, startYCopy, startX, startYCopy, framesSinceRaceEnded, RR_LERP_FRAMES);
+		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), startX, startYCopy, startX, startYCopy, GAME_FRAMES_SINCE_RACE_ENDED, RR_LERP_FRAMES);
 
 		rowIndex = 0;
 		scoreEntryOffset = sizeof(struct HighScoreEntry);
-		DecalFont_DrawLine(lngStrings[LNG_BEST_TIMES], pos.x, pos.y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_BEST_TIMES], pos.x, pos.y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 
 		iconYBase = (s16)iconYBaseSource;
 		timeboxX = timeboxXSource;
@@ -261,7 +277,7 @@ void RR_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 		DecalFont_DrawLine(rankString, iconX + 0x20, currentY - 1, FONT_SMALL, WHITE);
 
 		// Draw Character Icon
-		RR_DRAW_POLY_GT4(GAME_TRACKER->ptrIcons[MetaDataCharacters[(s16)scoreEntry->characterID].iconID], iconX, iconYBase + (s16)rowOffsetYCopy,
+		RR_DRAW_POLY_GT4(LOAD_GetCharacterIcon(Character_FromHighScore(scoreEntry)), iconX, iconYBase + (s16)rowOffsetYCopy,
 		                 &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT,
 		                 // color of each corner
 		                 s_highScoreIconColor223, s_highScoreIconColor223, s_highScoreIconColor223, s_highScoreIconColor223, 1, RR_HIGH_SCORE_ICON_SCALE);
@@ -282,7 +298,7 @@ void RR_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 			box.h = 0x1a;
 
 			// Draw a rectangle to highlight your time on the "Best Times" list
-			RR_DRAW_CLEAR_BOX(&box, &menuRowHighlight_Normal, TRANS_50_DECAL, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
+			RR_DRAW_CLEAR_BOX(&box, &GAME_MENU_HIGHLIGHT, TRANS_50_DECAL, GAME_TRACKER->pushBuffer_UI.ptrOT, &GAME_TRACKER->backBuffer->primMem);
 		}
 	}
 
@@ -297,7 +313,7 @@ void RR_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 			timeColor = JUSTIFY_CENTER | WHITE;
 		}
 
-		DecalFont_DrawLine(lngStrings[LNG_BEST_LAP], startX, timeboxYBase + 0x84, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_BEST_LAP], startX, timeboxYBase + 0x84, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 
 		// make a string for best lap
 		timeString = RECTMENU_DrawTime(scoreEntries[0].time);
@@ -305,7 +321,7 @@ void RR_EndEvent_DrawHighScore(s16 startX, s32 startY, s16 scoreMode)
 	}
 	else
 	{
-		DecalFont_DrawLine(lngStrings[LNG_YOUR_TIME], startX, timeboxYBase + 0x84, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_YOUR_TIME], startX, timeboxYBase + 0x84, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 
 		// make a string for your current track time
 		timeString = RECTMENU_DrawTime(driver->timeElapsedInRace);
@@ -328,70 +344,72 @@ void RR_EndEvent_DrawMenu(void)
 {
 	RECT box;
 	SVec2 pos;
-	s32 rewardBit;
+	SVec2 promptPos;
 
 	register s16 textColor CTR_PSX_REGISTER("$19");
 	char crateCountText[16];
 	char countdownText[24];
 
-	struct Driver *driver = GAME_TRACKER->drivers[0];
+	// The screen reports the clock the relic was graded on and the crates the pair
+	// picked up between them, so a co-op result reads as one shared attempt.
+	struct Driver *driver = MainGameEnd_GradeDriver(GAME_TRACKER);
+	UI_RaceEnd_SetMenuLayout(&data.menuRetryExit, &promptPos);
 
 	// change color
 	textColor = (GAME_TRACKER->timer & 1) ? (JUSTIFY_CENTER | ORANGE) : (JUSTIFY_CENTER | WHITE);
 
-	rewardBit = GAME_TRACKER->levelID + ADV_REWARD_FIRST_PLATINUM_RELIC;
-
-	// check if platinum is unlocked, set platinum color
-	if (CHECK_ADV_BIT(advProgress.rewards, rewardBit))
+	// The relic instance is created with its sapphire color.
+	if ((GAME_TRACKER->gameMode1 & ADVENTURE_MODE) != 0)
 	{
-		ptrRelic->colorRGBA = RR_PLATINUM_RELIC_COLOR;
+		if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_PLATINUM_RELIC))
+		{
+			RR_RELIC->colorRGBA = RR_PLATINUM_RELIC_COLOR;
+		}
+		else if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_GOLD_RELIC))
+		{
+			RR_RELIC->colorRGBA = RR_GOLD_RELIC_COLOR;
+		}
 	}
 
-	// check if gold is unlocked, set gold color
-	else if (CHECK_ADV_BIT(advProgress.rewards, GAME_TRACKER->levelID + ADV_REWARD_FIRST_GOLD_RELIC))
 	{
-		ptrRelic->colorRGBA = RR_GOLD_RELIC_COLOR;
-	}
-
-	{
-		s32 elapsedFrames;
+		s32 framesSinceRaceEnded;
 		struct Instance *timebox1;
 
-		timebox1 = ptrTimebox1;
-		elapsedFrames = framesSinceRaceEnded;
+		timebox1 = RR_TIMEBOX1;
+		framesSinceRaceEnded = GAME_FRAMES_SINCE_RACE_ENDED;
 
 		timebox1->scale.z = RR_TIMEBOX_SCALE;
 		timebox1->scale.y = RR_TIMEBOX_SCALE;
 		timebox1->scale.x = RR_TIMEBOX_SCALE;
 
-		if (elapsedFrames < RR_RESULT_MAX_FRAMES)
+		if (framesSinceRaceEnded < RR_RESULT_MAX_FRAMES)
 		{
-			framesSinceRaceEnded = elapsedFrames + 1;
+			GAME_FRAMES_SINCE_RACE_ENDED = framesSinceRaceEnded + 1;
 		}
 	}
 
-	if (framesSinceRaceEnded >= RR_HIGH_SCORE_REVEAL_FRAME)
+	if (GAME_FRAMES_SINCE_RACE_ENDED >= RR_HIGH_SCORE_REVEAL_FRAME)
 	{
 		GAME_TRACKER->gameModeEnd |= DRAW_HIGH_SCORES;
 	}
 
 	// if race ended 59-80 frames ago and not all crates were collected
-	if (((u32)(framesSinceRaceEnded - RR_MISSED_CRATE_SKIP_BASE) < RR_MISSED_CRATE_SKIP_PERFECT_WINDOW) &&
-	    (GAME_TRACKER->drivers[0]->numTimeCrates != GAME_TRACKER->timeCratesInLEV))
+	if (((u32)(GAME_FRAMES_SINCE_RACE_ENDED - RR_MISSED_CRATE_SKIP_BASE) < RR_MISSED_CRATE_SKIP_PERFECT_WINDOW) &&
+	    !MainGameEnd_GotAllTimeCrates(GAME_TRACKER))
 	{
 		// advance timer to 140 frames, since we can skip the amount of time
 		// that would have been taken to draw "PERFECT" text
-		framesSinceRaceEnded = RR_PERFECT_SKIP_FRAME;
+		GAME_FRAMES_SINCE_RACE_ENDED = RR_PERFECT_SKIP_FRAME;
 	}
 
 	// if race ended 229-250 frames ago, no relic was won, and not all crates were collected
-	if (((u32)(framesSinceRaceEnded - RR_MISSED_CRATE_SKIP_BASE) < RR_MISSED_CRATE_SKIP_RELIC_WINDOW) && ((GAME_TRACKER->gameModeEnd & NEW_RELIC) == 0) &&
-	    (GAME_TRACKER->drivers[0]->numTimeCrates != GAME_TRACKER->timeCratesInLEV))
+	if (((u32)(GAME_FRAMES_SINCE_RACE_ENDED - RR_MISSED_CRATE_SKIP_BASE) < RR_MISSED_CRATE_SKIP_RELIC_WINDOW) &&
+	    ((GAME_TRACKER->gameModeEnd & NEW_RELIC) == 0) && !MainGameEnd_GotAllTimeCrates(GAME_TRACKER))
 	{
 		// advance timer to 370 frames, since we can skip the amount of time
 		// that would have been taken to draw the animation
 		// to deduct 10 seconds from the relic timer
-		framesSinceRaceEnded = RR_RELIC_SKIP_FRAME;
+		GAME_FRAMES_SINCE_RACE_ENDED = RR_RELIC_SKIP_FRAME;
 	}
 
 
@@ -400,7 +418,7 @@ void RR_EndEvent_DrawMenu(void)
 	{
 		s32 elapsedFrames;
 
-		elapsedFrames = framesSinceRaceEnded;
+		elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
 		if (elapsedFrames >= RR_FLYOUT_START_FRAME)
 		{
 			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x32, 0x100, -0x32, elapsedFrames - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
@@ -419,36 +437,36 @@ void RR_EndEvent_DrawMenu(void)
 	{
 		if ((GAME_TRACKER->gameModeEnd & NEW_RELIC) != 0)
 		{
-			if (framesSinceRaceEnded >= RR_FLYOUT_START_FRAME)
+			if (GAME_FRAMES_SINCE_RACE_ENDED >= RR_FLYOUT_START_FRAME)
 			{
 				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), (s16)UI_ConvertX_2(0x100, RR_SCREEN_DEPTH), (s16)UI_ConvertY_2(0xa2, RR_SCREEN_DEPTH),
 				                 (s16)UI_ConvertX_2(-0x64, RR_SCREEN_DEPTH), (s16)UI_ConvertY_2(0xa2, RR_SCREEN_DEPTH),
-				                 framesSinceRaceEnded - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
+				                 GAME_FRAMES_SINCE_RACE_ENDED - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
 			}
 			else
 			{
-				if (framesSinceRaceEnded < RR_RELIC_GROW_START_FRAME)
+				if (GAME_FRAMES_SINCE_RACE_ENDED < RR_RELIC_GROW_START_FRAME)
 				{
 					goto draw_relic_done;
 				}
 
 				// on exactly the 251st frame after race ends
-				if (framesSinceRaceEnded - 1 == RR_RELIC_AWARD_START_FRAME)
+				if (GAME_FRAMES_SINCE_RACE_ENDED - 1 == RR_RELIC_AWARD_START_FRAME)
 				{
 					// play sound of unlocking relic
 					OtherFX_Play(RR_RELIC_AWARD_SFX, 1);
 				}
 
-				if (ptrRelic->scale.x < RR_RELIC_FULL_SCALE)
+				if (RR_RELIC->scale.x < RR_RELIC_FULL_SCALE)
 				{
-					ptrRelic->scale.x += RR_RELIC_GROW_STEP;
-					ptrRelic->scale.y += RR_RELIC_GROW_STEP;
-					ptrRelic->scale.z += RR_RELIC_GROW_STEP;
+					RR_RELIC->scale.x += RR_RELIC_GROW_STEP;
+					RR_RELIC->scale.y += RR_RELIC_GROW_STEP;
+					RR_RELIC->scale.z += RR_RELIC_GROW_STEP;
 				}
 
 				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), (s16)UI_ConvertX_2(0x100, RR_SCREEN_DEPTH), (s16)UI_ConvertY_2(0xa2, RR_SCREEN_DEPTH),
 				                 (s16)UI_ConvertX_2(0x100, RR_SCREEN_DEPTH), (s16)UI_ConvertY_2(0xa2, RR_SCREEN_DEPTH),
-				                 framesSinceRaceEnded - RR_RELIC_AWARD_START_FRAME, RR_LERP_FRAMES);
+				                 GAME_FRAMES_SINCE_RACE_ENDED - RR_RELIC_AWARD_START_FRAME, RR_LERP_FRAMES);
 			}
 		}
 	}
@@ -458,10 +476,10 @@ draw_relic_done:
 	s32 elapsedFrames;
 	b16 beforeFlyout;
 
-	ptrRelic->matrix.t[0] = pos.x;
-	elapsedFrames = framesSinceRaceEnded;
+	RR_RELIC->matrix.t[0] = pos.x;
+	elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
 	beforeFlyout = elapsedFrames < RR_FLYOUT_START_FRAME;
-	ptrRelic->matrix.t[1] = pos.y;
+	RR_RELIC->matrix.t[1] = pos.y;
 
 	if (!beforeFlyout)
 	{
@@ -478,7 +496,7 @@ draw_relic_done:
 	{
 		s32 elapsedFrames;
 
-		elapsedFrames = framesSinceRaceEnded;
+		elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
 
 		if (elapsedFrames >= RR_FLYOUT_START_FRAME)
 		{
@@ -489,24 +507,24 @@ draw_relic_done:
 			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 200, 0x79, 200, 0x79, elapsedFrames, RR_LERP_FRAMES);
 		}
 
-		ptrTimebox1->matrix.t[0] = UI_ConvertX_2(pos.x, RR_SCREEN_DEPTH);
-		ptrTimebox1->matrix.t[1] = UI_ConvertY_2(pos.y, RR_SCREEN_DEPTH);
+		RR_TIMEBOX1->matrix.t[0] = UI_ConvertX_2(pos.x, RR_SCREEN_DEPTH);
+		RR_TIMEBOX1->matrix.t[1] = UI_ConvertY_2(pos.y, RR_SCREEN_DEPTH);
 
 		DecalFont_DrawLine((char *)&s_timeCrateXString223, pos.x + 0x14, pos.y - 10, 2, 0);
-		sprintf(crateCountText, s_crateCountFormat223, driver->numTimeCrates, CTR_PRINTF_PSX_LONG(GAME_TRACKER->timeCratesInLEV));
+		sprintf(crateCountText, s_crateCountFormat223, MainGameEnd_TimeCratesCollected(GAME_TRACKER), CTR_PRINTF_PSX_LONG(GAME_TRACKER->timeCratesInLEV));
 		DecalFont_DrawLine(crateCountText, pos.x + 0x21, pos.y - 0xe, 1, 0);
 	}
 
 
 	// if collected all time boxes in level
-	if (GAME_TRACKER->drivers[0]->numTimeCrates == GAME_TRACKER->timeCratesInLEV)
+	if (MainGameEnd_GotAllTimeCrates(GAME_TRACKER))
 	{
 		sprintf(countdownText, s_countdownStartFormat223);
 
 		{
 			s32 elapsedFrames;
 
-			elapsedFrames = framesSinceRaceEnded;
+			elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
 
 			if (elapsedFrames >= RR_PERFECT_FLYOUT_OFFSET + RR_PERFECT_START_FRAME)
 			{
@@ -519,20 +537,20 @@ draw_relic_done:
 			{
 				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x96, 0x8a, 0x100, 0x8a, elapsedFrames - RR_PERFECT_START_FRAME, RR_LERP_FRAMES);
 
-				if (framesSinceRaceEnded == RR_PERFECT_START_FRAME)
+				if (GAME_FRAMES_SINCE_RACE_ENDED == RR_PERFECT_START_FRAME)
 				{
-					OtherFX_Play(RR_PERFECT_SFX, 1);
+					OtherFX_Play(HOWL_SFX_SWISH, 1);
 				}
 
 			draw_perfect:
-				DecalFont_DrawLine(lngStrings[LNG_PERFECT], pos.x, pos.y, FONT_BIG, textColor);
+				DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PERFECT], pos.x, pos.y, FONT_BIG, textColor);
 			}
 		}
 
 		{
 			s32 elapsedFrames;
 
-			elapsedFrames = framesSinceRaceEnded;
+			elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
 
 			if (elapsedFrames >= RR_FLYOUT_FRAME_OFFSET)
 			{
@@ -559,14 +577,16 @@ draw_relic_done:
 					}
 					else if ((minusSeconds != 10) && (countdownDelta == (countdownDelta / RR_COUNTDOWN_STEP_FRAMES) * RR_COUNTDOWN_STEP_FRAMES))
 					{
-						GAME_TRACKER->drivers[0]->timeElapsedInRace -= RR_RACE_TIME_ONE_SECOND;
+						// The all-crates bonus is the team's, so the visible deduction
+						// comes off the clock the screen and high score entry report.
+						driver->timeElapsedInRace -= RR_RACE_TIME_ONE_SECOND;
 						OtherFX_Play(RR_COUNTDOWN_TICK_SFX, 1);
 					}
 
 					sprintf(countdownText, s_countdownFormat223, minusSeconds);
 				}
 
-				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x296, 0x2a, 0x199, 0x2a, framesSinceRaceEnded - RR_COUNTDOWN_START_FRAME, RR_LERP_FRAMES);
+				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x296, 0x2a, 0x199, 0x2a, GAME_FRAMES_SINCE_RACE_ENDED - RR_COUNTDOWN_START_FRAME, RR_LERP_FRAMES);
 			}
 
 			DecalFont_DrawLine(countdownText, pos.x, pos.y, FONT_BIG, textColor);
@@ -576,23 +596,24 @@ draw_relic_done:
 skip_countdown:
 
 	// Draw RELIC AWARDED
-	if (((GAME_TRACKER->gameModeEnd & (NEW_RELIC | NEW_HIGH_SCORE)) == NEW_RELIC) && (framesSinceRaceEnded >= RR_FLYOUT_FRAME_OFFSET))
+	if (((GAME_TRACKER->gameModeEnd & (NEW_RELIC | NEW_HIGH_SCORE)) == NEW_RELIC) && (GAME_FRAMES_SINCE_RACE_ENDED >= RR_FLYOUT_FRAME_OFFSET))
 	{
-		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x50, 0x296, 0x50, framesSinceRaceEnded - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
+		UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x50, 0x296, 0x50, GAME_FRAMES_SINCE_RACE_ENDED - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
 		goto draw_relic_awarded;
 	}
 	else
 	{
 		if (((GAME_TRACKER->gameModeEnd & (NEW_RELIC | NEW_HIGH_SCORE)) == (NEW_RELIC | NEW_HIGH_SCORE)) &&
-		    (framesSinceRaceEnded >= RR_HIGH_SCORE_BANNER_START_FRAME))
+		    (GAME_FRAMES_SINCE_RACE_ENDED >= RR_HIGH_SCORE_BANNER_START_FRAME))
 		{
-			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x50, 0x296, 0x50, framesSinceRaceEnded - RR_HIGH_SCORE_BANNER_START_FRAME, RR_LERP_FRAMES);
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x50, 0x296, 0x50, GAME_FRAMES_SINCE_RACE_ENDED - RR_HIGH_SCORE_BANNER_START_FRAME,
+			                 RR_LERP_FRAMES);
 			goto draw_relic_awarded;
 		}
 
-		if (((GAME_TRACKER->gameModeEnd & NEW_RELIC) != 0) && (framesSinceRaceEnded >= RR_RELIC_AWARD_START_FRAME))
+		if (((GAME_TRACKER->gameModeEnd & NEW_RELIC) != 0) && (GAME_FRAMES_SINCE_RACE_ENDED >= RR_RELIC_AWARD_START_FRAME))
 		{
-			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x96, 0x50, 0x100, 0x50, framesSinceRaceEnded - RR_RELIC_AWARD_START_FRAME, RR_LERP_FRAMES);
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x96, 0x50, 0x100, 0x50, GAME_FRAMES_SINCE_RACE_ENDED - RR_RELIC_AWARD_START_FRAME, RR_LERP_FRAMES);
 			goto draw_relic_awarded;
 		}
 	}
@@ -600,30 +621,31 @@ skip_countdown:
 	goto skip_relic_awarded;
 
 draw_relic_awarded:
-	DecalFont_DrawLine(lngStrings[LNG_RELIC_AWARDED], pos.x, pos.y, FONT_BIG, textColor);
+	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_RELIC_AWARDED], pos.x, pos.y, FONT_BIG, textColor);
 
 skip_relic_awarded:
 
 	// Draw NEW HIGH SCORE
 	if ((GAME_TRACKER->gameModeEnd & NEW_HIGH_SCORE) != 0)
 	{
-		if (framesSinceRaceEnded >= RR_FLYOUT_FRAME_OFFSET)
+		if (GAME_FRAMES_SINCE_RACE_ENDED >= RR_FLYOUT_FRAME_OFFSET)
 		{
-			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x50, 0x296, 0x50, framesSinceRaceEnded - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), 0x100, 0x50, 0x296, 0x50, GAME_FRAMES_SINCE_RACE_ENDED - RR_FLYOUT_FRAME_OFFSET, RR_LERP_FRAMES);
 		}
 		else
 		{
-			if (framesSinceRaceEnded < RR_HIGH_SCORE_BANNER_START_FRAME)
+			if (GAME_FRAMES_SINCE_RACE_ENDED < RR_HIGH_SCORE_BANNER_START_FRAME)
 			{
 				goto skip_new_high_score;
 			}
 
-			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x96, 0x50, 0x100, 0x50, framesSinceRaceEnded - RR_HIGH_SCORE_BANNER_START_FRAME, RR_LERP_FRAMES);
+			UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), -0x96, 0x50, 0x100, 0x50, GAME_FRAMES_SINCE_RACE_ENDED - RR_HIGH_SCORE_BANNER_START_FRAME,
+			                 RR_LERP_FRAMES);
 			goto draw_new_high_score;
 		}
 
 	draw_new_high_score:
-		DecalFont_DrawLine(lngStrings[LNG_NEW_HIGH_SCORE], pos.x, pos.y, FONT_BIG, textColor);
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_NEW_HIGH_SCORE], pos.x, pos.y, FONT_BIG, textColor);
 		// NOTE(aalhendi): Preserve retail's text-color register lifetime across
 		// the control-flow join below.
 		CTR_PSX_KEEP_VALUE(textColor);
@@ -635,7 +657,7 @@ skip_new_high_score:
 	{
 		s32 elapsedFrames;
 
-		elapsedFrames = framesSinceRaceEnded;
+		elapsedFrames = GAME_FRAMES_SINCE_RACE_ENDED;
 
 		pos.x = 0;
 		pos.y = 0xc;
@@ -659,23 +681,23 @@ skip_new_high_score:
 
 
 	if ( // If you have not pressed X to continue
-	    ((menuReadyToPass & RR_MENU_READY_FLAG) == 0) &&
+	    ((GAME_MENU_READY & RR_MENU_READY_FLAG) == 0) &&
 
-	    (framesSinceRaceEnded >= RR_HIGH_SCORE_REVEAL_FRAME) &&
+	    (GAME_FRAMES_SINCE_RACE_ENDED >= RR_HIGH_SCORE_REVEAL_FRAME) &&
 
 	    ((GAME_TRACKER->gameModeEnd & NEW_HIGH_SCORE) == 0))
 	{
 		RR_EndEvent_DrawHighScore(0x100, 10, RR_SCORE_MODE_RELIC_RACE);
 
-		DecalFont_DrawLine(lngStrings[LNG_PRESS_TO_CONTINUE], 0x100, 0xbe, FONT_BIG, JUSTIFY_CENTER | ORANGE);
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_PRESS_TO_CONTINUE], promptPos.x, promptPos.y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 
-		if ((AnyPlayerTap & RR_CONFIRM_BUTTON_MASK) != 0)
+		if ((GAME_ANY_PLAYER_TAP & RR_CONFIRM_BUTTON_MASK) != 0)
 		{
 			RECTMENU_ClearInput();
-			RECTMENU_Show(&menuRetryExit);
+			RECTMENU_Show((GAME_TRACKER->gameMode1 & ARCADE_MODE) != 0 ? &menuArcadeRaceEnd : &data.menuRetryExit);
 
 			// record that you have pressed X to continue
-			menuReadyToPass |= RR_MENU_READY_FLAG;
+			GAME_MENU_READY |= RR_MENU_READY_FLAG;
 		}
 	}
 }

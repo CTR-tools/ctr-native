@@ -133,28 +133,20 @@ static inline int FP_Mult(int x, int y)
 // undefined behavior; retail expressions remain visible to GCC 2.8.1 codegen.
 static inline s32 CTR_MipsSll(s32 value, u32 shift)
 {
-#if defined(CTR_NATIVE)
 	shift &= 0x1f;
-#endif
 
 	return (s32)((u32)value << shift);
 }
 
 static inline s32 CTR_MipsSra(s32 value, u32 shift)
 {
-#if defined(CTR_NATIVE)
 	shift &= 0x1f;
 	return (s32)(((u32)value >> shift) | ((value < 0) ? ~(0xffffffffu >> shift) : 0));
-#else
-	return value >> shift;
-#endif
 }
 
 static inline u32 CTR_MipsSrl(s32 value, u32 shift)
 {
-#if defined(CTR_NATIVE)
 	shift &= 0x1f;
-#endif
 
 	return (u32)value >> shift;
 }
@@ -168,14 +160,6 @@ static inline u32 CTR_MipsMulHiU(u32 lhs, u32 rhs)
 {
 	return (u32)(((u64)lhs * (u64)rhs) >> 32);
 }
-
-#ifdef CTR_NATIVE
-// NOTE(aalhendi): Pure signed high half; no emulated HI/LO state is changed.
-static inline s32 CTR_MipsMulHiS(s32 lhs, s32 rhs)
-{
-	return (s32)((u64)((s64)lhs * (s64)rhs) >> 32);
-}
-#endif
 
 static inline s32 CTR_MipsAddLo(s32 lhs, s32 rhs)
 {
@@ -192,15 +176,6 @@ static inline s32 CTR_MipsNegLo(s32 value)
 	return CTR_MipsSubLo(0, value);
 }
 
-// NOTE(aalhendi): Ordinary signed negation requires value != INT_MIN. The
-// PSX compiler primitive selects SUB without changing other C operators.
-#ifdef CTR_NATIVE
-static inline s32 CTR_NegateS32(s32 value)
-{
-	return -value;
-}
-#endif
-
 static inline u32 CTR_PackS16Pair(s32 lo, s32 hi)
 {
 	return (u32)(u16)lo | ((u32)(u16)hi << 16);
@@ -208,35 +183,27 @@ static inline u32 CTR_PackS16Pair(s32 lo, s32 hi)
 
 static inline s32 CTR_MipsDiv(s32 dividend, s32 divisor)
 {
-#if defined(CTR_NATIVE)
 	const s32 minS32 = (-2147483647 - 1);
 
 	if ((divisor == 0) || ((divisor == -1) && (dividend == minS32)))
 	{
 		CTR_TRAP();
 	}
-#endif
 
 	return dividend / divisor;
 }
 
 static inline u32 CTR_MipsDivU(u32 dividend, u32 divisor)
 {
-#if defined(CTR_NATIVE)
 	if (divisor == 0)
 	{
 		CTR_TRAP();
 	}
-#endif
 
 	return dividend / divisor;
 }
 
 // misc //
-
-#ifndef CTR_NATIVE
-int abs(int value);
-#endif
 
 int clamp(int n, int lo, int hi);
 int max(int a, int b);

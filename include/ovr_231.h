@@ -67,6 +67,7 @@ enum
 	TRACKER_FLAG_WARPBALL_HIT_DRIVER = 0x0040,
 	TRACKER_FLAG_WARPBALL_TURN_AROUND = 0x0100,
 	TRACKER_FLAG_WARPBALL_BACKTRACKING = 0x0200,
+	TRACKER_FLAG_WARPBALL_FIXED_TARGET = 0x0400,
 
 	TRACKER_FLAG_WARPBALL_PATH_MODE = TRACKER_FLAG_WARPBALL_TARGET_PATH | TRACKER_FLAG_WARPBALL_FALLBACK_PATH,
 	TRACKER_FLAG_WARPBALL_TARGET_REFRESH_BLOCKED = TRACKER_FLAG_WARPBALL_TARGET_PATH | TRACKER_FLAG_WARPBALL_BACKTRACKING,
@@ -785,10 +786,47 @@ extern char rb_nameBlowup[24];
 extern char rb_nameShockwave[28];
 extern char rb_nameBurstExplosion[28];
 
-extern struct LinkedList rb_minePoolTaken;
-extern struct LinkedList rb_minePoolFree;
-extern struct WeaponSlot231 rb_minePoolItems[50];
-extern struct BoundingBox plantBounds;
-extern struct BoundingBox fjBounds;
+struct OverlayRDATA_231
+{
+	// 0x800b2ae4
+	struct ParticleEmitter emSet_Missile[11];
+
+	// 0x800b2c70
+	u16 warpballParticleHeight[11];
+	u16 padding;
+
+	// 0x800b2c88
+	s16 warpballFadeScale[6][3];
+	s32 warpballFadeY[6];
+
+	// 0x800b2cc4
+	s16 maskPosArr[24];
+	s16 shieldGrowScale[8][2];
+	s16 shieldPopScale[11][2];
+	s16 shieldPulseScale[6][2];
+
+	// 0x800b2d58
+	struct ParticleEmitter emSet_PotionShatter[9];
+};
+
+struct OverlayDATA_231
+{
+	// 0x800b2e9c
+	struct LinkedList minePoolTaken;
+
+	// 0x800b2ea8
+	struct LinkedList minePoolFree;
+
+	// 0x800b2eb4
+	// NOTE(aalhendi): Retail reserves 50 slots but puts at most 40 on the free list.
+	struct WeaponSlot231 minePoolItem[50];
+
+	// Mutable hazard geometry shares the overlay reset/checkpoint lifetime.
+	struct BoundingBox plantBounds;
+	struct BoundingBox flameJetBounds;
+};
+
+extern struct OverlayRDATA_231 R231;
+extern struct OverlayDATA_231 D231;
 
 #endif

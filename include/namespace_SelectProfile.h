@@ -30,6 +30,12 @@ enum SelectProfileConstants
 	SELECT_PROFILE_UI_DEPTH = 0x100,
 	SELECT_PROFILE_UI_SCALE = 0x100,
 
+	// A profile row shows the racer avatars on the left and the text on the
+	// right. A co-op row adds a second avatar, and the pair shifts left when it
+	// would run into the text.
+	SELECT_PROFILE_ADV_ICON_X = 10,
+	SELECT_PROFILE_ADV_ICON_Y = 6,
+	SELECT_PROFILE_ADV_ICON_RACERS = 2,
 	SELECT_PROFILE_ADV_SAVE_BYTES = 0x1680,
 	SELECT_PROFILE_GHOST_SAVE_BYTES = 0x3e00,
 	SELECT_PROFILE_GHOST_SLOT_COUNT = 7,
@@ -50,20 +56,48 @@ struct SelectProfileLoadSaveObj
 	struct SelectProfileLoadSaveIcon *icons;
 };
 
-CTR_STATIC_ASSERT(sizeof(struct SelectProfileLoadSaveIcon) == 0xc);
-CTR_STATIC_ASSERT(sizeof(struct SelectProfileLoadSaveObj) == 0x8);
+struct SelectProfileRuntimeState
+{
+	// 0x00
+	s16 mode;
 
-extern s32 unk_8008d73C_relatedToRowHighlighted CTR_PSX_MATCH_SECTION(".bss");
-extern u16 typeTimer;
-extern s32 ptrLoadSaveObj;
-extern s16 selectProfileMode;
-extern s16 selectProfileActionActive;
-extern s16 selectProfileExitToPrevious;
-extern s16 selectProfileActionDone;
-extern s16 selectProfileOverwritePrompt;
-extern s16 selectProfileTimeoutPrompt;
-extern s16 selectProfileTimerSaveComplete;
-extern s16 selectProfileSubmitNameMode;
-extern struct SelectProfileLoadSaveIcon LoadSaveData[12];
+	// 0x02
+	s16 actionActive;
+
+	// 0x04
+	s16 exitToPrevious;
+
+	// 0x06
+	s16 actionDone;
+
+	// 0x08
+	s16 overwritePrompt;
+
+	// 0x0a
+	s16 timeoutPrompt;
+
+	// 0x0c
+	s16 timerSaveComplete;
+
+	// 0x0e
+	s16 submitNameMode;
+};
+
+CTR_STATIC_ASSERT(sizeof(struct SelectProfileLoadSaveIcon) == 0xc);
+// Retail's object is the thread and the icon pointer. It is born through
+// PROC_BirthWithObject on the SMALL pool, whose budget is THREAD_SMALL_STACK_SIZE
+// minus sizeof(struct Item); exceeding it makes the birth return null, which the
+// caller used to walk through.
+CTR_STATIC_ASSERT(sizeof(struct SelectProfileLoadSaveObj) == 0x8);
+CTR_STATIC_ASSERT(sizeof(struct SelectProfileLoadSaveObj) <= (THREAD_SMALL_STACK_SIZE - sizeof(struct Item)));
+CTR_STATIC_ASSERT(sizeof(struct SelectProfileRuntimeState) == 0x10);
+CTR_STATIC_ASSERT(OFFSETOF(struct SelectProfileRuntimeState, mode) == 0x00);
+CTR_STATIC_ASSERT(OFFSETOF(struct SelectProfileRuntimeState, actionActive) == 0x02);
+CTR_STATIC_ASSERT(OFFSETOF(struct SelectProfileRuntimeState, exitToPrevious) == 0x04);
+CTR_STATIC_ASSERT(OFFSETOF(struct SelectProfileRuntimeState, actionDone) == 0x06);
+CTR_STATIC_ASSERT(OFFSETOF(struct SelectProfileRuntimeState, overwritePrompt) == 0x08);
+CTR_STATIC_ASSERT(OFFSETOF(struct SelectProfileRuntimeState, timeoutPrompt) == 0x0a);
+CTR_STATIC_ASSERT(OFFSETOF(struct SelectProfileRuntimeState, timerSaveComplete) == 0x0c);
+CTR_STATIC_ASSERT(OFFSETOF(struct SelectProfileRuntimeState, submitNameMode) == 0x0e);
 
 #endif

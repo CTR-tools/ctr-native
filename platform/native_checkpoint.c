@@ -1,12 +1,14 @@
 #include "platform/native_checkpoint.h"
 
 #include <common.h>
+#include <custom-characters/character_resources.h>
 #include <macros.h>
 
 #include <platform.h>
 #include "ctr_scratchpad.h"
 #include "platform/native_memory.h"
 #include "platform/native_state.h"
+#include "platform/native_checkpoint_slots.h"
 
 #include <string.h>
 
@@ -16,19 +18,35 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            41u
-#define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  128u
-#define NATIVE_CHECKPOINT_POINTER_SLOT_CAP   65536u
+#define NATIVE_CHECKPOINT_VERSION            10u
+#define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  20u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
 #define NATIVE_CHECKPOINT_LNG_STRING_CAP     4096u
 
 enum NativeCheckpointRegionKind
 {
+	NATIVE_CHECKPOINT_REGION_RDATA = NATIVE_CHECKPOINT_FOURCC('R', 'D', 'A', 'T'), // resident rdata globals
+	NATIVE_CHECKPOINT_REGION_DATA = NATIVE_CHECKPOINT_FOURCC('D', 'A', 'T', 'A'),  // resident data globals
+	NATIVE_CHECKPOINT_REGION_SDATA = NATIVE_CHECKPOINT_FOURCC('S', 'D', 'A', 'T'), // resident sdata globals
+	NATIVE_CHECKPOINT_REGION_R230 = NATIVE_CHECKPOINT_FOURCC('R', '2', '3', '0'),  // main-menu overlay static data
+	NATIVE_CHECKPOINT_REGION_D230 = NATIVE_CHECKPOINT_FOURCC('D', '2', '3', '0'),  // main-menu overlay data
+	NATIVE_CHECKPOINT_REGION_V230 = NATIVE_CHECKPOINT_FOURCC('V', '2', '3', '0'),  // main-menu video BSS
+	NATIVE_CHECKPOINT_REGION_R231 = NATIVE_CHECKPOINT_FOURCC('R', '2', '3', '1'),  // race/battle overlay static data
+	NATIVE_CHECKPOINT_REGION_D231 = NATIVE_CHECKPOINT_FOURCC('D', '2', '3', '1'),  // race/battle overlay data
+	NATIVE_CHECKPOINT_REGION_R232 = NATIVE_CHECKPOINT_FOURCC('R', '2', '3', '2'),  // adventure overlay static data
+	NATIVE_CHECKPOINT_REGION_D232 = NATIVE_CHECKPOINT_FOURCC('D', '2', '3', '2'),  // adventure overlay data
+	NATIVE_CHECKPOINT_REGION_CSTN = NATIVE_CHECKPOINT_FOURCC('C', 'S', 'T', 'N'),  // cutscene thread names
+	NATIVE_CHECKPOINT_REGION_CSPN = NATIVE_CHECKPOINT_FOURCC('C', 'S', 'P', 'N'),  // podium names
+	NATIVE_CHECKPOINT_REGION_CSIN = NATIVE_CHECKPOINT_FOURCC('C', 'S', 'I', 'N'),  // intro names
+	NATIVE_CHECKPOINT_REGION_CSCN = NATIVE_CHECKPOINT_FOURCC('C', 'S', 'C', 'N'),  // credits names
+	NATIVE_CHECKPOINT_REGION_D233 = NATIVE_CHECKPOINT_FOURCC('D', '2', '3', '3'),  // cutscene overlay mutable data
+	NATIVE_CHECKPOINT_REGION_GAR3 = NATIVE_CHECKPOINT_FOURCC('G', 'A', 'R', '3'),  // garage runtime state
+	NATIVE_CHECKPOINT_REGION_CRD3 = NATIVE_CHECKPOINT_FOURCC('C', 'R', 'D', '3'),  // credits runtime state
 	NATIVE_CHECKPOINT_REGION_MPAK = NATIVE_CHECKPOINT_FOURCC('M', 'P', 'A', 'K'),  // mempack backing store
+	NATIVE_CHECKPOINT_REGION_CHAR = NATIVE_CHECKPOINT_FOURCC('C', 'H', 'A', 'R'),  // custom character arena
 	NATIVE_CHECKPOINT_REGION_SCRP = NATIVE_CHECKPOINT_FOURCC('S', 'C', 'R', 'P'),  // PS1 scratchpad RAM
 	NATIVE_CHECKPOINT_REGION_PMAP = NATIVE_CHECKPOINT_FOURCC('P', 'M', 'A', 'P'),  // native pointer-map relocation slots
 	NATIVE_CHECKPOINT_REGION_NATS = NATIVE_CHECKPOINT_FOURCC('N', 'A', 'T', 'S'),  // native subsystem state bundle
-	NATIVE_CHECKPOINT_REGION_GLOB = NATIVE_CHECKPOINT_FOURCC('G', 'L', 'O', 'B'),  // extracted standalone C globals
 };
 
 struct NativeCheckpointRegion
@@ -90,540 +108,7 @@ struct NativeCheckpointHeader
 	struct NativeCheckpointRegion regions[15];
 };
 
-struct NativeCheckpointGlobalSlot
-{
-	void *ptr;
-	u32 size;
-	u32 rangeKind;
-};
-
-// NOTE(aalhendi): Standalone C globals extracted out of monolithic sdata/data
-// aggregates are serialized sequentially into NATIVE_CHECKPOINT_REGION_GLOB.
-// Entries that can be pointed into also supply a FourCC rangeKind so pointer
-// relocation tracks them across ASLR runs.
-local_persist const struct NativeCheckpointGlobalSlot s_nativeCheckpointGlobals[] = {
-    {&boolGhostsDrawing, (u32)sizeof(boolGhostsDrawing), 0u},
-    {&boolGhostTooBigToSave, (u32)sizeof(boolGhostTooBigToSave), 0u},
-    {&ghostOverflowTextTimer, (u32)sizeof(ghostOverflowTextTimer), 0u},
-    {ptrGhostTape, (u32)sizeof(ptrGhostTape), 0u},
-    {&ptrGhostTapePlaying, (u32)sizeof(ptrGhostTapePlaying), 0u},
-    {&boolCanSaveGhost, (u32)sizeof(boolCanSaveGhost), 0u},
-    {&boolReplayHumanGhost, (u32)sizeof(boolReplayHumanGhost), 0u},
-    {&GhostRecording, (u32)sizeof(GhostRecording), 0u},
-    {&wumpaShineTheta, (u32)sizeof(wumpaShineTheta), 0u},
-    {&wumpaShineResult, (u32)sizeof(wumpaShineResult), 0u},
-    {wumpaShineColor1, (u32)sizeof(wumpaShineColor1), 0u},
-    {wumpaShineColor2, (u32)sizeof(wumpaShineColor2), 0u},
-    {&relicTime_1min, (u32)sizeof(relicTime_1min), 0u},
-    {&ptrRelic, (u32)sizeof(ptrRelic), 0u},
-    {&relicTime_1ms, (u32)sizeof(relicTime_1ms), 0u},
-    {&ptrHudCrystal, (u32)sizeof(ptrHudCrystal), 0u},
-    {&ptrMenuCrystal, (u32)sizeof(ptrMenuCrystal), 0u},
-    {&ptrHudT, (u32)sizeof(ptrHudT), 0u},
-    {&ptrHudR, (u32)sizeof(ptrHudR), 0u},
-    {&ptrHudC, (u32)sizeof(ptrHudC), 0u},
-    {&ptrToken, (u32)sizeof(ptrToken), 0u},
-    {&relicTime_10ms, (u32)sizeof(relicTime_10ms), 0u},
-    {&ptrTimebox1, (u32)sizeof(ptrTimebox1), 0u},
-    {&WrongWayDirection_bool, (u32)sizeof(WrongWayDirection_bool), 0u},
-    {&relicTime_10sec, (u32)sizeof(relicTime_10sec), 0u},
-    {&framesDrivingSameDirection, (u32)sizeof(framesDrivingSameDirection), 0u},
-    {&relicTime_1sec, (u32)sizeof(relicTime_1sec), 0u},
-    {lapMinuteUnits, (u32)sizeof(lapMinuteUnits), 0u},
-    {lapCentisecondTens, (u32)sizeof(lapCentisecondTens), 0u},
-    {lapCentisecondUnits, (u32)sizeof(lapCentisecondUnits), 0u},
-    {lapSecondTens, (u32)sizeof(lapSecondTens), 0u},
-    {lapSecondUnits, (u32)sizeof(lapSecondUnits), 0u},
-    {&rcntTotalUnits, (u32)sizeof(rcntTotalUnits), 0u},
-    {&boolHasLoadedOptions, (u32)sizeof(boolHasLoadedOptions), 0u},
-    {&boolSaveCupProgress, (u32)sizeof(boolSaveCupProgress), 0u},
-    {&stringIndexSaveCupProgress, (u32)sizeof(stringIndexSaveCupProgress), 0u},
-    {&framesRemainingInMenu, (u32)sizeof(framesRemainingInMenu), 0u},
-    {&menuRowHighlight_Green, (u32)sizeof(menuRowHighlight_Green), 0u},
-    {&menuRowHighlight_Normal, (u32)sizeof(menuRowHighlight_Normal), 0u},
-    {&AnyPlayerTap, (u32)sizeof(AnyPlayerTap), 0u},
-    {&activeSubMenu, (u32)sizeof(activeSubMenu), 0u},
-    {&AnyPlayerHold, (u32)sizeof(AnyPlayerHold), 0u},
-    {ghostStrTrackTime, (u32)sizeof(ghostStrTrackTime), 0u},
-    {buttonHeldPerPlayer, (u32)sizeof(buttonHeldPerPlayer), 0u},
-    {buttonTapPerPlayer, (u32)sizeof(buttonTapPerPlayer), 0u},
-    {&numAudioBanks, (u32)sizeof(numAudioBanks), 0u},
-    {&bankLoadStage, (u32)sizeof(bankLoadStage), 0u},
-    {&criticalSectionCount, (u32)sizeof(criticalSectionCount), 0u},
-    {&numBackup_ChannelStats, (u32)sizeof(numBackup_ChannelStats), 0u},
-    {&OptionSlider_BoolPlay, (u32)sizeof(OptionSlider_BoolPlay), 0u},
-    {&OptionSlider_Index, (u32)sizeof(OptionSlider_Index), 0u},
-    {&OptionSlider_soundID, (u32)sizeof(OptionSlider_soundID), 0u},
-    {&songLoadStage, (u32)sizeof(songLoadStage), 0u},
-    {&vol_FX, (u32)sizeof(vol_FX), 0u},
-    {&ptrCseqHeader, (u32)sizeof(ptrCseqHeader), 0u},
-    {&vol_Music, (u32)sizeof(vol_Music), 0u},
-    {&vol_Voice, (u32)sizeof(vol_Voice), 0u},
-    {&ptrHowlHeader, (u32)sizeof(ptrHowlHeader), 0u},
-    {&boolStereoEnabled, (u32)sizeof(boolStereoEnabled), 0u},
-    {&howl_metaEngineFX, (u32)sizeof(howl_metaEngineFX), 0u},
-    {&howl_metaOtherFX, (u32)sizeof(howl_metaOtherFX), 0u},
-    {&howl_spuAddrs, (u32)sizeof(howl_spuAddrs), 0u},
-    {&howl_bankOffsets, (u32)sizeof(howl_bankOffsets), 0u},
-    {&boolCanPlayVoicelines, (u32)sizeof(boolCanPlayVoicelines), 0u},
-    {&audioState, (u32)sizeof(audioState), 0u},
-    {&nTropyVoiceCount, (u32)sizeof(nTropyVoiceCount), 0u},
-    {&cseqBoolPlay, (u32)sizeof(cseqBoolPlay), 0u},
-    {&howlChainState, (u32)sizeof(howlChainState), 0u},
-    {howlBanks, (u32)sizeof(howlBanks), NATIVE_CHECKPOINT_FOURCC('H', 'B', 'N', 'K')},
-    {ChannelUpdateFlags, (u32)sizeof(ChannelUpdateFlags), 0u},
-    {channelAttrNew, (u32)sizeof(channelAttrNew), 0u},
-    {channelAttrCur, (u32)sizeof(channelAttrCur), 0u},
-    {channelStatsCurr, (u32)sizeof(channelStatsCurr), 0u},
-    {songSeq, (u32)sizeof(songSeq), NATIVE_CHECKPOINT_FOURCC('H', 'S', 'E', 'Q')},
-    {&channelTaken, (u32)sizeof(channelTaken), 0u},
-    {&channelFree, (u32)sizeof(channelFree), 0u},
-    {howlSongBuffer, (u32)sizeof(howlSongBuffer), NATIVE_CHECKPOINT_FOURCC('H', 'S', 'B', 'F')},
-    {songPool, (u32)sizeof(songPool), 0u},
-    {&KartHWL_CdFile, (u32)sizeof(KartHWL_CdFile), NATIVE_CHECKPOINT_FOURCC('H', 'C', 'D', 'F')},
-    {channelStatsPrev, (u32)sizeof(channelStatsPrev), NATIVE_CHECKPOINT_FOURCC('H', 'C', 'S', 'P')},
-    {voicelineBackup, (u32)sizeof(voicelineBackup), 0u},
-    {&Voiceline1, (u32)sizeof(Voiceline1), 0u},
-    {&Voiceline2, (u32)sizeof(Voiceline2), 0u},
-    {voicelinePool, (u32)sizeof(voicelinePool), NATIVE_CHECKPOINT_FOURCC('H', 'V', 'P', 'L')},
-    {timeSet1, (u32)sizeof(timeSet1), 0u},
-    {timeSet2, (u32)sizeof(timeSet2), 0u},
-    {&soundFadeInput0, (u32)sizeof(soundFadeInput0), 0u},
-    {&soundFadeInput1, (u32)sizeof(soundFadeInput1), 0u},
-    {garageSoundPool, (u32)sizeof(garageSoundPool), 0u},
-    {&unk_8008d73C_relatedToRowHighlighted, (u32)sizeof(unk_8008d73C_relatedToRowHighlighted), 0u},
-    {&HwCARD_EvSpIOE, (u32)sizeof(HwCARD_EvSpIOE), 0u},
-    {&SwCARD_EvSpIOE, (u32)sizeof(SwCARD_EvSpIOE), 0u},
-    {&typeTimer, (u32)sizeof(typeTimer), 0u},
-    {&ptrLoadSaveObj, (u32)sizeof(ptrLoadSaveObj), 0u},
-    {&selectProfileMode, (u32)sizeof(selectProfileMode), 0u},
-    {&selectProfileActionActive, (u32)sizeof(selectProfileActionActive), 0u},
-    {&selectProfileExitToPrevious, (u32)sizeof(selectProfileExitToPrevious), 0u},
-    {&selectProfileActionDone, (u32)sizeof(selectProfileActionDone), 0u},
-    {&selectProfileOverwritePrompt, (u32)sizeof(selectProfileOverwritePrompt), 0u},
-    {&selectProfileTimeoutPrompt, (u32)sizeof(selectProfileTimeoutPrompt), 0u},
-    {&selectProfileTimerSaveComplete, (u32)sizeof(selectProfileTimerSaveComplete), 0u},
-    {&selectProfileSubmitNameMode, (u32)sizeof(selectProfileSubmitNameMode), 0u},
-    {&ptrDesiredMenu, (u32)sizeof(ptrDesiredMenu), 0u},
-    {&unk_memcardRelated_8008d928, (u32)sizeof(unk_memcardRelated_8008d928), 0u},
-    {&boolMemcardDataOutdated, (u32)sizeof(boolMemcardDataOutdated), 0u},
-    {&unk8008d95c, (u32)sizeof(unk8008d95c), 0u},
-    {&unk8008d964, (u32)sizeof(unk8008d964), 0u},
-    {&boolAdvProfilesChecked, (u32)sizeof(boolAdvProfilesChecked), 0u},
-    {&advProfileIndex, (u32)sizeof(advProfileIndex), 0u},
-    {&memcardAction, (u32)sizeof(memcardAction), 0u},
-    {&boolError, (u32)sizeof(boolError), 0u},
-    {s_memcardFileCurr, (u32)sizeof(s_memcardFileCurr), 0u},
-    {mempack, (u32)sizeof(mempack), NATIVE_CHECKPOINT_FOURCC('M', 'P', 'K', 'P')},
-    {ghostFileNameFinal, (u32)sizeof(ghostFileNameFinal), NATIVE_CHECKPOINT_FOURCC('G', 'F', 'N', 'M')},
-    {LoadSaveData, (u32)sizeof(LoadSaveData), NATIVE_CHECKPOINT_FOURCC('L', 'S', 'I', 'C')},
-    {&advRng, (u32)sizeof(advRng), 0u},
-    {&lastPathIndex, (u32)sizeof(lastPathIndex), 0u},
-    {&bestHumanRank, (u32)sizeof(bestHumanRank), 0u},
-    {&difficultyParamsHi, (u32)sizeof(difficultyParamsHi), 0u},
-    {&difficultyParamsLo, (u32)sizeof(difficultyParamsLo), 0u},
-    {accelerateOrder, (u32)sizeof(accelerateOrder), 0u},
-    {&nav_ptrFirstPoint, (u32)sizeof(nav_ptrFirstPoint), 0u},
-    {&nav_ptrLastPoint, (u32)sizeof(nav_ptrLastPoint), 0u},
-    {&bestRobotRank, (u32)sizeof(bestRobotRank), 0u},
-    {&nav_NumPointsOnPath, (u32)sizeof(nav_NumPointsOnPath), 0u},
-    {&aiCollisionDelayFrameCount, (u32)sizeof(aiCollisionDelayFrameCount), 0u},
-    {kartSpawnOrderArray, (u32)sizeof(kartSpawnOrderArray), 0u},
-    {&doorAccessFlags, (u32)sizeof(doorAccessFlags), 0u},
-    {&PLYROBJECTLIST, (u32)sizeof(PLYROBJECTLIST), 0u},
-    {arcadeDiff, (u32)sizeof(arcadeDiff), NATIVE_CHECKPOINT_FOURCC('A', 'D', 'I', 'F')},
-    {cupDiff, (u32)sizeof(cupDiff), NATIVE_CHECKPOINT_FOURCC('C', 'D', 'I', 'F')},
-    {&blank_NavPath, (u32)sizeof(blank_NavPath), NATIVE_CHECKPOINT_FOURCC('B', 'N', 'V', 'H')},
-    {NavPath_ptrNavFrameArray, (u32)sizeof(NavPath_ptrNavFrameArray), 0u},
-    {NavPath_ptrHeader, (u32)sizeof(NavPath_ptrHeader), 0u},
-    {navBotList, (u32)sizeof(navBotList), 0u},
-    {&scratchpadStruct, (u32)sizeof(scratchpadStruct), 0u},
-    {&pushBuffer_DecalMP, (u32)sizeof(pushBuffer_DecalMP), NATIVE_CHECKPOINT_FOURCC('P', 'B', 'M', 'P')},
-    {&discMode, (u32)sizeof(discMode), 0u},
-    {&boolUseDisc, (u32)sizeof(boolUseDisc), 0u},
-    {&bool_XnfLoaded, (u32)sizeof(bool_XnfLoaded), 0u},
-    {&XA_boolFinished, (u32)sizeof(XA_boolFinished), 0u},
-    {&XA_MaxSampleIndex, (u32)sizeof(XA_MaxSampleIndex), 0u},
-    {&XA_MaxSampleNumSaved, (u32)sizeof(XA_MaxSampleNumSaved), 0u},
-    {&irqAddr, (u32)sizeof(irqAddr), 0u},
-    {&XA_VolumeDeduct, (u32)sizeof(XA_VolumeDeduct), 0u},
-    {&ptrArray_numSongs, (u32)sizeof(ptrArray_numSongs), 0u},
-    {&ptrArray_firstSongIndex, (u32)sizeof(ptrArray_firstSongIndex), 0u},
-    {&XA_CurrPos, (u32)sizeof(XA_CurrPos), 0u},
-    {&countPass_CdTransferCallback, (u32)sizeof(countPass_CdTransferCallback), 0u},
-    {&xa_numTypes, (u32)sizeof(xa_numTypes), 0u},
-    {&XA_Playing_Index, (u32)sizeof(XA_Playing_Index), 0u},
-    {&XA_Playing_Category, (u32)sizeof(XA_Playing_Category), 0u},
-    {&ptrArray_XaSize, (u32)sizeof(ptrArray_XaSize), 0u},
-    {&XA_PauseFrame, (u32)sizeof(XA_PauseFrame), 0u},
-    {&XA_StartPos, (u32)sizeof(XA_StartPos), 0u},
-    {&XA_MaxSampleValInArr, (u32)sizeof(XA_MaxSampleValInArr), 0u},
-    {&XA_CurrOffset, (u32)sizeof(XA_CurrOffset), 0u},
-    {&ptrArray_NumXAs, (u32)sizeof(ptrArray_NumXAs), 0u},
-    {&unused_8008d700, (u32)sizeof(unused_8008d700), 0u},
-    {&countPass_CdReadyCallback, (u32)sizeof(countPass_CdReadyCallback), 0u},
-    {&XA_State, (u32)sizeof(XA_State), 0u},
-    {&XA_VolumeBitshift, (u32)sizeof(XA_VolumeBitshift), 0u},
-    {&XA_EndPos, (u32)sizeof(XA_EndPos), 0u},
-    {&XA_MaxSampleVal, (u32)sizeof(XA_MaxSampleVal), 0u},
-    {&ptrArray_XaCdPos, (u32)sizeof(ptrArray_XaCdPos), 0u},
-    {&ptrArray_firstXaIndex, (u32)sizeof(ptrArray_firstXaIndex), 0u},
-    {&countFail_CdSyncCallback, (u32)sizeof(countFail_CdSyncCallback), 0u},
-    {&countFail_CdReadyCallback, (u32)sizeof(countFail_CdReadyCallback), 0u},
-    {SpuDecodedBuf, (u32)sizeof(SpuDecodedBuf), 0u},
-    {unused400, (u32)sizeof(unused400), 0u},
-    {cdlFile_CdReady, (u32)sizeof(cdlFile_CdReady), 0u},
-    {XA_MaxSampleValArr, (u32)sizeof(XA_MaxSampleValArr), 0u},
-    {&voicelineCooldown, (u32)sizeof(voicelineCooldown), 0u},
-    {&desiredXA_RaceIntroIndex, (u32)sizeof(desiredXA_RaceIntroIndex), 0u},
-    {&desiredXA_FinalLapIndex, (u32)sizeof(desiredXA_FinalLapIndex), 0u},
-    {&desiredXA_RaceEndIndex, (u32)sizeof(desiredXA_RaceEndIndex), 0u},
-    {&boolNeedXASeek, (u32)sizeof(boolNeedXASeek), 0u},
-    {&bankCount, (u32)sizeof(bankCount), 0u},
-    {&bankPodiumStage, (u32)sizeof(bankPodiumStage), 0u},
-    {&bankLoad54, (u32)sizeof(bankLoad54), 0u},
-    {&cseqHighestIndex, (u32)sizeof(cseqHighestIndex), 0u},
-    {&cseqTempo, (u32)sizeof(cseqTempo), 0u},
-    {engineAudioDefaults, (u32)sizeof(engineAudioDefaults), 0u},
-    {engineDistanceDefaults, (u32)sizeof(engineDistanceDefaults), 0u},
-    {enginePanDefaults, (u32)sizeof(enginePanDefaults), 0u},
-    {&levelAudioInvalidSpawn, (u32)sizeof(levelAudioInvalidSpawn), 0u},
-    {&musicLoadInProgress, (u32)sizeof(musicLoadInProgress), 0u},
-    {&musicLoadStage, (u32)sizeof(musicLoadStage), 0u},
-    {&lastFeedbackFrame, (u32)sizeof(lastFeedbackFrame), 0u},
-    {&ptrActiveHighScoreEntry, (u32)sizeof(ptrActiveHighScoreEntry), 0u},
-    {&lngFile, (u32)sizeof(lngFile), 0u},
-    {&instMaskHints3D, (u32)sizeof(instMaskHints3D), 0u},
-    {&ptrBigfile1, (u32)sizeof(ptrBigfile1), 0u},
-    {&AkuAkuHintState, (u32)sizeof(AkuAkuHintState), 0u},
-    {&lngStrings, (u32)sizeof(lngStrings), 0u},
-    {&videoSTR_src_vramRect, (u32)sizeof(videoSTR_src_vramRect), 0u},
-    {&boolDraw3D_AdvMask, (u32)sizeof(boolDraw3D_AdvMask), 0u},
-    {&errorMessagePosIndex, (u32)sizeof(errorMessagePosIndex), 0u},
-    {&videoSTR_dst_vramX, (u32)sizeof(videoSTR_dst_vramX), 0u},
-    {&videoSTR_dst_vramY, (u32)sizeof(videoSTR_dst_vramY), 0u},
-    {&boolSoundPaused, (u32)sizeof(boolSoundPaused), 0u},
-    {&ptrActiveMenu, (u32)sizeof(ptrActiveMenu), 0u},
-    {&advCharSelectIndex_curr, (u32)sizeof(advCharSelectIndex_curr), 0u},
-    {&advCharSelectIndex_prev, (u32)sizeof(advCharSelectIndex_prev), 0u},
-    {&uselessLapRowCopy, (u32)sizeof(uselessLapRowCopy), 0u},
-    {&trackSelBackup, (u32)sizeof(trackSelBackup), 0u},
-    {&characterSelectFlags, (u32)sizeof(characterSelectFlags), 0u},
-    {teamOfEachPlayer, (u32)sizeof(teamOfEachPlayer), 0u},
-    {&mainMenuState, (u32)sizeof(mainMenuState), 0u},
-    {&demoModeIndex, (u32)sizeof(demoModeIndex), 0u},
-    {&flags_timeTrialEndOfRace, (u32)sizeof(flags_timeTrialEndOfRace), 0u},
-    {&blank_debug_DispEnv, (u32)sizeof(blank_debug_DispEnv), 0u},
-    {battleSettings, (u32)sizeof(battleSettings), 0u},
-    {characterIDs_backup, (u32)sizeof(characterIDs_backup), 0u},
-    {&memcardFileSize, (u32)sizeof(memcardFileSize), 0u},
-    {&memoryCard_SizeRemaining, (u32)sizeof(memoryCard_SizeRemaining), 0u},
-    {&crc16_checkpoint_byteIndex, (u32)sizeof(crc16_checkpoint_byteIndex), 0u},
-    {&HwCARD_EvSpERROR, (u32)sizeof(HwCARD_EvSpERROR), 0u},
-    {&memcardSlot, (u32)sizeof(memcardSlot), 0u},
-    {&HwCARD_EvSpNEW, (u32)sizeof(HwCARD_EvSpNEW), 0u},
-    {&SwCARD_EvSpNEW, (u32)sizeof(SwCARD_EvSpNEW), 0u},
-    {&SwCARD_EvSpERROR, (u32)sizeof(SwCARD_EvSpERROR), 0u},
-    {&memcardStatusFlags, (u32)sizeof(memcardStatusFlags), 0u},
-    {&crc16_checkpoint_status, (u32)sizeof(crc16_checkpoint_status), 0u},
-    {&memcardIconSize, (u32)sizeof(memcardIconSize), 0u},
-    {&HwCARD_EvSpTIMOUT, (u32)sizeof(HwCARD_EvSpTIMOUT), 0u},
-    {&SwCARD_EvSpTIMOUT, (u32)sizeof(SwCARD_EvSpTIMOUT), 0u},
-    {&frameCounter, (u32)sizeof(frameCounter), 0u},
-    {&gameSave, (u32)sizeof(gameSave), NATIVE_CHECKPOINT_FOURCC('G', 'S', 'A', 'V')},
-    {&advProgress, (u32)sizeof(advProgress), 0u},
-    {&matrixTableBaked, (u32)sizeof(matrixTableBaked), 0u},
-    {&boolIsMaskThreadAlive, (u32)sizeof(boolIsMaskThreadAlive), 0u},
-    {&boolOpenTokenRelicMenu, (u32)sizeof(boolOpenTokenRelicMenu), 0u},
-    {&ptrPushBufferUI, (u32)sizeof(ptrPushBufferUI), 0u},
-    {&ptrFruitDisp, (u32)sizeof(ptrFruitDisp), 0u},
-    {&menuReadyToPass, (u32)sizeof(menuReadyToPass), 0u},
-    {raceClockStr, 8u, 0u},
-    {s_Ln, 4u, 0u},
-    {s_printDividing, 4u, 0u},
-    {s_spacebar, 4u, 0u},
-    {&framesSinceRaceEnded, (u32)sizeof(framesSinceRaceEnded), 0u},
-    {&Battle_EndOfRace, (u32)sizeof(Battle_EndOfRace), 0u},
-    {&numIconsEOR, (u32)sizeof(numIconsEOR), 0u},
-    {&PtrMempack, (u32)sizeof(PtrMempack), 0u},
-    {&randomNumber, (u32)sizeof(randomNumber), 0u},
-    {&bossPathRequestTimer, (u32)sizeof(bossPathRequestTimer), 0u},
-    {&bossPathRequestPhase, (u32)sizeof(bossPathRequestPhase), 0u},
-    {&bossJuiceCounter, (u32)sizeof(bossJuiceCounter), 0u},
-    {&battleSetupExpandMenu, (u32)sizeof(battleSetupExpandMenu), 0u},
-    {&battleSetupRowHighlighted, (u32)sizeof(battleSetupRowHighlighted), 0u},
-    {&battleSetupWeaponHighlighted, (u32)sizeof(battleSetupWeaponHighlighted), 0u},
-    {&RaceFlag_AnimationType, (u32)sizeof(RaceFlag_AnimationType), 0u},
-    {&RaceFlag_Position, (u32)sizeof(RaceFlag_Position), 0u},
-    {&RaceFlag_TransitionSpeed, (u32)sizeof(RaceFlag_TransitionSpeed), 0u},
-    {&RaceFlag_CanDraw, (u32)sizeof(RaceFlag_CanDraw), 0u},
-    {&RaceFlag_DrawInitialized, (u32)sizeof(RaceFlag_DrawInitialized), 0u},
-    {&RaceFlag_DrawOrder, (u32)sizeof(RaceFlag_DrawOrder), 0u},
-    {&RaceFlag_LoadingTextAnimFrame, (u32)sizeof(RaceFlag_LoadingTextAnimFrame), 0u},
-    {&RaceFlag_Transition, (u32)sizeof(RaceFlag_Transition), 0u},
-    {&RaceFlag_ElapsedTime, (u32)sizeof(RaceFlag_ElapsedTime), 0u},
-    {&RaceFlag_CopyLoadStage, (u32)sizeof(RaceFlag_CopyLoadStage), 0u},
-    {&ptrToMemcardBuffer1, (u32)sizeof(ptrToMemcardBuffer1), 0u},
-    {&ptrToMemcardBuffer2, (u32)sizeof(ptrToMemcardBuffer2), 0u},
-    {&mcStart, (u32)sizeof(mcStart), 0u},
-    {&mcScreenText, (u32)sizeof(mcScreenText), 0u},
-    {memcardBytes, (u32)sizeof(memcardBytes), NATIVE_CHECKPOINT_FOURCC('M', 'C', 'B', 'F')},
-    {finalLapTextTimer, (u32)sizeof(finalLapTextTimer), 0u},
-    {&TurboDisplayPos_Only1P, (u32)sizeof(TurboDisplayPos_Only1P), 0u},
-    {&numPlayersFinishedRace, (u32)sizeof(numPlayersFinishedRace), 0u},
-    {&g_gameTrackerPtr, (u32)sizeof(g_gameTrackerPtr), 0u},
-    {&g_gamepadsPtr, (u32)sizeof(g_gamepadsPtr), 0u},
-    {&vsyncTillFlip, (u32)sizeof(vsyncTillFlip), 0u},
-    {&boolPlayVideoSTR, (u32)sizeof(boolPlayVideoSTR), 0u},
-    {&AkuHint_RequestedHint, (u32)sizeof(AkuHint_RequestedHint), 0u},
-    {&AkuHint_boolInterruptWarppad, (u32)sizeof(AkuHint_boolInterruptWarppad), 0u},
-    {&raceWheelConfigDisplayValue, (u32)sizeof(raceWheelConfigDisplayValue), 0u},
-    {&MainDrawCb_DrawSyncPtr, (u32)sizeof(MainDrawCb_DrawSyncPtr), 0u},
-    {&ptrVlcTable, (u32)sizeof(ptrVlcTable), 0u},
-    {&bool_IsLoaded_VlcTable, (u32)sizeof(bool_IsLoaded_VlcTable), 0u},
-    {&memcard_stage, (u32)sizeof(memcard_stage), 0u},
-    {&memcard_ptrStart, (u32)sizeof(memcard_ptrStart), 0u},
-    {&memcard_fd, (u32)sizeof(memcard_fd), 0u},
-    {&memcard_remainingAttempts, (u32)sizeof(memcard_remainingAttempts), 0u},
-    {&g_gamepadSystem, (u32)sizeof(g_gamepadSystem), NATIVE_CHECKPOINT_FOURCC('G', 'P', 'A', 'D')},
-    {&g_gameTracker, (u32)sizeof(g_gameTracker), NATIVE_CHECKPOINT_FOURCC('G', 'T', 'R', 'K')},
-    {&mainGameState, (u32)sizeof(mainGameState), 0u},
-    {&g_loadingStage, (u32)sizeof(g_loadingStage), 0u},
-    {&g_loadingLevIdToLoad, (u32)sizeof(g_loadingLevIdToLoad), 0u},
-    {&g_loadingAddBitsConfig0, (u32)sizeof(g_loadingAddBitsConfig0), 0u},
-    {&g_loadingRemBitsConfig0, (u32)sizeof(g_loadingRemBitsConfig0), 0u},
-    {&g_loadingAddBitsConfig8, (u32)sizeof(g_loadingAddBitsConfig8), 0u},
-    {&g_loadingRemBitsConfig8, (u32)sizeof(g_loadingRemBitsConfig8), 0u},
-    {&numLngStrings, (u32)sizeof(numLngStrings), 0u},
-    {&audioRNG, (u32)sizeof(audioRNG), 0u},
-    {&boolAudioEnabled, (u32)sizeof(boolAudioEnabled), 0u},
-    {&ptrMPK, (u32)sizeof(ptrMPK), 0u},
-    {&ptrLevelFile, (u32)sizeof(ptrLevelFile), 0u},
-    {&PatchMem_Ptr, (u32)sizeof(PatchMem_Ptr), 0u},
-    {&PatchMem_Size, (u32)sizeof(PatchMem_Size), 0u},
-    {&g_loadBookmarkID, (u32)sizeof(g_loadBookmarkID), 0u},
-    {&ptrBigfileCdPos_2, (u32)sizeof(ptrBigfileCdPos_2), 0u},
-    {&queueReady, (u32)sizeof(queueReady), 0u},
-    {&queueRetry, (u32)sizeof(queueRetry), 0u},
-    {&g_loadQueueLength, (u32)sizeof(g_loadQueueLength), 0u},
-    {&load_inProgress, (u32)sizeof(load_inProgress), 0u},
-    {&frameFinishedVRAM, (u32)sizeof(frameFinishedVRAM), 0u},
-    {&boolFirstBoot, (u32)sizeof(boolFirstBoot), 0u},
-    {&modelMaskHints3D, (u32)sizeof(modelMaskHints3D), 0u},
-    {&arcade_difficultyParams, (u32)sizeof(arcade_difficultyParams), 0u},
-    {&cup_difficultyParams, (u32)sizeof(cup_difficultyParams), 0u},
-    {driver_pathIndexIDs, (u32)sizeof(driver_pathIndexIDs), 0u},
-    {&boolDebugDispEnv, (u32)sizeof(boolDebugDispEnv), 0u},
-    {&LevClearColorR, (u32)sizeof(LevClearColorR), 0u},
-    {&LevClearColorG, (u32)sizeof(LevClearColorG), 0u},
-    {&LevClearColorB, (u32)sizeof(LevClearColorB), 0u},
-    {&HudAndDebugFlags, (u32)sizeof(HudAndDebugFlags), 0u},
-    {&trafficLightsTimer_prevFrame, (u32)sizeof(trafficLightsTimer_prevFrame), 0u},
-    {PausePtrsVRAM_Texture, (u32)sizeof(PausePtrsVRAM_Texture), 0u},
-    {PausePtrsVRAM_RawStrip, (u32)sizeof(PausePtrsVRAM_RawStrip), 0u},
-    {PausePtrsVRAM_PackedStrip, (u32)sizeof(PausePtrsVRAM_PackedStrip), 0u},
-    {&pause_backup_renderFlags, (u32)sizeof(pause_backup_renderFlags), 0u},
-    {&pause_backup_hudFlags, (u32)sizeof(pause_backup_hudFlags), 0u},
-    {&pause_state, (u32)sizeof(pause_state), 0u},
-    {&debugFont_u, (u32)sizeof(debugFont_u), 0u},
-    {&debugFont_v, (u32)sizeof(debugFont_v), 0u},
-    {&debugFont_clut, (u32)sizeof(debugFont_clut), 0u},
-    {&debugFont_tpage, (u32)sizeof(debugFont_tpage), 0u},
-    {&countSounds, (u32)sizeof(countSounds), 0u},
-    {&curReverb, (u32)sizeof(curReverb), 0u},
-    {&audioAllocSize, (u32)sizeof(audioAllocSize), 0u},
-    {&numAudioSectors, (u32)sizeof(numAudioSectors), 0u},
-    {&g_audioAllocPtr, (u32)sizeof(g_audioAllocPtr), 0u},
-    {&bankSectorOffset, (u32)sizeof(bankSectorOffset), 0u},
-    {&bankFlags, (u32)sizeof(bankFlags), 0u},
-    {&ptrLastBank, (u32)sizeof(ptrLastBank), 0u},
-    {&ptrSampleBlock1, (u32)sizeof(ptrSampleBlock1), 0u},
-    {&ptrSampleBlock2, (u32)sizeof(ptrSampleBlock2), 0u},
-    {&currentVolume, (u32)sizeof(currentVolume), 0u},
-    {&storedVolume, (u32)sizeof(storedVolume), 0u},
-    {&boolStoringVolume, (u32)sizeof(boolStoringVolume), 0u},
-    {&songSectorOffset, (u32)sizeof(songSectorOffset), 0u},
-    {&ptrCseqSongStartOffset, (u32)sizeof(ptrCseqSongStartOffset), 0u},
-    {&ptrCseqShortSamples, (u32)sizeof(ptrCseqShortSamples), 0u},
-    {&ptrCseqSongData, (u32)sizeof(ptrCseqSongData), 0u},
-    {&howl_endOfHowl, (u32)sizeof(howl_endOfHowl), 0u},
-    {&howl_songOffsets, (u32)sizeof(howl_songOffsets), 0u},
-    {&ptrCseqLongSamples, (u32)sizeof(ptrCseqLongSamples), 0u},
-    {&boolCanPlayWrongWaySFX, (u32)sizeof(boolCanPlayWrongWaySFX), 0u},
-    {&g_loadLevelLOD, (u32)sizeof(g_loadLevelLOD), 0u},
-    {&g_loadLevelID, (u32)sizeof(g_loadLevelID), 0u},
-    {&howlChain_cdlFile, (u32)sizeof(howlChain_cdlFile), 0u},
-    {&howlChain_ptrDest, (u32)sizeof(howlChain_ptrDest), 0u},
-    {&howlChain_firstSector, (u32)sizeof(howlChain_firstSector), 0u},
-    {&howlChain_numSector, (u32)sizeof(howlChain_numSector), 0u},
-    {&ptrHubAlloc, (u32)sizeof(ptrHubAlloc), 0u},
-    {&callbackCdReadSuccess, (u32)sizeof(callbackCdReadSuccess), 0u},
-    {&boolOpenWheelConfig, (u32)sizeof(boolOpenWheelConfig), 0u},
-    {&WheelConfigOption, (u32)sizeof(WheelConfigOption), 0u},
-    {&gamepadID_OwnerRaceWheelConfig, (u32)sizeof(gamepadID_OwnerRaceWheelConfig), 0u},
-    {&raceWheelConfigOptionIndex, (u32)sizeof(raceWheelConfigOptionIndex), 0u},
-    {&raceWheelConfigPageIndex, (u32)sizeof(raceWheelConfigPageIndex), 0u},
-    {&bossWeaponCooldown, (u32)sizeof(bossWeaponCooldown), 0u},
-    {&bossWeaponMeta, (u32)sizeof(bossWeaponMeta), 0u},
-    {&botCrashNavRot, (u32)sizeof(botCrashNavRot), 0u},
-    {&vehicleCollisionImpactStrength, (u32)sizeof(vehicleCollisionImpactStrength), 0u},
-    {&talkMaskXASamplePeak, (u32)sizeof(talkMaskXASamplePeak), 0u},
-    {&talkMaskMaxMouthFrame, (u32)sizeof(talkMaskMaxMouthFrame), 0u},
-    {&talkMask_boolDead, (u32)sizeof(talkMask_boolDead), 0u},
-    {&rotXYZ, (u32)sizeof(rotXYZ), 0u},
-    {&rotXZ, (u32)sizeof(rotXZ), 0u},
-    {queueSlots, (u32)sizeof(queueSlots), 0u},
-    {quadBlocksRendered, (u32)sizeof(quadBlocksRendered), NATIVE_CHECKPOINT_FOURCC('Q', 'B', 'R', 'N')},
-    {s_memcardFindGhostFile, (u32)sizeof(s_memcardFindGhostFile), NATIVE_CHECKPOINT_FOURCC('M', 'F', 'G', 'F')},
-    {memcardIcon_HeaderGHOST, (u32)sizeof(memcardIcon_HeaderGHOST), NATIVE_CHECKPOINT_FOURCC('M', 'C', 'I', 'H')},
-    {&g_memcardState, (u32)sizeof(g_memcardState), NATIVE_CHECKPOINT_FOURCC('M', 'C', 'S', 'T')},
-    {&veh_physCrashForward, (u32)sizeof(veh_physCrashForward), 0u},
-    {&veh_physCrashMatrix, (u32)sizeof(veh_physCrashMatrix), 0u},
-    {s_timeString_empty, (u32)sizeof(s_timeString_empty), NATIVE_CHECKPOINT_FOURCC('T', 'S', 'T', 'R')},
-    {g_nativeRenderBucketScratch, (u32)sizeof(g_nativeRenderBucketScratch), NATIVE_CHECKPOINT_FOURCC('R', 'B', 'S', 'C')},
-    {g_characterIDs, (u32)sizeof(g_characterIDs), NATIVE_CHECKPOINT_FOURCC('C', 'I', 'D', 'S')},
-    {rankIconsDesired, (u32)sizeof(rankIconsDesired), 0u},
-    {rankIconsCurr, (u32)sizeof(rankIconsCurr), 0u},
-    {rankIconsTransitionTimer, (u32)sizeof(rankIconsTransitionTimer), 0u},
-    {trackerTimer, (u32)sizeof(trackerTimer), 0u},
-    {trackerDist, (u32)sizeof(trackerDist), 0u},
-    {trackerType, (u32)sizeof(trackerType), 0u},
-    {&menuRetryExit, (u32)sizeof(menuRetryExit), NATIVE_CHECKPOINT_FOURCC('R', 'T', 'R', 'Y')},
-    {&endRaceQuips, (u32)sizeof(endRaceQuips), NATIVE_CHECKPOINT_FOURCC('Q', 'U', 'I', 'P')},
-    {cupPositionPerPlayer, (u32)sizeof(cupPositionPerPlayer), 0u},
-    {memcardIcon_PsyqHand, (u32)sizeof(memcardIcon_PsyqHand), 0u},
-    {BossWeaponOxide, (u32)sizeof(BossWeaponOxide), NATIVE_CHECKPOINT_FOURCC('B', 'W', 'O', 'X')},
-    {BossWeaponRoo, (u32)sizeof(BossWeaponRoo), NATIVE_CHECKPOINT_FOURCC('B', 'W', 'R', 'O')},
-    {BossWeaponPapu, (u32)sizeof(BossWeaponPapu), NATIVE_CHECKPOINT_FOURCC('B', 'W', 'P', 'A')},
-    {BossWeaponJoe, (u32)sizeof(BossWeaponJoe), NATIVE_CHECKPOINT_FOURCC('B', 'W', 'J', 'O')},
-    {BossWeaponPinstripe, (u32)sizeof(BossWeaponPinstripe), NATIVE_CHECKPOINT_FOURCC('B', 'W', 'P', 'S')},
-    {&s_refreshCardGhostPatterns, (u32)sizeof(s_refreshCardGhostPatterns), NATIVE_CHECKPOINT_FOURCC('G', 'S', 'T', 'R')},
-    {checkerFlagVariables, (u32)sizeof(checkerFlagVariables), 0u},
-    {&menuSaveGame, (u32)sizeof(menuSaveGame), NATIVE_CHECKPOINT_FOURCC('M', 'S', 'A', 'V')},
-    {&menuQueueLoadTrack, (u32)sizeof(menuQueueLoadTrack), NATIVE_CHECKPOINT_FOURCC('M', 'Q', 'L', 'T')},
-    {&menuGreenLoadSave, (u32)sizeof(menuGreenLoadSave), NATIVE_CHECKPOINT_FOURCC('M', 'G', 'L', 'S')},
-    {&menuFourAdvProfiles, (u32)sizeof(menuFourAdvProfiles), NATIVE_CHECKPOINT_FOURCC('M', 'F', 'A', 'P')},
-    {&menuGhostSelection, (u32)sizeof(menuGhostSelection), NATIVE_CHECKPOINT_FOURCC('M', 'G', 'H', 'S')},
-    {&menuWarning2, (u32)sizeof(menuWarning2), NATIVE_CHECKPOINT_FOURCC('M', 'W', 'R', '2')},
-    {&menuSubmitName, (u32)sizeof(menuSubmitName), NATIVE_CHECKPOINT_FOURCC('M', 'S', 'B', 'N')},
-    {&menuQueueLoadHub, (u32)sizeof(menuQueueLoadHub), NATIVE_CHECKPOINT_FOURCC('M', 'Q', 'L', 'H')},
-    {&menuOverwriteAdv, (u32)sizeof(menuOverwriteAdv), NATIVE_CHECKPOINT_FOURCC('M', 'O', 'V', 'A')},
-    {&menuOverwriteGhost, (u32)sizeof(menuOverwriteGhost), NATIVE_CHECKPOINT_FOURCC('M', 'O', 'V', 'G')},
-    {driverModelExtras, (u32)sizeof(driverModelExtras), NATIVE_CHECKPOINT_FOURCC('D', 'M', 'E', 'X')},
-    {g_podiumModels, (u32)sizeof(g_podiumModels), NATIVE_CHECKPOINT_FOURCC('P', 'D', 'M', 'D')},
-    {&g_loadCurrSlot, (u32)sizeof(g_loadCurrSlot), NATIVE_CHECKPOINT_FOURCC('L', 'C', 'S', 'L')},
-    {g_rwd, (u32)sizeof(g_rwd), NATIVE_CHECKPOINT_FOURCC('R', 'W', 'D', 'A')},
-    {PtrClipBuffer, (u32)sizeof(PtrClipBuffer), 0u},
-    {Options_HighlightBar, (u32)sizeof(Options_HighlightBar), 0u},
-    {rowsAdvHub, (u32)sizeof(rowsAdvHub), NATIVE_CHECKPOINT_FOURCC('R', 'A', 'H', 'B')},
-    {&menuRacingWheelConfig, (u32)sizeof(menuRacingWheelConfig), NATIVE_CHECKPOINT_FOURCC('M', 'R', 'W', 'C')},
-    {&menuQuit, (u32)sizeof(menuQuit), NATIVE_CHECKPOINT_FOURCC('M', 'Q', 'U', 'I')},
-    {&menuAdvHub, (u32)sizeof(menuAdvHub), NATIVE_CHECKPOINT_FOURCC('M', 'A', 'H', 'B')},
-    {&menuAdvRace, (u32)sizeof(menuAdvRace), NATIVE_CHECKPOINT_FOURCC('M', 'A', 'R', 'C')},
-    {&menuAdvCup, (u32)sizeof(menuAdvCup), NATIVE_CHECKPOINT_FOURCC('M', 'A', 'C', 'P')},
-    {&g_menuBattle, (u32)sizeof(g_menuBattle), NATIVE_CHECKPOINT_FOURCC('M', 'B', 'A', 'T')},
-    {&menuArcadeCup, (u32)sizeof(menuArcadeCup), NATIVE_CHECKPOINT_FOURCC('M', 'A', 'C', 'C')},
-    {&menuArcadeRace, (u32)sizeof(menuArcadeRace), NATIVE_CHECKPOINT_FOURCC('M', 'A', 'R', 'A')},
-    {s_XA_ENG_XNF, (u32)sizeof(s_XA_ENG_XNF), 0u},
-    {s_XA_MUSIC, (u32)sizeof(s_XA_MUSIC), 0u},
-    {s_XA_ENG_EXTRA, (u32)sizeof(s_XA_ENG_EXTRA), 0u},
-    {s_XA_ENG_GAME, (u32)sizeof(s_XA_ENG_GAME), 0u},
-    {g_colors, (u32)sizeof(g_colors), 0u},
-};
-
-typedef const struct NativeOverlayVar *(*NativeOverlayVarsGetter)(uint32_t *outCount);
-
-global_variable const NativeOverlayVarsGetter s_nativeCheckpointOverlayGetters[] = {
-    OVR230_GetMutableVars,
-    OVR231_GetMutableVars,
-    OVR232_GetMutableVars,
-    OVR233_GetMutableVars,
-};
-
-internal int NativeCheckpoint_GetGlobalsSize(void)
-{
-	u32 total = 0;
-
-	for (u32 i = 0; i < len(s_nativeCheckpointGlobals); i++)
-	{
-		total += s_nativeCheckpointGlobals[i].size;
-	}
-	for (u32 o = 0; o < len(s_nativeCheckpointOverlayGetters); o++)
-	{
-		uint32_t count = 0;
-		const struct NativeOverlayVar *vars = s_nativeCheckpointOverlayGetters[o](&count);
-
-		for (uint32_t i = 0; i < count; i++)
-		{
-			total += vars[i].size;
-		}
-	}
-
-	return (int)total;
-}
-
-internal int NativeCheckpoint_CaptureGlobals(void *dst, int dstSize)
-{
-	u8 *cursor = (u8 *)dst;
-	int expected = NativeCheckpoint_GetGlobalsSize();
-
-	if ((dst == NULL) || (dstSize != expected))
-	{
-		return 0;
-	}
-
-	for (u32 i = 0; i < len(s_nativeCheckpointGlobals); i++)
-	{
-		memcpy(cursor, s_nativeCheckpointGlobals[i].ptr, s_nativeCheckpointGlobals[i].size);
-		cursor += s_nativeCheckpointGlobals[i].size;
-	}
-	for (u32 o = 0; o < len(s_nativeCheckpointOverlayGetters); o++)
-	{
-		uint32_t count = 0;
-		const struct NativeOverlayVar *vars = s_nativeCheckpointOverlayGetters[o](&count);
-
-		for (uint32_t i = 0; i < count; i++)
-		{
-			memcpy(cursor, vars[i].ptr, vars[i].size);
-			cursor += vars[i].size;
-		}
-	}
-
-	return 1;
-}
-
-internal int NativeCheckpoint_RestoreGlobals(const void *src, int srcSize)
-{
-	const u8 *cursor = (const u8 *)src;
-	int expected = NativeCheckpoint_GetGlobalsSize();
-
-	if ((src == NULL) || (srcSize != expected))
-	{
-		return 0;
-	}
-
-	for (u32 i = 0; i < len(s_nativeCheckpointGlobals); i++)
-	{
-		memcpy(s_nativeCheckpointGlobals[i].ptr, cursor, s_nativeCheckpointGlobals[i].size);
-		cursor += s_nativeCheckpointGlobals[i].size;
-	}
-	for (u32 o = 0; o < len(s_nativeCheckpointOverlayGetters); o++)
-	{
-		uint32_t count = 0;
-		const struct NativeOverlayVar *vars = s_nativeCheckpointOverlayGetters[o](&count);
-
-		for (uint32_t i = 0; i < count; i++)
-		{
-			memcpy(vars[i].ptr, cursor, vars[i].size);
-			cursor += vars[i].size;
-		}
-	}
-
-	return 1;
-}
-
-global_variable void *s_nativeCheckpointPointerSlots[NATIVE_CHECKPOINT_POINTER_SLOT_CAP];
-global_variable u32 s_nativeCheckpointPointerSlotCount;
+global_variable struct NativeCheckpointSlots s_nativeCheckpointSlots;
 
 internal int NativeCheckpoint_InitHeader(struct NativeCheckpointHeader *header);
 
@@ -666,43 +151,32 @@ internal void NativeCheckpoint_WriteU32Slot(void *slot, u32 value)
 
 void NativeCheckpoint_OnMempackArenaReset(void)
 {
-	s_nativeCheckpointPointerSlotCount = 0;
+	NativeCheckpointSlots_Reset(&s_nativeCheckpointSlots);
 }
 
 void NativeCheckpoint_RegisterPointerSlot(void *slot)
 {
-	if (slot == NULL)
-	{
-		return;
-	}
-	if (s_nativeCheckpointPointerSlotCount >= NATIVE_CHECKPOINT_POINTER_SLOT_CAP)
-	{
-		return;
-	}
-	for (u32 i = 0; i < s_nativeCheckpointPointerSlotCount; i++)
-	{
-		if (s_nativeCheckpointPointerSlots[i] == slot)
-		{
-			return;
-		}
-	}
+	NativeCheckpointSlots_Insert(&s_nativeCheckpointSlots, slot);
+}
 
-	s_nativeCheckpointPointerSlots[s_nativeCheckpointPointerSlotCount++] = slot;
+void NativeCheckpoint_ForgetPointerSlots(const void *start, u32 size)
+{
+	NativeCheckpointSlots_Forget(&s_nativeCheckpointSlots, start, size);
 }
 
 internal int NativeCheckpoint_GetActiveMempackIndex(void)
 {
 	for (int i = 0; i < 4; i++)
 	{
-		if (PtrMempack == &mempack[i])
+		if (sdata_static.PtrMempack == &sdata_static.mempack[i])
 		{
 			return i;
 		}
 	}
 
-	if ((g_gameTracker.activeMempackIndex >= 0) && (g_gameTracker.activeMempackIndex < 4))
+	if ((sdata_static.gameTracker.activeMempackIndex >= 0) && (sdata_static.gameTracker.activeMempackIndex < 4))
 	{
-		return g_gameTracker.activeMempackIndex;
+		return sdata_static.gameTracker.activeMempackIndex;
 	}
 
 	return 0;
@@ -712,16 +186,50 @@ internal int NativeCheckpoint_GetRegionSize(u32 kind)
 {
 	switch (kind)
 	{
+	case NATIVE_CHECKPOINT_REGION_RDATA:
+		return (int)sizeof(rdata);
+	case NATIVE_CHECKPOINT_REGION_DATA:
+		return (int)sizeof(data);
+	case NATIVE_CHECKPOINT_REGION_SDATA:
+		return (int)sizeof(sdata_static);
+	case NATIVE_CHECKPOINT_REGION_R230:
+		return (int)sizeof(R230);
+	case NATIVE_CHECKPOINT_REGION_D230:
+		return (int)sizeof(D230);
+	case NATIVE_CHECKPOINT_REGION_V230:
+		return (int)sizeof(V230);
+	case NATIVE_CHECKPOINT_REGION_R231:
+		return (int)sizeof(R231);
+	case NATIVE_CHECKPOINT_REGION_D231:
+		return (int)sizeof(D231);
+	case NATIVE_CHECKPOINT_REGION_R232:
+		return (int)sizeof(R232);
+	case NATIVE_CHECKPOINT_REGION_D232:
+		return (int)sizeof(D232);
+	case NATIVE_CHECKPOINT_REGION_CSTN:
+		return (int)sizeof(csThreadNames);
+	case NATIVE_CHECKPOINT_REGION_CSPN:
+		return (int)sizeof(csPodiumNames);
+	case NATIVE_CHECKPOINT_REGION_CSIN:
+		return (int)sizeof(csIntroNames);
+	case NATIVE_CHECKPOINT_REGION_CSCN:
+		return (int)sizeof(csCreditsNames);
+	case NATIVE_CHECKPOINT_REGION_D233:
+		return (int)sizeof(D233);
+	case NATIVE_CHECKPOINT_REGION_GAR3:
+		return (int)sizeof(gGarage);
+	case NATIVE_CHECKPOINT_REGION_CRD3:
+		return (int)sizeof(creditsBSS) - OFFSETOF(struct Ovr233_Credits_BSS, creditThread);
 	case NATIVE_CHECKPOINT_REGION_MPAK:
 		return Platform_GetMempackBackingSize();
+	case NATIVE_CHECKPOINT_REGION_CHAR:
+		return Platform_GetCharacterArenaBackingSize();
 	case NATIVE_CHECKPOINT_REGION_SCRP:
 		return (int)CTR_SCRATCHPAD_SIZE;
 	case NATIVE_CHECKPOINT_REGION_PMAP:
 		return (int)sizeof(struct NativeCheckpointPointerSlotState);
 	case NATIVE_CHECKPOINT_REGION_NATS:
 		return NativeState_GetSize();
-	case NATIVE_CHECKPOINT_REGION_GLOB:
-		return NativeCheckpoint_GetGlobalsSize();
 	}
 
 	return 0;
@@ -731,8 +239,44 @@ internal void *NativeCheckpoint_GetRegionPtr(u32 kind)
 {
 	switch (kind)
 	{
+	case NATIVE_CHECKPOINT_REGION_RDATA:
+		return &rdata;
+	case NATIVE_CHECKPOINT_REGION_DATA:
+		return &data;
+	case NATIVE_CHECKPOINT_REGION_SDATA:
+		return &sdata_static;
+	case NATIVE_CHECKPOINT_REGION_R230:
+		return &R230;
+	case NATIVE_CHECKPOINT_REGION_D230:
+		return &D230;
+	case NATIVE_CHECKPOINT_REGION_V230:
+		return &V230;
+	case NATIVE_CHECKPOINT_REGION_R231:
+		return &R231;
+	case NATIVE_CHECKPOINT_REGION_D231:
+		return &D231;
+	case NATIVE_CHECKPOINT_REGION_R232:
+		return &R232;
+	case NATIVE_CHECKPOINT_REGION_D232:
+		return &D232;
+	case NATIVE_CHECKPOINT_REGION_CSTN:
+		return (void *)&csThreadNames;
+	case NATIVE_CHECKPOINT_REGION_CSPN:
+		return (void *)&csPodiumNames;
+	case NATIVE_CHECKPOINT_REGION_CSIN:
+		return (void *)&csIntroNames;
+	case NATIVE_CHECKPOINT_REGION_CSCN:
+		return (void *)&csCreditsNames;
+	case NATIVE_CHECKPOINT_REGION_D233:
+		return &D233;
+	case NATIVE_CHECKPOINT_REGION_GAR3:
+		return &gGarage;
+	case NATIVE_CHECKPOINT_REGION_CRD3:
+		return &creditsBSS.creditThread;
 	case NATIVE_CHECKPOINT_REGION_MPAK:
 		return Platform_GetMempackBacking();
+	case NATIVE_CHECKPOINT_REGION_CHAR:
+		return Platform_GetCharacterArenaBacking();
 	case NATIVE_CHECKPOINT_REGION_SCRP:
 		return CTR_SCRATCHPAD_BASE;
 	}
@@ -740,11 +284,13 @@ internal void *NativeCheckpoint_GetRegionPtr(u32 kind)
 	return NULL;
 }
 
-internal int NativeCheckpoint_AddAddressRangeSpan(struct NativeCheckpointHeader *header, u32 kind, const void *ptr, u32 size)
+internal int NativeCheckpoint_AddAddressRange(struct NativeCheckpointHeader *header, u32 kind)
 {
+	void *ptr = NativeCheckpoint_GetRegionPtr(kind);
+	int size = NativeCheckpoint_GetRegionSize(kind);
 	u32 start;
 
-	if ((header == NULL) || (ptr == NULL) || (size == 0u))
+	if ((header == NULL) || (ptr == NULL) || (size <= 0))
 	{
 		return 0;
 	}
@@ -756,7 +302,7 @@ internal int NativeCheckpoint_AddAddressRangeSpan(struct NativeCheckpointHeader 
 	{
 		return 0;
 	}
-	if (start + size < start)
+	if (start + (u32)size < start)
 	{
 		return 0;
 	}
@@ -764,28 +310,19 @@ internal int NativeCheckpoint_AddAddressRangeSpan(struct NativeCheckpointHeader 
 	struct NativeCheckpointAddressRange *range = &header->addressRanges[header->addressRangeCount++];
 	range->kind = kind;
 	range->start = start;
-	range->size = size;
+	range->size = (u32)size;
 	return 1;
-}
-
-internal int NativeCheckpoint_AddAddressRange(struct NativeCheckpointHeader *header, u32 kind)
-{
-	void *ptr = NativeCheckpoint_GetRegionPtr(kind);
-	int size = NativeCheckpoint_GetRegionSize(kind);
-
-	if (size <= 0)
-	{
-		return 0;
-	}
-
-	return NativeCheckpoint_AddAddressRangeSpan(header, kind, ptr, (u32)size);
 }
 
 internal int NativeCheckpoint_FillAddressRanges(struct NativeCheckpointHeader *header)
 {
 	local_persist const u32 rangeKinds[] = {
-	    NATIVE_CHECKPOINT_REGION_MPAK,
-	    NATIVE_CHECKPOINT_REGION_SCRP,
+	    NATIVE_CHECKPOINT_REGION_RDATA, NATIVE_CHECKPOINT_REGION_DATA, NATIVE_CHECKPOINT_REGION_SDATA, NATIVE_CHECKPOINT_REGION_R230,
+	    NATIVE_CHECKPOINT_REGION_D230,  NATIVE_CHECKPOINT_REGION_V230, NATIVE_CHECKPOINT_REGION_R231,  NATIVE_CHECKPOINT_REGION_D231,
+	    NATIVE_CHECKPOINT_REGION_R232,  NATIVE_CHECKPOINT_REGION_D232, NATIVE_CHECKPOINT_REGION_CSTN,  NATIVE_CHECKPOINT_REGION_CSPN,
+	    NATIVE_CHECKPOINT_REGION_CSIN,  NATIVE_CHECKPOINT_REGION_D233, NATIVE_CHECKPOINT_REGION_CSCN,  NATIVE_CHECKPOINT_REGION_GAR3,
+	    NATIVE_CHECKPOINT_REGION_CRD3,  NATIVE_CHECKPOINT_REGION_MPAK, NATIVE_CHECKPOINT_REGION_SCRP,
+	    NATIVE_CHECKPOINT_REGION_CHAR,
 	};
 
 	if (header == NULL)
@@ -799,33 +336,6 @@ internal int NativeCheckpoint_FillAddressRanges(struct NativeCheckpointHeader *h
 		if (!NativeCheckpoint_AddAddressRange(header, rangeKinds[i]))
 		{
 			return 0;
-		}
-	}
-	for (u32 i = 0; i < len(s_nativeCheckpointGlobals); i++)
-	{
-		if (s_nativeCheckpointGlobals[i].rangeKind != 0u)
-		{
-			if (!NativeCheckpoint_AddAddressRangeSpan(header, s_nativeCheckpointGlobals[i].rangeKind, s_nativeCheckpointGlobals[i].ptr,
-			                                          s_nativeCheckpointGlobals[i].size))
-			{
-				return 0;
-			}
-		}
-	}
-	for (u32 o = 0; o < len(s_nativeCheckpointOverlayGetters); o++)
-	{
-		uint32_t count = 0;
-		const struct NativeOverlayVar *vars = s_nativeCheckpointOverlayGetters[o](&count);
-
-		for (uint32_t i = 0; i < count; i++)
-		{
-			if (vars[i].rangeKind != 0u)
-			{
-				if (!NativeCheckpoint_AddAddressRangeSpan(header, vars[i].rangeKind, vars[i].ptr, vars[i].size))
-				{
-					return 0;
-				}
-			}
 		}
 	}
 
@@ -1242,7 +752,7 @@ internal void NativeCheckpoint_RelocateThread(const struct NativeCheckpointHeade
 	local_persist const struct NativeCheckpointFieldRelocation fields[] = {
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Thread, next),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Thread, prev),
-	    NATIVE_CHECKPOINT_FIELD_PTR_OR_IMAGE(struct Thread, name),
+	    NATIVE_CHECKPOINT_FIELD_PTR(struct Thread, name),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Thread, parentThread),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Thread, siblingThread),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Thread, childThread),
@@ -1269,8 +779,6 @@ internal void NativeCheckpoint_RelocateDriver(const struct NativeCheckpointHeade
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, currBlockTouching),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, underDriver),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, lastValid),
-	    NATIVE_CHECKPOINT_FIELD_PTR_OR_IMAGE(struct Driver, terrainMeta1),
-	    NATIVE_CHECKPOINT_FIELD_PTR_OR_IMAGE(struct Driver, terrainMeta2),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, instBigNum),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, instFruitDisp),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, thCloud),
@@ -1290,6 +798,8 @@ internal void NativeCheckpoint_RelocateDriver(const struct NativeCheckpointHeade
 	}
 
 	NativeCheckpoint_RelocateFields(oldHeader, liveHeader, driver, fields, len(fields));
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &driver->terrainMeta1);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &driver->terrainMeta2);
 
 	for (u32 i = 0; i < len(driver->funcPtrs); i++)
 	{
@@ -1527,10 +1037,10 @@ internal void NativeCheckpoint_RelocateCutsceneObj(const struct NativeCheckpoint
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cutscene->metadataMeta);
 	for (u32 i = 0; i < len(cutscene->currOpcode); i++)
 	{
-		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &cutscene->currOpcode[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cutscene->currOpcode[i]);
 	}
-	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &cutscene->prevOpcode);
-	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &cutscene->frameOverrideRoot);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cutscene->prevOpcode);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cutscene->frameOverrideRoot);
 }
 
 internal void NativeCheckpoint_RelocateSelectProfileLoadSaveObj(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader,
@@ -1750,242 +1260,428 @@ internal void NativeCheckpoint_RelocateParticleList(const struct NativeCheckpoin
 	}
 }
 
+internal void NativeCheckpoint_RelocateRDataPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
+{
+	for (u32 i = 0; i < len(rdata.jumpPointers1); i++)
+	{
+		NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &rdata.jumpPointers1[i]);
+	}
+	for (u32 i = 0; i < len(rdata.jumpPointers2); i++)
+	{
+		NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &rdata.jumpPointers2[i]);
+	}
+	for (u32 i = 0; i < len(rdata.jumpPointers3); i++)
+	{
+		NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &rdata.jumpPointers3[i]);
+	}
+	for (u32 i = 0; i < len(rdata.LOAD_TenStages_jumpPointers4); i++)
+	{
+		NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &rdata.LOAD_TenStages_jumpPointers4[i]);
+	}
+	for (u32 i = 0; i < len(rdata.jumpPointers5); i++)
+	{
+		NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &rdata.jumpPointers5[i]);
+	}
+	for (u32 i = 0; i < len(rdata.jumpPointers6); i++)
+	{
+		NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &rdata.jumpPointers6[i]);
+	}
+}
+
+internal void NativeCheckpoint_RelocateMetaDataModel(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader,
+                                                     struct MetaDataMODEL *meta)
+{
+	local_persist const struct NativeCheckpointFieldRelocation fields[] = {
+	    NATIVE_CHECKPOINT_FIELD_PTR(struct MetaDataMODEL, name),
+	    NATIVE_CHECKPOINT_FIELD_IMAGE(struct MetaDataMODEL, LInB),
+	    NATIVE_CHECKPOINT_FIELD_IMAGE(struct MetaDataMODEL, LInC),
+	};
+
+	NativeCheckpoint_RelocateFields(oldHeader, liveHeader, meta, fields, len(fields));
+}
+
+internal void NativeCheckpoint_RelocateDataPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
+{
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuRacingWheelConfig);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuQuit);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuAdvHub);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuAdvRace);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuAdvCup);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuBattle);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuArcadeCup);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuArcadeRace);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuSaveGame);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuQueueLoadTrack);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuGreenLoadSave);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuFourAdvProfiles);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuGhostSelection);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuWarning2);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuSubmitName);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuQueueLoadHub);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuOverwriteAdv);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuOverwriteGhost);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &data.menuRetryExit);
+
+	for (u32 i = 0; i < len(data.xaLanguagePtrs); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.xaLanguagePtrs[i]);
+	}
+	for (u32 i = 0; i < len(data.MetaDataModels); i++)
+	{
+		NativeCheckpoint_RelocateMetaDataModel(oldHeader, liveHeader, &data.MetaDataModels[i]);
+	}
+	for (u32 i = 0; i < len(data.MetaDataScrub); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.MetaDataScrub[i].name);
+	}
+	for (u32 i = 0; i < len(data.MetaDataTerrain); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.MetaDataTerrain[i].name);
+	}
+	for (u32 i = 0; i < len(data.ptrRenderedQuadblockDestination_forEachPlayer); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.ptrRenderedQuadblockDestination_forEachPlayer[i]);
+	}
+	for (u32 i = 0; i < len(data.ptrRenderedQuadblockDestination_again); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.ptrRenderedQuadblockDestination_again[i]);
+	}
+	for (u32 i = 0; i < len(data.ptrColor); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.ptrColor[i]);
+	}
+	for (u32 i = 0; i < len(data.opcodeFunc); i++)
+	{
+		NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &data.opcodeFunc[i]);
+	}
+	for (u32 i = 0; i < len(data.voiceData); i++)
+	{
+		for (u32 j = 0; j < len(data.voiceData[i].voiceSet); j++)
+		{
+			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.voiceData[i].voiceSet[j].ptr);
+		}
+	}
+	for (u32 i = 0; i < len(data.voiceSetPtr); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.voiceSetPtr[i]);
+	}
+	for (u32 i = 0; i < len(data.driverModelExtras); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.driverModelExtras[i].fileBase);
+	}
+
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_firstPlace);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_secondPlace);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_thirdPlace);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_tawna);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_unk1);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_dingoFire);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_unk2);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.podiumModel_podiumStands);
+	NativeCheckpoint_RelocateLoadQueueSlot(oldHeader, liveHeader, &data.currSlot);
+
+	for (u32 i = 0; i < len(data.overlayCallbackFuncs); i++)
+	{
+		NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &data.overlayCallbackFuncs[i]);
+	}
+	for (u32 i = 0; i < len(data.metaDataLEV); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.metaDataLEV[i].name_Debug);
+	}
+	for (u32 i = 0; i < len(data.PtrClipBuffer); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.PtrClipBuffer[i]);
+	}
+	for (u32 i = 0; i < len(data.bossWeaponMetaPtr); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.bossWeaponMetaPtr[i]);
+	}
+	for (u32 i = 0; i < len(data.hudStructPtr); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.hudStructPtr[i]);
+	}
+	for (u32 i = 0; i < len(data.endRaceQuips.vsMetadata); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.endRaceQuips.vsMetadata[i].ptrQuipStrCurr);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.endRaceQuips.vsMetadata[i].ptrQuipStrNext);
+	}
+	for (u32 i = 0; i < len(data.endRaceQuips.battleMetadata); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.endRaceQuips.battleMetadata[i].ptrQuipStrCurr);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &data.endRaceQuips.battleMetadata[i].ptrQuipStrNext);
+	}
+}
+
 internal void NativeCheckpoint_RelocateLanguagePointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &lngFile);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &lngStrings);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.lngFile);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.lngStrings);
 
-	if ((numLngStrings > 0) && ((u32)numLngStrings <= NATIVE_CHECKPOINT_LNG_STRING_CAP) && NativeCheckpoint_IsLivePointer(liveHeader, lngStrings))
+	if ((sdata_static.numLngStrings > 0) && ((u32)sdata_static.numLngStrings <= NATIVE_CHECKPOINT_LNG_STRING_CAP) &&
+	    NativeCheckpoint_IsLivePointer(liveHeader, sdata_static.lngStrings))
 	{
-		for (s32 i = 0; i < numLngStrings; i++)
+		for (s32 i = 0; i < sdata_static.numLngStrings; i++)
 		{
-			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &lngStrings[i]);
+			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.lngStrings[i]);
 		}
 	}
 }
 
 internal void NativeCheckpoint_RelocateGhostRecording(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &GhostRecording.ptrGhost);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &GhostRecording.ptrStartOffset);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &GhostRecording.ptrEndOffset);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &GhostRecording.ptrCurrOffset);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.GhostRecording.ptrGhost);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.GhostRecording.ptrStartOffset);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.GhostRecording.ptrEndOffset);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.GhostRecording.ptrCurrOffset);
 }
 
 internal void NativeCheckpoint_RelocateHowlLists(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &channelTaken);
-	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &channelFree);
-	for (u32 i = 0; i < len(channelStatsPrev); i++)
+	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &sdata_static.channelTaken);
+	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &sdata_static.channelFree);
+	for (u32 i = 0; i < len(sdata_static.channelStatsPrev); i++)
 	{
-		NativeCheckpoint_RelocateItemLinks(oldHeader, liveHeader, &channelStatsPrev[i].link.item);
-	}
-	for (u32 i = 0; i < len(songSeq); i++)
-	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &songSeq[i].firstNote);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &songSeq[i].currNote);
-	}
-	for (u32 i = 0; i < len(songPool); i++)
-	{
-		for (u32 j = 0; j < len(songPool[i].CseqSequences); j++)
-		{
-			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &songPool[i].CseqSequences[j]);
-		}
+		NativeCheckpoint_RelocateItemLinks(oldHeader, liveHeader, &sdata_static.channelStatsPrev[i].link.item);
 	}
 
-	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &Voiceline1);
-	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &Voiceline2);
-	for (u32 i = 0; i < len(voicelinePool); i++)
+	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &sdata_static.Voiceline1);
+	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &sdata_static.Voiceline2);
+	for (u32 i = 0; i < len(sdata_static.voicelinePool); i++)
 	{
-		NativeCheckpoint_RelocateItemLinks(oldHeader, liveHeader, &voicelinePool[i].item);
+		NativeCheckpoint_RelocateItemLinks(oldHeader, liveHeader, &sdata_static.voicelinePool[i].item);
 	}
 }
 
-internal void NativeCheckpoint_RelocateGlobalPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
+internal void NativeCheckpoint_RelocateBotModels(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuRacingWheelConfig);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuQuit);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuAdvHub);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuAdvRace);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuAdvCup);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &g_menuBattle);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuArcadeCup);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuArcadeRace);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuSaveGame);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuQueueLoadTrack);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuGreenLoadSave);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuFourAdvProfiles);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuGhostSelection);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuWarning2);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuSubmitName);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuQueueLoadHub);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuOverwriteAdv);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuOverwriteGhost);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &menuRetryExit);
-	for (u32 i = 0; i < len(endRaceQuips.vsMetadata); i++)
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.standaloneBotModels);
+	for (size_t index = 0; index < len(sdata_static.customDriverModels); index++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &endRaceQuips.vsMetadata[i].ptrQuipStrCurr);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &endRaceQuips.vsMetadata[i].ptrQuipStrNext);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.customDriverModels[index].model);
 	}
-	for (u32 i = 0; i < len(endRaceQuips.battleMetadata); i++)
+	struct LoadBotModelSlot *slots = sdata_static.standaloneBotModels;
+	const unsigned int count = sdata_static.standaloneBotModelCount;
+	u32 offset = 0;
+	const struct NativeCheckpointAddressRange *range = NativeCheckpoint_FindAddressOwner(liveHeader, (u32)(uintptr_t)slots, &offset);
+	if (count == 0 || count > RACE_FIELD_CONFIG_MAX_RACERS || range == NULL || range->kind != NATIVE_CHECKPOINT_REGION_MPAK ||
+	    count > (range->size - offset) / sizeof(*slots))
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &endRaceQuips.battleMetadata[i].ptrQuipStrCurr);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &endRaceQuips.battleMetadata[i].ptrQuipStrNext);
+		sdata_static.standaloneBotModels = NULL;
+		sdata_static.standaloneBotModelCount = 0;
+		return;
 	}
-	for (u32 i = 0; i < len(driverModelExtras); i++)
+	for (unsigned int i = 0; i < count; i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &driverModelExtras[i].fileBase);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &slots[i].asset.fileBase);
 	}
-	for (u32 i = 0; i < len(g_podiumModels); i++)
+}
+
+internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
+{
+	NativeCheckpoint_RelocateBotModels(oldHeader, liveHeader);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.chaosParticleOwners);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.chaosThreadOwners);
+	for (u32 i = 0; i < len(sdata_static.chaosRuntime.restart); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &g_podiumModels[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.chaosRuntime.restart[i].mask);
 	}
-	NativeCheckpoint_RelocateLoadQueueSlot(oldHeader, liveHeader, &g_loadCurrSlot);
-	for (u32 i = 0; i < len(PtrClipBuffer); i++)
+	for (u32 i = 0; i < len(sdata_static.chaosCharacterModels); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PtrClipBuffer[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.chaosCharacterModels[i]);
 	}
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &arcade_difficultyParams);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cup_difficultyParams);
-	for (u32 i = 0; i < len(PausePtrsVRAM_Texture); i++)
+	for (u32 i = 0; i < len(sdata_static.chaosRuntime.identity); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PausePtrsVRAM_Texture[i]);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PausePtrsVRAM_RawStrip[i]);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PausePtrsVRAM_PackedStrip[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.chaosRuntime.identity[i].originalModel);
+	}
+	for (int i = 0; i < sdata_static.chaosRuntime.numDeferredImpacts; i++)
+	{
+		struct ChaosDeferredImpact *impact = &sdata_static.chaosRuntime.deferredImpacts[i];
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &impact->source);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &impact->target);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &impact->bsp);
+	}
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.arcade_difficultyParams);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.cup_difficultyParams);
+	for (u32 i = 0; i < len(sdata_static.PausePtrsVRAM); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.PausePtrsVRAM[i]);
 	}
 
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrMPK);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrLevelFile);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PatchMem_Ptr);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrBigfileCdPos_2);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &modelMaskHints3D);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &g_gameTrackerPtr);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &g_gamepadsPtr);
-	NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &MainDrawCb_DrawSyncPtr);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrVlcTable);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &memcard_ptrStart);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PtrMempack);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrToMemcardBuffer1);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrToMemcardBuffer2);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &bestHumanRank);
-	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &difficultyParamsHi);
-	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &difficultyParamsLo);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &nav_ptrFirstPoint);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &nav_ptrLastPoint);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &bestRobotRank);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrArray_XaSize);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrArray_NumXAs);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrArray_XaCdPos);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrArray_firstXaIndex);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrArray_numSongs);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrArray_firstSongIndex);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrActiveHighScoreEntry);
-	for (u32 i = 0; i < len(ptrGhostTape); i++)
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrMPK);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrLevelFile);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.PatchMem_Ptr);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrBigfileCdPos_2);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.modelMaskHints3D);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.gGT);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.gGamepads);
+	NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &sdata_static.MainDrawCb_DrawSyncPtr);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrVlcTable);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.memcard_ptrStart);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.PtrMempack);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.bestHumanRank);
+	for (u32 i = 0; i < len(sdata_static.difficultyParams); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrGhostTape[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.difficultyParams[i]);
 	}
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrGhostTapePlaying);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrLastBank);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrSampleBlock1);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrSampleBlock2);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrCseqHeader);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrCseqSongStartOffset);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrHowlHeader);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrCseqShortSamples);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrCseqSongData);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howl_metaEngineFX);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howl_metaOtherFX);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howl_spuAddrs);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howl_songOffsets);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howl_bankOffsets);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrCseqLongSamples);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howlChain_cdlFile);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &howlChain_ptrDest);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrHubAlloc);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.nav_ptrFirstPoint);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.nav_ptrLastPoint);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.bestRobotRank);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrArray_XaSize);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrArray_NumXAs);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrArray_XaCdPos);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrArray_firstXaIndex);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrArray_numSongs);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrArray_firstSongIndex);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrActiveHighScoreEntry);
+	for (u32 i = 0; i < len(sdata_static.ptrGhostTape); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrGhostTape[i]);
+	}
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrGhostTapePlaying);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrLastBank);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrSampleBlock1);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrSampleBlock2);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrCseqHeader);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrCseqSongStartOffset);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrHowlHeader);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrCseqShortSamples);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrCseqSongData);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howl_metaEngineFX);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howl_metaOtherFX);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howl_spuAddrs);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howl_songOffsets);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howl_bankOffsets);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrCseqLongSamples);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howlChainParams[0]);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.howlChainParams[1]);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrHubAlloc);
 	NativeCheckpoint_RelocateLanguagePointers(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateGhostRecording(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateHowlLists(oldHeader, liveHeader);
-	NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &callbackCdReadSuccess);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &instMaskHints3D);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrBigfile1);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &PLYROBJECTLIST);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &bossWeaponMeta);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrLoadSaveObj);
-	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &ptrActiveMenu);
-	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &ptrDesiredMenu);
-	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &activeSubMenu);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrPushBufferUI);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrFruitDisp);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrRelic);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrHudCrystal);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrMenuCrystal);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrHudT);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrHudR);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrHudC);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrToken);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ptrTimebox1);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &blank_NavPath.header.last);
+	NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &sdata_static.callbackCdReadSuccess);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.instMaskHints3D);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrBigfile1);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.PLYROBJECTLIST);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.bossWeaponMeta);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrLoadSaveObj);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &sdata_static.ptrActiveMenu);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &sdata_static.ptrDesiredMenu);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &sdata_static.chaosMenu.menu);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &sdata_static.chaosMenu.returnMenu);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &sdata_static.chaosSessionNextMenu);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &sdata_static.newLoad.previousMenu);
+	for (u32 i = 0; i < len(sdata_static.newLoad.parentOf); i++)
+	{
+		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &sdata_static.newLoad.parentOf[i]);
+	}
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &sdata_static.activeSubMenu);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrPushBufferUI);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrFruitDisp);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrRelic);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrHudCrystal);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrMenuCrystal);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrHudT);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrHudR);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrHudC);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrToken);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.ptrTimebox1);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.blank_NavHeader.last);
 
-	for (u32 i = 0; i < len(NavPath_ptrNavFrameArray); i++)
+	for (u32 i = 0; i < len(sdata_static.NavPath_ptrNavFrameArray); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &NavPath_ptrNavFrameArray[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.NavPath_ptrNavFrameArray[i]);
 	}
-	for (u32 i = 0; i < len(NavPath_ptrHeader); i++)
+	for (u32 i = 0; i < len(sdata_static.NavPath_ptrHeader); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &NavPath_ptrHeader[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.NavPath_ptrHeader[i]);
 	}
-	for (u32 i = 0; i < len(navBotList); i++)
+	for (u32 i = 0; i < len(sdata_static.navBotList); i++)
 	{
-		NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &navBotList[i]);
+		NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &sdata_static.navBotList[i]);
 	}
-	for (u32 i = 0; i < len(queueSlots); i++)
+	for (u32 i = 0; i < len(sdata_static.queueSlots); i++)
 	{
-		NativeCheckpoint_RelocateLoadQueueSlot(oldHeader, liveHeader, &queueSlots[i]);
+		NativeCheckpoint_RelocateLoadQueueSlot(oldHeader, liveHeader, &sdata_static.queueSlots[i]);
 	}
-	for (u32 i = 0; i < len(quadBlocksRendered); i++)
+	for (u32 i = 0; i < len(sdata_static.quadBlocksRendered); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &quadBlocksRendered[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.quadBlocksRendered[i]);
+	}
+	for (u32 playerIndex = 0; playerIndex < len(sdata_static.highDetailQuadBlocksRendered); playerIndex++)
+	{
+		for (u32 quadIndex = 0; quadIndex < len(sdata_static.highDetailQuadBlocksRendered[playerIndex]); quadIndex++)
+		{
+			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.highDetailQuadBlocksRendered[playerIndex][quadIndex]);
+		}
 	}
 
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &g_memcardState.ghostProfile_ptrGhostHeader);
-	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &g_memcardState.ghostProfile_fileName);
-	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &g_memcardState.ghostProfile_fileIconHeader);
-	NativeCheckpoint_RelocatePushBuffer(oldHeader, liveHeader, &pushBuffer_DecalMP);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.memcard.ghostProfile_ptrGhostHeader);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.memcard.ghostProfile_fileName);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.memcard.ghostProfile_fileIconHeader);
+	NativeCheckpoint_RelocatePushBuffer(oldHeader, liveHeader, &sdata_static.pushBuffer_DecalMP);
 }
 
 internal void NativeCheckpoint_RelocateD230Pointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuMain);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuPlayers1P2P);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuPlayers2P3P4P);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuDifficulty);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuRaceType);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuAdventure);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuCharacterSelect);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuTrackSelect);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuCupSelect);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuBattleWeapons);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuHighScores);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuScrapbook);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuLapSelect);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuBattleType);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuBattleLengthLifeTime);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuBattleLengthTimeTime);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuBattleLengthPoints);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuBattleLengthLifeLife);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_menuBattleStartGame);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &mm_highScoreMenu);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuMainMenu);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.rowsPlayers1P2P);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuPlayers1P2P);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.rowsChaosPrompt);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuChaosPrompt);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuPlayers2P3P4P);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuDifficulty);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuRaceType);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuAdventure);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuCharacterSelect);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuTrackSelect);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuCupSelect);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuBattleWeapons);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuHighScores);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuScrapbook);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuLapSel);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuBattleType);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuBattleLengthLifeTime);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuBattleLengthTimeTime);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuBattleLengthPoints);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuBattleLengthLifeLife);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuBattleStartGame);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D230.menuHighScore);
 
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mm_titleObject);
-	if (NativeCheckpoint_IsLivePointer(liveHeader, mm_titleObject))
+	for (u32 i = 0; i < len(D230.arrayMenuPtrs); i++)
 	{
-		NativeCheckpoint_RelocateTitle(oldHeader, liveHeader, mm_titleObject);
+		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &D230.arrayMenuPtrs[i]);
+	}
+	for (u32 i = 0; i < len(D230.battleMenuArray); i++)
+	{
+		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &D230.battleMenuArray[i]);
+	}
+	for (u32 i = 0; i < len(D230.cheats); i++)
+	{
+		NativeCheckpoint_RelocateImagePointerSlot(oldHeader, liveHeader, &D230.cheats[i].handler);
+	}
+	for (u32 i = 0; i < len(D230.characterSelectWindowPosByLayout); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.characterSelectWindowPosByLayout[i]);
+	}
+	for (u32 i = 0; i < len(D230.characterSelectTransitionByPlayerCount); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.characterSelectTransitionByPlayerCount[i]);
+	}
+	for (u32 i = 0; i < len(D230.playerNumberStrings); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.playerNumberStrings[i]);
 	}
 
-	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &mm_activeCharacterSelectWindowPos);
-	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &mm_activeCharacterSelectMeta);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mm_titleCameraPath);
-	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &mm_characterSelectTransitionMeta);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.titleObj);
+	if (NativeCheckpoint_IsLivePointer(liveHeader, D230.titleObj))
+	{
+		NativeCheckpoint_RelocateTitle(oldHeader, liveHeader, D230.titleObj);
+	}
+
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.activeCharacterSelectWindowPos);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.activeCharacterSelectMeta);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.titleIntroCameraPath);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D230.characterSelectTransitionMeta);
 }
 
 internal void NativeCheckpoint_RelocateV230Pointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
@@ -2003,33 +1699,63 @@ internal void NativeCheckpoint_RelocateV230Pointers(const struct NativeCheckpoin
 
 internal void NativeCheckpoint_RelocateD231Pointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	for (u32 i = 0; i < len(rb_minePoolItems); i++)
+	for (u32 i = 0; i < len(D231.minePoolItem); i++)
 	{
-		NativeCheckpoint_RelocateItemLinks(oldHeader, liveHeader, &rb_minePoolItems[i].item);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &rb_minePoolItems[i].mineWeapon);
+		NativeCheckpoint_RelocateItemLinks(oldHeader, liveHeader, &D231.minePoolItem[i].item);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D231.minePoolItem[i].mineWeapon);
 	}
 
-	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &rb_minePoolTaken);
-	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &rb_minePoolFree);
+	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &D231.minePoolTaken);
+	NativeCheckpoint_RelocateLinkedList(oldHeader, liveHeader, &D231.minePoolFree);
 }
 
 internal void NativeCheckpoint_RelocateD232Pointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &ah_menuTokenRelic);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &ah_menuHintMenu);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D232.menuTokenRelic);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &D232.menuHintMenu);
 
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &ah_ptrPauseObject);
-	NativeCheckpoint_RelocateAdventurePauseObject(oldHeader, liveHeader, &ah_pauseObject);
-	if ((ah_ptrPauseObject != &ah_pauseObject) && NativeCheckpoint_IsLivePointer(liveHeader, ah_ptrPauseObject))
+	for (u32 i = 0; i < len(D232.hubItemsXY_ptrArray); i++)
 	{
-		NativeCheckpoint_RelocateAdventurePauseObject(oldHeader, liveHeader, ah_ptrPauseObject);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D232.hubItemsXY_ptrArray[i]);
+	}
+
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D232.ptrPauseObject);
+	NativeCheckpoint_RelocateAdventurePauseObject(oldHeader, liveHeader, &D232.pauseObject);
+	if ((D232.ptrPauseObject != &D232.pauseObject) && NativeCheckpoint_IsLivePointer(liveHeader, D232.ptrPauseObject))
+	{
+		NativeCheckpoint_RelocateAdventurePauseObject(oldHeader, liveHeader, D232.ptrPauseObject);
 	}
 }
 
 internal void NativeCheckpoint_RelocateD233Pointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cs_bossModels[CS_BOSS_MODEL_HEAD]);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cs_bossModels[CS_BOSS_MODEL_BODY]);
+	struct
+	{
+		char **slots;
+		u32 count;
+	} tables[] = {
+	    {D233.danceFirstScripts, len(D233.danceFirstScripts)},
+	    {D233.danceOtherScripts, len(D233.danceOtherScripts)},
+	    {D233.introModelScripts, len(D233.introModelScripts)},
+	    {D233.introCutsceneOpcodes, len(D233.introCutsceneOpcodes)},
+	    {D233.creditsCutsceneOpcodes, len(D233.creditsCutsceneOpcodes)},
+	    {D233.boxModelScripts, len(D233.boxModelScripts)},
+	    {D233.advCharSelectSelectOpcodes, len(D233.advCharSelectSelectOpcodes)},
+	    {D233.advCharSelectDeselectOpcodes, len(D233.advCharSelectDeselectOpcodes)},
+	    {D233.boxAndAdvCharSelectExtraOpcodes, len(D233.boxAndAdvCharSelectExtraOpcodes)},
+	};
+
+	for (u32 i = 0; i < len(tables); i++)
+		for (u32 j = 0; j < tables[i].count; j++)
+			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &tables[i].slots[j]);
+	for (u32 i = 0; i < len(D233.particleConfigs); i++)
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D233.particleConfigs[i].emitter);
+	for (u32 i = 0; i < len(D233.cs_initMatrixTable); i++)
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D233.cs_initMatrixTable[i].data);
+	for (u32 i = 0; i < len(D233.bossCS); i++)
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D233.bossCS[i].opcode);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D233.bossModels[CS_BOSS_MODEL_HEAD]);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &D233.bossModels[CS_BOSS_MODEL_BODY]);
 }
 
 internal void NativeCheckpoint_RelocateCreditsObjPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader,
@@ -2060,26 +1786,26 @@ internal void NativeCheckpoint_RelocateCreditsObjPointers(const struct NativeChe
 
 internal void NativeCheckpoint_RelocateCreditsPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cs_creditsThread);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cs_dancerThread);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cs_dancer);
-	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cs_creditsStrings);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &creditsBSS.creditThread);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &creditsBSS.dancerThread);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &creditsBSS.dancerInst_invisible);
+	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &creditsBSS.ptrStrings);
 
-	if ((cs_creditsStringCount > 0) && ((u32)cs_creditsStringCount <= NATIVE_CHECKPOINT_CREDITS_STRING_CAP) &&
-	    NativeCheckpoint_IsLivePointer(liveHeader, cs_creditsStrings))
+	if ((creditsBSS.numStrings > 0) && ((u32)creditsBSS.numStrings <= NATIVE_CHECKPOINT_CREDITS_STRING_CAP) &&
+	    NativeCheckpoint_IsLivePointer(liveHeader, creditsBSS.ptrStrings))
 	{
-		for (s32 i = 0; i < cs_creditsStringCount; i++)
+		for (s32 i = 0; i < creditsBSS.numStrings; i++)
 		{
-			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &cs_creditsStrings[i]);
+			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &creditsBSS.ptrStrings[i]);
 		}
 	}
 
-	NativeCheckpoint_RelocateCreditsObjPointers(oldHeader, liveHeader, &cs_creditsObj);
+	NativeCheckpoint_RelocateCreditsObjPointers(oldHeader, liveHeader, &creditsBSS.creditsObj);
 }
 
 internal void NativeCheckpoint_RelocateGameTrackerPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	struct GameTracker *gGT = &g_gameTracker;
+	struct GameTracker *gGT = &sdata_static.gameTracker;
 
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &gGT->backBuffer);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &gGT->frontBuffer);
@@ -2147,8 +1873,8 @@ internal void NativeCheckpoint_RelocateGameTrackerPointers(const struct NativeCh
 	for (u32 i = 0; i < len(gGT->threadBuckets); i++)
 	{
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &gGT->threadBuckets[i].thread);
-		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &gGT->threadBuckets[i].s_longName);
-		NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &gGT->threadBuckets[i].s_shortName);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &gGT->threadBuckets[i].s_longName);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &gGT->threadBuckets[i].s_shortName);
 	}
 
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &gGT->ptrRenderBucketInstance);
@@ -2189,13 +1915,15 @@ internal void NativeCheckpoint_RelocateGameTrackerPointers(const struct NativeCh
 
 internal void NativeCheckpoint_RelocateRuntimePointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	NativeCheckpoint_RelocateGlobalPointers(oldHeader, liveHeader);
+	NativeCheckpoint_RelocateRDataPointers(oldHeader, liveHeader);
+	NativeCheckpoint_RelocateDataPointers(oldHeader, liveHeader);
+	NativeCheckpoint_RelocateSDataPointers(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateD230Pointers(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateV230Pointers(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateD231Pointers(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateD232Pointers(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateD233Pointers(oldHeader, liveHeader);
-	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &cs_menuGarage);
+	NativeCheckpoint_RelocateRectMenu(oldHeader, liveHeader, &gGarage.menuGarage);
 	NativeCheckpoint_RelocateCreditsPointers(oldHeader, liveHeader);
 	NativeCheckpoint_RelocateGameTrackerPointers(oldHeader, liveHeader);
 }
@@ -2217,7 +1945,7 @@ internal int NativeCheckpoint_CapturePointerSlotState(void *dst, int dstSize)
 
 	memset(state, 0, sizeof(*state));
 
-	for (u32 i = 0; i < s_nativeCheckpointPointerSlotCount; i++)
+	for (u32 i = 0; i < s_nativeCheckpointSlots.count; i++)
 	{
 		u32 slotAddress;
 		u32 slotOffset;
@@ -2226,7 +1954,7 @@ internal int NativeCheckpoint_CapturePointerSlotState(void *dst, int dstSize)
 		{
 			return 0;
 		}
-		if (!NativeCheckpoint_PtrToU32(s_nativeCheckpointPointerSlots[i], &slotAddress))
+		if (!NativeCheckpoint_PtrToU32(s_nativeCheckpointSlots.ordered[i], &slotAddress))
 		{
 			continue;
 		}
@@ -2260,7 +1988,7 @@ internal int NativeCheckpoint_ApplyPointerSlotState(const struct NativeCheckpoin
 		return 0;
 	}
 
-	s_nativeCheckpointPointerSlotCount = 0;
+	NativeCheckpointSlots_Reset(&s_nativeCheckpointSlots);
 
 	for (u32 i = 0; i < state->count; i++)
 	{
@@ -2281,19 +2009,19 @@ internal int NativeCheckpoint_ApplyPointerSlotState(const struct NativeCheckpoin
 
 internal void NativeCheckpoint_RelocateMempackPointers(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader)
 {
-	for (u32 i = 0; i < len(mempack); i++)
+	for (u32 i = 0; i < len(sdata_static.mempack); i++)
 	{
-		struct Mempack *pack = &mempack[i];
+		struct Mempack *mempack = &sdata_static.mempack[i];
 
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &pack->start);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &pack->lastFreeByte);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &pack->endOfAllocator);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &pack->endOfMemory);
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &pack->firstFreeByte);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mempack->start);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mempack->lastFreeByte);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mempack->endOfAllocator);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mempack->endOfMemory);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mempack->firstFreeByte);
 
-		for (u32 bookmarkIndex = 0; bookmarkIndex < len(pack->bookmarks); bookmarkIndex++)
+		for (u32 bookmarkIndex = 0; bookmarkIndex < len(mempack->bookmarks); bookmarkIndex++)
 		{
-			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &pack->bookmarks[bookmarkIndex]);
+			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &mempack->bookmarks[bookmarkIndex]);
 		}
 	}
 }
@@ -2308,10 +2036,6 @@ internal int NativeCheckpoint_CaptureRegion(u32 kind, void *dst, int dstSize)
 	{
 		return NativeState_Capture(dst, dstSize);
 	}
-	if (kind == NATIVE_CHECKPOINT_REGION_GLOB)
-	{
-		return NativeCheckpoint_CaptureGlobals(dst, dstSize);
-	}
 
 	void *src = NativeCheckpoint_GetRegionPtr(kind);
 	if (src == NULL)
@@ -2325,10 +2049,6 @@ internal int NativeCheckpoint_CaptureRegion(u32 kind, void *dst, int dstSize)
 
 internal int NativeCheckpoint_RestoreRegion(u32 kind, const void *src, int srcSize)
 {
-	if (kind == NATIVE_CHECKPOINT_REGION_GLOB)
-	{
-		return NativeCheckpoint_RestoreGlobals(src, srcSize);
-	}
 
 	void *dst = NativeCheckpoint_GetRegionPtr(kind);
 	if (dst == NULL)
@@ -2344,8 +2064,11 @@ internal int NativeCheckpoint_InitHeader(struct NativeCheckpointHeader *header)
 {
 	u32 offset = NativeCheckpoint_Align4((u32)sizeof(*header));
 	local_persist const u32 regionKinds[] = {
-	    NATIVE_CHECKPOINT_REGION_MPAK, NATIVE_CHECKPOINT_REGION_SCRP, NATIVE_CHECKPOINT_REGION_PMAP,
-	    NATIVE_CHECKPOINT_REGION_NATS, NATIVE_CHECKPOINT_REGION_GLOB,
+	    NATIVE_CHECKPOINT_REGION_RDATA, NATIVE_CHECKPOINT_REGION_DATA, NATIVE_CHECKPOINT_REGION_SDATA, NATIVE_CHECKPOINT_REGION_D230,
+	    NATIVE_CHECKPOINT_REGION_V230,  NATIVE_CHECKPOINT_REGION_D231, NATIVE_CHECKPOINT_REGION_D232,  NATIVE_CHECKPOINT_REGION_D233,
+	    NATIVE_CHECKPOINT_REGION_GAR3,  NATIVE_CHECKPOINT_REGION_CRD3, NATIVE_CHECKPOINT_REGION_MPAK,  NATIVE_CHECKPOINT_REGION_SCRP,
+	    NATIVE_CHECKPOINT_REGION_PMAP,  NATIVE_CHECKPOINT_REGION_NATS,
+	    NATIVE_CHECKPOINT_REGION_CHAR,
 	};
 
 	memset(header, 0, sizeof(*header));
@@ -2406,7 +2129,7 @@ internal int NativeCheckpoint_ValidateHeader(const struct NativeCheckpointHeader
 	{
 		return 0;
 	}
-	if ((header->size != liveHeader.size) || (header->regionCount != liveHeader.regionCount))
+	if ((header->size > liveHeader.size) || (header->regionCount != liveHeader.regionCount))
 	{
 		return 0;
 	}
@@ -2436,7 +2159,9 @@ internal int NativeCheckpoint_ValidateHeader(const struct NativeCheckpointHeader
 		const struct NativeCheckpointRegion *liveRegion = &liveHeader.regions[i];
 		const u32 end = region->offset + region->size;
 
-		if ((region->kind != liveRegion->kind) || (region->offset != liveRegion->offset) || (region->size != liveRegion->size))
+		const b32 sizeValid = region->kind == NATIVE_CHECKPOINT_REGION_CHAR ? region->size <= liveRegion->size : region->size == liveRegion->size;
+
+		if ((region->kind != liveRegion->kind) || (region->offset != liveRegion->offset) || !sizeValid)
 		{
 			return 0;
 		}
@@ -2470,6 +2195,10 @@ int NativeCheckpoint_Capture(void *dst, int dstSize)
 	{
 		return 0;
 	}
+	// The character arena is the last region, so only its live part is captured.
+	struct NativeCheckpointRegion *arenaRegion = &header.regions[header.regionCount - 1];
+	arenaRegion->size = (u32)Platform_GetCharacterArenaUsedSize();
+	header.size = NativeCheckpoint_Align4(arenaRegion->offset + arenaRegion->size);
 	if ((dst == NULL) || (dstSize < (int)header.size))
 	{
 		return 0;
@@ -2492,7 +2221,7 @@ int NativeCheckpoint_Capture(void *dst, int dstSize)
 		}
 	}
 
-	return 1;
+	return (int)header.size;
 }
 
 int NativeCheckpoint_Restore(const void *src, int srcSize)
@@ -2512,8 +2241,8 @@ int NativeCheckpoint_Restore(const void *src, int srcSize)
 		return 0;
 	}
 
-	// NOTE(aalhendi): Snapshot pristine overlay defaults before checkpoint
-	// restoration overwrites mutable overlay globals.
+	// Snapshot pristine overlay defaults before restored regions overwrite them.
+	// Also reset uncaptured state, such as the credits position prefix.
 	OVR230_ResetRuntimeState();
 	OVR231_ResetRuntimeState();
 	OVR232_ResetRuntimeState();
@@ -2561,6 +2290,29 @@ int NativeCheckpoint_Restore(const void *src, int srcSize)
 	if (!NativeState_Restore(&bytes[nativeStateRegion->offset], (int)nativeStateRegion->size))
 	{
 		return 0;
+	}
+	Bank_InvalidateLocalizedVoices();
+	if (sdata->lngFile != NULL && !LOAD_ApplyLanguage(g_config.textLanguage))
+	{
+		g_config.textLanguage = 1;
+		if (!LOAD_ApplyLanguage(g_config.textLanguage))
+		{
+			return 0;
+		}
+	}
+	LANG_Refresh(g_config.textLanguage);
+	// The restored timers and cooldowns no longer match the published file.
+	Chaos_MarkExternalEffectsDirty();
+	if (sdata->gGT != NULL)
+	{
+		if ((sdata->gGT->gameMode1 & MAIN_MENU) != 0)
+		{
+			LOAD_RefreshCharacterIcons();
+		}
+		else
+		{
+			LOAD_FinalizeCharacterIcons();
+		}
 	}
 
 	return 1;

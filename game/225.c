@@ -1,4 +1,5 @@
 #include <common.h>
+#include <character_icon.h>
 
 global_variable struct RectMenu menuVS;
 global_variable struct RectMenu menuBattle;
@@ -68,9 +69,8 @@ global_variable s16 s_standingsSuffixStringIds225[VB_MAX_PLAYERS];
 
 // NOTE(aalhendi): The matching build replaces these defaults through its
 // private retail-symbol header. Native uses the canonical aggregates below.
-#ifdef CTR_NATIVE
 #define VB_GAME_TRACKER_PAGE                 0u
-#define VB_BATTLE_COLOR_PTR                  (&battleSetup_Color_UI_1)
+#define VB_BATTLE_COLOR_PTR                  (&sdata->battleSetup_Color_UI_1)
 #define VB_STANDINGS_SUFFIX_PAGE             s_standingsSuffixStringIds225
 #define VB_ADD_STANDINGS_SUFFIX_LOW(value)   ((void)sizeof(value))
 #define VB_PLAYER_COUNT_FROM_PAGE(page)      ((void)sizeof(page), GAME_TRACKER->numPlyrCurrGame)
@@ -100,7 +100,6 @@ static inline void VB_DrawOuterRect(RECT *rect, const u32 *packedColor, s16 tran
 
 #define VB_DRAW_OUTER_RECT VB_DrawOuterRect
 #define VB_DRAW_POLY_FT4   DecalHUD_DrawPolyFT4
-#endif
 
 VB_VALIDATE_MATCHING_CONSTANTS()
 
@@ -141,9 +140,9 @@ void VB_EndEvent_DrawMenu(void)
 
 			displayedRankOffset = 0;
 
-			if (framesSinceRaceEnded < VB_RESULT_MAX_FRAMES)
+			if (GAME_FRAMES_SINCE_RACE_ENDED < VB_RESULT_MAX_FRAMES)
 			{
-				framesSinceRaceEnded++;
+				GAME_FRAMES_SINCE_RACE_ENDED++;
 			}
 
 			titleString = LNG_BATTLE;
@@ -181,7 +180,7 @@ void VB_EndEvent_DrawMenu(void)
 			GAME_TRACKER->renderFlags &= ~RENDER_FLAG_SPLIT_SCREEN_LINES;
 			RaceFlag_SetFullyOnScreen();
 
-			titleAnimationFrame = framesSinceRaceEnded;
+			titleAnimationFrame = GAME_FRAMES_SINCE_RACE_ENDED;
 			if (VB_MENU_SHOW_DELAY_FRAMES < titleAnimationFrame)
 			{
 				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), VB_TITLE_ENTRY_X, screenY, VB_TITLE_TARGET_X, screenY,
@@ -192,12 +191,12 @@ void VB_EndEvent_DrawMenu(void)
 				UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), VB_TITLE_ENTRY_X, screenY, VB_TITLE_ENTRY_X, screenY, titleAnimationFrame, VB_LERP_FRAMES);
 			}
 
-			DecalFont_DrawLine(lngStrings[titleString], pos.x, pos.y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[titleString], pos.x, pos.y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 			screenY += VB_TITLE_TO_ROWS_Y;
 			resultIndex = 0;
 
-			DecalFont_DrawLine(lngStrings[LNG_STANDINGS], pos.x, pos.y + VB_STANDINGS_SUBTITLE_Y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
+			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_STANDINGS], pos.x, pos.y + VB_STANDINGS_SUBTITLE_Y, FONT_BIG, (JUSTIFY_CENTER | ORANGE));
 
 			titleAnimationFrame = (s16)standingsEntryCount;
 			{
@@ -243,7 +242,7 @@ void VB_EndEvent_DrawMenu(void)
 						teamCount = teamPlayerCount[GAME_TRACKER->battleSetup.standingsOrder[resultIndex]];
 						rankTextBaselineOffset = VB_BATTLE_RANK_TEXT_CENTER_Y;
 						teamPlayerHeight = teamCount * VB_BATTLE_PLAYER_ICON_SPACING;
-						rowFrame = framesSinceRaceEnded;
+						rowFrame = GAME_FRAMES_SINCE_RACE_ENDED;
 
 						if (rowFrame > rowDelay)
 						{
@@ -260,15 +259,13 @@ void VB_EndEvent_DrawMenu(void)
 						if ((GAME_TRACKER->gameMode1 & BATTLE_MODE) == 0)
 						{
 							s16 iconY;
-							s16 *vsCharacterIDs;
 
 							iconY = s_vsStandingsYByPlayerCount[standingsConfigIndex][standingsPosition];
 							rankTextY = iconY;
-							vsCharacterIDs = g_characterIDs;
 
 							VB_DRAW_POLY_FT4(
-							    GAME_TRACKER->ptrIcons[MetaDataCharacters[vsCharacterIDs[GAME_TRACKER->battleSetup.standingsOrder[resultIndex]]].iconID], pos.x,
-							    iconY, &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, VB_ICON_TRANSPARENCY, VB_ICON_SCALE);
+							    LOAD_GetCharacterIcon(Character_FromDriver(GAME_TRACKER->battleSetup.standingsOrder[resultIndex])),
+							    pos.x, iconY, &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, VB_ICON_TRANSPARENCY, VB_ICON_SCALE);
 						}
 						else
 						{
@@ -288,7 +285,7 @@ void VB_EndEvent_DrawMenu(void)
 									if (GAME_TRACKER->drivers[player]->BattleHUD.teamID == GAME_TRACKER->battleSetup.standingsOrder[resultIndex])
 									{
 										iconSlotBeforeIncrement = iconSlot;
-										VB_DRAW_POLY_FT4(GAME_TRACKER->ptrIcons[MetaDataCharacters[g_characterIDs[player]].iconID], pos.x,
+											VB_DRAW_POLY_FT4(LOAD_GetCharacterIcon(Character_FromDriver(player)), pos.x,
 										                 battleIconY + iconSlotBeforeIncrement * VB_BATTLE_PLAYER_ICON_SPACING,
 										                 &GAME_TRACKER->backBuffer->primMem, GAME_TRACKER->pushBuffer_UI.ptrOT, VB_ICON_TRANSPARENCY,
 										                 VB_ICON_SCALE);
@@ -344,7 +341,7 @@ void VB_EndEvent_DrawMenu(void)
 
 							DrawPlace:
 								sprintf(
-								    text, "%d%s-%2.02ld", player + 1, lngStrings[s_standingsSuffixStringIds225[player]],
+								    text, "%d%s-%2.02ld", player + 1, GAME_LANGUAGE_STRINGS[s_standingsSuffixStringIds225[player]],
 								    CTR_PRINTF_PSX_LONG(
 								        GAME_TRACKER
 								            ->standingsPoints[GAME_TRACKER->battleSetup.standingsOrder[resultIndex] * VB_STANDINGS_POINTS_PER_ENTRY + player]));
@@ -382,7 +379,7 @@ void VB_EndEvent_DrawMenu(void)
 						rowStagger += VB_ROW_STAGGER_FRAMES;
 						previousStandingsScore = (s16)GAME_TRACKER->battleSetup.standingsScore[GAME_TRACKER->battleSetup.standingsOrder[resultIndex]];
 
-						sprintf(rankText, rankFormat, displayedRankNumber, lngStrings[*rankSuffix]);
+						sprintf(rankText, rankFormat, displayedRankNumber, GAME_LANGUAGE_STRINGS[*rankSuffix]);
 						resultIndex++;
 						DecalFont_DrawLine(text, pos.x + VB_STANDINGS_RANK_X_OFFSET, rankTextY + VB_STANDINGS_RANK_Y_OFFSET, FONT_BIG,
 						                   (JUSTIFY_CENTER | ORANGE));
@@ -456,7 +453,7 @@ void VB_EndEvent_DrawMenu(void)
 					}
 
 					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&(pos)), VB_PUSH_BUFFER_FROM_OFFSET(pushBufferOffset).rect.x,
-					                 VB_PUSH_BUFFER_FROM_OFFSET(pushBufferOffset).rect.y, VB_WINNER_TARGET_X, VB_WINNER_TARGET_Y, framesSinceRaceEnded,
+					                 VB_PUSH_BUFFER_FROM_OFFSET(pushBufferOffset).rect.y, VB_WINNER_TARGET_X, VB_WINNER_TARGET_Y, GAME_FRAMES_SINCE_RACE_ENDED,
 					                 VB_WINNER_LERP_FRAMES);
 
 					box.x = pos.x - VB_WINNER_BOX_X_PAD;
@@ -483,7 +480,7 @@ void VB_EndEvent_DrawMenu(void)
 		}
 	}
 
-	if (((menuReadyToPass & VB_MENU_READY_SHOW_MENU) == 0) && (VB_MENU_SHOW_DELAY_FRAMES < framesSinceRaceEnded))
+	if (((GAME_MENU_READY & VB_MENU_READY_SHOW_MENU) == 0) && (VB_MENU_SHOW_DELAY_FRAMES < GAME_FRAMES_SINCE_RACE_ENDED))
 	{
 		if ((GAME_TRACKER->gameMode1 & BATTLE_MODE) != 0)
 		{
@@ -494,7 +491,7 @@ void VB_EndEvent_DrawMenu(void)
 			RECTMENU_Show(&menuVS);
 		}
 
-		menuReadyToPass |= VB_MENU_READY_SHOW_MENU;
+		GAME_MENU_READY |= VB_MENU_READY_SHOW_MENU;
 	}
 }
 

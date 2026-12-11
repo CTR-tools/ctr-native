@@ -1,16 +1,11 @@
 #include <common.h>
+#include <platform/custom-tracks/native_track_library.h>
+#include <custom-characters/character_resources.h>
 
-char s_ghost_record_buffer[0x14] CTR_PSX_MATCH_SECTION(".rdata.s_ghost_record_buffer") = "ghost record buffer";
-char s_GhostTape_[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_GhostTape_") = "ghost tape";
-char s_ghost[8] CTR_PSX_MATCH_SECTION(".data.s_ghost") = "ghost";
-b16 boolGhostsDrawing CTR_PSX_MATCH_SECTION(".sbss.boolGhostsDrawing") = 0;
-struct GhostTape *ptrGhostTape[2] CTR_PSX_MATCH_SECTION(".bss.ptrGhostTape") = {0};
-
-// NOTE(aalhendi): GhostReplay.c and GhostTape.c shared one retail translation
-// unit, so GhostReplay accesses these three GhostTape globals via $gp.
-extern s16 ghostOverflowTextTimer CTR_PSX_MATCH_SECTION(".sbss");
-extern struct GhostHeader *ptrGhostTapePlaying CTR_PSX_MATCH_SECTION(".sbss");
-extern b16 boolCanSaveGhost CTR_PSX_MATCH_SECTION(".sbss");
+// NOTE(aalhendi): Allocation labels live in resident read-only data on PSX;
+// native does not load that executable region as live string storage.
+#define GHOST_RECORD_BUFFER_NAME "ghost record buffer"
+#define GHOST_TAPE_NAME          "ghost tape"
 
 internal inline s32 Ghost_LerpRot12(s32 curr, s32 next, s32 t)
 {
@@ -33,46 +28,43 @@ void GhostReplay_ThTick(struct Thread *t)
 	struct GhostPacket *packet, *currPacket, *nextPacket;
 	u8 *buffer;
 
-#if defined(CTR_NATIVE)
 	// NOTE(aalhendi): Retail checks the driver only after dereferencing it.
 	// Native must reject incomplete pool objects before reading their fields.
 	if (d == NULL)
 	{
 		return;
 	}
-#endif
 	tape = d->ghostTape;
 	inst = d->instSelf;
-#if defined(CTR_NATIVE)
 	if (inst == NULL)
 	{
 		return;
 	}
 	if (tape == NULL)
 	{
-		goto hidden;
+		inst->flags |= HIDE_MODEL;
+		return;
 	}
 	// NOTE(aalhendi): Valid tapes anchor their first position before any delta.
 	// Initialize native scratch state too, rather than expose stale stack data.
 	tmpPos.x = tmpPos.y = tmpPos.z = 0;
-#endif
 
 	inst->scale.x = inst->scale.y = inst->scale.z = 0xccc;
 
 	// The human replay thread also owns the six-second recording warning.
-	if (ghostOverflowTextTimer != 0 && d->ghostID == 0)
+	if (GHOST_OVERFLOW_TIMER != 0 && d->ghostID == 0)
 	{
 		s16 color = 0x8004;
-		if (ghostOverflowTextTimer & 1)
+		if (GHOST_OVERFLOW_TIMER & 1)
 		{
 			color = 0x8003;
 		}
-		DecalFont_DrawLine(lngStrings[LNG_GHOST_DATA_OVERFLOW], 0x100, 0x28, 2, color);
-		DecalFont_DrawLine(lngStrings[LNG_CAN_NOT_SAVE_GHOST_DATA], 0x100, 0x32, 2, color);
-		ghostOverflowTextTimer--;
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_GHOST_DATA_OVERFLOW], 0x100, 0x28, 2, color);
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_CAN_NOT_SAVE_GHOST_DATA], 0x100, 0x32, 2, color);
+		GHOST_OVERFLOW_TIMER--;
 	}
 
-	if (!boolGhostsDrawing || (GAME_TRACKER->gameMode1 & DEBUG_MENU) || d == NULL || d->ghostTape->ptrEnd == d->ghostTape->ptrStart || !d->ghostBoolInit)
+	if (!GHOST_DRAWING || (GAME_TRACKER->gameMode1 & DEBUG_MENU) || d == NULL || d->ghostTape->ptrEnd == d->ghostTape->ptrStart || !d->ghostBoolInit)
 	{
 		goto hidden;
 	}
@@ -325,8 +317,8 @@ void GhostReplay_Init1(void)
 {
 	s16 i;
 
-	boolCanSaveGhost = 0;
-	boolGhostsDrawing = 0;
+	GHOST_CAN_SAVE = 0;
+	GHOST_DRAWING = 0;
 
 	// Only a time trial allocates recording and replay storage.
 	if ((GAME_TRACKER->gameMode1 & GAME_MODE_TIME_TRIAL_GAMEPLAY_MASK) != TIME_TRIAL)
@@ -334,24 +326,33 @@ void GhostReplay_Init1(void)
 		return;
 	}
 
-	GhostRecording.ptrGhost = MEMPACK_AllocMem(GHOST_RECORD_BUFFER_SIZE, s_ghost_record_buffer);
-	GhostRecording.ptrStartOffset = GHOSTHEADER_GETRECORDBUFFER(GhostRecording.ptrGhost);
-	GhostRecording.ptrEndOffset = (char *)GhostRecording.ptrGhost + 0x3dfc;
+	GHOST_RECORDING.ptrGhost = MEMPACK_AllocMem(GHOST_RECORD_BUFFER_SIZE, GHOST_RECORD_BUFFER_NAME);
+	GHOST_RECORDING.ptrStartOffset = GHOSTHEADER_GETRECORDBUFFER(GHOST_RECORDING.ptrGhost);
+	GHOST_RECORDING.ptrEndOffset = (char *)GHOST_RECORDING.ptrGhost + 0x3dfc;
 
-	// Human and staff replay objects exist even when their tape is empty.
-	for (i = 0; i < 2; i++)
+	/* A custom track has a human ghost only, never the retail time-trial ghost. */
+	int customTrack = NativeTrackRegistry_Get(NativeTrackLibrary_Current(), GAME_TRACKER->levelID) != NULL;
+	if (customTrack && GHOST_PLAYING == NULL)
+	{
+		GHOST_REPLAY_HUMAN = 0;
+	}
+
+	// ALWAYS initialize ghost threads, even if gh == 0,
+	// or else the "Ghost Too Big" text will never play.
+	// 0: human ghost, 1: N Tropy / Oxide ghost
+	for (i = 0; i < (customTrack ? 1 : 2); i++)
 	{
 		struct GhostTape *tape;
-		ptrGhostTape[i] = MEMPACK_AllocMem(sizeof(struct GhostTape), s_GhostTape_);
-		tape = ptrGhostTape[i];
+		GHOST_TAPES[i] = MEMPACK_AllocMem(sizeof(struct GhostTape), GHOST_TAPE_NAME);
+		tape = GHOST_TAPES[i];
 
 		switch (i)
 		{
 		case 0:
-			tape->selectedHeader = ptrGhostTapePlaying;
+			tape->selectedHeader = GHOST_PLAYING;
 			break;
 		case 1:
-			if (gameSave.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_BEATEN)
+			if (GAME_SAVE.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_BEATEN)
 			{
 				tape->selectedHeader = (ST1_GETPOINTERS(GAME_TRACKER->level1->ptrSpawnType1))[ST1_NOXIDE];
 			}
@@ -363,7 +364,6 @@ void GhostReplay_Init1(void)
 		}
 
 		tape->gh = tape->selectedHeader;
-#if defined(CTR_NATIVE)
 		// NOTE(aalhendi): No saved human ghost is normal on a fresh time trial.
 		// PSX can read its mapped low memory; native represents it as an empty
 		// tape while retaining the thread that displays recording warnings.
@@ -378,7 +378,6 @@ void GhostReplay_Init1(void)
 			}
 			continue;
 		}
-#endif
 		tape->ptrStart = GHOSTHEADER_GETRECORDBUFFER(tape->gh);
 		tape->ptrEnd = (char *)tape->ptrStart + tape->gh->size;
 		tape->constDEADC0ED = 0xDEADC0ED;
@@ -389,7 +388,7 @@ void GhostReplay_Init1(void)
 		}
 	}
 
-	for (i = 0; i < 2; i++)
+	for (i = 0; i < (customTrack ? 1 : 2); i++)
 	{
 		struct Driver *ghostDriver;
 		struct GhostTape *tape;
@@ -397,42 +396,37 @@ void GhostReplay_Init1(void)
 		// NOTE(aalhendi): Keep retail's model lookup register across the wake test.
 		register struct Model *wake CTR_PSX_REGISTER("v0");
 		struct Instance *inst;
-		struct Thread *t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(4, NONE, LARGE, GHOST), GhostReplay_ThTick, s_ghost, 0);
+		struct Thread *t = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(4, NONE, LARGE, GHOST), GhostReplay_ThTick, GHOST_NAME, 0);
 
-#if defined(CTR_NATIVE)
 		// NOTE(aalhendi): Pool exhaustion may return no thread or instance.
 		// Leave incomplete ghosts inactive; Init2 and ThTick skip them.
 		if (t == NULL)
 		{
 			continue;
 		}
-#endif
 		t->modelIndex = DYNAMIC_GHOST;
 		t->flags |= THREAD_FLAG_DISABLE_COLLISION;
 
 		ghostDriver = t->object;
 		memset(ghostDriver, 0, sizeof(*ghostDriver));
-		tape = ptrGhostTape[i];
+		ghostDriver->maskIsAku = -1;
+		tape = GHOST_TAPES[i];
 		ghostDriver->ghostID = i;
 		ghostDriver->ghostBoolInit = 0;
 		ghostDriver->ghostTape = tape;
 		ghostDriver->driverID = i + 1;
 
-		model = VehBirth_GetModelByName(MetaDataCharacters[g_characterIDs[i + 1]].name_Debug);
-#if defined(CTR_NATIVE)
+		model = LOAD_GetDriverModel(i + 1, GAME_CHARACTER_IDS[i + 1]);
 		if (model == NULL)
 		{
 			continue;
 		}
-#endif
 		inst = INSTANCE_Birth3D(model, model->name, t);
 		t->inst = inst;
-#if defined(CTR_NATIVE)
 		if (inst == NULL)
 		{
 			continue;
 		}
-#endif
 
 		wake = GAME_TRACKER->modelPtr[STATIC_WAKE];
 		if (wake)
@@ -477,20 +471,18 @@ void GhostReplay_Init2(void)
 		{
 			continue;
 		}
-#if defined(CTR_NATIVE)
 		if (driver->ghostTape == NULL || driver->instSelf == NULL)
 		{
 			continue;
 		}
-#endif
 
 		if (driver->ghostTape->ptrEnd == driver->ghostTape->ptrStart)
 		{
 			continue;
 		}
 
-		if (!((driver->ghostID == 0 && boolReplayHumanGhost) ||
-		      (driver->ghostID == 1 && (gameSave.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_OPEN))))
+		if (!((driver->ghostID == 0 && GHOST_REPLAY_HUMAN) ||
+		      (driver->ghostID == 1 && (GAME_SAVE.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_OPEN))))
 		{
 			continue;
 		}
@@ -504,36 +496,34 @@ void GhostReplay_Init2(void)
 		tape->timeInPacket01 = 0;
 		tape->ptrCurr = tape->ptrStart;
 
-		boolGhostsDrawing = 1;
+		GHOST_DRAWING = 1;
 		driver->ghostBoolInit = 1;
 		driver->ghostBoolStarted = 0;
 
 		characterIndex = (u16)driver->ghostID + 1;
 		if ((u16)driver->ghostID != 0)
 		{
-			if (gameSave.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_BEATEN)
+			if (GAME_SAVE.progress.highScoreTracks[GAME_TRACKER->levelID].timeTrialFlags & TT_NTROPY_BEATEN)
 			{
 				characterIndex = (u16)driver->ghostID + 2;
 			}
 		}
 
-		model = VehBirth_GetModelByName(MetaDataCharacters[g_characterIDs[characterIndex]].name_Debug);
-#if defined(CTR_NATIVE)
+		model = LOAD_GetDriverModel(characterIndex, GAME_CHARACTER_IDS[characterIndex]);
+		VehBirth_SetWheels(driver, Character_DriverHasWheels(characterIndex));
 		if (model == NULL)
 		{
 			driver->ghostBoolInit = 0;
 			inst->flags |= HIDE_MODEL;
 			continue;
 		}
-#endif
-		driver->wheelSize = (g_characterIDs[characterIndex] != NITROS_OXIDE) ? 0xccc : 0;
 		if (driver->ghostID != 0)
 		{
-			name = s_ghost1;
+			name = GHOST_NAME_STAFF;
 		}
 		else
 		{
-			name = s_ghost0;
+			name = GHOST_NAME_HUMAN;
 		}
 		INSTANCE_Birth(inst, model, name, inst->thread, 7);
 		GhostReplay_ThTick(thread);

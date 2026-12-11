@@ -9,7 +9,7 @@ char *MEMCARD_StringInit(int slotIndex, char *dstString)
 
 	if (!dstString)
 	{
-		defaultString = s_memcardDirHeader;
+		defaultString = GAME_MEMCARD_DIR_HEADER;
 		CTR_PSX_KEEP_VALUE_RELAXED(defaultString);
 		dstString = defaultString;
 	}
@@ -18,13 +18,9 @@ char *MEMCARD_StringInit(int slotIndex, char *dstString)
 
 	firstDigit = ('0' + ((slotIndex >> 4) & 1)) << 16;
 	secondDigit = (('0' + (slotIndex & 3)) << 24) | 0x7562;
-	CTR_WriteU32AlignedLE(dstString, firstDigit | secondDigit);
+	CTR_WriteU32LE(dstString, firstDigit | secondDigit);
 	// NOTE(aalhendi): Native char buffers need byte writes; retail uses one halfword store.
-#ifdef CTR_NATIVE
 	CTR_WriteU16LE(dstString + 4, 0x3a);
-#else
-	*(u16 *)(dstString + 4) = 0x3a;
-#endif
 	return dstString;
 }
 

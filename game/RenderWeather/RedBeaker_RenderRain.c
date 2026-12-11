@@ -1,6 +1,5 @@
 #include <common.h>
-
-#ifdef CTR_NATIVE
+#include <platform/native_pgxp.h>
 
 #define RED_BEAKER_CENTER_XY 0x02000080u
 #define RED_BEAKER_XY_MASK   0xfffeffffu
@@ -26,7 +25,7 @@ static u32 RedBeaker_ReadWord(const void *base, int offset)
 
 static s16 RedBeaker_ReadS16(const void *base, int offset)
 {
-	return CTR_ReadS16LE((const u8 *)base + offset);
+	return (s16)CTR_ReadU16LE((const u8 *)base + offset);
 }
 
 static s8 RedBeaker_ReadS8(const void *base, int offset)
@@ -88,7 +87,7 @@ static void RedBeaker_EmitLine(u32 **primCursor, u32 *ot, u32 color)
 	CtrGpu_WritePackedXY(&line->x0, MFC2(12));
 	CtrGpu_WriteColorCode(&line->r1, color);
 	CtrGpu_WritePackedXY(&line->x1, MFC2(13));
-	CtrGpu_LinkPacketFullOTTag(ot, &line->tag, line, 0x04000000);
+	CtrGpu_LinkPacket24(ot, &line->tag, line, 0x04000000);
 	*primCursor = (u32 *)(line + 1);
 }
 
@@ -98,7 +97,7 @@ static void RedBeaker_EmitDrawMode(u32 **primCursor, u32 *ot, u32 drawMode)
 
 	packet->drawMode = drawMode;
 	packet->terminator = 0;
-	CtrGpu_LinkPacketFullOTTag(ot, &packet->tag, packet, 0x02000000);
+	CtrGpu_LinkPacket24(ot, &packet->tag, packet, 0x02000000);
 	*primCursor = (u32 *)(packet + 1);
 }
 
@@ -170,19 +169,14 @@ static void RedBeaker_RenderPass(u32 **primCursor, u32 *ot, u32 color, u32 drawM
 struct RedBeakerRainScratch
 {
 	u32 centerXY;
-	u32 otBase;
-	u32 firstRain;
-	u8 pad_0c[0x0c];
+	u8 pad_04[0x14];
 	u32 colorTop;
 	u32 colorBottom;
 };
 
 CTR_STATIC_ASSERT(offsetof(struct RedBeakerRainScratch, centerXY) == 0x00);
-CTR_STATIC_ASSERT(offsetof(struct RedBeakerRainScratch, otBase) == 0x04);
-CTR_STATIC_ASSERT(offsetof(struct RedBeakerRainScratch, firstRain) == 0x08);
 CTR_STATIC_ASSERT(offsetof(struct RedBeakerRainScratch, colorTop) == 0x18);
 CTR_STATIC_ASSERT(offsetof(struct RedBeakerRainScratch, colorBottom) == 0x1C);
-CTR_STATIC_ASSERT(sizeof(struct RedBeakerRainScratch) == 0x20);
 
 void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct JitPool *rain, u8 numPlyr, int gameMode1)
 {
@@ -190,10 +184,8 @@ void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct
 	struct RainLocal *firstRain = (struct RainLocal *)rain->taken.first;
 	struct RedBeakerRainScratch *scratch = CTR_SCRATCHPAD_PTR(struct RedBeakerRainScratch, 0x30);
 
-	// NOTE(aalhendi): Native uses its host ABI instead of scratchpad register
-	// saves, but retains the observed 32-bit pointer words. Retail's empty-list
-	// branch delay slot writes firstRain even when the pointer is NULL.
-	scratch->firstRain = (u32)firstRain;
+	// NOTE(aalhendi): PSX-backfeed blocker: retail saves/restores callee registers in scratchpad 0x00-0x2c and stores 32-bit pointer cursors at 0x34/0x38.
+	// Native C keeps pointer cursors as host-width locals; restore those exact scratchpad pointer stores before PSX backfeed.
 	if (firstRain == NULL)
 	{
 		primMem->cursor = prim;
@@ -215,6 +207,7 @@ void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct
 		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x04), 1);
 		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x08), 2);
 		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x0c), 3);
+		NativePgxp_LoadTransform(&pb->matrix_ViewProj, &pb->matrix_ViewProj.m[0][0], pb->matrix_ViewProj.t, 0);
 		CTC2(RedBeaker_ReadWord(&pb->matrix_ViewProj, 0x10), 4);
 
 		CTC2((u32)(s32)pb->rect.w << 15, 24);
@@ -223,7 +216,6 @@ void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct
 
 		screenBounds = RedBeaker_ReadWord(pb, 0x20);
 		otBase = pb->ptrOT;
-		scratch->otBase = (u32)otBase;
 		playerOffset = playerIndex * sizeof(struct InstDrawPerPlayer);
 
 		for (rainLocal = firstRain; rainLocal != NULL; rainLocal = rainLocal->next)
@@ -256,8 +248,6 @@ void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct
 			if (gameMode1 == 0)
 			{
 				CTR_WriteU32LE(&rainLocal->scroll.x, nextScrollXY);
-				// NOTE(aalhendi): Retail SW also writes the upper half into the
-				// scroll padding word; a narrowed SH leaves stale native bytes.
 				CTR_WriteU32LE(&rainLocal->scroll.z, (u32)nextScrollZ);
 			}
 
@@ -311,7 +301,3 @@ void RedBeaker_RenderRain(struct PushBuffer *pb, struct PrimMem *primMem, struct
 
 	primMem->cursor = prim;
 }
-
-#else
-#include "RedBeaker_Retail.inc"
-#endif

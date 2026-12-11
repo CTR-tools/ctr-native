@@ -145,65 +145,18 @@ struct GhostHeader
 
 #define GHOSTHEADER_GETRECORDBUFFER(x) ((char *)((x) + 1))
 
-struct GhostRecording
-{
-	// 0x00: start of entire ghost (first byte of header)
-	struct GhostHeader *ptrGhost;
-
-	// 0x04: beginning of recording buffer, after ghost header
-	char *ptrStartOffset;
-
-	// 0x08: max address a ghost can record to
-	char *ptrEndOffset;
-
-	// 0x0c: current "end", where you append buffer
-	char *ptrCurrOffset;
-
-	// 0x10: emit a movement sample every eight frames
-	s32 frameCount;
-
-	// 0x14: emit an absolute position at least every 32 movement samples
-	s32 sampleCount;
-
-	// 0x18
-	s32 lastPositionPacketTimeMS;
-
-	// 0x1c
-	s32 timeElapsedInRace;
-
-	// 0x20
-	s32 turboPadBoostCooldownFrames;
-
-	// 0x24
-	s16 lastSampledPositionX;
-
-	// 0x26
-	s16 lastSampledPositionY;
-
-	// 0x28
-	s16 lastSampledPositionZ;
-
-	// 0x2a
-	s16 unk_8fc1e;
-
-	// 0x2c
-	s32 animFrame;
-	s32 animIndex;
-	u32 instanceFlags;
-};
-
-// NOTE(aalhendi): External callers address these small globals absolutely on
-// PSX; the owning ghost and memcard translation units override to .sbss.
-extern b16 boolGhostsDrawing CTR_PSX_MATCH_SECTION(".bss");
-extern b16 boolGhostTooBigToSave CTR_PSX_MATCH_SECTION(".bss");
-extern s16 ghostOverflowTextTimer CTR_PSX_MATCH_SECTION(".bss");
-extern struct GhostTape *ptrGhostTape[2] CTR_PSX_MATCH_SECTION(".bss");
-extern struct GhostHeader *ptrGhostTapePlaying CTR_PSX_MATCH_SECTION(".bss");
-extern b16 boolCanSaveGhost CTR_PSX_MATCH_SECTION(".bss");
-extern b16 boolReplayHumanGhost CTR_PSX_MATCH_SECTION(".bss");
-extern struct GhostRecording GhostRecording;
-extern char s_ghost[8];
-extern char s_ghost1[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_ghost0[] CTR_PSX_MATCH_SECTION(".data");
+#ifndef GHOST_RECORDING
+#define GHOST_RECORDING      (sdata->GhostRecording)
+#define GHOST_PLAYING        (sdata->ptrGhostTapePlaying)
+#define GHOST_CAN_SAVE       (sdata->boolCanSaveGhost)
+#define GHOST_TOO_BIG        (sdata->boolGhostTooBigToSave)
+#define GHOST_OVERFLOW_TIMER (sdata->ghostOverflowTextTimer)
+#define GHOST_DRAWING        (sdata->boolGhostsDrawing)
+#define GHOST_TAPES          (sdata->ptrGhostTape)
+#define GHOST_REPLAY_HUMAN   (sdata->boolReplayHumanGhost)
+#define GHOST_NAME           (sdata->s_ghost)
+#define GHOST_NAME_STAFF     (sdata->s_ghost1)
+#define GHOST_NAME_HUMAN     (sdata->s_ghost0)
+#endif
 
 #endif

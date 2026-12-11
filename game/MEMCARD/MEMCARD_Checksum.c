@@ -1,8 +1,5 @@
 #include <common.h>
 
-s32 crc16_checkpoint_byteIndex CTR_PSX_MATCH_SECTION(".sbss.crc16_checkpoint_byteIndex") = 0;
-s32 crc16_checkpoint_status CTR_PSX_MATCH_SECTION(".sbss.crc16_checkpoint_status") = 0;
-
 u32 MEMCARD_CRC16(u32 crc, int nextByte)
 {
 	int i;
@@ -44,7 +41,7 @@ void MEMCARD_ChecksumSave(u8 *saveBytes, int len)
 		} while (i < end);
 	}
 
-	crc16_checkpoint_status = crc;
+	sdata->crc16_checkpoint_status = crc;
 	// NOTE(aalhendi): Commit the checkpoint before the two finishing CRC calls.
 	CTR_PSX_MEMORY_BARRIER();
 
@@ -59,4 +56,48 @@ void MEMCARD_ChecksumSave(u8 *saveBytes, int len)
 	checksumByte[0] = (u8)(crc >> 8);
 	CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(checksumByte, saveBytes, i);
 	checksumByte[1] = (u8)crc;
+}
+
+int MEMCARD_ChecksumLoad(u8 *saveBytes, int len)
+{
+	int byteIndex = sdata->crc16_checkpoint_byteIndex;
+	int byteIndexEnd;
+	b32 boolFinishThisFrame;
+	int crc = sdata->crc16_checkpoint_status;
+
+	if ((sdata->memcardStatusFlags & MEMCARD_STATUS_SYNC_CHECKSUM) == 0)
+	{
+		byteIndexEnd = byteIndex + 0x200;
+		boolFinishThisFrame = false;
+
+		if (byteIndexEnd < len - 2)
+		{
+			goto RunChecksum;
+		}
+	}
+
+	boolFinishThisFrame = true;
+	byteIndexEnd = len - 2;
+
+RunChecksum:
+	for (; byteIndex < byteIndexEnd; byteIndex++)
+	{
+		crc = MEMCARD_CRC16(crc, saveBytes[byteIndex]);
+	}
+
+	sdata->crc16_checkpoint_byteIndex = byteIndex;
+	sdata->crc16_checkpoint_status = crc;
+
+	if (!boolFinishThisFrame)
+	{
+		return MC_RETURN_PENDING;
+	}
+
+	crc = MEMCARD_CRC16(crc, saveBytes[byteIndex]);
+	crc = MEMCARD_CRC16(crc, saveBytes[byteIndex + 1]);
+
+	// Will return one of these:
+	// 0: MC_RETURN_IOE
+	// 1: MC_RETURN_TIMEOUT
+	return (u32)(crc != 0);
 }

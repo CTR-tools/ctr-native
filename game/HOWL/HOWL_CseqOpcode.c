@@ -1,16 +1,12 @@
 #include <common.h>
-
-// NOTE(aalhendi): HOWL_CseqOpcode shared the retail HOWL_Load TU, so vol_Music
-// and howl_spuAddrs use $gp here.
-extern u8 vol_Music CTR_PSX_MATCH_SECTION(".sbss");
-extern struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".sbss");
+#include <platform/native_spu_memory.h>
 
 void cseq_opcode01_noteoff(struct SongSeq *seq)
 {
 	struct ChannelStats *curr, *backupNext;
 	u8 *currNote = seq->currNote;
 
-	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = backupNext)
+	for (curr = (struct ChannelStats *)GAME_CHANNEL_TAKEN.first; curr != NULL; curr = backupNext)
 	{
 		backupNext = curr->link.links.next;
 
@@ -32,15 +28,15 @@ void cseq_opcode01_noteoff(struct SongSeq *seq)
 		}
 
 		// enable OFF flag, disable ON flag
-		ChannelUpdateFlags[curr->channelID] |= HOWL_CHANNEL_UPDATE_OFF;
+		GAME_CHANNEL_UPDATE_FLAGS[curr->channelID] |= HOWL_CHANNEL_UPDATE_OFF;
 		// NOTE(aalhendi): Retail rereads the word for the second flag update.
-		*(volatile u32 *)&ChannelUpdateFlags[curr->channelID] &= ~HOWL_CHANNEL_UPDATE_KEY_ON;
+		*(volatile u32 *)&GAME_CHANNEL_UPDATE_FLAGS[curr->channelID] &= ~HOWL_CHANNEL_UPDATE_KEY_ON;
 
 		curr->flags &= (u8)~1;
 
 		// recycle: remove from taken, put on free
-		LIST_RemoveMember(&channelTaken, (struct Item *)curr);
-		LIST_AddBack(&channelFree, (struct Item *)curr);
+		LIST_RemoveMember(&GAME_CHANNEL_TAKEN, (struct Item *)curr);
+		LIST_AddBack(&GAME_CHANNEL_FREE, (struct Item *)curr);
 	}
 }
 
@@ -62,7 +58,7 @@ void cseq_opcode03(struct SongSeq *seq)
 	// if song does not loop
 	else
 	{
-		SongPool_StopAllCseq(&songPool[seq->songPoolIndex]);
+		SongPool_StopAllCseq(&GAME_SONG_POOL[seq->songPoolIndex]);
 	}
 }
 
@@ -74,94 +70,54 @@ void cseq_opcode04_empty(struct SongSeq *seq)
 
 void howl_InitChannelAttr_Music(struct SongSeq *seq, struct ChannelAttr *attr, int index, int channelVol)
 {
-	// NOTE(aalhendi): Keep volume and intermediate products in their retail registers.
-	register s32 volume CTR_PSX_REGISTER("$20") = channelVol;
-	u32 pitch;
-	struct Song *song = &songPool[seq->songPoolIndex];
-	u32 finalVolume;
-	register u32 gain CTR_PSX_REGISTER("$8");
+	int pitch;
+	s32 sampleVol;
+	int songIndex = seq->songPoolIndex;
 
-	if ((seq->flags & 4) != 0)
+	sampleVol = CTR_MipsSra(CTR_MipsMulLo(CTR_MipsMulLo(sdata->vol_Music, sdata->songPool[songIndex].vol_Curr), seq->vol_Curr), 10);
+
+	// instrument
+	if ((seq->flags & 4) == 0)
 	{
-		struct SampleDrums *shortSample = &ptrCseqShortSamples[index];
-		register s32 mix CTR_PSX_REGISTER("$5");
-		s32 sampleVol;
-		u32 ad;
-		register u32 level CTR_PSX_REGISTER("$2");
-		register u32 master CTR_PSX_REGISTER("$3");
+		struct SampleInstrument *longSample = &sdata->ptrCseqLongSamples[seq->instrumentID];
 
-		if (seq->distort != HOWL_SFX_DISTORTION_NONE)
-		{
-			u32 rawPitch = (u16)shortSample->pitch;
-			u32 coefficient = distortConst_OtherFX[seq->distort];
-			// NOTE(aalhendi): Keep the coefficient separate from the multiplication result.
-			CTR_PSX_BIND_VALUE_CLOBBER(coefficient, "$8");
-			gain = rawPitch * coefficient;
-			pitch = gain >> 16;
-		}
-		else
-		{
-			pitch = (u16)shortSample->pitch;
-		}
+		pitch = howl_InstrumentPitch(longSample->basePitch, index, seq->distort);
 
-		attr->spuStartAddr = (void *)(howl_spuAddrs[(u16)shortSample->spuIndex].spuAddr << 3);
-		ad = 0x80ff;
-		attr->ad = ad;
-		attr->sr = 0x1fc2;
-		// NOTE(aalhendi): Keep the music-volume load after the SPU attribute stores.
-		CTR_PSX_MEMORY_BARRIER();
-		master = vol_Music;
-		level = song->vol_Curr;
-		gain = master * level;
-		level = seq->vol_Curr;
-		gain = gain * level;
-		// NOTE(aalhendi): Sample its volume after the sequence gain product.
-		CTR_PSX_DEPEND_VALUE(shortSample, gain);
-		sampleVol = shortSample->volume;
-		mix = CTR_MipsSra(gain, 10);
+		attr->spuStartAddr = (void *)CTR_SPU_BYTES_AT((u32)sdata->howl_spuAddrs[longSample->spuIndex].spuAddr);
 
-		gain = (u32)mix * (u32)sampleVol;
-		gain = gain * (u32)volume;
-	}
-	else
-	{
-		struct SampleInstrument *longSample = &ptrCseqLongSamples[seq->instrumentID];
-
-		u32 result;
-		u32 sampleAddr;
-		register u32 master CTR_PSX_REGISTER("$4");
-		register s32 mix CTR_PSX_REGISTER("$5");
-		s32 sampleVol;
-		register u32 level CTR_PSX_REGISTER("$3");
-
-		// NOTE(aalhendi): The pitch call precedes volume sampling.
-		result = howl_InstrumentPitch(longSample->basePitch, index, seq->distort);
-		sampleAddr = howl_spuAddrs[(u16)longSample->spuIndex].spuAddr;
-		master = vol_Music;
-		attr->spuStartAddr = (void *)(sampleAddr << 3);
+		// audio ADSR
 		attr->ad = longSample->ad;
 		attr->sr = longSample->sr;
-		level = song->vol_Curr;
-		gain = master * level;
-		level = seq->vol_Curr;
-		gain = gain * level;
-		// NOTE(aalhendi): Sample its volume after the sequence gain product.
-		CTR_PSX_DEPEND_VALUE(longSample, gain);
-		sampleVol = longSample->volume;
-		mix = CTR_MipsSra(gain, 10);
 
-		gain = (u32)mix * (u32)sampleVol;
-		gain = gain * (u32)volume;
-		// NOTE(aalhendi): Retain volume through its final multiply before truncating pitch.
-		CTR_PSX_KEEP_VALUE_RELAXED(volume);
-		CTR_PSX_DEPEND_VALUE(result, volume);
-		pitch = (u16)result;
+		sampleVol = CTR_MipsMulLo(sampleVol, longSample->volume);
 	}
 
-	finalVolume = gain >> 15;
-	// NOTE(aalhendi): Form the shifted gain before sampling LR.
-	CTR_PSX_OBSERVE_VALUE(finalVolume);
-	Channel_SetVolume(attr, finalVolume, seq->LR);
+	// drums
+	else
+	{
+		struct SampleDrums *shortSample = &sdata->ptrCseqShortSamples[index];
+
+		if (seq->distort == HOWL_SFX_DISTORTION_NONE)
+		{
+			pitch = shortSample->pitch;
+		}
+
+		else
+		{
+			pitch = CTR_MipsSrl(CTR_MipsMulLo((u16)shortSample->pitch, data.distortConst_OtherFX[seq->distort]), 16);
+		}
+
+		attr->spuStartAddr = (void *)CTR_SPU_BYTES_AT((u32)sdata->howl_spuAddrs[shortSample->spuIndex].spuAddr);
+
+		// audio ADSR
+		attr->ad = 0x80ff;
+		attr->sr = 0x1fc2;
+
+		sampleVol = CTR_MipsMulLo(sampleVol, shortSample->volume);
+	}
+
+	Channel_SetVolume(attr, CTR_MipsSrl(CTR_MipsMulLo(sampleVol, channelVol), 15), seq->LR);
+
 	attr->pitch = pitch;
 	attr->reverb = seq->reverb;
 }
@@ -171,7 +127,7 @@ void cseq_opcode_from06and07(struct SongSeq *seq)
 {
 	struct ChannelStats *curr;
 
-	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = (struct ChannelStats *)curr->link.links.next)
+	for (curr = (struct ChannelStats *)GAME_CHANNEL_TAKEN.first; curr != NULL; curr = (struct ChannelStats *)curr->link.links.next)
 	{
 		int sampleVol;
 
@@ -187,34 +143,30 @@ void cseq_opcode_from06and07(struct SongSeq *seq)
 		}
 
 		// NOTE(aalhendi): Retail samples the current song volume for each matching channel.
-		sampleVol = CTR_MipsMulLo(CTR_MipsMulLo(vol_Music, songPool[seq->songPoolIndex].vol_Curr), seq->vol_Curr);
-		Channel_SetVolume(&channelAttrNew[curr->channelID], CTR_MipsSra(CTR_MipsMulLo(sampleVol, curr->vol), 18), seq->LR);
+		sampleVol = CTR_MipsMulLo(CTR_MipsMulLo(sdata->vol_Music, GAME_SONG_POOL[seq->songPoolIndex].vol_Curr), seq->vol_Curr);
+		Channel_SetVolume(&GAME_CHANNEL_ATTR_NEW[curr->channelID], CTR_MipsSra(CTR_MipsMulLo(sampleVol, curr->vol), 18), seq->LR);
 
 		// update volume
-		ChannelUpdateFlags[curr->channelID] |= HOWL_CHANNEL_UPDATE_VOLUME;
+		GAME_CHANNEL_UPDATE_FLAGS[curr->channelID] |= HOWL_CHANNEL_UPDATE_VOLUME;
 	}
 }
 
 void cseq_opcode05_noteon(struct SongSeq *seq)
 {
 	u8 *currNote;
-	s32 songIndex;
-	s32 songOffset;
+	int songIndex = seq->songPoolIndex;
 	struct ChannelStats *stats;
 	struct ChannelAttr attr;
 
-	if (vol_Music == 0)
+	if (sdata->vol_Music == 0)
+	{
+		return;
+	}
+	if (sdata->songPool[songIndex].vol_Curr == 0)
 	{
 		return;
 	}
 	if (seq->vol_Curr == 0)
-	{
-		return;
-	}
-	songIndex = seq->songPoolIndex;
-	// NOTE(aalhendi): Keep the song stride separate from its base for retail address scheduling.
-	songOffset = songIndex * sizeof(struct Song);
-	if (((struct Song *)((u8 *)songPool + songOffset))->vol_Curr == 0)
 	{
 		return;
 	}
@@ -232,9 +184,11 @@ void cseq_opcode05_noteon(struct SongSeq *seq)
 
 	stats->flags |= 0xe;
 
-	stats->unk1 = seq->unk;
 	stats->type = HOWL_CHANNEL_TYPE_MUSIC;
 	stats->unk2 = 0;
+
+	// dang, what?
+	stats->unk1 = seq->unk;
 
 	// echo and reverb is same thing, needs rename
 	stats->echo = seq->reverb;
@@ -243,8 +197,8 @@ void cseq_opcode05_noteon(struct SongSeq *seq)
 
 	stats->distort = seq->distort;
 	stats->LR = seq->LR;
-	stats->drumIndex_pitchIndex = currNote[1];
 	stats->timeLeft = 0;
+	stats->drumIndex_pitchIndex = currNote[1];
 	stats->soundID = seq->soundID;
 
 	seq->unk0A = (u8)CTR_MipsAddLo(seq->unk0A, 1);
@@ -269,7 +223,7 @@ void cseq_opcode08(struct SongSeq *seq)
 	struct ChannelStats *curr;
 	u8 *currNote = seq->currNote;
 
-	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = (struct ChannelStats *)curr->link.links.next)
+	for (curr = (struct ChannelStats *)GAME_CHANNEL_TAKEN.first; curr != NULL; curr = (struct ChannelStats *)curr->link.links.next)
 	{
 		if (curr->type != HOWL_CHANNEL_TYPE_MUSIC)
 		{
@@ -283,10 +237,10 @@ void cseq_opcode08(struct SongSeq *seq)
 		}
 
 		// set reverb
-		channelAttrNew[curr->channelID].reverb = currNote[1];
+		GAME_CHANNEL_ATTR_NEW[curr->channelID].reverb = currNote[1];
 
 		// update Reverb (reverberation = echo)
-		ChannelUpdateFlags[curr->channelID] |= HOWL_CHANNEL_UPDATE_REVERB;
+		GAME_CHANNEL_UPDATE_FLAGS[curr->channelID] |= HOWL_CHANNEL_UPDATE_REVERB;
 	}
 }
 
@@ -303,7 +257,7 @@ void cseq_opcode0a(struct SongSeq *seq)
 	u8 *currNote = seq->currNote;
 	seq->distort = currNote[1];
 
-	for (curr = (struct ChannelStats *)channelTaken.first; curr != NULL; curr = (struct ChannelStats *)curr->link.links.next)
+	for (curr = (struct ChannelStats *)GAME_CHANNEL_TAKEN.first; curr != NULL; curr = (struct ChannelStats *)curr->link.links.next)
 	{
 		if (curr->type != HOWL_CHANNEL_TYPE_MUSIC)
 		{
@@ -319,28 +273,28 @@ void cseq_opcode0a(struct SongSeq *seq)
 		// drums
 		if ((seq->flags & 4) != 0)
 		{
-			struct SampleDrums *shortSample = &ptrCseqShortSamples[curr->drumIndex_pitchIndex];
+			struct SampleDrums *shortSample = &sdata->ptrCseqShortSamples[curr->drumIndex_pitchIndex];
 
 			if (seq->distort != HOWL_SFX_DISTORTION_NONE)
 			{
 				// NOTE(aalhendi): Resolve the destination before the table lookup for retail page order.
-				struct ChannelAttr *attr = &channelAttrNew[curr->channelID];
-				attr->pitch = CTR_MipsSrl(CTR_MipsMulLo((u16)shortSample->pitch, distortConst_OtherFX[seq->distort]), 16);
+				struct ChannelAttr *attr = &GAME_CHANNEL_ATTR_NEW[curr->channelID];
+				attr->pitch = CTR_MipsSrl(CTR_MipsMulLo((u16)shortSample->pitch, GAME_DISTORT_CONST_OTHER_FX[seq->distort]), 16);
 			}
 			else
 			{
-				channelAttrNew[curr->channelID].pitch = (u16)shortSample->pitch;
+				GAME_CHANNEL_ATTR_NEW[curr->channelID].pitch = (u16)shortSample->pitch;
 			}
 		}
 
 		// instrument
 		else
 		{
-			struct SampleInstrument *longSample = &ptrCseqLongSamples[seq->instrumentID];
-			channelAttrNew[curr->channelID].pitch = howl_InstrumentPitch(longSample->basePitch, curr->drumIndex_pitchIndex, seq->distort);
+			struct SampleInstrument *longSample = &sdata->ptrCseqLongSamples[seq->instrumentID];
+			GAME_CHANNEL_ATTR_NEW[curr->channelID].pitch = howl_InstrumentPitch(longSample->basePitch, curr->drumIndex_pitchIndex, seq->distort);
 		}
 
 		// update pitch
-		ChannelUpdateFlags[curr->channelID] |= HOWL_CHANNEL_UPDATE_PITCH;
+		GAME_CHANNEL_UPDATE_FLAGS[curr->channelID] |= HOWL_CHANNEL_UPDATE_PITCH;
 	}
 }

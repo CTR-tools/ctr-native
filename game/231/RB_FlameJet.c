@@ -1,6 +1,5 @@
 #include <common.h>
 
-extern struct BoundingBox fjBounds;
 
 struct FlameJetLight
 {
@@ -320,13 +319,11 @@ void RB_FlameJet_Particles(struct Instance *inst, struct FlameJet *fjObj)
 		return;
 	}
 
-#if defined(CTR_NATIVE)
 	// NOTE(aalhendi): Retail would read PS1 null-space if the fire particle allocation failed.
 	if (particle1 == NULL)
 	{
 		return;
 	}
-#endif
 
 	particle2 = Particle_Init(0, (struct IconGroup *)GAME_TRACKER->ptrSparkle, &emSet_fjHeat[0]);
 
@@ -358,34 +355,51 @@ void RB_FlameJet_Particles(struct Instance *inst, struct FlameJet *fjObj)
 	}
 }
 
+void RB_FlameJet_CollideDrivers(struct Thread *t)
+{
+	const struct FlameJet *jet = t->object;
+	if (jet->cooldown != 0 || jet->cycleTimer >= 0x2d)
+	{
+		return;
+	}
+	struct HitboxDesc query = {.inst = t->inst, .thread = t, .bbox = D231.flameJetBounds,
+	    .bucket = GAME_TRACKER->threadBuckets[PLAYER].thread};
+	struct Instance *hit = LinkedCollide_Hitbox_Desc(&query);
+	if (hit == NULL)
+	{
+		query.bucket = GAME_TRACKER->threadBuckets[ROBOT].thread;
+		hit = LinkedCollide_Hitbox_Desc(&query);
+	}
+	if (hit != NULL)
+	{
+		RB_Hazard_HurtDriver(hit->thread->object, 4, NULL, 0);
+		return;
+	}
+	query.bucket = GAME_TRACKER->threadBuckets[MINE].thread;
+	hit = LinkedCollide_Hitbox_Desc(&query);
+	if (hit != NULL && !Chaos_IsTimeStopped())
+	{
+		struct ThreadCollisionArgs collision = {.self = hit->thread, .other = t,
+		    .funcThCollide = hit->thread->funcThCollide, .sps = NULL};
+		RB_Hazard_ThCollide_Generic_Alt(&collision);
+	}
+}
+
 void RB_FlameJet_ThTick(struct Thread *t)
 {
 	struct FlameJetLight light = fjLightDir;
-	struct
-	{
-		struct HitboxDesc query;
-		struct ThreadCollisionArgs collision;
-	} collision;
 	struct Instance *fjInst;
 	struct FlameJet *fjObj;
-	struct Instance *hitInst;
 
 	fjObj = t->object;
 	fjInst = t->inst;
-	collision.query.inst = fjInst;
-	collision.query.thread = t;
-	collision.query.bbox = fjBounds;
-	collision.collision.other = t;
-	collision.collision.sps = NULL;
 
 	while (fjObj->cooldown != 0)
 	{
 		fjObj->cooldown--;
 		ThTick_FastRET(t);
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): Native callbacks yield by returning to the scheduler.
 		return;
-#endif
 	}
 
 	do
@@ -397,28 +411,7 @@ void RB_FlameJet_ThTick(struct Thread *t)
 			fjObj->unusedPhase += 0x100;
 			RB_FlameJet_Particles(fjInst, fjObj);
 
-			collision.query.bucket = GAME_TRACKER->threadBuckets[PLAYER].thread;
-			hitInst = LinkedCollide_Hitbox_Desc(&collision.query);
-			if (hitInst == NULL)
-			{
-				collision.query.bucket = GAME_TRACKER->threadBuckets[ROBOT].thread;
-				hitInst = LinkedCollide_Hitbox_Desc(&collision.query);
-			}
-			if (hitInst != NULL)
-			{
-				RB_Hazard_HurtDriver(hitInst->thread->object, 4, NULL, 0);
-			}
-			else
-			{
-				collision.query.bucket = GAME_TRACKER->threadBuckets[MINE].thread;
-				hitInst = LinkedCollide_Hitbox_Desc(&collision.query);
-				if (hitInst != NULL)
-				{
-					collision.collision.self = hitInst->thread;
-					collision.collision.funcThCollide = hitInst->thread->funcThCollide;
-					RB_Hazard_ThCollide_Generic_Alt(&collision.collision);
-				}
-			}
+			RB_FlameJet_CollideDrivers(t);
 		}
 		else if (fjObj->cycleTimer == 0x2d)
 		{
@@ -435,10 +428,8 @@ void RB_FlameJet_ThTick(struct Thread *t)
 		fjObj->cycleTimer++;
 		Vector_SpecLightNoSpin3D(fjInst, &fjInst->instDef->rot, &light.direction);
 		ThTick_FastRET(t);
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): Retail resumes this loop after FastRET; native ticks return.
 		return;
-#endif
 	} while (1);
 }
 
@@ -481,12 +472,12 @@ void RB_FlameJet_LInB(struct Instance *inst)
 	fjObj->dirZ = inst->matrix.m[2][2] * 0x4b >> 5;
 	fjObj->soundIDCount = 0;
 
-	fjBounds.max.x = 0x40;
-	fjBounds.min.x = -0x40;
-	fjBounds.max.y = 0x80;
-	fjBounds.min.y = -0x40;
-	fjBounds.max.z = 0x140;
-	fjBounds.min.z = 0;
+	D231.flameJetBounds.max.x = 0x40;
+	D231.flameJetBounds.min.x = -0x40;
+	D231.flameJetBounds.max.y = 0x80;
+	D231.flameJetBounds.min.y = -0x40;
+	D231.flameJetBounds.max.z = 0x140;
+	D231.flameJetBounds.min.z = 0;
 
 	if (GAME_TRACKER->level1->ptrSpawnType1->count > 0)
 	{
@@ -497,5 +488,3 @@ void RB_FlameJet_LInB(struct Instance *inst)
 		fjObj->cooldown = CTR_ReadU16AlignedLE(delays + byteOffset);
 	}
 }
-
-struct BoundingBox fjBounds = {0};

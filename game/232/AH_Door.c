@@ -82,17 +82,21 @@ void AH_Door_ThTick(struct Thread *t)
 	doorIsOpen = false;
 
 	if (GAME_TRACKER->levelID == N_SANITY_BEACH && door->doorID == AH_DOOR_BEACH_TO_GLACIER_PARK &&
-	    (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_DOOR_BEACH_TO_GLACIER_PARK_MASK))
+	    (AH_STORY_REWARDS & ADV_REWARD_DOOR_BEACH_TO_GLACIER_PARK_MASK))
 		doorIsOpen = true;
 	else if (GAME_TRACKER->levelID == N_SANITY_BEACH && door->doorID == AH_DOOR_BEACH_TO_GEMSTONE_VALLEY &&
-	         (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY_MASK))
+	         (AH_STORY_REWARDS & ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY_MASK))
 		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == GEM_STONE_VALLEY && (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_DOOR_GEMSTONE_VALLEY_TO_CUPS_MASK))
+	else if (GAME_TRACKER->levelID == GEM_STONE_VALLEY && (AH_STORY_REWARDS & ADV_REWARD_DOOR_GEMSTONE_VALLEY_TO_CUPS_MASK))
 		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == THE_LOST_RUINS && (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_DOOR_LOST_RUINS_TO_GLACIER_PARK_MASK))
+	else if (GAME_TRACKER->levelID == THE_LOST_RUINS && (AH_STORY_REWARDS & ADV_REWARD_DOOR_LOST_RUINS_TO_GLACIER_PARK_MASK))
 		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == GLACIER_PARK && (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY_MASK))
+	else if (GAME_TRACKER->levelID == GLACIER_PARK && (AH_STORY_REWARDS & ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY_MASK))
 		doorIsOpen = true;
+    if (g_config.unlockAllGates)
+    {
+      doorIsOpen = true;
+    }
 	// Test the point just in front of the doorway, using wrapping MIPS distance arithmetic.
 	ratio = MATH_Cos((int)doorInst->instDef->rot.y);
 	distX = CTR_MipsSubLo(CTR_MipsAddLo(doorInst->matrix.t[0], ratio * AH_DOOR_INTERACTION_FORWARD_OFFSET >> 0xc), driver->instSelf->matrix.t[0]);
@@ -105,16 +109,16 @@ void AH_Door_ThTick(struct Thread *t)
 	{
 		if ((s16)doorIsOpen)
 		{
-			doorAccessFlags |= AH_DOOR_ACCESS_FLAG;
+			GAME_DOOR_ACCESS_FLAGS |= AH_DOOR_ACCESS_FLAG;
 		}
 		else
 		{
-			doorAccessFlags &= ~AH_DOOR_ACCESS_FLAG;
+			GAME_DOOR_ACCESS_FLAGS &= ~AH_DOOR_ACCESS_FLAG;
 		}
 	}
 
 	if (GAME_TRACKER->levelID != N_SANITY_BEACH)
-		requiredCount = ah_keysNeededByHub[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
+		requiredCount = AH_HUB_REQUIRED_KEYS[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
 	else
 	{
 		requiredCount = 1;
@@ -141,7 +145,7 @@ void AH_Door_ThTick(struct Thread *t)
 	{
 		if (requiredCount == 1)
 		{
-			if (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_HINT_MUST_HAVE_ONE_BOSS_KEY_MASK)
+			if (AH_STORY_REWARDS & ADV_REWARD_HINT_MUST_HAVE_ONE_BOSS_KEY_MASK)
 				return;
 			hintId = ADV_MASK_HINT_ID_MUST_HAVE_ONE_BOSS_KEY;
 		}
@@ -149,7 +153,7 @@ void AH_Door_ThTick(struct Thread *t)
 		{
 			if (requiredCount != 2)
 				return;
-			if (advProgress.rewards[ADV_PROGRESS_WORD_HINT] & ADV_REWARD_HINT_MUST_HAVE_TWO_BOSS_KEYS_MASK)
+			if (GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_HINT] & ADV_REWARD_HINT_MUST_HAVE_TWO_BOSS_KEYS_MASK)
 				return;
 			hintId = ADV_MASK_HINT_ID_MUST_HAVE_TWO_BOSS_KEYS;
 		}
@@ -201,7 +205,7 @@ void AH_Door_ThTick(struct Thread *t)
 					{
 						for (i = 0; i < numKeys; i++)
 						{
-							door->keyInst[i] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_KEY], "key", t);
+							door->keyInst[i] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_KEY], AH_KEY_NAME, t);
 							door->keyInst[i]->colorRGBA = INST_COLOR_KEY;
 
 							door->keyInst[i]->flags |= USE_SPECULAR_LIGHT;
@@ -380,20 +384,20 @@ checkOpening:
 
 	if (((levelID == beachLevel) && (door->doorID == AH_DOOR_BEACH_TO_GLACIER_PARK)) || (levelID == THE_LOST_RUINS))
 	{
-		advProgress.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOORS_TO_GLACIER_PARK_MASK;
+		GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOORS_TO_GLACIER_PARK_MASK;
 	}
 
 	else if ((levelID == beachLevel) && (door->doorID == AH_DOOR_BEACH_TO_GEMSTONE_VALLEY))
 	{
-		advProgress.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY_MASK;
+		GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY_MASK;
 	}
 	else if (GAME_TRACKER->levelID == GEM_STONE_VALLEY)
 	{
-		advProgress.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOOR_GEMSTONE_VALLEY_TO_CUPS_MASK;
+		GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOOR_GEMSTONE_VALLEY_TO_CUPS_MASK;
 	}
 	else
 	{
-		advProgress.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY_MASK;
+		GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY_MASK;
 	}
 
 	cDC->flags |= CAMERA_FLAG_TRANSITION_BACK;
@@ -405,7 +409,7 @@ checkOpening:
 doorOpened:
 	if (cDC->flags & CAMERA_FLAG_TRANSITION_AWAY)
 		return;
-	if (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_HINT_NEW_WORLD_GREETING_MASK)
+	if (AH_STORY_REWARDS & ADV_REWARD_HINT_NEW_WORLD_GREETING_MASK)
 		return;
 	hintId = ADV_MASK_HINT_ID_NEW_WORLD_GREETING;
 requestHint:
@@ -428,7 +432,7 @@ void AH_Door_LInB(struct Instance *inst)
 	if (t != NULL)
 		return;
 
-	t = inst->thread = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct WoodDoor), NONE, SMALL, STATIC), AH_Door_ThTick, "door", 0);
+	t = inst->thread = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct WoodDoor), NONE, SMALL, STATIC), AH_Door_ThTick, AH_DOOR_NAME, 0);
 	if (t == NULL)
 		return;
 
@@ -463,21 +467,21 @@ void AH_Door_LInB(struct Instance *inst)
 	if (levelID == GLACIER_PARK)
 	{
 		// Two key holes.
-		door->otherDoor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_DOOR3], "door", t);
+		door->otherDoor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_DOOR3], AH_DOOR_NAME, t);
 	}
 	else if (levelID == N_SANITY_BEACH && door->doorID == AH_DOOR_BEACH_TO_GEMSTONE_VALLEY)
 	{
 		// No key holes.
 		model = GAME_TRACKER->modelPtr[STATIC_DOOR2];
 		if (model != NULL)
-			door->otherDoor = INSTANCE_Birth3D(model, "door", t);
+			door->otherDoor = INSTANCE_Birth3D(model, AH_DOOR_NAME, t);
 		else
 			door->otherDoor = NULL;
 	}
 	else
 	{
 		// One key hole.
-		door->otherDoor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_DOOR], "door", t);
+		door->otherDoor = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_DOOR], AH_DOOR_NAME, t);
 	}
 
 	door->otherDoor->flags |= SPLIT_SPECIAL | REVERSE_CULL_DIRECTION;
@@ -495,17 +499,21 @@ void AH_Door_LInB(struct Instance *inst)
 	door->otherDoor->model->headers->flags |= 2;
 
 	if (GAME_TRACKER->levelID == N_SANITY_BEACH && door->doorID == AH_DOOR_BEACH_TO_GLACIER_PARK &&
-	    (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_DOOR_BEACH_TO_GLACIER_PARK_MASK))
+	    (AH_STORY_REWARDS & ADV_REWARD_DOOR_BEACH_TO_GLACIER_PARK_MASK))
 		doorIsOpen = true;
 	else if (GAME_TRACKER->levelID == N_SANITY_BEACH && door->doorID == AH_DOOR_BEACH_TO_GEMSTONE_VALLEY &&
-	         (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY_MASK))
+	         (AH_STORY_REWARDS & ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY_MASK))
 		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == GEM_STONE_VALLEY && (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_DOOR_GEMSTONE_VALLEY_TO_CUPS_MASK))
+	else if (GAME_TRACKER->levelID == GEM_STONE_VALLEY && (AH_STORY_REWARDS & ADV_REWARD_DOOR_GEMSTONE_VALLEY_TO_CUPS_MASK))
 		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == THE_LOST_RUINS && (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_DOOR_LOST_RUINS_TO_GLACIER_PARK_MASK))
+	else if (GAME_TRACKER->levelID == THE_LOST_RUINS && (AH_STORY_REWARDS & ADV_REWARD_DOOR_LOST_RUINS_TO_GLACIER_PARK_MASK))
 		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == GLACIER_PARK && (advProgress.rewards[ADV_PROGRESS_WORD_STORY] & ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY_MASK))
+	else if (GAME_TRACKER->levelID == GLACIER_PARK && (AH_STORY_REWARDS & ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY_MASK))
 		doorIsOpen = true;
+    if (g_config.unlockAllGates)
+    {
+        doorIsOpen = true;
+    }
 	if ((s16)doorIsOpen)
 	{
 		door->doorRot.y = AH_DOOR_OPEN_ROTATION;

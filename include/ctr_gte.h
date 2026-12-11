@@ -1,23 +1,18 @@
 #ifndef CTR_GTE_H
 #define CTR_GTE_H
 
+#include <platform/native_pgxp.h>
+
 #include <ctr_math.h>
 #include <psx/inline_c.h>
 #include <psx/libgte.h>
 
 static inline void CTR_GteLoadDelay(void)
 {
-#if !defined(CTR_NATIVE)
-	__asm__ volatile("nop\n\t"
-	                 "nop");
-#endif
 }
 
 static inline void CTR_GteRegisterReadDelay(void)
 {
-#if !defined(CTR_NATIVE)
-	__asm__ volatile("nop");
-#endif
 }
 
 static inline void CTR_GteStoreU32(void *dst, u32 value)
@@ -67,15 +62,8 @@ static inline void CTR_GteLoadSV3WithPad(const SVECTOR *v0, const SVECTOR *v1, c
 
 static inline void CTR_GteLoadSVec3V0(const SVec3 *v)
 {
-#if defined(CTR_NATIVE)
 	MTC2(CTR_PackS16Pair(v->x, v->y), 0);
 	MTC2(CTR_PackS16Pair(v->z, 0), 1);
-#else
-	__asm__ volatile("lwc2 $0,0(%0)\n\t"
-	                 "lwc2 $1,4(%0)"
-	                 :
-	                 : "r"(v));
-#endif
 }
 
 static inline void CTR_GteLoadSVec3V1(const SVec3 *v)
@@ -130,19 +118,33 @@ static inline void CTR_GteLoadLVL(const s32 *v)
 	MTC2((u32)v[2], 11);
 }
 
+// Writing an SXY register into memory is where a projected vertex stops being a
+// register and becomes a packet word, so that is where its precise position is
+// bound to the address (see native_pgxp.h).
+static inline void CTR_GteStoreSXYReg(void *xy, int reg)
+{
+	const u32 sxy = MFC2(reg);
+
+	CTR_GteStoreU32(xy, sxy);
+	if (NATIVE_PGXP_ACTIVE())
+	{
+		NativePgxp_StoreGteSXY(xy, reg, sxy);
+	}
+}
+
 static inline void CTR_GteStoreSXY(void *xy)
 {
-	CTR_GteStoreU32(xy, MFC2(14));
+	CTR_GteStoreSXYReg(xy, 14);
 }
 
 static inline void CTR_GteStoreSXY0(void *xy)
 {
-	CTR_GteStoreU32(xy, MFC2(12));
+	CTR_GteStoreSXYReg(xy, 12);
 }
 
 static inline void CTR_GteStoreSXY1(void *xy)
 {
-	CTR_GteStoreU32(xy, MFC2(13));
+	CTR_GteStoreSXYReg(xy, 13);
 }
 
 static inline void CTR_GteStoreSXY2(void *xy)
@@ -152,9 +154,9 @@ static inline void CTR_GteStoreSXY2(void *xy)
 
 static inline void CTR_GteStoreSXY3(void *xy0, void *xy1, void *xy2)
 {
-	CTR_GteStoreU32(xy0, MFC2(12));
-	CTR_GteStoreU32(xy1, MFC2(13));
-	CTR_GteStoreU32(xy2, MFC2(14));
+	CTR_GteStoreSXYReg(xy0, 12);
+	CTR_GteStoreSXYReg(xy1, 13);
+	CTR_GteStoreSXYReg(xy2, 14);
 }
 
 static inline s32 CTR_GteReadMAC1(void)
@@ -162,90 +164,28 @@ static inline s32 CTR_GteReadMAC1(void)
 	return MFC2_S(25);
 }
 
-#ifdef CTR_NATIVE
-#define CTR_GteReadMAC123(x, y, z) \
-	do                             \
-	{                              \
-		(x) = MFC2_S(25);          \
-		(y) = MFC2_S(26);          \
-		(z) = MFC2_S(27);          \
-	} while (0)
-#else
-// NOTE(aalhendi): Capture all three MAC values before CPU scaling can reuse
-// their registers; unlike IR reads, these retain the full signed components.
-#define CTR_GteReadMAC123(x, y, z) __asm__ volatile("mfc2 %0,$25\n\tmfc2 %1,$26\n\tmfc2 %2,$27" : "=r"(x), "=r"(y), "=r"(z))
-#endif
-
-#ifdef CTR_NATIVE
 #define CTR_GteLoadLightMatrix(matrix) gte_SetLightMatrix(matrix)
-#else
-// NOTE(aalhendi): Preserve retail's paired loads and scratch-register
-// clobbers when transferring the five lighting-matrix words to the GTE.
-// The memory clobber covers the hidden loads without exposing a second
-// matrix-address operand to the old compiler's register allocator.
-#define CTR_GteLoadLightMatrix(matrix)                     \
-	({                                                     \
-		const MATRIX *ctrLightMatrix = (matrix);           \
-		__asm__ volatile("lw $12,0(%0)\n\t"                \
-		                 "lw $13,4(%0)\n\t"                \
-		                 "ctc2 $12,$8\n\t"                 \
-		                 "ctc2 $13,$9\n\t"                 \
-		                 "lw $12,8(%0)\n\t"                \
-		                 "lw $13,12(%0)\n\t"               \
-		                 "lw $14,16(%0)\n\t"               \
-		                 "ctc2 $12,$10\n\t"                \
-		                 "ctc2 $13,$11\n\t"                \
-		                 "ctc2 $14,$12"                    \
-		                 :                                 \
-		                 : "r"(ctrLightMatrix)             \
-		                 : "$12", "$13", "$14", "memory"); \
-	})
-#endif
 
-// NOTE(aalhendi): PSX stores full MAC components directly to memory, without
-// a CPU-register transfer or IR clamping. The helpers name hardware MAC1..3.
-#ifdef CTR_NATIVE
 static inline void CTR_GteStoreMAC1(s32 *out)
 {
-	*out = (s32)MFC2(25);
+	*out = MFC2_S(25);
 }
 
 static inline void CTR_GteStoreMAC2(s32 *out)
 {
-	*out = (s32)MFC2(26);
+	*out = MFC2_S(26);
 }
 
 static inline void CTR_GteStoreMAC3(s32 *out)
 {
-	*out = (s32)MFC2(27);
+	*out = MFC2_S(27);
 }
-#else
-#define CTR_GteStoreMAC1(out) __asm__ volatile("swc2 $25,0(%0)" : : "r"(out) : "memory")
-#define CTR_GteStoreMAC2(out) __asm__ volatile("swc2 $26,0(%0)" : : "r"(out) : "memory")
-#define CTR_GteStoreMAC3(out) __asm__ volatile("swc2 $27,0(%0)" : : "r"(out) : "memory")
-#endif
 
 static inline void CTR_GteStoreMAC(s32 *out)
 {
-#if defined(CTR_NATIVE)
 	out[0] = (s32)MFC2(25);
 	out[1] = (s32)MFC2(26);
 	out[2] = (s32)MFC2(27);
-#else
-	register s32 value __asm__("$7");
-
-	value = (s32)MFC2(25);
-	__asm__ volatile("nop");
-	out[0] = value;
-
-	value = (s32)MFC2(26);
-	__asm__ volatile("nop");
-	out[1] = value;
-
-	value = (s32)MFC2(27);
-	__asm__ volatile("" : : "r"(value));
-	out[2] = value;
-#endif
 }
 
 static inline void CTR_GteStoreIR(s32 *out)

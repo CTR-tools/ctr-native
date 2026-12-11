@@ -4,11 +4,10 @@ void CTR_Box_DrawWirePrims(s16 x1, s16 y1, s16 x2, s16 y2, s32 r, s32 g, s32 b, 
 {
 	LINE_F2 *next = primMem->cursor;
 	LINE_F2 *p = NULL;
-#ifdef CTR_NATIVE
-	// NOTE(aalhendi): Keep the native null-cursor guard; retail assumes an initialized arena.
 	if (!next)
+	{
 		return;
-#endif
+	}
 	if (next <= (LINE_F2 *)primMem->guardEnd)
 	{
 		p = next;
@@ -108,10 +107,8 @@ void CTR_Box_DrawClearBox(const RECT *r, const Color *color, s32 transparency, u
 		p->poly.y2 = r->y + r->h;
 		p->poly.x3 = r->x + r->w;
 		p->poly.y3 = r->y + r->h;
-#ifdef CTR_NATIVE
 		// NOTE(aalhendi): PsyCross requires drawing into the display area to be enabled.
 		p->page.code[0] |= 0x400;
-#endif
 		AddPrim(ot, p);
 	}
 }
@@ -136,4 +133,32 @@ void CTR_Box_DrawSolidBox(RECT *r, const Color *color, u32 *ot, struct PrimMem *
 		p->tag = (*ot & 0xffffffu) | 0x05000000u;
 		*ot = CtrGpu_PrimToOTLink24(p);
 	}
+}
+
+// Vertical gradient from `top` to `bottom`.
+void CTR_Box_DrawGradientBox(RECT *r, const Color *top, const Color *bottom, u32 *ot, struct PrimMem *primMem)
+{
+	PolyG4 *p = primMem->cursor;
+	if (p > (PolyG4 *)primMem->guardEnd)
+	{
+		return;
+	}
+	primMem->cursor = p + 1;
+	p->tag.bits.size = (sizeof(*p) - sizeof(p->tag)) / sizeof(u32);
+
+	const PrimCode primCode = {.kind.poly = {.renderCode = RenderCode_Polygon, .gouraud = 1, .quad = 1}};
+	const s16 left = r->x;
+	const s16 right = r->x + r->w;
+	const s16 topY = r->y;
+	const s16 bottomY = r->y + r->h;
+	const Color *colors[VertexCount_Quad] = {top, top, bottom, bottom};
+	const Point positions[VertexCount_Quad] = {{left, topY}, {right, topY}, {left, bottomY}, {right, bottomY}};
+	for (int i = 0; i < VertexCount_Quad; i++)
+	{
+		p->v[i].color = *colors[i];
+		p->v[i].color.code = primCode;
+		p->v[i].pos = positions[i];
+	}
+
+	AddPrimitive(p, ot);
 }

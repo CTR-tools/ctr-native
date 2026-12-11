@@ -1,10 +1,8 @@
 #include <common.h>
 
-struct Model *cs_bossModels[2] CTR_PSX_MATCH_SECTION(".data.cs_bossModels") = {0};
-
 void CS_LoadBossCallback(struct LoadQueueSlot *lqs)
 {
-	s32 *loadInProgress = &load_inProgress;
+	s32 *loadInProgress = &sdata->load_inProgress;
 	void *model = lqs->ptrDestination;
 
 	*loadInProgress = 0;
@@ -20,7 +18,7 @@ void CS_LoadBoss(const struct BossCutsceneData *bcd)
 
 	CDSYS_XAPauseRequest();
 	for (i = CS_BOSS_MODEL_COUNT - 1; i >= 0; i--)
-		cs_bossModels[i] = NULL;
+		CS_BOSS_MODELS[i] = NULL;
 
 	// The boss borrows the inactive hub's memory pack.
 	GAME_TRACKER->levID_in_each_mempack[otherHubMempack] = LOAD_NO_LEVEL_IN_MEMPACK;
@@ -40,7 +38,7 @@ void CS_LoadBoss(const struct BossCutsceneData *bcd)
 		fileIndex = files[i];
 		if (fileIndex != 0)
 		{
-			LOAD_AppendQueue(CS_BIGFILE_HEADER, LT_DRAM, fileIndex + (otherHubMempack - 1), &cs_bossModels[i], LOAD_QUEUE_CALLBACK_SET_POINTER);
+			LOAD_AppendQueue(CS_BIGFILE_HEADER, LT_DRAM, fileIndex + (otherHubMempack - 1), &CS_BOSS_MODELS[i], LOAD_QUEUE_CALLBACK_SET_POINTER);
 		}
 	}
 

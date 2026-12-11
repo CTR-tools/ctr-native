@@ -1,15 +1,6 @@
 #ifndef CTR_NATIVE_NAMESPACE_HOWL_H
 #define CTR_NATIVE_NAMESPACE_HOWL_H
 
-#if 0
-// this is a type in libsnd.h
-struct SndVolume
-{
-    u16 left;
-    u16 right;
-};
-#endif
-
 enum
 {
 	AUDIO_NONE = 0,
@@ -50,6 +41,21 @@ struct VoicelineItem
 	s32 startFrame;
 };
 
+enum HowlSfxId
+{
+	HOWL_SFX_TIME_CRATE_BREAK = 0x3c,
+	HOWL_SFX_TNT_EXPLOSION = 0x3d,
+	HOWL_SFX_TIME_CRATE_TICK = 0x40,
+	HOWL_SFX_ITEM_ROULETTE = 0x5d,
+	HOWL_SFX_SWISH = 0x65,
+};
+
+enum HowlBankId
+{
+	HOWL_BANK_LEVEL_CACHE = -1,
+	HOWL_BANK_MENU = 0x20,
+};
+
 enum HowlSfxParam
 {
 	HOWL_SFX_LR_SHIFT = 0,
@@ -64,8 +70,16 @@ enum HowlSfxParam
 	HOWL_SFX_CENTER_NO_DISTORTION = (HOWL_SFX_DISTORTION_NONE << HOWL_SFX_DISTORTION_SHIFT) | HOWL_SFX_LR_CENTER,
 	HOWL_SFX_DEFAULT_FLAGS = (HOWL_SFX_VOLUME_MAX << HOWL_SFX_VOLUME_SHIFT) | HOWL_SFX_CENTER_NO_DISTORTION,
 	HOWL_SFX_ECHO_FLAG = 1 << HOWL_SFX_ECHO_SHIFT,
+	HOWL_SFX_GAIN_DOUBLE_FLAG = 1 << 25,
 };
 
+enum HowlChannelFlag
+{
+	HOWL_CHANNEL_GAIN_DOUBLE = 0x10,
+};
+
+
+enum { HOWL_VOICELINE_POOL_CAPACITY = 8 };
 
 enum HowlChannelType
 {
@@ -123,7 +137,12 @@ static inline u32 HowlSfx_Volume(u32 flags)
 
 static inline u32 HowlSfx_Echo(u32 flags)
 {
-	return (flags >> HOWL_SFX_ECHO_SHIFT) & 0xff;
+	return ((flags & ~HOWL_SFX_GAIN_DOUBLE_FLAG) >> HOWL_SFX_ECHO_SHIFT) & 0xff;
+}
+
+static inline u32 HowlSfx_EffectiveVolume(u32 volume, bool doubleGain)
+{
+	return volume * (doubleGain ? 2 : 1);
 }
 
 // Global song indices into howl_songOffsets[].
@@ -240,6 +259,11 @@ struct ChannelStats
 	// 0x1c
 	int startFrame;
 };
+
+static inline u32 HowlChannel_EffectiveVolume(const struct ChannelStats *channel)
+{
+	return HowlSfx_EffectiveVolume(channel->vol, (channel->flags & HOWL_CHANNEL_GAIN_DOUBLE) != 0);
+}
 
 enum GarageSoundPos
 {
@@ -566,46 +590,6 @@ struct Bank
 
 	// 8 elements of 8-byte struct
 };
-
-#if 0
-enum VoiceType_SFX
-{
-	VT_Blasted = 1,
-	VT_Spinout = 3,
-	VT_Jump = 7,
-	// 0xa,
-	// 0xb,
-	// 0xf,
-	VT_Turbo = 0x10,
-	VT_Crate = 0x13,
-}
-
-// This is XA_Game, move to CDSYS, and the WRONG ORDER
-enum VoiceType_XAGAME2
-{
-	VT_ActiveTaunt1=0,
-	VT_ActiveTaunt2=1,
-	VT_BigAir1,
-	VT_BigAir2,
-	VT_Finish1,
-	VT_Finish2,
-	VT_Finish3,
-	VT_LaughTaunt1,
-	VT_LaughTaunt2,
-	VT_Ouch1,
-	VT_Ouch2,
-	VT_PassiveTaunt1,
-	VT_PassiveTaunt2,
-	VT_SneakyTaunt1,
-	VT_SneakyTaunt2,
-	VT_Spinout1,
-	VT_Spinout2,
-	VT_Yay1,
-	VT_Yay2,
-	VT_NUM // 0x13
-}
-#endif
-
 CTR_STATIC_ASSERT(sizeof(SpuReverbAttr) == 0x14);
 CTR_STATIC_ASSERT(sizeof(struct VoicelineItem) == 0x10);
 CTR_STATIC_ASSERT(sizeof(struct ChannelAttr) == 0x10);
@@ -613,114 +597,7 @@ CTR_STATIC_ASSERT(sizeof(struct ChannelStats) == 0x20);
 CTR_STATIC_ASSERT(sizeof(struct GarageFX) == 0xC);
 CTR_STATIC_ASSERT(OFFSETOF(struct GarageFX, LR) == 0x4);
 CTR_STATIC_ASSERT(OFFSETOF(struct GarageFX, soundIDCount) == 0x8);
-#define NUM_SFX_CHANNELS 24
-
-struct SoundFadeInput
-{
-	int unk;
-	int desiredVolume;
-	int currentVolume;
-	int soundID_soundCount;
-};
-
-CTR_STATIC_ASSERT(sizeof(struct SoundFadeInput) == 0x10);
-
 CTR_STATIC_ASSERT(sizeof(struct SongSeq) == 0x1C);
 CTR_STATIC_ASSERT(sizeof(struct Song) == 0x7C);
-
-extern u32 audioRNG CTR_PSX_MATCH_SECTION(".data");
-extern u8 boolAudioEnabled CTR_PSX_MATCH_SECTION(".data");
-extern char s_HOWL[] CTR_PSX_MATCH_SECTION(".data");
-extern struct SongSet advHubSongSet CTR_PSX_MATCH_SECTION(".data");
-extern char reverbModeBossID[] CTR_PSX_MATCH_SECTION(".data");
-extern u8 songBankBossID[8] CTR_PSX_MATCH_SECTION(".data");
-extern u8 garageSoundIDs[8] CTR_PSX_MATCH_SECTION(".data");
-extern u16 countSounds;
-extern u16 curReverb;
-extern s32 audioAllocSize;
-extern s32 numAudioSectors;
-extern s32 g_audioAllocPtr;
-extern s32 bankSectorOffset;
-extern s32 bankFlags;
-extern struct Bank *ptrLastBank;
-extern struct SampleBlockHeader *ptrSampleBlock1;
-extern struct SampleBlockHeader *ptrSampleBlock2;
-extern s16 currentVolume;
-extern u8 storedVolume;
-extern char boolStoringVolume CTR_PSX_MATCH_SECTION(".sbss");
-extern s32 songSectorOffset;
-extern s16 *ptrCseqSongStartOffset CTR_PSX_MATCH_SECTION(".sbss");
-extern struct SampleDrums *ptrCseqShortSamples CTR_PSX_MATCH_SECTION(".sbss");
-extern char *ptrCseqSongData CTR_PSX_MATCH_SECTION(".sbss");
-extern s32 howl_endOfHowl;
-extern u16 *howl_songOffsets;
-extern struct SampleInstrument *ptrCseqLongSamples CTR_PSX_MATCH_SECTION(".sbss");
-extern char boolCanPlayWrongWaySFX;
-extern u8 numAudioBanks;
-extern u8 bankLoadStage;
-extern s32 criticalSectionCount;
-extern s32 numBackup_ChannelStats;
-extern s32 OptionSlider_BoolPlay;
-extern s32 OptionSlider_Index;
-extern u32 OptionSlider_soundID;
-extern u8 songLoadStage;
-extern u8 boolStereoEnabled;
-extern u8 boolCanPlayVoicelines;
-extern AudioState audioState;
-extern s16 voicelineCooldown;
-extern s16 desiredXA_RaceIntroIndex;
-extern s32 desiredXA_FinalLapIndex;
-extern s16 desiredXA_RaceEndIndex;
-extern s16 nTropyVoiceCount;
-extern u8 boolNeedXASeek;
-extern s32 bankCount;
-extern s32 bankPodiumStage;
-extern u8 bankLoad54;
-extern s32 cseqBoolPlay;
-extern u32 cseqHighestIndex;
-extern s32 cseqTempo;
-extern s32 engineAudioDefaults[2] CTR_PSX_MATCH_SECTION(".bss");
-extern s32 engineDistanceDefaults[2] CTR_PSX_MATCH_SECTION(".bss");
-extern s32 enginePanDefaults[2] CTR_PSX_MATCH_SECTION(".bss");
-extern s32 levelAudioInvalidSpawn;
-extern u8 musicLoadInProgress;
-extern u8 musicLoadStage;
-extern s32 lastFeedbackFrame CTR_PSX_MATCH_SECTION(".bss");
-extern s32 howlChainState;
-
-// NOTE(aalhendi): External callers address these HOWL volume and table slots
-// absolutely on PSX; HOWL_Load and sibling HOWL units override to .sbss.
-extern u8 vol_FX CTR_PSX_MATCH_SECTION(".bss");
-extern struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".bss");
-extern u8 vol_Music CTR_PSX_MATCH_SECTION(".bss");
-extern u8 vol_Voice CTR_PSX_MATCH_SECTION(".bss");
-extern struct HowlHeader *ptrHowlHeader CTR_PSX_MATCH_SECTION(".bss");
-extern struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".bss");
-extern struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".bss");
-extern struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".bss");
-extern u16 *howl_bankOffsets CTR_PSX_MATCH_SECTION(".bss");
-
-extern struct Bank howlBanks[8];
-extern u32 ChannelUpdateFlags[NUM_SFX_CHANNELS];
-extern struct ChannelAttr channelAttrNew[NUM_SFX_CHANNELS];
-extern struct ChannelAttr channelAttrCur[NUM_SFX_CHANNELS];
-extern struct ChannelStats channelStatsCurr[NUM_SFX_CHANNELS];
-extern struct SongSeq songSeq[NUM_SFX_CHANNELS];
-extern struct LinkedList channelTaken;
-extern struct LinkedList channelFree;
-// NOTE(aalhendi): Contiguous 11-sector CSEQ staging buffer (header sector plus ten payload sectors).
-extern char howlSongBuffer[11 * 0x800];
-extern struct Song songPool[2];
-extern CdlFILE KartHWL_CdFile;
-extern struct ChannelStats channelStatsPrev[NUM_SFX_CHANNELS];
-extern s32 voicelineBackup[4];
-extern struct LinkedList Voiceline1;
-extern struct LinkedList Voiceline2;
-extern struct VoicelineItem voicelinePool[8];
-extern s32 timeSet1[0x10];
-extern s32 timeSet2[0x10];
-extern struct SoundFadeInput soundFadeInput0;
-extern struct SoundFadeInput soundFadeInput1;
-extern struct GarageFX garageSoundPool[8];
 
 #endif

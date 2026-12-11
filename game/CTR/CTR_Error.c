@@ -5,10 +5,8 @@ void CTR_ErrorScreen(u8 r, u8 g, u8 b)
 	TILE p;
 	int i;
 
-#ifdef CTR_NATIVE
 	// NOTE(aalhendi): Native tag helpers read the prior length byte before setlen overwrites it.
 	p.tag = 0;
-#endif
 
 	for (i = 0; i < 2; i++)
 	{

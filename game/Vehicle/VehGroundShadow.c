@@ -1,4 +1,5 @@
 #include "VehCommon.h"
+#include <model_footprint.h>
 
 enum
 {
@@ -16,6 +17,11 @@ enum
 	VEH_GROUND_SHADOW_COLOR_PREFIX = 0x2e000000u,
 	VEH_GROUND_SHADOW_LARGE_COLOR = 0x2e1f1f1f,
 	VEH_GROUND_SHADOW_ICON_RIGHT = 1,
+
+	// Small-screen distance fade: full strength below FADE_START, none from FADE_END.
+	VEH_GROUND_SHADOW_FADE_START = 0x180,
+	VEH_GROUND_SHADOW_FADE_END = 0x200,
+	VEH_GROUND_SHADOW_FADE_SHIFT = 7,
 };
 
 typedef u32 VehGroundShadowWord CTR_MAY_ALIAS;
@@ -28,7 +34,6 @@ typedef s16 VehGroundShadowSignedHalfword CTR_MAY_ALIAS;
 #define VEH_GROUND_SHADOW_BYTE(base, offset)        (*(u8 *)((u8 *)(base) + (offset)))
 #define VEH_GROUND_SHADOW_SIGNED_BYTE(base, offset) (*(s8 *)((u8 *)(base) + (offset)))
 
-#ifdef CTR_NATIVE
 #define VehGroundShadow_LoadTransMatrix(vector)          gte_SetTransVector(vector)
 #define VehGroundShadow_LoadRotMatrix(matrix)            VehGroundShadow_LoadGteRotMatrix(matrix)
 #define VehGroundShadow_SetLocalVector(vector, scratch)  ((vector) = (scratch) + 0x48)
@@ -37,24 +42,6 @@ typedef s16 VehGroundShadowSignedHalfword CTR_MAY_ALIAS;
 #define VehGroundShadow_SetCounterZero(counter)          ((counter) = 0)
 #define VehGroundShadow_SetFirstTexture(texture)         ((texture) = (size_t)CTR_SCRATCHPAD_PTR(struct TextureLayout, 0x224))
 #define VehGroundShadow_SetIconIndex(index)              ((index) = NULL)
-#else
-// NOTE(aalhendi): These matching-only loads intentionally expose only their
-// base register; broader memory constraints perturb retail's instruction order.
-#define VehGroundShadow_LoadTransMatrix(vector) \
-	__asm__ volatile("lw $12,0(%0)\n\tlw $13,4(%0)\n\tlw $14,8(%0)\n\tctc2 $12,$5\n\tctc2 $13,$6\n\tctc2 $14,$7" : : "r"(vector) : "$12", "$13", "$14")
-#define VehGroundShadow_LoadRotMatrix(matrix)                                                                                                               \
-	__asm__ volatile("lw $12,0(%0)\n\tlw $13,4(%0)\n\tctc2 $12,$0\n\tctc2 $13,$1\n\tlw $12,8(%0)\n\tlw $13,12(%0)\n\tlw $14,16(%0)\n\tctc2 $12,$2\n\tctc2 " \
-	                 "$13,$3\n\tctc2 $14,$4"                                                                                                                \
-	                 :                                                                                                                                      \
-	                 : "r"(matrix)                                                                                                                          \
-	                 : "$12", "$13", "$14")
-#define VehGroundShadow_SetLocalVector(vector, scratch) __asm__("addiu %0,%1,72" : "=r"(vector) : "r"(scratch))
-#define VehGroundShadow_SetGeomOffset(x, y) __asm__ volatile("sll $12,%0,16\n\tsll $13,%1,16\n\tctc2 $12,$24\n\tctc2 $13,$25" : : "r"(x), "r"(y) : "$12", "$13")
-#define VehGroundShadow_AddPointer(result, base, offset) __asm__("addiu %0,%1,%2" : "=r"(result) : "r"(base), "I"(offset))
-#define VehGroundShadow_SetCounterZero(counter)          __asm__ volatile("move %0,$0" : "=r"(counter))
-#define VehGroundShadow_SetFirstTexture(texture)         __asm__("lui %0,0x1f80\n\tori %0,%0,0x224" : "=r"(texture))
-#define VehGroundShadow_SetIconIndex(index)              __asm__("move %0,$0" : "=r"(index))
-#endif
 
 /// @brief Copies texture layout data from icon to arbitrary mem address. Particularly used to copy kart shadow textures to scratchpad.
 /// @param dst - destination texture layout
@@ -97,6 +84,8 @@ static inline void VehGroundShadow_LoadGteRotMatrix(const MATRIX *m)
 	CTC2(VehGroundShadow_ReadWord(m, 0x0c), 3);
 	CTC2(VehGroundShadow_ReadWord(m, 0x10), 4);
 }
+
+#include "VehGroundShadowFootprint.c"
 
 void VehGroundShadow_Main(void)
 {
@@ -299,18 +288,20 @@ void VehGroundShadow_Main(void)
 
 			if (isSmallScreen)
 			{
-				if ((s32)colorOrDistance < 0x180)
+				// The footprint shadow starts fading later and fades more slowly than the retail one.
+				int fadeShift = driver->wheelSize == 0 ? VEH_GROUND_SHADOW_FOOTPRINT_FADE_SHIFT : 0;
+				if ((s32)colorOrDistance < (VEH_GROUND_SHADOW_FADE_START << fadeShift))
 					colorOrDistance = 0x1f;
 				else
 				{
-					v0Value = 0x200 - colorOrDistance;
+					v0Value = (VEH_GROUND_SHADOW_FADE_END << fadeShift) - colorOrDistance;
 					v1Value = v0Value << 5;
 					v0Value = v1Value - v0Value;
-					colorOrDistance = (s32)v0Value >> 7;
+					colorOrDistance = (s32)v0Value >> (VEH_GROUND_SHADOW_FADE_SHIFT + fadeShift);
 					if ((s32)v0Value < 0)
 					{
-						v0Value += 0x7f;
-						colorOrDistance = (s32)v0Value >> 7;
+						v0Value += (1 << (VEH_GROUND_SHADOW_FADE_SHIFT + fadeShift)) - 1;
+						colorOrDistance = (s32)v0Value >> (VEH_GROUND_SHADOW_FADE_SHIFT + fadeShift);
 					}
 					if ((s32)colorOrDistance < 1)
 						goto next_driver;
@@ -368,15 +359,15 @@ void VehGroundShadow_Main(void)
 				v1Value += height;
 				v1Value <<= 3;
 				v0Value = v1Value + height;
-				localZ0 = (s32)v0Value >> 6;
+				localZ0 = VehPhysForce_ScaleValue(driver, (s32)v0Value >> 6);
 				v0Value = height << 1;
 				v0Value += height;
 				v0Value <<= 2;
 				v0Value += height;
 				v0Value <<= 2;
-				localZ1 = (s32)v0Value >> 6;
+				localZ1 = VehPhysForce_ScaleValue(driver, (s32)v0Value >> 6);
 				localOutput = entryBase;
-				v1Value = (s32)v1Value >> 6;
+				v1Value = VehPhysForce_ScaleValue(driver, (s32)v1Value >> 6);
 				VEH_GROUND_SHADOW_SIGNED_HALF(scratch, 0x48) = (s16)v1Value;
 				VEH_GROUND_SHADOW_SIGNED_HALF(scratch, 0x4a) = 0;
 				VEH_GROUND_SHADOW_SIGNED_HALF(scratch, 0x4c) = 0;
@@ -424,6 +415,13 @@ void VehGroundShadow_Main(void)
 				y = (s32)v1Value >> 16;
 				z <<= 16;
 				z = (s32)z >> 16;
+			}
+
+			if (driver->wheelSize == 0)
+			{
+				const struct VehGroundShadowFootprint footprint = {driver, (s16)x, (s16)y, (s16)z, colorOrDistance,
+				    VEH_GROUND_SHADOW_SIGNED_BYTE(entryCursor, -1), (const u32 *)(scratch + 0x224), (u32 *)VEH_GROUND_SHADOW_WORD(scratch, 0x23c), (const MATRIX *)(scratch + 0x50)};
+				if (VehGroundShadow_DrawFootprint(&footprint, &prim)) { goto next_driver; }
 			}
 
 			VEH_GROUND_SHADOW_HALF(scratch, 0x20c) = (u16)x;

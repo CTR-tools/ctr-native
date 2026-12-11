@@ -1,27 +1,6 @@
 #include <common.h>
-
-// NOTE(aalhendi): Sibling HOWL units address boolAudioEnabled via $gp in retail.
-extern u8 boolAudioEnabled CTR_PSX_MATCH_SECTION(".sdata");
-
-u8 songLoadStage CTR_PSX_MATCH_SECTION(".sbss.songLoadStage") = 0;
-s32 songSectorOffset CTR_PSX_MATCH_SECTION(".sbss.songSectorOffset") = 0;
-u8 vol_FX CTR_PSX_MATCH_SECTION(".sbss.vol_FX") = 0;
-struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss.ptrCseqHeader") = NULL;
-s16 *ptrCseqSongStartOffset CTR_PSX_MATCH_SECTION(".sbss.ptrCseqSongStartOffset") = NULL;
-u8 vol_Music CTR_PSX_MATCH_SECTION(".sbss.vol_Music") = 0;
-u8 vol_Voice CTR_PSX_MATCH_SECTION(".sbss.vol_Voice") = 0;
-struct HowlHeader *ptrHowlHeader CTR_PSX_MATCH_SECTION(".sbss.ptrHowlHeader") = NULL;
-struct SampleDrums *ptrCseqShortSamples CTR_PSX_MATCH_SECTION(".sbss.ptrCseqShortSamples") = NULL;
-char *ptrCseqSongData CTR_PSX_MATCH_SECTION(".sbss.ptrCseqSongData") = NULL;
-struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".sbss.howl_metaEngineFX") = NULL;
-s32 howl_endOfHowl CTR_PSX_MATCH_SECTION(".sbss.howl_endOfHowl") = 0;
-struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".sbss.howl_metaOtherFX") = NULL;
-struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".sbss.howl_spuAddrs") = NULL;
-u16 *howl_songOffsets CTR_PSX_MATCH_SECTION(".sbss.howl_songOffsets") = NULL;
-u16 *howl_bankOffsets CTR_PSX_MATCH_SECTION(".sbss.howl_bankOffsets") = NULL;
-struct SampleInstrument *ptrCseqLongSamples CTR_PSX_MATCH_SECTION(".sbss.ptrCseqLongSamples") = NULL;
-char howlSongBuffer[11 * 0x800] CTR_PSX_MATCH_SECTION(".bss.howlSongBuffer") = {0};
-CdlFILE KartHWL_CdFile CTR_PSX_MATCH_SECTION(".bss.KartHWL_CdFile") = {0};
+#include <game/custom-characters/character_policy.h>
+#include <platform/native_audio.h>
 
 u32 howl_InstrumentPitch(int basePitch, int pitchIndex, u32 distort)
 {
@@ -30,13 +9,13 @@ u32 howl_InstrumentPitch(int basePitch, int pitchIndex, u32 distort)
 	u32 distortScale;
 	int noteOffset = CTR_MipsSra((s32)distort, 6) - 2;
 
-	freq = CTR_MipsSrl(CTR_MipsMulLo(noteFrequency[pitchIndex + noteOffset], basePitch), 12);
+	freq = CTR_MipsSrl(CTR_MipsMulLo(GAME_NOTE_FREQUENCY[pitchIndex + noteOffset], basePitch), 12);
 
 	distortIndex = distort & 0x3f;
 
 	if (distortIndex != 0)
 	{
-		distortScale = CTR_MipsAddLo(distortConst_Music[distortIndex], 0x100000);
+		distortScale = CTR_MipsAddLo(GAME_DISTORT_CONST_MUSIC[distortIndex], 0x100000);
 		freq = CTR_MipsSrl(CTR_MipsMulLo((u16)freq, distortScale), 20);
 	}
 
@@ -45,30 +24,25 @@ u32 howl_InstrumentPitch(int basePitch, int pitchIndex, u32 distort)
 
 int howl_InitGlobals(char *filename)
 {
-	u32 enabled;
-
-	if (boolAudioEnabled != 0)
+	if (sdata->boolAudioEnabled != 0)
 	{
 		return 0;
 	}
 
-	// NOTE(aalhendi): Retain the enabled constant across the default-volume stores.
-	enabled = 1;
-	CTR_PSX_KEEP_VALUE(enabled);
-	vol_FX = 215;
-	vol_Music = 175;
-	vol_Voice = 255;
+	NativeAudio_SetXaOverrideResolver(CustomCharacter_ResolveXAVoice);
 
-	OptionSlider_BoolPlay = 0;
-	OptionSlider_Index = 0;
-	OptionSlider_soundID = 0;
+	sdata->vol_FX = CONFIG_AUDIO_DEFAULT_FX_VOLUME;
+	sdata->vol_Music = CONFIG_AUDIO_DEFAULT_MUSIC_VOLUME;
+	sdata->vol_Voice = CONFIG_AUDIO_DEFAULT_VOICE_VOLUME;
 
-	boolStereoEnabled = enabled;
-	boolAudioEnabled = enabled;
-	boolStoringVolume = 0;
-	songLoadStage = 3;
-	// Finish all defaults before entering SPU initialization.
-	CTR_PSX_MEMORY_BARRIER();
+	sdata->OptionSlider_BoolPlay = 0;
+	sdata->OptionSlider_Index = 0;
+	sdata->OptionSlider_soundID = 0;
+
+	sdata->boolStereoEnabled = 1;
+	sdata->boolAudioEnabled = 1;
+	sdata->boolStoringVolume = 0;
+	sdata->songLoadStage = 3;
 
 	SpuInit();
 	SpuSetTransferMode(0);
@@ -95,32 +69,30 @@ void howl_ParseHeader(struct HowlHeader *hh)
 	u32 numBanks;
 	u32 numSequences;
 
-	howl_spuAddrs = (struct SpuAddrEntry *)addr;
-	CTR_PSX_OBSERVE_MEMORY(howl_spuAddrs);
+	sdata->howl_spuAddrs = (struct SpuAddrEntry *)addr;
 	addr += sizeof(struct SpuAddrEntry) * numSpuAddrs;
 
-	howl_metaOtherFX = (struct OtherFX *)addr;
+	sdata->howl_metaOtherFX = (struct OtherFX *)addr;
 	addr += sizeof(struct OtherFX) * numOtherFX;
 
 	numEngineFX = hh->numEngineFX;
 	numBanks = hh->numBanks;
 	// NOTE(aalhendi): Keep the header/count lifetimes in retail's load/store order.
 	CTR_PSX_DEPEND_VALUE(hh, addr);
-	ptrHowlHeader = hh;
-	CTR_PSX_OBSERVE_MEMORY(ptrHowlHeader);
-	howl_metaEngineFX = (struct EngineFX *)addr;
+	sdata->ptrHowlHeader = hh;
+	sdata->howl_metaEngineFX = (struct EngineFX *)addr;
 	addr += sizeof(struct EngineFX) * numEngineFX;
 
 	numSequences = hh->numSequences;
 	CTR_PSX_KEEP_VALUE(hh);
-	howl_bankOffsets = (u16 *)addr;
+	sdata->howl_bankOffsets = (u16 *)addr;
 	addr += sizeof(s16) * numBanks;
 
-	howl_songOffsets = (u16 *)addr;
+	sdata->howl_songOffsets = (u16 *)addr;
 	addr += sizeof(s16) * numSequences;
 
 	// NOTE(aalhendi): Retail stores this before the return, not in its delay slot.
-	*(volatile u32 *)&howl_endOfHowl = addr;
+	*(volatile u32 *)&sdata->howl_endOfHowl = addr;
 }
 
 void howl_ParseCseqHeader(struct CseqHeader *ch)
@@ -129,29 +101,29 @@ void howl_ParseCseqHeader(struct CseqHeader *ch)
 	u32 numSongs;
 	u32 alignedAddr;
 
-	ptrCseqHeader = (struct CseqHeader *)addr;
+	sdata->ptrCseqHeader = (struct CseqHeader *)addr;
 	addr += sizeof(struct CseqHeader);
 
-	ptrCseqLongSamples = (struct SampleInstrument *)addr;
+	sdata->ptrCseqLongSamples = (struct SampleInstrument *)addr;
 	addr += sizeof(struct SampleInstrument) * ch->numLongSamples;
 
-	ptrCseqShortSamples = (struct SampleDrums *)addr;
+	sdata->ptrCseqShortSamples = (struct SampleDrums *)addr;
 	numSongs = ch->numSongs;
 	addr += sizeof(struct SampleDrums) * ch->numShortSamples;
 
-	ptrCseqSongStartOffset = (s16 *)addr;
+	sdata->ptrCseqSongStartOffset = (s16 *)addr;
 	addr += sizeof(s16) * numSongs;
 
 	// NOTE(aalhendi): Retail stores the unaligned pointer before either correction branch.
-	*(char *volatile *)&ptrCseqSongData = (char *)addr;
+	*(char *volatile *)&sdata->ptrCseqSongData = (char *)addr;
 	if (addr & 1)
 	{
-		ptrCseqSongData = (char *)(addr + 1);
+		sdata->ptrCseqSongData = (char *)(addr + 1);
 	}
-	alignedAddr = (u32)ptrCseqSongData;
+	alignedAddr = (u32)sdata->ptrCseqSongData;
 	if (alignedAddr & 2)
 	{
-		ptrCseqSongData = (char *)(alignedAddr + 2);
+		sdata->ptrCseqSongData = (char *)(alignedAddr + 2);
 	}
 }
 
@@ -166,7 +138,7 @@ int howl_LoadHeader(char *filename)
 	u32 headerMagic;
 	u32 expectedMagic;
 
-	if (LOAD_FindFile(filename, &KartHWL_CdFile) == 0)
+	if (LOAD_FindFile(filename, &GAME_HOWL_CD_FILE) == 0)
 	{
 		return 0;
 	}
@@ -179,7 +151,7 @@ int howl_LoadHeader(char *filename)
 	if (alloc != 0)
 	{
 		// read sector #1 of HOWL, just for header
-		ret = LOAD_HowlHeaderSectors(&KartHWL_CdFile, alloc, 0, 1);
+		ret = LOAD_HowlHeaderSectors(&GAME_HOWL_CD_FILE, alloc, 0, 1);
 		header = alloc;
 
 		if (ret != 0)
@@ -187,43 +159,35 @@ int howl_LoadHeader(char *filename)
 			// NOTE(aalhendi): Retail forms the magic address before reading the header word.
 			CTR_PSX_LOAD_SYMBOL_PAGE(magicPage, RETAIL_HOWL_MAGIC_ASM_NAME);
 			headerMagic = header->magic;
-			CTR_PSX_LOAD_WORD_FROM_PAGE(expectedMagic, magicPage, RETAIL_HOWL_MAGIC_ASM_NAME, CTR_ReadU32LE(s_HOWL));
-			if (headerMagic != expectedMagic || header->version != 0x80)
-				goto invalidHeader;
+			CTR_PSX_LOAD_WORD_FROM_PAGE(expectedMagic, magicPage, RETAIL_HOWL_MAGIC_ASM_NAME, CTR_ReadU32LE(sdata->s_HOWL));
+			if (headerMagic == expectedMagic && header->version == 0x80)
+			{
+				// Allocate the header and pointer table, rounded up to sectors.
+				howlHeaderSize = sizeof(struct HowlHeader) + header->headerSize;
+				numSector = CTR_MipsSra(CTR_MipsAddLo(howlHeaderSize, 0x7ff), 11);
+				MEMPACK_ReallocMem(numSector << 0xb);
 
-			// allocate room for howlHeader + pointerTable
-			howlHeaderSize = sizeof(struct HowlHeader) + header->headerSize;
-
-			// align up for sector size
-			numSector = CTR_MipsSra(CTR_MipsAddLo(howlHeaderSize, 0x7ff), 11);
-			MEMPACK_ReallocMem(numSector << 0xb);
-
-			// One sector suffices, or the remaining sectors must load successfully.
-			if (numSector < 2 || LOAD_HowlHeaderSectors(&KartHWL_CdFile, (void *)((int)header + 0x800), 1, numSector - 1) != 0)
-				goto headerLoaded;
+				if (numSector < 2 || LOAD_HowlHeaderSectors(&GAME_HOWL_CD_FILE, (void *)((int)header + 0x800), 1, numSector - 1) != 0)
+				{
+					howl_ParseHeader(header);
+					// Drop sector padding, retaining the allocation and push state.
+					MEMPACK_ReallocMem(howlHeaderSize);
+					return 1;
+				}
+			}
 		}
 	}
 
-invalidHeader:
 	MEMPACK_PopState();
 	return 0;
-
-headerLoaded:
-	howl_ParseHeader(header);
-	// Drop sector-alignment padding, but retain the allocation and push state.
-	MEMPACK_ReallocMem(howlHeaderSize);
-	return 1;
 }
 
 int howl_SetSong(int songID)
 {
-	// NOTE(aalhendi): The sector value remains in v1 until the return value is prepared.
-	register u32 offset CTR_PSX_REGISTER("$3");
-
-	if (boolAudioEnabled == 0)
+	if (sdata->boolAudioEnabled == 0)
 	{
 		// Stage 3: Finished
-		songLoadStage = 3;
+		sdata->songLoadStage = 3;
 
 		return 1;
 	}
@@ -233,98 +197,89 @@ int howl_SetSong(int songID)
 	howl_ErasePtrCseqHeader();
 
 	// Stage 0: Start Loading
-	{
-		u32 byteOffset = (u32)(songID & 0xffff) << 1;
-		u16 *songOffsets = howl_songOffsets;
-		u16 *slot;
-		songLoadStage = 0;
-		CTR_PSX_MEMORY_BARRIER();
-		CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(slot, songOffsets, byteOffset);
-		offset = *slot;
-	}
-	songSectorOffset = offset;
-	// Publish the selected sector before the return jump.
-	CTR_PSX_MEMORY_BARRIER();
+	sdata->songLoadStage = 0;
+
+	sdata->songSectorOffset = sdata->howl_songOffsets[songID & 0xffff];
 	return 1;
 }
 
-int howl_LoadSong(void)
+// similar to h23_Bank_AssignSpuAddrs, and h34_howl_LoadHeader
+int howl_LoadSong()
 {
 	int ret;
-	s32 numSectors;
-	register char *remaining CTR_PSX_REGISTER("$5");
-	register CdlFILE *file CTR_PSX_REGISTER("$4");
-	int stageOne;
-	int stageDone = 3;
+	int numSector;
 
-	if (songLoadStage == stageDone)
+	// Stage 3: Finished
+	if (sdata->songLoadStage == 3)
 	{
 		return 1;
 	}
 
-	// NOTE(aalhendi): Retail dispatches once, then rereads the stage at the shared exit.
+	// Stage 0: Load 1/2
+	if (sdata->songLoadStage == 0)
 	{
-		int stage;
-		CTR_PSX_RELOAD(songLoadStage);
-		stage = songLoadStage;
-		stageOne = 1;
-		if (stage == stageOne)
-			goto stage1;
-		if (stage < 2)
+		ret = LOAD_HowlSectorChainStart(&sdata->KartHWL_CdFile,  // CdLoc of HOWL
+		                                sdata->sampleBlock1,     // destination in RAM for songs
+		                                sdata->songSectorOffset, // song offset on disc, from CdLoc
+		                                1                        // one sector
+		);
+
+		if (ret != 0)
 		{
-			if (stage == 0)
-				goto stage0;
-			goto stageExit;
+			// go to next stage
+			sdata->songLoadStage++;
 		}
-		if (stage == 2)
-			goto stage2;
-		goto stageExit;
+
+		return 0;
 	}
 
-stage0:
-	ret = LOAD_HowlSectorChainStart(&KartHWL_CdFile, howlSongBuffer, songSectorOffset, 1);
-	if (ret != 0)
+	// Stage 1: Load 2/2
+	if (sdata->songLoadStage == 1)
 	{
-		songLoadStage = stageOne;
-		CTR_PSX_OBSERVE_MEMORY(songLoadStage);
+		if (LOAD_HowlSectorChainEnd() == 0)
+		{
+			return 0;
+		}
+
+		// CseqHeader->songSize, aligned up to sector size
+		numSector = CTR_MipsSrl(CTR_MipsAddLo(*(s32 *)&sdata->sampleBlock1[0], 0x7ff), 11);
+
+		ret = LOAD_HowlSectorChainStart(&sdata->KartHWL_CdFile,      // CdLoc of HOWL
+		                                sdata->tenSampleBlocks,      // (sampleBlock1+0x800) RAM destination
+		                                sdata->songSectorOffset + 1, // song offset on disc, from CdLoc
+		                                numSector - 1);
+
+		if (ret != 0)
+		{
+			// go to next stage
+			sdata->songLoadStage++;
+		}
+
+		return 0;
 	}
-	goto stageExit;
 
-stage1:
-	if (LOAD_HowlSectorChainEnd() == 0)
-		goto stageExit;
-
-	// NOTE(aalhendi): Form the CD-file and buffer arguments before reading the size.
-	// Native addresses the payload offset directly; retail adds one sector to the base.
-	file = &KartHWL_CdFile;
-	remaining = howlSongBuffer;
-	CTR_PSX_ORDER_VALUES(file, remaining);
-	CTR_PSX_ADD_POINTER_IMMEDIATE(remaining, remaining, 0x800, &howlSongBuffer[0x800]);
-	// Round with 32-bit wrap, then retain zero or negative remaining-sector counts.
-	numSectors = (CTR_ReadU32AlignedLE(howlSongBuffer) + 0x7ffu) >> 11;
-	ret = LOAD_HowlSectorChainStart(file, remaining, CTR_MipsAddLo(songSectorOffset, 1), numSectors - 1);
-	if (ret != 0)
+	// Stage 2: Parsing Song
+	if (sdata->songLoadStage == 2)
 	{
-		songLoadStage = 2;
-		CTR_PSX_OBSERVE_MEMORY(songLoadStage);
+		if (LOAD_HowlSectorChainEnd() == 0)
+		{
+			return 0;
+		}
+
+		howl_ParseCseqHeader((struct CseqHeader *)sdata->sampleBlock1);
+
+		// go to next stage
+		sdata->songLoadStage++;
+		return 1;
 	}
-	goto stageExit;
 
-stage2:
-	if (LOAD_HowlSectorChainEnd() == 0)
-		goto stageExit;
-
-	howl_ParseCseqHeader((struct CseqHeader *)howlSongBuffer);
-	songLoadStage = stageDone;
-
-stageExit:
-	return songLoadStage == 3;
+	return 0;
 }
 
 void howl_ErasePtrCseqHeader()
 {
 	// NOTE(aalhendi): Retail clears this pointer before the return delay slot.
-	*(struct CseqHeader *volatile *)&ptrCseqHeader = 0;
+	*(struct CseqHeader *volatile *)&sdata->ptrCseqHeader = 0;
 }
 
 u8 *howl_GetNextNote(u8 *currNote, int *noteLen)

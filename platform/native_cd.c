@@ -25,14 +25,15 @@ enum NativeCDFileSource
 struct NativeCDOpenFile
 {
 	int source;
+	u32 size;
 	FILE *hostFile;
 	struct NativeDiscImageFile discFile;
 };
 
-global_variable s32 CD_debug;
+global_variable s32 s_cdDebugLevel;
 global_variable s32 s_cdLastCom;
-global_variable CdlCB CD_cbready;
-global_variable CdlCB CD_cbsync;
+global_variable CdlCB s_cdReadyCallback;
+global_variable CdlCB s_cdSyncCallback;
 global_variable u32 s_cdSectorData[NATIVE_CD_SECTOR_WORDS];
 global_variable CdlCB s_nativeCdReadCallback;
 global_variable struct NativeCDOpenFile s_nativeCdFiles[NATIVE_CD_MAX_OPEN_FILES];
@@ -108,6 +109,7 @@ internal s32 NativeCD_OpenFile(const char *filename, s32 *outSize)
 		fileIndex = s_nativeCdFileCount++;
 		memset(&s_nativeCdFiles[fileIndex], 0, sizeof(s_nativeCdFiles[fileIndex]));
 		s_nativeCdFiles[fileIndex].source = NATIVE_CD_FILE_DISC;
+		s_nativeCdFiles[fileIndex].size = discFile.size;
 		s_nativeCdFiles[fileIndex].discFile = discFile;
 		*outSize = (s32)discFile.size;
 		return fileIndex;
@@ -135,6 +137,7 @@ internal s32 NativeCD_OpenFile(const char *filename, s32 *outSize)
 	fileIndex = s_nativeCdFileCount++;
 	memset(&s_nativeCdFiles[fileIndex], 0, sizeof(s_nativeCdFiles[fileIndex]));
 	s_nativeCdFiles[fileIndex].source = NATIVE_CD_FILE_HOST;
+	s_nativeCdFiles[fileIndex].size = (u32)fileSize;
 	s_nativeCdFiles[fileIndex].hostFile = file;
 	*outSize = (s32)fileSize;
 	return fileIndex;
@@ -247,6 +250,56 @@ internal void NativeCD_SetLastCom(int com)
 	s_cdLastCom = com;
 }
 
+int NativeCD_ReadSectorsAt(const CdlLOC *base, unsigned int offset, unsigned int count, void *destination)
+{
+	if (base == NULL || destination == NULL || count == 0)
+	{
+		return 0;
+	}
+	const u32 position = (u32)NativeCD_PosToInt(base);
+	const s32 index = position >> 24;
+	if (index >= s_nativeCdFileCount)
+	{
+		return 0;
+	}
+	struct NativeCDOpenFile *source = &s_nativeCdFiles[index];
+	const u64 sector = (position & 0xffffffu) + (u64)offset;
+	if ((sector + count) * NATIVE_CD_SECTOR_SIZE > source->size)
+	{
+		return 0;
+	}
+	if (source->source == NATIVE_CD_FILE_DISC)
+	{
+		return NativeDiscImage_ReadDataSectors(&source->discFile, (u32)sector, count, destination);
+	}
+	if (source->source != NATIVE_CD_FILE_HOST)
+	{
+		return 0;
+	}
+	const long previous = ftell(source->hostFile);
+	if (previous < 0)
+	{
+		return 0;
+	}
+	const size_t size = (size_t)count * NATIVE_CD_SECTOR_SIZE;
+	int result = fseek(source->hostFile, (long)sector * NATIVE_CD_SECTOR_SIZE, SEEK_SET) == 0 &&
+	             fread(destination, 1, size, source->hostFile) == size;
+	if (fseek(source->hostFile, previous, SEEK_SET) != 0)
+	{
+		result = 0;
+	}
+	return result;
+}
+
+int NativeCD_ReadFileSectorsAt(const CdlFILE *file, unsigned int sector, unsigned int count, void *destination)
+{
+	if (file == NULL || ((u64)sector + count) * NATIVE_CD_SECTOR_SIZE > (u32)file->size)
+	{
+		return 0;
+	}
+	return NativeCD_ReadSectorsAt(&file->pos, sector, count, destination);
+}
+
 int NativeCD_Init(void)
 {
 	for (s32 i = 0; i < s_nativeCdFileCount; i++)
@@ -257,10 +310,10 @@ int NativeCD_Init(void)
 		}
 	}
 
-	CD_debug = 0;
+	s_cdDebugLevel = 0;
 	s_cdLastCom = 0;
-	CD_cbready = NULL;
-	CD_cbsync = NULL;
+	s_cdReadyCallback = NULL;
+	s_cdSyncCallback = NULL;
 	s_nativeCdReadCallback = NULL;
 	memset(s_nativeCdFiles, 0, sizeof(s_nativeCdFiles));
 	s_nativeCdFileCount = 0;
@@ -279,11 +332,30 @@ int CdInit(void)
 	return 1;
 }
 
-#include "../game/PSX/PSX_SDK_CDState.c"
+int CdSetDebug(int level)
+{
+	s32 old = s_cdDebugLevel;
+	s_cdDebugLevel = level;
+	return old;
+}
 
 int CdLastCom(void)
 {
 	return s_cdLastCom;
+}
+
+CdlCB CdReadyCallback(CdlCB func)
+{
+	CdlCB old = s_cdReadyCallback;
+	s_cdReadyCallback = func;
+	return old;
+}
+
+CdlCB CdSyncCallback(CdlCB func)
+{
+	CdlCB old = s_cdSyncCallback;
+	s_cdSyncCallback = func;
+	return old;
 }
 
 int CdGetSector(void *madr, int size)

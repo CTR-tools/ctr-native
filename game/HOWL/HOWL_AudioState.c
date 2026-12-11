@@ -1,214 +1,283 @@
 #include <common.h>
 
-s16 nTropyXA[6] CTR_PSX_MATCH_SECTION(".data.nTropyXA") = {0x47, 0x44, 0x40, 0x41, 0x42, 0x45};
-char reverbMode[0x38] CTR_PSX_MATCH_SECTION(".data.reverbMode") = {
-    0x02, 0x01, 0x00, 0x01, 0x01, 0x01, 0x03, 0x00, 0x03, 0x01, 0x01, 0x01, 0x04, 0x03, 0x04, 0x04, 0x01, 0x01, 0x04,
-    0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x00, 0x0d, 0x00, 0x06, 0x00, 0x05, 0x00,
-    0x01, 0x00, 0x07, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x01, 0x00, 0x02, 0x00, 0x03, 0x00, 0x00, 0x00,
-};
-
-u32 audioRNG CTR_PSX_MATCH_SECTION(".data.audioRNG") = 0x15A37E63;
-char s_HOWL[8] CTR_PSX_MATCH_SECTION(".data.s_HOWL") = "HOWL";
-AudioState audioState CTR_PSX_MATCH_SECTION(".sbss.audioState") = AUDIO_NONE;
-s16 desiredXA_RaceIntroIndex CTR_PSX_MATCH_SECTION(".sbss.desiredXA_RaceIntroIndex") = 0;
-s32 desiredXA_FinalLapIndex CTR_PSX_MATCH_SECTION(".sbss.desiredXA_FinalLapIndex") = 0;
-s16 desiredXA_RaceEndIndex CTR_PSX_MATCH_SECTION(".sbss.desiredXA_RaceEndIndex") = 0;
-s16 nTropyVoiceCount CTR_PSX_MATCH_SECTION(".sbss.nTropyVoiceCount") = 0;
-u8 boolNeedXASeek CTR_PSX_MATCH_SECTION(".sbss.boolNeedXASeek") = 0;
-s32 lastFeedbackFrame CTR_PSX_MATCH_SECTION(".sbss.lastFeedbackFrame") = 0;
-// NOTE(aalhendi): HOWL_AudioState shared the retail HOWL TU, so sibling audio defaults use $gp.
-extern s32 engineAudioDefaults[2] CTR_PSX_MATCH_SECTION(".sbss");
-extern s32 engineDistanceDefaults[2] CTR_PSX_MATCH_SECTION(".sbss");
-extern s32 enginePanDefaults[2] CTR_PSX_MATCH_SECTION(".sbss");
-extern s32 levelAudioInvalidSpawn CTR_PSX_MATCH_SECTION(".sbss");
-extern u8 musicLoadInProgress CTR_PSX_MATCH_SECTION(".sbss");
-
 void Audio_SetState(u32 state)
 {
-	s32 xaType;
-	s32 xaIndex;
+	u8 XA_type;
+	u8 XA_index;
+
+	struct GameTracker *gGT = sdata->gGT;
+	u16 level;
+
+	XA_type = CDSYS_XA_TYPE_MUSIC;
+
 	switch (state)
 	{
+	// stop/pause cseq music (main: case 2)
 	case AUDIO_LOADING:
-		// NOTE(aalhendi): Keep the seek flag store before the pause callback.
-		boolNeedXASeek = 0;
-		CTR_PSX_MEMORY_BARRIER();
+		sdata->boolNeedXASeek = 0;
+
 		CDSYS_XAPauseRequest();
+
 		Music_Restart();
+
+		// erase backup, keep music, stop all fx
 		howl_StopAudio(1, 0, 1);
-		break;
-	case AUDIO_ADV_HUB:
-		CseqMusic_StopAll();
-		{
-			u32 hubIndex = (u32)GAME_TRACKER->levelID - GEM_STONE_VALLEY;
-			if (hubIndex < 5)
-			{
-				Music_Adjust(0, 0, &advHubSongSet, 1u << hubIndex);
-			}
-		}
 		break;
 	case AUDIO_STOP_ALL:
 	case AUDIO_GARAGE_ENTRY:
+
 		CseqMusic_StopAll();
+
 		Music_Adjust(0, 0, 0, 0);
+
+		break;
+	case AUDIO_ADV_HUB:
+
+		CseqMusic_StopAll();
+
+		level = gGT->levelID;
+
+		// Level ID on Adventure Arena
+		if (level - 0x19U < 5)
+		{
+			// convert levelID to a bitshifted flag
+			Music_Adjust(0, 0, &sdata->advHubSongSet, 1 << (level - 0x19U));
+		}
 		break;
 	case AUDIO_RACE_INTRO:
-		CDSYS_XAPlay(CDSYS_XA_TYPE_MUSIC, desiredXA_RaceIntroIndex);
-		desiredXA_RaceIntroIndex = (desiredXA_RaceIntroIndex + 1) % 4;
-		// NOTE(aalhendi): Keep the halfword store before the shared exit jump.
-		CTR_PSX_MEMORY_BARRIER();
-		break;
+		XA_index = sdata->desiredXA_RaceIntroIndex;
+		sdata->desiredXA_RaceIntroIndex += 1;
+		sdata->desiredXA_RaceIntroIndex &= 3;
+		goto PLAY_XA;
+
 	case AUDIO_TRAFFIC:
+
 		Music_Stop();
+
 		CseqMusic_StopAll();
 		break;
 	case AUDIO_RACING:
-		WrongWayDirection_bool = 0;
-		framesDrivingSameDirection = 0;
+
+		sdata->WrongWayDirection_bool = false;
+
+		sdata->framesDrivingSameDirection = 0;
+
 		Voiceline_ToggleEnable(1);
 		break;
-	case AUDIO_FINAL_LAP:
-		// NOTE(aalhendi): Keep the seek flag store before lowering the volume.
-		boolNeedXASeek = 0;
-		CTR_PSX_MEMORY_BARRIER();
-		Music_LowerVolume();
-		xaType = CDSYS_XA_TYPE_MUSIC;
-		xaIndex = 6;
-		goto playXA;
-	case AUDIO_POST_LAST_LAP:
-		WrongWayDirection_bool = 0;
-		framesDrivingSameDirection = 0;
-		Music_RaiseVolume();
-		Voiceline_ToggleEnable(1);
-		break;
+
 	case AUDIO_PRE_LAST_LAP:
+
+	// last lap, distToFinish < 9000
 	case AUDIO_LAST_LAP:
+
 		Voiceline_ToggleEnable(0);
-		boolNeedXASeek = 1;
-		// NOTE(aalhendi): Keep the flag store before the shared exit jump.
-		CTR_PSX_MEMORY_BARRIER();
+
+		sdata->boolNeedXASeek = 1;
+		break;
+
+	// if you are on last lap
+	case AUDIO_FINAL_LAP:
+		sdata->boolNeedXASeek = 0;
+
+		Music_LowerVolume();
+
+		// MUSIC_LAST_LAP
+		XA_index = 6;
+
+		goto PLAY_XA;
+	case AUDIO_POST_LAST_LAP:
+
+		sdata->WrongWayDirection_bool = false;
+
+		sdata->framesDrivingSameDirection = 0;
+
+		Music_RaiseVolume();
+
+		Voiceline_ToggleEnable(1);
+
 		break;
 	case AUDIO_RACE_END:
-		// NOTE(aalhendi): Keep the seek flag store before restarting the music.
-		boolNeedXASeek = 0;
-		CTR_PSX_MEMORY_BARRIER();
+		sdata->boolNeedXASeek = 0;
+
 		Music_Restart();
-		xaIndex = desiredXA_RaceEndIndex;
-		xaType = CDSYS_XA_TYPE_MUSIC;
-		if (xaIndex >= 62)
+
+		// set XA
+		XA_index = sdata->desiredXA_RaceEndIndex;
+
+		if (61 < XA_index)
 		{
-			xaType = CDSYS_XA_TYPE_EXTRA;
-			// NOTE(aalhendi): Retain the category branch instead of XOR lowering.
-			CTR_PSX_KEEP_VALUE_RELAXED(xaType);
+			XA_type = CDSYS_XA_TYPE_EXTRA;
 		}
-	playXA:
-		CDSYS_XAPlay(xaType, xaIndex);
+
+	PLAY_XA:
+
+		CDSYS_XAPlay(XA_type, XA_index);
 	}
 }
 
 void Audio_SetState_Safe(int state)
 {
-	s32 savedState = state;
-	// NOTE(aalhendi): Load the old state in a0 while preserving the input across calls.
-	register s32 currentState CTR_PSX_REGISTER("$4");
-	currentState = audioState;
-	if (savedState != currentState)
+	// If this sound isn't already playing
+	if (state != sdata->audioState)
 	{
 		Voiceline_EmptyFunc();
-		Audio_SetState(savedState);
-		audioState = savedState;
+
+		Audio_SetState(state);
+
+		// set which sound is playing
+		sdata->audioState = state;
 	}
 }
 
 void Audio_AdvHub_SwapSong(int levelID)
 {
-	if ((audioState == AUDIO_ADV_HUB) && ((u32)levelID - GEM_STONE_VALLEY < 5))
+	if ((sdata->audioState == AUDIO_ADV_HUB) &&
+	    // If you're on a map in the Adventure Arena
+	    (levelID - GEM_STONE_VALLEY < 5))
 	{
-		CseqMusic_AdvHubSwap(0, &advHubSongSet, 1 << ((u32)levelID - GEM_STONE_VALLEY));
+		CseqMusic_AdvHubSwap(0, &sdata->advHubSongSet, (1 << (levelID - GEM_STONE_VALLEY)));
 	}
 }
 
 void Audio_SetMaskSong(u32 tempo)
 {
 	s32 i;
-	s32 hasMask;
-	s32 isMaskUsed = 0;
-	struct GameTracker *entryGT = GAME_TRACKER;
-	// NOTE(aalhendi): Keep tracker capture and accumulator initialization ahead of the scan.
-	CTR_PSX_MEMORY_BARRIER();
-	CTR_PSX_KEEP_VALUE_RELAXED(isMaskUsed);
-	for (i = 0; i < entryGT->numPlyrCurrGame; i++)
+	u8 isMaskUsed;
+	u32 songID;
+	struct GameTracker *gGT = sdata->gGT;
+	u32 gameMode = gGT->gameMode1;
+
+	// Assume no player is using a mask
+	isMaskUsed = false;
+
+	for (i = 0; i < gGT->numPlyrCurrGame; i++)
 	{
-		if ((entryGT->drivers[i]->actionsFlagSet & ACTION_MASK_WEAPON) != 0)
+		if ((gGT->drivers[i]->actionsFlagSet & ACTION_MASK_WEAPON) != 0)
 		{
-			isMaskUsed = 1;
+			// There is at least one player using a mask
+			isMaskUsed = true;
 		}
 	}
-	hasMask = isMaskUsed;
-	// NOTE(aalhendi): Keep the scan result as a separate value for the song branch.
-	CTR_PSX_KEEP_VALUE_RELAXED(hasMask);
-	if (hasMask)
+
+	// If any player is using a mask
+	if (isMaskUsed)
 	{
-		u32 gameMode;
-		u32 songID;
-		gameMode = GAME_TRACKER->gameMode1;
+		// Uka song is playing
 		songID = 2;
-		if (((gameMode & UKA_SONG) != 0) || (songID = 1, (gameMode & AKU_SONG) != 0))
+
+		if (
+		    // If Uka song is playing
+		    ((gameMode & UKA_SONG) != 0) ||
+
+		    (
+		        // Aku song is playing
+		        songID = 1,
+
+		        // If Aku song is playing
+		        (gameMode & AKU_SONG) != 0))
 		{
 			Music_Adjust(songID, tempo, 0, 0);
 		}
 	}
+
+	// If no players are using mask
 	else
 	{
-		struct GameTracker *gGT;
-		u32 gameMode;
-
-		// NOTE(aalhendi): Keep the completed scan ahead of the no-mask callback.
-		CTR_PSX_MEMORY_BARRIER();
 		Music_Adjust(0, tempo, 0, 0);
-		gGT = GAME_TRACKER_RELOAD();
-		gameMode = gGT->gameMode1;
-		if ((gameMode & UKA_SONG) != 0)
+
+		if ((gameMode & (UKA_SONG | AKU_SONG)) != 0)
 		{
-			gGT->gameMode1 = gameMode & ~UKA_SONG;
-			// NOTE(aalhendi): Retail reloads tracker and mode between the separate flag clears.
-			gGT = GAME_TRACKER_RELOAD();
-			gameMode = gGT->gameMode1;
+			gGT->gameMode1 &= ~(UKA_SONG | AKU_SONG);
 		}
-		if ((gameMode & AKU_SONG) != 0)
+	}
+}
+
+// Retail starts the end-of-race sequence from AUDIO_LAST_LAP, a state it
+// only reaches while the human driver is on the final lap next to the finish
+// line. Ending the race on request can leave that driver still out on track,
+// so pick the same sequence up from whichever racing state is active instead
+// of waiting for transitions that will never happen.
+static void Audio_ResumeRaceEndSequence(struct GameTracker *gGT)
+{
+	struct Driver *human = NULL;
+
+	// Only an event that may auto-end can have been ended this way
+	if (!PlayLevel_CanAutoEndRace(gGT))
+	{
+		return;
+	}
+
+	if ((gGT->gameMode1 & END_OF_RACE) == 0)
+	{
+		return;
+	}
+
+	switch (sdata->audioState)
+	{
+	case AUDIO_RACING:
+	case AUDIO_PRE_LAST_LAP:
+	case AUDIO_FINAL_LAP:
+	case AUDIO_POST_LAST_LAP:
+		break;
+
+	// AUDIO_LAST_LAP finishes the sequence on its own, AUDIO_RACE_END has
+	// already started it
+	default:
+		return;
+	}
+
+	int driverSlotCount = gGT->numPlyrNextGame + gGT->numBotsNextGame;
+
+	for (int driverIndex = 0; driverIndex < driverSlotCount; driverIndex++)
+	{
+		struct Driver *candidate = gGT->driversInRaceOrder[driverIndex];
+
+		if ((candidate != NULL) && (candidate->instSelf->thread->modelIndex == DYNAMIC_PLAYER))
 		{
-			gGT->gameMode1 = gameMode & ~AKU_SONG;
+			human = candidate;
+			break;
 		}
+	}
+
+	// Nothing to resume until the race is over for that driver
+	if ((human == NULL) || ((human->actionsFlagSet & ACTION_RACE_FINISHED) == 0))
+	{
+		return;
+	}
+
+	// AUDIO_FINAL_LAP lowers the level song, and only its AUDIO_POST_LAST_LAP
+	// step raises it back
+	bool restoreVolume = (sdata->audioState == AUDIO_FINAL_LAP);
+
+	Audio_SetState_Safe(AUDIO_LAST_LAP);
+
+	// The race is already over, so skip retail's seek to the last-lap XA
+	sdata->boolNeedXASeek = 0;
+
+	if (restoreVolume)
+	{
+		Music_RaiseVolume();
 	}
 }
 
 void Audio_Update1(void)
 {
 	s32 i;
-	s32 raceOrderIndex;
-	s16 raceEndXA;
+	int raceOrderIndex;
+	s16 uVar1;
+	b32 humanWon;
 	b32 tropyBeatenOnAllTracks;
 	struct Driver *d = 0;
 	u32 maskTempo;
-	s32 voiceLineIndex;
-	s32 lapCount;
-	struct GameTracker *gGT;
-	struct Driver *candidate;
-#if defined(CTR_NATIVE)
-	struct GameTracker *entryGT = GAME_TRACKER;
-#endif
+	int iVar7;
+	struct GameTracker *gGT = sdata->gGT;
 
-	switch ((s16)((u16)audioState - 1))
+	Audio_ResumeRaceEndSequence(gGT);
+
+	switch (sdata->audioState - 1)
 	{
-	// NOTE(aalhendi): These idle cases retain the retail state interval.
-	case AUDIO_LOADING - 1:
-	case AUDIO_STOP_ALL - 1:
-	case 2:
-	case 3:
-	case AUDIO_ADV_HUB - 1:
-		break;
 	case AUDIO_ADV_HUB_WAIT - 1:
-		if ((XA_State == XA_IDLE) || (XA_Playing_Category != 0))
+		if ((sdata->XA_State == XA_IDLE) || (sdata->XA_Playing_Category != 0))
 		{
 			Audio_SetState_Safe(AUDIO_ADV_HUB);
 		}
@@ -217,7 +286,7 @@ void Audio_Update1(void)
 		Garage_LerpFX();
 		break;
 	case AUDIO_RACE_INTRO - 1:
-		if (XA_State == XA_IDLE)
+		if (sdata->XA_State == XA_IDLE)
 		{
 			// 9 means intro cutscene
 			// 10 means traffic lights
@@ -230,7 +299,7 @@ void Audio_Update1(void)
 	case AUDIO_TRAFFIC - 1:
 		// If traffic lights finish counting down
 		// from 0x3840 to zero
-		if (GAME_TRACKER->trafficLightsTimer < 1)
+		if (gGT->trafficLightsTimer < 1)
 		{
 			// 9 means intro cutscene
 			// 10 means traffic lights
@@ -244,39 +313,34 @@ void Audio_Update1(void)
 		Audio_SetMaskSong(0);
 
 		// human driver in the lead
-		gGT = GAME_TRACKER;
-		for (i = 0; i < 8; i++)
+		for (i = 0; i < (int)len(gGT->driversInRaceOrder); i++)
 		{
-			candidate = gGT->driversInRaceOrder[i];
+			d = gGT->driversInRaceOrder[i];
 
-			if ((candidate != NULL) && ((candidate->actionsFlagSet & ACTION_BOT) == 0))
+			if ((d != NULL) && ((d->actionsFlagSet & ACTION_BOT) == 0))
 			{
-				d = candidate;
 				break;
 			}
+			d = 0;
 		}
 
 		Voiceline_Update();
 
 		Level_AmbientSound();
 
-#if defined(CTR_NATIVE)
-		// NOTE(aalhendi): Demo mode converts P1 to ACTION_BOT, leaving retail's human-driver
+		// Demo mode converts P1 to ACTION_BOT, leaving retail's human-driver
 		// scan empty. PS1 can read low RAM through a null pointer; host cannot.
 		if (d == NULL)
 		{
 			break;
 		}
-#endif
 
-		lapCount = GAME_TRACKER->numLaps;
-
-		// if race has more than two laps
-		if ((2 < lapCount) &&
+		// if race has more than 2 laps
+		if ((2 < sdata->gGT->numLaps) &&
 		    // if you are on 2nd to last lap
-		    ((d->lapIndex == lapCount - 2)) &&
+		    ((d->lapIndex == sdata->gGT->numLaps - 2U)) &&
 		    // distToFinish is small
-		    ((s32)d->distanceToFinish_curr < 9000))
+		    (d->distanceToFinish_curr < 9000))
 		{
 			Audio_SetState_Safe(AUDIO_PRE_LAST_LAP);
 		}
@@ -285,51 +349,46 @@ void Audio_Update1(void)
 		Audio_SetMaskSong(0);
 
 		// human driver in the lead
-		gGT = GAME_TRACKER;
-		for (i = 0; i < 8; i++)
+		for (i = 0; i < (int)len(gGT->driversInRaceOrder); i++)
 		{
-			candidate = gGT->driversInRaceOrder[i];
+			d = gGT->driversInRaceOrder[i];
 
-			if ((candidate != NULL) && ((candidate->actionsFlagSet & ACTION_BOT) == 0))
+			if ((d != NULL) && ((d->actionsFlagSet & ACTION_BOT) == 0))
 			{
-				d = candidate;
 				break;
 			}
+			d = 0;
 		}
 
-#if defined(CTR_NATIVE)
-		// NOTE(aalhendi): The host cannot read the retail low-RAM null driver.
 		if (d == NULL)
 		{
-			gGT = entryGT;
-			if (((boolNeedXASeek != 0) && (XA_State == XA_IDLE)) && (9U < (u32)gGT->frameTimer_MainFrame_ResetDB - (u32)XA_PauseFrame))
+			if (((sdata->boolNeedXASeek != 0) && (sdata->XA_State == XA_IDLE)) && (9 < gGT->frameTimer_MainFrame_ResetDB - sdata->XA_PauseFrame))
 			{
-				boolNeedXASeek = 0;
+				sdata->boolNeedXASeek = 0;
 			}
 
 			Level_AmbientSound();
 			break;
 		}
-#endif
 
 		// if need to XASeek
-		if (((boolNeedXASeek != 0) && (XA_State == XA_IDLE)) && (9U < (u32)GAME_TRACKER->frameTimer_MainFrame_ResetDB - (u32)XA_PauseFrame))
+		if (((sdata->boolNeedXASeek != 0) && (sdata->XA_State == XA_IDLE)) && (9 < gGT->frameTimer_MainFrame_ResetDB - sdata->XA_PauseFrame))
 		{
 			// far from finish line
-			if (2000 < (s32)d->distanceToFinish_curr)
+			if (2000 < d->distanceToFinish_curr)
 			{
 				// (FINAL LAP! music)
 				CDSYS_XASeek(1, 0, 6);
 			}
 
 			// dont need to XASeek
-			boolNeedXASeek = 0;
+			sdata->boolNeedXASeek = 0;
 		}
 
 		Level_AmbientSound();
 
 		// if driver is on final lap
-		if (d->lapIndex == GAME_TRACKER->numLaps - 1)
+		if (d->lapIndex == gGT->numLaps - 1U)
 		{
 			// Play final lap sound
 			Audio_SetState_Safe(AUDIO_FINAL_LAP);
@@ -339,7 +398,7 @@ void Audio_Update1(void)
 		maskTempo = 0;
 
 		// if XA has been playing more than a second
-		if (0xe1 < XA_CurrOffset)
+		if (0xe1 < sdata->XA_CurrOffset)
 		{
 			Music_RaiseVolume();
 
@@ -350,7 +409,7 @@ void Audio_Update1(void)
 
 		Level_AmbientSound();
 
-		if (XA_State == XA_IDLE)
+		if (sdata->XA_State == XA_IDLE)
 		{
 			Audio_SetState_Safe(AUDIO_POST_LAST_LAP);
 		}
@@ -359,36 +418,32 @@ void Audio_Update1(void)
 		Audio_SetMaskSong(20);
 
 		// human driver in the lead
-		gGT = GAME_TRACKER;
-		for (i = 0; i < 8; i++)
+		for (i = 0; i < (int)len(gGT->driversInRaceOrder); i++)
 		{
-			candidate = gGT->driversInRaceOrder[i];
+			d = gGT->driversInRaceOrder[i];
 
-			if ((candidate != NULL) && ((candidate->actionsFlagSet & ACTION_BOT) == 0))
+			if ((d != NULL) && ((d->actionsFlagSet & ACTION_BOT) == 0))
 			{
-				d = candidate;
 				break;
 			}
+			d = 0;
 		}
 
 		Voiceline_Update();
 
 		Level_AmbientSound();
 
-#if defined(CTR_NATIVE)
-		// NOTE(aalhendi): The host cannot read the retail low-RAM null driver.
 		if (d == NULL)
 		{
 			break;
 		}
-#endif
 
 		if (
 		    // if driver's lap is the last lap
-		    (d->lapIndex == GAME_TRACKER->numLaps - 1) &&
+		    (d->lapIndex == gGT->numLaps - 1U) &&
 
 		    // if finish line is close
-		    ((s32)d->distanceToFinish_curr < 9000))
+		    (d->distanceToFinish_curr < 9000))
 		{
 			Audio_SetState_Safe(AUDIO_LAST_LAP);
 		}
@@ -398,100 +453,142 @@ void Audio_Update1(void)
 		raceOrderIndex = -1;
 
 		// human driver in the lead
-		gGT = GAME_TRACKER;
-		for (i = 0; i < 8; i++)
+		for (i = 0; i < (int)len(gGT->driversInRaceOrder); i++)
 		{
-			candidate = gGT->driversInRaceOrder[i];
+			d = gGT->driversInRaceOrder[i];
 
-			if ((candidate != NULL) && (candidate->instSelf->thread->modelIndex == DYNAMIC_PLAYER))
+			if ((d != NULL) && (d->instSelf->thread->modelIndex == DYNAMIC_PLAYER))
 			{
 				raceOrderIndex = i;
-				d = candidate;
 				break;
 			}
+			d = 0;
 		}
 
-#if defined(CTR_NATIVE)
-		// NOTE(aalhendi): The host cannot read the retail low-RAM null driver.
 		if (d == NULL)
 		{
-			gGT = entryGT;
-			if (((boolNeedXASeek != 0) && (XA_State == XA_IDLE)) && (9U < (u32)gGT->frameTimer_MainFrame_ResetDB - (u32)XA_PauseFrame))
+			if (((sdata->boolNeedXASeek != 0) && (sdata->XA_State == XA_IDLE)) && (9 < gGT->frameTimer_MainFrame_ResetDB - sdata->XA_PauseFrame))
 			{
-				boolNeedXASeek = 0;
+				sdata->boolNeedXASeek = 0;
 			}
 
 			Level_AmbientSound();
 			break;
 		}
-#endif
 
 		// if need to XASeek
-		if (((boolNeedXASeek != 0) && (XA_State == XA_IDLE)) && (9U < (u32)GAME_TRACKER->frameTimer_MainFrame_ResetDB - (u32)XA_PauseFrame))
+		if (((sdata->boolNeedXASeek != 0) && (sdata->XA_State == XA_IDLE)) && (9 < gGT->frameTimer_MainFrame_ResetDB - sdata->XA_PauseFrame))
 		{
 			// far from finish line
-			if (2000 < (s32)d->distanceToFinish_curr)
+			if (2000 < d->distanceToFinish_curr)
 			{
 				CDSYS_XASeek(1, 0, 4);
 			}
 
 			// dont need to XASeek
-			boolNeedXASeek = 0;
+			sdata->boolNeedXASeek = 0;
 		}
 
 		Level_AmbientSound();
 
+		// Adventure co-op holds the round open until the second racer is across
+		// the line, so the race-end music waits for that instead of firing on the
+		// first arrival. The state is re-evaluated every frame, so this only holds
+		// the music back while the partner is still on track.
+		if (MainGameEnd_IsCoopRace(gGT) && !MainGameEnd_AllHumansFinished(gGT))
+		{
+			break;
+		}
+
 		if ((d->actionsFlagSet & ACTION_RACE_FINISHED) != 0)
 		{
-			struct GameTracker *endGT = GAME_TRACKER;
-
-			if ((endGT->gameModeEnd & NTROPY_JUST_OPENED) != 0)
+			// if did not just open N Tropy
+			if ((gGT->gameModeEnd & NTROPY_JUST_OPENED) == 0)
 			{
-				OtherFX_Play(0x5f, 0);
-				raceEndXA = 0x46;
-			}
-			else if ((endGT->gameModeEnd & NTROPY_JUST_BEAT) != 0)
-			{
-				tropyBeatenOnAllTracks = (s16)GAMEPROG_CheckGhostsBeaten(1);
-				if (tropyBeatenOnAllTracks)
+				// If you did not just beat N Tropy in Time Trial
+				if ((gGT->gameModeEnd & NTROPY_JUST_BEAT) == 0)
 				{
-					OtherFX_Play(0x5f, 0);
-					raceEndXA = 0x43;
+					// defeat music
+					uVar1 = 5;
+
+					// Co-op races grade both racers; other races start with the
+					// retail "human in front won" test, then apply event rules.
+					humanWon = MainGameEnd_IsCoopRace(gGT) ? MainGameEnd_AdventureRaceWon(gGT) : (raceOrderIndex == 0);
+					if ((gGT->gameMode1 & (RELIC_RACE | ARCADE_MODE)) == (RELIC_RACE | ARCADE_MODE))
+					{
+						humanWon = MainGameEnd_RelicTier(gGT, MainGameEnd_GradeDriver(gGT)) >= 0;
+					}
+					else if ((gGT->gameMode1 & RELIC_RACE) != 0)
+					{
+						humanWon = (gGT->gameModeEnd & (NEW_RELIC | NEW_HIGH_SCORE)) != 0;
+					}
+					else if ((gGT->gameMode2 & TOKEN_RACE) != 0)
+					{
+						humanWon = humanWon && MainGameEnd_AllCTRLettersCollected(gGT);
+					}
+
+					if (humanWon || ((gGT->gameMode1 & ADVENTURE_CUP) != 0) || ((gGT->gameMode2 & CUP_ANY_KIND) != 0))
+					{
+						OtherFX_Play(0x5f, 0);
+
+						// victory (fanfare) music
+						uVar1 = 4;
+					}
 				}
+
+				// If you just beat N Tropy in Time Trial
 				else
 				{
-					s16 selectedXA;
-					b32 voiceCountInRange;
-					OtherFX_Play(0x5f, 0);
-					voiceLineIndex = nTropyVoiceCount;
-					selectedXA = nTropyXA[voiceLineIndex];
-					nTropyVoiceCount += 1;
-					voiceCountInRange = nTropyVoiceCount < 6;
-					desiredXA_RaceEndIndex = selectedXA;
-					// NOTE(aalhendi): Retail stores the line before branching to
-					// reset the rotating counter; keep that halfword observable.
-					CTR_PSX_OBSERVE_MEMORY(desiredXA_RaceEndIndex);
-					if (!voiceCountInRange)
+					// Check if N Tropy has been beaten on all tracks
+					tropyBeatenOnAllTracks = GAMEPROG_CheckGhostsBeaten(1);
+
+					// If there is a track where N Tropy has not been beaten
+					if (!tropyBeatenOnAllTracks)
 					{
-						nTropyVoiceCount = 0;
+						// OtherFX_Play
+						OtherFX_Play(0x5f, 0);
+
+						// count how many times N Tropy has been beaten
+						// during this playthrough
+						iVar7 = sdata->nTropyVoiceCount;
+						sdata->nTropyVoiceCount = iVar7 + 1;
+
+						// pick an N Tropy XA voiceline
+						uVar1 = data.nTropyXA[iVar7];
+
+						// if beaten more than 5 times
+						if (5 < sdata->nTropyVoiceCount)
+						{
+							// go back to 0
+							sdata->nTropyVoiceCount = 0;
+						}
 					}
-					goto FINISHED;
+
+					// If N Tropy has been beaten on all tracks
+					else
+					{
+						OtherFX_Play(0x5f, 0);
+
+						// N Tropy Unlocked XA
+						// "you've earned the right to choose me in character selection"
+						uVar1 = 0x43;
+					}
 				}
 			}
+
+			// if n tropy just opened
 			else
 			{
-				if ((raceOrderIndex == 0) || ((endGT->gameMode1 & ADVENTURE_CUP) != 0) || ((endGT->gameMode2 & CUP_ANY_KIND) != 0))
-				{
-					OtherFX_Play(0x5f, 0);
-					raceEndXA = 4;
-				}
-				else
-				{
-					raceEndXA = 5;
-				}
+				// OtherFX_Play
+				OtherFX_Play(0x5f, 0);
+
+				// N Tropy opened
+				// "Think your fast eh, well, lets see if you can beat my fastest time"
+				uVar1 = 0x46;
 			}
-			desiredXA_RaceEndIndex = raceEndXA;
-		FINISHED:
+
+			// desired XA
+			sdata->desiredXA_RaceEndIndex = uVar1;
 
 			Audio_SetState_Safe(AUDIO_RACE_END);
 		}
@@ -500,7 +597,7 @@ void Audio_Update1(void)
 
 		Level_AmbientSound();
 
-		if (XA_State == XA_IDLE)
+		if (sdata->XA_State == XA_IDLE)
 		{
 			Audio_SetMaskSong(0);
 		}
@@ -509,52 +606,68 @@ void Audio_Update1(void)
 
 void Audio_SetDefaults(void)
 {
-	soundFadeInput0.unk = 0;
-	soundFadeInput0.desiredVolume = 0;
-	soundFadeInput0.currentVolume = 0;
-	soundFadeInput0.soundID_soundCount = 0;
-	soundFadeInput1.unk = 0;
-	soundFadeInput1.desiredVolume = 0;
-	soundFadeInput1.currentVolume = 0;
-	soundFadeInput1.soundID_soundCount = 0;
-	levelAudioInvalidSpawn = 0;
-	engineAudioDefaults[0] = 0;
-	engineAudioDefaults[1] = 0;
-	engineDistanceDefaults[0] = 0;
-	engineDistanceDefaults[1] = 0;
-	enginePanDefaults[0] = 0x80;
-	enginePanDefaults[1] = 0x80;
-	lastFeedbackFrame = 0;
-	// NOTE(aalhendi): Retail clears only the first byte of default slot 7.
-	musicLoadInProgress = 0;
+	sdata->audioDefaults[0] = 0;
+	sdata->audioDefaults[1] = 0;
+	sdata->audioDefaults[2] = 0;
+	sdata->audioDefaults[3] = 0;
+
+	sdata->audioDefaults[4] = 0x80;
+	sdata->audioDefaults[5] = 0x80;
+	sdata->audioDefaults[6] = 0;
+	sdata->audioDefaults[7] = 0;
+	sdata->audioDefaults[8] = 0;
+
+	// erase both SoundFadeInput
+	sdata->SoundFadeInput[0].unk = 0;
+	sdata->SoundFadeInput[0].desiredVolume = 0;
+	sdata->SoundFadeInput[0].currentVolume = 0;
+	sdata->SoundFadeInput[0].soundID_soundCount = 0;
+	sdata->SoundFadeInput[1].unk = 0;
+	sdata->SoundFadeInput[1].desiredVolume = 0;
+	sdata->SoundFadeInput[1].currentVolume = 0;
+	sdata->SoundFadeInput[1].soundID_soundCount = 0;
 }
 
 void Audio_SetReverbMode(int levelID, u32 isBossRace, int bossID)
 {
 	u32 reverb;
-	if (boolAudioEnabled != 0)
+	// if audio is enabled
+	if (sdata->boolAudioEnabled != false)
 	{
-		if (isBossRace != 0)
+		// If this is not a boss race
+		if (isBossRace == 0)
 		{
-			if (bossID > 5)
-			{
-				return;
-			}
-			// NOTE(aalhendi): Keep the table page load out of the invalid-boss exit delay slot.
-			CTR_PSX_MEMORY_BARRIER();
-			reverb = (u8)reverbModeBossID[bossID];
-		}
-		else
-		{
+			// Level ID < 30
+			// If Level ID is any level you can drive on,
+			// including adventure maps
 			if (levelID < INTRO_RACE_TODAY)
 			{
-				reverb = (u8)reverbMode[levelID];
+				// get reverb based on level ID
+				reverb = data.reverbMode[levelID];
 			}
+
+			// If this is not a level you can drive on:
+			// menu, cutscene, etc
 			else
 			{
 				reverb = 4;
 			}
 		}
+
+		// If this is a boss race
+		else
+		{
+			// if invalid bossID
+			if (5 < bossID)
+			{
+				// quit
+				return;
+			}
+
+			// get reverb based on boss
+			reverb = sdata->reverbModeBossID[bossID];
+		}
+
 		SetReverbMode(reverb);
 	}
 }

@@ -1,1929 +1,8 @@
 #include "VehCommon.h"
 
-struct ParticleEmitter emSet_DirtLR[8] CTR_PSX_MATCH_SECTION(".data.emSet_DirtLR") = {
-    {.flags = 1,
-	 .initOffset = 12,
-	 .InitTypes = {.FuncInit =
-	                   {
-                           .particle_funcPtr = 0x00000000,
-                           .particle_colorFlags = 0x58a2,
-                           .particle_lifespan = 0x000a,
-                           .particle_Type = 0,
-                       }}},
-
-    {.flags = 27,
-	 .initOffset = 0,
-	 .InitTypes = {.AxisInit = {.baseValue =
-	                                {
-                                        .startVal = -2560,
-                                        .velocity = -500,
-                                        .accel = 0,
-                                    },
-	                            .rngSeed =
-	                                {
-                                        .startVal = 5120,
-                                        .velocity = 1000,
-                                        .accel = 0,
-                                    }}}},
-
-    {.flags = 27,
-	 .initOffset = 2,
-	 .InitTypes = {.AxisInit = {.baseValue =
-	                                {
-                                        .startVal = -2560,
-                                        .velocity = -500,
-                                        .accel = 0,
-                                    },
-	                            .rngSeed =
-	                                {
-                                        .startVal = 5120,
-                                        .velocity = 1000,
-                                        .accel = 0,
-                                    }}}},
-
-    {.flags = 23,
-	 .initOffset = 1,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 2560,
-                                .velocity = 1500,
-                                .accel = -300,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 400,
-                                .accel = 0,
-                            }}}},
-
-    {.flags = 3,
-	 .initOffset = 7,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 65280,
-                                .velocity = -2048,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
-
-    {.flags = 3,
-	 .initOffset = 8,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 32768,
-                                .velocity = -1024,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
-
-    {.flags = 1,
-	 .initOffset = 9,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 1,
-                                .velocity = 0,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
-
-    // null terminator
-    //{},
-};
-struct ParticleEmitter emSet_GrassL[10] CTR_PSX_MATCH_SECTION(".data.emSet_GrassL") = {
-    {.flags = 1,
-	 .initOffset = 12,
-	 .InitTypes = {.FuncInit =
-	                   {
-                           .particle_funcPtr = 0x00000000,
-                           .particle_colorFlags = 0x1800,
-                           .particle_lifespan = 0x000a,
-                           .particle_Type = 0,
-                       }}},
-
-    {.flags = 27,
-	 .initOffset = 0,
-	 .InitTypes = {.AxisInit = {.baseValue =
-	                                {
-                                        .startVal = -2560,
-                                        .velocity = -500,
-                                        .accel = 0,
-                                    },
-	                            .rngSeed =
-	                                {
-                                        .startVal = 5120,
-                                        .velocity = 1000,
-                                        .accel = 0,
-                                    }}}},
-
-    {.flags = 27,
-	 .initOffset = 2,
-	 .InitTypes = {.AxisInit = {.baseValue =
-	                                {
-                                        .startVal = -2560,
-                                        .velocity = -500,
-                                        .accel = 0,
-                                    },
-	                            .rngSeed =
-	                                {
-                                        .startVal = 5120,
-                                        .velocity = 1000,
-                                        .accel = 0,
-                                    }}}},
-
-    {.flags = 23,
-	 .initOffset = 1,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 2560,
-                                .velocity = 2000,
-                                .accel = -300,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 400,
-                                .accel = 0,
-                            }}}},
-
-    {.flags = 64,
-	 .initOffset = 1,
-	 .tail = {.oscillator =
-	              {
-                      .flags = PARTICLE_OSC_MODE_SQUARE,
-                      .range = {.period = 0x9600, .scale = 0x100, .offset = 0x1000, .min = 1, .max = 0x200},
-                  }}},
-
-    {.flags = 1,
-	 .initOffset = 5,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 131072,
-                                .velocity = 0,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
-
-    {.flags = 1,
-	 .initOffset = 7,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 15360,
-                                .velocity = 0,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
-
-    {.flags = 1,
-	 .initOffset = 8,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 65280,
-                                .velocity = 0,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
-
-    {.flags = 0,
-	 .initOffset = 9,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
-
-    // null terminator
-    //{},
-};
-struct ParticleEmitter emSet_GrassR[10] CTR_PSX_MATCH_SECTION(".data.emSet_GrassR") = {
-    {.flags = 1,
-	 .initOffset = 12,
-	 .InitTypes = {.FuncInit =
-	                   {
-                           .particle_funcPtr = 0x00000000,
-                           .particle_colorFlags = 0x1800,
-                           .particle_lifespan = 0x000a,
-                           .particle_Type = 0,
-                       }}},
-
-    {.flags = 27,
-	 .initOffset = 0,
-	 .InitTypes = {.AxisInit = {.baseValue =
-	                                {
-                                        .startVal = -2560,
-                                        .velocity = -500,
-                                        .accel = 0,
-                                    },
-	                            .rngSeed =
-	                                {
-                                        .startVal = 5120,
-                                        .velocity = 1000,
-                                        .accel = 0,
-                                    }}}},
-
-    {.flags = 27,
-	 .initOffset = 2,
-	 .InitTypes = {.AxisInit = {.baseValue =
-	                                {
-                                        .startVal = -2560,
-                                        .velocity = -500,
-                                        .accel = 0,
-                                    },
-	                            .rngSeed =
-	                                {
-                                        .startVal = 5120,
-                                        .velocity = 1000,
-                                        .accel = 0,
-                                    }}}},
-
-    {.flags = 23,
-	 .initOffset = 1,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 2560,
-                                .velocity = 2000,
-                                .accel = -300,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 400,
-                                .accel = 0,
-                            }}}},
-
-    {.flags = 64,
-	 .initOffset = 1,
-	 .tail = {.oscillator =
-	              {
-                      .flags = PARTICLE_OSC_MODE_SQUARE,
-                      .range = {.period = 0x9600, .scale = 0x100, .offset = 0x1000, .min = 1, .max = 0x200},
-                  }}},
-
-    {.flags = 1,
-	 .initOffset = 5,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 131072,
-                                .velocity = 0,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
-
-    {.flags = 1,
-	 .initOffset = 7,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 1,
-                                .velocity = 0,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
-
-    {.flags = 1,
-	 .initOffset = 8,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 40960,
-                                .velocity = 0,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
-
-    {.flags = 0,
-	 .initOffset = 9,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
-
-    // null terminator
-    //{},
-};
-struct ParticleEmitter emSet_SnowLR[6] CTR_PSX_MATCH_SECTION(".data.emSet_SnowLR") = {
-    {.flags = 1,
-	 .initOffset = 12,
-	 .InitTypes = {.FuncInit =
-	                   {
-                           .particle_funcPtr = 0x00000000,
-                           .particle_colorFlags = 0x58a2,
-                           .particle_lifespan = 0x000a,
-                           .particle_Type = 0,
-                       }}},
-
-    {.flags = 27,
-	 .initOffset = 0,
-	 .InitTypes = {.AxisInit = {.baseValue =
-	                                {
-                                        .startVal = -2560,
-                                        .velocity = -500,
-                                        .accel = 0,
-                                    },
-	                            .rngSeed =
-	                                {
-                                        .startVal = 5120,
-                                        .velocity = 1000,
-                                        .accel = 0,
-                                    }}}},
-
-    {.flags = 27,
-	 .initOffset = 2,
-	 .InitTypes = {.AxisInit = {.baseValue =
-	                                {
-                                        .startVal = -2560,
-                                        .velocity = -500,
-                                        .accel = 0,
-                                    },
-	                            .rngSeed =
-	                                {
-                                        .startVal = 5120,
-                                        .velocity = 1000,
-                                        .accel = 0,
-                                    }}}},
-
-    {.flags = 23,
-	 .initOffset = 1,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 2560,
-                                .velocity = 2000,
-                                .accel = -300,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 400,
-                                .accel = 0,
-                            }}}},
-
-    {.flags = 1,
-	 .initOffset = 7,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 65280,
-                                .velocity = 0,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
-
-    // null terminator
-    //{},
-};
-struct ParticleEmitter emSet_Exhaust_Water[7] CTR_PSX_MATCH_SECTION(".data.emSet_Exhaust_Water") =                 {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x08a0,
-                                   .particle_lifespan = 0x001e,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 27,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -512,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 1024,
-                                                          .velocity = 1024,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 36,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 100,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 200,
-                                                      }}}},
-                    [3] = {.flags = 27,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -512,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 1024,
-                                                          .velocity = 1024,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 1,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 512,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 1,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[6] = {},
-                };
-struct ParticleEmitter emSet_Exhaust_High[8] CTR_PSX_MATCH_SECTION(".data.emSet_Exhaust_High") =                 {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x08a3,
-
-                                   // less particles on-screen
-                                   .particle_lifespan = 0x0005,
-
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 18,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -250,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 500,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 22,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -250,
-                                                          .accel = -256,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 500,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 18,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -250,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 500,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 3,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1536,
-                                                          .velocity = 400,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 16384,
-                                                          .velocity = -2560,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 26,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 256,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -512,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[7] = {},
-                };
-struct ParticleEmitter emSet_Exhaust_Med[8] CTR_PSX_MATCH_SECTION(".data.emSet_Exhaust_Med") =                 {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x08a3,
-                                   .particle_lifespan = 0x0005,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 18,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -200,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 400,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 22,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -200,
-                                                          .accel = -256,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 400,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 18,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -200,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 400,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 3,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1736,
-                                                          .velocity = 400,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32768,
-                                                          .velocity = -4608,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 26,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 200,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -400,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[7] = {},
-                };
-struct ParticleEmitter emSet_Exhaust_Low[8] CTR_PSX_MATCH_SECTION(".data.emSet_Exhaust_Low") =                 {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x08a3,
-                                   .particle_lifespan = 0x0005,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 18,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -1,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 2,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 22,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -1,
-                                                          .accel = -256,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 2,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 18,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -1,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 2,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 3,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 2000,
-                                                          .velocity = 200,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 40960,
-                                                          .velocity = -6144,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 26,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 64,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -128,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[7] = {},
-                };
-struct ParticleEmitter emSet_GroundSparks[9] CTR_PSX_MATCH_SECTION(".data.emSet_GroundSparks") =                 {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x58a2,
-                                   .particle_lifespan = 0x0008,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 18,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -500,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 1000,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 18,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -500,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 1000,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 55,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 2048,
-                                                          .velocity = 1000,
-                                                          .accel = -300,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 800,
-                                                          .accel = 100,
-                                                      }}}},
-                    [4] = {.flags = 17,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 131072,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 200,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 65280,
-                                                          .velocity = -7680,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 3,
-                           .initOffset = 8,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 65280,
-                                                          .velocity = -7680,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [7] = {.flags = 3,
-                           .initOffset = 9,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32768,
-                                                          .velocity = -3840,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[8] = {},
-                };
-struct ParticleEmitter emSet_WallSparks[9] CTR_PSX_MATCH_SECTION(".data.emSet_WallSparks") =                 {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x58a2,
-                                   .particle_lifespan = 0x0008,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 18,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -500,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 1000,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 18,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -500,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 1000,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 22,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 2000,
-                                                          .accel = -200,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 400,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 1,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 131072,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 65280,
-                                                          .velocity = -2048,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 3,
-                           .initOffset = 8,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 65280,
-                                                          .velocity = -3072,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [7] = {.flags = 1,
-                           .initOffset = 9,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[8] = {},
-                };
-struct ParticleEmitter emSet_MudSplash[0xA] CTR_PSX_MATCH_SECTION(".data.emSet_MudSplash") =                 {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x8880,
-                                   .particle_lifespan = 0x000f,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 27,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -512,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 1024,
-                                                          .velocity = 1024,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 27,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -512,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 1024,
-                                                          .velocity = 1024,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 62,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 1536,
-                                                          .accel = -200,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 2048,
-                                                          .velocity = 128,
-                                                          .accel = -60,
-                                                      }}}},
-                    [4] = {.flags = 11,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 2048,
-                                                          .velocity = -100,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 300,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 19,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 4096,
-                                                          .velocity = -128,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 512,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 1,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 16384,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [7] = {.flags = 1,
-                           .initOffset = 8,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 9216,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [8] = {.flags = 1,
-                           .initOffset = 9,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 4352,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[9] = {},
-                };
-struct ParticleEmitter emSet_BurnSmoke[8] CTR_PSX_MATCH_SECTION(".data.emSet_BurnSmoke") =                 {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x08c2,
-                                   .particle_lifespan = 0x000a,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 27,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -8192,
-                                                          .velocity = -2048,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 16384,
-                                                          .velocity = 4096,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 27,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 4096,
-                                                          .velocity = -2048,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 8192,
-                                                          .velocity = 4096,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 27,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -8192,
-                                                          .velocity = -2048,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 16384,
-                                                          .velocity = 4096,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 9,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 4096,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 300,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 9,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 50,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = -100,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32768,
-                                                          .velocity = -3072,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[7] = {},
-                };
-struct ParticleEmitter emSet_Falling[6] CTR_PSX_MATCH_SECTION(".data.emSet_Falling") =                 {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x88a0,
-                                   .particle_lifespan = 0x000f,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 27,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -8192,
-                                                          .velocity = -2048,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 16384,
-                                                          .velocity = 4096,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 27,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = -8192,
-                                                          .velocity = -2048,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 16384,
-                                                          .velocity = 4096,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 62,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 4096,
-                                                          .accel = -600,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 2048,
-                                                          .velocity = 2048,
-                                                          .accel = -200,
-                                                      }}}},
-                    [4] = {.flags = 9,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1024,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 300,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[5] = {},
-                };
-struct ParticleEmitter emSet_Warpball[0xB] CTR_PSX_MATCH_SECTION(".data.emSet_Warpball") =                 {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x0000,
-                                   .particle_lifespan = (s16)0xffffffff,
-                                   .particle_Type = 1,
-                               }}},
-                    [1] = {.flags = 1,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 1,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 1,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 1,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 1,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32768,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 1,
-                           .initOffset = 8,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32768,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 1,
-                           .initOffset = 9,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32768,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [7] = {.flags = 1,
-                           .initOffset = 3,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 8192,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [8] = {.flags = 1,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 6144,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [9] = {.flags = 1,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 4096,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[10] = {},
-                };
-struct ParticleEmitter emSet_Maskgrab[0x1C] CTR_PSX_MATCH_SECTION(".data.emSet_Maskgrab") =                 {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x50a2,
-                                   .particle_lifespan = 0x0020,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 18,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -900,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 1800,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 18,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = -900,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 1800,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 23,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 16384,
-                                                          .velocity = 3500,
-                                                          .accel = -400,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 700,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 1,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 131072,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32512,
-                                                          .velocity = -1024,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 3,
-                           .initOffset = 9,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 65280,
-                                                          .velocity = -2048,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[7] = {},
-
-                    [8] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x00a3,
-                                   .particle_lifespan = 0x0014,
-                                   .particle_Type = 0,
-                               }}},
-                    [9] = {.flags = 16,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 400,
-                                                          .accel = 0,
-                                                      }}}},
-                    [10] = {.flags = 18,
-                            .initOffset = 1,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 2500,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 500,
-                                                           .accel = 0,
-                                                       }}}},
-                    [11] = {.flags = 16,
-                            .initOffset = 2,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 4096,
-                                                           .accel = 0,
-                                                       }}}},
-                    [12] = {.flags = 1,
-                            .initOffset = 5,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 3000,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [13] = {.flags = 11,
-                            .initOffset = 7,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 8192,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [14] = {.flags = 11,
-                            .initOffset = 8,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 8192,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [15] = {.flags = 11,
-                            .initOffset = 9,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 8192,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [16] = {.flags = 26,
-                            .initOffset = 4,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 256,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = -512,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       }}}},
-
-                    // null
-                    //[17] = {},
-
-                    [18] = {.flags = 1,
-                            .initOffset = 12,
-                            .InitTypes = {.FuncInit = {
-                                    .particle_funcPtr = 0x00000000,
-                                    .particle_colorFlags = 0x00c3,
-                                    .particle_lifespan = 0x0014,
-                                    .particle_Type = 0,
-                                }}},
-                    [19] = {.flags = 16,
-                            .initOffset = 0,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 400,
-                                                           .accel = 0,
-                                                       }}}},
-                    [20] = {.flags = 1,
-                            .initOffset = 1,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 1024,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [21] = {.flags = 16,
-                            .initOffset = 2,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 4096,
-                                                           .accel = 0,
-                                                       }}}},
-                    [22] = {.flags = 1,
-                            .initOffset = 5,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 3000,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [23] = {.flags = 11,
-                            .initOffset = 7,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [24] = {.flags = 11,
-                            .initOffset = 8,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [25] = {.flags = 11,
-                            .initOffset = 9,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 8192,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = 16384,
-                                                           .velocity = 0,
-                                                           .accel = 0,
-                                                       }}}},
-                    [26] = {.flags = 26,
-                            .initOffset = 4,
-                            .InitTypes = {.AxisInit = {.baseValue =
-                                                       {
-                                                           .startVal = 0,
-                                                           .velocity = 256,
-                                                           .accel = 0,
-                                                       },
-                                                   .rngSeed =
-                                                       {
-                                                           .startVal = -512,
-                                                           .velocity = -512,
-                                                           .accel = 0,
-                                                       }}}},
-
-                    // null
-                    //[27] = {}
-                };
-struct ParticleEmitter emSet_Warppad[0x8] CTR_PSX_MATCH_SECTION(".data.emSet_Warppad") =                 {
-                    [0] = {.flags = 1,
-                           .initOffset = 12,
-                           .InitTypes = {.FuncInit = {
-                                   .particle_funcPtr = 0x00000000,
-                                   .particle_colorFlags = 0x00c2,
-                                   .particle_lifespan = 0x0014,
-                                   .particle_Type = 0,
-                               }}},
-                    [1] = {.flags = 16,
-                           .initOffset = 0,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 256,
-                                                          .accel = 0,
-                                                      }}}},
-                    [2] = {.flags = 2,
-                           .initOffset = 1,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 512,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [3] = {.flags = 16,
-                           .initOffset = 2,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 256,
-                                                          .accel = 0,
-                                                      }}}},
-                    [4] = {.flags = 3,
-                           .initOffset = 5,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 2000,
-                                                          .velocity = 100,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [5] = {.flags = 3,
-                           .initOffset = 7,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 32768,
-                                                          .velocity = -2560,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 0,
-                                                          .accel = 0,
-                                                      }}}},
-                    [6] = {.flags = 26,
-                           .initOffset = 4,
-                           .InitTypes = {.AxisInit = {.baseValue =
-                                                      {
-                                                          .startVal = 0,
-                                                          .velocity = 128,
-                                                          .accel = 0,
-                                                      },
-                                                  .rngSeed =
-                                                      {
-                                                          .startVal = -512,
-                                                          .velocity = -256,
-                                                          .accel = 0,
-                                                      }}}},
-
-                    // null
-                    //[7] = {},
-                };
-
 #define VEH_EMITTER_STRING_INNER(value) #value
 #define VEH_EMITTER_STRING(value)       VEH_EMITTER_STRING_INNER(value)
 
-#if defined(CTR_NATIVE)
 #define VEH_EMITTER_LOAD_TERRAIN_FLAGS(result, nativeValue)                     ((result) = (nativeValue))
 #define VEH_EMITTER_LOAD_THREAD_ARGUMENT_AFTER(result, nativeValue, dependency) ((result) = (nativeValue))
 #define VEH_EMITTER_TIE_THREAD_ARGUMENT(result, nativeValue)                    ((result) = (nativeValue))
@@ -1939,34 +18,6 @@ struct ParticleEmitter emSet_Warppad[0x8] CTR_PSX_MATCH_SECTION(".data.emSet_War
 #define VEH_EMITTER_STORE_MAC_DIRECT(out)                                       CTR_GteStoreMAC((s32 *)(out))
 #define VEH_EMITTER_STORE_EXHAUST_VELOCITY(out)                                 VehEmitter_StoreMAC(&(out)->vx)
 #define VEH_EMITTER_ZERO_AFTER_LOAD(value, dependency)                          ((value) = 0)
-#else
-// NOTE(aalhendi): Retail overlaps the third spark-axis multiply with the first
-// two particle updates, then reads LO immediately before consuming that axis.
-#define VEH_EMITTER_LOAD_TERRAIN_FLAGS(result, nativeValue)                     __asm__ volatile("lw %0,56($sp)\n\tnop" : "=r"(result) : : "memory")
-#define VEH_EMITTER_LOAD_THREAD_ARGUMENT_AFTER(result, nativeValue, dependency) __asm__ volatile("lw %0,104($sp)" : "=r"(result) : "r"(dependency) : "memory")
-// NOTE(aalhendi): GCC 2.8.1 excludes specified local registers from its reload
-// pass. These empty constraints recover retail's t3 thread reload without
-// emitting instructions or exposing the register choice to native compilers.
-#define VEH_EMITTER_TIE_THREAD_ARGUMENT(result, nativeValue)                    __asm__("" : "=r"(result) : "0"(nativeValue))
-#define VEH_EMITTER_TIE_THREAD_ARGUMENT_AFTER(result, nativeValue, dependency)  __asm__("" : "=r"(result) : "0"(nativeValue), "r"(dependency))
-#define VEH_EMITTER_RETAIN_THREAD_ARGUMENT(result, dependency)                  __asm__("" : "=r"(result) : "0"(result), "r"(dependency))
-#define VEH_EMITTER_TERRAIN_FLAGS_ARG(nativeValue)                              0
-#define VEH_EMITTER_PATH_TAG(pathTag)                                           __asm__ volatile(".Lveh_emitter_skid_" VEH_EMITTER_STRING(pathTag) ":")
-#define VEH_EMITTER_MUL_BEGIN(result, lhs, rhs)                                 __asm__ volatile("nop\n\tnop\n\tmult %0,%1" : : "r"(lhs), "r"(rhs))
-#define VEH_EMITTER_MUL_READ_SHIFT(result, product)                             __asm__ volatile("mflo %1\n\tsra %0,%1,12" : "=r"(result), "=r"(product))
-#define VEH_EMITTER_MUL_RAW(lhs, rhs)                                           __asm__ volatile("mult %0,%1" : : "r"(lhs), "r"(rhs))
-#define VEH_EMITTER_READ_LO(result)                                             __asm__ volatile("mflo %0" : "=r"(result))
-#define VEH_EMITTER_HILO_DELAY()                                                __asm__ volatile("nop\n\tnop")
-#define VEH_EMITTER_STORE_MAC_DIRECT(out) __asm__ volatile("swc2 $25,0(%0)\n\tswc2 $26,4(%0)\n\tswc2 $27,8(%0)" : : "r"(out) : "memory")
-#define VEH_EMITTER_STORE_EXHAUST_VELOCITY(out) \
-	__asm__ volatile("mfc2 $2,$25\n\tmfc2 $3,$26\n\tmfc2 $4,$27\n\tsw $2,40($sp)\n\tsw $3,44($sp)\n\tsw $4,48($sp)" : : : "$2", "$3", "$4", "memory")
-#define VEH_EMITTER_ZERO_AFTER_LOAD(value, dependency) \
-	do                                                 \
-	{                                                  \
-		__asm__ volatile("nop" : : "r"(dependency));   \
-		(value) = 0;                                   \
-	} while (0)
-#endif
 
 enum
 {
@@ -2068,27 +119,29 @@ struct Particle *VehEmitter_Exhaust(struct Driver *d, VECTOR *exhaustPos, VECTOR
 		return 0;
 	}
 
-	emSet = &emSet_Exhaust_High[0];
+	emSet = &data.emSet_Exhaust_High[0];
 	numPlyr = GAME_TRACKER->numPlyrCurrGame;
-	if (numPlyr >= 3)
-	{
-		CTR_PSX_FORGET_VALUE(emSet);
-		emSet = &emSet_Exhaust_Low[0];
-	}
-	else
-	{
-		CTR_PSX_FORGET_VALUE(emSet);
-		if (numPlyr >= 2)
-		{
-			emSet = &emSet_Exhaust_Med[0];
-		}
-	}
+    if (!sdata->highDetailSplitScreenLevel) {
+      if (numPlyr >= 3)
+      {
+        CTR_PSX_FORGET_VALUE(emSet);
+        emSet = &data.emSet_Exhaust_Low[0];
+      }
+      else
+      {
+        CTR_PSX_FORGET_VALUE(emSet);
+        if (numPlyr >= 2)
+        {
+          emSet = &data.emSet_Exhaust_Med[0];
+        }
+      }
+    }
 
 	// NOTE(aalhendi): Converted bots retain a non-robot model index, so the
 	// runtime model identity is the retail discriminator for exhaust LOD.
 	if (d->instSelf->thread->modelIndex == DYNAMIC_ROBOT_CAR)
 	{
-		emSet = &emSet_Exhaust_Low[0];
+		emSet = &data.emSet_Exhaust_Low[0];
 	}
 	exhaustType = VEH_EMITTER_EXHAUST_ICON_LOW;
 
@@ -2096,7 +149,7 @@ struct Particle *VehEmitter_Exhaust(struct Driver *d, VECTOR *exhaustPos, VECTOR
 	{
 		// bubble texture
 		exhaustType = VEH_EMITTER_EXHAUST_ICON_WATER;
-		emSet = &emSet_Exhaust_Water[0];
+		emSet = &data.emSet_Exhaust_Water[0];
 	}
 
 	p = Particle_Init(0, GAME_TRACKER->iconGroup[exhaustType], emSet);
@@ -2106,6 +159,7 @@ struct Particle *VehEmitter_Exhaust(struct Driver *d, VECTOR *exhaustPos, VECTOR
 		goto done;
 	}
 
+	VehPhysForce_ScaleParticle(d, p);
 	p->axis[0].startVal += exhaustPos->vx - exhaustVel->vx;
 	p->axis[0].velocity = (s16)exhaustVel->vx;
 	p->axis[1].startVal += exhaustPos->vy - exhaustVel->vy;
@@ -2119,6 +173,10 @@ struct Particle *VehEmitter_Exhaust(struct Driver *d, VECTOR *exhaustPos, VECTOR
 	if (exhaustType == VEH_EMITTER_EXHAUST_ICON_WATER)
 	{
 		p->funcPtr = Particle_FuncPtr_ExhaustUnderwater;
+	}
+	else
+	{
+		Chaos_TintDriftSmoke(d, p);
 	}
 
 	// if engine revving
@@ -2163,7 +221,7 @@ void VehEmitter_Sparks_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 	CTR_PSX_OBSERVE_MEMORY(emSet);
 
 	MTC2(gteValue, 0);
-	gteValue = -0x1800;
+	gteValue = VehPhysForce_ScaleValue(d, -0x1800);
 	MTC2(gteValue, 1);
 	CTR_PSX_GTE_PIPELINE_DELAY();
 	gte_rtv0();
@@ -2177,7 +235,7 @@ void VehEmitter_Sparks_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 	CTR_PSX_GTE_READ_DELAY();
 	outZ[2] = gteValue;
 
-	gteValue = 0x1800;
+	gteValue = VehPhysForce_ScaleValue(d, 0x1800);
 	MTC2(gteValue, 0);
 	gteValue = 0;
 	MTC2(gteValue, 1);
@@ -2188,7 +246,7 @@ void VehEmitter_Sparks_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 	outX2 = MFC2_S(27);
 
 	MTC2(gteValue, 0);
-	gteValue = -0x200;
+	gteValue = VehPhysForce_ScaleValue(d, -0x200);
 	MTC2(gteValue, 1);
 	CTR_PSX_GTE_PIPELINE_DELAY();
 	gte_rtv0();
@@ -2208,6 +266,7 @@ void VehEmitter_Sparks_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 			register s32 productX CTR_PSX_REGISTER("$8");
 			register s32 productY CTR_PSX_REGISTER("$4");
 
+			VehPhysForce_ScaleParticle(d, p);
 			rawRng = (u32)RngDeadCoed(&GAME_TRACKER->deadcoed_struct);
 			rng = rawRng & VEH_EMITTER_GROUND_SPARK_RNG_MASK;
 
@@ -2349,33 +408,12 @@ void VehEmitter_Terrain_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 
 	while (numTires != 0)
 	{
-		switch (numTires)
-		{
-		case 4:
-			gteValue = CTR_PackS16Pair(VEH_EMITTER_TIRE_LEFT_X, VEH_EMITTER_TERRAIN_TIRE_Y);
-			MTC2(gteValue, 0);
-			gteValue = VEH_EMITTER_TIRE_FRONT_Z;
-			MTC2(gteValue, 1);
-			break;
-		case 3:
-			gteValue = CTR_PackS16Pair(VEH_EMITTER_TIRE_RIGHT_X, VEH_EMITTER_TERRAIN_TIRE_Y);
-			MTC2(gteValue, 0);
-			gteValue = VEH_EMITTER_TIRE_FRONT_Z;
-			MTC2(gteValue, 1);
-			break;
-		case 2:
-			gteValue = CTR_PackS16Pair(VEH_EMITTER_TIRE_LEFT_X, VEH_EMITTER_TERRAIN_TIRE_Y);
-			MTC2(gteValue, 0);
-			gteValue = VEH_EMITTER_TIRE_BACK_Z;
-			MTC2(gteValue, 1);
-			break;
-		default:
-			gteValue = CTR_PackS16Pair(VEH_EMITTER_TIRE_RIGHT_X, VEH_EMITTER_TERRAIN_TIRE_Y);
-			MTC2(gteValue, 0);
-			gteValue = VEH_EMITTER_TIRE_BACK_Z;
-			MTC2(gteValue, 1);
-			break;
-		}
+		const int tireX = numTires == 4 || numTires == 2 ? VEH_EMITTER_TIRE_LEFT_X : VEH_EMITTER_TIRE_RIGHT_X;
+		const int tireZ = numTires >= 3 ? VEH_EMITTER_TIRE_FRONT_Z : VEH_EMITTER_TIRE_BACK_Z;
+		gteValue = CTR_PackS16Pair(VehPhysForce_ScaleValue(driver, tireX), VehPhysForce_ScaleValue(driver, VEH_EMITTER_TERRAIN_TIRE_Y));
+		MTC2(gteValue, 0);
+		gteValue = VehPhysForce_ScaleValue(driver, tireZ);
+		MTC2(gteValue, 1);
 
 		CTR_PSX_GTE_PIPELINE_DELAY();
 		gte_rtv0();
@@ -2391,6 +429,7 @@ void VehEmitter_Terrain_Ground(struct Driver *d, struct ParticleEmitter *emSet)
 				register u32 packedVelocity CTR_PSX_REGISTER("$3");
 				s32 velocityY;
 
+				VehPhysForce_ScaleParticle(driver, p);
 				p->axis[0].startVal += CTR_MipsSll(posX, 8);
 				p->axis[1].startVal += CTR_MipsSll(posY, 8);
 				p->axis[2].startVal += CTR_MipsSll(posZ, 8);
@@ -2472,13 +511,13 @@ resetRumble:
 rumbleDone:
 	if (driver->speedApprox >= (VEH_EMITTER_WALL_SPARK_MIN_SPEED + 1))
 	{
-		gteValue = CTR_PackS16Pair(VEH_EMITTER_WALL_SPARK_LEFT_X, VEH_EMITTER_WALL_SPARK_Y);
+		gteValue = CTR_PackS16Pair(VehPhysForce_ScaleValue(driver, VEH_EMITTER_WALL_SPARK_LEFT_X), VehPhysForce_ScaleValue(driver, VEH_EMITTER_WALL_SPARK_Y));
 		MTC2(gteValue, 0);
-		gteValue = VEH_EMITTER_WALL_SPARK_FORWARD_Z;
+		gteValue = VehPhysForce_ScaleValue(driver, VEH_EMITTER_WALL_SPARK_FORWARD_Z);
 		MTC2(gteValue, 1);
-		gteValue = CTR_PackS16Pair(VEH_EMITTER_WALL_SPARK_RIGHT_X, VEH_EMITTER_WALL_SPARK_Y);
+		gteValue = CTR_PackS16Pair(VehPhysForce_ScaleValue(driver, VEH_EMITTER_WALL_SPARK_RIGHT_X), VehPhysForce_ScaleValue(driver, VEH_EMITTER_WALL_SPARK_Y));
 		MTC2(gteValue, 2);
-		gteValue = VEH_EMITTER_WALL_SPARK_FORWARD_Z;
+		gteValue = VehPhysForce_ScaleValue(driver, VEH_EMITTER_WALL_SPARK_FORWARD_Z);
 		MTC2(gteValue, 3);
 	}
 	else
@@ -2489,13 +528,13 @@ rumbleDone:
 		}
 		CTR_PSX_CLOBBER("$8");
 
-		gteValue = CTR_PackS16Pair(VEH_EMITTER_WALL_SPARK_LEFT_X, VEH_EMITTER_WALL_SPARK_Y);
+		gteValue = CTR_PackS16Pair(VehPhysForce_ScaleValue(driver, VEH_EMITTER_WALL_SPARK_LEFT_X), VehPhysForce_ScaleValue(driver, VEH_EMITTER_WALL_SPARK_Y));
 		MTC2(gteValue, 0);
-		gteValue = VEH_EMITTER_WALL_SPARK_REVERSE_Z;
+		gteValue = VehPhysForce_ScaleValue(driver, VEH_EMITTER_WALL_SPARK_REVERSE_Z);
 		MTC2(gteValue, 1);
-		gteValue = CTR_PackS16Pair(VEH_EMITTER_WALL_SPARK_RIGHT_X, VEH_EMITTER_WALL_SPARK_Y);
+		gteValue = CTR_PackS16Pair(VehPhysForce_ScaleValue(driver, VEH_EMITTER_WALL_SPARK_RIGHT_X), VehPhysForce_ScaleValue(driver, VEH_EMITTER_WALL_SPARK_Y));
 		MTC2(gteValue, 2);
-		gteValue = VEH_EMITTER_WALL_SPARK_REVERSE_Z;
+		gteValue = VehPhysForce_ScaleValue(driver, VEH_EMITTER_WALL_SPARK_REVERSE_Z);
 		MTC2(gteValue, 3);
 	}
 
@@ -2561,6 +600,7 @@ rumbleDone:
 		register s32 particlePositionZ CTR_PSX_REGISTER("$3");
 		s32 velocityY;
 
+		VehPhysForce_ScaleParticle(driver, p);
 		particlePosition = p->axis[0].startVal;
 		particlePositionZ = p->axis[2].startVal;
 		CTR_PSX_KEEP_VALUE(particlePosition);
@@ -2647,13 +687,6 @@ static inline void VehEmitter_Skidmarks(struct Instance *instanceArg, struct Dri
 	register int posZ CTR_PSX_REGISTER("$7");
 	register int skidOffset CTR_PSX_REGISTER("$2");
 	register u8 forcedFlags CTR_PSX_REGISTER("$2");
-#if !defined(CTR_NATIVE)
-	int rawSin;
-	int rawWidthZ;
-	register int negWidthZ CTR_PSX_REGISTER("$2");
-	int angle;
-	register int widthProduct CTR_PSX_REGISTER("$3");
-#endif
 	int x;
 	int z;
 	register u32 frame CTR_PSX_REGISTER("$8");
@@ -2678,63 +711,33 @@ skidColorDone:
 
 	color = rawColor + VEH_EMITTER_SKID_COLOR_BIAS;
 	MATH_Cos(d->axisRotationX);
-#if defined(CTR_NATIVE)
 	sin = MATH_Sin(d->axisRotationX);
 	lateralZ = VEH_EMITTER_SKID_LATERAL_SCALE;
 	CTR_PSX_KEEP_VALUE(lateralZ);
-	sin *= lateralZ;
+	sin = VehPhysForce_ScaleValue(d, sin * lateralZ);
 	cos = MATH_Cos(d->axisRotationX);
 	lateralX = VEH_EMITTER_SKID_WIDTH_SCALE;
 	MATH_Sin(d->axisRotationX);
 	widthX = MATH_Cos(d->axisRotationX);
 	MATH_Sin(d->axisRotationX);
-	widthX *= lateralX;
-	cos *= lateralZ;
+	widthX = VehPhysForce_ScaleValue(d, widthX * lateralX);
+	cos = VehPhysForce_ScaleValue(d, cos * lateralZ);
 	MATH_Cos(d->axisRotationX);
 	widthZ = MATH_Sin(d->axisRotationX);
-	widthZ *= -lateralX;
+	widthZ = VehPhysForce_ScaleValue(d, widthZ * -lateralX);
 	lateralX = sin >> FRACTIONAL_BITS;
 	lateralZ = cos >> FRACTIONAL_BITS;
 	widthX >>= FRACTIONAL_BITS;
 	widthZ >>= FRACTIONAL_BITS;
-#else
-	rawSin = MATH_Sin(d->axisRotationX);
-	lateralZ = VEH_EMITTER_SKID_LATERAL_SCALE;
-	CTR_PSX_KEEP_VALUE(lateralZ);
-	VEH_EMITTER_MUL_RAW(rawSin, lateralZ);
-	angle = d->axisRotationX;
-	VEH_EMITTER_READ_LO(sin);
-	cos = MATH_Cos(angle);
-	lateralX = VEH_EMITTER_SKID_WIDTH_SCALE;
-	MATH_Sin(d->axisRotationX);
-	widthX = MATH_Cos(d->axisRotationX);
-	MATH_Sin(d->axisRotationX);
-	VEH_EMITTER_MUL_RAW(widthX, lateralX);
-	VEH_EMITTER_READ_LO(widthProduct);
-	VEH_EMITTER_HILO_DELAY();
-	VEH_EMITTER_MUL_RAW(cos, lateralZ);
-	angle = d->axisRotationX;
-	VEH_EMITTER_READ_LO(cos);
-	widthX = widthProduct >> FRACTIONAL_BITS;
-	MATH_Cos(angle);
-	angle = d->axisRotationX;
-	lateralZ = cos >> FRACTIONAL_BITS;
-	rawWidthZ = MATH_Sin(angle);
-	VEH_EMITTER_MUL_RAW(rawWidthZ, lateralX);
-	lateralX = sin >> FRACTIONAL_BITS;
-	VEH_EMITTER_READ_LO(widthProduct);
-	negWidthZ = -widthProduct;
-	widthZ = negWidthZ >> FRACTIONAL_BITS;
-#endif
 
 	VehGteSetRotTransMatrix(&inst->matrix);
 
 	if ((d->actionsFlagSet & ACTION_BACK_SKID) != 0)
 	{
 		d->skidmarkEnableFlags |= DRIVER_SKIDMARK_BACK_LEFT;
-		flagsValue = (u16)VEH_EMITTER_TIRE_LEFT_X;
+		flagsValue = (u16)VehPhysForce_ScaleValue(d, VEH_EMITTER_TIRE_LEFT_X);
 		MTC2(flagsValue, 0);
-		flagsValue = VEH_EMITTER_TIRE_BACK_Z;
+		flagsValue = (u16)VehPhysForce_ScaleValue(d, VEH_EMITTER_TIRE_BACK_Z);
 		MTC2(flagsValue, 1);
 		CTR_PSX_GTE_PIPELINE_DELAY();
 		gte_rt();
@@ -2798,9 +801,9 @@ skidColorDone:
 		}
 
 		d->skidmarkEnableFlags |= DRIVER_SKIDMARK_BACK_RIGHT;
-		flagsValue = VEH_EMITTER_TIRE_RIGHT_X;
+		flagsValue = (u16)VehPhysForce_ScaleValue(d, VEH_EMITTER_TIRE_RIGHT_X);
 		MTC2(flagsValue, 0);
-		flagsValue = VEH_EMITTER_TIRE_BACK_Z;
+		flagsValue = (u16)VehPhysForce_ScaleValue(d, VEH_EMITTER_TIRE_BACK_Z);
 		MTC2(flagsValue, 1);
 		CTR_PSX_GTE_PIPELINE_DELAY();
 		gte_rt();
@@ -2868,9 +871,9 @@ skidColorDone:
 	if ((d->actionsFlagSet & ACTION_FRONT_SKID) != 0)
 	{
 		d->skidmarkEnableFlags |= DRIVER_SKIDMARK_FRONT_LEFT;
-		flagsValue = (u16)VEH_EMITTER_TIRE_LEFT_X;
+		flagsValue = (u16)VehPhysForce_ScaleValue(d, VEH_EMITTER_TIRE_LEFT_X);
 		MTC2(flagsValue, 0);
-		flagsValue = VEH_EMITTER_TIRE_FRONT_Z;
+		flagsValue = (u16)VehPhysForce_ScaleValue(d, VEH_EMITTER_TIRE_FRONT_Z);
 		MTC2(flagsValue, 1);
 		CTR_PSX_GTE_PIPELINE_DELAY();
 		gte_rt();
@@ -2934,9 +937,9 @@ skidColorDone:
 		}
 
 		d->skidmarkEnableFlags |= DRIVER_SKIDMARK_FRONT_RIGHT;
-		flagsValue = VEH_EMITTER_TIRE_RIGHT_X;
+		flagsValue = (u16)VehPhysForce_ScaleValue(d, VEH_EMITTER_TIRE_RIGHT_X);
 		MTC2(flagsValue, 0);
-		flagsValue = VEH_EMITTER_TIRE_FRONT_Z;
+		flagsValue = (u16)VehPhysForce_ScaleValue(d, VEH_EMITTER_TIRE_FRONT_Z);
 		MTC2(flagsValue, 1);
 		CTR_PSX_GTE_PIPELINE_DELAY();
 		gte_rt();
@@ -3022,12 +1025,13 @@ static inline void VehEmitter_MudSplash(struct Driver *driverArg)
 
 		do
 		{
-			p = Particle_Init(0, GAME_TRACKER->iconGroup[VEH_EMITTER_MUD_SPLASH_ICON], &emSet_MudSplash[0]);
+			p = Particle_Init(0, GAME_TRACKER->iconGroup[VEH_EMITTER_MUD_SPLASH_ICON], &data.emSet_MudSplash[0]);
 			if (p != NULL)
 			{
 				p->otIndexOffset = d->instSelf->depthBiasNormal;
 				p->owner.driverInst = d->instSelf;
 				p->driverID = d->driverID;
+				VehPhysForce_ScaleParticle(d, p);
 				p->axis[0].startVal += (int)p->axis[0].velocity * VEH_EMITTER_MUD_SPLASH_VELOCITY_SCALE;
 				p->axis[2].startVal += (int)p->axis[2].velocity * VEH_EMITTER_MUD_SPLASH_VELOCITY_SCALE;
 				p->axis[0].accel -= p->axis[0].velocity >> VEH_EMITTER_MUD_SPLASH_VELOCITY_SHIFT;
@@ -3038,7 +1042,7 @@ static inline void VehEmitter_MudSplash(struct Driver *driverArg)
 	}
 	else
 	{
-		p = Particle_Init(0, GAME_TRACKER->iconGroup[VEH_EMITTER_MUD_SPLASH_ICON], &emSet_MudSplash[0]);
+		p = Particle_Init(0, GAME_TRACKER->iconGroup[VEH_EMITTER_MUD_SPLASH_ICON], &data.emSet_MudSplash[0]);
 		if (p == NULL)
 		{
 			return;
@@ -3048,6 +1052,7 @@ static inline void VehEmitter_MudSplash(struct Driver *driverArg)
 		p->owner.driverInst = d->instSelf;
 		p->driverID = d->driverID;
 
+		VehPhysForce_ScaleParticle(d, p);
 		p->axis[0].startVal += (int)p->axis[0].velocity * VEH_EMITTER_MUD_SPLASH_VELOCITY_SCALE;
 		p->axis[2].startVal += (int)p->axis[2].velocity * VEH_EMITTER_MUD_SPLASH_VELOCITY_SCALE;
 		p->axis[0].accel -= p->axis[0].velocity >> VEH_EMITTER_MUD_SPLASH_VELOCITY_SHIFT;
@@ -3216,7 +1221,7 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 		}
 	}
 
-	if (GAME_TRACKER->numPlyrCurrGame < 2)
+  if (GAME_TRACKER->numPlyrCurrGame < 2 || sdata->highDetailSplitScreenLevel)
 	{
 		register TerrainFlags terrainFlagsValue CTR_PSX_REGISTER("$11");
 		int absSpeed = d->speed;
@@ -3231,97 +1236,94 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 			VehEmitter_MudSplash(d);
 		}
 
-		if (GAME_TRACKER->numPlyrCurrGame < 2)
+		terrainFlagsValue = terrainFlags;
+		CTR_PSX_KEEP_VALUE(terrainFlagsValue);
+		terrainFlagTest = terrainFlagsValue & TERRAIN_FLAG_LANDING_SPARKS;
+		CTR_PSX_KEEP_VALUE(terrainFlagTest);
+		if ((terrainFlagTest != 0) && ((d->actionsFlagSet & ACTION_STARTED_TOUCH_GROUND) != 0))
 		{
-			terrainFlagsValue = terrainFlags;
-			CTR_PSX_KEEP_VALUE(terrainFlagsValue);
-			terrainFlagTest = terrainFlagsValue & TERRAIN_FLAG_LANDING_SPARKS;
-			CTR_PSX_KEEP_VALUE(terrainFlagTest);
-			if ((terrainFlagTest != 0) && ((d->actionsFlagSet & ACTION_STARTED_TOUCH_GROUND) != 0))
-			{
-				int landingSpeed = d->speedApprox;
-				int absJump;
+			int landingSpeed = d->speedApprox;
+			int absJump;
 
-				if (landingSpeed < 0)
+			if (landingSpeed < 0)
+			{
+				landingSpeed = -landingSpeed;
+			}
+			if (landingSpeed > VEH_EMITTER_LANDING_SPARK_MIN_SPEED)
+			{
+				absJump = d->jumpHeightPrev;
+				if (absJump < 0)
 				{
-					landingSpeed = -landingSpeed;
+					absJump = -absJump;
 				}
-				if (landingSpeed > VEH_EMITTER_LANDING_SPARK_MIN_SPEED)
+				if (absJump > VEH_EMITTER_LANDING_SPARK_MIN_JUMP)
 				{
-					absJump = d->jumpHeightPrev;
-					if (absJump < 0)
-					{
-						absJump = -absJump;
-					}
-					if (absJump > VEH_EMITTER_LANDING_SPARK_MIN_JUMP)
-					{
-						VehGteSetRotTransMatrix(&inst->matrix);
-						VehEmitter_Sparks_Ground(d, &emSet_GroundSparks[0]);
-					}
+					VehGteSetRotTransMatrix(&inst->matrix);
+					VehEmitter_Sparks_Ground(d, &data.emSet_GroundSparks[0]);
 				}
 			}
+		}
 
-			if (terrain->em_OddFrame != NULL)
+		if (terrain->em_OddFrame != NULL)
+		{
+			struct ParticleEmitter *emSet;
+
+			VehGteSetRotTransMatrix(&inst->matrix);
+			CTR_PSX_MEMORY_BARRIER();
+			emSet = terrain->em_EvenFrame;
+			if ((emSet == NULL) || ((GAME_TRACKER->timer & 1) == 0))
 			{
-				struct ParticleEmitter *emSet;
-
-				VehGteSetRotTransMatrix(&inst->matrix);
-				CTR_PSX_MEMORY_BARRIER();
-				emSet = terrain->em_EvenFrame;
-				if ((emSet == NULL) || ((GAME_TRACKER->timer & 1) == 0))
-				{
-					emSet = terrain->em_OddFrame;
-				}
-				VehEmitter_Terrain_Ground(d, emSet);
+				emSet = terrain->em_OddFrame;
 			}
+			VehEmitter_Terrain_Ground(d, emSet);
+		}
 
-			if ((d->wallRubTimer == VEH_EMITTER_WALL_RUB_TIMER_FULL) && (d->kartState != KS_MASK_GRABBED))
+		if ((d->wallRubTimer == VEH_EMITTER_WALL_RUB_TIMER_FULL) && (d->kartState != KS_MASK_GRABBED))
+		{
+			VehGteSetRotTransMatrix(&inst->matrix);
+			VehEmitter_Sparks_Wall(d, &data.emSet_WallSparks[0]);
+			wallSound = VEH_EMITTER_WALL_RUB_SFX;
+			d->engineVol += VEH_EMITTER_WALL_RUB_VOLUME_STEP;
+			if ((s16)d->engineVol > HOWL_SFX_VOLUME_MAX)
 			{
-				VehGteSetRotTransMatrix(&inst->matrix);
-				VehEmitter_Sparks_Wall(d, &emSet_WallSparks[0]);
-				wallSound = VEH_EMITTER_WALL_RUB_SFX;
-				d->engineVol += VEH_EMITTER_WALL_RUB_VOLUME_STEP;
-				if ((s16)d->engineVol > HOWL_SFX_VOLUME_MAX)
-				{
-					d->engineVol = HOWL_SFX_VOLUME_MAX;
-				}
+				d->engineVol = HOWL_SFX_VOLUME_MAX;
 			}
-			else
+		}
+		else
+		{
+			if (d->wallRubTimer == 0)
 			{
-				if (d->wallRubTimer == 0)
-				{
-					d->frameAgainstWall = 0;
-				}
-				d->engineVol -= VEH_EMITTER_WALL_RUB_VOLUME_STEP;
-				if ((s16)d->engineVol < 0)
-				{
-					d->engineVol = 0;
-				}
-				wallSound = VEH_EMITTER_WALL_RUB_SFX;
-				if ((s16)d->engineVol == 0)
-				{
-					wallSound = -1;
-				}
+				d->frameAgainstWall = 0;
 			}
+			d->engineVol -= VEH_EMITTER_WALL_RUB_VOLUME_STEP;
+			if ((s16)d->engineVol < 0)
 			{
-				register struct Thread *wallThread CTR_PSX_REGISTER("$11");
+				d->engineVol = 0;
+			}
+			wallSound = VEH_EMITTER_WALL_RUB_SFX;
+			if ((s16)d->engineVol == 0)
+			{
+				wallSound = -1;
+			}
+		}
+		{
+			register struct Thread *wallThread CTR_PSX_REGISTER("$11");
 
-				VEH_EMITTER_LOAD_THREAD_ARGUMENT_AFTER(wallThread, thread, wallSound);
-				if (wallThread->modelIndex == DYNAMIC_PLAYER)
+			VEH_EMITTER_LOAD_THREAD_ARGUMENT_AFTER(wallThread, thread, wallSound);
+			if (wallThread->modelIndex == DYNAMIC_PLAYER)
+			{
+				u32 *wallAudioPtr = &d->driverAudioPtrs[2];
+				u32 wallAudioFlags = (u32)(s16)d->engineVol << 16;
+
+				if ((d->actionsFlagSet & ACTION_ENGINE_ECHO) != 0)
 				{
-					u32 *wallAudioPtr = &d->driverAudioPtrs[2];
-					u32 wallAudioFlags = (u32)(s16)d->engineVol << 16;
-
-					if ((d->actionsFlagSet & ACTION_ENGINE_ECHO) != 0)
-					{
-						wallAudioFlags |= 0x1008080;
-					}
-					else
-					{
-						wallAudioFlags |= 0x8080;
-					}
-					OtherFX_RecycleNew(wallAudioPtr, wallSound, wallAudioFlags);
+					wallAudioFlags |= 0x1008080;
 				}
+				else
+				{
+					wallAudioFlags |= 0x8080;
+				}
+				OtherFX_RecycleNew(wallAudioPtr, wallSound, wallAudioFlags);
 			}
 		}
 	}
@@ -3496,7 +1498,10 @@ void VehEmitter_DriverMain(struct Thread *thread, struct Driver *driverArg)
 
 	skidPlayerAudioDone:;
 	}
-	VehEmitter_Skidmarks(inst, d, VEH_EMITTER_TERRAIN_FLAGS_ARG(terrainFlags), skidFlags);
+	if (Character_DriverHasWheels(d->driverID))
+	{
+		VehEmitter_Skidmarks(inst, d, VEH_EMITTER_TERRAIN_FLAGS_ARG(terrainFlags), skidFlags);
+	}
 	goto skidAudioDone;
 
 eraseSkidAudio:
@@ -3544,16 +1549,17 @@ skidAudioDone:
 
 		gGT = GAME_TRACKER;
 		numPlyr = gGT->numPlyrCurrGame;
-		if (numPlyr >= 2)
+		const int exhaustFrame = Chaos_IsTimeStopped() ? gGT->framesInThisLEV : gGT->timer;
+		if (numPlyr >= 2 && !sdata->highDetailSplitScreenLevel)
 		{
 			if (numPlyr == 2)
 			{
-				if ((gGT->timer & 1) == d->driverID)
+				if ((exhaustFrame & 1) == d->driverID)
 				{
 					goto exhaustAllowed;
 				}
 			}
-			if ((gGT->timer & 3) != d->driverID)
+			if ((exhaustFrame & 3) != d->driverID)
 			{
 				goto exhaustDone;
 			}
@@ -3584,9 +1590,9 @@ skidAudioDone:
 	}
 
 	VehEmitter_SetRotMatrix(&inst->matrix);
-	terrainFlagsValue = CTR_PackS16Pair(0, VEH_EMITTER_EXHAUST_VEL_Y);
+	terrainFlagsValue = CTR_PackS16Pair(0, VehPhysForce_ScaleValue(d, VEH_EMITTER_EXHAUST_VEL_Y));
 	MTC2(terrainFlagsValue, 0);
-	terrainFlagsValue = VEH_EMITTER_EXHAUST_VEL_Z;
+	terrainFlagsValue = VehPhysForce_ScaleValue(d, VEH_EMITTER_EXHAUST_VEL_Z);
 	MTC2(terrainFlagsValue, 1);
 	CTR_PSX_GTE_PIPELINE_DELAY();
 	gte_rtv0();

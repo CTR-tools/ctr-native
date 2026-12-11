@@ -4,6 +4,7 @@
 
 #if defined(CTR_INTERNAL)
 #include "platform/native_audio.h"
+#include "platform/native_build_info.h"
 #include "platform/native_checkpoint.h"
 #include "platform/native_checkpoint_file.h"
 #include "platform/native_input.h"
@@ -43,7 +44,7 @@
 #define NATIVE_REPLAY_RECORDING_MEMCARD_NAME     "memcard.recording"
 #define NATIVE_REPLAY_PLAYBACK_MEMCARD_NAME      "memcard.playback"
 #define NATIVE_REPLAY_REPORT_METADATA_NAME       "metadata.txt"
-#define NATIVE_REPLAY_REPORT_LOG_NAME            "ctr-native.log"
+#define NATIVE_REPLAY_REPORT_LOG_NAME            "crash-team-racing-expanded.log"
 
 enum NativeReplaySchedulerMode
 {
@@ -277,7 +278,7 @@ internal void NativeReplayScheduler_InitHeader(struct NativeReplayFileHeader *he
 	header->checkpointSize = (u32)NativeCheckpoint_GetSize();
 	header->nativeStateSize = (u32)NativeState_GetSize();
 	header->checkpointPolicy = (u32)s_checkpointPolicy;
-	NativeReplayScheduler_CopyFixedString(header->buildId, sizeof(header->buildId), CTR_NATIVE_BUILD_ID);
+	NativeReplayScheduler_CopyFixedString(header->buildId, sizeof(header->buildId), NativeBuildInfo_GetBuildId());
 	NativeReplayScheduler_CopyFixedString(header->platformId, sizeof(header->platformId), NativeReplayScheduler_PlatformID());
 	header->identityChecksum = NativeReplayScheduler_IdentityChecksum(header);
 }
@@ -701,7 +702,7 @@ internal void NativeReplayScheduler_WriteReportMetadata(s32 finalMetadata)
 	fprintf(file, "manual_start=%d\n", s_reportManualStart != 0);
 	fprintf(file, "start_hotkey=F9\n");
 	fprintf(file, "stop_hotkey=F10\n");
-	fprintf(file, "ctr_native_version=%s\n", CTR_NATIVE_VERSION);
+	fprintf(file, "crash_team_racing_expanded_version=%s\n", NativeBuildInfo_GetVersion());
 	fprintf(file, "build_id=%s\n", s_header.buildId);
 	fprintf(file, "platform=%s\n", s_header.platformId);
 	fprintf(file, "replay_version=%u\n", (unsigned int)s_header.version);
@@ -720,7 +721,7 @@ internal void NativeReplayScheduler_WriteReportMetadata(s32 finalMetadata)
 	fprintf(file, "memcard_seed_path=%s\n", s_reportMemcardSeedPath != NULL ? s_reportMemcardSeedPath : "");
 	fprintf(file, "memcard_recording_path=%s\n", s_reportMemcardRecordingPath != NULL ? s_reportMemcardRecordingPath : "");
 	fprintf(file, "log_path=%s\n", Platform_LogGetPath());
-	fprintf(file, "playback_command=build/ctr_native --replay \"%s\"\n", s_reportReplayPath != NULL ? s_reportReplayPath : "");
+	fprintf(file, "playback_command=build/crash_team_racing_expanded --replay \"%s\"\n", s_reportReplayPath != NULL ? s_reportReplayPath : "");
 	fclose(file);
 }
 
@@ -733,12 +734,16 @@ internal s32 NativeReplayScheduler_MemcardActionBlocksRootSwitch(s16 action)
 
 internal s32 NativeReplayScheduler_MemcardIdleForRootSwitch(void)
 {
-	if (memcard_stage != MC_STAGE_IDLE)
+	if (sdata == NULL)
+	{
+		return 1;
+	}
+	if (sdata->memcard_stage != MC_STAGE_IDLE)
 	{
 		return 0;
 	}
-	if (NativeReplayScheduler_MemcardActionBlocksRootSwitch(g_memcardState.frame1_memcardAction) ||
-	    NativeReplayScheduler_MemcardActionBlocksRootSwitch(g_memcardState.frame2_memcardAction))
+	if (NativeReplayScheduler_MemcardActionBlocksRootSwitch(sdata->memcard.frame1_memcardAction) ||
+	    NativeReplayScheduler_MemcardActionBlocksRootSwitch(sdata->memcard.frame2_memcardAction))
 	{
 		return 0;
 	}
@@ -753,8 +758,15 @@ internal void NativeReplayScheduler_LogMemcardStartDeferred(void)
 		return;
 	}
 
-	Platform_Log("[CTR Replay] report start waiting for memcard activity to finish (stage=%d frame1=%d frame2=%d)\n", memcard_stage,
-	             g_memcardState.frame1_memcardAction, g_memcardState.frame2_memcardAction);
+	if (sdata != NULL)
+	{
+		Platform_Log("[CTR Replay] report start waiting for memcard activity to finish (stage=%d frame1=%d frame2=%d)\n", sdata->memcard_stage,
+		             sdata->memcard.frame1_memcardAction, sdata->memcard.frame2_memcardAction);
+	}
+	else
+	{
+		Platform_Log("[CTR Replay] report start waiting for memcard activity to finish\n");
+	}
 	s_recordStartDeferredLogged = 1;
 }
 
@@ -1006,13 +1018,14 @@ internal s32 NativeReplayScheduler_WriteCheckpointIfDue(void)
 		return 1;
 	}
 
-	if (!NativeCheckpoint_Capture(s_checkpointPayload, s_checkpointPayloadSize))
+	const int capturedSize = NativeCheckpoint_Capture(s_checkpointPayload, s_checkpointPayloadSize);
+	if (capturedSize == 0)
 	{
 		Platform_Log("[CTR State] failed to capture checkpoint #%u at replay frame %u\n", s_checkpointIndex, s_replayFrame);
 		return 0;
 	}
 
-	if (!NativeCheckpointFile_AppendRecord(&s_checkpointWriter, s_checkpointPayload, s_checkpointPayloadSize, s_checkpointIndex, s_replayFrame, &info))
+	if (!NativeCheckpointFile_AppendRecord(&s_checkpointWriter, s_checkpointPayload, capturedSize, s_checkpointIndex, s_replayFrame, &info))
 	{
 		Platform_Log("[CTR State] failed to write checkpoint #%u at replay frame %u\n", s_checkpointIndex, s_replayFrame);
 		return 0;
@@ -1108,7 +1121,7 @@ internal s32 NativeReplayScheduler_RestoreBootstrapCheckpoint(void)
 		Platform_Log("[CTR State] bootstrap checkpoint maps to replay frame %u\n", info.replayFrame);
 		goto cleanup;
 	}
-	if (!NativeCheckpoint_Restore(payload, payloadSize))
+	if (!NativeCheckpoint_Restore(payload, (int)info.payloadSize))
 	{
 		Platform_Log("[CTR State] failed to restore bootstrap checkpoint\n");
 		goto cleanup;
@@ -1372,6 +1385,11 @@ void NativeReplayScheduler_Shutdown(void)
 	NativeReplayScheduler_FreeReportPaths();
 	Platform_InputClearInstalledPadSnapshots();
 	s_mode = NATIVE_REPLAY_MODE_NONE;
+}
+
+int NativeReplayScheduler_IsPlayback(void)
+{
+	return s_mode == NATIVE_REPLAY_MODE_PLAYBACK;
 }
 
 int NativeReplayScheduler_RequestStart(void)
