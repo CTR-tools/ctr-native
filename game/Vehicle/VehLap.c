@@ -98,7 +98,7 @@ void VehLap_UpdateProgress(struct Driver *driver)
 		CTC2(movingY | (movingZ << 16), 2);
 	}
 
-	gte_ldv0(nodeDeltaPtr);
+	CTR_GteLoadSVec3SlotV0(&nodeDelta);
 	CTR_PSX_GTE_PIPELINE_DELAY();
 	gte_mvmva(0, 0, 0, 3, 0);
 

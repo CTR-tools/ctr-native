@@ -351,7 +351,7 @@ void *LOAD_DramFile(void *bigfile, int fileIndex, void *destination, u32 *size, 
 	CTR_TEST_CHECK(character >= 0 && character < GAME_CHARACTER_COUNT, "preloading requests a playable character model");
 	s_characterModelReads++;
 	*size = sizeof(s_characterModelFiles[character]);
-	return &s_characterModelFiles[character];
+	return &s_characterModelFiles[character].model;
 }
 
 void UI_DrawWrongWay(const struct Driver *driver)
@@ -944,7 +944,7 @@ void BOTS_CollideWithOtherAI(struct Driver *first, struct Driver *second)
 	(void)first; (void)second;
 	CtrTest_Bail("squash checks must not run bot navigation");
 }
-void GAMEPAD_JogCon1(struct Driver *driver, u8 value, u16 timeMS)
+void GAMEPAD_JogCon1(struct Driver *driver, s32 value, u16 timeMS)
 {
 	(void)driver; (void)value; (void)timeMS;
 	CtrTest_Bail("scale/contact checks must not run ordinary crash rumble");

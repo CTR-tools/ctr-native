@@ -82,10 +82,25 @@
 #define CTR_PSX_ADD_POINTER_OFFSET(result, base, offset)                         ((result) = (void *)((char *)(base) + (offset)))
 #define CTR_PSX_ADD_POINTER_OFFSET_OFFSET_FIRST(result, base, offset)            ((result) = (void *)((char *)(base) + (offset)))
 #define CTR_PSX_ADD_POINTER_IMMEDIATE(result, base, byteOffset, nativeValue)     ((result) = (nativeValue))
+#define CTR_PSX_ADD_U32(result, lhs, rhs) ((result) = (u32)(lhs) + (u32)(rhs))
+#define CTR_PSX_LOAD_GP_UNSIGNED_BYTE_AFTER(result, gpOffset, nativeValue, dependency) \
+	do \
+	{ \
+		(result) = (u8)(nativeValue); \
+		(void)(dependency); \
+	} while (0)
 #define CTR_PSX_NEGATE_IN_PLACE(value)                                           ((value) = CTR_MipsNegLo(value))
 #define CTR_PSX_NEGATE(result, value)                                            ((result) = CTR_MipsNegLo(value))
 #define CTR_PSX_LOAD_IMMEDIATE(result, value)                                    ((result) = (value))
 #define CTR_PSX_LOAD_STACK_WORD(result, byteOffset, nativeValue)                 ((result) = (nativeValue))
+#define CTR_PSX_LOAD_STACK_WORD_AFTER(result, byteOffset, nativeValue, dependency) \
+	do \
+	{ \
+		(result) = (nativeValue); \
+		(void)(dependency); \
+	} while (0)
+#define CTR_PSX_STORE_ABSOLUTE_HALF(lvalue, address, value) ((lvalue) = (s16)(value))
+#define CTR_PSX_BIND_ABSOLUTE_PAGE_PTR(result, lvalue, address) ((result) = &(lvalue))
 #define CTR_PSX_LOAD_WORD(result, nativeValue)                                   ((result) = (nativeValue))
 #define CTR_PSX_LOAD_WORD_DELAYED(result, nativeValue)                           ((result) = (nativeValue))
 #define CTR_PSX_LOAD_WORD_VOLATILE(result, nativeValue)                          ((result) = (nativeValue))

@@ -397,7 +397,9 @@ int main(void)
 	g_config.aspectRatio = 0;
 	ResetDrawing();
 	s_buffer.primMem.cursor = s_trackerQuads;
+	sdata->wumpaShineTheta = 0x1234ff00;
 	UI_TrackerBG(&s_icon, 100, 40, &s_buffer.primMem, s_originalOT, 0, FP(1.0), FP(1.0), 0, 112);
+	CTR_TEST_CHECK_EQ(sdata->wumpaShineTheta, 0x12340000, "tracker phase wraps without carrying into the upper halfword");
 	for (int i = 0; i < 4; i++)
 	{
 		POLY_FT4 *quad = &s_trackerQuads[i];
@@ -636,7 +638,7 @@ int main(void)
 	NativeGpuLinks_RegisterRangeChecked("starting light primitives", lights, sizeof(lights));
 	for (int i = 0; i < 4; i++)
 	{
-		s_tracker.trafficLightIcon[i] = &s_icon;
+		s_tracker.trafficLights.all[i] = &s_icon;
 	}
 	s_icon.texLayout.u1 = s_icon.texLayout.u3 = 24;
 	s_icon.texLayout.v2 = s_icon.texLayout.v3 = 24;

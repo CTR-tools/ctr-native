@@ -174,6 +174,8 @@ static void TestPreviewBirthClearsClock(void)
 	CTR_TEST_CHECK_EQ(driver.clockReceive, 0, "the native Clock timer is cleared along with the retail timers");
 	CTR_TEST_CHECK(driver.clockSend == 0 && driver.clockFlash == 0, "a newborn preview cannot emit Clock feedback from stale state");
 	CTR_TEST_CHECK_EQ(driver.maskIsAku, -1, "birth preserves the unset mask sentinel");
+	CTR_TEST_CHECK_EQ(driver.terrainMeta2->flags, VEH_RETAIL_LOW_MEMORY_TERRAIN_FLAGS, "pre-contact terrain retains the retail low-memory flags");
+	CTR_TEST_CHECK_EQ(driver.terrainMeta2->speedMultiplier, VEH_RETAIL_LOW_MEMORY_SPEED_MULTIPLIER, "launch speed uses the retail pre-contact multiplier");
 	s_birthThread = NULL;
 	data.driverModelExtras[0].model = NULL;
 	data.MetaDataCharacters[0] = original;

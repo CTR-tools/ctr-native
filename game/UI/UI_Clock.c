@@ -309,11 +309,11 @@ void UI_DrawRaceClock(s16 labelPosX, s16 labelPosY, u32 flags, struct Driver *dr
 				// Convert each number from the binary version of the number to the ascii version of the number by adding ascii value of '0'
 				// This is dynamically programmed to handle time for more than one player, see UI_SaveLapTime
 
-				rdata.s_timeString_empty[1] = sdata->LapTimes.p1_Min1s[iVar5] + '0';
-				rdata.s_timeString_empty[3] = sdata->LapTimes.p1_Sec10s[iVar5] + '0';
-				rdata.s_timeString_empty[4] = sdata->LapTimes.p1_Sec1s[iVar5] + '0';
-				rdata.s_timeString_empty[6] = sdata->LapTimes.p1_Ms10s[iVar5] + '0';
-				rdata.s_timeString_empty[7] = sdata->LapTimes.p1_Ms1s[iVar5] + '0';
+				rdata.s_timeString_empty[1] = sdata->LapTimes.minuteUnits[iVar5] + '0';
+				rdata.s_timeString_empty[3] = sdata->LapTimes.secondTens[iVar5] + '0';
+				rdata.s_timeString_empty[4] = sdata->LapTimes.secondUnits[iVar5] + '0';
+				rdata.s_timeString_empty[6] = sdata->LapTimes.centisecondTens[iVar5] + '0';
+				rdata.s_timeString_empty[7] = sdata->LapTimes.centisecondUnits[iVar5] + '0';
 
 				// default
 				lapOrRelicColor = PERIWINKLE;

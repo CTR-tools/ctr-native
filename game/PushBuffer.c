@@ -289,10 +289,10 @@ void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 
 	// originally used 556 bytes
 	struct PushBufferSetMatrixVPScratch *scratch = CTR_SCRATCHPAD_PTR(struct PushBufferSetMatrixVPScratch, 0);
-	MATRIX *matrixDST = &scratch->cameraMatrix;
+	MATRIX *matrixDST = &scratch->matrixVP.cameraMatrix;
 
-	scratch->rot = pb->rot;
-	ConvertRotToMatrix(matrixDST, &scratch->rot);
+	scratch->matrixVP.rot = pb->rot;
+	ConvertRotToMatrix(matrixDST, &scratch->matrixVP.rot);
 
 	SVec3 negPos;
 
@@ -328,11 +328,11 @@ void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 	viewC = (uVar4 & 0xffff) | (uVar5 & 0xffff0000);
 
 	// CameraTranspose, for lightning during Driver Warping effect
-	*(int *)((int)&pb->matrix_CameraTranspose + 0x0) = view0;
-	*(int *)((int)&pb->matrix_CameraTranspose + 0x4) = view4;
-	*(int *)((int)&pb->matrix_CameraTranspose + 0x8) = view8;
-	*(int *)((int)&pb->matrix_CameraTranspose + 0xC) = viewC;
-	*(s16 *)((int)&pb->matrix_CameraTranspose + 0x10) = sVar7;
+	CTR_WriteU32LE(&pb->matrix_CameraTranspose.m[0][0], view0);
+	CTR_WriteU32LE(&pb->matrix_CameraTranspose.m[0][2], view4);
+	CTR_WriteU32LE(&pb->matrix_CameraTranspose.m[1][1], view8);
+	CTR_WriteU32LE(&pb->matrix_CameraTranspose.m[2][0], viewC);
+	pb->matrix_CameraTranspose.m[2][2] = sVar7;
 
 	// load transpose camera matrix
 	// similar to gte_SetLightMatrix
@@ -346,11 +346,11 @@ void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 	CTR_GteStoreMAC(&pb->matrix_ViewProj.t[0]);
 
 	// start with transpose camera matrix
-	*(int *)((int)&pb->matrix_ViewProj + 0x0) = view0;
-	*(int *)((int)&pb->matrix_ViewProj + 0x4) = view4;
-	*(int *)((int)&pb->matrix_ViewProj + 0x8) = view8;
-	*(int *)((int)&pb->matrix_ViewProj + 0xC) = viewC;
-	*(s16 *)((int)&pb->matrix_ViewProj + 0x10) = sVar7;
+	CTR_WriteU32LE(&pb->matrix_ViewProj.m[0][0], view0);
+	CTR_WriteU32LE(&pb->matrix_ViewProj.m[0][2], view4);
+	CTR_WriteU32LE(&pb->matrix_ViewProj.m[1][1], view8);
+	CTR_WriteU32LE(&pb->matrix_ViewProj.m[2][0], viewC);
+	pb->matrix_ViewProj.m[2][2] = sVar7;
 
 	// 0x360/0x600 = 9/16 aspect,
 	// 9/16 * 512/216 = 4/3
@@ -366,7 +366,7 @@ void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 #define r600 0x600
 
 	// scale position
-	pb->matrix_ViewProj.t[1] = pb->matrix_ViewProj.t[1] * r360 / r600;
+	pb->matrix_ViewProj.t[1] = CTR_MipsMulLo(pb->matrix_ViewProj.t[1], r360) / r600;
 
 	// scale Y axis (1)
 	pb->matrix_ViewProj.m[1][0] = pb->matrix_ViewProj.m[1][0] * r360 / r600;
@@ -393,7 +393,7 @@ void PushBuffer_SetMatrixVP(struct PushBuffer *pb)
 	// otherwise oxide intro cutscene bugs out,
 	// when crash is sleeping on the grassy hill
 
-	gte_SetLightMatrix(&scratch->cameraMatrix);
+	gte_SetLightMatrix(matrixDST);
 
 	if (NATIVE_PGXP_ACTIVE())
 	{
@@ -636,12 +636,11 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 	max_Y = cameraPosY;
 	max_Z = cameraPosZ;
 
-	struct FrustumCornerOUT *fcOUT = &spf->fc[3];
-
 	int farClip = NativeDrawDistance_FarClip(g_config.increaseDrawDistance);
 
 	for (int i = 0; i < 4; i++)
 	{
+		struct FrustumCornerOUT *fcOUT = &spf->fc[3 - i];
 		// multiply corner of screen,
 		// by view-projection matrix,
 		// to get frustum plane world-pos
@@ -653,9 +652,9 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 		PushBuffer_UpdateFrustum_ReadMAC(&tx, &ty, &tz);
 
 		// far clip: pos + dir*farClip
-		posX = tx * farClip + cameraPosX;
-		posY = ty * farClip + cameraPosY;
-		posZ = tz * farClip + cameraPosZ;
+		posX = CTR_MipsAddLo(CTR_MipsMulLo(tx, farClip), cameraPosX);
+		posY = CTR_MipsAddLo(CTR_MipsMulLo(ty, farClip), cameraPosY);
+		posZ = CTR_MipsAddLo(CTR_MipsMulLo(tz, farClip), cameraPosZ);
 
 		iVar19 = 0x1000;
 
@@ -677,8 +676,8 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 			if (tz < 0x1000)
 			{
 				spf->clippedFarPos.x = -0x8000;
-				spf->clippedFarPos.y = cameraPosY + (tz * (posY - cameraPosY) >> 0xc);
-				spf->clippedFarPos.z = cameraPosZ + (tz * (posZ - cameraPosZ) >> 0xc);
+				spf->clippedFarPos.y = cameraPosY + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posY, cameraPosY)), 12);
+				spf->clippedFarPos.z = cameraPosZ + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posZ, cameraPosZ)), 12);
 				iVar19 = tz;
 			}
 		}
@@ -693,8 +692,8 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 			if (tz < iVar19)
 			{
 				spf->clippedFarPos.y = -0x8000;
-				spf->clippedFarPos.x = cameraPosX + (tz * (posX - cameraPosX) >> 0xc);
-				spf->clippedFarPos.z = cameraPosZ + (tz * (posZ - cameraPosZ) >> 0xc);
+				spf->clippedFarPos.x = cameraPosX + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posX, cameraPosX)), 12);
+				spf->clippedFarPos.z = cameraPosZ + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posZ, cameraPosZ)), 12);
 				iVar19 = tz;
 			}
 		}
@@ -709,8 +708,8 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 			if (tz < iVar19)
 			{
 				spf->clippedFarPos.z = -0x8000;
-				spf->clippedFarPos.x = cameraPosX + (tz * (posX - cameraPosX) >> 0xc);
-				spf->clippedFarPos.y = cameraPosY + (tz * (posY - cameraPosY) >> 0xc);
+				spf->clippedFarPos.x = cameraPosX + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posX, cameraPosX)), 12);
+				spf->clippedFarPos.y = cameraPosY + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posY, cameraPosY)), 12);
 				iVar19 = tz;
 			}
 		}
@@ -725,8 +724,8 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 			if (tz < iVar19)
 			{
 				spf->clippedFarPos.x = 0x7fff;
-				spf->clippedFarPos.y = cameraPosY + (tz * (posY - cameraPosY) >> 0xc);
-				spf->clippedFarPos.z = cameraPosZ + (tz * (posZ - cameraPosZ) >> 0xc);
+				spf->clippedFarPos.y = cameraPosY + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posY, cameraPosY)), 12);
+				spf->clippedFarPos.z = cameraPosZ + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posZ, cameraPosZ)), 12);
 				iVar19 = tz;
 			}
 		}
@@ -741,8 +740,8 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 			if (tz < iVar19)
 			{
 				spf->clippedFarPos.y = 0x7fff;
-				spf->clippedFarPos.x = cameraPosX + (tz * (posX - cameraPosX) >> 0xc);
-				spf->clippedFarPos.z = cameraPosZ + (tz * (posZ - cameraPosZ) >> 0xc);
+				spf->clippedFarPos.x = cameraPosX + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posX, cameraPosX)), 12);
+				spf->clippedFarPos.z = cameraPosZ + CTR_MipsSra(CTR_MipsMulLo(tz, CTR_MipsSubLo(posZ, cameraPosZ)), 12);
 				iVar19 = tz;
 			}
 		}
@@ -757,8 +756,8 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 			if (ty < iVar19)
 			{
 				spf->clippedFarPos.z = 0x7fff;
-				spf->clippedFarPos.x = cameraPosX + (ty * (posX - cameraPosX) >> 0xc);
-				spf->clippedFarPos.y = cameraPosY + (ty * (posY - cameraPosY) >> 0xc);
+				spf->clippedFarPos.x = cameraPosX + CTR_MipsSra(CTR_MipsMulLo(ty, CTR_MipsSubLo(posX, cameraPosX)), 12);
+				spf->clippedFarPos.y = cameraPosY + CTR_MipsSra(CTR_MipsMulLo(ty, CTR_MipsSubLo(posY, cameraPosY)), 12);
 			}
 		}
 
@@ -790,8 +789,6 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 			max_Z = spf->clippedFarPos.z;
 		}
 
-		// next corner to write
-		fcOUT--;
 	}
 
 	pb->bbox.min.x = (s16)min_X;
@@ -841,7 +838,8 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 		iVar9 = distToScreen + 3;
 	}
 
-	pb->frustumPlanes[4].halfDistance = (s16)(-(cameraPosX * retX + cameraPosY * retY + cameraPosZ * retZ) >> 0xd) - (s16)(iVar9 >> 2);
+	u32 planeDot = (u32)cameraPosX * (u32)retX + (u32)cameraPosY * (u32)retY + (u32)cameraPosZ * (u32)retZ;
+	pb->frustumPlanes[4].halfDistance = CTR_MipsSra((s32)(0u - planeDot), 13) - (iVar9 >> 2);
 
 	// Negation Flags
 	int flags = (u32)retX >> 0x1f;
@@ -863,9 +861,9 @@ void PushBuffer_UpdateFrustum(struct PushBuffer *pb)
 
 	PushBuffer_UpdateFrustum_ReadMAC(&retX, &retY, &retZ);
 
-	*(s16 *)&pb->data6[0] = retX + cameraPosX;
-	*(s16 *)&pb->data6[2] = retY + cameraPosY;
-	*(s16 *)&pb->data6[4] = retZ + cameraPosZ;
+	pb->frustumReferencePoint.x = retX + cameraPosX;
+	pb->frustumReferencePoint.y = retY + cameraPosY;
+	pb->frustumReferencePoint.z = retZ + cameraPosZ;
 	return;
 }
 

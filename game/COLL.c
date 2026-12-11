@@ -498,7 +498,7 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	CollFixed_GteLoadVZ0(normalZ);
 	CollFixed_GteMVMVA();
 
-	s32 len = SquareRoot0(CollFixed_GteReadMAC1());
+	s32 len = SquareRoot0_stub(CollFixed_GteReadMAC1());
 	s32 invLen = CTR_MipsDiv(0x1000000, len);
 
 	normalX = CTR_MipsSra(CTR_MipsMulLo(normalX, invLen), 12);
@@ -539,9 +539,8 @@ void COLL_FIXED_BSPLEAF_TestInstance(struct BSP *node, struct ScratchpadStruct *
 		return;
 	}
 
-	// check every instance hitbox until
-	// end of list (null flag) is found
-	for (/**/; bspArray->flag != 0; bspArray++)
+	// The terminator is the complete flag/id word, not just the flag halfword.
+	for (/**/; CTR_ReadU32LE(bspArray) != 0; bspArray++)
 	{
 		struct BoundingBox *bbox = &bspArray->box;
 
@@ -996,10 +995,11 @@ void COLL_FIXED_QUADBLK_TestTriangles(struct QuadBlock *quad, struct ScratchpadS
 {
 	struct BspSearchVertex *bsv = &sps->bspSearchVert[0];
 	b32 hasSecondTriangle = quad->index[2] != quad->index[3];
+	u32 quadFlags = (u32)(s32)(s16)quad->quadFlags;
 
 	sps->candidate.ptrQuadblock = quad;
 
-	if (((sps->Union.QuadBlockColl.quadFlagsWanted & quad->quadFlags) == 0) || ((sps->Union.QuadBlockColl.quadFlagsIgnored & quad->quadFlags) != 0) ||
+	if (((sps->Union.QuadBlockColl.quadFlagsWanted & quadFlags) == 0) || ((sps->Union.QuadBlockColl.quadFlagsIgnored & quadFlags) != 0) ||
 	    (quad->bbox.min.x > sps->bbox.max.x) || (quad->bbox.min.y > sps->bbox.max.y) || (quad->bbox.min.z > sps->bbox.max.z) ||
 	    (sps->bbox.min.x > quad->bbox.max.x) || (sps->bbox.min.y > quad->bbox.max.y) || (sps->bbox.min.z > quad->bbox.max.z))
 	{
@@ -1592,8 +1592,9 @@ BlendNormal:
 				if ((screenOffset < 4) && ((d->terrainMeta1->flags & TERRAIN_FLAG_RAISE_GROUND_OFFSET) != 0))
 				{
 					d->distanceFromGround = 4;
-					goto UpdateGroundOffset;
 				}
+				// High-speed frames retain the previous raise counter otherwise.
+				goto UpdateGroundOffset;
 			}
 		}
 
@@ -2029,10 +2030,11 @@ void COLL_MOVED_QUADBLK_TestTriangles(struct QuadBlock *quad, struct ScratchpadS
 {
 	struct BspSearchVertex *bsv = &sps->bspSearchVert[0];
 	b32 hasSecondTriangle = quad->index[2] != quad->index[3];
+	u32 quadFlags = (u32)(s32)(s16)quad->quadFlags;
 
 	sps->candidate.ptrQuadblock = quad;
 
-	if (((sps->Union.QuadBlockColl.quadFlagsWanted & quad->quadFlags) == 0) || ((sps->Union.QuadBlockColl.quadFlagsIgnored & quad->quadFlags) != 0) ||
+	if (((sps->Union.QuadBlockColl.quadFlagsWanted & quadFlags) == 0) || ((sps->Union.QuadBlockColl.quadFlagsIgnored & quadFlags) != 0) ||
 	    (quad->bbox.min.x > sps->bbox.max.x) || (quad->bbox.min.y > sps->bbox.max.y) || (quad->bbox.min.z > sps->bbox.max.z) ||
 	    (sps->bbox.min.x > quad->bbox.max.x) || (sps->bbox.min.y > quad->bbox.max.y) || (sps->bbox.min.z > quad->bbox.max.z))
 	{
@@ -2076,7 +2078,7 @@ void COLL_MOVED_QUADBLK_TestTriangles(struct QuadBlock *quad, struct ScratchpadS
 		COLL_MOVED_TRIANGL_TestPoint(sps, &bsv[4], &bsv[6], &bsv[5]); // 4, 6, 5
 		sps->candidate.triangleID = COLL_QUAD_TRIANGLE_HI_2;
 		COLL_MOVED_TRIANGL_TestPoint(sps, &bsv[6], &bsv[4], &bsv[1]); // 6, 4, 1
-		sps->candidate.triangleID = COLL_QUAD_TRIANGLE_HI_3;
+		// Retail retains HI_2 for this fourth high-LOD point query.
 		COLL_MOVED_TRIANGL_TestPoint(sps, &bsv[5], &bsv[6], &bsv[2]); // 5, 6, 2
 
 		sps->candidate.triangleID = COLL_QUAD_TRIANGLE_HI_4;
@@ -2335,12 +2337,12 @@ void COLL_MOVED_PlayerSearch(struct Thread *t, struct Driver *d)
 
 		if (sps->boolDidTouchHitbox != 0)
 		{
-			struct BSP *bspHitbox = sps->bspHitbox;
-
 			sps->Union.QuadBlockColl.searchFlags &= ~COLL_SEARCH_REUSE_NORMALS;
 			d->collisionFlags &= ~DRIVER_COLL_FLAG_SURFACE_PUSHBACK;
 
 			s32 hitboxResult = CollMoved_PlayerSearch_RunHitboxLInC(sps, t);
+			// LInC can replace the selected hitbox before impact dispatch.
+			struct BSP *bspHitbox = sps->bspHitbox;
 			u8 hitboxId = Coll_BspHitboxClass(bspHitbox);
 
 			if ((hitboxResult == 2) || (hitboxId == BSP_HITBOX_CLASS_TOUCH && hitboxResult != COLL_HITBOX_FORCE_SOLID))

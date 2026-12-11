@@ -306,16 +306,11 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 
 			MainFrame_UpdateRaceEndHacks(gGT, gGamepads);
 
-			// NOTE(aalhendi): Native menu/adventure-hub LEVs may publish no
-			// restart table. Retail lap stats assume the table exists whenever
-			// this caller reaches them; keep the retail lap path intact.
-			if ((gGT->level1 != NULL) && (gGT->level1->ptr_restart_points != NULL) && (gGT->level1->cnt_restart_points != 0))
+			// Battle still updates ranks and race-end state without a restart table.
+			if (gGT->level1 != NULL && ((gGT->gameMode1 & BATTLE_MODE) != 0 ||
+			    (gGT->level1->ptr_restart_points != NULL && gGT->level1->cnt_restart_points != 0)))
 			{
-				// Battle mode has no laps, so no lap stats
-				if ((gGT->gameMode1 & BATTLE_MODE) == 0)
-				{
-					PlayLevel_UpdateLapStats();
-				}
+				PlayLevel_UpdateLapStats();
 			}
 		}
 		MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_POST_LEVEL);
@@ -411,7 +406,7 @@ void DrawUnpluggedMsg(struct GameTracker *gGT, struct GamepadSystem *gGamepads)
 	window.h = 0;
 
 	// if more than 2 players, or if multitap used
-	if ((gGT->numPlyrNextGame > 2) || (gGamepads->slotBuffer[0].controllerData == (PAD_ID_MULTITAP << 4)))
+	if ((gGT->numPlyrNextGame > 2) || (gGamepads->slotBuffer[0].controller.controllerData == (PAD_ID_MULTITAP << 4)))
 	{
 		// change to "1A", "1B", "1C", "1D",
 		lngArrStart = 2;
@@ -984,7 +979,7 @@ void RenderAllHeatParticles(struct GameTracker *gGT)
 
 static void RenderAllLevelGeometry_Init1PLodScratch(struct GameTracker *gGT)
 {
-	struct MainRenderLevelGeometryScratch *scratch = CTR_SCRATCHPAD_PTR(struct MainRenderLevelGeometryScratch, 0);
+	struct MainRenderLevelGeometryScratch *scratch = CTR_SCRATCHPAD_PTR(struct MainRenderLevelGeometryScratch, MAIN_RENDER_LEVEL_GEOMETRY_SCRATCH_OFFSET);
 	struct PushBuffer *pushBuffer = &gGT->pushBuffer[0];
 	RenderLevelLod_Init1P(scratch, gGT->levelID, gGT->gameMode1, pushBuffer->distanceToScreen_PREV, g_config.increaseDrawDistance);
 

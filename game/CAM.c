@@ -32,7 +32,7 @@ static u32 CAM_SkyboxGlow_LerpColor(u32 from, u32 to, s32 ratio)
 
 static s32 CAM_SkyboxGlow_FixedRatio(s32 numerator, s32 denominator)
 {
-	return (numerator << 12) / denominator;
+	return CTR_MipsSll(numerator, 12) / denominator;
 }
 
 static s32 CAM_SkyboxGlow_ScreenX(s32 screenWidth, s32 ratio)
@@ -67,7 +67,7 @@ static s32 CAM_SkyboxGlow_CalcTilt(struct PushBuffer *pb)
 		cosine = 1;
 	}
 
-	s32 ratio = (MATH_Sin(pb->rot.z) << 12) / cosine;
+	s32 ratio = CTR_MipsSll(MATH_Sin(pb->rot.z), 12) / cosine;
 	s32 shifted = (s32)((u32)ratio << 8);
 	shifted >>= 12;
 
@@ -652,7 +652,7 @@ void CAM_FindClosestQuadblock(struct ScratchpadStruct *sps, struct CameraDC *cDC
 	gGT->unk1cac[0] = quad - meshInfo->ptrQuadBlockArray;
 }
 
-void CAM_StartLine_FlyIn_FixY(SVec3 *posRot)
+struct ScratchpadStruct *CAM_StartLine_FlyIn_FixY(SVec3 *posRot)
 {
 	struct ScratchpadStruct *sps = &sdata->scratchpadStruct;
 	SVec3 pos;
@@ -692,6 +692,7 @@ void CAM_StartLine_FlyIn_FixY(SVec3 *posRot)
 	}
 
 	posRot->y = pos.y;
+	return &sdata->scratchpadStruct;
 }
 
 static s32 CAM_FollowDriver_AngleAxis_MulLo(s32 a, s32 b)
@@ -762,9 +763,9 @@ void CAM_FollowDriver_AngleAxis(struct CameraDC *cDC, struct Driver *d, struct C
 		cDC->lookAtPos.z = CAM_FollowDriver_AngleAxis_Lerp256(lookAt.z, cDC->lookAtPos.z, ratio);
 	}
 
-	dx = eye->x - cDC->lookAtPos.x;
-	dy = eye->y - cDC->lookAtPos.y;
-	dz = eye->z - cDC->lookAtPos.z;
+	dx = CTR_MipsSubLo(eye->x, cDC->lookAtPos.x);
+	dy = CTR_MipsSubLo(eye->y, cDC->lookAtPos.y);
+	dz = CTR_MipsSubLo(eye->z, cDC->lookAtPos.z);
 
 	scratchWork->camera.dir.x = dx;
 	scratchWork->camera.dir.y = dy;
@@ -783,8 +784,8 @@ void CAM_FollowDriver_AngleAxis(struct CameraDC *cDC, struct Driver *d, struct C
 void CAM_StartLine_FlyIn(struct FlyInData *flyInData, s16 maxFrames, s32 frame, SVec3 *desiredPos, SVec3 *desiredRot)
 {
 	struct Level *lev = sdata->gGT->level1;
-	s32 frameIndex = (frame << 0x10) >> 4;
-	s32 frameRatio = frameIndex / maxFrames;
+	s32 frameIndex = CTR_MipsSra((s32)((u32)frame << 16), 4);
+	s32 frameRatio = CTR_MipsDiv(frameIndex, maxFrames);
 	s32 countEnd = flyInData->frameCount1;
 	s16 count = flyInData->frameCount2;
 	SVECTOR local_78;
@@ -802,7 +803,7 @@ void CAM_StartLine_FlyIn(struct FlyInData *flyInData, s16 maxFrames, s32 frame, 
 		count = countEnd;
 	}
 
-	s16 pathIndex = (s16)(count * frameRatio >> 0xc);
+	s16 pathIndex = (s16)CTR_MipsSra(CTR_MipsMulLo(count, frameRatio), 12);
 	if (pathIndex < countEnd - 1)
 	{
 		pathEnd = (s16 *)(flyInData->ptrEnd + pathIndex * 6);
@@ -824,12 +825,12 @@ void CAM_StartLine_FlyIn(struct FlyInData *flyInData, s16 maxFrames, s32 frame, 
 		frameRatio = 0;
 	}
 
-	s32 ratio = count * pathRatioEnd & 0xfff;
+	s32 ratio = CTR_MipsMulLo(count, pathRatioEnd) & 0xfff;
 	local_78.vx = pathEnd[0] + (s16)(((pathEnd[3] - pathEnd[0]) * ratio) >> 0xc);
 	local_78.vy = pathEnd[1] + (s16)(((pathEnd[4] - pathEnd[1]) * ratio) >> 0xc);
 	local_78.vz = pathEnd[2] + (s16)(((pathEnd[5] - pathEnd[2]) * ratio) >> 0xc);
 
-	ratio = count * frameRatio & 0xfff;
+	ratio = CTR_MipsMulLo(count, frameRatio) & 0xfff;
 	local_70.vx = pathStart[0] + (s16)(((pathStart[3] - pathStart[0]) * ratio) >> 0xc);
 	local_70.vy = pathStart[1] + (s16)(((pathStart[4] - pathStart[1]) * ratio) >> 0xc) - 0x60;
 	local_70.vz = pathStart[2] + (s16)(((pathStart[5] - pathStart[2]) * ratio) >> 0xc);
@@ -863,7 +864,7 @@ void CAM_StartLine_FlyIn(struct FlyInData *flyInData, s16 maxFrames, s32 frame, 
 	s16 deltaZ = desiredPos->z - (s16)transformed.vz;
 
 	desiredRot->y = (s16)ratan2(deltaX, deltaZ);
-	desiredRot->x = 0x800 - (s16)ratan2(deltaY, SquareRoot0(deltaX * deltaX + deltaZ * deltaZ));
+	desiredRot->x = 0x800 - (s16)ratan2(deltaY, SquareRoot0_stub(CTR_MipsAddLo(CTR_MipsMulLo(deltaX, deltaX), CTR_MipsMulLo(deltaZ, deltaZ))));
 	desiredRot->z = 0;
 }
 
@@ -930,16 +931,16 @@ u32 CAM_FollowDriver_TrackPath(struct CameraDC *cDC, SVec3 *pos, s32 speed, s32 
 	}
 	else if (speed > 0)
 	{
-		pathProgress = cDC->trackPathProgress + speed;
+		pathProgress = CTR_MipsAddLo(cDC->trackPathProgress, speed);
 	}
 	else
 	{
-		pathProgress = cDC->trackPathProgress - speed;
+		pathProgress = CTR_MipsSubLo(cDC->trackPathProgress, speed);
 	}
 
 	while (pathProgress >= segmentLength)
 	{
-		pathProgress -= segmentLength;
+		pathProgress = CTR_MipsSubLo(pathProgress, segmentLength);
 		curr = next;
 		next = CAM_FollowDriver_TrackPath_GetNode(cDC, curr, speed);
 		segmentLength = CAM_FollowDriver_TrackPath_Length(curr, next, &dx, &dy, &dz);
@@ -953,7 +954,7 @@ u32 CAM_FollowDriver_TrackPath(struct CameraDC *cDC, SVec3 *pos, s32 speed, s32 
 
 	if (segmentLength != 0)
 	{
-		ratio = (pathProgress << 12) / segmentLength;
+		ratio = CTR_MipsDiv(CTR_MipsSll(pathProgress, 12), segmentLength);
 	}
 	else
 	{
@@ -2100,7 +2101,7 @@ SkipNewCameraEOR:
 						    CTR_MipsAddLo(CTR_MipsAddLo(CAM_MulLo((s32)stackMemPos.x, (s32)stackMemPos.x), CAM_MulLo((s32)stackMemPos.y, (s32)stackMemPos.y)),
 						                  CAM_MulLo((s32)stackMemPos.z, (s32)stackMemPos.z)));
 
-						iVar18 = cDC->trackPathProgress << 0xc;
+						iVar18 = CTR_MipsSll(cDC->trackPathProgress, 12);
 						iVar25 = iVar18 / iVar24;
 						/*
 						if (iVar24 == 0)

@@ -89,7 +89,7 @@ void MainFrame_ResetDB(struct GameTracker *gGT)
 	MainFrame_RegisterGpuLinkRanges(gGT);
 
 	CTR_EmptyFunc_MainFrame_ResetDB();
-	DecalGlobal_EmptyFunc_MainFrame_ResetDB();
+	DecalGlobal_EmptyFunc_MainFrame_ResetDB(gGT);
 
 	ClearOTagR((u32 *)otSwapchainDB, sdata->gGT->numPlyrCurrGame << 10 | 6);
 
@@ -804,7 +804,7 @@ void MainFrame_VisMemFullFrame(struct GameTracker *gGT, struct Level *level)
 				visMem->visSCVertSrc[playerIndex] = camDC->visSCVertSrc;
 				MainFrame_ReplacePackedVisList(visMem->visSCVertList[playerIndex], camDC->visSCVertSrc, ((level->numSCVert + 0x1f) >> 5) << 2);
 			}
-			else if (visMem->visSCVertSrc[playerIndex] == NULL)
+			else if (visMem->visSCVertSrc[playerIndex] == NULL && level->numSCVert != 0)
 			{
 				memcpy(visMem->visSCVertList[playerIndex], level->visSCVertSrc, ((level->numSCVert + 0x1f) >> 5) << 2);
 			}

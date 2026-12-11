@@ -34,7 +34,7 @@ void UI_WeaponBG_AnimateShine(void)
 	u32 orangeGreen;
 	u32 gray;
 
-	sine = MATH_Sin((int)sdata->wumpaShineTheta);
+	sine = MATH_Sin((s16)CTR_ReadU16LE(&sdata->wumpaShineTheta));
 	sine = (sine < 0) ? -sine : sine;
 
 	brightYellow = ((sine * UI_WEAPON_SHINE_BRIGHT_YELLOW_BASE) >> UI_ICON_FIXED_SHIFT) + UI_WEAPON_SHINE_BRIGHT_YELLOW_BASE;
@@ -199,7 +199,8 @@ void UI_TrackerBG(struct Icon *targetIcon, s16 centerX, s16 centerY, struct Prim
 	s16 topY;
 	s16 leftX;
 
-	sdata->wumpaShineTheta += UI_TRACKER_BG_SHINE_THETA_STEP;
+	// The retail phase update wraps only the low halfword.
+	CTR_WriteU16LE(&sdata->wumpaShineTheta, CTR_ReadU16LE(&sdata->wumpaShineTheta) + UI_TRACKER_BG_SHINE_THETA_STEP);
 
 	widthOffset = ((targetIcon->texLayout.u1 - targetIcon->texLayout.u0) * angleX) >> UI_ICON_FIXED_SHIFT;
 	heightOffset = ((targetIcon->texLayout.v2 - targetIcon->texLayout.v0) * angleY) >> UI_ICON_FIXED_SHIFT;
@@ -223,7 +224,7 @@ void UI_TrackerBG(struct Icon *targetIcon, s16 centerX, s16 centerY, struct Prim
 		CtrGpu_WriteColorCode(&p->r0, (u32)color);
 		CtrGpu_WritePackedUVWord(&p->u0, CTR_ReadU32LE(&targetIcon->texLayout.u0));
 		CtrGpu_WritePackedUVWord(&p->u1, CTR_ReadU32LE(&targetIcon->texLayout.u1));
-		CtrGpu_WritePackedUV(&p->u2, CTR_ReadU16LE(&targetIcon->texLayout.u2));
+		CtrGpu_WritePackedUVWord(&p->u2, CTR_ReadU32LE(&targetIcon->texLayout.u2));
 		CtrGpu_WritePackedUV(&p->u3, CTR_ReadU16LE(&targetIcon->texLayout.u3));
 
 		setPolyFT4(p);

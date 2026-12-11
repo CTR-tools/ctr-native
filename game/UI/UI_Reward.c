@@ -46,22 +46,22 @@ void UI_SaveLapTime(int numLaps, int lapTime, s16 driverID)
 	int playerLapIndex = ((int)driverID * UI_LAP_TIME_LAPS_PER_PLAYER) + numLaps;
 	int numMinutes = lapTime / UI_LAP_TIME_TICKS_PER_MINUTE;
 
-	sdata->LapTimes.p1_Min1s[playerLapIndex] = numMinutes;
+	sdata->LapTimes.minuteUnits[playerLapIndex] = numMinutes;
 
 	if (UI_LAP_TIME_MAX_MINUTES < numMinutes)
 	{
-		sdata->LapTimes.p1_Min1s[playerLapIndex] = UI_LAP_TIME_MAX_MINUTES;
-		sdata->LapTimes.p1_Sec10s[playerLapIndex] = UI_LAP_TIME_SECONDS_TENS_MOD - 1;
-		sdata->LapTimes.p1_Sec1s[playerLapIndex] = UI_LAP_TIME_DECIMAL_BASE - 1;
-		sdata->LapTimes.p1_Ms10s[playerLapIndex] = UI_LAP_TIME_DECIMAL_BASE - 1;
-		sdata->LapTimes.p1_Ms1s[playerLapIndex] = UI_LAP_TIME_DECIMAL_BASE - 1;
+		sdata->LapTimes.minuteUnits[playerLapIndex] = UI_LAP_TIME_MAX_MINUTES;
+		sdata->LapTimes.secondTens[playerLapIndex] = UI_LAP_TIME_SECONDS_TENS_MOD - 1;
+		sdata->LapTimes.secondUnits[playerLapIndex] = UI_LAP_TIME_DECIMAL_BASE - 1;
+		sdata->LapTimes.centisecondTens[playerLapIndex] = UI_LAP_TIME_DECIMAL_BASE - 1;
+		sdata->LapTimes.centisecondUnits[playerLapIndex] = UI_LAP_TIME_DECIMAL_BASE - 1;
 		return;
 	}
 
-	sdata->LapTimes.p1_Sec10s[playerLapIndex] = (lapTime / UI_LAP_TIME_TICKS_PER_TEN_SECONDS) % UI_LAP_TIME_SECONDS_TENS_MOD;
-	sdata->LapTimes.p1_Sec1s[playerLapIndex] = (lapTime / UI_LAP_TIME_TICKS_PER_SECOND) % UI_LAP_TIME_DECIMAL_BASE;
-	sdata->LapTimes.p1_Ms10s[playerLapIndex] = (CTR_MipsMulLo(lapTime, UI_LAP_TIME_DECIMAL_BASE) / UI_LAP_TIME_TICKS_PER_SECOND) % UI_LAP_TIME_DECIMAL_BASE;
-	sdata->LapTimes.p1_Ms1s[playerLapIndex] = (CTR_MipsMulLo(lapTime, UI_LAP_TIME_CENTISECOND_SCALE) / UI_LAP_TIME_TICKS_PER_SECOND) % UI_LAP_TIME_DECIMAL_BASE;
+	sdata->LapTimes.secondTens[playerLapIndex] = (lapTime / UI_LAP_TIME_TICKS_PER_TEN_SECONDS) % UI_LAP_TIME_SECONDS_TENS_MOD;
+	sdata->LapTimes.secondUnits[playerLapIndex] = (lapTime / UI_LAP_TIME_TICKS_PER_SECOND) % UI_LAP_TIME_DECIMAL_BASE;
+	sdata->LapTimes.centisecondTens[playerLapIndex] = (CTR_MipsMulLo(lapTime, UI_LAP_TIME_DECIMAL_BASE) / UI_LAP_TIME_TICKS_PER_SECOND) % UI_LAP_TIME_DECIMAL_BASE;
+	sdata->LapTimes.centisecondUnits[playerLapIndex] = (CTR_MipsMulLo(lapTime, UI_LAP_TIME_CENTISECOND_SCALE) / UI_LAP_TIME_TICKS_PER_SECOND) % UI_LAP_TIME_DECIMAL_BASE;
 }
 
 void UI_ThTick_CountPickup(struct Thread *bucket)

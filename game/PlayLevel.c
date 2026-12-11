@@ -1,5 +1,6 @@
 #include <common.h>
 #include <extended_lap_times.h>
+#include "Vehicle/VehicleRetailMemory.h"
 
 enum PlayLevelConstants
 {
@@ -122,7 +123,7 @@ void PlayLevel_CrossFinishLine(struct Driver *driver, bool leadingHuman, bool co
 	{
 		if ((tracker->gameMode1 & GAME_MODE_SAVE_LAP_TIME_MASK) != 0 && driver->instSelf->thread->modelIndex == DYNAMIC_PLAYER)
 		{
-			int lapTime = tracker->elapsedEventTime - driver->lapTime;
+			int lapTime = CTR_MipsSubLo(tracker->elapsedEventTime, driver->lapTime);
 			if (tracker->numLaps > EXTENDED_LAP_HISTORY_CAPACITY)
 			{
 				ExtendedLapTimes_RecordBest(driver->driverID, driver->lapIndex, lapTime);
@@ -298,7 +299,7 @@ void PlayLevel_UpdateLapStats(void)
 		distToFinish_curr = currDriver->distanceToFinish_curr;
 		const bool teleportedAcrossFinish = Chaos_ConsumeTeleportLapCrossing(currDriver);
 
-		int drivenBackwards = currDriver->distanceDrivenBackwards + (distToFinish_curr - distToFinish_prev);
+		int drivenBackwards = CTR_MipsAddLo(currDriver->distanceDrivenBackwards, CTR_MipsSubLo(distToFinish_curr, distToFinish_prev));
 
 		// clamp minimum
 		if (drivenBackwards < 0)
@@ -344,7 +345,7 @@ void PlayLevel_UpdateLapStats(void)
 			// if player did not JUST cross finish backwards
 			else
 			{
-				u32 trackLen = gGT->level1->ptr_restart_points[0].distToFinish;
+				u32 trackLen = gGT->level1->ptr_restart_points != NULL ? gGT->level1->ptr_restart_points[0].distToFinish : VEH_RETAIL_LOW_MEMORY_DIST_TO_FINISH;
 
 				if (
 				    // if player did not EVER cross finish backwards

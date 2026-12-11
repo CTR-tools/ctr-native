@@ -46,6 +46,12 @@ static inline MatrixNDAuthored *MatrixND_GetAuthored(struct MatrixND *matrix)
 	return (MatrixNDAuthored *)matrix;
 }
 
+struct BakedGteMatrixTable
+{
+	struct MatrixND *physEntry;
+	s32 numEntries;
+};
+
 enum
 {
 	BAKED_GTE_MATRIX_NONE = 0,
@@ -1233,7 +1239,14 @@ struct rData
 	char s_lapString[0xc];
 
 	// 800116ec
-	char rdata54[0x54];
+	struct UI_VsWaitRdata uiVsWait;
+
+	// 80011708
+	char uiRaceFormatStorage[0x10];
+
+	// 80011718
+	// Compiler-owned UI_VsQuipAssignAll dispatch table.
+	char uiVsQuipDispatchStorage[0x28];
 
 	// 80011740
 	char s_oxide[0x18];
@@ -1358,7 +1371,13 @@ struct AdventureCup
 	s16 color[3];
 };
 
-// 800809a0
+struct RaceWheelConfigOption
+{
+	s16 lngIndex;
+	s16 previewAngle;
+	s16 inputValue;
+};
+
 struct Data
 {
 	// 800809a0
@@ -1697,20 +1716,10 @@ struct Data
 	// block should be 0x78 bytes
 
 	// 80084258
-	struct
-	{
-		s16 lngIndex;
-		s16 lo16;
-		s16 hi1;
-	} raceConfig_DeadZone[4];
+	struct RaceWheelConfigOption raceConfig_DeadZone[4];
 
 	// 80084270
-	struct
-	{
-		s16 lngIndex;
-		s16 lo16;
-		s16 hi1;
-	} raceConfig_Range[5];
+	struct RaceWheelConfigOption raceConfig_Range[5];
 	s16 padding8008428e;
 
 	// 80084290
@@ -1724,7 +1733,7 @@ struct Data
 	u8 raceConfig_colors_blueRect[0x18];
 
 	// 800842D0
-	u8 unkNamcoGamepadRwdTriangleColors[0xc];
+	u8 jogConTriangleColors[0xc];
 
 	// 800842DC
 	s16 unkNamcoGamepad_800842DC[0x30 / 2];
@@ -2033,15 +2042,9 @@ struct Data
 	// 13 - timeCrateNum
 	// 14 - num elements
 
-	struct UiElement2D hud_1P_P1[0x14];
-
-	struct UiElement2D hud_2P_P1[0x14];
-	struct UiElement2D hud_2P_P2[0x14];
-
-	struct UiElement2D hud_4P_P1[0x14];
-	struct UiElement2D hud_4P_P2[0x14];
-	struct UiElement2D hud_4P_P3[0x14];
-	struct UiElement2D hud_4P_P4[0x14];
+	// NOTE(aalhendi): Garage has four PLAYER threads with one viewport.
+	// Keep all seven player layouts in one bank for cross-group traversal.
+	struct UiElement2D hudElements[7 * UI_HUD_SLOT_COUNT];
 
 	// 8008625c, array of four pointers,
 	// [0] = 1P P1
@@ -2094,13 +2097,8 @@ struct Data
 	{
 		SVec2 pos[3];
 
-		// Each vertex in the triangle
-		// has an int for color, there
-		// are two arrays because the
-		// icon was designed to blink
-
-		int vertCol1[3];
-		int vertCol2[3];
+		// Two blink frames, each containing the three packed vertex colors.
+		s32 colors[2][3];
 
 	} playerIconAdvMap;
 
@@ -2116,8 +2114,8 @@ struct Data
 	Point speedometerBG_vertData[2][14];
 
 	// 0x800864DC
-	// LNG index for end-of-race comments
-	u8 data850[0x850];
+	struct EndRaceQuipData endRaceQuips;
+
 	// 0x80086d2c
 	// Red, Green, Blue, Yellow, Purple, NULL
 	s16 advCupStringIndex[6];
@@ -2176,11 +2174,7 @@ struct Data
 	// (0xF) oxide uses crash bandicoot
 
 	// 0x80087EF4 - pointer to 0x80086e94
-	struct
-	{
-		void *physEntry;
-		int numEntries;
-	} bakedGteMath[BAKED_GTE_MATRIX_COUNT];
+	struct BakedGteMatrixTable bakedGteMath[BAKED_GTE_MATRIX_COUNT];
 
 	// 0x80087f94
 	struct Scrub MetaDataScrub[7];
@@ -2291,6 +2285,42 @@ CTR_STATIC_ASSERT(offsetof(struct Data, bakedGteMath) == 0x7554 +
                   (RACE_FIELD_CONFIG_MAX_RACERS - RACE_FIELD_FULL_GRID_RACERS) * (sizeof(int) + sizeof(s16)));
 CTR_STATIC_ASSERT(sizeof(((struct Data *)0)->bakedGteMath) == BAKED_GTE_MATRIX_COUNT * 8);
 
+// NOTE(aalhendi): Grouping the resident block keeps its far-page base and
+// field offsets shared by native and PSX instead of duplicating raw addresses.
+struct MemcardState
+{
+	// NOTE(aalhendi): Bit 0 copies frame 2 into frame 1.
+	s32 memcardUnk1;
+	// NOTE(aalhendi): MC_RESULT and MC_ACTION state.
+	s16 desired_memcardResult;
+	s16 frame1_memcardAction;
+	s16 frame1_memcardSlot;
+	s16 frame2_memcardAction;
+	s16 frame2_memcardSlot;
+	s16 frame3_memcardAction;
+	s16 frame3_memcardSlot;
+	s16 frame4_memcardAction;
+	s16 frame4_memcardSlot;
+	s16 padding8009aa46;
+	char *ghostProfile_fileName;
+	char *ghostProfile_fileIconHeader;
+	// NOTE(aalhendi): Destination for ghost load; source for ghost save.
+	struct GhostHeader *ghostProfile_ptrGhostHeader;
+	s16 ghostProfile_size3E00;
+	// NOTE(aalhendi): Set for one frame, then reset to -1.
+	s16 ghostProfile_rowSelect;
+	s16 ghostProfile_indexSave;
+	s16 ghostProfile_indexLoad;
+	s16 numGhostProfilesSaved;
+	s16 padding_8009aa5e;
+	struct GhostProfile ghostProfile_memcard[MEMCARD_GHOST_PROFILE_COUNT];
+	struct GhostProfile ghostProfile_current;
+};
+
+CTR_STATIC_ASSERT(sizeof(struct MemcardState) == 0x1d0);
+CTR_STATIC_ASSERT(offsetof(struct MemcardState, numGhostProfilesSaved) == 0x2c);
+CTR_STATIC_ASSERT(offsetof(struct MemcardState, ghostProfile_memcard) == 0x30);
+
 // 0x8008CF6C
 struct sData
 {
@@ -2363,16 +2393,17 @@ struct sData
 	u32 HudAndDebugFlags;
 
 	// 8008D004
-	char unk_CTR_MatrixToRot_table[0x10];
+	u8 matrixToRotInitialAxis[8];
+	// 8008D00C
+	u8 matrixToRotNextAxis[8];
 
 	// 8008d014
 	// used for "honk" sounds
 	int trafficLightsTimer_prevFrame;
 
 	// 8008d018
-	// 6 four-byte pointers for pause/unpause,
-	// all relative to gGT->DB[0,1].primMem.end
-	char *PausePtrsVRAM[6]; // should maybe be `u32*[]` instead of `char*[]`
+	// Byte-addressed texture backups, raw strips and packed strips for both DB arenas.
+	char *PausePtrsVRAM[6];
 
 	// 8008d030
 	u32 pause_backup_renderFlags;
@@ -2381,12 +2412,11 @@ struct sData
 	u16 pause_backup_hudFlags;
 
 	// 8008d036
-	// (0,1,2,3)
-	// "Kyle's Mom"
+	// ElimBG capture, draw and restore phase; zero is idle.
 	s16 pause_state;
 
 	// 8008d038
-	u8 unkPadSetActAlign[8];
+	u8 padActuatorAlignment[8];
 
 	// 8008D040
 	char s_ghost[8];
@@ -2468,7 +2498,7 @@ struct sData
 	// 8008D0B4
 	// used to get which lev file
 	// to load, depending on LOD
-	char levBigLodIndex[0x8];
+	u8 levBigLodIndex[0x8];
 
 	// 8008d0bc
 	int boolFirstBoot;
@@ -2715,7 +2745,8 @@ struct sData
 	s16 bossPathRequestPhase;
 
 	// 8008d42C
-	int bossJuiceCounter;
+	s16 bossJuiceCounter;
+	s16 padding_8008d42e;
 
 	// 8008d430
 	// -1 for no expansion
@@ -2881,8 +2912,8 @@ struct sData
 	char s_str[4];
 
 	// 8008d554
-	// one for each player
-	int multiplayerWumpaHudData[4];
+	// 2P and 3P/4P render-to-texture viewports
+	RECT multiplayerWumpaHudData[2];
 
 	// 8008d564
 	struct
@@ -2926,7 +2957,8 @@ struct sData
 	} UnlockBitIndex;
 
 	// 8008D590
-	int matrixTableBaked;
+	u8 matrixTableBaked;
+	u8 _pad_matrixTableBaked[3];
 
 	// 8008D594
 	char s_NOSCRUB[8];
@@ -3142,13 +3174,16 @@ struct sData
 	int unk_8008d73C_relatedToRowHighlighted;
 
 	// 8008d740
-	int boolGhostsDrawing;
+	b16 boolGhostsDrawing;
+	u16 padGhostsDrawing;
 
 	// 8008d744
-	int boolGhostTooBigToSave;
+	b16 boolGhostTooBigToSave;
+	u16 padGhostTooBigToSave;
 
 	// 8008d748
-	int ghostOverflowTextTimer;
+	s16 ghostOverflowTextTimer;
+	u16 padGhostOverflowTextTimer;
 
 	// 8008d74c
 	struct GhostTape *ptrGhostTape[2];
@@ -3157,10 +3192,12 @@ struct sData
 	struct GhostHeader *ptrGhostTapePlaying;
 
 	// 8008d758
-	int boolCanSaveGhost;
+	b16 boolCanSaveGhost;
+	u16 padCanSaveGhost;
 
 	// 8008d75c
-	int countSounds;
+	u16 countSounds;
+	u16 padCountSounds;
 
 	// 8008d760
 	u16 curReverb;
@@ -3173,14 +3210,16 @@ struct sData
 	int numAudioSectors;
 
 	// 8008d76c
-	int numAudioBanks;
+	u8 numAudioBanks;
+	u8 _pad_numAudioBanks[3];
 
 	// 8008d770
 	// spu address of some type
 	int audioAllocPtr;
 
 	// 8008d774
-	int bankLoadStage;
+	u8 bankLoadStage;
+	u8 _pad_bankLoadStage[3];
 
 	// 8008d778
 	int bankSectorOffset;
@@ -3220,7 +3259,8 @@ struct sData
 	int OptionSlider_soundID;
 
 	// 8008d7a4
-	int songLoadStage;
+	u8 songLoadStage;
+	u8 _pad_songLoadStage[3];
 
 	// 8008d7a8
 	int songSectorOffset;
@@ -3306,7 +3346,8 @@ struct sData
 	s16 nTropyVoiceCount;
 
 	// 8008d7fc
-	int boolNeedXASeek;
+	u8 boolNeedXASeek;
+	u8 _pad_boolNeedXASeek[3];
 
 	// 8008d800 -- end of sData (due to alignment)
 	int bankCount;
@@ -3315,8 +3356,9 @@ struct sData
 	int bankPodiumStage;
 
 	// 8008d808 (1)
-	// Loads bank 54 (0x36)
-	int bankLoad54;
+	// Loads bank 54 (0x36); retail accesses one byte and leaves the following padding untouched.
+	u8 bankLoad54;
+	u8 _pad_bankLoad54[3];
 
 	// 8008d80c
 	int cseqBoolPlay;
@@ -3375,10 +3417,12 @@ struct sData
 	struct Instance *instMaskHints3D;
 
 	// 8008d864
-	int boolOpenWheelConfig;
+	b16 boolOpenWheelConfig;
+	s16 padding_boolOpenWheelConfig;
 
 	// 8008d868
-	int WheelConfigOption;
+	s16 WheelConfigOption;
+	s16 padding_WheelConfigOption;
 
 	// 8008d86C
 	// same as ptrBigfileCdPos_2
@@ -3386,7 +3430,7 @@ struct sData
 
 	// 8008d870
 	// ptr to array of model pointers (real ND name)
-	int **PLYROBJECTLIST; // maybe should be `struct Model**`
+	struct Model **PLYROBJECTLIST;
 
 	// 8008d874
 	// activated in FUN_80035e20,
@@ -3400,7 +3444,8 @@ struct sData
 	char **lngStrings;
 
 	// 8008d87c
-	int gamepadID_OwnerRaceWheelConfig;
+	s16 gamepadID_OwnerRaceWheelConfig;
+	s16 padding_gamepadID_OwnerRaceWheelConfig;
 
 
 	// 8008d880
@@ -3420,10 +3465,12 @@ struct sData
 	int unk_8008d890;
 
 	// 8008d894
-	int raceWheelConfigOptionIndex;
+	s16 raceWheelConfigOptionIndex;
+	s16 padding_raceWheelConfigOptionIndex;
 
 	// 8008d898
-	int raceWheelConfigPageIndex;
+	s16 raceWheelConfigPageIndex;
+	s16 padding_raceWheelConfigPageIndex;
 
 	// 8008d89c
 	int videoSTR_dst_vramX;
@@ -3487,7 +3534,8 @@ struct sData
 	// 8008d8e8 - pointer to boss weapon meta
 
 	// 8008d8e4
-	int bossWeaponCooldown;
+	s16 bossWeaponCooldown;
+	s16 padding_8008d8e6;
 	struct MetaDataBOSS *bossWeaponMeta;
 	char data10_aaaaa[4];
 
@@ -3540,7 +3588,8 @@ struct sData
 	struct RectMenu *ptrDesiredMenu;
 
 	// 8008d928
-	char unk_memcardRelated_8008d928[0x8];
+	b16 unk_memcardRelated_8008d928;
+	char padding_8008d92a[0x6];
 
 	// 8008d930
 	u16 trackSelBackup;
@@ -3563,9 +3612,9 @@ struct sData
 	int unk_lala[2];
 
 	// 8008d944
-	// 0 for outdated
-	// 1 for this version
-	int boolMemcardDataValid;
+	// Nonzero when the saved header is from an incompatible version.
+	b16 boolMemcardDataOutdated;
+	u16 padding_8008d946;
 
 	// 8008d948
 	Color menuRowHighlight_Green;
@@ -3584,19 +3633,23 @@ struct sData
 	s16 padding_8008d95a;
 
 	// 8008d95c
-	int unk8008d95c;
+	b16 unk8008d95c;
+	s16 padding_8008d95e;
 
 	// 8008d960
 	s8 teamOfEachPlayer[4];
 
 	// 8008d964
-	int unk8008d964;
+	b16 unk8008d964;
+	s16 padding_8008d966;
 
 	// 8008d968
-	int boolAdvProfilesChecked;
+	b16 boolAdvProfilesChecked;
+	s16 padding_8008d96a;
 
 	// 8008d96c
-	int advProfileIndex;
+	s16 advProfileIndex;
+	s16 padding_8008d96e;
 
 	// 8008d970
 	// frame timer for color animation:
@@ -3611,7 +3664,8 @@ struct sData
 
 	// 8008d978
 	// saving, loading, or deleting
-	int memcardAction;
+	s16 memcardAction;
+	u16 padding_8008d97a;
 
 	// 8008d97C
 	MainMenuState mainMenuState;
@@ -3621,7 +3675,8 @@ struct sData
 	int demoModeIndex;
 
 	// 8008d984
-	int boolError;
+	b16 boolError;
+	s16 padding_8008d986;
 
 	// 8008d988
 	// root counter
@@ -3676,7 +3731,8 @@ struct sData
 	struct Instance *ptrTimebox1;
 
 	// 8008d9dc
-	int WrongWayDirection_bool;
+	u8 WrongWayDirection_bool;
+	u8 _pad_WrongWayDirection_bool[3];
 
 	// 8008d9e0
 	int relicTime_10sec;
@@ -3738,9 +3794,9 @@ struct sData
 	// 8008db48: lev -> mesh_info
 
 
-	// 8008dD28
-	// see FUN_8001c8e4
-	char SpuDecodedBuf[0x800];
+	// 8008dd28
+	// Decoded CD left/right channels, each containing 512 signed samples.
+	s16 SpuDecodedBuf[0x400];
 
 	// 8008E528
 	// 400 bytes, 100 ints
@@ -3768,7 +3824,7 @@ struct sData
 
 	// 8008fbf4
 	// Ghost system
-	struct
+	struct GhostRecording
 	{
 		// 8008fbf4
 		// Start of entire ghost,
@@ -3789,38 +3845,37 @@ struct sData
 		char *ptrCurrOffset;
 
 		// DAT_8008fc04
-		// Used to update velocity
-		// every 8 frames
-		int countEightFrames;
+		// Emit a movement sample every eight frames.
+		s32 frameCount;
 
 		// DAT_8008fc08
-		// 0x80 message once every 16 frames
-		int countSixteenFrames;
+		// Emit an absolute position at least every 32 movement samples.
+		s32 sampleCount;
 
 		// 8008fc0c
-		int timeOfLast80buffer;
+		s32 lastPositionPacketTimeMS;
 
 		// 8008fc10
-		int timeElapsedInRace;
+		s32 timeElapsedInRace;
 
 		// 8008fc14
-		int boostCooldown1E;
+		s32 turboPadBoostCooldownFrames;
 
 		// 8008fc18
-		s16 VelX;
+		s16 lastSampledPositionX;
 
 		// 8008fc1a
-		s16 VelY;
+		s16 lastSampledPositionY;
 
 		// 8008fc1C
-		s16 VelZ;
+		s16 lastSampledPositionZ;
 
 		// 8008fc1e
 		s16 unk_8fc1e;
 
 		// 8008fc20
-		int animFrame;
-		int animIndex;
+		s32 animFrame;
+		s32 animIndex;
 		u32 instanceFlags;
 
 	} GhostRecording;
@@ -3975,114 +4030,11 @@ struct sData
 	// 4 profiles, 3 instances per profile, 0x90 bytes total
 	struct SelectProfileLoadSaveIcon LoadSaveData[12];
 
-	// 0x8009AA30
-	// & 1: frame2->frame1
-	int memcardUnk1;
-
-	// result
-
-	// 8009AA34 (MC_RESULT)
-	s16 desired_memcardResult;
-
-	// 8009aa36 (MC_ACTION)
-	s16 frame1_memcardAction;
-
-	// 8009aa38
-	s16 frame1_memcardSlot;
-
-	// 8009aa3a
-	s16 frame2_memcardAction;
-
-	// 8009aa3c
-	s16 frame2_memcardSlot;
-
-	// 8009aa3e
-	s16 frame3_memcardAction;
-
-	// 8009aa40
-	s16 frame3_memcardSlot;
-
-	// 8009aa42
-	s16 frame4_memcardAction;
-
-	// 8009aa44
-	s16 frame4_memcardSlot;
-
-	s16 padding8009aa46;
-
-	// 8009aa48
-	char *ghostProfile_fileName;
-
-	// 8009aa4c
-	char *ghostProfile_fileIconHeader;
-
-	// 8009aa50
-	// Points to Destination (ghost load)
-	// Points to Source (ghost save)
-	struct GhostHeader *ghostProfile_ptrGhostHeader;
-
-	// 8009aa54 -- Size (saving = 3E00)
-	s16 ghostProfile_size3E00;
-
-	// 8009aa56
-	// only set for one frame,
-	// then resets to -1
-	s16 ghostProfile_rowSelect;
-
-	// 8009aa58
-	s16 ghostProfile_indexSave;
-
-	// 8009aa5a
-	s16 ghostProfile_indexLoad;
-
-	// 8009aa5c
-	int numGhostProfilesSaved;
-
-	// 8009aa60
-	struct GhostProfile ghostProfile_memcard[MEMCARD_GHOST_PROFILE_COUNT];
-
-	// 8009ABCC
-	struct GhostProfile ghostProfile_current;
+	// 0x8009aa30..0x8009ac00
+	struct MemcardState memcard;
 
 	// 8009AC00
-	struct
-	{
-		// 8009AC00
-		// 0x:00:00
-		int p1_Min1s[7];
-		int p2_Min1s[7];
-		int p3_Min1s[7];
-		int p4_Min1s[7];
-
-		// 8009AC38
-		// 00:00:x0
-		int p1_Ms10s[7];
-		int p2_Ms10s[7];
-		int p3_Ms10s[7];
-		int p4_Ms10s[7];
-
-		// 8009ac70
-		// 00:00:0x
-		int p1_Ms1s[7];
-		int p2_Ms1s[7];
-		int p3_Ms1s[7];
-		int p4_Ms1s[7];
-
-		// 8009aca8
-		// 00:x0:00
-		int p1_Sec10s[7];
-		int p2_Sec10s[7];
-		int p3_Sec10s[7];
-		int p4_Sec10s[7];
-
-		// 8009ace0
-		// 00:0x:00
-		int p1_Sec1s[7];
-		int p2_Sec1s[7];
-		int p3_Sec1s[7];
-		int p4_Sec1s[7];
-
-	} LapTimes;
+	struct UILapTimes LapTimes;
 
 	// 8009ad18 -- 1c34 from mempack
 
@@ -4258,6 +4210,7 @@ CTR_STATIC_ASSERT(sizeof(struct MetaDataMODEL) == 0xC);
 #define OFFSETOF_SDATA(ELEMENT) ((u32)0x8008cf6c + OFFSETOF(struct sData, ELEMENT))
 #define OFFSETOF_DATA(ELEMENT)  ((u32)0x800809a0 + OFFSETOF(struct Data, ELEMENT))
 
+CTR_STATIC_ASSERT(offsetof(struct sData, memcard) == offsetof(struct sData, LoadSaveData) + sizeof(((struct sData *)0)->LoadSaveData));
 CTR_STATIC_ASSERT(OFFSETOF_DATA(rowsQuit) == 0x800841BC);
 CTR_STATIC_ASSERT(OFFSETOF_DATA(menuQuit) == 0x800841D0);
 CTR_STATIC_ASSERT(OFFSETOF_DATA(playerIconAdvMap) == 0x80086418);

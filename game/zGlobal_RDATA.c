@@ -1,61 +1,33 @@
 #include <common.h>
 
+// MainInit reuses part of rdata as RenderBucket scratch; keep it writable.
 struct rData rdata = {
-    .s_asphalt2_thisAppearsTwice = "asphalt2",
+    .uiVsWait = {{{0x55, 0x35}, {0xaa, 0x35}, {0x55, 0x43}, {0xaa, 0x43}}, "p%d:%2.02d"},
+#define RDATA_MODEL_STRING(field, text) .field = text,
+#include "zGlobal_RDATA_models.inc"
+#undef RDATA_MODEL_STRING
 
-    .s_crystal1 = "crystal1",
-    .s_fruitdisp = "fruitdisp",
-    .s_timebox1 = "timebox1",
+#define RDATA_MISC_BEGIN(cluster, firstField, sectionName)
+#define RDATA_MISC_NATIVE_0(field, text)
+#define RDATA_MISC_NATIVE_1(field, text) .field = text,
+#define RDATA_MISC_STRING(cluster, field, text, nativeSeed) CTR_JOIN(RDATA_MISC_NATIVE_, nativeSeed)(field, text)
+#define RDATA_MISC_END(cluster, nextField)
+#include "zGlobal_RDATA_misc.inc"
+#undef RDATA_MISC_BEGIN
+#undef RDATA_MISC_NATIVE_0
+#undef RDATA_MISC_NATIVE_1
+#undef RDATA_MISC_STRING
+#undef RDATA_MISC_END
 
-    // NOTE(aalhendi): retail is pre-shaped; UI_DrawRaceClock patches digits only.
-    .s_timeString_empty = "  :  :  ",
-    .s_lapString = "%2.02d/%ld",
+#define RDATA_VEHICLE_STRING(field, text) .field = text,
+#include "zGlobal_RDATA_vehicle.inc"
+#undef RDATA_VEHICLE_STRING
 
-    .s_oxide = "oxide",
-    .s_fake = "fake",
-    .s_pen = "pen",
-    .s_ntropy = "ntropy",
-    .s_joe = "joe",
-    .s_roo = "roo",
-    .s_papu = "papu",
-    .s_pinstripe = "pinstripe",
-    .s_pura = "pura",
-    .s_polar = "polar",
-    .s_dingo = "dingo",
-    .s_ngin = "ngin",
-    .s_coco = "coco",
-    .s_tiny = "tiny",
-    .s_cortex = "cortex",
-    .s_crash = "crash",
+#define RDATA_LOADING_STRING(field, text) .field = text,
+#include "zGlobal_RDATA_loading.inc"
+#undef RDATA_LOADING_STRING
 
-    .s_screen18 = "screen18",
-    .s_credit20 = "credit20",
-    .s_credit19 = "credit19",
-    .s_credit18 = "credit18",
-    .s_credit17 = "credit17",
-    .s_credit16 = "credit16",
-    .s_credit15 = "credit15",
-    .s_credit14 = "credit14",
-    .s_credit13 = "credit13",
-    .s_credit12 = "credit12",
-    .s_credit11 = "credit11",
-    .s_credit10 = "credit10",
-    .s_screen15 = "screen15",
-    .s_asphalt2 = "asphalt2",
-    .s_asphalt1 = "asphalt1",
-
-    .s_circle = "circle",
-    .s_clod = "clod",
-    .s_dustpuff = "dustpuff",
-    .s_smokering = "smokering",
-    .s_sparkle = "sparkle",
-    .s_lightredoff = "lightredoff",
-    .s_lightredon = "lightredon",
-    .s_lightgreenoff = "lightgreenoff",
-    .s_lightgreenon = "lightgreenon",
-
-    .s_bombtracker1 = "bombtracker1",
-    .s_shielddark = "shielddark",
-    .s_highlight = "highlight",
-    .s_warpball = "warpball",
+#define RDATA_RESOURCE_STRING(field, text) .field = text,
+#include "zGlobal_RDATA_resources.inc"
+#undef RDATA_RESOURCE_STRING
 };

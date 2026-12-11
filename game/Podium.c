@@ -29,8 +29,6 @@ void Podium_InitModels(struct GameTracker *gGT)
 	// the podium overlay runs the racers have been replaced by the hub's single player.
 	gGT->podium_secondPlaceCelebrates = MainGameEnd_PodiumSharesWin(gGT);
 
-	u8 *podiumModelIndexArr = &gGT->podium_modelIndex_First;
-
 	for (int i = 0; i < (int)len(gGT->drivers); i++)
 	{
 		struct Driver *driver = gGT->drivers[i];
@@ -49,7 +47,19 @@ void Podium_InitModels(struct GameTracker *gGT)
 		case PODIUM_RANK_THIRD:
 		{
 			u8 characterID = data.characterIDs[driver->driverID];
-			podiumModelIndexArr[rank] = characterID + STATIC_CRASHDANCE;
+			u8 modelIndex = characterID + STATIC_CRASHDANCE;
+			switch (rank)
+			{
+			case PODIUM_RANK_FIRST:
+				gGT->podium_modelIndex_First = modelIndex;
+				break;
+			case PODIUM_RANK_SECOND:
+				gGT->podium_modelIndex_Second = modelIndex;
+				break;
+			case PODIUM_RANK_THIRD:
+				gGT->podium_modelIndex_Third = modelIndex;
+				break;
+			}
 			CustomCharacter_CapturePodium(rank, driver->driverID);
 
 			if (rank != PODIUM_RANK_FIRST)

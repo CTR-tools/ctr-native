@@ -47,16 +47,16 @@ internal int UI_Rank_GetDamageColor(int driverIndex)
 	int damageTimer = d->damageColorTimer;
 
 	// make icon white
-	int color = UI_RANK_DAMAGE_COLOR_NEUTRAL;
+	Color color;
+	ColorCode_SetPacked(&color, UI_RANK_DAMAGE_COLOR_NEUTRAL);
 
 	// -30 to -1
 	if (damageTimer < 0)
 	{
-		color = 0;
 		int strength = (damageTimer + UI_RANK_DAMAGE_TIMER_FRAMES) * UI_RANK_DAMAGE_COLOR_STEP;
-		color += strength;
-		color += (UI_RANK_DAMAGE_COLOR_MAX_CHANNEL - strength) * 0x100;
-		color += strength * 0x10000;
+		color.r = strength;
+		color.g = UI_RANK_DAMAGE_COLOR_MAX_CHANNEL - strength;
+		color.b = strength;
 
 		// one frame closer to zero
 		d->damageColorTimer += 1;
@@ -65,17 +65,16 @@ internal int UI_Rank_GetDamageColor(int driverIndex)
 	// 30 to 1
 	if (damageTimer > 0)
 	{
-		color = 0;
 		int strength = (UI_RANK_DAMAGE_TIMER_FRAMES - damageTimer) * UI_RANK_DAMAGE_COLOR_STEP;
-		color += (UI_RANK_DAMAGE_COLOR_MAX_CHANNEL - strength);
-		color += strength * 0x100;
-		color += strength * 0x10000;
+		color.r = UI_RANK_DAMAGE_COLOR_MAX_CHANNEL - strength;
+		color.g = strength;
+		color.b = strength;
 
 		// one frame closer to zero
 		d->damageColorTimer -= 1;
 	}
 
-	return color;
+	return color.r | ((u32)color.g << 8) | ((u32)color.b << 16);
 }
 
 void UI_DrawRankedDrivers(void)

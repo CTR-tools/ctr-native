@@ -59,7 +59,7 @@ static void Chaos_PreloadCharacterModel(struct BigHeader *bigfile, int character
 	u8 *file = LOAD_DramFile(bigfile, BI_RACERMODELHI + character, NULL, &size, -1);
 	if (file != NULL)
 	{
-		sdata->chaosCharacterModels[character] = (struct Model *)(file + LOAD_MODEL_FILE_HEADER_BYTES);
+		sdata->chaosCharacterModels[character] = (struct Model *)file;
 	}
 }
 

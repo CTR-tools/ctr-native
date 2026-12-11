@@ -97,7 +97,7 @@ u32 *DISPLAY_Blur_SubFunc(u32 *prim, struct DisplayBlurTile *tile)
 }
 
 
-void DISPLAY_Blur_Main(struct PushBuffer *pb, int strength)
+void DISPLAY_Blur_Main(struct PushBuffer *pb, s32 strength)
 {
 	struct GameTracker *gGT = sdata->gGT;
 	struct DB *backBuffer = gGT->backBuffer;
@@ -132,7 +132,7 @@ void DISPLAY_Blur_Main(struct PushBuffer *pb, int strength)
 	}
 	else
 	{
-		int wave = gGT->timer + cameraID;
+		int wave = CTR_MipsAddLo(gGT->timer, cameraID);
 		struct DisplayBlurTile *scratch = CTR_SCRATCHPAD_PTR(struct DisplayBlurTile, 0);
 		struct DisplayBlurTile *tile = &scratch[0];
 		u32 oldTag;
@@ -142,10 +142,10 @@ void DISPLAY_Blur_Main(struct PushBuffer *pb, int strength)
 
 		if ((cameraID & 1) != 0)
 		{
-			wave = -wave;
+			wave = (s32)(0u - (u32)wave);
 		}
 
-		blur = MATH_Sin(wave * 100);
+		blur = MATH_Sin(CTR_MipsMulLo(wave, 100));
 		if (blur < 0)
 		{
 			blur = -blur;
@@ -179,7 +179,7 @@ void DISPLAY_Blur_Main(struct PushBuffer *pb, int strength)
 	}
 
 	backBuffer->primMem.cursor = nextPrim;
-	backBuffer->blurCameraMask |= (u8)(1 << (cameraID & 0x1f));
+	backBuffer->blurCameraMask |= (u8)(1u << (cameraID & 0x1f));
 }
 
 

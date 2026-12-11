@@ -1,27 +1,6 @@
 
 #include <common.h>
 
-struct DecalMPEntry
-{
-	s16 timer;
-	u8 kartState;
-	u8 pad3[3];
-	s16 boolUpdatedThisFrame;
-	struct Instance *inst;
-	u8 padC[4];
-	s16 renderW;
-	s16 renderH;
-	int lodIndex;
-	struct PushBuffer pb;
-};
-
-CTR_STATIC_ASSERT(sizeof(struct DecalMPEntry) == 0x128);
-
-static inline struct DecalMPEntry *DecalMP_GetEntry(struct GameTracker *gGT, int index)
-{
-	return (struct DecalMPEntry *)(void *)&gGT->DecalMP[index];
-}
-
 static inline struct InstDrawPerPlayer *DecalMP_GetIdpp(struct Instance *inst, int cameraID)
 {
 	return (struct InstDrawPerPlayer *)((char *)INST_GETIDPP(inst) + (cameraID * sizeof(struct InstDrawPerPlayer)));
@@ -58,7 +37,7 @@ void DecalMP_01(struct GameTracker *gGT)
 				continue;
 			}
 
-			struct DecalMPEntry *entry = DecalMP_GetEntry(gGT, entryIndex++);
+			struct DecalMPEntry *entry = &gGT->DecalMP[entryIndex++];
 
 			if (driver->kartState == KS_BLASTED)
 			{
@@ -89,7 +68,7 @@ void DecalMP_02(struct GameTracker *gGT)
 {
 	for (int index = 0; index < (int)len(gGT->DecalMP); index++)
 	{
-		struct DecalMPEntry *entry = DecalMP_GetEntry(gGT, index);
+		struct DecalMPEntry *entry = &gGT->DecalMP[index];
 		if (entry->inst == NULL)
 		{
 			return;
@@ -158,7 +137,7 @@ void DecalMP_03(struct GameTracker *gGT)
 			texY += 0x40;
 		}
 
-		struct DecalMPEntry *entry = DecalMP_GetEntry(gGT, index);
+		struct DecalMPEntry *entry = &gGT->DecalMP[index];
 		if (entry->inst == NULL)
 		{
 			return;
@@ -175,24 +154,24 @@ void DecalMP_03(struct GameTracker *gGT)
 		if (entry->boolUpdatedThisFrame != 0)
 		{
 			entry->timer = 0;
-			entry->renderW = (s16)entry->pb.renderBucketScreenSize;
-			entry->renderH = (s16)(entry->pb.renderBucketScreenSize >> 16);
+			entry->renderW = entry->pb.renderBucketScreenSize.size.w;
+			entry->renderH = entry->pb.renderBucketScreenSize.size.h;
 			entry->lodIndex = idpp->lodIndex;
 
 			viewport.x = (s16)texX;
 			viewport.y = (s16)texY;
 
-			PushBuffer_SetDrawEnv_DecalMP(entry->pb.renderBucketOTRangeEnd, gGT->backBuffer, &viewport, (s16)(texX - (s16)entry->pb.renderBucketScreenPos),
-			                              (s16)(texY - (s16)(entry->pb.renderBucketScreenPos >> 16)), 0, 0, 0, 0, 1);
+			PushBuffer_SetDrawEnv_DecalMP(entry->pb.renderBucketOTRangeEnd, gGT->backBuffer, &viewport, (s16)(texX - entry->pb.renderBucketScreenPos.pos.x),
+			                              (s16)(texY - entry->pb.renderBucketScreenPos.pos.y), 0, 0, 0, 0, 1);
 		}
 
 		POLY_FT4 *poly = gGT->backBuffer->primMem.cursor;
 		poly->code = 0x2d;
 
-		s16 x = (s16)entry->pb.renderBucketScreenPos;
-		s16 y = (s16)(entry->pb.renderBucketScreenPos >> 16);
-		s16 w = (s16)entry->pb.renderBucketScreenSize;
-		s16 h = (s16)(entry->pb.renderBucketScreenSize >> 16);
+		s16 x = entry->pb.renderBucketScreenPos.pos.x;
+		s16 y = entry->pb.renderBucketScreenPos.pos.y;
+		s16 w = entry->pb.renderBucketScreenSize.size.w;
+		s16 h = entry->pb.renderBucketScreenSize.size.h;
 
 		CtrGpu_WritePackedXY(&poly->x0, (u16)x | ((u32)(u16)y << 16));
 		CtrGpu_WritePackedXY(&poly->x1, (u16)(x + w) | ((u32)(u16)y << 16));

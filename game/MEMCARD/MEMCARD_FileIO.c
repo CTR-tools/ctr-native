@@ -1,8 +1,7 @@
 #include <common.h>
 
-int MEMCARD_NewTask(int slotIdx, char *name, u8 *ptrMemcard, int memcardFileSize, int unused)
+int MEMCARD_NewTask(int slotIdx, char *name, u8 *ptrMemcard, int memcardFileSize)
 {
-	(void)unused;
 	sdata->memcardSlot = slotIdx;
 
 	MEMCARD_StringSet(sdata->s_memcardFileCurr, slotIdx, name);

@@ -78,6 +78,12 @@ static s16 BOTS_PathChangeCap(void)
 	return (s16)CTR_MipsSll(BOTS_NAV_PATH_COUNT, BOTS_PATH_CHANGE_PATH_SHIFT);
 }
 
+static s8 BOTS_GetInitialNavPath(u8 rawPath)
+{
+	// The RNG endpoint can select path 3; begin the fallback at the last owned path.
+	return rawPath < BOTS_NAV_PATH_COUNT ? (s8)rawPath : BOTS_NAV_PATH_COUNT - 1;
+}
+
 static b32 BOTS_IsAdventureBossOxide(const struct Driver *botDriver)
 {
 	return (sdata->gGT->gameMode1 & ADVENTURE_BOSS) != 0 && data.characterIDs[botDriver->driverID] == NITROS_OXIDE;
@@ -175,14 +181,18 @@ internal void BOTS_Adv_LerpDifficulty(s16 *dst, s16 factor)
 
 	for (s32 i = 0; i < BOTS_DIFFICULTY_PARAM_COUNT; i++)
 	{
-		dst[i] = lo[i] + (s16)((factor * (hi[i] - lo[i])) / BOTS_DIFFICULTY_BLEND_DENOMINATOR);
+		s16 low;
+		s16 high;
+		memcpy(&low, &lo[i], sizeof(low));
+		memcpy(&high, &hi[i], sizeof(high));
+		dst[i] = (u16)low + (factor * (high - low)) / BOTS_DIFFICULTY_BLEND_DENOMINATOR;
 	}
 }
 
 internal void BOTS_Adv_CopySpawnOrder(s32 first, s32 second)
 {
-	*(s32 *)&sdata->kartSpawnOrderArray[0] = first;
-	*(s32 *)&sdata->kartSpawnOrderArray[4] = second;
+	memcpy(&sdata->kartSpawnOrderArray[0], &first, sizeof(first));
+	memcpy(&sdata->kartSpawnOrderArray[4], &second, sizeof(second));
 	for (int i = RACE_FIELD_FULL_GRID_RACERS; i < RACE_FIELD_CONFIG_MAX_RACERS; i++)
 	{
 		sdata->kartSpawnOrderArray[i] = -1;
@@ -3094,7 +3104,7 @@ void BOTS_GotoStartingLine(struct Driver *d)
 
 struct Driver *BOTS_Driver_Init(int driverID)
 {
-	s8 initialNavPathIndex = sdata->driver_pathIndexIDs[driverID];
+	s8 initialNavPathIndex = BOTS_GetInitialNavPath(sdata->driver_pathIndexIDs[driverID]);
 	s8 navPathIndex = initialNavPathIndex;
 	while (1)
 	{
@@ -3191,7 +3201,7 @@ static bool BOTS_ConvertDriver(struct Driver *d, bool recordFinish)
 		UI_RaceEnd_GetDriverClock(d);
 	}
 
-	s8 initialNavPathIndex = sdata->driver_pathIndexIDs[d->driverID];
+	s8 initialNavPathIndex = BOTS_GetInitialNavPath(sdata->driver_pathIndexIDs[d->driverID]);
 	s8 navPathIndex = initialNavPathIndex;
 	while (1)
 	{

@@ -296,20 +296,20 @@ void PROC_CollidePointWithSelf(struct Thread *th, struct BucketSearchParams *buf
 	distY = (int)buf->pos.y - (int)inst->matrix.t[1];
 	distZ = (int)buf->pos.z - (int)inst->matrix.t[2];
 
-	if (distX * distX >= 0x10000000)
+	if (CTR_MipsMulLo(distX, distX) >= 0x10000000)
 	{
 		return;
 	}
-	if (distY * distY >= 0x10000000)
+	if (CTR_MipsMulLo(distY, distY) >= 0x10000000)
 	{
 		return;
 	}
-	if (distZ * distZ >= 0x10000000)
+	if (CTR_MipsMulLo(distZ, distZ) >= 0x10000000)
 	{
 		return;
 	}
 
-	dist = distX * distX + distY * distY + distZ * distZ;
+	dist = CTR_MipsAddLo(CTR_MipsAddLo(CTR_MipsMulLo(distX, distX), CTR_MipsMulLo(distY, distY)), CTR_MipsMulLo(distZ, distZ));
 
 	// if outside hit radius
 	if (dist >= buf->bestDistSq)
@@ -343,7 +343,7 @@ void PROC_CollidePointWithBucket(struct Thread *th, struct BucketSearchParams *b
 
 // search starts with driver thread's child
 // searches for turbo model
-struct Thread *PROC_SearchForModel(struct Thread *th, s16 modelID)
+struct Thread *PROC_SearchForModel(struct Thread *th, s32 modelID)
 {
 	while (th != 0)
 	{
@@ -368,11 +368,6 @@ struct Thread *PROC_SearchForModel(struct Thread *th, s16 modelID)
 	return th;
 }
 
-
-static s32 PROC_PerBspLeaf_MipsSquare(s32 value)
-{
-	return (s32)(u32)((s64)value * (s64)value);
-}
 
 void PROC_PerBspLeaf_CheckInstances(struct BSP *bspLeaf, struct ScratchpadStruct *sps)
 {
@@ -415,21 +410,21 @@ void PROC_PerBspLeaf_CheckInstances(struct BSP *bspLeaf, struct ScratchpadStruct
 		distY = (int)sps->Input1.pos.y - (int)bspHitbox->data.hitbox.center.y;
 		distZ = (int)sps->Input1.pos.z - (int)bspHitbox->data.hitbox.center.z;
 
-		dist = PROC_PerBspLeaf_MipsSquare(distX);
+		dist = CTR_MipsMulLo(distX, distX);
 		if (dist > 0x0fffffff)
 		{
 			continue;
 		}
 
-		distYSquared = PROC_PerBspLeaf_MipsSquare(distY);
-		dist += distYSquared;
+		distYSquared = CTR_MipsMulLo(distY, distY);
+		dist = CTR_MipsAddLo(dist, distYSquared);
 		if (distYSquared > 0x0fffffff)
 		{
 			continue;
 		}
 
-		distZSquared = PROC_PerBspLeaf_MipsSquare(distZ);
-		dist += distZSquared;
+		distZSquared = CTR_MipsMulLo(distZ, distZ);
+		dist = CTR_MipsAddLo(dist, distZSquared);
 		if (distZSquared > 0x0fffffff)
 		{
 			continue;
@@ -469,11 +464,6 @@ void PROC_StartSearch_Self(struct ScratchpadStruct *sps)
 }
 
 
-static s32 PROC_CollideHitbox_MipsSquare(s32 value)
-{
-	return (s32)(u32)((s64)value * (s64)value);
-}
-
 void PROC_CollideHitboxWithBucket(struct Thread *collThread, struct ScratchpadStruct *sps, struct Thread *ignoredThread)
 {
 	s32 distX;
@@ -505,25 +495,25 @@ void PROC_CollideHitboxWithBucket(struct Thread *collThread, struct ScratchpadSt
 
 		inst = collThread->inst;
 
-		distX = (int)sps->Input1.pos.x - inst->matrix.t[0];
-		distY = (int)sps->Input1.pos.y - inst->matrix.t[1];
-		distZ = (int)sps->Input1.pos.z - inst->matrix.t[2];
+		distX = CTR_MipsSubLo((int)sps->Input1.pos.x, inst->matrix.t[0]);
+		distY = CTR_MipsSubLo((int)sps->Input1.pos.y, inst->matrix.t[1]);
+		distZ = CTR_MipsSubLo((int)sps->Input1.pos.z, inst->matrix.t[2]);
 
-		dist = PROC_CollideHitbox_MipsSquare(distX);
+		dist = CTR_MipsMulLo(distX, distX);
 		if (dist > 0x0fffffff)
 		{
 			continue;
 		}
 
-		distYSquared = PROC_CollideHitbox_MipsSquare(distY);
-		dist += distYSquared;
+		distYSquared = CTR_MipsMulLo(distY, distY);
+		dist = CTR_MipsAddLo(dist, distYSquared);
 		if (distYSquared > 0x0fffffff)
 		{
 			continue;
 		}
 
-		distZSquared = PROC_CollideHitbox_MipsSquare(distZ);
-		dist += distZSquared;
+		distZSquared = CTR_MipsMulLo(distZ, distZ);
+		dist = CTR_MipsAddLo(dist, distZSquared);
 		if (distZSquared > 0x0fffffff)
 		{
 			continue;

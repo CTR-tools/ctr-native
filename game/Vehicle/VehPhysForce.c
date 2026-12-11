@@ -1571,11 +1571,11 @@ void VehPhysForce_ScaleParticle(const struct Driver *driver, struct Particle *pa
 		{
 			if (spatial)
 			{
-				oscillator->previousValue = (s16)VehPhysForce_ScaleValue(driver, oscillator->previousValue);
-				oscillator->scale = (u16)VehPhysForce_ScaleValue(driver, oscillator->scale);
-				oscillator->offset = (s16)VehPhysForce_ScaleValue(driver, oscillator->offset);
-				oscillator->min = (s16)VehPhysForce_ScaleValue(driver, oscillator->min);
-				oscillator->max = (s16)VehPhysForce_ScaleValue(driver, oscillator->max);
+				oscillator->config.previousValue = (s16)VehPhysForce_ScaleValue(driver, oscillator->config.previousValue);
+				oscillator->config.range.scale = (u16)VehPhysForce_ScaleValue(driver, oscillator->config.range.scale);
+				oscillator->config.range.offset = (s16)VehPhysForce_ScaleValue(driver, oscillator->config.range.offset);
+				oscillator->config.range.min = (s16)VehPhysForce_ScaleValue(driver, oscillator->config.range.min);
+				oscillator->config.range.max = (s16)VehPhysForce_ScaleValue(driver, oscillator->config.range.max);
 			}
 			oscillator = oscillator->next;
 		}

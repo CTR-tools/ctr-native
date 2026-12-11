@@ -96,5 +96,19 @@ int main(void)
 	CheckField(4, 0, 4);
 	CheckField(8, 0, 4);
 	CheckField(2, ADVENTURE_BOSS, 2);
+	CTR_TEST_SECTION("damage colors wrap each channel independently");
+	const s16 timers[] = {-100, -30, -1, 0, 1, 30, 100};
+	for (u32 i = 0; i < len(timers); i++)
+	{
+		const int timer = timers[i];
+		const int strength = (timer < 0 ? timer + 30 : 30 - timer) * 4;
+		const u8 red = timer < 0 ? strength : 255 - strength;
+		const u8 green = timer < 0 ? 255 - strength : strength;
+		const u8 blue = strength;
+		const u32 expected = timer == 0 ? 0x808080u : red | ((u32)green << 8) | ((u32)blue << 16);
+		s_drivers[0].damageColorTimer = timer;
+		CTR_TEST_CHECK_EQ((u32)UI_Rank_GetDamageColor(0), expected, "out-of-range timers cannot carry into adjacent color channels");
+		CTR_TEST_CHECK_EQ(s_drivers[0].damageColorTimer, timer + (timer < 0) - (timer > 0), "damage timers advance once toward zero");
+	}
 	return CtrTest_Summary();
 }

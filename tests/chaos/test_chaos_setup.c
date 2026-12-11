@@ -1018,7 +1018,7 @@ static void TestChaosRaceShortcut(void)
 	CTR_TEST_CHECK_EQ(s_tracker.gameMode1, ADVENTURE_MODE, "the test is an Adventure race");
 	CheckTestRaceGrid();
 	CTR_TEST_CHECK_EQ(s_tracker.podiumRewardID, NOFUNC, "a previous Adventure reward cannot select the podium overlay for the test race");
-	CTR_TEST_CHECK_EQ(sdata->advProfileIndex, 0xffff, "the test is not attached to a save slot");
+	CTR_TEST_CHECK_EQ(sdata->advProfileIndex, -1, "the test is not attached to a save slot");
 	CTR_TEST_CHECK_EQ(sdata->chaosSettings.durationSeconds, 5, "test duration is five seconds");
 	CTR_TEST_CHECK_EQ(sdata->chaosSettings.triggerIntervalSeconds, 10, "test interval is ten seconds");
 	CTR_TEST_CHECK_EQ(sdata->chaosSettings.trigger, CHAOS_TRIGGER_INTERVAL, "the test uses the interval trigger");

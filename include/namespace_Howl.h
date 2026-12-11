@@ -284,7 +284,8 @@ struct GarageFX
 	s16 volume;
 
 	// 0x4
-	int LR;
+	s16 LR;
+	u16 padding_0x6;
 
 	// 0x8
 	u32 soundIDCount;
@@ -374,7 +375,7 @@ struct SampleInstrument
 
 	// 0x4
 	// middle C at frequency 60
-	s16 basePitch;
+	u16 basePitch;
 
 	// 0x6
 	s16 spuIndex;
@@ -555,11 +556,11 @@ struct SongSet
 
 struct SampleBlockHeader
 {
-	s16 numSamples;
+	u16 numSamples;
 
-	// s16 spuIndexArr[0];
+	// u16 spuIndexArr[0];
 };
-#define SBHEADER_GETARR(x) (s16 *)((u32)x + sizeof(struct SampleBlockHeader))
+#define SBHEADER_GETARR(x) (u16 *)((u32)x + sizeof(struct SampleBlockHeader))
 
 struct SpuAddrEntry
 {
@@ -594,6 +595,8 @@ CTR_STATIC_ASSERT(sizeof(struct VoicelineItem) == 0x10);
 CTR_STATIC_ASSERT(sizeof(struct ChannelAttr) == 0x10);
 CTR_STATIC_ASSERT(sizeof(struct ChannelStats) == 0x20);
 CTR_STATIC_ASSERT(sizeof(struct GarageFX) == 0xC);
+CTR_STATIC_ASSERT(OFFSETOF(struct GarageFX, LR) == 0x4);
+CTR_STATIC_ASSERT(OFFSETOF(struct GarageFX, soundIDCount) == 0x8);
 CTR_STATIC_ASSERT(sizeof(struct SongSeq) == 0x1C);
 CTR_STATIC_ASSERT(sizeof(struct Song) == 0x7C);
 

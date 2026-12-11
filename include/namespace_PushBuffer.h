@@ -37,17 +37,22 @@ CTR_STATIC_ASSERT(offsetof(struct ScratchpadFrustum, fc) == 0x0c);
 CTR_STATIC_ASSERT(offsetof(struct ScratchpadFrustum, camPos) == 0x24);
 CTR_STATIC_ASSERT(offsetof(struct ScratchpadFrustum, camPos) + sizeof(SVec3) == 0x2a);
 
-struct PushBufferSetMatrixVPScratch
+struct PushBufferMatrixVPWork
 {
-	u8 reserved0[0x3d4];
-
 	MATRIX cameraMatrix;
 	SVec3 rot;
 	u8 reserved1[0x6];
 };
 
-CTR_STATIC_ASSERT(offsetof(struct PushBufferSetMatrixVPScratch, cameraMatrix) == 0x3d4);
-CTR_STATIC_ASSERT(offsetof(struct PushBufferSetMatrixVPScratch, rot) == 0x3f4);
+struct PushBufferSetMatrixVPScratch
+{
+	u8 reserved0[0x3d4];
+	struct PushBufferMatrixVPWork matrixVP;
+};
+
+CTR_STATIC_ASSERT(sizeof(struct PushBufferMatrixVPWork) == 0x2c);
+CTR_STATIC_ASSERT(offsetof(struct PushBufferSetMatrixVPScratch, matrixVP) + offsetof(struct PushBufferMatrixVPWork, cameraMatrix) == 0x3d4);
+CTR_STATIC_ASSERT(offsetof(struct PushBufferSetMatrixVPScratch, matrixVP) + offsetof(struct PushBufferMatrixVPWork, rot) == 0x3f4);
 CTR_STATIC_ASSERT(sizeof(struct PushBufferSetMatrixVPScratch) == CTR_SCRATCHPAD_SIZE);
 
 // Let the compiler figure it out,
@@ -67,9 +72,8 @@ struct PushBuffer
 	SVec3 rot;
 
 	// 0xc
-	// set at bottom of Camera_UpdateFrustum,
-	// used in 226-229 overlays for LEV
-	char data6[6];
+	// NOTE(aalhendi): World-space reference for LEV distance and clipping tests.
+	SVec3 frustumReferencePoint;
 
 	// 0x12
 	// 0 for black,
@@ -142,13 +146,26 @@ struct PushBuffer
 	int renderBucketOTByteOffset;
 
 	// 0x100
-	int renderBucketScreenPos;
+	// Packed by RenderBucket; consumed as signed pixel halves by DecalMP.
+	union
+	{
+		u32 packed;
+		SVec2 pos;
+	} renderBucketScreenPos;
 
 	// 0x104
-	int renderBucketScreenSize;
+	union
+	{
+		u32 packed;
+		struct
+		{
+			s16 w, h;
+		} size;
+	} renderBucketScreenSize;
 
 	// 0x108
-	int cameraID;
+	s8 cameraID;
+	u8 reserved109[3];
 
 	// 0x10c
 	int distanceToScreen_CURR;
@@ -157,6 +174,8 @@ struct PushBuffer
 };
 
 CTR_STATIC_ASSERT(sizeof(struct PushBuffer) == 0x110);
+CTR_STATIC_ASSERT(offsetof(struct PushBuffer, frustumReferencePoint) == 0x0c);
+CTR_STATIC_ASSERT(offsetof(struct PushBuffer, fadeFromBlack_currentValue) == 0x12);
 CTR_STATIC_ASSERT(offsetof(struct PushBuffer, distanceToScreen_PREV) == 0x18);
 CTR_STATIC_ASSERT(offsetof(struct PushBuffer, rect) == 0x1c);
 CTR_STATIC_ASSERT(offsetof(RECT, w) == 0x4);

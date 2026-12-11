@@ -19,9 +19,8 @@ struct sData sdata_static = {.langBufferSize = 0x3F04,
 
                              .driver_pathIndexIDs = {0, -1, -1, 2, 0, -1, -1, 2},
 
-                             // twice as many frames, half as much
-                             // step for each frame of acceleration
-                             .AI_AccelFrameCount = 0xa0,
+                             // Start-line acceleration delay per acceleration-order slot.
+                             .AI_AccelFrameCount = 0x0a,
                              .AI_AccelFrameSteps = 0x18,
 
                              .AI_VelY_WhenBlasted_0x3000 = 0x3000,
@@ -45,7 +44,7 @@ struct sData sdata_static = {.langBufferSize = 0x3F04,
                              .s_XINF = "XINF",
 
                              .s_BLADE = "BLADE",
-                             .s_TURBO = "TRUBO",
+                             .s_TURBO = "TURBO",
                              .s_SPRING = "SPRING",
                              .s_GATE = "GATE",
 
@@ -56,26 +55,8 @@ struct sData sdata_static = {.langBufferSize = 0x3F04,
 
                              .HudAndDebugFlags = 0x100,
 
-                             .unk_CTR_MatrixToRot_table =
-                                 {
-                                     0,
-                                     1,
-                                     2,
-                                     0,
-                                     0,
-                                     0,
-                                     0,
-                                     0,
-
-                                     1,
-                                     2,
-                                     0,
-                                     1,
-                                     0,
-                                     0,
-                                     0,
-                                     0,
-                                 },
+                             .matrixToRotInitialAxis = {0, 1, 2, 0},
+                             .matrixToRotNextAxis = {1, 2, 0, 1},
 
                              .trafficLightsTimer_prevFrame = 0,
 
@@ -83,7 +64,7 @@ struct sData sdata_static = {.langBufferSize = 0x3F04,
                              .pause_backup_renderFlags = 0,
                              .pause_state = 0,
 
-                             .unkPadSetActAlign = {0, 1, -1, -1, -1, -1, 1, 0},
+                             .padActuatorAlignment = {0, 1, -1, -1, -1, -1, 1, 0},
 
                              .s_ghost = "ghost",
                              .s_ghost1 = "ghost1",
@@ -403,7 +384,7 @@ struct sData sdata_static = {.langBufferSize = 0x3F04,
                              .s_intSpace = "%d ",
                              .s_str = "%s",
 
-                             .multiplayerWumpaHudData = {0x18003e0, 0x180020, 0x1000320, 0x180020},
+                             .multiplayerWumpaHudData = {{0x3e0, 0x180, 0x20, 0x18}, {0x320, 0x100, 0x20, 0x18}},
 
                              .Battle_EndOfRace =
                                  {

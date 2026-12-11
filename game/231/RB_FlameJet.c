@@ -1,6 +1,5 @@
 #include <common.h>
 
-extern struct BoundingBox fjBounds;
 
 struct FlameJetLight
 {
@@ -363,7 +362,7 @@ void RB_FlameJet_CollideDrivers(struct Thread *t)
 	{
 		return;
 	}
-	struct HitboxDesc query = {.inst = t->inst, .thread = t, .bbox = fjBounds,
+	struct HitboxDesc query = {.inst = t->inst, .thread = t, .bbox = D231.flameJetBounds,
 	    .bucket = GAME_TRACKER->threadBuckets[PLAYER].thread};
 	struct Instance *hit = LinkedCollide_Hitbox_Desc(&query);
 	if (hit == NULL)
@@ -473,12 +472,12 @@ void RB_FlameJet_LInB(struct Instance *inst)
 	fjObj->dirZ = inst->matrix.m[2][2] * 0x4b >> 5;
 	fjObj->soundIDCount = 0;
 
-	fjBounds.max.x = 0x40;
-	fjBounds.min.x = -0x40;
-	fjBounds.max.y = 0x80;
-	fjBounds.min.y = -0x40;
-	fjBounds.max.z = 0x140;
-	fjBounds.min.z = 0;
+	D231.flameJetBounds.max.x = 0x40;
+	D231.flameJetBounds.min.x = -0x40;
+	D231.flameJetBounds.max.y = 0x80;
+	D231.flameJetBounds.min.y = -0x40;
+	D231.flameJetBounds.max.z = 0x140;
+	D231.flameJetBounds.min.z = 0;
 
 	if (GAME_TRACKER->level1->ptrSpawnType1->count > 0)
 	{
@@ -489,5 +488,3 @@ void RB_FlameJet_LInB(struct Instance *inst)
 		fjObj->cooldown = CTR_ReadU16AlignedLE(delays + byteOffset);
 	}
 }
-
-struct BoundingBox fjBounds = {0};

@@ -21,5 +21,6 @@
 #include "UI_RenderFrame.c"
 #include "UI_Chaos.c"
 #include "UI_VsQuip.c"
+#include "UI_VsWait.c"
 #include "UI_RaceFlow.c"
 #include "UI_CupStandings.c"

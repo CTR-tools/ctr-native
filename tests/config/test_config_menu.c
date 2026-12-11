@@ -411,7 +411,7 @@ void MM_Characters_DrawPreview(const RECT *window, struct Model *model, bool whe
 	(void)window; (void)model; (void)wheels; (void)animation;
 }
 void RECTMENU_DrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *prims, u32 *ot,
-                         Color a, Color b, Color c, Color d, s32 blend, s32 scale)
+                         Color a, Color b, Color c, Color d, u8 blend, s16 scale)
 {
 	(void)icon; (void)x; (void)y; (void)prims; (void)ot; (void)a; (void)b; (void)c; (void)d; (void)blend; (void)scale;
 	s_characterIconDraws++;

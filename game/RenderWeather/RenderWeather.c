@@ -27,7 +27,7 @@ CTR_STATIC_ASSERT(offsetof(LINE_G2, x1) == 0x10);
 
 static u32 RenderWeather_ReadWord(const void *base, int offset)
 {
-	return *(const u32 *)(const void *)((const char *)base + offset);
+	return CTR_ReadU32LE((const u8 *)base + offset);
 }
 
 static struct TrigPair RenderWeather_TrigAngleSinCos(int angle)
@@ -126,13 +126,13 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBu
 	s32 currentParticles;
 	u32 particleCount;
 	u32 scrollXY;
-	s32 scrollZ;
+	u32 scrollZ;
 	u32 velocityXY;
-	s32 velocityZ;
+	u32 velocityZ;
 	u32 scrollXYEnd;
-	s32 scrollZEnd;
+	u32 scrollZEnd;
 	u32 scrollXYStart;
-	s32 scrollZStart;
+	u32 scrollZStart;
 	u32 cameraXY;
 	s32 cameraZ;
 	u32 prevCameraXY;
@@ -143,8 +143,8 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBu
 	s32 smoothedCameraZ;
 	u32 startXY;
 	u32 endXY;
-	s32 startZ;
-	s32 endZ;
+	u32 startZ;
+	u32 endZ;
 	u32 spanXY;
 	u32 spanZ;
 	u32 fillMode;
@@ -211,9 +211,9 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBu
 	particleCount = (u32)currentParticles;
 
 	scrollXY = rainWords[2];
-	scrollZ = (s32)rainWords[3];
+	scrollZ = rainWords[3];
 	velocityXY = rainWords[4] & RENDER_WEATHER_XY_MASK;
-	velocityZ = (s32)rainWords[5];
+	velocityZ = rainWords[5];
 
 	scrollXYEnd = (scrollXY + velocityXY) & RENDER_WEATHER_XY_MASK;
 	scrollZEnd = scrollZ + velocityZ;
@@ -224,7 +224,7 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBu
 	}
 
 	scrollXYStart = (scrollXY + ((u32)((s32)velocityXY >> 1) & RENDER_WEATHER_XY_MASK)) & RENDER_WEATHER_XY_MASK;
-	scrollZStart = scrollZ + (velocityZ >> 1);
+	scrollZStart = scrollZ + (u32)CTR_MipsSra((s32)velocityZ, 1);
 
 	cameraXY = RenderWeather_ReadWord(pb, 0x00) & RENDER_WEATHER_XY_MASK;
 	cameraZ = pb->pos.z;
@@ -237,7 +237,7 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBu
 	}
 
 	cameraDeltaXY = cameraXY - prevCameraXY;
-	cameraCorrectionXY = (u32)(((s32)cameraDeltaXY >> 20) << 17) | (u32)((((s32)(cameraDeltaXY << 16)) >> 19) & 0xffff);
+	cameraCorrectionXY = ((u32)CTR_MipsSra((s32)cameraDeltaXY, 20) << 17) | ((u32)CTR_MipsSra((s32)(cameraDeltaXY << 16), 19) & 0xffffu);
 	smoothedCameraXY = (cameraXY - cameraCorrectionXY) & RENDER_WEATHER_XY_MASK;
 	smoothedCameraZ = cameraZ - ((cameraZ - prevCameraZ) >> 3);
 
@@ -245,8 +245,8 @@ void RenderWeather(struct PushBuffer *pb, struct PrimMem *primMem, struct RainBu
 	startXY &= RENDER_WEATHER_XY_MASK;
 	endXY = ((scrollXYEnd - cameraXY) & RENDER_WEATHER_XY_MASK) + centerX;
 	endXY &= RENDER_WEATHER_XY_MASK;
-	startZ = (scrollZStart - smoothedCameraZ) + (s32)scratch->centerZ;
-	endZ = (scrollZEnd - cameraZ) + (s32)scratch->centerZ;
+	startZ = (scrollZStart - (u32)smoothedCameraZ) + scratch->centerZ;
+	endZ = (scrollZEnd - (u32)cameraZ) + scratch->centerZ;
 	spanXY = endXY - startXY;
 	spanZ = (u32)(endZ - startZ);
 

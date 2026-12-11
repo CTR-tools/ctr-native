@@ -227,15 +227,14 @@ enum CharacterUnlock
 
 enum MainRenderLevelGeometryScratchConstants
 {
+	MAIN_RENDER_LEVEL_GEOMETRY_SCRATCH_OFFSET = 0x14,
 	MAIN_RENDER_LEVEL_GEOMETRY_FULL_DYNAMIC_FADE_OFFSET = 0x140,
 };
 
-// NOTE(aalhendi): Retail seeds scratchpad 0x14..0x2c here before RenderLists/226;
-// later 226 paths can reuse part of this range for split-ground thresholds.
+// NOTE(aalhendi): These settings occupy scratchpad 0x14..0x2c, after the clip
+// cursors. Later 226 paths reuse part of the block for split-ground thresholds.
 struct MainRenderLevelGeometryScratch
 {
-	u8 reserved0[0x14];
-
 	s32 depthScale;
 	s32 bspLodDistanceThreshold;
 	s32 textureLodDepthThreshold0;
@@ -245,14 +244,14 @@ struct MainRenderLevelGeometryScratch
 	s32 fullDynamicFadeDepthStart;
 };
 
-CTR_STATIC_ASSERT(offsetof(struct MainRenderLevelGeometryScratch, depthScale) == 0x14);
-CTR_STATIC_ASSERT(offsetof(struct MainRenderLevelGeometryScratch, bspLodDistanceThreshold) == 0x18);
-CTR_STATIC_ASSERT(offsetof(struct MainRenderLevelGeometryScratch, textureLodDepthThreshold0) == 0x1c);
-CTR_STATIC_ASSERT(offsetof(struct MainRenderLevelGeometryScratch, textureLodDepthThreshold1) == 0x20);
-CTR_STATIC_ASSERT(offsetof(struct MainRenderLevelGeometryScratch, topLevelNearDepthThreshold) == 0x24);
-CTR_STATIC_ASSERT(offsetof(struct MainRenderLevelGeometryScratch, recursiveNearDepthThreshold) == 0x28);
-CTR_STATIC_ASSERT(offsetof(struct MainRenderLevelGeometryScratch, fullDynamicFadeDepthStart) == 0x2c);
-CTR_STATIC_ASSERT(sizeof(struct MainRenderLevelGeometryScratch) == 0x30);
+CTR_STATIC_ASSERT(offsetof(struct MainRenderLevelGeometryScratch, depthScale) == 0x00);
+CTR_STATIC_ASSERT(offsetof(struct MainRenderLevelGeometryScratch, bspLodDistanceThreshold) == 0x04);
+CTR_STATIC_ASSERT(offsetof(struct MainRenderLevelGeometryScratch, textureLodDepthThreshold0) == 0x08);
+CTR_STATIC_ASSERT(offsetof(struct MainRenderLevelGeometryScratch, textureLodDepthThreshold1) == 0x0c);
+CTR_STATIC_ASSERT(offsetof(struct MainRenderLevelGeometryScratch, topLevelNearDepthThreshold) == 0x10);
+CTR_STATIC_ASSERT(offsetof(struct MainRenderLevelGeometryScratch, recursiveNearDepthThreshold) == 0x14);
+CTR_STATIC_ASSERT(offsetof(struct MainRenderLevelGeometryScratch, fullDynamicFadeDepthStart) == 0x18);
+CTR_STATIC_ASSERT(sizeof(struct MainRenderLevelGeometryScratch) == 0x1c);
 
 // real ND name
 struct RngDeadCoedState
@@ -284,6 +283,24 @@ CTR_STATIC_ASSERT(OFFSETOF(struct GameTrackerConfetti, velY) == 0x8);
 
 // Race field rules use the mode definitions above; the tracker uses their capacity.
 #include <race_field.h>
+// Pixel-LOD cache entry shared by each remote driver/viewport pair.
+struct DecalMPEntry
+{
+	s16 timer;
+	u8 kartState;
+	u8 reserved3[3];
+	b16 boolUpdatedThisFrame;
+	struct Instance *inst;
+	u8 reservedC[4];
+	s16 renderW;
+	s16 renderH;
+	s32 lodIndex;
+	struct PushBuffer pb;
+};
+
+CTR_STATIC_ASSERT(sizeof(struct DecalMPEntry) == 0x128);
+CTR_STATIC_ASSERT(offsetof(struct DecalMPEntry, inst) == 0x8);
+CTR_STATIC_ASSERT(offsetof(struct DecalMPEntry, pb) == 0x18);
 
 struct GameTracker
 {
@@ -325,37 +342,8 @@ struct GameTracker
 	struct PushBuffer pushBuffer[4];
 
 	// 0x5A8
-	// see 80023784
-	// Each of these is a "pixel LOD" driver, if all drivers see each other, there's
-	// three drivers on each screen, which can all have pixelLOD if far enough away,
-	struct
-	{
-		// 0x0
-		// 0x4
-		char data[6];
-
-		// 0x6
-		s16 boolUpdatedThisFrame;
-
-		// 0x8
-		struct Instance *inst;
-
-		// 0xC
-		char data2[0x100];
-
-		// 0x10C and 0x110
-		int ptrOT1;
-		int ptrOT2;
-
-		// 0x114
-		char data3[0x14];
-
-		// 0x120
-		// InstDrawPerPlayer ID
-
-		// 0x128 - size
-
-	} DecalMP[3 * 4];
+	// Remote racers across multiplayer viewports; four-player mode fills all slots.
+	struct DecalMPEntry DecalMP[3 * 4];
 
 	// 0x1388
 	struct PushBuffer pushBuffer_UI;
@@ -791,7 +779,16 @@ struct GameTracker
 
 	// 1ecc
 	// RedOff, RedOn, GreenOff, GreenOn
-	struct Icon *trafficLightIcon[4];
+	// NOTE(aalhendi): HUD indexes color/state pairs; loading and relocation use the same slots as a flat array.
+	union
+	{
+		struct Icon *all[4];
+		struct
+		{
+			struct Icon *red[2];
+			struct Icon *green[2];
+		} color;
+	} trafficLights;
 
 	// 1edc
 	// Ends Demo Mode after watching AI drivers.

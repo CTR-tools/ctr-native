@@ -1830,7 +1830,7 @@ static void TestPersonalViewportHud(void)
 			struct Icon icon = {0};
 			icon.texLayout.u1 = 16;
 			icon.texLayout.v2 = 32;
-			s_tracker.trafficLightIcon[0] = &icon;
+			s_tracker.trafficLights.all[0] = &icon;
 			for (int player = 0; player < players; player++)
 			{
 				sdata->chaosRuntime.restart[player].active = true;
@@ -3996,8 +3996,9 @@ static void TestKartParticleScale(void)
 	               "attached effects scale their complete rotated geometry");
 	CTR_TEST_CHECK(matrix.t[0] == 100 && matrix.t[1] == 200 && matrix.t[2] == 300,
 	               "scaling an attached effect does not scale its world-space position");
-	struct ParticleOscillator color = {.scale = 400, .offset = 200, .period = 12};
-	struct ParticleOscillator size = {.next = &color, .previousValue = 100, .scale = 200, .offset = 400, .min = -100, .max = 500, .period = 16, .phase = 8};
+	struct ParticleOscillator color = {.config = {.range = {.scale = 400, .offset = 200, .period = 12}}};
+	struct ParticleOscillator size = {.next = &color, .config = {.previousValue = 100,
+	    .range = {.scale = 200, .offset = 400, .min = -100, .max = 500, .period = 16, .phase = 8}}};
 	struct Particle particle = {
 		.oscillator = &size, .framesLeftInLife = 30,
 		.flagsOscillatorAxis = PARTICLE_AXIS_FLAG_SCALE_X | PARTICLE_AXIS_FLAG_COLOR_R,
@@ -4020,9 +4021,11 @@ static void TestKartParticleScale(void)
 	               "sprite angles and angular motion keep their original values");
 	CTR_TEST_CHECK(memcmp(&particle.axis[7], &original.axis[7], 4 * sizeof(struct ParticleAxis)) == 0 && particle.framesLeftInLife == 30,
 	               "particle color, fade, icon animation and lifetime stay unchanged");
-	CTR_TEST_CHECK(size.scale == 100 && size.offset == 200 && size.previousValue == 50 && size.min == -50 && size.max == 250,
+	CTR_TEST_CHECK(size.config.range.scale == 100 && size.config.range.offset == 200 && size.config.previousValue == 50 &&
+	               size.config.range.min == -50 && size.config.range.max == 250,
 	               "size oscillator values follow the same scale as their axis");
-	CTR_TEST_CHECK(size.period == 16 && size.phase == 8 && size.next == &color && color.scale == 400 && color.offset == 200,
+	CTR_TEST_CHECK(size.config.range.period == 16 && size.config.range.phase == 8 && size.next == &color &&
+	               color.config.range.scale == 400 && color.config.range.offset == 200,
 	               "oscillator timing, links and color oscillation remain intact");
 	particle.flagsSetColor = PARTICLE_SET_COLOR_FLAG_SPECIAL_LINE;
 	VehPhysForce_ScaleParticle(&driver, &particle);
@@ -4056,7 +4059,7 @@ static void TestFreshStart(void)
 	s_tracker.trafficLightsTimer = DOT_LIGHT_TIMER_SHOW_MIN - 1;
 	for (int i = 0; i < 4; i++)
 	{
-		s_tracker.trafficLightIcon[i] = &icon;
+		s_tracker.trafficLights.all[i] = &icon;
 	}
 	for (int i = 0; i < 2; i++)
 	{
@@ -4764,6 +4767,26 @@ static void TestSenileMask(void)
 	CTR_TEST_CHECK(!Chaos_PlayWrongWayVoice(), "reset leaves no Senile Mask playback pending");
 }
 
+static void TestBattleWithoutRestartTable(void)
+{
+	CTR_TEST_SECTION("battle results update without a restart table");
+	struct TeleportWorld world;
+	SetupTeleport(&world, 2, 0);
+	s_tracker.gameMode1 = BATTLE_MODE;
+	world.level.ptr_restart_points = NULL;
+	world.level.cnt_restart_points = 0;
+	world.racers.drivers[0].lapIndex = 0;
+	world.racers.drivers[1].lapIndex = 0;
+	world.racers.drivers[0].actionsFlagSet |= ACTION_RACE_FINISHED;
+	world.racers.drivers[0].driverRank = 0;
+	world.racers.drivers[1].actionsFlagSet |= ACTION_RACE_FINISHED;
+	world.racers.drivers[1].driverRank = 1;
+	PlayLevel_UpdateLapStats();
+	CTR_TEST_CHECK_EQ(s_teleportRaceEnds, 1, "battle standings enter the shared result flow without navigation data");
+	CTR_TEST_CHECK_EQ(world.racers.drivers[1].lapIndex, 0, "battle completion does not count a racing lap");
+	Chaos_Reset();
+}
+
 int main(void)
 {
 	TestSteeringAndDriverScope();
@@ -4780,6 +4803,7 @@ int main(void)
 	TestAdventureParticipantEffects();
 	TestTeleport();
 	TestKingCrimson();
+	TestBattleWithoutRestartTable();
 	TestTeleportProgressProjection();
 	TestDefectiveTeleport();
 	TestTimeStop();

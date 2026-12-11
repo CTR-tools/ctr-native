@@ -1737,8 +1737,8 @@ static void RenderBucket_UpdatePushBufferMetadata(struct PushBuffer *pb, const s
 	width = RenderBucket_MipsSub(bounds->maxX, bounds->minX);
 	height = RenderBucket_MipsSub(bounds->maxY, bounds->minY);
 	packedWidth = (u16)width;
-	pb->renderBucketScreenPos = RenderBucket_PackXY(bounds->minX, bounds->minY);
-	pb->renderBucketScreenSize = RenderBucket_PackXY(width, height);
+	pb->renderBucketScreenPos.packed = RenderBucket_PackXY(bounds->minX, bounds->minY);
+	pb->renderBucketScreenSize.packed = RenderBucket_PackXY(width, height);
 
 	if ((bounds->minX < 0) || (bounds->minY < 0) || (RenderBucket_MipsSub(height, 0x40) > 0) || (RenderBucket_MipsSub(packedWidth, 0x60) > 0) ||
 	    (RenderBucket_MipsSub(bounds->maxX, (s16)pb->rect.w) >= 0) || (RenderBucket_MipsSub(bounds->maxY, (s16)pb->rect.h) >= 0))
@@ -2366,7 +2366,7 @@ struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame(struct
 		u8 xBits = (temporal >> 6) & 7;
 		u8 zBits = (temporal >> 3) & 7;
 		u8 yBits = temporal & 7;
-		int bx = RenderBucket_SignExtendBits(temporal >> 25, 7) << 1;
+		int bx = RenderBucket_SignExtendBits(temporal >> 25, 7) * 2;
 		int bz = RenderBucket_SignExtendBits(temporal >> 17, 8);
 		int by = RenderBucket_SignExtendBits(temporal >> 9, 8);
 
@@ -2425,14 +2425,41 @@ static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame
 		u8 xBits = (temporal >> 6) & 7;
 		u8 zBits = (temporal >> 3) & 7;
 		u8 yBits = temporal & 7;
-		int bx = RenderBucket_SignExtendBits(temporal >> 25, 7) << 1;
+		int bx = RenderBucket_SignExtendBits(temporal >> 25, 7) * 2;
 		int bz = RenderBucket_SignExtendBits(temporal >> 17, 8);
 		int by = RenderBucket_SignExtendBits(temporal >> 9, 8);
 
+		*CTR_SCRATCHPAD_PTR(u32, 0x20) = CTR_SCRATCHPAD_ADDR + ((command >> 13) & 0x7f8u);
+
 		// Current and next compressed streams use the same temporal word.
-		RenderBucket_ReadNextFrameDeltaComponent(ctx, xBits, bx, &ctx->x_alu, &ctx->x_next_alu);
+		if (ctx->nextBitIndex == 0)
+		{
+			int width = xBits + 1;
+			u32 fieldMask = (1u << width) - 1u;
+			int nextField;
+
+			// Execute clears current bytes, but retains the cold next-frame accumulators.
+			ctx->x_next_alu = RenderBucket_SignedByte(*CTR_SCRATCHPAD_PTR(u8, 0x5c));
+			ctx->y_next_alu = RenderBucket_SignedByte(*CTR_SCRATCHPAD_PTR(u8, 0x5e));
+			ctx->z_next_alu = RenderBucket_SignedByte(*CTR_SCRATCHPAD_PTR(u8, 0x5d));
+			RenderBucket_ReadDeltaComponent(ctx, xBits, bx, &ctx->x_alu);
+			nextField = RenderBucket_GetSignedBits((const u8 *)ctx->nextVertData, &ctx->nextBitIndex, width);
+			// The first field includes the old TRZ prefix; subsequent bits come from the stream.
+			nextField = RenderBucket_SignExtendBits(((u32)nextField & fieldMask) | ((u32)ctx->idpp->mvp.t[2] >> (32 - width)), width);
+			ctx->x_next_alu = RenderBucket_SignedByte(xBits == 7 ? nextField : ctx->x_next_alu + nextField + bx);
+		}
+		else
+		{
+			RenderBucket_ReadNextFrameDeltaComponent(ctx, xBits, bx, &ctx->x_alu, &ctx->x_next_alu);
+		}
+		*CTR_SCRATCHPAD_PTR(u8, 0x58) = (u8)ctx->x_alu;
+		*CTR_SCRATCHPAD_PTR(u8, 0x5c) = (u8)ctx->x_next_alu;
 		RenderBucket_ReadNextFrameDeltaComponent(ctx, zBits, bz, &ctx->y_alu, &ctx->y_next_alu);
+		*CTR_SCRATCHPAD_PTR(u8, 0x5a) = (u8)ctx->y_alu;
+		*CTR_SCRATCHPAD_PTR(u8, 0x5e) = (u8)ctx->y_next_alu;
 		RenderBucket_ReadNextFrameDeltaComponent(ctx, yBits, by, &ctx->z_alu, &ctx->z_next_alu);
+		*CTR_SCRATCHPAD_PTR(u8, 0x59) = (u8)ctx->z_alu;
+		*CTR_SCRATCHPAD_PTR(u8, 0x5d) = (u8)ctx->z_next_alu;
 
 		ctx->stack[stackIndex].x = ctx->x_alu;
 		ctx->stack[stackIndex].y = ctx->z_alu;
@@ -5209,7 +5236,7 @@ static int RenderBucket_PrepareDrawContext(struct RenderBucketDrawContext *ctx, 
 	{
 		scratch->frameOrigin.xy.x = mf->pos.x + nextFrame->pos.x;
 		scratch->frameOrigin.xy.y = mf->pos.y + nextFrame->pos.y;
-		scratch->frameOrigin.z = (s32)(mf->pos.z + nextFrame->pos.z) << 1;
+		scratch->frameOrigin.z = RenderBucket_MipsSll(mf->pos.z + nextFrame->pos.z, 1);
 	}
 	else
 	{
