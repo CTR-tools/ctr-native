@@ -24,11 +24,18 @@ static int s_testLevel;
 static int s_sessionFinishes;
 static int s_sessionReturns;
 
+static int s_rosterQueries;
+
 // No custom characters are active in setup tests.
-size_t NativeCharacterLibrary_ActiveCount(void) { return 0; }
+size_t NativeCharacterLibrary_ActiveCount(void)
+{
+	s_rosterQueries++;
+	return 0;
+}
 
 int LOAD_PredictRaceFieldSize(int gameMode1, s32 cupID, int players)
 {
+	s_rosterQueries++;
 	return RaceField_RacerCount(gameMode1, cupID, players, g_config.extendedMultiplayer);
 }
 
@@ -301,6 +308,21 @@ static void TestEffectsCommitAndPageTransitions(void)
 	Frame(BTN_CROSS, 0);
 	CTR_TEST_CHECK_EQ(s_finishes, 1, "Confirm proceeds once");
 	CTR_TEST_CHECK(s_drewBeforeExit, "Confirm draws before handing control back to the chain");
+}
+
+// Roster scans grow with the installed characters, so drawing must not repeat them.
+static void TestRosterIsCountedOnEntry(void)
+{
+	CTR_TEST_SECTION("Effects draws from the roster counted on entry");
+	EnterSetup();
+	s_rosterQueries = 0;
+	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.effectsRow;
+	Frame(BTN_CROSS, 0);
+	Frame(BTN_DOWN, 0);
+	Frame(BTN_CROSS, 0);
+	CTR_TEST_CHECK_EQ(s_rosterQueries, 0, "opening, scrolling and toggling effects never rescans the roster");
+	MM_ChaosConfig_OnEnter();
+	CTR_TEST_CHECK(s_rosterQueries > 0, "a new visit counts the roster again");
 }
 
 static void TestConfirmRequiresAnEffect(void)
@@ -627,11 +649,10 @@ static void TestCompatibleEffectRows(void)
 					const bool expected = def != NULL &&
 					    (def->scope != CHAOS_SCOPE_BOTS || bots) &&
 					    ((id != CHAOS_EFFECT_YARDRAT_TRAINING && id != CHAOS_EFFECT_DEFECTIVE_TELEPORT) || teleports);
-					CTR_TEST_CHECK(Chaos_EffectIsAvailable((ChaosEffectId)id) == expected,
-					               "availability follows event type and the prospective grid, ignoring title-menu flags");
 					if (expected)
 					{
-						CTR_TEST_CHECK_EQ(Chaos_EffectForRow(row++), id, "filtered rows retain stable catalogue order");
+						CTR_TEST_CHECK_EQ(Chaos_EffectForRow(row++), id,
+						                  "rows follow event type and the prospective grid in catalogue order, ignoring title-menu flags");
 						lastEffect = (ChaosEffectId)id;
 					}
 				}
@@ -645,14 +666,19 @@ static void TestCompatibleEffectRows(void)
 				CTR_TEST_CHECK_EQ(sdata->chaosSettings.enabledCount, CHAOS_EFFECT_COUNT - 1,
 				                  "hidden preferences remain intact while the cached count tracks the edited effect");
 
+				ChaosEffectId compatible[CHAOS_EFFECT_COUNT];
+				const int numCompatible = sdata->chaosMenu.numEffects;
+				memcpy(compatible, sdata->chaosMenu.visibleEffects, sizeof(compatible));
+
 				struct RectMenu pause = {0};
 				s_tracker.numPlyrCurrGame = players;
 				MM_ChaosConfig_OpenReadOnly(&pause);
 				sdata->chaosMenu.page = CHAOS_PAGE_EFFECTS;
 				row = 0;
-				for (int id = 0; id < CHAOS_EFFECT_COUNT; id++)
+				for (int index = 0; index < numCompatible; index++)
 				{
-					if (Chaos_EffectIsAvailable((ChaosEffectId)id) && sdata->chaosSettings.effects[id])
+					const ChaosEffectId id = compatible[index];
+					if (sdata->chaosSettings.effects[id])
 					{
 						CTR_TEST_CHECK_EQ(Chaos_EffectForRow(row++), id, "read-only rows skip both incompatible effects and the disabled preference");
 					}
@@ -1065,6 +1091,7 @@ int main(void)
 	TestIncompatibleSelectionCannotConfirm();
 	TestTriggerLayoutAndIntervalRetention();
 	TestEffectsCommitAndPageTransitions();
+	TestRosterIsCountedOnEntry();
 	TestConfirmRequiresAnEffect();
 	TestLiveValuesAndInputKinds();
 	TestResidentRestore();

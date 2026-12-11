@@ -267,6 +267,9 @@ struct ChaosMenuState
 	int numSettings;
 	int effectsRow;
 	int playersRow;
+	// The effects the Effects page lists, in order; built once on entry.
+	ChaosEffectId visibleEffects[CHAOS_EFFECT_COUNT];
+	int numEffects;
 };
 
 enum

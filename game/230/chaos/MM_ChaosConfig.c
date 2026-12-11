@@ -236,6 +236,30 @@ static void Chaos_AdjustSetting(enum ChaosSetting setting, u32 tapped, u32 held)
 	}
 }
 
+// The effects that fit the event; the read-only view keeps only the enabled ones.
+// Nothing this menu edits changes either while it is open.
+static void Chaos_BuildEffectRows(void)
+{
+	struct ChaosMenuState *state = &sdata->chaosMenu;
+	const struct GameTracker *tracker = sdata->gGT;
+	const int players = Chaos_MenuPlayerCount();
+	// An Adventure file spans every event type, not just the current hub/race.
+	const int mode = (tracker->gameMode1 & ADVENTURE_MODE) != 0
+	                     ? ADVENTURE_MODE : tracker->gameMode1 & ~MAIN_MENU;
+	const int bots = LOAD_PredictRaceFieldSize(mode, tracker->cup.cupID, players) - players;
+	const int characters = CustomCharacter_RosterCount();
+	state->numEffects = 0;
+
+	for (int id = 0; id < CHAOS_EFFECT_COUNT; id++)
+	{
+		if (ChaosEvent_EffectFits((ChaosEffectId)id, mode, players, bots, characters) &&
+		    (state->returnMenu == NULL || sdata->chaosSettings.effects[id]))
+		{
+			state->visibleEffects[state->numEffects++] = (ChaosEffectId)id;
+		}
+	}
+}
+
 static void Chaos_OnEnter(struct RectMenu *returnMenu, bool sessionSetup)
 {
 	if (returnMenu == NULL && sdata->gGT->numPlyrNextGame == 1)
@@ -255,17 +279,7 @@ static void Chaos_OnEnter(struct RectMenu *returnMenu, bool sessionSetup)
 	};
 	FullScreenMenu_SetShadedFrame(returnMenu == NULL);
 	Chaos_BuildSettingRows();
-}
-
-static bool Chaos_EffectIsAvailable(ChaosEffectId effect)
-{
-	const struct GameTracker *tracker = sdata->gGT;
-	const int players = Chaos_MenuPlayerCount();
-	// An Adventure file spans every event type, not just the current hub/race.
-	const int mode = (tracker->gameMode1 & ADVENTURE_MODE) != 0
-	                     ? ADVENTURE_MODE : tracker->gameMode1 & ~MAIN_MENU;
-	const int bots = LOAD_PredictRaceFieldSize(mode, tracker->cup.cupID, players) - players;
-	return ChaosEvent_EffectFits(effect, mode, players, bots, CustomCharacter_RosterCount());
+	Chaos_BuildEffectRows();
 }
 
 static bool Chaos_CanConfirm(void)
@@ -286,9 +300,9 @@ static bool Chaos_CanConfirm(void)
 	{
 		return false;
 	}
-	for (int id = 0; id < CHAOS_EFFECT_COUNT; id++)
+	for (int row = 0; row < sdata->chaosMenu.numEffects; row++)
 	{
-		if (sdata->chaosSettings.effects[id] && Chaos_EffectIsAvailable((ChaosEffectId)id))
+		if (sdata->chaosSettings.effects[sdata->chaosMenu.visibleEffects[row]])
 		{
 			return true;
 		}
@@ -315,34 +329,9 @@ void MM_ChaosConfig_OpenReadOnly(struct RectMenu *returnMenu)
 	sdata->ptrDesiredMenu = &sdata->chaosMenu.menu;
 }
 
-static bool Chaos_EffectRowIsVisible(ChaosEffectId effect)
-{
-	return Chaos_EffectIsAvailable(effect) &&
-	       (sdata->chaosMenu.returnMenu == NULL || sdata->chaosSettings.effects[effect]);
-}
-
-// The effects the page lists, in order. Returns how many there are.
-static int Chaos_VisibleEffects(ChaosEffectId effects[CHAOS_EFFECT_COUNT])
-{
-	int count = 0;
-
-	for (int id = 0; id < CHAOS_EFFECT_COUNT; id++)
-	{
-		if (Chaos_EffectRowIsVisible((ChaosEffectId)id))
-		{
-			effects[count++] = (ChaosEffectId)id;
-		}
-	}
-
-	return count;
-}
-
 static ChaosEffectId Chaos_EffectForRow(int row)
 {
-	ChaosEffectId effects[CHAOS_EFFECT_COUNT];
-	const int count = Chaos_VisibleEffects(effects);
-
-	return row >= 0 && row < count ? effects[row] : CHAOS_EFFECT_NONE;
+	return row >= 0 && row < sdata->chaosMenu.numEffects ? sdata->chaosMenu.visibleEffects[row] : CHAOS_EFFECT_NONE;
 }
 
 // The Players and Effects pages list one on/off entry per row; their values live in an array
@@ -427,9 +416,7 @@ static int Chaos_PageRowCount(const struct ChaosMenuState *state)
 	{
 		return state->numSettings;
 	}
-	ChaosEffectId effects[CHAOS_EFFECT_COUNT];
-
-	return Chaos_VisibleEffects(effects);
+	return state->numEffects;
 }
 
 // What Confirm does on the selected row: flip a list entry, open a page, finish the setup or

@@ -23,10 +23,11 @@ static bool Chaos_BuildCatalogue(char (*catalogue)[NATIVE_CHAOS_CATALOGUE_SIZE])
 	const bool eligibleRace = gGT != NULL && !gGT->boolDemoMode && !Chaos_UsesPersonalPools() &&
 	    ChaosGate_IsRaceEligible(gGT->gameMode1 & ~(PAUSE_ALL | LOADING),
 	                             gGT->overlayIndex_Threads, true) && Chaos_HasEnabledPlayer();
+	const int characters = CustomCharacter_RosterCount();
 	for (int i = 0; settings->armed && eligibleRace && i < CHAOS_EFFECT_COUNT; i++)
 	{
-		if (settings->effects[i] && Chaos_IsEffectReady((ChaosEffectId)i, 0) && ChaosEvent_EffectFits((ChaosEffectId)i, gGT->gameMode1, gGT->numPlyrCurrGame,
-		                                               gGT->numBotsNextGame, CustomCharacter_RosterCount()))
+		if (settings->effects[i] && Chaos_IsEffectReady((ChaosEffectId)i, 0) &&
+		    ChaosEvent_EffectFits((ChaosEffectId)i, gGT->gameMode1, gGT->numPlyrCurrGame, gGT->numBotsNextGame, characters))
 		{
 			const char *slug = ChaosEffect_Def((ChaosEffectId)i)->slug;
 			const size_t length = strlen(slug);
