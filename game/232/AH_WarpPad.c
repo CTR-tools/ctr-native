@@ -16,7 +16,7 @@ enum AdventureWarpPadID
 enum
 {
 	AH_WP_BATTLE_TRACK_ID_SPAN = 7,
-	AH_WP_REWARD_INSTANCE_COUNT = 3,
+	AH_WP_REWARD_INSTANCE_COUNT = WPIS_PRIZE_COUNT,
 	AH_WP_WISP_COUNT = 2,
 	AH_WP_WARP_LOAD_FRAMES = 61,
 	AH_WP_TROPHY_PORTAL_HOLD_FRAMES = 0x400,
@@ -42,7 +42,8 @@ enum
 	AH_WP_SPIN_PRIZE_REWARD_STEP = 0x80,
 	AH_WP_SPIN_BEAM_STEP = 0x200,
 	AH_WP_SPIN_WISP_STEP = 0x100,
-	AH_WP_SPIN_REWARD_RING_STEP = 0x4,
+	AH_WP_SPIN_REWARD_RING_STEP = 0xc,
+	AH_WP_FULL_TURN = 0x1000,
 	AH_WP_REWARD_PHASE_STEP = 0x20,
 	AH_WP_WISP_RISE_RATE = 0x20,
 	AH_WP_WISP_RISE_RATE_STEP = 0x10,
@@ -55,7 +56,6 @@ enum
 	AH_WP_OPEN_RING_ALPHA = 0x400,
 	AH_WP_OPEN_RING_HEIGHT_STEP = 0x400,
 	AH_WP_FULL_ALPHA = 0x1000,
-	AH_WP_PURPLE_TOKEN_GROUP = 4,
 	AH_WP_NAME_LEVEL_ID_OFFSET = 8,
 	AH_WP_DIGIT_MODEL_FIRST_1_TO_8 = 0x38,
 	AH_WP_DIGIT_MODEL_0 = 0x6d,
@@ -81,10 +81,11 @@ s16 *AH_WarpPad_GetSpawnPosRot(s16 *posData)
 	return NULL;
 }
 
-CTR_STATIC_ASSERT(sizeof(struct WarpPad) == 0x78);
-CTR_STATIC_ASSERT(offsetof(struct WarpPad, lightDirGem) == 0x50);
-CTR_STATIC_ASSERT(offsetof(struct WarpPad, digit10s) == 0x68);
-CTR_STATIC_ASSERT(offsetof(struct WarpPad, levelID) == 0x6c);
+CTR_STATIC_ASSERT(sizeof(struct WarpPad) == 0x7c);
+CTR_STATIC_ASSERT(sizeof(struct WarpPad) < THREAD_MEDIUM_STACK_SIZE - sizeof(struct Item));
+CTR_STATIC_ASSERT(offsetof(struct WarpPad, lightDirGem) == 0x58);
+CTR_STATIC_ASSERT(offsetof(struct WarpPad, digit10s) == 0x70);
+CTR_STATIC_ASSERT(offsetof(struct WarpPad, levelID) == 0x74);
 
 void AH_WarpPad_AllWarppadNum()
 {
@@ -130,40 +131,77 @@ void AH_WarpPad_MenuProc(struct RectMenu *menu)
 	}
 }
 
-void AH_WarpPad_SpinRewards(struct Instance *prizeInst, struct WarpPad *warppadObj, s16 index, Vec3 position)
+static void AH_WarpPad_LightItem(struct WarpPad *warppadObj, struct Instance *item)
 {
-	s32 modelID;
+	switch (item->model->id)
+	{
+	case STATIC_GEM:
+	case STATIC_KEY: Vector_SpecLightSpin3D(item, &warppadObj->spinRot_Prize, &warppadObj->lightDirGem); break;
+	case STATIC_RELIC: Vector_SpecLightSpin3D(item, &warppadObj->spinRot_Prize, &warppadObj->lightDirRelic); break;
+	case STATIC_TOKEN: Vector_SpecLightSpin3D(item, &warppadObj->spinRot_Prize, &warppadObj->lightDirToken); break;
+	default: break;
+	}
+}
+
+static s32 AH_WarpPad_PrizeScale(s32 modelID)
+{
+	switch (modelID)
+	{
+	case STATIC_TROPHY: return AH_WP_TROPHY_PRIZE_SCALE;
+	case STATIC_RELIC: return AH_WP_RELIC_PRIZE_SCALE;
+	default: return AH_WP_STANDARD_ITEM_SCALE;
+	}
+}
+
+// Colors an item and sets its light for the reward it shows; a gem takes the color of its cup.
+static void AH_WarpPad_StyleItem(struct WarpPad *warppadObj, struct Instance *item, int rewardKind, int gemColor)
+{
+	int cupColor = AdventureRules_TokenColor(rewardKind);
+
+	switch (rewardKind)
+	{
+	case ADV_REWARD_KIND_TROPHY: return;
+	case ADV_REWARD_KIND_RELIC_SAPPHIRE:
+		item->colorRGBA = INST_COLOR_SAPPHIRE_RELIC;
+		warppadObj->lightDirRelic = AH_WARP_LIGHT_RELIC[0];
+		break;
+	case ADV_REWARD_KIND_RELIC_GOLD:
+		item->colorRGBA = INST_COLOR_GOLD_RELIC;
+		warppadObj->lightDirRelic = AH_WARP_LIGHT_RELIC[0];
+		break;
+	case ADV_REWARD_KIND_RELIC_PLATINUM:
+		item->colorRGBA = INST_COLOR_PLATINUM_RELIC;
+		warppadObj->lightDirRelic = AH_WARP_LIGHT_RELIC[0];
+		break;
+	case ADV_REWARD_KIND_KEY:
+		item->colorRGBA = INST_COLOR_KEY;
+		warppadObj->lightDirGem = AH_WARP_LIGHT_GEM[0];
+		break;
+	case ADV_REWARD_KIND_GEM:
+		item->colorRGBA = INST_PackColorRGB(AH_WARP_CUPS[gemColor].color[0], AH_WARP_CUPS[gemColor].color[1], AH_WARP_CUPS[gemColor].color[2]);
+		warppadObj->lightDirGem = AH_WARP_LIGHT_GEM[gemColor];
+		break;
+	default:
+		if (cupColor < 0)
+		{
+			return;
+		}
+		item->colorRGBA = INST_PackColorRGB(AH_WARP_CUPS[cupColor].color[0], AH_WARP_CUPS[cupColor].color[1], AH_WARP_CUPS[cupColor].color[2]);
+		warppadObj->lightDirToken = AH_WARP_LIGHT_TOKEN[cupColor];
+		break;
+	}
+	item->flags |= USE_SPECULAR_LIGHT;
+}
+
+void AH_WarpPad_SpinRewards(struct Instance *prizeInst, struct WarpPad *warppadObj, s16 index, s32 count, Vec3 position)
+{
 	s32 thirds;
 	s32 trig;
 
 	ConvertRotToMatrix(&prizeInst->matrix, &warppadObj->spinRot_Prize);
+	AH_WarpPad_LightItem(warppadObj, prizeInst);
 
-	modelID = prizeInst->model->id;
-
-	if (modelID != STATIC_TROPHY) // if not trophy (no lightDir on trophy)
-	{
-		if (modelID == STATIC_GEM) // gem
-		{
-			Vector_SpecLightSpin3D(prizeInst, &warppadObj->spinRot_Prize, &warppadObj->lightDirGem);
-		}
-		else
-		{
-			if (modelID == STATIC_RELIC) // relic
-			{
-				Vector_SpecLightSpin3D(prizeInst, &warppadObj->spinRot_Prize, &warppadObj->lightDirRelic);
-			}
-			else
-			{
-				if (modelID == STATIC_TOKEN) // token
-				{
-					Vector_SpecLightSpin3D(prizeInst, &warppadObj->spinRot_Prize, &warppadObj->lightDirToken);
-				}
-			}
-		}
-	}
-
-	// initialized as AH_WP_REWARD_SPACING_ANGLE * index, but not const
-	thirds = (s16)warppadObj->thirds[index];
+	thirds = (s16)(AH_WP_REWARD_SPACING_ANGLE * index + warppadObj->bobPhase);
 
 	trig = MATH_Sin(thirds);
 	trig = ((trig * 64) >> 0xc) + AH_WP_FLOATING_OBJECT_HEIGHT;
@@ -171,12 +209,12 @@ void AH_WarpPad_SpinRewards(struct Instance *prizeInst, struct WarpPad *warppadO
 
 	// do not use original "thirds",
 	// set new value without "+="
-	thirds = AH_WP_REWARD_SPACING_ANGLE * index + warppadObj->spinRot_Rewards.y;
+	thirds = AH_WP_FULL_TURN / count * index + warppadObj->spinRot_Rewards.y;
 
 	trig = MATH_Sin(thirds);
 	prizeInst->matrix.t[0] = position.x + (trig * 0xA0 >> 0xc);
 
-	thirds = AH_WP_REWARD_SPACING_ANGLE * index + warppadObj->spinRot_Rewards.y;
+	thirds = AH_WP_FULL_TURN / count * index + warppadObj->spinRot_Rewards.y;
 	trig = MATH_Cos(thirds);
 	prizeInst->matrix.t[2] = position.z + (trig * 0xA0 >> 0xc);
 }
@@ -428,7 +466,6 @@ void AH_WarpPad_ThTick(struct Thread *t)
 	struct Instance *warppadInst;
 	struct Instance **visInstSrc;
 
-	s32 modelID;
 	s32 x, y, z, dist;
 	s32 rangeLevel;
 	u32 unsignedLevel;
@@ -442,6 +479,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 
 	s16 rewardScale;
 	s32 rewardScale2;
+	s32 prizeCount;
 
 	rewardScale = 0x100;
 	warppadObj = t->object;
@@ -486,7 +524,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 				warppadObj->slots.visuals.rings[i]->flags &= ~HIDE_MODEL;
 			}
 		}
-		for (i = 0; i < 3; i++)
+		for (i = 0; i < AH_WP_REWARD_INSTANCE_COUNT; i++)
 		{
 			if (warppadObj->slots.visuals.prizes[i] != 0)
 			{
@@ -515,7 +553,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 				warppadObj->slots.visuals.rings[i]->flags |= HIDE_MODEL;
 			}
 		}
-		for (i = 0; i < 3; i++)
+		for (i = 0; i < AH_WP_REWARD_INSTANCE_COUNT; i++)
 		{
 			if (warppadObj->slots.visuals.prizes[i] != 0)
 			{
@@ -673,17 +711,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 			closedItemInst->colorRGBA =
 			    ((u32)AH_WARP_CUPS[colorIndex].color[0] << 20) | ((u32)AH_WARP_CUPS[colorIndex].color[1] << 12) | ((u32)AH_WARP_CUPS[colorIndex].color[2] << 4);
 		}
-		modelID = warppadObj->slots.inst[WPIS_CLOSED_ITEM]->model->id;
-		if (modelID == STATIC_TROPHY)
-			return;
-		if (modelID == STATIC_KEY)
-			Vector_SpecLightSpin3D(warppadObj->slots.inst[WPIS_CLOSED_ITEM], &warppadObj->spinRot_Prize, &warppadObj->lightDirGem);
-		else if (modelID == STATIC_RELIC)
-			Vector_SpecLightSpin3D(warppadObj->slots.inst[WPIS_CLOSED_ITEM], &warppadObj->spinRot_Prize, &warppadObj->lightDirRelic);
-		else if (modelID == STATIC_TOKEN)
-			Vector_SpecLightSpin3D(warppadObj->slots.inst[WPIS_CLOSED_ITEM], &warppadObj->spinRot_Prize, &warppadObj->lightDirToken);
-		else if (modelID == STATIC_GEM)
-			Vector_SpecLightSpin3D(warppadObj->slots.inst[WPIS_CLOSED_ITEM], &warppadObj->spinRot_Prize, &warppadObj->lightDirGem);
+		AH_WarpPad_LightItem(warppadObj, warppadObj->slots.inst[WPIS_CLOSED_ITEM]);
 		return;
 	}
 
@@ -787,27 +815,23 @@ void AH_WarpPad_ThTick(struct Thread *t)
 		rewardScale = (CTR_MipsMulLo(AH_WP_REWARD_FADE_DIST_SQ - fadeDistance, 256)) / AH_WP_REWARD_FADE_DIST_SQ;
 	}
 
+	prizeCount = 0;
+	while (prizeCount < AH_WP_REWARD_INSTANCE_COUNT && warppadObj->slots.visuals.prizes[prizeCount] != 0)
+	{
+		prizeCount++;
+	}
+
 	for (i = 0; i < AH_WP_REWARD_INSTANCE_COUNT; i++)
 	{
 		warppadObj->spinRot_Prize.z = AH_WP_PRIZE_TILT_Z;
 
 		if (warppadObj->slots.visuals.prizes[i] != 0)
 		{
-			s32 prizeModel;
 			// NOTE(aalhendi): Position is a by-value vector, split between
 			// the last argument register and the stack on MIPS.
-			AH_WarpPad_SpinRewards(warppadObj->slots.visuals.prizes[i], warppadObj, i, *(const Vec3 *)warppadInst->matrix.t);
+			AH_WarpPad_SpinRewards(warppadObj->slots.visuals.prizes[i], warppadObj, i, prizeCount, *(const Vec3 *)warppadInst->matrix.t);
 
-			prizeModel = warppadObj->slots.visuals.prizes[i]->model->id;
-
-			rewardScale2 = AH_WP_STANDARD_ITEM_SCALE;
-			if (prizeModel != STATIC_TOKEN)
-			{
-				rewardScale2 = AH_WP_TROPHY_PRIZE_SCALE;
-				if (prizeModel == STATIC_RELIC)
-					rewardScale2 = AH_WP_RELIC_PRIZE_SCALE;
-			}
-			rewardScale2 = (rewardScale2 * rewardScale) >> 8;
+			rewardScale2 = (AH_WarpPad_PrizeScale(warppadObj->slots.visuals.prizes[i]->model->id) * rewardScale) >> 8;
 			warppadObj->slots.visuals.prizes[i]->scale.x = rewardScale2;
 			warppadObj->slots.visuals.prizes[i]->scale.y = rewardScale2;
 			warppadObj->slots.visuals.prizes[i]->scale.z = rewardScale2;
@@ -817,9 +841,9 @@ void AH_WarpPad_ThTick(struct Thread *t)
 				warppadObj->slots.visuals.prizes[i]->flags &= ~HIDE_MODEL;
 		}
 
-		warppadObj->thirds[i] += AH_WP_REWARD_PHASE_STEP;
-		warppadObj->spinRot_Rewards.y += AH_WP_SPIN_REWARD_RING_STEP;
 	}
+	warppadObj->bobPhase += AH_WP_REWARD_PHASE_STEP;
+	warppadObj->spinRot_Rewards.y += AH_WP_SPIN_REWARD_RING_STEP;
 
 	if (warppadObj->slots.inst[WPIS_CLOSED_1S] != 0)
 	{
@@ -892,18 +916,99 @@ void AH_WarpPad_ThDestroy(struct Thread *t)
 	}
 }
 
-static s32 AH_WarpPad_UnlockModel(int counter)
+static int AH_WarpPad_UnlockKind(const struct AdventureUnlockProgress *unlock)
 {
-	switch (counter)
+	switch (unlock->counter)
 	{
 	case ADV_COUNTER_TROPHIES:
-	case ADV_COUNTER_HUB_TROPHIES: return STATIC_TROPHY;
-	case ADV_COUNTER_RELICS: return STATIC_RELIC;
-	case ADV_COUNTER_GEMS: return STATIC_GEM;
+	case ADV_COUNTER_HUB_TROPHIES: return ADV_REWARD_KIND_TROPHY;
+	case ADV_COUNTER_RELICS: return ADV_REWARD_KIND_RELIC_SAPPHIRE;
+	case ADV_COUNTER_GEMS: return ADV_REWARD_KIND_GEM;
 	case ADV_COUNTER_TOKENS:
-	case ADV_COUNTER_TOKEN_COLOR: return STATIC_TOKEN;
-	case ADV_COUNTER_KEYS:
-	default: return STATIC_KEY;
+	case ADV_COUNTER_TOKEN_COLOR: return AdventureRules_TokenKind(unlock->color);
+	default: return ADV_REWARD_KIND_KEY;
+	}
+}
+
+static struct Instance *AH_WarpPad_BirthPrize(struct WarpPad *warppadObj, struct Thread *t, struct Instance *inst, int reward, int gemColor)
+{
+	const int model = AdventureSession_PrizeModel(reward);
+	if (model == NOFUNC)
+	{
+		return NULL;
+	}
+
+	struct Instance *prize = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[model], "prize", t);
+	prize->matrix = inst->matrix;
+	prize->matrix.t[1] += AH_WP_FLOATING_OBJECT_HEIGHT;
+	prize->scale.x = AH_WarpPad_PrizeScale(model);
+	prize->scale.y = prize->scale.x;
+	prize->scale.z = prize->scale.x;
+	AH_WarpPad_StyleItem(warppadObj, prize, reward, gemColor);
+	if (model == STATIC_TOKEN)
+	{
+		prize->flags |= DRAW_TRANSPARENT;
+	}
+	return prize;
+}
+
+static const int s_prizeEvents[] = {ADV_EVENT_TROPHY_RACE, ADV_EVENT_RELIC_RACE, ADV_EVENT_CTR_CHALLENGE, ADV_EVENT_CRYSTAL_ARENA, ADV_EVENT_GEM_CUP};
+
+// Each event the pad still offers shows the reward of each position, one relic for all its grades. While a trophy race is pending they circle the pad together.
+static void AH_WarpPad_ShowPrizes(struct WarpPad *warppadObj, struct Thread *t, struct Instance *inst)
+{
+	const struct AdventureRules *rules = AdventureSession_Rules();
+	int shown = 0;
+	b32 hosted = false;
+	b32 raceHosted = false;
+	b32 pending = false;
+	b32 trophyPending = false;
+
+	for (size_t i = 0; i < sizeof(s_prizeEvents) / sizeof(s_prizeEvents[0]); i++)
+	{
+		const int kind = s_prizeEvents[i];
+		const int event = AdventureSession_PadEvent(kind, warppadObj->levelID);
+		if (event < 0)
+		{
+			continue;
+		}
+		hosted = true;
+		raceHosted |= kind == ADV_EVENT_TROPHY_RACE || kind == ADV_EVENT_CTR_CHALLENGE;
+		if (AdventureSession_PadWon(kind, warppadObj->levelID))
+		{
+			continue;
+		}
+		pending = true;
+		trophyPending |= kind == ADV_EVENT_TROPHY_RACE;
+
+		// The grades of a relic race are one relic on the pad.
+		b32 relicShown = false;
+		for (int position = 0; position < rules->events[event].positionCount && shown < AH_WP_REWARD_INSTANCE_COUNT; position++)
+		{
+			const int reward = rules->events[event].positions[position];
+			const b32 relic = AdventureSession_PrizeModel(reward) == STATIC_RELIC;
+			if (relic && relicShown)
+			{
+				continue;
+			}
+			struct Instance *prize = AH_WarpPad_BirthPrize(warppadObj, t, inst, reward, rules->events[event].portal);
+			if (prize != NULL)
+			{
+				warppadObj->slots.visuals.prizes[shown++] = prize;
+				relicShown |= relic;
+			}
+		}
+	}
+	if (hosted && !trophyPending)
+	{
+		if (!pending)
+		{
+			t->modelIndex = AH_WP_VISUAL_COMPLETE;
+		}
+		else
+		{
+			t->modelIndex = raceHosted ? AH_WP_VISUAL_RELIC_TOKEN_OPEN : AH_WP_VISUAL_COLOR_CYCLE_OPEN;
+		}
 	}
 }
 
@@ -918,11 +1023,9 @@ void AH_WarpPad_LInB(struct Instance *inst)
 	struct WarpPad *warppadObj;
 
 
-	s32 unlockItem_modelID = 0;
+	s32 unlockItem_kind = ADV_REWARD_KIND_NONE;
 	s32 unlockItem_numNeeded = -1;
 	s32 unlockItem_numOwned = 0;
-	s32 unlockItem_color = 0;
-	s16 tokenGroupID;
 
 
 	t = inst->thread;
@@ -970,10 +1073,9 @@ void AH_WarpPad_LInB(struct Instance *inst)
 		struct AdventureUnlockProgress unlock;
 		if (AdventureSession_UnlockProgress(warppadObj->levelID, &unlock))
 		{
-			unlockItem_modelID = AH_WarpPad_UnlockModel(unlock.counter);
+			unlockItem_kind = AH_WarpPad_UnlockKind(&unlock);
 			unlockItem_numOwned = unlock.owned;
 			unlockItem_numNeeded = unlock.needed;
-			unlockItem_color = unlock.color;
 		}
 	}
 
@@ -997,7 +1099,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 		// ====== Item ========
 
 		// WPIS_CLOSED_ITEM
-		warppadObj->slots.inst[WPIS_CLOSED_ITEM] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[unlockItem_modelID], "reqObj", t);
+		warppadObj->slots.inst[WPIS_CLOSED_ITEM] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[AdventureSession_PrizeModel(unlockItem_kind)], "reqObj", t);
 
 		warppadObj->slots.inst[WPIS_CLOSED_ITEM]->matrix = inst->matrix;
 		warppadObj->slots.inst[WPIS_CLOSED_ITEM]->matrix.t[1] += AH_WP_FLOATING_OBJECT_HEIGHT;
@@ -1006,63 +1108,7 @@ void AH_WarpPad_LInB(struct Instance *inst)
 		warppadObj->slots.inst[WPIS_CLOSED_ITEM]->scale.y = AH_WP_STANDARD_ITEM_SCALE;
 		warppadObj->slots.inst[WPIS_CLOSED_ITEM]->scale.z = AH_WP_STANDARD_ITEM_SCALE;
 
-		// no specular for trophy
-		if (unlockItem_modelID != STATIC_TROPHY)
-		{
-			// relic
-			if (unlockItem_modelID == STATIC_RELIC)
-			{
-				// Relic blue color
-				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->colorRGBA = INST_COLOR_SAPPHIRE_RELIC;
-
-				warppadObj->lightDirRelic.x = (AH_WARP_LIGHT_RELIC[0]).x;
-				warppadObj->lightDirRelic.y = (AH_WARP_LIGHT_RELIC[0]).y;
-				warppadObj->lightDirRelic.z = (AH_WARP_LIGHT_RELIC[0]).z;
-				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->flags |= USE_SPECULAR_LIGHT;
-			}
-
-			// Key
-			else if (unlockItem_modelID == STATIC_KEY)
-			{
-				// Key color
-				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->colorRGBA = INST_COLOR_KEY;
-
-				// store in Gem array (intended by ND, not a bug)
-				warppadObj->lightDirGem.x = (AH_WARP_LIGHT_GEM[0]).x;
-				warppadObj->lightDirGem.y = (AH_WARP_LIGHT_GEM[0]).y;
-				warppadObj->lightDirGem.z = (AH_WARP_LIGHT_GEM[0]).z;
-				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->flags |= USE_SPECULAR_LIGHT;
-			}
-
-			// Gem
-			else if (unlockItem_modelID == STATIC_GEM)
-			{
-				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->colorRGBA =
-				    INST_PackColorRGB(AH_WARP_CUPS[0].color[0], AH_WARP_CUPS[0].color[1], AH_WARP_CUPS[0].color[2]);
-
-				// store in Gem array
-				warppadObj->lightDirGem.x = (AH_WARP_LIGHT_GEM[0]).x;
-				warppadObj->lightDirGem.y = (AH_WARP_LIGHT_GEM[0]).y;
-				warppadObj->lightDirGem.z = (AH_WARP_LIGHT_GEM[0]).z;
-				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->flags |= USE_SPECULAR_LIGHT;
-			}
-
-			// token
-			else if (unlockItem_modelID == STATIC_TOKEN)
-			{
-				tokenGroupID = unlockItem_color;
-
-				// token color
-				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->colorRGBA =
-				    INST_PackColorRGB(AH_WARP_CUPS[tokenGroupID].color[0], AH_WARP_CUPS[tokenGroupID].color[1], AH_WARP_CUPS[tokenGroupID].color[2]);
-
-				warppadObj->lightDirToken.x = (AH_WARP_LIGHT_TOKEN[tokenGroupID]).x;
-				warppadObj->lightDirToken.y = (AH_WARP_LIGHT_TOKEN[tokenGroupID]).y;
-				warppadObj->lightDirToken.z = (AH_WARP_LIGHT_TOKEN[tokenGroupID]).z;
-				warppadObj->slots.inst[WPIS_CLOSED_ITEM]->flags |= USE_SPECULAR_LIGHT;
-			}
-		}
-
+		AH_WarpPad_StyleItem(warppadObj, warppadObj->slots.inst[WPIS_CLOSED_ITEM], unlockItem_kind, 0);
 
 		// NOTE(aalhendi): Keep these slot-based stores explicit. Passing a cached
 		// MATRIX pointer to the identity helper loses retail's intervening reloads.
@@ -1208,8 +1254,8 @@ void AH_WarpPad_LInB(struct Instance *inst)
 	for (i = 0; i < AH_WP_REWARD_INSTANCE_COUNT; i++)
 	{
 		warppadObj->slots.visuals.prizes[i] = 0;
-		warppadObj->thirds[i] = AH_WP_REWARD_SPACING_ANGLE * i;
 	}
+	warppadObj->bobPhase = 0;
 
 	warppadObj->spinRot_Prize.x = 0;
 	warppadObj->spinRot_Prize.y = 0;
@@ -1226,211 +1272,5 @@ void AH_WarpPad_LInB(struct Instance *inst)
 		warppadObj->spinRot_Wisp[i].z = 0;
 	}
 
-	int cupEvent = AdventureSession_PadEvent(ADV_EVENT_GEM_CUP, warppadObj->levelID);
-	if (AH_WarpPad_Hosts(ADV_EVENT_TROPHY_RACE, warppadObj->levelID) || AH_WarpPad_Hosts(ADV_EVENT_CTR_CHALLENGE, warppadObj->levelID))
-	{
-		// if trophy not owned
-		if (AH_WarpPad_Hosts(ADV_EVENT_TROPHY_RACE, warppadObj->levelID) && !AdventureSession_PadWon(ADV_EVENT_TROPHY_RACE, warppadObj->levelID))
-		{
-			s32 tokenIndex;
-			s16 rewardModels[3] = {STATIC_TROPHY, STATIC_RELIC, STATIC_TOKEN};
-
-			for (i = 0; i < AH_WP_REWARD_INSTANCE_COUNT; i++)
-			{
-				s32 modelID = rewardModels[i];
-				if ((modelID == STATIC_RELIC && !AH_WarpPad_Hosts(ADV_EVENT_RELIC_RACE, warppadObj->levelID)) ||
-				    (modelID == STATIC_TOKEN && !AH_WarpPad_Hosts(ADV_EVENT_CTR_CHALLENGE, warppadObj->levelID)))
-				{
-					continue;
-				}
-
-				warppadObj->slots.visuals.prizes[i] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[modelID], "prize1", t);
-
-
-				warppadObj->slots.visuals.prizes[i]->matrix = inst->matrix;
-				warppadObj->slots.visuals.prizes[i]->matrix.t[0] =
-				    inst->matrix.t[0] + ((MATH_Sin(i * AH_WP_REWARD_SPACING_ANGLE) * AH_WP_PRIZE_RING_RADIUS) >> 0xc);
-				warppadObj->slots.visuals.prizes[i]->matrix.t[1] = inst->matrix.t[1] + AH_WP_FLOATING_OBJECT_HEIGHT;
-				warppadObj->slots.visuals.prizes[i]->matrix.t[2] =
-				    inst->matrix.t[2] + ((MATH_Cos(i * AH_WP_REWARD_SPACING_ANGLE) * AH_WP_PRIZE_RING_RADIUS) >> 0xc);
-
-				if (rewardModels[i] == STATIC_RELIC)
-				{
-					warppadObj->slots.visuals.prizes[i]->colorRGBA = INST_COLOR_SAPPHIRE_RELIC;
-					warppadObj->slots.visuals.prizes[i]->flags |= USE_SPECULAR_LIGHT;
-					warppadObj->slots.visuals.prizes[i]->scale.x = AH_WP_RELIC_PRIZE_SCALE;
-					warppadObj->slots.visuals.prizes[i]->scale.y = AH_WP_RELIC_PRIZE_SCALE;
-					warppadObj->slots.visuals.prizes[i]->scale.z = AH_WP_RELIC_PRIZE_SCALE;
-				}
-
-				else if (rewardModels[i] == STATIC_TOKEN)
-				{
-					{
-						const struct AdventureCup *cups = AH_WARP_CUPS;
-						tokenIndex = AdventureSession_PadTokenColor(warppadObj->levelID);
-
-						// token color
-						warppadObj->slots.visuals.prizes[i]->colorRGBA =
-						    INST_PackColorRGB(cups[tokenIndex].color[0], cups[tokenIndex].color[1], cups[tokenIndex].color[2]);
-
-						warppadObj->slots.visuals.prizes[i]->flags |= (DRAW_TRANSPARENT | USE_SPECULAR_LIGHT);
-					}
-					{
-						warppadObj->lightDirToken.x = AH_WARP_LIGHT_TOKEN[tokenIndex].x;
-						warppadObj->lightDirToken.y = AH_WARP_LIGHT_TOKEN[tokenIndex].y;
-						warppadObj->lightDirToken.z = AH_WARP_LIGHT_TOKEN[tokenIndex].z;
-					}
-
-					warppadObj->slots.visuals.prizes[i]->scale.x = AH_WP_STANDARD_ITEM_SCALE;
-					warppadObj->slots.visuals.prizes[i]->scale.y = AH_WP_STANDARD_ITEM_SCALE;
-					warppadObj->slots.visuals.prizes[i]->scale.z = AH_WP_STANDARD_ITEM_SCALE;
-				}
-
-				else
-				{
-					warppadObj->slots.visuals.prizes[i]->scale.x = AH_WP_TROPHY_PRIZE_SCALE;
-					warppadObj->slots.visuals.prizes[i]->scale.y = AH_WP_TROPHY_PRIZE_SCALE;
-					warppadObj->slots.visuals.prizes[i]->scale.z = AH_WP_TROPHY_PRIZE_SCALE;
-				}
-			}
-
-			return;
-		}
-
-		t->modelIndex = AH_WP_VISUAL_COMPLETE;
-
-		// if relic not owned
-		if (AH_WarpPad_Hosts(ADV_EVENT_RELIC_RACE, warppadObj->levelID) && !AdventureSession_PadWon(ADV_EVENT_RELIC_RACE, warppadObj->levelID))
-		{
-			// open for relic/token
-			t->modelIndex = AH_WP_VISUAL_RELIC_TOKEN_OPEN;
-
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_RELIC], "prize2", t);
-
-			// relic blue
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->colorRGBA = INST_COLOR_SAPPHIRE_RELIC;
-
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->flags |= USE_SPECULAR_LIGHT;
-
-			warppadObj->lightDirRelic.x = (AH_WARP_LIGHT_RELIC[0]).x;
-			warppadObj->lightDirRelic.y = (AH_WARP_LIGHT_RELIC[0]).y;
-			warppadObj->lightDirRelic.z = (AH_WARP_LIGHT_RELIC[0]).z;
-
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix = inst->matrix;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[0] = inst->matrix.t[0];
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[1] = inst->matrix.t[1] + AH_WP_FLOATING_OBJECT_HEIGHT;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[2] = inst->matrix.t[2];
-
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->scale.x = AH_WP_RELIC_PRIZE_SCALE;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->scale.y = AH_WP_RELIC_PRIZE_SCALE;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->scale.z = AH_WP_RELIC_PRIZE_SCALE;
-		}
-
-		// if token owned
-		if (!AH_WarpPad_Hosts(ADV_EVENT_CTR_CHALLENGE, warppadObj->levelID) || AdventureSession_PadWon(ADV_EVENT_CTR_CHALLENGE, warppadObj->levelID))
-		{
-			return;
-		}
-
-		tokenGroupID = AdventureSession_PadTokenColor(warppadObj->levelID);
-
-		// open for relic/token
-		t->modelIndex = AH_WP_VISUAL_RELIC_TOKEN_OPEN;
-
-		warppadObj->slots.inst[WPIS_OPEN_PRIZE2] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_TOKEN], "prize2", t);
-
-		// token color
-		warppadObj->slots.inst[WPIS_OPEN_PRIZE2]->colorRGBA =
-		    INST_PackColorRGB(AH_WARP_CUPS[tokenGroupID].color[0], AH_WARP_CUPS[tokenGroupID].color[1], AH_WARP_CUPS[tokenGroupID].color[2]);
-
-		warppadObj->slots.inst[WPIS_OPEN_PRIZE2]->flags |= (DRAW_TRANSPARENT | USE_SPECULAR_LIGHT);
-
-		warppadObj->lightDirToken.x = (AH_WARP_LIGHT_TOKEN[tokenGroupID]).x;
-		warppadObj->lightDirToken.y = (AH_WARP_LIGHT_TOKEN[tokenGroupID]).y;
-		warppadObj->lightDirToken.z = (AH_WARP_LIGHT_TOKEN[tokenGroupID]).z;
-
-		warppadObj->slots.inst[WPIS_OPEN_PRIZE2]->matrix = inst->matrix;
-		warppadObj->slots.inst[WPIS_OPEN_PRIZE2]->matrix.t[0] = inst->matrix.t[0];
-		warppadObj->slots.inst[WPIS_OPEN_PRIZE2]->matrix.t[1] = inst->matrix.t[1] + AH_WP_FLOATING_OBJECT_HEIGHT;
-		warppadObj->slots.inst[WPIS_OPEN_PRIZE2]->matrix.t[2] = inst->matrix.t[2];
-
-		warppadObj->slots.inst[WPIS_OPEN_PRIZE2]->scale.x = AH_WP_STANDARD_ITEM_SCALE;
-		warppadObj->slots.inst[WPIS_OPEN_PRIZE2]->scale.y = AH_WP_STANDARD_ITEM_SCALE;
-		warppadObj->slots.inst[WPIS_OPEN_PRIZE2]->scale.z = AH_WP_STANDARD_ITEM_SCALE;
-
-
-		return;
-	}
-
-	else if (AH_WarpPad_Hosts(ADV_EVENT_RELIC_RACE, warppadObj->levelID))
-	{
-		t->modelIndex = AH_WP_VISUAL_COMPLETE;
-		if (!AdventureSession_PadWon(ADV_EVENT_RELIC_RACE, warppadObj->levelID))
-		{
-			t->modelIndex = AH_WP_VISUAL_COLOR_CYCLE_OPEN;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_RELIC], "prize2", t);
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->colorRGBA = INST_COLOR_SAPPHIRE_RELIC;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->flags |= USE_SPECULAR_LIGHT;
-			warppadObj->lightDirRelic.x = AH_WARP_LIGHT_RELIC[0].x;
-			warppadObj->lightDirRelic.y = AH_WARP_LIGHT_RELIC[0].y;
-			warppadObj->lightDirRelic.z = AH_WARP_LIGHT_RELIC[0].z;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix = inst->matrix;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[0] = inst->matrix.t[0];
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[1] = inst->matrix.t[1] + AH_WP_FLOATING_OBJECT_HEIGHT;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[2] = inst->matrix.t[2];
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->scale.x = AH_WP_RELIC_PRIZE_SCALE;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->scale.y = AH_WP_RELIC_PRIZE_SCALE;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->scale.z = AH_WP_RELIC_PRIZE_SCALE;
-		}
-	}
-	else if (AH_WarpPad_Hosts(ADV_EVENT_CRYSTAL_ARENA, warppadObj->levelID))
-	{
-		tokenGroupID = AdventureSession_PadTokenColor(warppadObj->levelID);
-		t->modelIndex = AH_WP_VISUAL_COMPLETE;
-		if (!AdventureSession_PadWon(ADV_EVENT_CRYSTAL_ARENA, warppadObj->levelID))
-		{
-			t->modelIndex = AH_WP_VISUAL_COLOR_CYCLE_OPEN;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_TOKEN], "prize2", t);
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->colorRGBA =
-			    INST_PackColorRGB(AH_WARP_CUPS[tokenGroupID].color[0], AH_WARP_CUPS[tokenGroupID].color[1], AH_WARP_CUPS[tokenGroupID].color[2]);
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->flags |= USE_SPECULAR_LIGHT;
-			warppadObj->lightDirToken.x = AH_WARP_LIGHT_TOKEN[tokenGroupID].x;
-			warppadObj->lightDirToken.y = AH_WARP_LIGHT_TOKEN[tokenGroupID].y;
-			warppadObj->lightDirToken.z = AH_WARP_LIGHT_TOKEN[tokenGroupID].z;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix = inst->matrix;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[0] = inst->matrix.t[0];
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[1] = inst->matrix.t[1] + AH_WP_FLOATING_OBJECT_HEIGHT;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[2] = inst->matrix.t[2];
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->scale.x = AH_WP_STANDARD_ITEM_SCALE;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->scale.y = AH_WP_STANDARD_ITEM_SCALE;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->scale.z = AH_WP_STANDARD_ITEM_SCALE;
-		}
-	}
-	else if (cupEvent >= 0)
-	{
-		s16 gemLevel;
-
-		t->modelIndex = AH_WP_VISUAL_COMPLETE;
-		gemLevel = warppadObj->levelID;
-		if (!AdventureSession_PadWon(ADV_EVENT_GEM_CUP, gemLevel))
-		{
-			gemLevel = AdventureSession_Rules()->events[cupEvent].portal;
-			t->modelIndex = AH_WP_VISUAL_COLOR_CYCLE_OPEN;
-
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_GEM], "prize2", t);
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->colorRGBA =
-			    INST_PackColorRGB(AH_WARP_CUPS[gemLevel].color[0], AH_WARP_CUPS[gemLevel].color[1], AH_WARP_CUPS[gemLevel].color[2]);
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->flags |= USE_SPECULAR_LIGHT;
-			warppadObj->lightDirGem.x = AH_WARP_LIGHT_GEM[gemLevel].x;
-			warppadObj->lightDirGem.y = AH_WARP_LIGHT_GEM[gemLevel].y;
-			warppadObj->lightDirGem.z = AH_WARP_LIGHT_GEM[gemLevel].z;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix = inst->matrix;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[0] = inst->matrix.t[0];
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[1] = inst->matrix.t[1] + AH_WP_FLOATING_OBJECT_HEIGHT;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->matrix.t[2] = inst->matrix.t[2];
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->scale.x = AH_WP_STANDARD_ITEM_SCALE;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->scale.y = AH_WP_STANDARD_ITEM_SCALE;
-			warppadObj->slots.inst[WPIS_OPEN_PRIZE1]->scale.z = AH_WP_STANDARD_ITEM_SCALE;
-		}
-	}
+	AH_WarpPad_ShowPrizes(warppadObj, t, inst);
 }

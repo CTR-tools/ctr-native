@@ -417,7 +417,12 @@ bool AdventureSession_Grant(int event, int position)
 int AdventureSession_ShowPrize(void)
 {
 	s_podiumKind = s_prize;
-	switch (s_prize)
+	return AdventureSession_PrizeModel(s_prize);
+}
+
+int AdventureSession_PrizeModel(int rewardKind)
+{
+	switch (rewardKind)
 	{
 	case ADV_REWARD_KIND_TROPHY: return STATIC_TROPHY;
 	case ADV_REWARD_KIND_RELIC_SAPPHIRE:
@@ -425,7 +430,7 @@ int AdventureSession_ShowPrize(void)
 	case ADV_REWARD_KIND_RELIC_PLATINUM: return STATIC_RELIC;
 	case ADV_REWARD_KIND_KEY: return STATIC_KEY;
 	case ADV_REWARD_KIND_GEM: return STATIC_GEM;
-	default: return AdventureRules_TokenColor(s_prize) >= 0 ? STATIC_TOKEN : NOFUNC;
+	default: return AdventureRules_TokenColor(rewardKind) >= 0 ? STATIC_TOKEN : NOFUNC;
 	}
 }
 

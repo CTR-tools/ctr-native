@@ -127,6 +127,7 @@ int NativeFileDialog_SaveAdventureRules(void) { return 1; }
 enum NativeFolderDialogResult NativeFolderDialog_Result(void) { return s_dialogResult; }
 const char *NativeFolderDialog_Path(void) { return "rules.toml"; }
 s32 MixRNG_Scramble(void) { return 7; }
+uint32_t Platform_RandomSeed(void) { return 7; }
 bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options, uint32_t seed)
 {
 	(void)options;

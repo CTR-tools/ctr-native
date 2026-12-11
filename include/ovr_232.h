@@ -163,10 +163,11 @@ enum WarpPadInstanceSet
 	WPIS_OPEN_RING1,
 	WPIS_OPEN_RING2,
 	WPIS_OPEN_PRIZE1,
-	WPIS_OPEN_PRIZE2,
-	WPIS_OPEN_PRIZE3,
 
-	WPIS_NUM_INSTANCES
+	// A trophy, a challenge and the three grades of a relic race.
+	WPIS_PRIZE_COUNT = 5,
+
+	WPIS_NUM_INSTANCES = WPIS_OPEN_PRIZE1 + WPIS_PRIZE_COUNT
 };
 
 enum AdventureHubItemTypeID
@@ -340,8 +341,9 @@ CTR_STATIC_ASSERT(offsetof(struct AHPauseInstance, lightDir) == 0xc);
 struct WarpPad
 {
 	// 0x0
-	// NOTE(aalhendi): These views share the ten retail instance slots. Creation
-	// walks each visual group; animation and destruction use the complete array.
+	// NOTE(aalhendi): These views share the instance slots, the retail ten plus the
+	// extra prizes. Creation walks each visual group; animation and destruction use
+	// the complete array.
 	union
 	{
 		struct Instance *inst[WPIS_NUM_INSTANCES];
@@ -350,58 +352,57 @@ struct WarpPad
 			struct Instance *closed[4];
 			struct Instance *beam;
 			struct Instance *rings[2];
-			struct Instance *prizes[3];
+			struct Instance *prizes[WPIS_PRIZE_COUNT];
 		} visuals;
 	} slots;
 
-	// 0x28
+	// 0x30
 	SVec3 spinRot_Prize;
 	s16 _pad_spinRot_Prize;
 
-	// 0x30
+	// 0x38
 	SVec3Slot spinRot_Wisp[2];
 
-	// 0x40
+	// 0x48
 	SVec3 spinRot_Beam;
 	s16 _pad_spinRot_Beam;
 
-	// 0x48
+	// 0x50
 	SVec3 spinRot_Rewards;
 	s16 _pad_spinRot_Rewards;
 
-	// 0x50
+	// 0x58
 	SVec3 lightDirGem;
 	s16 _pad_lightDirGem;
 
-	// 0x58
+	// 0x60
 	SVec3 lightDirRelic;
 	s16 _pad_lightDirRelic;
 
-	// 0x60
+	// 0x68
 	SVec3 lightDirToken;
 	s16 _pad_lightDirToken;
 
-	// 0x68
+	// 0x70
 	s16 digit10s;
 
-	// 0x6a
+	// 0x72
 	s16 digit1s;
 
-	// 0x6c (1b*4)
+	// 0x74
 	s16 levelID;
 
-	// 0x6e
-	// 0/3    1/3     2/3
-	// 0x0    0x555   0xAAA
-	u16 thirds[3];
+	// 0x76
+	// Bobbing phase of the prizes, which each start a third of a turn after the last.
+	u16 bobPhase;
 
-	// 0x74
+	// 0x78
 	s16 boolEnteredWarppad;
 
-	// 0x76
+	// 0x7a
 	s16 framesWarping;
 
-	// 0x78 -- size
+	// 0x7c -- size, which the pool record caps at 0x80
 };
 
 enum AHSaveObjFlags

@@ -25,6 +25,12 @@
 
 SDL_Window *g_window = NULL;
 
+uint32_t Platform_RandomSeed(void)
+{
+	const Uint64 ticks = SDL_GetTicksNS();
+	return (uint32_t)(ticks ^ (ticks >> 32));
+}
+
 int NativeTextEdit_BeginForGame(const char *initial, size_t maxBytes)
 {
 	return NativeTextEdit_Begin(g_window, initial, maxBytes);

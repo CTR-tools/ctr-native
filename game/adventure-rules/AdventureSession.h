@@ -48,6 +48,9 @@ int AdventureSession_PadOfLevel(int level);
 // when it awards none.
 int AdventureSession_PadTokenColor(int pad);
 
+// The model that shows a reward, NOFUNC for a position that gives nothing.
+int AdventureSession_PrizeModel(int rewardKind);
+
 // The boss and crystal arena events of a hub level; -1 for another level.
 int AdventureSession_BossEvent(int hubLevel);
 int AdventureSession_ArenaEvent(int hubLevel);

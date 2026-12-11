@@ -82,7 +82,7 @@ static void AdventureRandomize_Activate(struct RectMenu *menu, u32 tapped)
 	}
 	else if (menu->rowSelected == ADV_RANDOMIZE_APPLY && AdventureRandomize_Enabled(ADV_RANDOMIZE_APPLY) && FullScreenMenu_Confirm(tapped))
 	{
-		s_randomizeNotice = AdventureRandomizer_Apply(&s_randomizeOptions, (uint32_t)MixRNG_Scramble()) ? LNG_EXPANDED_ADVENTURE_RANDOMIZED : LNG_EXPANDED_ADVENTURE_RANDOMIZE_FAILED;
+		s_randomizeNotice = AdventureRandomizer_Apply(&s_randomizeOptions, Platform_RandomSeed()) ? LNG_EXPANDED_ADVENTURE_RANDOMIZED : LNG_EXPANDED_ADVENTURE_RANDOMIZE_FAILED;
 	}
 }
 

@@ -1181,7 +1181,7 @@ s16 *AH_WarpPad_GetSpawnPosRot(s16 *posData);
 void AH_WarpPad_AllWarppadNum(void);
 void AH_WarpPad_MenuProc(struct RectMenu *menu);
 
-void AH_WarpPad_SpinRewards(struct Instance *prizeInst, struct WarpPad *warppadObj, s16 index, Vec3 position);
+void AH_WarpPad_SpinRewards(struct Instance *prizeInst, struct WarpPad *warppadObj, s16 index, s32 count, Vec3 position);
 
 void AH_WarpPad_ThTick(struct Thread *t);
 void AH_WarpPad_ThDestroy(struct Thread *t);

@@ -23,6 +23,8 @@ void Platform_PresentVRAMDisplay(void);
 void Platform_PinVRAMDisplayFrames(int frameCount);
 void Platform_PinVRAMDisplayRect4x3(int x, int y, int w, int h, int frameCount);
 int Platform_GetVBlankCount(void);
+// A seed that differs between runs; the game's own generator starts from the same state every launch.
+uint32_t Platform_RandomSeed(void);
 // Emits VBlanks without waiting, for a run that nobody watches.
 void Platform_RequestUnpacedVBlanks(void);
 void Platform_WaitUntilVBlank(int targetVBlank);
