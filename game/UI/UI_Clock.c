@@ -507,7 +507,7 @@ LAB_8004f378:
 }
 
 // countdown clock, used for Battle Mode and Crystal Challenge
-void UI_DrawLimitClock(s16 posX, s16 posY, s16 fontType)
+void UI_DrawLimitClock(s16 posX, s16 posY, s16 fontType, s16 justify)
 {
 	char *str;
 	u32 flags;
@@ -568,5 +568,5 @@ void UI_DrawLimitClock(s16 posX, s16 posY, s16 fontType)
 	}
 
 	// put the time string on the screen
-	DecalFont_DrawLine(str, (int)posX, (int)posY, (int)fontType, flags);
+	DecalFont_DrawLine(str, (int)posX, (int)posY, (int)fontType, flags | justify);
 }

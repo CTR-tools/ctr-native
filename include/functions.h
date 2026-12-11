@@ -1327,7 +1327,7 @@ void Channel_DestroySelf(struct ChannelStats *stats);
 // int UI_ConvertX_2(int x, int const_0x200);
 // int UI_ConvertY_2(int y, int const_0x200);
 // void UI_DrawNumCrystal(s16 x, s16 y, struct Driver* d);
-void UI_DrawLimitClock(s16 posX, s16 posY, s16 fontType);
+void UI_DrawLimitClock(s16 posX, s16 posY, s16 fontType, s16 justify);
 void AA_EndEvent_DisplayTime(s16 driverId, s16 timeOffsetFrames);
 void UI_DrawPosSuffix(s16 posX, s16 posY, struct Driver *d, s16 flags);
 struct UiPositionBlock UI_PositionBlockAtSuffix(s16 suffixX, s16 suffixY);

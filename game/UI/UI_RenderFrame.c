@@ -838,7 +838,7 @@ void UI_RenderFrame_Racing()
 		if ((gameMode1 & TIME_LIMIT) != 0)
 		{
 			// draw countdown clock
-			UI_DrawLimitClock(0xd7, 0x68, 2);
+			UI_DrawLimitClock(SCREEN_WIDTH / 2, 0x68, FONT_SMALL, JUSTIFY_CENTER);
 		}
 	}
 
@@ -1103,7 +1103,7 @@ void UI_RenderFrame_CrystChall(void)
 	// the Y-coordinate.
 
 	// draw countdown clock
-	UI_DrawLimitClock(0x14, 0x10, 1);
+	UI_DrawLimitClock(0x14, 0x10, FONT_BIG, 0);
 
 
 	// If game is paused

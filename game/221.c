@@ -199,7 +199,7 @@ void CC_EndEvent_DrawMenu()
 		UI_Lerp2D_Linear(&pos[0], -0x64, 0x18, 0x100, 0x18, currentFrames, CC_FLY_IN_FRAMES);
 		pos[1] += resultsYOffset;
 		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_TIME_REMAINING], pos[0], pos[1], FONT_BIG, (JUSTIFY_CENTER | ORANGE));
-		UI_DrawLimitClock(pos[0] - Widescreen_ScaleWidth(CC_ROW_HALF_WIDTH), pos[1] + 0x11, FONT_BIG);
+		UI_DrawLimitClock(pos[0] - Widescreen_ScaleWidth(CC_ROW_HALF_WIDTH), pos[1] + 0x11, FONT_BIG, 0);
 
 		// fly in from right
 		UI_Lerp2D_Linear(&pos[0], 0x264, 0x56, 0xcd, 0x56, GAME_FRAMES_SINCE_RACE_ENDED, CC_FLY_IN_FRAMES);
