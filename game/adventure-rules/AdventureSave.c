@@ -1,13 +1,9 @@
 #include "AdventureSave.h"
-#include <stdio.h>
 #include <string.h>
 
-void AdventureSave_FromProgress(struct AdventureSaveRecord *record, const char *rulesId, uint32_t rulesDigest,
-                                const struct AdventureProgress *progress)
+void AdventureSave_FromProgress(struct AdventureSaveRecord *record, const struct AdventureProgress *progress)
 {
 	memset(record, 0, sizeof(*record));
-	snprintf(record->rulesId, sizeof(record->rulesId), "%.*s", ADV_SAVE_RULES_ID_SIZE - 1, rulesId);
-	record->rulesDigest = rulesDigest;
 	memcpy(record->granted, progress->granted, sizeof(record->granted));
 	memcpy(record->doorOpened, progress->doorOpened, sizeof(record->doorOpened));
 }
@@ -38,8 +34,6 @@ void AdventureSave_Encode(const struct AdventureSaveRecord *record, uint8_t out[
 {
 	uint8_t *cursor = out;
 	*cursor++ = ADV_SAVE_VERSION;
-	memcpy(cursor, record->rulesId, ADV_SAVE_RULES_ID_SIZE);
-	cursor += ADV_SAVE_RULES_ID_SIZE;
 	for (int byte = 0; byte < 4; byte++)
 	{
 		*cursor++ = (uint8_t)(record->rulesDigest >> (8 * byte));
@@ -69,12 +63,6 @@ bool AdventureSave_Decode(struct AdventureSaveRecord *record, const uint8_t in[A
 	const uint8_t *cursor = in;
 	memset(record, 0, sizeof(*record));
 	if (*cursor++ != ADV_SAVE_VERSION)
-	{
-		return false;
-	}
-	memcpy(record->rulesId, cursor, ADV_SAVE_RULES_ID_SIZE);
-	cursor += ADV_SAVE_RULES_ID_SIZE;
-	if (record->rulesId[ADV_SAVE_RULES_ID_SIZE - 1] != '\0')
 	{
 		return false;
 	}

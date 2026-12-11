@@ -12,6 +12,8 @@ enum NativeMemcardResult
 enum NativeMemcardResult NativeMemcard_SetRoot(const char *root_path);
 const char *NativeMemcard_GetRoot(void);
 void NativeMemcard_ClearRoot(void);
+// The host path of a card file, under the current root.
+int NativeMemcard_BuildPathFromDeviceName(char *dst, int dst_size, const char *save_name, int ensureSlotRoot);
 enum NativeMemcardResult NativeMemcard_CloneRoot(const char *src_root, const char *dst_root);
 enum NativeMemcardResult NativeMemcard_CloneCurrentRoot(const char *dst_root);
 enum NativeMemcardResult NativeMemcard_RemoveRoot(const char *root_path);

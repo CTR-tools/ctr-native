@@ -90,7 +90,8 @@ internal int NativeMemcard_CopyString(char *dst, int dst_size, const char *src)
 
 internal int NativeMemcard_IsCtrSaveName(const char *name)
 {
-	return (strcmp(name, "BASCUS-94426-SLOTS") == 0) || (strncmp(name, "BASCUS-94426G", 13) == 0);
+	return (strcmp(name, "BASCUS-94426-SLOTS") == 0) || (strncmp(name, "BASCUS-94426G", 13) == 0) ||
+	       (strncmp(name, "BASCUS-94426-ADVENTURE", 22) == 0);
 }
 
 internal int NativeMemcard_JoinPath(char *dst, int dst_size, const char *left, const char *right)
@@ -207,7 +208,7 @@ internal int NativeMemcard_EnsureSlotRoot(const char *root, int slot)
 	return NativeMemcard_MakeDir(slotRoot);
 }
 
-internal int NativeMemcard_BuildPathFromDeviceName(char *dst, int dst_size, const char *save_name, int ensureSlotRoot)
+int NativeMemcard_BuildPathFromDeviceName(char *dst, int dst_size, const char *save_name, int ensureSlotRoot)
 {
 	struct NativeMemcardDeviceName device = NativeMemcard_ParseDeviceName(save_name);
 	const char *root = NativeMemcard_GetRoot();

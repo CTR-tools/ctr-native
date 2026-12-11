@@ -5,7 +5,6 @@
 #include "AdventureValidation.h"
 
 #include <ovr_232.h>
-#include <stdio.h>
 #include <string.h>
 
 // Retail: rules built once from the game's own tables, progress read from the slot's reward bits.
@@ -63,11 +62,9 @@ static struct
 	bool active;
 	struct AdventureRules rules;
 	struct AdventureProgress progress;
-	char rulesId[ADV_SAVE_RULES_ID_SIZE];
-	uint32_t rulesDigest;
 } s_custom;
 
-static bool AdventureSession_IsCustom(void)
+bool AdventureSession_IsCustom(void)
 {
 	return s_custom.active;
 }
@@ -82,29 +79,22 @@ const struct AdventureProgress *AdventureSession_Progress(void)
 	return s_custom.active ? &s_custom.progress : AdventureSession_RetailProgress();
 }
 
-void AdventureSession_BeginCustom(const struct AdventureRules *rules, const char *rulesId, uint32_t rulesDigest)
+void AdventureSession_BeginCustom(const struct AdventureRules *rules)
 {
 	memset(&s_custom, 0, sizeof(s_custom));
 	s_custom.rules = *rules;
-	snprintf(s_custom.rulesId, sizeof(s_custom.rulesId), "%.*s", ADV_SAVE_RULES_ID_SIZE - 1, rulesId);
-	s_custom.rulesDigest = rulesDigest;
 	s_custom.active = true;
 }
 
 void AdventureSession_ResumeCustom(const struct AdventureRules *rules, const struct AdventureSaveRecord *record)
 {
-	AdventureSession_BeginCustom(rules, record->rulesId, record->rulesDigest);
+	AdventureSession_BeginCustom(rules);
 	AdventureSave_ToProgress(record, rules, &s_custom.progress);
 }
 
-bool AdventureSession_ExportCustom(struct AdventureSaveRecord *record)
+void AdventureSession_ExportCustom(struct AdventureSaveRecord *record)
 {
-	if (!s_custom.active)
-	{
-		return false;
-	}
-	AdventureSave_FromProgress(record, s_custom.rulesId, s_custom.rulesDigest, &s_custom.progress);
-	return true;
+	AdventureSave_FromProgress(record, &s_custom.progress);
 }
 
 void AdventureSession_EndCustom(void)

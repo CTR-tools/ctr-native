@@ -1,5 +1,6 @@
 #include "AdventureSlots.h"
 
+#include <platform/adventure-rules/native_adventure_rules_storage.h>
 #include <string.h>
 
 // The card's copy of each profile slot: what a custom adventure keeps outside the retail
@@ -24,33 +25,56 @@ void AdventureSlots_Clear(int slot)
 {
 	if (AdventureSession_ValidSlot(slot))
 	{
+		NativeAdventureRulesStorage_Delete(slot);
 		memset(&s_slots[slot], 0, sizeof(s_slots[slot]));
 	}
 }
 
-void AdventureSlots_Save(int slot)
+bool AdventureSlots_Save(int slot)
 {
-	if (AdventureSession_ValidSlot(slot))
+	if (!AdventureSession_ValidSlot(slot))
 	{
-		s_slots[slot].custom = AdventureSession_ExportCustom(&s_slots[slot].record);
-		if (!s_slots[slot].custom)
-		{
-			memset(&s_slots[slot].record, 0, sizeof(s_slots[slot].record));
-		}
+		return false;
 	}
+	// A retail adventure lives wholly in the card's profile. Clearing drops what a custom
+	// adventure previously saved here may have left.
+	if (!AdventureSession_IsCustom())
+	{
+		AdventureSlots_Clear(slot);
+		return true;
+	}
+	struct AdventureSaveRecord record;
+	AdventureSession_ExportCustom(&record);
+	if (NativeAdventureRulesStorage_Save(slot, AdventureSession_Rules(), &record.rulesDigest) != NATIVE_ADVENTURE_RULES_OK)
+	{
+		return false;
+	}
+	AdventureSlots_SetRecord(slot, &record);
+	return true;
 }
 
-bool AdventureSlots_Load(int slot)
+enum AdventureSlotLoad AdventureSlots_Load(int slot)
 {
-	if (!AdventureSession_ValidSlot(slot) || !s_slots[slot].custom)
+	if (!AdventureSession_ValidSlot(slot))
+	{
+		return ADV_SLOT_RULES_UNUSABLE;
+	}
+	if (!s_slots[slot].custom)
 	{
 		AdventureSession_EndCustom();
-		return AdventureSession_ValidSlot(slot);
+		return ADV_SLOT_LOADED;
 	}
-	// The rules of a custom slot come from the file its record names; until that
-	// file can be read, the slot cannot be played as anything else.
-	AdventureSession_EndCustom();
-	return false;
+	const struct AdventureSaveRecord *record = &s_slots[slot].record;
+	struct AdventureRules rules;
+	switch (NativeAdventureRulesStorage_Load(slot, record->rulesDigest, &rules))
+	{
+	case NATIVE_ADVENTURE_RULES_OK: AdventureSession_ResumeCustom(&rules, record); return ADV_SLOT_LOADED;
+	case NATIVE_ADVENTURE_RULES_NOT_FOUND: return ADV_SLOT_RULES_MISSING;
+	case NATIVE_ADVENTURE_RULES_CHANGED: return ADV_SLOT_RULES_CHANGED;
+	case NATIVE_ADVENTURE_RULES_INVALID:
+	case NATIVE_ADVENTURE_RULES_IO_ERROR: break;
+	}
+	return ADV_SLOT_RULES_UNUSABLE;
 }
 
 bool AdventureSlots_Record(int slot, struct AdventureSaveRecord *record)

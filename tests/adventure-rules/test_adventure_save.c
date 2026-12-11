@@ -23,12 +23,13 @@ int main(void)
 
 	CTR_TEST_SECTION("Round trip");
 	struct AdventureSaveRecord record;
-	AdventureSave_FromProgress(&record, "0123456789abcdef0123456789abcdef", 0xA1B2C3D4u, &progress);
+	AdventureSave_FromProgress(&record, &progress);
+	record.rulesDigest = 0xA1B2C3D4u;
 	uint8_t bytes[ADV_SAVE_ENCODED_SIZE];
 	AdventureSave_Encode(&record, bytes);
 	struct AdventureSaveRecord decoded;
 	CTR_TEST_CHECK(AdventureSave_Decode(&decoded, bytes), "an encoded record decodes");
-	CTR_TEST_CHECK(strcmp(decoded.rulesId, record.rulesId) == 0 && decoded.rulesDigest == 0xA1B2C3D4u, "the rules reference survives");
+	CTR_TEST_CHECK(decoded.rulesDigest == 0xA1B2C3D4u, "the rules fingerprint survives");
 	CTR_TEST_CHECK(memcmp(decoded.granted, record.granted, sizeof(record.granted)) == 0 &&
 	                   memcmp(decoded.doorOpened, record.doorOpened, sizeof(record.doorOpened)) == 0,
 	               "collected rewards and doors survive");
@@ -49,9 +50,6 @@ int main(void)
 	memcpy(damaged, bytes, sizeof(damaged));
 	damaged[0] = ADV_SAVE_VERSION + 1;
 	CTR_TEST_CHECK(!AdventureSave_Decode(&decoded, damaged), "another version is refused");
-	memcpy(damaged, bytes, sizeof(damaged));
-	damaged[ADV_SAVE_RULES_ID_SIZE] = 'x';
-	CTR_TEST_CHECK(!AdventureSave_Decode(&decoded, damaged), "an id without terminator is refused");
 	memcpy(damaged, bytes, sizeof(damaged));
 	damaged[ADV_SAVE_ENCODED_SIZE - 1] = 2;
 	CTR_TEST_CHECK(!AdventureSave_Decode(&decoded, damaged), "a flag that is not 0 or 1 is refused");

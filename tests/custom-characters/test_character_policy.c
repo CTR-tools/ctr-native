@@ -123,6 +123,24 @@ void MEMCARD_StringSet(char *dst, int slot, char *src) { snprintf(dst, 64, "bu%d
 #include <game/adventure-rules/AdventureSave.c>
 #include <game/adventure-rules/AdventureSession.c>
 #include <game/adventure-rules/AdventureSlots.c>
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Load(int slot, uint32_t digest, struct AdventureRules *rules)
+{
+	(void)slot;
+	(void)digest;
+	(void)rules;
+	return NATIVE_ADVENTURE_RULES_NOT_FOUND;
+}
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Save(int slot, const struct AdventureRules *rules, uint32_t *digest)
+{
+	(void)slot;
+	(void)rules;
+	(void)digest;
+	return NATIVE_ADVENTURE_RULES_IO_ERROR;
+}
+void NativeAdventureRulesStorage_Delete(int slot)
+{
+	(void)slot;
+}
 #include <platform/native_memcard_adapter.c>
 
 static void ResetSelection(void)
@@ -524,7 +542,6 @@ static void TestRecordCardStorage(void)
 		memset(profile, 0, MEMCARD_FILE_DATA_SIZE);
 		struct AdventureSaveRecord record = {0};
 		struct AdventureSaveRecord loaded = {0};
-		strcpy(record.rulesId, "0123456789abcdef0123456789abcdef");
 		record.rulesDigest = 0xCAFEF00Du;
 		record.granted[3][1] = true;
 		record.doorOpened[2] = true;
@@ -533,9 +550,8 @@ static void TestRecordCardStorage(void)
 		MEMCARD_Save(0, "SLOTS", NULL, profile, MEMCARD_FILE_DATA_SIZE, 0);
 		AdventureSlots_ResetCard();
 		CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", profile, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
-		                   AdventureSlots_Record(2, &loaded) && loaded.rulesDigest == 0xCAFEF00Du && loaded.granted[3][1] && loaded.doorOpened[2] &&
-		                   strcmp(loaded.rulesId, record.rulesId) == 0,
-		               "a custom slot comes back from the card with its rules reference and progress");
+		                   AdventureSlots_Record(2, &loaded) && loaded.rulesDigest == 0xCAFEF00Du && loaded.granted[3][1] && loaded.doorOpened[2],
+		               "a custom slot comes back from the card with its rules fingerprint and progress");
 		CTR_TEST_CHECK(!AdventureSlots_Record(0, &loaded) && !AdventureSlots_Record(3, &loaded), "the other slots stay retail");
 
 		s_card[0x100 + MEMCARD_FILE_DATA_SIZE + sizeof(struct NativeMemcardCharacterTrailer) + 9] ^= 1;

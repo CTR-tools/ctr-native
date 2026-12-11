@@ -13,6 +13,15 @@ static b32 SelectProfile_CardSlotIsChaos(int slot);
 static enum DifficultyLevel SelectProfile_AdvDifficultyToShow(const struct AdvProgress *adv, int slot);
 static int SelectProfile_EngineToShow(const struct AdvProgress *adv, int slot, int player, int defaultEngine);
 
+// The last slot whose adventure could not be loaded or saved; the message shows while it
+// stays selected.
+static struct
+{
+	bool active;
+	int slot;
+	int message;
+} s_adventureFailure;
+
 static const char *SelectProfile_DifficultyLabel(enum DifficultyLevel difficulty)
 {
 	switch (difficulty)
@@ -332,6 +341,7 @@ void SelectProfile_Init(s16 flags)
 	int i;
 
 	obj = (struct SelectProfileLoadSaveObj *)sdata->ptrLoadSaveObj;
+	s_adventureFailure.active = false;
 
 	if (obj == NULL)
 	{
@@ -951,11 +961,39 @@ static enum DifficultyLevel SelectProfile_AdvDifficultyToShow(const struct AdvPr
 	return AdvDifficultySave_Decode(SelectProfile_MemcardData()->extension.difficulty[slot]);
 }
 
-static void SelectProfile_LoadAdvProfile(int slot)
+static void SelectProfile_SetAdventureFailure(int slot, int message)
+{
+	s_adventureFailure.active = true;
+	s_adventureFailure.slot = slot;
+	s_adventureFailure.message = message;
+}
+
+static void SelectProfile_DrawAdventureFailure(int selectedSlot)
+{
+	if (s_adventureFailure.active && s_adventureFailure.slot == selectedSlot)
+	{
+		DecalFont_DrawLine((char *)LANG_GetString(s_adventureFailure.message), 0x100, 0xc3, FONT_SMALL, JUSTIFY_CENTER | RED);
+	}
+}
+
+// False, with the game's state untouched, when the slot's adventure cannot be played.
+static b32 SelectProfile_LoadAdvProfile(int slot)
 {
 	struct GameTracker *gGT = sdata->gGT;
 	struct MemcardProfile *memcard = SelectProfile_MemcardProfile();
 
+	static const int failures[] = {
+	    [ADV_SLOT_RULES_MISSING] = LNG_EXPANDED_ADVENTURE_RULES_MISSING,
+	    [ADV_SLOT_RULES_CHANGED] = LNG_EXPANDED_ADVENTURE_RULES_CHANGED,
+	    [ADV_SLOT_RULES_UNUSABLE] = LNG_EXPANDED_ADVENTURE_RULES_UNUSABLE,
+	};
+	s_adventureFailure.active = false;
+	enum AdventureSlotLoad result = AdventureSlots_Load(slot);
+	if (result != ADV_SLOT_LOADED)
+	{
+		SelectProfile_SetAdventureFailure(slot, failures[result]);
+		return false;
+	}
 	GAMEPROG_SyncGameAndCard(&memcard->gameSave.progress, &sdata->gameSave.progress);
 	sdata->advProgress = memcard->advProgress[slot];
 	SelectProfile_LoadAdvMultiplayer(slot);
@@ -964,26 +1002,35 @@ static void SelectProfile_LoadAdvProfile(int slot)
 	data.characterIDs[0] = sdata->advProgress.characterID;
 	SelectProfile_ApplyAdvMultiplayerCharacter();
 	CustomCharacter_LoadAdventure(slot);
-	AdventureSlots_Load(slot);
 	memmove(gGT->prevNameEntered, sdata->advProgress.name, sizeof(gGT->prevNameEntered));
+	return true;
 }
 
-static void SelectProfile_SaveAdvProfile(int slot)
+// False, with nothing written, when the adventure's rules file cannot be written.
+static b32 SelectProfile_SaveAdvProfile(int slot)
 {
 	struct MemcardProfile *memcard = SelectProfile_MemcardProfile();
+
+	s_adventureFailure.active = false;
+	if (!AdventureSlots_Save(slot))
+	{
+		SelectProfile_SetAdventureFailure(slot, LNG_EXPANDED_ADVENTURE_RULES_NOT_SAVED);
+		OtherFX_Play(5, 1);
+		return false;
+	}
 
 	sdata->unk_8008d73C_relatedToRowHighlighted = slot;
 	SelectProfile_CopyGameProgressToCard();
 	memcard->advProgress[slot] = sdata->advProgress;
 	SelectProfile_SaveAdvMultiplayer(slot);
 	CustomCharacter_SaveAdventure(slot);
-	AdventureSlots_Save(slot);
 	SelectProfile_SaveChaosSettings(slot);
 	SelectProfile_MemcardData()->extension.difficulty[slot] = AdvDifficultySave_Encode(sdata->advDifficulty);
 	MEMCARD_SetIcon(0);
 	RefreshCard_StartMemcardAction(3);
 	sdata->unk_memcardRelated_8008d928 = 1;
 	*SelectProfile_AllProfiles_ActionActive() = 1;
+	return true;
 }
 
 static void SelectProfile_StartGhostSave(struct RectMenu *menu)
@@ -1380,9 +1427,8 @@ static int SelectProfile_HandleSelection(struct RectMenu *menu, int rowCount)
 			*SelectProfile_AllProfiles_ActionActive() = 1;
 			*SelectProfile_AllProfiles_ExitToPrevious() = 1;
 		}
-		else if (SelectProfile_AdvProfileOccupied(menu->rowSelected))
+		else if (SelectProfile_AdvProfileOccupied(menu->rowSelected) && SelectProfile_LoadAdvProfile(menu->rowSelected))
 		{
-			SelectProfile_LoadAdvProfile(menu->rowSelected);
 			sdata->unk_8008d73C_relatedToRowHighlighted = menu->rowSelected;
 			*SelectProfile_AllProfiles_ActionActive() = 1;
 			*SelectProfile_AllProfiles_ActionDone() = 1;
@@ -1564,6 +1610,7 @@ static void SelectProfile_DrawAll(struct RectMenu *menu, int rowCount, int saved
 			if (*SelectProfile_AllProfiles_OverwritePrompt() == 0)
 			{
 				SelectProfile_DrawAdvRows(menu, color);
+				SelectProfile_DrawAdventureFailure(menu->rowSelected);
 			}
 			else
 			{
@@ -1847,7 +1894,7 @@ draw_and_finish:
 		}
 		else
 		{
-			SelectProfile_SaveAdvProfile(menu->rowSelected);
+			doSave = SelectProfile_SaveAdvProfile(menu->rowSelected);
 		}
 
 		*SelectProfile_AllProfiles_TimerSaveComplete() = 0x3c;

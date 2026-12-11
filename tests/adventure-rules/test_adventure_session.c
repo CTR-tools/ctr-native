@@ -15,6 +15,38 @@ struct OverlayDATA_232 D232;
 #include <game/adventure-rules/AdventureSession.c>
 #include <game/adventure-rules/AdventureSlots.c>
 
+// Stands in for the rules files: one result, and the rules to hand out when it is OK.
+static enum NativeAdventureRulesStorageResult s_storageResult;
+static struct AdventureRules s_storedRules;
+// Which slots have a rules file.
+static bool s_files[MEMCARD_ADV_PROFILE_COUNT];
+static bool s_writeFails;
+
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Save(int slot, const struct AdventureRules *rules, uint32_t *digest)
+{
+	(void)rules;
+	if (s_writeFails)
+	{
+		return NATIVE_ADVENTURE_RULES_IO_ERROR;
+	}
+	s_files[slot] = true;
+	*digest = 77;
+	return NATIVE_ADVENTURE_RULES_OK;
+}
+
+void NativeAdventureRulesStorage_Delete(int slot)
+{
+	s_files[slot] = false;
+}
+
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Load(int slot, uint32_t digest, struct AdventureRules *rules)
+{
+	(void)slot;
+	(void)digest;
+	*rules = s_storedRules;
+	return s_storageResult;
+}
+
 static bool BossGarageOpen(int hubLevel)
 {
 	return AdventureSession_RequirementMet(ADV_EVENT_BOSS, hubLevel - GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL);
@@ -146,7 +178,7 @@ int main(void)
 	AdventureRules_InitRetail(&custom, &retail.source);
 	int customRelic = AdventureRules_FindEventByPad(&custom, ADV_EVENT_RELIC_RACE, TIGER_TEMPLE);
 	AdventureRules_RemoveEvent(&custom, customRelic);
-	AdventureSession_BeginCustom(&custom, "0123456789abcdef0123456789abcdef", 77);
+	AdventureSession_BeginCustom(&custom);
 	int trophy = AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE);
 	CTR_TEST_CHECK(AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE) == -1, "the session reads the custom rules");
 	CTR_TEST_CHECK(AdventureSession_Grant(trophy, 0) && AdventureSession_Won(trophy), "a custom grant is recorded");
@@ -160,10 +192,11 @@ int main(void)
 	                  "the custom percent counts the active positions");
 
 	struct AdventureSaveRecord saved;
-	CTR_TEST_CHECK(AdventureSession_ExportCustom(&saved), "an active custom adventure exports its record");
+	CTR_TEST_CHECK(AdventureSession_IsCustom(), "a custom adventure is active");
+	AdventureSession_ExportCustom(&saved);
 	AdventureSession_EndCustom();
 	CTR_TEST_CHECK(!AdventureSession_Won(AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE)), "ending it returns to the retail progress");
-	CTR_TEST_CHECK(!AdventureSession_ExportCustom(&saved), "the retail adventure has no custom record");
+	CTR_TEST_CHECK(!AdventureSession_IsCustom(), "ending it leaves the retail adventure");
 	CTR_TEST_CHECK(AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE) >= 0, "and the retail rules");
 
 	AdventureSession_ResumeCustom(&custom, &saved);
@@ -175,16 +208,36 @@ int main(void)
 	struct AdventureSaveRecord slotRecord;
 	AdventureSlots_Save(1);
 	CTR_TEST_CHECK(!AdventureSlots_Record(1, &slotRecord), "saving a retail adventure stores no custom record");
-	AdventureSession_BeginCustom(&custom, "0123456789abcdef0123456789abcdef", 77);
+	AdventureSession_BeginCustom(&custom);
 	AdventureSlots_Save(2);
 	CTR_TEST_CHECK(AdventureSlots_Record(2, &slotRecord) && slotRecord.rulesDigest == 77, "saving a custom adventure stores its record");
+	CTR_TEST_CHECK(s_files[2] && !s_files[1], "and writes that slot's rules file");
+	s_writeFails = true;
+	CTR_TEST_CHECK(!AdventureSlots_Save(3) && !AdventureSlots_Record(3, &slotRecord), "a file that cannot be written leaves the slot as it was");
+	s_writeFails = false;
 	AdventureSlots_Clear(2);
-	CTR_TEST_CHECK(!AdventureSlots_Record(2, &slotRecord), "clearing a slot returns it to retail");
+	CTR_TEST_CHECK(!AdventureSlots_Record(2, &slotRecord) && !s_files[2], "clearing a slot returns it to retail and deletes its file");
 	AdventureSlots_Save(2);
-	CTR_TEST_CHECK(!AdventureSlots_Load(2), "a custom slot cannot load until its rules can be provided");
-	CTR_TEST_CHECK(AdventureSlots_Load(1), "a retail slot loads");
+	AdventureSession_EndCustom();
+	AdventureSlots_Save(2);
+	CTR_TEST_CHECK(!s_files[2], "saving a retail adventure over it deletes the file too");
+	AdventureSession_BeginCustom(&custom);
+	AdventureSlots_Save(2);
+	s_storedRules = custom;
+	s_storageResult = NATIVE_ADVENTURE_RULES_NOT_FOUND;
+	CTR_TEST_CHECK_EQ(AdventureSlots_Load(2), ADV_SLOT_RULES_MISSING, "a custom slot without its rules file does not load");
+	s_storageResult = NATIVE_ADVENTURE_RULES_CHANGED;
+	CTR_TEST_CHECK_EQ(AdventureSlots_Load(2), ADV_SLOT_RULES_CHANGED, "nor with a changed file");
+	s_storageResult = NATIVE_ADVENTURE_RULES_INVALID;
+	CTR_TEST_CHECK_EQ(AdventureSlots_Load(2), ADV_SLOT_RULES_UNUSABLE, "nor with an unusable one");
+	CTR_TEST_CHECK(AdventureSession_IsCustom(), "a failed load leaves the active adventure in place");
+	s_storageResult = NATIVE_ADVENTURE_RULES_OK;
+	AdventureSession_EndCustom();
+	CTR_TEST_CHECK_EQ(AdventureSlots_Load(2), ADV_SLOT_LOADED, "a custom slot loads with its rules");
+	CTR_TEST_CHECK(AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE) == -1, "and plays under them");
+	CTR_TEST_CHECK_EQ(AdventureSlots_Load(1), ADV_SLOT_LOADED, "a retail slot loads");
 	CTR_TEST_CHECK(AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE) >= 0, "loading a retail slot leaves the retail rules active");
-	CTR_TEST_CHECK(!AdventureSlots_Load(MEMCARD_ADV_PROFILE_COUNT), "a slot out of range is refused");
+	CTR_TEST_CHECK_EQ(AdventureSlots_Load(MEMCARD_ADV_PROFILE_COUNT), ADV_SLOT_RULES_UNUSABLE, "a slot out of range is refused");
 
 	return CtrTest_Summary();
 }

@@ -199,6 +199,14 @@ ctr_add_test_suite(test_adventure_rules_toml
     LIBRARIES tomlc17
 )
 
+ctr_add_test_suite(test_adventure_rules_storage
+    SOURCES adventure-rules/test_adventure_rules_storage.c
+        ${CMAKE_SOURCE_DIR}/platform/adventure-rules/native_adventure_rules_toml.c
+        ${CMAKE_SOURCE_DIR}/platform/native_ini.c
+        ${CMAKE_SOURCE_DIR}/platform/native_external_file.c
+    LIBRARIES SDL3::SDL3 tomlc17
+)
+
 ctr_add_test_suite(test_level_info
     SOURCES test_level_info.c
 )

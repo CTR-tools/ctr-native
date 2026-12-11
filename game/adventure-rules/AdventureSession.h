@@ -78,10 +78,11 @@ int AdventureSession_BossEventByID(int bossID);
 // The active adventure is the retail one until a custom one begins. A custom adventure
 // keeps its own rules and progress, apart from the retail reward bits.
 struct AdventureSaveRecord;
-void AdventureSession_BeginCustom(const struct AdventureRules *rules, const char *rulesId, uint32_t rulesDigest);
+void AdventureSession_BeginCustom(const struct AdventureRules *rules);
 void AdventureSession_ResumeCustom(const struct AdventureRules *rules, const struct AdventureSaveRecord *record);
-// Fills the record of the active custom adventure; false while the retail one is active.
-bool AdventureSession_ExportCustom(struct AdventureSaveRecord *record);
+bool AdventureSession_IsCustom(void);
+// Fills the record of the active custom adventure.
+void AdventureSession_ExportCustom(struct AdventureSaveRecord *record);
 void AdventureSession_EndCustom(void);
 
 #endif
