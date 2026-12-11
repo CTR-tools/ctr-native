@@ -192,9 +192,12 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 // with AdventureRules_AddEvent, fill the requirements, then call RecountPositions.
 void AdventureRules_Clear(struct AdventureRules *rules);
 
+// Turns an event into another kind at the same portal, which must not hold one of that
+// kind. Requirements still name it.
+void AdventureRules_ChangeKind(struct AdventureRules *rules, int event, int kind);
+
 // Appends a copy of the event; its index, or -1 when the set is full, a field is out of
-// range, the game has no such portal, the destination does not suit the kind, the portal
-// already hosts an event of that kind, or hosts something it cannot share.
+// range, the game has no such portal, or the portal already hosts an event of that kind.
 int AdventureRules_AddEvent(struct AdventureRules *rules, const struct AdventureEvent *event);
 
 void AdventureRules_RecountPositions(struct AdventureRules *rules);
@@ -219,11 +222,8 @@ int AdventureRules_FindEvent(const struct AdventureRules *rules, int kind, int h
 // so clauses run from prerequisites to the unlock itself. False when there is none.
 bool AdventureRules_UnlockClause(const struct AdventureRequirement *requirement, struct AdventureClause *unlock);
 
-// Whether an event of this kind can play that level: arenas play battle levels and nothing
-// else does, and the two tracks without CTR letters host no CTR challenge.
-bool AdventureRules_LevelFits(int kind, int level);
-
-// Whether the game has a portal where an event of this kind can stand.
+// Whether the game has a portal where an event of this kind can stand. Every portal that
+// plays a track hosts any event that plays one: the track decides what suits it.
 bool AdventureRules_PortalExists(int kind, int hub, int portal);
 
 // Where the game's own pads stand: the hub and portal of the pad numbered by index, or a hub

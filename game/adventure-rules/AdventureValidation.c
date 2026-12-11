@@ -109,6 +109,7 @@ static void AdventureValidation_Explain(const struct AdventureRules *rules, cons
 	{
 		return;
 	}
+	block->clauseIndex = unmet;
 	block->clause = source->clauses[unmet];
 	block->obtainable = AdventureValidation_ClauseHave(sim, &block->clause);
 	result->blockCount++;
@@ -185,5 +186,27 @@ bool AdventureValidation_Playable(const struct AdventureRules *rules)
 {
 	struct AdventureValidation validation;
 	AdventureValidation_Run(rules, NULL, &validation);
+	return validation.firstError == ADV_DIAG_NONE && validation.finaleReachable && validation.everythingReachable;
+}
+
+bool AdventureValidation_LowerThresholds(struct AdventureRules *rules)
+{
+	struct AdventureValidation validation;
+	for (bool lowered = true; lowered;)
+	{
+		lowered = false;
+		AdventureValidation_Run(rules, NULL, &validation);
+		for (int i = 0; i < validation.blockCount; i++)
+		{
+			const struct AdventureBlock *block = &validation.blocks[i];
+			struct AdventureRequirement *requirement = block->blockedByHub ? &rules->hubAccess[block->hub] : &rules->eventRequirement[block->event];
+			struct AdventureClause *clause = &requirement->clauses[block->clauseIndex];
+			if (clause->counter != ADV_COUNTER_EVENT_WON)
+			{
+				clause->amount = (int16_t)block->obtainable;
+				lowered = true;
+			}
+		}
+	}
 	return validation.firstError == ADV_DIAG_NONE && validation.finaleReachable && validation.everythingReachable;
 }

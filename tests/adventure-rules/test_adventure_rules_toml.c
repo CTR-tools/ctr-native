@@ -112,10 +112,6 @@ int main(void)
 	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"boss\"\nhub = 2\nportal = " BOSS_PORTAL "\nrewards = [\"token\"]\n", &decoded, &error),
 	               "a token without a color is refused");
 	CTR_TEST_CHECK(!Decode(HEADER TROPHY "enabled = false\n", &decoded, &error), "events cannot be switched off");
-	CTR_TEST_CHECK(!Decode("schemaVersion = 1\n[destinations.2]\n5 = \"retail:crash-cove\"\n[[event]]\nkind = \"crystal-arena\"\nhub = 2\nportal = 5\n",
-	                       &decoded, &error),
-	               "a crystal challenge on a race track is refused");
-	CTR_TEST_CHECK(!Decode("schemaVersion = 1\n[destinations.2]\n1 = \"retail:skull-rock\"\n" TROPHY, &decoded, &error), "and a race on an arena");
 	CTR_TEST_CHECK(!Decode("schemaVersion = 1\n[destinations.2]\n6 = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "a destination for a portal that plays no track is refused");
 	CTR_TEST_CHECK(!Decode("schemaVersion = 1\n[destinations.9]\n1 = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "and one for a hub that does not exist");
 	CTR_TEST_CHECK(!Decode("schemaVersion = 1\n[destinations.2]\nfirst = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "portals are numbers");

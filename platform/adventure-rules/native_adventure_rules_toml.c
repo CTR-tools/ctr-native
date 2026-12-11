@@ -288,7 +288,7 @@ static bool ReadDestinations(struct Decoder *decoder, toml_datum_t root)
 			{
 				return Fail(decoder, &field, "'%s' is not an installed track", IsString(&field) ? field.u.s : "");
 			}
-			if (!AdventureRules_PortalExists(ADV_EVENT_TROPHY_RACE, hub, portal) && !AdventureRules_PortalExists(ADV_EVENT_CRYSTAL_ARENA, hub, portal))
+			if (!AdventureRules_PortalExists(ADV_EVENT_TROPHY_RACE, hub, portal))
 			{
 				return Fail(decoder, &field, "no portal plays a track at hub %d, portal %d", hub + 1, portal + 1);
 			}
@@ -314,7 +314,7 @@ static bool ReadEvent(struct Decoder *decoder, toml_datum_t table)
 	event.portal = (int8_t)portal;
 	event.level = decoder->destinations[hub][portal];
 	return AdventureRules_AddEvent(decoder->rules, &event) >= 0 ||
-	       Fail(decoder, &table, "too many events, no such portal for a %s, a destination unfit for it, or the portal is taken", s_kindNames[kind]);
+	       Fail(decoder, &table, "too many events, no such portal for a %s, or the portal is taken", s_kindNames[kind]);
 }
 
 // Requirements name events, so they are read once every event exists, in file order.

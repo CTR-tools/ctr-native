@@ -337,46 +337,17 @@ int AdventureRules_HubOfLevel(int level)
 	return hub >= 0 && hub < LOAD_ADV_HUB_COUNT ? hub : -1;
 }
 
-// Crystal arenas play a retail arena, whose time limit is the game's; races never play one,
-// and CTR challenges need a track with letters, which the relic-only ones lack.
-bool AdventureRules_LevelFits(int kind, int level)
-{
-	bool arena = level >= NITRO_COURT && level <= LAB_BASEMENT;
-	bool lettersMissing = level == SLIDE_COLISEUM || level == TURBO_TRACK;
-	return (kind == ADV_EVENT_CRYSTAL_ARENA) == arena && !(kind == ADV_EVENT_CTR_CHALLENGE && lettersMissing);
-}
-
-static bool AdventureRules_IsRaceKind(int kind)
-{
-	return kind == ADV_EVENT_TROPHY_RACE || kind == ADV_EVENT_CTR_CHALLENGE || kind == ADV_EVENT_RELIC_RACE;
-}
-
-// A portal hosts either races on one track, a crystal arena or a gem cup.
-static bool AdventureRules_PortalAccepts(const struct AdventureRules *rules, const struct AdventureEvent *event)
-{
-	for (int kind = 0; kind < ADV_EVENT_KIND_COUNT; kind++)
-	{
-		int other = AdventureRules_FindEvent(rules, kind, event->hub, event->portal);
-		if (other >= 0 && (!AdventureRules_IsRaceKind(kind) || !AdventureRules_IsRaceKind(event->kind) || rules->events[other].level != event->level))
-		{
-			return false;
-		}
-	}
-	return true;
-}
-
 bool AdventureRules_PortalExists(int kind, int hub, int portal)
 {
-	const bool racePortalHub = hub >= ADV_HUB_N_SANITY_BEACH && hub <= ADV_HUB_CITADEL_CITY;
 	switch (kind)
 	{
 	case ADV_EVENT_TROPHY_RACE:
 	case ADV_EVENT_CTR_CHALLENGE:
 	case ADV_EVENT_RELIC_RACE:
-		return (racePortalHub && portal >= 0 && portal < ADV_RULES_HUB_PORTAL_COUNT) ||
+	case ADV_EVENT_CRYSTAL_ARENA:
+		return (hub >= ADV_HUB_N_SANITY_BEACH && hub <= ADV_HUB_CITADEL_CITY && portal >= 0 && portal <= ADV_RULES_ARENA_PORTAL) ||
 		       (hub == ADV_HUB_GEM_STONE_VALLEY && (portal == ADV_RULES_RELIC_ONLY_SLIDE || portal == ADV_RULES_RELIC_ONLY_TURBO));
 	case ADV_EVENT_BOSS: return hub >= 0 && hub < LOAD_ADV_HUB_COUNT && portal == ADV_RULES_OXIDE_PORTAL;
-	case ADV_EVENT_CRYSTAL_ARENA: return racePortalHub && portal == ADV_RULES_ARENA_PORTAL;
 	case ADV_EVENT_GEM_CUP: return hub == ADV_HUB_GEM_STONE_VALLEY && portal >= 0 && portal < ADV_REWARD_GEM_COUNT;
 	case ADV_EVENT_FINAL_BOSS: return hub == ADV_HUB_FINAL && portal == 0;
 	default: return false;
@@ -386,8 +357,8 @@ bool AdventureRules_PortalExists(int kind, int hub, int portal)
 int AdventureRules_AddEvent(struct AdventureRules *rules, const struct AdventureEvent *event)
 {
 	if (event->kind >= ADV_EVENT_KIND_COUNT || !AdventureRules_PortalExists(event->kind, event->hub, event->portal) ||
-	    event->positionCount > ADV_RULES_MAX_POSITIONS || rules->eventCount >= ADV_RULES_MAX_EVENTS || !AdventureRules_LevelFits(event->kind, event->level) ||
-	    AdventureRules_FindEvent(rules, event->kind, event->hub, event->portal) >= 0 || !AdventureRules_PortalAccepts(rules, event))
+	    event->positionCount > ADV_RULES_MAX_POSITIONS || rules->eventCount >= ADV_RULES_MAX_EVENTS ||
+	    AdventureRules_FindEvent(rules, event->kind, event->hub, event->portal) >= 0)
 	{
 		return -1;
 	}
@@ -395,6 +366,14 @@ int AdventureRules_AddEvent(struct AdventureRules *rules, const struct Adventure
 	added->positionCount = event->positionCount;
 	memcpy(added->positions, event->positions, sizeof(added->positions));
 	return (int)(added - rules->events);
+}
+
+void AdventureRules_ChangeKind(struct AdventureRules *rules, int event, int kind)
+{
+	struct AdventureEvent *entry = &rules->events[event];
+	rules->lookup[entry->kind][entry->hub][entry->portal] = -1;
+	entry->kind = (uint8_t)kind;
+	rules->lookup[kind][entry->hub][entry->portal] = (int8_t)event;
 }
 
 void AdventureRules_InitPads(struct AdventureRetailPad pads[ADV_RULES_PAD_COUNT], const struct AdventureRetailSource *source)

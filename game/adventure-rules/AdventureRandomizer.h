@@ -5,13 +5,13 @@
 
 #include "AdventureRules.h"
 
-// Moves the tracks of the portals that play one, among those portals: no two portals play
-// the same track, and every track still suits the events there.
-// False, with the rules unchanged, when no such arrangement exists.
-bool AdventureRandomizer_Destinations(struct AdventureRules *rules, uint32_t seed);
+// Deals the tracks of the portals that play one out among those portals, any track to any
+// portal. Events a track does not host turn into ones it does or are dropped, which can
+// leave thresholds nothing meets.
+void AdventureRandomizer_Destinations(struct AdventureRules *rules, uint32_t seed);
 
-// Randomizes the active adventure, which becomes custom. False, changing nothing, when the
-// result could not be completed.
+// Randomizes the active adventure, which becomes custom, with the thresholds lowered to
+// what is left to earn. False, changing nothing, when something stays out of reach.
 bool AdventureRandomizer_Apply(uint32_t seed);
 
 #endif

@@ -20,6 +20,8 @@ struct AdventureBlock
 	int hub;
 	// True when the unmet clause is the hub's access requirement, not the event's own.
 	bool blockedByHub;
+	// Which clause of that requirement, and a copy of it.
+	int clauseIndex;
 	struct AdventureClause clause;
 	// What the whole reachable adventure provides for that clause.
 	int obtainable;
@@ -42,6 +44,11 @@ void AdventureValidation_Run(const struct AdventureRules *rules, const struct Ad
 
 // Whether a fresh adventure can reach its finale and every event and reward.
 bool AdventureValidation_Playable(const struct AdventureRules *rules);
+
+// Lowers thresholds that more than the reachable adventure provides until everything can be
+// reached, e.g. after events were taken away. A clause that wants an event nothing can win stays.
+// False when something is still out of reach.
+bool AdventureValidation_LowerThresholds(struct AdventureRules *rules);
 
 // How much of a clause's counter the progress holds.
 int AdventureValidation_ClauseHave(const struct AdventureProgress *progress, const struct AdventureClause *clause);

@@ -218,23 +218,20 @@ int main(void)
 	CTR_TEST_SECTION("What a portal can host");
 	struct AdventureRules hosts;
 	AdventureRules_Clear(&hosts);
-	struct AdventureEvent race = {.kind = ADV_EVENT_TROPHY_RACE, .hub = ADV_HUB_GEM_STONE_VALLEY, .portal = ADV_RULES_RELIC_ONLY_SLIDE, .level = CRASH_COVE};
-	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &race) >= 0, "a trophy race on a relic-only portal");
-	struct AdventureEvent other = race;
-	other.kind = ADV_EVENT_RELIC_RACE;
-	other.level = ROO_TUBES;
-	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &other) < 0, "a portal's races share one track");
-	struct AdventureEvent cupEvent = {.kind = ADV_EVENT_GEM_CUP, .hub = ADV_HUB_GEM_STONE_VALLEY, .portal = 0, .level = -1};
-	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &cupEvent) >= 0, "a cup stands at its own portal");
-	cupEvent.portal = ADV_RULES_RELIC_ONLY_SLIDE;
-	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &cupEvent) < 0, "and not where races stand");
-	cupEvent.hub = ADV_HUB_N_SANITY_BEACH;
-	cupEvent.portal = 0;
-	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &cupEvent) < 0, "nor where the game has no cup");
-	other.kind = ADV_EVENT_CTR_CHALLENGE;
-	other.portal = ADV_RULES_RELIC_ONLY_TURBO;
-	other.level = TURBO_TRACK;
-	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &other) < 0, "no CTR challenge on a track without letters");
+	struct AdventureEvent race = {.kind = ADV_EVENT_TROPHY_RACE, .hub = ADV_HUB_GEM_STONE_VALLEY, .portal = ADV_RULES_RELIC_ONLY_TURBO, .level = TURBO_TRACK};
+	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &race) >= 0, "a trophy race on a relic-only track");
+	race.kind = ADV_EVENT_CRYSTAL_ARENA;
+	race.hub = ADV_HUB_N_SANITY_BEACH;
+	race.portal = 0;
+	race.level = SKULL_ROCK;
+	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &race) >= 0, "a crystal challenge at a race portal");
+	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &race) < 0, "a portal holds one event of a kind");
+	struct AdventureEvent cupEvent = {.kind = ADV_EVENT_GEM_CUP, .hub = ADV_HUB_N_SANITY_BEACH, .portal = 0, .level = -1};
+	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &cupEvent) < 0, "and a cup only where the game has one");
+	AdventureRules_ChangeKind(&hosts, 1, ADV_EVENT_TROPHY_RACE);
+	CTR_TEST_CHECK(AdventureRules_FindEvent(&hosts, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0) == 1 &&
+	               AdventureRules_FindEvent(&hosts, ADV_EVENT_CRYSTAL_ARENA, ADV_HUB_N_SANITY_BEACH, 0) == -1,
+	               "an event can become another kind");
 
 	return CtrTest_Summary();
 }
