@@ -1,6 +1,6 @@
 #include <common.h>
 
-// Share the prompt between Adventure creation and the session-only menu flow.
+// The Regular/Chaos prompt of the session modes.
 
 void MM_MenuProc_Chaos(struct RectMenu *menu)
 {
@@ -14,13 +14,8 @@ void MM_MenuProc_Chaos(struct RectMenu *menu)
 	// Triangle: back to the screen before this one.
 	if (row == -1)
 	{
-		if (!MM_NewLoad_InChain())
-		{
-			MM_Menu_Detach(menu);
-			sdata->chaosSessionNextMenu = NULL;
-			return;
-		}
-		MM_NewLoad_Retreat(menu);
+		MM_Menu_Detach(menu);
+		sdata->chaosSessionNextMenu = NULL;
 		return;
 	}
 
@@ -32,18 +27,12 @@ void MM_MenuProc_Chaos(struct RectMenu *menu)
 	// Row 0 is "Regular", row 1 is "Chaos".
 	struct ChaosSettings *settings = &sdata->chaosSettings;
 	settings->armed = (row == 1);
-	if (!MM_NewLoad_InChain())
+	if (settings->armed)
 	{
-		if (settings->armed)
-		{
-			MM_ChaosConfig_OpenSession();
-		}
-		else
-		{
-			MM_ChaosSession_FinishSetup(true);
-		}
-		return;
+		MM_ChaosConfig_OpenSession();
 	}
-
-	MM_NewLoad_Advance(menu);
+	else
+	{
+		MM_ChaosSession_FinishSetup(true);
+	}
 }

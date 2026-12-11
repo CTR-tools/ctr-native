@@ -331,8 +331,7 @@ static bool MM_Characters_UpdateMenuState(void)
 					}
 					CustomCharacter_CaptureAdventure();
 
-					MM_DESIRED_MENU = &data.menuSubmitName;
-					SubmitName_RestoreName(0);
+					MM_DESIRED_MENU = MM_AdventureOptions_Enter();
 					return false;
 				}
 

@@ -52,10 +52,7 @@ size_t NativeTrackRegistry_Count(const struct NativeTrackRegistry *registry)
 
 void Chaos_PublishEffects(void) {}
 
-void MM_ChaosConfig_OnEnter(void)
-{
-	s_setupEntries++;
-}
+void MM_Characters_RestoreIDs(void) {}
 
 void MM_JumpTo_Title_Returning(void)
 {
@@ -249,7 +246,7 @@ static void TestSharedRulesAdventureRestore(void)
 
 static void TestAdventureChaosGate(void)
 {
-	CTR_TEST_SECTION("General's Chaos option gates Adventure independently of Expanded Options");
+	CTR_TEST_SECTION("Adventure creation leaves Chaos to its options screen");
 	for (int expanded = 0; expanded <= 1; expanded++)
 	{
 		for (int enabled = 0; enabled <= 1; enabled++)
@@ -262,51 +259,15 @@ static void TestAdventureChaosGate(void)
 			{
 				CTR_TEST_CHECK_EQ(sdata->newLoad.step, NEWLOAD_STEP_DIFFICULTY, "Expanded Options still starts with difficulty");
 				MM_MenuProc_AdvDifficulty(&D230.menuDifficulty);
-			}
-			if (enabled)
-			{
-				CTR_TEST_CHECK_EQ(sdata->newLoad.step, NEWLOAD_STEP_CHAOS, "the General toggle offers Chaos with or without expanded setup");
-				CTR_TEST_CHECK_EQ(MM_MENU_CHAOS_PROMPT.rowSelected, 0, "Adventure starts on Regular even when Mode is the first screen");
-				if (!expanded)
-				{
-					MM_MENU_CHAOS_PROMPT.rowSelected = -1;
-					MM_MenuProc_Chaos(&MM_MENU_CHAOS_PROMPT);
-					CTR_TEST_CHECK(!MM_NewLoad_InChain() && MM_MENU_ADVENTURE.ptrNextBox_InHierarchy == NULL,
-					               "Back from a standalone Mode screen returns cleanly to New/Load");
-					MM_NewLoad_Begin(&MM_MENU_ADVENTURE);
-				}
-				MM_MENU_CHAOS_PROMPT.rowSelected = 1;
-				MM_MenuProc_Chaos(&MM_MENU_CHAOS_PROMPT);
-			}
-			if (expanded)
-			{
-				CTR_TEST_CHECK_EQ(sdata->newLoad.step, NEWLOAD_STEP_PLAYERS, "only Expanded Options offers player selection");
+				CTR_TEST_CHECK_EQ(sdata->newLoad.step, NEWLOAD_STEP_PLAYERS, "Players follows Difficulty directly");
 				MM_NewLoad_Advance(&MM_MENU_PLAYERS_1P2P);
 			}
-			CTR_TEST_CHECK_EQ(s_setupEntries, enabled, "only an enabled Chaos choice opens Adventure rules setup");
-			if (enabled)
-			{
-				CTR_TEST_CHECK(sdata->ptrDesiredMenu == &MM_MENU_CHAOS_CONFIG, "Chaos opens the shared editor before leaving creation");
-				MM_NewLoad_ReturnFromChaosSetup();
-				CTR_TEST_CHECK(sdata->ptrDesiredMenu == &MM_MENU_MAIN && MM_NewLoad_InChain(),
-				               "Back from rules preserves the active creation chain");
-				MM_NewLoad_FinishChaosSetup();
-			}
+			CTR_TEST_CHECK_EQ(s_setupEntries, 0, "no Chaos prompt or setup during creation");
 			CTR_TEST_CHECK(!MM_NewLoad_InChain() && MM_DESIRED_MENU_INDEX == MM_EXIT_ROUTE_ADV_NEW,
 			               "all option combinations finish through normal Adventure creation");
-			CTR_TEST_CHECK(sdata->chaosSettings.armed == (enabled != 0), "the new Adventure retains the selected Chaos state");
+			CTR_TEST_CHECK(!sdata->chaosSettings.armed, "the new Adventure starts Regular");
 			CTR_TEST_CHECK((sdata->newLoad.previousMenu != NULL) == (expanded != 0),
 			               "only expanded character selection needs a return destination; the garage route does not");
-			if (expanded)
-			{
-				MM_NewLoad_OnCharacterSelectExit(false);
-				CTR_TEST_CHECK(D230.menuDifficulty.ptrNextBox_InHierarchy ==
-				                   (enabled ? &MM_MENU_CHAOS_PROMPT : &MM_MENU_PLAYERS_1P2P),
-				               "character-select Back rebuilds only the enabled Adventure steps");
-				MM_NewLoad_Retreat(&MM_MENU_PLAYERS_1P2P);
-				CTR_TEST_CHECK_EQ(sdata->newLoad.step, enabled ? NEWLOAD_STEP_CHAOS : NEWLOAD_STEP_DIFFICULTY,
-				                  "Back from Players skips Chaos when its General option is disabled");
-			}
 		}
 	}
 }
@@ -369,7 +330,7 @@ static void TestDifficultyChoices(void)
 			MM_MenuProc_AdvDifficulty(&D230.menuDifficulty);
 			CTR_TEST_CHECK_EQ(sdata->advDifficulty, choices[row], "the selected level is recorded");
 			CTR_TEST_CHECK((D230.menuDifficulty.state & USE_SMALL_FONT) == 0, "the difficulty recap uses the large font");
-			CTR_TEST_CHECK_EQ(sdata->newLoad.step, NEWLOAD_STEP_PLAYERS, "with Chaos disabled, selection skips Mode and advances to Players");
+			CTR_TEST_CHECK_EQ(sdata->newLoad.step, NEWLOAD_STEP_PLAYERS, "selection advances to Players");
 		}
 	}
 }
@@ -454,35 +415,25 @@ static void TestNewAfterChaosCreation(void)
 	CTR_TEST_SECTION("New resets a previous Chaos creation with expanded options enabled or disabled");
 	for (int expanded = 0; expanded <= 1; expanded++)
 	{
-			ResetFixture();
-			g_config.expandedAdventureOptions = true;
-			g_config.chaosMode = true;
-			MM_NewLoad_Begin(&MM_MENU_ADVENTURE);
-			MM_MenuProc_AdvDifficulty(&D230.menuDifficulty);
-			MM_MENU_CHAOS_PROMPT.funcState = RECTMENU_FUNC_STATE_INPUT;
-			MM_MENU_CHAOS_PROMPT.rowSelected = 1;
-			MM_MenuProc_Chaos(&MM_MENU_CHAOS_PROMPT);
-			MM_NewLoad_Advance(&MM_MENU_PLAYERS_1P2P);
-			CTR_TEST_CHECK(sdata->chaosSettings.armed, "the preceding creation really selected Chaos");
-			CTR_TEST_CHECK_EQ(s_setupEntries, 1, "the preceding creation reached Chaos setup");
+		ResetFixture();
+		// What a previous creation left after Chaos was set up on its options screen.
+		GAMEPROG_ResetChaosSettings(&sdata->chaosSettings);
+		sdata->chaosSettings.armed = true;
+		sdata->chaosSettings.durationSeconds = 45;
+		sdata->advDifficulty = DIFFICULTY_HARD;
+		sdata->chaosSettings.triggerIntervalSeconds = 90;
+		sdata->chaosSettings.trigger = CHAOS_TRIGGER_PICKUP;
+		sdata->chaosSettings.distribution = CHAOS_DISTRIBUTION_PER_PLAYER;
+		memset(sdata->chaosSettings.disabledPlayers, true, sizeof(sdata->chaosSettings.disabledPlayers));
+		ChaosEffect_Toggle(sdata->chaosSettings.effects, &sdata->chaosSettings.enabledCount, CHAOS_EFFECT_FLY_ME_TO_THE_MOON);
 
-			sdata->chaosSettings.durationSeconds = 45;
- 			sdata->advDifficulty = DIFFICULTY_HARD;
-			sdata->chaosSettings.triggerIntervalSeconds = 90;
-			sdata->chaosSettings.trigger = CHAOS_TRIGGER_PICKUP;
-			sdata->chaosSettings.distribution = CHAOS_DISTRIBUTION_PER_PLAYER;
-			memset(sdata->chaosSettings.disabledPlayers, true, sizeof(sdata->chaosSettings.disabledPlayers));
-			ChaosEffect_Toggle(sdata->chaosSettings.effects, &sdata->chaosSettings.enabledCount, CHAOS_EFFECT_FLY_ME_TO_THE_MOON);
-
-			g_config.expandedAdventureOptions = expanded != 0;
-			g_config.chaosMode = expanded != 0;
-			s_setupEntries = 0;
-			sdata->ptrDesiredMenu = NULL;
-			// Clearing only armed here would leave the previous file's custom settings.
-			MM_NewLoad_Begin(&MM_MENU_ADVENTURE);
-			CheckFreshSettings();
-			CTR_TEST_CHECK_EQ(sdata->advDifficulty, DIFFICULTY_NORMAL, "a new file resets the previous difficulty to Normal");
-			CTR_TEST_CHECK(MM_NewLoad_InChain() == (expanded != 0), "New follows the expanded creation steps when enabled");
+		g_config.expandedAdventureOptions = expanded != 0;
+		sdata->ptrDesiredMenu = NULL;
+		// Clearing only armed here would leave the previous file's custom settings.
+		MM_NewLoad_Begin(&MM_MENU_ADVENTURE);
+		CheckFreshSettings();
+		CTR_TEST_CHECK_EQ(sdata->advDifficulty, DIFFICULTY_NORMAL, "a new file resets the previous difficulty to Normal");
+		CTR_TEST_CHECK(MM_NewLoad_InChain() == (expanded != 0), "New follows the expanded creation steps when enabled");
 	}
 }
 
@@ -506,72 +457,63 @@ static void TestNewAfterLoadedChaosSettings(void)
 	CTR_TEST_CHECK_EQ(MM_DESIRED_MENU_INDEX, MM_EXIT_ROUTE_ADV_NEW, "New continues through the normal creation route");
 }
 
-static void ReachCharacterSelect(bool expanded, bool chaos, int playerCount)
+static void ReachCharacterSelect(bool expanded, int playerCount)
 {
 	ResetFixture();
 	g_config.expandedAdventureOptions = expanded;
-	g_config.chaosMode = expanded;
 	MM_NewLoad_Begin(&MM_MENU_ADVENTURE);
 	if (expanded)
 	{
 		MM_MenuProc_AdvDifficulty(&D230.menuDifficulty);
-		MM_MENU_CHAOS_PROMPT.funcState = RECTMENU_FUNC_STATE_INPUT;
-		MM_MENU_CHAOS_PROMPT.rowSelected = chaos;
-		MM_MenuProc_Chaos(&MM_MENU_CHAOS_PROMPT);
-	}
-	if (expanded)
-	{
 		MM_MENU_PLAYERS_1P2P.rowSelected = playerCount - 1;
 		MM_NewLoad_Advance(&MM_MENU_PLAYERS_1P2P);
-	}
-	if (chaos)
-	{
-		MM_NewLoad_FinishChaosSetup();
 	}
 	// MM_Title captures the player count before character selection starts.
 	sdata->advMultiplayer.numPlayers = playerCount;
 }
 
+static void CheckRestoredChain(int players)
+{
+	CTR_TEST_CHECK_EQ(MM_MENU_PLAYERS_1P2P.rowSelected, players - 1, "Players keeps the chosen player count");
+	CTR_TEST_CHECK(MM_MENU_ADVENTURE.ptrNextBox_InHierarchy == &D230.menuDifficulty &&
+	                   D230.menuDifficulty.ptrNextBox_InHierarchy == &MM_MENU_PLAYERS_1P2P,
+	               "the restored chain has Difficulty before Players");
+	CTR_TEST_CHECK(MM_MENU_PLAYERS_1P2P.ptrPrevBox_InHierarchy == &D230.menuDifficulty,
+	               "Players can retreat without depending on a render pass");
+	CTR_TEST_CHECK((MM_MENU_PLAYERS_1P2P.state & ONLY_DRAW_TITLE) == 0, "the last choice is editable");
+}
+
 static void TestCharacterSelectBackPreservesChoices(void)
 {
-	CTR_TEST_SECTION("character-select Back restores Mode and Players after an overlay reset");
-	for (int chaos = 0; chaos <= 1; chaos++)
+	CTR_TEST_SECTION("character-select Back restores Players after an overlay reset");
+	for (int players = 1; players <= 2; players++)
 	{
-		for (int players = 1; players <= 2; players++)
-		{
-			ReachCharacterSelect(true, chaos != 0, players);
-			memset(&D230, 0, sizeof(D230));
-			MM_NewLoad_OnCharacterSelectExit(false);
-			CTR_TEST_CHECK_EQ(s_titleReturns, 1, "Back starts the title return transition once");
-			CTR_TEST_CHECK_EQ(MM_MENU_CHAOS_PROMPT.rowSelected, chaos, "the collapsed Mode row keeps the chosen mode");
-			CTR_TEST_CHECK_EQ(MM_MENU_PLAYERS_1P2P.rowSelected, players - 1, "Players keeps the chosen player count");
-			CTR_TEST_CHECK(MM_MENU_ADVENTURE.ptrNextBox_InHierarchy == &D230.menuDifficulty &&
-			                   D230.menuDifficulty.ptrNextBox_InHierarchy == &MM_MENU_CHAOS_PROMPT,
-			               "the restored chain includes Difficulty and Mode before Players");
-			CTR_TEST_CHECK(MM_MENU_CHAOS_PROMPT.ptrNextBox_InHierarchy == &MM_MENU_PLAYERS_1P2P,
-			               "Players is attached below the chosen mode");
-			CTR_TEST_CHECK(MM_MENU_PLAYERS_1P2P.ptrPrevBox_InHierarchy == &MM_MENU_CHAOS_PROMPT,
-			               "Players can retreat without depending on a render pass");
-			CTR_TEST_CHECK((MM_MENU_PLAYERS_1P2P.state & ONLY_DRAW_TITLE) == 0, "the last choice is editable");
-			CTR_TEST_CHECK(sdata->chaosSettings.armed == (chaos != 0), "Back preserves the actual mode as well as its display");
+		ReachCharacterSelect(true, players);
+		memset(&D230, 0, sizeof(D230));
+		MM_NewLoad_OnCharacterSelectExit(false);
+		CTR_TEST_CHECK_EQ(s_titleReturns, 1, "Back starts the title return transition once");
+		CheckRestoredChain(players);
 
-			MM_NewLoad_Retreat(&MM_MENU_PLAYERS_1P2P);
-			CTR_TEST_CHECK_EQ(MM_MENU_CHAOS_PROMPT.rowSelected, chaos, "retreat to Mode keeps its previous selection");
-			CTR_TEST_CHECK(MM_MENU_CHAOS_PROMPT.ptrNextBox_InHierarchy == NULL, "retreat removes the Players link");
-			MM_NewLoad_Retreat(&MM_MENU_CHAOS_PROMPT);
-			CTR_TEST_CHECK((D230.menuDifficulty.state & USE_SMALL_FONT) != 0, "returning to Difficulty restores compact rows");
-			CTR_TEST_CHECK_EQ(D230.menuDifficulty.rowSelected, 1, "retreat restores Normal difficulty");
-			MM_NewLoad_Retreat(&D230.menuDifficulty);
-			CTR_TEST_CHECK(!MM_NewLoad_InChain(), "retreat past Difficulty finishes the chain");
-			CTR_TEST_CHECK(MM_MENU_ADVENTURE.ptrNextBox_InHierarchy == NULL, "no stale child remains on New/Load");
-		}
+		MM_NewLoad_Retreat(&MM_MENU_PLAYERS_1P2P);
+		CTR_TEST_CHECK((D230.menuDifficulty.state & USE_SMALL_FONT) != 0, "returning to Difficulty restores compact rows");
+		CTR_TEST_CHECK_EQ(D230.menuDifficulty.rowSelected, 1, "retreat restores Normal difficulty");
+		MM_NewLoad_Retreat(&D230.menuDifficulty);
+		CTR_TEST_CHECK(!MM_NewLoad_InChain(), "retreat past Difficulty finishes the chain");
+		CTR_TEST_CHECK(MM_MENU_ADVENTURE.ptrNextBox_InHierarchy == NULL, "no stale child remains on New/Load");
+
+		ReachCharacterSelect(true, players);
+		MM_NewLoad_OnCharacterSelectExit(true);
+		MM_NewLoad_ReopenCharacterSelect();
+		CTR_TEST_CHECK(sdata->ptrDesiredMenu == &D230.menuCharacterSelect, "leaving the options screen returns to the racers");
+		MM_NewLoad_OnCharacterSelectExit(false);
+		CheckRestoredChain(players);
 	}
 }
 
 static void TestCharacterSelectForwardConsumesReturn(void)
 {
 	CTR_TEST_SECTION("finishing creation cannot redirect a later character-select Back");
-	ReachCharacterSelect(true, true, 2);
+	ReachCharacterSelect(true, 2);
 	MM_NewLoad_OnCharacterSelectExit(true);
 	CTR_TEST_CHECK_EQ(s_titleReturns, 0, "proceeding does not start a title return");
 	MM_NewLoad_OnCharacterSelectExit(false);
@@ -579,30 +521,25 @@ static void TestCharacterSelectForwardConsumesReturn(void)
 	CTR_TEST_CHECK(MM_MENU_ADVENTURE.ptrNextBox_InHierarchy == NULL, "a later mode does not gain an Adventure submenu");
 	CTR_TEST_CHECK_EQ(s_titleReturns, 1, "a later Back follows the ordinary title return");
 
-	ReachCharacterSelect(false, false, 1);
+	ReachCharacterSelect(false, 1);
 	MM_NewLoad_OnCharacterSelectExit(false);
 	CTR_TEST_CHECK(!MM_NewLoad_InChain(), "the garage route leaves no extended-character-select return context");
 }
 
 static void TestResidentCreationRestore(void)
 {
-	CTR_TEST_SECTION("restoring SDATA and D230 restores the setup handover and return context");
+	CTR_TEST_SECTION("restoring SDATA and D230 restores the chain and its return context");
 	ResetFixture();
 	CTR_TEST_CHECK(!MM_NewLoad_InChain(), "zero-initialized resident state has no active creation");
 	g_config.expandedAdventureOptions = true;
-	g_config.chaosMode = true;
 	MM_NewLoad_Begin(&MM_MENU_ADVENTURE);
 	MM_MenuProc_AdvDifficulty(&D230.menuDifficulty);
-	MM_MENU_CHAOS_PROMPT.funcState = RECTMENU_FUNC_STATE_INPUT;
-	MM_MENU_CHAOS_PROMPT.rowSelected = 1;
-	MM_MenuProc_Chaos(&MM_MENU_CHAOS_PROMPT);
 	MM_MENU_PLAYERS_1P2P.rowSelected = 1;
-	MM_NewLoad_Advance(&MM_MENU_PLAYERS_1P2P);
 	static struct sData resident;
 	static struct OverlayDATA_230 overlay;
 	memcpy(&resident, &sdata_static, sizeof(resident));
 	memcpy(&overlay, &D230, sizeof(overlay));
-	MM_NewLoad_FinishChaosSetup();
+	MM_NewLoad_Advance(&MM_MENU_PLAYERS_1P2P);
 	MM_NewLoad_OnCharacterSelectExit(true);
 	MM_NewLoad_Begin(&MM_MENU_ADVENTURE);
 
@@ -610,7 +547,6 @@ static void TestResidentCreationRestore(void)
 	memcpy(&sdata_static, &resident, sizeof(resident));
 	memcpy(&D230, &overlay, sizeof(overlay));
 	MM_NewLoad_Advance(&MM_MENU_PLAYERS_1P2P);
-	CTR_TEST_CHECK_EQ(s_setupEntries, 1, "resuming after setup was offered cannot offer it a second time");
 	CTR_TEST_CHECK(!MM_NewLoad_InChain(), "the restored chain finishes normally");
 	CTR_TEST_CHECK(MM_MENU_ADVENTURE.ptrNextBox_InHierarchy == NULL, "unwind uses the restored parent links");
 	sdata->advMultiplayer.numPlayers = 2;
@@ -622,10 +558,8 @@ static void TestResidentCreationRestore(void)
 	memcpy(&D230, &overlay, sizeof(overlay));
 	MM_NewLoad_OnCharacterSelectExit(false);
 	CTR_TEST_CHECK(MM_NewLoad_InChain(), "a saved character-select return context is available again after restore");
-	CTR_TEST_CHECK_EQ(MM_MENU_CHAOS_PROMPT.rowSelected, 1, "the restored return keeps Chaos selected");
 	CTR_TEST_CHECK_EQ(MM_MENU_PLAYERS_1P2P.rowSelected, 1, "the restored return keeps 2P selected");
 	MM_NewLoad_Retreat(&MM_MENU_PLAYERS_1P2P);
-	MM_NewLoad_Retreat(&MM_MENU_CHAOS_PROMPT);
 	MM_NewLoad_Retreat(&D230.menuDifficulty);
 	CTR_TEST_CHECK(!MM_NewLoad_InChain(), "Back can unwind the restored chain completely");
 }

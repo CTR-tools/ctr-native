@@ -969,10 +969,18 @@ void MM_MenuProc_AdvDifficulty(struct RectMenu *menu);
 // The new-file chain: the screens between the Adventure new/load menu and a new
 // race. Each step is optional and gated on its own option, so "New" walks this
 // rather than any screen naming what follows it. A step stacks below the step
-// before it, so the boxes already answered stay on screen. MM_MenuProc_Chaos
-// calls the last two.
+// before it, so the boxes already answered stay on screen.
 void MM_NewLoad_Advance(struct RectMenu *screen);
 void MM_NewLoad_Retreat(struct RectMenu *screen);
+void MM_NewLoad_ReopenCharacterSelect(void);
+
+// The full-screen setup of a new Adventure: `Enter` builds it and returns its menu,
+// `Resume` comes back to it from Chaos Setup.
+struct RectMenu *MM_AdventureOptions_Enter(void);
+void MM_AdventureOptions_Resume(void);
+void MM_ChaosConfig_OnEnter(void);
+// Whether the chosen Chaos rules leave something to play with.
+bool MM_ChaosConfig_CanConfirm(void);
 void MM_ChaosConfig_OpenReadOnly(struct RectMenu *returnMenu);
 void MM_ChaosConfig_OpenSession(void);
 void MM_ChaosSession_FinishSetup(bool confirm);

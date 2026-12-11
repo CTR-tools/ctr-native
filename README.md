@@ -276,7 +276,7 @@ See the [language player guide](docs/features/LANGUAGE.md) for setup and custom 
 | `engine_selection`                    | `true` / `false`                                             | `false`   | Choose an engine class independently of the character with L1/R1 during character selection. Available classes are Balanced, Acceleration, Speed, Turn and Maxed Out; Adventure profiles save each player's selection. |
 | `custom_cups`                         | `true` / `false`                                             | `false`   | When enabled, choose **Custom** in Arcade Cup selection to create, edit, play, or delete cups. Cups are saved in the `custom-cups/` folder next to `config.ini`.           |
 | `expanded_arcade`                     | `true` / `false`                                             | `false`   | Offer standalone Relic Race, CTR Challenge and Crystal Challenge events in Arcade. |
-| `chaos_mode`                          | `true` / `false`                                             | `false`   | Offer the **Regular / Chaos** choice and [Chaos rules setup](docs/features/CHAOS.md) when creating an Adventure or starting Arcade, VS and Battle. Existing Adventure saves retain their own rules. |
+| `chaos_mode`                          | `true` / `false`                                             | `false`   | Offer the **Regular / Chaos** choice and [Chaos rules setup](docs/features/CHAOS.md) when starting Arcade, VS and Battle. Adventure offers Chaos through `expanded_options`. |
 
 **Known limitation:** when race tracks are enabled in Battle mode, the turbo/invisibility
 weapon icons and battle points/lives icons will be missing on those tracks.
@@ -287,7 +287,7 @@ weapon icons and battle points/lives icons will be missing on those tracks.
 |-----------------------------|--------------------------------------|---------------|---------------------------------------------------------------------------------------------------|
 | `boss_cutscenes`            | `Unskippable` / `Skippable` / `Skip` | `Unskippable` | Control boss introduction and key-award cutscenes                                                 |
 | `skip_hints`                | `true` / `false`                     | `false`       | Skip mask hints in adventure mode                                                                 |
-| `expanded_options`          | `true` / `false`                     | `false`       | Offer [difficulty selection](docs/features/ADVENTURE_DIFFICULTY.md), extended character selection and [2P co-op](docs/features/2P_ADVENTURE.md) when creating an Adventure. |
+| `expanded_options`          | `true` / `false`                     | `false`       | Offer [difficulty selection](docs/features/ADVENTURE_DIFFICULTY.md), extended character selection, [2P co-op](docs/features/2P_ADVENTURE.md) and the Adventure Options screen ([Chaos](docs/features/CHAOS.md)) when creating an Adventure. |
 | `save_anywhere`             | `true` / `false`                     | `false`       | Allows to save/load anywhere in the adventure mode hubs by pressing select or the equivalent key  |
 | `unlock_all_gates`          | `true` / `false`                     | `false`       | Opens all adventure wood gates bypassing the key requirements                                     |
 | `unlock_all_portals`        | `true` / `false`                     | `false`       | Unlock all warp pads and boss garages                                                             |

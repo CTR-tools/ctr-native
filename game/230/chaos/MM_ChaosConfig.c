@@ -310,6 +310,11 @@ static bool Chaos_CanConfirm(void)
 	return false;
 }
 
+bool MM_ChaosConfig_CanConfirm(void)
+{
+	return Chaos_CanConfirm();
+}
+
 void MM_ChaosConfig_OnEnter(void)
 {
 	Chaos_OnEnter(NULL, false);
@@ -538,7 +543,7 @@ static void MM_MenuProc_ChaosConfig(struct RectMenu *menu)
 		}
 		else
 		{
-			MM_NewLoad_FinishChaosSetup();
+			MM_AdventureOptions_Resume();
 		}
 	}
 	else if (leave)
@@ -554,7 +559,7 @@ static void MM_MenuProc_ChaosConfig(struct RectMenu *menu)
 		}
 		else
 		{
-			MM_NewLoad_ReturnFromChaosSetup();
+			MM_AdventureOptions_Resume();
 		}
 	}
 }

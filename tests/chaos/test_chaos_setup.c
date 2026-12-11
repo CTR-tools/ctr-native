@@ -17,7 +17,6 @@ static bool s_drewEffects;
 static bool s_drewConfirm;
 static s16 s_confirmColor;
 static bool s_drewOnOff;
-static int s_finishes;
 static int s_returns;
 static bool s_drewBeforeExit;
 static int s_testLevel;
@@ -87,27 +86,38 @@ void GAMEPROG_ResetAdvMultiplayer(struct AdvMultiplayerSettings *settings)
 void MainRaceTrack_RequestLoad(s16 level)
 {
 	s_testLevel = level;
+	s_drewBeforeExit = s_drawnFrames != 0 && s_drawnRows != 0;
 }
 void RECTMENU_Hide(struct RectMenu *menu)
 {
 	menu->state |= NEEDS_TO_CLOSE;
 }
 
-void MM_NewLoad_FinishChaosSetup(void)
-{
-	s_finishes++;
-	s_drewBeforeExit = s_drawnFrames != 0 && s_drawnRows != 0;
-}
-
-void MM_NewLoad_ReturnFromChaosSetup(void)
+static void CountedResume(void)
 {
 	s_returns++;
 	s_drewBeforeExit = s_drawnFrames != 0 && s_drawnRows != 0;
 }
 
+static int s_nameEntries;
+static int s_racerReturns;
+void SubmitName_RestoreName(s16 mode)
+{
+	(void)mode;
+	s_nameEntries++;
+}
+void MM_NewLoad_ReopenCharacterSelect(void)
+{
+	s_racerReturns++;
+}
+
 // Exercise the real input callback; drawing doubles record submissions, not pixels.
 #include <game/230/chaos/MM_ChaosTestRace.c>
+// Chaos Setup's way back is counted; the screen it returns to is exercised on its own.
+#define MM_AdventureOptions_Resume CountedResume
 #include <game/230/chaos/MM_ChaosConfig.c>
+#undef MM_AdventureOptions_Resume
+#include <game/230/MM_AdventureOptions.c>
 #include <game/MAIN/MainFreeze_Chaos.c>
 
 static const char *s_drawnLabels[FULLSCREEN_MENU_MAX_VISIBLE_ROWS];
@@ -218,7 +228,6 @@ static void EnterSetup(void)
 		sdata->chaosSettings.effects[effect] = ChaosEffect_Def((ChaosEffectId)effect) != NULL;
 	}
 	sdata->chaosSettings.enabledCount = ChaosEffect_CountEnabled(sdata->chaosSettings.effects);
-	s_finishes = 0;
 	s_returns = 0;
 	s_sessionFinishes = 0;
 	s_sessionReturns = 0;
@@ -306,7 +315,7 @@ static void TestEffectsCommitAndPageTransitions(void)
 	CTR_TEST_CHECK_EQ(s_returns, 0, "Effects Back stays inside the setup screen");
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.numSettings - 1;
 	Frame(BTN_CROSS, 0);
-	CTR_TEST_CHECK_EQ(s_finishes, 1, "Confirm proceeds once");
+	CTR_TEST_CHECK_EQ(s_returns, 1, "Confirm proceeds once");
 	CTR_TEST_CHECK(s_drewBeforeExit, "Confirm draws before handing control back to the chain");
 }
 
@@ -343,7 +352,7 @@ static void TestConfirmRequiresAnEffect(void)
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.numSettings - 1;
 	Frame(BTN_CROSS, 0);
 	Frame(BTN_CIRCLE, 0);
-	CTR_TEST_CHECK_EQ(s_finishes, 0, "neither activation button can finish an empty Chaos selection");
+	CTR_TEST_CHECK_EQ(s_returns, 0, "neither activation button can finish an empty Chaos selection");
 	CTR_TEST_CHECK_EQ(s_returns, 0, "a disabled Confirm keeps the creation settings open");
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.effectsRow;
 	Frame(BTN_CROSS, 0);
@@ -353,7 +362,7 @@ static void TestConfirmRequiresAnEffect(void)
 	CTR_TEST_CHECK_EQ(s_confirmColor, ORANGE, "Confirm regains its normal color as soon as an effect is selected");
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.numSettings - 1;
 	Frame(BTN_CROSS, 0);
-	CTR_TEST_CHECK_EQ(s_finishes, 1, "one selected effect is sufficient to confirm creation");
+	CTR_TEST_CHECK_EQ(s_returns, 1, "one selected effect is sufficient to confirm creation");
 	CTR_TEST_CHECK(s_drewBeforeExit, "re-enabled Confirm preserves the draw-before-exit handoff");
 }
 
@@ -422,7 +431,7 @@ static void TestResidentRestore(void)
 	CTR_TEST_CHECK(!s_drewInterval && s_drewEffects && s_drewConfirm, "the restored row cache agrees with the restored trigger");
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.numSettings - 1;
 	Frame(BTN_CROSS, 0);
-	CTR_TEST_CHECK_EQ(s_finishes, 1, "Confirm still proceeds from the restored layout");
+	CTR_TEST_CHECK_EQ(s_returns, 1, "Confirm still proceeds from the restored layout");
 }
 
 static void TestPauseEntryVisibility(void)
@@ -523,7 +532,7 @@ static void TestReadOnlyPauseView(void)
 	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &pause, "Settings Back returns to the original pause menu");
 	CTR_TEST_CHECK_EQ(pause.rowSelected, 4, "the pause menu retains its selected action");
 	CTR_TEST_CHECK((s_tracker.gameMode1 & PAUSE_1) != 0, "closing the viewer keeps the game paused");
-	CTR_TEST_CHECK_EQ(s_finishes + s_returns, 0, "the viewer never calls the new-file chain");
+	CTR_TEST_CHECK_EQ(s_returns, 0, "the viewer never calls the new-file chain");
 
 	// All players may inspect pause settings, matching the parent pause menu.
 	MM_ChaosConfig_OpenReadOnly(&pause);
@@ -729,7 +738,7 @@ static void TestSessionSetup(void)
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.numSettings - 1;
 	Frame(BTN_CROSS, 0);
 	CTR_TEST_CHECK_EQ(s_sessionFinishes, 1, "Confirm resumes session selection");
-	CTR_TEST_CHECK_EQ(s_finishes, 0, "session Confirm does not advance Adventure creation");
+	CTR_TEST_CHECK_EQ(s_returns, 0, "session Confirm does not advance Adventure creation");
 	MM_ChaosConfig_OpenSession();
 	Frame(BTN_TRIANGLE, 0);
 	CTR_TEST_CHECK_EQ(s_sessionReturns, 1, "Back returns to the session mode prompt");
@@ -867,10 +876,10 @@ static void TestAdventureDistributionSetup(void)
 	sdata->chaosSettings.trigger = CHAOS_TRIGGER_EXTERNAL;
 	SelectSetting(CHAOS_SETTING_CONFIRM);
 	Frame(BTN_CROSS, 0);
-	CTR_TEST_CHECK(s_finishes == 0 && s_confirmColor == GRAY, "Adventure cannot confirm a restored personal External combination");
+	CTR_TEST_CHECK(s_returns == 0 && s_confirmColor == GRAY, "Adventure cannot confirm a restored personal External combination");
 	sdata->chaosSettings.trigger = CHAOS_TRIGGER_INTERVAL;
 	Frame(BTN_CROSS, 0);
-	CTR_TEST_CHECK_EQ(s_finishes, 1, "Adventure can confirm personal rules with only player two participating");
+	CTR_TEST_CHECK_EQ(s_returns, 1, "Adventure can confirm personal rules with only player two participating");
 	CTR_TEST_CHECK_EQ(s_sessionFinishes, 0, "Adventure confirmation keeps its own creation flow");
 	struct RectMenu pause = {0};
 	MM_ChaosConfig_OpenReadOnly(&pause);
@@ -1085,8 +1094,70 @@ static void TestChaosRaceShortcut(void)
 	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &pause, "pause Start returns to the pause menu");
 }
 
+static void OptionsFrame(int tapped)
+{
+	sdata->frameCounter++;
+	s_drawnRows = 0;
+	sdata->gGamepads->gamepad[0].buttonsTapped = tapped;
+	sdata->gGamepads->gamepad[0].buttonsHeldCurrFrame = 0;
+	sdata->AnyPlayerHold = 0;
+	sdata->adventureOptionsMenu.funcPtr(&sdata->adventureOptionsMenu);
+}
+
+static void TestAdventureOptionsScreen(void)
+{
+	CTR_TEST_SECTION("Adventure Options sets up Chaos and starts or leaves the new Adventure");
+	EnterSetup();
+	sdata->chaosSettings.armed = false;
+	s_nameEntries = 0;
+	s_racerReturns = 0;
+	struct RectMenu *menu = MM_AdventureOptions_Enter();
+	CTR_TEST_CHECK(menu == &sdata->adventureOptionsMenu, "the screen is resident");
+	CTR_TEST_CHECK_EQ(menu->rowSelected, 5, "the cursor starts on Start, with no Chaos Setup row while Chaos is off");
+
+	menu->rowSelected = 0;
+	OptionsFrame(BTN_RIGHT);
+	CTR_TEST_CHECK(sdata->chaosSettings.armed, "Right turns Chaos on");
+	menu->rowSelected = 1;
+	OptionsFrame(BTN_CROSS);
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &sdata->chaosMenu.menu, "the row it adds opens Chaos Setup");
+	MM_AdventureOptions_Resume();
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == menu, "which comes back here");
+
+	// Rows still to be built answer nothing.
+	sdata->ptrDesiredMenu = NULL;
+	for (int row = 2; row <= 5; row++)
+	{
+		menu->rowSelected = (s16)row;
+		OptionsFrame(0);
+		OptionsFrame(BTN_CROSS);
+	}
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == NULL && s_nameEntries == 0, "unavailable rows do nothing");
+
+	menu->rowSelected = 6;
+	OptionsFrame(BTN_CROSS);
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &data.menuSubmitName && s_nameEntries == 1, "Start goes on to name entry");
+
+	sdata->chaosSettings.durationSeconds = 25;
+	menu->rowSelected = 0;
+	OptionsFrame(BTN_CROSS);
+	CTR_TEST_CHECK(!sdata->chaosSettings.armed && sdata->chaosSettings.durationSeconds == 25, "turning Chaos off keeps its rules");
+	OptionsFrame(BTN_TRIANGLE);
+	CTR_TEST_CHECK_EQ(s_racerReturns, 1, "Back returns to character selection");
+
+	sdata->chaosSettings.armed = true;
+	memset(sdata->chaosSettings.effects, 0, sizeof(sdata->chaosSettings.effects));
+	sdata->chaosSettings.enabledCount = 0;
+	menu = MM_AdventureOptions_Enter();
+	sdata->ptrDesiredMenu = NULL;
+	OptionsFrame(0);
+	OptionsFrame(BTN_CROSS);
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == NULL, "Chaos with no effect left cannot start");
+}
+
 int main(void)
 {
+	TestAdventureOptionsScreen();
 	TestCompatibleEffectRows();
 	TestIncompatibleSelectionCannotConfirm();
 	TestTriggerLayoutAndIntervalRetention();

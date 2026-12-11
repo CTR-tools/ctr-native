@@ -14,8 +14,8 @@ Enable **Chaos** under **General** in **Options Config**, or set `chaos_mode = t
 in the `[General]` section of `config.ini` (default: `false`). Then select
 **Arcade**, **VS** or **Battle** from the main menu. Choose the player count, then choose **Chaos**.
 Confirm the rules, then continue through the difficulty (Arcade), character and track selection. 
-With the option disabled, the mode prompt is skipped and new session races are Regular. The same option controls
-the Chaos prompt when creating a new Adventure.
+With the option disabled, the mode prompt is skipped and new session races are Regular. Adventure does not
+use this option.
 
 Chaos supports up to four human players where the underlying mode allows them.
 Effects requiring racing bots are excluded when the event has no bot grid;
@@ -52,18 +52,15 @@ player must remain ON to confirm. The selection works with both distributions:
 
 ## Starting a Chaos file
 
-1. Enable **Chaos** under **General** in the in-game **Options Config** menu,
-   or set `chaos_mode = true` in the `[General]` section of `config.ini`.
-2. Start a **New Adventure** and choose **Chaos** at the mode prompt. Choose
-   **Regular** to create an ordinary Adventure instead.
-3. Configure Chaos, select **Confirm**, then continue to character selection.
+1. Enable **Expanded Options** under **Adventure** in the in-game **Options Config**
+   menu, or set `expanded_options = true` in the `[Adventure]` section of `config.ini`.
+2. Start a **New Adventure**, choose difficulty, players and characters.
+3. On **Adventure Options**, turn **Chaos** on. **Chaos Setup** appears below it
+   to change the rules.
+4. Select **Start Adventure** and enter your name.
 
-![New Adventure mode selection showing Chaos and Regular](images/chaos-mode-choice.jpg)
-
-The **Chaos** option only gates this creation prompt. Your choice and Chaos rules
-are stored in the Adventure save slot. Loading a Chaos file does not show setup
-again, and turning the Chaos option off does not disable Chaos in that file.
-Existing Regular files stay Regular.
+Your choice and Chaos rules are stored in the Adventure save slot. Loading a Chaos
+file does not show setup again. Existing Regular files stay Regular.
 
 ## Choosing the rules
 
