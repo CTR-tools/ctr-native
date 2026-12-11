@@ -351,7 +351,7 @@ void *LOAD_DramFile(void *bigfile, int fileIndex, void *destination, u32 *size, 
 	CTR_TEST_CHECK(character >= 0 && character < GAME_CHARACTER_COUNT, "preloading requests a playable character model");
 	s_characterModelReads++;
 	*size = sizeof(s_characterModelFiles[character]);
-	return &s_characterModelFiles[character];
+	return &s_characterModelFiles[character].model;
 }
 
 void UI_DrawWrongWay(const struct Driver *driver)
