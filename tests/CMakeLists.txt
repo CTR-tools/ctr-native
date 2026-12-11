@@ -63,6 +63,7 @@ function(ctr_add_test_suite NAME)
 endfunction()
 
 ctr_add_test_suite(test_overlay_runtime SOURCES test_overlay_runtime.c)
+ctr_add_test_suite(test_checkpoint_slots SOURCES test_checkpoint_slots.c)
 
 ctr_add_test_suite(test_build_info
     SOURCES build-info/test_build_info.c ${CMAKE_SOURCE_DIR}/platform/native_build_info.c
