@@ -31,6 +31,34 @@ static bool IsArena(int level)
 	return level >= NITRO_COURT && level <= LAB_BASEMENT;
 }
 
+static const struct AdventureRandomizerOptions destinationsOnly = {.destinations = true};
+
+static int Count(const struct AdventureRules *rules, int rewardKind)
+{
+	int count = 0;
+	for (int event = 0; event < rules->eventCount; event++)
+	{
+		for (int position = 0; position < rules->events[event].positionCount; position++)
+		{
+			count += rules->events[event].positions[position].kind == rewardKind;
+		}
+	}
+	return count;
+}
+
+static int KeysOnBosses(const struct AdventureRules *rules)
+{
+	int count = 0;
+	for (int event = 0; event < rules->eventCount; event++)
+	{
+		for (int position = 0; position < rules->events[event].positionCount; position++)
+		{
+			count += rules->events[event].kind == ADV_EVENT_BOSS && rules->events[event].positions[position].kind == ADV_REWARD_KIND_KEY;
+		}
+	}
+	return count;
+}
+
 int main(void)
 {
 	struct RetailFixture retail;
@@ -115,14 +143,55 @@ int main(void)
 		}
 	}
 	CTR_TEST_CHECK_EQ(traded, 0, "a crystal challenge always gives a token and a trophy race a trophy");
+	CTR_TEST_SECTION("Rewards");
+	const struct AdventureRandomizerOptions rewardsOnly = {.rewards = true};
+	const struct AdventureRandomizerOptions keysOnly = {.keys = true};
+	const struct AdventureRandomizerOptions both = {.rewards = true, .keys = true};
+	int changed = 0, countsKept = 0, keysStayed = 0, keysLeft = 0, keysMoved = 0, keysAlone = 0;
+	for (uint32_t seed = 1; seed <= 200; seed++)
+	{
+		struct AdventureRules rules = original;
+		AdventureRandomizer_Rewards(&rules, &rewardsOnly, seed);
+		changed += memcmp(&rules, &original, sizeof(rules)) != 0;
+		for (int kind = ADV_REWARD_KIND_NONE; kind <= ADV_REWARD_KIND_FINALE; kind++)
+		{
+			countsKept += Count(&rules, kind) != Count(&original, kind);
+		}
+		keysStayed += KeysOnBosses(&rules) != ADV_REWARD_BOSS_KEY_COUNT;
+		struct AdventureRules moved = original;
+		AdventureRandomizer_Rewards(&moved, &both, seed);
+		keysLeft += KeysOnBosses(&moved) < ADV_REWARD_BOSS_KEY_COUNT;
+		struct AdventureRules only = original;
+		AdventureRandomizer_Rewards(&only, &keysOnly, seed);
+		keysMoved += KeysOnBosses(&only) < ADV_REWARD_BOSS_KEY_COUNT;
+		keysAlone += Count(&only, ADV_REWARD_KIND_KEY) != ADV_REWARD_BOSS_KEY_COUNT || Count(&only, ADV_REWARD_KIND_TROPHY) != Count(&original, ADV_REWARD_KIND_TROPHY);
+	}
+	CTR_TEST_CHECK_EQ(changed, 200, "randomizing rewards moves them");
+	CTR_TEST_CHECK_EQ(countsKept, 0, "every kind of reward keeps its count");
+	CTR_TEST_CHECK_EQ(keysStayed, 0, "the keys stay on their bosses unless asked to move");
+	CTR_TEST_CHECK(keysLeft > 150 && keysMoved > 150, "asked to move, they leave the bosses, with the other rewards or alone");
+	CTR_TEST_CHECK_EQ(keysAlone, 0, "moving only the keys keeps every count");
+	struct AdventureRules finale = original;
+	AdventureRandomizer_Rewards(&finale, &both, 9);
+	CTR_TEST_CHECK_EQ(Count(&finale, ADV_REWARD_KIND_FINALE), Count(&original, ADV_REWARD_KIND_FINALE), "the finale is not dealt out");
+	int everything = 0;
+	for (uint32_t seed = 1; seed <= 100; seed++)
+	{
+		const struct AdventureRandomizerOptions all = {.destinations = true, .rewards = true, .keys = true};
+		s_retail = original;
+		everything += AdventureRandomizer_Apply(&all, seed) && AdventureValidation_Playable(&s_active);
+	}
+	CTR_TEST_CHECK_EQ(everything, 100, "everything together still gives a completable adventure");
+
 	CTR_TEST_SECTION("Active adventure");
 	s_retail = original;
 	memset(&s_active, 0, sizeof(s_active));
-	CTR_TEST_CHECK(AdventureRandomizer_Apply(5) && s_begun == 1, "the active adventure becomes the randomized one");
+	s_begun = 0;
+	CTR_TEST_CHECK(AdventureRandomizer_Apply(&destinationsOnly, 5) && s_begun == 1, "the active adventure becomes the randomized one");
 	CTR_TEST_CHECK(memcmp(&s_active, &original, sizeof(original)) != 0 && AdventureValidation_Playable(&s_active), "which can still be completed");
 	struct AdventureRules clean = s_active;
 	AdventureRules_RemoveEvent(&s_active, 0);
-	AdventureRandomizer_Apply(5);
+	AdventureRandomizer_Apply(&destinationsOnly, 5);
 	CTR_TEST_CHECK(memcmp(&s_active, &clean, sizeof(clean)) == 0, "the active adventure does not matter, the original campaign is what is shuffled");
 	return CtrTest_Summary();
 }

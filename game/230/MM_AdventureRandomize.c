@@ -37,13 +37,27 @@ static const int s_adventureRandomizeLabels[ADV_RANDOMIZE_ROW_COUNT] = {
 };
 
 // What the player asked to randomize, kept for the next visit.
-static bool s_randomizeDestinations = true;
+static struct AdventureRandomizerOptions s_randomizeOptions = {.destinations = true};
 static int s_randomizeNotice;
+
+static bool *AdventureRandomize_Toggle(enum AdventureRandomizeRow row)
+{
+	bool *toggles[ADV_RANDOMIZE_ROW_COUNT] = {
+		[ADV_RANDOMIZE_DESTINATIONS] = &s_randomizeOptions.destinations,
+		[ADV_RANDOMIZE_REWARDS] = &s_randomizeOptions.rewards,
+		[ADV_RANDOMIZE_KEYS] = &s_randomizeOptions.keys,
+	};
+	return toggles[row];
+}
 
 // The other rows are not offered yet.
 static bool AdventureRandomize_Enabled(enum AdventureRandomizeRow row)
 {
-	return row == ADV_RANDOMIZE_DESTINATIONS || (row == ADV_RANDOMIZE_APPLY && s_randomizeDestinations);
+	if (row == ADV_RANDOMIZE_APPLY)
+	{
+		return s_randomizeOptions.destinations || s_randomizeOptions.rewards || s_randomizeOptions.keys;
+	}
+	return AdventureRandomize_Toggle(row) != NULL;
 }
 
 static void AdventureRandomize_DrawRow(const void *context, int row, int y, bool selected, uint32_t *ot)
@@ -51,22 +65,24 @@ static void AdventureRandomize_DrawRow(const void *context, int row, int y, bool
 	(void)context;
 	(void)selected;
 	FullScreenMenu_DrawRowLabelEnabled(LANG_GetString(s_adventureRandomizeLabels[row]), AdventureRandomize_Enabled((enum AdventureRandomizeRow)row), y, ot);
-	if (row == ADV_RANDOMIZE_DESTINATIONS)
+	const bool *toggle = AdventureRandomize_Toggle((enum AdventureRandomizeRow)row);
+	if (toggle != NULL)
 	{
-		FullScreenMenu_DrawOnOff(s_randomizeDestinations, y, ot);
+		FullScreenMenu_DrawOnOff(*toggle, y, ot);
 	}
 }
 
 static void AdventureRandomize_Activate(struct RectMenu *menu, u32 tapped)
 {
-	if (menu->rowSelected == ADV_RANDOMIZE_DESTINATIONS && FullScreenMenu_ChoiceDirection(tapped) != 0)
+	bool *toggle = AdventureRandomize_Toggle((enum AdventureRandomizeRow)menu->rowSelected);
+	if (toggle != NULL && FullScreenMenu_ChoiceDirection(tapped) != 0)
 	{
-		s_randomizeDestinations = !s_randomizeDestinations;
+		*toggle = !*toggle;
 		FullScreenMenu_PlayChoiceSound(tapped);
 	}
-	else if (menu->rowSelected == ADV_RANDOMIZE_APPLY && s_randomizeDestinations && FullScreenMenu_Confirm(tapped))
+	else if (menu->rowSelected == ADV_RANDOMIZE_APPLY && AdventureRandomize_Enabled(ADV_RANDOMIZE_APPLY) && FullScreenMenu_Confirm(tapped))
 	{
-		s_randomizeNotice = AdventureRandomizer_Apply((uint32_t)MixRNG_Scramble()) ? LNG_EXPANDED_ADVENTURE_RANDOMIZED : LNG_EXPANDED_ADVENTURE_RANDOMIZE_FAILED;
+		s_randomizeNotice = AdventureRandomizer_Apply(&s_randomizeOptions, (uint32_t)MixRNG_Scramble()) ? LNG_EXPANDED_ADVENTURE_RANDOMIZED : LNG_EXPANDED_ADVENTURE_RANDOMIZE_FAILED;
 	}
 }
 

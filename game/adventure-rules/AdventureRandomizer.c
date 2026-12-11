@@ -7,8 +7,17 @@ enum
 {
 	// Every portal that plays a track: four hubs of five, and the two relic-only ones.
 	ADV_RANDOMIZER_MAX_PORTALS = ADV_REWARD_HUB_COUNT * (ADV_RULES_HUB_PORTAL_COUNT + 1) + 2,
+	// Every reward position that is not the end of the adventure: 99 in the original campaign.
+	ADV_RANDOMIZER_MAX_SLOTS = ADV_RULES_MAX_EVENTS * ADV_RULES_MAX_POSITIONS,
+	ADV_RANDOMIZER_ATTEMPTS = 8,
 	// The game's generator needs both words of its state, which a seed fills only one of.
 	ADV_RANDOMIZER_SEED_SALT = 0x493583fe,
+};
+
+struct AdventureRandomizerSlot
+{
+	int event;
+	int position;
 };
 
 struct AdventureRandomizerPortal
@@ -101,14 +110,100 @@ void AdventureRandomizer_Destinations(struct AdventureRules *rules, uint32_t see
 	AdventureRandomizer_Adapt(rules);
 }
 
-bool AdventureRandomizer_Apply(uint32_t seed)
+static struct AdventureReward *AdventureRandomizer_Reward(struct AdventureRules *rules, struct AdventureRandomizerSlot slot)
 {
-	struct AdventureRules rules = *AdventureSession_RetailRules();
-	AdventureRandomizer_Destinations(&rules, seed);
-	if (!AdventureValidation_LowerThresholds(&rules))
+	return &rules->events[slot.event].positions[slot.position];
+}
+
+// The positions that can hold any reward, with or without the keys' own; the finale is not one.
+static int AdventureRandomizer_Slots(struct AdventureRules *rules, bool keys, struct AdventureRandomizerSlot slots[ADV_RANDOMIZER_MAX_SLOTS])
+{
+	int count = 0;
+	for (int event = 0; event < rules->eventCount; event++)
 	{
-		return false;
+		for (int position = 0; position < rules->events[event].positionCount; position++)
+		{
+			const int kind = rules->events[event].positions[position].kind;
+			if (kind != ADV_REWARD_KIND_FINALE && (keys || kind != ADV_REWARD_KIND_KEY))
+			{
+				slots[count++] = (struct AdventureRandomizerSlot){event, position};
+			}
+		}
 	}
-	AdventureSession_BeginCustom(&rules);
-	return true;
+	return count;
+}
+
+static void AdventureRandomizer_ShuffleRewards(struct RngDeadCoedState *rng, struct AdventureRules *rules, const struct AdventureRandomizerSlot *slots, int count)
+{
+	for (int i = count - 1; i > 0; i--)
+	{
+		struct AdventureReward *first = AdventureRandomizer_Reward(rules, slots[i]);
+		struct AdventureReward *second = AdventureRandomizer_Reward(rules, slots[(uint32_t)RngDeadCoed(rng) % (uint32_t)(i + 1)]);
+		const struct AdventureReward swapped = *first;
+		*first = *second;
+		*second = swapped;
+	}
+}
+
+// The positions whose rewards trade places. Randomizing rewards deals out all of them, the
+// keys' own only when they may move too. Moving only the keys trades each with the reward of
+// another position drawn for it.
+static int AdventureRandomizer_Group(struct RngDeadCoedState *rng, struct AdventureRules *rules, const struct AdventureRandomizerOptions *options,
+                                     struct AdventureRandomizerSlot group[ADV_RANDOMIZER_MAX_SLOTS])
+{
+	if (options->rewards || !options->keys)
+	{
+		return options->rewards ? AdventureRandomizer_Slots(rules, options->keys, group) : 0;
+	}
+	struct AdventureRandomizerSlot others[ADV_RANDOMIZER_MAX_SLOTS];
+	const int available = AdventureRandomizer_Slots(rules, false, others);
+	int count = 0;
+	for (int event = 0; event < rules->eventCount; event++)
+	{
+		for (int position = 0; position < rules->events[event].positionCount; position++)
+		{
+			if (rules->events[event].positions[position].kind == ADV_REWARD_KIND_KEY)
+			{
+				group[count++] = (struct AdventureRandomizerSlot){event, position};
+			}
+		}
+	}
+	const int keys = count;
+	for (int i = 0; i < keys && i < available; i++)
+	{
+		const int drawn = i + (int)((uint32_t)RngDeadCoed(rng) % (uint32_t)(available - i));
+		const struct AdventureRandomizerSlot slot = others[drawn];
+		others[drawn] = others[i];
+		group[count++] = slot;
+	}
+	return count;
+}
+
+void AdventureRandomizer_Rewards(struct AdventureRules *rules, const struct AdventureRandomizerOptions *options, uint32_t seed)
+{
+	struct RngDeadCoedState rng = {.state0 = seed, .state1 = ADV_RANDOMIZER_SEED_SALT};
+	struct AdventureRandomizerSlot group[ADV_RANDOMIZER_MAX_SLOTS];
+	const int count = AdventureRandomizer_Group(&rng, rules, options, group);
+	AdventureRandomizer_ShuffleRewards(&rng, rules, group, count);
+}
+
+bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options, uint32_t seed)
+{
+	for (int attempt = 0; attempt < ADV_RANDOMIZER_ATTEMPTS; attempt++)
+	{
+		struct AdventureRules rules = *AdventureSession_RetailRules();
+		if (options->destinations)
+		{
+			AdventureRandomizer_Destinations(&rules, seed + (uint32_t)attempt);
+		}
+		AdventureRandomizer_Rewards(&rules, options, seed + (uint32_t)attempt);
+		// Thresholds are only lowered when no attempt came out completable as it was.
+		const bool lastAttempt = attempt == ADV_RANDOMIZER_ATTEMPTS - 1;
+		if (AdventureValidation_Playable(&rules) || (lastAttempt && AdventureValidation_LowerThresholds(&rules)))
+		{
+			AdventureSession_BeginCustom(&rules);
+			return true;
+		}
+	}
+	return false;
 }

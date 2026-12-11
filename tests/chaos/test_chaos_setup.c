@@ -127,8 +127,9 @@ int NativeFileDialog_SaveAdventureRules(void) { return 1; }
 enum NativeFolderDialogResult NativeFolderDialog_Result(void) { return s_dialogResult; }
 const char *NativeFolderDialog_Path(void) { return "rules.toml"; }
 s32 MixRNG_Scramble(void) { return 7; }
-bool AdventureRandomizer_Apply(uint32_t seed)
+bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options, uint32_t seed)
 {
+	(void)options;
 	(void)seed;
 	s_randomizes++;
 	return s_randomizeResult;
@@ -1165,11 +1166,18 @@ static void TestRandomizeScreen(void)
 	RandomizeFrame(BTN_RIGHT);
 	menu->rowSelected = ADV_RANDOMIZE_APPLY;
 	RandomizeFrame(BTN_CROSS);
-	CTR_TEST_CHECK(!s_randomizeDestinations && s_randomizes == 2, "with nothing to randomize Apply does nothing");
+	CTR_TEST_CHECK(!s_randomizeOptions.destinations && s_randomizes == 2, "with nothing to randomize Apply does nothing");
 	menu->rowSelected = ADV_RANDOMIZE_REWARDS;
+	RandomizeFrame(BTN_RIGHT);
+	menu->rowSelected = ADV_RANDOMIZE_KEYS;
+	RandomizeFrame(BTN_RIGHT);
+	menu->rowSelected = ADV_RANDOMIZE_APPLY;
 	RandomizeFrame(BTN_CROSS);
-	CTR_TEST_CHECK_EQ(s_randomizes, 2, "rows still to be built do nothing");
-	s_randomizeDestinations = true;
+	CTR_TEST_CHECK(s_randomizeOptions.rewards && s_randomizeOptions.keys && s_randomizes == 3, "rewards and keys can be asked for on their own");
+	menu->rowSelected = ADV_RANDOMIZE_BOSSES;
+	RandomizeFrame(BTN_CROSS);
+	CTR_TEST_CHECK_EQ(s_randomizes, 3, "rows still to be built do nothing");
+	s_randomizeOptions = (struct AdventureRandomizerOptions){.destinations = true};
 	sdata->ptrDesiredMenu = NULL;
 	RandomizeFrame(BTN_TRIANGLE);
 	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &sdata->adventureOptionsMenu, "Back returns to Adventure Options");
