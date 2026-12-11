@@ -1,5 +1,6 @@
 #include <common.h>
 #include <extended_lap_times.h>
+#include "Vehicle/VehicleRetailMemory.h"
 
 enum PlayLevelConstants
 {
@@ -344,7 +345,7 @@ void PlayLevel_UpdateLapStats(void)
 			// if player did not JUST cross finish backwards
 			else
 			{
-				u32 trackLen = gGT->level1->ptr_restart_points[0].distToFinish;
+				u32 trackLen = gGT->level1->ptr_restart_points != NULL ? gGT->level1->ptr_restart_points[0].distToFinish : VEH_RETAIL_LOW_MEMORY_DIST_TO_FINISH;
 
 				if (
 				    // if player did not EVER cross finish backwards

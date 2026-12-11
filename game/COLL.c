@@ -498,7 +498,7 @@ u32 COLL_FIXED_INSTANC_TestPoint(struct ScratchpadStruct *sps, struct BSP *node)
 	CollFixed_GteLoadVZ0(normalZ);
 	CollFixed_GteMVMVA();
 
-	s32 len = SquareRoot0(CollFixed_GteReadMAC1());
+	s32 len = SquareRoot0_stub(CollFixed_GteReadMAC1());
 	s32 invLen = CTR_MipsDiv(0x1000000, len);
 
 	normalX = CTR_MipsSra(CTR_MipsMulLo(normalX, invLen), 12);

@@ -1,4 +1,5 @@
 #include "VehCommon.h"
+#include "VehicleRetailMemory.h"
 #include <custom-characters/character_resources.h>
 
 enum
@@ -246,7 +247,7 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 			{
 				// NOTE(aalhendi): Retail does an unguarded low-address read here;
 				// native cannot dereference PS1 null-space for menu/hub-style LEVs.
-				driver->distanceToFinish_checkpoint = 0;
+				driver->distanceToFinish_checkpoint = VEH_RETAIL_LOW_MEMORY_DIST_TO_FINISH << 3;
 			}
 			else
 			{
@@ -678,7 +679,11 @@ void VehBirth_NonGhost(struct Thread *t, int index)
 	VehBirth_TireSprites(t);
 	// NOTE(aalhendi): Retail leaves terrainMeta2 unset until COLL_FIXED;
 	// native cannot dereference the PS1 low-memory null-space before then.
-	d->terrainMeta2 = d->terrainMeta1;
+	local_persist struct Terrain lowMemoryTerrain = {
+	    .flags = VEH_RETAIL_LOW_MEMORY_TERRAIN_FLAGS,
+	    .speedMultiplier = VEH_RETAIL_LOW_MEMORY_SPEED_MULTIPLIER,
+	};
+	d->terrainMeta2 = &lowMemoryTerrain;
 	if ((GAME_TRACKER->gameMode1 & GAME_MODE_MENU_OR_CUTSCENE_MASK) == 0 && playerIndex < GAME_TRACKER->numPlyrCurrGame)
 	{
 		const int defaultClass = Character_DriverEngine(playerIndex);

@@ -804,8 +804,6 @@ internal void NativeCheckpoint_RelocateDriver(const struct NativeCheckpointHeade
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, currBlockTouching),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, underDriver),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, lastValid),
-	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, terrainMeta1),
-	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, terrainMeta2),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, instBigNum),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, instFruitDisp),
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct Driver, thCloud),
@@ -825,6 +823,8 @@ internal void NativeCheckpoint_RelocateDriver(const struct NativeCheckpointHeade
 	}
 
 	NativeCheckpoint_RelocateFields(oldHeader, liveHeader, driver, fields, len(fields));
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &driver->terrainMeta1);
+	NativeCheckpoint_RelocatePointerOrImageSlot(oldHeader, liveHeader, &driver->terrainMeta2);
 
 	for (u32 i = 0; i < len(driver->funcPtrs); i++)
 	{

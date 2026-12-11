@@ -306,16 +306,11 @@ void MainFrame_RenderFrame(struct GameTracker *gGT, struct GamepadSystem *gGamep
 
 			MainFrame_UpdateRaceEndHacks(gGT, gGamepads);
 
-			// NOTE(aalhendi): Native menu/adventure-hub LEVs may publish no
-			// restart table. Retail lap stats assume the table exists whenever
-			// this caller reaches them; keep the retail lap path intact.
-			if ((gGT->level1 != NULL) && (gGT->level1->ptr_restart_points != NULL) && (gGT->level1->cnt_restart_points != 0))
+			// Battle still updates ranks and race-end state without a restart table.
+			if (gGT->level1 != NULL && ((gGT->gameMode1 & BATTLE_MODE) != 0 ||
+			    (gGT->level1->ptr_restart_points != NULL && gGT->level1->cnt_restart_points != 0)))
 			{
-				// Battle mode has no laps, so no lap stats
-				if ((gGT->gameMode1 & BATTLE_MODE) == 0)
-				{
-					PlayLevel_UpdateLapStats();
-				}
+				PlayLevel_UpdateLapStats();
 			}
 		}
 		MAINFRAME_PERF_END(NATIVE_PERF_BUCKET_MAINFRAME_POST_LEVEL);

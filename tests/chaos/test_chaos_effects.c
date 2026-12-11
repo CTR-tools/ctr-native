@@ -4767,6 +4767,26 @@ static void TestSenileMask(void)
 	CTR_TEST_CHECK(!Chaos_PlayWrongWayVoice(), "reset leaves no Senile Mask playback pending");
 }
 
+static void TestBattleWithoutRestartTable(void)
+{
+	CTR_TEST_SECTION("battle results update without a restart table");
+	struct TeleportWorld world;
+	SetupTeleport(&world, 2, 0);
+	s_tracker.gameMode1 = BATTLE_MODE;
+	world.level.ptr_restart_points = NULL;
+	world.level.cnt_restart_points = 0;
+	world.racers.drivers[0].lapIndex = 0;
+	world.racers.drivers[1].lapIndex = 0;
+	world.racers.drivers[0].actionsFlagSet |= ACTION_RACE_FINISHED;
+	world.racers.drivers[0].driverRank = 0;
+	world.racers.drivers[1].actionsFlagSet |= ACTION_RACE_FINISHED;
+	world.racers.drivers[1].driverRank = 1;
+	PlayLevel_UpdateLapStats();
+	CTR_TEST_CHECK_EQ(s_teleportRaceEnds, 1, "battle standings enter the shared result flow without navigation data");
+	CTR_TEST_CHECK_EQ(world.racers.drivers[1].lapIndex, 0, "battle completion does not count a racing lap");
+	Chaos_Reset();
+}
+
 int main(void)
 {
 	TestSteeringAndDriverScope();
@@ -4783,6 +4803,7 @@ int main(void)
 	TestAdventureParticipantEffects();
 	TestTeleport();
 	TestKingCrimson();
+	TestBattleWithoutRestartTable();
 	TestTeleportProgressProjection();
 	TestDefectiveTeleport();
 	TestTimeStop();
