@@ -374,6 +374,15 @@ void AdventureRules_ChangeKind(struct AdventureRules *rules, int event, int kind
 	rules->lookup[entry->kind][entry->hub][entry->portal] = -1;
 	entry->kind = (uint8_t)kind;
 	rules->lookup[kind][entry->hub][entry->portal] = (int8_t)event;
+	if (kind == ADV_EVENT_TROPHY_RACE)
+	{
+		AdventureRules_SetSingle(entry, ADV_REWARD_KIND_TROPHY, 0);
+	}
+	else if (kind == ADV_EVENT_CRYSTAL_ARENA)
+	{
+		AdventureRules_SetSingle(entry, ADV_REWARD_KIND_TOKEN, ADV_RULES_TOKEN_COLOR_COUNT - 1);
+	}
+	AdventureRules_RecountPositions(rules);
 }
 
 void AdventureRules_InitPads(struct AdventureRetailPad pads[ADV_RULES_PAD_COUNT], const struct AdventureRetailSource *source)

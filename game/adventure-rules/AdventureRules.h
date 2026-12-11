@@ -193,7 +193,8 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 void AdventureRules_Clear(struct AdventureRules *rules);
 
 // Turns an event into another kind at the same portal, which must not hold one of that
-// kind. Requirements still name it.
+// kind. A trophy race or crystal challenge takes the reward the original campaign gives that
+// kind (a trophy, the purple token); requirements still name the event.
 void AdventureRules_ChangeKind(struct AdventureRules *rules, int event, int kind);
 
 // Appends a copy of the event; its index, or -1 when the set is full, a field is out of

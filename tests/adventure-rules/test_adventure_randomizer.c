@@ -101,6 +101,20 @@ int main(void)
 	struct AdventureRules fresh = original;
 	CTR_TEST_CHECK(AdventureValidation_LowerThresholds(&fresh) && memcmp(&fresh, &original, sizeof(fresh)) == 0, "a completable adventure keeps its thresholds");
 
+	CTR_TEST_SECTION("Rewards follow the role");
+	int traded = 0;
+	for (uint32_t seed = 1; seed <= 200; seed++)
+	{
+		struct AdventureRules rules = original;
+		AdventureRandomizer_Destinations(&rules, seed);
+		for (int event = 0; event < rules.eventCount; event++)
+		{
+			const struct AdventureEvent *entry = &rules.events[event];
+			traded += entry->kind == ADV_EVENT_CRYSTAL_ARENA && entry->positions[0].kind != ADV_REWARD_KIND_TOKEN;
+			traded += entry->kind == ADV_EVENT_TROPHY_RACE && entry->positions[0].kind != ADV_REWARD_KIND_TROPHY;
+		}
+	}
+	CTR_TEST_CHECK_EQ(traded, 0, "a crystal challenge always gives a token and a trophy race a trophy");
 	CTR_TEST_SECTION("Active adventure");
 	s_retail = original;
 	memset(&s_active, 0, sizeof(s_active));
