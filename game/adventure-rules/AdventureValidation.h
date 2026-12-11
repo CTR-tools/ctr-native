@@ -40,6 +40,9 @@ struct AdventureValidation
 void AdventureValidation_Run(const struct AdventureRules *rules, const struct AdventureProgress *start,
                              struct AdventureValidation *result);
 
+// Whether a fresh adventure can reach its finale and every event and reward.
+bool AdventureValidation_Playable(const struct AdventureRules *rules);
+
 // How much of a clause's counter the progress holds.
 int AdventureValidation_ClauseHave(const struct AdventureProgress *progress, const struct AdventureClause *clause);
 

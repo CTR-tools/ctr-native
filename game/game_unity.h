@@ -77,6 +77,7 @@
 #include "adventure-rules/AdventureSession.c"
 #include "adventure-rules/AdventureSlots.c"
 #include "adventure-rules/AdventureRulesFiles.c"
+#include "adventure-rules/AdventureRandomizer.c"
 #include "GAMEPROG.c"
 
 #include "GhostReplay.c"

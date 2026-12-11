@@ -219,6 +219,10 @@ int AdventureRules_FindEvent(const struct AdventureRules *rules, int kind, int h
 // so clauses run from prerequisites to the unlock itself. False when there is none.
 bool AdventureRules_UnlockClause(const struct AdventureRequirement *requirement, struct AdventureClause *unlock);
 
+// Whether an event of this kind can play that level: arenas play battle levels and nothing
+// else does, and the two tracks without CTR letters host no CTR challenge.
+bool AdventureRules_LevelFits(int kind, int level);
+
 // Whether the game has a portal where an event of this kind can stand.
 bool AdventureRules_PortalExists(int kind, int hub, int portal);
 

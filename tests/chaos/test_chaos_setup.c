@@ -1,5 +1,6 @@
 #include <shared/ctr_test.h>
 #include <common.h>
+#include <game/adventure-rules/AdventureRandomizer.h>
 #include <game/adventure-rules/AdventureRulesFiles.h>
 #include <game/adventure-rules/AdventureSession.h>
 #include <platform/native_folder_dialog.h>
@@ -117,12 +118,21 @@ void MM_NewLoad_ReopenCharacterSelect(void)
 static enum NativeFolderDialogResult s_dialogResult;
 static int s_loads;
 static int s_saves;
+static int s_randomizes;
+static bool s_randomizeResult;
 s32 DecalFont_DrawMultiLine(char *text, s16 x, s16 y, s16 width, s16 font, s16 flags)
 { (void)text; (void)x; (void)y; (void)width; (void)font; (void)flags; return 0; }
 int NativeFileDialog_OpenAdventureRules(void) { return 1; }
 int NativeFileDialog_SaveAdventureRules(void) { return 1; }
 enum NativeFolderDialogResult NativeFolderDialog_Result(void) { return s_dialogResult; }
 const char *NativeFolderDialog_Path(void) { return "rules.toml"; }
+s32 MixRNG_Scramble(void) { return 7; }
+bool AdventureRandomizer_Apply(uint32_t seed)
+{
+	(void)seed;
+	s_randomizes++;
+	return s_randomizeResult;
+}
 bool AdventureSession_IsCustom(void) { return s_loads > 0; }
 enum AdventureRulesImport AdventureRulesFiles_Import(const char *path)
 {
@@ -1167,14 +1177,19 @@ static void TestAdventureOptionsScreen(void)
 	OptionsFrame(0);
 	CTR_TEST_CHECK_EQ(s_saves, 1, "a cancelled dialog does nothing");
 
+	menu->rowSelected = 2;
+	s_randomizeResult = true;
+	OptionsFrame(BTN_CROSS);
+	CTR_TEST_CHECK(s_randomizes == 1 && s_notice == LNG_EXPANDED_ADVENTURE_RANDOMIZED, "Randomize rearranges the adventure and says so");
+	s_randomizeResult = false;
+	OptionsFrame(BTN_CROSS);
+	CTR_TEST_CHECK(s_randomizes == 2 && s_notice == LNG_EXPANDED_ADVENTURE_RANDOMIZE_FAILED, "and says when no arrangement works");
+
 	// Rows still to be built answer nothing.
 	sdata->ptrDesiredMenu = NULL;
-	for (int row = 2; row <= 3; row++)
-	{
-		menu->rowSelected = (s16)row;
-		OptionsFrame(0);
-		OptionsFrame(BTN_CROSS);
-	}
+	menu->rowSelected = 3;
+	OptionsFrame(0);
+	OptionsFrame(BTN_CROSS);
 	CTR_TEST_CHECK(sdata->ptrDesiredMenu == NULL && s_nameEntries == 0, "unavailable rows do nothing");
 
 	menu->rowSelected = 6;

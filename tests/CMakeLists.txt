@@ -190,6 +190,10 @@ ctr_add_test_suite(test_adventure_session
     SOURCES adventure-rules/test_adventure_session.c
 )
 
+ctr_add_test_suite(test_adventure_randomizer
+    SOURCES adventure-rules/test_adventure_randomizer.c
+)
+
 ctr_add_test_suite(test_adventure_save
     SOURCES adventure-rules/test_adventure_save.c
 )

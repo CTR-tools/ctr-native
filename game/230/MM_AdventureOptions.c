@@ -1,6 +1,7 @@
 #include <common.h>
 #include "menu-helpers/MM_FullScreenMenu.c"
 
+#include <game/adventure-rules/AdventureRandomizer.h>
 #include <game/adventure-rules/AdventureRulesFiles.h>
 #include <game/adventure-rules/AdventureSession.h>
 #include <platform/native_folder_dialog.h>
@@ -54,12 +55,12 @@ static bool AdventureOptions_Enabled(enum AdventureOption option)
 	{
 	case ADV_OPTION_CHAOS:
 	case ADV_OPTION_CHAOS_SETUP:
+	case ADV_OPTION_RANDOMIZE:
 	case ADV_OPTION_LOAD_CONFIGURATION:
 	case ADV_OPTION_SAVE_CONFIGURATION:
 		return true;
 	case ADV_OPTION_START:
 		return !sdata->chaosSettings.armed || MM_ChaosConfig_CanConfirm();
-	case ADV_OPTION_RANDOMIZE:
 	case ADV_OPTION_CUSTOMIZE:
 	case ADV_OPTION_COUNT:
 		break;
@@ -149,6 +150,10 @@ static void AdventureOptions_Activate(enum AdventureOption option, u32 tapped)
 		MM_ChaosConfig_OnEnter();
 		RECTMENU_ClearInput();
 		sdata->ptrDesiredMenu = &sdata->chaosMenu.menu;
+	}
+	else if (option == ADV_OPTION_RANDOMIZE)
+	{
+		s_notice = AdventureRandomizer_Apply((uint32_t)MixRNG_Scramble()) ? LNG_EXPANDED_ADVENTURE_RANDOMIZED : LNG_EXPANDED_ADVENTURE_RANDOMIZE_FAILED;
 	}
 	else if (option == ADV_OPTION_START)
 	{

@@ -12,9 +12,7 @@ enum AdventureRulesImport AdventureRulesFiles_Import(const char *path)
 	{
 		return ADV_RULES_IMPORT_UNREADABLE;
 	}
-	struct AdventureValidation validation;
-	AdventureValidation_Run(&rules, NULL, &validation);
-	if (validation.firstError != ADV_DIAG_NONE || !validation.finaleReachable || !validation.everythingReachable)
+	if (!AdventureValidation_Playable(&rules))
 	{
 		return ADV_RULES_IMPORT_BLOCKED;
 	}

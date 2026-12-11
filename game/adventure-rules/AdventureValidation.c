@@ -180,3 +180,10 @@ bool AdventureValidation_RequirementSatisfied(const struct AdventureRules *rules
 {
 	return AdventureRequirement_FirstUnmet(rules, progress, requirement) == -1;
 }
+
+bool AdventureValidation_Playable(const struct AdventureRules *rules)
+{
+	struct AdventureValidation validation;
+	AdventureValidation_Run(rules, NULL, &validation);
+	return validation.firstError == ADV_DIAG_NONE && validation.finaleReachable && validation.everythingReachable;
+}

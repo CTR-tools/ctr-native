@@ -339,11 +339,11 @@ int AdventureRules_HubOfLevel(int level)
 
 // Crystal arenas play a retail arena, whose time limit is the game's; races never play one,
 // and CTR challenges need a track with letters, which the relic-only ones lack.
-static bool AdventureRules_DestinationFits(const struct AdventureEvent *event)
+bool AdventureRules_LevelFits(int kind, int level)
 {
-	bool arena = event->level >= NITRO_COURT && event->level <= LAB_BASEMENT;
-	bool lettersMissing = event->level == SLIDE_COLISEUM || event->level == TURBO_TRACK;
-	return (event->kind == ADV_EVENT_CRYSTAL_ARENA) == arena && !(event->kind == ADV_EVENT_CTR_CHALLENGE && lettersMissing);
+	bool arena = level >= NITRO_COURT && level <= LAB_BASEMENT;
+	bool lettersMissing = level == SLIDE_COLISEUM || level == TURBO_TRACK;
+	return (kind == ADV_EVENT_CRYSTAL_ARENA) == arena && !(kind == ADV_EVENT_CTR_CHALLENGE && lettersMissing);
 }
 
 static bool AdventureRules_IsRaceKind(int kind)
@@ -386,7 +386,7 @@ bool AdventureRules_PortalExists(int kind, int hub, int portal)
 int AdventureRules_AddEvent(struct AdventureRules *rules, const struct AdventureEvent *event)
 {
 	if (event->kind >= ADV_EVENT_KIND_COUNT || !AdventureRules_PortalExists(event->kind, event->hub, event->portal) ||
-	    event->positionCount > ADV_RULES_MAX_POSITIONS || rules->eventCount >= ADV_RULES_MAX_EVENTS || !AdventureRules_DestinationFits(event) ||
+	    event->positionCount > ADV_RULES_MAX_POSITIONS || rules->eventCount >= ADV_RULES_MAX_EVENTS || !AdventureRules_LevelFits(event->kind, event->level) ||
 	    AdventureRules_FindEvent(rules, event->kind, event->hub, event->portal) >= 0 || !AdventureRules_PortalAccepts(rules, event))
 	{
 		return -1;
