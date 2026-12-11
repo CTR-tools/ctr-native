@@ -1,12 +1,17 @@
 #include <common.h>
 
+// Custom tracks have no retail level data, so they belong to no hub.
+static int PickupBots_HubOfLevel(int levelID)
+{
+	return (u32)levelID < len(data.metaDataLEV) ? data.metaDataLEV[levelID].hubID : -1;
+}
+
 void PickupBots_Init(void)
 {
-	int hub;
 	int lev = sdata->gGT->levelID;
 
 	// get hubID of level
-	hub = data.metaDataLEV[lev].hubID;
+	int hub = PickupBots_HubOfLevel(lev);
 
 	// If Level ID is Oxide Station
 	if (lev == OXIDE_STATION)
