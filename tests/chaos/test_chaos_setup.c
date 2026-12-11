@@ -649,11 +649,10 @@ static void TestCompatibleEffectRows(void)
 					const bool expected = def != NULL &&
 					    (def->scope != CHAOS_SCOPE_BOTS || bots) &&
 					    ((id != CHAOS_EFFECT_YARDRAT_TRAINING && id != CHAOS_EFFECT_DEFECTIVE_TELEPORT) || teleports);
-					CTR_TEST_CHECK(Chaos_EffectIsAvailable((ChaosEffectId)id) == expected,
-					               "availability follows event type and the prospective grid, ignoring title-menu flags");
 					if (expected)
 					{
-						CTR_TEST_CHECK_EQ(Chaos_EffectForRow(row++), id, "filtered rows retain stable catalogue order");
+						CTR_TEST_CHECK_EQ(Chaos_EffectForRow(row++), id,
+						                  "rows follow event type and the prospective grid in catalogue order, ignoring title-menu flags");
 						lastEffect = (ChaosEffectId)id;
 					}
 				}
@@ -667,14 +666,19 @@ static void TestCompatibleEffectRows(void)
 				CTR_TEST_CHECK_EQ(sdata->chaosSettings.enabledCount, CHAOS_EFFECT_COUNT - 1,
 				                  "hidden preferences remain intact while the cached count tracks the edited effect");
 
+				ChaosEffectId compatible[CHAOS_EFFECT_COUNT];
+				const int numCompatible = sdata->chaosMenu.numEffects;
+				memcpy(compatible, sdata->chaosMenu.visibleEffects, sizeof(compatible));
+
 				struct RectMenu pause = {0};
 				s_tracker.numPlyrCurrGame = players;
 				MM_ChaosConfig_OpenReadOnly(&pause);
 				sdata->chaosMenu.page = CHAOS_PAGE_EFFECTS;
 				row = 0;
-				for (int id = 0; id < CHAOS_EFFECT_COUNT; id++)
+				for (int index = 0; index < numCompatible; index++)
 				{
-					if (Chaos_EffectIsAvailable((ChaosEffectId)id) && sdata->chaosSettings.effects[id])
+					const ChaosEffectId id = compatible[index];
+					if (sdata->chaosSettings.effects[id])
 					{
 						CTR_TEST_CHECK_EQ(Chaos_EffectForRow(row++), id, "read-only rows skip both incompatible effects and the disabled preference");
 					}

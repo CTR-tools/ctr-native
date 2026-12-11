@@ -38,9 +38,10 @@ static inline int CharacterEdit_SkinChoiceCount(const struct NativeCharacterMeta
 
 static inline int CharacterEdit_SkinChoiceIndex(const struct NativeCharacterMetadata *entry)
 {
-	for (int i = 0; i < CharacterEdit_SkinChoiceCount(entry); i++)
+	const char *choice;
+	for (int i = 0; (choice = CharacterEdit_SkinChoice(entry, i, false)) != NULL; i++)
 	{
-		if (strcmp(CharacterEdit_SkinChoice(entry, i, false), entry->skinOf) == 0) { return i; }
+		if (strcmp(choice, entry->skinOf) == 0) { return i; }
 	}
 	return 0;
 }
