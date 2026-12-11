@@ -249,7 +249,7 @@ static int RenderLists_Walk1P2P(struct BSP *bspRoot, const int *visLeafList, str
 	struct RenderListsScratchRecord *stackEnd = CTR_SCRATCHPAD_PTR(struct RenderListsScratchRecord, CTR_SCRATCHPAD_SIZE);
 	struct RenderListsScratchRecord *stack = stackBase;
 	struct BSP *branch = bspRoot;
-	int lodDistanceThreshold = RenderLevelLod_BspThreshold(CTR_SCRATCHPAD_PTR(struct MainRenderLevelGeometryScratch, 0), numPlyr,
+	int lodDistanceThreshold = RenderLevelLod_BspThreshold(CTR_SCRATCHPAD_PTR(struct MainRenderLevelGeometryScratch, MAIN_RENDER_LEVEL_GEOMETRY_SCRATCH_OFFSET), numPlyr,
 	                                                     g_config.increaseDrawDistance);
 	int count = 0;
 

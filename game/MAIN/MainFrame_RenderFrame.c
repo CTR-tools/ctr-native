@@ -984,7 +984,7 @@ void RenderAllHeatParticles(struct GameTracker *gGT)
 
 static void RenderAllLevelGeometry_Init1PLodScratch(struct GameTracker *gGT)
 {
-	struct MainRenderLevelGeometryScratch *scratch = CTR_SCRATCHPAD_PTR(struct MainRenderLevelGeometryScratch, 0);
+	struct MainRenderLevelGeometryScratch *scratch = CTR_SCRATCHPAD_PTR(struct MainRenderLevelGeometryScratch, MAIN_RENDER_LEVEL_GEOMETRY_SCRATCH_OFFSET);
 	struct PushBuffer *pushBuffer = &gGT->pushBuffer[0];
 	RenderLevelLod_Init1P(scratch, gGT->levelID, gGT->gameMode1, pushBuffer->distanceToScreen_PREV, g_config.increaseDrawDistance);
 

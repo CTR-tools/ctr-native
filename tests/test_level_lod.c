@@ -144,6 +144,21 @@ static void TestSplitScreenScratch(void)
 
 int main(void)
 {
+	CTR_TEST_SECTION("clip cursors and render thresholds have disjoint scratch ownership");
+	struct DrawLevelOvr1PStableScratch shared = {0};
+	for (u32 i = 0; i < len(shared.entry.clip.playerClipCursorPtr32); i++)
+	{
+		shared.entry.clip.playerClipCursorPtr32[i] = 0x12340000u + i;
+	}
+	shared.entry.clip.clipCursorPtr32 = 0x56780000u;
+	RenderLevelLod_Init1P(&shared.entry.render, 0, ARCADE_MODE, 257, false);
+	for (u32 i = 0; i < len(shared.entry.clip.playerClipCursorPtr32); i++)
+	{
+		CTR_TEST_CHECK_EQ(shared.entry.clip.playerClipCursorPtr32[i], 0x12340000u + i, "LOD initialization preserves every player clip cursor");
+	}
+	CTR_TEST_CHECK_EQ(shared.entry.clip.clipCursorPtr32, 0x56780000u, "LOD initialization preserves the active clip cursor");
+	CTR_TEST_CHECK_EQ((u8 *)&shared.entry.render - (u8 *)&shared, MAIN_RENDER_LEVEL_GEOMETRY_SCRATCH_OFFSET,
+	                  "the render owner starts after the clip cursor bank");
 	TestRaceAndHighDetailScratch();
 	TestSpecialScenes();
 	TestSplitScreenScratch();

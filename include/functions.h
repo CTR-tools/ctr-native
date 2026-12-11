@@ -1204,7 +1204,7 @@ void AH_Pause_Update(void);
 void AH_HintMenu_FiveArrows(int posY, s16 rotation);
 void AH_HintMenu_MaskPosRot(void);
 void AH_HintMenu_MenuProc(struct RectMenu *menu);
-void AH_MaskHint_Start(s16 hintId, u16 bool_interruptWarppad);
+void AH_MaskHint_Start(s16 hintId, b16 bool_interruptWarppad);
 b32 AH_MaskHint_boolCanSpawn(void);
 void AH_MaskHint_SetAnim(int scale);
 

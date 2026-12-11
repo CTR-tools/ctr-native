@@ -804,7 +804,7 @@ void MainFrame_VisMemFullFrame(struct GameTracker *gGT, struct Level *level)
 				visMem->visSCVertSrc[playerIndex] = camDC->visSCVertSrc;
 				MainFrame_ReplacePackedVisList(visMem->visSCVertList[playerIndex], camDC->visSCVertSrc, ((level->numSCVert + 0x1f) >> 5) << 2);
 			}
-			else if (visMem->visSCVertSrc[playerIndex] == NULL)
+			else if (visMem->visSCVertSrc[playerIndex] == NULL && level->numSCVert != 0)
 			{
 				memcpy(visMem->visSCVertList[playerIndex], level->visSCVertSrc, ((level->numSCVert + 0x1f) >> 5) << 2);
 			}
