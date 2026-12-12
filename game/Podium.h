@@ -22,4 +22,6 @@ int Podium_RankModelID(const struct GameTracker *gGT, int rank);
 // Model loaded for a rank's podium scene, or NULL.
 struct Model *Podium_RankModel(int rank);
 
+void CS_Podium_PlayAwardVoice(int model);
+
 #endif

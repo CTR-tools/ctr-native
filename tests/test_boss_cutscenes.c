@@ -130,16 +130,18 @@ void MainRaceTrack_RequestLoad(s16 level)
 	s_requestedLevel = level;
 }
 
+static bool s_goodGuy = true;
+static int s_voice;
+
 b32 VehPickupItem_MaskBoolGoodGuy(struct Driver *driver)
 {
 	(void)driver;
-	return 1;
+	return s_goodGuy;
 }
 
 int CDSYS_XAPlay(int category, int index)
 {
-	(void)category;
-	(void)index;
+	s_voice = category == 1 ? index : -1;
 	return 0;
 }
 
@@ -270,11 +272,25 @@ static void TestBossDefeatFollowsTheBoss(void)
 	CTR_TEST_CHECK(!CS_Camera_BoolGotoBoss(), "a key won elsewhere plays none");
 }
 
+static void TestAwardVoice(void)
+{
+	CTR_TEST_SECTION("award voice");
+	Reset(BOSS_CUTSCENES_UNSKIPPABLE, ROO_START, CS_WAIT_INPUT);
+	s_tracker.podiumRewardID = NOFUNC;
+	CS_Podium_PlayAwardVoice(STATIC_TOKEN);
+	CTR_TEST_CHECK_EQ(s_voice, ADV_MASK_HINT_ID_CTR_TOKEN_AWARDED, "Aku Aku announces a token without a podium");
+	s_goodGuy = false;
+	CS_Podium_PlayAwardVoice(STATIC_KEY);
+	CTR_TEST_CHECK_EQ(s_voice, ADV_MASK_HINT_ID_KEY_AWARDED + ADV_MASK_HINT_UKA_UKA_XA_OFFSET, "Uka Uka announces the actual custom prize");
+	s_goodGuy = true;
+}
+
 int main(void)
 {
 	TestModesAndPrompt();
 	TestAllAutomaticSkips();
 	TestPodiumExitRequestsLoadOnce();
 	TestBossDefeatFollowsTheBoss();
+	TestAwardVoice();
 	return CtrTest_Summary();
 }

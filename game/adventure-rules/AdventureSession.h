@@ -110,6 +110,9 @@ bool AdventureSession_GrantPad(int kind, int pad, int position);
 // leads to that boss's hub, and puts the last reward on a podium when the race had none.
 int AdventureSession_ArriveAtHub(int level, s16 *podiumRewardID);
 
+// Consumes the custom reward animation for an arrival without a podium.
+int AdventureSession_TakeHudPrize(void);
+
 // Puts the reward the last grant handed over on the podium: returns its model, or NOFUNC for
 // a position that gives nothing, and keeps the reward for the podium and the HUD to read.
 int AdventureSession_ShowPrize(void);

@@ -82,6 +82,7 @@ static struct
 	uint8_t podiumKind;
 	bool prizeFromBoss;
 	bool podiumFromBoss;
+	bool hudPrizePending;
 	bool padEntered;
 	int enteredPad;
 	// How far the introduction of each hub's boss has gone.
@@ -437,7 +438,23 @@ int AdventureSession_ArriveAtHub(int level, s16 *podiumRewardID)
 	{
 		*podiumRewardID = AdventureSession_ShowPrize();
 	}
+	s_custom.hudPrizePending = *podiumRewardID == NOFUNC && s_custom.prize != ADV_REWARD_KIND_NONE;
+	if (s_custom.hudPrizePending)
+	{
+		AdventureSession_ShowPrize();
+	}
+	s_custom.prize = ADV_REWARD_KIND_NONE;
 	return hubLevel;
+}
+
+int AdventureSession_TakeHudPrize(void)
+{
+	if (!s_custom.hudPrizePending)
+	{
+		return NOFUNC;
+	}
+	s_custom.hudPrizePending = false;
+	return AdventureSession_PrizeModel(s_custom.podiumKind);
 }
 
 bool AdventureSession_Grant(int event, int position)

@@ -241,6 +241,7 @@ int main(void)
 	CTR_TEST_CHECK_EQ(AdventureSession_ArriveAtHub(TIGER_TEMPLE, &podium), TIGER_TEMPLE, "a load of a track is left alone");
 	CTR_TEST_CHECK_EQ(AdventureSession_ArriveAtHub(GLACIER_PARK, &podium), THE_LOST_RUINS, "a race elsewhere returns to that hub");
 	CTR_TEST_CHECK_EQ(podium, STATIC_TROPHY, "with a podium where the race has none");
+	CTR_TEST_CHECK_EQ(AdventureSession_TakeHudPrize(), NOFUNC, "the boss podium already shows the prize");
 	CTR_TEST_CHECK(AdventureSession_PodiumOpensBoss(THE_LOST_RUINS), "the hub arrived at introduces it");
 	podium = NOFUNC;
 	CTR_TEST_CHECK_EQ(AdventureSession_ArriveAtHub(GLACIER_PARK, &podium), GLACIER_PARK, "only the first arrival is redirected");
@@ -271,6 +272,17 @@ int main(void)
 	AdventureSession_ShowPrize();
 	AdventureSession_Grant(AdventureSession_PadEvent(ADV_EVENT_CTR_CHALLENGE, TIGER_TEMPLE), 0);
 	CTR_TEST_CHECK_EQ(AdventureSession_PodiumReward(), ADV_REWARD_KIND_TOKEN_YELLOW, "a later grant does not change the color the podium shows");
+	AdventureSession_BeginCustom(&custom);
+	const int challenge = AdventureSession_PadEvent(ADV_EVENT_CTR_CHALLENGE, TIGER_TEMPLE);
+	podium = NOFUNC;
+	AdventureSession_Grant(challenge, 0);
+	AdventureSession_ArriveAtHub(THE_LOST_RUINS, &podium);
+	CTR_TEST_CHECK(podium == NOFUNC && AdventureSession_TakeHudPrize() == STATIC_TOKEN &&
+	               AdventureSession_PodiumReward() == custom.events[challenge].positions[0], "the CTR prize flies to its counter without a podium");
+	CTR_TEST_CHECK_EQ(AdventureSession_TakeHudPrize(), NOFUNC, "the HUD picks up the prize once");
+	AdventureSession_Grant(challenge, 0);
+	AdventureSession_ArriveAtHub(THE_LOST_RUINS, &podium);
+	CTR_TEST_CHECK_EQ(AdventureSession_TakeHudPrize(), NOFUNC, "winning again does not replay the animation");
 	custom.events[trophy].positions[0] = ADV_REWARD_KIND_GEM_BLUE;
 	AdventureSession_BeginCustom(&custom);
 	AdventureSession_Grant(trophy, 0);

@@ -44,7 +44,7 @@ struct Prize
 {
 	// 0x0
 	SVec3 posStart;
-	s16 _pad_posStart;
+	b16 hudOnly;
 
 	// 0x8
 	SVec3 rot;

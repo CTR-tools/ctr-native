@@ -182,6 +182,11 @@ void UI_AdventureCounters_Birth(void)
 	{
 		UI_AdventureCounters_BirthModel(counter);
 	}
+	const int model = AdventureSession_TakeHudPrize();
+	if (model != NOFUNC)
+	{
+		CS_Podium_Prize_Init(model, CS_PODIUM_PRIZE_NAME, NULL);
+	}
 }
 
 static int UI_AdventureCounters_Count(int counter, const struct AdventureRewardTotals *totals)

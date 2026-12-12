@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/Podium.h>
 #include <game/adventure-rules/AdventureSession.h>
 
 enum CutsceneCameraConstants
@@ -258,6 +259,37 @@ void CS_Camera_ThTick_Boss(struct Thread *t)
 	}
 }
 
+void CS_Podium_PlayAwardVoice(int model)
+{
+	s32 hintID;
+	switch (model)
+	{
+	case STATIC_TROPHY:
+		hintID = ADV_MASK_HINT_ID_TROPHY_AWARDED;
+		break;
+	case STATIC_KEY:
+		hintID = ADV_MASK_HINT_ID_KEY_AWARDED;
+		break;
+	case STATIC_RELIC:
+		hintID = ADV_MASK_HINT_ID_RELIC_AWARDED;
+		break;
+	case STATIC_TOKEN:
+		hintID = ADV_MASK_HINT_ID_CTR_TOKEN_AWARDED;
+		break;
+	default:
+		hintID = ADV_MASK_HINT_ID_GEM_AWARDED;
+		break;
+	}
+
+	if (!(s16)VehPickupItem_MaskBoolGoodGuy(GAME_TRACKER->drivers[0]))
+	{
+		hintID += ADV_MASK_HINT_UKA_UKA_XA_OFFSET;
+	}
+
+	CDSYS_XAPauseForce();
+	CDSYS_XAPlay(1, hintID);
+}
+
 void CS_Camera_ThTick_Podium(struct Thread *th)
 {
 	struct GameTracker *gGT;
@@ -405,40 +437,12 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 			{
 				if (!CS_Camera_BoolGotoBoss())
 				{
-					s32 hintID;
-
 					CS_FINISHED = 1;
 					th->flags |= THREAD_FLAG_DEAD;
 
 					CS_DestroyPodium_StartDriving();
 
-					// Use the resumed race's reward and driver for the spoken hint.
-					switch (GAME_TRACKER->podiumRewardID)
-					{
-					case STATIC_TROPHY:
-						hintID = ADV_MASK_HINT_ID_TROPHY_AWARDED;
-						break;
-					case STATIC_KEY:
-						hintID = ADV_MASK_HINT_ID_KEY_AWARDED;
-						break;
-					case STATIC_RELIC:
-						hintID = ADV_MASK_HINT_ID_RELIC_AWARDED;
-						break;
-					case STATIC_TOKEN:
-						hintID = ADV_MASK_HINT_ID_CTR_TOKEN_AWARDED;
-						break;
-					default:
-						hintID = ADV_MASK_HINT_ID_GEM_AWARDED;
-						break;
-					}
-
-					if (!(s16)VehPickupItem_MaskBoolGoodGuy(GAME_TRACKER->drivers[0]))
-					{
-						hintID += ADV_MASK_HINT_UKA_UKA_XA_OFFSET;
-					}
-
-					CDSYS_XAPauseForce();
-					CDSYS_XAPlay(1, hintID);
+					CS_Podium_PlayAwardVoice(GAME_TRACKER->podiumRewardID);
 
 					GAME_TRACKER->podiumRewardID = NOFUNC;
 					return;

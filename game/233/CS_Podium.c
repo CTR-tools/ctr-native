@@ -319,6 +319,13 @@ void CS_Podium_Prize_ThTick3(struct Thread *th)
 	framesLeft = prize->flyToHudFramesLeft;
 	if (framesLeft == 0)
 	{
+		if (prize->hudOnly)
+		{
+			CS_Podium_PlayAwardVoice(inst->model->id);
+			OtherFX_Play(PODIUM_REWARD_UNLOCK_SFX, 1);
+			th->flags |= THREAD_FLAG_DEAD;
+			return;
+		}
 		if (!CS_Camera_BoolGotoBoss())
 		{
 			u32 rewards = GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_HINT];
@@ -450,6 +457,34 @@ void CS_Podium_Prize_ThTick2(struct Thread *th)
 	CS_Podium_Prize_Spin(inst, prize);
 }
 
+static void CS_Podium_Prize_StartFlight(struct Thread *th)
+{
+	struct Instance *inst = th->inst;
+	struct Prize *prize = th->object;
+	prize->flyToHudFramesTotal = PODIUM_PRIZE_FLY_TO_HUD_FRAMES;
+	prize->flyToHudFramesLeft = PODIUM_PRIZE_FLY_TO_HUD_FRAMES;
+	prize->bounceFrameIndex = 0;
+
+	inst->depthBiasNormal = PODIUM_PRIZE_UI_DEPTH_BIAS;
+	inst->depthBiasSecondary = PODIUM_PRIZE_UI_DEPTH_BIAS;
+
+	{
+		struct InstDrawPerPlayer *idpp = INST_GETIDPP(inst);
+		idpp[0].pushBuffer = &GAME_TRACKER->pushBuffer_UI;
+	}
+	inst->scale.x = FP_ONE;
+	inst->scale.y = FP_ONE;
+	inst->scale.z = FP_ONE;
+
+	inst->matrix.t[0] = 0;
+	inst->matrix.t[1] = 0;
+	inst->matrix.t[2] = prize->targetScreenPos.z;
+
+	OtherFX_Play(PODIUM_PRIZE_FLY_TO_HUD_SFX, 1);
+
+	ThTick_SetAndExec(th, CS_Podium_Prize_ThTick2);
+}
+
 void CS_Podium_Prize_ThTick1(struct Thread *th)
 {
 	struct Instance *inst = th->inst;
@@ -487,30 +522,9 @@ void CS_Podium_Prize_ThTick1(struct Thread *th)
 
 	if (CS_FINISHED != 0)
 	{
-		prize->flyToHudFramesTotal = PODIUM_PRIZE_FLY_TO_HUD_FRAMES;
-		prize->flyToHudFramesLeft = PODIUM_PRIZE_FLY_TO_HUD_FRAMES;
-		prize->bounceFrameIndex = 0;
-
-		inst->depthBiasNormal = PODIUM_PRIZE_UI_DEPTH_BIAS;
-		inst->depthBiasSecondary = PODIUM_PRIZE_UI_DEPTH_BIAS;
-
-		{
-			struct InstDrawPerPlayer *idpp = INST_GETIDPP(inst);
-			idpp[0].pushBuffer = &GAME_TRACKER->pushBuffer_UI;
-		}
-		inst->scale.x = FP_ONE;
-		inst->scale.y = FP_ONE;
-		inst->scale.z = FP_ONE;
-
-		inst->matrix.t[0] = 0;
-		inst->matrix.t[1] = 0;
-		inst->matrix.t[2] = prize->targetScreenPos.z;
-
 		OtherFX_Stop2(PODIUM_PRIZE_STOP_DINGOFIRE_FX);
 		OtherFX_Stop2(PODIUM_PRIZE_STOP_AKUMOUTH_FX);
-		OtherFX_Play(PODIUM_PRIZE_FLY_TO_HUD_SFX, 1);
-
-		ThTick_SetAndExec(th, CS_Podium_Prize_ThTick2);
+		CS_Podium_Prize_StartFlight(th);
 	}
 	else
 	{
@@ -548,6 +562,10 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	inst = INSTANCE_BirthWithThread(prizeModel, prizeName, MEDIUM, OTHER, CS_Podium_Prize_ThTick1, sizeof(struct Prize), NULL);
 	if (inst == NULL)
 	{
+		if (podiumPos == NULL)
+		{
+			return;
+		}
 		if (CS_PHASE < CS_WAIT_INPUT)
 		{
 			CS_PHASE = CS_WAIT_INPUT;
@@ -571,18 +589,22 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	prize->rot.y = 0;
 	prize->rot.z = 0;
 
-	// Transform the prize's initial orbit offset with the podium's light matrix.
-	MTC2(0, 0);
-	MTC2(PODIUM_PRIZE_ORBIT_RADIUS, 1);
-	CTR_PSX_GTE_PIPELINE_DELAY();
-	gte_llv0();
-	offsetX = MFC2_S(25);
-	offsetY = MFC2_S(26);
-	offsetZ = MFC2_S(27);
+	prize->hudOnly = podiumPos == NULL;
+	if (!prize->hudOnly)
+	{
+		// Transform the prize's initial orbit offset with the podium's light matrix.
+		MTC2(0, 0);
+		MTC2(PODIUM_PRIZE_ORBIT_RADIUS, 1);
+		CTR_PSX_GTE_PIPELINE_DELAY();
+		gte_llv0();
+		offsetX = MFC2_S(25);
+		offsetY = MFC2_S(26);
+		offsetZ = MFC2_S(27);
 
-	prize->posStart.x = podiumPos->x + (s16)offsetX;
-	prize->posStart.y = podiumPos->y + (s16)offsetY + PODIUM_PRIZE_PODIUM_Y_OFFSET;
-	prize->posStart.z = podiumPos->z + (s16)offsetZ;
+		prize->posStart.x = podiumPos->x + (s16)offsetX;
+		prize->posStart.y = podiumPos->y + (s16)offsetY + PODIUM_PRIZE_PODIUM_Y_OFFSET;
+		prize->posStart.z = podiumPos->z + (s16)offsetZ;
+	}
 	prize->targetScreenPos.z = PODIUM_PRIZE_DEFAULT_TARGET_Z;
 
 	hud = data.hudStructPtr[0];
@@ -664,6 +686,11 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	{
 		prize->targetScreenPos.x = counter.x;
 		prize->targetScreenPos.y = counter.y - PODIUM_PRIZE_HUD_Y_OFFSET;
+	}
+	if (prize->hudOnly)
+	{
+		inst->flags &= ~HIDE_MODEL;
+		CS_Podium_Prize_StartFlight(inst->thread);
 	}
 }
 
