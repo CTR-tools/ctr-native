@@ -113,8 +113,10 @@ bool AdventureSession_Grant(int event, int position);
 bool AdventureSession_GrantPad(int kind, int pad, int position);
 
 // Puts the reward the last grant handed over on the podium: returns its model, or NOFUNC for
-// a position that gives nothing, and keeps the color group of a token for the podium to read.
+// a position that gives nothing, and keeps the reward for the podium and the HUD to read.
 int AdventureSession_ShowPrize(void);
+int AdventureSession_PodiumReward(void);
+// Color group of the token or gem on the podium, -1 for another reward.
 int AdventureSession_PodiumColor(void);
 
 // A boss race's event, from the boss ID the race carries.

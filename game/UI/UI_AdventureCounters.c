@@ -43,15 +43,72 @@ static const struct UIAdventureCounterModel s_adventureCounters[UI_ADVENTURE_COU
 	[UI_ADVENTURE_COUNTER_GEM] = {STATIC_GEM, 3840, true},
 };
 
-static int UI_AdventureCounters_Turn(int turns)
+// Where a reward is counted: its counter, and which of its grades or colors.
+struct UIAdventureReward
 {
-	return (AH_FRAME_COUNTER / UI_ADVENTURE_COUNTER_CYCLE_FRAMES) % turns;
+	int counter;
+	int variant;
+};
+
+static struct UIAdventureReward UI_AdventureCounters_OfReward(int rewardKind)
+{
+	struct UIAdventureReward reward = {UI_ADVENTURE_COUNTER_COUNT, 0};
+
+	if (rewardKind == ADV_REWARD_KIND_TROPHY)
+	{
+		reward.counter = UI_ADVENTURE_COUNTER_TROPHY;
+	}
+	else if (rewardKind == ADV_REWARD_KIND_KEY)
+	{
+		reward.counter = UI_ADVENTURE_COUNTER_KEY;
+	}
+	else if (rewardKind >= ADV_REWARD_KIND_RELIC_SAPPHIRE && rewardKind <= ADV_REWARD_KIND_RELIC_PLATINUM)
+	{
+		reward.counter = UI_ADVENTURE_COUNTER_RELIC;
+		reward.variant = rewardKind - ADV_REWARD_KIND_RELIC_SAPPHIRE;
+	}
+	else if (AdventureRules_TokenColor(rewardKind) >= 0)
+	{
+		reward.counter = UI_ADVENTURE_COUNTER_TOKEN;
+		reward.variant = AdventureRules_TokenColor(rewardKind);
+	}
+	else if (AdventureRules_GemColor(rewardKind) >= 0)
+	{
+		reward.counter = UI_ADVENTURE_COUNTER_GEM;
+	}
+	return reward;
 }
 
-static u32 UI_AdventureCounters_TokenColor(void)
+// The reward flying into a counter, which is not counted until it lands.
+static struct UIAdventureReward UI_AdventureCounters_Incoming(void)
 {
-	const s16 *color = data.AdvCups[UI_AdventureCounters_Turn(ADV_RULES_TOKEN_COLOR_COUNT)].color;
-	return INST_PackColorRGB(color[0], color[1], color[2]);
+	const bool flying = (sdata->gGT->gameMode2 & INC_CUSTOM_PRIZE) != 0;
+	return UI_AdventureCounters_OfReward(flying ? AdventureSession_PodiumReward() : ADV_REWARD_KIND_NONE);
+}
+
+// The grade or color a counter shows: the incoming one, or each in turn.
+static int UI_AdventureCounters_Variant(int counter, int variants)
+{
+	const struct UIAdventureReward incoming = UI_AdventureCounters_Incoming();
+	return incoming.counter == counter ? incoming.variant : (AH_FRAME_COUNTER / UI_ADVENTURE_COUNTER_CYCLE_FRAMES) % variants;
+}
+
+static int UI_AdventureCounters_X(int counter)
+{
+	return UI_ADVENTURE_COUNTER_FIRST_X + counter * UI_ADVENTURE_COUNTER_STEP_X;
+}
+
+bool UI_AdventureCounters_AimPrize(int rewardKind, SVec2 *screenPos)
+{
+	const int counter = UI_AdventureCounters_OfReward(rewardKind).counter;
+	if (!AdventureSession_IsCustom() || counter == UI_ADVENTURE_COUNTER_COUNT)
+	{
+		return false;
+	}
+	screenPos->x = UI_AdventureCounters_X(counter);
+	screenPos->y = UI_ADVENTURE_COUNTER_Y;
+	sdata->gGT->gameMode2 |= INC_CUSTOM_PRIZE;
+	return true;
 }
 
 static void UI_ThTick_AdventureCounter(struct Thread *bucket)
@@ -61,11 +118,12 @@ static void UI_ThTick_AdventureCounter(struct Thread *bucket)
 
 	if (inst->model->id == STATIC_RELIC)
 	{
-		inst->colorRGBA = relicColors[UI_AdventureCounters_Turn(ADV_RULES_RELIC_GRADE_COUNT)];
+		inst->colorRGBA = relicColors[UI_AdventureCounters_Variant(UI_ADVENTURE_COUNTER_RELIC, ADV_RULES_RELIC_GRADE_COUNT)];
 	}
 	else if (inst->model->id == STATIC_TOKEN)
 	{
-		inst->colorRGBA = UI_AdventureCounters_TokenColor();
+		const s16 *color = data.AdvCups[UI_AdventureCounters_Variant(UI_ADVENTURE_COUNTER_TOKEN, ADV_RULES_TOKEN_COLOR_COUNT)].color;
+		inst->colorRGBA = INST_PackColorRGB(color[0], color[1], color[2]);
 	}
 	UI_Reward_SpinAndShow(inst, bucket->object);
 }
@@ -94,8 +152,7 @@ static void UI_AdventureCounters_BirthModel(int counter)
 	}
 
 	struct UiElement3D *ui3D = thread->object;
-	const int x = UI_ADVENTURE_COUNTER_FIRST_X + counter * UI_ADVENTURE_COUNTER_STEP_X;
-	UI_INSTANCE_SetScreenPosition(inst, x, UI_ADVENTURE_COUNTER_Y, UI_ADVENTURE_COUNTER_DEPTH);
+	UI_INSTANCE_SetScreenPosition(inst, UI_AdventureCounters_X(counter), UI_ADVENTURE_COUNTER_Y, UI_ADVENTURE_COUNTER_DEPTH);
 	UI_INSTANCE_LightModel(inst, ui3D, icon->model);
 	UI_INSTANCE_Orient(inst, ui3D, icon->scale, icon->rotateToHud);
 }
@@ -114,10 +171,11 @@ static int UI_AdventureCounters_Count(int counter, const struct AdventureRewardT
 
 	switch (counter)
 	{
-	case UI_ADVENTURE_COUNTER_RELIC: return relics[UI_AdventureCounters_Turn(ADV_RULES_RELIC_GRADE_COUNT)];
+	case UI_ADVENTURE_COUNTER_RELIC: return relics[UI_AdventureCounters_Variant(counter, ADV_RULES_RELIC_GRADE_COUNT)];
 	case UI_ADVENTURE_COUNTER_KEY: return totals->keys;
 	case UI_ADVENTURE_COUNTER_TROPHY: return totals->trophies;
-	case UI_ADVENTURE_COUNTER_TOKEN: return AdventureRewardTotals_TokensOfColor(totals, UI_AdventureCounters_Turn(ADV_RULES_TOKEN_COLOR_COUNT));
+	case UI_ADVENTURE_COUNTER_TOKEN:
+		return AdventureRewardTotals_TokensOfColor(totals, UI_AdventureCounters_Variant(counter, ADV_RULES_TOKEN_COLOR_COUNT));
 	default: return totals->gems;
 	}
 }
@@ -138,9 +196,11 @@ void UI_DrawAdventureCounters(void)
 	}
 
 	const struct AdventureRewardTotals *totals = &AdventureSession_Progress()->totals;
+	const struct UIAdventureReward incoming = UI_AdventureCounters_Incoming();
 	for (int counter = 0; counter < UI_ADVENTURE_COUNTER_COUNT; counter++)
 	{
-		const int x = UI_ADVENTURE_COUNTER_FIRST_X + counter * UI_ADVENTURE_COUNTER_STEP_X + Widescreen_ScaleWidth(UI_ADVENTURE_COUNTER_TEXT_X);
-		UI_DrawHudCount(x, UI_ADVENTURE_COUNTER_Y + UI_ADVENTURE_COUNTER_TEXT_Y, UI_AdventureCounters_Count(counter, totals));
+		const int x = UI_AdventureCounters_X(counter) + Widescreen_ScaleWidth(UI_ADVENTURE_COUNTER_TEXT_X);
+		const int landed = UI_AdventureCounters_Count(counter, totals) - (incoming.counter == counter);
+		UI_DrawHudCount(x, UI_ADVENTURE_COUNTER_Y + UI_ADVENTURE_COUNTER_TEXT_Y, landed);
 	}
 }

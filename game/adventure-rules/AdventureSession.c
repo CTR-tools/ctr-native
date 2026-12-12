@@ -428,9 +428,15 @@ int AdventureSession_PrizeModel(int rewardKind)
 	}
 }
 
+int AdventureSession_PodiumReward(void)
+{
+	return s_podiumKind;
+}
+
 int AdventureSession_PodiumColor(void)
 {
-	return AdventureRules_TokenColor(s_podiumKind);
+	const int tokenColor = AdventureRules_TokenColor(s_podiumKind);
+	return tokenColor >= 0 ? tokenColor : AdventureRules_GemColor(s_podiumKind);
 }
 
 bool AdventureSession_GrantPad(int kind, int pad, int position)

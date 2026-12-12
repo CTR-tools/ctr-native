@@ -238,6 +238,11 @@ int main(void)
 	AdventureSession_ShowPrize();
 	AdventureSession_Grant(AdventureSession_PadEvent(ADV_EVENT_CTR_CHALLENGE, TIGER_TEMPLE), 0);
 	CTR_TEST_CHECK_EQ(AdventureSession_PodiumColor(), 3, "a later grant does not change the color the podium shows");
+	custom.events[trophy].positions[0] = ADV_REWARD_KIND_GEM_BLUE;
+	AdventureSession_BeginCustom(&custom);
+	AdventureSession_Grant(trophy, 0);
+	CTR_TEST_CHECK(AdventureSession_ShowPrize() == STATIC_GEM && AdventureSession_PodiumColor() == 2, "a gem shows its own color");
+	CTR_TEST_CHECK_EQ(AdventureSession_PodiumReward(), ADV_REWARD_KIND_GEM_BLUE, "and the podium remembers which reward it holds");
 	custom.events[trophy].positions[0] = ADV_REWARD_KIND_TROPHY;
 	AdventureSession_BeginCustom(&custom);
 	AdventureSession_Grant(trophy, 0);

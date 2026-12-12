@@ -521,8 +521,21 @@ void CS_Podium_Prize_ThTick1(struct Thread *th)
 void CS_Podium_Prize_ThDestroy(struct Thread *t)
 {
 	// remove bits
-	GAME_TRACKER->gameMode2 &= ~(INC_RELIC | INC_KEY | INC_TROPHY);
+	GAME_TRACKER->gameMode2 &= ~(INC_RELIC | INC_KEY | INC_TROPHY | INC_CUSTOM_PRIZE);
 	PROC_DestroyInstance(t);
+}
+
+// The grade of the relic on the podium. A better time whose position gives no relic shows the
+// best one of the pad.
+static int CS_Podium_PrizeRelicGrade(void)
+{
+	const int reward = AdventureSession_PodiumReward();
+	if (reward >= ADV_REWARD_KIND_RELIC_SAPPHIRE && reward <= ADV_REWARD_KIND_RELIC_PLATINUM)
+	{
+		return reward - ADV_REWARD_KIND_RELIC_SAPPHIRE;
+	}
+	const int best = AdventureSession_RelicBest(AdventureSession_PadOfLevel(GAME_TRACKER->prevLEV));
+	return best > ADV_RELIC_SAPPHIRE ? best : ADV_RELIC_SAPPHIRE;
 }
 
 void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot *podiumPos)
@@ -578,9 +591,7 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	case STATIC_RELIC:
 	{
 		static const u32 relicColors[] = {INST_COLOR_SAPPHIRE_RELIC, INST_COLOR_GOLD_RELIC, INST_COLOR_PLATINUM_RELIC};
-		int grade = AdventureSession_RelicBest(AdventureSession_PadOfLevel(GAME_TRACKER->prevLEV));
-
-		inst->colorRGBA = relicColors[grade > ADV_RELIC_SAPPHIRE ? grade : ADV_RELIC_SAPPHIRE];
+		inst->colorRGBA = relicColors[CS_Podium_PrizeRelicGrade()];
 		prize->specLightVerticalStart = PODIUM_RELIC_SPEC_LIGHT_VERTICAL_START;
 		prize->specLightHorizontalStart = PODIUM_RELIC_SPEC_LIGHT_HORIZONTAL_START;
 		prize->specLightVerticalEnd = PODIUM_RELIC_SPEC_LIGHT_VERTICAL_END;
@@ -590,13 +601,13 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 		prize->targetScreenPos.x = hud[UI_HUD_SLOT_RELIC].x;
 		prize->targetScreenPos.y = hud[UI_HUD_SLOT_RELIC].y - PODIUM_PRIZE_HUD_Y_OFFSET;
 		GAME_TRACKER->gameMode2 |= INC_RELIC;
-		return;
+		break;
 	}
 
 	case STATIC_GEM:
 	{
 		const void *cupBase = data.AdvCups;
-		const struct AdventureCup *cup = (const void *)((const u8 *)cupBase + GAME_TRACKER->cup.cupID * sizeof(struct AdventureCup));
+		const struct AdventureCup *cup = (const void *)((const u8 *)cupBase + AdventureSession_PodiumColor() * sizeof(struct AdventureCup));
 
 		inst->colorRGBA = ((u32)cup->color[0] << 20) | ((u32)cup->color[1] << 12) | ((u32)cup->color[2] << 4);
 		prize->specLightVerticalStart = PODIUM_GEM_SPEC_LIGHT_VERTICAL_START;
@@ -620,7 +631,7 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 		inst->flags |= DRAW_TRANSPARENT | USE_SPECULAR_LIGHT;
 		prize->targetScreenPos.x = PODIUM_PRIZE_HUD_CENTER_X;
 		prize->targetScreenPos.y = PODIUM_PRIZE_HUD_CENTER_Y;
-		return;
+		break;
 	}
 
 	case STATIC_KEY:
@@ -634,7 +645,7 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 		prize->targetScreenPos.x = hud[UI_HUD_SLOT_KEY].x;
 		prize->targetScreenPos.y = hud[UI_HUD_SLOT_KEY].y - PODIUM_PRIZE_HUD_Y_OFFSET;
 		GAME_TRACKER->gameMode2 |= INC_KEY;
-		return;
+		break;
 
 	case STATIC_TROPHY:
 		prize->targetScreenPos.x = hud[UI_HUD_SLOT_TROPHY].x;
@@ -645,7 +656,7 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 		inst->scale.y = PODIUM_PRIZE_TROPHY_INITIAL_SCALE;
 		inst->scale.z = PODIUM_PRIZE_TROPHY_INITIAL_SCALE;
 		GAME_TRACKER->gameMode2 |= INC_TROPHY;
-		return;
+		break;
 
 	case STATIC_BIG1:
 		inst->flags |= HIDE_MODEL;
@@ -655,7 +666,17 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	center_target:
 		prize->targetScreenPos.x = PODIUM_PRIZE_HUD_CENTER_X;
 		prize->targetScreenPos.y = PODIUM_PRIZE_HUD_CENTER_Y;
-		return;
+		break;
+	}
+
+	// A custom adventure has its own row of counters, one for every kind of reward. A podium
+	// the session did not fill, like Oxide's, keeps no counter waiting.
+	const int reward = AdventureSession_PodiumReward();
+	SVec2 counter;
+	if (AdventureSession_PrizeModel(reward) == (int)prizeModel && UI_AdventureCounters_AimPrize(reward, &counter))
+	{
+		prize->targetScreenPos.x = counter.x;
+		prize->targetScreenPos.y = counter.y - PODIUM_PRIZE_HUD_Y_OFFSET;
 	}
 }
 
