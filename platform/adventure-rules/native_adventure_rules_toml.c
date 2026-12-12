@@ -29,7 +29,7 @@ static const char *const s_rewardNames[] = {
     [ADV_REWARD_KIND_GEM_PURPLE] = "purple-gem",
     [ADV_REWARD_KIND_FINALE] = "finale",
 };
-static const char *const s_counterNames[] = {"trophies", "hub-trophies", "relics", "keys", "gems", "tokens", "token-color", "event-won"};
+static const char *const s_counterNames[] = {"trophies", "hub-trophies", "relics", "gold-relics", "platinum-relics", "keys", "gems", "tokens", "token-color", "event-won"};
 static const char *const s_doorNames[] = {"beach-to-gem-stone-valley", "gem-stone-valley-to-cups", "beach-to-glacier-park",
                                           "lost-ruins-to-glacier-park", "glacier-park-to-citadel-city"};
 

@@ -95,6 +95,10 @@ int main(void)
 	totals = *AdventureProgress_Totals(&second);
 	CTR_TEST_CHECK_EQ(totals.sapphireRelics, 1, "only the sapphire relic position counts as a relic");
 	CTR_TEST_CHECK(totals.goldRelics == 1 && totals.platinumRelics == 1, "the gold and platinum ones are counted apart");
+	const struct AdventureClause goldClause = {.counter = ADV_COUNTER_GOLD_RELICS, .amount = 1};
+	const struct AdventureClause platinumClause = {.counter = ADV_COUNTER_PLATINUM_RELICS, .amount = 1};
+	CTR_TEST_CHECK(AdventureValidation_ClauseHave(&second, &goldClause) == 1 && AdventureValidation_ClauseHave(&second, &platinumClause) == 1,
+	               "and a requirement can ask for each grade");
 	CTR_TEST_CHECK_EQ(totals.tokensTotal, 1, "a granted token is counted");
 	AdventureRules_RemoveEvent(&rules, relicEvent);
 	CTR_TEST_CHECK_EQ(AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_THE_LOST_RUINS, 2), -1, "a removed event leaves its portal");

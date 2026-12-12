@@ -926,6 +926,8 @@ static int AH_WarpPad_UnlockKind(const struct AdventureUnlockProgress *unlock)
 	case ADV_COUNTER_TROPHIES:
 	case ADV_COUNTER_HUB_TROPHIES: return ADV_REWARD_KIND_TROPHY;
 	case ADV_COUNTER_RELICS: return ADV_REWARD_KIND_RELIC_SAPPHIRE;
+	case ADV_COUNTER_GOLD_RELICS: return ADV_REWARD_KIND_RELIC_GOLD;
+	case ADV_COUNTER_PLATINUM_RELICS: return ADV_REWARD_KIND_RELIC_PLATINUM;
 	case ADV_COUNTER_GEMS: return AdventureRules_GemKind(0);
 	case ADV_COUNTER_TOKENS:
 	case ADV_COUNTER_TOKEN_COLOR: return AdventureRules_TokenKind(unlock->color);

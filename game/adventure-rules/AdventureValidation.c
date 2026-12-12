@@ -22,6 +22,8 @@ int AdventureValidation_ClauseHave(const struct AdventureProgress *progress, con
 	case ADV_COUNTER_TROPHIES: return totals->trophies;
 	case ADV_COUNTER_HUB_TROPHIES: return totals->trophiesByHub[clause->arg];
 	case ADV_COUNTER_RELICS: return totals->sapphireRelics;
+	case ADV_COUNTER_GOLD_RELICS: return totals->goldRelics;
+	case ADV_COUNTER_PLATINUM_RELICS: return totals->platinumRelics;
 	case ADV_COUNTER_KEYS: return totals->keys;
 	case ADV_COUNTER_GEMS: return totals->gems;
 	case ADV_COUNTER_TOKENS: return totals->tokensTotal;
