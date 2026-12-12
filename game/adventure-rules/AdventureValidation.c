@@ -200,14 +200,15 @@ bool AdventureValidation_RequirementMet(const struct AdventureRules *rules, cons
 	       AdventureRequirement_FirstUnmet(rules, progress, AdventureRules_Access(rules, event)) == -1;
 }
 
+const struct AdventureRequirement *AdventureValidation_EventGate(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event)
+{
+	struct AdventureBlock block;
+	return event >= 0 && event < rules->eventCount ? AdventureValidation_Gate(rules, progress, event, &block) : NULL;
+}
+
 bool AdventureValidation_EventOpen(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event)
 {
-	if (event < 0 || event >= rules->eventCount)
-	{
-		return false;
-	}
-	struct AdventureBlock block;
-	const struct AdventureRequirement *gate = AdventureValidation_Gate(rules, progress, event, &block);
+	const struct AdventureRequirement *gate = AdventureValidation_EventGate(rules, progress, event);
 	return gate != NULL && AdventureValidation_RequirementSatisfied(rules, progress, gate);
 }
 

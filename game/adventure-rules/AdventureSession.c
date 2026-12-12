@@ -209,13 +209,23 @@ int AdventureSession_PadOfLevel(int level)
 static bool AdventureSession_DescribeUnlock(const struct AdventureRequirement *requirement, struct AdventureUnlockProgress *result)
 {
 	struct AdventureClause clause;
-	if (!AdventureRules_UnlockClause(requirement, &clause))
+	if (requirement == NULL || !AdventureRules_UnlockClause(requirement, &clause))
 	{
 		return false;
 	}
+	const struct AdventureProgress *progress = AdventureSession_Progress();
+	for (int i = 0; i < requirement->clauseCount; i++)
+	{
+		const struct AdventureClause *candidate = &requirement->clauses[i];
+		if (candidate->counter != ADV_COUNTER_EVENT_WON && AdventureValidation_ClauseHave(progress, candidate) < candidate->amount)
+		{
+			clause = *candidate;
+			break;
+		}
+	}
 	result->counter = clause.counter;
 	result->needed = clause.amount;
-	result->owned = AdventureValidation_ClauseHave(AdventureSession_Progress(), &clause);
+	result->owned = AdventureValidation_ClauseHave(progress, &clause);
 	result->color = clause.counter == ADV_COUNTER_TOKEN_COLOR ? clause.arg : 0;
 	return true;
 }
@@ -229,7 +239,13 @@ int AdventureSession_PadActivation(int pad)
 bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *result)
 {
 	int event = AdventureSession_PadActivation(pad);
-	return event >= 0 && AdventureSession_DescribeUnlock(AdventureRules_Access(AdventureSession_Rules(), event), result);
+	if (event < 0)
+	{
+		return false;
+	}
+	const struct AdventureRequirement *gate = s_custom.active ? AdventureValidation_EventGate(&s_custom.rules, &s_custom.progress, event)
+	                                                         : AdventureRules_Access(AdventureSession_Rules(), event);
+	return AdventureSession_DescribeUnlock(gate, result);
 }
 
 int AdventureSession_FindDoor(int hubLevel, int id)

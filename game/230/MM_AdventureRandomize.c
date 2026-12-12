@@ -46,6 +46,7 @@ static bool *AdventureRandomize_Toggle(enum AdventureRandomizeRow row)
 		[ADV_RANDOMIZE_DESTINATIONS] = &s_randomizeOptions.destinations,
 		[ADV_RANDOMIZE_REWARDS] = &s_randomizeOptions.rewards,
 		[ADV_RANDOMIZE_KEYS] = &s_randomizeOptions.keys,
+		[ADV_RANDOMIZE_REQUIREMENTS] = &s_randomizeOptions.requirements,
 	};
 	return toggles[row];
 }
@@ -55,7 +56,7 @@ static bool AdventureRandomize_Enabled(enum AdventureRandomizeRow row)
 {
 	if (row == ADV_RANDOMIZE_APPLY)
 	{
-		return s_randomizeOptions.destinations || s_randomizeOptions.rewards || s_randomizeOptions.keys;
+		return s_randomizeOptions.destinations || s_randomizeOptions.rewards || s_randomizeOptions.keys || s_randomizeOptions.requirements;
 	}
 	return AdventureRandomize_Toggle(row) != NULL;
 }

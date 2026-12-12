@@ -65,6 +65,86 @@ static int KeysOnBosses(const struct AdventureRules *rules)
 	return count;
 }
 
+static bool CheckGate(const struct AdventureRequirement *gate, bool seen[ADV_COUNTER_COUNT])
+{
+	if (gate->clauseCount >= ADV_RULES_MAX_CLAUSES)
+	{
+		return false;
+	}
+	bool used[ADV_COUNTER_COUNT] = {0};
+	for (int i = 0; i < gate->clauseCount; i++)
+	{
+		const struct AdventureClause *clause = &gate->clauses[i];
+		const int counter = clause->counter;
+		if (counter >= ADV_COUNTER_COUNT || counter == ADV_COUNTER_HUB_TROPHIES || counter == ADV_COUNTER_EVENT_WON ||
+		    used[counter] || clause->amount <= 0)
+		{
+			return false;
+		}
+		used[counter] = true;
+		seen[counter] = true;
+	}
+	return true;
+}
+
+static void TestRequirements(const struct AdventureRules *original)
+{
+	CTR_TEST_SECTION("Generated progression");
+	s_retail = *original;
+	const struct AdventureRandomizerOptions all = {.destinations = true, .rewards = true, .keys = true, .requirements = true};
+	bool seen[ADV_COUNTER_COUNT] = {0};
+	int invalid = 0, changed = 0, blocked = 0, badFinales = 0, gatedDoors = 0, gatedHubs = 0;
+	for (uint32_t seed = 0; seed < 1000; seed++)
+	{
+		struct AdventureRules rules = *original;
+		AdventureRandomizer_Destinations(&rules, seed);
+		AdventureRandomizer_Rewards(&rules, &all, seed);
+		blocked += !AdventureRandomizer_Requirements(&rules, seed) || !AdventureValidation_Playable(&rules);
+		changed += !AdventureRandomizer_Apply(&all, seed) || memcmp(&rules, &s_active, sizeof(rules)) != 0;
+		const int finale = AdventureRules_FindEvent(&rules, ADV_EVENT_FINAL_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL);
+		const struct AdventureRequirement *last = AdventureRules_Access(&rules, finale);
+		badFinales += last->clauseCount != 1 || last->clauses[0].counter != ADV_COUNTER_RELICS ||
+		              last->clauses[0].amount != Count(&rules, ADV_REWARD_KIND_RELIC_SAPPHIRE);
+		for (int door = 0; door < ADV_RULES_DOOR_COUNT; door++)
+		{
+			invalid += !CheckGate(&rules.doors[door].requirement, seen);
+			gatedDoors += rules.doors[door].requirement.clauseCount > 0;
+		}
+		for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+		{
+			invalid += !CheckGate(&rules.hubAccess[hub], seen);
+			gatedHubs += rules.hubAccess[hub].clauseCount > 0;
+		}
+		struct AdventureProgress full = {0};
+		for (int event = 0; event < rules.eventCount; event++)
+		{
+			invalid += !CheckGate(AdventureRules_Access(&rules, event), seen);
+			AdventureProgress_GrantThrough(&full, &rules, event, rules.events[event].positionCount - 1, NULL);
+		}
+		for (int event = 0; event < rules.eventCount; event++)
+		{
+			const struct AdventureEvent *entry = &rules.events[event];
+			const int prior = AdventureRules_Predecessor(&rules.portals[entry->hub][entry->portal], entry->kind);
+			if (prior >= 0)
+			{
+				full.granted[prior][0] = false;
+				invalid += AdventureValidation_EventOpen(&rules, &full, event);
+				full.granted[prior][0] = true;
+			}
+		}
+	}
+	CTR_TEST_CHECK_EQ(blocked, 0, "all 1000 seeds work without repairs");
+	CTR_TEST_CHECK_EQ(changed, 0, "Apply uses the exact three phases with the supplied seed");
+	CTR_TEST_CHECK_EQ(invalid, 0, "distinct positive collectible gates retain structural prerequisites");
+	CTR_TEST_CHECK_EQ(badFinales, 0, "the rematch requires every obtainable sapphire");
+	CTR_TEST_CHECK(gatedDoors && gatedHubs && seen[ADV_COUNTER_TOKEN_COLOR] && seen[ADV_COUNTER_GOLD_RELICS] &&
+	               seen[ADV_COUNTER_PLATINUM_RELICS], "doors, hubs, colors and individual relic grades participate");
+	CTR_TEST_CHECK(!seen[ADV_COUNTER_TOKENS], "tokens are only asked for by color");
+	const struct AdventureRandomizerOptions only = {.requirements = true};
+	CTR_TEST_CHECK(AdventureRandomizer_Apply(&only, 42) && memcmp(original->events, s_active.events, sizeof(original->events)) == 0 &&
+	               memcmp(original, &s_active, sizeof(s_active)) != 0, "requirements can be shuffled alone");
+}
+
 int main(void)
 {
 	struct RetailFixture retail;
@@ -244,6 +324,7 @@ int main(void)
 	}
 	CTR_TEST_CHECK_EQ(everything, 100, "everything together still gives a completable adventure");
 
+	TestRequirements(&original);
 	CTR_TEST_SECTION("Active adventure");
 	s_retail = original;
 	memset(&s_active, 0, sizeof(s_active));

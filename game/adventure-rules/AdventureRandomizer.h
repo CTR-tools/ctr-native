@@ -16,16 +16,17 @@ struct AdventureRandomizerOptions
 	bool destinations;
 	bool rewards;
 	bool keys;
+	bool requirements;
 };
 
 // Deals the rewards of the positions that hold one out among all the positions, the keys
 // staying where they are unless the options move them. Positions can end up with nothing.
 void AdventureRandomizer_Rewards(struct AdventureRules *rules, const struct AdventureRandomizerOptions *options, uint32_t seed);
 
-// Randomizes the original campaign, whatever the active adventure is: the result replaces
-// it and is custom. Of a few arrangements the first that can be completed as it is wins;
-// failing that, thresholds are lowered to what is left to earn. False, changing nothing,
-// when something stays out of reach.
+// Build gates from a simulated playthrough after destinations and rewards are fixed.
+bool AdventureRandomizer_Requirements(struct AdventureRules *rules, uint32_t seed);
+
+// Only fixed requirements may require retries or lowering unreachable thresholds.
 bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options, uint32_t seed);
 
 #endif
