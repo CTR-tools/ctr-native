@@ -29,12 +29,15 @@ const struct AdventureProgress *AdventureSession_Progress(void);
 // portal; the rules know only hubs and portals.
 int AdventureSession_PadEvent(int kind, int pad);
 
-// The track a pad plays: that of its races or crystal arena. Other pads play the track of
-// their own number.
+// What a pad plays: the track of its races, its crystal arena, or a gem cup by the number of the
+// cup's own pad. Other pads play the track of their own number.
 int AdventureSession_RaceDestination(int pad);
 
 // The track of a gem cup's race, both counted from 0.
 int AdventureSession_CupTrack(int cup, int race);
+
+// The hub level a gem cup was entered from, where it returns.
+int AdventureSession_CupHub(void);
 
 // The player goes through a pad: returns the track to load and remembers the pad.
 int AdventureSession_EnterPad(int pad);

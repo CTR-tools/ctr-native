@@ -196,6 +196,13 @@ int AdventureSession_CupTrack(int cup, int race)
 	return AdventureSession_Rules()->cupTracks[cup][race];
 }
 
+int AdventureSession_CupHub(void)
+{
+	// Builds the table of pads if nothing has yet.
+	AdventureSession_RetailRules();
+	return s_custom.active && s_custom.padEntered ? GEM_STONE_VALLEY + s_pads[s_custom.enteredPad].hub : GEM_STONE_VALLEY;
+}
+
 int AdventureSession_ChallengeReward(int pad)
 {
 	int event = AdventureSession_PadEvent(ADV_EVENT_CTR_CHALLENGE, pad);

@@ -197,8 +197,12 @@ int main(void)
 		everyPortalExists &= AdventureRules_PortalExists(rules.events[event].kind, rules.events[event].hub, rules.events[event].portal);
 	}
 	CTR_TEST_CHECK(everyPortalExists, "every retail event stands at a portal the game has");
-	CTR_TEST_CHECK(!AdventureRules_PortalExists(ADV_EVENT_TROPHY_RACE, ADV_HUB_GEM_STONE_VALLEY, 0) && !AdventureRules_PortalExists(ADV_EVENT_GEM_CUP, ADV_HUB_N_SANITY_BEACH, 0),
-	               "and the game has no others");
+	CTR_TEST_CHECK(AdventureRules_PortalExists(ADV_EVENT_TROPHY_RACE, ADV_HUB_GEM_STONE_VALLEY, 0) && AdventureRules_PortalExists(ADV_EVENT_GEM_CUP, ADV_HUB_N_SANITY_BEACH, 0),
+	               "the cups' portals host races and the others cups");
+	CTR_TEST_CHECK(!AdventureRules_PortalExists(ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL) &&
+	               !AdventureRules_PortalExists(ADV_EVENT_GEM_CUP, ADV_HUB_N_SANITY_BEACH, ADV_RULES_RELIC_ONLY_SLIDE), "but not the garages, nor portals the game lacks");
+	CTR_TEST_CHECK(AdventureRules_Hosts(ADV_EVENT_GEM_CUP, AdventureRules_CupLevel(3)) && !AdventureRules_Hosts(ADV_EVENT_TROPHY_RACE, AdventureRules_CupLevel(3)) &&
+	               !AdventureRules_Hosts(ADV_EVENT_GEM_CUP, CRASH_COVE), "a cup is played where the portal holds one");
 	int crashCove = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0);
 	rules.portals[ADV_HUB_N_SANITY_BEACH][0].level = ROO_TUBES;
 	CTR_TEST_CHECK_EQ(AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0), crashCove, "changing the destination keeps the portal's event");
@@ -266,6 +270,29 @@ int main(void)
 	rules.doors[ADV_DOOR_BEACH_TO_GLACIER_PARK].requirement.clauses[0].amount = 1;
 	CTR_TEST_CHECK(AdventureValidation_Playable(&rules), "the ruins and Gem Stone Valley can be entered from Glacier Park");
 
+	AdventureRules_InitRetail(&rules, &source);
+	ClearRequirements(&rules);
+	rules.doors[ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS].requirement.clauses[0].amount = 5;
+	// The red cup changes places with Crash Cove.
+	rules.portals[ADV_HUB_N_SANITY_BEACH][0].level = (int16_t)AdventureRules_CupLevel(0);
+	rules.portals[ADV_HUB_GEM_STONE_VALLEY][0].level = CRASH_COVE;
+	AdventureRules_ChangeKind(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, 0), ADV_EVENT_TROPHY_RACE);
+	AdventureRules_RemoveEvent(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_CTR_CHALLENGE, ADV_HUB_N_SANITY_BEACH, 0));
+	AdventureRules_RemoveEvent(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_N_SANITY_BEACH, 0));
+	const int movedCup = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0);
+	AdventureRules_ChangeKind(&rules, movedCup, ADV_EVENT_GEM_CUP);
+	CTR_TEST_CHECK_EQ(rules.events[movedCup].positions[0], ADV_REWARD_KIND_GEM_RED, "a race that becomes a cup grants the cup's gem");
+	const struct AdventureProgress none = {0};
+	CTR_TEST_CHECK(AdventureValidation_EventOpen(&rules, &none, movedCup), "a cup outside the cups' room needs no door");
+	const int insideRace = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_GEM_STONE_VALLEY, 0);
+	AdventureValidation_Run(&rules, NULL, &check);
+	bool raceBehindDoor = false;
+	for (int i = 0; i < check.blockCount; i++)
+	{
+		raceBehindDoor |= check.blocks[i].event == insideRace && check.blocks[i].door == ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS;
+	}
+	CTR_TEST_CHECK(raceBehindDoor, "and a race in the room does");
+
 	CTR_TEST_SECTION("Hub levels");
 	CTR_TEST_CHECK_EQ(AdventureRules_HubOfLevel(GEM_STONE_VALLEY), ADV_HUB_GEM_STONE_VALLEY, "Gem Stone Valley is the first hub");
 	CTR_TEST_CHECK_EQ(AdventureRules_HubOfLevel(CITADEL_CITY), ADV_HUB_CITADEL_CITY, "Citadel City is the last hub");
@@ -283,7 +310,10 @@ int main(void)
 	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &race) >= 0, "a crystal challenge at a race portal");
 	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &race) < 0, "a portal holds one event of a kind");
 	struct AdventureEvent cupEvent = {.kind = ADV_EVENT_GEM_CUP, .hub = ADV_HUB_N_SANITY_BEACH, .portal = 0};
-	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &cupEvent) < 0, "and a cup only where the game has one");
+	hosts.portals[cupEvent.hub][cupEvent.portal].level = (int16_t)AdventureRules_CupLevel(2);
+	const int cupAdded = AdventureRules_AddEvent(&hosts, &cupEvent);
+	CTR_TEST_CHECK(cupAdded >= 0, "a gem cup at a race portal");
+	AdventureRules_RemoveEvent(&hosts, cupAdded);
 	AdventureRules_ChangeKind(&hosts, 1, ADV_EVENT_TROPHY_RACE);
 	CTR_TEST_CHECK(AdventureRules_FindEvent(&hosts, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0) == 1 &&
 	               AdventureRules_FindEvent(&hosts, ADV_EVENT_CRYSTAL_ARENA, ADV_HUB_N_SANITY_BEACH, 0) == -1,

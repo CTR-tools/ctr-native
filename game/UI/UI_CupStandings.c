@@ -675,7 +675,7 @@ void UI_CupStandings_InputAndDraw(void)
 					// partner entirely.
 					if (MainGameEnd_AdventureRaceWon(gGT))
 					{
-						if (AdventureSession_GrantPad(ADV_EVENT_GEM_CUP, gGT->levelID, 0))
+						if (AdventureSession_GrantPad(ADV_EVENT_GEM_CUP, AdventureSession_PadOfLevel(gGT->levelID), 0))
 						{
 							// unlock Roo, Papu, Joe, Pinstripe, FCrash
 							int bitIndex = GAME_UNLOCK_BIT_BOSS_CHARACTER_FIRST + i;
@@ -777,7 +777,7 @@ void UI_CupStandings_InputAndDraw(void)
 				else
 				{
 					// Standard cups still need the podium's progress-save prompt.
-					MainRaceTrack_RequestLoad(GEM_STONE_VALLEY);
+					MainRaceTrack_RequestLoad((gGT->gameMode2 & CUP_ANY_KIND) == 0 ? AdventureSession_CupHub() : GEM_STONE_VALLEY);
 				}
 			}
 		}

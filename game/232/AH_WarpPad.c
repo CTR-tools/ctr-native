@@ -184,6 +184,11 @@ static void AH_WarpPad_RequestRace(s16 levelID)
 
 char *AH_WarpPad_LevelTitle(int level)
 {
+	const int cup = AdventureRules_CupOfLevel(level);
+	if (cup >= 0)
+	{
+		return GAME_LANGUAGE_STRINGS[AH_WARP_CUPS[cup].lngIndex_CupName];
+	}
 	if (level >= NATIVE_TRACK_CUSTOM_ID_BASE)
 	{
 		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(NativeTrackLibrary_Current(), level);
@@ -202,9 +207,10 @@ static b32 AH_WarpPad_Warp(struct WarpPad *warppadObj, struct Driver *driver)
 	return warppadObj->framesWarping >= AH_WP_WARP_LOAD_FRAMES;
 }
 
-static void AH_WarpPad_StartCup(s16 cupID)
+static void AH_WarpPad_StartCup(const struct WarpPad *pad)
 {
 	struct GameTracker *cupGT = GAME_TRACKER;
+	const int cupID = AdventureRules_CupOfLevel(AdventureSession_EnterPad(pad->levelID));
 	GAME_REMOVE_CONFIG_0 |= ADVENTURE_ARENA;
 	GAME_ADD_CONFIG_0 |= ADVENTURE_CUP;
 	cupGT->cup.trackIndex = 0;
@@ -339,7 +345,7 @@ static void AH_WarpPad_Enter(struct WarpPad *pad, struct Driver *driver)
 	case ADV_EVENT_GEM_CUP:
 		if (AH_WarpPad_Warp(pad, driver))
 		{
-			AH_WarpPad_StartCup(activation->portal);
+			AH_WarpPad_StartCup(pad);
 		}
 		break;
 	case ADV_EVENT_CRYSTAL_ARENA:
@@ -453,15 +459,14 @@ void AH_WarpPad_ThTick(struct Thread *t)
 			AH_WARP_NEAREST_ID = warppadObj->levelID;
 			{
 				struct PushBuffer *pushBuffer = &GAME_TRACKER->pushBuffer[0];
-				int cupEvent = AdventureSession_PadEvent(ADV_EVENT_GEM_CUP, warppadObj->levelID);
-				if (cupEvent >= 0)
+				if (AH_HINT_STATE == 0)
 				{
-					s16 titleCup = AdventureSession_Rules()->events[cupEvent].portal;
-					if (AH_HINT_STATE == 0)
-					{
-						DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[AH_WARP_CUPS[titleCup].lngIndex_CupName], pushBuffer->rect.x + (pushBuffer->rect.w >> 1),
-						                   pushBuffer->rect.y + pushBuffer->rect.h - 30, FONT_BIG, JUSTIFY_CENTER | ORANGE);
-					}
+					DecalFont_DrawLine(AH_WarpPad_LevelTitle(AdventureSession_RaceDestination(warppadObj->levelID)),
+					                   pushBuffer->rect.x + (pushBuffer->rect.w >> 1), pushBuffer->rect.y + pushBuffer->rect.h - 30, FONT_BIG,
+					                   JUSTIFY_CENTER | ORANGE);
+				}
+				if (AdventureSession_PadEvent(ADV_EVENT_GEM_CUP, warppadObj->levelID) >= 0)
+				{
 					if (!(GAME_ADV_PROGRESS.rewards[ADV_REWARD_HINT_GEM_CUPS_CHALLENGE / 32] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_GEM_CUPS_CHALLENGE)) &&
 					    warppadObj->requirements.count > 0)
 					{
@@ -470,12 +475,6 @@ void AH_WarpPad_ThTick(struct Thread *t)
 				}
 				else
 				{
-					if (AH_HINT_STATE == 0)
-					{
-						DecalFont_DrawLine(AH_WarpPad_LevelTitle(AdventureSession_RaceDestination(warppadObj->levelID)),
-						                   pushBuffer->rect.x + (pushBuffer->rect.w >> 1), pushBuffer->rect.y + pushBuffer->rect.h - 30, FONT_BIG,
-						                   JUSTIFY_CENTER | ORANGE);
-					}
 					// The hint follows what the closed pad is missing.
 					struct AdventureUnlockProgress missing;
 					s32 askedModel = 0;

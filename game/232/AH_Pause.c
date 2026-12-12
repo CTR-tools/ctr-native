@@ -110,8 +110,6 @@ enum AHPauseInstanceFlags
 enum AHPauseMemberFlags
 {
 	AH_PAUSE_MEMBER_UNLOCKED = 1,
-	// In the gem cup display of Gem Stone Valley rather than in a row.
-	AH_PAUSE_MEMBER_SHOWCASE = 2,
 };
 
 enum AHPauseHubScale
@@ -122,19 +120,26 @@ enum AHPauseHubScale
 	AH_PAUSE_SHOWCASE_ICON_SCALE = 0xaf0,
 };
 
-// A reward is drawn at the size of the place it is shown, whichever model it is.
+// A custom adventure shows gems in rows; retail only in the cup display.
 static s16 AH_Pause_HubIconScale(const struct AHPauseMember *member)
 {
 	const s32 scale = AH_PAUSE_ICONS[member->iconIndex].scale;
 	const b32 gem = member->iconIndex < AH_PAUSE_ICON_FIRST_GEM + AH_PAUSE_GEM_ICON_COUNT;
-	const b32 showcase = (member->unlockFlags & AH_PAUSE_MEMBER_SHOWCASE) != 0;
+	return (s16)(gem && AdventureSession_IsCustom() ? scale * AH_PAUSE_ROW_ICON_SCALE / AH_PAUSE_SHOWCASE_ICON_SCALE : scale);
+}
 
-	if (gem == showcase)
-	{
-		return (s16)scale;
-	}
-	return (s16)(gem ? scale * AH_PAUSE_ROW_ICON_SCALE / AH_PAUSE_SHOWCASE_ICON_SCALE
-	                 : scale * AH_PAUSE_SHOWCASE_ICON_SCALE / AH_PAUSE_ROW_ICON_SCALE);
+// Any portal of the cups' room can hold a track or a cup in a custom adventure, so the room has a
+// page of its own. Retail shows its cups in Gem Stone Valley's.
+static struct AHPausePage s_cupRoomPage = {.hubID = -1, .titleLng = LNG_GEM_CUPS_HINT_TITLE, .type = AH_PAUSE_PAGE_CUP_ROOM};
+
+static int AH_Pause_PageCount(void)
+{
+	return AdventureSession_IsCustom() ? AH_PAUSE_MENU_PAGE_COUNT + 1 : AH_PAUSE_MENU_PAGE_COUNT;
+}
+
+static struct AHPausePage *AH_Pause_Page(s32 pageID)
+{
+	return pageID < AH_PAUSE_MENU_PAGE_COUNT ? &AH_PAUSE_PAGES[pageID] : &s_cupRoomPage;
 }
 
 void AH_Pause_Destroy(void)
@@ -183,6 +188,7 @@ static const struct
 	{ADV_EVENT_RELIC_RACE, 1},
 	{ADV_EVENT_CTR_CHALLENGE, 2},
 	{ADV_EVENT_CRYSTAL_ARENA, 1},
+	{ADV_EVENT_GEM_CUP, 1},
 };
 
 static s16 AH_Pause_RewardIcon(int rewardKind)
@@ -268,7 +274,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 	s16 i;
 	struct AHPauseMember *member;
 	s16 savedPosX = posX;
-	struct AHPausePage *page = &AH_PAUSE_PAGES[(s16)pageID];
+	struct AHPausePage *page = AH_Pause_Page((s16)pageID);
 	s16 lngIndex = page->titleLng;
 
 	s32 titleX = posX + AH_PAUSE_TITLE_CENTER_X;
@@ -298,7 +304,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 	for (i = 0; i < AH_PAUSE_MEMBER_COUNT; i++, member++)
 	{
 		member->iconIndex = AH_PAUSE_ICON_NONE;
-		member->unlockFlags &= ~(AH_PAUSE_MEMBER_UNLOCKED | AH_PAUSE_MEMBER_SHOWCASE);
+		member->unlockFlags &= ~AH_PAUSE_MEMBER_UNLOCKED;
 	}
 	member = AH_PAUSE_OBJECT->members;
 	switch (page->type)
@@ -344,22 +350,25 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 				member = AH_Pause_DrawRow(member, trackID, savedPosX, iconX, textX, rowY, PERIWINKLE);
 			}
 		}
-		if (hubID == 0)
+		if (hubID == 0 && !AdventureSession_IsCustom())
 		{
 			for (i = 0; i < AH_PAUSE_GEM_ICON_COUNT; i++)
 			{
-				struct AHPauseMember *next = AH_Pause_PlaceIcon(member, AdventureSession_PadEvent(ADV_EVENT_GEM_CUP, ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + i), 0,
+				member = AH_Pause_PlaceIcon(member, AdventureSession_PadEvent(ADV_EVENT_GEM_CUP, AdventureRules_CupLevel(i)), 0,
 				                            savedPosX + AH_PAUSE_TITLE_CENTER_X + Widescreen_ScaleWidth((i - AH_PAUSE_GEM_PAGE_CENTER_INDEX) * AH_PAUSE_GEM_PAGE_ICON_SPACING_X),
 				                            ((i & 1) << AH_PAUSE_GEM_PAGE_Y_ALT_SHIFT) | AH_PAUSE_GEM_PAGE_Y_BASE);
-				if (next != member)
-				{
-					member->unlockFlags |= AH_PAUSE_MEMBER_SHOWCASE;
-				}
-				member = next;
 			}
 		}
 		break;
 	}
+	case AH_PAUSE_PAGE_CUP_ROOM:
+		for (i = 0; i < ADV_REWARD_GEM_COUNT; i++)
+		{
+			const int pad = AdventureRules_CupLevel(i);
+			const int textColor = AdventureSession_PadEvent(ADV_EVENT_CRYSTAL_ARENA, pad) >= 0 ? PERIWINKLE : 0;
+			member = AH_Pause_DrawRow(member, pad, savedPosX, AH_PAUSE_HUB_ICON_X, AH_PAUSE_HUB_TEXT_X, (s16)(i * AH_PAUSE_ROW_STEP_Y), textColor);
+		}
+		break;
 	case AH_PAUSE_PAGE_TOKEN_TOTALS:
 	{
 		const struct AdventureRewardTotals *totals = &AdventureSession_Progress()->totals;
@@ -455,7 +464,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			}
 			if (page->type != AH_PAUSE_PAGE_TOKEN_TOTALS)
 			{
-				if (page->type == AH_PAUSE_PAGE_HUB)
+				if (page->type == AH_PAUSE_PAGE_HUB || page->type == AH_PAUSE_PAGE_CUP_ROOM)
 					scale = AH_Pause_HubIconScale(member);
 				else
 					scale = info->scale * (1 << AH_PAUSE_NON_HUB_SCALE_SHIFT);
@@ -561,7 +570,7 @@ void AH_Pause_Update(void)
 
 			if (GAME_TRACKER->advPausePage < 0)
 			{
-				GAME_TRACKER->advPausePage = AH_PAUSE_MENU_PAGE_COUNT - 1;
+				GAME_TRACKER->advPausePage = AH_Pause_PageCount() - 1;
 			}
 		}
 
@@ -575,7 +584,7 @@ void AH_Pause_Update(void)
 			AH_PAUSE_DIRECTION = 1;
 			GAME_TRACKER->advPausePage += 1;
 
-			if ((u16)GAME_TRACKER->advPausePage >= AH_PAUSE_MENU_PAGE_COUNT)
+			if ((u16)GAME_TRACKER->advPausePage >= AH_Pause_PageCount())
 			{
 				GAME_TRACKER->advPausePage = 0;
 			}

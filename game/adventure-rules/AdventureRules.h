@@ -16,13 +16,12 @@ enum
 	ADV_RULES_TOKEN_COLOR_COUNT = 5,
 	ADV_RULES_RELIC_GRADE_COUNT = 3,
 	ADV_RULES_MAX_POSITIONS = ADV_RULES_RELIC_GRADE_COUNT,
-	// A race portal, including the two relic-only
-	// ones, can offer a trophy race, a CTR challenge and a relic race.
+	// A portal that plays a track can offer a trophy race, a CTR challenge and a relic race.
 	ADV_RULES_RACE_PORTAL_EVENTS = 3,
-	// Events per physical portal type: race portals, one arena and one boss garage per
-	// hub, the gem cups, and Oxide's garage with its first race and final challenge.
-	ADV_RULES_MAX_EVENTS = ADV_REWARD_RELIC_TRACK_COUNT * ADV_RULES_RACE_PORTAL_EVENTS + ADV_REWARD_HUB_COUNT +
-	                       ADV_REWARD_HUB_COUNT + ADV_REWARD_GEM_COUNT + 2,
+	// The portals that play a destination: the race tracks', the arenas' and the gem cups'.
+	ADV_RULES_PORTAL_COUNT = ADV_REWARD_RELIC_TRACK_COUNT + ADV_REWARD_HUB_COUNT + ADV_REWARD_GEM_COUNT,
+	// Any of them can come to play a track. Every hub has a garage, and Oxide's a final challenge.
+	ADV_RULES_MAX_EVENTS = ADV_RULES_PORTAL_COUNT * ADV_RULES_RACE_PORTAL_EVENTS + LOAD_ADV_HUB_COUNT + 1,
 	ADV_RULES_CUP_TOKENS_NEEDED = 4,
 	ADV_RULES_CUP_RACE_COUNT = 4,
 	// The hub doors are the retail door reward bits, in bit order.
@@ -180,7 +179,8 @@ enum AdventureActivation
 
 struct AdventurePortal
 {
-	int16_t level; // -1 for a cup or empty portal.
+	// What it plays: a track, an arena, or a gem cup by the game's number for its pad. -1 for nothing.
+	int16_t level;
 	int8_t events[ADV_EVENT_KIND_COUNT]; // -1 for absent events.
 	struct AdventureRequirement access[ADV_ACTIVATION_COUNT];
 };
@@ -201,7 +201,7 @@ struct AdventureRules
 	struct AdventurePortal portals[LOAD_ADV_HUB_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
 	struct AdventureDoor doors[ADV_RULES_DOOR_COUNT];
 	struct AdventureBoss bosses[LOAD_ADV_HUB_COUNT];
-	// The tracks of each gem cup in racing order; -1 while it has none.
+	// The tracks of each gem cup in racing order, wherever its portal is; -1 while it has none.
 	int16_t cupTracks[ADV_REWARD_GEM_COUNT][ADV_RULES_CUP_RACE_COUNT];
 };
 
@@ -229,8 +229,8 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 void AdventureRules_Clear(struct AdventureRules *rules);
 
 // Turns an event into another kind at the same portal, which must not hold one of that
-// kind. A trophy race or crystal challenge takes the reward the original campaign gives that
-// kind (a trophy, the purple token); requirements still name the event.
+// kind. A trophy race, crystal challenge or gem cup takes the reward the original campaign gives
+// it (a trophy, the purple token, the cup's gem); requirements still name the event.
 void AdventureRules_ChangeKind(struct AdventureRules *rules, int event, int kind);
 
 // Appends a copy of the event; its index, or -1 when the set is full, a field is out of
@@ -264,9 +264,16 @@ int AdventureRules_FindEvent(const struct AdventureRules *rules, int kind, int h
 // so clauses run from prerequisites to the unlock itself. False when there is none.
 bool AdventureRules_UnlockClause(const struct AdventureRequirement *requirement, struct AdventureClause *unlock);
 
-// Whether the game has a portal where an event of this kind can stand. Every portal that
-// plays a track hosts any event that plays one: the track decides what suits it.
+// Whether the game has a portal where an event of this kind can stand. Garages aside, any portal
+// hosts any event: what it plays decides what suits it.
 bool AdventureRules_PortalExists(int kind, int hub, int portal);
+
+// The gem cup a portal's level stands for, or -1, and the level of a cup.
+int AdventureRules_CupOfLevel(int level);
+int AdventureRules_CupLevel(int cup);
+
+// Whether a portal stands in the room behind the cups' door, whatever it plays.
+bool AdventureRules_InCupRoom(int hub, int portal);
 
 // Where the game's own pads stand: the hub and portal of the pad numbered by index, or a hub
 // of -1 for a level that is no pad. A pad keeps its place when it is made to play another track.

@@ -230,6 +230,7 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 	}
 	for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
 	{
+		rules->portals[ADV_HUB_GEM_STONE_VALLEY][cup].level = (int16_t)AdventureRules_CupLevel(cup);
 		struct AdventureEvent *gemCup = AdventureRules_Add(rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup);
 		AdventureRules_SetSingle(gemCup, AdventureRules_GemKind(cup));
 		for (int race = 0; race < ADV_RULES_CUP_RACE_COUNT; race++)
@@ -328,6 +329,22 @@ bool AdventureRules_UnlockClause(const struct AdventureRequirement *requirement,
 	return false;
 }
 
+int AdventureRules_CupOfLevel(int level)
+{
+	const int cup = level - ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE;
+	return cup >= 0 && cup < ADV_REWARD_GEM_COUNT ? cup : -1;
+}
+
+int AdventureRules_CupLevel(int cup)
+{
+	return ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + cup;
+}
+
+bool AdventureRules_InCupRoom(int hub, int portal)
+{
+	return hub == ADV_HUB_GEM_STONE_VALLEY && portal >= 0 && portal < ADV_REWARD_GEM_COUNT;
+}
+
 bool AdventureRules_Hosts(int kind, int level)
 {
 	if (kind == ADV_EVENT_CRYSTAL_ARENA)
@@ -336,7 +353,7 @@ bool AdventureRules_Hosts(int kind, int level)
 	}
 	if (kind == ADV_EVENT_GEM_CUP)
 	{
-		return level == -1;
+		return AdventureRules_CupOfLevel(level) >= 0;
 	}
 	const bool race = (level >= 0 && level < NITRO_COURT) || (level >= NATIVE_TRACK_CUSTOM_ID_BASE && level <= NATIVE_TRACK_CUSTOM_ID_MAX);
 	return race &&
@@ -386,10 +403,11 @@ bool AdventureRules_PortalExists(int kind, int hub, int portal)
 	case ADV_EVENT_CTR_CHALLENGE:
 	case ADV_EVENT_RELIC_RACE:
 	case ADV_EVENT_CRYSTAL_ARENA:
+	case ADV_EVENT_GEM_CUP:
 		return (hub >= ADV_HUB_N_SANITY_BEACH && hub <= ADV_HUB_CITADEL_CITY && portal >= 0 && portal <= ADV_RULES_ARENA_PORTAL) ||
+		       AdventureRules_InCupRoom(hub, portal) ||
 		       (hub == ADV_HUB_GEM_STONE_VALLEY && (portal == ADV_RULES_RELIC_ONLY_SLIDE || portal == ADV_RULES_RELIC_ONLY_TURBO));
 	case ADV_EVENT_BOSS: return hub >= 0 && hub < LOAD_ADV_HUB_COUNT && portal == ADV_RULES_OXIDE_PORTAL;
-	case ADV_EVENT_GEM_CUP: return hub == ADV_HUB_GEM_STONE_VALLEY && portal >= 0 && portal < ADV_REWARD_GEM_COUNT;
 	case ADV_EVENT_FINAL_BOSS: return hub == ADV_HUB_GEM_STONE_VALLEY && portal == ADV_RULES_OXIDE_PORTAL;
 	default: return false;
 	}
@@ -465,6 +483,10 @@ void AdventureRules_ChangeKind(struct AdventureRules *rules, int event, int kind
 	{
 		AdventureRules_SetSingle(entry, ADV_REWARD_KIND_TOKEN_PURPLE);
 	}
+	else if (kind == ADV_EVENT_GEM_CUP)
+	{
+		AdventureRules_SetSingle(entry, AdventureRules_GemKind(AdventureRules_CupOfLevel(rules->portals[entry->hub][entry->portal].level)));
+	}
 	AdventureRules_RecountPositions(rules);
 }
 
@@ -488,6 +510,6 @@ void AdventureRules_InitPads(struct AdventureRetailPad pads[ADV_RULES_PAD_COUNT]
 	}
 	for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
 	{
-		pads[ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + cup] = (struct AdventureRetailPad){ADV_HUB_GEM_STONE_VALLEY, cup};
+		pads[AdventureRules_CupLevel(cup)] = (struct AdventureRetailPad){ADV_HUB_GEM_STONE_VALLEY, cup};
 	}
 }

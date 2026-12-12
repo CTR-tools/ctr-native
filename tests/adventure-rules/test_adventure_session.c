@@ -131,7 +131,13 @@ int main(void)
 	otherCups.cupTracks[ADV_REWARD_GEM_COUNT - 1][2] = TURBO_TRACK;
 	AdventureSession_BeginCustom(&otherCups);
 	CTR_TEST_CHECK_EQ(AdventureSession_CupTrack(ADV_REWARD_GEM_COUNT - 1, 2), TURBO_TRACK, "a custom adventure races its own");
-	s_custom.active = false;
+	CTR_TEST_CHECK_EQ(AdventureSession_CupHub(), GEM_STONE_VALLEY, "a cup returns to Gem Stone Valley");
+	RetailFixture_Portal(&retail, &otherCups, TIGER_TEMPLE)->level = (int16_t)AdventureRules_CupLevel(1);
+	AdventureSession_BeginCustom(&otherCups);
+	CTR_TEST_CHECK_EQ(AdventureSession_EnterPad(TIGER_TEMPLE), AdventureRules_CupLevel(1), "a race pad can hold a cup");
+	CTR_TEST_CHECK(AdventureSession_CupHub() == THE_LOST_RUINS && AdventureSession_PadOfLevel(AdventureRules_CupLevel(1)) == TIGER_TEMPLE,
+	               "which then returns to that pad, in its hub");
+	AdventureSession_EndCustom();
 	CTR_TEST_SECTION("Relic grades");
 	int gradeMismatches = 0;
 	for (int combo = 0; combo < 8; combo++)

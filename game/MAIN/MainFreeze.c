@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <game/custom-characters/character_records.h>
 #include "MainFreeze_Chaos.c"
 
@@ -309,7 +310,7 @@ void MainFreeze_MenuPtrDefault(struct RectMenu *menu)
 		// If you're in Adventure Cup
 		else
 		{
-			levID = GEM_STONE_VALLEY;
+			levID = AdventureSession_CupHub();
 
 			// when loading is done remove bits for Adventure Cup, relic, and crystal challenge
 			sdata->Loading.OnBegin.RemBitsConfig0 |= ADVENTURE_CUP | RELIC_RACE | CRYSTAL_CHALLENGE;

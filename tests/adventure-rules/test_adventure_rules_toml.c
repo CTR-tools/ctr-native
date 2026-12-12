@@ -66,7 +66,19 @@ int main(void)
 	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
 	               "a cup keeps its tracks, even one that asks for nothing");
 	CTR_TEST_CHECK(strstr(s_text, "tracks = [\"retail:slide-coliseum\", \"retail:papu-pyramid\", \"retail:dragon-mines\", \"retail:hot-air-skyway\"]") != NULL,
-	               "listed in its portal in racing order");
+	               "listed in racing order");
+
+	edited = original;
+	edited.portals[ADV_HUB_N_SANITY_BEACH][0].level = (int16_t)AdventureRules_CupLevel(4);
+	edited.portals[ADV_HUB_GEM_STONE_VALLEY][4].level = CRASH_COVE;
+	AdventureRules_RemoveEvent(&edited, AdventureRules_FindEvent(&edited, ADV_EVENT_CTR_CHALLENGE, ADV_HUB_N_SANITY_BEACH, 0));
+	AdventureRules_RemoveEvent(&edited, AdventureRules_FindEvent(&edited, ADV_EVENT_RELIC_RACE, ADV_HUB_N_SANITY_BEACH, 0));
+	AdventureRules_ChangeKind(&edited, AdventureRules_FindEvent(&edited, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0), ADV_EVENT_GEM_CUP);
+	AdventureRules_ChangeKind(&edited, AdventureRules_FindEvent(&edited, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, 4), ADV_EVENT_TROPHY_RACE);
+	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
+	               "a cup and a track that change places come back");
+	CTR_TEST_CHECK(strstr(s_text, "hub = 2\nid = 1\ncup = \"purple\"") != NULL, "the portal names its cup");
 
 	CTR_TEST_SECTION("Readable names");
 	NativeAdventureRulesToml_Encode(&original, NULL, s_text, sizeof(s_text));
@@ -144,7 +156,8 @@ int main(void)
 	               "a token without a color is refused");
 	CTR_TEST_CHECK(!Decode(HEADER TROPHY "enabled = false\n", &decoded, &error), "events cannot be switched off");
 	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n[[portal]]\nhub = 2\nid = 6\ntrack = \"retail:skull-rock\"\n" TROPHY, &decoded, &error), "a boss does not race in an arena");
-	CTR_TEST_CHECK(!Decode(HEADER "[[portal]]\nhub = 1\nid = 1\ntrack = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "a destination for a portal that plays no track is refused");
+	CTR_TEST_CHECK(Decode(HEADER "[[portal]]\nhub = 1\nid = 1\ntrack = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "a portal of the cups' room can play a track");
+	CTR_TEST_CHECK(!Decode(HEADER "[[portal]]\nhub = 2\nid = 7\ntrack = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "a destination for a portal the game lacks is refused");
 	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n[[portal]]\nhub = 9\nid = 1\ntrack = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "and one for a hub that does not exist");
 	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n[[portal]]\nhub = 2\nid = first\ntrack = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "portals are numbers");
 	CTR_TEST_CHECK(!Decode(HEADER TROPHY "[[event]]\nkind = \"final-boss\"\nhub = 2\nportal = 1\n", &decoded, &error), "the final challenge cannot be placed");
@@ -164,12 +177,14 @@ int main(void)
 	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n" BOSS, &decoded, &error), "a boss needs a track");
 
 	CTR_TEST_SECTION("Gem cups");
-#define CUP_PORTAL "schemaVersion = 2\n[[portal]]\nhub = 1\nid = 1\n"
+#define CUP_PORTAL "schemaVersion = 2\n[[portal]]\nhub = 1\nid = 1\ncup = \"red\"\n"
 #define CUP_EVENT "[[event]]\nkind = \"gem-cup\"\nhub = 1\nportal = 1\nrewards = [\"red-gem\"]\n"
 #define THREE_TRACKS "\"retail:roo-tubes\", \"retail:roo-tubes\", \"retail:turbo-track\""
 	CTR_TEST_CHECK(Decode(CUP_PORTAL "tracks = [" THREE_TRACKS ", \"retail:coco-park\"]\n" CUP_EVENT, &decoded, &error) &&
 	               decoded.cupTracks[0][1] == ROO_TUBES && decoded.cupTracks[0][3] == COCO_PARK, "a cup races the four tracks it lists, even one twice");
 	CTR_TEST_CHECK(!Decode(CUP_PORTAL CUP_EVENT, &decoded, &error), "a cup needs its tracks");
+	CTR_TEST_CHECK(!Decode(CUP_PORTAL "track = \"retail:roo-tubes\"\n" CUP_EVENT, &decoded, &error), "a portal plays one thing");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n[[portal]]\nhub = 1\nid = 6\ncup = \"red\"\n" CUP_EVENT, &decoded, &error), "a garage has no cup");
 	CTR_TEST_CHECK(!Decode(CUP_PORTAL "tracks = [" THREE_TRACKS "]\n" CUP_EVENT, &decoded, &error), "all four of them");
 	CTR_TEST_CHECK(!Decode(CUP_PORTAL "tracks = [" THREE_TRACKS ", \"retail:skull-rock\"]\n" CUP_EVENT, &decoded, &error), "none of them an arena");
 

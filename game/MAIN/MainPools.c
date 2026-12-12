@@ -15,8 +15,10 @@ enum
 	// Its doors, at most two in a hub, and its boss garage show theirs too.
 	MAIN_INIT_OPENING_REQUIREMENTS = (2 + 1) * AH_REQUIREMENT_MAX_COUNT,
 	MAIN_INIT_EXTRA_REQUIREMENT_INSTANCES = (MAIN_INIT_EXTRA_PAD_REQUIREMENTS + MAIN_INIT_OPENING_REQUIREMENTS) * AH_REQUIREMENT_PART_COUNT,
-	// It can also show more rewards on its portals and pause icons than the retail pool holds.
-	MAIN_INIT_CUSTOM_ADVENTURE_INSTANCES = 32 + MAIN_INIT_EXTRA_REQUIREMENT_INSTANCES,
+	// It can also show every reward of a portal, where retail shows one in a hub this full, and more
+	// pause icons.
+	MAIN_INIT_EXTRA_REWARD_INSTANCES = MAIN_INIT_HUB_MAX_PADS * (WPIS_PRIZE_COUNT - 1) + AH_PAUSE_MEMBER_COUNT - AH_PAUSE_RETAIL_MEMBER_COUNT,
+	MAIN_INIT_CUSTOM_ADVENTURE_INSTANCES = MAIN_INIT_EXTRA_REWARD_INSTANCES + MAIN_INIT_EXTRA_REQUIREMENT_INSTANCES,
 	MAIN_INIT_RENDER_ENTRY_BYTES = 2 * sizeof(void *),
 };
 

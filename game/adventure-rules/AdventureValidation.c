@@ -61,7 +61,7 @@ static bool AdventureValidation_DoorOpen(const struct AdventureRules *rules, con
 // The door that keeps the player out of a hub, or out of the cups' room in Gem Stone Valley;
 // -1 when there is a way in. The beach leads to Gem Stone Valley, open to the ruins, and to
 // Glacier Park, and another door joins the ruins and Glacier Park.
-static int AdventureValidation_BlockingDoor(const struct AdventureRules *rules, const struct AdventureProgress *progress, int hub, bool cups)
+static int AdventureValidation_BlockingDoor(const struct AdventureRules *rules, const struct AdventureProgress *progress, int hub, bool cupRoom)
 {
 	const bool toValley = AdventureValidation_DoorOpen(rules, progress, ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY);
 	const bool toGlacier = AdventureValidation_DoorOpen(rules, progress, ADV_DOOR_BEACH_TO_GLACIER_PARK);
@@ -75,7 +75,7 @@ static int AdventureValidation_BlockingDoor(const struct AdventureRules *rules, 
 		{
 			return ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY;
 		}
-		inner = cups ? ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS : -1;
+		inner = cupRoom ? ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS : -1;
 		break;
 	case ADV_HUB_GLACIER_PARK:
 	case ADV_HUB_CITADEL_CITY:
@@ -107,7 +107,7 @@ const struct AdventureRequirement *AdventureValidation_EventGate(const struct Ad
 static int AdventureValidation_RouteDoor(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event)
 {
 	const struct AdventureEvent *entry = &rules->events[event];
-	return AdventureValidation_BlockingDoor(rules, progress, entry->hub, entry->kind == ADV_EVENT_GEM_CUP);
+	return AdventureValidation_BlockingDoor(rules, progress, entry->hub, AdventureRules_InCupRoom(entry->hub, entry->portal));
 }
 
 // One of any reward the progress holds; an amount of none when it holds nothing.

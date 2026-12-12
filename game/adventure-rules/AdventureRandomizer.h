@@ -5,9 +5,9 @@
 
 #include "AdventureRules.h"
 
-// Deals the tracks of the portals that play one, garages aside, out among those portals, any
-// track to any portal. Events a track does not host turn into ones
-// it does or are dropped, which can leave thresholds nothing meets.
+// Deals the tracks, arenas and gem cups of the portals out among them, garages aside, any one to
+// any portal. Events a destination does not host turn into ones it does or are dropped, which
+// can leave thresholds nothing meets.
 void AdventureRandomizer_Destinations(struct AdventureRules *rules, uint32_t seed);
 
 // What to randomize. Keys move only when asked, whether or not the other rewards do.

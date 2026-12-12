@@ -5,19 +5,17 @@
 
 enum
 {
-	// Every portal that plays a track: four hubs of five, and the two relic-only ones.
-	ADV_RANDOMIZER_MAX_PORTALS = ADV_REWARD_HUB_COUNT * (ADV_RULES_HUB_PORTAL_COUNT + 1) + 2,
 	// Every reward position that is not the end of the adventure: 99 in the original campaign.
 	ADV_RANDOMIZER_MAX_SLOTS = ADV_RULES_MAX_EVENTS * ADV_RULES_MAX_POSITIONS,
 	// The game's generator needs both words of its state, which a seed fills only one of.
 	ADV_RANDOMIZER_SEED_SALT = 0x493583fe,
 };
 
-// Tracks to draw from, each once.
+// Destinations to draw from, each once.
 struct AdventureRandomizerPool
 {
 	int count;
-	int16_t levels[ADV_RANDOMIZER_MAX_PORTALS];
+	int16_t levels[ADV_RULES_PORTAL_COUNT];
 };
 
 struct AdventureRandomizerSlot
@@ -31,13 +29,13 @@ static int AdventureRandomizer_Draw(struct RngDeadCoedState *rng, int count)
 	return (int)(((uint64_t)(uint32_t)RngDeadCoed(rng) * (uint32_t)count) >> 32);
 }
 
-static bool AdventureRandomizer_PlaysTrack(const struct AdventureRules *rules, int hub, int portal)
+static bool AdventureRandomizer_HasDestination(const struct AdventureRules *rules, int hub, int portal)
 {
 	return portal != ADV_RULES_OXIDE_PORTAL && rules->portals[hub][portal].level >= 0;
 }
 
-// The tracks an adventure can use: those of the portals, garages aside. Bosses and cups take
-// only the ones that are raced on.
+// What an adventure can play: the tracks, arenas and gem cups of the portals, garages aside.
+// Bosses and the races of the cups take only the tracks that are raced on.
 static struct AdventureRandomizerPool AdventureRandomizer_Pool(const struct AdventureRules *rules, bool racesOnly)
 {
 	struct AdventureRandomizerPool pool = {0};
@@ -46,7 +44,7 @@ static struct AdventureRandomizerPool AdventureRandomizer_Pool(const struct Adve
 		for (int i = 0; i < ADV_RULES_PORTAL_LOOKUP_COUNT; i++)
 		{
 			const int16_t level = rules->portals[hub][i].level;
-			if (AdventureRandomizer_PlaysTrack(rules, hub, i) && (!racesOnly || AdventureRules_Hosts(ADV_EVENT_TROPHY_RACE, level)))
+			if (AdventureRandomizer_HasDestination(rules, hub, i) && (!racesOnly || AdventureRules_Hosts(ADV_EVENT_TROPHY_RACE, level)))
 			{
 				pool.levels[pool.count++] = level;
 			}
@@ -67,26 +65,34 @@ static int16_t AdventureRandomizer_DrawTrack(struct RngDeadCoedState *rng, struc
 	return AdventureRandomizer_Take(pool, AdventureRandomizer_Draw(rng, pool->count));
 }
 
-// A track that does not host an event turns a race into the crystal challenge it hosts, or
-// the challenge into a race, and otherwise takes the event away. A relic-only portal has no
-// trophy race to turn, so its relic race is the one that becomes the challenge.
+// The event that opens a portal with this destination.
+static int AdventureRandomizer_OpeningKind(int level)
+{
+	if (AdventureRules_Hosts(ADV_EVENT_GEM_CUP, level))
+	{
+		return ADV_EVENT_GEM_CUP;
+	}
+	return AdventureRules_Hosts(ADV_EVENT_CRYSTAL_ARENA, level) ? ADV_EVENT_CRYSTAL_ARENA : ADV_EVENT_TROPHY_RACE;
+}
+
+// A destination that does not host the event opening a portal turns it into the one it does
+// host, and takes the portal's other events away. A relic-only portal has no trophy race to
+// turn, so its relic race is the one that becomes the challenge or the cup.
 static void AdventureRandomizer_Withdraw(struct AdventureRules *rules)
 {
 	for (int event = rules->eventCount - 1; event >= 0; event--)
 	{
 		const struct AdventureEvent *entry = &rules->events[event];
 		int level = rules->portals[entry->hub][entry->portal].level;
-		if (level < 0 || AdventureRules_Hosts(entry->kind, level))
-		{
-			continue;
-		}
-		const int kind = entry->kind == ADV_EVENT_CRYSTAL_ARENA ? ADV_EVENT_TROPHY_RACE : ADV_EVENT_CRYSTAL_ARENA;
+		const bool hosted = level < 0 || AdventureRules_Hosts(entry->kind, level);
 		const bool relicOnly = entry->kind == ADV_EVENT_RELIC_RACE && entry->hub == ADV_HUB_GEM_STONE_VALLEY;
-		if ((entry->kind == ADV_EVENT_TROPHY_RACE || entry->kind == ADV_EVENT_CRYSTAL_ARENA || relicOnly) && AdventureRules_Hosts(kind, level))
+		const bool opening = entry->kind == ADV_EVENT_TROPHY_RACE || entry->kind == ADV_EVENT_CRYSTAL_ARENA || entry->kind == ADV_EVENT_GEM_CUP;
+		if (opening || (relicOnly && !hosted))
 		{
-			AdventureRules_ChangeKind(rules, event, kind);
+			// A cup that only changes portal still brings its own gem.
+			AdventureRules_ChangeKind(rules, event, AdventureRandomizer_OpeningKind(level));
 		}
-		else
+		else if (!hosted)
 		{
 			AdventureRules_RemoveEvent(rules, event);
 		}
@@ -116,7 +122,7 @@ void AdventureRandomizer_Destinations(struct AdventureRules *rules, uint32_t see
 	{
 		for (int i = 0; i < ADV_RULES_PORTAL_LOOKUP_COUNT; i++)
 		{
-			if (AdventureRandomizer_PlaysTrack(rules, hub, i))
+			if (AdventureRandomizer_HasDestination(rules, hub, i))
 			{
 				rules->portals[hub][i].level = AdventureRandomizer_DrawTrack(&rng, &pool);
 			}

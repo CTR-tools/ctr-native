@@ -543,7 +543,7 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 		if ((gGT->gameMode1 & ADVENTURE_CUP) != 0)
 		{
 			sdata->Loading.OnBegin.RemBitsConfig0 |= ADVENTURE_CUP;
-			MainRaceTrack_RequestLoad(GEM_STONE_VALLEY);
+			MainRaceTrack_RequestLoad(AdventureSession_CupHub());
 			break;
 		}
 

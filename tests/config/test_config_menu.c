@@ -204,6 +204,7 @@ void MM_TrackPreview_DrawWindow(const RECT *window)
 #undef NativeConfig_Save
 #include <game/UI/UI_VolumeSlider.c>
 #include <game/RaceConfig.c>
+int AdventureSession_CupHub(void) { return GEM_STONE_VALLEY; }
 #include <game/MAIN/MainFreeze.c>
 
 // The menu has no public page/scroll accessor; inspect those internals only to

@@ -326,6 +326,19 @@ static void TestCupTracks(const struct AdventureRules *original)
 	CTR_TEST_CHECK(memcmp(s_active.cupTracks, original->cupTracks, sizeof(s_active.cupTracks)) == 0, "and they stay unless asked to change");
 }
 
+static bool LostAChallenge(const struct AdventureRules *rules, const struct AdventureRules *original)
+{
+	for (int event = 0; event < original->eventCount; event++)
+	{
+		const struct AdventureEvent *entry = &original->events[event];
+		if (entry->kind == ADV_EVENT_CTR_CHALLENGE && AdventureRules_FindEvent(rules, entry->kind, entry->hub, entry->portal) < 0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 int main(void)
 {
 	struct RetailFixture retail;
@@ -343,11 +356,15 @@ int main(void)
 	int raceAtRelicOnly = 0;
 	int dropped = 0;
 	int bare = 0;
+	int cupsLost = 0;
+	int cupsMoved = 0;
+	int wrongGems = 0;
+	int racesInCupRoom = 0;
 	for (uint32_t seed = 1; seed <= 500; seed++)
 	{
 		struct AdventureRules rules = original;
 		AdventureRandomizer_Destinations(&rules, seed);
-		bool played[GEM_STONE_VALLEY] = {0};
+		bool played[ADV_RULES_PAD_COUNT] = {0};
 		for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 		{
 			for (int id = 0; id < ADV_RULES_PORTAL_LOOKUP_COUNT; id++)
@@ -374,15 +391,31 @@ int main(void)
 			}
 			arenaAtRacePortal += entry->kind == ADV_EVENT_CRYSTAL_ARENA && entry->portal != ADV_RULES_ARENA_PORTAL;
 		}
+		int cups = 0;
+		for (int event = 0; event < rules.eventCount; event++)
+		{
+			const struct AdventureEvent *entry = &rules.events[event];
+			if (entry->kind == ADV_EVENT_GEM_CUP)
+			{
+				cups++;
+				cupsMoved += !AdventureRules_InCupRoom(entry->hub, entry->portal);
+				wrongGems += entry->positions[0] != AdventureRules_GemKind(AdventureRules_CupOfLevel(rules.portals[entry->hub][entry->portal].level));
+			}
+			racesInCupRoom += entry->kind == ADV_EVENT_TROPHY_RACE && AdventureRules_InCupRoom(entry->hub, entry->portal);
+		}
+		cupsLost += cups != ADV_REWARD_GEM_COUNT;
 		raceAtArenaPortal += AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, ADV_RULES_ARENA_PORTAL) >= 0;
 		raceAtRelicOnly += AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_RELIC_ONLY_SLIDE) >= 0;
-		dropped += rules.eventCount < original.eventCount;
+		dropped += LostAChallenge(&rules, &original);
 	}
 	CTR_TEST_CHECK_EQ(unsuited, 0, "every event plays a track that hosts it");
 	CTR_TEST_CHECK_EQ(changedGates, 0, "shuffling destinations leaves both portal gates untouched");
-	CTR_TEST_CHECK_EQ(duplicates, 0, "no two portals play one track");
+	CTR_TEST_CHECK_EQ(duplicates, 0, "no two portals play the same thing");
 	CTR_TEST_CHECK(arenaAtRacePortal > 100, "a race portal can come to host a crystal challenge");
 	CTR_TEST_CHECK(raceAtArenaPortal > 100, "an arena portal can come to host a race");
+	CTR_TEST_CHECK_EQ(cupsLost, 0, "all five gem cups are always somewhere");
+	CTR_TEST_CHECK_EQ(wrongGems, 0, "each still granting its own gem");
+	CTR_TEST_CHECK(cupsMoved > 1000 && racesInCupRoom > 500, "cups leave their room and races enter it");
 	CTR_TEST_CHECK_EQ(bare, 0, "a trophy race comes with the challenges its track hosts");
 	CTR_TEST_CHECK(raceAtRelicOnly == 0, "a portal never gains an event it did not have");
 	CTR_TEST_CHECK(dropped > 100, "events a track does not host are dropped");
@@ -431,7 +464,8 @@ int main(void)
 		for (int portal = ADV_RULES_RELIC_ONLY_SLIDE; portal <= ADV_RULES_RELIC_ONLY_TURBO; portal++)
 		{
 			emptied += AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_GEM_STONE_VALLEY, portal) < 0 &&
-			           AdventureRules_FindEvent(&rules, ADV_EVENT_CRYSTAL_ARENA, ADV_HUB_GEM_STONE_VALLEY, portal) < 0;
+			           AdventureRules_FindEvent(&rules, ADV_EVENT_CRYSTAL_ARENA, ADV_HUB_GEM_STONE_VALLEY, portal) < 0 &&
+			           AdventureRules_FindEvent(&rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, portal) < 0;
 		}
 	}
 	CTR_TEST_CHECK_EQ(emptied, 0, "a relic-only portal always has something to play");
@@ -444,7 +478,7 @@ int main(void)
 		struct AdventureRules rules = original;
 		AdventureRandomizer_Destinations(&rules, seed);
 		completable += AdventureValidation_LowerThresholds(&rules);
-		withDrops += rules.eventCount < original.eventCount;
+		withDrops += LostAChallenge(&rules, &original);
 	}
 	CTR_TEST_CHECK_EQ(completable, 200, "what the dropped events leave is always completable once the thresholds follow");
 	CTR_TEST_CHECK(withDrops > 100, "even though events were dropped");

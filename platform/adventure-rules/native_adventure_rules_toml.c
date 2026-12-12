@@ -295,13 +295,9 @@ static bool ReadDestination(struct Decoder *decoder, toml_datum_t table, int16_t
 static bool ReadCupTracks(struct Decoder *decoder, toml_datum_t table, int16_t tracks[ADV_RULES_CUP_RACE_COUNT])
 {
 	toml_datum_t list = toml_get(table, "tracks");
-	if (list.type == TOML_UNKNOWN)
-	{
-		return true;
-	}
 	if (list.type != TOML_ARRAY || list.u.arr.size != ADV_RULES_CUP_RACE_COUNT)
 	{
-		return Fail(decoder, &list, "'tracks' must be a list of %d tracks", ADV_RULES_CUP_RACE_COUNT);
+		return Fail(decoder, &table, "'tracks' must be a list of %d tracks", ADV_RULES_CUP_RACE_COUNT);
 	}
 	for (int race = 0; race < ADV_RULES_CUP_RACE_COUNT; race++)
 	{
@@ -317,12 +313,12 @@ static bool ReadCupTracks(struct Decoder *decoder, toml_datum_t table, int16_t t
 	return true;
 }
 
-// What a portal plays, by the sort of portal it is.
-static bool ReadPortalTracks(struct Decoder *decoder, toml_datum_t table, int hub, int id)
+// What a portal plays, and who waits there when it is a garage.
+static bool ReadPortalContents(struct Decoder *decoder, toml_datum_t table, int hub, int id)
 {
-	static const char *const raceKeys[] = {"hub", "id", "track", "main", "challenge"};
+	static const char *const trackKeys[] = {"hub", "id", "track", "main", "challenge"};
+	static const char *const cupKeys[] = {"hub", "id", "cup", "tracks", "main", "challenge"};
 	static const char *const garageKeys[] = {"hub", "id", "track", "boss", "weapons", "main", "challenge"};
-	static const char *const cupKeys[] = {"hub", "id", "tracks", "main", "challenge"};
 	struct AdventureRules *rules = decoder->rules;
 	int16_t *level = &rules->portals[hub][id].level;
 	if (AdventureRules_PortalExists(ADV_EVENT_BOSS, hub, id))
@@ -330,15 +326,21 @@ static bool ReadPortalTracks(struct Decoder *decoder, toml_datum_t table, int hu
 		return OnlyKeys(decoder, table, garageKeys, (int)LEN(garageKeys)) && ReadDestination(decoder, table, level) &&
 		       ReadBoss(decoder, table, &rules->bosses[hub]);
 	}
-	if (AdventureRules_PortalExists(ADV_EVENT_GEM_CUP, hub, id))
+	if (!AdventureRules_PortalExists(ADV_EVENT_TROPHY_RACE, hub, id))
 	{
-		return OnlyKeys(decoder, table, cupKeys, (int)LEN(cupKeys)) && ReadCupTracks(decoder, table, rules->cupTracks[id]);
+		return Fail(decoder, &table, "unknown portal");
 	}
-	if (AdventureRules_PortalExists(ADV_EVENT_TROPHY_RACE, hub, id))
+	if (toml_get(table, "cup").type == TOML_UNKNOWN)
 	{
-		return OnlyKeys(decoder, table, raceKeys, (int)LEN(raceKeys)) && ReadDestination(decoder, table, level);
+		return OnlyKeys(decoder, table, trackKeys, (int)LEN(trackKeys)) && ReadDestination(decoder, table, level);
 	}
-	return Fail(decoder, &table, "unknown portal");
+	int cup = 0;
+	if (!OnlyKeys(decoder, table, cupKeys, (int)LEN(cupKeys)) || !ReadName(decoder, table, "cup", s_colorNames, ADV_REWARD_GEM_COUNT, true, &cup))
+	{
+		return false;
+	}
+	*level = (int16_t)AdventureRules_CupLevel(cup);
+	return ReadCupTracks(decoder, table, rules->cupTracks[cup]);
 }
 
 // Read portals after the events, so either activation can reference any event.
@@ -365,7 +367,7 @@ static bool ReadPortals(struct Decoder *decoder, toml_datum_t root)
 		}
 		seen[hub][id] = true;
 		struct AdventurePortal *portal = &decoder->rules->portals[hub][id];
-		if (!ReadPortalTracks(decoder, table, hub, id) || !ReadRequirement(decoder, table, "main", &portal->access[ADV_ACTIVATION_MAIN]) ||
+		if (!ReadPortalContents(decoder, table, hub, id) || !ReadRequirement(decoder, table, "main", &portal->access[ADV_ACTIVATION_MAIN]) ||
 		    !ReadRequirement(decoder, table, "challenge", &portal->access[ADV_ACTIVATION_CHALLENGE]))
 		{
 			return false;
@@ -414,12 +416,6 @@ static bool ReadDoors(struct Decoder *decoder, toml_datum_t root)
 	return list.type == TOML_UNKNOWN || list.type == TOML_ARRAY || Fail(decoder, &list, "'door' must be a list of tables");
 }
 
-static bool HasTracks(const struct AdventureRules *rules, const struct AdventureEvent *event)
-{
-	return event->kind == ADV_EVENT_GEM_CUP ? rules->cupTracks[event->portal][0] >= 0
-	                                        : AdventureRules_Hosts(event->kind, rules->portals[event->hub][event->portal].level);
-}
-
 bool NativeAdventureRulesToml_Decode(const char *text, size_t length, const struct NativeTrackRegistry *tracks, struct AdventureRules *rules,
                                      struct NativeAdventureRulesTomlError *error)
 {
@@ -464,7 +460,7 @@ bool NativeAdventureRulesToml_Decode(const char *text, size_t length, const stru
 	for (int i = 0; ok && i < rules->eventCount; i++)
 	{
 		const struct AdventureEvent *event = &rules->events[i];
-		if (!HasTracks(rules, event))
+		if (!AdventureRules_Hosts(event->kind, rules->portals[event->hub][event->portal].level))
 		{
 			ok = Fail(&decoder, &events.u.arr.elem[i], "missing or incompatible destination for %s", s_kindNames[event->kind]);
 		}
@@ -583,13 +579,21 @@ static void PutTrack(struct Writer *writer, int level)
 	Put(writer, "\"");
 }
 
-static void PutCupTracks(struct Writer *writer, const int16_t tracks[ADV_RULES_CUP_RACE_COUNT])
+static void PutDestination(struct Writer *writer, const struct AdventureRules *rules, int level)
 {
-	Put(writer, "tracks = [");
+	const int cup = AdventureRules_CupOfLevel(level);
+	if (cup < 0)
+	{
+		Put(writer, "track = ");
+		PutTrack(writer, level);
+		Put(writer, "\n");
+		return;
+	}
+	Put(writer, "cup = \"%s\"\ntracks = [", s_colorNames[cup]);
 	for (int race = 0; race < ADV_RULES_CUP_RACE_COUNT; race++)
 	{
 		Put(writer, race == 0 ? "" : ", ");
-		PutTrack(writer, tracks[race]);
+		PutTrack(writer, rules->cupTracks[cup][race]);
 	}
 	Put(writer, "]\n");
 }
@@ -603,21 +607,14 @@ static void PutPortals(struct Writer *writer, const struct AdventureRules *rules
 			const struct AdventurePortal *portal = &rules->portals[hub][id];
 			const struct AdventureRequirement *mainGate = &portal->access[ADV_ACTIVATION_MAIN];
 			const struct AdventureRequirement *challenge = &portal->access[ADV_ACTIVATION_CHALLENGE];
-			const bool cup = AdventureRules_PortalExists(ADV_EVENT_GEM_CUP, hub, id) && rules->cupTracks[id][0] >= 0;
-			if (portal->level < 0 && !cup && !mainGate->clauseCount && !challenge->clauseCount)
+			if (portal->level < 0 && !mainGate->clauseCount && !challenge->clauseCount)
 			{
 				continue;
 			}
 			Put(writer, "\n[[portal]]\nhub = %d\nid = %d\n", hub + 1, id + 1);
 			if (portal->level >= 0)
 			{
-				Put(writer, "track = ");
-				PutTrack(writer, portal->level);
-				Put(writer, "\n");
-			}
-			if (cup)
-			{
-				PutCupTracks(writer, rules->cupTracks[id]);
+				PutDestination(writer, rules, portal->level);
 			}
 			if (AdventureRules_PortalExists(ADV_EVENT_BOSS, hub, id))
 			{
