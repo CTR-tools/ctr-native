@@ -112,6 +112,10 @@ bool AdventureSession_RelicBroughtFinale(void);
 bool AdventureSession_Grant(int event, int position);
 bool AdventureSession_GrantPad(int kind, int pad, int position);
 
+// The level a load really goes to. Arriving at a hub after a custom race that opened a boss
+// leads to that boss's hub, and puts the last reward on a podium when the race had none.
+int AdventureSession_ArriveAtHub(int level, s16 *podiumRewardID);
+
 // Puts the reward the last grant handed over on the podium: returns its model, or NOFUNC for
 // a position that gives nothing, and keeps the reward for the podium and the HUD to read.
 int AdventureSession_ShowPrize(void);
@@ -120,9 +124,6 @@ int AdventureSession_PodiumReward(void);
 bool AdventureSession_PodiumBeatBoss(void);
 // Whether the boss of a hub has become available with the reward now being shown there.
 bool AdventureSession_PodiumOpensBoss(int hubLevel);
-// For a race that has no podium: puts the last reward on one when it opened the boss of the hub
-// returned to, so that the hub introduces the boss. NOFUNC otherwise.
-int AdventureSession_ShowBossPrize(int hubLevel);
 // Color group of the token or gem on the podium, -1 for another reward.
 int AdventureSession_PodiumColor(void);
 

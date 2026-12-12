@@ -672,11 +672,6 @@ race_won:
 	{
 		AdventureSession_GrantPad(ADV_EVENT_CTR_CHALLENGE, AdventureSession_PadOfLevel(GAME_TRACKER->levelID), 0);
 	}
-	if (GAME_TRACKER->podiumRewardID == NOFUNC)
-	{
-		GAME_TRACKER->podiumRewardID = AdventureSession_ShowBossPrize(GAME_TRACKER->prevLEV);
-	}
-
 	{
 		u32 *removeConfig8;
 

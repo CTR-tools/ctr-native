@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 
 void MainRaceTrack_StartLoad(s16 levelID)
 {
@@ -9,7 +10,7 @@ void MainRaceTrack_StartLoad(s16 levelID)
 
 	ElimBG_Deactivate(sdata->gGT);
 
-	LOAD_LevelFile(levelID);
+	LOAD_LevelFile(AdventureSession_ArriveAtHub(levelID, &sdata->gGT->podiumRewardID));
 	return;
 }
 
