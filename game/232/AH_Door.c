@@ -65,6 +65,43 @@ static void AH_Door_ShowRequirements(struct WoodDoor *door, struct Thread *t, st
 	AH_Requirements_KeepLeafBiases(&door->requirements, leaves);
 }
 
+// What circles the player while the gate opens: in a custom adventure the rewards it asked
+// for, in the retail one its keys. Returns how many. With more than fit, every requirement
+// shows at least one and they take turns for the rest.
+static int AH_Door_OpeningRewards(int doorIndex, int requiredCount, int kinds[AH_WOOD_DOOR_KEY_COUNT])
+{
+	struct AdventureUnlockProgress requirements[ADV_RULES_MAX_CLAUSES] = {{.counter = ADV_COUNTER_KEYS, .needed = requiredCount}};
+	const int shown = AdventureSession_ShownDoorRequirements(doorIndex, requirements);
+	const int requirementCount = shown > 0 ? shown : 1;
+	int count = 0;
+	for (int round = 0; round < AH_WOOD_DOOR_KEY_COUNT; round++)
+	{
+		for (int i = 0; i < requirementCount && count < AH_WOOD_DOOR_KEY_COUNT; i++)
+		{
+			if (round < requirements[i].needed)
+			{
+				kinds[count++] = AH_Requirements_RewardKind(&requirements[i]);
+			}
+		}
+	}
+	return count;
+}
+
+static struct Instance *AH_Door_BirthReward(int kind, struct Thread *t)
+{
+	struct Model *model = GAME_TRACKER->modelPtr[AdventureSession_PrizeModel(kind)];
+	struct Instance *reward = model != NULL ? INSTANCE_Birth3D(model, AH_KEY_NAME, t) : NULL;
+	if (reward != NULL)
+	{
+		AH_Reward_Style(reward, kind);
+		reward->matrix = GAME_TRACKER->drivers[0]->instSelf->matrix;
+		reward->scale.x = 0;
+		reward->scale.y = 0;
+		reward->scale.z = 0;
+	}
+	return reward;
+}
+
 void AH_Door_ThDestroy(struct Thread *t)
 {
 	int i;
@@ -207,8 +244,8 @@ void AH_Door_ThTick(struct Thread *t)
 		driver->funcPtrs[DRIVER_FUNC_INIT] = VehPhysProc_FreezeEndEvent_Init;
 
 		door->camFlags |= WdCam_CutscenePlaying;
-		// A custom door can ask for more than the keys it can show, or for nothing.
-		numKeys = requiredCount < AH_WOOD_DOOR_KEY_COUNT ? requiredCount : AH_WOOD_DOOR_KEY_COUNT;
+		int rewardKinds[AH_WOOD_DOOR_KEY_COUNT];
+		numKeys = (s16)AH_Door_OpeningRewards(doorIndex, requiredCount, rewardKinds);
 		if (door->frameCount_doorOpenAnim < AH_DOOR_KEY_SPIN_FRAMES)
 		{
 			if (driver->speedApprox < 0x80)
@@ -220,24 +257,10 @@ void AH_Door_ThTick(struct Thread *t)
 				// Publish each key immediately; subsequent state comes from the current tracker.
 				if (door->frameCount_doorOpenAnim == 0)
 				{
+					for (i = 0; i < numKeys; i++)
 					{
-						for (i = 0; i < numKeys; i++)
-						{
-							door->keyInst[i] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_KEY], AH_KEY_NAME, t);
-							door->keyInst[i]->colorRGBA = INST_COLOR_KEY;
-
-							door->keyInst[i]->flags |= USE_SPECULAR_LIGHT;
-							door->frameCount_unused++;
-							door->keyInst[i]->matrix = GAME_TRACKER->drivers[0]->instSelf->matrix;
-							door->keyInst[i]->scale.x = 0;
-							door->keyInst[i]->scale.y = 0;
-							door->keyInst[i]->scale.z = 0;
-
-							// Retail refreshes translation after the full matrix copy and scale reset.
-							door->keyInst[i]->matrix.t[0] = GAME_TRACKER->drivers[0]->instSelf->matrix.t[0];
-							door->keyInst[i]->matrix.t[1] = GAME_TRACKER->drivers[0]->instSelf->matrix.t[1];
-							door->keyInst[i]->matrix.t[2] = GAME_TRACKER->drivers[0]->instSelf->matrix.t[2];
-						}
+						door->keyInst[i] = AH_Door_BirthReward(rewardKinds[i], t);
+						door->frameCount_unused++;
 					}
 					door->hudFlags = (u8)GAME_TRACKER->hudFlags;
 					GAME_TRACKER->hudFlags = 0;
@@ -299,9 +322,16 @@ void AH_Door_ThTick(struct Thread *t)
 									lightingRot = keyRotation;
 								}
 
-								Vector_SpecLightSpin3D(door->keyInst[i], lightingRot, &desiredPos);
+								if (rewardKinds[i] == ADV_REWARD_KIND_KEY)
+								{
+									Vector_SpecLightSpin3D(door->keyInst[i], lightingRot, &desiredPos);
+									ConvertRotToMatrix(&door->keyInst[i]->matrix, keyRotation);
+								}
+								else
+								{
+									AH_Reward_Spin(door->keyInst[i], keyRotation, rewardKinds[i]);
+								}
 							}
-							ConvertRotToMatrix(&door->keyInst[i]->matrix, keyRotation);
 						}
 						i++;
 					} while (i < numKeys);

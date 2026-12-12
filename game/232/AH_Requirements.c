@@ -227,9 +227,10 @@ static void AH_Requirements_PlacePart(struct Instance *part, const Vec3 *anchor,
 	}
 }
 
-static void AH_Requirements_SpinItem(const struct AHRequirements *shown, struct Instance *item, int rewardKind)
+// Turns the item of a reward, and cycles the color of a gem, which stands for any of them.
+static void AH_Reward_Spin(struct Instance *item, const SVec3 *rotation, int rewardKind)
 {
-	ConvertRotToMatrix(&item->matrix, &shown->spin);
+	ConvertRotToMatrix(&item->matrix, rotation);
 	if (item->model->id == STATIC_GEM)
 	{
 		const int cup = ((u32)GAME_TRACKER->timer / AH_REQUIREMENT_GEM_COLOR_FRAMES) % ADV_REWARD_GEM_COUNT;
@@ -238,7 +239,7 @@ static void AH_Requirements_SpinItem(const struct AHRequirements *shown, struct 
 	const SVec3 *light = AH_Reward_Light(rewardKind);
 	if (light != NULL)
 	{
-		Vector_SpecLightSpin3D(item, &shown->spin, light);
+		Vector_SpecLightSpin3D(item, rotation, light);
 	}
 }
 
@@ -259,7 +260,7 @@ static void AH_Requirements_Animate(struct AHRequirements *shown, const Vec3 *an
 		AH_Requirements_PlacePart(parts[AH_REQUIREMENT_ONES], anchor, angle, middle + ones);
 		if (parts[AH_REQUIREMENT_ITEM] != NULL)
 		{
-			AH_Requirements_SpinItem(shown, parts[AH_REQUIREMENT_ITEM], shown->rewardKinds[i]);
+			AH_Reward_Spin(parts[AH_REQUIREMENT_ITEM], &shown->spin, shown->rewardKinds[i]);
 		}
 	}
 }
