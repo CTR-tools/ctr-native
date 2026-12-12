@@ -24,7 +24,8 @@ struct AdventureRandomizerOptions
 void AdventureRandomizer_Rewards(struct AdventureRules *rules, const struct AdventureRandomizerOptions *options, uint32_t seed);
 
 // Build gates from a simulated playthrough after destinations and rewards are fixed. Doors
-// and bosses always ask for something. False when no reward can be had before them.
+// and bosses always ask for something, and each boss for more than the one of the hub before.
+// False when the rewards are too few or out of reach for that.
 bool AdventureRandomizer_Requirements(struct AdventureRules *rules, uint32_t seed);
 
 // Only fixed requirements may require retries or lowering unreachable thresholds.

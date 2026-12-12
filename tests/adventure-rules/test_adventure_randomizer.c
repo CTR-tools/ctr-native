@@ -93,6 +93,41 @@ static int FreeOpenings(const struct AdventureRules *rules)
 	return count;
 }
 
+// Whether a requirement asks for all that another does, and for more of something.
+static bool AsksForMore(const struct AdventureRequirement *harder, const struct AdventureRequirement *easier)
+{
+	bool more = harder->clauseCount > easier->clauseCount;
+	for (int i = 0; i < easier->clauseCount; i++)
+	{
+		const struct AdventureClause *clause = &easier->clauses[i];
+		int amount = 0;
+		for (int j = 0; j < harder->clauseCount; j++)
+		{
+			const struct AdventureClause *other = &harder->clauses[j];
+			amount = other->counter == clause->counter && other->arg == clause->arg ? other->amount : amount;
+		}
+		if (amount < clause->amount)
+		{
+			return false;
+		}
+		more |= amount > clause->amount;
+	}
+	return more;
+}
+
+static int BossesNotRising(const struct AdventureRules *rules)
+{
+	static const int hubs[LOAD_ADV_HUB_COUNT] = {ADV_HUB_N_SANITY_BEACH, ADV_HUB_THE_LOST_RUINS, ADV_HUB_GLACIER_PARK, ADV_HUB_CITADEL_CITY, ADV_HUB_GEM_STONE_VALLEY};
+	int count = 0;
+	for (int i = 1; i < LOAD_ADV_HUB_COUNT; i++)
+	{
+		const int boss = AdventureRules_FindEvent(rules, ADV_EVENT_BOSS, hubs[i], ADV_RULES_OXIDE_PORTAL);
+		const int before = AdventureRules_FindEvent(rules, ADV_EVENT_BOSS, hubs[i - 1], ADV_RULES_OXIDE_PORTAL);
+		count += !AsksForMore(AdventureRules_Access(rules, boss), AdventureRules_Access(rules, before));
+	}
+	return count;
+}
+
 static bool CheckGate(const struct AdventureRequirement *gate, bool seen[ADV_COUNTER_COUNT])
 {
 	if (gate->clauseCount >= ADV_RULES_MAX_CLAUSES)
@@ -121,7 +156,7 @@ static void TestRequirements(const struct AdventureRules *original)
 	s_retail = *original;
 	const struct AdventureRandomizerOptions all = {.destinations = true, .rewards = true, .keys = true, .requirements = true};
 	bool seen[ADV_COUNTER_COUNT] = {0};
-	int invalid = 0, changed = 0, blocked = 0, badFinales = 0, freeOpenings = 0;
+	int invalid = 0, changed = 0, blocked = 0, badFinales = 0, freeOpenings = 0, notRising = 0;
 	for (uint32_t seed = 0; seed < 1000; seed++)
 	{
 		struct AdventureRules rules = *original;
@@ -138,6 +173,7 @@ static void TestRequirements(const struct AdventureRules *original)
 			invalid += !CheckGate(&rules.doors[door].requirement, seen);
 		}
 		freeOpenings += FreeOpenings(&rules);
+		notRising += BossesNotRising(&rules);
 		struct AdventureProgress full = {0};
 		for (int event = 0; event < rules.eventCount; event++)
 		{
@@ -161,12 +197,21 @@ static void TestRequirements(const struct AdventureRules *original)
 	CTR_TEST_CHECK_EQ(invalid, 0, "distinct positive collectible gates retain structural prerequisites");
 	CTR_TEST_CHECK_EQ(badFinales, 0, "the rematch requires every obtainable sapphire");
 	CTR_TEST_CHECK_EQ(freeOpenings, 0, "every door and boss asks for something");
+	CTR_TEST_CHECK_EQ(notRising, 0, "every boss asks for more than the one before");
 	CTR_TEST_CHECK(seen[ADV_COUNTER_TOKEN_COLOR] && seen[ADV_COUNTER_GOLD_RELICS] &&
 	               seen[ADV_COUNTER_PLATINUM_RELICS], "colors and individual relic grades participate");
 	CTR_TEST_CHECK(!seen[ADV_COUNTER_TOKENS], "tokens are only asked for by color");
 	const struct AdventureRandomizerOptions only = {.requirements = true};
 	CTR_TEST_CHECK(AdventureRandomizer_Apply(&only, 42) && memcmp(original->events, s_active.events, sizeof(original->events)) == 0 &&
 	               memcmp(original, &s_active, sizeof(s_active)) != 0, "requirements can be shuffled alone");
+	int failed = 0;
+	notRising = 0;
+	for (uint32_t seed = 0; seed < 1000; seed++)
+	{
+		failed += !AdventureRandomizer_Apply(&only, seed);
+		notRising += BossesNotRising(&s_active);
+	}
+	CTR_TEST_CHECK(failed == 0 && notRising == 0, "and the bosses still rise with the original rewards");
 }
 
 int main(void)

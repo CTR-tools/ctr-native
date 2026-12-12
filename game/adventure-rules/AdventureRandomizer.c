@@ -174,17 +174,16 @@ static bool AdventureRandomizer_HoldsAny(const struct AdventureRewardTotals *tot
 	return totals->trophies || totals->sapphireRelics || totals->goldRelics || totals->platinumRelics || totals->keys || totals->gems || totals->tokensTotal;
 }
 
-// Asks for at least `minimum` of what is owned, which must not be nothing then.
+// Everything owned that a gate can ask for, with the owned amounts. Returns how many.
 // Tokens are only asked for by color, drawn from the owned ones. The color occupies one
 // candidate regardless of how many are already available.
-static void AdventureRandomizer_Gate(struct RngDeadCoedState *rng, const struct AdventureProgress *sim,
-                                     struct AdventureRequirement *gate, int minimum)
+static int AdventureRandomizer_Choices(struct RngDeadCoedState *rng, const struct AdventureProgress *sim,
+                                       struct AdventureClause choices[ADV_COUNTER_COUNT])
 {
 	static const int counters[] = {
 		ADV_COUNTER_TROPHIES, ADV_COUNTER_RELICS, ADV_COUNTER_GOLD_RELICS, ADV_COUNTER_PLATINUM_RELICS,
 		ADV_COUNTER_KEYS, ADV_COUNTER_GEMS, ADV_COUNTER_TOKEN_COLOR,
 	};
-	struct AdventureClause choices[ADV_COUNTER_COUNT];
 	int count = 0;
 	for (size_t i = 0; i < sizeof(counters) / sizeof(counters[0]); i++)
 	{
@@ -212,7 +211,22 @@ static void AdventureRandomizer_Gate(struct RngDeadCoedState *rng, const struct 
 			choices[count++] = choice;
 		}
 	}
+	return count;
+}
 
+// An amount from `low` to `high`, and at least about half of `high`.
+static int AdventureRandomizer_Amount(struct RngDeadCoedState *rng, int low, int high)
+{
+	const int spread = high / 2 < high - low ? high / 2 : high - low;
+	return high - AdventureRandomizer_Draw(rng, spread + 1);
+}
+
+// Asks for at least `minimum` of what is owned, which must not be nothing then.
+static void AdventureRandomizer_Gate(struct RngDeadCoedState *rng, const struct AdventureProgress *sim,
+                                     struct AdventureRequirement *gate, int minimum)
+{
+	struct AdventureClause choices[ADV_COUNTER_COUNT];
+	int count = AdventureRandomizer_Choices(rng, sim, choices);
 	*gate = (struct AdventureRequirement){0};
 	// Reserve room for a structural prerequisite. The portal already enforces it.
 	const int limit = count < ADV_RULES_MAX_CLAUSES ? count : ADV_RULES_MAX_CLAUSES - 1;
@@ -222,9 +236,128 @@ static void AdventureRandomizer_Gate(struct RngDeadCoedState *rng, const struct 
 		const int pick = AdventureRandomizer_Draw(rng, count);
 		const struct AdventureClause choice = choices[pick];
 		choices[pick] = choices[--count];
-		const int amount = choice.amount - AdventureRandomizer_Draw(rng, choice.amount / 2 + 1);
-		AdventureRules_AddClause(gate, choice.counter, choice.arg, amount);
+		AdventureRules_AddClause(gate, choice.counter, choice.arg, AdventureRandomizer_Amount(rng, 1, choice.amount));
 	}
+}
+
+// Bosses in the order of their hubs, each asking for all the previous one did and more. The
+// first clause leads: it always rises, and leaves enough for the bosses still to come.
+struct AdventureRandomizerBosses
+{
+	int events[LOAD_ADV_HUB_COUNT];
+	int count;
+	int next;
+	struct AdventureRequirement last;
+	// How much of the leading reward can be had without beating any boss.
+	int leadSupply;
+};
+
+// False when no reward is plentiful enough to rise from the first boss to the last.
+static bool AdventureRandomizer_InitBosses(struct RngDeadCoedState *rng, const struct AdventureRules *rules, struct AdventureRandomizerBosses *bosses)
+{
+	static const int hubs[LOAD_ADV_HUB_COUNT] = {
+		ADV_HUB_N_SANITY_BEACH, ADV_HUB_THE_LOST_RUINS, ADV_HUB_GLACIER_PARK, ADV_HUB_CITADEL_CITY, ADV_HUB_GEM_STONE_VALLEY,
+	};
+	*bosses = (struct AdventureRandomizerBosses){0};
+	for (int i = 0; i < LOAD_ADV_HUB_COUNT; i++)
+	{
+		const int boss = AdventureRules_FindEvent(rules, ADV_EVENT_BOSS, hubs[i], ADV_RULES_OXIDE_PORTAL);
+		if (boss >= 0 && rules->events[boss].positionCount)
+		{
+			bosses->events[bosses->count++] = boss;
+		}
+	}
+	struct AdventureProgress supply = {0};
+	for (int event = 0; event < rules->eventCount; event++)
+	{
+		const struct AdventureEvent *entry = &rules->events[event];
+		if (entry->kind != ADV_EVENT_BOSS && entry->kind != ADV_EVENT_FINAL_BOSS && entry->positionCount)
+		{
+			AdventureProgress_GrantThrough(&supply, rules, event, entry->positionCount - 1, NULL);
+		}
+	}
+	struct AdventureClause choices[ADV_COUNTER_COUNT];
+	const int count = AdventureRandomizer_Choices(rng, &supply, choices);
+	int leads = 0;
+	for (int i = 0; i < count; i++)
+	{
+		if (choices[i].amount >= bosses->count)
+		{
+			choices[leads++] = choices[i];
+		}
+	}
+	if (leads == 0)
+	{
+		return false;
+	}
+	const struct AdventureClause lead = choices[AdventureRandomizer_Draw(rng, leads)];
+	bosses->leadSupply = lead.amount;
+	return AdventureRules_AddClause(&bosses->last, lead.counter, lead.arg, 0);
+}
+
+// The most the next boss can ask for of the leading reward.
+static int AdventureRandomizer_LeadLimit(const struct AdventureRandomizerBosses *bosses, const struct AdventureProgress *sim)
+{
+	const int owned = AdventureValidation_ClauseHave(sim, &bosses->last.clauses[0]);
+	const int spared = bosses->leadSupply - (bosses->count - bosses->next - 1);
+	return owned < spared ? owned : spared;
+}
+
+static bool AdventureRandomizer_BossReady(const struct AdventureRandomizerBosses *bosses, const struct AdventureProgress *sim, int event)
+{
+	return bosses->next < bosses->count && bosses->events[bosses->next] == event &&
+	       AdventureRandomizer_LeadLimit(bosses, sim) > bosses->last.clauses[0].amount;
+}
+
+static bool AdventureRandomizer_AsksFor(const struct AdventureRequirement *gate, int counter)
+{
+	for (int i = 0; i < gate->clauseCount; i++)
+	{
+		if (gate->clauses[i].counter == counter)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+// Asks for something the gate does not yet, if there is room and anything else is owned.
+static void AdventureRandomizer_AskForOneMore(struct RngDeadCoedState *rng, const struct AdventureProgress *sim, struct AdventureRequirement *gate)
+{
+	struct AdventureClause choices[ADV_COUNTER_COUNT];
+	const int count = AdventureRandomizer_Choices(rng, sim, choices);
+	int others = 0;
+	for (int i = 0; i < count; i++)
+	{
+		if (!AdventureRandomizer_AsksFor(gate, choices[i].counter))
+		{
+			choices[others++] = choices[i];
+		}
+	}
+	if (others > 0 && gate->clauseCount < ADV_RULES_MAX_CLAUSES - 1)
+	{
+		const struct AdventureClause choice = choices[AdventureRandomizer_Draw(rng, others)];
+		AdventureRules_AddClause(gate, choice.counter, choice.arg, AdventureRandomizer_Amount(rng, 1, choice.amount));
+	}
+}
+
+static void AdventureRandomizer_BossGate(struct RngDeadCoedState *rng, const struct AdventureProgress *sim,
+                                         struct AdventureRandomizerBosses *bosses, struct AdventureRequirement *gate)
+{
+	*gate = bosses->last;
+	struct AdventureClause *lead = &gate->clauses[0];
+	lead->amount = (int16_t)AdventureRandomizer_Amount(rng, lead->amount + 1, AdventureRandomizer_LeadLimit(bosses, sim));
+	for (int i = 1; i < gate->clauseCount; i++)
+	{
+		struct AdventureClause *clause = &gate->clauses[i];
+		clause->amount = (int16_t)AdventureRandomizer_Amount(rng, clause->amount, AdventureValidation_ClauseHave(sim, clause));
+	}
+	if (AdventureRandomizer_Draw(rng, 2))
+	{
+		AdventureRandomizer_AskForOneMore(rng, sim, gate);
+	}
+	bosses->last = *gate;
+	bosses->next++;
 }
 
 bool AdventureRandomizer_Requirements(struct AdventureRules *rules, uint32_t seed)
@@ -265,16 +398,21 @@ bool AdventureRandomizer_Requirements(struct AdventureRules *rules, uint32_t see
 		*route[i] = pending;
 	}
 
+	struct AdventureRandomizerBosses bosses;
+	if (!AdventureRandomizer_InitBosses(&rng, rules, &bosses))
+	{
+		return false;
+	}
 	int next = 0;
 	for (;;)
 	{
 		int frontier[ADV_RULES_MAX_EVENTS];
 		int count = 0;
-		// Doors and bosses wait until there is something to ask for.
+		// Doors wait until there is something to ask for, bosses until they can ask for more.
 		const bool canAsk = AdventureRandomizer_HoldsAny(&sim.totals);
 		for (int event = 0; event < rules->eventCount; event++)
 		{
-			const bool canGate = event != finale && (canAsk || rules->events[event].kind != ADV_EVENT_BOSS);
+			const bool canGate = event != finale && (rules->events[event].kind != ADV_EVENT_BOSS || AdventureRandomizer_BossReady(&bosses, &sim, event));
 			if (canGate && rules->events[event].positionCount && !AdventureProgress_IsGranted(&sim, event, 0) &&
 			    AdventureValidation_EventOpen(rules, &sim, event))
 			{
@@ -298,7 +436,14 @@ bool AdventureRandomizer_Requirements(struct AdventureRules *rules, uint32_t see
 		// Commit one activation. CTR and relic share the exact same gate and
 		// must never finance their own requirements.
 		struct AdventureRequirement *gate = AdventureRules_EditAccess(rules, frontier[pick]);
-		AdventureRandomizer_Gate(&rng, &sim, gate, rules->events[frontier[pick]].kind == ADV_EVENT_BOSS);
+		if (rules->events[frontier[pick]].kind == ADV_EVENT_BOSS)
+		{
+			AdventureRandomizer_BossGate(&rng, &sim, &bosses, gate);
+		}
+		else
+		{
+			AdventureRandomizer_Gate(&rng, &sim, gate, 0);
+		}
 		for (int i = 0; i < count; i++)
 		{
 			const int event = frontier[i];
@@ -307,6 +452,10 @@ bool AdventureRandomizer_Requirements(struct AdventureRules *rules, uint32_t see
 				AdventureProgress_GrantThrough(&sim, rules, event, rules->events[event].positionCount - 1, NULL);
 			}
 		}
+	}
+	if (bosses.next < bosses.count)
+	{
+		return false;
 	}
 	// A shuffle can remove relic positions. Ask only for the available set.
 	if (sim.totals.sapphireRelics)
