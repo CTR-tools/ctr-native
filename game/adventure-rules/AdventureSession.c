@@ -325,21 +325,6 @@ bool AdventureSession_PadWon(int kind, int pad)
 	return AdventureSession_Won(AdventureSession_PadEvent(kind, pad));
 }
 
-int AdventureSession_ArenaEvent(int hubLevel)
-{
-	return AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_CRYSTAL_ARENA, AdventureRules_HubOfLevel(hubLevel), ADV_RULES_ARENA_PORTAL);
-}
-
-bool AdventureSession_ArenaWon(int hubLevel)
-{
-	return AdventureSession_Won(AdventureSession_ArenaEvent(hubLevel));
-}
-
-bool AdventureSession_GemWon(int cup)
-{
-	return AdventureSession_Won(AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup));
-}
-
 void AdventureSession_Summary(const u32 *rewards, struct AdventureSummary *summary)
 {
 	if (!AdventureSession_IsCustom())
@@ -418,6 +403,11 @@ int AdventureSession_ShowPrize(void)
 {
 	s_podiumKind = s_prize;
 	return AdventureSession_PrizeModel(s_prize);
+}
+
+int AdventureSession_ShownPositions(int event)
+{
+	return s_custom.active ? AdventureSession_Rules()->events[event].positionCount : 1;
 }
 
 int AdventureSession_PrizeModel(int rewardKind)

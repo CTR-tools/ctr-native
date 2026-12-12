@@ -1,5 +1,6 @@
 #include <common.h>
 #include <race_field.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <platform/custom-tracks/native_track_library.h>
 
 enum
@@ -7,6 +8,8 @@ enum
 	MAIN_INIT_POOL_COUNT = 8,
 	// Races hold twice the retail objects: effects and custom rules can pile them up.
 	MAIN_INIT_RACE_OBJECT_SCALE = 2,
+	// A custom adventure can show more rewards on its portals and pause icons than the retail pool holds.
+	MAIN_INIT_CUSTOM_ADVENTURE_INSTANCES = 32,
 	MAIN_INIT_RENDER_ENTRY_BYTES = 2 * sizeof(void *),
 };
 
@@ -39,6 +42,10 @@ static void MainInit_GetPoolSpecs(struct GameTracker *gGT, struct MainInitPoolSp
 	const int extraRankDigits = sdata->loadedRaceFieldSize >= 10 ? gGT->numPlyrCurrGame : 0;
 	// Each extra kart can use an instance for itself and another for its wake.
 	int instanceCount = (renderBucketSize >> 5) * objectScale + 2 * extraRacers + extraRankDigits;
+	if (AdventureSession_IsCustom())
+	{
+		instanceCount += MAIN_INIT_CUSTOM_ADVENTURE_INSTANCES;
+	}
 	if (gGT->level1 != NULL && NativeTrackRegistry_Get(NativeTrackLibrary_Current(), gGT->levelID) != NULL)
 	{
 		enum { CUSTOM_TRACK_MAX_INSTANCE_POOL = 1024 };

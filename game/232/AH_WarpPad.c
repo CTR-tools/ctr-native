@@ -942,6 +942,10 @@ static struct Instance *AH_WarpPad_BirthPrize(struct WarpPad *warppadObj, struct
 	}
 
 	struct Instance *prize = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[model], "prize", t);
+	if (prize == NULL)
+	{
+		return NULL;
+	}
 	prize->matrix = inst->matrix;
 	prize->matrix.t[1] += AH_WP_FLOATING_OBJECT_HEIGHT;
 	prize->scale.x = AH_WarpPad_PrizeScale(model);
@@ -957,7 +961,7 @@ static struct Instance *AH_WarpPad_BirthPrize(struct WarpPad *warppadObj, struct
 
 static const int s_prizeEvents[] = {ADV_EVENT_TROPHY_RACE, ADV_EVENT_RELIC_RACE, ADV_EVENT_CTR_CHALLENGE, ADV_EVENT_CRYSTAL_ARENA, ADV_EVENT_GEM_CUP};
 
-// Each event the pad still offers shows the reward of each position, one relic for all its grades. While a trophy race is pending they circle the pad together.
+// Each event the pad still offers shows its rewards. While a trophy race is pending they circle the pad together.
 static void AH_WarpPad_ShowPrizes(struct WarpPad *warppadObj, struct Thread *t, struct Instance *inst)
 {
 	const struct AdventureRules *rules = AdventureSession_Rules();
@@ -984,21 +988,13 @@ static void AH_WarpPad_ShowPrizes(struct WarpPad *warppadObj, struct Thread *t, 
 		pending = true;
 		trophyPending |= kind == ADV_EVENT_TROPHY_RACE;
 
-		// The grades of a relic race are one relic on the pad.
-		b32 relicShown = false;
-		for (int position = 0; position < rules->events[event].positionCount && shown < AH_WP_REWARD_INSTANCE_COUNT; position++)
+		const int positions = AdventureSession_ShownPositions(event);
+		for (int position = 0; position < positions && shown < AH_WP_REWARD_INSTANCE_COUNT; position++)
 		{
-			const int reward = rules->events[event].positions[position];
-			const b32 relic = AdventureSession_PrizeModel(reward) == STATIC_RELIC;
-			if (relic && relicShown)
-			{
-				continue;
-			}
-			struct Instance *prize = AH_WarpPad_BirthPrize(warppadObj, t, inst, reward);
+			struct Instance *prize = AH_WarpPad_BirthPrize(warppadObj, t, inst, rules->events[event].positions[position]);
 			if (prize != NULL)
 			{
 				warppadObj->slots.visuals.prizes[shown++] = prize;
-				relicShown |= relic;
 			}
 		}
 	}

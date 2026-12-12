@@ -51,9 +51,12 @@ int AdventureSession_PadTokenColor(int pad);
 // The model that shows a reward, NOFUNC for a position that gives nothing.
 int AdventureSession_PrizeModel(int rewardKind);
 
-// The boss and crystal arena events of a hub level; -1 for another level.
+// How many reward positions of an event its pad shows: the first in the retail adventure, all
+// of them in a custom one.
+int AdventureSession_ShownPositions(int event);
+
+// The boss event of a hub level; -1 for another level.
 int AdventureSession_BossEvent(int hubLevel);
-int AdventureSession_ArenaEvent(int hubLevel);
 
 // Whether the event's own requirement holds, and whether it has been won (its first
 // reward position collected); both false for event -1.
@@ -89,11 +92,9 @@ int AdventureSession_RelicNext(int level);
 bool AdventureSession_FinaleWon(void);
 bool AdventureSession_AllRelicsOfGrade(int grade);
 
-// Whether the event of a kind standing on a pad was won. A hub's crystal arena and a gem cup
-// are found by hub level and by cup number.
+// Whether the event of a kind standing on a pad was won. A gem cup's pad is its synthetic
+// level.
 bool AdventureSession_PadWon(int kind, int pad);
-bool AdventureSession_ArenaWon(int hubLevel);
-bool AdventureSession_GemWon(int cup);
 
 // The active adventure's counts and completion percent: the retail sum of `rewards` for the
 // retail adventure, what was collected under its own rules for a custom one.

@@ -37,8 +37,6 @@ enum AHPauseLayout
 	AH_PAUSE_HUB_FIRST_ICON_X = 0x16d,
 	AH_PAUSE_HUB_FIRST_ROW_BASE = 4,
 	AH_PAUSE_LEVEL_SCAN_COUNT = 0x41,
-	AH_PAUSE_FIRST_CRYSTAL_LEVEL = AH_PAUSE_RELIC_TRACK_COUNT,
-	AH_PAUSE_HUB_REWARD_ICON_COUNT = 3,
 	AH_PAUSE_ROW_STEP_Y = 0x10,
 	AH_PAUSE_ROW_TEXT_Y = 0x26,
 	AH_PAUSE_ROW_ICON_Y = 0x2f,
@@ -146,6 +144,77 @@ void AH_Pause_Destroy(void)
 	t->flags |= THREAD_FLAG_DEAD;
 }
 
+// Where the icon of each event sits in a portal's row.
+static const struct
+{
+	int kind;
+	int slot;
+} s_pauseRowEvents[] = {
+	{ADV_EVENT_TROPHY_RACE, 0},
+	{ADV_EVENT_RELIC_RACE, 1},
+	{ADV_EVENT_CTR_CHALLENGE, 2},
+	{ADV_EVENT_CRYSTAL_ARENA, 1},
+};
+
+static s16 AH_Pause_RewardIcon(int rewardKind)
+{
+	switch (rewardKind)
+	{
+	case ADV_REWARD_KIND_TROPHY: return AH_PAUSE_ICON_TROPHY;
+	case ADV_REWARD_KIND_RELIC_SAPPHIRE: return AH_PAUSE_ICON_SAPPHIRE_RELIC;
+	case ADV_REWARD_KIND_RELIC_GOLD: return AH_PAUSE_ICON_GOLD_RELIC;
+	case ADV_REWARD_KIND_RELIC_PLATINUM: return AH_PAUSE_ICON_PLATINUM_RELIC;
+	case ADV_REWARD_KIND_KEY: return AH_PAUSE_ICON_BOSS_KEY;
+	default: break;
+	}
+	if (AdventureRules_GemColor(rewardKind) >= 0)
+	{
+		return AH_PAUSE_ICON_FIRST_GEM + AdventureRules_GemColor(rewardKind);
+	}
+	if (AdventureRules_TokenColor(rewardKind) >= 0)
+	{
+		return AH_PAUSE_ICON_FIRST_TOKEN + AdventureRules_TokenColor(rewardKind);
+	}
+	return AH_PAUSE_ICON_NONE;
+}
+
+// Shows the reward at a position of an event, unlocked once the event is won; the next member when it shows one.
+static struct AHPauseMember *AH_Pause_PlaceIcon(struct AHPauseMember *member, int event, int position, s32 x, s32 y)
+{
+	if (event < 0)
+	{
+		return member;
+	}
+	const struct AdventureEvent *rewards = &AdventureSession_Rules()->events[event];
+	member->iconIndex = AH_Pause_RewardIcon(rewards->positions[position < rewards->positionCount ? position : 0]);
+	if (member->iconIndex == AH_PAUSE_ICON_NONE)
+	{
+		return member;
+	}
+	if (AdventureSession_Won(event))
+	{
+		member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
+	}
+	Vec3 *translation = (Vec3 *)member->inst->matrix.t;
+	translation->x = SelectProfile_UI_ConvertX(x, AH_PAUSE_UI_COORD_SCALE);
+	translation->y = SelectProfile_UI_ConvertY(y, AH_PAUSE_UI_COORD_SCALE);
+	return member + 1;
+}
+
+// A portal's row: the track it plays and the reward of each event it hosts. A relic race shows the best relic owned.
+static struct AHPauseMember *AH_Pause_DrawRow(struct AHPauseMember *member, int pad, s32 baseX, s32 iconX, s32 textX, s32 rowY, int textColor)
+{
+	for (size_t i = 0; i < sizeof(s_pauseRowEvents) / sizeof(s_pauseRowEvents[0]); i++)
+	{
+		const int kind = s_pauseRowEvents[i].kind;
+		const int best = kind == ADV_EVENT_RELIC_RACE ? AdventureSession_RelicBest(pad) : 0;
+		member = AH_Pause_PlaceIcon(member, AdventureSession_PadEvent(kind, pad), best > 0 ? best : 0,
+		                            baseX + iconX + Widescreen_ScaleWidth(s_pauseRowEvents[i].slot * AH_PAUSE_ROW_ICON_STEP_X), rowY + AH_PAUSE_ROW_ICON_Y);
+	}
+	DecalFont_DrawLine(AH_WarpPad_LevelTitle(AdventureSession_RaceDestination(pad)), baseX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, textColor);
+	return member;
+}
+
 void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 {
 	// NOTE(aalhendi): Keep the title/arrow working coordinate separate from the
@@ -191,84 +260,25 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 	{
 	case AH_PAUSE_PAGE_HUB:
 	{
-		s16 hubID;
-		s16 crystalID;
-		s16 iconX;
-		s16 textX;
-		s16 rowY = 0;
+		const s16 hubID = page->hubID - GEM_STONE_VALLEY;
+		const s16 iconX = hubID == 0 ? AH_PAUSE_HUB_FIRST_ICON_X : AH_PAUSE_HUB_ICON_X;
+		const s16 textX = hubID == 0 ? AH_PAUSE_HUB_FIRST_TEXT_X : AH_PAUSE_HUB_TEXT_X;
+		s16 rowY = hubID == 0 ? AH_PAUSE_HUB_FIRST_ROW_BASE : 0;
 		s16 trackID;
-		crystalID = -1;
-		hubID = page->hubID - GEM_STONE_VALLEY;
-		iconX = AH_PAUSE_HUB_ICON_X;
-		textX = AH_PAUSE_HUB_TEXT_X;
-		if (hubID == 0)
-		{
-			iconX = AH_PAUSE_HUB_FIRST_ICON_X;
-			rowY = AH_PAUSE_HUB_FIRST_ROW_BASE;
-			textX = AH_PAUSE_HUB_FIRST_TEXT_X;
-		}
 		for (trackID = 0; trackID < AH_PAUSE_LEVEL_SCAN_COUNT; trackID++)
 		{
-			if (AH_LEVEL_METADATA[trackID].hubID != hubID)
-				continue;
-			if (trackID >= AH_PAUSE_FIRST_CRYSTAL_LEVEL)
+			if (AH_LEVEL_METADATA[trackID].hubID == hubID && AdventureSession_PadEvent(ADV_EVENT_CRYSTAL_ARENA, trackID) < 0)
 			{
-				crystalID = trackID;
-				continue;
+				member = AH_Pause_DrawRow(member, trackID, savedPosX, iconX, textX, rowY, 0);
+				rowY += AH_PAUSE_ROW_STEP_Y;
 			}
-			// Set the row's rewards before positioning them through the UI helpers.
-			if (hubID != 0)
-			{
-				member->iconIndex = AH_PAUSE_ICON_TROPHY;
-				if (AdventureSession_PadWon(ADV_EVENT_TROPHY_RACE, trackID))
-					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
-				member++;
-			}
-			{
-				// The icon shows the best relic owned, or the sapphire one to win.
-				static const s16 relicIcons[] = {AH_PAUSE_ICON_SAPPHIRE_RELIC, AH_PAUSE_ICON_GOLD_RELIC, AH_PAUSE_ICON_PLATINUM_RELIC};
-				int best = AdventureSession_RelicBest(trackID);
-				member->iconIndex = relicIcons[best > ADV_RELIC_SAPPHIRE ? best : ADV_RELIC_SAPPHIRE];
-				if (best >= ADV_RELIC_SAPPHIRE)
-				{
-					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
-				}
-			}
-			member++;
-			if (hubID != 0)
-			{
-				member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + AdventureSession_PadTokenColor(trackID);
-				if (AdventureSession_PadWon(ADV_EVENT_CTR_CHALLENGE, trackID))
-					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
-				member++;
-				for (i = 0; i < AH_PAUSE_HUB_REWARD_ICON_COUNT; i++)
-				{
-					Vec3 *translation = (Vec3 *)member[i - AH_PAUSE_HUB_REWARD_ICON_COUNT].inst->matrix.t;
-					translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + Widescreen_ScaleWidth(i * AH_PAUSE_ROW_ICON_STEP_X), AH_PAUSE_UI_COORD_SCALE);
-					translation->y = SelectProfile_UI_ConvertY(rowY + AH_PAUSE_ROW_ICON_Y, AH_PAUSE_UI_COORD_SCALE);
-				}
-			}
-			else
-			{
-				Vec3 *translation = (Vec3 *)member[-1].inst->matrix.t;
-				translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + Widescreen_ScaleWidth(AH_PAUSE_ROW_ICON_STEP_X), AH_PAUSE_UI_COORD_SCALE);
-				translation->y = SelectProfile_UI_ConvertY(rowY + AH_PAUSE_ROW_ICON_Y, AH_PAUSE_UI_COORD_SCALE);
-			}
-			DecalFont_DrawLine(AH_WarpPad_LevelTitle(AdventureSession_RaceDestination(trackID)), savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, 0);
-			rowY += AH_PAUSE_ROW_STEP_Y;
 		}
 		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[GAME_CHARACTER_METADATA[page->characterID_Boss].name_LNG_long], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y,
 		                   FONT_BIG, WHITE);
 		if (hubID != 0)
 		{
-			Vec3 *translation;
-			member->iconIndex = AH_PAUSE_ICON_BOSS_KEY;
-			if (AdventureSession_Won(AdventureSession_BossEvent(page->hubID)))
-				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
-			translation = (Vec3 *)member->inst->matrix.t;
-			translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + Widescreen_ScaleWidth(AH_PAUSE_ROW_ICON_STEP_X), AH_PAUSE_UI_COORD_SCALE);
-			translation->y = SelectProfile_UI_ConvertY(rowY + AH_PAUSE_ROW_ICON_Y, AH_PAUSE_UI_COORD_SCALE);
-			member++;
+			member = AH_Pause_PlaceIcon(member, AdventureSession_BossEvent(page->hubID), 0, savedPosX + iconX + Widescreen_ScaleWidth(AH_PAUSE_ROW_ICON_STEP_X),
+			                            rowY + AH_PAUSE_ROW_ICON_Y);
 		}
 		else
 		{
@@ -281,37 +291,21 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			                          ((Color *)AH_COLOR_POINTERS[colorIndex])[1], ((Color *)AH_COLOR_POINTERS[colorIndex])[2],
 			                          ((Color *)AH_COLOR_POINTERS[colorIndex])[3], 0, AH_PAUSE_ARROW_SCALE);
 		}
-		if (crystalID >= 0)
+		for (trackID = 0; trackID < AH_PAUSE_LEVEL_SCAN_COUNT; trackID++)
 		{
-			Vec3 *translation;
-			s16 crystalRowY = rowY + AH_PAUSE_ROW_STEP_Y;
-			// NOTE(aalhendi): Both draw calls retain this short row coordinate.
-			CTR_PSX_KEEP_VALUE_RELAXED(crystalRowY);
-			int arena = AdventureSession_ArenaEvent(page->hubID);
-			int arenaLevel = arena < 0 ? crystalID : AdventureSession_Rules()->events[arena].level;
-			int arenaColor = arena < 0 ? AH_PAUSE_PURPLE_TOKEN_INDEX : AdventureSession_PadTokenColor(crystalID);
-			DecalFont_DrawLine(AH_WarpPad_LevelTitle(arenaLevel), savedPosX + textX, crystalRowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG,
-			                   PERIWINKLE);
-			member->iconIndex = AH_PAUSE_ICON_FIRST_TOKEN + arenaColor;
-			if (AdventureSession_ArenaWon(page->hubID))
-				member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
-			translation = (Vec3 *)member->inst->matrix.t;
-			translation->x = SelectProfile_UI_ConvertX(savedPosX + iconX + Widescreen_ScaleWidth(AH_PAUSE_ROW_ICON_STEP_X), AH_PAUSE_UI_COORD_SCALE);
-			translation->y = SelectProfile_UI_ConvertY(crystalRowY + AH_PAUSE_ROW_ICON_Y, AH_PAUSE_UI_COORD_SCALE);
-			member++;
+			if (AH_LEVEL_METADATA[trackID].hubID == hubID && AdventureSession_PadEvent(ADV_EVENT_CRYSTAL_ARENA, trackID) >= 0)
+			{
+				rowY += AH_PAUSE_ROW_STEP_Y;
+				member = AH_Pause_DrawRow(member, trackID, savedPosX, iconX, textX, rowY, PERIWINKLE);
+			}
 		}
 		if (hubID == 0)
 		{
-			for (i = 0; i < AH_PAUSE_GEM_ICON_COUNT; i++, member++)
+			for (i = 0; i < AH_PAUSE_GEM_ICON_COUNT; i++)
 			{
-				Vec3 *translation;
-				member->iconIndex = AH_PAUSE_ICON_FIRST_GEM + i;
-				if (AdventureSession_GemWon(i))
-					member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
-				translation = (Vec3 *)member->inst->matrix.t;
-				translation->x = SelectProfile_UI_ConvertX(
-				    savedPosX + AH_PAUSE_TITLE_CENTER_X + Widescreen_ScaleWidth((i - AH_PAUSE_GEM_PAGE_CENTER_INDEX) * AH_PAUSE_GEM_PAGE_ICON_SPACING_X), AH_PAUSE_UI_COORD_SCALE);
-				translation->y = SelectProfile_UI_ConvertY(((i & 1) << AH_PAUSE_GEM_PAGE_Y_ALT_SHIFT) | AH_PAUSE_GEM_PAGE_Y_BASE, AH_PAUSE_UI_COORD_SCALE);
+				member = AH_Pause_PlaceIcon(member, AdventureSession_PadEvent(ADV_EVENT_GEM_CUP, ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + i), 0,
+				                            savedPosX + AH_PAUSE_TITLE_CENTER_X + Widescreen_ScaleWidth((i - AH_PAUSE_GEM_PAGE_CENTER_INDEX) * AH_PAUSE_GEM_PAGE_ICON_SPACING_X),
+				                            ((i & 1) << AH_PAUSE_GEM_PAGE_Y_ALT_SHIFT) | AH_PAUSE_GEM_PAGE_Y_BASE);
 			}
 		}
 		break;

@@ -163,8 +163,10 @@ int main(void)
 	CTR_TEST_CHECK(AdventureSession_PadWon(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE), "the trophy of a track is read by its pad");
 	CTR_TEST_CHECK(!AdventureSession_PadWon(ADV_EVENT_TROPHY_RACE, COCO_PARK), "another track has no trophy");
 	CTR_TEST_CHECK(AdventureSession_PadWon(ADV_EVENT_CTR_CHALLENGE, TIGER_TEMPLE), "the CTR token of a track is read by its pad");
-	CTR_TEST_CHECK(AdventureSession_GemWon(2) && !AdventureSession_GemWon(1), "gems are read by cup");
-	CTR_TEST_CHECK(AdventureSession_ArenaWon(N_SANITY_BEACH + 0) && !AdventureSession_ArenaWon(THE_LOST_RUINS),
+	CTR_TEST_CHECK(AdventureSession_PadWon(ADV_EVENT_GEM_CUP, ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + 2) &&
+	                   !AdventureSession_PadWon(ADV_EVENT_GEM_CUP, ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + 1),
+	               "gems are read by cup");
+	CTR_TEST_CHECK(AdventureSession_PadWon(ADV_EVENT_CRYSTAL_ARENA, SKULL_ROCK) && !AdventureSession_PadWon(ADV_EVENT_CRYSTAL_ARENA, RAMPAGE_RUINS),
 	               "the first purple token belongs to the beach arena");
 
 	CTR_TEST_SECTION("Completion percent");
@@ -210,6 +212,10 @@ int main(void)
 	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
 	struct AdventureRules custom;
 	AdventureRules_InitRetail(&custom, &retail.source);
+	CTR_TEST_CHECK_EQ(AdventureSession_ShownPositions(AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE)), 1, "a retail pad shows one relic");
+	AdventureSession_BeginCustom(&custom);
+	CTR_TEST_CHECK_EQ(AdventureSession_ShownPositions(AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE)), ADV_RULES_RELIC_GRADE_COUNT,
+	                  "a custom pad shows every position");
 	int customRelic = RetailFixture_FindEventByPad(&retail, &custom, ADV_EVENT_RELIC_RACE, TIGER_TEMPLE);
 	AdventureRules_RemoveEvent(&custom, customRelic);
 	AdventureSession_BeginCustom(&custom);
