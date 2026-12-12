@@ -2431,27 +2431,10 @@ static struct RenderBucketUncompressResult RenderBucket_UncompressAnimationFrame
 
 		*CTR_SCRATCHPAD_PTR(u32, 0x20) = CTR_SCRATCHPAD_ADDR + ((command >> 13) & 0x7f8u);
 
-		// Current and next compressed streams use the same temporal word.
-		if (ctx->nextBitIndex == 0)
-		{
-			int width = xBits + 1;
-			u32 fieldMask = (1u << width) - 1u;
-			int nextField;
-
-			// Execute clears current bytes, but retains the cold next-frame accumulators.
-			ctx->x_next_alu = RenderBucket_SignedByte(*CTR_SCRATCHPAD_PTR(u8, 0x5c));
-			ctx->y_next_alu = RenderBucket_SignedByte(*CTR_SCRATCHPAD_PTR(u8, 0x5e));
-			ctx->z_next_alu = RenderBucket_SignedByte(*CTR_SCRATCHPAD_PTR(u8, 0x5d));
-			RenderBucket_ReadDeltaComponent(ctx, xBits, bx, &ctx->x_alu);
-			nextField = RenderBucket_GetSignedBits((const u8 *)ctx->nextVertData, &ctx->nextBitIndex, width);
-			// The first field includes the old TRZ prefix; subsequent bits come from the stream.
-			nextField = RenderBucket_SignExtendBits(((u32)nextField & fieldMask) | ((u32)ctx->idpp->mvp.t[2] >> (32 - width)), width);
-			ctx->x_next_alu = RenderBucket_SignedByte(xBits == 7 ? nextField : ctx->x_next_alu + nextField + bx);
-		}
-		else
-		{
-			RenderBucket_ReadNextFrameDeltaComponent(ctx, xBits, bx, &ctx->x_alu, &ctx->x_next_alu);
-		}
+		// Current and next compressed streams use the same temporal word. Both start
+		// from zeroed accumulators: retail keeps the previous draw's next-frame values,
+		// which shifts every next frame of meshes whose first vertex is a delta.
+		RenderBucket_ReadNextFrameDeltaComponent(ctx, xBits, bx, &ctx->x_alu, &ctx->x_next_alu);
 		*CTR_SCRATCHPAD_PTR(u8, 0x58) = (u8)ctx->x_alu;
 		*CTR_SCRATCHPAD_PTR(u8, 0x5c) = (u8)ctx->x_next_alu;
 		RenderBucket_ReadNextFrameDeltaComponent(ctx, zBits, bz, &ctx->y_alu, &ctx->y_next_alu);
