@@ -221,11 +221,13 @@ void UI_AdventureCounters_Birth(void)
 
 static int UI_AdventureCounters_Count(int counter, int variant, const struct AdventureRewardTotals *totals)
 {
-	const int relics[ADV_RULES_RELIC_GRADE_COUNT] = {totals->sapphireRelics, totals->goldRelics, totals->platinumRelics};
+	int relics[ADV_RULES_RELIC_GRADE_COUNT];
 
 	switch (counter)
 	{
-	case UI_ADVENTURE_COUNTER_RELIC: return relics[variant];
+	case UI_ADVENTURE_COUNTER_RELIC:
+		AdventureSession_RelicCounts(relics);
+		return relics[variant];
 	case UI_ADVENTURE_COUNTER_KEY: return totals->keys;
 	case UI_ADVENTURE_COUNTER_TROPHY: return totals->trophies;
 	case UI_ADVENTURE_COUNTER_TOKEN:

@@ -221,6 +221,11 @@ int main(void)
 	CTR_TEST_CHECK(AdventureSession_Award()->count == 1 && AdventureSession_PodiumReward() == ADV_REWARD_KIND_RELIC_PLATINUM &&
 	               AdventureSession_PadWon(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE), "retail shows only the best new relic");
 
+	int relicCounts[ADV_RULES_RELIC_GRADE_COUNT];
+	AdventureSession_RelicCounts(relicCounts);
+	CTR_TEST_CHECK(relicCounts[ADV_RELIC_SAPPHIRE] == 0 && relicCounts[ADV_RELIC_GOLD] == 0 && relicCounts[ADV_RELIC_PLATINUM] == 1,
+	               "retail pause counts only the best grade per track");
+
 	CTR_TEST_SECTION("Custom adventure");
 	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
 	struct AdventureRules custom;
@@ -237,6 +242,9 @@ int main(void)
 	AdventureSession_BeginCustom(&custom);
 	CTR_TEST_CHECK_EQ(AdventureSession_GrantRelics(TIGER_TEMPLE, ADV_RELIC_PLATINUM, &newSapphire), ADV_RELIC_PLATINUM,
 	                  "one finish can earn every tier");
+	AdventureSession_RelicCounts(relicCounts);
+	CTR_TEST_CHECK(relicCounts[ADV_RELIC_SAPPHIRE] == 0 && relicCounts[ADV_RELIC_GOLD] == 0 && relicCounts[ADV_RELIC_PLATINUM] == 0,
+	               "a platinum time that gives a trophy and tokens adds no relics");
 	s16 groupModel = AdventureSession_ShowPrize();
 	const struct AdventureAward *award = AdventureSession_Award();
 	CTR_TEST_CHECK(award->count == ADV_RULES_RELIC_GRADE_COUNT && !memcmp(positions, award->rewards, award->count),
@@ -257,6 +265,18 @@ int main(void)
 	CTR_TEST_CHECK(!newSapphire && AdventureSession_ShowPrize() == STATIC_TOKEN && award->count == 1 &&
 	               award->rewards[0] == ADV_REWARD_KIND_TOKEN_BLUE && AdventureSession_RelicBest(TIGER_TEMPLE) == ADV_RELIC_PLATINUM,
 	               "owned and empty positions are omitted while the time still earns platinum");
+	positions[ADV_RELIC_SAPPHIRE] = ADV_REWARD_KIND_RELIC_GOLD;
+	positions[ADV_RELIC_GOLD] = ADV_REWARD_KIND_RELIC_SAPPHIRE;
+	const int ctr = AdventureSession_PadEvent(ADV_EVENT_CTR_CHALLENGE, TIGER_TEMPLE);
+	const int originalToken = custom.events[ctr].positions[0];
+	custom.events[ctr].positions[0] = ADV_REWARD_KIND_RELIC_GOLD;
+	AdventureSession_BeginCustom(&custom);
+	AdventureSession_GrantRelics(TIGER_TEMPLE, ADV_RELIC_PLATINUM, &newSapphire);
+	AdventureSession_Grant(ctr, 0);
+	AdventureSession_RelicCounts(relicCounts);
+	CTR_TEST_CHECK(relicCounts[ADV_RELIC_SAPPHIRE] == 1 && relicCounts[ADV_RELIC_GOLD] == 2 && relicCounts[ADV_RELIC_PLATINUM] == 0,
+	               "custom pause counts both prizes on one track and the gold relic from a CTR challenge");
+	custom.events[ctr].positions[0] = originalToken;
 	AdventureRules_RemoveEvent(&custom, customRelic);
 	AdventureSession_BeginCustom(&custom);
 	int trophy = AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE);

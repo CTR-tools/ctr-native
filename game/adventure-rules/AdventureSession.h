@@ -81,6 +81,8 @@ void AdventureSession_OpenDoor(int door);
 // The best relic grade owned on a track, or -1, and the grade its next relic would be.
 int AdventureSession_RelicBest(int level);
 int AdventureSession_RelicNext(int level);
+// Retail counts the best relic per track. Custom adventures count each actual prize.
+void AdventureSession_RelicCounts(int counts[ADV_RULES_RELIC_GRADE_COUNT]);
 
 // Whether the final boss was beaten, and whether every relic race has a relic of the grade.
 bool AdventureSession_FinaleWon(void);

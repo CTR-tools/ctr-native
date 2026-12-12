@@ -283,6 +283,28 @@ int AdventureSession_RelicBest(int level)
 	return -1;
 }
 
+void AdventureSession_RelicCounts(int counts[ADV_RULES_RELIC_GRADE_COUNT])
+{
+	if (s_custom.active)
+	{
+		const struct AdventureRewardTotals *totals = &s_custom.progress.totals;
+		counts[ADV_RELIC_SAPPHIRE] = totals->sapphireRelics;
+		counts[ADV_RELIC_GOLD] = totals->goldRelics;
+		counts[ADV_RELIC_PLATINUM] = totals->platinumRelics;
+		return;
+	}
+
+	memset(counts, 0, ADV_RULES_RELIC_GRADE_COUNT * sizeof(*counts));
+	for (int pad = 0; pad < ADV_REWARD_RELIC_TRACK_COUNT; pad++)
+	{
+		const int best = AdventureSession_RelicBest(pad);
+		if (best >= ADV_RELIC_SAPPHIRE)
+		{
+			counts[best]++;
+		}
+	}
+}
+
 int AdventureSession_RelicNext(int level)
 {
 	int best = AdventureSession_RelicBest(level);

@@ -380,19 +380,11 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 	}
 	case AH_PAUSE_PAGE_RELIC_TOTALS:
 	{
-		s16 totals[AH_PAUSE_RELIC_ICON_COUNT];
+		int totals[ADV_RULES_RELIC_GRADE_COUNT];
+		int total = 0;
 		char totalString[100];
-		for (i = 0; i < AH_PAUSE_RELIC_ICON_COUNT; i++)
-			totals[i] = 0;
-		for (i = 0; i < AH_PAUSE_RELIC_TRACK_COUNT; i++)
-		{
-			int best = AdventureSession_RelicBest(i);
-			if (best >= ADV_RELIC_SAPPHIRE)
-			{
-				totals[best]++;
-			}
-		}
-		for (i = 0; i < AH_PAUSE_RELIC_ICON_COUNT; i++, member++)
+		AdventureSession_RelicCounts(totals);
+		for (i = 0; i < ADV_RULES_RELIC_GRADE_COUNT; i++, member++)
 		{
 			Vec3 *translation;
 			s16 instPosX = savedPosX + AH_PAUSE_RELIC_TOTAL_X_BASE + Widescreen_ScaleWidth((i - AH_PAUSE_RELIC_TOTAL_CENTER_INDEX) * AH_PAUSE_RELIC_TOTAL_SPACING_X);
@@ -401,10 +393,11 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			translation = (Vec3 *)member->inst->matrix.t;
 			translation->x = SelectProfile_UI_ConvertX(instPosX, AH_PAUSE_UI_COORD_SCALE);
 			translation->y = SelectProfile_UI_ConvertY(AH_PAUSE_RELIC_TOTAL_Y, AH_PAUSE_UI_COORD_SCALE);
+			total += totals[i];
 			SelectProfile_PrintInteger(totals[i], (s16)(instPosX + Widescreen_ScaleWidth(AH_PAUSE_RELIC_TOTAL_NUMBER_X)), AH_PAUSE_RELIC_TOTAL_Y, 0, 0);
 			DecalFont_DrawLine(AH_PAUSE_X_GLYPH, instPosX + Widescreen_ScaleWidth(AH_PAUSE_RELIC_TOTAL_X_GLYPH_X), AH_PAUSE_RELIC_TOTAL_X_GLYPH_Y, FONT_SMALL, 0);
 		}
-		sprintf(totalString, AH_PAUSE_TOTAL_FORMAT, GAME_LANGUAGE_STRINGS[LNG_TOTAL], totals[0] + totals[1] + totals[2]);
+		sprintf(totalString, AH_PAUSE_TOTAL_FORMAT, GAME_LANGUAGE_STRINGS[LNG_TOTAL], total);
 		DecalFont_DrawLine(totalString, savedPosX + AH_PAUSE_TITLE_CENTER_X, AH_PAUSE_TOTAL_TEXT_Y, FONT_BIG, JUSTIFY_CENTER | ORANGE);
 		break;
 	}
