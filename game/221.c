@@ -258,7 +258,7 @@ void CC_EndEvent_DrawMenu()
 		{
 			UI_Lerp2D_Linear(&pos[0], -0x64, 0xA2, 0x100, 0xA2, GAME_FRAMES_SINCE_RACE_ENDED, CC_FLY_IN_FRAMES);
 
-			DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_CTR_TOKEN_AWARDED], pos[0], pos[1], FONT_BIG,
+			DecalFont_DrawLine(UI_ChallengeAwardText(), pos[0], pos[1], FONT_BIG,
 			                   (GAME_TRACKER->timer != 0) ? (s16)(JUSTIFY_CENTER | ORANGE) : (s16)(JUSTIFY_CENTER | WHITE));
 			if (GAME_TOKEN != NULL)
 			{

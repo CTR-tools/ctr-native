@@ -146,23 +146,21 @@ const struct AdventureRewardTotals *AdventureProgress_Totals(const struct Advent
 
 int AdventureProgress_PortalUnlockEvent(const struct AdventureProgress *progress, const struct AdventureRules *rules, int hub, int portal)
 {
-	// A portal offers its trophy race first, then the token and relic races that follow it.
-	static const int padKinds[] = {ADV_EVENT_TROPHY_RACE, ADV_EVENT_CTR_CHALLENGE, ADV_EVENT_RELIC_RACE, ADV_EVENT_CRYSTAL_ARENA, ADV_EVENT_GEM_CUP};
-	int last = -1;
-	for (size_t i = 0; i < sizeof(padKinds) / sizeof(padKinds[0]); i++)
+	int trophy = AdventureRules_FindEvent(rules, ADV_EVENT_TROPHY_RACE, hub, portal);
+	if (trophy >= 0 && !AdventureProgress_IsGranted(progress, trophy, 0))
 	{
-		int event = AdventureRules_FindEvent(rules, padKinds[i], hub, portal);
-		if (event < 0)
-		{
-			continue;
-		}
-		if (!AdventureProgress_IsGranted(progress, event, 0))
-		{
-			return event;
-		}
-		last = event;
+		return trophy;
 	}
-	return last;
+	static const int kinds[] = {ADV_EVENT_CTR_CHALLENGE, ADV_EVENT_RELIC_RACE, ADV_EVENT_CRYSTAL_ARENA, ADV_EVENT_GEM_CUP};
+	for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++)
+	{
+		int event = AdventureRules_FindEvent(rules, kinds[i], hub, portal);
+		if (event >= 0)
+		{
+			return AdventureRules_Activation(rules, event);
+		}
+	}
+	return trophy;
 }
 
 bool AdventureProgress_IsDoorOpen(const struct AdventureProgress *progress, int door)

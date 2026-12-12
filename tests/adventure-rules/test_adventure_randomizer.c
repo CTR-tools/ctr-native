@@ -94,7 +94,7 @@ int main(void)
 		for (int event = 0; event < rules.eventCount; event++)
 		{
 			const struct AdventureEvent *entry = &rules.events[event];
-			unsuited += entry->level >= 0 && !AdventureRandomizer_Hosts(entry->kind, entry->level);
+			unsuited += entry->level >= 0 && !AdventureRules_Hosts(entry->kind, entry->level);
 			onePerPortal += entry->level >= 0 && AdventureRules_FindEvent(&rules, entry->kind, entry->hub, entry->portal) == event &&
 			                ++played[entry->level] > 1 && entry->kind != ADV_EVENT_CTR_CHALLENGE && entry->kind != ADV_EVENT_RELIC_RACE;
 			arenaAtRacePortal += entry->kind == ADV_EVENT_CRYSTAL_ARENA && entry->portal != ADV_RULES_ARENA_PORTAL;
@@ -140,9 +140,9 @@ int main(void)
 	CTR_TEST_CHECK(arena.events[gained].positions[0] == AdventureRules_TokenKind(retail.source.tokenColorByLevel[BLIZZARD_BLUFF]) &&
 	                   arena.events[gainedRelic].positions[ADV_RELIC_SAPPHIRE] == ADV_REWARD_KIND_RELIC_SAPPHIRE,
 	               "the challenges give what the track's own would");
-	CTR_TEST_CHECK(arena.eventRequirement[gained].clauseCount == 2 && arena.eventRequirement[gained].clauses[0].counter == ADV_COUNTER_EVENT_WON &&
-	                   arena.eventRequirement[gained].clauses[1].counter == ADV_COUNTER_KEYS,
-	               "and follow the trophy race the way the campaign has them");
+	CTR_TEST_CHECK(AdventureRules_Activation(&arena, gainedRelic) == gained && arena.eventRequirement[gained].clauseCount == 1 &&
+	                   arena.eventRequirement[gained].clauses[0].counter == ADV_COUNTER_KEYS,
+	               "both challenges share the second activation's key requirement");
 
 	int emptied = 0;
 	for (uint32_t seed = 1; seed <= 200; seed++)

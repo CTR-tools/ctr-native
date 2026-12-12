@@ -225,12 +225,7 @@ void AA_EndEvent_DrawMenu(void)
 		}
 		else
 		{
-			register s32 tokenRewardBit CTR_PSX_REGISTER("$3");
-
-			CTR_PSX_CLOBBER("$3");
-			tokenRewardBit = adventureGameTracker->levelID + ADV_REWARD_FIRST_CTR_TOKEN;
-
-			if (CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, tokenRewardBit))
+			if (AdventureSession_PadWon(ADV_EVENT_CTR_CHALLENGE, AdventureSession_PadOfLevel(adventureGameTracker->levelID)))
 			{
 				ctrAnimationFrame = GAME_FRAMES_SINCE_RACE_ENDED;
 				ctrUnlockedFlyoutStartFrame = AA_CTR_ALREADY_UNLOCKED_FLYOUT_FRAME;
@@ -376,7 +371,7 @@ void AA_EndEvent_DrawMenu(void)
 					// the text fly-out.
 					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), 0x100, 0xa6, -150, 0xa6, tokenAwardFrame - AA_CTR_TEXT_FLYOUT_AWARD_OFFSET,
 					                 AA_TOKEN_AWARD_TEXT_FLY_FRAMES);
-					DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_CTR_TOKEN_AWARDED], pos.x, pos.y, FONT_BIG,
+					DecalFont_DrawLine(UI_ChallengeAwardText(), pos.x, pos.y, FONT_BIG,
 					                   (GAME_TRACKER->timer & 1) ? (s16)(JUSTIFY_CENTER | RED) : (s16)(JUSTIFY_CENTER | WHITE));
 				}
 				else
@@ -387,7 +382,7 @@ void AA_EndEvent_DrawMenu(void)
 					}
 					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), 0x264, 0xa6, 0x100, 0xa6, tokenAwardFrame - AA_CTR_TEXT_FLYIN_START_FRAME,
 					                 AA_TOKEN_AWARD_TEXT_FLY_FRAMES);
-					DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_CTR_TOKEN_AWARDED], pos.x, pos.y, FONT_BIG,
+					DecalFont_DrawLine(UI_ChallengeAwardText(), pos.x, pos.y, FONT_BIG,
 					                   (GAME_TRACKER->timer & 1) ? (s16)(JUSTIFY_CENTER | RED) : (s16)(JUSTIFY_CENTER | WHITE));
 				}
 			finish_token_award_text:

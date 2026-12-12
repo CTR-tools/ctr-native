@@ -20,6 +20,7 @@ struct AdventureBlock
 	int hub;
 	// True when the unmet clause is the hub's access requirement, not the event's own.
 	bool blockedByHub;
+	int door; // -1 unless a physical door blocks access.
 	// Which clause of that requirement, and a copy of it.
 	int clauseIndex;
 	struct AdventureClause clause;

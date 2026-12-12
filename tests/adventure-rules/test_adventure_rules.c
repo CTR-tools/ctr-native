@@ -117,8 +117,8 @@ int main(void)
 	AdventureRules_AddClause(&rules.eventRequirement[eventA], ADV_COUNTER_EVENT_WON, eventB, 1);
 	AdventureRules_AddClause(&rules.eventRequirement[eventB], ADV_COUNTER_EVENT_WON, eventA, 1);
 	AdventureValidation_Run(&rules, NULL, &check);
-	CTR_TEST_CHECK(!check.everythingReachable && check.unreachableCount == 2 && check.blockCount == 2 && check.firstError == ADV_DIAG_BLOCKED,
-	               "a circular dependency blocks both events");
+	CTR_TEST_CHECK(!check.everythingReachable && check.unreachableCount == 2 * ADV_RULES_RACE_PORTAL_EVENTS && check.blockCount == check.unreachableCount && check.firstError == ADV_DIAG_BLOCKED,
+	               "a circular dependency blocks both portals including their second activations");
 
 	AdventureRules_InitRetail(&rules, &source);
 	ClearRequirements(&rules);
@@ -211,9 +211,34 @@ int main(void)
 	int challenge = AdventureRules_FindEvent(&rules, ADV_EVENT_CTR_CHALLENGE, ADV_HUB_N_SANITY_BEACH, 0);
 	CTR_TEST_CHECK(challenge >= 0 && rules.eventRequirement[challenge].clauseCount == 1 &&
 	               rules.eventRequirement[challenge].clauses[0].counter == ADV_COUNTER_KEYS,
-	               "the clause that asked for it is dropped and the others stay");
+	               "removing the first race leaves the challenge activation intact");
 	int last = AdventureRules_FindEvent(&rules, ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0);
 	CTR_TEST_CHECK_EQ(rules.eventRequirement[last].clauses[0].arg, oxideEvent - 1, "clauses on later events follow them");
+
+	int remaining = AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_N_SANITY_BEACH, 0);
+	CTR_TEST_CHECK_EQ(AdventureRules_Activation(&rules, remaining), challenge, "both challenges share one activation");
+	AdventureRules_RemoveEvent(&rules, challenge);
+	remaining = AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_N_SANITY_BEACH, 0);
+	CTR_TEST_CHECK_EQ(rules.eventRequirement[remaining].clauseCount, 1, "removing CTR preserves the portal lock");
+
+	CTR_TEST_SECTION("Physical doors");
+	AdventureRules_InitRetail(&rules, &source);
+	rules.doors[ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS].requirement.clauses[0].amount = 5;
+	AdventureValidation_Run(&rules, NULL, &check);
+	int blockedCups = 0;
+	for (int i = 0; i < check.blockCount; i++)
+	{
+		blockedCups += check.blocks[i].door == ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS;
+	}
+	CTR_TEST_CHECK(!check.everythingReachable && blockedCups == ADV_REWARD_GEM_COUNT,
+	               "a closed cup door blocks the cups even with enough tokens");
+	CTR_TEST_CHECK(AdventureValidation_LowerThresholds(&rules) &&
+	               rules.doors[ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS].requirement.clauses[0].amount == 4,
+	               "repair changes the door the game actually checks");
+	rules.doors[ADV_DOOR_BEACH_TO_GLACIER_PARK].requirement.clauses[0].amount = 5;
+	CTR_TEST_CHECK(AdventureValidation_Playable(&rules), "Glacier Park can still be entered from the ruins");
+	rules.doors[ADV_DOOR_LOST_RUINS_TO_GLACIER_PARK].requirement.clauses[0].amount = 5;
+	CTR_TEST_CHECK(!AdventureValidation_Playable(&rules), "closing both entrances blocks progression");
 
 	CTR_TEST_SECTION("Hub levels");
 	CTR_TEST_CHECK_EQ(AdventureRules_HubOfLevel(GEM_STONE_VALLEY), ADV_HUB_GEM_STONE_VALLEY, "Gem Stone Valley is the first hub");

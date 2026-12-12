@@ -57,15 +57,6 @@ static int AdventureRandomizer_Collect(const struct AdventureRules *rules, struc
 	return count;
 }
 
-// The track decides what it hosts: battle levels a crystal challenge and nothing else, and
-// the two tracks without CTR letters no CTR challenge.
-static bool AdventureRandomizer_Hosts(int kind, int level)
-{
-	const bool arena = level >= NITRO_COURT && level <= LAB_BASEMENT;
-	const bool lettersMissing = level == SLIDE_COLISEUM || level == TURBO_TRACK;
-	return (kind == ADV_EVENT_CRYSTAL_ARENA) == arena && !(kind == ADV_EVENT_CTR_CHALLENGE && lettersMissing);
-}
-
 // A track that does not host an event turns a race into the crystal challenge it hosts, or
 // the challenge into a race, and otherwise takes the event away. A relic-only portal has no
 // trophy race to turn, so its relic race is the one that becomes the challenge.
@@ -74,13 +65,13 @@ static void AdventureRandomizer_Withdraw(struct AdventureRules *rules)
 	for (int event = rules->eventCount - 1; event >= 0; event--)
 	{
 		const struct AdventureEvent *entry = &rules->events[event];
-		if (entry->level < 0 || AdventureRandomizer_Hosts(entry->kind, entry->level))
+		if (entry->level < 0 || AdventureRules_Hosts(entry->kind, entry->level))
 		{
 			continue;
 		}
 		const int kind = entry->kind == ADV_EVENT_CRYSTAL_ARENA ? ADV_EVENT_TROPHY_RACE : ADV_EVENT_CRYSTAL_ARENA;
 		const bool relicOnly = entry->kind == ADV_EVENT_RELIC_RACE && entry->hub == ADV_HUB_GEM_STONE_VALLEY;
-		if ((entry->kind == ADV_EVENT_TROPHY_RACE || entry->kind == ADV_EVENT_CRYSTAL_ARENA || relicOnly) && AdventureRandomizer_Hosts(kind, entry->level))
+		if ((entry->kind == ADV_EVENT_TROPHY_RACE || entry->kind == ADV_EVENT_CRYSTAL_ARENA || relicOnly) && AdventureRules_Hosts(kind, entry->level))
 		{
 			AdventureRules_ChangeKind(rules, event, kind);
 		}
@@ -91,49 +82,15 @@ static void AdventureRandomizer_Withdraw(struct AdventureRules *rules)
 	}
 }
 
-// A track a portal plays brings the challenges it hosts, which follow the portal's trophy race
-// the way the campaign has them.
-static void AdventureRandomizer_Offer(struct AdventureRules *rules, int kind, int hub, int portal, int trophy)
-{
-	const int level = rules->events[trophy].level;
-	if (!AdventureRandomizer_Hosts(kind, level) || AdventureRules_FindEvent(rules, kind, hub, portal) >= 0)
-	{
-		return;
-	}
-	struct AdventureEvent added = {.kind = (uint8_t)kind, .hub = (int8_t)hub, .portal = (int8_t)portal, .level = (int16_t)level};
-	if (kind == ADV_EVENT_CTR_CHALLENGE)
-	{
-		added.positionCount = 1;
-		added.positions[0] = (uint8_t)AdventureRules_TokenKind(AdventureSession_TokenColor(level));
-	}
-	else
-	{
-		added.positionCount = ADV_RULES_RELIC_GRADE_COUNT;
-		added.positions[ADV_RELIC_SAPPHIRE] = ADV_REWARD_KIND_RELIC_SAPPHIRE;
-		added.positions[ADV_RELIC_GOLD] = ADV_REWARD_KIND_RELIC_GOLD;
-		added.positions[ADV_RELIC_PLATINUM] = ADV_REWARD_KIND_RELIC_PLATINUM;
-	}
-	const int event = AdventureRules_AddEvent(rules, &added);
-	if (event >= 0)
-	{
-		AdventureRules_AddClause(&rules->eventRequirement[event], ADV_COUNTER_EVENT_WON, trophy, 1);
-		AdventureRules_AddClause(&rules->eventRequirement[event], ADV_COUNTER_KEYS, 0, AdventureSession_ChallengeKeys(hub));
-	}
-}
-
 static void AdventureRandomizer_Adapt(struct AdventureRules *rules)
 {
 	AdventureRandomizer_Withdraw(rules);
-	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
+	for (int event = 0; event < rules->eventCount; event++)
 	{
-		for (int portal = 0; portal <= ADV_RULES_ARENA_PORTAL; portal++)
+		const struct AdventureEvent *entry = &rules->events[event];
+		if (entry->kind == ADV_EVENT_TROPHY_RACE)
 		{
-			const int trophy = AdventureRules_FindEvent(rules, ADV_EVENT_TROPHY_RACE, hub, portal);
-			if (trophy >= 0)
-			{
-				AdventureRandomizer_Offer(rules, ADV_EVENT_CTR_CHALLENGE, hub, portal, trophy);
-				AdventureRandomizer_Offer(rules, ADV_EVENT_RELIC_RACE, hub, portal, trophy);
-			}
+			AdventureRules_OfferChallenges(rules, event, AdventureSession_TokenColor(entry->level), AdventureSession_ChallengeKeys(entry->hub));
 		}
 	}
 	AdventureRules_RecountPositions(rules);

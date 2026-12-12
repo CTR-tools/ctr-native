@@ -15,12 +15,6 @@ static u32 s_retailProgressBits[ADV_PROGRESS_WORD_COUNT];
 static bool s_retailProgressReady;
 // The hub and portal of each pad the game has, which no rules change.
 static struct AdventureRetailPad s_pads[ADV_RULES_PAD_COUNT];
-// The reward the last grant handed over.
-static uint8_t s_prize;
-static int s_podiumKind;
-// Whether the last grant, and the prize on the podium, came from beating a boss.
-static bool s_prizeFromBoss;
-static bool s_podiumFromBoss;
 
 const struct AdventureRules *AdventureSession_RetailRules(void)
 {
@@ -89,6 +83,10 @@ static struct
 	bool active;
 	struct AdventureRules rules;
 	struct AdventureProgress progress;
+	uint8_t prize;
+	uint8_t podiumKind;
+	bool prizeFromBoss;
+	bool podiumFromBoss;
 	bool padEntered;
 	int enteredPad;
 	// How far the introduction of each hub's boss has gone.
@@ -153,15 +151,10 @@ void AdventureSession_EndCustom(void)
 	memset(&s_custom, 0, sizeof(s_custom));
 }
 
-bool AdventureSession_RequirementMet(int kind, int hub, int portal)
-{
-	const struct AdventureRules *rules = AdventureSession_Rules();
-	return AdventureValidation_RequirementMet(rules, AdventureSession_Progress(), AdventureRules_FindEvent(rules, kind, hub, portal));
-}
-
 bool AdventureSession_Met(int event)
 {
-	return AdventureValidation_RequirementMet(AdventureSession_Rules(), AdventureSession_Progress(), event);
+	return s_custom.active ? AdventureValidation_EventOpen(&s_custom.rules, &s_custom.progress, event)
+	                       : AdventureValidation_RequirementMet(AdventureSession_Rules(), AdventureSession_Progress(), event);
 }
 
 bool AdventureSession_Won(int event)
@@ -202,15 +195,14 @@ int AdventureSession_RaceDestination(int pad)
 	return pad;
 }
 
-int AdventureSession_PadTokenColor(int pad)
+int AdventureSession_ChallengeReward(int pad)
 {
 	int event = AdventureSession_PadEvent(ADV_EVENT_CTR_CHALLENGE, pad);
 	if (event < 0)
 	{
 		event = AdventureSession_PadEvent(ADV_EVENT_CRYSTAL_ARENA, pad);
 	}
-	const int color = event < 0 ? -1 : AdventureRules_TokenColor(AdventureSession_Rules()->events[event].positions[0]);
-	return color >= 0 ? color : 0;
+	return event < 0 ? ADV_REWARD_KIND_TOKEN_RED : AdventureSession_Rules()->events[event].positions[0];
 }
 
 int AdventureSession_EnterPad(int pad)
@@ -230,22 +222,31 @@ int AdventureSession_PadOfLevel(int level)
 	return entered ? s_custom.enteredPad : level;
 }
 
-bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *result)
+static bool AdventureSession_DescribeUnlock(const struct AdventureRequirement *requirement, struct AdventureUnlockProgress *result)
 {
 	struct AdventureClause clause;
-	const struct AdventureRules *rules = AdventureSession_Rules();
-	const struct AdventureProgress *progress = AdventureSession_Progress();
-	int hub, portal;
-	int event = AdventureSession_PortalOfPad(pad, &hub, &portal) ? AdventureProgress_PortalUnlockEvent(progress, rules, hub, portal) : -1;
-	if (event < 0 || !AdventureRules_UnlockClause(&rules->eventRequirement[event], &clause))
+	if (!AdventureRules_UnlockClause(requirement, &clause))
 	{
 		return false;
 	}
 	result->counter = clause.counter;
 	result->needed = clause.amount;
-	result->owned = AdventureValidation_ClauseHave(progress, &clause);
+	result->owned = AdventureValidation_ClauseHave(AdventureSession_Progress(), &clause);
 	result->color = clause.counter == ADV_COUNTER_TOKEN_COLOR ? clause.arg : 0;
 	return true;
+}
+
+int AdventureSession_PadActivation(int pad)
+{
+	int hub, portal;
+	return AdventureSession_PortalOfPad(pad, &hub, &portal)
+	           ? AdventureProgress_PortalUnlockEvent(AdventureSession_Progress(), AdventureSession_Rules(), hub, portal) : -1;
+}
+
+bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *result)
+{
+	int event = AdventureSession_PadActivation(pad);
+	return event >= 0 && AdventureSession_DescribeUnlock(&AdventureSession_Rules()->eventRequirement[event], result);
 }
 
 int AdventureSession_FindDoor(int hubLevel, int id)
@@ -267,17 +268,8 @@ bool AdventureSession_DoorRequirementMet(int door)
 
 bool AdventureSession_DoorUnlockProgress(int door, struct AdventureUnlockProgress *result)
 {
-	struct AdventureClause clause;
-	const struct AdventureRules *rules = AdventureSession_Rules();
-	if (door < 0 || door >= ADV_RULES_DOOR_COUNT || !AdventureRules_UnlockClause(&rules->doors[door].requirement, &clause))
-	{
-		return false;
-	}
-	result->counter = clause.counter;
-	result->needed = clause.amount;
-	result->owned = AdventureValidation_ClauseHave(AdventureSession_Progress(), &clause);
-	result->color = clause.counter == ADV_COUNTER_TOKEN_COLOR ? clause.arg : 0;
-	return true;
+	return door >= 0 && door < ADV_RULES_DOOR_COUNT &&
+	       AdventureSession_DescribeUnlock(&AdventureSession_Rules()->doors[door].requirement, result);
 }
 
 void AdventureSession_OpenDoor(int door)
@@ -356,27 +348,12 @@ static int AdventureSession_FinaleEvent(void)
 bool AdventureSession_FinaleOffered(void)
 {
 	int event = AdventureSession_FinaleEvent();
-	if (event < 0)
+	if (s_custom.active || event < 0)
 	{
-		return false;
+		return AdventureSession_Met(event);
 	}
-	const struct AdventureRequirement *requirement = &AdventureSession_Rules()->eventRequirement[event];
-	bool asksToCollect = false;
-	for (int i = 0; i < requirement->clauseCount; i++)
-	{
-		const struct AdventureClause *clause = &requirement->clauses[i];
-		if (clause->counter == ADV_COUNTER_EVENT_WON)
-		{
-			continue;
-		}
-		if (AdventureValidation_ClauseHave(AdventureSession_Progress(), clause) < clause->amount)
-		{
-			return false;
-		}
-		asksToCollect = true;
-	}
-	// A finale that asks for nothing to collect follows the events it names.
-	return asksToCollect || AdventureSession_Met(event);
+	// Retail allows the rematch as soon as all relics are collected.
+	return AdventureSession_Progress()->totals.sapphireRelics >= ADV_OXIDE_FINAL_RELIC_COUNT;
 }
 
 bool AdventureSession_RelicBroughtFinale(void)
@@ -438,8 +415,7 @@ static int AdventureSession_HubToIntroduce(int arrival)
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
 		// A hub the player cannot walk into could not be left either.
-		if (s_custom.bossIntro[hub] == ADV_BOSS_INTRO_PENDING && AdventureSession_BossOpen(hub) &&
-		    AdventureValidation_RequirementSatisfied(&s_custom.rules, &s_custom.progress, &s_custom.rules.hubAccess[hub]))
+		if (s_custom.bossIntro[hub] == ADV_BOSS_INTRO_PENDING && AdventureSession_BossOpen(hub))
 		{
 			return hub;
 		}
@@ -463,7 +439,7 @@ int AdventureSession_ArriveAtHub(int level, s16 *podiumRewardID)
 		}
 	}
 	// The scene of a boss just beaten belongs to the hub returned to.
-	const bool beatBoss = *podiumRewardID != NOFUNC && s_podiumFromBoss;
+	const bool beatBoss = *podiumRewardID != NOFUNC && s_custom.podiumFromBoss;
 	const bool stays = beatBoss || s_custom.bossIntro[arrival] == ADV_BOSS_INTRO_PENDING;
 	const int hubLevel = GEM_STONE_VALLEY + (stays ? arrival : AdventureSession_HubToIntroduce(arrival));
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
@@ -484,12 +460,13 @@ int AdventureSession_ArriveAtHub(int level, s16 *podiumRewardID)
 bool AdventureSession_Grant(int event, int position)
 {
 	const struct AdventureRules *rules = AdventureSession_Rules();
-	if (event < 0 || event >= rules->eventCount || AdventureProgress_IsGranted(AdventureSession_Progress(), event, position))
+	if (event < 0 || event >= rules->eventCount || position < 0 || position >= rules->events[event].positionCount ||
+	    AdventureProgress_IsGranted(AdventureSession_Progress(), event, position))
 	{
 		return false;
 	}
-	s_prize = rules->events[event].positions[position];
-	s_prizeFromBoss = rules->events[event].kind == ADV_EVENT_BOSS;
+	s_custom.prize = rules->events[event].positions[position];
+	s_custom.prizeFromBoss = rules->events[event].kind == ADV_EVENT_BOSS;
 	if (s_custom.active)
 	{
 		return AdventureSession_GrantCustom(event, position);
@@ -500,9 +477,9 @@ bool AdventureSession_Grant(int event, int position)
 
 int AdventureSession_ShowPrize(void)
 {
-	s_podiumKind = s_prize;
-	s_podiumFromBoss = s_prizeFromBoss;
-	return AdventureSession_PrizeModel(s_prize);
+	s_custom.podiumKind = s_custom.prize;
+	s_custom.podiumFromBoss = s_custom.prizeFromBoss;
+	return AdventureSession_PrizeModel(s_custom.prize);
 }
 
 int AdventureSession_ShownPositions(int event)
@@ -530,18 +507,12 @@ int AdventureSession_PrizeModel(int rewardKind)
 
 bool AdventureSession_PodiumBeatBoss(void)
 {
-	return s_podiumFromBoss;
+	return s_custom.podiumFromBoss;
 }
 
 int AdventureSession_PodiumReward(void)
 {
-	return s_podiumKind;
-}
-
-int AdventureSession_PodiumColor(void)
-{
-	const int tokenColor = AdventureRules_TokenColor(s_podiumKind);
-	return tokenColor >= 0 ? tokenColor : AdventureRules_GemColor(s_podiumKind);
+	return s_custom.podiumKind;
 }
 
 bool AdventureSession_GrantPad(int kind, int pad, int position)

@@ -46,7 +46,7 @@ int main(void)
 	int trophy = RetailFixture_FindEventByPad(&retail, &edited, ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE);
 	edited.events[trophy].level = ROO_TUBES;
 	edited.events[RetailFixture_FindEventByPad(&retail, &edited, ADV_EVENT_CTR_CHALLENGE, TIGER_TEMPLE)].level = ROO_TUBES;
-	edited.hubAccess[ADV_HUB_GLACIER_PARK].clauses[0].amount = 3;
+	edited.doors[ADV_DOOR_BEACH_TO_GLACIER_PARK].requirement.clauses[0].amount = 3;
 	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
 	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
 	               "a removed event, a new destination and a new requirement come back");
@@ -84,6 +84,22 @@ int main(void)
 	char tiny[32];
 	CTR_TEST_CHECK(NativeAdventureRulesToml_Encode(&original, NULL, tiny, sizeof(tiny)) > sizeof(tiny) && tiny[sizeof(tiny) - 1] == '\0',
 	               "a short buffer reports the size needed and stays terminated");
+
+	CTR_TEST_SECTION("Portal activations");
+#define CTR_EVENT "[[event]]\nkind = \"ctr-challenge\"\nhub = 2\nportal = 1\nrewards = [\"blue-token\"]\n"
+#define RELIC_EVENT "[[event]]\nkind = \"relic-race\"\nhub = 2\nportal = 1\nrewards = [\"sapphire-relic\", \"gold-relic\", \"platinum-relic\"]\n"
+#define KEYS(n) "requirement = [{ counter = \"keys\", amount = " #n " }]\n"
+	CTR_TEST_CHECK(Decode(HEADER RELIC_EVENT KEYS(1) CTR_EVENT KEYS(1), &decoded, &error) &&
+	               AdventureRules_Activation(&decoded, 1) == 0 && decoded.eventRequirement[1].clauseCount == 0,
+	               "legacy duplicates collapse to one lock regardless of event order");
+	CTR_TEST_CHECK(Decode(HEADER CTR_EVENT RELIC_EVENT KEYS(2), &decoded, &error) &&
+	               decoded.eventRequirement[0].clauses[0].amount == 2, "one requirement applies to both challenges");
+	CTR_TEST_CHECK(!Decode(HEADER CTR_EVENT KEYS(1) RELIC_EVENT KEYS(2), &decoded, &error), "conflicting locks are refused");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 1\n" TROPHY, &decoded, &error), "a race needs a destination");
+	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"crystal-arena\"\nhub = 2\nportal = 1\nrewards = [\"key\"]\n", &decoded, &error),
+	               "a crystal challenge cannot run on a race track");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 1\n[destinations.2]\n1 = \"retail:skull-rock\"\n" TROPHY, &decoded, &error),
+	               "an arena cannot host a trophy race");
 
 	CTR_TEST_SECTION("Refused files");
 	CTR_TEST_CHECK(!Decode("schemaVersion = 1\n[[event]\n", &decoded, &error) && error.message[0] != '\0', "malformed TOML is refused with a message");

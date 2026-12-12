@@ -156,43 +156,15 @@ static s32 AH_WarpPad_PrizeScale(s32 modelID)
 // Colors an item and sets its light for the reward it shows; a gem takes the color of its cup.
 static void AH_WarpPad_StyleItem(struct WarpPad *warppadObj, struct Instance *item, int rewardKind)
 {
-	const int gemColor = AdventureRules_GemColor(rewardKind);
-	const int cupColor = AdventureRules_TokenColor(rewardKind);
-
-	switch (rewardKind)
+	switch (AdventureSession_PrizeModel(rewardKind))
 	{
-	case ADV_REWARD_KIND_TROPHY: return;
-	case ADV_REWARD_KIND_RELIC_SAPPHIRE:
-		item->colorRGBA = INST_COLOR_SAPPHIRE_RELIC;
-		warppadObj->lightDirRelic = AH_WARP_LIGHT_RELIC[0];
-		break;
-	case ADV_REWARD_KIND_RELIC_GOLD:
-		item->colorRGBA = INST_COLOR_GOLD_RELIC;
-		warppadObj->lightDirRelic = AH_WARP_LIGHT_RELIC[0];
-		break;
-	case ADV_REWARD_KIND_RELIC_PLATINUM:
-		item->colorRGBA = INST_COLOR_PLATINUM_RELIC;
-		warppadObj->lightDirRelic = AH_WARP_LIGHT_RELIC[0];
-		break;
-	case ADV_REWARD_KIND_KEY:
-		item->colorRGBA = INST_COLOR_KEY;
-		warppadObj->lightDirGem = AH_WARP_LIGHT_GEM[0];
-		break;
-	default:
-		if (gemColor >= 0)
-		{
-			item->colorRGBA = INST_PackColorRGB(AH_WARP_CUPS[gemColor].color[0], AH_WARP_CUPS[gemColor].color[1], AH_WARP_CUPS[gemColor].color[2]);
-			warppadObj->lightDirGem = AH_WARP_LIGHT_GEM[gemColor];
-			break;
-		}
-		if (cupColor < 0)
-		{
-			return;
-		}
-		item->colorRGBA = INST_PackColorRGB(AH_WARP_CUPS[cupColor].color[0], AH_WARP_CUPS[cupColor].color[1], AH_WARP_CUPS[cupColor].color[2]);
-		warppadObj->lightDirToken = AH_WARP_LIGHT_TOKEN[cupColor];
-		break;
+	case STATIC_RELIC: warppadObj->lightDirRelic = AH_WARP_LIGHT_RELIC[0]; break;
+	case STATIC_KEY: warppadObj->lightDirGem = AH_WARP_LIGHT_GEM[0]; break;
+	case STATIC_GEM: warppadObj->lightDirGem = AH_WARP_LIGHT_GEM[AdventureRules_GemColor(rewardKind)]; break;
+	case STATIC_TOKEN: warppadObj->lightDirToken = AH_WARP_LIGHT_TOKEN[AdventureRules_TokenColor(rewardKind)]; break;
+	default: return;
 	}
+	item->colorRGBA = UI_AdventurePrizeColor(rewardKind);
 	item->flags |= USE_SPECULAR_LIGHT;
 }
 
@@ -226,19 +198,6 @@ static void AH_WarpPad_RequestRace(s16 levelID)
 {
 	sdata->seedAdventureGrid = true;
 	MainRaceTrack_RequestLoad(levelID);
-}
-
-// What a pad does follows from the events it hosts, not from its number.
-static b32 AH_WarpPad_Hosts(int kind, s32 pad)
-{
-	return AdventureSession_PadEvent(kind, pad) >= 0;
-}
-
-// A relic race and nothing else, which starts without a choice.
-static b32 AH_WarpPad_IsRelicOnly(s32 pad)
-{
-	return AH_WarpPad_Hosts(ADV_EVENT_RELIC_RACE, pad) && !AH_WarpPad_Hosts(ADV_EVENT_TROPHY_RACE, pad) &&
-	       !AH_WarpPad_Hosts(ADV_EVENT_CTR_CHALLENGE, pad);
 }
 
 char *AH_WarpPad_LevelTitle(int level)
@@ -398,63 +357,46 @@ static void AH_WarpPad_EnterChallenge(struct WarpPad *warppadObj, struct Driver 
 	driver->funcPtrs[DRIVER_FUNC_INIT] = VehStuckProc_Warp_Init;
 }
 
-// A trophy race comes first, then the token and relic challenges. Until those are unlocked,
-// a won trophy race can only be replayed after the hub's boss is beaten.
-static void AH_WarpPad_EnterRacePad(struct WarpPad *warppadObj, struct Driver *driver)
+static void AH_WarpPad_Enter(struct WarpPad *pad, struct Driver *driver)
 {
-	int trophyEvent = AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, warppadObj->levelID);
-	int tokenEvent = AdventureSession_PadEvent(ADV_EVENT_CTR_CHALLENGE, warppadObj->levelID);
-	int relicEvent = AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, warppadObj->levelID);
-	if (trophyEvent >= 0 && !AdventureSession_Won(trophyEvent))
-	{
-		AH_WarpPad_EnterTrophyRace(warppadObj, driver);
-		return;
-	}
-
-	// Token/relic selection is unlocked by the hub's key requirement,
-	// which the all-portals option waives along with the pad's own lock.
-	if ((tokenEvent >= 0 || relicEvent >= 0) &&
-	    (g_config.unlockAllPortals || AdventureSession_Met(tokenEvent >= 0 ? tokenEvent : relicEvent)))
-	{
-		AH_WarpPad_EnterChallenge(warppadObj, driver, tokenEvent, relicEvent);
-		return;
-	}
-
-	if (trophyEvent < 0)
+	int event = AdventureSession_PadActivation(pad->levelID);
+	if (event < 0 || (!g_config.unlockAllPortals && !AdventureSession_Met(event)))
 	{
 		return;
 	}
-
-	int hubBoss = AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_BOSS, AH_LEVEL_METADATA[warppadObj->levelID].hubID,
-	                                       ADV_RULES_OXIDE_PORTAL);
-	if (AdventureSession_Won(hubBoss))
+	const struct AdventureEvent *activation = &AdventureSession_Rules()->events[event];
+	switch (activation->kind)
 	{
-		AH_WarpPad_EnterTrophyRace(warppadObj, driver);
-	}
-}
-
-// The driver is on an open pad: warps into what the pad hosts.
-static void AH_WarpPad_Enter(struct WarpPad *warppadObj, struct Driver *driver)
-{
-	int cupEvent = AdventureSession_PadEvent(ADV_EVENT_GEM_CUP, warppadObj->levelID);
-	if (cupEvent >= 0)
-	{
-		if (AH_WarpPad_Warp(warppadObj, driver))
+	case ADV_EVENT_GEM_CUP:
+		if (AH_WarpPad_Warp(pad, driver))
 		{
-			AH_WarpPad_StartCup(AdventureSession_Rules()->events[cupEvent].portal);
+			AH_WarpPad_StartCup(activation->portal);
 		}
-	}
-	else if (AH_WarpPad_IsRelicOnly(warppadObj->levelID))
+		break;
+	case ADV_EVENT_CRYSTAL_ARENA:
+		AH_WarpPad_EnterCrystalArena(pad, driver);
+		break;
+	case ADV_EVENT_TROPHY_RACE:
+		if (!AdventureSession_Won(event) || AdventureSession_Won(AdventureSession_BossEvent(GAME_TRACKER->levelID)))
+		{
+			AH_WarpPad_EnterTrophyRace(pad, driver);
+		}
+		break;
+	case ADV_EVENT_CTR_CHALLENGE:
+	case ADV_EVENT_RELIC_RACE:
 	{
-		AH_WarpPad_EnterRelicOnly(warppadObj, driver);
+		int token = AdventureSession_PadEvent(ADV_EVENT_CTR_CHALLENGE, pad->levelID);
+		int relic = AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, pad->levelID);
+		if (token < 0 && AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, pad->levelID) < 0)
+		{
+			AH_WarpPad_EnterRelicOnly(pad, driver);
+		}
+		else
+		{
+			AH_WarpPad_EnterChallenge(pad, driver, token, relic);
+		}
+		break;
 	}
-	else if (AH_WarpPad_Hosts(ADV_EVENT_CRYSTAL_ARENA, warppadObj->levelID))
-	{
-		AH_WarpPad_EnterCrystalArena(warppadObj, driver);
-	}
-	else
-	{
-		AH_WarpPad_EnterRacePad(warppadObj, driver);
 	}
 }
 
@@ -983,16 +925,15 @@ static void AH_WarpPad_ShowPrizes(struct WarpPad *warppadObj, struct Thread *t, 
 		}
 		hosted = true;
 		raceHosted |= kind == ADV_EVENT_TROPHY_RACE || kind == ADV_EVENT_CTR_CHALLENGE;
-		if (AdventureSession_PadWon(kind, warppadObj->levelID))
-		{
-			continue;
-		}
-		pending = true;
-		trophyPending |= kind == ADV_EVENT_TROPHY_RACE;
-
 		const int positions = AdventureSession_ShownPositions(event);
 		for (int position = 0; position < positions && shown < AH_WP_REWARD_INSTANCE_COUNT; position++)
 		{
+			if (AdventureProgress_IsGranted(AdventureSession_Progress(), event, position))
+			{
+				continue;
+			}
+			pending = true;
+			trophyPending |= kind == ADV_EVENT_TROPHY_RACE;
 			struct Instance *prize = AH_WarpPad_BirthPrize(warppadObj, t, inst, rules->events[event].positions[position]);
 			if (prize != NULL)
 			{

@@ -66,7 +66,7 @@ static int LegacyTokensOfColor(const u32 *rewards, const struct RetailFixture *r
 static bool UnlockMatches(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event, int counter, int owned, int needed)
 {
 	struct AdventureClause unlock;
-	return event >= 0 && AdventureRules_UnlockClause(&rules->eventRequirement[event], &unlock) && unlock.counter == counter && unlock.amount == needed &&
+	return event >= 0 && AdventureRules_UnlockClause(&rules->eventRequirement[AdventureRules_Activation(rules, event)], &unlock) && unlock.counter == counter && unlock.amount == needed &&
 	       AdventureValidation_ClauseHave(progress, &unlock) == owned;
 }
 

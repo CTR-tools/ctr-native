@@ -711,6 +711,8 @@ void UI_ThTick_big1(struct Thread *bucket);
 int UI_ConvertX_2(int posX, int scale);
 int UI_ConvertY_2(int posY, int scale);
 
+u32 UI_AdventurePrizeColor(int reward);
+char *UI_ChallengeAwardText(void);
 void UI_INSTANCE_InitAll(void);
 int UI_RelicHudShift(void);
 int UI_WumpaHudShift(int driverID);

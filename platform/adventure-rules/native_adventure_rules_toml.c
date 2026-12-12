@@ -320,6 +320,14 @@ static bool ReadEvent(struct Decoder *decoder, toml_datum_t table)
 	event.hub = (int8_t)hub;
 	event.portal = (int8_t)portal;
 	event.level = decoder->destinations[hub][portal];
+	if (event.positionCount > 1 && kind != ADV_EVENT_RELIC_RACE)
+	{
+		return Fail(decoder, &table, "only relic races have multiple reward positions");
+	}
+	if (!AdventureRules_Hosts(kind, event.level))
+	{
+		return Fail(decoder, &table, "missing or incompatible destination for %s", s_kindNames[kind]);
+	}
 	return AdventureRules_AddEvent(decoder->rules, &event) >= 0 ||
 	       Fail(decoder, &table, "too many events, no such portal for a %s, or the portal is taken", s_kindNames[kind]);
 }
@@ -329,9 +337,22 @@ static bool ReadEventRequirements(struct Decoder *decoder, toml_datum_t events)
 {
 	for (int i = 0; i < events.u.arr.size; i++)
 	{
-		if (!ReadRequirement(decoder, events.u.arr.elem[i], &decoder->rules->eventRequirement[i]))
+		struct AdventureRequirement parsed = {0};
+		toml_datum_t table = events.u.arr.elem[i];
+		if (!ReadRequirement(decoder, table, &parsed))
 		{
 			return false;
+		}
+		// Older profiles repeated the same activation on both challenges.
+		int activation = AdventureRules_Activation(decoder->rules, i);
+		struct AdventureRequirement *gate = &decoder->rules->eventRequirement[activation];
+		if (gate->clauseCount == 0)
+		{
+			*gate = parsed;
+		}
+		else if (parsed.clauseCount && memcmp(gate, &parsed, sizeof(parsed)) != 0)
+		{
+			return Fail(decoder, &table, "conflicting requirements for one portal activation");
 		}
 	}
 	return true;
@@ -594,8 +615,8 @@ static void PutEvent(struct Writer *writer, const struct AdventureRules *rules, 
 size_t NativeAdventureRulesToml_Encode(const struct AdventureRules *rules, const struct NativeTrackRegistry *tracks, char *out, size_t capacity)
 {
 	struct Writer writer = {.out = out, .capacity = capacity, .tracks = tracks};
-	Put(&writer, "# Adventure rules. Hubs and portals are numbered from 1; each event lists the reward\n"
-	             "# each position grants and a requirement is the list of clauses that must all hold.\n"
+	Put(&writer, "# Hubs and portals are numbered from 1. Each event lists its rewards.\n"
+	             "# CTR and relic races share one portal activation. Its requirement appears once.\n"
 	             "schemaVersion = %d\n",
 	    NATIVE_ADVENTURE_RULES_TOML_VERSION);
 	PutDestinations(&writer, rules);

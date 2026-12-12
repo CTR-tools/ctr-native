@@ -111,19 +111,38 @@ bool UI_AdventureCounters_AimPrize(int rewardKind, SVec2 *screenPos)
 	return true;
 }
 
+u32 UI_AdventurePrizeColor(int reward)
+{
+	static const u32 relicColors[] = {INST_COLOR_SAPPHIRE_RELIC, INST_COLOR_GOLD_RELIC, INST_COLOR_PLATINUM_RELIC};
+	if (reward >= ADV_REWARD_KIND_RELIC_SAPPHIRE && reward <= ADV_REWARD_KIND_RELIC_PLATINUM)
+	{
+		return relicColors[reward - ADV_REWARD_KIND_RELIC_SAPPHIRE];
+	}
+	int color = AdventureRules_TokenColor(reward);
+	if (color < 0)
+	{
+		color = AdventureRules_GemColor(reward);
+	}
+	if (color < 0)
+	{
+		return INST_COLOR_KEY;
+	}
+	const s16 *rgb = data.AdvCups[color].color;
+	return INST_PackColorRGB(rgb[0], rgb[1], rgb[2]);
+}
+
 static void UI_ThTick_AdventureCounter(struct Thread *bucket)
 {
-	static const u32 relicColors[ADV_RULES_RELIC_GRADE_COUNT] = {INST_COLOR_SAPPHIRE_RELIC, INST_COLOR_GOLD_RELIC, INST_COLOR_PLATINUM_RELIC};
 	struct Instance *inst = bucket->inst;
-
 	if (inst->model->id == STATIC_RELIC)
 	{
-		inst->colorRGBA = relicColors[UI_AdventureCounters_Variant(UI_ADVENTURE_COUNTER_RELIC, ADV_RULES_RELIC_GRADE_COUNT)];
+		int grade = UI_AdventureCounters_Variant(UI_ADVENTURE_COUNTER_RELIC, ADV_RULES_RELIC_GRADE_COUNT);
+		inst->colorRGBA = UI_AdventurePrizeColor(ADV_REWARD_KIND_RELIC_SAPPHIRE + grade);
 	}
 	else if (inst->model->id == STATIC_TOKEN)
 	{
-		const s16 *color = data.AdvCups[UI_AdventureCounters_Variant(UI_ADVENTURE_COUNTER_TOKEN, ADV_RULES_TOKEN_COLOR_COUNT)].color;
-		inst->colorRGBA = INST_PackColorRGB(color[0], color[1], color[2]);
+		int color = UI_AdventureCounters_Variant(UI_ADVENTURE_COUNTER_TOKEN, ADV_RULES_TOKEN_COLOR_COUNT);
+		inst->colorRGBA = UI_AdventurePrizeColor(AdventureRules_TokenKind(color));
 	}
 	UI_Reward_SpinAndShow(inst, bucket->object);
 }

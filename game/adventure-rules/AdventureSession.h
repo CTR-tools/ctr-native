@@ -26,9 +26,6 @@ int AdventureSession_ChallengeKeys(int hub);
 // Progress read against AdventureSession_Rules, current with the slot's saved rewards.
 const struct AdventureProgress *AdventureSession_Progress(void);
 
-// Whether the event at a portal has its own requirement met; false for a portal without one.
-bool AdventureSession_RequirementMet(int kind, int hub, int portal);
-
 // The event of a kind at the pad the game numbers so, or -1. A pad is the game's name for a
 // portal; the rules know only hubs and portals.
 int AdventureSession_PadEvent(int kind, int pad);
@@ -44,9 +41,10 @@ int AdventureSession_EnterPad(int pad);
 // every pad after its track; a custom pad may play another one.
 int AdventureSession_PadOfLevel(int level);
 
-// The color of the token a pad's CTR challenge or crystal arena awards; the first color
-// when it awards none.
-int AdventureSession_PadTokenColor(int pad);
+// Reward shown at the end of a CTR or crystal challenge.
+int AdventureSession_ChallengeReward(int pad);
+// The event identifying the current portal activation, or -1 for an empty pad.
+int AdventureSession_PadActivation(int pad);
 
 // The model that shows a reward, NOFUNC for a position that gives nothing.
 int AdventureSession_PrizeModel(int rewardKind);
@@ -124,8 +122,6 @@ int AdventureSession_PodiumReward(void);
 bool AdventureSession_PodiumBeatBoss(void);
 // Whether the boss of a hub has become available with the reward now being shown there.
 bool AdventureSession_PodiumOpensBoss(int hubLevel);
-// Color group of the token or gem on the podium, -1 for another reward.
-int AdventureSession_PodiumColor(void);
 
 // A boss race's event, from the boss ID the race carries.
 int AdventureSession_BossEventByID(int bossID);

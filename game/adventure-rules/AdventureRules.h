@@ -172,6 +172,7 @@ struct AdventureRules
 	// Reward positions of all events, see RecountPositions.
 	int positionTotal;
 	struct AdventureEvent events[ADV_RULES_MAX_EVENTS];
+	// Indexed by AdventureRules_Activation. Both challenges share one slot.
 	struct AdventureRequirement eventRequirement[ADV_RULES_MAX_EVENTS];
 	struct AdventureDoor doors[ADV_RULES_DOOR_COUNT];
 	// Needed to enter each hub, by hub ID.
@@ -249,8 +250,9 @@ struct AdventureRetailPad
 };
 void AdventureRules_InitPads(struct AdventureRetailPad pads[ADV_RULES_PAD_COUNT], const struct AdventureRetailSource *source);
 
-// Requirement to enter a hub; NULL for a hub that cannot be entered.
-struct AdventureRequirement *AdventureRules_HubAccess(struct AdventureRules *rules, int hub);
+int AdventureRules_Activation(const struct AdventureRules *rules, int event);
+bool AdventureRules_Hosts(int kind, int level);
+void AdventureRules_OfferChallenges(struct AdventureRules *rules, int trophy, int color, int keys);
 
 bool AdventureRules_AddClause(struct AdventureRequirement *requirement, int counter, int arg, int amount);
 

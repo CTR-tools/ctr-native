@@ -65,7 +65,7 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Export(const 
 
 static bool BossGarageOpen(int hubLevel)
 {
-	return AdventureSession_RequirementMet(ADV_EVENT_BOSS, hubLevel - GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL);
+	return AdventureSession_Met(AdventureSession_BossEvent(hubLevel));
 }
 
 static int ActivePercent(void)
@@ -264,18 +264,26 @@ int main(void)
 	custom.events[trophy].positions[0] = ADV_REWARD_KIND_TOKEN_BLUE;
 	AdventureSession_BeginCustom(&custom);
 	AdventureSession_Grant(trophy, 0);
-	CTR_TEST_CHECK(AdventureSession_ShowPrize() == STATIC_TOKEN && AdventureSession_PodiumColor() == 2, "a trophy race that gives a token shows that token");
+	CTR_TEST_CHECK(AdventureSession_ShowPrize() == STATIC_TOKEN && AdventureSession_PodiumReward() == ADV_REWARD_KIND_TOKEN_BLUE, "a trophy race that gives a token shows that token");
 	custom.events[trophy].positions[0] = ADV_REWARD_KIND_TOKEN_YELLOW;
 	AdventureSession_BeginCustom(&custom);
 	AdventureSession_Grant(trophy, 0);
 	AdventureSession_ShowPrize();
 	AdventureSession_Grant(AdventureSession_PadEvent(ADV_EVENT_CTR_CHALLENGE, TIGER_TEMPLE), 0);
-	CTR_TEST_CHECK_EQ(AdventureSession_PodiumColor(), 3, "a later grant does not change the color the podium shows");
+	CTR_TEST_CHECK_EQ(AdventureSession_PodiumReward(), ADV_REWARD_KIND_TOKEN_YELLOW, "a later grant does not change the color the podium shows");
 	custom.events[trophy].positions[0] = ADV_REWARD_KIND_GEM_BLUE;
 	AdventureSession_BeginCustom(&custom);
 	AdventureSession_Grant(trophy, 0);
-	CTR_TEST_CHECK(AdventureSession_ShowPrize() == STATIC_GEM && AdventureSession_PodiumColor() == 2, "a gem shows its own color");
-	CTR_TEST_CHECK_EQ(AdventureSession_PodiumReward(), ADV_REWARD_KIND_GEM_BLUE, "and the podium remembers which reward it holds");
+	CTR_TEST_CHECK(AdventureSession_ShowPrize() == STATIC_GEM && AdventureSession_PodiumReward() == ADV_REWARD_KIND_GEM_BLUE, "a gem shows its own color");
+	const int size = AdventureSession_StateSize();
+	void *checkpoint = malloc(size);
+	memcpy(checkpoint, AdventureSession_State(), size);
+	AdventureSession_Grant(AdventureSession_BossEventByID(1), 0);
+	AdventureSession_ShowPrize();
+	memcpy(AdventureSession_State(), checkpoint, size);
+	free(checkpoint);
+	CTR_TEST_CHECK(!AdventureSession_PodiumBeatBoss() && AdventureSession_PodiumReward() == ADV_REWARD_KIND_GEM_BLUE &&
+	               AdventureSession_ShowPrize() == STATIC_GEM, "a checkpoint restores the podium and the last grant together");
 	custom.events[trophy].positions[0] = ADV_REWARD_KIND_TROPHY;
 	AdventureSession_BeginCustom(&custom);
 	AdventureSession_Grant(trophy, 0);
@@ -325,8 +333,8 @@ int main(void)
 	AdventureRules_RemoveEvent(&moved, RetailFixture_FindEventByPad(&retail, &moved, ADV_EVENT_RELIC_RACE, ROO_TUBES));
 	moved.events[RetailFixture_FindEventByPad(&retail, &moved, ADV_EVENT_CTR_CHALLENGE, ROO_TUBES)].level = CRASH_COVE;
 	AdventureSession_BeginCustom(&moved);
-	CTR_TEST_CHECK_EQ(AdventureSession_PadTokenColor(TIGER_TEMPLE), 3, "the token has its reward's color");
-	CTR_TEST_CHECK_EQ(AdventureSession_PadTokenColor(SKULL_ROCK), ADV_RULES_TOKEN_COLOR_COUNT - 1, "an arena's too");
+	CTR_TEST_CHECK_EQ(AdventureRules_TokenColor(AdventureSession_ChallengeReward(TIGER_TEMPLE)), 3, "the token has its reward's color");
+	CTR_TEST_CHECK_EQ(AdventureRules_TokenColor(AdventureSession_ChallengeReward(SKULL_ROCK)), ADV_RULES_TOKEN_COLOR_COUNT - 1, "an arena's too");
 	CTR_TEST_CHECK_EQ(AdventureSession_RaceDestination(ROO_TUBES), CRASH_COVE, "a pad with only a token race still has its track");
 	AdventureSession_EndCustom();
 

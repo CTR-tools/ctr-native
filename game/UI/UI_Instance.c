@@ -20,9 +20,6 @@ enum UIInstanceConstants
 	UI_INSTANCE_CTR_LETTER_COUNT = 3,
 	UI_INSTANCE_CTR_LETTER_VEL_STEP = 4,
 	UI_INSTANCE_CTR_LETTER_VEL_Y = 0xc,
-	UI_INSTANCE_TOKEN_COLOR_R_SHIFT = 0x14,
-	UI_INSTANCE_TOKEN_COLOR_G_SHIFT = 0xc,
-	UI_INSTANCE_TOKEN_COLOR_B_SHIFT = 4,
 	UI_INSTANCE_PUSHBUFFER_Z = 0x200,
 	UI_INSTANCE_DEPTH_BIAS = 0x80,
 	UI_INSTANCE_ROTATE_NONE = 0,
@@ -89,13 +86,8 @@ static void UI_INSTANCE_LightModel(struct Instance *inst, struct UiElement3D *ui
 	}
 	else if (modelID == STATIC_TOKEN)
 	{
-		int advCupID = AdventureSession_PadTokenColor(AdventureSession_PadOfLevel(sdata->gGT->levelID));
-		s16 *cupColor = &data.AdvCups[advCupID].color[0];
-
-		inst->colorRGBA = (cupColor[0] << UI_INSTANCE_TOKEN_COLOR_R_SHIFT) | (cupColor[1] << UI_INSTANCE_TOKEN_COLOR_G_SHIFT) |
-		                  (cupColor[2] << UI_INSTANCE_TOKEN_COLOR_B_SHIFT);
 		UI_INSTANCE_SetDefaultLight(ui3D);
-		inst->flags |= (DRAW_TRANSPARENT | USE_SPECULAR_LIGHT);
+		inst->flags |= DRAW_TRANSPARENT | USE_SPECULAR_LIGHT;
 	}
 	else if (modelID == STATIC_CRYSTAL)
 	{
@@ -182,20 +174,12 @@ struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudS
 		hudThread->inst = inst;
 
 		createdModelID = model->id;
+		const bool shared = hudSlot == UI_HUD_SLOT_TOKEN_OR_CTR || UI_INSTANCE_IsSharedHudModel(createdModelID);
 
-		// The Adventure HUD keeps one shared pointer for each CTR letter and
-		// token, and only that instance is ever animated, so it starts hidden
-		// and is revealed by the pickup fly-in or by the end-of-race award.
-		if ((u32)(createdModelID - STATIC_C) < UI_INSTANCE_CTR_LETTER_COUNT || createdModelID == STATIC_TOKEN)
+		// The pickup and award animations reveal these shared models.
+		if (hudSlot == UI_HUD_SLOT_TOKEN_OR_CTR)
 		{
 			inst->flags |= HIDE_MODEL;
-		}
-
-		if (createdModelID == STATIC_TOKEN)
-		{
-			inst->scale.x = 0;
-			inst->scale.y = 0;
-			inst->scale.z = 0;
 		}
 
 		// bigNum
@@ -222,7 +206,7 @@ struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudS
 			// viewport, so read it from the 1P layout instead of shifting it.
 			// Overlays 221 to 223 lay their shared elements out against that
 			// layout, which keeps the models in the top half of a split screen.
-			if (UI_INSTANCE_IsSharedHudModel(createdModelID) && (gGT->numPlyrCurrGame > 1))
+			if (shared && (gGT->numPlyrCurrGame > 1))
 			{
 				currUI2D = &data.hudStructPtr[0][hudSlot];
 			}
@@ -246,7 +230,7 @@ struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudS
 		}
 
 		scale = hudStruct[hudSlot].scale;
-		if (UI_INSTANCE_IsSharedHudModel(createdModelID) && (gGT->numPlyrCurrGame > 1))
+		if (shared && (gGT->numPlyrCurrGame > 1))
 		{
 			// Same as the position above: the 1P layout carries the display scale,
 			// which is the size these elements are authored at.
@@ -272,7 +256,7 @@ struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudS
 		// instance instead of one per viewport; the overlays hold a single
 		// pointer to it and the spare ones would sit on the other half of a
 		// split screen. Do not create duplicates for player 2.
-		if (UI_INSTANCE_IsSharedHudModel(createdModelID))
+		if (shared)
 		{
 			break;
 		}
@@ -311,10 +295,43 @@ int UI_WumpaHudShift(int driverID)
 	return UI_RelicHudShift();
 }
 
+static int UI_ChallengePrize(void)
+{
+	return AdventureSession_ChallengeReward(AdventureSession_PadOfLevel(GAME_TRACKER->levelID));
+}
+
+char *UI_ChallengeAwardText(void)
+{
+	switch (AdventureSession_PrizeModel(UI_ChallengePrize()))
+	{
+	case STATIC_TOKEN: return GAME_LANGUAGE_STRINGS[LNG_CTR_TOKEN_AWARDED];
+	case STATIC_RELIC: return GAME_LANGUAGE_STRINGS[LNG_RELIC_AWARDED];
+	case NOFUNC: return GAME_LANGUAGE_STRINGS[LNG_YOU_WIN];
+	default: return GAME_LANGUAGE_STRINGS[LNG_BONUS_AWARDED];
+	}
+}
+
+static void UI_INSTANCE_BirthChallengePrize(void)
+{
+	const int reward = UI_ChallengePrize();
+	const int model = AdventureSession_PrizeModel(reward);
+	struct Instance *inst = model == NOFUNC ? NULL :
+	    UI_INSTANCE_BirthWithThread(model, (int)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (int)sdata->s_token);
+	sdata->ptrToken = inst;
+	if (inst == NULL)
+	{
+		return;
+	}
+	inst->scale.x = inst->scale.y = inst->scale.z = 0;
+	if (model != STATIC_TROPHY)
+	{
+		inst->colorRGBA = UI_AdventurePrizeColor(reward);
+	}
+}
+
 void UI_INSTANCE_InitAll(void)
 {
 	struct GameTracker *gGT;
-	struct Instance *token;
 	u32 gameMode1;
 	u32 relicType;
 	u32 relicTime;
@@ -345,8 +362,7 @@ void UI_INSTANCE_InitAll(void)
 		sdata->ptrMenuCrystal = UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (int)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (int)rdata.s_crystal1);
 		sdata->ptrHudCrystal = UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (int)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (int)rdata.s_crystal1);
 
-		// Make a token
-		sdata->ptrToken = UI_INSTANCE_BirthWithThread(STATIC_TOKEN, (int)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (int)sdata->s_token);
+		UI_INSTANCE_BirthChallengePrize();
 
 		// make Crystal invisible
 		// NOTE(aalhendi): Menu-storage can carry CRYSTAL_CHALLENGE into tracks
@@ -356,21 +372,6 @@ void UI_INSTANCE_InitAll(void)
 			sdata->ptrHudCrystal->flags |= HIDE_MODEL;
 		}
 
-		// make copy of Token pointer
-		token = sdata->ptrToken;
-
-		if (token == NULL)
-		{
-			return;
-		}
-
-		// set Token scale (x, y, z) to zero
-		token->scale.x = 0;
-		token->scale.y = 0;
-		token->scale.z = 0;
-
-		// make Token invisible
-		token->flags |= HIDE_MODEL;
 		return;
 	}
 
@@ -476,32 +477,5 @@ void UI_INSTANCE_InitAll(void)
 	sdata->ptrHudT = UI_INSTANCE_BirthWithThread(STATIC_T, (int)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (int)sdata->s_hudt);
 	sdata->ptrHudR = UI_INSTANCE_BirthWithThread(STATIC_R, (int)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (int)sdata->s_hudr);
 
-	// Make a token
-	sdata->ptrToken = UI_INSTANCE_BirthWithThread(STATIC_TOKEN, (int)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (int)sdata->s_token);
-
-	// NOTE(aalhendi): PSX writes the hidden C/T/R flags through null HUD pointers in Garage; native cannot.
-	if (sdata->ptrHudC != NULL)
-	{
-		sdata->ptrHudC->flags |= HIDE_MODEL;
-	}
-	if (sdata->ptrHudT != NULL)
-	{
-		sdata->ptrHudT->flags |= HIDE_MODEL;
-	}
-	if (sdata->ptrHudR != NULL)
-	{
-		sdata->ptrHudR->flags |= HIDE_MODEL;
-	}
-
-	// make copy of Token pointer
-	token = sdata->ptrToken;
-
-	// set Token scale (x, y, z) to zero
-	token->scale.x = 0;
-	token->scale.y = 0;
-	token->scale.z = 0;
-
-	// make Token invisible
-	token->flags |= HIDE_MODEL;
-	return;
+	UI_INSTANCE_BirthChallengePrize();
 }

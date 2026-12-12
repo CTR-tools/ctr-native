@@ -590,8 +590,7 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	{
 	case STATIC_RELIC:
 	{
-		static const u32 relicColors[] = {INST_COLOR_SAPPHIRE_RELIC, INST_COLOR_GOLD_RELIC, INST_COLOR_PLATINUM_RELIC};
-		inst->colorRGBA = relicColors[CS_Podium_PrizeRelicGrade()];
+		inst->colorRGBA = UI_AdventurePrizeColor(ADV_REWARD_KIND_RELIC_SAPPHIRE + CS_Podium_PrizeRelicGrade());
 		prize->specLightVerticalStart = PODIUM_RELIC_SPEC_LIGHT_VERTICAL_START;
 		prize->specLightHorizontalStart = PODIUM_RELIC_SPEC_LIGHT_HORIZONTAL_START;
 		prize->specLightVerticalEnd = PODIUM_RELIC_SPEC_LIGHT_VERTICAL_END;
@@ -605,30 +604,18 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	}
 
 	case STATIC_GEM:
+	case STATIC_TOKEN:
 	{
-		const void *cupBase = data.AdvCups;
-		const struct AdventureCup *cup = (const void *)((const u8 *)cupBase + AdventureSession_PodiumColor() * sizeof(struct AdventureCup));
-
-		inst->colorRGBA = ((u32)cup->color[0] << 20) | ((u32)cup->color[1] << 12) | ((u32)cup->color[2] << 4);
+		inst->colorRGBA = UI_AdventurePrizeColor(AdventureSession_PodiumReward());
 		prize->specLightVerticalStart = PODIUM_GEM_SPEC_LIGHT_VERTICAL_START;
 		prize->specLightHorizontalStart = PODIUM_GEM_SPEC_LIGHT_HORIZONTAL_START;
 		prize->specLightVerticalEnd = PODIUM_GEM_SPEC_LIGHT_VERTICAL_END;
 		prize->specLightHorizontalEnd = PODIUM_GEM_SPEC_LIGHT_HORIZONTAL_END;
 		inst->flags |= USE_SPECULAR_LIGHT;
-		goto center_target;
-	}
-
-	case STATIC_TOKEN:
-	{
-		const void *cupBase = data.AdvCups;
-		const struct AdventureCup *cup = (const void *)((const u8 *)cupBase + AdventureSession_PodiumColor() * sizeof(struct AdventureCup));
-
-		inst->colorRGBA = ((u32)cup->color[0] << 20) | ((u32)cup->color[1] << 12) | ((u32)cup->color[2] << 4);
-		prize->specLightVerticalStart = PODIUM_GEM_SPEC_LIGHT_VERTICAL_START;
-		prize->specLightHorizontalStart = PODIUM_GEM_SPEC_LIGHT_HORIZONTAL_START;
-		prize->specLightVerticalEnd = PODIUM_GEM_SPEC_LIGHT_VERTICAL_END;
-		prize->specLightHorizontalEnd = PODIUM_GEM_SPEC_LIGHT_HORIZONTAL_END;
-		inst->flags |= DRAW_TRANSPARENT | USE_SPECULAR_LIGHT;
+		if (prizeModel == STATIC_TOKEN)
+		{
+			inst->flags |= DRAW_TRANSPARENT;
+		}
 		prize->targetScreenPos.x = PODIUM_PRIZE_HUD_CENTER_X;
 		prize->targetScreenPos.y = PODIUM_PRIZE_HUD_CENTER_Y;
 		break;
