@@ -10,6 +10,7 @@ static void AdventureRules_PlaceDoors(struct AdventureRules *rules);
 void AdventureRules_Clear(struct AdventureRules *rules)
 {
 	memset(rules, 0, sizeof(*rules));
+	memset(rules->cupTracks, -1, sizeof(rules->cupTracks));
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
 		rules->bosses[hub] = (struct AdventureBoss){.character = (uint8_t)hub, .weapons = (uint8_t)hub};
@@ -231,6 +232,10 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 	{
 		struct AdventureEvent *gemCup = AdventureRules_Add(rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, cup);
 		AdventureRules_SetSingle(gemCup, AdventureRules_GemKind(cup));
+		for (int race = 0; race < ADV_RULES_CUP_RACE_COUNT; race++)
+		{
+			rules->cupTracks[cup][race] = (int16_t)source->cupTrackIDs[cup * ADV_RULES_CUP_RACE_COUNT + race];
+		}
 	}
 	// Oxide's first race sits at Gem Stone Valley; the final challenge follows it.
 	AdventureRules_SetSingle(AdventureRules_Add(rules, ADV_EVENT_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL), ADV_REWARD_KIND_FINALE);

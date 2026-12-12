@@ -1,7 +1,7 @@
 #ifndef ADVENTURE_RETAIL_FIXTURE_H
 #define ADVENTURE_RETAIL_FIXTURE_H
 
-// Retail tables as the game holds them: advHubTrackIDs, ctrTokenGroupID and
+// Retail tables as the game holds them: advHubTrackIDs, advCupTrackIDs, ctrTokenGroupID and
 // numTrophiesToOpen per level, and keysNeededByHub.
 
 #include <common.h>
@@ -29,6 +29,10 @@ static void RetailFixture_Init(struct RetailFixture *f)
 	    {CORTEX_CASTLE, 1, 12}, {N_GIN_LABS, 2, 12}, {POLAR_PASS, 1, 10}, {OXIDE_STATION, 3, 15}, {COCO_PARK, 1, 4},
 	    {TINY_ARENA, 3, 11}, {SLIDE_COLISEUM, 0, 10}, {TURBO_TRACK, 0, 15}, {NITRO_COURT, 4, 4}, {RAMPAGE_RUINS, 4, 2},
 	    {SKULL_ROCK, 4, 1}, {ROCKY_ROAD, 4, 3}};
+	static const int cupTracks[ADV_REWARD_GEM_COUNT * ADV_RULES_CUP_RACE_COUNT] = {
+	    CRASH_COVE, MYSTERY_CAVES, BLIZZARD_BLUFF, PAPU_PYRAMID, ROO_TUBES, COCO_PARK, POLAR_PASS, CORTEX_CASTLE,
+	    TIGER_TEMPLE, SEWER_SPEEDWAY, DRAGON_MINES, N_GIN_LABS, DINGO_CANYON, TINY_ARENA, HOT_AIR_SKYWAY, OXIDE_STATION,
+	    ROO_TUBES, PAPU_PYRAMID, DRAGON_MINES, HOT_AIR_SKYWAY};
 	static const int16_t keysNeeded[LOAD_ADV_HUB_COUNT] = {2, 1, 2, 3, 4};
 
 	for (int i = 0; i < ADV_REWARD_RACE_TRACK_COUNT; i++)
@@ -60,6 +64,7 @@ static void RetailFixture_Init(struct RetailFixture *f)
 	                    [ADV_HUB_CITADEL_CITY] = NITRO_COURT},
 	    .bossLevels = {AH_BOSS_RACE_LEVELS},
 	    .relicOnlyLevels = {SLIDE_COLISEUM, TURBO_TRACK},
+	    .cupTrackIDs = cupTracks,
 	};
 }
 

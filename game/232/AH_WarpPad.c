@@ -211,20 +211,7 @@ static void AH_WarpPad_StartCup(s16 cupID)
 	cupGT->cup.cupID = cupID;
 	memset(cupGT->cup.points, 0, sizeof(cupGT->cup.points));
 
-	u32 trackOffset;
-	s32 cupOffset;
-	register const u8 *cupTracks CTR_PSX_REGISTER("$4");
-	trackOffset = GAME_TRACKER->cup.trackIndex;
-	cupTracks = (const u8 *)AH_WARP_CUP_TRACKS;
-
-	cupOffset = cupID;
-	// NOTE(aalhendi): Each track occupies a word slot; this
-	// path consumes its signed low halfword.
-	trackOffset *= 4;
-	cupOffset *= 16;
-	trackOffset += cupOffset;
-	trackOffset = (u32)trackOffset + (u32)cupTracks;
-	AH_WarpPad_RequestRace((s16)CTR_ReadU16AlignedLE((const void *)trackOffset));
+	AH_WarpPad_RequestRace((s16)AdventureSession_CupTrack(cupID, cupGT->cup.trackIndex));
 }
 
 static void AH_WarpPad_EnterRelicOnly(struct WarpPad *warppadObj, struct Driver *driver)

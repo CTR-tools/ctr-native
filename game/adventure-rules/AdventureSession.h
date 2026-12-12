@@ -33,6 +33,9 @@ int AdventureSession_PadEvent(int kind, int pad);
 // their own number.
 int AdventureSession_RaceDestination(int pad);
 
+// The track of a gem cup's race, both counted from 0.
+int AdventureSession_CupTrack(int cup, int race);
+
 // The player goes through a pad: returns the track to load and remembers the pad.
 int AdventureSession_EnterPad(int pad);
 

@@ -85,6 +85,7 @@ int main(void)
 		data.metaDataLEV[level].numTrophiesToOpen = retail.trophiesToOpen[level];
 	}
 	memcpy(data.advHubTrackIDs, retail.hubTracks, sizeof(retail.hubTracks));
+	memcpy(data.advCupTrackIDs, retail.source.cupTrackIDs, sizeof(data.advCupTrackIDs));
 	memcpy(D232.keysNeededByHub, retail.keysNeeded, sizeof(retail.keysNeeded));
 
 	CTR_TEST_SECTION("Session follows the slot's reward bits");
@@ -119,6 +120,18 @@ int main(void)
 	CTR_TEST_CHECK_EQ(AdventureSession_RaceDestination(SKULL_ROCK), SKULL_ROCK, "a pad without a race event plays the track of its number");
 	RetailFixture_Portal(&retail, &s_retailRules, CRASH_COVE)->level = ROO_TUBES;
 	CTR_TEST_CHECK_EQ(AdventureSession_RaceDestination(CRASH_COVE), ROO_TUBES, "a reassigned destination is read from the portal");
+	CTR_TEST_SECTION("Gem cup tracks");
+	bool sameCups = true;
+	for (int race = 0; race < ADV_REWARD_GEM_COUNT * ADV_RULES_CUP_RACE_COUNT; race++)
+	{
+		sameCups &= AdventureSession_CupTrack(race / ADV_RULES_CUP_RACE_COUNT, race % ADV_RULES_CUP_RACE_COUNT) == data.advCupTrackIDs[race];
+	}
+	CTR_TEST_CHECK(sameCups, "the original cups race on the game's own tracks");
+	struct AdventureRules otherCups = s_retailRules;
+	otherCups.cupTracks[ADV_REWARD_GEM_COUNT - 1][2] = TURBO_TRACK;
+	AdventureSession_BeginCustom(&otherCups);
+	CTR_TEST_CHECK_EQ(AdventureSession_CupTrack(ADV_REWARD_GEM_COUNT - 1, 2), TURBO_TRACK, "a custom adventure races its own");
+	s_custom.active = false;
 	CTR_TEST_SECTION("Relic grades");
 	int gradeMismatches = 0;
 	for (int combo = 0; combo < 8; combo++)

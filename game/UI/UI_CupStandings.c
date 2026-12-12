@@ -613,7 +613,7 @@ void UI_CupStandings_InputAndDraw(void)
 				}
 				else if ((gGT->gameMode2 & CUP_ANY_KIND) == 0)
 				{
-					nextLevelID = data.advCupTrackIDs[(UI_CUP_STANDINGS_TRACKS_PER_CUP * cupID) + cupTrack];
+					nextLevelID = AdventureSession_CupTrack(cupID, cupTrack);
 				}
 
 				// If Arcade or VS cup

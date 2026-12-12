@@ -14,6 +14,7 @@ void AdventureRandomizer_Destinations(struct AdventureRules *rules, uint32_t see
 struct AdventureRandomizerOptions
 {
 	bool destinations;
+	bool cupTracks;
 	bool rewards;
 	bool keys;
 	bool bossCharacters;
@@ -25,6 +26,10 @@ struct AdventureRandomizerOptions
 // Deals the original bosses and their weapons out among the garages, each on its own, and gives
 // each garage a different track of those the portals race on.
 void AdventureRandomizer_Bosses(struct AdventureRules *rules, const struct AdventureRandomizerOptions *options, uint32_t seed);
+
+// Gives every gem cup four different tracks of those the portals race on, using all of them
+// before any comes back in another cup.
+void AdventureRandomizer_CupTracks(struct AdventureRules *rules, uint32_t seed);
 
 // Deals the rewards of the positions that hold one out among all the positions, the keys
 // staying where they are unless the options move them. Positions can end up with nothing.

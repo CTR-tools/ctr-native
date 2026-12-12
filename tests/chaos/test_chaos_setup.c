@@ -1186,9 +1186,15 @@ static void TestRandomizeScreen(void)
 	menu->rowSelected = ADV_RANDOMIZE_APPLY;
 	RandomizeFrame(BTN_CROSS);
 	CTR_TEST_CHECK_EQ(s_randomizes, 4, "bosses can be randomized on their own");
+	s_randomizeOptions = (struct AdventureRandomizerOptions){0};
+	menu->rowSelected = ADV_RANDOMIZE_CUP_TRACKS;
+	RandomizeFrame(BTN_RIGHT);
+	menu->rowSelected = ADV_RANDOMIZE_APPLY;
+	RandomizeFrame(BTN_CROSS);
+	CTR_TEST_CHECK(s_randomizeOptions.cupTracks && s_randomizes == 5, "so can the tracks of the gem cups");
 	menu->rowSelected = ADV_RANDOMIZE_POOL;
 	RandomizeFrame(BTN_CROSS);
-	CTR_TEST_CHECK_EQ(s_randomizes, 4, "rows still to be built do nothing");
+	CTR_TEST_CHECK_EQ(s_randomizes, 5, "rows still to be built do nothing");
 	s_randomizeOptions = (struct AdventureRandomizerOptions){.destinations = true};
 	sdata->ptrDesiredMenu = NULL;
 	RandomizeFrame(BTN_TRIANGLE);

@@ -282,6 +282,50 @@ static void TestBosses(const struct AdventureRules *original)
 	CTR_TEST_CHECK(charactersMoved > 1000 && weaponsMoved > 1000 && apart > 1000, "bosses and weapons move, apart from each other");
 }
 
+static void TestCupTracks(const struct AdventureRules *original)
+{
+	CTR_TEST_SECTION("Gem cup tracks");
+	s_retail = *original;
+	const struct AdventureRandomizerOptions cupsOnly = {.cupTracks = true};
+	int failed = 0, leaked = 0, unsuited = 0, repeatedInCup = 0, unused = 0;
+	for (uint32_t seed = 0; seed < 1000; seed++)
+	{
+		const struct AdventureRandomizerOptions options = {.cupTracks = true, .destinations = seed % 2 != 0};
+		failed += !AdventureRandomizer_Apply(&options, seed);
+		int raced[GEM_STONE_VALLEY] = {0};
+		for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
+		{
+			bool inCup[GEM_STONE_VALLEY] = {0};
+			for (int race = 0; race < ADV_RULES_CUP_RACE_COUNT; race++)
+			{
+				const int level = s_active.cupTracks[cup][race];
+				if (!AdventureRules_Hosts(ADV_EVENT_TROPHY_RACE, level))
+				{
+					unsuited++;
+					continue;
+				}
+				repeatedInCup += inCup[level];
+				inCup[level] = true;
+				raced[level]++;
+			}
+		}
+		for (int level = 0; level < NITRO_COURT; level++)
+		{
+			unused += raced[level] == 0;
+		}
+		AdventureRandomizer_Apply(&cupsOnly, seed);
+		memcpy(s_active.cupTracks, original->cupTracks, sizeof(s_active.cupTracks));
+		leaked += memcmp(&s_active, original, sizeof(s_active)) != 0;
+	}
+	CTR_TEST_CHECK_EQ(failed, 0, "cups with other tracks are completable");
+	CTR_TEST_CHECK_EQ(unsuited, 0, "cups race on race tracks");
+	CTR_TEST_CHECK_EQ(repeatedInCup, 0, "a cup never has the same track twice");
+	CTR_TEST_CHECK_EQ(unused, 0, "every race track is used before any repeats");
+	CTR_TEST_CHECK_EQ(leaked, 0, "only the cups' tracks change");
+	AdventureRandomizer_Apply(&destinationsOnly, 3);
+	CTR_TEST_CHECK(memcmp(s_active.cupTracks, original->cupTracks, sizeof(s_active.cupTracks)) == 0, "and they stay unless asked to change");
+}
+
 int main(void)
 {
 	struct RetailFixture retail;
@@ -468,6 +512,7 @@ int main(void)
 	CTR_TEST_CHECK_EQ(freeOpenings, 0, "lowered thresholds leave every door and boss asking for something");
 
 	TestBosses(&original);
+	TestCupTracks(&original);
 	TestRequirements(&original);
 	CTR_TEST_SECTION("Active adventure");
 	s_retail = original;

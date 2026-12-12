@@ -24,6 +24,7 @@ enum
 	ADV_RULES_MAX_EVENTS = ADV_REWARD_RELIC_TRACK_COUNT * ADV_RULES_RACE_PORTAL_EVENTS + ADV_REWARD_HUB_COUNT +
 	                       ADV_REWARD_HUB_COUNT + ADV_REWARD_GEM_COUNT + 2,
 	ADV_RULES_CUP_TOKENS_NEEDED = 4,
+	ADV_RULES_CUP_RACE_COUNT = 4,
 	// The hub doors are the retail door reward bits, in bit order.
 	ADV_RULES_DOOR_COUNT = ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY - ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY + 1,
 	// A hub's only door, which needs no instance ID to tell it from another.
@@ -200,11 +201,14 @@ struct AdventureRules
 	struct AdventurePortal portals[LOAD_ADV_HUB_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
 	struct AdventureDoor doors[ADV_RULES_DOOR_COUNT];
 	struct AdventureBoss bosses[LOAD_ADV_HUB_COUNT];
+	// The tracks of each gem cup in racing order; -1 while it has none.
+	int16_t cupTracks[ADV_REWARD_GEM_COUNT][ADV_RULES_CUP_RACE_COUNT];
 };
 
 // Inputs retail owns outside this module: the four hubs' race tracks in hub and portal
 // order, the per-level token color group and trophies needed to open (ADV_RULES_RETAIL_LEVEL_COUNT entries), the keys
-// each retail hub ID asks for, each hub's arena and boss track, and the two relic-only levels.
+// each retail hub ID asks for, each hub's arena and boss track, the two relic-only levels, and
+// the gem cups' tracks in cup and racing order.
 struct AdventureRetailSource
 {
 	const int16_t *hubTrackIDs;
@@ -215,6 +219,7 @@ struct AdventureRetailSource
 	int16_t arenaLevels[LOAD_ADV_HUB_COUNT];
 	int16_t bossLevels[LOAD_ADV_HUB_COUNT];
 	int16_t relicOnlyLevels[ADV_REWARD_RELIC_TRACK_COUNT - ADV_REWARD_RACE_TRACK_COUNT];
+	const int *cupTrackIDs;
 };
 
 void AdventureRules_InitRetail(struct AdventureRules *rules, const struct AdventureRetailSource *source);

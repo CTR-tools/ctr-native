@@ -59,6 +59,15 @@ int main(void)
 	               "a garage keeps its boss, weapons and track");
 	CTR_TEST_CHECK(strstr(s_text, "track = \"retail:coco-park\"\nboss = \"nitros-oxide\"\nweapons = \"papu-papu\"") != NULL, "named in its portal");
 
+	edited = original;
+	edited.cupTracks[ADV_REWARD_GEM_COUNT - 1][0] = SLIDE_COLISEUM;
+	edited.portals[ADV_HUB_GEM_STONE_VALLEY][0].access[ADV_ACTIVATION_MAIN] = (struct AdventureRequirement){0};
+	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
+	               "a cup keeps its tracks, even one that asks for nothing");
+	CTR_TEST_CHECK(strstr(s_text, "tracks = [\"retail:slide-coliseum\", \"retail:papu-pyramid\", \"retail:dragon-mines\", \"retail:hot-air-skyway\"]") != NULL,
+	               "listed in its portal in racing order");
+
 	CTR_TEST_SECTION("Readable names");
 	NativeAdventureRulesToml_Encode(&original, NULL, s_text, sizeof(s_text));
 	CTR_TEST_CHECK(strstr(s_text, "[[portal]]\nhub = 2\nid = 1\ntrack = \"retail:crash-cove\"") != NULL && strstr(s_text, "id = 5\ntrack = \"retail:skull-rock\"") != NULL,
@@ -75,6 +84,7 @@ int main(void)
 	CTR_TEST_CHECK(NativeTrackRegistry_Add(tracks, &metadata, &customID), "a custom track is installed");
 	edited = original;
 	RetailFixture_Portal(&retail, &edited, TIGER_TEMPLE)->level = (int16_t)customID;
+	edited.cupTracks[0][1] = (int16_t)customID;
 	needed = NativeAdventureRulesToml_Encode(&edited, tracks, s_text, sizeof(s_text));
 	CTR_TEST_CHECK(needed > 0 && NativeAdventureRulesToml_Decode(s_text, needed, tracks, &decoded, &error) &&
 	               memcmp(&edited, &decoded, sizeof(edited)) == 0,
@@ -152,6 +162,16 @@ int main(void)
 	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n" GARAGE "boss = \"crash\"\n" BOSS, &decoded, &error), "only the original bosses wait in garages");
 	CTR_TEST_CHECK(!Decode(HEADER "boss = \"pinstripe\"\n" TROPHY, &decoded, &error), "a race portal has no boss");
 	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n" BOSS, &decoded, &error), "a boss needs a track");
+
+	CTR_TEST_SECTION("Gem cups");
+#define CUP_PORTAL "schemaVersion = 2\n[[portal]]\nhub = 1\nid = 1\n"
+#define CUP_EVENT "[[event]]\nkind = \"gem-cup\"\nhub = 1\nportal = 1\nrewards = [\"red-gem\"]\n"
+#define THREE_TRACKS "\"retail:roo-tubes\", \"retail:roo-tubes\", \"retail:turbo-track\""
+	CTR_TEST_CHECK(Decode(CUP_PORTAL "tracks = [" THREE_TRACKS ", \"retail:coco-park\"]\n" CUP_EVENT, &decoded, &error) &&
+	               decoded.cupTracks[0][1] == ROO_TUBES && decoded.cupTracks[0][3] == COCO_PARK, "a cup races the four tracks it lists, even one twice");
+	CTR_TEST_CHECK(!Decode(CUP_PORTAL CUP_EVENT, &decoded, &error), "a cup needs its tracks");
+	CTR_TEST_CHECK(!Decode(CUP_PORTAL "tracks = [" THREE_TRACKS "]\n" CUP_EVENT, &decoded, &error), "all four of them");
+	CTR_TEST_CHECK(!Decode(CUP_PORTAL "tracks = [" THREE_TRACKS ", \"retail:skull-rock\"]\n" CUP_EVENT, &decoded, &error), "none of them an arena");
 
 	CTR_TEST_SECTION("Digest");
 	CTR_TEST_CHECK(NativeAdventureRulesToml_Digest("a", 1) != NativeAdventureRulesToml_Digest("b", 1), "a changed byte changes the digest");

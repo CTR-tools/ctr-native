@@ -48,6 +48,7 @@ static bool *AdventureRandomize_Toggle(enum AdventureRandomizeRow row)
 {
 	bool *toggles[ADV_RANDOMIZE_ROW_COUNT] = {
 		[ADV_RANDOMIZE_DESTINATIONS] = &s_randomizeOptions.destinations,
+		[ADV_RANDOMIZE_CUP_TRACKS] = &s_randomizeOptions.cupTracks,
 		[ADV_RANDOMIZE_REWARDS] = &s_randomizeOptions.rewards,
 		[ADV_RANDOMIZE_KEYS] = &s_randomizeOptions.keys,
 		[ADV_RANDOMIZE_BOSS_CHARACTERS] = &s_randomizeOptions.bossCharacters,

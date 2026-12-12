@@ -38,6 +38,7 @@ const struct AdventureRules *AdventureSession_RetailRules(void)
 		                    [ADV_HUB_CITADEL_CITY] = NITRO_COURT},
 		    .bossLevels = {AH_BOSS_RACE_LEVELS},
 		    .relicOnlyLevels = {SLIDE_COLISEUM, TURBO_TRACK},
+		    .cupTrackIDs = data.advCupTrackIDs,
 		};
 		AdventureRules_InitRetail(&s_retailRules, &source);
 		AdventureRules_InitPads(s_pads, &source);
@@ -188,6 +189,11 @@ int AdventureSession_RaceDestination(int pad)
 {
 	const struct AdventurePortal *portal = AdventureSession_PortalOfPad(pad);
 	return portal && portal->level >= 0 ? portal->level : pad;
+}
+
+int AdventureSession_CupTrack(int cup, int race)
+{
+	return AdventureSession_Rules()->cupTracks[cup][race];
 }
 
 int AdventureSession_ChallengeReward(int pad)

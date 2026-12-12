@@ -13,11 +13,59 @@ enum
 	ADV_RANDOMIZER_SEED_SALT = 0x493583fe,
 };
 
+// Tracks to draw from, each once.
+struct AdventureRandomizerPool
+{
+	int count;
+	int16_t levels[ADV_RANDOMIZER_MAX_PORTALS];
+};
+
 struct AdventureRandomizerSlot
 {
 	int event;
 	int position;
 };
+
+static int AdventureRandomizer_Draw(struct RngDeadCoedState *rng, int count)
+{
+	return (int)(((uint64_t)(uint32_t)RngDeadCoed(rng) * (uint32_t)count) >> 32);
+}
+
+static bool AdventureRandomizer_PlaysTrack(const struct AdventureRules *rules, int hub, int portal)
+{
+	return portal != ADV_RULES_OXIDE_PORTAL && rules->portals[hub][portal].level >= 0;
+}
+
+// The tracks an adventure can use: those of the portals, garages aside. Bosses and cups take
+// only the ones that are raced on.
+static struct AdventureRandomizerPool AdventureRandomizer_Pool(const struct AdventureRules *rules, bool racesOnly)
+{
+	struct AdventureRandomizerPool pool = {0};
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		for (int i = 0; i < ADV_RULES_PORTAL_LOOKUP_COUNT; i++)
+		{
+			const int16_t level = rules->portals[hub][i].level;
+			if (AdventureRandomizer_PlaysTrack(rules, hub, i) && (!racesOnly || AdventureRules_Hosts(ADV_EVENT_TROPHY_RACE, level)))
+			{
+				pool.levels[pool.count++] = level;
+			}
+		}
+	}
+	return pool;
+}
+
+static int16_t AdventureRandomizer_Take(struct AdventureRandomizerPool *pool, int index)
+{
+	const int16_t level = pool->levels[index];
+	pool->levels[index] = pool->levels[--pool->count];
+	return level;
+}
+
+static int16_t AdventureRandomizer_DrawTrack(struct RngDeadCoedState *rng, struct AdventureRandomizerPool *pool)
+{
+	return AdventureRandomizer_Take(pool, AdventureRandomizer_Draw(rng, pool->count));
+}
 
 // A track that does not host an event turns a race into the crystal challenge it hosts, or
 // the challenge into a race, and otherwise takes the event away. A relic-only portal has no
@@ -63,25 +111,16 @@ static void AdventureRandomizer_Adapt(struct AdventureRules *rules)
 void AdventureRandomizer_Destinations(struct AdventureRules *rules, uint32_t seed)
 {
 	struct RngDeadCoedState rng = {.state0 = seed, .state1 = ADV_RANDOMIZER_SEED_SALT};
-	int16_t *levels[ADV_RANDOMIZER_MAX_PORTALS];
-	int count = 0;
+	struct AdventureRandomizerPool pool = AdventureRandomizer_Pool(rules, false);
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
 		for (int i = 0; i < ADV_RULES_PORTAL_LOOKUP_COUNT; i++)
 		{
-			struct AdventurePortal *portal = &rules->portals[hub][i];
-			if (i != ADV_RULES_OXIDE_PORTAL && portal->level >= 0)
+			if (AdventureRandomizer_PlaysTrack(rules, hub, i))
 			{
-				levels[count++] = &portal->level;
+				rules->portals[hub][i].level = AdventureRandomizer_DrawTrack(&rng, &pool);
 			}
 		}
-	}
-	for (int i = count - 1; i > 0; i--)
-	{
-		int j = (int)((uint32_t)RngDeadCoed(&rng) % (uint32_t)(i + 1));
-		int16_t level = *levels[i];
-		*levels[i] = *levels[j];
-		*levels[j] = level;
 	}
 	AdventureRandomizer_Adapt(rules);
 }
@@ -91,7 +130,7 @@ static void AdventureRandomizer_ShuffleBosses(struct RngDeadCoedState *rng, uint
 {
 	for (int i = 0; i < LOAD_ADV_HUB_COUNT; i++)
 	{
-		const int drawn = (int)((uint32_t)RngDeadCoed(rng) % (uint32_t)(i + 1));
+		const int drawn = AdventureRandomizer_Draw(rng, i + 1);
 		bosses[i] = bosses[drawn];
 		bosses[drawn] = (uint8_t)i;
 	}
@@ -99,24 +138,10 @@ static void AdventureRandomizer_ShuffleBosses(struct RngDeadCoedState *rng, uint
 
 static void AdventureRandomizer_BossTracks(struct RngDeadCoedState *rng, struct AdventureRules *rules)
 {
-	int16_t tracks[ADV_RANDOMIZER_MAX_PORTALS];
-	int count = 0;
+	struct AdventureRandomizerPool pool = AdventureRandomizer_Pool(rules, true);
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
-		for (int i = 0; i < ADV_RULES_PORTAL_LOOKUP_COUNT; i++)
-		{
-			const int16_t level = rules->portals[hub][i].level;
-			if (i != ADV_RULES_OXIDE_PORTAL && AdventureRules_Hosts(ADV_EVENT_BOSS, level))
-			{
-				tracks[count++] = level;
-			}
-		}
-	}
-	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT && count > 0; hub++)
-	{
-		const int drawn = (int)((uint32_t)RngDeadCoed(rng) % (uint32_t)count);
-		rules->portals[hub][ADV_RULES_OXIDE_PORTAL].level = tracks[drawn];
-		tracks[drawn] = tracks[--count];
+		rules->portals[hub][ADV_RULES_OXIDE_PORTAL].level = AdventureRandomizer_DrawTrack(rng, &pool);
 	}
 }
 
@@ -136,6 +161,42 @@ void AdventureRandomizer_Bosses(struct AdventureRules *rules, const struct Adven
 	if (options->bossTracks)
 	{
 		AdventureRandomizer_BossTracks(&rng, rules);
+	}
+}
+
+// Every race track again, but the ones this cup has already drawn.
+static struct AdventureRandomizerPool AdventureRandomizer_RefillForCup(const struct AdventureRules *rules, const int16_t *drawn, int drawnCount)
+{
+	struct AdventureRandomizerPool pool = AdventureRandomizer_Pool(rules, true);
+	for (int i = pool.count - 1; i >= 0; i--)
+	{
+		for (int race = 0; race < drawnCount; race++)
+		{
+			if (pool.levels[i] == drawn[race])
+			{
+				AdventureRandomizer_Take(&pool, i);
+				break;
+			}
+		}
+	}
+	return pool;
+}
+
+void AdventureRandomizer_CupTracks(struct AdventureRules *rules, uint32_t seed)
+{
+	struct RngDeadCoedState rng = {.state0 = seed, .state1 = ADV_RANDOMIZER_SEED_SALT};
+	struct AdventureRandomizerPool pool = AdventureRandomizer_Pool(rules, true);
+	for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
+	{
+		int16_t *tracks = rules->cupTracks[cup];
+		for (int race = 0; race < ADV_RULES_CUP_RACE_COUNT; race++)
+		{
+			if (pool.count == 0)
+			{
+				pool = AdventureRandomizer_RefillForCup(rules, tracks, race);
+			}
+			tracks[race] = AdventureRandomizer_DrawTrack(&rng, &pool);
+		}
 	}
 }
 
@@ -214,11 +275,6 @@ void AdventureRandomizer_Rewards(struct AdventureRules *rules, const struct Adve
 	struct AdventureRandomizerSlot group[ADV_RANDOMIZER_MAX_SLOTS];
 	const int count = AdventureRandomizer_Group(&rng, rules, options, group);
 	AdventureRandomizer_ShuffleRewards(&rng, rules, group, count);
-}
-
-static int AdventureRandomizer_Draw(struct RngDeadCoedState *rng, int count)
-{
-	return (int)(((uint64_t)(uint32_t)RngDeadCoed(rng) * (uint32_t)count) >> 32);
 }
 
 static bool AdventureRandomizer_HoldsAny(const struct AdventureRewardTotals *totals)
@@ -523,6 +579,10 @@ bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options,
 	if (options->destinations)
 	{
 		AdventureRandomizer_Destinations(&rules, seed);
+	}
+	if (options->cupTracks)
+	{
+		AdventureRandomizer_CupTracks(&rules, seed);
 	}
 	AdventureRandomizer_Bosses(&rules, options, seed);
 	AdventureRandomizer_Rewards(&rules, options, seed);
