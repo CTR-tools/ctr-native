@@ -37,6 +37,32 @@ enum AHDoorConstants
 	AH_DOOR_CAMERA_PITCH_OFFSET = 0x800,
 };
 
+// The front of a gate looks a quarter turn from the line its two halves stand on.
+static s32 AH_Door_Facing(const struct Instance *doorInst)
+{
+	return doorInst->instDef->rot.y + FP_ONE / 4;
+}
+
+// The middle of the gate, between its halves.
+static Vec3 AH_Door_Threshold(const struct Instance *doorInst)
+{
+	return (Vec3){
+		.x = doorInst->matrix.t[0] + (MATH_Cos((int)doorInst->instDef->rot.y) * (AH_DOOR_PAIR_OFFSET / 2) >> 0xc),
+		.y = doorInst->matrix.t[1],
+		.z = doorInst->matrix.t[2] + (MATH_Sin((int)doorInst->instDef->rot.y) * (AH_DOOR_PAIR_OFFSET / 2) >> 0xc),
+	};
+}
+
+static void AH_Door_ShowRequirements(struct WoodDoor *door, struct Thread *t, const struct Instance *doorInst, b32 doorIsOpen)
+{
+	struct AdventureUnlockProgress requirements[ADV_RULES_MAX_CLAUSES];
+	const int doorIndex = AdventureSession_FindDoor(GAME_TRACKER->levelID, door->doorID);
+	const int count = doorIsOpen ? 0 : AdventureSession_ShownDoorRequirements(doorIndex, requirements);
+	const Vec3 threshold = AH_Door_Threshold(doorInst);
+	const Vec3 anchor = AH_Requirements_BeforeOpening(&threshold, AH_Door_Facing(doorInst));
+	AH_Requirements_Show(&door->requirements, t, &anchor, AH_REQUIREMENT_OPENING_COLUMNS, requirements, count);
+}
+
 void AH_Door_ThDestroy(struct Thread *t)
 {
 	int i;
@@ -53,6 +79,7 @@ void AH_Door_ThDestroy(struct Thread *t)
 		INSTANCE_Death(woodDoor->keyInst[i]);
 		woodDoor->keyInst[i] = NULL;
 	}
+	AH_Requirements_Destroy(&woodDoor->requirements);
 	return;
 }
 
@@ -78,6 +105,9 @@ void AH_Door_ThTick(struct Thread *t)
 	struct Driver *driver = initialTracker->drivers[0];
 	struct WoodDoor *door = t->object;
 	const int doorIndex = AdventureSession_FindDoor(GAME_TRACKER->levelID, door->doorID);
+	const Vec3 threshold = AH_Door_Threshold(doorInst);
+	AH_Requirements_TickOpening(&door->requirements, doorInst, &threshold, AH_Door_Facing(doorInst));
+
 	// Each route has its own reward bit, including the two beach doors.
 	doorIsOpen = false;
 
@@ -174,7 +204,8 @@ void AH_Door_ThTick(struct Thread *t)
 		driver->funcPtrs[DRIVER_FUNC_INIT] = VehPhysProc_FreezeEndEvent_Init;
 
 		door->camFlags |= WdCam_CutscenePlaying;
-		numKeys = requiredCount;
+		// A custom door can ask for more than the keys it can show, or for nothing.
+		numKeys = requiredCount < AH_WOOD_DOOR_KEY_COUNT ? requiredCount : AH_WOOD_DOOR_KEY_COUNT;
 		if (door->frameCount_doorOpenAnim < AH_DOOR_KEY_SPIN_FRAMES)
 		{
 			if (driver->speedApprox < 0x80)
@@ -184,7 +215,7 @@ void AH_Door_ThTick(struct Thread *t)
 				desiredPos.y = AH_DOOR_KEY_LIGHT_Y;
 				desiredPos.z = AH_DOOR_KEY_LIGHT_Z;
 				// Publish each key immediately; subsequent state comes from the current tracker.
-				if (door->keyInst[0] == NULL)
+				if (door->frameCount_doorOpenAnim == 0)
 				{
 					{
 						for (i = 0; i < numKeys; i++)
@@ -397,7 +428,7 @@ void AH_Door_LInB(struct Instance *inst)
 	if (t != NULL)
 		return;
 
-	t = inst->thread = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct WoodDoor), NONE, SMALL, STATIC), AH_Door_ThTick, AH_DOOR_NAME, 0);
+	t = inst->thread = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct WoodDoor), NONE, MEDIUM, STATIC), AH_Door_ThTick, AH_DOOR_NAME, 0);
 	if (t == NULL)
 		return;
 
@@ -468,6 +499,7 @@ void AH_Door_LInB(struct Instance *inst)
     {
         doorIsOpen = true;
     }
+	AH_Door_ShowRequirements(door, t, inst, doorIsOpen);
 	if ((s16)doorIsOpen)
 	{
 		door->doorRot.y = AH_DOOR_OPEN_ROTATION;

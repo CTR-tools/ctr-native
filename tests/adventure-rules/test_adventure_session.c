@@ -437,7 +437,14 @@ int main(void)
 	CTR_TEST_CHECK(asked[0].counter == ADV_COUNTER_TOKEN_COLOR && asked[0].color == 3 && asked[0].needed == 2 && asked[0].owned == 0,
 	               "a token requirement carries its color");
 	CTR_TEST_CHECK(asked[1].counter == ADV_COUNTER_KEYS && asked[1].needed == 1, "the next one follows in order");
+	CTR_TEST_CHECK(AdventureSession_ShownBossRequirements(N_SANITY_BEACH, asked) == 1 && asked[0].counter == ADV_COUNTER_HUB_TROPHIES,
+	               "a boss garage lists what it asks for");
+	CTR_TEST_CHECK(AdventureSession_ShownDoorRequirements(ADV_DOOR_BEACH_TO_GLACIER_PARK, asked) == 1 && asked[0].counter == ADV_COUNTER_KEYS &&
+	               asked[0].needed == ADV_RULES_BEACH_GLACIER_DOOR_KEYS, "and so does a door");
+	CTR_TEST_CHECK_EQ(AdventureSession_ShownDoorRequirements(-1, asked), 0, "a missing door asks for nothing");
 	AdventureSession_EndCustom();
+	CTR_TEST_CHECK(AdventureSession_ShownBossRequirements(N_SANITY_BEACH, asked) == 0 &&
+	               AdventureSession_ShownDoorRequirements(ADV_DOOR_BEACH_TO_GLACIER_PARK, asked) == 0, "the retail adventure shows nothing over them");
 	CTR_TEST_CHECK_EQ(AdventureSession_PadRequirements(TIGER_TEMPLE, asked), 1, "a retail pad asks for one thing");
 
 	CTR_TEST_SECTION("Oxide and the finale");

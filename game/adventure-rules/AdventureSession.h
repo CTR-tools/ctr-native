@@ -75,6 +75,11 @@ bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *re
 // Returns how many.
 int AdventureSession_PadRequirements(int pad, struct AdventureUnlockProgress results[ADV_RULES_MAX_CLAUSES]);
 
+// The same for the boss garage of a hub level and for a door, by index. The retail adventure
+// shows nothing there, so it has none to return.
+int AdventureSession_ShownBossRequirements(int hubLevel, struct AdventureUnlockProgress results[ADV_RULES_MAX_CLAUSES]);
+int AdventureSession_ShownDoorRequirements(int door, struct AdventureUnlockProgress results[ADV_RULES_MAX_CLAUSES]);
+
 // Doors, by index from AdventureSession_FindDoor, given the hub level a door stands in and its instance ID. `OpenDoor` records that the player has
 // seen the door open; a door's requirement is read through its unlock progress.
 int AdventureSession_FindDoor(int hubLevel, int id);

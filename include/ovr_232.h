@@ -72,6 +72,38 @@ typedef s32 BossGarageDoorDirection;
 
 CTR_STATIC_ASSERT(sizeof(BossGarageDoorDirection) == 0x4);
 
+enum AHRequirementPart
+{
+	AH_REQUIREMENT_ITEM,
+	AH_REQUIREMENT_X,
+	AH_REQUIREMENT_ONES,
+	AH_REQUIREMENT_TENS,
+	AH_REQUIREMENT_PART_COUNT,
+	// As many as a requirement has clauses.
+	AH_REQUIREMENT_MAX_COUNT = 4,
+};
+
+// What a locked warp pad, door or boss garage shows as asked for; none once it is open.
+struct AHRequirements
+{
+	struct Instance *parts[AH_REQUIREMENT_MAX_COUNT][AH_REQUIREMENT_PART_COUNT];
+
+	// 0x40
+	SVec3 spin;
+	s16 _pad_spin;
+
+	// 0x48
+	u8 rewardKinds[AH_REQUIREMENT_MAX_COUNT];
+	u8 amounts[AH_REQUIREMENT_MAX_COUNT];
+
+	// 0x50
+	s32 count;
+
+	// 0x54 bytes large
+};
+
+CTR_STATIC_ASSERT(sizeof(struct AHRequirements) == 0x54);
+
 struct BossGarageDoor
 {
 	BossGarageDoorDirection direction;
@@ -84,10 +116,13 @@ struct BossGarageDoor
 	SVec3 rot;
 	s16 _pad_rot;
 
-	// 0x14 bytes large
+	// 0x14
+	struct AHRequirements requirements;
+
+	// 0x68 bytes large
 };
 
-CTR_STATIC_ASSERT(sizeof(struct BossGarageDoor) == 0x14);
+CTR_STATIC_ASSERT(sizeof(struct BossGarageDoor) == 0x68);
 enum WoodDoorCamFlags
 {
 	WdCam_None = 0,
@@ -143,27 +178,19 @@ struct WoodDoor
 	AdventureHubDoorID doorID;
 	s16 padding_0x36;
 
-	// 0x38 bytes large
+	// 0x38
+	struct AHRequirements requirements;
+
+	// 0x8c bytes large
 };
 
-CTR_STATIC_ASSERT(sizeof(struct WoodDoor) == 0x38);
+CTR_STATIC_ASSERT(sizeof(struct WoodDoor) == 0x8c);
 
 enum WarpPadInstanceSet
 {
-	// instances that appear
-	// when warppad is closed, one row per requirement
-	WPIS_CLOSED_ITEM = 0,
-	WPIS_CLOSED_X,
-	WPIS_CLOSED_1S,
-	WPIS_CLOSED_10S,
-	WPIS_CLOSED_ROW_SIZE,
-
-	// As many rows as a requirement has clauses.
-	WPIS_REQUIREMENT_COUNT = 4,
-
 	// istances that appear
 	// when warppad is open
-	WPIS_OPEN_BEAM = WPIS_CLOSED_ROW_SIZE * WPIS_REQUIREMENT_COUNT,
+	WPIS_OPEN_BEAM,
 	WPIS_OPEN_RING1,
 	WPIS_OPEN_RING2,
 	WPIS_OPEN_PRIZE1,
@@ -344,70 +371,64 @@ CTR_STATIC_ASSERT(offsetof(struct AHPauseInstance, lightDir) == 0xc);
 struct WarpPad
 {
 	// 0x0
+	struct AHRequirements requirements;
+
+	// 0x54
 	// NOTE(aalhendi): These views share the instance slots, the retail ten plus the
-	// extra requirements and prizes. Creation walks each visual group; animation and destruction use
+	// extra prizes. Creation walks each visual group; animation and destruction use
 	// the complete array.
 	union
 	{
 		struct Instance *inst[WPIS_NUM_INSTANCES];
 		struct
 		{
-			struct Instance *closed[WPIS_REQUIREMENT_COUNT][WPIS_CLOSED_ROW_SIZE];
 			struct Instance *beam;
 			struct Instance *rings[2];
 			struct Instance *prizes[WPIS_PRIZE_COUNT];
 		} visuals;
 	} slots;
 
-	// 0x60
+	// 0x74
 	SVec3 spinRot_Prize;
 	s16 _pad_spinRot_Prize;
 
-	// 0x68
+	// 0x7c
 	SVec3Slot spinRot_Wisp[2];
 
-	// 0x78
+	// 0x8c
 	SVec3 spinRot_Beam;
 	s16 _pad_spinRot_Beam;
 
-	// 0x80
+	// 0x94
 	SVec3 spinRot_Rewards;
 	s16 _pad_spinRot_Rewards;
 
-	// 0x88
+	// 0x9c
 	SVec3 lightDirGem;
 	s16 _pad_lightDirGem;
 
-	// 0x90
+	// 0xa4
 	SVec3 lightDirRelic;
 	s16 _pad_lightDirRelic;
 
-	// 0x98
+	// 0xac
 	SVec3 lightDirToken;
 	s16 _pad_lightDirToken;
 
-	// 0xa0
-	// How much each requirement row asks for.
-	s16 requirementAmounts[WPIS_REQUIREMENT_COUNT];
-
-	// 0xa8
-	// Rows shown, none once the pad is open.
-	s16 requirementCount;
-
-	// 0xaa
+	// 0xb4
 	s16 levelID;
 
-	// 0xac
+	// 0xb6
 	// Bobbing phase of the prizes, which each start a third of a turn after the last.
 	u16 bobPhase;
 
-	// 0xae
+	// 0xb8
 	s16 boolEnteredWarppad;
 
-	// 0xb0
+	// 0xba
 	s16 framesWarping;
 
-	// 0xb4 -- size, which the pool record caps at 0xb8
+	// 0xbc -- size, which the pool record caps at 0xc8
 };
 
 enum AHSaveObjFlags

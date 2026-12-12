@@ -19,7 +19,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            12u
+#define NATIVE_CHECKPOINT_VERSION            13u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  20u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
 #define NATIVE_CHECKPOINT_LNG_STRING_CAP     4096u
@@ -982,6 +982,18 @@ internal void NativeCheckpoint_RelocateBurstSlots(const struct NativeCheckpointH
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &slots[2]);
 }
 
+internal void NativeCheckpoint_RelocateRequirements(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader,
+                                                   struct AHRequirements *requirements)
+{
+	for (u32 i = 0; i < len(requirements->parts); i++)
+	{
+		for (u32 part = 0; part < len(requirements->parts[i]); part++)
+		{
+			NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &requirements->parts[i][part]);
+		}
+	}
+}
+
 internal void NativeCheckpoint_RelocateBossGarageDoor(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader,
                                                       struct BossGarageDoor *door)
 {
@@ -989,7 +1001,13 @@ internal void NativeCheckpoint_RelocateBossGarageDoor(const struct NativeCheckpo
 	    NATIVE_CHECKPOINT_FIELD_PTR(struct BossGarageDoor, garageTopInst),
 	};
 
+	if (door == NULL)
+	{
+		return;
+	}
+
 	NativeCheckpoint_RelocateFields(oldHeader, liveHeader, door, fields, len(fields));
+	NativeCheckpoint_RelocateRequirements(oldHeader, liveHeader, &door->requirements);
 }
 
 internal void NativeCheckpoint_RelocateWoodDoor(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader,
@@ -1005,6 +1023,7 @@ internal void NativeCheckpoint_RelocateWoodDoor(const struct NativeCheckpointHea
 	{
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &door->keyInst[i]);
 	}
+	NativeCheckpoint_RelocateRequirements(oldHeader, liveHeader, &door->requirements);
 }
 
 internal void NativeCheckpoint_RelocateWarpPad(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader,
@@ -1019,6 +1038,7 @@ internal void NativeCheckpoint_RelocateWarpPad(const struct NativeCheckpointHead
 	{
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &warpPad->slots.inst[i]);
 	}
+	NativeCheckpoint_RelocateRequirements(oldHeader, liveHeader, &warpPad->requirements);
 }
 
 internal void NativeCheckpoint_RelocateSaveObj(const struct NativeCheckpointHeader *oldHeader, const struct NativeCheckpointHeader *liveHeader,

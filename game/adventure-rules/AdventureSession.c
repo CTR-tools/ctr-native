@@ -243,9 +243,8 @@ int AdventureSession_PadActivation(int pad)
 	return portal ? AdventureProgress_PortalUnlockEvent(AdventureSession_Progress(), portal) : -1;
 }
 
-static const struct AdventureRequirement *AdventureSession_PadGate(int pad)
+static const struct AdventureRequirement *AdventureSession_EventGate(int event)
 {
-	int event = AdventureSession_PadActivation(pad);
 	if (event < 0)
 	{
 		return NULL;
@@ -256,12 +255,11 @@ static const struct AdventureRequirement *AdventureSession_PadGate(int pad)
 
 bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *result)
 {
-	return AdventureSession_DescribeUnlock(AdventureSession_PadGate(pad), result);
+	return AdventureSession_DescribeUnlock(AdventureSession_EventGate(AdventureSession_PadActivation(pad)), result);
 }
 
-int AdventureSession_PadRequirements(int pad, struct AdventureUnlockProgress results[ADV_RULES_MAX_CLAUSES])
+static int AdventureSession_DescribeGate(const struct AdventureRequirement *gate, struct AdventureUnlockProgress results[ADV_RULES_MAX_CLAUSES])
 {
-	const struct AdventureRequirement *gate = AdventureSession_PadGate(pad);
 	int count = 0;
 	for (int i = 0; gate != NULL && i < gate->clauseCount; i++)
 	{
@@ -271,6 +269,22 @@ int AdventureSession_PadRequirements(int pad, struct AdventureUnlockProgress res
 		}
 	}
 	return count;
+}
+
+int AdventureSession_PadRequirements(int pad, struct AdventureUnlockProgress results[ADV_RULES_MAX_CLAUSES])
+{
+	return AdventureSession_DescribeGate(AdventureSession_EventGate(AdventureSession_PadActivation(pad)), results);
+}
+
+int AdventureSession_ShownBossRequirements(int hubLevel, struct AdventureUnlockProgress results[ADV_RULES_MAX_CLAUSES])
+{
+	return s_custom.active ? AdventureSession_DescribeGate(AdventureSession_EventGate(AdventureSession_BossEvent(hubLevel)), results) : 0;
+}
+
+int AdventureSession_ShownDoorRequirements(int door, struct AdventureUnlockProgress results[ADV_RULES_MAX_CLAUSES])
+{
+	const bool shown = s_custom.active && door >= 0 && door < ADV_RULES_DOOR_COUNT;
+	return shown ? AdventureSession_DescribeGate(&s_custom.rules.doors[door].requirement, results) : 0;
 }
 
 int AdventureSession_FindDoor(int hubLevel, int id)

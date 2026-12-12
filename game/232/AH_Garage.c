@@ -21,6 +21,27 @@ enum AHGarageConstants
 	AH_GARAGE_TOP_DEPTH_BIAS = 0xfe,
 };
 
+// The front of a garage looks along (sin, cos) of its rotation.
+static s32 AH_Garage_Facing(const struct Instance *garageInst)
+{
+	return FP_ONE / 4 - garageInst->instDef->rot.y;
+}
+
+static Vec3 AH_Garage_Threshold(const struct Instance *garageInst)
+{
+	const SVec3 *pos = &garageInst->instDef->pos;
+	return (Vec3){.x = pos->x, .y = pos->y, .z = pos->z};
+}
+
+static void AH_Garage_ShowRequirements(struct BossGarageDoor *garage, struct Thread *t, const struct Instance *garageInst)
+{
+	struct AdventureUnlockProgress requirements[ADV_RULES_MAX_CLAUSES];
+	const int count = g_config.unlockAllPortals ? 0 : AdventureSession_ShownBossRequirements(GAME_TRACKER->levelID, requirements);
+	const Vec3 threshold = AH_Garage_Threshold(garageInst);
+	const Vec3 anchor = AH_Requirements_BeforeOpening(&threshold, AH_Garage_Facing(garageInst));
+	AH_Requirements_Show(&garage->requirements, t, &anchor, AH_REQUIREMENT_OPENING_COLUMNS, requirements, count);
+}
+
 void AH_Garage_ThDestroy(struct Thread *t)
 {
 	struct BossGarageDoor *garage = t->object;
@@ -30,6 +51,7 @@ void AH_Garage_ThDestroy(struct Thread *t)
 		INSTANCE_Death(garage->garageTopInst);
 		garage->garageTopInst = NULL;
 	}
+	AH_Requirements_Destroy(&garage->requirements);
 
 	return;
 }
@@ -107,6 +129,9 @@ void AH_Garage_ThTick(struct Thread *t)
 	inst = t->inst;
 	drv_inst = gGT->drivers[0]->instSelf;
 	view = &gGT->pushBuffer[0];
+
+	const Vec3 threshold = AH_Garage_Threshold(inst);
+	AH_Requirements_TickOpening(&garage->requirements, inst, &threshold, AH_Garage_Facing(inst));
 
 	// Animate the moving door.
 	if (garage->direction != BOSS_GARAGE_DOOR_STOPPED)
@@ -351,7 +376,7 @@ void AH_Garage_LInB(struct Instance *inst)
 		return;
 	}
 
-	t = inst->thread = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct BossGarageDoor), NONE, SMALL, STATIC),
+	t = inst->thread = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct BossGarageDoor), NONE, MEDIUM, STATIC),
 
 	                                        AH_Garage_ThTick, // behavior
 	                                        AH_GARAGE_NAME,   // debug name
@@ -369,6 +394,7 @@ void AH_Garage_LInB(struct Instance *inst)
 	garage = t->object;
 	garage->direction = BOSS_GARAGE_DOOR_STOPPED;
 	garage->cooldown = 0;
+	AH_Garage_ShowRequirements(garage, t, inst);
 
 	// if this is not oxide's door
 	if (inst->model->id != STATIC_OXIDEGARAGE)
