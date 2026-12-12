@@ -18,6 +18,9 @@ static struct AdventureRetailPad s_pads[ADV_RULES_PAD_COUNT];
 // The reward the last grant handed over.
 static uint8_t s_prize;
 static int s_podiumKind;
+// Whether the last grant, and the prize on the podium, came from beating a boss.
+static bool s_prizeFromBoss;
+static bool s_podiumFromBoss;
 
 const struct AdventureRules *AdventureSession_RetailRules(void)
 {
@@ -80,6 +83,8 @@ static struct
 	struct AdventureProgress progress;
 	bool padEntered;
 	int enteredPad;
+	// Hubs whose boss the race just run has made available.
+	bool openedBoss[LOAD_ADV_HUB_COUNT];
 } s_custom;
 
 void *AdventureSession_State(void)
@@ -206,6 +211,7 @@ int AdventureSession_EnterPad(int pad)
 	{
 		s_custom.padEntered = true;
 		s_custom.enteredPad = pad;
+		memset(s_custom.openedBoss, 0, sizeof(s_custom.openedBoss));
 	}
 	return AdventureSession_RaceDestination(pad);
 }
@@ -383,6 +389,49 @@ bool AdventureSession_RelicBroughtFinale(void)
 	return false;
 }
 
+// Whether a hub's boss can be raced and is still to beat.
+static bool AdventureSession_BossOpen(int hub)
+{
+	const int boss = AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL);
+	return boss >= 0 && AdventureSession_Met(boss) && !AdventureSession_Won(boss);
+}
+
+static bool AdventureSession_GrantCustom(int event, int position)
+{
+	bool wasOpen[LOAD_ADV_HUB_COUNT];
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		wasOpen[hub] = AdventureSession_BossOpen(hub);
+	}
+	if (!AdventureProgress_Grant(&s_custom.progress, &s_custom.rules, event, position))
+	{
+		return false;
+	}
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		if (!wasOpen[hub] && AdventureSession_BossOpen(hub))
+		{
+			s_custom.openedBoss[hub] = true;
+		}
+	}
+	return true;
+}
+
+bool AdventureSession_PodiumOpensBoss(int hubLevel)
+{
+	// Only retail trophies count towards a retail boss, so any podium that finds it open
+	// has just opened it.
+	const int hub = AdventureRules_HubOfLevel(hubLevel);
+	return AdventureSession_BossOpen(hub) && (!s_custom.active || s_custom.openedBoss[hub]);
+}
+
+int AdventureSession_ShowBossPrize(int hubLevel)
+{
+	// A retail boss only opens with a trophy, which has a podium of its own.
+	const bool opened = s_custom.active && AdventureSession_PodiumOpensBoss(hubLevel);
+	return opened ? AdventureSession_ShowPrize() : NOFUNC;
+}
+
 bool AdventureSession_Grant(int event, int position)
 {
 	const struct AdventureRules *rules = AdventureSession_Rules();
@@ -391,9 +440,10 @@ bool AdventureSession_Grant(int event, int position)
 		return false;
 	}
 	s_prize = rules->events[event].positions[position];
+	s_prizeFromBoss = rules->events[event].kind == ADV_EVENT_BOSS;
 	if (s_custom.active)
 	{
-		return AdventureProgress_Grant(&s_custom.progress, rules, event, position);
+		return AdventureSession_GrantCustom(event, position);
 	}
 	AdventureRetailBits_Grant(GAME_ADV_PROGRESS.rewards, &rules->events[event], position);
 	return true;
@@ -402,6 +452,7 @@ bool AdventureSession_Grant(int event, int position)
 int AdventureSession_ShowPrize(void)
 {
 	s_podiumKind = s_prize;
+	s_podiumFromBoss = s_prizeFromBoss;
 	return AdventureSession_PrizeModel(s_prize);
 }
 
@@ -426,6 +477,11 @@ int AdventureSession_PrizeModel(int rewardKind)
 		}
 		return AdventureRules_TokenColor(rewardKind) >= 0 ? STATIC_TOKEN : NOFUNC;
 	}
+}
+
+bool AdventureSession_PodiumBeatBoss(void)
+{
+	return s_podiumFromBoss;
 }
 
 int AdventureSession_PodiumReward(void)

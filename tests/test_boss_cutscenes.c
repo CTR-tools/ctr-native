@@ -47,6 +47,14 @@ bool AdventureSession_RelicBroughtFinale(void)
 	return AdventureSession_FinaleOffered();
 }
 
+// Whether the podium under test rewards a first boss win.
+static bool s_beatBoss;
+
+bool AdventureSession_PodiumBeatBoss(void)
+{
+	return s_beatBoss;
+}
+
 // A fresh adventure has not beaten Oxide twice.
 bool AdventureSession_FinaleWon(void)
 {
@@ -154,6 +162,7 @@ static void Reset(int mode, int index, CutscenePhase phase)
 	CS_PHASE = phase;
 	s_tracker.gameMode2 = VEH_FREEZE_PODIUM;
 	s_tracker.podiumRewardID = STATIC_KEY;
+	s_beatBoss = true;
 	s_stops = s_resumes = s_loads = s_prompts = 0;
 	s_levelRequests = 0;
 }
@@ -237,10 +246,35 @@ static void TestAllAutomaticSkips(void)
 	CTR_TEST_CHECK((s_pads.gamepad[0].buttonsTapped & BTN_START) == 0, "a chained scene skip also consumes the pause input");
 }
 
+static void TestBossDefeatFollowsTheBoss(void)
+{
+	CTR_TEST_SECTION("the boss defeat scene follows the boss, not the key");
+	struct Driver driver = {0};
+	struct Instance inst = {0};
+	struct Level level = {0};
+	struct SpawnPosRot podium = {0};
+	struct SpawnType2 spawns[2] = {0};
+	spawns[1].coords.posRot = &podium;
+	level.ptrSpawnType2_PosRot = spawns;
+	driver.instSelf = &inst;
+
+	// The player stands on the podium, so only the reward can send them to a boss scene.
+	Reset(BOSS_CUTSCENES_UNSKIPPABLE, ROO_START, CS_WAIT_INPUT);
+	s_tracker.drivers[0] = &driver;
+	s_tracker.level1 = &level;
+	CTR_TEST_CHECK(CS_Camera_BoolGotoBoss(), "a first boss win plays its scene");
+	s_tracker.podiumRewardID = STATIC_TROPHY;
+	CTR_TEST_CHECK(CS_Camera_BoolGotoBoss(), "whatever the boss gave");
+	s_tracker.podiumRewardID = STATIC_KEY;
+	s_beatBoss = false;
+	CTR_TEST_CHECK(!CS_Camera_BoolGotoBoss(), "a key won elsewhere plays none");
+}
+
 int main(void)
 {
 	TestModesAndPrompt();
 	TestAllAutomaticSkips();
 	TestPodiumExitRequestsLoadOnce();
+	TestBossDefeatFollowsTheBoss();
 	return CtrTest_Summary();
 }

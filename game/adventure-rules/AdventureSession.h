@@ -116,6 +116,13 @@ bool AdventureSession_GrantPad(int kind, int pad, int position);
 // a position that gives nothing, and keeps the reward for the podium and the HUD to read.
 int AdventureSession_ShowPrize(void);
 int AdventureSession_PodiumReward(void);
+// Whether the podium rewards a first win against a boss.
+bool AdventureSession_PodiumBeatBoss(void);
+// Whether the boss of a hub has become available with the reward now being shown there.
+bool AdventureSession_PodiumOpensBoss(int hubLevel);
+// For a race that has no podium: puts the last reward on one when it opened the boss of the hub
+// returned to, so that the hub introduces the boss. NOFUNC otherwise.
+int AdventureSession_ShowBossPrize(int hubLevel);
 // Color group of the token or gem on the podium, -1 for another reward.
 int AdventureSession_PodiumColor(void);
 

@@ -17,6 +17,13 @@ enum CutsceneCameraConstants
 	CS_PODIUM_CONTINUE_TEXT_Y = 0xbe,
 };
 
+// A first win against a boss plays its defeat scene, whatever the boss gave. A key won
+// anywhere else plays none.
+static b32 CS_Camera_ShowsBossDefeat(void)
+{
+	return GAME_TRACKER->podiumRewardID != NOFUNC && AdventureSession_PodiumBeatBoss();
+}
+
 b32 CS_Camera_BoolGotoBoss(void)
 {
 	struct Instance *inst;
@@ -33,13 +40,12 @@ b32 CS_Camera_BoolGotoBoss(void)
 		}
 	}
 
-	gGT = GAME_TRACKER;
-	// If just unlocked Key
-	if (gGT->podiumRewardID == STATIC_KEY)
+	if (CS_Camera_ShowsBossDefeat())
 	{
 		return 1;
 	}
 
+	gGT = GAME_TRACKER;
 	inst = gGT->drivers[0]->instSelf;
 	podiumPos = &gGT->level1->ptrSpawnType2_PosRot[1].coords.posRot->pos;
 
@@ -109,10 +115,12 @@ void CS_Camera_ThTick_Boss(struct Thread *t)
 	else
 	{
 		struct GameTracker *gt = GAME_TRACKER;
-		// Each hub has an arrival scene and a key-award scene.
+		// Each hub has an arrival scene and a boss-defeat scene.
 		i = (gt->levelID - GEM_STONE_VALLEY) * 2;
-		if (gt->podiumRewardID == STATIC_KEY)
+		if (CS_Camera_ShowsBossDefeat())
+		{
 			i++;
+		}
 		bcd = &D233.bossCS[i];
 	}
 	if (g_config.bossCutscenes == BOSS_CUTSCENES_SKIP)

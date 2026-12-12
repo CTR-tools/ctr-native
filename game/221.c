@@ -166,6 +166,10 @@ static void CC_EndEvent_GrantToken(int arenaEvent, s32 residueBit)
 	if (arenaEvent >= 0)
 	{
 		AdventureSession_Grant(arenaEvent, 0);
+		if (GAME_TRACKER->podiumRewardID == NOFUNC)
+		{
+			GAME_TRACKER->podiumRewardID = AdventureSession_ShowBossPrize(GAME_TRACKER->prevLEV);
+		}
 	}
 	else
 	{

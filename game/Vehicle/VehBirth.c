@@ -56,7 +56,7 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 
 	if ((spawnFlag & VEH_BIRTH_SPAWN_USE_LEVEL_POSITION) != 0)
 	{
-		if ((GAME_TRACKER->podiumRewardID == STATIC_KEY) && (GAME_TRACKER->currAdvProfile.numKeys == 1))
+		if ((GAME_TRACKER->podiumRewardID == STATIC_KEY) && (GAME_TRACKER->currAdvProfile.numKeys == 1) && !AdventureSession_IsCustom())
 		{
 			register int numInstances CTR_PSX_REGISTER("$3");
 			register int instIndex CTR_PSX_REGISTER("$6");
@@ -113,11 +113,11 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 			}
 		VehBirth_DoorFound:;
 		}
-		else if (GAME_TRACKER->podiumRewardID == STATIC_TROPHY)
+		else if (GAME_TRACKER->podiumRewardID == STATIC_TROPHY || (AdventureSession_IsCustom() && GAME_TRACKER->podiumRewardID != NOFUNC))
 		{
-			// A trophy that opens the boss garage puts the player outside it, until the boss is beaten.
-			int boss = AdventureSession_BossEvent(GAME_TRACKER->levelID);
-			spawnOutsideBoss = AdventureSession_Met(boss) && !AdventureSession_Won(boss);
+			// The reward that opens the boss garage puts the player outside it. A custom adventure
+			// can open it with another reward than a trophy.
+			spawnOutsideBoss = AdventureSession_PodiumOpensBoss(GAME_TRACKER->levelID);
 		}
 
 		if ((GAME_TRACKER->gameMode2 & SPAWN_AT_BOSS) != 0)

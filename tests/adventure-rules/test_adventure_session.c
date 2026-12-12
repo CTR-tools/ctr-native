@@ -207,6 +207,10 @@ int main(void)
 	CTR_TEST_CHECK_EQ(AdventureSession_ShowPrize(), STATIC_RELIC, "a gold relic shows the relic");
 	AdventureSession_Grant(AdventureSession_BossEventByID(1), 0);
 	CTR_TEST_CHECK_EQ(AdventureSession_ShowPrize(), STATIC_KEY, "a boss shows its key");
+	CTR_TEST_CHECK(AdventureSession_PodiumBeatBoss(), "and its podium follows a boss win");
+	AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE, ADV_RELIC_PLATINUM);
+	AdventureSession_ShowPrize();
+	CTR_TEST_CHECK(!AdventureSession_PodiumBeatBoss(), "a later race podium does not");
 
 	CTR_TEST_SECTION("Custom adventure");
 	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
@@ -224,6 +228,20 @@ int main(void)
 	CTR_TEST_CHECK(AdventureSession_Grant(trophy, 0) && AdventureSession_Won(trophy), "a custom grant is recorded");
 	CTR_TEST_CHECK(!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_TROPHY + TIGER_TEMPLE), "it does not touch the retail bits");
 	CTR_TEST_CHECK(!AdventureSession_Grant(trophy, 0), "a custom reward is granted once");
+	const int ruinsBoss = AdventureRules_FindEvent(&custom, ADV_EVENT_BOSS, ADV_HUB_THE_LOST_RUINS, ADV_RULES_OXIDE_PORTAL);
+	const struct AdventureRequirement retailBoss = custom.eventRequirement[ruinsBoss];
+	custom.eventRequirement[ruinsBoss].clauseCount = 0;
+	AdventureRules_AddClause(&custom.eventRequirement[ruinsBoss], ADV_COUNTER_HUB_TROPHIES, ADV_HUB_THE_LOST_RUINS, 1);
+	AdventureSession_BeginCustom(&custom);
+	AdventureSession_EnterPad(TIGER_TEMPLE);
+	CTR_TEST_CHECK(!AdventureSession_PodiumOpensBoss(THE_LOST_RUINS), "a closed boss has no introduction");
+	AdventureSession_Grant(trophy, 0);
+	CTR_TEST_CHECK(AdventureSession_PodiumOpensBoss(THE_LOST_RUINS), "the reward that opens a boss introduces it");
+	CTR_TEST_CHECK_EQ(AdventureSession_ShowBossPrize(THE_LOST_RUINS), STATIC_TROPHY, "with a podium where the race has none");
+	CTR_TEST_CHECK_EQ(AdventureSession_ShowBossPrize(GLACIER_PARK), NOFUNC, "only in the hub of that boss");
+	AdventureSession_EnterPad(TIGER_TEMPLE);
+	CTR_TEST_CHECK(!AdventureSession_PodiumOpensBoss(THE_LOST_RUINS), "later races do not introduce it again");
+	custom.eventRequirement[ruinsBoss] = retailBoss;
 	custom.events[trophy].positions[0] = ADV_REWARD_KIND_NONE;
 	AdventureSession_BeginCustom(&custom);
 	AdventureSession_Grant(trophy, 0);

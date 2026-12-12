@@ -650,8 +650,8 @@ race_won:
 				}
 			}
 
-			// Pinstripe's key podium is in Gem Stone Valley.
-			if ((GAME_TRACKER->levelID == HOT_AIR_SKYWAY) && (GAME_TRACKER->podiumRewardID == STATIC_KEY))
+			// Pinstripe's podium is in Gem Stone Valley.
+			if ((GAME_TRACKER->levelID == HOT_AIR_SKYWAY) && (GAME_TRACKER->podiumRewardID != NOFUNC) && AdventureSession_PodiumBeatBoss())
 			{
 				MainRaceTrack_RequestLoad(GEM_STONE_VALLEY);
 				return;
@@ -671,6 +671,10 @@ race_won:
 	if (MainGameEnd_AllCTRLettersCollected(GAME_TRACKER))
 	{
 		AdventureSession_GrantPad(ADV_EVENT_CTR_CHALLENGE, AdventureSession_PadOfLevel(GAME_TRACKER->levelID), 0);
+	}
+	if (GAME_TRACKER->podiumRewardID == NOFUNC)
+	{
+		GAME_TRACKER->podiumRewardID = AdventureSession_ShowBossPrize(GAME_TRACKER->prevLEV);
 	}
 
 	{
