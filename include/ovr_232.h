@@ -250,8 +250,9 @@ enum AHPauseIconIndex
 enum AHPauseConstants
 {
 	AH_PAUSE_MENU_PAGE_COUNT = 7,
-	// A race portal row of three icons for each of the four portals and the arena, and the boss.
-	AH_PAUSE_MEMBER_COUNT = 16,
+	AH_PAUSE_RETAIL_MEMBER_COUNT = 0xe,
+	// Five rewards in each of the five rows of a custom hub page, and the boss.
+	AH_PAUSE_MEMBER_COUNT = 26,
 	AH_PAUSE_ICON_COUNT = 15,
 	AH_PAUSE_GEM_ICON_COUNT = 5,
 	AH_PAUSE_TOKEN_ICON_COUNT = 5,
@@ -280,10 +281,10 @@ struct PauseObject
 	// 0x0
 	struct AHPauseMember members[AH_PAUSE_MEMBER_COUNT];
 
-	// 0x100
+	// 0x1a0
 	struct Thread *t;
 
-	// 0x104 -- size
+	// 0x1a4 -- size
 };
 
 CTR_STATIC_ASSERT(sizeof(struct AHPauseMember) == 0x10);
@@ -291,9 +292,9 @@ CTR_STATIC_ASSERT(offsetof(struct AHPauseMember, iconIndex) == 0x0);
 CTR_STATIC_ASSERT(offsetof(struct AHPauseMember, unlockFlags) == 0x2);
 CTR_STATIC_ASSERT(offsetof(struct AHPauseMember, rot) == 0x4);
 CTR_STATIC_ASSERT(offsetof(struct AHPauseMember, inst) == 0xc);
-CTR_STATIC_ASSERT(sizeof(struct PauseObject) == 0x104);
+CTR_STATIC_ASSERT(sizeof(struct PauseObject) == 0x1a4);
 CTR_STATIC_ASSERT(offsetof(struct PauseObject, members) == 0x0);
-CTR_STATIC_ASSERT(offsetof(struct PauseObject, t) == 0x100);
+CTR_STATIC_ASSERT(offsetof(struct PauseObject, t) == 0x1a0);
 
 struct AHPausePage
 {

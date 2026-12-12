@@ -133,7 +133,11 @@ void AH_Pause_Destroy(void)
 	i = 0;
 	do
 	{
-		INSTANCE_Death(((struct AHPauseMember *)memberAddress)->inst);
+		struct Instance *icon = ((struct AHPauseMember *)memberAddress)->inst;
+		if (icon != NULL)
+		{
+			INSTANCE_Death(icon);
+		}
 		memberAddress -= sizeof(struct AHPauseMember);
 		i++;
 	} while (i < AH_PAUSE_MEMBER_COUNT);
@@ -178,20 +182,20 @@ static s16 AH_Pause_RewardIcon(int rewardKind)
 	return AH_PAUSE_ICON_NONE;
 }
 
-// Shows the reward at a position of an event, unlocked once the event is won; the next member when it shows one.
+// Shows the reward at a position of an event, unlocked once that position is collected; the next member when it shows one.
 static struct AHPauseMember *AH_Pause_PlaceIcon(struct AHPauseMember *member, int event, int position, s32 x, s32 y)
 {
-	if (event < 0)
+	if (event < 0 || member->inst == NULL)
 	{
 		return member;
 	}
 	const struct AdventureEvent *rewards = &AdventureSession_Rules()->events[event];
-	member->iconIndex = AH_Pause_RewardIcon(rewards->positions[position < rewards->positionCount ? position : 0]);
+	member->iconIndex = AH_Pause_RewardIcon(rewards->positions[position]);
 	if (member->iconIndex == AH_PAUSE_ICON_NONE)
 	{
 		return member;
 	}
-	if (AdventureSession_Won(event))
+	if (AdventureProgress_IsGranted(AdventureSession_Progress(), event, position))
 	{
 		member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 	}
@@ -201,15 +205,31 @@ static struct AHPauseMember *AH_Pause_PlaceIcon(struct AHPauseMember *member, in
 	return member + 1;
 }
 
-// A portal's row: the track it plays and the reward of each event it hosts. A relic race shows the best relic owned.
+// A portal's row: the track it plays and the rewards of the events it hosts. A retail row has one column per event, its
+// relic race showing the best relic owned; a custom one lines up every reward.
 static struct AHPauseMember *AH_Pause_DrawRow(struct AHPauseMember *member, int pad, s32 baseX, s32 iconX, s32 textX, s32 rowY, int textColor)
 {
+	const b32 custom = AdventureSession_IsCustom();
+	int filled = 0;
+
 	for (size_t i = 0; i < sizeof(s_pauseRowEvents) / sizeof(s_pauseRowEvents[0]); i++)
 	{
 		const int kind = s_pauseRowEvents[i].kind;
-		const int best = kind == ADV_EVENT_RELIC_RACE ? AdventureSession_RelicBest(pad) : 0;
-		member = AH_Pause_PlaceIcon(member, AdventureSession_PadEvent(kind, pad), best > 0 ? best : 0,
-		                            baseX + iconX + Widescreen_ScaleWidth(s_pauseRowEvents[i].slot * AH_PAUSE_ROW_ICON_STEP_X), rowY + AH_PAUSE_ROW_ICON_Y);
+		const int event = AdventureSession_PadEvent(kind, pad);
+		if (event < 0)
+		{
+			continue;
+		}
+		const int best = !custom && kind == ADV_EVENT_RELIC_RACE ? AdventureSession_RelicBest(pad) : 0;
+		const int first = best > 0 ? best : 0;
+		for (int shown = 0; shown < AdventureSession_ShownPositions(event); shown++)
+		{
+			const int column = custom ? filled : s_pauseRowEvents[i].slot;
+			struct AHPauseMember *next = AH_Pause_PlaceIcon(member, event, first + shown,
+			                                                baseX + iconX + Widescreen_ScaleWidth(column * AH_PAUSE_ROW_ICON_STEP_X), rowY + AH_PAUSE_ROW_ICON_Y);
+			filled += next != member;
+			member = next;
+		}
 	}
 	DecalFont_DrawLine(AH_WarpPad_LevelTitle(AdventureSession_RaceDestination(pad)), baseX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, textColor);
 	return member;
@@ -384,6 +404,10 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 	{
 		s16 index = member->iconIndex;
 		struct Instance *inst = member->inst;
+		if (inst == NULL)
+		{
+			continue;
+		}
 		if (index >= 0)
 		{
 			struct AHPauseInstance *info = &AH_PAUSE_ICONS[index];
@@ -467,12 +491,19 @@ void AH_Pause_Update(void)
 		{
 			s16 i;
 			struct AHPauseMember *member = ptrPauseObject->members;
+			// The retail pool only has room for the retail rows.
+			const int memberCount = AdventureSession_IsCustom() ? AH_PAUSE_MEMBER_COUNT : AH_PAUSE_RETAIL_MEMBER_COUNT;
 			for (i = 0; i < AH_PAUSE_MEMBER_COUNT; i++, member++)
 			{
 				struct InstDrawPerPlayer *idpp;
-				struct Instance *inst = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_GEM], AH_PAUSE_INSTANCE_NAME, t);
+				struct Instance *inst = i < memberCount ? INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_GEM], AH_PAUSE_INSTANCE_NAME, t) : NULL;
 
 				member->inst = inst;
+				member->iconIndex = AH_PAUSE_ICON_NONE;
+				if (inst == NULL)
+				{
+					continue;
+				}
 
 				inst->flags |= (USE_SPECULAR_LIGHT | SCREENSPACE_INSTANCE | HIDE_MODEL);
 
@@ -489,7 +520,6 @@ void AH_Pause_Update(void)
 				}
 
 				member->rot.x = member->rot.y = member->rot.z = 0;
-				member->iconIndex = AH_PAUSE_ICON_NONE;
 
 				CTR_MatrixSetRotIdentity(&inst->matrix);
 				inst->matrix.t[2] = AH_PAUSE_INSTANCE_DEPTH;
