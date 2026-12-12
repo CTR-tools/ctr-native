@@ -144,6 +144,19 @@ int main(void)
 	                   arena.eventRequirement[gained].clauses[1].counter == ADV_COUNTER_KEYS,
 	               "and follow the trophy race the way the campaign has them");
 
+	int emptied = 0;
+	for (uint32_t seed = 1; seed <= 200; seed++)
+	{
+		struct AdventureRules rules = original;
+		AdventureRandomizer_Destinations(&rules, seed);
+		for (int portal = ADV_RULES_RELIC_ONLY_SLIDE; portal <= ADV_RULES_RELIC_ONLY_TURBO; portal++)
+		{
+			emptied += AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_GEM_STONE_VALLEY, portal) < 0 &&
+			           AdventureRules_FindEvent(&rules, ADV_EVENT_CRYSTAL_ARENA, ADV_HUB_GEM_STONE_VALLEY, portal) < 0;
+		}
+	}
+	CTR_TEST_CHECK_EQ(emptied, 0, "a relic-only portal always has something to play");
+
 	CTR_TEST_SECTION("Lowering thresholds");
 	int completable = 0;
 	int withDrops = 0;

@@ -67,7 +67,8 @@ static bool AdventureRandomizer_Hosts(int kind, int level)
 }
 
 // A track that does not host an event turns a race into the crystal challenge it hosts, or
-// the challenge into a race, and otherwise takes the event away.
+// the challenge into a race, and otherwise takes the event away. A relic-only portal has no
+// trophy race to turn, so its relic race is the one that becomes the challenge.
 static void AdventureRandomizer_Withdraw(struct AdventureRules *rules)
 {
 	for (int event = rules->eventCount - 1; event >= 0; event--)
@@ -78,7 +79,8 @@ static void AdventureRandomizer_Withdraw(struct AdventureRules *rules)
 			continue;
 		}
 		const int kind = entry->kind == ADV_EVENT_CRYSTAL_ARENA ? ADV_EVENT_TROPHY_RACE : ADV_EVENT_CRYSTAL_ARENA;
-		if ((entry->kind == ADV_EVENT_TROPHY_RACE || entry->kind == ADV_EVENT_CRYSTAL_ARENA) && AdventureRandomizer_Hosts(kind, entry->level))
+		const bool relicOnly = entry->kind == ADV_EVENT_RELIC_RACE && entry->hub == ADV_HUB_GEM_STONE_VALLEY;
+		if ((entry->kind == ADV_EVENT_TROPHY_RACE || entry->kind == ADV_EVENT_CRYSTAL_ARENA || relicOnly) && AdventureRandomizer_Hosts(kind, entry->level))
 		{
 			AdventureRules_ChangeKind(rules, event, kind);
 		}
