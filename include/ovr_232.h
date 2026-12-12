@@ -81,6 +81,7 @@ enum AHRequirementPart
 	AH_REQUIREMENT_PART_COUNT,
 	// As many as a requirement has clauses.
 	AH_REQUIREMENT_MAX_COUNT = 4,
+	AH_REQUIREMENT_LEAF_COUNT = 2,
 };
 
 // What a locked warp pad, door or boss garage shows as asked for; none once it is open.
@@ -90,7 +91,8 @@ struct AHRequirements
 
 	// 0x40
 	SVec3 spin;
-	s16 _pad_spin;
+	// The usual depth bias of the two instances that close the opening behind.
+	s8 leafBiases[AH_REQUIREMENT_LEAF_COUNT];
 
 	// 0x48
 	u8 rewardKinds[AH_REQUIREMENT_MAX_COUNT];

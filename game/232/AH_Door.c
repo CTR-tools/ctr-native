@@ -53,7 +53,7 @@ static Vec3 AH_Door_Threshold(const struct Instance *doorInst)
 	};
 }
 
-static void AH_Door_ShowRequirements(struct WoodDoor *door, struct Thread *t, const struct Instance *doorInst, b32 doorIsOpen)
+static void AH_Door_ShowRequirements(struct WoodDoor *door, struct Thread *t, struct Instance *doorInst, b32 doorIsOpen)
 {
 	struct AdventureUnlockProgress requirements[ADV_RULES_MAX_CLAUSES];
 	const int doorIndex = AdventureSession_FindDoor(GAME_TRACKER->levelID, door->doorID);
@@ -61,6 +61,8 @@ static void AH_Door_ShowRequirements(struct WoodDoor *door, struct Thread *t, co
 	const Vec3 threshold = AH_Door_Threshold(doorInst);
 	const Vec3 anchor = AH_Requirements_BeforeOpening(&threshold, AH_Door_Facing(doorInst));
 	AH_Requirements_Show(&door->requirements, t, &anchor, AH_REQUIREMENT_OPENING_COLUMNS, requirements, count);
+	struct Instance *const leaves[AH_REQUIREMENT_LEAF_COUNT] = {doorInst, door->otherDoor};
+	AH_Requirements_KeepLeafBiases(&door->requirements, leaves);
 }
 
 void AH_Door_ThDestroy(struct Thread *t)
@@ -106,7 +108,8 @@ void AH_Door_ThTick(struct Thread *t)
 	struct WoodDoor *door = t->object;
 	const int doorIndex = AdventureSession_FindDoor(GAME_TRACKER->levelID, door->doorID);
 	const Vec3 threshold = AH_Door_Threshold(doorInst);
-	AH_Requirements_TickOpening(&door->requirements, doorInst, &threshold, AH_Door_Facing(doorInst));
+	struct Instance *const leaves[AH_REQUIREMENT_LEAF_COUNT] = {doorInst, door->otherDoor};
+	AH_Requirements_TickOpening(&door->requirements, leaves, &threshold, AH_Door_Facing(doorInst));
 
 	// Each route has its own reward bit, including the two beach doors.
 	doorIsOpen = false;

@@ -24,6 +24,11 @@ enum
 	AH_REQUIREMENT_OPENING_COLUMNS = 2,
 	AH_REQUIREMENT_OPENING_HEIGHT = 0x100,
 	AH_REQUIREMENT_OPENING_FORWARD = 0x180,
+	// The render queue sorts a whole instance by the depth of its origin, 0x40 units a step.
+	AH_INSTANCE_DEPTH_SHIFT = 6,
+	AH_INSTANCE_DEPTH_BIAS = -2,
+	// Nothing can be sorted before step 0, so a leaf leaves it to its requirements.
+	AH_LEAF_MIN_DEPTH_STEP = 1,
 };
 
 CTR_STATIC_ASSERT((int)AH_REQUIREMENT_MAX_COUNT == (int)ADV_RULES_MAX_CLAUSES);
@@ -334,13 +339,77 @@ static Vec3 AH_Requirements_BeforeOpening(const Vec3 *threshold, s32 facing)
 	};
 }
 
-static void AH_Requirements_TickOpening(struct AHRequirements *shown, const struct Instance *owner, const Vec3 *threshold, s32 facing)
+// The step an instance is sorted at before its bias; a nearer one is smaller.
+static s32 AH_Instance_DepthStep(const struct PushBuffer *view, const struct Instance *inst)
+{
+	const s16 *forward = view->matrix_ViewProj.m[2];
+	const s32 depth = forward[0] * (inst->matrix.t[0] - view->pos.x) + forward[1] * (inst->matrix.t[1] - view->pos.y) +
+	                  forward[2] * (inst->matrix.t[2] - view->pos.z);
+	return depth >> 12 >> AH_INSTANCE_DEPTH_SHIFT;
+}
+
+// `leaves` are the instances that close the opening; the second can be NULL.
+static void AH_Requirements_KeepLeafBiases(struct AHRequirements *shown, struct Instance *const leaves[AH_REQUIREMENT_LEAF_COUNT])
+{
+	for (int i = 0; i < AH_REQUIREMENT_LEAF_COUNT; i++)
+	{
+		shown->leafBiases[i] = leaves[i] != NULL ? (s8)leaves[i]->depthBiasNormal : 0;
+	}
+}
+
+// Keeps a leaf whose origin is beside or behind the camera out of the first step. Returns
+// the step it is sorted at.
+static s32 AH_Leaf_Sort(struct Instance *leaf, const struct PushBuffer *view, s8 usualBias)
+{
+	const s32 step = AH_Instance_DepthStep(view, leaf);
+	const s32 sorted = step + usualBias > AH_LEAF_MIN_DEPTH_STEP ? step + usualBias : AH_LEAF_MIN_DEPTH_STEP;
+	const s32 change = sorted - step - (s8)leaf->depthBiasNormal;
+	leaf->depthBiasNormal += change;
+	leaf->depthBiasSecondary += change;
+	return sorted;
+}
+
+// Seen from the side, the origin of a leaf can be nearer than requirements standing before it.
+// Brings forward only the parts that would be drawn behind one, and no more than needed, so
+// that they do not cover a kart passing in front.
+static void AH_Requirements_SortBeforeLeaves(struct AHRequirements *shown, const struct PushBuffer *view,
+                                             struct Instance *const leaves[AH_REQUIREMENT_LEAF_COUNT])
+{
+	s32 nearest = AH_Leaf_Sort(leaves[0], view, shown->leafBiases[0]);
+	if (leaves[1] != NULL)
+	{
+		const s32 other = AH_Leaf_Sort(leaves[1], view, shown->leafBiases[1]);
+		nearest = other < nearest ? other : nearest;
+	}
+	for (int i = 0; i < shown->count; i++)
+	{
+		for (int j = 0; j < AH_REQUIREMENT_PART_COUNT; j++)
+		{
+			struct Instance *part = shown->parts[i][j];
+			if (part != NULL)
+			{
+				const s32 bias = nearest - 1 - AH_Instance_DepthStep(view, part);
+				part->depthBiasNormal = (u8)(bias < AH_INSTANCE_DEPTH_BIAS ? bias : AH_INSTANCE_DEPTH_BIAS);
+			}
+		}
+	}
+}
+
+static b32 AH_Opening_IsSeenFromFront(const struct PushBuffer *view, const Vec3 *threshold, s32 facing)
+{
+	return MATH_Cos(facing) * (view->pos.x - threshold->x) + MATH_Sin(facing) * (view->pos.z - threshold->z) > 0;
+}
+
+static void AH_Requirements_TickOpening(struct AHRequirements *shown, struct Instance *const leaves[AH_REQUIREMENT_LEAF_COUNT],
+                                        const Vec3 *threshold, s32 facing)
 {
 	if (shown->count == 0)
 	{
 		return;
 	}
 	const Vec3 anchor = AH_Requirements_BeforeOpening(threshold, facing);
-	AH_Requirements_SetVisible(shown, AH_Instances_InView(owner));
+	const struct PushBuffer *view = &GAME_TRACKER->pushBuffer[0];
+	AH_Requirements_SetVisible(shown, AH_Instances_InView(leaves[0]) && AH_Opening_IsSeenFromFront(view, threshold, facing));
 	AH_Requirements_Animate(shown, &anchor, (s16)(facing + FP_ONE / 4), AH_REQUIREMENT_OPENING_COLUMNS);
+	AH_Requirements_SortBeforeLeaves(shown, view, leaves);
 }

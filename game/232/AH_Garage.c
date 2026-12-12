@@ -33,13 +33,15 @@ static Vec3 AH_Garage_Threshold(const struct Instance *garageInst)
 	return (Vec3){.x = pos->x, .y = pos->y, .z = pos->z};
 }
 
-static void AH_Garage_ShowRequirements(struct BossGarageDoor *garage, struct Thread *t, const struct Instance *garageInst)
+static void AH_Garage_ShowRequirements(struct BossGarageDoor *garage, struct Thread *t, struct Instance *garageInst)
 {
 	struct AdventureUnlockProgress requirements[ADV_RULES_MAX_CLAUSES];
 	const int count = g_config.unlockAllPortals ? 0 : AdventureSession_ShownBossRequirements(GAME_TRACKER->levelID, requirements);
 	const Vec3 threshold = AH_Garage_Threshold(garageInst);
 	const Vec3 anchor = AH_Requirements_BeforeOpening(&threshold, AH_Garage_Facing(garageInst));
 	AH_Requirements_Show(&garage->requirements, t, &anchor, AH_REQUIREMENT_OPENING_COLUMNS, requirements, count);
+	struct Instance *const leaves[AH_REQUIREMENT_LEAF_COUNT] = {garageInst, garage->garageTopInst};
+	AH_Requirements_KeepLeafBiases(&garage->requirements, leaves);
 }
 
 void AH_Garage_ThDestroy(struct Thread *t)
@@ -131,7 +133,8 @@ void AH_Garage_ThTick(struct Thread *t)
 	view = &gGT->pushBuffer[0];
 
 	const Vec3 threshold = AH_Garage_Threshold(inst);
-	AH_Requirements_TickOpening(&garage->requirements, inst, &threshold, AH_Garage_Facing(inst));
+	struct Instance *const leaves[AH_REQUIREMENT_LEAF_COUNT] = {inst, garage->garageTopInst};
+	AH_Requirements_TickOpening(&garage->requirements, leaves, &threshold, AH_Garage_Facing(inst));
 
 	// Animate the moving door.
 	if (garage->direction != BOSS_GARAGE_DOOR_STOPPED)
@@ -394,7 +397,6 @@ void AH_Garage_LInB(struct Instance *inst)
 	garage = t->object;
 	garage->direction = BOSS_GARAGE_DOOR_STOPPED;
 	garage->cooldown = 0;
-	AH_Garage_ShowRequirements(garage, t, inst);
 
 	// if this is not oxide's door
 	if (inst->model->id != STATIC_OXIDEGARAGE)
@@ -460,4 +462,5 @@ void AH_Garage_LInB(struct Instance *inst)
 	inst->vertSplit = inst->instDef->pos.y + AH_GARAGE_DOOR_HEIGHT;
 	inst->specLightX = 0;
 	inst->depthBiasSecondary = inst->depthBiasNormal;
+	AH_Garage_ShowRequirements(garage, t, inst);
 }
