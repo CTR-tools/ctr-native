@@ -58,6 +58,12 @@ void AH_Garage_ThDestroy(struct Thread *t)
 	return;
 }
 
+// Oxide's door has a sound of its own, wherever it hangs.
+static u32 AH_Garage_MoveSound(const struct Instance *garageInst)
+{
+	return garageInst->model->id == STATIC_OXIDEGARAGE ? AH_GARAGE_OXIDE_OPEN_SFX : AH_GARAGE_NORMAL_OPEN_SFX;
+}
+
 void AH_Garage_Open(struct ScratchpadStruct *sps, void *hitObject)
 {
 	struct Thread *garageThread;
@@ -82,21 +88,7 @@ void AH_Garage_Open(struct ScratchpadStruct *sps, void *hitObject)
 	    // if posY is the same as instDef posY
 	    (garageInst->matrix.t[1] == garageInst->instDef->pos.y))
 	{
-		u32 soundID = AH_GARAGE_NORMAL_OPEN_SFX;
-
-		// if you are not in gemstone valley
-		// play sound of normal boss door opening
-
-		// Level ID
-		// if you are in Gemstone Valley
-		if (GAME_TRACKER->levelID == GEM_STONE_VALLEY)
-		{
-			// play sound of oxide door opening
-			soundID = AH_GARAGE_OXIDE_OPEN_SFX;
-		}
-
-		// Play sound
-		OtherFX_Play(soundID, 1);
+		OtherFX_Play(AH_Garage_MoveSound(garageInst), 1);
 	}
 
 	// door is now opening
@@ -117,8 +109,6 @@ void AH_Garage_ThTick(struct Thread *t)
 	s32 move;
 	s32 ratio;
 	s32 bottom;
-	u32 soundID;
-	s32 closeLevel;
 	s32 distX, distY, distZ;
 
 	struct BossGarageDoor *garage;
@@ -198,15 +188,7 @@ void AH_Garage_ThTick(struct Thread *t)
 				goto checkRewards;
 			}
 
-			// play sound of normal boss door opening, except for Oxide
-			// NOTE(aalhendi): Finish reading the tracker before selecting the sound
-			// argument; this preserves retail register lifetimes without fixed registers.
-			closeLevel = gGT->levelID;
-			CTR_PSX_OBSERVE_VALUE(closeLevel);
-			soundID = closeLevel == GEM_STONE_VALLEY ? AH_GARAGE_OXIDE_OPEN_SFX : AH_GARAGE_NORMAL_OPEN_SFX;
-
-			// Play sound
-			OtherFX_Play(soundID, 1);
+			OtherFX_Play(AH_Garage_MoveSound(inst), 1);
 
 			// erase cooldown
 			garage->cooldown = 0;

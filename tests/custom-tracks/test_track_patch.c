@@ -5,6 +5,7 @@
 #include <platform/custom-tracks/native_track_file.c>
 #include <platform/custom-tracks/import/folder/track_folder_import.c>
 #include <platform/custom-characters/native_character_model.c>
+#include <platform/graphics/native_vram_extension.c>
 #include <platform/custom-characters/native_character_textures.c>
 #include <platform/custom-characters/native_character_library.c>
 #include <platform/custom-characters/native_character_import.c>

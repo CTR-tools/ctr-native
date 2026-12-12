@@ -3,7 +3,6 @@
 #include <platform/custom-characters/native_character_model.h>
 #include <platform/custom-characters/native_character_textures.h>
 #include <platform/native_external_file.h>
-#include <platform/native_renderer_types.h>
 #include <platform/native_log.h>
 #include <platform/native_memory.h>
 #include <game/custom-characters/character_policy.h>
@@ -18,10 +17,6 @@ enum { LOAD_CHARACTER_MODEL_HOST_MAX_BYTES = 1024 * 1024 };
 // exhaust the menu's pack. Every viewport requests its current preview each frame,
 // so with more entries than viewports the least recently used one is never shown.
 enum { LOAD_CHARACTER_PREVIEW_CACHE_COUNT = 2 * len(((struct GameTracker *)0)->pushBuffer) };
-
-// The extension and strip custom character textures use are the renderer's.
-CTR_STATIC_ASSERT(NATIVE_CHARACTER_TEXTURE_EXTENSION_BIT == TPAGE_EXTENSION_BIT);
-CTR_STATIC_ASSERT(NATIVE_CHARACTER_TEXTURE_BANK_Y == VRAM_EXTENSION_Y);
 
 struct LOAD_CharacterPreview
 {
@@ -49,18 +44,11 @@ void LOAD_ResetCharacterModelCache(void)
 	NativeCharacterTextures_Reset();
 	memset(sdata->customDriverModels, 0, sizeof(sdata->customDriverModels));
 	LOAD_ResetModelFootprints();
-	Platform_ResetCharacterArena();
 	for (size_t index = 0; index < len(s_characterPreviews); index++)
 	{
 		LOAD_ReleaseCharacterPreview(&s_characterPreviews[index]);
 	}
 	s_characterPreviewClock = 0;
-}
-
-static void LOAD_UploadCharacterTexels(int x, int y, int width, int height, const uint16_t *pixels)
-{
-	RECT16 rect = {(s16)x, (s16)y, (s16)width, (s16)height};
-	LoadImage(&rect, (void *)pixels);
 }
 
 // Reads a validated model envelope into host memory and gives it its textures, which a
@@ -90,7 +78,7 @@ static void *LOAD_ReadCustomCharacterFile(const char *path, size_t maxBytes, siz
 			bytes = NULL;
 		}
 		enum NativeCharacterTexturesBind bound = bytes != NULL ?
-		    NativeCharacterTextures_Bind(path, bytes, *size, LOAD_UploadCharacterTexels) : NATIVE_CHARACTER_TEXTURES_NONE;
+		    NativeCharacterTextures_Bind(path, bytes, *size, LOAD_UploadTexels) : NATIVE_CHARACTER_TEXTURES_NONE;
 		if (bound == NATIVE_CHARACTER_TEXTURES_FAILED)
 		{
 			free(bytes);
@@ -112,13 +100,13 @@ static struct Model *LOAD_RelocateCustomCharacterModel(char *buffer)
 	return (struct Model *)payload;
 }
 
-// Driver models live in the host character arena, so a full grid cannot exhaust MEMPACK.
+// Driver models live in the host model arena, so a full grid cannot exhaust MEMPACK.
 static struct Model *LOAD_ReadCustomDriverModel(const char *path)
 {
 	size_t size;
 	void *temporary = LOAD_ReadCustomCharacterFile(path, LOAD_CHARACTER_MODEL_HOST_MAX_BYTES, &size, NULL);
 	if (temporary == NULL) { return NULL; }
-	char *buffer = Platform_CharacterArenaAlloc((int)size);
+	char *buffer = Platform_ModelArenaAlloc((int)size);
 	if (buffer != NULL)
 	{
 		memcpy(buffer, temporary, size);
@@ -179,7 +167,7 @@ static void *LOAD_AnimateCharacterModel(struct Model *model, int baseID, int det
 	void *destination = NULL;
 	if (bytes > 0)
 	{
-		destination = host ? malloc((size_t)bytes) : Platform_CharacterArenaAlloc(bytes);
+		destination = host ? malloc((size_t)bytes) : Platform_ModelArenaAlloc(bytes);
 		if (destination == NULL || !LOAD_BuildCharacterAnimations(model, retail, choices, destination))
 		{
 			Platform_LogWarn("[Custom Characters] Cannot build the animations of %.16s; keeping its own\n", model->name);

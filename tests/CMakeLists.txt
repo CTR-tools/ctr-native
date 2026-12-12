@@ -98,7 +98,9 @@ ctr_add_test_suite(test_character_load
     SOURCES custom-characters/test_character_load.c
             ${CMAKE_SOURCE_DIR}/platform/custom-characters/native_character_model.c
             ${CMAKE_SOURCE_DIR}/platform/custom-characters/native_character_textures.c
+            ${CMAKE_SOURCE_DIR}/platform/graphics/native_vram_extension.c
     LIBRARIES SDL3::SDL3)
+ctr_add_test_suite(test_vram_extension SOURCES graphics/test_vram_extension.c)
 ctr_add_test_suite(test_native_text_vertices SOURCES graphics/test_native_text_vertices.c)
 ctr_add_test_suite(test_slide_meter SOURCES hud/test_slide_meter.c)
 ctr_add_test_suite(test_pos_suffix SOURCES hud/test_pos_suffix.c)
@@ -422,9 +424,9 @@ ctr_add_test_suite(test_level_memory_budget
     SOURCES test_level_memory_budget.c
 )
 
-# Compiles the real character arena and checkpoint file container.
-ctr_add_test_suite(test_character_arena
-    SOURCES custom-characters/test_character_arena.c
+# Compiles the real model arena and checkpoint file container.
+ctr_add_test_suite(test_model_arena
+    SOURCES test_model_arena.c
     LIBRARIES SDL3::SDL3
 )
 

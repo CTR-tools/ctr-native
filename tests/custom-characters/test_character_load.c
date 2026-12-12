@@ -80,7 +80,7 @@ void *MEMPACK_AllocMem(s32 size, const char *name)
 	return buffer;
 }
 
-void *Platform_CharacterArenaAlloc(int size)
+void *Platform_ModelArenaAlloc(int size)
 {
 	int aligned = MEMPACK_ALIGN_SIZE(size);
 	if (aligned > s_arenaFree || aligned > (int)(sizeof(s_arena) - s_arenaUsed)) { return NULL; }
@@ -91,14 +91,13 @@ void *Platform_CharacterArenaAlloc(int size)
 	return buffer;
 }
 
-void Platform_ResetCharacterArena(void) { s_arenaUsed = 0; }
+void Platform_ResetModelArena(void) { s_arenaUsed = 0; }
 
 static int s_vramUploads;
-int LoadImage(RECT16 *rect, void *pixels)
+static void LOAD_UploadTexels(int x, int y, int width, int height, const uint16_t *pixels)
 {
-	(void)rect; (void)pixels;
+	(void)x; (void)y; (void)width; (void)height; (void)pixels;
 	s_vramUploads++;
-	return 0;
 }
 
 void LOAD_RunPtrMap(char *origin, int *offsets, int count)
@@ -125,6 +124,12 @@ void Platform_LogWarn(const char *format, ...)
 }
 
 #include <game/LOAD/custom-characters/LOAD_CharacterModels.c>
+
+static void ResetModels(void)
+{
+	LOAD_ResetCharacterModelCache();
+	Platform_ResetModelArena();
+}
 
 CTR_STATIC_ASSERT((int)TEST_PREVIEW_CHARACTER_COUNT > (int)LOAD_CHARACTER_PREVIEW_CACHE_COUNT);
 
@@ -160,21 +165,21 @@ static void TestModelDetails(const char *path)
 	SetModelPaths(selection, "");
 	snprintf(selection->modelPaths[NATIVE_CHARACTER_MODEL_LOW], sizeof(selection->modelPaths[0]), "%s", path);
 	sdata->levelLOD = LOAD_LEVEL_LOD_4P;
-	LOAD_ResetCharacterModelCache();
+	ResetModels();
 	s_arenaFree = 104;
 	LOAD_FinalizeCharacterModels();
 	CTR_TEST_CHECK(LOAD_GetDriverModel(0, PAPU_PAPU) != &s_retailModel && LOAD_GetDriverModel(0, PAPU_PAPU) != NULL,
 	               "a four-player level loads the low-detail choice");
 	sdata->levelLOD = LOAD_LEVEL_LOD_1P;
 	sdata->gGT->numPlyrCurrGame = 1;
-	LOAD_ResetCharacterModelCache();
+	ResetModels();
 	s_arenaFree = 104;
 	LOAD_FinalizeCharacterModels();
 	CTR_TEST_CHECK(LOAD_GetDriverModel(0, PAPU_PAPU) == &s_retailModel && s_arenaFree == 104,
 	               "a solo human whose high-detail choice is the fallback keeps the retail model");
 	sdata->levelLOD = 0;
 	SetModelPaths(selection, path);
-	LOAD_ResetCharacterModelCache();
+	ResetModels();
 }
 
 static void TestSharedModelDetail(const char *path)
@@ -201,7 +206,7 @@ static void TestSharedModelDetail(const char *path)
 	sdata->customCharacters[1] = sdata->customCharacters[0];
 	SetModelPaths(&sdata->customCharacters[0], path);
 	SetModelPaths(&sdata->customCharacters[1], path);
-	LOAD_ResetCharacterModelCache();
+	ResetModels();
 	s_arenaFree = 2 * 104;
 	int allocations = s_arenaAllocations;
 	LOAD_FinalizeCharacterModels();
@@ -211,7 +216,7 @@ static void TestSharedModelDetail(const char *path)
 	g_config.extendedMultiplayer = false;
 	gGT->numPlyrCurrGame = 1;
 	sdata->levelLOD = 0;
-	LOAD_ResetCharacterModelCache();
+	ResetModels();
 }
 
 static void TestModelCandidates(const char *path)
@@ -232,7 +237,7 @@ static void TestModelCandidates(const char *path)
 static void TestMultiplayerModels(const char *path, struct GameTracker *tracker)
 {
 	CTR_TEST_SECTION("independent multiplayer models and shared identity caches");
-	LOAD_ResetCharacterModelCache();
+	ResetModels();
 	tracker->numPlyrCurrGame = len(tracker->pushBuffer);
 	s_arenaFree = (int)len(sdata->customCharacters) * 104;
 	int before = s_arenaAllocations;
@@ -264,7 +269,7 @@ static void TestMultiplayerModels(const char *path, struct GameTracker *tracker)
 	CTR_TEST_CHECK(LOAD_GetDriverModel(1, PAPU_PAPU) == &s_retailModel && LOAD_GetDriverModel(4, PAPU_PAPU) == &s_retailModel,
 	               "retail humans and AI sharing a custom base keep the retail model");
 
-	LOAD_ResetCharacterModelCache();
+	ResetModels();
 	s_characterCount = TEST_PREVIEW_CHARACTER_COUNT;
 	s_freeBytes = 0;
 	before = s_allocations;
@@ -295,7 +300,7 @@ static void TestMultiplayerModels(const char *path, struct GameTracker *tracker)
 		recentKept = recentKept && LOAD_GetCharacterPreviewModel(0, PAPU_PAPU, entry->identity) == previews[index];
 	}
 	CTR_TEST_CHECK(recentKept, "reloading one preview evicts only the least recently used entry");
-	LOAD_ResetCharacterModelCache();
+	ResetModels();
 }
 
 enum { TEST_ANIM_WORDS = 256, TEST_ANIM_RETAIL_SHIFT = 10, TEST_ANIM_RETAIL_FRAMES = 2 };
@@ -483,14 +488,14 @@ int main(void)
 	void *file = LOAD_ReadCustomPodiumModel(path, 7, false);
 	struct Model *model = file != NULL ? (struct Model *)((char *)file + sizeof(u32)) : NULL;
 	CTR_TEST_CHECK(file == (char *)s_arena && s_arenaAllocations == 1 && s_allocations == podiumPackAllocations,
-	               "a podium model lives in the character arena, never in the pack");
+	               "a podium model lives in the model arena, never in the pack");
 	CTR_TEST_CHECK(model != NULL && model->id == 7 && s_relocations == 1 &&
 	                   model->headers == (struct ModelHeader *)((char *)model + 24),
 	               "podium models are relocated and take the dance model ID");
 	s_arenaFree = 0;
 	CTR_TEST_CHECK(LOAD_ReadCustomPodiumModel(path, 7, false) == NULL && s_arenaAllocations == 1, "a full arena keeps the retail file");
 	CTR_TEST_CHECK(LOAD_ReadCustomPodiumModel(NULL, 7, false) == NULL, "a rank without a custom model keeps its retail file");
-	Platform_ResetCharacterArena();
+	Platform_ResetModelArena();
 	s_arenaAllocations = 0;
 
 	CTR_TEST_SECTION("race admission and fallback");
@@ -510,13 +515,13 @@ int main(void)
 	s_arenaFree = 104;
 	s_freeBytes = 0;
 	LOAD_FinalizeCharacterModels();
-	CTR_TEST_CHECK(sdata->customDriverModels[0].model != NULL && s_arenaFree == 0, "race loading admits a model into the character arena with a full pack");
+	CTR_TEST_CHECK(sdata->customDriverModels[0].model != NULL && s_arenaFree == 0, "race loading admits a model into the model arena with a full pack");
 	int preparedAllocations = s_arenaAllocations;
 	CTR_TEST_CHECK(LOAD_GetDriverModel(0, PAPU_PAPU) == sdata->customDriverModels[0].model && s_arenaAllocations == preparedAllocations,
 	               "spawning resolves the prepared custom model without allocating");
 	CTR_TEST_CHECK(LOAD_GetDriverModel(1, PAPU_PAPU) == &s_retailModel,
 	               "another driver with the same base keeps the retail model");
-	LOAD_ResetCharacterModelCache();
+	ResetModels();
 	s_arenaFree = 103;
 	LOAD_FinalizeCharacterModels();
 	CTR_TEST_CHECK(sdata->customDriverModels[0].model == NULL && s_arenaFree == 103, "an oversized model leaves the retail fallback and the arena intact");
@@ -546,7 +551,7 @@ int main(void)
 	               "preview requests reject player indices outside the viewport slots");
 	sdata->customDriverModels[0].model = preview;
 	strcpy(sdata->customDriverModels[0].identity, "fixture");
-	LOAD_ResetCharacterModelCache();
+	ResetModels();
 	CTR_TEST_CHECK(sdata->customDriverModels[0].model == NULL && sdata->customDriverModels[0].identity[0] == '\0' &&
 	               s_characterPreviews[0].model == NULL && s_characterPreviews[0].identity[0] == '\0',
 	               "the model owner resets both cache contexts and their identities");

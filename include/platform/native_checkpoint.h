@@ -5,7 +5,7 @@
 
 // The largest capture; a buffer this big always fits one.
 int NativeCheckpoint_GetSize(void);
-// Returns the bytes written, which only cover the live part of the character arena;
+// Returns the bytes written, which only cover the live part of the model arena;
 // zero on failure.
 int NativeCheckpoint_Capture(void *dst, int dstSize);
 int NativeCheckpoint_Restore(const void *src, int srcSize);

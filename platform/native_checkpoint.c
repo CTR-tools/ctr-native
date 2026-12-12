@@ -19,7 +19,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            15u
+#define NATIVE_CHECKPOINT_VERSION            16u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  20u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
 #define NATIVE_CHECKPOINT_LNG_STRING_CAP     4096u
@@ -44,7 +44,7 @@ enum NativeCheckpointRegionKind
 	NATIVE_CHECKPOINT_REGION_GAR3 = NATIVE_CHECKPOINT_FOURCC('G', 'A', 'R', '3'),  // garage runtime state
 	NATIVE_CHECKPOINT_REGION_CRD3 = NATIVE_CHECKPOINT_FOURCC('C', 'R', 'D', '3'),  // credits runtime state
 	NATIVE_CHECKPOINT_REGION_MPAK = NATIVE_CHECKPOINT_FOURCC('M', 'P', 'A', 'K'),  // mempack backing store
-	NATIVE_CHECKPOINT_REGION_CHAR = NATIVE_CHECKPOINT_FOURCC('C', 'H', 'A', 'R'),  // custom character arena
+	NATIVE_CHECKPOINT_REGION_CHAR = NATIVE_CHECKPOINT_FOURCC('C', 'H', 'A', 'R'),  // model arena
 	NATIVE_CHECKPOINT_REGION_ADVS = NATIVE_CHECKPOINT_FOURCC('A', 'D', 'V', 'S'),  // adventure session
 	NATIVE_CHECKPOINT_REGION_SCRP = NATIVE_CHECKPOINT_FOURCC('S', 'C', 'R', 'P'),  // PS1 scratchpad RAM
 	NATIVE_CHECKPOINT_REGION_PMAP = NATIVE_CHECKPOINT_FOURCC('P', 'M', 'A', 'P'),  // native pointer-map relocation slots
@@ -225,7 +225,7 @@ internal int NativeCheckpoint_GetRegionSize(u32 kind)
 	case NATIVE_CHECKPOINT_REGION_MPAK:
 		return Platform_GetMempackBackingSize();
 	case NATIVE_CHECKPOINT_REGION_CHAR:
-		return Platform_GetCharacterArenaBackingSize();
+		return Platform_GetModelArenaBackingSize();
 	case NATIVE_CHECKPOINT_REGION_ADVS:
 		return AdventureSession_StateSize();
 	case NATIVE_CHECKPOINT_REGION_SCRP:
@@ -280,7 +280,7 @@ internal void *NativeCheckpoint_GetRegionPtr(u32 kind)
 	case NATIVE_CHECKPOINT_REGION_MPAK:
 		return Platform_GetMempackBacking();
 	case NATIVE_CHECKPOINT_REGION_CHAR:
-		return Platform_GetCharacterArenaBacking();
+		return Platform_GetModelArenaBacking();
 	case NATIVE_CHECKPOINT_REGION_ADVS:
 		return AdventureSession_State();
 	case NATIVE_CHECKPOINT_REGION_SCRP:
@@ -1526,6 +1526,10 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &impact->target);
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &impact->bsp);
 	}
+	for (u32 i = 0; i < len(sdata_static.garageDoorModels); i++)
+	{
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.garageDoorModels[i]);
+	}
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.arcade_difficultyParams);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.cup_difficultyParams);
 	for (u32 i = 0; i < len(sdata_static.PausePtrsVRAM); i++)
@@ -2221,9 +2225,9 @@ int NativeCheckpoint_Capture(void *dst, int dstSize)
 	{
 		return 0;
 	}
-	// The character arena is the last region, so only its live part is captured.
+	// The model arena is the last region, so only its live part is captured.
 	struct NativeCheckpointRegion *arenaRegion = &header.regions[header.regionCount - 1];
-	arenaRegion->size = (u32)Platform_GetCharacterArenaUsedSize();
+	arenaRegion->size = (u32)Platform_GetModelArenaUsedSize();
 	header.size = NativeCheckpoint_Align4(arenaRegion->offset + arenaRegion->size);
 	if ((dst == NULL) || (dstSize < (int)header.size))
 	{

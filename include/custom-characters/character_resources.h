@@ -21,7 +21,7 @@ void LOAD_ResetCharacterModelCache(void);
 void LOAD_FinalizeCharacterModels(void);
 struct Model *LOAD_GetDriverModel(int driverID, int baseID);
 // A selection's own model at a detail, outside any driver: preparing loads it into
-// the character arena after the drivers' models; the lookup is NULL without one.
+// the model arena after the drivers' models; the lookup is NULL without one.
 void LOAD_PrepareCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail);
 struct Model *LOAD_GetCustomCharacterModel(const struct CustomCharacterSelection *selection, int detail);
 struct Model *LOAD_GetCharacterPreviewModel(int driverID, int baseID, const char *identity);
@@ -31,7 +31,7 @@ struct Model *LOAD_GetRetailCharacterModel(const char *name);
 // stays valid until the next different request or the release.
 struct Model *LOAD_GetCharacterModelCandidate(int baseID, const char *modelPath, const unsigned char *animations);
 void LOAD_ReleaseCharacterModelCandidate(void);
-// Loads a custom podium model into the character arena, keeping the file header as
+// Loads a custom podium model into the model arena, keeping the file header as
 // retail podium entries do, and gives it the dance model ID the podium scene uses.
 // A racer model stands still in its straight driving pose. NULL when it cannot load.
 void *LOAD_ReadCustomPodiumModel(const char *path, int modelID, bool racer);

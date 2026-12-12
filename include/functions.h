@@ -1452,6 +1452,7 @@ void LibraryOfModels_Store(struct GameTracker *gGT, u32 numModels, struct Model 
 void LOAD_DramFileCallback(struct LoadQueueSlot *lqs);
 int LOAD_GetBigfileIndex(u32 levelID, int lod, int fileIndexInGroup);
 void LOAD_HubSwapPtrs(struct GameTracker *gGT);
+void LOAD_ResetGarageDoors(void);
 void LOAD_GlobalModelPtrs_MPK(void);
 void LOAD_OvrEndRace(u32 overlayIndex);
 void LOAD_OvrLOD(u32 numPlyrCurrGame);
