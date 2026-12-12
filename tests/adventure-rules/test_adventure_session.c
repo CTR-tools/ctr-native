@@ -428,6 +428,18 @@ int main(void)
 	               "both challenges become available together");
 	AdventureSession_EndCustom();
 
+	CTR_TEST_SECTION("Everything a pad asks for");
+	AdventureRules_AddClause(&cove->access[ADV_ACTIVATION_MAIN], ADV_COUNTER_TOKEN_COLOR, 3, 2);
+	AdventureRules_AddClause(&cove->access[ADV_ACTIVATION_MAIN], ADV_COUNTER_KEYS, 0, 1);
+	AdventureSession_BeginCustom(&campaign);
+	struct AdventureUnlockProgress asked[ADV_RULES_MAX_CLAUSES];
+	CTR_TEST_CHECK_EQ(AdventureSession_PadRequirements(CRASH_COVE, asked), 2, "every collectible is listed, an amount of none is not");
+	CTR_TEST_CHECK(asked[0].counter == ADV_COUNTER_TOKEN_COLOR && asked[0].color == 3 && asked[0].needed == 2 && asked[0].owned == 0,
+	               "a token requirement carries its color");
+	CTR_TEST_CHECK(asked[1].counter == ADV_COUNTER_KEYS && asked[1].needed == 1, "the next one follows in order");
+	AdventureSession_EndCustom();
+	CTR_TEST_CHECK_EQ(AdventureSession_PadRequirements(TIGER_TEMPLE, asked), 1, "a retail pad asks for one thing");
+
 	CTR_TEST_SECTION("Oxide and the finale");
 	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
 	CTR_TEST_CHECK(!AdventureSession_FinaleOffered(), "no final challenge without relics");

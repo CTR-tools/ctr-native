@@ -8,8 +8,12 @@ enum
 	MAIN_INIT_POOL_COUNT = 8,
 	// Races hold twice the retail objects: effects and custom rules can pile them up.
 	MAIN_INIT_RACE_OBJECT_SCALE = 2,
-	// A custom adventure can show more rewards on its portals and pause icons than the retail pool holds.
-	MAIN_INIT_CUSTOM_ADVENTURE_INSTANCES = 32,
+	// Gem Stone Valley has the most pads: five cups and two relic-only ones.
+	MAIN_INIT_HUB_MAX_PADS = ADV_REWARD_GEM_COUNT + 2,
+	// Retail pads ask for one thing; a custom adventure's can ask for several.
+	MAIN_INIT_EXTRA_REQUIREMENT_INSTANCES = MAIN_INIT_HUB_MAX_PADS * (WPIS_REQUIREMENT_COUNT - 1) * WPIS_CLOSED_ROW_SIZE,
+	// It can also show more rewards on its portals and pause icons than the retail pool holds.
+	MAIN_INIT_CUSTOM_ADVENTURE_INSTANCES = 32 + MAIN_INIT_EXTRA_REQUIREMENT_INSTANCES,
 	MAIN_INIT_RENDER_ENTRY_BYTES = 2 * sizeof(void *),
 };
 

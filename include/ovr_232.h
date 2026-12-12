@@ -151,15 +151,19 @@ CTR_STATIC_ASSERT(sizeof(struct WoodDoor) == 0x38);
 enum WarpPadInstanceSet
 {
 	// instances that appear
-	// when warppad is closed
+	// when warppad is closed, one row per requirement
 	WPIS_CLOSED_ITEM = 0,
 	WPIS_CLOSED_X,
 	WPIS_CLOSED_1S,
 	WPIS_CLOSED_10S,
+	WPIS_CLOSED_ROW_SIZE,
+
+	// As many rows as a requirement has clauses.
+	WPIS_REQUIREMENT_COUNT = 4,
 
 	// istances that appear
 	// when warppad is open
-	WPIS_OPEN_BEAM,
+	WPIS_OPEN_BEAM = WPIS_CLOSED_ROW_SIZE * WPIS_REQUIREMENT_COUNT,
 	WPIS_OPEN_RING1,
 	WPIS_OPEN_RING2,
 	WPIS_OPEN_PRIZE1,
@@ -341,67 +345,69 @@ struct WarpPad
 {
 	// 0x0
 	// NOTE(aalhendi): These views share the instance slots, the retail ten plus the
-	// extra prizes. Creation walks each visual group; animation and destruction use
+	// extra requirements and prizes. Creation walks each visual group; animation and destruction use
 	// the complete array.
 	union
 	{
 		struct Instance *inst[WPIS_NUM_INSTANCES];
 		struct
 		{
-			struct Instance *closed[4];
+			struct Instance *closed[WPIS_REQUIREMENT_COUNT][WPIS_CLOSED_ROW_SIZE];
 			struct Instance *beam;
 			struct Instance *rings[2];
 			struct Instance *prizes[WPIS_PRIZE_COUNT];
 		} visuals;
 	} slots;
 
-	// 0x30
+	// 0x60
 	SVec3 spinRot_Prize;
 	s16 _pad_spinRot_Prize;
 
-	// 0x38
+	// 0x68
 	SVec3Slot spinRot_Wisp[2];
 
-	// 0x48
+	// 0x78
 	SVec3 spinRot_Beam;
 	s16 _pad_spinRot_Beam;
 
-	// 0x50
+	// 0x80
 	SVec3 spinRot_Rewards;
 	s16 _pad_spinRot_Rewards;
 
-	// 0x58
+	// 0x88
 	SVec3 lightDirGem;
 	s16 _pad_lightDirGem;
 
-	// 0x60
+	// 0x90
 	SVec3 lightDirRelic;
 	s16 _pad_lightDirRelic;
 
-	// 0x68
+	// 0x98
 	SVec3 lightDirToken;
 	s16 _pad_lightDirToken;
 
-	// 0x70
-	s16 digit10s;
+	// 0xa0
+	// How much each requirement row asks for.
+	s16 requirementAmounts[WPIS_REQUIREMENT_COUNT];
 
-	// 0x72
-	s16 digit1s;
+	// 0xa8
+	// Rows shown, none once the pad is open.
+	s16 requirementCount;
 
-	// 0x74
+	// 0xaa
 	s16 levelID;
 
-	// 0x76
+	// 0xac
 	// Bobbing phase of the prizes, which each start a third of a turn after the last.
 	u16 bobPhase;
 
-	// 0x78
+	// 0xae
 	s16 boolEnteredWarppad;
 
-	// 0x7a
+	// 0xb0
 	s16 framesWarping;
 
-	// 0x7c -- size, which the pool record caps at 0x80
+	// 0xb4 -- size, which the pool record caps at 0xb8
 };
 
 enum AHSaveObjFlags

@@ -57,8 +57,7 @@ int AdventureSession_BossEvent(int hubLevel);
 bool AdventureSession_Met(int event);
 bool AdventureSession_Won(int event);
 
-// What a pad advertises as the thing to collect: the counter, how much is held and how
-// much its current activation requires. False for a pad without events or unlocks.
+// One thing a gate asks to be collected: the counter, how much is held and how much is needed.
 struct AdventureUnlockProgress
 {
 	int counter;
@@ -68,7 +67,13 @@ struct AdventureUnlockProgress
 	int color;
 };
 
+// What a pad's current activation is still missing first. False for a pad without events or
+// unlocks.
 bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *result);
+
+// Everything a pad's current activation asks to be collected, whether or not it is held yet.
+// Returns how many.
+int AdventureSession_PadRequirements(int pad, struct AdventureUnlockProgress results[ADV_RULES_MAX_CLAUSES]);
 
 // Doors, by index from AdventureSession_FindDoor, given the hub level a door stands in and its instance ID. `OpenDoor` records that the player has
 // seen the door open; a door's requirement is read through its unlock progress.
