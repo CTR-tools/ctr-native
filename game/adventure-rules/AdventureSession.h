@@ -113,8 +113,20 @@ int AdventureSession_ArriveAtHub(int level, s16 *podiumRewardID);
 // Consumes the custom reward animation for an arrival without a podium.
 int AdventureSession_TakeHudPrize(void);
 
-// Puts the reward the last grant handed over on the podium: returns its model, or NOFUNC for
-// a position that gives nothing, and keeps the reward for the podium and the HUD to read.
+struct AdventureAward
+{
+	uint8_t rewards[ADV_RULES_MAX_POSITIONS];
+	uint8_t count;
+	bool fromBoss;
+};
+
+// Returns the highest newly earned tier, or -1. Retail shows only that tier.
+int AdventureSession_GrantRelics(int pad, int tier, bool *newSapphire);
+const struct AdventureAward *AdventureSession_Award(void);
+void AdventureSession_SetFlying(int index, bool flying);
+bool AdventureSession_IsFlying(int index);
+
+// Snapshot the award and return its representative model for the scene transition.
 int AdventureSession_ShowPrize(void);
 int AdventureSession_PodiumReward(void);
 // Whether the podium rewards a first win against a boss.

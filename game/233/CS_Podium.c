@@ -45,6 +45,8 @@ enum PodiumPrizeConstants
 	PODIUM_PRIZE_HUD_CENTER_Y = 0x6c,
 	PODIUM_PRIZE_HUD_Y_OFFSET = 0x3c,
 	PODIUM_PRIZE_FLY_TO_HUD_FRAMES = 0xf,
+	PODIUM_PRIZE_STAGGER_FRAMES = 6,
+	PODIUM_PRIZE_WORLD_SPACING = 0x100,
 	PODIUM_PRIZE_DEFAULT_TARGET_Z = -0x200,
 	PODIUM_PRIZE_TROPHY_TARGET_Z = -200,
 	PODIUM_PRIZE_ROT_Y_STEP = 100,
@@ -319,6 +321,16 @@ void CS_Podium_Prize_ThTick3(struct Thread *th)
 	framesLeft = prize->flyToHudFramesLeft;
 	if (framesLeft == 0)
 	{
+		AdventureSession_SetFlying(prize->awardIndex, false);
+		for (int i = 0; i < prize->awardCount; i++)
+		{
+			if (AdventureSession_IsFlying(i))
+			{
+				OtherFX_Play(PODIUM_REWARD_UNLOCK_SFX, 1);
+				th->flags |= THREAD_FLAG_DEAD;
+				return;
+			}
+		}
 		if (prize->hudOnly)
 		{
 			CS_Podium_PlayAwardVoice(inst->model->id);
@@ -385,7 +397,8 @@ void CS_Podium_Prize_ThTick3(struct Thread *th)
 
 		startX = prize->targetScreenPos.x;
 		frameMax = prize->flyToHudFramesTotal;
-		x = framesLeft * (PODIUM_PRIZE_HUD_CENTER_X - startX) / frameMax;
+		const int offset = AdventureAward_Offset(prize->awardIndex, prize->awardCount);
+		x = framesLeft * (PODIUM_PRIZE_HUD_CENTER_X + offset - startX) / frameMax;
 		startY = prize->targetScreenPos.y;
 		y = framesLeft * (PODIUM_PRIZE_HUD_CENTER_Y - startY) / frameMax;
 		{
@@ -426,6 +439,12 @@ void CS_Podium_Prize_ThTick2(struct Thread *th)
 
 	if (prize->bounceFrameIndex >= PODIUM_PRIZE_BOUNCE_FRAME_COUNT)
 	{
+		if (prize->bounceFrameIndex < PODIUM_PRIZE_BOUNCE_FRAME_COUNT + prize->awardIndex * PODIUM_PRIZE_STAGGER_FRAMES)
+		{
+			prize->bounceFrameIndex++;
+			CS_Podium_Prize_Spin(inst, prize);
+			return;
+		}
 		ThTick_SetAndExec(th, CS_Podium_Prize_ThTick3);
 		return;
 	}
@@ -476,11 +495,15 @@ static void CS_Podium_Prize_StartFlight(struct Thread *th)
 	inst->scale.y = FP_ONE;
 	inst->scale.z = FP_ONE;
 
-	inst->matrix.t[0] = 0;
+	const int offset = AdventureAward_Offset(prize->awardIndex, prize->awardCount);
+	inst->matrix.t[0] = -offset * prize->targetScreenPos.z / FP8_ONE;
 	inst->matrix.t[1] = 0;
 	inst->matrix.t[2] = prize->targetScreenPos.z;
 
-	OtherFX_Play(PODIUM_PRIZE_FLY_TO_HUD_SFX, 1);
+	if (prize->awardIndex == 0)
+	{
+		OtherFX_Play(PODIUM_PRIZE_FLY_TO_HUD_SFX, 1);
+	}
 
 	ThTick_SetAndExec(th, CS_Podium_Prize_ThTick2);
 }
@@ -534,16 +557,16 @@ void CS_Podium_Prize_ThTick1(struct Thread *th)
 
 void CS_Podium_Prize_ThDestroy(struct Thread *t)
 {
-	// remove bits
-	GAME_TRACKER->gameMode2 &= ~(INC_RELIC | INC_KEY | INC_TROPHY | INC_CUSTOM_PRIZE);
+	const struct Prize *prize = t->object;
+	AdventureSession_SetFlying(prize->awardIndex, false);
+	GAME_TRACKER->gameMode2 &= ~(INC_RELIC | INC_KEY | INC_TROPHY);
 	PROC_DestroyInstance(t);
 }
 
 // The grade of the relic on the podium. A better time whose position gives no relic shows the
 // best one of the pad.
-static int CS_Podium_PrizeRelicGrade(void)
+static int CS_Podium_PrizeRelicGrade(int reward)
 {
-	const int reward = AdventureSession_PodiumReward();
 	if (reward >= ADV_REWARD_KIND_RELIC_SAPPHIRE && reward <= ADV_REWARD_KIND_RELIC_PLATINUM)
 	{
 		return reward - ADV_REWARD_KIND_RELIC_SAPPHIRE;
@@ -552,7 +575,8 @@ static int CS_Podium_PrizeRelicGrade(void)
 	return best > ADV_RELIC_SAPPHIRE ? best : ADV_RELIC_SAPPHIRE;
 }
 
-void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot *podiumPos)
+static bool CS_Podium_BirthPrize(u32 prizeModel, const char *prizeName, const SVec3Slot *podiumPos,
+                                 int reward, int index, int count)
 {
 	struct Instance *inst;
 	struct Prize *prize;
@@ -562,18 +586,7 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	inst = INSTANCE_BirthWithThread(prizeModel, prizeName, MEDIUM, OTHER, CS_Podium_Prize_ThTick1, sizeof(struct Prize), NULL);
 	if (inst == NULL)
 	{
-		if (podiumPos == NULL)
-		{
-			return;
-		}
-		if (CS_PHASE < CS_WAIT_INPUT)
-		{
-			CS_PHASE = CS_WAIT_INPUT;
-		}
-
-		// NOTE(aalhendi): Read the active tracker after birth, even on failure.
-		GAME_TRACKER->gameMode2 &= ~VEH_FREEZE_PODIUM;
-		return;
+		return false;
 	}
 
 	inst->scale.x = PODIUM_PRIZE_INITIAL_SCALE;
@@ -589,11 +602,14 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	prize->rot.y = 0;
 	prize->rot.z = 0;
 
+	prize->awardIndex = index;
+	prize->awardCount = count;
 	prize->hudOnly = podiumPos == NULL;
 	if (!prize->hudOnly)
 	{
 		// Transform the prize's initial orbit offset with the podium's light matrix.
-		MTC2(0, 0);
+		const int lateral = (2 * index + 1 - count) * PODIUM_PRIZE_WORLD_SPACING / 2;
+		MTC2((u16)lateral, 0);
 		MTC2(PODIUM_PRIZE_ORBIT_RADIUS, 1);
 		CTR_PSX_GTE_PIPELINE_DELAY();
 		gte_llv0();
@@ -612,7 +628,7 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	{
 	case STATIC_RELIC:
 	{
-		inst->colorRGBA = UI_AdventurePrizeColor(ADV_REWARD_KIND_RELIC_SAPPHIRE + CS_Podium_PrizeRelicGrade());
+		inst->colorRGBA = UI_AdventurePrizeColor(ADV_REWARD_KIND_RELIC_SAPPHIRE + CS_Podium_PrizeRelicGrade(reward));
 		prize->specLightVerticalStart = PODIUM_RELIC_SPEC_LIGHT_VERTICAL_START;
 		prize->specLightHorizontalStart = PODIUM_RELIC_SPEC_LIGHT_HORIZONTAL_START;
 		prize->specLightVerticalEnd = PODIUM_RELIC_SPEC_LIGHT_VERTICAL_END;
@@ -628,7 +644,7 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	case STATIC_GEM:
 	case STATIC_TOKEN:
 	{
-		inst->colorRGBA = UI_AdventurePrizeColor(AdventureSession_PodiumReward());
+		inst->colorRGBA = UI_AdventurePrizeColor(reward);
 		prize->specLightVerticalStart = PODIUM_GEM_SPEC_LIGHT_VERTICAL_START;
 		prize->specLightHorizontalStart = PODIUM_GEM_SPEC_LIGHT_HORIZONTAL_START;
 		prize->specLightVerticalEnd = PODIUM_GEM_SPEC_LIGHT_VERTICAL_END;
@@ -680,10 +696,10 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 
 	// A custom adventure has its own row of counters, one for every kind of reward. A podium
 	// the session did not fill, like Oxide's, keeps no counter waiting.
-	const int reward = AdventureSession_PodiumReward();
 	SVec2 counter;
 	if (AdventureSession_PrizeModel(reward) == (int)prizeModel && UI_AdventureCounters_AimPrize(reward, &counter))
 	{
+		AdventureSession_SetFlying(index, true);
 		prize->targetScreenPos.x = counter.x;
 		prize->targetScreenPos.y = counter.y - PODIUM_PRIZE_HUD_Y_OFFSET;
 	}
@@ -691,6 +707,29 @@ void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot
 	{
 		inst->flags &= ~HIDE_MODEL;
 		CS_Podium_Prize_StartFlight(inst->thread);
+	}
+	return true;
+}
+
+void CS_Podium_Prize_Init(u32 prizeModel, const char *prizeName, const SVec3Slot *podiumPos)
+{
+	const struct AdventureAward *award = AdventureSession_Award();
+	const bool group = award->count > 1 && (int)prizeModel == AdventureSession_PrizeModel(AdventureSession_PodiumReward());
+	const int count = group ? award->count : 1;
+	bool created = false;
+	for (int i = 0; i < count; i++)
+	{
+		const int reward = group ? award->rewards[i] : AdventureSession_PodiumReward();
+		const int model = group ? AdventureSession_PrizeModel(reward) : (int)prizeModel;
+		created |= CS_Podium_BirthPrize(model, prizeName, podiumPos, reward, i, count);
+	}
+	if (!created && podiumPos != NULL)
+	{
+		if (CS_PHASE < CS_WAIT_INPUT)
+		{
+			CS_PHASE = CS_WAIT_INPUT;
+		}
+		GAME_TRACKER->gameMode2 &= ~VEH_FREEZE_PODIUM;
 	}
 }
 

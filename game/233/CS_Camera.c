@@ -261,6 +261,11 @@ void CS_Camera_ThTick_Boss(struct Thread *t)
 
 void CS_Podium_PlayAwardVoice(int model)
 {
+	// Each mask line names a specific prize.
+	if (AdventureSession_Award()->count > 1)
+	{
+		return;
+	}
 	s32 hintID;
 	switch (model)
 	{

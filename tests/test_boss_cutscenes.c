@@ -37,6 +37,13 @@ void CDSYS_XAPauseForce(void)
 	s_stops++;
 }
 
+static struct AdventureAward s_award;
+
+const struct AdventureAward *AdventureSession_Award(void)
+{
+	return &s_award;
+}
+
 bool AdventureSession_FinaleOffered(void)
 {
 	return s_tracker.currAdvProfile.numRelics >= ADV_OXIDE_FINAL_RELIC_COUNT;
@@ -274,15 +281,30 @@ static void TestBossDefeatFollowsTheBoss(void)
 
 static void TestAwardVoice(void)
 {
-	CTR_TEST_SECTION("award voice");
+	CTR_TEST_SECTION("award layout and voice");
+	for (int count = 1; count <= ADV_RULES_MAX_POSITIONS; count++)
+	{
+		for (int i = 0; i < count; i++)
+		{
+			const int x = AdventureAward_Offset(i, count);
+			CTR_TEST_CHECK(x == -AdventureAward_Offset(count - i - 1, count), "the award row is centered");
+			CTR_TEST_CHECK(!i || x > AdventureAward_Offset(i - 1, count), "each tier has a distinct place in order");
+		}
+	}
 	Reset(BOSS_CUTSCENES_UNSKIPPABLE, ROO_START, CS_WAIT_INPUT);
 	s_tracker.podiumRewardID = NOFUNC;
+	s_award.count = 1;
 	CS_Podium_PlayAwardVoice(STATIC_TOKEN);
 	CTR_TEST_CHECK_EQ(s_voice, ADV_MASK_HINT_ID_CTR_TOKEN_AWARDED, "Aku Aku announces a token without a podium");
 	s_goodGuy = false;
 	CS_Podium_PlayAwardVoice(STATIC_KEY);
 	CTR_TEST_CHECK_EQ(s_voice, ADV_MASK_HINT_ID_KEY_AWARDED + ADV_MASK_HINT_UKA_UKA_XA_OFFSET, "Uka Uka announces the actual custom prize");
 	s_goodGuy = true;
+	s_award.count = 2;
+	s_voice = -1;
+	const int stops = s_stops;
+	CS_Podium_PlayAwardVoice(STATIC_KEY);
+	CTR_TEST_CHECK(s_voice == -1 && s_stops == stops, "multiple prizes neither announce one prize nor interrupt XA");
 }
 
 int main(void)

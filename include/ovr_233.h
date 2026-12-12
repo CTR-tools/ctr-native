@@ -48,11 +48,11 @@ struct Prize
 
 	// 0x8
 	SVec3 rot;
-	s16 _pad_rot;
+	s16 awardIndex;
 
 	// 0x10
 	SVec3 targetScreenPos;
-	s16 _pad_targetScreenPos;
+	s16 awardCount;
 
 	// 0x18
 	s16 specLightVerticalStart;

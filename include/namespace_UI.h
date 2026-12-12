@@ -81,7 +81,11 @@ struct UiElement3D
 	s16 _pad_lightDir;
 
 	// 0x30
-	s16 vel[4];
+	union
+	{
+		s16 vel[4];
+		s16 awardOffsetX;
+	};
 
 	// 0x38 bytes
 };

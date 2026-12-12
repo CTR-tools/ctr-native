@@ -6,9 +6,6 @@ extern struct RectMenu menuArcadeRaceEnd;
 
 enum RelicRaceEndMenuConstants
 {
-	RR_SAPPHIRE_RELIC_INDEX = 0,
-	RR_GOLD_RELIC_INDEX = 1,
-	RR_PLATINUM_RELIC_INDEX = 2,
 	RR_RACE_TIME_ONE_SECOND = 0x3c0,
 	RR_RACE_TIME_TEN_SECONDS = 0x2580,
 	RR_RACE_TIME_ONE_MINUTE = 0xe100,
@@ -77,98 +74,41 @@ global_variable Color s_highScoreIconColor223;
 // overlay 223's wider caller-side x argument through its private ABI binding.
 #define RR_DRAW_LINE_WIDE_X DecalFont_DrawLine
 
-// The tier time the team has to beat. Reading the shared accessor keeps the goal
-// shown on the results screen equal to the one the award was decided on.
-static s32 RR_TeamTargetTime(struct GameTracker *gGT, s32 tier)
-{
-	return GAMEPROG_RelicTargetTime(gGT->levelID, tier);
-}
-
-// A better time on a relic race shows the relic when its position gives nothing.
-static s32 RR_EndEvent_PodiumPrize(void)
-{
-	const int prize = AdventureSession_ShowPrize();
-	return prize != NOFUNC ? prize : STATIC_RELIC;
-}
-
 void RR_EndEvent_UnlockAward(void)
 {
-	if ((GAME_TRACKER->gameMode1 & ADVENTURE_MODE) == 0)
+	struct GameTracker *gGT = GAME_TRACKER;
+	if ((gGT->gameMode1 & ADVENTURE_MODE) == 0)
 	{
 		return;
 	}
-	// One clock and one crate pool decide the pair's relic, so both the tier
-	// comparison and the all-crates bonus are read off the team, not off player one.
-	s32 tier;
-	s32 goldTarget;
-	s32 platinumTarget;
-
+	const int tier = MainGameEnd_RelicTier(gGT, MainGameEnd_GradeDriver(gGT));
+	bool newSapphire;
+	const int highest = AdventureSession_GrantRelics(AdventureSession_PadOfLevel(gGT->levelID), tier, &newSapphire);
+	if (highest < 0)
 	{
-		struct GameTracker *gGT = GAME_TRACKER;
-
-		tier = MainGameEnd_RelicTier(gGT, MainGameEnd_GradeDriver(gGT));
-		goldTarget = RR_TeamTargetTime(gGT, RR_GOLD_RELIC_INDEX);
-		platinumTarget = RR_TeamTargetTime(gGT, RR_PLATINUM_RELIC_INDEX);
+		return;
 	}
-
+	if (newSapphire && gGT->levelID == TURBO_TRACK)
 	{
-		struct GameTracker *gGT;
-
-		gGT = GAME_TRACKER;
-
-		if (tier >= RR_SAPPHIRE_RELIC_INDEX)
+		GAME_PROGRESS.unlocks[0] |= GAME_UNLOCK_TURBO_TRACK_MASK;
+	}
+	gGT->podiumRewardID = AdventureSession_ShowPrize();
+	if (gGT->podiumRewardID != NOFUNC)
+	{
+		gGT->gameModeEnd |= NEW_RELIC;
+		if (AdventureSession_IsCustom())
 		{
-			if (AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, AdventureSession_PadOfLevel(gGT->levelID), ADV_RELIC_SAPPHIRE))
-			{
-				gGT->podiumRewardID = RR_EndEvent_PodiumPrize();
-				gGT->gameModeEnd |= NEW_RELIC;
-
-				if (gGT->levelID == TURBO_TRACK)
-				{
-					GAME_PROGRESS.unlocks[0] |= GAME_UNLOCK_TURBO_TRACK_MASK;
-				}
-			}
+			UI_AdventureResults_Birth();
 		}
 	}
-
+	if (highest > ADV_RELIC_SAPPHIRE)
 	{
-		struct GameTracker *gGT;
-
-		gGT = GAME_TRACKER;
-		if (tier >= RR_GOLD_RELIC_INDEX)
-		{
-			if (AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, AdventureSession_PadOfLevel(gGT->levelID), ADV_RELIC_GOLD))
-			{
-				gGT->podiumRewardID = RR_EndEvent_PodiumPrize();
-				gGT->gameModeEnd |= NEW_RELIC;
-
-				RR_RELIC_TIME_1MIN = goldTarget / RR_RACE_TIME_ONE_MINUTE;
-				RR_RELIC_TIME_10SEC = (goldTarget / RR_RACE_TIME_TEN_SECONDS) % 6;
-				RR_RELIC_TIME_1SEC = (goldTarget / RR_RACE_TIME_ONE_SECOND) % 10;
-				RR_RELIC_TIME_10MS = (goldTarget / (RR_RACE_TIME_ONE_SECOND / 10)) % 10;
-				RR_RELIC_TIME_1MS = ((goldTarget * 100) / RR_RACE_TIME_ONE_SECOND) % 10;
-			}
-		}
-	}
-
-	{
-		struct GameTracker *gGT;
-
-		gGT = GAME_TRACKER;
-		if (tier >= RR_PLATINUM_RELIC_INDEX)
-		{
-			if (AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, AdventureSession_PadOfLevel(gGT->levelID), ADV_RELIC_PLATINUM))
-			{
-				gGT->podiumRewardID = RR_EndEvent_PodiumPrize();
-				gGT->gameModeEnd |= NEW_RELIC;
-
-				RR_RELIC_TIME_1MIN = platinumTarget / RR_RACE_TIME_ONE_MINUTE;
-				RR_RELIC_TIME_10SEC = (platinumTarget / RR_RACE_TIME_TEN_SECONDS) % 6;
-				RR_RELIC_TIME_1SEC = (platinumTarget / RR_RACE_TIME_ONE_SECOND) % 10;
-				RR_RELIC_TIME_10MS = (platinumTarget / (RR_RACE_TIME_ONE_SECOND / 10)) % 10;
-				RR_RELIC_TIME_1MS = ((platinumTarget * 100) / RR_RACE_TIME_ONE_SECOND) % 10;
-			}
-		}
+		const int target = GAMEPROG_RelicTargetTime(gGT->levelID, highest);
+		RR_RELIC_TIME_1MIN = target / RR_RACE_TIME_ONE_MINUTE;
+		RR_RELIC_TIME_10SEC = (target / RR_RACE_TIME_TEN_SECONDS) % 6;
+		RR_RELIC_TIME_1SEC = (target / RR_RACE_TIME_ONE_SECOND) % 10;
+		RR_RELIC_TIME_10MS = (target / (RR_RACE_TIME_ONE_SECOND / 10)) % 10;
+		RR_RELIC_TIME_1MS = ((target * 100) / RR_RACE_TIME_ONE_SECOND) % 10;
 	}
 }
 
@@ -614,7 +554,11 @@ skip_countdown:
 	goto skip_relic_awarded;
 
 draw_relic_awarded:
-	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[LNG_RELIC_AWARDED], pos.x, pos.y, FONT_BIG, textColor);
+{
+	const int title = AdventureSession_IsCustom() && (AdventureSession_Award()->count > 1 || GAME_TRACKER->podiumRewardID != STATIC_RELIC)
+	                      ? LNG_YOU_WIN : LNG_RELIC_AWARDED;
+	DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[title], pos.x, pos.y, FONT_BIG, textColor);
+}
 
 skip_relic_awarded:
 

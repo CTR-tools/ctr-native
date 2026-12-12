@@ -164,13 +164,20 @@ struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudS
 
 		hudThread = PROC_BirthWithObject(UI_INSTANCE_THREAD_FLAGS, (void *)tickFunc, (char *)threadName, NULL);
 
-		// Get the object attached to the thread
+		if (hudThread == NULL)
+		{
+			return NULL;
+		}
 		ui3D = hudThread->object;
 
 		// Big Number HUD element
 		inst = INSTANCE_Birth2D(model, 0, hudThread);
 
-		// give the Instance to the thread
+		if (inst == NULL)
+		{
+			hudThread->flags |= THREAD_FLAG_DEAD;
+			return NULL;
+		}
 		hudThread->inst = inst;
 
 		createdModelID = model->id;
@@ -311,22 +318,21 @@ char *UI_ChallengeAwardText(void)
 	}
 }
 
-static void UI_INSTANCE_BirthChallengePrize(void)
+static struct Instance *UI_INSTANCE_BirthPrize(int reward, ThreadFunc tick)
 {
-	const int reward = UI_ChallengePrize();
 	const int model = AdventureSession_PrizeModel(reward);
 	struct Instance *inst = model == NOFUNC ? NULL :
-	    UI_INSTANCE_BirthWithThread(model, (int)UI_ThTick_Reward, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (int)sdata->s_token);
-	sdata->ptrToken = inst;
+	    UI_INSTANCE_BirthWithThread(model, (int)tick, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (int)sdata->s_token);
 	if (inst == NULL)
 	{
-		return;
+		return NULL;
 	}
 	inst->scale.x = inst->scale.y = inst->scale.z = 0;
 	if (model != STATIC_TROPHY)
 	{
 		inst->colorRGBA = UI_AdventurePrizeColor(reward);
 	}
+	return inst;
 }
 
 void UI_INSTANCE_InitAll(void)
@@ -362,7 +368,7 @@ void UI_INSTANCE_InitAll(void)
 		sdata->ptrMenuCrystal = UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (int)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (int)rdata.s_crystal1);
 		sdata->ptrHudCrystal = UI_INSTANCE_BirthWithThread(STATIC_CRYSTAL, (int)UI_ThTick_Reward, UI_HUD_SLOT_CRYSTAL, 0, 0, (int)rdata.s_crystal1);
 
-		UI_INSTANCE_BirthChallengePrize();
+		sdata->ptrToken = UI_INSTANCE_BirthPrize(UI_ChallengePrize(), UI_ThTick_Reward);
 
 		// make Crystal invisible
 		// NOTE(aalhendi): Menu-storage can carry CRYSTAL_CHALLENGE into tracks
@@ -477,5 +483,5 @@ void UI_INSTANCE_InitAll(void)
 	sdata->ptrHudT = UI_INSTANCE_BirthWithThread(STATIC_T, (int)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (int)sdata->s_hudt);
 	sdata->ptrHudR = UI_INSTANCE_BirthWithThread(STATIC_R, (int)UI_ThTick_CtrLetters, UI_HUD_SLOT_TOKEN_OR_CTR, 0, 0, (int)sdata->s_hudr);
 
-	UI_INSTANCE_BirthChallengePrize();
+	sdata->ptrToken = UI_INSTANCE_BirthPrize(UI_ChallengePrize(), UI_ThTick_Reward);
 }

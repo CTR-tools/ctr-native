@@ -212,6 +212,15 @@ int main(void)
 	AdventureSession_ShowPrize();
 	CTR_TEST_CHECK(!AdventureSession_PodiumBeatBoss(), "a later race podium does not");
 
+	CTR_TEST_SECTION("Relic awards");
+	bool newSapphire;
+	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
+	CTR_TEST_CHECK(AdventureSession_GrantRelics(TIGER_TEMPLE, ADV_RELIC_PLATINUM, &newSapphire) == ADV_RELIC_PLATINUM && newSapphire,
+	               "a first retail platinum also earns sapphire");
+	AdventureSession_ShowPrize();
+	CTR_TEST_CHECK(AdventureSession_Award()->count == 1 && AdventureSession_PodiumReward() == ADV_REWARD_KIND_RELIC_PLATINUM &&
+	               AdventureSession_PadWon(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE), "retail shows only the best new relic");
+
 	CTR_TEST_SECTION("Custom adventure");
 	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
 	struct AdventureRules custom;
@@ -221,6 +230,33 @@ int main(void)
 	CTR_TEST_CHECK_EQ(AdventureSession_ShownPositions(AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE)), ADV_RULES_RELIC_GRADE_COUNT,
 	                  "a custom pad shows every position");
 	int customRelic = RetailFixture_FindEventByPad(&retail, &custom, ADV_EVENT_RELIC_RACE, TIGER_TEMPLE);
+	uint8_t *positions = custom.events[customRelic].positions;
+	positions[ADV_RELIC_SAPPHIRE] = ADV_REWARD_KIND_TROPHY;
+	positions[ADV_RELIC_GOLD] = ADV_REWARD_KIND_TOKEN_BLUE;
+	positions[ADV_RELIC_PLATINUM] = ADV_REWARD_KIND_TOKEN_BLUE;
+	AdventureSession_BeginCustom(&custom);
+	CTR_TEST_CHECK_EQ(AdventureSession_GrantRelics(TIGER_TEMPLE, ADV_RELIC_PLATINUM, &newSapphire), ADV_RELIC_PLATINUM,
+	                  "one finish can earn every tier");
+	s16 groupModel = AdventureSession_ShowPrize();
+	const struct AdventureAward *award = AdventureSession_Award();
+	CTR_TEST_CHECK(award->count == ADV_RULES_RELIC_GRADE_COUNT && !memcmp(positions, award->rewards, award->count),
+	               "all prizes keep tier order including two identical tokens");
+	AdventureSession_ArriveAtHub(THE_LOST_RUINS, &groupModel);
+	CTR_TEST_CHECK(groupModel == STATIC_TOKEN && award->count == ADV_RULES_RELIC_GRADE_COUNT && AdventureSession_TakeHudPrize() == NOFUNC,
+	               "arrival preserves the whole group for one ceremony");
+	AdventureSession_SetFlying(1, true);
+	AdventureSession_SetFlying(2, true);
+	AdventureSession_SetFlying(1, false);
+	CTR_TEST_CHECK(!AdventureSession_IsFlying(1) && AdventureSession_IsFlying(2), "identical tokens land independently");
+	CTR_TEST_CHECK(AdventureSession_GrantRelics(TIGER_TEMPLE, ADV_RELIC_PLATINUM, &newSapphire) < 0 && !newSapphire,
+	               "a repeat earns no tiers");
+	positions[ADV_RELIC_PLATINUM] = ADV_REWARD_KIND_NONE;
+	AdventureSession_BeginCustom(&custom);
+	AdventureSession_GrantRelics(TIGER_TEMPLE, ADV_RELIC_SAPPHIRE, &newSapphire);
+	AdventureSession_GrantRelics(TIGER_TEMPLE, ADV_RELIC_PLATINUM, &newSapphire);
+	CTR_TEST_CHECK(!newSapphire && AdventureSession_ShowPrize() == STATIC_TOKEN && award->count == 1 &&
+	               award->rewards[0] == ADV_REWARD_KIND_TOKEN_BLUE && AdventureSession_RelicBest(TIGER_TEMPLE) == ADV_RELIC_PLATINUM,
+	               "owned and empty positions are omitted while the time still earns platinum");
 	AdventureRules_RemoveEvent(&custom, customRelic);
 	AdventureSession_BeginCustom(&custom);
 	int trophy = AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE);

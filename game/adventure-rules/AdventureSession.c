@@ -78,10 +78,9 @@ static struct
 	bool active;
 	struct AdventureRules rules;
 	struct AdventureProgress progress;
-	uint8_t prize;
-	uint8_t podiumKind;
-	bool prizeFromBoss;
-	bool podiumFromBoss;
+	struct AdventureAward pending;
+	struct AdventureAward shown;
+	bool flying[ADV_RULES_MAX_POSITIONS];
 	bool hudPrizePending;
 	bool padEntered;
 	int enteredPad;
@@ -364,16 +363,18 @@ static bool AdventureSession_BossOpen(int hub)
 	return boss >= 0 && AdventureSession_Met(boss) && !AdventureSession_Won(boss);
 }
 
-static bool AdventureSession_GrantCustom(int event, int position)
+static int AdventureSession_GrantCustom(int event, int position, int *through)
 {
 	bool wasOpen[LOAD_ADV_HUB_COUNT];
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
 		wasOpen[hub] = AdventureSession_BossOpen(hub);
 	}
-	if (!AdventureProgress_Grant(&s_custom.progress, &s_custom.rules, event, position))
+	const int count = through ? AdventureProgress_GrantThrough(&s_custom.progress, &s_custom.rules, event, position, through)
+	                          : AdventureProgress_Grant(&s_custom.progress, &s_custom.rules, event, position);
+	if (!count)
 	{
-		return false;
+		return 0;
 	}
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
@@ -382,7 +383,7 @@ static bool AdventureSession_GrantCustom(int event, int position)
 			s_custom.bossIntro[hub] = ADV_BOSS_INTRO_PENDING;
 		}
 	}
-	return true;
+	return count;
 }
 
 bool AdventureSession_PodiumOpensBoss(int hubLevel)
@@ -423,7 +424,7 @@ int AdventureSession_ArriveAtHub(int level, s16 *podiumRewardID)
 		}
 	}
 	// The scene of a boss just beaten belongs to the hub returned to.
-	const bool beatBoss = *podiumRewardID != NOFUNC && s_custom.podiumFromBoss;
+	const bool beatBoss = *podiumRewardID != NOFUNC && s_custom.shown.fromBoss;
 	const bool stays = beatBoss || s_custom.bossIntro[arrival] == ADV_BOSS_INTRO_PENDING;
 	const int hubLevel = GEM_STONE_VALLEY + (stays ? arrival : AdventureSession_HubToIntroduce(arrival));
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
@@ -438,12 +439,12 @@ int AdventureSession_ArriveAtHub(int level, s16 *podiumRewardID)
 	{
 		*podiumRewardID = AdventureSession_ShowPrize();
 	}
-	s_custom.hudPrizePending = *podiumRewardID == NOFUNC && s_custom.prize != ADV_REWARD_KIND_NONE;
+	s_custom.hudPrizePending = *podiumRewardID == NOFUNC && s_custom.pending.count != 0;
 	if (s_custom.hudPrizePending)
 	{
 		AdventureSession_ShowPrize();
 	}
-	s_custom.prize = ADV_REWARD_KIND_NONE;
+	s_custom.pending = (struct AdventureAward){0};
 	return hubLevel;
 }
 
@@ -454,7 +455,7 @@ int AdventureSession_TakeHudPrize(void)
 		return NOFUNC;
 	}
 	s_custom.hudPrizePending = false;
-	return AdventureSession_PrizeModel(s_custom.podiumKind);
+	return AdventureSession_PrizeModel(AdventureSession_PodiumReward());
 }
 
 bool AdventureSession_Grant(int event, int position)
@@ -465,21 +466,78 @@ bool AdventureSession_Grant(int event, int position)
 	{
 		return false;
 	}
-	s_custom.prize = rules->events[event].positions[position];
-	s_custom.prizeFromBoss = rules->events[event].kind == ADV_EVENT_BOSS;
 	if (s_custom.active)
 	{
-		return AdventureSession_GrantCustom(event, position);
+		if (!AdventureSession_GrantCustom(event, position, NULL))
+		{
+			return false;
+		}
 	}
-	AdventureRetailBits_Grant(GAME_ADV_PROGRESS.rewards, rules, event, position);
+	else
+	{
+		AdventureRetailBits_Grant(GAME_ADV_PROGRESS.rewards, rules, event, position);
+	}
+	const int reward = rules->events[event].positions[position];
+	s_custom.pending = (struct AdventureAward){
+		.rewards = {reward},
+		.count = reward != ADV_REWARD_KIND_NONE,
+		.fromBoss = rules->events[event].kind == ADV_EVENT_BOSS,
+	};
 	return true;
+}
+
+int AdventureSession_GrantRelics(int pad, int tier, bool *newSapphire)
+{
+	const int event = AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, pad);
+	int grades[ADV_RULES_RELIC_GRADE_COUNT];
+	int count = 0;
+	if (s_custom.active)
+	{
+		count = AdventureSession_GrantCustom(event, tier, grades);
+		s_custom.pending = (struct AdventureAward){0};
+		for (int i = 0; i < count; i++)
+		{
+			const int reward = s_custom.rules.events[event].positions[grades[i]];
+			if (reward != ADV_REWARD_KIND_NONE)
+			{
+				s_custom.pending.rewards[s_custom.pending.count++] = reward;
+			}
+		}
+	}
+	else
+	{
+		for (int grade = ADV_RELIC_SAPPHIRE; grade <= tier && grade < ADV_RULES_RELIC_GRADE_COUNT; grade++)
+		{
+			if (AdventureSession_Grant(event, grade))
+			{
+				grades[count++] = grade;
+			}
+		}
+	}
+	*newSapphire = count && grades[0] == ADV_RELIC_SAPPHIRE;
+	return count ? grades[count - 1] : -1;
 }
 
 int AdventureSession_ShowPrize(void)
 {
-	s_custom.podiumKind = s_custom.prize;
-	s_custom.podiumFromBoss = s_custom.prizeFromBoss;
-	return AdventureSession_PrizeModel(s_custom.prize);
+	s_custom.shown = s_custom.pending;
+	memset(s_custom.flying, 0, sizeof(s_custom.flying));
+	return AdventureSession_PrizeModel(AdventureSession_PodiumReward());
+}
+
+const struct AdventureAward *AdventureSession_Award(void)
+{
+	return &s_custom.shown;
+}
+
+void AdventureSession_SetFlying(int index, bool flying)
+{
+	s_custom.flying[index] = flying;
+}
+
+bool AdventureSession_IsFlying(int index)
+{
+	return s_custom.flying[index];
 }
 
 int AdventureSession_ShownPositions(int event)
@@ -507,12 +565,12 @@ int AdventureSession_PrizeModel(int rewardKind)
 
 bool AdventureSession_PodiumBeatBoss(void)
 {
-	return s_custom.podiumFromBoss;
+	return s_custom.shown.fromBoss;
 }
 
 int AdventureSession_PodiumReward(void)
 {
-	return s_custom.podiumKind;
+	return s_custom.shown.count ? s_custom.shown.rewards[s_custom.shown.count - 1] : ADV_REWARD_KIND_NONE;
 }
 
 bool AdventureSession_GrantPad(int kind, int pad, int position)
