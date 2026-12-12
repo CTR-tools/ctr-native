@@ -32,12 +32,17 @@ static const char *const s_rewardNames[] = {
 static const char *const s_counterNames[] = {"trophies", "hub-trophies", "relics", "gold-relics", "platinum-relics", "keys", "gems", "tokens", "token-color", "event-won"};
 static const char *const s_doorNames[] = {"beach-to-gem-stone-valley", "gem-stone-valley-to-cups", "beach-to-glacier-park",
                                           "lost-ruins-to-glacier-park", "glacier-park-to-citadel-city"};
+static const char *const s_bossNames[] = {
+    [ADV_BOSS_NITROS_OXIDE] = "nitros-oxide", [ADV_BOSS_RIPPER_ROO] = "ripper-roo", [ADV_BOSS_PAPU_PAPU] = "papu-papu",
+    [ADV_BOSS_KOMODO_JOE] = "komodo-joe",     [ADV_BOSS_PINSTRIPE] = "pinstripe",
+};
 
 CTR_STATIC_ASSERT(LEN(s_kindNames) == ADV_EVENT_KIND_COUNT);
 CTR_STATIC_ASSERT(LEN(s_colorNames) == ADV_RULES_TOKEN_COLOR_COUNT);
 CTR_STATIC_ASSERT(LEN(s_rewardNames) == ADV_REWARD_KIND_COUNT);
 CTR_STATIC_ASSERT(LEN(s_counterNames) == ADV_COUNTER_COUNT);
 CTR_STATIC_ASSERT(LEN(s_doorNames) == ADV_RULES_DOOR_COUNT);
+CTR_STATIC_ASSERT(LEN(s_bossNames) == LOAD_ADV_HUB_COUNT);
 
 // ---- Decoding ----
 
@@ -256,10 +261,25 @@ static bool ReadRewards(struct Decoder *decoder, toml_datum_t event, struct Adve
 	return true;
 }
 
+// Who waits in a garage; the hub's original boss unless named.
+static bool ReadBoss(struct Decoder *decoder, toml_datum_t table, struct AdventureBoss *boss)
+{
+	int character = boss->character;
+	int weapons = boss->weapons;
+	if (!ReadName(decoder, table, "boss", s_bossNames, LOAD_ADV_HUB_COUNT, false, &character) ||
+	    !ReadName(decoder, table, "weapons", s_bossNames, LOAD_ADV_HUB_COUNT, false, &weapons))
+	{
+		return false;
+	}
+	*boss = (struct AdventureBoss){.character = (uint8_t)character, .weapons = (uint8_t)weapons};
+	return true;
+}
+
 // Read portals after the events, so either activation can reference any event.
 static bool ReadPortals(struct Decoder *decoder, toml_datum_t root)
 {
 	static const char *const keys[] = {"hub", "id", "track", "main", "challenge"};
+	static const char *const garageKeys[] = {"hub", "id", "track", "boss", "weapons", "main", "challenge"};
 	bool seen[LOAD_ADV_HUB_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT] = {0};
 	toml_datum_t list = toml_get(root, "portal");
 	if (list.type != TOML_UNKNOWN && list.type != TOML_ARRAY)
@@ -270,15 +290,19 @@ static bool ReadPortals(struct Decoder *decoder, toml_datum_t root)
 	{
 		toml_datum_t table = list.u.arr.elem[i];
 		int hub = 0, id = 0;
-		if (table.type != TOML_TABLE || !OnlyKeys(decoder, table, keys, (int)LEN(keys)) ||
-		    !ReadCoordinate(decoder, table, "hub", LOAD_ADV_HUB_COUNT, &hub) ||
+		if (table.type != TOML_TABLE || !ReadCoordinate(decoder, table, "hub", LOAD_ADV_HUB_COUNT, &hub) ||
 		    !ReadCoordinate(decoder, table, "id", ADV_RULES_PORTAL_LOOKUP_COUNT, &id))
 		{
 			return table.type == TOML_TABLE ? false : Fail(decoder, &table, "a portal must be a table");
 		}
-		bool race = AdventureRules_PortalExists(ADV_EVENT_TROPHY_RACE, hub, id);
-		if (seen[hub][id] || (!race && !AdventureRules_PortalExists(ADV_EVENT_BOSS, hub, id) &&
-		                     !AdventureRules_PortalExists(ADV_EVENT_GEM_CUP, hub, id)))
+		const bool garage = AdventureRules_PortalExists(ADV_EVENT_BOSS, hub, id);
+		const bool race = garage || AdventureRules_PortalExists(ADV_EVENT_TROPHY_RACE, hub, id);
+		if (!OnlyKeys(decoder, table, garage ? garageKeys : keys, garage ? (int)LEN(garageKeys) : (int)LEN(keys)) ||
+		    (garage && !ReadBoss(decoder, table, &decoder->rules->bosses[hub])))
+		{
+			return false;
+		}
+		if (seen[hub][id] || (!race && !AdventureRules_PortalExists(ADV_EVENT_GEM_CUP, hub, id)))
 		{
 			return Fail(decoder, &table, "duplicate or unknown portal");
 		}
@@ -523,6 +547,10 @@ static void PutPortals(struct Writer *writer, const struct AdventureRules *rules
 			if (portal->level >= 0)
 			{
 				PutDestination(writer, portal->level);
+			}
+			if (AdventureRules_PortalExists(ADV_EVENT_BOSS, hub, id))
+			{
+				Put(writer, "boss = \"%s\"\nweapons = \"%s\"\n", s_bossNames[rules->bosses[hub].character], s_bossNames[rules->bosses[hub].weapons]);
 			}
 			PutRequirement(writer, rules, "main", mainGate);
 			PutRequirement(writer, rules, "challenge", challenge);

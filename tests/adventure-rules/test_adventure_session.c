@@ -226,9 +226,26 @@ int main(void)
 	CTR_TEST_CHECK(relicCounts[ADV_RELIC_SAPPHIRE] == 0 && relicCounts[ADV_RELIC_GOLD] == 0 && relicCounts[ADV_RELIC_PLATINUM] == 1,
 	               "retail pause counts only the best grade per track");
 
+	CTR_TEST_SECTION("Bosses");
+	for (int bossID = 0; bossID <= ADV_BOSS_ID_OXIDE_FINAL; bossID++)
+	{
+		CTR_TEST_CHECK_EQ(AdventureSession_BossIdentity(bossID), bossID, "the original bosses are themselves");
+	}
+	CTR_TEST_CHECK_EQ(AdventureSession_BossHomeTrack(ADV_BOSS_KOMODO_JOE), DRAGON_MINES, "and race on their tracks");
+
 	CTR_TEST_SECTION("Custom adventure");
 	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
 	struct AdventureRules custom;
+	AdventureRules_InitRetail(&custom, &retail.source);
+	custom.bosses[ADV_HUB_N_SANITY_BEACH].character = ADV_BOSS_NITROS_OXIDE;
+	custom.bosses[ADV_HUB_GEM_STONE_VALLEY].character = ADV_BOSS_PAPU_PAPU;
+	AdventureSession_BeginCustom(&custom);
+	CTR_TEST_CHECK_EQ(AdventureSession_BossIdentity(0), ADV_BOSS_ID_OXIDE, "Oxide in a hub garage sounds like Oxide");
+	CTR_TEST_CHECK_EQ(AdventureSession_BossIdentity(ADV_BOSS_ID_OXIDE_FINAL), ADV_BOSS_PAPU_PAPU - ADV_BOSS_RIPPER_ROO,
+	                  "a final boss that is not Oxide keeps their own name");
+	CTR_TEST_CHECK_EQ(AdventureSession_BossEventByID(0), AdventureRules_FindEvent(&custom, ADV_EVENT_BOSS, ADV_HUB_N_SANITY_BEACH, ADV_RULES_OXIDE_PORTAL),
+	                  "the reward stays with the garage");
+	AdventureSession_EndCustom();
 	AdventureRules_InitRetail(&custom, &retail.source);
 	CTR_TEST_CHECK_EQ(AdventureSession_ShownPositions(AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE)), 1, "a retail pad shows one relic");
 	AdventureSession_BeginCustom(&custom);

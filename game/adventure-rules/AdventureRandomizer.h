@@ -5,8 +5,8 @@
 
 #include "AdventureRules.h"
 
-// Deals the tracks of the portals that play one, which are the tracks to draw from, out
-// among those portals, any track to any portal. Events a track does not host turn into ones
+// Deals the tracks of the portals that play one, garages aside, out among those portals, any
+// track to any portal. Events a track does not host turn into ones
 // it does or are dropped, which can leave thresholds nothing meets.
 void AdventureRandomizer_Destinations(struct AdventureRules *rules, uint32_t seed);
 
@@ -16,8 +16,15 @@ struct AdventureRandomizerOptions
 	bool destinations;
 	bool rewards;
 	bool keys;
+	bool bossCharacters;
+	bool bossWeapons;
+	bool bossTracks;
 	bool requirements;
 };
+
+// Deals the original bosses and their weapons out among the garages, each on its own, and gives
+// each garage a different track of those the portals race on.
+void AdventureRandomizer_Bosses(struct AdventureRules *rules, const struct AdventureRandomizerOptions *options, uint32_t seed);
 
 // Deals the rewards of the positions that hold one out among all the positions, the keys
 // staying where they are unless the options move them. Positions can end up with nothing.

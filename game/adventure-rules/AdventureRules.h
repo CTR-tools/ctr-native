@@ -57,6 +57,16 @@ enum AdventureHub
 	ADV_HUB_CITADEL_CITY = CITADEL_CITY - GEM_STONE_VALLEY,
 };
 
+// The original bosses, named by the hub each one guards there.
+enum AdventureBossName
+{
+	ADV_BOSS_NITROS_OXIDE = ADV_HUB_GEM_STONE_VALLEY,
+	ADV_BOSS_RIPPER_ROO = ADV_HUB_N_SANITY_BEACH,
+	ADV_BOSS_PAPU_PAPU = ADV_HUB_THE_LOST_RUINS,
+	ADV_BOSS_KOMODO_JOE = ADV_HUB_GLACIER_PARK,
+	ADV_BOSS_PINSTRIPE = ADV_HUB_CITADEL_CITY,
+};
+
 enum AdventureDoorIndex
 {
 	ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY = ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY - ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY,
@@ -169,9 +179,16 @@ enum AdventureActivation
 
 struct AdventurePortal
 {
-	int16_t level; // -1 for a garage, cup or empty portal.
+	int16_t level; // -1 for a cup or empty portal.
 	int8_t events[ADV_EVENT_KIND_COUNT]; // -1 for absent events.
 	struct AdventureRequirement access[ADV_ACTIVATION_COUNT];
+};
+
+// Who waits in a hub's garage and which original boss's weapons they use.
+struct AdventureBoss
+{
+	uint8_t character;
+	uint8_t weapons;
 };
 
 struct AdventureRules
@@ -182,11 +199,12 @@ struct AdventureRules
 	struct AdventureEvent events[ADV_RULES_MAX_EVENTS];
 	struct AdventurePortal portals[LOAD_ADV_HUB_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
 	struct AdventureDoor doors[ADV_RULES_DOOR_COUNT];
+	struct AdventureBoss bosses[LOAD_ADV_HUB_COUNT];
 };
 
 // Inputs retail owns outside this module: the four hubs' race tracks in hub and portal
 // order, the per-level token color group and trophies needed to open (ADV_RULES_RETAIL_LEVEL_COUNT entries), the keys
-// each retail hub ID asks for, each hub's arena, and the two relic-only levels.
+// each retail hub ID asks for, each hub's arena and boss track, and the two relic-only levels.
 struct AdventureRetailSource
 {
 	const int16_t *hubTrackIDs;
@@ -195,12 +213,13 @@ struct AdventureRetailSource
 	const int16_t *keysNeededByHubID;
 	// By hub ID; Gem Stone Valley has none.
 	int16_t arenaLevels[LOAD_ADV_HUB_COUNT];
+	int16_t bossLevels[LOAD_ADV_HUB_COUNT];
 	int16_t relicOnlyLevels[ADV_REWARD_RELIC_TRACK_COUNT - ADV_REWARD_RACE_TRACK_COUNT];
 };
 
 void AdventureRules_InitRetail(struct AdventureRules *rules, const struct AdventureRetailSource *source);
 
-// An empty rules set: no events, no requirements, the doors in their places. Add events
+// An empty rules set: no events, no requirements, the doors and bosses in their places. Add events
 // with AdventureRules_AddEvent, fill the requirements, then call RecountPositions.
 void AdventureRules_Clear(struct AdventureRules *rules);
 

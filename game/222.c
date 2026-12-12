@@ -645,8 +645,8 @@ race_won:
 				}
 			}
 
-			// Pinstripe's podium is in Gem Stone Valley.
-			if ((GAME_TRACKER->levelID == HOT_AIR_SKYWAY) && (GAME_TRACKER->podiumRewardID != NOFUNC) && AdventureSession_PodiumBeatBoss())
+			// The podium for Citadel City's boss is in Gem Stone Valley.
+			if ((GAME_TRACKER->bossID == ADV_BOSS_ID_CITADEL_CITY) && (GAME_TRACKER->podiumRewardID != NOFUNC) && AdventureSession_PodiumBeatBoss())
 			{
 				MainRaceTrack_RequestLoad(GEM_STONE_VALLEY);
 				return;

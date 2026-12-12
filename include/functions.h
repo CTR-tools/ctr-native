@@ -286,7 +286,7 @@ void Audio_AdvHub_SwapSong(int levelID);
 void Audio_SetMaskSong(u32 tempo);
 void Audio_Update1(void);
 void Audio_SetDefaults(void);
-void Audio_SetReverbMode(int levelID, u32 isBossRace, int bossID);
+void Audio_SetReverbMode(int levelID);
 void Music_SetIntro(void);
 void Music_LoadBanks(void);
 struct NativeTrackMetadata;
@@ -1254,6 +1254,8 @@ void CS_LoadBossCallback(struct LoadQueueSlot *lqs);
 void CS_Camera_ThTick_Boss(struct Thread *t);
 void CS_Camera_EndBoss(void);
 b32 CS_Camera_BoolGotoBoss(void);
+// Moves on to the boss scene that follows the one playing, if any.
+b32 CS_Camera_NextBossScene(void);
 void CS_Camera_ThTick_Podium(struct Thread *th);
 void CS_OVR233_ResetData(void);
 char *CS_OVR233_TranslateRetailOpcodePointer(char *opCodeAt);

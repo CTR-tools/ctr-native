@@ -108,7 +108,6 @@ void AH_Garage_Open(struct ScratchpadStruct *sps, void *hitObject)
 
 void AH_Garage_ThTick(struct Thread *t)
 {
-	s16 raceLevels[5] = {AH_BOSS_RACE_LEVELS};
 	struct GameTracker *gGT = GAME_TRACKER;
 	s16 bosses[5] = {AH_BOSS_CHARACTER_IDS};
 	struct PushBuffer *view;
@@ -258,7 +257,7 @@ if (!g_config.unlockAllPortals)
 			// draw string, lng_challenge
 			DecalFont_DrawLine(
 
-			    GAME_LANGUAGE_STRINGS[AH_BOSS_CHALLENGE_TEXT[challengeBosses[GAME_TRACKER->levelID - GEM_STONE_VALLEY]]],
+			    GAME_LANGUAGE_STRINGS[AH_BOSS_CHALLENGE_TEXT[AdventureSession_BossIdentity(challengeBosses[GAME_TRACKER->levelID - GEM_STONE_VALLEY])]],
 
 			    view->rect.x + (view->rect.w >> 1), ((view->rect.y + view->rect.h) - 0x1e), FONT_BIG, JUSTIFY_CENTER | ORANGE);
 		}
@@ -355,11 +354,11 @@ openGarage:
 		}
 
 		// Set the boss character, in the driver slot past the players
-		GAME_CHARACTER_IDS[LOAD_AdventureBossDriverSlot()] = AH_LEVEL_METADATA[raceLevels[GAME_TRACKER->levelID - GEM_STONE_VALLEY]].characterID_Boss;
+		GAME_CHARACTER_IDS[LOAD_AdventureBossDriverSlot()] = AdventureSession_BossCharacter(AdventureSession_Boss(GAME_TRACKER->bossID)->character);
 
 		// NOTE(aalhendi): Retail reloads the destination after the callback.
 		RaceFlag_SetDrawOrder(1);
-		MainRaceTrack_RequestLoad(raceLevels[GAME_TRACKER->levelID - GEM_STONE_VALLEY]);
+		MainRaceTrack_RequestLoad(AdventureSession_Rules()->portals[GAME_TRACKER->levelID - GEM_STONE_VALLEY][ADV_RULES_OXIDE_PORTAL].level);
 	}
 }
 	return;

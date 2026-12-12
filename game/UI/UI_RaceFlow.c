@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <level_info.h>
 #include <text/content_text.h>
 
@@ -178,7 +179,7 @@ void UI_RaceStart_IntroText1P(void)
 						}
 						goto LAB_80055930;
 					}
-					textArrayIndex = gGT->bossID;
+					textArrayIndex = AdventureSession_BossIdentity(gGT->bossID);
 					txtArray = &data.lng_challenge[0];
 				}
 

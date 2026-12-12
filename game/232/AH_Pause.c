@@ -318,8 +318,8 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 				rowY += AH_PAUSE_ROW_STEP_Y;
 			}
 		}
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[GAME_CHARACTER_METADATA[page->characterID_Boss].name_LNG_long], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y,
-		                   FONT_BIG, WHITE);
+		const int boss = AdventureSession_BossCharacter(AdventureSession_Rules()->bosses[hubID].character);
+		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[GAME_CHARACTER_METADATA[boss].name_LNG_long], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, WHITE);
 		if (hubID != 0)
 		{
 			member = AH_Pause_PlaceIcon(member, AdventureSession_BossEvent(page->hubID), 0, savedPosX + iconX + Widescreen_ScaleWidth(AH_PAUSE_ROW_ICON_STEP_X),

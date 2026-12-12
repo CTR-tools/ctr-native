@@ -12,6 +12,7 @@ void AdventureRules_Clear(struct AdventureRules *rules)
 	memset(rules, 0, sizeof(*rules));
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
+		rules->bosses[hub] = (struct AdventureBoss){.character = (uint8_t)hub, .weapons = (uint8_t)hub};
 		for (int i = 0; i < ADV_RULES_PORTAL_LOOKUP_COUNT; i++)
 		{
 			struct AdventurePortal *portal = &rules->portals[hub][i];
@@ -214,6 +215,10 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 		AdventureRules_InitRetailRelic(relic);
 	}
 
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		rules->portals[hub][ADV_RULES_OXIDE_PORTAL].level = source->bossLevels[hub];
+	}
 	// Each hub's boss grants its key; the arena grants the purple (fifth color) token.
 	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
 	{
@@ -324,7 +329,7 @@ bool AdventureRules_Hosts(int kind, int level)
 	{
 		return level >= NITRO_COURT && level <= LAB_BASEMENT;
 	}
-	if (kind == ADV_EVENT_BOSS || kind == ADV_EVENT_FINAL_BOSS || kind == ADV_EVENT_GEM_CUP)
+	if (kind == ADV_EVENT_GEM_CUP)
 	{
 		return level == -1;
 	}

@@ -12,7 +12,9 @@ enum AdventureRandomizeRow
 	ADV_RANDOMIZE_CUP_TRACKS,
 	ADV_RANDOMIZE_REWARDS,
 	ADV_RANDOMIZE_KEYS,
-	ADV_RANDOMIZE_BOSSES,
+	ADV_RANDOMIZE_BOSS_CHARACTERS,
+	ADV_RANDOMIZE_BOSS_WEAPONS,
+	ADV_RANDOMIZE_BOSS_TRACKS,
 	ADV_RANDOMIZE_REQUIREMENTS,
 	ADV_RANDOMIZE_ENSURE_CUPS,
 	ADV_RANDOMIZE_ENSURE_ARENAS,
@@ -27,7 +29,9 @@ static const int s_adventureRandomizeLabels[ADV_RANDOMIZE_ROW_COUNT] = {
 	[ADV_RANDOMIZE_CUP_TRACKS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_CUP_TRACKS,
 	[ADV_RANDOMIZE_REWARDS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REWARDS,
 	[ADV_RANDOMIZE_KEYS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_KEYS,
-	[ADV_RANDOMIZE_BOSSES] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSSES,
+	[ADV_RANDOMIZE_BOSS_CHARACTERS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSS_CHARACTERS,
+	[ADV_RANDOMIZE_BOSS_WEAPONS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSS_WEAPONS,
+	[ADV_RANDOMIZE_BOSS_TRACKS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSS_TRACKS,
 	[ADV_RANDOMIZE_REQUIREMENTS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS,
 	[ADV_RANDOMIZE_ENSURE_CUPS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_ENSURE_CUPS,
 	[ADV_RANDOMIZE_ENSURE_ARENAS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_ENSURE_ARENAS,
@@ -46,6 +50,9 @@ static bool *AdventureRandomize_Toggle(enum AdventureRandomizeRow row)
 		[ADV_RANDOMIZE_DESTINATIONS] = &s_randomizeOptions.destinations,
 		[ADV_RANDOMIZE_REWARDS] = &s_randomizeOptions.rewards,
 		[ADV_RANDOMIZE_KEYS] = &s_randomizeOptions.keys,
+		[ADV_RANDOMIZE_BOSS_CHARACTERS] = &s_randomizeOptions.bossCharacters,
+		[ADV_RANDOMIZE_BOSS_WEAPONS] = &s_randomizeOptions.bossWeapons,
+		[ADV_RANDOMIZE_BOSS_TRACKS] = &s_randomizeOptions.bossTracks,
 		[ADV_RANDOMIZE_REQUIREMENTS] = &s_randomizeOptions.requirements,
 	};
 	return toggles[row];
@@ -56,7 +63,15 @@ static bool AdventureRandomize_Enabled(enum AdventureRandomizeRow row)
 {
 	if (row == ADV_RANDOMIZE_APPLY)
 	{
-		return s_randomizeOptions.destinations || s_randomizeOptions.rewards || s_randomizeOptions.keys || s_randomizeOptions.requirements;
+		for (int other = 0; other < ADV_RANDOMIZE_APPLY; other++)
+		{
+			const bool *toggle = AdventureRandomize_Toggle((enum AdventureRandomizeRow)other);
+			if (toggle != NULL && *toggle)
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 	return AdventureRandomize_Toggle(row) != NULL;
 }

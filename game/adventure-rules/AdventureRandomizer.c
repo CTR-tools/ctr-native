@@ -70,7 +70,7 @@ void AdventureRandomizer_Destinations(struct AdventureRules *rules, uint32_t see
 		for (int i = 0; i < ADV_RULES_PORTAL_LOOKUP_COUNT; i++)
 		{
 			struct AdventurePortal *portal = &rules->portals[hub][i];
-			if (portal->level >= 0)
+			if (i != ADV_RULES_OXIDE_PORTAL && portal->level >= 0)
 			{
 				levels[count++] = &portal->level;
 			}
@@ -84,6 +84,59 @@ void AdventureRandomizer_Destinations(struct AdventureRules *rules, uint32_t see
 		*levels[j] = level;
 	}
 	AdventureRandomizer_Adapt(rules);
+}
+
+// A permutation of the original bosses, by hub.
+static void AdventureRandomizer_ShuffleBosses(struct RngDeadCoedState *rng, uint8_t bosses[LOAD_ADV_HUB_COUNT])
+{
+	for (int i = 0; i < LOAD_ADV_HUB_COUNT; i++)
+	{
+		const int drawn = (int)((uint32_t)RngDeadCoed(rng) % (uint32_t)(i + 1));
+		bosses[i] = bosses[drawn];
+		bosses[drawn] = (uint8_t)i;
+	}
+}
+
+static void AdventureRandomizer_BossTracks(struct RngDeadCoedState *rng, struct AdventureRules *rules)
+{
+	int16_t tracks[ADV_RANDOMIZER_MAX_PORTALS];
+	int count = 0;
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		for (int i = 0; i < ADV_RULES_PORTAL_LOOKUP_COUNT; i++)
+		{
+			const int16_t level = rules->portals[hub][i].level;
+			if (i != ADV_RULES_OXIDE_PORTAL && AdventureRules_Hosts(ADV_EVENT_BOSS, level))
+			{
+				tracks[count++] = level;
+			}
+		}
+	}
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT && count > 0; hub++)
+	{
+		const int drawn = (int)((uint32_t)RngDeadCoed(rng) % (uint32_t)count);
+		rules->portals[hub][ADV_RULES_OXIDE_PORTAL].level = tracks[drawn];
+		tracks[drawn] = tracks[--count];
+	}
+}
+
+void AdventureRandomizer_Bosses(struct AdventureRules *rules, const struct AdventureRandomizerOptions *options, uint32_t seed)
+{
+	struct RngDeadCoedState rng = {.state0 = seed, .state1 = ADV_RANDOMIZER_SEED_SALT};
+	uint8_t characters[LOAD_ADV_HUB_COUNT] = {0};
+	uint8_t weapons[LOAD_ADV_HUB_COUNT] = {0};
+	AdventureRandomizer_ShuffleBosses(&rng, characters);
+	AdventureRandomizer_ShuffleBosses(&rng, weapons);
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		struct AdventureBoss *boss = &rules->bosses[hub];
+		boss->character = options->bossCharacters ? characters[hub] : boss->character;
+		boss->weapons = options->bossWeapons ? weapons[hub] : boss->weapons;
+	}
+	if (options->bossTracks)
+	{
+		AdventureRandomizer_BossTracks(&rng, rules);
+	}
 }
 
 static uint8_t *AdventureRandomizer_Reward(struct AdventureRules *rules, struct AdventureRandomizerSlot slot)
@@ -471,6 +524,7 @@ bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options,
 	{
 		AdventureRandomizer_Destinations(&rules, seed);
 	}
+	AdventureRandomizer_Bosses(&rules, options, seed);
 	AdventureRandomizer_Rewards(&rules, options, seed);
 	const bool playable = options->requirements ? AdventureRandomizer_Requirements(&rules, seed) : AdventureValidation_LowerThresholds(&rules);
 	if (playable)

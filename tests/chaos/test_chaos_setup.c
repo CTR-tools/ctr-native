@@ -1175,9 +1175,20 @@ static void TestRandomizeScreen(void)
 	menu->rowSelected = ADV_RANDOMIZE_APPLY;
 	RandomizeFrame(BTN_CROSS);
 	CTR_TEST_CHECK(s_randomizeOptions.rewards && s_randomizeOptions.keys && s_randomizes == 3, "rewards and keys can be asked for on their own");
-	menu->rowSelected = ADV_RANDOMIZE_BOSSES;
+	s_randomizeOptions = (struct AdventureRandomizerOptions){0};
+	for (int row = ADV_RANDOMIZE_BOSS_CHARACTERS; row <= ADV_RANDOMIZE_BOSS_TRACKS; row++)
+	{
+		menu->rowSelected = row;
+		RandomizeFrame(BTN_RIGHT);
+	}
+	CTR_TEST_CHECK(s_randomizeOptions.bossCharacters && s_randomizeOptions.bossWeapons && s_randomizeOptions.bossTracks,
+	               "bosses, their weapons and their tracks are asked for apart");
+	menu->rowSelected = ADV_RANDOMIZE_APPLY;
 	RandomizeFrame(BTN_CROSS);
-	CTR_TEST_CHECK_EQ(s_randomizes, 3, "rows still to be built do nothing");
+	CTR_TEST_CHECK_EQ(s_randomizes, 4, "bosses can be randomized on their own");
+	menu->rowSelected = ADV_RANDOMIZE_POOL;
+	RandomizeFrame(BTN_CROSS);
+	CTR_TEST_CHECK_EQ(s_randomizes, 4, "rows still to be built do nothing");
 	s_randomizeOptions = (struct AdventureRandomizerOptions){.destinations = true};
 	sdata->ptrDesiredMenu = NULL;
 	RandomizeFrame(BTN_TRIANGLE);

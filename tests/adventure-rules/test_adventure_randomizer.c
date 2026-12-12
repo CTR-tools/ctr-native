@@ -214,6 +214,74 @@ static void TestRequirements(const struct AdventureRules *original)
 	CTR_TEST_CHECK(failed == 0 && notRising == 0, "and the bosses still rise with the original rewards");
 }
 
+// Whether every original boss appears once.
+static bool IsPermutation(const uint8_t bosses[LOAD_ADV_HUB_COUNT])
+{
+	bool seen[LOAD_ADV_HUB_COUNT] = {0};
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		if (bosses[hub] >= LOAD_ADV_HUB_COUNT || seen[bosses[hub]])
+		{
+			return false;
+		}
+		seen[bosses[hub]] = true;
+	}
+	return true;
+}
+
+static void TestBosses(const struct AdventureRules *original)
+{
+	CTR_TEST_SECTION("Bosses");
+	s_retail = *original;
+	int failed = 0, notDealt = 0, unsuited = 0, repeated = 0, leaked = 0;
+	int charactersMoved = 0, weaponsMoved = 0, apart = 0;
+	bool raced[GEM_STONE_VALLEY] = {0};
+	for (int combination = 1; combination < 1 << 4; combination++)
+	{
+		const struct AdventureRandomizerOptions some = {
+			.bossCharacters = combination & 1, .bossWeapons = combination & 2, .bossTracks = combination & 4, .destinations = combination & 8};
+		for (uint32_t seed = 0; seed < 200; seed++)
+		{
+			failed += !AdventureRandomizer_Apply(&some, seed);
+			uint8_t characters[LOAD_ADV_HUB_COUNT];
+			uint8_t weapons[LOAD_ADV_HUB_COUNT];
+			bool used[GEM_STONE_VALLEY] = {0};
+			for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+			{
+				characters[hub] = s_active.bosses[hub].character;
+				weapons[hub] = s_active.bosses[hub].weapons;
+				const int track = s_active.portals[hub][ADV_RULES_OXIDE_PORTAL].level;
+				if (!AdventureRules_Hosts(ADV_EVENT_BOSS, track))
+				{
+					unsuited++;
+					continue;
+				}
+				repeated += used[track];
+				used[track] = raced[track] = true;
+				leaked += !some.bossTracks && track != original->portals[hub][ADV_RULES_OXIDE_PORTAL].level;
+				leaked += !some.bossCharacters && characters[hub] != hub;
+				leaked += !some.bossWeapons && weapons[hub] != hub;
+				charactersMoved += characters[hub] != hub;
+				weaponsMoved += weapons[hub] != hub;
+				apart += some.bossCharacters && some.bossWeapons && characters[hub] != weapons[hub];
+			}
+			notDealt += !IsPermutation(characters) || !IsPermutation(weapons);
+		}
+	}
+	int tracks = 0;
+	for (int level = 0; level < NITRO_COURT; level++)
+	{
+		tracks += raced[level];
+	}
+	CTR_TEST_CHECK_EQ(failed, 0, "any mix of the boss options is completable");
+	CTR_TEST_CHECK_EQ(leaked, 0, "each option moves only its own part");
+	CTR_TEST_CHECK_EQ(notDealt, 0, "every boss and every set of weapons guards one garage");
+	CTR_TEST_CHECK_EQ(unsuited, 0, "bosses race on race tracks");
+	CTR_TEST_CHECK_EQ(repeated, 0, "and no two on the same one");
+	CTR_TEST_CHECK_EQ(tracks, ADV_REWARD_RELIC_TRACK_COUNT, "any race track can be drawn");
+	CTR_TEST_CHECK(charactersMoved > 1000 && weaponsMoved > 1000 && apart > 1000, "bosses and weapons move, apart from each other");
+}
+
 int main(void)
 {
 	struct RetailFixture retail;
@@ -242,7 +310,7 @@ int main(void)
 			{
 				const struct AdventurePortal *portal = &rules.portals[hub][id];
 				changedGates += memcmp(portal->access, original.portals[hub][id].access, sizeof(portal->access)) != 0;
-				if (portal->level >= 0)
+				if (id != ADV_RULES_OXIDE_PORTAL && portal->level >= 0)
 				{
 					duplicates += played[portal->level];
 					played[portal->level] = true;
@@ -399,6 +467,7 @@ int main(void)
 	CTR_TEST_CHECK_EQ(failed, 0, "any mix of destinations, rewards and keys is completable with the original requirements");
 	CTR_TEST_CHECK_EQ(freeOpenings, 0, "lowered thresholds leave every door and boss asking for something");
 
+	TestBosses(&original);
 	TestRequirements(&original);
 	CTR_TEST_SECTION("Active adventure");
 	s_retail = original;

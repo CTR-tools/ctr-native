@@ -36,6 +36,7 @@ const struct AdventureRules *AdventureSession_RetailRules(void)
 		                    [ADV_HUB_THE_LOST_RUINS] = RAMPAGE_RUINS,
 		                    [ADV_HUB_GLACIER_PARK] = ROCKY_ROAD,
 		                    [ADV_HUB_CITADEL_CITY] = NITRO_COURT},
+		    .bossLevels = {AH_BOSS_RACE_LEVELS},
 		    .relicOnlyLevels = {SLIDE_COLISEUM, TURBO_TRACK},
 		};
 		AdventureRules_InitRetail(&s_retailRules, &source);
@@ -657,14 +658,43 @@ bool AdventureSession_GrantPad(int kind, int pad, int position)
 	return AdventureSession_Grant(AdventureSession_PadEvent(kind, pad), position);
 }
 
+static int AdventureSession_BossHub(int bossID)
+{
+	return bossID < ADV_REWARD_BOSS_KEY_COUNT ? ADV_HUB_N_SANITY_BEACH + bossID : ADV_HUB_GEM_STONE_VALLEY;
+}
+
 int AdventureSession_BossEventByID(int bossID)
 {
 	if (bossID == ADV_BOSS_ID_OXIDE_FINAL)
 	{
 		return AdventureSession_FinaleEvent();
 	}
-	int hub = bossID < ADV_REWARD_BOSS_KEY_COUNT ? ADV_HUB_N_SANITY_BEACH + bossID : ADV_HUB_GEM_STONE_VALLEY;
-	return AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL);
+	return AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_BOSS, AdventureSession_BossHub(bossID), ADV_RULES_OXIDE_PORTAL);
+}
+
+const struct AdventureBoss *AdventureSession_Boss(int bossID)
+{
+	return &AdventureSession_Rules()->bosses[AdventureSession_BossHub(bossID)];
+}
+
+int AdventureSession_BossHomeTrack(int boss)
+{
+	return AdventureSession_RetailRules()->portals[boss][ADV_RULES_OXIDE_PORTAL].level;
+}
+
+int AdventureSession_BossCharacter(int boss)
+{
+	return data.metaDataLEV[AdventureSession_BossHomeTrack(boss)].characterID_Boss;
+}
+
+int AdventureSession_BossIdentity(int bossID)
+{
+	const int character = AdventureSession_Boss(bossID)->character;
+	if (character != ADV_BOSS_NITROS_OXIDE)
+	{
+		return character - ADV_BOSS_RIPPER_ROO;
+	}
+	return bossID == ADV_BOSS_ID_OXIDE_FINAL ? ADV_BOSS_ID_OXIDE_FINAL : ADV_BOSS_ID_OXIDE;
 }
 
 bool AdventureSession_GrantBoss(int bossID)

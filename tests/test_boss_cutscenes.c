@@ -10,6 +10,7 @@ static int s_stops;
 static int s_resumes;
 static int s_loads;
 static int s_prompts;
+static struct BossCutsceneData s_loaded;
 static int s_levelRequests;
 static s16 s_requestedLevel;
 static s16 s_promptX;
@@ -21,8 +22,7 @@ const char *LANG_GetString(s32 index)
 	return "PRESS START TO SKIP";
 }
 
-// Use the real scene catalogue and decoder: the skip path must find each
-// script's terminal action past animation, audio, and subtitle operands.
+// Use the real scene catalogue.
 #include <game/233/R233.c>
 #include <game/233/CS_ScriptCmd.c>
 #include <game/233/CS_Camera.c>
@@ -54,6 +54,18 @@ bool AdventureSession_RelicBroughtFinale(void)
 	return AdventureSession_FinaleOffered();
 }
 
+static struct AdventureRules s_rules;
+
+const struct AdventureRules *AdventureSession_Rules(void)
+{
+	return &s_rules;
+}
+
+int AdventureRules_HubOfLevel(int level)
+{
+	return level - GEM_STONE_VALLEY;
+}
+
 // Whether the podium under test rewards a first boss win.
 static bool s_beatBoss;
 
@@ -79,7 +91,7 @@ void CS_DestroyPodium_StartDriving(void)
 
 void CS_LoadBoss(const struct BossCutsceneData *scene)
 {
-	(void)scene;
+	s_loaded = *scene;
 	s_loads++;
 }
 
@@ -174,6 +186,11 @@ static void Reset(int mode, int index, CutscenePhase phase)
 	s_beatBoss = true;
 	s_stops = s_resumes = s_loads = s_prompts = 0;
 	s_levelRequests = 0;
+	s_tracker.levelID = N_SANITY_BEACH;
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		s_rules.bosses[hub] = (struct AdventureBoss){.character = (u8)hub, .weapons = (u8)hub};
+	}
 }
 
 static void TestPodiumExitRequestsLoadOnce(void)
@@ -279,6 +296,51 @@ static void TestBossDefeatFollowsTheBoss(void)
 	CTR_TEST_CHECK(!CS_Camera_BoolGotoBoss(), "a key won elsewhere plays none");
 }
 
+// What the boss camera loads for the scene it would play on its own.
+static const struct BossCutsceneData *LoadScene(int level, bool beaten)
+{
+	struct Thread camera = {0};
+	s_tracker.levelID = level;
+	s_beatBoss = beaten;
+	CS_BOSS_INDEX = -1;
+	CS_PHASE = CS_FADE_OUT;
+	CS_Camera_ThTick_Boss(&camera);
+	return &s_loaded;
+}
+
+static bool ActsAs(const struct BossCutsceneData *scene, int actor, int place)
+{
+	const struct BossCutsceneData *own = &D233.bossCS[actor];
+	return memcmp(scene->fileIDs, own->fileIDs, sizeof(own->fileIDs)) == 0 && scene->opcode == own->opcode &&
+	       memcmp(&scene->bossPos, &D233.bossCS[place].bossPos, sizeof(own->bossPos)) == 0;
+}
+
+static void TestBossesInOtherGarages(void)
+{
+	CTR_TEST_SECTION("scenes show the boss of the garage");
+	Reset(BOSS_CUTSCENES_UNSKIPPABLE, ROO_START, CS_FADE_OUT);
+	for (int index = 0; index < BOSS_CUTSCENE_COUNT; index++)
+	{
+		const struct BossCutsceneData scene = CS_Camera_CastBossScene(index);
+		CTR_TEST_CHECK(memcmp(&scene, &D233.bossCS[index], sizeof(scene)) == 0, "the original bosses keep their scenes");
+	}
+	s_rules.bosses[ADV_HUB_N_SANITY_BEACH].character = ADV_BOSS_PINSTRIPE;
+	s_rules.bosses[ADV_HUB_CITADEL_CITY].character = ADV_BOSS_NITROS_OXIDE;
+	s_rules.bosses[ADV_HUB_GEM_STONE_VALLEY].character = ADV_BOSS_RIPPER_ROO;
+	CTR_TEST_CHECK(ActsAs(LoadScene(N_SANITY_BEACH, false), PINSTRIPE_START, ROO_START), "an introduction");
+	CTR_TEST_CHECK(ActsAs(LoadScene(N_SANITY_BEACH, true), PINSTRIPE_BEAT, ROO_BEAT), "a defeat");
+	CTR_TEST_CHECK(!CS_Camera_NextBossScene(), "which no other scene follows there");
+	CTR_TEST_CHECK(ActsAs(LoadScene(GEM_STONE_VALLEY, true), ROO_START, OXIDE_TROPHIES),
+	               "Oxide has nothing to say when beaten, so the next boss speaks at once");
+	CTR_TEST_CHECK(CS_Camera_BoolGotoBoss(), "from Gem Stone Valley's podium");
+	s_rules.bosses[ADV_HUB_CITADEL_CITY].character = ADV_BOSS_PAPU_PAPU;
+	CTR_TEST_CHECK(ActsAs(LoadScene(GEM_STONE_VALLEY, true), PAPU_BEAT, PINSTRIPE_BEAT), "Citadel City's boss is beaten in Gem Stone Valley");
+	CTR_TEST_CHECK(CS_Camera_NextBossScene() && CS_BOSS_INDEX == OXIDE_TROPHIES, "whose own boss follows");
+	s_rules.bosses[ADV_HUB_N_SANITY_BEACH].character = ADV_BOSS_NITROS_OXIDE;
+	s_tracker.levelID = N_SANITY_BEACH;
+	CTR_TEST_CHECK(!CS_Camera_BoolGotoBoss(), "Oxide beaten in another hub leaves the podium without a scene");
+}
+
 static void TestAwardVoice(void)
 {
 	CTR_TEST_SECTION("award layout and voice");
@@ -313,6 +375,7 @@ int main(void)
 	TestAllAutomaticSkips();
 	TestPodiumExitRequestsLoadOnce();
 	TestBossDefeatFollowsTheBoss();
+	TestBossesInOtherGarages();
 	TestAwardVoice();
 	return CtrTest_Summary();
 }

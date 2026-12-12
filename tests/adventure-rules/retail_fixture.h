@@ -5,6 +5,7 @@
 // numTrophiesToOpen per level, and keysNeededByHub.
 
 #include <common.h>
+#include <ovr_232.h>
 #include <game/adventure-rules/AdventureProgress.h>
 #include <game/adventure-rules/AdventureRules.h>
 
@@ -57,6 +58,7 @@ static void RetailFixture_Init(struct RetailFixture *f)
 	                    [ADV_HUB_THE_LOST_RUINS] = RAMPAGE_RUINS,
 	                    [ADV_HUB_GLACIER_PARK] = ROCKY_ROAD,
 	                    [ADV_HUB_CITADEL_CITY] = NITRO_COURT},
+	    .bossLevels = {AH_BOSS_RACE_LEVELS},
 	    .relicOnlyLevels = {SLIDE_COLISEUM, TURBO_TRACK},
 	};
 }

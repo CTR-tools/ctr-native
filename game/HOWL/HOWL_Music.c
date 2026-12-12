@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include <stdio.h>
 
@@ -51,12 +52,7 @@ void Music_LoadBanks(void)
 
 	Audio_SetReverbMode(
 	    // Level ID
-	    level,
-
-	    (IS_BOSS_RACE(gGT->gameMode1)),
-
-	    // Boss ID
-	    gGT->bossID);
+	    level);
 
 	if (level == INTRO_RACE_TODAY)
 	{
@@ -153,7 +149,7 @@ u32 Music_AsyncParseBanks(void)
 				break;
 			}
 
-			index = sdata->songBankBossID[gGT->bossID];
+			index = sdata->songBankBossID[AdventureSession_BossIdentity(gGT->bossID)];
 		}
 
 		// any driving track

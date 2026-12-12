@@ -21,6 +21,8 @@ static bool Decode(const char *text, struct AdventureRules *rules, struct Native
 // Oxide's garage is the portal after the arena, which follows the last race portal.
 #define BOSS_PORTAL "6"
 
+#define GARAGE "[[portal]]\nhub = 1\nid = " BOSS_PORTAL "\ntrack = \"retail:roo-tubes\"\n"
+
 int main(void)
 {
 	struct RetailFixture retail;
@@ -48,6 +50,14 @@ int main(void)
 	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
 	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
 	               "a removed event, a new destination and a new requirement come back");
+
+	edited = original;
+	edited.bosses[ADV_HUB_CITADEL_CITY] = (struct AdventureBoss){.character = ADV_BOSS_NITROS_OXIDE, .weapons = ADV_BOSS_PAPU_PAPU};
+	edited.portals[ADV_HUB_CITADEL_CITY][ADV_RULES_OXIDE_PORTAL].level = COCO_PARK;
+	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
+	               "a garage keeps its boss, weapons and track");
+	CTR_TEST_CHECK(strstr(s_text, "track = \"retail:coco-park\"\nboss = \"nitros-oxide\"\nweapons = \"papu-papu\"") != NULL, "named in its portal");
 
 	CTR_TEST_SECTION("Readable names");
 	NativeAdventureRulesToml_Encode(&original, NULL, s_text, sizeof(s_text));
@@ -123,15 +133,25 @@ int main(void)
 	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"boss\"\nhub = 2\nportal = " BOSS_PORTAL "\nrewards = [\"token\"]\n", &decoded, &error),
 	               "a token without a color is refused");
 	CTR_TEST_CHECK(!Decode(HEADER TROPHY "enabled = false\n", &decoded, &error), "events cannot be switched off");
-	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n[[portal]]\nhub = 2\nid = 6\ntrack = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "a destination for a portal that plays no track is refused");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n[[portal]]\nhub = 2\nid = 6\ntrack = \"retail:skull-rock\"\n" TROPHY, &decoded, &error), "a boss does not race in an arena");
+	CTR_TEST_CHECK(!Decode(HEADER "[[portal]]\nhub = 1\nid = 1\ntrack = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "a destination for a portal that plays no track is refused");
 	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n[[portal]]\nhub = 9\nid = 1\ntrack = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "and one for a hub that does not exist");
 	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n[[portal]]\nhub = 2\nid = first\ntrack = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "portals are numbers");
 	CTR_TEST_CHECK(!Decode(HEADER TROPHY "[[event]]\nkind = \"final-boss\"\nhub = 2\nportal = 1\n", &decoded, &error), "the final challenge cannot be placed");
-	CTR_TEST_CHECK(Decode(HEADER TROPHY "[[event]]\nkind = \"final-boss\"\n", &decoded, &error), "but needs no place");
+	CTR_TEST_CHECK(Decode(HEADER GARAGE TROPHY "[[event]]\nkind = \"final-boss\"\n", &decoded, &error), "but needs no place");
 	CTR_TEST_CHECK(!Decode(HEADER TROPHY "[[door]]\ndoor = \"nowhere\"\n", &decoded, &error), "an unknown door is refused");
 	Decode(HEADER TROPHY "extra = 1\n", &decoded, &error);
 	CTR_TEST_CHECK(error.line > 0, "the error names the line of the field");
 	CTR_TEST_CHECK(!NativeAdventureRulesToml_Decode(s_text, NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE + 1, NULL, &decoded, &error), "an oversized file is refused");
+
+	CTR_TEST_SECTION("Garages");
+#define BOSS "[[event]]\nkind = \"boss\"\nhub = 1\nportal = " BOSS_PORTAL "\nrewards = [\"key\"]\n"
+	CTR_TEST_CHECK(Decode("schemaVersion = 2\n" GARAGE "weapons = \"komodo-joe\"\n" BOSS, &decoded, &error) &&
+	               decoded.bosses[ADV_HUB_GEM_STONE_VALLEY].character == ADV_BOSS_NITROS_OXIDE &&
+	               decoded.bosses[ADV_HUB_GEM_STONE_VALLEY].weapons == ADV_BOSS_KOMODO_JOE, "a boss left out is the hub's own");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n" GARAGE "boss = \"crash\"\n" BOSS, &decoded, &error), "only the original bosses wait in garages");
+	CTR_TEST_CHECK(!Decode(HEADER "boss = \"pinstripe\"\n" TROPHY, &decoded, &error), "a race portal has no boss");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n" BOSS, &decoded, &error), "a boss needs a track");
 
 	CTR_TEST_SECTION("Digest");
 	CTR_TEST_CHECK(NativeAdventureRulesToml_Digest("a", 1) != NativeAdventureRulesToml_Digest("b", 1), "a changed byte changes the digest");

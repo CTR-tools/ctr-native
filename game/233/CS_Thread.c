@@ -363,21 +363,6 @@ afterCameraAndSkipChecks:
 			goto finishOpcodeStep;
 		}
 
-		case CS_OPCODE_SET_BOSS_CUTSCENE_INDEX:
-			CS_BOSS_INDEX = opcodeMeta->arg1.i;
-			if (CS_BOSS_INDEX == 0 && AdventureSession_FinaleOffered())
-			{
-				CS_BOSS_INDEX = 9;
-			}
-			CS_PHASE = CS_WAIT_INPUT;
-			goto nextOpcode;
-		case CS_OPCODE_END_BOSS_CUTSCENE:
-		{
-			CS_Camera_EndBoss();
-			CS_ScriptCmd_OpcodeNext(cs);
-			goto finishOpcodeStep;
-		}
-
 		case CS_OPCODE_SET_UNK4_1333:
 			cs->unk4 = 0x1333;
 			goto nextOpcode;
@@ -679,6 +664,16 @@ afterCameraAndSkipChecks:
 		}
 			goto nextOpcode;
 
+		case CS_OPCODE_SET_BOSS_CUTSCENE_INDEX:
+		case CS_OPCODE_END_BOSS_CUTSCENE:
+			// Where the scene plays decides whether another follows, whichever boss acts in it.
+			// The last frame stays up until the screen has faded out.
+			if (CS_PHASE != CS_WAIT_END || CS_Camera_NextBossScene())
+			{
+				goto updateInstanceAndReturn;
+			}
+			CS_Camera_EndBoss();
+			// Fall through.
 		case CS_OPCODE_HIDE_INSTANCE_AND_END_THREAD:
 			if (instance != 0)
 			{

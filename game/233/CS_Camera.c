@@ -18,11 +18,91 @@ enum CutsceneCameraConstants
 	CS_PODIUM_CONTINUE_TEXT_Y = 0xbe,
 };
 
+enum
+{
+	CS_BOSS_SCENE_ARRIVAL,
+	CS_BOSS_SCENE_BEATEN,
+	CS_BOSS_SCENE_FINALE,
+	CS_BOSS_SCENE_COUNT,
+	CS_NO_BOSS_SCENE = -1,
+};
+
+// Each original boss's scenes. Oxide has none for a defeat, and only Oxide has one for a
+// rematch.
+static const s8 s_bossScenes[LOAD_ADV_HUB_COUNT][CS_BOSS_SCENE_COUNT] = {
+	[ADV_BOSS_NITROS_OXIDE] = {OXIDE_TROPHIES, CS_NO_BOSS_SCENE, OXIDE_RELICS_GEMSTONE},
+	[ADV_BOSS_RIPPER_ROO] = {ROO_START, ROO_BEAT, ROO_START},
+	[ADV_BOSS_PAPU_PAPU] = {PAPU_START, PAPU_BEAT, PAPU_START},
+	[ADV_BOSS_KOMODO_JOE] = {KJOE_START, KJOE_BEAT, KJOE_START},
+	[ADV_BOSS_PINSTRIPE] = {PINSTRIPE_START, PINSTRIPE_BEAT, PINSTRIPE_START},
+};
+
+static b32 CS_Camera_JustBeatBoss(void)
+{
+	return GAME_TRACKER->podiumRewardID != NOFUNC && AdventureSession_PodiumBeatBoss();
+}
+
+// The win over Citadel City's boss is celebrated in Gem Stone Valley.
+static int CS_Camera_BeatenHub(void)
+{
+	return GAME_TRACKER->levelID == GEM_STONE_VALLEY ? ADV_HUB_CITADEL_CITY : AdventureRules_HubOfLevel(GAME_TRACKER->levelID);
+}
+
 // A first win against a boss plays its defeat scene, whatever the boss gave. A key won
 // anywhere else plays none.
 static b32 CS_Camera_ShowsBossDefeat(void)
 {
-	return GAME_TRACKER->podiumRewardID != NOFUNC && AdventureSession_PodiumBeatBoss();
+	return CS_Camera_JustBeatBoss() && s_bossScenes[AdventureSession_Rules()->bosses[CS_Camera_BeatenHub()].character][CS_BOSS_SCENE_BEATEN] != CS_NO_BOSS_SCENE;
+}
+
+// The place in the scene catalogue of what plays now: the hub and moment fix where it stands.
+static int CS_Camera_BossScene(void)
+{
+	if (CS_BOSS_INDEX >= 0)
+	{
+		return CS_BOSS_INDEX;
+	}
+	// Each hub has an arrival scene and a boss-defeat scene.
+	return (GAME_TRACKER->levelID - GEM_STONE_VALLEY) * 2 + (CS_Camera_ShowsBossDefeat() ? 1 : 0);
+}
+
+// The boss a scene shows is the one of the garage it belongs to, who acts out the same moment
+// of their own scenes in its place.
+static struct BossCutsceneData CS_Camera_CastBossScene(int index)
+{
+	struct BossCutsceneData scene = D233.bossCS[index];
+	int hub = ADV_HUB_GEM_STONE_VALLEY;
+	int moment = CS_BOSS_SCENE_FINALE;
+	for (int i = 0; i < LOAD_ADV_HUB_COUNT; i++)
+	{
+		for (int j = CS_BOSS_SCENE_ARRIVAL; j <= CS_BOSS_SCENE_BEATEN; j++)
+		{
+			if (s_bossScenes[i][j] == index)
+			{
+				hub = i;
+				moment = j;
+			}
+		}
+	}
+	const int own = s_bossScenes[AdventureSession_Rules()->bosses[hub].character][moment];
+	if (own != CS_NO_BOSS_SCENE)
+	{
+		memcpy(scene.fileIDs, D233.bossCS[own].fileIDs, sizeof(scene.fileIDs));
+		scene.opcode = D233.bossCS[own].opcode;
+	}
+	return scene;
+}
+
+b32 CS_Camera_NextBossScene(void)
+{
+	// Citadel City's boss is beaten in Gem Stone Valley, whose own boss then speaks.
+	if (CS_Camera_BossScene() != PINSTRIPE_BEAT)
+	{
+		return false;
+	}
+	CS_BOSS_INDEX = AdventureSession_FinaleOffered() ? OXIDE_RELICS_GEMSTONE : OXIDE_TROPHIES;
+	CS_PHASE = CS_WAIT_INPUT;
+	return true;
 }
 
 b32 CS_Camera_BoolGotoBoss(void)
@@ -41,12 +121,13 @@ b32 CS_Camera_BoolGotoBoss(void)
 		}
 	}
 
-	if (CS_Camera_ShowsBossDefeat())
+	gGT = GAME_TRACKER;
+	if (CS_Camera_JustBeatBoss())
 	{
-		return 1;
+		// Gem Stone Valley's own boss speaks next even if the beaten one has nothing to say.
+		return CS_Camera_ShowsBossDefeat() || gGT->levelID == GEM_STONE_VALLEY;
 	}
 
-	gGT = GAME_TRACKER;
 	inst = gGT->drivers[0]->instSelf;
 	podiumPos = &gGT->level1->ptrSpawnType2_PosRot[1].coords.posRot->pos;
 
@@ -65,34 +146,17 @@ void CS_Camera_EndBoss(void)
 	GAME_TRACKER->gameMode2 &= ~VEH_FREEZE_PODIUM;
 }
 
-static void CS_Camera_SkipBoss(struct Thread *camera, const struct BossCutsceneData *scene)
+static void CS_Camera_SkipBoss(struct Thread *camera)
 {
-	struct CsOpcodeMeta meta = {0};
-	struct CutsceneObj script = {0};
-	script.metadataMeta = &meta;
-	CS_ScriptCmd_OpcodeAt(&script, scene->opcode);
-
-	// Read only the scene's terminal action. Pinstripe's key scene chains to
-	// Oxide, so skipping it must preserve that handoff rather than end early.
-	while (meta.opcode != CS_OPCODE_END_BOSS_CUTSCENE && meta.opcode != CS_OPCODE_SET_BOSS_CUTSCENE_INDEX)
-	{
-		CS_ScriptCmd_OpcodeNext(&script);
-	}
-
 	CDSYS_XAPauseForce();
 	for (struct Thread *cur = GAME_TRACKER->threadBuckets[OTHER].thread; cur != NULL; cur = cur->siblingThread)
 	{
 		cur->flags |= THREAD_FLAG_DEAD;
 	}
 
-	if (meta.opcode == CS_OPCODE_SET_BOSS_CUTSCENE_INDEX)
+	// Skipping a scene must not skip the one that follows it.
+	if (CS_Camera_NextBossScene())
 	{
-		CS_BOSS_INDEX = meta.arg1.i;
-		if (CS_BOSS_INDEX == OXIDE_TROPHIES && AdventureSession_FinaleOffered())
-		{
-			CS_BOSS_INDEX = OXIDE_RELICS_GEMSTONE;
-		}
-		CS_PHASE = CS_WAIT_INPUT;
 		return;
 	}
 
@@ -105,28 +169,16 @@ static void CS_Camera_SkipBoss(struct Thread *camera, const struct BossCutsceneD
 
 void CS_Camera_ThTick_Boss(struct Thread *t)
 {
-	const struct BossCutsceneData *bcd;
+	const struct BossCutsceneData scene = CS_Camera_CastBossScene(CS_Camera_BossScene());
+	const struct BossCutsceneData *bcd = &scene;
 	s32 i;
 	struct CsThreadInitData initData;
 	// NOTE(aalhendi): Retail reserves 32 unused bytes after the thread setup.
 	u8 unusedWorkspace[32];
 	(void)unusedWorkspace;
-	if (CS_BOSS_INDEX >= 0)
-		bcd = &D233.bossCS[CS_BOSS_INDEX];
-	else
-	{
-		struct GameTracker *gt = GAME_TRACKER;
-		// Each hub has an arrival scene and a boss-defeat scene.
-		i = (gt->levelID - GEM_STONE_VALLEY) * 2;
-		if (CS_Camera_ShowsBossDefeat())
-		{
-			i++;
-		}
-		bcd = &D233.bossCS[i];
-	}
 	if (g_config.bossCutscenes == BOSS_CUTSCENES_SKIP)
 	{
-		CS_Camera_SkipBoss(t, bcd);
+		CS_Camera_SkipBoss(t);
 		return;
 	}
 
@@ -138,7 +190,7 @@ void CS_Camera_ThTick_Boss(struct Thread *t)
 			// Pause input is checked later in this frame, after driving resumes.
 			GAMEPADS->gamepad[0].buttonsTapped &= ~BTN_START;
 			sdata->AnyPlayerTap &= ~BTN_START;
-			CS_Camera_SkipBoss(t, bcd);
+			CS_Camera_SkipBoss(t);
 			return;
 		}
 

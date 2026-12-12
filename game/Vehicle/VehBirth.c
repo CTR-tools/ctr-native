@@ -326,7 +326,7 @@ VehBirth_PositionReady:
 						goto VehBirth_UpdateBossRotation;
 					}
 
-					if ((bossTracker->levelID == GEM_STONE_VALLEY) && (bossTracker->prevLEV == HOT_AIR_SKYWAY))
+					if ((bossTracker->levelID == GEM_STONE_VALLEY) && (bossTracker->bossID == ADV_BOSS_ID_CITADEL_CITY))
 					{
 						// NOTE(aalhendi): Make the redundant retail store observable so
 						// GCC can schedule it into the following jump's delay slot.

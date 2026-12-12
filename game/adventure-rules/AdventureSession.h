@@ -7,10 +7,12 @@
 
 #include "AdventureProgress.h"
 
-// The boss IDs a boss race carries: the hub bosses, Oxide, and Oxide's final challenge.
+// The boss IDs a boss race carries: the hub bosses, Oxide, and Oxide's final challenge. An ID
+// stands for the garage, whoever races from it: rewards and difficulty follow it.
 enum
 {
-	ADV_BOSS_ID_OXIDE = ADV_REWARD_BOSS_KEY_COUNT,
+	ADV_BOSS_ID_CITADEL_CITY = ADV_REWARD_BOSS_KEY_COUNT - 1,
+	ADV_BOSS_ID_OXIDE,
 	ADV_BOSS_ID_OXIDE_FINAL,
 };
 
@@ -148,6 +150,16 @@ bool AdventureSession_PodiumOpensBoss(int hubLevel);
 
 // A boss race's event, from the boss ID the race carries.
 int AdventureSession_BossEventByID(int bossID);
+
+// Who waits in the garage of a boss ID and with whose weapons.
+const struct AdventureBoss *AdventureSession_Boss(int bossID);
+// The racer that drives as one of the original bosses.
+int AdventureSession_BossCharacter(int boss);
+// The track an original boss races on, which their weapons are laid out for.
+int AdventureSession_BossHomeTrack(int boss);
+// The boss ID the racer of a garage has in the original campaign, which picks their texts and
+// sounds.
+int AdventureSession_BossIdentity(int bossID);
 
 // Awards a won boss race; true when that boss had not been beaten. The final challenge
 // also counts as the first win over Oxide.
