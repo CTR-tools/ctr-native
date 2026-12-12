@@ -24,6 +24,7 @@ enum
 	AH_WP_SHORT_RANGE_NEAR_DIST_SQ = 0x90000,
 	AH_WP_WARP_TRIGGER_DIST_SQ = 0x8fff,
 	AH_WP_REWARD_FADE_DIST_SQ = 0x900000,
+	AH_WP_REWARD_FULL_SCALE = 0x100,
 	AH_WP_REWARD_SPACING_ANGLE = 0x555,
 	AH_WP_SPAWN_FORWARD_OFFSET = 0x400,
 	AH_WP_FLOATING_OBJECT_HEIGHT = 0x100,
@@ -426,7 +427,7 @@ void AH_WarpPad_ThTick(struct Thread *t)
 	s32 rewardScale2;
 	s32 prizeCount;
 
-	rewardScale = 0x100;
+	rewardScale = AH_WP_REWARD_FULL_SCALE;
 	warppadObj = t->object;
 	visInstSrc = GAME_TRACKER->cameraDC[0].visInstSrc;
 	warppadInst = t->inst;
@@ -754,10 +755,13 @@ void AH_WarpPad_ThTick(struct Thread *t)
 
 	if (dist > AH_WP_REWARD_FADE_DIST_SQ)
 	{
-		s32 fadeDistance = dist - AH_WP_REWARD_FADE_DIST_SQ;
+		u32 fadeDistance = dist - AH_WP_REWARD_FADE_DIST_SQ;
 		if (fadeDistance > AH_WP_REWARD_FADE_DIST_SQ)
+		{
 			fadeDistance = AH_WP_REWARD_FADE_DIST_SQ;
-		rewardScale = (CTR_MipsMulLo(AH_WP_REWARD_FADE_DIST_SQ - fadeDistance, 256)) / AH_WP_REWARD_FADE_DIST_SQ;
+		}
+		// The fixed-point numerator reaches 0x90000000, beyond signed 32-bit range.
+		rewardScale = (AH_WP_REWARD_FADE_DIST_SQ - fadeDistance) * AH_WP_REWARD_FULL_SCALE / AH_WP_REWARD_FADE_DIST_SQ;
 	}
 
 	prizeCount = 0;
