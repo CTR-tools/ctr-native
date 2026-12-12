@@ -286,6 +286,9 @@ int main(void)
 	CTR_TEST_CHECK(!AdventureSession_Grant(trophy, 0), "a custom reward is granted once");
 	const int ruinsBoss = AdventureRules_FindEvent(&custom, ADV_EVENT_BOSS, ADV_HUB_THE_LOST_RUINS, ADV_RULES_OXIDE_PORTAL);
 	const struct AdventureRequirement retailBoss = *AdventureRules_EditAccess(&custom, ruinsBoss);
+	struct AdventureRequirement *const ruinsDoor = &custom.doors[ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY].requirement;
+	const struct AdventureRequirement retailDoor = *ruinsDoor;
+	ruinsDoor->clauseCount = 0;
 	AdventureRules_EditAccess(&custom, ruinsBoss)->clauseCount = 0;
 	AdventureRules_AddClause(AdventureRules_EditAccess(&custom, ruinsBoss), ADV_COUNTER_HUB_TROPHIES, ADV_HUB_THE_LOST_RUINS, 1);
 	AdventureSession_BeginCustom(&custom);
@@ -302,11 +305,11 @@ int main(void)
 	podium = NOFUNC;
 	CTR_TEST_CHECK_EQ(AdventureSession_ArriveAtHub(GLACIER_PARK, &podium), GLACIER_PARK, "only the first arrival is redirected");
 	CTR_TEST_CHECK(!AdventureSession_PodiumOpensBoss(THE_LOST_RUINS), "later ones do not introduce it again");
-	AdventureRules_AddClause(&custom.hubAccess[ADV_HUB_THE_LOST_RUINS], ADV_COUNTER_KEYS, 0, 1);
+	*ruinsDoor = retailDoor;
 	AdventureSession_BeginCustom(&custom);
 	AdventureSession_Grant(trophy, 0);
 	CTR_TEST_CHECK_EQ(AdventureSession_ArriveAtHub(GLACIER_PARK, &podium), GLACIER_PARK, "a hub the player cannot enter is not loaded");
-	custom.hubAccess[ADV_HUB_THE_LOST_RUINS].clauseCount = 0;
+	CTR_TEST_CHECK(AdventureSession_Met(ruinsBoss), "a closed door on the way does not close the garage to a player already there");
 	AdventureRules_EditAccess(&custom, ruinsBoss)->clauseCount = 0;
 	AdventureRules_AddClause(AdventureRules_EditAccess(&custom, ruinsBoss), ADV_COUNTER_KEYS, 0, 1);
 	AdventureSession_BeginCustom(&custom);

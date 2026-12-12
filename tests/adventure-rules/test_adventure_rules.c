@@ -34,7 +34,6 @@ static void ClearRequirements(struct AdventureRules *rules)
 	{
 		*AdventureRules_EditAccess(rules, event) = (struct AdventureRequirement){0};
 	}
-	memset(rules->hubAccess, 0, sizeof(rules->hubAccess));
 }
 
 int main(void)
@@ -139,16 +138,19 @@ int main(void)
 
 	AdventureRules_InitRetail(&rules, &source);
 	ClearRequirements(&rules);
-	for (int hub = ADV_HUB_THE_LOST_RUINS; hub <= ADV_HUB_CITADEL_CITY; hub++)
+	for (int door = 0; door < ADV_RULES_DOOR_COUNT; door++)
 	{
-		AdventureRules_AddClause(&rules.hubAccess[hub], ADV_COUNTER_KEYS, 0, 1);
+		rules.doors[door].requirement = (struct AdventureRequirement){0};
+		AdventureRules_AddClause(&rules.doors[door].requirement, ADV_COUNTER_KEYS, 0, 1);
 	}
 	AdventureValidation_Run(&rules, NULL, &check);
-	CTR_TEST_CHECK(check.everythingReachable, "hubs gated by a key open when the first hub's boss is reachable");
+	CTR_TEST_CHECK(check.everythingReachable, "doors that ask for a key open when the first hub's boss is reachable");
 	AdventureRules_RemoveEvent(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, ADV_HUB_N_SANITY_BEACH, ADV_RULES_OXIDE_PORTAL));
 	AdventureValidation_Run(&rules, NULL, &check);
-	CTR_TEST_CHECK(!check.everythingReachable && check.blocks[0].blockedByHub && check.blocks[0].hub == ADV_HUB_THE_LOST_RUINS && check.blocks[0].obtainable == 0,
-	               "hubs whose keys sit behind each other report the access requirement");
+	CTR_TEST_CHECK(!check.everythingReachable && check.blocks[0].door == ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY && check.blocks[0].obtainable == 0,
+	               "The Lost Ruins sit behind the door to Gem Stone Valley");
+	CTR_TEST_CHECK(AdventureValidation_LowerThresholds(&rules) && rules.doors[ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY].requirement.clauses[0].amount > 0,
+	               "a door whose reward is out of reach asks for another one");
 
 	AdventureRules_InitRetail(&rules, &source);
 	ClearRequirements(&rules);
@@ -257,6 +259,12 @@ int main(void)
 	CTR_TEST_CHECK(AdventureValidation_Playable(&rules), "Glacier Park can still be entered from the ruins");
 	rules.doors[ADV_DOOR_LOST_RUINS_TO_GLACIER_PARK].requirement.clauses[0].amount = 5;
 	CTR_TEST_CHECK(!AdventureValidation_Playable(&rules), "closing both entrances blocks progression");
+	AdventureRules_InitRetail(&rules, &source);
+	ClearRequirements(&rules);
+	// The door to Gem Stone Valley never opens, the one to Glacier Park does.
+	rules.doors[ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY].requirement.clauses[0].amount = 5;
+	rules.doors[ADV_DOOR_BEACH_TO_GLACIER_PARK].requirement.clauses[0].amount = 1;
+	CTR_TEST_CHECK(AdventureValidation_Playable(&rules), "the ruins and Gem Stone Valley can be entered from Glacier Park");
 
 	CTR_TEST_SECTION("Hub levels");
 	CTR_TEST_CHECK_EQ(AdventureRules_HubOfLevel(GEM_STONE_VALLEY), ADV_HUB_GEM_STONE_VALLEY, "Gem Stone Valley is the first hub");

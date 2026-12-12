@@ -146,10 +146,20 @@ void AdventureSession_EndCustom(void)
 	memset(&s_custom, 0, sizeof(s_custom));
 }
 
+static const struct AdventureRequirement *AdventureSession_EventGate(int event)
+{
+	if (event < 0)
+	{
+		return NULL;
+	}
+	return s_custom.active ? AdventureValidation_EventGate(&s_custom.rules, &s_custom.progress, event)
+	                       : AdventureRules_Access(AdventureSession_Rules(), event);
+}
+
 bool AdventureSession_Met(int event)
 {
-	return s_custom.active ? AdventureValidation_EventOpen(&s_custom.rules, &s_custom.progress, event)
-	                       : AdventureValidation_RequirementMet(AdventureSession_Rules(), AdventureSession_Progress(), event);
+	const struct AdventureRequirement *gate = AdventureSession_EventGate(event);
+	return gate != NULL && AdventureValidation_RequirementSatisfied(AdventureSession_Rules(), AdventureSession_Progress(), gate);
 }
 
 bool AdventureSession_Won(int event)
@@ -241,16 +251,6 @@ int AdventureSession_PadActivation(int pad)
 {
 	const struct AdventurePortal *portal = AdventureSession_PortalOfPad(pad);
 	return portal ? AdventureProgress_PortalUnlockEvent(AdventureSession_Progress(), portal) : -1;
-}
-
-static const struct AdventureRequirement *AdventureSession_EventGate(int event)
-{
-	if (event < 0)
-	{
-		return NULL;
-	}
-	return s_custom.active ? AdventureValidation_EventGate(&s_custom.rules, &s_custom.progress, event)
-	                       : AdventureRules_Access(AdventureSession_Rules(), event);
 }
 
 bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *result)
@@ -437,7 +437,9 @@ bool AdventureSession_RelicBroughtFinale(void)
 static bool AdventureSession_BossOpen(int hub)
 {
 	const int boss = AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL);
-	return boss >= 0 && AdventureSession_Met(boss) && !AdventureSession_Won(boss);
+	// Its introduction takes the player there, so a custom adventure must also let them in.
+	const bool accessible = !s_custom.active || AdventureValidation_EventOpen(&s_custom.rules, &s_custom.progress, boss);
+	return boss >= 0 && accessible && AdventureSession_Met(boss) && !AdventureSession_Won(boss);
 }
 
 static int AdventureSession_GrantCustom(int event, int position, int *through)

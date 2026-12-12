@@ -17,15 +17,14 @@ enum AdventureDiagnosisKind
 struct AdventureBlock
 {
 	int event;
-	int hub;
-	// True for a hub or door requirement along the route to the portal.
-	bool blockedByHub;
-	int door; // -1 unless a physical door blocks access.
+	int door; // -1 unless a door along the route blocks access.
 	// Which clause of that requirement, and a copy of it.
 	int clauseIndex;
 	struct AdventureClause clause;
 	// What the whole reachable adventure provides for that clause.
 	int obtainable;
+	// Something the reachable adventure does provide, to ask for instead.
+	struct AdventureClause substitute;
 };
 
 struct AdventureValidation
@@ -48,6 +47,7 @@ bool AdventureValidation_Playable(const struct AdventureRules *rules);
 
 // Lowers thresholds that more than the reachable adventure provides until everything can be
 // reached, e.g. after events were taken away. A clause that wants an event nothing can win stays.
+// A door or boss never ends up asking for nothing: it asks for another reward instead.
 // False when something is still out of reach.
 bool AdventureValidation_LowerThresholds(struct AdventureRules *rules);
 
@@ -61,7 +61,7 @@ bool AdventureValidation_RequirementSatisfied(const struct AdventureRules *rules
 // Check only the portal activation, for retail callers already at the pad.
 bool AdventureValidation_RequirementMet(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event);
 
-// First blocking route requirement, or the portal gate. NULL for a missing prerequisite win.
+// What the portal itself asks a player standing at it. NULL for a missing prerequisite win.
 const struct AdventureRequirement *AdventureValidation_EventGate(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event);
 
 // Check the complete route, previous win and portal activation.

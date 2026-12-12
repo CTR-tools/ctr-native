@@ -169,10 +169,16 @@ static int AdventureRandomizer_Draw(struct RngDeadCoedState *rng, int count)
 	return (int)(((uint64_t)(uint32_t)RngDeadCoed(rng) * (uint32_t)count) >> 32);
 }
 
+static bool AdventureRandomizer_HoldsAny(const struct AdventureRewardTotals *totals)
+{
+	return totals->trophies || totals->sapphireRelics || totals->goldRelics || totals->platinumRelics || totals->keys || totals->gems || totals->tokensTotal;
+}
+
+// Asks for at least `minimum` of what is owned, which must not be nothing then.
 // Tokens are only asked for by color, drawn from the owned ones. The color occupies one
 // candidate regardless of how many are already available.
 static void AdventureRandomizer_Gate(struct RngDeadCoedState *rng, const struct AdventureProgress *sim,
-                                     struct AdventureRequirement *gate)
+                                     struct AdventureRequirement *gate, int minimum)
 {
 	static const int counters[] = {
 		ADV_COUNTER_TROPHIES, ADV_COUNTER_RELICS, ADV_COUNTER_GOLD_RELICS, ADV_COUNTER_PLATINUM_RELICS,
@@ -210,7 +216,7 @@ static void AdventureRandomizer_Gate(struct RngDeadCoedState *rng, const struct 
 	*gate = (struct AdventureRequirement){0};
 	// Reserve room for a structural prerequisite. The portal already enforces it.
 	const int limit = count < ADV_RULES_MAX_CLAUSES ? count : ADV_RULES_MAX_CLAUSES - 1;
-	const int clauses = AdventureRandomizer_Draw(rng, limit + 1);
+	const int clauses = minimum + AdventureRandomizer_Draw(rng, limit + 1 - minimum);
 	for (int i = 0; i < clauses; i++)
 	{
 		const int pick = AdventureRandomizer_Draw(rng, count);
@@ -246,16 +252,11 @@ bool AdventureRandomizer_Requirements(struct AdventureRules *rules, uint32_t see
 	// to keep it closed so the validator owns all route and predecessor checks.
 	struct AdventureRequirement pending = {0};
 	AdventureRules_AddClause(&pending, ADV_COUNTER_EVENT_WON, finale, 1);
-	rules->hubAccess[ADV_HUB_N_SANITY_BEACH] = (struct AdventureRequirement){0};
 	struct AdventureRequirement *route[] = {
 		&rules->doors[ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY].requirement,
-		&rules->hubAccess[ADV_HUB_THE_LOST_RUINS],
 		&rules->doors[ADV_DOOR_BEACH_TO_GLACIER_PARK].requirement,
 		&rules->doors[ADV_DOOR_LOST_RUINS_TO_GLACIER_PARK].requirement,
-		&rules->hubAccess[ADV_HUB_GLACIER_PARK],
 		&rules->doors[ADV_DOOR_GLACIER_PARK_TO_CITADEL_CITY].requirement,
-		&rules->hubAccess[ADV_HUB_CITADEL_CITY],
-		&rules->hubAccess[ADV_HUB_GEM_STONE_VALLEY],
 		&rules->doors[ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS].requirement,
 	};
 	const int routes = sizeof(route) / sizeof(route[0]);
@@ -269,9 +270,12 @@ bool AdventureRandomizer_Requirements(struct AdventureRules *rules, uint32_t see
 	{
 		int frontier[ADV_RULES_MAX_EVENTS];
 		int count = 0;
+		// Doors and bosses wait until there is something to ask for.
+		const bool canAsk = AdventureRandomizer_HoldsAny(&sim.totals);
 		for (int event = 0; event < rules->eventCount; event++)
 		{
-			if (event != finale && rules->events[event].positionCount && !AdventureProgress_IsGranted(&sim, event, 0) &&
+			const bool canGate = event != finale && (canAsk || rules->events[event].kind != ADV_EVENT_BOSS);
+			if (canGate && rules->events[event].positionCount && !AdventureProgress_IsGranted(&sim, event, 0) &&
 			    AdventureValidation_EventOpen(rules, &sim, event))
 			{
 				frontier[count++] = event;
@@ -281,16 +285,20 @@ bool AdventureRandomizer_Requirements(struct AdventureRules *rules, uint32_t see
 		{
 			break;
 		}
-		const int pick = AdventureRandomizer_Draw(&rng, count + (next < routes));
+		if (count == 0 && !canAsk)
+		{
+			return false;
+		}
+		const int pick = AdventureRandomizer_Draw(&rng, count + (canAsk && next < routes));
 		if (pick == count)
 		{
-			AdventureRandomizer_Gate(&rng, &sim, route[next++]);
+			AdventureRandomizer_Gate(&rng, &sim, route[next++], 1);
 			continue;
 		}
 		// Commit one activation. CTR and relic share the exact same gate and
 		// must never finance their own requirements.
 		struct AdventureRequirement *gate = AdventureRules_EditAccess(rules, frontier[pick]);
-		AdventureRandomizer_Gate(&rng, &sim, gate);
+		AdventureRandomizer_Gate(&rng, &sim, gate, rules->events[frontier[pick]].kind == ADV_EVENT_BOSS);
 		for (int i = 0; i < count; i++)
 		{
 			const int event = frontier[i];

@@ -343,28 +343,10 @@ static bool ReadDoors(struct Decoder *decoder, toml_datum_t root)
 	return list.type == TOML_UNKNOWN || list.type == TOML_ARRAY || Fail(decoder, &list, "'door' must be a list of tables");
 }
 
-static bool ReadHubAccess(struct Decoder *decoder, toml_datum_t root)
-{
-	static const char *const keys[] = {"hub", "requirement"};
-	toml_datum_t list = toml_get(root, "hubAccess");
-	for (int i = 0; i < (list.type == TOML_ARRAY ? list.u.arr.size : 0); i++)
-	{
-		toml_datum_t table = list.u.arr.elem[i];
-		int hub = 0;
-		if (table.type != TOML_TABLE || !OnlyKeys(decoder, table, keys, (int)LEN(keys)) ||
-		    !ReadCoordinate(decoder, table, "hub", LOAD_ADV_HUB_COUNT, &hub) ||
-		    !ReadRequirement(decoder, table, "requirement", &decoder->rules->hubAccess[hub]))
-		{
-			return table.type == TOML_TABLE ? false : Fail(decoder, &table, "a hub access must be a table");
-		}
-	}
-	return list.type == TOML_UNKNOWN || list.type == TOML_ARRAY || Fail(decoder, &list, "'hubAccess' must be a list of tables");
-}
-
 bool NativeAdventureRulesToml_Decode(const char *text, size_t length, const struct NativeTrackRegistry *tracks, struct AdventureRules *rules,
                                      struct NativeAdventureRulesTomlError *error)
 {
-	static const char *const rootKeys[] = {"schemaVersion", "portal", "event", "door", "hubAccess"};
+	static const char *const rootKeys[] = {"schemaVersion", "portal", "event", "door"};
 	struct Decoder decoder = {.error = error, .rules = rules, .tracks = tracks};
 	if (error != NULL)
 	{
@@ -401,7 +383,7 @@ bool NativeAdventureRulesToml_Decode(const char *text, size_t length, const stru
 	{
 		ok = ReadEvent(&decoder, events.u.arr.elem[i]);
 	}
-	ok = ok && ReadPortals(&decoder, parsed.toptab) && ReadDoors(&decoder, parsed.toptab) && ReadHubAccess(&decoder, parsed.toptab);
+	ok = ok && ReadPortals(&decoder, parsed.toptab) && ReadDoors(&decoder, parsed.toptab);
 	for (int i = 0; ok && i < rules->eventCount; i++)
 	{
 		const struct AdventureEvent *event = &rules->events[i];
@@ -589,11 +571,6 @@ size_t NativeAdventureRulesToml_Encode(const struct AdventureRules *rules, const
 	{
 		Put(&writer, "\n[[door]]\ndoor = \"%s\"\n", s_doorNames[door]);
 		PutRequirement(&writer, rules, "requirement", &rules->doors[door].requirement);
-	}
-	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
-	{
-		Put(&writer, "\n[[hubAccess]]\nhub = %d\n", hub + 1);
-		PutRequirement(&writer, rules, "requirement", &rules->hubAccess[hub]);
 	}
 	if (out != NULL && capacity > 0 && writer.length >= capacity)
 	{

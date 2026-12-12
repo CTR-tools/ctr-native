@@ -58,80 +58,95 @@ static bool AdventureValidation_DoorOpen(const struct AdventureRules *rules, con
 	       AdventureValidation_RequirementSatisfied(rules, progress, &rules->doors[door].requirement);
 }
 
-// Follow the route from the beach, including either entrance to Glacier Park.
-static bool AdventureValidation_Access(const struct AdventureRules *rules, const struct AdventureProgress *progress,
-                                       int hub, bool cups, struct AdventureBlock *block)
+// The door that keeps the player out of a hub, or out of the cups' room in Gem Stone Valley;
+// -1 when there is a way in. The beach leads to Gem Stone Valley, open to the ruins, and to
+// Glacier Park, and another door joins the ruins and Glacier Park.
+static int AdventureValidation_BlockingDoor(const struct AdventureRules *rules, const struct AdventureProgress *progress, int hub, bool cups)
 {
-	block->door = -1;
-	block->hub = hub;
-	block->blockedByHub = true;
-	if (!AdventureValidation_RequirementSatisfied(rules, progress, &rules->hubAccess[hub]))
+	const bool toValley = AdventureValidation_DoorOpen(rules, progress, ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY);
+	const bool toGlacier = AdventureValidation_DoorOpen(rules, progress, ADV_DOOR_BEACH_TO_GLACIER_PARK);
+	const bool ruinsToGlacier = AdventureValidation_DoorOpen(rules, progress, ADV_DOOR_LOST_RUINS_TO_GLACIER_PARK);
+	int inner = -1;
+	switch (hub)
 	{
-		return false;
-	}
-	if (hub == ADV_HUB_CITADEL_CITY && !AdventureValidation_Access(rules, progress, ADV_HUB_GLACIER_PARK, false, block))
-	{
-		return false;
-	}
-	if (hub == ADV_HUB_GLACIER_PARK && !AdventureValidation_DoorOpen(rules, progress, ADV_DOOR_BEACH_TO_GLACIER_PARK))
-	{
-		if (!AdventureValidation_Access(rules, progress, ADV_HUB_THE_LOST_RUINS, false, block))
+	case ADV_HUB_GEM_STONE_VALLEY:
+	case ADV_HUB_THE_LOST_RUINS:
+		if (!toValley && !(toGlacier && ruinsToGlacier))
 		{
-			return false;
+			return ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY;
 		}
-		block->door = ADV_DOOR_LOST_RUINS_TO_GLACIER_PARK;
-	}
-	else if (hub == ADV_HUB_CITADEL_CITY)
-	{
-		block->door = ADV_DOOR_GLACIER_PARK_TO_CITADEL_CITY;
-	}
-	else if (hub == ADV_HUB_GEM_STONE_VALLEY)
-	{
-		block->door = ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY;
-		if (cups && AdventureValidation_DoorOpen(rules, progress, block->door))
+		inner = cups ? ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS : -1;
+		break;
+	case ADV_HUB_GLACIER_PARK:
+	case ADV_HUB_CITADEL_CITY:
+		if (!toGlacier && !(toValley && ruinsToGlacier))
 		{
-			block->door = ADV_DOOR_GEMSTONE_VALLEY_TO_CUPS;
+			return toValley ? ADV_DOOR_LOST_RUINS_TO_GLACIER_PARK : ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY;
 		}
+		inner = hub == ADV_HUB_CITADEL_CITY ? ADV_DOOR_GLACIER_PARK_TO_CITADEL_CITY : -1;
+		break;
+	default:
+		break;
 	}
-	return block->door < 0 || AdventureValidation_DoorOpen(rules, progress, block->door);
+	return inner >= 0 && !AdventureValidation_DoorOpen(rules, progress, inner) ? inner : -1;
 }
 
-// Resolve the first gate on the route that still matters for this activation.
-static const struct AdventureRequirement *AdventureValidation_Gate(const struct AdventureRules *rules,
-                                                                   const struct AdventureProgress *progress, int event,
-                                                                   struct AdventureBlock *block)
+const struct AdventureRequirement *AdventureValidation_EventGate(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event)
 {
-	const struct AdventureEvent *entry = &rules->events[event];
-	int hub = entry->hub;
-	block->event = event;
-	if (!AdventureValidation_Access(rules, progress, hub, entry->kind == ADV_EVENT_GEM_CUP, block))
+	if (event < 0 || event >= rules->eventCount)
 	{
-		return block->door >= 0 ? &rules->doors[block->door].requirement : &rules->hubAccess[block->hub];
-	}
-	block->door = -1;
-	block->blockedByHub = false;
-	const struct AdventurePortal *portal = &rules->portals[hub][entry->portal];
-	int first = AdventureRules_Predecessor(portal, entry->kind);
-	// The rematch always needs the garage's opening race, even in a hand-edited profile.
-	if ((first >= 0 || entry->kind == ADV_EVENT_FINAL_BOSS) && !AdventureProgress_IsGranted(progress, first, 0))
-	{
-		block->clause = (struct AdventureClause){.counter = ADV_COUNTER_EVENT_WON, .arg = (int8_t)first, .amount = 1};
 		return NULL;
 	}
-	return AdventureRules_Access(rules, event);
+	const struct AdventureEvent *entry = &rules->events[event];
+	const int first = AdventureRules_Predecessor(&rules->portals[entry->hub][entry->portal], entry->kind);
+	// The rematch always needs the garage's opening race, even in a hand-edited profile.
+	const bool follows = first >= 0 || entry->kind == ADV_EVENT_FINAL_BOSS;
+	return follows && !AdventureProgress_IsGranted(progress, first, 0) ? NULL : AdventureRules_Access(rules, event);
+}
+
+static int AdventureValidation_RouteDoor(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event)
+{
+	const struct AdventureEvent *entry = &rules->events[event];
+	return AdventureValidation_BlockingDoor(rules, progress, entry->hub, entry->kind == ADV_EVENT_GEM_CUP);
+}
+
+// One of any reward the progress holds; an amount of none when it holds nothing.
+static struct AdventureClause AdventureValidation_AnyHeld(const struct AdventureProgress *progress)
+{
+	static const int counters[] = {
+		ADV_COUNTER_TROPHIES, ADV_COUNTER_RELICS, ADV_COUNTER_KEYS, ADV_COUNTER_GEMS,
+		ADV_COUNTER_GOLD_RELICS, ADV_COUNTER_PLATINUM_RELICS, ADV_COUNTER_TOKENS,
+	};
+	for (size_t i = 0; i < sizeof(counters) / sizeof(counters[0]); i++)
+	{
+		const struct AdventureClause clause = {.counter = (uint8_t)counters[i], .amount = 1};
+		if (AdventureValidation_ClauseHave(progress, &clause) > 0)
+		{
+			return clause;
+		}
+	}
+	return (struct AdventureClause){.counter = ADV_COUNTER_TROPHIES};
 }
 
 static void AdventureValidation_Explain(const struct AdventureRules *rules, const struct AdventureProgress *sim, int event,
                                         struct AdventureValidation *result)
 {
 	struct AdventureBlock *block = &result->blocks[result->blockCount];
-	const struct AdventureRequirement *source = AdventureValidation_Gate(rules, sim, event, block);
-	if (source == NULL && block->clause.arg < 0)
+	block->event = event;
+	block->door = AdventureValidation_RouteDoor(rules, sim, event);
+	const struct AdventureRequirement *source = block->door >= 0 ? &rules->doors[block->door].requirement : AdventureValidation_EventGate(rules, sim, event);
+	if (source == NULL)
 	{
-		result->firstError = ADV_DIAG_BAD_REFERENCE;
-		return;
+		const struct AdventureEvent *entry = &rules->events[event];
+		const int first = AdventureRules_Predecessor(&rules->portals[entry->hub][entry->portal], entry->kind);
+		if (first < 0)
+		{
+			result->firstError = ADV_DIAG_BAD_REFERENCE;
+			return;
+		}
+		block->clause = (struct AdventureClause){.counter = ADV_COUNTER_EVENT_WON, .arg = (int8_t)first, .amount = 1};
 	}
-	if (source != NULL)
+	else
 	{
 		int unmet = AdventureRequirement_FirstUnmet(rules, sim, source);
 		if (unmet < 0)
@@ -142,6 +157,7 @@ static void AdventureValidation_Explain(const struct AdventureRules *rules, cons
 		block->clauseIndex = unmet;
 		block->clause = source->clauses[unmet];
 		block->obtainable = AdventureValidation_ClauseHave(sim, &block->clause);
+		block->substitute = AdventureValidation_AnyHeld(sim);
 	}
 	result->blockCount++;
 	if (result->firstError == ADV_DIAG_NONE)
@@ -200,16 +216,10 @@ bool AdventureValidation_RequirementMet(const struct AdventureRules *rules, cons
 	       AdventureRequirement_FirstUnmet(rules, progress, AdventureRules_Access(rules, event)) == -1;
 }
 
-const struct AdventureRequirement *AdventureValidation_EventGate(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event)
-{
-	struct AdventureBlock block;
-	return event >= 0 && event < rules->eventCount ? AdventureValidation_Gate(rules, progress, event, &block) : NULL;
-}
-
 bool AdventureValidation_EventOpen(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event)
 {
 	const struct AdventureRequirement *gate = AdventureValidation_EventGate(rules, progress, event);
-	return gate != NULL && AdventureValidation_RequirementSatisfied(rules, progress, gate);
+	return gate != NULL && AdventureValidation_RouteDoor(rules, progress, event) < 0 && AdventureValidation_RequirementSatisfied(rules, progress, gate);
 }
 
 bool AdventureValidation_RequirementSatisfied(const struct AdventureRules *rules, const struct AdventureProgress *progress,
@@ -240,9 +250,18 @@ bool AdventureValidation_LowerThresholds(struct AdventureRules *rules)
 				continue;
 			}
 			struct AdventureRequirement *requirement = block->door >= 0 ? &rules->doors[block->door].requirement
-			                                         : block->blockedByHub ? &rules->hubAccess[block->hub]
 			                                         : AdventureRules_EditAccess(rules, block->event);
-			requirement->clauses[block->clauseIndex].amount = (int16_t)block->obtainable;
+			struct AdventureClause *clause = &requirement->clauses[block->clauseIndex];
+			const int kind = rules->events[block->event].kind;
+			const bool mustAsk = block->door >= 0 || kind == ADV_EVENT_BOSS || kind == ADV_EVENT_FINAL_BOSS;
+			if (mustAsk && block->obtainable == 0)
+			{
+				*clause = block->substitute;
+			}
+			else
+			{
+				clause->amount = (int16_t)block->obtainable;
+			}
 			lowered = true;
 		}
 	}

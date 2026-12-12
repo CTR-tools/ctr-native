@@ -273,7 +273,6 @@ void AdventureRules_RemoveEvent(struct AdventureRules *rules, int event)
 	}
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
-		AdventureRules_ForgetEvent(&rules->hubAccess[hub], event);
 		for (int i = 0; i < ADV_RULES_PORTAL_LOOKUP_COUNT; i++)
 		{
 			struct AdventurePortal *portal = &rules->portals[hub][i];

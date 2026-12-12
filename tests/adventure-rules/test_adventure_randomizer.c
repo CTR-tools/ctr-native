@@ -65,6 +65,34 @@ static int KeysOnBosses(const struct AdventureRules *rules)
 	return count;
 }
 
+static bool AsksForSomething(const struct AdventureRequirement *requirement)
+{
+	for (int i = 0; i < requirement->clauseCount; i++)
+	{
+		if (requirement->clauses[i].amount > 0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+// Doors and bosses that would open without asking for anything.
+static int FreeOpenings(const struct AdventureRules *rules)
+{
+	int count = 0;
+	for (int door = 0; door < ADV_RULES_DOOR_COUNT; door++)
+	{
+		count += !AsksForSomething(&rules->doors[door].requirement);
+	}
+	for (int event = 0; event < rules->eventCount; event++)
+	{
+		const int kind = rules->events[event].kind;
+		count += (kind == ADV_EVENT_BOSS || kind == ADV_EVENT_FINAL_BOSS) && !AsksForSomething(AdventureRules_Access(rules, event));
+	}
+	return count;
+}
+
 static bool CheckGate(const struct AdventureRequirement *gate, bool seen[ADV_COUNTER_COUNT])
 {
 	if (gate->clauseCount >= ADV_RULES_MAX_CLAUSES)
@@ -93,7 +121,7 @@ static void TestRequirements(const struct AdventureRules *original)
 	s_retail = *original;
 	const struct AdventureRandomizerOptions all = {.destinations = true, .rewards = true, .keys = true, .requirements = true};
 	bool seen[ADV_COUNTER_COUNT] = {0};
-	int invalid = 0, changed = 0, blocked = 0, badFinales = 0, gatedDoors = 0, gatedHubs = 0;
+	int invalid = 0, changed = 0, blocked = 0, badFinales = 0, freeOpenings = 0;
 	for (uint32_t seed = 0; seed < 1000; seed++)
 	{
 		struct AdventureRules rules = *original;
@@ -108,13 +136,8 @@ static void TestRequirements(const struct AdventureRules *original)
 		for (int door = 0; door < ADV_RULES_DOOR_COUNT; door++)
 		{
 			invalid += !CheckGate(&rules.doors[door].requirement, seen);
-			gatedDoors += rules.doors[door].requirement.clauseCount > 0;
 		}
-		for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
-		{
-			invalid += !CheckGate(&rules.hubAccess[hub], seen);
-			gatedHubs += rules.hubAccess[hub].clauseCount > 0;
-		}
+		freeOpenings += FreeOpenings(&rules);
 		struct AdventureProgress full = {0};
 		for (int event = 0; event < rules.eventCount; event++)
 		{
@@ -137,8 +160,9 @@ static void TestRequirements(const struct AdventureRules *original)
 	CTR_TEST_CHECK_EQ(changed, 0, "Apply uses the exact three phases with the supplied seed");
 	CTR_TEST_CHECK_EQ(invalid, 0, "distinct positive collectible gates retain structural prerequisites");
 	CTR_TEST_CHECK_EQ(badFinales, 0, "the rematch requires every obtainable sapphire");
-	CTR_TEST_CHECK(gatedDoors && gatedHubs && seen[ADV_COUNTER_TOKEN_COLOR] && seen[ADV_COUNTER_GOLD_RELICS] &&
-	               seen[ADV_COUNTER_PLATINUM_RELICS], "doors, hubs, colors and individual relic grades participate");
+	CTR_TEST_CHECK_EQ(freeOpenings, 0, "every door and boss asks for something");
+	CTR_TEST_CHECK(seen[ADV_COUNTER_TOKEN_COLOR] && seen[ADV_COUNTER_GOLD_RELICS] &&
+	               seen[ADV_COUNTER_PLATINUM_RELICS], "colors and individual relic grades participate");
 	CTR_TEST_CHECK(!seen[ADV_COUNTER_TOKENS], "tokens are only asked for by color");
 	const struct AdventureRandomizerOptions only = {.requirements = true};
 	CTR_TEST_CHECK(AdventureRandomizer_Apply(&only, 42) && memcmp(original->events, s_active.events, sizeof(original->events)) == 0 &&
@@ -316,13 +340,16 @@ int main(void)
 	AdventureRandomizer_Rewards(&finale, &both, 9);
 	CTR_TEST_CHECK_EQ(Count(&finale, ADV_REWARD_KIND_FINALE), Count(&original, ADV_REWARD_KIND_FINALE), "the finale is not dealt out");
 	int everything = 0;
+	int freeOpenings = 0;
 	for (uint32_t seed = 1; seed <= 100; seed++)
 	{
 		const struct AdventureRandomizerOptions all = {.destinations = true, .rewards = true, .keys = true};
 		s_retail = original;
 		everything += AdventureRandomizer_Apply(&all, seed) && AdventureValidation_Playable(&s_active);
+		freeOpenings += FreeOpenings(&s_active);
 	}
 	CTR_TEST_CHECK_EQ(everything, 100, "everything together still gives a completable adventure");
+	CTR_TEST_CHECK_EQ(freeOpenings, 0, "lowered thresholds leave every door and boss asking for something");
 
 	TestRequirements(&original);
 	CTR_TEST_SECTION("Active adventure");

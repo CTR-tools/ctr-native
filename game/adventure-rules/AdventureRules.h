@@ -182,8 +182,6 @@ struct AdventureRules
 	struct AdventureEvent events[ADV_RULES_MAX_EVENTS];
 	struct AdventurePortal portals[LOAD_ADV_HUB_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
 	struct AdventureDoor doors[ADV_RULES_DOOR_COUNT];
-	// Needed to enter each hub, by hub ID.
-	struct AdventureRequirement hubAccess[LOAD_ADV_HUB_COUNT];
 };
 
 // Inputs retail owns outside this module: the four hubs' race tracks in hub and portal
