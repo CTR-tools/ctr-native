@@ -66,7 +66,7 @@ static int LegacyTokensOfColor(const u32 *rewards, const struct RetailFixture *r
 static bool UnlockMatches(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event, int counter, int owned, int needed)
 {
 	struct AdventureClause unlock;
-	return event >= 0 && AdventureRules_UnlockClause(&rules->eventRequirement[AdventureRules_Activation(rules, event)], &unlock) && unlock.counter == counter && unlock.amount == needed &&
+	return event >= 0 && AdventureRules_UnlockClause(AdventureRules_Access(rules, event), &unlock) && unlock.counter == counter && unlock.amount == needed &&
 	       AdventureValidation_ClauseHave(progress, &unlock) == owned;
 }
 
@@ -300,9 +300,9 @@ int main(void)
 	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
 	{
 		int arena = AdventureRules_FindEvent(&rules, ADV_EVENT_CRYSTAL_ARENA, hub, ADV_RULES_ARENA_PORTAL);
-		int pad = rules.events[arena].level;
+		int pad = rules.portals[hub][ADV_RULES_ARENA_PORTAL].level;
 		arenaMismatches += RetailFixture_FindEventByPad(&retail, &rules, ADV_EVENT_CRYSTAL_ARENA, pad) != arena;
-		arenaMismatches += ADV_REWARD_FIRST_PURPLE_TOKEN + battleOffsets[pad - NITRO_COURT] != AdventureRetailBits_Bit(&rules.events[arena], 0);
+		arenaMismatches += ADV_REWARD_FIRST_PURPLE_TOKEN + battleOffsets[pad - NITRO_COURT] != AdventureRetailBits_Bit(&rules, arena, 0);
 	}
 	CTR_TEST_CHECK_EQ(arenaMismatches, 0, "every arena pad reads the purple token bit the retail table gave");
 

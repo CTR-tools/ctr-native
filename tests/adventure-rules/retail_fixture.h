@@ -69,11 +69,18 @@ static inline int RetailFixture_FindEventByPad(const struct RetailFixture *f, co
 	return pad >= 0 && pad < ADV_RULES_PAD_COUNT && pads[pad].hub >= 0 ? AdventureRules_FindEvent(rules, kind, pads[pad].hub, pads[pad].portal) : -1;
 }
 
+static inline struct AdventurePortal *RetailFixture_Portal(const struct RetailFixture *f, struct AdventureRules *rules, int pad)
+{
+	struct AdventureRetailPad pads[ADV_RULES_PAD_COUNT];
+	AdventureRules_InitPads(pads, &f->source);
+	return &rules->portals[pads[pad].hub][pads[pad].portal];
+}
+
 static inline int RetailFixture_PadUnlockEvent(const struct RetailFixture *f, const struct AdventureProgress *progress, const struct AdventureRules *rules, int pad)
 {
 	struct AdventureRetailPad pads[ADV_RULES_PAD_COUNT];
 	AdventureRules_InitPads(pads, &f->source);
-	return AdventureProgress_PortalUnlockEvent(progress, rules, pads[pad].hub, pads[pad].portal);
+	return AdventureProgress_PortalUnlockEvent(progress, &rules->portals[pads[pad].hub][pads[pad].portal]);
 }
 
 #endif

@@ -144,9 +144,10 @@ const struct AdventureRewardTotals *AdventureProgress_Totals(const struct Advent
 	return &progress->totals;
 }
 
-int AdventureProgress_PortalUnlockEvent(const struct AdventureProgress *progress, const struct AdventureRules *rules, int hub, int portal)
+int AdventureProgress_PortalUnlockEvent(const struct AdventureProgress *progress, const struct AdventurePortal *portal)
 {
-	int trophy = AdventureRules_FindEvent(rules, ADV_EVENT_TROPHY_RACE, hub, portal);
+	const int8_t *events = portal->events;
+	const int trophy = events[ADV_EVENT_TROPHY_RACE];
 	if (trophy >= 0 && !AdventureProgress_IsGranted(progress, trophy, 0))
 	{
 		return trophy;
@@ -154,10 +155,9 @@ int AdventureProgress_PortalUnlockEvent(const struct AdventureProgress *progress
 	static const int kinds[] = {ADV_EVENT_CTR_CHALLENGE, ADV_EVENT_RELIC_RACE, ADV_EVENT_CRYSTAL_ARENA, ADV_EVENT_GEM_CUP};
 	for (size_t i = 0; i < sizeof(kinds) / sizeof(kinds[0]); i++)
 	{
-		int event = AdventureRules_FindEvent(rules, kinds[i], hub, portal);
-		if (event >= 0)
+		if (events[kinds[i]] >= 0)
 		{
-			return AdventureRules_Activation(rules, event);
+			return events[kinds[i]];
 		}
 	}
 	return trophy;

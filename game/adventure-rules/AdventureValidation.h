@@ -18,7 +18,7 @@ struct AdventureBlock
 {
 	int event;
 	int hub;
-	// True when the unmet clause is the hub's access requirement, not the event's own.
+	// True for a hub or door requirement along the route to the portal.
 	bool blockedByHub;
 	int door; // -1 unless a physical door blocks access.
 	// Which clause of that requirement, and a copy of it.
@@ -58,10 +58,10 @@ int AdventureValidation_ClauseHave(const struct AdventureProgress *progress, con
 bool AdventureValidation_RequirementSatisfied(const struct AdventureRules *rules, const struct AdventureProgress *progress,
                                               const struct AdventureRequirement *requirement);
 
-// Whether the event's own requirement holds against the given progress.
+// Check only the portal activation, for retail callers already at the pad.
 bool AdventureValidation_RequirementMet(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event);
 
-// The hub's access requirement and the event's own, as a player would meet them.
+// Check the complete route, previous win and portal activation.
 bool AdventureValidation_EventOpen(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event);
 
 #endif

@@ -18,10 +18,7 @@ const struct AdventureRules *AdventureSession_Rules(void);
 
 // The original campaign, whichever adventure is active.
 const struct AdventureRules *AdventureSession_RetailRules(void);
-// What the retail game says of a level's token color group and of the keys a hub's token and
-// relic challenges ask for.
 int AdventureSession_TokenColor(int level);
-int AdventureSession_ChallengeKeys(int hub);
 
 // Progress read against AdventureSession_Rules, current with the slot's saved rewards.
 const struct AdventureProgress *AdventureSession_Progress(void);
@@ -56,13 +53,12 @@ int AdventureSession_ShownPositions(int event);
 // The boss event of a hub level; -1 for another level.
 int AdventureSession_BossEvent(int hubLevel);
 
-// Whether the event's own requirement holds, and whether it has been won (its first
-// reward position collected); both false for event -1.
+// Whether the portal allows entry and whether the first reward has been collected.
 bool AdventureSession_Met(int event);
 bool AdventureSession_Won(int event);
 
 // What a pad advertises as the thing to collect: the counter, how much is held and how
-// much its current event asks for. False for a pad without events or unlocks.
+// much its current activation requires. False for a pad without events or unlocks.
 struct AdventureUnlockProgress
 {
 	int counter;

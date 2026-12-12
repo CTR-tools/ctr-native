@@ -50,11 +50,6 @@ int AdventureSession_TokenColor(int level)
 	return level >= 0 && level < ADV_RULES_RETAIL_LEVEL_COUNT ? data.metaDataLEV[level].ctrTokenGroupID : 0;
 }
 
-int AdventureSession_ChallengeKeys(int hub)
-{
-	return D232.keysNeededByHub[hub];
-}
-
 // Rebuilt only when the reward bits differ from the ones it was read from, so
 // no write to them needs to announce itself.
 static const struct AdventureProgress *AdventureSession_RetailProgress(void)
@@ -162,37 +157,26 @@ bool AdventureSession_Won(int event)
 	return AdventureProgress_IsGranted(AdventureSession_Progress(), event, 0);
 }
 
-// The hub and portal of a pad; false for a level that is no pad.
-static bool AdventureSession_PortalOfPad(int pad, int *hub, int *portal)
+static const struct AdventurePortal *AdventureSession_PortalOfPad(int pad)
 {
 	AdventureSession_RetailRules();
 	if (pad < 0 || pad >= ADV_RULES_PAD_COUNT || s_pads[pad].hub < 0)
 	{
-		return false;
+		return NULL;
 	}
-	*hub = s_pads[pad].hub;
-	*portal = s_pads[pad].portal;
-	return true;
+	return &AdventureSession_Rules()->portals[s_pads[pad].hub][s_pads[pad].portal];
 }
 
 int AdventureSession_PadEvent(int kind, int pad)
 {
-	int hub, portal;
-	return AdventureSession_PortalOfPad(pad, &hub, &portal) ? AdventureRules_FindEvent(AdventureSession_Rules(), kind, hub, portal) : -1;
+	const struct AdventurePortal *portal = AdventureSession_PortalOfPad(pad);
+	return portal && kind >= 0 && kind < ADV_EVENT_KIND_COUNT ? portal->events[kind] : -1;
 }
 
 int AdventureSession_RaceDestination(int pad)
 {
-	static const int kinds[] = {ADV_EVENT_TROPHY_RACE, ADV_EVENT_CTR_CHALLENGE, ADV_EVENT_RELIC_RACE, ADV_EVENT_CRYSTAL_ARENA};
-	for (int i = 0; i < (int)(sizeof(kinds) / sizeof(kinds[0])); i++)
-	{
-		int event = AdventureSession_PadEvent(kinds[i], pad);
-		if (event >= 0)
-		{
-			return AdventureSession_Rules()->events[event].level;
-		}
-	}
-	return pad;
+	const struct AdventurePortal *portal = AdventureSession_PortalOfPad(pad);
+	return portal && portal->level >= 0 ? portal->level : pad;
 }
 
 int AdventureSession_ChallengeReward(int pad)
@@ -238,15 +222,14 @@ static bool AdventureSession_DescribeUnlock(const struct AdventureRequirement *r
 
 int AdventureSession_PadActivation(int pad)
 {
-	int hub, portal;
-	return AdventureSession_PortalOfPad(pad, &hub, &portal)
-	           ? AdventureProgress_PortalUnlockEvent(AdventureSession_Progress(), AdventureSession_Rules(), hub, portal) : -1;
+	const struct AdventurePortal *portal = AdventureSession_PortalOfPad(pad);
+	return portal ? AdventureProgress_PortalUnlockEvent(AdventureSession_Progress(), portal) : -1;
 }
 
 bool AdventureSession_UnlockProgress(int pad, struct AdventureUnlockProgress *result)
 {
 	int event = AdventureSession_PadActivation(pad);
-	return event >= 0 && AdventureSession_DescribeUnlock(&AdventureSession_Rules()->eventRequirement[event], result);
+	return event >= 0 && AdventureSession_DescribeUnlock(AdventureRules_Access(AdventureSession_Rules(), event), result);
 }
 
 int AdventureSession_FindDoor(int hubLevel, int id)
@@ -306,9 +289,14 @@ int AdventureSession_RelicNext(int level)
 	return best >= ADV_RELIC_PLATINUM ? ADV_RELIC_PLATINUM : best + 1;
 }
 
+static int AdventureSession_FinaleEvent(void)
+{
+	return AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_FINAL_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL);
+}
+
 bool AdventureSession_FinaleWon(void)
 {
-	return AdventureSession_Won(AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0));
+	return AdventureSession_Won(AdventureSession_FinaleEvent());
 }
 
 bool AdventureSession_AllRelicsOfGrade(int grade)
@@ -340,11 +328,6 @@ void AdventureSession_Summary(const u32 *rewards, struct AdventureSummary *summa
 	AdventureSession_CustomSummary(summary);
 }
 
-static int AdventureSession_FinaleEvent(void)
-{
-	return AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0);
-}
-
 bool AdventureSession_FinaleOffered(void)
 {
 	int event = AdventureSession_FinaleEvent();
@@ -362,7 +345,7 @@ bool AdventureSession_RelicBroughtFinale(void)
 	{
 		return false;
 	}
-	const struct AdventureRequirement *requirement = &AdventureSession_Rules()->eventRequirement[AdventureSession_FinaleEvent()];
+	const struct AdventureRequirement *requirement = AdventureRules_Access(AdventureSession_Rules(), AdventureSession_FinaleEvent());
 	for (int i = 0; i < requirement->clauseCount; i++)
 	{
 		if (requirement->clauses[i].counter == ADV_COUNTER_RELICS)
@@ -471,7 +454,7 @@ bool AdventureSession_Grant(int event, int position)
 	{
 		return AdventureSession_GrantCustom(event, position);
 	}
-	AdventureRetailBits_Grant(GAME_ADV_PROGRESS.rewards, &rules->events[event], position);
+	AdventureRetailBits_Grant(GAME_ADV_PROGRESS.rewards, rules, event, position);
 	return true;
 }
 
@@ -524,7 +507,7 @@ int AdventureSession_BossEventByID(int bossID)
 {
 	if (bossID == ADV_BOSS_ID_OXIDE_FINAL)
 	{
-		return AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0);
+		return AdventureSession_FinaleEvent();
 	}
 	int hub = bossID < ADV_REWARD_BOSS_KEY_COUNT ? ADV_HUB_N_SANITY_BEACH + bossID : ADV_HUB_GEM_STONE_VALLEY;
 	return AdventureRules_FindEvent(AdventureSession_Rules(), ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL);

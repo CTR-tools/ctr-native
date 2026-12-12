@@ -117,8 +117,8 @@ int main(void)
 	CTR_TEST_CHECK(samePads, "retail pads play the track of their own number");
 	CTR_TEST_CHECK_EQ(AdventureSession_RaceDestination(SLIDE_COLISEUM), SLIDE_COLISEUM, "a relic-only pad plays its own track");
 	CTR_TEST_CHECK_EQ(AdventureSession_RaceDestination(SKULL_ROCK), SKULL_ROCK, "a pad without a race event plays the track of its number");
-	s_retailRules.events[AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, CRASH_COVE)].level = ROO_TUBES;
-	CTR_TEST_CHECK_EQ(AdventureSession_RaceDestination(CRASH_COVE), ROO_TUBES, "a reassigned destination is read from the event");
+	RetailFixture_Portal(&retail, &s_retailRules, CRASH_COVE)->level = ROO_TUBES;
+	CTR_TEST_CHECK_EQ(AdventureSession_RaceDestination(CRASH_COVE), ROO_TUBES, "a reassigned destination is read from the portal");
 	CTR_TEST_SECTION("Relic grades");
 	int gradeMismatches = 0;
 	for (int combo = 0; combo < 8; combo++)
@@ -229,9 +229,9 @@ int main(void)
 	CTR_TEST_CHECK(!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_TROPHY + TIGER_TEMPLE), "it does not touch the retail bits");
 	CTR_TEST_CHECK(!AdventureSession_Grant(trophy, 0), "a custom reward is granted once");
 	const int ruinsBoss = AdventureRules_FindEvent(&custom, ADV_EVENT_BOSS, ADV_HUB_THE_LOST_RUINS, ADV_RULES_OXIDE_PORTAL);
-	const struct AdventureRequirement retailBoss = custom.eventRequirement[ruinsBoss];
-	custom.eventRequirement[ruinsBoss].clauseCount = 0;
-	AdventureRules_AddClause(&custom.eventRequirement[ruinsBoss], ADV_COUNTER_HUB_TROPHIES, ADV_HUB_THE_LOST_RUINS, 1);
+	const struct AdventureRequirement retailBoss = *AdventureRules_EditAccess(&custom, ruinsBoss);
+	AdventureRules_EditAccess(&custom, ruinsBoss)->clauseCount = 0;
+	AdventureRules_AddClause(AdventureRules_EditAccess(&custom, ruinsBoss), ADV_COUNTER_HUB_TROPHIES, ADV_HUB_THE_LOST_RUINS, 1);
 	AdventureSession_BeginCustom(&custom);
 	AdventureSession_EnterPad(TIGER_TEMPLE);
 	CTR_TEST_CHECK(!AdventureSession_PodiumOpensBoss(THE_LOST_RUINS), "a closed boss has no introduction");
@@ -250,13 +250,13 @@ int main(void)
 	AdventureSession_Grant(trophy, 0);
 	CTR_TEST_CHECK_EQ(AdventureSession_ArriveAtHub(GLACIER_PARK, &podium), GLACIER_PARK, "a hub the player cannot enter is not loaded");
 	custom.hubAccess[ADV_HUB_THE_LOST_RUINS].clauseCount = 0;
-	custom.eventRequirement[ruinsBoss].clauseCount = 0;
-	AdventureRules_AddClause(&custom.eventRequirement[ruinsBoss], ADV_COUNTER_KEYS, 0, 1);
+	AdventureRules_EditAccess(&custom, ruinsBoss)->clauseCount = 0;
+	AdventureRules_AddClause(AdventureRules_EditAccess(&custom, ruinsBoss), ADV_COUNTER_KEYS, 0, 1);
 	AdventureSession_BeginCustom(&custom);
 	AdventureSession_Grant(AdventureSession_BossEventByID(1), 0);
 	podium = AdventureSession_ShowPrize();
 	CTR_TEST_CHECK_EQ(AdventureSession_ArriveAtHub(N_SANITY_BEACH, &podium), N_SANITY_BEACH, "a boss just beaten keeps the player for its scene");
-	custom.eventRequirement[ruinsBoss] = retailBoss;
+	*AdventureRules_EditAccess(&custom, ruinsBoss) = retailBoss;
 	custom.events[trophy].positions[0] = ADV_REWARD_KIND_NONE;
 	AdventureSession_BeginCustom(&custom);
 	AdventureSession_Grant(trophy, 0);
@@ -311,8 +311,8 @@ int main(void)
 	               "a retail pad is its track");
 	struct AdventureRules swapped;
 	AdventureRules_InitRetail(&swapped, &retail.source);
-	swapped.events[RetailFixture_FindEventByPad(&retail, &swapped, ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE)].level = ROO_TUBES;
-	swapped.events[RetailFixture_FindEventByPad(&retail, &swapped, ADV_EVENT_TROPHY_RACE, ROO_TUBES)].level = TIGER_TEMPLE;
+	RetailFixture_Portal(&retail, &swapped, TIGER_TEMPLE)->level = ROO_TUBES;
+	RetailFixture_Portal(&retail, &swapped, ROO_TUBES)->level = TIGER_TEMPLE;
 	AdventureSession_BeginCustom(&swapped);
 	CTR_TEST_CHECK_EQ(AdventureSession_PadOfLevel(ROO_TUBES), ROO_TUBES, "before entering a pad a level stands for itself");
 	CTR_TEST_CHECK_EQ(AdventureSession_EnterPad(TIGER_TEMPLE), ROO_TUBES, "a swapped pad loads the other track");
@@ -331,11 +331,33 @@ int main(void)
 	moved.events[movedToken].positions[0] = ADV_REWARD_KIND_TOKEN_YELLOW;
 	AdventureRules_RemoveEvent(&moved, RetailFixture_FindEventByPad(&retail, &moved, ADV_EVENT_TROPHY_RACE, ROO_TUBES));
 	AdventureRules_RemoveEvent(&moved, RetailFixture_FindEventByPad(&retail, &moved, ADV_EVENT_RELIC_RACE, ROO_TUBES));
-	moved.events[RetailFixture_FindEventByPad(&retail, &moved, ADV_EVENT_CTR_CHALLENGE, ROO_TUBES)].level = CRASH_COVE;
+	RetailFixture_Portal(&retail, &moved, ROO_TUBES)->level = CRASH_COVE;
 	AdventureSession_BeginCustom(&moved);
 	CTR_TEST_CHECK_EQ(AdventureRules_TokenColor(AdventureSession_ChallengeReward(TIGER_TEMPLE)), 3, "the token has its reward's color");
 	CTR_TEST_CHECK_EQ(AdventureRules_TokenColor(AdventureSession_ChallengeReward(SKULL_ROCK)), ADV_RULES_TOKEN_COLOR_COUNT - 1, "an arena's too");
 	CTR_TEST_CHECK_EQ(AdventureSession_RaceDestination(ROO_TUBES), CRASH_COVE, "a pad with only a token race still has its track");
+	AdventureSession_EndCustom();
+
+	CTR_TEST_SECTION("Portal activation across a save");
+	struct AdventureRules campaign;
+	AdventureRules_InitRetail(&campaign, &retail.source);
+	struct AdventurePortal *cove = RetailFixture_Portal(&retail, &campaign, CRASH_COVE);
+	cove->access[ADV_ACTIVATION_CHALLENGE] = (struct AdventureRequirement){0};
+	AdventureRules_AddClause(&cove->access[ADV_ACTIVATION_CHALLENGE], ADV_COUNTER_TROPHIES, 0, 2);
+	AdventureSession_BeginCustom(&campaign);
+	CTR_TEST_CHECK_EQ(AdventureSession_PadActivation(CRASH_COVE), cove->events[ADV_EVENT_TROPHY_RACE], "the opening race comes first");
+	AdventureSession_GrantPad(ADV_EVENT_TROPHY_RACE, CRASH_COVE, 0);
+	AdventureSession_ExportCustom(&saved);
+	AdventureSession_EndCustom();
+	AdventureSession_ResumeCustom(&campaign, &saved);
+	struct AdventureUnlockProgress unlock;
+	CTR_TEST_CHECK(AdventureSession_UnlockProgress(CRASH_COVE, &unlock) && unlock.needed == 2 && unlock.owned == 1,
+	               "the resumed pad advertises its second gate");
+	CTR_TEST_CHECK(!AdventureSession_Met(cove->events[ADV_EVENT_CTR_CHALLENGE]) && !AdventureSession_Met(cove->events[ADV_EVENT_RELIC_RACE]),
+	               "the second gate holds both challenges");
+	AdventureSession_GrantPad(ADV_EVENT_TROPHY_RACE, ROO_TUBES, 0);
+	CTR_TEST_CHECK(AdventureSession_Met(cove->events[ADV_EVENT_CTR_CHALLENGE]) && AdventureSession_Met(cove->events[ADV_EVENT_RELIC_RACE]),
+	               "both challenges become available together");
 	AdventureSession_EndCustom();
 
 	CTR_TEST_SECTION("Oxide and the finale");
@@ -413,7 +435,7 @@ int main(void)
 	CTR_TEST_CHECK_EQ(AdventureRulesFiles_Import("broken"), ADV_RULES_IMPORT_UNREADABLE, "a file that does not decode is refused");
 	s_storageResult = NATIVE_ADVENTURE_RULES_OK;
 	const int boss = AdventureSession_BossEvent(N_SANITY_BEACH);
-	s_storedRules.eventRequirement[boss] = (struct AdventureRequirement){.clauseCount = 1, .clauses = {{.counter = ADV_COUNTER_TROPHIES, .amount = 99}}};
+	*AdventureRules_EditAccess(&s_storedRules, boss) = (struct AdventureRequirement){.clauseCount = 1, .clauses = {{.counter = ADV_COUNTER_TROPHIES, .amount = 99}}};
 	CTR_TEST_CHECK_EQ(AdventureRulesFiles_Import("blocked"), ADV_RULES_IMPORT_BLOCKED, "so is one that cannot be completed");
 	CTR_TEST_CHECK(!AdventureSession_IsCustom(), "and neither changes the adventure");
 	s_writeFails = true;

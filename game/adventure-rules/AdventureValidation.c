@@ -102,7 +102,7 @@ static const struct AdventureRequirement *AdventureValidation_Gate(const struct 
                                                                    struct AdventureBlock *block)
 {
 	const struct AdventureEvent *entry = &rules->events[event];
-	int hub = entry->hub == ADV_HUB_FINAL ? ADV_HUB_GEM_STONE_VALLEY : entry->hub;
+	int hub = entry->hub;
 	block->event = event;
 	if (!AdventureValidation_Access(rules, progress, hub, entry->kind == ADV_EVENT_GEM_CUP, block))
 	{
@@ -110,17 +110,15 @@ static const struct AdventureRequirement *AdventureValidation_Gate(const struct 
 	}
 	block->door = -1;
 	block->blockedByHub = false;
-	int activation = AdventureRules_Activation(rules, event);
-	if (entry->kind == ADV_EVENT_CTR_CHALLENGE || entry->kind == ADV_EVENT_RELIC_RACE)
+	const struct AdventurePortal *portal = &rules->portals[hub][entry->portal];
+	int first = AdventureRules_Predecessor(portal, entry->kind);
+	// The rematch always needs the garage's opening race, even in a hand-edited profile.
+	if ((first >= 0 || entry->kind == ADV_EVENT_FINAL_BOSS) && !AdventureProgress_IsGranted(progress, first, 0))
 	{
-		int current = AdventureProgress_PortalUnlockEvent(progress, rules, hub, entry->portal);
-		if (current != activation)
-		{
-			block->clause = (struct AdventureClause){.counter = ADV_COUNTER_EVENT_WON, .arg = (int8_t)current, .amount = 1};
-			return NULL;
-		}
+		block->clause = (struct AdventureClause){.counter = ADV_COUNTER_EVENT_WON, .arg = (int8_t)first, .amount = 1};
+		return NULL;
 	}
-	return &rules->eventRequirement[activation];
+	return AdventureRules_Access(rules, event);
 }
 
 static void AdventureValidation_Explain(const struct AdventureRules *rules, const struct AdventureProgress *sim, int event,
@@ -128,6 +126,11 @@ static void AdventureValidation_Explain(const struct AdventureRules *rules, cons
 {
 	struct AdventureBlock *block = &result->blocks[result->blockCount];
 	const struct AdventureRequirement *source = AdventureValidation_Gate(rules, sim, event, block);
+	if (source == NULL && block->clause.arg < 0)
+	{
+		result->firstError = ADV_DIAG_BAD_REFERENCE;
+		return;
+	}
 	if (source != NULL)
 	{
 		int unmet = AdventureRequirement_FirstUnmet(rules, sim, source);
@@ -194,7 +197,7 @@ void AdventureValidation_Run(const struct AdventureRules *rules, const struct Ad
 bool AdventureValidation_RequirementMet(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event)
 {
 	return event >= 0 && event < rules->eventCount &&
-	       AdventureRequirement_FirstUnmet(rules, progress, &rules->eventRequirement[AdventureRules_Activation(rules, event)]) == -1;
+	       AdventureRequirement_FirstUnmet(rules, progress, AdventureRules_Access(rules, event)) == -1;
 }
 
 bool AdventureValidation_EventOpen(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event)
@@ -237,7 +240,7 @@ bool AdventureValidation_LowerThresholds(struct AdventureRules *rules)
 			}
 			struct AdventureRequirement *requirement = block->door >= 0 ? &rules->doors[block->door].requirement
 			                                         : block->blockedByHub ? &rules->hubAccess[block->hub]
-			                                         : &rules->eventRequirement[AdventureRules_Activation(rules, block->event)];
+			                                         : AdventureRules_EditAccess(rules, block->event);
 			requirement->clauses[block->clauseIndex].amount = (int16_t)block->obtainable;
 			lowered = true;
 		}

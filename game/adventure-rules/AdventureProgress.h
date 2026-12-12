@@ -73,8 +73,7 @@ const struct AdventureRewardTotals *AdventureProgress_Totals(const struct Advent
 bool AdventureProgress_IsDoorOpen(const struct AdventureProgress *progress, int door);
 void AdventureProgress_OpenDoor(struct AdventureProgress *progress, int door);
 
-// The event whose requirement a portal advertises: the first event there that is not
-// won yet, or the last one once all are. -1 for a portal without events.
-int AdventureProgress_PortalUnlockEvent(const struct AdventureProgress *progress, const struct AdventureRules *rules, int hub, int portal);
+// The race or choice of challenges currently offered by a pad. Empty pads return -1.
+int AdventureProgress_PortalUnlockEvent(const struct AdventureProgress *progress, const struct AdventurePortal *portal);
 
 #endif

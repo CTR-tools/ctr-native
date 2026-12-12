@@ -30,7 +30,10 @@ static bool GrantFirstRelicOnly(const struct AdventureEvent *event, int position
 
 static void ClearRequirements(struct AdventureRules *rules)
 {
-	memset(rules->eventRequirement, 0, sizeof(rules->eventRequirement));
+	for (int event = 0; event < rules->eventCount; event++)
+	{
+		*AdventureRules_EditAccess(rules, event) = (struct AdventureRequirement){0};
+	}
 	memset(rules->hubAccess, 0, sizeof(rules->hubAccess));
 }
 
@@ -62,7 +65,7 @@ int main(void)
 	int before = AdventureRules_PositionTotal(&rules);
 	for (int i = rules.eventCount - 1; i >= 0; i--)
 	{
-		if (rules.events[i].kind == ADV_EVENT_RELIC_RACE && rules.events[i].level == 3)
+		if (rules.events[i].kind == ADV_EVENT_RELIC_RACE && rules.portals[rules.events[i].hub][rules.events[i].portal].level == 3)
 		{
 			AdventureRules_RemoveEvent(&rules, i);
 		}
@@ -114,8 +117,8 @@ int main(void)
 
 	int eventA = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0);
 	int eventB = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 1);
-	AdventureRules_AddClause(&rules.eventRequirement[eventA], ADV_COUNTER_EVENT_WON, eventB, 1);
-	AdventureRules_AddClause(&rules.eventRequirement[eventB], ADV_COUNTER_EVENT_WON, eventA, 1);
+	AdventureRules_AddClause(AdventureRules_EditAccess(&rules, eventA), ADV_COUNTER_EVENT_WON, eventB, 1);
+	AdventureRules_AddClause(AdventureRules_EditAccess(&rules, eventB), ADV_COUNTER_EVENT_WON, eventA, 1);
 	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(!check.everythingReachable && check.unreachableCount == 2 * ADV_RULES_RACE_PORTAL_EVENTS && check.blockCount == check.unreachableCount && check.firstError == ADV_DIAG_BLOCKED,
 	               "a circular dependency blocks both portals including their second activations");
@@ -123,7 +126,7 @@ int main(void)
 	AdventureRules_InitRetail(&rules, &source);
 	ClearRequirements(&rules);
 	int cup = AdventureRules_FindEvent(&rules, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, 0);
-	AdventureRules_AddClause(&rules.eventRequirement[cup], ADV_COUNTER_TOKEN_COLOR, 0, 4);
+	AdventureRules_AddClause(AdventureRules_EditAccess(&rules, cup), ADV_COUNTER_TOKEN_COLOR, 0, 4);
 	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(check.everythingReachable, "four tokens of a color are obtainable when four events award them");
 	AdventureRules_RemoveEvent(&rules, AdventureRules_FindEvent(&rules, ADV_EVENT_CTR_CHALLENGE, ADV_HUB_N_SANITY_BEACH, 0));
@@ -149,8 +152,8 @@ int main(void)
 
 	AdventureRules_InitRetail(&rules, &source);
 	ClearRequirements(&rules);
-	int finale = AdventureRules_FindEvent(&rules, ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0);
-	AdventureRules_AddClause(&rules.eventRequirement[finale], ADV_COUNTER_EVENT_WON, 99, 1);
+	int finale = AdventureRules_FindEvent(&rules, ADV_EVENT_FINAL_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL);
+	AdventureRules_AddClause(AdventureRules_EditAccess(&rules, finale), ADV_COUNTER_EVENT_WON, 99, 1);
 	AdventureValidation_Run(&rules, NULL, &check);
 	CTR_TEST_CHECK(!check.finaleReachable && check.firstError == ADV_DIAG_BAD_REFERENCE, "a reference to a missing event is a structural error");
 
@@ -195,7 +198,7 @@ int main(void)
 	CTR_TEST_CHECK(!AdventureRules_PortalExists(ADV_EVENT_TROPHY_RACE, ADV_HUB_GEM_STONE_VALLEY, 0) && !AdventureRules_PortalExists(ADV_EVENT_GEM_CUP, ADV_HUB_N_SANITY_BEACH, 0),
 	               "and the game has no others");
 	int crashCove = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0);
-	rules.events[crashCove].level = ROO_TUBES;
+	rules.portals[ADV_HUB_N_SANITY_BEACH][0].level = ROO_TUBES;
 	CTR_TEST_CHECK_EQ(AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0), crashCove, "changing the destination keeps the portal's event");
 	CTR_TEST_CHECK(AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 1) != crashCove,
 	               "the new destination does not take over another portal's event");
@@ -204,22 +207,37 @@ int main(void)
 	AdventureRules_InitRetail(&rules, &source);
 	int removed = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0);
 	int oxideEvent = AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL);
+	AdventureRules_AddClause(&rules.portals[ADV_HUB_GEM_STONE_VALLEY][ADV_RULES_OXIDE_PORTAL].access[ADV_ACTIVATION_CHALLENGE],
+	                         ADV_COUNTER_EVENT_WON, oxideEvent, 1);
 	int eventsBefore = rules.eventCount;
 	AdventureRules_RemoveEvent(&rules, removed);
 	CTR_TEST_CHECK(rules.eventCount == eventsBefore - 1 && AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0) == -1,
 	               "a removed event is gone from its portal");
 	int challenge = AdventureRules_FindEvent(&rules, ADV_EVENT_CTR_CHALLENGE, ADV_HUB_N_SANITY_BEACH, 0);
-	CTR_TEST_CHECK(challenge >= 0 && rules.eventRequirement[challenge].clauseCount == 1 &&
-	               rules.eventRequirement[challenge].clauses[0].counter == ADV_COUNTER_KEYS,
-	               "removing the first race leaves the challenge activation intact");
-	int last = AdventureRules_FindEvent(&rules, ADV_EVENT_FINAL_BOSS, ADV_HUB_FINAL, 0);
-	CTR_TEST_CHECK_EQ(rules.eventRequirement[last].clauses[0].arg, oxideEvent - 1, "clauses on later events follow them");
+	CTR_TEST_CHECK(challenge >= 0 && AdventureRules_Access(&rules, challenge)->clauseCount == 1 &&
+	               AdventureRules_Access(&rules, challenge)->clauses[0].counter == ADV_COUNTER_TROPHIES,
+	               "without a trophy race the challenges use the opening gate");
+	int last = AdventureRules_FindEvent(&rules, ADV_EVENT_FINAL_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL);
+	CTR_TEST_CHECK_EQ(AdventureRules_Access(&rules, last)->clauses[1].arg, oxideEvent - 1, "clauses on later events follow them");
 
 	int remaining = AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_N_SANITY_BEACH, 0);
-	CTR_TEST_CHECK_EQ(AdventureRules_Activation(&rules, remaining), challenge, "both challenges share one activation");
+	CTR_TEST_CHECK(AdventureRules_Access(&rules, remaining) == AdventureRules_Access(&rules, challenge), "both challenges share one activation");
 	AdventureRules_RemoveEvent(&rules, challenge);
 	remaining = AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_N_SANITY_BEACH, 0);
-	CTR_TEST_CHECK_EQ(rules.eventRequirement[remaining].clauseCount, 1, "removing CTR preserves the portal lock");
+	CTR_TEST_CHECK_EQ(AdventureRules_Access(&rules, remaining)->clauseCount, 1, "removing CTR preserves the portal lock");
+
+	CTR_TEST_SECTION("Oxide garage");
+	AdventureRules_InitRetail(&rules, &source);
+	struct AdventurePortal *garage = &rules.portals[ADV_HUB_GEM_STONE_VALLEY][ADV_RULES_OXIDE_PORTAL];
+	garage->access[ADV_ACTIVATION_CHALLENGE].clauseCount = 0;
+	struct AdventureProgress atGarage = {0};
+	atGarage.totals.keys = ADV_REWARD_BOSS_KEY_COUNT;
+	int rematch = garage->events[ADV_EVENT_FINAL_BOSS];
+	CTR_TEST_CHECK(!AdventureValidation_EventOpen(&rules, &atGarage, rematch), "the rematch follows the first win even with no extra conditions");
+	AdventureProgress_Grant(&atGarage, &rules, garage->events[ADV_EVENT_BOSS], 0);
+	CTR_TEST_CHECK(AdventureValidation_EventOpen(&rules, &atGarage, rematch), "the first win activates the same garage again");
+	AdventureRules_RemoveEvent(&rules, garage->events[ADV_EVENT_BOSS]);
+	CTR_TEST_CHECK(!AdventureValidation_Playable(&rules), "a missing garage race cannot lead to a playable rematch");
 
 	CTR_TEST_SECTION("Physical doors");
 	AdventureRules_InitRetail(&rules, &source);
@@ -248,15 +266,15 @@ int main(void)
 	CTR_TEST_SECTION("What a portal can host");
 	struct AdventureRules hosts;
 	AdventureRules_Clear(&hosts);
-	struct AdventureEvent race = {.kind = ADV_EVENT_TROPHY_RACE, .hub = ADV_HUB_GEM_STONE_VALLEY, .portal = ADV_RULES_RELIC_ONLY_TURBO, .level = TURBO_TRACK};
+	struct AdventureEvent race = {.kind = ADV_EVENT_TROPHY_RACE, .hub = ADV_HUB_GEM_STONE_VALLEY, .portal = ADV_RULES_RELIC_ONLY_TURBO};
 	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &race) >= 0, "a trophy race on a relic-only track");
 	race.kind = ADV_EVENT_CRYSTAL_ARENA;
 	race.hub = ADV_HUB_N_SANITY_BEACH;
 	race.portal = 0;
-	race.level = SKULL_ROCK;
+	hosts.portals[race.hub][race.portal].level = SKULL_ROCK;
 	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &race) >= 0, "a crystal challenge at a race portal");
 	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &race) < 0, "a portal holds one event of a kind");
-	struct AdventureEvent cupEvent = {.kind = ADV_EVENT_GEM_CUP, .hub = ADV_HUB_N_SANITY_BEACH, .portal = 0, .level = -1};
+	struct AdventureEvent cupEvent = {.kind = ADV_EVENT_GEM_CUP, .hub = ADV_HUB_N_SANITY_BEACH, .portal = 0};
 	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &cupEvent) < 0, "and a cup only where the game has one");
 	AdventureRules_ChangeKind(&hosts, 1, ADV_EVENT_TROPHY_RACE);
 	CTR_TEST_CHECK(AdventureRules_FindEvent(&hosts, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0) == 1 &&

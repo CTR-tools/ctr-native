@@ -16,7 +16,7 @@ static bool Decode(const char *text, struct AdventureRules *rules, struct Native
 
 // A one-event adventure to build the error cases from: hub 2 is N. Sanity Beach, and its
 // first portal's track is replaced by Dragon Mines.
-#define HEADER "schemaVersion = 1\n[destinations.2]\n1 = \"retail:dragon-mines\"\n"
+#define HEADER "schemaVersion = 2\n[[portal]]\nhub = 2\nid = 1\ntrack = \"retail:dragon-mines\"\n"
 #define TROPHY "[[event]]\nkind = \"trophy-race\"\nhub = 2\nportal = 1\nrewards = [\"trophy\"]\n"
 // Oxide's garage is the portal after the arena, which follows the last race portal.
 #define BOSS_PORTAL "6"
@@ -43,9 +43,7 @@ int main(void)
 	struct AdventureRules edited = original;
 	int relic = RetailFixture_FindEventByPad(&retail, &edited, ADV_EVENT_RELIC_RACE, TIGER_TEMPLE);
 	AdventureRules_RemoveEvent(&edited, relic);
-	int trophy = RetailFixture_FindEventByPad(&retail, &edited, ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE);
-	edited.events[trophy].level = ROO_TUBES;
-	edited.events[RetailFixture_FindEventByPad(&retail, &edited, ADV_EVENT_CTR_CHALLENGE, TIGER_TEMPLE)].level = ROO_TUBES;
+	RetailFixture_Portal(&retail, &edited, TIGER_TEMPLE)->level = ROO_TUBES;
 	edited.doors[ADV_DOOR_BEACH_TO_GLACIER_PARK].requirement.clauses[0].amount = 3;
 	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
 	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
@@ -53,10 +51,10 @@ int main(void)
 
 	CTR_TEST_SECTION("Readable names");
 	NativeAdventureRulesToml_Encode(&original, NULL, s_text, sizeof(s_text));
-	CTR_TEST_CHECK(strstr(s_text, "[destinations.2]\n1 = \"retail:crash-cove\"") != NULL && strstr(s_text, "5 = \"retail:skull-rock\"") != NULL,
+	CTR_TEST_CHECK(strstr(s_text, "[[portal]]\nhub = 2\nid = 1\ntrack = \"retail:crash-cove\"") != NULL && strstr(s_text, "id = 5\ntrack = \"retail:skull-rock\"") != NULL,
 	               "tracks and arenas are named, once per portal");
 	CTR_TEST_CHECK(strstr(s_text, "kind = \"final-boss\"\nrewards") != NULL && strstr(s_text, "pad") == NULL,
-	               "the final challenge has no place and pads are not written");
+	               "the final challenge uses the implicit Oxide garage");
 	CTR_TEST_CHECK(strstr(s_text, "rewards = [\"purple-token\"]") != NULL && strstr(s_text, "color = \"red\"") != NULL,
 	               "token colors are named in rewards and requirements");
 
@@ -66,11 +64,7 @@ int main(void)
 	int customID = -1;
 	CTR_TEST_CHECK(NativeTrackRegistry_Add(tracks, &metadata, &customID), "a custom track is installed");
 	edited = original;
-	const int padKinds[] = {ADV_EVENT_TROPHY_RACE, ADV_EVENT_CTR_CHALLENGE, ADV_EVENT_RELIC_RACE};
-	for (int i = 0; i < 3; i++)
-	{
-		edited.events[RetailFixture_FindEventByPad(&retail, &edited, padKinds[i], TIGER_TEMPLE)].level = (int16_t)customID;
-	}
+	RetailFixture_Portal(&retail, &edited, TIGER_TEMPLE)->level = (int16_t)customID;
 	needed = NativeAdventureRulesToml_Encode(&edited, tracks, s_text, sizeof(s_text));
 	CTR_TEST_CHECK(needed > 0 && NativeAdventureRulesToml_Decode(s_text, needed, tracks, &decoded, &error) &&
 	               memcmp(&edited, &decoded, sizeof(edited)) == 0,
@@ -88,23 +82,24 @@ int main(void)
 	CTR_TEST_SECTION("Portal activations");
 #define CTR_EVENT "[[event]]\nkind = \"ctr-challenge\"\nhub = 2\nportal = 1\nrewards = [\"blue-token\"]\n"
 #define RELIC_EVENT "[[event]]\nkind = \"relic-race\"\nhub = 2\nportal = 1\nrewards = [\"sapphire-relic\", \"gold-relic\", \"platinum-relic\"]\n"
-#define KEYS(n) "requirement = [{ counter = \"keys\", amount = " #n " }]\n"
-	CTR_TEST_CHECK(Decode(HEADER RELIC_EVENT KEYS(1) CTR_EVENT KEYS(1), &decoded, &error) &&
-	               AdventureRules_Activation(&decoded, 1) == 0 && decoded.eventRequirement[1].clauseCount == 0,
-	               "legacy duplicates collapse to one lock regardless of event order");
-	CTR_TEST_CHECK(Decode(HEADER CTR_EVENT RELIC_EVENT KEYS(2), &decoded, &error) &&
-	               decoded.eventRequirement[0].clauses[0].amount == 2, "one requirement applies to both challenges");
-	CTR_TEST_CHECK(!Decode(HEADER CTR_EVENT KEYS(1) RELIC_EVENT KEYS(2), &decoded, &error), "conflicting locks are refused");
-	CTR_TEST_CHECK(!Decode("schemaVersion = 1\n" TROPHY, &decoded, &error), "a race needs a destination");
+#define GATE "challenge = [{ counter = \"keys\", amount = 2 }]\n"
+	CTR_TEST_CHECK(Decode(HEADER GATE RELIC_EVENT TROPHY CTR_EVENT, &decoded, &error) &&
+	               AdventureRules_Access(&decoded, 0) == AdventureRules_Access(&decoded, 2) &&
+	               AdventureRules_Access(&decoded, 0)->clauses[0].amount == 2 && !AdventureRules_Access(&decoded, 1)->clauseCount,
+	               "challenge access belongs to the portal regardless of event order");
+	CTR_TEST_CHECK(!Decode(HEADER CTR_EVENT "requirement = []\n", &decoded, &error), "version 2 rejects event-owned requirements");
+	CTR_TEST_CHECK(!Decode(HEADER CTR_EVENT GATE, &decoded, &error), "events cannot specify activation requirements");
+	CTR_TEST_CHECK(!Decode(HEADER "[[portal]]\nhub = 2\nid = 1\n" TROPHY, &decoded, &error), "duplicate portals are rejected");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n" TROPHY, &decoded, &error), "a race needs a destination");
 	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"crystal-arena\"\nhub = 2\nportal = 1\nrewards = [\"key\"]\n", &decoded, &error),
 	               "a crystal challenge cannot run on a race track");
-	CTR_TEST_CHECK(!Decode("schemaVersion = 1\n[destinations.2]\n1 = \"retail:skull-rock\"\n" TROPHY, &decoded, &error),
+	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n[[portal]]\nhub = 2\nid = 1\ntrack = \"retail:skull-rock\"\n" TROPHY, &decoded, &error),
 	               "an arena cannot host a trophy race");
 
 	CTR_TEST_SECTION("Refused files");
-	CTR_TEST_CHECK(!Decode("schemaVersion = 1\n[[event]\n", &decoded, &error) && error.message[0] != '\0', "malformed TOML is refused with a message");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n[[event]\n", &decoded, &error) && error.message[0] != '\0', "malformed TOML is refused with a message");
 	CTR_TEST_CHECK(!Decode(HEADER, &decoded, &error), "an adventure without events is refused");
-	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n" TROPHY, &decoded, &error), "another schema version is refused");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 3\n" TROPHY, &decoded, &error), "another schema version is refused");
 	CTR_TEST_CHECK(!Decode(TROPHY, &decoded, &error), "a missing schema version is refused");
 	CTR_TEST_CHECK(Decode(HEADER TROPHY, &decoded, &error), "the minimal adventure decodes");
 	CTR_TEST_CHECK_EQ(decoded.positionTotal, 1, "its positions are counted");
@@ -114,23 +109,23 @@ int main(void)
 	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"boss\"\nhub = 2\nportal = 99\n", &decoded, &error), "a portal out of range is refused");
 	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"trophy-race\"\nhub = 2\nportal = 0\n", &decoded, &error), "numbering starts at 1");
 	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"trophy-race\"\nhub = 1\nportal = 3\n", &decoded, &error), "a portal the game lacks is refused");
-	CTR_TEST_CHECK(!Decode(HEADER TROPHY "requirement = [{ counter = \"event-won\", event = { kind = \"boss\", hub = 2, portal = " BOSS_PORTAL " } }]\n", &decoded, &error),
+	CTR_TEST_CHECK(!Decode(HEADER "main = [{ counter = \"event-won\", event = { kind = \"boss\", hub = 2, portal = " BOSS_PORTAL " } }]\n" TROPHY, &decoded, &error),
 	               "a requirement on an event that does not exist is refused");
-	CTR_TEST_CHECK(Decode(HEADER TROPHY "requirement = [{ counter = \"event-won\", event = { kind = \"trophy-race\", hub = 2, portal = 1 } }]\n",
+	CTR_TEST_CHECK(Decode(HEADER "main = [{ counter = \"event-won\", event = { kind = \"trophy-race\", hub = 2, portal = 1 } }]\n" TROPHY,
 	                      &decoded, &error),
 	               "a requirement on an existing event decodes");
-	CTR_TEST_CHECK(!Decode(HEADER TROPHY "requirement = [{ counter = \"keys\", amount = 1 }, { counter = \"keys\", amount = 1 }, { counter = \"keys\", amount = 1 }, "
-	                                     "{ counter = \"keys\", amount = 1 }, { counter = \"keys\", amount = 1 }]\n",
+	CTR_TEST_CHECK(!Decode(HEADER "main = [{ counter = \"keys\", amount = 1 }, { counter = \"keys\", amount = 1 }, { counter = \"keys\", amount = 1 }, "
+	                                     "{ counter = \"keys\", amount = 1 }, { counter = \"keys\", amount = 1 }]\n" TROPHY,
 	                       &decoded, &error),
 	               "more clauses than a requirement holds are refused");
-	CTR_TEST_CHECK(!Decode(HEADER TROPHY "requirement = [{ counter = \"keys\", amount = 99999 }]\n", &decoded, &error), "an amount out of range is refused");
-	CTR_TEST_CHECK(!Decode(HEADER TROPHY "requirement = [{ counter = \"hub-trophies\", amount = 1 }]\n", &decoded, &error), "a clause missing its hub is refused");
+	CTR_TEST_CHECK(!Decode(HEADER "main = [{ counter = \"keys\", amount = 99999 }]\n" TROPHY, &decoded, &error), "an amount out of range is refused");
+	CTR_TEST_CHECK(!Decode(HEADER "main = [{ counter = \"hub-trophies\", amount = 1 }]\n" TROPHY, &decoded, &error), "a clause missing its hub is refused");
 	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"boss\"\nhub = 2\nportal = " BOSS_PORTAL "\nrewards = [\"token\"]\n", &decoded, &error),
 	               "a token without a color is refused");
 	CTR_TEST_CHECK(!Decode(HEADER TROPHY "enabled = false\n", &decoded, &error), "events cannot be switched off");
-	CTR_TEST_CHECK(!Decode("schemaVersion = 1\n[destinations.2]\n6 = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "a destination for a portal that plays no track is refused");
-	CTR_TEST_CHECK(!Decode("schemaVersion = 1\n[destinations.9]\n1 = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "and one for a hub that does not exist");
-	CTR_TEST_CHECK(!Decode("schemaVersion = 1\n[destinations.2]\nfirst = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "portals are numbers");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n[[portal]]\nhub = 2\nid = 6\ntrack = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "a destination for a portal that plays no track is refused");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n[[portal]]\nhub = 9\nid = 1\ntrack = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "and one for a hub that does not exist");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n[[portal]]\nhub = 2\nid = first\ntrack = \"retail:crash-cove\"\n" TROPHY, &decoded, &error), "portals are numbers");
 	CTR_TEST_CHECK(!Decode(HEADER TROPHY "[[event]]\nkind = \"final-boss\"\nhub = 2\nportal = 1\n", &decoded, &error), "the final challenge cannot be placed");
 	CTR_TEST_CHECK(Decode(HEADER TROPHY "[[event]]\nkind = \"final-boss\"\n", &decoded, &error), "but needs no place");
 	CTR_TEST_CHECK(!Decode(HEADER TROPHY "[[door]]\ndoor = \"nowhere\"\n", &decoded, &error), "an unknown door is refused");

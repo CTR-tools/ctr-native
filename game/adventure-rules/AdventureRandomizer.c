@@ -20,43 +20,6 @@ struct AdventureRandomizerSlot
 	int position;
 };
 
-struct AdventureRandomizerPortal
-{
-	int8_t hub;
-	int8_t portal;
-	int16_t level;
-};
-
-static void AdventureRandomizer_Shuffle(struct RngDeadCoedState *rng, struct AdventureRandomizerPortal *portals, int count)
-{
-	for (int i = count - 1; i > 0; i--)
-	{
-		const int j = (int)((uint32_t)RngDeadCoed(rng) % (uint32_t)(i + 1));
-		const int16_t level = portals[i].level;
-		portals[i].level = portals[j].level;
-		portals[j].level = level;
-	}
-}
-
-static int AdventureRandomizer_Collect(const struct AdventureRules *rules, struct AdventureRandomizerPortal portals[ADV_RANDOMIZER_MAX_PORTALS])
-{
-	int count = 0;
-	for (int event = 0; event < rules->eventCount; event++)
-	{
-		const struct AdventureEvent *entry = &rules->events[event];
-		bool known = entry->level < 0;
-		for (int i = 0; i < count && !known; i++)
-		{
-			known = portals[i].hub == entry->hub && portals[i].portal == entry->portal;
-		}
-		if (!known)
-		{
-			portals[count++] = (struct AdventureRandomizerPortal){entry->hub, entry->portal, entry->level};
-		}
-	}
-	return count;
-}
-
 // A track that does not host an event turns a race into the crystal challenge it hosts, or
 // the challenge into a race, and otherwise takes the event away. A relic-only portal has no
 // trophy race to turn, so its relic race is the one that becomes the challenge.
@@ -65,13 +28,14 @@ static void AdventureRandomizer_Withdraw(struct AdventureRules *rules)
 	for (int event = rules->eventCount - 1; event >= 0; event--)
 	{
 		const struct AdventureEvent *entry = &rules->events[event];
-		if (entry->level < 0 || AdventureRules_Hosts(entry->kind, entry->level))
+		int level = rules->portals[entry->hub][entry->portal].level;
+		if (level < 0 || AdventureRules_Hosts(entry->kind, level))
 		{
 			continue;
 		}
 		const int kind = entry->kind == ADV_EVENT_CRYSTAL_ARENA ? ADV_EVENT_TROPHY_RACE : ADV_EVENT_CRYSTAL_ARENA;
 		const bool relicOnly = entry->kind == ADV_EVENT_RELIC_RACE && entry->hub == ADV_HUB_GEM_STONE_VALLEY;
-		if ((entry->kind == ADV_EVENT_TROPHY_RACE || entry->kind == ADV_EVENT_CRYSTAL_ARENA || relicOnly) && AdventureRules_Hosts(kind, entry->level))
+		if ((entry->kind == ADV_EVENT_TROPHY_RACE || entry->kind == ADV_EVENT_CRYSTAL_ARENA || relicOnly) && AdventureRules_Hosts(kind, level))
 		{
 			AdventureRules_ChangeKind(rules, event, kind);
 		}
@@ -90,7 +54,8 @@ static void AdventureRandomizer_Adapt(struct AdventureRules *rules)
 		const struct AdventureEvent *entry = &rules->events[event];
 		if (entry->kind == ADV_EVENT_TROPHY_RACE)
 		{
-			AdventureRules_OfferChallenges(rules, event, AdventureSession_TokenColor(entry->level), AdventureSession_ChallengeKeys(entry->hub));
+			int level = rules->portals[entry->hub][entry->portal].level;
+			AdventureRules_OfferChallenges(rules, event, AdventureSession_TokenColor(level));
 		}
 	}
 	AdventureRules_RecountPositions(rules);
@@ -99,20 +64,25 @@ static void AdventureRandomizer_Adapt(struct AdventureRules *rules)
 void AdventureRandomizer_Destinations(struct AdventureRules *rules, uint32_t seed)
 {
 	struct RngDeadCoedState rng = {.state0 = seed, .state1 = ADV_RANDOMIZER_SEED_SALT};
-	struct AdventureRandomizerPortal portals[ADV_RANDOMIZER_MAX_PORTALS];
-	const int count = AdventureRandomizer_Collect(rules, portals);
-	AdventureRandomizer_Shuffle(&rng, portals, count);
-	for (int event = 0; event < rules->eventCount; event++)
+	int16_t *levels[ADV_RANDOMIZER_MAX_PORTALS];
+	int count = 0;
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
-		struct AdventureEvent *entry = &rules->events[event];
-		for (int i = 0; i < count && entry->level >= 0; i++)
+		for (int i = 0; i < ADV_RULES_PORTAL_LOOKUP_COUNT; i++)
 		{
-			if (portals[i].hub == entry->hub && portals[i].portal == entry->portal)
+			struct AdventurePortal *portal = &rules->portals[hub][i];
+			if (portal->level >= 0)
 			{
-				entry->level = portals[i].level;
-				break;
+				levels[count++] = &portal->level;
 			}
 		}
+	}
+	for (int i = count - 1; i > 0; i--)
+	{
+		int j = (int)((uint32_t)RngDeadCoed(&rng) % (uint32_t)(i + 1));
+		int16_t level = *levels[i];
+		*levels[i] = *levels[j];
+		*levels[j] = level;
 	}
 	AdventureRandomizer_Adapt(rules);
 }

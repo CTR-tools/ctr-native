@@ -19,11 +19,6 @@ int AdventureSession_TokenColor(int level)
 	return s_fixture->source.tokenColorByLevel[level];
 }
 
-int AdventureSession_ChallengeKeys(int hub)
-{
-	return s_fixture->source.keysNeededByHubID[hub];
-}
-
 const struct AdventureRules *AdventureSession_RetailRules(void)
 {
 	return &s_retail;
@@ -80,7 +75,8 @@ int main(void)
 
 	CTR_TEST_SECTION("Destinations");
 	int unsuited = 0;
-	int onePerPortal = 0;
+	int duplicates = 0;
+	int changedGates = 0;
 	int arenaAtRacePortal = 0;
 	int raceAtArenaPortal = 0;
 	int raceAtRelicOnly = 0;
@@ -90,13 +86,31 @@ int main(void)
 	{
 		struct AdventureRules rules = original;
 		AdventureRandomizer_Destinations(&rules, seed);
-		int played[GEM_STONE_VALLEY + 1] = {0};
+		bool played[GEM_STONE_VALLEY] = {0};
+		for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+		{
+			for (int id = 0; id < ADV_RULES_PORTAL_LOOKUP_COUNT; id++)
+			{
+				const struct AdventurePortal *portal = &rules.portals[hub][id];
+				changedGates += memcmp(portal->access, original.portals[hub][id].access, sizeof(portal->access)) != 0;
+				if (portal->level >= 0)
+				{
+					duplicates += played[portal->level];
+					played[portal->level] = true;
+				}
+			}
+		}
 		for (int event = 0; event < rules.eventCount; event++)
 		{
 			const struct AdventureEvent *entry = &rules.events[event];
-			unsuited += entry->level >= 0 && !AdventureRules_Hosts(entry->kind, entry->level);
-			onePerPortal += entry->level >= 0 && AdventureRules_FindEvent(&rules, entry->kind, entry->hub, entry->portal) == event &&
-			                ++played[entry->level] > 1 && entry->kind != ADV_EVENT_CTR_CHALLENGE && entry->kind != ADV_EVENT_RELIC_RACE;
+			int level = rules.portals[entry->hub][entry->portal].level;
+			unsuited += level >= 0 && !AdventureRules_Hosts(entry->kind, level);
+			if (entry->kind == ADV_EVENT_TROPHY_RACE)
+			{
+				const struct AdventurePortal *portal = &rules.portals[entry->hub][entry->portal];
+				bare += portal->events[ADV_EVENT_RELIC_RACE] < 0 ||
+				        (AdventureRules_Hosts(ADV_EVENT_CTR_CHALLENGE, level) && portal->events[ADV_EVENT_CTR_CHALLENGE] < 0);
+			}
 			arenaAtRacePortal += entry->kind == ADV_EVENT_CRYSTAL_ARENA && entry->portal != ADV_RULES_ARENA_PORTAL;
 		}
 		raceAtArenaPortal += AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, ADV_RULES_ARENA_PORTAL) >= 0;
@@ -104,7 +118,8 @@ int main(void)
 		dropped += rules.eventCount < original.eventCount;
 	}
 	CTR_TEST_CHECK_EQ(unsuited, 0, "every event plays a track that hosts it");
-	CTR_TEST_CHECK_EQ(onePerPortal, 0, "no two portals play one track");
+	CTR_TEST_CHECK_EQ(changedGates, 0, "shuffling destinations leaves both portal gates untouched");
+	CTR_TEST_CHECK_EQ(duplicates, 0, "no two portals play one track");
 	CTR_TEST_CHECK(arenaAtRacePortal > 100, "a race portal can come to host a crystal challenge");
 	CTR_TEST_CHECK(raceAtArenaPortal > 100, "an arena portal can come to host a race");
 	CTR_TEST_CHECK_EQ(bare, 0, "a trophy race comes with the challenges its track hosts");
@@ -120,17 +135,20 @@ int main(void)
 	CTR_TEST_SECTION("Adapting events to the track");
 	struct AdventureRules two;
 	AdventureRules_Clear(&two);
-	struct AdventureEvent trophy = {.kind = ADV_EVENT_TROPHY_RACE, .hub = ADV_HUB_N_SANITY_BEACH, .portal = 0, .level = SKULL_ROCK};
-	struct AdventureEvent challenge = {.kind = ADV_EVENT_CTR_CHALLENGE, .hub = ADV_HUB_N_SANITY_BEACH, .portal = 0, .level = SKULL_ROCK};
+	struct AdventureEvent trophy = {.kind = ADV_EVENT_TROPHY_RACE, .hub = ADV_HUB_N_SANITY_BEACH, .portal = 0};
+	struct AdventureEvent challenge = {.kind = ADV_EVENT_CTR_CHALLENGE, .hub = ADV_HUB_N_SANITY_BEACH, .portal = 0};
+	two.portals[trophy.hub][trophy.portal].level = SKULL_ROCK;
 	AdventureRules_AddEvent(&two, &trophy);
 	AdventureRules_AddEvent(&two, &challenge);
 	AdventureRandomizer_Adapt(&two);
-	CTR_TEST_CHECK(two.eventCount == 1 && AdventureRules_FindEvent(&two, ADV_EVENT_CRYSTAL_ARENA, ADV_HUB_N_SANITY_BEACH, 0) == 0 && IsArena(two.events[0].level),
+	CTR_TEST_CHECK(two.eventCount == 1 && AdventureRules_FindEvent(&two, ADV_EVENT_CRYSTAL_ARENA, ADV_HUB_N_SANITY_BEACH, 0) == 0 && IsArena(two.portals[trophy.hub][trophy.portal].level),
 	               "a trophy race on a battle level becomes a crystal challenge and the CTR challenge goes");
 
 	struct AdventureRules arena;
 	AdventureRules_Clear(&arena);
-	struct AdventureEvent crystals = {.kind = ADV_EVENT_CRYSTAL_ARENA, .hub = ADV_HUB_N_SANITY_BEACH, .portal = ADV_RULES_ARENA_PORTAL, .level = BLIZZARD_BLUFF};
+	struct AdventureEvent crystals = {.kind = ADV_EVENT_CRYSTAL_ARENA, .hub = ADV_HUB_N_SANITY_BEACH, .portal = ADV_RULES_ARENA_PORTAL};
+	arena.portals[crystals.hub][crystals.portal].level = BLIZZARD_BLUFF;
+	AdventureRules_AddClause(&arena.portals[crystals.hub][crystals.portal].access[ADV_ACTIVATION_CHALLENGE], ADV_COUNTER_GEMS, 0, 3);
 	AdventureRules_AddEvent(&arena, &crystals);
 	AdventureRandomizer_Adapt(&arena);
 	const int gained = AdventureRules_FindEvent(&arena, ADV_EVENT_CTR_CHALLENGE, ADV_HUB_N_SANITY_BEACH, ADV_RULES_ARENA_PORTAL);
@@ -140,9 +158,9 @@ int main(void)
 	CTR_TEST_CHECK(arena.events[gained].positions[0] == AdventureRules_TokenKind(retail.source.tokenColorByLevel[BLIZZARD_BLUFF]) &&
 	                   arena.events[gainedRelic].positions[ADV_RELIC_SAPPHIRE] == ADV_REWARD_KIND_RELIC_SAPPHIRE,
 	               "the challenges give what the track's own would");
-	CTR_TEST_CHECK(AdventureRules_Activation(&arena, gainedRelic) == gained && arena.eventRequirement[gained].clauseCount == 1 &&
-	                   arena.eventRequirement[gained].clauses[0].counter == ADV_COUNTER_KEYS,
-	               "both challenges share the second activation's key requirement");
+	CTR_TEST_CHECK(AdventureRules_Access(&arena, gainedRelic) == AdventureRules_Access(&arena, gained) && AdventureRules_Access(&arena, gained)->clauseCount == 1 &&
+	                   AdventureRules_Access(&arena, gained)->clauses[0].counter == ADV_COUNTER_GEMS,
+	               "both challenges inherit the portal gate even when it asks for gems");
 
 	int emptied = 0;
 	for (uint32_t seed = 1; seed <= 200; seed++)

@@ -16,7 +16,7 @@ enum
 	ADV_RULES_TOKEN_COLOR_COUNT = 5,
 	ADV_RULES_RELIC_GRADE_COUNT = 3,
 	ADV_RULES_MAX_POSITIONS = ADV_RULES_RELIC_GRADE_COUNT,
-	// A portal hosts one kind of event. A race portal, including the two relic-only
+	// A race portal, including the two relic-only
 	// ones, can offer a trophy race, a CTR challenge and a relic race.
 	ADV_RULES_RACE_PORTAL_EVENTS = 3,
 	// Events per physical portal type: race portals, one arena and one boss garage per
@@ -43,8 +43,6 @@ enum
 	ADV_RULES_RETAIL_LEVEL_COUNT = GEM_STONE_VALLEY,
 	ADV_RULES_MAX_CLAUSES = 4,
 	ADV_RULES_FULL_PERCENT = 101,
-	// Event lookup axes: every hub through the final-boss pseudo hub, and every portal number.
-	ADV_RULES_HUB_LOOKUP_COUNT = LOAD_ADV_HUB_COUNT + 1,
 	ADV_RULES_PORTAL_LOOKUP_COUNT = ADV_RULES_RELIC_ONLY_TURBO + 1,
 };
 
@@ -57,8 +55,6 @@ enum AdventureHub
 	ADV_HUB_THE_LOST_RUINS = THE_LOST_RUINS - GEM_STONE_VALLEY,
 	ADV_HUB_GLACIER_PARK = GLACIER_PARK - GEM_STONE_VALLEY,
 	ADV_HUB_CITADEL_CITY = CITADEL_CITY - GEM_STONE_VALLEY,
-	// Not a place: the hub of the event that ends the adventure.
-	ADV_HUB_FINAL = LOAD_ADV_HUB_COUNT,
 };
 
 enum AdventureDoorIndex
@@ -159,11 +155,23 @@ struct AdventureEvent
 	uint8_t kind;
 	int8_t hub;
 	int8_t portal;
-	// The level the portal plays, or -1. Custom tracks have runtime IDs; files name them by identity.
-	int16_t level;
 	uint8_t positionCount;
 	// The reward kind each position grants.
 	uint8_t positions[ADV_RULES_MAX_POSITIONS];
+};
+
+enum AdventureActivation
+{
+	ADV_ACTIVATION_MAIN,
+	ADV_ACTIVATION_CHALLENGE,
+	ADV_ACTIVATION_COUNT,
+};
+
+struct AdventurePortal
+{
+	int16_t level; // -1 for a garage, cup or empty portal.
+	int8_t events[ADV_EVENT_KIND_COUNT]; // -1 for absent events.
+	struct AdventureRequirement access[ADV_ACTIVATION_COUNT];
 };
 
 struct AdventureRules
@@ -172,13 +180,10 @@ struct AdventureRules
 	// Reward positions of all events, see RecountPositions.
 	int positionTotal;
 	struct AdventureEvent events[ADV_RULES_MAX_EVENTS];
-	// Indexed by AdventureRules_Activation. Both challenges share one slot.
-	struct AdventureRequirement eventRequirement[ADV_RULES_MAX_EVENTS];
+	struct AdventurePortal portals[LOAD_ADV_HUB_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
 	struct AdventureDoor doors[ADV_RULES_DOOR_COUNT];
 	// Needed to enter each hub, by hub ID.
 	struct AdventureRequirement hubAccess[LOAD_ADV_HUB_COUNT];
-	// Event index by kind, hub and portal; -1 where no event sits.
-	int8_t lookup[ADV_EVENT_KIND_COUNT][ADV_RULES_HUB_LOOKUP_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
 };
 
 // Inputs retail owns outside this module: the four hubs' race tracks in hub and portal
@@ -250,9 +255,12 @@ struct AdventureRetailPad
 };
 void AdventureRules_InitPads(struct AdventureRetailPad pads[ADV_RULES_PAD_COUNT], const struct AdventureRetailSource *source);
 
-int AdventureRules_Activation(const struct AdventureRules *rules, int event);
+// A standalone challenge uses the first activation. Otherwise it follows the opening race.
+int AdventureRules_Predecessor(const struct AdventurePortal *portal, int kind);
+const struct AdventureRequirement *AdventureRules_Access(const struct AdventureRules *rules, int event);
+struct AdventureRequirement *AdventureRules_EditAccess(struct AdventureRules *rules, int event);
 bool AdventureRules_Hosts(int kind, int level);
-void AdventureRules_OfferChallenges(struct AdventureRules *rules, int trophy, int color, int keys);
+void AdventureRules_OfferChallenges(struct AdventureRules *rules, int trophy, int color);
 
 bool AdventureRules_AddClause(struct AdventureRequirement *requirement, int counter, int arg, int amount);
 
