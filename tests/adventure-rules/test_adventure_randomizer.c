@@ -384,16 +384,19 @@ int main(void)
 	struct AdventureRules finale = original;
 	AdventureRandomizer_Rewards(&finale, &both, 9);
 	CTR_TEST_CHECK_EQ(Count(&finale, ADV_REWARD_KIND_FINALE), Count(&original, ADV_REWARD_KIND_FINALE), "the finale is not dealt out");
-	int everything = 0;
+	int failed = 0;
 	int freeOpenings = 0;
-	for (uint32_t seed = 1; seed <= 100; seed++)
+	s_retail = original;
+	for (int combination = 1; combination < 1 << 3; combination++)
 	{
-		const struct AdventureRandomizerOptions all = {.destinations = true, .rewards = true, .keys = true};
-		s_retail = original;
-		everything += AdventureRandomizer_Apply(&all, seed) && AdventureValidation_Playable(&s_active);
-		freeOpenings += FreeOpenings(&s_active);
+		const struct AdventureRandomizerOptions some = {.destinations = combination & 1, .rewards = combination & 2, .keys = combination & 4};
+		for (uint32_t seed = 0; seed < 1000; seed++)
+		{
+			failed += !AdventureRandomizer_Apply(&some, seed) || !AdventureValidation_Playable(&s_active);
+			freeOpenings += FreeOpenings(&s_active);
+		}
 	}
-	CTR_TEST_CHECK_EQ(everything, 100, "everything together still gives a completable adventure");
+	CTR_TEST_CHECK_EQ(failed, 0, "any mix of destinations, rewards and keys is completable with the original requirements");
 	CTR_TEST_CHECK_EQ(freeOpenings, 0, "lowered thresholds leave every door and boss asking for something");
 
 	TestRequirements(&original);

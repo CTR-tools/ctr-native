@@ -28,7 +28,7 @@ void AdventureRandomizer_Rewards(struct AdventureRules *rules, const struct Adve
 // False when the rewards are too few or out of reach for that.
 bool AdventureRandomizer_Requirements(struct AdventureRules *rules, uint32_t seed);
 
-// Only fixed requirements may require retries or lowering unreachable thresholds.
+// Requirements that are not randomized stay, except for thresholds out of reach, which are lowered.
 bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options, uint32_t seed);
 
 #endif

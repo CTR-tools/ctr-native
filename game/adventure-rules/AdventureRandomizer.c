@@ -9,7 +9,6 @@ enum
 	ADV_RANDOMIZER_MAX_PORTALS = ADV_REWARD_HUB_COUNT * (ADV_RULES_HUB_PORTAL_COUNT + 1) + 2,
 	// Every reward position that is not the end of the adventure: 99 in the original campaign.
 	ADV_RANDOMIZER_MAX_SLOTS = ADV_RULES_MAX_EVENTS * ADV_RULES_MAX_POSITIONS,
-	ADV_RANDOMIZER_ATTEMPTS = 8,
 	// The game's generator needs both words of its state, which a seed fills only one of.
 	ADV_RANDOMIZER_SEED_SALT = 0x493583fe,
 };
@@ -467,30 +466,16 @@ bool AdventureRandomizer_Requirements(struct AdventureRules *rules, uint32_t see
 
 bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options, uint32_t seed)
 {
-	for (int attempt = 0; attempt < ADV_RANDOMIZER_ATTEMPTS; attempt++)
+	struct AdventureRules rules = *AdventureSession_RetailRules();
+	if (options->destinations)
 	{
-		struct AdventureRules rules = *AdventureSession_RetailRules();
-		if (options->destinations)
-		{
-			AdventureRandomizer_Destinations(&rules, seed + (uint32_t)attempt);
-		}
-		AdventureRandomizer_Rewards(&rules, options, seed + (uint32_t)attempt);
-		if (options->requirements)
-		{
-			if (!AdventureRandomizer_Requirements(&rules, seed))
-			{
-				return false;
-			}
-			AdventureSession_BeginCustom(&rules);
-			return true;
-		}
-		// Thresholds are only lowered when no attempt came out completable as it was.
-		const bool lastAttempt = attempt == ADV_RANDOMIZER_ATTEMPTS - 1;
-		if (AdventureValidation_Playable(&rules) || (lastAttempt && AdventureValidation_LowerThresholds(&rules)))
-		{
-			AdventureSession_BeginCustom(&rules);
-			return true;
-		}
+		AdventureRandomizer_Destinations(&rules, seed);
 	}
-	return false;
+	AdventureRandomizer_Rewards(&rules, options, seed);
+	const bool playable = options->requirements ? AdventureRandomizer_Requirements(&rules, seed) : AdventureValidation_LowerThresholds(&rules);
+	if (playable)
+	{
+		AdventureSession_BeginCustom(&rules);
+	}
+	return playable;
 }
