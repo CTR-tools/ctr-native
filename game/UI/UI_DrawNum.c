@@ -78,66 +78,37 @@ void UI_DrawNumTimebox(s16 posX, s16 posY, int collected)
 	DecalFont_DrawLine(string, posX + Widescreen_ScaleWidth(UI_DRAWNUM_TIMEBOX_TEXT_OFFSET_X), posY + UI_DRAWNUM_TIMEBOX_TEXT_OFFSET_Y, FONT_BIG, ORANGE);
 }
 
+void UI_DrawHudCount(s16 posX, s16 posY, s32 num)
+{
+	char string[UI_DRAWNUM_COUNTER_TEXT_BUFFER_SIZE];
+
+	DecalFont_DrawLine(UI_NUM_X, posX, posY + UI_DRAWNUM_SMALL_X_OFFSET_Y, FONT_SMALL, ORANGE);
+	sprintf(string, UI_NUM_LONG, CTR_PRINTF_PSX_LONG(num));
+	DecalFont_DrawLine(string, posX + Widescreen_ScaleWidth(UI_DRAWNUM_BIG_TEXT_OFFSET_X), posY, FONT_BIG, ORANGE);
+}
+
 // NOTE(aalhendi): Retail callers pass the driver through the shared HUD
 // interface, but these three counters read the adventure profile instead.
 void UI_DrawNumRelic(s16 posX, s16 posY, struct Driver *driver)
 {
-	char string[UI_DRAWNUM_COUNTER_TEXT_BUFFER_SIZE];
-	struct GameTracker *gGT;
-	s32 num;
 	(void)driver;
-
-	DecalFont_DrawLine(UI_NUM_X, posX, posY + UI_DRAWNUM_SMALL_X_OFFSET_Y, FONT_SMALL, ORANGE);
-
-	gGT = GAME_TRACKER;
-	num = gGT->currAdvProfile.numRelics;
-	if ((gGT->gameMode2 & INC_RELIC) != 0)
-	{
-		num--;
-	}
-
-	sprintf(string, UI_NUM_LONG, CTR_PRINTF_PSX_LONG(num));
-	DecalFont_DrawLine(string, posX + Widescreen_ScaleWidth(UI_DRAWNUM_BIG_TEXT_OFFSET_X), posY, FONT_BIG, ORANGE);
+	const struct GameTracker *gGT = GAME_TRACKER;
+	// The reward flying into a counter is not counted until it lands.
+	UI_DrawHudCount(posX, posY, gGT->currAdvProfile.numRelics - ((gGT->gameMode2 & INC_RELIC) != 0));
 }
 
 void UI_DrawNumKey(s16 posX, s16 posY, struct Driver *driver)
 {
-	char string[UI_DRAWNUM_COUNTER_TEXT_BUFFER_SIZE];
-	struct GameTracker *gGT;
-	s32 num;
 	(void)driver;
-
-	DecalFont_DrawLine(UI_NUM_X, posX, posY + UI_DRAWNUM_SMALL_X_OFFSET_Y, FONT_SMALL, ORANGE);
-
-	gGT = GAME_TRACKER;
-	num = gGT->currAdvProfile.numKeys;
-	if ((gGT->gameMode2 & INC_KEY) != 0)
-	{
-		num--;
-	}
-
-	sprintf(string, UI_NUM_LONG, CTR_PRINTF_PSX_LONG(num));
-	DecalFont_DrawLine(string, posX + Widescreen_ScaleWidth(UI_DRAWNUM_BIG_TEXT_OFFSET_X), posY, FONT_BIG, ORANGE);
+	const struct GameTracker *gGT = GAME_TRACKER;
+	UI_DrawHudCount(posX, posY, gGT->currAdvProfile.numKeys - ((gGT->gameMode2 & INC_KEY) != 0));
 }
 
 void UI_DrawNumTrophy(s16 posX, s16 posY, struct Driver *driver)
 {
-	char string[UI_DRAWNUM_COUNTER_TEXT_BUFFER_SIZE];
-	struct GameTracker *gGT;
-	s32 num;
 	(void)driver;
-
-	DecalFont_DrawLine(UI_NUM_X, posX, posY + UI_DRAWNUM_SMALL_X_OFFSET_Y, FONT_SMALL, ORANGE);
-
-	gGT = GAME_TRACKER;
-	num = gGT->currAdvProfile.numTrophies;
-	if ((gGT->gameMode2 & INC_TROPHY) != 0)
-	{
-		num--;
-	}
-
-	sprintf(string, UI_NUM_LONG, CTR_PRINTF_PSX_LONG(num));
-	DecalFont_DrawLine(string, posX + Widescreen_ScaleWidth(UI_DRAWNUM_BIG_TEXT_OFFSET_X), posY, FONT_BIG, ORANGE);
+	const struct GameTracker *gGT = GAME_TRACKER;
+	UI_DrawHudCount(posX, posY, gGT->currAdvProfile.numTrophies - ((gGT->gameMode2 & INC_TROPHY) != 0));
 }
 
 // Crystal Challenge has a single shared counter, so co-op players pool pickups.

@@ -66,6 +66,86 @@ static void UI_INSTANCE_BirthRankTens(struct Instance *ones)
 	tens->depthBiasSecondary = ones->depthBiasSecondary;
 }
 
+static void UI_INSTANCE_SetDefaultLight(struct UiElement3D *ui3D)
+{
+	ui3D->lightDir.x = UI_INSTANCE_DEFAULT_LIGHT_X;
+	ui3D->lightDir.y = UI_INSTANCE_DEFAULT_LIGHT_Y;
+	ui3D->lightDir.z = UI_INSTANCE_DEFAULT_LIGHT_Z;
+}
+
+// Color and light of the HUD models that have their own.
+static void UI_INSTANCE_LightModel(struct Instance *inst, struct UiElement3D *ui3D, int modelID)
+{
+	if ((u32)(modelID - STATIC_C) < UI_INSTANCE_CTR_LETTER_COUNT)
+	{
+		// -4 for C
+		// +0 for T
+		// +4 for R
+		ui3D->vel[0] = (modelID - STATIC_T) * UI_INSTANCE_CTR_LETTER_VEL_STEP;
+		ui3D->vel[1] = UI_INSTANCE_CTR_LETTER_VEL_Y;
+		inst->colorRGBA = UI_INSTANCE_CTR_COLOR;
+		UI_INSTANCE_SetDefaultLight(ui3D);
+		inst->flags |= (DRAW_TRANSPARENT | USE_SPECULAR_LIGHT);
+	}
+	else if (modelID == STATIC_TOKEN)
+	{
+		int advCupID = AdventureSession_PadTokenColor(AdventureSession_PadOfLevel(sdata->gGT->levelID));
+		s16 *cupColor = &data.AdvCups[advCupID].color[0];
+
+		inst->colorRGBA = (cupColor[0] << UI_INSTANCE_TOKEN_COLOR_R_SHIFT) | (cupColor[1] << UI_INSTANCE_TOKEN_COLOR_G_SHIFT) |
+		                  (cupColor[2] << UI_INSTANCE_TOKEN_COLOR_B_SHIFT);
+		UI_INSTANCE_SetDefaultLight(ui3D);
+		inst->flags |= (DRAW_TRANSPARENT | USE_SPECULAR_LIGHT);
+	}
+	else if (modelID == STATIC_CRYSTAL)
+	{
+		inst->colorRGBA = UI_INSTANCE_CRYSTAL_COLOR;
+		ui3D->lightDir.x = UI_INSTANCE_CRYSTAL_LIGHT_X;
+		ui3D->lightDir.y = UI_INSTANCE_CRYSTAL_LIGHT_Y;
+		ui3D->lightDir.z = UI_INSTANCE_CRYSTAL_LIGHT_Z;
+		inst->flags |= USE_SPECULAR_LIGHT;
+	}
+	else if (modelID == STATIC_GEM || modelID == STATIC_RELIC || modelID == STATIC_KEY)
+	{
+		inst->colorRGBA = modelID == STATIC_GEM     ? UI_INSTANCE_GEM_COLOR
+		                  : modelID == STATIC_RELIC ? UI_INSTANCE_RELIC_COLOR
+		                                            : UI_INSTANCE_KEY_COLOR;
+		UI_INSTANCE_SetDefaultLight(ui3D);
+		inst->flags |= USE_SPECULAR_LIGHT;
+	}
+}
+
+static void UI_INSTANCE_SetScreenPosition(struct Instance *inst, int x, int y, int depth)
+{
+	inst->matrix.t[0] = UI_ConvertX_2(x, depth);
+	inst->matrix.t[1] = UI_ConvertY_2(y, depth);
+	inst->matrix.t[2] = depth;
+}
+
+// Sizes a placed HUD model and, when asked, turns it toward the camera.
+static void UI_INSTANCE_Orient(struct Instance *inst, struct UiElement3D *ui3D, s16 scale, int rotateToHud)
+{
+	SVec3 rot = {0};
+
+	inst->scale.x = scale;
+	inst->scale.y = scale;
+	inst->scale.z = scale;
+	inst->depthBiasNormal = UI_INSTANCE_DEPTH_BIAS;
+	inst->depthBiasSecondary = UI_INSTANCE_DEPTH_BIAS;
+	if (rotateToHud != UI_INSTANCE_ROTATE_NONE)
+	{
+		rot.x = -(s16)ratan2(inst->matrix.t[1], inst->matrix.t[2]);
+	}
+
+	// converted to TEST in rebuildPS1
+	ConvertRotToMatrix(&ui3D->m, &rot);
+
+	ui3D->rot.x = 0;
+	ui3D->rot.y = 0;
+	ui3D->rot.z = 0;
+	ui3D->scale = UI_INSTANCE_SCALE;
+}
+
 struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudSlot, int rotateToHud, int pushBuffer, int threadName)
 {
 	struct GameTracker *gGT = sdata->gGT;
@@ -73,7 +153,6 @@ struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudS
 	struct UiElement2D *hudStruct;
 	struct Instance *inst = NULL;
 	struct Thread *driverThread;
-	SVec3 rot;
 
 	if (model == 0)
 	{
@@ -90,7 +169,6 @@ struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudS
 		struct Thread *hudThread;
 		s16 createdModelID;
 		s16 scale;
-		int rewardColor;
 
 		hudThread = PROC_BirthWithObject(UI_INSTANCE_THREAD_FLAGS, (void *)tickFunc, (char *)threadName, NULL);
 
@@ -132,81 +210,7 @@ struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudS
 			driver->instFruitDisp = inst;
 		}
 
-		// if this is a gem
-		else if (createdModelID == STATIC_GEM)
-		{
-			rewardColor = UI_INSTANCE_GEM_COLOR;
-			goto ApplyDefaultRewardLight;
-		}
-
-		// crystal
-		else if (createdModelID == STATIC_CRYSTAL)
-		{
-			rewardColor = UI_INSTANCE_CRYSTAL_COLOR;
-			ui3D->lightDir.x = UI_INSTANCE_CRYSTAL_LIGHT_X;
-			ui3D->lightDir.y = UI_INSTANCE_CRYSTAL_LIGHT_Y;
-			ui3D->lightDir.z = UI_INSTANCE_CRYSTAL_LIGHT_Z;
-			goto ApplyRewardColor;
-		}
-
-		// relic
-		else if (createdModelID == STATIC_RELIC)
-		{
-			rewardColor = UI_INSTANCE_RELIC_COLOR;
-			goto ApplyDefaultRewardLight;
-		}
-
-		// key
-		else if (createdModelID == STATIC_KEY)
-		{
-			rewardColor = UI_INSTANCE_KEY_COLOR;
-			goto ApplyDefaultRewardLight;
-		}
-		goto AfterRewardSetup;
-
-	ApplyDefaultRewardLight:
-		ui3D->lightDir.x = UI_INSTANCE_DEFAULT_LIGHT_X;
-		ui3D->lightDir.y = UI_INSTANCE_DEFAULT_LIGHT_Y;
-		ui3D->lightDir.z = UI_INSTANCE_DEFAULT_LIGHT_Z;
-	ApplyRewardColor:
-		inst->colorRGBA = rewardColor;
-		inst->flags |= USE_SPECULAR_LIGHT;
-
-	AfterRewardSetup:
-
-		// if C-T-R letters
-		if ((u32)(createdModelID - STATIC_C) < UI_INSTANCE_CTR_LETTER_COUNT)
-		{
-			// -4 for C
-			// +0 for T
-			// +4 for R
-			ui3D->vel[0] = (createdModelID - STATIC_T) * UI_INSTANCE_CTR_LETTER_VEL_STEP;
-			ui3D->vel[1] = UI_INSTANCE_CTR_LETTER_VEL_Y;
-
-			// Set color
-			inst->colorRGBA = UI_INSTANCE_CTR_COLOR;
-
-			goto ApplyDefaultLightTransparent;
-		}
-
-		// token
-		else if (createdModelID == STATIC_TOKEN)
-		{
-			int advCupID = AdventureSession_PadTokenColor(AdventureSession_PadOfLevel(gGT->levelID));
-
-			s16 *cupColor = &data.AdvCups[advCupID].color[0];
-
-			inst->colorRGBA = (cupColor[0] << UI_INSTANCE_TOKEN_COLOR_R_SHIFT) | (cupColor[1] << UI_INSTANCE_TOKEN_COLOR_G_SHIFT) |
-			                  (cupColor[2] << UI_INSTANCE_TOKEN_COLOR_B_SHIFT);
-
-		ApplyDefaultLightTransparent:
-
-			ui3D->lightDir.x = UI_INSTANCE_DEFAULT_LIGHT_X;
-			ui3D->lightDir.y = UI_INSTANCE_DEFAULT_LIGHT_Y;
-			ui3D->lightDir.z = UI_INSTANCE_DEFAULT_LIGHT_Z;
-
-			inst->flags |= (DRAW_TRANSPARENT | USE_SPECULAR_LIGHT);
-		}
+		UI_INSTANCE_LightModel(inst, ui3D, createdModelID);
 
 		// if pushBuffer is not supplied,
 		// which means this draws in Player pushBuffer
@@ -224,9 +228,7 @@ struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudS
 			}
 
 			const int shiftX = createdModelID == STATIC_FRUITDISP ? UI_WumpaHudShift(driver->driverID) : 0;
-			inst->matrix.t[0] = UI_ConvertX_2(currUI2D->x + shiftX, currUI2D->z);
-			inst->matrix.t[1] = UI_ConvertY_2(currUI2D->y, currUI2D->z);
-			inst->matrix.t[2] = currUI2D->z;
+			UI_INSTANCE_SetScreenPosition(inst, currUI2D->x + shiftX, currUI2D->y, currUI2D->z);
 		}
 
 		// if pushBuffer is supplied,
@@ -251,31 +253,11 @@ struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudS
 			scale = data.hudStructPtr[0][hudSlot].scale;
 		}
 
-		inst->scale.x = scale;
-		inst->scale.y = scale;
-		inst->scale.z = scale;
-
-		inst->depthBiasNormal = UI_INSTANCE_DEPTH_BIAS;
-		inst->depthBiasSecondary = UI_INSTANCE_DEPTH_BIAS;
-		if (rotateToHud == UI_INSTANCE_ROTATE_NONE)
+		UI_INSTANCE_Orient(inst, ui3D, scale, rotateToHud);
+		if ((createdModelID == STATIC_BIG1) && (gGT->numPlyrCurrGame > 2))
 		{
-			rot.x = 0;
+			ui3D->scale = UI_INSTANCE_3P4P_BIG_NUM_SCALE;
 		}
-		else
-		{
-			s32 xRot = ratan2(inst->matrix.t[1], inst->matrix.t[2]);
-			rot.x = -(s16)xRot;
-		}
-		rot.y = 0;
-		rot.z = 0;
-
-		// converted to TEST in rebuildPS1
-		ConvertRotToMatrix(&ui3D->m, &rot);
-
-		ui3D->rot.x = 0;
-		ui3D->rot.y = 0;
-		ui3D->rot.z = 0;
-		ui3D->scale = ((createdModelID == STATIC_BIG1) && (gGT->numPlyrCurrGame > 2)) ? UI_INSTANCE_3P4P_BIG_NUM_SCALE : UI_INSTANCE_SCALE;
 		if (createdModelID == STATIC_BIG1 && gGT->numPlyrCurrGame + gGT->numBotsNextGame >= 10)
 		{
 			UI_INSTANCE_BirthRankTens(inst);
@@ -395,10 +377,17 @@ void UI_INSTANCE_InitAll(void)
 	// If you're in Adventure Arena
 	if ((gameMode1 & ADVENTURE_ARENA) != 0)
 	{
-		// is ignoring the return value of these calls intentional?
-		UI_INSTANCE_BirthWithThread(STATIC_RELIC, (int)UI_ThTick_Reward, UI_HUD_SLOT_RELIC, 1, 0, (int)sdata->s_relic1);
-		UI_INSTANCE_BirthWithThread(STATIC_KEY, (int)UI_ThTick_Reward, UI_HUD_SLOT_KEY, 1, 0, (int)sdata->s_key1);
-		UI_INSTANCE_BirthWithThread(STATIC_TROPHY, (int)UI_ThTick_Reward, UI_HUD_SLOT_TROPHY, 0, 0, (int)sdata->s_trophy1);
+		if (AdventureSession_IsCustom())
+		{
+			UI_AdventureCounters_Birth();
+		}
+		else
+		{
+			// is ignoring the return value of these calls intentional?
+			UI_INSTANCE_BirthWithThread(STATIC_RELIC, (int)UI_ThTick_Reward, UI_HUD_SLOT_RELIC, 1, 0, (int)sdata->s_relic1);
+			UI_INSTANCE_BirthWithThread(STATIC_KEY, (int)UI_ThTick_Reward, UI_HUD_SLOT_KEY, 1, 0, (int)sdata->s_key1);
+			UI_INSTANCE_BirthWithThread(STATIC_TROPHY, (int)UI_ThTick_Reward, UI_HUD_SLOT_TROPHY, 0, 0, (int)sdata->s_trophy1);
+		}
 
 		GAMEPROG_AdvPercent(&sdata->advProgress);
 

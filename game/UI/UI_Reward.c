@@ -118,20 +118,10 @@ void UI_ThTick_CountPickup(struct Thread *bucket)
 	}
 }
 
-void UI_ThTick_Reward(struct Thread *bucket)
+// Spins a HUD model and shows it while the HUD is on screen.
+static void UI_Reward_SpinAndShow(struct Instance *inst, struct UiElement3D *obj)
 {
 	struct GameTracker *gGT = sdata->gGT;
-	struct Instance *inst = bucket->inst;
-	struct UiElement3D *obj = bucket->object;
-
-	// UI_INSTANCE_InitAll stores only the last per-player token instance in
-	// ptrToken. Keep the other copies hidden; otherwise the reward tick makes
-	// them visible again over the split-screen Wumpa HUD.
-	if (inst->model->id == STATIC_TOKEN && inst != sdata->ptrToken)
-	{
-		inst->flags |= HIDE_MODEL;
-		return;
-	}
 
 	obj->rot.y += UI_REWARD_PICKUP_ROT_SLOW;
 
@@ -153,6 +143,23 @@ void UI_ThTick_Reward(struct Thread *bucket)
 	{
 		inst->flags |= HIDE_MODEL;
 	}
+}
+
+void UI_ThTick_Reward(struct Thread *bucket)
+{
+	struct Instance *inst = bucket->inst;
+	struct UiElement3D *obj = bucket->object;
+
+	// UI_INSTANCE_InitAll stores only the last per-player token instance in
+	// ptrToken. Keep the other copies hidden; otherwise the reward tick makes
+	// them visible again over the split-screen Wumpa HUD.
+	if (inst->model->id == STATIC_TOKEN && inst != sdata->ptrToken)
+	{
+		inst->flags |= HIDE_MODEL;
+		return;
+	}
+
+	UI_Reward_SpinAndShow(inst, obj);
 }
 
 void UI_ThTick_CtrLetters(struct Thread *bucket)

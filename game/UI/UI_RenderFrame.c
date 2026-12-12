@@ -993,15 +993,7 @@ void UI_RenderFrame_Racing()
 
 void UI_RenderFrame_AdvHub(void)
 {
-	struct UiElement2D *hudStructPtr;
-	struct GameTracker *gGT;
-
-	gGT = sdata->gGT;
-	hudStructPtr = data.hudStructPtr[gGT->numPlyrCurrGame - 1];
-
-	UI_DrawNumRelic(hudStructPtr[UI_HUD_SLOT_RELIC].x + Widescreen_ScaleWidth(0x10), hudStructPtr[UI_HUD_SLOT_RELIC].y - 10, gGT->drivers[0]);
-	UI_DrawNumKey(hudStructPtr[UI_HUD_SLOT_KEY].x + Widescreen_ScaleWidth(0x10), hudStructPtr[UI_HUD_SLOT_KEY].y - 10, gGT->drivers[0]);
-	UI_DrawNumTrophy(hudStructPtr[UI_HUD_SLOT_TROPHY].x + Widescreen_ScaleWidth(0x10), hudStructPtr[UI_HUD_SLOT_TROPHY].y - 10, gGT->drivers[0]);
+	UI_DrawAdventureCounters();
 }
 
 // Crystal Challenge is co-op in adventure multiplayer: the team shares one

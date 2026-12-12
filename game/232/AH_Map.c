@@ -44,11 +44,6 @@ enum AHMapMainConstants
 	AH_MAP_SCREEN_POS_X = 500,
 	AH_MAP_SCREEN_POS_Y = 195,
 	AH_MAP_HUD_SLOT_SLIDE_METER = 8,
-	AH_MAP_HUD_SLOT_RELIC_COUNT = 0xe,
-	AH_MAP_HUD_SLOT_KEY_COUNT = 0xf,
-	AH_MAP_HUD_SLOT_TROPHY_COUNT = 0x10,
-	AH_MAP_HUD_COUNTER_OFFSET_X = 0x10,
-	AH_MAP_HUD_COUNTER_OFFSET_Y = -10,
 
 	// Co-op indicator, in the bottom left corner the hub HUD leaves free: the
 	// label of the racer count, then the head of the partner beside it.
@@ -764,11 +759,7 @@ void AH_Map_Main(void)
 		UI_DrawSlideMeter(hud[AH_MAP_HUD_SLOT_SLIDE_METER].x, hud[AH_MAP_HUD_SLOT_SLIDE_METER].y, advDriver);
 	}
 
-	UI_DrawNumRelic(hud[AH_MAP_HUD_SLOT_RELIC_COUNT].x + Widescreen_ScaleWidth(AH_MAP_HUD_COUNTER_OFFSET_X), hud[AH_MAP_HUD_SLOT_RELIC_COUNT].y + AH_MAP_HUD_COUNTER_OFFSET_Y,
-	                advDriver);
-	UI_DrawNumKey(hud[AH_MAP_HUD_SLOT_KEY_COUNT].x + Widescreen_ScaleWidth(AH_MAP_HUD_COUNTER_OFFSET_X), hud[AH_MAP_HUD_SLOT_KEY_COUNT].y + AH_MAP_HUD_COUNTER_OFFSET_Y, advDriver);
-	UI_DrawNumTrophy(hud[AH_MAP_HUD_SLOT_TROPHY_COUNT].x + Widescreen_ScaleWidth(AH_MAP_HUD_COUNTER_OFFSET_X), hud[AH_MAP_HUD_SLOT_TROPHY_COUNT].y + AH_MAP_HUD_COUNTER_OFFSET_Y,
-	                 advDriver);
+	UI_DrawAdventureCounters();
 
 	AH_Map_DrawMultiplayer();
 
