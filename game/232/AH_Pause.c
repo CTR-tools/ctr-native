@@ -110,7 +110,32 @@ enum AHPauseInstanceFlags
 enum AHPauseMemberFlags
 {
 	AH_PAUSE_MEMBER_UNLOCKED = 1,
+	// In the gem cup display of Gem Stone Valley rather than in a row.
+	AH_PAUSE_MEMBER_SHOWCASE = 2,
 };
+
+enum AHPauseHubScale
+{
+	// The hub icon table sizes gems for the cup display and the other models for a row,
+	// where a trophy or a token has this scale.
+	AH_PAUSE_ROW_ICON_SCALE = 0x500,
+	AH_PAUSE_SHOWCASE_ICON_SCALE = 0xaf0,
+};
+
+// A reward is drawn at the size of the place it is shown, whichever model it is.
+static s16 AH_Pause_HubIconScale(const struct AHPauseMember *member)
+{
+	const s32 scale = AH_PAUSE_ICONS[member->iconIndex].scale;
+	const b32 gem = member->iconIndex < AH_PAUSE_ICON_FIRST_GEM + AH_PAUSE_GEM_ICON_COUNT;
+	const b32 showcase = (member->unlockFlags & AH_PAUSE_MEMBER_SHOWCASE) != 0;
+
+	if (gem == showcase)
+	{
+		return (s16)scale;
+	}
+	return (s16)(gem ? scale * AH_PAUSE_ROW_ICON_SCALE / AH_PAUSE_SHOWCASE_ICON_SCALE
+	                 : scale * AH_PAUSE_SHOWCASE_ICON_SCALE / AH_PAUSE_ROW_ICON_SCALE);
+}
 
 void AH_Pause_Destroy(void)
 {
@@ -273,7 +298,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 	for (i = 0; i < AH_PAUSE_MEMBER_COUNT; i++, member++)
 	{
 		member->iconIndex = AH_PAUSE_ICON_NONE;
-		member->unlockFlags &= ~AH_PAUSE_MEMBER_UNLOCKED;
+		member->unlockFlags &= ~(AH_PAUSE_MEMBER_UNLOCKED | AH_PAUSE_MEMBER_SHOWCASE);
 	}
 	member = AH_PAUSE_OBJECT->members;
 	switch (page->type)
@@ -323,9 +348,14 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		{
 			for (i = 0; i < AH_PAUSE_GEM_ICON_COUNT; i++)
 			{
-				member = AH_Pause_PlaceIcon(member, AdventureSession_PadEvent(ADV_EVENT_GEM_CUP, ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + i), 0,
+				struct AHPauseMember *next = AH_Pause_PlaceIcon(member, AdventureSession_PadEvent(ADV_EVENT_GEM_CUP, ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + i), 0,
 				                            savedPosX + AH_PAUSE_TITLE_CENTER_X + Widescreen_ScaleWidth((i - AH_PAUSE_GEM_PAGE_CENTER_INDEX) * AH_PAUSE_GEM_PAGE_ICON_SPACING_X),
 				                            ((i & 1) << AH_PAUSE_GEM_PAGE_Y_ALT_SHIFT) | AH_PAUSE_GEM_PAGE_Y_BASE);
+				if (next != member)
+				{
+					member->unlockFlags |= AH_PAUSE_MEMBER_SHOWCASE;
+				}
+				member = next;
 			}
 		}
 		break;
@@ -433,7 +463,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 			if (page->type != AH_PAUSE_PAGE_TOKEN_TOTALS)
 			{
 				if (page->type == AH_PAUSE_PAGE_HUB)
-					scale = info->scale;
+					scale = AH_Pause_HubIconScale(member);
 				else
 					scale = info->scale * (1 << AH_PAUSE_NON_HUB_SCALE_SHIFT);
 			}
