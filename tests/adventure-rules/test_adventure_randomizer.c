@@ -30,6 +30,9 @@ void AdventureSession_BeginCustom(const struct AdventureRules *rules)
 	s_begun++;
 }
 
+static const char *s_disabledTrack = "";
+int NativeTrackLibrary_IsEnabled(const struct NativeTrackMetadata *track) { return strcmp(track->identity, s_disabledTrack) != 0; }
+
 #include <game/adventure-rules/AdventureRandomizer.c>
 
 static bool IsArena(int level)
@@ -37,7 +40,8 @@ static bool IsArena(int level)
 	return level >= NITRO_COURT && level <= LAB_BASEMENT;
 }
 
-static const struct AdventureRandomizerOptions destinationsOnly = {.destinations = true};
+#define RETAIL_POOL .retailTracks = true, .ensureCups = true, .ensureArenas = true
+static const struct AdventureRandomizerOptions destinationsOnly = {RETAIL_POOL, .destinations = true};
 
 static int Count(const struct AdventureRules *rules, int rewardKind)
 {
@@ -154,13 +158,13 @@ static void TestRequirements(const struct AdventureRules *original)
 {
 	CTR_TEST_SECTION("Generated progression");
 	s_retail = *original;
-	const struct AdventureRandomizerOptions all = {.destinations = true, .rewards = true, .keys = true, .requirements = true};
+	const struct AdventureRandomizerOptions all = {RETAIL_POOL, .destinations = true, .rewards = true, .keys = true, .requirements = true};
 	bool seen[ADV_COUNTER_COUNT] = {0};
 	int invalid = 0, changed = 0, blocked = 0, badFinales = 0, freeOpenings = 0, notRising = 0;
 	for (uint32_t seed = 0; seed < 1000; seed++)
 	{
 		struct AdventureRules rules = *original;
-		AdventureRandomizer_Destinations(&rules, seed);
+		AdventureRandomizer_Destinations(&rules, &destinationsOnly, seed);
 		AdventureRandomizer_Rewards(&rules, &all, seed);
 		blocked += !AdventureRandomizer_Requirements(&rules, seed) || !AdventureValidation_Playable(&rules);
 		changed += !AdventureRandomizer_Apply(&all, seed) || memcmp(&rules, &s_active, sizeof(rules)) != 0;
@@ -201,7 +205,7 @@ static void TestRequirements(const struct AdventureRules *original)
 	CTR_TEST_CHECK(seen[ADV_COUNTER_TOKEN_COLOR] && seen[ADV_COUNTER_GOLD_RELICS] &&
 	               seen[ADV_COUNTER_PLATINUM_RELICS], "colors and individual relic grades participate");
 	CTR_TEST_CHECK(!seen[ADV_COUNTER_TOKENS], "tokens are only asked for by color");
-	const struct AdventureRandomizerOptions only = {.requirements = true};
+	const struct AdventureRandomizerOptions only = {RETAIL_POOL, .requirements = true};
 	CTR_TEST_CHECK(AdventureRandomizer_Apply(&only, 42) && memcmp(original->events, s_active.events, sizeof(original->events)) == 0 &&
 	               memcmp(original, &s_active, sizeof(s_active)) != 0, "requirements can be shuffled alone");
 	int failed = 0;
@@ -238,7 +242,7 @@ static void TestBosses(const struct AdventureRules *original)
 	bool raced[GEM_STONE_VALLEY] = {0};
 	for (int combination = 1; combination < 1 << 4; combination++)
 	{
-		const struct AdventureRandomizerOptions some = {
+		const struct AdventureRandomizerOptions some = {RETAIL_POOL,
 			.bossCharacters = combination & 1, .bossWeapons = combination & 2, .bossTracks = combination & 4, .destinations = combination & 8};
 		for (uint32_t seed = 0; seed < 200; seed++)
 		{
@@ -286,11 +290,11 @@ static void TestCupTracks(const struct AdventureRules *original)
 {
 	CTR_TEST_SECTION("Gem cup tracks");
 	s_retail = *original;
-	const struct AdventureRandomizerOptions cupsOnly = {.cupTracks = true};
+	const struct AdventureRandomizerOptions cupsOnly = {RETAIL_POOL, .cupTracks = true};
 	int failed = 0, leaked = 0, unsuited = 0, repeatedInCup = 0, unused = 0;
 	for (uint32_t seed = 0; seed < 1000; seed++)
 	{
-		const struct AdventureRandomizerOptions options = {.cupTracks = true, .destinations = seed % 2 != 0};
+		const struct AdventureRandomizerOptions options = {RETAIL_POOL, .cupTracks = true, .destinations = seed % 2 != 0};
 		failed += !AdventureRandomizer_Apply(&options, seed);
 		int raced[GEM_STONE_VALLEY] = {0};
 		for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
@@ -324,6 +328,88 @@ static void TestCupTracks(const struct AdventureRules *original)
 	CTR_TEST_CHECK_EQ(leaked, 0, "only the cups' tracks change");
 	AdventureRandomizer_Apply(&destinationsOnly, 3);
 	CTR_TEST_CHECK(memcmp(s_active.cupTracks, original->cupTracks, sizeof(s_active.cupTracks)) == 0, "and they stay unless asked to change");
+}
+
+// Installs custom tracks by what they hold: complete, with bots alone, and without bots.
+static void InstallTracks(int complete, int withBots, int without)
+{
+	NativeTrackRegistry_Destroy(s_fixtureTracks);
+	s_fixtureTracks = NativeTrackRegistry_Create();
+	for (int i = 0; i < complete + withBots + without; i++)
+	{
+		char identity[16];
+		snprintf(identity, sizeof(identity), "track-%d", i);
+		const unsigned int all = NATIVE_TRACK_DETECTED_ARCADE | NATIVE_TRACK_DETECTED_CTR | NATIVE_TRACK_DETECTED_RELIC;
+		const struct NativeTrackMetadata track = {.identity = identity, .title = identity, .levPath = "track.lev", .vrmPath = "track.vrm",
+		                                          .detectedModes = i < complete ? all : i < complete + withBots ? NATIVE_TRACK_DETECTED_ARCADE : 0};
+		NativeTrackRegistry_Add(s_fixtureTracks, &track, NULL);
+	}
+}
+
+static int CountEvents(const struct AdventureRules *rules, int kind)
+{
+	int count = 0;
+	for (int event = 0; event < rules->eventCount; event++)
+	{
+		count += rules->events[event].kind == kind;
+	}
+	return count;
+}
+
+// Tracks of the active adventure outside a range of levels, wherever they are raced on.
+static int TracksOutside(int first, int last)
+{
+	int outside = 0;
+	for (int event = 0; event < s_active.eventCount; event++)
+	{
+		const struct AdventureEvent *entry = &s_active.events[event];
+		const int level = s_active.portals[entry->hub][entry->portal].level;
+		outside += entry->kind != ADV_EVENT_GEM_CUP && entry->kind != ADV_EVENT_CRYSTAL_ARENA && (level < first || level > last);
+		outside += !AdventureRules_Hosts(entry->kind, level);
+	}
+	for (int race = 0; race < ADV_REWARD_GEM_COUNT * ADV_RULES_CUP_RACE_COUNT; race++)
+	{
+		const int level = s_active.cupTracks[race / ADV_RULES_CUP_RACE_COUNT][race % ADV_RULES_CUP_RACE_COUNT];
+		outside += level < first || level > last;
+	}
+	return outside;
+}
+
+static void TestPool(const struct AdventureRules *original)
+{
+	CTR_TEST_SECTION("Track pool");
+	enum { COMPLETE = 40, WITH_BOTS = 30, WITHOUT = 5, FIRST = NATIVE_TRACK_CUSTOM_ID_BASE };
+	s_retail = *original;
+	struct AdventureRandomizerOptions options = {.destinations = true, .cupTracks = true, .bossTracks = true, .requirements = true};
+	CTR_TEST_CHECK(AdventureRandomizer_LacksTracks(&options) && !AdventureRandomizer_Apply(&options, 1), "an empty pool deals nothing out");
+	InstallTracks(COMPLETE, WITH_BOTS, WITHOUT);
+	int failed = 0, outside = 0, lost = 0, arenas = 0, dropped = 0;
+	for (uint32_t seed = 0; seed < 1000; seed++)
+	{
+		const bool complete = seed % 2 != 0;
+		options.customTracks = complete ? ADV_RANDOMIZER_CUSTOM_COMPLETE : ADV_RANDOMIZER_CUSTOM_WITH_BOTS;
+		options.requirements = seed % 4 < 2;
+		options.ensureCups = options.ensureArenas = true;
+		failed += !AdventureRandomizer_Apply(&options, seed);
+		outside += TracksOutside(FIRST, FIRST + COMPLETE + (complete ? 0 : WITH_BOTS) - 1);
+		lost += CountEvents(&s_active, ADV_EVENT_GEM_CUP) != ADV_REWARD_GEM_COUNT || CountEvents(&s_active, ADV_EVENT_CRYSTAL_ARENA) != ADV_REWARD_HUB_COUNT;
+		options.ensureCups = options.ensureArenas = false;
+		failed += !AdventureRandomizer_Apply(&options, seed);
+		arenas += CountEvents(&s_active, ADV_EVENT_CRYSTAL_ARENA);
+		dropped += CountEvents(&s_active, ADV_EVENT_GEM_CUP) < ADV_REWARD_GEM_COUNT;
+	}
+	CTR_TEST_CHECK_EQ(failed, 0, "custom tracks make adventures that can be completed");
+	CTR_TEST_CHECK_EQ(outside, 0, "only tracks of the asked kind are used, for events they host");
+	CTR_TEST_CHECK_EQ(lost, 0, "ensured cups and crystal challenges are always there");
+	CTR_TEST_CHECK(arenas == 0 && dropped > 500, "otherwise arenas go with the retail tracks and cups take their chance");
+
+	InstallTracks(2, 0, 0);
+	s_disabledTrack = "track-1";
+	options.ensureCups = true;
+	CTR_TEST_CHECK(AdventureRandomizer_Apply(&options, 3) && TracksOutside(FIRST, FIRST) == 0, "a disabled track is never drawn, and one track can fill every place");
+	s_disabledTrack = "";
+	NativeTrackRegistry_Destroy(s_fixtureTracks);
+	s_fixtureTracks = NULL;
 }
 
 static bool LostAChallenge(const struct AdventureRules *rules, const struct AdventureRules *original)
@@ -363,7 +449,7 @@ int main(void)
 	for (uint32_t seed = 1; seed <= 500; seed++)
 	{
 		struct AdventureRules rules = original;
-		AdventureRandomizer_Destinations(&rules, seed);
+		AdventureRandomizer_Destinations(&rules, &destinationsOnly, seed);
 		bool played[ADV_RULES_PAD_COUNT] = {0};
 		for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 		{
@@ -422,8 +508,8 @@ int main(void)
 
 	struct AdventureRules first = original;
 	struct AdventureRules again = original;
-	AdventureRandomizer_Destinations(&first, 77);
-	AdventureRandomizer_Destinations(&again, 77);
+	AdventureRandomizer_Destinations(&first, &destinationsOnly, 77);
+	AdventureRandomizer_Destinations(&again, &destinationsOnly, 77);
 	CTR_TEST_CHECK(memcmp(&first, &again, sizeof(first)) == 0, "a seed gives one arrangement");
 
 	CTR_TEST_SECTION("Adapting events to the track");
@@ -460,7 +546,7 @@ int main(void)
 	for (uint32_t seed = 1; seed <= 200; seed++)
 	{
 		struct AdventureRules rules = original;
-		AdventureRandomizer_Destinations(&rules, seed);
+		AdventureRandomizer_Destinations(&rules, &destinationsOnly, seed);
 		for (int portal = ADV_RULES_RELIC_ONLY_SLIDE; portal <= ADV_RULES_RELIC_ONLY_TURBO; portal++)
 		{
 			emptied += AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_GEM_STONE_VALLEY, portal) < 0 &&
@@ -476,7 +562,7 @@ int main(void)
 	for (uint32_t seed = 1; seed <= 200; seed++)
 	{
 		struct AdventureRules rules = original;
-		AdventureRandomizer_Destinations(&rules, seed);
+		AdventureRandomizer_Destinations(&rules, &destinationsOnly, seed);
 		completable += AdventureValidation_LowerThresholds(&rules);
 		withDrops += LostAChallenge(&rules, &original);
 	}
@@ -490,7 +576,7 @@ int main(void)
 	for (uint32_t seed = 1; seed <= 200; seed++)
 	{
 		struct AdventureRules rules = original;
-		AdventureRandomizer_Destinations(&rules, seed);
+		AdventureRandomizer_Destinations(&rules, &destinationsOnly, seed);
 		for (int event = 0; event < rules.eventCount; event++)
 		{
 			const struct AdventureEvent *entry = &rules.events[event];
@@ -500,9 +586,9 @@ int main(void)
 	}
 	CTR_TEST_CHECK_EQ(traded, 0, "a crystal challenge always gives a token and a trophy race a trophy");
 	CTR_TEST_SECTION("Rewards");
-	const struct AdventureRandomizerOptions rewardsOnly = {.rewards = true};
-	const struct AdventureRandomizerOptions keysOnly = {.keys = true};
-	const struct AdventureRandomizerOptions both = {.rewards = true, .keys = true};
+	const struct AdventureRandomizerOptions rewardsOnly = {RETAIL_POOL, .rewards = true};
+	const struct AdventureRandomizerOptions keysOnly = {RETAIL_POOL, .keys = true};
+	const struct AdventureRandomizerOptions both = {RETAIL_POOL, .rewards = true, .keys = true};
 	int changed = 0, countsKept = 0, keysStayed = 0, keysLeft = 0, keysMoved = 0, keysAlone = 0;
 	for (uint32_t seed = 1; seed <= 200; seed++)
 	{
@@ -535,7 +621,7 @@ int main(void)
 	s_retail = original;
 	for (int combination = 1; combination < 1 << 3; combination++)
 	{
-		const struct AdventureRandomizerOptions some = {.destinations = combination & 1, .rewards = combination & 2, .keys = combination & 4};
+		const struct AdventureRandomizerOptions some = {RETAIL_POOL, .destinations = combination & 1, .rewards = combination & 2, .keys = combination & 4};
 		for (uint32_t seed = 0; seed < 1000; seed++)
 		{
 			failed += !AdventureRandomizer_Apply(&some, seed) || !AdventureValidation_Playable(&s_active);
@@ -548,6 +634,7 @@ int main(void)
 	TestBosses(&original);
 	TestCupTracks(&original);
 	TestRequirements(&original);
+	TestPool(&original);
 	CTR_TEST_SECTION("Active adventure");
 	s_retail = original;
 	memset(&s_active, 0, sizeof(s_active));

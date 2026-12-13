@@ -4,102 +4,153 @@
 #include <game/adventure-rules/AdventureRandomizer.h>
 
 // Opened from Adventure Options: what to randomize, and Apply, which rearranges the new
-// Adventure. Back returns to Adventure Options.
+// Adventure. Bosses and Track Pool are pages of their own; Back leaves them first.
 
-enum AdventureRandomizeRow
+enum AdventureRandomizePageID
 {
-	ADV_RANDOMIZE_DESTINATIONS,
-	ADV_RANDOMIZE_CUP_TRACKS,
-	ADV_RANDOMIZE_REWARDS,
-	ADV_RANDOMIZE_KEYS,
-	ADV_RANDOMIZE_BOSS_CHARACTERS,
-	ADV_RANDOMIZE_BOSS_WEAPONS,
-	ADV_RANDOMIZE_BOSS_TRACKS,
-	ADV_RANDOMIZE_REQUIREMENTS,
-	ADV_RANDOMIZE_ENSURE_CUPS,
-	ADV_RANDOMIZE_ENSURE_ARENAS,
-	ADV_RANDOMIZE_POOL,
-	ADV_RANDOMIZE_SURPRISE,
-	ADV_RANDOMIZE_APPLY,
-	ADV_RANDOMIZE_ROW_COUNT,
+	ADV_RANDOMIZE_PAGE_MAIN,
+	ADV_RANDOMIZE_PAGE_BOSSES,
+	ADV_RANDOMIZE_PAGE_POOL,
+	ADV_RANDOMIZE_PAGE_COUNT,
 };
 
-static const int s_adventureRandomizeLabels[ADV_RANDOMIZE_ROW_COUNT] = {
-	[ADV_RANDOMIZE_DESTINATIONS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_DESTINATIONS,
-	[ADV_RANDOMIZE_CUP_TRACKS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_CUP_TRACKS,
-	[ADV_RANDOMIZE_REWARDS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REWARDS,
-	[ADV_RANDOMIZE_KEYS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_KEYS,
-	[ADV_RANDOMIZE_BOSS_CHARACTERS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSS_CHARACTERS,
-	[ADV_RANDOMIZE_BOSS_WEAPONS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSS_WEAPONS,
-	[ADV_RANDOMIZE_BOSS_TRACKS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSS_TRACKS,
-	[ADV_RANDOMIZE_REQUIREMENTS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS,
-	[ADV_RANDOMIZE_ENSURE_CUPS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_ENSURE_CUPS,
-	[ADV_RANDOMIZE_ENSURE_ARENAS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_ENSURE_ARENAS,
-	[ADV_RANDOMIZE_POOL] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_POOL,
-	[ADV_RANDOMIZE_SURPRISE] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_SURPRISE,
-	[ADV_RANDOMIZE_APPLY] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY,
+enum AdventureRandomizeRowKind
+{
+	// Not offered yet.
+	ADV_RANDOMIZE_ROW_NONE,
+	ADV_RANDOMIZE_ROW_TOGGLE,
+	ADV_RANDOMIZE_ROW_CUSTOM_TRACKS,
+	ADV_RANDOMIZE_ROW_PAGE,
+	ADV_RANDOMIZE_ROW_APPLY,
+};
+
+struct AdventureRandomizeRow
+{
+	int label;
+	enum AdventureRandomizeRowKind kind;
+	bool *toggle;
+	enum AdventureRandomizePageID page;
 };
 
 // What the player asked to randomize, kept for the next visit.
-static struct AdventureRandomizerOptions s_randomizeOptions = {.destinations = true};
+static struct AdventureRandomizerOptions s_randomizeOptions = {.destinations = true, .retailTracks = true, .ensureCups = true, .ensureArenas = true};
 static int s_randomizeNotice;
+static enum AdventureRandomizePageID s_randomizePage;
 
-static bool *AdventureRandomize_Toggle(enum AdventureRandomizeRow row)
+static const struct AdventureRandomizeRow s_randomizeMainRows[] = {
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_DESTINATIONS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.destinations},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_CUP_TRACKS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.cupTracks},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REWARDS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.rewards},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_KEYS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.keys},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.requirements},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSSES, .kind = ADV_RANDOMIZE_ROW_PAGE, .page = ADV_RANDOMIZE_PAGE_BOSSES},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_POOL, .kind = ADV_RANDOMIZE_ROW_PAGE, .page = ADV_RANDOMIZE_PAGE_POOL},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_SURPRISE},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY, .kind = ADV_RANDOMIZE_ROW_APPLY},
+};
+static const struct AdventureRandomizeRow s_randomizeBossRows[] = {
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSS_CHARACTERS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.bossCharacters},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSS_WEAPONS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.bossWeapons},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSS_TRACKS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.bossTracks},
+};
+static const struct AdventureRandomizeRow s_randomizePoolRows[] = {
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_POOL_RETAIL, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.retailTracks},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_POOL_CUSTOM, .kind = ADV_RANDOMIZE_ROW_CUSTOM_TRACKS},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_ENSURE_CUPS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.ensureCups},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_ENSURE_ARENAS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.ensureArenas},
+};
+
+static const int s_randomizeCustomTracks[ADV_RANDOMIZER_CUSTOM_COUNT] = {
+	[ADV_RANDOMIZER_CUSTOM_NONE] = LNG_EXPANDED_OFF,
+	[ADV_RANDOMIZER_CUSTOM_WITH_BOTS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_POOL_WITH_BOTS,
+	[ADV_RANDOMIZER_CUSTOM_COMPLETE] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_POOL_COMPLETE,
+};
+
+static const struct
 {
-	bool *toggles[ADV_RANDOMIZE_ROW_COUNT] = {
-		[ADV_RANDOMIZE_DESTINATIONS] = &s_randomizeOptions.destinations,
-		[ADV_RANDOMIZE_CUP_TRACKS] = &s_randomizeOptions.cupTracks,
-		[ADV_RANDOMIZE_REWARDS] = &s_randomizeOptions.rewards,
-		[ADV_RANDOMIZE_KEYS] = &s_randomizeOptions.keys,
-		[ADV_RANDOMIZE_BOSS_CHARACTERS] = &s_randomizeOptions.bossCharacters,
-		[ADV_RANDOMIZE_BOSS_WEAPONS] = &s_randomizeOptions.bossWeapons,
-		[ADV_RANDOMIZE_BOSS_TRACKS] = &s_randomizeOptions.bossTracks,
-		[ADV_RANDOMIZE_REQUIREMENTS] = &s_randomizeOptions.requirements,
-	};
-	return toggles[row];
+	int title;
+	const struct AdventureRandomizeRow *rows;
+	int rowCount;
+} s_randomizePages[ADV_RANDOMIZE_PAGE_COUNT] = {
+	[ADV_RANDOMIZE_PAGE_MAIN] = {LNG_EXPANDED_ADVENTURE_RANDOMIZE, s_randomizeMainRows, len(s_randomizeMainRows)},
+	[ADV_RANDOMIZE_PAGE_BOSSES] = {LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSSES, s_randomizeBossRows, len(s_randomizeBossRows)},
+	[ADV_RANDOMIZE_PAGE_POOL] = {LNG_EXPANDED_ADVENTURE_RANDOMIZE_POOL, s_randomizePoolRows, len(s_randomizePoolRows)},
+};
+
+static bool AdventureRandomize_AnyAsked(void)
+{
+	const struct AdventureRandomizerOptions *asked = &s_randomizeOptions;
+	return asked->destinations || asked->cupTracks || asked->rewards || asked->keys || asked->requirements || asked->bossCharacters || asked->bossWeapons ||
+	       asked->bossTracks;
 }
 
-// The other rows are not offered yet.
-static bool AdventureRandomize_Enabled(enum AdventureRandomizeRow row)
+static bool AdventureRandomize_Enabled(const struct AdventureRandomizeRow *row)
 {
-	if (row == ADV_RANDOMIZE_APPLY)
-	{
-		for (int other = 0; other < ADV_RANDOMIZE_APPLY; other++)
-		{
-			const bool *toggle = AdventureRandomize_Toggle((enum AdventureRandomizeRow)other);
-			if (toggle != NULL && *toggle)
-			{
-				return true;
-			}
-		}
-		return false;
-	}
-	return AdventureRandomize_Toggle(row) != NULL;
+	return row->kind == ADV_RANDOMIZE_ROW_APPLY ? AdventureRandomize_AnyAsked() : row->kind != ADV_RANDOMIZE_ROW_NONE;
 }
 
-static void AdventureRandomize_DrawRow(const void *context, int row, int y, bool selected, uint32_t *ot)
+static void AdventureRandomize_DrawRow(const void *context, int index, int y, bool selected, uint32_t *ot)
 {
-	(void)context;
+	const struct AdventureRandomizeRow *row = (const struct AdventureRandomizeRow *)context + index;
 	(void)selected;
-	FullScreenMenu_DrawRowLabelEnabled(LANG_GetString(s_adventureRandomizeLabels[row]), AdventureRandomize_Enabled((enum AdventureRandomizeRow)row), y, ot);
-	const bool *toggle = AdventureRandomize_Toggle((enum AdventureRandomizeRow)row);
-	if (toggle != NULL)
+	FullScreenMenu_DrawRowLabelEnabled(LANG_GetString(row->label), AdventureRandomize_Enabled(row), y, ot);
+	if (row->kind == ADV_RANDOMIZE_ROW_TOGGLE)
 	{
-		FullScreenMenu_DrawOnOff(*toggle, y, ot);
+		FullScreenMenu_DrawOnOff(*row->toggle, y, ot);
 	}
+	else if (row->kind == ADV_RANDOMIZE_ROW_CUSTOM_TRACKS)
+	{
+		FullScreenMenu_DrawValueText(LANG_GetString(s_randomizeCustomTracks[s_randomizeOptions.customTracks]), y, ot);
+	}
+}
+
+static void AdventureRandomize_Apply(void)
+{
+	if (AdventureRandomizer_LacksTracks(&s_randomizeOptions))
+	{
+		s_randomizeNotice = LNG_EXPANDED_ADVENTURE_RANDOMIZE_NO_TRACKS;
+		return;
+	}
+	s_randomizeNotice = AdventureRandomizer_Apply(&s_randomizeOptions, Platform_RandomSeed()) ? LNG_EXPANDED_ADVENTURE_RANDOMIZED : LNG_EXPANDED_ADVENTURE_RANDOMIZE_FAILED;
+}
+
+// The main page keeps its place for when another one is left.
+static void AdventureRandomize_ShowPage(struct RectMenu *menu, enum AdventureRandomizePageID page)
+{
+	static s16 s_mainRow;
+	if (page == ADV_RANDOMIZE_PAGE_MAIN)
+	{
+		menu->rowSelected = s_mainRow;
+	}
+	else
+	{
+		s_mainRow = menu->rowSelected;
+		menu->rowSelected = 0;
+	}
+	s_randomizePage = page;
 }
 
 static void AdventureRandomize_Activate(struct RectMenu *menu, u32 tapped)
 {
-	bool *toggle = AdventureRandomize_Toggle((enum AdventureRandomizeRow)menu->rowSelected);
-	if (toggle != NULL && FullScreenMenu_ChoiceDirection(tapped) != 0)
+	const struct AdventureRandomizeRow *row = &s_randomizePages[s_randomizePage].rows[menu->rowSelected];
+	const int direction = FullScreenMenu_ChoiceDirection(tapped);
+	if (row->kind == ADV_RANDOMIZE_ROW_TOGGLE && direction != 0)
 	{
-		*toggle = !*toggle;
+		*row->toggle = !*row->toggle;
 		FullScreenMenu_PlayChoiceSound(tapped);
 	}
-	else if (menu->rowSelected == ADV_RANDOMIZE_APPLY && AdventureRandomize_Enabled(ADV_RANDOMIZE_APPLY) && FullScreenMenu_Confirm(tapped))
+	else if (row->kind == ADV_RANDOMIZE_ROW_CUSTOM_TRACKS && direction != 0)
 	{
-		s_randomizeNotice = AdventureRandomizer_Apply(&s_randomizeOptions, Platform_RandomSeed()) ? LNG_EXPANDED_ADVENTURE_RANDOMIZED : LNG_EXPANDED_ADVENTURE_RANDOMIZE_FAILED;
+		s_randomizeOptions.customTracks = FullScreenMenu_CycleChoice(s_randomizeOptions.customTracks, ADV_RANDOMIZER_CUSTOM_COUNT, direction);
+		FullScreenMenu_PlayChoiceSound(tapped);
+	}
+	else if (row->kind == ADV_RANDOMIZE_ROW_PAGE && FullScreenMenu_Confirm(tapped))
+	{
+		AdventureRandomize_ShowPage(menu, row->page);
+	}
+	else if (row->kind == ADV_RANDOMIZE_ROW_APPLY && AdventureRandomize_AnyAsked() && FullScreenMenu_Confirm(tapped))
+	{
+		AdventureRandomize_Apply();
 	}
 }
 
@@ -114,25 +165,35 @@ static void MM_MenuProc_AdventureRandomize(struct RectMenu *menu)
 	{
 		s_randomizeNotice = 0;
 	}
-	FullScreenMenu_NavScroll(pad, &scroll, &menu->rowSelected, ADV_RANDOMIZE_ROW_COUNT);
-	if (FullScreenMenu_Back(tapped))
+	FullScreenMenu_NavScroll(pad, &scroll, &menu->rowSelected, s_randomizePages[s_randomizePage].rowCount);
+	if (!FullScreenMenu_Back(tapped))
+	{
+		AdventureRandomize_Activate(menu, tapped);
+	}
+	else if (s_randomizePage != ADV_RANDOMIZE_PAGE_MAIN)
+	{
+		AdventureRandomize_ShowPage(menu, ADV_RANDOMIZE_PAGE_MAIN);
+	}
+	else
 	{
 		MM_AdventureOptions_Resume();
 		return;
 	}
-	AdventureRandomize_Activate(menu, tapped);
-	FullScreenMenu_FollowScroll(&scroll, &menu->rowSelected, ADV_RANDOMIZE_ROW_COUNT);
+	const struct AdventureRandomizeRow *rows = s_randomizePages[s_randomizePage].rows;
+	const int rowCount = s_randomizePages[s_randomizePage].rowCount;
+	FullScreenMenu_FollowScroll(&scroll, &menu->rowSelected, rowCount);
 	if (s_randomizeNotice != 0)
 	{
 		FullScreenMenu_DrawPrompt(LANG_GetString(s_randomizeNotice), gGT->backBuffer->otMem.uiOT);
 	}
-	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_ADVENTURE_RANDOMIZE), 0, &scroll, ADV_RANDOMIZE_ROW_COUNT, menu->rowSelected,
-	                          AdventureRandomize_DrawRow, NULL, gGT, gGT->backBuffer->otMem.uiOT);
+	FullScreenMenu_DrawScreen(LANG_GetString(s_randomizePages[s_randomizePage].title), 0, &scroll, rowCount, menu->rowSelected, AdventureRandomize_DrawRow, rows,
+	                          gGT, gGT->backBuffer->otMem.uiOT);
 }
 
 struct RectMenu *MM_AdventureRandomize_Enter(void)
 {
 	s_randomizeNotice = 0;
+	s_randomizePage = ADV_RANDOMIZE_PAGE_MAIN;
 	sdata->adventureRandomizeMenu = (struct RectMenu){
 		.stringIndexTitle = RECTMENU_STRING_NONE,
 		.state = EXECUTE_FUNCPTR | DISABLE_INPUT_ALLOW_FUNCPTRS,

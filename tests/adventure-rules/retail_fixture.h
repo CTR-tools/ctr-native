@@ -9,6 +9,17 @@
 #include <game/adventure-rules/AdventureProgress.h>
 #include <game/adventure-rules/AdventureRules.h>
 
+#include <platform/custom-tracks/native_track_library.h>
+#include <platform/custom-tracks/native_track_registry.c>
+
+// The installed custom tracks: none unless a test adds some.
+static struct NativeTrackRegistry *s_fixtureTracks;
+const struct NativeTrackRegistry *NativeTrackLibrary_Current(void) { return s_fixtureTracks; }
+int NativeTrackLibrary_AllowsDetectedMode(const struct NativeTrackMetadata *track, unsigned int mode)
+{
+	return track != NULL && (track->detectedModes & mode) != 0;
+}
+
 struct RetailFixture
 {
 	int16_t hubTracks[ADV_REWARD_RACE_TRACK_COUNT];

@@ -65,6 +65,8 @@ b32 MainGameEnd_IsCoopRace(struct GameTracker *gGT)
 	return s_coop;
 }
 
+int AdventureSession_PadOfLevel(int level) { return level; }
+int AdventureRules_CupOfLevel(int level) { (void)level; return -1; }
 #include <game/GAMEPROG.c>
 // Begin is file-static: include its actual module to catch a missing reset at the caller.
 #include <game/230/MM_NewLoad.c>

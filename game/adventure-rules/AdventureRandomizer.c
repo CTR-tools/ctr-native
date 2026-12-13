@@ -3,18 +3,29 @@
 #include "AdventureSession.h"
 #include "AdventureValidation.h"
 
+#include <platform/custom-tracks/native_track_library.h>
+
 enum
 {
 	// Every reward position that is not the end of the adventure: 99 in the original campaign.
 	ADV_RANDOMIZER_MAX_SLOTS = ADV_RULES_MAX_EVENTS * ADV_RULES_MAX_POSITIONS,
 	// The game's generator needs both words of its state, which a seed fills only one of.
 	ADV_RANDOMIZER_SEED_SALT = 0x493583fe,
+	// The retail race tracks come before the arenas.
+	ADV_RANDOMIZER_RETAIL_TRACK_COUNT = NITRO_COURT,
+	// The level of a portal whose destination is still to be decided; -1 is a missing portal.
+	ADV_RANDOMIZER_UNASSIGNED = -2,
 };
 
-// Destinations to draw from, each once.
+// The battle levels with a crystal challenge.
+static const int s_randomizerArenas[] = {SKULL_ROCK, RAMPAGE_RUINS, ROCKY_ROAD, NITRO_COURT};
+
+// Destinations to draw from, each once. Nothing needs more than the portals do, so a pool keeps
+// that many of those offered to it, picked at random.
 struct AdventureRandomizerPool
 {
 	int count;
+	int offered;
 	int16_t levels[ADV_RULES_PORTAL_COUNT];
 };
 
@@ -29,28 +40,57 @@ static int AdventureRandomizer_Draw(struct RngDeadCoedState *rng, int count)
 	return (int)(((uint64_t)(uint32_t)RngDeadCoed(rng) * (uint32_t)count) >> 32);
 }
 
-static bool AdventureRandomizer_HasDestination(const struct AdventureRules *rules, int hub, int portal)
+// Every level offered has the same chance to be kept.
+static void AdventureRandomizer_Offer(struct RngDeadCoedState *rng, struct AdventureRandomizerPool *pool, int level)
 {
-	return portal != ADV_RULES_OXIDE_PORTAL && rules->portals[hub][portal].level >= 0;
+	pool->offered++;
+	if (pool->count < ADV_RULES_PORTAL_COUNT)
+	{
+		pool->levels[pool->count++] = (int16_t)level;
+		return;
+	}
+	const int replaced = AdventureRandomizer_Draw(rng, pool->offered);
+	if (replaced < ADV_RULES_PORTAL_COUNT)
+	{
+		pool->levels[replaced] = (int16_t)level;
+	}
 }
 
-// What an adventure can play: the tracks, arenas and gem cups of the portals, garages aside.
-// Bosses and the races of the cups take only the tracks that are raced on.
-static struct AdventureRandomizerPool AdventureRandomizer_Pool(const struct AdventureRules *rules, bool racesOnly)
+static bool AdventureRandomizer_AllowsCustom(const struct NativeTrackMetadata *track, int customTracks)
+{
+	if (customTracks == ADV_RANDOMIZER_CUSTOM_NONE || !NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_ARCADE) ||
+	    !NativeTrackLibrary_IsEnabled(track))
+	{
+		return false;
+	}
+	return customTracks == ADV_RANDOMIZER_CUSTOM_WITH_BOTS || (NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_CTR) &&
+	                                                           NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC));
+}
+
+// The tracks to race on, for portals, bosses and cups alike.
+static struct AdventureRandomizerPool AdventureRandomizer_Tracks(struct RngDeadCoedState *rng, const struct AdventureRandomizerOptions *options)
 {
 	struct AdventureRandomizerPool pool = {0};
-	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	for (int level = 0; options->retailTracks && level < ADV_RANDOMIZER_RETAIL_TRACK_COUNT; level++)
 	{
-		for (int i = 0; i < ADV_RULES_PORTAL_LOOKUP_COUNT; i++)
+		AdventureRandomizer_Offer(rng, &pool, level);
+	}
+	const struct NativeTrackRegistry *registry = NativeTrackLibrary_Current();
+	const int installed = (int)NativeTrackRegistry_Count(registry);
+	for (int level = NATIVE_TRACK_CUSTOM_ID_BASE; level < NATIVE_TRACK_CUSTOM_ID_BASE + installed; level++)
+	{
+		if (AdventureRandomizer_AllowsCustom(NativeTrackRegistry_Get(registry, level), options->customTracks))
 		{
-			const int16_t level = rules->portals[hub][i].level;
-			if (AdventureRandomizer_HasDestination(rules, hub, i) && (!racesOnly || AdventureRules_Hosts(ADV_EVENT_TROPHY_RACE, level)))
-			{
-				pool.levels[pool.count++] = level;
-			}
+			AdventureRandomizer_Offer(rng, &pool, level);
 		}
 	}
 	return pool;
+}
+
+bool AdventureRandomizer_LacksTracks(const struct AdventureRandomizerOptions *options)
+{
+	struct RngDeadCoedState rng = {0};
+	return (options->destinations || options->cupTracks || options->bossTracks) && AdventureRandomizer_Tracks(&rng, options).count == 0;
 }
 
 static int16_t AdventureRandomizer_Take(struct AdventureRandomizerPool *pool, int index)
@@ -60,8 +100,13 @@ static int16_t AdventureRandomizer_Take(struct AdventureRandomizerPool *pool, in
 	return level;
 }
 
-static int16_t AdventureRandomizer_DrawTrack(struct RngDeadCoedState *rng, struct AdventureRandomizerPool *pool)
+// Starts over from `refill` once the pool is used up.
+static int16_t AdventureRandomizer_DrawTrack(struct RngDeadCoedState *rng, struct AdventureRandomizerPool *pool, const struct AdventureRandomizerPool *refill)
 {
+	if (pool->count == 0)
+	{
+		*pool = *refill;
+	}
 	return AdventureRandomizer_Take(pool, AdventureRandomizer_Draw(rng, pool->count));
 }
 
@@ -114,17 +159,70 @@ static void AdventureRandomizer_Adapt(struct AdventureRules *rules)
 	AdventureRules_RecountPositions(rules);
 }
 
-void AdventureRandomizer_Destinations(struct AdventureRules *rules, uint32_t seed)
+static void AdventureRandomizer_ClearDestinations(struct AdventureRules *rules)
 {
-	struct RngDeadCoedState rng = {.state0 = seed, .state1 = ADV_RANDOMIZER_SEED_SALT};
-	struct AdventureRandomizerPool pool = AdventureRandomizer_Pool(rules, false);
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
-		for (int i = 0; i < ADV_RULES_PORTAL_LOOKUP_COUNT; i++)
+		for (int portal = 0; portal < ADV_RULES_PORTAL_LOOKUP_COUNT; portal++)
 		{
-			if (AdventureRandomizer_HasDestination(rules, hub, i))
+			if (portal != ADV_RULES_OXIDE_PORTAL && rules->portals[hub][portal].level >= 0)
 			{
-				rules->portals[hub][i].level = AdventureRandomizer_DrawTrack(&rng, &pool);
+				rules->portals[hub][portal].level = ADV_RANDOMIZER_UNASSIGNED;
+			}
+		}
+	}
+}
+
+// Gives the level a portal picked at random among the unassigned ones.
+static void AdventureRandomizer_AssignAnywhere(struct RngDeadCoedState *rng, struct AdventureRules *rules, int level)
+{
+	struct AdventurePortal *portal;
+	do
+	{
+		const int hub = AdventureRandomizer_Draw(rng, LOAD_ADV_HUB_COUNT);
+		portal = &rules->portals[hub][AdventureRandomizer_Draw(rng, ADV_RULES_PORTAL_LOOKUP_COUNT)];
+	} while (portal->level != ADV_RANDOMIZER_UNASSIGNED);
+	portal->level = (int16_t)level;
+}
+
+void AdventureRandomizer_Destinations(struct AdventureRules *rules, const struct AdventureRandomizerOptions *options, uint32_t seed)
+{
+	struct RngDeadCoedState rng = {.state0 = seed, .state1 = ADV_RANDOMIZER_SEED_SALT};
+	const struct AdventureRandomizerPool tracks = AdventureRandomizer_Tracks(&rng, options);
+	struct AdventureRandomizerPool pool = tracks;
+	AdventureRandomizer_ClearDestinations(rules);
+
+	// Ensured cups and arenas get their portals first, the others join the pool.
+	for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
+	{
+		if (options->ensureCups)
+		{
+			AdventureRandomizer_AssignAnywhere(&rng, rules, AdventureRules_CupLevel(cup));
+		}
+		else
+		{
+			AdventureRandomizer_Offer(&rng, &pool, AdventureRules_CupLevel(cup));
+		}
+	}
+	for (size_t i = 0; i < sizeof(s_randomizerArenas) / sizeof(s_randomizerArenas[0]); i++)
+	{
+		if (options->ensureArenas)
+		{
+			AdventureRandomizer_AssignAnywhere(&rng, rules, s_randomizerArenas[i]);
+		}
+		else if (options->retailTracks)
+		{
+			AdventureRandomizer_Offer(&rng, &pool, s_randomizerArenas[i]);
+		}
+	}
+
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		for (int portal = 0; portal < ADV_RULES_PORTAL_LOOKUP_COUNT; portal++)
+		{
+			if (rules->portals[hub][portal].level == ADV_RANDOMIZER_UNASSIGNED)
+			{
+				rules->portals[hub][portal].level = AdventureRandomizer_DrawTrack(&rng, &pool, &tracks);
 			}
 		}
 	}
@@ -142,12 +240,13 @@ static void AdventureRandomizer_ShuffleBosses(struct RngDeadCoedState *rng, uint
 	}
 }
 
-static void AdventureRandomizer_BossTracks(struct RngDeadCoedState *rng, struct AdventureRules *rules)
+static void AdventureRandomizer_BossTracks(struct RngDeadCoedState *rng, struct AdventureRules *rules, const struct AdventureRandomizerOptions *options)
 {
-	struct AdventureRandomizerPool pool = AdventureRandomizer_Pool(rules, true);
+	const struct AdventureRandomizerPool tracks = AdventureRandomizer_Tracks(rng, options);
+	struct AdventureRandomizerPool pool = tracks;
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
-		rules->portals[hub][ADV_RULES_OXIDE_PORTAL].level = AdventureRandomizer_DrawTrack(rng, &pool);
+		rules->portals[hub][ADV_RULES_OXIDE_PORTAL].level = AdventureRandomizer_DrawTrack(rng, &pool, &tracks);
 	}
 }
 
@@ -166,14 +265,14 @@ void AdventureRandomizer_Bosses(struct AdventureRules *rules, const struct Adven
 	}
 	if (options->bossTracks)
 	{
-		AdventureRandomizer_BossTracks(&rng, rules);
+		AdventureRandomizer_BossTracks(&rng, rules, options);
 	}
 }
 
-// Every race track again, but the ones this cup has already drawn.
-static struct AdventureRandomizerPool AdventureRandomizer_RefillForCup(const struct AdventureRules *rules, const int16_t *drawn, int drawnCount)
+// Every track again, but the ones this cup has already drawn unless there are no others.
+static struct AdventureRandomizerPool AdventureRandomizer_RefillForCup(const struct AdventureRandomizerPool *tracks, const int16_t *drawn, int drawnCount)
 {
-	struct AdventureRandomizerPool pool = AdventureRandomizer_Pool(rules, true);
+	struct AdventureRandomizerPool pool = *tracks;
 	for (int i = pool.count - 1; i >= 0; i--)
 	{
 		for (int race = 0; race < drawnCount; race++)
@@ -185,23 +284,21 @@ static struct AdventureRandomizerPool AdventureRandomizer_RefillForCup(const str
 			}
 		}
 	}
-	return pool;
+	return pool.count > 0 ? pool : *tracks;
 }
 
-void AdventureRandomizer_CupTracks(struct AdventureRules *rules, uint32_t seed)
+void AdventureRandomizer_CupTracks(struct AdventureRules *rules, const struct AdventureRandomizerOptions *options, uint32_t seed)
 {
 	struct RngDeadCoedState rng = {.state0 = seed, .state1 = ADV_RANDOMIZER_SEED_SALT};
-	struct AdventureRandomizerPool pool = AdventureRandomizer_Pool(rules, true);
+	const struct AdventureRandomizerPool all = AdventureRandomizer_Tracks(&rng, options);
+	struct AdventureRandomizerPool pool = all;
 	for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
 	{
 		int16_t *tracks = rules->cupTracks[cup];
 		for (int race = 0; race < ADV_RULES_CUP_RACE_COUNT; race++)
 		{
-			if (pool.count == 0)
-			{
-				pool = AdventureRandomizer_RefillForCup(rules, tracks, race);
-			}
-			tracks[race] = AdventureRandomizer_DrawTrack(&rng, &pool);
+			const struct AdventureRandomizerPool refill = AdventureRandomizer_RefillForCup(&all, tracks, race);
+			tracks[race] = AdventureRandomizer_DrawTrack(&rng, &pool, &refill);
 		}
 	}
 }
@@ -581,14 +678,18 @@ bool AdventureRandomizer_Requirements(struct AdventureRules *rules, uint32_t see
 
 bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options, uint32_t seed)
 {
+	if (AdventureRandomizer_LacksTracks(options))
+	{
+		return false;
+	}
 	struct AdventureRules rules = *AdventureSession_RetailRules();
 	if (options->destinations)
 	{
-		AdventureRandomizer_Destinations(&rules, seed);
+		AdventureRandomizer_Destinations(&rules, options, seed);
 	}
 	if (options->cupTracks)
 	{
-		AdventureRandomizer_CupTracks(&rules, seed);
+		AdventureRandomizer_CupTracks(&rules, options, seed);
 	}
 	AdventureRandomizer_Bosses(&rules, options, seed);
 	AdventureRandomizer_Rewards(&rules, options, seed);

@@ -49,7 +49,8 @@ const struct AdventureRules *AdventureSession_RetailRules(void)
 
 int AdventureSession_TokenColor(int level)
 {
-	return level >= 0 && level < ADV_RULES_RETAIL_LEVEL_COUNT ? data.metaDataLEV[level].ctrTokenGroupID : 0;
+	// Custom tracks have no color of their own, so they share all of them out.
+	return level >= 0 && level < ADV_RULES_RETAIL_LEVEL_COUNT ? data.metaDataLEV[level].ctrTokenGroupID : level % ADV_RULES_TOKEN_COLOR_COUNT;
 }
 
 // Rebuilt only when the reward bits differ from the ones it was read from, so

@@ -117,6 +117,9 @@ enum NativeMemcardResult NativeMemcard_WriteSaveData(const char *name, const voi
 void MEMCARD_StringSet(char *dst, int slot, char *src) { snprintf(dst, 64, "bu%d:%s", slot, src); }
 #include <game/MEMCARD/MEMCARD_Checksum.c>
 #include <game/adventure-rules/AdventureRules.c>
+const struct NativeTrackRegistry *NativeTrackLibrary_Current(void) { return NULL; }
+const struct NativeTrackMetadata *NativeTrackRegistry_Get(const struct NativeTrackRegistry *registry, int levelID) { (void)registry; (void)levelID; return NULL; }
+int NativeTrackLibrary_AllowsDetectedMode(const struct NativeTrackMetadata *track, unsigned int mode) { (void)track; (void)mode; return 0; }
 #include <game/adventure-rules/AdventureProgress.c>
 #include <game/adventure-rules/AdventureValidation.c>
 #include <game/adventure-rules/AdventureRetailBits.c>

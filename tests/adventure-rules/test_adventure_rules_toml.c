@@ -3,7 +3,6 @@
 #include "retail_fixture.h"
 #include <ovr_232.h>
 #include <game/adventure-rules/AdventureRules.c>
-#include <platform/custom-tracks/native_track_registry.c>
 #include <game/TrackIdentity.c>
 #include <platform/adventure-rules/native_adventure_rules_toml.h>
 
@@ -91,9 +90,11 @@ int main(void)
 
 	CTR_TEST_SECTION("Custom destinations");
 	struct NativeTrackRegistry *tracks = NativeTrackRegistry_Create();
-	struct NativeTrackMetadata metadata = {.identity = "my \"odd\" track", .title = "Custom", .levPath = "track.lev", .vrmPath = "track.vrm"};
+	struct NativeTrackMetadata metadata = {.identity = "my \"odd\" track", .title = "Custom", .levPath = "track.lev", .vrmPath = "track.vrm",
+	                                       .detectedModes = NATIVE_TRACK_DETECTED_CTR | NATIVE_TRACK_DETECTED_RELIC};
 	int customID = -1;
 	CTR_TEST_CHECK(NativeTrackRegistry_Add(tracks, &metadata, &customID), "a custom track is installed");
+	s_fixtureTracks = tracks;
 	edited = original;
 	RetailFixture_Portal(&retail, &edited, TIGER_TEMPLE)->level = (int16_t)customID;
 	edited.cupTracks[0][1] = (int16_t)customID;
@@ -105,6 +106,7 @@ int main(void)
 	               "a destination that is not installed is refused by name");
 	CTR_TEST_CHECK_EQ(NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text)), 0, "rules with an unnamed destination are not written");
 	NativeTrackRegistry_Destroy(tracks);
+	s_fixtureTracks = NULL;
 
 	CTR_TEST_SECTION("Truncated output");
 	char tiny[32];

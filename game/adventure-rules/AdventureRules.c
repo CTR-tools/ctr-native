@@ -1,7 +1,7 @@
 #include "AdventureRules.h"
 
 #include <ovr_232.h>
-#include <platform/custom-tracks/native_track_registry.h>
+#include <platform/custom-tracks/native_track_library.h>
 #include <string.h>
 
 
@@ -345,6 +345,17 @@ bool AdventureRules_InCupRoom(int hub, int portal)
 	return hub == ADV_HUB_GEM_STONE_VALLEY && portal >= 0 && portal < ADV_REWARD_GEM_COUNT;
 }
 
+// What a custom track holds decides its challenges; any of them can be raced on.
+static bool AdventureRules_CustomHosts(int kind, int level)
+{
+	if (kind != ADV_EVENT_CTR_CHALLENGE && kind != ADV_EVENT_RELIC_RACE)
+	{
+		return true;
+	}
+	return NativeTrackLibrary_AllowsDetectedMode(NativeTrackRegistry_Get(NativeTrackLibrary_Current(), level),
+	                                             kind == ADV_EVENT_CTR_CHALLENGE ? NATIVE_TRACK_DETECTED_CTR : NATIVE_TRACK_DETECTED_RELIC) != 0;
+}
+
 bool AdventureRules_Hosts(int kind, int level)
 {
 	if (kind == ADV_EVENT_CRYSTAL_ARENA)
@@ -355,8 +366,11 @@ bool AdventureRules_Hosts(int kind, int level)
 	{
 		return AdventureRules_CupOfLevel(level) >= 0;
 	}
-	const bool race = (level >= 0 && level < NITRO_COURT) || (level >= NATIVE_TRACK_CUSTOM_ID_BASE && level <= NATIVE_TRACK_CUSTOM_ID_MAX);
-	return race &&
+	if (level >= NATIVE_TRACK_CUSTOM_ID_BASE)
+	{
+		return AdventureRules_CustomHosts(kind, level);
+	}
+	return level >= 0 && level < NITRO_COURT &&
 	       (kind != ADV_EVENT_CTR_CHALLENGE || (level != SLIDE_COLISEUM && level != TURBO_TRACK));
 }
 

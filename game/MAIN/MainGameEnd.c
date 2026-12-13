@@ -232,7 +232,7 @@ static void MainGameEnd_UpdateAdventureLosses(struct GameTracker *gGT)
 		}
 		else
 		{
-			sdata->advProgress.timesLostRacePerLev[gGT->levelID] = 0;
+			*GAMEPROG_AdventureRaceLosses(gGT->levelID) = 0;
 		}
 
 		return;
@@ -246,7 +246,7 @@ static void MainGameEnd_UpdateAdventureLosses(struct GameTracker *gGT)
 	}
 	else
 	{
-		lossCounter = &sdata->advProgress.timesLostRacePerLev[gGT->levelID];
+		lossCounter = GAMEPROG_AdventureRaceLosses(gGT->levelID);
 	}
 
 	if (*lossCounter < 10)

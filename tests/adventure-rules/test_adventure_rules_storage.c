@@ -7,7 +7,6 @@
 #include <platform/native_memcard.h>
 
 static char s_base[512];
-const struct NativeTrackRegistry *NativeTrackLibrary_Current(void) { return NULL; }
 int NativeMemcard_BuildPathFromDeviceName(char *dst, int dst_size, const char *save_name, int ensureSlotRoot)
 {
 	(void)ensureSlotRoot;
@@ -15,7 +14,6 @@ int NativeMemcard_BuildPathFromDeviceName(char *dst, int dst_size, const char *s
 }
 
 #include <game/adventure-rules/AdventureRules.c>
-#include <platform/custom-tracks/native_track_registry.c>
 #include <game/TrackIdentity.c>
 #include <platform/adventure-rules/native_adventure_rules_storage.c>
 

@@ -153,6 +153,8 @@ void GAMEPROG_ResetChaosSettings(struct ChaosSettings *settings);
 int GAMEPROG_RelicTargetTime(int levelID, int tier);
 int GAMEPROG_AdventureTimeLimit(int time);
 int GAMEPROG_AdventureBossLosses(int losses);
+// How often the race on a level was lost, counted by the pad it was entered from.
+s8 *GAMEPROG_AdventureRaceLosses(int levelID);
 int GAMEPROG_AdventureBotDifficulty(int difficulty);
 int GAMEPROG_AdventureLossIndex(int losses);
 void GAMEPROG_SaveCupProgress(void);
