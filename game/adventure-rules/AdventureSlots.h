@@ -16,14 +16,12 @@ enum AdventureSlotLoad
 	ADV_SLOT_RULES_UNUSABLE,
 };
 
-// `Save` stores the active adventure in a slot and writes the slot's rules file; false when
-// that file cannot be written, and the slot is then unchanged. A retail adventure has no
-// file, so saving one, like `Clear`, deletes whatever the slot had. `Load` makes a slot's
-// adventure the active one; a failed load changes nothing, so a custom slot is never
-// played under other rules.
+// Save and Clear stage one slot before the menu edits the profile. The main card write
+// publishes the rules or restores the previous profile through FinishWrite.
 void AdventureSlots_ResetCard(void);
 void AdventureSlots_Clear(int slot);
 bool AdventureSlots_Save(int slot);
+void AdventureSlots_FinishWrite(bool committed);
 enum AdventureSlotLoad AdventureSlots_Load(int slot);
 
 // What the card file keeps of a slot: false when the slot is a retail adventure.

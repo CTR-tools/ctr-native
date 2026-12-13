@@ -7,6 +7,7 @@ void AdventureSave_FromProgress(struct AdventureSaveRecord *record, const struct
 	memcpy(record->granted, progress->granted, sizeof(record->granted));
 	memcpy(record->doorOpened, progress->doorOpened, sizeof(record->doorOpened));
 	memcpy(record->secrets, progress->secrets, sizeof(record->secrets));
+	memcpy(record->arenaLosses, progress->arenaLosses, sizeof(record->arenaLosses));
 }
 
 void AdventureSave_ToProgress(const struct AdventureSaveRecord *record, const struct AdventureRules *rules, struct AdventureProgress *progress)
@@ -30,6 +31,7 @@ void AdventureSave_ToProgress(const struct AdventureSaveRecord *record, const st
 		}
 	}
 	memcpy(progress->secrets, record->secrets, sizeof(progress->secrets));
+	memcpy(progress->arenaLosses, record->arenaLosses, sizeof(progress->arenaLosses));
 }
 
 void AdventureSave_Encode(const struct AdventureSaveRecord *record, uint8_t out[ADV_SAVE_ENCODED_SIZE])
@@ -60,7 +62,9 @@ void AdventureSave_Encode(const struct AdventureSaveRecord *record, uint8_t out[
 		for (int portal = 0; portal < ADV_RULES_PORTAL_LOOKUP_COUNT; portal++)
 		{
 			const struct AdventureSecrets *secrets = &record->secrets[hub][portal];
-			*cursor++ = (uint8_t)((secrets->destination ? ADV_SAVE_SECRET_DESTINATION : 0) + (secrets->rewards ? ADV_SAVE_SECRET_REWARDS : 0));
+			const int losses = portal == ADV_RULES_ARENA_PORTAL ? record->arenaLosses[hub] : 0;
+			*cursor++ = (uint8_t)((losses << ADV_SAVE_LOSS_SHIFT) | (secrets->destination ? ADV_SAVE_SECRET_DESTINATION : 0) |
+			                      (secrets->rewards ? ADV_SAVE_SECRET_REWARDS : 0));
 		}
 	}
 }
@@ -77,7 +81,7 @@ bool AdventureSave_Decode(struct AdventureSaveRecord *record, const uint8_t *in)
 	const uint8_t *cursor = in;
 	memset(record, 0, sizeof(*record));
 	const int version = *cursor++;
-	if (version != ADV_SAVE_VERSION && version != ADV_SAVE_VERSION_REWARDS)
+	if (version < ADV_SAVE_VERSION_REWARDS || version > ADV_SAVE_VERSION)
 	{
 		return false;
 	}
@@ -106,11 +110,20 @@ bool AdventureSave_Decode(struct AdventureSaveRecord *record, const uint8_t *in)
 			return false;
 		}
 	}
-	for (int hub = 0; version == ADV_SAVE_VERSION && hub < LOAD_ADV_HUB_COUNT; hub++)
+	for (int hub = 0; version >= ADV_SAVE_VERSION_SECRETS && hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
 		for (int portal = 0; portal < ADV_RULES_PORTAL_LOOKUP_COUNT; portal++)
 		{
-			const uint8_t value = *cursor++;
+			uint8_t value = *cursor++;
+			if (version == ADV_SAVE_VERSION && portal == ADV_RULES_ARENA_PORTAL)
+			{
+				record->arenaLosses[hub] = value >> ADV_SAVE_LOSS_SHIFT;
+				if (record->arenaLosses[hub] > ADV_SAVE_MAX_LOSSES)
+				{
+					return false;
+				}
+				value &= (1 << ADV_SAVE_LOSS_SHIFT) - 1;
+			}
 			if (value > ADV_SAVE_SECRET_DESTINATION + ADV_SAVE_SECRET_REWARDS)
 			{
 				return false;

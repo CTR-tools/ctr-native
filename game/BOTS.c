@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include "BOTS.h"
 #include "BOTS_AdventureGrid.h"
 #include <platform/custom-tracks/native_track_library.h>
@@ -336,7 +337,8 @@ void BOTS_Adv_AdjustDifficulty(int racerCount)
 	else
 	{
 		s16 numTrophies = (s16)gGT->currAdvProfile.numTrophies + 1;
-		s32 lostModifier = BOTS_Adv_NumTimesLostEvent(*GAMEPROG_AdventureRaceLosses(gGT->levelID)) - BOTS_ADV_RACE_LOSS_BASE;
+		const int losses = AdventureSession_RaceLosses(gGT->levelID);
+		s32 lostModifier = BOTS_Adv_NumTimesLostEvent(losses) - BOTS_ADV_RACE_LOSS_BASE;
 		s32 maxDifficulty = numTrophies * BOTS_ADV_RACE_TROPHY_SCALE;
 
 		if (maxDifficulty < 0)
@@ -349,7 +351,7 @@ void BOTS_Adv_AdjustDifficulty(int racerCount)
 		if ((gameMode2 & CHEAT_ADV) != 0)
 		{
 			maxDifficulty = numTrophies * BOTS_ADV_RACE_CHEAT_TROPHY_SCALE;
-			lostModifier = BOTS_Adv_NumTimesLostEvent(*GAMEPROG_AdventureRaceLosses(gGT->levelID)) - BOTS_ADV_RACE_CHEAT_LOSS_BASE;
+			lostModifier = BOTS_Adv_NumTimesLostEvent(losses) - BOTS_ADV_RACE_CHEAT_LOSS_BASE;
 		}
 
 		currDifficulty = maxDifficulty - lostModifier;

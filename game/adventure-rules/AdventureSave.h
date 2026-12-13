@@ -10,11 +10,15 @@ enum
 {
 	// Version 1 ends before the portals' secrets.
 	ADV_SAVE_VERSION_REWARDS = 1,
-	ADV_SAVE_VERSION = 2,
+	ADV_SAVE_VERSION_SECRETS = 2,
+	ADV_SAVE_VERSION = 3,
+	// The upper nibble of each arena portal's secrets byte stores its loss count.
+	ADV_SAVE_LOSS_SHIFT = 4,
+	ADV_SAVE_MAX_LOSSES = 10,
 	// A portal's secrets share a byte.
 	ADV_SAVE_SECRET_DESTINATION = 1,
 	ADV_SAVE_SECRET_REWARDS = 2,
-	// One byte per field, little-endian numbers, no packing.
+	// Little-endian numbers; the portal bytes combine secrets and arena losses.
 	ADV_SAVE_SUMMARY_SIZE = 4,
 	ADV_SAVE_REWARDS_ENCODED_SIZE = 1 + 4 + ADV_SAVE_SUMMARY_SIZE + ADV_RULES_MAX_EVENTS * ADV_RULES_MAX_POSITIONS + ADV_RULES_DOOR_COUNT,
 	ADV_SAVE_ENCODED_SIZE = ADV_SAVE_REWARDS_ENCODED_SIZE + LOAD_ADV_HUB_COUNT * ADV_RULES_PORTAL_LOOKUP_COUNT,
@@ -30,6 +34,7 @@ struct AdventureSaveRecord
 	bool granted[ADV_RULES_MAX_EVENTS][ADV_RULES_MAX_POSITIONS];
 	bool doorOpened[ADV_RULES_DOOR_COUNT];
 	struct AdventureSecrets secrets[LOAD_ADV_HUB_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
+	s8 arenaLosses[LOAD_ADV_HUB_COUNT];
 };
 
 // Leaves the digest at 0 for whoever writes the rules file, and the summary empty.

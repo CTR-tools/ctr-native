@@ -128,7 +128,8 @@ static void MEMCARD_NativeLoadAdventures(const char *name, int dataOffset)
 	struct NativeMemcardAdventureTrailer trailer;
 	struct NativeMemcardAdventureTrailerV1 legacy;
 	AdventureSlots_ResetCard();
-	if (MEMCARD_NativeReadTrailer(name, dataOffset, (u8 *)&trailer, sizeof(trailer), s_memcardAdventureTag, ADV_SAVE_VERSION))
+	if (MEMCARD_NativeReadTrailer(name, dataOffset, (u8 *)&trailer, sizeof(trailer), s_memcardAdventureTag, ADV_SAVE_VERSION) ||
+	    MEMCARD_NativeReadTrailer(name, dataOffset, (u8 *)&trailer, sizeof(trailer), s_memcardAdventureTag, ADV_SAVE_VERSION_SECRETS))
 	{
 		for (int slot = 0; slot < MEMCARD_ADV_PROFILE_COUNT; slot++)
 		{
@@ -345,7 +346,8 @@ s32 MEMCARD_Save(int slotIdx, char *name, char *icon, u8 *ptrMemcard, int memcar
 	u8 extended[MEMCARD_FILE_DATA_SIZE + sizeof(struct NativeMemcardCharacterTrailer) + sizeof(struct NativeMemcardAdventureTrailer)];
 	const u8 *bytes = ptrMemcard;
 	int byteCount = memcardFileSize;
-	if (MEMCARD_NativeIsMainProfile(ptrMemcard, memcardFileSize))
+	const bool mainProfile = MEMCARD_NativeIsMainProfile(ptrMemcard, memcardFileSize);
+	if (mainProfile)
 	{
 		struct NativeMemcardCharacterTrailer trailer = {0};
 		memcpy(trailer.tag, s_memcardCharacterTag, sizeof(trailer.tag));
@@ -361,6 +363,10 @@ s32 MEMCARD_Save(int slotIdx, char *name, char *icon, u8 *ptrMemcard, int memcar
 		byteCount = memcardFileSize + (int)sizeof(trailer) + (int)sizeof(adventures);
 	}
 	enum NativeMemcardResult nativeResult = NativeMemcard_WriteSaveData(nativeName, cardIcon, sdata->memcardIconSize, bytes, byteCount);
+	if (mainProfile)
+	{
+		AdventureSlots_FinishWrite(nativeResult == NATIVE_MEMCARD_OK);
+	}
 	if (nativeResult == NATIVE_MEMCARD_OPEN_FAILED)
 	{
 		return MC_RETURN_FULL;

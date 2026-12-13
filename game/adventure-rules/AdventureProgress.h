@@ -55,6 +55,7 @@ struct AdventureProgress
 	bool granted[ADV_RULES_MAX_EVENTS][ADV_RULES_MAX_POSITIONS];
 	bool doorOpened[ADV_RULES_DOOR_COUNT];
 	struct AdventureSecrets secrets[LOAD_ADV_HUB_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
+	s8 arenaLosses[LOAD_ADV_HUB_COUNT];
 };
 
 // Counts every reward position of every event once, as granted by `isGranted`.

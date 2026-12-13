@@ -52,6 +52,9 @@ int AdventureSession_EnterPad(int pad);
 // The pad that a race on `level` was entered from, which holds its rewards. Retail numbers
 // every pad after its track; a custom pad may play another one.
 int AdventureSession_PadOfLevel(int level);
+// The loss counter belongs to the entered pad, even when several pads play the same track.
+int AdventureSession_RaceLosses(int level);
+void AdventureSession_RecordRace(int level, bool won);
 
 // Reward shown at the end of a CTR or crystal challenge.
 int AdventureSession_ChallengeReward(int pad);

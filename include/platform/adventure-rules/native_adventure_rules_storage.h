@@ -20,13 +20,12 @@ enum NativeAdventureRulesStorageResult
 	NATIVE_ADVENTURE_RULES_IO_ERROR,
 };
 
-// Replaces the slot's file and returns the digest the slot keeps.
+// Stage by digest. Only publish the new file after the card has committed that digest.
 enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Save(int slot, const struct AdventureRules *rules, uint32_t *digest);
+void NativeAdventureRulesStorage_Finish(int slot, const uint32_t *previous, const uint32_t *next, bool committed);
 
 // `rules` is only meaningful on NATIVE_ADVENTURE_RULES_OK.
 enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Load(int slot, uint32_t digest, struct AdventureRules *rules);
-
-void NativeAdventureRulesStorage_Delete(int slot);
 
 // A player's copy, at a UTF-8 path. Export adds ".toml" to a name without an extension and
 // replaces the file only once the new one is complete.

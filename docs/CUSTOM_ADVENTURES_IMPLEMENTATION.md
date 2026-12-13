@@ -132,14 +132,17 @@ not treated as a change, so an untouched campaign stays retail.
 A custom slot has two parts:
 
 - **Record**, in a trailer of the memory card file written by
-  `platform/native_memcard_adapter.c`: rewards collected, doors opened, secrets left, the summary
+  `platform/native_memcard_adapter.c`: rewards collected, doors opened, secrets left, arena pad losses, the summary
   for the slot list and a digest of the rules.
 - **Rules**, in `BASCUS-94426-ADVENTURE<n>.toml` beside the card file, with `<n>` from 1 to 4. The
   prefix makes card copies, such as those of [replays](REPLAYS.md), include it.
 
 A slot without a record is a retail Adventure. Saving a retail Adventure to a slot, or deleting
-the slot, removes both parts. `AdventureSlots_Save` writes the rules first and leaves the
-record alone if that fails.
+the slot, removes both parts only after the card write succeeds. `AdventureSlots_Save` stages
+new rules under `BASCUS-94426-ADVENTURE<n>.<digest>` before the card file is atomically replaced.
+If the write fails, `AdventureSlots_FinishWrite` restores the previous profile. If the card write
+succeeds but the final rename is interrupted, the loader also checks the file named by the
+committed digest.
 
 `AdventureSlots_Load` refuses a rules file that is missing, whose digest differs or that does not
 decode, and leaves the current state untouched. A custom slot is never played under other
@@ -147,8 +150,9 @@ rules.
 
 The record has a fixed size that depends on `ADV_RULES_MAX_EVENTS`, `ADV_RULES_MAX_POSITIONS`,
 `ADV_RULES_DOOR_COUNT` and `ADV_RULES_PORTAL_LOOKUP_COUNT`. Changing any of them requires a new
-`ADV_SAVE_VERSION` and a reader for the old layout. Version 1 records, without secrets, are
-still read.
+`ADV_SAVE_VERSION` and a reader for the old layout. Version 3 stores a loss count (0–10) in the
+upper nibble of each arena portal's secrets byte. Version 1 (without secrets) and version 2
+records are still read, with zero arena losses.
 
 ## TOML format
 

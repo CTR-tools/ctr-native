@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 
 void MainStats_ClearBattleVS(void)
 {
@@ -80,9 +81,5 @@ void MainStats_RestartRaceCountLoss(void)
 		}
 	}
 
-	s8 *losses = GAMEPROG_AdventureRaceLosses(gGT->levelID);
-	if (*losses < 10)
-	{
-		(*losses)++;
-	}
+	AdventureSession_RecordRace(gGT->levelID, false);
 }

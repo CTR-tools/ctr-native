@@ -28,21 +28,36 @@ int main(void)
 	CTR_TEST_SECTION("Save and load");
 	uint32_t digest = 0;
 	CTR_TEST_CHECK(NativeAdventureRulesStorage_Save(1, &rules, &digest) == NATIVE_ADVENTURE_RULES_OK, "a slot's rules are written");
+	NativeAdventureRulesStorage_Finish(1, NULL, &digest, true);
 	CTR_TEST_CHECK(NativeAdventureRulesStorage_Load(1, digest, &loaded) == NATIVE_ADVENTURE_RULES_OK &&
 	               memcmp(&rules, &loaded, sizeof(rules)) == 0,
 	               "and come back");
 	CTR_TEST_CHECK_EQ(NativeAdventureRulesStorage_Load(0, digest, &loaded), NATIVE_ADVENTURE_RULES_NOT_FOUND, "another slot has no file");
 
+	CTR_TEST_SECTION("Failed card write");
+	struct AdventureRules other = rules;
+	other.cupTracks[0][0] = other.cupTracks[0][0] == ROO_TUBES ? CRASH_COVE : ROO_TUBES;
+	uint32_t next = 0;
+	CTR_TEST_CHECK(NativeAdventureRulesStorage_Save(1, &other, &next) == NATIVE_ADVENTURE_RULES_OK && next != digest, "different rules can be staged");
+	CTR_TEST_CHECK(NativeAdventureRulesStorage_Load(1, digest, &loaded) == NATIVE_ADVENTURE_RULES_OK, "the old card still loads while staging");
+	CTR_TEST_CHECK(NativeAdventureRulesStorage_Load(1, next, &loaded) == NATIVE_ADVENTURE_RULES_OK, "a committed card can recover before the final rename");
+	NativeAdventureRulesStorage_Finish(1, &digest, &next, false);
+	NativeAdventureRulesStorage_Finish(1, &digest, NULL, false);
+	CTR_TEST_CHECK(NativeAdventureRulesStorage_Load(1, digest, &loaded) == NATIVE_ADVENTURE_RULES_OK && memcmp(&rules, &loaded, sizeof(rules)) == 0,
+	               "failed overwrite and delete leave the original rules readable");
+	CTR_TEST_CHECK_EQ(NativeAdventureRulesStorage_Load(1, next, &loaded), NATIVE_ADVENTURE_RULES_CHANGED, "the abandoned replacement is removed");
+
 	CTR_TEST_SECTION("Refusals and deletion");
 	char path[NATIVE_ADVENTURE_RULES_PATH_SIZE];
-	CTR_TEST_CHECK(NativeAdventureRulesStorage_Path(path, sizeof(path), 1, 0), "the file has a path");
+	CTR_TEST_CHECK(NativeAdventureRulesStorage_Path(path, sizeof(path), 1, NULL, 0), "the file has a path");
 	FILE *file = fopen(path, "ab");
 	CTR_TEST_CHECK(file != NULL && fputs("# edited\n", file) >= 0 && fclose(file) == 0, "the file is edited");
 	CTR_TEST_CHECK_EQ(NativeAdventureRulesStorage_Load(1, digest, &loaded), NATIVE_ADVENTURE_RULES_CHANGED, "an edited file is noticed");
-	CTR_TEST_CHECK(NativeAdventureRulesStorage_Save(1, &rules, &digest) == NATIVE_ADVENTURE_RULES_OK &&
-	               NativeAdventureRulesStorage_Load(1, digest, &loaded) == NATIVE_ADVENTURE_RULES_OK,
+	CTR_TEST_CHECK(NativeAdventureRulesStorage_Save(1, &rules, &digest) == NATIVE_ADVENTURE_RULES_OK, "the replacement is staged");
+	NativeAdventureRulesStorage_Finish(1, &digest, &digest, true);
+	CTR_TEST_CHECK(NativeAdventureRulesStorage_Load(1, digest, &loaded) == NATIVE_ADVENTURE_RULES_OK,
 	               "saving again replaces it");
-	NativeAdventureRulesStorage_Delete(1);
+	NativeAdventureRulesStorage_Finish(1, &digest, NULL, true);
 	CTR_TEST_CHECK_EQ(NativeAdventureRulesStorage_Load(1, digest, &loaded), NATIVE_ADVENTURE_RULES_NOT_FOUND, "a deleted file is gone");
 
 	CTR_TEST_SECTION("Export and import");

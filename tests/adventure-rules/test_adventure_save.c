@@ -52,6 +52,18 @@ int main(void)
 	CTR_TEST_CHECK_EQ(rebuilt.completed, progress.completed, "the totals are derived again");
 	CTR_TEST_CHECK_EQ(rebuilt.totals.trophies, progress.totals.trophies, "trophy totals match");
 
+	CTR_TEST_SECTION("Arena losses and version 2");
+	bytes[0] = ADV_SAVE_VERSION_SECRETS;
+	CTR_TEST_CHECK(AdventureSave_Decode(&decoded, bytes) && decoded.arenaLosses[ADV_HUB_GLACIER_PARK] == 0 &&
+	               decoded.secrets[ADV_HUB_GLACIER_PARK][ADV_RULES_ARENA_PORTAL].destination, "version 2 preserves secrets and starts with zero losses");
+	progress.arenaLosses[ADV_HUB_GLACIER_PARK] = 10;
+	AdventureSave_FromProgress(&record, &progress);
+	AdventureSave_Encode(&record, bytes);
+	CTR_TEST_CHECK(AdventureSave_Decode(&decoded, bytes), "the new record decodes");
+	AdventureSave_ToProgress(&decoded, &rules, &rebuilt);
+	CTR_TEST_CHECK(rebuilt.arenaLosses[ADV_HUB_GLACIER_PARK] == 10 && memcmp(rebuilt.secrets, progress.secrets, sizeof(progress.secrets)) == 0,
+	               "losses and secrets survive together");
+
 	CTR_TEST_SECTION("Version 1");
 	uint8_t older[ADV_SAVE_REWARDS_ENCODED_SIZE];
 	memcpy(older, bytes, sizeof(older));

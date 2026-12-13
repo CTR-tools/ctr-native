@@ -597,13 +597,6 @@ int GAMEPROG_AdventureBotDifficulty(int difficulty)
 	return result;
 }
 
-s8 *GAMEPROG_AdventureRaceLosses(int levelID)
-{
-	const int pad = AdventureSession_PadOfLevel(levelID);
-	const int cup = AdventureRules_CupOfLevel(pad);
-	return cup >= 0 ? &sdata->advProgress.timesLostCupRace[cup] : &sdata->advProgress.timesLostRacePerLev[pad];
-}
-
 int GAMEPROG_AdventureBossLosses(int losses)
 {
 	if ((GAME_TRACKER->gameMode1 & ADVENTURE_MODE) != 0 &&

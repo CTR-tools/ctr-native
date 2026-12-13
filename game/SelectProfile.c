@@ -1450,10 +1450,10 @@ static int SelectProfile_HandleSelection(struct RectMenu *menu, int rowCount)
 	else if ((sdata->memcardAction == SELECT_PROFILE_ACTION_DELETE) && (mode != SELECT_PROFILE_SCREEN_GHOST) &&
 	         SelectProfile_AdvProfileOccupied(menu->rowSelected))
 	{
+		AdventureSlots_Clear(menu->rowSelected);
 		GAMEPROG_NewProfile_InsideAdv(&SelectProfile_MemcardProfile()->advProgress[menu->rowSelected]);
 		SelectProfile_ClearAdvMultiplayer(menu->rowSelected);
 		CustomCharacter_ClearAdventureSlot(menu->rowSelected);
-		AdventureSlots_Clear(menu->rowSelected);
 		SelectProfile_ClearChaosSettings(menu->rowSelected);
 		SelectProfile_MemcardData()->extension.difficulty[menu->rowSelected] = DIFFICULTY_NORMAL;
 		MEMCARD_SetIcon(0);

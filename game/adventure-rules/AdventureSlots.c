@@ -6,11 +6,21 @@
 
 // The card's copy of each profile slot: what a custom adventure keeps outside the retail
 // profile. A slot without a record is a retail adventure.
-static struct
+static struct AdventureSlot
 {
 	bool custom;
 	struct AdventureSaveRecord record;
 } s_slots[MEMCARD_ADV_PROFILE_COUNT];
+
+// The profile menu edits the card buffer before the queued main write runs.
+static struct
+{
+	int slot;
+	struct AdventureSlot previous;
+	u8 card[MEMCARD_FILE_DATA_SIZE];
+	struct CustomCharacterAdventureSelection character;
+	u8 identities[sizeof(sdata->customRecordIdentitiesSaved)];
+} s_slotWrite = {.slot = -1};
 
 static bool AdventureSession_ValidSlot(int slot)
 {
@@ -19,15 +29,45 @@ static bool AdventureSession_ValidSlot(int slot)
 
 void AdventureSlots_ResetCard(void)
 {
+	s_slotWrite.slot = -1;
 	memset(s_slots, 0, sizeof(s_slots));
+}
+
+static void AdventureSlots_Stage(int slot, const struct AdventureSaveRecord *record)
+{
+	s_slotWrite.slot = slot;
+	s_slotWrite.previous = s_slots[slot];
+	memcpy(s_slotWrite.card, sdata->ptrToMemcardBuffer1, sizeof(s_slotWrite.card));
+	s_slotWrite.character = sdata->customCharacterAdventureSaved[slot];
+	memcpy(s_slotWrite.identities, sdata->customRecordIdentitiesSaved, sizeof(s_slotWrite.identities));
+	AdventureSlots_SetRecord(slot, record);
+}
+
+void AdventureSlots_FinishWrite(bool committed)
+{
+	const int slot = s_slotWrite.slot;
+	if (slot < 0)
+	{
+		return;
+	}
+	const struct AdventureSlot *previous = &s_slotWrite.previous;
+	NativeAdventureRulesStorage_Finish(slot, previous->custom ? &previous->record.rulesDigest : NULL,
+	                                  s_slots[slot].custom ? &s_slots[slot].record.rulesDigest : NULL, committed);
+	if (!committed)
+	{
+		s_slots[slot] = *previous;
+		memcpy(sdata->ptrToMemcardBuffer1, s_slotWrite.card, sizeof(s_slotWrite.card));
+		sdata->customCharacterAdventureSaved[slot] = s_slotWrite.character;
+		memcpy(sdata->customRecordIdentitiesSaved, s_slotWrite.identities, sizeof(s_slotWrite.identities));
+	}
+	s_slotWrite.slot = -1;
 }
 
 void AdventureSlots_Clear(int slot)
 {
 	if (AdventureSession_ValidSlot(slot))
 	{
-		NativeAdventureRulesStorage_Delete(slot);
-		memset(&s_slots[slot], 0, sizeof(s_slots[slot]));
+		AdventureSlots_Stage(slot, NULL);
 	}
 }
 
@@ -50,7 +90,7 @@ bool AdventureSlots_Save(int slot)
 	{
 		return false;
 	}
-	AdventureSlots_SetRecord(slot, &record);
+	AdventureSlots_Stage(slot, &record);
 	return true;
 }
 

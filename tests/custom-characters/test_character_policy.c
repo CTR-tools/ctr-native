@@ -105,9 +105,11 @@ enum NativeMemcardResult NativeMemcard_ReadSaveData(const char *name, u8 *dst, i
 	memcpy(dst, s_card + offset, size);
 	return NATIVE_MEMCARD_OK;
 }
+static bool s_cardWriteFails;
 enum NativeMemcardResult NativeMemcard_WriteSaveData(const char *name, const void *icon, int iconSize, const u8 *src, int size)
 {
 	(void)name;
+	if (s_cardWriteFails) { return NATIVE_MEMCARD_IO_ERROR; }
 	if (iconSize + size > (int)sizeof(s_card)) { CtrTest_Bail("card fixture is too small"); }
 	memcpy(s_card, icon, iconSize);
 	memcpy(s_card + iconSize, src, size);
@@ -137,12 +139,14 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Save(int slot
 {
 	(void)slot;
 	(void)rules;
-	(void)digest;
-	return NATIVE_ADVENTURE_RULES_IO_ERROR;
+	*digest = 123;
+	return NATIVE_ADVENTURE_RULES_OK;
 }
-void NativeAdventureRulesStorage_Delete(int slot)
+static int s_abortedWrites;
+void NativeAdventureRulesStorage_Finish(int slot, const uint32_t *previous, const uint32_t *next, bool committed)
 {
-	(void)slot;
+	(void)next;
+	if (!committed && slot == 2 && previous && *previous == 0xCAFEF00Du) { s_abortedWrites++; }
 }
 #include <platform/native_memcard_adapter.c>
 
@@ -571,6 +575,26 @@ static void TestRecordCardStorage(void)
 		                   AdventureSlots_Record(2, &loaded) && loaded.rulesDigest == 0xCAFEF00Du && loaded.granted[3][1] && loaded.doorOpened[2],
 		               "a custom slot comes back from the card with its rules fingerprint and progress");
 		CTR_TEST_CHECK(!AdventureSlots_Record(0, &loaded) && !AdventureSlots_Record(3, &loaded), "the other slots stay retail");
+
+		CTR_TEST_SECTION("Failed custom overwrite, retail overwrite and deletion");
+		static const struct AdventureRules replacement;
+		s_cardWriteFails = true;
+		for (int attempt = 0; attempt < 3; attempt++)
+		{
+			if (attempt == 0) { AdventureSession_BeginCustom(&replacement); }
+			else { AdventureSession_EndCustom(); }
+			if (attempt == 2) { AdventureSlots_Clear(2); }
+			else { CTR_TEST_CHECK(AdventureSlots_Save(2), "the rules write succeeds before the card fails"); }
+			profile[0] = 42;
+			CTR_TEST_CHECK_EQ(MEMCARD_Save(0, "SLOTS", NULL, profile, MEMCARD_FILE_DATA_SIZE, 0), MC_RETURN_TIMEOUT, "the main write fails");
+			CTR_TEST_CHECK(profile[0] == 0 && AdventureSlots_Record(2, &loaded) && loaded.rulesDigest == record.rulesDigest && loaded.granted[3][1],
+			               "the listed profile and its custom record roll back together");
+			AdventureSlots_ResetCard();
+			CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", profile, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
+			               AdventureSlots_Record(2, &loaded) && loaded.rulesDigest == record.rulesDigest, "the original record reloads from the card");
+		}
+		s_cardWriteFails = false;
+		CTR_TEST_CHECK_EQ(s_abortedWrites, 3, "all three failures preserve the old rules");
 
 		s_card[0x100 + MEMCARD_FILE_DATA_SIZE + sizeof(struct NativeMemcardCharacterTrailer) + 9] ^= 1;
 		MEMCARD_Load(0, "SLOTS", profile, MEMCARD_FILE_DATA_SIZE, 0);

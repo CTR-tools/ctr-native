@@ -267,6 +267,40 @@ int AdventureSession_PadOfLevel(int level)
 	return entered ? s_custom.enteredPad : level;
 }
 
+static s8 *AdventureSession_RaceLossCounter(int level)
+{
+	const int pad = AdventureSession_PadOfLevel(level);
+	if (pad >= 0 && pad < ADV_REWARD_RELIC_TRACK_COUNT)
+	{
+		return &GAME_ADV_PROGRESS.timesLostRacePerLev[pad];
+	}
+	const int cup = AdventureRules_CupOfLevel(pad);
+	if (cup >= 0)
+	{
+		return &GAME_ADV_PROGRESS.timesLostCupRace[cup];
+	}
+	if (s_custom.active && AdventureSession_PortalOfPad(pad) && s_pads[pad].portal == ADV_RULES_ARENA_PORTAL)
+	{
+		return &s_custom.progress.arenaLosses[s_pads[pad].hub];
+	}
+	return NULL;
+}
+
+int AdventureSession_RaceLosses(int level)
+{
+	const s8 *counter = AdventureSession_RaceLossCounter(level);
+	return counter ? *counter : 0;
+}
+
+void AdventureSession_RecordRace(int level, bool won)
+{
+	s8 *counter = AdventureSession_RaceLossCounter(level);
+	if (counter && (won || *counter < ADV_SAVE_MAX_LOSSES))
+	{
+		*counter = won ? 0 : *counter + 1;
+	}
+}
+
 static struct AdventureUnlockProgress AdventureSession_DescribeClause(const struct AdventureClause *clause)
 {
 	return (struct AdventureUnlockProgress){

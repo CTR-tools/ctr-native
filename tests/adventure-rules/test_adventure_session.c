@@ -30,14 +30,18 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Save(int slot
 	{
 		return NATIVE_ADVENTURE_RULES_IO_ERROR;
 	}
-	s_files[slot] = true;
+	(void)slot;
 	*digest = 77;
 	return NATIVE_ADVENTURE_RULES_OK;
 }
 
-void NativeAdventureRulesStorage_Delete(int slot)
+void NativeAdventureRulesStorage_Finish(int slot, const uint32_t *previous, const uint32_t *next, bool committed)
 {
-	s_files[slot] = false;
+	(void)previous;
+	if (committed)
+	{
+		s_files[slot] = next != NULL;
+	}
 }
 
 enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Load(int slot, uint32_t digest, struct AdventureRules *rules)
@@ -422,6 +426,38 @@ int main(void)
 	CTR_TEST_CHECK(AdventureSession_Won(trophy), "a resumed adventure has what it had collected");
 	AdventureSession_EndCustom();
 
+	CTR_TEST_SECTION("Races on arena pads");
+	struct AdventureRules arenas;
+	AdventureRules_InitRetail(&arenas, &retail.source);
+	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
+	{
+		AdventureRules_SetDestination(&arenas, hub, ADV_RULES_ARENA_PORTAL, ROO_TUBES, 0);
+	}
+	AdventureSession_BeginCustom(&arenas);
+	const struct AdvProgress beforeRaces = GAME_ADV_PROGRESS;
+	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
+	{
+		int level = AdventureSession_EnterPad(retail.source.arenaLevels[hub]);
+		CTR_TEST_CHECK(level == ROO_TUBES && AdventureSession_RaceLosses(level) == 0, "each arena starts with its own counter on the same track");
+		for (int loss = 0; loss < 11; loss++)
+		{
+			AdventureSession_RecordRace(level, false);
+		}
+		CTR_TEST_CHECK_EQ(AdventureSession_RaceLosses(level), 10, "the arena loss count saturates at ten");
+		CTR_TEST_CHECK(memcmp(&beforeRaces, &GAME_ADV_PROGRESS, sizeof(beforeRaces)) == 0, "an arena loss leaves retail race, cup and boss counters alone");
+	}
+	AdventureSession_ExportCustom(&saved);
+	AdventureSession_ResumeCustom(&arenas, &saved);
+	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
+	{
+		int level = AdventureSession_EnterPad(retail.source.arenaLevels[hub]);
+		CTR_TEST_CHECK_EQ(AdventureSession_RaceLosses(level), 10, "each arena's losses survive resuming the adventure");
+		AdventureSession_RecordRace(level, true);
+		CTR_TEST_CHECK_EQ(AdventureSession_RaceLosses(level), 0, "winning resets just the entered arena's losses");
+	}
+	CTR_TEST_CHECK(memcmp(&beforeRaces, &GAME_ADV_PROGRESS, sizeof(beforeRaces)) == 0, "winning leaves retail counters alone");
+	AdventureSession_EndCustom();
+
 	CTR_TEST_SECTION("Entered pad");
 	CTR_TEST_CHECK(AdventureSession_EnterPad(TIGER_TEMPLE) == TIGER_TEMPLE && AdventureSession_PadOfLevel(ROO_TUBES) == ROO_TUBES,
 	               "a retail pad is its track");
@@ -584,15 +620,19 @@ int main(void)
 	CTR_TEST_CHECK(AdventureSession_ValleyBossAwaits(), "the retail adventure always moves there");
 
 	CTR_TEST_SECTION("Profile slots");
+	sdata->ptrToMemcardBuffer1 = sdata->memcardBytes;
 	AdventureSlots_ResetCard();
 	struct AdventureSaveRecord slotRecord;
 	AdventureSlots_Save(1);
+	AdventureSlots_FinishWrite(true);
 	CTR_TEST_CHECK(!AdventureSlots_Record(1, &slotRecord), "saving a retail adventure stores no custom record");
 	AdventureSession_BeginCustom(&custom);
 	AdventureSlots_Save(2);
+	AdventureSlots_FinishWrite(true);
 	CTR_TEST_CHECK(AdventureSlots_Record(2, &slotRecord) && slotRecord.rulesDigest == 77, "saving a custom adventure stores its record");
 	AdventureSession_GrantPad(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE, 0);
 	AdventureSlots_Save(2);
+	AdventureSlots_FinishWrite(true);
 	struct AdventureSummary listed;
 	AdventureSlots_Summary(2, GAME_ADV_PROGRESS.rewards, &listed);
 	CTR_TEST_CHECK(listed.trophies == 1 && listed.percent == ActivePercent(), "a custom slot lists its own figures");
@@ -603,13 +643,17 @@ int main(void)
 	CTR_TEST_CHECK(!AdventureSlots_Save(3) && !AdventureSlots_Record(3, &slotRecord), "a file that cannot be written leaves the slot as it was");
 	s_writeFails = false;
 	AdventureSlots_Clear(2);
+	AdventureSlots_FinishWrite(true);
 	CTR_TEST_CHECK(!AdventureSlots_Record(2, &slotRecord) && !s_files[2], "clearing a slot returns it to retail and deletes its file");
 	AdventureSlots_Save(2);
+	AdventureSlots_FinishWrite(true);
 	AdventureSession_EndCustom();
 	AdventureSlots_Save(2);
+	AdventureSlots_FinishWrite(true);
 	CTR_TEST_CHECK(!s_files[2], "saving a retail adventure over it deletes the file too");
 	AdventureSession_BeginCustom(&custom);
 	AdventureSlots_Save(2);
+	AdventureSlots_FinishWrite(true);
 	s_storedRules = custom;
 	s_storageResult = NATIVE_ADVENTURE_RULES_NOT_FOUND;
 	CTR_TEST_CHECK_EQ(AdventureSlots_Load(2), ADV_SLOT_RULES_MISSING, "a custom slot without its rules file does not load");

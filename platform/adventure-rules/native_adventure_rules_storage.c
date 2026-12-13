@@ -11,15 +11,22 @@
 
 enum
 {
-	NATIVE_ADVENTURE_RULES_NAME_SIZE = 40,
+	NATIVE_ADVENTURE_RULES_NAME_SIZE = 48,
 	NATIVE_ADVENTURE_RULES_PATH_SIZE = 1024,
 };
 
 // The CTR save prefix makes card copies, as replays use, take these files along.
-static bool NativeAdventureRulesStorage_Path(char *path, int size, int slot, int createDirectory)
+static bool NativeAdventureRulesStorage_Path(char *path, int size, int slot, const uint32_t *digest, int createDirectory)
 {
 	char name[NATIVE_ADVENTURE_RULES_NAME_SIZE];
-	snprintf(name, sizeof(name), "BASCUS-94426-ADVENTURE%d.toml", slot + 1);
+	if (digest)
+	{
+		snprintf(name, sizeof(name), "BASCUS-94426-ADVENTURE%d.%08x", slot + 1, (unsigned)*digest);
+	}
+	else
+	{
+		snprintf(name, sizeof(name), "BASCUS-94426-ADVENTURE%d.toml", slot + 1);
+	}
 	return NativeMemcard_BuildPathFromDeviceName(path, size, name, createDirectory) != 0;
 }
 
@@ -77,11 +84,8 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Save(int slot
 		return result;
 	}
 	char path[NATIVE_ADVENTURE_RULES_PATH_SIZE];
-	if (NativeAdventureRulesStorage_Path(path, sizeof(path), slot, 1) && NativeIni_Save(path, NativeAdventureRulesStorage_Write, &contents))
-	{
-		*digest = NativeAdventureRulesToml_Digest(contents.text, contents.length);
-	}
-	else
+	*digest = NativeAdventureRulesToml_Digest(contents.text, contents.length);
+	if (!NativeAdventureRulesStorage_Path(path, sizeof(path), slot, digest, 1) || !NativeIni_Save(path, NativeAdventureRulesStorage_Write, &contents))
 	{
 		result = NATIVE_ADVENTURE_RULES_IO_ERROR;
 	}
@@ -145,10 +149,11 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Import(const 
 }
 
 // Reads up to one byte past the size limit, which is enough to refuse a larger file.
-static enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Read(int slot, struct NativeAdventureRulesText *contents)
+static enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Read(int slot, uint32_t digest, bool staged,
+                                                                             struct NativeAdventureRulesText *contents)
 {
 	char path[NATIVE_ADVENTURE_RULES_PATH_SIZE];
-	if (!NativeAdventureRulesStorage_Path(path, sizeof(path), slot, 0))
+	if (!NativeAdventureRulesStorage_Path(path, sizeof(path), slot, staged ? &digest : NULL, 0))
 	{
 		return NATIVE_ADVENTURE_RULES_IO_ERROR;
 	}
@@ -160,7 +165,12 @@ static enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Read(i
 	contents->length = fread(contents->text, 1, NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE + 1, file);
 	bool failed = ferror(file) != 0;
 	failed = fclose(file) != 0 || failed;
-	return failed ? NATIVE_ADVENTURE_RULES_IO_ERROR : NATIVE_ADVENTURE_RULES_OK;
+	if (failed)
+	{
+		return NATIVE_ADVENTURE_RULES_IO_ERROR;
+	}
+	contents->text[contents->length] = '\0';
+	return NativeAdventureRulesToml_Digest(contents->text, contents->length) == digest ? NATIVE_ADVENTURE_RULES_OK : NATIVE_ADVENTURE_RULES_CHANGED;
 }
 
 enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Load(int slot, uint32_t digest, struct AdventureRules *rules)
@@ -171,10 +181,11 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Load(int slot
 	{
 		return NATIVE_ADVENTURE_RULES_IO_ERROR;
 	}
-	enum NativeAdventureRulesStorageResult result = NativeAdventureRulesStorage_Read(slot, &contents);
-	if (result == NATIVE_ADVENTURE_RULES_OK && NativeAdventureRulesToml_Digest(contents.text, contents.length) != digest)
+	// The card may have committed just before an interruption or a failed final rename.
+	enum NativeAdventureRulesStorageResult result = NativeAdventureRulesStorage_Read(slot, digest, false, &contents);
+	if (result != NATIVE_ADVENTURE_RULES_OK && NativeAdventureRulesStorage_Read(slot, digest, true, &contents) == NATIVE_ADVENTURE_RULES_OK)
 	{
-		result = NATIVE_ADVENTURE_RULES_CHANGED;
+		result = NATIVE_ADVENTURE_RULES_OK;
 	}
 	struct NativeAdventureRulesError error;
 	char name[NATIVE_ADVENTURE_RULES_NAME_SIZE];
@@ -187,11 +198,35 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Load(int slot
 	return result;
 }
 
-void NativeAdventureRulesStorage_Delete(int slot)
+static void NativeAdventureRulesStorage_Delete(int slot, const uint32_t *digest)
 {
 	char path[NATIVE_ADVENTURE_RULES_PATH_SIZE];
-	if (NativeAdventureRulesStorage_Path(path, sizeof(path), slot, 0) && remove(path) != 0 && errno != ENOENT)
+	if (NativeAdventureRulesStorage_Path(path, sizeof(path), slot, digest, 0) && remove(path) != 0 && errno != ENOENT)
 	{
 		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Cannot delete the adventure rules of slot %d", slot + 1);
+	}
+}
+
+void NativeAdventureRulesStorage_Finish(int slot, const uint32_t *previous, const uint32_t *next, bool committed)
+{
+	const uint32_t *obsolete = committed ? previous : next;
+	if (obsolete && (!previous || !next || *previous != *next))
+	{
+		NativeAdventureRulesStorage_Delete(slot, obsolete);
+	}
+	if (!committed)
+	{
+		return;
+	}
+	if (!next)
+	{
+		NativeAdventureRulesStorage_Delete(slot, NULL);
+		return;
+	}
+	char staged[NATIVE_ADVENTURE_RULES_PATH_SIZE], target[NATIVE_ADVENTURE_RULES_PATH_SIZE];
+	if (!NativeAdventureRulesStorage_Path(staged, sizeof(staged), slot, next, 0) ||
+	    !NativeAdventureRulesStorage_Path(target, sizeof(target), slot, NULL, 0) || !SDL_RenamePath(staged, target))
+	{
+		SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Adventure slot %d kept its rules under digest %08x", slot + 1, (unsigned)*next);
 	}
 }

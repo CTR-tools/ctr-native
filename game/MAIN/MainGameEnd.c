@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <extended_lap_times.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include <game/custom-characters/character_records.h>
@@ -224,34 +225,16 @@ static void MainGameEnd_UpdateAdventureLosses(struct GameTracker *gGT)
 
 	// The loss counter follows the same win rule as the round itself, so a co-op
 	// pair that takes first and second together clears it just like a solo win.
-	if (MainGameEnd_AdventureRaceWon(gGT))
+	const bool won = MainGameEnd_AdventureRaceWon(gGT);
+	if (!IS_BOSS_RACE(gGT->gameMode1))
 	{
-		if (IS_BOSS_RACE(gGT->gameMode1))
-		{
-			sdata->advProgress.timesLostBossRace[gGT->bossID] = 0;
-		}
-		else
-		{
-			*GAMEPROG_AdventureRaceLosses(gGT->levelID) = 0;
-		}
-
+		AdventureSession_RecordRace(gGT->levelID, won);
 		return;
 	}
-
-	s8 *lossCounter;
-
-	if (IS_BOSS_RACE(gGT->gameMode1))
+	s8 *lossCounter = &sdata->advProgress.timesLostBossRace[gGT->bossID];
+	if (won || *lossCounter < 10)
 	{
-		lossCounter = &sdata->advProgress.timesLostBossRace[gGT->bossID];
-	}
-	else
-	{
-		lossCounter = GAMEPROG_AdventureRaceLosses(gGT->levelID);
-	}
-
-	if (*lossCounter < 10)
-	{
-		(*lossCounter)++;
+		*lossCounter = won ? 0 : *lossCounter + 1;
 	}
 }
 
