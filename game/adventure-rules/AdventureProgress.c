@@ -1,7 +1,5 @@
 #include "AdventureProgress.h"
 
-#include <string.h>
-
 static void AdventureRewardTotals_Add(struct AdventureRewardTotals *totals, const struct AdventureEvent *event, int reward)
 {
 	switch (reward)
@@ -17,66 +15,26 @@ static void AdventureRewardTotals_Add(struct AdventureRewardTotals *totals, cons
 	case ADV_REWARD_KIND_RELIC_GOLD: totals->goldRelics++; break;
 	case ADV_REWARD_KIND_RELIC_PLATINUM: totals->platinumRelics++; break;
 	case ADV_REWARD_KIND_KEY: totals->keys++; break;
-	case ADV_REWARD_KIND_GEM_RED:
-	case ADV_REWARD_KIND_GEM_GREEN:
-	case ADV_REWARD_KIND_GEM_BLUE:
-	case ADV_REWARD_KIND_GEM_YELLOW:
-	case ADV_REWARD_KIND_GEM_PURPLE: totals->gems++; break;
 	case ADV_REWARD_KIND_FINALE: totals->finales++; break;
-	case ADV_REWARD_KIND_TOKEN_RED:
-		totals->tokensTotal++;
-		totals->redTokens++;
-		break;
-	case ADV_REWARD_KIND_TOKEN_GREEN:
-		totals->tokensTotal++;
-		totals->greenTokens++;
-		break;
-	case ADV_REWARD_KIND_TOKEN_BLUE:
-		totals->tokensTotal++;
-		totals->blueTokens++;
-		break;
-	case ADV_REWARD_KIND_TOKEN_YELLOW:
-		totals->tokensTotal++;
-		totals->yellowTokens++;
-		break;
-	case ADV_REWARD_KIND_TOKEN_PURPLE:
-		totals->tokensTotal++;
-		totals->purpleTokens++;
-		break;
-	default: break;
+	default:
+	{
+		const int color = AdventureRules_TokenColor(reward);
+		if (color >= 0)
+		{
+			totals->tokensTotal++;
+			totals->tokensByColor[color]++;
+		}
+		else if (AdventureRules_GemColor(reward) >= 0)
+		{
+			totals->gems++;
+		}
+	}
 	}
 }
 
 int AdventureRewardTotals_TokensOfColor(const struct AdventureRewardTotals *totals, int color)
 {
-	switch (AdventureRules_TokenKind(color))
-	{
-	case ADV_REWARD_KIND_TOKEN_RED: return totals->redTokens;
-	case ADV_REWARD_KIND_TOKEN_GREEN: return totals->greenTokens;
-	case ADV_REWARD_KIND_TOKEN_BLUE: return totals->blueTokens;
-	case ADV_REWARD_KIND_TOKEN_YELLOW: return totals->yellowTokens;
-	case ADV_REWARD_KIND_TOKEN_PURPLE: return totals->purpleTokens;
-	default: return 0;
-	}
-}
-
-void AdventureTotals_CountGranted(const struct AdventureRules *rules,
-                                 bool (*isGranted)(const struct AdventureEvent *event, int position, void *user), void *user,
-                                 struct AdventureRewardTotals *totals)
-{
-	memset(totals, 0, sizeof(*totals));
-	for (int i = 0; i < rules->eventCount; i++)
-	{
-		const struct AdventureEvent *event = &rules->events[i];
-		for (int position = 0; position < event->positionCount; position++)
-		{
-			if (!isGranted(event, position, user))
-			{
-				continue;
-			}
-			AdventureRewardTotals_Add(totals, event, event->positions[position]);
-		}
-	}
+	return color >= 0 && color < ADV_RULES_TOKEN_COLOR_COUNT ? totals->tokensByColor[color] : 0;
 }
 
 int AdventureProgress_Percent(int completed, int total)
@@ -140,16 +98,6 @@ void AdventureProgress_GrantAll(struct AdventureProgress *progress, const struct
 	{
 		AdventureProgress_GrantThrough(progress, rules, event, ADV_RULES_MAX_POSITIONS - 1, NULL);
 	}
-}
-
-int AdventureProgress_CompletedCount(const struct AdventureProgress *progress)
-{
-	return progress->completed;
-}
-
-const struct AdventureRewardTotals *AdventureProgress_Totals(const struct AdventureProgress *progress)
-{
-	return &progress->totals;
 }
 
 int AdventureProgress_PortalUnlockEvent(const struct AdventureProgress *progress, const struct AdventurePortal *portal)

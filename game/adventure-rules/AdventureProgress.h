@@ -15,11 +15,7 @@ struct AdventureRewardTotals
 	int gems;
 	int finales;
 	int tokensTotal;
-	int redTokens;
-	int greenTokens;
-	int blueTokens;
-	int yellowTokens;
-	int purpleTokens;
+	int tokensByColor[ADV_RULES_TOKEN_COLOR_COUNT];
 	int trophiesByHub[LOAD_ADV_HUB_COUNT];
 };
 
@@ -58,11 +54,6 @@ struct AdventureProgress
 	s8 arenaLosses[LOAD_ADV_HUB_COUNT];
 };
 
-// Counts every reward position of every event once, as granted by `isGranted`.
-void AdventureTotals_CountGranted(const struct AdventureRules *rules,
-                                 bool (*isGranted)(const struct AdventureEvent *event, int position, void *user), void *user,
-                                 struct AdventureRewardTotals *totals);
-
 // floor(101 * completed / total); a zero total yields 0 rather than dividing.
 int AdventureProgress_Percent(int completed, int total);
 
@@ -78,11 +69,6 @@ int AdventureProgress_GrantThrough(struct AdventureProgress *progress, const str
 
 // Grants everything the adventure gives, reachable or not.
 void AdventureProgress_GrantAll(struct AdventureProgress *progress, const struct AdventureRules *rules);
-
-// Collected positions, the numerator of AdventureProgress_Percent.
-int AdventureProgress_CompletedCount(const struct AdventureProgress *progress);
-
-const struct AdventureRewardTotals *AdventureProgress_Totals(const struct AdventureProgress *progress);
 
 bool AdventureProgress_IsDoorOpen(const struct AdventureProgress *progress, int door);
 void AdventureProgress_OpenDoor(struct AdventureProgress *progress, int door);

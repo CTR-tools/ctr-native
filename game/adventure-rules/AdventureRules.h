@@ -253,9 +253,6 @@ int AdventureRules_GemKind(int color);
 
 void AdventureRules_RecountPositions(struct AdventureRules *rules);
 
-// Reward conditions of all events, including relic grades that grant nothing.
-int AdventureRules_PositionTotal(const struct AdventureRules *rules);
-
 // Takes an event out for good, with every clause that asked for it. Later events move down
 // one index, so this edits rules before any progress is kept under them.
 void AdventureRules_RemoveEvent(struct AdventureRules *rules, int event);

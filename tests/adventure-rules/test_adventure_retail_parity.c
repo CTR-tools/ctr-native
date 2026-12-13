@@ -7,6 +7,12 @@
 #include <game/adventure-rules/AdventureValidation.c>
 #include <game/adventure-rules/AdventureRetailBits.c>
 
+// Retail checks only the activation once the player stands at the pad.
+static bool ActivationMet(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event)
+{
+	return event >= 0 && event < rules->eventCount && AdventureValidation_RequirementSatisfied(rules, progress, AdventureRules_Access(rules, event));
+}
+
 // The conditions AH_Garage used before it asked the rules, kept here as the oracle.
 static bool LegacyBossGarageOpen(const u32 *rewards, const int16_t *hubTracks, int hub)
 {
@@ -147,12 +153,11 @@ int main(void)
 		for (int hub = ADV_HUB_GEM_STONE_VALLEY; hub <= ADV_HUB_CITADEL_CITY; hub++)
 		{
 			bool legacy = LegacyBossGarageOpen(rewards, retail.hubTracks, hub);
-			bool modern = AdventureValidation_RequirementMet(&rules, &progress,
-			                                                 AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL));
+			int boss = AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL);
+			bool modern = ActivationMet(&rules, &progress, boss);
 			mismatches += legacy != modern;
 			openCases += legacy;
 			// The map also shows whether the boss was beaten: the hub's key bit, or Oxide's first win.
-			int boss = AdventureRules_FindEvent(&rules, ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL);
 			bool legacyBeaten = CHECK_ADV_BIT(rewards, hub == ADV_HUB_GEM_STONE_VALLEY ? ADV_REWARD_BEAT_OXIDE_FIRST_BOSS
 			                                                                            : ADV_REWARD_BOSS_KEY_HUB_ID_BASE + hub);
 			mismatches += legacyBeaten != AdventureProgress_IsGranted(&progress, boss, 0);
@@ -193,8 +198,8 @@ int main(void)
 			if (legacyTrophy)
 			{
 				selectionCases++;
-				padMismatches += legacyKeysOk != AdventureValidation_RequirementMet(&rules, &progress, ctr);
-				padMismatches += legacyKeysOk != AdventureValidation_RequirementMet(&rules, &progress, relic);
+				padMismatches += legacyKeysOk != ActivationMet(&rules, &progress, ctr);
+				padMismatches += legacyKeysOk != ActivationMet(&rules, &progress, relic);
 			}
 		}
 	}
@@ -336,14 +341,14 @@ int main(void)
 	UNLOCK_ADV_BIT(rewards, ADV_REWARD_FIRST_GEM + 4);
 	struct AdventureProgress progress;
 	AdventureRetailBits_ReadProgress(rewards, &rules, &progress);
-	const struct AdventureRewardTotals *totals = AdventureProgress_Totals(&progress);
+	const struct AdventureRewardTotals *totals = &progress.totals;
 	CTR_TEST_CHECK_EQ(totals->trophies, 1, "a trophy bit is one trophy");
 	CTR_TEST_CHECK_EQ(totals->sapphireRelics, 1, "gold and sapphire bits of one track are one relic");
 	CTR_TEST_CHECK_EQ(totals->tokensTotal, 2, "a CTR token and a purple token are counted");
 	CTR_TEST_CHECK_EQ(AdventureRewardTotals_TokensOfColor(totals, retail.colors[ROO_TUBES]), 1, "the CTR token takes the track's color");
-	CTR_TEST_CHECK_EQ(totals->purpleTokens, 1, "the arena token is purple");
+	CTR_TEST_CHECK_EQ(AdventureRewardTotals_TokensOfColor(totals, ADV_RULES_TOKEN_COLOR_COUNT - 1), 1, "the arena token is purple");
 	CTR_TEST_CHECK_EQ(totals->keys, 1, "a key bit is one key");
 	CTR_TEST_CHECK_EQ(totals->gems, 1, "a gem bit is one gem");
-	CTR_TEST_CHECK_EQ(AdventureProgress_CompletedCount(&progress), 7, "every set bit is one completed position");
+	CTR_TEST_CHECK_EQ(progress.completed, 7, "every set bit is one completed position");
 	return CtrTest_Summary();
 }

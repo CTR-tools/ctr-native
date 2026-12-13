@@ -133,11 +133,11 @@ void AdventureSession_ResumeCustom(const struct AdventureRules *rules, const str
 
 static void AdventureSession_CustomSummary(struct AdventureSummary *summary)
 {
-	const struct AdventureRewardTotals *totals = AdventureProgress_Totals(&s_custom.progress);
+	const struct AdventureRewardTotals *totals = &s_custom.progress.totals;
 	summary->trophies = totals->trophies;
 	summary->keys = totals->keys;
 	summary->relics = totals->sapphireRelics;
-	summary->percent = AdventureProgress_Percent(AdventureProgress_CompletedCount(&s_custom.progress), AdventureRules_PositionTotal(&s_custom.rules));
+	summary->percent = AdventureProgress_Percent(s_custom.progress.completed, s_custom.rules.positionTotal);
 }
 
 void AdventureSession_ExportCustom(struct AdventureSaveRecord *record)

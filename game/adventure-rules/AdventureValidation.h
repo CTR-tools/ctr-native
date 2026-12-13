@@ -71,9 +71,6 @@ int AdventureValidation_ClauseHave(const struct AdventureProgress *progress, con
 bool AdventureValidation_RequirementSatisfied(const struct AdventureRules *rules, const struct AdventureProgress *progress,
                                               const struct AdventureRequirement *requirement);
 
-// Check only the portal activation, for retail callers already at the pad.
-bool AdventureValidation_RequirementMet(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event);
-
 // What the portal itself asks a player standing at it. NULL for a missing prerequisite win.
 const struct AdventureRequirement *AdventureValidation_EventGate(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event);
 

@@ -411,7 +411,7 @@ int main(void)
 	AdventureSession_OpenDoor(ADV_DOOR_BEACH_TO_GLACIER_PARK);
 	CTR_TEST_CHECK(AdventureSession_DoorOpen(ADV_DOOR_BEACH_TO_GLACIER_PARK) && !AdventureSession_DoorOpen(ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY),
 	               "a custom door opens on its own");
-	CTR_TEST_CHECK_EQ(ActivePercent(), AdventureProgress_Percent(1, AdventureRules_PositionTotal(&custom)),
+	CTR_TEST_CHECK_EQ(ActivePercent(), AdventureProgress_Percent(1, custom.positionTotal),
 	                  "the custom percent counts the active positions");
 
 	struct AdventureSaveRecord saved;

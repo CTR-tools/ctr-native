@@ -367,11 +367,6 @@ void AdventureRules_RemoveEvent(struct AdventureRules *rules, int event)
 	AdventureRules_RecountPositions(rules);
 }
 
-int AdventureRules_PositionTotal(const struct AdventureRules *rules)
-{
-	return rules->positionTotal;
-}
-
 int AdventureRules_FindEvent(const struct AdventureRules *rules, int kind, int hub, int portal)
 {
 	if (kind < 0 || kind >= ADV_EVENT_KIND_COUNT || hub < 0 || hub >= LOAD_ADV_HUB_COUNT || portal < 0 ||
@@ -546,46 +541,28 @@ bool AdventureRules_PortalExists(int kind, int hub, int portal)
 	}
 }
 
-static const uint8_t s_tokenKinds[ADV_RULES_TOKEN_COLOR_COUNT] = {ADV_REWARD_KIND_TOKEN_RED, ADV_REWARD_KIND_TOKEN_GREEN, ADV_REWARD_KIND_TOKEN_BLUE,
-                                                                   ADV_REWARD_KIND_TOKEN_YELLOW, ADV_REWARD_KIND_TOKEN_PURPLE};
-static const uint8_t s_gemKinds[ADV_RULES_TOKEN_COLOR_COUNT] = {ADV_REWARD_KIND_GEM_RED, ADV_REWARD_KIND_GEM_GREEN, ADV_REWARD_KIND_GEM_BLUE,
-                                                                 ADV_REWARD_KIND_GEM_YELLOW, ADV_REWARD_KIND_GEM_PURPLE};
-
-static int AdventureRules_ColorOf(const uint8_t *kinds, int rewardKind)
-{
-	for (int color = 0; color < ADV_RULES_TOKEN_COLOR_COUNT; color++)
-	{
-		if (kinds[color] == rewardKind)
-		{
-			return color;
-		}
-	}
-	return -1;
-}
-
-static int AdventureRules_KindOf(const uint8_t *kinds, int color)
-{
-	return color >= 0 && color < ADV_RULES_TOKEN_COLOR_COUNT ? kinds[color] : ADV_REWARD_KIND_NONE;
-}
+// Both reward ranges follow the retail color order, from red to purple.
+CTR_STATIC_ASSERT(ADV_REWARD_KIND_TOKEN_PURPLE - ADV_REWARD_KIND_TOKEN_RED + 1 == ADV_RULES_TOKEN_COLOR_COUNT);
+CTR_STATIC_ASSERT(ADV_REWARD_KIND_GEM_PURPLE - ADV_REWARD_KIND_GEM_RED + 1 == ADV_REWARD_GEM_COUNT);
 
 int AdventureRules_TokenColor(int rewardKind)
 {
-	return AdventureRules_ColorOf(s_tokenKinds, rewardKind);
+	return rewardKind >= ADV_REWARD_KIND_TOKEN_RED && rewardKind <= ADV_REWARD_KIND_TOKEN_PURPLE ? rewardKind - ADV_REWARD_KIND_TOKEN_RED : -1;
 }
 
 int AdventureRules_TokenKind(int color)
 {
-	return AdventureRules_KindOf(s_tokenKinds, color);
+	return color >= 0 && color < ADV_RULES_TOKEN_COLOR_COUNT ? ADV_REWARD_KIND_TOKEN_RED + color : ADV_REWARD_KIND_NONE;
 }
 
 int AdventureRules_GemColor(int rewardKind)
 {
-	return AdventureRules_ColorOf(s_gemKinds, rewardKind);
+	return rewardKind >= ADV_REWARD_KIND_GEM_RED && rewardKind <= ADV_REWARD_KIND_GEM_PURPLE ? rewardKind - ADV_REWARD_KIND_GEM_RED : -1;
 }
 
 int AdventureRules_GemKind(int color)
 {
-	return AdventureRules_KindOf(s_gemKinds, color);
+	return color >= 0 && color < ADV_REWARD_GEM_COUNT ? ADV_REWARD_KIND_GEM_RED + color : ADV_REWARD_KIND_NONE;
 }
 
 int AdventureRules_AddEvent(struct AdventureRules *rules, const struct AdventureEvent *event)

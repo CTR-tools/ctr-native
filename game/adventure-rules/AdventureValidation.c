@@ -213,12 +213,6 @@ void AdventureValidation_Run(const struct AdventureRules *rules, const struct Ad
 	result->everythingReachable = result->unreachableCount == 0;
 }
 
-bool AdventureValidation_RequirementMet(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event)
-{
-	return event >= 0 && event < rules->eventCount &&
-	       AdventureRequirement_FirstUnmet(rules, progress, AdventureRules_Access(rules, event)) == -1;
-}
-
 bool AdventureValidation_EventOpen(const struct AdventureRules *rules, const struct AdventureProgress *progress, int event)
 {
 	const struct AdventureRequirement *gate = AdventureValidation_EventGate(rules, progress, event);

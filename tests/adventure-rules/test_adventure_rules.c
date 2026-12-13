@@ -6,28 +6,6 @@
 #include <game/adventure-rules/AdventureProgress.c>
 #include <game/adventure-rules/AdventureValidation.c>
 
-static bool GrantAll(const struct AdventureEvent *event, int position, void *user)
-{
-	(void)event;
-	(void)position;
-	(void)user;
-	return true;
-}
-
-static bool GrantNone(const struct AdventureEvent *event, int position, void *user)
-{
-	(void)event;
-	(void)position;
-	(void)user;
-	return false;
-}
-
-static bool GrantFirstRelicOnly(const struct AdventureEvent *event, int position, void *user)
-{
-	(void)user;
-	return event->kind == ADV_EVENT_RELIC_RACE && position == ADV_RELIC_SAPPHIRE;
-}
-
 static void ClearRequirements(struct AdventureRules *rules)
 {
 	for (int event = 0; event < rules->eventCount; event++)
@@ -42,26 +20,46 @@ int main(void)
 	RetailFixture_Init(&retail);
 	struct AdventureRetailSource source = retail.source;
 	struct AdventureRules rules;
-	struct AdventureRewardTotals totals;
+	struct AdventureProgress baseline = {0};
 
 	CTR_TEST_SECTION("Retail baseline");
 	AdventureRules_InitRetail(&rules, &source);
-	AdventureTotals_CountGranted(&rules, GrantAll, NULL, &totals);
+	AdventureProgress_GrantAll(&baseline, &rules);
+	const struct AdventureRewardTotals totals = baseline.totals;
 	CTR_TEST_CHECK_EQ(totals.trophies, 16, "retail has sixteen trophies");
 	CTR_TEST_CHECK_EQ(totals.sapphireRelics, 18, "retail counts one relic per track");
 	CTR_TEST_CHECK_EQ(totals.keys, 4, "retail has four boss keys");
 	CTR_TEST_CHECK_EQ(totals.gems, 5, "retail has five gem cups");
 	CTR_TEST_CHECK_EQ(totals.finales, 2, "retail has two Oxide wins");
 	CTR_TEST_CHECK_EQ(totals.tokensTotal, 20, "retail has sixteen CTR tokens and four purple tokens");
-	CTR_TEST_CHECK_EQ(totals.purpleTokens, 4, "purple tokens use the fifth color");
-	CTR_TEST_CHECK_EQ(totals.redTokens, 4, "each retail color has four CTR tokens");
+	const int tokens[] = {ADV_REWARD_KIND_TOKEN_RED, ADV_REWARD_KIND_TOKEN_GREEN, ADV_REWARD_KIND_TOKEN_BLUE, ADV_REWARD_KIND_TOKEN_YELLOW, ADV_REWARD_KIND_TOKEN_PURPLE};
+	const int gems[] = {ADV_REWARD_KIND_GEM_RED, ADV_REWARD_KIND_GEM_GREEN, ADV_REWARD_KIND_GEM_BLUE, ADV_REWARD_KIND_GEM_YELLOW, ADV_REWARD_KIND_GEM_PURPLE};
+	for (int color = 0; color < ADV_RULES_TOKEN_COLOR_COUNT; color++)
+	{
+		CTR_TEST_CHECK_EQ(AdventureRewardTotals_TokensOfColor(&totals, color), 4, "each retail color has four tokens");
+		CTR_TEST_CHECK(AdventureRules_TokenKind(color) == tokens[color] && AdventureRules_TokenColor(tokens[color]) == color, "tokens follow retail color order");
+		CTR_TEST_CHECK(AdventureRules_GemKind(color) == gems[color] && AdventureRules_GemColor(gems[color]) == color, "gems follow retail color order");
+	}
+	CTR_TEST_CHECK(AdventureRewardTotals_TokensOfColor(&totals, -1) == 0 && AdventureRewardTotals_TokensOfColor(&totals, ADV_RULES_TOKEN_COLOR_COUNT) == 0,
+	               "invalid colors have no tokens");
+	CTR_TEST_CHECK(AdventureRules_TokenKind(-1) == ADV_REWARD_KIND_NONE && AdventureRules_GemKind(ADV_REWARD_GEM_COUNT) == ADV_REWARD_KIND_NONE,
+	               "invalid colors yield no reward");
+	CTR_TEST_CHECK(AdventureRules_TokenColor(ADV_REWARD_KIND_RELIC_SAPPHIRE) == -1 && AdventureRules_GemColor(ADV_REWARD_KIND_KEY) == -1,
+	               "adjacent reward kinds have no color");
 
 	CTR_TEST_SECTION("Partial counting and removal");
-	AdventureTotals_CountGranted(&rules, GrantNone, NULL, &totals);
-	CTR_TEST_CHECK_EQ(totals.trophies + totals.sapphireRelics + totals.keys + totals.gems + totals.tokensTotal, 0, "nothing granted counts nothing");
-	AdventureTotals_CountGranted(&rules, GrantFirstRelicOnly, NULL, &totals);
-	CTR_TEST_CHECK_EQ(totals.sapphireRelics, 18, "the sapphire position counts once per relic race");
-	int before = AdventureRules_PositionTotal(&rules);
+	struct AdventureProgress partial = {0};
+	const struct AdventureRewardTotals *empty = &partial.totals;
+	CTR_TEST_CHECK_EQ(empty->trophies + empty->sapphireRelics + empty->keys + empty->gems + empty->tokensTotal, 0, "nothing granted counts nothing");
+	for (int i = 0; i < rules.eventCount; i++)
+	{
+		if (rules.events[i].kind == ADV_EVENT_RELIC_RACE)
+		{
+			AdventureProgress_Grant(&partial, &rules, i, ADV_RELIC_SAPPHIRE);
+		}
+	}
+	CTR_TEST_CHECK_EQ(partial.totals.sapphireRelics, 18, "the sapphire position counts once per relic race");
+	int before = rules.positionTotal;
 	for (int i = rules.eventCount - 1; i >= 0; i--)
 	{
 		if (rules.events[i].kind == ADV_EVENT_RELIC_RACE && rules.portals[rules.events[i].hub][rules.events[i].portal].level == 3)
@@ -69,7 +67,7 @@ int main(void)
 			AdventureRules_RemoveEvent(&rules, i);
 		}
 	}
-	CTR_TEST_CHECK_EQ(before - AdventureRules_PositionTotal(&rules), 3, "removing a relic race removes its three positions");
+	CTR_TEST_CHECK_EQ(before - rules.positionTotal, 3, "removing a relic race removes its three positions");
 
 	CTR_TEST_SECTION("Completion percent");
 	CTR_TEST_CHECK_EQ(AdventureProgress_Percent(0, 10), 0, "nothing completed is 0%");
@@ -92,16 +90,15 @@ int main(void)
 	CTR_TEST_CHECK_EQ(AdventureProgress_GrantThrough(&second, &rules, relicEvent, ADV_RELIC_SAPPHIRE, newly), 1, "sapphire grants one position");
 	CTR_TEST_CHECK_EQ(AdventureProgress_GrantThrough(&second, &rules, relicEvent, ADV_RELIC_PLATINUM, newly), 2, "platinum afterwards grants only the missing two");
 	CTR_TEST_CHECK(newly[0] == ADV_RELIC_GOLD && newly[1] == ADV_RELIC_PLATINUM, "the missing positions are reported in order");
-	CTR_TEST_CHECK_EQ(AdventureProgress_CompletedCount(&second), 3, "completed positions count each condition once");
+	CTR_TEST_CHECK_EQ(second.completed, 3, "completed positions count each condition once");
 	AdventureProgress_Grant(&second, &rules, ctrEvent, 0);
-	totals = *AdventureProgress_Totals(&second);
-	CTR_TEST_CHECK_EQ(totals.sapphireRelics, 1, "only the sapphire relic position counts as a relic");
-	CTR_TEST_CHECK(totals.goldRelics == 1 && totals.platinumRelics == 1, "the gold and platinum ones are counted apart");
+	CTR_TEST_CHECK_EQ(second.totals.sapphireRelics, 1, "only the sapphire relic position counts as a relic");
+	CTR_TEST_CHECK(second.totals.goldRelics == 1 && second.totals.platinumRelics == 1, "the gold and platinum ones are counted apart");
 	const struct AdventureClause goldClause = {.counter = ADV_COUNTER_GOLD_RELICS, .amount = 1};
 	const struct AdventureClause platinumClause = {.counter = ADV_COUNTER_PLATINUM_RELICS, .amount = 1};
 	CTR_TEST_CHECK(AdventureValidation_ClauseHave(&second, &goldClause) == 1 && AdventureValidation_ClauseHave(&second, &platinumClause) == 1,
 	               "and a requirement can ask for each grade");
-	CTR_TEST_CHECK_EQ(totals.tokensTotal, 1, "a granted token is counted");
+	CTR_TEST_CHECK_EQ(second.totals.tokensTotal, 1, "a granted token is counted");
 	AdventureRules_RemoveEvent(&rules, relicEvent);
 	CTR_TEST_CHECK_EQ(AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_THE_LOST_RUINS, 2), -1, "a removed event leaves its portal");
 
