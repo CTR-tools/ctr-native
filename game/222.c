@@ -12,6 +12,8 @@ enum ArcadeAdventureEndMenuConstants
 	AA_CTR_LETTER_SCALE_BIAS_LOW = 0x401,
 	AA_CTR_LETTER_GROW_STEP = 0x400,
 	AA_CTR_LETTER_FLYIN_FRAMES = 8,
+	AA_CTR_LETTER_AWARD_SHIFT_X = -0x10,
+	AA_AWARD_CENTER_X = 0x100,
 	AA_CTR_LETTER_FLYOUT_FRAMES = 10,
 	AA_TOKEN_GROW_LIMIT = 0x2001,
 	AA_TOKEN_GROW_STEP = 0x200,
@@ -282,7 +284,7 @@ void AA_EndEvent_DrawMenu(void)
 					if (AA_CTR_TEXT_FLYIN_START_FRAME < ctrAnimationFrame)
 					{
 						UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), hudArray[AA_CTR_HUD_SLOT].x + 0x10, hudArray[AA_CTR_HUD_SLOT].y + 0x10,
-						                 hudArray[AA_CTR_HUD_SLOT].x - 0x10, hudArray[AA_CTR_HUD_SLOT].y + 0x50,
+						                 hudArray[AA_CTR_HUD_SLOT].x + AA_CTR_LETTER_AWARD_SHIFT_X, hudArray[AA_CTR_HUD_SLOT].y + 0x50,
 						                 ctrAnimationFrame - AA_CTR_TEXT_FLYIN_START_FRAME, AA_CTR_LETTER_FLYIN_FRAMES);
 
 						if (gameHudC->scale.x == AA_CTR_LETTER_BASE_SCALE)
@@ -292,7 +294,7 @@ void AA_EndEvent_DrawMenu(void)
 
 						// NOTE(aalhendi): Retail ends growth when the X lerp reaches its
 						// target; there is no independent scale clamp.
-						if (pos.x != hudArray[AA_CTR_HUD_SLOT].x - 0x10)
+						if (pos.x != hudArray[AA_CTR_HUD_SLOT].x + AA_CTR_LETTER_AWARD_SHIFT_X)
 						{
 							register struct Instance *growthHudT CTR_PSX_REGISTER("$5");
 							register u16 growthScale CTR_PSX_REGISTER("$2");
@@ -347,7 +349,10 @@ void AA_EndEvent_DrawMenu(void)
 				if (hudToken != NULL)
 				{
 					hudToken->flags &= ~HIDE_MODEL;
-					hudToken->matrix.t[0] = UI_ConvertX_2(pos.x + letterTPositionOffsetX, AA_SCREEN_DEPTH);
+					// The letters differ in width, so the T is left of their center. The prize
+					// moves with them but rests above the center of the award text.
+					const int lettersAwardX = hudArray[AA_CTR_HUD_SLOT].x + AA_CTR_LETTER_AWARD_SHIFT_X;
+					hudToken->matrix.t[0] = UI_ConvertX_2(AA_AWARD_CENTER_X + pos.x - lettersAwardX, AA_SCREEN_DEPTH);
 				}
 				tokenPositionY = UI_ConvertY_2(pos.y + 0x18, AA_SCREEN_DEPTH);
 				tokenGrowthDelayed = GAME_FRAMES_SINCE_RACE_ENDED <= AA_CTR_TEXT_FLYIN_START_FRAME;
@@ -369,7 +374,7 @@ void AA_EndEvent_DrawMenu(void)
 				{
 					// NOTE(aalhendi): Retail uses frames - 50 here, skipping most of
 					// the text fly-out.
-					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), 0x100, 0xa6, -150, 0xa6, tokenAwardFrame - AA_CTR_TEXT_FLYOUT_AWARD_OFFSET,
+					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), AA_AWARD_CENTER_X, 0xa6, -150, 0xa6, tokenAwardFrame - AA_CTR_TEXT_FLYOUT_AWARD_OFFSET,
 					                 AA_TOKEN_AWARD_TEXT_FLY_FRAMES);
 					DecalFont_DrawLine(UI_ChallengeAwardText(), pos.x, pos.y, FONT_BIG,
 					                   (GAME_TRACKER->timer & 1) ? (s16)(JUSTIFY_CENTER | RED) : (s16)(JUSTIFY_CENTER | WHITE));
@@ -380,7 +385,7 @@ void AA_EndEvent_DrawMenu(void)
 					{
 						goto finish_token_award_text;
 					}
-					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), 0x264, 0xa6, 0x100, 0xa6, tokenAwardFrame - AA_CTR_TEXT_FLYIN_START_FRAME,
+					UI_Lerp2D_Linear(CTR_VECTOR_DATA(&pos), 0x264, 0xa6, AA_AWARD_CENTER_X, 0xa6, tokenAwardFrame - AA_CTR_TEXT_FLYIN_START_FRAME,
 					                 AA_TOKEN_AWARD_TEXT_FLY_FRAMES);
 					DecalFont_DrawLine(UI_ChallengeAwardText(), pos.x, pos.y, FONT_BIG,
 					                   (GAME_TRACKER->timer & 1) ? (s16)(JUSTIFY_CENTER | RED) : (s16)(JUSTIFY_CENTER | WHITE));
