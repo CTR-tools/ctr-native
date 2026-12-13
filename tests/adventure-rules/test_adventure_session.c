@@ -669,6 +669,34 @@ int main(void)
 	CTR_TEST_CHECK_EQ(AdventureSlots_Load(1), ADV_SLOT_LOADED, "a retail slot loads");
 	CTR_TEST_CHECK(AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE) >= 0, "loading a retail slot leaves the retail rules active");
 	CTR_TEST_CHECK_EQ(AdventureSlots_Load(MEMCARD_ADV_PROFILE_COUNT), ADV_SLOT_RULES_UNUSABLE, "a slot out of range is refused");
+	CTR_TEST_SECTION("Profile checkpoint");
+	const int lastSlot = MEMCARD_ADV_PROFILE_COUNT - 1;
+	AdventureSession_BeginCustom(&custom);
+	AdventureSession_GrantPad(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE, 0);
+	CTR_TEST_CHECK(AdventureSlots_Save(lastSlot) && AdventureSlots_WritePending(), "saving a custom profile defers checkpoints");
+	AdventureSlots_FinishWrite(true);
+	CTR_TEST_CHECK(!AdventureSlots_WritePending() && AdventureSlots_Record(lastSlot, &slotRecord), "the committed slot can be captured");
+	AdventureSession_EndCustom();
+	const int slotBytes = AdventureSlots_StateSize();
+	void *profiles = malloc(slotBytes);
+	if (!profiles)
+	{
+		CtrTest_Bail("cannot allocate the profile checkpoint");
+	}
+	memcpy(profiles, AdventureSlots_State(), slotBytes);
+	AdventureSlots_Clear(lastSlot);
+	CTR_TEST_CHECK(AdventureSlots_WritePending(), "a staged deletion defers checkpoints until the card responds");
+	AdventureSlots_FinishWrite(false);
+	CTR_TEST_CHECK(!AdventureSlots_WritePending(), "a failed card write releases deferred checkpoints");
+	AdventureSlots_ResetCard();
+	AdventureSlots_SetRecord(1, &slotRecord);
+	memcpy(AdventureSlots_State(), profiles, slotBytes);
+	free(profiles);
+	AdventureSlots_Summary(lastSlot, GAME_ADV_PROGRESS.rewards, &listed);
+	CTR_TEST_CHECK(listed.trophies == 1 && listed.percent == slotRecord.summary.percent && !AdventureSlots_Record(1, &slotRecord),
+	               "restoring the list recovers the last custom summary and removes a later custom slot");
+	CTR_TEST_CHECK(AdventureSlots_Load(lastSlot) == ADV_SLOT_LOADED && AdventureSession_PadWon(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE),
+	               "loading the restored slot resumes the progress shown in the list");
 
 	CTR_TEST_SECTION("Rules files");
 	AdventureSession_EndCustom();

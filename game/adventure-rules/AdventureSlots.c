@@ -22,6 +22,21 @@ static struct
 	u8 identities[sizeof(sdata->customRecordIdentitiesSaved)];
 } s_slotWrite = {.slot = -1};
 
+bool AdventureSlots_WritePending(void)
+{
+	return s_slotWrite.slot >= 0;
+}
+
+void *AdventureSlots_State(void)
+{
+	return s_slots;
+}
+
+int AdventureSlots_StateSize(void)
+{
+	return (int)sizeof(s_slots);
+}
+
 static bool AdventureSession_ValidSlot(int slot)
 {
 	return slot >= 0 && slot < MEMCARD_ADV_PROFILE_COUNT;

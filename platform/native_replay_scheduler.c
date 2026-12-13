@@ -3,6 +3,7 @@
 #include <macros.h>
 
 #if defined(CTR_INTERNAL)
+#include <game/adventure-rules/AdventureSlots.h>
 #include "platform/native_audio.h"
 #include "platform/native_build_info.h"
 #include "platform/native_checkpoint.h"
@@ -738,7 +739,7 @@ internal s32 NativeReplayScheduler_MemcardIdleForRootSwitch(void)
 	{
 		return 1;
 	}
-	if (sdata->memcard_stage != MC_STAGE_IDLE)
+	if (sdata->memcard_stage != MC_STAGE_IDLE || AdventureSlots_WritePending())
 	{
 		return 0;
 	}
@@ -1013,7 +1014,7 @@ internal s32 NativeReplayScheduler_WriteCheckpointIfDue(void)
 	{
 		return 1;
 	}
-	if ((s_replayFrame != 0) && (s_replayFrame < s_nextCheckpointFrame))
+	if ((s_replayFrame != 0 && s_replayFrame < s_nextCheckpointFrame) || AdventureSlots_WritePending())
 	{
 		return 1;
 	}

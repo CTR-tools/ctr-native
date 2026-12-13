@@ -22,6 +22,11 @@ void AdventureSlots_ResetCard(void);
 void AdventureSlots_Clear(int slot);
 bool AdventureSlots_Save(int slot);
 void AdventureSlots_FinishWrite(bool committed);
+// Checkpoints pair this pointer-free slot table with the resident profile buffer.
+// A queued write also owns a staged file, so wait for it to finish first.
+bool AdventureSlots_WritePending(void);
+void *AdventureSlots_State(void);
+int AdventureSlots_StateSize(void);
 enum AdventureSlotLoad AdventureSlots_Load(int slot);
 
 // What the card file keeps of a slot: false when the slot is a retail adventure.
