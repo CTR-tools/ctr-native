@@ -8,6 +8,7 @@
 // that.
 
 #include <game/adventure-rules/AdventureRules.h>
+#include <platform/adventure-rules/native_adventure_rules_error.h>
 #include <stddef.h>
 
 enum
@@ -15,14 +16,6 @@ enum
 	NATIVE_ADVENTURE_RULES_TOML_VERSION = 2,
 	// Files larger than this are refused before parsing.
 	NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE = 256 * 1024,
-	NATIVE_ADVENTURE_RULES_TOML_MESSAGE_SIZE = 200,
-};
-
-struct NativeAdventureRulesTomlError
-{
-	// Line of the offending value, 0 when it has none.
-	int line;
-	char message[NATIVE_ADVENTURE_RULES_TOML_MESSAGE_SIZE];
 };
 
 struct NativeTrackRegistry;
@@ -30,7 +23,7 @@ struct NativeTrackRegistry;
 // Destinations are track identities (see track_identity.h); `tracks` holds the installed
 // custom tracks and may be NULL. A destination that is not installed refuses the file.
 bool NativeAdventureRulesToml_Decode(const char *text, size_t length, const struct NativeTrackRegistry *tracks, struct AdventureRules *rules,
-                                     struct NativeAdventureRulesTomlError *error);
+                                     struct NativeAdventureRulesError *error);
 
 // Writes the rules as text into `out`. Returns the length needed, which exceeds
 // `capacity - 1` when the output was cut; the text is always terminated. Returns 0 when a

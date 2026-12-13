@@ -65,6 +65,14 @@ const char *LANG_GetString(s32 index)
 	{
 		return players[index - LNG_PLAYER_1];
 	}
+	if (index == LNG_EXPANDED_ADVENTURE_TRACK_MISSING)
+	{
+		return "MISSING {track}";
+	}
+	if (index == LNG_EXPANDED_ADVENTURE_RULES_LINE)
+	{
+		return "LINE {line}: {reason}";
+	}
 	static char values[LNG_EXPANDED_STRING_COUNT][24];
 	if (index < LNG_EXPANDED_STRING_BASE || index >= LNG_EXPANDED_STRING_END)
 	{
@@ -120,6 +128,7 @@ static int s_loads;
 static int s_saves;
 static int s_randomizes;
 static bool s_randomizeResult;
+s32 DecalFont_GetLineWidth(char *text, s16 font) { (void)font; return (s32)strlen(text); }
 s32 DecalFont_DrawMultiLine(char *text, s16 x, s16 y, s16 width, s16 font, s16 flags)
 { (void)text; (void)x; (void)y; (void)width; (void)font; (void)flags; return 0; }
 int NativeFileDialog_OpenAdventureRules(void) { return 1; }
@@ -147,9 +156,10 @@ struct RectMenu *MM_AdventureCustomize_Enter(void)
 bool AdventureSession_IsCustom(void) { return s_loads > 0; }
 static struct AdventureSecrets s_secrets;
 void AdventureSession_HidePortals(struct AdventureSecrets secrets) { s_secrets = secrets; }
-enum AdventureRulesImport AdventureRulesFiles_Import(const char *path)
+enum AdventureRulesImport AdventureRulesFiles_Import(const char *path, struct NativeAdventureRulesError *error)
 {
 	(void)path;
+	(void)error;
 	s_loads++;
 	return ADV_RULES_IMPORTED;
 }
@@ -1300,6 +1310,12 @@ static void TestAdventureOptionsScreen(void)
 	OptionsFrame(BTN_CROSS);
 	OptionsFrame(0);
 	CTR_TEST_CHECK_EQ(s_saves, 1, "a cancelled dialog does nothing");
+	AdventureOptions_NotifyRefusal(&(struct NativeAdventureRulesError){.line = 5, .message = "invalid track", .missingTrack = "my track"});
+	CTR_TEST_CHECK(strcmp(s_notice, "MISSING my track") == 0, "a refused file names the track to install");
+	AdventureOptions_NotifyRefusal(&(struct NativeAdventureRulesError){.line = 5, .message = "unknown field 'x'"});
+	CTR_TEST_CHECK(strcmp(s_notice, "LINE 5: unknown field 'x'") == 0, "or the line that is wrong");
+	AdventureOptions_NotifyRefusal(&(struct NativeAdventureRulesError){0});
+	CTR_TEST_CHECK(strcmp(s_notice, LANG_GetString(LNG_EXPANDED_ADVENTURE_RULES_UNUSABLE)) == 0, "or only that it cannot be used");
 
 	menu->rowSelected = 2;
 	sdata->ptrDesiredMenu = NULL;

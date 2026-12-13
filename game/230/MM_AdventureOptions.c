@@ -4,6 +4,8 @@
 #include <game/adventure-rules/AdventureRulesFiles.h>
 #include <game/adventure-rules/AdventureSession.h>
 #include <platform/native_folder_dialog.h>
+#include <text/content_text.h>
+#include <text/text_format.h>
 
 // The screen between character selection and name entry, where a new Adventure is set up.
 // Leaving it forwards starts the Adventure; leaving it back returns to the racers.
@@ -37,9 +39,16 @@ static const int s_adventureOptionLabels[ADV_OPTION_COUNT] = {
 	[ADV_OPTION_SURPRISE_REWARDS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REWARDS,
 };
 
-// The file dialog being waited on, and what the last one led to (0 for nothing to say).
+enum
+{
+	ADV_NOTICE_BYTES = 320,
+	ADV_NOTICE_WIDTH = 390,
+	ADV_NUMBER_BYTES = 16,
+};
+
+// The file dialog being waited on, and what the last one led to, empty for nothing to say.
 static enum AdventureOption s_pendingFile = ADV_OPTION_COUNT;
-static int s_notice;
+static char s_notice[ADV_NOTICE_BYTES];
 
 // What the new Adventure hides, kept for the next visit, and whether the page to choose it is open.
 static struct AdventureSecrets s_surprise;
@@ -93,6 +102,33 @@ static void AdventureOptions_DrawRow(const void *context, int row, int y, bool s
 	}
 }
 
+static void AdventureOptions_Notify(int text)
+{
+	ContentText_Copy(s_notice, sizeof(s_notice), LANG_GetString(text));
+}
+
+static void AdventureOptions_NotifyRefusal(const struct NativeAdventureRulesError *error)
+{
+	char line[ADV_NUMBER_BYTES];
+	char reason[NATIVE_ADVENTURE_RULES_ERROR_SIZE];
+	const bool missing = error->missingTrack[0] != '\0';
+	ContentText_Copy(reason, sizeof(reason), missing ? error->missingTrack : error->message);
+	snprintf(line, sizeof(line), "%d", error->line);
+	const struct TextFormatValue values[] = {{"track", reason}, {"line", line}, {"reason", reason}};
+	if (missing)
+	{
+		TextFormat_Apply(s_notice, sizeof(s_notice), LANG_GetString(LNG_EXPANDED_ADVENTURE_TRACK_MISSING), values, len(values));
+	}
+	else if (error->line > 0)
+	{
+		TextFormat_Apply(s_notice, sizeof(s_notice), LANG_GetString(LNG_EXPANDED_ADVENTURE_RULES_LINE), values, len(values));
+	}
+	else
+	{
+		ContentText_Copy(s_notice, sizeof(s_notice), reason[0] != '\0' ? reason : LANG_GetString(LNG_EXPANDED_ADVENTURE_RULES_UNUSABLE));
+	}
+}
+
 static void AdventureOptions_OpenFile(enum AdventureOption option)
 {
 	const int opened = option == ADV_OPTION_LOAD_CONFIGURATION ? NativeFileDialog_OpenAdventureRules() : NativeFileDialog_SaveAdventureRules();
@@ -102,22 +138,34 @@ static void AdventureOptions_OpenFile(enum AdventureOption option)
 	}
 	else
 	{
-		s_notice = LNG_EXPANDED_ADVENTURE_DIALOG_FAILED;
+		AdventureOptions_Notify(LNG_EXPANDED_ADVENTURE_DIALOG_FAILED);
 	}
 }
 
-static int AdventureOptions_UseFile(enum AdventureOption option, const char *path)
+static void AdventureOptions_UseFile(enum AdventureOption option, const char *path)
 {
 	if (option == ADV_OPTION_SAVE_CONFIGURATION)
 	{
-		return AdventureRulesFiles_Export(path) ? LNG_EXPANDED_ADVENTURE_CONFIGURATION_SAVED : LNG_EXPANDED_ADVENTURE_CONFIGURATION_NOT_SAVED;
+		AdventureOptions_Notify(AdventureRulesFiles_Export(path) ? LNG_EXPANDED_ADVENTURE_CONFIGURATION_SAVED
+		                                                         : LNG_EXPANDED_ADVENTURE_CONFIGURATION_NOT_SAVED);
+		return;
 	}
-	static const int loads[] = {
-	    [ADV_RULES_IMPORTED] = LNG_EXPANDED_ADVENTURE_CONFIGURATION_LOADED,
-	    [ADV_RULES_IMPORT_UNREADABLE] = LNG_EXPANDED_ADVENTURE_RULES_UNUSABLE,
-	    [ADV_RULES_IMPORT_BLOCKED] = LNG_EXPANDED_ADVENTURE_CONFIGURATION_BLOCKED,
-	};
-	return loads[AdventureRulesFiles_Import(path)];
+	struct NativeAdventureRulesError error;
+	switch (AdventureRulesFiles_Import(path, &error))
+	{
+	case ADV_RULES_IMPORTED: AdventureOptions_Notify(LNG_EXPANDED_ADVENTURE_CONFIGURATION_LOADED); break;
+	case ADV_RULES_IMPORT_UNREADABLE: AdventureOptions_NotifyRefusal(&error); break;
+	case ADV_RULES_IMPORT_BLOCKED: AdventureOptions_Notify(LNG_EXPANDED_ADVENTURE_CONFIGURATION_BLOCKED); break;
+	}
+}
+
+// One line, which scrolls when it is too long.
+static void AdventureOptions_DrawNotice(uint32_t *ot)
+{
+	char text[ADV_NOTICE_BYTES];
+	memcpy(text, s_notice, sizeof(text));
+	ContentText_Scroll(text, ADV_NOTICE_WIDTH, FONT_SMALL, (u32)GAME_TRACKER->timer);
+	FullScreenMenu_DrawPrompt(text, ot);
 }
 
 // Cancelling a dialog leaves the screen as it was.
@@ -130,11 +178,11 @@ static void AdventureOptions_PollFile(void)
 	}
 	if (result == NATIVE_FOLDER_DIALOG_SELECTED)
 	{
-		s_notice = AdventureOptions_UseFile(s_pendingFile, NativeFolderDialog_Path());
+		AdventureOptions_UseFile(s_pendingFile, NativeFolderDialog_Path());
 	}
 	else if (result == NATIVE_FOLDER_DIALOG_ERROR)
 	{
-		s_notice = LNG_EXPANDED_ADVENTURE_DIALOG_FAILED;
+		AdventureOptions_Notify(LNG_EXPANDED_ADVENTURE_DIALOG_FAILED);
 	}
 	s_pendingFile = ADV_OPTION_COUNT;
 	// The keys that answered the dialog are not for the menu.
@@ -224,7 +272,7 @@ static void AdventureOptions_Input(struct RectMenu *menu, struct FullScreenMenu_
 
 	if (tapped != 0)
 	{
-		s_notice = 0;
+		s_notice[0] = '\0';
 	}
 	FullScreenMenu_NavScroll(pad, scroll, &menu->rowSelected, numRows);
 	if (!FullScreenMenu_Back(tapped))
@@ -259,9 +307,9 @@ static void MM_MenuProc_AdventureOptions(struct RectMenu *menu)
 	enum AdventureOption rows[ADV_OPTION_COUNT];
 	const int numRows = AdventureOptions_Rows(rows);
 	FullScreenMenu_FollowScroll(&scroll, &menu->rowSelected, numRows);
-	if (s_notice != 0)
+	if (s_notice[0] != '\0')
 	{
-		FullScreenMenu_DrawPrompt(LANG_GetString(s_notice), gGT->backBuffer->otMem.uiOT);
+		AdventureOptions_DrawNotice(gGT->backBuffer->otMem.uiOT);
 	}
 	const int title = s_surpriseOpen ? LNG_EXPANDED_ADVENTURE_SURPRISE : LNG_EXPANDED_ADVENTURE_OPTIONS;
 	FullScreenMenu_DrawScreen(LANG_GetString(title), 0, &scroll, numRows, menu->rowSelected, AdventureOptions_DrawRow, rows,
@@ -274,7 +322,7 @@ struct RectMenu *MM_AdventureOptions_Enter(void)
 	MM_ChaosConfig_OnEnter();
 	FullScreenMenu_SetShadedFrame(true);
 	s_pendingFile = ADV_OPTION_COUNT;
-	s_notice = 0;
+	s_notice[0] = '\0';
 	s_surpriseOpen = false;
 	sdata->adventureOptionsMenu = FullScreenMenu_Create(MM_MenuProc_AdventureOptions);
 	enum AdventureOption rows[ADV_OPTION_COUNT];

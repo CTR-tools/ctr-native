@@ -49,7 +49,7 @@ CTR_STATIC_ASSERT(LEN(s_characterNames) == NITROS_OXIDE + 1);
 
 struct Decoder
 {
-	struct NativeAdventureRulesTomlError *error;
+	struct NativeAdventureRulesError *error;
 	struct AdventureRules *rules;
 	const struct NativeTrackRegistry *tracks;
 };
@@ -65,6 +65,18 @@ static bool Fail(struct Decoder *decoder, const toml_datum_t *at, const char *fo
 		decoder->error->line = at != NULL ? at->lineno : 0;
 	}
 	return false;
+}
+
+// The parser puts the line in front of its message.
+static bool FailToParse(struct Decoder *decoder, const char *message)
+{
+	int line = 0;
+	int prefix = 0;
+	if (sscanf(message, "(line %d) %n", &line, &prefix) != 1)
+	{
+		prefix = 0;
+	}
+	return Fail(decoder, &(toml_datum_t){.lineno = line}, "%s", message + prefix);
 }
 
 static bool OnlyKeys(struct Decoder *decoder, toml_datum_t table, const char *const *allowed, int count)
@@ -298,6 +310,11 @@ static bool ReadTrack(struct Decoder *decoder, toml_datum_t track, int16_t *out)
 	int level;
 	if (!IsString(&track) || !TrackIdentity_Resolve(track.u.s, decoder->tracks, &level))
 	{
+		const size_t prefix = strlen(TRACK_IDENTITY_CUSTOM_PREFIX);
+		if (decoder->error != NULL && IsString(&track) && strncmp(track.u.s, TRACK_IDENTITY_CUSTOM_PREFIX, prefix) == 0)
+		{
+			snprintf(decoder->error->missingTrack, sizeof(decoder->error->missingTrack), "%s", track.u.s + prefix);
+		}
 		return Fail(decoder, &track, "invalid track '%s'", IsString(&track) ? track.u.s : "");
 	}
 	*out = (int16_t)level;
@@ -435,7 +452,7 @@ static bool ReadDoors(struct Decoder *decoder, toml_datum_t root)
 }
 
 bool NativeAdventureRulesToml_Decode(const char *text, size_t length, const struct NativeTrackRegistry *tracks, struct AdventureRules *rules,
-                                     struct NativeAdventureRulesTomlError *error)
+                                     struct NativeAdventureRulesError *error)
 {
 	static const char *const rootKeys[] = {"schemaVersion", "portal", "event", "door"};
 	struct Decoder decoder = {.error = error, .rules = rules, .tracks = tracks};
@@ -453,7 +470,7 @@ bool NativeAdventureRulesToml_Decode(const char *text, size_t length, const stru
 	toml_result_t parsed = toml_parse(text, (int)length);
 	if (!parsed.ok)
 	{
-		Fail(&decoder, NULL, "%s", parsed.errmsg);
+		FailToParse(&decoder, parsed.errmsg);
 		toml_free(parsed);
 		return false;
 	}

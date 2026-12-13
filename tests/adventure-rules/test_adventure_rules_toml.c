@@ -8,7 +8,7 @@
 
 static char s_text[NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE];
 
-static bool Decode(const char *text, struct AdventureRules *rules, struct NativeAdventureRulesTomlError *error)
+static bool Decode(const char *text, struct AdventureRules *rules, struct NativeAdventureRulesError *error)
 {
 	return NativeAdventureRulesToml_Decode(text, strlen(text), NULL, rules, error);
 }
@@ -33,7 +33,7 @@ int main(void)
 	size_t needed = NativeAdventureRulesToml_Encode(&original, NULL, s_text, sizeof(s_text));
 	CTR_TEST_CHECK(needed > 0 && needed < sizeof(s_text), "the retail rules fit the size limit");
 	struct AdventureRules decoded;
-	struct NativeAdventureRulesTomlError error;
+	struct NativeAdventureRulesError error;
 	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error), "the encoded retail rules decode");
 	if (error.message[0] != '\0') { printf("    %s (line %d)\n", error.message, error.line); }
 	CTR_TEST_CHECK(memcmp(&original, &decoded, sizeof(original)) == 0, "decoding gives back the same rules, lookups included");
@@ -114,7 +114,7 @@ int main(void)
 	CTR_TEST_CHECK(needed > 0 && NativeAdventureRulesToml_Decode(s_text, needed, tracks, &decoded, &error) &&
 	               memcmp(&edited, &decoded, sizeof(edited)) == 0,
 	               "a custom destination comes back by identity");
-	CTR_TEST_CHECK(!NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && strstr(error.message, "custom:") != NULL,
+	CTR_TEST_CHECK(!NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && strcmp(error.missingTrack, "my \"odd\" track") == 0 && error.line > 0,
 	               "a destination that is not installed is refused by name");
 	CTR_TEST_CHECK_EQ(NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text)), 0, "rules with an unnamed destination are not written");
 	NativeTrackRegistry_Destroy(tracks);
@@ -144,6 +144,10 @@ int main(void)
 
 	CTR_TEST_SECTION("Refused files");
 	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n[[event]\n", &decoded, &error) && error.message[0] != '\0', "malformed TOML is refused with a message");
+	CTR_TEST_CHECK(error.line == 2 && error.message[0] != '(', "on its line");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n[[portal]]\nhub = 2\nid = 1\ntrack = \"retail:nowhere\"\n" TROPHY, &decoded, &error) &&
+	               error.missingTrack[0] == '\0' && error.line == 5,
+	               "a track the game never had is a mistake of the file, not one to install");
 	CTR_TEST_CHECK(!Decode(HEADER, &decoded, &error), "an adventure without events is refused");
 	CTR_TEST_CHECK(!Decode("schemaVersion = 3\n" TROPHY, &decoded, &error), "another schema version is refused");
 	CTR_TEST_CHECK(!Decode(TROPHY, &decoded, &error), "a missing schema version is refused");

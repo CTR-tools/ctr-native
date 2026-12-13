@@ -6,6 +6,7 @@
 // player keeps wherever they like.
 
 #include <game/adventure-rules/AdventureRules.h>
+#include <platform/adventure-rules/native_adventure_rules_error.h>
 #include <stdint.h>
 
 enum NativeAdventureRulesStorageResult
@@ -30,6 +31,9 @@ void NativeAdventureRulesStorage_Delete(int slot);
 // A player's copy, at a UTF-8 path. Export adds ".toml" to a name without an extension and
 // replaces the file only once the new one is complete.
 enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Export(const char *path, const struct AdventureRules *rules);
-enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Import(const char *path, struct AdventureRules *rules);
+
+// `error` explains NATIVE_ADVENTURE_RULES_INVALID and is empty otherwise.
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Import(const char *path, struct AdventureRules *rules,
+                                                                          struct NativeAdventureRulesError *error);
 
 #endif

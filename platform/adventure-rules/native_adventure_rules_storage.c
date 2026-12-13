@@ -56,14 +56,14 @@ static char *NativeAdventureRulesStorage_Encode(const struct AdventureRules *rul
 }
 
 // `name` says whose file it is in the log.
-static bool NativeAdventureRulesStorage_Decode(const char *name, const char *text, size_t length, struct AdventureRules *rules)
+static bool NativeAdventureRulesStorage_Decode(const char *name, const char *text, size_t length, struct AdventureRules *rules,
+                                               struct NativeAdventureRulesError *error)
 {
-	struct NativeAdventureRulesTomlError error;
-	if (NativeAdventureRulesToml_Decode(text, length, NativeTrackLibrary_Current(), rules, &error))
+	if (NativeAdventureRulesToml_Decode(text, length, NativeTrackLibrary_Current(), rules, error))
 	{
 		return true;
 	}
-	SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Adventure rules of %s, line %d: %s", name, error.line, error.message);
+	SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "Adventure rules of %s, line %d: %s", name, error->line, error->message);
 	return false;
 }
 
@@ -125,8 +125,10 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Export(const 
 	return result;
 }
 
-enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Import(const char *path, struct AdventureRules *rules)
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Import(const char *path, struct AdventureRules *rules,
+                                                                          struct NativeAdventureRulesError *error)
 {
+	memset(error, 0, sizeof(*error));
 	size_t length = 0;
 	char *text = SDL_LoadFile(path, &length);
 	if (text == NULL)
@@ -134,7 +136,7 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Import(const 
 		return NATIVE_ADVENTURE_RULES_IO_ERROR;
 	}
 	enum NativeAdventureRulesStorageResult result = NATIVE_ADVENTURE_RULES_INVALID;
-	if (length <= NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE && NativeAdventureRulesStorage_Decode(path, text, length, rules))
+	if (NativeAdventureRulesStorage_Decode(path, text, length, rules, error))
 	{
 		result = NATIVE_ADVENTURE_RULES_OK;
 	}
@@ -174,9 +176,10 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Load(int slot
 	{
 		result = NATIVE_ADVENTURE_RULES_CHANGED;
 	}
+	struct NativeAdventureRulesError error;
 	char name[NATIVE_ADVENTURE_RULES_NAME_SIZE];
 	snprintf(name, sizeof(name), "slot %d", slot + 1);
-	if (result == NATIVE_ADVENTURE_RULES_OK && !NativeAdventureRulesStorage_Decode(name, contents.text, contents.length, rules))
+	if (result == NATIVE_ADVENTURE_RULES_OK && !NativeAdventureRulesStorage_Decode(name, contents.text, contents.length, rules, &error))
 	{
 		result = NATIVE_ADVENTURE_RULES_INVALID;
 	}

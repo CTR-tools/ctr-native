@@ -4,6 +4,7 @@
 // The rules files a player imports and exports while creating an adventure. The new
 // adventure is already the active one, so importing replaces its rules.
 
+#include <platform/adventure-rules/native_adventure_rules_error.h>
 #include <stdbool.h>
 
 enum AdventureRulesImport
@@ -15,8 +16,9 @@ enum AdventureRulesImport
 	ADV_RULES_IMPORT_BLOCKED,
 };
 
-// A failed import changes nothing.
-enum AdventureRulesImport AdventureRulesFiles_Import(const char *path);
+// A failed import changes nothing. `error` says what is wrong in an unreadable file, and is empty
+// when the file could not even be opened.
+enum AdventureRulesImport AdventureRulesFiles_Import(const char *path, struct NativeAdventureRulesError *error);
 
 // A path without an extension gets the rules files' one.
 bool AdventureRulesFiles_Export(const char *path);

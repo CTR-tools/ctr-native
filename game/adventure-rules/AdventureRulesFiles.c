@@ -5,10 +5,10 @@
 
 #include <platform/adventure-rules/native_adventure_rules_storage.h>
 
-enum AdventureRulesImport AdventureRulesFiles_Import(const char *path)
+enum AdventureRulesImport AdventureRulesFiles_Import(const char *path, struct NativeAdventureRulesError *error)
 {
 	struct AdventureRules rules;
-	if (NativeAdventureRulesStorage_Import(path, &rules) != NATIVE_ADVENTURE_RULES_OK)
+	if (NativeAdventureRulesStorage_Import(path, &rules, error) != NATIVE_ADVENTURE_RULES_OK)
 	{
 		return ADV_RULES_IMPORT_UNREADABLE;
 	}

@@ -52,12 +52,15 @@ int main(void)
 	snprintf(written, sizeof(written), "%s.toml", exported);
 	CTR_TEST_CHECK_EQ(NativeAdventureRulesStorage_Export(exported, &rules), NATIVE_ADVENTURE_RULES_OK, "a copy is written under any UTF-8 name");
 	CTR_TEST_CHECK_EQ(NativeAdventureRulesStorage_Export(written, &rules), NATIVE_ADVENTURE_RULES_OK, "and replaces itself");
+	struct NativeAdventureRulesError error;
 	memset(&loaded, 0, sizeof(loaded));
-	CTR_TEST_CHECK(NativeAdventureRulesStorage_Import(written, &loaded) == NATIVE_ADVENTURE_RULES_OK && memcmp(&rules, &loaded, sizeof(rules)) == 0,
+	CTR_TEST_CHECK(NativeAdventureRulesStorage_Import(written, &loaded, &error) == NATIVE_ADVENTURE_RULES_OK && memcmp(&rules, &loaded, sizeof(rules)) == 0,
 	               "with the extension added, it imports as it was");
-	CTR_TEST_CHECK_EQ(NativeAdventureRulesStorage_Import(exported, &loaded), NATIVE_ADVENTURE_RULES_IO_ERROR, "a missing file is reported");
+	CTR_TEST_CHECK(NativeAdventureRulesStorage_Import(exported, &loaded, &error) == NATIVE_ADVENTURE_RULES_IO_ERROR && error.message[0] == '\0',
+	               "a missing file is reported, with nothing to explain");
 	CTR_TEST_CHECK(SDL_SaveFile(written, "not = [", 7), "the copy is damaged");
-	CTR_TEST_CHECK_EQ(NativeAdventureRulesStorage_Import(written, &loaded), NATIVE_ADVENTURE_RULES_INVALID, "and refused");
+	CTR_TEST_CHECK(NativeAdventureRulesStorage_Import(written, &loaded, &error) == NATIVE_ADVENTURE_RULES_INVALID && error.message[0] != '\0',
+	               "and refused with a reason");
 	CTR_TEST_CHECK(SDL_RemovePath(written), "the copy is removed");
 
 	CtrTestScratch_Remove("adventure-rules-storage", NULL);
