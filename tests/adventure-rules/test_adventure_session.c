@@ -331,13 +331,12 @@ int main(void)
 	AdventureSession_EnterPad(TIGER_TEMPLE);
 	CTR_TEST_CHECK(!AdventureSession_PodiumOpensBoss(THE_LOST_RUINS), "a closed boss has no introduction");
 	AdventureSession_Grant(trophy, 0);
-	CTR_TEST_CHECK(AdventureSession_PodiumOpensBoss(THE_LOST_RUINS), "the reward that opens a boss introduces it");
 	s16 podium = NOFUNC;
 	CTR_TEST_CHECK_EQ(AdventureSession_ArriveAtHub(TIGER_TEMPLE, &podium), TIGER_TEMPLE, "a load of a track is left alone");
 	CTR_TEST_CHECK_EQ(AdventureSession_ArriveAtHub(GLACIER_PARK, &podium), THE_LOST_RUINS, "a race elsewhere returns to that hub");
 	CTR_TEST_CHECK_EQ(podium, STATIC_TROPHY, "with a podium where the race has none");
 	CTR_TEST_CHECK_EQ(AdventureSession_TakeHudPrize(), NOFUNC, "the boss podium already shows the prize");
-	CTR_TEST_CHECK(AdventureSession_PodiumOpensBoss(THE_LOST_RUINS), "the hub arrived at introduces it");
+	CTR_TEST_CHECK(AdventureSession_PodiumOpensBoss(THE_LOST_RUINS), "the hub arrived at introduces the boss the reward opened");
 	podium = NOFUNC;
 	CTR_TEST_CHECK_EQ(AdventureSession_ArriveAtHub(GLACIER_PARK, &podium), GLACIER_PARK, "only the first arrival is redirected");
 	CTR_TEST_CHECK(!AdventureSession_PodiumOpensBoss(THE_LOST_RUINS), "later ones do not introduce it again");
@@ -349,9 +348,14 @@ int main(void)
 	AdventureRules_EditAccess(&custom, ruinsBoss)->clauseCount = 0;
 	AdventureRules_AddClause(AdventureRules_EditAccess(&custom, ruinsBoss), ADV_COUNTER_KEYS, 0, 1);
 	AdventureSession_BeginCustom(&custom);
-	AdventureSession_Grant(AdventureSession_BossEventByID(1), 0);
+	AdventureSession_Grant(AdventureSession_BossEventByID(0), 0);
 	podium = AdventureSession_ShowPrize();
 	CTR_TEST_CHECK_EQ(AdventureSession_ArriveAtHub(N_SANITY_BEACH, &podium), N_SANITY_BEACH, "a boss just beaten keeps the player for its scene");
+	podium = NOFUNC;
+	CTR_TEST_CHECK_EQ(AdventureSession_ArriveAtHub(N_SANITY_BEACH, &podium), N_SANITY_BEACH, "an arrival without a prize introduces nobody");
+	AdventureSession_Grant(AdventureSession_PadEvent(ADV_EVENT_CTR_CHALLENGE, TIGER_TEMPLE), 0);
+	CTR_TEST_CHECK(AdventureSession_ArriveAtHub(N_SANITY_BEACH, &podium) == THE_LOST_RUINS && AdventureSession_PodiumOpensBoss(THE_LOST_RUINS),
+	               "the boss that win opened is introduced with the next prize");
 	*AdventureRules_EditAccess(&custom, ruinsBoss) = retailBoss;
 	custom.events[trophy].positions[0] = ADV_REWARD_KIND_NONE;
 	AdventureSession_BeginCustom(&custom);
@@ -521,9 +525,10 @@ int main(void)
 	CTR_TEST_CHECK(!AdventureSession_FinaleOffered(), "no final challenge without relics");
 	for (int i = 0; i < ADV_OXIDE_FINAL_RELIC_COUNT; i++)
 	{
-		UNLOCK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_FIRST_SAPPHIRE_RELIC + i);
+		AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, i, ADV_RELIC_SAPPHIRE);
 	}
-	CTR_TEST_CHECK(AdventureSession_FinaleOffered() && AdventureSession_RelicBroughtFinale(),
+	AdventureSession_ShowPrize();
+	CTR_TEST_CHECK(AdventureSession_FinaleOffered() && AdventureSession_PodiumBringsFinale(),
 	               "every relic brings it, before Oxide was ever beaten");
 	CTR_TEST_CHECK(AdventureSession_GrantBoss(ADV_BOSS_ID_OXIDE_FINAL), "winning it is new");
 	CTR_TEST_CHECK(AdventureSession_FinaleWon(), "the finale is won");
@@ -532,6 +537,46 @@ int main(void)
 	               CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, ADV_REWARD_BEAT_OXIDE_FIRST),
 	               "both story flags are set as in retail");
 	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
+
+	CTR_TEST_SECTION("Introducing the last boss of a custom adventure");
+	struct AdventureRules last;
+	AdventureRules_InitRetail(&last, &retail.source);
+	for (int door = 0; door < ADV_RULES_DOOR_COUNT; door++)
+	{
+		last.doors[door].requirement.clauseCount = 0;
+	}
+	struct AdventurePortal *garage = &last.portals[ADV_HUB_GEM_STONE_VALLEY][ADV_RULES_OXIDE_PORTAL];
+	garage->access[ADV_ACTIVATION_MAIN].clauses[0].amount = 2;
+	garage->access[ADV_ACTIVATION_CHALLENGE].clauses[0].amount = 1;
+	AdventureSession_BeginCustom(&last);
+	AdventureSession_GrantBoss(ADV_BOSS_ID_CITADEL_CITY);
+	CTR_TEST_CHECK(!AdventureSession_ValleyBossAwaits(), "Citadel City's podium stays there while the last boss is closed");
+	podium = AdventureSession_ShowPrize();
+	CTR_TEST_CHECK_EQ(AdventureSession_ArriveAtHub(CITADEL_CITY, &podium), CITADEL_CITY, "and so does the player");
+	CTR_TEST_CHECK(!AdventureSession_PodiumOpensBoss(GEM_STONE_VALLEY), "beating Citadel City's boss does not introduce one still closed");
+	AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE, ADV_RELIC_SAPPHIRE);
+	podium = AdventureSession_ShowPrize();
+	AdventureSession_ArriveAtHub(THE_LOST_RUINS, &podium);
+	CTR_TEST_CHECK(!AdventureSession_PodiumBringsFinale(), "nor do the relics of the final challenge before the first race");
+	AdventureSession_GrantBoss(0);
+	CTR_TEST_CHECK(AdventureSession_ValleyBossAwaits(), "a win that opens the last boss leads to Gem Stone Valley");
+	podium = AdventureSession_ShowPrize();
+	AdventureSession_ArriveAtHub(GEM_STONE_VALLEY, &podium);
+	CTR_TEST_CHECK(AdventureSession_PodiumOpensBoss(GEM_STONE_VALLEY), "the last requirement does");
+	AdventureSession_GrantBoss(ADV_BOSS_ID_OXIDE);
+	podium = NOFUNC;
+	AdventureSession_ArriveAtHub(GEM_STONE_VALLEY, &podium);
+	CTR_TEST_CHECK(podium == NOFUNC && !AdventureSession_PodiumBringsFinale(), "winning the first race has no prize to introduce the final challenge with");
+	AdventureSession_GrantPad(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE, 0);
+	podium = AdventureSession_ShowPrize();
+	CTR_TEST_CHECK(AdventureSession_ArriveAtHub(THE_LOST_RUINS, &podium) == THE_LOST_RUINS && AdventureSession_PodiumBringsFinale(),
+	               "the next prize introduces it, whatever it is and wherever it is shown");
+	AdventureSession_GrantPad(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE, ADV_RELIC_GOLD);
+	podium = AdventureSession_ShowPrize();
+	AdventureSession_ArriveAtHub(THE_LOST_RUINS, &podium);
+	CTR_TEST_CHECK(!AdventureSession_PodiumBringsFinale(), "only once");
+	AdventureSession_EndCustom();
+	CTR_TEST_CHECK(AdventureSession_ValleyBossAwaits(), "the retail adventure always moves there");
 
 	CTR_TEST_SECTION("Profile slots");
 	AdventureSlots_ResetCard();

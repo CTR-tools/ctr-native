@@ -42,7 +42,8 @@ static b32 CS_Camera_JustBeatBoss(void)
 	return GAME_TRACKER->podiumRewardID != NOFUNC && AdventureSession_PodiumBeatBoss();
 }
 
-// The win over Citadel City's boss is celebrated in Gem Stone Valley.
+// The win over Citadel City's boss is celebrated in Gem Stone Valley, unless a custom adventure
+// keeps its boss closed.
 static int CS_Camera_BeatenHub(void)
 {
 	return GAME_TRACKER->levelID == GEM_STONE_VALLEY ? ADV_HUB_CITADEL_CITY : AdventureRules_HubOfLevel(GAME_TRACKER->levelID);
@@ -62,15 +63,17 @@ static int CS_Camera_BossScene(void)
 	{
 		return CS_BOSS_INDEX;
 	}
-	// Each hub has an arrival scene and a boss-defeat scene.
-	return (GAME_TRACKER->levelID - GEM_STONE_VALLEY) * 2 + (CS_Camera_ShowsBossDefeat() ? 1 : 0);
+	return CS_Camera_ShowsBossDefeat() ? s_bossScenes[CS_Camera_BeatenHub()][CS_BOSS_SCENE_BEATEN]
+	                                   : s_bossScenes[AdventureRules_HubOfLevel(GAME_TRACKER->levelID)][CS_BOSS_SCENE_ARRIVAL];
 }
 
 // The boss a scene shows is the one of the garage it belongs to, who acts out the same moment
 // of their own scenes in its place.
 static struct BossCutsceneData CS_Camera_CastBossScene(int index)
 {
-	struct BossCutsceneData scene = D233.bossCS[index];
+	// A defeat shown in Citadel City stands where its boss's arrival does, as in the other hubs.
+	const b32 inCitadel = index == PINSTRIPE_BEAT && GAME_TRACKER->levelID == CITADEL_CITY;
+	struct BossCutsceneData scene = D233.bossCS[inCitadel ? PINSTRIPE_START : index];
 	int hub = ADV_HUB_GEM_STONE_VALLEY;
 	int moment = CS_BOSS_SCENE_FINALE;
 	for (int i = 0; i < LOAD_ADV_HUB_COUNT; i++)
@@ -93,10 +96,16 @@ static struct BossCutsceneData CS_Camera_CastBossScene(int index)
 	return scene;
 }
 
+// After Citadel City's boss is beaten, Gem Stone Valley's own speaks. In a custom adventure they
+// wait until they can be raced.
+static b32 CS_Camera_ValleyBossSpeaks(void)
+{
+	return GAME_TRACKER->levelID == GEM_STONE_VALLEY && (!AdventureSession_IsCustom() || AdventureSession_PodiumOpensBoss(GEM_STONE_VALLEY));
+}
+
 b32 CS_Camera_NextBossScene(void)
 {
-	// Citadel City's boss is beaten in Gem Stone Valley, whose own boss then speaks.
-	if (CS_Camera_BossScene() != PINSTRIPE_BEAT)
+	if (CS_Camera_BossScene() != PINSTRIPE_BEAT || !CS_Camera_ValleyBossSpeaks())
 	{
 		return false;
 	}
@@ -111,21 +120,15 @@ b32 CS_Camera_BoolGotoBoss(void)
 	const SVec3 *podiumPos;
 	struct GameTracker *gGT = GAME_TRACKER;
 
-	// If just got 18th relic
-	if (gGT->podiumRewardID == STATIC_RELIC && AdventureSession_RelicBroughtFinale())
+	if (AdventureSession_PodiumBringsFinale())
 	{
-		// If Oxide was not beaten twice yet
-		if (!AdventureSession_FinaleWon())
-		{
-			return 1;
-		}
+		return 1;
 	}
 
-	gGT = GAME_TRACKER;
 	if (CS_Camera_JustBeatBoss())
 	{
 		// Gem Stone Valley's own boss speaks next even if the beaten one has nothing to say.
-		return CS_Camera_ShowsBossDefeat() || gGT->levelID == GEM_STONE_VALLEY;
+		return CS_Camera_ShowsBossDefeat() || CS_Camera_ValleyBossSpeaks();
 	}
 
 	inst = gGT->drivers[0]->instSelf;
@@ -511,7 +514,7 @@ void CS_Camera_ThTick_Podium(struct Thread *th)
 					bossTracker = GAME_TRACKER;
 
 					CS_BOSS_INDEX = -1;
-					if (bossTracker->podiumRewardID != STATIC_RELIC || !AdventureSession_FinaleOffered())
+					if (!AdventureSession_PodiumBringsFinale())
 					{
 						return;
 					}

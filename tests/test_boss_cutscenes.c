@@ -49,9 +49,25 @@ bool AdventureSession_FinaleOffered(void)
 	return s_tracker.currAdvProfile.numRelics >= ADV_OXIDE_FINAL_RELIC_COUNT;
 }
 
-bool AdventureSession_RelicBroughtFinale(void)
+bool AdventureSession_PodiumBringsFinale(void)
 {
 	return AdventureSession_FinaleOffered();
+}
+
+static bool s_custom;
+
+bool AdventureSession_IsCustom(void)
+{
+	return s_custom;
+}
+
+// Whether the boss of the hub under test has just become available.
+static bool s_opensBoss;
+
+bool AdventureSession_PodiumOpensBoss(int hubLevel)
+{
+	(void)hubLevel;
+	return s_opensBoss;
 }
 
 static struct AdventureRules s_rules;
@@ -184,6 +200,7 @@ static void Reset(int mode, int index, CutscenePhase phase)
 	s_tracker.gameMode2 = VEH_FREEZE_PODIUM;
 	s_tracker.podiumRewardID = STATIC_KEY;
 	s_beatBoss = true;
+	s_custom = s_opensBoss = false;
 	s_stops = s_resumes = s_loads = s_prompts = 0;
 	s_levelRequests = 0;
 	s_tracker.levelID = N_SANITY_BEACH;
@@ -250,6 +267,7 @@ static void TestAllAutomaticSkips(void)
 		struct Thread camera = {0};
 		struct Thread actor = {0};
 		Reset(BOSS_CUTSCENES_SKIP, index, CS_WAIT_INPUT);
+		s_tracker.levelID = index == PINSTRIPE_BEAT ? GEM_STONE_VALLEY : N_SANITY_BEACH;
 		s_tracker.threadBuckets[OTHER].thread = &actor;
 		CS_Camera_ThTick_Boss(&camera);
 		CTR_TEST_CHECK(s_loads == 0 && s_prompts == 0, "automatic skip needs neither boss assets nor a prompt");
@@ -264,6 +282,7 @@ static void TestAllAutomaticSkips(void)
 
 	struct Thread camera = {0};
 	Reset(BOSS_CUTSCENES_SKIPPABLE, PINSTRIPE_BEAT, CS_WAIT_END);
+	s_tracker.levelID = GEM_STONE_VALLEY;
 	s_tracker.currAdvProfile.numRelics = ADV_OXIDE_FINAL_RELIC_COUNT;
 	s_pads.gamepad[0].buttonsTapped = BTN_START;
 	CS_Camera_ThTick_Boss(&camera);
@@ -336,6 +355,20 @@ static void TestBossesInOtherGarages(void)
 	s_rules.bosses[ADV_HUB_CITADEL_CITY].character = ADV_BOSS_PAPU_PAPU;
 	CTR_TEST_CHECK(ActsAs(LoadScene(GEM_STONE_VALLEY, true), PAPU_BEAT, PINSTRIPE_BEAT), "Citadel City's boss is beaten in Gem Stone Valley");
 	CTR_TEST_CHECK(CS_Camera_NextBossScene() && CS_BOSS_INDEX == OXIDE_TROPHIES, "whose own boss follows");
+	s_custom = true;
+	LoadScene(GEM_STONE_VALLEY, true);
+	CTR_TEST_CHECK(!CS_Camera_NextBossScene() && CS_Camera_BoolGotoBoss(), "but not in a custom adventure that keeps them closed");
+	s_rules.bosses[ADV_HUB_CITADEL_CITY].character = ADV_BOSS_NITROS_OXIDE;
+	CTR_TEST_CHECK(!CS_Camera_BoolGotoBoss(), "where the podium has no scene when Oxide was the one beaten");
+	s_opensBoss = true;
+	CTR_TEST_CHECK(CS_Camera_BoolGotoBoss(), "unless that win opened their garage");
+	s_rules.bosses[ADV_HUB_CITADEL_CITY].character = ADV_BOSS_PAPU_PAPU;
+	LoadScene(GEM_STONE_VALLEY, true);
+	CTR_TEST_CHECK(CS_Camera_NextBossScene() && CS_BOSS_INDEX == OXIDE_TROPHIES, "which then follows the defeat");
+	CTR_TEST_CHECK(ActsAs(LoadScene(CITADEL_CITY, false), PAPU_START, PINSTRIPE_START), "Citadel City's boss is introduced at its garage");
+	CTR_TEST_CHECK(ActsAs(LoadScene(CITADEL_CITY, true), PAPU_BEAT, PINSTRIPE_START), "where a defeat shown in that hub stands too");
+	CTR_TEST_CHECK(!CS_Camera_NextBossScene() && CS_Camera_BoolGotoBoss(), "and no other scene follows");
+	s_custom = false;
 	s_rules.bosses[ADV_HUB_N_SANITY_BEACH].character = ADV_BOSS_NITROS_OXIDE;
 	s_tracker.levelID = N_SANITY_BEACH;
 	CTR_TEST_CHECK(!CS_Camera_BoolGotoBoss(), "Oxide beaten in another hub leaves the podium without a scene");

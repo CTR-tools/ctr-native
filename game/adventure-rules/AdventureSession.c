@@ -67,7 +67,8 @@ static const struct AdventureProgress *AdventureSession_RetailProgress(void)
 	return &s_retailProgress;
 }
 
-// A boss made available waits for the next arrival at a hub, where it is introduced.
+// A boss made available, or their final challenge, waits for the next prize shown in a hub that can
+// introduce it.
 enum AdventureBossIntro
 {
 	ADV_BOSS_INTRO_NONE,
@@ -89,6 +90,7 @@ static struct
 	int enteredPad;
 	// How far the introduction of each hub's boss has gone.
 	uint8_t bossIntro[LOAD_ADV_HUB_COUNT];
+	uint8_t finaleIntro;
 } s_custom;
 
 void *AdventureSession_State(void)
@@ -465,9 +467,22 @@ bool AdventureSession_FinaleOffered(void)
 	return AdventureSession_Progress()->totals.sapphireRelics >= ADV_OXIDE_FINAL_RELIC_COUNT;
 }
 
-bool AdventureSession_RelicBroughtFinale(void)
+static bool AdventureSession_FinaleOpen(void)
 {
-	if (!AdventureSession_FinaleOffered())
+	return AdventureSession_FinaleOffered() && !AdventureSession_FinaleWon();
+}
+
+bool AdventureSession_PodiumBringsFinale(void)
+{
+	if (!AdventureSession_FinaleOpen())
+	{
+		return false;
+	}
+	if (s_custom.active)
+	{
+		return s_custom.finaleIntro == ADV_BOSS_INTRO_PLAYING;
+	}
+	if (AdventureSession_PrizeModel(AdventureSession_PodiumReward()) != STATIC_RELIC)
 	{
 		return false;
 	}
@@ -498,6 +513,7 @@ static int AdventureSession_GrantCustom(int event, int position, int *through)
 	{
 		wasOpen[hub] = AdventureSession_BossOpen(hub);
 	}
+	const bool finaleWasOpen = AdventureSession_FinaleOpen();
 	const int count = through ? AdventureProgress_GrantThrough(&s_custom.progress, &s_custom.rules, event, position, through)
 	                          : AdventureProgress_Grant(&s_custom.progress, &s_custom.rules, event, position);
 	if (!count)
@@ -511,6 +527,10 @@ static int AdventureSession_GrantCustom(int event, int position, int *through)
 			s_custom.bossIntro[hub] = ADV_BOSS_INTRO_PENDING;
 		}
 	}
+	if (!finaleWasOpen && AdventureSession_FinaleOpen())
+	{
+		s_custom.finaleIntro = ADV_BOSS_INTRO_PENDING;
+	}
 	return count;
 }
 
@@ -519,21 +539,60 @@ bool AdventureSession_PodiumOpensBoss(int hubLevel)
 	// Only retail trophies count towards a retail boss, so any podium that finds it open
 	// has just opened it.
 	const int hub = AdventureRules_HubOfLevel(hubLevel);
-	return AdventureSession_BossOpen(hub) && (!s_custom.active || s_custom.bossIntro[hub] != ADV_BOSS_INTRO_NONE);
+	return AdventureSession_BossOpen(hub) && (!s_custom.active || s_custom.bossIntro[hub] == ADV_BOSS_INTRO_PLAYING);
 }
 
-// The hub whose boss is still to be introduced and can be walked into, or the one arrived at.
-static int AdventureSession_HubToIntroduce(int arrival)
+static bool AdventureSession_CanIntroduce(int hub)
 {
-	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	// A hub the player cannot walk into could not be left either.
+	return s_custom.bossIntro[hub] == ADV_BOSS_INTRO_PENDING && AdventureSession_BossOpen(hub);
+}
+
+bool AdventureSession_ValleyBossAwaits(void)
+{
+	return !s_custom.active || AdventureSession_CanIntroduce(ADV_HUB_GEM_STONE_VALLEY);
+}
+
+// Introduces one boss, that of the hub arrived at if possible, and returns the hub to load for it.
+static int AdventureSession_IntroduceBoss(int arrival, bool staysThere)
+{
+	const int hubs = staysThere ? 1 : LOAD_ADV_HUB_COUNT;
+	for (int i = 0; i < hubs; i++)
 	{
-		// A hub the player cannot walk into could not be left either.
-		if (s_custom.bossIntro[hub] == ADV_BOSS_INTRO_PENDING && AdventureSession_BossOpen(hub))
+		const int hub = (arrival + i) % LOAD_ADV_HUB_COUNT;
+		if (AdventureSession_CanIntroduce(hub))
 		{
+			s_custom.bossIntro[hub] = ADV_BOSS_INTRO_PLAYING;
 			return hub;
 		}
 	}
 	return arrival;
+}
+
+// Scenes start from a podium, so an arrival with nothing to show introduces nobody. Returns the
+// hub to load.
+static int AdventureSession_Introduce(int arrival, s16 *podiumRewardID)
+{
+	const struct AdventureAward *pending = &s_custom.pending;
+	const bool pendingPrize = pending->count && AdventureSession_PrizeModel(pending->rewards[pending->count - 1]) != NOFUNC;
+	if (*podiumRewardID == NOFUNC && !pendingPrize)
+	{
+		return arrival;
+	}
+	// The scene of a boss just beaten belongs to the hub returned to.
+	const bool beatBoss = *podiumRewardID != NOFUNC && s_custom.shown.fromBoss;
+	const int hub = AdventureSession_IntroduceBoss(arrival, beatBoss);
+	const bool bossPlays = s_custom.bossIntro[hub] == ADV_BOSS_INTRO_PLAYING;
+	if (!bossPlays && !beatBoss && s_custom.finaleIntro == ADV_BOSS_INTRO_PENDING && AdventureSession_FinaleOpen())
+	{
+		s_custom.finaleIntro = ADV_BOSS_INTRO_PLAYING;
+	}
+	// Some races have no podium of their own.
+	if (*podiumRewardID == NOFUNC && (bossPlays || s_custom.finaleIntro == ADV_BOSS_INTRO_PLAYING))
+	{
+		*podiumRewardID = AdventureSession_ShowPrize();
+	}
+	return hub;
 }
 
 int AdventureSession_ArriveAtHub(int level, s16 *podiumRewardID)
@@ -551,22 +610,11 @@ int AdventureSession_ArriveAtHub(int level, s16 *podiumRewardID)
 			s_custom.bossIntro[hub] = ADV_BOSS_INTRO_NONE;
 		}
 	}
-	// The scene of a boss just beaten belongs to the hub returned to.
-	const bool beatBoss = *podiumRewardID != NOFUNC && s_custom.shown.fromBoss;
-	const bool stays = beatBoss || s_custom.bossIntro[arrival] == ADV_BOSS_INTRO_PENDING;
-	const int hubLevel = GEM_STONE_VALLEY + (stays ? arrival : AdventureSession_HubToIntroduce(arrival));
-	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	if (s_custom.finaleIntro == ADV_BOSS_INTRO_PLAYING)
 	{
-		if (s_custom.bossIntro[hub] == ADV_BOSS_INTRO_PENDING)
-		{
-			s_custom.bossIntro[hub] = ADV_BOSS_INTRO_PLAYING;
-		}
+		s_custom.finaleIntro = ADV_BOSS_INTRO_NONE;
 	}
-	// The boss is introduced from a podium, which some races do not have.
-	if (*podiumRewardID == NOFUNC && AdventureSession_PodiumOpensBoss(hubLevel))
-	{
-		*podiumRewardID = AdventureSession_ShowPrize();
-	}
+	const int hubLevel = GEM_STONE_VALLEY + AdventureSession_Introduce(arrival, podiumRewardID);
 	s_custom.hudPrizePending = *podiumRewardID == NOFUNC && s_custom.pending.count != 0;
 	if (s_custom.hudPrizePending)
 	{

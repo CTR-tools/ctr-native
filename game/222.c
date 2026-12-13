@@ -645,8 +645,9 @@ race_won:
 				}
 			}
 
-			// The podium for Citadel City's boss is in Gem Stone Valley.
-			if ((GAME_TRACKER->bossID == ADV_BOSS_ID_CITADEL_CITY) && (GAME_TRACKER->podiumRewardID != NOFUNC) && AdventureSession_PodiumBeatBoss())
+			// The podium for Citadel City's boss is in Gem Stone Valley, where the next one waits.
+			if ((GAME_TRACKER->bossID == ADV_BOSS_ID_CITADEL_CITY) && (GAME_TRACKER->podiumRewardID != NOFUNC) && AdventureSession_PodiumBeatBoss() &&
+			    AdventureSession_ValleyBossAwaits())
 			{
 				MainRaceTrack_RequestLoad(GEM_STONE_VALLEY);
 				return;

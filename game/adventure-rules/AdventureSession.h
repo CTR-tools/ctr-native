@@ -125,16 +125,17 @@ void AdventureSession_Summary(const u32 *rewards, struct AdventureSummary *summa
 // there, whether or not the first race was won.
 bool AdventureSession_FinaleOffered(void);
 
-// Whether the relic just won is the one that brought the final challenge.
-bool AdventureSession_RelicBroughtFinale(void);
+// Whether the prize on the podium introduces the final challenge: in the retail adventure, the
+// relic that brought it; in a custom one, the first prize once it is open, the first race won.
+bool AdventureSession_PodiumBringsFinale(void);
 
 // Awards one reward position of the active adventure. True only when it was not owned
 // before, so the caller shows the prize once.
 bool AdventureSession_Grant(int event, int position);
 bool AdventureSession_GrantPad(int kind, int pad, int position);
 
-// The level a load really goes to. Arriving at a hub after a custom race that opened a boss
-// leads to that boss's hub, and puts the last reward on a podium when the race had none.
+// The level a load really goes to. Arriving at a hub with a prize while a custom boss waits to be
+// introduced leads to that boss's hub, and puts the prize on a podium when the race had none.
 int AdventureSession_ArriveAtHub(int level, s16 *podiumRewardID);
 
 // Consumes the custom reward animation for an arrival without a podium.
@@ -158,6 +159,9 @@ int AdventureSession_ShowPrize(void);
 int AdventureSession_PodiumReward(void);
 // Whether the podium rewards a first win against a boss.
 bool AdventureSession_PodiumBeatBoss(void);
+// Whether Gem Stone Valley's boss is to be introduced after Citadel City's is beaten: always in the
+// retail adventure, only once they can be raced in a custom one.
+bool AdventureSession_ValleyBossAwaits(void);
 // Whether the boss of a hub has become available with the reward now being shown there.
 bool AdventureSession_PodiumOpensBoss(int hubLevel);
 
