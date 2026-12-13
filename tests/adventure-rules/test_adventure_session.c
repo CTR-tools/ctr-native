@@ -434,11 +434,26 @@ int main(void)
 	CTR_TEST_SECTION("Surprise Mode");
 	AdventureSession_BeginCustom(&swapped);
 	CTR_TEST_CHECK(!AdventureSession_PadHidden(TIGER_TEMPLE), "pads are known unless they are hidden");
-	AdventureSession_HidePads(true);
+	const int secretTrophy = AdventureSession_PadEvent(ADV_EVENT_TROPHY_RACE, TIGER_TEMPLE);
+	const int secretRelic = AdventureSession_PadEvent(ADV_EVENT_RELIC_RACE, TIGER_TEMPLE);
+	const int secretBoss = AdventureSession_BossEvent(N_SANITY_BEACH);
+	AdventureSession_HidePortals((struct AdventureSecrets){.destination = true});
 	CTR_TEST_CHECK(AdventureSession_PadHidden(TIGER_TEMPLE) && AdventureSession_PadHidden(SKULL_ROCK) &&
 	               AdventureSession_PadHidden(AdventureRules_CupLevel(0)), "races, arenas and cups can be hidden");
+	CTR_TEST_CHECK(AdventureSession_RewardHidden(secretTrophy, 0) && !AdventureSession_RewardHidden(secretBoss, 0), "with their rewards, but not the bosses'");
 	AdventureSession_EnterPad(TIGER_TEMPLE);
-	CTR_TEST_CHECK(!AdventureSession_PadHidden(TIGER_TEMPLE) && AdventureSession_PadHidden(ROO_TUBES), "going through a pad reveals that one alone");
+	CTR_TEST_CHECK(!AdventureSession_PadHidden(TIGER_TEMPLE) && !AdventureSession_RewardHidden(secretTrophy, 0) && AdventureSession_PadHidden(ROO_TUBES),
+	               "going through a pad reveals that one alone");
+	AdventureSession_HidePortals((struct AdventureSecrets){.rewards = true});
+	CTR_TEST_CHECK(!AdventureSession_PadHidden(TIGER_TEMPLE) && AdventureSession_RewardHidden(secretTrophy, 0) && AdventureSession_RewardHidden(secretBoss, 0),
+	               "rewards can be hidden alone, the bosses' too");
+	AdventureSession_HidePortals((struct AdventureSecrets){.destination = true, .rewards = true});
+	AdventureSession_EnterPad(TIGER_TEMPLE);
+	CTR_TEST_CHECK(!AdventureSession_PadHidden(TIGER_TEMPLE) && AdventureSession_RewardHidden(secretTrophy, 0), "with both hidden, going through a pad leaves its rewards secret");
+	AdventureSession_Grant(secretTrophy, 0);
+	AdventureSession_Grant(secretRelic, ADV_RELIC_SAPPHIRE);
+	CTR_TEST_CHECK(!AdventureSession_RewardHidden(secretTrophy, 0) && !AdventureSession_RewardHidden(secretRelic, ADV_RELIC_SAPPHIRE) &&
+	               AdventureSession_RewardHidden(secretRelic, ADV_RELIC_GOLD), "each until it is earned");
 	AdventureSession_ExportCustom(&saved);
 	AdventureSession_EndCustom();
 	CTR_TEST_CHECK(!AdventureSession_PadHidden(ROO_TUBES), "the original campaign hides nothing");

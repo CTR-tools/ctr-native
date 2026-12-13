@@ -213,10 +213,11 @@ static s16 AH_Pause_RewardIcon(int rewardKind)
 	return AH_PAUSE_ICON_NONE;
 }
 
-// Shows the reward at a position of an event, unlocked once that position is collected; the next member when it shows one.
+// Shows the reward at a position of an event, unlocked once that position is collected, unless it is a secret; the next
+// member when it shows one.
 static struct AHPauseMember *AH_Pause_PlaceIcon(struct AHPauseMember *member, int event, int position, s32 x, s32 y)
 {
-	if (event < 0 || member->inst == NULL)
+	if (event < 0 || member->inst == NULL || AdventureSession_RewardHidden(event, position))
 	{
 		return member;
 	}
@@ -243,14 +244,13 @@ static b32 AH_Pause_ShowsArena(int pad)
 }
 
 // A portal's row: the track it plays and the rewards of the events it hosts. A retail row has one column per event, its
-// relic race showing the best relic owned; a custom one lines up every reward. A hidden portal shows none.
+// relic race showing the best relic owned; a custom one lines up every reward.
 static struct AHPauseMember *AH_Pause_DrawRow(struct AHPauseMember *member, int pad, s32 baseX, s32 iconX, s32 textX, s32 rowY, int textColor)
 {
 	const b32 custom = AdventureSession_IsCustom();
-	const b32 hidden = AdventureSession_PadHidden(pad);
 	int filled = 0;
 
-	for (size_t i = 0; !hidden && i < sizeof(s_pauseRowEvents) / sizeof(s_pauseRowEvents[0]); i++)
+	for (size_t i = 0; i < sizeof(s_pauseRowEvents) / sizeof(s_pauseRowEvents[0]); i++)
 	{
 		const int kind = s_pauseRowEvents[i].kind;
 		const int event = AdventureSession_PadEvent(kind, pad);

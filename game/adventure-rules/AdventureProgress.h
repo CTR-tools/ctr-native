@@ -35,6 +35,15 @@ struct AdventureSummary
 	int percent;
 };
 
+// What Surprise Mode keeps from the player about a portal.
+struct AdventureSecrets
+{
+	// Where it leads, and with it what it rewards, until they first go through.
+	bool destination;
+	// Each reward, until they earn it.
+	bool rewards;
+};
+
 // What the player has collected, by event index and reward position. It holds
 // no rules: the same state is read against whichever rules set the slot uses.
 struct AdventureProgress
@@ -45,8 +54,7 @@ struct AdventureProgress
 	struct AdventureRewardTotals totals;
 	bool granted[ADV_RULES_MAX_EVENTS][ADV_RULES_MAX_POSITIONS];
 	bool doorOpened[ADV_RULES_DOOR_COUNT];
-	// Portals whose destination and rewards stay secret until the player first goes through.
-	bool portalHidden[LOAD_ADV_HUB_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
+	struct AdventureSecrets secrets[LOAD_ADV_HUB_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
 };
 
 // Counts every reward position of every event once, as granted by `isGranted`.

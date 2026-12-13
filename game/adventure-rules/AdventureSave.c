@@ -6,7 +6,7 @@ void AdventureSave_FromProgress(struct AdventureSaveRecord *record, const struct
 	memset(record, 0, sizeof(*record));
 	memcpy(record->granted, progress->granted, sizeof(record->granted));
 	memcpy(record->doorOpened, progress->doorOpened, sizeof(record->doorOpened));
-	memcpy(record->portalHidden, progress->portalHidden, sizeof(record->portalHidden));
+	memcpy(record->secrets, progress->secrets, sizeof(record->secrets));
 }
 
 void AdventureSave_ToProgress(const struct AdventureSaveRecord *record, const struct AdventureRules *rules, struct AdventureProgress *progress)
@@ -29,7 +29,7 @@ void AdventureSave_ToProgress(const struct AdventureSaveRecord *record, const st
 			AdventureProgress_OpenDoor(progress, door);
 		}
 	}
-	memcpy(progress->portalHidden, record->portalHidden, sizeof(progress->portalHidden));
+	memcpy(progress->secrets, record->secrets, sizeof(progress->secrets));
 }
 
 void AdventureSave_Encode(const struct AdventureSaveRecord *record, uint8_t out[ADV_SAVE_ENCODED_SIZE])
@@ -59,7 +59,8 @@ void AdventureSave_Encode(const struct AdventureSaveRecord *record, uint8_t out[
 	{
 		for (int portal = 0; portal < ADV_RULES_PORTAL_LOOKUP_COUNT; portal++)
 		{
-			*cursor++ = record->portalHidden[hub][portal] ? 1 : 0;
+			const struct AdventureSecrets *secrets = &record->secrets[hub][portal];
+			*cursor++ = (uint8_t)((secrets->destination ? ADV_SAVE_SECRET_DESTINATION : 0) + (secrets->rewards ? ADV_SAVE_SECRET_REWARDS : 0));
 		}
 	}
 }
@@ -109,10 +110,15 @@ bool AdventureSave_Decode(struct AdventureSaveRecord *record, const uint8_t *in)
 	{
 		for (int portal = 0; portal < ADV_RULES_PORTAL_LOOKUP_COUNT; portal++)
 		{
-			if (!AdventureSave_ReadFlag(&cursor, &record->portalHidden[hub][portal]))
+			const uint8_t value = *cursor++;
+			if (value > ADV_SAVE_SECRET_DESTINATION + ADV_SAVE_SECRET_REWARDS)
 			{
 				return false;
 			}
+			record->secrets[hub][portal] = (struct AdventureSecrets){
+				.destination = (value & ADV_SAVE_SECRET_DESTINATION) != 0,
+				.rewards = (value & ADV_SAVE_SECRET_REWARDS) != 0,
+			};
 		}
 	}
 	return true;

@@ -214,17 +214,34 @@ int AdventureSession_ChallengeReward(int pad)
 	return event < 0 ? ADV_REWARD_KIND_TOKEN_RED : AdventureSession_Rules()->events[event].positions[0];
 }
 
-void AdventureSession_HidePads(bool hidden)
+void AdventureSession_HidePortals(struct AdventureSecrets secrets)
 {
-	for (int portal = 0; portal < LOAD_ADV_HUB_COUNT * ADV_RULES_PORTAL_LOOKUP_COUNT; portal++)
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
-		s_custom.progress.portalHidden[portal / ADV_RULES_PORTAL_LOOKUP_COUNT][portal % ADV_RULES_PORTAL_LOOKUP_COUNT] = hidden;
+		for (int portal = 0; portal < ADV_RULES_PORTAL_LOOKUP_COUNT; portal++)
+		{
+			s_custom.progress.secrets[hub][portal] = (struct AdventureSecrets){
+				.destination = secrets.destination && portal != ADV_RULES_OXIDE_PORTAL,
+				.rewards = secrets.rewards,
+			};
+		}
 	}
 }
 
 bool AdventureSession_PadHidden(int pad)
 {
-	return s_custom.active && AdventureSession_PortalOfPad(pad) != NULL && s_custom.progress.portalHidden[s_pads[pad].hub][s_pads[pad].portal];
+	return s_custom.active && AdventureSession_PortalOfPad(pad) != NULL && s_custom.progress.secrets[s_pads[pad].hub][s_pads[pad].portal].destination;
+}
+
+bool AdventureSession_RewardHidden(int event, int position)
+{
+	if (!s_custom.active || event < 0)
+	{
+		return false;
+	}
+	const struct AdventureEvent *entry = &s_custom.rules.events[event];
+	const struct AdventureSecrets *secrets = &s_custom.progress.secrets[entry->hub][entry->portal];
+	return secrets->destination || (secrets->rewards && !AdventureProgress_IsGranted(&s_custom.progress, event, position));
 }
 
 int AdventureSession_EnterPad(int pad)
@@ -235,7 +252,7 @@ int AdventureSession_EnterPad(int pad)
 		s_custom.enteredPad = pad;
 		if (AdventureSession_PortalOfPad(pad) != NULL)
 		{
-			s_custom.progress.portalHidden[s_pads[pad].hub][s_pads[pad].portal] = false;
+			s_custom.progress.secrets[s_pads[pad].hub][s_pads[pad].portal].destination = false;
 		}
 	}
 	return AdventureSession_RaceDestination(pad);

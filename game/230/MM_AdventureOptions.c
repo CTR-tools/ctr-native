@@ -18,6 +18,9 @@ enum AdventureOption
 	ADV_OPTION_LOAD_CONFIGURATION,
 	ADV_OPTION_SAVE_CONFIGURATION,
 	ADV_OPTION_START,
+	// Surprise Mode's page
+	ADV_OPTION_SURPRISE_PORTALS,
+	ADV_OPTION_SURPRISE_REWARDS,
 	ADV_OPTION_COUNT,
 };
 
@@ -30,14 +33,17 @@ static const int s_adventureOptionLabels[ADV_OPTION_COUNT] = {
 	[ADV_OPTION_LOAD_CONFIGURATION] = LNG_EXPANDED_ADVENTURE_LOAD_CONFIGURATION,
 	[ADV_OPTION_SAVE_CONFIGURATION] = LNG_EXPANDED_ADVENTURE_SAVE_CONFIGURATION,
 	[ADV_OPTION_START] = LNG_EXPANDED_ADVENTURE_START,
+	[ADV_OPTION_SURPRISE_PORTALS] = LNG_EXPANDED_ADVENTURE_SURPRISE_PORTALS,
+	[ADV_OPTION_SURPRISE_REWARDS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REWARDS,
 };
 
 // The file dialog being waited on, and what the last one led to (0 for nothing to say).
 static enum AdventureOption s_pendingFile = ADV_OPTION_COUNT;
 static int s_notice;
 
-// Whether the new Adventure hides what its portals hold, kept for the next visit.
-static bool s_surprise;
+// What the new Adventure hides, kept for the next visit, and whether the page to choose it is open.
+static struct AdventureSecrets s_surprise;
+static bool s_surpriseOpen;
 
 // The rows on screen, in order: Chaos Setup only shows while Chaos is on.
 static int AdventureOptions_Rows(enum AdventureOption rows[ADV_OPTION_COUNT])
@@ -45,7 +51,8 @@ static int AdventureOptions_Rows(enum AdventureOption rows[ADV_OPTION_COUNT])
 	int count = 0;
 	for (int option = 0; option < ADV_OPTION_COUNT; option++)
 	{
-		if (option != ADV_OPTION_CHAOS_SETUP || sdata->chaosSettings.armed)
+		const bool surprise = option == ADV_OPTION_SURPRISE_PORTALS || option == ADV_OPTION_SURPRISE_REWARDS;
+		if (surprise == s_surpriseOpen && (option != ADV_OPTION_CHAOS_SETUP || sdata->chaosSettings.armed))
 		{
 			rows[count++] = (enum AdventureOption)option;
 		}
@@ -62,6 +69,8 @@ static bool AdventureOptions_Enabled(enum AdventureOption option)
 	case ADV_OPTION_RANDOMIZE:
 	case ADV_OPTION_LOAD_CONFIGURATION:
 	case ADV_OPTION_SAVE_CONFIGURATION:
+	case ADV_OPTION_SURPRISE_PORTALS:
+	case ADV_OPTION_SURPRISE_REWARDS:
 		return true;
 	case ADV_OPTION_START:
 		return !sdata->chaosSettings.armed || MM_ChaosConfig_CanConfirm();
@@ -85,9 +94,13 @@ static void AdventureOptions_DrawRow(const void *context, int row, int y, bool s
 	{
 		FullScreenMenu_DrawOnOff(sdata->chaosSettings.armed, y, ot);
 	}
-	else if (rows[row] == ADV_OPTION_SURPRISE && AdventureSession_IsCustom())
+	else if (rows[row] == ADV_OPTION_SURPRISE_PORTALS)
 	{
-		FullScreenMenu_DrawOnOff(s_surprise, y, ot);
+		FullScreenMenu_DrawOnOff(s_surprise.destination, y, ot);
+	}
+	else if (rows[row] == ADV_OPTION_SURPRISE_REWARDS)
+	{
+		FullScreenMenu_DrawOnOff(s_surprise.rewards, y, ot);
 	}
 	else if (rows[row] == ADV_OPTION_LOAD_CONFIGURATION && AdventureSession_IsCustom())
 	{
@@ -143,7 +156,22 @@ static void AdventureOptions_PollFile(void)
 	RECTMENU_ClearInput();
 }
 
-static void AdventureOptions_Activate(enum AdventureOption option, u32 tapped)
+static void AdventureOptions_ShowSurprise(struct RectMenu *menu, bool open)
+{
+	s_surpriseOpen = open;
+	menu->rowSelected = 0;
+	enum AdventureOption rows[ADV_OPTION_COUNT];
+	const int count = AdventureOptions_Rows(rows);
+	for (int row = 0; row < count; row++)
+	{
+		if (rows[row] == ADV_OPTION_SURPRISE)
+		{
+			menu->rowSelected = (s16)row;
+		}
+	}
+}
+
+static void AdventureOptions_Activate(struct RectMenu *menu, enum AdventureOption option, u32 tapped)
 {
 	if (option == ADV_OPTION_CHAOS && FullScreenMenu_ChoiceDirection(tapped) != 0)
 	{
@@ -152,10 +180,14 @@ static void AdventureOptions_Activate(enum AdventureOption option, u32 tapped)
 		FullScreenMenu_PlayChoiceSound(tapped);
 		return;
 	}
-	if (option == ADV_OPTION_SURPRISE && AdventureSession_IsCustom() && FullScreenMenu_ChoiceDirection(tapped) != 0)
+	if (option == ADV_OPTION_SURPRISE_PORTALS || option == ADV_OPTION_SURPRISE_REWARDS)
 	{
-		s_surprise = !s_surprise;
-		FullScreenMenu_PlayChoiceSound(tapped);
+		if (FullScreenMenu_ChoiceDirection(tapped) != 0)
+		{
+			bool *hidden = option == ADV_OPTION_SURPRISE_PORTALS ? &s_surprise.destination : &s_surprise.rewards;
+			*hidden = !*hidden;
+			FullScreenMenu_PlayChoiceSound(tapped);
+		}
 		return;
 	}
 	if (!FullScreenMenu_Confirm(tapped))
@@ -173,9 +205,16 @@ static void AdventureOptions_Activate(enum AdventureOption option, u32 tapped)
 		RECTMENU_ClearInput();
 		sdata->ptrDesiredMenu = MM_AdventureRandomize_Enter();
 	}
+	else if (option == ADV_OPTION_SURPRISE)
+	{
+		AdventureOptions_ShowSurprise(menu, true);
+	}
 	else if (option == ADV_OPTION_START)
 	{
-		AdventureSession_HidePads(s_surprise && AdventureSession_IsCustom());
+		if (AdventureSession_IsCustom())
+		{
+			AdventureSession_HidePortals(s_surprise);
+		}
 		RECTMENU_ClearInput();
 		SubmitName_RestoreName(0);
 		sdata->ptrDesiredMenu = &data.menuSubmitName;
@@ -198,12 +237,18 @@ static void AdventureOptions_Input(struct RectMenu *menu, struct FullScreenMenu_
 		s_notice = 0;
 	}
 	FullScreenMenu_NavScroll(pad, scroll, &menu->rowSelected, numRows);
-	if (FullScreenMenu_Back(tapped))
+	if (!FullScreenMenu_Back(tapped))
+	{
+		AdventureOptions_Activate(menu, rows[menu->rowSelected], tapped);
+	}
+	else if (s_surpriseOpen)
+	{
+		AdventureOptions_ShowSurprise(menu, false);
+	}
+	else
 	{
 		MM_NewLoad_ReopenCharacterSelect();
-		return;
 	}
-	AdventureOptions_Activate(rows[menu->rowSelected], tapped);
 }
 
 static void MM_MenuProc_AdventureOptions(struct RectMenu *menu)
@@ -228,7 +273,8 @@ static void MM_MenuProc_AdventureOptions(struct RectMenu *menu)
 	{
 		FullScreenMenu_DrawPrompt(LANG_GetString(s_notice), gGT->backBuffer->otMem.uiOT);
 	}
-	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_ADVENTURE_OPTIONS), 0, &scroll, numRows, menu->rowSelected, AdventureOptions_DrawRow, rows,
+	const int title = s_surpriseOpen ? LNG_EXPANDED_ADVENTURE_SURPRISE : LNG_EXPANDED_ADVENTURE_OPTIONS;
+	FullScreenMenu_DrawScreen(LANG_GetString(title), 0, &scroll, numRows, menu->rowSelected, AdventureOptions_DrawRow, rows,
 	                          gGT, gGT->backBuffer->otMem.uiOT);
 }
 
@@ -239,6 +285,7 @@ struct RectMenu *MM_AdventureOptions_Enter(void)
 	FullScreenMenu_SetShadedFrame(true);
 	s_pendingFile = ADV_OPTION_COUNT;
 	s_notice = 0;
+	s_surpriseOpen = false;
 	sdata->adventureOptionsMenu = (struct RectMenu){
 		.stringIndexTitle = RECTMENU_STRING_NONE,
 		.state = EXECUTE_FUNCPTR | DISABLE_INPUT_ALLOW_FUNCPTRS,

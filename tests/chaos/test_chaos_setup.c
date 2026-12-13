@@ -138,8 +138,8 @@ bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options,
 	return s_randomizeResult;
 }
 bool AdventureSession_IsCustom(void) { return s_loads > 0; }
-static bool s_padsHidden;
-void AdventureSession_HidePads(bool hidden) { s_padsHidden = hidden; }
+static struct AdventureSecrets s_secrets;
+void AdventureSession_HidePortals(struct AdventureSecrets secrets) { s_secrets = secrets; }
 enum AdventureRulesImport AdventureRulesFiles_Import(const char *path)
 {
 	(void)path;
@@ -1253,8 +1253,8 @@ static void TestAdventureOptionsScreen(void)
 
 	menu->rowSelected = 4;
 	OptionsFrame(0);
-	OptionsFrame(BTN_RIGHT);
-	CTR_TEST_CHECK(!s_surprise, "the original campaign has no Surprise Mode");
+	OptionsFrame(BTN_CROSS);
+	CTR_TEST_CHECK(!s_surpriseOpen, "the original campaign has no Surprise Mode");
 
 	for (int row = 5; row <= 6; row++)
 	{
@@ -1288,11 +1288,26 @@ static void TestAdventureOptionsScreen(void)
 
 	menu->rowSelected = 4;
 	OptionsFrame(0);
+	OptionsFrame(BTN_CROSS);
+	CTR_TEST_CHECK(s_surpriseOpen && menu->rowSelected == 0, "a custom adventure can have Surprise Mode, a page of its own");
+	menu->rowSelected = 1;
+	OptionsFrame(0);
 	OptionsFrame(BTN_RIGHT);
-	CTR_TEST_CHECK(s_surprise && !s_padsHidden, "a custom adventure can have Surprise Mode");
+	CTR_TEST_CHECK(s_surprise.rewards && !s_surprise.destination, "which can hide the rewards alone");
+	menu->rowSelected = 0;
+	OptionsFrame(0);
+	OptionsFrame(BTN_RIGHT);
+	CTR_TEST_CHECK(s_surprise.rewards && s_surprise.destination, "or the portals too");
+	menu->rowSelected = 1;
+	OptionsFrame(0);
+	OptionsFrame(BTN_RIGHT);
+	CTR_TEST_CHECK(!s_surprise.rewards && s_surprise.destination, "or only them");
+	s_racerReturns = 0;
+	OptionsFrame(BTN_TRIANGLE);
+	CTR_TEST_CHECK(!s_surpriseOpen && menu->rowSelected == 4 && s_racerReturns == 0, "Back returns to the row that opened it");
 	menu->rowSelected = 7;
 	OptionsFrame(BTN_CROSS);
-	CTR_TEST_CHECK(s_padsHidden, "which hides its pads at the start");
+	CTR_TEST_CHECK(s_secrets.destination && !s_secrets.rewards, "Start hides what was chosen");
 	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &data.menuSubmitName && s_nameEntries == 1, "Start goes on to name entry");
 
 	sdata->chaosSettings.durationSeconds = 25;

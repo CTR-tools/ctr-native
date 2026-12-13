@@ -8,9 +8,12 @@
 
 enum
 {
-	// Version 1 ends before the hidden portals.
+	// Version 1 ends before the portals' secrets.
 	ADV_SAVE_VERSION_REWARDS = 1,
 	ADV_SAVE_VERSION = 2,
+	// A portal's secrets share a byte.
+	ADV_SAVE_SECRET_DESTINATION = 1,
+	ADV_SAVE_SECRET_REWARDS = 2,
 	// One byte per field, little-endian numbers, no packing.
 	ADV_SAVE_SUMMARY_SIZE = 4,
 	ADV_SAVE_REWARDS_ENCODED_SIZE = 1 + 4 + ADV_SAVE_SUMMARY_SIZE + ADV_RULES_MAX_EVENTS * ADV_RULES_MAX_POSITIONS + ADV_RULES_DOOR_COUNT,
@@ -26,7 +29,7 @@ struct AdventureSaveRecord
 	// Collected positions by event index, and doors the player has seen open.
 	bool granted[ADV_RULES_MAX_EVENTS][ADV_RULES_MAX_POSITIONS];
 	bool doorOpened[ADV_RULES_DOOR_COUNT];
-	bool portalHidden[LOAD_ADV_HUB_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
+	struct AdventureSecrets secrets[LOAD_ADV_HUB_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
 };
 
 // Leaves the digest at 0 for whoever writes the rules file, and the summary empty.
@@ -38,7 +41,7 @@ void AdventureSave_ToProgress(const struct AdventureSaveRecord *record, const st
 // Writes ADV_SAVE_ENCODED_SIZE bytes.
 void AdventureSave_Encode(const struct AdventureSaveRecord *record, uint8_t out[ADV_SAVE_ENCODED_SIZE]);
 
-// False for an unknown version or a flag byte that is not 0 or 1. The first byte is the version,
+// False for an unknown version or a value out of range. The first byte is the version,
 // which tells how many follow.
 bool AdventureSave_Decode(struct AdventureSaveRecord *record, const uint8_t *in);
 
