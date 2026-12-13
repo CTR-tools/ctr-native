@@ -514,14 +514,9 @@ void CS_Podium_Prize_ThTick1(struct Thread *th)
 	struct Prize *prize = th->object;
 	int trig;
 
-	if (g_config.skipPodiumCeremonies)
+	if (g_config.skipPodiumCeremonies && CS_FINISHED == 0)
 	{
-		// Complete the reward handoff without the bounce/fly-to-HUD animation.
-		if (CS_FINISHED != 0)
-		{
-			prize->flyToHudFramesLeft = 1;
-			ThTick_SetAndExec(th, CS_Podium_Prize_ThTick3);
-		}
+		// With no podium to stand on, the prize only appears to fly to its counter.
 		return;
 	}
 
