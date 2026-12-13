@@ -14,6 +14,9 @@ enum
 // A custom character that is not installed leaves its place to the retail one it builds on.
 const char *AdventureBosses_Name(const struct AdventureBoss *boss);
 
+// For where the racer is chosen: tells the skins of a character apart.
+void AdventureBosses_FullName(const struct AdventureBoss *boss, char *buffer, size_t capacity);
+
 // "X's challenge" for the boss ID a race carries. Text that is not the game's own is written to
 // `buffer`, fitted to the screen.
 const char *AdventureBosses_Challenge(int bossID, char *buffer, size_t capacity);

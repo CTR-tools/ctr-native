@@ -82,8 +82,7 @@ static const struct NativeCharacterMetadata *CustomCharacters_Current(void)
 struct CustomCharactersListItem
 {
 	const struct NativeCharacterMetadata *entry;
-	// Two complete metadata names, their separator and one shared terminator.
-	char name[2 * sizeof(((struct NativeCharacterMetadata *)0)->name) + sizeof(" - ") - 2];
+	char name[CUSTOM_CHARACTER_FULL_NAME_BYTES];
 };
 
 static struct CustomCharactersListItem *s_customCharactersList;
@@ -123,7 +122,7 @@ static void CustomCharacters_SortList(void)
 	{
 		struct CustomCharactersListItem *item = &s_customCharactersList[i];
 		item->entry = NativeCharacterLibrary_Get(i);
-		CharacterEdit_FullName(item->entry, item->name, sizeof(item->name));
+		CustomCharacter_FullName(item->entry, item->name, sizeof(item->name));
 	}
 	qsort(s_customCharactersList, s_customCharactersListCount, sizeof(*s_customCharactersList), CustomCharacters_CompareItems);
 }

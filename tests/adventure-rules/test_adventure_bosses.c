@@ -13,12 +13,14 @@ int NativeTrackLibrary_AllowsDetectedMode(const struct NativeTrackMetadata *trac
 
 static struct AdventureBoss s_boss;
 static struct NativeCharacterMetadata s_custom;
+static struct NativeCharacterMetadata s_parent;
 static struct GameTracker s_tracker;
 
 const struct AdventureBoss *AdventureSession_Boss(int bossID) { (void)bossID; return &s_boss; }
 int AdventureSession_BossIdentity(int bossID) { return bossID; }
 const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity)
 {
+	if (s_parent.identity[0] != '\0' && strcmp(s_parent.identity, identity) == 0) { return &s_parent; }
 	return s_custom.identity[0] != '\0' && strcmp(s_custom.identity, identity) == 0 ? &s_custom : NULL;
 }
 const char *NativeCharacterLibrary_ModelPath(const struct NativeCharacterMetadata *entry, int detail) { (void)entry; (void)detail; return NULL; }
@@ -69,8 +71,24 @@ int main(void)
 	CTR_TEST_CHECK(strcmp(AdventureBosses_Challenge(ADV_BOSS_ID_CITADEL_CITY, text, sizeof(text)), "MY CAT'S CHALLENGE") == 0, "bring their name");
 	AdventureBosses_Field(ADV_BOSS_ID_CITADEL_CITY, 2);
 	CTR_TEST_CHECK(data.characterIDs[2] == PURA && CustomCharacter_IsSelected(2) && strcmp(sdata->customCharacters[2].identity, "my.cat") == 0, "and race as themselves");
+
+	CTR_TEST_SECTION("Skins");
+	strcpy(s_custom.skinOf, "pura");
+	AdventureBosses_FullName(&s_boss, text, sizeof(text));
+	CTR_TEST_CHECK(strcmp(AdventureBosses_Name(&s_boss), "T7") == 0 && strcmp(text, "T7 - MY CAT") == 0, "go by the retail character they belong to");
+	strcpy(s_parent.identity, "my.dog");
+	strcpy(s_parent.name, "MY DOG");
+	strcpy(s_custom.skinOf, "my.dog");
+	AdventureBosses_FullName(&s_boss, text, sizeof(text));
+	CTR_TEST_CHECK(!s_parent.active && strcmp(AdventureBosses_Name(&s_boss), "MY DOG") == 0 && strcmp(text, "MY DOG - MY CAT") == 0,
+	               "or by the custom one, even inactive");
+	s_parent.identity[0] = '\0';
+	AdventureBosses_FullName(&s_boss, text, sizeof(text));
+	CTR_TEST_CHECK(strcmp(AdventureBosses_Name(&s_boss), "MY CAT") == 0 && strcmp(text, "MY CAT") == 0, "and by their own name once that is gone");
+
+	CTR_TEST_SECTION("Characters no longer installed");
 	s_custom.identity[0] = '\0';
 	AdventureBosses_Field(ADV_BOSS_ID_CITADEL_CITY, 2);
-	CTR_TEST_CHECK(data.characterIDs[2] == PINSTRIPE && !CustomCharacter_IsSelected(2), "unless no longer installed, when the retail one takes their place");
+	CTR_TEST_CHECK(data.characterIDs[2] == PINSTRIPE && !CustomCharacter_IsSelected(2), "leave their place to the retail one");
 	return CtrTest_Summary();
 }

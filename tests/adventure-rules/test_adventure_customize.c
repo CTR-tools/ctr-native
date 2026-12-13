@@ -23,6 +23,7 @@ const struct AdventureRules *AdventureSession_Rules(void) { return &s_active; }
 const struct AdventureRules *AdventureSession_RetailRules(void) { return &s_retail; }
 int AdventureSession_TokenColor(int level) { return s_fixture.source.tokenColorByLevel[level]; }
 const char *AdventureBosses_Name(const struct AdventureBoss *boss) { return boss->custom[0] != '\0' ? boss->custom : "RETAIL"; }
+void AdventureBosses_FullName(const struct AdventureBoss *boss, char *buffer, size_t capacity) { snprintf(buffer, capacity, "%s", AdventureBosses_Name(boss)); }
 void RECTMENU_ClearInput(void) {}
 static struct CharacterReference s_pickedFrom;
 static MM_CharacterPicked s_picked;

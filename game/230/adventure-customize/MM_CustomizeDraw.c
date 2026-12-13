@@ -87,7 +87,7 @@ static void Customize_RowValue(const struct CustomizeRow *row, char *text, size_
 	case CUSTOMIZE_ROW_EVENT: value = LANG_GetString(portal->events[row->index] >= 0 ? LNG_EXPANDED_ON : LNG_EXPANDED_OFF); break;
 	case CUSTOMIZE_ROW_REWARD: Customize_RewardName(&s_customizeOne, s_customize.rules.events[portal->events[row->index]].positions[row->detail], text, capacity); return;
 	case CUSTOMIZE_ROW_ACCESS: Customize_RequirementText(&s_customize.rules, &portal->access[row->index], text, capacity); return;
-	case CUSTOMIZE_ROW_BOSS_CHARACTER: value = AdventureBosses_Name(boss); break;
+	case CUSTOMIZE_ROW_BOSS_CHARACTER: AdventureBosses_FullName(boss, text, capacity); return;
 	case CUSTOMIZE_ROW_BOSS_WEAPONS: value = Customize_WeaponsName(boss->weapons); break;
 	case CUSTOMIZE_ROW_CLAUSE:
 		snprintf(text, capacity, "%d", AdventureRules_Amount(Customize_Gate(&s_customize.rules, s_customize.gate), row->index, row->detail));

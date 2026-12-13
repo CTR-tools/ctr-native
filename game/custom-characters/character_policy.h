@@ -3,6 +3,7 @@
 
 #include <common.h>
 #include <character_defaults.h>
+#include <character_reference.h>
 #include <platform/custom-characters/native_character_import.h>
 #include <platform/custom-characters/native_character_library.h>
 #include <stdio.h>
@@ -124,6 +125,36 @@ static inline const struct NativeCharacterMetadata *CustomCharacter_FindPlayable
 {
 	const struct NativeCharacterMetadata *entry = identity != NULL && identity[0] != '\0' ? NativeCharacterLibrary_Find(identity) : NULL;
 	return entry != NULL && CustomCharacter_GetBaseID(entry->base) >= 0 ? entry : NULL;
+}
+
+enum { CUSTOM_CHARACTER_FULL_NAME_BYTES = 2 * NATIVE_CHARACTER_TEXT_BYTES + sizeof(" - ") - 2 };
+
+// The name of the character a skin is saved under, installed or retail, even while one of the
+// two is inactive. NULL for anyone who is not a skin, or whose parent is gone.
+static inline const char *CustomCharacter_SkinParentName(const struct NativeCharacterMetadata *entry)
+{
+	if (entry->skinOf[0] == '\0') { return NULL; }
+	const struct NativeCharacterMetadata *parent = NativeCharacterLibrary_Find(entry->skinOf);
+	if (parent != NULL) { return parent != entry ? parent->name : NULL; }
+	const int retail = CustomCharacter_GetBaseID(entry->skinOf);
+	return retail >= 0 ? LANG_GetString(GAME_CHARACTER_METADATA[retail].name_LNG_long) : NULL;
+}
+
+// "parent - skin" for a skin, otherwise the character's own name.
+static inline void CustomCharacter_FullName(const struct NativeCharacterMetadata *entry, char *out, size_t size)
+{
+	const char *parentName = CustomCharacter_SkinParentName(entry);
+	if (parentName != NULL) { snprintf(out, size, "%s - %s", parentName, entry->name); }
+	else { snprintf(out, size, "%s", entry->name); }
+}
+
+// What the game calls a character: a skin goes by its parent's name.
+static inline const char *Character_Name(struct CharacterReference character)
+{
+	const struct NativeCharacterMetadata *custom = CustomCharacter_FindPlayable(character.identity);
+	if (custom == NULL) { return LANG_GetString(GAME_CHARACTER_METADATA[character.baseID].name_LNG_long); }
+	const char *parentName = CustomCharacter_SkinParentName(custom);
+	return parentName != NULL ? parentName : custom->name;
 }
 
 // Prepare at library/roster lifecycle boundaries. Display queries only consume

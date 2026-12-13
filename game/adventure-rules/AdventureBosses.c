@@ -13,8 +13,20 @@ enum
 
 const char *AdventureBosses_Name(const struct AdventureBoss *boss)
 {
+	return Character_Name((struct CharacterReference){.baseID = boss->character, .identity = boss->custom});
+}
+
+void AdventureBosses_FullName(const struct AdventureBoss *boss, char *buffer, size_t capacity)
+{
 	const struct NativeCharacterMetadata *custom = CustomCharacter_FindPlayable(boss->custom);
-	return custom != NULL ? custom->name : LANG_GetString(data.MetaDataCharacters[boss->character].name_LNG_long);
+	if (custom == NULL)
+	{
+		snprintf(buffer, capacity, "%s", AdventureBosses_Name(boss));
+		return;
+	}
+	char name[CUSTOM_CHARACTER_FULL_NAME_BYTES];
+	CustomCharacter_FullName(custom, name, sizeof(name));
+	ContentText_Copy(buffer, capacity, name);
 }
 
 const char *AdventureBosses_Challenge(int bossID, char *buffer, size_t capacity)

@@ -58,7 +58,10 @@ invalidates entry pointers; the menu therefore navigates by identity.
 
 `NativeCharacterLibrary_PrepareActive` resolves skin parents after activation;
 custom identities take precedence over retail names. Missing, inactive, self or
-skin parents leave the entry standalone without changing the saved key. Family
+skin parents leave the entry standalone without changing the saved key. Names do not
+depend on activation: `Character_Name` (the parent's name for a skin) and
+`CustomCharacter_FullName` (`parent - skin`) in `character_policy.h` resolve the saved
+key, and every screen that names a character goes through them. Family
 queries in `character_skins.h` derive members from the prepared active roster.
 The expanded character select snapshots parents and skins and opens a per-player
 member list. `LOAD_Roster.h` prepares one candidate per family and consumes a

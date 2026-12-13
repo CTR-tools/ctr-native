@@ -1,7 +1,7 @@
 #ifndef CTR_MM_CHARACTER_EDIT_C
 #define CTR_MM_CHARACTER_EDIT_C
 
-#include <game/custom-characters/character_policy.h>
+#include <game/custom-characters/character_skins.h>
 #include <custom-characters/character_edit_rows.h>
 #include <platform/custom-characters/native_character_library.h>
 #include <character_icon.h>
@@ -97,23 +97,6 @@ static inline void CharacterEdit_DrawTitleIcon(const struct NativeCharacterMetad
 	CharacterEdit_DrawIcon(entry, x, y, scale, gGT, ot);
 }
 
-// Display name of the character an installed skin belongs to, or NULL when it has none.
-static inline const char *CharacterEdit_SkinParentName(const struct NativeCharacterMetadata *entry)
-{
-	int retailID;
-	const struct NativeCharacterMetadata *parent;
-	if (entry->skinOf[0] == '\0' || !NativeCharacterLibrary_SkinParent(entry, &retailID, &parent)) { return NULL; }
-	return parent != NULL ? parent->name : sdata->lngStrings[GAME_CHARACTER_METADATA[retailID].name_LNG_long];
-}
-
-// "parent - skin" for a skin, otherwise the character's own name.
-static inline void CharacterEdit_FullName(const struct NativeCharacterMetadata *entry, char *out, size_t size)
-{
-	const char *parentName = CharacterEdit_SkinParentName(entry);
-	if (parentName != NULL) { snprintf(out, size, "%s - %s", parentName, entry->name); }
-	else { snprintf(out, size, "%s", entry->name); }
-}
-
 static inline const char *CharacterEdit_Value(const struct NativeCharacterMetadata *entry, int field)
 {
 	switch (field)
@@ -129,8 +112,7 @@ static inline const char *CharacterEdit_Value(const struct NativeCharacterMetada
 	case CHARACTER_MENU_SKIN:
 	{
 		if (entry->skinOf[0] == '\0') { return LANG_GetString(LNG_EXPANDED_CHARACTERS_STANDALONE); }
-		const char *parentName = CharacterEdit_SkinParentName(entry);
-		if (parentName != NULL) { return parentName; }
+		if (CustomCharacter_IsSkin(entry)) { return CustomCharacter_SkinParentName(entry); }
 		// Import review edits a staged copy, not an installed library entry.
 		if (NativeCharacterLibrary_Find(entry->identity) != entry)
 		{

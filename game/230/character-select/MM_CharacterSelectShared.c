@@ -183,16 +183,14 @@ static void MM_Characters_DrawName(s32 menuPlayerIndex, s16 playerIcon)
 
 		// A skin keeps its own preview and author, but is labelled under its parent.
 		const struct NativeCharacterMetadata *customName = MM_Characters_CustomEntry(playerIcon);
-		const struct NativeCharacterMetadata *parent = NULL;
-		int retailParent = -1;
-		bool isSkin = customName != NULL && NativeCharacterLibrary_SkinParent(customName, &retailParent, &parent);
+		const char *parentName = customName != NULL ? CustomCharacter_SkinParentName(customName) : NULL;
 		const int rowScale = numPlyrNextGame >= 3 ? FP(0.75) : FP(1.0);
 		const int authorNameScale = numPlyrNextGame >= 3 ? FP(0.5) : FP(0.75);
 		int aboveNameY = namePosY;
 		const char *name = customName != NULL ? customName->name : *characterNameSlot;
-		if (isSkin)
+		if (parentName != NULL)
 		{
-			name = parent != NULL ? parent->name : localizedStrings[GAME_CHARACTER_METADATA[retailParent].name_LNG_long];
+			name = parentName;
 			char skinName[sizeof(customName->name)];
 			ContentText_Fit(skinName, sizeof(skinName), customName->name,
 			                (MM_CHARACTER_SELECT_WINDOW_WIDTH - 2 * MM_CHARACTER_SELECT_AUTHOR_MARGIN_X) * FP(1.0) / rowScale,
