@@ -31,7 +31,20 @@ struct AdventureRandomizeRow
 };
 
 // What the player asked to randomize, kept for the next visit.
-static struct AdventureRandomizerOptions s_randomizeOptions = {.destinations = true, .retailTracks = true, .ensureCups = true, .ensureArenas = true};
+static struct AdventureRandomizerOptions s_randomizeOptions = {
+	.destinations = true,
+	.cupTracks = true,
+	.rewards = true,
+	.keys = true,
+	.bossCharacters = true,
+	.bossWeapons = true,
+	.bossTracks = true,
+	.requirements = true,
+	.retailTracks = true,
+	.customTracks = ADV_RANDOMIZER_CUSTOM_WITH_BOTS,
+	.ensureCups = true,
+	.ensureArenas = true,
+};
 static int s_randomizeNotice;
 static enum AdventureRandomizePageID s_randomizePage;
 

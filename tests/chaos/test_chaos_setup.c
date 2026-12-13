@@ -1173,6 +1173,17 @@ static void SelectRandomizeRow(int label)
 static void TestRandomizeScreen(void)
 {
 	struct RectMenu *menu = MM_AdventureRandomize_Enter();
+	int off = 0;
+	for (int page = 0; page < ADV_RANDOMIZE_PAGE_COUNT; page++)
+	{
+		for (int row = 0; row < s_randomizePages[page].rowCount; row++)
+		{
+			const struct AdventureRandomizeRow *entry = &s_randomizePages[page].rows[row];
+			off += entry->kind == ADV_RANDOMIZE_ROW_TOGGLE && !*entry->toggle;
+		}
+	}
+	CTR_TEST_CHECK(off == 0 && s_randomizeOptions.customTracks != ADV_RANDOMIZER_CUSTOM_NONE, "every option starts on");
+	s_randomizeOptions = (struct AdventureRandomizerOptions){.destinations = true};
 	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY);
 	s_randomizeResult = true;
 	RandomizeFrame(BTN_CROSS);

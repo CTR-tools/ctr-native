@@ -467,6 +467,24 @@ static void TestPool(const struct AdventureRules *original)
 	CTR_TEST_CHECK_EQ(lost, 0, "ensured cups and crystal challenges are always there");
 	CTR_TEST_CHECK(arenas == 0 && dropped > 500, "otherwise arenas go with the retail tracks and cups take their chance");
 
+	// What the menu starts from.
+	const struct AdventureRandomizerOptions everything = {RETAIL_POOL,
+	                                                      .customTracks = ADV_RANDOMIZER_CUSTOM_WITH_BOTS,
+	                                                      .destinations = true,
+	                                                      .cupTracks = true,
+	                                                      .rewards = true,
+	                                                      .keys = true,
+	                                                      .bossCharacters = true,
+	                                                      .bossWeapons = true,
+	                                                      .bossTracks = true,
+	                                                      .requirements = true};
+	int unplayable = 0;
+	for (uint32_t seed = 0; seed < 1000; seed++)
+	{
+		unplayable += !AdventureRandomizer_Apply(&everything, seed) || !AdventureValidation_Playable(&s_active);
+	}
+	CTR_TEST_CHECK_EQ(unplayable, 0, "every option at once makes adventures that can be completed");
+
 	InstallTracks(2, 0, 0);
 	s_disabledTrack = "track-1";
 	options.ensureCups = true;
