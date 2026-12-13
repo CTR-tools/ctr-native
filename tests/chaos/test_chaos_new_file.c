@@ -33,7 +33,6 @@ int NativeTrackRecords_SaveCurrent(enum NativeTrackRecordKind kind, const struct
 void AdventureSlots_ResetCard(void) {}
 void AdventureSession_EndCustom(void) {}
 void AdventureSession_Summary(const u32 *rewards, struct AdventureSummary *summary) { (void)rewards; *summary = (struct AdventureSummary){0}; }
-void AdventureSlots_Summary(int slot, const u32 *rewards, struct AdventureSummary *summary) { (void)slot; (void)rewards; *summary = (struct AdventureSummary){0}; }
 void Platform_LogWarn(const char *fmt, ...) { (void)fmt; }
 
 // This fixture exercises the new-file flow without a custom track library.

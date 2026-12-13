@@ -145,13 +145,28 @@ bool AdventureSlots_Record(int slot, struct AdventureSaveRecord *record)
 
 void AdventureSlots_Summary(int slot, const u32 *rewards, struct AdventureSummary *summary)
 {
-	struct AdventureSaveRecord record;
-	if (AdventureSlots_Record(slot, &record))
+	if (!AdventureSession_ValidSlot(slot))
 	{
-		*summary = record.summary;
+		AdventureRetailBits_Summary(rewards, summary);
 		return;
 	}
-	AdventureRetailBits_Summary(rewards, summary);
+	if (s_slots[slot].custom)
+	{
+		*summary = s_slots[slot].record.summary;
+		return;
+	}
+	// Key the derived figures by the bits themselves, including after a checkpoint restore.
+	static struct
+	{
+		u32 rewards[ADV_PROGRESS_WORD_COUNT];
+		struct AdventureSummary summary;
+	} retail[MEMCARD_ADV_PROFILE_COUNT];
+	if (memcmp(retail[slot].rewards, rewards, sizeof(retail[slot].rewards)) != 0)
+	{
+		memcpy(retail[slot].rewards, rewards, sizeof(retail[slot].rewards));
+		AdventureRetailBits_Summary(rewards, &retail[slot].summary);
+	}
+	*summary = retail[slot].summary;
 }
 
 void AdventureSlots_SetRecord(int slot, const struct AdventureSaveRecord *record)

@@ -39,8 +39,7 @@ static void AH_Garage_ShowRequirements(struct BossGarageDoor *garage, struct Thr
 	struct AdventureUnlockProgress requirements[ADV_RULES_MAX_CLAUSES];
 	const int count = g_config.unlockAllPortals ? 0 : AdventureSession_ShownBossRequirements(GAME_TRACKER->levelID, requirements);
 	const Vec3 threshold = AH_Garage_Threshold(garageInst);
-	const Vec3 anchor = AH_Requirements_BeforeOpening(&threshold, AH_Garage_Facing(garageInst));
-	AH_Requirements_Show(&garage->requirements, t, &anchor, AH_REQUIREMENT_OPENING_COLUMNS, requirements, count);
+	AH_Requirements_ShowOpening(&garage->requirements, t, &threshold, AH_Garage_Facing(garageInst), requirements, count);
 	struct Instance *const leaves[AH_REQUIREMENT_LEAF_COUNT] = {garageInst, garage->garageTopInst};
 	AH_Requirements_KeepLeafBiases(&garage->requirements, leaves);
 }

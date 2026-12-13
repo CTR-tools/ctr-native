@@ -104,11 +104,12 @@ static int AdventureRetailBits_Count(const u32 *rewards, int firstBit, int count
 	return owned;
 }
 
-int AdventureRetailBits_Percent(const u32 *rewards)
+void AdventureRetailBits_Summary(const u32 *rewards, struct AdventureSummary *summary)
 {
-	int percent = RETAIL_PERCENT_PER_RELIC_OR_TROPHY * (AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_SAPPHIRE_RELIC, ADV_REWARD_RELIC_TRACK_COUNT) +
-	                                                    AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_TROPHY, ADV_REWARD_RACE_TRACK_COUNT));
-	percent += AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_BOSS_KEY, ADV_REWARD_HUB_COUNT);
+	summary->trophies = AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_TROPHY, ADV_REWARD_RACE_TRACK_COUNT);
+	summary->keys = AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_BOSS_KEY, ADV_REWARD_HUB_COUNT);
+	summary->relics = AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_SAPPHIRE_RELIC, ADV_REWARD_RELIC_TRACK_COUNT);
+	int percent = RETAIL_PERCENT_PER_RELIC_OR_TROPHY * (summary->relics + summary->trophies) + summary->keys;
 	percent += AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_CTR_TOKEN, ADV_REWARD_RACE_TRACK_COUNT);
 	percent += AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_PURPLE_TOKEN, ADV_REWARD_HUB_COUNT);
 	percent += AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_GEM, ADV_REWARD_GEM_COUNT);
@@ -124,13 +125,5 @@ int AdventureRetailBits_Percent(const u32 *rewards)
 	{
 		percent += RETAIL_PERCENT_ALL_GOLD_BONUS;
 	}
-	return percent;
-}
-
-void AdventureRetailBits_Summary(const u32 *rewards, struct AdventureSummary *summary)
-{
-	summary->trophies = AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_TROPHY, ADV_REWARD_RACE_TRACK_COUNT);
-	summary->keys = AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_BOSS_KEY, ADV_REWARD_HUB_COUNT);
-	summary->relics = AdventureRetailBits_Count(rewards, ADV_REWARD_FIRST_SAPPHIRE_RELIC, ADV_REWARD_RELIC_TRACK_COUNT);
-	summary->percent = AdventureRetailBits_Percent(rewards);
+	summary->percent = percent;
 }

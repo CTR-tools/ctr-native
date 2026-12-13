@@ -638,6 +638,16 @@ int main(void)
 	CTR_TEST_CHECK(listed.trophies == 1 && listed.percent == ActivePercent(), "a custom slot lists its own figures");
 	AdventureSlots_Summary(1, GAME_ADV_PROGRESS.rewards, &listed);
 	CTR_TEST_CHECK(listed.trophies == 0 && listed.percent == 0, "a retail slot lists its profile's");
+	u32 listedRewards[ADV_PROGRESS_WORD_COUNT] = {0};
+	UNLOCK_ADV_BIT(listedRewards, ADV_REWARD_FIRST_TROPHY);
+	UNLOCK_ADV_BIT(listedRewards, ADV_REWARD_FIRST_BOSS_KEY);
+	AdventureSlots_Summary(1, listedRewards, &listed);
+	CTR_TEST_CHECK(listed.trophies == 1 && listed.keys == 1 && listed.percent == 3, "replacing a retail slot refreshes its figures");
+	UNLOCK_ADV_BIT(listedRewards, ADV_REWARD_FIRST_SAPPHIRE_RELIC);
+	AdventureSlots_Summary(1, listedRewards, &listed);
+	CTR_TEST_CHECK(listed.relics == 1 && listed.percent == 5, "an in-place reward change refreshes the same slot");
+	AdventureSlots_Summary(1, GAME_ADV_PROGRESS.rewards, &listed);
+	CTR_TEST_CHECK(listed.trophies == 0 && listed.keys == 0 && listed.relics == 0 && listed.percent == 0, "restoring earlier rewards clears later figures");
 	CTR_TEST_CHECK(s_files[2] && !s_files[1], "and writes that slot's rules file");
 	s_writeFails = true;
 	CTR_TEST_CHECK(!AdventureSlots_Save(3) && !AdventureSlots_Record(3, &slotRecord), "a file that cannot be written leaves the slot as it was");

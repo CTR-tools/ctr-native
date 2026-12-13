@@ -4,7 +4,6 @@
 enum AHDoorConstants
 {
 	AH_DOOR_ACCESS_FLAG = 2,
-	AH_DOOR_INTERACTION_FORWARD_OFFSET = 0x300,
 	AH_DOOR_NEAR_DIST_SQ = 0x90000,
 	AH_DOOR_NEAR_DIST_MAX_SQ = AH_DOOR_NEAR_DIST_SQ - 1,
 	AH_DOOR_CAMERA_HOLD_FRAMES = CTR_SECONDS_TO_FRAMES(2),
@@ -47,20 +46,18 @@ static s32 AH_Door_Facing(const struct Instance *doorInst)
 static Vec3 AH_Door_Threshold(const struct Instance *doorInst)
 {
 	return (Vec3){
-		.x = doorInst->matrix.t[0] + (MATH_Cos((int)doorInst->instDef->rot.y) * (AH_DOOR_PAIR_OFFSET / 2) >> 0xc),
+		.x = CTR_MipsAddLo(doorInst->matrix.t[0], MATH_Cos(doorInst->instDef->rot.y) * (AH_DOOR_PAIR_OFFSET / 2) >> 0xc),
 		.y = doorInst->matrix.t[1],
-		.z = doorInst->matrix.t[2] + (MATH_Sin((int)doorInst->instDef->rot.y) * (AH_DOOR_PAIR_OFFSET / 2) >> 0xc),
+		.z = CTR_MipsAddLo(doorInst->matrix.t[2], MATH_Sin(doorInst->instDef->rot.y) * (AH_DOOR_PAIR_OFFSET / 2) >> 0xc),
 	};
 }
 
-static void AH_Door_ShowRequirements(struct WoodDoor *door, struct Thread *t, struct Instance *doorInst, b32 doorIsOpen)
+static void AH_Door_ShowRequirements(struct WoodDoor *door, struct Thread *t, struct Instance *doorInst, int doorIndex, b32 doorIsOpen)
 {
 	struct AdventureUnlockProgress requirements[ADV_RULES_MAX_CLAUSES];
-	const int doorIndex = AdventureSession_FindDoor(GAME_TRACKER->levelID, door->doorID);
 	const int count = doorIsOpen ? 0 : AdventureSession_ShownDoorRequirements(doorIndex, requirements);
 	const Vec3 threshold = AH_Door_Threshold(doorInst);
-	const Vec3 anchor = AH_Requirements_BeforeOpening(&threshold, AH_Door_Facing(doorInst));
-	AH_Requirements_Show(&door->requirements, t, &anchor, AH_REQUIREMENT_OPENING_COLUMNS, requirements, count);
+	AH_Requirements_ShowOpening(&door->requirements, t, &threshold, AH_Door_Facing(doorInst), requirements, count);
 	struct Instance *const leaves[AH_REQUIREMENT_LEAF_COUNT] = {doorInst, door->otherDoor};
 	AH_Requirements_KeepLeafBiases(&door->requirements, leaves);
 }
@@ -124,8 +121,6 @@ void AH_Door_ThDestroy(struct Thread *t)
 
 void AH_Door_ThTick(struct Thread *t)
 {
-	b32 doorIsOpen;
-	s16 requiredCount;
 	s16 numKeys;
 	u16 hintId;
 	s32 i;
@@ -137,11 +132,10 @@ void AH_Door_ThTick(struct Thread *t)
 	SVec3 desiredPos;
 	SVec3 desiredRot;
 
-	struct GameTracker *gGT;
-	struct GameTracker *initialTracker = GAME_TRACKER;
-	struct CameraDC *cDC = initialTracker->cameraDC;
+	struct GameTracker *gGT = GAME_TRACKER;
+	struct CameraDC *cDC = gGT->cameraDC;
 	register struct Instance *doorInst CTR_PSX_REGISTER("$21") = t->inst;
-	struct Driver *driver = initialTracker->drivers[0];
+	struct Driver *driver = gGT->drivers[0];
 	struct WoodDoor *door = t->object;
 	const int doorIndex = AdventureSession_FindDoor(GAME_TRACKER->levelID, door->doorID);
 	const Vec3 threshold = AH_Door_Threshold(doorInst);
@@ -149,24 +143,15 @@ void AH_Door_ThTick(struct Thread *t)
 	AH_Requirements_TickOpening(&door->requirements, leaves, &threshold, AH_Door_Facing(doorInst));
 
 	// Each route has its own reward bit, including the two beach doors.
-	doorIsOpen = false;
-
-	doorIsOpen = AdventureSession_DoorOpen(AdventureSession_FindDoor(GAME_TRACKER->levelID, door->doorID));
-    if (g_config.unlockAllGates)
-    {
-      doorIsOpen = true;
-    }
-	// Test the point just in front of the doorway, using wrapping MIPS distance arithmetic.
-	ratio = MATH_Cos((int)doorInst->instDef->rot.y);
-	distX = CTR_MipsSubLo(CTR_MipsAddLo(doorInst->matrix.t[0], ratio * AH_DOOR_INTERACTION_FORWARD_OFFSET >> 0xc), driver->instSelf->matrix.t[0]);
-	distY = CTR_MipsSubLo(doorInst->matrix.t[1], driver->instSelf->matrix.t[1]);
-	ratio = MATH_Sin((int)doorInst->instDef->rot.y);
-	distZ = CTR_MipsSubLo(CTR_MipsAddLo(doorInst->matrix.t[2], ratio * AH_DOOR_INTERACTION_FORWARD_OFFSET >> 0xc), driver->instSelf->matrix.t[2]);
+	const b32 doorIsOpen = g_config.unlockAllGates || AdventureSession_DoorOpen(doorIndex);
+	distX = CTR_MipsSubLo(threshold.x, driver->instSelf->matrix.t[0]);
+	distY = CTR_MipsSubLo(threshold.y, driver->instSelf->matrix.t[1]);
+	distZ = CTR_MipsSubLo(threshold.z, driver->instSelf->matrix.t[2]);
 	dist = (s32)((u32)CTR_MipsMulLo(distX, distX) + (u32)CTR_MipsMulLo(distY, distY) + (u32)CTR_MipsMulLo(distZ, distZ));
 	// Only the nearby door controls access through the collision boundary.
 	if (dist < AH_DOOR_NEAR_DIST_SQ)
 	{
-		if ((s16)doorIsOpen)
+		if (doorIsOpen)
 		{
 			GAME_DOOR_ACCESS_FLAGS |= AH_DOOR_ACCESS_FLAG;
 		}
@@ -176,18 +161,16 @@ void AH_Door_ThTick(struct Thread *t)
 		}
 	}
 
-	struct AdventureUnlockProgress unlock = {0};
-	AdventureSession_DoorUnlockProgress(doorIndex, &unlock);
-	requiredCount = (s16)unlock.needed;
 	// A boss-key cutscene elsewhere owns the player until it finishes.
-	gGT = GAME_TRACKER;
 	if ((gGT->gameMode2 & 4) != 0)
 	{
 		return;
 	}
 
-	if ((s16)doorIsOpen)
+	if (doorIsOpen)
+	{
 		goto doorOpened;
+	}
 
 	if ((AH_DOOR_NEAR_DIST_MAX_SQ < dist) && ((door->camFlags & WdCam_CutscenePlaying) == 0))
 	{
@@ -195,6 +178,9 @@ void AH_Door_ThTick(struct Thread *t)
 	}
 
 	// Queue each missing-key hint once; an open door has a separate greeting.
+	struct AdventureUnlockProgress unlock = {0};
+	AdventureSession_DoorUnlockProgress(doorIndex, &unlock);
+	const int requiredCount = unlock.needed;
 	if (!AdventureSession_DoorRequirementMet(doorIndex))
 	{
 		if (requiredCount == 1)
@@ -451,7 +437,6 @@ void AH_Door_LInB(struct Instance *inst)
 	s32 ratio;
 	s32 key;
 	s16 digit;
-	b16 doorIsOpen = false;
 	SVec3 rightRot;
 	SVec3 leftRot;
 	struct Thread *t = inst->thread;
@@ -527,13 +512,10 @@ void AH_Door_LInB(struct Instance *inst)
 	inst->model->headers->flags |= 2;
 	door->otherDoor->model->headers->flags |= 2;
 
-	doorIsOpen = AdventureSession_DoorOpen(AdventureSession_FindDoor(GAME_TRACKER->levelID, door->doorID));
-    if (g_config.unlockAllGates)
-    {
-        doorIsOpen = true;
-    }
-	AH_Door_ShowRequirements(door, t, inst, doorIsOpen);
-	if ((s16)doorIsOpen)
+	const int doorIndex = AdventureSession_FindDoor(GAME_TRACKER->levelID, door->doorID);
+	const b32 doorIsOpen = g_config.unlockAllGates || AdventureSession_DoorOpen(doorIndex);
+	AH_Door_ShowRequirements(door, t, inst, doorIndex, doorIsOpen);
+	if (doorIsOpen)
 	{
 		door->doorRot.y = AH_DOOR_OPEN_ROTATION;
 

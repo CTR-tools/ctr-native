@@ -213,15 +213,6 @@ int GAMEPROG_CustomSaveGhost(int levelID, const struct GhostHeader *ghost)
 	return 1;
 }
 
-static void GAMEPROG_ShowSummary(const struct AdventureSummary *summary)
-{
-	struct GameTracker *gGT = GAME_TRACKER;
-	gGT->currAdvProfile.numTrophies = summary->trophies;
-	gGT->currAdvProfile.numKeys = summary->keys;
-	gGT->currAdvProfile.numRelics = summary->relics;
-	gGT->currAdvProfile.completionPercent = summary->percent;
-}
-
 void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 {
 	struct GameTracker *gGT;
@@ -270,16 +261,10 @@ void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 
 	struct AdventureSummary summary;
 	AdventureSession_Summary(adv->rewards, &summary);
-	GAMEPROG_ShowSummary(&summary);
-}
-
-void GAMEPROG_SlotPercent(int slot, struct AdvProgress *adv)
-{
-	GAMEPROG_AdvPercent(adv);
-
-	struct AdventureSummary summary;
-	AdventureSlots_Summary(slot, adv->rewards, &summary);
-	GAMEPROG_ShowSummary(&summary);
+	gGT->currAdvProfile.numTrophies = summary.trophies;
+	gGT->currAdvProfile.numKeys = summary.keys;
+	gGT->currAdvProfile.numRelics = summary.relics;
+	gGT->currAdvProfile.completionPercent = summary.percent;
 }
 
 

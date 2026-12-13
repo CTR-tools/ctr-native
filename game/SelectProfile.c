@@ -203,27 +203,24 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 		percentColor = WHITE;
 	}
 
-	// The row is identified by its profile slot, while the spinning models of the
-	// row come in threes.
-	int profileSlot = slotIndex;
-
-	slotIndex *= 3;
-	// The profile being written out is the one being played and has no card slot yet.
-	if (adv == &sdata->advProgress)
-	{
-		GAMEPROG_AdvPercent(adv);
-	}
-	else
-	{
-		GAMEPROG_SlotPercent(profileSlot, adv);
-	}
-
 	if (adv->characterID < 0)
 	{
 		DecalFont_DrawLine(sdata->lngStrings[LNG_EMPTY], posX + 0x6c, posY + 0x17, FONT_BIG, JUSTIFY_CENTER | emptyColor);
 	}
 	else
 	{
+		const int profileSlot = slotIndex;
+		slotIndex *= 3;
+		// The save preview belongs to the active adventure, not the slot being replaced.
+		struct AdventureSummary summary;
+		if (adv == &sdata->advProgress)
+		{
+			AdventureSession_Summary(adv->rewards, &summary);
+		}
+		else
+		{
+			AdventureSlots_Summary(profileSlot, adv->rewards, &summary);
+		}
 		int numPlayers = SelectProfile_AdvSettingsToShow(adv, profileSlot)->numPlayers;
 		struct SelectProfileLoadSaveObj *obj = (struct SelectProfileLoadSaveObj *)sdata->ptrLoadSaveObj;
 		// A co-op profile shows the partner next to the first racer, and the group
@@ -254,10 +251,10 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 
 		int profileTextColor = JUSTIFY_RIGHT | numberColor;
 
-		SelectProfile_PrintInteger(gGT->currAdvProfile.completionPercent, posX + 0x6a, posY + 0x17, 0, profileTextColor);
-		SelectProfile_PrintInteger(gGT->currAdvProfile.numTrophies, posX + 0x6a, posY + 5, 0, profileTextColor);
-		SelectProfile_PrintInteger(gGT->currAdvProfile.numKeys, posX + 0xb5, posY + 5, 0, profileTextColor);
-		SelectProfile_PrintInteger(gGT->currAdvProfile.numRelics, posX + 0xb5, posY + 0x17, 0, profileTextColor);
+		SelectProfile_PrintInteger(summary.percent, posX + 0x6a, posY + 0x17, 0, profileTextColor);
+		SelectProfile_PrintInteger(summary.trophies, posX + 0x6a, posY + 5, 0, profileTextColor);
+		SelectProfile_PrintInteger(summary.keys, posX + 0xb5, posY + 5, 0, profileTextColor);
+		SelectProfile_PrintInteger(summary.relics, posX + 0xb5, posY + 0x17, 0, profileTextColor);
 
 		DecalFont_DrawLine((char *)&sdata->s_percent_sign, posX + 0x70, posY + 0x17, FONT_BIG, percentColor);
 

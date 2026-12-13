@@ -319,7 +319,9 @@ int main(void)
 				UNLOCK_ADV_BIT(rewards, bit);
 			}
 		}
-		percentMismatches += AdventureRetailBits_Percent(rewards) != LegacyPercent(rewards);
+		struct AdventureSummary summary;
+		AdventureRetailBits_Summary(rewards, &summary);
+		percentMismatches += summary.percent != LegacyPercent(rewards);
 	}
 	CTR_TEST_CHECK_EQ(percentMismatches, 0, "the retail percent matches the legacy sum on random saves");
 

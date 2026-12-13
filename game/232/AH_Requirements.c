@@ -218,12 +218,12 @@ static void AH_Requirements_Show(struct AHRequirements *shown, struct Thread *t,
 	}
 }
 
-static void AH_Requirements_PlacePart(struct Instance *part, const Vec3 *anchor, s16 angle, s32 offset)
+static void AH_Requirements_PlacePart(struct Instance *part, const Vec3 *anchor, s32 dx, s32 dz, s32 offset)
 {
 	if (part != NULL)
 	{
-		part->matrix.t[0] = anchor->x + (MATH_Cos(angle) * offset >> 0xc);
-		part->matrix.t[2] = anchor->z + (MATH_Sin(angle) * offset >> 0xc);
+		part->matrix.t[0] = anchor->x + (dx * offset >> 0xc);
+		part->matrix.t[2] = anchor->z + (dz * offset >> 0xc);
 	}
 }
 
@@ -243,10 +243,11 @@ static void AH_Reward_Spin(struct Instance *item, const SVec3 *rotation, int rew
 	}
 }
 
-// Lays the rows out along `angle`, which points to the viewer's left, and turns the items.
-static void AH_Requirements_Animate(struct AHRequirements *shown, const Vec3 *anchor, s16 angle, int columns)
+// Opening rows are fixed at birth; only pad rows turn to face the camera.
+static void AH_Requirements_Layout(struct AHRequirements *shown, const Vec3 *anchor, s16 angle, int columns)
 {
-	shown->spin.y += AH_REQUIREMENT_SPIN_STEP;
+	const s32 dx = MATH_Cos(angle);
+	const s32 dz = MATH_Sin(angle);
 	for (int i = 0; i < shown->count; i++)
 	{
 		struct Instance **parts = shown->parts[i];
@@ -254,14 +255,10 @@ static void AH_Requirements_Animate(struct AHRequirements *shown, const Vec3 *an
 		const s32 middle = AH_Requirements_Cell(i, shown->count, columns).side;
 		const s32 item = hasTens ? AH_REQUIREMENT_ITEM_WITH_TENS_OFFSET : AH_REQUIREMENT_ITEM_OFFSET;
 		const s32 ones = hasTens ? AH_REQUIREMENT_ONES_WITH_TENS_OFFSET : AH_REQUIREMENT_ONES_OFFSET;
-		AH_Requirements_PlacePart(parts[AH_REQUIREMENT_ITEM], anchor, angle, middle + item);
-		AH_Requirements_PlacePart(parts[AH_REQUIREMENT_X], anchor, angle, middle + (hasTens ? AH_REQUIREMENT_X_WITH_TENS_OFFSET : 0));
-		AH_Requirements_PlacePart(parts[AH_REQUIREMENT_TENS], anchor, angle, middle + AH_REQUIREMENT_TENS_OFFSET);
-		AH_Requirements_PlacePart(parts[AH_REQUIREMENT_ONES], anchor, angle, middle + ones);
-		if (parts[AH_REQUIREMENT_ITEM] != NULL)
-		{
-			AH_Reward_Spin(parts[AH_REQUIREMENT_ITEM], &shown->spin, shown->rewardKinds[i]);
-		}
+		AH_Requirements_PlacePart(parts[AH_REQUIREMENT_ITEM], anchor, dx, dz, middle + item);
+		AH_Requirements_PlacePart(parts[AH_REQUIREMENT_X], anchor, dx, dz, middle + (hasTens ? AH_REQUIREMENT_X_WITH_TENS_OFFSET : 0));
+		AH_Requirements_PlacePart(parts[AH_REQUIREMENT_TENS], anchor, dx, dz, middle + AH_REQUIREMENT_TENS_OFFSET);
+		AH_Requirements_PlacePart(parts[AH_REQUIREMENT_ONES], anchor, dx, dz, middle + ones);
 	}
 }
 
@@ -312,11 +309,17 @@ static void AH_Instances_Destroy(struct Instance **instances, int count)
 	}
 }
 
-static void AH_Requirements_SetVisible(struct AHRequirements *shown, b32 visible)
+static void AH_Requirements_TickItems(struct AHRequirements *shown, b32 visible)
 {
+	shown->spin.y += AH_REQUIREMENT_SPIN_STEP;
 	for (int i = 0; i < shown->count; i++)
 	{
 		AH_Instances_SetVisible(shown->parts[i], AH_REQUIREMENT_PART_COUNT, visible);
+		struct Instance *item = shown->parts[i][AH_REQUIREMENT_ITEM];
+		if (visible && item != NULL)
+		{
+			AH_Reward_Spin(item, &shown->spin, shown->rewardKinds[i]);
+		}
 	}
 }
 
@@ -331,13 +334,19 @@ static void AH_Requirements_Destroy(struct AHRequirements *shown)
 
 // Where requirements float before an opening whose front looks along `facing`, an angle from
 // the X axis.
-static Vec3 AH_Requirements_BeforeOpening(const Vec3 *threshold, s32 facing)
+static void AH_Requirements_ShowOpening(struct AHRequirements *shown, struct Thread *t, const Vec3 *threshold, s32 facing,
+                                        const struct AdventureUnlockProgress *requirements, int count)
 {
-	return (Vec3){
+	const Vec3 anchor = {
 		.x = threshold->x + (MATH_Cos(facing) * AH_REQUIREMENT_OPENING_FORWARD >> 0xc),
 		.y = threshold->y + AH_REQUIREMENT_OPENING_HEIGHT,
 		.z = threshold->z + (MATH_Sin(facing) * AH_REQUIREMENT_OPENING_FORWARD >> 0xc),
 	};
+	AH_Requirements_Show(shown, t, &anchor, AH_REQUIREMENT_OPENING_COLUMNS, requirements, count);
+	if (shown->count > 0)
+	{
+		AH_Requirements_Layout(shown, &anchor, (s16)(facing + FP_ONE / 4), AH_REQUIREMENT_OPENING_COLUMNS);
+	}
 }
 
 // The step an instance is sorted at before its bias; a nearer one is smaller.
@@ -373,15 +382,8 @@ static s32 AH_Leaf_Sort(struct Instance *leaf, const struct PushBuffer *view, s8
 // Seen from the side, the origin of a leaf can be nearer than requirements standing before it.
 // Brings forward only the parts that would be drawn behind one, and no more than needed, so
 // that they do not cover a kart passing in front.
-static void AH_Requirements_SortBeforeLeaves(struct AHRequirements *shown, const struct PushBuffer *view,
-                                             struct Instance *const leaves[AH_REQUIREMENT_LEAF_COUNT])
+static void AH_Requirements_SortBeforeLeaves(struct AHRequirements *shown, const struct PushBuffer *view, s32 nearest)
 {
-	s32 nearest = AH_Leaf_Sort(leaves[0], view, shown->leafBiases[0]);
-	if (leaves[1] != NULL)
-	{
-		const s32 other = AH_Leaf_Sort(leaves[1], view, shown->leafBiases[1]);
-		nearest = other < nearest ? other : nearest;
-	}
 	for (int i = 0; i < shown->count; i++)
 	{
 		for (int j = 0; j < AH_REQUIREMENT_PART_COUNT; j++)
@@ -408,9 +410,18 @@ static void AH_Requirements_TickOpening(struct AHRequirements *shown, struct Ins
 	{
 		return;
 	}
-	const Vec3 anchor = AH_Requirements_BeforeOpening(threshold, facing);
 	const struct PushBuffer *view = &GAME_TRACKER->pushBuffer[0];
-	AH_Requirements_SetVisible(shown, AH_Instances_InView(leaves[0]) && AH_Opening_IsSeenFromFront(view, threshold, facing));
-	AH_Requirements_Animate(shown, &anchor, (s16)(facing + FP_ONE / 4), AH_REQUIREMENT_OPENING_COLUMNS);
-	AH_Requirements_SortBeforeLeaves(shown, view, leaves);
+	const b32 visible = AH_Instances_InView(leaves[0]) && AH_Opening_IsSeenFromFront(view, threshold, facing);
+	AH_Requirements_TickItems(shown, visible);
+	// The leaves still need their depth correction when seen from behind.
+	s32 nearest = AH_Leaf_Sort(leaves[0], view, shown->leafBiases[0]);
+	if (leaves[1] != NULL)
+	{
+		const s32 other = AH_Leaf_Sort(leaves[1], view, shown->leafBiases[1]);
+		nearest = other < nearest ? other : nearest;
+	}
+	if (visible)
+	{
+		AH_Requirements_SortBeforeLeaves(shown, view, nearest);
+	}
 }

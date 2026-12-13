@@ -383,20 +383,11 @@ static void AH_WarpPad_Enter(struct WarpPad *pad, struct Driver *driver)
 	}
 }
 
-static void AH_WarpPad_AnimateRequirements(struct WarpPad *warppadObj, const struct Instance *warppadInst)
-{
-	const struct PushBuffer *pushBuffer = &GAME_TRACKER->pushBuffer[0];
-	const Vec3 *position = (const Vec3 *)warppadInst->matrix.t;
-	const s16 angle = -ratan2(position->x - pushBuffer->pos.x, position->z - pushBuffer->pos.z);
-	AH_Requirements_Animate(&warppadObj->requirements, position, angle, AH_REQUIREMENT_PAD_COLUMNS);
-}
-
 void AH_WarpPad_ThTick(struct Thread *t)
 {
 	struct Driver *driver;
 	struct Instance *driverInst;
 	s32 i;
-	b16 boolOpen;
 
 	struct WarpPad *warppadObj;
 	struct Instance *warppadInst;
@@ -418,10 +409,8 @@ void AH_WarpPad_ThTick(struct Thread *t)
 	warppadObj = t->object;
 	warppadInst = t->inst;
 	driver = GAME_TRACKER->drivers[0];
-	boolOpen = AH_Instances_InView(warppadInst);
-
-	AH_Requirements_SetVisible(&warppadObj->requirements, boolOpen);
-	AH_Instances_SetVisible(warppadObj->slots.inst, WPIS_NUM_INSTANCES, boolOpen);
+	const b32 visible = AH_Instances_InView(warppadInst);
+	AH_Instances_SetVisible(warppadObj->slots.inst, WPIS_NUM_INSTANCES, visible);
 
 	warppadInst->flags |= HIDE_MODEL;
 
@@ -518,7 +507,14 @@ void AH_WarpPad_ThTick(struct Thread *t)
 	// if warppad is locked
 	if (warppadObj->requirements.count > 0)
 	{
-		AH_WarpPad_AnimateRequirements(warppadObj, warppadInst);
+		if (visible)
+		{
+			const struct PushBuffer *view = &GAME_TRACKER->pushBuffer[0];
+			const Vec3 *position = (const Vec3 *)warppadInst->matrix.t;
+			const s16 angle = -ratan2(position->x - view->pos.x, position->z - view->pos.z);
+			AH_Requirements_Layout(&warppadObj->requirements, position, angle, AH_REQUIREMENT_PAD_COLUMNS);
+		}
+		AH_Requirements_TickItems(&warppadObj->requirements, visible);
 		return;
 	}
 
