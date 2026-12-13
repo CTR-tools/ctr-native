@@ -157,7 +157,8 @@ If a file cannot be used, nothing changes and the screen says why:
 
 ## Saves and backups
 
-Progress is saved in the usual slots, in `memcards/slot0`. Each custom Adventure also has
+Progress is saved in the usual slots, in `memcards/slot0`, where the lower border of a
+custom Adventure's slot reads **Custom**. Each custom Adventure also has
 its own file there, such as `BASCUS-94426-ADVENTURE1.toml` for the first slot.
 
 **To back up or move your saves, copy the whole `slot0` folder.** The save does not load

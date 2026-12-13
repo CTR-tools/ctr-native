@@ -220,7 +220,37 @@ void RECTMENU_DrawQuip(char *comment, s16 startX, s16 startY, s16 sizeX, s16 fon
 	RECTMENU_DrawInnerRect(&r, boxFlag, GAME_TRACKER->backBuffer->otMem.uiOT);
 }
 
-void RECTMENU_DrawInnerRectWithGaps(RECT *r, int type, u32 *ot, int topGap, int bottomGap)
+// Leaves `gap` pixels open in the middle of one side of a frame.
+static void RECTMENU_DrawEdgeWithGap(const RECT *edge, int gap, const Color *color, u32 flags, u32 *ot)
+{
+	enum { MIN_CORNERS_LENGTH = 6 };
+	const b32 horizontal = edge->w > edge->h;
+	const int length = horizontal ? edge->w : edge->h;
+	if (gap > length - MIN_CORNERS_LENGTH)
+	{
+		gap = length - MIN_CORNERS_LENGTH;
+	}
+	const int firstLength = (length - gap) / 2;
+	const int secondStart = firstLength + gap;
+	RECT first = *edge;
+	RECT second = *edge;
+	if (horizontal)
+	{
+		first.w = firstLength;
+		second.x += secondStart;
+		second.w -= secondStart;
+	}
+	else
+	{
+		first.h = firstLength;
+		second.y += secondStart;
+		second.h -= secondStart;
+	}
+	RECTMENU_DrawOuterRect_Edge(&first, color, flags, ot);
+	RECTMENU_DrawOuterRect_Edge(&second, color, flags, ot);
+}
+
+void RECTMENU_DrawInnerRectWithGaps(RECT *r, int type, u32 *ot, int topGap, int bottomGap, int rightGap)
 {
 	u32 *colorDataNormal;
 	RECT adjustedRect;
@@ -233,31 +263,21 @@ void RECTMENU_DrawInnerRectWithGaps(RECT *r, int type, u32 *ot, int topGap, int 
 
 	if ((type & 2) == 0)
 	{
-		if (topGap == 0 && bottomGap == 0)
+		if (topGap == 0 && bottomGap == 0 && rightGap == 0)
 		{
 			RECTMENU_DrawOuterRect_HighLevel(r, (Color *)colorDataNormal, (int)(s16)(type | 0x20), ot);
 		}
 		else
 		{
-			const int gaps[2] = {topGap, bottomGap};
-			for (int edge = 0; edge < 2; edge++)
-			{
-				int gap = gaps[edge];
-				if (gap > r->w - 6)
-				{
-					gap = r->w - 6;
-				}
-				int sideWidth = (r->w - gap) / 2;
-				RECT line = {r->x, r->y + (edge ? r->h - 2 : 0), sideWidth, 2};
-				RECTMENU_DrawOuterRect_Edge(&line, (Color *)colorDataNormal, type | 0x20, ot);
-				line.x = r->x + sideWidth + gap;
-				line.w = r->w - sideWidth - gap;
-				RECTMENU_DrawOuterRect_Edge(&line, (Color *)colorDataNormal, type | 0x20, ot);
-			}
-			RECT side = {r->x, r->y + 2, 3, r->h - 4};
-			RECTMENU_DrawOuterRect_Edge(&side, (Color *)colorDataNormal, type | 0x20, ot);
-			side.x = r->x + r->w - 3;
-			RECTMENU_DrawOuterRect_Edge(&side, (Color *)colorDataNormal, type | 0x20, ot);
+			const Color *color = (const Color *)colorDataNormal;
+			const RECT top = {r->x, r->y, r->w, 2};
+			const RECT bottom = {r->x, r->y + r->h - 2, r->w, 2};
+			RECT left = {r->x, r->y + 2, 3, r->h - 4};
+			const RECT right = {r->x + r->w - 3, r->y + 2, 3, r->h - 4};
+			RECTMENU_DrawEdgeWithGap(&top, topGap, color, type | 0x20, ot);
+			RECTMENU_DrawEdgeWithGap(&bottom, bottomGap, color, type | 0x20, ot);
+			RECTMENU_DrawOuterRect_Edge(&left, color, type | 0x20, ot);
+			RECTMENU_DrawEdgeWithGap(&right, rightGap, color, type | 0x20, ot);
 		}
 	}
 
@@ -311,7 +331,7 @@ void RECTMENU_DrawInnerRectWithGaps(RECT *r, int type, u32 *ot, int topGap, int 
 
 void RECTMENU_DrawInnerRect(RECT *r, int type, u32 *ot)
 {
-	RECTMENU_DrawInnerRectWithGaps(r, type, ot, 0, 0);
+	RECTMENU_DrawInnerRectWithGaps(r, type, ot, 0, 0, 0);
 }
 
 

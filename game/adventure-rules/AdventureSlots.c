@@ -133,9 +133,14 @@ enum AdventureSlotLoad AdventureSlots_Load(int slot)
 	return ADV_SLOT_RULES_UNUSABLE;
 }
 
+bool AdventureSlots_IsCustom(int slot)
+{
+	return AdventureSession_ValidSlot(slot) && s_slots[slot].custom;
+}
+
 bool AdventureSlots_Record(int slot, struct AdventureSaveRecord *record)
 {
-	if (!AdventureSession_ValidSlot(slot) || !s_slots[slot].custom)
+	if (!AdventureSlots_IsCustom(slot))
 	{
 		return false;
 	}

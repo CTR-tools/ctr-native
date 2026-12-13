@@ -609,7 +609,7 @@ void MEMPACK_PopState(void);
 void MEMPACK_PopToState(s32 id);
 
 void RECTMENU_DrawInnerRect(RECT *r, int x, u32 *ot);
-void RECTMENU_DrawInnerRectWithGaps(RECT *r, int type, u32 *ot, int topGap, int bottomGap);
+void RECTMENU_DrawInnerRectWithGaps(RECT *r, int type, u32 *ot, int topGap, int bottomGap, int rightGap);
 void RECTMENU_DrawQuip(char *comment, s16 startX, s16 startY, s16 sizeX, s16 fontType, s16 textFlag, s16 boxFlag);
 void RECTMENU_DrawFullRect(struct RectMenu *menu, RECT *inner);
 void RECTMENU_DrawSelf(struct RectMenu *menu, s16 posX, s16 posY, s16 width);

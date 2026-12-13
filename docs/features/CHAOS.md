@@ -60,7 +60,8 @@ player must remain ON to confirm. The selection works with both distributions:
 4. Select **Start Adventure** and enter your name.
 
 Your choice and Chaos rules are stored in the Adventure save slot. Loading a Chaos
-file does not show setup again. Existing Regular files stay Regular.
+file does not show setup again. Existing Regular files stay Regular. The right border of
+a Chaos slot reads **Chaos**.
 
 ## Choosing the rules
 
