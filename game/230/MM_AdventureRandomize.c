@@ -62,7 +62,7 @@ static const struct AdventureRandomizeRow s_randomizeMainRows[] = {
 	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY, .kind = ADV_RANDOMIZE_ROW_APPLY},
 };
 static const struct AdventureRandomizeRow s_randomizeRequirementRows[] = {
-	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS_PORTALS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.portalRequirements},
+	{.label = LNG_EXPANDED_ADVENTURE_PORTALS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.portalRequirements},
 	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS_BOSSES, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.bossRequirements},
 	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS_GATES, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.gateRequirements},
 };
