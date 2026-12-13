@@ -134,6 +134,14 @@ int AdventureProgress_GrantThrough(struct AdventureProgress *progress, const str
 	return count;
 }
 
+void AdventureProgress_GrantAll(struct AdventureProgress *progress, const struct AdventureRules *rules)
+{
+	for (int event = 0; event < rules->eventCount; event++)
+	{
+		AdventureProgress_GrantThrough(progress, rules, event, ADV_RULES_MAX_POSITIONS - 1, NULL);
+	}
+}
+
 int AdventureProgress_CompletedCount(const struct AdventureProgress *progress)
 {
 	return progress->completed;

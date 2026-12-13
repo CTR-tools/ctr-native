@@ -30,11 +30,15 @@ static bool MM_Characters_WindowAtScreenBottom(int playerIndex)
 	return !MM_CharactersExpanded_IsActive() && GAME_TRACKER->numPlyrNextGame == 4 && playerIndex >= 2;
 }
 
+static bool MM_Characters_ChoosesEngine(void)
+{
+	return g_config.engineSelection && !MM_Characters_IsPicking() && MM_CHARACTER_SELECT_MENU_STATE == IN_MENU;
+}
+
 // L1/R1 cycle an unconfirmed player's engine class when engine selection is enabled.
 static void MM_Characters_HandleEngineInput(int playerIndex)
 {
-	if (!g_config.engineSelection || MM_CHARACTER_SELECT_MENU_STATE != IN_MENU ||
-	    (MM_CHARACTER_SELECT_FLAGS & (1 << playerIndex)) != 0)
+	if (!MM_Characters_ChoosesEngine() || (MM_CHARACTER_SELECT_FLAGS & (1 << playerIndex)) != 0)
 	{
 		return;
 	}
@@ -224,7 +228,7 @@ static void MM_Characters_DrawWindowFrames(void)
 		windowRect.y = MM_CHARACTER_SELECT_TRANSITION_META[menuPlayerIndex + MM_CHARACTER_SELECT_DRIVER_WINDOW_TRANSITION_FIRST].currY + windowPos->y;
 		windowRect.w = MM_CHARACTER_SELECT_WINDOW_WIDTH;
 		windowRect.h = MM_CHARACTER_SELECT_WINDOW_HEIGHT;
-		if (g_config.engineSelection && MM_CHARACTER_SELECT_MENU_STATE == IN_MENU)
+		if (MM_Characters_ChoosesEngine())
 		{
 			const int defaultClass = Character_DriverEngine(playerIndex);
 			const int engine = VehBirth_EngineClassForPlayer(playerIndex, defaultClass);
@@ -307,6 +311,11 @@ static bool MM_Characters_UpdateMenuState(void)
 		// if more than 12 frames
 		if (MM_CHARACTER_SELECT_TRANSITION_FRAME > MM_CHARACTER_SELECT_TRANSITION_FRAMES)
 		{
+			if (MM_Characters_FinishPick())
+			{
+				return false;
+			}
+
 			// Make a backup of the characters
 			// you selected in character selection screen
 			MM_Characters_BackupIDs();

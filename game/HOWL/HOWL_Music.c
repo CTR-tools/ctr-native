@@ -95,6 +95,14 @@ void Music_LoadBanks(void)
 	arr[1] = 3;
 }
 
+// A bank for each player. An original boss speaks from the boss bank; anyone else in their place
+// needs their own, and drives right after the players.
+static int Music_CharacterBankCount(const struct GameTracker *gGT)
+{
+	const bool needsBoss = IS_BOSS_RACE(gGT->gameMode1) && AdventureRules_OriginalBoss(AdventureSession_Boss(gGT->bossID)) == ADV_BOSS_NONE;
+	return gGT->numPlyrCurrGame + (needsBoss ? 1 : 0);
+}
+
 u32 Music_AsyncParseBanks(void)
 {
 	u8 bVar1;
@@ -270,7 +278,7 @@ u32 Music_AsyncParseBanks(void)
 			    (gGT->cup.cupID != CUP_ID_PURPLE_GEM))
 			{
 				// numPlyrCurrGame
-				if (sdata->bankCount < gGT->numPlyrCurrGame)
+				if (sdata->bankCount < Music_CharacterBankCount(gGT))
 				{
 					if (
 					    // if bank of 8 drivers is loaded

@@ -137,6 +137,13 @@ bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options,
 	s_randomizes++;
 	return s_randomizeResult;
 }
+// Customize has a suite of its own.
+static int s_customizes;
+struct RectMenu *MM_AdventureCustomize_Enter(void)
+{
+	s_customizes++;
+	return &sdata->adventureCustomizeMenu;
+}
 bool AdventureSession_IsCustom(void) { return s_loads > 0; }
 static struct AdventureSecrets s_secrets;
 void AdventureSession_HidePortals(struct AdventureSecrets secrets) { s_secrets = secrets; }
@@ -1301,11 +1308,11 @@ static void TestAdventureOptionsScreen(void)
 	TestRandomizeScreen();
 	sdata->ptrDesiredMenu = NULL;
 
-	// Rows still to be built answer nothing.
 	menu->rowSelected = 3;
 	OptionsFrame(0);
 	OptionsFrame(BTN_CROSS);
-	CTR_TEST_CHECK(sdata->ptrDesiredMenu == NULL && s_nameEntries == 0 && s_pendingFile == ADV_OPTION_COUNT, "unavailable rows do nothing");
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &sdata->adventureCustomizeMenu && s_customizes == 1, "so does Customize");
+	sdata->ptrDesiredMenu = NULL;
 
 	menu->rowSelected = 4;
 	OptionsFrame(0);

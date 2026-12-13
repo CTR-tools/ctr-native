@@ -60,6 +60,7 @@ enum AdventureHub
 // The original bosses, named by the hub each one guards there.
 enum AdventureBossName
 {
+	ADV_BOSS_NONE = -1,
 	ADV_BOSS_NITROS_OXIDE = ADV_HUB_GEM_STONE_VALLEY,
 	ADV_BOSS_RIPPER_ROO = ADV_HUB_N_SANITY_BEACH,
 	ADV_BOSS_PAPU_PAPU = ADV_HUB_THE_LOST_RUINS,
@@ -188,8 +189,11 @@ struct AdventurePortal
 // Who waits in a hub's garage and which original boss's weapons they use.
 struct AdventureBoss
 {
+	// A racer of the game, which also stands in for a custom character that is not installed.
 	uint8_t character;
-	uint8_t weapons;
+	uint8_t weapons; // enum AdventureBossName
+	// The identity of a custom character; empty for none.
+	char custom[sizeof(((struct CustomCharacterSelection *)0)->identity)];
 };
 
 struct AdventureRules
@@ -228,9 +232,14 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 // with AdventureRules_AddEvent, fill the requirements, then call RecountPositions.
 void AdventureRules_Clear(struct AdventureRules *rules);
 
+// The racer an original boss is, and the original boss who waits in a garage: ADV_BOSS_NONE when
+// it is anyone else, who has no door, scenes or texts of their own.
+int AdventureRules_BossCharacter(int boss);
+int AdventureRules_OriginalBoss(const struct AdventureBoss *boss);
+
 // Turns an event into another kind at the same portal, which must not hold one of that
-// kind. A trophy race, crystal challenge or gem cup takes the reward the original campaign gives
-// it (a trophy, the purple token, the cup's gem); requirements still name the event.
+// kind. The kind its level opens with takes the reward the original campaign gives it (a trophy,
+// the purple token, the cup's gem); requirements still name the event.
 void AdventureRules_ChangeKind(struct AdventureRules *rules, int event, int kind);
 
 // Appends a copy of the event; its index, or -1 when the set is full, a field is out of
@@ -289,8 +298,27 @@ int AdventureRules_Predecessor(const struct AdventurePortal *portal, int kind);
 const struct AdventureRequirement *AdventureRules_Access(const struct AdventureRules *rules, int event);
 struct AdventureRequirement *AdventureRules_EditAccess(struct AdventureRules *rules, int event);
 bool AdventureRules_Hosts(int kind, int level);
-void AdventureRules_OfferChallenges(struct AdventureRules *rules, int trophy, int color);
+
+// Adds an event the portal's level hosts and the portal does not hold yet, with the reward of the
+// original campaign; `color` is the one of the level's CTR token.
+void AdventureRules_OfferEvent(struct AdventureRules *rules, int kind, int hub, int portal, int color);
+
+// Garages that ask for the trophies of their own hub ask for that many from any hub instead, on
+// top of all those of the hubs before: 4, 8, 12 and 16 in the original campaign.
+void AdventureRules_CountBossTrophiesAnywhere(struct AdventureRules *rules);
+
+// The event that opens a portal with this destination.
+int AdventureRules_OpeningKind(int level);
+
+// Makes a portal other than a garage play a level. It then offers every event the level hosts and
+// no other: the ones it already had keep their rewards, but a cup always brings its own gem.
+void AdventureRules_SetDestination(struct AdventureRules *rules, int hub, int portal, int level, int color);
 
 bool AdventureRules_AddClause(struct AdventureRequirement *requirement, int counter, int arg, int amount);
+
+// How much a requirement asks for of one thing, 0 for nothing. Setting it to 0 drops the clause;
+// false when a new one does not fit, and nothing changes.
+int AdventureRules_Amount(const struct AdventureRequirement *requirement, int counter, int arg);
+bool AdventureRules_SetAmount(struct AdventureRequirement *requirement, int counter, int arg, int amount);
 
 #endif

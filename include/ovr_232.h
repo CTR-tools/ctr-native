@@ -855,7 +855,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_LOAD_IN_PROGRESS        sdata->load_inProgress
 #define AH_MENU_EDGE_COLOR         sdata->battleSetup_Color_UI_1
 #define AH_HINT_STATE              sdata->AkuAkuHintState
-#define AH_BOSS_CHALLENGE_TEXT     data.lng_challenge
 #define AH_LEVEL_METADATA          data.metaDataLEV
 #define AH_WARP_CUPS               data.AdvCups
 #define AH_HUB_REQUIRED_KEYS       D232.keysNeededByHub

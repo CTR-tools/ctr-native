@@ -63,8 +63,7 @@ static void AdventureRandomizer_Offer(struct RngDeadCoedState *rng, struct Adven
 
 static bool AdventureRandomizer_AllowsCustom(const struct NativeTrackMetadata *track, int customTracks)
 {
-	if (customTracks == ADV_RANDOMIZER_CUSTOM_NONE || !NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_ARCADE) ||
-	    !NativeTrackLibrary_IsEnabled(track))
+	if (customTracks == ADV_RANDOMIZER_CUSTOM_NONE || !NativeTrackLibrary_IsOffered(track, NATIVE_TRACK_DETECTED_ARCADE))
 	{
 		return false;
 	}
@@ -113,55 +112,6 @@ static int16_t AdventureRandomizer_DrawTrack(struct RngDeadCoedState *rng, struc
 		*pool = *refill;
 	}
 	return AdventureRandomizer_Take(pool, AdventureRandomizer_Draw(rng, pool->count));
-}
-
-// The event that opens a portal with this destination.
-static int AdventureRandomizer_OpeningKind(int level)
-{
-	if (AdventureRules_Hosts(ADV_EVENT_GEM_CUP, level))
-	{
-		return ADV_EVENT_GEM_CUP;
-	}
-	return AdventureRules_Hosts(ADV_EVENT_CRYSTAL_ARENA, level) ? ADV_EVENT_CRYSTAL_ARENA : ADV_EVENT_TROPHY_RACE;
-}
-
-// Turns the event opening each portal into the one its destination opens with, and takes away
-// the others it does not host. Garages keep theirs.
-static void AdventureRandomizer_Withdraw(struct AdventureRules *rules)
-{
-	for (int event = rules->eventCount - 1; event >= 0; event--)
-	{
-		const struct AdventureEvent *entry = &rules->events[event];
-		if (entry->portal == ADV_RULES_OXIDE_PORTAL)
-		{
-			continue;
-		}
-		const struct AdventurePortal *portal = &rules->portals[entry->hub][entry->portal];
-		if (AdventureRules_Predecessor(portal, entry->kind) < 0)
-		{
-			// A cup that only changes portal still brings its own gem.
-			AdventureRules_ChangeKind(rules, event, AdventureRandomizer_OpeningKind(portal->level));
-		}
-		else if (!AdventureRules_Hosts(entry->kind, portal->level))
-		{
-			AdventureRules_RemoveEvent(rules, event);
-		}
-	}
-}
-
-static void AdventureRandomizer_Adapt(struct AdventureRules *rules)
-{
-	AdventureRandomizer_Withdraw(rules);
-	for (int event = 0; event < rules->eventCount; event++)
-	{
-		const struct AdventureEvent *entry = &rules->events[event];
-		if (entry->kind == ADV_EVENT_TROPHY_RACE)
-		{
-			int level = rules->portals[entry->hub][entry->portal].level;
-			AdventureRules_OfferChallenges(rules, event, AdventureSession_TokenColor(level));
-		}
-	}
-	AdventureRules_RecountPositions(rules);
 }
 
 static void AdventureRandomizer_ClearDestinations(struct AdventureRules *rules)
@@ -225,13 +175,14 @@ void AdventureRandomizer_Destinations(struct AdventureRules *rules, const struct
 	{
 		for (int portal = 0; portal < ADV_RULES_PORTAL_LOOKUP_COUNT; portal++)
 		{
-			if (rules->portals[hub][portal].level == ADV_RANDOMIZER_UNASSIGNED)
+			const int assigned = rules->portals[hub][portal].level;
+			if (portal != ADV_RULES_OXIDE_PORTAL && assigned != -1)
 			{
-				rules->portals[hub][portal].level = AdventureRandomizer_DrawTrack(&rng, &pool, &tracks);
+				const int level = assigned == ADV_RANDOMIZER_UNASSIGNED ? AdventureRandomizer_DrawTrack(&rng, &pool, &tracks) : assigned;
+				AdventureRules_SetDestination(rules, hub, portal, level, AdventureSession_TokenColor(level));
 			}
 		}
 	}
-	AdventureRandomizer_Adapt(rules);
 }
 
 // A permutation of the original bosses, by hub.
@@ -265,7 +216,10 @@ void AdventureRandomizer_Bosses(struct AdventureRules *rules, const struct Adven
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
 		struct AdventureBoss *boss = &rules->bosses[hub];
-		boss->character = options->bossCharacters ? characters[hub] : boss->character;
+		if (options->bossCharacters)
+		{
+			*boss = (struct AdventureBoss){.character = (uint8_t)AdventureRules_BossCharacter(characters[hub]), .weapons = boss->weapons};
+		}
 		boss->weapons = options->bossWeapons ? weapons[hub] : boss->weapons;
 	}
 	if (options->bossTracks)
@@ -753,21 +707,12 @@ static void AdventureRandomizer_PrepareRequirements(struct AdventureRules *rules
 			}
 		}
 	}
-	for (int i = 0; i < LOAD_ADV_HUB_COUNT; i++)
+	for (int i = 1; options->bossRequirements && i < LOAD_ADV_HUB_COUNT; i++)
 	{
-		const int hub = s_randomizerBossHubs[i];
-		struct AdventureRequirement *gate = &rules->portals[hub][ADV_RULES_OXIDE_PORTAL].access[ADV_ACTIVATION_MAIN];
-		if (options->bossRequirements && i > 0)
-		{
-			const int previous = AdventureRules_FindEvent(rules, ADV_EVENT_BOSS, s_randomizerBossHubs[i - 1], ADV_RULES_OXIDE_PORTAL);
-			AdventureRules_AddClause(gate, ADV_COUNTER_EVENT_WON, previous, 1);
-		}
-		else if (!options->bossRequirements && hub != ADV_HUB_GEM_STONE_VALLEY)
-		{
-			*gate = (struct AdventureRequirement){0};
-			AdventureRules_AddClause(gate, ADV_COUNTER_TROPHIES, 0, (i + 1) * ADV_RULES_HUB_PORTAL_COUNT);
-		}
+		const int previous = AdventureRules_FindEvent(rules, ADV_EVENT_BOSS, s_randomizerBossHubs[i - 1], ADV_RULES_OXIDE_PORTAL);
+		AdventureRules_AddClause(&rules->portals[s_randomizerBossHubs[i]][ADV_RULES_OXIDE_PORTAL].access[ADV_ACTIVATION_MAIN], ADV_COUNTER_EVENT_WON, previous, 1);
 	}
+	AdventureRules_CountBossTrophiesAnywhere(rules);
 	for (int door = 0; options->gateRequirements && door < ADV_RULES_DOOR_COUNT; door++)
 	{
 		rules->doors[door].requirement = (struct AdventureRequirement){0};

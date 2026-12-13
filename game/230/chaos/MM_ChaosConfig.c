@@ -268,11 +268,7 @@ static void Chaos_OnEnter(struct RectMenu *returnMenu, bool sessionSetup)
 		sdata->chaosSettings.disabledPlayers[0] = false;
 	}
 	sdata->chaosMenu = (struct ChaosMenuState){
-		.menu = {
-			.stringIndexTitle = RECTMENU_STRING_NONE,
-			.state = EXECUTE_FUNCPTR | DISABLE_INPUT_ALLOW_FUNCPTRS,
-			.funcPtr = MM_MenuProc_ChaosConfig,
-		},
+		.menu = FullScreenMenu_Create(MM_MenuProc_ChaosConfig),
 		.page = CHAOS_PAGE_SETTINGS,
 		.returnMenu = returnMenu,
 		.sessionSetup = sessionSetup,

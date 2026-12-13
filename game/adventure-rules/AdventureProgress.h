@@ -75,6 +75,9 @@ bool AdventureProgress_Grant(struct AdventureProgress *progress, const struct Ad
 int AdventureProgress_GrantThrough(struct AdventureProgress *progress, const struct AdventureRules *rules, int event, int lastPosition,
                                    int newlyGranted[ADV_RULES_MAX_POSITIONS]);
 
+// Grants everything the adventure gives, reachable or not.
+void AdventureProgress_GrantAll(struct AdventureProgress *progress, const struct AdventureRules *rules);
+
 // Collected positions, the numerator of AdventureProgress_Percent.
 int AdventureProgress_CompletedCount(const struct AdventureProgress *progress);
 

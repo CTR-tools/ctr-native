@@ -4081,6 +4081,7 @@ struct sData
 	struct ChaosMenuState chaosMenu;
 	struct RectMenu adventureOptionsMenu;
 	struct RectMenu adventureRandomizeMenu;
+	struct RectMenu adventureCustomizeMenu;
 	struct MenuRow chaosPauseRows[CHAOS_PAUSE_ROW_CAPACITY];
 	struct CustomCupRaceState customCupRace;
 

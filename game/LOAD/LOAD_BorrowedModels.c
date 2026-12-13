@@ -220,12 +220,19 @@ void LOAD_ResetBorrowedModels(void)
 	memset(sdata->borrowedModels, 0, sizeof(sdata->borrowedModels));
 }
 
+// Whose door hangs on a hub's garage: the hub's own unless another original boss waits there.
+static int LOAD_GarageDoorBoss(int hub)
+{
+	const int boss = AdventureRules_OriginalBoss(&AdventureSession_Rules()->bosses[hub]);
+	return boss == ADV_BOSS_NONE ? hub : boss;
+}
+
 // Reads every model the hubs may need, so walking between them reads nothing.
 static void LOAD_PrepareBorrowedModels(struct BigHeader *bigfile)
 {
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
-		const int boss = AdventureSession_Rules()->bosses[hub].character;
+		const int boss = LOAD_GarageDoorBoss(hub);
 		if (boss != hub)
 		{
 			LOAD_BorrowModel(bigfile, BORROWED_GARAGE_DOORS + boss, GEM_STONE_VALLEY + boss, s_garageDoorModelIDs[boss]);
@@ -252,7 +259,7 @@ static void LOAD_HangGarageDoor(struct Level *hubLevel, int levelID)
 	{
 		return;
 	}
-	const int boss = AdventureSession_Rules()->bosses[hub].character;
+	const int boss = LOAD_GarageDoorBoss(hub);
 	struct Model *door = sdata->borrowedModels[BORROWED_GARAGE_DOORS + boss];
 	if (boss == hub || door == NULL)
 	{

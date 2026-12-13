@@ -170,12 +170,10 @@ int AdventureSession_BossEventByID(int bossID);
 
 // Who waits in the garage of a boss ID and with whose weapons.
 const struct AdventureBoss *AdventureSession_Boss(int bossID);
-// The racer that drives as one of the original bosses.
-int AdventureSession_BossCharacter(int boss);
 // The track an original boss races on, which their weapons are laid out for.
 int AdventureSession_BossHomeTrack(int boss);
 // The boss ID the racer of a garage has in the original campaign, which picks their texts and
-// sounds.
+// sounds. Anyone else takes the sounds of the garage's own boss.
 int AdventureSession_BossIdentity(int bossID);
 
 // Awards a won boss race; true when that boss had not been beaten. The final challenge

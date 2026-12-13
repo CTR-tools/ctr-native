@@ -256,12 +256,15 @@ int main(void)
 	memset(GAME_ADV_PROGRESS.rewards, 0, sizeof(GAME_ADV_PROGRESS.rewards));
 	struct AdventureRules custom;
 	AdventureRules_InitRetail(&custom, &retail.source);
-	custom.bosses[ADV_HUB_N_SANITY_BEACH].character = ADV_BOSS_NITROS_OXIDE;
-	custom.bosses[ADV_HUB_GEM_STONE_VALLEY].character = ADV_BOSS_PAPU_PAPU;
+	custom.bosses[ADV_HUB_N_SANITY_BEACH].character = NITROS_OXIDE;
+	custom.bosses[ADV_HUB_GEM_STONE_VALLEY].character = PAPU_PAPU;
+	custom.bosses[ADV_HUB_GLACIER_PARK].character = PURA;
+	strcpy(custom.bosses[ADV_HUB_CITADEL_CITY].custom, "my.pinstripe");
 	AdventureSession_BeginCustom(&custom);
 	CTR_TEST_CHECK_EQ(AdventureSession_BossIdentity(0), ADV_BOSS_ID_OXIDE, "Oxide in a hub garage sounds like Oxide");
 	CTR_TEST_CHECK_EQ(AdventureSession_BossIdentity(ADV_BOSS_ID_OXIDE_FINAL), ADV_BOSS_PAPU_PAPU - ADV_BOSS_RIPPER_ROO,
 	                  "a final boss that is not Oxide keeps their own name");
+	CTR_TEST_CHECK(AdventureSession_BossIdentity(2) == 2 && AdventureSession_BossIdentity(3) == 3, "who never was a boss takes the sounds of the garage's own");
 	CTR_TEST_CHECK_EQ(AdventureSession_BossEventByID(0), AdventureRules_FindEvent(&custom, ADV_EVENT_BOSS, ADV_HUB_N_SANITY_BEACH, ADV_RULES_OXIDE_PORTAL),
 	                  "the reward stays with the garage");
 	AdventureSession_EndCustom();

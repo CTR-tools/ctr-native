@@ -23,6 +23,8 @@ struct AdventureBlock
 	struct AdventureClause clause;
 	// What the whole reachable adventure provides for that clause.
 	int obtainable;
+	// What it holds in all, counting what cannot be reached.
+	int offered;
 	// Something the reachable adventure does provide, to ask for instead.
 	struct AdventureClause substitute;
 };
@@ -42,6 +44,9 @@ struct AdventureValidation
 void AdventureValidation_Run(const struct AdventureRules *rules, const struct AdventureProgress *start,
                              struct AdventureValidation *result);
 
+// Whether everything, the finale included, was found within reach.
+bool AdventureValidation_IsComplete(const struct AdventureValidation *validation);
+
 // Whether a fresh adventure can reach its finale and every event and reward.
 bool AdventureValidation_Playable(const struct AdventureRules *rules);
 
@@ -50,6 +55,14 @@ bool AdventureValidation_Playable(const struct AdventureRules *rules);
 // A door or boss never ends up asking for nothing: it asks for another reward instead.
 // False when something is still out of reach.
 bool AdventureValidation_LowerThresholds(struct AdventureRules *rules);
+
+// The first block to lower: what nothing in the adventure can meet, then what leads to other
+// rewards, and the closest to be met among equals. NULL when none can be.
+const struct AdventureBlock *AdventureValidation_BlockToLower(const struct AdventureRules *rules, const struct AdventureValidation *validation);
+
+// What lowering a block makes it ask for: all the adventure holds when that is not enough, since
+// what is out of reach may only be so because of this block; otherwise what can be reached.
+int AdventureValidation_LoweredAmount(const struct AdventureBlock *block);
 
 // How much of a clause's counter the progress holds.
 int AdventureValidation_ClauseHave(const struct AdventureProgress *progress, const struct AdventureClause *clause);

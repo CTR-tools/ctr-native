@@ -77,10 +77,26 @@ const struct AdventureRules *AdventureSession_Rules(void)
 	return &s_rules;
 }
 
-int AdventureRules_HubOfLevel(int level)
+const struct NativeTrackRegistry *NativeTrackLibrary_Current(void)
 {
-	return level - GEM_STONE_VALLEY;
+	return NULL;
 }
+
+const struct NativeTrackMetadata *NativeTrackRegistry_Get(const struct NativeTrackRegistry *registry, int levelID)
+{
+	(void)registry;
+	(void)levelID;
+	return NULL;
+}
+
+int NativeTrackLibrary_AllowsDetectedMode(const struct NativeTrackMetadata *track, unsigned int mode)
+{
+	(void)track;
+	(void)mode;
+	return 0;
+}
+
+#include <game/adventure-rules/AdventureRules.c>
 
 // Whether the podium under test rewards a first boss win.
 static bool s_beatBoss;
@@ -206,7 +222,7 @@ static void Reset(int mode, int index, CutscenePhase phase)
 	s_tracker.levelID = N_SANITY_BEACH;
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 	{
-		s_rules.bosses[hub] = (struct AdventureBoss){.character = (u8)hub, .weapons = (u8)hub};
+		s_rules.bosses[hub] = (struct AdventureBoss){.character = (u8)AdventureRules_BossCharacter(hub), .weapons = (u8)hub};
 	}
 }
 
@@ -343,35 +359,60 @@ static void TestBossesInOtherGarages(void)
 		const struct BossCutsceneData scene = CS_Camera_CastBossScene(index);
 		CTR_TEST_CHECK(memcmp(&scene, &D233.bossCS[index], sizeof(scene)) == 0, "the original bosses keep their scenes");
 	}
-	s_rules.bosses[ADV_HUB_N_SANITY_BEACH].character = ADV_BOSS_PINSTRIPE;
-	s_rules.bosses[ADV_HUB_CITADEL_CITY].character = ADV_BOSS_NITROS_OXIDE;
-	s_rules.bosses[ADV_HUB_GEM_STONE_VALLEY].character = ADV_BOSS_RIPPER_ROO;
+	s_rules.bosses[ADV_HUB_N_SANITY_BEACH].character = PINSTRIPE;
+	s_rules.bosses[ADV_HUB_CITADEL_CITY].character = NITROS_OXIDE;
+	s_rules.bosses[ADV_HUB_GEM_STONE_VALLEY].character = RIPPER_ROO;
 	CTR_TEST_CHECK(ActsAs(LoadScene(N_SANITY_BEACH, false), PINSTRIPE_START, ROO_START), "an introduction");
 	CTR_TEST_CHECK(ActsAs(LoadScene(N_SANITY_BEACH, true), PINSTRIPE_BEAT, ROO_BEAT), "a defeat");
 	CTR_TEST_CHECK(!CS_Camera_NextBossScene(), "which no other scene follows there");
 	CTR_TEST_CHECK(ActsAs(LoadScene(GEM_STONE_VALLEY, true), ROO_START, OXIDE_TROPHIES),
 	               "Oxide has nothing to say when beaten, so the next boss speaks at once");
 	CTR_TEST_CHECK(CS_Camera_BoolGotoBoss(), "from Gem Stone Valley's podium");
-	s_rules.bosses[ADV_HUB_CITADEL_CITY].character = ADV_BOSS_PAPU_PAPU;
+	s_rules.bosses[ADV_HUB_CITADEL_CITY].character = PAPU_PAPU;
 	CTR_TEST_CHECK(ActsAs(LoadScene(GEM_STONE_VALLEY, true), PAPU_BEAT, PINSTRIPE_BEAT), "Citadel City's boss is beaten in Gem Stone Valley");
 	CTR_TEST_CHECK(CS_Camera_NextBossScene() && CS_BOSS_INDEX == OXIDE_TROPHIES, "whose own boss follows");
 	s_custom = true;
 	LoadScene(GEM_STONE_VALLEY, true);
 	CTR_TEST_CHECK(!CS_Camera_NextBossScene() && CS_Camera_BoolGotoBoss(), "but not in a custom adventure that keeps them closed");
-	s_rules.bosses[ADV_HUB_CITADEL_CITY].character = ADV_BOSS_NITROS_OXIDE;
+	s_rules.bosses[ADV_HUB_CITADEL_CITY].character = NITROS_OXIDE;
 	CTR_TEST_CHECK(!CS_Camera_BoolGotoBoss(), "where the podium has no scene when Oxide was the one beaten");
 	s_opensBoss = true;
 	CTR_TEST_CHECK(CS_Camera_BoolGotoBoss(), "unless that win opened their garage");
-	s_rules.bosses[ADV_HUB_CITADEL_CITY].character = ADV_BOSS_PAPU_PAPU;
+	s_rules.bosses[ADV_HUB_CITADEL_CITY].character = PAPU_PAPU;
 	LoadScene(GEM_STONE_VALLEY, true);
 	CTR_TEST_CHECK(CS_Camera_NextBossScene() && CS_BOSS_INDEX == OXIDE_TROPHIES, "which then follows the defeat");
 	CTR_TEST_CHECK(ActsAs(LoadScene(CITADEL_CITY, false), PAPU_START, PINSTRIPE_START), "Citadel City's boss is introduced at its garage");
 	CTR_TEST_CHECK(ActsAs(LoadScene(CITADEL_CITY, true), PAPU_BEAT, PINSTRIPE_START), "where a defeat shown in that hub stands too");
 	CTR_TEST_CHECK(!CS_Camera_NextBossScene() && CS_Camera_BoolGotoBoss(), "and no other scene follows");
 	s_custom = false;
-	s_rules.bosses[ADV_HUB_N_SANITY_BEACH].character = ADV_BOSS_NITROS_OXIDE;
+	s_rules.bosses[ADV_HUB_N_SANITY_BEACH].character = NITROS_OXIDE;
 	s_tracker.levelID = N_SANITY_BEACH;
 	CTR_TEST_CHECK(!CS_Camera_BoolGotoBoss(), "Oxide beaten in another hub leaves the podium without a scene");
+}
+
+static void TestBossesWithoutScenes(void)
+{
+	CTR_TEST_SECTION("bosses without scenes leave the player at the garage");
+	struct Thread camera = {0};
+	Reset(BOSS_CUTSCENES_UNSKIPPABLE, -1, CS_WAIT_INPUT);
+	s_beatBoss = false;
+	s_rules.bosses[ADV_HUB_N_SANITY_BEACH].character = PURA;
+	CS_Camera_ThTick_Boss(&camera);
+	CTR_TEST_CHECK(s_loads == 0 && s_resumes == 1 && CS_FINISHED == 1 && s_tracker.podiumRewardID == NOFUNC && (camera.flags & THREAD_FLAG_DEAD) != 0,
+	               "an introduction ends at once");
+	strcpy(s_rules.bosses[ADV_HUB_N_SANITY_BEACH].custom, "my.roo");
+	s_rules.bosses[ADV_HUB_N_SANITY_BEACH].character = RIPPER_ROO;
+	CTR_TEST_CHECK_EQ(CS_Camera_ActedScene(ROO_START), CS_NO_BOSS_SCENE, "a custom character does not borrow the scenes of the one it builds on");
+
+	camera = (struct Thread){0};
+	Reset(BOSS_CUTSCENES_UNSKIPPABLE, -1, CS_WAIT_INPUT);
+	s_tracker.levelID = GEM_STONE_VALLEY;
+	s_rules.bosses[ADV_HUB_GEM_STONE_VALLEY].character = PURA;
+	CS_Camera_ThTick_Boss(&camera);
+	CTR_TEST_CHECK(s_resumes == 0 && s_loads == 0, "the defeat of one who has it still plays");
+	CTR_TEST_CHECK(CS_Camera_NextBossScene(), "and what follows");
+	CS_Camera_ThTick_Boss(&camera);
+	CTR_TEST_CHECK(s_resumes == 1 && s_loads == 0, "is left out");
 }
 
 static void TestAwardVoice(void)
@@ -409,6 +450,7 @@ int main(void)
 	TestPodiumExitRequestsLoadOnce();
 	TestBossDefeatFollowsTheBoss();
 	TestBossesInOtherGarages();
+	TestBossesWithoutScenes();
 	TestAwardVoice();
 	return CtrTest_Summary();
 }

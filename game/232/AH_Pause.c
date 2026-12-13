@@ -1,5 +1,7 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureBosses.h>
 #include <game/adventure-rules/AdventureSession.h>
+#include <text/content_text.h>
 #include <widescreen.h>
 #include "AH_UI.h"
 
@@ -372,8 +374,9 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 				rowY += AH_PAUSE_ROW_STEP_Y;
 			}
 		}
-		const int boss = AdventureSession_BossCharacter(AdventureSession_Rules()->bosses[hubID].character);
-		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[GAME_CHARACTER_METADATA[boss].name_LNG_long], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, WHITE);
+		char boss[ADVENTURE_BOSS_NAME_BYTES];
+		ContentText_Fit(boss, sizeof(boss), AdventureBosses_Name(&AdventureSession_Rules()->bosses[hubID]), iconX - textX, FONT_BIG);
+		DecalFont_DrawLine(boss, savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, WHITE);
 		if (hubID != 0)
 		{
 			const int event = AdventureSession_BossEvent(page->hubID);

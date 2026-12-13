@@ -136,6 +136,12 @@ int main(void)
 	               check.blocks[0].clause.amount == 4 && check.blocks[0].obtainable == 3,
 	               "the diagnosis names four tokens needed and three obtainable");
 
+	// The gem is out of reach only because of the cup.
+	AdventureRules_AddClause(&rules.portals[ADV_HUB_GEM_STONE_VALLEY][ADV_RULES_OXIDE_PORTAL].access[ADV_ACTIVATION_MAIN], ADV_COUNTER_GEMS, 0, ADV_REWARD_GEM_COUNT);
+	CTR_TEST_CHECK(AdventureValidation_LowerThresholds(&rules) && AdventureRules_Access(&rules, cup)->clauses[0].amount == 3 &&
+	               AdventureRules_Amount(&rules.portals[ADV_HUB_GEM_STONE_VALLEY][ADV_RULES_OXIDE_PORTAL].access[ADV_ACTIVATION_MAIN], ADV_COUNTER_GEMS, 0) == ADV_REWARD_GEM_COUNT,
+	               "a missing token lowers its cup, not who asks for the cup's gem");
+
 	AdventureRules_InitRetail(&rules, &source);
 	ClearRequirements(&rules);
 	for (int door = 0; door < ADV_RULES_DOOR_COUNT; door++)
@@ -318,6 +324,52 @@ int main(void)
 	CTR_TEST_CHECK(AdventureRules_FindEvent(&hosts, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0) == 1 &&
 	               AdventureRules_FindEvent(&hosts, ADV_EVENT_CRYSTAL_ARENA, ADV_HUB_N_SANITY_BEACH, 0) == -1,
 	               "an event can become another kind");
+
+	CTR_TEST_SECTION("Editing a portal");
+	AdventureRules_InitRetail(&rules, &source);
+	const struct AdventurePortal *edited = &rules.portals[ADV_HUB_N_SANITY_BEACH][0];
+	rules.events[edited->events[ADV_EVENT_TROPHY_RACE]].positions[0] = ADV_REWARD_KIND_KEY;
+	rules.events[edited->events[ADV_EVENT_RELIC_RACE]].positions[ADV_RELIC_GOLD] = ADV_REWARD_KIND_GEM_BLUE;
+	AdventureRules_SetDestination(&rules, ADV_HUB_N_SANITY_BEACH, 0, SLIDE_COLISEUM, 1);
+	CTR_TEST_CHECK(edited->level == SLIDE_COLISEUM && edited->events[ADV_EVENT_CTR_CHALLENGE] < 0, "a track takes away what it does not host");
+	CTR_TEST_CHECK(rules.events[edited->events[ADV_EVENT_TROPHY_RACE]].positions[0] == ADV_REWARD_KIND_KEY &&
+	                   rules.events[edited->events[ADV_EVENT_RELIC_RACE]].positions[ADV_RELIC_GOLD] == ADV_REWARD_KIND_GEM_BLUE,
+	               "and the events that stay keep their rewards");
+	AdventureRules_SetDestination(&rules, ADV_HUB_N_SANITY_BEACH, 0, ROO_TUBES, 1);
+	CTR_TEST_CHECK_EQ(rules.events[edited->events[ADV_EVENT_CTR_CHALLENGE]].positions[0], ADV_REWARD_KIND_TOKEN_GREEN, "an event it gains gives the original reward");
+	AdventureRules_SetDestination(&rules, ADV_HUB_N_SANITY_BEACH, 0, AdventureRules_CupLevel(1), 0);
+	AdventureRules_SetDestination(&rules, ADV_HUB_N_SANITY_BEACH, 0, AdventureRules_CupLevel(3), 0);
+	CTR_TEST_CHECK(edited->events[ADV_EVENT_TROPHY_RACE] < 0 && edited->events[ADV_EVENT_RELIC_RACE] < 0 &&
+	                   rules.events[edited->events[ADV_EVENT_GEM_CUP]].positions[0] == ADV_REWARD_KIND_GEM_YELLOW,
+	               "a cup stands alone and brings its gem, even in place of another");
+	AdventureRules_RemoveEvent(&rules, edited->events[ADV_EVENT_GEM_CUP]);
+	AdventureRules_SetDestination(&rules, ADV_HUB_N_SANITY_BEACH, 0, CRASH_COVE, 0);
+	CTR_TEST_CHECK(edited->events[ADV_EVENT_TROPHY_RACE] >= 0 && edited->events[ADV_EVENT_CTR_CHALLENGE] >= 0 && edited->events[ADV_EVENT_RELIC_RACE] >= 0,
+	               "a portal left without events gets those of its new track");
+	const int events = rules.eventCount;
+	AdventureRules_OfferEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0, 0);
+	AdventureRules_OfferEvent(&rules, ADV_EVENT_CRYSTAL_ARENA, ADV_HUB_N_SANITY_BEACH, 0, 0);
+	CTR_TEST_CHECK_EQ(rules.eventCount, events, "an event is offered once, and only where it can be held");
+	AdventureRules_RemoveEvent(&rules, edited->events[ADV_EVENT_RELIC_RACE]);
+	AdventureRules_OfferEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_N_SANITY_BEACH, 0, 0);
+	CTR_TEST_CHECK_EQ(rules.positionTotal, 99 + 2, "one given back counts all its rewards");
+
+	CTR_TEST_SECTION("Editing a requirement");
+	struct AdventureRequirement asked = {0};
+	AdventureRules_AddClause(&asked, ADV_COUNTER_TROPHIES, 0, 0);
+	CTR_TEST_CHECK(AdventureRules_SetAmount(&asked, ADV_COUNTER_KEYS, 0, 2) && asked.clauseCount == 1 && AdventureRules_Amount(&asked, ADV_COUNTER_KEYS, 0) == 2,
+	               "something new takes the place of what asked for nothing");
+	for (int color = 0; color < ADV_RULES_MAX_CLAUSES - 1; color++)
+	{
+		AdventureRules_SetAmount(&asked, ADV_COUNTER_TOKEN_COLOR, color, color + 1);
+	}
+	CTR_TEST_CHECK(!AdventureRules_SetAmount(&asked, ADV_COUNTER_GEMS, 0, 1) && asked.clauseCount == ADV_RULES_MAX_CLAUSES, "one too many is refused");
+	CTR_TEST_CHECK(AdventureRules_SetAmount(&asked, ADV_COUNTER_TOKEN_COLOR, 1, 3) && AdventureRules_Amount(&asked, ADV_COUNTER_TOKEN_COLOR, 1) == 3 &&
+	                   AdventureRules_Amount(&asked, ADV_COUNTER_TOKEN_COLOR, 0) == 1,
+	               "colors are told apart");
+	CTR_TEST_CHECK(AdventureRules_SetAmount(&asked, ADV_COUNTER_KEYS, 0, 0) && asked.clauseCount == ADV_RULES_MAX_CLAUSES - 1 &&
+	                   AdventureRules_Amount(&asked, ADV_COUNTER_KEYS, 0) == 0,
+	               "an amount of none drops the clause");
 
 	return CtrTest_Summary();
 }

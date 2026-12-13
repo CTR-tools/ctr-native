@@ -49,11 +49,18 @@ static int CS_Camera_BeatenHub(void)
 	return GAME_TRACKER->levelID == GEM_STONE_VALLEY ? ADV_HUB_CITADEL_CITY : AdventureRules_HubOfLevel(GAME_TRACKER->levelID);
 }
 
+// The scene the boss of a hub's garage has for a moment. Only the original bosses have any.
+static int CS_Camera_GarageScene(int hub, int moment)
+{
+	const int boss = AdventureRules_OriginalBoss(&AdventureSession_Rules()->bosses[hub]);
+	return boss == ADV_BOSS_NONE ? CS_NO_BOSS_SCENE : s_bossScenes[boss][moment];
+}
+
 // A first win against a boss plays its defeat scene, whatever the boss gave. A key won
 // anywhere else plays none.
 static b32 CS_Camera_ShowsBossDefeat(void)
 {
-	return CS_Camera_JustBeatBoss() && s_bossScenes[AdventureSession_Rules()->bosses[CS_Camera_BeatenHub()].character][CS_BOSS_SCENE_BEATEN] != CS_NO_BOSS_SCENE;
+	return CS_Camera_JustBeatBoss() && CS_Camera_GarageScene(CS_Camera_BeatenHub(), CS_BOSS_SCENE_BEATEN) != CS_NO_BOSS_SCENE;
 }
 
 // The place in the scene catalogue of what plays now: the hub and moment fix where it stands.
@@ -67,13 +74,10 @@ static int CS_Camera_BossScene(void)
 	                                   : s_bossScenes[AdventureRules_HubOfLevel(GAME_TRACKER->levelID)][CS_BOSS_SCENE_ARRIVAL];
 }
 
-// The boss a scene shows is the one of the garage it belongs to, who acts out the same moment
-// of their own scenes in its place.
-static struct BossCutsceneData CS_Camera_CastBossScene(int index)
+// The boss a scene shows is the one of the garage it belongs to: the same moment of their own
+// scenes, if they have it.
+static int CS_Camera_ActedScene(int index)
 {
-	// A defeat shown in Citadel City stands where its boss's arrival does, as in the other hubs.
-	const b32 inCitadel = index == PINSTRIPE_BEAT && GAME_TRACKER->levelID == CITADEL_CITY;
-	struct BossCutsceneData scene = D233.bossCS[inCitadel ? PINSTRIPE_START : index];
 	int hub = ADV_HUB_GEM_STONE_VALLEY;
 	int moment = CS_BOSS_SCENE_FINALE;
 	for (int i = 0; i < LOAD_ADV_HUB_COUNT; i++)
@@ -87,7 +91,16 @@ static struct BossCutsceneData CS_Camera_CastBossScene(int index)
 			}
 		}
 	}
-	const int own = s_bossScenes[AdventureSession_Rules()->bosses[hub].character][moment];
+	return CS_Camera_GarageScene(hub, moment);
+}
+
+// They act it out in the place of the original one.
+static struct BossCutsceneData CS_Camera_CastBossScene(int index)
+{
+	// A defeat shown in Citadel City stands where its boss's arrival does, as in the other hubs.
+	const b32 inCitadel = index == PINSTRIPE_BEAT && GAME_TRACKER->levelID == CITADEL_CITY;
+	struct BossCutsceneData scene = D233.bossCS[inCitadel ? PINSTRIPE_START : index];
+	const int own = CS_Camera_ActedScene(index);
 	if (own != CS_NO_BOSS_SCENE)
 	{
 		memcpy(scene.fileIDs, D233.bossCS[own].fileIDs, sizeof(scene.fileIDs));
@@ -179,7 +192,8 @@ void CS_Camera_ThTick_Boss(struct Thread *t)
 	// NOTE(aalhendi): Retail reserves 32 unused bytes after the thread setup.
 	u8 unusedWorkspace[32];
 	(void)unusedWorkspace;
-	if (g_config.bossCutscenes == BOSS_CUTSCENES_SKIP)
+	// A boss without a scene leaves the player at the garage, as when one has just ended.
+	if (g_config.bossCutscenes == BOSS_CUTSCENES_SKIP || CS_Camera_ActedScene(CS_Camera_BossScene()) == CS_NO_BOSS_SCENE)
 	{
 		CS_Camera_SkipBoss(t);
 		return;

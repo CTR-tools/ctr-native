@@ -153,7 +153,7 @@ static void MM_TrackSelect_BuildRaceTracks(void)
 	{
 		int levelID = NATIVE_TRACK_CUSTOM_ID_BASE + (int)i;
 		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, levelID);
-		if (!NativeTrackLibrary_IsEnabled(track) || !NativeTrackLibrary_AllowsDetectedMode(track, mode))
+		if (!NativeTrackLibrary_IsOffered(track, mode))
 		{
 			continue;
 		}

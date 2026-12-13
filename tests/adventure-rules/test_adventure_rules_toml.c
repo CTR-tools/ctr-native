@@ -51,12 +51,24 @@ int main(void)
 	               "a removed event, a new destination and a new requirement come back");
 
 	edited = original;
-	edited.bosses[ADV_HUB_CITADEL_CITY] = (struct AdventureBoss){.character = ADV_BOSS_NITROS_OXIDE, .weapons = ADV_BOSS_PAPU_PAPU};
+	const struct AdventurePortal *emptied = RetailFixture_Portal(&retail, &edited, SKULL_ROCK);
+	AdventureRules_RemoveEvent(&edited, emptied->events[ADV_EVENT_CRYSTAL_ARENA]);
+	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
+	               "so does a portal without events");
+
+	edited = original;
+	edited.bosses[ADV_HUB_CITADEL_CITY] = (struct AdventureBoss){.character = NITROS_OXIDE, .weapons = ADV_BOSS_PAPU_PAPU};
 	edited.portals[ADV_HUB_CITADEL_CITY][ADV_RULES_OXIDE_PORTAL].level = COCO_PARK;
 	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
 	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
 	               "a garage keeps its boss, weapons and track");
 	CTR_TEST_CHECK(strstr(s_text, "track = \"retail:coco-park\"\nboss = \"nitros-oxide\"\nweapons = \"papu-papu\"") != NULL, "named in its portal");
+	edited.bosses[ADV_HUB_CITADEL_CITY] = (struct AdventureBoss){.character = PURA, .weapons = ADV_BOSS_PAPU_PAPU, .custom = "my \"odd\" cat"};
+	edited.bosses[ADV_HUB_GLACIER_PARK].character = CRASH_BANDICOOT;
+	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
+	               "any character can be a boss, custom ones by identity");
 
 	edited = original;
 	edited.cupTracks[ADV_REWARD_GEM_COUNT - 1][0] = SLIDE_COLISEUM;
@@ -154,6 +166,8 @@ int main(void)
 	               "more clauses than a requirement holds are refused");
 	CTR_TEST_CHECK(!Decode(HEADER "main = [{ counter = \"keys\", amount = 99999 }]\n" TROPHY, &decoded, &error), "an amount out of range is refused");
 	CTR_TEST_CHECK(!Decode(HEADER "main = [{ counter = \"hub-trophies\", amount = 1 }]\n" TROPHY, &decoded, &error), "a clause missing its hub is refused");
+	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"trophy-race\"\nhub = 2\nportal = 1\nrewards = [\"none\"]\n", &decoded, &error),
+	               "a position without a reward is refused");
 	CTR_TEST_CHECK(!Decode(HEADER "[[event]]\nkind = \"boss\"\nhub = 2\nportal = " BOSS_PORTAL "\nrewards = [\"token\"]\n", &decoded, &error),
 	               "a token without a color is refused");
 	CTR_TEST_CHECK(!Decode(HEADER TROPHY "enabled = false\n", &decoded, &error), "events cannot be switched off");
@@ -172,9 +186,11 @@ int main(void)
 	CTR_TEST_SECTION("Garages");
 #define BOSS "[[event]]\nkind = \"boss\"\nhub = 1\nportal = " BOSS_PORTAL "\nrewards = [\"key\"]\n"
 	CTR_TEST_CHECK(Decode("schemaVersion = 2\n" GARAGE "weapons = \"komodo-joe\"\n" BOSS, &decoded, &error) &&
-	               decoded.bosses[ADV_HUB_GEM_STONE_VALLEY].character == ADV_BOSS_NITROS_OXIDE &&
+	               decoded.bosses[ADV_HUB_GEM_STONE_VALLEY].character == NITROS_OXIDE &&
 	               decoded.bosses[ADV_HUB_GEM_STONE_VALLEY].weapons == ADV_BOSS_KOMODO_JOE, "a boss left out is the hub's own");
-	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n" GARAGE "boss = \"crash\"\n" BOSS, &decoded, &error), "only the original bosses wait in garages");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n" GARAGE "boss = \"crash\"\n" BOSS, &decoded, &error), "a boss is a character of the game");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n" GARAGE "weapons = \"pura\"\n" BOSS, &decoded, &error), "only the original bosses have weapons");
+	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n" GARAGE "custom-boss = \"\"\n" BOSS, &decoded, &error), "a custom boss has an identity");
 	CTR_TEST_CHECK(!Decode(HEADER "boss = \"pinstripe\"\n" TROPHY, &decoded, &error), "a race portal has no boss");
 	CTR_TEST_CHECK(!Decode("schemaVersion = 2\n" BOSS, &decoded, &error), "a boss needs a track");
 

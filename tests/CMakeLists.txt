@@ -196,6 +196,14 @@ ctr_add_test_suite(test_adventure_randomizer
     SOURCES adventure-rules/test_adventure_randomizer.c
 )
 
+ctr_add_test_suite(test_adventure_bosses
+    SOURCES adventure-rules/test_adventure_bosses.c
+)
+
+ctr_add_test_suite(test_adventure_customize
+    SOURCES adventure-rules/test_adventure_customize.c
+)
+
 ctr_add_test_suite(test_adventure_save
     SOURCES adventure-rules/test_adventure_save.c
 )

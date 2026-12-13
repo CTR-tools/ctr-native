@@ -391,7 +391,7 @@ static void TestBosses(const struct AdventureRules *original)
 			bool used[GEM_STONE_VALLEY] = {0};
 			for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
 			{
-				characters[hub] = s_active.bosses[hub].character;
+				characters[hub] = (uint8_t)AdventureRules_OriginalBoss(&s_active.bosses[hub]);
 				weapons[hub] = s_active.bosses[hub].weapons;
 				const int track = s_active.portals[hub][ADV_RULES_OXIDE_PORTAL].level;
 				if (!AdventureRules_Hosts(ADV_EVENT_BOSS, track))
@@ -654,7 +654,7 @@ int main(void)
 		for (int portal = ADV_RULES_SLIDE_PORTAL; portal <= ADV_RULES_TURBO_PORTAL; portal++)
 		{
 			const int level = rules.portals[ADV_HUB_GEM_STONE_VALLEY][portal].level;
-			relicOnlyOpenings += AdventureRules_FindEvent(&rules, AdventureRandomizer_OpeningKind(level), ADV_HUB_GEM_STONE_VALLEY, portal) >= 0;
+			relicOnlyOpenings += AdventureRules_FindEvent(&rules, AdventureRules_OpeningKind(level), ADV_HUB_GEM_STONE_VALLEY, portal) >= 0;
 		}
 		dropped += LostAChallenge(&rules, &original);
 	}
@@ -681,20 +681,18 @@ int main(void)
 	AdventureRules_Clear(&two);
 	struct AdventureEvent trophy = {.kind = ADV_EVENT_TROPHY_RACE, .hub = ADV_HUB_N_SANITY_BEACH, .portal = 0};
 	struct AdventureEvent challenge = {.kind = ADV_EVENT_CTR_CHALLENGE, .hub = ADV_HUB_N_SANITY_BEACH, .portal = 0};
-	two.portals[trophy.hub][trophy.portal].level = SKULL_ROCK;
 	AdventureRules_AddEvent(&two, &trophy);
 	AdventureRules_AddEvent(&two, &challenge);
-	AdventureRandomizer_Adapt(&two);
+	AdventureRules_SetDestination(&two, trophy.hub, trophy.portal, SKULL_ROCK, 0);
 	CTR_TEST_CHECK(two.eventCount == 1 && AdventureRules_FindEvent(&two, ADV_EVENT_CRYSTAL_ARENA, ADV_HUB_N_SANITY_BEACH, 0) == 0 && IsArena(two.portals[trophy.hub][trophy.portal].level),
 	               "a trophy race on a battle level becomes a crystal challenge and the CTR challenge goes");
 
 	struct AdventureRules arena;
 	AdventureRules_Clear(&arena);
 	struct AdventureEvent crystals = {.kind = ADV_EVENT_CRYSTAL_ARENA, .hub = ADV_HUB_N_SANITY_BEACH, .portal = ADV_RULES_ARENA_PORTAL};
-	arena.portals[crystals.hub][crystals.portal].level = BLIZZARD_BLUFF;
 	AdventureRules_AddClause(&arena.portals[crystals.hub][crystals.portal].access[ADV_ACTIVATION_CHALLENGE], ADV_COUNTER_GEMS, 0, 3);
 	AdventureRules_AddEvent(&arena, &crystals);
-	AdventureRandomizer_Adapt(&arena);
+	AdventureRules_SetDestination(&arena, crystals.hub, crystals.portal, BLIZZARD_BLUFF, AdventureSession_TokenColor(BLIZZARD_BLUFF));
 	const int gained = AdventureRules_FindEvent(&arena, ADV_EVENT_CTR_CHALLENGE, ADV_HUB_N_SANITY_BEACH, ADV_RULES_ARENA_PORTAL);
 	const int gainedRelic = AdventureRules_FindEvent(&arena, ADV_EVENT_RELIC_RACE, ADV_HUB_N_SANITY_BEACH, ADV_RULES_ARENA_PORTAL);
 	CTR_TEST_CHECK(arena.eventCount == 3 && AdventureRules_FindEvent(&arena, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, ADV_RULES_ARENA_PORTAL) == 0 && gained >= 0 && gainedRelic >= 0,

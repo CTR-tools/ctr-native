@@ -778,17 +778,16 @@ int AdventureSession_BossHomeTrack(int boss)
 	return AdventureSession_RetailRules()->portals[boss][ADV_RULES_OXIDE_PORTAL].level;
 }
 
-int AdventureSession_BossCharacter(int boss)
-{
-	return data.metaDataLEV[AdventureSession_BossHomeTrack(boss)].characterID_Boss;
-}
-
 int AdventureSession_BossIdentity(int bossID)
 {
-	const int character = AdventureSession_Boss(bossID)->character;
-	if (character != ADV_BOSS_NITROS_OXIDE)
+	const int original = AdventureRules_OriginalBoss(AdventureSession_Boss(bossID));
+	if (original == ADV_BOSS_NONE)
 	{
-		return character - ADV_BOSS_RIPPER_ROO;
+		return bossID;
+	}
+	if (original != ADV_BOSS_NITROS_OXIDE)
+	{
+		return original - ADV_BOSS_RIPPER_ROO;
 	}
 	return bossID == ADV_BOSS_ID_OXIDE_FINAL ? ADV_BOSS_ID_OXIDE_FINAL : ADV_BOSS_ID_OXIDE;
 }

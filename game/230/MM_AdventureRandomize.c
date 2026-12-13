@@ -213,10 +213,6 @@ struct RectMenu *MM_AdventureRandomize_Enter(void)
 {
 	s_randomizeNotice = 0;
 	s_randomizePage = ADV_RANDOMIZE_PAGE_MAIN;
-	sdata->adventureRandomizeMenu = (struct RectMenu){
-		.stringIndexTitle = RECTMENU_STRING_NONE,
-		.state = EXECUTE_FUNCPTR | DISABLE_INPUT_ALLOW_FUNCPTRS,
-		.funcPtr = MM_MenuProc_AdventureRandomize,
-	};
+	sdata->adventureRandomizeMenu = FullScreenMenu_Create(MM_MenuProc_AdventureRandomize);
 	return &sdata->adventureRandomizeMenu;
 }

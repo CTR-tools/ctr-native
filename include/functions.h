@@ -988,6 +988,7 @@ void MM_NewLoad_ReopenCharacterSelect(void);
 struct RectMenu *MM_AdventureOptions_Enter(void);
 void MM_AdventureOptions_Resume(void);
 struct RectMenu *MM_AdventureRandomize_Enter(void);
+struct RectMenu *MM_AdventureCustomize_Enter(void);
 void MM_ChaosConfig_OnEnter(void);
 // Whether the chosen Chaos rules leave something to play with.
 bool MM_ChaosConfig_CanConfirm(void);
@@ -1010,6 +1011,10 @@ void MM_Characters_SetMenuLayout(void);
 void MM_Characters_BackupIDs(void);
 void MM_Characters_PreventOverlap(void);
 void MM_Characters_RestoreIDs(void);
+// Receives the character picked, or NULL when none was, and returns the menu to go to.
+typedef struct RectMenu *(*MM_CharacterPicked)(const struct CharacterReference *character);
+// Opens character select for one character that is not a player's, which stay as they are.
+void MM_Characters_Pick(struct CharacterReference current, MM_CharacterPicked picked);
 void MM_Characters_HideDrivers(void);
 // Racer models show their wheels; podium poses have no kart to put them on.
 // animation plays one racing animation; -1 shows the straight pose.

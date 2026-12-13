@@ -11,7 +11,6 @@
 static const char *const s_kindNames[] = {"trophy-race", "ctr-challenge", "relic-race", "boss", "crystal-arena", "gem-cup", "final-boss"};
 static const char *const s_colorNames[] = {"red", "green", "blue", "yellow", "purple"};
 static const char *const s_rewardNames[] = {
-    [ADV_REWARD_KIND_NONE] = "none",
     [ADV_REWARD_KIND_TROPHY] = "trophy",
     [ADV_REWARD_KIND_TOKEN_RED] = "red-token",
     [ADV_REWARD_KIND_TOKEN_GREEN] = "green-token",
@@ -32,9 +31,11 @@ static const char *const s_rewardNames[] = {
 static const char *const s_counterNames[] = {"trophies", "hub-trophies", "relics", "gold-relics", "platinum-relics", "keys", "gems", "tokens", "token-color", "event-won"};
 static const char *const s_doorNames[] = {"beach-to-gem-stone-valley", "gem-stone-valley-to-cups", "beach-to-glacier-park",
                                           "lost-ruins-to-glacier-park", "glacier-park-to-citadel-city"};
-static const char *const s_bossNames[] = {
-    [ADV_BOSS_NITROS_OXIDE] = "nitros-oxide", [ADV_BOSS_RIPPER_ROO] = "ripper-roo", [ADV_BOSS_PAPU_PAPU] = "papu-papu",
-    [ADV_BOSS_KOMODO_JOE] = "komodo-joe",     [ADV_BOSS_PINSTRIPE] = "pinstripe",
+static const char *const s_characterNames[] = {
+    [CRASH_BANDICOOT] = "crash-bandicoot", [NEO_CORTEX] = "neo-cortex", [TINY_TIGER] = "tiny-tiger",       [COCO_BANDICOOT] = "coco-bandicoot",
+    [N_GIN] = "n-gin",                     [DINGODILE] = "dingodile",   [POLAR] = "polar",                 [PURA] = "pura",
+    [PINSTRIPE] = "pinstripe",             [PAPU_PAPU] = "papu-papu",   [RIPPER_ROO] = "ripper-roo",       [KOMODO_JOE] = "komodo-joe",
+    [N_TROPY] = "n-tropy",                 [PENTA_PENGUIN] = "penta-penguin", [FAKE_CRASH] = "fake-crash", [NITROS_OXIDE] = "nitros-oxide",
 };
 
 CTR_STATIC_ASSERT(LEN(s_kindNames) == ADV_EVENT_KIND_COUNT);
@@ -42,7 +43,7 @@ CTR_STATIC_ASSERT(LEN(s_colorNames) == ADV_RULES_TOKEN_COLOR_COUNT);
 CTR_STATIC_ASSERT(LEN(s_rewardNames) == ADV_REWARD_KIND_COUNT);
 CTR_STATIC_ASSERT(LEN(s_counterNames) == ADV_COUNTER_COUNT);
 CTR_STATIC_ASSERT(LEN(s_doorNames) == ADV_RULES_DOOR_COUNT);
-CTR_STATIC_ASSERT(LEN(s_bossNames) == LOAD_ADV_HUB_COUNT);
+CTR_STATIC_ASSERT(LEN(s_characterNames) == NITROS_OXIDE + 1);
 
 // ---- Decoding ----
 
@@ -228,7 +229,8 @@ static bool IsString(const toml_datum_t *field)
 
 static bool ReadReward(struct Decoder *decoder, toml_datum_t name, uint8_t *reward)
 {
-	for (int i = 0; IsString(&name) && i < (int)LEN(s_rewardNames); i++)
+	// A position always gives something, so "none" has no name.
+	for (int i = ADV_REWARD_KIND_TROPHY; IsString(&name) && i < (int)LEN(s_rewardNames); i++)
 	{
 		if (strcmp(s_rewardNames[i], name.u.s) == 0)
 		{
@@ -261,17 +263,33 @@ static bool ReadRewards(struct Decoder *decoder, toml_datum_t event, struct Adve
 	return true;
 }
 
-// Who waits in a garage; the hub's original boss unless named.
+// Who waits in a garage; the hub's original boss unless named. A custom character is not looked
+// for here: one that is not installed leaves its place to "boss".
 static bool ReadBoss(struct Decoder *decoder, toml_datum_t table, struct AdventureBoss *boss)
 {
 	int character = boss->character;
-	int weapons = boss->weapons;
-	if (!ReadName(decoder, table, "boss", s_bossNames, LOAD_ADV_HUB_COUNT, false, &character) ||
-	    !ReadName(decoder, table, "weapons", s_bossNames, LOAD_ADV_HUB_COUNT, false, &weapons))
+	int armed = AdventureRules_BossCharacter(boss->weapons);
+	if (!ReadName(decoder, table, "boss", s_characterNames, LEN(s_characterNames), false, &character) ||
+	    !ReadName(decoder, table, "weapons", s_characterNames, LEN(s_characterNames), false, &armed))
 	{
 		return false;
 	}
+	const int weapons = AdventureRules_OriginalBoss(&(struct AdventureBoss){.character = (uint8_t)armed});
+	if (weapons == ADV_BOSS_NONE)
+	{
+		return Fail(decoder, &table, "'%s' has no boss weapons", s_characterNames[armed]);
+	}
 	*boss = (struct AdventureBoss){.character = (uint8_t)character, .weapons = (uint8_t)weapons};
+	const toml_datum_t custom = toml_get(table, "custom-boss");
+	if (custom.type == TOML_UNKNOWN)
+	{
+		return true;
+	}
+	if (!IsString(&custom) || custom.u.str.len == 0 || custom.u.str.len >= (int)sizeof(boss->custom))
+	{
+		return Fail(decoder, &custom, "'custom-boss' must name a character");
+	}
+	memcpy(boss->custom, custom.u.s, (size_t)custom.u.str.len);
 	return true;
 }
 
@@ -318,7 +336,7 @@ static bool ReadPortalContents(struct Decoder *decoder, toml_datum_t table, int 
 {
 	static const char *const trackKeys[] = {"hub", "id", "track", "main", "challenge"};
 	static const char *const cupKeys[] = {"hub", "id", "cup", "tracks", "main", "challenge"};
-	static const char *const garageKeys[] = {"hub", "id", "track", "boss", "weapons", "main", "challenge"};
+	static const char *const garageKeys[] = {"hub", "id", "track", "boss", "custom-boss", "weapons", "main", "challenge"};
 	struct AdventureRules *rules = decoder->rules;
 	int16_t *level = &rules->portals[hub][id].level;
 	if (AdventureRules_PortalExists(ADV_EVENT_BOSS, hub, id))
@@ -598,6 +616,18 @@ static void PutDestination(struct Writer *writer, const struct AdventureRules *r
 	Put(writer, "]\n");
 }
 
+static void PutBoss(struct Writer *writer, const struct AdventureBoss *boss)
+{
+	Put(writer, "boss = \"%s\"\n", s_characterNames[boss->character]);
+	if (boss->custom[0] != '\0')
+	{
+		Put(writer, "custom-boss = \"");
+		PutEscaped(writer, boss->custom);
+		Put(writer, "\"\n");
+	}
+	Put(writer, "weapons = \"%s\"\n", s_characterNames[AdventureRules_BossCharacter(boss->weapons)]);
+}
+
 static void PutPortals(struct Writer *writer, const struct AdventureRules *rules)
 {
 	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
@@ -618,17 +648,12 @@ static void PutPortals(struct Writer *writer, const struct AdventureRules *rules
 			}
 			if (AdventureRules_PortalExists(ADV_EVENT_BOSS, hub, id))
 			{
-				Put(writer, "boss = \"%s\"\nweapons = \"%s\"\n", s_bossNames[rules->bosses[hub].character], s_bossNames[rules->bosses[hub].weapons]);
+				PutBoss(writer, &rules->bosses[hub]);
 			}
 			PutRequirement(writer, rules, "main", mainGate);
 			PutRequirement(writer, rules, "challenge", challenge);
 		}
 	}
-}
-
-static const char *RewardName(uint8_t reward)
-{
-	return reward < LEN(s_rewardNames) ? s_rewardNames[reward] : s_rewardNames[ADV_REWARD_KIND_NONE];
 }
 
 static void PutEvent(struct Writer *writer, const struct AdventureRules *rules, int index)
@@ -645,7 +670,7 @@ static void PutEvent(struct Writer *writer, const struct AdventureRules *rules, 
 		Put(writer, "rewards = [");
 		for (int i = 0; i < event->positionCount; i++)
 		{
-			Put(writer, "%s\"%s\"", i == 0 ? "" : ", ", RewardName(event->positions[i]));
+			Put(writer, "%s\"%s\"", i == 0 ? "" : ", ", s_rewardNames[event->positions[i]]);
 		}
 		Put(writer, "]\n");
 	}

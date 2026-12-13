@@ -188,8 +188,7 @@ static int CustomCup_ResolveTracks(const struct CustomCup *cup, const struct Nat
 		int levelID;
 		if (!CustomCup_ResolveTrack(cup->tracks[i], registry, &levelID)) { return i; }
 		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, levelID);
-		if (track != NULL && (!NativeTrackLibrary_IsEnabled(track) ||
-		                     !NativeTrackLibrary_AllowsDetectedMode(track, arcade ? NATIVE_TRACK_DETECTED_ARCADE : NATIVE_TRACK_DETECTED_VS)))
+		if (track != NULL && !NativeTrackLibrary_IsOffered(track, arcade ? NATIVE_TRACK_DETECTED_ARCADE : NATIVE_TRACK_DETECTED_VS))
 		{
 			return i;
 		}

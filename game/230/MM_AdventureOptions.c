@@ -62,27 +62,12 @@ static int AdventureOptions_Rows(enum AdventureOption rows[ADV_OPTION_COUNT])
 
 static bool AdventureOptions_Enabled(enum AdventureOption option)
 {
-	switch (option)
+	if (option == ADV_OPTION_START)
 	{
-	case ADV_OPTION_CHAOS:
-	case ADV_OPTION_CHAOS_SETUP:
-	case ADV_OPTION_RANDOMIZE:
-	case ADV_OPTION_LOAD_CONFIGURATION:
-	case ADV_OPTION_SAVE_CONFIGURATION:
-	case ADV_OPTION_SURPRISE_PORTALS:
-	case ADV_OPTION_SURPRISE_REWARDS:
-		return true;
-	case ADV_OPTION_START:
 		return !sdata->chaosSettings.armed || MM_ChaosConfig_CanConfirm();
-	case ADV_OPTION_SURPRISE:
-		// The original campaign holds no surprises.
-		return AdventureSession_IsCustom();
-	case ADV_OPTION_CUSTOMIZE:
-	case ADV_OPTION_COUNT:
-		break;
 	}
-	// Not offered yet.
-	return false;
+	// The original campaign holds no surprises.
+	return option != ADV_OPTION_SURPRISE || AdventureSession_IsCustom();
 }
 
 static void AdventureOptions_DrawRow(const void *context, int row, int y, bool selected, uint32_t *ot)
@@ -205,6 +190,11 @@ static void AdventureOptions_Activate(struct RectMenu *menu, enum AdventureOptio
 		RECTMENU_ClearInput();
 		sdata->ptrDesiredMenu = MM_AdventureRandomize_Enter();
 	}
+	else if (option == ADV_OPTION_CUSTOMIZE)
+	{
+		RECTMENU_ClearInput();
+		sdata->ptrDesiredMenu = MM_AdventureCustomize_Enter();
+	}
 	else if (option == ADV_OPTION_SURPRISE)
 	{
 		AdventureOptions_ShowSurprise(menu, true);
@@ -286,11 +276,7 @@ struct RectMenu *MM_AdventureOptions_Enter(void)
 	s_pendingFile = ADV_OPTION_COUNT;
 	s_notice = 0;
 	s_surpriseOpen = false;
-	sdata->adventureOptionsMenu = (struct RectMenu){
-		.stringIndexTitle = RECTMENU_STRING_NONE,
-		.state = EXECUTE_FUNCPTR | DISABLE_INPUT_ALLOW_FUNCPTRS,
-		.funcPtr = MM_MenuProc_AdventureOptions,
-	};
+	sdata->adventureOptionsMenu = FullScreenMenu_Create(MM_MenuProc_AdventureOptions);
 	enum AdventureOption rows[ADV_OPTION_COUNT];
 	sdata->adventureOptionsMenu.rowSelected = (s16)(AdventureOptions_Rows(rows) - 1);
 	return &sdata->adventureOptionsMenu;

@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureBosses.h>
 #include <game/adventure-rules/AdventureSession.h>
 #include <game/adventure-rules/AdventureValidation.h>
 
@@ -232,6 +233,7 @@ if (!g_config.unlockAllPortals)
 
 	{
 		s16 challengeBosses[5] = {AH_BOSS_CHARACTER_IDS};
+		char challenge[ADVENTURE_BOSS_CHALLENGE_BYTES];
 
 		// if aku is not giving a hint
 		if (AH_HINT_STATE == 0)
@@ -239,7 +241,7 @@ if (!g_config.unlockAllPortals)
 			// draw string, lng_challenge
 			DecalFont_DrawLine(
 
-			    GAME_LANGUAGE_STRINGS[AH_BOSS_CHALLENGE_TEXT[AdventureSession_BossIdentity(challengeBosses[GAME_TRACKER->levelID - GEM_STONE_VALLEY])]],
+			    (char *)AdventureBosses_Challenge(challengeBosses[GAME_TRACKER->levelID - GEM_STONE_VALLEY], challenge, sizeof(challenge)),
 
 			    view->rect.x + (view->rect.w >> 1), ((view->rect.y + view->rect.h) - 0x1e), FONT_BIG, JUSTIFY_CENTER | ORANGE);
 		}
@@ -336,7 +338,7 @@ openGarage:
 		}
 
 		// Set the boss character, in the driver slot past the players
-		GAME_CHARACTER_IDS[LOAD_AdventureBossDriverSlot()] = AdventureSession_BossCharacter(AdventureSession_Boss(GAME_TRACKER->bossID)->character);
+		AdventureBosses_Field(GAME_TRACKER->bossID, LOAD_AdventureBossDriverSlot());
 
 		// NOTE(aalhendi): Retail reloads the destination after the callback.
 		RaceFlag_SetDrawOrder(1);

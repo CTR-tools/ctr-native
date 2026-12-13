@@ -75,6 +75,7 @@
 #include "adventure-rules/AdventureRetailBits.c"
 #include "adventure-rules/AdventureSave.c"
 #include "adventure-rules/AdventureSession.c"
+#include "adventure-rules/AdventureBosses.c"
 #include "adventure-rules/AdventureSlots.c"
 #include "adventure-rules/AdventureRulesFiles.c"
 #include "adventure-rules/AdventureRandomizer.c"

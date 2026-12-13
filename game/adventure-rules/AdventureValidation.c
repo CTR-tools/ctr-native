@@ -128,8 +128,8 @@ static struct AdventureClause AdventureValidation_AnyHeld(const struct Adventure
 	return (struct AdventureClause){.counter = ADV_COUNTER_TROPHIES};
 }
 
-static void AdventureValidation_Explain(const struct AdventureRules *rules, const struct AdventureProgress *sim, int event,
-                                        struct AdventureValidation *result)
+static void AdventureValidation_Explain(const struct AdventureRules *rules, const struct AdventureProgress *sim,
+                                        const struct AdventureProgress *everything, int event, struct AdventureValidation *result)
 {
 	struct AdventureBlock *block = &result->blocks[result->blockCount];
 	block->event = event;
@@ -157,6 +157,7 @@ static void AdventureValidation_Explain(const struct AdventureRules *rules, cons
 		block->clauseIndex = unmet;
 		block->clause = source->clauses[unmet];
 		block->obtainable = AdventureValidation_ClauseHave(sim, &block->clause);
+		block->offered = AdventureValidation_ClauseHave(everything, &block->clause);
 		block->substitute = AdventureValidation_AnyHeld(sim);
 	}
 	result->blockCount++;
@@ -188,6 +189,8 @@ void AdventureValidation_Run(const struct AdventureRules *rules, const struct Ad
 		}
 	}
 
+	struct AdventureProgress everything = sim;
+	AdventureProgress_GrantAll(&everything, rules);
 	result->finaleReachable = true;
 	bool anyFinale = false;
 	for (int event = 0; event < rules->eventCount; event++)
@@ -203,7 +206,7 @@ void AdventureValidation_Run(const struct AdventureRules *rules, const struct Ad
 		{
 			result->unreachableCount++;
 			result->finaleReachable &= entry->kind != ADV_EVENT_FINAL_BOSS;
-			AdventureValidation_Explain(rules, &sim, event, result);
+			AdventureValidation_Explain(rules, &sim, &everything, event, result);
 		}
 	}
 	result->finaleReachable &= anyFinale;
@@ -228,25 +231,46 @@ bool AdventureValidation_RequirementSatisfied(const struct AdventureRules *rules
 	return AdventureRequirement_FirstUnmet(rules, progress, requirement) == -1;
 }
 
+bool AdventureValidation_IsComplete(const struct AdventureValidation *validation)
+{
+	return validation->firstError == ADV_DIAG_NONE && validation->finaleReachable && validation->everythingReachable;
+}
+
 bool AdventureValidation_Playable(const struct AdventureRules *rules)
 {
 	struct AdventureValidation validation;
 	AdventureValidation_Run(rules, NULL, &validation);
-	return validation.firstError == ADV_DIAG_NONE && validation.finaleReachable && validation.everythingReachable;
+	return AdventureValidation_IsComplete(&validation);
 }
 
 // Who gives way first when the adventure stops. Portals asking for trophies lead to more of them,
 // which the bosses may be waiting for; keys are usually missing because a boss is out of reach.
 enum AdventureLowerOrder
 {
+	// More than the whole adventure holds: no other change can help.
+	ADV_LOWER_IMPOSSIBLE,
 	ADV_LOWER_PORTAL_TROPHIES,
 	ADV_LOWER_BOSS_TROPHIES,
 	ADV_LOWER_OTHERS,
 	ADV_LOWER_KEYS,
 };
 
+static bool AdventureValidation_IsImpossible(const struct AdventureBlock *block)
+{
+	return block->offered < block->clause.amount;
+}
+
+int AdventureValidation_LoweredAmount(const struct AdventureBlock *block)
+{
+	return AdventureValidation_IsImpossible(block) ? block->offered : block->obtainable;
+}
+
 static int AdventureValidation_LowerOrder(const struct AdventureRules *rules, const struct AdventureBlock *block)
 {
+	if (AdventureValidation_IsImpossible(block))
+	{
+		return ADV_LOWER_IMPOSSIBLE;
+	}
 	switch (block->clause.counter)
 	{
 	case ADV_COUNTER_TROPHIES:
@@ -256,8 +280,7 @@ static int AdventureValidation_LowerOrder(const struct AdventureRules *rules, co
 	}
 }
 
-// The block to lower: the first in order, and the closest to be met among equals. NULL when none can be.
-static const struct AdventureBlock *AdventureValidation_BlockToLower(const struct AdventureRules *rules, const struct AdventureValidation *validation)
+const struct AdventureBlock *AdventureValidation_BlockToLower(const struct AdventureRules *rules, const struct AdventureValidation *validation)
 {
 	const struct AdventureBlock *best = NULL;
 	for (int i = 0; i < validation->blockCount; i++)
@@ -285,13 +308,14 @@ static void AdventureValidation_Lower(struct AdventureRules *rules, const struct
 	struct AdventureClause *clause = &requirement->clauses[block->clauseIndex];
 	const int kind = rules->events[block->event].kind;
 	const bool mustAsk = block->door >= 0 || kind == ADV_EVENT_BOSS || kind == ADV_EVENT_FINAL_BOSS;
-	if (mustAsk && block->obtainable == 0)
+	const int amount = AdventureValidation_LoweredAmount(block);
+	if (mustAsk && amount == 0)
 	{
 		*clause = block->substitute;
 	}
 	else
 	{
-		clause->amount = (int16_t)block->obtainable;
+		clause->amount = (int16_t)amount;
 	}
 }
 
@@ -305,5 +329,5 @@ bool AdventureValidation_LowerThresholds(struct AdventureRules *rules)
 		AdventureValidation_Lower(rules, block);
 		AdventureValidation_Run(rules, NULL, &validation);
 	}
-	return validation.firstError == ADV_DIAG_NONE && validation.finaleReachable && validation.everythingReachable;
+	return AdventureValidation_IsComplete(&validation);
 }

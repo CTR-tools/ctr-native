@@ -119,6 +119,13 @@ static inline const struct NativeCharacterMetadata *CustomCharacter_GetMenuEntry
 	return entry != NULL && CustomCharacter_GetBaseID(entry->base) >= 0 ? entry : NULL;
 }
 
+// The installed character with this identity, NULL without one that can race.
+static inline const struct NativeCharacterMetadata *CustomCharacter_FindPlayable(const char *identity)
+{
+	const struct NativeCharacterMetadata *entry = identity != NULL && identity[0] != '\0' ? NativeCharacterLibrary_Find(identity) : NULL;
+	return entry != NULL && CustomCharacter_GetBaseID(entry->base) >= 0 ? entry : NULL;
+}
+
 // Prepare at library/roster lifecycle boundaries. Display queries only consume
 // this table; they never initialize preferences or perform file I/O.
 static inline void CustomCharacter_PrepareLibrary(void)

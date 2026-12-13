@@ -616,6 +616,12 @@ static void FullScreenMenu_FollowScroll(struct FullScreenMenu_Scroll *scroll, s1
 
 // ================= driving a full-screen list =================
 
+// A menu that `proc` drives and draws by itself.
+static inline struct RectMenu FullScreenMenu_Create(void (*proc)(struct RectMenu *menu))
+{
+	return (struct RectMenu){.stringIndexTitle = RECTMENU_STRING_NONE, .state = EXECUTE_FUNCPTR | DISABLE_INPUT_ALLOW_FUNCPTRS, .funcPtr = proc};
+}
+
 // Holding Up, Down, L2 or R2 keeps navigating, like a held value keeps stepping.
 #define FULLSCREEN_MENU_NAV_BUTTONS (BTN_UP | BTN_DOWN | BTN_L2 | BTN_R2)
 

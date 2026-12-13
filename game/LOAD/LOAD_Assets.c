@@ -465,8 +465,16 @@ QueueLastPack:
 int LOAD_DriverMPK(struct BigHeader *bigfile, int levelLOD, void (*callback)(struct LoadQueueSlot *))
 {
 	int racerCount = LOAD_QueueDriverMPK(bigfile, levelLOD, callback);
-	int humans = LOAD_HumanDriverSlotCount();
-	LOAD_RosterFinalize(LOAD_RacesHumanGhost() && humans <= CUSTOM_CHARACTER_GHOST_DRIVER ? CUSTOM_CHARACTER_GHOST_DRIVER + 1 : humans, racerCount);
+	int chosen = LOAD_HumanDriverSlotCount();
+	if (LOAD_RacesHumanGhost() && chosen <= CUSTOM_CHARACTER_GHOST_DRIVER)
+	{
+		chosen = CUSTOM_CHARACTER_GHOST_DRIVER + 1;
+	}
+	else if ((sdata->gGT->gameMode1 & ADVENTURE_BOSS) != 0)
+	{
+		chosen = LOAD_AdventureBossDriverSlot() + 1;
+	}
+	LOAD_RosterFinalize(chosen, racerCount);
 	return sdata->ptrMPK;
 }
 
