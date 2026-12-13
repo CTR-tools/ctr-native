@@ -25,7 +25,10 @@ struct AdventureRandomizerOptions
 	bool bossCharacters;
 	bool bossWeapons;
 	bool bossTracks;
-	bool requirements;
+	// The requirements of portals, of boss garages with the final challenge, and of hub doors.
+	bool portalRequirements;
+	bool bossRequirements;
+	bool gateRequirements;
 
 	// The tracks that portals, gem cups and bosses draw from. It must not be empty for those.
 	bool retailTracks;
@@ -50,19 +53,21 @@ void AdventureRandomizer_CupTracks(struct AdventureRules *rules, const struct Ad
 
 // Deals the rewards of the positions that hold one out among all the positions, the keys
 // staying where they are unless the options move them. Positions can end up with nothing.
+// What the requirements ask for goes where it can be won before them, as far as possible.
 void AdventureRandomizer_Rewards(struct AdventureRules *rules, const struct AdventureRandomizerOptions *options, uint32_t seed);
 
-// Build gates from a simulated playthrough after destinations and rewards are fixed. Doors
-// and bosses always ask for something, and each boss for more than the one of the hub before.
-// False when the rewards are too few or out of reach for that.
-bool AdventureRandomizer_Requirements(struct AdventureRules *rules, uint32_t seed);
+// Build the gates to randomize, which must ask for nothing yet, from a simulated playthrough after
+// destinations and rewards are fixed. Doors and bosses always ask for something, and each boss for
+// more than the one of the hub before, unless the other requirements leave nothing more to ask for.
+// False when the adventure cannot be completed.
+bool AdventureRandomizer_Requirements(struct AdventureRules *rules, const struct AdventureRandomizerOptions *options, uint32_t seed);
 
 // Whether the options ask to deal out tracks with none in the pool.
 bool AdventureRandomizer_LacksTracks(const struct AdventureRandomizerOptions *options);
 
 // False, changing nothing, when no adventure that can be completed comes out.
-// Requirements that are not randomized stay, except for thresholds out of reach, which are lowered,
-// and for the bosses of the first four hubs, who ask for all the trophies won by the time they come.
+// Requirements that are not randomized stay, with the trophies of bosses coming from any hub: four
+// for the first and four more for each of the next three. Only thresholds out of reach are lowered.
 bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options, uint32_t seed);
 
 #endif

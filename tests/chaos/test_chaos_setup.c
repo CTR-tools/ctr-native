@@ -1179,10 +1179,11 @@ static void TestRandomizeScreen(void)
 		for (int row = 0; row < s_randomizePages[page].rowCount; row++)
 		{
 			const struct AdventureRandomizeRow *entry = &s_randomizePages[page].rows[row];
-			off += entry->kind == ADV_RANDOMIZE_ROW_TOGGLE && !*entry->toggle;
+			off += entry->kind == ADV_RANDOMIZE_ROW_TOGGLE && entry->toggle != &s_randomizeOptions.gateRequirements && !*entry->toggle;
 		}
 	}
 	CTR_TEST_CHECK(off == 0 && s_randomizeOptions.customTracks != ADV_RANDOMIZER_CUSTOM_NONE, "every option starts on");
+	CTR_TEST_CHECK(!s_randomizeOptions.gateRequirements, "but the requirements of the gates");
 	s_randomizeOptions = (struct AdventureRandomizerOptions){.destinations = true};
 	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY);
 	s_randomizeResult = true;
@@ -1219,6 +1220,15 @@ static void TestRandomizeScreen(void)
 	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY);
 	RandomizeFrame(BTN_CROSS);
 	CTR_TEST_CHECK_EQ(s_randomizes, 4, "bosses can be randomized on their own");
+	s_randomizeOptions = (struct AdventureRandomizerOptions){0};
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS);
+	RandomizeFrame(BTN_CROSS);
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS_GATES);
+	RandomizeFrame(BTN_RIGHT);
+	RandomizeFrame(BTN_TRIANGLE);
+	CTR_TEST_CHECK(s_randomizeOptions.gateRequirements && !s_randomizeOptions.portalRequirements && !s_randomizeOptions.bossRequirements &&
+	                   s_randomizeMainRows[menu->rowSelected].page == ADV_RANDOMIZE_PAGE_REQUIREMENTS,
+	               "the requirements have a page that asks for each kind apart");
 	s_randomizeOptions = (struct AdventureRandomizerOptions){0};
 	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_CUP_TRACKS);
 	RandomizeFrame(BTN_RIGHT);

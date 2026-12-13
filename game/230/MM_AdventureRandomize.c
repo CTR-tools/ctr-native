@@ -4,11 +4,12 @@
 #include <game/adventure-rules/AdventureRandomizer.h>
 
 // Opened from Adventure Options: what to randomize, and Apply, which rearranges the new
-// Adventure. Bosses and Track Pool are pages of their own; Back leaves them first.
+// Adventure. Requirements, Bosses and Track Pool are pages of their own; Back leaves them first.
 
 enum AdventureRandomizePageID
 {
 	ADV_RANDOMIZE_PAGE_MAIN,
+	ADV_RANDOMIZE_PAGE_REQUIREMENTS,
 	ADV_RANDOMIZE_PAGE_BOSSES,
 	ADV_RANDOMIZE_PAGE_POOL,
 	ADV_RANDOMIZE_PAGE_COUNT,
@@ -30,7 +31,7 @@ struct AdventureRandomizeRow
 	enum AdventureRandomizePageID page;
 };
 
-// What the player asked to randomize, kept for the next visit.
+// What the player asked to randomize, kept for the next visit. The original gates keep the hubs in order.
 static struct AdventureRandomizerOptions s_randomizeOptions = {
 	.destinations = true,
 	.cupTracks = true,
@@ -39,7 +40,9 @@ static struct AdventureRandomizerOptions s_randomizeOptions = {
 	.bossCharacters = true,
 	.bossWeapons = true,
 	.bossTracks = true,
-	.requirements = true,
+	.portalRequirements = true,
+	.bossRequirements = true,
+	.gateRequirements = false,
 	.retailTracks = true,
 	.customTracks = ADV_RANDOMIZER_CUSTOM_WITH_BOTS,
 	.ensureCups = true,
@@ -53,10 +56,15 @@ static const struct AdventureRandomizeRow s_randomizeMainRows[] = {
 	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_CUP_TRACKS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.cupTracks},
 	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REWARDS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.rewards},
 	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_KEYS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.keys},
-	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.requirements},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS, .kind = ADV_RANDOMIZE_ROW_PAGE, .page = ADV_RANDOMIZE_PAGE_REQUIREMENTS},
 	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSSES, .kind = ADV_RANDOMIZE_ROW_PAGE, .page = ADV_RANDOMIZE_PAGE_BOSSES},
 	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_POOL, .kind = ADV_RANDOMIZE_ROW_PAGE, .page = ADV_RANDOMIZE_PAGE_POOL},
 	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY, .kind = ADV_RANDOMIZE_ROW_APPLY},
+};
+static const struct AdventureRandomizeRow s_randomizeRequirementRows[] = {
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS_PORTALS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.portalRequirements},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS_BOSSES, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.bossRequirements},
+	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS_GATES, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.gateRequirements},
 };
 static const struct AdventureRandomizeRow s_randomizeBossRows[] = {
 	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSS_CHARACTERS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.bossCharacters},
@@ -83,6 +91,7 @@ static const struct
 	int rowCount;
 } s_randomizePages[ADV_RANDOMIZE_PAGE_COUNT] = {
 	[ADV_RANDOMIZE_PAGE_MAIN] = {LNG_EXPANDED_ADVENTURE_RANDOMIZE, s_randomizeMainRows, len(s_randomizeMainRows)},
+	[ADV_RANDOMIZE_PAGE_REQUIREMENTS] = {LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS, s_randomizeRequirementRows, len(s_randomizeRequirementRows)},
 	[ADV_RANDOMIZE_PAGE_BOSSES] = {LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSSES, s_randomizeBossRows, len(s_randomizeBossRows)},
 	[ADV_RANDOMIZE_PAGE_POOL] = {LNG_EXPANDED_ADVENTURE_RANDOMIZE_POOL, s_randomizePoolRows, len(s_randomizePoolRows)},
 };
@@ -90,8 +99,8 @@ static const struct
 static bool AdventureRandomize_AnyAsked(void)
 {
 	const struct AdventureRandomizerOptions *asked = &s_randomizeOptions;
-	return asked->destinations || asked->cupTracks || asked->rewards || asked->keys || asked->requirements || asked->bossCharacters || asked->bossWeapons ||
-	       asked->bossTracks;
+	return asked->destinations || asked->cupTracks || asked->rewards || asked->keys || asked->portalRequirements || asked->bossRequirements ||
+	       asked->gateRequirements || asked->bossCharacters || asked->bossWeapons || asked->bossTracks;
 }
 
 static bool AdventureRandomize_Enabled(const struct AdventureRandomizeRow *row)

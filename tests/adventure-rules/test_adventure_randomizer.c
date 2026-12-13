@@ -40,8 +40,17 @@ static bool IsArena(int level)
 	return level >= NITRO_COURT && level <= LAB_BASEMENT;
 }
 
+#define ALL_REQUIREMENTS .portalRequirements = true, .bossRequirements = true, .gateRequirements = true
 #define RETAIL_POOL .retailTracks = true, .ensureCups = true, .ensureArenas = true
 static const struct AdventureRandomizerOptions destinationsOnly = {RETAIL_POOL, .destinations = true};
+
+// Keeps the original requirements as far as they can be met.
+static bool Fit(struct AdventureRules *rules)
+{
+	const struct AdventureRandomizerOptions keepRequirements = {0};
+	AdventureRandomizer_PrepareRequirements(rules, &keepRequirements);
+	return AdventureValidation_LowerThresholds(rules);
+}
 
 static int Count(const struct AdventureRules *rules, int rewardKind)
 {
@@ -220,15 +229,16 @@ static void TestRequirements(const struct AdventureRules *original)
 {
 	CTR_TEST_SECTION("Generated progression");
 	s_retail = *original;
-	const struct AdventureRandomizerOptions all = {RETAIL_POOL, .destinations = true, .rewards = true, .keys = true, .requirements = true};
+	const struct AdventureRandomizerOptions all = {RETAIL_POOL, ALL_REQUIREMENTS, .destinations = true, .rewards = true, .keys = true};
 	bool seen[ADV_COUNTER_COUNT] = {0};
 	int invalid = 0, changed = 0, blocked = 0, badFinales = 0, freeOpenings = 0, notRising = 0;
 	for (uint32_t seed = 0; seed < 1000; seed++)
 	{
 		struct AdventureRules rules = *original;
 		AdventureRandomizer_Destinations(&rules, &destinationsOnly, seed);
+		AdventureRandomizer_PrepareRequirements(&rules, &all);
 		AdventureRandomizer_Rewards(&rules, &all, seed);
-		blocked += !AdventureRandomizer_Requirements(&rules, seed) || !AdventureValidation_Playable(&rules);
+		blocked += !AdventureRandomizer_Requirements(&rules, &all, seed) || !AdventureValidation_Playable(&rules);
 		changed += !AdventureRandomizer_Apply(&all, seed) || memcmp(&rules, &s_active, sizeof(rules)) != 0;
 		const int finale = AdventureRules_FindEvent(&rules, ADV_EVENT_FINAL_BOSS, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL);
 		const struct AdventureRequirement *last = AdventureRules_Access(&rules, finale);
@@ -267,7 +277,7 @@ static void TestRequirements(const struct AdventureRules *original)
 	CTR_TEST_CHECK(seen[ADV_COUNTER_TOKEN_COLOR] && seen[ADV_COUNTER_GOLD_RELICS] &&
 	               seen[ADV_COUNTER_PLATINUM_RELICS], "colors and individual relic grades participate");
 	CTR_TEST_CHECK(!seen[ADV_COUNTER_TOKENS], "tokens are only asked for by color");
-	const struct AdventureRandomizerOptions only = {RETAIL_POOL, .requirements = true};
+	const struct AdventureRandomizerOptions only = {RETAIL_POOL, ALL_REQUIREMENTS};
 	CTR_TEST_CHECK(AdventureRandomizer_Apply(&only, 42) && memcmp(original->events, s_active.events, sizeof(original->events)) == 0 &&
 	               memcmp(original, &s_active, sizeof(s_active)) != 0, "requirements can be shuffled alone");
 	int failed = 0;
@@ -278,6 +288,73 @@ static void TestRequirements(const struct AdventureRules *original)
 		notRising += BossesNotRising(&s_active);
 	}
 	CTR_TEST_CHECK(failed == 0 && notRising == 0, "and the bosses still rise with the original rewards");
+}
+
+// Whether a kept requirement asks for less than originally although the adventure has enough to give.
+static bool IsLowered(const struct AdventureRequirement *kept, const struct AdventureRequirement *active, const struct AdventureProgress *full)
+{
+	return AdventureValidation_RequirementSatisfied(&s_active, full, kept) && memcmp(kept, active, sizeof(*kept)) != 0;
+}
+
+static int NeedlesslyLowered(const struct AdventureRandomizerOptions *options)
+{
+	struct AdventureRules kept = s_retail;
+	struct AdventureProgress full = {0};
+	AdventureRandomizer_PrepareRequirements(&kept, options);
+	for (int event = 0; event < s_active.eventCount; event++)
+	{
+		AdventureProgress_GrantThrough(&full, &s_active, event, s_active.events[event].positionCount - 1, NULL);
+	}
+	int count = 0;
+	for (int door = 0; !options->gateRequirements && door < ADV_RULES_DOOR_COUNT; door++)
+	{
+		count += IsLowered(&kept.doors[door].requirement, &s_active.doors[door].requirement, &full);
+	}
+	for (int event = 0; event < s_active.eventCount; event++)
+	{
+		const struct AdventureEvent *entry = &s_active.events[event];
+		const int phase = AdventureRules_Activation(&s_active.portals[entry->hub][entry->portal], entry->kind);
+		count += !AdventureRandomizer_IsRandomized(options, entry->portal) &&
+		         IsLowered(&kept.portals[entry->hub][entry->portal].access[phase], AdventureRules_Access(&s_active, event), &full);
+	}
+	return count;
+}
+
+static void TestKeptRequirements(const struct AdventureRules *original)
+{
+	CTR_TEST_SECTION("Requirements that stay");
+	s_retail = *original;
+	int failed = 0, freeOpenings = 0, lowered = 0, loweredElsewhere = 0;
+	for (int combination = 0; combination < 1 << 6; combination++)
+	{
+		const struct AdventureRandomizerOptions some = {RETAIL_POOL,
+			.portalRequirements = combination & 1, .bossRequirements = combination & 2, .gateRequirements = combination & 4,
+			.rewards = combination & 8, .keys = combination & 16, .destinations = combination & 32};
+		for (uint32_t seed = 0; seed < 100; seed++)
+		{
+			failed += !AdventureRandomizer_Apply(&some, seed) || !AdventureValidation_Playable(&s_active);
+			freeOpenings += FreeOpenings(&s_active);
+			const bool isLowered = NeedlesslyLowered(&some) > 0;
+			lowered += some.rewards && !some.destinations && isLowered;
+			loweredElsewhere += some.rewards && some.destinations && isLowered;
+		}
+	}
+	CTR_TEST_CHECK_EQ(failed, 0, "any mix of kept and randomized requirements is completable");
+	CTR_TEST_CHECK_EQ(freeOpenings, 0, "with every door and boss asking for something");
+	CTR_TEST_CHECK_EQ(lowered, 0, "the rewards are dealt out around the requirements that stay");
+	CTR_TEST_CHECK(loweredElsewhere < 16, "and 99 times in 100 wherever the portals lead, if there are enough rewards");
+
+	// What the menu starts from keeps the gates.
+	const struct AdventureRandomizerOptions usual = {RETAIL_POOL, .portalRequirements = true, .bossRequirements = true, .rewards = true, .keys = true, .destinations = true};
+	int notRising = 0, otherGates = 0;
+	for (uint32_t seed = 0; seed < 1000; seed++)
+	{
+		failed += !AdventureRandomizer_Apply(&usual, seed);
+		notRising += BossesNotRising(&s_active) > 0;
+		otherGates += memcmp(s_active.doors, original->doors, sizeof(original->doors)) != 0;
+	}
+	CTR_TEST_CHECK(failed == 0 && otherGates == 0, "the original gates stay with everything else randomized");
+	CTR_TEST_CHECK_EQ(notRising, 0, "and the bosses still rise");
 }
 
 // Whether every original boss appears once.
@@ -354,7 +431,7 @@ static void TestCupTracks(const struct AdventureRules *original)
 	s_retail = *original;
 	const struct AdventureRandomizerOptions cupsOnly = {RETAIL_POOL, .cupTracks = true};
 	struct AdventureRules fitted = *original;
-	AdventureRandomizer_FitRequirements(&fitted);
+	Fit(&fitted);
 	int failed = 0, leaked = 0, unsuited = 0, repeatedInCup = 0, unused = 0;
 	for (uint32_t seed = 0; seed < 1000; seed++)
 	{
@@ -444,7 +521,7 @@ static void TestPool(const struct AdventureRules *original)
 	CTR_TEST_SECTION("Track pool");
 	enum { COMPLETE = 40, WITH_BOTS = 30, WITHOUT = 5, FIRST = NATIVE_TRACK_CUSTOM_ID_BASE };
 	s_retail = *original;
-	struct AdventureRandomizerOptions options = {.destinations = true, .cupTracks = true, .bossTracks = true, .requirements = true};
+	struct AdventureRandomizerOptions options = {.destinations = true, .cupTracks = true, .bossTracks = true};
 	CTR_TEST_CHECK(AdventureRandomizer_LacksTracks(&options) && !AdventureRandomizer_Apply(&options, 1), "an empty pool deals nothing out");
 	InstallTracks(COMPLETE, WITH_BOTS, WITHOUT);
 	int failed = 0, outside = 0, lost = 0, arenas = 0, dropped = 0;
@@ -452,7 +529,7 @@ static void TestPool(const struct AdventureRules *original)
 	{
 		const bool complete = seed % 2 != 0;
 		options.customTracks = complete ? ADV_RANDOMIZER_CUSTOM_COMPLETE : ADV_RANDOMIZER_CUSTOM_WITH_BOTS;
-		options.requirements = seed % 4 < 2;
+		options.portalRequirements = options.bossRequirements = options.gateRequirements = seed % 4 < 2;
 		options.ensureCups = options.ensureArenas = true;
 		failed += !AdventureRandomizer_Apply(&options, seed);
 		outside += TracksOutside(FIRST, FIRST + COMPLETE + (complete ? 0 : WITH_BOTS) - 1);
@@ -477,7 +554,8 @@ static void TestPool(const struct AdventureRules *original)
 	                                                      .bossCharacters = true,
 	                                                      .bossWeapons = true,
 	                                                      .bossTracks = true,
-	                                                      .requirements = true};
+	                                                      .portalRequirements = true,
+	                                                      .bossRequirements = true};
 	int unplayable = 0;
 	for (uint32_t seed = 0; seed < 1000; seed++)
 	{
@@ -651,7 +729,7 @@ int main(void)
 	{
 		struct AdventureRules rules = original;
 		AdventureRandomizer_Destinations(&rules, &destinationsOnly, seed);
-		completable += AdventureRandomizer_FitRequirements(&rules);
+		completable += Fit(&rules);
 		withDrops += LostAChallenge(&rules, &original);
 		keysChanged += !KeepsKeyClauses(&rules, &original);
 		bossesChanged += !BossesAskForTrophiesSoFar(&rules);
@@ -662,7 +740,7 @@ int main(void)
 	CTR_TEST_CHECK(withDrops > 100, "even though events were dropped");
 	struct AdventureRules fresh = original;
 	CTR_TEST_CHECK(AdventureValidation_LowerThresholds(&fresh) && memcmp(&fresh, &original, sizeof(fresh)) == 0, "a completable adventure keeps its thresholds");
-	CTR_TEST_CHECK(AdventureRandomizer_FitRequirements(&fresh), "the original campaign stays completable with its bosses asking for any trophy");
+	CTR_TEST_CHECK(Fit(&fresh), "the original campaign stays completable with its bosses asking for any trophy");
 	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
 	{
 		const struct AdventureClause *clause = &fresh.portals[hub][ADV_RULES_OXIDE_PORTAL].access[ADV_ACTIVATION_MAIN].clauses[0];
@@ -732,6 +810,7 @@ int main(void)
 	TestBosses(&original);
 	TestCupTracks(&original);
 	TestRequirements(&original);
+	TestKeptRequirements(&original);
 	TestPool(&original);
 	CTR_TEST_SECTION("Active adventure");
 	s_retail = original;
