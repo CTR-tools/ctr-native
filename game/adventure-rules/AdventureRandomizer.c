@@ -676,6 +676,21 @@ bool AdventureRandomizer_Requirements(struct AdventureRules *rules, uint32_t see
 	return AdventureValidation_Playable(rules);
 }
 
+// Keeps the original requirements as far as they can be met, but for the bosses: trophies may have
+// left their hubs, so each asks for all those won by the time they are the next step, from any hub.
+static bool AdventureRandomizer_FitRequirements(struct AdventureRules *rules)
+{
+	// More than there are, so that each boss in turn is lowered to what is available by then.
+	const int unreachable = AdventureRules_PositionTotal(rules) + 1;
+	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
+	{
+		struct AdventureRequirement *gate = &rules->portals[hub][ADV_RULES_OXIDE_PORTAL].access[ADV_ACTIVATION_MAIN];
+		*gate = (struct AdventureRequirement){0};
+		AdventureRules_AddClause(gate, ADV_COUNTER_TROPHIES, 0, unreachable);
+	}
+	return AdventureValidation_LowerThresholds(rules);
+}
+
 bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options, uint32_t seed)
 {
 	if (AdventureRandomizer_LacksTracks(options))
@@ -693,7 +708,7 @@ bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options,
 	}
 	AdventureRandomizer_Bosses(&rules, options, seed);
 	AdventureRandomizer_Rewards(&rules, options, seed);
-	const bool playable = options->requirements ? AdventureRandomizer_Requirements(&rules, seed) : AdventureValidation_LowerThresholds(&rules);
+	const bool playable = options->requirements ? AdventureRandomizer_Requirements(&rules, seed) : AdventureRandomizer_FitRequirements(&rules);
 	if (playable)
 	{
 		AdventureSession_BeginCustom(&rules);

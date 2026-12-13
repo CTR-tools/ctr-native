@@ -158,11 +158,6 @@ static void AdventureValidation_Explain(const struct AdventureRules *rules, cons
 		block->clause = source->clauses[unmet];
 		block->obtainable = AdventureValidation_ClauseHave(sim, &block->clause);
 		block->substitute = AdventureValidation_AnyHeld(sim);
-		if (block->clause.counter == ADV_COUNTER_HUB_TROPHIES && block->substitute.counter == ADV_COUNTER_TROPHIES)
-		{
-			// Without trophies in its hub, a boss still wants all those before it.
-			block->substitute.amount = sim->totals.trophies;
-		}
 	}
 	result->blockCount++;
 	if (result->firstError == ADV_DIAG_NONE)

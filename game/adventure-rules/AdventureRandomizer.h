@@ -61,7 +61,8 @@ bool AdventureRandomizer_Requirements(struct AdventureRules *rules, uint32_t see
 bool AdventureRandomizer_LacksTracks(const struct AdventureRandomizerOptions *options);
 
 // False, changing nothing, when no adventure that can be completed comes out.
-// Requirements that are not randomized stay, except for thresholds out of reach, which are lowered.
+// Requirements that are not randomized stay, except for thresholds out of reach, which are lowered,
+// and for the bosses of the first four hubs, who ask for all the trophies won by the time they come.
 bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options, uint32_t seed);
 
 #endif

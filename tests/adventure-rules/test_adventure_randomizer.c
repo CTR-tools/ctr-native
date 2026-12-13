@@ -88,24 +88,32 @@ static bool KeepsKeyClauses(const struct AdventureRules *rules, const struct Adv
 	return kept;
 }
 
-// The portal that held the arena opens with the boss's own key, so its trophy comes after them.
-static bool BossesAskForTheirHub(const struct AdventureRules *rules)
+// The trophies of the hubs up to a boss's own. The portal that held its arena opens with the boss's key.
+static int TrophiesUpTo(const struct AdventureRules *rules, int hub)
 {
-	for (int hub = ADV_HUB_N_SANITY_BEACH; hub < LOAD_ADV_HUB_COUNT; hub++)
+	int trophies = 0;
+	for (int event = 0; event < rules->eventCount; event++)
 	{
-		int trophies = 0;
-		for (int event = 0; event < rules->eventCount; event++)
-		{
-			const struct AdventureEvent *entry = &rules->events[event];
-			trophies += entry->kind == ADV_EVENT_TROPHY_RACE && entry->hub == hub && entry->portal != ADV_RULES_ARENA_PORTAL;
-		}
+		const struct AdventureEvent *entry = &rules->events[event];
+		const bool before = entry->hub >= ADV_HUB_N_SANITY_BEACH && (entry->hub < hub || (entry->hub == hub && entry->portal != ADV_RULES_ARENA_PORTAL));
+		trophies += before && entry->kind == ADV_EVENT_TROPHY_RACE;
+	}
+	return trophies;
+}
+
+static bool BossesAskForTrophiesSoFar(const struct AdventureRules *rules)
+{
+	int last = 0;
+	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
+	{
 		const int boss = AdventureRules_FindEvent(rules, ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL);
 		const struct AdventureClause *clause = &AdventureRules_Access(rules, boss)->clauses[0];
-		if (trophies == 0 ? clause->counter == ADV_COUNTER_HUB_TROPHIES || clause->amount == 0
-		                  : clause->counter != ADV_COUNTER_HUB_TROPHIES || clause->amount != (trophies < 4 ? trophies : 4))
+		const int trophies = TrophiesUpTo(rules, hub);
+		if (trophies == 0 ? clause->amount == 0 : clause->counter != ADV_COUNTER_TROPHIES || clause->amount < trophies || clause->amount < last)
 		{
 			return false;
 		}
+		last = trophies == 0 ? 0 : clause->amount;
 	}
 	return true;
 }
@@ -345,6 +353,8 @@ static void TestCupTracks(const struct AdventureRules *original)
 	CTR_TEST_SECTION("Gem cup tracks");
 	s_retail = *original;
 	const struct AdventureRandomizerOptions cupsOnly = {RETAIL_POOL, .cupTracks = true};
+	struct AdventureRules fitted = *original;
+	AdventureRandomizer_FitRequirements(&fitted);
 	int failed = 0, leaked = 0, unsuited = 0, repeatedInCup = 0, unused = 0;
 	for (uint32_t seed = 0; seed < 1000; seed++)
 	{
@@ -373,7 +383,7 @@ static void TestCupTracks(const struct AdventureRules *original)
 		}
 		AdventureRandomizer_Apply(&cupsOnly, seed);
 		memcpy(s_active.cupTracks, original->cupTracks, sizeof(s_active.cupTracks));
-		leaked += memcmp(&s_active, original, sizeof(s_active)) != 0;
+		leaked += memcmp(&s_active, &fitted, sizeof(s_active)) != 0;
 	}
 	CTR_TEST_CHECK_EQ(failed, 0, "cups with other tracks are completable");
 	CTR_TEST_CHECK_EQ(unsuited, 0, "cups race on race tracks");
@@ -623,17 +633,23 @@ int main(void)
 	{
 		struct AdventureRules rules = original;
 		AdventureRandomizer_Destinations(&rules, &destinationsOnly, seed);
-		completable += AdventureValidation_LowerThresholds(&rules);
+		completable += AdventureRandomizer_FitRequirements(&rules);
 		withDrops += LostAChallenge(&rules, &original);
 		keysChanged += !KeepsKeyClauses(&rules, &original);
-		bossesChanged += !BossesAskForTheirHub(&rules);
+		bossesChanged += !BossesAskForTrophiesSoFar(&rules);
 	}
 	CTR_TEST_CHECK_EQ(keysChanged, 0, "doors and portals that ask for keys still do, as the bosses still give them");
-	CTR_TEST_CHECK_EQ(bossesChanged, 0, "a boss asks for up to four trophies of its hub, as many as can be won before them");
+	CTR_TEST_CHECK_EQ(bossesChanged, 0, "a boss asks for all the trophies so far, from any hub, and never for fewer than the one before");
 	CTR_TEST_CHECK_EQ(completable, 200, "what the dropped events leave is always completable once the thresholds follow");
 	CTR_TEST_CHECK(withDrops > 100, "even though events were dropped");
 	struct AdventureRules fresh = original;
 	CTR_TEST_CHECK(AdventureValidation_LowerThresholds(&fresh) && memcmp(&fresh, &original, sizeof(fresh)) == 0, "a completable adventure keeps its thresholds");
+	CTR_TEST_CHECK(AdventureRandomizer_FitRequirements(&fresh), "the original campaign stays completable with its bosses asking for any trophy");
+	for (int hub = ADV_HUB_N_SANITY_BEACH; hub <= ADV_HUB_CITADEL_CITY; hub++)
+	{
+		const struct AdventureClause *clause = &fresh.portals[hub][ADV_RULES_OXIDE_PORTAL].access[ADV_ACTIVATION_MAIN].clauses[0];
+		CTR_TEST_CHECK(clause->counter == ADV_COUNTER_TROPHIES && clause->amount == hub * ADV_RULES_HUB_PORTAL_COUNT, "each boss wants the four of every hub so far");
+	}
 
 	CTR_TEST_SECTION("Rewards follow the role");
 	int traded = 0;
