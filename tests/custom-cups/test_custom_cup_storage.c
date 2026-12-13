@@ -19,6 +19,7 @@ int NativeTrackLibrary_AllowsDetectedMode(const struct NativeTrackMetadata *trac
 #include <platform/custom-tracks/native_track_registry.c>
 #include <game/TrackIdentity.c>
 #include <game/custom-cups/CustomCup.c>
+#include <platform/native_id_files.c>
 #include <platform/custom-cups/native_custom_cup_storage.c>
 
 struct ScanResult { int valid; int invalid; int errors; };

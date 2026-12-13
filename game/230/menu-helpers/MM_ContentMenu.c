@@ -22,6 +22,17 @@ static inline void ContentMenu_DrawMetadata(const char *label, const char *value
 	DecalFont_DrawLineOT(safe, x, y, FONT_SMALL, WHITE, ot);
 }
 
+enum { CONTENT_MENU_NOTICE_BYTES = 320, CONTENT_MENU_NOTICE_WIDTH = 390 };
+
+// One line at the bottom of the screen, which scrolls when it is too long.
+static inline void ContentMenu_DrawNotice(const char *notice, u32 *ot)
+{
+	char text[CONTENT_MENU_NOTICE_BYTES];
+	snprintf(text, sizeof(text), "%s", notice);
+	ContentText_Scroll(text, CONTENT_MENU_NOTICE_WIDTH, FONT_SMALL, (u32)sdata->gGT->timer);
+	FullScreenMenu_DrawPrompt(text, ot);
+}
+
 static inline void ContentMenu_DrawValue(const char *value, int y, u32 *ot)
 {
 	char safe[256];

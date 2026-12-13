@@ -10,7 +10,8 @@ static char s_text[NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE];
 
 static bool Decode(const char *text, struct AdventureRules *rules, struct NativeAdventureRulesError *error)
 {
-	return NativeAdventureRulesToml_Decode(text, strlen(text), NULL, rules, error);
+	struct NativeAdventureDetails details;
+	return NativeAdventureRulesToml_Decode(text, strlen(text), NULL, rules, &details, error);
 }
 
 // A one-event adventure to build the error cases from: hub 2 is N. Sanity Beach, and its
@@ -33,8 +34,9 @@ int main(void)
 	size_t needed = NativeAdventureRulesToml_Encode(&original, NULL, s_text, sizeof(s_text));
 	CTR_TEST_CHECK(needed > 0 && needed < sizeof(s_text), "the retail rules fit the size limit");
 	struct AdventureRules decoded;
+	struct NativeAdventureDetails details;
 	struct NativeAdventureRulesError error;
-	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error), "the encoded retail rules decode");
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &details, &error), "the encoded retail rules decode");
 	if (error.message[0] != '\0') { printf("    %s (line %d)\n", error.message, error.line); }
 	CTR_TEST_CHECK(memcmp(&original, &decoded, sizeof(original)) == 0, "decoding gives back the same rules, lookups included");
 	char again[NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE];
@@ -47,34 +49,34 @@ int main(void)
 	RetailFixture_Portal(&retail, &edited, TIGER_TEMPLE)->level = ROO_TUBES;
 	edited.doors[ADV_DOOR_BEACH_TO_GLACIER_PARK].requirement.clauses[0].amount = 3;
 	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
-	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &details, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
 	               "a removed event, a new destination and a new requirement come back");
 
 	edited = original;
 	const struct AdventurePortal *emptied = RetailFixture_Portal(&retail, &edited, SKULL_ROCK);
 	AdventureRules_RemoveEvent(&edited, emptied->events[ADV_EVENT_CRYSTAL_ARENA]);
 	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
-	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &details, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
 	               "so does a portal without events");
 
 	edited = original;
 	edited.bosses[ADV_HUB_CITADEL_CITY] = (struct AdventureBoss){.character = NITROS_OXIDE, .weapons = ADV_BOSS_PAPU_PAPU};
 	edited.portals[ADV_HUB_CITADEL_CITY][ADV_RULES_OXIDE_PORTAL].level = COCO_PARK;
 	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
-	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &details, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
 	               "a garage keeps its boss, weapons and track");
 	CTR_TEST_CHECK(strstr(s_text, "track = \"retail:coco-park\"\nboss = \"nitros-oxide\"\nweapons = \"papu-papu\"") != NULL, "named in its portal");
 	edited.bosses[ADV_HUB_CITADEL_CITY] = (struct AdventureBoss){.character = PURA, .weapons = ADV_BOSS_PAPU_PAPU, .custom = "my \"odd\" cat"};
 	edited.bosses[ADV_HUB_GLACIER_PARK].character = CRASH_BANDICOOT;
 	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
-	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &details, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
 	               "any character can be a boss, custom ones by identity");
 
 	edited = original;
 	edited.cupTracks[ADV_REWARD_GEM_COUNT - 1][0] = SLIDE_COLISEUM;
 	edited.portals[ADV_HUB_GEM_STONE_VALLEY][0].access[ADV_ACTIVATION_MAIN] = (struct AdventureRequirement){0};
 	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
-	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &details, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
 	               "a cup keeps its tracks, even one that asks for nothing");
 	CTR_TEST_CHECK(strstr(s_text, "tracks = [\"retail:slide-coliseum\", \"retail:papu-pyramid\", \"retail:dragon-mines\", \"retail:hot-air-skyway\"]") != NULL,
 	               "listed in racing order");
@@ -87,7 +89,7 @@ int main(void)
 	AdventureRules_ChangeKind(&edited, AdventureRules_FindEvent(&edited, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0), ADV_EVENT_GEM_CUP);
 	AdventureRules_ChangeKind(&edited, AdventureRules_FindEvent(&edited, ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, 4), ADV_EVENT_TROPHY_RACE);
 	needed = NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text));
-	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
+	CTR_TEST_CHECK(NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &details, &error) && memcmp(&edited, &decoded, sizeof(edited)) == 0,
 	               "a cup and a track that change places come back");
 	CTR_TEST_CHECK(strstr(s_text, "hub = 2\nid = 1\ncup = \"purple\"") != NULL, "the portal names its cup");
 
@@ -111,10 +113,10 @@ int main(void)
 	RetailFixture_Portal(&retail, &edited, TIGER_TEMPLE)->level = (int16_t)customID;
 	edited.cupTracks[0][1] = (int16_t)customID;
 	needed = NativeAdventureRulesToml_Encode(&edited, tracks, s_text, sizeof(s_text));
-	CTR_TEST_CHECK(needed > 0 && NativeAdventureRulesToml_Decode(s_text, needed, tracks, &decoded, &error) &&
+	CTR_TEST_CHECK(needed > 0 && NativeAdventureRulesToml_Decode(s_text, needed, tracks, &decoded, &details, &error) &&
 	               memcmp(&edited, &decoded, sizeof(edited)) == 0,
 	               "a custom destination comes back by identity");
-	CTR_TEST_CHECK(!NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &error) && strcmp(error.missingTrack, "my \"odd\" track") == 0 && error.line > 0,
+	CTR_TEST_CHECK(!NativeAdventureRulesToml_Decode(s_text, needed, NULL, &decoded, &details, &error) && strcmp(error.missingTrack, "my \"odd\" track") == 0 && error.line > 0,
 	               "a destination that is not installed is refused by name");
 	CTR_TEST_CHECK_EQ(NativeAdventureRulesToml_Encode(&edited, NULL, s_text, sizeof(s_text)), 0, "rules with an unnamed destination are not written");
 	NativeTrackRegistry_Destroy(tracks);
@@ -185,7 +187,7 @@ int main(void)
 	CTR_TEST_CHECK(!Decode(HEADER TROPHY "[[door]]\ndoor = \"nowhere\"\n", &decoded, &error), "an unknown door is refused");
 	Decode(HEADER TROPHY "extra = 1\n", &decoded, &error);
 	CTR_TEST_CHECK(error.line > 0, "the error names the line of the field");
-	CTR_TEST_CHECK(!NativeAdventureRulesToml_Decode(s_text, NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE + 1, NULL, &decoded, &error), "an oversized file is refused");
+	CTR_TEST_CHECK(!NativeAdventureRulesToml_Decode(s_text, NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE + 1, NULL, &decoded, &details, &error), "an oversized file is refused");
 
 	CTR_TEST_SECTION("Garages");
 #define BOSS "[[event]]\nkind = \"boss\"\nhub = 1\nportal = " BOSS_PORTAL "\nrewards = [\"key\"]\n"

@@ -242,6 +242,7 @@
 #include "230/chaos/MM_Chaos.c"
 #include "230/chaos/MM_ChaosTestRace.c"
 #include "230/chaos/MM_ChaosConfig.c"
+#include "230/MM_AdventureLibrary.c"
 #include "230/MM_AdventureOptions.c"
 #include "230/MM_AdventureRandomize.c"
 #include "230/adventure-customize/MM_AdventureCustomize.c"

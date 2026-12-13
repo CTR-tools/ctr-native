@@ -1,11 +1,9 @@
 #include <common.h>
-#include "menu-helpers/MM_FullScreenMenu.c"
+#include "menu-helpers/MM_ContentMenu.c"
 
 #include <game/adventure-rules/AdventureRulesFiles.h>
 #include <game/adventure-rules/AdventureSession.h>
 #include <platform/native_folder_dialog.h>
-#include <text/content_text.h>
-#include <text/text_format.h>
 
 // The screen between character selection and name entry, where a new Adventure is set up.
 // Leaving it forwards starts the Adventure; leaving it back returns to the racers.
@@ -19,6 +17,8 @@ enum AdventureOption
 	ADV_OPTION_SURPRISE,
 	ADV_OPTION_LOAD_CONFIGURATION,
 	ADV_OPTION_SAVE_CONFIGURATION,
+	ADV_OPTION_LOAD_FILE,
+	ADV_OPTION_SAVE_FILE,
 	ADV_OPTION_START,
 	// Surprise Mode's page
 	ADV_OPTION_SURPRISE_PORTALS,
@@ -34,21 +34,16 @@ static const int s_adventureOptionLabels[ADV_OPTION_COUNT] = {
 	[ADV_OPTION_SURPRISE] = LNG_EXPANDED_ADVENTURE_SURPRISE,
 	[ADV_OPTION_LOAD_CONFIGURATION] = LNG_EXPANDED_ADVENTURE_LOAD_CONFIGURATION,
 	[ADV_OPTION_SAVE_CONFIGURATION] = LNG_EXPANDED_ADVENTURE_SAVE_CONFIGURATION,
+	[ADV_OPTION_LOAD_FILE] = LNG_EXPANDED_ADVENTURE_LOAD_FILE,
+	[ADV_OPTION_SAVE_FILE] = LNG_EXPANDED_ADVENTURE_SAVE_FILE,
 	[ADV_OPTION_START] = LNG_EXPANDED_ADVENTURE_START,
 	[ADV_OPTION_SURPRISE_PORTALS] = LNG_EXPANDED_ADVENTURE_PORTALS,
 	[ADV_OPTION_SURPRISE_REWARDS] = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REWARDS,
 };
 
-enum
-{
-	ADV_NOTICE_BYTES = 320,
-	ADV_NOTICE_WIDTH = 390,
-	ADV_NUMBER_BYTES = 16,
-};
-
 // The file dialog being waited on, and what the last one led to, empty for nothing to say.
 static enum AdventureOption s_pendingFile = ADV_OPTION_COUNT;
-static char s_notice[ADV_NOTICE_BYTES];
+static char s_notice[CONTENT_MENU_NOTICE_BYTES];
 
 // What the new Adventure hides, kept for the next visit, and whether the page to choose it is open.
 static struct AdventureSecrets s_surprise;
@@ -102,70 +97,35 @@ static void AdventureOptions_DrawRow(const void *context, int row, int y, bool s
 	}
 }
 
-static void AdventureOptions_Notify(int text)
+void MM_AdventureOptions_Notify(int text)
 {
 	ContentText_Copy(s_notice, sizeof(s_notice), LANG_GetString(text));
 }
 
-static void AdventureOptions_NotifyRefusal(const struct NativeAdventureRulesError *error)
-{
-	char line[ADV_NUMBER_BYTES];
-	char reason[NATIVE_ADVENTURE_RULES_ERROR_SIZE];
-	const bool missing = error->missingTrack[0] != '\0';
-	ContentText_Copy(reason, sizeof(reason), missing ? error->missingTrack : error->message);
-	snprintf(line, sizeof(line), "%d", error->line);
-	const struct TextFormatValue values[] = {{"track", reason}, {"line", line}, {"reason", reason}};
-	if (missing)
-	{
-		TextFormat_Apply(s_notice, sizeof(s_notice), LANG_GetString(LNG_EXPANDED_ADVENTURE_TRACK_MISSING), values, len(values));
-	}
-	else if (error->line > 0)
-	{
-		TextFormat_Apply(s_notice, sizeof(s_notice), LANG_GetString(LNG_EXPANDED_ADVENTURE_RULES_LINE), values, len(values));
-	}
-	else
-	{
-		ContentText_Copy(s_notice, sizeof(s_notice), reason[0] != '\0' ? reason : LANG_GetString(LNG_EXPANDED_ADVENTURE_RULES_UNUSABLE));
-	}
-}
-
 static void AdventureOptions_OpenFile(enum AdventureOption option)
 {
-	const int opened = option == ADV_OPTION_LOAD_CONFIGURATION ? NativeFileDialog_OpenAdventureRules() : NativeFileDialog_SaveAdventureRules();
+	const int opened = option == ADV_OPTION_LOAD_FILE ? NativeFileDialog_OpenAdventureRules() : NativeFileDialog_SaveAdventureRules();
 	if (opened)
 	{
 		s_pendingFile = option;
 	}
 	else
 	{
-		AdventureOptions_Notify(LNG_EXPANDED_ADVENTURE_DIALOG_FAILED);
+		MM_AdventureOptions_Notify(LNG_EXPANDED_ADVENTURE_DIALOG_FAILED);
 	}
 }
 
 static void AdventureOptions_UseFile(enum AdventureOption option, const char *path)
 {
-	if (option == ADV_OPTION_SAVE_CONFIGURATION)
+	if (option == ADV_OPTION_SAVE_FILE)
 	{
-		AdventureOptions_Notify(AdventureRulesFiles_Export(path) ? LNG_EXPANDED_ADVENTURE_CONFIGURATION_SAVED
-		                                                         : LNG_EXPANDED_ADVENTURE_CONFIGURATION_NOT_SAVED);
-		return;
+		MM_AdventureOptions_Notify(AdventureRulesFiles_Export(path) ? LNG_EXPANDED_ADVENTURE_CONFIGURATION_SAVED
+		                                                            : LNG_EXPANDED_ADVENTURE_CONFIGURATION_NOT_SAVED);
 	}
-	struct NativeAdventureRulesError error;
-	switch (AdventureRulesFiles_Import(path, &error))
+	else
 	{
-	case ADV_RULES_IMPORTED: AdventureOptions_Notify(LNG_EXPANDED_ADVENTURE_CONFIGURATION_LOADED); break;
-	case ADV_RULES_IMPORT_UNREADABLE: AdventureOptions_NotifyRefusal(&error); break;
-	case ADV_RULES_IMPORT_BLOCKED: AdventureOptions_Notify(LNG_EXPANDED_ADVENTURE_CONFIGURATION_BLOCKED); break;
+		MM_AdventureLibrary_LoadFile(path, s_notice, sizeof(s_notice));
 	}
-}
-
-// One line, which scrolls when it is too long.
-static void AdventureOptions_DrawNotice(uint32_t *ot)
-{
-	char text[ADV_NOTICE_BYTES];
-	memcpy(text, s_notice, sizeof(text));
-	ContentText_Scroll(text, ADV_NOTICE_WIDTH, FONT_SMALL, (u32)GAME_TRACKER->timer);
-	FullScreenMenu_DrawPrompt(text, ot);
 }
 
 // Cancelling a dialog leaves the screen as it was.
@@ -182,7 +142,7 @@ static void AdventureOptions_PollFile(void)
 	}
 	else if (result == NATIVE_FOLDER_DIALOG_ERROR)
 	{
-		AdventureOptions_Notify(LNG_EXPANDED_ADVENTURE_DIALOG_FAILED);
+		MM_AdventureOptions_Notify(LNG_EXPANDED_ADVENTURE_DIALOG_FAILED);
 	}
 	s_pendingFile = ADV_OPTION_COUNT;
 	// The keys that answered the dialog are not for the menu.
@@ -242,6 +202,14 @@ static void AdventureOptions_Activate(struct RectMenu *menu, enum AdventureOptio
 	{
 		RECTMENU_ClearInput();
 		sdata->ptrDesiredMenu = MM_AdventureCustomize_Enter();
+	}
+	else if (option == ADV_OPTION_LOAD_CONFIGURATION)
+	{
+		sdata->ptrDesiredMenu = MM_AdventureLibrary_Load(menu);
+	}
+	else if (option == ADV_OPTION_SAVE_CONFIGURATION)
+	{
+		sdata->ptrDesiredMenu = MM_AdventureLibrary_Save(menu);
 	}
 	else if (option == ADV_OPTION_SURPRISE)
 	{
@@ -309,7 +277,7 @@ static void MM_MenuProc_AdventureOptions(struct RectMenu *menu)
 	FullScreenMenu_FollowScroll(&scroll, &menu->rowSelected, numRows);
 	if (s_notice[0] != '\0')
 	{
-		AdventureOptions_DrawNotice(gGT->backBuffer->otMem.uiOT);
+		ContentMenu_DrawNotice(s_notice, gGT->backBuffer->otMem.uiOT);
 	}
 	const int title = s_surpriseOpen ? LNG_EXPANDED_ADVENTURE_SURPRISE : LNG_EXPANDED_ADVENTURE_OPTIONS;
 	FullScreenMenu_DrawScreen(LANG_GetString(title), 0, &scroll, numRows, menu->rowSelected, AdventureOptions_DrawRow, rows,

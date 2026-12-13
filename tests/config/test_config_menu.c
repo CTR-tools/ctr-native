@@ -342,6 +342,8 @@ void OptionsMenu_TestSound(s32 row, b32 playing)
 void MM_MenuProc_Controls(struct RectMenu *menu) { (void)menu; }
 static enum ContentImportFolder s_importFolder;
 void MM_ContentImport_OpenFolder(enum ContentImportFolder folder) { s_trackImportOpened++; s_importFolder = folder; }
+static int s_adventuresOpened;
+struct RectMenu *MM_AdventureLibrary_Manage(struct RectMenu *returnMenu) { s_adventuresOpened++; return returnMenu; }
 void MM_ContentImport_OpenPatch(void) { s_trackImportOpened += 10; }
 void MM_ContentImport_Reset(void) {}
 static struct NativeCharacterMetadata s_characterFixture;
@@ -847,6 +849,10 @@ static void TestTrackImportMenu(void)
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_MANAGE && sdata->ptrActiveMenu->rowSelected == 1,
 	               "closing character management returns to its Manage row");
+	sdata->ptrActiveMenu->rowSelected = CUSTOM_CONTENT_MANAGE_ADVENTURES;
+	SetInput(BTN_CROSS, 0);
+	UpdateMenu();
+	CTR_TEST_CHECK(s_adventuresOpened == 1 && s_customContentPage == CUSTOM_CONTENT_MANAGE, "Adventures opens the library, which comes back here");
 	SetInput(BTN_TRIANGLE, 0);
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && sdata->ptrActiveMenu->rowSelected == 0,
@@ -1055,6 +1061,11 @@ static void TestTrackImportMenu(void)
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_MANAGE, "Manage remains accessible from pause options");
+	sdata->ptrActiveMenu->rowSelected = CUSTOM_CONTENT_MANAGE_ADVENTURES;
+	SetInput(BTN_CROSS, 0);
+	UpdateMenu();
+	CTR_TEST_CHECK_EQ(s_adventuresOpened, 1, "but Adventures is locked during a race");
+	sdata->ptrActiveMenu->rowSelected = 0;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customContentPage == CUSTOM_TRACKS_AVAILABLE, "installed tracks remain accessible from pause options");

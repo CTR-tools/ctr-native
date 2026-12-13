@@ -24,8 +24,10 @@ and every reward can be reached.
 | **[Randomize](#randomize)**                    | Shuffles the original campaign.                                                            |
 | **[Customize](#customize)**                    | Edits the current arrangement by hand, including one you just randomized or loaded.        |
 | **[Surprise Mode](#surprise-mode)**            | Hides destinations and rewards until you discover them.                                    |
-| **[Load Configuration](#load-save-and-share)** | Replaces the arrangement with one from a file.                                             |
-| **[Save Configuration](#load-save-and-share)** | Writes the current arrangement to a file.                                                  |
+| **[Load Configuration](#saved-adventures)**    | Replaces the arrangement with one of your saved Adventures.                                |
+| **[Save Configuration](#saved-adventures)**    | Adds the current arrangement to your saved Adventures.                                     |
+| **[Load from File](#share)**                   | Replaces the arrangement with one from a file.                                             |
+| **[Save to File](#share)**                     | Writes the current arrangement to a file.                                                  |
 | **Start Adventure**                            | Begins. If you change nothing, you play the original campaign.                             |
 
 **The arrangement is fixed once the Adventure starts.** To change it, create another one.
@@ -128,10 +130,26 @@ saved with the Adventure.
 
 ![The hub pause menu listing the rewards of each warp pad](images/adventure-pause-rewards.jpg)
 
-## Load, save and share
+## Saved Adventures
 
-**Save Configuration** writes a `.toml` file wherever you choose. Send it to someone else
-to give them the same Adventure, including a randomized one. It holds destinations,
+**Save Configuration** asks for a name and, if you like, an author, then keeps the
+arrangement so that **Load Configuration** can offer it for any new Adventure. Each save adds
+a new entry, even under a name already used.
+
+To change one, open **Options Config > Custom Content > Manage > Adventures** from the main
+menu. There you can edit its name and author, **Customize** its arrangement or delete it.
+Adventures you have already started are not affected.
+
+An entry that cannot be used, for example because a custom track is missing, stays in the
+list with the [reason](#messages). Install the track to use it again, or delete the entry.
+
+The entries are the files in the `custom-adventures/` folder next to `config.ini`.
+
+## Share
+
+**Save to File** writes a `.toml` file wherever you choose. Send it to someone else
+to give them the same Adventure, including a randomized one. They can play it with
+**Load from File**, and keep it with **Save Configuration**. The file holds destinations,
 events, rewards, requirements and bosses. It does not hold your progress, difficulty,
 characters, Chaos rules or Surprise Mode choices.
 
@@ -145,6 +163,8 @@ characters, Chaos rules or Surprise Mode choices.
 The file can be edited with a text editor. Save the original campaign for a complete
 example; every field is described in the
 [TOML format](../CUSTOM_ADVENTURES_IMPLEMENTATION.md#toml-format).
+
+### Messages
 
 If a file cannot be used, nothing changes and the screen says why:
 

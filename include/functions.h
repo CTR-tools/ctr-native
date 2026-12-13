@@ -985,8 +985,23 @@ void MM_NewLoad_ReopenCharacterSelect(void);
 // `Resume` comes back to it from Chaos Setup.
 struct RectMenu *MM_AdventureOptions_Enter(void);
 void MM_AdventureOptions_Resume(void);
+// Shows a text there until the next button.
+void MM_AdventureOptions_Notify(int text);
 struct RectMenu *MM_AdventureRandomize_Enter(void);
 struct RectMenu *MM_AdventureCustomize_Enter(void);
+// Customizes other rules than the new Adventure's. `apply` keeps them, or reports that it could
+// not; leaving goes to `returnMenu`.
+struct AdventureRules;
+struct RectMenu *MM_AdventureCustomize_Edit(const struct AdventureRules *rules, bool (*apply)(const struct AdventureRules *rules),
+                                            struct RectMenu *returnMenu);
+
+// The player's library of custom adventures: to choose the new Adventure from it, to add the new
+// Adventure to it, or to edit it. Leaving goes to `returnMenu`.
+struct RectMenu *MM_AdventureLibrary_Load(struct RectMenu *returnMenu);
+struct RectMenu *MM_AdventureLibrary_Save(struct RectMenu *returnMenu);
+struct RectMenu *MM_AdventureLibrary_Manage(struct RectMenu *returnMenu);
+// Loads the new Adventure from a file outside the library, and says in `text` what came of it.
+void MM_AdventureLibrary_LoadFile(const char *path, char *text, size_t capacity);
 void MM_ChaosConfig_OnEnter(void);
 // Whether the chosen Chaos rules leave something to play with.
 bool MM_ChaosConfig_CanConfirm(void);

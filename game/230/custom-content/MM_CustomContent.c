@@ -35,6 +35,7 @@ enum CustomContentManageRow
 {
 	CUSTOM_CONTENT_MANAGE_TRACKS,
 	CUSTOM_CONTENT_MANAGE_CHARACTERS,
+	CUSTOM_CONTENT_MANAGE_ADVENTURES,
 };
 
 enum CustomContentImportRow
@@ -103,8 +104,9 @@ static void CustomContent_DrawMenuRow(const void *context, int row, int y, bool 
 {
 	const char *const *labels = context;
 	(void)selected;
-	const bool disabled = s_customContentPage == CUSTOM_CONTENT_ROOT && row != 0 && !s_customContentEditingEnabled;
-	FullScreenMenu_DrawRowLabelEnabled(labels[row], !disabled, y, ot);
+	const bool needsEditing = (s_customContentPage == CUSTOM_CONTENT_ROOT && row != 0) ||
+	                          (s_customContentPage == CUSTOM_CONTENT_MANAGE && row == CUSTOM_CONTENT_MANAGE_ADVENTURES);
+	FullScreenMenu_DrawRowLabelEnabled(labels[row], !needsEditing || s_customContentEditingEnabled, y, ot);
 }
 
 static void CustomTracks_FormatText(char *out, size_t capacity, const char *source, int width)
@@ -660,6 +662,7 @@ b32 MM_CustomContent_Update(struct RectMenu *menu)
 	const char *manageItems[] = {
 		[CUSTOM_CONTENT_MANAGE_TRACKS] = LANG_GetString(LNG_EXPANDED_CONTENT_TRACKS),
 		[CUSTOM_CONTENT_MANAGE_CHARACTERS] = LANG_GetString(LNG_EXPANDED_CONTENT_CHARACTERS),
+		[CUSTOM_CONTENT_MANAGE_ADVENTURES] = LANG_GetString(LNG_EXPANDED_CONTENT_ADVENTURES),
 	};
 	// A folder holds one track or one character.
 	const char *folderItems[] = {
@@ -673,16 +676,24 @@ b32 MM_CustomContent_Update(struct RectMenu *menu)
 	if (s_customContentPage == CUSTOM_CONTENT_MANAGE || s_customContentPage == CUSTOM_CONTENT_IMPORT_FOLDER)
 	{
 		const bool folder = s_customContentPage == CUSTOM_CONTENT_IMPORT_FOLDER;
-		FullScreenMenu_NavScroll(pad, &s_customContentScroll, &menu->rowSelected, len(manageItems));
+		const int rows = folder ? (int)len(folderItems) : (int)len(manageItems);
+		FullScreenMenu_NavScroll(pad, &s_customContentScroll, &menu->rowSelected, rows);
 		FullScreenMenu_DrawScreen(LANG_GetString(folder ? LNG_EXPANDED_TRACKS_FOLDER : LNG_EXPANDED_CONTENT_MANAGE), 0, &s_customContentScroll,
-		                          len(manageItems), menu->rowSelected, CustomContent_DrawMenuRow, folder ? folderItems : manageItems, gGT, ot);
+		                          rows, menu->rowSelected, CustomContent_DrawMenuRow, folder ? folderItems : manageItems, gGT, ot);
 		if (folder && FullScreenMenu_Confirm((u32)pad->buttonsTapped))
 		{
 			MM_ContentImport_OpenFolder((enum ContentImportFolder)menu->rowSelected);
 		}
 		else if (FullScreenMenu_Confirm((u32)pad->buttonsTapped))
 		{
-			if (menu->rowSelected == CUSTOM_CONTENT_MANAGE_TRACKS)
+			if (menu->rowSelected == CUSTOM_CONTENT_MANAGE_ADVENTURES)
+			{
+				if (s_customContentEditingEnabled)
+				{
+					sdata->ptrDesiredMenu = MM_AdventureLibrary_Manage(menu);
+				}
+			}
+			else if (menu->rowSelected == CUSTOM_CONTENT_MANAGE_TRACKS)
 			{
 				s_customContentPage = CUSTOM_TRACKS_AVAILABLE;
 				menu->rowSelected = 0;

@@ -42,8 +42,10 @@ static bool NativeAdventureRulesStorage_Write(FILE *file, const void *context)
 	return fwrite(contents->text, 1, contents->length, file) == contents->length;
 }
 
-// The rules as text, to be freed by the caller. NULL with `result` saying why.
-static char *NativeAdventureRulesStorage_Encode(const struct AdventureRules *rules, size_t *length, enum NativeAdventureRulesStorageResult *result)
+// The rules as text, after the details when there are any, to be freed by the caller. NULL with
+// `result` saying why.
+static char *NativeAdventureRulesStorage_Encode(const struct AdventureRules *rules, const struct NativeAdventureDetails *details, size_t *length,
+                                                enum NativeAdventureRulesStorageResult *result)
 {
 	char *text = malloc(NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE);
 	*result = NATIVE_ADVENTURE_RULES_IO_ERROR;
@@ -51,8 +53,11 @@ static char *NativeAdventureRulesStorage_Encode(const struct AdventureRules *rul
 	{
 		return NULL;
 	}
-	*length = NativeAdventureRulesToml_Encode(rules, NativeTrackLibrary_Current(), text, NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE);
-	if (*length == 0 || *length >= NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE)
+	const size_t detailsLength = details != NULL ? NativeAdventureRulesToml_EncodeDetails(details, text, NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE) : 0;
+	const size_t rulesLength =
+	    NativeAdventureRulesToml_Encode(rules, NativeTrackLibrary_Current(), text + detailsLength, NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE - detailsLength);
+	*length = detailsLength + rulesLength;
+	if (rulesLength == 0 || *length >= NATIVE_ADVENTURE_RULES_TOML_MAX_SIZE)
 	{
 		*result = NATIVE_ADVENTURE_RULES_INVALID;
 		free(text);
@@ -64,9 +69,10 @@ static char *NativeAdventureRulesStorage_Encode(const struct AdventureRules *rul
 
 // `name` says whose file it is in the log.
 static bool NativeAdventureRulesStorage_Decode(const char *name, const char *text, size_t length, struct AdventureRules *rules,
+                                               struct NativeAdventureDetails *details,
                                                struct NativeAdventureRulesError *error)
 {
-	if (NativeAdventureRulesToml_Decode(text, length, NativeTrackLibrary_Current(), rules, error))
+	if (NativeAdventureRulesToml_Decode(text, length, NativeTrackLibrary_Current(), rules, details, error))
 	{
 		return true;
 	}
@@ -78,7 +84,7 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Save(int slot
 {
 	enum NativeAdventureRulesStorageResult result;
 	struct NativeAdventureRulesText contents;
-	contents.text = NativeAdventureRulesStorage_Encode(rules, &contents.length, &result);
+	contents.text = NativeAdventureRulesStorage_Encode(rules, NULL, &contents.length, &result);
 	if (contents.text == NULL)
 	{
 		return result;
@@ -100,11 +106,12 @@ static bool NativeAdventureRulesStorage_HasExtension(const char *path)
 }
 
 // SDL's file functions take UTF-8 paths, which the C runtime does not on Windows.
-enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Export(const char *path, const struct AdventureRules *rules)
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Export(const char *path, const struct AdventureRules *rules,
+                                                                          const struct NativeAdventureDetails *details)
 {
 	enum NativeAdventureRulesStorageResult result;
 	size_t length = 0;
-	char *text = NativeAdventureRulesStorage_Encode(rules, &length, &result);
+	char *text = NativeAdventureRulesStorage_Encode(rules, details, &length, &result);
 	if (text == NULL)
 	{
 		return result;
@@ -130,8 +137,10 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Export(const 
 }
 
 enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Import(const char *path, struct AdventureRules *rules,
+                                                                          struct NativeAdventureDetails *details,
                                                                           struct NativeAdventureRulesError *error)
 {
+	memset(details, 0, sizeof(*details));
 	memset(error, 0, sizeof(*error));
 	size_t length = 0;
 	char *text = SDL_LoadFile(path, &length);
@@ -140,7 +149,7 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Import(const 
 		return NATIVE_ADVENTURE_RULES_IO_ERROR;
 	}
 	enum NativeAdventureRulesStorageResult result = NATIVE_ADVENTURE_RULES_INVALID;
-	if (NativeAdventureRulesStorage_Decode(path, text, length, rules, error))
+	if (NativeAdventureRulesStorage_Decode(path, text, length, rules, details, error))
 	{
 		result = NATIVE_ADVENTURE_RULES_OK;
 	}
@@ -187,10 +196,11 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Load(int slot
 	{
 		result = NATIVE_ADVENTURE_RULES_OK;
 	}
+	struct NativeAdventureDetails details;
 	struct NativeAdventureRulesError error;
 	char name[NATIVE_ADVENTURE_RULES_NAME_SIZE];
 	snprintf(name, sizeof(name), "slot %d", slot + 1);
-	if (result == NATIVE_ADVENTURE_RULES_OK && !NativeAdventureRulesStorage_Decode(name, contents.text, contents.length, rules, &error))
+	if (result == NATIVE_ADVENTURE_RULES_OK && !NativeAdventureRulesStorage_Decode(name, contents.text, contents.length, rules, &details, &error))
 	{
 		result = NATIVE_ADVENTURE_RULES_INVALID;
 	}
