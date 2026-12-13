@@ -193,9 +193,19 @@ bool AdventureSession_GrantBoss(int bossID);
 // The active adventure is the retail one until a custom one begins. A custom adventure
 // keeps its own rules and progress, apart from the retail reward bits.
 struct AdventureSaveRecord;
+struct AdventureOrigin;
+struct NativeAdventureDetails;
 void AdventureSession_BeginCustom(const struct AdventureRules *rules);
+void AdventureSession_BeginRandomized(const struct AdventureRules *rules);
+// Replaces the rules of the new adventure. It keeps its name, but no longer counts as randomized.
+void AdventureSession_Customize(const struct AdventureRules *rules);
 void AdventureSession_ResumeCustom(const struct AdventureRules *rules, const struct AdventureSaveRecord *record);
 bool AdventureSession_IsCustom(void);
+// Where the active custom adventure came from; NULL for the retail one.
+const struct AdventureOrigin *AdventureSession_Origin(void);
+// What the new adventure is called: empty until it is loaded or saved with a name.
+const struct NativeAdventureDetails *AdventureSession_Details(void);
+void AdventureSession_SetDetails(const struct NativeAdventureDetails *details);
 // Fills the record of the active custom adventure.
 void AdventureSession_ExportCustom(struct AdventureSaveRecord *record);
 void AdventureSession_EndCustom(void);

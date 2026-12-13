@@ -31,7 +31,7 @@ void MM_Characters_Pick(struct CharacterReference current, MM_CharacterPicked pi
 	s_pickedFrom = current;
 	s_picked = picked;
 }
-void AdventureSession_BeginCustom(const struct AdventureRules *rules)
+void AdventureSession_Customize(const struct AdventureRules *rules)
 {
 	s_active = *rules;
 	s_begun++;

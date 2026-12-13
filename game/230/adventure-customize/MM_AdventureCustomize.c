@@ -318,7 +318,7 @@ static void MM_MenuProc_AdventureCustomize(struct RectMenu *menu)
 
 static bool Customize_BeginAdventure(const struct AdventureRules *rules)
 {
-	AdventureSession_BeginCustom(rules);
+	AdventureSession_Customize(rules);
 	return true;
 }
 

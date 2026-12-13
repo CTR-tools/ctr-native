@@ -98,20 +98,21 @@ bool NativeAdventureLibrary_Delete(const char *id)
 
 static struct AdventureRules s_newAdventure = {.eventCount = 7};
 const struct AdventureRules *AdventureSession_Rules(void) { return &s_newAdventure; }
+static struct NativeAdventureDetails s_newDetails;
+const struct NativeAdventureDetails *AdventureSession_Details(void) { return &s_newDetails; }
+void AdventureSession_SetDetails(const struct NativeAdventureDetails *details) { s_newDetails = *details; }
 static char s_loadedID[NATIVE_FILE_ID_SIZE];
 static enum AdventureRulesImport s_loadResult;
-enum AdventureRulesImport AdventureRulesFiles_LoadSaved(const char *id, struct NativeAdventureDetails *details, struct NativeAdventureRulesError *error)
+enum AdventureRulesImport AdventureRulesFiles_LoadSaved(const char *id, struct NativeAdventureRulesError *error)
 {
 	snprintf(s_loadedID, sizeof(s_loadedID), "%s", id);
-	*details = s_stored[StoredIndex(id)].details;
 	memset(error, 0, sizeof(*error));
 	return s_loadResult;
 }
-enum AdventureRulesImport AdventureRulesFiles_Import(const char *path, struct NativeAdventureDetails *details, struct NativeAdventureRulesError *error)
+enum AdventureRulesImport AdventureRulesFiles_Import(const char *path, struct NativeAdventureRulesError *error)
 {
 	(void)path;
 	memset(error, 0, sizeof(*error));
-	*details = (struct NativeAdventureDetails){.name = "From a file"};
 	return s_loadResult;
 }
 static int s_optionsNotice;
@@ -212,9 +213,10 @@ static void TestLoad(void)
 	CTR_TEST_CHECK(Left() && strcmp(s_loadedID, s_stored[1].id) == 0, "the chosen entry becomes the new adventure");
 
 	char text[CONTENT_MENU_NOTICE_BYTES];
+	s_loadResult = ADV_RULES_IMPORT_UNREADABLE;
 	MM_AdventureLibrary_LoadFile("file", text, sizeof(text));
-	MM_AdventureLibrary_Save(&s_caller);
-	CTR_TEST_CHECK(strcmp(s_library.details.name, "From a file") == 0, "one loaded from a file offers its name to the library");
+	CTR_TEST_CHECK(text[0] != '\0', "a file says what came of it");
+	s_loadResult = ADV_RULES_IMPORTED;
 
 	s_stored[0].result = NATIVE_ADVENTURE_RULES_INVALID;
 	sdata->ptrDesiredMenu = NULL;

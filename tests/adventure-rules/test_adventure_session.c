@@ -55,8 +55,8 @@ enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Load(int slot
 enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Import(const char *path, struct AdventureRules *rules,
                                                                           struct NativeAdventureDetails *details, struct NativeAdventureRulesError *error)
 {
-	(void)path;
-	memset(details, 0, sizeof(*details));
+	*details = (struct NativeAdventureDetails){0};
+	snprintf(details->name, sizeof(details->name), "%s", path);
 	memset(error, 0, sizeof(*error));
 	*rules = s_storedRules;
 	return s_storageResult;
@@ -721,25 +721,36 @@ int main(void)
 	AdventureSession_EndCustom();
 	s_writeFails = false;
 	s_storageResult = NATIVE_ADVENTURE_RULES_OK;
-	struct NativeAdventureDetails details;
 	struct NativeAdventureRulesError error;
 	CTR_TEST_CHECK(AdventureRulesFiles_Export("original") && s_exportedRules.eventCount == AdventureSession_Rules()->eventCount,
 	               "the original campaign can be exported");
 	s_storedRules = s_exportedRules;
-	CTR_TEST_CHECK_EQ(AdventureRulesFiles_Import("original", &details, &error), ADV_RULES_IMPORTED, "and loaded back");
+	CTR_TEST_CHECK_EQ(AdventureRulesFiles_Import("original", &error), ADV_RULES_IMPORTED, "and loaded back");
 	CTR_TEST_CHECK(AdventureSession_IsCustom(), "which makes the new adventure a custom one");
 
 	AdventureSession_EndCustom();
-	CTR_TEST_CHECK(AdventureRulesFiles_LoadSaved("saved", &details, &error) == ADV_RULES_IMPORTED && AdventureSession_IsCustom(),
+	CTR_TEST_CHECK(AdventureRulesFiles_LoadSaved("saved", &error) == ADV_RULES_IMPORTED && AdventureSession_IsCustom(),
 	               "an adventure of the library is started the same way");
+	CTR_TEST_CHECK(strcmp(AdventureSession_Origin()->details.name, "saved") == 0 && !AdventureSession_Origin()->randomized, "with its name");
+	AdventureSession_Customize(&s_storedRules);
+	CTR_TEST_CHECK(strcmp(AdventureSession_Origin()->details.name, "saved") == 0, "which customizing keeps");
+	AdventureSession_BeginRandomized(&s_storedRules);
+	CTR_TEST_CHECK(AdventureSession_Origin()->randomized && AdventureSession_Details()->name[0] == '\0', "and randomizing drops");
+	AdventureSlots_Save(0);
+	AdventureSlots_FinishWrite(true);
+	AdventureSession_Customize(&s_storedRules);
+	CTR_TEST_CHECK(!AdventureSession_Origin()->randomized && AdventureSlots_Origin(0)->randomized, "a customized adventure no longer counts as random");
+	CTR_TEST_CHECK(AdventureSlots_Load(0) == ADV_SLOT_LOADED && AdventureSession_Origin()->randomized, "a slot remembers where its own came from");
+	AdventureSession_EndCustom();
+	CTR_TEST_CHECK(AdventureSession_Origin() == NULL && AdventureSlots_Origin(1) == NULL, "the retail adventure has no origin");
 
 	AdventureSession_EndCustom();
 	s_storageResult = NATIVE_ADVENTURE_RULES_INVALID;
-	CTR_TEST_CHECK_EQ(AdventureRulesFiles_Import("broken", &details, &error), ADV_RULES_IMPORT_UNREADABLE, "a file that does not decode is refused");
+	CTR_TEST_CHECK_EQ(AdventureRulesFiles_Import("broken", &error), ADV_RULES_IMPORT_UNREADABLE, "a file that does not decode is refused");
 	s_storageResult = NATIVE_ADVENTURE_RULES_OK;
 	const int boss = AdventureSession_BossEvent(N_SANITY_BEACH);
 	*AdventureRules_EditAccess(&s_storedRules, boss) = (struct AdventureRequirement){.clauseCount = 1, .clauses = {{.counter = ADV_COUNTER_TROPHIES, .amount = 99}}};
-	CTR_TEST_CHECK_EQ(AdventureRulesFiles_Import("blocked", &details, &error), ADV_RULES_IMPORT_BLOCKED, "so is one that cannot be completed");
+	CTR_TEST_CHECK_EQ(AdventureRulesFiles_Import("blocked", &error), ADV_RULES_IMPORT_BLOCKED, "so is one that cannot be completed");
 	CTR_TEST_CHECK(!AdventureSession_IsCustom(), "and neither changes the adventure");
 	s_writeFails = true;
 	CTR_TEST_CHECK(!AdventureRulesFiles_Export("original"), "a failed export is reported");

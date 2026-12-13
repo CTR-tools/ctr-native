@@ -87,7 +87,7 @@ static void MEMCARD_NativeLoadCharacters(const char *name, int dataOffset)
 // After the character trailer, the custom adventure each profile slot keeps beside it. A
 // slot that is not custom is stored as an empty entry, and a file without this trailer
 // (an older build wrote it) leaves every slot retail.
-// The trailer's version is its records'; version 1 had shorter ones.
+// The trailer's version is its records', which were shorter in older ones.
 static const u8 s_memcardAdventureTag[MEMCARD_TAG_SIZE] = {'C', 'T', 'R', 'A', 'D', 'V', 'R', ADV_SAVE_VERSION};
 
 struct NativeMemcardAdventureSlot
@@ -103,17 +103,6 @@ struct NativeMemcardAdventureTrailer
 	u8 checksum[MEMCARD_FILE_CHECKSUM_SIZE];
 };
 
-struct NativeMemcardAdventureTrailerV1
-{
-	u8 tag[8];
-	struct
-	{
-		u8 custom;
-		u8 record[ADV_SAVE_REWARDS_ENCODED_SIZE];
-	} slots[MEMCARD_ADV_PROFILE_COUNT];
-	u8 checksum[MEMCARD_FILE_CHECKSUM_SIZE];
-};
-
 static void MEMCARD_NativeLoadAdventure(int slot, u8 custom, const u8 *bytes)
 {
 	struct AdventureSaveRecord record;
@@ -123,24 +112,31 @@ static void MEMCARD_NativeLoadAdventure(int slot, u8 custom, const u8 *bytes)
 	}
 }
 
+static bool MEMCARD_NativeReadAdventures(const char *name, int dataOffset, u8 version)
+{
+	u8 trailer[sizeof(struct NativeMemcardAdventureTrailer)];
+	const int slotSize = (int)offsetof(struct NativeMemcardAdventureSlot, record) + AdventureSave_EncodedSize(version);
+	const int size = MEMCARD_TAG_SIZE + MEMCARD_ADV_PROFILE_COUNT * slotSize + MEMCARD_FILE_CHECKSUM_SIZE;
+	if (!MEMCARD_NativeReadTrailer(name, dataOffset, trailer, size, s_memcardAdventureTag, version))
+	{
+		return false;
+	}
+	for (int slot = 0; slot < MEMCARD_ADV_PROFILE_COUNT; slot++)
+	{
+		const u8 *bytes = &trailer[MEMCARD_TAG_SIZE + slot * slotSize];
+		MEMCARD_NativeLoadAdventure(slot, bytes[0], &bytes[offsetof(struct NativeMemcardAdventureSlot, record)]);
+	}
+	return true;
+}
+
 static void MEMCARD_NativeLoadAdventures(const char *name, int dataOffset)
 {
-	struct NativeMemcardAdventureTrailer trailer;
-	struct NativeMemcardAdventureTrailerV1 legacy;
 	AdventureSlots_ResetCard();
-	if (MEMCARD_NativeReadTrailer(name, dataOffset, (u8 *)&trailer, sizeof(trailer), s_memcardAdventureTag, ADV_SAVE_VERSION) ||
-	    MEMCARD_NativeReadTrailer(name, dataOffset, (u8 *)&trailer, sizeof(trailer), s_memcardAdventureTag, ADV_SAVE_VERSION_SECRETS))
+	for (int version = ADV_SAVE_VERSION; version >= ADV_SAVE_VERSION_REWARDS; version--)
 	{
-		for (int slot = 0; slot < MEMCARD_ADV_PROFILE_COUNT; slot++)
+		if (MEMCARD_NativeReadAdventures(name, dataOffset, (u8)version))
 		{
-			MEMCARD_NativeLoadAdventure(slot, trailer.slots[slot].custom, trailer.slots[slot].record);
-		}
-	}
-	else if (MEMCARD_NativeReadTrailer(name, dataOffset, (u8 *)&legacy, sizeof(legacy), s_memcardAdventureTag, ADV_SAVE_VERSION_REWARDS))
-	{
-		for (int slot = 0; slot < MEMCARD_ADV_PROFILE_COUNT; slot++)
-		{
-			MEMCARD_NativeLoadAdventure(slot, legacy.slots[slot].custom, legacy.slots[slot].record);
+			return;
 		}
 	}
 }

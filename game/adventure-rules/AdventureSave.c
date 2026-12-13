@@ -34,6 +34,25 @@ void AdventureSave_ToProgress(const struct AdventureSaveRecord *record, const st
 	memcpy(progress->arenaLosses, record->arenaLosses, sizeof(progress->arenaLosses));
 }
 
+int AdventureSave_EncodedSize(int version)
+{
+	switch (version)
+	{
+	case ADV_SAVE_VERSION_REWARDS: return ADV_SAVE_REWARDS_ENCODED_SIZE;
+	case ADV_SAVE_VERSION_SECRETS:
+	case ADV_SAVE_VERSION_LOSSES: return ADV_SAVE_LOSSES_ENCODED_SIZE;
+	case ADV_SAVE_VERSION: return ADV_SAVE_ENCODED_SIZE;
+	default: return 0;
+	}
+}
+
+static uint8_t *AdventureSave_PutText(uint8_t *cursor, const char *text)
+{
+	memset(cursor, 0, NATIVE_ADVENTURE_TEXT_SIZE);
+	memcpy(cursor, text, strlen(text));
+	return cursor + NATIVE_ADVENTURE_TEXT_SIZE;
+}
+
 void AdventureSave_Encode(const struct AdventureSaveRecord *record, uint8_t out[ADV_SAVE_ENCODED_SIZE])
 {
 	uint8_t *cursor = out;
@@ -67,6 +86,9 @@ void AdventureSave_Encode(const struct AdventureSaveRecord *record, uint8_t out[
 			                      (secrets->rewards ? ADV_SAVE_SECRET_REWARDS : 0));
 		}
 	}
+	*cursor++ = record->origin.randomized ? 1 : 0;
+	cursor = AdventureSave_PutText(cursor, record->origin.details.name);
+	AdventureSave_PutText(cursor, record->origin.details.author);
 }
 
 static bool AdventureSave_ReadFlag(const uint8_t **cursor, bool *flag)
@@ -76,12 +98,19 @@ static bool AdventureSave_ReadFlag(const uint8_t **cursor, bool *flag)
 	return value <= 1;
 }
 
+static bool AdventureSave_ReadText(const uint8_t **cursor, char text[NATIVE_ADVENTURE_TEXT_SIZE])
+{
+	memcpy(text, *cursor, NATIVE_ADVENTURE_TEXT_SIZE);
+	*cursor += NATIVE_ADVENTURE_TEXT_SIZE;
+	return memchr(text, '\0', NATIVE_ADVENTURE_TEXT_SIZE) != NULL;
+}
+
 bool AdventureSave_Decode(struct AdventureSaveRecord *record, const uint8_t *in)
 {
 	const uint8_t *cursor = in;
 	memset(record, 0, sizeof(*record));
 	const int version = *cursor++;
-	if (version < ADV_SAVE_VERSION_REWARDS || version > ADV_SAVE_VERSION)
+	if (AdventureSave_EncodedSize(version) == 0)
 	{
 		return false;
 	}
@@ -115,7 +144,7 @@ bool AdventureSave_Decode(struct AdventureSaveRecord *record, const uint8_t *in)
 		for (int portal = 0; portal < ADV_RULES_PORTAL_LOOKUP_COUNT; portal++)
 		{
 			uint8_t value = *cursor++;
-			if (version == ADV_SAVE_VERSION && portal == ADV_RULES_ARENA_PORTAL)
+			if (version >= ADV_SAVE_VERSION_LOSSES && portal == ADV_RULES_ARENA_PORTAL)
 			{
 				record->arenaLosses[hub] = value >> ADV_SAVE_LOSS_SHIFT;
 				if (record->arenaLosses[hub] > ADV_SAVE_MAX_LOSSES)
@@ -134,5 +163,7 @@ bool AdventureSave_Decode(struct AdventureSaveRecord *record, const uint8_t *in)
 			};
 		}
 	}
-	return true;
+	return version < ADV_SAVE_VERSION ||
+	       (AdventureSave_ReadFlag(&cursor, &record->origin.randomized) && AdventureSave_ReadText(&cursor, record->origin.details.name) &&
+	        AdventureSave_ReadText(&cursor, record->origin.details.author));
 }

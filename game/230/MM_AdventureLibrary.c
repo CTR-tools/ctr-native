@@ -62,9 +62,6 @@ static struct
 	struct RectMenu *returnMenu;
 } s_library;
 
-// What the new Adventure was last called, offered again when it is saved.
-static struct NativeAdventureDetails s_libraryNewDetails;
-
 // Why a rules file cannot be used.
 static void AdventureLibrary_DescribeRefusal(const struct NativeAdventureRulesError *error, char *text, size_t capacity)
 {
@@ -88,14 +85,12 @@ static void AdventureLibrary_DescribeRefusal(const struct NativeAdventureRulesEr
 	}
 }
 
-// Says what came of loading rules. The new Adventure keeps the name it was loaded with.
-static bool AdventureLibrary_ReportLoad(enum AdventureRulesImport result, const struct NativeAdventureDetails *details,
-                                        const struct NativeAdventureRulesError *error, char *text, size_t capacity)
+// Says what came of loading rules.
+static bool AdventureLibrary_ReportLoad(enum AdventureRulesImport result, const struct NativeAdventureRulesError *error, char *text, size_t capacity)
 {
 	switch (result)
 	{
 	case ADV_RULES_IMPORTED:
-		s_libraryNewDetails = *details;
 		ContentText_Copy(text, capacity, LANG_GetString(LNG_EXPANDED_ADVENTURE_CONFIGURATION_LOADED));
 		break;
 	case ADV_RULES_IMPORT_UNREADABLE: AdventureLibrary_DescribeRefusal(error, text, capacity); break;
@@ -106,10 +101,9 @@ static bool AdventureLibrary_ReportLoad(enum AdventureRulesImport result, const 
 
 void MM_AdventureLibrary_LoadFile(const char *path, char *text, size_t capacity)
 {
-	struct NativeAdventureDetails details;
 	struct NativeAdventureRulesError error;
-	const enum AdventureRulesImport result = AdventureRulesFiles_Import(path, &details, &error);
-	AdventureLibrary_ReportLoad(result, &details, &error, text, capacity);
+	const enum AdventureRulesImport result = AdventureRulesFiles_Import(path, &error);
+	AdventureLibrary_ReportLoad(result, &error, text, capacity);
 }
 
 // ================= entries =================
@@ -145,10 +139,9 @@ static void AdventureLibrary_Leave(void)
 
 static void AdventureLibrary_LoadEntry(const struct NativeAdventureEntry *entry)
 {
-	struct NativeAdventureDetails details;
 	struct NativeAdventureRulesError error;
-	const enum AdventureRulesImport result = AdventureRulesFiles_LoadSaved(entry->id, &details, &error);
-	if (AdventureLibrary_ReportLoad(result, &details, &error, s_library.notice, sizeof(s_library.notice)))
+	const enum AdventureRulesImport result = AdventureRulesFiles_LoadSaved(entry->id, &error);
+	if (AdventureLibrary_ReportLoad(result, &error, s_library.notice, sizeof(s_library.notice)))
 	{
 		MM_AdventureOptions_Notify(LNG_EXPANDED_ADVENTURE_CONFIGURATION_LOADED);
 		AdventureLibrary_Leave();
@@ -194,7 +187,7 @@ static void AdventureLibrary_Add(void)
 		AdventureLibrary_Notify(LNG_EXPANDED_ADVENTURE_CONFIGURATION_NOT_SAVED);
 		return;
 	}
-	s_libraryNewDetails = s_library.details;
+	AdventureSession_SetDetails(&s_library.details);
 	MM_AdventureOptions_Notify(LNG_EXPANDED_ADVENTURE_CONFIGURATION_SAVED);
 	AdventureLibrary_Leave();
 }
@@ -484,7 +477,7 @@ static struct RectMenu *AdventureLibrary_Open(enum AdventureLibraryPurpose purpo
 	s_library.detailsRow = ADV_LIBRARY_ROW_NAME;
 	s_library.notice[0] = '\0';
 	s_library.id[0] = '\0';
-	s_library.details = s_libraryNewDetails;
+	s_library.details = *AdventureSession_Details();
 	if (purpose != ADV_LIBRARY_SAVE)
 	{
 		AdventureLibrary_Refresh();

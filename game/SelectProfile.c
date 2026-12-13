@@ -5,12 +5,13 @@
 #include <game/custom-characters/character_adventure.h>
 #include <game/custom-characters/character_records.h>
 #include <character_icon.h>
+#include <text/content_text.h>
 
 // Defined with the profile load and save helpers further down.
 static void SelectProfile_ApplyAdvMultiplayerCharacter(void);
 static const struct AdvMultiplayerSettings *SelectProfile_AdvSettingsToShow(const struct AdvProgress *adv, int slot);
 static b32 SelectProfile_CardSlotIsChaos(int slot);
-static b32 SelectProfile_AdvIsCustom(const struct AdvProgress *adv, int slot);
+static const struct AdventureOrigin *SelectProfile_AdvOriginToShow(const struct AdvProgress *adv, int slot);
 static enum DifficultyLevel SelectProfile_AdvDifficultyToShow(const struct AdvProgress *adv, int slot);
 static int SelectProfile_EngineToShow(const struct AdvProgress *adv, int slot, int player, int defaultEngine);
 
@@ -195,6 +196,22 @@ static int SelectProfile_DrawRightBorderLabel(const char *label, const RECT *pro
 	return height + GAP_PADDING;
 }
 
+// Draws what a custom adventure is called on a profile's bottom border, scrolled when it is too
+// long: its name, or else how it was made. Returns the opening it needs there.
+static int SelectProfile_DrawOriginLabel(const struct AdventureOrigin *origin, const RECT *profile, int color)
+{
+	enum { GAP_PADDING = 6, CORNERS_WIDTH = 24, Y_OFFSET = 4 };
+	const int maxWidth = profile->w - CORNERS_WIDTH - GAP_PADDING;
+	char label[NATIVE_ADVENTURE_TEXT_SIZE];
+	const char *made = LANG_GetString(origin->randomized ? LNG_EXPANDED_ADVENTURE_CONFIGURATION_RANDOM : LNG_EXPANDED_ADVENTURE_CONFIGURATION_CUSTOM);
+	ContentText_Copy(label, sizeof(label), origin->details.name[0] != '\0' ? origin->details.name : made);
+	const int fullWidth = DecalFont_GetLineWidth(label, FONT_SMALL);
+	// Saving pauses the game, which stops its timer but not the frame counter.
+	ContentText_Scroll(label, maxWidth, FONT_SMALL, (u32)sdata->frameCounter);
+	DecalFont_DrawLine(label, profile->x + profile->w / 2, profile->y + profile->h - Y_OFFSET, FONT_SMALL, JUSTIFY_CENTER | color);
+	return (fullWidth > maxWidth ? maxWidth : fullWidth) + GAP_PADDING;
+}
+
 void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s16 isHighlighted, s16 slotIndex, b32 isChaos, s16 menuFlag)
 {
 	struct GameTracker *gGT = sdata->gGT;
@@ -206,7 +223,7 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 	int nameColor;
 	int percentColor;
 	const char *difficultyLabel = NULL;
-	const char *customLabel = NULL;
+	const struct AdventureOrigin *origin = NULL;
 	const char *chaosLabel = NULL;
 
 	if ((menuFlag & SELECT_PROFILE_DRAW_STYLE_GREEN) != 0)
@@ -267,10 +284,7 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 		DecalFont_DrawLine(adv->name, posX + 0x6c, posY + 0x29, FONT_BIG, JUSTIFY_CENTER | nameColor);
 
 		difficultyLabel = SelectProfile_DifficultyLabel(SelectProfile_AdvDifficultyToShow(adv, profileSlot));
-		if (SelectProfile_AdvIsCustom(adv, profileSlot))
-		{
-			customLabel = LANG_GetString(LNG_EXPANDED_ADVENTURE_CONFIGURATION_CUSTOM);
-		}
+		origin = SelectProfile_AdvOriginToShow(adv, profileSlot);
 		if (isChaos)
 		{
 			chaosLabel = LANG_GetString(LNG_EXPANDED_CHAOS);
@@ -308,18 +322,14 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 		CTR_Box_DrawClearBox(&highlightRect, highlightColor, 1, &gGT->backBuffer->otMem.uiOT[3], &gGT->backBuffer->primMem);
 	}
 
-	enum { LABEL_GAP_PADDING = 6, TOP_LABEL_Y_OFFSET = 3, BOTTOM_LABEL_Y_OFFSET = 4 };
+	enum { LABEL_GAP_PADDING = 6, TOP_LABEL_Y_OFFSET = 3 };
 	int centerX = posX + profileRect.w / 2;
 	int topGap = difficultyLabel != NULL ? DecalFont_GetLineWidth((char *)difficultyLabel, FONT_SMALL) + LABEL_GAP_PADDING : 0;
-	int bottomGap = customLabel != NULL ? DecalFont_GetLineWidth((char *)customLabel, FONT_SMALL) + LABEL_GAP_PADDING : 0;
 	if (difficultyLabel != NULL)
 	{
 		DecalFont_DrawLine((char *)difficultyLabel, centerX, posY - TOP_LABEL_Y_OFFSET, FONT_SMALL, JUSTIFY_CENTER | numberColor);
 	}
-	if (customLabel != NULL)
-	{
-		DecalFont_DrawLine((char *)customLabel, centerX, posY + profileRect.h - BOTTOM_LABEL_Y_OFFSET, FONT_SMALL, JUSTIFY_CENTER | numberColor);
-	}
+	const int bottomGap = origin != NULL ? SelectProfile_DrawOriginLabel(origin, &profileRect, numberColor) : 0;
 	const int rightGap = chaosLabel != NULL ? SelectProfile_DrawRightBorderLabel(chaosLabel, &profileRect, numberColor) : 0;
 	RECTMENU_DrawInnerRectWithGaps(&profileRect, (s16)menuFlag, &gGT->backBuffer->otMem.uiOT[3], topGap, bottomGap, rightGap);
 }
@@ -994,9 +1004,9 @@ static enum DifficultyLevel SelectProfile_AdvDifficultyToShow(const struct AdvPr
 	return AdvDifficultySave_Decode(SelectProfile_MemcardData()->extension.difficulty[slot]);
 }
 
-static b32 SelectProfile_AdvIsCustom(const struct AdvProgress *adv, int slot)
+static const struct AdventureOrigin *SelectProfile_AdvOriginToShow(const struct AdvProgress *adv, int slot)
 {
-	return adv == &sdata->advProgress ? AdventureSession_IsCustom() : AdventureSlots_IsCustom(slot);
+	return adv == &sdata->advProgress ? AdventureSession_Origin() : AdventureSlots_Origin(slot);
 }
 
 static void SelectProfile_SetAdventureFailure(int slot, int message)

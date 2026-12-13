@@ -135,7 +135,7 @@ A custom slot has two parts:
 
 - **Record**, in a trailer of the memory card file written by
   `platform/native_memcard_adapter.c`: rewards collected, doors opened, secrets left, arena pad losses, the summary
-  for the slot list and a digest of the rules.
+  and origin for the slot list and a digest of the rules.
 - **Rules**, in `BASCUS-94426-ADVENTURE<n>.toml` beside the card file, with `<n>` from 1 to 4. The
   prefix makes card copies, such as those of [replays](REPLAYS.md), include it.
 
@@ -153,8 +153,13 @@ rules.
 The record has a fixed size that depends on `ADV_RULES_MAX_EVENTS`, `ADV_RULES_MAX_POSITIONS`,
 `ADV_RULES_DOOR_COUNT` and `ADV_RULES_PORTAL_LOOKUP_COUNT`. Changing any of them requires a new
 `ADV_SAVE_VERSION` and a reader for the old layout. Version 3 stores a loss count (0–10) in the
-upper nibble of each arena portal's secrets byte. Version 1 (without secrets) and version 2
-records are still read, with zero arena losses.
+upper nibble of each arena portal's secrets byte. Version 4 adds the origin: whether the Adventure
+was randomized, its name and its author. Older records are still read: version 1 has no secrets,
+versions 1 and 2 have zero arena losses, and those before 4 have no origin.
+
+`struct AdventureOrigin` belongs to the session. Randomizing sets `randomized` and drops the name.
+Loading sets the details of the file, and saving to the library those chosen there. Customizing
+keeps the name but clears `randomized`.
 
 ## Library
 

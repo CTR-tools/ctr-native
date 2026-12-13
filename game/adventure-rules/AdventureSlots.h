@@ -29,7 +29,8 @@ void *AdventureSlots_State(void);
 int AdventureSlots_StateSize(void);
 enum AdventureSlotLoad AdventureSlots_Load(int slot);
 
-bool AdventureSlots_IsCustom(int slot);
+// Where a slot's custom adventure came from; NULL when the slot is a retail adventure.
+const struct AdventureOrigin *AdventureSlots_Origin(int slot);
 
 // What the card file keeps of a slot: false when the slot is a retail adventure.
 bool AdventureSlots_Record(int slot, struct AdventureSaveRecord *record);

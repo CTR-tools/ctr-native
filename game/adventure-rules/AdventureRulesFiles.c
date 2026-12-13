@@ -6,7 +6,8 @@
 #include <platform/adventure-rules/native_adventure_library.h>
 
 // Makes rules just read the new adventure's, when they can be completed.
-static enum AdventureRulesImport AdventureRulesFiles_Begin(enum NativeAdventureRulesStorageResult result, const struct AdventureRules *rules)
+static enum AdventureRulesImport AdventureRulesFiles_Begin(enum NativeAdventureRulesStorageResult result, const struct AdventureRules *rules,
+                                                           const struct NativeAdventureDetails *details)
 {
 	if (result != NATIVE_ADVENTURE_RULES_OK)
 	{
@@ -17,21 +18,24 @@ static enum AdventureRulesImport AdventureRulesFiles_Begin(enum NativeAdventureR
 		return ADV_RULES_IMPORT_BLOCKED;
 	}
 	AdventureSession_BeginCustom(rules);
+	AdventureSession_SetDetails(details);
 	return ADV_RULES_IMPORTED;
 }
 
-enum AdventureRulesImport AdventureRulesFiles_Import(const char *path, struct NativeAdventureDetails *details, struct NativeAdventureRulesError *error)
+enum AdventureRulesImport AdventureRulesFiles_Import(const char *path, struct NativeAdventureRulesError *error)
 {
 	struct AdventureRules rules;
-	const enum NativeAdventureRulesStorageResult result = NativeAdventureRulesStorage_Import(path, &rules, details, error);
-	return AdventureRulesFiles_Begin(result, &rules);
+	struct NativeAdventureDetails details;
+	const enum NativeAdventureRulesStorageResult result = NativeAdventureRulesStorage_Import(path, &rules, &details, error);
+	return AdventureRulesFiles_Begin(result, &rules, &details);
 }
 
-enum AdventureRulesImport AdventureRulesFiles_LoadSaved(const char *id, struct NativeAdventureDetails *details, struct NativeAdventureRulesError *error)
+enum AdventureRulesImport AdventureRulesFiles_LoadSaved(const char *id, struct NativeAdventureRulesError *error)
 {
 	struct AdventureRules rules;
-	const enum NativeAdventureRulesStorageResult result = NativeAdventureLibrary_Load(id, &rules, details, error);
-	return AdventureRulesFiles_Begin(result, &rules);
+	struct NativeAdventureDetails details;
+	const enum NativeAdventureRulesStorageResult result = NativeAdventureLibrary_Load(id, &rules, &details, error);
+	return AdventureRulesFiles_Begin(result, &rules, &details);
 }
 
 bool AdventureRulesFiles_Export(const char *path)
