@@ -74,6 +74,7 @@ static void ContentImportProgress_Stage(struct ContentImportProgress *progress, 
 #include "../custom-tracks/import/xdelta/track_attempt_appended_entries.c"
 #include "../custom-tracks/import/xdelta/track_complete.c"
 #include "../custom-characters/import/xdelta/character_patch_advc_skins.c"
+#include "xdelta/xdelta_adventure.c"
 #include "../custom-tracks/import/track_install_prepared.c"
 
 
@@ -93,6 +94,8 @@ struct ContentImportJob
 	/* A failed track search that left the character search to complete. */
 	enum ExpandedLngString trackError;
 	struct TrackReviewSelection tracks;
+	bool adventureFound;
+	struct NativeImportAdventure adventure;
 	NativeCharacterRetailLookup retail;
 	struct NativeCharacterImport *characters;
 	size_t characterCount;
@@ -140,6 +143,23 @@ int NativeContentImport_SetCharacterVoices(size_t index, int source, bool muteMi
 	       NativeCharacterImport_SetVoices(s_contentImportJob.characters, index, source, muteMissing);
 }
 
+/* Leaves out of the review what the libraries already have. */
+static void ContentImport_ExcludeInstalled(struct ContentImportJob *job)
+{
+	char prepared[PATCH_PATH_BYTES], library[PATCH_PATH_BYTES];
+	NativeCharacterImport_ExcludeInstalled(job->characters, job->assets);
+	if (!ContentImport_Path(prepared, job->work, "prepared") || !ContentImport_Path(library, job->assets, "tracks")) { return; }
+	struct NativeTrackRegistry *installed = NativeTrackLibrary_Scan(library, NULL);
+	struct NativeTrackRegistry *tracks = NativeTrackLibrary_Scan(prepared, NULL);
+	for (size_t i = 0; i < NativeTrackRegistry_Count(tracks); i++)
+	{
+		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(tracks, NATIVE_TRACK_CUSTOM_ID_BASE + (int)i);
+		if (NativeTrackRegistry_Find(installed, track->identity, NULL)) { TrackReview_SetIncluded(&job->tracks, track->identity, 0); }
+	}
+	NativeTrackRegistry_Destroy(tracks);
+	NativeTrackRegistry_Destroy(installed);
+}
+
 #include "xdelta/content_xdelta_job.c"
 
 #include "folder/content_folder_job.c"
@@ -148,6 +168,11 @@ enum ExpandedLngString NativeContentImport_TrackError(void)
 {
 	bool failed = s_contentImportJob.thread == NULL && s_contentImportJob.trackError != LNG_RESULT_OK;
 	return failed ? LNG_EXPANDED_CONTENT_TRACK_SEARCH_FAILED : LNG_RESULT_OK;
+}
+
+const struct NativeImportAdventure *NativeContentImport_Adventure(void)
+{
+	return s_contentImportJob.thread == NULL && s_contentImportJob.adventureFound ? &s_contentImportJob.adventure : NULL;
 }
 
 size_t NativeContentImport_ReviewTrackCount(void)

@@ -253,10 +253,10 @@ int NativeCharacterImport_SetShortVoice(struct NativeCharacterImport *batch, siz
 
 /* Check manifests on disk without replacing the installed library or retaining
    pointers into it. Directory names alone are not sufficient identity checks. */
-struct CharacterImportConflict { const char *identity; bool conflict, failed; };
-static SDL_EnumerationResult SDLCALL CharacterImport_CheckIdentity(void *context, const char *directory, const char *name)
+struct CharacterImportInstalled { struct NativeCharacterImport *batch; bool failed; };
+static SDL_EnumerationResult SDLCALL CharacterImport_MarkPackage(void *context, const char *directory, const char *name)
 {
-	struct CharacterImportConflict *check = context;
+	struct CharacterImportInstalled *check = context;
 	char package[NATIVE_CHARACTER_PATH_BYTES];
 	SDL_PathInfo info;
 	if (!CharacterImport_Path(package, directory, name))
@@ -266,9 +266,35 @@ static SDL_EnumerationResult SDLCALL CharacterImport_CheckIdentity(void *context
 	if (!SDL_GetPathInfo(package, &info) || info.type != SDL_PATHTYPE_DIRECTORY) { return SDL_ENUM_CONTINUE; }
 	struct NativeCharacterMetadata *entry = malloc(sizeof(*entry));
 	if (entry == NULL) { check->failed = true; return SDL_ENUM_FAILURE; }
-	if (NativeCharacterLibrary_ReadMetadata(package, entry) && strcmp(entry->identity, check->identity) == 0) { check->conflict = true; }
+	const bool readable = NativeCharacterLibrary_ReadMetadata(package, entry) != 0;
+	for (size_t i = 0; readable && i < check->batch->count; i++)
+	{
+		struct NativeCharacterImportCandidate *candidate = &check->batch->items[i].candidate;
+		candidate->installed = candidate->installed || strcmp(entry->identity, candidate->metadata.identity) == 0;
+	}
 	free(entry);
-	return check->failed ? SDL_ENUM_FAILURE : SDL_ENUM_CONTINUE;
+	return SDL_ENUM_CONTINUE;
+}
+
+/* Marks which candidates are in the library now; false if it cannot be read. */
+static bool CharacterImport_MarkInstalled(struct NativeCharacterImport *batch, const char *library)
+{
+	struct CharacterImportInstalled check = {.batch = batch};
+	for (size_t i = 0; i < batch->count; i++) { batch->items[i].candidate.installed = false; }
+	return SDL_EnumerateDirectory(library, CharacterImport_MarkPackage, &check) && !check.failed;
+}
+
+void NativeCharacterImport_ExcludeInstalled(struct NativeCharacterImport *batch, const char *assets)
+{
+	char library[NATIVE_CHARACTER_PATH_BYTES];
+	if (batch == NULL || !CharacterImport_Path(library, assets, "characters")) { return; }
+	/* A library that cannot be read is reported when installing. */
+	CharacterImport_MarkInstalled(batch, library);
+	for (size_t i = 0; i < batch->count; i++)
+	{
+		struct NativeCharacterImportCandidate *candidate = &batch->items[i].candidate;
+		candidate->included = candidate->included && !candidate->installed;
+	}
 }
 
 enum ExpandedLngString NativeCharacterImport_Preflight(struct NativeCharacterImport *batch, const char *assets)
@@ -276,6 +302,7 @@ enum ExpandedLngString NativeCharacterImport_Preflight(struct NativeCharacterImp
 	if (batch == NULL) { return LNG_RESULT_OK; }
 	char library[NATIVE_CHARACTER_PATH_BYTES];
 	if (!CharacterImport_Path(library, assets, "characters") || !SDL_CreateDirectory(library)) { return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED; }
+	if (!CharacterImport_MarkInstalled(batch, library)) { return LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT; }
 	for (size_t i = 0; i < batch->count; i++)
 	{
 		struct CharacterImportItem *item = &batch->items[i];
@@ -283,16 +310,11 @@ enum ExpandedLngString NativeCharacterImport_Preflight(struct NativeCharacterImp
 		const char *name = strrchr(item->candidate.metadata.directory, '/');
 		SDL_PathInfo info;
 		if (name == NULL || !CharacterImport_Path(item->target, library, name + 1)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-		if (SDL_GetPathInfo(item->target, &info)) { return LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT; }
+		if (item->candidate.installed || SDL_GetPathInfo(item->target, &info)) { return LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT; }
 		for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
 		{
 			const char *model = NativeCharacterLibrary_ModelPath(&item->candidate.metadata, detail);
 			if (model != NULL && !CharacterImport_ValidModel(model)) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
-		}
-		struct CharacterImportConflict check = {.identity = item->candidate.metadata.identity};
-		if (!SDL_EnumerateDirectory(library, CharacterImport_CheckIdentity, &check) || check.failed || check.conflict)
-		{
-			return LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT;
 		}
 	}
 	return LNG_RESULT_OK;

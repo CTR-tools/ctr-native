@@ -146,6 +146,11 @@ static void CharacterImportTest_Discovery(const char *root)
 	CTR_TEST_CHECK(SDL_CopyFile(manifest, duplicateManifest) &&
 	               NativeCharacterImport_Preflight(batch, assets) == LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT,
 	               "identity collisions are rejected even when an installed package has a different directory name");
+	NativeCharacterImport_ExcludeInstalled(batch, assets);
+	CTR_TEST_CHECK(first->installed && !first->included && NativeCharacterImport_Get(batch, 1)->included &&
+	               NativeCharacterImport_Preflight(batch, assets) == LNG_RESULT_OK,
+	               "leaving out the installed characters lets the others be imported");
+	batch->items[0].candidate.included = true;
 	NativeExternalFile_RemoveTree(relocated);
 	SDL_SetAtomicInt(&cancel, 1);
 	CTR_TEST_CHECK(NativeCharacterImport_Publish(batch, &cancel) == LNG_EXPANDED_PATCH_CANCELLED &&
@@ -487,6 +492,8 @@ static void CharacterImportTest_Skins(const char *root)
 	               strcmp(CharacterImportTest_Name(batch, 1), "Polar Retro") == 0 &&
 	               strcmp(CharacterImportTest_Name(batch, 2), "Neo") == 0,
 	               "skins are named in disc order, a name shared by several racers gets the base in front");
+	CTR_TEST_CHECK(NativeCharacterImport_Appended(batch, 2, 3) == NativeCharacterImport_Get(batch, 2) &&
+	               NativeCharacterImport_Appended(batch, 0, 2) == NULL, "a skin is found by its position, unless the lists disagree");
 	struct NativeCharacterImportIcon icons[3] = {0};
 	icons[1].present = true;
 	memset(icons[1].pixels, 0x11, sizeof(icons[1].pixels));

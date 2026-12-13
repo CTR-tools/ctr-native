@@ -31,7 +31,8 @@ struct TrackImportReviewView
 	/* First visible row of the list, kept by the screen that owns the selection. */
 	int scrollOffset;
 	int included, includedCount;
-	int hasCharacterReview;
+	// Confirming leads to the characters or the adventure, even with no track included.
+	bool hasNextReview;
 	int installed;
 	int relicPage;
 	/* The track whose preview image page is open, or NULL. */

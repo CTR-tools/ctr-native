@@ -145,6 +145,24 @@ list with the [reason](#messages). Install the track to use it again, or delete 
 
 The entries are the files in the `custom-adventures/` folder next to `config.ini`.
 
+### From an Xdelta patch
+
+Some patches replace the tracks of the whole Adventure.
+[Import](CUSTOM_CONTENT.md#import-from-an-xdelta-patch) one and, after its tracks and
+characters, **Review Adventure** lets you include its Adventure and change its name and author.
+**Confirm import** adds it to your saved Adventures together with everything else. Open it from
+**Custom Content > Manage > Adventures** to see or edit where everything leads.
+
+- The warp pads of the four hubs and the five garages play the patch's tracks, and the gem cups
+  race the same warp pads as before. Everything else stays as in the original campaign, though
+  requirements that a track cannot meet are lowered.
+- The patch's bosses wait in the garages, with the weapons of the original ones. A boss whose
+  character you do not install is replaced by the racer of the game it is based on.
+- Every track the Adventure uses must be installed, in this import or an earlier one. Otherwise the
+  review names the first one that is missing, and the Adventure cannot be included.
+- To get the Adventure again, import the patch again. Tracks and characters already installed are
+  left out, so you can confirm with only the Adventure.
+
 ## Share
 
 **Save to File** writes a `.toml` file wherever you choose. Send it to someone else

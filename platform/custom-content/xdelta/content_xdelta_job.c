@@ -88,6 +88,7 @@ static enum ExpandedLngString XdeltaJob_Run(struct ContentImportJob *job, const 
 		ContentImportProgress_Stage(&job->progress, NATIVE_CONTENT_IMPORT_CHARACTERS);
 		error = XdeltaAttempts_Characters(&run);
 	}
+	if (error == LNG_RESULT_OK) { error = XdeltaAttempts_Adventure(&run); }
 	if (error == LNG_RESULT_OK && *count == 0 && job->characterCount == 0)
 	{
 		bool customLoader = job->trackError == LNG_RESULT_OK && XdeltaJob_AddsEntries(work);
@@ -119,6 +120,7 @@ static int SDLCALL XdeltaJob_Worker(void *userdata)
 		if (error == LNG_RESULT_OK && job->review && !SDL_GetAtomicInt(&job->cancel))
 		{
 			SDL_strlcpy(job->work, work, sizeof(job->work));
+			ContentImport_ExcludeInstalled(job);
 			job->reviewReady = 1;
 		}
 		else

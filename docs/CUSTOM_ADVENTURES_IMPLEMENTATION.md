@@ -16,6 +16,7 @@ Chaos rules are separate and belong to [Chaos](CHAOS_IMPLEMENTATION.md).
 | Boss names, challenge text and driver slot              | `game/adventure-rules/AdventureBosses.c`                                            |
 | Per-slot record, its encoding and the slot lifecycle    | `game/adventure-rules/AdventureSave.c`, `AdventureSlots.c`                          |
 | Starting from a player file or a library entry, export  | `game/adventure-rules/AdventureRulesFiles.c`                                        |
+| Rules from the Adventure of an imported patch            | `game/adventure-rules/AdventureImport.c`                                            |
 | TOML schema and file storage                            | `platform/adventure-rules/`                                                         |
 | The player's library of Adventures                      | `platform/adventure-rules/native_adventure_library.c`                               |
 | Screens                                                 | `game/230/MM_AdventureOptions.c`, `MM_AdventureRandomize.c`, `adventure-customize/` |
@@ -173,6 +174,21 @@ their own copy of the rules and never refer to the library.
 
 `MM_AdventureCustomize_Edit` edits any rules: the caller provides the function that keeps them and
 the menu to return to. Bosses are always chosen on character select, through `MM_Characters_Pick`.
+
+## Patch import
+
+The Xdelta job reads which track each event of a patch plays and who its bosses are, as described in
+[the custom content reference](CUSTOM_CONTENT.md#adventures). `AdventureImport_Build` turns that
+into rules: it starts from the original campaign, places the four hubs' races and bosses and the
+last boss, and makes each gem cup follow the portals it raced. Each garage takes the patch's racer
+and character but keeps its own weapons; a boss that could not be read stays the original one. Track
+identities are resolved in the installed library, so the final build runs after installation. It
+refuses an Adventure with a missing track, and reports one equal to the original campaign.
+
+`game/230/custom-content/MM_AdventureImportReview.c` is the last review of an import, after tracks
+and characters. It can only include the Adventure when every track is installed or included in the
+track review. `MM_ContentImport.c` installs the selected content, then adds the Adventure to the
+library; when the Adventure is all there is to import, it discards the staged content first.
 
 ## TOML format
 

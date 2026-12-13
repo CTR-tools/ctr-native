@@ -40,4 +40,17 @@ static inline void ContentMenu_DrawValue(const char *value, int y, u32 *ot)
 	FullScreenMenu_DrawValueText(safe, y, ot);
 }
 
+// A value the player can type over: `editing` is the text typed so far, or NULL.
+static inline void ContentMenu_DrawTextValue(const char *value, const char *editing, int y, u32 *ot)
+{
+	if (editing == NULL)
+	{
+		ContentMenu_DrawValue(value, y, ot);
+		return;
+	}
+	char safe[256];
+	ContentText_Copy(safe, sizeof(safe), editing);
+	FullScreenMenu_DrawEditableValue(safe, FULLSCREEN_MENU_CONTENT_W / 2, y, ot);
+}
+
 #endif

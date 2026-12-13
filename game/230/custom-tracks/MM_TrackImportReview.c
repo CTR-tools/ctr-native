@@ -266,9 +266,14 @@ int MM_TrackImport_GetReview(struct TrackImportReviewView *view)
 	    .musicIndex = custom ? choice + 1 : 0,
 	    .trackRomLodOverride = track->trackRomLodOverride, .trackRomLodEnabled = NativeTrackLibrary_TrackRomLod(track),
 	    .included = NativeContentImport_ReviewIncluded(track->identity), .includedCount = MM_TrackImport_IncludedCount(),
-	    .hasCharacterReview = NativeContentImport_CharacterCount() != 0,
+	    .hasNextReview = NativeContentImport_CharacterCount() != 0 || s_adventureReview.offered,
 	    .relicAvailable = NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC),
 	};
+	// Why it starts out excluded.
+	if (view->message == NULL && !view->included && NativeTrackRegistry_Find(NativeTrackLibrary_Current(), track->identity, NULL))
+	{
+		view->message = LANG_GetString(LNG_EXPANDED_IMPORT_DUPLICATE);
+	}
 	if (view->message == NULL && s_previewPending && s_previewNumber > 0) { view->message = TrackImportPreviews_Message(); }
 	if (s_trackPreviewPage.open) { view->previewTrack = track; }
 	view->minimapPage = s_trackMinimapPage.open;
@@ -415,7 +420,7 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	}
 	else if (confirm && s_trackReviewRow == TRACK_REVIEW_CONFIRM)
 	{
-		MM_ContentImport_ConfirmTracks(MM_TrackImport_IncludedCount());
+		MM_ContentImport_ConfirmReview();
 	}
 }
 

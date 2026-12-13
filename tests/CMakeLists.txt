@@ -204,6 +204,10 @@ ctr_add_test_suite(test_adventure_customize
     SOURCES adventure-rules/test_adventure_customize.c
 )
 
+ctr_add_test_suite(test_adventure_import
+    SOURCES adventure-rules/test_adventure_import.c
+)
+
 ctr_add_test_suite(test_adventure_library_menu
     SOURCES adventure-rules/test_adventure_library_menu.c
 )

@@ -58,10 +58,16 @@ int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view)
 	    .index = s_characterReviewIndex, .count = (int)NativeContentImport_CharacterCount(),
 	    .row = s_characterReviewRow, .editing = s_characterReviewEditing, .scrollOffset = s_characterReviewScroll.offset,
 	    .includedCount = (int)NativeContentImport_IncludedCharacterCount(), .tracksIncluded = MM_TrackImport_IncludedCount() != 0,
+	    .hasNextReview = s_adventureReview.offered,
 	    .modelsPage = s_characterReviewModelsOpen ? &s_characterReviewModels : NULL,
 	    .voicesPage = s_characterReviewVoicesOpen ? &s_characterReviewVoices : NULL,
 	    .colorPage = s_characterReviewColorOpen ? &s_characterReviewColor : NULL,
 	    .skinOpen = s_characterReviewSkinOpen, .skinRow = s_characterReviewSkinRow};
+	// Why it starts out excluded.
+	if (view->message == NULL && !candidate->included && candidate->installed)
+	{
+		view->message = LANG_GetString(LNG_EXPANDED_CONTENT_CHARACTER_DUPLICATE);
+	}
 	return 1;
 }
 
@@ -221,7 +227,7 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 	}
 	else if (confirm && row == CHARACTER_MENU_ACTION)
 	{
-		MM_ContentImport_ConfirmCharacters();
+		MM_ContentImport_ConfirmReview();
 	}
 }
 

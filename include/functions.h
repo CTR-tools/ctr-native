@@ -1000,6 +1000,9 @@ struct RectMenu *MM_AdventureCustomize_Edit(const struct AdventureRules *rules, 
 struct RectMenu *MM_AdventureLibrary_Load(struct RectMenu *returnMenu);
 struct RectMenu *MM_AdventureLibrary_Save(struct RectMenu *returnMenu);
 struct RectMenu *MM_AdventureLibrary_Manage(struct RectMenu *returnMenu);
+// Changes the name or the author to a text the player typed; false if it cannot be one.
+struct NativeAdventureDetails;
+bool MM_AdventureLibrary_SetText(struct NativeAdventureDetails *details, bool isName, const char *text);
 // Loads the new Adventure from a file outside the library, and says in `text` what came of it.
 void MM_AdventureLibrary_LoadFile(const char *path, char *text, size_t capacity);
 void MM_ChaosConfig_OnEnter(void);

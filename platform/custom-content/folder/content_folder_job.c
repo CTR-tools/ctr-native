@@ -38,6 +38,7 @@ static enum ExpandedLngString ContentImport_FinishFolder(struct ContentImportJob
 		job->work[0] = '\0';
 		return error;
 	}
+	ContentImport_ExcludeInstalled(job);
 	job->reviewReady = 1;
 	return LNG_RESULT_OK;
 }

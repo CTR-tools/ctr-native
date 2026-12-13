@@ -38,6 +38,7 @@ static const char *XdeltaOutcome_Name(enum XdeltaOutcome outcome)
 static size_t XdeltaRun_TrackCount(const struct XdeltaRun *run) { return (size_t)*run->trackCount; }
 static size_t XdeltaRun_TitleCount(const struct XdeltaRun *run) { return (size_t)run->origins->titled; }
 static size_t XdeltaRun_MusicCount(const struct XdeltaRun *run) { return (size_t)run->origins->scored; }
+static size_t XdeltaRun_AdventureCount(const struct XdeltaRun *run) { return run->job->adventureFound ? NATIVE_IMPORT_ADVENTURE_STOPS : 0; }
 static size_t XdeltaRun_CharacterNameCount(const struct XdeltaRun *run) { return run->characterNames; }
 static size_t XdeltaRun_CharacterIconCount(const struct XdeltaRun *run) { return run->characterIcons; }
 static size_t XdeltaRun_CharacterCount(const struct XdeltaRun *run) { return NativeCharacterImport_Count(run->job->characters); }
@@ -134,6 +135,19 @@ static enum ExpandedLngString XdeltaTrack_Music(struct XdeltaRun *run)
 	return TrackComplete_Music(run->origins, prepared, run->music, &run->job->cancel);
 }
 
+static enum ExpandedLngString XdeltaAdventure_Campaign(struct XdeltaRun *run)
+{
+	struct ContentImportJob *job = run->job;
+	job->adventureFound = XdeltaAdventure_Find(run->music, run->work, &job->cancel, &job->adventure);
+	XdeltaAdventure_FindBosses(run->music, job->characters, &job->adventure);
+	SDL_utf8strlcpy(job->adventure.name, job->name, sizeof(job->adventure.name));
+	for (char *p = job->adventure.name; *p; p++)
+	{
+		if (*p == '_') { *p = ' '; }
+	}
+	return SDL_GetAtomicInt(&job->cancel) ? LNG_EXPANDED_PATCH_CANCELLED : LNG_RESULT_OK;
+}
+
 /* Tracks: the generic scan, then the loader-specific ones, each preparing validated pairs
  * before publication, so a failure leaves the library untouched. Then the steps that give
  * every prepared track its title and music, whichever attempt found it. */
@@ -225,6 +239,13 @@ static enum ExpandedLngString XdeltaAttempts_Characters(struct XdeltaRun *run)
 	enum ExpandedLngString error = XdeltaAttempts_Run(run, "character", attempts, SDL_arraysize(attempts));
 	job->characterCount = NativeCharacterImport_Count(job->characters);
 	return error;
+}
+
+/* The adventure that plays the tracks and characters found before it. */
+static enum ExpandedLngString XdeltaAttempts_Adventure(struct XdeltaRun *run)
+{
+	static const struct XdeltaAttempt attempt = {"campaign", LNG_EXPANDED_CONTENT_LOG_ADVENTURE, XdeltaAdventure_Campaign, false, XdeltaRun_AdventureCount};
+	return XdeltaAttempts_Run(run, "adventure", &attempt, 1);
 }
 
 #endif

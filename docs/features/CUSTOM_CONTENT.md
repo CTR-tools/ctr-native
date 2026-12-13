@@ -42,18 +42,23 @@ What each search finds is described in
 [importing tracks](CUSTOM_TRACKS.md#from-an-xdelta-patch) and
 [importing characters](CUSTOM_CHARACTERS.md#from-an-xdelta-patch).
 
+A patch that replaces the Adventure's tracks can also give a
+[custom Adventure](CUSTOM_ADVENTURES.md#from-an-xdelta-patch).
+
 ### Review and confirm
 
 Nothing is installed until you confirm. The track review comes first when tracks
-were found, then **Review Characters** when characters were found. 
+were found, then **Review Characters** when characters were found, then
+**Review Adventure** when the patch has an Adventure of its own.
 In each review you include or exclude every candidate
 and edit it before installing; the confirm row shows how many candidates are
-selected out of those found.
+selected out of those found. Tracks and characters you
+already have installed start out excluded.
 
-- **Next**, on the track review when characters follow, keeps the track choices and
-  opens the character review without installing anything.
-- **Confirm import**, on the final review, installs everything selected in both
-  reviews. At least one track or character must be included.
+- **Next**, when another review follows, keeps your choices and opens it without
+  installing anything.
+- **Confirm import**, on the final review, installs everything selected in all
+  reviews. At least one track, character or Adventure must be included.
 - **Cancel import**, or going back, discards the whole pending import.
 
 Existing content and identities are never overwritten. If installing fails, the

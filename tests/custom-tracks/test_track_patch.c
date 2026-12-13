@@ -222,6 +222,8 @@ static void PatchTest_Review(const char *root, const char *source)
 	NativeTrackRegistry_Destroy(installed);
 	CTR_TEST_CHECK(NativeContentImport_PrepareFolder(assets, source) == LNG_RESULT_OK,
 	               "another folder import can be reviewed after installation");
+	CTR_TEST_CHECK(!NativeContentImport_ReviewIncluded(identity), "a track already installed starts out excluded");
+	CTR_TEST_CHECK(NativeContentImport_ReviewSetIncluded(identity, 1) && NativeContentImport_ReviewIncluded(identity), "but can still be included");
 	const char *reviewDirectory = NativeContentImport_ReviewDirectory();
 	registry = NativeTrackLibrary_Scan(reviewDirectory, NULL);
 	track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE);
@@ -422,6 +424,176 @@ static void PatchTest_WriteBig(const char *path, const unsigned char *const *ent
 	}
 	CtrTest_WriteFile(path, big, PATCH_DISC_DATA_BYTES * (1 + (size_t)count));
 	SDL_free(big);
+}
+
+enum { PATCH_TEST_ROUTE_CODE = 0x100, PATCH_TEST_ROUTE_ORDER = 0x40, PATCH_TEST_ROUTE_LENGTHS = 0x60,
+       PATCH_TEST_ROUTE_NAMES = 0x80, PATCH_TEST_ROUTE_STRING = 0xf0, PATCH_TEST_ROUTE_BYTES = 0x200 };
+
+/* An ADVC.BIN with the title lookup and the routine that builds the route. */
+static void PatchTest_RouteBytes(unsigned char advc[PATCH_TEST_ROUTE_BYTES])
+{
+	memset(advc, 0, PATCH_TEST_ROUTE_BYTES);
+	static const uint32_t lookup[] = {0x3c04807f, 0, 0, 0x3c02807f, 0x24421000 + PATCH_TEST_ROUTE_ORDER, 0x01021021, 0x90420000,
+	                                  0x24841000 + PATCH_TEST_ROUTE_NAMES, 0x00021080};
+	for (size_t i = 0; i < SDL_arraysize(lookup); i++) { CtrTest_PutLE32(advc + i * 4, lookup[i]); }
+	for (int i = 0; i < ADVC_SELECTIONS; i++)
+	{
+		advc[PATCH_TEST_ROUTE_ORDER + i] = (unsigned char)i;
+		CtrTest_PutLE32(advc + PATCH_TEST_ROUTE_NAMES + i * 4, s_patchAdvcBase + PATCH_TEST_ROUTE_STRING);
+	}
+	advc[PATCH_TEST_ROUTE_STRING] = 'A';
+	for (size_t i = 0; i < SDL_arraysize(s_advcRouteCode); i++) { CtrTest_PutLE32(advc + PATCH_TEST_ROUTE_CODE + i * 4, s_advcRouteCode[i]); }
+	CtrTest_PutLE32(advc + PATCH_TEST_ROUTE_CODE + ADVC_ROUTE_LENGTHS_UPPER * 4, 0x3c0d807f);
+	CtrTest_PutLE32(advc + PATCH_TEST_ROUTE_CODE + ADVC_ROUTE_LENGTHS_LOWER * 4, 0x25ad1000 + PATCH_TEST_ROUTE_LENGTHS);
+	CtrTest_PutLE32(advc + PATCH_TEST_ROUTE_CODE + ADVC_ROUTE_ORDER_UPPER * 4, 0x3c0b807f);
+	CtrTest_PutLE32(advc + PATCH_TEST_ROUTE_CODE + ADVC_ROUTE_ORDER_LOWER * 4, 0x256b1000 + PATCH_TEST_ROUTE_ORDER);
+	static const unsigned char lengths[ADVC_ROUTE_HUBS] = {5, 5, 5, 5, 1};
+	memcpy(advc + PATCH_TEST_ROUTE_LENGTHS, lengths, sizeof(lengths));
+}
+
+/* Loads the racer of a boss the way the menus with and without skins do. */
+static void PatchTest_AdventureBosses(void)
+{
+	CTR_TEST_SECTION("who races as an adventure's bosses");
+	enum { CODE = 0x40, RACERS = 0x100, SKINS = 0x110, BYTES = 0x200 };
+	static const unsigned char racers[ADVC_ROUTE_HUBS] = {8, 5, 9, 11, 15}, worn[ADVC_ROUTE_HUBS] = {1, 0, 0, 0, 0};
+	static const uint32_t skinless[] = {0x3c03807f, 0x24631000 + RACERS, 0x00431021, 0x9046ffeb, 0xa60664e6};
+	static const uint32_t skinned[] = {0x2652ffeb, 0x3c02807f, 0x24421000 + RACERS, 0x02421021, 0x90440000,
+	                                   0x3c02807f, 0x24421000 + SKINS, 0x02429021, 0x92450000, 0xa60464e6};
+	unsigned char advc[BYTES] = {0};
+	struct PatchMusic music = {.loaderTitles = {advc, sizeof(advc)}};
+	const unsigned char *tables[ADVC_BOSS_TABLES];
+	memcpy(advc + RACERS, racers, sizeof(racers));
+	memcpy(advc + SKINS, worn, sizeof(worn));
+	struct NativeCharacterImport *batch = NativeCharacterImport_Create(TestRetailSource);
+	if (batch == NULL) { CtrTest_Bail("cannot allocate the boss fixture"); }
+	batch->count = 3;
+	for (int i = 0; i < 3; i++)
+	{
+		struct CharacterImportItem *item = &batch->items[i];
+		item->appended = i != 0;
+		item->entry = i;
+		item->candidate.sourceID = item->appended ? NATIVE_CHARACTER_IMPORT_NO_SOURCE : racers[2];
+		SDL_snprintf(item->candidate.metadata.identity, sizeof(item->candidate.metadata.identity), "test:%d", i);
+	}
+	struct NativeImportAdventure adventure;
+	XdeltaAdventure_FindBosses(&music, batch, &adventure);
+	CTR_TEST_CHECK(adventure.bosses[0].character == -1 && adventure.bosses[0].identity[0] == '\0', "bosses no routine picks are unknown");
+	for (size_t i = 0; i < SDL_arraysize(skinless); i++) { CtrTest_PutLE32(advc + CODE + i * 4, skinless[i]); }
+	XdeltaAdventure_FindBosses(&music, batch, &adventure);
+	CTR_TEST_CHECK(adventure.bosses[0].character == racers[0] && adventure.bosses[0].identity[0] == '\0', "a boss is a retail racer");
+	CTR_TEST_CHECK(adventure.bosses[2].character == racers[2] && strcmp(adventure.bosses[2].identity, "test:0") == 0, "or the character that replaces one");
+	for (size_t i = 0; i < SDL_arraysize(skinned); i++) { CtrTest_PutLE32(advc + CODE + i * 4, skinned[i]); }
+	CTR_TEST_CHECK(PatchAdvc_BossTables(&music.loaderTitles, tables) == 2 && memcmp(tables[0], racers, sizeof(racers)) == 0 &&
+	               memcmp(tables[1], worn, sizeof(worn)) == 0, "a menu with skins has a table for them");
+	const struct AdvcSkins skins = {.racer = {8, 8}, .skin = {0, 3}, .count = 2};
+	CTR_TEST_CHECK(XdeltaAdventure_SkinCharacter(batch, &skins, 8, 1) == NativeCharacterImport_Get(batch, 2) &&
+	               XdeltaAdventure_SkinCharacter(batch, &skins, 8, 2) == NULL, "which counts the skins a racer has");
+	advc[RACERS] = ADVC_SKIN_RACERS;
+	CTR_TEST_CHECK(PatchAdvc_BossTables(&music.loaderTitles, tables) == 0, "a table of anything but racers is refused");
+	NativeCharacterImport_Destroy(batch);
+}
+
+static void PatchTest_AdventureRoute(void)
+{
+	CTR_TEST_SECTION("the order an adventure plays its selections");
+	unsigned char advc[PATCH_TEST_ROUTE_BYTES];
+	PatchTest_RouteBytes(advc);
+	struct PatchMusicBytes bytes = {advc, sizeof(advc)};
+	static const int expected[NATIVE_IMPORT_ADVENTURE_STOPS] = {0, 1, 2, 3, 21, 4, 5, 6, 7, 22, 8, 9, 10, 11, 23, 12, 13, 14, 15, 24, 25};
+	int route[NATIVE_IMPORT_ADVENTURE_STOPS];
+	CTR_TEST_CHECK(PatchAdvc_Route(&bytes, route) && memcmp(route, expected, sizeof(expected)) == 0, "each hub's races come before its boss");
+	advc[PATCH_TEST_ROUTE_LENGTHS + 1] = 4;
+	CTR_TEST_CHECK(!PatchAdvc_Route(&bytes, route), "hubs unlike the retail ones are not an adventure the game can play");
+	PatchTest_RouteBytes(advc);
+	advc[PATCH_TEST_ROUTE_CODE + ADVC_ROUTE_ORDER_LOWER * 4] ^= 4;
+	CTR_TEST_CHECK(!PatchAdvc_Route(&bytes, route), "a route for another table is not the menu's");
+	PatchTest_RouteBytes(advc);
+	advc[PATCH_TEST_ROUTE_CODE + 20 * 4] ^= 1;
+	CTR_TEST_CHECK(!PatchAdvc_Route(&bytes, route), "nor is one built by another routine");
+}
+
+/* A loader that gives each selection the files of the circuit slot `slots` names. */
+static void PatchTest_LoaderBytes(unsigned char *exe, const unsigned char slots[ADVC_SELECTIONS])
+{
+	const size_t init = 0x23e40, arrays = 0x24000;
+	memcpy(exe, "PS-X EXE", 8);
+	CtrTest_PutLE32(exe + 24, UINT32_C(0x80010000));
+	CtrTest_PutLE32(exe + 28, PATCH_MUSIC_SONG_TABLE + 32 - PATCH_MUSIC_EXE_HEADER);
+	CtrTest_PutLE32(exe + init, UINT32_C(0x24a53800));
+	CtrTest_PutLE32(exe + init + 16, UINT32_C(0x3c058003));
+	CtrTest_PutLE32(exe + init + 20, UINT32_C(0x2406001c));
+	CtrTest_PutLE32(exe + init + 24, UINT32_C(0x24a53820));
+	CtrTest_PutLE32(exe + init + 28, UINT32_C(0x0c01df2e));
+	CtrTest_PutLE32(exe + init + 32, UINT32_C(0x27a40018));
+	CtrTest_PutLE32(exe + PATCH_MUSIC_LOADER_START + 8, UINT32_C(0x9046001c));
+	CtrTest_PutLE32(exe + PATCH_MUSIC_LOADER_START + 16, UINT32_C(0x0c00cb4c));
+	for (int i = 0; i < ADVC_SELECTIONS; i++)
+	{
+		exe[arrays + i] = (unsigned char)(slots[i] * PATCH_FILES_PER_GROUP);
+		exe[arrays + 32 + i] = (unsigned char)(slots[i] * PATCH_FILES_PER_GROUP + 1);
+	}
+}
+
+/* Two selections load custom tracks that share a VRM; a boss repeats the second; the rest stay retail. */
+static void PatchTest_Adventure(const char *root)
+{
+	PatchTest_AdventureRoute();
+	PatchTest_AdventureBosses();
+	CTR_TEST_SECTION("the tracks an adventure plays");
+	enum { ENTRIES = PATCH_TRACK_COUNT * PATCH_FILES_PER_GROUP, RETAIL_SLOT = 3 };
+	char work[PATCH_PATH_BYTES], prepared[PATCH_PATH_BYTES], path[PATCH_PATH_BYTES];
+	ContentImport_Path(work, root, "adventure-work");
+	ContentImport_Path(prepared, work, "prepared");
+	SDL_CreateDirectory(prepared);
+	unsigned char vrm[PATCH_TEST_VRM_BYTES], retailLev[PATCH_TEST_LEV_BYTES], customLev[2][PATCH_TEST_LEV_BYTES];
+	PatchTest_VrmBytes(vrm, 11);
+	PatchTest_LevBytes(retailLev, 20, false);
+	const unsigned char *entries[ENTRIES];
+	size_t sizes[ENTRIES];
+	for (int i = 0; i < ENTRIES; i++)
+	{
+		entries[i] = i % 2 == 0 ? vrm : retailLev;
+		sizes[i] = i % 2 == 0 ? sizeof(vrm) : sizeof(retailLev);
+	}
+	ContentImport_Path(path, work, "original.big");
+	PatchTest_WriteBig(path, entries, sizes, ENTRIES);
+	static const char *const names[] = {"first", "second"};
+	for (int i = 0; i < 2; i++)
+	{
+		char track[PATCH_PATH_BYTES];
+		PatchTest_LevBytes(customLev[i], (unsigned char)(21 + i), false);
+		entries[i * PATCH_FILES_PER_GROUP + 1] = customLev[i];
+		ContentImport_Path(track, prepared, names[i]);
+		SDL_CreateDirectory(track);
+		ContentImport_Path(path, track, "track.lev");
+		CtrTest_WriteFile(path, customLev[i], sizeof(customLev[i]));
+		ContentImport_Path(path, track, "track.vrm");
+		CtrTest_WriteFile(path, vrm, sizeof(vrm));
+	}
+	ContentImport_Path(path, work, "patched.big");
+	PatchTest_WriteBig(path, entries, sizes, ENTRIES);
+
+	unsigned char slots[ADVC_SELECTIONS], advc[PATCH_TEST_ROUTE_BYTES];
+	for (int i = 0; i < ADVC_SELECTIONS; i++) { slots[i] = (unsigned char)(i < PATCH_TRACK_COUNT ? i : RETAIL_SLOT); }
+	slots[ADVC_FIRST_BOSS_LEVEL] = 1;
+	unsigned char *exe = calloc(1, PATCH_MUSIC_SONG_TABLE + 32);
+	if (exe == NULL) { CtrTest_Bail("cannot allocate the loader fixture"); }
+	PatchTest_LoaderBytes(exe, slots);
+	PatchTest_RouteBytes(advc);
+	struct PatchMusic music = {.exe = {exe, PATCH_MUSIC_SONG_TABLE + 32}, .loaderTitles = {advc, sizeof(advc)}};
+	SDL_AtomicInt cancel = {0};
+	struct NativeImportAdventure adventure = {0};
+	const struct NativeImportAdventureTrack *stops = adventure.stops;
+	CTR_TEST_CHECK(XdeltaAdventure_Find(&music, work, &cancel, &adventure), "an adventure whose tracks are all known is found");
+	CTR_TEST_CHECK(stops[0].retailLevel < 0 && strcmp(stops[0].identity, "local:first") == 0 && strcmp(stops[1].identity, "local:second") == 0,
+	               "tracks that share a VRM are told apart");
+	CTR_TEST_CHECK(stops[4].retailLevel < 0 && strcmp(stops[4].identity, "local:second") == 0, "a boss can repeat a track");
+	CTR_TEST_CHECK(stops[2].retailLevel == 2 && stops[NATIVE_IMPORT_ADVENTURE_STOPS - 1].retailLevel == RETAIL_SLOT, "an untouched circuit stays the retail one");
+	ContentImport_Path(path, prepared, "second");
+	NativeExternalFile_RemoveTree(path);
+	CTR_TEST_CHECK(!XdeltaAdventure_Find(&music, work, &cancel, &adventure), "a track that was not imported leaves no adventure to offer");
+	free(exe);
 }
 
 static void PatchTest_Appended(const char *root)
@@ -1345,6 +1517,16 @@ int main(int argc, char **argv)
 			printf("track=%s title=%s music=%s\n", track->identity, track->title, track->scaPath != NULL ? "custom" : track->music != NULL ? track->music : "fallback");
 		}
 		NativeTrackRegistry_Destroy(tracks);
+		printf("adventure=%s\n", job.adventureFound ? job.adventure.name : "-");
+		for (int stop = 0; job.adventureFound && stop < NATIVE_IMPORT_ADVENTURE_STOPS; stop++)
+		{
+			const struct NativeImportAdventureTrack *track = &job.adventure.stops[stop];
+			printf("stop %d retail=%d track=%s title=%s\n", stop, track->retailLevel, track->identity, track->title);
+		}
+		for (int i = 0; job.adventureFound && i < NATIVE_IMPORT_ADVENTURE_BOSSES; i++)
+		{
+			printf("boss %d retail=%d character=%s\n", i, job.adventure.bosses[i].character, job.adventure.bosses[i].identity);
+		}
 		CTR_TEST_CHECK(error == LNG_RESULT_OK && (count > 0 || job.characterCount > 0),
 		               "a supplied patch imports recognized content into a disposable library");
 		if (job.characterCount != 0)
@@ -1433,6 +1615,7 @@ int main(int argc, char **argv)
 		PatchTest_RetailNames(root);
 		PatchTest_Collect(root);
 		PatchTest_Appended(root);
+		PatchTest_Adventure(root);
 		PatchTest_MemoryPack(root);
 		PatchTest_MixedCharacters(root);
 		PatchTest_Author(root);

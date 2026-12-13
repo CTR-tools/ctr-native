@@ -206,16 +206,24 @@ static void AdventureLibrary_Delete(void)
 
 // ================= input =================
 
-static void AdventureLibrary_AcceptText(const char *text)
+bool MM_AdventureLibrary_SetText(struct NativeAdventureDetails *details, bool isName, const char *text)
 {
-	struct NativeAdventureDetails details = s_library.details;
-	const bool isName = s_library.detailsRow == ADV_LIBRARY_ROW_NAME;
 	if (!NativeIni_ValidText(text, NATIVE_ADVENTURE_TEXT_SIZE, !isName))
 	{
 		OtherFX_Play(2, 1);
+		return false;
+	}
+	snprintf(isName ? details->name : details->author, NATIVE_ADVENTURE_TEXT_SIZE, "%s", text);
+	return true;
+}
+
+static void AdventureLibrary_AcceptText(const char *text)
+{
+	struct NativeAdventureDetails details = s_library.details;
+	if (!MM_AdventureLibrary_SetText(&details, s_library.detailsRow == ADV_LIBRARY_ROW_NAME, text))
+	{
 		return;
 	}
-	snprintf(isName ? details.name : details.author, NATIVE_ADVENTURE_TEXT_SIZE, "%s", text);
 	if (s_library.purpose == ADV_LIBRARY_SAVE)
 	{
 		s_library.details = details;
@@ -410,14 +418,8 @@ static void AdventureLibrary_DrawDetailsRow(const void *context, int row, int y,
 	{
 		return;
 	}
-	if (selected && s_library.editing)
-	{
-		char text[NATIVE_ADVENTURE_TEXT_SIZE];
-		ContentText_Copy(text, sizeof(text), NativeTextEdit_Value());
-		FullScreenMenu_DrawEditableValue(text, FULLSCREEN_MENU_CONTENT_W / 2, y, ot);
-		return;
-	}
-	ContentMenu_DrawValue(row == ADV_LIBRARY_ROW_NAME ? s_library.details.name : s_library.details.author, y, ot);
+	const char *editing = selected && s_library.editing ? NativeTextEdit_Value() : NULL;
+	ContentMenu_DrawTextValue(row == ADV_LIBRARY_ROW_NAME ? s_library.details.name : s_library.details.author, editing, y, ot);
 }
 
 static void AdventureLibrary_DrawPrompt(uint32_t *ot)

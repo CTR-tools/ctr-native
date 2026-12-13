@@ -49,10 +49,10 @@ commit and poll API shared by both imports; `xdelta/content_xdelta_job.c` and
 `folder/content_folder_job.c` start each kind of job.
 
 `platform/custom-content/xdelta/xdelta_attempts.c` is the one place that orders the
-attempts. Track attempts: named levels, loader tables, appended entries. Character
+attempts. Track attempts: named levels, loader tables, appended entries, then titles and music. Character
 attempts: retail slots, short voices, appended entries, then names, portraits, portraits
-and voice lines and textures. Each is logged as found (it produced something), not applicable (it
-recognized nothing) or failed (the run stops with its error). The searches count
+and voice lines and textures. The Adventure that plays both comes last. Each is logged
+as found (it produced something), not applicable (it recognized nothing) or failed (the run stops with its error). The searches count
 the candidates they add; the steps that complete them count the candidates that gained
 short voices, portraits or voice lines, or textures. Folder imports live
 in the `folder/` directories beside the `xdelta/` ones and share only the review and
@@ -71,6 +71,25 @@ other. A failed track search discards its partial tracks and the character searc
 still runs; the character review reports it. Track and character candidates are
 prepared in separate staging directories.
 
+### Adventures
+
+The last attempt, `platform/custom-content/xdelta/xdelta_adventure.c`, looks for the
+Adventure of a patch whose `ADVC.BIN` has the known track menu. It recognizes the routine that
+fills the menu's order table by its instructions, ignoring the addresses they load, and reads the
+hub lengths from the table the routine uses. No patch code is run. Only the shape of the original
+campaign is accepted: four hubs of four races and a boss, then one last boss.
+
+Each selection gives a BIGFILE pair through the loader tables. The pair is compared with the files
+of the prepared tracks, because titles and VRMs can be shared; an unchanged circuit is the retail
+level. If any selection stays unresolved there is no Adventure, and the tracks import as usual.
+
+The bosses come from the byte tables read just before the second driver's character is stored: one
+of retail racers and, in patches that add skins, one that picks a skin of that racer. A skin is the
+appended character at its place in the skin list; without one, a boss is the character that replaced
+the racer, or else the retail racer. Bosses that cannot be read are left unknown.
+
+The result holds identities, not files, and outlives the review until the next import.
+
 ## Folder import
 
 `Import > Folder` asks whether the folder holds a track or a character. A track
@@ -87,18 +106,20 @@ and publication are those of the Xdelta import.
 ## Review and publication
 
 `game/230/custom-content/MM_ContentImport.c` is the review controller. The track
-review (`game/230/custom-tracks/MM_TrackImportReview.c`) and the character review
-(`game/230/custom-characters/MM_CharacterImportReview.c`) each own their state,
+review (`game/230/custom-tracks/MM_TrackImportReview.c`), the character review
+(`game/230/custom-characters/MM_CharacterImportReview.c`) and the Adventure review
+(`game/230/custom-content/MM_AdventureImportReview.c`) each own their state,
 opening and cleanup; the controller owns the transitions between them, the final
-confirmation and cancellation. Tracks are reviewed first, then characters, and an
-empty set is skipped. Confirming tracks with characters pending only advances.
-Inclusion is independent per candidate; the final confirmation requires at least
-one included candidate overall and publishes both libraries. Cancelling discards
+confirmation and cancellation. Tracks are reviewed first, then characters, then the
+Adventure, and an empty step is skipped. Confirming with another review pending only
+advances. Inclusion is independent per candidate; the final confirmation requires at
+least one included candidate overall and publishes every library. Cancelling discards
 the whole job.
 
 Publication checks destination and identity conflicts, then publishes the selected
 packages. A track publication failure also returns the characters to staging, and
-cleanup failures are reported. The libraries are refreshed after a successful
+cleanup failures are reported. Tracks and characters whose identity is already
+installed start out excluded. The libraries are refreshed after a successful
 commit; activation is left to each library's normal preparation.
 
 `platform/custom-content/xdelta/patch_disc.c` reads raw disc sectors for both detectors, and

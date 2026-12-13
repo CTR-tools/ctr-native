@@ -8,6 +8,7 @@
 #include <custom-tracks/track_import_view.h>
 #include <custom-content/content_import_view.h>
 #include <custom-characters/character_resources.h>
+#include <game/adventure-rules/AdventureImport.h>
 #include <text/text_format.h>
 #include <stdio.h>
 
@@ -16,11 +17,13 @@
 #include "../menu-helpers/MM_CharacterModels.c"
 #include "../menu-helpers/MM_CharacterVoices.c"
 
-enum ContentImportState { CONTENT_IMPORT_CLOSED, CONTENT_IMPORT_CHOOSING, CONTENT_IMPORT_PATCHING, CONTENT_IMPORT_LOG, CONTENT_IMPORT_PREVIEWS, CONTENT_IMPORT_REVIEW, CONTENT_IMPORT_CHARACTER_REVIEW, CONTENT_IMPORT_INSTALLING, CONTENT_IMPORT_DISCARDING, CONTENT_IMPORT_DISCARD_FAILED, CONTENT_IMPORT_RESULT };
+enum ContentImportState { CONTENT_IMPORT_CLOSED, CONTENT_IMPORT_CHOOSING, CONTENT_IMPORT_PATCHING, CONTENT_IMPORT_LOG, CONTENT_IMPORT_PREVIEWS, CONTENT_IMPORT_REVIEW, CONTENT_IMPORT_CHARACTER_REVIEW, CONTENT_IMPORT_ADVENTURE_REVIEW, CONTENT_IMPORT_INSTALLING, CONTENT_IMPORT_DISCARDING, CONTENT_IMPORT_DISCARD_FAILED, CONTENT_IMPORT_RESULT };
 static enum ContentImportState s_contentImportState;
-/* The review to return to while installation waits for the previews. */
+/* The review that was confirmed, to return to while installation waits for the previews or if it fails. */
 static enum ContentImportState s_contentImportWaiting;
 static enum ExpandedLngString s_contentImportMessage;
+/* Whether the reviewed adventure joins the library when the running job ends. */
+static bool s_contentImportAddsAdventure;
 /* The import's log lines: followed while it runs, then scrolled until the user continues. */
 enum { CONTENT_IMPORT_LOG_TEXT_BYTES = 96 };
 static struct FullScreenMenu_Scroll s_contentImportLogScroll;
@@ -31,10 +34,11 @@ static enum ContentImportFolder s_contentImportFolder;
 static void MM_ContentImport_ReviewClose(void);
 static const char *MM_ContentImport_ResolveMessage(enum ExpandedLngString message);
 static void MM_ContentImport_Discard(void);
-static void MM_ContentImport_ConfirmTracks(int included);
-static void MM_ContentImport_ConfirmCharacters(void);
+static void MM_ContentImport_ConfirmReview(void);
+static bool ContentImport_HasSelection(void);
 static int MM_TrackImport_IncludedCount(void);
 
+#include "MM_AdventureImportReview.c"
 #include "../custom-characters/MM_CharacterImportReview.c"
 #include "../custom-tracks/MM_TrackImportReview.c"
 
@@ -48,7 +52,8 @@ static void MM_ContentImport_ReviewClose(void)
 void MM_ContentImport_Reset(void)
 {
 	if (s_contentImportState == CONTENT_IMPORT_PREVIEWS || s_contentImportState == CONTENT_IMPORT_REVIEW ||
-	    s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW || s_contentImportState == CONTENT_IMPORT_LOG)
+	    s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW || s_contentImportState == CONTENT_IMPORT_ADVENTURE_REVIEW ||
+	    s_contentImportState == CONTENT_IMPORT_LOG)
 	{
 		MM_ContentImport_ReviewClose();
 		NativeContentImport_ReviewDiscard();
@@ -91,6 +96,7 @@ static void MM_ContentImport_OpenCharacterReview(void)
 
 static void MM_ContentImport_ReviewOpen(void)
 {
+	AdventureImportReview_Prepare();
 	CharacterImportReview_Prepare();
 	if (NativeContentImport_ReviewTrackCount() == 0 && NativeContentImport_CharacterCount() != 0)
 	{
@@ -113,6 +119,7 @@ static void MM_ContentImport_Discard(void)
 {
 	// A running capture holds files open in the folder about to be removed.
 	TrackImportPreviews_Interrupt();
+	s_contentImportAddsAdventure = false;
 	if (NativeContentImport_ReviewDiscardStart())
 	{
 		MM_ContentImport_ReviewClose();
@@ -124,9 +131,10 @@ static void MM_ContentImport_Discard(void)
 // The reviewed folder cannot move while a capture is using it.
 static void MM_ContentImport_Commit(void)
 {
+	s_contentImportWaiting = s_contentImportState;
+	s_contentImportAddsAdventure = AdventureImportReview_Included();
 	if (s_previewPending)
 	{
-		s_contentImportWaiting = s_contentImportState;
 		s_contentImportState = CONTENT_IMPORT_PREVIEWS;
 	}
 	else if (NativeContentImport_ReviewCommitStart())
@@ -137,20 +145,46 @@ static void MM_ContentImport_Commit(void)
 	else { s_contentImportMessage = LNG_EXPANDED_TRACKS_START_FAILED; }
 }
 
-static void MM_ContentImport_ConfirmTracks(int included)
+static bool ContentImport_HasSelection(void)
 {
-	if (NativeContentImport_CharacterCount() != 0)
+	return NativeContentImport_IncludedCharacterCount() != 0 || MM_TrackImport_IncludedCount() != 0 || AdventureImportReview_Included();
+}
+
+// Ends a job that the reviewed adventure was waiting for, with `done` as its result.
+static void ContentImport_AddAdventure(enum ExpandedLngString done)
+{
+	if (!s_contentImportAddsAdventure) { return; }
+	const enum ExpandedLngString error = AdventureImportReview_Save();
+	s_contentImportAddsAdventure = false;
+	s_contentImportMessage = error != LNG_RESULT_OK ? error : done;
+}
+
+// Every review leads to the next one: tracks, characters, adventure. The last installs them all.
+static void MM_ContentImport_ConfirmReview(void)
+{
+	const bool hasCharacters = NativeContentImport_CharacterCount() != 0;
+	if (s_contentImportState == CONTENT_IMPORT_REVIEW && hasCharacters)
 	{
 		MusicPreview_Restore();
 		MM_ContentImport_OpenCharacterReview();
 	}
-	else if (included == 0) { s_contentImportMessage = LNG_EXPANDED_TRACKS_SELECT_ONE; OtherFX_Play(2, 1); }
-	else { MM_ContentImport_Commit(); }
-}
-
-static void MM_ContentImport_ConfirmCharacters(void)
-{
-	if (NativeContentImport_IncludedCharacterCount() == 0 && MM_TrackImport_IncludedCount() == 0) { s_contentImportMessage = LNG_EXPANDED_CONTENT_SELECT_ONE; OtherFX_Play(2, 1); }
+	else if (s_contentImportState != CONTENT_IMPORT_ADVENTURE_REVIEW && s_adventureReview.offered)
+	{
+		MusicPreview_Restore();
+		s_contentImportMessage = LNG_RESULT_OK;
+		s_contentImportState = CONTENT_IMPORT_ADVENTURE_REVIEW;
+	}
+	else if (!ContentImport_HasSelection())
+	{
+		s_contentImportMessage = hasCharacters || s_adventureReview.offered ? LNG_EXPANDED_CONTENT_SELECT_ONE : LNG_EXPANDED_TRACKS_SELECT_ONE;
+		OtherFX_Play(2, 1);
+	}
+	else if (NativeContentImport_IncludedCharacterCount() == 0 && MM_TrackImport_IncludedCount() == 0)
+	{
+		// The adventure alone has nothing to install.
+		MM_ContentImport_Discard();
+		s_contentImportAddsAdventure = s_contentImportState == CONTENT_IMPORT_DISCARDING;
+	}
 	else { MM_ContentImport_Commit(); }
 }
 
@@ -323,6 +357,11 @@ int MM_ContentImport_Update(u32 buttons)
 		ContentImport_UpdateCharacter(buttons);
 		if (s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW) { TrackImportPreviews_Update(); }
 	}
+	else if (s_contentImportState == CONTENT_IMPORT_ADVENTURE_REVIEW)
+	{
+		AdventureImportReview_Update(buttons);
+		if (s_contentImportState == CONTENT_IMPORT_ADVENTURE_REVIEW) { TrackImportPreviews_Update(); }
+	}
 	else if (s_contentImportState == CONTENT_IMPORT_INSTALLING)
 	{
 		int result = NativeContentImport_Poll();
@@ -331,13 +370,17 @@ int MM_ContentImport_Update(u32 buttons)
 			s_contentImportMessage = NativeContentImport_Message();
 			if (result < 0 && NativeContentImport_ReviewDirectory() != NULL)
 			{
-				s_contentImportState = NativeContentImport_CharacterCount() != 0 ? CONTENT_IMPORT_CHARACTER_REVIEW : CONTENT_IMPORT_REVIEW;
+				s_contentImportState = s_contentImportWaiting;
 			}
 			else
 			{
 				struct NativeTrackRegistry *replacement = NativeContentImport_TakeRegistry();
 				if (replacement != NULL) { NativeTrackLibrary_Replace(replacement); }
-				if (result > 0) { CharacterImportReview_RefreshInstalled(); }
+				if (result > 0)
+				{
+					CharacterImportReview_RefreshInstalled();
+					ContentImport_AddAdventure(s_contentImportMessage);
+				}
 				MM_ContentImport_ReviewClose();
 				s_contentImportState = CONTENT_IMPORT_RESULT;
 			}
@@ -354,6 +397,7 @@ int MM_ContentImport_Update(u32 buttons)
 		else if (result != 0)
 		{
 			s_contentImportMessage = NativeContentImport_Message();
+			ContentImport_AddAdventure(LNG_EXPANDED_ADVENTURE_CONFIGURATION_SAVED);
 			s_contentImportState = CONTENT_IMPORT_RESULT;
 		}
 	}
@@ -364,7 +408,7 @@ int MM_ContentImport_Update(u32 buttons)
 			s_contentImportState = CONTENT_IMPORT_DISCARDING;
 		}
 	}
-	else if (!MusicPreview_Busy() && (buttons & (BTN_CROSS | BTN_CIRCLE | BTN_TRIANGLE | BTN_START)) != 0)
+	else if (s_contentImportState == CONTENT_IMPORT_RESULT && !MusicPreview_Busy() && (buttons & (BTN_CROSS | BTN_CIRCLE | BTN_TRIANGLE | BTN_START)) != 0)
 	{
 		OtherFX_Play((buttons & (BTN_TRIANGLE | BTN_START)) != 0 ? 2 : 1, 1);
 		s_contentImportState = CONTENT_IMPORT_CLOSED;

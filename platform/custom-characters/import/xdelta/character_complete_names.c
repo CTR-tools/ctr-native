@@ -23,6 +23,13 @@ static size_t CharacterImport_AppendedOrder(const struct NativeCharacterImport *
 	return found;
 }
 
+const struct NativeCharacterImportCandidate *NativeCharacterImport_Appended(const struct NativeCharacterImport *batch, size_t index, size_t count)
+{
+	size_t order[CHARACTER_IMPORT_APPENDED_CAPACITY];
+	const bool matches = batch != NULL && index < count && CharacterImport_AppendedOrder(batch, order) == count;
+	return matches ? &batch->items[order[index]].candidate : NULL;
+}
+
 static bool CharacterNames_Taken(const char *const *names, size_t count, size_t except, const char *name)
 {
 	for (size_t i = 0; i < count; i++)

@@ -10,11 +10,14 @@
 #include <custom-tracks/track_import_view.h>
 #include <custom-characters/character_model_menu.h>
 #include <platform/custom-tracks/native_track_registry.c>
+#include <game/adventure-rules/AdventureImport.h>
+#include <platform/adventure-rules/native_adventure_library.h>
 
 struct sData sdata_static;
 struct Data data;
 const char *LANG_GetString(s32 key)
 {
+	if (key == LNG_EXPANDED_ADVENTURE_TRACK_MISSING) { return "MISSING {track}"; }
 	if (key == LNG_EXPANDED_TRACKS_CUSTOM) { return "Custom"; }
 	if (key == LNG_EXPANDED_TRACKS_CLEANUP_FAILED) { return "CLEANUP FAILED"; }
 	if (key == LNG_EXPANDED_TRACKS_APPLY_PATCH) { return "LOCALIZED PATCH STAGE"; }
@@ -82,6 +85,32 @@ int NativeContentImport_ReviewSetIncluded(const char *identity, int included)
 	return 1;
 }
 static struct NativeTrackRegistry *s_installedRegistry;
+static bool s_hasAdventure;
+static struct NativeImportAdventure s_adventure = {.name = "Patch", .stops = {{.retailLevel = -1, .identity = "local:track", .title = "Lost Track"}}};
+const struct NativeImportAdventure *NativeContentImport_Adventure(void) { return s_hasAdventure ? &s_adventure : NULL; }
+static enum AdventureImportResult s_adventureResult;
+enum AdventureImportResult AdventureImport_Build(const struct NativeImportAdventure *adventure, struct AdventureRules *rules)
+{
+	(void)adventure; (void)rules;
+	return s_adventureResult;
+}
+static int s_adventureSaves;
+static bool s_adventureSaveFails;
+static struct NativeAdventureDetails s_adventureSaved;
+enum NativeAdventureRulesStorageResult NativeAdventureLibrary_Save(char id[NATIVE_FILE_ID_SIZE], const struct AdventureRules *rules,
+                                                                   const struct NativeAdventureDetails *details)
+{
+	(void)id; (void)rules;
+	if (s_adventureSaveFails) { return NATIVE_ADVENTURE_RULES_IO_ERROR; }
+	s_adventureSaves++;
+	s_adventureSaved = *details;
+	return NATIVE_ADVENTURE_RULES_OK;
+}
+bool MM_AdventureLibrary_SetText(struct NativeAdventureDetails *details, bool isName, const char *text)
+{
+	snprintf(isName ? details->name : details->author, NATIVE_ADVENTURE_TEXT_SIZE, "%s", text);
+	return true;
+}
 static size_t s_characterCount;
 static bool s_noTracks;
 static int s_trackScans;
@@ -500,6 +529,120 @@ static void TestImportPreviews(void)
 	MM_ContentImport_Reset();
 }
 
+static void OpenAdventureImport(unsigned int excluded)
+{
+	MM_ContentImport_Reset();
+	s_excluded = excluded;
+	MM_ContentImport_ReviewOpen();
+	s_trackReviewRow = TRACK_REVIEW_CONFIRM;
+}
+
+// The job the review has just started ends well.
+static void FinishJob(void)
+{
+	s_patchResult = 1;
+	MM_ContentImport_Update(0);
+}
+
+static void PressAdventureRow(enum AdventureImportReviewRow row)
+{
+	s_adventureReview.row = (short)row;
+	MM_ContentImport_Update(BTN_CROSS);
+}
+
+static void TestAdventureReview(void)
+{
+	CTR_TEST_SECTION("the adventure of a patch");
+	enum { NONE_EXCLUDED = 0, ALL_EXCLUDED = 3 };
+	struct TrackImportReviewView view;
+	struct AdventureImportReviewView adventure;
+	struct NativeTrackRegistry *installed = s_installedRegistry;
+	s_installedRegistry = NULL;
+	s_characterCount = 0;
+	s_hasAdventure = true;
+	s_adventureResult = ADV_IMPORT_UNCHANGED;
+	OpenAdventureImport(NONE_EXCLUDED);
+	CTR_TEST_CHECK(MM_TrackImport_GetReview(&view) && !view.hasNextReview, "a patch of the original campaign has no adventure to review");
+	s_adventureResult = ADV_IMPORT_TRACK_MISSING;
+
+	int commits = s_commits;
+	OpenAdventureImport(NONE_EXCLUDED);
+	CTR_TEST_CHECK(MM_TrackImport_GetReview(&view) && view.hasNextReview && !MM_ContentImport_GetAdventureReview(&adventure), "the tracks come first");
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(s_commits == commits && MM_ContentImport_GetAdventureReview(&adventure), "then the adventure, before anything is installed");
+	CTR_TEST_CHECK(adventure.included && adventure.canConfirm && strcmp(adventure.details->name, "Patch") == 0, "it is imported under the patch's name");
+	PressAdventureRow(ADVENTURE_REVIEW_NAME);
+	s_editValue = "Renamed";
+	s_editResult = NATIVE_TEXT_EDIT_ACCEPTED;
+	MM_ContentImport_Update(0);
+	PressAdventureRow(ADVENTURE_REVIEW_CONFIRM);
+	CTR_TEST_CHECK(s_commits == commits + 1 && s_adventureSaves == 0, "confirming installs the tracks");
+	s_adventureResult = ADV_IMPORT_READY;
+	FinishJob();
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT && s_adventureSaves == 1 && strcmp(s_adventureSaved.name, "Renamed") == 0,
+	               "and adds the adventure with them");
+
+	OpenAdventureImport(NONE_EXCLUDED);
+	MM_ContentImport_Update(BTN_CROSS);
+	PressAdventureRow(ADVENTURE_REVIEW_INCLUDE);
+	CTR_TEST_CHECK(MM_ContentImport_GetAdventureReview(&adventure) && !adventure.included && adventure.canConfirm, "it can be left out");
+	PressAdventureRow(ADVENTURE_REVIEW_CONFIRM);
+	s_patchResult = -1;
+	MM_ContentImport_Update(0);
+	CTR_TEST_CHECK(MM_ContentImport_GetAdventureReview(&adventure), "a failed installation returns to the last review");
+	PressAdventureRow(ADVENTURE_REVIEW_CONFIRM);
+	FinishJob();
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT && s_adventureSaves == 1, "and only the tracks are installed");
+
+	commits = s_commits;
+	OpenAdventureImport(ALL_EXCLUDED);
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(MM_ContentImport_GetAdventureReview(&adventure) && !adventure.included && !adventure.canConfirm &&
+	               strcmp(adventure.message, "MISSING Lost Track") == 0, "a track that is neither installed nor included is named");
+	PressAdventureRow(ADVENTURE_REVIEW_INCLUDE);
+	PressAdventureRow(ADVENTURE_REVIEW_CONFIRM);
+	CTR_TEST_CHECK(MM_ContentImport_GetAdventureReview(&adventure) && !adventure.included && s_commits == commits, "and there is nothing to import");
+
+	s_installedRegistry = NativeTrackLibrary_Scan("", NULL);
+	OpenAdventureImport(ALL_EXCLUDED);
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(MM_ContentImport_GetAdventureReview(&adventure) && adventure.included && adventure.canConfirm, "installed tracks are enough for it");
+	PressAdventureRow(ADVENTURE_REVIEW_CONFIRM);
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_DISCARDING && s_commits == commits, "with nothing else to install");
+	s_adventureSaveFails = true;
+	FinishJob();
+	CTR_TEST_CHECK(s_contentImportMessage == LNG_EXPANDED_ADVENTURE_CONFIGURATION_NOT_SAVED, "a failed save is reported");
+	s_adventureSaveFails = false;
+	OpenAdventureImport(ALL_EXCLUDED);
+	MM_ContentImport_Update(BTN_CROSS);
+	PressAdventureRow(ADVENTURE_REVIEW_CONFIRM);
+	FinishJob();
+	CTR_TEST_CHECK(s_adventureSaves == 2 && s_contentImportMessage == LNG_EXPANDED_ADVENTURE_CONFIGURATION_SAVED, "and so is a good one");
+
+	OpenAdventureImport(NONE_EXCLUDED);
+	MM_ContentImport_Update(BTN_CROSS);
+	MM_ContentImport_Update(BTN_TRIANGLE);
+	FinishJob();
+	CTR_TEST_CHECK(s_contentImportState == CONTENT_IMPORT_RESULT && s_adventureSaves == 2 && s_commits == commits, "cancelling the review gives up everything");
+
+	s_characterCount = 1;
+	s_characterCandidate.included = false;
+	s_characterCandidate.installed = true;
+	OpenAdventureImport(NONE_EXCLUDED);
+	MM_ContentImport_Update(BTN_CROSS);
+	struct CharacterImportReviewView character;
+	CTR_TEST_CHECK(MM_ContentImport_GetCharacterReview(&character) && character.hasNextReview && character.message != NULL,
+	               "characters come in between, and an installed one says why it is left out");
+	s_characterReviewRow = CHARACTER_MENU_ACTION;
+	MM_ContentImport_Update(BTN_CROSS);
+	CTR_TEST_CHECK(MM_ContentImport_GetAdventureReview(&adventure), "before the adventure");
+	MM_ContentImport_Reset();
+	s_characterCandidate.installed = false;
+	s_hasAdventure = false;
+	NativeTrackRegistry_Destroy(s_installedRegistry);
+	s_installedRegistry = installed;
+}
+
 int main(void)
 {
 	static char *language[] = {"localized crash", "localized blizzard"};
@@ -773,7 +916,7 @@ int main(void)
 	s_characterCandidate.included = true;
 	MM_ContentImport_ReviewOpen();
 	struct CharacterImportReviewView characterView;
-	CTR_TEST_CHECK(MM_TrackImport_GetReview(&view) && view.hasCharacterReview &&
+	CTR_TEST_CHECK(MM_TrackImport_GetReview(&view) && view.hasNextReview &&
 	               !MM_ContentImport_GetCharacterReview(&characterView), "mixed imports first show only the track review");
 	int commitsBefore = s_commits;
 	s_trackReviewRow = TRACK_REVIEW_CONFIRM;
@@ -863,6 +1006,7 @@ int main(void)
 	s_patchResult = 1;
 	MM_ContentImport_Update(0);
 	MM_ContentImport_Reset();
+	TestAdventureReview();
 	NativeTrackRegistry_Destroy(s_installedRegistry);
 	TestImportPreviews();
 	TestCharacterColor();
