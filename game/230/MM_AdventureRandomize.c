@@ -16,8 +16,6 @@ enum AdventureRandomizePageID
 
 enum AdventureRandomizeRowKind
 {
-	// Not offered yet.
-	ADV_RANDOMIZE_ROW_NONE,
 	ADV_RANDOMIZE_ROW_TOGGLE,
 	ADV_RANDOMIZE_ROW_CUSTOM_TRACKS,
 	ADV_RANDOMIZE_ROW_PAGE,
@@ -45,7 +43,6 @@ static const struct AdventureRandomizeRow s_randomizeMainRows[] = {
 	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS, .kind = ADV_RANDOMIZE_ROW_TOGGLE, .toggle = &s_randomizeOptions.requirements},
 	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSSES, .kind = ADV_RANDOMIZE_ROW_PAGE, .page = ADV_RANDOMIZE_PAGE_BOSSES},
 	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_POOL, .kind = ADV_RANDOMIZE_ROW_PAGE, .page = ADV_RANDOMIZE_PAGE_POOL},
-	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_SURPRISE},
 	{.label = LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY, .kind = ADV_RANDOMIZE_ROW_APPLY},
 };
 static const struct AdventureRandomizeRow s_randomizeBossRows[] = {
@@ -86,7 +83,7 @@ static bool AdventureRandomize_AnyAsked(void)
 
 static bool AdventureRandomize_Enabled(const struct AdventureRandomizeRow *row)
 {
-	return row->kind == ADV_RANDOMIZE_ROW_APPLY ? AdventureRandomize_AnyAsked() : row->kind != ADV_RANDOMIZE_ROW_NONE;
+	return row->kind != ADV_RANDOMIZE_ROW_APPLY || AdventureRandomize_AnyAsked();
 }
 
 static void AdventureRandomize_DrawRow(const void *context, int index, int y, bool selected, uint32_t *ot)

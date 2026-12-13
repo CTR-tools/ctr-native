@@ -1223,9 +1223,6 @@ static void TestRandomizeScreen(void)
 	RandomizeFrame(BTN_CROSS);
 	CTR_TEST_CHECK(s_randomizes == 5 && s_randomizeNotice == LNG_EXPANDED_ADVENTURE_RANDOMIZE_NO_TRACKS, "an empty pool is told apart");
 	s_lacksTracks = false;
-	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_SURPRISE);
-	RandomizeFrame(BTN_CROSS);
-	CTR_TEST_CHECK_EQ(s_randomizes, 5, "rows still to be built do nothing");
 	s_randomizeOptions = (struct AdventureRandomizerOptions){.destinations = true};
 	sdata->ptrDesiredMenu = NULL;
 	RandomizeFrame(BTN_TRIANGLE);
@@ -1241,7 +1238,7 @@ static void TestAdventureOptionsScreen(void)
 	s_racerReturns = 0;
 	struct RectMenu *menu = MM_AdventureOptions_Enter();
 	CTR_TEST_CHECK(menu == &sdata->adventureOptionsMenu, "the screen is resident");
-	CTR_TEST_CHECK_EQ(menu->rowSelected, 5, "the cursor starts on Start, with no Chaos Setup row while Chaos is off");
+	CTR_TEST_CHECK_EQ(menu->rowSelected, 6, "the cursor starts on Start, with no Chaos Setup row while Chaos is off");
 
 	menu->rowSelected = 0;
 	OptionsFrame(BTN_RIGHT);
@@ -1252,7 +1249,7 @@ static void TestAdventureOptionsScreen(void)
 	MM_AdventureOptions_Resume();
 	CTR_TEST_CHECK(sdata->ptrDesiredMenu == menu, "which comes back here");
 
-	for (int row = 4; row <= 5; row++)
+	for (int row = 5; row <= 6; row++)
 	{
 		menu->rowSelected = (s16)row;
 		s_dialogResult = NATIVE_FOLDER_DIALOG_PENDING;
@@ -1277,13 +1274,15 @@ static void TestAdventureOptionsScreen(void)
 	sdata->ptrDesiredMenu = NULL;
 
 	// Rows still to be built answer nothing.
-	sdata->ptrDesiredMenu = NULL;
-	menu->rowSelected = 3;
-	OptionsFrame(0);
-	OptionsFrame(BTN_CROSS);
-	CTR_TEST_CHECK(sdata->ptrDesiredMenu == NULL && s_nameEntries == 0, "unavailable rows do nothing");
+	for (int row = 3; row <= 4; row++)
+	{
+		menu->rowSelected = (s16)row;
+		OptionsFrame(0);
+		OptionsFrame(BTN_CROSS);
+		CTR_TEST_CHECK(sdata->ptrDesiredMenu == NULL && s_nameEntries == 0 && s_pendingFile == ADV_OPTION_COUNT, "unavailable rows do nothing");
+	}
 
-	menu->rowSelected = 6;
+	menu->rowSelected = 7;
 	OptionsFrame(BTN_CROSS);
 	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &data.menuSubmitName && s_nameEntries == 1, "Start goes on to name entry");
 
