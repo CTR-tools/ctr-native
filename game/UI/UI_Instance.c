@@ -5,7 +5,6 @@ enum UIInstanceConstants
 {
 	UI_INSTANCE_MENU_READY_SHOW_MENU = 1,
 	UI_INSTANCE_DRIVER_COUNT = 8,
-	UI_INSTANCE_THREAD_FLAGS = SIZE_RELATIVE_POOL_BUCKET(sizeof(struct UiElement3D), NONE, SMALL, HUD),
 	UI_INSTANCE_DEFAULT_LIGHT_X = -3224,
 	UI_INSTANCE_DEFAULT_LIGHT_Y = 2463,
 	UI_INSTANCE_DEFAULT_LIGHT_Z = 562,
@@ -138,49 +137,30 @@ static void UI_INSTANCE_Orient(struct Instance *inst, struct UiElement3D *ui3D, 
 	ui3D->scale = UI_INSTANCE_SCALE;
 }
 
+static struct Instance *UI_INSTANCE_BirthModel(int modelID, ThreadFunc tick, const char *name)
+{
+	return INSTANCE_Birth2DWithThread(modelID, name, SMALL, HUD, tick, sizeof(struct UiElement3D), NULL);
+}
+
 struct Instance *UI_INSTANCE_BirthWithThread(int modelID, int tickFunc, int hudSlot, int rotateToHud, int pushBuffer, int threadName)
 {
 	struct GameTracker *gGT = sdata->gGT;
-	struct Model *model = gGT->modelPtr[modelID];
-	struct UiElement2D *hudStruct;
+	struct UiElement2D *hudStruct = data.hudStructPtr[gGT->numPlyrCurrGame - 1];
 	struct Instance *inst = NULL;
-	struct Thread *driverThread;
-
-	if (model == 0)
-	{
-		return NULL;
-	}
-
-	hudStruct = data.hudStructPtr[gGT->numPlyrCurrGame - 1];
-	driverThread = gGT->threadBuckets[PLAYER].thread;
+	struct Thread *driverThread = gGT->threadBuckets[PLAYER].thread;
 
 	while (driverThread != 0)
 	{
 		struct Driver *driver = driverThread->object;
-		struct UiElement3D *ui3D;
-		struct Thread *hudThread;
-		s16 createdModelID;
 		s16 scale;
 
-		hudThread = PROC_BirthWithObject(UI_INSTANCE_THREAD_FLAGS, (void *)tickFunc, (char *)threadName, NULL);
-
-		if (hudThread == NULL)
-		{
-			return NULL;
-		}
-		ui3D = hudThread->object;
-
-		// Big Number HUD element
-		inst = INSTANCE_Birth2D(model, 0, hudThread);
-
+		inst = UI_INSTANCE_BirthModel(modelID, (ThreadFunc)tickFunc, (const char *)threadName);
 		if (inst == NULL)
 		{
-			hudThread->flags |= THREAD_FLAG_DEAD;
 			return NULL;
 		}
-		hudThread->inst = inst;
-
-		createdModelID = model->id;
+		struct UiElement3D *ui3D = inst->thread->object;
+		const s16 createdModelID = inst->model->id;
 		const bool shared = hudSlot == UI_HUD_SLOT_TOKEN_OR_CTR || UI_INSTANCE_IsSharedHudModel(createdModelID);
 
 		// The pickup and award animations reveal these shared models.

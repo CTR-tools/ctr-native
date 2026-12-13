@@ -1,6 +1,7 @@
 #include <common.h>
 #include <game/adventure-rules/AdventureSession.h>
 #include <game/Podium.h>
+#include <string.h>
 
 // The collectible counters of the adventure hub. The retail adventure keeps its relic, key
 // and trophy counters; a custom one shows five in a row, the relic and token counters taking
@@ -44,55 +45,65 @@ static const struct UIAdventureCounterModel s_adventureCounters[UI_ADVENTURE_COU
 	[UI_ADVENTURE_COUNTER_GEM] = {STATIC_GEM, 3840, true},
 };
 
-// Where a reward is counted: its counter, and which of its grades or colors.
-struct UIAdventureReward
+static int UI_AdventureCounters_OfModel(int model)
 {
-	int counter;
-	int variant;
-};
-
-static struct UIAdventureReward UI_AdventureCounters_OfReward(int rewardKind)
-{
-	struct UIAdventureReward reward = {UI_ADVENTURE_COUNTER_COUNT, 0};
-
-	if (rewardKind == ADV_REWARD_KIND_TROPHY)
+	for (int counter = 0; counter < UI_ADVENTURE_COUNTER_COUNT; counter++)
 	{
-		reward.counter = UI_ADVENTURE_COUNTER_TROPHY;
-	}
-	else if (rewardKind == ADV_REWARD_KIND_KEY)
-	{
-		reward.counter = UI_ADVENTURE_COUNTER_KEY;
-	}
-	else if (rewardKind >= ADV_REWARD_KIND_RELIC_SAPPHIRE && rewardKind <= ADV_REWARD_KIND_RELIC_PLATINUM)
-	{
-		reward.counter = UI_ADVENTURE_COUNTER_RELIC;
-		reward.variant = rewardKind - ADV_REWARD_KIND_RELIC_SAPPHIRE;
-	}
-	else if (AdventureRules_TokenColor(rewardKind) >= 0)
-	{
-		reward.counter = UI_ADVENTURE_COUNTER_TOKEN;
-		reward.variant = AdventureRules_TokenColor(rewardKind);
-	}
-	else if (AdventureRules_GemColor(rewardKind) >= 0)
-	{
-		reward.counter = UI_ADVENTURE_COUNTER_GEM;
-	}
-	return reward;
-}
-
-// Follow the next arrival for this counter, even when several colors share it.
-static int UI_AdventureCounters_Variant(int counter, int variants)
-{
-	const struct AdventureAward *award = AdventureSession_Award();
-	for (int i = 0; i < award->count; i++)
-	{
-		const struct UIAdventureReward reward = UI_AdventureCounters_OfReward(award->rewards[i]);
-		if (reward.counter == counter && AdventureSession_IsFlying(i))
+		if (s_adventureCounters[counter].model == model)
 		{
-			return reward.variant;
+			return counter;
 		}
 	}
-	return (AH_FRAME_COUNTER / UI_ADVENTURE_COUNTER_CYCLE_FRAMES) % variants;
+	return UI_ADVENTURE_COUNTER_COUNT;
+}
+
+struct UIAdventureIncoming
+{
+	int variant;
+	int count;
+};
+
+// Icons and numbers follow the first incoming variant. Key the cache by the podium
+// itself so landing, replacing an award and restoring a checkpoint all refresh it.
+static const struct UIAdventureIncoming *UI_AdventureCounters_Incoming(void)
+{
+	static struct AdventurePodium previous;
+	static struct UIAdventureIncoming incoming[UI_ADVENTURE_COUNTER_COUNT];
+	const struct AdventurePodium *podium = AdventureSession_Podium();
+	if (memcmp(&previous, podium, sizeof(previous)) == 0)
+	{
+		return incoming;
+	}
+	previous = *podium;
+	memset(incoming, 0, sizeof(incoming));
+	for (int i = 0; i < podium->award.count; i++)
+	{
+		if (!podium->flying[i])
+		{
+			continue;
+		}
+		const int reward = podium->award.rewards[i];
+		const int counter = UI_AdventureCounters_OfModel(AdventureSession_PrizeModel(reward));
+		if (counter == UI_ADVENTURE_COUNTER_COUNT)
+		{
+			continue;
+		}
+		const int variant = counter == UI_ADVENTURE_COUNTER_RELIC ? reward - ADV_REWARD_KIND_RELIC_SAPPHIRE :
+		                    counter == UI_ADVENTURE_COUNTER_TOKEN ? AdventureRules_TokenColor(reward) : 0;
+		if (!incoming[counter].count || incoming[counter].variant == variant)
+		{
+			incoming[counter].variant = variant;
+			incoming[counter].count++;
+		}
+	}
+	return incoming;
+}
+
+static int UI_AdventureCounters_Variant(int counter, const struct UIAdventureIncoming *incoming)
+{
+	const int variants = counter == UI_ADVENTURE_COUNTER_RELIC ? ADV_RULES_RELIC_GRADE_COUNT :
+	                     counter == UI_ADVENTURE_COUNTER_TOKEN ? ADV_RULES_TOKEN_COLOR_COUNT : 1;
+	return incoming[counter].count ? incoming[counter].variant : (AH_FRAME_COUNTER / UI_ADVENTURE_COUNTER_CYCLE_FRAMES) % variants;
 }
 
 static int UI_AdventureCounters_X(int counter)
@@ -100,9 +111,9 @@ static int UI_AdventureCounters_X(int counter)
 	return UI_ADVENTURE_COUNTER_FIRST_X + counter * UI_ADVENTURE_COUNTER_STEP_X;
 }
 
-bool UI_AdventureCounters_AimPrize(int rewardKind, SVec2 *screenPos)
+bool UI_AdventureCounters_AimPrize(int model, SVec2 *screenPos)
 {
-	const int counter = UI_AdventureCounters_OfReward(rewardKind).counter;
+	const int counter = UI_AdventureCounters_OfModel(model);
 	if (!AdventureSession_IsCustom() || counter == UI_ADVENTURE_COUNTER_COUNT)
 	{
 		return false;
@@ -137,12 +148,12 @@ static void UI_ThTick_AdventureCounter(struct Thread *bucket)
 	struct Instance *inst = bucket->inst;
 	if (inst->model->id == STATIC_RELIC)
 	{
-		int grade = UI_AdventureCounters_Variant(UI_ADVENTURE_COUNTER_RELIC, ADV_RULES_RELIC_GRADE_COUNT);
+		int grade = UI_AdventureCounters_Variant(UI_ADVENTURE_COUNTER_RELIC, UI_AdventureCounters_Incoming());
 		inst->colorRGBA = UI_AdventurePrizeColor(ADV_REWARD_KIND_RELIC_SAPPHIRE + grade);
 	}
 	else if (inst->model->id == STATIC_TOKEN)
 	{
-		int color = UI_AdventureCounters_Variant(UI_ADVENTURE_COUNTER_TOKEN, ADV_RULES_TOKEN_COLOR_COUNT);
+		int color = UI_AdventureCounters_Variant(UI_ADVENTURE_COUNTER_TOKEN, UI_AdventureCounters_Incoming());
 		inst->colorRGBA = UI_AdventurePrizeColor(AdventureRules_TokenKind(color));
 	}
 	UI_Reward_SpinAndShow(inst, bucket->object);
@@ -150,28 +161,14 @@ static void UI_ThTick_AdventureCounter(struct Thread *bucket)
 
 static void UI_AdventureCounters_BirthModel(int counter)
 {
-	struct GameTracker *gGT = sdata->gGT;
 	const struct UIAdventureCounterModel *icon = &s_adventureCounters[counter];
-	struct Model *model = gGT->modelPtr[icon->model];
-	if (model == NULL)
-	{
-		return;
-	}
-
-	struct Thread *thread = PROC_BirthWithObject(UI_INSTANCE_THREAD_FLAGS, UI_ThTick_AdventureCounter, "hudcounter", NULL);
-	if (thread == NULL)
-	{
-		return;
-	}
-	struct Instance *inst = INSTANCE_Birth2D(model, 0, thread);
-	thread->inst = inst;
+	struct Instance *inst = UI_INSTANCE_BirthModel(icon->model, UI_ThTick_AdventureCounter, "hudcounter");
 	if (inst == NULL)
 	{
-		thread->flags |= THREAD_FLAG_DEAD;
 		return;
 	}
 
-	struct UiElement3D *ui3D = thread->object;
+	struct UiElement3D *ui3D = inst->thread->object;
 	UI_INSTANCE_SetScreenPosition(inst, UI_AdventureCounters_X(counter), UI_ADVENTURE_COUNTER_Y, UI_ADVENTURE_COUNTER_DEPTH);
 	UI_INSTANCE_LightModel(inst, ui3D, icon->model);
 	UI_INSTANCE_Orient(inst, ui3D, icon->scale, icon->rotateToHud);
@@ -252,22 +249,13 @@ void UI_DrawAdventureCounters(void)
 	}
 
 	const struct AdventureRewardTotals *totals = &AdventureSession_Progress()->totals;
-	const struct AdventureAward *award = AdventureSession_Award();
+	const struct UIAdventureIncoming *incoming = UI_AdventureCounters_Incoming();
+	const int shiftX = Widescreen_ScaleWidth(UI_ADVENTURE_COUNTER_TEXT_X);
 	for (int counter = 0; counter < UI_ADVENTURE_COUNTER_COUNT; counter++)
 	{
-		const int x = UI_AdventureCounters_X(counter) + Widescreen_ScaleWidth(UI_ADVENTURE_COUNTER_TEXT_X);
-		const int variants = counter == UI_ADVENTURE_COUNTER_RELIC ? ADV_RULES_RELIC_GRADE_COUNT :
-		                     counter == UI_ADVENTURE_COUNTER_TOKEN ? ADV_RULES_TOKEN_COLOR_COUNT : 1;
-		const int variant = UI_AdventureCounters_Variant(counter, variants);
-		int landed = UI_AdventureCounters_Count(counter, variant, totals);
-		for (int i = 0; i < award->count; i++)
-		{
-			const struct UIAdventureReward incoming = UI_AdventureCounters_OfReward(award->rewards[i]);
-			if (AdventureSession_IsFlying(i) && incoming.counter == counter && incoming.variant == variant)
-			{
-				landed--;
-			}
-		}
+		const int x = UI_AdventureCounters_X(counter) + shiftX;
+		const int variant = UI_AdventureCounters_Variant(counter, incoming);
+		const int landed = UI_AdventureCounters_Count(counter, variant, totals) - incoming[counter].count;
 		UI_DrawHudCount(x, UI_ADVENTURE_COUNTER_Y + UI_ADVENTURE_COUNTER_TEXT_Y, landed);
 	}
 }

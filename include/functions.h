@@ -736,7 +736,7 @@ void UI_DrawHudCount(s16 posX, s16 posY, s32 num);
 void UI_AdventureCounters_Birth(void);
 void UI_AdventureResults_Birth(void);
 void UI_DrawAdventureCounters(void);
-bool UI_AdventureCounters_AimPrize(int rewardKind, SVec2 *screenPos);
+bool UI_AdventureCounters_AimPrize(int model, SVec2 *screenPos);
 int UI_Crystal_CountCollected(const struct GameTracker *gGT);
 void UI_DrawNumTimebox(s16 posX, s16 posY, int collected);
 void UI_DrawSpeedBG(void);

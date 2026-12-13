@@ -151,9 +151,16 @@ struct AdventureAward
 	bool fromBoss;
 };
 
+struct AdventurePodium
+{
+	struct AdventureAward award;
+	bool flying[ADV_RULES_MAX_POSITIONS];
+};
+
 // Returns the highest newly earned tier, or -1. Retail shows only that tier.
 int AdventureSession_GrantRelics(int pad, int tier, bool *newSapphire);
 const struct AdventureAward *AdventureSession_Award(void);
+const struct AdventurePodium *AdventureSession_Podium(void);
 void AdventureSession_SetFlying(int index, bool flying);
 bool AdventureSession_IsFlying(int index);
 

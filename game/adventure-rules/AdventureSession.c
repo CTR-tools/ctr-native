@@ -83,8 +83,7 @@ static struct
 	struct AdventureRules rules;
 	struct AdventureProgress progress;
 	struct AdventureAward pending;
-	struct AdventureAward shown;
-	bool flying[ADV_RULES_MAX_POSITIONS];
+	struct AdventurePodium podium;
 	bool hudPrizePending;
 	bool padEntered;
 	int enteredPad;
@@ -614,7 +613,7 @@ static int AdventureSession_Introduce(int arrival, s16 *podiumRewardID)
 		return arrival;
 	}
 	// The scene of a boss just beaten belongs to the hub returned to.
-	const bool beatBoss = *podiumRewardID != NOFUNC && s_custom.shown.fromBoss;
+	const bool beatBoss = *podiumRewardID != NOFUNC && AdventureSession_PodiumBeatBoss();
 	const int hub = AdventureSession_IntroduceBoss(arrival, beatBoss);
 	const bool bossPlays = s_custom.bossIntro[hub] == ADV_BOSS_INTRO_PLAYING;
 	if (!bossPlays && !beatBoss && s_custom.finaleIntro == ADV_BOSS_INTRO_PENDING && AdventureSession_FinaleOpen())
@@ -730,24 +729,28 @@ int AdventureSession_GrantRelics(int pad, int tier, bool *newSapphire)
 
 int AdventureSession_ShowPrize(void)
 {
-	s_custom.shown = s_custom.pending;
-	memset(s_custom.flying, 0, sizeof(s_custom.flying));
+	s_custom.podium = (struct AdventurePodium){.award = s_custom.pending};
 	return AdventureSession_PrizeModel(AdventureSession_PodiumReward());
 }
 
 const struct AdventureAward *AdventureSession_Award(void)
 {
-	return &s_custom.shown;
+	return &s_custom.podium.award;
+}
+
+const struct AdventurePodium *AdventureSession_Podium(void)
+{
+	return &s_custom.podium;
 }
 
 void AdventureSession_SetFlying(int index, bool flying)
 {
-	s_custom.flying[index] = flying;
+	s_custom.podium.flying[index] = flying;
 }
 
 bool AdventureSession_IsFlying(int index)
 {
-	return s_custom.flying[index];
+	return s_custom.podium.flying[index];
 }
 
 int AdventureSession_ShownPositions(int event)
@@ -775,12 +778,13 @@ int AdventureSession_PrizeModel(int rewardKind)
 
 bool AdventureSession_PodiumBeatBoss(void)
 {
-	return s_custom.shown.fromBoss;
+	return s_custom.podium.award.fromBoss;
 }
 
 int AdventureSession_PodiumReward(void)
 {
-	return s_custom.shown.count ? s_custom.shown.rewards[s_custom.shown.count - 1] : ADV_REWARD_KIND_NONE;
+	const struct AdventureAward *award = AdventureSession_Award();
+	return award->count ? award->rewards[award->count - 1] : ADV_REWARD_KIND_NONE;
 }
 
 bool AdventureSession_GrantPad(int kind, int pad, int position)

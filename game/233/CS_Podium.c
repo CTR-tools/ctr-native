@@ -692,7 +692,7 @@ static bool CS_Podium_BirthPrize(u32 prizeModel, const char *prizeName, const SV
 	// A custom adventure has its own row of counters, one for every kind of reward. A podium
 	// the session did not fill, like Oxide's, keeps no counter waiting.
 	SVec2 counter;
-	if (AdventureSession_PrizeModel(reward) == (int)prizeModel && UI_AdventureCounters_AimPrize(reward, &counter))
+	if (AdventureSession_PrizeModel(reward) == (int)prizeModel && UI_AdventureCounters_AimPrize(prizeModel, &counter))
 	{
 		AdventureSession_SetFlying(index, true);
 		prize->targetScreenPos.x = counter.x;
