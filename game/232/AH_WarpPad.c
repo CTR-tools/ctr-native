@@ -30,6 +30,7 @@ enum
 	AH_WP_FLOATING_OBJECT_HEIGHT = 0x100,
 	AH_WP_PRIZE_RING_RADIUS = 0xc0,
 	AH_WP_PRIZE_TILT_Z = 0x155,
+	AH_WP_SECRET_PRIZE_SCALE = 0x1400,
 	AH_WP_RELIC_PRIZE_SCALE = 0x1800,
 	AH_WP_STANDARD_ITEM_SCALE = 0x2000,
 	AH_WP_TROPHY_PRIZE_SCALE = 0x2800,
@@ -127,6 +128,7 @@ static s32 AH_WarpPad_PrizeScale(s32 modelID)
 {
 	switch (modelID)
 	{
+	case PU_RANDOM_CRATE: return AH_WP_SECRET_PRIZE_SCALE;
 	case STATIC_TROPHY: return AH_WP_TROPHY_PRIZE_SCALE;
 	case STATIC_RELIC: return AH_WP_RELIC_PRIZE_SCALE;
 	default: return AH_WP_STANDARD_ITEM_SCALE;
@@ -662,10 +664,9 @@ void AH_WarpPad_ThDestroy(struct Thread *t)
 	AH_Instances_Destroy(warppadObj->slots.inst, WPIS_NUM_INSTANCES);
 }
 
-static struct Instance *AH_WarpPad_BirthPrize(struct WarpPad *warppadObj, struct Thread *t, struct Instance *inst, int reward)
+static struct Instance *AH_WarpPad_BirthPrizeModel(struct Thread *t, struct Instance *inst, int model)
 {
-	const int model = AdventureSession_PrizeModel(reward);
-	if (model == NOFUNC)
+	if (model == NOFUNC || GAME_TRACKER->modelPtr[model] == NULL)
 	{
 		return NULL;
 	}
@@ -680,6 +681,17 @@ static struct Instance *AH_WarpPad_BirthPrize(struct WarpPad *warppadObj, struct
 	prize->scale.x = AH_WarpPad_PrizeScale(model);
 	prize->scale.y = prize->scale.x;
 	prize->scale.z = prize->scale.x;
+	return prize;
+}
+
+static struct Instance *AH_WarpPad_BirthPrize(struct WarpPad *warppadObj, struct Thread *t, struct Instance *inst, int reward)
+{
+	const int model = AdventureSession_PrizeModel(reward);
+	struct Instance *prize = AH_WarpPad_BirthPrizeModel(t, inst, model);
+	if (prize == NULL)
+	{
+		return NULL;
+	}
 	AH_WarpPad_StyleItem(warppadObj, prize, reward);
 	if (model == STATIC_TOKEN)
 	{
@@ -691,6 +703,7 @@ static struct Instance *AH_WarpPad_BirthPrize(struct WarpPad *warppadObj, struct
 static const int s_prizeEvents[] = {ADV_EVENT_TROPHY_RACE, ADV_EVENT_RELIC_RACE, ADV_EVENT_CTR_CHALLENGE, ADV_EVENT_CRYSTAL_ARENA, ADV_EVENT_GEM_CUP};
 
 // Each event the pad still offers shows its rewards. While a trophy race is pending they circle the pad together.
+// A single crate stands for all the rewards that are a secret.
 static void AH_WarpPad_ShowPrizes(struct WarpPad *warppadObj, struct Thread *t, struct Instance *inst)
 {
 	const struct AdventureRules *rules = AdventureSession_Rules();
@@ -699,6 +712,7 @@ static void AH_WarpPad_ShowPrizes(struct WarpPad *warppadObj, struct Thread *t, 
 	b32 raceHosted = false;
 	b32 pending = false;
 	b32 trophyPending = false;
+	b32 secret = false;
 
 	for (size_t i = 0; i < sizeof(s_prizeEvents) / sizeof(s_prizeEvents[0]); i++)
 	{
@@ -719,6 +733,11 @@ static void AH_WarpPad_ShowPrizes(struct WarpPad *warppadObj, struct Thread *t, 
 			}
 			pending = true;
 			trophyPending |= kind == ADV_EVENT_TROPHY_RACE;
+			if (AdventureSession_RewardHidden(event, position))
+			{
+				secret = true;
+				continue;
+			}
 			struct Instance *prize = AH_WarpPad_BirthPrize(warppadObj, t, inst, rules->events[event].positions[position]);
 			if (prize != NULL)
 			{
@@ -726,7 +745,12 @@ static void AH_WarpPad_ShowPrizes(struct WarpPad *warppadObj, struct Thread *t, 
 			}
 		}
 	}
-	if (hosted && !trophyPending)
+	if (secret && shown < AH_WP_REWARD_INSTANCE_COUNT)
+	{
+		warppadObj->slots.visuals.prizes[shown] = AH_WarpPad_BirthPrizeModel(t, inst, PU_RANDOM_CRATE);
+	}
+	// The map would tell apart a hidden pad by its color.
+	if (hosted && !trophyPending && !AdventureSession_PadHidden(warppadObj->levelID))
 	{
 		if (!pending)
 		{

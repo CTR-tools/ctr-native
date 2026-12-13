@@ -115,7 +115,7 @@ The PS1 path does not call the platform arena hook; it computes the allocator wi
 
 `platform/native_memory.c` also owns a 32 MiB host arena, outside MEMPACK, for custom
 driver models with their rebuilt animations (`LOAD_CharacterModels.c`) and the garage
-doors of bosses moved to another hub (`LOAD_GarageDoors.c`). `LOAD_ResetModels` empties
+doors and reward crate that hubs borrow from other levels (`LOAD_BorrowedModels.c`). `LOAD_ResetModels` empties
 it at each level load, after both let go of their models. It is a checkpoint region, so
 quick states restore it together with the instances that point into it. It is the last
 region, and a capture stores only its live part, so checkpoint sizes vary.
@@ -126,7 +126,7 @@ Native keeps the PS1-visible VRAM contract at `1024x512x16`, but the platform la
 The backing is `1024x1024` (`VRAM_HEIGHT`): rows from `VRAM_EXTENSION_Y` are an extension retail
 never addresses. A texture page selects it with `TPAGE_EXTENSION_BIT` (0x800), which adds 512 rows to
 the page; the CLUT field is unsigned in vertices, so palettes can sit there too. `native_vram_extension.c`
-gives out its pages, and the palettes in its last one, to custom character and garage door textures. Quick
+gives out its pages, and the palettes in its last one, to custom character and borrowed model textures. Quick
 states store the whole backing, so their GPU state version changed.
 
 | Layer | Responsibility |

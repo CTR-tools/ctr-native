@@ -243,7 +243,7 @@ static void LOAD_ResetModels(void)
 {
 	LOAD_ResetExtraCharacterModels();
 	LOAD_ResetCharacterModelCache();
-	LOAD_ResetGarageDoors();
+	LOAD_ResetBorrowedModels();
 	Platform_ResetModelArena();
 }
 

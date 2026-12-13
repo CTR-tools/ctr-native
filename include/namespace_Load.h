@@ -171,6 +171,14 @@ enum LoadHubConstants
 	LOAD_HUB_MEMPACK_PAIR_INDEX_SUM = 3,
 };
 
+// What the hubs show from other levels: the garage doors, by boss, and the crate of secret rewards.
+enum BorrowedModel
+{
+	BORROWED_GARAGE_DOORS = 0,
+	BORROWED_SECRET_CRATE = BORROWED_GARAGE_DOORS + LOAD_ADV_HUB_COUNT,
+	BORROWED_MODEL_COUNT,
+};
+
 
 enum LoadQueueConstants
 {

@@ -118,12 +118,20 @@ enum AHPauseHubScale
 	// where a trophy or a token has this scale.
 	AH_PAUSE_ROW_ICON_SCALE = 0x500,
 	AH_PAUSE_SHOWCASE_ICON_SCALE = 0xaf0,
+	AH_PAUSE_SECRET_ICON_SCALE = 0x300,
 };
+
+static struct AHPauseInstance s_secretIcon = {.modelID = PU_RANDOM_CRATE, .scale = AH_PAUSE_SECRET_ICON_SCALE};
+
+static struct AHPauseInstance *AH_Pause_Icon(int index)
+{
+	return index == AH_PAUSE_ICON_SECRET ? &s_secretIcon : &AH_PAUSE_ICONS[index];
+}
 
 // A custom adventure shows gems in rows; retail only in the cup display.
 static s16 AH_Pause_HubIconScale(const struct AHPauseMember *member)
 {
-	const s32 scale = AH_PAUSE_ICONS[member->iconIndex].scale;
+	const s32 scale = AH_Pause_Icon(member->iconIndex)->scale;
 	const b32 gem = member->iconIndex < AH_PAUSE_ICON_FIRST_GEM + AH_PAUSE_GEM_ICON_COUNT;
 	return (s16)(gem && AdventureSession_IsCustom() ? scale * AH_PAUSE_ROW_ICON_SCALE / AH_PAUSE_SHOWCASE_ICON_SCALE : scale);
 }
@@ -213,11 +221,31 @@ static s16 AH_Pause_RewardIcon(int rewardKind)
 	return AH_PAUSE_ICON_NONE;
 }
 
-// Shows the reward at a position of an event, unlocked once that position is collected, unless it is a secret; the next
-// member when it shows one.
+static void AH_Pause_MoveIcon(struct AHPauseMember *member, s32 x, s32 y)
+{
+	Vec3 *translation = (Vec3 *)member->inst->matrix.t;
+	translation->x = SelectProfile_UI_ConvertX(x, AH_PAUSE_UI_COORD_SCALE);
+	translation->y = SelectProfile_UI_ConvertY(y, AH_PAUSE_UI_COORD_SCALE);
+}
+
+// Shows the crate that stands for secret rewards; the next member when it does.
+static struct AHPauseMember *AH_Pause_PlaceSecret(struct AHPauseMember *member, s32 x, s32 y)
+{
+	if (member->inst == NULL || GAME_TRACKER->modelPtr[PU_RANDOM_CRATE] == NULL)
+	{
+		return member;
+	}
+	member->iconIndex = AH_PAUSE_ICON_SECRET;
+	// In full color, unlike a reward still to earn.
+	member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
+	AH_Pause_MoveIcon(member, x, y);
+	return member + 1;
+}
+
+// Shows the reward at a position of an event, unlocked once that position is collected; the next member when it shows one.
 static struct AHPauseMember *AH_Pause_PlaceIcon(struct AHPauseMember *member, int event, int position, s32 x, s32 y)
 {
-	if (event < 0 || member->inst == NULL || AdventureSession_RewardHidden(event, position))
+	if (event < 0 || member->inst == NULL)
 	{
 		return member;
 	}
@@ -231,10 +259,13 @@ static struct AHPauseMember *AH_Pause_PlaceIcon(struct AHPauseMember *member, in
 	{
 		member->unlockFlags |= AH_PAUSE_MEMBER_UNLOCKED;
 	}
-	Vec3 *translation = (Vec3 *)member->inst->matrix.t;
-	translation->x = SelectProfile_UI_ConvertX(x, AH_PAUSE_UI_COORD_SCALE);
-	translation->y = SelectProfile_UI_ConvertY(y, AH_PAUSE_UI_COORD_SCALE);
+	AH_Pause_MoveIcon(member, x, y);
 	return member + 1;
+}
+
+static s32 AH_Pause_ColumnX(s32 iconX, int column)
+{
+	return iconX + Widescreen_ScaleWidth(column * AH_PAUSE_ROW_ICON_STEP_X);
 }
 
 // Arenas have a place and a color of their own, which would give a hidden one away.
@@ -244,11 +275,13 @@ static b32 AH_Pause_ShowsArena(int pad)
 }
 
 // A portal's row: the track it plays and the rewards of the events it hosts. A retail row has one column per event, its
-// relic race showing the best relic owned; a custom one lines up every reward.
+// relic race showing the best relic owned; a custom one lines up every reward, with
+// a crate at the end for those still secret.
 static struct AHPauseMember *AH_Pause_DrawRow(struct AHPauseMember *member, int pad, s32 baseX, s32 iconX, s32 textX, s32 rowY, int textColor)
 {
 	const b32 custom = AdventureSession_IsCustom();
 	int filled = 0;
+	b32 secret = false;
 
 	for (size_t i = 0; i < sizeof(s_pauseRowEvents) / sizeof(s_pauseRowEvents[0]); i++)
 	{
@@ -262,12 +295,20 @@ static struct AHPauseMember *AH_Pause_DrawRow(struct AHPauseMember *member, int 
 		const int first = best > 0 ? best : 0;
 		for (int shown = 0; shown < AdventureSession_ShownPositions(event); shown++)
 		{
+			if (AdventureSession_RewardHidden(event, first + shown))
+			{
+				secret = true;
+				continue;
+			}
 			const int column = custom ? filled : s_pauseRowEvents[i].slot;
-			struct AHPauseMember *next = AH_Pause_PlaceIcon(member, event, first + shown,
-			                                                baseX + iconX + Widescreen_ScaleWidth(column * AH_PAUSE_ROW_ICON_STEP_X), rowY + AH_PAUSE_ROW_ICON_Y);
+			struct AHPauseMember *next = AH_Pause_PlaceIcon(member, event, first + shown, AH_Pause_ColumnX(baseX + iconX, column), rowY + AH_PAUSE_ROW_ICON_Y);
 			filled += next != member;
 			member = next;
 		}
+	}
+	if (secret)
+	{
+		member = AH_Pause_PlaceSecret(member, AH_Pause_ColumnX(baseX + iconX, filled), rowY + AH_PAUSE_ROW_ICON_Y);
 	}
 	DecalFont_DrawLine(AH_WarpPad_Title(pad), baseX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, textColor);
 	return member;
@@ -335,8 +376,10 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		DecalFont_DrawLine(GAME_LANGUAGE_STRINGS[GAME_CHARACTER_METADATA[boss].name_LNG_long], savedPosX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, WHITE);
 		if (hubID != 0)
 		{
-			member = AH_Pause_PlaceIcon(member, AdventureSession_BossEvent(page->hubID), 0, savedPosX + iconX + Widescreen_ScaleWidth(AH_PAUSE_ROW_ICON_STEP_X),
-			                            rowY + AH_PAUSE_ROW_ICON_Y);
+			const int event = AdventureSession_BossEvent(page->hubID);
+			const s32 x = AH_Pause_ColumnX(savedPosX + iconX, 1);
+			member = AdventureSession_RewardHidden(event, 0) ? AH_Pause_PlaceSecret(member, x, rowY + AH_PAUSE_ROW_ICON_Y)
+			                                                : AH_Pause_PlaceIcon(member, event, 0, x, rowY + AH_PAUSE_ROW_ICON_Y);
 		}
 		else
 		{
@@ -449,7 +492,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		}
 		if (index >= 0)
 		{
-			struct AHPauseInstance *info = &AH_PAUSE_ICONS[index];
+			struct AHPauseInstance *info = AH_Pause_Icon(index);
 			s16 scale;
 			register s32 lockedAlpha CTR_PSX_REGISTER("$2");
 			inst->flags &= ~AH_PAUSE_INSTANCE_DYNAMIC_FLAGS;

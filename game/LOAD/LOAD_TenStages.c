@@ -655,8 +655,8 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 			}
 			if ((gGT->gameMode1 & ADVENTURE_ARENA) != 0)
 			{
-				LOAD_PrepareGarageDoors(bigfile);
-				LOAD_HangGarageDoor(lev, gGT->levelID);
+				LOAD_PrepareBorrowedModels(bigfile);
+				LOAD_StoreHubModels(gGT, lev);
 			}
 
 			gGT->ptrCircle = (u32)DecalGlobal_FindInLEV(lev, rdata.s_circle);

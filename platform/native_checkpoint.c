@@ -19,7 +19,7 @@
 // and retail globals are defined, so they can snapshot the same process-local
 // regions the game mutates.
 #define NATIVE_CHECKPOINT_MAGIC              NATIVE_CHECKPOINT_FOURCC('C', 'T', 'R', 'C')
-#define NATIVE_CHECKPOINT_VERSION            18u
+#define NATIVE_CHECKPOINT_VERSION            19u
 #define NATIVE_CHECKPOINT_ADDRESS_RANGE_CAP  20u
 #define NATIVE_CHECKPOINT_CREDITS_STRING_CAP 4096u
 #define NATIVE_CHECKPOINT_LNG_STRING_CAP     4096u
@@ -1526,9 +1526,9 @@ internal void NativeCheckpoint_RelocateSDataPointers(const struct NativeCheckpoi
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &impact->target);
 		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &impact->bsp);
 	}
-	for (u32 i = 0; i < len(sdata_static.garageDoorModels); i++)
+	for (u32 i = 0; i < len(sdata_static.borrowedModels); i++)
 	{
-		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.garageDoorModels[i]);
+		NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.borrowedModels[i]);
 	}
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.arcade_difficultyParams);
 	NativeCheckpoint_RelocatePointerSlot(oldHeader, liveHeader, &sdata_static.cup_difficultyParams);

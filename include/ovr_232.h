@@ -279,6 +279,8 @@ enum AHPauseIconIndex
 	AH_PAUSE_ICON_PLATINUM_RELIC = 8,
 	AH_PAUSE_ICON_FIRST_TOKEN = 9,
 	AH_PAUSE_ICON_TROPHY = 14,
+	// The crate of secret rewards, which is not in the retail table.
+	AH_PAUSE_ICON_SECRET = 15,
 };
 
 enum AHPauseConstants
