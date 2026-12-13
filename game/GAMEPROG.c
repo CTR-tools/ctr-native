@@ -1,4 +1,6 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
+#include <game/adventure-rules/AdventureSlots.h>
 #include <game/custom-characters/character_adventure.h>
 #include <game/custom-characters/character_records.h>
 #include <platform/custom-tracks/native_track_library.h>
@@ -213,11 +215,6 @@ int GAMEPROG_CustomSaveGhost(int levelID, const struct GhostHeader *ghost)
 
 void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 {
-	s32 goldBonus = 0;
-	s16 numGems = 0;
-	s16 numPurple = 0;
-	s32 oxidePercent = 0;
-	b16 allGoldOrPlatinumRelics = true;
 	struct GameTracker *gGT;
 	struct MetaDataLEV *mdLev;
 	s32 i;
@@ -226,9 +223,6 @@ void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 	// reward-counting, and final-sum register allocation.
 	{
 		struct GameTracker *initialGT = GAME_TRACKER;
-		initialGT->currAdvProfile.numRelics = 0;
-		initialGT->currAdvProfile.numTrophies = 0;
-		initialGT->currAdvProfile.numKeys = 0;
 		initialGT->currAdvProfile.numCtrTokens.total = 0;
 		for (i = 0; i < 5; i++)
 		{
@@ -239,21 +233,11 @@ void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 	i = 0;
 	gGT = GAME_TRACKER;
 	mdLev = &data.metaDataLEV[0];
-	// Count rewards in retail order, including the separate purple-token bonus.
+	// Count tokens in retail order, including the separate purple-token bonus.
 	for (; i < ADV_REWARD_RELIC_TRACK_COUNT; i++)
 	{
-		if (CHECK_ADV_BIT(adv->rewards, ADV_REWARD_FIRST_SAPPHIRE_RELIC + i))
-		{
-			gGT->currAdvProfile.numRelics++;
-		}
-
 		if (i < ADV_REWARD_RACE_TRACK_COUNT)
 		{
-			if (CHECK_ADV_BIT(adv->rewards, ADV_REWARD_FIRST_TROPHY + i))
-			{
-				gGT->currAdvProfile.numTrophies++;
-			}
-
 			if (CHECK_ADV_BIT(adv->rewards, ADV_REWARD_FIRST_CTR_TOKEN + i))
 			{
 				// increment number of tokens, based on
@@ -265,67 +249,22 @@ void GAMEPROG_AdvPercent(struct AdvProgress *adv)
 			}
 		}
 
-		// Boss keys
-		if (i < ADV_REWARD_HUB_COUNT)
-		{
-			if (CHECK_ADV_BIT(adv->rewards, ADV_REWARD_FIRST_BOSS_KEY + i))
-			{
-				gGT->currAdvProfile.numKeys++;
-			}
-		}
-
-		// Gem cups
-		if (i < ADV_REWARD_GEM_COUNT)
-		{
-			if (CHECK_ADV_BIT(adv->rewards, ADV_REWARD_FIRST_GEM + i))
-			{
-				numGems++;
-			}
-		}
-
 		if (i < ADV_REWARD_HUB_COUNT)
 		{
 			if (CHECK_ADV_BIT(adv->rewards, ADV_REWARD_FIRST_PURPLE_TOKEN + i))
 			{
-				numPurple++;
 				// Purple tokens also occupy the fifth color group.
 				gGT->currAdvProfile.numCtrTokens.color[4]++;
 			}
 		}
-
-		// The second Oxide win upgrades the bonus from 2% to 3%.
-		if (i < ADV_REWARD_OXIDE_BEAT_COUNT)
-		{
-			if (CHECK_ADV_BIT(adv->rewards, ADV_REWARD_BEAT_OXIDE_FIRST + i))
-			{
-				if (i == 0)
-				{
-					oxidePercent = 2;
-				}
-				else if (i == 1)
-				{
-					oxidePercent = 3;
-				}
-			}
-		}
 	}
 
-	// The final percent requires every track's gold-or-platinum reward bit.
-	for (i = 0; i < ADV_REWARD_RELIC_TRACK_COUNT; i++)
-	{
-		allGoldOrPlatinumRelics = allGoldOrPlatinumRelics && CHECK_ADV_BIT(adv->rewards, ADV_REWARD_FIRST_GOLD_RELIC + i);
-	}
-
-	if (allGoldOrPlatinumRelics)
-	{
-		goldBonus = 1;
-	}
-	{
-		struct GameTracker *completedGT = GAME_TRACKER;
-		completedGT->currAdvProfile.completionPercent =
-		    goldBonus + (oxidePercent + ((completedGT->currAdvProfile.numRelics + completedGT->currAdvProfile.numTrophies) * 2 +
-		                                 completedGT->currAdvProfile.numKeys + completedGT->currAdvProfile.numCtrTokens.total + numPurple + numGems));
-	}
+	struct AdventureSummary summary;
+	AdventureSession_Summary(adv->rewards, &summary);
+	gGT->currAdvProfile.numTrophies = summary.trophies;
+	gGT->currAdvProfile.numKeys = summary.keys;
+	gGT->currAdvProfile.numRelics = summary.relics;
+	gGT->currAdvProfile.completionPercent = summary.percent;
 }
 
 
@@ -449,6 +388,7 @@ void GAMEPROG_InitFullMemcard(struct MemcardData *mcd)
 	// clear, this port's extension included
 	memset(mcd, 0, sizeof(struct MemcardData));
 	CustomCharacter_ResetAdventureCard();
+	AdventureSlots_ResetCard();
 	memset(sdata->customRecordIdentitiesSaved, 0, sizeof(sdata->customRecordIdentitiesSaved));
 	GAMEPROG_NewProfile_OutsideAdv(save);
 	i = 0;
@@ -474,6 +414,7 @@ void GAMEPROG_NewProfile_InsideAdv(struct AdvProgress *adv)
 	if (adv == &sdata->advProgress)
 	{
 		CustomCharacter_ResetAdventure();
+		AdventureSession_EndCustom();
 	}
 	// clear
 	memset(adv, 0x0, sizeof(struct AdvProgress));

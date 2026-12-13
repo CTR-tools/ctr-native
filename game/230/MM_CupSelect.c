@@ -105,7 +105,7 @@ void MM_CupSelect_MenuProc(struct RectMenu *menu)
 				return;
 			}
 
-			if (g_config.customCups)
+			if (g_config.expandedModes)
 			{
 				MM_CustomCupSelect_EnterKind(0);
 				RECTMENU_ClearInput();

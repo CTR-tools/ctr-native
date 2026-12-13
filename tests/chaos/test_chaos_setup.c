@@ -1,5 +1,9 @@
 #include <shared/ctr_test.h>
 #include <common.h>
+#include <game/adventure-rules/AdventureRandomizer.h>
+#include <game/adventure-rules/AdventureRulesFiles.h>
+#include <game/adventure-rules/AdventureSession.h>
+#include <platform/native_folder_dialog.h>
 
 struct sData sdata_static;
 NativeConfig g_config;
@@ -17,7 +21,6 @@ static bool s_drewEffects;
 static bool s_drewConfirm;
 static s16 s_confirmColor;
 static bool s_drewOnOff;
-static int s_finishes;
 static int s_returns;
 static bool s_drewBeforeExit;
 static int s_testLevel;
@@ -62,6 +65,14 @@ const char *LANG_GetString(s32 index)
 	{
 		return players[index - LNG_PLAYER_1];
 	}
+	if (index == LNG_EXPANDED_ADVENTURE_TRACK_MISSING)
+	{
+		return "MISSING {track}";
+	}
+	if (index == LNG_EXPANDED_ADVENTURE_RULES_LINE)
+	{
+		return "LINE {line}: {reason}";
+	}
 	static char values[LNG_EXPANDED_STRING_COUNT][24];
 	if (index < LNG_EXPANDED_STRING_BASE || index >= LNG_EXPANDED_STRING_END)
 	{
@@ -87,27 +98,86 @@ void GAMEPROG_ResetAdvMultiplayer(struct AdvMultiplayerSettings *settings)
 void MainRaceTrack_RequestLoad(s16 level)
 {
 	s_testLevel = level;
+	s_drewBeforeExit = s_drawnFrames != 0 && s_drawnRows != 0;
 }
 void RECTMENU_Hide(struct RectMenu *menu)
 {
 	menu->state |= NEEDS_TO_CLOSE;
 }
 
-void MM_NewLoad_FinishChaosSetup(void)
-{
-	s_finishes++;
-	s_drewBeforeExit = s_drawnFrames != 0 && s_drawnRows != 0;
-}
-
-void MM_NewLoad_ReturnFromChaosSetup(void)
+static void CountedResume(void)
 {
 	s_returns++;
 	s_drewBeforeExit = s_drawnFrames != 0 && s_drawnRows != 0;
 }
 
+static int s_nameEntries;
+static int s_racerReturns;
+void SubmitName_RestoreName(s16 mode)
+{
+	(void)mode;
+	s_nameEntries++;
+}
+void MM_NewLoad_ReopenCharacterSelect(void)
+{
+	s_racerReturns++;
+}
+
+static enum NativeFolderDialogResult s_dialogResult;
+static int s_loads;
+static int s_saves;
+static int s_randomizes;
+static bool s_randomizeResult;
+s32 DecalFont_GetLineWidth(char *text, s16 font) { (void)font; return (s32)strlen(text); }
+s32 DecalFont_DrawMultiLine(char *text, s16 x, s16 y, s16 width, s16 font, s16 flags)
+{ (void)text; (void)x; (void)y; (void)width; (void)font; (void)flags; return 0; }
+int NativeFileDialog_OpenAdventureRules(void) { return 1; }
+int NativeFileDialog_SaveAdventureRules(void) { return 1; }
+enum NativeFolderDialogResult NativeFolderDialog_Result(void) { return s_dialogResult; }
+const char *NativeFolderDialog_Path(void) { return "rules.toml"; }
+s32 MixRNG_Scramble(void) { return 7; }
+uint32_t Platform_RandomSeed(void) { return 7; }
+static bool s_lacksTracks;
+bool AdventureRandomizer_LacksTracks(const struct AdventureRandomizerOptions *options) { (void)options; return s_lacksTracks; }
+bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options, uint32_t seed)
+{
+	(void)options;
+	(void)seed;
+	s_randomizes++;
+	return s_randomizeResult;
+}
+// Customize has a suite of its own.
+static int s_customizes;
+struct RectMenu *MM_AdventureCustomize_Enter(void)
+{
+	s_customizes++;
+	return &sdata->adventureCustomizeMenu;
+}
+bool AdventureSession_IsCustom(void) { return s_loads > 0; }
+static struct AdventureSecrets s_secrets;
+void AdventureSession_HidePortals(struct AdventureSecrets secrets) { s_secrets = secrets; }
+enum AdventureRulesImport AdventureRulesFiles_Import(const char *path, struct NativeAdventureRulesError *error)
+{
+	(void)path;
+	(void)error;
+	s_loads++;
+	return ADV_RULES_IMPORTED;
+}
+bool AdventureRulesFiles_Export(const char *path)
+{
+	(void)path;
+	s_saves++;
+	return true;
+}
+
 // Exercise the real input callback; drawing doubles record submissions, not pixels.
 #include <game/230/chaos/MM_ChaosTestRace.c>
+// Chaos Setup's way back is counted; the screen it returns to is exercised on its own.
+#define MM_AdventureOptions_Resume CountedResume
 #include <game/230/chaos/MM_ChaosConfig.c>
+#undef MM_AdventureOptions_Resume
+#include <game/230/MM_AdventureOptions.c>
+#include <game/230/MM_AdventureRandomize.c>
 #include <game/MAIN/MainFreeze_Chaos.c>
 
 static const char *s_drawnLabels[FULLSCREEN_MENU_MAX_VISIBLE_ROWS];
@@ -218,7 +288,6 @@ static void EnterSetup(void)
 		sdata->chaosSettings.effects[effect] = ChaosEffect_Def((ChaosEffectId)effect) != NULL;
 	}
 	sdata->chaosSettings.enabledCount = ChaosEffect_CountEnabled(sdata->chaosSettings.effects);
-	s_finishes = 0;
 	s_returns = 0;
 	s_sessionFinishes = 0;
 	s_sessionReturns = 0;
@@ -306,7 +375,7 @@ static void TestEffectsCommitAndPageTransitions(void)
 	CTR_TEST_CHECK_EQ(s_returns, 0, "Effects Back stays inside the setup screen");
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.numSettings - 1;
 	Frame(BTN_CROSS, 0);
-	CTR_TEST_CHECK_EQ(s_finishes, 1, "Confirm proceeds once");
+	CTR_TEST_CHECK_EQ(s_returns, 1, "Confirm proceeds once");
 	CTR_TEST_CHECK(s_drewBeforeExit, "Confirm draws before handing control back to the chain");
 }
 
@@ -343,7 +412,7 @@ static void TestConfirmRequiresAnEffect(void)
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.numSettings - 1;
 	Frame(BTN_CROSS, 0);
 	Frame(BTN_CIRCLE, 0);
-	CTR_TEST_CHECK_EQ(s_finishes, 0, "neither activation button can finish an empty Chaos selection");
+	CTR_TEST_CHECK_EQ(s_returns, 0, "neither activation button can finish an empty Chaos selection");
 	CTR_TEST_CHECK_EQ(s_returns, 0, "a disabled Confirm keeps the creation settings open");
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.effectsRow;
 	Frame(BTN_CROSS, 0);
@@ -353,7 +422,7 @@ static void TestConfirmRequiresAnEffect(void)
 	CTR_TEST_CHECK_EQ(s_confirmColor, ORANGE, "Confirm regains its normal color as soon as an effect is selected");
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.numSettings - 1;
 	Frame(BTN_CROSS, 0);
-	CTR_TEST_CHECK_EQ(s_finishes, 1, "one selected effect is sufficient to confirm creation");
+	CTR_TEST_CHECK_EQ(s_returns, 1, "one selected effect is sufficient to confirm creation");
 	CTR_TEST_CHECK(s_drewBeforeExit, "re-enabled Confirm preserves the draw-before-exit handoff");
 }
 
@@ -422,7 +491,7 @@ static void TestResidentRestore(void)
 	CTR_TEST_CHECK(!s_drewInterval && s_drewEffects && s_drewConfirm, "the restored row cache agrees with the restored trigger");
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.numSettings - 1;
 	Frame(BTN_CROSS, 0);
-	CTR_TEST_CHECK_EQ(s_finishes, 1, "Confirm still proceeds from the restored layout");
+	CTR_TEST_CHECK_EQ(s_returns, 1, "Confirm still proceeds from the restored layout");
 }
 
 static void TestPauseEntryVisibility(void)
@@ -523,7 +592,7 @@ static void TestReadOnlyPauseView(void)
 	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &pause, "Settings Back returns to the original pause menu");
 	CTR_TEST_CHECK_EQ(pause.rowSelected, 4, "the pause menu retains its selected action");
 	CTR_TEST_CHECK((s_tracker.gameMode1 & PAUSE_1) != 0, "closing the viewer keeps the game paused");
-	CTR_TEST_CHECK_EQ(s_finishes + s_returns, 0, "the viewer never calls the new-file chain");
+	CTR_TEST_CHECK_EQ(s_returns, 0, "the viewer never calls the new-file chain");
 
 	// All players may inspect pause settings, matching the parent pause menu.
 	MM_ChaosConfig_OpenReadOnly(&pause);
@@ -729,7 +798,7 @@ static void TestSessionSetup(void)
 	MM_menuChaosConfig.rowSelected = sdata->chaosMenu.numSettings - 1;
 	Frame(BTN_CROSS, 0);
 	CTR_TEST_CHECK_EQ(s_sessionFinishes, 1, "Confirm resumes session selection");
-	CTR_TEST_CHECK_EQ(s_finishes, 0, "session Confirm does not advance Adventure creation");
+	CTR_TEST_CHECK_EQ(s_returns, 0, "session Confirm does not advance Adventure creation");
 	MM_ChaosConfig_OpenSession();
 	Frame(BTN_TRIANGLE, 0);
 	CTR_TEST_CHECK_EQ(s_sessionReturns, 1, "Back returns to the session mode prompt");
@@ -867,10 +936,10 @@ static void TestAdventureDistributionSetup(void)
 	sdata->chaosSettings.trigger = CHAOS_TRIGGER_EXTERNAL;
 	SelectSetting(CHAOS_SETTING_CONFIRM);
 	Frame(BTN_CROSS, 0);
-	CTR_TEST_CHECK(s_finishes == 0 && s_confirmColor == GRAY, "Adventure cannot confirm a restored personal External combination");
+	CTR_TEST_CHECK(s_returns == 0 && s_confirmColor == GRAY, "Adventure cannot confirm a restored personal External combination");
 	sdata->chaosSettings.trigger = CHAOS_TRIGGER_INTERVAL;
 	Frame(BTN_CROSS, 0);
-	CTR_TEST_CHECK_EQ(s_finishes, 1, "Adventure can confirm personal rules with only player two participating");
+	CTR_TEST_CHECK_EQ(s_returns, 1, "Adventure can confirm personal rules with only player two participating");
 	CTR_TEST_CHECK_EQ(s_sessionFinishes, 0, "Adventure confirmation keeps its own creation flow");
 	struct RectMenu pause = {0};
 	MM_ChaosConfig_OpenReadOnly(&pause);
@@ -1085,8 +1154,216 @@ static void TestChaosRaceShortcut(void)
 	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &pause, "pause Start returns to the pause menu");
 }
 
+static void AdventureFrame(struct RectMenu *menu, int tapped)
+{
+	sdata->frameCounter++;
+	s_drawnRows = 0;
+	sdata->gGamepads->gamepad[0].buttonsTapped = tapped;
+	sdata->gGamepads->gamepad[0].buttonsHeldCurrFrame = 0;
+	sdata->AnyPlayerHold = 0;
+	menu->funcPtr(menu);
+}
+
+static void SelectRandomizeRow(int label)
+{
+	for (int row = 0; row < s_randomizePages[s_randomizePage].rowCount; row++)
+	{
+		if (s_randomizePages[s_randomizePage].rows[row].label == label)
+		{
+			sdata->adventureRandomizeMenu.rowSelected = (s16)row;
+			return;
+		}
+	}
+	CtrTest_Bail("no such row on this page");
+}
+
+static void TestRandomizeScreen(void)
+{
+	struct RectMenu *menu = MM_AdventureRandomize_Enter();
+	int off = 0;
+	for (int page = 0; page < ADV_RANDOMIZE_PAGE_COUNT; page++)
+	{
+		for (int row = 0; row < s_randomizePages[page].rowCount; row++)
+		{
+			const struct AdventureRandomizeRow *entry = &s_randomizePages[page].rows[row];
+			off += entry->kind == ADV_RANDOMIZE_ROW_TOGGLE && entry->toggle != &s_randomizeOptions.gateRequirements && !*entry->toggle;
+		}
+	}
+	CTR_TEST_CHECK(off == 0 && s_randomizeOptions.customTracks != ADV_RANDOMIZER_CUSTOM_NONE, "every option starts on");
+	CTR_TEST_CHECK(!s_randomizeOptions.gateRequirements, "but the requirements of the gates");
+	s_randomizeOptions = (struct AdventureRandomizerOptions){.destinations = true};
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY);
+	s_randomizeResult = true;
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_randomizes == 1 && s_randomizeNotice == LNG_EXPANDED_ADVENTURE_RANDOMIZED, "Apply rearranges the adventure and says so");
+	s_randomizeResult = false;
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_randomizes == 2 && s_randomizeNotice == LNG_EXPANDED_ADVENTURE_RANDOMIZE_FAILED, "and says when it cannot");
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_DESTINATIONS);
+	AdventureFrame(menu, BTN_RIGHT);
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY);
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(!s_randomizeOptions.destinations && s_randomizes == 2, "with nothing to randomize Apply does nothing");
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_REWARDS);
+	AdventureFrame(menu, BTN_RIGHT);
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_KEYS);
+	AdventureFrame(menu, BTN_RIGHT);
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY);
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_randomizeOptions.rewards && s_randomizeOptions.keys && s_randomizes == 3, "rewards and keys can be asked for on their own");
+	s_randomizeOptions = (struct AdventureRandomizerOptions){0};
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_BOSSES);
+	AdventureFrame(menu, BTN_CROSS);
+	for (int row = 0; row < (int)len(s_randomizeBossRows); row++)
+	{
+		menu->rowSelected = (s16)row;
+		AdventureFrame(menu, BTN_RIGHT);
+	}
+	sdata->ptrDesiredMenu = NULL;
+	AdventureFrame(menu, BTN_TRIANGLE);
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == NULL && s_randomizeMainRows[menu->rowSelected].page == ADV_RANDOMIZE_PAGE_BOSSES, "Back leaves the bosses' page for the row that opened it");
+	CTR_TEST_CHECK(s_randomizeOptions.bossCharacters && s_randomizeOptions.bossWeapons && s_randomizeOptions.bossTracks,
+	               "bosses, their weapons and their tracks are asked for apart");
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY);
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK_EQ(s_randomizes, 4, "bosses can be randomized on their own");
+	s_randomizeOptions = (struct AdventureRandomizerOptions){0};
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS);
+	AdventureFrame(menu, BTN_CROSS);
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_REQUIREMENTS_GATES);
+	AdventureFrame(menu, BTN_RIGHT);
+	AdventureFrame(menu, BTN_TRIANGLE);
+	CTR_TEST_CHECK(s_randomizeOptions.gateRequirements && !s_randomizeOptions.portalRequirements && !s_randomizeOptions.bossRequirements &&
+	                   s_randomizeMainRows[menu->rowSelected].page == ADV_RANDOMIZE_PAGE_REQUIREMENTS,
+	               "the requirements have a page that asks for each kind apart");
+	s_randomizeOptions = (struct AdventureRandomizerOptions){0};
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_CUP_TRACKS);
+	AdventureFrame(menu, BTN_RIGHT);
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY);
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_randomizeOptions.cupTracks && s_randomizes == 5, "so can the tracks of the gem cups");
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_POOL);
+	AdventureFrame(menu, BTN_CROSS);
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_POOL_CUSTOM);
+	AdventureFrame(menu, BTN_LEFT);
+	CTR_TEST_CHECK_EQ(s_randomizeOptions.customTracks, ADV_RANDOMIZER_CUSTOM_COMPLETE, "the pool's page picks the custom tracks");
+	AdventureFrame(menu, BTN_TRIANGLE);
+	s_lacksTracks = true;
+	SelectRandomizeRow(LNG_EXPANDED_ADVENTURE_RANDOMIZE_APPLY);
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_randomizes == 5 && s_randomizeNotice == LNG_EXPANDED_ADVENTURE_RANDOMIZE_NO_TRACKS, "an empty pool is told apart");
+	s_lacksTracks = false;
+	s_randomizeOptions = (struct AdventureRandomizerOptions){.destinations = true};
+	sdata->ptrDesiredMenu = NULL;
+	AdventureFrame(menu, BTN_TRIANGLE);
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &sdata->adventureOptionsMenu, "Back returns to Adventure Options");
+}
+
+static void TestAdventureOptionsScreen(void)
+{
+	CTR_TEST_SECTION("Adventure Options sets up Chaos and starts or leaves the new Adventure");
+	EnterSetup();
+	sdata->chaosSettings.armed = false;
+	s_nameEntries = 0;
+	s_racerReturns = 0;
+	struct RectMenu *menu = MM_AdventureOptions_Enter();
+	CTR_TEST_CHECK(menu == &sdata->adventureOptionsMenu, "the screen is resident");
+	CTR_TEST_CHECK_EQ(menu->rowSelected, 6, "the cursor starts on Start, with no Chaos Setup row while Chaos is off");
+
+	menu->rowSelected = 0;
+	AdventureFrame(menu, BTN_RIGHT);
+	CTR_TEST_CHECK(sdata->chaosSettings.armed, "Right turns Chaos on");
+	menu->rowSelected = 1;
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &sdata->chaosMenu.menu, "the row it adds opens Chaos Setup");
+	MM_AdventureOptions_Resume();
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == menu, "which comes back here");
+
+	menu->rowSelected = 4;
+	AdventureFrame(menu, 0);
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(!s_surpriseOpen, "the original campaign has no Surprise Mode");
+
+	for (int row = 5; row <= 6; row++)
+	{
+		menu->rowSelected = (s16)row;
+		s_dialogResult = NATIVE_FOLDER_DIALOG_PENDING;
+		AdventureFrame(menu, 0);
+		AdventureFrame(menu, BTN_CROSS);
+		AdventureFrame(menu, BTN_TRIANGLE);
+		s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
+		AdventureFrame(menu, 0);
+	}
+	CTR_TEST_CHECK(s_loads == 1 && s_saves == 1, "Load and Save use the file the dialog returns");
+	CTR_TEST_CHECK_EQ(s_racerReturns, 0, "input waits while a dialog is open");
+	s_dialogResult = NATIVE_FOLDER_DIALOG_CANCELLED;
+	AdventureFrame(menu, BTN_CROSS);
+	AdventureFrame(menu, 0);
+	CTR_TEST_CHECK_EQ(s_saves, 1, "a cancelled dialog does nothing");
+	AdventureOptions_NotifyRefusal(&(struct NativeAdventureRulesError){.line = 5, .message = "invalid track", .missingTrack = "my track"});
+	CTR_TEST_CHECK(strcmp(s_notice, "MISSING my track") == 0, "a refused file names the track to install");
+	AdventureOptions_NotifyRefusal(&(struct NativeAdventureRulesError){.line = 5, .message = "unknown field 'x'"});
+	CTR_TEST_CHECK(strcmp(s_notice, "LINE 5: unknown field 'x'") == 0, "or the line that is wrong");
+	AdventureOptions_NotifyRefusal(&(struct NativeAdventureRulesError){0});
+	CTR_TEST_CHECK(strcmp(s_notice, LANG_GetString(LNG_EXPANDED_ADVENTURE_RULES_UNUSABLE)) == 0, "or only that it cannot be used");
+
+	menu->rowSelected = 2;
+	sdata->ptrDesiredMenu = NULL;
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &sdata->adventureRandomizeMenu && s_randomizes == 0, "Randomize opens its own screen");
+	TestRandomizeScreen();
+	sdata->ptrDesiredMenu = NULL;
+
+	menu->rowSelected = 3;
+	AdventureFrame(menu, 0);
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &sdata->adventureCustomizeMenu && s_customizes == 1, "so does Customize");
+	sdata->ptrDesiredMenu = NULL;
+
+	menu->rowSelected = 4;
+	AdventureFrame(menu, 0);
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_surpriseOpen && menu->rowSelected == 0, "a custom adventure can have Surprise Mode, a page of its own");
+	menu->rowSelected = 1;
+	AdventureFrame(menu, 0);
+	AdventureFrame(menu, BTN_RIGHT);
+	CTR_TEST_CHECK(s_surprise.rewards && !s_surprise.destination, "which can hide the rewards alone");
+	menu->rowSelected = 0;
+	AdventureFrame(menu, 0);
+	AdventureFrame(menu, BTN_RIGHT);
+	CTR_TEST_CHECK(s_surprise.rewards && s_surprise.destination, "or the portals too");
+	menu->rowSelected = 1;
+	AdventureFrame(menu, 0);
+	AdventureFrame(menu, BTN_RIGHT);
+	CTR_TEST_CHECK(!s_surprise.rewards && s_surprise.destination, "or only them");
+	s_racerReturns = 0;
+	AdventureFrame(menu, BTN_TRIANGLE);
+	CTR_TEST_CHECK(!s_surpriseOpen && menu->rowSelected == 4 && s_racerReturns == 0, "Back returns to the row that opened it");
+	menu->rowSelected = 7;
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(s_secrets.destination && !s_secrets.rewards, "Start hides what was chosen");
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &data.menuSubmitName && s_nameEntries == 1, "Start goes on to name entry");
+
+	sdata->chaosSettings.durationSeconds = 25;
+	menu->rowSelected = 0;
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(!sdata->chaosSettings.armed && sdata->chaosSettings.durationSeconds == 25, "turning Chaos off keeps its rules");
+	AdventureFrame(menu, BTN_TRIANGLE);
+	CTR_TEST_CHECK_EQ(s_racerReturns, 1, "Back returns to character selection");
+
+	sdata->chaosSettings.armed = true;
+	memset(sdata->chaosSettings.effects, 0, sizeof(sdata->chaosSettings.effects));
+	sdata->chaosSettings.enabledCount = 0;
+	menu = MM_AdventureOptions_Enter();
+	sdata->ptrDesiredMenu = NULL;
+	AdventureFrame(menu, 0);
+	AdventureFrame(menu, BTN_CROSS);
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == NULL, "Chaos with no effect left cannot start");
+}
+
 int main(void)
 {
+	TestAdventureOptionsScreen();
 	TestCompatibleEffectRows();
 	TestIncompatibleSelectionCannotConfirm();
 	TestTriggerLayoutAndIntervalRetention();

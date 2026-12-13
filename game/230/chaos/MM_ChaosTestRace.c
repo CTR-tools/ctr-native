@@ -19,8 +19,7 @@ void MM_ChaosTestRace_Start(ChaosEffectId effect)
 		.enabledCount = 1,
 	};
 	sdata->chaosSettings.effects[effect] = true;
-	MM_NewLoad_FinishChaosSetup();
-	// Unwind creation normally, then load directly instead of visiting the garage.
+	// Load directly instead of visiting the garage.
 	MM_TITLE_MENU_STATE = TITLE_MENU_STATE_IN_MENU;
 	sdata->newLoad.previousMenu = NULL;
 	MM_Title_CameraReset();

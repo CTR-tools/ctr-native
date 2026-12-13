@@ -72,6 +72,40 @@ typedef s32 BossGarageDoorDirection;
 
 CTR_STATIC_ASSERT(sizeof(BossGarageDoorDirection) == 0x4);
 
+enum AHRequirementPart
+{
+	AH_REQUIREMENT_ITEM,
+	AH_REQUIREMENT_X,
+	AH_REQUIREMENT_ONES,
+	AH_REQUIREMENT_TENS,
+	AH_REQUIREMENT_PART_COUNT,
+	// As many as a requirement has clauses.
+	AH_REQUIREMENT_MAX_COUNT = 4,
+	AH_REQUIREMENT_LEAF_COUNT = 2,
+};
+
+// What a locked warp pad, door or boss garage shows as asked for; none once it is open.
+struct AHRequirements
+{
+	struct Instance *parts[AH_REQUIREMENT_MAX_COUNT][AH_REQUIREMENT_PART_COUNT];
+
+	// 0x40
+	SVec3 spin;
+	// The usual depth bias of the two instances that close the opening behind.
+	s8 leafBiases[AH_REQUIREMENT_LEAF_COUNT];
+
+	// 0x48
+	u8 rewardKinds[AH_REQUIREMENT_MAX_COUNT];
+	u8 amounts[AH_REQUIREMENT_MAX_COUNT];
+
+	// 0x50
+	s32 count;
+
+	// 0x54 bytes large
+};
+
+CTR_STATIC_ASSERT(sizeof(struct AHRequirements) == 0x54);
+
 struct BossGarageDoor
 {
 	BossGarageDoorDirection direction;
@@ -84,10 +118,13 @@ struct BossGarageDoor
 	SVec3 rot;
 	s16 _pad_rot;
 
-	// 0x14 bytes large
+	// 0x14
+	struct AHRequirements requirements;
+
+	// 0x68 bytes large
 };
 
-CTR_STATIC_ASSERT(sizeof(struct BossGarageDoor) == 0x14);
+CTR_STATIC_ASSERT(sizeof(struct BossGarageDoor) == 0x68);
 enum WoodDoorCamFlags
 {
 	WdCam_None = 0,
@@ -143,30 +180,27 @@ struct WoodDoor
 	AdventureHubDoorID doorID;
 	s16 padding_0x36;
 
-	// 0x38 bytes large
+	// 0x38
+	struct AHRequirements requirements;
+
+	// 0x8c bytes large
 };
 
-CTR_STATIC_ASSERT(sizeof(struct WoodDoor) == 0x38);
+CTR_STATIC_ASSERT(sizeof(struct WoodDoor) == 0x8c);
 
 enum WarpPadInstanceSet
 {
-	// instances that appear
-	// when warppad is closed
-	WPIS_CLOSED_ITEM = 0,
-	WPIS_CLOSED_X,
-	WPIS_CLOSED_1S,
-	WPIS_CLOSED_10S,
-
 	// istances that appear
 	// when warppad is open
 	WPIS_OPEN_BEAM,
 	WPIS_OPEN_RING1,
 	WPIS_OPEN_RING2,
 	WPIS_OPEN_PRIZE1,
-	WPIS_OPEN_PRIZE2,
-	WPIS_OPEN_PRIZE3,
 
-	WPIS_NUM_INSTANCES
+	// A trophy, a challenge and the three grades of a relic race.
+	WPIS_PRIZE_COUNT = 5,
+
+	WPIS_NUM_INSTANCES = WPIS_OPEN_PRIZE1 + WPIS_PRIZE_COUNT
 };
 
 enum AdventureHubItemTypeID
@@ -232,6 +266,7 @@ enum AHPausePageType
 	AH_PAUSE_PAGE_HUB = 0,
 	AH_PAUSE_PAGE_TOKEN_TOTALS,
 	AH_PAUSE_PAGE_RELIC_TOTALS,
+	AH_PAUSE_PAGE_CUP_ROOM,
 };
 
 enum AHPauseIconIndex
@@ -244,20 +279,19 @@ enum AHPauseIconIndex
 	AH_PAUSE_ICON_PLATINUM_RELIC = 8,
 	AH_PAUSE_ICON_FIRST_TOKEN = 9,
 	AH_PAUSE_ICON_TROPHY = 14,
+	// The crate of secret rewards, which is not in the retail table.
+	AH_PAUSE_ICON_SECRET = 15,
 };
 
 enum AHPauseConstants
 {
 	AH_PAUSE_MENU_PAGE_COUNT = 7,
-	AH_PAUSE_MEMBER_COUNT = 0xe,
+	AH_PAUSE_RETAIL_MEMBER_COUNT = 0xe,
+	// Five rewards in each of the five rows of a custom hub page, and the boss.
+	AH_PAUSE_MEMBER_COUNT = 26,
 	AH_PAUSE_ICON_COUNT = 15,
 	AH_PAUSE_GEM_ICON_COUNT = 5,
 	AH_PAUSE_TOKEN_ICON_COUNT = 5,
-	AH_PAUSE_PURPLE_TOKEN_INDEX = 4,
-	AH_PAUSE_RELIC_ICON_COUNT = 3,
-	AH_PAUSE_CTR_TOKEN_TRACK_COUNT = 0x10,
-	AH_PAUSE_RELIC_TRACK_COUNT = 0x12,
-	AH_PAUSE_PURPLE_TOKEN_COUNT = 4,
 };
 
 struct AHPauseMember
@@ -281,10 +315,10 @@ struct PauseObject
 	// 0x0
 	struct AHPauseMember members[AH_PAUSE_MEMBER_COUNT];
 
-	// 0xE0
+	// 0x1a0
 	struct Thread *t;
 
-	// 0xe4 -- size
+	// 0x1a4 -- size
 };
 
 CTR_STATIC_ASSERT(sizeof(struct AHPauseMember) == 0x10);
@@ -292,9 +326,9 @@ CTR_STATIC_ASSERT(offsetof(struct AHPauseMember, iconIndex) == 0x0);
 CTR_STATIC_ASSERT(offsetof(struct AHPauseMember, unlockFlags) == 0x2);
 CTR_STATIC_ASSERT(offsetof(struct AHPauseMember, rot) == 0x4);
 CTR_STATIC_ASSERT(offsetof(struct AHPauseMember, inst) == 0xc);
-CTR_STATIC_ASSERT(sizeof(struct PauseObject) == 0xe4);
+CTR_STATIC_ASSERT(sizeof(struct PauseObject) == 0x1a4);
 CTR_STATIC_ASSERT(offsetof(struct PauseObject, members) == 0x0);
-CTR_STATIC_ASSERT(offsetof(struct PauseObject, t) == 0xe0);
+CTR_STATIC_ASSERT(offsetof(struct PauseObject, t) == 0x1a0);
 
 struct AHPausePage
 {
@@ -342,68 +376,64 @@ CTR_STATIC_ASSERT(offsetof(struct AHPauseInstance, lightDir) == 0xc);
 struct WarpPad
 {
 	// 0x0
-	// NOTE(aalhendi): These views share the ten retail instance slots. Creation
-	// walks each visual group; animation and destruction use the complete array.
+	struct AHRequirements requirements;
+
+	// 0x54
+	// NOTE(aalhendi): These views share the instance slots, the retail ten plus the
+	// extra prizes. Creation walks each visual group; animation and destruction use
+	// the complete array.
 	union
 	{
 		struct Instance *inst[WPIS_NUM_INSTANCES];
 		struct
 		{
-			struct Instance *closed[4];
 			struct Instance *beam;
 			struct Instance *rings[2];
-			struct Instance *prizes[3];
+			struct Instance *prizes[WPIS_PRIZE_COUNT];
 		} visuals;
 	} slots;
 
-	// 0x28
+	// 0x74
 	SVec3 spinRot_Prize;
 	s16 _pad_spinRot_Prize;
 
-	// 0x30
+	// 0x7c
 	SVec3Slot spinRot_Wisp[2];
 
-	// 0x40
+	// 0x8c
 	SVec3 spinRot_Beam;
 	s16 _pad_spinRot_Beam;
 
-	// 0x48
+	// 0x94
 	SVec3 spinRot_Rewards;
 	s16 _pad_spinRot_Rewards;
 
-	// 0x50
+	// 0x9c
 	SVec3 lightDirGem;
 	s16 _pad_lightDirGem;
 
-	// 0x58
+	// 0xa4
 	SVec3 lightDirRelic;
 	s16 _pad_lightDirRelic;
 
-	// 0x60
+	// 0xac
 	SVec3 lightDirToken;
 	s16 _pad_lightDirToken;
 
-	// 0x68
-	s16 digit10s;
-
-	// 0x6a
-	s16 digit1s;
-
-	// 0x6c (1b*4)
+	// 0xb4
 	s16 levelID;
 
-	// 0x6e
-	// 0/3    1/3     2/3
-	// 0x0    0x555   0xAAA
-	u16 thirds[3];
+	// 0xb6
+	// Bobbing phase of the prizes, which each start a third of a turn after the last.
+	u16 bobPhase;
 
-	// 0x74
+	// 0xb8
 	s16 boolEnteredWarppad;
 
-	// 0x76
+	// 0xba
 	s16 framesWarping;
 
-	// 0x78 -- size
+	// 0xbc -- size, which the pool record caps at 0xc8
 };
 
 enum AHSaveObjFlags
@@ -825,7 +855,6 @@ extern struct OverlayDATA_232 D232;
 #define AH_LOAD_IN_PROGRESS        sdata->load_inProgress
 #define AH_MENU_EDGE_COLOR         sdata->battleSetup_Color_UI_1
 #define AH_HINT_STATE              sdata->AkuAkuHintState
-#define AH_BOSS_CHALLENGE_TEXT     data.lng_challenge
 #define AH_LEVEL_METADATA          data.metaDataLEV
 #define AH_WARP_CUPS               data.AdvCups
 #define AH_HUB_REQUIRED_KEYS       D232.keysNeededByHub
@@ -839,6 +868,5 @@ extern struct OverlayDATA_232 D232;
 #define AH_WARP_MENU_OPENED        sdata->boolOpenTokenRelicMenu
 #define AH_WARP_MENU               D232.menuTokenRelic
 #define AH_WARP_BATTLE_TIMES       D232.battleCrystalEventTime
-#define AH_WARP_CUP_TRACKS         data.advCupTrackIDs
 
 #endif

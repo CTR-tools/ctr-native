@@ -210,8 +210,7 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 			sdata->levelID = MainInit_StringToLevID(gGT->levelName);
 
 			// erase all memory loaded after first boot
-			LOAD_ResetExtraCharacterModels();
-			LOAD_ResetCharacterModelCache();
+			LOAD_ResetModels();
 			MEMPACK_PopToState(sdata->bookmarkID);
 		}
 
@@ -653,6 +652,11 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 			if ((gGT->gameMode1 & BATTLE_MODE) != 0)
 			{
 				LOAD_BorrowArenaIcons(gGT, bigfile);
+			}
+			if ((gGT->gameMode1 & ADVENTURE_ARENA) != 0)
+			{
+				LOAD_PrepareBorrowedModels(bigfile);
+				LOAD_StoreHubModels(gGT, lev);
 			}
 
 			gGT->ptrCircle = (u32)DecalGlobal_FindInLEV(lev, rdata.s_circle);

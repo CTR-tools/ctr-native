@@ -1,6 +1,7 @@
 #include <common.h>
 #include <chaos/chaos_save.h>
 #include <adventure_difficulty_save.h>
+#include <game/adventure-rules/AdventureSlots.h>
 #include <game/custom-characters/character_adventure.h>
 #include <game/custom-characters/character_records.h>
 #include <character_icon.h>
@@ -9,8 +10,18 @@
 static void SelectProfile_ApplyAdvMultiplayerCharacter(void);
 static const struct AdvMultiplayerSettings *SelectProfile_AdvSettingsToShow(const struct AdvProgress *adv, int slot);
 static b32 SelectProfile_CardSlotIsChaos(int slot);
+static b32 SelectProfile_AdvIsCustom(const struct AdvProgress *adv, int slot);
 static enum DifficultyLevel SelectProfile_AdvDifficultyToShow(const struct AdvProgress *adv, int slot);
 static int SelectProfile_EngineToShow(const struct AdvProgress *adv, int slot, int player, int defaultEngine);
+
+// The last slot whose adventure could not be loaded or saved; the message shows while it
+// stays selected.
+static struct
+{
+	bool active;
+	int slot;
+	int message;
+} s_adventureFailure;
 
 static const char *SelectProfile_DifficultyLabel(enum DifficultyLevel difficulty)
 {
@@ -163,6 +174,27 @@ static void SelectProfile_DrawEngineLabel(const struct AdvProgress *adv, int slo
 	}
 }
 
+// Draws a label down a profile's right border, one letter per line, shrunk when it is too long
+// for the side. Returns the opening it needs there.
+static int SelectProfile_DrawRightBorderLabel(const char *label, const RECT *profile, int color)
+{
+	enum { GAP_PADDING = 4, CORNERS_HEIGHT = 12, BORDER_CENTER_INSET = 2 };
+	const int letterCount = (int)strlen(label);
+	const int fullHeight = letterCount * data.font_charPixHeight[FONT_SMALL];
+	const int maxHeight = profile->h - CORNERS_HEIGHT;
+	const int height = fullHeight > maxHeight ? maxHeight : fullHeight;
+	const s32 scale = FP(1.0) * height / fullHeight;
+	const int x = profile->x + profile->w - BORDER_CENTER_INSET;
+	const int top = profile->y + (profile->h - height) / 2;
+	for (int i = 0; i < letterCount; i++)
+	{
+		char letter[] = {label[i], '\0'};
+		DecalFont_DrawLineScaledOT(letter, x, top + i * height / letterCount, FONT_SMALL, JUSTIFY_CENTER | color, scale,
+		                           sdata->gGT->pushBuffer_UI.ptrOT);
+	}
+	return height + GAP_PADDING;
+}
+
 void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s16 isHighlighted, s16 slotIndex, b32 isChaos, s16 menuFlag)
 {
 	struct GameTracker *gGT = sdata->gGT;
@@ -174,6 +206,7 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 	int nameColor;
 	int percentColor;
 	const char *difficultyLabel = NULL;
+	const char *customLabel = NULL;
 	const char *chaosLabel = NULL;
 
 	if ((menuFlag & SELECT_PROFILE_DRAW_STYLE_GREEN) != 0)
@@ -193,19 +226,24 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 		percentColor = WHITE;
 	}
 
-	// The row is identified by its profile slot, while the spinning models of the
-	// row come in threes.
-	int profileSlot = slotIndex;
-
-	slotIndex *= 3;
-	GAMEPROG_AdvPercent(adv);
-
 	if (adv->characterID < 0)
 	{
 		DecalFont_DrawLine(sdata->lngStrings[LNG_EMPTY], posX + 0x6c, posY + 0x17, FONT_BIG, JUSTIFY_CENTER | emptyColor);
 	}
 	else
 	{
+		const int profileSlot = slotIndex;
+		slotIndex *= 3;
+		// The save preview belongs to the active adventure, not the slot being replaced.
+		struct AdventureSummary summary;
+		if (adv == &sdata->advProgress)
+		{
+			AdventureSession_Summary(adv->rewards, &summary);
+		}
+		else
+		{
+			AdventureSlots_Summary(profileSlot, adv->rewards, &summary);
+		}
 		int numPlayers = SelectProfile_AdvSettingsToShow(adv, profileSlot)->numPlayers;
 		struct SelectProfileLoadSaveObj *obj = (struct SelectProfileLoadSaveObj *)sdata->ptrLoadSaveObj;
 		// A co-op profile shows the partner next to the first racer, and the group
@@ -229,17 +267,21 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 		DecalFont_DrawLine(adv->name, posX + 0x6c, posY + 0x29, FONT_BIG, JUSTIFY_CENTER | nameColor);
 
 		difficultyLabel = SelectProfile_DifficultyLabel(SelectProfile_AdvDifficultyToShow(adv, profileSlot));
+		if (SelectProfile_AdvIsCustom(adv, profileSlot))
+		{
+			customLabel = LANG_GetString(LNG_EXPANDED_ADVENTURE_CONFIGURATION_CUSTOM);
+		}
 		if (isChaos)
 		{
-		chaosLabel = LANG_GetString(LNG_EXPANDED_CHAOS);
+			chaosLabel = LANG_GetString(LNG_EXPANDED_CHAOS);
 		}
 
 		int profileTextColor = JUSTIFY_RIGHT | numberColor;
 
-		SelectProfile_PrintInteger(gGT->currAdvProfile.completionPercent, posX + 0x6a, posY + 0x17, 0, profileTextColor);
-		SelectProfile_PrintInteger(gGT->currAdvProfile.numTrophies, posX + 0x6a, posY + 5, 0, profileTextColor);
-		SelectProfile_PrintInteger(gGT->currAdvProfile.numKeys, posX + 0xb5, posY + 5, 0, profileTextColor);
-		SelectProfile_PrintInteger(gGT->currAdvProfile.numRelics, posX + 0xb5, posY + 0x17, 0, profileTextColor);
+		SelectProfile_PrintInteger(summary.percent, posX + 0x6a, posY + 0x17, 0, profileTextColor);
+		SelectProfile_PrintInteger(summary.trophies, posX + 0x6a, posY + 5, 0, profileTextColor);
+		SelectProfile_PrintInteger(summary.keys, posX + 0xb5, posY + 5, 0, profileTextColor);
+		SelectProfile_PrintInteger(summary.relics, posX + 0xb5, posY + 0x17, 0, profileTextColor);
 
 		DecalFont_DrawLine((char *)&sdata->s_percent_sign, posX + 0x70, posY + 0x17, FONT_BIG, percentColor);
 
@@ -269,16 +311,17 @@ void SelectProfile_DrawAdvProfile(struct AdvProgress *adv, int posX, int posY, s
 	enum { LABEL_GAP_PADDING = 6, TOP_LABEL_Y_OFFSET = 3, BOTTOM_LABEL_Y_OFFSET = 4 };
 	int centerX = posX + profileRect.w / 2;
 	int topGap = difficultyLabel != NULL ? DecalFont_GetLineWidth((char *)difficultyLabel, FONT_SMALL) + LABEL_GAP_PADDING : 0;
-	int bottomGap = chaosLabel != NULL ? DecalFont_GetLineWidth((char *)chaosLabel, FONT_SMALL) + LABEL_GAP_PADDING : 0;
+	int bottomGap = customLabel != NULL ? DecalFont_GetLineWidth((char *)customLabel, FONT_SMALL) + LABEL_GAP_PADDING : 0;
 	if (difficultyLabel != NULL)
 	{
 		DecalFont_DrawLine((char *)difficultyLabel, centerX, posY - TOP_LABEL_Y_OFFSET, FONT_SMALL, JUSTIFY_CENTER | numberColor);
 	}
-	if (chaosLabel != NULL)
+	if (customLabel != NULL)
 	{
-		DecalFont_DrawLine((char *)chaosLabel, centerX, posY + profileRect.h - BOTTOM_LABEL_Y_OFFSET, FONT_SMALL, JUSTIFY_CENTER | numberColor);
+		DecalFont_DrawLine((char *)customLabel, centerX, posY + profileRect.h - BOTTOM_LABEL_Y_OFFSET, FONT_SMALL, JUSTIFY_CENTER | numberColor);
 	}
-	RECTMENU_DrawInnerRectWithGaps(&profileRect, (s16)menuFlag, &gGT->backBuffer->otMem.uiOT[3], topGap, bottomGap);
+	const int rightGap = chaosLabel != NULL ? SelectProfile_DrawRightBorderLabel(chaosLabel, &profileRect, numberColor) : 0;
+	RECTMENU_DrawInnerRectWithGaps(&profileRect, (s16)menuFlag, &gGT->backBuffer->otMem.uiOT[3], topGap, bottomGap, rightGap);
 }
 
 
@@ -331,6 +374,7 @@ void SelectProfile_Init(s16 flags)
 	int i;
 
 	obj = (struct SelectProfileLoadSaveObj *)sdata->ptrLoadSaveObj;
+	s_adventureFailure.active = false;
 
 	if (obj == NULL)
 	{
@@ -950,11 +994,44 @@ static enum DifficultyLevel SelectProfile_AdvDifficultyToShow(const struct AdvPr
 	return AdvDifficultySave_Decode(SelectProfile_MemcardData()->extension.difficulty[slot]);
 }
 
-static void SelectProfile_LoadAdvProfile(int slot)
+static b32 SelectProfile_AdvIsCustom(const struct AdvProgress *adv, int slot)
+{
+	return adv == &sdata->advProgress ? AdventureSession_IsCustom() : AdventureSlots_IsCustom(slot);
+}
+
+static void SelectProfile_SetAdventureFailure(int slot, int message)
+{
+	s_adventureFailure.active = true;
+	s_adventureFailure.slot = slot;
+	s_adventureFailure.message = message;
+}
+
+static void SelectProfile_DrawAdventureFailure(int selectedSlot)
+{
+	if (s_adventureFailure.active && s_adventureFailure.slot == selectedSlot)
+	{
+		DecalFont_DrawLine((char *)LANG_GetString(s_adventureFailure.message), 0x100, 0xc3, FONT_SMALL, JUSTIFY_CENTER | RED);
+	}
+}
+
+// False, with the game's state untouched, when the slot's adventure cannot be played.
+static b32 SelectProfile_LoadAdvProfile(int slot)
 {
 	struct GameTracker *gGT = sdata->gGT;
 	struct MemcardProfile *memcard = SelectProfile_MemcardProfile();
 
+	static const int failures[] = {
+	    [ADV_SLOT_RULES_MISSING] = LNG_EXPANDED_ADVENTURE_RULES_MISSING,
+	    [ADV_SLOT_RULES_CHANGED] = LNG_EXPANDED_ADVENTURE_RULES_CHANGED,
+	    [ADV_SLOT_RULES_UNUSABLE] = LNG_EXPANDED_ADVENTURE_RULES_UNUSABLE,
+	};
+	s_adventureFailure.active = false;
+	enum AdventureSlotLoad result = AdventureSlots_Load(slot);
+	if (result != ADV_SLOT_LOADED)
+	{
+		SelectProfile_SetAdventureFailure(slot, failures[result]);
+		return false;
+	}
 	GAMEPROG_SyncGameAndCard(&memcard->gameSave.progress, &sdata->gameSave.progress);
 	sdata->advProgress = memcard->advProgress[slot];
 	SelectProfile_LoadAdvMultiplayer(slot);
@@ -964,11 +1041,21 @@ static void SelectProfile_LoadAdvProfile(int slot)
 	SelectProfile_ApplyAdvMultiplayerCharacter();
 	CustomCharacter_LoadAdventure(slot);
 	memmove(gGT->prevNameEntered, sdata->advProgress.name, sizeof(gGT->prevNameEntered));
+	return true;
 }
 
-static void SelectProfile_SaveAdvProfile(int slot)
+// False, with nothing written, when the adventure's rules file cannot be written.
+static b32 SelectProfile_SaveAdvProfile(int slot)
 {
 	struct MemcardProfile *memcard = SelectProfile_MemcardProfile();
+
+	s_adventureFailure.active = false;
+	if (!AdventureSlots_Save(slot))
+	{
+		SelectProfile_SetAdventureFailure(slot, LNG_EXPANDED_ADVENTURE_RULES_NOT_SAVED);
+		OtherFX_Play(5, 1);
+		return false;
+	}
 
 	sdata->unk_8008d73C_relatedToRowHighlighted = slot;
 	SelectProfile_CopyGameProgressToCard();
@@ -981,6 +1068,7 @@ static void SelectProfile_SaveAdvProfile(int slot)
 	RefreshCard_StartMemcardAction(3);
 	sdata->unk_memcardRelated_8008d928 = 1;
 	*SelectProfile_AllProfiles_ActionActive() = 1;
+	return true;
 }
 
 static void SelectProfile_StartGhostSave(struct RectMenu *menu)
@@ -1377,9 +1465,8 @@ static int SelectProfile_HandleSelection(struct RectMenu *menu, int rowCount)
 			*SelectProfile_AllProfiles_ActionActive() = 1;
 			*SelectProfile_AllProfiles_ExitToPrevious() = 1;
 		}
-		else if (SelectProfile_AdvProfileOccupied(menu->rowSelected))
+		else if (SelectProfile_AdvProfileOccupied(menu->rowSelected) && SelectProfile_LoadAdvProfile(menu->rowSelected))
 		{
-			SelectProfile_LoadAdvProfile(menu->rowSelected);
 			sdata->unk_8008d73C_relatedToRowHighlighted = menu->rowSelected;
 			*SelectProfile_AllProfiles_ActionActive() = 1;
 			*SelectProfile_AllProfiles_ActionDone() = 1;
@@ -1393,6 +1480,7 @@ static int SelectProfile_HandleSelection(struct RectMenu *menu, int rowCount)
 	else if ((sdata->memcardAction == SELECT_PROFILE_ACTION_DELETE) && (mode != SELECT_PROFILE_SCREEN_GHOST) &&
 	         SelectProfile_AdvProfileOccupied(menu->rowSelected))
 	{
+		AdventureSlots_Clear(menu->rowSelected);
 		GAMEPROG_NewProfile_InsideAdv(&SelectProfile_MemcardProfile()->advProgress[menu->rowSelected]);
 		SelectProfile_ClearAdvMultiplayer(menu->rowSelected);
 		CustomCharacter_ClearAdventureSlot(menu->rowSelected);
@@ -1560,6 +1648,7 @@ static void SelectProfile_DrawAll(struct RectMenu *menu, int rowCount, int saved
 			if (*SelectProfile_AllProfiles_OverwritePrompt() == 0)
 			{
 				SelectProfile_DrawAdvRows(menu, color);
+				SelectProfile_DrawAdventureFailure(menu->rowSelected);
 			}
 			else
 			{
@@ -1843,7 +1932,7 @@ draw_and_finish:
 		}
 		else
 		{
-			SelectProfile_SaveAdvProfile(menu->rowSelected);
+			doSave = SelectProfile_SaveAdvProfile(menu->rowSelected);
 		}
 
 		*SelectProfile_AllProfiles_TimerSaveComplete() = 0x3c;

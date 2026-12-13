@@ -47,6 +47,9 @@ s32 DecalFont_GetLineWidth(char *str, s16 font)
 int GAMEPROG_AdventureTimeLimit(int time) { return time; }
 int GAMEPROG_RelicTargetTime(int levelID, int tier) { (void)levelID; relicTargetsDrawn |= 1u << tier; return 1000; }
 b32 MainGameEnd_GotAllTimeCrates(struct GameTracker *gGT) { (void)gGT; return false; }
+int AdventureSession_RelicBest(int level) { (void)level; return -1; }
+int AdventureSession_RelicNext(int level) { (void)level; return 0; }
+int AdventureSession_PadOfLevel(int level) { return level; }
 int MainGameEnd_RelicTier(struct GameTracker *gGT, struct Driver *driver) { (void)gGT; (void)driver; return relicTier; }
 char *RECTMENU_DrawTime(int time) { (void)time; return ""; }
 void MainGameEnd_Initialize(void) {}

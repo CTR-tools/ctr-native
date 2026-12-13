@@ -58,7 +58,10 @@ invalidates entry pointers; the menu therefore navigates by identity.
 
 `NativeCharacterLibrary_PrepareActive` resolves skin parents after activation;
 custom identities take precedence over retail names. Missing, inactive, self or
-skin parents leave the entry standalone without changing the saved key. Family
+skin parents leave the entry standalone without changing the saved key. Names do not
+depend on activation: `Character_Name` (the parent's name for a skin) and
+`CustomCharacter_FullName` (`parent - skin`) in `character_policy.h` resolve the saved
+key, and every screen that names a character goes through them. Family
 queries in `character_skins.h` derive members from the prepared active roster.
 The expanded character select snapshots parents and skins and opens a per-player
 member list. `LOAD_Roster.h` prepares one candidate per family and consumes a
@@ -266,7 +269,7 @@ whole rows only. Cursors are restored by identity on entry.
   icon regardless of their origin.
 
 Race driver models, hub driver models and their rebuilt animations live in the host
-character arena (see [Memory Model](MEMORY_MODEL.md)), so they take nothing from the
+model arena (see [Memory Model](MEMORY_MODEL.md)), so they take nothing from the
 level's MEMPACK and survive connected-hub swaps. Podium models still use MEMPACK.
 Driver snapshots keep one path per model role. `game/LOAD/LOAD_CharacterDetail.h`
 owns the detail policy used by both retail model-file requests and custom model
@@ -286,7 +289,7 @@ driving animation, or the static frame). Decoding follows
 result is written uncompressed with the source's frame count, one frame for off;
 each axis's scale widens only when a frame would not fit a vertex byte. A detail
 is rebuilt only when it plays fallback frames or turns its own off, so default
-choices leave models untouched. Driver models are rebuilt in the character arena,
+choices leave models untouched. Driver models are rebuilt in the model arena,
 and keep their own animations when they do not fit. The management
 candidate is read and rebuilt in host memory. Selection previews are read into
 host memory but not rebuilt: they show only the straight pose, and a rebuild
@@ -521,8 +524,8 @@ for each candidate (`platform/custom-characters/import/xdelta/character_collect_
   the model files are rewritten once it is written.
 
 At load, `LOAD_ReadCustomCharacterFile` calls `NativeCharacterTextures_Bind` for each model
-file. Binding is per package: the first model assigns free pages of the VRAM extension and
-free palette slots of the bank's last page, uploads the pixels with `LoadImage`, and every model of the
+file. Binding is per package: the first model takes free pages of the VRAM extension and
+free palette slots of the bank's last page (`native_vram_extension.h`), uploads the pixels with `LoadImage`, and every model of the
 package then gets its layouts rewritten with the real page and palette. Previews and the
 review candidate release their bind; driver models are released with the character model
 cache at each level load (`NativeCharacterTextures_Reset`). Without free space, or with a

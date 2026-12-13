@@ -1,5 +1,6 @@
 #include <common.h>
 #include <race_field.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <platform/custom-tracks/native_track_library.h>
 
 enum
@@ -7,6 +8,17 @@ enum
 	MAIN_INIT_POOL_COUNT = 8,
 	// Races hold twice the retail objects: effects and custom rules can pile them up.
 	MAIN_INIT_RACE_OBJECT_SCALE = 2,
+	// Gem Stone Valley has the most pads: five cups and two relic-only ones.
+	MAIN_INIT_HUB_MAX_PADS = ADV_REWARD_GEM_COUNT + 2,
+	// Retail pads ask for one thing; a custom adventure's can ask for several.
+	MAIN_INIT_EXTRA_PAD_REQUIREMENTS = MAIN_INIT_HUB_MAX_PADS * (AH_REQUIREMENT_MAX_COUNT - 1),
+	// Its doors, at most two in a hub, and its boss garage show theirs too.
+	MAIN_INIT_OPENING_REQUIREMENTS = (2 + 1) * AH_REQUIREMENT_MAX_COUNT,
+	MAIN_INIT_EXTRA_REQUIREMENT_INSTANCES = (MAIN_INIT_EXTRA_PAD_REQUIREMENTS + MAIN_INIT_OPENING_REQUIREMENTS) * AH_REQUIREMENT_PART_COUNT,
+	// It can also show every reward of a portal, where retail shows one in a hub this full, and more
+	// pause icons.
+	MAIN_INIT_EXTRA_REWARD_INSTANCES = MAIN_INIT_HUB_MAX_PADS * (WPIS_PRIZE_COUNT - 1) + AH_PAUSE_MEMBER_COUNT - AH_PAUSE_RETAIL_MEMBER_COUNT,
+	MAIN_INIT_CUSTOM_ADVENTURE_INSTANCES = MAIN_INIT_EXTRA_REWARD_INSTANCES + MAIN_INIT_EXTRA_REQUIREMENT_INSTANCES,
 	MAIN_INIT_RENDER_ENTRY_BYTES = 2 * sizeof(void *),
 };
 
@@ -39,6 +51,10 @@ static void MainInit_GetPoolSpecs(struct GameTracker *gGT, struct MainInitPoolSp
 	const int extraRankDigits = sdata->loadedRaceFieldSize >= 10 ? gGT->numPlyrCurrGame : 0;
 	// Each extra kart can use an instance for itself and another for its wake.
 	int instanceCount = (renderBucketSize >> 5) * objectScale + 2 * extraRacers + extraRankDigits;
+	if (AdventureSession_IsCustom())
+	{
+		instanceCount += MAIN_INIT_CUSTOM_ADVENTURE_INSTANCES;
+	}
 	if (gGT->level1 != NULL && NativeTrackRegistry_Get(NativeTrackLibrary_Current(), gGT->levelID) != NULL)
 	{
 		enum { CUSTOM_TRACK_MAX_INSTANCE_POOL = 1024 };

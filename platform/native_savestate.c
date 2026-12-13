@@ -3,6 +3,7 @@
 #include <macros.h>
 
 #if defined(CTR_INTERNAL)
+#include <game/adventure-rules/AdventureSlots.h>
 #include "platform/native_checkpoint.h"
 #include "platform/native_checkpoint_file.h"
 #include "platform/native_log.h"
@@ -165,6 +166,10 @@ void NativeSaveState_RequestLoad(void)
 
 void NativeSaveState_BeginFrame(void)
 {
+	if ((s_quickSaveRequested || s_quickLoadRequested) && AdventureSlots_WritePending())
+	{
+		return;
+	}
 	if (s_quickSaveRequested != 0)
 	{
 		s_quickSaveRequested = 0;

@@ -16,7 +16,7 @@
 
 #define VRAM_WIDTH             (1024)
 // The PS1 VRAM is 1024x512. Rows below VRAM_EXTENSION_Y are an extension the retail
-// game never addresses; custom character textures live there, selected by
+// game never addresses; `native_vram_extension.h` places textures there, selected by
 // TPAGE_EXTENSION_BIT in a texture page.
 #define VRAM_EXTENSION_Y       (512)
 #define VRAM_HEIGHT            (1024)

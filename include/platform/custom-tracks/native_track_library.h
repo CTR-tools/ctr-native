@@ -60,6 +60,11 @@ int NativeTrackLibrary_SetMinimap(const struct NativeTrackMetadata *track, int c
 /* Unknown source modes remain selectable; explicit lists must include time_trial. */
 /* Arcade and VS require positive LEV detection, not just source tags. */
 int NativeTrackLibrary_AllowsDetectedMode(const struct NativeTrackMetadata *track, unsigned int mode);
+// Whether menus may offer the track for a mode.
+static inline int NativeTrackLibrary_IsOffered(const struct NativeTrackMetadata *track, unsigned int mode)
+{
+	return NativeTrackLibrary_IsEnabled(track) && NativeTrackLibrary_AllowsDetectedMode(track, mode);
+}
 void NativeTrackLibrary_Shutdown(void);
 
 #endif

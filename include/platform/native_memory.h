@@ -10,13 +10,13 @@ int Platform_GetMempackBackingSize(void);
 // Primitive storage outside the allocator's range, for tracks denser than MEMPACK can hold.
 void *Platform_GetPrimArena(int index, int *size);
 
-// Race-lifetime storage for custom driver models and their animations, outside MEMPACK.
+// Level-lifetime storage, outside MEMPACK, for models the level and its packs do not bring.
 // Allocation returns NULL when the request does not fit; reset releases everything.
-void *Platform_CharacterArenaAlloc(int size);
-void Platform_ResetCharacterArena(void);
-void *Platform_GetCharacterArenaBacking(void);
-int Platform_GetCharacterArenaBackingSize(void);
+void *Platform_ModelArenaAlloc(int size);
+void Platform_ResetModelArena(void);
+void *Platform_GetModelArenaBacking(void);
+int Platform_GetModelArenaBackingSize(void);
 // The leading part of the backing that holds the allocator state and live allocations.
-int Platform_GetCharacterArenaUsedSize(void);
+int Platform_GetModelArenaUsedSize(void);
 
 #endif

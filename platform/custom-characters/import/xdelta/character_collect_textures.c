@@ -182,18 +182,18 @@ struct TextureBlock
 
 static unsigned int ModelLayout_PageX(const struct ModelLayout *layout)
 {
-	return (layout->page & TEXTURE_PAGE_COLUMN_MASK) * NATIVE_CHARACTER_TEXTURE_PAGE_WIDTH;
+	return (layout->page & TEXTURE_PAGE_COLUMN_MASK) * NATIVE_VRAM_EXTENSION_PAGE_WIDTH;
 }
 
 static unsigned int ModelLayout_PageY(const struct ModelLayout *layout)
 {
 	return ((layout->page & TEXTURE_PAGE_ROW_BIT) != 0 ? TEXTURE_PAGE_TEXELS : 0) +
-	       ((layout->page & NATIVE_CHARACTER_TEXTURE_EXTENSION_BIT) != 0 ? NATIVE_CHARACTER_TEXTURE_BANK_Y : 0);
+	       ((layout->page & NATIVE_VRAM_EXTENSION_PAGE_BIT) != 0 ? NATIVE_VRAM_EXTENSION_BANK_Y : 0);
 }
 
 static unsigned int ModelLayout_ClutX(const struct ModelLayout *layout)
 {
-	return (layout->clut & TEXTURE_CLUT_X_MASK) * NATIVE_CHARACTER_TEXTURE_PALETTE_WORDS;
+	return (layout->clut & TEXTURE_CLUT_X_MASK) * NATIVE_VRAM_EXTENSION_PALETTE_WORDS;
 }
 
 static unsigned int ModelLayout_ClutY(const struct ModelLayout *layout)
@@ -233,7 +233,7 @@ static bool ModelLayout_Words(const struct ModelLayout *layout, unsigned int *x,
 	*width = (layout->right - layout->left) / TEXTURE_TEXELS_PER_WORD + 1;
 	*height = layout->bottom - layout->top + 1;
 	return *x + *width <= TEXTURE_VRAM_WIDTH && *y + *height <= TEXTURE_VRAM_HEIGHT &&
-	       ModelLayout_ClutX(layout) + NATIVE_CHARACTER_TEXTURE_PALETTE_WORDS <= TEXTURE_VRAM_WIDTH &&
+	       ModelLayout_ClutX(layout) + NATIVE_VRAM_EXTENSION_PALETTE_WORDS <= TEXTURE_VRAM_WIDTH &&
 	       ModelLayout_ClutY(layout) < TEXTURE_VRAM_HEIGHT;
 }
 
@@ -265,7 +265,7 @@ static bool ModelLayout_Resolves(const struct ModelLayout *layout, const struct 
 {
 	unsigned int x, y, width, height;
 	return ModelLayout_Words(layout, &x, &y, &width, &height) && TextureCanvas_Known(canvas, x, y, width, height) &&
-	       TextureCanvas_Known(canvas, ModelLayout_ClutX(layout), ModelLayout_ClutY(layout), NATIVE_CHARACTER_TEXTURE_PALETTE_WORDS, 1);
+	       TextureCanvas_Known(canvas, ModelLayout_ClutX(layout), ModelLayout_ClutY(layout), NATIVE_VRAM_EXTENSION_PALETTE_WORDS, 1);
 }
 
 static bool ModelLayout_Differs(const struct ModelLayout *layout, const struct TextureCanvas *before, const struct TextureCanvas *after)
@@ -273,7 +273,7 @@ static bool ModelLayout_Differs(const struct ModelLayout *layout, const struct T
 	unsigned int x, y, width, height;
 	ModelLayout_Words(layout, &x, &y, &width, &height);
 	return !TextureCanvas_Same(before, after, x, y, width, height) ||
-	       !TextureCanvas_Same(before, after, ModelLayout_ClutX(layout), ModelLayout_ClutY(layout), NATIVE_CHARACTER_TEXTURE_PALETTE_WORDS, 1);
+	       !TextureCanvas_Same(before, after, ModelLayout_ClutX(layout), ModelLayout_ClutY(layout), NATIVE_VRAM_EXTENSION_PALETTE_WORDS, 1);
 }
 
 /* Distance of a set from the model's entry, preferring sets that follow it. */
@@ -376,7 +376,7 @@ static bool TextureBlocks_Pack(struct TextureBlock *blocks, size_t count, unsign
 		shelfHeight = SDL_max(shelfHeight, height);
 	}
 	*pages = count != 0 ? page + 1 : 0;
-	return *pages <= NATIVE_CHARACTER_TEXTURE_PAGE_LIMIT;
+	return *pages <= NATIVE_VRAM_EXTENSION_PAGE_LIMIT;
 }
 
 /* Everything a character's models read, to repack. */
@@ -387,7 +387,7 @@ struct TexturePlan
 	struct TextureBlock blocks[TEXTURE_BLOCK_LIMIT];
 	size_t blockCount;
 	unsigned int pageCount;
-	unsigned int palettes[NATIVE_CHARACTER_TEXTURE_PALETTE_LIMIT];
+	unsigned int palettes[NATIVE_VRAM_EXTENSION_PALETTE_LIMIT];
 	size_t paletteCount;
 };
 
@@ -399,7 +399,7 @@ static int TexturePlan_Palette(struct TexturePlan *plan, const struct ModelLayou
 	{
 		if (plan->palettes[i] == key) { return (int)i; }
 	}
-	if (plan->paletteCount == NATIVE_CHARACTER_TEXTURE_PALETTE_LIMIT) { return -1; }
+	if (plan->paletteCount == NATIVE_VRAM_EXTENSION_PALETTE_LIMIT) { return -1; }
 	plan->palettes[plan->paletteCount] = key;
 	return (int)plan->paletteCount++;
 }
@@ -413,7 +413,7 @@ static bool TexturePlan_Build(struct TexturePlan *plan)
 		struct ModelLayout *layout = &plan->layouts[i];
 		if (!layout->packed) { continue; }
 		if (plan->blockCount == TEXTURE_BLOCK_LIMIT) { return false; }
-		plan->blocks[plan->blockCount++] = (struct TextureBlock){.page = layout->page & (NATIVE_CHARACTER_TEXTURE_EXTENSION_BIT | TEXTURE_PAGE_ROW_BIT | TEXTURE_PAGE_COLUMN_MASK),
+		plan->blocks[plan->blockCount++] = (struct TextureBlock){.page = layout->page & (NATIVE_VRAM_EXTENSION_PAGE_BIT | TEXTURE_PAGE_ROW_BIT | TEXTURE_PAGE_COLUMN_MASK),
 		    .left = layout->left, .top = layout->top, .right = layout->right, .bottom = layout->bottom};
 	}
 	plan->blockCount = TextureBlocks_Merge(plan->blocks, plan->blockCount);
@@ -422,7 +422,7 @@ static bool TexturePlan_Build(struct TexturePlan *plan)
 
 static const struct TextureBlock *TexturePlan_BlockOf(const struct TexturePlan *plan, const struct ModelLayout *layout)
 {
-	unsigned int page = layout->page & (NATIVE_CHARACTER_TEXTURE_EXTENSION_BIT | TEXTURE_PAGE_ROW_BIT | TEXTURE_PAGE_COLUMN_MASK);
+	unsigned int page = layout->page & (NATIVE_VRAM_EXTENSION_PAGE_BIT | TEXTURE_PAGE_ROW_BIT | TEXTURE_PAGE_COLUMN_MASK);
 	for (size_t i = 0; i < plan->blockCount; i++)
 	{
 		const struct TextureBlock *block = &plan->blocks[i];
@@ -447,8 +447,8 @@ static bool TexturePlan_Rewrite(struct TexturePlan *plan, struct ModelLayout *la
 		at[uOffsets[i]] = (unsigned char)(layout->u[i] - block->left + block->x);
 		at[vOffsets[i]] = (unsigned char)(layout->v[i] - block->top + block->y);
 	}
-	unsigned int page = (layout->page & ~(unsigned int)(NATIVE_CHARACTER_TEXTURE_EXTENSION_BIT | NATIVE_CHARACTER_TEXTURE_PAGE_MASK)) |
-	                    NATIVE_CHARACTER_TEXTURE_LOCAL_BIT | block->target;
+	unsigned int page = (layout->page & ~(unsigned int)(NATIVE_VRAM_EXTENSION_PAGE_BIT | NATIVE_VRAM_EXTENSION_PAGE_MASK)) |
+	                    NATIVE_VRAM_EXTENSION_LOCAL_BIT | block->target;
 	at[2] = (unsigned char)palette;
 	at[3] = (unsigned char)(palette >> 8);
 	at[6] = (unsigned char)page;
@@ -459,24 +459,24 @@ static bool TexturePlan_Rewrite(struct TexturePlan *plan, struct ModelLayout *la
 /* The page images and palettes the packed blocks read from the canvas. */
 struct TextureImages
 {
-	uint16_t pages[NATIVE_CHARACTER_TEXTURE_PAGE_LIMIT][NATIVE_CHARACTER_TEXTURE_PAGE_WIDTH * NATIVE_CHARACTER_TEXTURE_PAGE_HEIGHT];
-	uint16_t palettes[NATIVE_CHARACTER_TEXTURE_PALETTE_LIMIT * NATIVE_CHARACTER_TEXTURE_PALETTE_WORDS];
+	uint16_t pages[NATIVE_VRAM_EXTENSION_PAGE_LIMIT][NATIVE_VRAM_EXTENSION_PAGE_WIDTH * NATIVE_VRAM_EXTENSION_PAGE_HEIGHT];
+	uint16_t palettes[NATIVE_VRAM_EXTENSION_PALETTE_LIMIT * NATIVE_VRAM_EXTENSION_PALETTE_WORDS];
 };
 
 static void TextureImages_Fill(struct TextureImages *images, const struct TexturePlan *plan, const struct TextureCanvas *canvas,
-    struct NativeCharacterTextureBundle *bundle)
+    struct NativeVramExtensionImages *bundle)
 {
-	*bundle = (struct NativeCharacterTextureBundle){.pageCount = plan->pageCount, .paletteCount = (unsigned int)plan->paletteCount,
+	*bundle = (struct NativeVramExtensionImages){.pageCount = plan->pageCount, .paletteCount = (unsigned int)plan->paletteCount,
 	                                                .palettes = images->palettes};
 	for (size_t i = 0; i < plan->blockCount; i++)
 	{
 		const struct TextureBlock *block = &plan->blocks[i];
-		unsigned int sourceX = ((block->page & TEXTURE_PAGE_COLUMN_MASK) * NATIVE_CHARACTER_TEXTURE_PAGE_WIDTH) + block->left / TEXTURE_TEXELS_PER_WORD;
+		unsigned int sourceX = ((block->page & TEXTURE_PAGE_COLUMN_MASK) * NATIVE_VRAM_EXTENSION_PAGE_WIDTH) + block->left / TEXTURE_TEXELS_PER_WORD;
 		unsigned int sourceY = ((block->page & TEXTURE_PAGE_ROW_BIT) != 0 ? TEXTURE_PAGE_TEXELS : 0) +
-		                       ((block->page & NATIVE_CHARACTER_TEXTURE_EXTENSION_BIT) != 0 ? NATIVE_CHARACTER_TEXTURE_BANK_Y : 0) + block->top;
+		                       ((block->page & NATIVE_VRAM_EXTENSION_PAGE_BIT) != 0 ? NATIVE_VRAM_EXTENSION_BANK_Y : 0) + block->top;
 		for (unsigned int row = 0; row < TextureBlock_Height(block); row++)
 		{
-			memcpy(&images->pages[block->target][(size_t)(block->y + row) * NATIVE_CHARACTER_TEXTURE_PAGE_WIDTH + block->x / TEXTURE_TEXELS_PER_WORD],
+			memcpy(&images->pages[block->target][(size_t)(block->y + row) * NATIVE_VRAM_EXTENSION_PAGE_WIDTH + block->x / TEXTURE_TEXELS_PER_WORD],
 			       &canvas->pixels[(size_t)(sourceY + row) * TEXTURE_VRAM_WIDTH + sourceX],
 			       TextureBlock_Width(block) / TEXTURE_TEXELS_PER_WORD * sizeof(uint16_t));
 		}
@@ -486,9 +486,9 @@ static void TextureImages_Fill(struct TextureImages *images, const struct Textur
 	for (size_t i = 0; i < plan->paletteCount; i++)
 	{
 		struct ModelLayout key = {.clut = plan->palettes[i]};
-		memcpy(&images->palettes[i * NATIVE_CHARACTER_TEXTURE_PALETTE_WORDS],
+		memcpy(&images->palettes[i * NATIVE_VRAM_EXTENSION_PALETTE_WORDS],
 		       &canvas->pixels[(size_t)ModelLayout_ClutY(&key) * TEXTURE_VRAM_WIDTH + ModelLayout_ClutX(&key)],
-		       NATIVE_CHARACTER_TEXTURE_PALETTE_WORDS * sizeof(uint16_t));
+		       NATIVE_VRAM_EXTENSION_PALETTE_WORDS * sizeof(uint16_t));
 	}
 }
 
@@ -536,7 +536,7 @@ static bool TexturePlan_Collect(struct TexturePlan *plan, const struct TextureMo
 			struct ModelLayout layout;
 			if (offsets[i] > models->sizes[model] - TEXTURE_LAYOUT_BYTES) { return false; }
 			/* Layouts of other color modes, or already local, stay where they are. */
-			if (!ModelLayout_Read(&layout, models->bytes[model], model, offsets[i]) || (layout.page & NATIVE_CHARACTER_TEXTURE_LOCAL_BIT) != 0) { continue; }
+			if (!ModelLayout_Read(&layout, models->bytes[model], model, offsets[i]) || (layout.page & NATIVE_VRAM_EXTENSION_LOCAL_BIT) != 0) { continue; }
 			if (plan->layoutCount == TEXTURE_LAYOUT_LIMIT) { return false; }
 			plan->layouts[plan->layoutCount++] = layout;
 		}
@@ -567,7 +567,7 @@ static bool TexturePlan_Commit(struct TexturePlan *plan, struct TextureModels *m
 		if (layout->packed && !TexturePlan_Rewrite(plan, layout, models->bytes[layout->model])) { return false; }
 	}
 	struct TextureImages *images = calloc(1, sizeof(*images));
-	struct NativeCharacterTextureBundle bundle;
+	struct NativeVramExtensionImages bundle;
 	bool ok = images != NULL;
 	if (ok)
 	{
@@ -661,7 +661,7 @@ static bool TextureRetail_Retextured(const struct TextureRetail *retail, const c
 	{
 		struct ModelLayout layout;
 		if (offsets[i] > size - TEXTURE_LAYOUT_BYTES || !ModelLayout_Read(&layout, bytes, 0, offsets[i]) ||
-		    (layout.page & NATIVE_CHARACTER_TEXTURE_LOCAL_BIT) != 0 || !ModelLayout_Resolves(&layout, &retail->after) ||
+		    (layout.page & NATIVE_VRAM_EXTENSION_LOCAL_BIT) != 0 || !ModelLayout_Resolves(&layout, &retail->after) ||
 		    !ModelLayout_Differs(&layout, &retail->before, &retail->after))
 		{
 			continue;

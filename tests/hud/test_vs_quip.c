@@ -1,9 +1,17 @@
 #include <common.h>
+#include <character_reference.h>
+#include <platform/custom-characters/native_character_library.h>
 #include <shared/ctr_test.h>
 
 struct sData sdata_static;
 struct Data data;
 static struct GameTracker s_tracker;
+static char s_quip[128];
+
+s32 DecalFont_GetLineWidth(char *text, s16 font) { (void)font; return (s32)strlen(text); }
+const char *LANG_GetString(s32 index) { return sdata->lngStrings[index]; }
+const struct NativeCharacterMetadata *NativeCharacterLibrary_Find(const char *identity) { (void)identity; return NULL; }
+struct CharacterReference Character_FromDriver(int driver) { return (struct CharacterReference){.baseID = data.characterIDs[driver]}; }
 
 s32 MixRNG_Scramble(void)
 {
@@ -12,7 +20,7 @@ s32 MixRNG_Scramble(void)
 
 void RECTMENU_DrawQuip(char *comment, s16 startX, s16 startY, s16 sizeX, s16 fontType, s16 textFlag, s16 boxFlag)
 {
-	(void)comment;
+	snprintf(s_quip, sizeof(s_quip), "%s", comment);
 	(void)startX;
 	(void)startY;
 	(void)sizeX;
@@ -49,6 +57,22 @@ int main(void)
 	UI_VsQuipAssign(&winner, &meta, NULL, 0);
 	CTR_TEST_CHECK((void *)winner.EndOfRaceComment_ptrQuip == (void *)&strings[0] && s_tracker.timerEndOfRaceVS == 150,
 	               "battle selects the unused alternative and its shorter cooldown");
+
+	CTR_TEST_SECTION("the racer a quip names");
+	enum { QUIP, PURA_NAME, ATTACKER = 1 };
+	char *texts[] = {[QUIP] = "{%s}", [PURA_NAME] = "PURA"};
+	struct QuipStr named[] = {{QUIP, 1, 2}};
+	struct Thread thread = {.object = &driver};
+	sdata->lngStrings = texts;
+	for (int i = 0; i < GAME_CHARACTER_COUNT; i++) { data.MetaDataCharacters[i].name_Debug = "other"; }
+	data.MetaDataCharacters[PURA].name_LNG_long = PURA_NAME;
+	data.characterIDs[ATTACKER] = PURA;
+	driver.EndOfRaceComment_ptrQuip = (void *)named;
+	driver.EndOfRaceComment_characterID = ATTACKER;
+	s_tracker.threadBuckets[0].thread = &thread;
+	s_tracker.pushBuffer[0].rect = (RECT){0, 0, 512, 216};
+	UI_VsQuipDrawAll();
+	CTR_TEST_CHECK(strcmp(s_quip, "{PURA}") == 0, "is the one driving in the attacker's slot");
 
 	return CtrTest_Summary();
 }

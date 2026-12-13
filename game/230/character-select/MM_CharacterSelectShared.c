@@ -30,11 +30,15 @@ static bool MM_Characters_WindowAtScreenBottom(int playerIndex)
 	return !MM_CharactersExpanded_IsActive() && GAME_TRACKER->numPlyrNextGame == 4 && playerIndex >= 2;
 }
 
+static bool MM_Characters_ChoosesEngine(void)
+{
+	return g_config.engineSelection && !MM_Characters_IsPicking() && MM_CHARACTER_SELECT_MENU_STATE == IN_MENU;
+}
+
 // L1/R1 cycle an unconfirmed player's engine class when engine selection is enabled.
 static void MM_Characters_HandleEngineInput(int playerIndex)
 {
-	if (!g_config.engineSelection || MM_CHARACTER_SELECT_MENU_STATE != IN_MENU ||
-	    (MM_CHARACTER_SELECT_FLAGS & (1 << playerIndex)) != 0)
+	if (!MM_Characters_ChoosesEngine() || (MM_CHARACTER_SELECT_FLAGS & (1 << playerIndex)) != 0)
 	{
 		return;
 	}
@@ -179,16 +183,14 @@ static void MM_Characters_DrawName(s32 menuPlayerIndex, s16 playerIcon)
 
 		// A skin keeps its own preview and author, but is labelled under its parent.
 		const struct NativeCharacterMetadata *customName = MM_Characters_CustomEntry(playerIcon);
-		const struct NativeCharacterMetadata *parent = NULL;
-		int retailParent = -1;
-		bool isSkin = customName != NULL && NativeCharacterLibrary_SkinParent(customName, &retailParent, &parent);
+		const char *parentName = customName != NULL ? CustomCharacter_SkinParentName(customName) : NULL;
 		const int rowScale = numPlyrNextGame >= 3 ? FP(0.75) : FP(1.0);
 		const int authorNameScale = numPlyrNextGame >= 3 ? FP(0.5) : FP(0.75);
 		int aboveNameY = namePosY;
 		const char *name = customName != NULL ? customName->name : *characterNameSlot;
-		if (isSkin)
+		if (parentName != NULL)
 		{
-			name = parent != NULL ? parent->name : localizedStrings[GAME_CHARACTER_METADATA[retailParent].name_LNG_long];
+			name = parentName;
 			char skinName[sizeof(customName->name)];
 			ContentText_Fit(skinName, sizeof(skinName), customName->name,
 			                (MM_CHARACTER_SELECT_WINDOW_WIDTH - 2 * MM_CHARACTER_SELECT_AUTHOR_MARGIN_X) * FP(1.0) / rowScale,
@@ -224,7 +226,7 @@ static void MM_Characters_DrawWindowFrames(void)
 		windowRect.y = MM_CHARACTER_SELECT_TRANSITION_META[menuPlayerIndex + MM_CHARACTER_SELECT_DRIVER_WINDOW_TRANSITION_FIRST].currY + windowPos->y;
 		windowRect.w = MM_CHARACTER_SELECT_WINDOW_WIDTH;
 		windowRect.h = MM_CHARACTER_SELECT_WINDOW_HEIGHT;
-		if (g_config.engineSelection && MM_CHARACTER_SELECT_MENU_STATE == IN_MENU)
+		if (MM_Characters_ChoosesEngine())
 		{
 			const int defaultClass = Character_DriverEngine(playerIndex);
 			const int engine = VehBirth_EngineClassForPlayer(playerIndex, defaultClass);
@@ -307,6 +309,11 @@ static bool MM_Characters_UpdateMenuState(void)
 		// if more than 12 frames
 		if (MM_CHARACTER_SELECT_TRANSITION_FRAME > MM_CHARACTER_SELECT_TRANSITION_FRAMES)
 		{
+			if (MM_Characters_FinishPick())
+			{
+				return false;
+			}
+
 			// Make a backup of the characters
 			// you selected in character selection screen
 			MM_Characters_BackupIDs();
@@ -331,8 +338,7 @@ static bool MM_Characters_UpdateMenuState(void)
 					}
 					CustomCharacter_CaptureAdventure();
 
-					MM_DESIRED_MENU = &data.menuSubmitName;
-					SubmitName_RestoreName(0);
+					MM_DESIRED_MENU = MM_AdventureOptions_Enter();
 					return false;
 				}
 

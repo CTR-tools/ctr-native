@@ -34,12 +34,7 @@ static inline void CustomCharacter_ApplyAdventure(void)
 	for (int player = 0; player < (int)len(sdata->customCharacterAdventure.identity); player++)
 	{
 		const char *identity = sdata->customCharacterAdventure.identity[player];
-		const struct NativeCharacterMetadata *entry = NULL;
-		if (player < sdata->advMultiplayer.numPlayers && identity[0] != '\0')
-		{
-			entry = NativeCharacterLibrary_Find(identity);
-			if (entry != NULL && CustomCharacter_GetBaseID(entry->base) < 0) { entry = NULL; }
-		}
+		const struct NativeCharacterMetadata *entry = player < sdata->advMultiplayer.numPlayers ? CustomCharacter_FindPlayable(identity) : NULL;
 		CustomCharacter_Select(player, entry);
 		if (entry != NULL) { data.characterIDs[player] = CustomCharacter_GetBaseID(entry->base); }
 	}
@@ -86,9 +81,8 @@ static inline int CustomCharacter_GetAdventureCharacterID(const struct AdvProgre
 // Default engine of an Adventure racer: its installed custom character's, otherwise its retail character's.
 static inline int CustomCharacter_GetAdventureEngine(const struct AdvProgress *profile, int slot, int player)
 {
-	const char *identity = CustomCharacter_GetAdventureIdentity(profile, slot, player);
-	const struct NativeCharacterMetadata *entry = identity != NULL && identity[0] != '\0' ? NativeCharacterLibrary_Find(identity) : NULL;
-	if (entry != NULL && CustomCharacter_GetBaseID(entry->base) >= 0) { return CustomCharacter_GetEngine(entry); }
+	const struct NativeCharacterMetadata *entry = CustomCharacter_FindPlayable(CustomCharacter_GetAdventureIdentity(profile, slot, player));
+	if (entry != NULL) { return CustomCharacter_GetEngine(entry); }
 	int character = CustomCharacter_GetAdventureCharacterID(profile, slot, player);
 	return character >= 0 && character < GAME_CHARACTER_COUNT ? GAME_CHARACTER_METADATA[character].engineID : BALANCED;
 }

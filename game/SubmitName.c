@@ -467,9 +467,8 @@ void SubmitName_MenuProc(struct RectMenu *menu)
 		{
 			if (g_config.expandedAdventureOptions)
 			{
-				// The garage was skipped, so return to the replacement selector.
-				sdata->ptrDesiredMenu = &D230.menuCharacterSelect;
-				MM_Characters_RestoreIDs();
+				// The garage was skipped, so return to the Adventure options.
+				sdata->ptrDesiredMenu = MM_AdventureOptions_Enter();
 			}
 			else
 			{

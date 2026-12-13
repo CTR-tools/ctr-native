@@ -20,7 +20,9 @@ void LOAD_StringToUpper(char *path)
 	}
 }
 
+#include <platform/graphics/native_vram_extension.h>
 #include <platform/native_cd.h>
+#include <platform/native_renderer_types.h>
 
 int LOAD_InitCDvol(void)
 {
@@ -449,4 +451,91 @@ int LOAD_FindFile(char *filename, CdlFILE *cdlFile)
 	LOAD_StringToUpper(filename);
 
 	return (CdSearchFile(cdlFile, filename) != 0);
+}
+
+enum
+{
+	// A multi-image VRAM file starts with this tag instead of a single image.
+	LOAD_VRAM_LIST_TAG = 0x20,
+};
+
+// Host copy of a bigfile entry, read synchronously; NULL when it cannot be read.
+static u8 *LOAD_ReadFileToHost(struct BigHeader *bigfile, int index, int *size)
+{
+	const int bytes = bigfile != NULL ? LOAD_GetBigfileEntryBytes(bigfile, index) : -1;
+	u8 *buffer = bytes > 0 ? malloc((size_t)bytes) : NULL;
+	u32 entrySize = 0;
+	if (buffer == NULL || LOAD_ReadFile_ex(bigfile, LT_GETADDR, index, buffer, &entrySize, NULL) == NULL)
+	{
+		free(buffer);
+		return NULL;
+	}
+	*size = (int)entrySize;
+	return buffer;
+}
+
+// Reads one halfword of the VRAM image the file would have uploaded.
+static bool LOAD_ReadVramFile(const u8 *file, int size, int x, int y, u16 *value)
+{
+	const bool isList = size >= (int)sizeof(u32) && CTR_ReadU32LE(file) == LOAD_VRAM_LIST_TAG;
+	int offset = isList ? (int)sizeof(u32) : 0;
+	while (offset >= 0 && offset < size)
+	{
+		int imageBytes = size;
+		if (isList)
+		{
+			if (offset > size - (int)sizeof(u32))
+			{
+				return false;
+			}
+			imageBytes = (int)(CTR_ReadU32LE(file + offset) & ~3u);
+			offset += sizeof(u32);
+		}
+		if (imageBytes <= 0 || offset > size - (int)sizeof(struct VramHeader))
+		{
+			return false;
+		}
+		const struct VramHeader *header = (const struct VramHeader *)(file + offset);
+		const int column = x - header->rect.x;
+		const int row = y - header->rect.y;
+		if (column >= 0 && column < header->rect.w && row >= 0 && row < header->rect.h)
+		{
+			const int pixel = offset + (int)sizeof(*header) + (row * header->rect.w + column) * (int)sizeof(u16);
+			if (pixel > size - (int)sizeof(u16))
+			{
+				return false;
+			}
+			*value = CTR_ReadU16LE(file + pixel);
+			return true;
+		}
+		if (!isList)
+		{
+			return false;
+		}
+		offset += imageBytes;
+	}
+	return false;
+}
+
+// The same for a rectangle of them, row after row.
+static bool LOAD_ReadVramFileRect(const u8 *file, int size, const RECT *rect, u16 *pixels)
+{
+	for (int i = 0; i < rect->w * rect->h; i++)
+	{
+		if (!LOAD_ReadVramFile(file, size, rect->x + i % rect->w, rect->y + i / rect->w, &pixels[i]))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+// The rows the platform places textures in are the renderer's.
+CTR_STATIC_ASSERT(NATIVE_VRAM_EXTENSION_PAGE_BIT == TPAGE_EXTENSION_BIT);
+CTR_STATIC_ASSERT(NATIVE_VRAM_EXTENSION_BANK_Y == VRAM_EXTENSION_Y);
+
+static void LOAD_UploadTexels(int x, int y, int width, int height, const uint16_t *pixels)
+{
+	RECT16 rect = {(s16)x, (s16)y, (s16)width, (s16)height};
+	LoadImage(&rect, (void *)pixels);
 }

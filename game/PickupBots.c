@@ -1,25 +1,17 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
+
+static int PickupBots_BossWeapons(void)
+{
+	return AdventureSession_Boss(sdata->gGT->bossID)->weapons;
+}
 
 void PickupBots_Init(void)
 {
-	int hub;
-	int lev = sdata->gGT->levelID;
-
-	// get hubID of level
-	hub = data.metaDataLEV[lev].hubID;
-
-	// If Level ID is Oxide Station
-	if (lev == OXIDE_STATION)
+	if ((sdata->gGT->gameMode1 & ADVENTURE_BOSS) != 0)
 	{
-		hub = 0;
+		sdata->bossWeaponMeta = data.bossWeaponMetaPtr[PickupBots_BossWeapons()];
 	}
-
-	if (hub > -1)
-	{
-		// set pointer to boss weapon meta
-		sdata->bossWeaponMeta = data.bossWeaponMetaPtr[hub];
-	}
-	return;
 }
 
 enum
@@ -222,27 +214,34 @@ static void PickupBots_SetBossCooldown(struct MetaDataBOSS *bossMeta)
 	                             PICKUPBOTS_BOSS_LOSS_COOLDOWN_STEP);
 }
 
-static struct MetaDataBOSS *PickupBots_GetInitialBossMeta(void)
+// The distance to the finish where a section of the boss's weapons begins. Its checkpoints
+// belong to the track the weapons were made for; any other lap is split evenly.
+static int PickupBots_BossSectionStart(const struct MetaDataBOSS *section)
 {
-	struct GameTracker *gGT = sdata->gGT;
-
-	if (gGT->levelID == OXIDE_STATION)
+	const struct CheckpointNode *checkpoints = sdata->gGT->level1->ptr_restart_points;
+	const int weapons = PickupBots_BossWeapons();
+	if (AdventureSession_BossHomeTrack(weapons) == sdata->gGT->levelID)
 	{
-		return data.bossWeaponMetaPtr[0];
+		return checkpoints[section->trackCheckpoint].distToFinish << PICKUPBOTS_BOSS_CHECKPOINT_DISTANCE_SHIFT;
 	}
-
-	return data.bossWeaponMetaPtr[data.metaDataLEV[gGT->levelID].hubID];
+	const struct MetaDataBOSS *sections = data.bossWeaponMetaPtr[weapons];
+	int count = 0;
+	while (sections[count].throwFlag != 0)
+	{
+		count++;
+	}
+	const int lap = checkpoints[0].distToFinish << PICKUPBOTS_BOSS_CHECKPOINT_DISTANCE_SHIFT;
+	return lap * (count - (int)(section - sections)) / count;
 }
 
 static void PickupBots_AdvanceBossMeta(struct Driver *boss)
 {
-	struct GameTracker *gGT = sdata->gGT;
 	struct MetaDataBOSS *bossMeta = sdata->bossWeaponMeta;
 	struct MetaDataBOSS *nextMeta = &bossMeta[1];
 
 	if (nextMeta->throwFlag == 0)
 	{
-		int threshold = gGT->level1->ptr_restart_points[bossMeta->trackCheckpoint].distToFinish << PICKUPBOTS_BOSS_CHECKPOINT_DISTANCE_SHIFT;
+		int threshold = PickupBots_BossSectionStart(bossMeta);
 
 		if (threshold < (int)boss->distanceToFinish_curr)
 		{
@@ -254,7 +253,7 @@ static void PickupBots_AdvanceBossMeta(struct Driver *boss)
 				preservedThrow = bossMeta->throwFlag;
 			}
 
-			bossMeta = PickupBots_GetInitialBossMeta();
+			bossMeta = data.bossWeaponMetaPtr[PickupBots_BossWeapons()];
 
 			if (preservedThrow != -1)
 			{
@@ -264,7 +263,7 @@ static void PickupBots_AdvanceBossMeta(struct Driver *boss)
 	}
 	else
 	{
-		int threshold = gGT->level1->ptr_restart_points[nextMeta->trackCheckpoint].distToFinish << PICKUPBOTS_BOSS_CHECKPOINT_DISTANCE_SHIFT;
+		int threshold = PickupBots_BossSectionStart(nextMeta);
 
 		if ((int)boss->distanceToFinish_curr < threshold)
 		{
@@ -482,7 +481,8 @@ static void PickupBots_UpdateBoss(void)
 		{
 			VehPickupItem_ShootNow(boss, PICKUPBOTS_SHOOT_ID_BOMB_MISSILE, (s16)weaponFlags);
 		}
-		else if ((boss->heldItemID == PICKUPBOTS_ITEM_POTION) && (weaponFlags == PICKUPBOTS_SHOOT_FLAG_RANDOM) && (gGT->levelID == OXIDE_STATION))
+		else if ((boss->heldItemID == PICKUPBOTS_ITEM_POTION) && (weaponFlags == PICKUPBOTS_SHOOT_FLAG_RANDOM) &&
+		         (PickupBots_BossWeapons() == ADV_BOSS_NITROS_OXIDE))
 		{
 			VehPickupItem_ShootNow(boss, weaponID, PICKUPBOTS_SHOOT_FLAG_RANDOM);
 			VehPickupItem_ShootNow(boss, weaponID, PICKUPBOTS_SHOOT_FLAG_RANDOM);

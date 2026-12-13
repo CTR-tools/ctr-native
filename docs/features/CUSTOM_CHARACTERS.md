@@ -138,6 +138,10 @@ mask and engine. A character with skins cannot itself become a skin. If its
 parent is deleted or deactivated, the skin appears as standalone until that
 parent returns; its saved choice is retained.
 
+The game calls a skin by its parent's name, for example in boss challenges. Menus
+where the skin matters show both names, as in `Tiny Tiger - Titans`. The parent's
+name is used as long as it is installed, even while inactive.
+
 ### Animations
 
 Most character packs replace a model with one that has no animations, so the

@@ -14,7 +14,8 @@ enum STACK_POOL
 enum ThreadStackSize
 {
 	THREAD_SMALL_STACK_SIZE = 0x48,
-	THREAD_MEDIUM_STACK_SIZE = 0x88,
+	// Retail's 0x88, enlarged for the requirements a warp pad shows.
+	THREAD_MEDIUM_STACK_SIZE = 0xd0,
 	THREAD_LARGE_STACK_SIZE = 0x670,
 };
 

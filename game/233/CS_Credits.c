@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 
 enum CreditsRuntimeConstants
 {
@@ -112,22 +113,15 @@ void CS_Credits_ThDestroy(struct Thread *self)
 
 void CS_Credits_Init(void)
 {
-	b16 boolAllGold = 1;
 	s16 i = 0;
 	struct CreditsObj *creditsObj;
 	struct Thread *creditThread;
 	struct CreditsLevHeader *creditsDst;
 	u8 *creditsData;
 	struct GameTracker *gGT;
-	u32 *rewards = sdata->advProgress.rewards;
 	CS_CREDITS_DANCER_THREAD = NULL;
-	CS_CREDITS_ALL_BLUE = 1;
-	for (; i < CS_CREDITS_RELIC_TRACK_COUNT; i++)
-	{
-		boolAllGold = boolAllGold && CHECK_ADV_BIT(rewards, i + ADV_REWARD_FIRST_GOLD_RELIC);
-		CS_CREDITS_ALL_BLUE = CS_CREDITS_ALL_BLUE && CHECK_ADV_BIT(rewards, i + ADV_REWARD_FIRST_SAPPHIRE_RELIC);
-	}
-	if (boolAllGold)
+	CS_CREDITS_ALL_BLUE = AdventureSession_AllRelicsOfGrade(ADV_RELIC_SAPPHIRE);
+	if (AdventureSession_AllRelicsOfGrade(ADV_RELIC_GOLD))
 	{
 		gGT = GAME_TRACKER;
 		gGT->numWinners = 1;

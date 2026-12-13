@@ -15,6 +15,7 @@ int NativeTrackLibrary_AllowsDetectedMode(const struct NativeTrackMetadata *trac
 }
 
 #include <platform/custom-tracks/native_track_registry.c>
+#include <game/TrackIdentity.c>
 #include <game/custom-cups/CustomCup.c>
 
 int main(void)

@@ -219,7 +219,6 @@ enum NewLoadStep
 {
 	NEWLOAD_STEP_NONE,
 	NEWLOAD_STEP_DIFFICULTY,
-	NEWLOAD_STEP_CHAOS,
 	NEWLOAD_STEP_PLAYERS,
 	NEWLOAD_STEP_COUNT,
 };
@@ -250,8 +249,9 @@ enum ChaosPage
 struct NewLoadState
 {
 	enum NewLoadStep step; // zero is inactive, including at startup
-	bool chaosSetupOffered;
 	struct RectMenu *previousMenu;
+	// The screen character selection was left from, kept in case the player comes back.
+	struct RectMenu *forwardedFrom;
 	struct RectMenu *parentOf[NEWLOAD_STEP_COUNT];
 };
 

@@ -28,26 +28,26 @@ void NativeCheckpoint_ForgetPointerSlots(const void *start, u32 size)
 static void TestArena(void)
 {
 	CTR_TEST_SECTION("allocation, exhaustion and reset");
-	Platform_ResetCharacterArena();
-	const int empty = Platform_GetCharacterArenaUsedSize();
-	CTR_TEST_CHECK(empty < Platform_GetCharacterArenaBackingSize(), "an empty arena captures only its allocator state");
+	Platform_ResetModelArena();
+	const int empty = Platform_GetModelArenaUsedSize();
+	CTR_TEST_CHECK(empty < Platform_GetModelArenaBackingSize(), "an empty arena captures only its allocator state");
 
-	u8 *first = Platform_CharacterArenaAlloc(1);
-	u8 *second = Platform_CharacterArenaAlloc(17);
+	u8 *first = Platform_ModelArenaAlloc(1);
+	u8 *second = Platform_ModelArenaAlloc(17);
 	CTR_TEST_CHECK(first != NULL && second == first + 16, "allocations are aligned and do not overlap");
-	CTR_TEST_CHECK_EQ(Platform_GetCharacterArenaUsedSize(), empty + 48, "the live size covers every aligned allocation");
-	CTR_TEST_CHECK(Platform_CharacterArenaAlloc(0) == NULL && Platform_CharacterArenaAlloc(-1) == NULL, "empty requests are rejected");
-	CTR_TEST_CHECK(Platform_CharacterArenaAlloc((int)CTR_NATIVE_CHARACTER_ARENA_SIZE) == NULL &&
-	                   Platform_GetCharacterArenaUsedSize() == empty + 48,
+	CTR_TEST_CHECK_EQ(Platform_GetModelArenaUsedSize(), empty + 48, "the live size covers every aligned allocation");
+	CTR_TEST_CHECK(Platform_ModelArenaAlloc(0) == NULL && Platform_ModelArenaAlloc(-1) == NULL, "empty requests are rejected");
+	CTR_TEST_CHECK(Platform_ModelArenaAlloc((int)CTR_NATIVE_MODEL_ARENA_SIZE) == NULL &&
+	                   Platform_GetModelArenaUsedSize() == empty + 48,
 	               "an oversized request leaves the arena intact");
-	CTR_TEST_CHECK(Platform_CharacterArenaAlloc((int)CTR_NATIVE_CHARACTER_ARENA_SIZE - 48) != NULL &&
-	                   Platform_CharacterArenaAlloc(1) == NULL,
+	CTR_TEST_CHECK(Platform_ModelArenaAlloc((int)CTR_NATIVE_MODEL_ARENA_SIZE - 48) != NULL &&
+	                   Platform_ModelArenaAlloc(1) == NULL,
 	               "the last byte can be used and nothing beyond it");
 
-	Platform_ResetCharacterArena();
-	CTR_TEST_CHECK(s_forgottenStart == first && s_forgottenSize == CTR_NATIVE_CHARACTER_ARENA_SIZE,
+	Platform_ResetModelArena();
+	CTR_TEST_CHECK(s_forgottenStart == first && s_forgottenSize == CTR_NATIVE_MODEL_ARENA_SIZE,
 	               "a reset forgets the pointer slots of everything it releases");
-	CTR_TEST_CHECK(Platform_CharacterArenaAlloc(1) == first, "a reset releases the whole arena");
+	CTR_TEST_CHECK(Platform_ModelArenaAlloc(1) == first, "a reset releases the whole arena");
 }
 
 static void TestShorterRecords(const char *path)
@@ -72,10 +72,10 @@ static void TestShorterRecords(const char *path)
 int main(void)
 {
 	char directory[1024], path[1200];
-	CtrTestScratch_Open(directory, sizeof(directory), "test-character-arena", "record.ctrstates");
+	CtrTestScratch_Open(directory, sizeof(directory), "test-model-arena", "record.ctrstates");
 	snprintf(path, sizeof(path), "%srecord.ctrstates", directory);
 	TestArena();
 	TestShorterRecords(path);
-	CtrTestScratch_Remove("test-character-arena", "record.ctrstates");
+	CtrTestScratch_Remove("test-model-arena", "record.ctrstates");
 	return CtrTest_Summary();
 }

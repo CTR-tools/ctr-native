@@ -4,9 +4,11 @@
 #include <game/custom-characters/character_podium.h>
 #include <game/custom-characters/character_records.h>
 #include <platform/native_memcard.h>
+#include <ovr_232.h>
 
 struct sData sdata_static;
 struct Data data;
+struct OverlayDATA_232 D232;
 static struct GameTracker s_tracker;
 static struct NativeCharacterMetadata s_character;
 static struct NativeCharacterMetadata s_secondCharacter;
@@ -103,9 +105,11 @@ enum NativeMemcardResult NativeMemcard_ReadSaveData(const char *name, u8 *dst, i
 	memcpy(dst, s_card + offset, size);
 	return NATIVE_MEMCARD_OK;
 }
+static bool s_cardWriteFails;
 enum NativeMemcardResult NativeMemcard_WriteSaveData(const char *name, const void *icon, int iconSize, const u8 *src, int size)
 {
 	(void)name;
+	if (s_cardWriteFails) { return NATIVE_MEMCARD_IO_ERROR; }
 	if (iconSize + size > (int)sizeof(s_card)) { CtrTest_Bail("card fixture is too small"); }
 	memcpy(s_card, icon, iconSize);
 	memcpy(s_card + iconSize, src, size);
@@ -114,6 +118,36 @@ enum NativeMemcardResult NativeMemcard_WriteSaveData(const char *name, const voi
 }
 void MEMCARD_StringSet(char *dst, int slot, char *src) { snprintf(dst, 64, "bu%d:%s", slot, src); }
 #include <game/MEMCARD/MEMCARD_Checksum.c>
+#include <game/adventure-rules/AdventureRules.c>
+const struct NativeTrackRegistry *NativeTrackLibrary_Current(void) { return NULL; }
+const struct NativeTrackMetadata *NativeTrackRegistry_Get(const struct NativeTrackRegistry *registry, int levelID) { (void)registry; (void)levelID; return NULL; }
+int NativeTrackLibrary_AllowsDetectedMode(const struct NativeTrackMetadata *track, unsigned int mode) { (void)track; (void)mode; return 0; }
+#include <game/adventure-rules/AdventureProgress.c>
+#include <game/adventure-rules/AdventureValidation.c>
+#include <game/adventure-rules/AdventureRetailBits.c>
+#include <game/adventure-rules/AdventureSave.c>
+#include <game/adventure-rules/AdventureSession.c>
+#include <game/adventure-rules/AdventureSlots.c>
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Load(int slot, uint32_t digest, struct AdventureRules *rules)
+{
+	(void)slot;
+	(void)digest;
+	(void)rules;
+	return NATIVE_ADVENTURE_RULES_NOT_FOUND;
+}
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Save(int slot, const struct AdventureRules *rules, uint32_t *digest)
+{
+	(void)slot;
+	(void)rules;
+	*digest = 123;
+	return NATIVE_ADVENTURE_RULES_OK;
+}
+static int s_abortedWrites;
+void NativeAdventureRulesStorage_Finish(int slot, const uint32_t *previous, const uint32_t *next, bool committed)
+{
+	(void)next;
+	if (!committed && slot == 2 && previous && *previous == 0xCAFEF00Du) { s_abortedWrites++; }
+}
 #include <platform/native_memcard_adapter.c>
 
 static void ResetSelection(void)
@@ -275,7 +309,7 @@ static void TestAdventureCardStorage(void)
 	memcpy(expected, sdata->customCharacterAdventureSaved, sizeof(expected));
 	CTR_TEST_CHECK(MEMCARD_Save(0, "SLOTS", NULL, bytes, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE,
 	               "the native save writes retail data and all identity slots together");
-	CTR_TEST_CHECK(s_cardSize == 0x100 + MEMCARD_FILE_DATA_SIZE + (int)sizeof(struct NativeMemcardCharacterTrailer) &&
+	CTR_TEST_CHECK(s_cardSize == 0x100 + MEMCARD_FILE_DATA_SIZE + (int)sizeof(struct NativeMemcardCharacterTrailer) + (int)sizeof(struct NativeMemcardAdventureTrailer) &&
 	               memcmp(s_card + 0x100, bytes, MEMCARD_FILE_DATA_SIZE) == 0,
 	               "the original payload, padding and checksum remain byte-identical before the native trailer");
 	memset(sdata->customCharacterAdventureSaved, 0, sizeof(sdata->customCharacterAdventureSaved));
@@ -283,7 +317,22 @@ static void TestAdventureCardStorage(void)
 	CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", bytes, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
 	               memcmp(expected, sdata->customCharacterAdventureSaved, sizeof(expected)) == 0,
 	               "a cold card reload restores every profile and both human identities");
-	s_card[s_cardSize - 1] ^= 1;
+	struct NativeMemcardAdventureTrailerV1 older = {0};
+	memcpy(older.tag, s_memcardAdventureTag, MEMCARD_TAG_VERSION_BYTE);
+	older.tag[MEMCARD_TAG_VERSION_BYTE] = ADV_SAVE_VERSION_REWARDS;
+	older.slots[1].custom = 1;
+	older.slots[1].record[0] = ADV_SAVE_VERSION_REWARDS;
+	older.slots[1].record[ADV_SAVE_REWARDS_ENCODED_SIZE - ADV_RULES_DOOR_COUNT] = 1;
+	MEMCARD_ChecksumSave((u8 *)&older, sizeof(older));
+	const int olderOffset = 0x100 + MEMCARD_FILE_DATA_SIZE + (int)sizeof(struct NativeMemcardCharacterTrailer);
+	memcpy(s_card + olderOffset, &older, sizeof(older));
+	s_cardSize = olderOffset + (int)sizeof(older);
+	struct AdventureSaveRecord olderRecord;
+	CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", bytes, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE && AdventureSlots_Record(1, &olderRecord) &&
+	               olderRecord.doorOpened[0] && !AdventureSlots_Record(0, &olderRecord),
+	               "custom adventures saved before Surprise Mode still load");
+	AdventureSlots_ResetCard();
+	s_card[0x100 + MEMCARD_FILE_DATA_SIZE + sizeof(struct NativeMemcardCharacterTrailer) - 1] ^= 1;
 	CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", bytes, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
 	               sdata->customCharacterAdventureSaved[0].identity[0][0] == '\0',
 	               "a damaged identity checksum cannot invalidate the retail progress or leak previous identities");
@@ -508,6 +557,58 @@ static void TestVoiceChoices(void)
 
 static void TestRecordCardStorage(void)
 {
+	CTR_TEST_SECTION("custom adventures travel in their own card trailer");
+	{
+		sdata->ptrToMemcardBuffer1 = sdata->memcardBytes;
+		u8 *profile = (u8 *)sdata->memcardBytes;
+		memset(profile, 0, MEMCARD_FILE_DATA_SIZE);
+		struct AdventureSaveRecord record = {0};
+		struct AdventureSaveRecord loaded = {0};
+		record.rulesDigest = 0xCAFEF00Du;
+		record.granted[3][1] = true;
+		record.doorOpened[2] = true;
+		AdventureSlots_ResetCard();
+		AdventureSlots_SetRecord(2, &record);
+		MEMCARD_Save(0, "SLOTS", NULL, profile, MEMCARD_FILE_DATA_SIZE, 0);
+		AdventureSlots_ResetCard();
+		CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", profile, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
+		                   AdventureSlots_Record(2, &loaded) && loaded.rulesDigest == 0xCAFEF00Du && loaded.granted[3][1] && loaded.doorOpened[2],
+		               "a custom slot comes back from the card with its rules fingerprint and progress");
+		CTR_TEST_CHECK(!AdventureSlots_Record(0, &loaded) && !AdventureSlots_Record(3, &loaded), "the other slots stay retail");
+
+		CTR_TEST_SECTION("Failed custom overwrite, retail overwrite and deletion");
+		static const struct AdventureRules replacement;
+		s_cardWriteFails = true;
+		for (int attempt = 0; attempt < 3; attempt++)
+		{
+			if (attempt == 0) { AdventureSession_BeginCustom(&replacement); }
+			else { AdventureSession_EndCustom(); }
+			if (attempt == 2) { AdventureSlots_Clear(2); }
+			else { CTR_TEST_CHECK(AdventureSlots_Save(2), "the rules write succeeds before the card fails"); }
+			profile[0] = 42;
+			CTR_TEST_CHECK_EQ(MEMCARD_Save(0, "SLOTS", NULL, profile, MEMCARD_FILE_DATA_SIZE, 0), MC_RETURN_TIMEOUT, "the main write fails");
+			CTR_TEST_CHECK(profile[0] == 0 && AdventureSlots_Record(2, &loaded) && loaded.rulesDigest == record.rulesDigest && loaded.granted[3][1],
+			               "the listed profile and its custom record roll back together");
+			AdventureSlots_ResetCard();
+			CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", profile, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
+			               AdventureSlots_Record(2, &loaded) && loaded.rulesDigest == record.rulesDigest, "the original record reloads from the card");
+		}
+		s_cardWriteFails = false;
+		CTR_TEST_CHECK_EQ(s_abortedWrites, 3, "all three failures preserve the old rules");
+
+		s_card[0x100 + MEMCARD_FILE_DATA_SIZE + sizeof(struct NativeMemcardCharacterTrailer) + 9] ^= 1;
+		MEMCARD_Load(0, "SLOTS", profile, MEMCARD_FILE_DATA_SIZE, 0);
+		CTR_TEST_CHECK(!AdventureSlots_Record(2, &loaded), "a damaged adventure trailer leaves every slot retail");
+
+		AdventureSlots_ResetCard();
+		AdventureSlots_SetRecord(2, &record);
+		MEMCARD_Save(0, "SLOTS", NULL, profile, MEMCARD_FILE_DATA_SIZE, 0);
+		s_cardSize = 0x100 + MEMCARD_FILE_DATA_SIZE + (int)sizeof(struct NativeMemcardCharacterTrailer);
+		AdventureSlots_SetRecord(2, &record);
+		MEMCARD_Load(0, "SLOTS", profile, MEMCARD_FILE_DATA_SIZE, 0);
+		CTR_TEST_CHECK(!AdventureSlots_Record(2, &loaded), "a card from a build without the trailer loads retail slots, not the previous card's");
+	}
+
 	CTR_TEST_SECTION("record identities travel in the card trailer and old trailers still load");
 	sdata->ptrToMemcardBuffer1 = sdata->memcardBytes;
 	u8 *bytes = (u8 *)sdata->memcardBytes;
@@ -523,7 +624,7 @@ static void TestRecordCardStorage(void)
 	               "a card reload restores every record identity");
 	struct NativeMemcardCharacterTrailerV1 legacy = {0};
 	memcpy(legacy.tag, s_memcardCharacterTag, sizeof(legacy.tag));
-	legacy.tag[MEMCARD_CHARACTER_TAG_VERSION_BYTE] = MEMCARD_CHARACTER_TRAILER_ADVENTURE;
+	legacy.tag[MEMCARD_TAG_VERSION_BYTE] = MEMCARD_CHARACTER_TRAILER_ADVENTURE;
 	strcpy(legacy.slots[0].identity[0], "older-build");
 	MEMCARD_ChecksumSave((u8 *)&legacy, sizeof(legacy));
 	memcpy(s_card + 0x100 + MEMCARD_FILE_DATA_SIZE, &legacy, sizeof(legacy));

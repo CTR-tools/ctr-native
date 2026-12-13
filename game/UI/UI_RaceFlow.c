@@ -1,4 +1,6 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureBosses.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <level_info.h>
 #include <text/content_text.h>
 
@@ -116,6 +118,8 @@ void UI_RaceStart_IntroText1P(void)
 	int titleTransition;
 	char trackText[24];
 	char customCupTitle[CUSTOM_CUP_NAME_BYTES];
+	char bossTitleText[ADVENTURE_BOSS_CHALLENGE_BYTES];
+	const char *bossTitle = NULL;
 	RECT rect;
 	int colors[2];
 
@@ -178,8 +182,9 @@ void UI_RaceStart_IntroText1P(void)
 						}
 						goto LAB_80055930;
 					}
-					textArrayIndex = gGT->bossID;
+					textArrayIndex = AdventureSession_BossIdentity(gGT->bossID);
 					txtArray = &data.lng_challenge[0];
+					bossTitle = AdventureBosses_Challenge(gGT->bossID, bossTitleText, sizeof(bossTitleText));
 				}
 
 				// If you are in Arcade or VS cup
@@ -250,7 +255,7 @@ LAB_80055930:
 			posX = gGT->pushBuffer[0].rect.x + ((gGT->pushBuffer[0].rect.w << 0x10) >> 0x11);
 
 			// string of top title bar
-			titleText = sdata->lngStrings[textID];
+			titleText = bossTitle != NULL ? (char *)bossTitle : sdata->lngStrings[textID];
 
 			// Y-value that transitions title text to off-screen
 			titleY = gGT->pushBuffer[0].rect.y - (barTransition - UI_RACE_START_TITLE_TOP_Y_BIAS);
@@ -542,7 +547,7 @@ void UI_RaceEnd_MenuProc(struct RectMenu *menu)
 		if ((gGT->gameMode1 & ADVENTURE_CUP) != 0)
 		{
 			sdata->Loading.OnBegin.RemBitsConfig0 |= ADVENTURE_CUP;
-			MainRaceTrack_RequestLoad(GEM_STONE_VALLEY);
+			MainRaceTrack_RequestLoad(AdventureSession_CupHub());
 			break;
 		}
 

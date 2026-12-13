@@ -4079,6 +4079,9 @@ struct sData
 
 	struct NewLoadState newLoad;
 	struct ChaosMenuState chaosMenu;
+	struct RectMenu adventureOptionsMenu;
+	struct RectMenu adventureRandomizeMenu;
+	struct RectMenu adventureCustomizeMenu;
 	struct MenuRow chaosPauseRows[CHAOS_PAUSE_ROW_CAPACITY];
 	struct CustomCupRaceState customCupRace;
 
@@ -4108,6 +4111,7 @@ struct sData
 		char fileName[sizeof(((struct GhostProfile *)0)->profile_name)];
 		uint64_t identity;
 	} customGhostProfileIdentities[MEMCARD_GHOST_PROFILE_COUNT + 1];
+	struct Model *borrowedModels[BORROWED_MODEL_COUNT];
 	// The drivers' models, then those Identity Crisis can turn a driver into.
 	struct CustomCharacterModelCache customDriverModels[len(((struct Data *)0)->characterIDs) + CHAOS_IDENTITY_TARGET_COUNT];
 	// Zero means unowned audio; positive values identify the speaking driver + 1.

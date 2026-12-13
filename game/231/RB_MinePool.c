@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 
 #define RB_MINE_POOL_TAKEN D231.minePoolTaken
 #define RB_MINE_POOL_FREE  D231.minePoolFree
@@ -15,7 +16,7 @@ static inline s32 RB_MinePool_Capacity(void)
 		// premature mine recycling; increasing it changes gameplay.
 		count = 40;
 	}
-	else if ((gGT->gameMode1 & ADVENTURE_BOSS) && gGT->levelID == DRAGON_MINES)
+	else if ((gGT->gameMode1 & ADVENTURE_BOSS) && AdventureSession_Boss(gGT->bossID)->weapons == ADV_BOSS_KOMODO_JOE)
 	{
 		count = 3;
 	}
@@ -24,7 +25,7 @@ static inline s32 RB_MinePool_Capacity(void)
 		// NOTE(aalhendi): Retail reloads resident state for the second boss check.
 		struct GameTracker *currentGT = GAME_TRACKER_RELOAD();
 		count = 10;
-		if ((currentGT->gameMode1 & ADVENTURE_BOSS) && currentGT->levelID == ROO_TUBES)
+		if ((currentGT->gameMode1 & ADVENTURE_BOSS) && AdventureSession_Boss(currentGT->bossID)->weapons == ADV_BOSS_RIPPER_ROO)
 		{
 			count = 7;
 		}

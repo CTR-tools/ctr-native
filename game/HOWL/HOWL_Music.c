@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 #include <platform/custom-tracks/native_track_library.h>
 #include <stdio.h>
 
@@ -51,12 +52,7 @@ void Music_LoadBanks(void)
 
 	Audio_SetReverbMode(
 	    // Level ID
-	    level,
-
-	    (IS_BOSS_RACE(gGT->gameMode1)),
-
-	    // Boss ID
-	    gGT->bossID);
+	    level);
 
 	if (level == INTRO_RACE_TODAY)
 	{
@@ -97,6 +93,14 @@ void Music_LoadBanks(void)
 
 	// loading state of song (one byte)
 	arr[1] = 3;
+}
+
+// A bank for each player. An original boss speaks from the boss bank; anyone else in their place
+// needs their own, and drives right after the players.
+static int Music_CharacterBankCount(const struct GameTracker *gGT)
+{
+	const bool needsBoss = IS_BOSS_RACE(gGT->gameMode1) && AdventureRules_OriginalBoss(AdventureSession_Boss(gGT->bossID)) == ADV_BOSS_NONE;
+	return gGT->numPlyrCurrGame + (needsBoss ? 1 : 0);
 }
 
 u32 Music_AsyncParseBanks(void)
@@ -153,7 +157,7 @@ u32 Music_AsyncParseBanks(void)
 				break;
 			}
 
-			index = sdata->songBankBossID[gGT->bossID];
+			index = sdata->songBankBossID[AdventureSession_BossIdentity(gGT->bossID)];
 		}
 
 		// any driving track
@@ -274,7 +278,7 @@ u32 Music_AsyncParseBanks(void)
 			    (gGT->cup.cupID != CUP_ID_PURPLE_GEM))
 			{
 				// numPlyrCurrGame
-				if (sdata->bankCount < gGT->numPlyrCurrGame)
+				if (sdata->bankCount < Music_CharacterBankCount(gGT))
 				{
 					if (
 					    // if bank of 8 drivers is loaded

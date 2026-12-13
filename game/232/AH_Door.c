@@ -1,9 +1,9 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 
 enum AHDoorConstants
 {
 	AH_DOOR_ACCESS_FLAG = 2,
-	AH_DOOR_INTERACTION_FORWARD_OFFSET = 0x300,
 	AH_DOOR_NEAR_DIST_SQ = 0x90000,
 	AH_DOOR_NEAR_DIST_MAX_SQ = AH_DOOR_NEAR_DIST_SQ - 1,
 	AH_DOOR_CAMERA_HOLD_FRAMES = CTR_SECONDS_TO_FRAMES(2),
@@ -36,6 +36,69 @@ enum AHDoorConstants
 	AH_DOOR_CAMERA_PITCH_OFFSET = 0x800,
 };
 
+// The front of a gate looks a quarter turn from the line its two halves stand on.
+static s32 AH_Door_Facing(const struct Instance *doorInst)
+{
+	return doorInst->instDef->rot.y + FP_ONE / 4;
+}
+
+// The middle of the gate, between its halves.
+static Vec3 AH_Door_Threshold(const struct Instance *doorInst)
+{
+	return (Vec3){
+		.x = CTR_MipsAddLo(doorInst->matrix.t[0], MATH_Cos(doorInst->instDef->rot.y) * (AH_DOOR_PAIR_OFFSET / 2) >> 0xc),
+		.y = doorInst->matrix.t[1],
+		.z = CTR_MipsAddLo(doorInst->matrix.t[2], MATH_Sin(doorInst->instDef->rot.y) * (AH_DOOR_PAIR_OFFSET / 2) >> 0xc),
+	};
+}
+
+static void AH_Door_ShowRequirements(struct WoodDoor *door, struct Thread *t, struct Instance *doorInst, int doorIndex, b32 doorIsOpen)
+{
+	struct AdventureUnlockProgress requirements[ADV_RULES_MAX_CLAUSES];
+	const int count = doorIsOpen ? 0 : AdventureSession_ShownDoorRequirements(doorIndex, requirements);
+	const Vec3 threshold = AH_Door_Threshold(doorInst);
+	AH_Requirements_ShowOpening(&door->requirements, t, &threshold, AH_Door_Facing(doorInst), requirements, count);
+	struct Instance *const leaves[AH_REQUIREMENT_LEAF_COUNT] = {doorInst, door->otherDoor};
+	AH_Requirements_KeepLeafBiases(&door->requirements, leaves);
+}
+
+// What circles the player while the gate opens: in a custom adventure the rewards it asked
+// for, in the retail one its keys. Returns how many. With more than fit, every requirement
+// shows at least one and they take turns for the rest.
+static int AH_Door_OpeningRewards(int doorIndex, int requiredCount, int kinds[AH_WOOD_DOOR_KEY_COUNT])
+{
+	struct AdventureUnlockProgress requirements[ADV_RULES_MAX_CLAUSES] = {{.counter = ADV_COUNTER_KEYS, .needed = requiredCount}};
+	const int shown = AdventureSession_ShownDoorRequirements(doorIndex, requirements);
+	const int requirementCount = shown > 0 ? shown : 1;
+	int count = 0;
+	for (int round = 0; round < AH_WOOD_DOOR_KEY_COUNT; round++)
+	{
+		for (int i = 0; i < requirementCount && count < AH_WOOD_DOOR_KEY_COUNT; i++)
+		{
+			if (round < requirements[i].needed)
+			{
+				kinds[count++] = AH_Requirements_RewardKind(&requirements[i]);
+			}
+		}
+	}
+	return count;
+}
+
+static struct Instance *AH_Door_BirthReward(int kind, struct Thread *t)
+{
+	struct Model *model = GAME_TRACKER->modelPtr[AdventureSession_PrizeModel(kind)];
+	struct Instance *reward = model != NULL ? INSTANCE_Birth3D(model, AH_KEY_NAME, t) : NULL;
+	if (reward != NULL)
+	{
+		AH_Reward_Style(reward, kind);
+		reward->matrix = GAME_TRACKER->drivers[0]->instSelf->matrix;
+		reward->scale.x = 0;
+		reward->scale.y = 0;
+		reward->scale.z = 0;
+	}
+	return reward;
+}
+
 void AH_Door_ThDestroy(struct Thread *t)
 {
 	int i;
@@ -52,13 +115,12 @@ void AH_Door_ThDestroy(struct Thread *t)
 		INSTANCE_Death(woodDoor->keyInst[i]);
 		woodDoor->keyInst[i] = NULL;
 	}
+	AH_Requirements_Destroy(&woodDoor->requirements);
 	return;
 }
 
 void AH_Door_ThTick(struct Thread *t)
 {
-	b32 doorIsOpen;
-	s16 requiredCount;
 	s16 numKeys;
 	u16 hintId;
 	s32 i;
@@ -67,47 +129,29 @@ void AH_Door_ThTick(struct Thread *t)
 	s32 distY;
 	s32 distZ;
 	s32 dist;
-	s32 levelID;
-	s32 beachLevel;
 	SVec3 desiredPos;
 	SVec3 desiredRot;
 
-	struct GameTracker *gGT;
-	struct GameTracker *initialTracker = GAME_TRACKER;
-	struct CameraDC *cDC = initialTracker->cameraDC;
+	struct GameTracker *gGT = GAME_TRACKER;
+	struct CameraDC *cDC = gGT->cameraDC;
 	register struct Instance *doorInst CTR_PSX_REGISTER("$21") = t->inst;
-	struct Driver *driver = initialTracker->drivers[0];
+	struct Driver *driver = gGT->drivers[0];
 	struct WoodDoor *door = t->object;
-	// Each route has its own reward bit, including the two beach doors.
-	doorIsOpen = false;
+	const int doorIndex = AdventureSession_FindDoor(GAME_TRACKER->levelID, door->doorID);
+	const Vec3 threshold = AH_Door_Threshold(doorInst);
+	struct Instance *const leaves[AH_REQUIREMENT_LEAF_COUNT] = {doorInst, door->otherDoor};
+	AH_Requirements_TickOpening(&door->requirements, leaves, &threshold, AH_Door_Facing(doorInst));
 
-	if (GAME_TRACKER->levelID == N_SANITY_BEACH && door->doorID == AH_DOOR_BEACH_TO_GLACIER_PARK &&
-	    (AH_STORY_REWARDS & ADV_REWARD_DOOR_BEACH_TO_GLACIER_PARK_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == N_SANITY_BEACH && door->doorID == AH_DOOR_BEACH_TO_GEMSTONE_VALLEY &&
-	         (AH_STORY_REWARDS & ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == GEM_STONE_VALLEY && (AH_STORY_REWARDS & ADV_REWARD_DOOR_GEMSTONE_VALLEY_TO_CUPS_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == THE_LOST_RUINS && (AH_STORY_REWARDS & ADV_REWARD_DOOR_LOST_RUINS_TO_GLACIER_PARK_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == GLACIER_PARK && (AH_STORY_REWARDS & ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY_MASK))
-		doorIsOpen = true;
-    if (g_config.unlockAllGates)
-    {
-      doorIsOpen = true;
-    }
-	// Test the point just in front of the doorway, using wrapping MIPS distance arithmetic.
-	ratio = MATH_Cos((int)doorInst->instDef->rot.y);
-	distX = CTR_MipsSubLo(CTR_MipsAddLo(doorInst->matrix.t[0], ratio * AH_DOOR_INTERACTION_FORWARD_OFFSET >> 0xc), driver->instSelf->matrix.t[0]);
-	distY = CTR_MipsSubLo(doorInst->matrix.t[1], driver->instSelf->matrix.t[1]);
-	ratio = MATH_Sin((int)doorInst->instDef->rot.y);
-	distZ = CTR_MipsSubLo(CTR_MipsAddLo(doorInst->matrix.t[2], ratio * AH_DOOR_INTERACTION_FORWARD_OFFSET >> 0xc), driver->instSelf->matrix.t[2]);
+	// Each route has its own reward bit, including the two beach doors.
+	const b32 doorIsOpen = g_config.unlockAllGates || AdventureSession_DoorOpen(doorIndex);
+	distX = CTR_MipsSubLo(threshold.x, driver->instSelf->matrix.t[0]);
+	distY = CTR_MipsSubLo(threshold.y, driver->instSelf->matrix.t[1]);
+	distZ = CTR_MipsSubLo(threshold.z, driver->instSelf->matrix.t[2]);
 	dist = (s32)((u32)CTR_MipsMulLo(distX, distX) + (u32)CTR_MipsMulLo(distY, distY) + (u32)CTR_MipsMulLo(distZ, distZ));
 	// Only the nearby door controls access through the collision boundary.
 	if (dist < AH_DOOR_NEAR_DIST_SQ)
 	{
-		if ((s16)doorIsOpen)
+		if (doorIsOpen)
 		{
 			GAME_DOOR_ACCESS_FLAGS |= AH_DOOR_ACCESS_FLAG;
 		}
@@ -117,23 +161,16 @@ void AH_Door_ThTick(struct Thread *t)
 		}
 	}
 
-	if (GAME_TRACKER->levelID != N_SANITY_BEACH)
-		requiredCount = AH_HUB_REQUIRED_KEYS[GAME_TRACKER->levelID - GEM_STONE_VALLEY];
-	else
-	{
-		requiredCount = 1;
-		if (door->doorID == AH_DOOR_BEACH_TO_GLACIER_PARK)
-			requiredCount = 2;
-	}
 	// A boss-key cutscene elsewhere owns the player until it finishes.
-	gGT = GAME_TRACKER;
 	if ((gGT->gameMode2 & 4) != 0)
 	{
 		return;
 	}
 
-	if ((s16)doorIsOpen)
+	if (doorIsOpen)
+	{
 		goto doorOpened;
+	}
 
 	if ((AH_DOOR_NEAR_DIST_MAX_SQ < dist) && ((door->camFlags & WdCam_CutscenePlaying) == 0))
 	{
@@ -141,7 +178,10 @@ void AH_Door_ThTick(struct Thread *t)
 	}
 
 	// Queue each missing-key hint once; an open door has a separate greeting.
-	if (gGT->currAdvProfile.numKeys < requiredCount)
+	struct AdventureUnlockProgress unlock = {0};
+	AdventureSession_DoorUnlockProgress(doorIndex, &unlock);
+	const int requiredCount = unlock.needed;
+	if (!AdventureSession_DoorRequirementMet(doorIndex))
 	{
 		if (requiredCount == 1)
 		{
@@ -190,7 +230,8 @@ void AH_Door_ThTick(struct Thread *t)
 		driver->funcPtrs[DRIVER_FUNC_INIT] = VehPhysProc_FreezeEndEvent_Init;
 
 		door->camFlags |= WdCam_CutscenePlaying;
-		numKeys = requiredCount;
+		int rewardKinds[AH_WOOD_DOOR_KEY_COUNT];
+		numKeys = (s16)AH_Door_OpeningRewards(doorIndex, requiredCount, rewardKinds);
 		if (door->frameCount_doorOpenAnim < AH_DOOR_KEY_SPIN_FRAMES)
 		{
 			if (driver->speedApprox < 0x80)
@@ -200,26 +241,12 @@ void AH_Door_ThTick(struct Thread *t)
 				desiredPos.y = AH_DOOR_KEY_LIGHT_Y;
 				desiredPos.z = AH_DOOR_KEY_LIGHT_Z;
 				// Publish each key immediately; subsequent state comes from the current tracker.
-				if (door->keyInst[0] == NULL)
+				if (door->frameCount_doorOpenAnim == 0)
 				{
+					for (i = 0; i < numKeys; i++)
 					{
-						for (i = 0; i < numKeys; i++)
-						{
-							door->keyInst[i] = INSTANCE_Birth3D(GAME_TRACKER->modelPtr[STATIC_KEY], AH_KEY_NAME, t);
-							door->keyInst[i]->colorRGBA = INST_COLOR_KEY;
-
-							door->keyInst[i]->flags |= USE_SPECULAR_LIGHT;
-							door->frameCount_unused++;
-							door->keyInst[i]->matrix = GAME_TRACKER->drivers[0]->instSelf->matrix;
-							door->keyInst[i]->scale.x = 0;
-							door->keyInst[i]->scale.y = 0;
-							door->keyInst[i]->scale.z = 0;
-
-							// Retail refreshes translation after the full matrix copy and scale reset.
-							door->keyInst[i]->matrix.t[0] = GAME_TRACKER->drivers[0]->instSelf->matrix.t[0];
-							door->keyInst[i]->matrix.t[1] = GAME_TRACKER->drivers[0]->instSelf->matrix.t[1];
-							door->keyInst[i]->matrix.t[2] = GAME_TRACKER->drivers[0]->instSelf->matrix.t[2];
-						}
+						door->keyInst[i] = AH_Door_BirthReward(rewardKinds[i], t);
+						door->frameCount_unused++;
 					}
 					door->hudFlags = (u8)GAME_TRACKER->hudFlags;
 					GAME_TRACKER->hudFlags = 0;
@@ -281,9 +308,16 @@ void AH_Door_ThTick(struct Thread *t)
 									lightingRot = keyRotation;
 								}
 
-								Vector_SpecLightSpin3D(door->keyInst[i], lightingRot, &desiredPos);
+								if (rewardKinds[i] == ADV_REWARD_KIND_KEY)
+								{
+									Vector_SpecLightSpin3D(door->keyInst[i], lightingRot, &desiredPos);
+									ConvertRotToMatrix(&door->keyInst[i]->matrix, keyRotation);
+								}
+								else
+								{
+									AH_Reward_Spin(door->keyInst[i], keyRotation, rewardKinds[i]);
+								}
 							}
-							ConvertRotToMatrix(&door->keyInst[i]->matrix, keyRotation);
 						}
 						i++;
 					} while (i < numKeys);
@@ -379,26 +413,7 @@ checkOpening:
 		return;
 	}
 	// Persist the newly opened route, then return camera, physics, and HUD control.
-	levelID = GAME_TRACKER->levelID;
-	beachLevel = N_SANITY_BEACH;
-
-	if (((levelID == beachLevel) && (door->doorID == AH_DOOR_BEACH_TO_GLACIER_PARK)) || (levelID == THE_LOST_RUINS))
-	{
-		GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOORS_TO_GLACIER_PARK_MASK;
-	}
-
-	else if ((levelID == beachLevel) && (door->doorID == AH_DOOR_BEACH_TO_GEMSTONE_VALLEY))
-	{
-		GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY_MASK;
-	}
-	else if (GAME_TRACKER->levelID == GEM_STONE_VALLEY)
-	{
-		GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOOR_GEMSTONE_VALLEY_TO_CUPS_MASK;
-	}
-	else
-	{
-		GAME_ADV_PROGRESS.rewards[ADV_PROGRESS_WORD_STORY] |= ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY_MASK;
-	}
+	AdventureSession_OpenDoor(doorIndex);
 
 	cDC->flags |= CAMERA_FLAG_TRANSITION_BACK;
 
@@ -422,7 +437,6 @@ void AH_Door_LInB(struct Instance *inst)
 	s32 ratio;
 	s32 key;
 	s16 digit;
-	b16 doorIsOpen = false;
 	SVec3 rightRot;
 	SVec3 leftRot;
 	struct Thread *t = inst->thread;
@@ -432,7 +446,7 @@ void AH_Door_LInB(struct Instance *inst)
 	if (t != NULL)
 		return;
 
-	t = inst->thread = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct WoodDoor), NONE, SMALL, STATIC), AH_Door_ThTick, AH_DOOR_NAME, 0);
+	t = inst->thread = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct WoodDoor), NONE, MEDIUM, STATIC), AH_Door_ThTick, AH_DOOR_NAME, 0);
 	if (t == NULL)
 		return;
 
@@ -498,23 +512,10 @@ void AH_Door_LInB(struct Instance *inst)
 	inst->model->headers->flags |= 2;
 	door->otherDoor->model->headers->flags |= 2;
 
-	if (GAME_TRACKER->levelID == N_SANITY_BEACH && door->doorID == AH_DOOR_BEACH_TO_GLACIER_PARK &&
-	    (AH_STORY_REWARDS & ADV_REWARD_DOOR_BEACH_TO_GLACIER_PARK_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == N_SANITY_BEACH && door->doorID == AH_DOOR_BEACH_TO_GEMSTONE_VALLEY &&
-	         (AH_STORY_REWARDS & ADV_REWARD_DOOR_BEACH_TO_GEMSTONE_VALLEY_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == GEM_STONE_VALLEY && (AH_STORY_REWARDS & ADV_REWARD_DOOR_GEMSTONE_VALLEY_TO_CUPS_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == THE_LOST_RUINS && (AH_STORY_REWARDS & ADV_REWARD_DOOR_LOST_RUINS_TO_GLACIER_PARK_MASK))
-		doorIsOpen = true;
-	else if (GAME_TRACKER->levelID == GLACIER_PARK && (AH_STORY_REWARDS & ADV_REWARD_DOOR_GLACIER_PARK_TO_CITADEL_CITY_MASK))
-		doorIsOpen = true;
-    if (g_config.unlockAllGates)
-    {
-        doorIsOpen = true;
-    }
-	if ((s16)doorIsOpen)
+	const int doorIndex = AdventureSession_FindDoor(GAME_TRACKER->levelID, door->doorID);
+	const b32 doorIsOpen = g_config.unlockAllGates || AdventureSession_DoorOpen(doorIndex);
+	AH_Door_ShowRequirements(door, t, inst, doorIndex, doorIsOpen);
+	if (doorIsOpen)
 	{
 		door->doorRot.y = AH_DOOR_OPEN_ROTATION;
 

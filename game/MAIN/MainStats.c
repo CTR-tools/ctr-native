@@ -1,4 +1,5 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureSession.h>
 
 void MainStats_ClearBattleVS(void)
 {
@@ -16,8 +17,6 @@ void MainStats_ClearBattleVS(void)
 
 void MainStats_RestartRaceCountLoss(void)
 {
-	int index;
-	s8 *countPtr;
 
 	int gameMode1;
 	struct GameTracker *gGT;
@@ -75,13 +74,12 @@ void MainStats_RestartRaceCountLoss(void)
 			sdata->advProgress.timesLostBossRace[gGT->bossID]++;
 			return;
 		}
+		// Retail goes on to count it for the track. A custom garage's track can have no counter.
+		if (AdventureSession_IsCustom())
+		{
+			return;
+		}
 	}
 
-	index = gGT->levelID;
-	countPtr = &sdata->advProgress.timesLostRacePerLev[0];
-
-	if (countPtr[index] < 10)
-	{
-		countPtr[index]++;
-	}
+	AdventureSession_RecordRace(gGT->levelID, false);
 }

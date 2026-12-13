@@ -8,6 +8,7 @@
 
 #include "LevelInfo.c"
 #include "custom-characters/character_reference.c"
+#include "TrackIdentity.c"
 #include "custom-cups/CustomCup.c"
 
 #include "226/R226.c"
@@ -68,6 +69,16 @@
 
 #include "GAMEPAD.c"
 
+#include "adventure-rules/AdventureRules.c"
+#include "adventure-rules/AdventureProgress.c"
+#include "adventure-rules/AdventureValidation.c"
+#include "adventure-rules/AdventureRetailBits.c"
+#include "adventure-rules/AdventureSave.c"
+#include "adventure-rules/AdventureSession.c"
+#include "adventure-rules/AdventureBosses.c"
+#include "adventure-rules/AdventureSlots.c"
+#include "adventure-rules/AdventureRulesFiles.c"
+#include "adventure-rules/AdventureRandomizer.c"
 #include "GAMEPROG.c"
 
 #include "GhostReplay.c"
@@ -97,6 +108,7 @@
 #include "LOAD/custom-characters/LOAD_CharacterModels.c"
 #include "LOAD/custom-characters/LOAD_CharacterIcons.c"
 #include "LOAD/LOAD_Queue.c"
+#include "LOAD/LOAD_BorrowedModels.c"
 #include "LOAD/LOAD_Hub.c"
 #include "LOAD/LOAD_Overlays.c"
 #include "LOAD/LOAD_ArenaIcons.c"

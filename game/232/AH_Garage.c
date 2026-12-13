@@ -1,4 +1,7 @@
 #include <common.h>
+#include <game/adventure-rules/AdventureBosses.h>
+#include <game/adventure-rules/AdventureSession.h>
+#include <game/adventure-rules/AdventureValidation.h>
 
 enum AHGarageConstants
 {
@@ -15,10 +18,31 @@ enum AHGarageConstants
 	AH_GARAGE_INTERIOR_FORWARD_OFFSET = -0x280,
 	AH_GARAGE_INTERIOR_DIST_SQ = 0x40000,
 	AH_GARAGE_FADE_STEP = -0x2aa,
-	AH_GARAGE_OXIDE_FINAL_BOSS_ID = 5,
 	AH_GARAGE_TOP_FORWARD_OFFSET = 0x4c,
 	AH_GARAGE_TOP_DEPTH_BIAS = 0xfe,
 };
+
+// The front of a garage looks along (sin, cos) of its rotation.
+static s32 AH_Garage_Facing(const struct Instance *garageInst)
+{
+	return FP_ONE / 4 - garageInst->instDef->rot.y;
+}
+
+static Vec3 AH_Garage_Threshold(const struct Instance *garageInst)
+{
+	const SVec3 *pos = &garageInst->instDef->pos;
+	return (Vec3){.x = pos->x, .y = pos->y, .z = pos->z};
+}
+
+static void AH_Garage_ShowRequirements(struct BossGarageDoor *garage, struct Thread *t, struct Instance *garageInst)
+{
+	struct AdventureUnlockProgress requirements[ADV_RULES_MAX_CLAUSES];
+	const int count = g_config.unlockAllPortals ? 0 : AdventureSession_ShownBossRequirements(GAME_TRACKER->levelID, requirements);
+	const Vec3 threshold = AH_Garage_Threshold(garageInst);
+	AH_Requirements_ShowOpening(&garage->requirements, t, &threshold, AH_Garage_Facing(garageInst), requirements, count);
+	struct Instance *const leaves[AH_REQUIREMENT_LEAF_COUNT] = {garageInst, garage->garageTopInst};
+	AH_Requirements_KeepLeafBiases(&garage->requirements, leaves);
+}
 
 void AH_Garage_ThDestroy(struct Thread *t)
 {
@@ -29,8 +53,15 @@ void AH_Garage_ThDestroy(struct Thread *t)
 		INSTANCE_Death(garage->garageTopInst);
 		garage->garageTopInst = NULL;
 	}
+	AH_Requirements_Destroy(&garage->requirements);
 
 	return;
+}
+
+// Oxide's door has a sound of its own, wherever it hangs.
+static u32 AH_Garage_MoveSound(const struct Instance *garageInst)
+{
+	return garageInst->model->id == STATIC_OXIDEGARAGE ? AH_GARAGE_OXIDE_OPEN_SFX : AH_GARAGE_NORMAL_OPEN_SFX;
 }
 
 void AH_Garage_Open(struct ScratchpadStruct *sps, void *hitObject)
@@ -57,21 +88,7 @@ void AH_Garage_Open(struct ScratchpadStruct *sps, void *hitObject)
 	    // if posY is the same as instDef posY
 	    (garageInst->matrix.t[1] == garageInst->instDef->pos.y))
 	{
-		u32 soundID = AH_GARAGE_NORMAL_OPEN_SFX;
-
-		// if you are not in gemstone valley
-		// play sound of normal boss door opening
-
-		// Level ID
-		// if you are in Gemstone Valley
-		if (GAME_TRACKER->levelID == GEM_STONE_VALLEY)
-		{
-			// play sound of oxide door opening
-			soundID = AH_GARAGE_OXIDE_OPEN_SFX;
-		}
-
-		// Play sound
-		OtherFX_Play(soundID, 1);
+		OtherFX_Play(AH_Garage_MoveSound(garageInst), 1);
 	}
 
 	// door is now opening
@@ -83,7 +100,6 @@ void AH_Garage_Open(struct ScratchpadStruct *sps, void *hitObject)
 
 void AH_Garage_ThTick(struct Thread *t)
 {
-	s16 raceLevels[5] = {AH_BOSS_RACE_LEVELS};
 	struct GameTracker *gGT = GAME_TRACKER;
 	s16 bosses[5] = {AH_BOSS_CHARACTER_IDS};
 	struct PushBuffer *view;
@@ -93,8 +109,6 @@ void AH_Garage_ThTick(struct Thread *t)
 	s32 move;
 	s32 ratio;
 	s32 bottom;
-	u32 soundID;
-	s32 closeLevel;
 	s32 distX, distY, distZ;
 
 	struct BossGarageDoor *garage;
@@ -106,6 +120,10 @@ void AH_Garage_ThTick(struct Thread *t)
 	inst = t->inst;
 	drv_inst = gGT->drivers[0]->instSelf;
 	view = &gGT->pushBuffer[0];
+
+	const Vec3 threshold = AH_Garage_Threshold(inst);
+	struct Instance *const leaves[AH_REQUIREMENT_LEAF_COUNT] = {inst, garage->garageTopInst};
+	AH_Requirements_TickOpening(&garage->requirements, leaves, &threshold, AH_Garage_Facing(inst));
 
 	// Animate the moving door.
 	if (garage->direction != BOSS_GARAGE_DOOR_STOPPED)
@@ -170,15 +188,7 @@ void AH_Garage_ThTick(struct Thread *t)
 				goto checkRewards;
 			}
 
-			// play sound of normal boss door opening, except for Oxide
-			// NOTE(aalhendi): Finish reading the tracker before selecting the sound
-			// argument; this preserves retail register lifetimes without fixed registers.
-			closeLevel = gGT->levelID;
-			CTR_PSX_OBSERVE_VALUE(closeLevel);
-			soundID = closeLevel == GEM_STONE_VALLEY ? AH_GARAGE_OXIDE_OPEN_SFX : AH_GARAGE_NORMAL_OPEN_SFX;
-
-			// Play sound
-			OtherFX_Play(soundID, 1);
+			OtherFX_Play(AH_Garage_MoveSound(inst), 1);
 
 			// erase cooldown
 			garage->cooldown = 0;
@@ -196,37 +206,9 @@ void AH_Garage_ThTick(struct Thread *t)
 	}
 checkRewards:
 
-if (!g_config.unlockAllPortals) {
-  {
-    s32 hubLevel = GAME_TRACKER->levelID;
-    i = 0;
-    if (hubLevel == GEM_STONE_VALLEY)
-    {
-      for (; i < AH_BOSS_KEY_COUNT; i++)
-      {
-        if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
-        {
-          bossIsOpen = false;
-          break;
-        }
-      }
-    }
-    else
-    {
-      u32 *rewards = GAME_ADV_PROGRESS.rewards;
-      const s16 *tracks = AH_HUB_TRACK_IDS;
-      s32 byteOffset = (hubLevel - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
-      for (; i < AH_HUB_TRACK_COUNT; i++)
-      {
-        if (!CHECK_ADV_BIT(rewards, *(s16 *)(byteOffset + (u32)tracks) + ADV_REWARD_FIRST_TROPHY))
-        {
-          bossIsOpen = false;
-          break;
-        }
-        byteOffset += sizeof(s16);
-      }
-    }
-  }
+if (!g_config.unlockAllPortals)
+{
+	bossIsOpen = AdventureSession_Met(AdventureSession_BossEvent(GAME_TRACKER->levelID));
 }
 
 
@@ -250,6 +232,7 @@ if (!g_config.unlockAllPortals) {
 
 	{
 		s16 challengeBosses[5] = {AH_BOSS_CHARACTER_IDS};
+		char challenge[ADVENTURE_BOSS_CHALLENGE_BYTES];
 
 		// if aku is not giving a hint
 		if (AH_HINT_STATE == 0)
@@ -257,7 +240,7 @@ if (!g_config.unlockAllPortals) {
 			// draw string, lng_challenge
 			DecalFont_DrawLine(
 
-			    GAME_LANGUAGE_STRINGS[AH_BOSS_CHALLENGE_TEXT[challengeBosses[GAME_TRACKER->levelID - GEM_STONE_VALLEY]]],
+			    (char *)AdventureBosses_Challenge(challengeBosses[GAME_TRACKER->levelID - GEM_STONE_VALLEY], challenge, sizeof(challenge)),
 
 			    view->rect.x + (view->rect.w >> 1), ((view->rect.y + view->rect.h) - 0x1e), FONT_BIG, JUSTIFY_CENTER | ORANGE);
 		}
@@ -342,10 +325,10 @@ openGarage:
 		GAME_REMOVE_CONFIG_0 |= ADVENTURE_ARENA;
 		GAME_ADD_CONFIG_0 |= ADVENTURE_BOSS;
 
-		if ((GAME_TRACKER->levelID == GEM_STONE_VALLEY) && (GAME_TRACKER->currAdvProfile.numRelics == ADV_OXIDE_FINAL_RELIC_COUNT))
+		if (GAME_TRACKER->levelID == GEM_STONE_VALLEY && AdventureSession_FinaleOffered())
 		{
 			// set string index (0-5) to "N Oxide's Final Challenge"
-			GAME_TRACKER->bossID = AH_GARAGE_OXIDE_FINAL_BOSS_ID;
+			GAME_TRACKER->bossID = ADV_BOSS_ID_OXIDE_FINAL;
 		}
 
 		else
@@ -354,11 +337,11 @@ openGarage:
 		}
 
 		// Set the boss character, in the driver slot past the players
-		GAME_CHARACTER_IDS[LOAD_AdventureBossDriverSlot()] = AH_LEVEL_METADATA[raceLevels[GAME_TRACKER->levelID - GEM_STONE_VALLEY]].characterID_Boss;
+		AdventureBosses_Field(GAME_TRACKER->bossID, LOAD_AdventureBossDriverSlot());
 
 		// NOTE(aalhendi): Retail reloads the destination after the callback.
 		RaceFlag_SetDrawOrder(1);
-		MainRaceTrack_RequestLoad(raceLevels[GAME_TRACKER->levelID - GEM_STONE_VALLEY]);
+		MainRaceTrack_RequestLoad(AdventureSession_Rules()->portals[GAME_TRACKER->levelID - GEM_STONE_VALLEY][ADV_RULES_OXIDE_PORTAL].level);
 	}
 }
 	return;
@@ -367,20 +350,18 @@ openGarage:
 void AH_Garage_LInB(struct Instance *inst)
 {
 	b32 bossIsOpen = true;
-	s32 i;
 	s16 bitIndex;
 	s32 ratio;
 	struct Thread *t = inst->thread;
 	struct Instance *garageTop;
 	struct BossGarageDoor *garage;
-	s32 levelID;
 
 	if (t != NULL)
 	{
 		return;
 	}
 
-	t = inst->thread = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct BossGarageDoor), NONE, SMALL, STATIC),
+	t = inst->thread = PROC_BirthWithObject(SIZE_RELATIVE_POOL_BUCKET(sizeof(struct BossGarageDoor), NONE, MEDIUM, STATIC),
 
 	                                        AH_Garage_ThTick, // behavior
 	                                        AH_GARAGE_NAME,   // debug name
@@ -427,45 +408,10 @@ void AH_Garage_LInB(struct Instance *inst)
 		garage->garageTopInst = NULL;
 	}
 
-        if (!g_config.unlockAllPortals) {
-          levelID = GAME_TRACKER->levelID;
-          i = 0;
-          if (levelID == GEM_STONE_VALLEY)
-          {
-            // ripper roo boss key
-            // check all boss keys
-            for (; i < AH_BOSS_KEY_COUNT; i++)
-            {
-              if (!CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, i + ADV_REWARD_FIRST_BOSS_KEY))
-              {
-                bossIsOpen = false;
-                break;
-              }
-            }
-          }
-
-          // if not gemstone valley
-          else
-          {
-            u32 *rewards = GAME_ADV_PROGRESS.rewards;
-            const s16 *tracks = AH_HUB_TRACK_IDS;
-            s32 trackOffset = (levelID - N_SANITY_BEACH) * AH_HUB_TRACK_COUNT * sizeof(s16);
-            // NOTE(aalhendi): Both targets have 32-bit addresses. Keep the byte
-            // offset separate from the table base, as in retail's trophy traversal.
-            // check all tracks on hub
-            for (; i < AH_HUB_TRACK_COUNT; i++)
-            {
-              // if any trophy on this hub is not unlocked
-              if (!CHECK_ADV_BIT(rewards, *(s16 *)(trackOffset + (u32)tracks) + ADV_REWARD_FIRST_TROPHY))
-              {
-                // boss is not open
-                bossIsOpen = false;
-                break;
-              }
-              trackOffset += sizeof(s16);
-            }
-          }
-        }
+	if (!g_config.unlockAllPortals)
+	{
+		bossIsOpen = AdventureSession_Met(AdventureSession_BossEvent(GAME_TRACKER->levelID));
+	}
 
 	// if boss is open
 	if ((s16)bossIsOpen)
@@ -498,4 +444,5 @@ void AH_Garage_LInB(struct Instance *inst)
 	inst->vertSplit = inst->instDef->pos.y + AH_GARAGE_DOOR_HEIGHT;
 	inst->specLightX = 0;
 	inst->depthBiasSecondary = inst->depthBiasNormal;
+	AH_Garage_ShowRequirements(garage, t, inst);
 }

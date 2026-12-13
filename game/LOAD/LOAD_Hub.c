@@ -65,6 +65,7 @@ void LOAD_Hub_SwapNow()
 	if (level1 != 0)
 	{
 		LibraryOfModels_Store(gGT, level1->numModels, level1->ptrModelsPtrArray);
+		LOAD_StoreHubModels(gGT, level1);
 
 		INSTANCE_LevInitAll(level1->ptrInstDefs, level1->numInstances);
 

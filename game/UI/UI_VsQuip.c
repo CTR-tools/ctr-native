@@ -1,4 +1,6 @@
 #include <common.h>
+#include <game/custom-characters/character_policy.h>
+#include <text/content_text.h>
 
 u32 UI_VsQuipReadDriver(struct Driver *d, int offset, int size)
 {
@@ -420,6 +422,7 @@ void UI_VsQuipDrawAll(void)
 {
 	enum
 	{
+		UI_VS_QUIP_NAME_BYTES = 64,
 		UI_VS_QUIP_FORMAT_BUFFER_SIZE = 0x80
 	};
 
@@ -440,7 +443,6 @@ void UI_VsQuipDrawAll(void)
 	{
 		RECT *r;
 		char *pressX;
-		struct MetaDataCHAR *characterMetadata;
 		int pressIndex;
 		int centerX;
 		int centerY;
@@ -453,8 +455,7 @@ void UI_VsQuipDrawAll(void)
 		// get player struct from thread
 		d = (struct Driver *)thread->object;
 
-		// NOTE(aalhendi): Snapshot the metadata and resident press array here.
-		characterMetadata = GAME_CHARACTER_METADATA;
+		// NOTE(aalhendi): Snapshot the resident press array here.
 		pressIndex = (s16)playerIndex;
 		pressX = sdata_static.Battle_EndOfRace.boolPressX;
 		// Draw only while this player is active and has a selected quip.
@@ -468,8 +469,10 @@ void UI_VsQuipDrawAll(void)
 				// NOTE(aalhendi): Keep each branch's formatting and draw arguments together.
 				if ((quip->flags & 1) != 0)
 				{
-					sprintf(printBuffer, GAME_LANGUAGE_STRINGS[(u16)quip->lngIndex],
-					        GAME_LANGUAGE_STRINGS[characterMetadata[d->EndOfRaceComment_characterID].name_LNG_long]);
+					// Retail takes the attacker's driver slot for a character ID, and names the wrong racer.
+					char attacker[UI_VS_QUIP_NAME_BYTES];
+					ContentText_Fit(attacker, sizeof(attacker), Character_Name(Character_FromDriver(d->EndOfRaceComment_characterID)), r->w, fontType);
+					snprintf(printBuffer, sizeof(printBuffer), GAME_LANGUAGE_STRINGS[(u16)quip->lngIndex], attacker);
 					RECTMENU_DrawQuip(printBuffer, centerX, centerY, 0, fontType, JUSTIFY_CENTER | ORANGE, 4);
 				}
 				else

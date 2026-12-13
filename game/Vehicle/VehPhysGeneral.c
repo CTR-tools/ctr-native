@@ -1,4 +1,5 @@
 #include "VehCommon.h"
+#include <game/adventure-rules/AdventureSession.h>
 
 enum
 {
@@ -1684,8 +1685,8 @@ void VehPhysGeneral_SetHeldItem(struct Driver *driver)
 			driver->heldItemID = HELD_ITEM_MISSILE_3X;
 		}
 
-		// Replace 3 Missiles with 1 Missile if racing Komodo Joe
-		if (GAME_TRACKER->levelID == DRAGON_MINES && driver->heldItemID == HELD_ITEM_MISSILE_3X)
+		// Replace 3 Missiles with 1 Missile against Komodo Joe's weapons
+		if (AdventureSession_Boss(GAME_TRACKER->bossID)->weapons == ADV_BOSS_KOMODO_JOE && driver->heldItemID == HELD_ITEM_MISSILE_3X)
 		{
 			driver->heldItemID = HELD_ITEM_MISSILE_1X;
 		}

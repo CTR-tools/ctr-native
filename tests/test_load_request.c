@@ -12,6 +12,11 @@ static int s_offscreen;
 void howl_StopAudio(int a, int b, int c) { (void)a; (void)b; (void)c; }
 void ElimBG_Deactivate(struct GameTracker *tracker) { (void)tracker; }
 void LOAD_LevelFile(int level) { (void)level; }
+int AdventureSession_ArriveAtHub(int level, s16 *podiumRewardID)
+{
+	(void)podiumRewardID;
+	return level;
+}
 b32 RaceFlag_IsFullyOffScreen(void) { return s_offscreen; }
 void RaceFlag_BeginTransition(s32 direction) { (void)direction; s_transitions++; }
 void RaceFlag_ResetTextAnim(void) {}

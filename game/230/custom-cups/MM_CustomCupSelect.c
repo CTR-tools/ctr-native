@@ -188,8 +188,7 @@ static void MM_CustomCupSelect_EnterKind(int selected)
 static void MM_CustomCupSelect_Init(void)
 {
 	MM_CustomCupSelect_Clear();
-	s_cupSelectPage = g_config.customCups
-	                      ? CUSTOM_CUP_SELECT_KIND : CUSTOM_CUP_SELECT_STANDARD;
+	s_cupSelectPage = g_config.expandedModes ? CUSTOM_CUP_SELECT_KIND : CUSTOM_CUP_SELECT_STANDARD;
 	s_cupKindRow = 0;
 	s_cupKindScroll.offset = 0;
 	s_cupSelectError = false;

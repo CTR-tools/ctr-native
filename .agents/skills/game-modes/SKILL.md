@@ -12,5 +12,6 @@ Use this skill when a feature applies only in particular game modes or player co
 3. Overlay indices remain meaningful even though native builds link all overlays: see `game/LOAD/LOAD_Overlays.c` and `docs/OVERLAYS.md`. Changing 1P–4P loads/selects different level renderers; region-3 transitions reset overlay-owned data and invoke callbacks.
 4. For a new gate, enumerate combinations explicitly: player count (including 1P vs split-screen), race vs battle/crystal, adventure vs arcade/time trial/cup, start/end-of-race, pause/loading, and menu/cutscene. Do not assume absence of one flag uniquely identifies another mode. Reuse named masks/constants from `namespace_Main.h`.
 5. Check `game/UI/UI_RenderFrame.c`, `game/MAIN/MainFrame_RenderFrame.c`, and end-event overlays for presentation effects of gameplay changes. For a new configurable behavior, also use the configuration skill.
+6. Adventure events, rewards, requirements and destinations go through `game/adventure-rules/AdventureSession.h`, for the original campaign too; read `docs/CUSTOM_ADVENTURES_IMPLEMENTATION.md` before changing them or using `levelID` to find a reward.
 
 Test the affected mode plus at least one adjacent mode and relevant player counts; state transitions often reveal bugs that an isolated race does not.

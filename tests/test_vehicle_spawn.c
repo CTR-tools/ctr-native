@@ -119,6 +119,17 @@ b32 EngineAudio_InitOnce(u32 soundID, u32 flags)
 	CtrTest_Bail("appearance initialization must not start audio");
 	return false;
 }
+bool AdventureSession_IsCustom(void)
+{
+	return false;
+}
+
+// A fresh adventure has no boss garage to open.
+bool AdventureSession_PodiumOpensBoss(int hubLevel)
+{
+	(void)hubLevel;
+	return false;
+}
 struct Instance *INSTANCE_Birth3D(struct Model *model, const char *name, struct Thread *thread)
 {
 	(void)model; (void)name; (void)thread;

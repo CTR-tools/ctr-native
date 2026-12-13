@@ -1,5 +1,6 @@
 #include "VehCommon.h"
 #include "VehicleRetailMemory.h"
+#include <game/adventure-rules/AdventureSession.h>
 #include <custom-characters/character_resources.h>
 
 enum
@@ -55,7 +56,7 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 
 	if ((spawnFlag & VEH_BIRTH_SPAWN_USE_LEVEL_POSITION) != 0)
 	{
-		if ((GAME_TRACKER->podiumRewardID == STATIC_KEY) && (GAME_TRACKER->currAdvProfile.numKeys == 1))
+		if ((GAME_TRACKER->podiumRewardID == STATIC_KEY) && (GAME_TRACKER->currAdvProfile.numKeys == 1) && !AdventureSession_IsCustom())
 		{
 			register int numInstances CTR_PSX_REGISTER("$3");
 			register int instIndex CTR_PSX_REGISTER("$6");
@@ -112,40 +113,11 @@ void VehBirth_TeleportSelf(struct Driver *d, u32 spawnFlag, int spawnPosY)
 			}
 		VehBirth_DoorFound:;
 		}
-		else if (GAME_TRACKER->podiumRewardID == STATIC_TROPHY)
+		else if (GAME_TRACKER->podiumRewardID == STATIC_TROPHY || (AdventureSession_IsCustom() && GAME_TRACKER->podiumRewardID != NOFUNC))
 		{
-			register int rewardIndex CTR_PSX_REGISTER("$6");
-			u32 *rewards;
-			s16 *trackIDs;
-			int trackOffset;
-
-			spawnOutsideBoss = 1;
-			rewardIndex = 0;
-			rewards = GAME_ADV_PROGRESS.rewards;
-			trackIDs = data.advHubTrackIDs;
-			trackOffset = (GAME_TRACKER->levelID - N_SANITY_BEACH) * 8;
-			do
-			{
-				int reward = *(s16 *)((size_t)trackOffset + (size_t)trackIDs) + ADV_REWARD_FIRST_TROPHY;
-
-				if (!CHECK_ADV_BIT(rewards, reward))
-				{
-					spawnOutsideBoss = 0;
-					break;
-				}
-
-				rewardIndex++;
-				trackOffset += sizeof(s16);
-			} while (rewardIndex < 4);
-
-			{
-				register int hasAllTrophies CTR_PSX_REGISTER("$2") = spawnOutsideBoss;
-
-				if (hasAllTrophies && CHECK_ADV_BIT(GAME_ADV_PROGRESS.rewards, GAME_TRACKER->levelID - N_SANITY_BEACH + ADV_REWARD_FIRST_BOSS_KEY))
-				{
-					spawnOutsideBoss = 0;
-				}
-			}
+			// The reward that opens the boss garage puts the player outside it. A custom adventure
+			// can open it with another reward than a trophy.
+			spawnOutsideBoss = AdventureSession_PodiumOpensBoss(GAME_TRACKER->levelID);
 		}
 
 		if ((GAME_TRACKER->gameMode2 & SPAWN_AT_BOSS) != 0)
@@ -354,7 +326,7 @@ VehBirth_PositionReady:
 						goto VehBirth_UpdateBossRotation;
 					}
 
-					if ((bossTracker->levelID == GEM_STONE_VALLEY) && (bossTracker->prevLEV == HOT_AIR_SKYWAY))
+					if ((bossTracker->levelID == GEM_STONE_VALLEY) && (bossTracker->bossID == ADV_BOSS_ID_CITADEL_CITY))
 					{
 						// NOTE(aalhendi): Make the redundant retail store observable so
 						// GCC can schedule it into the following jump's delay slot.

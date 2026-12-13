@@ -29,15 +29,15 @@ CTR_STATIC_ASSERT(CTR_NATIVE_MEMPACK_START_OFFSET + CTR_NATIVE_MEMPACK_SIZE + ME
 
 // Room for a full custom grid and every transformation target at about 1 MiB each,
 // the estimated worst case with transferred animations.
-#define CTR_NATIVE_CHARACTER_ARENA_SIZE      0x2000000u
-#define CTR_NATIVE_CHARACTER_ARENA_ALIGNMENT 16u
+#define CTR_NATIVE_MODEL_ARENA_SIZE      0x2000000u
+#define CTR_NATIVE_MODEL_ARENA_ALIGNMENT 16u
 
 // The cursor lives beside the bytes so checkpoints restore both together.
-struct NativeCharacterArena
+struct NativeModelArena
 {
 	u32 used;
 	u32 padding[3];
-	u8 bytes[CTR_NATIVE_CHARACTER_ARENA_SIZE];
+	u8 bytes[CTR_NATIVE_MODEL_ARENA_SIZE];
 };
 
 union NativeScratchpadStorage
@@ -50,7 +50,7 @@ CTR_STATIC_ASSERT(sizeof(union NativeScratchpadStorage) >= CTR_SCRATCHPAD_SIZE);
 
 global_variable char s_mempackMemory[CTR_NATIVE_MEMPACK_BACKING_SIZE];
 global_variable struct PlatformMempackArena s_mempackArena;
-global_variable struct NativeCharacterArena s_characterArena;
+global_variable struct NativeModelArena s_modelArena;
 global_variable union NativeScratchpadStorage s_scratchpadMemory;
 u8 *gCTRNativeScratchpadBase;
 
@@ -61,40 +61,40 @@ void Platform_InitScratchpad(void)
 
 }
 
-void *Platform_CharacterArenaAlloc(int size)
+void *Platform_ModelArenaAlloc(int size)
 {
-	if (size <= 0 || (u32)size > CTR_NATIVE_CHARACTER_ARENA_SIZE - s_characterArena.used)
+	if (size <= 0 || (u32)size > CTR_NATIVE_MODEL_ARENA_SIZE - s_modelArena.used)
 	{
 		return NULL;
 	}
-	void *result = &s_characterArena.bytes[s_characterArena.used];
-	u32 aligned = ((u32)size + CTR_NATIVE_CHARACTER_ARENA_ALIGNMENT - 1) & ~(CTR_NATIVE_CHARACTER_ARENA_ALIGNMENT - 1);
-	s_characterArena.used += aligned;
+	void *result = &s_modelArena.bytes[s_modelArena.used];
+	u32 aligned = ((u32)size + CTR_NATIVE_MODEL_ARENA_ALIGNMENT - 1) & ~(CTR_NATIVE_MODEL_ARENA_ALIGNMENT - 1);
+	s_modelArena.used += aligned;
 	return result;
 }
 
-void Platform_ResetCharacterArena(void)
+void Platform_ResetModelArena(void)
 {
 #if defined(CTR_INTERNAL)
 	// Stale slots would make a checkpoint relocate whatever is loaded there next.
-	NativeCheckpoint_ForgetPointerSlots(s_characterArena.bytes, s_characterArena.used);
+	NativeCheckpoint_ForgetPointerSlots(s_modelArena.bytes, s_modelArena.used);
 #endif
-	s_characterArena.used = 0;
+	s_modelArena.used = 0;
 }
 
-void *Platform_GetCharacterArenaBacking(void)
+void *Platform_GetModelArenaBacking(void)
 {
-	return &s_characterArena;
+	return &s_modelArena;
 }
 
-int Platform_GetCharacterArenaBackingSize(void)
+int Platform_GetModelArenaBackingSize(void)
 {
-	return (int)sizeof(s_characterArena);
+	return (int)sizeof(s_modelArena);
 }
 
-int Platform_GetCharacterArenaUsedSize(void)
+int Platform_GetModelArenaUsedSize(void)
 {
-	return (int)(offsetof(struct NativeCharacterArena, bytes) + s_characterArena.used);
+	return (int)(offsetof(struct NativeModelArena, bytes) + s_modelArena.used);
 }
 
 void Platform_ConfigureMempackArena(void)
@@ -109,7 +109,7 @@ void Platform_ConfigureMempackArena(void)
 const struct PlatformMempackArena *Platform_InitMempackArena(void)
 {
 	memset(s_mempackMemory, 0, sizeof(s_mempackMemory));
-	Platform_ResetCharacterArena();
+	Platform_ResetModelArena();
 	Platform_ConfigureMempackArena();
 #if defined(CTR_INTERNAL)
 	NativeCheckpoint_OnMempackArenaReset();

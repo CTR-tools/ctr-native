@@ -13,6 +13,7 @@
 #include "UI_PosSuffix.c"
 #include "UI_Weapon.c"
 #include "UI_DrawNum.c"
+#include "UI_AdventureCounters.c"
 #include "UI_Speedometer.c"
 #include "UI_Meter.c"
 #include "UI_EngineStats.c"

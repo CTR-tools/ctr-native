@@ -1,4 +1,5 @@
 #include <platform/native_memcard.h>
+#include <platform/native_ini.h>
 
 #include <macros.h>
 
@@ -90,7 +91,8 @@ internal int NativeMemcard_CopyString(char *dst, int dst_size, const char *src)
 
 internal int NativeMemcard_IsCtrSaveName(const char *name)
 {
-	return (strcmp(name, "BASCUS-94426-SLOTS") == 0) || (strncmp(name, "BASCUS-94426G", 13) == 0);
+	return (strcmp(name, "BASCUS-94426-SLOTS") == 0) || (strncmp(name, "BASCUS-94426G", 13) == 0) ||
+	       (strncmp(name, "BASCUS-94426-ADVENTURE", 22) == 0);
 }
 
 internal int NativeMemcard_JoinPath(char *dst, int dst_size, const char *left, const char *right)
@@ -207,7 +209,7 @@ internal int NativeMemcard_EnsureSlotRoot(const char *root, int slot)
 	return NativeMemcard_MakeDir(slotRoot);
 }
 
-internal int NativeMemcard_BuildPathFromDeviceName(char *dst, int dst_size, const char *save_name, int ensureSlotRoot)
+int NativeMemcard_BuildPathFromDeviceName(char *dst, int dst_size, const char *save_name, int ensureSlotRoot)
 {
 	struct NativeMemcardDeviceName device = NativeMemcard_ParseDeviceName(save_name);
 	const char *root = NativeMemcard_GetRoot();
@@ -803,24 +805,25 @@ enum NativeMemcardResult NativeMemcard_ReadSaveData(const char *save_name, unsig
 	return read_bytes == (size_t)byte_count ? NATIVE_MEMCARD_OK : NATIVE_MEMCARD_IO_ERROR;
 }
 
+struct NativeMemcardWrite
+{
+	const void *icon, *data;
+	size_t iconSize, dataSize;
+};
+
+static bool NativeMemcard_WriteContents(FILE *file, const void *context)
+{
+	const struct NativeMemcardWrite *save = context;
+	return fwrite(save->icon, 1, save->iconSize, file) == save->iconSize && fwrite(save->data, 1, save->dataSize, file) == save->dataSize;
+}
+
 enum NativeMemcardResult NativeMemcard_WriteSaveData(const char *save_name, const void *icon, int icon_byte_count, const unsigned char *src, int byte_count)
 {
 	const char *path = NativeMemcard_PathFromDeviceName(save_name, 1);
-
-	FILE *file = fopen(path, "wb");
-	if (file == NULL)
+	if (!path[0])
 	{
 		return NATIVE_MEMCARD_OPEN_FAILED;
 	}
-
-	size_t wrote_icon = fwrite(icon, 1, icon_byte_count, file);
-	size_t wrote_data = fwrite(src, 1, byte_count, file);
-	fclose(file);
-
-	if ((wrote_icon != (size_t)icon_byte_count) || (wrote_data != (size_t)byte_count))
-	{
-		return NATIVE_MEMCARD_IO_ERROR;
-	}
-
-	return NATIVE_MEMCARD_OK;
+	const struct NativeMemcardWrite save = {icon, src, (size_t)icon_byte_count, (size_t)byte_count};
+	return NativeIni_Save(path, NativeMemcard_WriteContents, &save) ? NATIVE_MEMCARD_OK : NATIVE_MEMCARD_IO_ERROR;
 }

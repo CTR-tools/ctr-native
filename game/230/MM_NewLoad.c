@@ -1,7 +1,5 @@
 #include <common.h>
 
-extern void MM_ChaosConfig_OnEnter(void);
-
 static const enum DifficultyLevel s_advDifficultyRows[] = {
 	DIFFICULTY_EASY, DIFFICULTY_NORMAL, DIFFICULTY_HARD,
 	DIFFICULTY_SUPER_HARD, DIFFICULTY_ULTRA_HARD,
@@ -57,26 +55,12 @@ static void MM_Menu_Detach(struct RectMenu *child)
 	}
 }
 
-static bool MM_NewLoad_YieldsToChaosSetup(void)
-{
-	if (!sdata->chaosSettings.armed || sdata->newLoad.chaosSetupOffered)
-	{
-		return false;
-	}
-	sdata->newLoad.chaosSetupOffered = true;
-	sdata->ptrDesiredMenu = &MM_MENU_CHAOS_CONFIG;
-	MM_ChaosConfig_OnEnter();
-	return true;
-}
-
 static struct RectMenu *MM_NewLoad_Screen(int step)
 {
 	switch (step)
 	{
 	case NEWLOAD_STEP_DIFFICULTY:
 		return g_config.expandedAdventureOptions ? &D230.menuDifficulty : NULL;
-	case NEWLOAD_STEP_CHAOS:
-		return g_config.chaosMode ? &MM_MENU_CHAOS_PROMPT : NULL;
 	case NEWLOAD_STEP_PLAYERS:
 		return g_config.expandedAdventureOptions ? &MM_MENU_PLAYERS_1P2P : NULL;
 	default:
@@ -101,7 +85,6 @@ static struct RectMenu *MM_NewLoad_StepAway(int from, int walk)
 // Clear every link so a later visit cannot form a cycle through a stale child.
 static void MM_NewLoad_Unwind(void)
 {
-	sdata->newLoad.chaosSetupOffered = false;
 	for (int step = sdata->newLoad.step; step > NEWLOAD_STEP_NONE; step--)
 	{
 		struct RectMenu *screen = MM_NewLoad_Screen(step);
@@ -124,11 +107,6 @@ static void MM_NewLoad_Unwind(void)
 
 static void MM_NewLoad_Exit(void)
 {
-	// Settings take over as the active menu while the chain remains linked underneath.
-	if (MM_NewLoad_YieldsToChaosSetup())
-	{
-		return;
-	}
 	// The garage does not use the character-select return path.
 	sdata->newLoad.previousMenu = (g_config.expandedAdventureOptions && sdata->newLoad.step != NEWLOAD_STEP_NONE)
 	                                  ? MM_NewLoad_Screen(sdata->newLoad.step) : NULL;
@@ -151,7 +129,7 @@ static void MM_NewLoad_Begin(struct RectMenu *parent)
 {
 	sdata->newLoad = (struct NewLoadState){0};
 	sdata->advDifficulty = DIFFICULTY_NORMAL;
-	// Every new file starts Regular with fresh defaults, even when the prompt is disabled.
+	// Every new file starts Regular with fresh defaults.
 	GAMEPROG_ResetChaosSettings(&sdata->chaosSettings);
 	MM_NewLoad_PrepareDifficulty();
 	struct RectMenu *screen = MM_NewLoad_StepAway(NEWLOAD_STEP_DIFFICULTY, 1);
@@ -196,12 +174,6 @@ void MM_NewLoad_Retreat(struct RectMenu *screen)
 	MM_Menu_Attach(parent, previous);
 }
 
-void MM_NewLoad_FinishChaosSetup(void)
-{
-	sdata->newLoad.chaosSetupOffered = true;
-	MM_NewLoad_Exit();
-}
-
 void MM_MenuProc_AdvDifficulty(struct RectMenu *menu)
 {
 	if (menu->funcState != RECTMENU_FUNC_STATE_INPUT)
@@ -223,12 +195,6 @@ void MM_MenuProc_AdvDifficulty(struct RectMenu *menu)
 	MM_NewLoad_Advance(menu);
 }
 
-void MM_NewLoad_ReturnFromChaosSetup(void)
-{
-	sdata->newLoad.chaosSetupOffered = false;
-	sdata->ptrDesiredMenu = &MM_MENU_MAIN;
-}
-
 static void MM_NewLoad_ResumeFromCharacterSelect(struct RectMenu *previous)
 {
 	int lastStep = NEWLOAD_STEP_NONE;
@@ -244,7 +210,6 @@ static void MM_NewLoad_ResumeFromCharacterSelect(struct RectMenu *previous)
 	{
 		return;
 	}
-	sdata->newLoad.chaosSetupOffered = false;
 	// Rebuild every ancestor: retreat needs each step's original parent.
 	struct RectMenu *parent = &MM_MENU_ADVENTURE;
 	MM_NewLoad_PrepareDifficulty();
@@ -262,10 +227,6 @@ static void MM_NewLoad_ResumeFromCharacterSelect(struct RectMenu *previous)
 		{
 			screen->rowSelected = MM_NewLoad_DifficultyRow();
 		}
-		else if (step == NEWLOAD_STEP_CHAOS)
-		{
-			screen->rowSelected = sdata->chaosSettings.armed;
-		}
 		else
 		{
 			screen->rowSelected = sdata->advMultiplayer.numPlayers - 1;
@@ -282,6 +243,7 @@ void MM_NewLoad_OnCharacterSelectExit(bool advance)
 
 	if (advance)
 	{
+		sdata->newLoad.forwardedFrom = previous;
 		return;
 	}
 
@@ -290,4 +252,14 @@ void MM_NewLoad_OnCharacterSelectExit(bool advance)
 	{
 		MM_NewLoad_ResumeFromCharacterSelect(previous);
 	}
+}
+
+// Back from the screens past character selection: the racers again, with the chain behind them.
+void MM_NewLoad_ReopenCharacterSelect(void)
+{
+	sdata->newLoad.previousMenu = sdata->newLoad.forwardedFrom;
+	sdata->newLoad.forwardedFrom = NULL;
+	RECTMENU_ClearInput();
+	MM_Characters_RestoreIDs();
+	sdata->ptrDesiredMenu = &D230.menuCharacterSelect;
 }

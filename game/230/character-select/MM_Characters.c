@@ -90,6 +90,21 @@ enum
 	MM_CHARACTER_UNLOCK_FAKE_CRASH = 11,
 };
 
+// One character chosen for something else than a player: any of them, locked ones included.
+static struct
+{
+	// What receives the choice and tells where to go next; NULL while players choose theirs.
+	MM_CharacterPicked picked;
+	struct CharacterReference current;
+	u8 players;
+	u8 engines[len(sdata_static.selectedEngineClass)];
+} s_characterPick;
+
+static bool MM_Characters_IsPicking(void)
+{
+	return s_characterPick.picked != NULL;
+}
+
 static int MM_Characters_GridX(int x)
 {
 	const int halfWidth = MM_CHARACTER_SELECT_ICON_RECT_W / 2;
@@ -221,6 +236,10 @@ static const char *MM_Characters_GetPreviewIdentity(int playerIndex)
 
 static b32 MM_Characters_IsUnlocked(const struct CharacterSelectMeta *meta)
 {
+	if (MM_Characters_IsPicking())
+	{
+		return true;
+	}
 	for (int entry = CHARACTER_SELECT_RETAIL_SLOT_COUNT; entry < D230.nativeCharacterSlotCount; entry++)
 	{
 		if (meta == &D230.characterSelectEntries[entry])
@@ -761,7 +780,7 @@ void MM_Characters_PreventOverlap(void)
 	return;
 }
 
-void MM_Characters_RestoreIDs(void)
+static void MM_Characters_Open(void)
 {
 	s16 playerIndex;
 	NativeCharacterLibrary_RefreshAssets();
@@ -778,6 +797,11 @@ void MM_Characters_RestoreIDs(void)
 	MM_CHARACTER_SELECT_MENU_STATE = ENTERING_MENU;
 
 	CustomCharacter_RestoreSelections();
+	if (MM_Characters_IsPicking())
+	{
+		GAME_CHARACTER_IDS[0] = s_characterPick.current.baseID;
+		CustomCharacter_Select(0, CustomCharacter_FindPlayable(s_characterPick.current.identity));
+	}
 
 	MM_Characters_SetMenuLayout();
 
@@ -875,6 +899,42 @@ void MM_Characters_RestoreIDs(void)
 
 	MM_Characters_DrawWindows(0);
 	return;
+}
+
+void MM_Characters_RestoreIDs(void)
+{
+	s_characterPick.picked = NULL;
+	MM_Characters_Open();
+}
+
+void MM_Characters_Pick(struct CharacterReference current, MM_CharacterPicked picked)
+{
+	s_characterPick.picked = picked;
+	s_characterPick.current = current;
+	s_characterPick.players = GAME_TRACKER->numPlyrNextGame;
+	memcpy(s_characterPick.engines, sdata->selectedEngineClass, sizeof(s_characterPick.engines));
+	GAME_TRACKER->numPlyrNextGame = 1;
+	RECTMENU_ClearInput();
+	MM_Characters_Open();
+	MM_DESIRED_MENU = &MM_MENU_CHARACTER_SELECT;
+}
+
+// Hands over the choice and gives the players back their own characters. False when there was
+// nothing to pick.
+static bool MM_Characters_FinishPick(void)
+{
+	if (!MM_Characters_IsPicking())
+	{
+		return false;
+	}
+	const struct CharacterReference chosen = Character_FromDriver(0);
+	MM_Characters_HideDrivers();
+	MM_DESIRED_MENU = s_characterPick.picked(MM_CHARACTER_SELECT_EXITS_FORWARD != 0 ? &chosen : NULL);
+	s_characterPick.picked = NULL;
+	CustomCharacter_RestoreSelections();
+	GAME_TRACKER->numPlyrNextGame = s_characterPick.players;
+	memcpy(sdata->selectedEngineClass, s_characterPick.engines, sizeof(s_characterPick.engines));
+	return true;
 }
 
 void MM_Characters_HideDrivers(void)

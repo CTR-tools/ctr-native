@@ -98,7 +98,9 @@ ctr_add_test_suite(test_character_load
     SOURCES custom-characters/test_character_load.c
             ${CMAKE_SOURCE_DIR}/platform/custom-characters/native_character_model.c
             ${CMAKE_SOURCE_DIR}/platform/custom-characters/native_character_textures.c
+            ${CMAKE_SOURCE_DIR}/platform/graphics/native_vram_extension.c
     LIBRARIES SDL3::SDL3)
+ctr_add_test_suite(test_vram_extension SOURCES graphics/test_vram_extension.c)
 ctr_add_test_suite(test_native_text_vertices SOURCES graphics/test_native_text_vertices.c)
 ctr_add_test_suite(test_slide_meter SOURCES hud/test_slide_meter.c)
 ctr_add_test_suite(test_pos_suffix SOURCES hud/test_pos_suffix.c)
@@ -176,6 +178,47 @@ ctr_add_test_suite(test_custom_cup_storage
 ctr_add_test_suite(test_native_text_edit
     SOURCES text/test_native_text_edit.c
     LIBRARIES SDL3::SDL3
+)
+
+ctr_add_test_suite(test_adventure_rules
+    SOURCES adventure-rules/test_adventure_rules.c
+)
+
+ctr_add_test_suite(test_adventure_retail_parity
+    SOURCES adventure-rules/test_adventure_retail_parity.c
+)
+
+ctr_add_test_suite(test_adventure_session
+    SOURCES adventure-rules/test_adventure_session.c
+)
+
+ctr_add_test_suite(test_adventure_randomizer
+    SOURCES adventure-rules/test_adventure_randomizer.c
+)
+
+ctr_add_test_suite(test_adventure_bosses
+    SOURCES adventure-rules/test_adventure_bosses.c
+)
+
+ctr_add_test_suite(test_adventure_customize
+    SOURCES adventure-rules/test_adventure_customize.c
+)
+
+ctr_add_test_suite(test_adventure_save
+    SOURCES adventure-rules/test_adventure_save.c
+)
+
+ctr_add_test_suite(test_adventure_rules_toml
+    SOURCES adventure-rules/test_adventure_rules_toml.c ${CMAKE_SOURCE_DIR}/platform/adventure-rules/native_adventure_rules_toml.c
+    LIBRARIES tomlc17
+)
+
+ctr_add_test_suite(test_adventure_rules_storage
+    SOURCES adventure-rules/test_adventure_rules_storage.c
+        ${CMAKE_SOURCE_DIR}/platform/adventure-rules/native_adventure_rules_toml.c
+        ${CMAKE_SOURCE_DIR}/platform/native_ini.c
+        ${CMAKE_SOURCE_DIR}/platform/native_external_file.c
+    LIBRARIES SDL3::SDL3 tomlc17
 )
 
 ctr_add_test_suite(test_level_info
@@ -389,9 +432,9 @@ ctr_add_test_suite(test_level_memory_budget
     SOURCES test_level_memory_budget.c
 )
 
-# Compiles the real character arena and checkpoint file container.
-ctr_add_test_suite(test_character_arena
-    SOURCES custom-characters/test_character_arena.c
+# Compiles the real model arena and checkpoint file container.
+ctr_add_test_suite(test_model_arena
+    SOURCES test_model_arena.c
     LIBRARIES SDL3::SDL3
 )
 

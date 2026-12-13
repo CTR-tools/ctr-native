@@ -238,6 +238,15 @@ void LOAD_Robots1P(int characterID)
 	}
 }
 
+// The model arena empties at once, so everyone who keeps models in it lets go together.
+static void LOAD_ResetModels(void)
+{
+	LOAD_ResetExtraCharacterModels();
+	LOAD_ResetCharacterModelCache();
+	LOAD_ResetBorrowedModels();
+	Platform_ResetModelArena();
+}
+
 static void (*const LOAD_DriverMPK_SetPointer)(struct LoadQueueSlot *) = LOAD_QUEUE_CALLBACK_SET_POINTER;
 
 static int LOAD_QueueDriverMPK(struct BigHeader *bigfile, int levelLOD, void (*callback)(struct LoadQueueSlot *))
@@ -254,8 +263,7 @@ static int LOAD_QueueDriverMPK(struct BigHeader *bigfile, int levelLOD, void (*c
 	const int previousCount = sdata->loadedRaceFieldSize;
 	const b32 configuredGrid = RaceField_UsesConfiguredGrid(gameMode1, gGT->cup.cupID, players, g_config.extendedMultiplayer);
 	int racerCount = 0;
-	LOAD_ResetExtraCharacterModels();
-	LOAD_ResetCharacterModelCache();
+	LOAD_ResetModels();
 	if (configuredGrid)
 	{
 		racerCount = LOAD_PredictRaceFieldSize(gameMode1, gGT->cup.cupID, players);
@@ -457,8 +465,16 @@ QueueLastPack:
 int LOAD_DriverMPK(struct BigHeader *bigfile, int levelLOD, void (*callback)(struct LoadQueueSlot *))
 {
 	int racerCount = LOAD_QueueDriverMPK(bigfile, levelLOD, callback);
-	int humans = LOAD_HumanDriverSlotCount();
-	LOAD_RosterFinalize(LOAD_RacesHumanGhost() && humans <= CUSTOM_CHARACTER_GHOST_DRIVER ? CUSTOM_CHARACTER_GHOST_DRIVER + 1 : humans, racerCount);
+	int chosen = LOAD_HumanDriverSlotCount();
+	if (LOAD_RacesHumanGhost() && chosen <= CUSTOM_CHARACTER_GHOST_DRIVER)
+	{
+		chosen = CUSTOM_CHARACTER_GHOST_DRIVER + 1;
+	}
+	else if ((sdata->gGT->gameMode1 & ADVENTURE_BOSS) != 0)
+	{
+		chosen = LOAD_AdventureBossDriverSlot() + 1;
+	}
+	LOAD_RosterFinalize(chosen, racerCount);
 	return sdata->ptrMPK;
 }
 

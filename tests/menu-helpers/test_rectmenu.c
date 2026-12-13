@@ -9,6 +9,8 @@ static struct GamepadSystem s_pads;
 static int s_drawCount;
 static const char *s_drawn[8];
 static int s_callbackRow;
+static RECT s_boxes[8];
+static int s_boxCount;
 
 #include <game/RECTMENU.c>
 
@@ -32,7 +34,8 @@ void DecalHUD_DrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *memor
 }
 void CTR_Box_DrawClearBox(const RECT *rect, const Color *color, s32 transparency, u32 *ot, struct PrimMem *memory)
 {
-	(void)rect; (void)color; (void)transparency; (void)ot; (void)memory;
+	(void)color; (void)transparency; (void)ot; (void)memory;
+	if (s_boxCount < (int)len(s_boxes)) { s_boxes[s_boxCount++] = *rect; }
 }
 void CTR_Box_DrawSolidBox(RECT *rect, const Color *color, u32 *ot, struct PrimMem *memory)
 {
@@ -92,5 +95,17 @@ int main(void)
 	RECTMENU_ClearInputAndTaps();
 	CTR_TEST_CHECK_EQ(s_pads.gamepad[0].buttonsTapped, 0, "consumed gamepad taps are cleared");
 	CTR_TEST_CHECK_EQ(s_pads.gamepad[0].buttonsHeldCurrFrame, BTN_CROSS_one, "held state is retained to avoid generating another tap");
+
+	CTR_TEST_SECTION("a frame opens the sides that hold a label");
+	enum { BORDER_ONLY = 0x8 | 0x4 };
+	RECT frame = {10, 20, 220, 61};
+	s_boxCount = 0;
+	RECTMENU_DrawInnerRectWithGaps(&frame, BORDER_ONLY, NULL, 0, 100, 44);
+	CTR_TEST_CHECK_EQ(s_boxCount, 7, "every side but the left one is drawn in two parts");
+	CTR_TEST_CHECK_EQ(s_boxes[1].x - s_boxes[0].x - s_boxes[0].w, 0, "the top side stays closed");
+	CTR_TEST_CHECK_EQ(s_boxes[3].x - s_boxes[2].x - s_boxes[2].w, 100, "the bottom side opens by its gap");
+	CTR_TEST_CHECK_EQ(s_boxes[4].h, 57, "the left side is whole");
+	CTR_TEST_CHECK_EQ(s_boxes[6].y - s_boxes[5].y - s_boxes[5].h, 44, "the right side opens by its gap");
+	CTR_TEST_CHECK_EQ(s_boxes[6].y + s_boxes[6].h, frame.y + frame.h - 2, "the right side ends above the bottom one");
 	return CtrTest_Summary();
 }

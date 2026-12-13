@@ -69,6 +69,11 @@ void NativePgxp_SetPrimRegion(int index, const void *start, size_t size)
 }
 
 #include "game/MAIN/MainDB.c"
+bool AdventureSession_IsCustom(void)
+{
+	return false;
+}
+
 #include "game/MAIN/MainPools.c"
 
 // The largest primitive arena the game can ask for, from the constant branches of
