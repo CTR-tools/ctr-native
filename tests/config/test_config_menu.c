@@ -1723,7 +1723,13 @@ static void TestCharacterManagementMenu(void)
 	UpdateCharacterMenu(&menu, BTN_TRIANGLE);
 	CTR_TEST_CHECK(s_customCharactersPage == CUSTOM_CHARACTERS_DETAIL && strcmp(s_characterFixture.skinOf, "polar") == 0,
 	               "back closes the skin menu without changing the saved parent");
-	s_characterFixture.active = true;
+	bool sameParent = true;
+	for (int active = 0; active <= 1; active++)
+	{
+		s_characterFixture.active = active;
+		sameParent &= CharacterEdit_Value(&s_characterFixture, CHARACTER_MENU_SKIN) == LANG_GetString(data.MetaDataCharacters[POLAR].name_LNG_long);
+	}
+	CTR_TEST_CHECK(sameParent, "the parent is named whether the skin is active or not");
 	strcpy(s_characterFixture.skinOf, "missing-parent");
 	CTR_TEST_CHECK(strcmp(CharacterEdit_Value(&s_characterFixture, CHARACTER_MENU_SKIN),
 	                      LANG_GetString(LNG_EXPANDED_CHARACTERS_SKIN_UNAVAILABLE)) == 0 &&

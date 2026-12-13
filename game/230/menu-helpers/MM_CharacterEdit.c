@@ -1,7 +1,7 @@
 #ifndef CTR_MM_CHARACTER_EDIT_C
 #define CTR_MM_CHARACTER_EDIT_C
 
-#include <game/custom-characters/character_skins.h>
+#include <game/custom-characters/character_policy.h>
 #include <custom-characters/character_edit_rows.h>
 #include <platform/custom-characters/native_character_library.h>
 #include <character_icon.h>
@@ -112,14 +112,8 @@ static inline const char *CharacterEdit_Value(const struct NativeCharacterMetada
 	case CHARACTER_MENU_SKIN:
 	{
 		if (entry->skinOf[0] == '\0') { return LANG_GetString(LNG_EXPANDED_CHARACTERS_STANDALONE); }
-		if (CustomCharacter_IsSkin(entry)) { return CustomCharacter_SkinParentName(entry); }
-		// Import review edits a staged copy, not an installed library entry.
-		if (NativeCharacterLibrary_Find(entry->identity) != entry)
-		{
-			int choice = CharacterEdit_SkinChoiceIndex(entry);
-			if (choice != 0) { return CharacterEdit_SkinChoice(entry, choice, true); }
-		}
-		return entry->active ? LANG_GetString(LNG_EXPANDED_CHARACTERS_SKIN_UNAVAILABLE) : entry->skinOf;
+		const char *parentName = CustomCharacter_SkinParentName(entry);
+		return parentName != NULL ? parentName : LANG_GetString(LNG_EXPANDED_CHARACTERS_SKIN_UNAVAILABLE);
 	}
 	case CHARACTER_MENU_MASK:
 		return LANG_GetString(CustomCharacter_UsesAku(entry) ? LNG_EXPANDED_CHARACTERS_MASK_AKU : LNG_EXPANDED_CHARACTERS_MASK_UKA);
