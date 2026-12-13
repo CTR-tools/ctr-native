@@ -120,24 +120,24 @@ static int AdventureRandomizer_OpeningKind(int level)
 	return AdventureRules_Hosts(ADV_EVENT_CRYSTAL_ARENA, level) ? ADV_EVENT_CRYSTAL_ARENA : ADV_EVENT_TROPHY_RACE;
 }
 
-// A destination that does not host the event opening a portal turns it into the one it does
-// host, and takes the portal's other events away. A relic-only portal has no trophy race to
-// turn, so its relic race is the one that becomes the challenge or the cup.
+// Turns the event opening each portal into the one its destination opens with, and takes away
+// the others it does not host. Garages keep theirs.
 static void AdventureRandomizer_Withdraw(struct AdventureRules *rules)
 {
 	for (int event = rules->eventCount - 1; event >= 0; event--)
 	{
 		const struct AdventureEvent *entry = &rules->events[event];
-		int level = rules->portals[entry->hub][entry->portal].level;
-		const bool hosted = level < 0 || AdventureRules_Hosts(entry->kind, level);
-		const bool relicOnly = entry->kind == ADV_EVENT_RELIC_RACE && entry->hub == ADV_HUB_GEM_STONE_VALLEY;
-		const bool opening = entry->kind == ADV_EVENT_TROPHY_RACE || entry->kind == ADV_EVENT_CRYSTAL_ARENA || entry->kind == ADV_EVENT_GEM_CUP;
-		if (opening || (relicOnly && !hosted))
+		if (entry->portal == ADV_RULES_OXIDE_PORTAL)
+		{
+			continue;
+		}
+		const struct AdventurePortal *portal = &rules->portals[entry->hub][entry->portal];
+		if (AdventureRules_Predecessor(portal, entry->kind) < 0)
 		{
 			// A cup that only changes portal still brings its own gem.
-			AdventureRules_ChangeKind(rules, event, AdventureRandomizer_OpeningKind(level));
+			AdventureRules_ChangeKind(rules, event, AdventureRandomizer_OpeningKind(portal->level));
 		}
-		else if (!hosted)
+		else if (!AdventureRules_Hosts(entry->kind, portal->level))
 		{
 			AdventureRules_RemoveEvent(rules, event);
 		}

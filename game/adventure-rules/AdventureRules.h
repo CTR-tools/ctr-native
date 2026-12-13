@@ -35,15 +35,15 @@ enum
 	// 0 and its two relic-only portals after Oxide's garage.
 	ADV_RULES_ARENA_PORTAL = ADV_RULES_HUB_PORTAL_COUNT,
 	ADV_RULES_OXIDE_PORTAL = ADV_RULES_HUB_PORTAL_COUNT + 1,
-	ADV_RULES_RELIC_ONLY_SLIDE = ADV_RULES_OXIDE_PORTAL + 1,
-	ADV_RULES_RELIC_ONLY_TURBO = ADV_RULES_OXIDE_PORTAL + 2,
+	ADV_RULES_SLIDE_PORTAL = ADV_RULES_OXIDE_PORTAL + 1,
+	ADV_RULES_TURBO_PORTAL = ADV_RULES_OXIDE_PORTAL + 2,
 	// The game's own numbering of its pads: the race and battle levels, and the cups after them.
 	ADV_RULES_PAD_COUNT = ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + ADV_REWARD_GEM_COUNT,
 	// Retail per-level tables are indexed by the race and battle levels, which precede the hubs.
 	ADV_RULES_RETAIL_LEVEL_COUNT = GEM_STONE_VALLEY,
 	ADV_RULES_MAX_CLAUSES = 4,
 	ADV_RULES_FULL_PERCENT = 101,
-	ADV_RULES_PORTAL_LOOKUP_COUNT = ADV_RULES_RELIC_ONLY_TURBO + 1,
+	ADV_RULES_PORTAL_LOOKUP_COUNT = ADV_RULES_TURBO_PORTAL + 1,
 };
 
 // Hubs use the retail hub ID, which is the hub's level ID counted from Gem Stone

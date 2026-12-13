@@ -176,7 +176,7 @@ int main(void)
 	AdventureRules_InitRetail(&rules, &source);
 	struct AdventureRetailPad pads[ADV_RULES_PAD_COUNT];
 	AdventureRules_InitPads(pads, &source);
-	CTR_TEST_CHECK(pads[SLIDE_COLISEUM].hub == ADV_HUB_GEM_STONE_VALLEY && pads[SLIDE_COLISEUM].portal == ADV_RULES_RELIC_ONLY_SLIDE,
+	CTR_TEST_CHECK(pads[SLIDE_COLISEUM].hub == ADV_HUB_GEM_STONE_VALLEY && pads[SLIDE_COLISEUM].portal == ADV_RULES_SLIDE_PORTAL,
 	               "a relic-only pad is a Gem Stone Valley portal");
 	CTR_TEST_CHECK(pads[CRASH_COVE].hub == ADV_HUB_N_SANITY_BEACH && pads[CRASH_COVE].portal == 0, "a race pad is its hub's portal");
 	CTR_TEST_CHECK(pads[SKULL_ROCK].portal == ADV_RULES_ARENA_PORTAL && pads[ADVENTURE_CUP_SYNTHETIC_LEVEL_ID_BASE + 2].portal == 2,
@@ -200,7 +200,7 @@ int main(void)
 	CTR_TEST_CHECK(AdventureRules_PortalExists(ADV_EVENT_TROPHY_RACE, ADV_HUB_GEM_STONE_VALLEY, 0) && AdventureRules_PortalExists(ADV_EVENT_GEM_CUP, ADV_HUB_N_SANITY_BEACH, 0),
 	               "the cups' portals host races and the others cups");
 	CTR_TEST_CHECK(!AdventureRules_PortalExists(ADV_EVENT_GEM_CUP, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_OXIDE_PORTAL) &&
-	               !AdventureRules_PortalExists(ADV_EVENT_GEM_CUP, ADV_HUB_N_SANITY_BEACH, ADV_RULES_RELIC_ONLY_SLIDE), "but not the garages, nor portals the game lacks");
+	               !AdventureRules_PortalExists(ADV_EVENT_GEM_CUP, ADV_HUB_N_SANITY_BEACH, ADV_RULES_SLIDE_PORTAL), "but not the garages, nor portals the game lacks");
 	CTR_TEST_CHECK(AdventureRules_Hosts(ADV_EVENT_GEM_CUP, AdventureRules_CupLevel(3)) && !AdventureRules_Hosts(ADV_EVENT_TROPHY_RACE, AdventureRules_CupLevel(3)) &&
 	               !AdventureRules_Hosts(ADV_EVENT_GEM_CUP, CRASH_COVE), "a cup is played where the portal holds one");
 	int crashCove = AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, 0);
@@ -301,7 +301,7 @@ int main(void)
 	CTR_TEST_SECTION("What a portal can host");
 	struct AdventureRules hosts;
 	AdventureRules_Clear(&hosts);
-	struct AdventureEvent race = {.kind = ADV_EVENT_TROPHY_RACE, .hub = ADV_HUB_GEM_STONE_VALLEY, .portal = ADV_RULES_RELIC_ONLY_TURBO};
+	struct AdventureEvent race = {.kind = ADV_EVENT_TROPHY_RACE, .hub = ADV_HUB_GEM_STONE_VALLEY, .portal = ADV_RULES_TURBO_PORTAL};
 	CTR_TEST_CHECK(AdventureRules_AddEvent(&hosts, &race) >= 0, "a trophy race on a relic-only track");
 	race.kind = ADV_EVENT_CRYSTAL_ARENA;
 	race.hub = ADV_HUB_N_SANITY_BEACH;

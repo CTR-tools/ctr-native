@@ -439,7 +439,7 @@ int main(void)
 	int changedGates = 0;
 	int arenaAtRacePortal = 0;
 	int raceAtArenaPortal = 0;
-	int raceAtRelicOnly = 0;
+	int relicOnlyOpenings = 0;
 	int dropped = 0;
 	int bare = 0;
 	int cupsLost = 0;
@@ -491,7 +491,11 @@ int main(void)
 		}
 		cupsLost += cups != ADV_REWARD_GEM_COUNT;
 		raceAtArenaPortal += AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_N_SANITY_BEACH, ADV_RULES_ARENA_PORTAL) >= 0;
-		raceAtRelicOnly += AdventureRules_FindEvent(&rules, ADV_EVENT_TROPHY_RACE, ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_RELIC_ONLY_SLIDE) >= 0;
+		for (int portal = ADV_RULES_SLIDE_PORTAL; portal <= ADV_RULES_TURBO_PORTAL; portal++)
+		{
+			const int level = rules.portals[ADV_HUB_GEM_STONE_VALLEY][portal].level;
+			relicOnlyOpenings += AdventureRules_FindEvent(&rules, AdventureRandomizer_OpeningKind(level), ADV_HUB_GEM_STONE_VALLEY, portal) >= 0;
+		}
 		dropped += LostAChallenge(&rules, &original);
 	}
 	CTR_TEST_CHECK_EQ(unsuited, 0, "every event plays a track that hosts it");
@@ -503,7 +507,7 @@ int main(void)
 	CTR_TEST_CHECK_EQ(wrongGems, 0, "each still granting its own gem");
 	CTR_TEST_CHECK(cupsMoved > 1000 && racesInCupRoom > 500, "cups leave their room and races enter it");
 	CTR_TEST_CHECK_EQ(bare, 0, "a trophy race comes with the challenges its track hosts");
-	CTR_TEST_CHECK(raceAtRelicOnly == 0, "a portal never gains an event it did not have");
+	CTR_TEST_CHECK_EQ(relicOnlyOpenings, 2 * 500, "a relic-only portal opens with what its destination does, a trophy race for a track");
 	CTR_TEST_CHECK(dropped > 100, "events a track does not host are dropped");
 
 	struct AdventureRules first = original;
@@ -547,7 +551,7 @@ int main(void)
 	{
 		struct AdventureRules rules = original;
 		AdventureRandomizer_Destinations(&rules, &destinationsOnly, seed);
-		for (int portal = ADV_RULES_RELIC_ONLY_SLIDE; portal <= ADV_RULES_RELIC_ONLY_TURBO; portal++)
+		for (int portal = ADV_RULES_SLIDE_PORTAL; portal <= ADV_RULES_TURBO_PORTAL; portal++)
 		{
 			emptied += AdventureRules_FindEvent(&rules, ADV_EVENT_RELIC_RACE, ADV_HUB_GEM_STONE_VALLEY, portal) < 0 &&
 			           AdventureRules_FindEvent(&rules, ADV_EVENT_CRYSTAL_ARENA, ADV_HUB_GEM_STONE_VALLEY, portal) < 0 &&

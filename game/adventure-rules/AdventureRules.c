@@ -172,9 +172,9 @@ static void AdventureRules_InitRetailRequirements(struct AdventureRules *rules, 
 
 	struct AdventurePortal *valley = rules->portals[ADV_HUB_GEM_STONE_VALLEY];
 	// Slide Coliseum asks for relics and Turbo Track for every gem.
-	AdventureRules_AddClause(&valley[ADV_RULES_RELIC_ONLY_SLIDE].access[ADV_ACTIVATION_MAIN], ADV_COUNTER_RELICS, 0,
+	AdventureRules_AddClause(&valley[ADV_RULES_SLIDE_PORTAL].access[ADV_ACTIVATION_MAIN], ADV_COUNTER_RELICS, 0,
 	                         source->trophiesToOpenByLevel[source->relicOnlyLevels[0]]);
-	AdventureRules_AddClause(&valley[ADV_RULES_RELIC_ONLY_TURBO].access[ADV_ACTIVATION_MAIN], ADV_COUNTER_GEMS, 0,
+	AdventureRules_AddClause(&valley[ADV_RULES_TURBO_PORTAL].access[ADV_ACTIVATION_MAIN], ADV_COUNTER_GEMS, 0,
 	                         ADV_REWARD_GEM_COUNT);
 
 	// The cups sit behind a door; each asks for four tokens of its color.
@@ -210,7 +210,7 @@ void AdventureRules_InitRetail(struct AdventureRules *rules, const struct Advent
 	// The relic-only portals sit at Gem Stone Valley, after Oxide's garage.
 	for (int i = 0; i < ADV_REWARD_RELIC_TRACK_COUNT - ADV_REWARD_RACE_TRACK_COUNT; i++)
 	{
-		int portal = ADV_RULES_RELIC_ONLY_SLIDE + i;
+		int portal = ADV_RULES_SLIDE_PORTAL + i;
 		rules->portals[ADV_HUB_GEM_STONE_VALLEY][portal].level = source->relicOnlyLevels[i];
 		struct AdventureEvent *relic = AdventureRules_Add(rules, ADV_EVENT_RELIC_RACE, ADV_HUB_GEM_STONE_VALLEY, portal);
 		AdventureRules_InitRetailRelic(relic);
@@ -420,7 +420,7 @@ bool AdventureRules_PortalExists(int kind, int hub, int portal)
 	case ADV_EVENT_GEM_CUP:
 		return (hub >= ADV_HUB_N_SANITY_BEACH && hub <= ADV_HUB_CITADEL_CITY && portal >= 0 && portal <= ADV_RULES_ARENA_PORTAL) ||
 		       AdventureRules_InCupRoom(hub, portal) ||
-		       (hub == ADV_HUB_GEM_STONE_VALLEY && (portal == ADV_RULES_RELIC_ONLY_SLIDE || portal == ADV_RULES_RELIC_ONLY_TURBO));
+		       (hub == ADV_HUB_GEM_STONE_VALLEY && (portal == ADV_RULES_SLIDE_PORTAL || portal == ADV_RULES_TURBO_PORTAL));
 	case ADV_EVENT_BOSS: return hub >= 0 && hub < LOAD_ADV_HUB_COUNT && portal == ADV_RULES_OXIDE_PORTAL;
 	case ADV_EVENT_FINAL_BOSS: return hub == ADV_HUB_GEM_STONE_VALLEY && portal == ADV_RULES_OXIDE_PORTAL;
 	default: return false;
@@ -520,7 +520,7 @@ void AdventureRules_InitPads(struct AdventureRetailPad pads[ADV_RULES_PAD_COUNT]
 	}
 	for (int i = 0; i < ADV_REWARD_RELIC_TRACK_COUNT - ADV_REWARD_RACE_TRACK_COUNT; i++)
 	{
-		pads[source->relicOnlyLevels[i]] = (struct AdventureRetailPad){ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_RELIC_ONLY_SLIDE + i};
+		pads[source->relicOnlyLevels[i]] = (struct AdventureRetailPad){ADV_HUB_GEM_STONE_VALLEY, ADV_RULES_SLIDE_PORTAL + i};
 	}
 	for (int cup = 0; cup < ADV_REWARD_GEM_COUNT; cup++)
 	{
