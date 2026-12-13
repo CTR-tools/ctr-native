@@ -45,6 +45,8 @@ struct AdventureProgress
 	struct AdventureRewardTotals totals;
 	bool granted[ADV_RULES_MAX_EVENTS][ADV_RULES_MAX_POSITIONS];
 	bool doorOpened[ADV_RULES_DOOR_COUNT];
+	// Portals whose destination and rewards stay secret until the player first goes through.
+	bool portalHidden[LOAD_ADV_HUB_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
 };
 
 // Counts every reward position of every event once, as granted by `isGranted`.

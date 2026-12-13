@@ -39,6 +39,11 @@ int AdventureSession_CupTrack(int cup, int race);
 // The hub level a gem cup was entered from, where it returns.
 int AdventureSession_CupHub(void);
 
+// Surprise Mode: whether what a pad plays and rewards is still a secret. A custom adventure can
+// hide all its pads when it starts; going through one reveals it.
+void AdventureSession_HidePads(bool hidden);
+bool AdventureSession_PadHidden(int pad);
+
 // The player goes through a pad: returns the track to load and remembers the pad.
 int AdventureSession_EnterPad(int pad);
 

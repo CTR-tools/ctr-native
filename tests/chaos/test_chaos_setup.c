@@ -138,6 +138,8 @@ bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options,
 	return s_randomizeResult;
 }
 bool AdventureSession_IsCustom(void) { return s_loads > 0; }
+static bool s_padsHidden;
+void AdventureSession_HidePads(bool hidden) { s_padsHidden = hidden; }
 enum AdventureRulesImport AdventureRulesFiles_Import(const char *path)
 {
 	(void)path;
@@ -1249,6 +1251,11 @@ static void TestAdventureOptionsScreen(void)
 	MM_AdventureOptions_Resume();
 	CTR_TEST_CHECK(sdata->ptrDesiredMenu == menu, "which comes back here");
 
+	menu->rowSelected = 4;
+	OptionsFrame(0);
+	OptionsFrame(BTN_RIGHT);
+	CTR_TEST_CHECK(!s_surprise, "the original campaign has no Surprise Mode");
+
 	for (int row = 5; row <= 6; row++)
 	{
 		menu->rowSelected = (s16)row;
@@ -1274,16 +1281,18 @@ static void TestAdventureOptionsScreen(void)
 	sdata->ptrDesiredMenu = NULL;
 
 	// Rows still to be built answer nothing.
-	for (int row = 3; row <= 4; row++)
-	{
-		menu->rowSelected = (s16)row;
-		OptionsFrame(0);
-		OptionsFrame(BTN_CROSS);
-		CTR_TEST_CHECK(sdata->ptrDesiredMenu == NULL && s_nameEntries == 0 && s_pendingFile == ADV_OPTION_COUNT, "unavailable rows do nothing");
-	}
+	menu->rowSelected = 3;
+	OptionsFrame(0);
+	OptionsFrame(BTN_CROSS);
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == NULL && s_nameEntries == 0 && s_pendingFile == ADV_OPTION_COUNT, "unavailable rows do nothing");
 
+	menu->rowSelected = 4;
+	OptionsFrame(0);
+	OptionsFrame(BTN_RIGHT);
+	CTR_TEST_CHECK(s_surprise && !s_padsHidden, "a custom adventure can have Surprise Mode");
 	menu->rowSelected = 7;
 	OptionsFrame(BTN_CROSS);
+	CTR_TEST_CHECK(s_padsHidden, "which hides its pads at the start");
 	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &data.menuSubmitName && s_nameEntries == 1, "Start goes on to name entry");
 
 	sdata->chaosSettings.durationSeconds = 25;

@@ -36,6 +36,9 @@ static const int s_adventureOptionLabels[ADV_OPTION_COUNT] = {
 static enum AdventureOption s_pendingFile = ADV_OPTION_COUNT;
 static int s_notice;
 
+// Whether the new Adventure hides what its portals hold, kept for the next visit.
+static bool s_surprise;
+
 // The rows on screen, in order: Chaos Setup only shows while Chaos is on.
 static int AdventureOptions_Rows(enum AdventureOption rows[ADV_OPTION_COUNT])
 {
@@ -62,8 +65,10 @@ static bool AdventureOptions_Enabled(enum AdventureOption option)
 		return true;
 	case ADV_OPTION_START:
 		return !sdata->chaosSettings.armed || MM_ChaosConfig_CanConfirm();
-	case ADV_OPTION_CUSTOMIZE:
 	case ADV_OPTION_SURPRISE:
+		// The original campaign holds no surprises.
+		return AdventureSession_IsCustom();
+	case ADV_OPTION_CUSTOMIZE:
 	case ADV_OPTION_COUNT:
 		break;
 	}
@@ -79,6 +84,10 @@ static void AdventureOptions_DrawRow(const void *context, int row, int y, bool s
 	if (rows[row] == ADV_OPTION_CHAOS)
 	{
 		FullScreenMenu_DrawOnOff(sdata->chaosSettings.armed, y, ot);
+	}
+	else if (rows[row] == ADV_OPTION_SURPRISE && AdventureSession_IsCustom())
+	{
+		FullScreenMenu_DrawOnOff(s_surprise, y, ot);
 	}
 	else if (rows[row] == ADV_OPTION_LOAD_CONFIGURATION && AdventureSession_IsCustom())
 	{
@@ -143,6 +152,12 @@ static void AdventureOptions_Activate(enum AdventureOption option, u32 tapped)
 		FullScreenMenu_PlayChoiceSound(tapped);
 		return;
 	}
+	if (option == ADV_OPTION_SURPRISE && AdventureSession_IsCustom() && FullScreenMenu_ChoiceDirection(tapped) != 0)
+	{
+		s_surprise = !s_surprise;
+		FullScreenMenu_PlayChoiceSound(tapped);
+		return;
+	}
 	if (!FullScreenMenu_Confirm(tapped))
 	{
 		return;
@@ -160,6 +175,7 @@ static void AdventureOptions_Activate(enum AdventureOption option, u32 tapped)
 	}
 	else if (option == ADV_OPTION_START)
 	{
+		AdventureSession_HidePads(s_surprise && AdventureSession_IsCustom());
 		RECTMENU_ClearInput();
 		SubmitName_RestoreName(0);
 		sdata->ptrDesiredMenu = &data.menuSubmitName;

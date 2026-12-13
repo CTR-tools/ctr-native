@@ -236,14 +236,21 @@ static struct AHPauseMember *AH_Pause_PlaceIcon(struct AHPauseMember *member, in
 	return member + 1;
 }
 
+// Arenas have a place and a color of their own, which would give a hidden one away.
+static b32 AH_Pause_ShowsArena(int pad)
+{
+	return !AdventureSession_PadHidden(pad) && AdventureSession_PadEvent(ADV_EVENT_CRYSTAL_ARENA, pad) >= 0;
+}
+
 // A portal's row: the track it plays and the rewards of the events it hosts. A retail row has one column per event, its
-// relic race showing the best relic owned; a custom one lines up every reward.
+// relic race showing the best relic owned; a custom one lines up every reward. A hidden portal shows none.
 static struct AHPauseMember *AH_Pause_DrawRow(struct AHPauseMember *member, int pad, s32 baseX, s32 iconX, s32 textX, s32 rowY, int textColor)
 {
 	const b32 custom = AdventureSession_IsCustom();
+	const b32 hidden = AdventureSession_PadHidden(pad);
 	int filled = 0;
 
-	for (size_t i = 0; i < sizeof(s_pauseRowEvents) / sizeof(s_pauseRowEvents[0]); i++)
+	for (size_t i = 0; !hidden && i < sizeof(s_pauseRowEvents) / sizeof(s_pauseRowEvents[0]); i++)
 	{
 		const int kind = s_pauseRowEvents[i].kind;
 		const int event = AdventureSession_PadEvent(kind, pad);
@@ -262,7 +269,7 @@ static struct AHPauseMember *AH_Pause_DrawRow(struct AHPauseMember *member, int 
 			member = next;
 		}
 	}
-	DecalFont_DrawLine(AH_WarpPad_LevelTitle(AdventureSession_RaceDestination(pad)), baseX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, textColor);
+	DecalFont_DrawLine(AH_WarpPad_Title(pad), baseX + textX, rowY + AH_PAUSE_ROW_TEXT_Y, FONT_BIG, textColor);
 	return member;
 }
 
@@ -318,7 +325,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		s16 trackID;
 		for (trackID = 0; trackID < AH_PAUSE_LEVEL_SCAN_COUNT; trackID++)
 		{
-			if (AH_LEVEL_METADATA[trackID].hubID == hubID && AdventureSession_PadEvent(ADV_EVENT_CRYSTAL_ARENA, trackID) < 0)
+			if (AH_LEVEL_METADATA[trackID].hubID == hubID && !AH_Pause_ShowsArena(trackID))
 			{
 				member = AH_Pause_DrawRow(member, trackID, savedPosX, iconX, textX, rowY, 0);
 				rowY += AH_PAUSE_ROW_STEP_Y;
@@ -344,7 +351,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		}
 		for (trackID = 0; trackID < AH_PAUSE_LEVEL_SCAN_COUNT; trackID++)
 		{
-			if (AH_LEVEL_METADATA[trackID].hubID == hubID && AdventureSession_PadEvent(ADV_EVENT_CRYSTAL_ARENA, trackID) >= 0)
+			if (AH_LEVEL_METADATA[trackID].hubID == hubID && AH_Pause_ShowsArena(trackID))
 			{
 				rowY += AH_PAUSE_ROW_STEP_Y;
 				member = AH_Pause_DrawRow(member, trackID, savedPosX, iconX, textX, rowY, PERIWINKLE);
@@ -365,7 +372,7 @@ void AH_Pause_Draw(s32 pageID, s32 inputPosX)
 		for (i = 0; i < ADV_REWARD_GEM_COUNT; i++)
 		{
 			const int pad = AdventureRules_CupLevel(i);
-			const int textColor = AdventureSession_PadEvent(ADV_EVENT_CRYSTAL_ARENA, pad) >= 0 ? PERIWINKLE : 0;
+			const int textColor = AH_Pause_ShowsArena(pad) ? PERIWINKLE : 0;
 			member = AH_Pause_DrawRow(member, pad, savedPosX, AH_PAUSE_HUB_ICON_X, AH_PAUSE_HUB_TEXT_X, (s16)(i * AH_PAUSE_ROW_STEP_Y), textColor);
 		}
 		break;

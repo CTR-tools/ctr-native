@@ -1196,7 +1196,7 @@ void AH_WarpPad_ThTick(struct Thread *t);
 void AH_WarpPad_ThDestroy(struct Thread *t);
 void AH_WarpPad_LInB(struct Instance *inst);
 // The displayed name of a retail or custom track.
-char *AH_WarpPad_LevelTitle(int level);
+char *AH_WarpPad_Title(int pad);
 void AH_Garage_ThDestroy(struct Thread *t);
 void AH_Garage_Open(struct ScratchpadStruct *sps, void *hitObject);
 void AH_Garage_ThTick(struct Thread *t);

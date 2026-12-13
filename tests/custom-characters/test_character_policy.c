@@ -313,6 +313,21 @@ static void TestAdventureCardStorage(void)
 	CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", bytes, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
 	               memcmp(expected, sdata->customCharacterAdventureSaved, sizeof(expected)) == 0,
 	               "a cold card reload restores every profile and both human identities");
+	struct NativeMemcardAdventureTrailerV1 older = {0};
+	memcpy(older.tag, s_memcardAdventureTag, MEMCARD_TAG_VERSION_BYTE);
+	older.tag[MEMCARD_TAG_VERSION_BYTE] = ADV_SAVE_VERSION_REWARDS;
+	older.slots[1].custom = 1;
+	older.slots[1].record[0] = ADV_SAVE_VERSION_REWARDS;
+	older.slots[1].record[ADV_SAVE_REWARDS_ENCODED_SIZE - ADV_RULES_DOOR_COUNT] = 1;
+	MEMCARD_ChecksumSave((u8 *)&older, sizeof(older));
+	const int olderOffset = 0x100 + MEMCARD_FILE_DATA_SIZE + (int)sizeof(struct NativeMemcardCharacterTrailer);
+	memcpy(s_card + olderOffset, &older, sizeof(older));
+	s_cardSize = olderOffset + (int)sizeof(older);
+	struct AdventureSaveRecord olderRecord;
+	CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", bytes, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE && AdventureSlots_Record(1, &olderRecord) &&
+	               olderRecord.doorOpened[0] && !AdventureSlots_Record(0, &olderRecord),
+	               "custom adventures saved before Surprise Mode still load");
+	AdventureSlots_ResetCard();
 	s_card[0x100 + MEMCARD_FILE_DATA_SIZE + sizeof(struct NativeMemcardCharacterTrailer) - 1] ^= 1;
 	CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", bytes, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
 	               sdata->customCharacterAdventureSaved[0].identity[0][0] == '\0',
@@ -585,7 +600,7 @@ static void TestRecordCardStorage(void)
 	               "a card reload restores every record identity");
 	struct NativeMemcardCharacterTrailerV1 legacy = {0};
 	memcpy(legacy.tag, s_memcardCharacterTag, sizeof(legacy.tag));
-	legacy.tag[MEMCARD_CHARACTER_TAG_VERSION_BYTE] = MEMCARD_CHARACTER_TRAILER_ADVENTURE;
+	legacy.tag[MEMCARD_TAG_VERSION_BYTE] = MEMCARD_CHARACTER_TRAILER_ADVENTURE;
 	strcpy(legacy.slots[0].identity[0], "older-build");
 	MEMCARD_ChecksumSave((u8 *)&legacy, sizeof(legacy));
 	memcpy(s_card + 0x100 + MEMCARD_FILE_DATA_SIZE, &legacy, sizeof(legacy));

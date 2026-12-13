@@ -6,6 +6,7 @@ void AdventureSave_FromProgress(struct AdventureSaveRecord *record, const struct
 	memset(record, 0, sizeof(*record));
 	memcpy(record->granted, progress->granted, sizeof(record->granted));
 	memcpy(record->doorOpened, progress->doorOpened, sizeof(record->doorOpened));
+	memcpy(record->portalHidden, progress->portalHidden, sizeof(record->portalHidden));
 }
 
 void AdventureSave_ToProgress(const struct AdventureSaveRecord *record, const struct AdventureRules *rules, struct AdventureProgress *progress)
@@ -28,6 +29,7 @@ void AdventureSave_ToProgress(const struct AdventureSaveRecord *record, const st
 			AdventureProgress_OpenDoor(progress, door);
 		}
 	}
+	memcpy(progress->portalHidden, record->portalHidden, sizeof(progress->portalHidden));
 }
 
 void AdventureSave_Encode(const struct AdventureSaveRecord *record, uint8_t out[ADV_SAVE_ENCODED_SIZE])
@@ -53,6 +55,13 @@ void AdventureSave_Encode(const struct AdventureSaveRecord *record, uint8_t out[
 	{
 		*cursor++ = record->doorOpened[door] ? 1 : 0;
 	}
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		for (int portal = 0; portal < ADV_RULES_PORTAL_LOOKUP_COUNT; portal++)
+		{
+			*cursor++ = record->portalHidden[hub][portal] ? 1 : 0;
+		}
+	}
 }
 
 static bool AdventureSave_ReadFlag(const uint8_t **cursor, bool *flag)
@@ -62,11 +71,12 @@ static bool AdventureSave_ReadFlag(const uint8_t **cursor, bool *flag)
 	return value <= 1;
 }
 
-bool AdventureSave_Decode(struct AdventureSaveRecord *record, const uint8_t in[ADV_SAVE_ENCODED_SIZE])
+bool AdventureSave_Decode(struct AdventureSaveRecord *record, const uint8_t *in)
 {
 	const uint8_t *cursor = in;
 	memset(record, 0, sizeof(*record));
-	if (*cursor++ != ADV_SAVE_VERSION)
+	const int version = *cursor++;
+	if (version != ADV_SAVE_VERSION && version != ADV_SAVE_VERSION_REWARDS)
 	{
 		return false;
 	}
@@ -93,6 +103,16 @@ bool AdventureSave_Decode(struct AdventureSaveRecord *record, const uint8_t in[A
 		if (!AdventureSave_ReadFlag(&cursor, &record->doorOpened[door]))
 		{
 			return false;
+		}
+	}
+	for (int hub = 0; version == ADV_SAVE_VERSION && hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		for (int portal = 0; portal < ADV_RULES_PORTAL_LOOKUP_COUNT; portal++)
+		{
+			if (!AdventureSave_ReadFlag(&cursor, &record->portalHidden[hub][portal]))
+			{
+				return false;
+			}
 		}
 	}
 	return true;

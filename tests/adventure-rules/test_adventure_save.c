@@ -20,6 +20,7 @@ int main(void)
 	AdventureProgress_Grant(&progress, &rules, trophy, 0);
 	AdventureProgress_Grant(&progress, &rules, relic, ADV_RELIC_GOLD);
 	AdventureProgress_OpenDoor(&progress, ADV_DOOR_BEACH_TO_GLACIER_PARK);
+	progress.portalHidden[ADV_HUB_GLACIER_PARK][ADV_RULES_ARENA_PORTAL] = true;
 
 	CTR_TEST_SECTION("Round trip");
 	struct AdventureSaveRecord record;
@@ -45,8 +46,18 @@ int main(void)
 	               "the same positions are collected");
 	CTR_TEST_CHECK(AdventureProgress_IsDoorOpen(&rebuilt, ADV_DOOR_BEACH_TO_GLACIER_PARK) && !AdventureProgress_IsDoorOpen(&rebuilt, ADV_DOOR_BEACH_TO_GEMSTONE_VALLEY),
 	               "the same doors are open");
+	CTR_TEST_CHECK(memcmp(rebuilt.portalHidden, progress.portalHidden, sizeof(rebuilt.portalHidden)) == 0, "the same portals are hidden");
 	CTR_TEST_CHECK_EQ(rebuilt.completed, progress.completed, "the totals are derived again");
 	CTR_TEST_CHECK_EQ(rebuilt.totals.trophies, progress.totals.trophies, "trophy totals match");
+
+	CTR_TEST_SECTION("Version 1");
+	uint8_t older[ADV_SAVE_REWARDS_ENCODED_SIZE];
+	memcpy(older, bytes, sizeof(older));
+	older[0] = ADV_SAVE_VERSION_REWARDS;
+	static const bool nothingHidden[LOAD_ADV_HUB_COUNT][ADV_RULES_PORTAL_LOOKUP_COUNT];
+	CTR_TEST_CHECK(AdventureSave_Decode(&decoded, older) && memcmp(decoded.granted, record.granted, sizeof(record.granted)) == 0 &&
+	                   memcmp(decoded.portalHidden, nothingHidden, sizeof(nothingHidden)) == 0,
+	               "an older record keeps its rewards and hides nothing");
 
 	CTR_TEST_SECTION("Damaged records");
 	uint8_t damaged[ADV_SAVE_ENCODED_SIZE];

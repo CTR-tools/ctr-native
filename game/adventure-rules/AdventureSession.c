@@ -214,12 +214,29 @@ int AdventureSession_ChallengeReward(int pad)
 	return event < 0 ? ADV_REWARD_KIND_TOKEN_RED : AdventureSession_Rules()->events[event].positions[0];
 }
 
+void AdventureSession_HidePads(bool hidden)
+{
+	for (int portal = 0; portal < LOAD_ADV_HUB_COUNT * ADV_RULES_PORTAL_LOOKUP_COUNT; portal++)
+	{
+		s_custom.progress.portalHidden[portal / ADV_RULES_PORTAL_LOOKUP_COUNT][portal % ADV_RULES_PORTAL_LOOKUP_COUNT] = hidden;
+	}
+}
+
+bool AdventureSession_PadHidden(int pad)
+{
+	return s_custom.active && AdventureSession_PortalOfPad(pad) != NULL && s_custom.progress.portalHidden[s_pads[pad].hub][s_pads[pad].portal];
+}
+
 int AdventureSession_EnterPad(int pad)
 {
 	if (s_custom.active)
 	{
 		s_custom.padEntered = true;
 		s_custom.enteredPad = pad;
+		if (AdventureSession_PortalOfPad(pad) != NULL)
+		{
+			s_custom.progress.portalHidden[s_pads[pad].hub][s_pads[pad].portal] = false;
+		}
 	}
 	return AdventureSession_RaceDestination(pad);
 }

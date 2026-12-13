@@ -431,6 +431,21 @@ int main(void)
 	AdventureSession_EndCustom();
 	CTR_TEST_CHECK_EQ(AdventureSession_PadOfLevel(ROO_TUBES), ROO_TUBES, "ending the adventure forgets the pad");
 
+	CTR_TEST_SECTION("Surprise Mode");
+	AdventureSession_BeginCustom(&swapped);
+	CTR_TEST_CHECK(!AdventureSession_PadHidden(TIGER_TEMPLE), "pads are known unless they are hidden");
+	AdventureSession_HidePads(true);
+	CTR_TEST_CHECK(AdventureSession_PadHidden(TIGER_TEMPLE) && AdventureSession_PadHidden(SKULL_ROCK) &&
+	               AdventureSession_PadHidden(AdventureRules_CupLevel(0)), "races, arenas and cups can be hidden");
+	AdventureSession_EnterPad(TIGER_TEMPLE);
+	CTR_TEST_CHECK(!AdventureSession_PadHidden(TIGER_TEMPLE) && AdventureSession_PadHidden(ROO_TUBES), "going through a pad reveals that one alone");
+	AdventureSession_ExportCustom(&saved);
+	AdventureSession_EndCustom();
+	CTR_TEST_CHECK(!AdventureSession_PadHidden(ROO_TUBES), "the original campaign hides nothing");
+	AdventureSession_ResumeCustom(&swapped, &saved);
+	CTR_TEST_CHECK(!AdventureSession_PadHidden(TIGER_TEMPLE) && AdventureSession_PadHidden(ROO_TUBES), "a save keeps what was revealed");
+	AdventureSession_EndCustom();
+
 	CTR_TEST_SECTION("Pads follow their events");
 	struct AdventureRules moved;
 	AdventureRules_InitRetail(&moved, &retail.source);

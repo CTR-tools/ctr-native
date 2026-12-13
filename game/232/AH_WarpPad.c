@@ -182,7 +182,7 @@ static void AH_WarpPad_RequestRace(s16 levelID)
 	MainRaceTrack_RequestLoad(levelID);
 }
 
-char *AH_WarpPad_LevelTitle(int level)
+static char *AH_WarpPad_LevelTitle(int level)
 {
 	const int cup = AdventureRules_CupOfLevel(level);
 	if (cup >= 0)
@@ -196,6 +196,12 @@ char *AH_WarpPad_LevelTitle(int level)
 		return (char *)(track != NULL ? track->title : "");
 	}
 	return GAME_LANGUAGE_STRINGS[AH_LEVEL_METADATA[level].name_LNG];
+}
+
+char *AH_WarpPad_Title(int pad)
+{
+	static char s_hiddenTitle[] = "??????";
+	return AdventureSession_PadHidden(pad) ? s_hiddenTitle : AH_WarpPad_LevelTitle(AdventureSession_RaceDestination(pad));
 }
 
 // Advances the warp animation; true once it has run long enough to load.
@@ -461,11 +467,11 @@ void AH_WarpPad_ThTick(struct Thread *t)
 				struct PushBuffer *pushBuffer = &GAME_TRACKER->pushBuffer[0];
 				if (AH_HINT_STATE == 0)
 				{
-					DecalFont_DrawLine(AH_WarpPad_LevelTitle(AdventureSession_RaceDestination(warppadObj->levelID)),
+					DecalFont_DrawLine(AH_WarpPad_Title(warppadObj->levelID),
 					                   pushBuffer->rect.x + (pushBuffer->rect.w >> 1), pushBuffer->rect.y + pushBuffer->rect.h - 30, FONT_BIG,
 					                   JUSTIFY_CENTER | ORANGE);
 				}
-				if (AdventureSession_PadEvent(ADV_EVENT_GEM_CUP, warppadObj->levelID) >= 0)
+				if (!AdventureSession_PadHidden(warppadObj->levelID) && AdventureSession_PadEvent(ADV_EVENT_GEM_CUP, warppadObj->levelID) >= 0)
 				{
 					if (!(GAME_ADV_PROGRESS.rewards[ADV_REWARD_HINT_GEM_CUPS_CHALLENGE / 32] & MEMCARD_BIT_MASK(ADV_REWARD_HINT_GEM_CUPS_CHALLENGE)) &&
 					    warppadObj->requirements.count > 0)
