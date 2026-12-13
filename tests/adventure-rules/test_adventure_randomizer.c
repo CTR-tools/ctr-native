@@ -56,6 +56,60 @@ static int Count(const struct AdventureRules *rules, int rewardKind)
 	return count;
 }
 
+static bool KeepsKeys(const struct AdventureRequirement *requirement, const struct AdventureRequirement *original)
+{
+	for (int i = 0; i < original->clauseCount; i++)
+	{
+		if (original->clauses[i].counter == ADV_COUNTER_KEYS && memcmp(&requirement->clauses[i], &original->clauses[i], sizeof(original->clauses[i])) != 0)
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
+static bool KeepsKeyClauses(const struct AdventureRules *rules, const struct AdventureRules *original)
+{
+	bool kept = true;
+	for (int door = 0; door < ADV_RULES_DOOR_COUNT; door++)
+	{
+		kept &= KeepsKeys(&rules->doors[door].requirement, &original->doors[door].requirement);
+	}
+	for (int hub = 0; hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		for (int portal = 0; portal < ADV_RULES_PORTAL_LOOKUP_COUNT; portal++)
+		{
+			for (int phase = 0; phase < ADV_ACTIVATION_COUNT; phase++)
+			{
+				kept &= KeepsKeys(&rules->portals[hub][portal].access[phase], &original->portals[hub][portal].access[phase]);
+			}
+		}
+	}
+	return kept;
+}
+
+// The portal that held the arena opens with the boss's own key, so its trophy comes after them.
+static bool BossesAskForTheirHub(const struct AdventureRules *rules)
+{
+	for (int hub = ADV_HUB_N_SANITY_BEACH; hub < LOAD_ADV_HUB_COUNT; hub++)
+	{
+		int trophies = 0;
+		for (int event = 0; event < rules->eventCount; event++)
+		{
+			const struct AdventureEvent *entry = &rules->events[event];
+			trophies += entry->kind == ADV_EVENT_TROPHY_RACE && entry->hub == hub && entry->portal != ADV_RULES_ARENA_PORTAL;
+		}
+		const int boss = AdventureRules_FindEvent(rules, ADV_EVENT_BOSS, hub, ADV_RULES_OXIDE_PORTAL);
+		const struct AdventureClause *clause = &AdventureRules_Access(rules, boss)->clauses[0];
+		if (trophies == 0 ? clause->counter == ADV_COUNTER_HUB_TROPHIES || clause->amount == 0
+		                  : clause->counter != ADV_COUNTER_HUB_TROPHIES || clause->amount != (trophies < 4 ? trophies : 4))
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 static int KeysOnBosses(const struct AdventureRules *rules)
 {
 	int count = 0;
@@ -563,13 +617,19 @@ int main(void)
 	CTR_TEST_SECTION("Lowering thresholds");
 	int completable = 0;
 	int withDrops = 0;
+	int keysChanged = 0;
+	int bossesChanged = 0;
 	for (uint32_t seed = 1; seed <= 200; seed++)
 	{
 		struct AdventureRules rules = original;
 		AdventureRandomizer_Destinations(&rules, &destinationsOnly, seed);
 		completable += AdventureValidation_LowerThresholds(&rules);
 		withDrops += LostAChallenge(&rules, &original);
+		keysChanged += !KeepsKeyClauses(&rules, &original);
+		bossesChanged += !BossesAskForTheirHub(&rules);
 	}
+	CTR_TEST_CHECK_EQ(keysChanged, 0, "doors and portals that ask for keys still do, as the bosses still give them");
+	CTR_TEST_CHECK_EQ(bossesChanged, 0, "a boss asks for up to four trophies of its hub, as many as can be won before them");
 	CTR_TEST_CHECK_EQ(completable, 200, "what the dropped events leave is always completable once the thresholds follow");
 	CTR_TEST_CHECK(withDrops > 100, "even though events were dropped");
 	struct AdventureRules fresh = original;

@@ -45,7 +45,7 @@ void AdventureValidation_Run(const struct AdventureRules *rules, const struct Ad
 // Whether a fresh adventure can reach its finale and every event and reward.
 bool AdventureValidation_Playable(const struct AdventureRules *rules);
 
-// Lowers thresholds that more than the reachable adventure provides until everything can be
+// Lowers one threshold at a time, and only those that stop the adventure, until everything can be
 // reached, e.g. after events were taken away. A clause that wants an event nothing can win stays.
 // A door or boss never ends up asking for nothing: it asks for another reward instead.
 // False when something is still out of reach.

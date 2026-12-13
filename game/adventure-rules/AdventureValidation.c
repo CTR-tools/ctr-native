@@ -158,6 +158,11 @@ static void AdventureValidation_Explain(const struct AdventureRules *rules, cons
 		block->clause = source->clauses[unmet];
 		block->obtainable = AdventureValidation_ClauseHave(sim, &block->clause);
 		block->substitute = AdventureValidation_AnyHeld(sim);
+		if (block->clause.counter == ADV_COUNTER_HUB_TROPHIES && block->substitute.counter == ADV_COUNTER_TROPHIES)
+		{
+			// Without trophies in its hub, a boss still wants all those before it.
+			block->substitute.amount = sim->totals.trophies;
+		}
 	}
 	result->blockCount++;
 	if (result->firstError == ADV_DIAG_NONE)
@@ -235,35 +240,75 @@ bool AdventureValidation_Playable(const struct AdventureRules *rules)
 	return validation.firstError == ADV_DIAG_NONE && validation.finaleReachable && validation.everythingReachable;
 }
 
+// Who gives way first when the adventure stops. Portals asking for trophies lead to more of them,
+// which the bosses may be waiting for; keys are usually missing because a boss is out of reach.
+enum AdventureLowerOrder
+{
+	ADV_LOWER_PORTAL_TROPHIES,
+	ADV_LOWER_BOSS_TROPHIES,
+	ADV_LOWER_OTHERS,
+	ADV_LOWER_KEYS,
+};
+
+static int AdventureValidation_LowerOrder(const struct AdventureRules *rules, const struct AdventureBlock *block)
+{
+	switch (block->clause.counter)
+	{
+	case ADV_COUNTER_TROPHIES:
+	case ADV_COUNTER_HUB_TROPHIES: return rules->events[block->event].kind == ADV_EVENT_BOSS ? ADV_LOWER_BOSS_TROPHIES : ADV_LOWER_PORTAL_TROPHIES;
+	case ADV_COUNTER_KEYS: return ADV_LOWER_KEYS;
+	default: return ADV_LOWER_OTHERS;
+	}
+}
+
+// The block to lower: the first in order, and the closest to be met among equals. NULL when none can be.
+static const struct AdventureBlock *AdventureValidation_BlockToLower(const struct AdventureRules *rules, const struct AdventureValidation *validation)
+{
+	const struct AdventureBlock *best = NULL;
+	for (int i = 0; i < validation->blockCount; i++)
+	{
+		const struct AdventureBlock *block = &validation->blocks[i];
+		if (block->clause.counter == ADV_COUNTER_EVENT_WON)
+		{
+			continue;
+		}
+		const int order = AdventureValidation_LowerOrder(rules, block);
+		const int bestOrder = best != NULL ? AdventureValidation_LowerOrder(rules, best) : order;
+		if (best == NULL || order < bestOrder ||
+		    (order == bestOrder && block->clause.amount - block->obtainable < best->clause.amount - best->obtainable))
+		{
+			best = block;
+		}
+	}
+	return best;
+}
+
+static void AdventureValidation_Lower(struct AdventureRules *rules, const struct AdventureBlock *block)
+{
+	struct AdventureRequirement *requirement = block->door >= 0 ? &rules->doors[block->door].requirement
+	                                         : AdventureRules_EditAccess(rules, block->event);
+	struct AdventureClause *clause = &requirement->clauses[block->clauseIndex];
+	const int kind = rules->events[block->event].kind;
+	const bool mustAsk = block->door >= 0 || kind == ADV_EVENT_BOSS || kind == ADV_EVENT_FINAL_BOSS;
+	if (mustAsk && block->obtainable == 0)
+	{
+		*clause = block->substitute;
+	}
+	else
+	{
+		clause->amount = (int16_t)block->obtainable;
+	}
+}
+
 bool AdventureValidation_LowerThresholds(struct AdventureRules *rules)
 {
 	struct AdventureValidation validation;
-	for (bool lowered = true; lowered;)
+	AdventureValidation_Run(rules, NULL, &validation);
+	// One at a time: most of what is blocked only waits for what comes before it.
+	for (const struct AdventureBlock *block; (block = AdventureValidation_BlockToLower(rules, &validation)) != NULL;)
 	{
-		lowered = false;
+		AdventureValidation_Lower(rules, block);
 		AdventureValidation_Run(rules, NULL, &validation);
-		for (int i = 0; i < validation.blockCount; i++)
-		{
-			const struct AdventureBlock *block = &validation.blocks[i];
-			if (block->clause.counter == ADV_COUNTER_EVENT_WON)
-			{
-				continue;
-			}
-			struct AdventureRequirement *requirement = block->door >= 0 ? &rules->doors[block->door].requirement
-			                                         : AdventureRules_EditAccess(rules, block->event);
-			struct AdventureClause *clause = &requirement->clauses[block->clauseIndex];
-			const int kind = rules->events[block->event].kind;
-			const bool mustAsk = block->door >= 0 || kind == ADV_EVENT_BOSS || kind == ADV_EVENT_FINAL_BOSS;
-			if (mustAsk && block->obtainable == 0)
-			{
-				*clause = block->substitute;
-			}
-			else
-			{
-				clause->amount = (int16_t)block->obtainable;
-			}
-			lowered = true;
-		}
 	}
 	return validation.firstError == ADV_DIAG_NONE && validation.finaleReachable && validation.everythingReachable;
 }
