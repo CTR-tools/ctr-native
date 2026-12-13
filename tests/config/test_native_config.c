@@ -19,37 +19,43 @@ const char *NativeTextRuntime_LanguageId(int slot) { (void)slot; return NULL; }
 #include <platform/config/native_profile.c>
 #include <platform/config/native_camera_preferences.c>
 
-static void TestChaosModeOption(void)
+static void TestExpandedModesOption(void)
 {
-	CTR_TEST_SECTION("Chaos setup is opt-in under General and persists independently of Expanded Options");
+	CTR_TEST_SECTION("Expanded Modes is opt-in under General and persists independently of Expanded Options");
 	const NativeConfig initial = g_config;
-	CTR_TEST_CHECK(!g_config.chaosMode, "Chaos selection is disabled by default");
+	CTR_TEST_CHECK(!g_config.expandedModes, "the additional modes are disabled by default");
 	const ConfigEntry *entry = NULL;
 	for (int i = 0; i < g_numConfigEntries; i++)
 	{
-		if (strcmp(g_configEntries[i].key, "chaos_mode") == 0)
+		if (strcmp(g_configEntries[i].key, "expanded_modes") == 0)
 		{
 			entry = &g_configEntries[i];
 			break;
 		}
 	}
 	CTR_TEST_CHECK(entry != NULL && strcmp(entry->section, "General") == 0 &&
-	               entry->type == CFG_BOOL && entry->valuePtr == &g_config.chaosMode,
-	               "the General menu and INI share the Chaos toggle");
-	g_config.chaosMode = true;
+	               entry->type == CFG_BOOL && entry->valuePtr == &g_config.expandedModes,
+	               "the General menu and INI share the toggle");
+	g_config.expandedModes = true;
 	g_config.expandedAdventureOptions = false;
 	NativeConfig_Save();
-	g_config.chaosMode = false;
-	CTR_TEST_CHECK(NativeConfig_Load() == CONFIG_LOAD_OK && g_config.chaosMode && !g_config.expandedAdventureOptions,
-	               "enabled session Chaos survives saving without requiring Adventure options");
-	g_config.chaosMode = false;
+	g_config.expandedModes = false;
+	CTR_TEST_CHECK(NativeConfig_Load() == CONFIG_LOAD_OK && g_config.expandedModes && !g_config.expandedAdventureOptions,
+	               "enabled, it survives saving without requiring Adventure options");
+	g_config.expandedModes = false;
 	g_config.expandedAdventureOptions = true;
 	NativeConfig_Save();
-	g_config.chaosMode = true;
-	CTR_TEST_CHECK(NativeConfig_Load() == CONFIG_LOAD_OK && !g_config.chaosMode && g_config.expandedAdventureOptions,
-	               "disabled session Chaos survives saving independently of enabled Adventure options");
+	g_config.expandedModes = true;
+	CTR_TEST_CHECK(NativeConfig_Load() == CONFIG_LOAD_OK && !g_config.expandedModes && g_config.expandedAdventureOptions,
+	               "disabled, it survives saving independently of enabled Adventure options");
 	char path[512];
 	NativePath_Join(path, sizeof(path), NativeStr8_FromCString(s_testBaseDir), NATIVE_STR8_LIT("config.ini"));
+	FILE *file = fopen(path, "w");
+	CTR_TEST_CHECK(file != NULL && fputs("[General]\ncustom_cups = true\nexpanded_arcade = true\nchaos_mode = true\n", file) >= 0 && fclose(file) == 0,
+	               "a config with the keys it replaced is written");
+	g_config = initial;
+	NativeConfig_Load();
+	CTR_TEST_CHECK(!g_config.expandedModes, "the keys it replaced are ignored");
 	remove(path);
 	g_config = initial;
 }
@@ -452,20 +458,18 @@ static void TestShippedPresets(void)
 	g_config.raceKartCount = 8;
 	CTR_TEST_CHECK(NativeConfig_ApplyPresetFile(CTR_PRESET_SOURCE_DIR "/expanded.ini") == CONFIG_LOAD_OK,
 	               "shipped Expanded preset is valid");
-	CTR_TEST_CHECK(g_config.fxaa && g_config.expandedArcade && g_config.unlockNitrosOxide &&
+	CTR_TEST_CHECK(g_config.fxaa && g_config.expandedModes && g_config.unlockNitrosOxide &&
 	               g_config.botSelectionMode == BOT_SELECTION_RANDOM_UNLOCKED &&
 	               g_config.bossCutscenes == BOSS_CUTSCENES_SKIPPABLE && g_config.loadingScreen == LOADING_SCREEN_FADE,
 	               "Expanded preset applies the agreed options");
 	CTR_TEST_CHECK(g_config.skipIntro, "shipped preset preserves options it does not list");
-	CTR_TEST_CHECK(g_config.chaosMode, "Expanded enables the shared Chaos prompt");
 	CTR_TEST_CHECK_EQ(g_config.raceKartCount, 16, "Expanded requests the full field");
 	CTR_TEST_CHECK(NativeConfig_ApplyPresetFile(CTR_PRESET_SOURCE_DIR "/vanilla.ini") == CONFIG_LOAD_OK,
 	               "shipped Vanilla preset is valid");
-	CTR_TEST_CHECK(!g_config.fxaa && !g_config.expandedArcade && !g_config.unlockNitrosOxide &&
+	CTR_TEST_CHECK(!g_config.fxaa && !g_config.expandedModes && !g_config.unlockNitrosOxide &&
 	               g_config.botSelectionMode == BOT_SELECTION_PREDETERMINED &&
 	               g_config.bossCutscenes == BOSS_CUTSCENES_UNSKIPPABLE && g_config.loadingScreen == LOADING_SCREEN_VANILLA,
 	               "Vanilla preset restores the corresponding options");
-	CTR_TEST_CHECK(!g_config.chaosMode, "switching to Vanilla disables the shared Chaos prompt");
 	CTR_TEST_CHECK_EQ(g_config.raceKartCount, 8, "Vanilla restores the default field");
 	g_config = initial;
 }
@@ -695,7 +699,7 @@ int main(void)
 	TestIniUpdate();
 	TestCameraPreferenceSaving();
 	CTR_TEST_SECTION("native_config tests");
-	TestChaosModeOption();
+	TestExpandedModesOption();
 	TestRaceKartCount();
 	TestDeveloperDefaultsAreImmutable();
 	TestProfileStartup();

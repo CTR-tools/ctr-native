@@ -237,7 +237,7 @@ new format and migration; `namespace_Memcard.h` assertions pin the layout.
   Both Confirm and Start Adventure require a selected effect; this does not reinterpret
   an existing armed, empty file as Regular.
 - All modes use the live `chaosSettings`, initialized to Regular at boot.
-  General's `chaos_mode` offers the session modes' Regular/Chaos prompt (off by default);
+  General's `expanded_modes` offers the session modes' Regular/Chaos prompt (off by default);
   disabling it skips setup and disarms session rules on the next mode selection.
   Loading an Adventure restores its saved rules; creating one resets the live
   rules. Only Adventure saves encode them. `MM_ChaosSession.c` owns the

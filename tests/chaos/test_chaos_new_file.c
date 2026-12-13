@@ -126,7 +126,7 @@ static void TestSessionPrompt(void)
 		ResetFixture();
 		GAMEPROG_ResetChaosSettings(&sdata->chaosSettings);
 		sdata->gGT->gameMode1 = modes[i];
-		g_config.chaosMode = true;
+		g_config.expandedModes = true;
 		struct RectMenu next = {0};
 		MM_ChaosSession_Begin(&MM_MENU_MAIN, &next);
 		CTR_TEST_CHECK(MM_MENU_MAIN.ptrNextBox_InHierarchy == &MM_MENU_CHAOS_PROMPT,
@@ -175,7 +175,7 @@ static void TestSessionCharacterSelectExit(void)
 				ResetFixture();
 				sdata->gGT->gameMode1 = modes[mode];
 				sdata->gGT->numPlyrNextGame = 4;
-				g_config.chaosMode = enabled != 0;
+				g_config.expandedModes = enabled != 0;
 				struct RectMenu players = {0};
 				MM_ChaosSession_Begin(&players, NULL);
 				if (enabled)
@@ -223,7 +223,7 @@ static void TestSharedRulesAdventureRestore(void)
 	ChaosSave_Encode(&sdata->chaosSettings, &saved);
 	const struct ChaosSettingsSaved original = saved;
 	sdata->gGT->gameMode1 = ARCADE_MODE;
-	g_config.chaosMode = true;
+	g_config.expandedModes = true;
 	struct RectMenu next = {0};
 	MM_ChaosSession_Begin(&MM_MENU_MAIN, &next);
 	CTR_TEST_CHECK_EQ(MM_MENU_CHAOS_PROMPT.rowSelected, 1, "Arcade reuses the previously loaded live rules");
@@ -255,7 +255,7 @@ static void TestAdventureChaosGate(void)
 		{
 			ResetFixture();
 			g_config.expandedAdventureOptions = expanded != 0;
-			g_config.chaosMode = enabled != 0;
+			g_config.expandedModes = enabled != 0;
 			MM_NewLoad_Begin(&MM_MENU_ADVENTURE);
 			if (expanded)
 			{

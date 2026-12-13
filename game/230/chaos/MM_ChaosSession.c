@@ -16,7 +16,7 @@ static void MM_ChaosSession_Continue(struct RectMenu *parent, struct RectMenu *n
 // Event type and player count are known before offering the shared prompt.
 static void MM_ChaosSession_Begin(struct RectMenu *parent, struct RectMenu *next)
 {
-	if (!g_config.chaosMode)
+	if (!g_config.expandedModes)
 	{
 		// Hiding setup must not reuse armed rules from an earlier session race.
 		sdata->chaosSettings.armed = false;

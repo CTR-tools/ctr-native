@@ -10,7 +10,7 @@ including trophy, boss, CTR, relic, crystal and gem-cup challenges.
 
 ## Arcade, VS and Battle
 
-Enable **Chaos** under **General** in **Options Config**, or set `chaos_mode = true`
+Enable **Expanded Modes** under **General** in **Options Config**, or set `expanded_modes = true`
 in the `[General]` section of `config.ini` (default: `false`). Then select
 **Arcade**, **VS** or **Battle** from the main menu. Choose the player count, then choose **Chaos**.
 Confirm the rules, then continue through the difficulty (Arcade), character and track selection. 

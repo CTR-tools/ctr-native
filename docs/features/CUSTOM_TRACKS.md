@@ -105,7 +105,7 @@ shows the detected modes as TT, ARC, VS, CTR, REL and CRY; they are best-effort
 hints, not a guarantee that the track works. Custom tracks are not added to standard
 cups or Adventure mode.
 
-With **Custom Cups** enabled, you can add custom tracks to your own cups in Arcade
+With **Expanded Modes** enabled, you can add custom tracks to your own cups in Arcade
 or VS. Saved cups remain visible in both modes, even if a track is unavailable in
 one of them. A cup cannot be started if a track is missing, disabled, locked, or
 unsupported in the selected mode. In particular, Arcade requires a detected bot

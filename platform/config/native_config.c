@@ -271,24 +271,10 @@ const ConfigEntry g_configEntries[] = {
     },
     {
         .section = "General",
-        .key = "custom_cups",
-        .lngKey = LNG_EXPANDED_CONFIG_CUSTOM_CUPS,
+        .key = "expanded_modes",
+        .lngKey = LNG_EXPANDED_CONFIG_EXPANDED_MODES,
         .type = CFG_BOOL,
-        .valuePtr = &g_config.customCups
-    },
-    {
-        .section = "General",
-        .key = "expanded_arcade",
-        .lngKey = LNG_EXPANDED_CONFIG_EXPANDED_ARCADE,
-        .type = CFG_BOOL,
-        .valuePtr = &g_config.expandedArcade
-    },
-    {
-        .section = "General",
-        .key = "chaos_mode",
-        .lngKey = LNG_EXPANDED_CHAOS,
-        .type = CFG_BOOL,
-        .valuePtr = &g_config.chaosMode
+        .valuePtr = &g_config.expandedModes
     },
     {
         .section = "Adventure",
