@@ -103,7 +103,11 @@ modes they support:
 A track whose detection is unknown is offered only in VS and Time Trial. The manager
 shows the detected modes as TT, ARC, VS, CTR, REL and CRY; they are best-effort
 hints, not a guarantee that the track works. Custom tracks are not added to standard
-cups or Adventure mode.
+cups or to the original Adventure campaign.
+
+A [custom Adventure](CUSTOM_ADVENTURES.md) can use any enabled track with a detected bot
+path for its warp pads, gem cups and bosses. A track with detected CTR letters or Relic
+Race support also offers those events there.
 
 With **Expanded Modes** enabled, you can add custom tracks to your own cups in Arcade
 or VS. Saved cups remain visible in both modes, even if a track is unavailable in
