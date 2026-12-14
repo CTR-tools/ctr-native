@@ -1,6 +1,6 @@
 #include <common.h>
 
-SpuReverbAttr reverbParams[5] CTR_PSX_MATCH_SECTION(".data.reverbParams") = {
+SpuReverbAttr reverbParams[5] = {
     {.mask = 1, .mode = 0x109, .depth = {0x2DFF, 0x2DFF}, .delay = 0, .feedback = 0},
 
     {.mask = 1, .mode = 0x101, .depth = {0x4FFF, 0x4FFF}, .delay = 0, .feedback = 0},
@@ -12,7 +12,7 @@ SpuReverbAttr reverbParams[5] CTR_PSX_MATCH_SECTION(".data.reverbParams") = {
     {.mask = 1, .mode = 0x102, .depth = {0x37FF, 0x37FF}, .delay = 0, .feedback = 0},
 };
 
-u16 curReverb CTR_PSX_MATCH_SECTION(".sbss.curReverb") = 0;
+u16 curReverb;
 
 void SetReverbMode(u16 newReverbMode)
 {

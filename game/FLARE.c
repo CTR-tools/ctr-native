@@ -1,7 +1,7 @@
 #include <common.h>
 #include <ctr_gte_transfer.h>
 
-char s_lensflare[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_lensflare") = "lensflare";
+char s_lensflare[0xC] = "lensflare";
 
 struct FlareObject
 {

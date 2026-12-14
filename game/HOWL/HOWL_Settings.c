@@ -1,6 +1,6 @@
 #include <common.h>
 
-u8 advHubSongSetBytes[0x14] CTR_PSX_MATCH_SECTION(".data.advHubSongSetBytes") = {
+u8 advHubSongSetBytes[0x14] = {
     0x1f, 0x17, 0x08, 0x1f, 0x10, 0x1f, 0x01, 0x08, 0x01, 0x10, 0x01, 0x1f, 0x04, 0x04, 0x02, 0x1f, 0x10, 0x08, 0x10, 0x02,
 };
 
@@ -12,10 +12,10 @@ struct SongSet advHubSongSet CTR_PSX_MATCH_SECTION(".data.advHubSongSet") = {
 char reverbModeBossID[8] CTR_PSX_MATCH_SECTION(".data.reverbModeBossID") = {3, 1, 1, 0, 3, 3, 0, 0};
 u8 songBankBossID[8] CTR_PSX_MATCH_SECTION(".data.songBankBossID") = {0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1E, 0, 0};
 u8 garageSoundIDs[8] CTR_PSX_MATCH_SECTION(".data.garageSoundIDs") = {0xDC, 0xDF, 0, 0xE7, 0, 0xEE, 0xF0, 0};
-s32 OptionSlider_BoolPlay CTR_PSX_MATCH_SECTION(".sbss.OptionSlider_BoolPlay") = 0;
-s32 OptionSlider_Index CTR_PSX_MATCH_SECTION(".sbss.OptionSlider_Index") = 0;
-u32 OptionSlider_soundID CTR_PSX_MATCH_SECTION(".sbss.OptionSlider_soundID") = 0;
-u8 boolStereoEnabled CTR_PSX_MATCH_SECTION(".sbss.boolStereoEnabled") = 0;
+s32 OptionSlider_BoolPlay;
+s32 OptionSlider_Index;
+u32 OptionSlider_soundID;
+u8 boolStereoEnabled;
 
 // NOTE(aalhendi): HOWL_Settings shared the retail HOWL_Load TU, so these five
 // volume and metadata globals use $gp here.

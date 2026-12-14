@@ -1,10 +1,10 @@
 #include <common.h>
 
-s32 lapMinuteUnits[14] CTR_PSX_MATCH_SECTION(".bss.lapMinuteUnits") = {0};
-s32 lapCentisecondTens[14] CTR_PSX_MATCH_SECTION(".bss.lapCentisecondTens") = {0};
-s32 lapCentisecondUnits[14] CTR_PSX_MATCH_SECTION(".bss.lapCentisecondUnits") = {0};
-s32 lapSecondTens[14] CTR_PSX_MATCH_SECTION(".bss.lapSecondTens") = {0};
-s32 lapSecondUnits[14] CTR_PSX_MATCH_SECTION(".bss.lapSecondUnits") = {0};
+s32 lapMinuteUnits[14];
+s32 lapCentisecondTens[14];
+s32 lapCentisecondUnits[14];
+s32 lapSecondTens[14];
+s32 lapSecondUnits[14];
 
 enum
 {

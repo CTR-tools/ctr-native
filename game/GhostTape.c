@@ -2,11 +2,11 @@
 
 char s_ghost1[8] CTR_PSX_MATCH_SECTION(".data.s_ghost1") = "ghost1";
 char s_ghost0[8] CTR_PSX_MATCH_SECTION(".data.s_ghost0") = "ghost0";
-b16 boolGhostTooBigToSave CTR_PSX_MATCH_SECTION(".sbss.boolGhostTooBigToSave") = 0;
-s16 ghostOverflowTextTimer CTR_PSX_MATCH_SECTION(".sbss.ghostOverflowTextTimer") = 0;
-struct GhostHeader *ptrGhostTapePlaying CTR_PSX_MATCH_SECTION(".sbss.ptrGhostTapePlaying") = 0;
-b16 boolCanSaveGhost CTR_PSX_MATCH_SECTION(".sbss.boolCanSaveGhost") = 0;
-struct GhostRecording GhostRecording CTR_PSX_MATCH_SECTION(".bss.GhostRecording") = {0};
+b16 boolGhostTooBigToSave CTR_PSX_MATCH_SECTION(".sbss.boolGhostTooBigToSave");
+s16 ghostOverflowTextTimer CTR_PSX_MATCH_SECTION(".sbss.ghostOverflowTextTimer");
+struct GhostHeader *ptrGhostTapePlaying CTR_PSX_MATCH_SECTION(".sbss.ptrGhostTapePlaying");
+b16 boolCanSaveGhost CTR_PSX_MATCH_SECTION(".sbss.boolCanSaveGhost");
+struct GhostRecording GhostRecording;
 
 void GhostTape_Start(void)
 {

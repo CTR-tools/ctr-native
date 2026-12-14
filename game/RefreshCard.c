@@ -1,21 +1,21 @@
 #include <common.h>
 
-char s_BASCUS_94426_SLOTS[0x14] CTR_PSX_MATCH_SECTION(".data.s_BASCUS_94426_SLOTS") = "BASCUS-94426-SLOTS";
-u8 memcardIcon_HeaderSLOTS[0x38] CTR_PSX_MATCH_SECTION(".data.memcardIcon_HeaderSLOTS") = {
+char s_BASCUS_94426_SLOTS[0x14] = "BASCUS-94426-SLOTS";
+u8 memcardIcon_HeaderSLOTS[0x38] = {
     0x82, 0x62, 0x82, 0x73, 0x82, 0x71, 0x81, 0x46, 0x82, 0x72, 0x82, 0x81, 0x82, 0x96, 0x82, 0x85, 0x82, 0x84, 0x81,
     0x40, 0x82, 0x66, 0x82, 0x81, 0x82, 0x8d, 0x82, 0x85, 0x82, 0x93, 0x81, 0x40, 0x82, 0x81, 0x82, 0x8e, 0x82, 0x84,
     0x81, 0x40, 0x82, 0x72, 0x82, 0x83, 0x82, 0x8f, 0x82, 0x92, 0x82, 0x85, 0x82, 0x93, 0x00, 0x00, 0x00, 0x00, // null terminator
 };
-struct RefreshCardGhostPatterns s_refreshCardGhostPatterns CTR_PSX_MATCH_SECTION(".data.s_refreshCardGhostPatterns") = {
+struct RefreshCardGhostPatterns s_refreshCardGhostPatterns = {
     "BASCUS-94426G??????",
     "BASCUS-94426G*",
 };
-struct MenuRow rowsSaveGame[3] CTR_PSX_MATCH_SECTION(".data.rowsSaveGame") = {
+struct MenuRow rowsSaveGame[3] = {
     {0xD2, 0, 1, 0, 0}, // YES
     {0xD3, 0, 1, 1, 1}, // NO
     {-1, 0, 0, 0, 0}    // NULL
 };
-struct RectMenu menuSaveGame CTR_PSX_MATCH_SECTION(".data.menuSaveGame") = {
+struct RectMenu menuSaveGame = {
     .stringIndexTitle = LNG_SAVE_GAME,
     .posX_curr = 0x100,
     .posY_curr = 0x96,
@@ -26,13 +26,13 @@ struct RectMenu menuSaveGame CTR_PSX_MATCH_SECTION(".data.menuSaveGame") = {
     .drawStyle = 4,
 };
 
-char memcardBytes[0x1680] CTR_PSX_MATCH_SECTION(".bss.memcardBytes") = {0};
-char memcardIcon_HeaderGHOST[0x40] CTR_PSX_MATCH_SECTION(".bss.memcardIcon_HeaderGHOST") = {0};
-struct MemcardState g_memcardState CTR_PSX_MATCH_SECTION(".bss.g_memcardState") = {0};
+char memcardBytes[0x1680];
+char memcardIcon_HeaderGHOST[0x40];
+struct MemcardState g_memcardState;
 void *ptrToMemcardBuffer1 CTR_PSX_MATCH_SECTION(".sdata.ptrToMemcardBuffer1") = &memcardBytes[0];
 void *ptrToMemcardBuffer2 CTR_PSX_MATCH_SECTION(".sdata.ptrToMemcardBuffer2") = &memcardBytes[0];
-s16 mcStart CTR_PSX_MATCH_SECTION(".sdata.mcStart") = 2;
-s16 mcScreenText CTR_PSX_MATCH_SECTION(".sdata.mcScreenText") = 5;
+s16 mcStart = 2;
+s16 mcScreenText = 5;
 s16 LoadSave_SpinRateY[4] CTR_PSX_MATCH_SECTION(".data.LoadSave_SpinRateY") = {64, -47, 51, 0};
 char stringFormat1[8] CTR_PSX_MATCH_SECTION(".data.stringFormat1") = "%02ld";
 char stringFormat2[4] CTR_PSX_MATCH_SECTION(".data.stringFormat2") = "%ld";
@@ -46,15 +46,15 @@ char unk_BeforeTokenMenu[8] CTR_PSX_MATCH_SECTION(".data.unk_BeforeTokenMenu") =
 };
 char str_underscore[4] CTR_PSX_MATCH_SECTION(".data.str_underscore") = "_";
 
-b16 boolReplayHumanGhost CTR_PSX_MATCH_SECTION(".sbss.boolReplayHumanGhost") = 0;
-b16 unk_memcardRelated_8008d928 CTR_PSX_MATCH_SECTION(".sbss.unk_memcardRelated_8008d928") = 0;
-b16 boolMemcardDataOutdated CTR_PSX_MATCH_SECTION(".sbss.boolMemcardDataOutdated") = 0;
-b16 unk8008d95c CTR_PSX_MATCH_SECTION(".sbss.unk8008d95c") = 0;
-b16 unk8008d964 CTR_PSX_MATCH_SECTION(".sbss.unk8008d964") = 0;
-b16 boolAdvProfilesChecked CTR_PSX_MATCH_SECTION(".sbss.boolAdvProfilesChecked") = 0;
-s16 memcardAction CTR_PSX_MATCH_SECTION(".sbss.memcardAction") = 0;
-b16 boolError CTR_PSX_MATCH_SECTION(".sbss.boolError") = 0;
-char ghostFileNameFinal[0x20] CTR_PSX_MATCH_SECTION(".bss.ghostFileNameFinal") = {0};
+b16 boolReplayHumanGhost CTR_PSX_MATCH_SECTION(".sbss.boolReplayHumanGhost");
+b16 unk_memcardRelated_8008d928;
+b16 boolMemcardDataOutdated;
+b16 unk8008d95c;
+b16 unk8008d964;
+b16 boolAdvProfilesChecked;
+s16 memcardAction;
+b16 boolError;
+char ghostFileNameFinal[0x20];
 
 s16 RefreshCard_CountGhostProfilesForLEV(s16 trackID)
 {

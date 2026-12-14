@@ -1,6 +1,6 @@
 #include <common.h>
 
-u16 ghostScrambleData[0x2ae] CTR_PSX_MATCH_SECTION(".data.ghostScrambleData") = {
+u16 ghostScrambleData[0x2ae] = {
     0x0009,
     0x0009,
     0x000a,

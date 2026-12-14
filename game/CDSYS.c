@@ -9,53 +9,53 @@ char s_ENG[4] CTR_PSX_MATCH_SECTION(".data.s_ENG") = "ENG";
 char s_JPN[4] CTR_PSX_MATCH_SECTION(".data.s_JPN") = "JPN";
 char s_XINF[8] CTR_PSX_MATCH_SECTION(".data.s_XINF") = "XINF";
 
-char s_XA_ENG_XNF[0x10] CTR_PSX_MATCH_SECTION(".data.s_XA_ENG_XNF") = "\\XA\\ENG.XNF;1";
-char s_XA_MUSIC[0x14] CTR_PSX_MATCH_SECTION(".data.s_XA_MUSIC") = "\\XA\\MUSIC\\S00.XA;1";
-char s_XA_ENG_EXTRA[0x18] CTR_PSX_MATCH_SECTION(".data.s_XA_ENG_EXTRA") = "\\XA\\ENG\\EXTRA\\S00.XA;1";
-char s_XA_ENG_GAME[0x18] CTR_PSX_MATCH_SECTION(".data.s_XA_ENG_GAME") = "\\XA\\ENG\\GAME\\S00.XA;1";
-char *xaLanguagePtrs[8] CTR_PSX_MATCH_SECTION(".data.xaLanguagePtrs") = {s_JPN, s_ENG, s_FRN, s_GRM, s_ITL, s_SPN, s_DCH};
-struct AudioMeta audioMeta[3] CTR_PSX_MATCH_SECTION(".data.audioMeta") = {
+char s_XA_ENG_XNF[0x10] = "\\XA\\ENG.XNF;1";
+char s_XA_MUSIC[0x14] = "\\XA\\MUSIC\\S00.XA;1";
+char s_XA_ENG_EXTRA[0x18] = "\\XA\\ENG\\EXTRA\\S00.XA;1";
+char s_XA_ENG_GAME[0x18] = "\\XA\\ENG\\GAME\\S00.XA;1";
+char *xaLanguagePtrs[8] = {s_JPN, s_ENG, s_FRN, s_GRM, s_ITL, s_SPN, s_DCH};
+struct AudioMeta audioMeta[3] = {
     [0] = {.stringIndex_char1 = 0xB, .stringIndex_char2 = 0xC, .name = s_XA_MUSIC},
     [1] = {.stringIndex_char1 = 0xF, .stringIndex_char2 = 0x10, .name = s_XA_ENG_EXTRA},
     [2] = {.stringIndex_char1 = 0xE, .stringIndex_char2 = 0xF, .name = s_XA_ENG_GAME},
 };
 
-s32 discMode CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 boolUseDisc CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 bool_XnfLoaded CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 XA_boolFinished CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 XA_MaxSampleIndex CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 XA_MaxSampleNumSaved CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 irqAddr CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 XA_VolumeDeduct CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 *ptrArray_numSongs CTR_PSX_MATCH_SECTION(".sdata") = NULL;
-s32 *ptrArray_firstSongIndex CTR_PSX_MATCH_SECTION(".sdata") = NULL;
-s32 XA_CurrPos CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 countPass_CdTransferCallback CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 xa_numTypes CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 XA_Playing_Index CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 XA_Playing_Category CTR_PSX_MATCH_SECTION(".sdata") = 0;
-struct XaSize *ptrArray_XaSize CTR_PSX_MATCH_SECTION(".sdata") = NULL;
-s32 XA_PauseFrame CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 XA_StartPos CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 XA_MaxSampleValInArr CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 XA_CurrOffset CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 *ptrArray_NumXAs CTR_PSX_MATCH_SECTION(".sdata") = NULL;
-s32 unused_8008d700 CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 countPass_CdReadyCallback CTR_PSX_MATCH_SECTION(".sdata") = 0;
-XAState XA_State CTR_PSX_MATCH_SECTION(".sdata") = XA_IDLE;
-s32 XA_VolumeBitshift CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 XA_EndPos CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 XA_MaxSampleVal CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 *ptrArray_XaCdPos CTR_PSX_MATCH_SECTION(".sdata") = NULL;
-s32 *ptrArray_firstXaIndex CTR_PSX_MATCH_SECTION(".sdata") = NULL;
-s32 countFail_CdSyncCallback CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 countFail_CdReadyCallback CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 discMode;
+s32 boolUseDisc;
+s32 bool_XnfLoaded;
+s32 XA_boolFinished;
+s32 XA_MaxSampleIndex;
+s32 XA_MaxSampleNumSaved;
+s32 irqAddr;
+s32 XA_VolumeDeduct;
+s32 *ptrArray_numSongs;
+s32 *ptrArray_firstSongIndex;
+s32 XA_CurrPos;
+s32 countPass_CdTransferCallback;
+s32 xa_numTypes;
+s32 XA_Playing_Index;
+s32 XA_Playing_Category CTR_PSX_MATCH_SECTION(".sbss.XA_Playing_Category");
+struct XaSize *ptrArray_XaSize;
+s32 XA_PauseFrame CTR_PSX_MATCH_SECTION(".sbss.XA_PauseFrame");
+s32 XA_StartPos;
+s32 XA_MaxSampleValInArr CTR_PSX_MATCH_SECTION(".sbss.XA_MaxSampleValInArr");
+s32 XA_CurrOffset CTR_PSX_MATCH_SECTION(".sbss.XA_CurrOffset");
+s32 *ptrArray_NumXAs;
+s32 unused_8008d700;
+s32 countPass_CdReadyCallback;
+XAState XA_State CTR_PSX_MATCH_SECTION(".sdata.XA_State") = XA_IDLE;
+s32 XA_VolumeBitshift;
+s32 XA_EndPos;
+s32 XA_MaxSampleVal;
+s32 *ptrArray_XaCdPos;
+s32 *ptrArray_firstXaIndex;
+s32 countFail_CdSyncCallback;
+s32 countFail_CdReadyCallback;
 
-s16 SpuDecodedBuf[0x400] CTR_PSX_MATCH_SECTION(".bss.SpuDecodedBuf") = {0};
-s16 unused400[200] CTR_PSX_MATCH_SECTION(".bss.unused400") = {0};
-CdlLOC cdlFile_CdReady[4] CTR_PSX_MATCH_SECTION(".bss.cdlFile_CdReady") = {0};
-s32 XA_MaxSampleValArr[3] CTR_PSX_MATCH_SECTION(".bss.XA_MaxSampleValArr") = {0};
+s16 SpuDecodedBuf[0x400];
+s16 unused400[200];
+CdlLOC cdlFile_CdReady[4];
+s32 XA_MaxSampleValArr[3];
 
 // NOTE(aalhendi): CD/SPU callbacks communicate through full-width volatile slots.
 #define CDSYS_VOL_S32(sym)        (*(volatile s32 *)&(sym))

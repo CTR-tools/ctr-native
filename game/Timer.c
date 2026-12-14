@@ -1,6 +1,6 @@
 #include <common.h>
 
-s32 rcntTotalUnits CTR_PSX_MATCH_SECTION(".sbss.rcntTotalUnits") = 0;
+s32 rcntTotalUnits CTR_PSX_MATCH_SECTION(".sbss.rcntTotalUnits");
 
 #define TIMER_RCNT RCntCNT1
 

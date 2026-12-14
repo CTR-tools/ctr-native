@@ -1,7 +1,7 @@
 #include <common.h>
 
 // NOTE(aalhendi): Retail pre-shapes this buffer and UI_DrawRaceClock patches digits in place.
-char s_timeString_empty[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_timeString_empty") = "  :  :  ";
+char s_timeString_empty[0xC] = "  :  :  ";
 
 enum
 {

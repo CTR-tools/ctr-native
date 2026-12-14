@@ -3,25 +3,25 @@
 // NOTE(aalhendi): Sibling HOWL units address boolAudioEnabled via $gp in retail.
 extern u8 boolAudioEnabled CTR_PSX_MATCH_SECTION(".sdata");
 
-u8 songLoadStage CTR_PSX_MATCH_SECTION(".sbss.songLoadStage") = 0;
-s32 songSectorOffset CTR_PSX_MATCH_SECTION(".sbss.songSectorOffset") = 0;
-u8 vol_FX CTR_PSX_MATCH_SECTION(".sbss.vol_FX") = 0;
-struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss.ptrCseqHeader") = NULL;
-s16 *ptrCseqSongStartOffset CTR_PSX_MATCH_SECTION(".sbss.ptrCseqSongStartOffset") = NULL;
-u8 vol_Music CTR_PSX_MATCH_SECTION(".sbss.vol_Music") = 0;
-u8 vol_Voice CTR_PSX_MATCH_SECTION(".sbss.vol_Voice") = 0;
-struct HowlHeader *ptrHowlHeader CTR_PSX_MATCH_SECTION(".sbss.ptrHowlHeader") = NULL;
-struct SampleDrums *ptrCseqShortSamples CTR_PSX_MATCH_SECTION(".sbss.ptrCseqShortSamples") = NULL;
-char *ptrCseqSongData CTR_PSX_MATCH_SECTION(".sbss.ptrCseqSongData") = NULL;
-struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".sbss.howl_metaEngineFX") = NULL;
-s32 howl_endOfHowl CTR_PSX_MATCH_SECTION(".sbss.howl_endOfHowl") = 0;
-struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".sbss.howl_metaOtherFX") = NULL;
-struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".sbss.howl_spuAddrs") = NULL;
-u16 *howl_songOffsets CTR_PSX_MATCH_SECTION(".sbss.howl_songOffsets") = NULL;
-u16 *howl_bankOffsets CTR_PSX_MATCH_SECTION(".sbss.howl_bankOffsets") = NULL;
-struct SampleInstrument *ptrCseqLongSamples CTR_PSX_MATCH_SECTION(".sbss.ptrCseqLongSamples") = NULL;
-char howlSongBuffer[11 * 0x800] CTR_PSX_MATCH_SECTION(".bss.howlSongBuffer") = {0};
-CdlFILE KartHWL_CdFile CTR_PSX_MATCH_SECTION(".bss.KartHWL_CdFile") = {0};
+u8 songLoadStage;
+s32 songSectorOffset;
+u8 vol_FX CTR_PSX_MATCH_SECTION(".sbss.vol_FX");
+struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss.ptrCseqHeader");
+s16 *ptrCseqSongStartOffset;
+u8 vol_Music CTR_PSX_MATCH_SECTION(".sbss.vol_Music");
+u8 vol_Voice CTR_PSX_MATCH_SECTION(".sbss.vol_Voice");
+struct HowlHeader *ptrHowlHeader CTR_PSX_MATCH_SECTION(".sbss.ptrHowlHeader");
+struct SampleDrums *ptrCseqShortSamples;
+char *ptrCseqSongData;
+struct EngineFX *howl_metaEngineFX CTR_PSX_MATCH_SECTION(".sbss.howl_metaEngineFX");
+s32 howl_endOfHowl;
+struct OtherFX *howl_metaOtherFX CTR_PSX_MATCH_SECTION(".sbss.howl_metaOtherFX");
+struct SpuAddrEntry *howl_spuAddrs CTR_PSX_MATCH_SECTION(".sbss.howl_spuAddrs");
+u16 *howl_songOffsets;
+u16 *howl_bankOffsets CTR_PSX_MATCH_SECTION(".sbss.howl_bankOffsets");
+struct SampleInstrument *ptrCseqLongSamples;
+char howlSongBuffer[11 * 0x800];
+CdlFILE KartHWL_CdFile;
 
 u32 howl_InstrumentPitch(int basePitch, int pitchIndex, u32 distort)
 {

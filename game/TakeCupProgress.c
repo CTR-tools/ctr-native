@@ -1,7 +1,7 @@
 #include <common.h>
 
-b16 boolSaveCupProgress CTR_PSX_MATCH_SECTION(".sbss.boolSaveCupProgress") = 0;
-s16 stringIndexSaveCupProgress CTR_PSX_MATCH_SECTION(".sbss.stringIndexSaveCupProgress") = 0;
+b16 boolSaveCupProgress CTR_PSX_MATCH_SECTION(".sbss.boolSaveCupProgress");
+s16 stringIndexSaveCupProgress;
 s16 CupCompletion_curr[4] CTR_PSX_MATCH_SECTION(".data.CupCompletion_curr") = {0xc, 0x10, 0x14, 0};
 s16 CupCompletion_prev[4] CTR_PSX_MATCH_SECTION(".data.CupCompletion_prev") = {0x18, 0x1c, 0x20, 0};
 s16 UnlockBattleMap[4] CTR_PSX_MATCH_SECTION(".data.UnlockBattleMap") = {2, 3, 4, 0};

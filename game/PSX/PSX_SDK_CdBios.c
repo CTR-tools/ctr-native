@@ -3,8 +3,8 @@
 // NOTE(aalhendi): Place the shared timeout strings in a dedicated rodata
 // section so the linker orders them ahead of PSX_SDK_CdBiosIntr.c's strings
 // and 8-byte-aligned switch jump table matching retail libcd bios.c.
-const char psxCdTimeoutPrefix[16] CTR_PSX_MATCH_SECTION(".rodata.cd_timeout") = "CD timeout: ";
-const char psxCdTimeoutFmt[28] CTR_PSX_MATCH_SECTION(".rodata.cd_timeout") = "%s:(%s) Sync=%s, Ready=%s\n";
+const char psxCdTimeoutPrefix[16] = "CD timeout: ";
+const char psxCdTimeoutFmt[28] = "%s:(%s) Sync=%s, Ready=%s\n";
 
 static inline void psxCdCopyResultA3(const u8 *src, u8 *dst)
 {

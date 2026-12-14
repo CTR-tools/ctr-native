@@ -1,19 +1,19 @@
 #include <common.h>
 
-struct LoadQueueSlot g_loadCurrSlot CTR_PSX_MATCH_SECTION(".data.g_loadCurrSlot") = {.ptrBigfileCdPos_UNUSED = 0,
-                                                                                     .type_UNUSED = 0,
-                                                                                     .size_UNUSED = 0,
+struct LoadQueueSlot g_loadCurrSlot = {.ptrBigfileCdPos_UNUSED = 0,
+                                       .type_UNUSED = 0,
+                                       .size_UNUSED = 0,
 
-                                                                                     .flags = 0,
-                                                                                     .subfileIndex = -1,
-                                                                                     .ptrDestination = 0,
-                                                                                     .callbackFuncPtr = 0};
+                                       .flags = 0,
+                                       .subfileIndex = -1,
+                                       .ptrDestination = 0,
+                                       .callbackFuncPtr = 0};
 
 struct BigHeader *ptrBigfileCdPos_2 CTR_PSX_MATCH_SECTION(".sdata.ptrBigfileCdPos_2") = NULL;
 char queueReady CTR_PSX_MATCH_SECTION(".sdata.queueReady") = 1;
-char queueRetry CTR_PSX_MATCH_SECTION(".sdata.queueRetry") = 0;
+char queueRetry;
 s16 g_loadQueueLength CTR_PSX_MATCH_SECTION(".sdata.g_loadQueueLength") = 0;
-struct LoadQueueSlot queueSlots[LOAD_QUEUE_SLOT_COUNT] CTR_PSX_MATCH_SECTION(".bss.queueSlots") = {{0}};
+struct LoadQueueSlot queueSlots[LOAD_QUEUE_SLOT_COUNT] = {{0}};
 
 #ifndef RETAIL_CURR_SLOT_PAGE
 #define RETAIL_CURR_SLOT_PAGE 0u

@@ -1,7 +1,7 @@
 #include <common.h>
 
-s32 crc16_checkpoint_byteIndex CTR_PSX_MATCH_SECTION(".sbss.crc16_checkpoint_byteIndex") = 0;
-s32 crc16_checkpoint_status CTR_PSX_MATCH_SECTION(".sbss.crc16_checkpoint_status") = 0;
+s32 crc16_checkpoint_byteIndex;
+s32 crc16_checkpoint_status;
 
 u32 MEMCARD_CRC16(u32 crc, int nextByte)
 {

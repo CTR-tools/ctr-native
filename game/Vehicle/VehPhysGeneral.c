@@ -1,6 +1,6 @@
 #include "VehCommon.h"
 
-char RNG_itemSetRace1[0x14] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetRace1") = {
+char RNG_itemSetRace1[0x14] = {
     // 8/20 potion
     // 8/20 tnt
     // 2/20 bomb
@@ -8,7 +8,7 @@ char RNG_itemSetRace1[0x14] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetRace1") = {
     // 1/20 shield
     4, 4, 4, 4, 4, 4, 4, 4, 3, 3, 3, 3, 3, 3, 3, 3, 1, 1, 0, 6,
 };
-char RNG_itemSetRace2[0x34] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetRace2") = {
+char RNG_itemSetRace2[0x34] = {
     // 10/52 potion
     // 8/52 tnt
     // 5/52 bomb
@@ -24,7 +24,7 @@ char RNG_itemSetRace2[0x34] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetRace2") = {
     4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 3, 3,  3,  3, 3, 3, 3, 3, 1, 1, 1, 1, 1, 10, 10, 10,
     0, 0, 0, 0, 0, 6, 6, 6, 2, 2, 2, 11, 11, 9, 9, 9, 9, 9, 7, 7, 7, 7, 7, 7,  7,  8,
 };
-char RNG_itemSetRace3[0x14] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetRace3") = {
+char RNG_itemSetRace3[0x14] = {
     // 1/20 potion
     // 1/20 tnt
     // 1/20 bomb x1
@@ -39,7 +39,7 @@ char RNG_itemSetRace3[0x14] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetRace3") = {
 
     4, 3, 1, 10, 10, 0, 0, 6, 2, 2, 11, 9, 9, 9, 7, 7, 7, 7, 7, 8,
 };
-char RNG_itemSetRace4[0x14] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetRace4") = {
+char RNG_itemSetRace4[0x14] = {
     // 2/20 turbo (one zero at the start, and one at the end)
     // 1/20 shield
     // 1/20 missile x1
@@ -50,10 +50,10 @@ char RNG_itemSetRace4[0x14] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetRace4") = {
 
     0, 6, 2, 11, 9, 9, 9, 9, 9, 7, 7, 7, 7, 7, 7, 7, 7, 8, 8, 0,
 };
-char RNG_itemSetBossrace[0x14] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetBossrace") = {
+char RNG_itemSetBossrace[0x14] = {
     4, 3, 1, 10, 10, 0, 0, 6, 2, 11, 9, 9, 9, 7, 7, 7, 7, 7, 8, 8,
 };
-char RNG_itemSetBattleDefault[0x14] CTR_PSX_MATCH_SECTION(".data.RNG_itemSetBattleDefault") = {
+char RNG_itemSetBattleDefault[0x14] = {
     4, 3, 1, 1, 1, 10, 10, 6, 6, 2, 2, 2, 2, 2, 7, 7, 7, 13, 13, 12,
 };
 

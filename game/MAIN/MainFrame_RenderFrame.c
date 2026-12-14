@@ -1,16 +1,16 @@
 #include <common.h>
 
-s16 lngIndex_unused_multiplayerDirections[6] CTR_PSX_MATCH_SECTION(".data.lngIndex_unused_multiplayerDirections") = {0x25, 0x26, 0x27, 0x28, 0x29, 0x2A};
-s16 lngIndex_gamepadUnplugged[6] CTR_PSX_MATCH_SECTION(".data.lngIndex_gamepadUnplugged") = {0x1F, 0x20, 0x21, 0x22, 0x23, 0x24};
+s16 lngIndex_unused_multiplayerDirections[6] = {0x25, 0x26, 0x27, 0x28, 0x29, 0x2A};
+s16 lngIndex_gamepadUnplugged[6] = {0x1F, 0x20, 0x21, 0x22, 0x23, 0x24};
 
 #include <ctr_trig.h>
 
 s32 boolDebugDispEnv CTR_PSX_MATCH_SECTION(".data.boolDebugDispEnv") = 0;
-s32 boolPlayVideoSTR CTR_PSX_MATCH_SECTION(".sdata.boolPlayVideoSTR") = 0;
-s16 AkuHint_RequestedHint CTR_PSX_MATCH_SECTION(".sdata.AkuHint_RequestedHint") = -1;
-s16 AkuHint_boolInterruptWarppad CTR_PSX_MATCH_SECTION(".sdata.AkuHint_boolInterruptWarppad") = 0;
-s16 errorMessagePosIndex CTR_PSX_MATCH_SECTION(".sbss.errorMessagePosIndex") = 0;
-DISPENV blank_debug_DispEnv CTR_PSX_MATCH_SECTION(".bss.blank_debug_DispEnv") = {0};
+s32 boolPlayVideoSTR;
+s16 AkuHint_RequestedHint = -1;
+s16 AkuHint_boolInterruptWarppad;
+s16 errorMessagePosIndex CTR_PSX_MATCH_SECTION(".sbss.errorMessagePosIndex");
+DISPENV blank_debug_DispEnv;
 // NOTE(aalhendi): MainFrame_RenderFrame shared the retail MAIN TU, so these scalars use $gp.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");

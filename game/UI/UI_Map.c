@@ -1,7 +1,7 @@
 #include <common.h>
 
-SVec2 uiMapArrowPos[3] CTR_PSX_MATCH_SECTION(".data.uiMapArrowPos") = {{0, 0xFFF8}, {0xFFF8, 8}, {8, 8}};
-s32 uiMapArrowColors[2][3] CTR_PSX_MATCH_SECTION(".data.uiMapArrowColors") = {{0xFFFF, 0xFF, 0xFF}, {0xFFFF80, 0xFF, 0xFF}};
+SVec2 uiMapArrowPos[3] = {{0, 0xFFF8}, {0xFFF8, 8}, {8, 8}};
+s32 uiMapArrowColors[2][3] = {{0xFFFF, 0xFF, 0xFF}, {0xFFFF80, 0xFF, 0xFF}};
 
 enum UIMapConstants
 {

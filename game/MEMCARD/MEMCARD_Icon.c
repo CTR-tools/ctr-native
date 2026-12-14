@@ -1,6 +1,6 @@
 #include <common.h>
 
-int memcardIcon_CrashHead[0x40] CTR_PSX_MATCH_SECTION(".data.memcardIcon_CrashHead") = {
+int memcardIcon_CrashHead[0x40] = {
     // 0x00114353:
     // 'S', 'C', icon display flag 0x11, block-count seed 0.
     // MEMCARD_Save overwrites byte 3 with the computed block count before create/write.
@@ -10,7 +10,7 @@ int memcardIcon_CrashHead[0x40] CTR_PSX_MATCH_SECTION(".data.memcardIcon_CrashHe
     0x77777758, 0x98389827, 0x77777558, 0x4444432a, 0x7777a534, 0x4444432a, 0xbbbb5344, 0x5885432a, 0xbbbb3444, 0x8854332b, 0xbba54444, 0x4443352b, 0xbc544444,
     0x3333552d, 0xc5344443, 0x333552ed, 0x55444443, 0x335552cd, 0xc5333333, 0x55552cdd, 0xdd555555, 0xfd52cdff, 0xfdde5222, 0xffffffff, 0xffffffff,
 };
-int memcardIcon_Ghost[0x40] CTR_PSX_MATCH_SECTION(".data.memcardIcon_Ghost") = {
+int memcardIcon_Ghost[0x40] = {
     // 0x00114353:
     // 'S', 'C', icon display flag 0x11, block-count seed 0.
     // MEMCARD_Save overwrites byte 3 with the computed block count before create/write.
@@ -20,7 +20,7 @@ int memcardIcon_Ghost[0x40] CTR_PSX_MATCH_SECTION(".data.memcardIcon_Ghost") = {
     0x02131442, 0x44400000, 0x02211543, 0x65233330, 0x08836753, 0x47132000, 0x88994753, 0x1122aaaa, 0xa9bbb931, 0x333aaaaa, 0xab266b93, 0x99331dcc, 0xae2996b9,
     0xeee314df, 0xf82c5c6b, 0x222fffff, 0xf82c55c6, 0xefffffff, 0xf8888889, 0xeebfffff, 0xfee9999e, 0x889bdddd, 0xdddeee88, 0xdddddddd, 0xdddddddd,
 };
-int memcardIcon_PsyqHand[0x40] CTR_PSX_MATCH_SECTION(".data.memcardIcon_PsyqHand") = {
+int memcardIcon_PsyqHand[0x40] = {
     // 0x00114353:
     // 'S', 'C', icon display flag 0x11, block-count seed 0.
     // MEMCARD_Save overwrites byte 3 with the computed block count before create/write.

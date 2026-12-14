@@ -1,17 +1,16 @@
 #include <common.h>
 
-struct RectMenu menuSubmitName CTR_PSX_MATCH_SECTION(".data.menuSubmitName") = {
+struct RectMenu menuSubmitName = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
     .state = RECTMENU_STATE_CALLBACK,
     .funcPtr = SubmitName_MenuProc,
 };
-u16 unicodeAscii[40] CTR_PSX_MATCH_SECTION(".data.unicodeAscii") = {'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N',
-                                                                    'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '0', '1',
-                                                                    '2', '3', '4', '5', '6', '7', '8', '9', '.', '_', '<', 0};
-int soundIndexArray[6] CTR_PSX_MATCH_SECTION(".data.soundIndexArray") = {0, 0, 1, 2, 3, 5};
+u16 unicodeAscii[40] = {'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T',
+                        'U', 'V', 'W', 'X', 'Y', 'Z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '_', '<', 0};
+int soundIndexArray[6] = {0, 0, 1, 2, 3, 5};
 
-u16 typeTimer CTR_PSX_MATCH_SECTION(".sbss.typeTimer") = 0;
-s16 selectProfileSubmitNameMode CTR_PSX_MATCH_SECTION(".sbss.selectProfileSubmitNameMode") = 0;
+u16 typeTimer;
+s16 selectProfileSubmitNameMode;
 // NOTE(aalhendi): SubmitName accesses ptrDesiredMenu via $gp in retail.
 extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss");
 

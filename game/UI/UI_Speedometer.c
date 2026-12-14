@@ -1,6 +1,6 @@
 #include <common.h>
 
-Point speedometerBG_vertData[2][14] CTR_PSX_MATCH_SECTION(".data.speedometerBG_vertData") = {
+Point speedometerBG_vertData[2][14] = {
     {
         {.x = -65, .y = 16},
         {.x = -54, .y = 13},

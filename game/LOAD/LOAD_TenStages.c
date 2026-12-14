@@ -1,27 +1,27 @@
 #include <common.h>
 
-struct Model *g_podiumModels[8] CTR_PSX_MATCH_SECTION(".data.g_podiumModels") = {0};
+struct Model *g_podiumModels[8];
 
-char s_HUB_ALLOC[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_HUB_ALLOC") = "HUB ALLOC";
-char s_Patch_Table_Memory[0x14] CTR_PSX_MATCH_SECTION(".rdata.s_Patch_Table_Memory") = "Patch Table Memory";
-char s_circle[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_circle") = "circle";
-char s_clod[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_clod") = "clod";
-char s_dustpuff[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_dustpuff") = "dustpuff";
-char s_smokering[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_smokering") = "smokering";
-char s_sparkle[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_sparkle") = "sparkle";
-char s_lightredoff[0x1c] CTR_PSX_MATCH_SECTION(".rdata.s_lightredoff") = "lightredoff";
-char s_lightredon[0x1c] CTR_PSX_MATCH_SECTION(".rdata.s_lightredon") = "lightredon";
-char s_lightgreenoff[0x20] CTR_PSX_MATCH_SECTION(".rdata.s_lightgreenoff") = "lightgreenoff";
-char s_lightgreenon[0x20] CTR_PSX_MATCH_SECTION(".rdata.s_lightgreenon") = "lightgreenon";
-s32 ptrMPK CTR_PSX_MATCH_SECTION(".sdata.ptrMPK") = 0;
+char s_HUB_ALLOC[0xC] = "HUB ALLOC";
+char s_Patch_Table_Memory[0x14] = "Patch Table Memory";
+char s_circle[0x10] = "circle";
+char s_clod[0x10] = "clod";
+char s_dustpuff[0x10] = "dustpuff";
+char s_smokering[0x10] = "smokering";
+char s_sparkle[0x10] = "sparkle";
+char s_lightredoff[0x1c] = "lightredoff";
+char s_lightredon[0x1c] = "lightredon";
+char s_lightgreenoff[0x20] = "lightgreenoff";
+char s_lightgreenon[0x20] = "lightgreenon";
+s32 ptrMPK;
 void *PatchMem_Ptr CTR_PSX_MATCH_SECTION(".sdata.PatchMem_Ptr") = NULL;
-s32 PatchMem_Size CTR_PSX_MATCH_SECTION(".sdata.PatchMem_Size") = 0;
-s32 g_loadBookmarkID CTR_PSX_MATCH_SECTION(".sdata.g_loadBookmarkID") = 0;
+s32 PatchMem_Size;
+s32 g_loadBookmarkID;
 s32 load_inProgress CTR_PSX_MATCH_SECTION(".sdata.load_inProgress") = 0;
-s16 g_loadLevelLOD CTR_PSX_MATCH_SECTION(".sbss.g_loadLevelLOD") = 0;
-s16 g_loadLevelID CTR_PSX_MATCH_SECTION(".sbss.g_loadLevelID") = 0;
+s16 g_loadLevelLOD;
+s16 g_loadLevelID;
 void *ptrHubAlloc CTR_PSX_MATCH_SECTION(".sbss.ptrHubAlloc") = NULL;
-s32 boolFirstBoot CTR_PSX_MATCH_SECTION(".sdata.boolFirstBoot") = 1;
+s32 boolFirstBoot = 1;
 
 #ifdef CTR_NATIVE
 enum

@@ -1,6 +1,6 @@
 #include <common.h>
 
-struct QuadBlock *quadBlocksRendered[0x100] CTR_PSX_MATCH_SECTION(".bss.quadBlocksRendered") = {0};
+struct QuadBlock *quadBlocksRendered[0x100];
 
 void *ptrRenderedQuadblockDestination_forEachPlayer[4] CTR_PSX_MATCH_SECTION(".data.ptrRenderedQuadblockDestination_forEachPlayer") = {
     &quadBlocksRendered[0], &quadBlocksRendered[0x40], &quadBlocksRendered[0x80], &quadBlocksRendered[0xC0]};

@@ -1,7 +1,7 @@
 #include <common.h>
 
-int cupPositionPerPlayer[8] CTR_PSX_MATCH_SECTION(".data.cupPositionPerPlayer") = {0, 1, 2, 3, 4, 5, 6, 7};
-int cupPointsPerPosition[8] CTR_PSX_MATCH_SECTION(".data.cupPointsPerPosition") = {9, 6, 3, 1, 0, 0, 0, 0};
+int cupPositionPerPlayer[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+int cupPointsPerPosition[8] = {9, 6, 3, 1, 0, 0, 0, 0};
 
 enum
 {

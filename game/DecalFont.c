@@ -1,6 +1,6 @@
 #include <common.h>
 
-u32 g_colors[NUM_COLORS][4] CTR_PSX_MATCH_SECTION(".data.g_colors") = {
+u32 g_colors[NUM_COLORS][4] = {
     {0xC8FF, 0xC8FF, 0xFF, 0xFF},             // ORANGE
     {0xFFC8C8, 0xFFC8C8, 0xE1A0A0, 0xE1A0A0}, // PERIWINKLE
     {0xC880, 0xC880, 0x80, 0x80},             // ORANGE_DARKENED
@@ -43,7 +43,7 @@ u32 g_colors[NUM_COLORS][4] CTR_PSX_MATCH_SECTION(".data.g_colors") = {
     {0xEE6D, 0xEE6D, 0x8E09, 0x8E09},         // LIME_GREEN
     {0x40FF, 0x40FF, 0xC0, 0xC0},             // ORANGE_RED
 };
-u32 *g_ptrColor[NUM_COLORS] CTR_PSX_MATCH_SECTION(".data.g_ptrColor") = {
+u32 *g_ptrColor[NUM_COLORS] = {
     &g_colors[ORANGE][0],
     &g_colors[PERIWINKLE][0],
     &g_colors[ORANGE_DARKENED][0],
@@ -87,13 +87,13 @@ s16 font_IconGroupID[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_IconGroupID") =
     5, // SMALL
     4, // CREDITS
 };
-s16 font_charPixWidth[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_charPixWidth") = {
+s16 font_charPixWidth[FONT_NUM] = {
     0,  // DEBUG (removed)
     17, // BIG
     13, // SMALL
     14, // CREDITS
 };
-s16 font_charPixHeight[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_charPixHeight") = {
+s16 font_charPixHeight[FONT_NUM] = {
     0,  // DEBUG (removed)
     17, // BIG
     8,  // SMALL
@@ -105,7 +105,7 @@ s16 font_puncPixWidth[FONT_NUM] CTR_PSX_MATCH_SECTION(".data.font_puncPixWidth")
     7,  // SMALL
     11, // CREDITS
 };
-u8 font_characterIconID[0xE0] CTR_PSX_MATCH_SECTION(".data.font_characterIconID") = {
+u8 font_characterIconID[0xE0] = {
     0x25, // !
     0xFF, // "
     0xFF, // #
@@ -370,7 +370,7 @@ char font_indentIconID[FONT_NUM * 2] CTR_PSX_MATCH_SECTION(".data.font_indentIco
     0xF4,
     0xF3, // CREDITS
 };
-s16 font_indentPixDimensions[FONT_NUM * 2] CTR_PSX_MATCH_SECTION(".data.font_indentPixDimensions") = {
+s16 font_indentPixDimensions[FONT_NUM * 2] = {
     0,
     0, // DEBUG (removed)
     3,

@@ -1,6 +1,6 @@
 #include <common.h>
 
-s32 trafficLightsTimer_prevFrame CTR_PSX_MATCH_SECTION(".sdata") = 0;
+s32 trafficLightsTimer_prevFrame;
 
 enum
 {

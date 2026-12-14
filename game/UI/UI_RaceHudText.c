@@ -1,8 +1,8 @@
 #include <common.h>
 
-s16 stringIndexSuffix[8] CTR_PSX_MATCH_SECTION(".data.stringIndexSuffix") = {// st, nd, rd, th, th, th...
-                                                                             0x19, 0x1A, 0x1B, 0x1C, 0x1C, 0x1C, 0x1C, 0x1C};
-s16 battleScoreColor[4][4] CTR_PSX_MATCH_SECTION(".data.battleScoreColor") = {
+s16 stringIndexSuffix[8] = {// st, nd, rd, th, th, th...
+                            0x19, 0x1A, 0x1B, 0x1C, 0x1C, 0x1C, 0x1C, 0x1C};
+s16 battleScoreColor[4][4] = {
     {1, 0, 0, 0},
     {0x8001, 0x8001, 0, 0},
     {0x8001, 0x8001, 0x8001, 0x8001},

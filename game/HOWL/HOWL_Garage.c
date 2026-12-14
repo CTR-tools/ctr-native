@@ -1,6 +1,6 @@
 #include <common.h>
 
-struct GarageFX garageSoundPool[8] CTR_PSX_MATCH_SECTION(".bss.garageSoundPool") = {{0}};
+struct GarageFX garageSoundPool[8] = {{0}};
 
 void Garage_Init(void)
 {

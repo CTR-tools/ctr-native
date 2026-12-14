@@ -1,6 +1,6 @@
 #include <common.h>
 
-struct UiElement2D hudElements[7 * UI_HUD_SLOT_COUNT] CTR_PSX_MATCH_SECTION(".data.hudElements") = {
+struct UiElement2D hudElements[7 * UI_HUD_SLOT_COUNT] = {
     // 1P
     {232, 5, 0, 4096},
     {484, 8, 0, 0},
@@ -159,7 +159,7 @@ struct UiElement2D hudElements[7 * UI_HUD_SLOT_COUNT] CTR_PSX_MATCH_SECTION(".da
     {279, 120, 512, 3072},
     {279, 120, 512, 3072},
 };
-struct UiElement2D *g_hudStructPtr[4] CTR_PSX_MATCH_SECTION(".data.g_hudStructPtr") = {
+struct UiElement2D *g_hudStructPtr[4] = {
     &hudElements[0],
     &hudElements[UI_HUD_SLOT_COUNT],
     &hudElements[3 * UI_HUD_SLOT_COUNT],
@@ -167,8 +167,8 @@ struct UiElement2D *g_hudStructPtr[4] CTR_PSX_MATCH_SECTION(".data.g_hudStructPt
 };
 
 u32 HudAndDebugFlags CTR_PSX_MATCH_SECTION(".data.HudAndDebugFlags") = 0x100;
-u8 WrongWayDirection_bool CTR_PSX_MATCH_SECTION(".sbss.WrongWayDirection_bool") = 0;
-s32 framesDrivingSameDirection CTR_PSX_MATCH_SECTION(".sbss.framesDrivingSameDirection") = 0;
+u8 WrongWayDirection_bool CTR_PSX_MATCH_SECTION(".sbss.WrongWayDirection_bool");
+s32 framesDrivingSameDirection CTR_PSX_MATCH_SECTION(".sbss.framesDrivingSameDirection");
 
 // To do: add a header
 

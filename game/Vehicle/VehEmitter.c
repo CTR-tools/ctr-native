@@ -1,114 +1,114 @@
 #include "VehCommon.h"
 
-struct ParticleEmitter emSet_DirtLR[8] CTR_PSX_MATCH_SECTION(".data.emSet_DirtLR") = {
-    {.flags = 1,
-	 .initOffset = 12,
-	 .InitTypes = {.FuncInit =
-	                   {
-                           .particle_funcPtr = 0x00000000,
-                           .particle_colorFlags = 0x58a2,
-                           .particle_lifespan = 0x000a,
-                           .particle_Type = 0,
-                       }}},
+struct ParticleEmitter
+    emSet_DirtLR[8] =
+        {
+            {.flags = 1,
+			 .initOffset = 12,
+			 .InitTypes = {.FuncInit =
+			                   {
+                                   .particle_funcPtr = 0x00000000,
+                                   .particle_colorFlags = 0x58a2,
+                                   .particle_lifespan = 0x000a,
+                                   .particle_Type = 0,
+                               }}},
 
-    {.flags = 27,
-	 .initOffset = 0,
-	 .InitTypes = {.AxisInit = {.baseValue =
-	                                {
-                                        .startVal = -2560,
-                                        .velocity = -500,
+            {.flags = 27,
+			 .initOffset = 0,
+			 .InitTypes = {.AxisInit = {.baseValue =
+			                                {
+                                                .startVal = -2560,
+                                                .velocity = -500,
+                                                .accel = 0,
+                                            },
+			                            .rngSeed =
+			                                {
+                                                .startVal = 5120,
+                                                .velocity = 1000,
+                                                .accel = 0,
+                                            }}}},
+
+            {.flags = 27,
+			 .initOffset = 2,
+			 .InitTypes = {.AxisInit = {.baseValue =
+			                                {
+                                                .startVal = -2560,
+                                                .velocity = -500,
+                                                .accel = 0,
+                                            },
+			                            .rngSeed =
+			                                {
+                                                .startVal = 5120,
+                                                .velocity = 1000,
+                                                .accel = 0,
+                                            }}}},
+
+            {.flags = 23,
+			 .initOffset = 1,
+			 .InitTypes = {.AxisInit = {.baseValue =
+			                                {
+                                                .startVal = 2560,
+                                                .velocity = 1500,
+                                                .accel = -300,
+                                            },
+			                            .rngSeed =
+			                                {
+                                                .startVal = 0,
+                                                .velocity = 400,
+                                                .accel = 0,
+                                            }}}},
+
+            {.flags = 3,
+			 .initOffset = 7,
+			 .InitTypes = {.AxisInit = {.baseValue =
+			                                {
+                                                .startVal = 65280,
+                                                .velocity = -2048,
+                                                .accel = 0,
+                                            },
+			                            .rngSeed =
+			                                {
+                                                .startVal = 0,
+                                                .velocity = 0,
+                                                .accel = 0,
+                                            }}}},
+
+            {.flags = 3,
+			 .initOffset = 8,
+			 .InitTypes = {.AxisInit =
+			                   {.baseValue =
+			                        {
+                                        .startVal = 32768,
+                                        .velocity = -1024,
                                         .accel = 0,
                                     },
-	                            .rngSeed =
-	                                {
-                                        .startVal = 5120,
-                                        .velocity = 1000,
+			                    .rngSeed =
+			                        {
+                                        .startVal = 0,
+                                        .velocity = 0,
                                         .accel = 0,
                                     }}}},
 
-    {.flags = 27,
-	 .initOffset = 2,
-	 .InitTypes = {.AxisInit = {.baseValue =
-	                                {
-                                        .startVal = -2560,
-                                        .velocity = -500,
+            {.flags = 1,
+			 .initOffset = 9,
+			 .InitTypes = {.AxisInit =
+			                   {.baseValue =
+			                        {
+                                        .startVal = 1,
+                                        .velocity = 0,
                                         .accel = 0,
                                     },
-	                            .rngSeed =
-	                                {
-                                        .startVal = 5120,
-                                        .velocity = 1000,
+			                    .rngSeed =
+			                        {
+                                        .startVal = 0,
+                                        .velocity = 0,
                                         .accel = 0,
                                     }}}},
 
-    {.flags = 23,
-	 .initOffset = 1,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 2560,
-                                .velocity = 1500,
-                                .accel = -300,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 400,
-                                .accel = 0,
-                            }}}},
-
-    {.flags = 3,
-	 .initOffset = 7,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 65280,
-                                .velocity = -2048,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
-
-    {.flags = 3,
-	 .initOffset = 8,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 32768,
-                                .velocity = -1024,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
-
-    {.flags = 1,
-	 .initOffset = 9,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 1,
-                                .velocity = 0,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
-
-    // null terminator
-    //{},
+            // null terminator
+            //{},
 };
-struct ParticleEmitter emSet_GrassL[10] CTR_PSX_MATCH_SECTION(".data.emSet_GrassL") = {
+struct ParticleEmitter emSet_GrassL[10] = {
     {.flags = 1,
 	 .initOffset = 12,
 	 .InitTypes = {.FuncInit =
@@ -240,7 +240,7 @@ struct ParticleEmitter emSet_GrassL[10] CTR_PSX_MATCH_SECTION(".data.emSet_Grass
     // null terminator
     //{},
 };
-struct ParticleEmitter emSet_GrassR[10] CTR_PSX_MATCH_SECTION(".data.emSet_GrassR") = {
+struct ParticleEmitter emSet_GrassR[10] = {
     {.flags = 1,
 	 .initOffset = 12,
 	 .InitTypes = {.FuncInit =
@@ -372,83 +372,83 @@ struct ParticleEmitter emSet_GrassR[10] CTR_PSX_MATCH_SECTION(".data.emSet_Grass
     // null terminator
     //{},
 };
-struct ParticleEmitter emSet_SnowLR[6] CTR_PSX_MATCH_SECTION(".data.emSet_SnowLR") = {
-    {.flags = 1,
-	 .initOffset = 12,
-	 .InitTypes = {.FuncInit =
-	                   {
-                           .particle_funcPtr = 0x00000000,
-                           .particle_colorFlags = 0x58a2,
-                           .particle_lifespan = 0x000a,
-                           .particle_Type = 0,
-                       }}},
+struct ParticleEmitter
+    emSet_SnowLR[6] =
+        {
+            {.flags = 1,
+			 .initOffset = 12,
+			 .InitTypes = {.FuncInit =
+			                   {
+                                   .particle_funcPtr = 0x00000000,
+                                   .particle_colorFlags = 0x58a2,
+                                   .particle_lifespan = 0x000a,
+                                   .particle_Type = 0,
+                               }}},
 
-    {.flags = 27,
-	 .initOffset = 0,
-	 .InitTypes = {.AxisInit = {.baseValue =
-	                                {
-                                        .startVal = -2560,
-                                        .velocity = -500,
-                                        .accel = 0,
-                                    },
-	                            .rngSeed =
-	                                {
-                                        .startVal = 5120,
-                                        .velocity = 1000,
-                                        .accel = 0,
-                                    }}}},
+            {.flags = 27,
+			 .initOffset = 0,
+			 .InitTypes = {.AxisInit = {.baseValue =
+			                                {
+                                                .startVal = -2560,
+                                                .velocity = -500,
+                                                .accel = 0,
+                                            },
+			                            .rngSeed =
+			                                {
+                                                .startVal = 5120,
+                                                .velocity = 1000,
+                                                .accel = 0,
+                                            }}}},
 
-    {.flags = 27,
-	 .initOffset = 2,
-	 .InitTypes = {.AxisInit = {.baseValue =
-	                                {
-                                        .startVal = -2560,
-                                        .velocity = -500,
-                                        .accel = 0,
-                                    },
-	                            .rngSeed =
-	                                {
-                                        .startVal = 5120,
-                                        .velocity = 1000,
-                                        .accel = 0,
-                                    }}}},
+            {.flags = 27,
+			 .initOffset = 2,
+			 .InitTypes = {.AxisInit = {.baseValue =
+			                                {
+                                                .startVal = -2560,
+                                                .velocity = -500,
+                                                .accel = 0,
+                                            },
+			                            .rngSeed =
+			                                {
+                                                .startVal = 5120,
+                                                .velocity = 1000,
+                                                .accel = 0,
+                                            }}}},
 
-    {.flags = 23,
-	 .initOffset = 1,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 2560,
-                                .velocity = 2000,
-                                .accel = -300,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 400,
-                                .accel = 0,
-                            }}}},
+            {.flags = 23,
+			 .initOffset = 1,
+			 .InitTypes = {.AxisInit = {.baseValue =
+			                                {
+                                                .startVal = 2560,
+                                                .velocity = 2000,
+                                                .accel = -300,
+                                            },
+			                            .rngSeed =
+			                                {
+                                                .startVal = 0,
+                                                .velocity = 400,
+                                                .accel = 0,
+                                            }}}},
 
-    {.flags = 1,
-	 .initOffset = 7,
-	 .InitTypes = {.AxisInit =
-	                   {.baseValue =
-	                        {
-                                .startVal = 65280,
-                                .velocity = 0,
-                                .accel = 0,
-                            },
-	                    .rngSeed =
-	                        {
-                                .startVal = 0,
-                                .velocity = 0,
-                                .accel = 0,
-                            }}}},
+            {.flags = 1,
+			 .initOffset = 7,
+			 .InitTypes = {.AxisInit = {.baseValue =
+			                                {
+                                                .startVal = 65280,
+                                                .velocity = 0,
+                                                .accel = 0,
+                                            },
+			                            .rngSeed =
+			                                {
+                                                .startVal = 0,
+                                                .velocity = 0,
+                                                .accel = 0,
+                                            }}}},
 
-    // null terminator
-    //{},
+            // null terminator
+            //{},
 };
-struct ParticleEmitter emSet_Exhaust_Water[7] CTR_PSX_MATCH_SECTION(".data.emSet_Exhaust_Water") =                 {
+struct ParticleEmitter emSet_Exhaust_Water[7] =                 {
                     [0] = {.flags = 1,
                            .initOffset = 12,
                            .InitTypes = {.FuncInit = {
@@ -531,7 +531,7 @@ struct ParticleEmitter emSet_Exhaust_Water[7] CTR_PSX_MATCH_SECTION(".data.emSet
                     // null
                     //[6] = {},
                 };
-struct ParticleEmitter emSet_Exhaust_High[8] CTR_PSX_MATCH_SECTION(".data.emSet_Exhaust_High") =                 {
+struct ParticleEmitter emSet_Exhaust_High[8] =                 {
                     [0] = {.flags = 1,
                            .initOffset = 12,
                            .InitTypes = {.FuncInit = {
@@ -631,7 +631,7 @@ struct ParticleEmitter emSet_Exhaust_High[8] CTR_PSX_MATCH_SECTION(".data.emSet_
                     // null
                     //[7] = {},
                 };
-struct ParticleEmitter emSet_Exhaust_Med[8] CTR_PSX_MATCH_SECTION(".data.emSet_Exhaust_Med") =                 {
+struct ParticleEmitter emSet_Exhaust_Med[8] =                 {
                     [0] = {.flags = 1,
                            .initOffset = 12,
                            .InitTypes = {.FuncInit = {
@@ -728,7 +728,7 @@ struct ParticleEmitter emSet_Exhaust_Med[8] CTR_PSX_MATCH_SECTION(".data.emSet_E
                     // null
                     //[7] = {},
                 };
-struct ParticleEmitter emSet_Exhaust_Low[8] CTR_PSX_MATCH_SECTION(".data.emSet_Exhaust_Low") =                 {
+struct ParticleEmitter emSet_Exhaust_Low[8] =                 {
                     [0] = {.flags = 1,
                            .initOffset = 12,
                            .InitTypes = {.FuncInit = {
@@ -825,7 +825,7 @@ struct ParticleEmitter emSet_Exhaust_Low[8] CTR_PSX_MATCH_SECTION(".data.emSet_E
                     // null
                     //[7] = {},
                 };
-struct ParticleEmitter emSet_GroundSparks[9] CTR_PSX_MATCH_SECTION(".data.emSet_GroundSparks") =                 {
+struct ParticleEmitter emSet_GroundSparks[9] =                 {
                     [0] = {.flags = 1,
                            .initOffset = 12,
                            .InitTypes = {.FuncInit = {
@@ -936,7 +936,7 @@ struct ParticleEmitter emSet_GroundSparks[9] CTR_PSX_MATCH_SECTION(".data.emSet_
                     // null
                     //[8] = {},
                 };
-struct ParticleEmitter emSet_WallSparks[9] CTR_PSX_MATCH_SECTION(".data.emSet_WallSparks") =                 {
+struct ParticleEmitter emSet_WallSparks[9] =                 {
                     [0] = {.flags = 1,
                            .initOffset = 12,
                            .InitTypes = {.FuncInit = {
@@ -1047,7 +1047,7 @@ struct ParticleEmitter emSet_WallSparks[9] CTR_PSX_MATCH_SECTION(".data.emSet_Wa
                     // null
                     //[8] = {},
                 };
-struct ParticleEmitter emSet_MudSplash[0xA] CTR_PSX_MATCH_SECTION(".data.emSet_MudSplash") =                 {
+struct ParticleEmitter emSet_MudSplash[0xA] =                 {
                     [0] = {.flags = 1,
                            .initOffset = 12,
                            .InitTypes = {.FuncInit = {
@@ -1172,7 +1172,7 @@ struct ParticleEmitter emSet_MudSplash[0xA] CTR_PSX_MATCH_SECTION(".data.emSet_M
                     // null
                     //[9] = {},
                 };
-struct ParticleEmitter emSet_BurnSmoke[8] CTR_PSX_MATCH_SECTION(".data.emSet_BurnSmoke") =                 {
+struct ParticleEmitter emSet_BurnSmoke[8] =                 {
                     [0] = {.flags = 1,
                            .initOffset = 12,
                            .InitTypes = {.FuncInit = {
@@ -1269,7 +1269,7 @@ struct ParticleEmitter emSet_BurnSmoke[8] CTR_PSX_MATCH_SECTION(".data.emSet_Bur
                     // null
                     //[7] = {},
                 };
-struct ParticleEmitter emSet_Falling[6] CTR_PSX_MATCH_SECTION(".data.emSet_Falling") =                 {
+struct ParticleEmitter emSet_Falling[6] =                 {
                     [0] = {.flags = 1,
                            .initOffset = 12,
                            .InitTypes = {.FuncInit = {
@@ -1338,7 +1338,7 @@ struct ParticleEmitter emSet_Falling[6] CTR_PSX_MATCH_SECTION(".data.emSet_Falli
                     // null
                     //[5] = {},
                 };
-struct ParticleEmitter emSet_Warpball[0xB] CTR_PSX_MATCH_SECTION(".data.emSet_Warpball") =                 {
+struct ParticleEmitter emSet_Warpball[0xB] =                 {
                     [0] = {.flags = 1,
                            .initOffset = 12,
                            .InitTypes = {.FuncInit = {
@@ -1477,7 +1477,7 @@ struct ParticleEmitter emSet_Warpball[0xB] CTR_PSX_MATCH_SECTION(".data.emSet_Wa
                     // null
                     //[10] = {},
                 };
-struct ParticleEmitter emSet_Maskgrab[0x1C] CTR_PSX_MATCH_SECTION(".data.emSet_Maskgrab") =                 {
+struct ParticleEmitter emSet_Maskgrab[0x1C] =                 {
                     [0] = {.flags = 1,
                            .initOffset = 12,
                            .InitTypes = {.FuncInit = {
@@ -1822,7 +1822,7 @@ struct ParticleEmitter emSet_Maskgrab[0x1C] CTR_PSX_MATCH_SECTION(".data.emSet_M
                     // null
                     //[27] = {}
                 };
-struct ParticleEmitter emSet_Warppad[0x8] CTR_PSX_MATCH_SECTION(".data.emSet_Warppad") =                 {
+struct ParticleEmitter emSet_Warppad[0x8] =                 {
                     [0] = {.flags = 1,
                            .initOffset = 12,
                            .InitTypes = {.FuncInit = {

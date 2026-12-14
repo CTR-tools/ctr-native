@@ -32,10 +32,10 @@ CTR_STATIC_ASSERT(sizeof(s_Ln) == 4);
 CTR_STATIC_ASSERT(sizeof(s_printDividing) == 4);
 CTR_STATIC_ASSERT(sizeof(s_spacebar) == 4);
 
-s32 wumpaShineTheta CTR_PSX_MATCH_SECTION(".sbss.wumpaShineTheta") = 0;
-s32 wumpaShineResult CTR_PSX_MATCH_SECTION(".sbss.wumpaShineResult") = 0;
-u8 wumpaShineColor1[3][4] CTR_PSX_MATCH_SECTION(".sbss.wumpaShineColor1") = {{0}};
-u8 wumpaShineColor2[3][4] CTR_PSX_MATCH_SECTION(".sbss.wumpaShineColor2") = {{0}};
+s32 wumpaShineTheta;
+s32 wumpaShineResult;
+u8 wumpaShineColor1[3][4] = {{0}};
+u8 wumpaShineColor2[3][4] = {{0}};
 
 enum
 {

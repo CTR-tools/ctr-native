@@ -1,6 +1,6 @@
 #include <common.h>
 
-s32 randomNumber CTR_PSX_MATCH_SECTION(".sdata.randomNumber") = 100;
+s32 randomNumber = 100;
 
 s32 MixRNG_Scramble(void)
 {

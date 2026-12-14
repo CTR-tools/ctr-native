@@ -203,7 +203,7 @@ extern b16 boolCanSaveGhost CTR_PSX_MATCH_SECTION(".bss");
 extern b16 boolReplayHumanGhost CTR_PSX_MATCH_SECTION(".bss");
 extern struct GhostRecording GhostRecording;
 extern char s_ghost[8];
-extern char s_ghost1[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_ghost0[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_ghost1[];
+extern char s_ghost0[];
 
 #endif

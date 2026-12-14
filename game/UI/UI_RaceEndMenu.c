@@ -1,11 +1,11 @@
 #include <common.h>
 
-struct MenuRow rowsRetryExit[3] CTR_PSX_MATCH_SECTION(".data.rowsRetryExit") = {
+struct MenuRow rowsRetryExit[3] = {
     {0x4, 0, 1, 0, 0}, // Retry
     {0xD, 0, 1, 1, 1}, // Exit To Map
     {-1, 0, 0, 0, 0}   // NULL
 };
-struct RectMenu menuRetryExit CTR_PSX_MATCH_SECTION(".data.menuRetryExit") = {
+struct RectMenu menuRetryExit = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
     .posX_curr = 0x100,
     .posY_curr = 0xB4,
@@ -16,8 +16,8 @@ struct RectMenu menuRetryExit CTR_PSX_MATCH_SECTION(".data.menuRetryExit") = {
     .drawStyle = 4,
 };
 
-s32 framesSinceRaceEnded CTR_PSX_MATCH_SECTION(".sdata.framesSinceRaceEnded") = 0;
-s16 numIconsEOR CTR_PSX_MATCH_SECTION(".sdata.numIconsEOR") = 1;
+s32 framesSinceRaceEnded;
+s16 numIconsEOR = 1;
 
 enum UIRaceEndMenuOption
 {

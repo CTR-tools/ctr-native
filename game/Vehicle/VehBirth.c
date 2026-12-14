@@ -1,155 +1,155 @@
 #include "VehCommon.h"
 
-char s_oxide[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "oxide";
-char s_fake[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "fake";
-char s_pen[0x14] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "pen";
-char s_ntropy[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "ntropy";
-char s_joe[0x14] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "joe";
-char s_roo[0x14] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "roo";
-char s_papu[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "papu";
-char s_pinstripe[0x1c] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "pinstripe";
-char s_pura[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "pura";
-char s_polar[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "polar";
-char s_dingo[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "dingo";
-char s_ngin[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "ngin";
-char s_coco[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "coco";
-char s_tiny[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "tiny";
-char s_cortex[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "cortex";
-char s_crash[0x18] CTR_PSX_MATCH_SECTION(".rdata.character_names") = "crash";
+char s_oxide[0x18] = "oxide";
+char s_fake[0x18] = "fake";
+char s_pen[0x14] = "pen";
+char s_ntropy[0x18] = "ntropy";
+char s_joe[0x14] = "joe";
+char s_roo[0x14] = "roo";
+char s_papu[0x18] = "papu";
+char s_pinstripe[0x1c] = "pinstripe";
+char s_pura[0x18] = "pura";
+char s_polar[0x18] = "polar";
+char s_dingo[0x18] = "dingo";
+char s_ngin[0x18] = "ngin";
+char s_coco[0x18] = "coco";
+char s_tiny[0x18] = "tiny";
+char s_cortex[0x18] = "cortex";
+char s_crash[0x18] = "crash";
 // NOTE(aalhendi): The first-key exit compares this exact, zero-padded door name.
-char s_door5[0x18] CTR_PSX_MATCH_SECTION(".rdata.s_door5") = "door#5";
+char s_door5[0x18] = "door#5";
 
-struct MetaDataCHAR MetaDataCharacters[0x10] CTR_PSX_MATCH_SECTION(".data.MetaDataCharacters") = {[CRASH_BANDICOOT] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_crash,
-                                                                                                          .name_LNG_long = 44,
-                                                                                                          .name_LNG_short = 60,
-                                                                                                          .iconID = 32,
-                                                                                                          .engineID = BALANCED,
-                                                                                                      },
-                                                                                                  [NEO_CORTEX] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_cortex,
-                                                                                                          .name_LNG_long = 45,
-                                                                                                          .name_LNG_short = 61,
-                                                                                                          .iconID = 33,
-                                                                                                          .engineID = BALANCED,
-                                                                                                      },
-                                                                                                  [TINY_TIGER] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_tiny,
-                                                                                                          .name_LNG_long = 46,
-                                                                                                          .name_LNG_short = 62,
-                                                                                                          .iconID = 34,
-                                                                                                          .engineID = SPEED,
-                                                                                                      },
-                                                                                                  [COCO_BANDICOOT] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_coco,
-                                                                                                          .name_LNG_long = 47,
-                                                                                                          .name_LNG_short = 63,
-                                                                                                          .iconID = 35,
-                                                                                                          .engineID = ACCEL,
-                                                                                                      },
-                                                                                                  [N_GIN] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_ngin,
-                                                                                                          .name_LNG_long = 48,
-                                                                                                          .name_LNG_short = 64,
-                                                                                                          .iconID = 36,
-                                                                                                          .engineID = ACCEL,
-                                                                                                      },
-                                                                                                  [DINGODILE] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_dingo,
-                                                                                                          .name_LNG_long = 49,
-                                                                                                          .name_LNG_short = 65,
-                                                                                                          .iconID = 37,
-                                                                                                          .engineID = SPEED,
-                                                                                                      },
-                                                                                                  [POLAR] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_polar,
-                                                                                                          .name_LNG_long = 50,
-                                                                                                          .name_LNG_short = 66,
-                                                                                                          .iconID = 38,
-                                                                                                          .engineID = TURN,
-                                                                                                      },
-                                                                                                  [PURA] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_pura,
-                                                                                                          .name_LNG_long = 51,
-                                                                                                          .name_LNG_short = 67,
-                                                                                                          .iconID = 39,
-                                                                                                          .engineID = TURN,
-                                                                                                      },
-                                                                                                  [PINSTRIPE] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_pinstripe,
-                                                                                                          .name_LNG_long = 52,
-                                                                                                          .name_LNG_short = 68,
-                                                                                                          .iconID = 43,
-                                                                                                          .engineID = ACCEL,
-                                                                                                      },
-                                                                                                  [PAPU_PAPU] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_papu,
-                                                                                                          .name_LNG_long = 53,
-                                                                                                          .name_LNG_short = 69,
-                                                                                                          .iconID = 41,
-                                                                                                          .engineID = SPEED,
-                                                                                                      },
-                                                                                                  [RIPPER_ROO] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_roo,
-                                                                                                          .name_LNG_long = 54,
-                                                                                                          .name_LNG_short = 70,
-                                                                                                          .iconID = 40,
-                                                                                                          .engineID = TURN,
-                                                                                                      },
-                                                                                                  [KOMODO_JOE] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_joe,
-                                                                                                          .name_LNG_long = 55,
-                                                                                                          .name_LNG_short = 71,
-                                                                                                          .iconID = 42,
-                                                                                                          .engineID = BALANCED,
-                                                                                                      },
-                                                                                                  [N_TROPY] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_ntropy,
-                                                                                                          .name_LNG_long = 56,
-                                                                                                          .name_LNG_short = 72,
-                                                                                                          .iconID = 44,
-                                                                                                          .engineID = SPEED,
-                                                                                                      },
-                                                                                                  [PENTA_PENGUIN] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_pen,
-                                                                                                          .name_LNG_long = 58,
-                                                                                                          .name_LNG_short = 74,
-                                                                                                          .iconID = 53,
-                                                                                                          .engineID = TURN,
-                                                                                                      },
-                                                                                                  [FAKE_CRASH] =
-                                                                                                      {
-                                                                                                          .name_Debug = s_fake,
-                                                                                                          .name_LNG_long = 59,
-                                                                                                          .name_LNG_short = 75,
-                                                                                                          .iconID = 54,
-                                                                                                          .engineID = BALANCED,
-                                                                                                      },
-                                                                                                  [NITROS_OXIDE] = {
-                                                                                                      .name_Debug = s_oxide,
-                                                                                                      .name_LNG_long = 57,
-                                                                                                      .name_LNG_short = 73,
-                                                                                                      .iconID = 55,
-                                                                                                      .engineID = BALANCED,
-                                                                                                  }};
-s16 g_characterIDs[8] CTR_PSX_MATCH_SECTION(".data.g_characterIDs") = {0, 1, 2, 3, 4, 5, 6, 7};
+struct MetaDataCHAR MetaDataCharacters[0x10] = {[CRASH_BANDICOOT] =
+                                                    {
+                                                        .name_Debug = s_crash,
+                                                        .name_LNG_long = 44,
+                                                        .name_LNG_short = 60,
+                                                        .iconID = 32,
+                                                        .engineID = BALANCED,
+                                                    },
+                                                [NEO_CORTEX] =
+                                                    {
+                                                        .name_Debug = s_cortex,
+                                                        .name_LNG_long = 45,
+                                                        .name_LNG_short = 61,
+                                                        .iconID = 33,
+                                                        .engineID = BALANCED,
+                                                    },
+                                                [TINY_TIGER] =
+                                                    {
+                                                        .name_Debug = s_tiny,
+                                                        .name_LNG_long = 46,
+                                                        .name_LNG_short = 62,
+                                                        .iconID = 34,
+                                                        .engineID = SPEED,
+                                                    },
+                                                [COCO_BANDICOOT] =
+                                                    {
+                                                        .name_Debug = s_coco,
+                                                        .name_LNG_long = 47,
+                                                        .name_LNG_short = 63,
+                                                        .iconID = 35,
+                                                        .engineID = ACCEL,
+                                                    },
+                                                [N_GIN] =
+                                                    {
+                                                        .name_Debug = s_ngin,
+                                                        .name_LNG_long = 48,
+                                                        .name_LNG_short = 64,
+                                                        .iconID = 36,
+                                                        .engineID = ACCEL,
+                                                    },
+                                                [DINGODILE] =
+                                                    {
+                                                        .name_Debug = s_dingo,
+                                                        .name_LNG_long = 49,
+                                                        .name_LNG_short = 65,
+                                                        .iconID = 37,
+                                                        .engineID = SPEED,
+                                                    },
+                                                [POLAR] =
+                                                    {
+                                                        .name_Debug = s_polar,
+                                                        .name_LNG_long = 50,
+                                                        .name_LNG_short = 66,
+                                                        .iconID = 38,
+                                                        .engineID = TURN,
+                                                    },
+                                                [PURA] =
+                                                    {
+                                                        .name_Debug = s_pura,
+                                                        .name_LNG_long = 51,
+                                                        .name_LNG_short = 67,
+                                                        .iconID = 39,
+                                                        .engineID = TURN,
+                                                    },
+                                                [PINSTRIPE] =
+                                                    {
+                                                        .name_Debug = s_pinstripe,
+                                                        .name_LNG_long = 52,
+                                                        .name_LNG_short = 68,
+                                                        .iconID = 43,
+                                                        .engineID = ACCEL,
+                                                    },
+                                                [PAPU_PAPU] =
+                                                    {
+                                                        .name_Debug = s_papu,
+                                                        .name_LNG_long = 53,
+                                                        .name_LNG_short = 69,
+                                                        .iconID = 41,
+                                                        .engineID = SPEED,
+                                                    },
+                                                [RIPPER_ROO] =
+                                                    {
+                                                        .name_Debug = s_roo,
+                                                        .name_LNG_long = 54,
+                                                        .name_LNG_short = 70,
+                                                        .iconID = 40,
+                                                        .engineID = TURN,
+                                                    },
+                                                [KOMODO_JOE] =
+                                                    {
+                                                        .name_Debug = s_joe,
+                                                        .name_LNG_long = 55,
+                                                        .name_LNG_short = 71,
+                                                        .iconID = 42,
+                                                        .engineID = BALANCED,
+                                                    },
+                                                [N_TROPY] =
+                                                    {
+                                                        .name_Debug = s_ntropy,
+                                                        .name_LNG_long = 56,
+                                                        .name_LNG_short = 72,
+                                                        .iconID = 44,
+                                                        .engineID = SPEED,
+                                                    },
+                                                [PENTA_PENGUIN] =
+                                                    {
+                                                        .name_Debug = s_pen,
+                                                        .name_LNG_long = 58,
+                                                        .name_LNG_short = 74,
+                                                        .iconID = 53,
+                                                        .engineID = TURN,
+                                                    },
+                                                [FAKE_CRASH] =
+                                                    {
+                                                        .name_Debug = s_fake,
+                                                        .name_LNG_long = 59,
+                                                        .name_LNG_short = 75,
+                                                        .iconID = 54,
+                                                        .engineID = BALANCED,
+                                                    },
+                                                [NITROS_OXIDE] = {
+                                                    .name_Debug = s_oxide,
+                                                    .name_LNG_long = 57,
+                                                    .name_LNG_short = 73,
+                                                    .iconID = 55,
+                                                    .engineID = BALANCED,
+                                                }};
+s16 g_characterIDs[8] = {0, 1, 2, 3, 4, 5, 6, 7};
 
 #define PHYSWRAP(b, c, d, e, f, g) .unusedDebugStr = 0, .offset = b, .size = c, .value = {d, e, f, g}
-struct MetaPhys g_metaPhys[65] CTR_PSX_MATCH_SECTION(".data.g_metaPhys") = {
+struct MetaPhys g_metaPhys[65] = {
     {PHYSWRAP(GRAVITY_OFFSET, 2, 900, 900, 900, 900)},
     {PHYSWRAP(JUMP_OFFSET, 2, 4596, 4596, 4596, 4596)},
     {PHYSWRAP(PEDAL_FRICTION_PERPENDICULAR_OFFSET, 2, 350, 350, 350, 350)},

@@ -1,6 +1,6 @@
 #include <common.h>
 
-struct UI_VsWaitRdata uiVsWait CTR_PSX_MATCH_SECTION(".rdata.uiVsWait") = {{{0x55, 0x35}, {0xaa, 0x35}, {0x55, 0x43}, {0xaa, 0x43}}, "p%d:%2.02d"};
+struct UI_VsWaitRdata uiVsWait = {{{0x55, 0x35}, {0xaa, 0x35}, {0x55, 0x43}, {0xaa, 0x43}}, "p%d:%2.02d"};
 
 void UI_VsWaitForPressX(void)
 {

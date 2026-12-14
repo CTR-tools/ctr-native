@@ -1,10 +1,10 @@
 #include <common.h>
 
-s32 howlChainState CTR_PSX_MATCH_SECTION(".sbss.howlChainState") = 0;
-CdlFILE *howlChain_cdlFile CTR_PSX_MATCH_SECTION(".sbss.howlChain_cdlFile") = NULL;
+s32 howlChainState;
+CdlFILE *howlChain_cdlFile;
 void *howlChain_ptrDest CTR_PSX_MATCH_SECTION(".sbss.howlChain_ptrDest") = NULL;
-s32 howlChain_firstSector CTR_PSX_MATCH_SECTION(".sbss.howlChain_firstSector") = 0;
-s32 howlChain_numSector CTR_PSX_MATCH_SECTION(".sbss.howlChain_numSector") = 0;
+s32 howlChain_firstSector;
+s32 howlChain_numSector;
 
 int LOAD_HowlHeaderSectors(CdlFILE *cdlFileHWL, void *ptrDestination, int firstSector, int numSector)
 {

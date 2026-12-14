@@ -669,21 +669,21 @@ extern s32 memcard_stage;
 extern u8 *memcard_ptrStart;
 extern s32 memcard_fd;
 extern s32 memcard_remainingAttempts;
-extern char s_memcardDirHeader[] CTR_PSX_MATCH_SECTION(".data");
-extern char s_AnyFile[] CTR_PSX_MATCH_SECTION(".data");
+extern char s_memcardDirHeader[];
+extern char s_AnyFile[];
 extern void *ptrToMemcardBuffer1;
 extern void *ptrToMemcardBuffer2;
 extern s16 mcStart;
 extern s16 mcScreenText;
 extern s16 LoadSave_SpinRateY[4] CTR_PSX_MATCH_SECTION(".data");
-extern char stringFormat1[] CTR_PSX_MATCH_SECTION(".data");
-extern char stringFormat2[] CTR_PSX_MATCH_SECTION(".data");
+extern char stringFormat1[];
+extern char stringFormat2[];
 extern s32 greyColor CTR_PSX_MATCH_SECTION(".data");
 extern s32 greenColor CTR_PSX_MATCH_SECTION(".data");
 extern s32 s_percent_sign CTR_PSX_MATCH_SECTION(".data");
 extern s32 redColor CTR_PSX_MATCH_SECTION(".data");
 extern s32 ghostIconColor CTR_PSX_MATCH_SECTION(".data");
-extern char unk_BeforeTokenMenu[] CTR_PSX_MATCH_SECTION(".data");
-extern char str_underscore[] CTR_PSX_MATCH_SECTION(".data");
+extern char unk_BeforeTokenMenu[];
+extern char str_underscore[];
 
 #endif

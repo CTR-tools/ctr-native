@@ -1,7 +1,7 @@
 #include <common.h>
 
-s32 frameFinishedVRAM CTR_PSX_MATCH_SECTION(".sdata") = 0;
-void (*callbackCdReadSuccess)(struct LoadQueueSlot *) CTR_PSX_MATCH_SECTION(".sbss.callbackCdReadSuccess") = NULL;
+s32 frameFinishedVRAM;
+void (*callbackCdReadSuccess)(struct LoadQueueSlot *);
 // NOTE(aalhendi): Sibling LOAD units address bigfile and queue state via $gp in retail.
 extern struct BigHeader *ptrBigfileCdPos_2 CTR_PSX_MATCH_SECTION(".sdata");
 extern char queueReady CTR_PSX_MATCH_SECTION(".sdata");

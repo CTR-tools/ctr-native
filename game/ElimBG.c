@@ -1,14 +1,14 @@
 #include <common.h>
 
-u16 pauseScreenStrip[0x10] CTR_PSX_MATCH_SECTION(".data.pauseScreenStrip") = {
+u16 pauseScreenStrip[0x10] = {
     0x8466, 0x8C87, 0x90C9, 0x94EB, 0x9D2C, 0xA16E, 0xA58F, 0xADD1, 0xB1F2, 0xBA13, 0xBE34, 0xC675, 0xCA96, 0xD2B7, 0xD6F8, 0xDF19,
 };
 
-char *PausePtrsVRAM_Texture[2] CTR_PSX_MATCH_SECTION(".sdata") = {0};
-char *PausePtrsVRAM_RawStrip[2] CTR_PSX_MATCH_SECTION(".sdata") = {0};
-char *PausePtrsVRAM_PackedStrip[2] CTR_PSX_MATCH_SECTION(".sdata") = {0};
-u32 pause_backup_renderFlags CTR_PSX_MATCH_SECTION(".sdata") = 0;
-u16 pause_backup_hudFlags CTR_PSX_MATCH_SECTION(".sdata") = 0;
+char *PausePtrsVRAM_Texture[2];
+char *PausePtrsVRAM_RawStrip[2];
+char *PausePtrsVRAM_PackedStrip[2];
+u32 pause_backup_renderFlags;
+u16 pause_backup_hudFlags;
 s16 pause_state CTR_PSX_MATCH_SECTION(".sdata") = 0;
 
 enum ElimBGPauseState

@@ -1,7 +1,7 @@
 #include <common.h>
 #include <ctr_gte_transfer.h>
 
-u8 levAmbientSound[0x84] CTR_PSX_MATCH_SECTION(".data.levAmbientSound") = {
+u8 levAmbientSound[0x84] = {
     0x83,
     0x00,
     0x84,
@@ -138,9 +138,9 @@ u8 levAmbientSound[0x84] CTR_PSX_MATCH_SECTION(".data.levAmbientSound") = {
     0x00,
 };
 
-s32 levelAudioInvalidSpawn CTR_PSX_MATCH_SECTION(".sbss.levelAudioInvalidSpawn") = 0;
-struct SoundFadeInput soundFadeInput0 CTR_PSX_MATCH_SECTION(".bss.soundFadeInput0") = {0};
-struct SoundFadeInput soundFadeInput1 CTR_PSX_MATCH_SECTION(".bss.soundFadeInput1") = {0};
+s32 levelAudioInvalidSpawn;
+struct SoundFadeInput soundFadeInput0;
+struct SoundFadeInput soundFadeInput1;
 
 #ifndef GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER
 #define GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER(result, dependency) ((void)(dependency), (result) = GAME_TRACKER)

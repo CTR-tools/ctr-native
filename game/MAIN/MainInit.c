@@ -3,8 +3,8 @@
 s32 LevClearColorR CTR_PSX_MATCH_SECTION(".data.LevClearColorR") = 0;
 s32 LevClearColorG CTR_PSX_MATCH_SECTION(".data.LevClearColorG") = 0;
 s32 LevClearColorB CTR_PSX_MATCH_SECTION(".data.LevClearColorB") = 0;
-struct GamepadSystem g_gamepadSystem CTR_PSX_MATCH_SECTION(".bss.g_gamepadSystem") = {0};
-struct GameTracker g_gameTracker CTR_PSX_MATCH_SECTION(".bss.g_gameTracker") = {0};
+struct GamepadSystem g_gamepadSystem;
+struct GameTracker g_gameTracker;
 struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata.g_gameTrackerPtr") = &g_gameTracker;
 struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata.g_gamepadsPtr") = &g_gamepadSystem;
 u16 finalLapTextTimer[4] CTR_PSX_MATCH_SECTION(".data.finalLapTextTimer") = {0};
@@ -14,12 +14,12 @@ char levelLodTable[8] CTR_PSX_MATCH_SECTION(".data.levelLodTable") = {1, 2, 4, 4
 // NOTE(aalhendi): MainFreeze indexes every other halfword in these word-sized slots.
 s16 posY_MultiLine[4] CTR_PSX_MATCH_SECTION(".data.posY_MultiLine") = {0x92, 0, 0xA0, 0};
 s16 posY_Arrows[4] CTR_PSX_MATCH_SECTION(".data.posY_Arrows") = {0x81, 0, 0x8F, 0};
-s32 analogConfigWheelCenterY CTR_PSX_MATCH_SECTION(".sdata.analogConfigWheelCenterY") = 0x3C;
-s32 analogConfigNamcoCenterY CTR_PSX_MATCH_SECTION(".sdata.analogConfigNamcoCenterY") = 0x64;
+s32 analogConfigWheelCenterY = 0x3C;
+s32 analogConfigNamcoCenterY = 0x64;
 const struct MainGameEndTieSlots MainGameEnd_TieSeed CTR_PSX_MATCH_SECTION(".data.MainGameEnd_TieSeed") = {{-1, -1, -1, -1}};
 char s_ot0[8] CTR_PSX_MATCH_SECTION(".data.s_ot0") = "ot[0]";
 char s_ot1[8] CTR_PSX_MATCH_SECTION(".data.s_ot1") = "ot[1]";
-u32 doorAccessFlags CTR_PSX_MATCH_SECTION(".bss.doorAccessFlags") = 0;
+u32 doorAccessFlags CTR_PSX_MATCH_SECTION(".bss.doorAccessFlags");
 s16 battleSetupExpandMenu CTR_PSX_MATCH_SECTION(".data.battleSetupExpandMenu") = -1;
 s16 battleSetupRowHighlighted CTR_PSX_MATCH_SECTION(".data.battleSetupRowHighlighted") = 5;
 s16 battleSetupWeaponHighlighted CTR_PSX_MATCH_SECTION(".data.battleSetupWeaponHighlighted") = 0;
@@ -29,17 +29,17 @@ Color DrawSolidBoxColor0 CTR_PSX_MATCH_SECTION(".data.DrawSolidBoxColor0") = COL
 Color DrawSolidBoxColor1 CTR_PSX_MATCH_SECTION(".data.DrawSolidBoxColor1") = COLOR_CODE_PACKED_INIT(0xc0c0c0);
 Color DrawSolidBoxColor2 CTR_PSX_MATCH_SECTION(".data.DrawSolidBoxColor2") = COLOR_CODE_PACKED_INIT(0);
 char strcatData1_colon[4] CTR_PSX_MATCH_SECTION(".data.strcatData1_colon") = ":";
-struct Instance *instMaskHints3D CTR_PSX_MATCH_SECTION(".bss.instMaskHints3D") = NULL;
-s16 advCharSelectIndex_curr CTR_PSX_MATCH_SECTION(".bss.advCharSelectIndex_curr") = 0;
-s16 advCharSelectIndex_prev CTR_PSX_MATCH_SECTION(".bss.advCharSelectIndex_prev") = 0;
-u16 uselessLapRowCopy CTR_PSX_MATCH_SECTION(".bss.uselessLapRowCopy") = 0;
-s16 trackSelBackup CTR_PSX_MATCH_SECTION(".bss.trackSelBackup") = 0;
-u16 characterSelectFlags CTR_PSX_MATCH_SECTION(".bss.characterSelectFlags") = 0;
-u8 teamOfEachPlayer[4] CTR_PSX_MATCH_SECTION(".bss.teamOfEachPlayer") = {0};
-s16 demoModeIndex CTR_PSX_MATCH_SECTION(".bss.demoModeIndex") = 0;
-u32 flags_timeTrialEndOfRace CTR_PSX_MATCH_SECTION(".bss.flags_timeTrialEndOfRace") = 0;
-s16 battleSettings[6] CTR_PSX_MATCH_SECTION(".bss.battleSettings") = {0};
-s16 characterIDs_backup[8] CTR_PSX_MATCH_SECTION(".bss.characterIDs_backup") = {0};
+struct Instance *instMaskHints3D CTR_PSX_MATCH_SECTION(".bss.instMaskHints3D");
+s16 advCharSelectIndex_curr CTR_PSX_MATCH_SECTION(".bss.advCharSelectIndex_curr");
+s16 advCharSelectIndex_prev CTR_PSX_MATCH_SECTION(".bss.advCharSelectIndex_prev");
+u16 uselessLapRowCopy CTR_PSX_MATCH_SECTION(".bss.uselessLapRowCopy");
+s16 trackSelBackup CTR_PSX_MATCH_SECTION(".bss.trackSelBackup");
+u16 characterSelectFlags CTR_PSX_MATCH_SECTION(".bss.characterSelectFlags");
+u8 teamOfEachPlayer[4] CTR_PSX_MATCH_SECTION(".bss.teamOfEachPlayer");
+s16 demoModeIndex CTR_PSX_MATCH_SECTION(".bss.demoModeIndex");
+u32 flags_timeTrialEndOfRace CTR_PSX_MATCH_SECTION(".bss.flags_timeTrialEndOfRace");
+s16 battleSettings[6];
+s16 characterIDs_backup[8];
 
 #ifdef CTR_NATIVE
 // NOTE(aalhendi): Native retains its pre-callback level snapshot; PSX rereads

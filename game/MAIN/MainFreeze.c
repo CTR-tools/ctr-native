@@ -1,6 +1,6 @@
 #include <common.h>
 
-struct RectMenu menuRacingWheelConfig CTR_PSX_MATCH_SECTION(".data.menuRacingWheelConfig") = {
+struct RectMenu menuRacingWheelConfig = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
     .posX_curr = 0x100,
     .posY_curr = 0x6c,
@@ -12,12 +12,12 @@ struct RectMenu menuRacingWheelConfig CTR_PSX_MATCH_SECTION(".data.menuRacingWhe
 
     // the rest initializes as zeros
 };
-struct MenuRow rowsQuit[3] CTR_PSX_MATCH_SECTION(".data.rowsQuit") = {
+struct MenuRow rowsQuit[3] = {
     {0xD2, 0, 1, 0, 0}, // YES
     {0xD3, 0, 1, 1, 1}, // NO
     {-1, 0, 0, 0, 0}    // NULL
 };
-struct RectMenu menuQuit CTR_PSX_MATCH_SECTION(".data.menuQuit") = {
+struct RectMenu menuQuit = {
     .stringIndexTitle = LNG_QUIT,
     .posX_curr = 0x100,
     .posY_curr = 0x6c,
@@ -29,36 +29,35 @@ struct RectMenu menuQuit CTR_PSX_MATCH_SECTION(".data.menuQuit") = {
 
     // the rest initializes as zeros
 };
-struct RaceWheelConfigOption raceConfig_DeadZone[4] CTR_PSX_MATCH_SECTION(".data.raceConfig_DeadZone") = {
+struct RaceWheelConfigOption raceConfig_DeadZone[4] = {
     // "0", "3", "5", "7"
     {0x224, 0x00, 0x00},
     {0x225, 0x44, 0x04},
     {0x226, 0x71, 0x07},
     {0x227, 0x9f, 0x09},
 };
-struct RaceWheelConfigOption raceConfig_Range[5] CTR_PSX_MATCH_SECTION(".data.raceConfig_Range") = {
+struct RaceWheelConfigOption raceConfig_Range[5] = {
     // "30", "45", "90", "135", "180"
     {0x229, 0x155, 0x15}, {0x22a, 0x200, 0x1f}, {0x22b, 0x400, 0x3f}, {0x22c, 0x600, 0x5f}, {0x22d, 0x800, 0x7f},
 };
-u16 raceConfig_unk80084290[14] CTR_PSX_MATCH_SECTION(".data.raceConfig_unk80084290") = {
+u16 raceConfig_unk80084290[14] = {
     0x03, 0x04, 0x10, -3, 0x00, 0x00, 0x10, 0x03, -16, -3, 0x00, 0x00, -16, 0x03,
 };
-u8 raceConfig_colors_arrows[0xc] CTR_PSX_MATCH_SECTION(".data.raceConfig_colors_arrows") = {
+u8 raceConfig_colors_arrows[0xc] = {
     0xff, 0x00, 0x00, 0x00, 0xff, 0xc8, 0x00, 0x00, 0xff, 0x00, 0x00, 0x00,
 };
-u8 raceConfig_colors_blueRect[0x18] CTR_PSX_MATCH_SECTION(".data.raceConfig_colors_blueRect") = {
+u8 raceConfig_colors_blueRect[0x18] = {
     0x04, 0x3a, 0x94, 0x00, 0xb1, 0xcf, 0xff, 0x17, 0xff, 0xff, 0xff, 0x22, 0xff, 0xff, 0xff, 0x27, 0xb1, 0xcf, 0xff, 0x37, 0x04, 0x3a, 0x94, 0x64,
 };
-u8 jogConTriangleColors[0xc] CTR_PSX_MATCH_SECTION(".data.jogConTriangleColors") = {0x5a, 0x5a, 0x6e, 0x00, 0x82, 0x82, 0x96, 0x00, 0x32, 0x32, 0x46, 0x00};
-s16 unkNamcoGamepad_800842DC[0x30 / 2] CTR_PSX_MATCH_SECTION(".data.unkNamcoGamepad_800842DC") = {
+u8 jogConTriangleColors[0xc] = {0x5a, 0x5a, 0x6e, 0x00, 0x82, 0x82, 0x96, 0x00, 0x32, 0x32, 0x46, 0x00};
+s16 unkNamcoGamepad_800842DC[0x30 / 2] = {
 
     0x00, 0x00, 0x02, 0x01, -2, -1, 0x03, 0x01, 0x1b, -1, 0x28, 0x01, 0x5a5a, 0x6e, 0x8282, 0x96, 0x3232, 0x46, 0x00, 0x00, -2, -1, 0x02, 0x01,
 };
-int gGT_gameMode1_VibPerPlayer[4] CTR_PSX_MATCH_SECTION(".data.gGT_gameMode1_VibPerPlayer") = {P1_VIBRATE, P2_VIBRATE, P3_VIBRATE, P4_VIBRATE};
-s16 Options_StringIDs_Gamepads[6] CTR_PSX_MATCH_SECTION(".data.Options_StringIDs_Gamepads") = {0x151, 0x152, 0x153, 0x154, 0x155, 0x156};
-char Options_VolumeSlider_Colors[0x14] CTR_PSX_MATCH_SECTION(".data.Options_VolumeSlider_Colors") = {0,    0, 0x20, 0,    0x80, 0x80, 0xFF, 0, 0x80, 0x80,
-                                                                                                     0xFF, 0, 0xFF, 0xFF, 0xFF, 0,    0,    0, 0,    0};
-struct OptionsHighlightBar Options_HighlightBar[9] CTR_PSX_MATCH_SECTION(".data.Options_HighlightBar") = {
+int gGT_gameMode1_VibPerPlayer[4] = {P1_VIBRATE, P2_VIBRATE, P3_VIBRATE, P4_VIBRATE};
+s16 Options_StringIDs_Gamepads[6] = {0x151, 0x152, 0x153, 0x154, 0x155, 0x156};
+char Options_VolumeSlider_Colors[0x14] = {0, 0, 0x20, 0, 0x80, 0x80, 0xFF, 0, 0x80, 0x80, 0xFF, 0, 0xFF, 0xFF, 0xFF, 0, 0, 0, 0, 0};
+struct OptionsHighlightBar Options_HighlightBar[9] = {
     {0x001c, 0x000b}, // FX
     {0x0026, 0x000b}, // Music
     {0x0030, 0x000b}, // Voice
@@ -69,14 +68,14 @@ struct OptionsHighlightBar Options_HighlightBar[9] CTR_PSX_MATCH_SECTION(".data.
     {0x006d, 0x0009}, // Controller 4
     {0x0077, 0x0009}, // Exit
 };
-struct MenuRow rowsAdvHub[5] CTR_PSX_MATCH_SECTION(".data.rowsAdvHub") = {
+struct MenuRow rowsAdvHub[5] = {
     {0x2, 3, 1, 0, 0}, // RESUME
     {0xB, 0, 2, 1, 1}, // AKU AKU HINTS
     {0x3, 1, 3, 2, 2}, // QUIT
     {0xE, 2, 0, 3, 3}, // OPTIONS
     {-1, 0, 0, 0, 0}   // NULL
 };
-struct RectMenu menuAdvHub CTR_PSX_MATCH_SECTION(".data.menuAdvHub") = {
+struct RectMenu menuAdvHub = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
     .posX_curr = 0x100,
     .posY_curr = 0xAF,
@@ -86,14 +85,14 @@ struct RectMenu menuAdvHub CTR_PSX_MATCH_SECTION(".data.menuAdvHub") = {
     .funcPtr = MainFreeze_MenuPtrDefault,
     .drawStyle = 4,
 };
-struct MenuRow rowsAdvRace[5] CTR_PSX_MATCH_SECTION(".data.rowsAdvRace") = {
+struct MenuRow rowsAdvRace[5] = {
     {0x2, 3, 1, 0, 0}, // RESUME
     {0x1, 0, 2, 1, 1}, // RESTART
     {0xD, 1, 3, 2, 2}, // EXIT TO MAP
     {0xE, 2, 0, 3, 3}, // OPTIONS
     {-1, 0, 0, 0, 0}   // NULL
 };
-struct RectMenu menuAdvRace CTR_PSX_MATCH_SECTION(".data.menuAdvRace") = {
+struct RectMenu menuAdvRace = {
     .stringIndexTitle = LNG_PAUSED, // PAUSED
     .posX_curr = 0x100,
     .posY_curr = 0x6c,
@@ -103,13 +102,13 @@ struct RectMenu menuAdvRace CTR_PSX_MATCH_SECTION(".data.menuAdvRace") = {
     .funcPtr = MainFreeze_MenuPtrDefault,
     .drawStyle = 4,
 };
-struct MenuRow rowsAdvCup[4] CTR_PSX_MATCH_SECTION(".data.rowsAdvCup") = {
+struct MenuRow rowsAdvCup[4] = {
     {0x2, 2, 1, 0, 0}, // RESUME
     {0xD, 0, 2, 1, 1}, // EXIT TO MAP
     {0xE, 1, 0, 2, 2}, // OPTIONS
     {-1, 0, 0, 0, 0}   // NULL
 };
-struct RectMenu menuAdvCup CTR_PSX_MATCH_SECTION(".data.menuAdvCup") = {
+struct RectMenu menuAdvCup = {
     .stringIndexTitle = LNG_PAUSED, // PAUSED
     .posX_curr = 0x100,
     .posY_curr = 0x6c,
@@ -119,7 +118,7 @@ struct RectMenu menuAdvCup CTR_PSX_MATCH_SECTION(".data.menuAdvCup") = {
     .funcPtr = MainFreeze_MenuPtrDefault,
     .drawStyle = 6,
 };
-struct MenuRow g_rowsBattle[8] CTR_PSX_MATCH_SECTION(".data.g_rowsBattle") = {
+struct MenuRow g_rowsBattle[8] = {
     {0x2, 6, 1, 0, 0}, // RESUME
     {0x1, 0, 2, 1, 1}, // RESTART
     {0x5, 1, 3, 2, 2}, // CHANGE CHARACTER
@@ -129,7 +128,7 @@ struct MenuRow g_rowsBattle[8] CTR_PSX_MATCH_SECTION(".data.g_rowsBattle") = {
     {0xE, 5, 0, 6, 6}, // OPTIONS
     {-1, 0, 0, 0, 0}   // NULL
 };
-struct RectMenu g_menuBattle CTR_PSX_MATCH_SECTION(".data.g_menuBattle") = {
+struct RectMenu g_menuBattle = {
     .stringIndexTitle = LNG_PAUSED, // PAUSED
     .posX_curr = 0x100,
     .posY_curr = 0x6c,
@@ -139,13 +138,13 @@ struct RectMenu g_menuBattle CTR_PSX_MATCH_SECTION(".data.g_menuBattle") = {
     .funcPtr = MainFreeze_MenuPtrDefault,
     .drawStyle = 4,
 };
-struct MenuRow rowsArcadeCup[4] CTR_PSX_MATCH_SECTION(".data.rowsArcadeCup") = {
+struct MenuRow rowsArcadeCup[4] = {
     {0x2, 2, 1, 0, 0}, // RESUME
     {0x3, 0, 2, 1, 1}, // QUIT
     {0xE, 1, 0, 2, 2}, // OPTIONS
     {-1, 0, 0, 0, 0}   // NULL
 };
-struct RectMenu menuArcadeCup CTR_PSX_MATCH_SECTION(".data.menuArcadeCup") = {
+struct RectMenu menuArcadeCup = {
     .stringIndexTitle = LNG_PAUSED, // PAUSED
     .posX_curr = 0x100,
     .posY_curr = 0x6c,
@@ -155,7 +154,7 @@ struct RectMenu menuArcadeCup CTR_PSX_MATCH_SECTION(".data.menuArcadeCup") = {
     .funcPtr = MainFreeze_MenuPtrDefault,
     .drawStyle = 4,
 };
-struct MenuRow rowsArcadeRace[7] CTR_PSX_MATCH_SECTION(".data.rowsArcadeRace") = {
+struct MenuRow rowsArcadeRace[7] = {
     {0x2, 5, 1, 0, 0}, // RESUME
     {0x1, 0, 2, 1, 1}, // RESTART
     {0x5, 1, 3, 2, 2}, // CHANGE CHARACTER
@@ -164,7 +163,7 @@ struct MenuRow rowsArcadeRace[7] CTR_PSX_MATCH_SECTION(".data.rowsArcadeRace") =
     {0xE, 4, 0, 5, 5}, // OPTIONS
     {-1, 0, 0, 0, 0}   // NULL
 };
-struct RectMenu menuArcadeRace CTR_PSX_MATCH_SECTION(".data.menuArcadeRace") = {
+struct RectMenu menuArcadeRace = {
     .stringIndexTitle = LNG_PAUSED, // PAUSED
     .posX_curr = 0x100,
     .posY_curr = 0x6c,
@@ -175,12 +174,12 @@ struct RectMenu menuArcadeRace CTR_PSX_MATCH_SECTION(".data.menuArcadeRace") = {
     .drawStyle = 4,
 };
 
-s32 raceWheelConfigDisplayValue CTR_PSX_MATCH_SECTION(".sdata") = 0x320;
-b16 boolOpenWheelConfig CTR_PSX_MATCH_SECTION(".sbss.boolOpenWheelConfig") = 0;
-s16 WheelConfigOption CTR_PSX_MATCH_SECTION(".sbss.WheelConfigOption") = 0;
-s16 gamepadID_OwnerRaceWheelConfig CTR_PSX_MATCH_SECTION(".sbss.gamepadID_OwnerRaceWheelConfig") = 0;
-s16 raceWheelConfigOptionIndex CTR_PSX_MATCH_SECTION(".sbss.raceWheelConfigOptionIndex") = 0;
-s16 raceWheelConfigPageIndex CTR_PSX_MATCH_SECTION(".sbss.raceWheelConfigPageIndex") = 0;
+s32 raceWheelConfigDisplayValue = 0x320;
+b16 boolOpenWheelConfig;
+s16 WheelConfigOption;
+s16 gamepadID_OwnerRaceWheelConfig;
+s16 raceWheelConfigOptionIndex;
+s16 raceWheelConfigPageIndex;
 // NOTE(aalhendi): MainFreeze shared the retail MAIN TU, so sibling scalars use $gp.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");

@@ -1,9 +1,9 @@
 #include "VehCommon.h"
 
-u8 boolIsMaskThreadAlive CTR_PSX_MATCH_SECTION(".sdata.boolIsMaskThreadAlive") = 0;
-s32 talkMaskXASamplePeak CTR_PSX_MATCH_SECTION(".sbss.talkMaskXASamplePeak") = 0;
-s32 talkMaskMaxMouthFrame CTR_PSX_MATCH_SECTION(".sbss.talkMaskMaxMouthFrame") = 0;
-u8 talkMask_boolDead CTR_PSX_MATCH_SECTION(".sbss.talkMask_boolDead") = 0;
+u8 boolIsMaskThreadAlive;
+s32 talkMaskXASamplePeak;
+s32 talkMaskMaxMouthFrame;
+u8 talkMask_boolDead;
 
 enum
 {

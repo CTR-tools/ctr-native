@@ -1,23 +1,22 @@
 #include <common.h>
 
-void (*opcodeFunc[0xb])(struct SongSeq *)
-    CTR_PSX_MATCH_SECTION(".data.opcodeFunc") = {cseq_opcode00_empty, // should remove
-	                                             cseq_opcode01_noteoff,
-	                                             cseq_opcode02_empty, // should remove
-	                                             cseq_opcode03,
-	                                             cseq_opcode04_empty, // should remove
-	                                             cseq_opcode05_noteon,  cseq_opcode06, cseq_opcode07, cseq_opcode08, cseq_opcode09, cseq_opcode0a};
-int opcodeOffset[0xb] CTR_PSX_MATCH_SECTION(".data.opcodeOffset") = {0x01, 0x02, 0x02, 0x01, 0x02, 0x03, 0x02, 0x02, 0x02, 0x02, 0x02};
+void (*opcodeFunc[0xb])(struct SongSeq *) = {cseq_opcode00_empty, // should remove
+                                             cseq_opcode01_noteoff,
+                                             cseq_opcode02_empty, // should remove
+                                             cseq_opcode03,
+                                             cseq_opcode04_empty, // should remove
+                                             cseq_opcode05_noteon,  cseq_opcode06, cseq_opcode07, cseq_opcode08, cseq_opcode09, cseq_opcode0a};
+int opcodeOffset[0xb] = {0x01, 0x02, 0x02, 0x01, 0x02, 0x03, 0x02, 0x02, 0x02, 0x02, 0x02};
 
 // NOTE(aalhendi): Sibling HOWL units address boolAudioEnabled via $gp in retail.
 extern u8 boolAudioEnabled CTR_PSX_MATCH_SECTION(".sdata");
 
-s32 criticalSectionCount CTR_PSX_MATCH_SECTION(".sbss.criticalSectionCount") = 0;
-u32 ChannelUpdateFlags[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.ChannelUpdateFlags") = {0};
-struct ChannelAttr channelAttrNew[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.channelAttrNew") = {{0}};
-struct ChannelAttr channelAttrCur[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.channelAttrCur") = {{0}};
-struct LinkedList channelTaken CTR_PSX_MATCH_SECTION(".bss.channelTaken") = {0};
-struct LinkedList channelFree CTR_PSX_MATCH_SECTION(".bss.channelFree") = {0};
+s32 criticalSectionCount;
+u32 ChannelUpdateFlags[NUM_SFX_CHANNELS];
+struct ChannelAttr channelAttrNew[NUM_SFX_CHANNELS] = {{0}};
+struct ChannelAttr channelAttrCur[NUM_SFX_CHANNELS] = {{0}};
+struct LinkedList channelTaken;
+struct LinkedList channelFree;
 // NOTE(aalhendi): HOWL_Channel shared the retail HOWL_Load TU, so ptrCseqHeader uses $gp.
 extern struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss");
 

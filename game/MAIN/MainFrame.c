@@ -1,6 +1,6 @@
 #include <common.h>
 
-struct Model **PLYROBJECTLIST CTR_PSX_MATCH_SECTION(".sbss.PLYROBJECTLIST") = NULL;
+struct Model **PLYROBJECTLIST CTR_PSX_MATCH_SECTION(".sbss.PLYROBJECTLIST");
 // NOTE(aalhendi): MainFrame shared the retail MAIN TU, so sibling scalars use $gp.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");
 extern struct GamepadSystem *g_gamepadsPtr CTR_PSX_MATCH_SECTION(".sdata");

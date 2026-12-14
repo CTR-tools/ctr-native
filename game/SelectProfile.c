@@ -1,16 +1,16 @@
 #include <common.h>
 
-int messageScreens[10] CTR_PSX_MATCH_SECTION(".data.messageScreens") = {
+int messageScreens[10] = {
     0x1010f, 0x10118, 0x100e1, 0x100ea, 0x100f3, 0x105, 0x10121, 0x1012a, 0x1ffff, 0x10133,
 };
-struct MenuRow rowsGreenLoadSave[5] CTR_PSX_MATCH_SECTION(".data.rowsGreenLoadSave") = {
+struct MenuRow rowsGreenLoadSave[5] = {
     {0xCB, 0, 1, 0, 0}, // LOAD
     {0xCC, 0, 2, 1, 1}, // SAVE
     {0xCD, 1, 3, 2, 2}, // DELETE
     {0xCE, 2, 3, 3, 3}, // EXIT
     {-1, 0, 0, 0, 0}    // NULL
 };
-struct RectMenu menuGreenLoadSave CTR_PSX_MATCH_SECTION(".data.menuGreenLoadSave") = {
+struct RectMenu menuGreenLoadSave = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
     .posX_curr = 0x100,
     .posY_curr = 0x7A,
@@ -20,27 +20,27 @@ struct RectMenu menuGreenLoadSave CTR_PSX_MATCH_SECTION(".data.menuGreenLoadSave
     .funcPtr = SelectProfile_AdvPickMode_MenuProc,
     .drawStyle = SELECT_PROFILE_DRAW_STYLE_GREEN,
 };
-struct RectMenu menuFourAdvProfiles CTR_PSX_MATCH_SECTION(".data.menuFourAdvProfiles") = {
+struct RectMenu menuFourAdvProfiles = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
     .state = RECTMENU_STATE_INVISIBLE_CALLBACK,
     .funcPtr = SelectProfile_AllProfiles_MenuProc,
 };
-struct RectMenu menuGhostSelection CTR_PSX_MATCH_SECTION(".data.menuGhostSelection") = {
+struct RectMenu menuGhostSelection = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
     .state = RECTMENU_STATE_INVISIBLE_CALLBACK,
     .funcPtr = SelectProfile_AllProfiles_MenuProc,
 };
-struct RectMenu menuWarning2 CTR_PSX_MATCH_SECTION(".data.menuWarning2") = {
+struct RectMenu menuWarning2 = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
     .state = RECTMENU_STATE_INVISIBLE_CALLBACK,
     .funcPtr = SelectProfile_AllProfiles_MenuProc,
 };
-struct RectMenu menuQueueLoadHub CTR_PSX_MATCH_SECTION(".data.menuQueueLoadHub") = {
+struct RectMenu menuQueueLoadHub = {
     .stringIndexTitle = RECTMENU_STRING_NONE,
     .state = DISABLE_INPUT_ALLOW_FUNCPTRS,
     .funcPtr = SelectProfile_QueueLoadHub_MenuProc,
 };
-struct MetaDataLoadSaveEntry MetaDataLoadSave[3 * 4] CTR_PSX_MATCH_SECTION(".data.MetaDataLoadSave") = {
+struct MetaDataLoadSaveEntry MetaDataLoadSave[3 * 4] = {
     {0x61, 0x400, {0xF368, 0x99F, 0x232}, 0x60, 0xA5, 0xFF, 0}, {0x62, 0x600, {0, 0, 0}, 0, 0, 0, 0},
     {0x63, 0x400, {0xF368, 0x99F, -0x2d8}, 0xDC, 0xA6, 0x0, 0},
 
@@ -54,12 +54,12 @@ struct MetaDataLoadSaveEntry MetaDataLoadSave[3 * 4] CTR_PSX_MATCH_SECTION(".dat
     {0x63, 0x400, {0xF368, 0x99F, -0x2d8}, 0xDC, 0xA6, 0x0, 0},
 };
 s16 lngIndex_LoadSave[4] CTR_PSX_MATCH_SECTION(".data.lngIndex_LoadSave") = {0xDC, 0xDD, 0xDA, 0xDB};
-struct MenuRow rowsOverwrite[3] CTR_PSX_MATCH_SECTION(".data.rowsOverwrite") = {
+struct MenuRow rowsOverwrite[3] = {
     {0xD2, 0, 1, 0, 0}, // YES
     {0xD3, 0, 1, 1, 1}, // NO
     {-1, 0, 0, 0, 0}    // NULL
 };
-struct RectMenu menuOverwriteAdv CTR_PSX_MATCH_SECTION(".data.menuOverwriteAdv") = {
+struct RectMenu menuOverwriteAdv = {
     .stringIndexTitle = LNG_OVERWRITE, // overwrite?
     .posX_curr = 0x100,
     .posY_curr = 0x86,
@@ -69,7 +69,7 @@ struct RectMenu menuOverwriteAdv CTR_PSX_MATCH_SECTION(".data.menuOverwriteAdv")
     .funcPtr = 0,
     .drawStyle = SELECT_PROFILE_DRAW_STYLE_GREEN,
 };
-struct RectMenu menuOverwriteGhost CTR_PSX_MATCH_SECTION(".data.menuOverwriteGhost") = {
+struct RectMenu menuOverwriteGhost = {
     .stringIndexTitle = LNG_OVERWRITE, // overwrite?
     .posX_curr = 0x100,
     .posY_curr = 0x82,
@@ -79,23 +79,23 @@ struct RectMenu menuOverwriteGhost CTR_PSX_MATCH_SECTION(".data.menuOverwriteGho
     .funcPtr = 0,
     .drawStyle = 0, // NORMAL
 };
-s16 lngStringsSaveLoadDelete[6] CTR_PSX_MATCH_SECTION(".data.lngStringsSaveLoadDelete") = {0xD6, 0xD7, 0xD4, 0xD5, 0xD8, 0xD9};
+s16 lngStringsSaveLoadDelete[6] = {0xD6, 0xD7, 0xD4, 0xD5, 0xD8, 0xD9};
 
-char s_LoadSave[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_LoadSave") = "LoadSave";
-char s_loadsave[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_loadsave") = "loadsave";
-s32 unk_8008d73C_relatedToRowHighlighted CTR_PSX_MATCH_SECTION(".bss.unk_8008d73C_relatedToRowHighlighted") = 0;
-s32 ptrLoadSaveObj CTR_PSX_MATCH_SECTION(".sbss.ptrLoadSaveObj") = 0;
-s16 selectProfileMode CTR_PSX_MATCH_SECTION(".sbss.selectProfileMode") = 0;
-s16 selectProfileActionActive CTR_PSX_MATCH_SECTION(".sbss.selectProfileActionActive") = 0;
-s16 selectProfileExitToPrevious CTR_PSX_MATCH_SECTION(".sbss.selectProfileExitToPrevious") = 0;
-s16 selectProfileActionDone CTR_PSX_MATCH_SECTION(".sbss.selectProfileActionDone") = 0;
-s16 selectProfileOverwritePrompt CTR_PSX_MATCH_SECTION(".sbss.selectProfileOverwritePrompt") = 0;
-s16 selectProfileTimeoutPrompt CTR_PSX_MATCH_SECTION(".sbss.selectProfileTimeoutPrompt") = 0;
-s16 selectProfileTimerSaveComplete CTR_PSX_MATCH_SECTION(".sbss.selectProfileTimerSaveComplete") = 0;
-struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss.ptrDesiredMenu") = NULL;
-s16 advProfileIndex CTR_PSX_MATCH_SECTION(".sbss.advProfileIndex") = 0;
-u16 frameCounter CTR_PSX_MATCH_SECTION(".sbss.frameCounter") = 0;
-struct SelectProfileLoadSaveIcon LoadSaveData[12] CTR_PSX_MATCH_SECTION(".bss.LoadSaveData") = {0};
+char s_LoadSave[0xC] = "LoadSave";
+char s_loadsave[0x10] = "loadsave";
+s32 unk_8008d73C_relatedToRowHighlighted CTR_PSX_MATCH_SECTION(".bss.unk_8008d73C_relatedToRowHighlighted");
+s32 ptrLoadSaveObj;
+s16 selectProfileMode;
+s16 selectProfileActionActive;
+s16 selectProfileExitToPrevious;
+s16 selectProfileActionDone;
+s16 selectProfileOverwritePrompt;
+s16 selectProfileTimeoutPrompt;
+s16 selectProfileTimerSaveComplete;
+struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss.ptrDesiredMenu");
+s16 advProfileIndex;
+u16 frameCounter CTR_PSX_MATCH_SECTION(".sbss.frameCounter");
+struct SelectProfileLoadSaveIcon LoadSaveData[12];
 
 // NOTE(aalhendi): SelectProfile accesses boolSaveCupProgress via $gp in retail.
 extern b16 boolSaveCupProgress CTR_PSX_MATCH_SECTION(".sbss");

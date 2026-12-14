@@ -1,9 +1,9 @@
 #include <common.h>
 
-u32 debugFont_u CTR_PSX_MATCH_SECTION(".sbss.debugFont_u") = 0;
-u32 debugFont_v CTR_PSX_MATCH_SECTION(".sbss.debugFont_v") = 0;
-u16 debugFont_clut CTR_PSX_MATCH_SECTION(".sbss.debugFont_clut") = 0;
-u16 debugFont_tpage CTR_PSX_MATCH_SECTION(".sbss.debugFont_tpage") = 0;
+u32 debugFont_u;
+u32 debugFont_v;
+u16 debugFont_clut;
+u16 debugFont_tpage;
 
 enum DebugFontConstants
 {

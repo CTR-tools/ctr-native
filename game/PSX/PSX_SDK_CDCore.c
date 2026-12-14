@@ -4,21 +4,21 @@
 
 // NOTE(aalhendi): Retail SDK state has independent owners outside game Data.
 // Native keeps platform/native_cd.c and its existing Cd* exports.
-CdlCB CD_cbsync CTR_PSX_MATCH_SECTION(".data.CD_cbsync") = 0;
-CdlCB CD_cbready CTR_PSX_MATCH_SECTION(".data.CD_cbready") = 0;
-s32 CD_debug CTR_PSX_MATCH_SECTION(".data.CD_debug") = 0;
+CdlCB CD_cbsync;
+CdlCB CD_cbready;
+s32 CD_debug;
 
 // NOTE(aalhendi): The SDK stores unsigned response bytes as complete words.
 // CdStatus deliberately reads only the low byte of the first word.
-u32 CD_status CTR_PSX_MATCH_SECTION(".data.CD_status") = 0;
-u32 CD_status1 CTR_PSX_MATCH_SECTION(".data.CD_status1") = 0;
-u32 CD_nopen CTR_PSX_MATCH_SECTION(".data.CD_nopen") = 0;
-CdlLOC CD_pos CTR_PSX_MATCH_SECTION(".data.CD_pos") = {2, 0, 0, 0};
-u8 CD_mode CTR_PSX_MATCH_SECTION(".data.CD_mode") = 0;
-u8 CD_com CTR_PSX_MATCH_SECTION(".data.CD_com") = 0;
+u32 CD_status;
+u32 CD_status1;
+u32 CD_nopen;
+CdlLOC CD_pos = {2, 0, 0, 0};
+u8 CD_mode;
+u8 CD_com;
 
 // NOTE(aalhendi): These two initialized bytes have no recovered purpose or mutator.
-u8 CD_unresolved8008c43a[2] CTR_PSX_MATCH_SECTION(".data.CD_unresolved8008c43a") = {0, 0};
+u8 CD_unresolved8008c43a[2] = {0, 0};
 
 // NOTE(aalhendi): The old PSX compiler emits object labels without ELF type/size.
 // Annotate the real C definitions; these directives allocate no storage.
@@ -89,14 +89,14 @@ int CdPosToInt(CdlLOC *p)
 
 // NOTE(aalhendi): These are the four pointer words consumed by the controller
 // reset. Reg1, SPU and the intervening bytes remain outside these owners.
-volatile u8 *psxCdReg0 CTR_PSX_MATCH_SECTION(".data.psxCdReg0") = (volatile u8 *)0x1f801800;
-volatile u8 *psxCdReg2 CTR_PSX_MATCH_SECTION(".data.psxCdReg2") = (volatile u8 *)0x1f801802;
-volatile u8 *psxCdReg3 CTR_PSX_MATCH_SECTION(".data.psxCdReg3") = (volatile u8 *)0x1f801803;
-volatile u32 *CD_resetWordReg CTR_PSX_MATCH_SECTION(".data.CD_resetWordReg") = (volatile u32 *)0x1f801020;
+volatile u8 *psxCdReg0 = (volatile u8 *)0x1f801800;
+volatile u8 *psxCdReg2 = (volatile u8 *)0x1f801802;
+volatile u8 *psxCdReg3 = (volatile u8 *)0x1f801803;
+volatile u32 *CD_resetWordReg = (volatile u32 *)0x1f801020;
 
 // NOTE(aalhendi): Only these three initialized controller-state bytes are
 // consumed here; the following byte has no recovered ownership in this slice.
-volatile u8 CD_controllerState[3] CTR_PSX_MATCH_SECTION(".data.CD_controllerState") = {0, 0, 0};
+volatile u8 CD_controllerState[3] = {0, 0, 0};
 
 // NOTE(aalhendi): Annotate the real C owners for the old PSX compiler.
 __asm__(".type psxCdReg0,@object\n"

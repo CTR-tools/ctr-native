@@ -2,16 +2,16 @@
 
 void *PtrClipBuffer[4] CTR_PSX_MATCH_SECTION(".data.PtrClipBuffer") = {0};
 
-char s_ThreadPool[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_ThreadPool") = "ThreadPool";
-char s_InstancePool[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_InstancePool") = "InstancePool";
-char s_SmallStackPool[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_SmallStackPool") = "SmallStackPool";
-char s_MediumStackPool[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_MediumStackPool") = "MediumStackPool";
-char s_LargeStackPool[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_LargeStackPool") = "LargeStackPool";
-char s_ParticlePool[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_ParticlePool") = "ParticlePool";
-char s_OscillatorPool[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_OscillatorPool") = "OscillatorPool";
-char s_RainPool[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_RainPool") = "RainPool";
-char s_RENDER_BUCKET_INSTANCE[0x18] CTR_PSX_MATCH_SECTION(".rdata.s_RENDER_BUCKET_INSTANCE") = "RENDER_BUCKET_INSTANCE";
-char s_Clip_Buffer[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_Clip_Buffer") = "Clip Buffer";
+char s_ThreadPool[0xC] = "ThreadPool";
+char s_InstancePool[0x10] = "InstancePool";
+char s_SmallStackPool[0x10] = "SmallStackPool";
+char s_MediumStackPool[0x10] = "MediumStackPool";
+char s_LargeStackPool[0x10] = "LargeStackPool";
+char s_ParticlePool[0x10] = "ParticlePool";
+char s_OscillatorPool[0x10] = "OscillatorPool";
+char s_RainPool[0xC] = "RainPool";
+char s_RENDER_BUCKET_INSTANCE[0x18] = "RENDER_BUCKET_INSTANCE";
+char s_Clip_Buffer[0xC] = "Clip Buffer";
 
 #ifdef CTR_NATIVE
 // NOTE(aalhendi): Native keeps RenderBucket instance scratch outside MEMPACK

@@ -1,6 +1,6 @@
 #include <common.h>
 
-int RelicTime[3 * 18] CTR_PSX_MATCH_SECTION(".data.RelicTime") = {
+int RelicTime[3 * 18] = {
     // one row per track,
     // sapphire, gold, plat
     0x00013ec0, 0x000102c0, 0x0000c6c0, 0x00014a00, 0x00010a40, 0x0000ca80, 0x00015180, 0x0000ff00, 0x0000a8c0, 0x000120c0, 0x0000f3c0,
@@ -10,27 +10,27 @@ int RelicTime[3 * 18] CTR_PSX_MATCH_SECTION(".data.RelicTime") = {
     0x0000b7c0, 0x00034bc0, 0x0002f580, 0x00029b80, 0x0001af40, 0x000189c0, 0x00017700, 0x000189c0, 0x00015900, 0x00012840,
 };
 
-char s_crystal1[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_crystal1") = "crystal1";
-char s_fruitdisp[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_fruitdisp") = "fruitdisp";
-char s_timebox1[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_timebox1") = "timebox1";
+char s_crystal1[0xC] = "crystal1";
+char s_fruitdisp[0xC] = "fruitdisp";
+char s_timebox1[0xC] = "timebox1";
 s32 boolOpenTokenRelicMenu CTR_PSX_MATCH_SECTION(".data.boolOpenTokenRelicMenu") = 0;
-s32 ptrPushBufferUI CTR_PSX_MATCH_SECTION(".sdata.ptrPushBufferUI") = 0;
-s32 ptrFruitDisp CTR_PSX_MATCH_SECTION(".sdata.ptrFruitDisp") = 0;
-s32 menuReadyToPass CTR_PSX_MATCH_SECTION(".sdata.menuReadyToPass") = 0;
-s32 relicTime_1min CTR_PSX_MATCH_SECTION(".sbss.relicTime_1min") = 0;
-struct Instance *ptrRelic CTR_PSX_MATCH_SECTION(".sbss.ptrRelic") = NULL;
-s32 relicTime_1ms CTR_PSX_MATCH_SECTION(".sbss.relicTime_1ms") = 0;
-struct Instance *ptrHudCrystal CTR_PSX_MATCH_SECTION(".sbss.ptrHudCrystal") = NULL;
-struct Instance *ptrMenuCrystal CTR_PSX_MATCH_SECTION(".sbss.ptrMenuCrystal") = NULL;
-struct Instance *ptrHudT CTR_PSX_MATCH_SECTION(".sbss.ptrHudT") = NULL;
-struct Instance *ptrHudR CTR_PSX_MATCH_SECTION(".sbss.ptrHudR") = NULL;
-struct Instance *ptrHudC CTR_PSX_MATCH_SECTION(".sbss.ptrHudC") = NULL;
-struct Instance *ptrToken CTR_PSX_MATCH_SECTION(".sbss.ptrToken") = NULL;
-s32 relicTime_10ms CTR_PSX_MATCH_SECTION(".sbss.relicTime_10ms") = 0;
-struct Instance *ptrTimebox1 CTR_PSX_MATCH_SECTION(".sbss.ptrTimebox1") = NULL;
-s32 relicTime_10sec CTR_PSX_MATCH_SECTION(".sbss.relicTime_10sec") = 0;
-s32 relicTime_1sec CTR_PSX_MATCH_SECTION(".sbss.relicTime_1sec") = 0;
-struct PushBuffer pushBuffer_DecalMP CTR_PSX_MATCH_SECTION(".bss.pushBuffer_DecalMP") = {0};
+s32 ptrPushBufferUI;
+s32 ptrFruitDisp;
+s32 menuReadyToPass;
+s32 relicTime_1min;
+struct Instance *ptrRelic;
+s32 relicTime_1ms;
+struct Instance *ptrHudCrystal;
+struct Instance *ptrMenuCrystal;
+struct Instance *ptrHudT;
+struct Instance *ptrHudR;
+struct Instance *ptrHudC;
+struct Instance *ptrToken;
+s32 relicTime_10ms;
+struct Instance *ptrTimebox1;
+s32 relicTime_10sec;
+s32 relicTime_1sec;
+struct PushBuffer pushBuffer_DecalMP;
 
 enum UIInstanceConstants
 {

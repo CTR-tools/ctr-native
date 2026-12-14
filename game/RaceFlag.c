@@ -1,27 +1,27 @@
 #include <common.h>
 
-MATRIX matrixTitleFlag CTR_PSX_MATCH_SECTION(".data.matrixTitleFlag") = {.m =
-                                                                             {
-                                                                                 {-0xe93, -0x2aa, -0x607},
-                                                                                 {0xEA, -0x8cc, 0x1A9},
-                                                                                 {-0x662, 0x214, 0xE84},
-                                                                             },
+MATRIX matrixTitleFlag = {.m =
+                              {
+                                  {-0xe93, -0x2aa, -0x607},
+                                  {0xEA, -0x8cc, 0x1A9},
+                                  {-0x662, 0x214, 0xE84},
+                              },
 
-                                                                         .t = {0, 0, 0}};
-int checkerFlagVariables[5] CTR_PSX_MATCH_SECTION(".data.checkerFlagVariables") = {0, 0x96, 0, 0xB4, 0};
+                          .t = {0, 0, 0}};
+int checkerFlagVariables[5] = {0, 0x96, 0, 0xB4, 0};
 
 #include <ctr_gte_transfer.h>
 
-s32 RaceFlag_AnimationType CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s16 RaceFlag_Position CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s16 RaceFlag_TransitionSpeed CTR_PSX_MATCH_SECTION(".sdata") = 300;
-s16 RaceFlag_CanDraw CTR_PSX_MATCH_SECTION(".sdata") = 1;
-s16 RaceFlag_DrawInitialized CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s16 RaceFlag_DrawOrder CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 RaceFlag_LoadingTextAnimFrame CTR_PSX_MATCH_SECTION(".sdata") = -1;
-s32 RaceFlag_Transition CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 RaceFlag_ElapsedTime CTR_PSX_MATCH_SECTION(".sdata") = 0;
-s32 RaceFlag_CopyLoadStage CTR_PSX_MATCH_SECTION(".sdata") = -1;
+s32 RaceFlag_AnimationType;
+s16 RaceFlag_Position;
+s16 RaceFlag_TransitionSpeed = 300;
+s16 RaceFlag_CanDraw = 1;
+s16 RaceFlag_DrawInitialized;
+s16 RaceFlag_DrawOrder;
+s32 RaceFlag_LoadingTextAnimFrame = -1;
+s32 RaceFlag_Transition;
+s32 RaceFlag_ElapsedTime;
+s32 RaceFlag_CopyLoadStage = -1;
 
 // NOTE(aalhendi): The strip cursor starts one word before its first vertex.
 // Reserve that word inside native scratch RAM; PSX keeps its hardware addresses.

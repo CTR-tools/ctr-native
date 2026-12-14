@@ -1,6 +1,6 @@
 #include <common.h>
 
-struct ZoomData g_camZoomData[4] CTR_PSX_MATCH_SECTION(".data.g_camZoomData") = {
+struct ZoomData g_camZoomData[4] = {
     {.distMin = 0xB3,
 	 .distMax = 0xE0,
 	 .speedMin = 0x400,
@@ -34,7 +34,7 @@ struct ZoomData g_camZoomData[4] CTR_PSX_MATCH_SECTION(".data.g_camZoomData") = 
 	 .angle = {0x80, 0xE0, 0x60},
 	 .vertDistance = 0xA0},
 };
-s16 EndOfRace_Camera_Size[0x12] CTR_PSX_MATCH_SECTION(".data.EndOfRace_Camera_Size") = {
+s16 EndOfRace_Camera_Size[0x12] = {
     0,    // mode 0 (CAM_FollowDriver_Normal)
     -1,   // mode 1 (doesn't exist)
     -1,   // mode 2 (doesn't exist)
@@ -53,14 +53,14 @@ s16 EndOfRace_Camera_Size[0x12] CTR_PSX_MATCH_SECTION(".data.EndOfRace_Camera_Si
     0,    // mode F (first person)
     0,    // mode 10 (first person)
 };
-int Spin360_heightOffset_cameraPos[5] CTR_PSX_MATCH_SECTION(".data.Spin360_heightOffset_cameraPos") = {
+int Spin360_heightOffset_cameraPos[5] = {
     0,    // not possible
     0x80, // 1P
     0x60, // 2P
     0x80, // 3P
     0x80  // 4P
 };
-int Spin360_heightOffset_driverPos[5] CTR_PSX_MATCH_SECTION(".data.Spin360_heightOffset_driverPos") = {
+int Spin360_heightOffset_driverPos[5] = {
     0,    // not possible
     0x60, // 1P
     0x40, // 2P
@@ -72,14 +72,14 @@ struct
 {
 	SVec3 pos;
 	s16 pad;
-} FirstPersonCamera_PosOffset CTR_PSX_MATCH_SECTION(".sdata.FirstPersonCamera_PosOffset") = {{0, 0x60, 0}, 0};
+} FirstPersonCamera_PosOffset = {{0, 0x60, 0}, 0};
 struct
 {
 	SVec3 rot;
 	s16 pad;
-} FirstPersonCamera_RotOffset CTR_PSX_MATCH_SECTION(".sdata.FirstPersonCamera_RotOffset") = {{0x800, 0x800, 0}, 0};
+} FirstPersonCamera_RotOffset = {{0x800, 0x800, 0}, 0};
 
-struct ScratchpadStruct scratchpadStruct CTR_PSX_MATCH_SECTION(".bss.scratchpadStruct") = {0};
+struct ScratchpadStruct scratchpadStruct;
 
 
 enum

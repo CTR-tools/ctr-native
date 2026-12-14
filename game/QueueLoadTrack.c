@@ -1,8 +1,8 @@
 #include <common.h>
 
-struct RectMenu menuQueueLoadTrack CTR_PSX_MATCH_SECTION(".data.menuQueueLoadTrack") = {.stringIndexTitle = RECTMENU_STRING_NONE,
-                                                                                        .state = DISABLE_INPUT_ALLOW_FUNCPTRS, // no input, just funcPtr
-                                                                                        .funcPtr = QueueLoadTrack_MenuProc};
+struct RectMenu menuQueueLoadTrack = {.stringIndexTitle = RECTMENU_STRING_NONE,
+                                      .state = DISABLE_INPUT_ALLOW_FUNCPTRS, // no input, just funcPtr
+                                      .funcPtr = QueueLoadTrack_MenuProc};
 
 void QueueLoadTrack_MenuProc(struct RectMenu *menu)
 {

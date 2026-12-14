@@ -1,22 +1,22 @@
 #include <common.h>
 
-char s_screen18[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_screen18") = "screen18";
-char s_credit20[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit20") = "credit20";
-char s_credit19[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit19") = "credit19";
-char s_credit18[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit18") = "credit18";
-char s_credit17[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit17") = "credit17";
-char s_credit16[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit16") = "credit16";
-char s_credit15[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit15") = "credit15";
-char s_credit14[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit14") = "credit14";
-char s_credit13[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit13") = "credit13";
-char s_credit12[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit12") = "credit12";
-char s_credit11[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit11") = "credit11";
-char s_credit10[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_credit10") = "credit10";
-char s_screen15[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_screen15") = "screen15";
-char s_asphalt2[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_asphalt2") = "asphalt2";
-char s_asphalt1[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_asphalt1") = "asphalt1";
+char s_screen18[0xC] = "screen18";
+char s_credit20[0xC] = "credit20";
+char s_credit19[0xC] = "credit19";
+char s_credit18[0xC] = "credit18";
+char s_credit17[0xC] = "credit17";
+char s_credit16[0xC] = "credit16";
+char s_credit15[0xC] = "credit15";
+char s_credit14[0xC] = "credit14";
+char s_credit13[0xC] = "credit13";
+char s_credit12[0xC] = "credit12";
+char s_credit11[0xC] = "credit11";
+char s_credit10[0xC] = "credit10";
+char s_screen15[0xC] = "screen15";
+char s_asphalt2[0xC] = "asphalt2";
+char s_asphalt1[0xC] = "asphalt1";
 
-u8 characterIDs_2P_AIs[LOAD_2P_AI_SET_COUNT][LOAD_2P_AI_SET_RACER_COUNT] CTR_PSX_MATCH_SECTION(".data.characterIDs_2P_AIs") = {
+u8 characterIDs_2P_AIs[LOAD_2P_AI_SET_COUNT][LOAD_2P_AI_SET_RACER_COUNT] = {
     // polar, ngin, tiny, coco
     {6, 4, 2, 3},
 
@@ -38,7 +38,7 @@ u8 characterIDs_2P_AIs[LOAD_2P_AI_SET_COUNT][LOAD_2P_AI_SET_RACER_COUNT] CTR_PSX
     // ngin, pura cortex, coco
     {4, 7, 1, 2},
 };
-struct MetaDataLEV metaDataLEV[0x41] CTR_PSX_MATCH_SECTION(".data.metaDataLEV") = {
+struct MetaDataLEV metaDataLEV[0x41] = {
     [DINGO_CANYON] = {.hubID = 2,
 	                  .name_Debug = s_proto8,
 	                  .name_LNG = 110,
@@ -560,33 +560,33 @@ struct MetaDataLEV metaDataLEV[0x41] CTR_PSX_MATCH_SECTION(".data.metaDataLEV") 
 	               .characterID_Boss = -1,
 	               .characterID_Champion = -1},
 };
-s16 BeatBossPrize[6] CTR_PSX_MATCH_SECTION(".data.BeatBossPrize") = {0x62, 0x5E, 0x5F, 0x60, 0x61};
-int advCupTrackIDs[5 * 4] CTR_PSX_MATCH_SECTION(".data.advCupTrackIDs") = {// Red Gem Cup
-                                                                           CRASH_COVE, MYSTERY_CAVES, BLIZZARD_BLUFF, PAPU_PYRAMID,
+s16 BeatBossPrize[6] = {0x62, 0x5E, 0x5F, 0x60, 0x61};
+int advCupTrackIDs[5 * 4] = {// Red Gem Cup
+                             CRASH_COVE, MYSTERY_CAVES, BLIZZARD_BLUFF, PAPU_PYRAMID,
 
-                                                                           // Green Gem Cup
-                                                                           ROO_TUBES, COCO_PARK, POLAR_PASS, CORTEX_CASTLE,
+                             // Green Gem Cup
+                             ROO_TUBES, COCO_PARK, POLAR_PASS, CORTEX_CASTLE,
 
-                                                                           // Blue Gem Cup
-                                                                           TIGER_TEMPLE, SEWER_SPEEDWAY, DRAGON_MINES, N_GIN_LABS,
+                             // Blue Gem Cup
+                             TIGER_TEMPLE, SEWER_SPEEDWAY, DRAGON_MINES, N_GIN_LABS,
 
-                                                                           // Yellow Gem Cup
-                                                                           DINGO_CANYON, TINY_ARENA, HOT_AIR_SKYWAY, OXIDE_STATION,
+                             // Yellow Gem Cup
+                             DINGO_CANYON, TINY_ARENA, HOT_AIR_SKYWAY, OXIDE_STATION,
 
-                                                                           // Purple Gem Cup
-                                                                           ROO_TUBES, PAPU_PYRAMID, DRAGON_MINES, HOT_AIR_SKYWAY};
-s16 advHubTrackIDs[16] CTR_PSX_MATCH_SECTION(".data.advHubTrackIDs") = {// N Sane Beach
-                                                                        CRASH_COVE, ROO_TUBES, MYSTERY_CAVES, SEWER_SPEEDWAY,
+                             // Purple Gem Cup
+                             ROO_TUBES, PAPU_PYRAMID, DRAGON_MINES, HOT_AIR_SKYWAY};
+s16 advHubTrackIDs[16] = {// N Sane Beach
+                          CRASH_COVE, ROO_TUBES, MYSTERY_CAVES, SEWER_SPEEDWAY,
 
-                                                                        // Lost Ruins
-                                                                        TIGER_TEMPLE, COCO_PARK, DINGO_CANYON, PAPU_PYRAMID,
+                          // Lost Ruins
+                          TIGER_TEMPLE, COCO_PARK, DINGO_CANYON, PAPU_PYRAMID,
 
-                                                                        // Glacier Park
-                                                                        BLIZZARD_BLUFF, DRAGON_MINES, POLAR_PASS, TINY_ARENA,
+                          // Glacier Park
+                          BLIZZARD_BLUFF, DRAGON_MINES, POLAR_PASS, TINY_ARENA,
 
-                                                                        // Citadel City
-                                                                        CORTEX_CASTLE, HOT_AIR_SKYWAY, N_GIN_LABS, OXIDE_STATION};
-struct AdventureCup AdvCups[5] CTR_PSX_MATCH_SECTION(".data.AdvCups") = {
+                          // Citadel City
+                          CORTEX_CASTLE, HOT_AIR_SKYWAY, N_GIN_LABS, OXIDE_STATION};
+struct AdventureCup AdvCups[5] = {
     // Red Gem Cup
     {0xB9, {0x6c, 8, 8}},
 
@@ -602,42 +602,42 @@ struct AdventureCup AdvCups[5] CTR_PSX_MATCH_SECTION(".data.AdvCups") = {
     // Purple Gem Cup
     {0xBD, {0x6c, 8, 0x6c}},
 };
-s16 lng_challenge[6] CTR_PSX_MATCH_SECTION(".data.lng_challenge") = {0x163, 0x164, 0x165, 0x166, 0x167, 0x168};
-struct ArcadeCup ArcadeCups[4] CTR_PSX_MATCH_SECTION(".data.ArcadeCups") = {// Wumpa Cup
-                                                                            {.lngIndex_CupName = 0xC0,
-                                                                             .CupTrack =
-                                                                                 {
-                                                                                     {0x3, 0x51}, // Crash Cove
-                                                                                     {0x4, 0x59}, // Tiger Temple
-                                                                                     {0x2, 0x4F}, // Blizzard Bluff
-                                                                                     {0xE, 0x43}  // Coco Park
-                                                                                 }},
+s16 lng_challenge[6] = {0x163, 0x164, 0x165, 0x166, 0x167, 0x168};
+struct ArcadeCup ArcadeCups[4] = {// Wumpa Cup
+                                  {.lngIndex_CupName = 0xC0,
+                                   .CupTrack =
+                                       {
+                                           {0x3, 0x51}, // Crash Cove
+                                           {0x4, 0x59}, // Tiger Temple
+                                           {0x2, 0x4F}, // Blizzard Bluff
+                                           {0xE, 0x43}  // Coco Park
+                                       }},
 
-                                                                            {.lngIndex_CupName = 0xC1,
-                                                                             .CupTrack =
-                                                                                 {
-                                                                                     {0x6, 0x5B}, // Roo Tubes
-                                                                                     {0x0, 0x53}, // Dingo Canyon
-                                                                                     {0x1, 0x54}, // Dragon Mines
-                                                                                     {0x8, 0x57}  // Sewer Speedway
-                                                                                 }},
+                                  {.lngIndex_CupName = 0xC1,
+                                   .CupTrack =
+                                       {
+                                           {0x6, 0x5B}, // Roo Tubes
+                                           {0x0, 0x53}, // Dingo Canyon
+                                           {0x1, 0x54}, // Dragon Mines
+                                           {0x8, 0x57}  // Sewer Speedway
+                                       }},
 
-                                                                            {.lngIndex_CupName = 0xC2,
-                                                                             .CupTrack =
-                                                                                 {
-                                                                                     {0x9, 0x4e}, // Mystery Caves
-                                                                                     {0x5, 0x5A}, // Papu Pyramid
-                                                                                     {0xA, 0x4D}, // Cortex Castle
-                                                                                     {0xF, 0x44}  // Tiny Arena
-                                                                                 }},
+                                  {.lngIndex_CupName = 0xC2,
+                                   .CupTrack =
+                                       {
+                                           {0x9, 0x4e}, // Mystery Caves
+                                           {0x5, 0x5A}, // Papu Pyramid
+                                           {0xA, 0x4D}, // Cortex Castle
+                                           {0xF, 0x44}  // Tiny Arena
+                                       }},
 
-                                                                            {.lngIndex_CupName = 0xC3,
-                                                                             .CupTrack = {
-                                                                                 {0xC, 0x50}, // Polar Pass
-                                                                                 {0xB, 0x52}, // N Gin Labs
-                                                                                 {0x7, 0x4C}, // Hot Air Skyway
-                                                                                 {0x10, 0x55} // Slide Col
-                                                                             }}};
+                                  {.lngIndex_CupName = 0xC3,
+                                   .CupTrack = {
+                                       {0xC, 0x50}, // Polar Pass
+                                       {0xB, 0x52}, // N Gin Labs
+                                       {0x7, 0x4C}, // Hot Air Skyway
+                                       {0x10, 0x55} // Slide Col
+                                   }}};
 
 char s_credit9[8] CTR_PSX_MATCH_SECTION(".data.s_credit9") = "credit9";
 char s_credit8[8] CTR_PSX_MATCH_SECTION(".data.s_credit8") = "credit8";

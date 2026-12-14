@@ -1,9 +1,9 @@
 #include "VehCommon.h"
 
-SVec3 botCrashNavRot CTR_PSX_MATCH_SECTION(".sbss.botCrashNavRot") = {0};
-s32 vehicleCollisionImpactStrength CTR_PSX_MATCH_SECTION(".sbss.vehicleCollisionImpactStrength") = 0;
-Vec3 veh_physCrashForward CTR_PSX_MATCH_SECTION(".bss.veh_physCrashForward") = {0};
-MATRIX veh_physCrashMatrix CTR_PSX_MATCH_SECTION(".bss.veh_physCrashMatrix") = {0};
+SVec3 botCrashNavRot;
+s32 vehicleCollisionImpactStrength;
+Vec3 veh_physCrashForward;
+MATRIX veh_physCrashMatrix;
 
 enum
 {

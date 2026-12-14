@@ -2,19 +2,19 @@
 
 s16 PlayerCommentBoxHeight[4] CTR_PSX_MATCH_SECTION(".data.PlayerCommentBoxHeight") = {0, 0x19, 0xD, 0x13};
 s16 PlayerCommentBoxY[4] CTR_PSX_MATCH_SECTION(".data.PlayerCommentBoxY") = {0, 0x5, 0x3, 0x2};
-int lngIndex_FinishOrLoser[4] CTR_PSX_MATCH_SECTION(".data.lngIndex_FinishOrLoser") = {0x13C, // FINISHED!
-                                                                                       0xFFFF, 0xFFFF, 0xFFFF};
+int lngIndex_FinishOrLoser[4] = {0x13C, // FINISHED!
+                                 0xFFFF, 0xFFFF, 0xFFFF};
 
-struct RectMenu *ptrActiveMenu CTR_PSX_MATCH_SECTION(".sbss.ptrActiveMenu") = NULL;
-s16 framesRemainingInMenu CTR_PSX_MATCH_SECTION(".sbss.framesRemainingInMenu") = 0;
-Color menuRowHighlight_Green CTR_PSX_MATCH_SECTION(".bss.menuRowHighlight_Green") = {0};
-Color menuRowHighlight_Normal CTR_PSX_MATCH_SECTION(".bss.menuRowHighlight_Normal") = {0};
-s32 AnyPlayerTap CTR_PSX_MATCH_SECTION(".sbss.AnyPlayerTap") = 0;
-struct RectMenu *activeSubMenu CTR_PSX_MATCH_SECTION(".sbss.activeSubMenu") = NULL;
-s32 AnyPlayerHold CTR_PSX_MATCH_SECTION(".sbss.AnyPlayerHold") = 0;
-char ghostStrTrackTime[0x20] CTR_PSX_MATCH_SECTION(".bss.ghostStrTrackTime") = {0};
-s32 buttonHeldPerPlayer[4] CTR_PSX_MATCH_SECTION(".bss.buttonHeldPerPlayer") = {0};
-u32 buttonTapPerPlayer[4] CTR_PSX_MATCH_SECTION(".bss.buttonTapPerPlayer") = {0};
+struct RectMenu *ptrActiveMenu CTR_PSX_MATCH_SECTION(".sbss.ptrActiveMenu");
+s16 framesRemainingInMenu;
+Color menuRowHighlight_Green CTR_PSX_MATCH_SECTION(".bss.menuRowHighlight_Green");
+Color menuRowHighlight_Normal CTR_PSX_MATCH_SECTION(".bss.menuRowHighlight_Normal");
+s32 AnyPlayerTap CTR_PSX_MATCH_SECTION(".sbss.AnyPlayerTap");
+struct RectMenu *activeSubMenu;
+s32 AnyPlayerHold CTR_PSX_MATCH_SECTION(".sbss.AnyPlayerHold");
+char ghostStrTrackTime[0x20];
+s32 buttonHeldPerPlayer[4];
+u32 buttonTapPerPlayer[4];
 // NOTE(aalhendi): RECTMENU accesses ptrDesiredMenu via $gp in retail.
 extern struct RectMenu *ptrDesiredMenu CTR_PSX_MATCH_SECTION(".sbss");
 
@@ -39,7 +39,7 @@ void RECTMENU_DrawOuterRect_Edge(RECT *r, const Color *color, u32 param_3, u32 *
 	               : CTR_Box_DrawSolidBox(r, color, otMem, &GAME_TRACKER->backBuffer->primMem);
 }
 
-char s_timeString[0x14] CTR_PSX_MATCH_SECTION(".rdata.s_timeString") = "%ld:%ld%ld:%ld%ld";
+char s_timeString[0x14] = "%ld:%ld%ld:%ld%ld";
 
 char *RECTMENU_DrawTime(s32 ticks)
 {

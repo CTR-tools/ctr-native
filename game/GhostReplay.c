@@ -1,10 +1,10 @@
 #include <common.h>
 
-char s_ghost_record_buffer[0x14] CTR_PSX_MATCH_SECTION(".rdata.s_ghost_record_buffer") = "ghost record buffer";
-char s_GhostTape_[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_GhostTape_") = "ghost tape";
+char s_ghost_record_buffer[0x14] = "ghost record buffer";
+char s_GhostTape_[0xC] = "ghost tape";
 char s_ghost[8] CTR_PSX_MATCH_SECTION(".data.s_ghost") = "ghost";
-b16 boolGhostsDrawing CTR_PSX_MATCH_SECTION(".sbss.boolGhostsDrawing") = 0;
-struct GhostTape *ptrGhostTape[2] CTR_PSX_MATCH_SECTION(".bss.ptrGhostTape") = {0};
+b16 boolGhostsDrawing CTR_PSX_MATCH_SECTION(".sbss.boolGhostsDrawing");
+struct GhostTape *ptrGhostTape[2] CTR_PSX_MATCH_SECTION(".bss.ptrGhostTape");
 
 // NOTE(aalhendi): GhostReplay.c and GhostTape.c shared one retail translation
 // unit, so GhostReplay accesses these three GhostTape globals via $gp.

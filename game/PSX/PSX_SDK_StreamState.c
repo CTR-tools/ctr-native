@@ -1,28 +1,28 @@
 #include "PSX_SDK_StreamState.h"
 
-StStreamCallback St_streamCallback1 CTR_PSX_MATCH_SECTION(".bss.St_streamCallback1");
-StStreamCallback St_streamCallback2 CTR_PSX_MATCH_SECTION(".bss.St_streamCallback2");
-u32 St_state8009ebf4 CTR_PSX_MATCH_SECTION(".bss.St_state8009ebf4");
-u32 St_state8009ebf8 CTR_PSX_MATCH_SECTION(".bss.St_state8009ebf8");
-u32 St_state8009ebfc CTR_PSX_MATCH_SECTION(".bss.St_state8009ebfc");
-u32 St_state8009ec00 CTR_PSX_MATCH_SECTION(".bss.St_state8009ec00");
-u32 St_state8009ec04 CTR_PSX_MATCH_SECTION(".bss.St_state8009ec04");
-u32 St_streamMode CTR_PSX_MATCH_SECTION(".bss.St_streamMode");
-u32 St_maskEnd CTR_PSX_MATCH_SECTION(".bss.St_maskEnd");
-u32 St_mask CTR_PSX_MATCH_SECTION(".bss.St_mask");
-u16 St_state8009ec18 CTR_PSX_MATCH_SECTION(".bss.St_state8009ec18");
-u32 St_state8009ec1c CTR_PSX_MATCH_SECTION(".bss.St_state8009ec1c");
-u32 *St_ringBase CTR_PSX_MATCH_SECTION(".bss.St_ringBase");
-u32 St_state8009ec28 CTR_PSX_MATCH_SECTION(".bss.St_state8009ec28");
-u32 St_state8009ec2c CTR_PSX_MATCH_SECTION(".bss.St_state8009ec2c");
-u32 St_state8009ec30 CTR_PSX_MATCH_SECTION(".bss.St_state8009ec30");
-u32 St_ringCount CTR_PSX_MATCH_SECTION(".bss.St_ringCount");
-u32 St_maskStart CTR_PSX_MATCH_SECTION(".bss.St_maskStart");
+StStreamCallback St_streamCallback1;
+StStreamCallback St_streamCallback2;
+u32 St_state8009ebf4;
+u32 St_state8009ebf8;
+u32 St_state8009ebfc;
+u32 St_state8009ec00;
+u32 St_state8009ec04;
+u32 St_streamMode;
+u32 St_maskEnd;
+u32 St_mask;
+u16 St_state8009ec18;
+u32 St_state8009ec1c;
+u32 *St_ringBase;
+u32 St_state8009ec28;
+u32 St_state8009ec2c;
+u32 St_state8009ec30;
+u32 St_ringCount;
+u32 St_maskStart;
 // NOTE(aalhendi): The publisher records a full location and separate frame count.
-CdlLOC St_backloc CTR_PSX_MATCH_SECTION(".bss.St_backloc");
-u32 St_backframe CTR_PSX_MATCH_SECTION(".bss.St_backframe");
+CdlLOC St_backloc;
+u32 St_backframe;
 // NOTE(aalhendi): CdRead2 selects this mode gate; the getter and stream IRQ consume it.
-u32 St_state8009ec90 CTR_PSX_MATCH_SECTION(".bss.St_state8009ec90");
+u32 St_state8009ec90;
 
 #ifndef CTR_NATIVE
 // NOTE(aalhendi): Describe the genuine C objects for old GCC; these annotations emit no bytes.

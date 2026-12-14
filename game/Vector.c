@@ -1,7 +1,7 @@
 #include <common.h>
 #include <ctr_gte_transfer.h>
 
-u8 matrixTableBaked CTR_PSX_MATCH_SECTION(".sdata.matrixTableBaked") = 0;
+u8 matrixTableBaked;
 
 void Vector_SpecLightSpin2D(struct Instance *inst, const SVec3 *rot, const SVec3 *lightDir)
 {

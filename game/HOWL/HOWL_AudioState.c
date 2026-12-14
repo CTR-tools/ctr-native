@@ -1,7 +1,7 @@
 #include <common.h>
 
-s16 nTropyXA[6] CTR_PSX_MATCH_SECTION(".data.nTropyXA") = {0x47, 0x44, 0x40, 0x41, 0x42, 0x45};
-char reverbMode[0x38] CTR_PSX_MATCH_SECTION(".data.reverbMode") = {
+s16 nTropyXA[6] = {0x47, 0x44, 0x40, 0x41, 0x42, 0x45};
+char reverbMode[0x38] = {
     0x02, 0x01, 0x00, 0x01, 0x01, 0x01, 0x03, 0x00, 0x03, 0x01, 0x01, 0x01, 0x04, 0x03, 0x04, 0x04, 0x01, 0x01, 0x04,
     0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04, 0x00, 0x00, 0x0d, 0x00, 0x06, 0x00, 0x05, 0x00,
     0x01, 0x00, 0x07, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x01, 0x00, 0x02, 0x00, 0x03, 0x00, 0x00, 0x00,
@@ -9,13 +9,13 @@ char reverbMode[0x38] CTR_PSX_MATCH_SECTION(".data.reverbMode") = {
 
 u32 audioRNG CTR_PSX_MATCH_SECTION(".data.audioRNG") = 0x15A37E63;
 char s_HOWL[8] CTR_PSX_MATCH_SECTION(".data.s_HOWL") = "HOWL";
-AudioState audioState CTR_PSX_MATCH_SECTION(".sbss.audioState") = AUDIO_NONE;
-s16 desiredXA_RaceIntroIndex CTR_PSX_MATCH_SECTION(".sbss.desiredXA_RaceIntroIndex") = 0;
-s32 desiredXA_FinalLapIndex CTR_PSX_MATCH_SECTION(".sbss.desiredXA_FinalLapIndex") = 0;
-s16 desiredXA_RaceEndIndex CTR_PSX_MATCH_SECTION(".sbss.desiredXA_RaceEndIndex") = 0;
-s16 nTropyVoiceCount CTR_PSX_MATCH_SECTION(".sbss.nTropyVoiceCount") = 0;
-u8 boolNeedXASeek CTR_PSX_MATCH_SECTION(".sbss.boolNeedXASeek") = 0;
-s32 lastFeedbackFrame CTR_PSX_MATCH_SECTION(".sbss.lastFeedbackFrame") = 0;
+AudioState audioState = AUDIO_NONE;
+s16 desiredXA_RaceIntroIndex;
+s32 desiredXA_FinalLapIndex;
+s16 desiredXA_RaceEndIndex;
+s16 nTropyVoiceCount;
+u8 boolNeedXASeek;
+s32 lastFeedbackFrame CTR_PSX_MATCH_SECTION(".sbss.lastFeedbackFrame");
 // NOTE(aalhendi): HOWL_AudioState shared the retail HOWL TU, so sibling audio defaults use $gp.
 extern s32 engineAudioDefaults[2] CTR_PSX_MATCH_SECTION(".sbss");
 extern s32 engineDistanceDefaults[2] CTR_PSX_MATCH_SECTION(".sbss");

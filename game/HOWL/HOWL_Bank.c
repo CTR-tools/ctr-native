@@ -1,17 +1,17 @@
 #include <common.h>
 
-char s_LoadSampleBlock[0x14] CTR_PSX_MATCH_SECTION(".rdata.s_LoadSampleBlock") = "_LoadSampleBlock";
-s32 audioAllocSize CTR_PSX_MATCH_SECTION(".sbss.audioAllocSize") = 0;
-s32 numAudioSectors CTR_PSX_MATCH_SECTION(".sbss.numAudioSectors") = 0;
-u8 numAudioBanks CTR_PSX_MATCH_SECTION(".sbss.numAudioBanks") = 0;
-s32 g_audioAllocPtr CTR_PSX_MATCH_SECTION(".sbss.g_audioAllocPtr") = 0;
-u8 bankLoadStage CTR_PSX_MATCH_SECTION(".sbss.bankLoadStage") = 0;
-s32 bankSectorOffset CTR_PSX_MATCH_SECTION(".sbss.bankSectorOffset") = 0;
-s32 bankFlags CTR_PSX_MATCH_SECTION(".sbss.bankFlags") = 0;
-struct Bank *ptrLastBank CTR_PSX_MATCH_SECTION(".sbss.ptrLastBank") = NULL;
-struct SampleBlockHeader *ptrSampleBlock1 CTR_PSX_MATCH_SECTION(".sbss.ptrSampleBlock1") = NULL;
-struct SampleBlockHeader *ptrSampleBlock2 CTR_PSX_MATCH_SECTION(".sbss.ptrSampleBlock2") = NULL;
-struct Bank howlBanks[8] CTR_PSX_MATCH_SECTION(".bss.howlBanks") = {{0}};
+char s_LoadSampleBlock[0x14] = "_LoadSampleBlock";
+s32 audioAllocSize;
+s32 numAudioSectors;
+u8 numAudioBanks;
+s32 g_audioAllocPtr;
+u8 bankLoadStage;
+s32 bankSectorOffset;
+s32 bankFlags;
+struct Bank *ptrLastBank;
+struct SampleBlockHeader *ptrSampleBlock1;
+struct SampleBlockHeader *ptrSampleBlock2;
+struct Bank howlBanks[8] = {{0}};
 
 void Bank_ResetAllocator()
 {

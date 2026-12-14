@@ -1,18 +1,18 @@
 #include <common.h>
 
-char s_NO_EFFECT[0xc] CTR_PSX_MATCH_SECTION(".rdata.surface_names") = "NO_EFFECT";
-char s_SLOWDOWN[0xc] CTR_PSX_MATCH_SECTION(".rdata.surface_names") = "SLOWDOWN";
-char s_slowdirt[0xc] CTR_PSX_MATCH_SECTION(".rdata.surface_names") = "slowdirt";
-char s_slowgrass[0xc] CTR_PSX_MATCH_SECTION(".rdata.surface_names") = "slowgrass";
-char s_oceanasphalt[0x10] CTR_PSX_MATCH_SECTION(".rdata.surface_names") = "oceanasphalt";
-char s_steamasphalt[0x10] CTR_PSX_MATCH_SECTION(".rdata.surface_names") = "steamasphalt";
-char s_riverasphalt[0x10] CTR_PSX_MATCH_SECTION(".rdata.surface_names") = "riverasphalt";
-char s_sideslip[0xc] CTR_PSX_MATCH_SECTION(".rdata.surface_names") = "sideslip";
-char s_fastwater[0xc] CTR_PSX_MATCH_SECTION(".rdata.surface_names") = "fastwater";
-char s_hardpack[0xc] CTR_PSX_MATCH_SECTION(".rdata.surface_names") = "hardpack";
-char s_icy_road[0xc] CTR_PSX_MATCH_SECTION(".rdata.surface_names") = "icy road";
+char s_NO_EFFECT[0xc] = "NO_EFFECT";
+char s_SLOWDOWN[0xc] = "SLOWDOWN";
+char s_slowdirt[0xc] = "slowdirt";
+char s_slowgrass[0xc] = "slowgrass";
+char s_oceanasphalt[0x10] = "oceanasphalt";
+char s_steamasphalt[0x10] = "steamasphalt";
+char s_riverasphalt[0x10] = "riverasphalt";
+char s_sideslip[0xc] = "sideslip";
+char s_fastwater[0xc] = "fastwater";
+char s_hardpack[0xc] = "hardpack";
+char s_icy_road[0xc] = "icy road";
 
-struct Scrub MetaDataScrub[7] CTR_PSX_MATCH_SECTION(".data.MetaDataScrub") = {
+struct Scrub MetaDataScrub[7] = {
     // SOLID
     {s_SOILD, 0x3, 0xD00, 700},
 
@@ -34,7 +34,7 @@ struct Scrub MetaDataScrub[7] CTR_PSX_MATCH_SECTION(".data.MetaDataScrub") = {
     // NO SCRUB
     {s_NOSCRUB, 0x3, 0x3E800, 700},
 };
-struct Terrain MetaDataTerrain[0x15] CTR_PSX_MATCH_SECTION(".data.MetaDataTerrain") = {
+struct Terrain MetaDataTerrain[0x15] = {
     // asphalt
     [TERRAIN_ASPHALT] = {s_asphalt, 64, 256, 256, 256, 256, 0, 0, 256, 256, 256, {0, 0, 0, 0}, 17, -1, {{0xffff, 0x0040, 0x0100, 0x0100}}, 0x0100},
 

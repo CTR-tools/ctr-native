@@ -1,6 +1,6 @@
 #include <common.h>
 
-char s_lapString[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_lapString") = "%2.02d/%ld";
+char s_lapString[0xC] = "%2.02d/%ld";
 
 #ifndef UI_NUM_DRAW_POLY_GT4
 #define UI_NUM_DRAW_POLY_GT4(icon, x, y, prim, ot, c0, c1, c2, c3, transparency, scale)                                                              \

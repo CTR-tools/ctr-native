@@ -1,7 +1,7 @@
 #include <common.h>
 
-struct SongSeq songSeq[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.songSeq") = {{0}};
-struct Song songPool[2] CTR_PSX_MATCH_SECTION(".bss.songPool") = {{0}};
+struct SongSeq songSeq[NUM_SFX_CHANNELS] = {{0}};
+struct Song songPool[2] = {{0}};
 
 // NOTE(aalhendi): Retail reads the song offset unsigned before adding it to the data base.
 static inline struct CseqSongHeader *GetCseqSongHeader(u16 songID)

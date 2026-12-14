@@ -3,11 +3,11 @@
 // NOTE(aalhendi): Sibling HOWL units address boolAudioEnabled via $gp in retail.
 extern u8 boolAudioEnabled CTR_PSX_MATCH_SECTION(".sdata");
 
-s32 numBackup_ChannelStats CTR_PSX_MATCH_SECTION(".sbss.numBackup_ChannelStats") = 0;
-s16 currentVolume CTR_PSX_MATCH_SECTION(".sbss.currentVolume") = 0;
-u8 storedVolume CTR_PSX_MATCH_SECTION(".sbss.storedVolume") = 0;
-char boolStoringVolume CTR_PSX_MATCH_SECTION(".sbss.boolStoringVolume") = 0;
-struct ChannelStats channelStatsCurr[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.channelStatsCurr") = {0};
+s32 numBackup_ChannelStats;
+s16 currentVolume;
+u8 storedVolume;
+char boolStoringVolume;
+struct ChannelStats channelStatsCurr[NUM_SFX_CHANNELS];
 
 // NOTE(aalhendi): HOWL_Playback shared the retail HOWL_Load TU, so these five
 // volume and metadata pointers use $gp here.

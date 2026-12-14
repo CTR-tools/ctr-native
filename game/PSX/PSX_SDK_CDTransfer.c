@@ -10,7 +10,7 @@ extern int CD_ReadSectorAsyncController(void *destination, int wordCount);
 extern CdlCB CD_cbread;
 #define CD_READ_CALLBACK_PTR(page) (&CD_cbread)
 #else
-CdlCB CD_cbread CTR_PSX_MATCH_SECTION(".data.CD_cbread") = 0;
+CdlCB CD_cbread;
 __asm__(".type CD_cbread,@object\n.size CD_cbread,4\n");
 #define CD_READ_CALLBACK_PTR(page) ((CdlCB *)((page) - 21232u))
 #endif

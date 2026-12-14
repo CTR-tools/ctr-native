@@ -262,23 +262,22 @@ struct HowlVoiceData
                                           {&voiceData[15].index[18], 1},
                                           {&voiceData[15].index[20], 1},
                                       }}};
-int voiceSetPtr[0x10] CTR_PSX_MATCH_SECTION(".data.voiceSetPtr") = {
-    (int)&voiceData[0].voiceSet[0],  (int)&voiceData[1].voiceSet[0],  (int)&voiceData[2].voiceSet[0],  (int)&voiceData[3].voiceSet[0],
-    (int)&voiceData[4].voiceSet[0],  (int)&voiceData[5].voiceSet[0],  (int)&voiceData[6].voiceSet[0],  (int)&voiceData[7].voiceSet[0],
-    (int)&voiceData[8].voiceSet[0],  (int)&voiceData[9].voiceSet[0],  (int)&voiceData[10].voiceSet[0], (int)&voiceData[11].voiceSet[0],
-    (int)&voiceData[12].voiceSet[0], (int)&voiceData[13].voiceSet[0], (int)&voiceData[14].voiceSet[0], (int)&voiceData[15].voiceSet[0]};
-u8 g_voiceID[0x18] CTR_PSX_MATCH_SECTION(".data.g_voiceID") = {4, 1, 5, 2, 1, 1, 1, 3, 6, 6, 7, 7, 7, 7, 7, 4, 0, 0, 0, 0, 0, 8, 8, 8};
+int voiceSetPtr[0x10] = {(int)&voiceData[0].voiceSet[0],  (int)&voiceData[1].voiceSet[0],  (int)&voiceData[2].voiceSet[0],  (int)&voiceData[3].voiceSet[0],
+                         (int)&voiceData[4].voiceSet[0],  (int)&voiceData[5].voiceSet[0],  (int)&voiceData[6].voiceSet[0],  (int)&voiceData[7].voiceSet[0],
+                         (int)&voiceData[8].voiceSet[0],  (int)&voiceData[9].voiceSet[0],  (int)&voiceData[10].voiceSet[0], (int)&voiceData[11].voiceSet[0],
+                         (int)&voiceData[12].voiceSet[0], (int)&voiceData[13].voiceSet[0], (int)&voiceData[14].voiceSet[0], (int)&voiceData[15].voiceSet[0]};
+u8 g_voiceID[0x18] = {4, 1, 5, 2, 1, 1, 1, 3, 6, 6, 7, 7, 7, 7, 7, 4, 0, 0, 0, 0, 0, 8, 8, 8};
 
-u8 boolCanPlayVoicelines CTR_PSX_MATCH_SECTION(".sbss.boolCanPlayVoicelines") = 0;
-char boolCanPlayWrongWaySFX CTR_PSX_MATCH_SECTION(".sbss.boolCanPlayWrongWaySFX") = 0;
-s16 voicelineCooldown CTR_PSX_MATCH_SECTION(".sbss.voicelineCooldown") = 0;
-struct ChannelStats channelStatsPrev[NUM_SFX_CHANNELS] CTR_PSX_MATCH_SECTION(".bss.channelStatsPrev") = {0};
-s32 voicelineBackup[4] CTR_PSX_MATCH_SECTION(".bss.voicelineBackup") = {0};
-struct LinkedList Voiceline1 CTR_PSX_MATCH_SECTION(".bss.Voiceline1") = {0};
-struct LinkedList Voiceline2 CTR_PSX_MATCH_SECTION(".bss.Voiceline2") = {0};
-struct VoicelineItem voicelinePool[8] CTR_PSX_MATCH_SECTION(".bss.voicelinePool") = {0};
-s32 timeSet1[0x10] CTR_PSX_MATCH_SECTION(".bss.timeSet1") = {0};
-s32 timeSet2[0x10] CTR_PSX_MATCH_SECTION(".bss.timeSet2") = {0};
+u8 boolCanPlayVoicelines;
+char boolCanPlayWrongWaySFX;
+s16 voicelineCooldown;
+struct ChannelStats channelStatsPrev[NUM_SFX_CHANNELS];
+s32 voicelineBackup[4];
+struct LinkedList Voiceline1;
+struct LinkedList Voiceline2;
+struct VoicelineItem voicelinePool[8];
+s32 timeSet1[0x10];
+s32 timeSet2[0x10];
 // NOTE(aalhendi): HOWL_Voiceline shared the retail HOWL TU, so sibling scalars use $gp.
 extern struct CseqHeader *ptrCseqHeader CTR_PSX_MATCH_SECTION(".sbss");
 extern s16 desiredXA_RaceIntroIndex CTR_PSX_MATCH_SECTION(".sbss");

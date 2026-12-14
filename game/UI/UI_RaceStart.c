@@ -1,16 +1,16 @@
 #include <common.h>
 
-s16 advCupStringIndex[6] CTR_PSX_MATCH_SECTION(".data.advCupStringIndex") = {0xB9, // RED
-                                                                             0xBA, // GREEN
-                                                                             0xBB, // BLUE
-                                                                             0xBC, // YELLOW
-                                                                             0xBD, // PURPLE
-                                                                             0};
-s16 arcadeVsCupStringIndex[6] CTR_PSX_MATCH_SECTION(".data.arcadeVsCupStringIndex") = {0xC0, // WUMPA
-                                                                                       0xC1, // CRYSTAL
-                                                                                       0xC2, // NITRO
-                                                                                       0xC3, // CRASH
-                                                                                       0,    0};
+s16 advCupStringIndex[6] = {0xB9, // RED
+                            0xBA, // GREEN
+                            0xBB, // BLUE
+                            0xBC, // YELLOW
+                            0xBD, // PURPLE
+                            0};
+s16 arcadeVsCupStringIndex[6] = {0xC0, // WUMPA
+                                 0xC1, // CRYSTAL
+                                 0xC2, // NITRO
+                                 0xC3, // CRASH
+                                 0,    0};
 
 enum UIRaceStartConstants
 {

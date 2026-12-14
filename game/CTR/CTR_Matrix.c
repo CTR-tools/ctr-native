@@ -1,7 +1,7 @@
 #include <common.h>
 
-u8 matrixToRotInitialAxis[8] CTR_PSX_MATCH_SECTION(".data.matrixToRotInitialAxis") = {0, 1, 2, 0};
-u8 matrixToRotNextAxis[8] CTR_PSX_MATCH_SECTION(".data.matrixToRotNextAxis") = {1, 2, 0, 1};
+u8 matrixToRotInitialAxis[8] = {0, 1, 2, 0};
+u8 matrixToRotNextAxis[8] = {1, 2, 0, 1};
 
 // NOTE(aalhendi): Keep retail's row/diagonal address evaluation order.
 #define CTR_MATRIX_ROW(matrix, axis)            ((s16 *)((axis) * sizeof((matrix)->m[0]) + (u8 *)(matrix)))

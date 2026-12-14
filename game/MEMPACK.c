@@ -1,7 +1,7 @@
 #include <common.h>
 
-struct Mempack *PtrMempack CTR_PSX_MATCH_SECTION(".sdata.PtrMempack") = &mempack[0];
-struct Mempack mempack[4] CTR_PSX_MATCH_SECTION(".bss.mempack") = {0};
+struct Mempack *PtrMempack = &mempack[0];
+struct Mempack mempack[4];
 
 void MEMPACK_Init(s32 ramSize)
 {

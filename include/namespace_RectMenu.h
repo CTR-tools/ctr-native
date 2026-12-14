@@ -203,7 +203,7 @@ extern u32 battleSetup_Color_UI_2 CTR_PSX_MATCH_SECTION(".data");
 extern Color DrawSolidBoxColor0 CTR_PSX_MATCH_SECTION(".data");
 extern Color DrawSolidBoxColor1 CTR_PSX_MATCH_SECTION(".data");
 extern Color DrawSolidBoxColor2 CTR_PSX_MATCH_SECTION(".data");
-extern char strcatData1_colon[] CTR_PSX_MATCH_SECTION(".data");
+extern char strcatData1_colon[];
 extern s16 framesRemainingInMenu;
 extern struct RectMenu *activeSubMenu;
 extern s16 stringIndexSaveCupProgress;

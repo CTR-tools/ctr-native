@@ -1,8 +1,8 @@
 #include <common.h>
 
-struct RacingWheelData g_rwd[4] CTR_PSX_MATCH_SECTION(".data.g_rwd") = {{0x80, 7, 0x5F}, {0x80, 7, 0x5F}, {0x80, 7, 0x5F}, {0x80, 7, 0x5F}};
+struct RacingWheelData g_rwd[4] = {{0x80, 7, 0x5F}, {0x80, 7, 0x5F}, {0x80, 7, 0x5F}, {0x80, 7, 0x5F}};
 
-b16 boolHasLoadedOptions CTR_PSX_MATCH_SECTION(".sbss.boolHasLoadedOptions") = 0;
+b16 boolHasLoadedOptions;
 
 void RaceConfig_LoadGameOptions(void)
 {

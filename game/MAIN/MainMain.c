@@ -1,19 +1,19 @@
 #include <common.h>
 
-char kartHwlPath[0x14] CTR_PSX_MATCH_SECTION(".data.kartHwlPath") = "\\sounds\\kart.hwl;1";
+char kartHwlPath[0x14] = "\\sounds\\kart.hwl;1";
 
-char s_PathTo_Bigfile[0x14] CTR_PSX_MATCH_SECTION(".rdata.s_PathTo_Bigfile") = "\\BIGFILE.BIG;1";
-s32 mainGameState CTR_PSX_MATCH_SECTION(".sdata.mainGameState") = 0;
+char s_PathTo_Bigfile[0x14] = "\\BIGFILE.BIG;1";
+s32 mainGameState;
 LoadStage g_loadingStage CTR_PSX_MATCH_SECTION(".sdata.g_loadingStage") = LOAD_IDLE;
 u32 g_loadingLevIdToLoad CTR_PSX_MATCH_SECTION(".sdata.g_loadingLevIdToLoad") = MAIN_MENU_LEVEL;
 u32 g_loadingAddBitsConfig0 CTR_PSX_MATCH_SECTION(".sdata.g_loadingAddBitsConfig0") = 0;
 u32 g_loadingRemBitsConfig0 CTR_PSX_MATCH_SECTION(".sdata.g_loadingRemBitsConfig0") = 0;
 u32 g_loadingAddBitsConfig8 CTR_PSX_MATCH_SECTION(".sdata.g_loadingAddBitsConfig8") = 0;
 u32 g_loadingRemBitsConfig8 CTR_PSX_MATCH_SECTION(".sdata.g_loadingRemBitsConfig8") = 0;
-struct BigHeader *ptrBigfile1 CTR_PSX_MATCH_SECTION(".sbss.ptrBigfile1") = NULL;
-char **lngStrings CTR_PSX_MATCH_SECTION(".sbss.lngStrings") = NULL;
-s16 boolDraw3D_AdvMask CTR_PSX_MATCH_SECTION(".sbss.boolDraw3D_AdvMask") = 0;
-s32 boolSoundPaused CTR_PSX_MATCH_SECTION(".sbss.boolSoundPaused") = 0;
+struct BigHeader *ptrBigfile1 CTR_PSX_MATCH_SECTION(".sbss.ptrBigfile1");
+char **lngStrings CTR_PSX_MATCH_SECTION(".sbss.lngStrings");
+s16 boolDraw3D_AdvMask CTR_PSX_MATCH_SECTION(".sbss.boolDraw3D_AdvMask");
+s32 boolSoundPaused CTR_PSX_MATCH_SECTION(".sbss.boolSoundPaused");
 MainMenuState mainMenuState CTR_PSX_MATCH_SECTION(".bss.mainMenuState") = MAIN_MENU_TITLE;
 // NOTE(aalhendi): MainMain shared the retail MAIN TU, so tracker and gamepad pointers use $gp.
 extern struct GameTracker *g_gameTrackerPtr CTR_PSX_MATCH_SECTION(".sdata");

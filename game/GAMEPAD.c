@@ -1,6 +1,6 @@
 #include <common.h>
 
-struct GamepadButtonMap gamepadMapBtn[20] CTR_PSX_MATCH_SECTION(".data.gamepadMapBtn") = {
+struct GamepadButtonMap gamepadMapBtn[20] = {
     {// RAW_BTN_UP = 0x10
 	 .rawInput = 0x10001000,
 
@@ -99,7 +99,7 @@ struct GamepadButtonMap gamepadMapBtn[20] CTR_PSX_MATCH_SECTION(".data.gamepadMa
     //{} - null
 };
 
-u8 padActuatorAlignment[8] CTR_PSX_MATCH_SECTION(".sdata") = {0, 1, 0xff, 0xff, 0xff, 0xff, 1, 0};
+u8 padActuatorAlignment[8] = {0, 1, 0xff, 0xff, 0xff, 0xff, 1, 0};
 
 void GAMEPAD_Init(struct GamepadSystem *gGamepads)
 {

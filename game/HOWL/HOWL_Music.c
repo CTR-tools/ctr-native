@@ -1,22 +1,22 @@
 #include <common.h>
 
-char levBank_FX[0x20] CTR_PSX_MATCH_SECTION(".data.levBank_FX") = {
+char levBank_FX[0x20] = {
     0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f, 0x10,
     0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x00, 0x00,
 };
-char levBank_Song[0x20] CTR_PSX_MATCH_SECTION(".data.levBank_Song") = {
+char levBank_Song[0x20] = {
     0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0a, 0x0b, 0x0c, 0x0d, 0x0e, 0x0f,
     0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x1a, 0x1a, 0x1a, 0x1a, 0x1a, 0x00, 0x00,
 };
 
-s32 bankCount CTR_PSX_MATCH_SECTION(".sbss.bankCount") = 0;
-s32 bankPodiumStage CTR_PSX_MATCH_SECTION(".sbss.bankPodiumStage") = 0;
-u8 bankLoad54 CTR_PSX_MATCH_SECTION(".sbss.bankLoad54") = 0;
-s32 cseqBoolPlay CTR_PSX_MATCH_SECTION(".sbss.cseqBoolPlay") = 0;
-u32 cseqHighestIndex CTR_PSX_MATCH_SECTION(".sbss.cseqHighestIndex") = 0;
-s32 cseqTempo CTR_PSX_MATCH_SECTION(".sbss.cseqTempo") = 0;
-u8 musicLoadInProgress CTR_PSX_MATCH_SECTION(".sbss.musicLoadInProgress") = 0;
-u8 musicLoadStage CTR_PSX_MATCH_SECTION(".sbss.musicLoadStage") = 0;
+s32 bankCount;
+s32 bankPodiumStage;
+u8 bankLoad54;
+s32 cseqBoolPlay;
+u32 cseqHighestIndex;
+s32 cseqTempo;
+u8 musicLoadInProgress;
+u8 musicLoadStage;
 
 void Music_SetIntro(void)
 {

@@ -1,15 +1,15 @@
 #include <common.h>
 
-s32 memcard_stage CTR_PSX_MATCH_SECTION(".sdata.memcard_stage") = 0;
-u8 *memcard_ptrStart CTR_PSX_MATCH_SECTION(".sdata.memcard_ptrStart") = NULL;
-s32 memcard_fd CTR_PSX_MATCH_SECTION(".sdata.memcard_fd") = -1;
-s32 memcard_remainingAttempts CTR_PSX_MATCH_SECTION(".sdata.memcard_remainingAttempts") = 8;
-s32 memcardFileSize CTR_PSX_MATCH_SECTION(".sbss.memcardFileSize") = 0;
-s32 memoryCard_SizeRemaining CTR_PSX_MATCH_SECTION(".sbss.memoryCard_SizeRemaining") = 0;
-s32 memcardSlot CTR_PSX_MATCH_SECTION(".sbss.memcardSlot") = 0;
-s32 memcardIconSize CTR_PSX_MATCH_SECTION(".sbss.memcardIconSize") = 0;
-char s_memcardFileCurr[0x20] CTR_PSX_MATCH_SECTION(".bss.s_memcardFileCurr") = {0};
-char s_memcardFindGhostFile[0x20] CTR_PSX_MATCH_SECTION(".bss.s_memcardFindGhostFile") = {0};
+s32 memcard_stage;
+u8 *memcard_ptrStart;
+s32 memcard_fd = -1;
+s32 memcard_remainingAttempts = 8;
+s32 memcardFileSize;
+s32 memoryCard_SizeRemaining CTR_PSX_MATCH_SECTION(".sbss.memoryCard_SizeRemaining");
+s32 memcardSlot;
+s32 memcardIconSize;
+char s_memcardFileCurr[0x20];
+char s_memcardFindGhostFile[0x20];
 
 int MEMCARD_NewTask(int slotIdx, char *name, u8 *ptrMemcard, int fileSize)
 {

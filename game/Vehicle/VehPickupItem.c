@@ -1,10 +1,10 @@
 #include "VehCommon.h"
 
-char s_akubeam1[0xc] CTR_PSX_MATCH_SECTION(".rdata.s_akubeam1") = "akubeam1";
-char s_bombtracker1[0x10] CTR_PSX_MATCH_SECTION(".rdata.s_bombtracker1") = "bombtracker1";
-char s_shielddark[0xc] CTR_PSX_MATCH_SECTION(".rdata.s_shielddark") = "shielddark";
-char s_highlight[0xc] CTR_PSX_MATCH_SECTION(".rdata.s_highlight") = "highlight";
-char s_warpball[0xc] CTR_PSX_MATCH_SECTION(".rdata.s_warpball") = "warpball";
+char s_akubeam1[0xc] = "akubeam1";
+char s_bombtracker1[0x10] = "bombtracker1";
+char s_shielddark[0xc] = "shielddark";
+char s_highlight[0xc] = "highlight";
+char s_warpball[0xc] = "warpball";
 
 typedef s16 VehPickupItemSignedHalfword CTR_MAY_ALIAS;
 

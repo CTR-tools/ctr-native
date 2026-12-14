@@ -1,6 +1,6 @@
 #include <common.h>
 
-DriverModelExtraSlot driverModelExtras[LOAD_DRIVER_MODEL_EXTRA_COUNT] CTR_PSX_MATCH_SECTION(".data.driverModelExtras") = {
+DriverModelExtraSlot driverModelExtras[LOAD_DRIVER_MODEL_EXTRA_COUNT] = {
     [0] = {.fileBase = 0},
     [1] = {.fileBase = 0},
     [2] = {.fileBase = 0},

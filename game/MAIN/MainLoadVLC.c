@@ -1,8 +1,8 @@
 #include <common.h>
 
-char s_VlcTable[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_VlcTable") = "VlcTable";
+char s_VlcTable[0xC] = "VlcTable";
 void *ptrVlcTable CTR_PSX_MATCH_SECTION(".sdata.ptrVlcTable") = NULL;
-s32 bool_IsLoaded_VlcTable CTR_PSX_MATCH_SECTION(".sdata.bool_IsLoaded_VlcTable") = 0;
+s32 bool_IsLoaded_VlcTable;
 
 void MainLoadVLC_Callback(struct LoadQueueSlot *param_1)
 {

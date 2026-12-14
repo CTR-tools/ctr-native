@@ -1,8 +1,8 @@
 #include <common.h>
 
-s16 rankIconsDesired[8] CTR_PSX_MATCH_SECTION(".data.rankIconsDesired") = {0, 1, 2, 3, 4, 5, 6, 7};
-s16 rankIconsCurr[8] CTR_PSX_MATCH_SECTION(".data.rankIconsCurr") = {0, 1, 2, 3, 4, 5, 6, 7};
-s16 rankIconsTransitionTimer[8] CTR_PSX_MATCH_SECTION(".data.rankIconsTransitionTimer") = {0};
+s16 rankIconsDesired[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+s16 rankIconsCurr[8] = {0, 1, 2, 3, 4, 5, 6, 7};
+s16 rankIconsTransitionTimer[8];
 
 #include <ctr_gte_transfer.h>
 

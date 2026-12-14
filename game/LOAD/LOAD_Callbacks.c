@@ -1,6 +1,6 @@
 #include <common.h>
 
-struct Level *ptrLevelFile CTR_PSX_MATCH_SECTION(".sdata") = NULL;
+struct Level *ptrLevelFile;
 char s_FILE[8] CTR_PSX_MATCH_SECTION(".data.s_FILE") = "FILE";
 u8 levBigLodIndex[8] CTR_PSX_MATCH_SECTION(".data.levBigLodIndex") = {0, 2, 4, 4, 6, 6, 6, 6};
 char s_ndi[4] CTR_PSX_MATCH_SECTION(".data.s_ndi") = "ndi";

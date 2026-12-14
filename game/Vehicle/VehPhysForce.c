@@ -1,96 +1,94 @@
 #include "VehCommon.h"
 
-struct MatrixND
-    matArr01[0xB] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") =
-        {
-            [0] = {.m =
-			           {
-                           {0, -19, -537},
-                           {0, -26, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4262, // Sneaky ND trick
-			       .t = {3686, 0, 0}},
-            [1] = {.m =
-			           {
-                           {0, 45, -789},
-                           {0, -53, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4429, // Sneaky ND trick
-			       .t = {3276, 0, 0}},
-            [2] = {.m =
-			           {
-                           {0, 359, -162},
-                           {0, -82, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4096, // Sneaky ND trick
-			       .t = {3596, 0, 0}},
-            [3] = {.m =
-			           {
-                           {0, 779, 720},
-                           {0, -112, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4420, // Sneaky ND trick
-			       .t = {4300, 0, 0}},
-            [4] = {.m =
-			           {
-                           {0, 1234, 1471},
-                           {0, -142, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4217, // Sneaky ND trick
-			       .t = {5004, 0, 0}},
-            [5] = {.m =
-			           {
-                           {0, 1685, 1994},
-                           {0, -171, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 3974, // Sneaky ND trick
-			       .t = {5324, 0, 0}},
-            [6] = {.m =
-			           {
-                           {0, 2093, 1958},
-                           {0, -198, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 3771, // Sneaky ND trick
-			       .t = {5233, 0, 0}},
-            [7] = {.m =
-			           {
-                           {0, 2385, 1690},
-                           {0, -222, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 3686, // Sneaky ND trick
-			       .t = {5006, 0, 0}},
-            [8] = {.m =
-			           {
-                           {0, 2431, 1398},
-                           {0, -243, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 3750, // Sneaky ND trick
-			       .t = {4710, 0, 0}},
-            [9] = {.m =
-			           {
-                           {0, 2361, 1115},
-                           {0, -259, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 3891, // Sneaky ND trick
-			       .t = {4414, 0, 0}},
-            [10] = {.m =
-			            {
-                            {0, 2232, 946},
-                            {0, -269, 0},
-                            {0, 0, 4096},
-                        },
-			        .extraShort = 4032, // Sneaky ND trick
-			        .t = {4186, 0, 0}},
+struct MatrixND matArr01[0xB] = {
+    [0] = {.m =
+	           {
+                   {0, -19, -537},
+                   {0, -26, 0},
+                   {0, 0, 4096},
+               },
+	       .extraShort = 4262, // Sneaky ND trick
+	       .t = {3686, 0, 0}},
+    [1] = {.m =
+	           {
+                   {0, 45, -789},
+                   {0, -53, 0},
+                   {0, 0, 4096},
+               },
+	       .extraShort = 4429, // Sneaky ND trick
+	       .t = {3276, 0, 0}},
+    [2] = {.m =
+	           {
+                   {0, 359, -162},
+                   {0, -82, 0},
+                   {0, 0, 4096},
+               },
+	       .extraShort = 4096, // Sneaky ND trick
+	       .t = {3596, 0, 0}},
+    [3] = {.m =
+	           {
+                   {0, 779, 720},
+                   {0, -112, 0},
+                   {0, 0, 4096},
+               },
+	       .extraShort = 4420, // Sneaky ND trick
+	       .t = {4300, 0, 0}},
+    [4] = {.m =
+	           {
+                   {0, 1234, 1471},
+                   {0, -142, 0},
+                   {0, 0, 4096},
+               },
+	       .extraShort = 4217, // Sneaky ND trick
+	       .t = {5004, 0, 0}},
+    [5] = {.m =
+	           {
+                   {0, 1685, 1994},
+                   {0, -171, 0},
+                   {0, 0, 4096},
+               },
+	       .extraShort = 3974, // Sneaky ND trick
+	       .t = {5324, 0, 0}},
+    [6] = {.m =
+	           {
+                   {0, 2093, 1958},
+                   {0, -198, 0},
+                   {0, 0, 4096},
+               },
+	       .extraShort = 3771, // Sneaky ND trick
+	       .t = {5233, 0, 0}},
+    [7] = {.m =
+	           {
+                   {0, 2385, 1690},
+                   {0, -222, 0},
+                   {0, 0, 4096},
+               },
+	       .extraShort = 3686, // Sneaky ND trick
+	       .t = {5006, 0, 0}},
+    [8] = {.m =
+	           {
+                   {0, 2431, 1398},
+                   {0, -243, 0},
+                   {0, 0, 4096},
+               },
+	       .extraShort = 3750, // Sneaky ND trick
+	       .t = {4710, 0, 0}},
+    [9] = {.m =
+	           {
+                   {0, 2361, 1115},
+                   {0, -259, 0},
+                   {0, 0, 4096},
+               },
+	       .extraShort = 3891, // Sneaky ND trick
+	       .t = {4414, 0, 0}},
+    [10] = {.m =
+	            {
+                    {0, 2232, 946},
+                    {0, -269, 0},
+                    {0, 0, 4096},
+                },
+	        .extraShort = 4032, // Sneaky ND trick
+	        .t = {4186, 0, 0}},
 };
 struct MatrixND matArr02[0x1] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
     [0] = {.m =
@@ -102,84 +100,82 @@ struct MatrixND matArr02[0x1] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = 
 	       .extraShort = 4096, // Sneaky ND trick
 	       .t = {4096, 0, 0}},
 };
-struct MatrixND
-    matArr03[0x9] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") =
-        {
-            [0] = {.m =
-			           {
-                           {0, 1896, 865},
-                           {0, -243, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 4057, // Sneaky ND trick
-			       .t = {4171, 0, 0}},
-            [1] = {.m =
-			           {
-                           {0, 1502, 844},
-                           {0, -171, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 3974, // Sneaky ND trick
-			       .t = {4338, 0, 0}},
-            [2] = {.m =
-			           {
-                           {0, 716, 792},
-                           {0, -82, 0},
-                           {0, 0, 4096},
-                       },
-			       .extraShort = 3891, // Sneaky ND trick
-			       .t = {4505, 0, 0}},
-            [3] = {.m =
-			           {
-                           {0, 481, 1014},
-                           {0, -2, 0},
-                           {0, 0, 4915},
-                       },
-			       .extraShort = 3276, // Sneaky ND trick
-			       .t = {4915, 0, 0}},
-            [4] = {.m =
-			           {
-                           {0, 297, 541},
-                           {0, -2, 0},
-                           {0, 0, 4596},
-                       },
-			       .extraShort = 3595, // Sneaky ND trick
-			       .t = {4596, 0, 0}},
-            [5] = {.m =
-			           {
-                           {0, -22, -203},
-                           {0, -2, 0},
-                           {0, 0, 4005},
-                       },
-			       .extraShort = 4186, // Sneaky ND trick
-			       .t = {4005, 0, 0}},
-            [6] = {.m =
-			           {
-                           {0, -224, -389},
-                           {0, -2, 0},
-                           {0, 0, 3686},
-                       },
-			       .extraShort = 4505, // Sneaky ND trick
-			       .t = {3686, 0, 0}},
-            [7] = {.m =
-			           {
-                           {0, -287, -439},
-                           {0, -2, 0},
-                           {0, 0, 3792},
-                       },
-			       .extraShort = 4399, // Sneaky ND trick
-			       .t = {3792, 0, 0}},
-            [8] = {.m =
-			           {
-                           {0, -142, -220},
-                           {0, -2, 0},
-                           {0, 0, 3989},
-                       },
-			       .extraShort = 4202, // Sneaky ND trick
-			       .t = {3989, 0, 0}},
+struct MatrixND matArr03[0x9] = {
+    [0] = {.m =
+	           {
+                   {0, 1896, 865},
+                   {0, -243, 0},
+                   {0, 0, 4096},
+               },
+	       .extraShort = 4057, // Sneaky ND trick
+	       .t = {4171, 0, 0}},
+    [1] = {.m =
+	           {
+                   {0, 1502, 844},
+                   {0, -171, 0},
+                   {0, 0, 4096},
+               },
+	       .extraShort = 3974, // Sneaky ND trick
+	       .t = {4338, 0, 0}},
+    [2] = {.m =
+	           {
+                   {0, 716, 792},
+                   {0, -82, 0},
+                   {0, 0, 4096},
+               },
+	       .extraShort = 3891, // Sneaky ND trick
+	       .t = {4505, 0, 0}},
+    [3] = {.m =
+	           {
+                   {0, 481, 1014},
+                   {0, -2, 0},
+                   {0, 0, 4915},
+               },
+	       .extraShort = 3276, // Sneaky ND trick
+	       .t = {4915, 0, 0}},
+    [4] = {.m =
+	           {
+                   {0, 297, 541},
+                   {0, -2, 0},
+                   {0, 0, 4596},
+               },
+	       .extraShort = 3595, // Sneaky ND trick
+	       .t = {4596, 0, 0}},
+    [5] = {.m =
+	           {
+                   {0, -22, -203},
+                   {0, -2, 0},
+                   {0, 0, 4005},
+               },
+	       .extraShort = 4186, // Sneaky ND trick
+	       .t = {4005, 0, 0}},
+    [6] = {.m =
+	           {
+                   {0, -224, -389},
+                   {0, -2, 0},
+                   {0, 0, 3686},
+               },
+	       .extraShort = 4505, // Sneaky ND trick
+	       .t = {3686, 0, 0}},
+    [7] = {.m =
+	           {
+                   {0, -287, -439},
+                   {0, -2, 0},
+                   {0, 0, 3792},
+               },
+	       .extraShort = 4399, // Sneaky ND trick
+	       .t = {3792, 0, 0}},
+    [8] = {.m =
+	           {
+                   {0, -142, -220},
+                   {0, -2, 0},
+                   {0, 0, 3989},
+               },
+	       .extraShort = 4202, // Sneaky ND trick
+	       .t = {3989, 0, 0}},
 };
 struct MatrixND
-    matArr04[0x10] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") =
+    matArr04[0x10] =
         {
             [0] = {.m =
 			           {
@@ -311,7 +307,7 @@ struct MatrixND
 			        .t = {3970, 0, 0}},
 };
 struct MatrixND
-    matArr05[0xF] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") =
+    matArr05[0xF] =
         {
             [0] = {.m =
 			           {
@@ -435,7 +431,7 @@ struct MatrixND
 			        .t = {3947, 0, 0}},
 };
 struct MatrixND
-    matArr06[0x1B] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") =
+    matArr06[0x1B] =
         {
             [0] = {.m =
 			           {
@@ -654,7 +650,7 @@ struct MatrixND
 			        .extraShort = 4096, // Sneaky ND trick
 			        .t = {4096, 0, 0}},
 };
-struct MatrixND matArr07[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
+struct MatrixND matArr07[0x4] = {
     [0] = {.m =
 	           {
                    {-209, 664, 179},
@@ -688,7 +684,7 @@ struct MatrixND matArr07[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = 
 	       .extraShort = 4096, // Sneaky ND trick
 	       .t = {4096, 0, 0}},
 };
-struct MatrixND matArr08[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
+struct MatrixND matArr08[0x4] = {
     [0] = {.m =
 	           {
                    {-157, 43, 121},
@@ -722,7 +718,7 @@ struct MatrixND matArr08[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = 
 	       .extraShort = 4096, // Sneaky ND trick
 	       .t = {4096, 0, 0}},
 };
-struct MatrixND matArr09[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
+struct MatrixND matArr09[0x4] = {
     [0] = {.m =
 	           {
                    {78, 328, -103},
@@ -756,7 +752,7 @@ struct MatrixND matArr09[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = 
 	       .extraShort = 4096, // Sneaky ND trick
 	       .t = {4096, 0, 0}},
 };
-struct MatrixND matArr0A[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
+struct MatrixND matArr0A[0x4] = {
     [0] = {.m =
 	           {
                    {-83, 252, 0},
@@ -790,7 +786,7 @@ struct MatrixND matArr0A[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = 
 	       .extraShort = 4096, // Sneaky ND trick
 	       .t = {4096, 0, 0}},
 };
-struct MatrixND matArr0B[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
+struct MatrixND matArr0B[0x4] = {
     [0] = {.m =
 	           {
                    {11, 176, -96},
@@ -824,7 +820,7 @@ struct MatrixND matArr0B[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = 
 	       .extraShort = 4096, // Sneaky ND trick
 	       .t = {4096, 0, 0}},
 };
-struct MatrixND matArr0C[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
+struct MatrixND matArr0C[0x4] = {
     [0] = {.m =
 	           {
                    {-107, 313, -298},
@@ -858,7 +854,7 @@ struct MatrixND matArr0C[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = 
 	       .extraShort = 4096, // Sneaky ND trick
 	       .t = {4096, 0, 0}},
 };
-struct MatrixND matArr0D[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
+struct MatrixND matArr0D[0x4] = {
     [0] = {.m =
 	           {
                    {-61, 81, 115},
@@ -892,7 +888,7 @@ struct MatrixND matArr0D[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = 
 	       .extraShort = 4096, // Sneaky ND trick
 	       .t = {4096, 0, 0}},
 };
-struct MatrixND matArr0E[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
+struct MatrixND matArr0E[0x4] = {
     [0] = {.m =
 	           {
                    {-62, 180, -81},
@@ -926,7 +922,7 @@ struct MatrixND matArr0E[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = 
 	       .extraShort = 4096, // Sneaky ND trick
 	       .t = {4096, 0, 0}},
 };
-struct MatrixND matArr0F[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
+struct MatrixND matArr0F[0x4] = {
     [0] = {.m =
 	           {
                    {-150, 114, 0},
@@ -960,7 +956,7 @@ struct MatrixND matArr0F[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = 
 	       .extraShort = 4096, // Sneaky ND trick
 	       .t = {4096, 0, 0}},
 };
-struct MatrixND matArr10[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
+struct MatrixND matArr10[0x4] = {
     [0] = {.m =
 	           {
                    {0, 57, 38},
@@ -994,7 +990,7 @@ struct MatrixND matArr10[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = 
 	       .extraShort = 4096, // Sneaky ND trick
 	       .t = {4096, 0, 0}},
 };
-struct MatrixND matArr11[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
+struct MatrixND matArr11[0x4] = {
     [0] = {.m =
 	           {
                    {0, 238, -83},
@@ -1028,7 +1024,7 @@ struct MatrixND matArr11[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = 
 	       .extraShort = 4096, // Sneaky ND trick
 	       .t = {4096, 0, 0}},
 };
-struct MatrixND matArr12[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
+struct MatrixND matArr12[0x4] = {
     [0] = {.m =
 	           {
                    {-145, 0, 148},
@@ -1062,7 +1058,7 @@ struct MatrixND matArr12[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = 
 	       .extraShort = 4096, // Sneaky ND trick
 	       .t = {4096, 0, 0}},
 };
-struct MatrixND matArr13[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = {
+struct MatrixND matArr13[0x4] = {
     [0] = {.m =
 	           {
                    {-237, 373, 55},
@@ -1096,7 +1092,7 @@ struct MatrixND matArr13[0x4] CTR_PSX_MATCH_SECTION(".data.bakedGteMatrices") = 
 	       .extraShort = 4096, // Sneaky ND trick
 	       .t = {4096, 0, 0}},
 };
-struct BakedGteMatrixTable bakedGteMath[BAKED_GTE_MATRIX_COUNT] CTR_PSX_MATCH_SECTION(".data.bakedGteMath") = {
+struct BakedGteMatrixTable bakedGteMath[BAKED_GTE_MATRIX_COUNT] = {
     // first one is empty
     {0, 0},
 

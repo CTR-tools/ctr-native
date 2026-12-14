@@ -1,6 +1,6 @@
 #include <common.h>
 
-char s_lang_buffer[0xC] CTR_PSX_MATCH_SECTION(".rdata.s_lang_buffer") = "lang buffer";
+char s_lang_buffer[0xC] = "lang buffer";
 s32 langBufferSize CTR_PSX_MATCH_SECTION(".data.langBufferSize") = 0x3F04;
 s32 numLngStrings CTR_PSX_MATCH_SECTION(".data.numLngStrings") = 0;
 void *lngFile CTR_PSX_MATCH_SECTION(".sbss.lngFile") = NULL;
