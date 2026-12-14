@@ -632,6 +632,18 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 	}
 	case 7:
 	{
+		const bool usesDriverModels = (gGT->gameMode1 & (GAME_CUTSCENE | ADVENTURE_ARENA)) == 0 && (gGT->gameMode2 & CREDITS) == 0;
+		// Custom models are built beside the game, so the loading flag keeps moving.
+		if (usesDriverModels)
+		{
+			LOAD_StartCharacterModelBuilds();
+			if (LOAD_CharacterModelBuildsRunning())
+			{
+				return loadingStage;
+			}
+			LOAD_FinishCharacterModelBuilds();
+		}
+
 		// get level pointer
 		struct Level *lev = sdata->ptrLevelFile;
 
@@ -684,7 +696,7 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 
 		gGT->gameMode1_prevFrame = 1;
 
-		if (((gGT->gameMode1 & (GAME_CUTSCENE | ADVENTURE_ARENA)) == 0) && ((gGT->gameMode2 & CREDITS) == 0))
+		if (usesDriverModels)
 		{
 			LOAD_FinalizeCharacterModels();
 			Chaos_LoadCustomCharacterModels(gGT);

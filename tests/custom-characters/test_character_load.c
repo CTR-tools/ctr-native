@@ -93,6 +93,32 @@ void *Platform_ModelArenaAlloc(int size)
 
 void Platform_ResetModelArena(void) { s_arenaUsed = 0; }
 
+// Holds each task back until it is finished, as a slow thread would.
+struct NativeTask
+{
+	void (*function)(void *context);
+	void *context;
+};
+static struct NativeTask s_tasks[64];
+static int s_tasksStarted, s_tasksFinished;
+
+struct NativeTask *NativeTask_Start(void (*function)(void *context), void *context)
+{
+	struct NativeTask *task = &s_tasks[s_tasksStarted++];
+	*task = (struct NativeTask){.function = function, .context = context};
+	return task;
+}
+bool NativeTask_IsDone(const struct NativeTask *task)
+{
+	(void)task;
+	return false;
+}
+void NativeTask_Finish(struct NativeTask *task)
+{
+	task->function(task->context);
+	s_tasksFinished++;
+}
+
 static int s_vramUploads;
 static void LOAD_UploadTexels(int x, int y, int width, int height, const uint16_t *pixels)
 {
@@ -209,6 +235,10 @@ static void TestSharedModelDetail(const char *path)
 	ResetModels();
 	s_arenaFree = 2 * 104;
 	int allocations = s_arenaAllocations;
+	LOAD_StartCharacterModelBuilds();
+	CTR_TEST_CHECK(s_arenaAllocations == allocations + 2, "starting the builds reads every driver's model");
+	CTR_TEST_CHECK(!LOAD_CharacterModelBuildsRunning(), "models without rebuilt animations need no task");
+	LOAD_FinishCharacterModelBuilds();
 	LOAD_FinalizeCharacterModels();
 	CTR_TEST_CHECK(s_arenaAllocations == allocations + 2 && LOAD_GetDriverModel(0, PAPU_PAPU) != LOAD_GetDriverModel(1, PAPU_PAPU),
 	               "the same identity at HI and MED gets distinct prepared models rather than sharing the first detail");
