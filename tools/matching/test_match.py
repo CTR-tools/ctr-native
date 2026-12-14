@@ -105,6 +105,49 @@ class PipelineTests(unittest.TestCase):
             with self.subTest(bad_unit=bad_unit), self.assertRaises(ctr_match.MatchError):
                 ctr_match.resolve_exe_units(bad_m)
 
+    def test_resolve_exe_units_applies_profiles_and_extra_compiler_flags(self) -> None:
+        manifest = {
+            "exe": {
+                "defaults": {
+                    "include_directories": ["include"],
+                    "compiler_flags": ["-O2", "-G8", "-msoft-float"],
+                    "small_data_limit": 8,
+                    "assembler": "maspsx",
+                    "aspsx_version": "2.77",
+                    "normalize_directives": True,
+                },
+                "profiles": {
+                    "psx_sdk_gas": {
+                        "compiler_flags": ["-O2", "-G0", "-msoft-float", "-mno-split-addresses"],
+                        "small_data_limit": 0,
+                        "assembler": "gnu-as",
+                    }
+                },
+                "units": [
+                    {"source": "game/a.c", "extra_compiler_flags": ["-fno-crossjumping"]},
+                    {"source": "game/sdk.c", "profile": "psx_sdk_gas", "extra_compiler_flags": ["-fno-builtin"]},
+                ],
+            }
+        }
+        units = ctr_match.resolve_exe_units(manifest)
+        self.assertEqual(units[0]["compiler_flags"], ["-O2", "-G8", "-msoft-float", "-fno-crossjumping"])
+        self.assertEqual(units[0]["small_data_limit"], 8)
+        self.assertEqual(units[1]["compiler_flags"], ["-O2", "-G0", "-msoft-float", "-mno-split-addresses", "-fno-builtin"])
+        self.assertEqual(units[1]["small_data_limit"], 0)
+        self.assertEqual(units[1]["assembler"], "gnu-as")
+
+        bad_prof = copy.deepcopy(manifest)
+        bad_prof["exe"]["units"] = [{"source": "game/a.c", "profile": "missing"}]
+        with self.assertRaisesRegex(ctr_match.MatchError, "unknown exe profile"):
+            ctr_match.resolve_exe_units(bad_prof)
+
+        conflict = copy.deepcopy(manifest)
+        conflict["exe"]["units"] = [
+            {"source": "game/a.c", "compiler_flags": ["-O2"], "extra_compiler_flags": ["-G0"]}
+        ]
+        with self.assertRaisesRegex(ctr_match.MatchError, "cannot specify both"):
+            ctr_match.resolve_exe_units(conflict)
+
     def test_normalize_compiler_directives_closes_sdata_and_drops_expr_extern(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             asm = Path(directory) / "unit.s"

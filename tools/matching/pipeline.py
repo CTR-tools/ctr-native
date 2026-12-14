@@ -122,11 +122,14 @@ def overlay_by_id(manifest: dict[str, Any], overlay_id: str) -> dict[str, Any]:
 
 
 def resolve_exe_units(manifest: dict[str, Any]) -> list[dict[str, Any]]:
-    """Expand manifest['exe']['units'] with exe defaults into normalized compile-unit specs."""
+    """Expand manifest['exe']['units'] with exe defaults and profiles into normalized compile-unit specs."""
     exe = manifest.get("exe")
     if not isinstance(exe, dict) or not isinstance(exe.get("units"), list):
         raise MatchError("manifest requires an exe.units list")
     defaults = exe.get("defaults", {})
+    profiles = exe.get("profiles", {})
+    if not isinstance(profiles, dict):
+        raise MatchError("manifest exe.profiles must be an object")
     units: list[dict[str, Any]] = []
     seen_ids: set[str] = set()
     for raw in exe["units"]:
@@ -142,36 +145,50 @@ def resolve_exe_units(manifest: dict[str, Any]) -> list[dict[str, Any]]:
         if uid in seen_ids:
             raise MatchError(f"duplicate exe unit id {uid!r}")
         seen_ids.add(uid)
+        base = dict(defaults)
+        if "profile" in entry:
+            profile_name = entry["profile"]
+            if not isinstance(profile_name, str) or profile_name not in profiles:
+                raise MatchError(f"unknown exe profile {profile_name!r} for unit {uid!r}")
+            profile = profiles[profile_name]
+            if not isinstance(profile, dict):
+                raise MatchError(f"invalid exe profile {profile_name!r}")
+            base.update(profile)
+        if "compiler_flags" in entry and "extra_compiler_flags" in entry:
+            raise MatchError(f"unit {uid!r} cannot specify both compiler_flags and extra_compiler_flags")
         is_c = entry["source"].lower().endswith(".c")
-        assembler = entry.get("assembler", defaults.get("assembler", "maspsx")) if is_c else "gas"
+        assembler = entry.get("assembler", base.get("assembler", "maspsx")) if is_c else "gas"
         if is_c and assembler not in VALID_ASSEMBLERS:
             raise MatchError(f"unsupported assembler {assembler!r} for unit {uid!r}")
+        if is_c:
+            if "compiler_flags" in entry:
+                compiler_flags = list(entry["compiler_flags"])
+            else:
+                compiler_flags = list(base.get("compiler_flags", [])) + list(entry.get("extra_compiler_flags", []))
+        else:
+            compiler_flags = []
         units.append(
             {
                 "id": uid,
                 "source": entry["source"],
                 "include_directories": list(
-                    entry.get("include_directories", defaults.get("include_directories", ["include"]))
+                    entry.get("include_directories", base.get("include_directories", ["include"]))
                 ),
-                "forced_includes": list(entry.get("forced_includes", [])) if is_c else [],
-                "compiler_flags": list(
-                    entry.get("compiler_flags", defaults.get("compiler_flags", []))
-                )
-                if is_c
-                else [],
+                "forced_includes": list(entry.get("forced_includes", base.get("forced_includes", []))) if is_c else [],
+                "compiler_flags": compiler_flags,
                 "small_data_limit": int(
-                    entry.get("small_data_limit", defaults.get("small_data_limit", 8))
+                    entry.get("small_data_limit", base.get("small_data_limit", 8))
                 ),
                 "assembler": assembler,
                 "aspsx_version": entry.get(
-                    "aspsx_version", defaults.get("aspsx_version", "2.77")
+                    "aspsx_version", base.get("aspsx_version", "2.77")
                 )
                 if is_c
                 else "",
                 "normalize_directives": bool(
                     entry.get(
                         "normalize_directives",
-                        defaults.get("normalize_directives", True),
+                        base.get("normalize_directives", True),
                     )
                 )
                 if is_c
@@ -179,7 +196,7 @@ def resolve_exe_units(manifest: dict[str, Any]) -> list[dict[str, Any]]:
                 "maspsx_force_g0": bool(
                     entry.get(
                         "maspsx_force_g0",
-                        defaults.get("maspsx_force_g0", False),
+                        base.get("maspsx_force_g0", False),
                     )
                 )
                 if is_c
