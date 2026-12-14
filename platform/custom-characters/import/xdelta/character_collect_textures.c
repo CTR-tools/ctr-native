@@ -647,9 +647,8 @@ static struct TextureRetail *TextureRetail_Open(const char *work)
 	return retail;
 }
 
-/* Whether a layout of the model reads texels or a palette the patch changed; the changed
-   texels are mixed into hash so that different retextures get different identities. */
-static bool TextureRetail_Retextured(const struct TextureRetail *retail, const char *modelPath, uint64_t *hash)
+/* Whether a layout of the model reads texels or a palette the patch changed. */
+static bool TextureRetail_Retextured(const struct TextureRetail *retail, const char *modelPath)
 {
 	size_t size = 0;
 	unsigned char *bytes = retail != NULL ? SDL_LoadFile(modelPath, &size) : NULL;
@@ -657,26 +656,12 @@ static bool TextureRetail_Retextured(const struct TextureRetail *retail, const c
 	uint32_t offsets[TEXTURE_LAYOUT_LIMIT];
 	size_t count = NativeCharacterModel_TextureLayouts(bytes, size, offsets, SDL_arraysize(offsets));
 	bool retextured = false;
-	for (size_t i = 0; i < count; i++)
+	for (size_t i = 0; !retextured && i < count; i++)
 	{
 		struct ModelLayout layout;
-		if (offsets[i] > size - TEXTURE_LAYOUT_BYTES || !ModelLayout_Read(&layout, bytes, 0, offsets[i]) ||
-		    (layout.page & NATIVE_VRAM_EXTENSION_LOCAL_BIT) != 0 || !ModelLayout_Resolves(&layout, &retail->after) ||
-		    !ModelLayout_Differs(&layout, &retail->before, &retail->after))
-		{
-			continue;
-		}
-		unsigned int x, y, width, height;
-		ModelLayout_Words(&layout, &x, &y, &width, &height);
-		for (unsigned int row = 0; row < height; row++)
-		{
-			for (unsigned int column = 0; column < width; column++)
-			{
-				unsigned int word = retail->after.pixels[(size_t)(y + row) * TEXTURE_VRAM_WIDTH + x + column];
-				*hash = CharacterImport_HashByte(CharacterImport_HashByte(*hash, word & 0xff), word >> 8);
-			}
-		}
-		retextured = true;
+		retextured = offsets[i] <= size - TEXTURE_LAYOUT_BYTES && ModelLayout_Read(&layout, bytes, 0, offsets[i]) &&
+		             (layout.page & NATIVE_VRAM_EXTENSION_LOCAL_BIT) == 0 && ModelLayout_Resolves(&layout, &retail->after) &&
+		             ModelLayout_Differs(&layout, &retail->before, &retail->after);
 	}
 	SDL_free(bytes);
 	return retextured;
@@ -714,7 +699,14 @@ enum ExpandedLngString NativeCharacterImport_CollectTextures(struct NativeCharac
 		struct CharacterImportItem *item = &batch->items[i];
 		/* A portrait an earlier step staged stays. */
 		if (item->appended && item->candidate.metadata.iconPixels[0] == '\0') { TextureSources_StageIcon(item, &sources); }
-		TexturePlan_Pack(&item->candidate.metadata, &sources, item->appended ? item->entry : TEXTURE_NO_ENTRY);
+		struct NativeCharacterMetadata *metadata = &item->candidate.metadata;
+		TexturePlan_Pack(metadata, &sources, item->appended ? item->entry : TEXTURE_NO_ENTRY);
+		/* Packing changes the models and adds the textures. */
+		if (!CharacterImport_ContentIdentity(metadata, metadata->identity) || !NativeCharacterLibrary_WriteImportManifest(metadata))
+		{
+			TextureSources_Free(&sources);
+			return LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
+		}
 	}
 	TextureSources_Free(&sources);
 	return SDL_GetAtomicInt(cancel) ? LNG_EXPANDED_PATCH_CANCELLED : LNG_RESULT_OK;

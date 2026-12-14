@@ -148,10 +148,9 @@ static void CharacterFolder_DefaultVoices(struct NativeCharacterMetadata *metada
 }
 
 /* Metadata for a package without character.ini, edited in review like an Xdelta
-   candidate: the folder name, the first retail base, and an identity from the
-   folder name and the HI model's bytes. */
+   candidate: the folder name, the first retail base and an identity from its content. */
 static enum ExpandedLngString CharacterFolder_DefaultPackage(const struct NativeCharacterImport *batch,
-    struct NativeCharacterMetadata *metadata, const char *staged, const char *name, int baseSlot, SDL_AtomicInt *cancel)
+    struct NativeCharacterMetadata *metadata, const char *staged, const char *name, int baseSlot)
 {
 	struct NativeCharacterRetailSource source = {0};
 	memset(metadata, 0, sizeof(*metadata));
@@ -161,21 +160,13 @@ static enum ExpandedLngString CharacterFolder_DefaultPackage(const struct Native
 	}
 	CharacterFolder_DefaultModels(metadata);
 	CharacterFolder_DefaultVoices(metadata);
-	const char *hi = NativeCharacterLibrary_ModelPath(metadata, NATIVE_CHARACTER_MODEL_HI);
-	if (hi == NULL) { return LNG_EXPANDED_IMPORT_MISSING_FILES; }
+	if (NativeCharacterLibrary_ModelPath(metadata, NATIVE_CHARACTER_MODEL_HI) == NULL) { return LNG_EXPANDED_IMPORT_MISSING_FILES; }
 	bool validName = NativeIni_ValidText(name, NATIVE_CHARACTER_TEXT_BYTES, false);
 	SDL_strlcpy(metadata->name, validName ? name : source.fileName, sizeof(metadata->name));
 	SDL_strlcpy(metadata->base, source.fileName, sizeof(metadata->base));
 	if (source.mask != NULL) { SDL_strlcpy(metadata->mask, source.mask, sizeof(metadata->mask)); }
 	if (source.engine != NULL) { SDL_strlcpy(metadata->engine, source.engine, sizeof(metadata->engine)); }
-	char key[NATIVE_CHARACTER_TEXT_BYTES - 32];
-	CharacterImport_Key(key, sizeof(key), metadata->name);
-	if (key[0] == '\0') { SDL_strlcpy(key, source.fileName, sizeof(key)); }
-	uint64_t hash = CHARACTER_IMPORT_HASH_SEED;
-	for (const char *c = key; *c != '\0'; c++) { hash = CharacterImport_HashByte(hash, (unsigned char)*c); }
-	/* Comparing the model with itself hashes its bytes. */
-	if (CharacterImport_Compare(hi, hi, &hash, cancel) < 0) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
-	SDL_snprintf(metadata->identity, sizeof(metadata->identity), "folder:%s:%016llx", key, (unsigned long long)hash);
+	if (!CharacterImport_ContentIdentity(metadata, metadata->identity)) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
 	char pixels[NATIVE_CHARACTER_PATH_BYTES], palette[NATIVE_CHARACTER_PATH_BYTES];
 	SDL_PathInfo info;
 	if (CharacterImport_Path(pixels, staged, "icon/pixels.bin") && CharacterImport_Path(palette, staged, "icon/palette.bin") &&
@@ -209,7 +200,7 @@ static enum ExpandedLngString CharacterFolder_AddPackage(struct NativeCharacterI
 	enum ExpandedLngString error = LNG_RESULT_OK;
 	if (!SDL_GetPathInfo(manifest, &info))
 	{
-		error = CharacterFolder_DefaultPackage(batch, &item->candidate.metadata, staged, name, baseSlot, cancel);
+		error = CharacterFolder_DefaultPackage(batch, &item->candidate.metadata, staged, name, baseSlot);
 	}
 	else if (!NativeCharacterLibrary_ReadMetadata(staged, &item->candidate.metadata))
 	{

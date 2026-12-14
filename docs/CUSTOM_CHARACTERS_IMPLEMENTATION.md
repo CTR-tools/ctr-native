@@ -106,14 +106,13 @@ Podium poses compare `models/trophy_win/<slot>dance{,2}.ctr` and
 unchanged ones stay empty to show the HI model. They are skipped when
 `models/cutscenes1.vrm` or `cutscenes2.vrm` changed, since poses drawing from those
 retextured pages would show retail textures. A podium-only change still yields a
-candidate, with retail racing models. Every compared role contributes to the identity hash.
+candidate, with retail racing models.
 A role counts as changed only when its patched file equals no retail model of the
 original extraction, of any character or role: patches can write retail bytes into
 roles they did not replace. Discovery fingerprints those models once (size and
 64-bit FNV-1a) and confirms a matching fingerprint byte for byte. A racing role whose file equals the retail one also counts as changed when
 the patch changed what its layouts draw: the texels and palette each layout reads in
-`packs/shared.vrm`, original against patched, are compared (`TextureRetail_Retextured`),
-and the changed texels join the identity hash. The role is then copied like any
+`packs/shared.vrm`, original against patched, are compared (`TextureRetail_Retextured`). The role is then copied like any
 changed one and its textures are repacked by the texture step. Without a
 `shared.vrm` on both sides nothing counts as retextured.
 A slot without
@@ -163,19 +162,19 @@ the portraits are twelve-byte records (racer, first and last skin, pixel and pal
 whose range holds the skin; the record with the 0xff range is the picture past the last skin and
 is not used. Both tables are found by their lookup instructions.
 Files are grouped by model name (first file wins per detail) into a staged folder
-package that goes through the folder-package path, so identity is
-`folder:<key>:<hash>` and the candidate has no source slot. The base starts from the
+package that goes through the folder-package path, so the candidate has no source slot. The base starts from the
 longest retail name contained in the model name. Their animations, voices and
 portraits depend on the patch's own code and are not read; podium models are repacked like
 racing ones, but a patch that leaves their texture layouts blank (Bearmin Panic) has no
 texture data to recover.
 
-Candidate identity is `xdelta:<key>:<hash>` and its package directory `<key>-<hash>`.
-The key is the custom short name, lowercased with each run of other characters
-replaced by `-`, or the slot name when the patch keeps the retail short name. The
-hash is a deterministic FNV-1a fingerprint of the slot and its three source variants,
-independent of patch filename and chosen fallback. It is not a cryptographic
-integrity guarantee.
+Every candidate without a `character.ini` of its own gets the identity `character:<hash>` from
+its content (`CharacterImport_ContentIdentity`): the model of each role and `textures.ctx`,
+computed again after the textures are repacked. The name, portrait, voices, patch and slot do
+not count, so one character gets one identity wherever it comes from. Installed packages keep
+theirs, and only identities are compared with the library. A package directory is named after the custom short name, lowercased with each run of
+other characters replaced by `-`, or the slot name when the patch keeps the retail short name,
+then a hash of the slot and its source models. A name already in use in the library gets a number.
 `NativeCharacterLibrary_WriteImportManifest` owns manifest serialization, leaving
 activation unset, so the next preparation makes the new character active.
 `NativeCharacterLibrary_ReadMetadata` reads a detached snapshot without publishing

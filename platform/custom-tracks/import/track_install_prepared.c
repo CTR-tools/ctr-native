@@ -11,7 +11,7 @@ static SDL_EnumerationResult SDLCALL TrackInstall_Publish(void *userdata, const 
 		publish->error = LNG_EXPANDED_PATCH_CANCELLED;
 	}
 	else if (publish->count == PATCH_TRACK_LIMIT || !ContentImport_Path(source, directory, name) ||
-	         !ContentImport_Path(target, publish->library, name))
+	         !NativeExternalFile_FreePath(target, sizeof(target), publish->library, name))
 	{
 		publish->error = LNG_EXPANDED_IMPORT_PATH_TOO_LONG;
 	}
@@ -29,12 +29,14 @@ static SDL_EnumerationResult SDLCALL TrackInstall_Publish(void *userdata, const 
 		}
 		if (preparedTrack == NULL) { publish->error = LNG_EXPANDED_PATCH_READ_PREPARED_FAILED; return SDL_ENUM_FAILURE; }
 		if (!TrackReview_Included(publish->selection, preparedTrack->identity)) { return SDL_ENUM_CONTINUE; }
-		publish->error = NativeTrackImport_Directory(publish->library, source, name);
+		/* Another version of a patch names its tracks like the first. */
+		const char *folder = strrchr(target, '/') + 1;
+		publish->error = NativeTrackImport_Directory(publish->library, source, folder);
 		if (publish->error == LNG_RESULT_OK)
 		{
 			SDL_strlcpy(publish->installed[publish->count++], target, PATCH_PATH_BYTES);
 			struct NativeTrackRegistry *candidate = NativeTrackRegistry_Create();
-			if (candidate == NULL || !NativeTrackLibrary_ReadDirectory(candidate, target, name))
+			if (candidate == NULL || !NativeTrackLibrary_ReadDirectory(candidate, target, folder))
 			{
 				publish->error = LNG_EXPANDED_PATCH_READ_IMPORTED_FAILED;
 			}

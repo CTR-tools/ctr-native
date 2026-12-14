@@ -18,5 +18,7 @@ FILE *NativeExternalFile_CreateExclusive(const char *path);
 int NativeExternalFile_IsImmediateChild(const char *root, const char *path);
 // Removes a file or a directory and its contents. A missing path succeeds.
 int NativeExternalFile_RemoveTree(const char *path);
+// The path of name in a directory, or of name-2, name-3... when taken. False when it does not fit.
+int NativeExternalFile_FreePath(char *out, size_t size, const char *directory, const char *name);
 
 #endif

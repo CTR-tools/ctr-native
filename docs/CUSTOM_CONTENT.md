@@ -98,8 +98,8 @@ folder goes through `NativeTrackImport_Directory`. A character folder
 its `character.ini`, if present, must be valid. Without one, review starts from
 defaults: the folder name, the first retail base, `models/<role>.ctr` for each
 role (the first racer model as HI otherwise, reused by missing racer details),
-voices at `audio/<key>.sfx|.xa`, and an identity `folder:<key>:<hash>` from the
-folder name and HI model bytes. The package is copied to staging within fixed
+voices at `audio/<key>.sfx|.xa`, and an identity from the
+[content](CUSTOM_CHARACTERS_IMPLEMENTATION.md). The package is copied to staging within fixed
 depth, file-count and size limits, so the source folder is never changed. Review
 and publication are those of the Xdelta import.
 
@@ -119,7 +119,8 @@ the whole job.
 Publication checks destination and identity conflicts, then publishes the selected
 packages. A track publication failure also returns the characters to staging, and
 cleanup failures are reported. Tracks and characters whose identity is already
-installed start out excluded. The libraries are refreshed after a successful
+installed start out excluded; files are not compared with the library. A folder whose name is
+taken gets a numbered one, so that a new version of a patch installs beside the old. The libraries are refreshed after a successful
 commit; activation is left to each library's normal preparation.
 
 `platform/custom-content/xdelta/patch_disc.c` reads raw disc sectors for both detectors, and

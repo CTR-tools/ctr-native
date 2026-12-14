@@ -73,5 +73,5 @@ content added by this import is removed where possible.
   load its content through its own code instead of the retail slots. Tracks and characters added
   as extra disc entries are found as well.
   The game says so when a patch adds entries but nothing could be imported.
-- **An item cannot be installed:** content with the same directory or identity is
-  already installed. Delete it from **Manage** first.
+- **An item cannot be installed:** content with the same identity is already
+  installed, or the same character is selected twice. Delete it from **Manage** first.

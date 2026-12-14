@@ -41,6 +41,8 @@ enum NativeTrackMapChoice
 struct NativeTrackMetadata
 {
 	const char *identity;
+	/* Set when track.ini gives the identity; otherwise it only repeats the folder name. */
+	int identityDeclared;
 	const char *title;
 	const char *levPath;
 	const char *vrmPath;

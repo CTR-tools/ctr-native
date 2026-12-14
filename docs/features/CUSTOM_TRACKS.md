@@ -25,10 +25,12 @@ title = My Track
 author = Track Creator
 ```
 
-IDs must be unique, and unknown or duplicate keys make the file invalid.
+IDs must be unique, and unknown or duplicate keys make the file invalid. Without an `id`,
+the game makes one from the `.lev` and `.vrm` files.
 
 The game prepares the files for review before adding them to its library. It
-does not overwrite an existing track or accept a duplicate track identity.
+does not overwrite an existing track or accept a duplicate track identity. A track you
+already have, even from another patch, starts out excluded.
 
 ### From an xdelta patch
 

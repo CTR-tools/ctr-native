@@ -45,6 +45,15 @@ static int TrackPair_ReadAuthorFile(const char *path, char author[PATCH_AUTHOR_B
 	return ok;
 }
 
+/* A registry with only this prepared track, or NULL. */
+static struct NativeTrackRegistry *TrackPair_Read(const char *directory, const char *name)
+{
+	struct NativeTrackRegistry *registry = NativeTrackRegistry_Create();
+	if (registry != NULL && NativeTrackLibrary_ReadDirectory(registry, directory, name)) { return registry; }
+	NativeTrackRegistry_Destroy(registry);
+	return NULL;
+}
+
 static enum ExpandedLngString TrackPair_WriteAuthor(const char *prepared, const char *name, const struct PatchMusic *music)
 {
 	char author[PATCH_AUTHOR_BYTES] = {0};
@@ -55,12 +64,8 @@ static enum ExpandedLngString TrackPair_WriteAuthor(const char *prepared, const 
 	{
 		return LNG_RESULT_OK;
 	}
-	struct NativeTrackRegistry *registry = NativeTrackRegistry_Create();
-	if (registry == NULL || !NativeTrackLibrary_ReadDirectory(registry, directory, name))
-	{
-		NativeTrackRegistry_Destroy(registry);
-		return LNG_EXPANDED_PATCH_READ_METADATA_FAILED;
-	}
+	struct NativeTrackRegistry *registry = TrackPair_Read(directory, name);
+	if (registry == NULL) { return LNG_EXPANDED_PATCH_READ_METADATA_FAILED; }
 	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE);
 	int ok = track->author != NULL || NativeTrackLibrary_SetDetails(track, track->title, author);
 	NativeTrackRegistry_Destroy(registry);
@@ -69,26 +74,20 @@ static enum ExpandedLngString TrackPair_WriteAuthor(const char *prepared, const 
 
 static enum ExpandedLngString TrackPair_WriteTitle(const char *prepared, const char *name, const char *title)
 {
-	char directory[PATCH_PATH_BYTES], manifest[PATCH_PATH_BYTES];
-	if (!ContentImport_Path(directory, prepared, name) || !ContentImport_Path(manifest, directory, "track.ini")) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-	SDL_PathInfo existing;
-	if (SDL_GetPathInfo(manifest, &existing)) { return LNG_RESULT_OK; }
-	FILE *file = fopen(manifest, "wb");
-	if (file == NULL) { return LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED; }
-	int ok = fprintf(file, "title = %s\n", title) > 0;
-	if (fclose(file) != 0) { ok = 0; }
+	char directory[PATCH_PATH_BYTES];
+	if (!ContentImport_Path(directory, prepared, name)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
+	struct NativeTrackRegistry *registry = TrackPair_Read(directory, name);
+	if (registry == NULL) { return LNG_EXPANDED_PATCH_READ_METADATA_FAILED; }
+	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE);
+	int ok = NativeTrackLibrary_SetDetails(track, title, track->author != NULL ? track->author : "");
+	NativeTrackRegistry_Destroy(registry);
 	return ok ? LNG_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
 }
 
 static int TrackPair_WriteRetailMusic(const char *directory, const char *name, int level)
 {
-	struct NativeTrackRegistry *registry = NativeTrackRegistry_Create();
-	int ok = registry != NULL && NativeTrackLibrary_ReadDirectory(registry, directory, name);
-	if (ok)
-	{
-		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE);
-		ok = NativeTrackLibrary_SetMusic(track, level, 0);
-	}
+	struct NativeTrackRegistry *registry = TrackPair_Read(directory, name);
+	int ok = registry != NULL && NativeTrackLibrary_SetMusic(NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE), level, 0);
 	NativeTrackRegistry_Destroy(registry);
 	return ok;
 }

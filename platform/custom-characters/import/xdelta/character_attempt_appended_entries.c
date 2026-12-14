@@ -203,7 +203,7 @@ static bool CharacterAppended_StageGroup(struct CharacterAppendedFiles *files, s
    characters of another patch that share a model name do not collide. */
 static bool CharacterAppended_Directory(char *out, size_t capacity, const char *key, const char *folder, SDL_AtomicInt *cancel)
 {
-	uint64_t hash = CHARACTER_IMPORT_HASH_SEED;
+	uint64_t hash = NATIVE_HASH_SEED;
 	char models[NATIVE_CHARACTER_PATH_BYTES], path[NATIVE_CHARACTER_PATH_BYTES];
 	if (!CharacterImport_Path(models, folder, "models")) { return false; }
 	for (int detail = 0; detail <= NATIVE_CHARACTER_RACER_DETAILS; detail++)

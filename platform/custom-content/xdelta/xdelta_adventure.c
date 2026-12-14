@@ -165,16 +165,13 @@ static void XdeltaAdventure_FindBosses(const struct PatchMusic *music, const str
 static bool XdeltaAdventure_ReadTrack(const char *prepared, const char *name, struct NativeImportAdventureTrack *track)
 {
 	char directory[PATCH_PATH_BYTES];
-	struct NativeTrackRegistry *registry = NativeTrackRegistry_Create();
-	const bool read = registry != NULL && ContentImport_Path(directory, prepared, name) && NativeTrackLibrary_ReadDirectory(registry, directory, name);
-	if (read)
-	{
-		const struct NativeTrackMetadata *metadata = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE);
-		SDL_strlcpy(track->identity, metadata->identity, sizeof(track->identity));
-		SDL_strlcpy(track->title, metadata->title, sizeof(track->title));
-	}
+	struct NativeTrackRegistry *registry = ContentImport_Path(directory, prepared, name) ? TrackPair_Read(directory, name) : NULL;
+	if (registry == NULL) { return false; }
+	const struct NativeTrackMetadata *metadata = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE);
+	SDL_strlcpy(track->identity, metadata->identity, sizeof(track->identity));
+	SDL_strlcpy(track->title, metadata->title, sizeof(track->title));
 	NativeTrackRegistry_Destroy(registry);
-	return read;
+	return true;
 }
 
 /* What a selection loads: the prepared track with the same files, or the retail circuit it leaves

@@ -1,6 +1,8 @@
 #include <platform/custom-characters/native_character_import.h>
 #include <platform/custom-characters/native_character_model.h>
+#include <platform/custom-characters/native_character_textures.h>
 #include <platform/native_external_file.h>
+#include <platform/native_hash.h>
 #include <platform/native_ini.h>
 #include <platform/text/native_language_disc.h>
 #include <SDL3/SDL.h>
@@ -35,14 +37,6 @@ struct NativeCharacterImport
 
 static const char CHARACTER_IMPORT_PODIUM_FILE[] = "podium.ctr";
 
-/* 64-bit FNV-1a, for package identities and retail model fingerprints. */
-static const uint64_t CHARACTER_IMPORT_HASH_SEED = UINT64_C(14695981039346656037);
-
-static uint64_t CharacterImport_HashByte(uint64_t hash, unsigned int byte)
-{
-	return (hash ^ byte) * UINT64_C(1099511628211);
-}
-
 static int CharacterImport_Path(char *out, const char *directory, const char *name)
 {
 	int n = SDL_snprintf(out, NATIVE_CHARACTER_PATH_BYTES, "%s/%s", directory, name);
@@ -58,6 +52,24 @@ static int CharacterImport_Write(const char *path, const void *prefix, size_t pr
 	if (fclose(file) != 0) { ok = 0; }
 	if (!ok) { SDL_RemovePath(path); }
 	return ok;
+}
+
+/* An identity made from the model of each role and the textures, the same wherever the character comes from. */
+static bool CharacterImport_ContentIdentity(const struct NativeCharacterMetadata *metadata, char identity[NATIVE_CHARACTER_TEXT_BYTES])
+{
+	uint64_t hashes[NATIVE_CHARACTER_MODEL_DETAILS + 1] = {0};
+	for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
+	{
+		const char *model = NativeCharacterLibrary_ModelPath(metadata, detail);
+		if (model != NULL && !NativeHash_File(model, &hashes[detail])) { return false; }
+	}
+	char textures[NATIVE_CHARACTER_PATH_BYTES];
+	SDL_PathInfo info;
+	if (!CharacterImport_Path(textures, metadata->directory, NATIVE_CHARACTER_TEXTURES_FILE) ||
+	    (SDL_GetPathInfo(textures, &info) && !NativeHash_File(textures, &hashes[NATIVE_CHARACTER_MODEL_DETAILS]))) { return false; }
+	SDL_snprintf(identity, NATIVE_CHARACTER_TEXT_BYTES, "character:%016llx",
+	             (unsigned long long)NativeHash_Bytes(NATIVE_HASH_SEED, hashes, sizeof(hashes)));
+	return true;
 }
 
 /* English display names in CTR-tools' extraction; optional for detection. */
@@ -110,7 +122,7 @@ static int CharacterImport_Compare(const char *original, const char *patched, ui
 		size_t na = fread(left, 1, sizeof(left), a), nb = fread(right, 1, sizeof(right), b);
 		if (ferror(a) || ferror(b)) { ok = 0; break; }
 		if (na != nb || memcmp(left, right, na < nb ? na : nb) != 0) { different = 1; }
-		for (size_t i = 0; i < nb; i++) { *hash = CharacterImport_HashByte(*hash, right[i]); }
+		*hash = NativeHash_Bytes(*hash, right, nb);
 		if (na < sizeof(left) && nb < sizeof(right)) { break; }
 	}
 	if (a != NULL) { fclose(a); }
@@ -284,6 +296,17 @@ static bool CharacterImport_MarkInstalled(struct NativeCharacterImport *batch, c
 	return SDL_EnumerateDirectory(library, CharacterImport_MarkPackage, &check) && !check.failed;
 }
 
+/* A patch can put one character in several slots, which the library holds once. */
+static bool CharacterImport_Repeated(const struct NativeCharacterImport *batch, size_t index)
+{
+	for (size_t i = 0; i < index; i++)
+	{
+		const struct NativeCharacterImportCandidate *earlier = &batch->items[i].candidate;
+		if (earlier->included && strcmp(earlier->metadata.identity, batch->items[index].candidate.metadata.identity) == 0) { return true; }
+	}
+	return false;
+}
+
 void NativeCharacterImport_ExcludeInstalled(struct NativeCharacterImport *batch, const char *assets)
 {
 	char library[NATIVE_CHARACTER_PATH_BYTES];
@@ -293,7 +316,7 @@ void NativeCharacterImport_ExcludeInstalled(struct NativeCharacterImport *batch,
 	for (size_t i = 0; i < batch->count; i++)
 	{
 		struct NativeCharacterImportCandidate *candidate = &batch->items[i].candidate;
-		candidate->included = candidate->included && !candidate->installed;
+		candidate->included = candidate->included && !candidate->installed && !CharacterImport_Repeated(batch, i);
 	}
 }
 
@@ -307,10 +330,9 @@ enum ExpandedLngString NativeCharacterImport_Preflight(struct NativeCharacterImp
 	{
 		struct CharacterImportItem *item = &batch->items[i];
 		if (!item->candidate.included) { continue; }
+		if (item->candidate.installed || CharacterImport_Repeated(batch, i)) { return LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT; }
 		const char *name = strrchr(item->candidate.metadata.directory, '/');
-		SDL_PathInfo info;
-		if (name == NULL || !CharacterImport_Path(item->target, library, name + 1)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
-		if (item->candidate.installed || SDL_GetPathInfo(item->target, &info)) { return LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT; }
+		if (name == NULL || !NativeExternalFile_FreePath(item->target, sizeof(item->target), library, name + 1)) { return LNG_EXPANDED_IMPORT_PATH_TOO_LONG; }
 		for (int detail = 0; detail < NATIVE_CHARACTER_MODEL_DETAILS; detail++)
 		{
 			const char *model = NativeCharacterLibrary_ModelPath(&item->candidate.metadata, detail);

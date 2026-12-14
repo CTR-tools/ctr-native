@@ -102,6 +102,32 @@ static void PatchTest_RetailNames(const char *root)
 	               "entries the patch appended keep bigtool's name");
 }
 
+/* Prepares one more copy of the source track as a candidate with an identity of its own. */
+static bool PatchTest_PrepareCandidate(const char *prepared, const char *source, const char *name)
+{
+	char manifest[PATCH_PATH_BYTES], text[64];
+	size_t size = 0;
+	ContentImport_Path(manifest, source, "track.ini");
+	char *original = SDL_LoadFile(manifest, &size);
+	const int length = SDL_snprintf(text, sizeof(text), "id = local:%s\n", name);
+	CtrTest_WriteFile(manifest, text, (size_t)length);
+	const bool ready = NativeTrackImport_Directory(prepared, source, name) == LNG_RESULT_OK;
+	if (original != NULL) { CtrTest_WriteFile(manifest, original, size); }
+	SDL_free(original);
+	return ready;
+}
+
+/* The identity of the track in the folder `name`. */
+static void PatchTest_Identity(const char *directory, const char *name, char identity[TRACK_PATCH_IDENTITY_BYTES])
+{
+	char path[PATCH_PATH_BYTES];
+	ContentImport_Path(path, directory, name);
+	struct NativeTrackRegistry *registry = TrackPair_Read(path, name);
+	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE);
+	SDL_strlcpy(identity, track != NULL ? track->identity : "", TRACK_PATCH_IDENTITY_BYTES);
+	NativeTrackRegistry_Destroy(registry);
+}
+
 static void PatchTest_Review(const char *root, const char *source)
 {
 	CTR_TEST_SECTION("prepared patch review transaction");
@@ -111,7 +137,7 @@ static void PatchTest_Review(const char *root, const char *source)
 	ContentImport_Path(prepared, work, "prepared");
 	ContentImport_Path(library, assets, "tracks");
 	SDL_CreateDirectory(prepared);
-	CTR_TEST_CHECK(NativeTrackImport_Directory(prepared, source, "candidate") == LNG_RESULT_OK,
+	CTR_TEST_CHECK(PatchTest_PrepareCandidate(prepared, source, "candidate"),
 	               "a validated candidate can be prepared outside the live library");
 	memset(&s_contentImportJob, 0, sizeof(s_contentImportJob));
 	s_contentImportJob.reviewReady = 1;
@@ -124,11 +150,11 @@ static void PatchTest_Review(const char *root, const char *source)
 	CTR_TEST_CHECK(NativeContentImport_ReviewDiscard() && !SDL_GetPathInfo(work, &info) && !SDL_GetPathInfo(library, &info),
 	               "discard removes only the temporary import and does not create the library");
 	SDL_CreateDirectory(prepared);
-	CTR_TEST_CHECK(NativeTrackImport_Directory(prepared, source, "candidate") == LNG_RESULT_OK,
+	CTR_TEST_CHECK(PatchTest_PrepareCandidate(prepared, source, "candidate"),
 	               "a second candidate can be prepared after discard");
-	CTR_TEST_CHECK(NativeTrackImport_Directory(prepared, source, "other") == LNG_RESULT_OK,
+	CTR_TEST_CHECK(PatchTest_PrepareCandidate(prepared, source, "other"),
 	               "a second candidate is available for music exchange");
-	CTR_TEST_CHECK(NativeTrackImport_Directory(prepared, source, "discard") == LNG_RESULT_OK,
+	CTR_TEST_CHECK(PatchTest_PrepareCandidate(prepared, source, "discard"),
 	               "a third candidate can be excluded while retaining its music");
 	char sca[PATCH_PATH_BYTES];
 	ContentImport_Path(sca, prepared, "candidate/track.sca");
@@ -322,9 +348,11 @@ static void PatchTest_Collect(const char *root)
 	               "each prepared circuit remembers the VRM file it was found in");
 	CTR_TEST_CHECK(TrackComplete_Titles(&origins, prepared, &music, NULL, &job.cancel) == LNG_RESULT_OK,
 	               "titles are completed for the prepared circuits");
-	ContentImport_Path(manifest, prepared, "Example-proto8/track.ini");
-	SDL_PathInfo manifestInfo;
-	CTR_TEST_CHECK(!SDL_GetPathInfo(manifest, &manifestInfo), "global credits are not attributed to multiple imported circuits");
+	ContentImport_Path(manifest, prepared, "Example-proto8");
+	struct NativeTrackRegistry *uncredited = TrackPair_Read(manifest, "Example-proto8");
+	const struct NativeTrackMetadata *proto8 = NativeTrackRegistry_Get(uncredited, NATIVE_TRACK_CUSTOM_ID_BASE);
+	CTR_TEST_CHECK(proto8 != NULL && proto8->author == NULL, "global credits are not attributed to multiple imported circuits");
+	NativeTrackRegistry_Destroy(uncredited);
 	struct NativeTrackScanResult scan;
 	struct NativeTrackRegistry *registry = NativeTrackLibrary_Scan(prepared, &scan);
 	CTR_TEST_CHECK(registry != NULL && scan.installed == 3 && scan.rejected == 0,
@@ -338,8 +366,10 @@ static void PatchTest_Collect(const char *root)
 	CTR_TEST_CHECK(TrackInstall_Prepared(&job.tracks, &job.cancel, prepared, library) != LNG_RESULT_OK,
 	               "an import cannot overwrite an installed circuit");
 	registry = NativeTrackLibrary_Scan(library, &scan);
-	CTR_TEST_CHECK(registry != NULL && scan.installed == 1 &&
-	               NativeTrackRegistry_Find(registry, "local:Example-proto9", NULL),
+	char proto9[TRACK_PATCH_IDENTITY_BYTES];
+	PatchTest_Identity(prepared, "Example-proto9", proto9);
+	CTR_TEST_CHECK(registry != NULL && scan.installed == 1 && strncmp(proto9, "track:", strlen("track:")) == 0 &&
+	               NativeTrackRegistry_Find(registry, proto9, NULL),
 	               "a multi-circuit conflict preserves existing content and rolls back newly published tracks");
 	NativeTrackRegistry_Destroy(registry);
 	SDL_SetAtomicInt(&job.cancel, 1);
@@ -596,6 +626,43 @@ static void PatchTest_Adventure(const char *root)
 	free(exe);
 }
 
+/* The same track from two patches, and two versions of one patch's track. */
+static void PatchTest_InstalledCopies(const char *root)
+{
+	CTR_TEST_SECTION("tracks the library already has");
+	static struct ContentImportJob job;
+	char work[PATCH_PATH_BYTES], prepared[PATCH_PATH_BYTES], library[PATCH_PATH_BYTES], path[PATCH_PATH_BYTES];
+	ContentImport_Path(job.assets, root, "copies-assets");
+	ContentImport_Path(library, job.assets, "tracks");
+	ContentImport_Path(job.work, root, "copies-work");
+	ContentImport_Path(prepared, job.work, "prepared");
+	static const char *const sources[] = {"same", "updated"};
+	for (int i = 0; i < 2; i++)
+	{
+		ContentImport_Path(work, root, sources[i]);
+		PatchTest_WritePair(work, 50, (unsigned char)(60 + i));
+	}
+	ContentImport_Path(path, root, "same");
+	CTR_TEST_CHECK(NativeTrackImport_Directory(library, path, "Old-space") == LNG_RESULT_OK, "a track is installed");
+	CTR_TEST_CHECK(NativeTrackImport_Directory(prepared, path, "New-space") == LNG_RESULT_OK, "another patch has the same track");
+	ContentImport_Path(path, root, "updated");
+	CTR_TEST_CHECK(NativeTrackImport_Directory(prepared, path, "Old-space") == LNG_RESULT_OK, "and one named like the installed track");
+	char same[TRACK_PATCH_IDENTITY_BYTES], updated[TRACK_PATCH_IDENTITY_BYTES];
+	PatchTest_Identity(prepared, "New-space", same);
+	PatchTest_Identity(prepared, "Old-space", updated);
+	CTR_TEST_CHECK(same[0] != '\0' && strcmp(same, updated) != 0, "different files give different identities");
+	ContentImport_ExcludeInstalled(&job);
+	CTR_TEST_CHECK(!TrackReview_Included(&job.tracks, same), "the installed track starts out excluded under any name");
+	CTR_TEST_CHECK(TrackReview_Included(&job.tracks, updated),
+	               "a new version is not taken for the one installed under its name");
+	CTR_TEST_CHECK(TrackInstall_Prepared(&job.tracks, &job.cancel, prepared, library) == LNG_RESULT_OK, "the new version installs beside the old one");
+	struct NativeTrackScanResult scan;
+	struct NativeTrackRegistry *registry = NativeTrackLibrary_Scan(library, &scan);
+	CTR_TEST_CHECK(scan.installed == 2 && scan.rejected == 0 && NativeTrackRegistry_Find(registry, same, NULL) &&
+	               NativeTrackRegistry_Find(registry, updated, NULL), "and both keep their identity");
+	NativeTrackRegistry_Destroy(registry);
+}
+
 static void PatchTest_Appended(const char *root)
 {
 	CTR_TEST_SECTION("tracks appended to the BIGFILE");
@@ -694,15 +761,16 @@ static void PatchTest_MixedCharacters(const char *root)
 	CTR_TEST_CHECK(SDL_GetPathInfo(first->metadata.directory, &info) && info.type == SDL_PATHTYPE_DIRECTORY &&
 	               !batch->items[0].published && !batch->items[1].published,
 	               "track publication failure rolls characters back to an editable review, not just out of the installed library");
-	SDL_strlcpy(job.tracks.excluded[0], "local:Mixed", sizeof(job.tracks.excluded[0]));
-	job.tracks.excludedCount = 1;
+	char identity[TRACK_PATCH_IDENTITY_BYTES];
+	PatchTest_Identity(prepared, "Mixed", identity);
+	TrackReview_SetIncluded(&job.tracks, identity, 0);
 	CTR_TEST_CHECK(XdeltaJob_Install(&job, prepared, library) == LNG_RESULT_OK,
 	               "excluding all tracks still allows the selected characters to be imported");
 	CTR_TEST_CHECK(NativeCharacterImport_Rollback(batch), "test publication is returned to staging before checking stable detection");
 	char mixed[PATCH_PATH_BYTES];
 	ContentImport_Path(mixed, library, "Mixed");
 	NativeExternalFile_RemoveTree(mixed);
-	job.tracks.excludedCount = 0;
+	TrackReview_SetIncluded(&job.tracks, identity, 1);
 	CTR_TEST_CHECK(XdeltaJob_Install(&job, prepared, library) == LNG_RESULT_OK &&
 	               SDL_GetPathInfo(mixed, &info) && batch->items[0].published && batch->items[1].published,
 	               "a successful mixed transaction publishes both the selected track and character packages");
@@ -1615,6 +1683,7 @@ int main(int argc, char **argv)
 		PatchTest_RetailNames(root);
 		PatchTest_Collect(root);
 		PatchTest_Appended(root);
+	PatchTest_InstalledCopies(root);
 		PatchTest_Adventure(root);
 		PatchTest_MemoryPack(root);
 		PatchTest_MixedCharacters(root);

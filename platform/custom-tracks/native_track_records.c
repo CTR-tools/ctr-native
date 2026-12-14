@@ -1,43 +1,12 @@
 #include <platform/custom-tracks/native_track_records.h>
+#include <platform/native_hash.h>
 #include <platform/native_memcard.h>
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <string.h>
 
 /* Hashes identify track revisions; the full identity is also stored in each file. */
-#define TRACK_RECORD_HASH_OFFSET UINT64_C(14695981039346656037)
-#define TRACK_RECORD_HASH_PRIME UINT64_C(1099511628211)
 enum { TRACK_RECORD_ID_MAX = 512, TRACK_RECORD_PATH_MAX = 1024, TRACK_RECORD_LAPS = 3 };
-
-static uint64_t TrackRecords_Hash(uint64_t value, const void *bytes, size_t size)
-{
-	const unsigned char *p = bytes;
-	for (size_t i = 0; i < size; i++)
-	{
-		value = (value ^ p[i]) * TRACK_RECORD_HASH_PRIME;
-	}
-	return value;
-}
-
-static int TrackRecords_HashFile(const char *path, uint64_t *result)
-{
-	FILE *file = fopen(path, "rb");
-	if (file == NULL)
-	{
-		return 0;
-	}
-	unsigned char buffer[8192];
-	uint64_t value = TRACK_RECORD_HASH_OFFSET;
-	size_t count;
-	while ((count = fread(buffer, 1, sizeof(buffer), file)) != 0)
-	{
-		value = TrackRecords_Hash(value, buffer, count);
-	}
-	int ok = !ferror(file);
-	fclose(file);
-	*result = value;
-	return ok;
-}
 
 int NativeTrackRecords_Key(const struct NativeTrackMetadata *track, struct NativeTrackRecordKey *key)
 {
@@ -46,8 +15,8 @@ int NativeTrackRecords_Key(const struct NativeTrackMetadata *track, struct Nativ
 	{
 		return 0;
 	}
-	key->identity = TrackRecords_Hash(TRACK_RECORD_HASH_OFFSET, track->identity, strlen(track->identity));
-	return TrackRecords_HashFile(track->levPath, &key->lev) && TrackRecords_HashFile(track->vrmPath, &key->vrm);
+	key->identity = NativeHash_Bytes(NATIVE_HASH_SEED, track->identity, strlen(track->identity));
+	return NativeHash_File(track->levPath, &key->lev) && NativeHash_File(track->vrmPath, &key->vrm);
 }
 
 static int TrackRecords_Path(char *path, size_t capacity, const char *directory, const struct NativeTrackRecordKey *key)

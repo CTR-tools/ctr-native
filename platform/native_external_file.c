@@ -172,3 +172,15 @@ int NativeExternalFile_RemoveTree(const char *path)
 	}
 	return SDL_RemovePath(path);
 }
+
+int NativeExternalFile_FreePath(char *out, size_t size, const char *directory, const char *name)
+{
+	SDL_PathInfo existing;
+	int length = SDL_snprintf(out, size, "%s/%s", directory, name);
+	for (int copy = 2; length >= 0 && (size_t)length < size; copy++)
+	{
+		if (!SDL_GetPathInfo(out, &existing)) { return 1; }
+		length = SDL_snprintf(out, size, "%s/%s-%d", directory, name, copy);
+	}
+	return 0;
+}

@@ -74,6 +74,7 @@ int NativeTrackRegistry_Add(struct NativeTrackRegistry *registry, const struct N
 		return 0;
 	}
 	entry->metadata.identity = NativeTrackRegistry_Copy(metadata->identity);
+	entry->metadata.identityDeclared = metadata->identityDeclared;
 	entry->metadata.title = NativeTrackRegistry_Copy(metadata->title);
 	entry->metadata.levPath = NativeTrackRegistry_Copy(metadata->levPath);
 	entry->metadata.vrmPath = NativeTrackRegistry_Copy(metadata->vrmPath);

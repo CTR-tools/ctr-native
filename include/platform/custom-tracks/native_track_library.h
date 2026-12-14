@@ -8,6 +8,8 @@
 enum { NATIVE_TRACK_DEFAULT_RETAIL_MUSIC = 3 };
 /* Retail level IDs with their own music: the circuits, then the battle arenas. */
 enum { NATIVE_TRACK_RETAIL_MUSIC_COUNT = 25 };
+/* "track:" and the hashes of the LEV and the VRM. */
+enum { NATIVE_TRACK_CONTENT_IDENTITY_BYTES = 40 };
 enum { NATIVE_TRACK_RELIC_COUNT = 3, NATIVE_TRACK_RELIC_TEXT_BYTES = 9 };
 
 struct NativeTrackScanResult
@@ -45,6 +47,9 @@ int NativeTrackLibrary_Delete(const struct NativeTrackMetadata *track, const cha
 /* Missing or invalid selections retain the original custom-audio fallback. */
 int NativeTrackLibrary_Music(const struct NativeTrackMetadata *track);
 int NativeTrackLibrary_SetDetails(const struct NativeTrackMetadata *track, const char *title, const char *author);
+/* Saves an identity made from the LEV and the VRM, the same wherever the track comes from. Only while
+   importing: saves and records refer to installed identities. */
+int NativeTrackLibrary_SetContentIdentity(const struct NativeTrackMetadata *track, char identity[NATIVE_TRACK_CONTENT_IDENTITY_BYTES]);
 int NativeTrackLibrary_ValidText(const char *text, int allowEmpty);
 int NativeTrackLibrary_WriteMetadata(const struct NativeTrackMetadata *track, const char *title, const char *author,
                                      int retail, int custom);
