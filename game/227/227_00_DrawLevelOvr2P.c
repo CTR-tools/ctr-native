@@ -13,16 +13,13 @@ enum Ovr227DrawLevelConstants
 
 static void DrawLevelOvr2P_CopyClipRecordJumpTable(void);
 
-CTR_STATIC_ASSERT(sizeof(struct OverlayRDATA_227) == 0x564);
 CTR_STATIC_ASSERT(sizeof(struct DrawLevelOvrBucketSetupRecord) == 0x64);
-CTR_STATIC_ASSERT(sizeof(((struct OverlayRDATA_227 *)0)->scratchInitTable) == 0x60);
-CTR_STATIC_ASSERT(sizeof(((struct OverlayRDATA_227 *)0)->clipRecordJumpTable) == 0x60);
 
 static u32 DrawLevelOvr2P_TranslateCopiedLabel(u32 address)
 {
 	for (s32 bucketIndex = 0; bucketIndex < OVR227_BUCKET_COUNT; bucketIndex++)
 	{
-		for (s32 copyWordIndex = 0; copyWordIndex < OVR227_SETUP_COPY0_WORD_COUNT; copyWordIndex++)
+		for (s32 copyWordIndex = 0; copyWordIndex < DRAW_LEVEL_OVR_COPIED_SETUP0_WORD_COUNT; copyWordIndex++)
 		{
 			if (R227.bucketSetups[bucketIndex].copy0[copyWordIndex] == address)
 			{
@@ -30,7 +27,7 @@ static u32 DrawLevelOvr2P_TranslateCopiedLabel(u32 address)
 			}
 		}
 
-		for (s32 copyWordIndex = 0; copyWordIndex < OVR227_SETUP_COPY1_WORD_COUNT; copyWordIndex++)
+		for (s32 copyWordIndex = 0; copyWordIndex < DRAW_LEVEL_OVR_COPIED_SETUP1_WORD_COUNT; copyWordIndex++)
 		{
 			if (R227.bucketSetups[bucketIndex].copy1[copyWordIndex] == address)
 			{
@@ -39,7 +36,7 @@ static u32 DrawLevelOvr2P_TranslateCopiedLabel(u32 address)
 		}
 	}
 
-	for (s32 jumpWordIndex = 0; jumpWordIndex < OVR227_CLIP_RECORD_JUMP_WORD_COUNT; jumpWordIndex++)
+	for (s32 jumpWordIndex = 0; jumpWordIndex < DRAW_LEVEL_OVR_CLIP_RECORD_JUMP_WORD_COUNT; jumpWordIndex++)
 	{
 		if (R227.clipRecordJumpTable[jumpWordIndex] == address)
 		{
@@ -94,7 +91,7 @@ static void DrawLevelOvr2P_CopyScratchInitTable(void)
 {
 	u32 *scratch = CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_SCRATCH_INIT_TABLE_OFFSET);
 
-	for (s32 scratchWordIndex = 0; scratchWordIndex < OVR227_SCRATCH_INIT_WORD_COUNT; scratchWordIndex++)
+	for (s32 scratchWordIndex = 0; scratchWordIndex < DRAW_LEVEL_OVR_SCRATCH_INIT_WORD_COUNT; scratchWordIndex++)
 	{
 		scratch[scratchWordIndex] = R227.scratchInitTable[scratchWordIndex];
 	}
@@ -290,7 +287,7 @@ static void DrawLevelOvr2P_CopyClipRecordJumpTable(void)
 {
 	u32 *clipRecordJumpTable = CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_GT3_CLIP_RECORD_JUMP_TABLE_OFFSET);
 
-	for (s32 jumpWordIndex = 0; jumpWordIndex < OVR227_CLIP_RECORD_JUMP_WORD_COUNT; jumpWordIndex++)
+	for (s32 jumpWordIndex = 0; jumpWordIndex < DRAW_LEVEL_OVR_CLIP_RECORD_JUMP_WORD_COUNT; jumpWordIndex++)
 	{
 		clipRecordJumpTable[jumpWordIndex] = DrawLevelOvr2P_TranslateCopiedLabel(R227.clipRecordJumpTable[jumpWordIndex]);
 	}

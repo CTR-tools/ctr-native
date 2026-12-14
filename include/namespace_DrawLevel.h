@@ -285,4 +285,44 @@ CTR_STATIC_ASSERT(offsetof(struct DrawLevelOvr1PStableScratch, selected4x1TableW
 CTR_STATIC_ASSERT(offsetof(struct DrawLevelOvr1PStableScratch, projectedCenter) == 0x198);
 CTR_STATIC_ASSERT(offsetof(struct DrawLevelOvr1PStableScratch, uv) == 0x1a0);
 
+enum DrawLevelOvrRdataLayout
+{
+	DRAW_LEVEL_OVR_FULL_BUCKET_COUNT = 11,
+	DRAW_LEVEL_OVR_SPLIT_BUCKET_COUNT = 8,
+	DRAW_LEVEL_OVR_SCRATCH_INIT_WORD_COUNT = 24,
+	DRAW_LEVEL_OVR_CLIP_RECORD_JUMP_WORD_COUNT = 24,
+	DRAW_LEVEL_OVR_BUCKET_SETUP_RECORD_STRIDE = 0x64,
+	DRAW_LEVEL_OVR_BUCKET_SETUP_COPY0_ADDRESS_OFFSET = 0x1c,
+	DRAW_LEVEL_OVR_BUCKET_SETUP_COPY1_ADDRESS_OFFSET = 0x58,
+};
+
+#define DRAW_LEVEL_OVR_BUCKET_SETUP_ADDRESS(base, index) ((u32)((base) + ((index) * DRAW_LEVEL_OVR_BUCKET_SETUP_RECORD_STRIDE)))
+#define DRAW_LEVEL_OVR_BUCKET_COPY0_ADDRESS(base, index) \
+	((u32)(DRAW_LEVEL_OVR_BUCKET_SETUP_ADDRESS((base), (index)) + DRAW_LEVEL_OVR_BUCKET_SETUP_COPY0_ADDRESS_OFFSET))
+#define DRAW_LEVEL_OVR_BUCKET_COPY1_ADDRESS(base, index) \
+	((u32)(DRAW_LEVEL_OVR_BUCKET_SETUP_ADDRESS((base), (index)) + DRAW_LEVEL_OVR_BUCKET_SETUP_COPY1_ADDRESS_OFFSET))
+
+struct DrawLevelOvrFullRDATA
+{
+	u32 bucketSetupAddresses[DRAW_LEVEL_OVR_FULL_BUCKET_COUNT];
+	u32 bucketHandlerAddresses[DRAW_LEVEL_OVR_FULL_BUCKET_COUNT];
+	u32 scratchInitTable[DRAW_LEVEL_OVR_SCRATCH_INIT_WORD_COUNT];
+	struct DrawLevelOvrBucketSetupRecord bucketSetups[DRAW_LEVEL_OVR_FULL_BUCKET_COUNT];
+	u32 clipRecordJumpTable[DRAW_LEVEL_OVR_CLIP_RECORD_JUMP_WORD_COUNT];
+};
+
+struct DrawLevelOvrSplitRDATA
+{
+	u32 bucketSetupAddresses[DRAW_LEVEL_OVR_SPLIT_BUCKET_COUNT];
+	u32 bucketHandlerAddresses[DRAW_LEVEL_OVR_SPLIT_BUCKET_COUNT];
+	u32 scratchInitTable[DRAW_LEVEL_OVR_SCRATCH_INIT_WORD_COUNT];
+	struct DrawLevelOvrBucketSetupRecord bucketSetups[DRAW_LEVEL_OVR_SPLIT_BUCKET_COUNT];
+	u32 clipRecordJumpTable[DRAW_LEVEL_OVR_CLIP_RECORD_JUMP_WORD_COUNT];
+};
+
+CTR_STATIC_ASSERT(sizeof(struct DrawLevelOvrFullRDATA) == 0x564);
+CTR_STATIC_ASSERT(sizeof(struct DrawLevelOvrSplitRDATA) == 0x420);
+CTR_STATIC_ASSERT(sizeof(((struct DrawLevelOvrFullRDATA *)0)->scratchInitTable) == 0x60);
+CTR_STATIC_ASSERT(sizeof(((struct DrawLevelOvrFullRDATA *)0)->clipRecordJumpTable) == 0x60);
+
 #endif

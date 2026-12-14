@@ -203,10 +203,7 @@ static const struct DrawLevelOvr1PBucket sDrawLevelOvr1PBuckets[] = {
 };
 
 CTR_STATIC_ASSERT(sizeof(sDrawLevelOvr1PBuckets) / sizeof(sDrawLevelOvr1PBuckets[0]) == OVR226_BUCKET_COUNT);
-CTR_STATIC_ASSERT(sizeof(struct OverlayRDATA_226) == 0x564);
 CTR_STATIC_ASSERT(sizeof(struct DrawLevelOvrBucketSetupRecord) == 0x64);
-CTR_STATIC_ASSERT(sizeof(((struct OverlayRDATA_226 *)0)->scratchInitTable) == 0x60);
-CTR_STATIC_ASSERT(sizeof(((struct OverlayRDATA_226 *)0)->clipRecordJumpTable) == 0x60);
 
 static void DrawLevelOvr1P_SetGridFaceSlot(const struct DrawLevelOvr1PScratchVertex *projected, int faceIndex);
 static int DrawLevelOvr1P_IsDeepestSubdivisionFrame(const struct DrawLevelOvr1PScratchVertex *projected);
@@ -257,7 +254,7 @@ static void Ovr226_800ab3dc_CopyClipRecordJumpTable(void)
 {
 	u32 *clipRecordJumpTable = CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_GT3_CLIP_RECORD_JUMP_TABLE_OFFSET);
 
-	for (s32 jumpWordIndex = 0; jumpWordIndex < OVR226_CLIP_RECORD_JUMP_WORD_COUNT; jumpWordIndex++)
+	for (s32 jumpWordIndex = 0; jumpWordIndex < DRAW_LEVEL_OVR_CLIP_RECORD_JUMP_WORD_COUNT; jumpWordIndex++)
 	{
 		clipRecordJumpTable[jumpWordIndex] = R226.clipRecordJumpTable[jumpWordIndex];
 	}
@@ -287,7 +284,7 @@ static void Ovr226_800a0ddc_CopyScratchInitTable(void)
 {
 	u32 *scratch = CTR_SCRATCHPAD_PTR(u32, DRAW_LEVEL_OVR1P_SCRATCH_INIT_TABLE_OFFSET);
 
-	for (s32 scratchWordIndex = 0; scratchWordIndex < OVR226_SCRATCH_INIT_WORD_COUNT; scratchWordIndex++)
+	for (s32 scratchWordIndex = 0; scratchWordIndex < DRAW_LEVEL_OVR_SCRATCH_INIT_WORD_COUNT; scratchWordIndex++)
 	{
 		scratch[scratchWordIndex] = R226.scratchInitTable[scratchWordIndex];
 	}

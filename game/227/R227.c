@@ -1,6 +1,6 @@
 #include <common.h>
 
-struct OverlayRDATA_227 R227 =
+struct DrawLevelOvrFullRDATA R227 =
     {
         .bucketSetupAddresses =
             {

@@ -1,11 +1,8 @@
 #include <common.h>
 
-CTR_STATIC_ASSERT(sizeof(struct OverlayRDATA_228) == 0x420);
 CTR_STATIC_ASSERT(sizeof(struct DrawLevelOvrBucketSetupRecord) == 0x64);
-CTR_STATIC_ASSERT(sizeof(((struct OverlayRDATA_228 *)0)->scratchInitTable) == 0x60);
-CTR_STATIC_ASSERT(sizeof(((struct OverlayRDATA_228 *)0)->clipRecordJumpTable) == 0x60);
 
-struct OverlayRDATA_228 R228 = {
+struct DrawLevelOvrSplitRDATA R228 = {
     .bucketSetupAddresses =
         {
             OVR228_RDATA_BUCKET_SETUP_ADDRESS(5),
