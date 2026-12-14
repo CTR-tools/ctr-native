@@ -926,7 +926,7 @@ static void TestTrackImportMenu(void)
 	CTR_TEST_CHECK(s_savedMusic >= 0 && s_musicPreviewRequests == 2 && s_previewRetail == s_savedMusic && s_previewTrack == NULL,
 	               "changing retail music saves and previews the choice");
 	CTR_TEST_CHECK(s_frameOrder > previousFrame, "the details menu is drawn when music changes");
-	sdata->ptrActiveMenu->rowSelected = TRACK_REVIEW_CONFIRM;
+	sdata->ptrActiveMenu->rowSelected = TRACK_DETAIL_DELETE;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customContentPage == CUSTOM_TRACKS_DELETE && s_musicPreviewRestores == 0,
@@ -944,7 +944,7 @@ static void TestTrackImportMenu(void)
 	UpdateMenu();
 	CTR_TEST_CHECK(s_musicPreviewRequests == 3 && s_previewRetail == s_savedMusic && s_previewTrack == NULL,
 	               "reopening track details previews the saved retail music");
-	sdata->ptrActiveMenu->rowSelected = TRACK_REVIEW_CONFIRM;
+	sdata->ptrActiveMenu->rowSelected = TRACK_DETAIL_DELETE;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
 	s_trackDeleteSuccess = 1;
@@ -1703,7 +1703,7 @@ static void TestCharacterManagementMenu(void)
 	CTR_TEST_CHECK(!s_characterFixture.active && menu.rowSelected == (CHARACTER_MENU_STATUS - CHARACTER_MENU_INSTALLED_OFFSET),
 	               "Active is navigable and toggles directly instead of being skipped");
 	UpdateCharacterMenu(&menu, BTN_UP);
-	CTR_TEST_CHECK(menu.rowSelected == (CHARACTER_MENU_BACK - CHARACTER_MENU_INSTALLED_OFFSET), "up from the first row wraps to Back");
+	CTR_TEST_CHECK(menu.rowSelected == CUSTOM_CHARACTERS_ROW_BACK, "up from the first row wraps to Back");
 	UpdateCharacterMenu(&menu, BTN_DOWN);
 	CTR_TEST_CHECK(menu.rowSelected == (CHARACTER_MENU_STATUS - CHARACTER_MENU_INSTALLED_OFFSET), "down from Back returns to Active");
 	menu.rowSelected = (CHARACTER_MENU_MODELS - CHARACTER_MENU_INSTALLED_OFFSET);

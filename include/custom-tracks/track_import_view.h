@@ -15,9 +15,12 @@ enum TrackImportReviewRow
 	TRACK_REVIEW_TRACKROM_LOD,
 	TRACK_REVIEW_PREVIEW,
 	TRACK_REVIEW_MINIMAP,
-	TRACK_REVIEW_CONFIRM,
-	TRACK_REVIEW_CANCEL,
+	TRACK_REVIEW_BACK,
 	TRACK_REVIEW_ROWS,
+	// An installed track can also be deleted.
+	TRACK_DETAIL_DELETE = TRACK_REVIEW_BACK,
+	TRACK_DETAIL_BACK,
+	TRACK_DETAIL_ROWS,
 };
 
 struct NativeTrackMetadata;
@@ -30,9 +33,7 @@ struct TrackImportReviewView
 	int index, count, row, editing;
 	/* First visible row of the list, kept by the screen that owns the selection. */
 	int scrollOffset;
-	int included, includedCount;
-	// Confirming leads to the characters or the adventure, even with no track included.
-	bool hasNextReview;
+	int included;
 	int installed;
 	int relicPage;
 	/* The track whose preview image page is open, or NULL. */

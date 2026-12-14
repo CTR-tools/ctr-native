@@ -1,7 +1,7 @@
 #include <platform/adventure-rules/native_adventure_library.h>
 
-// The last review of an import: the adventure its patch plays, which joins the library once the
-// tracks and characters are installed.
+// The adventure an imported patch plays, which joins the library once the tracks and characters
+// are installed.
 static struct
 {
 	// False when the patch has no adventure of its own.
@@ -19,12 +19,17 @@ static void AdventureImportReview_Prepare(void)
 	s_adventureReview.offered = adventure != NULL && AdventureImport_Build(adventure, &s_adventureReview.rules) != ADV_IMPORT_UNCHANGED;
 	s_adventureReview.included = true;
 	s_adventureReview.editing = false;
-	s_adventureReview.row = ADVENTURE_REVIEW_INCLUDE;
 	s_adventureReview.details = (struct NativeAdventureDetails){0};
 	if (s_adventureReview.offered)
 	{
-		snprintf(s_adventureReview.details.name, sizeof(s_adventureReview.details.name), "%s", adventure->name);
+		snprintf(s_adventureReview.details.name, sizeof(s_adventureReview.details.name), "%.*s", NATIVE_ADVENTURE_TEXT_SIZE - 1, adventure->name);
 	}
+}
+
+static void AdventureImportReview_Enter(void)
+{
+	s_adventureReview.row = ADVENTURE_REVIEW_INCLUDE;
+	s_contentImportState = CONTENT_IMPORT_ADVENTURE_REVIEW;
 }
 
 // The title of the first track that is neither installed nor about to be, or NULL.
@@ -85,7 +90,6 @@ bool MM_ContentImport_GetAdventureReview(struct AdventureImportReviewView *view)
 		.message = MM_ContentImport_ResolveMessage(s_contentImportMessage),
 		.row = s_adventureReview.row,
 		.included = AdventureImportReview_Included(),
-		.canConfirm = ContentImport_HasSelection(),
 	};
 	if (view->message == NULL && missing != NULL)
 	{
@@ -126,7 +130,7 @@ static void AdventureImportReview_Update(u32 buttons)
 	FullScreenMenu_NavTapped(buttons, &scroll, &s_adventureReview.row, ADVENTURE_REVIEW_ROWS);
 	if (FullScreenMenu_Back(buttons))
 	{
-		MM_ContentImport_Discard();
+		MM_ContentImport_ShowReview();
 		return;
 	}
 	if (s_adventureReview.row == ADVENTURE_REVIEW_INCLUDE && FullScreenMenu_ChoiceDirection(buttons) != 0)
@@ -148,7 +152,6 @@ static void AdventureImportReview_Update(u32 buttons)
 	{
 	case ADVENTURE_REVIEW_NAME: AdventureImportReview_EditText(s_adventureReview.details.name); break;
 	case ADVENTURE_REVIEW_AUTHOR: AdventureImportReview_EditText(s_adventureReview.details.author); break;
-	case ADVENTURE_REVIEW_CONFIRM: MM_ContentImport_ConfirmReview(); break;
-	case ADVENTURE_REVIEW_CANCEL: MM_ContentImport_Discard(); break;
+	case ADVENTURE_REVIEW_BACK: MM_ContentImport_ShowReview(); break;
 	}
 }

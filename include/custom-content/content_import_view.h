@@ -14,10 +14,6 @@ struct CharacterImportReviewView
 	const char *editingValue, *message;
 	int index, count, row, editing;
 	int scrollOffset;
-	int includedCount;
-	bool tracksIncluded;
-	// Confirming leads to the adventure, even with nothing included.
-	bool hasNextReview;
 	bool skinOpen;
 	int skinRow;
 	const struct CharacterModelMenu *modelsPage;
@@ -30,8 +26,7 @@ enum AdventureImportReviewRow
 	ADVENTURE_REVIEW_INCLUDE,
 	ADVENTURE_REVIEW_NAME,
 	ADVENTURE_REVIEW_AUTHOR,
-	ADVENTURE_REVIEW_CONFIRM,
-	ADVENTURE_REVIEW_CANCEL,
+	ADVENTURE_REVIEW_BACK,
 	ADVENTURE_REVIEW_ROWS,
 };
 
@@ -41,8 +36,6 @@ struct AdventureImportReviewView
 	const char *editingValue, *message;
 	int row;
 	bool included;
-	// Whether this or an earlier review has something to import.
-	bool canConfirm;
 };
 
 enum ContentImportFolder { CONTENT_IMPORT_FOLDER_TRACK, CONTENT_IMPORT_FOLDER_CHARACTER };

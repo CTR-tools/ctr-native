@@ -109,12 +109,11 @@ and publication are those of the Xdelta import.
 review (`game/230/custom-tracks/MM_TrackImportReview.c`), the character review
 (`game/230/custom-characters/MM_CharacterImportReview.c`) and the Adventure review
 (`game/230/custom-content/MM_AdventureImportReview.c`) each own their state,
-opening and cleanup; the controller owns the transitions between them, the final
-confirmation and cancellation. Tracks are reviewed first, then characters, then the
-Adventure, and an empty step is skipped. Confirming with another review pending only
-advances. Inclusion is independent per candidate; the final confirmation requires at
-least one included candidate overall and publishes every library. Cancelling discards
-the whole job.
+opening and cleanup; the controller owns the summary (`CONTENT_IMPORT_REVIEW`), which counts
+the included candidates, opens each review, confirms and cancels. The reviews only return to
+it and keep their state until the import ends. Inclusion is independent per candidate;
+confirming requires at least one included candidate overall and publishes every library.
+Cancelling discards the whole job.
 
 Publication checks destination and identity conflicts, then publishes the selected
 packages. A track publication failure also returns the characters to staging, and

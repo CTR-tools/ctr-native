@@ -96,11 +96,17 @@ static int TrackImportReview_Open(void)
 	const char *directory = NativeContentImport_ReviewDirectory();
 	s_trackReviewRegistry = directory != NULL ? TrackImportReview_Prepare(directory) : NULL;
 	if (s_trackReviewRegistry == NULL || NativeTrackRegistry_Count(s_trackReviewRegistry) == 0) { return 0; }
-	s_trackReviewIndex = s_trackReviewRow = s_trackReviewEditing = 0;
-	s_trackReviewScroll = (struct FullScreenMenu_Scroll){0};
-	MM_TrackImport_PreviewMusic();
+	s_trackReviewIndex = s_trackReviewEditing = 0;
 	TrackImportPreviews_Open();
 	return 1;
+}
+
+// Comes back to the track shown last.
+static void TrackImportReview_Enter(void)
+{
+	s_trackReviewRow = 0;
+	s_trackReviewScroll = (struct FullScreenMenu_Scroll){0};
+	s_contentImportState = CONTENT_IMPORT_TRACK_REVIEW;
 }
 
 // The next included track still without a preview, leaving out those that failed.
@@ -216,6 +222,12 @@ static const char *TrackImportPreviews_Message(void)
 	return message;
 }
 
+// What to show while previews are generated, or NULL.
+static const char *TrackImportPreviews_Progress(void)
+{
+	return s_previewPending && s_previewNumber > 0 ? TrackImportPreviews_Message() : NULL;
+}
+
 static void TrackImportReview_Close(void)
 {
 	TrackImportPreviews_Interrupt();
@@ -247,9 +259,21 @@ static int MM_TrackImport_ReviewRescan(const char *identity)
 	return 1;
 }
 
+static bool TrackImportReview_SetAuthor(const char *author)
+{
+	const int count = (int)NativeTrackRegistry_Count(s_trackReviewRegistry);
+	bool saved = true;
+	for (int i = 0; i < count; i++)
+	{
+		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(s_trackReviewRegistry, NATIVE_TRACK_CUSTOM_ID_BASE + i);
+		saved = NativeTrackLibrary_SetDetails(track, track->title, author) && saved;
+	}
+	return (count == 0 || MM_TrackImport_ReviewRescan(MM_TrackImport_ReviewTrack()->identity)) && saved;
+}
+
 int MM_TrackImport_GetReview(struct TrackImportReviewView *view)
 {
-	if (view == NULL || s_contentImportState != CONTENT_IMPORT_REVIEW) { return 0; }
+	if (view == NULL || s_contentImportState != CONTENT_IMPORT_TRACK_REVIEW) { return 0; }
 	const struct NativeTrackMetadata *track = MM_TrackImport_ReviewTrack();
 	if (track == NULL) { return 0; }
 	int custom;
@@ -265,8 +289,7 @@ int MM_TrackImport_GetReview(struct TrackImportReviewView *view)
 	    .musicTrack = custom ? NULL : sdata->lngStrings[data.metaDataLEV[choice].name_LNG],
 	    .musicIndex = custom ? choice + 1 : 0,
 	    .trackRomLodOverride = track->trackRomLodOverride, .trackRomLodEnabled = NativeTrackLibrary_TrackRomLod(track),
-	    .included = NativeContentImport_ReviewIncluded(track->identity), .includedCount = MM_TrackImport_IncludedCount(),
-	    .hasNextReview = NativeContentImport_CharacterCount() != 0 || s_adventureReview.offered,
+	    .included = NativeContentImport_ReviewIncluded(track->identity),
 	    .relicAvailable = NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC),
 	};
 	// Why it starts out excluded.
@@ -274,7 +297,7 @@ int MM_TrackImport_GetReview(struct TrackImportReviewView *view)
 	{
 		view->message = LANG_GetString(LNG_EXPANDED_IMPORT_DUPLICATE);
 	}
-	if (view->message == NULL && s_previewPending && s_previewNumber > 0) { view->message = TrackImportPreviews_Message(); }
+	if (view->message == NULL) { view->message = TrackImportPreviews_Progress(); }
 	if (s_trackPreviewPage.open) { view->previewTrack = track; }
 	view->minimapPage = s_trackMinimapPage.open;
 	if (s_relicPage)
@@ -395,9 +418,10 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 		s_trackReviewIndex = FullScreenMenu_CycleChoice(s_trackReviewIndex, count, direction);
 		if (direction != 0 && !confirm) { OtherFX_Play(0, 1); }
 	}
-	if (back || (confirm && s_trackReviewRow == TRACK_REVIEW_CANCEL))
+	if (back || (confirm && s_trackReviewRow == TRACK_REVIEW_BACK))
 	{
-		MM_ContentImport_Discard();
+		MusicPreview_Restore();
+		MM_ContentImport_ShowReview();
 	}
 	else if (confirm && (s_trackReviewRow == TRACK_REVIEW_TITLE || s_trackReviewRow == TRACK_REVIEW_AUTHOR))
 	{
@@ -417,10 +441,6 @@ static void MM_TrackImport_ReviewUpdate(u32 buttons)
 	         NativeTrackLibrary_AllowsDetectedMode(track, NATIVE_TRACK_DETECTED_RELIC))
 	{
 		s_relicPage = 1; s_relicRow = 0; s_relicMessage = NULL;
-	}
-	else if (confirm && s_trackReviewRow == TRACK_REVIEW_CONFIRM)
-	{
-		MM_ContentImport_ConfirmReview();
 	}
 }
 

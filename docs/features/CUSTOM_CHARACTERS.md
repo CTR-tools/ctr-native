@@ -31,14 +31,14 @@ patch changed, with their changed portrait and voices:
 
 ### Review the import
 
-**Review Characters** follows the track review, if there is one. Use **Characters**
+Open **Characters** in the **Review Import** list. Use **Characters**
 to switch candidates and **Import** to include or exclude each one. Edit **Name**,
 **Short name** and **Author**, and choose the **Base character** that supplies
 missing resources and the default **Mask** and **Engine**. **Models**, **Animations**
 and **Voices** work as in [character management](#manage-characters), on the pending
 import only.
-**Confirm import** installs the selected characters; see
-[review and confirm](CUSTOM_CONTENT.md#review-and-confirm).
+**Back** keeps your choices and returns to the list, where you
+[confirm or cancel the import](CUSTOM_CONTENT.md#review-and-confirm).
 
 Damaged models are refused with an error. Imported characters start active.
 

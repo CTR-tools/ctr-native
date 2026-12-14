@@ -1,8 +1,8 @@
 #ifndef CTR_CHARACTER_EDIT_ROWS_H
 #define CTR_CHARACTER_EDIT_ROWS_H
 
-/* Import includes the selector row; installed management omits it. Status,
-   action and back have screen-specific meanings, while the fields are shared. */
+/* Import includes the selector row; installed management omits it and adds its
+   own rows after the fields. Status has a screen-specific meaning. */
 enum CharacterEditRow
 {
 	CHARACTER_MENU_SELECTOR,
@@ -19,7 +19,6 @@ enum CharacterEditRow
 	CHARACTER_MENU_MODELS,
 	CHARACTER_MENU_ANIMATIONS,
 	CHARACTER_MENU_VOICES,
-	CHARACTER_MENU_ACTION,
 	CHARACTER_MENU_BACK,
 	CHARACTER_MENU_ROWS,
 };

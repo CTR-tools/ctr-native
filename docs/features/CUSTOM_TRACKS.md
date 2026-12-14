@@ -51,7 +51,7 @@ the game would draw its textures wrongly.
 
 ### Review the import
 
-Before importing, the **Review Import** screen lets you inspect each detected
+Before importing, **Tracks** in the **Review Import** list lets you inspect each detected
 track. Use **Track** to switch between candidates and **Import** to include or
 exclude each one. You can edit its **Name** and **Author** with the keyboard
 (Enter saves, Esc cancels), and choose a **Music source** and **Music track**.
@@ -74,11 +74,8 @@ textures are incorrect. Auto detects likely cases from the LEV; choose Yes or
 No to override detection. It currently affects single-player rendering only
 and may increase geometry and rendering cost.
 
-If characters were also found, **Next** opens their review without installing
-anything yet. Otherwise, choose **Confirm import** to install the selected tracks;
-the row shows how many are selected. **Cancel import** discards the whole pending
-import. See [review and confirm](CUSTOM_CONTENT.md#review-and-confirm) for how the
-two reviews combine.
+**Back** keeps your choices and returns to the list, where you
+[confirm or cancel the import](CUSTOM_CONTENT.md#review-and-confirm).
 
 ## Manage and play tracks
 

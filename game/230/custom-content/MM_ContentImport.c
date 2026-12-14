@@ -17,13 +17,26 @@
 #include "../menu-helpers/MM_CharacterModels.c"
 #include "../menu-helpers/MM_CharacterVoices.c"
 
-enum ContentImportState { CONTENT_IMPORT_CLOSED, CONTENT_IMPORT_CHOOSING, CONTENT_IMPORT_PATCHING, CONTENT_IMPORT_LOG, CONTENT_IMPORT_PREVIEWS, CONTENT_IMPORT_REVIEW, CONTENT_IMPORT_CHARACTER_REVIEW, CONTENT_IMPORT_ADVENTURE_REVIEW, CONTENT_IMPORT_INSTALLING, CONTENT_IMPORT_DISCARDING, CONTENT_IMPORT_DISCARD_FAILED, CONTENT_IMPORT_RESULT };
+enum ContentImportState { CONTENT_IMPORT_CLOSED, CONTENT_IMPORT_CHOOSING, CONTENT_IMPORT_PATCHING, CONTENT_IMPORT_LOG, CONTENT_IMPORT_PREVIEWS, CONTENT_IMPORT_REVIEW, CONTENT_IMPORT_TRACK_REVIEW, CONTENT_IMPORT_CHARACTER_REVIEW, CONTENT_IMPORT_ADVENTURE_REVIEW, CONTENT_IMPORT_INSTALLING, CONTENT_IMPORT_DISCARDING, CONTENT_IMPORT_DISCARD_FAILED, CONTENT_IMPORT_RESULT };
 static enum ContentImportState s_contentImportState;
-/* The review that was confirmed, to return to while installation waits for the previews or if it fails. */
-static enum ContentImportState s_contentImportWaiting;
 static enum ExpandedLngString s_contentImportMessage;
 /* Whether the reviewed adventure joins the library when the running job ends. */
 static bool s_contentImportAddsAdventure;
+/* The review's summary: every kind of content with its own review, then what to do with the import. */
+enum ContentReviewRow
+{
+	CONTENT_REVIEW_TRACKS,
+	CONTENT_REVIEW_CHARACTERS,
+	CONTENT_REVIEW_ADVENTURES,
+	CONTENT_REVIEW_AUTHOR,
+	CONTENT_REVIEW_CONFIRM,
+	CONTENT_REVIEW_CANCEL,
+	CONTENT_REVIEW_ROWS,
+};
+static short s_contentReviewRow;
+/* The author given to everything in the import, or empty when each keeps its own. */
+static char s_contentReviewAuthor[NATIVE_ADVENTURE_TEXT_SIZE];
+static bool s_contentReviewEditing;
 /* The import's log lines: followed while it runs, then scrolled until the user continues. */
 enum { CONTENT_IMPORT_LOG_TEXT_BYTES = 96 };
 static struct FullScreenMenu_Scroll s_contentImportLogScroll;
@@ -31,12 +44,8 @@ static s16 s_contentImportLogSelected;
 static int s_contentImportLogResult;
 static bool s_contentImportIsPatch;
 static enum ContentImportFolder s_contentImportFolder;
-static void MM_ContentImport_ReviewClose(void);
 static const char *MM_ContentImport_ResolveMessage(enum ExpandedLngString message);
-static void MM_ContentImport_Discard(void);
-static void MM_ContentImport_ConfirmReview(void);
-static bool ContentImport_HasSelection(void);
-static int MM_TrackImport_IncludedCount(void);
+static void MM_ContentImport_ShowReview(void);
 
 #include "MM_AdventureImportReview.c"
 #include "../custom-characters/MM_CharacterImportReview.c"
@@ -52,7 +61,7 @@ static void MM_ContentImport_ReviewClose(void)
 void MM_ContentImport_Reset(void)
 {
 	if (s_contentImportState == CONTENT_IMPORT_PREVIEWS || s_contentImportState == CONTENT_IMPORT_REVIEW ||
-	    s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW || s_contentImportState == CONTENT_IMPORT_ADVENTURE_REVIEW ||
+	    s_contentImportState == CONTENT_IMPORT_TRACK_REVIEW || s_contentImportState == CONTENT_IMPORT_CHARACTER_REVIEW || s_contentImportState == CONTENT_IMPORT_ADVENTURE_REVIEW ||
 	    s_contentImportState == CONTENT_IMPORT_LOG)
 	{
 		MM_ContentImport_ReviewClose();
@@ -87,23 +96,18 @@ static const char *MM_ContentImport_ResolveMessage(enum ExpandedLngString messag
 	return LANG_GetString(message);
 }
 
-static void MM_ContentImport_OpenCharacterReview(void)
+static void MM_ContentImport_ShowReview(void)
 {
-	CharacterImportReview_Open();
 	s_contentImportMessage = NativeContentImport_TrackError();
-	s_contentImportState = CONTENT_IMPORT_CHARACTER_REVIEW;
+	s_contentImportState = CONTENT_IMPORT_REVIEW;
 }
 
 static void MM_ContentImport_ReviewOpen(void)
 {
 	AdventureImportReview_Prepare();
 	CharacterImportReview_Prepare();
-	if (NativeContentImport_ReviewTrackCount() == 0 && NativeContentImport_CharacterCount() != 0)
-	{
-		MM_ContentImport_OpenCharacterReview();
-		return;
-	}
-	if (!TrackImportReview_Open())
+	const bool onlyCharacters = NativeContentImport_ReviewTrackCount() == 0 && NativeContentImport_CharacterCount() != 0;
+	if (!onlyCharacters && !TrackImportReview_Open())
 	{
 		MM_ContentImport_ReviewClose();
 		NativeContentImport_ReviewDiscard();
@@ -111,8 +115,10 @@ static void MM_ContentImport_ReviewOpen(void)
 		s_contentImportState = CONTENT_IMPORT_RESULT;
 		return;
 	}
-	s_contentImportMessage = LNG_RESULT_OK;
-	s_contentImportState = CONTENT_IMPORT_REVIEW;
+	s_contentReviewAuthor[0] = '\0';
+	s_contentReviewEditing = false;
+	s_contentReviewRow = onlyCharacters ? CONTENT_REVIEW_CHARACTERS : CONTENT_REVIEW_TRACKS;
+	MM_ContentImport_ShowReview();
 }
 
 static void MM_ContentImport_Discard(void)
@@ -131,7 +137,6 @@ static void MM_ContentImport_Discard(void)
 // The reviewed folder cannot move while a capture is using it.
 static void MM_ContentImport_Commit(void)
 {
-	s_contentImportWaiting = s_contentImportState;
 	s_contentImportAddsAdventure = AdventureImportReview_Included();
 	if (s_previewPending)
 	{
@@ -139,7 +144,6 @@ static void MM_ContentImport_Commit(void)
 	}
 	else if (NativeContentImport_ReviewCommitStart())
 	{
-		if (s_contentImportState == CONTENT_IMPORT_REVIEW) { MusicPreview_Restore(); }
 		s_contentImportState = CONTENT_IMPORT_INSTALLING;
 	}
 	else { s_contentImportMessage = LNG_EXPANDED_TRACKS_START_FAILED; }
@@ -159,24 +163,11 @@ static void ContentImport_AddAdventure(enum ExpandedLngString done)
 	s_contentImportMessage = error != LNG_RESULT_OK ? error : done;
 }
 
-// Every review leads to the next one: tracks, characters, adventure. The last installs them all.
-static void MM_ContentImport_ConfirmReview(void)
+static void ContentReview_Confirm(void)
 {
-	const bool hasCharacters = NativeContentImport_CharacterCount() != 0;
-	if (s_contentImportState == CONTENT_IMPORT_REVIEW && hasCharacters)
+	if (!ContentImport_HasSelection())
 	{
-		MusicPreview_Restore();
-		MM_ContentImport_OpenCharacterReview();
-	}
-	else if (s_contentImportState != CONTENT_IMPORT_ADVENTURE_REVIEW && s_adventureReview.offered)
-	{
-		MusicPreview_Restore();
-		s_contentImportMessage = LNG_RESULT_OK;
-		s_contentImportState = CONTENT_IMPORT_ADVENTURE_REVIEW;
-	}
-	else if (!ContentImport_HasSelection())
-	{
-		s_contentImportMessage = hasCharacters || s_adventureReview.offered ? LNG_EXPANDED_CONTENT_SELECT_ONE : LNG_EXPANDED_TRACKS_SELECT_ONE;
+		s_contentImportMessage = LNG_EXPANDED_CONTENT_SELECT_ONE;
 		OtherFX_Play(2, 1);
 	}
 	else if (NativeContentImport_IncludedCharacterCount() == 0 && MM_TrackImport_IncludedCount() == 0)
@@ -186,6 +177,142 @@ static void MM_ContentImport_ConfirmReview(void)
 		s_contentImportAddsAdventure = s_contentImportState == CONTENT_IMPORT_DISCARDING;
 	}
 	else { MM_ContentImport_Commit(); }
+}
+
+static int ContentReview_IncludedCount(int row)
+{
+	return row == CONTENT_REVIEW_TRACKS ? MM_TrackImport_IncludedCount() :
+	       row == CONTENT_REVIEW_CHARACTERS ? (int)NativeContentImport_IncludedCharacterCount() : AdventureImportReview_Included();
+}
+
+static int ContentReview_TotalCount(int row)
+{
+	return row == CONTENT_REVIEW_TRACKS ? (int)NativeTrackRegistry_Count(s_trackReviewRegistry) :
+	       row == CONTENT_REVIEW_CHARACTERS ? (int)NativeContentImport_CharacterCount() : s_adventureReview.offered;
+}
+
+static void ContentReview_Enter(int row)
+{
+	if (ContentReview_TotalCount(row) == 0)
+	{
+		OtherFX_Play(2, 1);
+		return;
+	}
+	s_contentImportMessage = LNG_RESULT_OK;
+	switch (row)
+	{
+	case CONTENT_REVIEW_TRACKS: TrackImportReview_Enter(); break;
+	case CONTENT_REVIEW_CHARACTERS: CharacterImportReview_Enter(); break;
+	case CONTENT_REVIEW_ADVENTURES: AdventureImportReview_Enter(); break;
+	}
+}
+
+// Replaces every author; an empty one leaves them as they are.
+static void ContentReview_SetAuthor(const char *author)
+{
+	if (author[0] != '\0')
+	{
+		const bool tracks = TrackImportReview_SetAuthor(author);
+		const bool characters = CharacterImportReview_SetAuthor(author);
+		if (!MM_AdventureLibrary_SetText(&s_adventureReview.details, false, author) || !tracks || !characters)
+		{
+			s_contentImportMessage = LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
+			OtherFX_Play(2, 1);
+			return;
+		}
+	}
+	snprintf(s_contentReviewAuthor, sizeof(s_contentReviewAuthor), "%s", author);
+	s_contentImportMessage = LNG_RESULT_OK;
+}
+
+static void ContentReview_PollAuthor(void)
+{
+	const enum NativeTextEditResult result = NativeTextEdit_Result();
+	if (result == NATIVE_TEXT_EDIT_ACTIVE)
+	{
+		return;
+	}
+	if (result == NATIVE_TEXT_EDIT_ACCEPTED)
+	{
+		ContentReview_SetAuthor(NativeTextEdit_Value());
+	}
+	NativeTextEdit_Close();
+	s_contentReviewEditing = false;
+}
+
+static void ContentReview_EditAuthor(void)
+{
+	s_contentReviewEditing = ContentMenu_BeginTextEdit(s_contentReviewAuthor, sizeof(s_contentReviewAuthor)) != 0;
+	s_contentImportMessage = s_contentReviewEditing ? LNG_RESULT_OK : LNG_EXPANDED_TRACKS_EDITOR_FAILED;
+}
+
+static void ContentReview_Update(u32 buttons)
+{
+	if (s_contentReviewEditing)
+	{
+		ContentReview_PollAuthor();
+		return;
+	}
+	struct FullScreenMenu_Scroll scroll = {0};
+	FullScreenMenu_NavTapped(buttons, &scroll, &s_contentReviewRow, CONTENT_REVIEW_ROWS);
+	if (FullScreenMenu_Back(buttons))
+	{
+		// One press too many while leaving a review must not lose the import.
+		s_contentReviewRow = CONTENT_REVIEW_CANCEL;
+		return;
+	}
+	if (!FullScreenMenu_Confirm(buttons))
+	{
+		return;
+	}
+	switch (s_contentReviewRow)
+	{
+	case CONTENT_REVIEW_AUTHOR: ContentReview_EditAuthor(); break;
+	case CONTENT_REVIEW_CONFIRM: ContentReview_Confirm(); break;
+	case CONTENT_REVIEW_CANCEL: MM_ContentImport_Discard(); break;
+	default: ContentReview_Enter(s_contentReviewRow); break;
+	}
+}
+
+static void ContentReview_DrawRow(const void *context, int row, int y, bool selected, uint32_t *ot)
+{
+	(void)context;
+	(void)selected;
+	static const int labels[CONTENT_REVIEW_ROWS] = {LNG_EXPANDED_CONTENT_TRACKS, LNG_EXPANDED_CONTENT_CHARACTERS, LNG_EXPANDED_CONTENT_ADVENTURES,
+	                                                LNG_EXPANDED_TRACKS_AUTHOR, LNG_EXPANDED_TRACKS_CONFIRM_IMPORT, LNG_EXPANDED_TRACKS_CANCEL_IMPORT};
+	const char *label = LANG_GetString(labels[row]);
+	if (row == CONTENT_REVIEW_AUTHOR)
+	{
+		FullScreenMenu_DrawRowLabel(label, y, ot);
+		ContentMenu_DrawTextValue(s_contentReviewAuthor, s_contentReviewEditing ? NativeTextEdit_Value() : NULL, y, ot);
+		return;
+	}
+	if (row >= CONTENT_REVIEW_CONFIRM)
+	{
+		FullScreenMenu_DrawRowLabelEnabled(label, row != CONTENT_REVIEW_CONFIRM || ContentImport_HasSelection(), y, ot);
+		return;
+	}
+	const int total = ContentReview_TotalCount(row);
+	char count[32];
+	snprintf(count, sizeof(count), "%d / %d", ContentReview_IncludedCount(row), total);
+	FullScreenMenu_DrawRowLabelEnabled(label, total != 0, y, ot);
+	FullScreenMenu_DrawValueTextColored(count, y, total != 0 ? WHITE : GRAY, ot);
+}
+
+bool MM_ContentImport_DrawReview(struct GameTracker *gGT, uint32_t *ot)
+{
+	if (s_contentImportState != CONTENT_IMPORT_REVIEW)
+	{
+		return false;
+	}
+	const struct FullScreenMenu_Scroll scroll = {0};
+	const char *message = MM_ContentImport_ResolveMessage(s_contentImportMessage);
+	if (s_contentReviewEditing) { message = LANG_GetString(LNG_EXPANDED_TRACKS_EDIT_PROMPT); }
+	else if (message == NULL) { message = TrackImportPreviews_Progress(); }
+	if (message != NULL) { ContentMenu_DrawNotice(message, ot); }
+	FullScreenMenu_DrawScreen(LANG_GetString(LNG_EXPANDED_TRACKS_REVIEW_IMPORT), 0, &scroll, CONTENT_REVIEW_ROWS, s_contentReviewRow,
+	                          ContentReview_DrawRow, NULL, gGT, ot);
+	return true;
 }
 
 void MM_ContentImport_OpenFolder(enum ContentImportFolder folder)
@@ -336,17 +463,22 @@ int MM_ContentImport_Update(u32 buttons)
 	else if (s_contentImportState == CONTENT_IMPORT_PREVIEWS)
 	{
 		TrackImportPreviews_Update();
-		if (FullScreenMenu_Back(buttons)) { s_contentImportState = s_contentImportWaiting; }
+		if (FullScreenMenu_Back(buttons)) { MM_ContentImport_ShowReview(); }
 		else if (!s_previewPending)
 		{
-			s_contentImportState = s_contentImportWaiting;
+			MM_ContentImport_ShowReview();
 			MM_ContentImport_Commit();
 		}
 	}
 	else if (s_contentImportState == CONTENT_IMPORT_REVIEW)
 	{
+		ContentReview_Update(buttons);
+		if (s_contentImportState == CONTENT_IMPORT_REVIEW) { TrackImportPreviews_Update(); }
+	}
+	else if (s_contentImportState == CONTENT_IMPORT_TRACK_REVIEW)
+	{
 		MM_TrackImport_ReviewUpdate(buttons);
-		if (s_contentImportState == CONTENT_IMPORT_REVIEW)
+		if (s_contentImportState == CONTENT_IMPORT_TRACK_REVIEW)
 		{
 			MM_TrackImport_PreviewMusic();
 			TrackImportPreviews_Update();
@@ -370,7 +502,7 @@ int MM_ContentImport_Update(u32 buttons)
 			s_contentImportMessage = NativeContentImport_Message();
 			if (result < 0 && NativeContentImport_ReviewDirectory() != NULL)
 			{
-				s_contentImportState = s_contentImportWaiting;
+				s_contentImportState = CONTENT_IMPORT_REVIEW;
 			}
 			else
 			{
