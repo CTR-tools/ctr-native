@@ -46,10 +46,6 @@
 #define VEH_MODEL_MASK_HINTS_3D (modelMaskHints3D)
 #endif
 
-#ifndef VEH_PICKUP_SHOOT_NOW_DISPATCH
-#define VEH_PICKUP_SHOOT_NOW_DISPATCH(weaponId) ((void)(weaponId))
-#endif
-
 #ifndef VEH_CONVERT_VEC_TO_SPEED
 #define VEH_CONVERT_VEC_TO_SPEED(driver, velocity) VehPhysCrash_ConvertVecToSpeed((driver), (velocity))
 #endif

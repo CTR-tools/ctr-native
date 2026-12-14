@@ -53,8 +53,6 @@
 #define MM_LEVEL_METADATA_PAGE_UPPER_ASM "0x8008"
 #define MM_LEVEL_METADATA_PAGE_OFFSET_ASM "0x3a80"
 #define MM_MENU_ROW_HIGHLIGHT_NORMAL_PAGE_OFFSET -0x26b4
-#define MM_DECALHUD_DRAW_POLY_GT4 mm_decalHudDrawPolyGT4
-#define MM_DECALHUD_ARROW_2D mm_decalHudArrow2D
 #define MM_DRAW_CLEAR_BOX CTR_Box_DrawClearBox
 #define MM_DRAW_SOLID_BOX_WITH_PRIM_MEM CTR_Box_DrawSolidBox
 #define MM_DRAW_LINE_WIDE_FLAGS mm_drawLineWideFlags
@@ -118,13 +116,5 @@ extern s16 mm_battleRowHighlightedUpdate asm("battleSetupRowHighlighted");
 // truncation without changing DecalFont_DrawLine's canonical declaration.
 extern void mm_drawLineWideFlags(char *text, s32 posX, s32 posY, s32 fontType,
                                  s32 flags) asm("DecalFont_DrawLine");
-extern void mm_decalHudDrawPolyGT4(struct Icon *icon, s32 posX, s32 posY,
-                                  struct PrimMem *primMem, u32 *ot,
-                                  Color color0, Color color1, Color color2, Color color3,
-                                  s32 transparency, s32 scale) asm("DecalHUD_DrawPolyGT4");
-extern void mm_decalHudArrow2D(struct Icon *icon, s32 posX, s32 posY,
-                              struct PrimMem *primMem, u32 *ot,
-                              Color color0, Color color1, Color color2, Color color3,
-                              s32 transparency, s32 scale, u16 rotation) asm("DecalHUD_Arrow2D");
 
 #endif

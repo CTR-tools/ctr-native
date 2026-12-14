@@ -1,5 +1,7 @@
 #include <common.h>
 
+const char ui_cupTrackFormat[9] = "%s %ld/4";
+
 s16 advCupStringIndex[6] = {0xB9, // RED
                             0xBA, // GREEN
                             0xBB, // BLUE
@@ -98,7 +100,7 @@ title_selected:
 		topOffset = titleTransition - UI_RACE_START_TITLE_TOP_Y_BIAS;
 		DecalFont_DrawLine(lngStrings[textID], (s16)((u16)pushBuffer->rect.x + (((s32)((u32)(u16)pushBuffer->rect.w << 16)) >> 17)),
 		                   (s16)((u16)pushBuffer->rect.y - topOffset + UI_RACE_START_CUP_TITLE_Y_OFFSET), FONT_BIG, JUSTIFY_CENTER | ORANGE);
-		sprintf(trackText, "%s %ld/4", lngStrings[LNG_TRACK], CTR_PRINTF_PSX_LONG(GAME_TRACKER->cup.trackIndex + 1));
+		sprintf(trackText, ui_cupTrackFormat, lngStrings[LNG_TRACK], CTR_PRINTF_PSX_LONG(GAME_TRACKER->cup.trackIndex + 1));
 		DecalFont_DrawLine(trackText, UI_RACE_START_TITLE_CENTER_X, (s16)((u16)pushBuffer->rect.y - topOffset + UI_RACE_START_CUP_TRACK_Y_OFFSET), FONT_SMALL,
 		                   JUSTIFY_CENTER | ORANGE);
 	}

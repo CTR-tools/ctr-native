@@ -54,10 +54,6 @@ enum
 };
 
 
-#ifndef GAME_CUP_TRACK_FORMAT
-#define GAME_CUP_TRACK_FORMAT "%s %ld/4"
-#endif
-
 #ifndef GAME_CUP_LOAD_CHARACTER_METADATA
 #define GAME_CUP_LOAD_CHARACTER_METADATA(result) ((result) = MetaDataCharacters)
 #define GAME_CUP_LOAD_CHARACTER_IDS(result)      ((result) = g_characterIDs)
@@ -221,7 +217,7 @@ void UI_CupStandings_InputAndDraw(void)
 	// languages with longer text
 
 	// TRACK 1/4, 2/4, 3/4, 4/4
-	sprintf(trackText, GAME_CUP_TRACK_FORMAT,
+	sprintf(trackText, ui_cupTrackFormat,
 
 	        lngStrings[LNG_TRACK],
 

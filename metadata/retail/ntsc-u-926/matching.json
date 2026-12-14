@@ -613,7 +613,7 @@
         "include"
       ],
       "forced_includes": [
-        "tools/matching/overlays/222/retail_symbols.h"
+        "tools/matching/retail_bindings.h"
       ],
       "linker_script": "tools/matching/overlay.ld",
       "output_section": ".overlay",
@@ -672,7 +672,7 @@
         "include"
       ],
       "forced_includes": [
-        "tools/matching/overlays/223/retail_symbols.h"
+        "tools/matching/retail_bindings.h"
       ],
       "linker_script": "tools/matching/overlay.ld",
       "output_section": ".overlay",
@@ -715,7 +715,7 @@
         "include"
       ],
       "forced_includes": [
-        "tools/matching/overlays/224/retail_symbols.h"
+        "tools/matching/retail_bindings.h"
       ],
       "linker_script": "tools/matching/overlay.ld",
       "output_section": ".overlay",
@@ -1108,7 +1108,7 @@
         "include"
       ],
       "forced_includes": [
-        "tools/matching/overlays/232/retail_symbols.h"
+        "tools/matching/retail_bindings.h"
       ],
       "linker_script": "tools/matching/overlays/232/overlay.ld",
       "output_section": ".overlay",
@@ -1136,7 +1136,7 @@
         "include"
       ],
       "forced_includes": [
-        "tools/matching/overlays/233/retail_symbols.h"
+        "tools/matching/retail_bindings.h"
       ],
       "linker_script": "tools/matching/overlays/233/overlay.ld",
       "output_section": ".overlay",

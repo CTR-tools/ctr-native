@@ -3,9 +3,6 @@
 
 // NOTE(aalhendi): Shared resident addresses for private matching bindings.
 // Access widths and addressing forms may still differ by compilation unit.
-// NOTE(aalhendi): Units that use the four-byte gp slot supply a link alias.
-#ifndef "g_gameTrackerPtr"
-#endif
 #define RETAIL_CURR_SLOT_PAGE                0x80080000u
 #define RETAIL_CURR_SLOT_LOW                 0x3a3cu
 #define RETAIL_GHOST_TEMPLATE_LOW            0x5a30
@@ -57,8 +54,18 @@
 		CTR_PSX_LOAD_WORD_FROM_PAGE_AFTER(expectedMagic, magicPage, "s_XINF", CTR_ReadU32AlignedLE(s_XINF), headerMagic); \
 	} while (0)
 
-// --- decal-font/retail_symbols.h ---
-#define FONT_DRAW_POLY_GT4 fontDrawPolyGT4
+// --- shared wide-argument DecalHUD / DecalFont call-site aliases ---
+#define FONT_DRAW_POLY_GT4        ctr_decalHudDrawPolyGT4
+#define RECTMENU_DRAW_GT4         ctr_decalHudDrawPolyGT4
+#define UI_NUM_DRAW_POLY_GT4      ctr_decalHudDrawPolyGT4
+#define MM_DECALHUD_DRAW_POLY_GT4 ctr_decalHudDrawPolyGT4
+#define AH_DECALHUD_DRAW_POLY_GT4 ctr_decalHudDrawPolyGT4
+#define MM_DECALHUD_ARROW_2D      ctr_decalHudArrow2D
+#define AH_DECALHUD_ARROW_2D      ctr_decalHudArrow2D
+#define CS_DECALHUD_ARROW_2D      ctr_decalHudArrow2D
+#define RR_DRAW_LINE_WIDE_X       ctr_decalFontDrawLineWideX
+#define TT_DRAW_LINE_WIDE_X       ctr_decalFontDrawLineWideX
+#define RR_RELIC_TIMES            rr_relicTimes
 
 // --- howl-level-audio/retail_symbols.h ---
 #define GAME_LEVEL_AUDIO_TRACKER_LOAD_AFTER(result, dependency)                        \
@@ -113,11 +120,7 @@
 #define MAIN_LOAD_OXIDE_FLASH_PAGE_AFTER(page, flags) CTR_PSX_LOAD_SYMBOL_PAGE_AFTER(page, "bitIndex_timeTrialFlags_flashingText+4", flags)
 #define MAIN_OXIDE_FLASH_FROM_PAGE(page)              CTR_PSX_PAGE_LVALUE(u32, page, 17736, ctr_mainGameEndOxideFlash)
 
-// --- rectmenu/retail_symbols.h ---
-#define RECTMENU_DRAW_GT4                             rectMenuDrawGT4
-
 // --- ui-cup-standings/retail_symbols.h ---
-#define GAME_CUP_TRACK_FORMAT                         ctr_cupTrackFormat
 #define GAME_CUP_LOAD_CHARACTER_METADATA(result)                                                  \
 	do                                                                                            \
 	{                                                                                             \
@@ -141,9 +144,6 @@
 		*(struct Icon **)(iconBase + offsetof(struct GameTracker, ptrIcons));        \
 	})
 
-// --- ui-draw-num/retail_symbols.h ---
-#define UI_NUM_DRAW_POLY_GT4                       uiNumDrawPolyGT4
-
 // --- vehicle/retail_symbols.h ---
 #define VEH_TUMBLE_INIT_PAGE                       0x80070000
 #define VEH_TUMBLE_INIT_FROM_PAGE(page)            ((DriverFunc)((u32)(page) - 32092))
@@ -152,7 +152,6 @@
 #define VEH_BAKED_GTE_PHYS_ENTRY(index)            ((void *)(u32)veh_bakedGteMathWords[(index) * 2])
 #define VEH_BAKED_GTE_NUM_ENTRIES(index)           ((int)veh_bakedGteMathWords[((index) * 2) + 1])
 #define VEH_TRIG_APPROX(index)                     veh_trigApprox[(index)]
-#define VEH_PICKUP_SHOOT_NOW_DISPATCH(weaponId)    goto *veh_pickupShootNowJumpTable[(weaponId)]
 #define VEH_CONVERT_VEC_TO_SPEED(driver, velocity) veh_convertVecToSpeedThreeArgs((driver), (velocity), 0)
 #define VEH_MAP_TO_RANGE_STAGED_FIFTH(value, inputMin, inputMax, outputMin, outputMax) veh_mapToRangeFourArgs((value), (inputMin), (inputMax), (outputMin))
 #define VEH_EMITTER_JOG_CON2                                                           veh_emitterJogCon2
@@ -187,11 +186,14 @@ extern volatile u8 *psxCdReg3 CTR_PSX_MATCH_SECTION(".data");
 extern volatile u16 *psxSpuRegs asm("psxSdkCdSpuReg") CTR_PSX_MATCH_SECTION(".data");
 
 // Consolidated resident extern declarations.
-// --- decal-font/retail_symbols.h ---
-// NOTE(aalhendi): Retail copies byte-aligned colors into the outgoing arguments.
-// This call site also keeps full-word blending and scale arguments.
-extern void fontDrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *prim, u32 *ot, Color color0, Color color1, Color color2, Color color3,
-                            s32 transparency, s32 scale) asm("DecalHUD_DrawPolyGT4");
+// NOTE(aalhendi): Retail call sites pass four-byte Color aggregates and full-word
+// blending/scale/position arguments where callees consume their narrow low bits.
+extern void ctr_decalHudDrawPolyGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2,
+                                    Color color3, s32 transparency, s32 scale) asm("DecalHUD_DrawPolyGT4");
+extern void ctr_decalHudArrow2D(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2, Color color3,
+                                s32 transparency, s32 scale, u16 rotation) asm("DecalHUD_Arrow2D");
+extern void ctr_decalFontDrawLineWideX(char *str, s32 posX, s16 posY, s16 fontType, s16 flags) asm("DecalFont_DrawLine");
+extern s32 rr_relicTimes[18][3] asm("RelicTime");
 
 // --- main-frame/retail_symbols.h ---
 // NOTE(aalhendi): These resident calls carry the current tracker in a0.
@@ -213,27 +215,10 @@ extern u32 ctr_mainGameEndOxideFlash asm("bitIndex_timeTrialFlags_flashingText+4
 // NOTE(aalhendi): SDK setters and CD initialization own distinct stored register pointers.
 extern volatile u16 *psxSpuSdkRegs CTR_PSX_MATCH_SECTION(".data");
 
-// --- rectmenu/retail_symbols.h ---
-// NOTE(aalhendi): This wrapper zero-extends the byte transparency and sign-extends
-// the short scale into caller-wide arguments; DecalHUD consumes their low bits.
-extern void rectMenuDrawGT4(struct Icon *icon, s32 posX, s32 posY, struct PrimMem *primMem, u32 *ot, Color color0, Color color1, Color color2, Color color3,
-                            s32 transparency, s32 scale) asm("DecalHUD_DrawPolyGT4");
-
-// --- ui-cup-standings/retail_symbols.h ---
-// NOTE(aalhendi): This format is the existing nine-byte UI_RaceStart owner,
-// not a second string definition in the Cup input/draw unit.
-extern char ctr_cupTrackFormat[9] asm("rdata+5896");
-
-// --- ui-draw-num/retail_symbols.h ---
-// NOTE(aalhendi): This caller copies packed colors and passes full-word scale/blending arguments.
-extern void uiNumDrawPolyGT4(struct Icon *icon, s32 x, s32 y, struct PrimMem *prim, u32 *ot, Color color0, Color color1, Color color2, Color color3,
-                             s32 transparency, s32 scale) asm("DecalHUD_DrawPolyGT4");
-
 // --- vehicle/retail_symbols.h ---
 // NOTE(aalhendi): Share address expressions between C bindings and scheduled assembly.
 extern CtrPackedU32 veh_bakedGteMathWords[BAKED_GTE_MATRIX_COUNT * 2] asm("bakedGteMath");
 extern CtrPackedU32 veh_trigApprox[0x400] asm("g_trigApprox");
-extern void *const veh_pickupShootNowJumpTable[] asm("rdata+6648");
 
 // NOTE(aalhendi): These aliases preserve retail call sites where a value was
 // already staged in an argument register or the fifth stack-argument slot.

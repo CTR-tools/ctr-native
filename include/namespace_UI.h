@@ -202,6 +202,7 @@ extern RECT multiplayerWumpaHud3P4P[];
 extern struct BattleEndOfRaceState Battle_EndOfRace;
 extern s16 numIconsEOR;
 extern char s_additionInt[];
+extern const char ui_cupTrackFormat[9];
 
 extern s32 wumpaShineTheta;
 extern s32 wumpaShineResult;

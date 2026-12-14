@@ -626,7 +626,7 @@ void VehPickupItem_ShootNow(struct Driver *d, s32 weaponID, s32 flags)
 	{
 		goto ShootNowDone;
 	}
-	VEH_PICKUP_SHOOT_NOW_DISPATCH(weaponID);
+	goto *shootNowCaseLabels[weaponID];
 #endif
 	switch (weaponID)
 	{
