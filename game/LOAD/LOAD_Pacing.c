@@ -70,7 +70,6 @@ static void LOAD_RunStages(struct GameTracker *gGT, struct BigHeader *bigfile, u
 		}
 
 		LOAD_FinishVramUploadNow();
-		LOAD_FinishCharacterModelBuilds();
 		LOAD_NextQueuedFile();
 
 		// A custom track that fails to load requests the menu instead.

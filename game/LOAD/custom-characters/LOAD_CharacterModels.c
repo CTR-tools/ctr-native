@@ -339,13 +339,6 @@ static struct Model *LOAD_ResolveCustomCharacterModel(const struct CharacterMode
 	return cached != NULL && strcmp(cached->identity, request->identity) == 0 ? cached->model : NULL;
 }
 
-static struct Model *LOAD_ResolveCharacterModel(const struct CharacterModelRequest *request, bool load)
-{
-	if (request->baseID < 0 || request->baseID >= GAME_CHARACTER_COUNT) { return NULL; }
-	struct Model *model = LOAD_ResolveCustomCharacterModel(request, load);
-	return model != NULL ? model : LOAD_GetRetailCharacterModel(GAME_CHARACTER_METADATA[request->baseID].name_Debug);
-}
-
 static struct CharacterModelRequest LOAD_SelectionModelRequest(const struct CustomCharacterSelection *selection, int detail)
 {
 	return (struct CharacterModelRequest){
@@ -365,9 +358,11 @@ static struct CharacterModelRequest LOAD_DriverModelRequest(int driverID, int ba
 
 struct Model *LOAD_GetDriverModel(int driverID, int baseID)
 {
+	if (baseID < 0 || baseID >= GAME_CHARACTER_COUNT) { return NULL; }
 	struct CharacterModelRequest request = LOAD_DriverModelRequest(driverID, baseID);
 	// Spawning only resolves prepared assets; it never allocates.
-	return LOAD_ResolveCharacterModel(&request, false);
+	struct Model *model = LOAD_ResolveCustomCharacterModel(&request, false);
+	return model != NULL ? model : LOAD_GetRetailCharacterModel(GAME_CHARACTER_METADATA[baseID].name_Debug);
 }
 
 // One read attempt per cached identity; a failure is remembered as a NULL model.
@@ -485,18 +480,27 @@ struct Model *LOAD_GetCustomCharacterModel(const struct CustomCharacterSelection
 	return LOAD_ResolveCustomCharacterModel(&request, false);
 }
 
+static void LOAD_PrepareDriverModels(void)
+{
+	if ((sdata->gGT->gameMode1 & MAIN_MENU) != 0) { return; }
+	for (int driverID = 0; driverID < (int)len(sdata->customCharacters); driverID++)
+	{
+		const int baseID = data.characterIDs[driverID];
+		if (baseID < 0 || baseID >= GAME_CHARACTER_COUNT) { continue; }
+		struct CharacterModelRequest request = LOAD_DriverModelRequest(driverID, baseID);
+		LOAD_ResolveCustomCharacterModel(&request, true);
+	}
+}
+
 void LOAD_StartCharacterModelBuilds(void)
 {
+	if (s_animationJobCount != 0) { return; }
 	s_deferAnimations = true;
 #if defined(CTR_INTERNAL)
 	// Replays count loading frames, which must not depend on the host's speed.
 	s_deferAnimations = !NativeReplayScheduler_IsCapturing();
 #endif
-	for (int driverID = 0; driverID < (int)len(sdata->customCharacters); driverID++)
-	{
-		struct CharacterModelRequest request = LOAD_DriverModelRequest(driverID, data.characterIDs[driverID]);
-		LOAD_ResolveCharacterModel(&request, true);
-	}
+	LOAD_PrepareDriverModels();
 	s_deferAnimations = false;
 }
 
@@ -521,11 +525,6 @@ void LOAD_FinishCharacterModelBuilds(void)
 
 void LOAD_FinalizeCharacterModels(void)
 {
-	struct GameTracker *gGT = sdata->gGT;
-	if ((gGT->gameMode1 & MAIN_MENU) == 0) { LOAD_FinalizeCharacterIcons(); }
-	for (int driverID = 0; driverID < (int)len(sdata->customCharacters); driverID++)
-	{
-		struct CharacterModelRequest request = LOAD_DriverModelRequest(driverID, data.characterIDs[driverID]);
-		LOAD_ResolveCharacterModel(&request, true);
-	}
+	LOAD_FinalizeCharacterIcons();
+	LOAD_PrepareDriverModels();
 }

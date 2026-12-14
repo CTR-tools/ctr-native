@@ -637,7 +637,7 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 		if (usesDriverModels)
 		{
 			LOAD_StartCharacterModelBuilds();
-			if (LOAD_CharacterModelBuildsRunning())
+			if (g_config.loadingScreen != LOADING_SCREEN_FADE && LOAD_CharacterModelBuildsRunning())
 			{
 				return loadingStage;
 			}
@@ -698,7 +698,7 @@ int LOAD_TenStages(struct GameTracker *gGT, int loadingStage, struct BigHeader *
 
 		if (usesDriverModels)
 		{
-			LOAD_FinalizeCharacterModels();
+			LOAD_FinalizeCharacterIcons();
 			Chaos_LoadCustomCharacterModels(gGT);
 			MainInit_JitPoolsNew(gGT);
 			return loadingStage + 1;

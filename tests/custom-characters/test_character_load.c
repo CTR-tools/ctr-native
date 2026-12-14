@@ -23,6 +23,7 @@ static struct NativeCharacterMetadata s_otherCharacters[TEST_PREVIEW_CHARACTER_C
 static size_t s_characterCount = 1;
 static size_t s_bufferUsed;
 static struct Model s_retailModel;
+static int s_retailLookups;
 static int s_iconPreparations;
 
 void LOAD_FinalizeCharacterIcons(void) { s_iconPreparations++; }
@@ -60,6 +61,7 @@ static void SetModelPaths(struct CustomCharacterSelection *selection, const char
 struct Model *LOAD_GetExtraCharacterModelByName(char *name)
 {
 	(void)name;
+	s_retailLookups++;
 	return &s_retailModel;
 }
 
@@ -200,9 +202,12 @@ static void TestModelDetails(const char *path)
 	sdata->gGT->numPlyrCurrGame = 1;
 	ResetModels();
 	s_arenaFree = 104;
+	const int lookups = s_retailLookups;
 	LOAD_FinalizeCharacterModels();
+	CTR_TEST_CHECK_EQ(s_retailLookups, lookups, "preparation skips unused retail lookups");
 	CTR_TEST_CHECK(LOAD_GetDriverModel(0, PAPU_PAPU) == &s_retailModel && s_arenaFree == 104,
 	               "a solo human whose high-detail choice is the fallback keeps the retail model");
+	CTR_TEST_CHECK_EQ(s_retailLookups, lookups + 1, "the driver resolves its fallback on demand");
 	sdata->levelLOD = 0;
 	SetModelPaths(selection, path);
 	ResetModels();
@@ -239,7 +244,7 @@ static void TestSharedModelDetail(const char *path)
 	CTR_TEST_CHECK(s_arenaAllocations == allocations + 2, "starting the builds reads every driver's model");
 	CTR_TEST_CHECK(!LOAD_CharacterModelBuildsRunning(), "models without rebuilt animations need no task");
 	LOAD_FinishCharacterModelBuilds();
-	LOAD_FinalizeCharacterModels();
+	LOAD_FinalizeCharacterIcons();
 	CTR_TEST_CHECK(s_arenaAllocations == allocations + 2 && LOAD_GetDriverModel(0, PAPU_PAPU) != LOAD_GetDriverModel(1, PAPU_PAPU),
 	               "the same identity at HI and MED gets distinct prepared models rather than sharing the first detail");
 	CustomCharacter_Select(1, NULL);
@@ -465,6 +470,8 @@ static void TestPendingAnimationBuild(void)
 	const int finished = s_tasksFinished;
 	job->task = NativeTask_Start(LOAD_RunAnimationJob, job);
 	CTR_TEST_CHECK(LOAD_CharacterModelBuildsRunning() && !job->built, "the worker still owns the destination");
+	LOAD_StartCharacterModelBuilds();
+	CTR_TEST_CHECK(!sdata->customDriverModels[0].attempted, "a pending worker prevents another pass over driver requests");
 	LOAD_FinishCharacterModelBuilds();
 	CTR_TEST_CHECK(!LOAD_CharacterModelBuildsRunning() && job->built && s_tasksFinished == finished + 1,
 	               "the arena contains completed animations before capture");

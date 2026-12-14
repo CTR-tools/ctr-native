@@ -46,8 +46,6 @@ void LOAD_NextQueuedFile(void)
 	s_clockMS += s_queueCostMS;
 }
 void LOAD_FinishVramUploadNow(void) { s_vramReleases++; }
-static int s_buildWaits;
-void LOAD_FinishCharacterModelBuilds(void) { s_buildWaits++; }
 int NativeReplayScheduler_IsCapturing(void) { return s_capturing; }
 
 #include <game/LOAD/LOAD_Pacing.c>
@@ -117,13 +115,11 @@ int main(void)
 
 	CTR_TEST_SECTION("a fade then runs every stage in one frame");
 	s_rebases = 0;
-	s_buildWaits = 0;
 	Run(LOADING_SCREEN_FADE, CRASH_COVE, XA_IDLE);
 	CTR_TEST_CHECK_EQ(s_stageCalls, TEST_STAGE_COUNT, "all stages run");
 	CTR_TEST_CHECK_EQ(sdata->Loading.stage, LOAD_FINISHED, "the load finishes");
 	CTR_TEST_CHECK_EQ(s_queueCalls, TEST_STAGE_COUNT - 1, "queued files advance between stages");
 	CTR_TEST_CHECK_EQ(s_vramReleases, s_queueCalls, "texture uploads do not wait for vblanks");
-	CTR_TEST_CHECK_EQ(s_buildWaits, s_queueCalls, "nor do model builds wait for frames");
 	CTR_TEST_CHECK(!s_fadedOut, "the sounds of the level are audible from their start");
 	CTR_TEST_CHECK_EQ(s_rebases, 1, "and are not rushed by the VBlanks owed");
 

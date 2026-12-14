@@ -2766,6 +2766,11 @@ void NativeAudio_SetMutedVoices(u32 voices, b32 muteXA)
 
 void NativeAudio_SetSpuFadedOut(b32 fadedOut)
 {
+	// Only the main thread changes the target. The mixer advances the frame count.
+	if (s_audio.fadeOutSpu == fadedOut)
+	{
+		return;
+	}
 	NativeAudio_LockOutput();
 	s_audio.fadeOutSpu = fadedOut;
 	if (!fadedOut)
@@ -2858,7 +2863,10 @@ internal void NativeAudio_MixFrame(s16 *outLeft, s16 *outRight)
 
 			int sample = NativeAudio_InterpolateVoiceSample(voice);
 			sample = NativeAudio_ApplyAdsrEnvelope(sample, voice->adsrLevel);
-			sample = sample * spuLevel / NATIVE_AUDIO_SPU_FADE_FRAMES;
+			if (spuLevel != NATIVE_AUDIO_SPU_FADE_FRAMES)
+			{
+				sample = sample * spuLevel / NATIVE_AUDIO_SPU_FADE_FRAMES;
+			}
 			if ((s_audio.mutedVoices & (1u << i)) != 0)
 			{
 				sample = 0;

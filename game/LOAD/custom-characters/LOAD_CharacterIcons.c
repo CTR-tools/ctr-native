@@ -80,7 +80,10 @@ void LOAD_RefreshCharacterIcons(void)
 // Level loading and checkpoint restore rebuild the same set as a menu refresh.
 void LOAD_FinalizeCharacterIcons(void)
 {
-	LOAD_RefreshCharacterIcons();
+	if ((sdata->gGT->gameMode1 & MAIN_MENU) == 0)
+	{
+		LOAD_RefreshCharacterIcons();
+	}
 }
 
 void LOAD_PrepareCharacterIcons(void)
