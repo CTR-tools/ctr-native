@@ -41,6 +41,8 @@ enum NativeTrackMapChoice
 struct NativeTrackMetadata
 {
 	const char *identity;
+	/* Set when track.ini gives the identity; otherwise it only repeats the folder name. */
+	int identityDeclared;
 	const char *title;
 	const char *levPath;
 	const char *vrmPath;
@@ -62,8 +64,10 @@ struct NativeTrackRegistry *NativeTrackRegistry_Create(void);
 void NativeTrackRegistry_Destroy(struct NativeTrackRegistry *registry);
 
 /* Copies metadata only. An identity must be unique within the registry.
-   Returned metadata remains valid until the registry is destroyed. */
+   Returned metadata remains valid until the registry is destroyed or the track updated. */
 int NativeTrackRegistry_Add(struct NativeTrackRegistry *registry, const struct NativeTrackMetadata *metadata, int *levelID);
+/* Replaces the track with the same identity, which keeps its level ID. */
+int NativeTrackRegistry_Update(struct NativeTrackRegistry *registry, const struct NativeTrackMetadata *metadata);
 const struct NativeTrackMetadata *NativeTrackRegistry_Get(const struct NativeTrackRegistry *registry, int levelID);
 int NativeTrackRegistry_Find(const struct NativeTrackRegistry *registry, const char *identity, int *levelID);
 size_t NativeTrackRegistry_Count(const struct NativeTrackRegistry *registry);

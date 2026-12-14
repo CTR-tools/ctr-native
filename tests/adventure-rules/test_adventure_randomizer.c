@@ -24,7 +24,7 @@ const struct AdventureRules *AdventureSession_RetailRules(void)
 	return &s_retail;
 }
 
-void AdventureSession_BeginCustom(const struct AdventureRules *rules)
+void AdventureSession_BeginRandomized(const struct AdventureRules *rules)
 {
 	s_active = *rules;
 	s_begun++;

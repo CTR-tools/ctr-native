@@ -317,7 +317,16 @@ static void TestAdventureCardStorage(void)
 	CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", bytes, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
 	               memcmp(expected, sdata->customCharacterAdventureSaved, sizeof(expected)) == 0,
 	               "a cold card reload restores every profile and both human identities");
-	struct NativeMemcardAdventureTrailerV1 older = {0};
+	struct
+	{
+		u8 tag[MEMCARD_TAG_SIZE];
+		struct
+		{
+			u8 custom;
+			u8 record[ADV_SAVE_REWARDS_ENCODED_SIZE];
+		} slots[MEMCARD_ADV_PROFILE_COUNT];
+		u8 checksum[MEMCARD_FILE_CHECKSUM_SIZE];
+	} older = {0};
 	memcpy(older.tag, s_memcardAdventureTag, MEMCARD_TAG_VERSION_BYTE);
 	older.tag[MEMCARD_TAG_VERSION_BYTE] = ADV_SAVE_VERSION_REWARDS;
 	older.slots[1].custom = 1;
@@ -567,6 +576,7 @@ static void TestRecordCardStorage(void)
 		record.rulesDigest = 0xCAFEF00Du;
 		record.granted[3][1] = true;
 		record.doorOpened[2] = true;
+		record.origin = (struct AdventureOrigin){.randomized = true, .details = {.name = "Mine"}};
 		AdventureSlots_ResetCard();
 		AdventureSlots_SetRecord(2, &record);
 		MEMCARD_Save(0, "SLOTS", NULL, profile, MEMCARD_FILE_DATA_SIZE, 0);
@@ -574,6 +584,7 @@ static void TestRecordCardStorage(void)
 		CTR_TEST_CHECK(MEMCARD_Load(0, "SLOTS", profile, MEMCARD_FILE_DATA_SIZE, 0) == MC_RETURN_IOE &&
 		                   AdventureSlots_Record(2, &loaded) && loaded.rulesDigest == 0xCAFEF00Du && loaded.granted[3][1] && loaded.doorOpened[2],
 		               "a custom slot comes back from the card with its rules fingerprint and progress");
+		CTR_TEST_CHECK(loaded.origin.randomized && strcmp(loaded.origin.details.name, "Mine") == 0, "and with what the list calls it");
 		CTR_TEST_CHECK(!AdventureSlots_Record(0, &loaded) && !AdventureSlots_Record(3, &loaded), "the other slots stay retail");
 
 		CTR_TEST_SECTION("Failed custom overwrite, retail overwrite and deletion");

@@ -78,6 +78,7 @@
 #include "adventure-rules/AdventureBosses.c"
 #include "adventure-rules/AdventureSlots.c"
 #include "adventure-rules/AdventureRulesFiles.c"
+#include "adventure-rules/AdventureImport.c"
 #include "adventure-rules/AdventureRandomizer.c"
 #include "GAMEPROG.c"
 

@@ -843,7 +843,7 @@ bool AdventureRandomizer_Apply(const struct AdventureRandomizerOptions *options,
 	const bool playable = AdventureValidation_LowerThresholds(&rules) && AdventureRandomizer_Requirements(&rules, options, seed);
 	if (playable)
 	{
-		AdventureSession_BeginCustom(&rules);
+		AdventureSession_BeginRandomized(&rules);
 	}
 	return playable;
 }

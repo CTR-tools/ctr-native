@@ -915,6 +915,8 @@ void MM_Characters_Pick(struct CharacterReference current, MM_CharacterPicked pi
 	memcpy(s_characterPick.engines, sdata->selectedEngineClass, sizeof(s_characterPick.engines));
 	GAME_TRACKER->numPlyrNextGame = 1;
 	RECTMENU_ClearInput();
+	// The title scene shares the first viewport; the main menu brings it back.
+	MM_Title_KillThread();
 	MM_Characters_Open();
 	MM_DESIRED_MENU = &MM_MENU_CHARACTER_SELECT;
 }

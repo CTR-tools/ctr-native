@@ -14,7 +14,6 @@ int NativeFolderDialog_Open(void);
 int NativeFileDialog_OpenPatch(void);
 int NativeFileDialog_OpenImage(void);
 int NativeFileDialog_OpenAdventureRules(void);
-int NativeFileDialog_SaveAdventureRules(void);
 enum NativeFolderDialogResult NativeFolderDialog_Result(void);
 const char *NativeFolderDialog_Path(void);
 

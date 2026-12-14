@@ -259,6 +259,7 @@ int NativeTrackLibrary_Refresh(const char *directory, struct NativeTrackScanResu
 	}
 	return s_trackRefreshSuccess;
 }
+int NativeTrackLibrary_Reload(struct NativeTrackRegistry *registry, const struct NativeTrackMetadata *track) { (void)registry; (void)track; return 1; }
 void NativeControls_Save(void) { s_controlsSaves++; }
 int NativeLanguageDisc_HasText(int slot) { return slot == 5; }
 int NativeLanguageDisc_HasAnyText(void) { return s_europeTextAvailable; }
@@ -340,9 +341,10 @@ void OptionsMenu_TestSound(s32 row, b32 playing)
 	s_previewPlaying = playing;
 }
 void MM_MenuProc_Controls(struct RectMenu *menu) { (void)menu; }
-static enum ContentImportFolder s_importFolder;
-void MM_ContentImport_OpenFolder(enum ContentImportFolder folder) { s_trackImportOpened++; s_importFolder = folder; }
-void MM_ContentImport_OpenPatch(void) { s_trackImportOpened += 10; }
+static enum ContentImportSource s_importSource;
+void MM_ContentImport_Open(enum ContentImportSource source) { s_trackImportOpened++; s_importSource = source; }
+static int s_adventuresOpened;
+struct RectMenu *MM_AdventureLibrary_Manage(struct RectMenu *returnMenu) { s_adventuresOpened++; return returnMenu; }
 void MM_ContentImport_Reset(void) {}
 static struct NativeCharacterMetadata s_characterFixture;
 static struct NativeCharacterMetadata s_characterChild;
@@ -847,6 +849,10 @@ static void TestTrackImportMenu(void)
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_MANAGE && sdata->ptrActiveMenu->rowSelected == 1,
 	               "closing character management returns to its Manage row");
+	sdata->ptrActiveMenu->rowSelected = CUSTOM_CONTENT_MANAGE_ADVENTURES;
+	SetInput(BTN_CROSS, 0);
+	UpdateMenu();
+	CTR_TEST_CHECK(s_adventuresOpened == 1 && s_customContentPage == CUSTOM_CONTENT_MANAGE, "Adventures opens the library, which comes back here");
 	SetInput(BTN_TRIANGLE, 0);
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && sdata->ptrActiveMenu->rowSelected == 0,
@@ -920,7 +926,7 @@ static void TestTrackImportMenu(void)
 	CTR_TEST_CHECK(s_savedMusic >= 0 && s_musicPreviewRequests == 2 && s_previewRetail == s_savedMusic && s_previewTrack == NULL,
 	               "changing retail music saves and previews the choice");
 	CTR_TEST_CHECK(s_frameOrder > previousFrame, "the details menu is drawn when music changes");
-	sdata->ptrActiveMenu->rowSelected = TRACK_REVIEW_CONFIRM;
+	sdata->ptrActiveMenu->rowSelected = TRACK_DETAIL_DELETE;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customContentPage == CUSTOM_TRACKS_DELETE && s_musicPreviewRestores == 0,
@@ -938,7 +944,7 @@ static void TestTrackImportMenu(void)
 	UpdateMenu();
 	CTR_TEST_CHECK(s_musicPreviewRequests == 3 && s_previewRetail == s_savedMusic && s_previewTrack == NULL,
 	               "reopening track details previews the saved retail music");
-	sdata->ptrActiveMenu->rowSelected = TRACK_REVIEW_CONFIRM;
+	sdata->ptrActiveMenu->rowSelected = TRACK_DETAIL_DELETE;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
 	s_trackDeleteSuccess = 1;
@@ -1008,12 +1014,12 @@ static void TestTrackImportMenu(void)
 	SetInput(BTN_CROSS, 0);
 	previousFrame = s_frameOrder;
 	UpdateMenu();
-	CTR_TEST_CHECK(s_trackImportOpened == 1 && s_importFolder == CONTENT_IMPORT_FOLDER_TRACK, "Tracks opens the track folder importer");
+	CTR_TEST_CHECK(s_trackImportOpened == 1 && s_importSource == CONTENT_IMPORT_TRACK_FOLDER, "Tracks opens the track folder importer");
 	CTR_TEST_CHECK(s_frameOrder > previousFrame, "opening the folder dialog keeps a menu frame visible");
 	sdata->ptrActiveMenu->rowSelected = 1;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_trackImportOpened == 2 && s_importFolder == CONTENT_IMPORT_FOLDER_CHARACTER, "Characters opens the character folder importer");
+	CTR_TEST_CHECK(s_trackImportOpened == 2 && s_importSource == CONTENT_IMPORT_CHARACTER_FOLDER, "Characters opens the character folder importer");
 	SetInput(BTN_TRIANGLE, 0);
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_IMPORT && sdata->ptrActiveMenu->rowSelected == 0,
@@ -1022,8 +1028,12 @@ static void TestTrackImportMenu(void)
 	SetInput(BTN_CROSS, 0);
 	previousFrame = s_frameOrder;
 	UpdateMenu();
-	CTR_TEST_CHECK(s_trackImportOpened == 12, "Xdelta patch opens the patch importer");
+	CTR_TEST_CHECK(s_trackImportOpened == 3 && s_importSource == CONTENT_IMPORT_PATCH, "Xdelta patch opens the patch importer");
 	CTR_TEST_CHECK(s_frameOrder > previousFrame, "opening the patch dialog keeps a menu frame visible");
+	sdata->ptrActiveMenu->rowSelected = 2;
+	SetInput(BTN_CROSS, 0);
+	UpdateMenu();
+	CTR_TEST_CHECK(s_trackImportOpened == 4 && s_importSource == CONTENT_IMPORT_ADVENTURE_FILE, "Adventure TOML opens the adventure importer");
 	SetInput(BTN_TRIANGLE, 0);
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && sdata->ptrActiveMenu->rowSelected == 1,
@@ -1049,12 +1059,17 @@ static void TestTrackImportMenu(void)
 	UpdateMenu();
 	SetInput(BTN_CIRCLE, 0);
 	UpdateMenu();
-	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && s_trackImportOpened == 12 && s_lastMenuSound == MENU_SFX_LOCKED,
+	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_ROOT && s_trackImportOpened == 4 && s_lastMenuSound == MENU_SFX_LOCKED,
 	               "neither confirm button opens import during a race, and both play the locked sound");
 	sdata->ptrActiveMenu->rowSelected = 0;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customContentPage == CUSTOM_CONTENT_MANAGE, "Manage remains accessible from pause options");
+	sdata->ptrActiveMenu->rowSelected = CUSTOM_CONTENT_MANAGE_ADVENTURES;
+	SetInput(BTN_CROSS, 0);
+	UpdateMenu();
+	CTR_TEST_CHECK_EQ(s_adventuresOpened, 1, "but Adventures is locked during a race");
+	sdata->ptrActiveMenu->rowSelected = 0;
 	SetInput(BTN_CROSS, 0);
 	UpdateMenu();
 	CTR_TEST_CHECK(s_customContentPage == CUSTOM_TRACKS_AVAILABLE, "installed tracks remain accessible from pause options");
@@ -1692,7 +1707,7 @@ static void TestCharacterManagementMenu(void)
 	CTR_TEST_CHECK(!s_characterFixture.active && menu.rowSelected == (CHARACTER_MENU_STATUS - CHARACTER_MENU_INSTALLED_OFFSET),
 	               "Active is navigable and toggles directly instead of being skipped");
 	UpdateCharacterMenu(&menu, BTN_UP);
-	CTR_TEST_CHECK(menu.rowSelected == (CHARACTER_MENU_BACK - CHARACTER_MENU_INSTALLED_OFFSET), "up from the first row wraps to Back");
+	CTR_TEST_CHECK(menu.rowSelected == CUSTOM_CHARACTERS_ROW_BACK, "up from the first row wraps to Back");
 	UpdateCharacterMenu(&menu, BTN_DOWN);
 	CTR_TEST_CHECK(menu.rowSelected == (CHARACTER_MENU_STATUS - CHARACTER_MENU_INSTALLED_OFFSET), "down from Back returns to Active");
 	menu.rowSelected = (CHARACTER_MENU_MODELS - CHARACTER_MENU_INSTALLED_OFFSET);

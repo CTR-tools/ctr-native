@@ -74,6 +74,7 @@ static void ContentImportProgress_Stage(struct ContentImportProgress *progress, 
 #include "../custom-tracks/import/xdelta/track_attempt_appended_entries.c"
 #include "../custom-tracks/import/xdelta/track_complete.c"
 #include "../custom-characters/import/xdelta/character_patch_advc_skins.c"
+#include "xdelta/xdelta_adventure.c"
 #include "../custom-tracks/import/track_install_prepared.c"
 
 
@@ -86,14 +87,18 @@ struct ContentImportJob
 	int succeeded;
 	int review, reviewReady;
 	int musicGenerated, musicSkipped, resultCount;
-	struct NativeTrackRegistry *replacement;
+	/* What TakeRegistry hands over. */
+	struct NativeTrackRegistry *registry;
 	char assets[PATCH_PATH_BYTES], patch[PATCH_PATH_BYTES], name[PATCH_NAME_BYTES];
 	char work[PATCH_PATH_BYTES];
 	enum ExpandedLngString result;
 	/* A failed track search that left the character search to complete. */
 	enum ExpandedLngString trackError;
 	struct TrackReviewSelection tracks;
+	bool adventureFound;
+	struct NativeImportAdventure adventure;
 	NativeCharacterRetailLookup retail;
+	NativeTrackMinimapSlowTerrain isSlow;
 	struct NativeCharacterImport *characters;
 	size_t characterCount;
 };
@@ -140,6 +145,36 @@ int NativeContentImport_SetCharacterVoices(size_t index, int source, bool muteMi
 	       NativeCharacterImport_SetVoices(s_contentImportJob.characters, index, source, muteMissing);
 }
 
+static struct NativeTrackRegistry *ContentImport_ScanWithMinimaps(const char *prepared, NativeTrackMinimapSlowTerrain isSlow)
+{
+	struct NativeTrackRegistry *tracks = NativeTrackLibrary_Scan(prepared, NULL);
+	bool changed = false;
+	for (int i = 0; i < (int)NativeTrackRegistry_Count(tracks); i++)
+	{
+		changed = NativeTrackMinimap_Prepare(NativeTrackRegistry_Get(tracks, NATIVE_TRACK_CUSTOM_ID_BASE + i), isSlow) || changed;
+	}
+	if (!changed) { return tracks; }
+	NativeTrackRegistry_Destroy(tracks);
+	return NativeTrackLibrary_Scan(prepared, NULL);
+}
+
+/* Leaves the tracks ready to show, and out of the review what the libraries already have. */
+static void ContentImport_PrepareReview(struct ContentImportJob *job)
+{
+	char prepared[PATCH_PATH_BYTES], library[PATCH_PATH_BYTES];
+	NativeCharacterImport_ExcludeInstalled(job->characters, job->assets);
+	if (!ContentImport_Path(prepared, job->work, "prepared") || !ContentImport_Path(library, job->assets, "tracks")) { return; }
+	struct NativeTrackRegistry *installed = NativeTrackLibrary_Scan(library, NULL);
+	struct NativeTrackRegistry *tracks = ContentImport_ScanWithMinimaps(prepared, job->isSlow);
+	for (size_t i = 0; i < NativeTrackRegistry_Count(tracks); i++)
+	{
+		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(tracks, NATIVE_TRACK_CUSTOM_ID_BASE + (int)i);
+		if (NativeTrackRegistry_Find(installed, track->identity, NULL)) { TrackReview_SetIncluded(&job->tracks, track->identity, 0); }
+	}
+	job->registry = tracks;
+	NativeTrackRegistry_Destroy(installed);
+}
+
 #include "xdelta/content_xdelta_job.c"
 
 #include "folder/content_folder_job.c"
@@ -148,6 +183,11 @@ enum ExpandedLngString NativeContentImport_TrackError(void)
 {
 	bool failed = s_contentImportJob.thread == NULL && s_contentImportJob.trackError != LNG_RESULT_OK;
 	return failed ? LNG_EXPANDED_CONTENT_TRACK_SEARCH_FAILED : LNG_RESULT_OK;
+}
+
+const struct NativeImportAdventure *NativeContentImport_Adventure(void)
+{
+	return s_contentImportJob.thread == NULL && s_contentImportJob.adventureFound ? &s_contentImportJob.adventure : NULL;
 }
 
 size_t NativeContentImport_ReviewTrackCount(void)
@@ -188,28 +228,6 @@ int NativeContentImport_ReviewSetMusic(const char *identity, const char *source)
 	return ContentImport_ReviewIdle() && TrackReview_SetMusic(&s_contentImportJob.tracks, identity, source);
 }
 
-enum ExpandedLngString NativeContentImport_ReviewUpdate(const char *identity, const char *title, const char *author)
-{
-	const char *prepared = NativeContentImport_ReviewDirectory();
-	if (prepared == NULL) { return LNG_EXPANDED_PATCH_NO_REVIEW; }
-	if (!NativeTrackLibrary_ValidText(identity, 0) || !NativeTrackLibrary_ValidText(title, 0) ||
-	    !NativeTrackLibrary_ValidText(author, 1)) { return LNG_EXPANDED_PATCH_INVALID_METADATA; }
-	struct NativeTrackRegistry *registry = NativeTrackLibrary_Scan(prepared, NULL);
-	int level;
-	if (registry == NULL || !NativeTrackRegistry_Find(registry, identity, &level))
-	{
-		NativeTrackRegistry_Destroy(registry);
-		return LNG_EXPANDED_PATCH_TRACK_NOT_FOUND;
-	}
-	const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, level);
-	int retailMusic = NativeTrackLibrary_Music(track);
-	int custom = retailMusic < 0 && track->scaPath != NULL;
-	if (retailMusic < 0 && !custom && track->music != NULL) { retailMusic = NATIVE_TRACK_DEFAULT_RETAIL_MUSIC; }
-	int ok = NativeTrackLibrary_WriteMetadata(track, title, author, retailMusic, custom);
-	NativeTrackRegistry_Destroy(registry);
-	return ok ? LNG_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
-}
-
 static enum ExpandedLngString ContentImport_Commit(struct ContentImportJob *job, int scan)
 {
 	char prepared[PATCH_PATH_BYTES], library[PATCH_PATH_BYTES];
@@ -220,11 +238,11 @@ static enum ExpandedLngString ContentImport_Commit(struct ContentImportJob *job,
 	job->reviewReady = 0;
 	NativeCharacterImport_Destroy(job->characters);
 	job->characters = NULL;
-	if (scan && job->installedTracks) { job->replacement = NativeTrackLibrary_Scan(library, NULL); }
+	if (scan && job->installedTracks) { job->registry = NativeTrackLibrary_Scan(library, NULL); }
 	ContentImportProgress_Stage(&job->progress, NATIVE_CONTENT_IMPORT_CLEANUP);
 	if (!NativeExternalFile_RemoveTree(job->work)) { return LNG_EXPANDED_PATCH_IMPORTED_CLEANUP_FAILED; }
 	job->work[0] = '\0';
-	if (scan && job->installedTracks && job->replacement == NULL) { return LNG_EXPANDED_PATCH_IMPORTED_RESTART; }
+	if (scan && job->installedTracks && job->registry == NULL) { return LNG_EXPANDED_PATCH_IMPORTED_RESTART; }
 	return LNG_RESULT_OK;
 }
 
@@ -258,8 +276,8 @@ int NativeContentImport_ReviewCommitStart(void)
 struct NativeTrackRegistry *NativeContentImport_TakeRegistry(void)
 {
 	if (s_contentImportJob.thread != NULL) { return NULL; }
-	struct NativeTrackRegistry *registry = s_contentImportJob.replacement;
-	s_contentImportJob.replacement = NULL;
+	struct NativeTrackRegistry *registry = s_contentImportJob.registry;
+	s_contentImportJob.registry = NULL;
 	return registry;
 }
 
@@ -270,6 +288,7 @@ int NativeContentImport_ReviewDiscard(void)
 	if (!NativeExternalFile_RemoveTree(job->work)) { return 0; }
 	job->reviewReady = 0;
 	job->work[0] = '\0';
+	NativeTrackRegistry_Destroy(NativeContentImport_TakeRegistry());
 	NativeCharacterImport_Destroy(job->characters);
 	job->characters = NULL;
 	return 1;
@@ -350,8 +369,7 @@ void NativeContentImport_Shutdown(void)
 		s_contentImportJob.thread = NULL;
 	}
 	if (s_contentImportJob.reviewReady) { NativeContentImport_ReviewDiscard(); }
-	NativeTrackRegistry_Destroy(s_contentImportJob.replacement);
-	s_contentImportJob.replacement = NULL;
+	NativeTrackRegistry_Destroy(NativeContentImport_TakeRegistry());
 	NativeCharacterImport_Destroy(s_contentImportJob.characters);
 	s_contentImportJob.characters = NULL;
 }

@@ -24,8 +24,8 @@ and every reward can be reached.
 | **[Randomize](#randomize)**                    | Shuffles the original campaign.                                                            |
 | **[Customize](#customize)**                    | Edits the current arrangement by hand, including one you just randomized or loaded.        |
 | **[Surprise Mode](#surprise-mode)**            | Hides destinations and rewards until you discover them.                                    |
-| **[Load Configuration](#load-save-and-share)** | Replaces the arrangement with one from a file.                                             |
-| **[Save Configuration](#load-save-and-share)** | Writes the current arrangement to a file.                                                  |
+| **[Load Configuration](#saved-adventures)**    | Replaces the arrangement with one of your saved Adventures.                                |
+| **[Save Configuration](#saved-adventures)**    | Adds the current arrangement to your saved Adventures.                                     |
 | **Start Adventure**                            | Begins. If you change nothing, you play the original campaign.                             |
 
 **The arrangement is fixed once the Adventure starts.** To change it, create another one.
@@ -128,14 +128,55 @@ saved with the Adventure.
 
 ![The hub pause menu listing the rewards of each warp pad](images/adventure-pause-rewards.jpg)
 
-## Load, save and share
+## Saved Adventures
 
-**Save Configuration** writes a `.toml` file wherever you choose. Send it to someone else
-to give them the same Adventure, including a randomized one. It holds destinations,
-events, rewards, requirements and bosses. It does not hold your progress, difficulty,
-characters, Chaos rules or Surprise Mode choices.
+**Save Configuration** asks for a name and, if you like, an author, then keeps the
+arrangement so that **Load Configuration** can offer it for any new Adventure. Each save adds
+a new entry, even under a name already used.
 
-**Custom content is not included.** Whoever loads the file needs:
+To change one, open **Options Config > Custom Content > Manage > Adventures** from the main
+menu. There you can edit its name and author, **Customize** its arrangement or delete it.
+Adventures you have already started are not affected.
+
+An entry that cannot be used, for example because a custom track is missing, stays in the
+list with the [reason](#messages). Install the track to use it again, or delete the entry.
+
+The entries are the files in the `custom-adventures/` folder next to `config.ini`. Each is named
+after its Adventure, with a number if several share the name, and is renamed along with it.
+
+### From an Xdelta patch
+
+Some patches replace the tracks of the whole Adventure.
+[Import](CUSTOM_CONTENT.md#import-from-an-xdelta-patch) one and, after its tracks and
+characters, **Review Adventure** lets you include its Adventure and change its name and author.
+**Confirm import** adds it to your saved Adventures together with everything else. Open it from
+**Custom Content > Manage > Adventures** to see or edit where everything leads.
+
+- The warp pads of the four hubs and the five garages play the patch's tracks, and the gem cups
+  race the same warp pads as before. Everything else stays as in the original campaign, though
+  requirements that a track cannot meet are lowered.
+- The patch's bosses wait in the garages, with the weapons of the original ones. A boss whose
+  character you do not install is replaced by the racer of the game it is based on.
+- Every track the Adventure uses must be installed, in this import or an earlier one. Otherwise the
+  review names the first one that is missing, and the Adventure cannot be included.
+- To get the Adventure again, import the patch again. Tracks and characters already installed are
+  left out, so you can confirm with only the Adventure.
+
+## Share
+
+Every [saved Adventure](#saved-adventures) is a `.toml` file in `custom-adventures/`, with the name
+of the Adventure. Send it to someone else to give them the same Adventure, including a randomized
+one.
+
+To add a file you received, open **Options Config > Custom Content > Import > Adventure TOML** from
+the main menu and choose it, or copy it into `custom-adventures/`. It joins your saved Adventures,
+ready for **Load Configuration**. An Adventure without a name takes the one of its file, and
+importing a file twice adds it twice.
+
+The file holds destinations, events, rewards, requirements and bosses. It does not hold your
+progress, difficulty, characters, Chaos rules or Surprise Mode choices.
+
+**Custom content is not included.** Whoever imports the file needs:
 
 - **Custom tracks** with the same `id` in `track.ini`, or, for tracks without one, in a folder
   with the same name. A missing track makes the file unusable.
@@ -145,6 +186,8 @@ characters, Chaos rules or Surprise Mode choices.
 The file can be edited with a text editor. Save the original campaign for a complete
 example; every field is described in the
 [TOML format](../CUSTOM_ADVENTURES_IMPLEMENTATION.md#toml-format).
+
+### Messages
 
 If a file cannot be used, nothing changes and the screen says why:
 
@@ -158,7 +201,8 @@ If a file cannot be used, nothing changes and the screen says why:
 ## Saves and backups
 
 Progress is saved in the usual slots, in `memcards/slot0`, where the lower border of a
-custom Adventure's slot reads **Custom**. Each custom Adventure also has
+custom Adventure's slot shows its name, if you saved or loaded it with one. Without a name it
+reads **Random** if you only randomized it, or **Custom**. Each custom Adventure also has
 its own file there, such as `BASCUS-94426-ADVENTURE1.toml` for the first slot.
 
 **To back up or move your saves, copy the whole `slot0` folder.** The save does not load

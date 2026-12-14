@@ -29,6 +29,7 @@ int main(void)
 	AdventureSave_FromProgress(&record, &progress);
 	record.rulesDigest = 0xA1B2C3D4u;
 	record.summary = (struct AdventureSummary){.trophies = 3, .keys = 1, .relics = 2, .percent = 101};
+	record.origin = (struct AdventureOrigin){.randomized = true, .details = {.name = "Mine", .author = "Ann"}};
 	uint8_t bytes[ADV_SAVE_ENCODED_SIZE];
 	AdventureSave_Encode(&record, bytes);
 	struct AdventureSaveRecord decoded;
@@ -39,6 +40,8 @@ int main(void)
 	CTR_TEST_CHECK(memcmp(decoded.granted, record.granted, sizeof(record.granted)) == 0 &&
 	                   memcmp(decoded.doorOpened, record.doorOpened, sizeof(record.doorOpened)) == 0,
 	               "collected rewards and doors survive");
+	CTR_TEST_CHECK(decoded.origin.randomized && strcmp(decoded.origin.details.name, "Mine") == 0 && strcmp(decoded.origin.details.author, "Ann") == 0,
+	               "so does its origin");
 
 	CTR_TEST_SECTION("Progress rebuilt against the rules");
 	struct AdventureProgress rebuilt;
@@ -64,6 +67,14 @@ int main(void)
 	CTR_TEST_CHECK(rebuilt.arenaLosses[ADV_HUB_GLACIER_PARK] == 10 && memcmp(rebuilt.secrets, progress.secrets, sizeof(progress.secrets)) == 0,
 	               "losses and secrets survive together");
 
+	CTR_TEST_SECTION("Version 3");
+	record.origin.randomized = true;
+	AdventureSave_Encode(&record, bytes);
+	bytes[0] = ADV_SAVE_VERSION_LOSSES;
+	CTR_TEST_CHECK(AdventureSave_Decode(&decoded, bytes) && decoded.arenaLosses[ADV_HUB_GLACIER_PARK] == 10 && !decoded.origin.randomized,
+	               "a record from before origins keeps the rest");
+	bytes[0] = ADV_SAVE_VERSION;
+
 	CTR_TEST_SECTION("Version 1");
 	uint8_t older[ADV_SAVE_REWARDS_ENCODED_SIZE];
 	memcpy(older, bytes, sizeof(older));
@@ -83,8 +94,12 @@ int main(void)
 	CTR_TEST_CHECK(!AdventureSave_Decode(&decoded, damaged), "a flag that is not 0 or 1 is refused");
 
 	memcpy(damaged, bytes, sizeof(damaged));
-	damaged[ADV_SAVE_ENCODED_SIZE - 1] = ADV_SAVE_SECRET_DESTINATION + ADV_SAVE_SECRET_REWARDS + 1;
+	damaged[ADV_SAVE_LOSSES_ENCODED_SIZE - 1] = ADV_SAVE_SECRET_DESTINATION + ADV_SAVE_SECRET_REWARDS + 1;
 	CTR_TEST_CHECK(!AdventureSave_Decode(&decoded, damaged), "so is an unknown secret");
+
+	memcpy(damaged, bytes, sizeof(damaged));
+	memset(&damaged[ADV_SAVE_ENCODED_SIZE - NATIVE_ADVENTURE_TEXT_SIZE], 'A', NATIVE_ADVENTURE_TEXT_SIZE);
+	CTR_TEST_CHECK(!AdventureSave_Decode(&decoded, damaged), "and a text without an end");
 
 	return CtrTest_Summary();
 }

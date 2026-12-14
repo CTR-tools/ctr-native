@@ -451,11 +451,28 @@ static bool ReadDoors(struct Decoder *decoder, toml_datum_t root)
 	return list.type == TOML_UNKNOWN || list.type == TOML_ARRAY || Fail(decoder, &list, "'door' must be a list of tables");
 }
 
-bool NativeAdventureRulesToml_Decode(const char *text, size_t length, const struct NativeTrackRegistry *tracks, struct AdventureRules *rules,
-                                     struct NativeAdventureRulesError *error)
+// A missing detail is fine.
+static bool ReadDetail(struct Decoder *decoder, toml_datum_t root, const char *key, char *out)
 {
-	static const char *const rootKeys[] = {"schemaVersion", "portal", "event", "door"};
+	const toml_datum_t field = toml_get(root, key);
+	if (field.type == TOML_UNKNOWN)
+	{
+		return true;
+	}
+	if (!IsString(&field) || field.u.str.len >= NATIVE_ADVENTURE_TEXT_SIZE)
+	{
+		return Fail(decoder, &field, "'%s' must be a text of at most %d bytes", key, NATIVE_ADVENTURE_TEXT_SIZE - 1);
+	}
+	memcpy(out, field.u.s, (size_t)field.u.str.len + 1);
+	return true;
+}
+
+bool NativeAdventureRulesToml_Decode(const char *text, size_t length, const struct NativeTrackRegistry *tracks, struct AdventureRules *rules,
+                                     struct NativeAdventureDetails *details, struct NativeAdventureRulesError *error)
+{
+	static const char *const rootKeys[] = {"name", "author", "schemaVersion", "portal", "event", "door"};
 	struct Decoder decoder = {.error = error, .rules = rules, .tracks = tracks};
+	memset(details, 0, sizeof(*details));
 	if (error != NULL)
 	{
 		memset(error, 0, sizeof(*error));
@@ -477,7 +494,8 @@ bool NativeAdventureRulesToml_Decode(const char *text, size_t length, const stru
 	AdventureRules_Clear(rules);
 	int version = 0;
 	toml_datum_t events = toml_get(parsed.toptab, "event");
-	bool ok = OnlyKeys(&decoder, parsed.toptab, rootKeys, (int)LEN(rootKeys)) &&
+	bool ok = ReadDetail(&decoder, parsed.toptab, "name", details->name) && ReadDetail(&decoder, parsed.toptab, "author", details->author) &&
+	          OnlyKeys(&decoder, parsed.toptab, rootKeys, (int)LEN(rootKeys)) &&
 	          ReadInt(&decoder, parsed.toptab, "schemaVersion", 0, INT16_MAX, true, &version);
 	if (ok && version != NATIVE_ADVENTURE_RULES_TOML_VERSION)
 	{
@@ -691,6 +709,24 @@ static void PutEvent(struct Writer *writer, const struct AdventureRules *rules, 
 		}
 		Put(writer, "]\n");
 	}
+}
+
+static void PutDetail(struct Writer *writer, const char *key, const char *text)
+{
+	if (text[0] != '\0')
+	{
+		Put(writer, "%s = \"", key);
+		PutEscaped(writer, text);
+		Put(writer, "\"\n");
+	}
+}
+
+size_t NativeAdventureRulesToml_EncodeDetails(const struct NativeAdventureDetails *details, char *out, size_t capacity)
+{
+	struct Writer writer = {.out = out, .capacity = capacity};
+	PutDetail(&writer, "name", details->name);
+	PutDetail(&writer, "author", details->author);
+	return writer.length;
 }
 
 size_t NativeAdventureRulesToml_Encode(const struct AdventureRules *rules, const struct NativeTrackRegistry *tracks, char *out, size_t capacity)

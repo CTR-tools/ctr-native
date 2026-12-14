@@ -17,7 +17,6 @@ static struct RetailFixture s_fixture;
 static struct AdventureRules s_retail;
 static struct AdventureRules s_active;
 static int s_begun;
-static int s_resumed;
 
 const struct AdventureRules *AdventureSession_Rules(void) { return &s_active; }
 const struct AdventureRules *AdventureSession_RetailRules(void) { return &s_retail; }
@@ -32,13 +31,12 @@ void MM_Characters_Pick(struct CharacterReference current, MM_CharacterPicked pi
 	s_pickedFrom = current;
 	s_picked = picked;
 }
-void AdventureSession_BeginCustom(const struct AdventureRules *rules)
+void AdventureSession_Customize(const struct AdventureRules *rules)
 {
 	s_active = *rules;
 	s_begun++;
 }
 int NativeTrackLibrary_IsEnabled(const struct NativeTrackMetadata *track) { (void)track; return 1; }
-void MM_AdventureOptions_Resume(void) { s_resumed++; }
 
 // Every text is its number, so that rows can be told apart.
 const char *LANG_GetString(s32 index)
@@ -130,9 +128,14 @@ static void Enter(void)
 {
 	s_active = s_retail;
 	s_begun = 0;
-	s_resumed = 0;
+	sdata->ptrDesiredMenu = NULL;
 	MM_AdventureCustomize_Enter();
 	Frame(0);
+}
+
+static bool Left(void)
+{
+	return sdata->ptrDesiredMenu == &sdata->adventureOptionsMenu;
 }
 
 static void OpenPortal(int hub, int portal)
@@ -171,7 +174,7 @@ static void TestLeaving(void)
 	Press(CUSTOMIZE_ROW_FIX, 0, 0, BTN_CROSS);
 	CTR_TEST_CHECK(s_begun == 0 && s_customize.page == CUSTOMIZE_PAGE_MAIN, "nor anything to apply or fix");
 	Frame(BTN_TRIANGLE);
-	CTR_TEST_CHECK_EQ(s_resumed, 1, "Back leaves at once when nothing changed");
+	CTR_TEST_CHECK(Left(), "Back leaves at once when nothing changed");
 	CTR_TEST_CHECK(memcmp(&s_active, &s_retail, sizeof(s_active)) == 0, "and the original campaign stays as it was");
 
 	Enter();
@@ -191,16 +194,16 @@ static void TestLeaving(void)
 	ChooseLevel(TURBO_TRACK);
 	BackToMain();
 	Frame(BTN_TRIANGLE);
-	CTR_TEST_CHECK(s_resumed == 0 && s_customize.page == CUSTOMIZE_PAGE_DISCARD, "Back asks before losing changes");
+	CTR_TEST_CHECK(!Left() && s_customize.page == CUSTOMIZE_PAGE_DISCARD, "Back asks before losing changes");
 	Frame(BTN_CROSS);
-	CTR_TEST_CHECK(s_resumed == 0 && s_customize.page == CUSTOMIZE_PAGE_MAIN && Customize_IsDirty(), "No keeps them");
+	CTR_TEST_CHECK(!Left() && s_customize.page == CUSTOMIZE_PAGE_MAIN && Customize_IsDirty(), "No keeps them");
 	Press(CUSTOMIZE_ROW_APPLY, 0, 0, BTN_CROSS);
 	CTR_TEST_CHECK(s_begun == 1 && s_customize.notice == LNG_EXPANDED_ADVENTURE_CUSTOMIZED, "Apply makes them the new adventure");
 	CTR_TEST_CHECK(s_active.bosses[ADV_HUB_THE_LOST_RUINS].character == POLAR && s_active.bosses[ADV_HUB_THE_LOST_RUINS].weapons == ADV_BOSS_RIPPER_ROO &&
 	                   s_active.portals[ADV_HUB_THE_LOST_RUINS][ADV_RULES_OXIDE_PORTAL].level == TURBO_TRACK,
 	               "with the garage's boss, weapons and track");
 	Frame(BTN_TRIANGLE);
-	CTR_TEST_CHECK_EQ(s_resumed, 1, "and leaves nothing to lose");
+	CTR_TEST_CHECK(Left(), "and leaves nothing to lose");
 
 	Enter();
 	OpenPortal(ADV_HUB_N_SANITY_BEACH, 0);
@@ -209,7 +212,41 @@ static void TestLeaving(void)
 	Frame(BTN_TRIANGLE);
 	Frame(BTN_DOWN);
 	Frame(BTN_CROSS);
-	CTR_TEST_CHECK(s_resumed == 1 && s_begun == 0, "Yes discards them");
+	CTR_TEST_CHECK(Left() && s_begun == 0, "Yes discards them");
+}
+
+static struct AdventureRules s_kept;
+static bool s_keeps;
+static bool Keep(const struct AdventureRules *rules)
+{
+	if (s_keeps)
+	{
+		s_kept = *rules;
+	}
+	return s_keeps;
+}
+
+static void TestOtherRules(void)
+{
+	CTR_TEST_SECTION("Rules of the library");
+	struct RectMenu caller = {0};
+	s_begun = 0;
+	s_picked = NULL;
+	MM_AdventureCustomize_Edit(&s_retail, Keep, &caller);
+	Frame(0);
+	OpenPortal(ADV_HUB_THE_LOST_RUINS, ADV_RULES_OXIDE_PORTAL);
+	Press(CUSTOMIZE_ROW_BOSS_CHARACTER, 0, 0, BTN_CROSS);
+	CTR_TEST_CHECK(s_picked != NULL, "a boss is chosen on the same character select");
+	s_picked(&(struct CharacterReference){.baseID = POLAR});
+	BackToMain();
+	s_keeps = false;
+	Press(CUSTOMIZE_ROW_APPLY, 0, 0, BTN_CROSS);
+	CTR_TEST_CHECK(Customize_IsDirty() && s_customize.notice == LNG_EXPANDED_ADVENTURE_CONFIGURATION_NOT_SAVED, "a failed save keeps the changes to try again");
+	s_keeps = true;
+	Press(CUSTOMIZE_ROW_APPLY, 0, 0, BTN_CROSS);
+	CTR_TEST_CHECK(!Customize_IsDirty() && memcmp(&s_kept, &s_customize.rules, sizeof(s_kept)) == 0, "Apply hands them to whoever opened the screen");
+	Frame(BTN_TRIANGLE);
+	CTR_TEST_CHECK(sdata->ptrDesiredMenu == &caller && s_begun == 0, "which is where Back leads, with the new adventure untouched");
 }
 
 static void TestPortal(void)
@@ -339,6 +376,7 @@ int main(void)
 	s_tracker.backBuffer = &s_buffer;
 	sdata->gGamepads = &sdata->gamepadSystem;
 	TestLeaving();
+	TestOtherRules();
 	TestPortal();
 	TestRequirements();
 	return CtrTest_Summary();

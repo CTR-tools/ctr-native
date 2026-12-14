@@ -154,18 +154,9 @@ static inline void CharacterEdit_DrawField(const struct NativeCharacterMetadata 
 	    LNG_EXPANDED_CHARACTERS_MODELS, LNG_EXPANDED_CHARACTERS_ANIMATIONS, LNG_EXPANDED_CHARACTERS_VOICES};
 	if (field < CHARACTER_MENU_NAME || field > CHARACTER_MENU_VOICES) { return; }
 	FullScreenMenu_DrawRowLabelEnabled(LANG_GetString(labels[field - CHARACTER_MENU_NAME]), enabled, y, ot);
-	if (editing != NULL)
-	{
-		char safe[NATIVE_CHARACTER_TEXT_BYTES];
-		ContentText_Copy(safe, sizeof(safe), editing);
-		FullScreenMenu_DrawEditableValue(safe, FULLSCREEN_MENU_CONTENT_W / 2, y, ot);
-	}
-	else
-	{
-		const char *value = CharacterEdit_Value(entry, field);
-		if (value != NULL) { ContentMenu_DrawValue(value, y, ot); }
-		if (field == CHARACTER_MENU_MAP_COLOR) { CharacterEdit_DrawColorSwatch(entry, value, y, ot); }
-	}
+	const char *value = CharacterEdit_Value(entry, field);
+	if (editing != NULL || value != NULL) { ContentMenu_DrawTextValue(value, editing, y, ot); }
+	if (field == CHARACTER_MENU_MAP_COLOR) { CharacterEdit_DrawColorSwatch(entry, value, y, ot); }
 }
 
 static inline int CharacterEdit_BeginText(const struct NativeCharacterMetadata *entry, int field)

@@ -13,18 +13,24 @@ static short s_characterReviewSkinRow;
 static void CharacterImportReview_Prepare(void)
 {
 	s_characterReviewPrepared = NativeContentImport_CharacterCount() != 0;
+	s_characterReviewIndex = 0;
 	CustomCharacter_PrepareLibrary();
-	for (size_t i = 0; i < NativeContentImport_CharacterCount(); i++)
-	{
-		LOAD_PrepareCharacterMetadataIcon(&NativeContentImport_Character(i)->metadata);
-	}
 }
 
-static void CharacterImportReview_Open(void)
+// Portraits are read as their characters are shown: all at once would stall the menu.
+static void CharacterImportReview_Show(int index)
 {
-	s_characterReviewIndex = s_characterReviewRow = s_characterReviewEditing = 0;
+	s_characterReviewIndex = index;
+	LOAD_PrepareCharacterMetadataIcon(&NativeContentImport_Character(index)->metadata);
+}
+
+// Comes back to the character shown last.
+static void CharacterImportReview_Enter(void)
+{
+	CharacterImportReview_Show(s_characterReviewIndex);
+	s_characterReviewRow = 0;
 	s_characterReviewScroll = (struct FullScreenMenu_Scroll){0};
-	s_characterReviewSkinOpen = false;
+	s_contentImportState = CONTENT_IMPORT_CHARACTER_REVIEW;
 }
 
 static void CharacterImportReview_RefreshInstalled(void)
@@ -57,20 +63,37 @@ int MM_ContentImport_GetCharacterReview(struct CharacterImportReviewView *view)
 	    .message = MM_ContentImport_ResolveMessage(s_contentImportMessage),
 	    .index = s_characterReviewIndex, .count = (int)NativeContentImport_CharacterCount(),
 	    .row = s_characterReviewRow, .editing = s_characterReviewEditing, .scrollOffset = s_characterReviewScroll.offset,
-	    .includedCount = (int)NativeContentImport_IncludedCharacterCount(), .tracksIncluded = MM_TrackImport_IncludedCount() != 0,
 	    .modelsPage = s_characterReviewModelsOpen ? &s_characterReviewModels : NULL,
 	    .voicesPage = s_characterReviewVoicesOpen ? &s_characterReviewVoices : NULL,
 	    .colorPage = s_characterReviewColorOpen ? &s_characterReviewColor : NULL,
 	    .skinOpen = s_characterReviewSkinOpen, .skinRow = s_characterReviewSkinRow};
+	// Why it starts out excluded.
+	if (view->message == NULL && !candidate->included && candidate->installed)
+	{
+		view->message = LANG_GetString(LNG_EXPANDED_CONTENT_CHARACTER_DUPLICATE);
+	}
 	return 1;
 }
 
-static int ContentImport_SaveCharacter(const struct NativeCharacterMetadata *edited, bool included)
+static int CharacterImportReview_Write(size_t index, const struct NativeCharacterMetadata *edited, bool included)
 {
 	const struct NativeCharacterImportFields fields = {.name = edited->name, .shortName = edited->shortName,
 	    .author = edited->author, .base = edited->base, .mask = edited->mask, .engine = edited->engine,
 	    .wheels = edited->wheels, .mapColor = edited->mapColor, .skinOf = edited->skinOf};
-	int ok = NativeContentImport_UpdateCharacter(s_characterReviewIndex, &fields, included);
+	return NativeContentImport_UpdateCharacter(index, &fields, included);
+}
+
+static bool CharacterImportReview_SetAuthor(size_t index, const char *author)
+{
+	const struct NativeCharacterImportCandidate *candidate = NativeContentImport_Character(index);
+	struct NativeCharacterMetadata edited = candidate->metadata;
+	CharacterEdit_SetText(&edited, CHARACTER_MENU_AUTHOR, author);
+	return CharacterImportReview_Write(index, &edited, candidate->included);
+}
+
+static int ContentImport_SaveCharacter(const struct NativeCharacterMetadata *edited, bool included)
+{
+	int ok = CharacterImportReview_Write(s_characterReviewIndex, edited, included);
 	s_contentImportMessage = ok ? LNG_RESULT_OK : LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
 	if (!ok) { OtherFX_Play(2, 1); }
 	return ok;
@@ -164,7 +187,7 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 	bool confirm = !back && FullScreenMenu_Confirm(buttons);
 	if (back || (confirm && row == CHARACTER_MENU_BACK))
 	{
-		MM_ContentImport_Discard();
+		MM_ContentImport_ShowReview();
 		return;
 	}
 	int direction = FullScreenMenu_ChoiceDirection(buttons);
@@ -172,7 +195,7 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 	if (row == CHARACTER_MENU_SELECTOR && change)
 	{
 		int count = (int)NativeContentImport_CharacterCount();
-		s_characterReviewIndex = FullScreenMenu_CycleChoice(s_characterReviewIndex, count, direction);
+		CharacterImportReview_Show(FullScreenMenu_CycleChoice(s_characterReviewIndex, count, direction));
 	}
 	else if (row == CHARACTER_MENU_STATUS && change)
 	{
@@ -218,10 +241,6 @@ static void ContentImport_UpdateCharacter(u32 buttons)
 	{
 		MM_CharacterVoices_Open(&s_characterReviewVoices);
 		s_characterReviewVoicesOpen = true;
-	}
-	else if (confirm && row == CHARACTER_MENU_ACTION)
-	{
-		MM_ContentImport_ConfirmCharacters();
 	}
 }
 

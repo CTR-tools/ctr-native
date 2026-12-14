@@ -2,8 +2,9 @@
 #define CTR_NATIVE_CUSTOM_CUP_STORAGE_H
 
 #include <custom-cups/custom_cup.h>
+#include <platform/native_id_files.h>
 
-enum { NATIVE_CUSTOM_CUP_ID_SIZE = 33 };
+enum { NATIVE_CUSTOM_CUP_ID_SIZE = NATIVE_FILE_ID_SIZE };
 
 enum NativeCustomCupStorageResult
 {

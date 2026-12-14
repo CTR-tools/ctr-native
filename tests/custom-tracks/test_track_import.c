@@ -176,14 +176,25 @@ int main(void)
 	NativeTrackRegistry_Destroy(registry);
 	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "installed") != LNG_RESULT_OK, "existing tracks are not overwritten");
 	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "duplicate") != LNG_RESULT_OK, "duplicate identities are refused");
-	char otherSource[800], otherTarget[900];
+	char otherSource[800];
 	snprintf(otherSource, sizeof(otherSource), "%s/other-source", root);
-	snprintf(otherTarget, sizeof(otherTarget), "%s/named-files", library);
 	SDL_CreateDirectory(otherSource);
 	WriteImportFixture(otherSource, "custom.LEV", lev, sizeof(lev));
 	WriteImportFixture(otherSource, "textures.VRM", vrm, sizeof(vrm));
 	CTR_TEST_CHECK(NativeTrackImport_Directory(library, otherSource, "named-files") == LNG_RESULT_OK,
 	               "folder import accepts uniquely named files and case-insensitive extensions");
+	registry = NativeTrackLibrary_Scan(library, NULL);
+	const struct NativeTrackMetadata *named = NULL;
+	for (size_t i = 0; i < NativeTrackRegistry_Count(registry); i++)
+	{
+		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(registry, NATIVE_TRACK_CUSTOM_ID_BASE + (int)i);
+		if (strncmp(track->identity, "track:", strlen("track:")) == 0) { named = track; }
+	}
+	CTR_TEST_CHECK(named != NULL && named->identityDeclared && strcmp(named->title, "named-files") == 0,
+	               "a track without an id gets one from its files, and keeps its folder's name as the title");
+	NativeTrackRegistry_Destroy(registry);
+	CTR_TEST_CHECK(NativeTrackImport_Directory(library, otherSource, "same-files") == LNG_EXPANDED_IMPORT_DUPLICATE,
+	               "the same files are the same track under another folder name");
 	WriteImportFixture(otherSource, "second.lev", lev, sizeof(lev));
 	CTR_TEST_CHECK(NativeTrackImport_Directory(library, otherSource, "ambiguous") != LNG_RESULT_OK,
 	               "a folder with multiple LEV files is refused rather than chosen arbitrarily");
@@ -202,29 +213,9 @@ int main(void)
 	snprintf(path, sizeof(path), "%s/track.vrm", source);
 	SDL_RemovePath(path);
 	CTR_TEST_CHECK(NativeTrackImport_Directory(library, source, "missing") != LNG_RESULT_OK, "a missing VRM is refused");
-	const char *files[] = {"track.lev", "track.vrm", "track.ini"};
-	for (size_t i = 0; i < SDL_arraysize(files); i++)
-	{
-		snprintf(path, sizeof(path), "%s/%s", source, files[i]);
-		SDL_RemovePath(path);
-		snprintf(path, sizeof(path), "%s/%s", target, files[i]);
-		SDL_RemovePath(path);
-	}
-	SDL_RemovePath(source);
-	SDL_RemovePath(target);
-	const char *otherFiles[] = {"custom.LEV", "textures.VRM", "second.lev"};
-	for (size_t i = 0; i < SDL_arraysize(otherFiles); i++)
-	{
-		snprintf(path, sizeof(path), "%s/%s", otherSource, otherFiles[i]);
-		SDL_RemovePath(path);
-	}
-	snprintf(path, sizeof(path), "%s/track.lev", otherTarget);
-	SDL_RemovePath(path);
-	snprintf(path, sizeof(path), "%s/track.vrm", otherTarget);
-	SDL_RemovePath(path);
-	SDL_RemovePath(otherSource);
-	SDL_RemovePath(otherTarget);
-	SDL_RemovePath(library);
+	NativeExternalFile_RemoveTree(source);
+	NativeExternalFile_RemoveTree(otherSource);
+	NativeExternalFile_RemoveTree(library);
 	CtrTestScratch_Remove("test-track-import", NULL);
 	return CtrTest_Summary();
 }

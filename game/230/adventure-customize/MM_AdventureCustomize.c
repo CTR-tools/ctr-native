@@ -10,8 +10,8 @@
 
 #include "MM_CustomizeText.c"
 
-// Opened from Adventure Options: edits a copy of the new Adventure's rules, hub by hub. Apply
-// makes the copy the new Adventure, and only offers itself while it can be completed.
+// Edits a copy of some rules, hub by hub: the new Adventure's from Adventure Options, or a library
+// entry's. Apply hands the copy over, and only offers itself while it can be completed.
 
 enum CustomizePage
 {
@@ -103,6 +103,9 @@ static struct
 	int levelCount;
 	int cupRace;
 	int notice;
+	// What Apply does, and where leaving goes.
+	bool (*apply)(const struct AdventureRules *rules);
+	struct RectMenu *returnMenu;
 } s_customize;
 
 static void Customize_ShowPage(enum CustomizePage page)
@@ -155,9 +158,12 @@ static void Customize_Open(const struct CustomizeRow *row)
 	case CUSTOMIZE_ROW_GATES: Customize_ShowPage(CUSTOMIZE_PAGE_GATES); break;
 	case CUSTOMIZE_ROW_FIX: Customize_PrepareFix(); break;
 	case CUSTOMIZE_ROW_APPLY:
-		AdventureSession_BeginCustom(&s_customize.rules);
-		s_customize.savedRules = s_customize.rules;
-		s_customize.notice = LNG_EXPANDED_ADVENTURE_CUSTOMIZED;
+		s_customize.notice = LNG_EXPANDED_ADVENTURE_CONFIGURATION_NOT_SAVED;
+		if (s_customize.apply(&s_customize.rules))
+		{
+			s_customize.savedRules = s_customize.rules;
+			s_customize.notice = LNG_EXPANDED_ADVENTURE_CUSTOMIZED;
+		}
 		break;
 	case CUSTOMIZE_ROW_PORTAL:
 		s_customize.portal = row->index;
@@ -296,7 +302,8 @@ static void MM_MenuProc_AdventureCustomize(struct RectMenu *menu)
 	FullScreenMenu_NavScroll(pad, &scroll, &s_customize.rowOfPage[s_customize.page], Customize_RowCount(&list));
 	if (!Customize_Input(&list, tapped, (u32)pad->buttonsHeldCurrFrame))
 	{
-		MM_AdventureOptions_Resume();
+		RECTMENU_ClearInput();
+		sdata->ptrDesiredMenu = s_customize.returnMenu;
 		return;
 	}
 
@@ -309,10 +316,24 @@ static void MM_MenuProc_AdventureCustomize(struct RectMenu *menu)
 	Customize_DrawPage(&list, &scroll, count, *row);
 }
 
+static bool Customize_BeginAdventure(const struct AdventureRules *rules)
+{
+	AdventureSession_Customize(rules);
+	return true;
+}
+
 struct RectMenu *MM_AdventureCustomize_Enter(void)
 {
+	return MM_AdventureCustomize_Edit(AdventureSession_Rules(), Customize_BeginAdventure, &sdata->adventureOptionsMenu);
+}
+
+struct RectMenu *MM_AdventureCustomize_Edit(const struct AdventureRules *rules, bool (*apply)(const struct AdventureRules *rules),
+                                            struct RectMenu *returnMenu)
+{
 	Customize_CloseLevels();
-	s_customize.rules = *AdventureSession_Rules();
+	s_customize.apply = apply;
+	s_customize.returnMenu = returnMenu;
+	s_customize.rules = *rules;
 	AdventureRules_CountBossTrophiesAnywhere(&s_customize.rules);
 	s_customize.savedRules = s_customize.rules;
 	s_customize.notice = 0;

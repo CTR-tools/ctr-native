@@ -1,4 +1,5 @@
 #include <platform/custom-tracks/native_track_library.h>
+#include <platform/native_hash.h>
 #include <platform/native_ini.h>
 #include <platform/native_external_file.h>
 
@@ -279,7 +280,8 @@ int NativeTrackLibrary_ReadDirectory(struct NativeTrackRegistry *registry, const
 	{
 		return 0;
 	}
-	struct NativeTrackMetadata metadata = {.identity = fields[0][0] ? fields[0] : localID, .title = fields[1][0] ? fields[1] : name,
+	struct NativeTrackMetadata metadata = {.identity = fields[0][0] ? fields[0] : localID, .identityDeclared = fields[0][0] != 0,
+	    .title = fields[1][0] ? fields[1] : name,
 	    .levPath = paths[0], .vrmPath = paths[1], .scaPath = paths[2][0] ? paths[2] : NULL,
 	    .author = fields[2][0] ? fields[2] : NULL, .music = fields[3][0] ? fields[3] : NULL};
 	for (int i = 0; i < NATIVE_TRACK_RELIC_COUNT; i++)
@@ -474,6 +476,21 @@ int NativeTrackLibrary_TrackPath(const struct NativeTrackMetadata *track, const 
 	return 1;
 }
 
+int NativeTrackLibrary_Reload(struct NativeTrackRegistry *registry, const struct NativeTrackMetadata *track)
+{
+	char directory[NATIVE_TRACK_PATH_MAX];
+	if (!NativeTrackLibrary_TrackPath(track, "", directory, sizeof(directory)))
+	{
+		return 0;
+	}
+	const char *name = NativeTrackLibrary_FolderName(directory);
+	struct NativeTrackRegistry *read = NativeTrackRegistry_Create();
+	const int ok = NativeTrackLibrary_ReadDirectory(read, directory, name) &&
+	               NativeTrackRegistry_Update(registry != NULL ? registry : s_nativeTrackLibrary, NativeTrackRegistry_Get(read, NATIVE_TRACK_CUSTOM_ID_BASE));
+	NativeTrackRegistry_Destroy(read);
+	return ok;
+}
+
 int NativeTrackLibrary_Music(const struct NativeTrackMetadata *track)
 {
 	if (track == NULL || track->music == NULL) { return -1; }
@@ -535,6 +552,16 @@ static int NativeTrackLibrary_WriteFields(const struct NativeTrackMetadata *trac
 	}
 	const struct NativeTrackIniWrite fields = {.track = track, .title = title, .author = author, .music = music};
 	return NativeIni_Save(path, NativeTrackLibrary_WriteIni, &fields);
+}
+
+int NativeTrackLibrary_SetContentIdentity(const struct NativeTrackMetadata *track, char identity[NATIVE_TRACK_CONTENT_IDENTITY_BYTES])
+{
+	uint64_t lev, vrm;
+	if (track == NULL || !NativeHash_File(track->levPath, &lev) || !NativeHash_File(track->vrmPath, &vrm)) { return 0; }
+	snprintf(identity, NATIVE_TRACK_CONTENT_IDENTITY_BYTES, "track:%016llx-%016llx", (unsigned long long)lev, (unsigned long long)vrm);
+	struct NativeTrackMetadata copy = *track;
+	copy.identity = identity;
+	return NativeTrackLibrary_WriteFields(&copy, track->title, track->author != NULL ? track->author : "", track->music);
 }
 
 int NativeTrackLibrary_TrackRomLod(const struct NativeTrackMetadata *track)

@@ -80,6 +80,7 @@ enum AdventureBossIntro
 static struct
 {
 	bool active;
+	struct AdventureOrigin origin;
 	struct AdventureRules rules;
 	struct AdventureProgress progress;
 	struct AdventureAward pending;
@@ -124,10 +125,39 @@ void AdventureSession_BeginCustom(const struct AdventureRules *rules)
 	s_custom.active = true;
 }
 
+void AdventureSession_BeginRandomized(const struct AdventureRules *rules)
+{
+	AdventureSession_BeginCustom(rules);
+	s_custom.origin.randomized = true;
+}
+
+void AdventureSession_Customize(const struct AdventureRules *rules)
+{
+	const struct NativeAdventureDetails details = s_custom.origin.details;
+	AdventureSession_BeginCustom(rules);
+	s_custom.origin.details = details;
+}
+
+const struct AdventureOrigin *AdventureSession_Origin(void)
+{
+	return s_custom.active ? &s_custom.origin : NULL;
+}
+
+const struct NativeAdventureDetails *AdventureSession_Details(void)
+{
+	return &s_custom.origin.details;
+}
+
+void AdventureSession_SetDetails(const struct NativeAdventureDetails *details)
+{
+	s_custom.origin.details = *details;
+}
+
 void AdventureSession_ResumeCustom(const struct AdventureRules *rules, const struct AdventureSaveRecord *record)
 {
 	AdventureSession_BeginCustom(rules);
 	AdventureSave_ToProgress(record, rules, &s_custom.progress);
+	s_custom.origin = record->origin;
 }
 
 static void AdventureSession_CustomSummary(struct AdventureSummary *summary)
@@ -143,6 +173,7 @@ void AdventureSession_ExportCustom(struct AdventureSaveRecord *record)
 {
 	AdventureSave_FromProgress(record, &s_custom.progress);
 	AdventureSession_CustomSummary(&record->summary);
+	record->origin = s_custom.origin;
 }
 
 void AdventureSession_EndCustom(void)

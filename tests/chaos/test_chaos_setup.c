@@ -3,7 +3,6 @@
 #include <game/adventure-rules/AdventureRandomizer.h>
 #include <game/adventure-rules/AdventureRulesFiles.h>
 #include <game/adventure-rules/AdventureSession.h>
-#include <platform/native_folder_dialog.h>
 
 struct sData sdata_static;
 NativeConfig g_config;
@@ -65,14 +64,6 @@ const char *LANG_GetString(s32 index)
 	{
 		return players[index - LNG_PLAYER_1];
 	}
-	if (index == LNG_EXPANDED_ADVENTURE_TRACK_MISSING)
-	{
-		return "MISSING {track}";
-	}
-	if (index == LNG_EXPANDED_ADVENTURE_RULES_LINE)
-	{
-		return "LINE {line}: {reason}";
-	}
 	static char values[LNG_EXPANDED_STRING_COUNT][24];
 	if (index < LNG_EXPANDED_STRING_BASE || index >= LNG_EXPANDED_STRING_END)
 	{
@@ -123,18 +114,12 @@ void MM_NewLoad_ReopenCharacterSelect(void)
 	s_racerReturns++;
 }
 
-static enum NativeFolderDialogResult s_dialogResult;
-static int s_loads;
-static int s_saves;
+static bool s_custom;
 static int s_randomizes;
 static bool s_randomizeResult;
 s32 DecalFont_GetLineWidth(char *text, s16 font) { (void)font; return (s32)strlen(text); }
 s32 DecalFont_DrawMultiLine(char *text, s16 x, s16 y, s16 width, s16 font, s16 flags)
 { (void)text; (void)x; (void)y; (void)width; (void)font; (void)flags; return 0; }
-int NativeFileDialog_OpenAdventureRules(void) { return 1; }
-int NativeFileDialog_SaveAdventureRules(void) { return 1; }
-enum NativeFolderDialogResult NativeFolderDialog_Result(void) { return s_dialogResult; }
-const char *NativeFolderDialog_Path(void) { return "rules.toml"; }
 s32 MixRNG_Scramble(void) { return 7; }
 uint32_t Platform_RandomSeed(void) { return 7; }
 static bool s_lacksTracks;
@@ -153,22 +138,14 @@ struct RectMenu *MM_AdventureCustomize_Enter(void)
 	s_customizes++;
 	return &sdata->adventureCustomizeMenu;
 }
-bool AdventureSession_IsCustom(void) { return s_loads > 0; }
+bool AdventureSession_IsCustom(void) { return s_custom; }
 static struct AdventureSecrets s_secrets;
 void AdventureSession_HidePortals(struct AdventureSecrets secrets) { s_secrets = secrets; }
-enum AdventureRulesImport AdventureRulesFiles_Import(const char *path, struct NativeAdventureRulesError *error)
-{
-	(void)path;
-	(void)error;
-	s_loads++;
-	return ADV_RULES_IMPORTED;
-}
-bool AdventureRulesFiles_Export(const char *path)
-{
-	(void)path;
-	s_saves++;
-	return true;
-}
+// So does the library.
+static int s_libraryLoads;
+static int s_librarySaves;
+struct RectMenu *MM_AdventureLibrary_Load(struct RectMenu *returnMenu) { s_libraryLoads++; return returnMenu; }
+struct RectMenu *MM_AdventureLibrary_Save(struct RectMenu *returnMenu) { s_librarySaves++; return returnMenu; }
 
 // Exercise the real input callback; drawing doubles record submissions, not pixels.
 #include <game/230/chaos/MM_ChaosTestRace.c>
@@ -1287,26 +1264,12 @@ static void TestAdventureOptionsScreen(void)
 	for (int row = 5; row <= 6; row++)
 	{
 		menu->rowSelected = (s16)row;
-		s_dialogResult = NATIVE_FOLDER_DIALOG_PENDING;
 		AdventureFrame(menu, 0);
 		AdventureFrame(menu, BTN_CROSS);
-		AdventureFrame(menu, BTN_TRIANGLE);
-		s_dialogResult = NATIVE_FOLDER_DIALOG_SELECTED;
-		AdventureFrame(menu, 0);
 	}
-	CTR_TEST_CHECK(s_loads == 1 && s_saves == 1, "Load and Save use the file the dialog returns");
-	CTR_TEST_CHECK_EQ(s_racerReturns, 0, "input waits while a dialog is open");
-	s_dialogResult = NATIVE_FOLDER_DIALOG_CANCELLED;
-	AdventureFrame(menu, BTN_CROSS);
-	AdventureFrame(menu, 0);
-	CTR_TEST_CHECK_EQ(s_saves, 1, "a cancelled dialog does nothing");
-	AdventureOptions_NotifyRefusal(&(struct NativeAdventureRulesError){.line = 5, .message = "invalid track", .missingTrack = "my track"});
-	CTR_TEST_CHECK(strcmp(s_notice, "MISSING my track") == 0, "a refused file names the track to install");
-	AdventureOptions_NotifyRefusal(&(struct NativeAdventureRulesError){.line = 5, .message = "unknown field 'x'"});
-	CTR_TEST_CHECK(strcmp(s_notice, "LINE 5: unknown field 'x'") == 0, "or the line that is wrong");
-	AdventureOptions_NotifyRefusal(&(struct NativeAdventureRulesError){0});
-	CTR_TEST_CHECK(strcmp(s_notice, LANG_GetString(LNG_EXPANDED_ADVENTURE_RULES_UNUSABLE)) == 0, "or only that it cannot be used");
+	CTR_TEST_CHECK(s_libraryLoads == 1 && s_librarySaves == 1, "Load and Save Configuration use the library");
 
+	s_custom = true;
 	menu->rowSelected = 2;
 	sdata->ptrDesiredMenu = NULL;
 	AdventureFrame(menu, BTN_CROSS);

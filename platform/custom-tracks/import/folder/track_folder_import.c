@@ -115,11 +115,16 @@ static enum ExpandedLngString TrackFolder_Install(const char *library, const cha
 	{
 		struct NativeTrackRegistry *installed = NativeTrackLibrary_Scan(library, NULL);
 		const struct NativeTrackMetadata *track = NativeTrackRegistry_Get(candidate, NATIVE_TRACK_CUSTOM_ID_BASE);
+		char contentIdentity[NATIVE_TRACK_CONTENT_IDENTITY_BYTES];
 		if (installed == NULL)
 		{
 			error = LNG_EXPANDED_IMPORT_SCAN_FAILED;
 		}
-		else if (NativeTrackRegistry_Find(installed, track->identity, NULL))
+		else if (!track->identityDeclared && !NativeTrackLibrary_SetContentIdentity(track, contentIdentity))
+		{
+			error = LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED;
+		}
+		else if (NativeTrackRegistry_Find(installed, track->identityDeclared ? track->identity : contentIdentity, NULL))
 		{
 			error = LNG_EXPANDED_IMPORT_DUPLICATE;
 		}

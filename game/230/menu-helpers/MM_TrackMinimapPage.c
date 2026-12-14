@@ -19,7 +19,7 @@ enum TrackMinimapRow
 struct TrackMinimapPageState
 {
 	bool open;
-	/* The shown map must be read again, possibly after a library rescan. */
+	/* The shown map must be read again, possibly after the track is reloaded. */
 	bool stale;
 	bool hasOriginal;
 	/* Generated styles are offered only once their image exists. */
@@ -74,7 +74,7 @@ static int TrackMinimapPage_NextChoice(int choice, int direction)
 	return choice;
 }
 
-// Returns true when the track's details changed, so the caller must rescan.
+// Returns true when the track's details changed, so the caller must reload it.
 static bool TrackMinimapPage_Update(const struct NativeTrackMetadata *track, u32 buttons)
 {
 	if (s_trackMinimapPage.stale) { TrackMinimapPage_Refresh(track); }

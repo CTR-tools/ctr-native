@@ -25,10 +25,12 @@ title = My Track
 author = Track Creator
 ```
 
-IDs must be unique, and unknown or duplicate keys make the file invalid.
+IDs must be unique, and unknown or duplicate keys make the file invalid. Without an `id`,
+the game makes one from the `.lev` and `.vrm` files.
 
 The game prepares the files for review before adding them to its library. It
-does not overwrite an existing track or accept a duplicate track identity.
+does not overwrite an existing track or accept a duplicate track identity. A track you
+already have, even from another patch, starts out excluded.
 
 ### From an xdelta patch
 
@@ -49,7 +51,7 @@ the game would draw its textures wrongly.
 
 ### Review the import
 
-Before importing, the **Review Import** screen lets you inspect each detected
+Before importing, **Tracks** in the **Review Import** list lets you inspect each detected
 track. Use **Track** to switch between candidates and **Import** to include or
 exclude each one. You can edit its **Name** and **Author** with the keyboard
 (Enter saves, Esc cancels), and choose a **Music source** and **Music track**.
@@ -72,11 +74,8 @@ textures are incorrect. Auto detects likely cases from the LEV; choose Yes or
 No to override detection. It currently affects single-player rendering only
 and may increase geometry and rendering cost.
 
-If characters were also found, **Next** opens their review without installing
-anything yet. Otherwise, choose **Confirm import** to install the selected tracks;
-the row shows how many are selected. **Cancel import** discards the whole pending
-import. See [review and confirm](CUSTOM_CONTENT.md#review-and-confirm) for how the
-two reviews combine.
+**Back** keeps your choices and returns to the list, where you
+[confirm or cancel the import](CUSTOM_CONTENT.md#review-and-confirm).
 
 ## Manage and play tracks
 
@@ -161,7 +160,7 @@ game can also draw one from the track's geometry, in two styles:
   route, including branches.
 - **Simple:** the route alone.
 
-Opening an import review generates both styles for every track. A track with its
+An import generates both styles for every track. A track with its
 own minimap keeps showing it; a track without one starts with **Detailed**. Tracks
 installed without generated minimaps are left as they are.
 

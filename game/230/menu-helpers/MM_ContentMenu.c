@@ -22,11 +22,35 @@ static inline void ContentMenu_DrawMetadata(const char *label, const char *value
 	DecalFont_DrawLineOT(safe, x, y, FONT_SMALL, WHITE, ot);
 }
 
+enum { CONTENT_MENU_NOTICE_BYTES = 320, CONTENT_MENU_NOTICE_WIDTH = 390 };
+
+// One line at the bottom of the screen, which scrolls when it is too long.
+static inline void ContentMenu_DrawNotice(const char *notice, u32 *ot)
+{
+	char text[CONTENT_MENU_NOTICE_BYTES];
+	snprintf(text, sizeof(text), "%s", notice);
+	ContentText_Scroll(text, CONTENT_MENU_NOTICE_WIDTH, FONT_SMALL, (u32)sdata->gGT->timer);
+	FullScreenMenu_DrawPrompt(text, ot);
+}
+
 static inline void ContentMenu_DrawValue(const char *value, int y, u32 *ot)
 {
 	char safe[256];
 	ContentText_Fit(safe, sizeof(safe), value, FULLSCREEN_MENU_CONTENT_W / 2, FONT_SMALL);
 	FullScreenMenu_DrawValueText(safe, y, ot);
+}
+
+// A value the player can type over: `editing` is the text typed so far, or NULL.
+static inline void ContentMenu_DrawTextValue(const char *value, const char *editing, int y, u32 *ot)
+{
+	if (editing == NULL)
+	{
+		ContentMenu_DrawValue(value, y, ot);
+		return;
+	}
+	char safe[256];
+	ContentText_Copy(safe, sizeof(safe), editing);
+	FullScreenMenu_DrawEditableValue(safe, FULLSCREEN_MENU_CONTENT_W / 2, y, ot);
 }
 
 #endif

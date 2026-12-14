@@ -57,23 +57,15 @@ void NativeTrackRegistry_Destroy(struct NativeTrackRegistry *registry)
 	free(registry);
 }
 
-int NativeTrackRegistry_Add(struct NativeTrackRegistry *registry, const struct NativeTrackMetadata *metadata, int *levelID)
+static struct NativeTrackEntry *NativeTrackRegistry_CreateEntry(const struct NativeTrackMetadata *metadata)
 {
-	if (registry == NULL || metadata == NULL || metadata->identity == NULL || metadata->identity[0] == '\0' ||
-	    metadata->title == NULL || metadata->title[0] == '\0' || metadata->levPath == NULL || metadata->levPath[0] == '\0' ||
-	    metadata->vrmPath == NULL || metadata->vrmPath[0] == '\0' ||
-	    registry->count > (size_t)(NATIVE_TRACK_CUSTOM_ID_MAX - NATIVE_TRACK_CUSTOM_ID_BASE) ||
-	    NativeTrackRegistry_Find(registry, metadata->identity, NULL))
-	{
-		return 0;
-	}
-
 	struct NativeTrackEntry *entry = calloc(1, sizeof(*entry));
 	if (entry == NULL)
 	{
-		return 0;
+		return NULL;
 	}
 	entry->metadata.identity = NativeTrackRegistry_Copy(metadata->identity);
+	entry->metadata.identityDeclared = metadata->identityDeclared;
 	entry->metadata.title = NativeTrackRegistry_Copy(metadata->title);
 	entry->metadata.levPath = NativeTrackRegistry_Copy(metadata->levPath);
 	entry->metadata.vrmPath = NativeTrackRegistry_Copy(metadata->vrmPath);
@@ -93,6 +85,25 @@ int NativeTrackRegistry_Add(struct NativeTrackRegistry *registry, const struct N
 	    (metadata->music != NULL && metadata->music[0] != '\0' && entry->metadata.music == NULL))
 	{
 		NativeTrackRegistry_FreeEntry(entry);
+		return NULL;
+	}
+	return entry;
+}
+
+int NativeTrackRegistry_Add(struct NativeTrackRegistry *registry, const struct NativeTrackMetadata *metadata, int *levelID)
+{
+	if (registry == NULL || metadata == NULL || metadata->identity == NULL || metadata->identity[0] == '\0' ||
+	    metadata->title == NULL || metadata->title[0] == '\0' || metadata->levPath == NULL || metadata->levPath[0] == '\0' ||
+	    metadata->vrmPath == NULL || metadata->vrmPath[0] == '\0' ||
+	    registry->count > (size_t)(NATIVE_TRACK_CUSTOM_ID_MAX - NATIVE_TRACK_CUSTOM_ID_BASE) ||
+	    NativeTrackRegistry_Find(registry, metadata->identity, NULL))
+	{
+		return 0;
+	}
+
+	struct NativeTrackEntry *entry = NativeTrackRegistry_CreateEntry(metadata);
+	if (entry == NULL)
+	{
 		return 0;
 	}
 	if (registry->count == registry->capacity)
@@ -113,6 +124,21 @@ int NativeTrackRegistry_Add(struct NativeTrackRegistry *registry, const struct N
 		*levelID = NATIVE_TRACK_CUSTOM_ID_BASE + (int)registry->count;
 	}
 	registry->count++;
+	return 1;
+}
+
+int NativeTrackRegistry_Update(struct NativeTrackRegistry *registry, const struct NativeTrackMetadata *metadata)
+{
+	int levelID;
+	struct NativeTrackEntry *entry = metadata != NULL && NativeTrackRegistry_Find(registry, metadata->identity, &levelID) ?
+	                                     NativeTrackRegistry_CreateEntry(metadata) : NULL;
+	if (entry == NULL)
+	{
+		return 0;
+	}
+	struct NativeTrackEntry **slot = &registry->entries[levelID - NATIVE_TRACK_CUSTOM_ID_BASE];
+	NativeTrackRegistry_FreeEntry(*slot);
+	*slot = entry;
 	return 1;
 }
 

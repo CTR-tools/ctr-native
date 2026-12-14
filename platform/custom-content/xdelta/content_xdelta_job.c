@@ -88,6 +88,7 @@ static enum ExpandedLngString XdeltaJob_Run(struct ContentImportJob *job, const 
 		ContentImportProgress_Stage(&job->progress, NATIVE_CONTENT_IMPORT_CHARACTERS);
 		error = XdeltaAttempts_Characters(&run);
 	}
+	if (error == LNG_RESULT_OK) { error = XdeltaAttempts_Adventure(&run); }
 	if (error == LNG_RESULT_OK && *count == 0 && job->characterCount == 0)
 	{
 		bool customLoader = job->trackError == LNG_RESULT_OK && XdeltaJob_AddsEntries(work);
@@ -119,6 +120,7 @@ static int SDLCALL XdeltaJob_Worker(void *userdata)
 		if (error == LNG_RESULT_OK && job->review && !SDL_GetAtomicInt(&job->cancel))
 		{
 			SDL_strlcpy(job->work, work, sizeof(job->work));
+			ContentImport_PrepareReview(job);
 			job->reviewReady = 1;
 		}
 		else
@@ -149,7 +151,8 @@ static int SDLCALL XdeltaJob_Worker(void *userdata)
 	return 0;
 }
 
-static int XdeltaJob_Start(const char *assets, const char *patch, int review, NativeCharacterRetailLookup retail)
+static int XdeltaJob_Start(const char *assets, const char *patch, int review, NativeCharacterRetailLookup retail,
+                           NativeTrackMinimapSlowTerrain isSlow)
 {
 	struct ContentImportJob *job = &s_contentImportJob;
 	if (job->thread != NULL || job->reviewReady || assets == NULL || patch == NULL || strlen(assets) >= sizeof(job->assets) ||
@@ -160,6 +163,7 @@ static int XdeltaJob_Start(const char *assets, const char *patch, int review, Na
 	memset(job, 0, sizeof(*job));
 	job->review = review;
 	job->retail = retail;
+	job->isSlow = isSlow;
 	SDL_strlcpy(job->assets, assets, sizeof(job->assets));
 	SDL_strlcpy(job->patch, patch, sizeof(job->patch));
 	const char *name = patch;
@@ -184,12 +188,13 @@ static int XdeltaJob_Start(const char *assets, const char *patch, int review, Na
 
 int NativeContentImport_Start(const char *assets, const char *patch, NativeCharacterRetailLookup retail)
 {
-	return XdeltaJob_Start(assets, patch, 0, retail);
+	return XdeltaJob_Start(assets, patch, 0, retail, NULL);
 }
 
-int NativeContentImport_StartReview(const char *assets, const char *patch, NativeCharacterRetailLookup retail)
+int NativeContentImport_StartReview(const char *assets, const char *patch, NativeCharacterRetailLookup retail,
+                                    NativeTrackMinimapSlowTerrain isSlow)
 {
-	return XdeltaJob_Start(assets, patch, 1, retail);
+	return XdeltaJob_Start(assets, patch, 1, retail, isSlow);
 }
 
 #endif

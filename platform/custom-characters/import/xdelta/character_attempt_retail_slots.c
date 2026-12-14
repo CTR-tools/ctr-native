@@ -5,7 +5,7 @@
 /* Whether the patch changed what a retail model draws, from character_collect_textures.c. */
 struct TextureRetail;
 static struct TextureRetail *TextureRetail_Open(const char *work);
-static bool TextureRetail_Retextured(const struct TextureRetail *retail, const char *modelPath, uint64_t *hash);
+static bool TextureRetail_Retextured(const struct TextureRetail *retail, const char *modelPath);
 static void TextureRetail_Close(struct TextureRetail *retail);
 
 /* The patched display name, when it differs from retail and is valid manifest text. */
@@ -94,13 +94,13 @@ static bool CharacterRetail_Fingerprint(const char *path, uint64_t *size, uint64
 	unsigned char bytes[8192];
 	bool ok = true;
 	*size = 0;
-	*hash = CHARACTER_IMPORT_HASH_SEED;
+	*hash = NATIVE_HASH_SEED;
 	for (size_t n = sizeof(bytes); ok && n == sizeof(bytes);)
 	{
 		n = fread(bytes, 1, sizeof(bytes), file);
 		ok = !ferror(file) && !SDL_GetAtomicInt(cancel);
 		*size += n;
-		for (size_t i = 0; i < n; i++) { *hash = CharacterImport_HashByte(*hash, bytes[i]); }
+		*hash = NativeHash_Bytes(*hash, bytes, n);
 	}
 	fclose(file);
 	return ok;
@@ -169,8 +169,8 @@ static enum ExpandedLngString CharacterRetail_DiscoverSlots(struct NativeCharact
 		const char *slotName = source.fileName;
 		bool changed[NATIVE_CHARACTER_MODEL_DETAILS] = {false};
 		char sources[NATIVE_CHARACTER_MODEL_DETAILS][NATIVE_CHARACTER_PATH_BYTES];
-		/* The slot keeps identities distinct when custom short names collide. */
-		uint64_t hash = CharacterImport_HashByte(CHARACTER_IMPORT_HASH_SEED, (unsigned int)slot);
+		/* The slot keeps directories distinct when custom short names collide. */
+		uint64_t hash = NativeHash_Bytes(NATIVE_HASH_SEED, &slot, sizeof(slot));
 		bool any = false;
 		for (int detail = 0; detail < roles; detail++)
 		{
@@ -187,14 +187,12 @@ static enum ExpandedLngString CharacterRetail_DiscoverSlots(struct NativeCharact
 			{
 				continue;
 			}
-			/* Include the role even when two variants have identical bytes. */
-			hash = CharacterImport_HashByte(hash, (unsigned int)detail);
 			int different = CharacterImport_Compare(original, sources[detail], &hash, cancel);
 			int retailModel = different > 0 ? CharacterRetail_IsRetailModel(retail, sources[detail], cancel) : 1;
 			if (SDL_GetAtomicInt(cancel)) { return LNG_EXPANDED_PATCH_CANCELLED; }
 			if (different < 0 || retailModel < 0) { return LNG_EXPANDED_IMPORT_INVALID_FILES; }
 			/* A racing model equal to the retail one still counts when it is drawn with other texels. */
-			bool retextured = different == 0 && detail < NATIVE_CHARACTER_RACER_DETAILS && TextureRetail_Retextured(textures, sources[detail], &hash);
+			bool retextured = different == 0 && detail < NATIVE_CHARACTER_RACER_DETAILS && TextureRetail_Retextured(textures, sources[detail]);
 			// A changed model the game cannot load keeps its fallback rather than failing
 			changed[detail] = (retailModel == 0 || retextured) && CharacterImport_ValidModel(sources[detail]);
 			any = any || changed[detail];
@@ -205,7 +203,7 @@ static enum ExpandedLngString CharacterRetail_DiscoverSlots(struct NativeCharact
 		struct NativeCharacterMetadata *metadata = &item->candidate.metadata;
 		const char *customName = CharacterRetail_CustomText(text, source.longName);
 		const char *customShort = CharacterRetail_CustomText(text, source.shortName);
-		/* Leaves room for the "xdelta:" prefix and the ":<hash>" suffix in the identity. */
+		/* Leaves room for the "-<hash>" suffix of the directory. */
 		char key[NATIVE_CHARACTER_TEXT_BYTES - 32] = "";
 		if (customShort != NULL) { CharacterImport_Key(key, sizeof(key), customShort); }
 		if (key[0] == '\0') { SDL_strlcpy(key, slotName, sizeof(key)); }
@@ -215,7 +213,6 @@ static enum ExpandedLngString CharacterRetail_DiscoverSlots(struct NativeCharact
 		{
 			return LNG_EXPANDED_IMPORT_CREATE_TEMP_FAILED;
 		}
-		SDL_snprintf(metadata->identity, sizeof(metadata->identity), "xdelta:%s:%016llx", key, (unsigned long long)hash);
 		if (customName != NULL) { SDL_strlcpy(metadata->name, customName, sizeof(metadata->name)); }
 		else { SDL_snprintf(metadata->name, sizeof(metadata->name), "%s %s", name, slotName); }
 		if (customShort != NULL) { SDL_strlcpy(metadata->shortName, customShort, sizeof(metadata->shortName)); }
@@ -255,7 +252,7 @@ static enum ExpandedLngString CharacterRetail_DiscoverSlots(struct NativeCharact
 		{
 			if (!changed[detail]) { SDL_strlcpy(metadata->models[detail], best, NATIVE_CHARACTER_PATH_BYTES); }
 		}
-		if (!NativeCharacterLibrary_WriteImportManifest(metadata)) { return LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED; }
+		if (!CharacterImport_ContentIdentity(metadata, metadata->identity) || !NativeCharacterLibrary_WriteImportManifest(metadata)) { return LNG_EXPANDED_PATCH_WRITE_METADATA_FAILED; }
 		item->candidate.included = true;
 		item->candidate.sourceID = (int)slot;
 		batch->count++;

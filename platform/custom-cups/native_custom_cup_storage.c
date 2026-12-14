@@ -1,5 +1,5 @@
 #include <platform/custom-cups/native_custom_cup_storage.h>
-#include <platform/native_assets.h>
+#include <platform/native_id_files.h>
 #include <platform/native_ini.h>
 #include <SDL3/SDL.h>
 #include <errno.h>
@@ -8,27 +8,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { NATIVE_CUP_PATH_SIZE = 1024, NATIVE_CUP_LINE_SIZE = 8192, NATIVE_CUP_ID_ATTEMPTS = 16 };
+enum { NATIVE_CUP_LINE_SIZE = 8192 };
 
-static bool NativeCup_Directory(char *directory, size_t size)
-{
-	const char *base = NativeAssets_GetBaseDir();
-	if (base == NULL || base[0] == '\0') { return false; }
-	int length = snprintf(directory, size, "%s/custom-cups", base);
-	return length >= 0 && (size_t)length < size;
-}
+static const struct NativeIdFolder s_nativeCupFolder = {"custom-cups", ".ini", false};
 
 static bool NativeCup_Path(char *path, size_t size, const char *id)
 {
-	char directory[NATIVE_CUP_PATH_SIZE];
-	if (id == NULL || strlen(id) != NATIVE_CUSTOM_CUP_ID_SIZE - 1 || !NativeCup_Directory(directory, sizeof(directory)))
-	{ return false; }
-	for (size_t i = 0; id[i] != '\0'; i++)
-	{
-		if (!((id[i] >= '0' && id[i] <= '9') || (id[i] >= 'a' && id[i] <= 'f'))) { return false; }
-	}
-	int length = snprintf(path, size, "%s/%s.ini", directory, id);
-	return length >= 0 && (size_t)length < size;
+	return NativeIdFiles_Path(&s_nativeCupFolder, id, path, size);
 }
 
 static int NativeCup_Hex(char c)
@@ -125,7 +111,7 @@ static enum NativeCustomCupStorageResult NativeCup_Read(FILE *file, struct Custo
 
 enum NativeCustomCupStorageResult NativeCustomCup_Load(const char *id, struct CustomCup *cup)
 {
-	char path[NATIVE_CUP_PATH_SIZE];
+	char path[NATIVE_ID_FILE_PATH_SIZE];
 	if (cup == NULL || !NativeCup_Path(path, sizeof(path), id)) { return NATIVE_CUSTOM_CUP_INVALID; }
 	FILE *file = fopen(path, "rb");
 	if (file == NULL) { return errno == ENOENT ? NATIVE_CUSTOM_CUP_NOT_FOUND : NATIVE_CUSTOM_CUP_IO_ERROR; }
@@ -143,7 +129,7 @@ enum NativeCustomCupStorageResult NativeCustomCup_Load(const char *id, struct Cu
 
 enum NativeCustomCupStorageResult NativeCustomCup_Delete(const char *id)
 {
-	char path[NATIVE_CUP_PATH_SIZE];
+	char path[NATIVE_ID_FILE_PATH_SIZE];
 	if (!NativeCup_Path(path, sizeof(path), id)) { return NATIVE_CUSTOM_CUP_INVALID; }
 	struct CustomCup cup = {0};
 	enum NativeCustomCupStorageResult result = NativeCustomCup_Load(id, &cup);
@@ -159,33 +145,20 @@ struct NativeCupScan
 	void *context;
 };
 
-static SDL_EnumerationResult SDLCALL NativeCup_Visit(void *userdata, const char *directory, const char *name)
+static void NativeCup_Visit(void *context, const char *id)
 {
-	(void)directory;
-	struct NativeCupScan *scan = userdata;
-	if (strlen(name) != NATIVE_CUSTOM_CUP_ID_SIZE - 1 + sizeof(".ini") - 1 ||
-	    strcmp(name + NATIVE_CUSTOM_CUP_ID_SIZE - 1, ".ini") != 0)
-	{
-		return SDL_ENUM_CONTINUE;
-	}
-	char id[NATIVE_CUSTOM_CUP_ID_SIZE], path[NATIVE_CUP_PATH_SIZE];
-	memcpy(id, name, sizeof(id) - 1);
-	id[sizeof(id) - 1] = '\0';
-	if (!NativeCup_Path(path, sizeof(path), id)) { return SDL_ENUM_CONTINUE; }
+	const struct NativeCupScan *scan = context;
 	struct CustomCup cup = {0};
 	enum NativeCustomCupStorageResult result = NativeCustomCup_Load(id, &cup);
 	scan->visitor(scan->context, id, result, result == NATIVE_CUSTOM_CUP_OK ? &cup : NULL);
 	CustomCup_Clear(&cup);
-	return SDL_ENUM_CONTINUE;
 }
 
 enum NativeCustomCupStorageResult NativeCustomCup_Scan(NativeCustomCupVisitor visitor, void *context)
 {
-	char directory[NATIVE_CUP_PATH_SIZE];
-	if (visitor == NULL || !NativeCup_Directory(directory, sizeof(directory))) { return NATIVE_CUSTOM_CUP_INVALID; }
-	if (!SDL_CreateDirectory(directory)) { return NATIVE_CUSTOM_CUP_IO_ERROR; }
+	if (visitor == NULL) { return NATIVE_CUSTOM_CUP_INVALID; }
 	struct NativeCupScan scan = {visitor, context};
-	return SDL_EnumerateDirectory(directory, NativeCup_Visit, &scan) ? NATIVE_CUSTOM_CUP_OK : NATIVE_CUSTOM_CUP_IO_ERROR;
+	return NativeIdFiles_Visit(&s_nativeCupFolder, NativeCup_Visit, &scan) ? NATIVE_CUSTOM_CUP_OK : NATIVE_CUSTOM_CUP_IO_ERROR;
 }
 
 struct NativeCupNameCheck
@@ -229,10 +202,9 @@ static bool NativeCup_WriteIni(FILE *file, const void *context)
 
 enum NativeCustomCupStorageResult NativeCustomCup_Save(char id[NATIVE_CUSTOM_CUP_ID_SIZE], const struct CustomCup *cup)
 {
-	char directory[NATIVE_CUP_PATH_SIZE], path[NATIVE_CUP_PATH_SIZE];
+	char path[NATIVE_ID_FILE_PATH_SIZE];
 	char target[NATIVE_CUSTOM_CUP_ID_SIZE];
 	if (id == NULL || !CustomCup_IsValid(cup)) { return NATIVE_CUSTOM_CUP_INVALID; }
-	if (!NativeCup_Directory(directory, sizeof(directory)) || !SDL_CreateDirectory(directory)) { return NATIVE_CUSTOM_CUP_IO_ERROR; }
 	if (id[0] != '\0')
 	{
 		if (!NativeCup_Path(path, sizeof(path), id)) { return NATIVE_CUSTOM_CUP_INVALID; }
@@ -244,18 +216,7 @@ enum NativeCustomCupStorageResult NativeCustomCup_Save(char id[NATIVE_CUSTOM_CUP
 	if (id[0] != '\0' && check.targetResult != NATIVE_CUSTOM_CUP_OK) { return check.targetResult; }
 	if (check.ioError) { return NATIVE_CUSTOM_CUP_IO_ERROR; }
 	if (check.duplicate) { return NATIVE_CUSTOM_CUP_DUPLICATE; }
-	if (id[0] == '\0')
-	{
-		bool found = false;
-		for (int i = 0; i < NATIVE_CUP_ID_ATTEMPTS; i++)
-		{
-			snprintf(target, sizeof(target), "%08x%08x%08x%08x", SDL_rand_bits(), SDL_rand_bits(), SDL_rand_bits(), SDL_rand_bits());
-			if (!NativeCup_Path(path, sizeof(path), target)) { return NATIVE_CUSTOM_CUP_IO_ERROR; }
-			SDL_PathInfo info;
-			if (!SDL_GetPathInfo(path, &info)) { found = true; break; }
-		}
-		if (!found) { return NATIVE_CUSTOM_CUP_IO_ERROR; }
-	}
+	if (id[0] == '\0' && !NativeIdFiles_New(&s_nativeCupFolder, target)) { return NATIVE_CUSTOM_CUP_IO_ERROR; }
 	if (!NativeCup_Path(path, sizeof(path), target)) { return NATIVE_CUSTOM_CUP_INVALID; }
 	if (!NativeIni_Save(path, NativeCup_WriteIni, cup))
 	{

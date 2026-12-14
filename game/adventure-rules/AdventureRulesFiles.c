@@ -3,24 +3,39 @@
 #include "AdventureSession.h"
 #include "AdventureValidation.h"
 
-#include <platform/adventure-rules/native_adventure_rules_storage.h>
+#include <platform/adventure-rules/native_adventure_library.h>
+
+static enum AdventureRulesImport AdventureRulesFiles_Check(enum NativeAdventureRulesStorageResult result, const struct AdventureRules *rules)
+{
+	if (result != NATIVE_ADVENTURE_RULES_OK)
+	{
+		return ADV_RULES_IMPORT_UNREADABLE;
+	}
+	return AdventureValidation_Playable(rules) ? ADV_RULES_IMPORTED : ADV_RULES_IMPORT_BLOCKED;
+}
 
 enum AdventureRulesImport AdventureRulesFiles_Import(const char *path, struct NativeAdventureRulesError *error)
 {
 	struct AdventureRules rules;
-	if (NativeAdventureRulesStorage_Import(path, &rules, error) != NATIVE_ADVENTURE_RULES_OK)
+	struct NativeAdventureDetails details;
+	char id[NATIVE_FILE_NAME_SIZE] = "";
+	const enum AdventureRulesImport result = AdventureRulesFiles_Check(NativeAdventureRulesStorage_Import(path, &rules, &details, error), &rules);
+	if (result != ADV_RULES_IMPORTED)
 	{
-		return ADV_RULES_IMPORT_UNREADABLE;
+		return result;
 	}
-	if (!AdventureValidation_Playable(&rules))
-	{
-		return ADV_RULES_IMPORT_BLOCKED;
-	}
-	AdventureSession_BeginCustom(&rules);
-	return ADV_RULES_IMPORTED;
+	return NativeAdventureLibrary_Save(id, &rules, &details) == NATIVE_ADVENTURE_RULES_OK ? ADV_RULES_IMPORTED : ADV_RULES_IMPORT_NOT_SAVED;
 }
 
-bool AdventureRulesFiles_Export(const char *path)
+enum AdventureRulesImport AdventureRulesFiles_LoadSaved(const char *id, struct NativeAdventureRulesError *error)
 {
-	return NativeAdventureRulesStorage_Export(path, AdventureSession_Rules()) == NATIVE_ADVENTURE_RULES_OK;
+	struct AdventureRules rules;
+	struct NativeAdventureDetails details;
+	const enum AdventureRulesImport result = AdventureRulesFiles_Check(NativeAdventureLibrary_Load(id, &rules, &details, error), &rules);
+	if (result == ADV_RULES_IMPORTED)
+	{
+		AdventureSession_BeginCustom(&rules);
+		AdventureSession_SetDetails(&details);
+	}
+	return result;
 }

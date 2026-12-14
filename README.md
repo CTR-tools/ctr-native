@@ -202,7 +202,7 @@ remains a startup error.
 
 Import custom tracks and characters from a local **Folder** or **Xdelta patch** in
 **Options > Custom Content > Import**. The [custom content guide](docs/features/CUSTOM_CONTENT.md)
-covers the menu and patch import; the [custom tracks](docs/features/CUSTOM_TRACKS.md)
+covers the menu and patch import, including the Adventure of a patch; the [custom tracks](docs/features/CUSTOM_TRACKS.md)
 and [custom characters](docs/features/CUSTOM_CHARACTERS.md) guides cover folder import,
 management and troubleshooting. Developer references describe the
 [shared import](docs/CUSTOM_CONTENT.md), the [track library](docs/CUSTOM_TRACK_LIBRARY.md)
@@ -285,7 +285,7 @@ weapon icons and battle points/lives icons will be missing on those tracks.
 |-----------------------------|--------------------------------------|---------------|---------------------------------------------------------------------------------------------------|
 | `boss_cutscenes`            | `Unskippable` / `Skippable` / `Skip` | `Unskippable` | Control boss introduction and key-award cutscenes                                                 |
 | `skip_hints`                | `true` / `false`                     | `false`       | Skip mask hints in adventure mode                                                                 |
-| `expanded_options`          | `true` / `false`                     | `false`       | Offer [difficulty selection](docs/features/ADVENTURE_DIFFICULTY.md), extended character selection, [2P co-op](docs/features/2P_ADVENTURE.md), [Chaos](docs/features/CHAOS.md) and [custom Adventures](docs/features/CUSTOM_ADVENTURES.md) (randomize or customize destinations, rewards, requirements and bosses, and share them as TOML files) when creating an Adventure. |
+| `expanded_options`          | `true` / `false`                     | `false`       | Offer [difficulty selection](docs/features/ADVENTURE_DIFFICULTY.md), extended character selection, [2P co-op](docs/features/2P_ADVENTURE.md), [Chaos](docs/features/CHAOS.md) and [custom Adventures](docs/features/CUSTOM_ADVENTURES.md) (randomize or customize destinations, rewards, requirements and bosses, and keep or share them as TOML files) when creating an Adventure. |
 | `save_anywhere`             | `true` / `false`                     | `false`       | Allows to save/load anywhere in the adventure mode hubs by pressing select or the equivalent key  |
 | `unlock_all_gates`          | `true` / `false`                     | `false`       | Opens all adventure wood gates bypassing the key requirements                                     |
 | `unlock_all_portals`        | `true` / `false`                     | `false`       | Unlock all warp pads and boss garages                                                             |

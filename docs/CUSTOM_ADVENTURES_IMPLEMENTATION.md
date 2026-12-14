@@ -15,9 +15,12 @@ Chaos rules are separate and belong to [Chaos](CHAOS_IMPLEMENTATION.md).
 | The active Adventure, as the game queries it            | `game/adventure-rules/AdventureSession.c`                                           |
 | Boss names, challenge text and driver slot              | `game/adventure-rules/AdventureBosses.c`                                            |
 | Per-slot record, its encoding and the slot lifecycle    | `game/adventure-rules/AdventureSave.c`, `AdventureSlots.c`                          |
-| Import and export of player files                       | `game/adventure-rules/AdventureRulesFiles.c`                                        |
+| Starting from a library entry, adding a file to it      | `game/adventure-rules/AdventureRulesFiles.c`                                        |
+| Rules from the Adventure of an imported patch            | `game/adventure-rules/AdventureImport.c`                                            |
 | TOML schema and file storage                            | `platform/adventure-rules/`                                                         |
+| The player's library of Adventures                      | `platform/adventure-rules/native_adventure_library.c`                               |
 | Screens                                                 | `game/230/MM_AdventureOptions.c`, `MM_AdventureRandomize.c`, `adventure-customize/` |
+| Library screen                                          | `game/230/MM_AdventureLibrary.c`                                                    |
 
 ## Rules model
 
@@ -133,7 +136,7 @@ A custom slot has two parts:
 
 - **Record**, in a trailer of the memory card file written by
   `platform/native_memcard_adapter.c`: rewards collected, doors opened, secrets left, arena pad losses, the summary
-  for the slot list and a digest of the rules.
+  and origin for the slot list and a digest of the rules.
 - **Rules**, in `BASCUS-94426-ADVENTURE<n>.toml` beside the card file, with `<n>` from 1 to 4. The
   prefix makes card copies, such as those of [replays](REPLAYS.md), include it.
 
@@ -151,8 +154,45 @@ rules.
 The record has a fixed size that depends on `ADV_RULES_MAX_EVENTS`, `ADV_RULES_MAX_POSITIONS`,
 `ADV_RULES_DOOR_COUNT` and `ADV_RULES_PORTAL_LOOKUP_COUNT`. Changing any of them requires a new
 `ADV_SAVE_VERSION` and a reader for the old layout. Version 3 stores a loss count (0–10) in the
-upper nibble of each arena portal's secrets byte. Version 1 (without secrets) and version 2
-records are still read, with zero arena losses.
+upper nibble of each arena portal's secrets byte. Version 4 adds the origin: whether the Adventure
+was randomized, its name and its author. Older records are still read: version 1 has no secrets,
+versions 1 and 2 have zero arena losses, and those before 4 have no origin.
+
+`struct AdventureOrigin` belongs to the session. Randomizing sets `randomized` and drops the name.
+Loading sets the details of the file, and saving to the library those chosen there. Customizing
+keeps the name but clears `randomized`.
+
+## Library
+
+Each entry is one TOML file in `custom-adventures/`, named after the Adventure. Its ID is the file's
+name without the extension, so any file copied there is an entry. `platform/native_id_files.c` owns
+the folder and the file names, and is shared with custom cups, which use random IDs instead.
+Characters that a file cannot have become `_`, and a number tells apart entries with the same name.
+Saving with an ID replaces that entry, then moves its file if the name changed.
+
+`NativeAdventureLibrary_List` also returns entries that do not decode, with their error, so they can
+be shown and deleted. **Adventure TOML** in `MM_ContentImport.c` adds a player's file through
+`AdventureRulesFiles_Import`, which refuses one that cannot be used. Writes go through the same safe
+replacement as every rules file. Slots keep their own copy of the rules and never refer to the
+library.
+
+`MM_AdventureCustomize_Edit` edits any rules: the caller provides the function that keeps them and
+the menu to return to. Bosses are always chosen on character select, through `MM_Characters_Pick`.
+
+## Patch import
+
+The Xdelta job reads which track each event of a patch plays and who its bosses are, as described in
+[the custom content reference](CUSTOM_CONTENT.md#adventures). `AdventureImport_Build` turns that
+into rules: it starts from the original campaign, places the four hubs' races and bosses and the
+last boss, and makes each gem cup follow the portals it raced. Each garage takes the patch's racer
+and character but keeps its own weapons; a boss that could not be read stays the original one. Track
+identities are resolved in the installed library, so the final build runs after installation. It
+refuses an Adventure with a missing track, and reports one equal to the original campaign.
+
+`game/230/custom-content/MM_AdventureImportReview.c` is the last review of an import, after tracks
+and characters. It can only include the Adventure when every track is installed or included in the
+track review. `MM_ContentImport.c` installs the selected content, then adds the Adventure to the
+library; when the Adventure is all there is to import, it discards the staged content first.
 
 ## TOML format
 
@@ -187,7 +227,8 @@ requirement = [
 ]
 ```
 
-`schemaVersion` must be `2`. At least one event is required. This fragment shows the syntax;
+`schemaVersion` must be `2`. `name` and `author`, up to 120 bytes each, are optional and describe the
+file: they are not part of the rules, and slot files never have them. At least one event is required. This fragment shows the syntax;
 a file must describe a whole Adventure to pass validation on import. **Save Configuration** on the
 original campaign writes a complete one.
 
@@ -255,7 +296,7 @@ Doors are `beach-to-gem-stone-valley`, `gem-stone-valley-to-cups`, `beach-to-gla
 ### Errors
 
 Decoding stops at the first error and fills `struct NativeAdventureRulesError` with the
-line, an English message and, when a custom track is missing, its identity. The options screen
+line, an English message and, when a custom track is missing, its identity. The library screen
 localizes the text around them. Decoding checks structure and references; completability is
 checked by `AdventureRulesFiles_Import`.
 

@@ -22,6 +22,13 @@ explicit selections are corrected when the registry is published. Mode hints
 and selection eligibility are determined by the application. Identities must
 be unique. `.ctr-disabled` marks a disabled track.
 
+Importing a track whose manifest has no `id` writes `track:<LEV hash>-<VRM hash>`, so the
+same files get the same identity from any patch or folder. Installed tracks and manifests with
+an `id` keep theirs, because saves, Adventures, Cups and records refer to it. The content
+identity covers only the LEV and the VRM: one different byte makes another track, while the
+title, author, music and preview do not count. `native_hash.h` holds the 64-bit FNV-1a shared
+with the record keys.
+
 Relic times use `M:SS:HH` or `MM:SS:HH` (hundredths), with seconds from 00 to
 59. Missing values default to sapphire `3:00:00`, gold `2:30:00`, and platinum
 `2:00:00`. Each value is independent; malformed explicit values reject the manifest.

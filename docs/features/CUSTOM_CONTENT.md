@@ -14,7 +14,8 @@ import. For everything specific to each kind of content, see:
 Open **Options > Custom Content**:
 
 - **Import** adds content from a local **Folder**, holding one track or one
-  character, or from an **Xdelta patch**, which can hold both.
+  character, from an **Xdelta patch**, which can hold both, or from an
+  **Adventure TOML**, a [shared Adventure](CUSTOM_ADVENTURES.md#share).
 - **Manage > Tracks** and **Manage > Characters** list the installed content,
   where you can turn it on or off, edit it or delete it.
 - **Refresh** rescans the track library. Characters are rescanned at startup and
@@ -36,25 +37,32 @@ The import runs locally and can be cancelled with Triangle or Start.
 ### What is imported
 
 The importer looks for changed race tracks first, then for changed characters. If
-the track search fails, the characters are still searched and the character review
+the track search fails, the characters are still searched and the review
 reports the error. Recognition is best effort and is not guaranteed to work with every patch. 
 What each search finds is described in
 [importing tracks](CUSTOM_TRACKS.md#from-an-xdelta-patch) and
 [importing characters](CUSTOM_CHARACTERS.md#from-an-xdelta-patch).
 
+A patch that replaces the Adventure's tracks can also give a
+[custom Adventure](CUSTOM_ADVENTURES.md#from-an-xdelta-patch).
+
 ### Review and confirm
 
-Nothing is installed until you confirm. The track review comes first when tracks
-were found, then **Review Characters** when characters were found. 
-In each review you include or exclude every candidate
-and edit it before installing; the confirm row shows how many candidates are
-selected out of those found.
+Nothing is installed until you confirm. **Review Import** lists what was found, with
+how many candidates are selected out of the total:
 
-- **Next**, on the track review when characters follow, keeps the track choices and
-  opens the character review without installing anything.
-- **Confirm import**, on the final review, installs everything selected in both
-  reviews. At least one track or character must be included.
-- **Cancel import**, or going back, discards the whole pending import.
+- **Tracks**, **Characters** and **Adventures** open their own review, where you
+  include or exclude every candidate and edit it. Going back keeps your choices, and
+  you can reopen a review as often as you like. A row with nothing to review is grey.
+- **Author** replaces the author of every track, character and Adventure in the
+  import, selected or not. You can still change single authors afterwards. Left
+  empty, it changes nothing.
+- **Confirm import** installs everything selected in all reviews. At least one
+  track, character or Adventure must be included.
+- **Cancel import** discards the whole pending import. Going back from this list
+  only selects this row.
+
+Tracks and characters you already have installed start out excluded.
 
 Existing content and identities are never overwritten. If installing fails, the
 content added by this import is removed where possible.
@@ -68,5 +76,5 @@ content added by this import is removed where possible.
   load its content through its own code instead of the retail slots. Tracks and characters added
   as extra disc entries are found as well.
   The game says so when a patch adds entries but nothing could be imported.
-- **An item cannot be installed:** content with the same directory or identity is
-  already installed. Delete it from **Manage** first.
+- **An item cannot be installed:** content with the same identity is already
+  installed, or the same character is selected twice. Delete it from **Manage** first.

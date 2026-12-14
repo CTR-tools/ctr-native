@@ -52,14 +52,14 @@ static void CharacterImportTest_Discovery(const char *root)
 	               strcmp(second->metadata.mask, "aku") == 0 && strcmp(second->metadata.engine, "speed") == 0,
 	               "mask and engine start from the source character's retail defaults");
 	CTR_TEST_CHECK(strcmp(first->metadata.name, "Example crash") == 0 && first->metadata.shortName[0] == '\0' &&
-	               strncmp(first->metadata.identity, "xdelta:crash:", 13) == 0 &&
+	               strncmp(first->metadata.identity, "character:", 10) == 0 &&
 	               strncmp(strrchr(first->metadata.directory, '/'), "/crash-", 7) == 0,
 	               "an unrenamed character keeps the default name and is keyed by its source slot");
 	CTR_TEST_CHECK(strcmp(second->metadata.name, "HATSUNE MIKU") == 0 && strcmp(second->metadata.shortName, "N. MIKU!") == 0,
 	               "renamed display names are taken from the patched language file");
-	CTR_TEST_CHECK(strncmp(second->metadata.identity, "xdelta:n-miku:", 14) == 0 &&
+	CTR_TEST_CHECK(strcmp(second->metadata.identity, first->metadata.identity) != 0 &&
 	               strncmp(strrchr(second->metadata.directory, '/'), "/n-miku-", 8) == 0,
-	               "identity and package directory use the normalized custom short name");
+	               "the package directory uses the normalized custom short name, and other models another identity");
 	char identity[NATIVE_CHARACTER_TEXT_BYTES];
 	SDL_strlcpy(identity, first->metadata.identity, sizeof(identity));
 	struct NativeCharacterImportFields fields = {"Edited", "ED", "Author", "papu", "uka", "max", "off", "FF8000", "polar"};
@@ -146,7 +146,19 @@ static void CharacterImportTest_Discovery(const char *root)
 	CTR_TEST_CHECK(SDL_CopyFile(manifest, duplicateManifest) &&
 	               NativeCharacterImport_Preflight(batch, assets) == LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT,
 	               "identity collisions are rejected even when an installed package has a different directory name");
+	NativeCharacterImport_ExcludeInstalled(batch, assets);
+	CTR_TEST_CHECK(first->installed && !first->included && NativeCharacterImport_Get(batch, 1)->included &&
+	               NativeCharacterImport_Preflight(batch, assets) == LNG_RESULT_OK,
+	               "leaving out the installed characters lets the others be imported");
+	batch->items[0].candidate.included = true;
+	char content[NATIVE_CHARACTER_TEXT_BYTES];
+	struct NativeCharacterMetadata *other = &batch->items[1].candidate.metadata;
+	SDL_strlcpy(content, other->identity, sizeof(content));
 	NativeExternalFile_RemoveTree(relocated);
+	SDL_strlcpy(other->identity, batch->items[0].candidate.metadata.identity, sizeof(other->identity));
+	batch->items[1].candidate.included = true;
+	CTR_TEST_CHECK(NativeCharacterImport_Preflight(batch, assets) == LNG_EXPANDED_CONTENT_CHARACTER_CONFLICT, "one character cannot be installed twice");
+	SDL_strlcpy(other->identity, content, sizeof(other->identity));
 	SDL_SetAtomicInt(&cancel, 1);
 	CTR_TEST_CHECK(NativeCharacterImport_Publish(batch, &cancel) == LNG_EXPANDED_PATCH_CANCELLED &&
 	               NativeCharacterImport_Rollback(batch), "cancellation before publication preserves the staged character packages");
@@ -366,8 +378,8 @@ static void CharacterImportTest_Folder(const char *root)
 	               NativeCharacterImport_Count(batch) == 1, "a package without character.ini is staged with default metadata");
 	candidate = NativeCharacterImport_Get(batch, 0);
 	CTR_TEST_CHECK(candidate != NULL && strcmp(candidate->metadata.name, "Plain Racer") == 0 && strcmp(candidate->metadata.base, "crash") == 0 &&
-	               strncmp(candidate->metadata.identity, "folder:plain-racer:", 19) == 0,
-	               "defaults take the folder name, the first retail base and a folder identity");
+	               strncmp(candidate->metadata.identity, "character:", 10) == 0,
+	               "defaults take the folder name, the first retail base and an identity from the content");
 	CTR_TEST_CHECK(candidate != NULL && strstr(candidate->metadata.models[NATIVE_CHARACTER_MODEL_HI], "/models/hi.ctr") != NULL &&
 	               strcmp(candidate->metadata.models[NATIVE_CHARACTER_MODEL_MED], candidate->metadata.models[NATIVE_CHARACTER_MODEL_HI]) == 0 &&
 	               strcmp(candidate->metadata.models[NATIVE_CHARACTER_MODEL_LOW], candidate->metadata.models[NATIVE_CHARACTER_MODEL_HI]) == 0,
@@ -487,6 +499,8 @@ static void CharacterImportTest_Skins(const char *root)
 	               strcmp(CharacterImportTest_Name(batch, 1), "Polar Retro") == 0 &&
 	               strcmp(CharacterImportTest_Name(batch, 2), "Neo") == 0,
 	               "skins are named in disc order, a name shared by several racers gets the base in front");
+	CTR_TEST_CHECK(NativeCharacterImport_Appended(batch, 2, 3) == NativeCharacterImport_Get(batch, 2) &&
+	               NativeCharacterImport_Appended(batch, 0, 2) == NULL, "a skin is found by its position, unless the lists disagree");
 	struct NativeCharacterImportIcon icons[3] = {0};
 	icons[1].present = true;
 	memset(icons[1].pixels, 0x11, sizeof(icons[1].pixels));
@@ -549,7 +563,7 @@ static void CharacterImportTest_Appended(const char *root)
 	               "racing details of one name form one character; podium, unnamed, headerless and retail models are ignored");
 	const struct NativeCharacterImportCandidate *candidate = NativeCharacterImport_Get(batch, 0);
 	CTR_TEST_CHECK(candidate != NULL && strcmp(candidate->metadata.name, "polarbot") == 0 && strcmp(candidate->metadata.base, "polar") == 0 &&
-	               strncmp(candidate->metadata.identity, "folder:polarbot:", 16) == 0 && candidate->included &&
+	               strncmp(candidate->metadata.identity, "character:", 10) == 0 && candidate->included &&
 	               candidate->sourceID == NATIVE_CHARACTER_IMPORT_NO_SOURCE,
 	               "the base is guessed from the model name and the candidate has no source slot");
 	CharacterImport_Path(path, candidate != NULL ? candidate->metadata.directory : work, "models/podium.ctr");

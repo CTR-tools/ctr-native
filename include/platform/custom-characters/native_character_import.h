@@ -11,6 +11,7 @@ struct NativeCharacterImportCandidate
 {
 	struct NativeCharacterMetadata metadata;
 	bool included;
+	bool installed; /* The library already has this identity. */
 	int sourceID; /* Source asset slot, never the editable fallback. */
 };
 
@@ -67,6 +68,8 @@ struct NativeCharacterImportIcon
    for each. */
 enum ExpandedLngString NativeCharacterImport_IconAppended(struct NativeCharacterImport *batch,
     const struct NativeCharacterImportIcon *icons, size_t count, size_t *iconed);
+/* The appended character at a position of those lists, or NULL if their length does not match. */
+const struct NativeCharacterImportCandidate *NativeCharacterImport_Appended(const struct NativeCharacterImport *batch, size_t index, size_t count);
 /* Repacks the textures of every candidate's racer models into the package, from the
    patch's shared VRAM and the texture sets it appended. Run after all discovery. */
 enum ExpandedLngString NativeCharacterImport_CollectTextures(struct NativeCharacterImport *batch,
@@ -83,6 +86,8 @@ int NativeCharacterImport_SetAnimation(struct NativeCharacterImport *batch, size
 int NativeCharacterImport_SetVoices(struct NativeCharacterImport *batch, size_t index, int source, bool muteMissing);
 enum ExpandedLngString NativeCharacterImport_CollectResources(struct NativeCharacterImport *batch,
     const char *work, struct SDL_AtomicInt *cancel);
+/* Finds the candidates the library already has and leaves them out. */
+void NativeCharacterImport_ExcludeInstalled(struct NativeCharacterImport *batch, const char *assets);
 /* Validate all selected destinations/identities before publication. Publish uses
    directory renames; Rollback restores this batch's directories to staging. */
 enum ExpandedLngString NativeCharacterImport_Preflight(struct NativeCharacterImport *batch, const char *assets);

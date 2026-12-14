@@ -6,6 +6,7 @@
 // player keeps wherever they like.
 
 #include <game/adventure-rules/AdventureRules.h>
+#include <platform/adventure-rules/native_adventure_details.h>
 #include <platform/adventure-rules/native_adventure_rules_error.h>
 #include <stdint.h>
 
@@ -27,12 +28,15 @@ void NativeAdventureRulesStorage_Finish(int slot, const uint32_t *previous, cons
 // `rules` is only meaningful on NATIVE_ADVENTURE_RULES_OK.
 enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Load(int slot, uint32_t digest, struct AdventureRules *rules);
 
-// A player's copy, at a UTF-8 path. Export adds ".toml" to a name without an extension and
-// replaces the file only once the new one is complete.
-enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Export(const char *path, const struct AdventureRules *rules);
+// A player's copy, at a UTF-8 path. Export replaces the file only once the new one is complete.
+// `details` can be NULL.
+enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Export(const char *path, const struct AdventureRules *rules,
+                                                                          const struct NativeAdventureDetails *details);
 
-// `error` explains NATIVE_ADVENTURE_RULES_INVALID and is empty otherwise.
+// `error` explains NATIVE_ADVENTURE_RULES_INVALID and is empty otherwise. `details` are read even
+// from refused rules, as long as the file is TOML; a file that states no name gives its own.
 enum NativeAdventureRulesStorageResult NativeAdventureRulesStorage_Import(const char *path, struct AdventureRules *rules,
+                                                                          struct NativeAdventureDetails *details,
                                                                           struct NativeAdventureRulesError *error);
 
 #endif

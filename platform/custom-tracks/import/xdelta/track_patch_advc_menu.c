@@ -37,14 +37,19 @@ static bool PatchAdvc_Contains(const struct PatchMusicBytes *advc, uint32_t addr
 	return address >= s_patchAdvcBase && PatchMusic_Range(advc->size, address - s_patchAdvcBase, length);
 }
 
+/* The address a lui and an addiu build. */
+static uint32_t PatchAdvc_Join(uint32_t upper, uint32_t lower)
+{
+	return ((upper & 0xffff) << 16) + (uint32_t)(int32_t)(int16_t)lower;
+}
+
 /* The address a lui at `at` and the addiu after it build in one register. */
 static bool PatchAdvc_Address(const struct PatchMusicBytes *advc, size_t at, uint32_t *address)
 {
 	uint32_t upper = PatchAdvc_Word(advc, at), lower = PatchAdvc_Word(advc, at + 4);
 	if (PatchAdvc_Op(upper) != ADVC_MIPS_LUI || PatchAdvc_Op(lower) != ADVC_MIPS_ADDIU || PatchAdvc_Rs(lower) != PatchAdvc_Rt(upper) ||
 	    PatchAdvc_Rt(lower) != PatchAdvc_Rt(upper)) { return false; }
-	*address = (upper & 0xffff) << 16;
-	*address += (uint32_t)(int32_t)(int16_t)lower;
+	*address = PatchAdvc_Join(upper, lower);
 	return true;
 }
 
@@ -58,8 +63,7 @@ static bool PatchAdvc_Split(const struct PatchMusicBytes *advc, size_t at, size_
 		uint32_t upper = PatchAdvc_Word(advc, at - back * 4);
 		if (PatchAdvc_Op(upper) == ADVC_MIPS_LUI && PatchAdvc_Rt(upper) == PatchAdvc_Rt(addiu))
 		{
-			*address = (upper & 0xffff) << 16;
-			*address += (uint32_t)(int32_t)(int16_t)addiu;
+			*address = PatchAdvc_Join(upper, addiu);
 			return true;
 		}
 	}

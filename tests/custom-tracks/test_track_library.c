@@ -342,6 +342,8 @@ int main(void)
 	NativeTrackRegistry_Destroy(reloaded);
 	CTR_TEST_CHECK(NativeTrackLibrary_SetDetails(metadata, "New Name", "New Author"), "name and author can be saved");
 	CTR_TEST_CHECK(!NativeTrackLibrary_SetDetails(metadata, " ", "Author"), "an empty name is rejected");
+	CTR_TEST_CHECK(NativeTrackLibrary_Reload(NULL, metadata) && strcmp(NativeTrackRegistry_Get(NativeTrackLibrary_Current(),
+	               trackID)->title, "New Name") == 0, "an edited track is read again alone, in the same place");
 	CTR_TEST_CHECK(NativeTrackLibrary_Refresh(root, NULL), "edited details can be reloaded");
 	NativeTrackRegistry_Find(NativeTrackLibrary_Current(), "local:track", &trackID);
 	metadata = NativeTrackRegistry_Get(NativeTrackLibrary_Current(), trackID);

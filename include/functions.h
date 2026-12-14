@@ -955,10 +955,10 @@ b32 MM_CustomContent_Update(struct RectMenu *menu);
 void MM_CustomCharacters_Open(struct RectMenu *menu, b32 allowEditing);
 void MM_CustomCharacters_ResetNavigation(void);
 b32 MM_CustomCharacters_Update(struct RectMenu *menu, struct GamepadBuffer *pad, struct GameTracker *gGT, uint32_t *ot);
-void MM_ContentImport_OpenPatch(void);
 int MM_ContentImport_Update(u32 buttons);
 const char *MM_ContentImport_Message(void);
 bool MM_ContentImport_DrawLog(struct GameTracker *gGT, uint32_t *ot);
+bool MM_ContentImport_DrawReview(struct GameTracker *gGT, uint32_t *ot);
 b32 MM_ConfigMenu_IsActive(void);
 void MM_MenuProc_Audio(struct RectMenu *menu);
 void MM_AudioConfig_Leave(void);
@@ -985,8 +985,26 @@ void MM_NewLoad_ReopenCharacterSelect(void);
 // `Resume` comes back to it from Chaos Setup.
 struct RectMenu *MM_AdventureOptions_Enter(void);
 void MM_AdventureOptions_Resume(void);
+// Shows a text there until the next button.
+void MM_AdventureOptions_Notify(int text);
 struct RectMenu *MM_AdventureRandomize_Enter(void);
 struct RectMenu *MM_AdventureCustomize_Enter(void);
+// Customizes other rules than the new Adventure's. `apply` keeps them, or reports that it could
+// not; leaving goes to `returnMenu`.
+struct AdventureRules;
+struct RectMenu *MM_AdventureCustomize_Edit(const struct AdventureRules *rules, bool (*apply)(const struct AdventureRules *rules),
+                                            struct RectMenu *returnMenu);
+
+// The player's library of custom adventures: to choose the new Adventure from it, to add the new
+// Adventure to it, or to edit it. Leaving goes to `returnMenu`.
+struct RectMenu *MM_AdventureLibrary_Load(struct RectMenu *returnMenu);
+struct RectMenu *MM_AdventureLibrary_Save(struct RectMenu *returnMenu);
+struct RectMenu *MM_AdventureLibrary_Manage(struct RectMenu *returnMenu);
+// Changes the name or the author to a text the player typed; false if it cannot be one.
+struct NativeAdventureDetails;
+bool MM_AdventureLibrary_SetText(struct NativeAdventureDetails *details, bool isName, const char *text);
+// Adds a file from outside the library to it, and says in `text` what came of it.
+void MM_AdventureLibrary_ImportFile(const char *path, char *text, size_t capacity);
 void MM_ChaosConfig_OnEnter(void);
 // Whether the chosen Chaos rules leave something to play with.
 bool MM_ChaosConfig_CanConfirm(void);
